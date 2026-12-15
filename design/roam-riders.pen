@@ -121947,6 +121947,1105 @@
                   ]
                 }
               ]
+            },
+            {
+              "type": "frame",
+              "id": "A9WIdS",
+              "x": 56,
+              "y": 128,
+              "name": "En-tête fiche",
+              "width": 1808,
+              "gap": 18,
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "S4XGKu",
+                  "name": "Retour au carnet",
+                  "width": 56,
+                  "height": 56,
+                  "stroke": "$panel-line",
+                  "strokeWidth": 1,
+                  "fill": "$panel",
+                  "cornerRadius": [
+                    4,
+                    14,
+                    4,
+                    14
+                  ],
+                  "justifyContent": "center",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "p1x0rD",
+                      "name": "Flèche",
+                      "width": 24,
+                      "height": 24,
+                      "library": "lucide",
+                      "icon": "arrow-left",
+                      "fill": "$text"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "HsPQu",
+                  "name": "Titre",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 2,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "lk47R",
+                      "name": "Sur-titre",
+                      "fill": "$cyan",
+                      "fontFamily": "$font-body",
+                      "fontSize": 13,
+                      "fontWeight": "800",
+                      "letterSpacing": 2,
+                      "content": "CARNET · LIEU 04 / 68 · VILLE"
+                    },
+                    {
+                      "type": "text",
+                      "id": "q3P6d5",
+                      "name": "Nom",
+                      "fill": {
+                        "type": "gradient",
+                        "gradientType": "linear",
+                        "enabled": true,
+                        "rotation": 180,
+                        "size": {
+                          "height": 1
+                        },
+                        "colors": [
+                          {
+                            "color": "#FFE27A",
+                            "position": 0
+                          },
+                          {
+                            "color": "#FFC83D",
+                            "position": 0.45
+                          },
+                          {
+                            "color": "#FF9F1C",
+                            "position": 1
+                          }
+                        ]
+                      },
+                      "fontFamily": "$font-display",
+                      "fontSize": 44,
+                      "fontWeight": "900",
+                      "fontStyle": "italic",
+                      "content": "Neon Harbour"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "pY9kK",
+                  "name": "Fiches",
+                  "gap": 10,
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "W81WRg",
+                      "name": "Précédente",
+                      "height": 48,
+                      "stroke": "$panel-line",
+                      "strokeWidth": 1,
+                      "fill": "$panel",
+                      "cornerRadius": [
+                        4,
+                        12,
+                        4,
+                        12
+                      ],
+                      "gap": 8,
+                      "padding": [
+                        0,
+                        18
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "Tr6Ut",
+                          "name": "Chevron",
+                          "width": 18,
+                          "height": 18,
+                          "library": "lucide",
+                          "icon": "chevron-left",
+                          "fill": "$text-2"
+                        },
+                        {
+                          "type": "text",
+                          "id": "lEUmP",
+                          "name": "Libellé",
+                          "fill": "$text",
+                          "fontFamily": "$font-body",
+                          "fontSize": 14,
+                          "fontWeight": "900",
+                          "fontStyle": "italic",
+                          "content": "PRÉCÉDENTE"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "L7ut2m",
+                      "name": "Suivante",
+                      "height": 48,
+                      "stroke": "$panel-line",
+                      "strokeWidth": 1,
+                      "fill": "$panel",
+                      "cornerRadius": [
+                        4,
+                        12,
+                        4,
+                        12
+                      ],
+                      "gap": 8,
+                      "padding": [
+                        0,
+                        18
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "Z2cxS",
+                          "name": "Libellé",
+                          "fill": "$text",
+                          "fontFamily": "$font-body",
+                          "fontSize": 14,
+                          "fontWeight": "900",
+                          "fontStyle": "italic",
+                          "content": "SUIVANTE"
+                        },
+                        {
+                          "type": "icon",
+                          "id": "lRPNS",
+                          "name": "Chevron",
+                          "width": 18,
+                          "height": 18,
+                          "library": "lucide",
+                          "icon": "chevron-right",
+                          "fill": "$text-2"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "aYaZW",
+                      "name": "Position",
+                      "fill": "$text-3",
+                      "fontFamily": "$font-body",
+                      "fontSize": 15,
+                      "fontWeight": "800",
+                      "content": "1 / 4"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "vviGl",
+              "x": 56,
+              "y": 212,
+              "name": "Colonne image",
+              "width": 1120,
+              "layout": "vertical",
+              "gap": 16,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "PPdhL",
+                  "name": "Photo",
+                  "width": "fill_container",
+                  "height": 470,
+                  "stroke": "$gold",
+                  "strokeWidth": 3,
+                  "fill": {
+                    "type": "image",
+                    "enabled": true,
+                    "url": "images/carnet/neon-harbour.jpg",
+                    "mode": "cover"
+                  },
+                  "cornerRadius": [
+                    4,
+                    20,
+                    4,
+                    20
+                  ],
+                  "layout": "none",
+                  "clip": true,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "Zobme",
+                      "x": 20,
+                      "y": 414,
+                      "name": "Badge découvert",
+                      "height": 36,
+                      "fill": "$gold",
+                      "cornerRadius": [
+                        4,
+                        12,
+                        4,
+                        12
+                      ],
+                      "gap": 8,
+                      "padding": [
+                        0,
+                        14
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "ubvjq",
+                          "name": "Icône",
+                          "width": 16,
+                          "height": 16,
+                          "library": "lucide",
+                          "icon": "stamp",
+                          "fill": "$ink"
+                        },
+                        {
+                          "type": "text",
+                          "id": "ZyuBo",
+                          "name": "Libellé",
+                          "fill": "$ink",
+                          "fontFamily": "$font-body",
+                          "fontSize": 13,
+                          "fontWeight": "900",
+                          "fontStyle": "italic",
+                          "content": "DÉCOUVERT HIER À 23:56"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "T31km",
+                  "name": "Région",
+                  "width": "fill_container",
+                  "stroke": "$panel-line",
+                  "strokeWidth": 1,
+                  "fill": {
+                    "type": "gradient",
+                    "gradientType": "linear",
+                    "enabled": true,
+                    "rotation": 180,
+                    "size": {
+                      "height": 1
+                    },
+                    "colors": [
+                      {
+                        "color": "#1A3754F2",
+                        "position": 0
+                      },
+                      {
+                        "color": "#0D1D2EF2",
+                        "position": 1
+                      }
+                    ]
+                  },
+                  "cornerRadius": [
+                    4,
+                    14,
+                    4,
+                    14
+                  ],
+                  "gap": 16,
+                  "padding": [
+                    14,
+                    18
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "bM2xH",
+                      "name": "Icône",
+                      "width": 20,
+                      "height": 20,
+                      "library": "lucide",
+                      "icon": "map-pin",
+                      "fill": "$cyan"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "hTyGe",
+                      "name": "Textes",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 8,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "DqPPT",
+                          "name": "Ligne",
+                          "width": "fill_container",
+                          "justifyContent": "space_between",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "MyjiP",
+                              "name": "Nom",
+                              "fill": "$text",
+                              "fontFamily": "$font-body",
+                              "fontSize": 16,
+                              "fontWeight": "800",
+                              "content": "Retro City et le port"
+                            },
+                            {
+                              "type": "text",
+                              "id": "vz7cu",
+                              "name": "Compte",
+                              "fill": "$text-2",
+                              "fontFamily": "$font-body",
+                              "fontSize": 14,
+                              "fontWeight": "700",
+                              "content": "2 / 4 lieux · encore 2 à trouver"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "GZYzq",
+                          "name": "Barre",
+                          "width": "fill_container",
+                          "height": 8,
+                          "fill": "#0B1826",
+                          "cornerRadius": 4,
+                          "layout": "none",
+                          "children": [
+                            {
+                              "type": "rectangle",
+                              "id": "aqAup",
+                              "x": 0,
+                              "y": 0,
+                              "name": "Rempli",
+                              "width": 523,
+                              "height": 8,
+                              "fill": "$cyan",
+                              "cornerRadius": 4
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "id": "XNZCL",
+                  "name": "Sur-titre",
+                  "fill": "$cyan",
+                  "fontFamily": "$font-body",
+                  "fontSize": 13,
+                  "fontWeight": "800",
+                  "letterSpacing": 2,
+                  "content": "DANS LA MÊME RÉGION"
+                },
+                {
+                  "type": "frame",
+                  "id": "ftgO1",
+                  "name": "Lieux de la région",
+                  "width": "fill_container",
+                  "gap": 16,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "L56bx",
+                      "name": "Vignette Neon Harbour",
+                      "width": "fill_container",
+                      "height": 150,
+                      "stroke": "$gold",
+                      "strokeWidth": 3,
+                      "fill": {
+                        "type": "image",
+                        "enabled": true,
+                        "url": "images/carnet/neon-harbour.jpg",
+                        "mode": "cover"
+                      },
+                      "cornerRadius": [
+                        4,
+                        14,
+                        4,
+                        14
+                      ],
+                      "layout": "none",
+                      "clip": true,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "cuZhv",
+                          "x": 0,
+                          "y": 110,
+                          "name": "Légende",
+                          "width": 270,
+                          "height": 40,
+                          "fill": "#08121DCC",
+                          "padding": [
+                            0,
+                            12
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "cO2PK",
+                              "name": "Nom",
+                              "fill": "$text",
+                              "fontFamily": "$font-body",
+                              "fontSize": 14,
+                              "fontWeight": "800",
+                              "content": "Neon Harbour"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "m3lMx",
+                      "name": "Vignette Toit Néon",
+                      "width": "fill_container",
+                      "height": 150,
+                      "stroke": "$panel-line",
+                      "strokeWidth": 1,
+                      "fill": {
+                        "type": "image",
+                        "enabled": true,
+                        "url": "images/carnet/toit-neon.jpg",
+                        "mode": "cover"
+                      },
+                      "cornerRadius": [
+                        4,
+                        14,
+                        4,
+                        14
+                      ],
+                      "layout": "none",
+                      "clip": true,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "gFjhK",
+                          "x": 0,
+                          "y": 110,
+                          "name": "Légende",
+                          "width": 270,
+                          "height": 40,
+                          "fill": "#08121DCC",
+                          "padding": [
+                            0,
+                            12
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "FnP48",
+                              "name": "Nom",
+                              "fill": "$text",
+                              "fontFamily": "$font-body",
+                              "fontSize": 14,
+                              "fontWeight": "800",
+                              "content": "Toit Néon"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "wX6Bu",
+                      "name": "Vignette Lieu inconnu",
+                      "width": "fill_container",
+                      "height": 150,
+                      "stroke": "$panel-line",
+                      "strokeWidth": 1,
+                      "fill": "#0B1826",
+                      "cornerRadius": [
+                        4,
+                        14,
+                        4,
+                        14
+                      ],
+                      "layout": "none",
+                      "clip": true,
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "cVqFz",
+                          "x": 121,
+                          "y": 50,
+                          "name": "Cadenas",
+                          "width": 24,
+                          "height": 24,
+                          "library": "lucide",
+                          "icon": "lock",
+                          "fill": "$text-3"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "gQq1J",
+                          "x": 0,
+                          "y": 110,
+                          "name": "Légende",
+                          "width": 270,
+                          "height": 40,
+                          "fill": "#0B182600",
+                          "padding": [
+                            0,
+                            12
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "q25quO",
+                              "name": "Nom",
+                              "fill": "$text-3",
+                              "fontFamily": "$font-body",
+                              "fontSize": 14,
+                              "fontWeight": "800",
+                              "content": "???"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "pmems",
+                      "name": "Vignette Lieu inconnu",
+                      "width": "fill_container",
+                      "height": 150,
+                      "stroke": "$panel-line",
+                      "strokeWidth": 1,
+                      "fill": "#0B1826",
+                      "cornerRadius": [
+                        4,
+                        14,
+                        4,
+                        14
+                      ],
+                      "layout": "none",
+                      "clip": true,
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "Mz1QA",
+                          "x": 121,
+                          "y": 50,
+                          "name": "Cadenas",
+                          "width": 24,
+                          "height": 24,
+                          "library": "lucide",
+                          "icon": "lock",
+                          "fill": "$text-3"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "f2eplC",
+                          "x": 0,
+                          "y": 110,
+                          "name": "Légende",
+                          "width": 270,
+                          "height": 40,
+                          "fill": "#0B182600",
+                          "padding": [
+                            0,
+                            12
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "J38Kw",
+                              "name": "Nom",
+                              "fill": "$text-3",
+                              "fontFamily": "$font-body",
+                              "fontSize": 14,
+                              "fontWeight": "800",
+                              "content": "???"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "i8A2W",
+              "x": 1200,
+              "y": 212,
+              "name": "Panneau fiche",
+              "width": 664,
+              "height": 747,
+              "stroke": "$panel-line",
+              "strokeWidth": 1,
+              "fill": {
+                "type": "gradient",
+                "gradientType": "linear",
+                "enabled": true,
+                "rotation": 180,
+                "size": {
+                  "height": 1
+                },
+                "colors": [
+                  {
+                    "color": "#1A3754F2",
+                    "position": 0
+                  },
+                  {
+                    "color": "#0D1D2EF2",
+                    "position": 1
+                  }
+                ]
+              },
+              "cornerRadius": [
+                4,
+                20,
+                4,
+                20
+              ],
+              "layout": "vertical",
+              "gap": 18,
+              "padding": 24,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "J9c4xt",
+                  "name": "Puces",
+                  "gap": 8,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "AsKCf",
+                      "name": "Puce VILLE",
+                      "height": 30,
+                      "stroke": "$panel-line",
+                      "strokeWidth": 1,
+                      "fill": "#0B1826",
+                      "cornerRadius": 15,
+                      "gap": 6,
+                      "padding": [
+                        0,
+                        12
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "OvU7j",
+                          "name": "Icône",
+                          "width": 14,
+                          "height": 14,
+                          "library": "lucide",
+                          "icon": "building-2",
+                          "fill": "$cyan"
+                        },
+                        {
+                          "type": "text",
+                          "id": "PL4Y4",
+                          "name": "Libellé",
+                          "fill": "$cyan",
+                          "fontFamily": "$font-body",
+                          "fontSize": 12,
+                          "fontWeight": "800",
+                          "letterSpacing": 1.5,
+                          "content": "VILLE"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "UuDsd",
+                      "name": "Puce RETRO CITY ET LE PORT",
+                      "height": 30,
+                      "stroke": "$panel-line",
+                      "strokeWidth": 1,
+                      "fill": "#0B1826",
+                      "cornerRadius": 15,
+                      "gap": 6,
+                      "padding": [
+                        0,
+                        12
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "X8EmM",
+                          "name": "Icône",
+                          "width": 14,
+                          "height": 14,
+                          "library": "lucide",
+                          "icon": "map-pin",
+                          "fill": "$text-2"
+                        },
+                        {
+                          "type": "text",
+                          "id": "C3D13w",
+                          "name": "Libellé",
+                          "fill": "$text-2",
+                          "fontFamily": "$font-body",
+                          "fontSize": 12,
+                          "fontWeight": "800",
+                          "letterSpacing": 1.5,
+                          "content": "RETRO CITY ET LE PORT"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "id": "ovt4S",
+                  "name": "Description",
+                  "width": "fill_container",
+                  "fill": "$text",
+                  "fontFamily": "$font-body",
+                  "fontSize": 20,
+                  "fontWeight": "600",
+                  "lineHeight": 1.45,
+                  "content": "Le port de nuit : des grues qui clignotent, des conteneurs en néon et une arche rose au bout du quai. Les karts y tournent jusqu'à l'aube.",
+                  "textGrowth": "fixed-width"
+                },
+                {
+                  "type": "frame",
+                  "id": "eYHb0",
+                  "name": "Détails",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 10,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "rAQXK",
+                      "name": "Détail",
+                      "gap": 10,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "eAiB5",
+                          "name": "Icône",
+                          "width": 18,
+                          "height": 18,
+                          "library": "lucide",
+                          "icon": "calendar",
+                          "fill": "$gold"
+                        },
+                        {
+                          "type": "text",
+                          "id": "b8wTk",
+                          "name": "Texte",
+                          "fill": "$text-2",
+                          "fontFamily": "$font-body",
+                          "fontSize": 15,
+                          "fontWeight": "700",
+                          "content": "Découvert hier à 23:56"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "iwIbo",
+                      "name": "Détail",
+                      "gap": 10,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "DeSmm",
+                          "name": "Icône",
+                          "width": 18,
+                          "height": 18,
+                          "library": "lucide",
+                          "icon": "cloud-moon",
+                          "fill": "$gold"
+                        },
+                        {
+                          "type": "text",
+                          "id": "Iz2Eu",
+                          "name": "Texte",
+                          "fill": "$text-2",
+                          "fontFamily": "$font-body",
+                          "fontSize": 15,
+                          "fontWeight": "700",
+                          "content": "Brume marine, 23:29 sur l'île"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "MXHW1",
+                      "name": "Détail",
+                      "gap": 10,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "jzvl5",
+                          "name": "Icône",
+                          "width": 18,
+                          "height": 18,
+                          "library": "lucide",
+                          "icon": "flag",
+                          "fill": "$gold"
+                        },
+                        {
+                          "type": "text",
+                          "id": "BndXp",
+                          "name": "Texte",
+                          "fill": "$text-2",
+                          "fontFamily": "$font-body",
+                          "fontSize": 15,
+                          "fontWeight": "700",
+                          "content": "Circuit : Neon Harbour · 3 tours"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "K5XfnJ",
+                  "name": "Carte",
+                  "width": "fill_container",
+                  "height": "fill_container",
+                  "stroke": "$panel-line",
+                  "strokeWidth": 1,
+                  "fill": {
+                    "type": "image",
+                    "enabled": true,
+                    "url": "images/carnet/minimap.png",
+                    "mode": "cover"
+                  },
+                  "cornerRadius": [
+                    4,
+                    16,
+                    4,
+                    16
+                  ],
+                  "layout": "none",
+                  "clip": true,
+                  "children": [
+                    {
+                      "type": "ellipse",
+                      "id": "PnWb3",
+                      "x": 40,
+                      "y": 150,
+                      "name": "Repère",
+                      "width": 22,
+                      "height": 22,
+                      "stroke": "#FFFFFF",
+                      "strokeWidth": 4,
+                      "fill": "#FF4FA0"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "eYQDC",
+                      "x": 72,
+                      "y": 146,
+                      "name": "Étiquette",
+                      "height": 30,
+                      "fill": "#08121DE6",
+                      "cornerRadius": 8,
+                      "padding": [
+                        0,
+                        10
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "MKMh3",
+                          "name": "Nom",
+                          "fill": "$text",
+                          "fontFamily": "$font-body",
+                          "fontSize": 13,
+                          "fontWeight": "800",
+                          "content": "Neon Harbour"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "yGFJw",
+                  "name": "Actions",
+                  "width": "fill_container",
+                  "gap": 12,
+                  "children": [
+                    {
+                      "id": "o5zAh",
+                      "type": "ref",
+                      "ref": "KFVRX",
+                      "name": "Voir sur la carte",
+                      "width": "fill_container",
+                      "height": 56,
+                      "descendants": {
+                        "Xywt3/HbzoL": {
+                          "content": "↵"
+                        },
+                        "N8U4WE": {
+                          "content": "VOIR SUR LA CARTE",
+                          "fontSize": 16
+                        }
+                      }
+                    },
+                    {
+                      "id": "IyElL",
+                      "type": "ref",
+                      "ref": "TEx1x",
+                      "name": "Voyage rapide",
+                      "width": "fill_container",
+                      "height": 56,
+                      "descendants": {
+                        "Mppxw/HbzoL": {
+                          "content": "V"
+                        },
+                        "Iqo4f": {
+                          "content": "VOYAGE RAPIDE · 2,2 KM",
+                          "fontSize": 16
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "GCong",
+              "x": 56,
+              "y": 1000,
+              "name": "Aides",
+              "gap": 32,
+              "alignItems": "center",
+              "children": [
+                {
+                  "id": "QDpZt",
+                  "type": "ref",
+                  "ref": "j51lXM",
+                  "name": "Aide Retour au carnet",
+                  "descendants": {
+                    "Bp93D": {
+                      "width": "fit_content",
+                      "padding": [
+                        0,
+                        8
+                      ]
+                    },
+                    "Bp93D/HbzoL": {
+                      "content": "Échap"
+                    },
+                    "F3b3QK": {
+                      "content": "Retour au carnet"
+                    }
+                  }
+                },
+                {
+                  "id": "udRja",
+                  "type": "ref",
+                  "ref": "j51lXM",
+                  "name": "Aide Fiche précédente / suivante",
+                  "descendants": {
+                    "Bp93D": {
+                      "width": "fit_content",
+                      "padding": [
+                        0,
+                        8
+                      ]
+                    },
+                    "Bp93D/HbzoL": {
+                      "content": "← →"
+                    },
+                    "F3b3QK": {
+                      "content": "Fiche précédente / suivante"
+                    }
+                  }
+                },
+                {
+                  "id": "J449gD",
+                  "type": "ref",
+                  "ref": "j51lXM",
+                  "name": "Aide Voir sur la carte",
+                  "descendants": {
+                    "Bp93D/HbzoL": {
+                      "content": "↵"
+                    },
+                    "F3b3QK": {
+                      "content": "Voir sur la carte"
+                    }
+                  }
+                },
+                {
+                  "id": "w0Qer",
+                  "type": "ref",
+                  "ref": "j51lXM",
+                  "name": "Aide Voyage rapide",
+                  "descendants": {
+                    "Bp93D/HbzoL": {
+                      "content": "V"
+                    },
+                    "F3b3QK": {
+                      "content": "Voyage rapide"
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "Io6pj",
+          "x": -900,
+          "y": 16640,
+          "name": "Ligne · Fiche du carnet",
+          "width": 800,
+          "layout": "vertical",
+          "gap": 6,
+          "alignItems": "end",
+          "children": [
+            {
+              "type": "text",
+              "id": "Mt1QY",
+              "name": "Onglet",
+              "fill": "#FFC83D",
+              "fontFamily": "$font-display",
+              "fontSize": 56,
+              "fontWeight": "900",
+              "fontStyle": "italic",
+              "content": "Fiche du carnet"
+            },
+            {
+              "type": "text",
+              "id": "d4MJu",
+              "name": "Note",
+              "fill": "#9CB9D1",
+              "fontFamily": "$font-body",
+              "fontSize": 22,
+              "fontWeight": "700",
+              "content": "Carnet → une fiche · desktop"
             }
           ]
         }

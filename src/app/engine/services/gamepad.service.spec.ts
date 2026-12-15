@@ -357,6 +357,8 @@ describe("ControlsService with a pad", () => {
   });
 
   it("a pad played with on a touch screen: no more auto acceleration", () => {
+    // (auto acceleration chosen: off by default)
+    TestBed.inject(SettingsService).update({ autoAccelerate: true });
     const controls = TestBed.inject(ControlsService);
     connectPad(pad);
     controls.setRacing(true);

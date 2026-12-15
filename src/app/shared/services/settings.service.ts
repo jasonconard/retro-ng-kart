@@ -84,7 +84,7 @@ export const DEFAULT_SETTINGS: Settings = {
   hubProfile: "auto",
   hubView: "chase",
   stickSide: "left",
-  autoAccelerate: true,
+  autoAccelerate: false,
   buttonSize: "medium",
   stickSensitivity: 6,
   gamepadRumble: true,
