@@ -121468,6 +121468,487 @@
               "content": "3 / 5 formats"
             }
           ]
+        },
+        {
+          "type": "frame",
+          "id": "CG04V",
+          "x": 0,
+          "y": 16640,
+          "name": "Fiche du carnet · desktop",
+          "width": 1920,
+          "height": 1080,
+          "fill": "$bg",
+          "layout": "none",
+          "clip": true,
+          "children": [
+            {
+              "type": "rectangle",
+              "id": "v4aBoS",
+              "x": -40,
+              "y": -40,
+              "name": "Jeu figé (flou)",
+              "width": 2000,
+              "height": 1160,
+              "effect": {
+                "type": "blur",
+                "radius": 18
+              },
+              "fill": {
+                "type": "image",
+                "enabled": true,
+                "url": "generated-12.png",
+                "mode": "cover"
+              }
+            },
+            {
+              "type": "rectangle",
+              "id": "YTXIO",
+              "x": 0,
+              "y": 0,
+              "name": "Voile",
+              "width": 1920,
+              "height": 1080,
+              "fill": "#08121DE0"
+            },
+            {
+              "type": "frame",
+              "id": "IWMNj",
+              "x": 0,
+              "y": 0,
+              "name": "Barre d'onglets",
+              "width": 1920,
+              "height": 96,
+              "stroke": "$gold",
+              "strokeWidth": {
+                "bottom": 2
+              },
+              "fill": "#08121DE6",
+              "gap": 24,
+              "padding": [
+                0,
+                56
+              ],
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "f4Lgz",
+                  "name": "Pastille pause",
+                  "stroke": "$gold",
+                  "strokeWidth": 1.5,
+                  "fill": "#FFC83D22",
+                  "cornerRadius": 20,
+                  "padding": [
+                    8,
+                    16
+                  ],
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "ivFI0",
+                      "name": "Texte",
+                      "fill": "$gold",
+                      "fontFamily": "$font-body",
+                      "fontSize": 16,
+                      "fontWeight": "900",
+                      "letterSpacing": 2,
+                      "content": "⏸  PAUSE"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "ox8IJ",
+                  "name": "Touche L",
+                  "height": 28,
+                  "fill": "#F2F6FA",
+                  "cornerRadius": 6,
+                  "padding": [
+                    0,
+                    10
+                  ],
+                  "justifyContent": "center",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "IwTfM",
+                      "name": "Lettre",
+                      "fill": "#0B1622",
+                      "fontFamily": "$font-body",
+                      "fontSize": 14,
+                      "fontWeight": "900",
+                      "content": "L"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "S5aQQI",
+                  "name": "Onglets",
+                  "width": "fill_container",
+                  "gap": 8,
+                  "justifyContent": "center",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "U0DYXY",
+                      "name": "Onglet CARTE",
+                      "height": 96,
+                      "stroke": "#00000000",
+                      "strokeWidth": {
+                        "bottom": 4
+                      },
+                      "fill": "#00000000",
+                      "gap": 10,
+                      "padding": [
+                        0,
+                        22
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "L27V3O",
+                          "name": "Icône",
+                          "width": 24,
+                          "height": 24,
+                          "library": "lucide",
+                          "icon": "map",
+                          "fill": "$text-2"
+                        },
+                        {
+                          "type": "text",
+                          "id": "ltACw",
+                          "name": "Libellé",
+                          "fill": "$text-2",
+                          "fontFamily": "$font-display",
+                          "fontSize": 20,
+                          "fontWeight": "900",
+                          "fontStyle": "italic",
+                          "content": "CARTE"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "OyhAY",
+                      "name": "Onglet DÉFIS",
+                      "height": 96,
+                      "stroke": "#00000000",
+                      "strokeWidth": {
+                        "bottom": 4
+                      },
+                      "fill": "#00000000",
+                      "gap": 10,
+                      "padding": [
+                        0,
+                        22
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "EMWuU",
+                          "name": "Icône",
+                          "width": 24,
+                          "height": 24,
+                          "library": "lucide",
+                          "icon": "flag",
+                          "fill": "$text-2"
+                        },
+                        {
+                          "type": "text",
+                          "id": "RlfuM",
+                          "name": "Libellé",
+                          "fill": "$text-2",
+                          "fontFamily": "$font-display",
+                          "fontSize": 20,
+                          "fontWeight": "900",
+                          "fontStyle": "italic",
+                          "content": "DÉFIS"
+                        },
+                        {
+                          "type": "ellipse",
+                          "id": "CwFNR",
+                          "name": "Badge",
+                          "width": 9,
+                          "height": 9,
+                          "fill": "$red"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "L5PGq",
+                      "name": "Onglet CARNET",
+                      "height": 96,
+                      "stroke": "$gold",
+                      "strokeWidth": {
+                        "bottom": 4
+                      },
+                      "fill": {
+                        "type": "gradient",
+                        "gradientType": "linear",
+                        "enabled": true,
+                        "rotation": 0,
+                        "size": {
+                          "height": 1
+                        },
+                        "colors": [
+                          {
+                            "color": "#FFC83D33",
+                            "position": 0
+                          },
+                          {
+                            "color": "#FFC83D00",
+                            "position": 1
+                          }
+                        ]
+                      },
+                      "gap": 10,
+                      "padding": [
+                        0,
+                        22
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "mtBZS",
+                          "name": "Icône",
+                          "width": 24,
+                          "height": 24,
+                          "library": "lucide",
+                          "icon": "book-open",
+                          "fill": "$gold"
+                        },
+                        {
+                          "type": "text",
+                          "id": "MsB5y",
+                          "name": "Libellé",
+                          "fill": "$gold",
+                          "fontFamily": "$font-display",
+                          "fontSize": 20,
+                          "fontWeight": "900",
+                          "fontStyle": "italic",
+                          "content": "CARNET"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "jDN9h",
+                      "name": "Onglet GARAGE",
+                      "height": 96,
+                      "stroke": "#00000000",
+                      "strokeWidth": {
+                        "bottom": 4
+                      },
+                      "fill": "#00000000",
+                      "gap": 10,
+                      "padding": [
+                        0,
+                        22
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "gB0FV",
+                          "name": "Icône",
+                          "width": 24,
+                          "height": 24,
+                          "library": "lucide",
+                          "icon": "wrench",
+                          "fill": "$text-2"
+                        },
+                        {
+                          "type": "text",
+                          "id": "XJB5j",
+                          "name": "Libellé",
+                          "fill": "$text-2",
+                          "fontFamily": "$font-display",
+                          "fontSize": 20,
+                          "fontWeight": "900",
+                          "fontStyle": "italic",
+                          "content": "GARAGE"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "YSCSR",
+                      "name": "Onglet EN LIGNE",
+                      "height": 96,
+                      "stroke": "#00000000",
+                      "strokeWidth": {
+                        "bottom": 4
+                      },
+                      "fill": "#00000000",
+                      "gap": 10,
+                      "padding": [
+                        0,
+                        22
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "eRhvA",
+                          "name": "Icône",
+                          "width": 24,
+                          "height": 24,
+                          "library": "lucide",
+                          "icon": "users",
+                          "fill": "$text-2"
+                        },
+                        {
+                          "type": "text",
+                          "id": "R8865",
+                          "name": "Libellé",
+                          "fill": "$text-2",
+                          "fontFamily": "$font-display",
+                          "fontSize": 20,
+                          "fontWeight": "900",
+                          "fontStyle": "italic",
+                          "content": "EN LIGNE"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "VKyPn",
+                      "name": "Onglet OPTIONS",
+                      "height": 96,
+                      "stroke": "#00000000",
+                      "strokeWidth": {
+                        "bottom": 4
+                      },
+                      "fill": "#00000000",
+                      "gap": 10,
+                      "padding": [
+                        0,
+                        22
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "g1BfH",
+                          "name": "Icône",
+                          "width": 24,
+                          "height": 24,
+                          "library": "lucide",
+                          "icon": "settings",
+                          "fill": "$text-2"
+                        },
+                        {
+                          "type": "text",
+                          "id": "I2XPmT",
+                          "name": "Libellé",
+                          "fill": "$text-2",
+                          "fontFamily": "$font-display",
+                          "fontSize": 20,
+                          "fontWeight": "900",
+                          "fontStyle": "italic",
+                          "content": "OPTIONS"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "uLxMg",
+                  "name": "Touche R",
+                  "height": 28,
+                  "fill": "#F2F6FA",
+                  "cornerRadius": 6,
+                  "padding": [
+                    0,
+                    10
+                  ],
+                  "justifyContent": "center",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "S3WJF",
+                      "name": "Lettre",
+                      "fill": "#0B1622",
+                      "fontFamily": "$font-body",
+                      "fontSize": 14,
+                      "fontWeight": "900",
+                      "content": "R"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "Sr4cA",
+                  "name": "Reprendre",
+                  "height": 52,
+                  "fill": {
+                    "type": "gradient",
+                    "gradientType": "linear",
+                    "enabled": true,
+                    "rotation": 180,
+                    "size": {
+                      "height": 1
+                    },
+                    "colors": [
+                      {
+                        "color": "#FFE27A",
+                        "position": 0
+                      },
+                      {
+                        "color": "#FFC83D",
+                        "position": 0.45
+                      },
+                      {
+                        "color": "#FF9F1C",
+                        "position": 1
+                      }
+                    ]
+                  },
+                  "cornerRadius": 26,
+                  "gap": 8,
+                  "padding": [
+                    0,
+                    20,
+                    0,
+                    14
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "GzadJ",
+                      "name": "Icône",
+                      "width": 20,
+                      "height": 20,
+                      "library": "lucide",
+                      "icon": "play",
+                      "fill": "$ink"
+                    },
+                    {
+                      "type": "text",
+                      "id": "zoKHR",
+                      "name": "Libellé",
+                      "fill": "$ink",
+                      "fontFamily": "$font-display",
+                      "fontSize": 18,
+                      "fontWeight": "900",
+                      "fontStyle": "italic",
+                      "content": "REPRENDRE"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
         }
       ]
     },

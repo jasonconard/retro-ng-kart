@@ -1092,9 +1092,7 @@ $top-radius: 12px;
   top: auto;
   bottom: max(28px, var(--safe-bottom));
   gap: 4px 12px;
-  // (the two texts on one baseline, the line centred in the pill)
-  align-items: baseline;
-  align-content: center;
+  align-items: center;
   min-height: 48px;
   padding: 6px 20px;
   border: 2px solid #8b5cf6;
@@ -1107,6 +1105,12 @@ $top-radius: 12px;
   &:has(.go) {
     padding-right: 6px;
   }
+  // (the two texts on one baseline, together centred in the pill)
+  .label {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 12px;
+  }
   .eyebrow {
     @include rr-eyebrow;
     // (no letter-spacing after the last letter: the same room left and right)
@@ -1116,10 +1120,7 @@ $top-radius: 12px;
     font-size: 17px;
     font-weight: 800;
   }
-  // (the button: centred, not on the texts' baseline)
-  .go {
-    align-self: center;
-  }
+
   // (a pill in the pill: its own height, 6px all round, a glow rather than growing
   // into the border)
   .go {

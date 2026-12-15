@@ -46,8 +46,10 @@
         </button>
       } @else {
         <div class="prompt">
-          <span class="eyebrow">{{ "ch.prompt" | t }}</span>
-          <b>{{ name() }}</b>
+          <span class="label">
+            <span class="eyebrow">{{ "ch.prompt" | t }}</span>
+            <b>{{ name() }}</b>
+          </span>
           <button type="button" class="go" data-sfx="confirm" (click)="start()">
             @if (pad()) {
               <app-pad-button glyph="A" /> {{ "ch.startPad" | t }}

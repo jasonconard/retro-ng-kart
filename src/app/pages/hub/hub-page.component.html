@@ -231,23 +231,25 @@
 
   @if (freeSite(); as site) {
     <div class="site" [class.hidden]="!!carnet.toast()">
-      <span class="eyebrow">
-        @switch (site.kind) {
-          @case ("arena") {
-            Arène
+      <span class="label">
+        <span class="eyebrow">
+          @switch (site.kind) {
+            @case ("arena") {
+              Arène
+            }
+            @case ("village") {
+              Village
+            }
+            @case ("place") {
+              Lieu
+            }
+            @default {
+              Circuit
+            }
           }
-          @case ("village") {
-            Village
-          }
-          @case ("place") {
-            Lieu
-          }
-          @default {
-            Circuit
-          }
-        }
+        </span>
+        <b>{{ site.name }}</b>
       </span>
-      <b>{{ site.name }}</b>
       @if (entrance() && !showTouch()) {
         <button class="go" type="button" data-sfx="confirm" (click)="enter()">
           @if (padActive()) {
