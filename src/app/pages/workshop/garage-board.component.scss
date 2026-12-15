@@ -558,8 +558,16 @@
 
 @media (max-width: 760px) and (orientation: portrait) {
   @include phone;
+  // (a short phone: a smaller showroom, so the pilot's sheet shows whole)
   .board {
-    grid-template-rows: 236px auto minmax(0, 1fr);
+    grid-template-rows: clamp(170px, 30svh, 236px) auto minmax(0, 1fr);
+  }
+  .grid {
+    gap: 6px;
+  }
+  .pilots,
+  .side {
+    overscroll-behavior: contain;
   }
   .stage {
     grid-row: 1;
