@@ -14,6 +14,7 @@ import { joinLink } from "./multi-code";
 import { KART_KEEP_ALIVE, KART_RATE, NAME_KEY, NAME_MAX } from "./multi-config";
 import {
   AiKart,
+  EruptMessage,
   ItemMessage,
   KartLook,
   KartState,
@@ -245,6 +246,8 @@ export class MultiService {
   private aisAt = -Infinity;
   /** The objects' messages come, for the race's next step (their sender's id) */
   private items: [string, ItemMessage][] = [];
+  /** The host's eruptions come (a guest), for the race's next step */
+  private eruptions: EruptMessage[] = [];
   private lastRace: RaceProgress | null = null;
   private readonly onVisible = () => {
     if (document.visibilityState === "visible") {
@@ -634,6 +637,22 @@ export class MultiService {
     }
   }
 
+  /** The host: its volcano's eruption, to the guests racing */
+  sendEruption(message: EruptMessage) {
+    const setup = this.raceSetup();
+    const to = setup ? this.racingGuests(setup) : [];
+    if (this.host && to.length > 0) {
+      this.host.sendRace(message, to);
+    }
+  }
+
+  /** A guest: the host's eruptions come since the last call, in order */
+  takeEruptions(): EruptMessage[] {
+    const eruptions = this.eruptions;
+    this.eruptions = [];
+    return eruptions;
+  }
+
   /** The objects' messages come since the last call (their sender's id), in order */
   takeItems(): [string, ItemMessage][] {
     const items = this.items;
@@ -755,6 +774,13 @@ export class MultiService {
         // (kept for the race's next step; a race never read: not piled up)
         if (this.raceSetup() && this.items.length < 256) {
           this.items.push([from, message]);
+        }
+        break;
+      }
+      case "erupt": {
+        // (the host's only; a race never read: not piled up)
+        if (!this.host && this.raceSetup() && this.eruptions.length < 32) {
+          this.eruptions.push(message);
         }
         break;
       }
@@ -967,6 +993,7 @@ export class MultiService {
     this.lobby.set(null);
     this.progress.clear();
     this.items = [];
+    this.eruptions = [];
     this.raceGoAt.set(null);
     this.raceSetup.set(null);
   }

@@ -118,6 +118,59 @@ describe("Volcano", () => {
     v.dispose();
   });
 
+  it("an eruption drawn ahead (`lead`) starts, and lands, that much later", () => {
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    const { volcano: v, hits } = volcano(() => 0, { lake: false, lead: 500 });
+    const near = kart(800, 500);
+    v.tick(0, [near], near);
+    v.tick(1000, [near], near);
+    v.tick(1000 + LANDED, [near], near);
+    expect(hits).toEqual([]);
+    v.tick(1500 + LANDED, [near], near);
+    expect(hits).toEqual([near]);
+    v.dispose();
+  });
+
+  it("from elsewhere (`remote`): draws none, plays the ones it hears of when their time comes", () => {
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    const {
+      volcano: v,
+      hits,
+      scene,
+    } = volcano(() => 0, {
+      lake: false,
+      remote: true,
+    });
+    const near = kart(600, 300);
+    for (let now = 0; now < 20_000; now += 500) {
+      v.tick(now, [near], near);
+    }
+    expect(hits).toEqual([]);
+    expect(scene.children.length).toBe(0);
+    // (anywhere it is told, not its own targets)
+    v.play({ at: 21_000, targets: [[600, 300]] });
+    v.tick(20_500, [near], near);
+    expect(scene.children.length).toBe(0);
+    v.tick(21_000, [near], near);
+    expect(scene.children.length).toBeGreaterThan(0);
+    v.tick(21_000 + LANDED, [near], near);
+    expect(hits).toEqual([near]);
+    v.dispose();
+  });
+
+  it("an eruption heard of too late: its bombs landed already left out", () => {
+    const { volcano: v, hits } = volcano(() => 0, {
+      lake: false,
+      remote: true,
+    });
+    const near = kart(800, 500);
+    v.play({ at: 0, targets: [[800, 500]] });
+    v.tick(LANDED + 100, [near], near);
+    v.tick(LANDED + 200, [near], near);
+    expect(hits).toEqual([]);
+    v.dispose();
+  });
+
   it("keeps its smoke and fire within its budget", () => {
     vi.spyOn(Math, "random").mockReturnValue(0.5);
     const { volcano: v, scene } = volcano(() => 0, {

@@ -37,10 +37,18 @@ export interface CircuitVolcano {
   targets: [number, number][];
 }
 
+/** An eruption: when it starts (ms), where its bombs fall one after the other (map px) */
+export interface Eruption {
+  at: number;
+  targets: [number, number][];
+}
+
 export interface VolcanoHost {
   heightAt(x: number, y: number): number;
   /** A bomb landed next to the kart */
   hit(racer: Racer, now: number): void;
+  /** An eruption drawn here (a race together's host: told to the others) */
+  erupted?(eruption: Eruption): void;
 }
 
 /**
@@ -53,6 +61,13 @@ export interface VolcanoOptions {
   lake?: boolean;
   relief?: boolean;
   puffs?: number;
+  /**
+   * Its eruptions come from elsewhere (a race together's guest: `play`), none drawn
+   * here
+   */
+  remote?: boolean;
+  /** An eruption drawn starts this long after (ms: the others told in time) */
+  lead?: number;
 }
 
 const BOMB_FLIGHT = 2600;
@@ -108,6 +123,10 @@ export class Volcano {
   private readonly lavaTexture: CanvasTexture | null = null;
   private readonly relief: boolean;
   private readonly maxPuffs: number;
+  private readonly remote: boolean;
+  private readonly lead: number;
+  /** The eruptions drawn or heard of, not started yet */
+  private readonly pending: Eruption[] = [];
   private readonly bombGeometry: BufferGeometry;
   private readonly puffGeometry: BufferGeometry;
   private readonly fireGeometry: BufferGeometry;
@@ -128,6 +147,8 @@ export class Volcano {
   ) {
     this.relief = options.relief ?? false;
     this.maxPuffs = options.puffs ?? SMOKE_PUFFS * 10;
+    this.remote = options.remote ?? false;
+    this.lead = options.lead ?? 0;
     if (options.lake ?? true) {
       // The lava lake: a low-poly disc, its texture flowing
       this.lavaTexture = Volcano.lavaTexture();
@@ -154,19 +175,33 @@ export class Volcano {
 
   /** Physics step: eruptions start, the bombs land (and hit) */
   tick(now: number, racers: Racer[], player: Racer) {
-    if (this.nextEruption < 0) {
-      this.nextEruption = now + this.delay();
+    if (!this.remote) {
+      if (this.nextEruption < 0) {
+        this.nextEruption = now + this.delay();
+      }
+      if (now >= this.nextEruption) {
+        const eruption = { at: now + this.lead, targets: this.draw(player) };
+        this.host.erupted?.(eruption);
+        this.pending.push(eruption);
+        this.erupts(now);
+        this.nextEruption = now + this.delay();
+      }
     }
-    if (now >= this.nextEruption) {
-      this.erupt(now, player);
-      this.nextEruption = now + this.delay();
-    }
+    this.erupts(now);
     for (const bomb of this.bombs) {
       if (!bomb.landed && now >= bomb.launch + BOMB_FLIGHT) {
         bomb.landed = true;
         this.land(bomb, now, racers);
       }
     }
+  }
+
+  /**
+   * An eruption heard of (a race together's guest: the host's), started when its
+   * time comes (late: its bombs already landed left out)
+   */
+  play(eruption: Eruption) {
+    this.pending.push(eruption);
   }
 
   /** Every frame: the lava flows, the smoke rises, the bombs fly */
@@ -258,6 +293,9 @@ export class Volcano {
     this.lastSmoke += waited;
     this.rumbleUntil += waited;
     this.impactAt += waited;
+    for (const eruption of this.pending) {
+      eruption.at += waited;
+    }
     for (const bomb of this.bombs) {
       bomb.launch += waited;
       bomb.trailAt += waited;
@@ -287,6 +325,7 @@ export class Volcano {
       this.removeBomb(bomb);
     }
     this.bombs.length = 0;
+    this.pending.length = 0;
     for (const puff of this.puffs) {
       this.scene.remove(puff.mesh);
       puff.material.dispose();
@@ -321,11 +360,25 @@ export class Volcano {
     return from + Math.random() * (to - from);
   }
 
-  private erupt(now: number, player: Racer) {
-    this.rumbleUntil = now + RUMBLE_TIME;
+  /** The eruptions whose time has come: started */
+  private erupts(now: number) {
+    for (let i = 0; i < this.pending.length;) {
+      const eruption = this.pending[i];
+      if (eruption.at <= now) {
+        this.pending.splice(i, 1);
+        this.erupt(eruption, now);
+      } else {
+        i++;
+      }
+    }
+  }
+
+  /** Where an eruption's bombs fall: half of them near the player (when on the volcano) */
+  private draw(player: Racer): [number, number][] {
     const { targets } = this.config;
+    const drawn: [number, number][] = [];
     if (targets.length === 0) {
-      return;
+      return drawn;
     }
     const near = targets.filter(
       ([x, y]) => Math.hypot(x - player.x, y - player.y) < PLAYER_AIM_RANGE
@@ -344,14 +397,29 @@ export class Volcano {
         target = pool[Math.floor(Math.random() * pool.length)];
       }
       used.add(targets.indexOf(target));
-      this.launch(now + i * BOMB_STAGGER, target[0], target[1]);
+      drawn.push([target[0], target[1]]);
     }
+    return drawn;
+  }
+
+  private erupt({ at, targets }: Eruption, now: number) {
+    this.rumbleUntil = at + RUMBLE_TIME;
+    if (targets.length === 0) {
+      return;
+    }
+    targets.forEach(([x, y], i) => {
+      const launch = at + i * BOMB_STAGGER;
+      // (heard of too late: landed already)
+      if (launch + BOMB_FLIGHT > now) {
+        this.launch(launch, x, y);
+      }
+    });
     // A burst of fire out of the crater
     for (let i = 0; i < 10; i++) {
       const a = Math.random() * Math.PI * 2;
       const v = 0.01 + Math.random() * 0.02;
       this.puff(
-        now,
+        at,
         this.config.x,
         -this.config.y,
         this.config.rimHeight,

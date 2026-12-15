@@ -1,4 +1,5 @@
 import {
+  ERUPT_BOMBS_MAX,
   KART_FLAGS,
   MultiMessage,
   PROTOCOL,
@@ -131,6 +132,14 @@ describe("online protocol", () => {
         k: [{ id: "a1", s: [5, 1, 2, 3, 4, 5, 6, 0], r: [3.5, 61_000] }],
       },
       { t: "race-end" },
+      {
+        t: "erupt",
+        at: 41_250,
+        b: [
+          [812, 455],
+          [790, 470],
+        ],
+      },
     ];
     for (const message of messages) {
       expect(decode(encode(message))).toEqual(message);
@@ -158,6 +167,13 @@ describe("online protocol", () => {
       '{"t":"join","player":{"id":"p1","name":"Test2","look":{"driver":"a","vehicle":"b","gadget":"c","tyres":"d"},"host":false,"presence":"island","color":4}}',
       '{"t":"leave","id":"p1","reason":"bored"}',
       '{"t":"world","world":{"hours":-1,"weather":null}}',
+      '{"t":"erupt","b":[[1,2]]}',
+      '{"t":"erupt","at":-5,"b":[[1,2]]}',
+      '{"t":"erupt","at":5,"b":[[1,"x"]]}',
+      '{"t":"erupt","at":5,"b":[[1,2,3]]}',
+      `{"t":"erupt","at":5,"b":${JSON.stringify(
+        Array.from({ length: ERUPT_BOMBS_MAX + 1 }, () => [1, 2])
+      )}}`,
       "x".repeat(9000),
     ]) {
       expect(decode(text)).toBeNull();
@@ -170,6 +186,24 @@ describe("online protocol", () => {
       '{"t":"hello","protocol":1,"version":"0.1.22","name":"Test2","look":{"driver":"a","vehicle":"b","gadget":"c","tyres":"d"}}'
     );
     expect(old).toMatchObject({ t: "hello", protocol: 1, version: "0.1.22" });
+  });
+
+  it("refuses another protocol's hello: an older game's (before the eruptions) gets « version »", () => {
+    // (multi-session.ts: protocol or version not the same, refused, the guest
+    // offered the update)
+    const before = decode(
+      `{"t":"hello","protocol":${PROTOCOL - 1},"version":"0.1.26","name":"Test2","look":{"driver":"a","vehicle":"b","gadget":"c","tyres":"d"}}`
+    );
+    expect(before).toMatchObject({ t: "hello", protocol: PROTOCOL - 1 });
+    expect(PROTOCOL).toBeGreaterThanOrEqual(6);
+  });
+
+  it("keeps an eruption's message small", () => {
+    const b = Array.from(
+      { length: ERUPT_BOMBS_MAX },
+      (_, i) => [1000 + i, 2000 + i] as [number, number]
+    );
+    expect(encode({ t: "erupt", at: 123_456, b }).length).toBeLessThan(256);
   });
 
   it("keeps the pseudos short and clean", () => {

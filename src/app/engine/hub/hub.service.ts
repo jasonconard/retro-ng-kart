@@ -144,6 +144,12 @@ import {
 } from "../multi/multi-protocol";
 import { HubOnlineRace } from "./race/hub-online-race";
 import { OnlineItemsLink, OnlinePowers } from "./race/hub-online-items";
+import {
+  ERUPTION_LEAD,
+  eruptMessage,
+  eruptionAim,
+  eruptionOf,
+} from "./race/hub-online-volcano";
 import { RemotePlayer } from "../multi/multi-session";
 import { HubRemoteKarts } from "./hub-remote-karts";
 import { KartBuffer, KartSample } from "../multi/kart-buffer";
@@ -3001,10 +3007,10 @@ export class HubService {
           : new Powers(scene, racers, this.powerHost(race), null, options);
         race.items = this.powers;
       }
-      // Its volcano's eruptions, the bombs falling on its track (alone: a race
-      // together has none, the bombs' places would be each player's own)
-      if (course.volcano && !online) {
-        this.volcano = this.raceVolcano(scene, course.volcano);
+      // Its volcano's eruptions, the bombs falling on its track (a race together:
+      // the host's, the same for all: hub/race/hub-online-volcano.ts)
+      if (course.volcano) {
+        this.volcano = this.raceVolcano(scene, course.volcano, race, online);
       }
       this.startRaceMusic(course);
       this.oldDome?.dispose();
@@ -3406,9 +3412,16 @@ export class HubService {
   /**
    * A race's volcano on the island (world/volcano.ts): its lake the island's own lava
    * (its height the ground's in the crater, its rim `rise` over it), its bombs' marks
-   * laid on the relief; a bomb spins out the karts round it (a shield takes it)
+   * laid on the relief; a bomb spins out the karts round it (a shield takes it). A
+   * race together: the host draws the eruptions and tells the guests, who play
+   * them; each kart's bombs judged on its own player's side (as the traps)
    */
-  private raceVolcano(scene: Scene, volcano: HubRaceVolcano): Volcano {
+  private raceVolcano(
+    scene: Scene,
+    volcano: HubRaceVolcano,
+    race: HubRace,
+    online: HubOnlineRace | null
+  ): Volcano {
     const heightAt = (x: number, y: number) =>
       this.terrain?.heightAt(x, y) ?? 0;
     const { rise, ...config } = volcano;
@@ -3419,14 +3432,28 @@ export class HubService {
       {
         heightAt,
         hit: (racer, now) => {
-          if (this.powers) {
+          if (this.powers instanceof OnlinePowers) {
+            this.powers.trapHit(racer, now, HIT_SPIN);
+          } else if (this.powers) {
             this.powers.hit(racer, now, HIT_SPIN);
-          } else {
+          } else if (!race.remotes.has(racer)) {
             spinKart(racer, now);
           }
         },
+        ...(online?.host
+          ? {
+              erupted: (eruption) =>
+                this.multi.sendEruption(eruptMessage(eruption, race.startTime)),
+            }
+          : {}),
       },
-      { lake: false, relief: true, puffs: VOLCANO_PUFFS }
+      {
+        lake: false,
+        relief: true,
+        puffs: VOLCANO_PUFFS,
+        remote: !!online && !online.host,
+        lead: online?.host ? ERUPTION_LEAD : 0,
+      }
     );
   }
 
@@ -3536,7 +3563,21 @@ export class HubService {
     // The circuit's traps and belts, its volcano's bombs: on every kart
     this.features?.tick(now, player, race.racers);
     if (this.volcano && race.started(now)) {
-      this.volcano.tick(now, race.racers, player);
+      const volcano = this.volcano;
+      // (a race together: a guest plays the host's eruptions, the host aims at each
+      // player in turn)
+      let aim = player;
+      if (online && !online.host) {
+        for (const message of this.multi.takeEruptions()) {
+          volcano.play(eruptionOf(message, race.startTime));
+        }
+      } else if (online) {
+        const humans = race.racers.filter(
+          (racer) => racer === player || online.human(racer)
+        );
+        aim = eruptionAim(humans, player, now - race.startTime);
+      }
+      volcano.tick(now, race.racers, aim);
     }
     this.raceSlipstream.set(race.draft);
     this.raceSlipstreamBoost.set(race.draftBoostAt);
