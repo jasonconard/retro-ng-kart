@@ -1213,3 +1213,70 @@ export const GARAGE_TABS: GarageTab[] = [
   { id: "custom", label: "Personnalisation", icon: "palette" },
   { id: "talent", label: "Talent", icon: "sparkles" },
 ];
+
+/** A pilot's nickname and role, shown on its card in the garage (Roam Riders) */
+export const PILOT_BIOS: Record<
+  string,
+  { nickname: string; role: string; roleEn: string }
+> = {
+  loki: {
+    nickname: "Le Viking",
+    role: "Navigateur des mers du nord",
+    roleEn: "Sailor of the northern seas",
+  },
+  "punk-fox": {
+    nickname: "Riff",
+    role: "Guitariste des quais",
+    roleEn: "Guitarist of the docks",
+  },
+  "turbo-tina": {
+    nickname: "Feu vert",
+    role: "Pilote d'usine",
+    roleEn: "Factory driver",
+  },
+  "captain-bolt": {
+    nickname: "Ampère",
+    role: "Héros de l'usine de robots",
+    roleEn: "Hero of the robot factory",
+  },
+  tooney: {
+    nickname: "Toon",
+    role: "Lapin du potager",
+    roleEn: "Rabbit of the vegetable patch",
+  },
+  "ninja-drift": {
+    nickname: "Ombre",
+    role: "Gardien du château",
+    roleEn: "Guardian of the castle",
+  },
+  "hat-trick": {
+    nickname: "Le Magicien",
+    role: "Illusionniste de la gorge",
+    roleEn: "Illusionist of the gorge",
+  },
+  "luna-star": {
+    nickname: "Comète",
+    role: "Astronaute de la station",
+    roleEn: "Astronaut of the station",
+  },
+  "nonna-nitro": {
+    nickname: "Mamie Turbo",
+    role: "Chimiste du labo",
+    roleEn: "Chemist of the lab",
+  },
+  "rex-rumble": {
+    nickname: "T-Rex",
+    role: "Roi du volcan",
+    roleEn: "King of the volcano",
+  },
+  "chef-pepper": {
+    nickname: "Piment",
+    role: "Chef du bistrot de la ville",
+    roleEn: "Chef of the city bistro",
+  },
+  "dark-bald": {
+    nickname: "L'Ombre chauve",
+    role: "Commandant du vaisseau",
+    roleEn: "Commander of the ship",
+  },
+};

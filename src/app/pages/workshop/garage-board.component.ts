@@ -1,0 +1,307 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+  viewChild,
+} from "@angular/core";
+import { Driver } from "../../engine/models/driver";
+import { DriverService } from "../../engine/services/driver.service";
+import { pilotLook, portraitUrl } from "../../engine/kart3d/kart3d-looks";
+import {
+  DIFFICULTIES,
+  EFFECTS,
+  EFFECT_COLORS,
+  EffectId,
+  GaragePart,
+  PILOT_BIOS,
+  STATS,
+  TALENTS,
+  TYRES,
+  VEHICLES,
+} from "../../menu/catalog";
+import { MenuStateService, STAT_LIMIT } from "../../menu/menu-state.service";
+import { IconComponent } from "../../menu/ui/icon.component";
+import { KartShowroomComponent } from "../../menu/ui/kart-showroom.component";
+import {
+  I18nService,
+  TextKey,
+  TranslatePipe,
+} from "../../shared/i18n/i18n.service";
+
+/** The lines moved through with ↑ ↓ (← → change them) */
+export type GarageRow = "pilot" | "vehicle" | "tyres" | "gadget" | "custom";
+export const GARAGE_ROWS: GarageRow[] = [
+  "pilot",
+  "vehicle",
+  "tyres",
+  "gadget",
+  "custom",
+];
+/** The phone's sub-tabs */
+export type GarageSub = "pilot" | "vehicle" | "stats";
+
+/** A part's line: its category, its name, its place in the list */
+export interface PartRow {
+  row: Exclude<GarageRow, "pilot" | "custom">;
+  label: TextKey;
+  icon: string;
+  name: string;
+  position: string;
+}
+
+/** A stat's notch: kept (gold), gained (green), lost (red) or empty */
+function cellOf(i: number, base: number, value: number): string {
+  if (i < Math.min(base, value)) {
+    return "on";
+  }
+  if (i < value) {
+    return "gain";
+  }
+  return i < base ? "loss" : "off";
+}
+
+/** The parts of a list that can be chosen (the locked ones skipped) */
+function usable(parts: GaragePart[], locked: (p: GaragePart) => boolean) {
+  return parts.filter((part) => !locked(part));
+}
+
+/**
+ * The Roam Riders garage, one board: the pilots' grid, the kart on its podium (3D),
+ * the cylinder class, the parts changed with ‹ ›, the effects, the stats and the pilot's
+ * card. Used by the workshop page (first launch, the island's garage building) and by
+ * the pause's Garage tab. The keys come from its host (onKey).
+ */
+@Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  selector: "app-garage-board",
+  templateUrl: "./garage-board.component.html",
+  styleUrls: ["./garage-board.component.scss"],
+  imports: [IconComponent, KartShowroomComponent, TranslatePipe],
+})
+export class GarageBoardComponent {
+  readonly state = inject(MenuStateService);
+  private readonly i18n = inject(I18nService);
+  private readonly showroom = viewChild(KartShowroomComponent);
+
+  /** In the pause: a note that the changes apply on resuming */
+  readonly inPause = input(false);
+  /** Enter pressed on the board */
+  readonly confirmed = output<void>();
+
+  readonly drivers = inject(DriverService).drivers;
+  readonly driver = this.state.driver;
+  readonly difficulties = DIFFICULTIES;
+  readonly effects = EFFECTS;
+  readonly colors = EFFECT_COLORS;
+  readonly stats = STATS;
+  readonly notches = Array.from({ length: STAT_LIMIT }, (_, i) => i);
+
+  readonly row = signal<GarageRow>("vehicle");
+  readonly sub = signal<GarageSub>("vehicle");
+  readonly effectsOpen = signal(false);
+
+  readonly portrait = (driver: Driver) => portraitUrl(driver.id);
+  readonly bio = computed(() => {
+    const id = this.driver().id;
+    const bio = PILOT_BIOS[id];
+    const gabarit = pilotLook(id).gabarit;
+    return {
+      nickname: bio?.nickname ?? "",
+      role: bio ? (this.i18n.language() === "en" ? bio.roleEn : bio.role) : "",
+      gabarit: this.i18n.t(`garage.gabarit.${gabarit}` as TextKey),
+      talent: TALENTS[id] ?? null,
+    };
+  });
+
+  /** The effects' line: how many are on */
+  readonly effectsText = computed(() => {
+    const on = EFFECTS.filter((e) => this.state.effects()[e.id].on).length;
+    if (on === 0) {
+      return this.i18n.t("garage.effectsNone");
+    }
+    return on === 1
+      ? this.i18n.t("garage.effectsOne")
+      : this.i18n.t("garage.effectsOn", { n: on });
+  });
+
+  readonly parts = computed<PartRow[]>(() => {
+    const line = (
+      row: PartRow["row"],
+      label: TextKey,
+      list: GaragePart[],
+      current: GaragePart
+    ): PartRow => {
+      const index = list.findIndex((part) => part.id === current.id);
+      return {
+        row,
+        label,
+        icon: current.icon,
+        name: current.name,
+        position: `${index + 1}/${list.length}`,
+      };
+    };
+    return [
+      line("vehicle", "garage.vehicle", VEHICLES, this.state.vehicle()),
+      line("tyres", "garage.tyres", TYRES, this.state.tyres()),
+      line(
+        "gadget",
+        "garage.gadget",
+        this.state.gadgets(),
+        this.state.gadget()
+      ),
+    ];
+  });
+
+  /** Each stat: the driver's, the parts' change (gold, green gain, red loss) */
+  readonly statLines = computed(() => {
+    const stats = this.driver().stats as unknown as Record<string, number>;
+    const deltas = this.state.deltas() as Record<string, number | undefined>;
+    return STATS.map(({ key }) => {
+      const base = Math.min(STAT_LIMIT, stats[key] ?? 0);
+      const delta = deltas[key] ?? 0;
+      const value = Math.max(1, Math.min(STAT_LIMIT, base + delta));
+      return {
+        key,
+        label: `stat.${key}` as TextKey,
+        delta: value - base,
+        cells: this.notches.map((i) => cellOf(i, base, value)),
+      };
+    });
+  });
+
+  selectDriver(driver: Driver) {
+    this.state.selectDriver(driver);
+    this.row.set("pilot");
+  }
+
+  setDifficulty(id: string) {
+    this.state.difficultyId.set(id);
+  }
+
+  /** The next (1) or previous (-1) choice on a line */
+  step(row: GarageRow, direction: 1 | -1) {
+    this.row.set(row);
+    switch (row) {
+      case "pilot": {
+        const drivers = this.drivers();
+        const index = drivers.findIndex((d) => d.id === this.driver().id);
+        this.state.selectDriver(
+          drivers[(index + direction + drivers.length) % drivers.length]
+        );
+        break;
+      }
+      case "vehicle":
+        this.stepPart(VEHICLES, this.state.vehicle(), direction, (id) =>
+          this.state.setLoadout({ vehicle: id })
+        );
+        break;
+      case "tyres":
+        this.stepPart(TYRES, this.state.tyres(), direction, (id) =>
+          this.state.setLoadout({ tyres: id })
+        );
+        break;
+      case "gadget":
+        this.stepPart(
+          this.state.gadgets(),
+          this.state.gadget(),
+          direction,
+          (id) => this.state.setLoadout({ gadget: id })
+        );
+        break;
+      case "custom":
+        this.effectsOpen.set(true);
+        break;
+    }
+  }
+
+  toggleEffect(id: EffectId) {
+    this.state.setEffect(id, { on: !this.state.effects()[id].on });
+  }
+
+  colorEffect(id: EffectId, color: string) {
+    this.state.setEffect(id, { on: true, color });
+  }
+
+  /** A random pilot and random parts */
+  random() {
+    const pick = <T>(list: T[]) =>
+      list[Math.floor(Math.random() * list.length)];
+    const locked = (part: GaragePart) => this.state.isLocked(part);
+    this.state.selectDriver(pick(this.drivers()));
+    this.state.setLoadout({
+      vehicle: pick(usable(VEHICLES, locked)).id,
+      tyres: pick(usable(TYRES, locked)).id,
+      gadget: pick(usable(this.state.gadgets(), locked)).id,
+    });
+  }
+
+  /** The keyboard (and a pad, through its keys): true when the key was used */
+  onKey(event: KeyboardEvent): boolean {
+    if (this.effectsOpen()) {
+      if (event.key === "Escape" || event.key === "Enter") {
+        this.effectsOpen.set(false);
+        return true;
+      }
+      return false;
+    }
+    const index = GARAGE_ROWS.indexOf(this.row());
+    switch (event.key) {
+      case "ArrowUp":
+        this.row.set(GARAGE_ROWS[Math.max(0, index - 1)]);
+        return true;
+      case "ArrowDown":
+        this.row.set(GARAGE_ROWS[Math.min(GARAGE_ROWS.length - 1, index + 1)]);
+        return true;
+      case "ArrowLeft":
+        this.step(this.row(), -1);
+        return true;
+      case "ArrowRight":
+        this.step(this.row(), 1);
+        return true;
+      case "Enter":
+        if (this.row() === "custom") {
+          this.effectsOpen.set(true);
+        } else {
+          this.confirmed.emit();
+        }
+        return true;
+      case "q":
+      case "Q":
+        this.showroom()?.turn(-1);
+        return true;
+      case "e":
+      case "E":
+        this.showroom()?.turn(1);
+        return true;
+      case "c":
+      case "C":
+      case "r":
+      case "R":
+        this.random();
+        return true;
+    }
+    return false;
+  }
+
+  private stepPart(
+    list: GaragePart[],
+    current: GaragePart,
+    direction: 1 | -1,
+    set: (id: string) => void
+  ) {
+    const choices = usable(list, (part) => this.state.isLocked(part));
+    if (choices.length === 0) {
+      return;
+    }
+    const index = choices.findIndex((part) => part.id === current.id);
+    const next =
+      choices[
+        (Math.max(0, index) + direction + choices.length) % choices.length
+      ];
+    set(next.id);
+  }
+}

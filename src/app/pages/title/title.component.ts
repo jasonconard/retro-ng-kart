@@ -92,8 +92,7 @@ export class TitleComponent {
       this.state.mode.set(GameMode.hub);
     }
     setTimeout(
-      () =>
-        void this.router.navigate(known ? ["/hub"] : ["/pilote", GameMode.hub]),
+      () => void this.router.navigate(known ? ["/hub"] : ["/atelier"]),
       280
     );
   }

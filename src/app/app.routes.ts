@@ -16,6 +16,14 @@ export const routes: Routes = [
       import("./pages/title/title.component").then((m) => m.TitleComponent),
   },
   {
+    // The garage (Roam Riders): the first launch, the island's garage building
+    path: "atelier",
+    loadComponent: () =>
+      import("./pages/workshop/workshop.component").then(
+        (m) => m.WorkshopComponent
+      ),
+  },
+  {
     path: "pilote/:mode",
     loadComponent: () =>
       import("./pages/driver-choice/driver-choice.component").then(

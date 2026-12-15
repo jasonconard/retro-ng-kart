@@ -1,0 +1,216 @@
+<div class="board" [attr.data-sub]="sub()">
+  <!-- Phones: one panel at a time -->
+  <nav class="subtabs" role="tablist">
+    @for (
+      item of [
+        ["pilot", "garage.pilot"],
+        ["vehicle", "garage.vehicleRows"],
+        ["stats", "garage.stats"],
+      ];
+      track item[0]
+    ) {
+      <button
+        type="button"
+        role="tab"
+        [class.on]="sub() === item[0]"
+        [attr.aria-selected]="sub() === item[0]"
+        (click)="sub.set($any(item[0]))"
+      >
+        {{ $any(item[1]) | t }}
+      </button>
+    }
+  </nav>
+
+  <!-- The pilots -->
+  <section class="gpanel pilots" [class.focus]="row() === 'pilot'">
+    <h3 class="eyebrow">{{ "garage.pilot" | t }} · {{ driver().name }}</h3>
+    <div class="grid">
+      @for (d of drivers(); track d.id) {
+        <button
+          type="button"
+          class="cell"
+          [class.on]="d.id === driver().id"
+          [attr.aria-label]="d.name"
+          [attr.aria-pressed]="d.id === driver().id"
+          (click)="selectDriver(d)"
+        >
+          <img [src]="portrait(d)" alt="" loading="lazy" />
+        </button>
+      }
+    </div>
+    @let card = bio();
+    <div class="card">
+      <div class="card-name">
+        <b>{{ driver().name }}</b>
+        @if (card.nickname) {
+          <span>« {{ card.nickname }} » · {{ card.gabarit }}</span>
+        }
+      </div>
+      @if (card.role) {
+        <p class="role">{{ card.role }}</p>
+      }
+      @if (card.talent; as talent) {
+        <p class="talent">
+          <span>✦ {{ talent.name }}</span> {{ talent.description }}
+        </p>
+      }
+    </div>
+  </section>
+
+  <!-- The kart on its podium -->
+  <section class="stage">
+    <div class="stage-top">
+      <div class="cc" role="radiogroup" [attr.aria-label]="'garage.cc' | t">
+        <span class="cc-label">{{ "garage.cc" | t }}</span>
+        @for (d of difficulties; track d.id) {
+          <button
+            type="button"
+            role="radio"
+            [class.on]="state.difficultyId() === d.id"
+            [attr.aria-checked]="state.difficultyId() === d.id"
+            (click)="setDifficulty(d.id)"
+          >
+            {{ d.label.replace("cc", "") }}
+          </button>
+        }
+      </div>
+      <button type="button" class="random" (click)="random()">
+        <app-icon name="shuffle" />{{ "garage.random" | t }}
+      </button>
+    </div>
+    <div class="podium" aria-hidden="true"></div>
+    <app-kart-showroom class="showroom" [look]="state.kartLook()" />
+    @if (inPause()) {
+      <p class="note">
+        <app-icon name="info" />{{ "garage.applyOnResume" | t }}
+      </p>
+    }
+  </section>
+
+  <!-- The parts, the effects, the stats -->
+  <section class="side">
+    <div class="gpanel parts">
+      <h3 class="eyebrow">{{ "garage.vehicleRows" | t }}</h3>
+      @for (part of parts(); track part.row) {
+        <div
+          class="part"
+          [class.on]="row() === part.row"
+          (click)="row.set(part.row)"
+        >
+          <app-icon class="part-icon" [name]="part.icon" />
+          <span class="part-text">
+            <small>{{ part.label | t }}</small>
+            <b>{{ part.name }}</b>
+          </span>
+          <span class="part-pos">{{ part.position }}</span>
+          <button
+            type="button"
+            class="arrow"
+            [attr.aria-label]="(part.label | t) + ' −'"
+            (click)="$event.stopPropagation(); step(part.row, -1)"
+          >
+            <app-icon name="chevron-left" />
+          </button>
+          <button
+            type="button"
+            class="arrow"
+            [attr.aria-label]="(part.label | t) + ' +'"
+            (click)="$event.stopPropagation(); step(part.row, 1)"
+          >
+            <app-icon name="chevron-right" />
+          </button>
+        </div>
+      }
+      <div
+        class="part"
+        [class.on]="row() === 'custom'"
+        (click)="row.set('custom'); effectsOpen.set(true)"
+      >
+        <app-icon class="part-icon" name="palette" />
+        <span class="part-text">
+          <small>{{ "garage.custom" | t }}</small>
+          <b>{{ effectsText() }}</b>
+        </span>
+        <button
+          type="button"
+          class="arrow"
+          [attr.aria-label]="'garage.custom' | t"
+          (click)="$event.stopPropagation(); effectsOpen.set(true)"
+        >
+          <app-icon name="chevron-right" />
+        </button>
+      </div>
+    </div>
+
+    <div class="gpanel statbox">
+      <h3 class="eyebrow">{{ "garage.stats" | t }}</h3>
+      @for (line of statLines(); track line.key) {
+        <div class="stat">
+          <span class="stat-name">{{ line.label | t }}</span>
+          <span class="cells">
+            @for (cell of line.cells; track $index) {
+              <i [class]="cell"></i>
+            }
+          </span>
+          <span class="stat-delta" [class.minus]="line.delta < 0">
+            {{
+              line.delta > 0
+                ? "+" + line.delta
+                : line.delta < 0
+                  ? "−" + -line.delta
+                  : ""
+            }}
+          </span>
+        </div>
+      }
+    </div>
+  </section>
+
+  @if (effectsOpen()) {
+    <div class="fx-backdrop" (click)="effectsOpen.set(false)">
+      <div class="gpanel fx" role="dialog" (click)="$event.stopPropagation()">
+        <h3 class="fx-title">{{ "garage.effectsTitle" | t }}</h3>
+        @for (fx of effects; track fx.id) {
+          @let choice = state.effects()[fx.id];
+          <div class="fx-row" [class.off]="!choice.on">
+            <app-icon
+              class="part-icon"
+              [name]="fx.icon"
+              [style.color]="choice.on ? choice.color : null"
+            />
+            <span class="part-text">
+              <b>{{ fx.name }}</b>
+              <small>{{ fx.description }}</small>
+            </span>
+            <button
+              class="switch"
+              type="button"
+              role="switch"
+              [attr.aria-checked]="choice.on"
+              [attr.aria-label]="fx.name"
+              (click)="toggleEffect(fx.id)"
+            >
+              <i></i>
+            </button>
+            <span class="swatches">
+              @for (color of colors; track color) {
+                <button
+                  type="button"
+                  class="swatch"
+                  [class.on]="choice.color === color"
+                  [style.background]="color"
+                  [attr.aria-label]="fx.name + ' ' + color"
+                  (click)="colorEffect(fx.id, color)"
+                ></button>
+              }
+            </span>
+          </div>
+        }
+        <p class="fx-note">{{ "garage.effectsNote" | t }}</p>
+        <button type="button" class="fx-done" (click)="effectsOpen.set(false)">
+          {{ "garage.done" | t }}
+        </button>
+      </div>
+    </div>
+  }
+</div>
