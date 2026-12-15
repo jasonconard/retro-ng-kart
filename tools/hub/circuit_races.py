@@ -32,6 +32,9 @@ x0, y0; one map px an island px):
   is raced (hub-dome.ts): its track's reach (its centreline, `margin` px beyond its
   road's edge), the ground it encloses included, simplified to a low polygon;
 - `box`: the dome's bounding box;
+- `volcano` (a circuit with a volcano: Jungle Volcanique): its eruptions
+  (world/volcano.ts, eruptions): its crater's middle, its bombs' targets (x, y, x,
+  y...) on the island, its rim's height over its lava (`rise`), their rhythm;
 - `over` (a lap crossing itself on two levels only: Valhalla's figure of eight): the
   stretches of the line passing over another one, [from, to] (the line's points'
   indexes): the mini-map draws them across the one under them.
@@ -595,6 +598,24 @@ def race_data(spec):
         "dome": [v for p in outline for v in p],
         "box": [math.floor(min(xs)), math.floor(min(ys)),
                 math.ceil(max(xs)), math.ceil(max(ys))],
+        **({"volcano": eruptions(meta, place)} if meta.get("volcano") else {}),
+    }
+
+
+def eruptions(meta, place):
+    """A circuit's volcano's eruptions on the island (world/volcano.ts, its race's
+    `volcano`): its crater's middle and the bombs' targets moved to the island (px),
+    its rim's height over its lava lake (`rise`: the lake the island's own lava, at
+    its ground there); its lake's radius, its eruptions' rhythm and bombs as they are"""
+    volcano = meta["volcano"]
+    x, y = place((volcano["x"], volcano["y"]))
+    return {
+        "x": x, "y": y,
+        "craterRadius": volcano["craterRadius"],
+        "rise": round(volcano["rimHeight"] - volcano["lavaHeight"], 1),
+        "every": list(volcano["every"]),
+        "bombs": volcano["bombs"],
+        "targets": [v for p in volcano["targets"] for v in place(p)],
     }
 
 
@@ -874,6 +895,14 @@ def selftest():
                               y=local["start"]["y"] - spec["y0"])
         problems = check_race(local, road, np.zeros_like(road), 16)
         assert not problems, "%s: %s" % (spec["id"], problems)
+        if "volcano" in group:
+            # (its volcano's bombs fall on its track, in its dome; its crater too)
+            v = group["volcano"]
+            hull = [tuple(p) for p in np.array(group["dome"], float).reshape(-1, 2)]
+            targets = np.array(v["targets"], float).reshape(-1, 2)
+            assert len(targets) == len(_meta(spec)["volcano"]["targets"]), spec["id"]
+            assert all(inside(hull, x, y) for x, y in targets), spec["id"]
+            assert inside(hull, v["x"], v["y"]) and v["rise"] > 0, spec["id"]
     print("circuit_races: OK (%s)" % (", ".join(s["id"] for s in raced()) or "none"))
 
 

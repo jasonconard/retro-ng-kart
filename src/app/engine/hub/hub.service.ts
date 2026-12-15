@@ -133,7 +133,7 @@ import {
   opponentLooks,
   pickOpponents,
 } from "../race/starting-grid";
-import { HubRaceCourse, loadRaces } from "./race/hub-race-data";
+import { HubRaceCourse, HubRaceVolcano, loadRaces } from "./race/hub-race-data";
 import { MultiService } from "../multi/multi.service";
 import {
   KART_FLAGS,
@@ -161,6 +161,7 @@ import { Kart3dLook } from "../kart3d/kart3d";
 import { DriftFx } from "../kart3d/drift-fx";
 import { DEFAULT_EFFECTS, kart3dLookOf } from "../../menu/menu-state.service";
 import { PowerHost, Powers, PowersOptions } from "../world/powers";
+import { Volcano } from "../world/volcano";
 import { SurfacePlacer } from "../world/antigravity-place";
 import { clearItems, powerSound } from "../race/kart-items";
 
@@ -347,6 +348,8 @@ const MIN_BELT_LIGHT = 0.35;
 const PUSH_STEP = 4;
 /** A race on the island: its ground loaded this far beyond its dome's box (px) */
 const RACE_GROUND_MARGIN = 700;
+/** A race's volcano: its smoke and fire puffs at most at once (a phone's budget) */
+const VOLCANO_PUFFS = 70;
 /** No key held (the karts waiting on the grid, carried, fallen) */
 const NO_ACTIONS: Actions = {};
 
@@ -546,6 +549,8 @@ export class HubService {
   private race: HubRace | null = null;
   /** The race's item boxes and their objects (null: none, no race) */
   private powers: Powers | null = null;
+  /** The race's volcano erupting (Jungle Volcanique's: world/volcano.ts) */
+  private volcano: Volcano | null = null;
   private raceStarting = false;
   /** Its dome (and the last one, sinking back), its magnet carrying the karts back */
   private dome: HubDome | null = null;
@@ -764,6 +769,7 @@ export class HubService {
         this.race.shift(this.pausedAt, waited);
         this.dome?.shift(waited);
         this.powers?.shift(waited);
+        this.volcano?.shift(waited);
       } else {
         if (player.spinUntil > this.pausedAt) {
           player.spinUntil += waited;
@@ -2435,6 +2441,15 @@ export class HubService {
       camera.y += (Math.random() - 0.5) * shake;
       camera.z += (Math.random() - 0.5) * shake;
     }
+    // (a race's volcano: its rumble, a lava bomb landing close)
+    const rumble =
+      this.volcano && this.settings.value.cameraShake
+        ? this.volcano.shake(this.raceClock(performance.now()), x, y)
+        : 0;
+    if (rumble > 0) {
+      camera.x += (Math.random() - 0.5) * rumble;
+      camera.z += (Math.random() - 0.5) * rumble;
+    }
     this.sky.update(sky, camera, dt, {
       aurora: local.aurora * sky.night,
       auroraRed: local.auroraRed,
@@ -2986,6 +3001,11 @@ export class HubService {
           : new Powers(scene, racers, this.powerHost(race), null, options);
         race.items = this.powers;
       }
+      // Its volcano's eruptions, the bombs falling on its track (alone: a race
+      // together has none, the bombs' places would be each player's own)
+      if (course.volcano && !online) {
+        this.volcano = this.raceVolcano(scene, course.volcano);
+      }
       this.startRaceMusic(course);
       this.oldDome?.dispose();
       this.oldDome = null;
@@ -3215,6 +3235,8 @@ export class HubService {
     // (the boxes, the objects and what they left on the road: gone with the race)
     this.powers?.dispose();
     this.powers = null;
+    this.volcano?.dispose();
+    this.volcano = null;
     const player = this.player;
     if (!race) {
       return;
@@ -3382,6 +3404,33 @@ export class HubService {
   }
 
   /**
+   * A race's volcano on the island (world/volcano.ts): its lake the island's own lava
+   * (its height the ground's in the crater, its rim `rise` over it), its bombs' marks
+   * laid on the relief; a bomb spins out the karts round it (a shield takes it)
+   */
+  private raceVolcano(scene: Scene, volcano: HubRaceVolcano): Volcano {
+    const heightAt = (x: number, y: number) =>
+      this.terrain?.heightAt(x, y) ?? 0;
+    const { rise, ...config } = volcano;
+    const lavaHeight = heightAt(volcano.x, volcano.y);
+    return new Volcano(
+      scene,
+      { ...config, lavaHeight, rimHeight: lavaHeight + rise },
+      {
+        heightAt,
+        hit: (racer, now) => {
+          if (this.powers) {
+            this.powers.hit(racer, now, HIT_SPIN);
+          } else {
+            spinKart(racer, now);
+          }
+        },
+      },
+      { lake: false, relief: true, puffs: VOLCANO_PUFFS }
+    );
+  }
+
+  /**
    * What the race's objects need of the hub (world/powers.ts): the island's relief
    * under them, its walls and the dome (nothing flies through), the race's standings
    */
@@ -3484,8 +3533,11 @@ export class HubService {
     this.terrain.attend(player.h);
     this.defineDriverPic(this.raceInput ?? NO_ACTIONS, now);
     this.wading(player);
-    // The circuit's traps and belts: on every kart
+    // The circuit's traps and belts, its volcano's bombs: on every kart
     this.features?.tick(now, player, race.racers);
+    if (this.volcano && race.started(now)) {
+      this.volcano.tick(now, race.racers, player);
+    }
     this.raceSlipstream.set(race.draft);
     this.raceSlipstreamBoost.set(race.draftBoostAt);
     if (race.result && !this.raceResult()) {
@@ -3522,6 +3574,7 @@ export class HubService {
     this.dome?.render(now);
     this.magnets?.render(now);
     this.powers?.render(now);
+    this.volcano?.render(now);
     const player = this.player;
     const walls = this.features?.antiGravity() ?? null;
     const back = this.controls.lookingBack;

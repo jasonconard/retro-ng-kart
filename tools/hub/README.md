@@ -2891,7 +2891,12 @@ writes `races.json` beside `island.json` (format 1; the export calls it, or alon
   `placeBoxes` ported: 4 rows of 4 across the line at 12, 38, 63 and 86 % of the lap,
   9 px apart, closer where the road is narrow), `music` and `musicVolume` (its map's);
 - `dome` (its outline: the track's reach on a grid of 8 px, the ground it encloses
-  filled in, simplified within 9 px: 28 sides for Forêt Potage) and its `box`.
+  filled in, simplified within 9 px: 28 sides for Forêt Potage) and its `box`;
+- `volcano` (a map with a volcano, Jungle Volcanique alone: `eruptions`): its crater's
+  middle and its bombs' 67 targets on the island, its lake's radius, its rim's height
+  over its lava (`rise`, 29.5 px: the lake itself the island's lava, its height the
+  island's ground there), its eruptions' rhythm (6.5 to 11 s) and bombs (4); the
+  other races have no such key.
 
 In the engine (`src/app/engine/hub/race/`): `hub-race-data.ts` reads the file
 (`HubService.raceCourse(id)`: null means the map apart), `hub-race.ts` runs the race
@@ -2900,7 +2905,10 @@ a kart off the road 3.5 s, out of the dome or missing a checkpoint is carried ba
 the magnet), `hub-dome.ts` draws the dome. The objects are the races' own
 (`world/powers.ts`, its `relief` option: slicks and rings tilted to the slope; its
 host's `barrier`: the dome stops what is thrown), built by `HubService.startRace` on
-`boxes` and gone with the race; the music is played from the countdown to the finish. `check_island.py` (`island races`): the file there and up
+`boxes` and gone with the race; a race's `volcano` erupts as on its map
+(`world/volcano.ts`, its options `lake: false`, `relief: true`: no lake of its own,
+the bombs' marks tilted to the slope; 70 puffs at most; `HubService.raceVolcano`),
+alone only (a race together has none); the music is played from the countdown to the finish. `check_island.py` (`island races`): the file there and up
 to date, the line a closed loop on the island's road flags, never over the water, each
 checkpoint crossed at its index in lap order, each gate holding its checkpoint, the
 16 item boxes on the road, on the line's rows, off the water and 20 px inside the dome,
