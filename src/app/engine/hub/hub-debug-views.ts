@@ -19,7 +19,8 @@ import { HUB_TIME, HUB_WIND } from "./hub-wind";
  * The island on a node renderer (its TSL twins, hub-node-materials.ts): `?hubRenderer=
  * nodes` (or `nodes-webgpu`), or `hubDebug.nodes()` (kept for the tab's session, the
  * page reloaded; `hubDebug.nodes(false)`: back to WebGL).
- * The names: village, mine-night, maize, sunflowers, beach, snow, tharsis.
+ * The names: village, mine-night, maize, sunflowers, beach, snow, tharsis, devils,
+ * gorge, mill, harbour.
  */
 
 export interface HubDebugView {
@@ -106,6 +107,46 @@ export const HUB_DEBUG_VIEWS: readonly HubDebugView[] = [
     lookX: 5250,
     lookY: 16_820,
     hour: 14,
+    weather: "sunny",
+  },
+  {
+    name: "devils",
+    label: "Tourbillons de poussière de Tharsis, vers le nord",
+    x: 3541,
+    y: 17_130,
+    lookX: 3541,
+    lookY: 16_700,
+    hour: 15,
+    weather: "sunny",
+  },
+  {
+    name: "gorge",
+    label: "Gorge rouage (machines, rouages, vapeur, horloge)",
+    x: 19_400,
+    y: 18_432,
+    lookX: 19_400,
+    lookY: 18_100,
+    hour: 11,
+    weather: "sunny",
+  },
+  {
+    name: "mill",
+    label: "Moulin à toile (ailes et roue qui tournent)",
+    x: 21_360,
+    y: 17_650,
+    lookX: 21_360,
+    lookY: 17_470,
+    hour: 10,
+    weather: "sunny",
+  },
+  {
+    name: "harbour",
+    label: "Neon Harbour (conteneurs, grues, panneaux)",
+    x: 2649,
+    y: 9342,
+    lookX: 2649,
+    lookY: 9142,
+    hour: 12,
     weather: "sunny",
   },
 ];

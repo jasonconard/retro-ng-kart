@@ -29,7 +29,9 @@ import type { InstancedMesh, Node, NodeBuilder } from "three/webgpu";
 import type {
   HubLitAlbedoIn,
   HubLitAlbedoOut,
+  HubLitColorIn,
   HubLitExtra,
+  HubLitLightIn,
   HubLitVertexIn,
   HubLitVertexOut,
 } from "../hub-node-materials";
@@ -90,6 +92,21 @@ function attributeOr(
  * the object's attribute by reference, else a uniform buffer, else its columns)
  */
 function instanceMatrixOf(builder: NodeBuilder, mesh: InstancedMesh): Node {
+  // (one read per build: each node read anew takes its own attribute locations, 4
+  // a matrix, and WebGL 2 has 16 at most)
+  const known = instanceMatrices.get(builder);
+  if (known) {
+    return known;
+  }
+  const matrix = readInstanceMatrix(builder, mesh);
+  instanceMatrices.set(builder, matrix);
+  return matrix;
+}
+
+/** The instance's matrix read once per build (its builder's) */
+const instanceMatrices = new WeakMap<NodeBuilder, Node>();
+
+function readInstanceMatrix(builder: NodeBuilder, mesh: InstancedMesh): Node {
   const loose = builder as unknown as {
     renderer: { isRenderer?: boolean };
     needsPreviousData(): boolean;
@@ -182,6 +199,8 @@ export function chainHubLit(
     extra.vertex ? [extra.vertex] : []
   );
   const albedos = list.flatMap((extra) => (extra.albedo ? [extra.albedo] : []));
+  const colors = list.flatMap((extra) => (extra.color ? [extra.color] : []));
+  const lights = list.flatMap((extra) => (extra.light ? [extra.light] : []));
   return {
     vertex:
       vertices.length > 0
@@ -210,11 +229,28 @@ export function chainHubLit(
                 soft: out.soft ?? input.soft,
                 swept: out.swept ?? input.swept,
                 detail: out.detail ?? input.detail,
+                glow: out.glow ?? input.glow,
               };
               out = { ...out, ...albedo(given) };
             }
             return out;
           }
+        : undefined,
+    color:
+      colors.length > 0
+        ? (input: HubLitColorIn): V3 =>
+            colors.reduce(
+              (color, change) => change({ ...input, color }),
+              input.color
+            )
+        : undefined,
+    light:
+      lights.length > 0
+        ? (input: HubLitLightIn): V3 =>
+            lights.reduce(
+              (color, change) => change({ ...input, color }),
+              input.color
+            )
         : undefined,
   };
 }
@@ -228,8 +264,15 @@ function litColor(extra: HubLitExtra | undefined): V4 {
     const fn = hubBuildFunctions();
     // (vertex: the window decoded, smooth; GLSL's vColor)
     const raw = attributeOr(builder, "color", "vec3", vec3(1)) as V3;
+    const foot = hubFoot();
+    const window = hubWindowColor(raw, foot.xy, uniforms.light.uNight) as V3;
+    // (the extension's vertex color: the GLSL patches changing vColor)
     const color = varying(
-      hubWindowColor(raw, hubFoot().xy, uniforms.light.uNight) as never,
+      (extra?.color?.({
+        color: window,
+        position: positionGeometry as unknown as V3,
+        foot,
+      }) ?? window) as never,
       "vHubColor"
     ) as unknown as V3;
     const biome = flat<F>(
@@ -261,15 +304,23 @@ function litColor(extra: HubLitExtra | undefined): V4 {
       }) ?? {};
     const lit = fn.hubLit(
       out.albedo ?? albedo,
-      glow,
+      out.glow ?? glow,
       world,
       hubFacetNormal(world) as unknown as V3,
       out.biome ?? biome,
       out.soft ?? float(0),
       out.swept ?? float(0),
       out.detail ?? float(1)
-    );
-    return vec4(lit, 1);
+    ) as V3;
+    // (the extension's light after the light: GLSL patches of its last line)
+    const shown =
+      extra?.light?.({
+        color: lit,
+        world,
+        glow: out.glow ?? glow,
+        glowAt: (at) => fn.hubGlowAt(at, uniforms.light.uNight),
+      }) ?? lit;
+    return vec4(shown, out.alpha ?? float(1));
   }, "vec4")() as unknown as V4;
 }
 
