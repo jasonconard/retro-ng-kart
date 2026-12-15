@@ -6,6 +6,7 @@ import {
   KartState,
   RaceProgress,
   RaceSetup,
+  ResumeMessage,
 } from "../../multi/multi-protocol";
 import { RemotePlayer } from "../../multi/multi-session";
 import { HubRace } from "./hub-race";
@@ -15,7 +16,9 @@ import { HubRace } from "./hub-race";
  * kart is whose (the grid's ids), the karts driven elsewhere placed where their
  * states say (KartBuffer: a little in the past, smooth) with their progress; on the
  * host, its AIs' states for the others, the kart of a guest lost driven by an AI
- * until it is back; anyone gone back to the island out of the race.
+ * until it is back (then let go where it is: the guest's kart put there, its
+ * place, its way, its progress told: `resume`); anyone gone back to the island out
+ * of the race.
  */
 
 /** What the online race needs of the party (MultiService) */
@@ -112,9 +115,14 @@ export class HubOnlineRace {
   /**
    * The players followed (every few steps): a player back on the island leaves the
    * race (its kart to drop); on the host, a guest lost has its kart driven by an
-   * AI, given back when it drives again (`back`: told)
+   * AI; back, the AI lets it go where it is (`back`: told, with where: the guest's
+   * kart put there, the others' views of it waiting there), drawn there until the
+   * guest's states come
    */
-  watch(race: HubRace, back?: (racer: Racer) => void): Racer[] {
+  watch(
+    race: HubRace,
+    back?: (racer: Racer, resume: ResumeMessage) => void
+  ): Racer[] {
     if (++this.ticks % WATCH_TICKS !== 0) {
       return [];
     }
@@ -138,12 +146,39 @@ export class HubOnlineRace {
         // (lost: the host's AI drives its kart, its old states dropped)
         buffer?.clear();
         race.takeOver(racer, createAi(1, 2));
-      } else if (player && racer.ai && buffer && !buffer.empty) {
+      } else if (player && racer.ai && !race.remotes.has(racer)) {
+        const resume = this.resumeOf(race, id, racer);
+        // (the states it sent before are not where its kart is now)
+        buffer?.clear();
         race.giveBack(racer);
-        back?.(racer);
+        back?.(racer, resume);
       }
     }
     return gone;
+  }
+
+  /** A guest's kart as the host's AI leaves it: its place, its way, its speed, its race */
+  resumeOf(race: HubRace, id: string, racer: Racer): ResumeMessage {
+    // (as it is: one message, the guest's kart exactly where the host's is)
+    return {
+      t: "resume",
+      id,
+      s: [racer.x, racer.y, ((racer.rotation % 360) + 360) % 360, racer.speed],
+      r: [
+        race.progressOf(racer),
+        racer.finishTime === null ? -1 : racer.finishTime,
+      ],
+    };
+  }
+
+  /**
+   * A guest: its kart put where the host's AI left it (the host's `resume`), its
+   * view's previous place there too (no glide from the old one)
+   */
+  resume(race: HubRace, resume: ResumeMessage, now: number) {
+    if (resume.id === this.me) {
+      race.resume(race.player, resume.s, resume.r, now);
+    }
   }
 
   /**

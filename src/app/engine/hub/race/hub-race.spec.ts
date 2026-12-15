@@ -22,6 +22,17 @@ import {
   OFFROAD_TICKS,
   wrongGate,
 } from "./hub-race";
+import { HubOnlineRace, OnlineParty } from "./hub-online-race";
+import { KartBuffer } from "../../multi/kart-buffer";
+import {
+  KartLook,
+  RaceProgress,
+  ResumeMessage,
+  decode,
+  encode,
+  packKart,
+} from "../../multi/multi-protocol";
+import { RemotePlayer } from "../../multi/multi-session";
 import {
   HubRaceCourse,
   HubRacesFile,
@@ -442,6 +453,177 @@ describe("HubRace", () => {
     race.drop(remote);
     expect(race.racers).not.toContain(remote);
     expect(race.hud(now).count).toBe(2);
+  });
+
+  it("a race together: a guest lost, back, takes its kart where the host's AI left it; the host lets it go there", () => {
+    const LOOK: KartLook = {
+      driver: "loki",
+      vehicle: "kart",
+      gadget: "none",
+      tyres: "standard",
+    };
+    const rules = { ...RULES, laps: 3, opponents: 2 };
+    // The host's race (its kart, the guest's driven elsewhere, its AI) and the
+    // guest's (its kart, the host's driven elsewhere, the AI), on the same grid
+    const hostRace = start(ringCourse(), rules);
+    const [hostKart, guestKart, ai] = hostRace.racers;
+    guestKart.ai = null;
+    hostRace.remotes.set(guestKart, { progress: 0, finish: null });
+    const guestRace = start(ringCourse(), rules);
+    const guestOwn = guestRace.player;
+    for (const racer of [guestRace.racers[1], guestRace.racers[2]]) {
+      racer.ai = null;
+      guestRace.remotes.set(racer, { progress: 0, finish: null });
+    }
+    // (the guest's kart on the guest's side: where the host's grid has it)
+    Object.assign(guestOwn, {
+      x: guestKart.x,
+      y: guestKart.y,
+      rotation: guestKart.rotation,
+      heading: guestKart.heading,
+      angle: guestKart.angle,
+    });
+    const setup = {
+      course: "ring",
+      settings: { cc: 130, laps: 3, items: false, ai: true },
+      grid: [
+        { id: "h", name: "Hôte", look: LOOK, ai: false },
+        { id: "p1", name: "Invité", look: LOOK, ai: false },
+        { id: "a1", name: "IA", look: LOOK, ai: true },
+      ],
+    };
+    const buffer = new KartBuffer();
+    const progress = new Map<string, RaceProgress>();
+    const guest: RemotePlayer = {
+      id: "p1",
+      name: "Invité",
+      look: LOOK,
+      host: false,
+      presence: "race",
+      color: 1,
+      ping: 40,
+      me: false,
+    };
+    let players: RemotePlayer[] = [guest];
+    const party: OnlineParty = {
+      buffer: (id) => (id === "p1" ? buffer : undefined),
+      progressOf: (id) => progress.get(id) ?? null,
+      players: () => players,
+    };
+    const online = new HubOnlineRace(setup, "h", true, party);
+    online.ids.set(hostKart, "h");
+    online.ids.set(guestKart, "p1");
+    online.ids.set(ai, "a1");
+    const guestOnline = new HubOnlineRace(setup, "p1", false, party);
+    const resumes: ResumeMessage[] = [];
+    /** A step of the host's race (the guest's kart from its states, followed) */
+    const hostStep = () => {
+      input = {};
+      hostRace.tick(now);
+      online.follow(hostRace, now);
+      online.watch(hostRace, (_racer, resume) => {
+        // (as MultiService.sendResume: its progress the host's from then on)
+        progress.set(resume.id, resume.r);
+        resumes.push(decode(encode(resume)) as ResumeMessage);
+      });
+    };
+    /** A step of both races: the guest drives, its state to the host */
+    const both = (ticks: number) => {
+      for (let i = 0; i < ticks; i++) {
+        now += STEP;
+        steer(guestRace);
+        guestRace.tick(now);
+        const own = guestRace.player;
+        buffer.push(
+          packKart(now, own.x, own.y, own.h, own.rotation, own.speed, 0, 0),
+          now
+        );
+        progress.set("p1", [guestRace.progressOf(own), -1]);
+        hostStep();
+      }
+    };
+    hostRace.go(now);
+    guestRace.go(now);
+    both(60 * 4);
+    expect(guestOwn.nbCheckpoint).toBeGreaterThan(0);
+    // The guest lost: its kart frozen on its side, the host's AI drives it
+    const frozen = {
+      x: guestOwn.x,
+      y: guestOwn.y,
+      crossed: guestOwn.nbCheckpoint,
+    };
+    players = [];
+    for (let i = 0; i < 15; i++) {
+      now += STEP;
+      hostStep();
+    }
+    expect(hostRace.remotes.has(guestKart)).toBe(false);
+    expect(guestKart.ai).not.toBeNull();
+    expect(buffer.empty).toBe(true);
+    // (a lap gained at least, and a little more)
+    for (let i = 0; i < 60 * 60 && guestKart.turn < 1; i++) {
+      now += STEP;
+      hostStep();
+    }
+    for (let i = 0; i < 60 * 3; i++) {
+      now += STEP;
+      hostStep();
+    }
+    expect(guestKart.nbCheckpoint).toBeGreaterThan(frozen.crossed + 2);
+    // Back: the host lets the kart go where its AI left it, and says where
+    players = [guest];
+    for (let i = 0; i < 15 && resumes.length === 0; i++) {
+      now += STEP;
+      hostStep();
+    }
+    expect(resumes.length).toBe(1);
+    expect(hostRace.remotes.has(guestKart)).toBe(true);
+    expect(guestKart.ai).toBeNull();
+    const left = {
+      x: guestKart.x,
+      y: guestKart.y,
+      rotation: guestKart.rotation,
+      speed: guestKart.speed,
+      crossed: guestKart.nbCheckpoint,
+      turn: guestKart.turn,
+      checkpoint: guestKart.checkpoint,
+    };
+    expect(left.turn).toBeGreaterThanOrEqual(1);
+    // (no more of the AI in the host's states for the others)
+    expect(
+      online.aiKarts(hostRace, () => [0, 0, 0, 0, 0, 0, 0, 0]).map((k) => k.id)
+    ).toEqual(["a1"]);
+    // The guest takes its kart there: its place, its way, its speed, its race
+    guestOnline.resume(guestRace, resumes[0], now);
+    expect(guestOwn.x).toBe(left.x);
+    expect(guestOwn.y).toBe(left.y);
+    expect(guestOwn.rotation).toBe(left.rotation);
+    expect(guestOwn.speed).toBe(left.speed);
+    expect(guestOwn.nbCheckpoint).toBe(left.crossed);
+    expect(guestOwn.turn).toBe(left.turn);
+    expect(guestOwn.checkpoint).toBe(left.checkpoint);
+    expect(guestOwn.x).not.toBe(frozen.x);
+    expect(guestRace.progressOf(guestOwn)).toBeCloseTo(
+      hostRace.progressOf(guestKart),
+      6
+    );
+    // (the laps the AI drove counted on the guest's HUD)
+    expect(guestRace.hud(now).lap).toBe(Math.min(left.turn + 1, 3));
+    expect(guestRace.hud(now).lapTimes.length).toBe(left.turn);
+    // The host draws it there until the guest's states come: no jump
+    for (let i = 0; i < 10; i++) {
+      now += STEP;
+      hostStep();
+    }
+    expect([guestKart.x, guestKart.y]).toEqual([left.x, left.y]);
+    // Then on from there, the guest driving it again
+    both(30);
+    expect(hostRace.remotes.has(guestKart)).toBe(true);
+    expect(Math.hypot(guestKart.x - left.x, guestKart.y - left.y)).toBeLessThan(
+      Math.hypot(guestOwn.x - left.x, guestOwn.y - left.y) + 1
+    );
+    expect(guestOwn.nbCheckpoint).toBeGreaterThanOrEqual(left.crossed);
+    expect(guestRace.result).toBeNull();
   });
 
   it("the AIs race their laps along the line, none carried back", () => {

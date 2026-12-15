@@ -140,6 +140,7 @@ describe("online protocol", () => {
           [790, 470],
         ],
       },
+      { t: "resume", id: "p1", s: [812.25, 455.5, 271.5, 3.14], r: [9.5, -1] },
     ];
     for (const message of messages) {
       expect(decode(encode(message))).toEqual(message);
@@ -174,6 +175,10 @@ describe("online protocol", () => {
       `{"t":"erupt","at":5,"b":${JSON.stringify(
         Array.from({ length: ERUPT_BOMBS_MAX + 1 }, () => [1, 2])
       )}}`,
+      '{"t":"resume","s":[1,2,3,4],"r":[1,-1]}',
+      '{"t":"resume","id":"p1","s":[1,2,3],"r":[1,-1]}',
+      '{"t":"resume","id":"p1","s":[1,2,3,"x"],"r":[1,-1]}',
+      '{"t":"resume","id":"p1","s":[1,2,3,4]}',
       "x".repeat(9000),
     ]) {
       expect(decode(text)).toBeNull();

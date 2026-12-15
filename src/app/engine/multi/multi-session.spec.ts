@@ -547,6 +547,24 @@ describe("online sessions (on a fake network)", () => {
     expect(he.races).toEqual([]);
   });
 
+  it("brings a guest back its kart as the host's AI left it; a guest's own never goes further", async () => {
+    const network = new MemoryNetwork();
+    const { session: h, events: he } = await host(network);
+    const a = await join(network, "AAAAAA", "Test2");
+    const resume = {
+      t: "resume" as const,
+      id: a.session.id,
+      s: [640.5, 312.25, 87.5, 2.5] as [number, number, number, number],
+      r: [12.4, -1] as [number, number],
+    };
+    h.sendRace(resume, [a.session.id]);
+    network.flush();
+    expect(a.events.races).toEqual([[HOST_ID, resume]]);
+    a.session.sendRace(resume);
+    network.flush();
+    expect(he.races).toEqual([]);
+  });
+
   it("keeps a guest lost in a race in it when it comes back", async () => {
     const network = new MemoryNetwork();
     const { session: h, events: he } = await host(network);
