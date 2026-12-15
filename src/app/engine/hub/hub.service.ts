@@ -134,6 +134,14 @@ import {
   pickOpponents,
 } from "../race/starting-grid";
 import { HubRaceCourse, HubRaceVolcano, loadRaces } from "./race/hub-race-data";
+import { HubArena, loadArenas } from "./race/hub-arena-data";
+import {
+  CRAZY_BOX_RESPAWN,
+  HubBattle,
+  HubBattleHost,
+  drawCrazy,
+} from "./race/hub-battle";
+import { HeartBadges } from "../world/hearts";
 import { MultiService } from "../multi/multi.service";
 import {
   KART_FLAGS,
@@ -556,6 +564,12 @@ export class HubService {
   /** The circuits raced on the island itself (races.json), the race run now */
   private races: HubRaceCourse[] = [];
   private race: HubRace | null = null;
+  /**
+   * The arenas whose battle is played on the island itself (arenas.json; the battle
+   * run as a race of the island: race/hub-battle.ts), the hearts over its karts
+   */
+  private arenas: HubArena[] = [];
+  private hearts: HeartBadges | null = null;
   /** The race's item boxes and their objects (null: none, no race) */
   private powers: Powers | null = null;
   /** The race's volcano erupting (Jungle Volcanique's: world/volcano.ts) */
@@ -619,13 +633,19 @@ export class HubService {
           kind: "village" as const,
         })),
       ]);
-      [this.farTerrain, this.landmarks, this.featureList, this.races] =
-        await Promise.all([
-          FarTerrain.load(ISLAND, island.info),
-          loadLandmarks(ISLAND),
-          loadFeatures(`${ISLAND}features.json`),
-          loadRaces(`${ISLAND}races.json`),
-        ]);
+      [
+        this.farTerrain,
+        this.landmarks,
+        this.featureList,
+        this.races,
+        this.arenas,
+      ] = await Promise.all([
+        FarTerrain.load(ISLAND, island.info),
+        loadLandmarks(ISLAND),
+        loadFeatures(`${ISLAND}features.json`),
+        loadRaces(`${ISLAND}races.json`),
+        loadArenas(`${ISLAND}arenas.json`),
+      ]);
       const spawn = at
         ? { x: at.x, y: at.y, direction: at.rotation }
         : island.info.spawn;
@@ -999,6 +1019,7 @@ export class HubService {
     this.oldDome?.dispose();
     this.oldDome = null;
     this.races = [];
+    this.arenas = [];
     this.carnet.clearToasts();
     this.carnet.mirror.set(false);
     this.mirror?.dispose();
@@ -2849,7 +2870,34 @@ export class HubService {
     rules: Rules,
     together: { setup: RaceSetup; me: string; host: boolean } | null = null
   ): Promise<boolean> {
-    const course = this.raceCourse(id);
+    return this.launchRace(this.raceCourse(id), rules, together, null);
+  }
+
+  /** The arena whose battle is played on the island itself, null: its map apart */
+  arenaCourse(id: string): HubArena | null {
+    return this.arenas.find((arena) => arena.id === id) ?? null;
+  }
+
+  /**
+   * The arena's Bataille played where it lies (race/hub-battle.ts): the AIs on its
+   * starts (the player's kart on the last one), its item boxes on its places, its
+   * dome raised, the countdown. Alone only. False when it could not start.
+   */
+  async startBattle(id: string, rules: Rules): Promise<boolean> {
+    const arena = this.arenaCourse(id);
+    if (!arena || rules.battle?.game !== "battle") {
+      return false;
+    }
+    return this.launchRace(arena.course, rules, null, arena);
+  }
+
+  /** A race of the island launched (`arena`: an arena's battle, run as one) */
+  private async launchRace(
+    course: HubRaceCourse | null,
+    rules: Rules,
+    together: { setup: RaceSetup; me: string; host: boolean } | null,
+    arena: HubArena | null
+  ): Promise<boolean> {
     const island = this.island;
     const player = this.player;
     if (!course || !island || !player || this.race || this.raceStarting) {
@@ -2916,13 +2964,14 @@ export class HubService {
               .slice(0, count)
           : pickOpponents(all, player.driver, count);
         const looks = opponentLooks(player.driver, drivers);
+        // (an arena: each kart on its start, facing its way)
         opponents = drivers.map((driver, i) =>
           gridRacer(
             course.checkpoints,
             rules.difficulty,
             driver,
             course.grid[i],
-            course.start.direction,
+            arena?.spawns[i].direction ?? course.start.direction,
             { ...looks[i], ai: createAi(i, drivers.length, rules.aiSkill) }
           )
         );
@@ -2953,7 +3002,8 @@ export class HubService {
       // The player's kart on its place (alone: the grid's last), its race not begun
       player.x = player.prevX = place.x;
       player.y = player.prevY = place.y;
-      player.rotation = player.prevRotation = course.start.direction;
+      player.rotation = player.prevRotation =
+        arena?.spawns[opponents.length].direction ?? course.start.direction;
       player.heading = player.rotation;
       player.speed = 0;
       player.accelerationLevel = 0;
@@ -2992,7 +3042,9 @@ export class HubService {
       // (launched while the game waits, a teleport's flash: from the pause's start,
       // its clocks are moved on by the whole pause when it ends)
       const now = this.raceClock(performance.now());
-      const race = new HubRace(course, rules, racers, this.raceHost(), now);
+      const race = arena
+        ? new HubBattle(arena, rules, racers, this.battleHost(), now)
+        : new HubRace(course, rules, racers, this.raceHost(), now);
       this.race = race;
       this.raceReturn = back;
       this.online = online;
@@ -3006,14 +3058,17 @@ export class HubService {
         }
         race.waitStart();
       }
-      if (rules.items && course.boxes.length > 0) {
+      const spots = arena ? arena.itemSpots : course.boxes;
+      if (rules.items && spots.length > 0) {
         // The circuit's item boxes where its race has them, on the island's relief
+        // (an arena's: on its places; "crazy" objects: back sooner)
         const walls = this.features?.antiGravity() ?? null;
         const options: PowersOptions = {
-          spots: course.boxes,
+          spots,
           surface: walls ? new SurfacePlacer(walls.rig.track) : null,
           relief: true,
           levels: LEVELS_APART,
+          ...(rules.battle?.crazy ? { respawn: CRAZY_BOX_RESPAWN } : {}),
         };
         // (a race together: the host decides, hub/race/hub-online-items.ts)
         this.powers = online
@@ -3024,8 +3079,23 @@ export class HubService {
               this.itemsLink(race, online, player),
               options
             )
-          : new Powers(scene, racers, this.powerHost(race), null, options);
+          : new Powers(
+              scene,
+              // (a battle: the karts still in play only)
+              race instanceof HubBattle ? race.active : racers,
+              this.powerHost(race),
+              null,
+              options
+            );
         race.items = this.powers;
+        if (race instanceof HubBattle) {
+          const powers = this.powers;
+          race.boxes = (at) => powers.availableBoxes(at);
+        }
+      }
+      if (race instanceof HubBattle) {
+        // (a battle: the AIs' hearts over their karts)
+        this.hearts = new HeartBadges(scene, opponents);
       }
       // Its volcano's eruptions, the bombs falling on its track (a race together:
       // the host's, the same for all: hub/race/hub-online-volcano.ts)
@@ -3106,7 +3176,10 @@ export class HubService {
     const { course, rules } = race;
     const back = this.raceReturn;
     this.clearRace();
-    const started = await this.startRace(course.id, rules);
+    const started =
+      race instanceof HubBattle
+        ? await this.startBattle(race.arena.id, rules)
+        : await this.startRace(course.id, rules);
     // (still back where the first one was launched from)
     if (started && back) {
       this.raceReturn = back;
@@ -3265,6 +3338,8 @@ export class HubService {
     this.powers = null;
     this.volcano?.dispose();
     this.volcano = null;
+    this.hearts?.dispose();
+    this.hearts = null;
     const player = this.player;
     if (!race) {
       return;
@@ -3302,6 +3377,8 @@ export class HubService {
       player.difficulty = this.difficulty;
       player.spinUntil = -1;
       player.safeUntil = -1;
+      player.hearts = 0;
+      player.outAt = -1;
       clearItems(player);
       if (player.design) {
         player.design.obj.visible = true;
@@ -3355,6 +3432,20 @@ export class HubService {
   raceSeen(racer: Racer): { x: number; y: number } {
     const at = this.features?.antiGravity()?.drawnAt(racer.x, racer.y, racer.h);
     return at ? { x: at[0], y: at[1] } : racer;
+  }
+
+  /** What a battle needs of the hub: a race's, its hearts popping, its bursts */
+  private battleHost(): HubBattleHost {
+    return {
+      ...this.raceHost(),
+      heartLost: (racer, now) => this.hearts?.lose(racer, now),
+      knockedOut: (racer, now) => {
+        this.powers?.burst(racer.x, racer.y, now);
+        if (!this.silent) {
+          this.audio.playSound(SoundKey.superbonus);
+        }
+      },
+    };
   }
 
   /** What the race needs of the hub: the karts' physics on the island */
@@ -3512,6 +3603,14 @@ export class HubService {
         this.racerService.setBonus(racer, amount, duration),
       push: (racer, dx, dy) => race.push(racer, dx, dy),
       rankOf: (racer) => race.rankOf(racer),
+      // (a battle: a hit takes a heart; "crazy" objects: attacks only)
+      ...(race instanceof HubBattle
+        ? {
+            onHit: (racer: Racer, now: number, by: Racer | null) =>
+              race.hit(racer, by, now),
+            ...(race.rules.battle?.crazy ? { draw: () => drawCrazy() } : {}),
+          }
+        : {}),
       swap: (a, b) => {
         // (a race together: the host's swaps only, told to the guests swapped)
         if (this.online && !this.online.host) {
@@ -3620,7 +3719,12 @@ export class HubService {
     if (race.result && !this.raceResult()) {
       this.audio.stopSound(SoundKey.drift);
       this.audio.stopSound(SoundKey.stageMusic);
-      this.audio.playSound(SoundKey.stageSuccess);
+      // (a battle: knocked out, a defeat)
+      this.audio.playSound(
+        race.result.battle?.knockedOut
+          ? SoundKey.stageFailed
+          : SoundKey.stageSuccess
+      );
       this.raceResult.set(race.result);
     }
   }
@@ -3664,6 +3768,11 @@ export class HubService {
     for (const racer of race.racers) {
       const obj = racer.design?.obj;
       if (racer === player || !obj) {
+        continue;
+      }
+      // (a battle: a kart knocked out has left the arena)
+      if (racer.outAt >= 0) {
+        obj.visible = false;
         continue;
       }
       // (a race together: a kart driven elsewhere, drawn where its states say now)
@@ -3760,6 +3869,9 @@ export class HubService {
           this.ticks
         ) ?? viewPic(relative, racer.driver.turntable)
       );
+    }
+    if (this.hearts && this.camera) {
+      this.hearts.render(now, this.camera);
     }
     const hud = race.hud(now);
     if (hud !== this.raceHud()) {

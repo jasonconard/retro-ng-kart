@@ -105,6 +105,25 @@ class FakeHub {
     return Promise.resolve(true);
   });
   retryRace = vi.fn(() => Promise.resolve(true));
+  /** An arena's battle played on the island itself (HubService.startBattle): none */
+  arenaCourse = vi.fn<(id: string) => object | null>(() => null);
+  startBattle = vi.fn<(id: string, rules: Rules) => Promise<boolean>>(() => {
+    this.raceHud.set({
+      ...raceHud(),
+      id: "crater-arena",
+      name: "Cratère",
+      battle: {
+        hearts: 3,
+        timeLeft: 180,
+        left: 8,
+        standings: [
+          { name: "LOKI", isPlayer: false, hearts: 3, out: false },
+          { name: "TOONEY", isPlayer: true, hearts: 3, out: false },
+        ],
+      },
+    });
+    return Promise.resolve(true);
+  });
   /** A race run together (an online party): none */
   onlineRacing = () => false;
   raceSolo = vi.fn();
@@ -569,6 +588,44 @@ describe("HubPageComponent: the pause menu", () => {
       press("Enter");
       expect(navigate).toHaveBeenCalledWith(["/arene", "combat"]);
       expect(state.arenaRules().battle?.game).toBe("zone");
+    });
+
+    it("plays the Bataille on the island itself when the arena is laid for it", async () => {
+      hub.arenaCourse.mockImplementation((id) =>
+        id === "crater-arena" ? {} : null
+      );
+      const state = TestBed.inject(MenuStateService);
+      state.arenaGame.set("battle");
+      press("Enter");
+      await fixture.whenStable();
+      press("Enter");
+      await fixture.whenStable();
+      expect(navigate).not.toHaveBeenCalled();
+      expect(hub.startBattle).toHaveBeenCalledTimes(1);
+      const [id, rules] = hub.startBattle.mock.calls[0];
+      expect(id).toBe("crater-arena");
+      expect(rules.battle?.game).toBe("battle");
+      expect(panel()).toBeNull();
+      expect(hub.setPaused).toHaveBeenLastCalledWith(false);
+      // Its HUD: the hearts, the time left, the karts in play, each one's hearts
+      expect(element.querySelector(".battle-hearts").textContent).toContain(
+        "♥♥♥"
+      );
+      expect(element.querySelector(".race-time").textContent).toContain("3");
+      expect(
+        element.querySelectorAll("app-hub-race-hud .standings li").length
+      ).toBe(2);
+    });
+
+    it("keeps the other games on the arena's map apart", async () => {
+      hub.arenaCourse.mockImplementation(() => ({}));
+      const state = TestBed.inject(MenuStateService);
+      state.arenaGame.set("zone");
+      press("Enter");
+      await fixture.whenStable();
+      press("Enter");
+      expect(hub.startBattle).not.toHaveBeenCalled();
+      expect(navigate).toHaveBeenCalledWith(["/arene", "combat"]);
     });
   });
 

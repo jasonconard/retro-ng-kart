@@ -1,4 +1,16 @@
-@if (hud().count > 1) {
+@if (hud().battle; as battle) {
+  <!-- A battle: every kart's hearts left, the knocked out at the end -->
+  <ol class="standings" aria-label="Cœurs">
+    @for (standing of battle.standings; track standing.name) {
+      <li [class.player]="standing.isPlayer" [class.out]="standing.out">
+        {{ standing.name }}
+        <span class="hearts">{{
+          standing.out ? "K.O." : "♥".repeat(standing.hearts)
+        }}</span>
+      </li>
+    }
+  </ol>
+} @else if (hud().count > 1) {
   <ol class="standings" aria-label="Classement">
     @for (standing of hud().standings; track standing.name) {
       <li [class.player]="standing.isPlayer">

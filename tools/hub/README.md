@@ -3095,6 +3095,51 @@ Migrating a circuit:
    own item spots (`itemSpots`: only the rows across the line are written). Arenas are
    not races: not concerned.
 
+### Battles on the island (`arena_battles.py`, engine: `hub/race/hub-battle.ts`)
+
+A first, exploratory slice (to be validated by the player): an arena laid into the
+island whose spec has `island_battle` (circuits.py `CIRCUITS`: Cratère only today)
+has its **Bataille** played where it lies, under a dome, instead of on its map apart.
+Its other games (Survie, Bombe, Épidémie, Zone, Drapeau) and the other arenas keep
+their map apart. Everything the battle needs is written offline to `arenas.json`
+beside `island.json` (`island1_map.py --export` writes it after `races.json`; alone:
+`.venv/bin/python tools/hub/arena_battles.py`, its self-test `--test`), in the
+island's frame (circuits.py `to_island`):
+
+- `arena` (its floor's middle and radius), `spawns` ([x, y, direction]: the
+  direction turned with the map, `circuit_races.py turn_direction`), `itemSpots`,
+  `bases`, `music`;
+- `line`: a ring of points at `RING_SHARE` (0.65) of the floor's radius, 5 px apart,
+  on open ground only: where a kart taken out of the dome or the water is put back
+  (the races' respawns: the battle is run as a race of the island with no
+  checkpoint);
+- `dome`: a regular polygon of `DOME_SIDES` (32) sides `DOME_RADIUS` (318) px from the
+  middle (a spec's `island_battle` may give its `dome_radius`): Cratère's floor is
+  open out to ~300 px, its rim wall by 330, its spur road's gate shut by the dome;
+- `nav`: the AIs' path-finding grid (racing-line.ts `NavGrid`, its 5 px cells) over
+  the dome's box: each cell's ground from the arena's grounds image as a digit 0..9,
+  column by column, the cliffs (game.service.ts `cliffCells`, ported: two samples a
+  step apart over the cell and 3 px round it differing by more than the step) and
+  everything out of the dome walls (Cratère: 128 x 128 cells, ~16 kB).
+
+`check_island.py` (`island battles`): `arenas.json` up to date, its starts, item spots
+and bases inside the dome and on open cells, 8 starts, its ring nearly whole.
+
+The engine: `hub-arena-data.ts` decodes an entry into a `HubArena` (its battle as a
+`HubRaceCourse`: the starts its grid, the ring its racing line, no checkpoint, the
+dome its mini-map's outline); `HubService.startBattle` launches a `HubBattle` (a
+`HubRace` subclass: its physics, falls, magnet and dome kept; the battle's rules of
+game.service.ts: hearts, knock-outs, the end after `BATTLE_END_DELAY`, results with
+hearts; the AIs of `ai/battle-ai.ts` on the grid). The hub's page sends the arena's
+choice there when the game is « Bataille » and the arena is in `arenas.json`.
+
+Still to do for the Bataille: a headless bench on the exported island (relief, props'
+solids), the AIs' fight rate on Cratère's real floor tuned against its map apart, the
+pause menu's words (« La course attend »), playing it together online. For the other
+games: their `ArenaMode` (arena/*.ts) on a `HubBattle` (an `ArenaHost` from the hub:
+its scene, `knockOut`, `spin`, the dome as the floor); for the other arenas: their
+`island_battle` (Toit Néon's deck and façade need its anti-gravity folds' spots).
+
 ### The indoor races' buildings (`race_buildings.py`)
 
 The races held indoors get a building at their site (BUILDINGS: site -> type, scale %),

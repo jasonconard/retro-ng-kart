@@ -1,0 +1,490 @@
+import { Actions, driveTowards } from "../../ai/ai-driver";
+import {
+  BattleGoal,
+  chooseGoal,
+  clearPath,
+  goalPoint,
+  sameGoal,
+} from "../../ai/battle-ai";
+import { NavGrid } from "../../ai/racing-line";
+import { POWERS, POWER_IDS, PowerId } from "../../models/power";
+import { Point } from "../../models/point";
+import { Racer } from "../../models/racer";
+import { Rules } from "../../models/rules";
+import { bumpKarts } from "../../race/kart-bumps";
+import { topSpeed } from "../../race/kart-items";
+import { HubArena } from "./hub-arena-data";
+import {
+  GO_DURATION,
+  HubBattleHud,
+  HubRace,
+  HubRaceHost,
+  HubRaceHud,
+  LEVELS_APART,
+} from "./hub-race";
+
+/**
+ * The Bataille of an arena played on the island itself (the player asked: the whole
+ * game on the island, the arenas' games played where they lie): the arena laid into
+ * the island, its karts on its starts, its item boxes on its places, under a dome as
+ * the races of the island (hub-race.ts, whose karts' physics, falls, magnet and dome
+ * it keeps). Its rules are the battle's on its map apart (game.service.ts): each kart
+ * has hearts, an object's hit takes one, none left it is knocked out; the player out,
+ * one kart left or the time up, it is over (BATTLE_END_DELAY later: the results). Its
+ * AIs drive as there (ai/battle-ai.ts): after a box, a kart (the player first), round
+ * the walls and the cliffs along the arena's path-finding grid (arenas.json's, made
+ * offline: tools/hub/arena_battles.py).
+ *
+ * A kart taken out of the dome or the water is put back on the arena's ring of respawn
+ * points (its "racing line": no checkpoint, no lap). No drawing here: the hearts over
+ * the karts, the bursts are the hub's (HubBattleHost).
+ */
+
+/** The AIs choose what to go after every so many ticks; a box closer than this: done */
+const GOAL_TICKS = 20;
+const GOAL_REACHED = 8;
+/** Along a way found: the next point aimed at is at least this far (px) */
+const PATH_AHEAD = 14;
+/** A goal no closer by this (px) for so long (ms) is left aside a while; a detour */
+const PROGRESS = 8;
+const GIVE_UP = 3000;
+const GIVE_UP_TIME = 5000;
+const ROAM_TIME = 1500;
+/** The end is shown this long before the results (ms) */
+export const BATTLE_END_DELAY = 1500;
+/** "Crazy" objects: the boxes come back this soon (ms) */
+export const CRAZY_BOX_RESPAWN = 1200;
+/** An AI's straight path: not up a slope steeper than this */
+const AI_MAX_CLIMB = 0.8;
+/** Ground under this value is a wall */
+const WALL = 0.05;
+const levelsApart = (a: Racer, b: Racer) => Math.abs(a.h - b.h) > LEVELS_APART;
+
+/** What the battle needs from the hub beyond a race's: its effects */
+export interface HubBattleHost extends HubRaceHost {
+  /** A heart lost (its badge pops) */
+  heartLost?(racer: Racer, now: number): void;
+  /** Knocked out: it explodes */
+  knockedOut?(racer: Racer, now: number): void;
+}
+
+/** "Crazy" objects: attacks and area ones only */
+export function drawCrazy(): PowerId {
+  const pool = POWER_IDS.filter((id) =>
+    ["attack", "area"].includes(POWERS[id].kind)
+  );
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+export class HubBattle extends HubRace {
+  /** The karts still in play (the objects', the bumps'): the knocked out leave it */
+  readonly active: Racer[];
+  /** The item boxes there now (the objects', set by the hub): the AIs go after them */
+  boxes: ((now: number) => Point[]) | null = null;
+  private readonly nav: NavGrid;
+  private readonly origin: Point;
+  private readonly goals = new Map<Racer, BattleGoal>();
+  private readonly goalSince = new Map<Racer, number>();
+  private readonly goalBest = new Map<Racer, number>();
+  private readonly goalBestAt = new Map<Racer, number>();
+  private readonly givenUp = new Map<
+    Racer,
+    { goal: BattleGoal; until: number }[]
+  >();
+  private readonly paths = new Map<Racer, Point[]>();
+  /** When the results come (0: still on) */
+  private overAt = 0;
+  private now = 0;
+  private battleHudCache: HubRaceHud | null = null;
+  private battleHudKey = "";
+
+  constructor(
+    readonly arena: HubArena,
+    rules: Rules,
+    racers: Racer[],
+    private readonly battleHost: HubBattleHost,
+    now: number
+  ) {
+    super(arena.course, rules, racers, battleHost, now);
+    this.active = [...racers];
+    this.nav = arena.nav();
+    this.origin = arena.navOrigin;
+    const hearts = rules.battle?.hearts ?? 3;
+    for (const racer of racers) {
+      racer.hearts = hearts;
+      racer.outAt = -1;
+      racer.hitsGiven = 0;
+    }
+  }
+
+  /** The battle is over (its end shown, the results to come or come) */
+  get over(): boolean {
+    return this.overAt > 0;
+  }
+
+  override shift(pausedAt: number, waited: number) {
+    super.shift(pausedAt, waited);
+    if (this.overAt > 0) {
+      this.overAt += waited;
+    }
+    for (const at of [this.goalSince, this.goalBestAt]) {
+      for (const [racer, time] of at) {
+        at.set(racer, time + waited);
+      }
+    }
+  }
+
+  override tick(now: number) {
+    this.now = now;
+    this.ticks++;
+    for (const racer of this.racers) {
+      HubRace.savePrevious(racer);
+    }
+    if (now < this.startTime) {
+      return;
+    }
+    for (const racer of this.active) {
+      if (this.carries.has(racer)) {
+        this.updateCarry(racer, now);
+        continue;
+      }
+      if (racer.fallStart >= 0) {
+        this.updateFall(racer, now);
+        continue;
+      }
+      this.drive(racer, now);
+      this.host.settle?.(racer);
+      this.host.updateHeight(racer, now);
+      if (this.checkWater(racer, now) || racer.airborne) {
+        continue;
+      }
+      if (this.outside(racer.x, racer.y)) {
+        this.startCarry(racer, now, "dome");
+      } else if (racer.ai && this.isWedged(racer)) {
+        this.startCarry(racer, now, "offroad");
+      }
+    }
+    // (the player out: its kart let go where it is)
+    if (this.player.outAt >= 0) {
+      this.player.speed *= 0.9;
+    }
+    bumpKarts(
+      this.active,
+      (racer) => this.carries.has(racer),
+      (racer, dx, dy) => this.push(racer, dx, dy),
+      (a, b) => this.items?.contact(a, b, now),
+      levelsApart
+    );
+    this.items?.update(now);
+    this.updateBattle(now);
+  }
+
+  // ---- Hearts, knock-outs, the end ----
+
+  /** Hit by an object: a heart lost (the last one: knocked out) */
+  hit(racer: Racer, by: Racer | null, now: number) {
+    if (racer.outAt >= 0 || this.overAt > 0 || !this.started(now)) {
+      return;
+    }
+    if (by && by !== racer) {
+      by.hitsGiven++;
+    }
+    racer.hearts = Math.max(0, racer.hearts - 1);
+    this.battleHost.heartLost?.(racer, now);
+    if (racer.hearts === 0) {
+      this.knockOut(racer, now);
+    }
+  }
+
+  /** Out of the game: it explodes (it leaves the arena after the tick) */
+  private knockOut(racer: Racer, now: number) {
+    if (racer.outAt >= 0) {
+      return;
+    }
+    racer.outAt = Math.max(0, now - this.startTime);
+    racer.power = null;
+    racer.powerUses = 0;
+    this.carries.delete(racer);
+    this.battleHost.knockedOut?.(racer, now);
+  }
+
+  /** The knocked out leave the game; the end (the player out, one left, the time up) */
+  private updateBattle(now: number) {
+    for (let i = this.active.length - 1; i >= 0; i--) {
+      const racer = this.active[i];
+      if (racer.outAt >= 0) {
+        this.active.splice(i, 1);
+        this.goals.delete(racer);
+        this.paths.delete(racer);
+        this.offroad.delete(racer);
+        this.wedged.delete(racer);
+      }
+    }
+    if (this.overAt > 0) {
+      if (now >= this.overAt && !this.result) {
+        this.endBattle(now);
+      }
+      return;
+    }
+    if (this.player.outAt >= 0 || this.active.length <= 1 || this.timeUp(now)) {
+      this.overAt = now + BATTLE_END_DELAY;
+    }
+  }
+
+  private timeUp(now: number): boolean {
+    const duration = this.rules.battle?.duration ?? 0;
+    return duration > 0 && now - this.startTime >= duration;
+  }
+
+  /** The karts in play by hearts left, then the ones out (the last out first) */
+  battleRanking(): Racer[] {
+    const inPlay = this.racers
+      .filter((racer) => racer.outAt < 0)
+      .sort((a, b) => b.hearts - a.hearts || b.hitsGiven - a.hitsGiven);
+    const out = this.racers
+      .filter((racer) => racer.outAt >= 0)
+      .sort((a, b) => b.outAt - a.outAt);
+    return [...inPlay, ...out];
+  }
+
+  /** Fewer hearts left: better objects (0 the best placed .. 1 the last) */
+  override rankOf(racer: Racer): number {
+    const hearts = this.rules.battle?.hearts ?? 3;
+    return 1 - racer.hearts / hearts;
+  }
+
+  /** The results (the game.service.ts battle's) */
+  private endBattle(now: number) {
+    const ranking = this.battleRanking();
+    const player = this.player;
+    player.power = null;
+    player.powerUses = 0;
+    this.result = {
+      mode: this.rules.mode,
+      position: ranking.indexOf(player) + 1,
+      raceTime: Math.max(0, now - this.startTime - BATTLE_END_DELAY),
+      lapTimes: [],
+      standings: ranking.map((racer, i) => ({
+        position: i + 1,
+        name: racer.name,
+        driverId: racer.driver.id,
+        isPlayer: racer === player,
+        time: null,
+        hearts: racer.hearts,
+      })),
+      points: 0,
+      itemNb: 0,
+      battle: {
+        knockedOut: player.outAt >= 0,
+        timeUp: player.outAt < 0 && this.active.length > 1,
+      },
+    };
+  }
+
+  override hud(now: number): HubRaceHud {
+    const player = this.player;
+    const duration = this.rules.battle?.duration ?? 0;
+    const elapsed = Math.max(0, now - this.startTime);
+    const timeLeft = duration
+      ? Math.max(0, Math.ceil((duration - elapsed) / 1000))
+      : null;
+    let countdown: number | null = null;
+    if (now < this.startTime) {
+      countdown = Math.ceil((this.startTime - now) / 1000);
+    } else if (now < this.startTime + GO_DURATION) {
+      countdown = 0;
+    }
+    const notice = now < this.noticeUntil ? this.notice : null;
+    const finished = this.result !== null;
+    const rolling = player.powerRollUntil > now;
+    const poisoned = !finished && player.poisonUntil > now;
+    const ranking = this.battleRanking();
+    const key = [
+      countdown,
+      timeLeft,
+      Math.floor(elapsed / 1000),
+      notice,
+      finished,
+      player.power,
+      player.powerUses,
+      rolling,
+      poisoned,
+      ranking.map((racer) => `${racer.name}:${racer.hearts}:${racer.outAt}`),
+    ].join(";");
+    if (this.battleHudCache && key === this.battleHudKey) {
+      return this.battleHudCache;
+    }
+    this.battleHudKey = key;
+    const battle: HubBattleHud = {
+      hearts: player.hearts,
+      timeLeft,
+      left: this.active.length,
+      standings: ranking.map((racer) => ({
+        name: racer.name,
+        isPlayer: racer === player,
+        hearts: racer.hearts,
+        out: racer.outAt >= 0,
+      })),
+    };
+    this.battleHudCache = {
+      id: this.arena.id,
+      name: this.arena.name,
+      lap: 1,
+      laps: 1,
+      position: ranking.indexOf(player) + 1,
+      count: this.racers.length,
+      standings: ranking.map((racer) => ({
+        name: racer.name,
+        isPlayer: racer === player,
+      })),
+      countdown,
+      time: Math.floor(elapsed / 1000),
+      lapTimes: [],
+      notice,
+      finished,
+      items: this.items !== null,
+      power: player.power,
+      powerUses: player.powerUses,
+      powerRolling: rolling,
+      poisoned,
+      waiting: false,
+      battle,
+    };
+    return this.battleHudCache;
+  }
+
+  // ---- The AIs hunting (game.service.ts aiActions, on the island) ----
+
+  /** An AI's keys: after a box or a kart, round the walls along the grid's ways */
+  protected override aiActions(racer: Racer): Actions {
+    const now = this.now;
+    const top = topSpeed(racer);
+    // (each AI on its own tick: the paths are spread)
+    const turn = this.racers.indexOf(racer) * 3;
+    let goal = this.goals.get(racer) ?? null;
+    const since = this.goalSince.get(racer) ?? now;
+    if (goal?.kind === "kart" && goal.racer.outAt >= 0) {
+      goal = null;
+    }
+    const reached =
+      goal &&
+      goal.kind !== "kart" &&
+      Math.hypot(goal.x - racer.x, goal.y - racer.y) < GOAL_REACHED;
+    if (racer.ai.recoverTicks === 1) {
+      // Stuck going there (it backed up): another goal, after a short detour
+      this.giveUp(racer, goal, now);
+      goal = this.setGoal(racer, this.roamGoal(), now);
+    } else if (
+      goal &&
+      goal.kind !== "roam" &&
+      this.noProgress(racer, goal, now)
+    ) {
+      // Not getting any closer (circling, a kart running away): another one
+      this.giveUp(racer, goal, now);
+      goal = this.pickGoal(racer, now);
+    } else if (
+      !goal ||
+      reached ||
+      (goal.kind === "roam" && now - since > ROAM_TIME) ||
+      ((this.ticks + turn) % GOAL_TICKS === 0 && goal.kind !== "roam")
+    ) {
+      goal = this.pickGoal(racer, now);
+    }
+    const target = goalPoint(goal);
+    // Nothing in the way: straight to it, else along the way found
+    if (clearPath(racer, target, (a, b) => this.passable(a, b))) {
+      return driveTowards(racer, target, top, true);
+    }
+    const path = this.paths.get(racer) ?? [];
+    while (
+      path.length > 1 &&
+      Math.hypot(path[0].x - racer.x, path[0].y - racer.y) < PATH_AHEAD
+    ) {
+      path.shift();
+    }
+    return driveTowards(racer, path[0] ?? target, top, true);
+  }
+
+  /** A new goal for the AI (a box, a kart, the player first), and the way there */
+  private pickGoal(racer: Racer, now: number): BattleGoal {
+    const current = this.goals.get(racer) ?? null;
+    const skipped = this.givenUp.get(racer) ?? [];
+    const goal =
+      chooseGoal(
+        racer,
+        this.active,
+        this.boxes?.(now) ?? [],
+        now,
+        (candidate) =>
+          skipped.some(
+            (entry) => entry.until > now && sameGoal(entry.goal, candidate)
+          )
+      ) ?? this.roamGoal();
+    // (the same goal: its progress goes on)
+    return sameGoal(goal, current) ? current : this.setGoal(racer, goal, now);
+  }
+
+  private setGoal(racer: Racer, goal: BattleGoal, now: number): BattleGoal {
+    this.goals.set(racer, goal);
+    this.goalSince.set(racer, now);
+    const target = goalPoint(goal);
+    this.goalBest.set(
+      racer,
+      Math.hypot(target.x - racer.x, target.y - racer.y)
+    );
+    this.goalBestAt.set(racer, now);
+    this.paths.set(racer, this.path(racer, target));
+    return goal;
+  }
+
+  /** The way there, round the walls and the cliffs (the grid's frame its own) */
+  private path(from: Point, to: Point): Point[] {
+    const { x, y } = this.origin;
+    return this.nav
+      .path({ x: from.x - x, y: from.y - y }, { x: to.x - x, y: to.y - y })
+      .map((point) => ({ x: point.x + x, y: point.y + y }));
+  }
+
+  /** No closer to the goal for a while */
+  private noProgress(racer: Racer, goal: BattleGoal, now: number): boolean {
+    const target = goalPoint(goal);
+    const dist = Math.hypot(target.x - racer.x, target.y - racer.y);
+    if (dist < (this.goalBest.get(racer) ?? Infinity) - PROGRESS) {
+      this.goalBest.set(racer, dist);
+      this.goalBestAt.set(racer, now);
+      return false;
+    }
+    return now - (this.goalBestAt.get(racer) ?? now) > GIVE_UP;
+  }
+
+  /** Left aside a while (unreachable for now, or it keeps running away) */
+  private giveUp(racer: Racer, goal: BattleGoal, now: number) {
+    if (!goal || goal.kind === "roam") {
+      return;
+    }
+    const kept = (this.givenUp.get(racer) ?? []).filter(
+      (entry) => entry.until > now
+    );
+    kept.push({ goal, until: now + GIVE_UP_TIME });
+    this.givenUp.set(racer, kept);
+  }
+
+  /** Somewhere to go with nothing better to do: a box's place, a start */
+  private roamGoal(): BattleGoal {
+    const spots = [...this.arena.itemSpots, ...this.arena.spawns];
+    const spot = spots[Math.floor(Math.random() * spots.length)] ?? {
+      x: this.arena.arena.x,
+      y: this.arena.arena.y,
+    };
+    return { kind: "roam", x: spot.x, y: spot.y };
+  }
+
+  /** A step an AI can drive straight: no wall, not up a cliff */
+  private passable(a: Point, b: Point): boolean {
+    if (this.host.ground(b.x, b.y) <= WALL || this.outside(b.x, b.y)) {
+      return false;
+    }
+    const rise = this.host.heightAt(b.x, b.y) - this.host.heightAt(a.x, a.y);
+    return rise / (Math.hypot(b.x - a.x, b.y - a.y) || 1) < AI_MAX_CLIMB;
+  }
+}
