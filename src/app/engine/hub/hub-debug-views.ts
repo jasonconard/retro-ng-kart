@@ -1,3 +1,4 @@
+import { HUB_RENDERER_KEY } from "./hub-node-materials";
 import { HUB_TIME, HUB_WIND } from "./hub-wind";
 
 /*
@@ -13,6 +14,9 @@ import { HUB_TIME, HUB_WIND } from "./hub-wind";
  * - from the console: `hubDebug.list()`, `hubDebug.go("mine-night")`, `hubDebug.release()`
  *   (back to the game: the hour, the weather, the pause released).
  * Then capture the canvas (a screenshot, the same window size) before and after.
+ * The island on a node renderer (its TSL twins, hub-node-materials.ts): `?hubRenderer=
+ * nodes` (or `nodes-webgpu`), or `hubDebug.nodes()` (kept for the tab's session, the
+ * page reloaded; `hubDebug.nodes(false)`: back to WebGL).
  * The names: village, mine-night, maize, beach, snow, tharsis.
  */
 
@@ -153,6 +157,8 @@ export function freezeHubUniforms(hour: number) {
 export interface HubDebugHost {
   showDebugView(name: string): Promise<boolean>;
   releaseDebugView(): void;
+  /** The creatures' seeds of these feet (world), read from the GPU (FaunaSeedReader) */
+  debugSeeds(feet: readonly (readonly [number, number])[]): Promise<number[]>;
 }
 
 /** The console's commands (window.hubDebug), for this hub */
@@ -165,5 +171,18 @@ export function installHubDebug(host: HubDebugHost) {
       HUB_DEBUG_VIEWS.map((view) => `${view.name}: ${view.label}`).join("\n"),
     go: (name: string) => host.showDebugView(name),
     release: () => host.releaseDebugView(),
+    seeds: (feet: readonly (readonly [number, number])[]) =>
+      host.debugSeeds(feet),
+    nodes: (on: boolean | "webgpu" = true) => {
+      if (on) {
+        sessionStorage.setItem(
+          HUB_RENDERER_KEY,
+          on === "webgpu" ? "nodes-webgpu" : "nodes"
+        );
+      } else {
+        sessionStorage.removeItem(HUB_RENDERER_KEY);
+      }
+      location.reload();
+    },
   };
 }

@@ -1,16 +1,20 @@
 import {
+  Material,
   Mesh,
   OrthographicCamera,
   PlaneGeometry,
+  RenderTarget,
   Scene,
   ShaderMaterial,
   Vector2,
   Vector3,
   WebGLRenderTarget,
-  WebGLRenderer,
 } from "three";
+// (types only: three/webgpu is loaded on demand, out of the initial bundle)
+import type { WebGPURenderer } from "three/webgpu";
 import type { FaunaSpot } from "./carnet/carnet-detect";
 import { AIRSHIP_TRACK, isAirship } from "./hub-airship";
+import { HubRenderer, hubNodes, isNodeRenderer } from "./hub-node-materials";
 import { WILD_TRACKS, caveBatTrack, isCaveBat } from "./hub-wildlife";
 
 /**
@@ -232,10 +236,33 @@ export function faunaSeedGuess(x: number, y: number): number {
   return fract(f(f(Math.sin(dot)) * f(43_758.5453)));
 }
 
+/** The seed from its pixel's red, green and blue bytes (24 bits, 0..1) */
+export function faunaSeedOfPixel(r: number, g: number, b: number): number {
+  return (r + (g + b / 256) / 256) / 256;
+}
+
+/** A foot's key: the hash reads its integer part only (floor) */
+const footKey = (x: number, y: number) => `${Math.floor(x)},${Math.floor(y)}`;
+
 /**
  * A prop's seed asked to the GPU: the creatures' own hash of their foot, drawn into
  * one pixel (its 24 bits in the red, green and blue) and read back. Once per animal
  * found, never while driving on.
+ *
+ * Why the GPU and not the CPU: the hash is a sine of numbers in the tens of thousands
+ * (fract(sin(dot) * 43758.5453)), and GLSL leaves sin()'s precision to the driver: each
+ * GPU rounds it its own way, amplified 43 758 times. The seed must be the one the
+ * creatures' vertex shader gets on this very GPU (where they are drawn), so it is asked
+ * to it, by the same function: no CPU sine can promise it (faunaSeedGuess: a fallback).
+ *
+ * - WebGLRenderer (the default): unchanged, the GLSL quad, read at once
+ *   (readRenderTargetPixels, synchronous).
+ * - A node renderer (the island's debug mode): no synchronous read there (WebGPU reads
+ *   back only asynchronously). The same pixel drawn by the TSL twin (the TSL hubWindHash
+ *   the creatures' motion will use: the same function, the same backend, the same
+ *   GPU), read back asynchronously (readRenderTargetPixelsAsync); meanwhile the CPU's
+ *   guess, the true seed handed to `later` a frame or two on, and kept (a foot's seed
+ *   never changes) for the next time.
  */
 export class FaunaSeedReader {
   private readonly target = new WebGLRenderTarget(1, 1, { depthBuffer: false });
@@ -243,6 +270,15 @@ export class FaunaSeedReader {
   private readonly camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private readonly quad: Mesh<PlaneGeometry, ShaderMaterial>;
   private readonly pixel = new Uint8Array(4);
+  /** The node renderer's pass (built on its first read) */
+  private nodes: {
+    target: RenderTarget;
+    scene: Scene;
+    foot: { value: Vector2 };
+    material: Material;
+  } | null = null;
+  /** The seeds read back on a node renderer, by foot */
+  private readonly known = new Map<string, number>();
 
   constructor() {
     this.quad = new Mesh(
@@ -277,8 +313,19 @@ export class FaunaSeedReader {
     this.scene.add(this.quad);
   }
 
-  /** The seed of the prop whose foot is at (x, y) (world) */
-  read(renderer: WebGLRenderer, x: number, y: number): number {
+  /**
+   * The seed of the prop whose foot is at (x, y) (world). A node renderer: the seed
+   * known, else the guess now and the GPU's handed to `later` once read back
+   */
+  read(
+    renderer: HubRenderer,
+    x: number,
+    y: number,
+    later?: (seed: number) => void
+  ): number {
+    if (isNodeRenderer(renderer)) {
+      return this.readLater(renderer, x, y, later);
+    }
     try {
       this.quad.material.uniforms["uFoot"].value.set(x, y);
       const before = renderer.getRenderTarget();
@@ -287,16 +334,88 @@ export class FaunaSeedReader {
       renderer.readRenderTargetPixels(this.target, 0, 0, 1, 1, this.pixel);
       renderer.setRenderTarget(before);
       const [r, g, b] = this.pixel;
-      return (r + (g + b / 256) / 256) / 256;
+      return faunaSeedOfPixel(r, g, b);
     } catch {
       return faunaSeedGuess(x, y);
     }
+  }
+
+  /** The GPU's seed, whatever the renderer (read back on a node renderer) */
+  seedOf(renderer: HubRenderer, x: number, y: number): Promise<number> {
+    const known = isNodeRenderer(renderer)
+      ? this.known.get(footKey(x, y))
+      : this.read(renderer, x, y);
+    if (known !== undefined) {
+      return Promise.resolve(known);
+    }
+    return new Promise((resolve) => {
+      this.readLater(renderer as WebGPURenderer, x, y, resolve);
+    });
+  }
+
+  /** On a node renderer: drawn now, read back asynchronously */
+  private readLater(
+    renderer: WebGPURenderer,
+    x: number,
+    y: number,
+    later?: (seed: number) => void
+  ): number {
+    const key = footKey(x, y);
+    const known = this.known.get(key);
+    if (known !== undefined) {
+      return known;
+    }
+    const guess = faunaSeedGuess(x, y);
+    const twin = hubNodes();
+    if (!twin) {
+      later?.(guess);
+      return guess;
+    }
+    if (!this.nodes) {
+      const foot = { value: new Vector2() };
+      const material = twin.faunaSeed(foot);
+      const quad = new Mesh(new PlaneGeometry(2, 2), material);
+      quad.frustumCulled = false;
+      const scene = new Scene();
+      scene.add(quad);
+      const target = new RenderTarget(1, 1, { depthBuffer: false });
+      this.nodes = { target, scene, foot, material };
+    }
+    const pass = this.nodes;
+    try {
+      pass.foot.value.set(x, y);
+      const before = renderer.getRenderTarget();
+      renderer.setRenderTarget(pass.target);
+      renderer.render(pass.scene, this.camera);
+      renderer.setRenderTarget(before);
+      renderer
+        .readRenderTargetPixelsAsync(pass.target, 0, 0, 1, 1)
+        .then((pixel) => {
+          const [r, g, b] = pixel as Uint8Array;
+          const seed = faunaSeedOfPixel(r, g, b);
+          this.known.set(key, seed);
+          later?.(seed);
+        })
+        .catch(() => later?.(guess));
+    } catch {
+      // (the guess kept)
+      later?.(guess);
+    }
+    return guess;
   }
 
   dispose() {
     this.target.dispose();
     this.quad.geometry.dispose();
     this.quad.material.dispose();
+    if (this.nodes) {
+      this.nodes.target.dispose();
+      this.nodes.material.dispose();
+      for (const child of this.nodes.scene.children) {
+        (child as Mesh).geometry.dispose();
+      }
+      this.nodes = null;
+    }
   }
 }
 
@@ -342,6 +461,17 @@ export class FaunaTracker {
     this.seed = seed;
     this.footZ = footZ;
     this.member = -1;
+  }
+
+  /**
+   * The true seed of the animal watched, read back later (a node renderer): its
+   * member picked again with it (nothing if another one is watched by then)
+   */
+  reseed(spot: FaunaSpot, seed: number) {
+    if (this.spot === spot && this.seed !== seed) {
+      this.seed = seed;
+      this.member = -1;
+    }
   }
 
   stop() {

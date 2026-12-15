@@ -7,6 +7,12 @@ import {
   Mesh,
   ShaderMaterial,
 } from "three";
+import {
+  HubShaderMaterial,
+  glslMaterial,
+  ShaftRayUniforms,
+  hubNodes,
+} from "./hub-node-materials";
 import { GORGE_MINE } from "./hub-props";
 
 /**
@@ -150,19 +156,32 @@ export function shaftRayGeometry(): BufferGeometry {
   return geometry;
 }
 
-/** The ray's material: light added, by the hour (uStrength), the dust on uTime */
-export function shaftRayMaterial(): ShaderMaterial {
+/**
+ * The ray's material: light added, by the hour (uStrength), the dust on uTime (its
+ * TSL twin on a node renderer: tsl/hub-materials.tsl.ts shaftRayMaterial)
+ */
+export function shaftRayMaterial(): HubShaderMaterial<ShaftRayUniforms> {
   const { foot } = GORGE_MINE.shaft;
   const { roof } = GORGE_MINE;
+  const uniforms: ShaftRayUniforms = {
+    uStrength: { value: 0 },
+    uTime: { value: 0 },
+    uSky: { value: new Color(...SHAFT_RAY.sky) },
+  };
+  const nodes = hubNodes();
+  if (nodes) {
+    return nodes.shaftRay(uniforms, {
+      foot: [foot[0], foot[1]],
+      roof,
+      ray: SHAFT_RAY.ray,
+    });
+  }
   const glsl = (v: number) => v.toFixed(3);
   const vec3 = (c: readonly number[]) => `vec3(${c.map(glsl).join(", ")})`;
-  return new ShaderMaterial({
-    uniforms: {
-      uStrength: { value: 0 },
-      uTime: { value: 0 },
-      uSky: { value: new Color(...SHAFT_RAY.sky) },
-    },
-    vertexShader: /* glsl */ `
+  return glslMaterial<ShaftRayUniforms>(
+    new ShaderMaterial({
+      uniforms,
+      vertexShader: /* glsl */ `
       attribute float rayAlpha;
       attribute float raySoft;
       attribute vec4 rayDust;
@@ -198,7 +217,7 @@ export function shaftRayMaterial(): ShaderMaterial {
         vSky = step(rayAlpha, -0.5);
         gl_Position = projectionMatrix * mv;
       }`,
-    fragmentShader: /* glsl */ `
+      fragmentShader: /* glsl */ `
       uniform float uStrength;
       uniform vec3 uSky;
       varying float vAlpha;
@@ -207,18 +226,22 @@ export function shaftRayMaterial(): ShaderMaterial {
         vec3 color = mix(${vec3(SHAFT_RAY.ray)} * vAlpha * 0.5, uSky, vSky);
         gl_FragColor = vec4(color * uStrength, 1.0);
       }`,
-    transparent: true,
-    depthWrite: false,
-    blending: AdditiveBlending,
-    side: DoubleSide,
-    // (one pass: its two sides in one draw)
-    forceSinglePass: true,
-    fog: false,
-  });
+      transparent: true,
+      depthWrite: false,
+      blending: AdditiveBlending,
+      side: DoubleSide,
+      // (one pass: its two sides in one draw)
+      forceSinglePass: true,
+      fog: false,
+    })
+  );
 }
 
 /** The ray as a mesh (hidden until placed on a shaft) */
-export function shaftRay(): Mesh<BufferGeometry, ShaderMaterial> {
+export function shaftRay(): Mesh<
+  BufferGeometry,
+  HubShaderMaterial<ShaftRayUniforms>
+> {
   const mesh = new Mesh(shaftRayGeometry(), shaftRayMaterial());
   mesh.visible = false;
   mesh.frustumCulled = false;

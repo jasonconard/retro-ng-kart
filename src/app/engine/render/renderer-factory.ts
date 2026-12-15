@@ -16,7 +16,8 @@ import { RendererChoice, RendererUsed, rendererUsed } from "./renderer-choice";
  *
  * WebGPURenderer ignores onBeforeCompile and has no ShaderMaterial: only the views
  * without any GLSL may use it (the classic races, the garage's showroom). The hub
- * stays on a WebGLRenderer whatever the setting (TODO step 8: its shaders in TSL).
+ * stays on a WebGLRenderer whatever the setting (TODO step 8: its shaders in TSL),
+ * but behind its debug flag (`?hubRenderer=nodes`, hub-node-materials.ts).
  */
 
 export type ThreeWebGPUModule = typeof ThreeWebGPU;
@@ -30,6 +31,8 @@ export interface RendererOptions {
   powerPreference?: "high-performance" | "low-power";
   preserveDrawingBuffer?: boolean;
   stencil?: boolean;
+  /** WebGPU only: WebGPURenderer on its WebGL 2 backend even where WebGPU is there */
+  forceWebGL?: boolean;
   /** WebGPU only: the device lost (the renderer can't draw any more) */
   onDeviceLost?: (message: string) => void;
 }
@@ -62,12 +65,14 @@ export function wantsWebGPU(choice: RendererChoice): boolean {
 export async function createRenderer(
   options: RendererOptions
 ): Promise<CreatedRenderer> {
-  const { choice, onDeviceLost, ...parameters } = options;
+  const { choice, onDeviceLost, forceWebGL, ...parameters } = options;
   if (wantsWebGPU(choice)) {
     let renderer: ThreeWebGPU.WebGPURenderer | null = null;
     try {
       const webgpu = await rendererLoaders.webgpu();
-      renderer = new webgpu.WebGPURenderer(parameters);
+      renderer = new webgpu.WebGPURenderer(
+        forceWebGL ? { ...parameters, forceWebGL } : parameters
+      );
       renderer.onDeviceLost = (info) => {
         console.warn(`Rendu ${info.api} perdu : ${info.message}`);
         onDeviceLost?.(info.message);

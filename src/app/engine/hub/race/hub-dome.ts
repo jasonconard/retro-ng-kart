@@ -8,6 +8,12 @@ import {
   ShaderMaterial,
 } from "three";
 import { Point } from "../../models/point";
+import {
+  DomeUniforms,
+  HubShaderMaterial,
+  glslMaterial,
+  hubNodes,
+} from "../hub-node-materials";
 
 /**
  * The dome raised round a circuit while it is raced on the island (as the storm's wall
@@ -20,7 +26,8 @@ import { Point } from "../../models/point";
  * Cheap on phones: one mesh, one draw call, a few hundred triangles (the outline cut
  * every DOME_STEP px at most, DOME_PROFILE's rows), a small unlit shader (a lattice of
  * bricks drifting up, a glow at its foot, no texture, no light, no fog: seen from the
- * other side of the circuit as from its foot), no depth written.
+ * other side of the circuit as from its foot), no depth written. Its TSL twin on a
+ * node renderer (tsl/hub-materials.tsl.ts domeMaterial).
  */
 
 /** The outline's sides cut this long at most (px): the wall follows the relief */
@@ -168,7 +175,7 @@ export function domeShown(t: number, sinking: boolean): number {
 }
 
 export class HubDome {
-  readonly mesh: Mesh<BufferGeometry, ShaderMaterial>;
+  readonly mesh: Mesh<BufferGeometry, HubShaderMaterial<DomeUniforms>>;
   private since: number;
   /** When it was raised (its lattice's clock) */
   private born: number;
@@ -182,20 +189,25 @@ export class HubDome {
   ) {
     this.since = now;
     this.born = now;
-    const material = new ShaderMaterial({
-      vertexShader: VERTEX,
-      fragmentShader: FRAGMENT,
-      uniforms: {
-        uTime: { value: 0 },
-        uShow: { value: 0 },
-        uColor: { value: new Color(0x44_40_f0) },
-        uGlow: { value: new Color(0xa8_ec_ff) },
-      },
-      transparent: true,
-      depthWrite: false,
-      side: DoubleSide,
-      fog: false,
-    });
+    const uniforms: DomeUniforms = {
+      uTime: { value: 0 },
+      uShow: { value: 0 },
+      uColor: { value: new Color(0x44_40_f0) },
+      uGlow: { value: new Color(0xa8_ec_ff) },
+    };
+    const material =
+      hubNodes()?.dome(uniforms) ??
+      glslMaterial<DomeUniforms>(
+        new ShaderMaterial({
+          vertexShader: VERTEX,
+          fragmentShader: FRAGMENT,
+          uniforms,
+          transparent: true,
+          depthWrite: false,
+          side: DoubleSide,
+          fog: false,
+        })
+      );
     this.mesh = new Mesh(domeGeometry(domeRing(outline), heightAt), material);
     this.mesh.renderOrder = 20;
     this.mesh.frustumCulled = false;

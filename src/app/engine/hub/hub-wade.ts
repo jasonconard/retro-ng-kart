@@ -1,5 +1,6 @@
 import { MeshBasicMaterial, Scene, Vector2 } from "three";
 import { Splashes } from "../world/splash";
+import { hubNodes } from "./hub-node-materials";
 import { WakeRibbon } from "./hub-wake";
 
 /**
@@ -36,7 +37,9 @@ export interface WadeLine {
 /**
  * The hub kart's sprite material (its own, not the races'): under `line`, its pixels
  * veiled in turquoise and drawn over the water in front of them (their depth pulled
- * toward the camera), a wobbling foam line at the surface
+ * toward the camera), a wobbling foam line at the surface. Its TSL twin set on the
+ * same material too on a node renderer (its node slots: tsl/hub-materials.tsl.ts
+ * wadeSprite), which ignores onBeforeCompile
  */
 export function wadeSprite(material: MeshBasicMaterial): WadeLine {
   const uniforms: WadeLine = {
@@ -44,6 +47,7 @@ export function wadeSprite(material: MeshBasicMaterial): WadeLine {
     proj: { value: new Vector2() },
     time: { value: 0 },
   };
+  hubNodes()?.wadeSprite(material, uniforms);
   material.onBeforeCompile = (shader) => {
     shader.uniforms["uWadeLine"] = uniforms.line;
     shader.uniforms["uWadeProj"] = uniforms.proj;

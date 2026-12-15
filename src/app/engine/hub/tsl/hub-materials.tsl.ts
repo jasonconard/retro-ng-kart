@@ -1,0 +1,448 @@
+import type { IUniform, Material, MeshBasicMaterial, Vector2 } from "three";
+import {
+  Discard,
+  Fn,
+  If,
+  abs,
+  attribute,
+  cameraFar,
+  cameraNear,
+  cameraProjectionMatrix,
+  clamp,
+  cos,
+  distance,
+  dot,
+  exp,
+  float,
+  floor,
+  fract,
+  length,
+  materialColor,
+  max,
+  min,
+  mix,
+  mod,
+  modelViewMatrix,
+  modelWorldMatrix,
+  normalView,
+  positionGeometry,
+  positionView,
+  positionWorld,
+  select,
+  sin,
+  smoothstep,
+  step,
+  texture,
+  uniform,
+  uv,
+  varying,
+  vec2,
+  vec3,
+  vec4,
+  viewZToPerspectiveDepth,
+} from "three/tsl";
+// (three's values from three/webgpu, not "three": this chunk keeps to the node
+// build, the initial bundle's three untouched)
+import {
+  AdditiveBlending,
+  DoubleSide,
+  InterpolationSamplingType,
+  MeshBasicNodeMaterial,
+  NodeMaterial,
+} from "three/webgpu";
+import type { Node } from "three/webgpu";
+import type {
+  DomeUniforms,
+  FarHoleUniforms,
+  HubNodeMaterials,
+  HubShaderMaterial,
+  MirrorUniforms,
+  PadColumnLook,
+  ShaftRayShape,
+  ShaftRayUniforms,
+  WadeUniforms,
+} from "../hub-node-materials";
+import { hubWindHash } from "./hub-functions.tsl";
+
+/*
+ * The TSL twins of the island's isolated materials (step 2 of the WebGPU migration),
+ * line for line the math of their GLSL (kept in their own modules, the WebGLRenderer's
+ * path): the race's dome (race/hub-dome.ts), the mine's ray of light (hub-shaft-ray.ts),
+ * the mirror's quad (hub-mirror.ts), the wading sprite (hub-wade.ts), the markers'
+ * columns (hub-markers.ts), the coarse island's hole (hub-far.ts, its light still raw)
+ * and the creatures' seed pixel (hub-fauna-track.ts). Each reads the very uniform
+ * objects of its GLSL twin (`{ value }`: a number followed each draw, an object shared
+ * as it is), so the island's code drives both alike.
+ *
+ * The ShaderMaterials' twins are bare NodeMaterials (vertexNode / fragmentNode: no
+ * light, no fog, no color space, as their GLSL wrote gl_FragColor itself); the basic
+ * materials' keep three's basic pipeline, their GLSL patch put in its node slots.
+ */
+
+type F = Node<"float">;
+type V2 = Node<"vec2">;
+type V3 = Node<"vec3">;
+type V4 = Node<"vec4">;
+
+/**
+ * A material's own uniform reading a GLSL uniform: a number followed each draw (the
+ * code replaces it), an object (Color, Vector2...) shared as it is (mutated in place)
+ */
+export function uniformOf<T extends Node = Node>(
+  name: string,
+  source: IUniform
+): T {
+  if (typeof source.value === "number") {
+    return uniform(source.value)
+      .setName(name)
+      .onObjectUpdate(() => source.value as number) as unknown as T;
+  }
+  const node = uniform(source.value as never).setName(name);
+  // (the object replaced one day: followed too)
+  node.onObjectUpdate(() => source.value as never);
+  return node as unknown as T;
+}
+
+/** A bare node material (the twin of a ShaderMaterial), its uniforms kept on it */
+function shaderTwin<U extends Record<string, IUniform>>(
+  uniforms: U,
+  vertex: Node | null,
+  fragment: Node,
+  name: string
+): HubShaderMaterial<U> {
+  const material = new NodeMaterial();
+  material.name = name;
+  material.vertexNode = vertex as never;
+  material.fragmentNode = fragment as never;
+  material.fog = false;
+  material.lights = false;
+  // (as a ShaderMaterial: its two sides in one draw)
+  material.forceSinglePass = true;
+  return Object.assign(material, {
+    uniforms,
+  }) as unknown as HubShaderMaterial<U>;
+}
+
+// ---- race/hub-dome.ts ----
+
+/** Its bricks (px high, twice as long), drifting up (bricks a second): as the GLSL */
+const BRICK = 30;
+const DRIFT = 0.3;
+
+export function domeMaterial(
+  uniforms: DomeUniforms
+): HubShaderMaterial<DomeUniforms> {
+  const uTime = uniformOf<F>("uTime", uniforms.uTime);
+  const uShow = uniformOf<F>("uShow", uniforms.uShow);
+  const uColor = uniformOf<V3>("uColor", uniforms.uColor);
+  const uGlow = uniformOf<V3>("uGlow", uniforms.uGlow);
+  const aGround = attribute("aGround", "float") as unknown as F;
+  // (rising out of the ground, sinking back into it)
+  const position = vec3(
+    positionGeometry.x,
+    positionGeometry.y,
+    aGround.add(positionGeometry.z.sub(aGround).mul(uShow))
+  );
+  const vertex = cameraProjectionMatrix.mul(
+    modelViewMatrix.mul(vec4(position, 1))
+  );
+  const fragment = Fn(() => {
+    const wall = varying(attribute("aWall", "vec2"), "vWall") as unknown as V2;
+    const fade = varying(attribute("aFade", "float"), "vFade") as unknown as F;
+    // (rows of bricks, every other one shifted by half, drifting up)
+    const g = wall.div(vec2(BRICK * 2, BRICK)).toVar();
+    g.y.subAssign(uTime.mul(DRIFT));
+    g.x.addAssign(mod(floor(g.y), 2).mul(0.5));
+    const f = abs(fract(g).sub(0.5));
+    const line = smoothstep(0.44, 0.49, max(f.x, f.y));
+    // (a glow at its foot, a slow wave going up)
+    const foot = exp(max(wall.y, 0).negate().div(26));
+    const wave = sin(
+      wall.y.mul(0.035).sub(uTime.mul(2.2)).add(wall.x.mul(0.006))
+    )
+      .mul(0.5)
+      .add(0.5);
+    const alpha = float(0.16)
+      .add(line.mul(0.55))
+      .add(foot.mul(0.3))
+      .add(wave.mul(0.08))
+      .mul(fade)
+      .mul(uShow);
+    const color = mix(
+      uColor,
+      uGlow,
+      clamp(line.mul(0.9).add(foot.mul(0.6)), 0, 1)
+    );
+    return vec4(color, min(alpha, 0.92));
+  })();
+  const material = shaderTwin(uniforms, vertex, fragment, "hub-dome");
+  material.transparent = true;
+  material.depthWrite = false;
+  material.side = DoubleSide;
+  return material;
+}
+
+// ---- hub-shaft-ray.ts ----
+
+export function shaftRayMaterial(
+  uniforms: ShaftRayUniforms,
+  shape: ShaftRayShape
+): HubShaderMaterial<ShaftRayUniforms> {
+  const { foot, roof, ray } = shape;
+  const uStrength = uniformOf<F>("uStrength", uniforms.uStrength);
+  const uTime = uniformOf<F>("uTime", uniforms.uTime);
+  const uSky = uniformOf<V3>("uSky", uniforms.uSky);
+  const rayAlpha = attribute("rayAlpha", "float") as unknown as F;
+  const raySoft = attribute("raySoft", "float") as unknown as F;
+  const rayDust = attribute("rayDust", "vec4") as unknown as V4;
+  const isMote = rayDust.w.greaterThan(0);
+
+  // (a mote: down the ray from under the roof to the floor, again and again,
+  // swaying; brighter in the middle of its fall, twinkling)
+  const t = fract(rayDust.z.add(uTime.mul(0.018)));
+  const z = mix(float(roof - 1), float(0.8), t);
+  const k = float(1).sub(z.div(roof));
+  const c = vec3(
+    float(foot[0])
+      .mul(k)
+      .add(rayDust.x.mul(k.mul(4).add(1)))
+      .add(sin(uTime.mul(0.31).add(rayDust.w)).mul(0.6)),
+    float(foot[1])
+      .mul(k)
+      .add(rayDust.y.mul(k.mul(4).add(1)))
+      .add(cos(uTime.mul(0.23).add(rayDust.w.mul(1.3))).mul(0.6)),
+    z
+  );
+  // (length(modelMatrix[0].xyz): its first column)
+  const scale = length(
+    (modelWorldMatrix.mul(vec4(1, 0, 0, 0)) as unknown as V4).xyz
+  );
+  const moteView = modelViewMatrix.mul(vec4(c, 1)) as unknown as V4;
+  const moteMv = vec4(
+    moteView.xy.add(positionGeometry.xy.mul(scale)),
+    moteView.z,
+    moteView.w
+  );
+  const moteAlpha = sin(t.mul(3.1416)).mul(
+    sin(uTime.mul(1.7).add(rayDust.w.mul(3)))
+      .mul(0.45)
+      .add(0.55)
+  );
+
+  // (seen edge on, the cone's side fades: no hard outline)
+  const coneMv = modelViewMatrix.mul(
+    vec4(positionGeometry, 1)
+  ) as unknown as V4;
+  const facing = abs(dot(normalView, coneMv.xyz.negate().normalize()));
+  const coneAlpha = mix(float(1), facing.mul(facing), raySoft);
+
+  const mv = select(isMote, moteMv, coneMv) as unknown as V4;
+  const base = max(rayAlpha, 0);
+  const alpha = varying(
+    base.mul(select(isMote, moteAlpha, coneAlpha)),
+    "vAlpha"
+  ) as unknown as F;
+  const sky = varying(step(rayAlpha, -0.5), "vSky") as unknown as F;
+  const vertex = cameraProjectionMatrix.mul(mv);
+  const fragment = vec4(
+    mix(
+      vec3(...ray)
+        .mul(alpha)
+        .mul(0.5),
+      uSky,
+      sky
+    ).mul(uStrength),
+    1
+  );
+  const material = shaderTwin(uniforms, vertex, fragment, "hub-shaft-ray");
+  material.transparent = true;
+  material.depthWrite = false;
+  material.blending = AdditiveBlending;
+  material.side = DoubleSide;
+  material.forceSinglePass = true;
+  return material;
+}
+
+// ---- hub-mirror.ts ----
+
+export function mirrorQuadMaterial(
+  uniforms: MirrorUniforms
+): HubShaderMaterial<MirrorUniforms> {
+  const uSize = uniformOf<V2>("uSize", uniforms.uSize);
+  const uRadius = uniformOf<F>("uRadius", uniforms.uRadius);
+  const uAlpha = uniformOf<F>("uAlpha", uniforms.uAlpha);
+  const vertex = vec4(positionGeometry.xy, 0, 1);
+  const fragment = Fn(() => {
+    const p = abs(uv().sub(0.5).mul(uSize)).sub(uSize.mul(0.5).sub(uRadius));
+    If(length(max(p, 0)).greaterThan(uRadius), () => {
+      Discard();
+    });
+    // (the node renderer's target read upside down on both its backends, seen in
+    // the browser: its v flipped back)
+    const image = texture(uniforms.tMap.value, uv().flipY());
+    image.onObjectUpdate(() => uniforms.tMap.value);
+    return vec4((image as unknown as V4).rgb, uAlpha);
+  })();
+  const material = shaderTwin(uniforms, vertex, fragment, "hub-mirror");
+  material.transparent = true;
+  material.depthTest = false;
+  material.depthWrite = false;
+  return material;
+}
+
+// ---- hub-markers.ts ----
+
+export function padColumnMaterial(
+  look: PadColumnLook,
+  time: IUniform<number>
+): Material {
+  const uPadTime = uniformOf<F>("uPadTime", time);
+  const material = new MeshBasicNodeMaterial({
+    color: look.color,
+    vertexColors: true,
+    transparent: true,
+    opacity: look.opacity,
+    blending: AdditiveBlending,
+    depthWrite: false,
+    side: DoubleSide,
+    forceSinglePass: true,
+    fog: false,
+  });
+  material.name = "hub-pad-column";
+  // (the bands rising: on the basic color, its vertex colors and opacity after)
+  const pulse = sin(positionGeometry.z.mul(0.12).sub(uPadTime.mul(5)))
+    .mul(0.5)
+    .add(0.5)
+    .mul(0.6)
+    .add(0.4);
+  const color = materialColor as unknown as V4;
+  material.colorNode = vec4(color.rgb.mul(pulse), color.a) as never;
+  return material;
+}
+
+// ---- hub-wade.ts ----
+
+/** The veil over the sprite under the water, its share; the foam line: as the GLSL */
+const VEIL = [0.12, 0.58, 0.62] as const;
+const VEIL_SHARE = 0.55;
+const VEIL_DEEP_SHARE = 0.8;
+const FOAM_LINE = 0.35;
+const FOAM_WOBBLE = 0.2;
+
+/** The wading sprite's color (its basic color: map, tint) and depth nodes */
+export function wadeNodes(uniforms: WadeUniforms): {
+  color: Node;
+  depth: Node;
+} {
+  const uWadeLine = uniformOf<F>("uWadeLine", uniforms.line);
+  const uWadeTime = uniformOf<F>("uWadeTime", uniforms.time);
+  const world = positionWorld;
+  const line = uWadeLine.add(
+    sin(world.x.mul(1.7).add(world.y.mul(1.3)).add(uWadeTime.mul(7))).mul(
+      FOAM_WOBBLE
+    )
+  );
+  const under = line.sub(world.z);
+  const base = materialColor as unknown as V4;
+  const veiled = mix(
+    base.rgb,
+    vec3(...VEIL),
+    mix(float(VEIL_SHARE), float(VEIL_DEEP_SHARE), smoothstep(0, 3, under))
+  );
+  const foamed = mix(base.rgb, vec3(0.95, 0.98, 1), 0.85);
+  const rgb = select(
+    under.greaterThan(0),
+    veiled,
+    select(under.greaterThan(-FOAM_LINE), foamed, base.rgb)
+  );
+  // (over the water facet in front of it: its depth a little nearer)
+  const viewZ = positionView.z;
+  const pulled = viewZ.add(1).add(under.mul(2.5));
+  const depth = select(
+    under.greaterThan(0),
+    viewZToPerspectiveDepth(pulled, cameraNear, cameraFar),
+    viewZToPerspectiveDepth(viewZ, cameraNear, cameraFar)
+  );
+  return { color: vec4(rgb, base.a), depth };
+}
+
+/**
+ * The wading put on the sprite's own basic material: its node slots, copied onto the
+ * node material the node renderer makes of it (NodeLibrary.fromMaterial); a
+ * WebGLRenderer ignores them (its onBeforeCompile instead)
+ */
+export function wadeSprite(
+  material: MeshBasicMaterial,
+  uniforms: WadeUniforms
+) {
+  const nodes = wadeNodes(uniforms);
+  Object.assign(material, { colorNode: nodes.color, depthNode: nodes.depth });
+  material.needsUpdate = true;
+}
+
+// ---- hub-far.ts ----
+
+export function farHoleMaterial(uniforms: FarHoleUniforms): Material {
+  const uCamera = uniformOf<V2>("uCamera", uniforms.uCamera);
+  const uHole = uniformOf<F>("uHole", uniforms.uHole);
+  const material = new MeshBasicNodeMaterial({
+    vertexColors: true,
+    side: DoubleSide,
+  });
+  material.name = "hub-far";
+  material.colorNode = Fn(() => {
+    If(distance(positionWorld.xy, uCamera).lessThan(uHole), () => {
+      Discard();
+    });
+    return materialColor;
+  })() as never;
+  return material;
+}
+
+// ---- hub-fauna-track.ts ----
+
+/**
+ * The creatures' hash of their foot (hubWindHash: the TSL twin their motion uses),
+ * in the vertex stage, flat, as the GLSL; its 24 bits into the red, green and blue
+ */
+export function faunaSeedMaterial(foot: IUniform<Vector2>): Material {
+  const uFoot = uniformOf<V2>("uFoot", foot);
+  const seed = varying(
+    hubWindHash(floor(uFoot)) as never,
+    "vSeed"
+  ) as unknown as F;
+  (
+    seed as unknown as {
+      setInterpolation(type: string): void;
+    }
+  ).setInterpolation(InterpolationSamplingType.FLAT);
+  const vertex = vec4(positionGeometry.xy, 0, 1);
+  const fragment = Fn(() => {
+    const v = clamp(seed, 0, 0.999_999_94).mul(256).toVar();
+    const r = floor(v);
+    v.assign(v.sub(r).mul(256));
+    const g = floor(v);
+    const b = floor(v.sub(g).mul(256));
+    return vec4(vec3(r, g, b).div(255), 1);
+  })();
+  const material = shaderTwin(
+    { uFoot: foot },
+    vertex,
+    fragment,
+    "hub-fauna-seed"
+  );
+  material.depthTest = false;
+  material.depthWrite = false;
+  return material;
+}
+
+/** The TSL twins, as the island's modules ask for them (hub-node-materials.ts) */
+export const HUB_NODE_MATERIALS: HubNodeMaterials = {
+  dome: domeMaterial,
+  shaftRay: shaftRayMaterial,
+  mirrorQuad: mirrorQuadMaterial,
+  padColumn: padColumnMaterial,
+  wadeSprite,
+  farHole: farHoleMaterial,
+  faunaSeed: faunaSeedMaterial,
+};

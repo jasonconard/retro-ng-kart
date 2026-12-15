@@ -1,4 +1,6 @@
+import { setHubNodes } from "../hub-node-materials";
 import { HubFunctions, buildHubFunctions } from "./hub-functions.tsl";
+import { HUB_NODE_MATERIALS } from "./hub-materials.tsl";
 import { HubUniformNodes, hubUniforms } from "./hub-uniforms.tsl";
 
 /*
@@ -8,6 +10,7 @@ import { HubUniformNodes, hubUniforms } from "./hub-uniforms.tsl";
  */
 
 export * from "./hub-functions.tsl";
+export * from "./hub-materials.tsl";
 export * from "./hub-uniforms.tsl";
 export * from "./tsl-bind";
 export * from "./tsl-budget";
@@ -29,4 +32,12 @@ export function hubTsl(): HubTsl {
     cached = { uniforms, fn: buildHubFunctions(uniforms) };
   }
   return cached;
+}
+
+/**
+ * The island's TSL twins installed: its modules build them instead of their GLSL
+ * (the island on a node renderer, hub-node-materials.ts)
+ */
+export function installHubNodeMaterials() {
+  setHubNodes(HUB_NODE_MATERIALS);
 }

@@ -1,4 +1,4 @@
-import { BufferGeometry, Color, Mesh, ShaderMaterial } from "three";
+import { BufferGeometry, Color, Mesh } from "three";
 import {
   DAYLIGHT_COLOR,
   HUB_LIGHT,
@@ -9,6 +9,7 @@ import {
   UNDER_AMBIENT,
 } from "./hub-light";
 import { GORGE_MINE } from "./hub-props";
+import { HubShaderMaterial, ShaftRayUniforms } from "./hub-node-materials";
 import { shaftRay } from "./hub-shaft-ray";
 import { IslandTunnel, propGround } from "./hub-tunnels";
 import type { Island } from "./island";
@@ -80,7 +81,8 @@ export class HubLamps {
   private readonly top: number = 0;
   private lamps: Lamp[] = [];
   /** The daylight's ray down the shaft (hub.service adds it to the scene) */
-  readonly ray: Mesh<BufferGeometry, ShaderMaterial> = shaftRay();
+  readonly ray: Mesh<BufferGeometry, HubShaderMaterial<ShaftRayUniforms>> =
+    shaftRay();
   /** 0..1: the daylight now (the sun's, a little moonlight) */
   private daylight = 0;
   private lookAt: [number, number, number] = [Infinity, Infinity, -Infinity];

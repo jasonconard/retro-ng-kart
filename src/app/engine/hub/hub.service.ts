@@ -129,6 +129,16 @@ import { playAntiGravitySound } from "../world/antigravity-sound";
 import { Actions } from "../ai/ai-driver";
 import { CarnetService, CarnetToast } from "./carnet/carnet.service";
 import { HubMirror, mirrorAngle } from "./hub-mirror";
+import {
+  HUB_RENDERER_KEY,
+  HubRenderer,
+  HubRendererFlag,
+  hideUntranslated,
+  hubRendererFlag,
+  isNodeRenderer,
+  setHubNodes,
+} from "./hub-node-materials";
+import { createRenderer } from "../render/renderer-factory";
 import { placeFocus } from "./hub-place-view";
 import {
   FaunaFocus,
@@ -465,7 +475,15 @@ export class HubService implements HubDebugHost {
   private island: Island | null = null;
   /** The ground as the kart feels it: the island, a tunnel's floor once in it */
   private terrain: TunnelTerrain | null = null;
-  private renderer: WebGLRenderer | null = null;
+  private renderer: HubRenderer | null = null;
+  /**
+   * The island on a node renderer (the debug flag `?hubRenderer=nodes`: its isolated
+   * materials' TSL twins, the others raw, hub-node-materials.ts), made and initialised
+   * before the scene is built; null: the WebGLRenderer as always
+   */
+  private nodeRenderer: HubRenderer | null = null;
+  /** Frames drawn on the node renderer (the untranslated materials hidden now and then) */
+  private nodeFrames = 0;
   private scene: Scene | null = null;
   private camera: PerspectiveCamera | null = null;
   private chunks: Chunks | null = null;
@@ -655,6 +673,20 @@ export class HubService implements HubDebugHost {
     this.loading.set(true);
     this.error.set(null);
     try {
+      // (the debug flag only: the island on a node renderer, its TSL twins installed
+      // before any of its materials is built)
+      const flag = hubRendererFlag(
+        globalThis.location?.search ?? "",
+        globalThis.location?.hash ?? "",
+        globalThis.sessionStorage?.getItem(HUB_RENDERER_KEY) ?? null
+      );
+      setHubNodes(null);
+      if (flag !== "webgl") {
+        await this.prepareNodeRenderer(flag, container);
+        if (!this.running) {
+          return;
+        }
+      }
       const island = await Island.load(ISLAND);
       if (!this.running) {
         return;
@@ -771,9 +803,7 @@ export class HubService implements HubDebugHost {
       }
       this.props.update(spawn.x, spawn.y, true);
       // Every prop type's shader compiled now, not when it first comes near
-      this.props.compileAll(() =>
-        this.renderer.compile(this.scene, this.camera)
-      );
+      this.props.compileAll(() => this.compileScene());
       this.racerService.resetHeight(this.player);
       this.cameraGround = this.player.h;
       this.controls.setMode(ControlsType.keyboard);
@@ -1174,6 +1204,8 @@ export class HubService implements HubDebugHost {
     this.renderer?.dispose();
     this.renderer?.domElement.remove();
     this.renderer = null;
+    this.nodeRenderer = null;
+    setHubNodes(null);
     this.scene = null;
     this.camera = null;
     this.island = null;
@@ -1375,17 +1407,20 @@ export class HubService implements HubDebugHost {
     this.sky = new HubSky(FAR_VIEW * 0.9);
     farScene.add(this.sky.group);
 
-    // Always WebGL, whatever the renderer setting: WebGPURenderer ignores
-    // onBeforeCompile and has no ShaderMaterial, and the island's shaders are GLSL
-    // (light, water, grass, mist...). TODO step 8: those in TSL, then the factory
-    // (engine/render/renderer-factory.ts) here too.
-    const renderer = new WebGLRenderer({
-      alpha: false,
-      antialias: false,
-      powerPreference: "high-performance",
-      // (a stencil: the trapdoors' pits drawn through their openings, castle-traps.ts)
-      stencil: true,
-    });
+    // WebGL, whatever the renderer setting: WebGPURenderer ignores onBeforeCompile
+    // and has no ShaderMaterial, and most of the island's shaders are GLSL (light,
+    // water, grass, mist...). TODO step 8: those in TSL, then the factory
+    // (engine/render/renderer-factory.ts) here too. The debug flag's node renderer
+    // made beforehand (prepareNodeRenderer)
+    const renderer =
+      this.nodeRenderer ??
+      new WebGLRenderer({
+        alpha: false,
+        antialias: false,
+        powerPreference: "high-performance",
+        // (a stencil: the trapdoors' pits drawn through their openings, castle-traps.ts)
+        stencil: true,
+      });
     renderer.outputColorSpace = LinearSRGBColorSpace;
     renderer.autoClear = false;
     renderer.setPixelRatio(this.pixelRatio());
@@ -2089,6 +2124,10 @@ export class HubService implements HubDebugHost {
     }
     this.renderRemotes(now);
     const renderer = this.renderer;
+    if (this.nodeRenderer && this.nodeFrames++ % 120 === 0) {
+      hideUntranslated(this.scene);
+      hideUntranslated(this.farScene);
+    }
     renderer.clear();
     renderer.render(this.farScene, farCamera);
     renderer.clearDepth();
@@ -2201,7 +2240,9 @@ export class HubService implements HubDebugHost {
           (isCaveBat(at.prop, at.hue)
             ? tunnelFloorAt(this.island.info.tunnels, at.x, at.y)
             : this.island.heightAt(at.x, at.y)) - 0.5,
-          this.faunaSeeds.read(renderer, at.x, -at.y),
+          this.faunaSeeds.read(renderer, at.x, -at.y, (seed) =>
+            tracker.reseed(at, seed)
+          ),
           // (the mine's bats: their cloud followed in its flight)
           () => this.mineBats?.flight(at.x, at.y) ?? null
         );
@@ -2946,6 +2987,69 @@ export class HubService implements HubDebugHost {
     const base =
       drivers.find((driver) => driver.id === look.driver) ?? drivers[0];
     return new Driver({ ...base });
+  }
+
+  /**
+   * The debug flag's node renderer (WebGPURenderer: on its WebGL 2 backend, `nodes`,
+   * or on WebGPU, `nodes-webgpu`), initialised, and the island's TSL twins installed
+   * (three/webgpu and hub/tsl loaded on demand). Failing: the WebGLRenderer
+   */
+  private async prepareNodeRenderer(
+    flag: Exclude<HubRendererFlag, "webgl">,
+    container: HTMLElement
+  ) {
+    const [{ renderer, used }, tsl] = await Promise.all([
+      createRenderer({
+        choice: "webgpu",
+        forceWebGL: flag === "nodes",
+        alpha: false,
+        antialias: false,
+        powerPreference: "high-performance",
+        stencil: true,
+      }),
+      import("./tsl"),
+    ]);
+    if (!this.running || this.container !== container) {
+      void renderer.dispose();
+      return;
+    }
+    if (!isNodeRenderer(renderer)) {
+      console.warn("Île : rendu à nœuds indisponible, WebGL");
+      renderer.dispose();
+      return;
+    }
+    tsl.installHubNodeMaterials();
+    this.nodeRenderer = renderer;
+    this.nodeFrames = 0;
+    console.info(
+      `Île : rendu à nœuds (${used}), matériaux non traduits en couleurs brutes`
+    );
+  }
+
+  /**
+   * The creatures' seeds of these feet (world: x, -y), as the discovery reads them
+   * (the console's hubDebug.seeds: WebGL and node renderer compared)
+   */
+  async debugSeeds(
+    feet: readonly (readonly [number, number])[]
+  ): Promise<number[]> {
+    const renderer = this.renderer;
+    if (!renderer) {
+      return [];
+    }
+    this.faunaSeeds ??= new FaunaSeedReader();
+    const reader = this.faunaSeeds;
+    return Promise.all(feet.map(([x, y]) => reader.seedOf(renderer, x, y)));
+  }
+
+  /** Every material of the scene compiled now (a node renderer: in the background) */
+  private compileScene() {
+    const renderer = this.renderer;
+    if (isNodeRenderer(renderer)) {
+      void renderer.compileAsync(this.scene, this.camera);
+    } else {
+      renderer.compile(this.scene, this.camera);
+    }
   }
 
   /** What the circuits' traps and belts need from the hub */

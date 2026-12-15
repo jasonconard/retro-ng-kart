@@ -5,14 +5,21 @@ import {
   OrthographicCamera,
   PerspectiveCamera,
   PlaneGeometry,
+  RenderTarget,
   Scene,
   ShaderMaterial,
   Vector2,
   Vector3,
-  WebGLRenderTarget,
-  WebGLRenderer,
 } from "three";
 import type { FaunaFocus } from "./hub-fauna-track";
+import {
+  HubRenderer,
+  HubShaderMaterial,
+  glslMaterial,
+  MirrorUniforms,
+  hubNodes,
+  isNodeRenderer,
+} from "./hub-node-materials";
 
 /** The mirror's image (px): small, drawn at once and blown up crisp (the retro pixels) */
 export const MIRROR_WIDTH = 160;
@@ -210,7 +217,9 @@ export function mirrorAlpha(now: number, start: number, end: number): number {
  * (hub-place-view.ts) the same way, higher and further by its size, kept in sight of
  * it over the relief, or from inside its tunnel;
  * the image put each frame into the toast's frame (its box on the canvas: one quad,
- * its corners rounded, faded in and out).
+ * its corners rounded, faded in and out). Its target a generic RenderTarget (drawn
+ * into by either renderer), its quad's TSL twin on a node renderer
+ * (tsl/hub-materials.tsl.ts mirrorQuadMaterial).
  */
 export class HubMirror {
   readonly camera = new PerspectiveCamera(
@@ -219,12 +228,12 @@ export class HubMirror {
     1,
     4000
   );
-  private readonly target = new WebGLRenderTarget(MIRROR_WIDTH, MIRROR_HEIGHT, {
+  private readonly target = new RenderTarget(MIRROR_WIDTH, MIRROR_HEIGHT, {
     minFilter: NearestFilter,
     magFilter: NearestFilter,
     depthBuffer: true,
   });
-  private readonly quad: Mesh<PlaneGeometry, ShaderMaterial>;
+  private readonly quad: Mesh<PlaneGeometry, HubShaderMaterial<MirrorUniforms>>;
   private readonly quadScene = new Scene();
   private readonly quadCamera = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private readonly look = new Vector3();
@@ -246,36 +255,40 @@ export class HubMirror {
     private readonly every: number
   ) {
     this.camera.up.set(0, 0, 1);
+    const uniforms: MirrorUniforms = {
+      tMap: { value: this.target.texture },
+      uSize: { value: new Vector2(MIRROR_WIDTH, MIRROR_HEIGHT) },
+      uRadius: { value: MIRROR_RADIUS },
+      uAlpha: { value: 1 },
+    };
     this.quad = new Mesh(
       new PlaneGeometry(2, 2),
-      new ShaderMaterial({
-        uniforms: {
-          tMap: { value: this.target.texture },
-          uSize: { value: new Vector2(MIRROR_WIDTH, MIRROR_HEIGHT) },
-          uRadius: { value: MIRROR_RADIUS },
-          uAlpha: { value: 1 },
-        },
-        vertexShader: /* glsl */ `
-          varying vec2 vUv;
-          void main() {
-            vUv = uv;
-            gl_Position = vec4(position.xy, 0.0, 1.0);
-          }`,
-        fragmentShader: /* glsl */ `
-          uniform sampler2D tMap;
-          uniform vec2 uSize;
-          uniform float uRadius;
-          uniform float uAlpha;
-          varying vec2 vUv;
-          void main() {
-            vec2 p = abs((vUv - 0.5) * uSize) - (uSize * 0.5 - uRadius);
-            if (length(max(p, 0.0)) > uRadius) discard;
-            gl_FragColor = vec4(texture2D(tMap, vUv).rgb, uAlpha);
-          }`,
-        transparent: true,
-        depthTest: false,
-        depthWrite: false,
-      })
+      hubNodes()?.mirrorQuad(uniforms) ??
+        glslMaterial<MirrorUniforms>(
+          new ShaderMaterial({
+            uniforms,
+            vertexShader: /* glsl */ `
+            varying vec2 vUv;
+            void main() {
+              vUv = uv;
+              gl_Position = vec4(position.xy, 0.0, 1.0);
+            }`,
+            fragmentShader: /* glsl */ `
+            uniform sampler2D tMap;
+            uniform vec2 uSize;
+            uniform float uRadius;
+            uniform float uAlpha;
+            varying vec2 vUv;
+            void main() {
+              vec2 p = abs((vUv - 0.5) * uSize) - (uSize * 0.5 - uRadius);
+              if (length(max(p, 0.0)) > uRadius) discard;
+              gl_FragColor = vec4(texture2D(tMap, vUv).rgb, uAlpha);
+            }`,
+            transparent: true,
+            depthTest: false,
+            depthWrite: false,
+          })
+        )
     );
     this.quad.frustumCulled = false;
     this.quadScene.add(this.quad);
@@ -311,7 +324,7 @@ export class HubMirror {
    * `slot` (the toast's frame, CSS px) over the canvas
    */
   render(
-    renderer: WebGLRenderer,
+    renderer: HubRenderer,
     scene: Scene,
     sky: Color,
     focus: FaunaFocus,
@@ -378,7 +391,9 @@ export class HubMirror {
       camera.updateMatrixWorld();
       renderer.getClearColor(this.clearColor);
       const clearAlpha = renderer.getClearAlpha();
-      renderer.setRenderTarget(this.target);
+      // (a generic target: both renderers draw into it, three's WebGL types ask for
+      // a WebGLRenderTarget, which it only needs to read pixels back)
+      renderer.setRenderTarget(this.target as never);
       renderer.setClearColor(sky, 1);
       renderer.clear();
       renderer.render(scene, camera);
@@ -388,9 +403,12 @@ export class HubMirror {
     }
     this.frames++;
 
-    // The image into the frame's box (three's viewport: CSS px, from the bottom)
+    // The image into the frame's box (three's viewport: CSS px, from the bottom
+    // for the WebGLRenderer, from the top for a node renderer)
     const x = slot.left - canvas.left;
-    const y = canvas.bottom - slot.bottom;
+    const y = isNodeRenderer(renderer)
+      ? slot.top - canvas.top
+      : canvas.bottom - slot.bottom;
     const material = this.quad.material;
     material.uniforms["uSize"].value.set(slot.width, slot.height);
     material.uniforms["uAlpha"].value = mirrorAlpha(now, this.start, this.end);

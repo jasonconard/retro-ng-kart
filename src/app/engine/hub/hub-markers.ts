@@ -7,6 +7,7 @@ import {
   Float32BufferAttribute,
   Group,
   LinearSRGBColorSpace,
+  Material,
   Mesh,
   MeshBasicMaterial,
   Object3D,
@@ -15,6 +16,7 @@ import {
 } from "three";
 import { LowPolyBuilder, Vec } from "../world/lowpoly";
 import { litByHub } from "./hub-light";
+import { hubNodes } from "./hub-node-materials";
 import { Island, IslandSite } from "./island";
 
 /**
@@ -68,7 +70,7 @@ export class HubMarkers {
   private time = 0;
   /** The pads' time (s): their waves, their columns' bands */
   private readonly padTime = { value: 0 };
-  private readonly padColumns: MeshBasicMaterial[] = [];
+  private readonly padColumns: Material[] = [];
 
   constructor(
     private readonly island: Island,
@@ -364,6 +366,28 @@ export class HubMarkers {
     column.setAttribute("color", new Float32BufferAttribute(shades, 3));
     const color = new Color();
     color.setStyle(PAD_COLOR, LinearSRGBColorSpace);
+    const light = this.padColumn(color, padTime);
+    this.padColumns.push(light);
+    this.disposables.push(column, light);
+    const beam = new Mesh(column, light);
+    beam.renderOrder = 5;
+
+    const group = new Object3D();
+    group.add(mesh, beam);
+    // (its exported height: its region may not be loaded yet)
+    group.position.set(site.x, -site.y, site.h);
+    this.arches.add(group);
+  }
+
+  /**
+   * A pad's column of light: its bands rising (uPadTime), on its basic look; its TSL
+   * twin on a node renderer (tsl/hub-materials.tsl.ts padColumnMaterial)
+   */
+  private padColumn(color: Color, padTime: { value: number }): Material {
+    const nodes = hubNodes();
+    if (nodes) {
+      return nodes.padColumn({ color, opacity: 0.4 }, padTime);
+    }
     const light = new MeshBasicMaterial({
       color,
       vertexColors: true,
@@ -395,16 +419,7 @@ export class HubMarkers {
         );
     };
     light.customProgramCacheKey = () => "hub-pad-column";
-    this.padColumns.push(light);
-    this.disposables.push(column, light);
-    const beam = new Mesh(column, light);
-    beam.renderOrder = 5;
-
-    const group = new Object3D();
-    group.add(mesh, beam);
-    // (its exported height: its region may not be loaded yet)
-    group.position.set(site.x, -site.y, site.h);
-    this.arches.add(group);
+    return light;
   }
 
   private sign(name: string, color: string, archHalf: number): Object3D | null {

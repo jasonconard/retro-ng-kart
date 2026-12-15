@@ -1,5 +1,6 @@
-import { Texture, Vector4 } from "three";
+import type { Texture } from "three";
 import { renderGroup, texture, uniform, uniformArray } from "three/tsl";
+import { Vector4 } from "three/webgpu";
 import type { Node, TextureNode, UniformArrayNode } from "three/webgpu";
 
 /*

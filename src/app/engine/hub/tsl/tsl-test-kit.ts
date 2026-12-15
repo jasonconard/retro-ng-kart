@@ -1,4 +1,11 @@
-import { BoxGeometry, Mesh, PerspectiveCamera, Scene } from "three";
+import {
+  BoxGeometry,
+  BufferGeometry,
+  Material,
+  Mesh,
+  PerspectiveCamera,
+  Scene,
+} from "three";
 import {
   GLSLNodeBuilder,
   MeshBasicNodeMaterial,
@@ -32,7 +39,7 @@ export interface CompiledTsl {
 interface BuilderLike {
   scene: Scene;
   camera: PerspectiveCamera;
-  material: MeshBasicNodeMaterial;
+  material: Material;
   vertexShader: string;
   fragmentShader: string;
   build(): void;
@@ -78,12 +85,23 @@ export function compileTsl(
   if (nodes.position) {
     material.positionNode = nodes.position as never;
   }
-  const mesh = new Mesh(new BoxGeometry(), material);
+  return compileMaterial(material, new BoxGeometry(), backend);
+}
+
+/**
+ * A whole material's shaders, written for a backend: a node material as it is, or a
+ * classic one as the node renderer converts it (its node slots copied:
+ * NodeLibrary.fromMaterial), drawn on this geometry (its attributes)
+ */
+export function compileMaterial(
+  material: Material,
+  geometry: BufferGeometry = new BoxGeometry(),
+  backend: TslBackend = "glsl"
+): CompiledTsl {
+  const mesh = new Mesh(geometry, material);
   const Builder = backend === "glsl" ? GLSLNodeBuilder : WGSLNodeBuilder;
-  const builder = new Builder(
-    mesh,
-    fakeRenderer(backend)
-  ) as unknown as BuilderLike;
+  const renderer = fakeRenderer(backend);
+  const builder = new Builder(mesh, renderer) as unknown as BuilderLike;
   builder.scene = new Scene();
   builder.camera = new PerspectiveCamera();
   builder.material = material;
