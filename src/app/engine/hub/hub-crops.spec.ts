@@ -63,6 +63,27 @@ describe("hub crops", () => {
     crops.dispose();
   });
 
+  it("grows the tall crops in their own mesh, the others in the low one", () => {
+    const fields = [plot("maize", 1000), plot("wheat", 2000)];
+    const low = new HubCrops(fakeIsland(fields), new Group(), {
+      radius: 3000,
+      density: 1,
+    });
+    const tall = new HubCrops(fakeIsland(fields), new Group(), {
+      radius: 3000,
+      density: 1,
+      tall: true,
+    });
+    // (both plots in range: each mesh only its own crop's)
+    low.update(1100, 1080, 1, 0);
+    tall.update(1100, 1080, 1, 0);
+    expect(low.stats.fields + low.stats.pending).toBe(1);
+    expect(tall.stats.fields + tall.stats.pending).toBe(1);
+    expect(tall.mesh.name).toBe("hub-crops-tall");
+    low.dispose();
+    tall.dispose();
+  });
+
   it("does nothing on an island without fields", () => {
     const crops = new HubCrops(fakeIsland([]), new Group(), {
       radius: 400,

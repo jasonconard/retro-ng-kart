@@ -444,6 +444,10 @@ const MUZZLE = "#e8b8a8";
 const SOIL = "#7a5636";
 const LEAF = "#5fa040";
 const LEAF_DARK = "#3f7f30";
+// (the vegetable gardens' own pieces: potagerParts)
+const TOMATO = "#d8402c";
+const SCARECROW_SHIRT = "#4f74a8";
+const SCARECROW_HAT = "#6a4a2a";
 // The coast's lighthouses, fishing huts, piers and wrecks
 const LIGHTHOUSE_RED = "#c8322b";
 const LIGHTHOUSE_DARK = "#3a3f46";
@@ -2167,6 +2171,9 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
    * observatory and its mast: PARTS, its variants, one mesh each (openSiteParts,
    * SPLIT_VARIANTS) */
   opensite: () => undefined,
+  /** The vegetable gardens' own pieces (farms.py POTAGER, gardens.py): tomato stakes,
+   * pumpkins, a scarecrow: PARTS, its variants (potagerParts) */
+  potager: () => undefined,
   /**
    * Valhalla's crater's mist lying on its ground and its lake (valhalla_decor.py):
    * low wide sheets, pale green, translucent, swaying and breathing as a fall's mist
@@ -6765,6 +6772,65 @@ function hedge(b: LowPolyBuilder) {
  * taller one (16, 22 high: seen over the grass and the reeds); in the stony biomes a
  * cairn of river stones, its top one painted red (32, its foot a small solid)
  */
+/**
+ * The vegetable gardens' own pieces, one per variant (a bit each: farms.py POTAGER,
+ * gardens.py), among their rows of `croprow`: tomato stakes along x (16 long, as a
+ * croprow: 1), pumpkins on their vine (2), a scarecrow facing +y (4, its post a small
+ * solid: island.ts SOLID_VARIANTS; the others driven through)
+ */
+function potagerParts(b: LowPolyBuilder, part: PropPart) {
+  part(1, 1, 0, () => {
+    // (three stakes on a ridge of soil, the plants climbing them, their tomatoes)
+    b.box([0, 0, -0.4], 16, 3, 1, 0, SOIL);
+    for (const [k, x] of [-5.6, 0, 5.6].entries()) {
+      b.prism([x, 0, 0], [x, 0, 8.6], 0.28, 0.2, 4, WOOD_LIGHT);
+      b.blob([x, 0.3, 3.2], 1.7, 2.3, LEAF_DARK, 0.3);
+      b.blob([x, -0.2, 6.2], 1.4, 1.8, LEAF, 0.3);
+      const side = k % 2 ? 1 : -1;
+      b.blob([x + 1.2 * side, -1.1, 3.8], 0.75, 0.75, TOMATO, 0.1);
+      b.blob([x - 1.1 * side, 1, 5.4], 0.7, 0.7, TOMATO, 0.1);
+      b.blob([x + 0.9 * side, 0.9, 2], 0.65, 0.65, TOMATO, 0.1);
+    }
+  });
+  part(2, 1, 0, () => {
+    // (a ridge of soil, the vine's leaves, three pumpkins of their own sizes)
+    b.box([0, 0, -0.4], 16, 3, 1, 0, SOIL);
+    b.blob([-0.8, 0.9, 0.4], 1.9, 0.8, LEAF, 0.3);
+    b.blob([4.4, -0.6, 0.3], 1.6, 0.7, LEAF_DARK, 0.3);
+    b.blob([-6.4, -0.8, 0.3], 1.5, 0.7, LEAF_DARK, 0.3);
+    for (const [x, y, r, color] of [
+      [-3.8, 0.3, 2.3, PUMPKIN],
+      [2, -0.5, 1.8, PUMPKIN_DARK],
+      [6.2, 0.7, 1.3, PUMPKIN],
+    ] as const) {
+      b.blob([x, y, r * 0.7], r, r * 0.72, color, 0.1);
+      b.prism(
+        [x, y, r * 1.3],
+        [x + 0.3, y, r * 1.6],
+        0.3,
+        0.2,
+        4,
+        PUMPKIN_STEM
+      );
+    }
+  });
+  part(4, 1, 0, () => {
+    // (facing +y: its post, its arms on a crossbar, a blue shirt, a head of straw, an
+    // old hat; ~11 high: over the kart, under a fruit tree)
+    b.prism([0, 0, 0], [0, 0, 9.6], 0.32, 0.28, 4, WOOD);
+    b.prism([-4.4, 0, 7.2], [4.4, 0, 7.2], 0.22, 0.22, 4, WOOD_DARK);
+    b.box([0, 0, 4], 3.4, 1.4, 3.6, 0, SCARECROW_SHIRT);
+    b.box([0, 0, 6.6], 8, 1.1, 1.2, 0, SCARECROW_SHIRT);
+    for (const x of [-4.4, 4.4]) {
+      b.blob([x, 0, 7.1], 0.6, 0.8, STRAW, 0.3);
+    }
+    b.blob([0, 0, 3.6], 1.1, 0.8, STRAW_DARK, 0.3);
+    b.blob([0, 0, 8.7], 1.3, 1.4, STRAW, 0.15);
+    b.box([0, 0, 9.7], 3.8, 3.8, 0.25, 0.4, SCARECROW_HAT);
+    b.prism([0, 0, 9.9], [0, 0, 11.3], 1.15, 0.95, 6, SCARECROW_HAT);
+  });
+}
+
 function gardenPropParts(b: LowPolyBuilder, part: PropPart) {
   part(16, 1, 0, () => {
     b.prism([-5, 0, -3], [-5.4, 0.4, 13], 1.2, 0.9, 4, WOOD, WOOD_LIGHT);
@@ -16257,6 +16323,7 @@ const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   alpinesite: alpineSiteParts,
   highsite: highSiteParts,
   opensite: openSiteParts,
+  potager: potagerParts,
 };
 
 /**

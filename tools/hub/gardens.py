@@ -7,7 +7,9 @@ FOOTPRINTS, their front at the model's +y); place_gardens then gives each one:
   hedge (`hedge`, sections stretched along its sides as the circuits' fence) or by the
   fence, the house's wall closing it on its side (a gate in the fence toward the road
   for a garden beside the house); a vegetable patch in it (dark soil painted on the
-  ground, rows of `croprow` on it), a fruit tree, sometimes a swing, a bench or a
+  ground, rows of `croprow` on it; by draws of their own, a row of tomato stakes,
+  pumpkins at a row's end, a scarecrow: `potager`'s variants, farms.py POTAGER), a
+  fruit tree, sometimes a swing, a bench or a
   clothesline (`gardenprop`: one model, its variant the prop's 6th number, a bit each:
   GARDEN_PROPS);
 - a footpath from its door to the road's edge (straight out of the door, then to the
@@ -53,6 +55,12 @@ GARDEN_PROP_SHARE = 0.55
 #: 100), its colours (soil, darker furrows)
 PATCH_ROW = 11
 CROPROW_SCALE = (58, 70)
+#: The share of the patches given a row of tomato stakes, pumpkins at a row's end, a
+#: scarecrow (at least SCARECROW_PATCH px² of patch)
+PATCH_TOMATOES = 0.4
+PATCH_PUMPKINS = 0.35
+PATCH_SCARECROW = 0.2
+SCARECROW_PATCH = 1400
 SOIL = (126, 94, 66)
 FURROW = (106, 78, 54)
 #: The footpath: its width (px), the longest (px), how far it goes straight out of the
@@ -93,15 +101,17 @@ class Frame:
 
 
 def place_gardens(houses, square, fin, names, taken, blocked, mask, prop_types, cell,
-                  footprints, prop_scale, footprint_cells, n_decals, seed):
+                  footprints, prop_scale, footprint_cells, n_decals, seed, own_seed):
     """The gardens and paths of the houses (`houses`: [type, x, y, scale, rot], the
     village's and the hamlet's; `square`: the village square's centre and radius, px;
     `mask`: the cells the farms' yards and fields take,
     kept clear; `n_decals`: the decals left). Returns the props [type, x, y, scale,
     rot(, variant)], the decal [(RGBA image, x px, y px, side px)] (none or one) and the
-    cells the gardens and the paths take (to mark in `taken` later)"""
+    cells the gardens and the paths take (to mark in `taken` later). `own_seed`: the
+    patches' own pieces' draws (the others as they were)"""
     H, W = taken.shape
     rng = np.random.default_rng(seed)
+    patch_rng = np.random.default_rng(own_seed)
     mine = np.zeros_like(taken)
     allowed = [names.index(n) for n in ("meadow", "forest", "beach")]
     biome = fin["biome"]
@@ -112,7 +122,8 @@ def place_gardens(houses, square, fin, names, taken, blocked, mask, prop_types, 
         keep_out = keep_out | ndimage.binary_dilation(fin["circuit"], iterations=2)
     road_f = fin["road_dist"].astype(np.float32)
     props = []
-    counts = {"hedge": 0, "fence": 0, "croprow": 0, "gardenprop": 0}
+    counts = {"hedge": 0, "fence": 0, "croprow": 0, "gardenprop": 0,
+              "potager": 0}
     patches = []  # (frame, u0, u1, v0, v1)
     paths = []  # (polyline [(x, y)], kind 0 flagstones / 1 gravel)
     skipped = {"far": 0, "blocked": 0}
@@ -249,6 +260,15 @@ def place_gardens(houses, square, fin, names, taken, blocked, mask, prop_types, 
             row_rot = math.degrees(math.atan2(-f.side[1], f.side[0]) if rows_u else
                                    math.atan2(-f.back[1], f.back[0]))
             crop = int(rng.integers(4))
+            # (its own pieces, draws of their own: a row of tomato stakes, the last
+            # head of another row pumpkins, a scarecrow in the middle)
+            n_rows = max(1, math.ceil((b1 - 3 - b0 - PATCH_ROW / 2) / PATCH_ROW))
+            tomato_row = int(patch_rng.integers(n_rows)) if patch_rng.uniform() < PATCH_TOMATOES \
+                else -1
+            pumpkin_row = int(patch_rng.integers(n_rows)) if patch_rng.uniform() < PATCH_PUMPKINS \
+                else -1
+            scarecrow = patch_rng.uniform() < PATCH_SCARECROW and \
+                (a1 - a0) * (b1 - b0) >= SCARECROW_PATCH
             k = 0
             b = b0 + PATCH_ROW / 2
             while b < b1 - 3:
@@ -257,10 +277,20 @@ def place_gardens(houses, square, fin, names, taken, blocked, mask, prop_types, 
                 a = a0 + 3 + step / 2
                 while a < a1 - 3 - step / 2:
                     cx, cy = f.at(a, b) if rows_u else f.at(b, a)
-                    put("croprow", cx, cy, s, row_rot, (crop + k) % 4)
+                    if k == tomato_row:
+                        put("potager", cx, cy, s, row_rot, 1)
+                    elif k == pumpkin_row and a + step >= a1 - 3 - step / 2:
+                        put("potager", cx, cy, s, row_rot + 180, 2)
+                    else:
+                        put("croprow", cx, cy, s, row_rot, (crop + k) % 4)
                     a += step
                 b += PATCH_ROW
                 k += 1
+            if scarecrow:
+                cx, cy = f.at(*(((a0 + a1) / 2, b0 + PATCH_ROW) if rows_u else
+                                (b0 + PATCH_ROW, (a0 + a1) / 2)))
+                put("potager", cx, cy, patch_rng.uniform(75, 90),
+                    (f.rot + 180 + patch_rng.uniform(-30, 30)) % 360, 4)
             # (the fruit tree, the swing, bench or clothesline)
             ru0, ru1, rv0, rv1 = rest
             if ru1 - ru0 > 10 and rv1 - rv0 > 10:

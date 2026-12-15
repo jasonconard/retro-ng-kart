@@ -1002,6 +1002,23 @@ road 160 to 520 px away), a windmill behind each, then calls `place_farms` (SEED
   contrast ROW_CONTRAST (0.45), a grain of ROW_GRAIN (+/- 2 %). The paddock is painted
   too (PADDOCK). The greens get low `croprow`s along every CROPROW_EVERY-th row
   (CROPROW_MAX on the island; drawn within the small things' range only).
+- its tall crops and its garden's pieces, drawn from their own random numbers (SEED +
+  6300: the others' draws as they were). A wheat, rapeseed or ploughed plot turns to
+  maize (MAIZE_SHARE: 24 % on a plot over TALL_FAR px from the barn or TALL_LARGE px²
+  large, 10 % elsewhere) or sunflowers (SUNFLOWER_SHARE, 16 %), TALL_CROPS' rows
+  painted (16 px apart): about 16 maize and 14 sunflower plots of the 130, the
+  patchwork and its count kept. `hub-crops.ts` grows them in a mesh of its own
+  (`tall`: 2 stalks a tuft, 3 leaves each, a head of a disc and 6 petals, 34
+  triangles): maize 13 px high (over the 8 px camera: a green maze, laid down along
+  the kart's trail as the wheat), sunflowers 10 px, their heads facing east (+x; their
+  green backs seen from the west). Never solid. The farm garden's back row may be
+  `potager` tomato stakes (FARM_TOMATOES), its front row's last head pumpkins
+  (FARM_PUMPKINS), a scarecrow between the rows (FARM_SCARECROW): `potager`'s
+  variants (POTAGER: 1 tomatoes, 2 pumpkins, 4 scarecrow, its post a 0.8 solid),
+  placed instead of the croprows they replace. `gardens.py` does the same in the
+  village's and the hamlet's patches (SEED + 6301: PATCH_TOMATOES, PATCH_PUMPKINS,
+  PATCH_SCARECROW): about 105 pieces on the island (73 tomato rows, 22 pumpkins, 10
+  scarecrows).
 
 The fields are ground decals: the farms are grouped (DECAL_MAX px), one RGBA image per
 group (DECAL_TEXELS a side, about 3 px a texel, FIELD_DECALS groups at most), packed
