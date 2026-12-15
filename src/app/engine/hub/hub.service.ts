@@ -1969,7 +1969,13 @@ export class HubService {
       MIN_BELT_LIGHT,
       Math.min(1, Math.max(light.r, light.g, light.b))
     );
-    this.features?.render(now, player, beltLight, light);
+    this.features?.render(
+      now,
+      player,
+      beltLight,
+      light,
+      this.race?.racers ?? [player]
+    );
     this.boostPads?.render(now, beltLight);
     this.platforms?.render(now, beltLight);
     this.renderRace(alpha, now);
@@ -2731,7 +2737,8 @@ export class HubService {
           : spinKart(racer, now);
       },
       hopHeight: (racer, now) => this.racerService.getJumpHeight(racer, now),
-      active: () => true,
+      // (a kart in the race's magnet: out of play, as in the races)
+      active: (racer) => !(this.race?.carrying(racer) ?? false),
       fall: (racer, now) =>
         this.race
           ? this.race.startFall(racer, now)
@@ -3369,6 +3376,9 @@ export class HubService {
       },
       setBonus: (racer, amount, duration) =>
         this.racerService.setBonus(racer, amount, duration),
+      // (its AIs careful before the circuit's traps, as in the races)
+      aiActions: (racer, actions) =>
+        this.features?.aiActions(racer, actions) ?? actions,
       playerActions: () => {
         // (a race together in the pause: it goes on, the kart without its keys)
         this.raceInput = this.paused ? NO_ACTIONS : this.controls.getAction();
@@ -3570,8 +3580,14 @@ export class HubService {
     this.terrain.attend(player.h);
     this.defineDriverPic(this.raceInput ?? NO_ACTIONS, now);
     this.wading(player);
-    // The circuit's traps and belts, its volcano's bombs: on every kart
-    this.features?.tick(now, player, race.racers);
+    // The circuit's traps and belts, its volcano's bombs: on every kart (the traps on
+    // the race's clock once it is set: where every side of a race together sees them)
+    this.features?.tick(
+      now,
+      player,
+      race.racers,
+      Number.isFinite(race.startTime) ? now - race.startTime : null
+    );
     if (this.volcano && race.started(now)) {
       const volcano = this.volcano;
       // (a race together: a guest plays the host's eruptions, the host aims at each

@@ -1,4 +1,5 @@
 import { Color, Object3D, Scene } from "three";
+import { Actions } from "../ai/ai-driver";
 import { CircuitConveyor } from "../models/circuit";
 import { Racer } from "../models/racer";
 import { CircuitTrap } from "../traps/trap";
@@ -19,7 +20,10 @@ import { HubAntiGravity, HubSurface } from "./hub-antigravity";
  * Mobiles first: a circuit's group is built only while the kart is within the profile's
  * `featureRange` of its square, let go (its meshes freed) once it is FEATURE_HYSTERESIS
  * further; nothing runs elsewhere. Each group has its own clock, from 0 when it is
- * built, going on only with the hub's physics (standing still while paused).
+ * built, going on only with the hub's physics (standing still while paused); in a race
+ * on the island, the race's clock (ms since its start: the same on every side of a race
+ * together, each judging its own karts against traps where the others see them), the
+ * group's going on from it afterwards.
  */
 
 export const FEATURES_FORMAT = 1;
@@ -223,9 +227,15 @@ export class HubFeatures {
   /**
    * A physics step: the groups built or let go by the kart's distance, the live ones'
    * traps (hits on the karts) and belts (pushing them). `racers`: every kart there (a
-   * race on the island: hub-race.ts), the player alone otherwise.
+   * race on the island: hub-race.ts), the player alone otherwise; `clock`: the race's
+   * time (ms since its start), the groups' own clocks otherwise.
    */
-  tick(now: number, player: Racer, racers: readonly Racer[] = [player]) {
+  tick(
+    now: number,
+    player: Racer,
+    racers: readonly Racer[] = [player],
+    clock: number | null = null
+  ) {
     for (const group of this.groups) {
       const distance = boxDistance(group.features.box, player.x, player.y);
       const want = nextLive(group.live, distance, this.range);
@@ -240,7 +250,8 @@ export class HubFeatures {
       if (!group.live) {
         continue;
       }
-      group.ticks++;
+      group.ticks =
+        clock === null ? group.ticks + 1 : Math.round(clock / PHYSICS_STEP);
       group.traps?.tick(
         now,
         group.ticks * PHYSICS_STEP,
@@ -262,6 +273,20 @@ export class HubFeatures {
   }
 
   /**
+   * An AI's driving with the live traps (traps.ts aiActions: it waits before a trap
+   * that will be firing when it gets there), as in the races
+   */
+  aiActions(racer: Racer, actions: Actions): Actions {
+    let out = actions;
+    for (const group of this.groups) {
+      if (group.traps) {
+        out = group.traps.aiActions(racer, out);
+      }
+    }
+    return out;
+  }
+
+  /**
    * The live anti-gravity sections (one circuit has them: the first live one's), null
    * far from them
    */
@@ -276,14 +301,21 @@ export class HubFeatures {
 
   /**
    * Every frame: the live groups drawn (`light`: the belts' arrows by the hour; `tint`:
-   * the traps' and the anti-gravity walls' light, their glows left bright)
+   * the traps' and the anti-gravity walls' light, their glows left bright; `racers`:
+   * every kart there, a squashed one drawn flat)
    */
-  render(now: number, player: Racer, light = 1, tint: Color | null = null) {
+  render(
+    now: number,
+    player: Racer,
+    light = 1,
+    tint: Color | null = null,
+    racers: readonly Racer[] = [player]
+  ) {
     for (const group of this.groups) {
       if (!group.live) {
         continue;
       }
-      group.traps?.render(now, group.ticks * PHYSICS_STEP, [player]);
+      group.traps?.render(now, group.ticks * PHYSICS_STEP, racers as Racer[]);
       if (tint) {
         group.traps?.setLight(tint);
       }

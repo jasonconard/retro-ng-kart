@@ -25,9 +25,11 @@ import { HubRaceCourse, loadRaces } from "./hub-race-data";
  * The circuits raced on the island, driven on the island as exported (its regions,
  * its props' solids, its circuits' walls, banks and anti-gravity walls: the hub's
  * terrain, TunnelTerrain, HubFeatures; their traps left out, a bench of the line and
- * the ground; a volcano's bombs, Jungle Volcanique's, falling as in the game, their
- * luck drawn from a seed): seven opponents, two laps, every one home, the magnet
- * bringing back a few at most. Read from src/assets/hub/island1 (skipped when its race is not there).
+ * the ground, but Dédale Ninja's: its blades, flames, shurikens and trapdoors on the
+ * race's clock, its AIs careful before them, as in the game; a volcano's bombs, Jungle
+ * Volcanique's, falling as in the game, their luck drawn from a seed): seven
+ * opponents, two laps, every one home, the magnet bringing back a few at most. Read
+ * from src/assets/hub/island1 (skipped when its race is not there).
  */
 
 interface NodeFs {
@@ -58,18 +60,32 @@ const DIFFICULTIES: readonly (readonly [string, Difficulty])[] = [
 ];
 /** Carried back by the magnet this many times at most, over a race */
 const CARRIED_MOST = 2;
+/** The circuits benched with their traps (the others' left out) */
+const TRAPPED: ReadonlySet<string> = new Set(["ninja-maze"]);
+/**
+ * Touched by its traps (spun out, fallen through a trapdoor) this many times at most,
+ * over a race, every kart together (today: Dédale Ninja's, 7 at 150cc and 14 at 200cc)
+ */
+const TRAP_HITS_MOST = 25;
+/**
+ * Carried back this many times at most with its traps: an AI waiting before its three
+ * blades too long, wedged there, carried back as in the races (today: 2 at 150cc, in
+ * its blades' corridor; none at 200cc)
+ */
+const TRAPPED_CARRIED_MOST = 4;
 /**
  * The circuits benched: its id, its two laps' most ticks at 150cc and 200cc (today:
- * 7 049 and 4 582 ticks for Circuit Tina, 6 767 and 5 213 for Frost Peak, 5 979 and
- * 4 230 for Dédale Ninja, 6 821 and 4 411 for Jungle Volcanique (under its bombs), 7 739 and 5 472 for
- * Lava Works, 5 945 and 4 108 for Neon Harbour; none carried back: Frost Peak's line
+ * 7 049 and 4 582 ticks for Circuit Tina, 6 767 and 5 213 for Frost Peak, 8 398 and
+ * 5 663 for Dédale Ninja (its traps live, its AIs waiting before them; 5 979 and 4 230
+ * without), 6 821 and 4 411 for Jungle Volcanique (under its bombs), 7 739 and 5 472
+ * for Lava Works, 5 945 and 4 108 for Neon Harbour; none carried back: Frost Peak's line
  * hugs the inside of its hairpins, Neon Harbour's the bend out of its car park,
  * circuit_races.py `hug`)
  */
 const BENCHED: readonly [string, number, number][] = [
   ["tina", 8500, 5800],
   ["frost-peak", 8300, 6600],
-  ["ninja-maze", 7300, 5300],
+  ["ninja-maze", 9300, 6500],
   ["volcano-jungle", 8200, 5400],
   ["lava-works", 9300, 6600],
   ["harbour", 7200, 5000],
@@ -144,11 +160,17 @@ describe("The races on the island: seven opponents round two laps", () => {
         expect(
           result.carried.length,
           result.carried.map(([r, why]) => `${r.driver.id}: ${why}`).join(", ")
-        ).toBeLessThanOrEqual(CARRIED_MOST);
+        ).toBeLessThanOrEqual(
+          TRAPPED.has(id) ? TRAPPED_CARRIED_MOST : CARRIED_MOST
+        );
         expect(result.ticks).toBeLessThan(most[k]);
         if (course.volcano) {
           // (its bombs fell on some: today 1 and 3 karts spun out, their seed's)
           expect(result.spins).toBeGreaterThan(0);
+        }
+        if (TRAPPED.has(id)) {
+          // (its traps live: a few touches, never a race of them)
+          expect(result.trapHits).toBeLessThanOrEqual(TRAP_HITS_MOST);
         }
       }, 20_000);
     }
@@ -182,14 +204,34 @@ describe("The races on the island: seven opponents round two laps", () => {
     const terrain = new TunnelTerrain(island);
     racerService.terrain = terrain;
     const scene = new Scene();
-    // (the traps left out: their spins and trapdoors are the race's luck)
+    // (the traps left out, but the TRAPPED circuits': their spins and trapdoors as
+    // in the game, HubService.featuresHost)
+    const trapped = TRAPPED.has(course.id);
+    let race: HubRace | null = null;
+    let trapHits = 0;
     const hubFeatures = new HubFeatures(
       scene,
-      features.map((f) => ({ ...f, traps: [] })),
+      features.map((f) =>
+        trapped && f.id === course.id ? f : { ...f, traps: [] }
+      ),
       {
         heightAt: (x: number, y: number) => terrain.heightAt(x, y),
         isWall: (x: number, y: number) =>
           terrain.ground(x, y) <= WALL && !terrain.isWater(x, y),
+        hit: (racer: Racer, at: number) => {
+          const hit = spinKart(racer, at);
+          trapHits += hit ? 1 : 0;
+          return hit;
+        },
+        hopHeight: (racer: Racer, at: number) =>
+          racerService.getJumpHeight(racer, at),
+        active: (racer: Racer) => !(race?.carrying(racer) ?? false),
+        fall: (racer: Racer, at: number) => {
+          trapHits++;
+          race?.startFall(racer, at);
+        },
+        solidFloor: true,
+        sound: () => undefined,
         ready: () => true,
         push: (racer: Racer, dx: number, dy: number) => {
           if (racerService.getGround(racer.x + dx, racer.y + dy) > WALL) {
@@ -300,16 +342,19 @@ describe("The races on the island: seven opponents round two laps", () => {
         hubFeatures.antiGravity()?.drawnPlace(racer.x, racer.y, racer.h) ??
         null,
       carried: (racer, _now, why) => carried.push([racer, why]),
+      // (its AIs careful before its traps, as in the game)
+      aiActions: (racer, actions) => hubFeatures.aiActions(racer, actions),
     };
-    const race = new HubRace(
+    const run = new HubRace(
       course,
       { ...RULES, difficulty },
       racers,
       host,
       now
     );
+    race = run;
     racerService.obstacle = (racer, x, y) =>
-      hubFeatures.blocks(racer, x, y) || race.blocks(racer, x, y);
+      hubFeatures.blocks(racer, x, y) || run.blocks(racer, x, y);
     // (its volcano erupting, its bombs spinning out the karts they land next to;
     // its crater's lava the island's: HubService.raceVolcano)
     let volcano: Volcano | null = null;
@@ -334,9 +379,9 @@ describe("The races on the island: seven opponents round two laps", () => {
     let ticks = 0;
     while (ticks < most && opponents.some((r) => r.finishTime === null)) {
       now += STEP;
-      race.tick(now);
+      run.tick(now);
       terrain.attend(player.h);
-      hubFeatures.tick(now, player, racers);
+      hubFeatures.tick(now, player, racers, now - run.startTime);
       volcano?.tick(now, racers, player);
       ticks++;
     }
@@ -347,6 +392,6 @@ describe("The races on the island: seven opponents round two laps", () => {
     racerService.course = null;
     hubFeatures.dispose();
     const home = opponents.filter((r) => r.finishTime !== null).length;
-    return { ticks, home, carried, spins };
+    return { ticks, home, carried, spins, trapHits };
   }
 });

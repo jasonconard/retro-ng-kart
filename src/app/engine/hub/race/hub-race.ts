@@ -160,6 +160,11 @@ export interface HubRaceHost {
   settle?(racer: Racer): void;
   /** A kart's boost (the slipstream's) */
   setBonus?(racer: Racer, amount: number, duration: number): void;
+  /**
+   * An AI's keys with the circuit's traps (it waits before one firing when it gets
+   * there: traps.ts aiActions); none: as they are
+   */
+  aiActions?(racer: Racer, actions: Actions): Actions;
   /** A kart taken by the magnet (its view), a kart fallen in the water */
   carried?(racer: Racer, now: number, why: HubRaceNotice): void;
   splashed?(racer: Racer, now: number): void;
@@ -602,19 +607,26 @@ export class HubRace {
 
   // ---- Driving ----
 
+  /**
+   * An AI's keys: its line, careful before the circuit's traps (as the races': one
+   * wedged waiting there carried back, the races' isWedged)
+   */
+  private aiActions(racer: Racer): Actions {
+    const actions = getAiActions(
+      racer,
+      this.course.racingLine,
+      topSpeed(racer)
+    );
+    return this.host.aiActions?.(racer, actions) ?? actions;
+  }
+
   /** A kart's step: its keys (hit: spinning, no control), its object */
   private drive(racer: Racer, now: number) {
     const spinning = racer.spinUntil > now;
     if (racer.ai) {
       this.host.applyActions(
         racer,
-        spinning
-          ? SPIN_ACTIONS
-          : poisonAi(
-              racer,
-              getAiActions(racer, this.course.racingLine, topSpeed(racer)),
-              now
-            )
+        spinning ? SPIN_ACTIONS : poisonAi(racer, this.aiActions(racer), now)
       );
       this.items?.updateAi(racer, now);
       return;

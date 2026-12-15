@@ -1213,6 +1213,8 @@ class Snowballs implements Runner {
 
   tick(now: number, t: number, racers: Racer[], player: Racer) {
     const host = this.fx.host;
+    // (its clock set back: the island's, a race starting there)
+    this.lastT = Math.min(this.lastT, t);
     const launched = snowballsLaunched(this.trap, this.lastT, t).length;
     for (let k = 0; k < launched; k++) {
       if (this.balls.length < SNOWBALL_MAX_ACTIVE) {
