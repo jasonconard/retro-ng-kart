@@ -92,6 +92,9 @@ placed where it was; most remove the plants under their own pieces.
     (`mountain_roads.py`).
 11b. `lay_crystal_trails` (`crystal_trails.py`).
 12. `place_signposts` (`signposts.py`).
+12b. `lay_alpine_north`, `lay_highlands_west`, `lay_open_lands`, then
+    `sign_late_places` (`signposts.py`): their places named where their paths leave
+    the roads.
 13. `lay_quays` (`quays.py`), then `lay_promenade` (`promenade.py`).
 14. `soften_steps` (`soft_steps.py`), then `lay_footings` (`footings.py`).
 15. `lay_streams` (`streams.py`).
@@ -831,6 +834,23 @@ the site's name. The export calls it after `lay_half_tunnels`, before the quays,
   closer than EXIT_NEAR.
 - At night the lantern glows and `signpostMaterial` lights the arrows' faces (SIGN_NIGHT
   × uNight): readable in the dark. No glow map layer, no light source.
+- The late places (`sign_late_places`, LATE_PLACES, SEED + 6100): the places whose
+  paths are laid after the posts (`alpine_north.py`, `highlands_west.py`,
+  `open_lands.py`) and the Mars of the south-west (`mars_base.py`, one name for its five
+  places: « Plaine de Tharsis », the area's) are named after the export's last path,
+  so no post nor arrow of `place_signposts` moves. Each place's trail (the one passing
+  within LATE_NEAR of it) is followed, through the trails it joins (an end within
+  TRAIL_MEET of another), down to where a trail leaves a road (LATE_REACH px along at
+  most). There, its arrow goes on the post standing within LATE_JOIN (220 px) on a
+  free level (LEVELS: 4 at most, the nearest places first, the others left out and
+  printed), else on a post of its own (the widest corner between the road both ways
+  and the trails, as above; no post within LATE_JOIN of another). Their names follow
+  SIGN_PLACES' in `signNames`; `check_island.py` resolves them by their ids (the
+  places' site ids, `plaine-tharsis`). Today: 11 new posts, and arrows on 2 standing
+  ones ((5 973, 16 209): « Plaine de Tharsis »; (19 096, 5 616): Tour de guet des
+  Cimes, Mine du Filon gris 6 km); no place left out. The arrows sit at the trail's
+  start on the road, not at the forks further up where a path joins another (the hot
+  springs', the mine's).
 
 Today: 28 signposts, 0 plants removed. In the country 23 (3 × 1, 14 × 2, 6 × 3
 arrows): 12 at the roads' crossroads ((7 433, 12 644) by Circuit Tina; (4 333,

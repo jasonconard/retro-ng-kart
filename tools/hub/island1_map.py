@@ -116,7 +116,7 @@ from mountain_roads import lay_half_tunnels, lay_mountain_roads
 from mountain_sites import place_mountain_sites
 from race_buildings import place_race_buildings
 from road_surface import embank_roads, even_roads
-from signposts import SIGN_PLACES, place_signposts
+from signposts import LATE_PLACES, SIGN_PLACES, place_signposts, sign_late_places
 from shallows import wade_bits, wade_levels
 from river_jumps import lay_river_jumps
 from fords import lay_fords, place_ford_marks
@@ -3384,6 +3384,17 @@ def export(data, out_dir, holes=()):
     props, open_paths = lay_open_lands(fin, names, props, PROP_TYPES, CELL, SEED + 6000,
                                        trails=trails)
     trails = trails + open_paths
+    # Those places named where their paths leave the roads, the Mars of the
+    # south-west's (« Plaine de Tharsis ») where the lookout's trail does: an arrow on
+    # the post standing there, else a post of their own (after the open lands' paths,
+    # the last: every other post, arrow, road, trail and prop stays where it was; the
+    # plants under the new posts removed)
+    props = sign_late_places(
+        fin, names, props, PROP_TYPES, CELL,
+        [resample_px(r) for r in data["roads"]] + [sum(approaches, []),
+                                                    back_approaches[0], back_route],
+        trails, [np.array(cell((x, y))) * CELL for _, _, x, y in SITES],
+        FOOTPRINTS, HUB_PROP_SCALE, len(SITES), SEED + 6100)
     approaches = approaches + gate_approaches + back_approaches
     # The city's quays: its banks raised into walls, bollards and railings on them
     # (after the signposts, before the steps are rounded off: every road, bridge,
@@ -3762,8 +3773,9 @@ def export(data, out_dir, holes=()):
         alpine_sites(hq * HEIGHT_UNIT, CELL) +
         highlands_sites(hq * HEIGHT_UNIT, CELL) +
         open_sites(hq * HEIGHT_UNIT, CELL),
-        # (the places named on the signposts that are not sites: after the sites)
-        "signNames": [name for _, name, _ in SIGN_PLACES],
+        # (the places named on the signposts that are not sites: after the sites; the
+        # late places' after them, sign_late_places)
+        "signNames": [name for _, name, _ in SIGN_PLACES + LATE_PLACES],
         "spawn": {"x": village["x"], "y": village["y"], "direction": round(direction)},
         "roads": all_roads,
         # The circuits' own ground (their maps, turned)
