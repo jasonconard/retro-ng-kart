@@ -233,6 +233,22 @@ export interface HubLitExtra {
   albedo?: (albedo: HubLitAlbedoIn) => HubLitAlbedoOut;
   /** The lit color changed (after the light: a steam's moonlight) */
   light?: (light: HubLitLightIn) => Node<"vec3">;
+  /**
+   * The instance's color applied to the vertex color before the light (the GLSL's
+   * vColor: the glow decoded after the tint), not to the lit color (three's own)
+   */
+  tinted?: boolean;
+}
+
+/** A creature's shader (hub-props.ts faunaMaterial): its motion (GLSL), its uniforms */
+export interface FaunaShader {
+  motion: string;
+  uniforms: {
+    uRideHeight: IUniform<number>;
+    uRideBend: IUniform<number>;
+    uWildSize: IUniform<number>;
+    uCaveBats: IUniform<Vector4[]>;
+  };
 }
 
 /** hub-water.ts waterMaterial's variants (its GLSL's defines and hole) */
@@ -302,6 +318,11 @@ export interface HubNodeMaterials {
   grain(): HubLitExtra;
   /** hub-props.ts: litByHub's extensions of the props with their own patch */
   props: HubPropNodes;
+  /**
+   * hub-props.ts faunaMaterial: litByHub's extension for a creature, its vertices
+   * moved by its motion (its GLSL walked as TSL: hub/tsl/hub-fauna.tsl.ts), tinted
+   */
+  fauna(shader: FaunaShader): HubLitExtra;
   /** Extensions chained (hub/tsl/hub-lit.tsl.ts chainHubLit) */
   chain(...extras: (HubLitExtra | undefined)[]): HubLitExtra;
   /**

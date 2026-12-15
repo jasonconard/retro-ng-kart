@@ -7,6 +7,7 @@ import { HUB_NODE_MATERIALS } from "./hub-materials.tsl";
  * pulls three/tsl, kept out of the initial bundle (tsl-isolation.spec.ts).
  */
 
+export * from "./hub-fauna.tsl";
 export * from "./hub-functions.tsl";
 export * from "./hub-grass.tsl";
 export * from "./hub-ground.tsl";

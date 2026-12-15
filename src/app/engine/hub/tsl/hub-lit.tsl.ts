@@ -4,6 +4,7 @@ import {
   attribute,
   buffer,
   float,
+  instanceColor,
   instanceIndex,
   instancedBufferAttribute,
   instancedDynamicBufferAttribute,
@@ -202,6 +203,7 @@ export function chainHubLit(
   const colors = list.flatMap((extra) => (extra.color ? [extra.color] : []));
   const lights = list.flatMap((extra) => (extra.light ? [extra.light] : []));
   return {
+    tinted: list.some((extra) => extra.tinted) || undefined,
     vertex:
       vertices.length > 0
         ? (input: HubLitVertexIn): HubLitVertexOut => {
@@ -285,8 +287,13 @@ function litColor(extra: HubLitExtra | undefined): V4 {
     );
     const world = positionWorld as unknown as V3;
     // (fragment: `diffuseColor *= vColor`, the glow decoded)
+    // (tinted: the instance's color before the light, as the GLSL's vColor)
+    const tint =
+      extra?.tinted && (builder.object as InstancedMesh)?.instanceColor
+        ? color.mul(instanceColor as unknown as V3)
+        : color;
     const decoded = hubGlowDecode(
-      (materialColor as unknown as V3).mul(color)
+      (materialColor as unknown as V3).mul(tint)
     ).toVar() as unknown as V4;
     const albedo = decoded.xyz;
     const glow = decoded.w;
@@ -341,6 +348,30 @@ function litPosition(vertex: NonNullable<HubLitExtra["vertex"]>): V3 {
 }
 
 /**
+ * The instance's color left out of three's own product (NodeMaterial
+ * setupDiffuseColor multiplies the color node by it: the lit color here, the tint
+ * already applied before the light). Set on the classic material, copied by the node
+ * renderer's conversion (NodeLibrary.fromMaterial copies its own properties)
+ */
+function untintedOutput(material: MeshBasicMaterial) {
+  (material as unknown as Record<string, unknown>)["setupDiffuseColor"] =
+    function (this: object, builder: NodeBuilder) {
+      const object = builder.object as { instanceColor?: unknown };
+      const tint = object.instanceColor;
+      object.instanceColor = null;
+      try {
+        (
+          Object.getPrototypeOf(this) as {
+            setupDiffuseColor(builder: NodeBuilder): void;
+          }
+        ).setupDiffuseColor.call(this, builder);
+      } finally {
+        object.instanceColor = tint;
+      }
+    };
+}
+
+/**
  * litByHub on a node renderer: the light in a basic material's node slots (its
  * vertex colors read by the light itself: three's own product turned off)
  */
@@ -354,6 +385,9 @@ export function hubLitMaterial(
   };
   slots.colorNode = litColor(extra);
   slots.positionNode = extra?.vertex ? litPosition(extra.vertex) : null;
+  if (extra?.tinted) {
+    untintedOutput(material);
+  }
   material.vertexColors = false;
   material.needsUpdate = true;
 }

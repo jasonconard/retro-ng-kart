@@ -20055,6 +20055,11 @@ function faunaMaterial(type: string, motion: string): MeshBasicMaterial {
     new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
     {
       key: `-fauna-${type}`,
+      // (a node renderer: the same motion walked as TSL, hub/tsl/hub-fauna.tsl.ts)
+      nodes: hubNodes()?.fauna({
+        motion,
+        uniforms: { ...ride, ...CAVE_BAT_SCARE },
+      }),
       patch: (shader) => {
         // (the hub's clock, the mine's bats scared: CAVE_BATS)
         Object.assign(

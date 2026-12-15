@@ -19,7 +19,9 @@ import { HUB_TIME, HUB_WIND } from "./hub-wind";
  * The island on a node renderer (its TSL twins, hub-node-materials.ts): `?hubRenderer=
  * nodes` (or `nodes-webgpu`), or `hubDebug.nodes()` (kept for the tab's session, the
  * page reloaded; `hubDebug.nodes(false)`: back to WebGL).
- * The names: village, mine-night, maize, sunflowers, beach, snow, tharsis.
+ * The names: village, mine-night, maize, sunflowers, beach, snow, tharsis (and
+ * the others below); the creatures': fauna-pigeons, -salamanders, -snails, -yaks,
+ * -wolves, -macaques, -mars, -ducks, -bats.
  */
 
 export interface HubDebugView {
@@ -188,6 +190,97 @@ export const HUB_DEBUG_VIEWS: readonly HubDebugView[] = [
     hour: 12,
     weather: "sunny",
   },
+  // (the creatures, step 7b: the kart a little off them, looking at them)
+  {
+    name: "fauna-pigeons",
+    label: "Pigeons devant un banc de Retro City",
+    x: 3827,
+    y: 8098,
+    lookX: 3827,
+    lookY: 8078,
+    hour: 10,
+    weather: "sunny",
+  },
+  {
+    name: "fauna-salamanders",
+    label: "Salamandres sur les cendres de la vallée des forges",
+    x: 25_041,
+    y: 7212,
+    lookX: 25_041,
+    lookY: 7190,
+    hour: 12,
+    weather: "sunny",
+  },
+  {
+    name: "fauna-snails",
+    label: "Escargots géants de la forêt de champignons",
+    x: 13_860,
+    y: 6915,
+    lookX: 13_860,
+    lookY: 6893,
+    hour: 10,
+    weather: "sunny",
+  },
+  {
+    name: "fauna-yaks",
+    label: "Yacks du haut pâturage, au nord",
+    x: 18_250,
+    y: 2348,
+    lookX: 18_250,
+    lookY: 2326,
+    hour: 12,
+    weather: "sunny",
+  },
+  {
+    name: "fauna-wolves",
+    label: "Loups sur la neige du nord",
+    x: 13_808,
+    y: 3547,
+    lookX: 13_808,
+    lookY: 3525,
+    hour: 12,
+    weather: "sunny",
+  },
+  {
+    name: "fauna-macaques",
+    label: "Macaques des sources chaudes",
+    x: 12_520,
+    y: 2843,
+    lookX: 12_520,
+    lookY: 2865,
+    hour: 10,
+    weather: "sunny",
+  },
+  {
+    name: "fauna-mars",
+    label: "Robot martien de Tharsis",
+    x: 5176,
+    y: 16_978,
+    lookX: 5176,
+    lookY: 16_956,
+    hour: 14,
+    weather: "sunny",
+  },
+  {
+    name: "fauna-ducks",
+    label: "Canards du lac de la guinguette",
+    x: 8126,
+    y: 13_338,
+    lookX: 8126,
+    lookY: 13_316,
+    hour: 10,
+    weather: "sunny",
+  },
+  {
+    name: "fauna-bats",
+    label: "Chauves-souris de la forêt de champignons, la nuit",
+    x: 12_289,
+    y: 6751,
+    lookX: 12_289,
+    lookY: 6711,
+    hour: 23,
+    weather: "sunny",
+  },
 ];
 
 /** The URL's parameter naming a view */
@@ -195,8 +288,14 @@ export const HUB_VIEW_PARAM = "hubView";
 
 /** A view by its name (null: none) */
 export function hubDebugView(name: string | null): HubDebugView | null {
-  return HUB_DEBUG_VIEWS.find((view) => view.name === name) ?? null;
+  return (
+    [...HUB_DEBUG_VIEWS, ...ADDED_VIEWS].find((view) => view.name === name) ??
+    null
+  );
 }
+
+/** The views added from the console (hubDebug.add), for this page */
+const ADDED_VIEWS: HubDebugView[] = [];
 
 /**
  * The view the URL asks for (`?hubView=village`, before the hash or in the hash
@@ -268,6 +367,8 @@ export function installHubDebug(host: HubDebugHost) {
     go: (name: string, weather?: string, hour?: number) =>
       host.showDebugView(name, weather, hour),
     release: () => host.releaseDebugView(),
+    // (a view of one's own: then `hubDebug.go(view.name)`)
+    add: (view: HubDebugView) => ADDED_VIEWS.push(view),
     seeds: (feet: readonly (readonly [number, number])[]) =>
       host.debugSeeds(feet),
     nodes: (on: boolean | "webgpu" = true) => {
