@@ -1342,23 +1342,28 @@ function macaque(b: LowPolyBuilder, part: Part, k: number) {
 
 /**
  * Member k of the group round a hot spring's pool (the pool's middle the prop's
- * place, its stones' ring 19 units off along x: highlands_west.py MACAQUE_RING): the
- * first bathing to its chin in the water, the two others on the stones, the third
- * grooming the second's back
+ * place, the macaques MACAQUE_SCALE of the pool's scale: highlands_west.py): the
+ * first bathing to its chin in the water raised in its basin, the two others on its
+ * sitting stone at the rim's +x end (MACAQUE_RING off), the third grooming the
+ * second's back (macaque units: hub-props.ts HIGH_SITE.pool, its rim and water
+ * heights, / MACAQUE_SCALE)
  */
-const MACAQUE_RING = 19;
+const MACAQUE_SCALE = 0.8;
+const MACAQUE_RING = 10.5 / MACAQUE_SCALE;
+const MACAQUE_SEAT = 3.05 / MACAQUE_SCALE;
+const MACAQUE_BATH = 2.8 / MACAQUE_SCALE - 3;
 const macaqueSpot = (k: number, seed: number, t: number) =>
   k === 0
     ? {
         x: 4,
         y: -2.5,
-        z: -1.4 + 0.15 * Math.sin(t * 1.1 + seed * 5),
+        z: MACAQUE_BATH + 0.15 * Math.sin(t * 1.1 + seed * 5),
         heading: fract(seed * 3.7) * TAU,
       }
     : {
-        x: MACAQUE_RING + (k === 2 ? 2.6 : 0),
+        x: MACAQUE_RING + (k === 2 ? 1.2 : -0.6),
         y: k === 2 ? 0.3 : 0,
-        z: k === 2 ? 2.8 : 2.6,
+        z: MACAQUE_SEAT,
         heading: Math.PI,
       };
 
@@ -2044,8 +2049,8 @@ export const WILDLIFE: Record<string, WildType> = {
   },
   /**
    * The north-west heights' hot springs (highlands_west.py): three snow macaques round
-   * a pool, one bathing to its chin and bobbing, two sitting on its stones, one
-   * grooming the other's back; each now and then turning its head
+   * a pool, one bathing to its chin and bobbing, two sitting on its raised rim's
+   * sitting stone, one grooming the other's back; each now and then turning its head
    */
   macaque: {
     reach: 26,
@@ -2066,8 +2071,10 @@ export const WILDLIFE: Record<string, WildType> = {
         hubIs(1.0));
       float hubBath = 1.0 - step(0.5, hubK);
       vec3 hubAt = mix(
-        vec3(${MACAQUE_RING.toFixed(1)} + 2.6 * hubGroom, 0.3 * hubGroom, 2.6 + 0.2 * hubGroom),
-        vec3(4.0, -2.5, -1.4 + 0.15 * sin(hubT * 1.1 + hubSeed * 5.0)), hubBath);
+        vec3(${(MACAQUE_RING - 0.6).toFixed(2)} + 1.8 * hubGroom, 0.3 * hubGroom,
+          ${MACAQUE_SEAT.toFixed(2)}),
+        vec3(4.0, -2.5, ${MACAQUE_BATH.toFixed(2)}
+          + 0.15 * sin(hubT * 1.1 + hubSeed * 5.0)), hubBath);
       float hubHead = mix(3.1416, fract(hubSeed * 3.7) * 6.2831, hubBath);
       hubP = hubTurn(hubB, hubHead) + hubAt;`,
     // (grey-brown, paler)

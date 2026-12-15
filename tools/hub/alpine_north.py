@@ -19,8 +19,10 @@ eased into the relief round it):
 - « Tour de guet des Cimes », a stone watchtower with its timber lookout on a snowed
   shoulder east of it, over the lake and the dragon's skeleton, a cairn, flags;
 - « Mine du Filon gris », an abandoned mine at the foot of the rock slopes toward the
-  north-east coast: its timbered mouth in the rock, its spoil heap, a shed, rusty
-  wagons on their rails, crates, barrels, logs;
+  north-east coast: its timbered mouth dug into a rock escarpment raised behind it
+  (SCARP: the ground there was a gentle slope), its gallery going into the dark, rusty
+  wagons on the rails running out of it, its spoil heap, a lantern by its door and
+  one on a post, a shed, crates, a barrel, logs, boulders fallen at the rock's foot;
 - « Bergerie des Estives », a shepherd's stone hut on the alpine pasture north-west of
   the massif, its dry-stone fold, sheep (`livestock`, the farms' own) in it, a
   lantern by the hut's door.
@@ -33,9 +35,10 @@ joins the hermitage's, the mine's the tower's.
 The pieces: `alpinesite`, the only new prop type (hub-props.ts alpineSiteParts, one
 mesh per variant: SPLIT_VARIANTS; its solids island.ts SOLID_VARIANTS), a bit of its 6th
 number each: 1 the hermitage's hall, 2 its belfry, 4 a prayer-flag line (between two
-poles along x), 8 the watchtower, 16 the mine's mouth in its rock, 32 a shed, 64 a
-wagon on its rails (along y), 128 the shepherd's hut, 256 a dry-stone wall's section
-(along x), 512 a cairn, 1024 a lantern on its post (lit at night: `bright`). And the
+poles along x), 8 the watchtower, 16 the mine's mouth in its rock (its back sunk in
+the escarpment), 32 a shed, 64 a wagon on its rails (along y), 128 the shepherd's hut,
+256 a dry-stone wall's section (along x), 512 a cairn, 1024 a lantern on its post (lit
+at night: `bright`), 2048 the mine's spoil heap. And the
 island's own types round them: `rock`, `boulder`, `pine`, `snowpine`, `log`, `crate`,
 `barrel`, `livestock` (its sheep: hue 0). A prop's turn: 0 its front (+y of its model)
 to the north, 90 to the west (gorge_places.py to_map).
@@ -72,8 +75,8 @@ from trails import (BAND as EASE_BAND, CLEAR, DIG, GRADE_COST, SIDE_COST, SIDE_F
 SITE = "alpinesite"
 FAUNA = ("yak", "wolf", "eagle")
 #: alpinesite's variants
-HERMITAGE, BELFRY, FLAGS, WATCHTOWER, MINE, SHED, WAGON, FOLD, WALL, CAIRN, LANTERN = \
-    1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024
+HERMITAGE, BELFRY, FLAGS, WATCHTOWER, MINE, SHED, WAGON, FOLD, WALL, CAIRN, LANTERN, \
+    SPOIL = 1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048
 #: The props drawn 1.5 times their model's units (island1_map.py HUB_PROP_SCALE)
 DRAWN = 1.5
 #: The island's flags (island1_map.py A_*)
@@ -88,13 +91,16 @@ SHAPES = {
     BELFRY: (-4.0, 4.0, -4.0, 4.0),
     FLAGS: (-12.0, 12.0, -0.6, 0.6),
     WATCHTOWER: (-6.5, 6.5, -6.5, 6.5),
-    MINE: (-13.0, 13.0, -10.0, 8.0),
+    # (the mine's portal and the rock either side of it on the platform: the rest of
+    # its rock sunk in the escarpment behind)
+    MINE: (-14.0, 14.0, -2.0, 4.0),
     SHED: (-7.0, 7.0, -5.0, 5.0),
     WAGON: (-3.0, 3.0, -9.0, 9.0),
     FOLD: (-10.0, 10.0, -7.0, 7.0),
     WALL: (-9.0, 9.0, -1.2, 1.2),
     CAIRN: (-1.6, 1.6, -1.6, 1.6),
     LANTERN: (-0.6, 0.6, -0.6, 0.6),
+    SPOIL: (-7.0, 7.0, -7.0, 7.0),
 }
 
 #: The places: id, name, the site's point (x, y px), the platform's radius (px), where
@@ -150,21 +156,33 @@ PLACES = [
         ],
     },
     {
+        # (its front to the south, toward its path coming up from the south-west: the
+        # mouth seen from the path's end; its escarpment behind it to the north, the
+        # rising rock north-west of it)
         "id": "alpine-mine", "name": "Mine du Filon gris", "at": (22144, 3040),
-        "platform": 72, "face": "down",
+        "platform": 72, "face": 180,
         "pieces": [
-            (SITE, MINE, 0, -16, 0, 115),
-            # (the rails out of its mouth, two wagons left on them)
-            (SITE, WAGON, 0, 14, 0, 100),
-            (SITE, WAGON, 0, 41, 0, 100),
-            (SITE, SHED, 36, 6, 270, 105),
-            (SITE, LANTERN, 18, 0, 0, 100),
-            ("crate", 0, 30, 30, 15, 100),
-            ("crate", 0, 38, 34, 50, 90),
-            ("barrel", 0, 24, 36, 0, 100),
-            ("log", 0, -34, 22, 10, 90),
-            ("log", 0, -38, 32, 14, 85),
+            # (its portal at the escarpment's foot, SCARP's face)
+            (SITE, MINE, 0, -22, 0, 145),
+            # (the rails out of its mouth, two wagons left on them, the second at the
+            # spoil heap)
+            (SITE, WAGON, 0, -8, 0, 100),
+            (SITE, WAGON, 0, 19, 0, 100),
+            (SITE, SPOIL, -30, 16, 30, 125),
+            (SITE, SHED, 42, 2, 270, 105),
+            (SITE, LANTERN, 14, 10, 0, 100),
+            ("crate", 0, 27, -14, 15, 100),
+            ("crate", 0, 33, -20, 50, 90),
+            ("barrel", 0, 20, -18, 0, 100),
+            ("log", 0, -30, 42, 10, 90),
+            ("log", 0, -38, 46, 14, 85),
+            # (fallen from the rock: at the escarpment's foot either side of the mouth)
+            ("boulder", 0, -40, -24, 30, 130),
+            ("rock", 0, -26, -32, 200, 120),
+            ("rock", 0, 50, -24, 90, 140),
         ],
+        # (the escarpment raised behind it, SCARP)
+        "scarp": True,
     },
     {
         "id": "alpine-bergerie", "name": "Bergerie des Estives", "at": (13840, 2080),
@@ -208,6 +226,19 @@ CLEAR_AROUND = 12.0
 #: The island's buildings taken away on a platform's core (mountain_sites.py's stone
 #: refuge stood where the Refuge du Grand Névé's chalet goes: two roofs in each other)
 REPLACED = ("chalet",)
+#: The mine's escarpment (the ground behind its mouth raised into a rock face: before,
+#: a gentle slope, the mine on the flat): in its place's frame (u along its side, v
+#: along its front, px), its face's foot at v = FACE + COVE u² (a cove round the
+#: mouth), RISE px over its platform within FACE_RUN px (a wall to the kart: steeper
+#: than 70°, a cliff soft_steps.py keeps), the full height along |u| <= HALF, down to
+#: nothing at HALF + TAPER; behind the face, its top held DEPTH px, then eased into the
+#: ground over FADE px (the natural ground kept where higher: the rock rising
+#: north-west of the mine)
+SCARP = {"face": -34.0, "cove": 0.003, "rise": 46.0, "run": 12.0, "half": 72.0,
+         "taper": 40.0, "depth": 60.0, "fade": 90.0}
+#: ...checked: the ground 16 units behind the mine's portal this high over its door
+#: at least (px)
+SCARP_MIN = 30.0
 #: The rocks and trees scattered round a place (from, to px off its platform's edge)
 SCATTER = (10.0, 120.0)
 SCATTER_COUNT = (5, 9)
@@ -304,8 +335,9 @@ def drawn(p, types):
 
 #: Their light on the island's glow map (a box of its own round them all): the
 #: lanterns' warm amber splash (sRGB, strength before the exposure, spread in cells
-#: at scale 100), the watchtower's fire in its lookout (hub-props.ts alpineWatchtower:
-#: high up, a wider, softer one); the box's margin (cells)
+#: at scale 100: the posts' and the one hung by the mine's door), the watchtower's
+#: fire in its lookout (hub-props.ts alpineWatchtower: high up, a wider, softer one);
+#: the box's margin (cells)
 LANTERN_LIGHT = ((255, 184, 92), 0.6, 1.7)
 FIRE_LIGHT = ((255, 150, 70), 0.55, 3.2)
 LIGHT_PAD = 8
@@ -319,7 +351,7 @@ def light(props, prop_types, cell, exposure, strongest):
     if SITE not in prop_types:
         return None, None
     kind = prop_types.index(SITE)
-    lit = {LANTERN: LANTERN_LIGHT, WATCHTOWER: FIRE_LIGHT}
+    lit = {LANTERN: LANTERN_LIGHT, WATCHTOWER: FIRE_LIGHT, MINE: LANTERN_LIGHT}
     spots = [(p[1], p[2], lit[p[5]][0], lit[p[5]][1], lit[p[5]][2] * p[3] / 100)
              for p in props if p[0] == kind and len(p) > 5 and p[5] in lit]
     return splash_light(spots, cell, exposure, strongest, LIGHT_PAD)
@@ -355,6 +387,35 @@ def _platform(fin, cell, x, y, radius):
     w[hard[j0:j1, i0:i1]] = 0
     sub += w * (target - sub)
     return target
+
+
+def _scarp(fin, cell, x, y, turn, level):
+    """The escarpment raised behind the place at (x, y) (its turn, its platform's
+    height `level`): SCARP. The points raised"""
+    h = fin["h"]
+    rows, cols = h.shape
+    hard = fin["water"] | fin["lava"] | fin["road"] | fin["bridge"] | fin["circuit"]
+    s = SCARP
+    reach = s["half"] + s["taper"] + s["depth"] + s["fade"] + abs(s["face"])
+    j0, j1 = max(0, int((y - reach) / cell)), min(rows, int((y + reach) / cell) + 2)
+    i0, i1 = max(0, int((x - reach) / cell)), min(cols, int((x + reach) / cell) + 2)
+    jj, ii = np.mgrid[j0:j1, i0:i1]
+    dx, dy = ii * cell - x, jj * cell - y
+    side, front = _frame(turn)
+    u = dx * side[0] + dy * side[1]
+    v = dx * front[0] + dy * front[1]
+    foot = s["face"] + s["cove"] * u * u
+    behind = foot - v
+    up = np.clip(behind / s["run"], 0, 1)
+    up = up * up * (3 - 2 * up)
+    wide = np.clip((s["half"] + s["taper"] - np.abs(u)) / s["taper"], 0, 1)
+    wide = wide * wide * (3 - 2 * wide)
+    back = np.clip(1 - (behind - s["run"] - s["depth"]) / s["fade"], 0, 1)
+    want = level + s["rise"] * up * wide * back
+    sub = h[j0:j1, i0:i1]
+    raise_ = (want > sub) & ~hard[j0:j1, i0:i1]
+    sub[raise_] = want[raise_]
+    return int(raise_.sum())
 
 
 def _graph(hc, ok, extra, cell):
@@ -505,6 +566,9 @@ def lay(fin, names, props, prop_types, cell, seed):
     # set), then the pieces on them
     turns = [place_turn(h, cell, place) for place in PLACES]
     levels = [_platform(fin, cell, *place["at"], place["platform"]) for place in PLACES]
+    # (the mine's escarpment behind it, on its platform's back)
+    scarps = ["%s %d points" % (place["id"], _scarp(fin, cell, *place["at"], turn, level))
+              for place, turn, level in zip(PLACES, turns, levels) if place.get("scarp")]
     new = pieces(prop_types, turns)
     natural = {prop_types.index(t) for t in NATURAL if t in prop_types}
     replaced = {prop_types.index(t) for t in REPLACED if t in prop_types}
@@ -572,8 +636,9 @@ def lay(fin, names, props, prop_types, cell, seed):
     kept, along = _off_path(kept, prop_types, segs)
     print("north mountain places: %d places (platforms at %s px), %d pieces, %d rocks "
           "and trees round them, %d plants removed under them, %d along their paths; "
-          "paths: %s" % (len(PLACES), ", ".join("%d" % v for v in levels), len(new),
-                         len(extra), removed, along, "; ".join(report)))
+          "paths: %s; escarpments raised: %s" % (
+              len(PLACES), ", ".join("%d" % v for v in levels), len(new), len(extra),
+              removed, along, "; ".join(report), ", ".join(scarps) or "none"))
     return kept, [[[int(round(x * cell)), int(round(y * cell))]
                    for x, y in _resample(p, 4.0)] for p in paths]
 
@@ -714,12 +779,27 @@ def check(info, h, attrs, biomes, props):
             if any(flag(px, py) & (A_WATER | A_ROAD | A_BRIDGE) for px, py in pts):
                 problems.append("%s %d at (%d, %d): on a road or in the water" % (
                     SITE, p[5], p[1], p[2]))
-            if p[5] not in (FLAGS, LANTERN, CAIRN):
+            if p[5] not in (FLAGS, LANTERN, CAIRN, SPOIL):
                 g = [height_at(h, cell, px, py) for px, py in pts]
                 uneven.append(max(g) - min(g))
                 if max(g) - min(g) > 14:
                     problems.append("%s %d at (%d, %d): the ground %.1f px uneven" % (
                         SITE, p[5], p[1], p[2], max(g) - min(g)))
+    # (the mine's mouth in its rock: the escarpment standing behind it)
+    for place in PLACES:
+        if not place.get("scarp"):
+            continue
+        x, y = place["at"]
+        for p in found:
+            if p[5] != MINE or math.hypot(p[1] - x, p[2] - y) > place["platform"]:
+                continue
+            base = height_at(h, cell, p[1], p[2])
+            rise = min(height_at(h, cell, *to_map(p[1], p[2], p[4], p[3], u, -16))
+                       for u in (-6, 0, 6)) - base
+            report["mine's rock"] = "%.0f px over its door" % rise
+            if rise < SCARP_MIN:
+                problems.append("%s %d at (%d, %d): its rock %.0f px over its door (%d "
+                                "wanted)" % (SITE, p[5], p[1], p[2], rise, SCARP_MIN))
     # (a path's ribbon reaching each platform)
     roads = info.get("roads", [])
     styles = info.get("roadStyles", [])

@@ -3282,9 +3282,20 @@ describe("hub props: Gorge rouage's enriched decor", () => {
       // (every vertex a puff's: its kind + 1 and its phase)
       expect(puff?.getW(i) ?? 0).toBeGreaterThan(0.5);
     }
+    // (the hot springs' in their own meshes, not in the gorge's: LOOSE_VARIANTS)
+    const springs: number[] = [GORGE_STEAM.bits.pool, GORGE_STEAM.bits.terrace];
     expect([...bits].sort((a, b) => a - b)).toEqual(
-      Object.values(GORGE_STEAM.bits).sort((a, b) => a - b)
+      Object.values(GORGE_STEAM.bits)
+        .filter((bit) => !springs.includes(bit))
+        .sort((a, b) => a - b)
     );
+    for (const bit of springs) {
+      const own = propModel("gorgesteam", false, bit);
+      const count = own?.getAttribute("position").count ?? 0;
+      expect(count).toBeGreaterThan(0);
+      expect(count).toBeLessThan(600);
+      expect(own?.getAttribute("hubPuff")?.getW(0) ?? 0).toBeGreaterThan(0.5);
+    }
     // (a stack's plume from its mouth)
     const stack = extent("gorgesteam", GORGE_STEAM.bits.stack);
     expect((stack.z0 + stack.z1) / 2).toBeCloseTo(GORGE_WORKS.stackTop + 1, 0);

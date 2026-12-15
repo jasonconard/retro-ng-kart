@@ -1015,26 +1015,30 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
   },
   // (the north mountain's places, alpine_north.py, hub-props.ts ALPINE_SITE: the
   // hermitage on its plinth, its belfry, the prayer flags (the kart under their
-  // line, through their thin poles), the watchtower, the mine's rock and boarded
-  // mouth, a shed, a wagon's tub (its rails driven over), the shepherd's hut, a
-  // dry-stone wall's section, a cairn, a lantern's post)
+  // line, through their thin poles), the watchtower, the mine's portal and the rock
+  // round it (its back in the escarpment: the kart stops at its door, not in its
+  // false gallery), a shed, a wagon's tub (its rails driven over), the shepherd's hut,
+  // a dry-stone wall's section, a cairn, a lantern's post, the spoil heap)
   alpinesite: {
     1: [15, 11],
     2: [3.8, 3.8],
     4: 0,
     8: [6.5, 6.5],
-    16: [[0, -5, 11, 10]],
+    16: [[0, -3, 12, 4.4]],
     32: [6, 4],
     64: [[0, 1, 2.4, 3.2]],
     128: [9.3, 6.3],
     256: [9, 1.2],
     512: 1.6,
     1024: 0.4,
+    2048: 6,
   },
   // (the north-west heights' places, highlands_west.py, hub-props.ts HIGH_SITE: the
   // fox shrine's base and its steps, its fountain, a fox on its pedestal, the wishes'
-  // rack, a hot spring's pool in its ring of stones, the bathhouse, the sawmill's
-  // floor, a log pile, the woodcutter's stump and sawhorse, the semaphore's footing)
+  // rack, a hot spring's pool in its raised ring of stones (its sitting stone
+  // included), the bathhouse, the sawmill's floor, a log pile, the woodcutter's stump
+  // and sawhorse, the semaphore's footing, the upper basin on its plinth and its
+  // steps)
   highsite: {
     1: [
       [0, 0, 9, 7],
@@ -1043,7 +1047,10 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
     2: [3.8, 2.6],
     4: 1.7,
     8: [4.3, 0.6],
-    16: [10.5, 8.5],
+    16: [
+      [0, 0, 11.5, 9.5],
+      [12, 0, 1.8, 2.7],
+    ],
     32: [7.5, 5],
     64: [12, 5.5],
     128: [6.4, 3],
@@ -1052,6 +1059,10 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
       [2.6, 0, 2.2, 1.1],
     ],
     512: [3.5, 3.5],
+    1024: [
+      [0, 0, 9.6, 7.6],
+      [11.2, 1, 1.8, 1.7],
+    ],
   },
   // (Neon Harbour's circuit pieces, its race's models at the map's size (model units
   // a map px at scale 100 / 1.5): its four containers' walls either side of the road

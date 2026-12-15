@@ -25,10 +25,12 @@ notebook's page, carnet-catalog.ts), each on a platform levelled into the slope
   piles, the woodcutter's stump and sawhorse, the log cabin (`chalet` 0), a lantern,
   crates and barrels, stumps where the pines were cut (`log`, `deadwood`);
 - « Sources chaudes des Macaques », hot springs in the rock above Valhalla's crater,
-  by the snow: two stone-ringed pools steaming (Valhalla's crater's `helmist` lying
-  on them), the bathhouse (its indigo curtain, its paper lantern), a bamboo fence,
-  stone lanterns, and snow macaques round the pools (`macaque`: one bathing, two on
-  the stones).
+  by the snow: terraced pools in raised basins of dressed stone (their rims at the
+  kart's eye, their turquoise water seen over them), the upper one on its plinth
+  spilling into the pool below it, steam rising off their water by day and by night
+  (Gorge rouage's `gorgesteam`, its variants of theirs: STEAM), the bathhouse (its
+  indigo curtain, its paper lantern), a bamboo fence, stone lanterns, and snow
+  macaques at the pools (`macaque`: one bathing, two on the rim's sitting stone).
 
 Each place's path: alpine_north.py's (a shortest path no steeper than its PATH_GRADE
 from the platform's edge to the nearest road or path laid before it, its plants
@@ -37,18 +39,20 @@ removed, a narrow band of ground eased under it).
 The pieces: `highsite`, the only new prop type (hub-props.ts highSiteParts, one mesh
 per variant: SPLIT_VARIANTS; its solids island.ts SOLID_VARIANTS), a bit of its 6th
 number each: 1 the shrine's hall, 2 its fountain, 4 a white fox on its pedestal, 8 the
-wishes' rack (along x), 16 a hot spring's pool (POOL_RX × POOL_RY units), 32 the
-bathhouse, 64 the sawmill (along x), 128 a log pile (along x), 256 the woodcutter's
-stump and sawhorse, 512 the semaphore. And the island's own types: `dojohall` 32 (a
-torii), `dojowall` 2 (a stone lantern, lit) and 4 (a bamboo fence), `chalet`,
-`alpinesite` (512 a cairn, 1024 a lantern on its post), `helmist`, `log`, `deadwood`,
+wishes' rack (along x), 16 a hot spring's pool (its raised basin, hub-props.ts
+HIGH_SITE.pool), 32 the bathhouse, 64 the sawmill (along x), 128 a log pile (along
+x), 256 the woodcutter's stump and sawhorse, 512 the semaphore, 1024 the hot springs'
+upper basin on its plinth (HIGH_SITE.terrace, its spill at its front). And the
+island's own types: `dojohall` 32 (a torii), `dojowall` 2 (a stone lantern, lit) and 4
+(a bamboo fence), `chalet`, `alpinesite` (512 a cairn, 1024 a lantern on its post),
+`gorgesteam` (512 a pool's steam, 1024 the upper basin's), `log`, `deadwood`,
 `crate`, `barrel`, `rock`, `boulder`, `pine`, `snowpine`, `sakura`. A prop's turn: as
 alpine_north.py's (to_map).
 
 The wildlife (wildlife.py's way, hub-wildlife.ts): `macaque` (a group of three round
 each pool: the prop at the pool's middle, its turn the pool's, its scale MACAQUE_SCALE
-of the pool's so that the two on the rim sit on its stones: hub-wildlife.ts
-MACAQUE_RING); and where the band is empty (DENSER, BAND, off the roads, the paths,
+of the pool's so that the two on the rim sit on its sitting stone: hub-wildlife.ts
+MACAQUE_RING, MACAQUE_SEAT); and where the band is empty (DENSER, BAND, off the roads, the paths,
 the circuits, the sites and anything built, APART from the other animals): foxes on
 the sakura hills, reindeer in the taiga, hares, ibex on the rock, wolves, yaks on the
 high rock and snow, an eagle over the peaks, owls on the taiga's pines.
@@ -76,11 +80,14 @@ SITE = "highsite"
 FAUNA = ("macaque",)
 #: highsite's variants
 SHRINE, FOUNTAIN, FOX, WISHES, POOL, BATHHOUSE, SAWMILL, LOGPILE, CHOPPING, \
-    SEMAPHORE = 1, 2, 4, 8, 16, 32, 64, 128, 256, 512
+    SEMAPHORE, TERRACE = 1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024
 #: The island's types used as pieces, their variants (dojohall: Dojo Sakura's
 #: buildings, a torii its 32, its feet ±26 units along x; dojowall: its small pieces)
 TORII, TORO, BAMBOO = ("dojohall", 32), ("dojowall", 2), ("dojowall", 4)
 CAIRN, LANTERN = ("alpinesite", 512), ("alpinesite", 1024)
+#: The steam over a pool's water and over the upper basin's (Gorge rouage's type,
+#: hub-props.ts GORGE_STEAM pool, terrace: placed as their basin)
+STEAM = {POOL: ("gorgesteam", 512), TERRACE: ("gorgesteam", 1024)}
 #: The island's flags (island1_map.py A_*)
 A_WATER, A_ROAD, A_BRIDGE = 0x10, 0x20, 0x40
 
@@ -91,12 +98,13 @@ SHAPES = {
     FOUNTAIN: (-4.0, 4.0, -2.8, 2.8),
     FOX: (-1.7, 1.7, -1.7, 1.7),
     WISHES: (-4.4, 4.4, -0.8, 0.8),
-    POOL: (-12.0, 12.0, -10.0, 10.0),
+    POOL: (-12.0, 14.0, -10.0, 10.0),
     BATHHOUSE: (-8.0, 8.0, -5.5, 5.5),
     SAWMILL: (-12.5, 12.5, -6.0, 6.0),
     LOGPILE: (-6.8, 6.8, -3.2, 3.2),
     CHOPPING: (-3.4, 3.4, -2.0, 2.0),
     SEMAPHORE: (-3.8, 3.8, -3.8, 3.8),
+    TERRACE: (-9.5, 13.0, -7.5, 9.5),
 }
 #: The pieces left out of the level ground's check (small, on their own feet)
 LOOSE = (FOX, WISHES, CHOPPING)
@@ -154,23 +162,26 @@ PLACES = [
         "id": "hw-onsen", "name": "Sources chaudes des Macaques",
         "at": (12530, 2880), "platform": 74,
         "pieces": [
-            (SITE, POOL, -16, 6, 0, 100),
-            (SITE, POOL, 30, 20, 30, 80),
-            (SITE, BATHHOUSE, 2, -42, 0, 110),
-            (BAMBOO[0], BAMBOO[1], 48, -6, 70, 100),
-            (BAMBOO[0], BAMBOO[1], -50, -14, 110, 100),
-            (TORO[0], TORO[1], -44, 30, 0, 65),
+            # (in terraces: the upper basin on its plinth at the back, spilling into
+            # the pool in front of it, the second pool lower on its right; the
+            # macaques at the pools, the steam over all three)
+            (SITE, TERRACE, -12, -14, 0, 115),
+            (SITE, POOL, -12, 18, 180, 110),
+            (SITE, POOL, 30, 12, 20, 105),
+            (SITE, BATHHOUSE, 22, -42, 0, 110),
+            (BAMBOO[0], BAMBOO[1], 50, -12, 70, 100),
+            (BAMBOO[0], BAMBOO[1], -48, -20, 110, 100),
+            (TORO[0], TORO[1], -46, 26, 0, 65),
             # (off the way in: on it, it hid the bathhouse)
-            (TORO[0], TORO[1], 40, 46, 0, 65),
-            (LANTERN[0], LANTERN[1], 30, -30, 0, 100),
-            ("helmist", 0, -16, 6, 0, 55),
-            ("helmist", 0, 30, 20, 30, 45),
+            (TORO[0], TORO[1], 44, 44, 0, 65),
+            (LANTERN[0], LANTERN[1], 4, -34, 0, 100),
         ],
     },
 ]
-#: The macaques' group at each pool (hub-wildlife.ts MACAQUE_RING: their rim this share
-#: of the pool's scale)
-MACAQUE_SCALE = 0.55
+#: The macaques' group at each pool (hub-wildlife.ts MACAQUE_SCALE, MACAQUE_RING: their
+#: rim's sitting stone this share of the pool's scale; ~6 px high at a pool's 110 %,
+#: before 0.55: ~3.5 px, lost from the kart)
+MACAQUE_SCALE = 0.8
 #: The torii along the shrine's path (from its platform's edge toward the road): one
 #: every TORII_EVERY px from TORII_FROM, TORII_MOST at most, none within TORII_ROAD px
 #: of the road; their scale: their feet (±26 units) TORII_CLEAR px off the path's edge
@@ -280,6 +291,9 @@ def pieces(prop_types, place, turn):
         if variant:
             p.append(int(variant))
         out.append(p)
+        if name == SITE and variant in STEAM and STEAM[variant][0] in prop_types:
+            out.append([prop_types.index(STEAM[variant][0])] + p[1:5] +
+                       [STEAM[variant][1]])
         if name == SITE and variant == POOL and "macaque" in prop_types:
             monkeys.append([prop_types.index("macaque"), p[1], p[2],
                             int(round(scale * MACAQUE_SCALE)), p[4], k % 2])
