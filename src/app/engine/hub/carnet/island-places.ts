@@ -512,10 +512,10 @@ export const ISLAND_PLACES: readonly IslandPlace[] = [
   {
     id: "area-2",
     type: "area",
-    name: "Friches de Mornelune",
-    x: 4880,
-    y: 17_088,
-    biome: "wasteland",
+    name: "Plaine de Tharsis",
+    x: 4816,
+    y: 17_184,
+    biome: "redcanyon",
     rank: 2,
   },
   {
