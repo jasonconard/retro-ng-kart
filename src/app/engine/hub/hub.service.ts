@@ -1229,9 +1229,11 @@ export class HubService {
     scene.add(this.lamps.ray);
     this.mist = new GorgeMist(
       island,
-      weatherLevel === "off" ? 0 : profile.mistSheets
+      weatherLevel === "off" ? 0 : profile.mistSheets,
+      profile.mistRange,
+      profile.mistCoarse
     );
-    scene.add(this.mist.mesh);
+    scene.add(this.mist.group);
     this.props = new HubProps(
       island,
       scene,
