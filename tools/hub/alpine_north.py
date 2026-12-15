@@ -98,13 +98,17 @@ SHAPES = {
 }
 
 #: The places: id, name, the site's point (x, y px), the platform's radius (px), where
-#: its front faces ("down": down the slope, its view; "up": its back to the rock), its
+#: its front faces ("down": down the slope, its view; "up": its back to the rock; a
+#: number: that turn, its front on the gentlest ground round it, where the kart can
+#: back off to see it), its
 #: pieces: (type, variant, x, y px from the point in the place's own frame (its +y its
 #: front), turn from the place's, scale %)
 PLACES = [
     {
         "id": "alpine-ermitage", "name": "Ermitage des Nuées", "at": (17952, 3792),
-        "platform": 78, "face": "down",
+        # (its back to the drop, its front to the gentle shelf north-east of it: down
+        # the slope, the kart saw only the platform's edge over it)
+        "platform": 78, "face": 325,
         "pieces": [
             (SITE, HERMITAGE, 0, -8, 0, 112),
             (SITE, BELFRY, -40, -18, 0, 115),
@@ -130,7 +134,7 @@ PLACES = [
             (SITE, CAIRN, -30, 18, 0, 110),
             (SITE, CAIRN, 32, -22, 0, 95),
             ("log", 0, -28, -10, 90, 80),
-            ("barrel", 0, 24, -6, 0, 90),
+            ("barrel", 0, 28, -2, 0, 90),
         ],
     },
     {
@@ -201,6 +205,9 @@ NATURAL = ("pine", "snowpine", "oak", "birch", "bush", "rock", "boulder", "pebbl
            "grass", "flowers", "fern", "deadwood", "log", "deadtree", "woodland",
            "bones")
 CLEAR_AROUND = 12.0
+#: The island's buildings taken away on a platform's core (mountain_sites.py's stone
+#: refuge stood where the Refuge du Grand Névé's chalet goes: two roofs in each other)
+REPLACED = ("chalet",)
 #: The rocks and trees scattered round a place (from, to px off its platform's edge)
 SCATTER = (10.0, 120.0)
 SCATTER_COUNT = (5, 9)
@@ -258,7 +265,10 @@ def to_map(x, y, turn, scale, u, v):
 
 
 def place_turn(h, cell, place):
-    """The place's turn: its front down the slope round its point (or up it)"""
+    """The place's turn: its front down the slope round its point (or up it, or the
+    place's own)"""
+    if not isinstance(place["face"], str):
+        return int(place["face"]) % 360
     x, y = place["at"]
     hs = ndimage.gaussian_filter(h, 4)
     j, i = int(round(y / cell)), int(round(x / cell))
@@ -497,6 +507,7 @@ def lay(fin, names, props, prop_types, cell, seed):
     levels = [_platform(fin, cell, *place["at"], place["platform"]) for place in PLACES]
     new = pieces(prop_types, turns)
     natural = {prop_types.index(t) for t in NATURAL if t in prop_types}
+    replaced = {prop_types.index(t) for t in REPLACED if t in prop_types}
     spots = []
     site = prop_types.index(SITE)
     for q in new:
@@ -509,6 +520,8 @@ def lay(fin, names, props, prop_types, cell, seed):
     radii = np.asarray([place["platform"] for place in PLACES], float)
 
     def cleared(p):
+        if p[0] in replaced:
+            return bool(np.any(np.hypot(cores[:, 0] - p[1], cores[:, 1] - p[2]) < radii))
         if p[0] not in natural:
             return False
         if np.any(np.hypot(cores[:, 0] - p[1], cores[:, 1] - p[2]) < radii):
