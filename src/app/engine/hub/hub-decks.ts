@@ -23,12 +23,20 @@ import type { IslandDeck } from "./hub-platforms";
  * - `stone`: slabs, parapets, an arch between two piers (its spandrels and soffit)
  *   and the piers' shafts; brass string courses, keystones, lanterns on the
  *   parapets. Nothing drawn where a kart drives: no face across the roadway at its
- *   ends, no haunch through the way under it (`ground`).
+ *   ends, no haunch through the way under it (`ground`);
+ * - `suspended`: a rope bridge. Loose planks across two stringers, each a hair
+ *   askew (the roadway as driven: its droop is the tool's, `sag`), two rope hand
+ *   rails a side, two carrying cables from portal to portal sagging down to the hand
+ *   rails at mid-span, a hanger from the cable to the planks' end at each point; at
+ *   each end a portal (its piers: two posts on the ground, a lintel over the way far
+ *   over the kart) and its cables' backstays down to a stake behind it.
  *
  * One merged geometry a deck (vertex colours, the hub's light: no texture, no shader
  * of its own), so one draw call a deck; a second mesh of the same geometry in the
  * far pass while part of it is beyond the near one's reach (seen from afar, as the
- * landmarks). Nothing moves: built once.
+ * landmarks). Built once; only a suspended deck sways, seen (SWAY: its vertices moved
+ * across its way while it is near, by their share of the way from portal to portal;
+ * the kart's ground stays still).
  */
 
 type Vec3 = [number, number, number];
@@ -114,6 +122,38 @@ const SLAB_LIFT = 1.5;
 const LANTERN_EVERY = 6;
 /** px: a parapet's lantern's post, its glass */
 const LANTERN = { post: 7, glass: 3.6 };
+
+/** A rope bridge (`suspended`): its planks (px), their gaps (a share of a segment) */
+const PLANK = { thick: 1.6, gap: 0.14, perSegment: 4 };
+/** px: its stringers' section, inside its edge by this much */
+const STRINGER = { size: 2.2, inset: 3 };
+/** px: its hand ropes' heights over the planks, their section */
+const ROPES = { heights: [6, 12], size: 1.1 };
+/**
+ * Its carrying cables: their section, their height over the planks at mid-span (px;
+ * at the portals: PORTAL, decks.py's), drawn in along the way from the posts to over
+ * the hand rails; a hanger's section
+ */
+const CABLE = { size: 1.5, low: 16, hanger: 0.7 };
+/** px: a portal's top over the deck, its posts beyond the rims (decks.py PORTAL, PORTAL_OUT) */
+const PORTAL = 34;
+const PORTAL_OUT = 5;
+/** px: a portal's posts' and lintel's section, its backstays' stake behind it */
+const POST = { size: 4, lintel: 3.6, stake: 26 };
+/**
+ * A suspended deck's sway (seen only): px across its way at mid-span at most, its
+ * period (s); its heave (px), at twice its pace
+ */
+export const SWAY = { amplitude: 1, period: 3.2, heave: 0.25 };
+
+const ROPE = {
+  planks: [rgb("#a77a48"), rgb("#8d6337"), rgb("#b88b55"), rgb("#7c5631")],
+  under: rgb("#5d4127"),
+  rope: rgb("#cdb07a"),
+  cable: rgb("#8f7448"),
+  post: rgb("#6a4828"),
+  lintel: rgb("#7a5532"),
+};
 
 /** A deck's triangles: positions (world: x, -y, z) and colours, three a vertex */
 export interface DeckMesh {
@@ -694,11 +734,188 @@ function stone(deck: IslandDeck, b: DeckBuilder) {
   }
 }
 
+/** A small number in [0, 1) from an integer (a plank's own askew) */
+function jitter(n: number): number {
+  const v = Math.sin(n * 127.1 + 311.7) * 43_758.5453;
+  return v - Math.floor(v);
+}
+
+/**
+ * A rope bridge (see the module): its planks, stringers, hand ropes, carrying cables
+ * and hangers between its two portals (its piers, decks.py `_portals`), their
+ * backstays
+ */
+function suspended(deck: IslandDeck, b: DeckBuilder) {
+  const wide = deck.half + deck.rim;
+  const segments = deck.line.length - 1;
+  const length = b.along[segments] || 1;
+  const rails = b.railed();
+  // The planks: loose, a gap between them, each a hair askew and of its own length
+  for (let k = 0; k < segments; k++) {
+    for (let n = 0; n < PLANK.perSegment; n++) {
+      const id = k * PLANK.perSegment + n;
+      const t0 = (n + PLANK.gap / 2) / PLANK.perSegment;
+      const t1 = (n + 1 - PLANK.gap / 2) / PLANK.perSegment;
+      const left = wide - 1 - jitter(id) * 2;
+      const right = -(wide - 1 - jitter(id + 0.5) * 2);
+      // (askew: one end a little higher, the whole a little up or down)
+      const lift = (jitter(id + 0.25) - 0.5) * 0.7;
+      const tilt = (jitter(id + 0.75) - 0.5) * 0.5;
+      const shade = ROPE.planks[Math.floor(jitter(id + 0.4) * 4)];
+      const top = (off: number, t: number): Vec3 =>
+        b.at(k, off, lift + (tilt * off) / wide, t);
+      const low = (off: number, t: number): Vec3 => {
+        const p = top(off, t);
+        return [p[0], p[1], p[2] - PLANK.thick];
+      };
+      b.quad(
+        top(left, t0),
+        top(left, t1),
+        top(right, t1),
+        top(right, t0),
+        shade
+      );
+      b.quad(
+        low(left, t0),
+        low(left, t1),
+        low(right, t1),
+        low(right, t0),
+        ROPE.under
+      );
+      for (const t of [t0, t1]) {
+        b.quad(top(left, t), top(right, t), low(right, t), low(left, t), shade);
+      }
+    }
+    // (the two stringers under them)
+    for (const side of [1, -1]) {
+      const off = side * (deck.half - STRINGER.inset);
+      const dz = -PLANK.thick - STRINGER.size / 2;
+      b.beam(
+        b.at(k, off, dz),
+        b.at(k + 1, off, dz),
+        STRINGER.size,
+        STRINGER.size,
+        ROPE.under
+      );
+    }
+  }
+  /** A cable's place at a point: off its way (px), over the planks */
+  const cable = (k: number, side: number): Vec3 => {
+    const u = (2 * b.along[k]) / length - 1;
+    const off =
+      deck.half + deck.rim / 2 + 1 + (deck.rim / 2 + PORTAL_OUT) * u * u;
+    return b.at(k, side * off, CABLE.low + (PORTAL - CABLE.low) * u * u);
+  };
+  for (const side of [1, -1]) {
+    const bit = side > 0 ? 1 : 2;
+    const rope = side * (deck.half + deck.rim / 2);
+    for (let k = 0; k < segments; k++) {
+      // (the hand ropes, where it is railed)
+      if (rails[k] & bit) {
+        for (const height of ROPES.heights) {
+          b.beam(
+            b.at(k, rope, height),
+            b.at(k + 1, rope, height),
+            ROPES.size,
+            ROPES.size,
+            ROPE.rope
+          );
+        }
+      }
+      b.beam(
+        cable(k, side),
+        cable(k + 1, side),
+        CABLE.size,
+        CABLE.size,
+        ROPE.cable
+      );
+    }
+    // (a hanger at each inner point: from the cable down to the planks' end)
+    for (let k = 1; k < segments; k++) {
+      b.beam(
+        cable(k, side),
+        b.at(k, rope, -PLANK.thick),
+        CABLE.hanger,
+        CABLE.hanger,
+        ROPE.rope
+      );
+    }
+  }
+  // The portals: two posts on the ground, a lintel over the way, a cap on each post;
+  // the cables' backstays down to a stake behind
+  const ends = [0, segments];
+  deck.piers.forEach((pier, n) => {
+    const k = ends[Math.min(n, 1)];
+    const out = n === 0 ? -1 : 1;
+    const way = unit(
+      sub(b.at(Math.min(segments, k + 1), 0, 0), b.at(Math.max(0, k - 1), 0, 0))
+    );
+    const top = pier[2];
+    const feet: Vec3[] = [
+      [pier[3], -pier[4], pier[5] - SUNK],
+      [pier[6], -pier[7], pier[8] - SUNK],
+    ];
+    for (const foot of feet) {
+      b.beam(
+        foot,
+        [foot[0], foot[1], top + 2],
+        POST.size,
+        POST.size,
+        ROPE.post,
+        way
+      );
+      // (the backstay: from the post's top out behind the portal to its stake)
+      const stake: Vec3 = [
+        foot[0] + way[0] * out * POST.stake,
+        foot[1] + way[1] * out * POST.stake,
+        foot[2],
+      ];
+      b.beam(
+        [foot[0], foot[1], top - 1],
+        [stake[0], stake[1], stake[2] + 4],
+        CABLE.size,
+        CABLE.size,
+        ROPE.cable
+      );
+      b.beam(
+        [stake[0], stake[1], stake[2] - 1],
+        [stake[0], stake[1], stake[2] + 6],
+        2.6,
+        2.6,
+        ROPE.post,
+        way
+      );
+    }
+    const [a, c] = feet;
+    const across = unit([c[0] - a[0], c[1] - a[1], 0]);
+    const reach = POST.size;
+    b.beam(
+      [a[0] - across[0] * reach, a[1] - across[1] * reach, top],
+      [c[0] + across[0] * reach, c[1] + across[1] * reach, top],
+      POST.lintel,
+      POST.lintel,
+      ROPE.lintel,
+      cross(across, [0, 0, 1])
+    );
+    // (a second, thinner bar under the lintel)
+    b.beam(
+      [a[0], a[1], top - 7],
+      [c[0], c[1], top - 7],
+      2,
+      2,
+      ROPE.lintel,
+      cross(across, [0, 0, 1])
+    );
+  });
+}
+
 /** A deck's triangles, in its style */
 export function deckMesh(deck: IslandDeck): DeckMesh {
   const builder = new DeckBuilder(deck);
   if (deck.style === "stone") {
     stone(deck, builder);
+  } else if (deck.style === "suspended") {
+    suspended(deck, builder);
   } else {
     trestle(deck, builder, deck.style === "iron" ? IRON : WOOD);
   }
@@ -712,6 +929,46 @@ interface Drawn {
   x: number;
   y: number;
   radius: number;
+  /** A suspended deck's sway (`swayOf`); none: it never moves */
+  sway: Sway | null;
+}
+
+/** A suspended deck's sway: its vertices at rest, how much each sways, which way */
+interface Sway {
+  rest: Float32Array;
+  /** Each vertex's share (0 at the portals and beyond, 1 at mid-span) */
+  share: Float32Array;
+  /** Across its way (world x, y: from its first end to its last, to the left) */
+  nx: number;
+  ny: number;
+  /** Its phase (s): no two decks in step */
+  phase: number;
+}
+
+/**
+ * A suspended deck's sway: each vertex's share of it, from its place along the deck's
+ * chord between its two ends (sin: none at the portals, whole at mid-span)
+ */
+export function swayOf(deck: IslandDeck, position: ArrayLike<number>): Sway {
+  const a = deck.line[0];
+  const b = deck.line.at(-1);
+  const dx = b[0] - a[0];
+  const dy = -(b[1] - a[1]);
+  const length = Math.hypot(dx, dy) || 1;
+  const share = new Float32Array(position.length / 3);
+  for (let v = 0; v < share.length; v++) {
+    const u =
+      ((position[v * 3] - a[0]) * dx + (position[v * 3 + 1] + a[1]) * dy) /
+      (length * length);
+    share[v] = u > 0 && u < 1 ? Math.sin(Math.PI * u) : 0;
+  }
+  return {
+    rest: Float32Array.from(position),
+    share,
+    nx: -dy / length,
+    ny: dx / length,
+    phase: (a[0] * 0.013 + a[1] * 0.007) % SWAY.period,
+  };
 }
 
 /** The island's decks in the scene: a mesh each, and its twin in the far pass */
@@ -762,6 +1019,7 @@ export class HubDecks {
         x: sphere.center.x,
         y: sphere.center.y,
         radius: sphere.radius,
+        sway: deck.style === "suspended" ? swayOf(deck, position) : null,
       });
       triangles += position.length / 9;
     }
@@ -770,14 +1028,39 @@ export class HubDecks {
 
   /**
    * Each frame: a deck is drawn in the near pass while part of it is within
-   * `nearRange` px of the camera (world x, y), in the far one while part is beyond
+   * `nearRange` px of the camera (world x, y), in the far one while part is beyond;
+   * a suspended deck sways while it is in the near one (`time`: s)
    */
-  update(cameraX: number, cameraY: number, nearRange: number) {
+  update(
+    cameraX: number,
+    cameraY: number,
+    nearRange: number,
+    time = performance.now() / 1000
+  ) {
     for (const deck of this.drawn) {
       const distance = Math.hypot(deck.x - cameraX, deck.y - cameraY);
       deck.near.visible = distance - deck.radius < nearRange;
       deck.far.visible = distance + deck.radius > nearRange;
+      if (deck.sway && deck.near.visible) {
+        this.swing(deck.near, deck.sway, time);
+      }
     }
+  }
+
+  /** A suspended deck's vertices moved by its sway at the time `time` (s) */
+  private swing(mesh: Mesh, sway: Sway, time: number) {
+    const angle = ((time + sway.phase) / SWAY.period) * Math.PI * 2;
+    const across = Math.sin(angle) * SWAY.amplitude;
+    const heave = -Math.abs(Math.sin(angle)) * SWAY.heave;
+    const attribute = mesh.geometry.getAttribute("position");
+    const array = attribute.array as Float32Array;
+    const { rest, share, nx, ny } = sway;
+    for (const [v, w] of share.entries()) {
+      array[v * 3] = rest[v * 3] + nx * across * w;
+      array[v * 3 + 1] = rest[v * 3 + 1] + ny * across * w;
+      array[v * 3 + 2] = rest[v * 3 + 2] + heave * w;
+    }
+    attribute.needsUpdate = true;
   }
 
   dispose() {

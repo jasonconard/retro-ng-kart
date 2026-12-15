@@ -1,7 +1,7 @@
 import { Mesh, Scene } from "three";
 import { describe, expect, it } from "vitest";
 import { GRAVITY, MAX_RISE, TAKE_OFF_GAP } from "../models/racer";
-import { HubDecks, deckMesh, lanternPoints } from "./hub-decks";
+import { HubDecks, SWAY, deckMesh, lanternPoints, swayOf } from "./hub-decks";
 import {
   DECK_PIER,
   DECK_SPAN,
@@ -932,5 +932,164 @@ describe("hub decks: a steep narrow plank from a deck's open side down to anothe
     }
     expect(low).toBeCloseTo(5132, 3);
     expect(high).toBeCloseTo(5172, 3);
+  });
+});
+
+describe("hub decks: a rope bridge hung from its cables (suspended)", () => {
+  // (along x from 3000 to 3288 at y 3000, between two plateaus at 200 over a ravine
+  // whose floor is at 150; its droop 6 px at mid-span, decks.py's (4u(1-u))²; its
+  // portals' posts 31 px either side of its axis at its two ends, 34 px high)
+  const n = 18;
+  const droop = (u: number) => 200 - 6 * (4 * u * (1 - u)) ** 2;
+  const BRIDGE: IslandDeck = {
+    id: "rope",
+    style: "suspended",
+    half: 20,
+    rim: 6,
+    line: Array.from({ length: n + 1 }, (_, k) => [
+      3000 + 16 * k,
+      3000,
+      droop(k / n),
+    ]),
+    rails: [[0, n, 3]],
+    piers: [
+      [3000, 3000, 234, 3000, 2969, 200, 3000, 3031, 200],
+      [3288, 3000, 234, 3288, 3031, 200, 3288, 2969, 200],
+    ],
+  };
+  const island = (): Island =>
+    ({
+      ledges: false,
+      grip: 1,
+      info: { platforms: [], decks: [BRIDGE], propTypes: [], roadGround: 1 },
+      heightAt: (x: number) => (x < 3000 || x > 3288 ? 200 : 150),
+      ground: () => 0.7,
+      isWater: () => false,
+      gripAt: () => 0.5,
+      wadeAt: () => 0,
+    }) as unknown as Island;
+
+  it("is driven across both ways at its droop, never a wall nor in the air", () => {
+    const terrain = new TunnelTerrain(island());
+    for (const speed of [1.5, 3, 4.5]) {
+      const path: [number, number][] = [];
+      for (let x = 2950; x <= 3340; x += speed) {
+        path.push([x, 3000 + Math.sin(x / 40) * 8]);
+      }
+      for (const way of [path, [...path].reverse()]) {
+        const { offs, log, h } = drive(terrain, way, 200);
+        expect(offs, `at ${speed} px a tick`).toEqual([]);
+        expect(log.every((at) => at.ground > 0.5)).toBe(true);
+        expect(h).toBe(200);
+        // (its droop driven: 6 px down at mid-span)
+        const mid = log.find((at) => Math.abs(at.x - 3144) < speed);
+        expect(mid.h).toBeCloseTo(194, 0);
+      }
+    }
+  });
+
+  it("keeps the kart on it: its rope rails are walls, its portals' posts too", () => {
+    const set = new PlatformSet([], [BRIDGE]);
+    expect(set.floor(3144, 3000 + 19, 194)?.rim).toBe(false);
+    expect(set.floor(3144, 3000 + 23, 194)?.rim).toBe(true);
+    expect(set.floor(3144, 3000 - 23, 194)?.rim).toBe(true);
+    // (its posts stop a kart on the ground beside its ends, the way between free)
+    for (const [x, y] of [
+      [3000, 2969],
+      [3000, 3031],
+      [3288, 2969],
+      [3288, 3031],
+    ]) {
+      expect(set.pier(x, y, 200), `post at ${x}, ${y}`).toBe(true);
+    }
+    for (let y = 2980; y <= 3020; y++) {
+      expect(set.pier(2995, y, 200)).toBe(false);
+    }
+  });
+
+  it("is drawn: planks on the way, its cables and portals high over the kart", () => {
+    const { position, color } = deckMesh(BRIDGE);
+    expect(position.length).toBe(color.length);
+    expect(position.every((v) => Number.isFinite(v))).toBe(true);
+    let top = -Infinity;
+    let low = Infinity;
+    for (let k = 0; k < position.length; k += 3) {
+      const [x, y, z] = [position[k], -position[k + 1], position[k + 2]];
+      top = Math.max(top, z);
+      if (x <= 3000 || x >= 3288) {
+        low = Math.min(low, z);
+      }
+      // Over its roadway (within its half width): planks a hair off the way as
+      // driven, or the portals' lintels far over the kart; nothing in between
+      if (Math.abs(y - 3000) < 19 && x > 3000 && x < 3288) {
+        const deck = droop((x - 3000) / 288);
+        const ok = Math.abs(z - deck) < 4.5 || z > deck + 24;
+        expect(ok, `at ${x}, ${y}: ${z}`).toBe(true);
+      }
+    }
+    expect(top).toBeGreaterThan(234);
+    expect(top).toBeLessThan(240);
+    // (its posts sunk in the ground at its ends)
+    expect(low).toBeLessThan(200);
+    expect(low).toBeGreaterThan(195);
+    // (its cables come down to 16 px over the planks at mid-span)
+    let cable = Infinity;
+    for (let k = 0; k < position.length; k += 3) {
+      if (
+        Math.abs(position[k] - 3144) < 2 &&
+        Math.abs(-position[k + 1] - 3000) > 22 &&
+        position[k + 2] > 207.5
+      ) {
+        cable = Math.min(cable, position[k + 2]);
+      }
+    }
+    expect(cable).toBeGreaterThan(208);
+    expect(cable).toBeLessThan(212);
+    // Its cost: about 120 triangles a segment (its ropes are beams), its portals
+    // included: one draw call
+    expect(position.length / 9).toBeLessThan(125 * n);
+  });
+
+  it("sways, seen only, while it is near: still at its portals, most at mid-span", () => {
+    const { position } = deckMesh(BRIDGE);
+    const sway = swayOf(BRIDGE, position);
+    let most = 0;
+    for (let v = 0; v < sway.share.length; v++) {
+      const x = position[v * 3];
+      if (x <= 3000 || x >= 3288) {
+        expect(sway.share[v]).toBe(0);
+      }
+      most = Math.max(most, sway.share[v]);
+    }
+    expect(most).toBeGreaterThan(0.99);
+    const scene = new Scene();
+    const decks = new HubDecks(scene, new Scene(), [BRIDGE, OVER], () => 0);
+    const [rope, stone] = scene.children as Mesh[];
+    const restRope = Float32Array.from(
+      rope.geometry.getAttribute("position").array
+    );
+    const restStone = Float32Array.from(
+      stone.geometry.getAttribute("position").array
+    );
+    decks.update(3144, -3000, 4000, SWAY.period / 4 - sway.phase);
+    const moved = rope.geometry.getAttribute("position").array;
+    let shift = 0;
+    for (let k = 0; k < moved.length; k += 3) {
+      shift = Math.max(
+        shift,
+        Math.hypot(moved[k] - restRope[k], moved[k + 1] - restRope[k + 1])
+      );
+      // (across its way only: along y, never along x)
+      expect(Math.abs(moved[k] - restRope[k])).toBeLessThan(1e-3);
+    }
+    expect(shift).toBeGreaterThan(0.5);
+    expect(shift).toBeLessThanOrEqual(SWAY.amplitude + 1e-3);
+    expect(stone.geometry.getAttribute("position").array).toEqual(restStone);
+    // (and its ground still: the kart's floor is the deck's own)
+    expect(new PlatformSet([], [BRIDGE]).floor(3144, 3000, 194).h).toBeCloseTo(
+      194,
+      3
+    );
+    decks.dispose();
   });
 });
