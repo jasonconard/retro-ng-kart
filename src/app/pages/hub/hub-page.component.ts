@@ -275,6 +275,14 @@ export class HubPageComponent implements OnDestroy {
     renderer: RendererChoice;
   } | null = null;
   /** Where the kart waits, in the pause menu */
+  /** Free ride: the place's name, big (its region above), « Île n°1 » off the sites */
+  readonly spot = computed(() => {
+    const hud = this.hub.hud();
+    return {
+      eyebrow: hud.site ? hud.biome : "Île n°1",
+      name: hud.site?.name ?? hud.biome,
+    };
+  });
   readonly place = computed(() => {
     const hud = this.hub.hud();
     const race = this.hub.raceHud();

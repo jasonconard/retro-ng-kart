@@ -932,6 +932,7 @@ $under-bar: calc(#{$top} + var(--bar) + 8px);
   padding: 0;
   border-radius: 0;
   background: none;
+  animation: place-in 0.6s ease-out both;
 
   .eyebrow {
     @include rr-eyebrow;
@@ -943,15 +944,31 @@ $under-bar: calc(#{$top} + var(--bar) + 8px);
   }
 }
 
+@keyframes place-in {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+// (the top right: the status, the FPS, the pause, one height, one radius)
+$top-height: 46px;
+$top-radius: 12px;
+
 .status {
   display: inline-flex;
   align-items: center;
   gap: 12px;
+  height: $top-height;
   margin-left: auto;
-  padding: 8px 16px;
-  border: 1px solid rgba(47, 106, 148, 0.6);
-  border-radius: 999px;
-  background: rgba(8, 18, 29, 0.66);
+  padding: 0 16px;
+  border: 1px solid $rr-line-2;
+  border-radius: $top-radius;
+  background: rgba(8, 18, 29, 0.72);
   font-size: 15px;
   font-weight: 700;
   text-shadow: none;
@@ -966,23 +983,52 @@ $under-bar: calc(#{$top} + var(--bar) + 8px);
     color: $rr-gold;
     font-weight: 900;
   }
+  // (a bar between each)
+  > * + * {
+    padding-left: 12px;
+    border-left: 1px solid $rr-line-2;
+  }
+  .clock,
+  .weather,
+  .explored {
+    font-variant-numeric: tabular-nums;
+  }
 }
 
 .fps {
-  background: rgba(8, 18, 29, 0.66);
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.3em;
+  height: $top-height;
+  padding: 0 14px;
+  border: 1px solid $rr-line-2;
+  border-radius: $top-radius;
+  background: rgba(8, 18, 29, 0.72);
   color: $rr-green;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-shadow: none;
+  white-space: nowrap;
+
+  // (3 digits' room: the chip keeps its width whatever the FPS)
+  .fps-n {
+    display: inline-block;
+    min-width: 3ch;
+    text-align: right;
+  }
 }
 
 .back,
 .view-btn {
   flex: none;
   justify-content: center;
-  min-width: 46px;
-  height: 46px;
-  min-height: 46px;
+  min-width: $top-height;
+  height: $top-height;
+  min-height: $top-height;
   padding: 0 12px;
   border: 1px solid $rr-line-2;
-  border-radius: 12px;
+  border-radius: $top-radius;
   background: rgba(8, 18, 29, 0.72);
   text-shadow: none;
 }
@@ -1033,16 +1079,28 @@ $under-bar: calc(#{$top} + var(--bar) + 8px);
   top: auto;
   bottom: max(28px, var(--safe-bottom));
   gap: 4px 12px;
-  padding: 6px 8px 6px 18px;
+  min-height: 46px;
+  padding: 6px 20px;
   border: 2px solid #8b5cf6;
   background: rgba(8, 18, 29, 0.8);
   box-shadow: 0 0 18px rgba(139, 92, 246, 0.35);
   text-shadow: none;
+  line-height: 1;
 
+  // (the button at the end: as far from the edge as it is from the top)
+  &:has(.go) {
+    padding-right: 6px;
+  }
   .eyebrow {
     @include rr-eyebrow;
+    display: flex;
+    align-items: center;
+    // (no letter-spacing after the last letter: the same room left and right)
+    margin-right: -0.16em;
   }
   b {
+    display: flex;
+    align-items: center;
     font-size: 17px;
     font-weight: 800;
   }
@@ -1167,9 +1225,15 @@ $under-bar: calc(#{$top} + var(--bar) + 8px);
     }
   }
   .status {
+    height: auto;
     margin-left: 12px;
     padding: 5px 12px;
     font-size: 13px;
+  }
+  // (in the touch bar: plain text)
+  .fps {
+    height: auto;
+    border: 0;
   }
   .back,
   .view-btn {

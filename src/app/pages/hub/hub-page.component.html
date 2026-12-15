@@ -25,12 +25,13 @@
       @if (!hub.raceHud()) {
         <!-- Free ride: where the kart is, big; the hour, the weather, the island
           explored (a race: its own HUD, app-hub-race-hud) -->
-        <div class="place">
-          <span class="eyebrow">{{
-            hub.hud().site ? hub.hud().biome : "Île n°1"
-          }}</span>
-          <b>{{ hub.hud().site?.name ?? hub.hud().biome }}</b>
-        </div>
+        <!-- (a new place: its name fades in, @for remakes it) -->
+        @for (spot of [spot()]; track spot.name) {
+          <div class="place">
+            <span class="eyebrow">{{ spot.eyebrow }}</span>
+            <b>{{ spot.name }}</b>
+          </div>
+        }
         <span class="status">
           <span
             class="clock"
@@ -81,7 +82,8 @@
       }
       @if (showFps()) {
         <span class="fps"
-          >{{ hub.hud().fps }} FPS · {{ hub.hud().profile }}</span
+          ><span class="fps-n">{{ hub.hud().fps }}</span> FPS ·
+          {{ hub.hud().profile }}</span
         >
       }
     </div>
