@@ -8,6 +8,7 @@ import { HUB_NODE_MATERIALS } from "./hub-materials.tsl";
  */
 
 export * from "./hub-functions.tsl";
+export * from "./hub-grass.tsl";
 export * from "./hub-ground.tsl";
 export * from "./hub-lit.tsl";
 export * from "./hub-materials.tsl";

@@ -34,6 +34,7 @@ import {
 import { HUB_WIND, WIND_GLSL } from "./hub-wind";
 import { HUB_TRAMPLE, TRAMPLE_GLSL } from "./hub-trample";
 import { hubDecalBare, hubDecalLush, hubDecalsVersion } from "./hub-decals";
+import { hubNodes } from "./hub-node-materials";
 
 /**
  * The island's grass: lots of little clumps of blades on the grassy grounds around the
@@ -577,6 +578,14 @@ export class HubGrass {
         );
     };
     this.material.customProgramCacheKey = () => `hub-grass${slots}`;
+    // (its TSL twin on a node renderer, which ignores onBeforeCompile)
+    hubNodes()?.grass(this.material, {
+      uniforms: this.uniforms,
+      farKeep: FAR_KEEP,
+      inner: INNER,
+      thinBand: THIN_BAND,
+      modelHeight: MODEL_HEIGHT,
+    });
     this.mesh = new Mesh(this.geometry, this.material);
     // (placed in world coordinates by the shader, everywhere around: never culled)
     this.mesh.frustumCulled = false;

@@ -33,6 +33,7 @@ import { HUB_WIND, WIND_GLSL } from "./hub-wind";
 import { HUB_TRAMPLE, TRAMPLE_GLSL } from "./hub-trample";
 import { hubDecalBare, hubDecalsVersion } from "./hub-decals";
 import { GrassIsland, generator, hash2 } from "./hub-grass";
+import { hubNodes } from "./hub-node-materials";
 
 /**
  * The farms' crops in relief: tufts of stalks grown along the rows painted on their
@@ -524,6 +525,19 @@ function tallGeometry(): InstancedBufferGeometry {
 
 // ---- The shader ----
 
+/** A color's components (as written: linear) */
+function rgb(hex: string): [number, number, number] {
+  const c = new Color(hex);
+  return [c.r, c.g, c.b];
+}
+
+/**
+ * The cob's colors for the TSL twin, read when the GLSL below is written (at the
+ * module's load: the same numbers, whatever the color management does later)
+ */
+const COB_HUSK_RGB = rgb(COB_HUSK);
+const COB_KERNEL_RGB = rgb(COB_KERNEL);
+
 /** A color as a GLSL vec3 (as written: linear) */
 function glslColor(hex: string): string {
   const c = new Color(hex);
@@ -795,6 +809,15 @@ export class HubCrops {
     };
     this.material.customProgramCacheKey = () =>
       `hub-crops${slots}-${tall ? "tall" : "low"}`;
+    // (its TSL twin on a node renderer, which ignores onBeforeCompile)
+    hubNodes()?.crops(this.material, {
+      uniforms: this.uniforms,
+      farKeep: FAR_KEEP,
+      inner: INNER,
+      thinBand: THIN_BAND,
+      cobHusk: COB_HUSK_RGB,
+      cobKernel: COB_KERNEL_RGB,
+    });
     this.mesh = new Mesh(this.geometry, this.material);
     this.mesh.frustumCulled = false;
     this.mesh.matrixAutoUpdate = false;

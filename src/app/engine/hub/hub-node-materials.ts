@@ -7,6 +7,8 @@ import {
   ShaderMaterial,
   Texture,
   Vector2,
+  Vector3,
+  Vector4,
 } from "three";
 import type { WebGLRenderer } from "three";
 // (types only: three/webgpu is loaded on demand, out of the initial bundle)
@@ -24,8 +26,8 @@ import type { HubGroundMode } from "./hub-ground";
  * The node renderer on the island is a debug mode for now (`?hubRenderer=nodes`, or
  * `hubDebug.nodes()`): litByHub's light is translated (step 3: hubLit below, its
  * plain users and those with a node extension), the ground's look and the decals too
- * (step 4: `ground`); the materials not yet translated (the water, the grass, the
- * props with their own patch...) are drawn by three's
+ * (step 4: `ground`), the grass and the crops (step 6); the materials not yet
+ * translated (the water, the props with their own patch...) are drawn by three's
  * own conversion, their vertex colors raw, the remaining ShaderMaterials hidden
  * (`hideUntranslated`).
  */
@@ -81,6 +83,43 @@ export interface FarHoleUniforms {
 export interface WadeUniforms {
   line: IUniform<number>;
   time: IUniform<number>;
+}
+
+/** The grass's shader (hub-grass.ts): its uniforms, its numbers */
+export interface GrassShader {
+  uniforms: {
+    uGrassCenter: IUniform<Vector3>;
+    uGrassFoot: IUniform<Vector3[]>;
+    uGrassTip: IUniform<Vector3[]>;
+    uGrassGround: IUniform<Vector3[]>;
+    uGrassSpeck: IUniform<Vector4[]>;
+  };
+  farKeep: number;
+  inner: number;
+  thinBand: number;
+  modelHeight: number;
+}
+
+/** The crops' shader (hub-crops.ts): its uniforms, its numbers */
+export interface CropShader {
+  uniforms: {
+    uCropCenter: IUniform<Vector3>;
+    uCropShape: IUniform<Vector4[]>;
+    uCropFoot: IUniform<Vector3[]>;
+    uCropTop: IUniform<Vector3[]>;
+    uCropEar: IUniform<Vector3[]>;
+    uCropGround: IUniform<Vector3[]>;
+    uCropHeart: IUniform<Vector3[]>;
+    uCropTall: IUniform<Vector4[]>;
+    uCropCob: IUniform<Vector3[]>;
+    uCropSun: IUniform<Vector4>;
+  };
+  farKeep: number;
+  inner: number;
+  thinBand: number;
+  /** The cob's husk and kernels (linear rgb) */
+  cobHusk: readonly [number, number, number];
+  cobKernel: readonly [number, number, number];
 }
 
 /** The marker's column of light: its basic material's look */
@@ -190,6 +229,13 @@ export interface HubNodeMaterials {
   padLit(time: IUniform<number>): HubLitExtra;
   /** hub-fauna-track.ts: the creatures' hash of a foot into one pixel */
   faunaSeed(foot: IUniform<Vector2>): Material;
+  /**
+   * hub-grass.ts: the grass's clumps placed, bent (the wind, the kart) and lit in
+   * the vertex stage, set on its own basic material (its node slots)
+   */
+  grass(material: MeshBasicMaterial, shader: GrassShader): void;
+  /** hub-crops.ts: the crops' tufts (low or tall: maize, sunflowers), as the grass */
+  crops(material: MeshBasicMaterial, shader: CropShader): void;
   /**
    * hub-ground.ts withHubGround: litByHub's extension for a ground material, the
    * ground's look (its noise, its joins, its rock, its sands...), then the circuits'

@@ -19,7 +19,7 @@ import { HUB_TIME, HUB_WIND } from "./hub-wind";
  * The island on a node renderer (its TSL twins, hub-node-materials.ts): `?hubRenderer=
  * nodes` (or `nodes-webgpu`), or `hubDebug.nodes()` (kept for the tab's session, the
  * page reloaded; `hubDebug.nodes(false)`: back to WebGL).
- * The names: village, mine-night, maize, beach, snow, tharsis.
+ * The names: village, mine-night, maize, sunflowers, beach, snow, tharsis.
  */
 
 export interface HubDebugView {
@@ -66,6 +66,16 @@ export const HUB_DEBUG_VIEWS: readonly HubDebugView[] = [
     lookX: 9000,
     lookY: 12_000,
     hour: 16,
+    weather: "sunny",
+  },
+  {
+    name: "sunflowers",
+    label: "Champ de tournesols, à midi (têtes tournées vers le soleil)",
+    x: 10_050,
+    y: 11_350,
+    lookX: 10_050,
+    lookY: 11_200,
+    hour: 13,
     weather: "sunny",
   },
   {

@@ -64,6 +64,7 @@ import type {
   WadeUniforms,
 } from "../hub-node-materials";
 import { hubWindHash } from "./hub-functions.tsl";
+import { cropsMaterial, grassMaterial } from "./hub-grass.tsl";
 import { farWaterLit, grainLit, groundLit } from "./hub-ground.tsl";
 import { chainHubLit, hubLitMaterial } from "./hub-lit.tsl";
 
@@ -469,6 +470,8 @@ export const HUB_NODE_MATERIALS: HubNodeMaterials = {
   farHole: farHoleLit,
   padLit,
   faunaSeed: faunaSeedMaterial,
+  grass: grassMaterial,
+  crops: cropsMaterial,
   ground: groundLit,
   farWater: farWaterLit,
   grain: grainLit,
