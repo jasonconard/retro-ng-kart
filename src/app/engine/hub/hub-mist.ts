@@ -1,15 +1,18 @@
 import {
+  Box3,
   BufferGeometry,
   Color,
   DataTexture,
   DoubleSide,
   Float32BufferAttribute,
+  Group,
   LinearFilter,
   MathUtils,
   Mesh,
   RedFormat,
   RepeatWrapping,
   ShaderMaterial,
+  Sphere,
   Uint32BufferAttribute,
   UnsignedByteType,
   Vector2,
@@ -21,11 +24,12 @@ import { ATTR_BIOME, ATTR_PORTAL, ATTR_TUNNEL } from "./island";
 /**
  * Gorge rouage's morning mist: low sheets filling the canyon's floor at dawn, rising
  * and thinning through the morning, gone by ten (a faint return at dusk). A few wide
- * horizontal sheets (one mesh, one draw), each a grid over the gorge's box that
+ * horizontal sheets (cut in pieces, a draw each in view), each a grid over the gorge's box that
  * follows the canyon's floor (the lowest ground round each point, smoothed) at its own
  * height in the mist; its alpha fades to nothing before the rock it would cut (the
  * highest ground round each point), at the gorge's biome's edges, over the plateaus,
- * near the camera (the kart and the road stay clear) and in the scene's fog. Its edges
+ * near the camera (the kart and the road stay clear), in the scene's fog and toward the
+ * profile's range (the far pieces coarser, those beyond it not drawn). Its edges
  * torn by a small noise texture drifting down the canyon. Built from the island's
  * points the first time it is wanted (no data exported), hidden the rest of the day.
  */
@@ -35,6 +39,11 @@ export const GORGE_MIST = {
   /** The grid's box (map px: the biome's points and a margin), its step (px) */
   box: [17_152, 16_128, 22_272, 19_200] as const,
   step: 32,
+  /**
+   * Cut in square pieces this wide (px, an even count of steps), each with its own
+   * bounds: the camera draws those in view and within the profile's range only
+   */
+  piece: 1024,
   /** Built and drawn when the camera is this close to the box (px) */
   reach: 1500,
   /** The floor: the lowest ground within this reach (px), then smoothed this much */
@@ -254,43 +263,74 @@ export function gorgeMistField(source: MistSource): MistField {
   return { cols, rows, floor, rock: peak, zone };
 }
 
+/** A piece of the sheets: its cells (grid steps, from included, to excluded), its stride */
+export interface MistCells {
+  from: readonly [number, number];
+  to: readonly [number, number];
+  stride: number;
+}
+
 /**
  * The sheets' geometry: `layers` grids (bottom first), only the cells where the mist
  * can be (in its zone, the rock under its highest top). Map px to the scene: x, -y.
+ * The whole box by default, else a piece of it (its cells `stride` steps a side: 2, a
+ * quarter of the triangles); null when the piece has no mist. Its bounds take in the
+ * sheets' heights (the vertex shader lifts them off the floor), so that the camera
+ * leaves it out when out of view.
  */
 export function gorgeMistGeometry(
   field: MistField,
   layers: number,
   /** The mist's highest top over the floor (px) */
-  highest = 240
-): BufferGeometry {
+  highest = 240,
+  piece: MistCells = {
+    from: [0, 0],
+    to: [field.cols - 1, field.rows - 1],
+    stride: 1,
+  }
+): BufferGeometry | null {
   const { cols, rows, floor, rock, zone } = field;
   const { box, step } = GORGE_MIST;
   const open = (k: number) =>
     zone[k] > 0.01 && rock[k] < floor[k] + highest - GORGE_MIST.rockSoft[0];
-  const used = new Int32Array(cols * rows).fill(-1);
-  const cells: number[] = [];
-  for (let b = 0; b + 1 < rows; b++) {
-    for (let a = 0; a + 1 < cols; a++) {
-      const k = b * cols + a;
-      if (open(k) || open(k + 1) || open(k + cols) || open(k + cols + 1)) {
-        cells.push(k);
-        for (const c of [k, k + 1, k + cols, k + cols + 1]) {
-          used[c] = 0;
+  const s = piece.stride;
+  const used = new Map<number, number>();
+  const cells: number[][] = [];
+  for (let b = piece.from[1]; b < piece.to[1]; b += s) {
+    for (let a = piece.from[0]; a < piece.to[0]; a += s) {
+      // (a cell of `s` steps, cut at the box's edge: its corners, any point open in it)
+      const a1 = Math.min(a + s, cols - 1);
+      const b1 = Math.min(b + s, rows - 1);
+      let wanted = false;
+      for (let bb = b; bb <= b1 && !wanted; bb++) {
+        for (let aa = a; aa <= a1 && !wanted; aa++) {
+          wanted = open(bb * cols + aa);
+        }
+      }
+      if (wanted) {
+        const corners = [
+          b * cols + a,
+          b * cols + a1,
+          b1 * cols + a,
+          b1 * cols + a1,
+        ];
+        cells.push(corners);
+        for (const c of corners) {
+          used.set(c, 0);
         }
       }
     }
   }
-  const points: number[] = [];
-  for (let k = 0; k < used.length; k++) {
-    if (used[k] === 0) {
-      used[k] = points.length;
-      points.push(k);
-    }
+  if (cells.length === 0) {
+    return null;
   }
+  const points = [...used.keys()].sort((p, q) => p - q);
+  points.forEach((k, p) => used.set(k, p));
   const count = points.length;
   const positions = new Float32Array(count * layers * 3);
   const info = new Float32Array(count * layers * 4);
+  let low = Infinity;
+  let high = -Infinity;
   for (let layer = 0; layer < layers; layer++) {
     const t = (layer + 0.5) / layers;
     for (let p = 0; p < count; p++) {
@@ -303,17 +343,19 @@ export function gorgeMistGeometry(
       info[v * 4 + 1] = rock[k];
       info[v * 4 + 2] = zone[k];
       info[v * 4 + 3] = t;
+      low = Math.min(low, floor[k]);
+      high = Math.max(high, floor[k]);
     }
   }
   const index = new Uint32Array(cells.length * layers * 6);
   let n = 0;
   for (let layer = 0; layer < layers; layer++) {
     const base = layer * count;
-    for (const k of cells) {
-      const p00 = base + used[k];
-      const p10 = base + used[k + 1];
-      const p01 = base + used[k + cols];
-      const p11 = base + used[k + cols + 1];
+    for (const [k00, k10, k01, k11] of cells) {
+      const p00 = base + used.get(k00)!;
+      const p10 = base + used.get(k10)!;
+      const p01 = base + used.get(k01)!;
+      const p11 = base + used.get(k11)!;
       index.set([p00, p01, p11, p00, p11, p10], n);
       n += 6;
     }
@@ -322,7 +364,71 @@ export function gorgeMistGeometry(
   geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
   geometry.setAttribute("mistInfo", new Float32BufferAttribute(info, 4));
   geometry.setIndex(new Uint32BufferAttribute(index, 1));
+  // (the sheets from the floor to their highest top, give or take their swell)
+  geometry.computeBoundingBox();
+  const bounds = geometry.boundingBox!;
+  bounds.min.z = low - 8;
+  bounds.max.z = high + highest + 8;
+  geometry.boundingSphere = bounds.getBoundingSphere(new Sphere());
   return geometry;
+}
+
+/** A piece of the mist: its sheets, finer and coarser (far from the camera), its box */
+export interface MistPiece {
+  fine: BufferGeometry;
+  coarse: BufferGeometry;
+  /** Its bounds in the scene (the fine sheets') */
+  bounds: Box3;
+}
+
+/** The mist cut in square pieces (GORGE_MIST.piece a side), only those with mist */
+export function gorgeMistPieces(
+  field: MistField,
+  layers: number,
+  highest = 240
+): MistPiece[] {
+  const side = Math.round(GORGE_MIST.piece / GORGE_MIST.step);
+  const pieces: MistPiece[] = [];
+  for (let b = 0; b < field.rows - 1; b += side) {
+    for (let a = 0; a < field.cols - 1; a += side) {
+      const from = [a, b] as const;
+      const to = [
+        Math.min(a + side, field.cols - 1),
+        Math.min(b + side, field.rows - 1),
+      ] as const;
+      const fine = gorgeMistGeometry(field, layers, highest, {
+        from,
+        to,
+        stride: 1,
+      });
+      const coarse = gorgeMistGeometry(field, layers, highest, {
+        from,
+        to,
+        stride: 2,
+      });
+      if (fine && coarse) {
+        pieces.push({ fine, coarse, bounds: fine.boundingBox!.clone() });
+      }
+    }
+  }
+  return pieces;
+}
+
+/**
+ * How a piece is drawn from the camera (scene px): not at all beyond the range,
+ * coarser beyond the second distance, else finely
+ */
+export function mistPieceLevel(
+  bounds: Box3,
+  camera: Vector3,
+  range: number,
+  coarse: number
+): "none" | "coarse" | "fine" {
+  const d = bounds.distanceToPoint(camera);
+  if (d >= range) {
+    return "none";
+  }
+  return d >= coarse ? "coarse" : "fine";
 }
 
 /** A small tiling value noise (two octaves), one byte a texel */
@@ -375,7 +481,9 @@ export function mistNoiseTexture(side: number = GORGE_MIST.noise): DataTexture {
 }
 
 export function gorgeMistMaterial(
-  layers: number = GORGE_MIST.sheets
+  layers: number = GORGE_MIST.sheets,
+  /** Gone at this distance from the camera (px), faded over its last 30 % */
+  range = 30_000
 ): ShaderMaterial {
   const glsl = (v: number) => v.toFixed(5);
   const sheet =
@@ -391,6 +499,8 @@ export function gorgeMistMaterial(
       uCamera: { value: new Vector3() },
       /** The scene's fog's near and far (px): the mist fades into it */
       uFog: { value: new Vector2(1500, 30_000) },
+      /** The profile's range: the mist fading out from x to y (px) */
+      uRange: { value: new Vector2(range * 0.7, range) },
       uHorizon: { value: new Color() },
       uAmbient: { value: new Color() },
       uSunColor: { value: new Color() },
@@ -404,6 +514,7 @@ export function gorgeMistMaterial(
       uniform float uHubTime;
       uniform vec3 uCamera;
       uniform vec2 uFog;
+      uniform vec2 uRange;
       uniform vec3 uHorizon;
       uniform vec3 uAmbient;
       uniform vec3 uSunColor;
@@ -425,6 +536,7 @@ export function gorgeMistMaterial(
         alpha *= smoothstep(${glsl(GORGE_MIST.near[0])},
           ${glsl(GORGE_MIST.near[1])}, d);
         alpha *= 1.0 - smoothstep(uFog.x, max(uFog.x + 1.0, uFog.y * 0.6), d);
+        alpha *= 1.0 - smoothstep(uRange.x, uRange.y, d);
         vAlpha = alpha * uAmount * ${glsl(sheet)};
         // (the sky's light: its horizon, the ambient, the sun brighter toward it)
         vec3 view = normalize(w - uCamera);
@@ -482,21 +594,25 @@ export interface MistSky {
 }
 
 export class GorgeMist {
-  readonly mesh: Mesh<BufferGeometry, ShaderMaterial>;
+  /** Its pieces (each a fine and a coarse mesh), added once built */
+  readonly group = new Group();
   readonly state: MistState = { amount: 0, lift: 0, thick: 0 };
+  private readonly material: ShaderMaterial;
+  private pieces: { bounds: Box3; fine: Mesh; coarse: Mesh }[] = [];
   private building = false;
   private built = false;
+  private disposed = false;
 
   constructor(
     private readonly island: MistIsland,
     /** The sheets (the profile's; 0: no mist) */
-    private readonly layers: number
+    private readonly layers: number,
+    /** Drawn within this distance (px), coarser beyond the second (the profile's) */
+    private readonly range = 30_000,
+    private readonly coarse = 30_000
   ) {
-    this.mesh = new Mesh(new BufferGeometry(), gorgeMistMaterial(layers));
-    this.mesh.visible = false;
-    this.mesh.frustumCulled = false;
-    // (after the opaque world and the water, before the light effects)
-    this.mesh.renderOrder = 4;
+    this.material = gorgeMistMaterial(layers, range);
+    this.group.visible = false;
   }
 
   /** Is the camera near the gorge's box (map px) */
@@ -531,11 +647,22 @@ export class GorgeMist {
     if (wanted && !this.built) {
       this.build();
     }
-    this.mesh.visible = wanted && this.built;
-    if (!this.mesh.visible) {
+    this.group.visible = wanted && this.built;
+    if (!this.group.visible) {
       return;
     }
-    const u = this.mesh.material.uniforms;
+    // (each piece: out of range not drawn, far coarser; out of view, three leaves it)
+    for (const piece of this.pieces) {
+      const level = mistPieceLevel(
+        piece.bounds,
+        camera,
+        this.range,
+        this.coarse
+      );
+      piece.fine.visible = level === "fine";
+      piece.coarse.visible = level === "coarse";
+    }
+    const u = this.material.uniforms;
     u["uAmount"].value = state.amount;
     u["uLift"].value = state.lift;
     u["uThick"].value = state.thick;
@@ -571,7 +698,7 @@ export class GorgeMist {
       }
     }
     void Promise.all(jobs).then(() => {
-      if (this.built) {
+      if (this.built || this.disposed) {
         return;
       }
       const biome = island.info.biomes.findIndex(
@@ -583,16 +710,34 @@ export class GorgeMist {
         height: (i, j) => island.pointHeight(i, j),
         attr: (i, j) => island.pointAttr(i, j),
       });
-      this.mesh.geometry.dispose();
-      this.mesh.geometry = gorgeMistGeometry(field, this.layers);
+      for (const piece of gorgeMistPieces(field, this.layers)) {
+        const fine = this.pieceMesh(piece.fine);
+        const coarse = this.pieceMesh(piece.coarse);
+        this.pieces.push({ bounds: piece.bounds, fine, coarse });
+        this.group.add(fine, coarse);
+      }
       this.built = true;
     });
   }
 
+  private pieceMesh(geometry: BufferGeometry): Mesh {
+    const mesh = new Mesh(geometry, this.material);
+    mesh.visible = false;
+    // (after the opaque world and the water, before the light effects)
+    mesh.renderOrder = 4;
+    mesh.matrixAutoUpdate = false;
+    return mesh;
+  }
+
   dispose() {
-    this.mesh.removeFromParent();
-    this.mesh.geometry.dispose();
-    (this.mesh.material.uniforms["uNoise"].value as DataTexture).dispose();
-    this.mesh.material.dispose();
+    this.disposed = true;
+    this.group.removeFromParent();
+    for (const piece of this.pieces) {
+      piece.fine.geometry.dispose();
+      piece.coarse.geometry.dispose();
+    }
+    this.pieces = [];
+    (this.material.uniforms["uNoise"].value as DataTexture).dispose();
+    this.material.dispose();
   }
 }

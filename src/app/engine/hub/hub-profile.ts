@@ -79,10 +79,17 @@ export interface HubProfile {
    */
   materialGrain: boolean;
   /**
-   * Gorge rouage's morning mist (hub-mist.ts): its sheets (one draw, each sheet as much
-   * blending more over the canyon; 0: none)
+   * Gorge rouage's morning mist (hub-mist.ts): its sheets (a draw per piece in view,
+   * each sheet as much blending more over the canyon; 0: none)
    */
   mistSheets: number;
+  /**
+   * The mist drawn within this distance of the camera (px: faded out over its last
+   * 30 %, its pieces beyond it not drawn), at half its grid's density beyond the
+   * second one (from its pieces of 1024 px a side: hub-mist.ts)
+   */
+  mistRange: number;
+  mistCoarse: number;
 }
 
 export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
@@ -113,6 +120,8 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     localLights: 3,
     materialGrain: true,
     mistSheets: 3,
+    mistRange: 2600,
+    mistCoarse: 700,
   },
   tablet: {
     id: "tablet",
@@ -141,6 +150,8 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     localLights: 4,
     materialGrain: true,
     mistSheets: 4,
+    mistRange: 3400,
+    mistCoarse: 1000,
   },
   desktop: {
     id: "desktop",
@@ -169,6 +180,8 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     localLights: 6,
     materialGrain: true,
     mistSheets: 5,
+    mistRange: 4600,
+    mistCoarse: 1500,
   },
   ultra: {
     id: "ultra",
@@ -197,6 +210,8 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     localLights: 6,
     materialGrain: true,
     mistSheets: 6,
+    mistRange: 6000,
+    mistCoarse: 2000,
   },
 };
 

@@ -5,7 +5,10 @@ import {
   gorgeMistField,
   gorgeMistGeometry,
   gorgeMistMaterial,
+  gorgeMistPieces,
+  mistPieceLevel,
 } from "./hub-mist";
+import { Vector3 } from "three";
 import { HUB_PROFILES } from "./hub-profile";
 
 const CALM: MistWeather = {
@@ -95,7 +98,7 @@ describe("Gorge rouage's morning mist", () => {
     // (the tunnel: less)
     expect(field.zone[at(middle, 17_000)]).toBeLessThan(field.zone[centre]);
 
-    const geometry = gorgeMistGeometry(field, 3);
+    const geometry = gorgeMistGeometry(field, 3)!;
     const info = geometry.getAttribute("mistInfo");
     const count = info.count / 3;
     expect(count).toBeGreaterThan(0);
@@ -115,5 +118,75 @@ describe("Gorge rouage's morning mist", () => {
     const alpha = (layers: number) =>
       gorgeMistMaterial(layers).vertexShader.match(/uAmount \* ([\d.]+)/)![1];
     expect(Number(alpha(3))).toBeGreaterThan(Number(alpha(5)));
+  });
+
+  it("is cut in pieces in view and in range, coarser far: a phone draws a fraction of it", () => {
+    const [x0, y0, x1, y1] = GORGE_MIST.box;
+    const cell = 16;
+    // (a canyon 600 px wide winding along the whole box, plateaus either side)
+    const middle = (x0 + x1) / 2;
+    const axis = (y: number) => middle + 900 * Math.sin((y - y0) / 700);
+    const source = {
+      cell,
+      biome: 3,
+      height: (i: number, j: number) =>
+        Math.abs(i * cell - axis(j * cell)) < 300 ? 40 : 270,
+      attr: () => 3,
+    };
+    const field = gorgeMistField(source);
+    const tris = (g: { index: { count: number } | null }) => g.index!.count / 3;
+    for (const layers of [3, 6]) {
+      const whole = gorgeMistGeometry(field, layers)!;
+      const pieces = gorgeMistPieces(field, layers);
+      expect(pieces.length).toBeGreaterThan(4);
+      // (the pieces: the whole sheets, each within its square, the coarse a quarter)
+      const fine = pieces.reduce((n, p) => n + tris(p.fine), 0);
+      const coarse = pieces.reduce((n, p) => n + tris(p.coarse), 0);
+      expect(fine).toBe(tris(whole));
+      expect(coarse).toBeLessThan(fine * 0.35);
+      for (const piece of pieces) {
+        const size = piece.bounds.getSize(new Vector3());
+        expect(size.x).toBeLessThanOrEqual(GORGE_MIST.piece);
+        expect(size.y).toBeLessThanOrEqual(GORGE_MIST.piece);
+        // (its bounds over the sheets' heights: the camera sees what it draws)
+        expect(size.z).toBeGreaterThan(240);
+        expect(piece.fine.boundingSphere!.radius).toBeLessThan(
+          GORGE_MIST.piece
+        );
+      }
+    }
+    // The budget: drawn from the canyon's middle (in the scene: x, -y) and from the box's
+    // corner, each profile's triangles in range (before the view's culling)
+    const budget = (id: keyof typeof HUB_PROFILES, x: number, y: number) => {
+      const profile = HUB_PROFILES[id];
+      const camera = new Vector3(x, -y, 120);
+      let n = 0;
+      for (const piece of gorgeMistPieces(field, profile.mistSheets)) {
+        const level = mistPieceLevel(
+          piece.bounds,
+          camera,
+          profile.mistRange,
+          profile.mistCoarse
+        );
+        n += level === "none" ? 0 : tris(piece[level]);
+      }
+      return { n, all: tris(gorgeMistGeometry(field, profile.mistSheets)!) };
+    };
+    const centre = budget("phone", axis(18_000), 18_000);
+    expect(centre.n).toBeGreaterThan(0);
+    expect(centre.n).toBeLessThan(centre.all * 0.7);
+    expect(budget("phone", x0 - 1100, y1).n).toBeLessThan(centre.all * 0.15);
+    expect(budget("desktop", axis(18_000), 18_000).n).toBeGreaterThan(centre.n);
+    for (const id of ["phone", "tablet", "desktop", "ultra"] as const) {
+      const profile = HUB_PROFILES[id];
+      expect(profile.mistCoarse).toBeLessThan(profile.mistRange);
+      // (the canyon's width and more finely round the kart)
+      expect(profile.mistCoarse).toBeGreaterThanOrEqual(600);
+    }
+    expect(HUB_PROFILES.phone.mistRange).toBeLessThan(
+      HUB_PROFILES.desktop.mistRange
+    );
+    // (the mist fading to nothing at the profile's range: no piece cut short)
+    expect(gorgeMistMaterial(3, 2600).uniforms["uRange"].value.y).toBe(2600);
   });
 });
