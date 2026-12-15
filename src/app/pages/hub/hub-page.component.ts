@@ -26,9 +26,10 @@ import { MenuStateService } from "../../menu/menu-state.service";
 import { ARENAS, CIRCUITS } from "../../menu/catalog";
 import { HubMinimapComponent } from "./hub-minimap.component";
 import { HubMapComponent } from "./hub-map/hub-map.component";
-import { FOCUS_ZOOM, HubMapService } from "./hub-map/hub-map.service";
+import { HubMapService } from "./hub-map/hub-map.service";
 import { AppVisibilityService } from "../../shared/services/app-visibility.service";
-import { HubPauseMenuComponent } from "./hub-pause-menu/hub-pause-menu.component";
+import { HubPauseComponent, PauseTabId } from "./hub-pause/hub-pause.component";
+import { RacePauseComponent } from "./race-pause/race-pause.component";
 import { MenuSfxService } from "../../shared/services/menu-sfx.service";
 import { Driver } from "../../engine/models/driver";
 import { POWERS } from "../../engine/models/power";
@@ -41,16 +42,13 @@ import { SpeedometerComponent } from "../../shared/speedometer/speedometer.compo
 
 import { GamepadService, PAD } from "../../engine/services/gamepad.service";
 import { PadButtonComponent } from "../../shared/pad-key/pad-key.component";
-import { HubCarnetComponent } from "./hub-carnet/hub-carnet.component";
 import { CarnetPointerComponent } from "./hub-carnet/carnet-pointer.component";
 import { CarnetToastComponent } from "./hub-carnet/carnet-toast.component";
-import { CarnetMapTarget } from "./hub-carnet/carnet-page.component";
 import { CarnetService } from "../../engine/hub/carnet/carnet.service";
 import { HubArenaChoiceComponent } from "./hub-arena-choice/hub-arena-choice.component";
 import { HubRaceHudComponent } from "./hub-race-hud/hub-race-hud.component";
 import { RaceResultComponent } from "../race/race-result/race-result.component";
 import { TimePipe } from "../../shared/pipes/time.pipe";
-import { HubMultiComponent } from "./hub-multi/hub-multi.component";
 import { MultiService } from "../../engine/multi/multi.service";
 import { LONG_PAUSE } from "../../engine/multi/multi-config";
 import { HubEmotesComponent } from "./hub-emotes/hub-emotes.component";
@@ -96,10 +94,10 @@ export const TOUCH_ROW = { base: 64 + 12 + 84, item: 64 + 12, emote: 48 + 12 };
     StickComponent,
     HubMinimapComponent,
     HubMapComponent,
-    HubPauseMenuComponent,
+    HubPauseComponent,
+    RacePauseComponent,
     SpeedometerComponent,
     PadButtonComponent,
-    HubCarnetComponent,
     CarnetPointerComponent,
     CarnetToastComponent,
     HubArenaChoiceComponent,
@@ -108,7 +106,6 @@ export const TOUCH_ROW = { base: 64 + 12 + 84, item: 64 + 12, emote: 48 + 12 };
     TimePipe,
     PowerSlotComponent,
     RaceFxComponent,
-    HubMultiComponent,
     HubEmotesComponent,
     HubHostLostComponent,
     HubRaceCallComponent,
@@ -195,18 +192,15 @@ export class HubPageComponent implements OnDestroy {
   readonly windBars = [1, 2, 3, 4, 5];
   /** The pause menu open: the game frozen under it */
   readonly pauseOpen = signal(false);
-  private readonly pauseMenu = viewChild(HubPauseMenuComponent);
-  /** The notebook open (from the pause; the game still paused) */
-  readonly carnetOpen = signal(false);
-  private readonly carnetView = viewChild(HubCarnetComponent);
+  private readonly pauseView = viewChild(HubPauseComponent);
+  private readonly racePauseView = viewChild(RacePauseComponent);
+  /** The pause's tab (Carte, Défis, Carnet, Garage, En ligne, Options) */
+  readonly pauseTab = signal<PauseTabId>("map");
   /** An arena's entrance: its game chosen over the frozen island (the arena) */
   readonly arenaChoice = signal<IslandSite | null>(null);
   private readonly arenaView = viewChild(HubArenaChoiceComponent);
-  /** « Jouer à plusieurs » open (from the pause; the game still paused) */
-  readonly multiOpen = signal(false);
-  /** A code to join at once (a link opened), given to its screen */
+  /** A code to join at once (a link opened), given to the En ligne tab */
   readonly multiCode = signal<string | null>(null);
-  private readonly multiView = viewChild(HubMultiComponent);
   /** The emotes' wheel: an online party on the island (not in a race on it) */
   private readonly emotesView = viewChild(HubEmotesComponent);
   readonly canEmote = computed(
@@ -263,8 +257,6 @@ export class HubPageComponent implements OnDestroy {
 
   /** A long pause: shown away to the others of an online party */
   private presenceTimer = 0;
-  /** The pause menu's line focused when it shows again (back from the notebook) */
-  readonly pauseFrom = signal<"carnet" | "multi" | null>(null);
   /** What the pause may change, as it was when it opened */
   private beforePause: {
     driver: Driver;
@@ -324,12 +316,10 @@ export class HubPageComponent implements OnDestroy {
       return;
     }
     if (this.pauseOpen()) {
-      if (this.carnetOpen()) {
-        this.carnetView()?.onKey(event);
-      } else if (this.multiOpen()) {
-        this.multiView()?.onKey(event);
+      if (this.hub.raceHud()) {
+        this.racePauseView()?.onKey(event);
       } else {
-        this.pauseMenu()?.onKey(event);
+        this.pauseView()?.onKey(event);
       }
       return;
     }
@@ -439,9 +429,8 @@ export class HubPageComponent implements OnDestroy {
           if (this.multi.active()) {
             return;
           }
-          this.openPause(false);
+          this.openPause(false, "online");
           this.multiCode.set(code);
-          this.multiOpen.set(true);
         });
       }
     });
@@ -882,25 +871,9 @@ export class HubPageComponent implements OnDestroy {
 
   // ---- Online (from the pause) ----
 
-  /** « Jouer à plusieurs »: its screen over the pause */
-  openMulti() {
-    this.multiCode.set(null);
-    this.multiOpen.set(true);
-  }
-
-  /** Back from it: the pause menu, its line focused */
-  closeMulti() {
-    this.multiOpen.set(false);
-    this.multiCode.set(null);
-    this.pauseFrom.set("multi");
-  }
-
-  /** The party's chip in the HUD: its screen */
+  /** The party's chip in the HUD: the pause's En ligne tab */
   showParty() {
-    this.openPause();
-    if (this.pauseOpen()) {
-      this.openMulti();
-    }
+    this.openPause(true, "online");
   }
 
   /**
@@ -922,39 +895,9 @@ export class HubPageComponent implements OnDestroy {
     }
   }
 
-  // ---- The notebook (from the pause) ----
-
-  openCarnet() {
-    this.carnetOpen.set(true);
-  }
-
-  /** Back from the notebook: the pause menu, its line focused */
-  closeCarnet() {
-    this.carnetOpen.set(false);
-    this.pauseFrom.set("carnet");
-  }
-
-  /** « Voir sur la carte »: the notebook closed, the map shows the place */
-  showOnMap(target: CarnetMapTarget) {
-    this.carnetOpen.set(false);
-    this.maps.openMapAt(target.x, target.y, FOCUS_ZOOM, target.name);
-  }
-
-  /** The map closed over the pause: back to the notebook's page */
-  closeCarnetMap() {
-    this.maps.close();
-    this.carnetOpen.set(true);
-  }
-
   /** The map closed: the kart taken somewhere (the pause over), or nothing */
-  mapClosed(travelled: boolean) {
-    if (!this.pauseOpen()) {
-      this.toggleMap(false);
-    } else if (travelled) {
-      this.resume();
-    } else {
-      this.closeCarnetMap();
-    }
+  mapClosed() {
+    this.toggleMap(false);
   }
 
   /** Escape: the map closed, else the pause menu */
@@ -990,7 +933,7 @@ export class HubPageComponent implements OnDestroy {
   }
 
   /** The pause menu over the game: the kart, the clock, the physics and the engine stop */
-  openPause(sound = true) {
+  openPause(sound = true, tab: PauseTabId = "map") {
     if (
       this.pauseOpen() ||
       this.launching ||
@@ -1013,6 +956,7 @@ export class HubPageComponent implements OnDestroy {
       renderer: this.settings().renderer,
     };
     this.hub.setPaused(true, true);
+    this.pauseTab.set(tab);
     this.pauseOpen.set(true);
     if (sound) {
       this.sfx.play("confirm");
@@ -1028,11 +972,8 @@ export class HubPageComponent implements OnDestroy {
       return;
     }
     this.pauseOpen.set(false);
-    this.carnetOpen.set(false);
-    this.multiOpen.set(false);
     this.multiCode.set(null);
     this.maps.close();
-    this.pauseFrom.set(null);
     const before = this.beforePause;
     this.beforePause = null;
     const prepared = this.state.preparedDriver();
@@ -1060,8 +1001,6 @@ export class HubPageComponent implements OnDestroy {
   /** Back to the title screen (confirmed in the pause menu) */
   quitToTitle() {
     this.pauseOpen.set(false);
-    this.carnetOpen.set(false);
-    this.multiOpen.set(false);
     // (the island left: the online party with it)
     if (this.multi.active()) {
       this.multi.quit();

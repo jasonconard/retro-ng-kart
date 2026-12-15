@@ -204,7 +204,7 @@ describe("HubPageComponent: the pause menu", () => {
 
   afterEach(() => fixture.destroy());
 
-  const menu = () => element.querySelector("app-hub-pause-menu");
+  const menu = () => element.querySelector("app-hub-pause, app-race-pause");
 
   it("opens with Escape, freezes the game, and closes with Escape", async () => {
     expect(menu()).toBeNull();
@@ -233,14 +233,14 @@ describe("HubPageComponent: the pause menu", () => {
 
   it("leaves the notebook open over the pause when hidden", async () => {
     const page = fixture.componentInstance;
-    page.openPause();
-    page.openCarnet();
+    page.openPause(true, "carnet");
     await fixture.whenStable();
     hub.setPaused.mockClear();
     setVisibility("hidden");
     setVisibility("visible");
     await fixture.whenStable();
-    expect(page.carnetOpen()).toBe(true);
+    expect(page.pauseTab()).toBe("carnet");
+    expect(element.querySelector("app-hub-carnet")).not.toBeNull();
     expect(page.pauseOpen()).toBe(true);
     expect(hub.setPaused).not.toHaveBeenCalled();
   });
@@ -255,12 +255,13 @@ describe("HubPageComponent: the pause menu", () => {
     expect(hub.setPaused).toHaveBeenLastCalledWith(true, true);
   });
 
-  it("shows a notebook's place on the map, zoomed in; Escape back to the notebook", async () => {
+  it("shows a notebook's place in the pause's Carte tab, zoomed in", async () => {
     const page = fixture.componentInstance;
-    escape();
-    page.openCarnet();
+    page.openPause(true, "carnet");
     await fixture.whenStable();
-    page.showOnMap({ x: 5000, y: 4000, name: "Phare" });
+    fixture.debugElement
+      .query((el) => el.name === "app-hub-pause")
+      .componentInstance.showOnMap({ x: 5000, y: 4000, name: "Phare" });
     await fixture.whenStable();
     expect(TestBed.inject(HubMapService).focus()).toEqual({
       x: 5000,
@@ -268,13 +269,13 @@ describe("HubPageComponent: the pause menu", () => {
       zoom: FOCUS_ZOOM,
       label: "Phare",
     });
-    expect(element.querySelector("app-hub-map")).not.toBeNull();
+    expect(page.pauseTab()).toBe("map");
+    expect(element.querySelector("app-hub-pause app-hub-map")).not.toBeNull();
     expect(element.querySelector("app-hub-carnet")).toBeNull();
+    expect(page.mapOpen()).toBe(false);
     escape();
     await fixture.whenStable();
-    expect(page.mapOpen()).toBe(false);
-    expect(page.carnetOpen()).toBe(true);
-    expect(page.pauseOpen()).toBe(true);
+    expect(page.pauseOpen()).toBe(false);
   });
 
   it("pauses the game under the map opened from anywhere (openMapAt)", async () => {
@@ -292,7 +293,7 @@ describe("HubPageComponent: the pause menu", () => {
     element.querySelector<HTMLElement>(".hud .back").click();
     await fixture.whenStable();
     expect(menu()).not.toBeNull();
-    element.querySelector<HTMLElement>("[data-item=resume]").click();
+    element.querySelector<HTMLElement>("app-hub-pause .resume").click();
     await fixture.whenStable();
     expect(menu()).toBeNull();
     expect(hub.setPaused).toHaveBeenLastCalledWith(false);
@@ -335,12 +336,12 @@ describe("HubPageComponent: the pause menu", () => {
     const navigate = vi
       .spyOn(TestBed.inject(Router), "navigate")
       .mockResolvedValue(true);
-    escape();
+    fixture.componentInstance.openPause(true, "options");
     await fixture.whenStable();
-    element.querySelector<HTMLElement>("[data-item=quit]").click();
+    element.querySelector<HTMLElement>("app-options-panel .row.quit").click();
     await fixture.whenStable();
     expect(navigate).not.toHaveBeenCalled();
-    element.querySelector<HTMLElement>(".confirm .btn.danger").click();
+    element.querySelector<HTMLElement>(".confirm .btn.gold").click();
     await fixture.whenStable();
     expect(navigate).toHaveBeenCalledWith(["/"]);
     expect(menu()).toBeNull();
@@ -479,27 +480,26 @@ describe("HubPageComponent: the pause menu", () => {
       expect(fixture.componentInstance.mapOpen()).toBe(false);
     });
 
-    it("« Retour à l'île » in the pause menu gives the race up", async () => {
+    it("« Abandonner » in the race's pause gives the race up", async () => {
       fixture.componentInstance.enter(site as IslandSite);
       await fixture.whenStable();
       escape();
       await fixture.whenStable();
       const leave = element.querySelector<HTMLButtonElement>(
-        'app-hub-pause-menu [data-item="island"]'
+        "app-race-pause .action.red"
       );
-      expect(leave.textContent).toContain("Retour à l'île");
+      expect(leave).not.toBeNull();
       leave.click();
       await fixture.whenStable();
       expect(hub.endRace).toHaveBeenCalledTimes(1);
       expect(fixture.componentInstance.pauseOpen()).toBe(false);
       expect(hub.setPaused).toHaveBeenLastCalledWith(false);
       expect(element.querySelector("app-hub-race-hud")).toBeNull();
-      // (the island driven freely: no such line in its pause menu)
+      // (the island driven freely: its own pause, with its tabs)
       escape();
       await fixture.whenStable();
-      expect(
-        element.querySelector('app-hub-pause-menu [data-item="island"]')
-      ).toBeNull();
+      expect(element.querySelector("app-race-pause")).toBeNull();
+      expect(element.querySelector("app-hub-pause")).not.toBeNull();
     });
 
     it("shows the results at the end: back to the island, or the race again", async () => {
@@ -785,12 +785,9 @@ describe("HubPageComponent: a game pad", () => {
     await tap(PAD.START);
     expect(page.pauseOpen()).toBe(true);
     expect(hub.setPaused).toHaveBeenLastCalledWith(true, true);
-    // (the pause menu's keys come from the pad: B goes back to its main screen)
-    element.querySelector<HTMLElement>("[data-item=settings]")?.click();
-    await fixture.whenStable();
-    expect(element.querySelector(".settings")).not.toBeNull();
-    await tap(PAD.B);
-    expect(element.querySelector(".settings")).toBeNull();
+    // (the pause's keys come from the pad: RB the next tab)
+    await tap(PAD.RB);
+    expect(page.pauseTab()).toBe("challenges");
     expect(page.pauseOpen()).toBe(true);
     await tap(PAD.START);
     expect(page.pauseOpen()).toBe(false);

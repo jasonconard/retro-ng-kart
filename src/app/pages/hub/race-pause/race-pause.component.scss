@@ -1,0 +1,134 @@
+@use "../../../../styles/rr" as *;
+
+:host {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: calc(var(--safe-top) + 16px) max(16px, var(--safe-right))
+    max(16px, var(--safe-bottom)) max(16px, var(--safe-left));
+  color: $rr-text;
+  font-family: $rr-font;
+  text-shadow: none;
+}
+
+.backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(8, 18, 29, 0.72);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+button {
+  font-family: $rr-font;
+  color: inherit;
+  cursor: pointer;
+}
+
+.card {
+  @include rr-panel;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: min(420px, 100%);
+  padding: 24px;
+  text-align: center;
+
+  .eyebrow {
+    @include rr-eyebrow;
+  }
+  h2 {
+    @include rr-display(34px);
+    @include rr-gold-text;
+    margin: 0;
+  }
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.action {
+  @include rr-button-dark;
+  justify-content: flex-start;
+  gap: 12px;
+  min-height: 52px;
+  font-size: 17px;
+
+  app-icon {
+    width: 20px;
+    height: 20px;
+  }
+  &.gold {
+    @include rr-button-gold;
+    justify-content: flex-start;
+    gap: 12px;
+    min-height: 52px;
+    font-size: 17px;
+  }
+  &.red {
+    color: #ff8a94;
+  }
+  &.focus {
+    box-shadow: 0 0 0 2px $rr-cyan;
+  }
+}
+
+.note {
+  margin: 0;
+  color: $rr-text-3;
+  font-size: 13px;
+}
+
+.sheet {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 12px;
+  width: min(1100px, 100%);
+  height: min(720px, 100%);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  h2 {
+    @include rr-display(26px);
+    margin: 0;
+  }
+}
+
+.back {
+  @include rr-button-dark;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+
+  app-icon {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .card {
+    gap: 8px;
+    padding: 14px;
+
+    h2 {
+      font-size: 24px;
+    }
+  }
+  .action,
+  .action.gold {
+    min-height: 40px;
+    font-size: 15px;
+  }
+}

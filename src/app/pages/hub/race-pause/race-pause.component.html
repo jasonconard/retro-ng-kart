@@ -1,0 +1,43 @@
+<div class="backdrop" aria-hidden="true"></div>
+
+@if (optionsOpen()) {
+  <section class="sheet options">
+    <header class="head">
+      <button
+        type="button"
+        class="back"
+        data-sfx="back"
+        [attr.aria-label]="'race.pause' | t"
+        (click)="optionsOpen.set(false)"
+      >
+        <app-icon name="arrow-left" />
+      </button>
+      <h2>{{ "race.options" | t }}</h2>
+    </header>
+    <app-options-panel (quit)="quit.emit()" />
+  </section>
+} @else {
+  <section class="card">
+    <span class="eyebrow">{{ place() }}</span>
+    <h2>{{ "race.pause" | t }}</h2>
+    <div class="actions">
+      @for (action of actions(); track action.id; let i = $index) {
+        <button
+          type="button"
+          class="action"
+          [class.gold]="action.id === 'resume'"
+          [class.red]="action.id === 'giveUp'"
+          [class.focus]="focus() === i"
+          (click)="run(action.id)"
+          (pointerenter)="focus.set(i)"
+        >
+          <app-icon [name]="action.icon" />
+          <span>{{ action.label | t }}</span>
+        </button>
+      }
+    </div>
+    <p class="note">
+      {{ (together() ? "race.together" : "race.giveUpSub") | t }}
+    </p>
+  </section>
+}

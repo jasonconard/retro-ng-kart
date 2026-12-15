@@ -9,6 +9,7 @@ import {
   computed,
   effect,
   inject,
+  input,
   output,
   signal,
   untracked,
@@ -89,7 +90,10 @@ interface SideFilter {
     CarnetPictoComponent,
     CarnetPageComponent,
   ],
-  host: { "[style.--minimap]": "minimap" },
+  host: {
+    "[style.--minimap]": "minimap",
+    "[class.embedded]": "embedded()",
+  },
 })
 export class HubCarnetComponent implements OnDestroy {
   readonly carnet = inject(CarnetService);
@@ -104,6 +108,8 @@ export class HubCarnetComponent implements OnDestroy {
 
   /** Back to the pause menu */
   readonly closed = output<void>();
+  /** Inside the pause's Carnet tab: no backdrop, no way back of its own */
+  readonly embedded = input(false);
   /** A place shown on the island's map */
   readonly showOnMap = output<CarnetMapTarget>();
 

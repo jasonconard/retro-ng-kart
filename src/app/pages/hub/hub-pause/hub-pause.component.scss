@@ -1,0 +1,335 @@
+@use "../../../../styles/rr" as *;
+
+// The island's pause (design/roam-riders.pen, « Pause · onglets »)
+
+:host {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "bar"
+    "tabs"
+    "content"
+    "keys";
+  gap: 12px;
+  padding: calc(var(--safe-top) + 16px) max(24px, var(--safe-right))
+    max(12px, var(--safe-bottom)) max(24px, var(--safe-left));
+  color: $rr-text;
+  font-family: $rr-font;
+  text-shadow: none;
+  animation: pause-in 0.18s ease-out;
+}
+
+@keyframes pause-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(53, 214, 255, 0.12), transparent 60%),
+    rgba(8, 18, 29, 0.86);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+button {
+  font-family: $rr-font;
+  color: inherit;
+  cursor: pointer;
+}
+
+kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border: 1px solid $rr-line-2;
+  border-radius: 5px;
+  background: $rr-bg;
+  color: $rr-text-2;
+  font-family: $rr-font;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+// ---- The bar ----
+
+.bar {
+  grid-area: bar;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.logo {
+  font-size: 17px;
+}
+
+.where {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+
+  .eyebrow {
+    @include rr-eyebrow;
+  }
+  b {
+    overflow: hidden;
+    font-size: 15px;
+    font-weight: 700;
+    color: $rr-text-2;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.resume {
+  @include rr-button-gold;
+  gap: 10px;
+
+  app-icon {
+    width: 18px;
+    height: 18px;
+  }
+  kbd {
+    border-color: rgba(27, 18, 6, 0.35);
+    background: rgba(27, 18, 6, 0.15);
+    color: $rr-ink;
+  }
+}
+
+// ---- The tabs ----
+
+.tabs {
+  grid-area: tabs;
+  display: flex;
+  gap: 6px;
+  padding: 5px;
+  border: 1px solid $rr-line;
+  border-radius: 14px;
+  background: rgba(11, 24, 38, 0.8);
+}
+
+.tab {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: $rr-text-2;
+  font-size: 15px;
+  font-weight: 800;
+
+  app-icon {
+    width: 20px;
+    height: 20px;
+  }
+  &:hover {
+    color: $rr-text;
+  }
+  &.on {
+    background: $rr-gold-grad;
+    color: $rr-ink;
+  }
+}
+
+.badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: $rr-red;
+  color: #fff;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 900;
+
+  &.cyan {
+    background: $rr-cyan;
+    color: $rr-ink;
+  }
+}
+
+// ---- The tab's content ----
+
+.content {
+  grid-area: content;
+  position: relative;
+  min-height: 0;
+
+  > * {
+    height: 100%;
+  }
+  &.tab-map {
+    @include rr-panel;
+    overflow: hidden;
+    padding: 12px;
+  }
+}
+
+.soon {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  text-align: center;
+}
+
+.soon-card {
+  @include rr-panel;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  max-width: 560px;
+  padding: 28px 32px;
+
+  app-icon {
+    width: 40px;
+    height: 40px;
+    color: $rr-gold;
+  }
+  h2 {
+    @include rr-display(26px);
+    margin: 0;
+  }
+  p {
+    margin: 0;
+    color: $rr-text-2;
+  }
+}
+
+.figures {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: $rr-text-2;
+  font-size: 14px;
+
+  b {
+    @include rr-display(40px);
+    @include rr-gold-text;
+    margin-right: 10px;
+  }
+}
+
+.keys {
+  grid-area: keys;
+  display: flex;
+  justify-content: center;
+  gap: 22px;
+  color: $rr-text-3;
+  font-size: 13px;
+  font-weight: 700;
+
+  span {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+}
+
+// ---- Tablets ----
+
+@media (max-width: 1100px) {
+  .tab {
+    flex-direction: column;
+    gap: 2px;
+    font-size: 12px;
+  }
+  .badge {
+    position: absolute;
+    top: 4px;
+    right: calc(50% - 26px);
+  }
+}
+
+// ---- Phones, portrait: the tabs at the bottom ----
+
+@media (max-width: 760px) and (orientation: portrait) {
+  :host {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "bar"
+      "content"
+      "tabs";
+    gap: 8px;
+    padding: calc(var(--safe-top) + 10px) max(10px, var(--safe-right))
+      max(8px, var(--safe-bottom)) max(10px, var(--safe-left));
+  }
+  .logo,
+  .keys,
+  .resume kbd {
+    display: none;
+  }
+  .tabs {
+    gap: 2px;
+    padding: 4px;
+  }
+  .tab {
+    padding: 6px 2px;
+    font-size: 10.5px;
+  }
+  .content.tab-map {
+    padding: 6px;
+  }
+}
+
+// ---- Phones, landscape: one compact bar ----
+
+@media (max-height: 520px) and (orientation: landscape) {
+  :host {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas:
+      "tabs bar"
+      "tabs content";
+    gap: 8px 10px;
+    padding: max(8px, var(--safe-top)) max(12px, var(--safe-right))
+      max(8px, var(--safe-bottom)) max(12px, var(--safe-left));
+  }
+  .logo,
+  .keys,
+  .resume kbd {
+    display: none;
+  }
+  .bar {
+    gap: 10px;
+  }
+  .resume {
+    min-height: 36px;
+    padding: 6px 14px;
+  }
+  .tabs {
+    flex-direction: column;
+    width: 76px;
+    overflow-y: auto;
+  }
+  .tab {
+    flex: none;
+    min-height: 0;
+    padding: 6px 2px;
+    font-size: 10px;
+  }
+  .content.tab-map {
+    padding: 6px;
+  }
+}

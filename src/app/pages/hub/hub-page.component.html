@@ -182,10 +182,7 @@
   }
 
   @if (mapOpen()) {
-    <app-hub-map
-      [backTo]="pauseOpen() ? 'au carnet' : null"
-      (closed)="mapClosed($event)"
-    />
+    <app-hub-map (closed)="mapClosed()" />
   }
 
   <app-carnet-toast />
@@ -373,30 +370,25 @@
     </div>
   }
 
-  @if (pauseOpen() && !carnetOpen() && !multiOpen() && !mapOpen()) {
-    <app-hub-pause-menu
-      [place]="place()"
-      [from]="pauseFrom()"
-      [racing]="!!hub.raceHud()"
-      [battle]="!!hub.raceHud()?.battle"
-      [together]="hub.onlineRacing()"
-      [online]="online()"
-      (carnet)="openCarnet()"
-      (multi)="openMulti()"
-      (resumed)="resume()"
-      (leaveRace)="leaveRace()"
-      (quit)="quitToTitle()"
-    />
-  }
-  @if (multiOpen()) {
-    <app-hub-multi
-      [joinCode]="multiCode()"
-      (closed)="closeMulti()"
-      (ride)="resume()"
-    />
-  }
-  @if (carnetOpen()) {
-    <app-hub-carnet (closed)="closeCarnet()" (showOnMap)="showOnMap($event)" />
+  @if (pauseOpen()) {
+    @if (hub.raceHud()) {
+      <app-race-pause
+        [place]="place()"
+        [together]="hub.onlineRacing()"
+        (resumed)="resume()"
+        (restart)="resume(); retryRace()"
+        (giveUp)="leaveRace()"
+        (quit)="quitToTitle()"
+      />
+    } @else {
+      <app-hub-pause
+        [(tab)]="pauseTab"
+        [place]="place()"
+        [joinCode]="multiCode()"
+        (resumed)="resume()"
+        (quit)="quitToTitle()"
+      />
+    }
   }
   @if (hub.raceResult(); as result) {
     <!-- The race run on the island is over: its results, then the island again -->

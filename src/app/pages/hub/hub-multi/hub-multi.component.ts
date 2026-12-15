@@ -81,6 +81,7 @@ function newer(a: string, b: string): boolean {
   templateUrl: "./hub-multi.component.html",
   styleUrls: ["./hub-multi.component.scss"],
   imports: [MultiIconComponent, KeyCapComponent, DriverCellComponent],
+  host: { "[class.embedded]": "embedded()" },
 })
 export class HubMultiComponent implements OnDestroy {
   readonly multi = inject(MultiService);
@@ -95,6 +96,8 @@ export class HubMultiComponent implements OnDestroy {
   readonly joinCode = input<string | null>(null);
   /** Back to the pause menu */
   readonly closed = output<void>();
+  /** Inside the pause's En ligne tab: no backdrop of its own */
+  readonly embedded = input(false);
   /** Back to the island (the game goes on) */
   readonly ride = output<void>();
 

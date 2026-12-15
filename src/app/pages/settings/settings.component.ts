@@ -38,6 +38,7 @@ import { STARS_PER_WORLD } from "../worlds/worlds.component";
 import { RELEASE_NOTES } from "../../shared/release-notes";
 import { AppUpdateService } from "../../shared/services/app-update.service";
 import { version } from "../../../../package.json";
+import { ResetTarget, SaveService } from "../../shared/services/save.service";
 import {
   KEY_MAP,
   ROWS,
@@ -47,12 +48,8 @@ import {
 } from "./settings-rows";
 
 const MUSIC_PREVIEW = "assets/m4a/pixel-speedster.m4a";
-const SAVE_APP = "retro-ng-kart";
-const SAVE_VERSION = 1;
 /** The effects' test: the drift's sound, this long (ms) */
 const EFFECTS_TEST = 900;
-
-type ResetTarget = "challenges" | "cups" | "all";
 
 /**
  * The settings: sound (volumes, music, effects), display, controls (keyboard and
@@ -76,6 +73,7 @@ export class SettingsComponent implements OnDestroy {
   private progress = inject(ProgressService);
   private cups = inject(CupProgressService);
   private carnet = inject(CarnetService);
+  private saves = inject(SaveService);
   private menuMusic = inject(MenuMusicService);
 
   /** The version running, and what changed in it */
@@ -269,24 +267,7 @@ export class SettingsComponent implements OnDestroy {
 
   /** The progress and the settings in a file */
   exportSave() {
-    const save = {
-      app: SAVE_APP,
-      version: SAVE_VERSION,
-      at: new Date().toISOString(),
-      progress: this.progress.snapshot(),
-      cups: this.cups.snapshot(),
-      carnet: this.carnet.snapshot(),
-      settings: this.settings(),
-    };
-    const blob = new Blob([JSON.stringify(save, null, 2)], {
-      type: "application/json",
-    });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `retro-ng-kart-sauvegarde-${save.at.slice(0, 10)}.json`;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    this.saves.exportSave();
     this.notice.set("Sauvegarde exportée.");
   }
 
@@ -297,23 +278,11 @@ export class SettingsComponent implements OnDestroy {
     if (!file) {
       return;
     }
-    try {
-      const save = JSON.parse(await file.text());
-      if (save?.app !== SAVE_APP) {
-        throw new Error("not a save");
-      }
-      this.progress.import(save.progress);
-      this.cups.import(save.cups);
-      if (save.carnet) {
-        this.carnet.import(save.carnet);
-      }
-      if (save.settings) {
-        this.settingsService.import(save.settings);
-      }
-      this.notice.set("Sauvegarde chargée.");
-    } catch {
-      this.notice.set("Ce fichier n'est pas une sauvegarde Roam Riders.");
-    }
+    this.notice.set(
+      (await this.saves.importSave(file))
+        ? "Sauvegarde chargée."
+        : "Ce fichier n'est pas une sauvegarde Roam Riders."
+    );
   }
 
   /** Looks for a new version now (its download then shown) */
@@ -325,14 +294,8 @@ export class SettingsComponent implements OnDestroy {
 
   confirmReset() {
     const target = this.confirming();
-    if (target === "challenges" || target === "all") {
-      this.progress.reset();
-    }
-    if (target === "cups" || target === "all") {
-      this.cups.reset();
-    }
-    if (target === "all") {
-      this.carnet.reset();
+    if (target) {
+      this.saves.reset(target);
     }
     this.confirming.set(null);
     this.notice.set("Progression réinitialisée.");

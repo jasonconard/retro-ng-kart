@@ -43,6 +43,16 @@ export class HubMapService {
     this.opened.set(true);
   }
 
+  /** The point the map shows next (the pause's Carte tab), without opening it */
+  focusOn(x: number, y: number, zoom = FOCUS_ZOOM, label?: string) {
+    this.focusAt.set({ x, y, zoom, label });
+  }
+
+  /** The map shows the whole island next */
+  clearFocus() {
+    this.focusAt.set(null);
+  }
+
   close() {
     this.opened.set(false);
   }

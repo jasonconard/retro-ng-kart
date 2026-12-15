@@ -1,0 +1,440 @@
+@use "../../../../styles/rr" as *;
+
+:host {
+  display: block;
+  height: 100%;
+  min-height: 0;
+  color: $rr-text;
+  font-family: $rr-font;
+}
+
+.options {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(220px, 360px) minmax(0, 1fr);
+  gap: 24px;
+  height: 100%;
+  min-height: 0;
+}
+
+.eyebrow {
+  @include rr-eyebrow;
+  margin: 0 0 4px;
+}
+
+.sections {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.section {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px;
+  border: 1px solid $rr-line;
+  border-radius: 10px;
+  background: rgba(11, 24, 38, 0.7);
+  color: $rr-text-2;
+  font-family: $rr-font;
+  text-align: left;
+  cursor: pointer;
+
+  app-icon {
+    width: 20px;
+    height: 20px;
+  }
+  &.on {
+    border: 2px solid $rr-cyan;
+    background: #155a7a;
+    color: $rr-text;
+    app-icon {
+      color: $rr-cyan;
+    }
+  }
+  &.focus {
+    box-shadow: 0 0 0 2px $rr-gold;
+  }
+}
+
+.section-text {
+  display: flex;
+  flex-direction: column;
+
+  b {
+    font-size: 16px;
+    font-weight: 800;
+  }
+  small {
+    font-size: 12px;
+    color: $rr-text-3;
+  }
+}
+
+.rows {
+  @include rr-panel;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  padding: 18px;
+  overflow: auto;
+}
+
+.title {
+  @include rr-display(30px);
+  @include rr-gold-text;
+  margin: 0 0 4px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 60px;
+  padding: 10px 14px;
+  border: 1px solid $rr-line;
+  border-radius: 10px;
+  background: #0b1826;
+  color: $rr-text;
+  font-family: $rr-font;
+  text-align: left;
+
+  &.focus {
+    border-color: $rr-cyan;
+    box-shadow: 0 0 0 1px $rr-cyan;
+  }
+  &.quit {
+    border-color: rgba(255, 79, 94, 0.55);
+    background: #2a0e14;
+    color: #ff8a94;
+    cursor: pointer;
+
+    .badge {
+      background: rgba(255, 79, 94, 0.15);
+      color: $rr-red;
+    }
+  }
+}
+
+.badge {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: rgba(53, 214, 255, 0.12);
+  color: $rr-cyan;
+
+  app-icon {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+.row-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+
+  b {
+    font-size: 16px;
+    font-weight: 800;
+  }
+  small {
+    font-size: 12.5px;
+    color: $rr-text-3;
+  }
+}
+
+.switch {
+  flex: none;
+  width: 52px;
+  height: 30px;
+  padding: 3px;
+  border: 0;
+  border-radius: 15px;
+  background: #24405c;
+  cursor: pointer;
+
+  i {
+    display: block;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: #fff;
+    transition: transform 0.15s ease;
+  }
+  &[aria-checked="true"] {
+    background: $rr-green;
+    i {
+      transform: translateX(22px);
+    }
+  }
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid $rr-line;
+  border-radius: 10px;
+  background: $rr-bg;
+
+  button {
+    padding: 7px 12px;
+    border: 0;
+    border-radius: 7px;
+    background: none;
+    color: $rr-text-2;
+    font-family: $rr-font;
+    font-size: 14px;
+    font-weight: 800;
+    cursor: pointer;
+
+    &.on {
+      background: $rr-gold-grad;
+      color: $rr-ink;
+    }
+  }
+}
+
+.notches {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+
+  button {
+    width: 14px;
+    height: 22px;
+    padding: 0;
+    border: 0;
+    border-radius: 3px;
+    background: #24405c;
+    cursor: pointer;
+
+    &.on {
+      background: $rr-gold;
+    }
+  }
+  b {
+    width: 26px;
+    margin-left: 6px;
+    font-weight: 800;
+    text-align: right;
+    color: $rr-gold;
+  }
+}
+
+.version {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: $rr-text-3;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid $rr-line;
+  border-radius: 10px;
+  background: #0b1826;
+
+  h4 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+    font-size: 16px;
+    font-weight: 800;
+
+    app-icon {
+      width: 18px;
+      height: 18px;
+      color: $rr-cyan;
+    }
+  }
+  p {
+    margin: 0;
+    font-size: 13px;
+    color: $rr-text-3;
+  }
+  &.danger {
+    border-color: rgba(255, 79, 94, 0.5);
+
+    h4,
+    h4 app-icon {
+      color: #ff8a94;
+    }
+  }
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.btn {
+  @include rr-button-dark;
+  position: relative;
+  min-height: 38px;
+  font-size: 13px;
+
+  app-icon {
+    width: 16px;
+    height: 16px;
+  }
+  input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  &.red {
+    border-color: rgba(255, 79, 94, 0.5);
+    color: #ff8a94;
+  }
+  &.gold {
+    @include rr-button-gold;
+    min-height: 38px;
+    font-size: 13px;
+  }
+}
+
+.figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 22px;
+
+  span {
+    display: flex;
+    flex-direction: column;
+    font-size: 11px;
+    color: $rr-text-3;
+  }
+  b {
+    @include rr-display(22px);
+    color: $rr-gold;
+  }
+}
+
+.about {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-weight: 700;
+}
+
+.ok {
+  padding: 4px 10px;
+  border-radius: 10px;
+  background: rgba(75, 227, 139, 0.14);
+  color: $rr-green;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.notice {
+  margin: 0;
+  color: $rr-green;
+  font-weight: 700;
+}
+
+.confirm-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  background: rgba(8, 18, 29, 0.7);
+}
+
+.confirm {
+  @include rr-panel;
+  width: min(440px, 100%);
+  padding: 20px;
+  border-color: $rr-gold;
+
+  p {
+    margin: 0 0 16px;
+    font-size: 17px;
+    font-weight: 700;
+  }
+  .actions {
+    justify-content: flex-end;
+  }
+}
+
+// ---- Phones ----
+
+@media (max-width: 760px) and (orientation: portrait) {
+  .options {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 10px;
+  }
+  .sections {
+    flex-direction: row;
+    overflow-x: auto;
+  }
+  .eyebrow,
+  .section-text small {
+    display: none;
+  }
+  .section {
+    flex: none;
+    padding: 8px 12px;
+    border-radius: 16px;
+  }
+  .rows {
+    padding: 10px;
+  }
+  .title {
+    display: none;
+  }
+  .row {
+    flex-wrap: wrap;
+  }
+  .choices {
+    width: 100%;
+    justify-content: stretch;
+
+    button {
+      flex: 1;
+    }
+  }
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .options {
+    grid-template-columns: 170px minmax(0, 1fr);
+    gap: 10px;
+  }
+  .eyebrow,
+  .section-text small,
+  .title {
+    display: none;
+  }
+  .section {
+    padding: 7px 10px;
+  }
+  .rows {
+    padding: 8px;
+  }
+  .row {
+    min-height: 48px;
+    padding: 6px 10px;
+  }
+  .row-text small {
+    display: none;
+  }
+}

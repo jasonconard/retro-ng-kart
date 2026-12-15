@@ -1,0 +1,94 @@
+<div class="backdrop" aria-hidden="true"></div>
+
+<header class="bar">
+  <app-rr-logo class="logo" [slogan]="false" />
+  <div class="where">
+    <span class="eyebrow">{{ "pause.title" | t }}</span>
+    <b>{{ place() }}</b>
+  </div>
+  <button type="button" class="resume" data-sfx="back" (click)="resume()">
+    <app-icon name="play" />
+    <span>{{ "pause.resume" | t }}</span>
+    <kbd>Échap</kbd>
+  </button>
+</header>
+
+<nav class="tabs" role="tablist">
+  @for (item of tabs; track item.id) {
+    <button
+      type="button"
+      role="tab"
+      class="tab"
+      [class.on]="tab() === item.id"
+      [attr.aria-selected]="tab() === item.id"
+      (click)="select(item.id)"
+    >
+      <app-icon [name]="item.icon" />
+      <span class="label">{{ item.label | t }}</span>
+      @if (item.id === "carnet" && carnet.freshCount() > 0) {
+        <i class="badge">{{ carnet.freshCount() }}</i>
+      }
+      @if (item.id === "online" && partySize() > 0) {
+        <i class="badge cyan">{{ partySize() }}</i>
+      }
+    </button>
+  }
+</nav>
+
+<main class="content" [class]="'content tab-' + tab()">
+  @switch (tab()) {
+    @case ("map") {
+      <app-hub-map [embedded]="true" (closed)="mapClosed()" />
+    }
+    @case ("challenges") {
+      <section class="soon">
+        <div class="soon-card">
+          <app-icon name="target" />
+          <h2>{{ "pause.challengesSoon" | t }}</h2>
+          <p>{{ "pause.challengesSoonSub" | t }}</p>
+        </div>
+        <div class="figures">
+          <span
+            ><b>{{ explored() }} %</b>{{ "pause.progress" | t }}</span
+          >
+          <span>{{
+            "pause.progressLine"
+              | t
+                : {
+                    places: carnet.placesFound(),
+                    placesTotal: carnet.placesTotal,
+                    species: carnet.speciesFound(),
+                    speciesTotal: carnet.speciesTotal,
+                  }
+          }}</span>
+        </div>
+      </section>
+    }
+    @case ("carnet") {
+      <app-hub-carnet
+        [embedded]="true"
+        (closed)="resume()"
+        (showOnMap)="showOnMap($event)"
+      />
+    }
+    @case ("garage") {
+      <app-garage-board [inPause]="true" (confirmed)="resume()" />
+    }
+    @case ("online") {
+      <app-hub-multi
+        [embedded]="true"
+        [joinCode]="joinCode()"
+        (closed)="resume()"
+        (ride)="resume()"
+      />
+    }
+    @case ("options") {
+      <app-options-panel (quit)="quit.emit()" />
+    }
+  }
+</main>
+
+<footer class="keys" aria-hidden="true">
+  <span><kbd>Tab</kbd>{{ "pause.hint.tabs" | t }}</span>
+  <span><kbd>Échap</kbd>{{ "pause.hint.resume" | t }}</span>
+</footer>

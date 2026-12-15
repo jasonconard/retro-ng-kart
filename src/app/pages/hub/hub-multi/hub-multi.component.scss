@@ -1256,3 +1256,30 @@ button {
     font-size: 30px;
   }
 }
+
+// ---- Inside the pause's En ligne tab ----
+
+:host(.embedded) {
+  position: relative;
+  inset: auto;
+  z-index: auto;
+  display: block;
+  height: 100%;
+  min-height: 0;
+
+  .multi {
+    padding: 0;
+    overflow: auto;
+  }
+  .backdrop {
+    display: none;
+  }
+  .party {
+    max-width: none;
+    max-height: none;
+    padding: 16px 20px;
+    border: 1px solid #2a5277;
+    border-radius: 14px;
+    background: rgba(19, 42, 64, 0.82);
+  }
+}

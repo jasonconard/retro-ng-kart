@@ -102,11 +102,12 @@ export type TargetState = "checking" | "land" | "water";
   styleUrl: "./hub-map.component.scss",
   imports: [PadButtonComponent],
   host: {
-    role: "dialog",
-    "aria-modal": "true",
     "aria-label": "Carte de l'île",
     "[class.pad]": "padActive()",
     "[class.touch]": "touch",
+    "[class.embedded]": "embedded()",
+    "[attr.role]": "embedded() ? null : 'dialog'",
+    "[attr.aria-modal]": "embedded() ? null : 'true'",
   },
 })
 export class HubMapComponent {
@@ -118,6 +119,8 @@ export class HubMapComponent {
   readonly padActive = this.pad.active;
   /** Where Escape takes back to ("au carnet"), else it closes */
   readonly backTo = input<string | null>(null);
+  /** Inside the pause's Carte tab: no backdrop, no header of its own */
+  readonly embedded = input(false);
   /** The map is to close: `true` the kart taken somewhere */
   readonly closed = output<boolean>();
 

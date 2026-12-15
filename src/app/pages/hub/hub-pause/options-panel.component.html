@@ -1,0 +1,205 @@
+<div class="options">
+  <nav class="sections">
+    <h3 class="eyebrow">{{ "options.title" | t }}</h3>
+    @for (item of sections; track item.id) {
+      <button
+        type="button"
+        class="section"
+        [class.on]="section() === item.id"
+        [class.focus]="section() === item.id && focus() < 0"
+        (click)="selectSection(item.id)"
+      >
+        <app-icon [name]="item.icon" />
+        <span class="section-text">
+          <b>{{ item.name | t }}</b>
+          <small>{{ item.sub | t }}</small>
+        </span>
+      </button>
+    }
+  </nav>
+
+  <section class="rows">
+    @for (current of [section()]; track current) {
+      @for (s of sections; track s.id) {
+        @if (s.id === current) {
+          <h2 class="title">{{ s.name | t }}</h2>
+        }
+      }
+      @if (current === "data") {
+        <div class="card">
+          <h4>
+            <app-icon name="hard-drive-download" />{{ "options.save" | t }}
+          </h4>
+          <p>{{ "options.saveSub" | t }}</p>
+          <div class="actions">
+            <button type="button" class="btn" (click)="exportSave()">
+              <app-icon name="download" />{{ "options.export" | t }}
+            </button>
+            <label class="btn">
+              <app-icon name="upload" />{{ "options.import" | t }}
+              <input
+                type="file"
+                accept="application/json,.json"
+                (change)="importSave($any($event.target))"
+              />
+            </label>
+          </div>
+        </div>
+        <div class="card">
+          <h4><app-icon name="trophy" />{{ "options.progress" | t }}</h4>
+          <div class="figures">
+            <span
+              ><b>{{ islandPercent() }} %</b>{{ "options.ofIsland" | t }}</span
+            >
+            <span
+              ><b>{{ carnet.placesFound() }}/{{ carnet.placesTotal }}</b
+              >{{ "options.places" | t }}</span
+            >
+            <span
+              ><b>{{ carnet.speciesFound() }}/{{ carnet.speciesTotal }}</b
+              >{{ "options.animals" | t }}</span
+            >
+          </div>
+        </div>
+        <div class="card danger">
+          <h4><app-icon name="trash-2" />{{ "options.reset" | t }}</h4>
+          <div class="actions">
+            <button
+              type="button"
+              class="btn red"
+              (click)="confirming.set('challenges')"
+            >
+              {{ "options.resetIsland" | t }}
+            </button>
+            <button
+              type="button"
+              class="btn red"
+              (click)="confirming.set('all')"
+            >
+              {{ "options.resetAll" | t }}
+            </button>
+          </div>
+          <p>{{ "options.resetNote" | t }}</p>
+        </div>
+        <div class="card">
+          <h4><app-icon name="info" />{{ "options.about" | t }}</h4>
+          <div class="about">
+            <span>{{ "options.version" | t: { version } }}</span>
+            @if (update.state() === "ready") {
+              <button type="button" class="btn gold" (click)="update.restart()">
+                {{ "options.install" | t }}
+              </button>
+            } @else {
+              <span class="ok">✓ {{ "options.upToDate" | t }}</span>
+            }
+          </div>
+        </div>
+        @if (notice(); as text) {
+          <p class="notice" role="status">{{ text }}</p>
+        }
+      } @else {
+        @for (row of rows(); track row.key; let i = $index) {
+          <div class="row" [class.focus]="focus() === i" (click)="focus.set(i)">
+            <span class="badge"><app-icon [name]="row.icon" /></span>
+            <span class="row-text">
+              <b>{{ rowName(row) }}</b>
+              @if (row.sub && current !== "general") {
+                <small>{{ row.sub }}</small>
+              }
+            </span>
+            @switch (row.kind) {
+              @case ("toggle") {
+                <button
+                  type="button"
+                  class="switch"
+                  role="switch"
+                  [attr.aria-checked]="isOn(row)"
+                  [attr.aria-label]="rowName(row)"
+                  (click)="adjust(row, 0)"
+                >
+                  <i></i>
+                </button>
+              }
+              @case ("choice") {
+                <span class="choices" role="radiogroup">
+                  @for (option of row.options; track option.value) {
+                    <button
+                      type="button"
+                      role="radio"
+                      [class.on]="valueOf(row) === option.value"
+                      [attr.aria-checked]="valueOf(row) === option.value"
+                      (click)="choose(row, option.value)"
+                    >
+                      {{ choiceLabel(option.label) }}
+                    </button>
+                  }
+                </span>
+              }
+              @default {
+                <span class="notches">
+                  @for (n of notches; track n) {
+                    <button
+                      type="button"
+                      [class.on]="n <= +valueOf(row)"
+                      [attr.aria-label]="rowName(row) + ' ' + n"
+                      (click)="setLevel(row, n)"
+                    ></button>
+                  }
+                  <b>{{ valueOf(row) }}</b>
+                </span>
+              }
+            }
+          </div>
+        }
+        @if (current === "general") {
+          <button
+            type="button"
+            class="row quit"
+            [class.focus]="focus() === rows().length"
+            (click)="confirming.set('quit')"
+          >
+            <span class="badge"><app-icon name="house" /></span>
+            <span class="row-text">
+              <b>{{ "options.quit" | t }}</b>
+              <small>{{ "options.quitSub" | t }}</small>
+            </span>
+            <app-icon name="chevron-right" />
+          </button>
+          <p class="version">{{ "options.version" | t: { version } }}</p>
+        }
+      }
+    }
+  </section>
+
+  @if (confirming(); as target) {
+    <div class="confirm-backdrop" (click)="confirming.set(null)">
+      <div
+        class="confirm"
+        role="alertdialog"
+        (click)="$event.stopPropagation()"
+      >
+        <p>
+          {{
+            target === "quit"
+              ? ("options.quitConfirm" | t)
+              : ("options.resetConfirm" | t: { what: resetWhat(target) })
+          }}
+        </p>
+        <div class="actions">
+          <button type="button" class="btn" (click)="confirming.set(null)">
+            {{ "options.cancel" | t }}
+          </button>
+          <button
+            type="button"
+            class="btn"
+            [class.gold]="target === 'quit'"
+            [class.red]="target !== 'quit'"
+            (click)="confirm()"
+          >
+            {{ (target === "quit" ? "options.quitYes" : "options.erase") | t }}
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+</div>
