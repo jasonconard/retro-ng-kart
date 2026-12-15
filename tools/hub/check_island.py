@@ -42,6 +42,7 @@ from gorge_machines import check as check_gorge_machines
 from gorge_places import check as check_gorge_places
 from mars_base import check as check_mars_base
 from alpine_north import check as check_alpine_north
+from highlands_west import check as check_highlands_west
 from gorge_sky import check as check_gorge_sky
 from gorge_back import check as check_gorge_back
 from gorge_mine import check as check_gorge_mine
@@ -1053,6 +1054,12 @@ def main():
     # species there
     more, north_report = check_alpine_north(info, h, a, biomes, props)
     report["north mountain"] = north_report.get("north", "")
+    problems += more
+    # The north-west heights' places (highlands_west.py): each place a site, its pieces
+    # on level ground off the roads and the water, a path reaching it; the macaques at
+    # the hot springs' pools, the torii along the shrine's path
+    more, west_report = check_highlands_west(info, h, a, biomes, props)
+    report["north-west heights"] = west_report.get("north-west", "")
     problems += more
     # Its sky (gorge_sky.py): the airship laid once, its gondola high over the ground
     # all round its loop

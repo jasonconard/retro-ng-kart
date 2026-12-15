@@ -1,8 +1,9 @@
 /**
  * The island's notebook (« Carnet de l'île », design/retro-ng-kart.pen): what there is
- * to find on island n°1. The places (58, docs/carnet/contenu.md with its grouping: the
+ * to find on island n°1. The places (62, docs/carnet/contenu.md with its grouping: the
  * lighthouses one entry, the heads with the colossi...; Gorge rouage's six places; the
- * south-west's Mars four, the north mountain's five) and the wildlife (34 species and two curiosities out of the
+ * south-west's Mars four, the north mountain's five, the north-west heights' four) and
+ * the wildlife (35 species and two curiosities out of the
  * total: the wisps, Gorge rouage's airship). Coordinates
  * in map px (28 672 × 20 480).
  * Its points are named as on the big map (island-places.ts: the lighthouses' stamps,
@@ -262,6 +263,26 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     points: [p(5447, 3191)],
     radius: M,
   },
+  {
+    id: "sanctuaire-renard",
+    name: "Sanctuaire du Renard blanc",
+    region: "sakura",
+    biome: "sakura",
+    description:
+      "On y monte sous une rangée de torii vermillon. En haut, deux renards blancs gardent le petit sanctuaire, ses lanternes et ses plaquettes de vœux.",
+    points: [p(6950, 2500)],
+    radius: M,
+  },
+  {
+    id: "semaphore-crete",
+    name: "Sémaphore de la Crête",
+    region: "sakura",
+    biome: "sakura",
+    description:
+      "Un grand mât et ses bras articulés sur la crête, la maison du gardien à côté. Il parlait aux collines voisines bien avant les radios.",
+    points: [p(7728, 3264)],
+    radius: S,
+  },
   // ---- Forêts du nord ----
   {
     id: "foret-potage",
@@ -318,6 +339,16 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
       "Derrière sa palissade, des maisons longues aux têtes de dragon et un drakkar amarré au ponton. Le soir, tout le village se réchauffe autour du feu.",
     points: [at("vikingvillage", 13_300, 5340)],
     radius: L,
+  },
+  {
+    id: "scierie-grands-pins",
+    name: "Scierie des Grands Pins",
+    region: "nord",
+    biome: "taiga",
+    description:
+      "Une clairière dans la taïga, une scie circulaire sous son hangar, des piles de rondins et la cabane des bûcherons. Ça sent la résine et la sciure.",
+    points: [p(10_000, 2450)],
+    radius: M,
   },
   // ---- Les montagnes ----
   {
@@ -431,6 +462,19 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     description:
       "Une cabane de berger en pierre sèche et son enclos, quelques moutons qui ne lèvent même pas la tête quand tu passes.",
     points: [p(13_840, 2080)],
+    radius: M,
+  },
+  // (the north-west heights' places, tools/hub/highlands_west.py: their sites in
+  // island.json; the shrine and the semaphore on the sakura hills, the sawmill in the
+  // taiga, the hot springs here)
+  {
+    id: "sources-macaques",
+    name: "Sources chaudes des Macaques",
+    region: "montagne",
+    biome: "rock",
+    description:
+      "Deux bassins fumants cerclés de pierres, un petit bain public au rideau bleu, et des macaques qui ne te laisseront pas leur place dans l'eau chaude.",
+    points: [p(12_530, 2880)],
     radius: M,
   },
   // ---- Jungle et volcan ----
@@ -831,7 +875,8 @@ export type CarnetPicto =
   | "jerboa"
   | "yak"
   | "wolf"
-  | "eagle";
+  | "eagle"
+  | "macaque";
 
 export interface CarnetVariant {
   name: string;
@@ -1156,6 +1201,18 @@ export const CARNET_SPECIES: readonly CarnetSpecies[] = [
     variants: [],
     hours: "day",
   },
+  // (the north-west heights' hot springs, hub-wildlife.ts, tools/hub/highlands_west.py)
+  {
+    id: "macaque",
+    name: "Macaques des neiges",
+    group: "montagne",
+    description:
+      "Le visage tout rouge, ils trempent dans l'eau chaude jusqu'au menton pendant que d'autres s'épouillent sur les pierres. Personne ne se presse.",
+    where: "Sources chaudes, au-dessus du Valhalla",
+    picto: "macaque",
+    tint: "#8a7c6e",
+    variants: [],
+  },
   {
     id: "manchot",
     name: "Manchots",
@@ -1341,4 +1398,5 @@ export const CARNET_FAUNA_PROPS: Record<
   yak: { species: ["yack"], variants: 1 },
   wolf: { species: ["loup"], variants: 1 },
   eagle: { species: ["aigle"], variants: 1 },
+  macaque: { species: ["macaque"], variants: 1 },
 };

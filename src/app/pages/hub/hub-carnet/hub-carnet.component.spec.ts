@@ -41,10 +41,10 @@ describe("HubCarnetComponent", () => {
     await fixture.whenStable();
   });
 
-  it("shows the 58 places, the ones not found as silhouettes", () => {
+  it("shows the 62 places, the ones not found as silhouettes", () => {
     const cards = element.querySelectorAll(".card");
-    expect(cards.length).toBe(58);
-    expect(element.querySelectorAll(".card.unknown").length).toBe(57);
+    expect(cards.length).toBe(62);
+    expect(element.querySelectorAll(".card.unknown").length).toBe(61);
     const temple = element.querySelector('[data-card="temple-sakura"]')!;
     expect(temple.textContent).toContain("Temple sakura");
     expect(temple.querySelector(".new")).not.toBeNull();
@@ -55,8 +55,8 @@ describe("HubCarnetComponent", () => {
     view.onKey(key("Tab"));
     await fixture.whenStable();
     expect(view.tab()).toBe("fauna");
-    // (34 species, the wisps and the gorge's airship)
-    expect(element.querySelectorAll(".card").length).toBe(36);
+    // (35 species, the wisps and the gorge's airship)
+    expect(element.querySelectorAll(".card").length).toBe(37);
     view.onKey(key("Tab"));
     await fixture.whenStable();
     expect(view.tab()).toBe("places");
@@ -68,7 +68,9 @@ describe("HubCarnetComponent", () => {
   it("filters by region, by state, by biome (F / X)", async () => {
     view.setSide("sakura");
     await fixture.whenStable();
-    expect(element.querySelectorAll(".card").length).toBe(4);
+    // (the dojo, the temple, the maze, the ninja village, the fox shrine, the
+    // semaphore)
+    expect(element.querySelectorAll(".card").length).toBe(6);
     view.setShow("found");
     await fixture.whenStable();
     expect(element.querySelectorAll(".card").length).toBe(1);

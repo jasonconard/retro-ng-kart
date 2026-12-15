@@ -2131,6 +2131,11 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
    * shepherd's hut, a dry-stone wall, a cairn, a lantern: PARTS, its variants, one
    * mesh each (alpineSiteParts, SPLIT_VARIANTS) */
   alpinesite: () => undefined,
+  /** The north-west heights' places' pieces (highlands_west.py): the fox shrine, its
+   * fountain, foxes and wishes' rack, the hot springs' pools and bathhouse, the
+   * sawmill, log piles, the woodcutter's stump, the semaphore: PARTS, its variants,
+   * one mesh each (highSiteParts, SPLIT_VARIANTS) */
+  highsite: () => undefined,
   /**
    * Valhalla's crater's mist lying on its ground and its lake (valhalla_decor.py):
    * low wide sheets, pale green, translucent, swaying and breathing as a fall's mist
@@ -16219,6 +16224,7 @@ const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   gorgemine: gorgeMineParts,
   marsbase: marsBaseParts,
   alpinesite: alpineSiteParts,
+  highsite: highSiteParts,
 };
 
 /**
@@ -19582,6 +19588,27 @@ export const ALPINE_SITE = {
 };
 
 /**
+ * The north-west heights' pieces (model units, a map px each 1.5 at scale 100): the
+ * variants' bits (highlands_west.py), one mesh each (SPLIT_VARIANTS); a hot spring's
+ * pool's half sizes (its stones' ring)
+ */
+export const HIGH_SITE = {
+  bits: {
+    shrine: 1,
+    fountain: 2,
+    fox: 4,
+    wishes: 8,
+    pool: 16,
+    bathhouse: 32,
+    sawmill: 64,
+    logpile: 128,
+    chopping: 256,
+    semaphore: 512,
+  },
+  pool: { rx: 10.5, ry: 8.5 },
+};
+
+/**
  * The prop types drawn in one mesh per variant (their variants' values): each instance
  * runs only its own piece's vertices, not every variant's folded away in the shader
  * (PART_VERTEX). For the types of a few heavy pieces, each a variant of its own: the
@@ -19598,6 +19625,9 @@ export const SPLIT_VARIANTS: Record<string, readonly number[]> = {
   // mesh each so that each one's height is its own: the kart jumps over a low wall,
   // not over the hermitage; alpine_north.py)
   alpinesite: Object.values(ALPINE_SITE.bits),
+  // (the north-west heights' places: the same, the kart jumps over a log pile, not
+  // over the shrine; highlands_west.py)
+  highsite: Object.values(HIGH_SITE.bits),
 };
 
 /**
@@ -25586,6 +25616,407 @@ function alpineSiteParts(b: LowPolyBuilder, part: PropPart) {
   part(bits.wall, 1, 0, () => alpineWall(b));
   part(bits.cairn, 1, 0, () => alpineCairn(b));
   part(bits.lantern, 1, 0, () => alpineLantern(b));
+}
+
+// ---- The north-west heights' places (tools/hub/highlands_west.py) ----
+
+const HW_VERMILION = "#d4472e";
+const HW_VERMILION_DARK = "#a3321f";
+const HW_BARK = "#5c4536";
+const HW_BARK_DARK = "#3d2e24";
+const HW_WOOD = "#b48a58";
+const HW_WOOD_DARK = "#6c4b2e";
+const HW_STONE = "#9b978d";
+const HW_STONE_DARK = "#75716a";
+const HW_STONE_PALE = "#b8b4a8";
+const HW_ROPE = "#d9c58c";
+const HW_PAPER = "#f7f4ec";
+const HW_WATER = "#62c8c2";
+const HW_WATER_DEEP = "#3f9fa8";
+const HW_GOLD = "#e2b64c";
+const HW_LOG = "#9c7148";
+const HW_LOG_END = "#e2c38c";
+const HW_BLADE = "#c9cdd2";
+const HW_SAWDUST = "#e4cd98";
+const HW_DARK = "#2b2725";
+const HW_FOX = "#f3efe6";
+const HW_BIB = "#d6392a";
+const HW_TILE = "#4a5562";
+const HW_TILE_DARK = "#36404b";
+const HW_NOREN = "#2f4c7c";
+const HW_LIGHT = "#ffd27a";
+const HW_IRON = "#4a4846";
+/** The wishes' plaques' painted marks, in turn */
+const HW_MARKS = ["#d4472e", "#2f4c7c", "#3f8a4a", "#e2b64c", "#2b2725"];
+
+/**
+ * The fox shrine's hall (Inari's): a stone base, its floor raised on vermilion posts,
+ * plank walls, a gable roof of dark bark along x with its crossed boards (chigi) at
+ * both ends and three logs (katsuogi) on its ridge, the twisted rope over its door
+ * with its paper zigzags, steps and an offering box on its front (+y)
+ */
+function highShrine(b: LowPolyBuilder) {
+  b.box([0, 0, -3], 18, 14, 3.6, 0, HW_STONE_DARK);
+  b.box([0, 0, 0.6], 15, 11, 1.6, 0, HW_VERMILION_DARK);
+  b.box([0, 0, 2.2], 14.4, 10.4, 0.8, 0, HW_WOOD_DARK);
+  b.box([0, 0, 3], 12, 8, 6, 0, HW_WOOD);
+  for (const x of [-6.4, 6.4]) {
+    for (const y of [-4.4, 4.4]) {
+      b.prism([x, y, 0.6], [x, y, 9.6], 0.6, 0.6, 6, HW_VERMILION);
+    }
+  }
+  b.box([0, 0, 9], 13.6, 9.6, 0.8, 0, HW_VERMILION);
+  const profile: [number, number][] = [
+    [-7.6, 9.4],
+    [0, 14.2],
+    [7.6, 9.4],
+  ];
+  roof(b, profile, 9.2, HW_BARK);
+  ends(b, profile, 7.2, HW_WOOD);
+  b.prism([-9.2, 0, 14.4], [9.2, 0, 14.4], 0.5, 0.5, 4, HW_BARK_DARK);
+  // (the crossed boards out of each gable, the logs across the ridge)
+  for (const x of [-8.6, 8.6]) {
+    for (const s of [-1, 1]) {
+      b.prism(
+        [x, s * 2.6, 12.6],
+        [x, -s * 1.6, 17.6],
+        0.3,
+        0.3,
+        4,
+        HW_BARK_DARK
+      );
+    }
+  }
+  for (const x of [-4.5, 0, 4.5]) {
+    b.prism([x, -1.3, 14.9], [x, 1.3, 14.9], 0.55, 0.55, 6, HW_GOLD);
+  }
+  // (the door's bars, the rope and its paper zigzags)
+  b.box([0, 4.05, 3.2], 5, 0.3, 5.2, 0, HW_VERMILION_DARK);
+  for (const x of [-1.6, -0.5, 0.5, 1.6]) {
+    b.box([x, 4.2, 3.4], 0.3, 0.3, 4.8, 0, HW_DARK);
+  }
+  b.prism([-5.6, 5, 8.4], [5.6, 5, 8.4], 0.55, 0.55, 5, HW_ROPE);
+  for (const x of [-3.6, 0, 3.6]) {
+    b.tri([x - 0.5, 5.1, 8], [x + 0.5, 5.1, 8], [x, 5.15, 6.2], HW_PAPER, true);
+  }
+  // (the steps up to it, the offering box)
+  for (let k = 0; k < 3; k++) {
+    b.box([0, 6.6 + k * 1.3, -1], 6, 1.4, 3.6 - k * 1.1, 0, HW_STONE);
+  }
+  b.box([0, 8.6, 2.6], 4.2, 1.8, 1.8, 0, HW_WOOD_DARK);
+  b.box([0, 8.6, 4.4], 4.6, 2.2, 0.4, 0, HW_DARK);
+}
+
+/**
+ * The purification fountain: a stone basin full of water, a bamboo spout, under a
+ * small gable roof on four vermilion posts
+ */
+function highFountain(b: LowPolyBuilder) {
+  b.box([0, 0, -1], 6, 3.2, 3.2, 0, HW_STONE);
+  quad(
+    b,
+    [-2.5, -1.1, 2.25],
+    [2.5, -1.1, 2.25],
+    [2.5, 1.1, 2.25],
+    [-2.5, 1.1, 2.25],
+    HW_WATER
+  );
+  b.prism([-3.4, -0.4, 4.2], [-1.4, -0.2, 3.4], 0.3, 0.3, 5, "#8aa04a");
+  for (const x of [-3.4, 3.4]) {
+    for (const y of [-2.2, 2.2]) {
+      b.prism([x, y, -1], [x, y, 6.6], 0.35, 0.35, 4, HW_VERMILION);
+    }
+  }
+  const profile: [number, number][] = [
+    [-3.4, 6.4],
+    [0, 8.6],
+    [3.4, 6.4],
+  ];
+  roof(b, profile, 4.4, HW_BARK);
+  ends(b, profile, 3.6, HW_WOOD);
+}
+
+/** A white fox on its stone pedestal, sitting, facing +y, its red bib, its tail up */
+function highFox(b: LowPolyBuilder) {
+  b.box([0, 0, -1], 3, 3, 3.2, 0, HW_STONE);
+  b.box([0, 0, 2.2], 3.3, 3.3, 0.4, 0, HW_STONE_DARK);
+  b.prism([0, -0.2, 2.6], [0, 0.2, 5.6], 1, 0.6, 6, HW_FOX);
+  b.box([0, 0.4, 5.4], 1.3, 1.3, 1.2, 0, HW_FOX);
+  b.prism([0, 0.9, 5.9], [0, 1.9, 5.8], 0.45, 0.15, 4, HW_FOX);
+  for (const x of [-0.45, 0.45]) {
+    b.tri(
+      [x - 0.3, 0.3, 6.6],
+      [x + 0.3, 0.3, 6.6],
+      [x, 0.2, 7.5],
+      HW_FOX,
+      true
+    );
+  }
+  b.tri([-0.8, 0.75, 4.6], [0.8, 0.75, 4.6], [0, 1.2, 3.6], HW_BIB, true);
+  b.prism([0, -0.9, 3], [0, -1.4, 5.6], 0.55, 0.3, 4, HW_FOX);
+  b.blob([0, -1.3, 5.8], 0.4, 0.5, HW_PAPER, 0.1);
+}
+
+/** The wishes' rack (along x): two posts, a little roof, rows of small plaques */
+function highWishes(b: LowPolyBuilder) {
+  for (const x of [-4, 4]) {
+    b.prism([x, 0, -1], [x, 0, 6.2], 0.3, 0.3, 4, HW_WOOD_DARK);
+  }
+  for (const [row, z] of [2.4, 4.4].entries()) {
+    b.box([0, 0, z], 8.4, 0.3, 0.3, 0, HW_WOOD_DARK);
+    for (let k = 0; k < 7; k++) {
+      const x = -3.3 + k * 1.1;
+      b.box([x, 0.25, z - 1.3], 0.9, 0.15, 1.2, 0, HW_WOOD);
+      b.box([x, 0.34, z - 0.9], 0.4, 0.05, 0.4, 0, HW_MARKS[(k + 2 * row) % 5]);
+    }
+  }
+  const profile: [number, number][] = [
+    [-0.9, 6],
+    [0, 6.8],
+    [0.9, 6],
+  ];
+  roof(b, profile, 4.8, HW_BARK);
+}
+
+/**
+ * A hot spring's pool: a ring of stones round it (big ones at its corners), its water
+ * clear and turquoise, darker in its middle, glowing a little (bright: warm, the snow
+ * never lies on it)
+ */
+function highPool(b: LowPolyBuilder) {
+  const { rx, ry } = HIGH_SITE.pool;
+  const n = 14;
+  const water: Vec[] = [];
+  const deep: Vec[] = [];
+  for (let k = 0; k < n; k++) {
+    const a = (k / n) * Math.PI * 2;
+    const [c, s] = [Math.cos(a), Math.sin(a)];
+    water.push([c * (rx - 1.2), s * (ry - 1.2), 0.9]);
+    deep.push([c * rx * 0.45, s * ry * 0.45, 0.95]);
+    b.blob(
+      [c * rx, s * ry, -0.2],
+      2 + (k % 3) * 0.4,
+      1.8 + (k % 2) * 0.5,
+      k % 3 ? HW_STONE : HW_STONE_DARK,
+      0.25
+    );
+  }
+  // (its water glowing a little: warm, never under the snow)
+  for (let k = 0; k < n; k++) {
+    b.tri([0, 0, 0.9], water[k], water[(k + 1) % n], HW_WATER, false, true);
+    b.tri([0, 0, 0.95], deep[k], deep[(k + 1) % n], HW_WATER_DEEP, false, true);
+  }
+  for (const [x, y] of [
+    [rx - 1, ry - 1.5],
+    [-rx + 1.4, ry - 1],
+    [rx - 1.6, -ry + 1.2],
+    [-rx + 1, -ry + 1.6],
+  ]) {
+    b.blob([x, y, -0.4], 2.6, 2.6, HW_STONE_PALE, 0.3);
+  }
+}
+
+/**
+ * The bathhouse: plank walls on a stone footing, a dark tiled roof along x, its
+ * indigo curtain at the door (+y), a paper lantern hung by it, lit at night (bright)
+ */
+function highBathhouse(b: LowPolyBuilder) {
+  b.box([0, 0, -3], 15, 10, 4, 0, HW_STONE_DARK);
+  b.box([0, 0, 1], 14, 9, 7, 0, HW_WOOD);
+  for (const x of [-7, -2.4, 2.4, 7]) {
+    b.box([x, 0, 1], 0.6, 9.3, 7, 0, HW_WOOD_DARK);
+  }
+  const profile: [number, number][] = [
+    [-6.2, 7.6],
+    [0, 11.4],
+    [6.2, 7.6],
+  ];
+  roof(b, profile, 8.6, HW_TILE);
+  ends(b, profile, 6.8, HW_WOOD);
+  b.prism([-8.8, 0, 11.6], [8.8, 0, 11.6], 0.5, 0.5, 4, HW_TILE_DARK);
+  // (the door's curtain, split in three, its white mark)
+  for (const x of [-1.6, 0, 1.6]) {
+    quad(
+      b,
+      [x - 0.75, 4.75, 7.6],
+      [x + 0.75, 4.75, 7.6],
+      [x + 0.75, 4.75, 4.4],
+      [x - 0.75, 4.75, 4.4],
+      HW_NOREN,
+      false,
+      true
+    );
+  }
+  b.box([0, 4.6, 5.4], 1, 0.3, 1, 0, HW_PAPER);
+  b.box([0, 4.6, 1], 4.4, 0.3, 3.4, 0, HW_DARK);
+  // (the lantern by the door)
+  b.prism([3.8, 5.4, 7.6], [3.8, 5.4, 6.6], 0.1, 0.1, 3, HW_DARK);
+  drum(b, 3.8, 5.4, 4.8, 6.6, 0.7, 0.7, 6, HW_LIGHT, HW_LIGHT, true);
+  for (const x of [-4.6, 4.6]) {
+    b.box([x, 4.6, 3.6], 2.2, 0.3, 1.6, 0, HW_PAPER);
+  }
+}
+
+/**
+ * The sawmill: an open shed of six posts under a plank roof along x; under it a log
+ * on its carriage running on two rails, the big circular saw in its frame, sawdust
+ * heaped, sawn planks stacked
+ */
+function highSawmill(b: LowPolyBuilder) {
+  b.box([0, 0, -1.6], 24, 11, 2, 0, HW_WOOD_DARK);
+  for (const x of [-11, 0, 11]) {
+    for (const y of [-5, 5]) {
+      b.prism([x, y, 0], [x, y, 10], 0.6, 0.6, 4, HW_WOOD_DARK);
+    }
+  }
+  const profile: [number, number][] = [
+    [-7, 9.6],
+    [0, 13.2],
+    [7, 9.6],
+  ];
+  roof(b, profile, 12.6, HW_WOOD);
+  ends(b, profile, 11.6, HW_WOOD_DARK);
+  b.prism([-12.6, 0, 13.4], [12.6, 0, 13.4], 0.4, 0.4, 4, HW_WOOD_DARK);
+  for (const y of [-1.2, 1.2]) {
+    b.box([0, y, 0.4], 22, 0.4, 0.4, 0, HW_IRON);
+  }
+  b.box([-4, 0, 0.8], 9, 3.2, 0.8, 0, HW_WOOD_DARK);
+  b.prism([-9.5, 0, 3.2], [1.2, 0, 3.2], 1.6, 1.6, 7, HW_LOG, HW_LOG_END);
+  // (the saw: its frame, its blade upright across the log's way)
+  b.box([4, 0, 0.4], 2, 5, 2.4, 0, HW_IRON);
+  disc(b, [4, 0, 4.6], 0, 1, 3.4, 12, HW_BLADE);
+  b.prism([4, -2.6, 4.6], [4, 2.6, 4.6], 0.35, 0.35, 5, HW_IRON);
+  b.blob([6.4, 3, 0.2], 2.2, 1.2, HW_SAWDUST, 0.3);
+  for (let k = 0; k < 4; k++) {
+    b.box([7.6, -2.6, 0.4 + k * 0.6], 6, 2.6, 0.55, 0.04 * k, HW_LOG_END);
+  }
+}
+
+/** A pile of logs along x, three, two then one, their sawn ends pale, held by stakes */
+function highLogpile(b: LowPolyBuilder) {
+  for (const [y, z, n] of [
+    [0, 1, 3],
+    [0, 3.1, 2],
+    [0, 5.2, 1],
+  ]) {
+    for (let k = 0; k < n; k++) {
+      const yy = y + (k - (n - 1) / 2) * 2.3;
+      b.prism([-6, yy, z], [6, yy, z], 1.15, 1.15, 6, HW_LOG, HW_LOG_END);
+      b.prism([6, yy, z], [-6, yy, z], 1.15, 1.15, 6, HW_LOG, HW_LOG_END);
+    }
+  }
+  for (const x of [-6.4, 6.4]) {
+    for (const y of [-3, 3]) {
+      b.prism([x, y, -1], [x, y, 4.6], 0.25, 0.2, 4, HW_WOOD_DARK);
+    }
+  }
+}
+
+/**
+ * The woodcutter's corner: a chopping stump, its axe stuck in it, split logs round
+ * it; a sawhorse holding a log, a bucksaw against it
+ */
+function highChopping(b: LowPolyBuilder) {
+  drum(b, -1.6, 0, -0.5, 2, 1.5, 1.4, 7, HW_LOG, HW_LOG_END);
+  b.prism([-1.4, 0, 2.2], [-0.2, 0.4, 4.4], 0.16, 0.16, 4, HW_WOOD);
+  b.box([-1.5, 0, 1.8], 0.25, 1.1, 0.8, 0, HW_IRON);
+  for (const [x, y, a] of [
+    [-3.2, 1.2, 0.4],
+    [-0.4, -1.6, 1.2],
+  ]) {
+    b.box([x, y, 0], 1.6, 0.8, 0.8, a, HW_LOG_END);
+  }
+  for (const x of [1.6, 3.6]) {
+    for (const s of [-1, 1]) {
+      b.prism(
+        [x, s * 0.9, -0.4],
+        [x, -s * 0.5, 2.4],
+        0.16,
+        0.16,
+        4,
+        HW_WOOD_DARK
+      );
+    }
+  }
+  b.prism([0.6, 0, 2.5], [4.6, 0, 2.5], 0.65, 0.65, 6, HW_LOG, HW_LOG_END);
+  b.prism([4.6, 1, 0], [4.8, 1.2, 2.6], 0.12, 0.12, 3, HW_IRON);
+}
+
+/**
+ * The semaphore: a stone footing, its tall mast and its ladder, a railed platform
+ * halfway, the regulator beam at its top set at an angle, an arm at each of its ends
+ * (black, their tips white), a pennant
+ */
+function highSemaphore(b: LowPolyBuilder) {
+  b.box([0, 0, -3], 7, 7, 5, 0, HW_STONE_DARK);
+  b.box([0, 0, 2], 5, 5, 1, 0, HW_STONE);
+  b.prism([0, 0, 3], [0, 0, 33], 0.9, 0.7, 4, HW_WOOD_DARK);
+  for (const x of [-0.6, 0.6]) {
+    b.prism([x, 1.4, 3], [x, 1.4, 21], 0.12, 0.12, 3, HW_WOOD);
+  }
+  for (let z = 4; z < 21; z += 1.6) {
+    b.box([0, 1.4, z], 1.3, 0.15, 0.15, 0, HW_WOOD);
+  }
+  b.box([0, 0, 21], 5.6, 5.6, 0.5, 0, HW_WOOD);
+  for (const s of [-1, 1]) {
+    b.box([0, s * 2.7, 22.2], 5.6, 0.2, 0.25, 0, HW_WOOD_DARK);
+    b.box([s * 2.7, 0, 22.2], 0.2, 5.6, 0.25, 0, HW_WOOD_DARK);
+  }
+  const tilt = 0.35;
+  const [c, s] = [Math.cos(tilt), Math.sin(tilt)];
+  const top = 31;
+  b.prism(
+    [-7 * c, 0.9, top - 7 * s],
+    [7 * c, 0.9, top + 7 * s],
+    0.45,
+    0.45,
+    4,
+    HW_DARK
+  );
+  for (const k of [-1, 1]) {
+    const [ex, ez] = [7 * c * k, top + 7 * s * k];
+    const [dx, dz] = k > 0 ? [-0.2, -1] : [0.6, 0.8];
+    b.prism(
+      [ex, 1.2, ez],
+      [ex + dx * 3.6, 1.2, ez + dz * 3.6],
+      0.3,
+      0.3,
+      4,
+      HW_DARK
+    );
+    b.prism(
+      [ex + dx * 3.6, 1.2, ez + dz * 3.6],
+      [ex + dx * 4.8, 1.2, ez + dz * 4.8],
+      0.3,
+      0.3,
+      4,
+      HW_PAPER
+    );
+  }
+  b.prism([0, 0, 33], [0, 0, 37], 0.15, 0.1, 3, HW_DARK);
+  b.tri([0, 0, 37], [0, 0, 35.4], [3, 0, 36.4], HW_VERMILION, true);
+}
+
+/**
+ * The north-west heights' places (tools/hub/highlands_west.py), one piece per variant
+ * (the prop's 6th number, a bit each, HIGH_SITE.bits), each within its solid
+ * (island.ts SOLID_VARIANTS): the fox shrine's hall (1), its fountain (2), a white
+ * fox (4), the wishes' rack (8), a hot spring's pool (16), the bathhouse (32), the
+ * sawmill (64), a pile of logs (128), the woodcutter's stump and sawhorse (256), the
+ * semaphore (512)
+ */
+function highSiteParts(b: LowPolyBuilder, part: PropPart) {
+  const bits = HIGH_SITE.bits;
+  part(bits.shrine, 1, 0, () => highShrine(b));
+  part(bits.fountain, 1, 0, () => highFountain(b));
+  part(bits.fox, 1, 0, () => highFox(b));
+  part(bits.wishes, 1, 0, () => highWishes(b));
+  part(bits.pool, 1, 0, () => highPool(b));
+  part(bits.bathhouse, 1, 0, () => highBathhouse(b));
+  part(bits.sawmill, 1, 0, () => highSawmill(b));
+  part(bits.logpile, 1, 0, () => highLogpile(b));
+  part(bits.chopping, 1, 0, () => highChopping(b));
+  part(bits.semaphore, 1, 0, () => highSemaphore(b));
 }
 
 /**
