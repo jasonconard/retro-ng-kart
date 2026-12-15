@@ -122,6 +122,7 @@ import {
   faunaBearing,
 } from "./hub-fauna-track";
 import { faunaAround } from "./carnet/carnet-detect";
+import { islandAreaNames } from "./carnet/area-names";
 import { HubDoors } from "./hub-doors";
 import { DriverService } from "../services/driver.service";
 import { RaceResult } from "../models/raceResult";
@@ -1975,7 +1976,7 @@ export class HubService {
       this.hudAt = now;
       this.hud.set({
         site: island.siteNear(x, y, SITE_RANGE),
-        biome: island.biomeAt(x, y).name,
+        biome: this.zoneName(island, x, y),
         fps: Math.round(this.fps),
         profile: `${this.profile.name} ×${(this.renderer?.getPixelRatio() ?? 0).toFixed(2)}`,
         clock: formatHour(this.clock.hour()),
@@ -2613,14 +2614,25 @@ export class HubService {
     );
   }
 
-  /** Where another player of an online party is: its biome's name ("" unknown) */
+  /** Where another player of an online party is: its zone name ("" unknown) */
   biomeOfPlayer(buffer: KartBuffer): string {
     const island = this.island;
     const at = {} as KartSample;
     if (!island || !buffer.sample(performance.now(), at)) {
       return "";
     }
-    return island.inside(at.x, at.y) ? island.biomeAt(at.x, at.y).name : "";
+    return island.inside(at.x, at.y) ? this.zoneName(island, at.x, at.y) : "";
+  }
+
+  /**
+   * A point's zone name, as the HUD shows it: the map's named area there (the first
+   * island's « Plaine de Tharsis »...), else its biome's name
+   */
+  private zoneName(island: Island, x: number, y: number): string {
+    const biome = island.biomeAt(x, y);
+    return island.info.id === "island1"
+      ? islandAreaNames().at(x, y, biome)
+      : biome.name;
   }
 
   /**

@@ -175,6 +175,11 @@ AREAS = {
 AREA_SITES = ("gorge",)
 # An area this big at least (cells) is named
 AREA_MIN = 9000
+# The named areas' extents, exported for the HUD (the kart in an area: its name, not
+# its biome's): a coarse grid of this many map px, each square any of the area's cells
+# falls in (the HUD checks the kart's own biome as well: the area's edge as fine as the
+# biomes')
+AREA_GRID = 256
 # The areas with a name of their own: biome, window (map px: x0, x1, y0, y1) its
 # deepest point in, its name, the biome its root is drawn from all the same (the Mars
 # of the south-west's red ground, mars_ground.py, the red canyon's biome cut out of the
@@ -285,6 +290,27 @@ def cluster(points, reach):
         else:
             groups.append([x, y, 1])
     return [(int(round(sx / n)), int(round(sy / n)), n) for sx, sy, n in groups]
+
+
+def area_runs(mask, cell):
+    """An area's cells on the coarse grid (AREA_GRID): its rows' runs of squares,
+    "row:from-to from-to|row:..." (ends included)"""
+    step = AREA_GRID // cell
+    rows, cols = mask.shape
+    pad = np.zeros((-(-rows // step) * step, -(-cols // step) * step), bool)
+    pad[:rows, :cols] = mask
+    grid = pad.reshape(pad.shape[0] // step, step, pad.shape[1] // step, step) \
+        .any(axis=(1, 3))
+    out = []
+    for r, row in enumerate(grid):
+        cols_on = np.flatnonzero(row)
+        if not len(cols_on):
+            continue
+        breaks = np.flatnonzero(np.diff(cols_on) > 1)
+        starts = np.concatenate(([cols_on[0]], cols_on[breaks + 1]))
+        ends = np.concatenate((cols_on[breaks], [cols_on[-1]]))
+        out.append("%d:%s" % (r, " ".join("%d-%d" % se for se in zip(starts, ends))))
+    return "|".join(out)
 
 
 def find_places(info, heights, attrs, biomes, props, landmarks):
@@ -400,9 +426,10 @@ def find_places(info, heights, attrs, biomes, props, landmarks):
                        None)
             if word and own:
                 add("area", i * cell, j * cell, biome=b, area=word, own=own[2],
-                    root_biome=own[3])
+                    root_biome=own[3], runs=area_runs(lab == k + 1, cell))
             elif word:
-                add("area", i * cell, j * cell, biome=b, area=word)
+                add("area", i * cell, j * cell, biome=b, area=word,
+                    runs=area_runs(lab == k + 1, cell))
             else:
                 add("volcano", i * cell, j * cell, biome=b)
                 break
@@ -544,6 +571,17 @@ export const ISLAND_PLACES: readonly IslandPlace[] = [
 %s
 ];
 
+/** The named areas' grid (map px): the squares ISLAND_AREAS' runs count */
+export const ISLAND_AREA_GRID = %d;
+
+/**
+ * The named areas' extents (the HUD's zone name, area-names.ts): an area place's id,
+ * its squares on the grid, "row:from-to from-to|row:..." (ends included)
+ */
+export const ISLAND_AREAS: readonly { id: string; runs: string }[] = [
+%s
+];
+
 /** The place of that type nearest (x, y) within reach (map px), if any */
 export function islandPlaceNear(
   type: IslandPlaceType,
@@ -580,8 +618,11 @@ def write_ts(places, path):
            json.dumps(p["name"], ensure_ascii=False), ts_number(p["x"]),
            ts_number(p["y"]), json.dumps(p["biome"]), p["rank"])
         for p in places)
+    areas = "\n".join(
+        "  {\n    id: %s,\n    runs: %s,\n  }," % (json.dumps(p["id"]), json.dumps(p["runs"]))
+        for p in places if p.get("runs"))
     with open(path, "w", encoding="utf-8") as f:
-        f.write(TS_HEAD % (kinds, rows))
+        f.write(TS_HEAD % (kinds, rows, AREA_GRID, areas))
 
 
 def write(base=DEFAULT_DIR, ts=DEFAULT_TS):
