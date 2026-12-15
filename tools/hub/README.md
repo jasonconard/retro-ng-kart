@@ -1989,7 +1989,8 @@ rocks and trees; SEED + 5101, + 5102: the animals' grids, their turns and scales
   wall), « Mine du Filon gris » (22 144, 3 040: the boarded mouth in its rock, its
   spoil heap, two wagons on the rails out of it, a shed, crates, barrels, logs),
   « Bergerie des Estives » (13 840, 2 080: the shepherd's hut, its dry-stone fold, four
-  sheep: `livestock` 0). Their sites appended last to island.json's (`kind: place`,
+  sheep: `livestock` 0, a lantern by the hut's door: its amber splash on the glow map
+  at night as the others', in the mountain's one light box). Their sites appended last to island.json's (`kind: place`,
   `unsigned`, `quiet`, after Gorge rouage's), their notebook pages in
   `carnet-catalog.ts` (region montagne).
 - One new type, `alpinesite` (`hub-props.ts` `alpineSiteParts`, ALPINE_SITE.bits): 1
@@ -4155,6 +4156,15 @@ regions' props, flags and biomes), so it can also be run alone.
 - The notebook (`carnet-catalog.ts`) names its points by the nearest place of the
   given type (`islandPlaceNear`): the lighthouses' stamps, its places' "on the map"
   names, the ruined castle's title.
+- The areas' extents, for the HUD (`ISLAND_AREAS`, `ISLAND_AREA_GRID`): each named
+  area's connected biome cells as squares of a coarse grid (`AREA_GRID` 256 px), its
+  rows' runs in one string ("row:from-to from-to|..."; ~3 KB for the 10 areas). The
+  HUD (`area-names.ts`, hub.service.ts `zoneName`) shows the area's name when the
+  kart stands on the area's biome inside its squares (« Plaine de Tharsis », « Canyon
+  d'Imzourène »...), else its biome's (« Prairie », Gorge rouage: no area of its own,
+  `AREA_SITES`); the edge as fine as the biomes', the squares only telling two areas
+  of one biome apart. No shader uniform; also the other players' place in the online
+  party's screen.
 
 ### The decals' atlas (`decal_atlas.py`)
 

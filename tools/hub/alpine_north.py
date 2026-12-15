@@ -22,7 +22,8 @@ eased into the relief round it):
   north-east coast: its timbered mouth in the rock, its spoil heap, a shed, rusty
   wagons on their rails, crates, barrels, logs;
 - « Bergerie des Estives », a shepherd's stone hut on the alpine pasture north-west of
-  the massif, its dry-stone fold, sheep (`livestock`, the farms' own) in it.
+  the massif, its dry-stone fold, sheep (`livestock`, the farms' own) in it, a
+  lantern by the hut's door.
 
 Each place's path (a trail, TRAIL_HALF wide, trails.py's way: a shortest path no
 steeper than PATH_GRADE from the platform's edge to the nearest road or path laid
@@ -180,6 +181,8 @@ PLACES = [
             ("livestock", 0, 40, -14, 300, 100),
             ("log", 0, -46, 8, 90, 85),
             (SITE, CAIRN, -10, 40, 0, 100),
+            # (a lantern by the hut's door, lit at night as the other places')
+            (SITE, LANTERN, -12, 8, 0, 105),
         ],
     },
 ]
