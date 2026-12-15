@@ -11,7 +11,9 @@ import { HUB_TIME, HUB_WIND } from "./hub-wind";
  *
  * Use it:
  * - by the URL: `/#/hub?hubView=village` (the island loaded, the view shown);
- * - from the console: `hubDebug.list()`, `hubDebug.go("mine-night")`, `hubDebug.release()`
+ * - from the console: `hubDebug.list()`, `hubDebug.go("mine-night")` (another weather:
+ *   `hubDebug.go("village", "rainy")`; another hour too: `hubDebug.go("village",
+ *   "sunny", 22)`), `hubDebug.release()`
  *   (back to the game: the hour, the weather, the pause released).
  * Then capture the canvas (a screenshot, the same window size) before and after.
  * The island on a node renderer (its TSL twins, hub-node-materials.ts): `?hubRenderer=
@@ -155,7 +157,11 @@ export function freezeHubUniforms(hour: number) {
 
 /** What the console's `hubDebug` drives (the hub's service) */
 export interface HubDebugHost {
-  showDebugView(name: string): Promise<boolean>;
+  showDebugView(
+    name: string,
+    weather?: string,
+    hour?: number
+  ): Promise<boolean>;
   releaseDebugView(): void;
   /** The creatures' seeds of these feet (world), read from the GPU (FaunaSeedReader) */
   debugSeeds(feet: readonly (readonly [number, number])[]): Promise<number[]>;
@@ -169,7 +175,8 @@ export function installHubDebug(host: HubDebugHost) {
   (window as unknown as { hubDebug: unknown }).hubDebug = {
     list: () =>
       HUB_DEBUG_VIEWS.map((view) => `${view.name}: ${view.label}`).join("\n"),
-    go: (name: string) => host.showDebugView(name),
+    go: (name: string, weather?: string, hour?: number) =>
+      host.showDebugView(name, weather, hour),
     release: () => host.releaseDebugView(),
     seeds: (feet: readonly (readonly [number, number])[]) =>
       host.debugSeeds(feet),

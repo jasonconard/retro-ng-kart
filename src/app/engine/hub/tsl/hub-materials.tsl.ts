@@ -54,6 +54,7 @@ import type { Node } from "three/webgpu";
 import type {
   DomeUniforms,
   FarHoleUniforms,
+  HubLitExtra,
   HubNodeMaterials,
   HubShaderMaterial,
   MirrorUniforms,
@@ -63,14 +64,16 @@ import type {
   WadeUniforms,
 } from "../hub-node-materials";
 import { hubWindHash } from "./hub-functions.tsl";
+import { hubLitMaterial } from "./hub-lit.tsl";
 
 /*
  * The TSL twins of the island's isolated materials (step 2 of the WebGPU migration),
  * line for line the math of their GLSL (kept in their own modules, the WebGLRenderer's
  * path): the race's dome (race/hub-dome.ts), the mine's ray of light (hub-shaft-ray.ts),
  * the mirror's quad (hub-mirror.ts), the wading sprite (hub-wade.ts), the markers'
- * columns (hub-markers.ts), the coarse island's hole (hub-far.ts, its light still raw)
- * and the creatures' seed pixel (hub-fauna-track.ts). Each reads the very uniform
+ * columns (hub-markers.ts), the coarse island's hole (hub-far.ts: litByHub's
+ * extension since step 3, as the pad's waves) and the creatures' seed pixel
+ * (hub-fauna-track.ts). Each reads the very uniform
  * objects of its GLSL twin (`{ value }`: a number followed each draw, an object shared
  * as it is), so the island's code drives both alike.
  *
@@ -382,21 +385,39 @@ export function wadeSprite(
 
 // ---- hub-far.ts ----
 
-export function farHoleMaterial(uniforms: FarHoleUniforms): Material {
+/**
+ * litByHub's extension for the coarse island: nothing drawn within uHole of the
+ * camera (the near chunks there), as its GLSL's first line
+ */
+export function farHoleLit(uniforms: FarHoleUniforms): HubLitExtra {
   const uCamera = uniformOf<V2>("uCamera", uniforms.uCamera);
   const uHole = uniformOf<F>("uHole", uniforms.uHole);
-  const material = new MeshBasicNodeMaterial({
-    vertexColors: true,
-    side: DoubleSide,
-  });
-  material.name = "hub-far";
-  material.colorNode = Fn(() => {
-    If(distance(positionWorld.xy, uCamera).lessThan(uHole), () => {
-      Discard();
-    });
-    return materialColor;
-  })() as never;
-  return material;
+  return {
+    albedo: ({ world }) => {
+      If(distance(world.xy, uCamera).lessThan(uHole), () => {
+        Discard();
+      });
+      return {};
+    },
+  };
+}
+
+// ---- hub-markers.ts (the pad) ----
+
+/** litByHub's extension for a pad: its glowing ring's waves, out from its middle */
+export function padLit(time: IUniform<number>): HubLitExtra {
+  const uPadTime = uniformOf<F>("uPadTime", time);
+  return {
+    albedo: ({ albedo, glow }) => {
+      const local = positionGeometry.xy;
+      const wave = sin(length(local).mul(0.2).sub(uPadTime.mul(4)))
+        .mul(0.5)
+        .add(0.5);
+      return {
+        albedo: albedo.mul(mix(float(1), wave.mul(0.8).add(0.5), glow)),
+      };
+    },
+  };
 }
 
 // ---- hub-fauna-track.ts ----
@@ -443,6 +464,8 @@ export const HUB_NODE_MATERIALS: HubNodeMaterials = {
   mirrorQuad: mirrorQuadMaterial,
   padColumn: padColumnMaterial,
   wadeSprite,
-  farHole: farHoleMaterial,
+  lit: hubLitMaterial,
+  farHole: farHoleLit,
+  padLit,
   faunaSeed: faunaSeedMaterial,
 };

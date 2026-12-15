@@ -10,7 +10,7 @@ import {
 } from "three";
 import type { WebGLRenderer } from "three";
 // (types only: three/webgpu is loaded on demand, out of the initial bundle)
-import type { WebGPURenderer } from "three/webgpu";
+import type { Node, WebGPURenderer } from "three/webgpu";
 
 /*
  * The island's materials twice (the WebGPU migration, step 2): the GLSL one (kept, the
@@ -21,9 +21,11 @@ import type { WebGPURenderer } from "three/webgpu";
  * changed there), so the island's modules pick a material without importing three/tsl.
  *
  * The node renderer on the island is a debug mode for now (`?hubRenderer=nodes`, or
- * `hubDebug.nodes()`): the materials not yet translated (litByHub's light, the
- * ground, the water, the props...) are drawn by three's own conversion, their vertex
- * colors raw, the remaining ShaderMaterials hidden (`hideUntranslated`).
+ * `hubDebug.nodes()`): litByHub's light is translated (step 3: hubLit below, its
+ * plain users and those with a node extension); the materials not yet translated (the
+ * ground's look, the water, the props with their own patch...) are drawn by three's
+ * own conversion, their vertex colors raw, the remaining ShaderMaterials hidden
+ * (`hideUntranslated`).
  */
 
 /** The island's renderer: the WebGL one (the default) or a node renderer (debug) */
@@ -85,8 +87,78 @@ export interface PadColumnLook {
   opacity: number;
 }
 
+/**
+ * What litByHub's TSL gives a vertex extension (its GLSL's `// HUB_VERTEX` hook):
+ * nodes of the vertex stage
+ */
+export interface HubLitVertexIn {
+  /** The vertex's world position (the instance's and the model's matrices applied) */
+  world: Node<"vec3">;
+  /** The geometry's own position (model space, before the instance's matrix) */
+  position: Node<"vec3">;
+  /** The instance's (or the mesh's) foot: its origin in the world */
+  foot: Node<"vec3">;
+}
+
+export interface HubLitVertexOut {
+  /**
+   * The vertex moved (world units, added to its world position: projected and lit
+   * there, as the GLSL moving `gl_Position` and vHubWorld together)
+   */
+  offset?: Node<"vec3">;
+}
+
+/**
+ * What litByHub's TSL gives an albedo extension (its GLSL's `// HUB_ALBEDO` hook):
+ * nodes of the fragment stage
+ */
+export interface HubLitAlbedoIn {
+  /** The albedo (the vertex color times the material's, the glow decoded) */
+  albedo: Node<"vec3">;
+  /** 1 on a glowing fragment (red over 1.5), else 0 */
+  glow: Node<"float">;
+  /** The fragment's world position (vHubWorld) */
+  world: Node<"vec3">;
+  /** The facet's world position (flat: vHubFacet) */
+  facet: Node<"vec3">;
+  /** The facet's biome index (flat: vHubBiome) */
+  biome: Node<"float">;
+}
+
+/** What it may change (the others kept), as the GLSL hook's writable variables */
+export interface HubLitAlbedoOut {
+  albedo?: Node<"vec3">;
+  /** The biome whose weather the fragment gets (hubBiomeAt) */
+  biome?: Node<"float">;
+  /** 0..1: the facet's normal bent up, its light softened (hubSoft) */
+  soft?: Node<"float">;
+  /** 0..1: the weather's cover kept off (hubSwept) */
+  swept?: Node<"float">;
+  /** The ground's texture as a brightness factor kept under a cover (hubDetail) */
+  detail?: Node<"float">;
+}
+
+/**
+ * litByHub's extension point on a node renderer (its GLSL `extra.patch`'s twin):
+ * functions run while the material's shaders are built (TSL: they may use `If`,
+ * `Discard`, `toVar`...), receiving the hook's nodes and returning those they change.
+ * Built in hub/tsl (three/tsl), handed to litByHub as `extra.nodes`; `{}`: the plain
+ * light (the GLSL patch's look left out: a later step). Chain several with
+ * `chainHubLit` (hub/tsl/hub-lit.tsl.ts)
+ */
+export interface HubLitExtra {
+  vertex?: (vertex: HubLitVertexIn) => HubLitVertexOut;
+  albedo?: (albedo: HubLitAlbedoIn) => HubLitAlbedoOut;
+}
+
 /** The TSL twins of the island's isolated materials (hub/tsl/hub-materials.tsl.ts) */
 export interface HubNodeMaterials {
+  /**
+   * hub-light.ts litByHub: the island's light on a vertex-colored basic material
+   * (its node slots set: the node renderer's conversion copies them), an extension's
+   * hooks run in it
+   */
+  lit(material: MeshBasicMaterial, extra?: HubLitExtra): void;
   /** race/hub-dome.ts: the race's translucent wall */
   dome(uniforms: DomeUniforms): HubShaderMaterial<DomeUniforms>;
   /** hub-shaft-ray.ts: the light down the mine's air shaft */
@@ -104,10 +176,12 @@ export interface HubNodeMaterials {
    */
   wadeSprite(material: MeshBasicMaterial, uniforms: WadeUniforms): void;
   /**
-   * hub-far.ts: the coarse island's hole round the camera, its vertex colors raw
-   * (litByHub, the ground and the far water: step 3)
+   * hub-far.ts: litByHub's extension for the coarse island, its hole round the camera
+   * (the ground's look and the far water: step 4)
    */
-  farHole(uniforms: FarHoleUniforms): Material;
+  farHole(uniforms: FarHoleUniforms): HubLitExtra;
+  /** hub-markers.ts: litByHub's extension for a pad, its glowing ring's waves */
+  padLit(time: IUniform<number>): HubLitExtra;
   /** hub-fauna-track.ts: the creatures' hash of a foot into one pixel */
   faunaSeed(foot: IUniform<Vector2>): Material;
 }

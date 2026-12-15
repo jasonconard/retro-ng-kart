@@ -1,0 +1,235 @@
+import {
+  BoxGeometry,
+  BufferGeometry,
+  Float32BufferAttribute,
+  InstancedBufferAttribute,
+  InstancedMesh,
+  Mesh,
+  MeshBasicMaterial,
+  Texture,
+  Vector2,
+} from "three";
+import { float, positionGeometry, vec3 } from "three/tsl";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  HUB_GLOW,
+  hubBiomeSlots,
+  litByHub,
+  setHubBiomeCount,
+} from "../hub-light";
+import { setHubNodes } from "../hub-node-materials";
+import { chainHubLit, hubLitMaterial } from "./hub-lit.tsl";
+import { HUB_NODE_MATERIALS, farHoleLit, padLit } from "./hub-materials.tsl";
+import { overBudget } from "./tsl-budget";
+import { TslBackend, compileMaterial, compileObject } from "./tsl-test-kit";
+
+const BACKENDS: TslBackend[] = ["glsl", "wgsl"];
+
+/** The island's biomes (island1: 20) */
+const ISLAND_BIOMES = 20;
+
+/** A box as the island's meshes: vertex colors, a biome per vertex (or none) */
+function islandBox(biome = true): BufferGeometry {
+  const geometry = new BoxGeometry(10, 10, 10).toNonIndexed();
+  const count = geometry.getAttribute("position").count;
+  geometry.setAttribute(
+    "color",
+    new Float32BufferAttribute(new Float32Array(count * 3).fill(0.5), 3)
+  );
+  if (biome) {
+    geometry.setAttribute(
+      "hubBiome",
+      new Float32BufferAttribute(new Float32Array(count).fill(3), 1)
+    );
+  }
+  return geometry;
+}
+
+/** A material lit by the hub on the node renderer (litByHub, the twins installed) */
+function nodeLit(
+  extra?: Parameters<typeof litByHub>[1]
+): MeshBasicMaterial & { colorNode?: unknown; positionNode?: unknown } {
+  setHubNodes(HUB_NODE_MATERIALS);
+  const material = litByHub(
+    new MeshBasicMaterial({ vertexColors: true }),
+    extra
+  );
+  setHubNodes(null);
+  return material;
+}
+
+/** litByHub's GLSL light's functions and uniforms, all in the TSL fragment */
+const LIGHT_FUNCTIONS = [
+  "hubLit",
+  "hubGlowAt",
+  "hubHeadlit",
+  "hubHeadlight",
+  "hubBeam",
+  "hubUnder",
+  "hubLocalLight",
+  "hubWetAt",
+  "hubBiomeSlot",
+  "hubCoverNoise",
+  "hubGlowDecode",
+];
+const LIGHT_UNIFORMS = [
+  "uSunDir",
+  "uSunColor",
+  "uMoonDir",
+  "uMoonColor",
+  "uAmbient",
+  "uNight",
+  "uHeadPos",
+  "uHeadDir",
+  "uHeadSide",
+  "uLocalOn",
+  "uUnderBox",
+  "uUnderZ",
+  "uGlowGrid",
+  "uGlowAtlas",
+  "uGlowMap",
+  "uGlowIndex",
+];
+
+describe("litByHub in TSL (step 3)", () => {
+  // (two glow textures, as on the island once loaded: two bindings)
+  let index: Texture;
+  beforeEach(() => {
+    index = HUB_GLOW.uGlowIndex.value;
+    HUB_GLOW.uGlowIndex.value = new Texture();
+    setHubBiomeCount(ISLAND_BIOMES);
+  });
+  afterEach(() => {
+    HUB_GLOW.uGlowIndex.value = index;
+    setHubNodes(null);
+    setHubBiomeCount(15);
+  });
+
+  it("leaves the WebGL path alone (no node slot, its GLSL patch)", () => {
+    const material = litByHub(new MeshBasicMaterial({ vertexColors: true }));
+    expect(
+      (material as unknown as { colorNode?: unknown }).colorNode
+    ).toBeUndefined();
+    expect(material.vertexColors).toBe(true);
+    expect(material.customProgramCacheKey()).toBe(
+      `hub-light${hubBiomeSlots()}`
+    );
+  });
+
+  it("lights the plain materials and those with an extension, not the others", () => {
+    const plain = nodeLit();
+    expect(plain.colorNode).toBeTruthy();
+    expect(plain.positionNode).toBeNull();
+    // (its vertex colors read by the light: three's product off)
+    expect(plain.vertexColors).toBe(false);
+    const patched = nodeLit({ key: "-x", patch: () => undefined });
+    expect(patched.colorNode).toBeUndefined();
+    expect(patched.vertexColors).toBe(true);
+    const extended = nodeLit({
+      key: "-x",
+      patch: () => undefined,
+      nodes: {},
+    });
+    expect(extended.colorNode).toBeTruthy();
+  });
+
+  for (const backend of BACKENDS) {
+    it(`compiles to ${backend}: the light, the biome flat, the windows`, () => {
+      const out = compileMaterial(nodeLit(), islandBox(), backend);
+      for (const name of [...LIGHT_FUNCTIONS, ...LIGHT_UNIFORMS]) {
+        expect(out.fragment, name).toContain(name);
+      }
+      // (the uniform arrays: the cover, the wetness, the local lights)
+      if (backend === "wgsl") {
+        for (const name of ["uHubCover", "uHubWet", "uLocalLights"]) {
+          expect(out.fragment, name).toContain(name);
+        }
+      }
+      expect(out.vertex).toContain("hubWindowColor");
+      expect(out.vertex).toContain("hubBiome");
+      // (the facet's biome and position flat, as the GLSL's flat varyings)
+      if (backend === "glsl") {
+        expect(out.fragment).toMatch(/flat\s+in float vHubBiome/);
+      } else {
+        expect(out.vertex).toMatch(/@interpolate\(\s*flat/);
+      }
+      // (the facet's normal from the derivatives: WGSL's dpdy, its sign flipped)
+      expect(out.fragment).toMatch(backend === "glsl" ? /dFdx/ : /dpdx/);
+      // (the headlights' hot spot squared, no pow of a negative base)
+      expect(out.fragment).not.toMatch(/\bpow\s*\(/);
+      expect(overBudget(out.budget)).toEqual([]);
+      expect(out.budget.textures).toBe(2);
+    });
+
+    it(`compiles to ${backend} on an instanced mesh (the windows' foot)`, () => {
+      const geometry = islandBox(false);
+      geometry.setAttribute(
+        "hubBiome",
+        new InstancedBufferAttribute(new Float32Array(4), 1)
+      );
+      const mesh = new InstancedMesh(geometry, nodeLit(), 4);
+      const out = compileObject(mesh, backend);
+      // (the instance's origin: its matrix times (0, 0, 0, 1), in the world)
+      expect(out.vertex).toMatch(
+        /mat4[^(]*\( nodeAt{2}ribute\d+, [^)]*\) \* vec4[^(]*\((?: 0\.0,){3} 1\.0 \)/
+      );
+      expect(out.vertex).toContain("hubWindowColor");
+      expect(overBudget(out.budget)).toEqual([]);
+    });
+
+    it(`compiles to ${backend} without a biome attribute (biome 0, quiet)`, () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const out = compileMaterial(nodeLit(), islandBox(false), backend);
+      expect(out.fragment).toContain("hubLit");
+      expect(warn).not.toHaveBeenCalled();
+      warn.mockRestore();
+    });
+
+    it(`runs an extension's hooks in ${backend} (vertex, albedo, chained)`, () => {
+      const material = new MeshBasicMaterial({ vertexColors: true });
+      hubLitMaterial(
+        material,
+        chainHubLit(
+          {
+            vertex: ({ world }) => ({ offset: vec3(0, 0, world.x.mul(0.01)) }),
+            albedo: ({ albedo }) => ({
+              albedo: albedo.mul(0.5),
+              soft: float(1),
+            }),
+          },
+          padLit({ value: 0 }),
+          farHoleLit({
+            uCamera: { value: new Vector2() },
+            uHole: { value: 100 },
+          }),
+          { albedo: () => ({ detail: positionGeometry.z }) }
+        )
+      );
+      const out = compileMaterial(material, islandBox(), backend);
+      expect(out.fragment).toContain("uPadTime");
+      expect(out.fragment).toContain("uHole");
+      expect(out.fragment).toContain("discard");
+      expect(out.fragment).toContain("hubLit");
+    });
+  }
+
+  it("declares its uniforms in every material's shaders (not the first one's only)", () => {
+    for (const backend of BACKENDS) {
+      for (let k = 0; k < 3; k++) {
+        const out = compileMaterial(nodeLit(), islandBox(), backend);
+        for (const name of LIGHT_UNIFORMS) {
+          const uses = out.fragment.split(name).length - 1;
+          // (declared, then used: at least twice)
+          expect(uses, `${backend} #${k} ${name}`).toBeGreaterThan(1);
+        }
+      }
+    }
+  });
+
+  it("keeps its node slots through the node renderer's conversion", () => {
+    const material = nodeLit();
+    const mesh = new Mesh(islandBox(), material);
+    const out = compileObject(mesh, "glsl");
+    expect(out.fragment).toContain("hubLit");
+  });
+});

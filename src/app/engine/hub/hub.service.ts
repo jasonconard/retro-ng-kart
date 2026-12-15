@@ -2806,9 +2806,14 @@ export class HubService implements HubDebugHost {
   /**
    * An image comparison's view point (hub-debug-views.ts): the kart there, facing
    * its way, the hour and the weather forced, the hub paused and its wind held.
-   * False: no such view, or no place to put the kart
+   * False: no such view, or no place to put the kart. `weather`: another weather
+   * forced (HUB_WEATHERS' id: the rain's wet ground compared); `hour`: another hour
    */
-  async showDebugView(name: string): Promise<boolean> {
+  async showDebugView(
+    name: string,
+    weather?: string,
+    hour?: number
+  ): Promise<boolean> {
     const view = hubDebugView(name);
     if (!view || !this.player) {
       return false;
@@ -2820,8 +2825,10 @@ export class HubService implements HubDebugHost {
       return false;
     }
     player.rotation = player.prevRotation = hubDebugRotation(view);
-    this.clock.force(view.hour);
-    this.clock.weather.set(view.weather);
+    this.clock.force(hour ?? view.hour);
+    this.clock.weather.set(
+      weather && weather in HUB_WEATHERS ? weather : view.weather
+    );
     this.debugView = view;
     this.setPaused(true, true);
     return true;

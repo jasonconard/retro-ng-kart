@@ -179,7 +179,8 @@ export class Chunks {
   } | null = null;
   private readonly material = litByHub(
     new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
-    withHubGround("terrain")
+    // (a node renderer: the light alone, the ground's look left to step 4)
+    { ...withHubGround("terrain"), nodes: {} }
   );
   private readonly colors: Rgb[];
   /** Each vertex's biome (the weather's ground), filled with the positions */
@@ -215,7 +216,8 @@ export class Chunks {
       polygonOffsetFactor: -2,
       polygonOffsetUnits: -4,
     }),
-    withHubGround("road")
+    // (a node renderer: the light alone, the ground's look left to step 4)
+    { ...withHubGround("road"), nodes: {} }
   );
   /** The rivers' and lakes' facets (HubWater's material: set before building) */
   waterMaterial: Material | null = null;

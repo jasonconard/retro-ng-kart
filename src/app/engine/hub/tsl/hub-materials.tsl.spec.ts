@@ -21,12 +21,13 @@ import {
   HUB_NODE_MATERIALS,
   domeMaterial,
   faunaSeedMaterial,
-  farHoleMaterial,
+  farHoleLit,
   mirrorQuadMaterial,
   padColumnMaterial,
   shaftRayMaterial,
   wadeNodes,
 } from "./hub-materials.tsl";
+import { hubLitMaterial } from "./hub-lit.tsl";
 import { TslBackend, compileMaterial } from "./tsl-test-kit";
 
 const BACKENDS: TslBackend[] = ["glsl", "wgsl"];
@@ -193,10 +194,14 @@ describe("the island's isolated materials in TSL (step 2)", () => {
     });
 
     it("the coarse island's hole (discard round the camera)", () => {
-      const material = farHoleMaterial({
-        uCamera: { value: new Vector2() },
-        uHole: { value: 100 },
-      });
+      const material = new MeshBasicMaterial({ vertexColors: true });
+      hubLitMaterial(
+        material,
+        farHoleLit({
+          uCamera: { value: new Vector2() },
+          uHole: { value: 100 },
+        })
+      );
       const out = compileMaterial(material, new PlaneGeometry(2, 2), backend);
       expect(out.fragment).toContain("discard");
       expect(out.fragment).toMatch(/uHole/);

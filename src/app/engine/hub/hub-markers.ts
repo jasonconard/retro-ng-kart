@@ -341,6 +341,7 @@ export class HubMarkers {
               // HUB_ALBEDO`
             );
         },
+        nodes: hubNodes()?.padLit(padTime),
       }
     );
     mesh.material = material;

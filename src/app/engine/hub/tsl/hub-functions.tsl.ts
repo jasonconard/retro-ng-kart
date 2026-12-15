@@ -19,7 +19,6 @@ import {
   min,
   mix,
   normalize,
-  pow,
   select,
   sign,
   sin,
@@ -44,7 +43,7 @@ import {
   UNDER_SUN,
 } from "../hub-light";
 import { TRAMPLE_INNER, TRAMPLE_MAX, TRAMPLE_OUTER } from "../hub-trample";
-import type { HubUniformNodes } from "./hub-uniforms.tsl";
+import { HubUniformNodes, hubUniforms } from "./hub-uniforms.tsl";
 
 /*
  * The island's shared GLSL chunks in TSL (step 1 of the WebGPU migration: not yet on
@@ -54,11 +53,11 @@ import type { HubUniformNodes } from "./hub-uniforms.tsl";
  * function with its layout (a real function in the generated GLSL / WGSL, its
  * arguments typed), named after its GLSL twin.
  *
- * Kept for step 3 (they belong to the material, not to a pure function): the
- * attribute `hubBiome`, the flat varyings (vHubFacet, vHubBiome), the instanced
- * world position, the `extra.patch` hooks (HUB_VERTEX, HUB_ALBEDO) and the
- * per-material motions (FAUNA_GLSL's and the animals'). The light itself is split
- * at the HUB_ALBEDO hook: hubGlowDecode (before it), hubLit (after it).
+ * The material's part (the attribute `hubBiome`, the flat varyings, the instanced
+ * world position, the `extra.patch` hooks as a TSL extension) is hub-lit.tsl.ts
+ * (step 3); the per-material motions (FAUNA_GLSL's and the animals') step 7. The
+ * light itself is split at the HUB_ALBEDO hook: hubGlowDecode (before it), hubLit
+ * (after it).
  */
 
 type F = Node<"float">;
@@ -224,10 +223,14 @@ export const hubBeam = Fn(([to, dir, normal]: [V3, V2, V3]) => {
   const along = to.xy.div(max(d, 0.5));
   const c = dot(along, dir).toVar();
   const cone = smoothstep(0.78, 0.99, c);
-  // (GLSL's pow of a negative base, kept as it is: x² on the GPUs it runs on)
-  const hot = smoothstep(0.95, 0.995, c).mul(
-    exp(pow(d.sub(75).div(32), 2).negate())
-  );
+  // (the GLSL's `pow((d - 75.0) / 32.0, 2.0)`: a negative base within 75 px, undefined
+  // by GLSL, NaN by WGSL and by a plain exp2(y log2 x). What the GLSL really draws,
+  // measured (ANGLE on Metal, Apple M4, 2026-12): the constant exponent 2.0 folded
+  // into x * x, exp(-x²) to the bit, the beams lit right ahead of the kart; the same
+  // pow with an exponent from a uniform, or in a shader using isnan() (fast math off),
+  // gives NaN. So the square written out: the GLSL's look on every GPU, any backend)
+  const off = d.sub(75).div(32).toVar();
+  const hot = smoothstep(0.95, 0.995, c).mul(exp(off.mul(off).negate()));
   const fall = f(1).div(d.mul(d).mul(0.000_35).add(1));
   // (grazing: the facet's incidence, the light coming from a little above the lamps)
   const lamp = vec3(to.xy, to.z.sub(5)).toVar();
@@ -694,4 +697,38 @@ export function buildHubFunctions(u: HubUniformNodes): HubFunctions {
     hubWindOffset,
     hubTrample,
   } as unknown as HubFunctions;
+}
+
+export interface HubTsl {
+  uniforms: HubUniformNodes;
+  fn: HubFunctions;
+}
+
+let cached: HubTsl | null = null;
+
+/**
+ * The island's uniforms and functions for its biome slots now (built again with
+ * them: another island).
+ *
+ * IMPORTANT: three caches a layout function's code once per backend (NodeBuilder
+ * buildFunctionNode), the uniforms it reads declared by the first material built
+ * with it only: the next ones' shaders don't compile (undeclared uniforms). A
+ * material's shaders take their own functions, `hubBuildFunctions()` called while
+ * they are built (in its Fn); these shared ones are for the tests and the pure
+ * helpers above (no uniform: shared safely)
+ */
+export function hubTsl(): HubTsl {
+  const uniforms = hubUniforms();
+  if (cached?.uniforms !== uniforms) {
+    cached = { uniforms, fn: buildHubFunctions(uniforms) };
+  }
+  return cached;
+}
+
+/**
+ * The functions on the shared uniforms, fresh for one material's build (see hubTsl):
+ * call it inside the material's Fn, each build its own
+ */
+export function hubBuildFunctions(): HubFunctions {
+  return buildHubFunctions(hubTsl().uniforms);
 }

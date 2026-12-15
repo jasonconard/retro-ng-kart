@@ -58,7 +58,17 @@ function fakeCanvas(): HTMLCanvasElement {
   } as unknown as HTMLCanvasElement;
 }
 
+/**
+ * One renderer per backend, as the game has one: what its node system caches across
+ * materials (a function's code built once) caught by the tests
+ */
+const renderers = new Map<TslBackend, WebGPURenderer>();
+
 function fakeRenderer(backend: TslBackend): WebGPURenderer {
+  const known = renderers.get(backend);
+  if (known) {
+    return known;
+  }
   const renderer = new WebGPURenderer({
     canvas: fakeCanvas(),
     forceWebGL: backend === "glsl",
@@ -67,6 +77,7 @@ function fakeRenderer(backend: TslBackend): WebGPURenderer {
   const loose = renderer as unknown as Record<string, unknown>;
   loose["hasFeature"] = () => false;
   loose["_bindings"] = undefined;
+  renderers.set(backend, renderer);
   return renderer;
 }
 
@@ -98,7 +109,18 @@ export function compileMaterial(
   geometry: BufferGeometry = new BoxGeometry(),
   backend: TslBackend = "glsl"
 ): CompiledTsl {
-  const mesh = new Mesh(geometry, material);
+  return compileObject(new Mesh(geometry, material), backend);
+}
+
+/**
+ * A mesh's material's shaders (an InstancedMesh: its instancing too), written for a
+ * backend
+ */
+export function compileObject(
+  mesh: Mesh,
+  backend: TslBackend = "glsl"
+): CompiledTsl {
+  const material = mesh.material as Material;
   const Builder = backend === "glsl" ? GLSLNodeBuilder : WGSLNodeBuilder;
   const renderer = fakeRenderer(backend);
   const builder = new Builder(mesh, renderer) as unknown as BuilderLike;

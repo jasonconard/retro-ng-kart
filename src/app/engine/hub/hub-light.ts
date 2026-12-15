@@ -10,6 +10,7 @@ import {
   Vector3,
   WebGLProgramParametersWithUniforms,
 } from "three";
+import { HubLitExtra, hubNodes } from "./hub-node-materials";
 import type { IslandGlow } from "./island";
 import { SkyState } from "./time-of-day";
 
@@ -36,6 +37,10 @@ import { SkyState } from "./time-of-day";
  *   weather's ground and the light), vHubWorld, vHubFacet, vHubBiome readable;
  *   `hubBiomeAt` (the biome whose weather the fragment gets) and `hubSoft` (0..1: the
  *   facet's normal bent up by SOFT_UP × it, its light softened) writable.
+ *
+ * On a node renderer (the island's debug mode, hub-node-materials.ts) the same light
+ * in TSL (hub/tsl/hub-lit.tsl.ts), its hooks a TSL extension (`extra.nodes`,
+ * HubLitExtra); a material with a GLSL patch and no extension keeps its raw colors.
  */
 
 /** Added to the red of a glowing vertex (decoded by the shader) */
@@ -436,8 +441,18 @@ export function litByHub<T extends MeshBasicMaterial>(
   extra?: {
     key: string;
     patch: (shader: WebGLProgramParametersWithUniforms) => void;
+    /**
+     * Its twin on a node renderer (`{}`: the plain light, the patch's look left out);
+     * none: the material's colors raw there
+     */
+    nodes?: HubLitExtra;
   }
 ): T {
+  // (a node renderer: the TSL light in the material's node slots, the GLSL unused)
+  const nodes = hubNodes();
+  if (nodes && (!extra || extra.nodes)) {
+    nodes.lit(material, extra?.nodes);
+  }
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, HUB_LIGHT, HUB_GLOW);
     shader.vertexShader = shader.vertexShader
