@@ -450,7 +450,7 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     region: "montagne",
     biome: "rock",
     description:
-      "Une entrée boisée condamnée par des planches, des wagonnets rouillés sur leurs rails et une cabane vide. Le filon, lui, a disparu depuis longtemps.",
+      "Une galerie boisée creusée dans la paroi rocheuse, qui s'enfonce dans le noir. Des wagonnets rouillés sortent sur leurs rails jusqu'au tas de déblais, une lanterne veille à l'entrée. Le filon, lui, a disparu depuis longtemps.",
     points: [p(22_144, 3040)],
     radius: S,
   },
@@ -473,7 +473,7 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     region: "montagne",
     biome: "rock",
     description:
-      "Deux bassins fumants cerclés de pierres, un petit bain public au rideau bleu, et des macaques qui ne te laisseront pas leur place dans l'eau chaude.",
+      "Des bassins en terrasses dans leurs murets de pierre, l'eau turquoise qui déborde de l'un à l'autre et fume jour et nuit, un petit bain public au rideau bleu, et des macaques qui ne te laisseront pas leur place dans l'eau chaude.",
     points: [p(12_530, 2880)],
     radius: M,
   },
@@ -1207,7 +1207,7 @@ export const CARNET_SPECIES: readonly CarnetSpecies[] = [
     name: "Macaques des neiges",
     group: "montagne",
     description:
-      "Le visage tout rouge, ils trempent dans l'eau chaude jusqu'au menton pendant que d'autres s'épouillent sur les pierres. Personne ne se presse.",
+      "Le visage tout rouge, ils trempent dans l'eau chaude jusqu'au menton pendant que d'autres s'épouillent sur le rebord du bassin. Personne ne se presse.",
     where: "Sources chaudes, au-dessus du Valhalla",
     picto: "macaque",
     tint: "#8a7c6e",

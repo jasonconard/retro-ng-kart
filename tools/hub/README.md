@@ -1989,8 +1989,13 @@ rocks and trees; SEED + 5101, + 5102: the animals' grids, their turns and scales
   lanterns, cairns, on the snowed cliff over Frost Peak's road), « Refuge du Grand
   Névé » (16 080, 2 976: the island's stone `chalet` 3, flags, a lantern, cairns),
   « Tour de guet des Cimes » (20 656, 3 776: the watchtower, flags, a cairn, a low
-  wall), « Mine du Filon gris » (22 144, 3 040: the boarded mouth in its rock, its
-  spoil heap, two wagons on the rails out of it, a shed, crates, barrels, logs),
+  wall), « Mine du Filon gris » (22 144, 3 040, facing its path to the south: its
+  mouth dug into a rock escarpment `_scarp` raises behind it on its platform's back
+  (SCARP: a face 46 px high within 12 px, a cove round the mouth, a cliff
+  soft_steps.py keeps, eased into the rising ground behind), its gallery going into
+  the dark (a false depth), two wagons on the rails out of it to its spoil heap, a
+  lantern by its door, one on a post, a shed, crates, a barrel, logs, boulders at the
+  rock's foot),
   « Bergerie des Estives » (13 840, 2 080: the shepherd's hut, its dry-stone fold, four
   sheep: `livestock` 0, a lantern by the hut's door: its amber splash on the glow map
   at night as the others', in the mountain's one light box). Their sites appended last to island.json's (`kind: place`,
@@ -1998,8 +2003,9 @@ rocks and trees; SEED + 5101, + 5102: the animals' grids, their turns and scales
   `carnet-catalog.ts` (region montagne).
 - One new type, `alpinesite` (`hub-props.ts` `alpineSiteParts`, ALPINE_SITE.bits): 1
   the hermitage's hall, 2 its belfry, 4 a prayer-flag line, 8 the watchtower, 16 the
-  mine's mouth, 32 a shed, 64 a wagon on its rails, 128 the shepherd's hut, 256 a
-  dry-stone wall's section, 512 a cairn, 1024 a lantern (its flame `bright`). Drawn
+  mine's mouth (its back sunk in the escarpment), 32 a shed, 64 a wagon on its rails,
+  128 the shepherd's hut, 256 a dry-stone wall's section, 512 a cairn, 1024 a lantern
+  (its flame `bright`), 2048 the mine's spoil heap. Drawn
   one mesh per variant (SPLIT_VARIANTS): each piece's height its own (the kart lands
   on the hermitage's roof, jumps over a wall). Solids: island.ts SOLID_VARIANTS (the
   flags none).
@@ -2008,7 +2014,8 @@ rocks and trees; SEED + 5101, + 5102: the animals' grids, their turns and scales
   8, landmarks.json, drawn beyond the props' range); the watchtower keeps a watch
   fire in an iron brazier on its lookout's floor (`bright`). `light` (export, after
   Gorge rouage's lanterns: a box of its own on the glow map, below the others): the
-  lanterns' warm amber splash on the ground round them (LANTERN_LIGHT), the
+  lanterns' warm amber splash on the ground round them (LANTERN_LIGHT, the one by the
+  mine's door too), the
   watchtower's fire a wider, softer one (FIRE_LIGHT), from the pieces as laid.
 - `wildlife` (export, right after wildlife.py's animals: nothing else moves), in the
   band BAND only, wildlife.py's rules (off the roads and paths, the circuits, the
@@ -2021,7 +2028,8 @@ rocks and trees; SEED + 5101, + 5102: the animals' grids, their turns and scales
   neiges », « Aigle royal ») and pictos.
 - `check` (check_island.py, « north mountain »): each place a site, its pieces there,
   off the roads and the water, on level ground (14 px at most), a path's ribbon
-  reaching its platform; each species there.
+  reaching its platform; the mine's rock SCARP_MIN px over its door at least; each
+  species there.
 
 Today (the band x 12 500-24 600, y 900-5 600): 2 172 props before, 2 301 after; 31
 `alpinesite` pieces, the refuge's chalet, 4 sheep; paths of 1 421, 2 130, 4 038,
@@ -2057,19 +2065,23 @@ turns and scales, the owls' pines; + 5504: the groves):
   `chalet` 2, a cairn and a lantern of `alpinesite`), « Scierie des Grands Pins »
   (10 000, 2 450: the sawmill, two log piles, the woodcutter's stump and sawhorse, the
   log `chalet` 0, crates, barrel, logs), « Sources chaudes des Macaques » (12 530,
-  2 880: two pools, the bathhouse, bamboo fences, stone lanterns, Valhalla's
-  `helmist` lying on the pools as steam; the waterfalls' `mist` is checked against
-  their veils). Sites appended last (`kind: place`, `unsigned`, `quiet`), notebook
+  2 880: terraced basins of dressed stone, their rims at the kart's eye: the upper
+  one on its plinth spilling into a pool, a second pool; steam rising off their water
+  by day and night (STEAM: Gorge rouage's `gorgesteam`, its variants 512 and 1024,
+  placed as their basin; gorge_machines.py leaves them out of its own, S_SPRINGS),
+  the bathhouse, bamboo fences, stone lanterns). Sites appended last (`kind: place`, `unsigned`, `quiet`), notebook
   pages in `carnet-catalog.ts` (regions sakura, nord, montagne).
 - One new type, `highsite` (`hub-props.ts` `highSiteParts`, HIGH_SITE.bits): 1 the
   shrine's hall, 2 its fountain, 4 a white fox on its pedestal, 8 the wishes' rack, 16
   a hot spring's pool (its water `bright`: glowing a little at night, never under the
   snow), 32 the bathhouse (its lantern `bright`), 64 the sawmill, 128 a log pile, 256
-  the woodcutter's stump and sawhorse, 512 the semaphore. One mesh per variant
+  the woodcutter's stump and sawhorse, 512 the semaphore, 1024 the hot springs' upper
+  basin (its spill at its front). One mesh per variant
   (SPLIT_VARIANTS); solids in island.ts SOLID_VARIANTS.
 - `wildlife` (export, after `alpine_north.py`'s): `macaque` laid with the pools in
-  `lay` (a group of three at each pool's middle, its turn, MACAQUE_SCALE of its scale:
-  one bathing to its chin, two on the stones, one grooming the other;
+  `lay` (a group of three at each pool's middle, its turn, MACAQUE_SCALE (0.8) of its
+  scale: ~6 px high; one bathing to its chin, two on the rim's sitting stone, one
+  grooming the other;
   `hub-wildlife.ts`, notebook « Macaques des neiges »); then, in BAND only, off the
   roads, paths, circuits, sites and buildings, APART from every animal, where fewer
   than EMPTY things stand within EMPTY_REACH px: foxes (sakura), reindeer (taiga,

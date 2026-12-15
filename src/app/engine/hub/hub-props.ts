@@ -19568,9 +19568,36 @@ export const GORGE_WORKS = {
 } as const;
 
 /**
+ * The steam's variants (gorgesteam: placed as the piece it rises from, its place,
+ * turn and scale; Gorge rouage's, and the north-west heights' hot springs' over
+ * their pool's and their upper basin's water, highlands_west.py STEAM): each its
+ * mouth (model units of that piece) and its kind
+ * (steamMaterial: 0 a plume rising high and wide, 1 a jet puffing up a moment now and
+ * then, 2 a low steady vent, 3 a jet blown out along +y now and then), its puffs and
+ * their size
+ */
+export const GORGE_STEAM = {
+  bits: {
+    stack: 1,
+    tower: 2,
+    block: 4,
+    gauge: 8,
+    vent: 16,
+    boiler: 32,
+    engine: 64,
+    gantry: 128,
+    drop: 256,
+    pool: 512,
+    terrace: 1024,
+  },
+  kinds: { plume: 0, jet: 1, vent: 2, side: 3 },
+} as const;
+
+/**
  * The north mountain's pieces (model units, a map px each 1.5 at scale 100): the
  * variants' bits (alpine_north.py), one mesh each (SPLIT_VARIANTS); the hermitage's
- * hall (its half width and depth, its walls' height), a prayer-flag line's half
+ * hall (its half width and depth, its walls' height), the mine's mouth (its opening's
+ * half width and height, its gallery's false depth), a prayer-flag line's half
  * length (its poles at x ±flags), a dry-stone wall's half length (along x)
  */
 export const ALPINE_SITE = {
@@ -19586,8 +19613,10 @@ export const ALPINE_SITE = {
     wall: 256,
     cairn: 512,
     lantern: 1024,
+    spoil: 2048,
   },
   hall: { w: 12, d: 8, wall: 10 },
+  mine: { half: 4, high: 9, deep: 4.5 },
   flags: 12,
   wall: 9,
 };
@@ -19595,7 +19624,9 @@ export const ALPINE_SITE = {
 /**
  * The north-west heights' pieces (model units, a map px each 1.5 at scale 100): the
  * variants' bits (highlands_west.py), one mesh each (SPLIT_VARIANTS); a hot spring's
- * pool's half sizes (its stones' ring)
+ * pool's and its upper basin's half sizes (their stones' ring), their rims' and
+ * their water's heights (the macaques on the pool's rim, hub-wildlife.ts
+ * MACAQUE_SEAT; the steam over the water, GORGE_STEAM pool, terrace)
  */
 export const HIGH_SITE = {
   bits: {
@@ -19609,8 +19640,10 @@ export const HIGH_SITE = {
     logpile: 128,
     chopping: 256,
     semaphore: 512,
+    terrace: 1024,
   },
-  pool: { rx: 10.5, ry: 8.5 },
+  pool: { rx: 10.5, ry: 8.5, rim: 3, water: 2.8 },
+  terrace: { rx: 8.5, ry: 6.5, rim: 6.4, water: 6.2 },
 };
 
 /**
@@ -19633,6 +19666,9 @@ export const SPLIT_VARIANTS: Record<string, readonly number[]> = {
   // (the north-west heights' places: the same, the kart jumps over a log pile, not
   // over the shrine; highlands_west.py)
   highsite: Object.values(HIGH_SITE.bits),
+  // (the hot springs' steam, highlands_west.py: its own meshes, not run by each of
+  // Gorge rouage's plumes; LOOSE_VARIANTS)
+  gorgesteam: [GORGE_STEAM.bits.pool, GORGE_STEAM.bits.terrace],
 };
 
 /**
@@ -19653,6 +19689,10 @@ export const LOOSE_VARIANTS: Record<
       Math.max(GORGE_WORKS.airship.a, GORGE_WORKS.airship.b) + 48,
     ],
     [GORGE_WORKS.bits.tower]: null,
+  },
+  gorgesteam: {
+    [GORGE_STEAM.bits.pool]: null,
+    [GORGE_STEAM.bits.terrace]: null,
   },
 };
 
@@ -23124,28 +23164,6 @@ function worksVent(b: LowPolyBuilder) {
   b.prism([0, 0, top - 2], [0, 0, top], 1.5, 2.4, 6, WORKS_IRON, WORKS_SOOT);
 }
 
-/**
- * The steam's variants (gorgesteam: placed as the piece it rises from, its place,
- * turn and scale): each its mouth (model units of that piece) and its kind
- * (steamMaterial: 0 a plume rising high and wide, 1 a jet puffing up a moment now and
- * then, 2 a low steady vent, 3 a jet blown out along +y now and then), its puffs and
- * their size
- */
-export const GORGE_STEAM = {
-  bits: {
-    stack: 1,
-    tower: 2,
-    block: 4,
-    gauge: 8,
-    vent: 16,
-    boiler: 32,
-    engine: 64,
-    gantry: 128,
-    drop: 256,
-  },
-  kinds: { plume: 0, jet: 1, vent: 2, side: 3 },
-} as const;
-
 /** The steam's puffs of the model being built: [first vertex, end, centre, 1 + its
  * kind + its phase] */
 let puffMarks: [number, number, number, number, number, number][] = [];
@@ -23222,6 +23240,26 @@ function gorgeSteamParts(b: LowPolyBuilder, part: PropPart) {
       1.5
     )
   );
+  // (the hot springs' steam rising steadily off their water, seen by day: a few
+  // mouths spread over it)
+  const { pool, terrace } = HIGH_SITE;
+  part(bits.pool, 1, 0, () => {
+    for (const [x, y] of [
+      [-4.5, -1.5],
+      [2, 2.5],
+      [4, -3],
+    ]) {
+      puffs(b, [x, y, pool.water + 0.8], kinds.vent, 2, 2.4);
+    }
+  });
+  part(bits.terrace, 1, 0, () => {
+    for (const [x, y] of [
+      [-2.5, -1],
+      [3, 1.5],
+    ]) {
+      puffs(b, [x, y, terrace.water + 0.8], kinds.vent, 2, 2.2);
+    }
+  });
 }
 
 // ---- Gorge rouage's places (tools/hub/gorge_places.py) ----
@@ -25323,6 +25361,10 @@ const ALP_SPOIL = "#9a8c78";
 const ALP_RUST = "#9a5a32";
 const ALP_RAIL = "#4c4a48";
 const ALP_HOLE = "#1c1a1a";
+const ALP_GALLERY = "#3a332d";
+const ALP_GALLERY_DARK = "#29231f";
+const ALP_GALLERY_WOOD = "#3b2a1b";
+const ALP_BLACK = "#0b0a09";
 const ALP_FLAME = "#ffcf6a";
 /** The prayer flags' cloths, in turn */
 const ALP_FLAGS = ["#3f7fd0", "#f4f1e8", "#d8463a", "#4fa05a", "#e8c040"];
@@ -25466,35 +25508,108 @@ function alpineWatchtower(b: LowPolyBuilder) {
 }
 
 /**
- * The abandoned mine's mouth: a mound of rock behind (-y), its timbered portal on
- * the front boarded up with crossed planks, a plank hood over it, the rails coming
- * out, a spoil heap at its side
+ * The abandoned mine's mouth dug into its rock face (alpine_north.py raises the
+ * escarpment behind it: its model's back sunk in the face): rock masses round it and
+ * a brow over it, its timbered portal (two posts, a lintel, a plank hood), a gallery
+ * going in, narrowing and darkening to a black end (a false depth, its timber sets
+ * smaller and smaller), the rails running out of it, a lantern hung by its door (lit:
+ * bright)
  */
 function alpineMine(b: LowPolyBuilder) {
-  b.blob([0, -6, 0], 12.5, 11, ALP_ROCK, 0.22);
-  b.blob([-7, -2, -1], 6, 6, ALP_STONE_DARK, 0.3);
-  b.blob([9, 1, -1.5], 4.6, 3.4, ALP_SPOIL, 0.3);
-  b.box([0, 4.4, -1], 8, 2.6, 10.4, 0, ALP_ROCK);
-  b.box([0, 5.75, 0], 6.4, 0.2, 7.6, 0, ALP_HOLE);
-  for (const x of [-3.9, 3.9]) {
-    b.prism([x, 6.2, -1], [x, 6.2, 8.4], 0.55, 0.55, 4, ALP_WOOD_DARK);
+  const { half, high, deep } = ALPINE_SITE.mine;
+  // (the rock round the mouth, its back in the escarpment)
+  b.blob([-11.5, -5, 4], 7, 10, ALP_ROCK, 0.22);
+  b.blob([11.5, -5, 3.5], 7, 9.5, ALP_STONE_DARK, 0.22);
+  b.blob([-15, -8, 12], 6, 8, ALP_STONE_DARK, 0.25);
+  b.blob([15, -8, 11], 6, 8, ALP_ROCK, 0.25);
+  b.blob([0, -7, 18.5], 12, 7, ALP_ROCK, 0.2);
+  b.blob([-6, -10, 22], 9, 5, ALP_STONE_DARK, 0.2);
+  b.blob([7, -10, 21], 8, 5, ALP_ROCK, 0.2);
+  // (the face round the opening: flat slabs of rock, so the portal reads)
+  b.box([-half - 2.6, -1.4, -1], 5.2, 2.6, high + 3, 0.04, ALP_STONE);
+  b.box([half + 2.6, -1.4, -1], 5.2, 2.6, high + 3, -0.05, ALP_STONE);
+  b.box([0, -1.4, high + 1.2], 2 * half + 9, 2.6, 4.4, 0, ALP_STONE);
+  // The gallery: its walls, ceiling and floor narrowing from the portal to its black
+  // end (dark rock, darker and darker), two timber sets inside
+  const end = { x: half * 0.62, z: high * 0.66 };
+  const front = [
+    [-half, 0, 0],
+    [half, 0, 0],
+    [half, 0, high],
+    [-half, 0, high],
+  ] as Vec[];
+  const back = [
+    [-end.x, -deep, 0],
+    [end.x, -deep, 0],
+    [end.x, -deep, end.z],
+    [-end.x, -deep, end.z],
+  ] as Vec[];
+  quad(b, front[0], back[0], back[3], front[3], ALP_GALLERY, false, true);
+  quad(b, back[1], front[1], front[2], back[2], ALP_GALLERY, false, true);
+  quad(b, front[3], back[3], back[2], front[2], ALP_GALLERY_DARK, false, true);
+  quad(b, front[0], front[1], back[1], back[0], ALP_GALLERY_DARK, false, true);
+  quad(b, back[0], back[1], back[2], back[3], ALP_BLACK, false, true);
+  for (const t of [0.35, 0.7]) {
+    const x = half + (end.x - half) * t;
+    const z = high + (end.z - high) * t;
+    const y = -deep * t + 0.2;
+    for (const s of [-1, 1]) {
+      b.box([s * (x - 0.3), y, 0], 0.5, 0.4, z, 0, ALP_GALLERY_WOOD);
+    }
+    b.box([0, y, z - 0.5], 2 * x, 0.4, 0.5, 0, ALP_GALLERY_WOOD);
   }
-  b.box([0, 6.2, 8], 9.6, 1.2, 1.2, 0, ALP_WOOD_DARK);
-  b.prism([-3.2, 6.6, 0.8], [3.2, 6.6, 6.8], 0.3, 0.3, 4, ALP_WOOD);
-  b.prism([3.2, 6.6, 0.8], [-3.2, 6.6, 6.8], 0.3, 0.3, 4, ALP_WOOD);
+  // (its rails going in, to the dark)
+  for (const x of [-1.6, 1.6]) {
+    b.box([x * 0.85, -deep / 2 + 0.6, 0], 0.35, deep + 1.4, 0.35, 0, ALP_RAIL);
+  }
+  // The portal: its posts, its lintel, the plank hood over it
+  for (const s of [-1, 1]) {
+    b.prism(
+      [s * (half + 0.4), 0.5, -1],
+      [s * (half + 0.3), 0.5, high + 0.4],
+      0.7,
+      0.6,
+      4,
+      ALP_WOOD_DARK
+    );
+  }
+  b.box([0, 0.5, high], 2 * half + 3, 1.4, 1.4, 0, ALP_WOOD_DARK);
   quad(
     b,
-    [-5.4, 5.4, 10.4],
-    [5.4, 5.4, 10.4],
-    [5.4, 9, 8.6],
-    [-5.4, 9, 8.6],
+    [-half - 2, 0, high + 2.6],
+    [half + 2, 0, high + 2.6],
+    [half + 2, 3.6, high + 1],
+    [-half - 2, 3.6, high + 1],
     ALP_WOOD,
     false,
     true
   );
-  for (const x of [-1.6, 1.6]) {
-    b.box([x, 7.6, 0], 0.4, 3.6, 0.4, 0, ALP_RAIL);
+  // (a lantern hung on a bracket by the door, lit)
+  b.box([half + 1.8, 0.8, high - 1.6], 0.3, 1.8, 0.3, 0, ALP_RAIL);
+  b.box([half + 1.8, 1.6, high - 3.4], 0.2, 0.2, 1.8, 0, ALP_RAIL);
+  b.box([half + 1.8, 1.6, high - 5.2], 1.1, 1.1, 0.25, 0, ALP_RAIL);
+  flame(b, half + 1.8, 1.6, high - 5, 0.4, 1.4, ALP_FLAME);
+  b.pyramid([half + 1.8, 1.6, high - 3.6], 1.4, 0.8, 0, ALP_ROOF_DARK);
+}
+
+/**
+ * The mine's spoil heap: a mound of grey rubble tipped out of its wagons, a few big
+ * stones rolled down its foot, a shovel left stuck in it
+ */
+function alpineSpoil(b: LowPolyBuilder) {
+  b.blob([0, 0, 0], 7, 4.6, ALP_SPOIL, 0.25);
+  b.blob([-2, 1.4, 2], 4.4, 3, ALP_STONE_DARK, 0.3);
+  b.blob([2.6, -1.6, 1.4], 3.6, 2.6, ALP_SPOIL, 0.3);
+  for (const [x, y, r] of [
+    [6.2, 2, 1.2],
+    [-5.8, -3, 1],
+    [4, 5.6, 0.9],
+    [-3, 5.8, 1.1],
+  ]) {
+    b.blob([x, y, 0.3], r, r * 0.8, ALP_STONE, 0.3);
   }
+  b.prism([1.2, 0.6, 3.2], [2.4, 1.4, 7.4], 0.18, 0.18, 4, ALP_WOOD);
+  b.box([1, 0.45, 2.2], 1.2, 0.3, 1.6, 0.6, ALP_RAIL);
 }
 
 /** A plank shed: its walls, a lean-to roof of rusty iron, its door on the front */
@@ -25614,7 +25729,8 @@ function alpineLantern(b: LowPolyBuilder) {
  * SOLID_VARIANTS): the hermitage's hall (1) and belfry (2), a prayer-flag line (4: the
  * kart drives under it), the watchtower (8), the mine's mouth in its rock (16), a shed
  * (32), a wagon on its rails (64), the shepherd's hut (128), a dry-stone wall's
- * section (256), a cairn (512), a lantern on its post (1024)
+ * section (256), a cairn (512), a lantern on its post (1024), the mine's spoil heap
+ * (2048)
  */
 function alpineSiteParts(b: LowPolyBuilder, part: PropPart) {
   const bits = ALPINE_SITE.bits;
@@ -25629,6 +25745,7 @@ function alpineSiteParts(b: LowPolyBuilder, part: PropPart) {
   part(bits.wall, 1, 0, () => alpineWall(b));
   part(bits.cairn, 1, 0, () => alpineCairn(b));
   part(bits.lantern, 1, 0, () => alpineLantern(b));
+  part(bits.spoil, 1, 0, () => alpineSpoil(b));
 }
 
 // ---- The north-west heights' places (tools/hub/highlands_west.py) ----
@@ -25646,6 +25763,7 @@ const HW_ROPE = "#d9c58c";
 const HW_PAPER = "#f7f4ec";
 const HW_WATER = "#62c8c2";
 const HW_WATER_DEEP = "#3f9fa8";
+const HW_FOAM = "#eef8f6";
 const HW_GOLD = "#e2b64c";
 const HW_LOG = "#9c7148";
 const HW_LOG_END = "#e2c38c";
@@ -25792,40 +25910,127 @@ function highWishes(b: LowPolyBuilder) {
 }
 
 /**
- * A hot spring's pool: a ring of stones round it (big ones at its corners), its water
- * clear and turquoise, darker in its middle, glowing a little (bright: warm, the snow
- * never lies on it)
+ * A ring of dressed stones round an ellipse (half sizes rx, ry), from z0 to z1: `n`
+ * blocks set along it, `thick` across, alternately pale and dark; capped with flat
+ * slabs (`cap`: their colour) a little proud of the wall, uneven, a rounded stone
+ * on every fourth, but where `gap` (its angle, radians, and the height its block
+ * stops at: the front's spill) leaves a notch
  */
-function highPool(b: LowPolyBuilder) {
-  const { rx, ry } = HIGH_SITE.pool;
-  const n = 14;
-  const water: Vec[] = [];
-  const deep: Vec[] = [];
+function stoneRing(
+  b: LowPolyBuilder,
+  rx: number,
+  ry: number,
+  z0: number,
+  z1: number,
+  thick: number,
+  n: number,
+  cap: string,
+  gap?: { a: number; z: number }
+) {
+  const length = ((2 * Math.PI * Math.hypot(rx, ry)) / Math.SQRT2 / n) * 1.12;
   for (let k = 0; k < n; k++) {
     const a = (k / n) * Math.PI * 2;
     const [c, s] = [Math.cos(a), Math.sin(a)];
-    water.push([c * (rx - 1.2), s * (ry - 1.2), 0.9]);
-    deep.push([c * rx * 0.45, s * ry * 0.45, 0.95]);
-    b.blob(
-      [c * rx, s * ry, -0.2],
-      2 + (k % 3) * 0.4,
-      1.8 + (k % 2) * 0.5,
-      k % 3 ? HW_STONE : HW_STONE_DARK,
-      0.25
+    const r = Math.atan2(ry * c, -rx * s);
+    const color = k % 3 ? HW_STONE : HW_STONE_DARK;
+    const off = gap ? Math.abs(a - gap.a) % (2 * Math.PI) : Math.PI;
+    const notch = gap && Math.min(off, 2 * Math.PI - off) < Math.PI / n;
+    const lift = (((k * 7) % 3) - 1) * 0.12;
+    const top = notch ? gap.z : z1 - 0.5 + lift;
+    b.box([c * rx, s * ry, z0], length, thick, top - z0, r, color);
+    if (!notch) {
+      b.box([c * rx, s * ry, top], length * 0.96, thick + 0.5, 0.5, r, cap);
+      if (k % 4 === 1) {
+        const out = 1 + (thick * 0.4) / Math.hypot(rx, ry);
+        b.blob([c * rx * out, s * ry * out, top + 0.6], 1.1, 0.8, color, 0.3);
+      }
+    }
+  }
+}
+
+/** A hot spring's water: an ellipse (half sizes rx, ry) at z, turquoise, deeper in
+ * its middle, glowing a little (bright: warm, the snow never lies on it) */
+function springWater(b: LowPolyBuilder, rx: number, ry: number, z: number) {
+  const n = 14;
+  for (let k = 0; k < n; k++) {
+    const [a0, a1] = [(k / n) * Math.PI * 2, ((k + 1) / n) * Math.PI * 2];
+    const ring = (a: number, f: number, dz: number): Vec => [
+      Math.cos(a) * rx * f,
+      Math.sin(a) * ry * f,
+      z + dz,
+    ];
+    b.tri([0, 0, z], ring(a0, 1, 0), ring(a1, 1, 0), HW_WATER, false, true);
+    b.tri(
+      [0, 0, z + 0.05],
+      ring(a0, 0.5, 0.05),
+      ring(a1, 0.5, 0.05),
+      HW_WATER_DEEP,
+      false,
+      true
     );
   }
-  // (its water glowing a little: warm, never under the snow)
-  for (let k = 0; k < n; k++) {
-    b.tri([0, 0, 0.9], water[k], water[(k + 1) % n], HW_WATER, false, true);
-    b.tri([0, 0, 0.95], deep[k], deep[(k + 1) % n], HW_WATER_DEEP, false, true);
-  }
-  for (const [x, y] of [
-    [rx - 1, ry - 1.5],
-    [-rx + 1.4, ry - 1],
-    [rx - 1.6, -ry + 1.2],
-    [-rx + 1, -ry + 1.6],
+}
+
+/**
+ * A hot spring's pool: its turquoise water raised in a basin of dressed stones (its
+ * rim at the kart's eye: the water seen over it from the kart), flat slabs capping
+ * it, a broad sitting stone at its +x end (the macaques', hub-wildlife.ts
+ * MACAQUE_RING), boulders round its foot
+ */
+function highPool(b: LowPolyBuilder) {
+  const { rx, ry, rim, water } = HIGH_SITE.pool;
+  b.box([0, 0, -1], 1.38 * rx, 1.38 * ry, water - 0.6, 0, HW_STONE_DARK);
+  stoneRing(b, rx, ry, -1, rim, 2.6, 14, HW_STONE_PALE);
+  springWater(b, rx - 1.2, ry - 1.2, water);
+  b.box([rx + 0.4, 0, rim - 0.7], 4.4, 5.4, 0.75, 0.05, HW_STONE_PALE);
+  for (const [x, y, r] of [
+    [rx - 1.5, ry + 0.4, 2.4],
+    [-rx - 0.4, ry - 1.6, 2.6],
+    [-rx + 1, -ry - 0.2, 2.2],
+    [rx + 1.6, -ry + 1, 2],
   ]) {
-    b.blob([x, y, -0.4], 2.6, 2.6, HW_STONE_PALE, 0.3);
+    b.blob([x, y, 0], r, r * 0.9, HW_STONE_PALE, 0.3);
+  }
+}
+
+/**
+ * The hot springs' upper basin: raised on a plinth of dressed stones (two courses), its
+ * water higher than the pools', spilling over a notch at its front (+y) down the wall
+ * in a turquoise sheet to a foam of white at its foot (into the pool below it); a few
+ * stone steps up its side (+x)
+ */
+function highTerrace(b: LowPolyBuilder) {
+  const { rx, ry, rim, water } = HIGH_SITE.terrace;
+  b.box([0, 0, -1.5], 1.38 * rx, 1.38 * ry, water - 0.4, 0, HW_STONE_DARK);
+  stoneRing(b, rx + 0.5, ry + 0.5, -1.5, rim * 0.55, 3.2, 16, HW_STONE_DARK);
+  stoneRing(b, rx, ry, rim * 0.55 - 0.5, rim, 2.6, 16, HW_STONE_PALE, {
+    a: Math.PI / 2,
+    z: water - 0.5,
+  });
+  springWater(b, rx - 1.2, ry - 1.2, water);
+  // (the spill: a lip in the notch, the sheet falling down the wall, its foam)
+  b.box([0, ry - 0.4, water - 0.5], 3.2, 2.2, 0.5, 0, HW_WATER);
+  quad(
+    b,
+    [-1.5, ry + 0.7, water],
+    [1.5, ry + 0.7, water],
+    [1.9, ry + 2.6, 0.4],
+    [-1.9, ry + 2.6, 0.4],
+    HW_WATER,
+    true,
+    true
+  );
+  b.blob([0, ry + 2.8, 0.2], 2.2, 0.8, HW_FOAM, 0.3);
+  // (its steps up the side)
+  for (let k = 0; k < 3; k++) {
+    b.box(
+      [rx + 3.6 - k * 1.3, 1, -1],
+      1.6,
+      3.4,
+      1 + ((k + 1) * (rim - 1)) / 3,
+      0,
+      k % 2 ? HW_STONE : HW_STONE_PALE
+    );
   }
 }
 
@@ -26016,7 +26221,7 @@ function highSemaphore(b: LowPolyBuilder) {
  * (island.ts SOLID_VARIANTS): the fox shrine's hall (1), its fountain (2), a white
  * fox (4), the wishes' rack (8), a hot spring's pool (16), the bathhouse (32), the
  * sawmill (64), a pile of logs (128), the woodcutter's stump and sawhorse (256), the
- * semaphore (512)
+ * semaphore (512), the hot springs' upper basin (1024)
  */
 function highSiteParts(b: LowPolyBuilder, part: PropPart) {
   const bits = HIGH_SITE.bits;
@@ -26030,6 +26235,7 @@ function highSiteParts(b: LowPolyBuilder, part: PropPart) {
   part(bits.logpile, 1, 0, () => highLogpile(b));
   part(bits.chopping, 1, 0, () => highChopping(b));
   part(bits.semaphore, 1, 0, () => highSemaphore(b));
+  part(bits.terrace, 1, 0, () => highTerrace(b));
 }
 
 /**
