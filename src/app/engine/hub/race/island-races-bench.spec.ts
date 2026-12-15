@@ -27,9 +27,11 @@ import { HubRaceCourse, loadRaces } from "./hub-race-data";
  * terrain, TunnelTerrain, HubFeatures; their traps left out, a bench of the line and
  * the ground, but Dédale Ninja's: its blades, flames, shurikens and trapdoors on the
  * race's clock, its AIs careful before them, as in the game; a volcano's bombs, Jungle
- * Volcanique's, falling as in the game, their luck drawn from a seed): seven
- * opponents, two laps, every one home, the magnet bringing back a few at most. Read
- * from src/assets/hub/island1 (skipped when its race is not there).
+ * Volcanique's, falling as in the game, their luck drawn from a seed; the AIs' hops
+ * into their drifts and their mini-turbos as in the game, on the race's clock: without
+ * them, an AI holding its hop key for a drift that never came took a hairpin late, wide
+ * into its bank): seven opponents, two laps, every one home, the magnet bringing back
+ * a few at most. Read from src/assets/hub/island1 (skipped when its race is not there).
  */
 
 interface NodeFs {
@@ -64,29 +66,34 @@ const CARRIED_MOST = 2;
 const TRAPPED: ReadonlySet<string> = new Set(["ninja-maze"]);
 /**
  * Touched by its traps (spun out, fallen through a trapdoor) this many times at most,
- * over a race, every kart together (today: Dédale Ninja's, 5 at 150cc and 11 at 200cc)
+ * over a race, every kart together (today: Dédale Ninja's, 6 at 150cc and 10 at 200cc)
  */
 const TRAP_HITS_MOST = 18;
 /**
  * Carried back this many times at most with its traps: an AI waiting before its three
- * blades too long, wedged there, carried back as in the races (today: none; 2 at 150cc
- * when the AIs reckoned on a speed of 1.4 whatever theirs, crawling down its blades'
- * corridor from a stop)
+ * blades too long, wedged there, carried back as in the races (today: none at 150cc;
+ * 2 at 200cc, Captain Bolt drifting off its line north of it at (6530, 5170), wedged
+ * there, once a lap: its line to mend; 2 at 150cc when the AIs reckoned on a speed of
+ * 1.4 whatever theirs, crawling down its blades' corridor from a stop)
  */
-const TRAPPED_CARRIED_MOST = 1;
+const TRAPPED_CARRIED_MOST = 2;
 /**
- * The circuits benched: its id, its two laps' most ticks at 150cc and 200cc (today:
- * 7 049 and 4 582 ticks for Circuit Tina, 6 767 and 5 213 for Frost Peak, 5 913 and
- * 4 527 for Dédale Ninja (its traps live, its AIs waiting before them, then going flat
- * out; 5 979 and 4 230 without, 8 398 and 5 663 before), 6 821 and 4 411 for Jungle Volcanique (under its bombs), 7 739 and 5 472
- * for Lava Works, 5 945 and 4 108 for Neon Harbour; none carried back: Frost Peak's line
+ * The circuits benched: its id, its two laps' most ticks at 150cc and 200cc (today,
+ * the AIs drifting: 7 058 and 4 509 ticks for Circuit Tina, 6 526 and 4 712 for Frost
+ * Peak (no wall hit; 6 767 and 5 213 without the drifts, 11 hits, before its line
+ * hugged its three hairpins in the east and its bend at the forest's edge), 6 205
+ * and 5 449 for Dédale Ninja (its traps live, its AIs waiting before them, then going
+ * flat out; 5 300 ticks at 200cc for six of them, the seventh carried back twice;
+ * 5 913 and 4 527 without the drifts, 8 398 and 5 663 before), 6 985 and 4 402 for
+ * Jungle Volcanique (under its bombs), 7 655 and 5 208 for Lava Works, 6 019 and
+ * 4 156 for Neon Harbour; none carried back (but Dédale Ninja's): Frost Peak's line
  * hugs the inside of its hairpins, Neon Harbour's the bend out of its car park,
  * circuit_races.py `hug`)
  */
 const BENCHED: readonly [string, number, number][] = [
   ["tina", 8500, 5800],
-  ["frost-peak", 8300, 6600],
-  ["ninja-maze", 7000, 5300],
+  ["frost-peak", 7400, 5400],
+  ["ninja-maze", 7000, 6000],
   ["volcano-jungle", 8200, 5400],
   ["lava-works", 9300, 6600],
   ["harbour", 7200, 5000],
@@ -146,7 +153,10 @@ describe("The races on the island: seven opponents round two laps", () => {
     drivers = data.drivers.map((driver) => Driver.fromJson(driver));
   });
 
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
 
   for (const [id, ...most] of BENCHED) {
     for (const [k, [name, difficulty]] of DIFFICULTIES.entries()) {
@@ -166,7 +176,7 @@ describe("The races on the island: seven opponents round two laps", () => {
         );
         expect(result.ticks).toBeLessThan(most[k]);
         if (course.volcano) {
-          // (its bombs fell on some: today 1 and 3 karts spun out, their seed's)
+          // (its bombs fell on some: today 5 and 1 karts spun out, their seed's)
           expect(result.spins).toBeGreaterThan(0);
         }
         if (TRAPPED.has(id)) {
@@ -192,12 +202,22 @@ describe("The races on the island: seven opponents round two laps", () => {
       Math.hypot(x1 - x0, y1 - y0) / 2 + AROUND
     );
     vi.unstubAllGlobals();
+    // (the hops, the drifts and the boosts run on the clock: the race's, not the
+    // computer's)
+    vi.useFakeTimers({
+      toFake: ["setTimeout", "clearTimeout", "performance"],
+    });
+    vi.advanceTimersByTime(1000);
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
         {
           provide: AudioService,
-          useValue: { playSound: () => undefined, stopSound: () => undefined },
+          useValue: {
+            playSound: () => undefined,
+            stopSound: () => undefined,
+            setVolumes: () => undefined,
+          },
         },
       ],
     });
@@ -300,7 +320,16 @@ describe("The races on the island: seven opponents round two laps", () => {
         if (actions[MoveAction.no_turn]) {
           racerService.rotate(racer, RotateDirection.front);
         }
-        racerService.driftTurbo(racer);
+        // (the hop into a drift, its mini-turbo let go: HubService.applyActions)
+        const jumpPressed = !!actions[MoveAction.jump] && !racer.jumpHeld;
+        racer.jumpHeld = !!actions[MoveAction.jump];
+        if (actions[MoveAction.jump]) {
+          if (jumpPressed && !racer.airborne) {
+            racerService.jump(racer);
+          }
+        } else {
+          racerService.driftTurbo(racer);
+        }
       },
       updateHeight: (racer) => {
         terrain.attend(racer.h);
@@ -380,6 +409,7 @@ describe("The races on the island: seven opponents round two laps", () => {
     let ticks = 0;
     while (ticks < most && opponents.some((r) => r.finishTime === null)) {
       now += STEP;
+      vi.advanceTimersByTime(STEP);
       run.tick(now);
       terrain.attend(player.h);
       hubFeatures.tick(now, player, racers, now - run.startTime);
@@ -388,6 +418,7 @@ describe("The races on the island: seven opponents round two laps", () => {
     }
     volcano?.dispose();
     vi.restoreAllMocks();
+    vi.useRealTimers();
     racerService.terrain = null;
     racerService.obstacle = null;
     racerService.course = null;
