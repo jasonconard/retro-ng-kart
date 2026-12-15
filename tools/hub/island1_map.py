@@ -116,7 +116,8 @@ from mountain_roads import lay_half_tunnels, lay_mountain_roads
 from mountain_sites import place_mountain_sites
 from race_buildings import place_race_buildings
 from road_surface import embank_roads, even_roads
-from signposts import LATE_PLACES, SIGN_PLACES, place_signposts, sign_late_places
+from signposts import (GORGE_PLACES, LATE_PLACES, SIGN_PLACES, place_signposts,
+                       sign_forks_and_gorge, sign_late_places)
 from shallows import wade_bits, wade_levels
 from river_jumps import lay_river_jumps
 from fords import lay_fords, place_ford_marks
@@ -3389,10 +3390,10 @@ def export(data, out_dir, holes=()):
     # the post standing there, else a post of their own (after the open lands' paths,
     # the last: every other post, arrow, road, trail and prop stays where it was; the
     # plants under the new posts removed)
+    sign_roads = [resample_px(r) for r in data["roads"]] + [sum(approaches, []),
+                                                             back_approaches[0], back_route]
     props = sign_late_places(
-        fin, names, props, PROP_TYPES, CELL,
-        [resample_px(r) for r in data["roads"]] + [sum(approaches, []),
-                                                    back_approaches[0], back_route],
+        fin, names, props, PROP_TYPES, CELL, sign_roads,
         trails, [np.array(cell((x, y))) * CELL for _, _, x, y in SITES],
         FOOTPRINTS, HUB_PROP_SCALE, len(SITES), SEED + 6100)
     approaches = approaches + gate_approaches + back_approaches
@@ -3675,6 +3676,15 @@ def export(data, out_dir, holes=()):
     # biome as exported, off the roads, the water and the pieces; nothing else moves)
     props = lay_mars_fauna(props, PROP_TYPES, hq * HEIGHT_UNIT, attrs, biomes, names,
                            CELL, SEED + 5202)
+    # The last signposts (signposts.py sign_forks_and_gorge): a small post at each fork
+    # of the trails up to the late places, its arrows to each way's place, and Gorge
+    # rouage's places named from the roads they are driven to from (last of the props,
+    # after the gorge's places are laid: every other post, arrow and prop stays where
+    # it was; the plants under the new posts removed)
+    props = sign_forks_and_gorge(
+        fin, names, props, PROP_TYPES, CELL, sign_roads, trails + late_paths,
+        [np.array(cell((x, y))) * CELL for _, _, x, y in SITES],
+        FOOTPRINTS, HUB_PROP_SCALE, len(SITES), SEED + 6200)
     rcols, rrows = W // REGION, H // REGION
     for ry in range(rrows):
         for rx in range(rcols):
@@ -3774,8 +3784,9 @@ def export(data, out_dir, holes=()):
         highlands_sites(hq * HEIGHT_UNIT, CELL) +
         open_sites(hq * HEIGHT_UNIT, CELL),
         # (the places named on the signposts that are not sites: after the sites; the
-        # late places' after them, sign_late_places)
-        "signNames": [name for _, name, _ in SIGN_PLACES + LATE_PLACES],
+        # late places' after them, sign_late_places; Gorge rouage's last,
+        # sign_forks_and_gorge)
+        "signNames": [name for _, name, _ in SIGN_PLACES + LATE_PLACES + GORGE_PLACES],
         "spawn": {"x": village["x"], "y": village["y"], "direction": round(direction)},
         "roads": all_roads,
         # The circuits' own ground (their maps, turned)

@@ -94,7 +94,8 @@ placed where it was; most remove the plants under their own pieces.
 12. `place_signposts` (`signposts.py`).
 12b. `lay_alpine_north`, `lay_highlands_west`, `lay_open_lands`, then
     `sign_late_places` (`signposts.py`): their places named where their paths leave
-    the roads.
+    the roads (`sign_forks_and_gorge`, last of the props after `lay_mars_fauna`: the
+    trails' forks and Gorge rouage's places).
 13. `lay_quays` (`quays.py`), then `lay_promenade` (`promenade.py`).
 14. `soften_steps` (`soft_steps.py`), then `lay_footings` (`footings.py`).
 15. `lay_streams` (`streams.py`).
@@ -849,8 +850,31 @@ the site's name. The export calls it after `lay_half_tunnels`, before the quays,
   places' site ids, `plaine-tharsis`). Today: 11 new posts, and arrows on 2 standing
   ones ((5 973, 16 209): « Plaine de Tharsis »; (19 096, 5 616): Tour de guet des
   Cimes, Mine du Filon gris 6 km); no place left out. The arrows sit at the trail's
-  start on the road, not at the forks further up where a path joins another (the hot
-  springs', the mine's).
+  start on the road; two starts closer than LATE_GROUP (300 px) along a road, neither
+  by a standing post, share one post (the nearest places' start keeps it, the other's
+  arrows point along the road to its trail: « Relais du Mirage » and « Les Voitures
+  plantées » on (16 192, 17 098)).
+- The forks and Gorge rouage (`sign_forks_and_gorge`, SEED + 6200, called last of the
+  props, after `lay_mars_fauna`: no later pass sees the new posts, every other post
+  stays). The trails as a graph (`_trail_graph`: their ends, the points another
+  trail's end meets, each named place's nearest trail sample within LATE_NEAR, merged
+  within TRAIL_MEET); at each node of 3 ways or more (its trails, the places right
+  there) off the roads and LATE_JOIN from every post, each way's nearest place
+  (`_fork_arrows`: Dijkstra along the trails, never back through the fork nor past a
+  road) on a small post (FORK_SCALE, FORK_POST_FROM px out in the widest corner,
+  PLACE_KEEP px from every named place's point) if 2 places at least. Gorge rouage's
+  six places (GORGE_PLACES: gorge_places.py's five and the mine, their names after
+  LATE_PLACES' in `signNames`: 29 of the atlas' 64 rows) have no trail: their ways
+  from a road (GORGE_WAYS, hand-drawn: across the foreland, over the east plateau,
+  the track's west wall and cornice, the west arm's floor) are named as the late
+  places', on the post standing within LATE_JOIN or a post of their own
+  (GORGE_POST_FROM; the canyon's circuit square not kept clear, its track is a
+  road's flag). Today: 2 fork posts ((12 402, 2 849): Sources chaudes des Macaques,
+  Bergerie des Estives; (20 615, 3 685): Tour de guet des Cimes, Mine du Filon gris),
+  Les Tourelles on the desert crossroads' post (17 828, 17 370), Mine de la Veine
+  rousse and Source de Laiton by the access road's end (19 416, 18 261), Belvédère
+  des Lacets, Moulin à toile and Fonderie froide at the back way's head (20 969,
+  17 325).
 
 Today: 28 signposts, 0 plants removed. In the country 23 (3 × 1, 14 × 2, 6 × 3
 arrows): 12 at the roads' crossroads ((7 433, 12 644) by Circuit Tina; (4 333,

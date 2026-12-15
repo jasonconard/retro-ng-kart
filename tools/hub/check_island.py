@@ -59,7 +59,7 @@ from footings import floating
 from gorge import check as check_gorge
 from frost_run import run_crossings
 from road_surface import EVEN_TOL, frozen_points, frozen_rows, ribbon_creases, ribbon_gaps
-from signposts import APART, LATE_PLACES, SIGN_PLACES, signed_sites
+from signposts import APART, GORGE_PLACES, LATE_PLACES, SIGN_PLACES, signed_sites
 from waterfalls import (FOOT_GAP, MIST_GAP, MIST_NEAR, PLUNGE_MIN, PLUNGE_THROUGH,
                         TOP_GAP, mist_gaps, plunge_gaps, veil_gaps)
 from island1_map import FOOTPRINTS, HUB_PROP_SCALE, RUIN_FOOTPRINTS
@@ -124,7 +124,8 @@ SIGNPOST_SITES = (
     ((4822, 13914), ("robot-factory",)),
     ((4132, 8058), ("dojo-arena",)),
     # (the late places' arrows, signposts.py sign_late_places: on the posts standing
-    # there or on their own at their paths' starts)
+    # there or on their own at their paths' starts; the desert's diner and planted
+    # cars on one)
     ((5973, 16209), ("plaine-tharsis",)),
     ((17101, 4800), ("alpine-ermitage",)),
     ((16313, 4767), ("alpine-refuge",)),
@@ -133,11 +134,17 @@ SIGNPOST_SITES = (
     ((7313, 3124), ("hw-sanctuaire",)),
     ((7756, 2890), ("hw-semaphore",)),
     ((9925, 3158), ("hw-scierie",)),
-    ((16192, 17098), ("open-relais",)),
-    ((15935, 17063), ("open-voitures",)),
+    ((16192, 17098), ("open-relais", "open-voitures")),
     ((7535, 13863), ("open-guinguette",)),
     ((8069, 14934), ("open-rucher",)),
     ((24842, 7654), ("open-observatoire",)),
+    # (the trails' forks and Gorge rouage's places, sign_forks_and_gorge: last of the
+    # props)
+    ((12402, 2849), ("hw-onsen", "alpine-bergerie")),
+    ((20615, 3685), ("alpine-tour", "alpine-mine")),
+    ((17828, 17370), ("gorge-tourelles",)),
+    ((19416, 18261), ("gorge-mine", "gorge-source")),
+    ((20969, 17325), ("gorge-belvedere", "gorge-moulin", "gorge-fonderie")),
 )
 #: Props that may stand on a road or a bridge (arches, lampposts, the circuits' own)
 #: (and the birds flying above; the mountain roads' walls on its edge, their galleries
@@ -798,7 +805,7 @@ def main():
     # (the signposts: no destination lost, SIGNPOST_SITES)
     signed = signed_sites(props, types, [site["id"] for site in info["sites"]
                                          if not site.get("unsigned")] +
-                          [sid for sid, _, _ in SIGN_PLACES + LATE_PLACES])
+                          [sid for sid, _, _ in SIGN_PLACES + LATE_PLACES + GORGE_PLACES])
     lost = [(sid, x, y) for (x, y), sids in SIGNPOST_SITES for sid in sids
             if not any(sid in named and np.hypot(x - u, y - v) < APART
                        for (u, v), named in signed.items())]
