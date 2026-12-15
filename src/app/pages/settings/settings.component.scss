@@ -231,6 +231,12 @@ $danger: #ff6b6b;
     color: $muted;
     font-size: 12px;
   }
+
+  // The renderer really drawing (WebGPU may fall back on WebGL 2)
+  .engine-used {
+    font-size: 11px;
+    opacity: 0.8;
+  }
 }
 
 .row-volume,

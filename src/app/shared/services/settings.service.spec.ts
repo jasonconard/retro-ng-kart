@@ -60,4 +60,15 @@ describe("SettingsService", () => {
     expect(clean.showFps).toBe(DEFAULT_SETTINGS.showFps);
     expect(clean.stickSensitivity).toBe(1);
   });
+
+  it("keeps the renderer chosen, WebGL by default", () => {
+    expect(DEFAULT_SETTINGS.renderer).toBe("webgl");
+    expect(SettingsService.clean({ renderer: "webgpu" }).renderer).toBe(
+      "webgpu"
+    );
+    expect(SettingsService.clean({ renderer: "auto" }).renderer).toBe("auto");
+    expect(SettingsService.clean({ renderer: "vulkan" }).renderer).toBe(
+      "webgl"
+    );
+  });
 });

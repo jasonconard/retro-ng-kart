@@ -11,6 +11,10 @@ import { Router } from "@angular/router";
 import { MenuScreenComponent } from "../../menu/ui/menu-screen.component";
 import { IconComponent } from "../../menu/ui/icon.component";
 import {
+  RENDERER_USED_LABELS,
+  rendererUsed,
+} from "../../engine/render/renderer-choice";
+import {
   DEFAULT_SETTINGS,
   Settings,
   SettingsService,
@@ -90,6 +94,11 @@ export class SettingsComponent implements OnDestroy {
     () => SECTIONS.find((s) => s.id === this.section()) ?? SECTIONS[0]
   );
   readonly rows = computed(() => ROWS[this.section()]);
+  /** The renderer really drawing the last race or showroom (WebGPU may fall back) */
+  readonly engineUsed = computed(() => {
+    const used = rendererUsed();
+    return used ? RENDERER_USED_LABELS[used] : null;
+  });
   /** The line chosen with the keyboard */
   readonly focus = signal(0);
   readonly musicPlaying = signal(false);

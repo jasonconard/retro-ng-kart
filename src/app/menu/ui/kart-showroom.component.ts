@@ -19,6 +19,11 @@ import {
   WebGLRenderer,
 } from "three";
 import { Kart3d, Kart3dLook } from "../../engine/kart3d/kart3d";
+import {
+  AnyRenderer,
+  createRenderer,
+} from "../../engine/render/renderer-factory";
+import { SettingsService } from "../../shared/services/settings.service";
 
 /** Where the camera looks from (3/4 front), and at */
 const CAMERA = { x: 3.3, y: 1.7, z: 3.6, target: 0.55, fov: 26 };
@@ -80,7 +85,9 @@ export class KartShowroomComponent {
   readonly ready = signal(false);
   private readonly canvas =
     viewChild.required<ElementRef<HTMLCanvasElement>>("canvas");
-  private renderer: WebGLRenderer | null = null;
+  private readonly settings = inject(SettingsService);
+  private renderer: AnyRenderer | null = null;
+  private stopped = false;
   private readonly scene = new Scene();
   private readonly camera = new PerspectiveCamera(CAMERA.fov, 1, 0.1, 50);
   private kart: Kart3d | null = null;
@@ -95,7 +102,7 @@ export class KartShowroomComponent {
   constructor() {
     light(this.scene);
     placeCamera(this.camera);
-    afterNextRender(() => this.start());
+    afterNextRender(() => void this.start());
     effect(() => {
       const look = this.look();
       void this.build(look);
@@ -143,13 +150,20 @@ export class KartShowroomComponent {
     this.ready.set(true);
   }
 
-  private start() {
+  /** The renderer of the settings (WebGPU: initialised first, nothing drawn before) */
+  private async start() {
     const canvas = this.canvas().nativeElement;
-    this.renderer = new WebGLRenderer({
+    const { renderer } = await createRenderer({
+      choice: this.settings.value.renderer,
       canvas,
       antialias: true,
       alpha: true,
     });
+    if (this.stopped) {
+      renderer.dispose();
+      return;
+    }
+    this.renderer = renderer;
     this.renderer.outputColorSpace = SRGBColorSpace;
     this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
     this.last = performance.now();
@@ -192,6 +206,7 @@ export class KartShowroomComponent {
   }
 
   private stop() {
+    this.stopped = true;
     cancelAnimationFrame(this.frame);
     this.building++;
     this.kart?.dispose();
@@ -202,6 +217,7 @@ export class KartShowroomComponent {
 }
 
 // ---- still pictures (the options' previews) ----
+// (always WebGL, whatever the renderer setting: read back at once by toDataURL)
 
 let still: {
   renderer: WebGLRenderer;

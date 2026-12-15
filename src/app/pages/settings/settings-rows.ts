@@ -106,6 +106,18 @@ export const ROWS: Record<SectionId, SettingRow[]> = {
       ],
     },
     {
+      key: "renderer",
+      kind: "choice",
+      icon: "cpu",
+      name: "Moteur de rendu",
+      sub: "Courses et garage (l'île reste en WebGL)",
+      options: [
+        { value: "webgl", label: "WebGL" },
+        { value: "webgpu", label: "WebGPU (expérimental)" },
+        { value: "auto", label: "Auto" },
+      ],
+    },
+    {
       key: "hubProfile",
       kind: "choice",
       icon: "mountain",

@@ -1349,6 +1349,10 @@ export class HubService {
     this.sky = new HubSky(FAR_VIEW * 0.9);
     farScene.add(this.sky.group);
 
+    // Always WebGL, whatever the renderer setting: WebGPURenderer ignores
+    // onBeforeCompile and has no ShaderMaterial, and the island's shaders are GLSL
+    // (light, water, grass, mist...). TODO step 8: those in TSL, then the factory
+    // (engine/render/renderer-factory.ts) here too.
     const renderer = new WebGLRenderer({
       alpha: false,
       antialias: false,

@@ -32,6 +32,12 @@ import {
 import { forkJoin, Observable } from "rxjs";
 import { map, switchMap } from "rxjs/operators";
 import { CircuitService } from "./circuit.service";
+import {
+  AnyRenderer,
+  adaptPointsForWebGPU,
+  createRenderer,
+  createWebGLRenderer,
+} from "../render/renderer-factory";
 import { Circuit } from "../models/circuit";
 import { RacerService } from "./racer.service";
 import { ItemService } from "./item.service";
@@ -138,6 +144,13 @@ const degToRad = MathUtils.degToRad;
 
 // Keep the pre-r152 color pipeline (no sRGB conversion) so textures render as before.
 ColorManagement.enabled = false;
+
+/** The races' renderer: transparent over the 2D canvas, no antialiasing */
+const RACE_RENDERER = {
+  alpha: true,
+  antialias: false,
+  powerPreference: "high-performance",
+} as const;
 // Textures are loaded again on each race (retry): keep them in memory.
 Cache.enabled = true;
 
@@ -332,8 +345,10 @@ export class GameService {
   private container: HTMLElement | null = null;
   private camera: PerspectiveCamera | null = null;
   private scene: Scene | null = null;
-  private renderer: WebGLRenderer | null = null;
+  private renderer: AnyRenderer | null = null;
   private threeCanvas: HTMLCanvasElement | null = null;
+  /** WebGPU: the scene's adaptations undone (a WebGL renderer back) */
+  private undoWebGPU: (() => void) | null = null;
   private race: Race | null = null;
   private line: RacingLine | null = null;
   /**
@@ -587,46 +602,93 @@ export class GameService {
             ? createArenaMode(battle, this.arenaHost())
             : null;
 
-          this.renderer = new WebGLRenderer({
-            alpha: true,
-            antialias: false,
-            powerPreference: "high-performance",
+          // WebGL by default (the renderer it always was); WebGPU, chosen in the
+          // settings, initialised first (no frame drawn before)
+          const scene = this.scene;
+          const created = createRenderer({
+            choice: this.settings.value.renderer,
+            ...RACE_RENDERER,
+            onDeviceLost: () => this.fallBackToWebGL(),
           });
-          this.renderer.outputColorSpace = LinearSRGBColorSpace;
-          // By the quality chosen (sharp on high density screens, lighter on the
-          // phones), or retro pixels: few, big
-          this.renderer.setPixelRatio(this.pixelRatio());
-          this.renderer.setSize(container.clientWidth, container.clientHeight);
+          void created.then(
+            ({ renderer, webgpu }) => {
+              if (this.scene !== scene) {
+                // (the race left meanwhile)
+                renderer.dispose();
+                return;
+              }
+              if (webgpu) {
+                this.undoWebGPU = adaptPointsForWebGPU(scene, webgpu);
+              }
+              this.mountRenderer(renderer);
+              this.buildMinimap();
 
-          this.threeCanvas = this.renderer.domElement;
-          this.threeCanvas.style.zIndex = "13";
-          this.threeCanvas.style.imageRendering = this.settings.value
-            .retroPixels
-            ? "pixelated"
-            : "";
-          container.append(this.threeCanvas);
+              this.startAnimate();
 
-          this.controlsService.bindTouching(this.threeCanvas);
-          this.buildMinimap();
+              this.audioService.stopSound(SoundKey.stageFailed);
+              this.audioService.stopSound(SoundKey.stageSuccess);
+              this.audioService.playSound(SoundKey.stageMusic);
+              // (started in the background: paused at once, no time lost)
+              if (this.visibility.hidden()) {
+                this.setPaused(true);
+              }
 
-          this.startAnimate();
-
-          this.audioService.stopSound(SoundKey.stageFailed);
-          this.audioService.stopSound(SoundKey.stageSuccess);
-          this.audioService.playSound(SoundKey.stageMusic);
-          // (started in the background: paused at once, no time lost)
-          if (this.visibility.hidden()) {
-            this.setPaused(true);
-          }
-
-          observer.next(race);
-          observer.complete();
+              observer.next(race);
+              observer.complete();
+            },
+            (err) => observer.error(err)
+          );
         },
         error: (err) => observer.error(err),
       });
 
       return () => sub.unsubscribe();
     });
+  }
+
+  /** The renderer set up and its canvas laid over the 2D one (alpha: see through) */
+  private mountRenderer(renderer: AnyRenderer) {
+    const container = this.container;
+    this.renderer = renderer;
+    renderer.outputColorSpace = LinearSRGBColorSpace;
+    // By the quality chosen (sharp on high density screens, lighter on the
+    // phones), or retro pixels: few, big
+    renderer.setPixelRatio(this.pixelRatio());
+    renderer.setSize(container.clientWidth, container.clientHeight);
+
+    this.threeCanvas = renderer.domElement;
+    this.threeCanvas.style.zIndex = "13";
+    this.threeCanvas.style.imageRendering = this.settings.value.retroPixels
+      ? "pixelated"
+      : "";
+    container.append(this.threeCanvas);
+
+    this.controlsService.bindTouching(this.threeCanvas);
+  }
+
+  /**
+   * WebGPU's device lost mid-race: the race goes on with a WebGL renderer (a new
+   * canvas in place of the old one)
+   */
+  private fallBackToWebGL() {
+    if (
+      !this.renderer ||
+      this.renderer instanceof WebGLRenderer ||
+      !this.container ||
+      !this.scene
+    ) {
+      return;
+    }
+    const lost = this.renderer;
+    this.undoWebGPU?.();
+    this.undoWebGPU = null;
+    this.threeCanvas?.remove();
+    try {
+      lost.dispose();
+    } catch {
+      // (the device is gone already)
+    }
+    this.mountRenderer(createWebGLRenderer(RACE_RENDERER).renderer);
   }
 
   /**
@@ -2839,6 +2901,7 @@ export class GameService {
     }
     this.racerService.disposeRacerGeometries();
 
+    this.undoWebGPU = null;
     if (this.renderer) {
       this.renderer.dispose();
     }

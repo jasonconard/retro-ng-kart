@@ -272,6 +272,11 @@
                     @if (row.sub) {
                       <span>{{ row.sub }}</span>
                     }
+                    @if (row.key === "renderer" && engineUsed()) {
+                      <span class="engine-used"
+                        >Dernier utilisé : {{ engineUsed() }}</span
+                      >
+                    }
                   </span>
 
                   @switch (row.kind) {
