@@ -456,11 +456,17 @@ CIRCUITS = [
         # (raced on the island, under a dome: circuit_races.py; its banks features.json
         # `walls`, its tunnels open cuttings under their vaults; its racing line moved
         # toward the inside of its tight bends, the AIs' lanes closed there, `hug`:
-        # (x, y), reach, px: the hairpin west of the gorge, the hairpin over the gorge
-        # and its way out, the bend into the gallery; at 200cc a kart took them wide,
-        # off the road, up a bank or down into the gorge, and was carried back)
+        # (x, y), reach, px: its three hairpins down the east, the hairpin west of the
+        # gorge and the bend after it along the forest's edge, the hairpin over the
+        # gorge and its way out, the bend into the gallery; at 200cc a kart took them
+        # wide, off the road, up a bank, into the firs or down into the gorge, and was
+        # carried back; a kart not drifting them, slow to turn, ran out of its
+        # hairpins in the east into the bank outside, into the firs out of the bend)
         "island_race": {"margin": 72,
-                        "hug": [((424, 975), 150, 14), ((785, 1245), 110, 16),
+                        "hug": [((1146, 351), 110, 16), ((774, 495), 110, 16),
+                                ((1133, 644), 110, 16),
+                                ((424, 975), 150, 14), ((466, 1070), 120, 16),
+                                ((785, 1245), 110, 16),
                                 ((735, 1295), 110, 16), ((225, 1215), 150, 12)]},
     },
     {
