@@ -36,6 +36,7 @@ import {
 } from "./island";
 import type { HubLandmarks, Landmark } from "./hub-landmarks";
 import { GLOW, LAMP, LAMP_IDS, litByHub } from "./hub-light";
+import { hubNodes } from "./hub-node-materials";
 import {
   GRAIN_ALONG_MATERIALS,
   MATERIAL,
@@ -3671,7 +3672,7 @@ function harbourBoxMaterial(): MeshBasicMaterial {
       side: DoubleSide,
       map: harbourBoxAtlas(),
     }),
-    { key: "-part-box", patch: patchParts }
+    { key: "-part-box", patch: patchParts, nodes: hubNodes()?.props.parts() }
   );
 }
 
@@ -16419,7 +16420,7 @@ const PART_VERTEX = /* glsl */ `
 function partMaterial(): MeshBasicMaterial {
   return litByHub(
     new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
-    { key: "-part", patch: patchParts }
+    { key: "-part", patch: patchParts, nodes: hubNodes()?.props.parts() }
   );
 }
 
@@ -16456,6 +16457,7 @@ function signpostMaterial(): MeshBasicMaterial {
     new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
     {
       key: "-signpost",
+      nodes: hubNodes()?.props.signpost(SIGNPOST_NAMES),
       patch: (shader) => {
         patchParts(shader);
         Object.assign(shader.uniforms, SIGNPOST_NAMES);
@@ -16636,6 +16638,7 @@ function partSwayMaterial(height: number, sway: Sway): MeshBasicMaterial {
     new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
     {
       key: "-part-sway",
+      nodes: hubNodes()?.props.partSway(uniforms),
       patch: (shader) => {
         Object.assign(shader.uniforms, HUB_WIND, HUB_TIME, uniforms);
         shader.vertexShader = shader.vertexShader
@@ -16688,6 +16691,7 @@ function swayMaterial(height: number, sway: Sway): MeshBasicMaterial {
     new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
     {
       key: trample ? "-sway-trample" : "-sway",
+      nodes: hubNodes()?.props.sway(uniforms, trample),
       patch: (shader) => {
         Object.assign(shader.uniforms, HUB_WIND, HUB_TRAMPLE, uniforms);
         shader.vertexShader = shader.vertexShader
@@ -16740,6 +16744,7 @@ function spinMaterial(
     new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
     {
       key: upright ? "-spin-upright" : "-spin",
+      nodes: hubNodes()?.props.spin(uniforms, upright),
       patch: (shader) => {
         Object.assign(shader.uniforms, HUB_WIND, HUB_TIME, uniforms);
         shader.vertexShader = shader.vertexShader
@@ -16769,6 +16774,7 @@ function tintMaterial(): MeshBasicMaterial {
     new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
     {
       key: "-tint",
+      nodes: hubNodes()?.props.tint(),
       patch: (shader) => {
         shader.vertexShader = shader.vertexShader
           .replace(
@@ -19148,6 +19154,7 @@ function waterfallMaterial(): MeshBasicMaterial {
     new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
     {
       key: "-fall",
+      nodes: hubNodes()?.props.waterfall(),
       patch: (shader) => {
         shader.uniforms["uWindPhase"] = HUB_WIND.uWindPhase;
         shader.vertexShader = shader.vertexShader
@@ -19200,6 +19207,7 @@ function mistMaterial(): MeshBasicMaterial {
     }),
     {
       key: "-mist",
+      nodes: hubNodes()?.props.mist(),
       patch: (shader) => {
         Object.assign(shader.uniforms, HUB_TIME);
         shader.vertexShader = shader.vertexShader
@@ -19245,6 +19253,7 @@ function dustDevilMaterial(): MeshBasicMaterial {
     }),
     {
       key: "-dustdevil",
+      nodes: hubNodes()?.props.dustDevil(),
       patch: (shader) => {
         Object.assign(shader.uniforms, HUB_TIME);
         shader.vertexShader = shader.vertexShader
@@ -19307,6 +19316,7 @@ function signalMaterial(): MeshBasicMaterial {
     new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
     {
       key: "-signal",
+      nodes: hubNodes()?.props.signal(off),
       patch: (shader) => {
         Object.assign(shader.uniforms, HUB_TIME);
         shader.vertexShader = shader.vertexShader
@@ -23965,7 +23975,11 @@ const HOUSE_GRAIN: Readonly<Record<string, number>> = {
 function houseMaterial(): MeshBasicMaterial {
   return litByHub(
     new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
-    withMaterialGrain({ key: "-part", patch: patchParts })
+    withMaterialGrain({
+      key: "-part",
+      patch: patchParts,
+      nodes: hubNodes()?.props.parts(),
+    })
   );
 }
 
@@ -27233,6 +27247,7 @@ function worksMaterial(): MeshBasicMaterial {
     new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
     withMaterialGrain({
       key: "-part-turn",
+      nodes: hubNodes()?.props.works(),
       patch: (shader) => {
         patchParts(shader);
         shader.uniforms["uHubHour"] = HUB_TIME.uHubHour;
@@ -27332,6 +27347,7 @@ function mineMaterial(): MeshBasicMaterial {
     new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
     withMaterialGrain({
       key: "-part-mine",
+      nodes: hubNodes()?.props.mine(),
       patch: (shader) => {
         patchParts(shader);
         shader.vertexShader = shader.vertexShader
@@ -27490,6 +27506,7 @@ function steamMaterial(): MeshBasicMaterial {
     }),
     {
       key: "-steam",
+      nodes: hubNodes()?.props.steam(),
       patch: (shader) => {
         patchParts(shader);
         shader.vertexShader = shader.vertexShader
@@ -27540,6 +27557,46 @@ function steamMaterial(): MeshBasicMaterial {
     }
   );
 }
+
+/**
+ * The numbers the props' patched shaders compile in, for their TSL twins on a node
+ * renderer (hub/tsl/hub-props.tsl.ts: the same math, the same constants)
+ */
+export function propShaderNumbers() {
+  return {
+    blink: { mark: BLINK, period: BLINK_PERIOD, on: BLINK_ON },
+    cable: CABLE,
+    sign: { site: SIGNPOST_SITE, km: SIGNPOST_KM, night: SIGN_NIGHT },
+    fall: { column: FALL_COLUMN, band: FALL_BAND },
+    dustDevil: DUST_DEVIL,
+    signalHalf: SIGNAL_HALF,
+    works: {
+      hand: HAND,
+      nightLit: NIGHT_LIT,
+      rock: ROCK,
+      rockSwing: ROCK_SWING,
+      slideZ: SLIDE_Z,
+      slideX: SLIDE_X,
+      airshipBit: GORGE_WORKS.bits.airship,
+      airship: GORGE_WORKS.airship,
+    },
+    mine: {
+      life: GORGE_MINE.life,
+      roof: GORGE_MINE.roof,
+      wagon: MINE_WAGON,
+      wheel: MINE_WHEEL,
+      cage: MINE_CAGE,
+      pulley: MINE_PULLEY,
+      cableFoot: MINE_CABLE_FOOT,
+      dropFall: MINE_DROP_FALL,
+      rippleRing: MINE_RIPPLE_RING,
+    },
+    steam: { kinds: STEAM_KINDS, night: STEAM_NIGHT, lanterns: STEAM_LANTERNS },
+  };
+}
+
+/** The props' shaders' numbers (propShaderNumbers) */
+export type PropShaderNumbers = ReturnType<typeof propShaderNumbers>;
 
 // ---- The Mars of the south-west's wasteland (tools/hub/mars_base.py) ----
 

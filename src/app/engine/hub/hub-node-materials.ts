@@ -14,6 +14,7 @@ import type { WebGLRenderer } from "three";
 // (types only: three/webgpu is loaded on demand, out of the initial bundle)
 import type { Node, WebGPURenderer } from "three/webgpu";
 import type { HubGroundMode } from "./hub-ground";
+import type { HubPropNodes } from "./hub-prop-nodes";
 
 /*
  * The island's materials twice (the WebGPU migration, step 2): the GLSL one (kept, the
@@ -27,8 +28,9 @@ import type { HubGroundMode } from "./hub-ground";
  * `hubDebug.nodes()`): litByHub's light is translated (step 3: hubLit below, its
  * plain users and those with a node extension), the ground's look and the decals too
  * (step 4: `ground`), the water, the wake and the mist (step 5: `water`, `wake`,
- * `mist`), the grass and the crops (step 6); the materials not yet translated (the
- * props with their own patch...) are drawn by three's
+ * `mist`), the grass and the crops (step 6), the props with their own patch
+ * (step 7a: `props`, hub/tsl/hub-props.tsl.ts); the materials not yet translated
+ * (the wildlife...) are drawn by three's
  * own conversion, their vertex colors raw, the remaining ShaderMaterials hidden
  * (`hideUntranslated`).
  */
@@ -185,6 +187,35 @@ export interface HubLitAlbedoOut {
   swept?: Node<"float">;
   /** The ground's texture as a brightness factor kept under a cover (hubDetail) */
   detail?: Node<"float">;
+  /** 0..1: how much the fragment glows (hubGlow: a signpost's name lit at night) */
+  glow?: Node<"float">;
+  /** The fragment's opacity, times the material's (diffuseColor.a: a dust devil's) */
+  alpha?: Node<"float">;
+}
+
+/**
+ * What litByHub's TSL gives a vertex color extension (the vertex stage, after the
+ * window decoded: the GLSL patches changing vColor)
+ */
+export interface HubLitColorIn {
+  /** The vertex color (vColor: a lit window decoded) */
+  color: Node<"vec3">;
+  /** The geometry's own position (model space, before the instance's matrix) */
+  position: Node<"vec3">;
+  /** The instance's (or the mesh's) foot: its origin in the world */
+  foot: Node<"vec3">;
+}
+
+/** What litByHub's TSL gives an extension after the light (fragment) */
+export interface HubLitLightIn {
+  /** The lit color (the light applied, the headlights added) */
+  color: Node<"vec3">;
+  /** The fragment's world position (vHubWorld) */
+  world: Node<"vec3">;
+  /** 1 on a glowing fragment, else 0 */
+  glow: Node<"float">;
+  /** The glow map's light at a world point (hubGlowAt, the material's own function) */
+  glowAt: (world: Node<"vec3">) => Node<"vec3">;
 }
 
 /**
@@ -197,7 +228,11 @@ export interface HubLitAlbedoOut {
  */
 export interface HubLitExtra {
   vertex?: (vertex: HubLitVertexIn) => HubLitVertexOut;
+  /** The vertex color changed (vertex stage: passed on smooth, as vColor) */
+  color?: (color: HubLitColorIn) => Node<"vec3">;
   albedo?: (albedo: HubLitAlbedoIn) => HubLitAlbedoOut;
+  /** The lit color changed (after the light: a steam's moonlight) */
+  light?: (light: HubLitLightIn) => Node<"vec3">;
 }
 
 /** hub-water.ts waterMaterial's variants (its GLSL's defines and hole) */
@@ -265,6 +300,8 @@ export interface HubNodeMaterials {
   farWater(): HubLitExtra;
   /** hub-materials.ts withMaterialGrain: the pixel-art grain of marked faces */
   grain(): HubLitExtra;
+  /** hub-props.ts: litByHub's extensions of the props with their own patch */
+  props: HubPropNodes;
   /** Extensions chained (hub/tsl/hub-lit.tsl.ts chainHubLit) */
   chain(...extras: (HubLitExtra | undefined)[]): HubLitExtra;
   /**

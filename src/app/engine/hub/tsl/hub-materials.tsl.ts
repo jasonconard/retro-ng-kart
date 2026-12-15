@@ -69,6 +69,7 @@ import { farWaterLit, grainLit, groundLit } from "./hub-ground.tsl";
 import { chainHubLit, hubLitMaterial } from "./hub-lit.tsl";
 // (a cycle, harmless: functions only, hoisted, called once both are loaded)
 import { mistMaterial, wakeMaterial, waterNodes } from "./hub-water.tsl";
+import { HUB_PROP_NODES } from "./hub-props.tsl";
 
 /*
  * The TSL twins of the island's isolated materials (step 2 of the WebGPU migration),
@@ -477,6 +478,7 @@ export const HUB_NODE_MATERIALS: HubNodeMaterials = {
   ground: groundLit,
   farWater: farWaterLit,
   grain: grainLit,
+  props: HUB_PROP_NODES,
   chain: chainHubLit,
   water: waterNodes,
   wake: wakeMaterial,
