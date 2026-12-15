@@ -1,0 +1,122 @@
+import { Texture, Vector4 } from "three";
+import { renderGroup, texture, uniform, uniformArray } from "three/tsl";
+import type { Node, TextureNode, UniformArrayNode } from "three/webgpu";
+
+/*
+ * The bridge from the island's GLSL uniforms (the `{ uName: { value } }` groups the
+ * classic materials merge into theirs: HUB_LIGHT, HUB_WIND...) to TSL nodes, the same
+ * values read by both paths, never copied twice:
+ *
+ * - an object value (Vector2/3/4, Color, a Vector4[]): the node holds the very same
+ *   object, mutated in place by the setters (`.copy`, `.set`): nothing to copy, no lag;
+ * - a number (or a value the setters replace): the node reads the source back each
+ *   render (`onRenderUpdate`), run by the node renderer only: a WebGLRenderer never
+ *   calls it (no cost in the default mode);
+ * - a Float32Array (the wetness, packed four to a vector): a vec4 array refilled from
+ *   it each render, the GLSL packing kept (`hubWetAt` reads it the same way);
+ * - a texture (replaced when loaded): a factory, a fresh texture node per use, each
+ *   following the source each render (a node's sampled clones would keep the old one).
+ *
+ * The shared uniforms go in the render group (one upload per render, not per object).
+ * IMPORTANT: this module imports three/tsl (three's node system, ~1 MB): import it
+ * (and everything under hub/tsl) only from code loaded on demand, never from the
+ * initial bundle (tsl-isolation.spec.ts checks it).
+ */
+
+/** A GLSL uniform as the classic materials hold it */
+export interface GlslUniform<T = unknown> {
+  value: T;
+}
+
+/** A float (or vector) uniform following a source each render */
+export function followUniform(
+  name: string,
+  source: GlslUniform<number>
+): Node<"float"> {
+  return uniform(source.value)
+    .setName(name)
+    .setGroup(renderGroup)
+    .onRenderUpdate(() => source.value) as unknown as Node<"float">;
+}
+
+/** A uniform holding the source's own object (mutated in place: no copy, no lag) */
+export function sharedUniform<T extends object>(
+  name: string,
+  source: GlslUniform<T>
+): Node {
+  const node = uniform(source.value as never)
+    .setName(name)
+    .setGroup(renderGroup);
+  // (the setters may still replace the object one day: followed, a reference check)
+  node.onRenderUpdate(() => source.value as never);
+  return node as unknown as Node;
+}
+
+/**
+ * A uniform array of the source's own vectors (mutated in place, its buffer refilled
+ * each render). The source's array replaced (another size): build the nodes again
+ * (hubTsl() does, on the biome slots' change); the same size: followed
+ */
+export function sharedArray(
+  name: string,
+  source: GlslUniform<object[]>,
+  type: "vec4" | "vec3" | "vec2" = "vec4"
+): UniformArrayNode<"vec4"> {
+  const length = source.value.length;
+  const node = uniformArray(source.value, type) as UniformArrayNode<"vec4">;
+  node.setName(name);
+  node.setGroup(renderGroup);
+  node.onRenderUpdate(() => {
+    if (source.value.length === length) {
+      node.array = source.value;
+    }
+  });
+  return node;
+}
+
+/**
+ * A vec4 array refilled from a packed Float32Array each render (four floats a
+ * vector, as the GLSL declares it)
+ */
+export function packedArray(
+  name: string,
+  source: GlslUniform<Float32Array>
+): UniformArrayNode<"vec4"> {
+  const vectors = Array.from(
+    { length: Math.ceil(source.value.length / 4) },
+    () => new Vector4()
+  );
+  const node = uniformArray(vectors, "vec4") as UniformArrayNode<"vec4">;
+  node.setName(name);
+  node.setGroup(renderGroup);
+  const fill = () => {
+    const values = source.value;
+    for (const [k, vector] of vectors.entries()) {
+      vector.set(
+        values[k * 4] ?? 0,
+        values[k * 4 + 1] ?? 0,
+        values[k * 4 + 2] ?? 0,
+        values[k * 4 + 3] ?? 0
+      );
+    }
+  };
+  fill();
+  node.onRenderUpdate(fill);
+  return node;
+}
+
+/**
+ * A texture sampler following the source (a fresh node per use: `sample(uv)`), its
+ * name for the shaders
+ */
+export function followTexture(
+  name: string,
+  source: GlslUniform<Texture>
+): (uv: Node) => TextureNode {
+  return (uv) => {
+    const node = texture(source.value, uv as never) as TextureNode;
+    node.setName(name);
+    node.onRenderUpdate(() => source.value);
+    return node;
+  };
+}

@@ -16,6 +16,15 @@ import { HubCrops } from "./hub-crops";
 import { HubGrass } from "./hub-grass";
 import { TrampleTrail } from "./hub-trample";
 import { advanceHubTime, HUB_WIND, HubWind } from "./hub-wind";
+import {
+  freezeHubUniforms,
+  HubDebugHost,
+  HubDebugView,
+  hubDebugRotation,
+  hubDebugView,
+  hubDebugViewFromUrl,
+  installHubDebug,
+} from "./hub-debug-views";
 import { Injectable, computed, inject, signal } from "@angular/core";
 import {
   Color,
@@ -406,7 +415,7 @@ export interface HubHud {
 }
 
 @Injectable({ providedIn: "root" })
-export class HubService {
+export class HubService implements HubDebugHost {
   private racerService = inject(RacerService);
   private controls = inject(ControlsService);
   private audio = inject(AudioService);
@@ -630,6 +639,11 @@ export class HubService {
   private remotesOf: readonly RemotePlayer[] | null = null;
   /** The race run now together (an online party), null: alone, or none */
   private online: HubOnlineRace | null = null;
+  /**
+   * The image comparison's view point shown (hub-debug-views.ts: the hub paused,
+   * the hour, the weather, the wind held), null: none (the game as always)
+   */
+  private debugView: HubDebugView | null = null;
 
   /** Builds the hub in the container and starts driving (the driver chosen) */
   async start(container: HTMLElement, driver: Driver, at?: HubReturn | null) {
@@ -769,6 +783,15 @@ export class HubService {
       this.loading.set(false);
       this.lastFrame = performance.now();
       this.animation = requestAnimationFrame(this.frame);
+      // (the image comparison's commands; a view point asked by the URL)
+      installHubDebug(this);
+      const view = hubDebugViewFromUrl(
+        globalThis.location?.search ?? "",
+        globalThis.location?.hash ?? ""
+      );
+      if (view) {
+        void this.showDebugView(view.name);
+      }
     } catch (error) {
       console.error(error);
       this.error.set("L'île n'a pas pu être chargée.");
@@ -1048,6 +1071,9 @@ export class HubService {
   }
 
   stop() {
+    if (this.debugView) {
+      this.releaseDebugView();
+    }
     this.running = false;
     this.clearRace();
     this.oldDome?.dispose();
@@ -2437,7 +2463,8 @@ export class HubService {
     const camera = this.camera;
     const target = this.lookTarget;
     const walls = this.features?.antiGravity() ?? null;
-    const mode = this.view();
+    // (an image comparison's view point: the chase camera, whatever the setting)
+    const mode = this.debugView ? "chase" : this.view();
     // (the pilot's view: the kart hidden, the camera in its helmet; NaN: a sprite)
     const eye =
       mode === "first" ? this.kart3d.heightOver(player, EYE_SHARE) : Number.NaN;
@@ -2668,6 +2695,9 @@ export class HubService {
     });
     this.wind.update(dt, local.wind, this.clock.total());
     advanceHubTime(dt, hour);
+    if (this.debugView) {
+      freezeHubUniforms(hour);
+    }
     const lush = hubDecalLush(x, y);
     this.particles.update(
       dt,
@@ -2730,6 +2760,41 @@ export class HubService {
       return "";
     }
     return (here.fade > 0.5 ? here.next : here.weather).name;
+  }
+
+  /**
+   * An image comparison's view point (hub-debug-views.ts): the kart there, facing
+   * its way, the hour and the weather forced, the hub paused and its wind held.
+   * False: no such view, or no place to put the kart
+   */
+  async showDebugView(name: string): Promise<boolean> {
+    const view = hubDebugView(name);
+    if (!view || !this.player) {
+      return false;
+    }
+    this.setPaused(false);
+    const spot = await this.teleport(view.x, view.y);
+    const player = this.player;
+    if (!spot || !player) {
+      return false;
+    }
+    player.rotation = player.prevRotation = hubDebugRotation(view);
+    this.clock.force(view.hour);
+    this.clock.weather.set(view.weather);
+    this.debugView = view;
+    this.setPaused(true, true);
+    return true;
+  }
+
+  /** Back to the game from a view point (the clock's hour, the weather, driving) */
+  releaseDebugView() {
+    if (!this.debugView) {
+      return;
+    }
+    this.debugView = null;
+    this.clock.force(null);
+    this.clock.weather.set(null);
+    this.setPaused(false);
   }
 
   /** Forces the next / previous weather everywhere (tests), back to the island's after the last */

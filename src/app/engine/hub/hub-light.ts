@@ -50,7 +50,7 @@ export const LAMP = 4;
  * even under it (the checkerboard of the facets no longer louder than the crops'
  * rows), the slope's light kept a little
  */
-const SOFT_UP = 0.8;
+export const SOFT_UP = 0.8;
 /** The window ids told apart */
 export const LAMP_IDS = 16;
 
@@ -188,7 +188,7 @@ export function setHubBiomeCount(count: number) {
  * How much the headlights wash out a saturated color (0: the light times the color,
  * 1: its grey): the grass a pale green in the beams
  */
-const HEADLIGHT_WASH = 0.6;
+export const HEADLIGHT_WASH = 0.6;
 
 const NO_GLOW = new DataTexture(new Uint8Array(4), 1, 1);
 NO_GLOW.needsUpdate = true;

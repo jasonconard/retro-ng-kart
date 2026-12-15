@@ -1,0 +1,169 @@
+import { HUB_TIME, HUB_WIND } from "./hub-wind";
+
+/*
+ * The island's image comparison mode (the WebGPU migration: the same frames before
+ * and after a shader's translation). A named view point puts the kart at a place,
+ * facing a way, at a forced hour and weather, the chase camera behind it, the hub
+ * paused (no physics, no clock, no weather, no sea going on), and holds the wind and
+ * HUB_TIME at fixed values each frame: two runs give the same frame (but the weather's
+ * particles and the lightning: the views use calm weathers).
+ *
+ * Use it:
+ * - by the URL: `/#/hub?hubView=village` (the island loaded, the view shown);
+ * - from the console: `hubDebug.list()`, `hubDebug.go("mine-night")`, `hubDebug.release()`
+ *   (back to the game: the hour, the weather, the pause released).
+ * Then capture the canvas (a screenshot, the same window size) before and after.
+ * The names: village, mine-night, maize, beach, snow, tharsis.
+ */
+
+export interface HubDebugView {
+  name: string;
+  label: string;
+  /** Where the kart stands (map px) */
+  x: number;
+  y: number;
+  /** Where it looks (map px): its rotation worked out from it */
+  lookX: number;
+  lookY: number;
+  /** The island's hour (0..24) */
+  hour: number;
+  /** The weather forced everywhere (HUB_WEATHERS' id) */
+  weather: string;
+}
+
+export const HUB_DEBUG_VIEWS: readonly HubDebugView[] = [
+  {
+    name: "village",
+    label: "Village du hub, le matin",
+    x: 10_895,
+    y: 11_469,
+    lookX: 10_600,
+    lookY: 11_500,
+    hour: 10,
+    weather: "sunny",
+  },
+  {
+    name: "mine-night",
+    label: "Entrée de la mine de la Veine rousse, la nuit (lanternes, phares)",
+    x: 19_560,
+    y: 17_242,
+    lookX: 19_800,
+    lookY: 17_242,
+    hour: 23,
+    weather: "sunny",
+  },
+  {
+    name: "maize",
+    label: "Champ de maïs, l'après-midi (cultures, vent)",
+    x: 9440,
+    y: 11_947,
+    lookX: 9000,
+    lookY: 12_000,
+    hour: 16,
+    weather: "sunny",
+  },
+  {
+    name: "beach",
+    label: "Plage du sud face à la mer, le soir",
+    x: 16_448,
+    y: 18_780,
+    lookX: 16_448,
+    lookY: 19_400,
+    hour: 18.5,
+    weather: "sunny",
+  },
+  {
+    name: "snow",
+    label: "Refuge du Grand Névé, neige du nord",
+    x: 16_080,
+    y: 2976,
+    lookX: 16_400,
+    lookY: 2800,
+    hour: 12,
+    weather: "sunny",
+  },
+  {
+    name: "tharsis",
+    label: "Base Tharsis, Mars (vue depuis l'aire d'atterrissage)",
+    x: 5700,
+    y: 17_200,
+    lookX: 5250,
+    lookY: 16_820,
+    hour: 14,
+    weather: "sunny",
+  },
+];
+
+/** The URL's parameter naming a view */
+export const HUB_VIEW_PARAM = "hubView";
+
+/** A view by its name (null: none) */
+export function hubDebugView(name: string | null): HubDebugView | null {
+  return HUB_DEBUG_VIEWS.find((view) => view.name === name) ?? null;
+}
+
+/**
+ * The view the URL asks for (`?hubView=village`, before the hash or in the hash
+ * route's own query: `#/hub?hubView=village`), null: none
+ */
+export function hubDebugViewFromUrl(
+  search: string,
+  hash = ""
+): HubDebugView | null {
+  const query = hash.includes("?") ? hash.slice(hash.indexOf("?")) : "";
+  return hubDebugView(
+    new URLSearchParams(search).get(HUB_VIEW_PARAM) ??
+      new URLSearchParams(query).get(HUB_VIEW_PARAM)
+  );
+}
+
+/**
+ * The kart's rotation (degrees) to look from (x, y) to (lookX, lookY), map px (the
+ * scene's heading (cos, sin) is the rotation - 90°, its y the map's -y)
+ */
+export function hubDebugRotation(view: HubDebugView): number {
+  const dx = view.lookX - view.x;
+  const dy = -(view.lookY - view.y);
+  return ((((Math.atan2(dy, dx) * 180) / Math.PI + 90) % 360) + 360) % 360;
+}
+
+/** The wind and the hub's clock held while a view is shown (each frame) */
+export const FROZEN_WIND = {
+  angle: 0.6,
+  strength: 0.35,
+  phase: 12.5,
+  travel: 4000,
+  time: 100,
+};
+
+/** HUB_WIND and HUB_TIME set to the frozen values (the hour: the view's) */
+export function freezeHubUniforms(hour: number) {
+  HUB_WIND.uWindDir.value.set(
+    Math.cos(FROZEN_WIND.angle),
+    Math.sin(FROZEN_WIND.angle)
+  );
+  HUB_WIND.uWindStrength.value = FROZEN_WIND.strength;
+  HUB_WIND.uWindPhase.value = FROZEN_WIND.phase;
+  HUB_WIND.uWindTravel.value = FROZEN_WIND.travel;
+  HUB_TIME.uHubTime.value = FROZEN_WIND.time;
+  HUB_TIME.uHubHour.value = hour;
+}
+
+/** What the console's `hubDebug` drives (the hub's service) */
+export interface HubDebugHost {
+  showDebugView(name: string): Promise<boolean>;
+  releaseDebugView(): void;
+}
+
+/** The console's commands (window.hubDebug), for this hub */
+export function installHubDebug(host: HubDebugHost) {
+  if (typeof window === "undefined") {
+    return;
+  }
+  (window as unknown as { hubDebug: unknown }).hubDebug = {
+    list: () =>
+      HUB_DEBUG_VIEWS.map((view) => `${view.name}: ${view.label}`).join("\n"),
+    go: (name: string) => host.showDebugView(name),
+    release: () => host.releaseDebugView(),
+  };
+}

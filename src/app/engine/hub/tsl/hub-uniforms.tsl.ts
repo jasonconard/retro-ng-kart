@@ -1,0 +1,145 @@
+import type { Node, TextureNode, UniformArrayNode } from "three/webgpu";
+import { HUB_GLOW, HUB_LIGHT, hubBiomeSlots } from "../hub-light";
+import { HUB_TRAMPLE } from "../hub-trample";
+import { HUB_TIME, HUB_WIND } from "../hub-wind";
+import {
+  followTexture,
+  followUniform,
+  packedArray,
+  sharedArray,
+  sharedUniform,
+} from "./tsl-bind";
+
+/*
+ * The island's shared uniforms as TSL nodes (step 1 of the WebGPU migration: nothing
+ * draws with them yet), fed by the very values the GLSL materials read (tsl-bind.ts):
+ * HUB_LIGHT (the sun, the moon, the ambient, the night, the weather's ground per
+ * biome, the headlights, the local lights, the underground), HUB_GLOW, HUB_WIND,
+ * HUB_TIME, HUB_TRAMPLE. Each uniform keeps its GLSL name (the generated shaders
+ * read alike, the tests look them up).
+ *
+ * Built once per biome slot count (hubTsl(): the arrays' sizes are compiled in, as
+ * the GLSL's), on demand: nothing here runs in the WebGL mode.
+ */
+
+export interface HubLightNodes {
+  uSunDir: Node;
+  uSunColor: Node;
+  uMoonDir: Node;
+  uMoonColor: Node;
+  uAmbient: Node;
+  uNight: Node<"float">;
+  /** Per biome slot: the cover's color (rgb), its amount (a) */
+  uHubCover: UniformArrayNode<"vec4">;
+  /** The wetness, four slots a vector (hubWetAt) */
+  uHubWet: UniformArrayNode<"vec4">;
+  uHeadPos: Node;
+  uHeadDir: Node;
+  uHeadSide: Node;
+  uLocalLights: UniformArrayNode<"vec4">;
+  uLocalOn: Node;
+  uUnderBox: Node;
+  uUnderZ: Node;
+}
+
+export interface HubGlowNodes {
+  /** The glow's image sampled at uv */
+  uGlowMap: (uv: Node) => TextureNode;
+  /** Its tiles' index sampled at uv */
+  uGlowIndex: (uv: Node) => TextureNode;
+  uGlowGrid: Node;
+  uGlowAtlas: Node;
+}
+
+export interface HubWindNodes {
+  uWindDir: Node;
+  uWindStrength: Node<"float">;
+  uWindPhase: Node<"float">;
+  uWindTravel: Node<"float">;
+}
+
+export interface HubTimeNodes {
+  uHubTime: Node<"float">;
+  uHubHour: Node<"float">;
+}
+
+export interface HubTrampleNodes {
+  uTrample: UniformArrayNode<"vec4">;
+  uTrampleCount: Node<"float">;
+  uTrampleBox: Node;
+}
+
+export interface HubUniformNodes {
+  /** The biome slots these were built for (the island's biomes + 1) */
+  slots: number;
+  light: HubLightNodes;
+  glow: HubGlowNodes;
+  wind: HubWindNodes;
+  time: HubTimeNodes;
+  trample: HubTrampleNodes;
+}
+
+/** The nodes of the shared uniforms, for the biome slots now (no cache) */
+export function buildHubUniforms(): HubUniformNodes {
+  const L = HUB_LIGHT;
+  return {
+    slots: hubBiomeSlots(),
+    light: {
+      uSunDir: sharedUniform("uSunDir", L.uSunDir),
+      uSunColor: sharedUniform("uSunColor", L.uSunColor),
+      uMoonDir: sharedUniform("uMoonDir", L.uMoonDir),
+      uMoonColor: sharedUniform("uMoonColor", L.uMoonColor),
+      uAmbient: sharedUniform("uAmbient", L.uAmbient),
+      uNight: followUniform("uNight", L.uNight),
+      uHubCover: sharedArray("uHubCover", L.uHubCover),
+      uHubWet: packedArray("uHubWet", L.uHubWet),
+      uHeadPos: sharedUniform("uHeadPos", L.uHeadPos),
+      uHeadDir: sharedUniform("uHeadDir", L.uHeadDir),
+      uHeadSide: sharedUniform("uHeadSide", L.uHeadSide),
+      uLocalLights: sharedArray("uLocalLights", L.uLocalLights),
+      uLocalOn: sharedUniform("uLocalOn", L.uLocalOn),
+      uUnderBox: sharedUniform("uUnderBox", L.uUnderBox),
+      uUnderZ: sharedUniform("uUnderZ", L.uUnderZ),
+    },
+    glow: {
+      uGlowMap: followTexture("uGlowMap", HUB_GLOW.uGlowMap),
+      uGlowIndex: followTexture("uGlowIndex", HUB_GLOW.uGlowIndex),
+      uGlowGrid: sharedUniform("uGlowGrid", HUB_GLOW.uGlowGrid),
+      uGlowAtlas: sharedUniform("uGlowAtlas", HUB_GLOW.uGlowAtlas),
+    },
+    wind: {
+      uWindDir: sharedUniform("uWindDir", HUB_WIND.uWindDir),
+      uWindStrength: followUniform("uWindStrength", HUB_WIND.uWindStrength),
+      uWindPhase: followUniform("uWindPhase", HUB_WIND.uWindPhase),
+      uWindTravel: followUniform("uWindTravel", HUB_WIND.uWindTravel),
+    },
+    time: {
+      uHubTime: followUniform("uHubTime", HUB_TIME.uHubTime),
+      uHubHour: followUniform("uHubHour", HUB_TIME.uHubHour),
+    },
+    trample: {
+      uTrample: sharedArray("uTrample", HUB_TRAMPLE.uTrample),
+      uTrampleCount: followUniform("uTrampleCount", HUB_TRAMPLE.uTrampleCount),
+      uTrampleBox: sharedUniform("uTrampleBox", HUB_TRAMPLE.uTrampleBox),
+    },
+  };
+}
+
+let built: HubUniformNodes | null = null;
+let builtCover: unknown = null;
+
+/**
+ * The shared uniforms' nodes, built again when the biome slots changed (another
+ * island: setHubBiomeCount, before the materials compile)
+ */
+export function hubUniforms(): HubUniformNodes {
+  if (
+    !built ||
+    built.slots !== hubBiomeSlots() ||
+    builtCover !== HUB_LIGHT.uHubCover.value
+  ) {
+    built = buildHubUniforms();
+    builtCover = HUB_LIGHT.uHubCover.value;
+  }
+  return built;
+}

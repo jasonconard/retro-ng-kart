@@ -161,6 +161,17 @@ Sur l'île, A près de l'entrée d'un circuit lance la course (comme Entrée), p
 - `src/assets/json/` : données du jeu (`gamedata.json` : pilotes et circuits, `maps/*.json` : un circuit).
 - `src/assets/players/<pilote>/` : `sprite.png`, planche de 10×10 cases (640 px, cases de 64, ou 1280 px, cases de 128) : ligne 0 = virage gauche / tout droit / virage droite (colonnes 1 à 3), lignes 1 à 3 = drift gauche (colonnes 0 à 2) et droite (3 à 5) avec fumée, étincelles bleues, rouges ; `bg.png`, fond de la case de sélection. Les 12 pilotes viennent de PixelLab (planches de 1280 px ; vues de course nord-ouest, nord, nord-est). Lignes 4 à 7 (8 par ligne) : les 32 vues à 360° du menu de choix (`turntable: 32` dans `gamedata.json`), de face puis en tournant ; non sélectionné, le pilote est montré de face, sélectionné, il fait un tour en 4 s. Ces vues sont les 8 rotations PixelLab plus, entre deux voisines, 3 vues générées par `animate_image` (images de départ et d'arrivée fixées) ; `tools/turntable_sheet.py` les nettoie et les place dans la planche.
 
+### Comparer l'image de l'île (migration WebGPU)
+
+Des points de vue nommés figent l'île pour capturer « avant / après » aux mêmes endroits (`src/app/engine/hub/hub-debug-views.ts`) : le kart posé à un endroit, tourné vers un point, l'heure et la météo forcées, la caméra de poursuite derrière lui (quel que soit l'angle choisi), l'île en pause (ni physique, ni horloge, ni météo, ni mer) et le vent et `HUB_TIME` tenus à des valeurs fixes à chaque image.
+
+- Par l'URL : `http://localhost:4200/#/hub?hubView=village` (le point de vue est pris une fois l'île chargée ; recharger la page pour en changer par l'URL).
+- Dans la console : `hubDebug.list()`, `hubDebug.go("mine-night")`, puis `hubDebug.release()` pour rejouer (l'heure, la météo et la pause rendues).
+- Les points de vue : `village` (10 h), `mine-night` (entrée de la mine de la Veine rousse à 23 h : lanternes, phares), `maize` (champ de maïs, 16 h), `beach` (plage du sud face à la mer, 18 h 30), `snow` (refuge du Grand Névé), `tharsis` (plaine de Tharsis vers la base).
+- Capturer avec la même taille de fenêtre. Restent vivantes : les particules de la météo (les poussières du soir à la plage, à Tharsis).
+
+Le socle TSL de l'île (`src/app/engine/hub/tsl/`) : les uniforms partagés en nœuds TSL (mêmes objets que les uniforms GLSL), les fonctions partagées traduites en TSL, un outil de test qui compile un graphe en GLSL ou WGSL sans GPU (`tsl-test-kit.ts`) et le budget des node materials (`tsl-budget.ts`). Ce dossier importe `three/tsl` : ne l'importer que dynamiquement (`import("./tsl")`), jamais depuis le bundle initial (`tsl-isolation.spec.ts` le vérifie).
+
 Angular 22 standalone, zoneless, signals, `OnPush`.
 
 ## Circuits

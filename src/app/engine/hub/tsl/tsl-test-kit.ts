@@ -1,0 +1,97 @@
+import { BoxGeometry, Mesh, PerspectiveCamera, Scene } from "three";
+import {
+  GLSLNodeBuilder,
+  MeshBasicNodeMaterial,
+  WGSLNodeBuilder,
+  WebGPURenderer,
+} from "three/webgpu";
+import type { Node } from "three/webgpu";
+import { ShaderBudget, shaderBudget } from "./tsl-budget";
+
+/*
+ * Tests only (never imported by the game: it pulls three/webgpu): a TSL graph turned
+ * into GLSL (three's WebGL 2 backend) or WGSL (its WebGPU backend) without any GPU,
+ * under vitest / jsdom. A WebGPURenderer is made but never initialised (no device, no
+ * context): its node builder only needs to know the backend it writes for. What it
+ * catches: the graph building (a wrong arity, a missing swizzle, a type the builder
+ * can't convert, a node used in the wrong stage...), the functions and uniforms
+ * really emitted, the bindings (textures, uniform buffers and their sizes). What it
+ * can't: the driver's own compile (GLSL / WGSL validation, e.g. a type the builder
+ * let through): only a real browser does (the island's experimental mode, step 2+).
+ */
+
+export type TslBackend = "glsl" | "wgsl";
+
+export interface CompiledTsl {
+  vertex: string;
+  fragment: string;
+  budget: ShaderBudget;
+}
+
+/** What the tests use of three's node builders (not in three's types) */
+interface BuilderLike {
+  scene: Scene;
+  camera: PerspectiveCamera;
+  material: MeshBasicNodeMaterial;
+  vertexShader: string;
+  fragmentShader: string;
+  build(): void;
+  getBindings(): Parameters<typeof shaderBudget>[0];
+}
+
+/** A canvas good enough for a renderer that never draws */
+function fakeCanvas(): HTMLCanvasElement {
+  return {
+    style: {},
+    width: 1,
+    height: 1,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+    getContext: () => null,
+  } as unknown as HTMLCanvasElement;
+}
+
+function fakeRenderer(backend: TslBackend): WebGPURenderer {
+  const renderer = new WebGPURenderer({
+    canvas: fakeCanvas(),
+    forceWebGL: backend === "glsl",
+  });
+  // (not initialised: no optional feature, no shared bind groups)
+  const loose = renderer as unknown as Record<string, unknown>;
+  loose["hasFeature"] = () => false;
+  loose["_bindings"] = undefined;
+  return renderer;
+}
+
+/**
+ * A basic node material's shaders with these nodes (its color, its position: the
+ * vertex stage), written for a backend
+ */
+export function compileTsl(
+  nodes: { color?: Node; position?: Node },
+  backend: TslBackend = "glsl"
+): CompiledTsl {
+  const material = new MeshBasicNodeMaterial();
+  if (nodes.color) {
+    material.colorNode = nodes.color as never;
+  }
+  if (nodes.position) {
+    material.positionNode = nodes.position as never;
+  }
+  const mesh = new Mesh(new BoxGeometry(), material);
+  const Builder = backend === "glsl" ? GLSLNodeBuilder : WGSLNodeBuilder;
+  const builder = new Builder(
+    mesh,
+    fakeRenderer(backend)
+  ) as unknown as BuilderLike;
+  builder.scene = new Scene();
+  builder.camera = new PerspectiveCamera();
+  builder.material = material;
+  builder.build();
+  const bindings = builder.getBindings();
+  return {
+    vertex: builder.vertexShader,
+    fragment: builder.fragmentShader,
+    budget: shaderBudget(bindings),
+  };
+}
