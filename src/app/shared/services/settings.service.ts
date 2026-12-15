@@ -22,8 +22,8 @@ export interface Settings {
   muted: boolean;
   quality: Quality;
   /**
-   * The renderer of the races and the showroom (WebGPU: experimental; the island
-   * stays on WebGL)
+   * The renderer of the races, the showroom and the island (WebGPU: experimental;
+   * the island built again when it changes)
    */
   renderer: RendererChoice;
   /** The 3D in low resolution, scaled up (Nintendo 64 style) */

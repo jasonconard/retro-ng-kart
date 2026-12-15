@@ -110,7 +110,7 @@ export const ROWS: Record<SectionId, SettingRow[]> = {
       kind: "choice",
       icon: "cpu",
       name: "Moteur de rendu",
-      sub: "Courses et garage (l'île reste en WebGL)",
+      sub: "Courses, garage et île (l'île se recharge au changement)",
       options: [
         { value: "webgl", label: "WebGL" },
         { value: "webgpu", label: "WebGPU (expérimental)" },

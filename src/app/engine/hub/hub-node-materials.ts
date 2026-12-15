@@ -13,6 +13,7 @@ import {
 import type { WebGLRenderer } from "three";
 // (types only: three/webgpu is loaded on demand, out of the initial bundle)
 import type { Node, WebGPURenderer } from "three/webgpu";
+import type { RendererChoice } from "../render/renderer-choice";
 import type { HubGroundMode } from "./hub-ground";
 import type { HubPropNodes } from "./hub-prop-nodes";
 
@@ -24,15 +25,17 @@ import type { HubPropNodes } from "./hub-prop-nodes";
  * module only holds them once loaded (`hubNodes()`: null on the WebGL path, nothing
  * changed there), so the island's modules pick a material without importing three/tsl.
  *
- * The node renderer on the island is a debug mode for now (`?hubRenderer=nodes`, or
- * `hubDebug.nodes()`): litByHub's light is translated (step 3: hubLit below, its
+ * The node renderer on the island: the public setting's WebGPU (experimental, or
+ * auto: hubNodePlan), or the debug flag (`?hubRenderer=nodes`, or `hubDebug.nodes()`,
+ * to compare): litByHub's light is translated (step 3: hubLit below, its
  * plain users and those with a node extension), the ground's look and the decals too
  * (step 4: `ground`), the water, the wake and the mist (step 5: `water`, `wake`,
  * `mist`), the grass and the crops (step 6), the props with their own patch
- * (step 7a: `props`, hub/tsl/hub-props.tsl.ts); the materials not yet translated
- * (the wildlife...) are drawn by three's
- * own conversion, their vertex colors raw, the remaining ShaderMaterials hidden
- * (`hideUntranslated`).
+ * (step 7a: `props`, hub/tsl/hub-props.tsl.ts), the creatures (step 7b). The
+ * classic materials without a patch (the sky, the karts' toon, the sprites, the
+ * signs' textures...) are three's own conversion; the points are sprites
+ * (renderer-factory.ts adaptPointsForWebGPU); a ShaderMaterial left would be hidden
+ * (`hideUntranslated`: none on the island since step 5).
  */
 
 /** The island's renderer: the WebGL one (the default) or a node renderer (debug) */
@@ -358,7 +361,7 @@ export function isNodeRenderer(
   );
 }
 
-/** The island's renderer asked by the debug flag */
+/** The island's renderer asked by the debug flag (webgl: the classic one forced) */
 export type HubRendererFlag = "webgl" | "nodes" | "nodes-webgpu";
 
 /** The URL's parameter, the session's key (hubDebug.nodes()) */
@@ -366,22 +369,53 @@ export const HUB_RENDERER_PARAM = "hubRenderer";
 export const HUB_RENDERER_KEY = "retro-ng-kart.hubRenderer";
 
 /**
- * The island's renderer from the debug flag only (never the public setting: the
- * island is not wholly translated yet): `?hubRenderer=nodes` (WebGPURenderer on its
- * WebGL 2 backend), `?hubRenderer=nodes-webgpu` (on WebGPU itself), before the hash
- * or in the hash route's query; else the session's (`hubDebug.nodes()`); else WebGL
+ * The island's renderer asked by the debug flag, to compare (the setting's choice
+ * overridden): `?hubRenderer=nodes` (WebGPURenderer on its WebGL 2 backend),
+ * `?hubRenderer=nodes-webgpu` (on WebGPU itself), `?hubRenderer=webgl` (the classic
+ * WebGLRenderer), before the hash or in the hash route's query; else the session's
+ * (`hubDebug.nodes()`); else null (the setting's)
  */
 export function hubRendererFlag(
   search: string,
   hash = "",
   stored: string | null = null
-): HubRendererFlag {
+): HubRendererFlag | null {
   const query = hash.includes("?") ? hash.slice(hash.indexOf("?")) : "";
   const asked =
     new URLSearchParams(search).get(HUB_RENDERER_PARAM) ??
     new URLSearchParams(query).get(HUB_RENDERER_PARAM) ??
     stored;
-  return asked === "nodes" || asked === "nodes-webgpu" ? asked : "webgl";
+  return asked === "nodes" || asked === "nodes-webgpu" || asked === "webgl"
+    ? asked
+    : null;
+}
+
+/** The node renderer the island asks the factory for (null: the classic WebGL) */
+export interface HubNodePlan {
+  choice: Exclude<RendererChoice, "webgl">;
+  /** On three's WebGL 2 backend even where WebGPU is there (the debug's `nodes`) */
+  forceWebGL: boolean;
+}
+
+/**
+ * The island's renderer: the debug flag's if any, else the public setting's (WebGL:
+ * the WebGLRenderer and the GLSL, as always; WebGPU: WebGPURenderer and the TSL
+ * twins, three's WebGL 2 backend where WebGPU is missing; auto: WebGPU where the
+ * browser gives an adapter, else the classic WebGL: renderer-factory.ts). A device
+ * lost before (`lost`): the classic WebGL until the page is reloaded
+ */
+export function hubNodePlan(
+  flag: HubRendererFlag | null,
+  setting: RendererChoice,
+  lost = false
+): HubNodePlan | null {
+  if (flag === "nodes" || flag === "nodes-webgpu") {
+    return { choice: "webgpu", forceWebGL: flag === "nodes" };
+  }
+  if (flag === "webgl" || setting === "webgl" || lost) {
+    return null;
+  }
+  return { choice: setting, forceWebGL: false };
 }
 
 /**

@@ -82,6 +82,7 @@ const SETTING_KEYS: SettingRow["key"][] = [
   "effectsVolume",
   "fullscreen",
   "hubProfile",
+  "renderer",
   "showMinimap",
   "showSpeedometer",
   "showFps",

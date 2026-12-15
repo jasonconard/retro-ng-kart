@@ -1,4 +1,5 @@
 import { HUB_RENDERER_KEY } from "./hub-node-materials";
+import { HUB_PERF_KEY, HubPerfResult } from "./hub-perf";
 import { HUB_TIME, HUB_WIND } from "./hub-wind";
 
 /*
@@ -16,9 +17,12 @@ import { HUB_TIME, HUB_WIND } from "./hub-wind";
  *   "sunny", 22)`), `hubDebug.release()`
  *   (back to the game: the hour, the weather, the pause released).
  * Then capture the canvas (a screenshot, the same window size) before and after.
- * The island on a node renderer (its TSL twins, hub-node-materials.ts): `?hubRenderer=
- * nodes` (or `nodes-webgpu`), or `hubDebug.nodes()` (kept for the tab's session, the
- * page reloaded; `hubDebug.nodes(false)`: back to WebGL).
+ * The island's renderer forced, whatever the setting (its TSL twins on a node
+ * renderer, hub-node-materials.ts): `?hubRenderer=nodes` (WebGL 2 backend),
+ * `nodes-webgpu` or `webgl`, or `hubDebug.nodes()` (`"webgpu"`, `"webgl"`: kept for
+ * the tab's session, the page reloaded; `hubDebug.nodes(false)`: the setting's again).
+ * The measures: `await hubDebug.perf()` (CPU and GPU ms per frame over 300 frames,
+ * the island's load), `hubDebug.perfGpu()` first for WebGPU's timestamp queries.
  * The names: village, mine-night, maize, sunflowers, beach, snow, tharsis (and
  * the others below); the creatures': fauna-pigeons, -salamanders, -snails, -yaks,
  * -wolves, -macaques, -mars, -ducks, -bats.
@@ -354,6 +358,8 @@ export interface HubDebugHost {
   releaseDebugView(): void;
   /** The creatures' seeds of these feet (world), read from the GPU (FaunaSeedReader) */
   debugSeeds(feet: readonly (readonly [number, number])[]): Promise<number[]>;
+  /** The next frames' CPU and GPU times, the island's load (hub-perf.ts) */
+  debugPerf(frames: number): Promise<HubPerfResult | null>;
 }
 
 /** The console's commands (window.hubDebug), for this hub */
@@ -371,11 +377,23 @@ export function installHubDebug(host: HubDebugHost) {
     add: (view: HubDebugView) => ADDED_VIEWS.push(view),
     seeds: (feet: readonly (readonly [number, number])[]) =>
       host.debugSeeds(feet),
-    nodes: (on: boolean | "webgpu" = true) => {
+    // (the CPU's and the GPU's time per frame, ~300 frames; the island's load)
+    perf: (frames = 300) => host.debugPerf(frames),
+    // (the GPU's time on a node renderer: its timestamp queries, the island reloaded)
+    perfGpu: (on = true) => {
       if (on) {
+        sessionStorage.setItem(HUB_PERF_KEY, "1");
+      } else {
+        sessionStorage.removeItem(HUB_PERF_KEY);
+      }
+      location.reload();
+    },
+    nodes: (on: boolean | "webgpu" | "webgl" = true) => {
+      if (on) {
+        const flag = { webgpu: "nodes-webgpu", webgl: "webgl" } as const;
         sessionStorage.setItem(
           HUB_RENDERER_KEY,
-          on === "webgpu" ? "nodes-webgpu" : "nodes"
+          on === true ? "nodes" : flag[on]
         );
       } else {
         sessionStorage.removeItem(HUB_RENDERER_KEY);

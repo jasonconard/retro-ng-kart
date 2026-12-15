@@ -14,6 +14,10 @@
   @if (viewLabel(); as label) {
     <div class="view-label" role="status">{{ label }}</div>
   }
+  @if (hub.rendererNotice(); as notice) {
+    <!-- WebGPU lost: the island back on WebGL, said quietly -->
+    <div class="renderer-notice" role="status">{{ notice }}</div>
+  }
 
   <div class="hud">
     <!-- (a touch screen: one compact bar; a computer: a chip each) -->

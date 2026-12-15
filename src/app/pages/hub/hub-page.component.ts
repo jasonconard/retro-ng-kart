@@ -36,6 +36,7 @@ import { RACE_RULES } from "../../engine/models/rules";
 import { PowerSlotComponent } from "../../shared/power-slot/power-slot.component";
 import { RaceFxComponent } from "../../shared/race-fx/race-fx.component";
 import { HubProfileChoice } from "../../engine/hub/hub-profile";
+import type { RendererChoice } from "../../engine/render/renderer-choice";
 import { SpeedometerComponent } from "../../shared/speedometer/speedometer.component";
 
 import { GamepadService, PAD } from "../../engine/services/gamepad.service";
@@ -265,8 +266,11 @@ export class HubPageComponent implements OnDestroy {
   /** The pause menu's line focused when it shows again (back from the notebook) */
   readonly pauseFrom = signal<"carnet" | "multi" | null>(null);
   /** What the pause may change, as it was when it opened */
-  private beforePause: { driver: Driver; profile: HubProfileChoice } | null =
-    null;
+  private beforePause: {
+    driver: Driver;
+    profile: HubProfileChoice;
+    renderer: RendererChoice;
+  } | null = null;
   /** Where the kart waits, in the pause menu */
   readonly place = computed(() => {
     const hud = this.hub.hud();
@@ -1006,6 +1010,7 @@ export class HubPageComponent implements OnDestroy {
     this.beforePause = {
       driver: this.state.preparedDriver(),
       profile: this.settings().hubProfile,
+      renderer: this.settings().renderer,
     };
     this.hub.setPaused(true, true);
     this.pauseOpen.set(true);
@@ -1036,7 +1041,12 @@ export class HubPageComponent implements OnDestroy {
       this.state.commitDriver();
       this.multi.lookChanged();
     }
-    if (before && before.profile !== this.settings().hubProfile) {
+    // (another profile, another renderer: the island built again where the kart is)
+    if (
+      before &&
+      (before.profile !== this.settings().hubProfile ||
+        before.renderer !== this.settings().renderer)
+    ) {
       const at = this.hub.position();
       this.hub.start(this.screen().nativeElement, prepared, at);
       return;

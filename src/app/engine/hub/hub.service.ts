@@ -132,14 +132,21 @@ import { CarnetService, CarnetToast } from "./carnet/carnet.service";
 import { HubMirror, mirrorAngle } from "./hub-mirror";
 import {
   HUB_RENDERER_KEY,
+  HubNodePlan,
   HubRenderer,
-  HubRendererFlag,
   hideUntranslated,
+  hubNodePlan,
   hubRendererFlag,
   isNodeRenderer,
   setHubNodes,
 } from "./hub-node-materials";
-import { createRenderer } from "../render/renderer-factory";
+import {
+  adaptPointsForWebGPU,
+  createRenderer,
+  ThreeWebGPUModule,
+} from "../render/renderer-factory";
+import { rendererUsed } from "../render/renderer-choice";
+import { HUB_PERF_KEY, HubPerf, HubPerfResult } from "./hub-perf";
 import { placeFocus } from "./hub-place-view";
 import {
   FaunaFocus,
@@ -400,6 +407,8 @@ const SPIN_ACTIONS: Actions = {
 const MIN_BELT_LIGHT = 0.35;
 /** A race's kart pushed (a bump, a blast): moved by steps of this at most (px) */
 const PUSH_STEP = 4;
+/** How long the renderer's notice shows (ms: its fading's, the page's styles) */
+const NOTICE_TIME = 8000;
 /** A race on the island: its ground loaded this far beyond its dome's box (px) */
 const RACE_GROUND_MARGIN = 700;
 /** A race's volcano: its smoke and fire puffs at most at once (a phone's budget) */
@@ -448,6 +457,11 @@ export class HubService implements HubDebugHost {
   readonly raceSlipstream = signal(0);
   readonly raceSlipstreamBoost = signal(0);
   readonly error = signal<string | null>(null);
+  /**
+   * A discreet word about the renderer (WebGPU's device lost: the island back on
+   * WebGL), null: nothing to say
+   */
+  readonly rendererNotice = signal<string | null>(null);
   /** The wind's direction on screen (degrees clockwise from up: where it blows to) */
   readonly windArrow = signal(0);
   /** The island's view (hub-camera.ts; V cycles through them, kept in the settings) */
@@ -485,6 +499,16 @@ export class HubService implements HubDebugHost {
   private nodeRenderer: HubRenderer | null = null;
   /** Frames drawn on the node renderer (the untranslated materials hidden now and then) */
   private nodeFrames = 0;
+  /** three/webgpu, loaded with the node renderer (its points drawn as sprites) */
+  private webgpu: ThreeWebGPUModule | null = null;
+  /** WebGPU's device lost once: the island on the classic WebGL until reloaded */
+  private deviceLost = false;
+  /** The scene's shaders compiling (a node renderer: the loading screen waits) */
+  private compiling: Promise<unknown> | null = null;
+  /** The node renderer's compiles, one after the other (compileNodes) */
+  private compileQueue: Promise<unknown> | null = null;
+  /** The measures of the debug (hubDebug.perf): the load, the frames' times */
+  private readonly perf = new HubPerf();
   private scene: Scene | null = null;
   private camera: PerspectiveCamera | null = null;
   private chunks: Chunks | null = null;
@@ -673,17 +697,22 @@ export class HubService implements HubDebugHost {
     this.container = container;
     this.loading.set(true);
     this.error.set(null);
+    this.perf.started();
     try {
-      // (the debug flag only: the island on a node renderer, its TSL twins installed
-      // before any of its materials is built)
-      const flag = hubRendererFlag(
-        globalThis.location?.search ?? "",
-        globalThis.location?.hash ?? "",
-        globalThis.sessionStorage?.getItem(HUB_RENDERER_KEY) ?? null
+      // (the island on a node renderer: the setting's WebGPU, or the debug flag's; its
+      // TSL twins installed before any of its materials is built)
+      const plan = hubNodePlan(
+        hubRendererFlag(
+          globalThis.location?.search ?? "",
+          globalThis.location?.hash ?? "",
+          globalThis.sessionStorage?.getItem(HUB_RENDERER_KEY) ?? null
+        ),
+        this.settings.value.renderer,
+        this.deviceLost
       );
       setHubNodes(null);
-      if (flag !== "webgl") {
-        await this.prepareNodeRenderer(flag, container);
+      if (plan) {
+        await this.prepareNodeRenderer(plan, container);
         if (!this.running) {
           return;
         }
@@ -805,6 +834,14 @@ export class HubService implements HubDebugHost {
       this.props.update(spawn.x, spawn.y, true);
       // Every prop type's shader compiled now, not when it first comes near
       this.props.compileAll(() => this.compileScene());
+      // (a node renderer: compiled in the background, the loading screen waiting)
+      if (this.compiling) {
+        await this.compiling;
+        this.compiling = null;
+        if (!this.running) {
+          return;
+        }
+      }
       this.racerService.resetHeight(this.player);
       this.cameraGround = this.player.h;
       this.controls.setMode(ControlsType.keyboard);
@@ -1206,6 +1243,9 @@ export class HubService implements HubDebugHost {
     this.renderer?.domElement.remove();
     this.renderer = null;
     this.nodeRenderer = null;
+    this.webgpu = null;
+    this.compiling = null;
+    this.compileQueue = null;
     setHubNodes(null);
     this.scene = null;
     this.camera = null;
@@ -1408,11 +1448,11 @@ export class HubService implements HubDebugHost {
     this.sky = new HubSky(FAR_VIEW * 0.9);
     farScene.add(this.sky.group);
 
-    // WebGL, whatever the renderer setting: WebGPURenderer ignores onBeforeCompile
-    // and has no ShaderMaterial, and most of the island's shaders are GLSL (light,
-    // water, grass, mist...). TODO step 8: those in TSL, then the factory
-    // (engine/render/renderer-factory.ts) here too. The debug flag's node renderer
-    // made beforehand (prepareNodeRenderer)
+    // The node renderer (the setting's WebGPU, the debug flag's: its TSL twins) made
+    // beforehand (prepareNodeRenderer); else the WebGLRenderer and the GLSL, as always
+    if (!this.nodeRenderer) {
+      rendererUsed.set("webgl");
+    }
     const renderer =
       this.nodeRenderer ??
       new WebGLRenderer({
@@ -2130,13 +2170,15 @@ export class HubService implements HubDebugHost {
     this.renderRemotes(now);
     const renderer = this.renderer;
     if (this.nodeRenderer && this.nodeFrames++ % 120 === 0) {
-      hideUntranslated(this.scene);
-      hideUntranslated(this.farScene);
+      this.adaptForNodes();
     }
+    const drawStart = performance.now();
+    this.perf.gpuBegin(renderer);
     renderer.clear();
     renderer.render(this.farScene, farCamera);
     renderer.clearDepth();
     renderer.render(this.scene, camera);
+    this.perf.frame(renderer, performance.now() - drawStart);
     this.renderDiscovery(x, y, delta, now);
     if (!this.silent) {
       this.kartSound();
@@ -3002,22 +3044,24 @@ export class HubService implements HubDebugHost {
   }
 
   /**
-   * The debug flag's node renderer (WebGPURenderer: on its WebGL 2 backend, `nodes`,
-   * or on WebGPU, `nodes-webgpu`), initialised, and the island's TSL twins installed
-   * (three/webgpu and hub/tsl loaded on demand). Failing: the WebGLRenderer
+   * The island's node renderer (WebGPURenderer: on WebGPU, or on its WebGL 2 backend
+   * where WebGPU is missing or the debug flag `nodes` asks it), initialised, and the
+   * island's TSL twins installed (three/webgpu and hub/tsl loaded on demand). Auto
+   * without a WebGPU adapter, or failing: the WebGLRenderer
    */
-  private async prepareNodeRenderer(
-    flag: Exclude<HubRendererFlag, "webgl">,
-    container: HTMLElement
-  ) {
-    const [{ renderer, used }, tsl] = await Promise.all([
+  private async prepareNodeRenderer(plan: HubNodePlan, container: HTMLElement) {
+    const [{ renderer, used, webgpu }, tsl] = await Promise.all([
       createRenderer({
-        choice: "webgpu",
-        forceWebGL: flag === "nodes",
+        choice: plan.choice,
+        forceWebGL: plan.forceWebGL,
         alpha: false,
         antialias: false,
         powerPreference: "high-performance",
         stencil: true,
+        // (the GPU's time: only for the debug's measures, hubDebug.perf)
+        trackTimestamp:
+          globalThis.sessionStorage?.getItem(HUB_PERF_KEY) === "1",
+        onDeviceLost: () => this.fallBackToWebGL(renderer),
       }),
       import("./tsl"),
     ]);
@@ -3026,16 +3070,49 @@ export class HubService implements HubDebugHost {
       return;
     }
     if (!isNodeRenderer(renderer)) {
-      console.warn("Île : rendu à nœuds indisponible, WebGL");
+      // (auto without WebGPU, or WebGPU failing: the classic WebGL, made again)
       renderer.dispose();
       return;
     }
     tsl.installHubNodeMaterials();
     this.nodeRenderer = renderer;
+    this.webgpu = webgpu;
     this.nodeFrames = 0;
-    console.info(
-      `Île : rendu à nœuds (${used}), matériaux non traduits en couleurs brutes`
-    );
+    console.info(`Île : rendu à nœuds (${used})`);
+  }
+
+  /**
+   * The node renderer's island: the points drawn as sprites (WebGPU draws them 1 px
+   * wide), a ShaderMaterial left hidden; again now and then (new particles, a race's)
+   */
+  private adaptForNodes() {
+    for (const root of [this.scene, this.farScene]) {
+      if (!root) {
+        continue;
+      }
+      hideUntranslated(root);
+      if (this.webgpu) {
+        adaptPointsForWebGPU(root, this.webgpu);
+      }
+    }
+  }
+
+  /**
+   * WebGPU's device lost (a driver's reset, the GPU taken away): the island built
+   * again on the classic WebGL where the kart was, a discreet word said; WebGL kept
+   * until the page is reloaded
+   */
+  private fallBackToWebGL(lost: unknown) {
+    if (!this.running || this.renderer !== lost || !this.container) {
+      return;
+    }
+    this.deviceLost = true;
+    this.rendererNotice.set("Rendu WebGPU perdu : l'île repasse en WebGL");
+    setTimeout(() => this.rendererNotice.set(null), NOTICE_TIME);
+    const driver = this.player?.driver;
+    if (driver) {
+      void this.start(this.container, driver, this.position());
+    }
   }
 
   /**
@@ -3054,11 +3131,33 @@ export class HubService implements HubDebugHost {
     return Promise.all(feet.map(([x, y]) => reader.seedOf(renderer, x, y)));
   }
 
-  /** Every material of the scene compiled now (a node renderer: in the background) */
+  /** The next frames' CPU and GPU times, the island's load (hubDebug.perf) */
+  debugPerf(frames: number): Promise<HubPerfResult | null> {
+    const renderer = this.renderer;
+    if (!renderer || !this.running) {
+      return Promise.resolve(null);
+    }
+    let used = "webgl";
+    if (isNodeRenderer(renderer)) {
+      used = (renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend
+        ? "webgpu"
+        : "webgpu-gl";
+    }
+    return this.perf.run(frames, `${used} ${this.profile.name}`);
+  }
+
+  /**
+   * Every material of the scene compiled now (a node renderer: in the background, the
+   * far scene too, the promise kept for the loading screen)
+   */
   private compileScene() {
     const renderer = this.renderer;
     if (isNodeRenderer(renderer)) {
-      void renderer.compileAsync(this.scene, this.camera);
+      this.adaptForNodes();
+      this.compiling = Promise.all([
+        this.compileNodes(renderer, this.scene, this.camera),
+        this.compileNodes(renderer, this.farScene, this.farCamera),
+      ]);
     } else {
       renderer.compile(this.scene, this.camera);
     }
@@ -3092,8 +3191,37 @@ export class HubService implements HubDebugHost {
     };
     // (only theirs: the scene's other materials are ready)
     Promise.all(
-      objects.map((object) => renderer.compileAsync(object, camera, scene))
+      objects.map((object) =>
+        isNodeRenderer(renderer)
+          ? this.compileNodes(renderer, object, camera, scene)
+          : renderer.compileAsync(object, camera, scene)
+      )
     ).then(show, show);
+  }
+
+  /**
+   * A node renderer's compileAsync, one at a time (three's precompilation state is
+   * the renderer's own: two at once break each other). Nothing compiling: started
+   * at once (its objects taken as they are now, compileAll's visibility)
+   */
+  private compileNodes(
+    renderer: Extract<HubRenderer, { isWebGPURenderer: true }>,
+    object: Object3D,
+    camera: PerspectiveCamera,
+    scene: Scene | null = null
+  ): Promise<unknown> {
+    const run = () => renderer.compileAsync(object, camera, scene);
+    const queued = this.compileQueue;
+    const next = (queued ? queued.then(run) : run()).catch((error: unknown) =>
+      console.warn(error)
+    );
+    this.compileQueue = next;
+    void next.then(() => {
+      if (this.compileQueue === next) {
+        this.compileQueue = null;
+      }
+    });
+    return next;
   }
 
   private featuresHost(): HubFeaturesHost {

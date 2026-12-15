@@ -68,6 +68,7 @@ function setVisibility(state: DocumentVisibilityState) {
 /** The hub without three.js: what the page reads and calls */
 class FakeHub {
   loading = signal(false);
+  rendererNotice = signal<string | null>(null);
   error = signal<string | null>(null);
   windArrow = signal(0);
   padEntered = signal(null);
@@ -315,6 +316,16 @@ describe("HubPageComponent: the pause menu", () => {
     page.openPause();
     hub.start.mockClear();
     TestBed.inject(SettingsService).update({ hubProfile: "ultra" });
+    page.resume();
+    expect(hub.start).toHaveBeenCalledTimes(1);
+    expect(hub.start.mock.calls[0][2]).toEqual({ x: 10, y: 20, rotation: 90 });
+  });
+
+  it("rebuilds the island after another renderer", async () => {
+    const page = fixture.componentInstance;
+    page.openPause();
+    hub.start.mockClear();
+    TestBed.inject(SettingsService).update({ renderer: "webgpu" });
     page.resume();
     expect(hub.start).toHaveBeenCalledTimes(1);
     expect(hub.start.mock.calls[0][2]).toEqual({ x: 10, y: 20, rotation: 90 });
