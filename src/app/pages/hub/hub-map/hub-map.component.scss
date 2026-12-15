@@ -470,13 +470,92 @@ canvas {
   width: 200px;
   padding: 4px 10px 6px;
   border-radius: 14px;
+  // (it unfolds from the « Filtres » button, at its top left)
+  transform-origin: top left;
+}
 
-  &:not(.open) {
-    width: auto;
-    top: auto;
-    bottom: 12px;
-    padding: 0 6px;
-    border-radius: 22px;
+// Folded: the « Filtres » button, at the same place
+// (.legend-head below takes its background off: here it is a chip of its own)
+.legend.legend-btn {
+  flex-direction: row;
+  min-height: 44px;
+  border: 1px solid $line;
+  background: $panel;
+  width: auto;
+  padding: 0 14px 0 10px;
+  border-radius: 22px;
+  cursor: pointer;
+  font: inherit;
+  font-family: "Press Start 2P", monospace;
+  font-size: 8px;
+}
+
+.legend-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.legend-close {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-right: -4px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: $muted;
+  cursor: pointer;
+
+  svg {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.5;
+    stroke-linecap: round;
+  }
+  &:hover,
+  &:focus-visible {
+    background: rgba(255, 255, 255, 0.08);
+    color: #fff;
+  }
+}
+
+.legend-in {
+  animation: legend-unfold 0.22s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+.legend-out {
+  animation: legend-unfold 0.16s ease-in reverse;
+}
+.legend-btn-in {
+  animation: legend-btn-in 0.18s ease-out;
+}
+
+@keyframes legend-unfold {
+  from {
+    opacity: 0;
+    transform: scale(0.45, 0.14);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes legend-btn-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .legend-in,
+  .legend-out,
+  .legend-btn-in {
+    animation: none;
   }
 }
 
@@ -596,9 +675,6 @@ canvas {
   }
 }
 
-.legend:not(.open) ~ .cursor-at {
-  left: 120px;
-}
 
 .zoom {
   position: absolute;
@@ -856,18 +932,12 @@ canvas {
     display: none;
   }
 
-  .legend:not(.open) {
-    bottom: max(12px, var(--safe-bottom));
-  }
 
   .cursor-at {
     left: max(12px, var(--safe-left));
     bottom: max(12px, var(--safe-bottom));
   }
 
-  .legend:not(.open) ~ .cursor-at {
-    left: calc(max(12px, var(--safe-left)) + 108px);
-  }
 }
 
 // ---- Inside the pause's Carte tab ----

@@ -1,3 +1,4 @@
+import { DiagonalStaggerDirective } from "../../../shared/directives/diagonal-stagger.directive";
 import {
   ChangeDetectionStrategy,
   Component,
@@ -46,7 +47,7 @@ const KIND_ICONS: Record<Challenge["kind"], string> = {
   selector: "app-challenges-panel",
   templateUrl: "./challenges-panel.component.html",
   styleUrls: ["./challenges-panel.component.scss"],
-  imports: [IconComponent, TranslatePipe],
+  imports: [IconComponent, TranslatePipe, DiagonalStaggerDirective],
 })
 export class ChallengesPanelComponent {
   readonly challenges = inject(ChallengeService);

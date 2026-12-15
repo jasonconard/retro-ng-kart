@@ -1,3 +1,4 @@
+import { DiagonalStaggerDirective } from "../../../shared/directives/diagonal-stagger.directive";
 import {
   ChangeDetectionStrategy,
   Component,
@@ -89,6 +90,7 @@ interface SideFilter {
     PadButtonComponent,
     CarnetPictoComponent,
     CarnetPageComponent,
+    DiagonalStaggerDirective,
   ],
   host: {
     "[style.--minimap]": "minimap",

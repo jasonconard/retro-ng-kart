@@ -27,7 +27,7 @@
     </div>
   </nav>
 
-  <section class="list">
+  <section class="list" [appDiagonalStagger]="list()">
     @for (c of list(); track c.id) {
       <button
         type="button"

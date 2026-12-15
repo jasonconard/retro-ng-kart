@@ -156,7 +156,7 @@
         }
       </nav>
 
-      <div class="grid" role="list">
+      <div class="grid" role="list" [appDiagonalStagger]="entries()">
         @for (entry of entries(); track entry.id) {
           <button
             class="card"

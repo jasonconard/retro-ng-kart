@@ -929,10 +929,20 @@ $under-bar: calc(#{$top} + var(--bar) + 8px);
 }
 
 .place {
+  // (a narrow window: the place's name gives way, never over the status)
+  flex: 0 1 auto;
+  min-width: 0;
   padding: 0;
   border-radius: 0;
   background: none;
   animation: place-in 0.6s ease-out both;
+
+  .eyebrow,
+  b {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 
   .eyebrow {
     @include rr-eyebrow;
@@ -961,6 +971,7 @@ $top-radius: 12px;
 
 .status {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: 12px;
   height: $top-height;
@@ -1079,7 +1090,7 @@ $top-radius: 12px;
   top: auto;
   bottom: max(28px, var(--safe-bottom));
   gap: 4px 12px;
-  min-height: 46px;
+  min-height: 48px;
   padding: 6px 20px;
   border: 2px solid #8b5cf6;
   background: rgba(8, 18, 29, 0.8);
@@ -1104,11 +1115,24 @@ $top-radius: 12px;
     font-size: 17px;
     font-weight: 800;
   }
+  // (a pill in the pill: its own height, 6px all round, a glow rather than growing
+  // into the border)
   .go {
     @include rr-button-gold;
-    min-height: 34px;
-    padding: 4px 14px;
-    font-size: 13px;
+    height: 32px;
+    min-height: 0;
+    padding: 0 14px;
+    border-width: 1px;
+    border-radius: 999px;
+    font-size: 12px;
+    line-height: 1;
+    animation: go-glow 1.4s ease-in-out infinite;
+  }
+}
+
+@keyframes go-glow {
+  50% {
+    box-shadow: 0 0 12px rgba(255, 200, 61, 0.7);
   }
 }
 
@@ -1147,6 +1171,13 @@ $top-radius: 12px;
 .loading {
   background: $rr-bg;
   font-weight: 800;
+}
+
+// (a narrower computer window: the weather's word goes, then the FPS chip's profile)
+@media (max-width: 1100px) {
+  .hub:not(.touch) .status .weather-word {
+    display: none;
+  }
 }
 
 // (a smaller computer window: the place and the map smaller)

@@ -207,16 +207,17 @@ export class HubMinimapComponent implements OnDestroy {
   /** The north: an « N » in a dark round on the rim, where the north is */
   private drawNorth(ctx: CanvasRenderingContext2D, w: number, turn: number) {
     const c = w / 2;
-    const rim = c * 0.8;
+    const r = w * 0.052;
+    // (against the edge, under the gold ring)
+    const rim = c - r - w * 0.008;
     // (north, (0, −1) on the map, turned as the map is)
     const x = c + Math.sin(turn) * rim;
     const y = c - Math.cos(turn) * rim;
-    const r = w * 0.075;
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.fillStyle = "#08121d";
     ctx.fill();
-    ctx.lineWidth = w * 0.014;
+    ctx.lineWidth = w * 0.01;
     ctx.strokeStyle = "#ffc83d";
     ctx.stroke();
     ctx.fillStyle = "#ffffff";

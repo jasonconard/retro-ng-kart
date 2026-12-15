@@ -134,20 +134,33 @@
       }
     </div>
 
-    <!-- The legend: the kinds shown or hidden (remembered) -->
-    <aside class="legend ctl" [class.open]="legendOpen()">
-      <button
-        class="legend-head"
-        type="button"
-        [attr.aria-expanded]="legendOpen()"
-        (click)="legendOpen.set(!legendOpen())"
+    <!-- The legend: the kinds shown or hidden (remembered); folded, a « Filtres »
+      button at the top left, unfolding from it (a cross to fold it again) -->
+    @if (legendOpen()) {
+      <aside
+        class="legend ctl open"
+        animate.enter="legend-in"
+        animate.leave="legend-out"
       >
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5" />
-        </svg>
-        <span>{{ legendOpen() ? "Afficher" : "Filtres" }}</span>
-      </button>
-      @if (legendOpen()) {
+        <div class="legend-top">
+          <span class="legend-head">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5" />
+            </svg>
+            <span>Afficher</span>
+          </span>
+          <button
+            class="legend-close"
+            type="button"
+            aria-label="Fermer les filtres"
+            [attr.aria-expanded]="true"
+            (click)="legendOpen.set(false)"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
+        </div>
         @for (k of kinds; track k.kind) {
           <label class="filter" [class.off]="hidden().has(k.kind)">
             <input
@@ -163,8 +176,21 @@
             <span class="count">{{ counts()[k.kind] ?? 0 }}</span>
           </label>
         }
-      }
-    </aside>
+      </aside>
+    } @else {
+      <button
+        class="legend legend-head legend-btn ctl"
+        type="button"
+        animate.enter="legend-btn-in"
+        [attr.aria-expanded]="false"
+        (click)="legendOpen.set(true)"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5" />
+        </svg>
+        <span>Filtres</span>
+      </button>
+    }
 
     <!-- An online party: the players, « Y aller » near one of them -->
     @if (players().length > 0) {
