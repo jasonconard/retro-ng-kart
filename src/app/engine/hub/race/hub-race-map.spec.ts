@@ -1,5 +1,6 @@
 import {
   RACE_MAP_PADDING,
+  drawRaceMapArena,
   drawRaceMapTrack,
   frameRaceMap,
   projectRaceMap,
@@ -82,5 +83,32 @@ describe("hub-race-map", () => {
     const frame = frameRaceMap([{ x: 5, y: 7 }], 100);
     expect(projectRaceMap(frame, 5, 7)).toEqual([50, 50]);
     expect(Number.isFinite(frame.scale)).toBe(true);
+  });
+
+  it("draws an arena's floor filled, its boxes' places on it", () => {
+    const frame = frameRaceMap(line, 200);
+    let fills = 0;
+    const squares: number[][] = [];
+    const ctx = {
+      fillRect: (x: number, y: number, w: number, h: number) =>
+        squares.push([x + w / 2, y + h / 2]),
+      beginPath: () => undefined,
+      moveTo: () => undefined,
+      lineTo: () => undefined,
+      closePath: () => undefined,
+      fill: () => fills++,
+      stroke: () => undefined,
+      fillStyle: "",
+      strokeStyle: "",
+      lineWidth: 0,
+      lineJoin: "",
+    } as unknown as CanvasRenderingContext2D;
+    drawRaceMapArena(ctx, frame, line, [{ x: 9400, y: 7200 }]);
+    expect(fills).toBe(1);
+    // (the disc, then the box: its dark rim and its gold, at the middle)
+    expect(squares.slice(1)).toEqual([
+      [100, 100],
+      [100, 100],
+    ]);
   });
 });

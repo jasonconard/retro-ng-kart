@@ -2855,8 +2855,15 @@ export class HubService {
     return this.race !== null;
   }
 
-  /** The race run now, for its mini-map: its circuit, its karts (the player first) */
-  raceMap(): { course: HubRaceCourse; racers: readonly Racer[] } | null {
+  /**
+   * The race run now, for its mini-map: its circuit, its karts (the player first),
+   * its arena (a battle: its floor drawn, not a track)
+   */
+  raceMap(): {
+    course: HubRaceCourse;
+    racers: readonly Racer[];
+    arena?: HubArena;
+  } | null {
     return this.race;
   }
 

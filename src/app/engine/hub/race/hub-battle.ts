@@ -68,6 +68,29 @@ export interface HubBattleHost extends HubRaceHost {
   knockedOut?(racer: Racer, now: number): void;
 }
 
+/** An object in hand, or being drawn */
+const armed = (racer: Racer, now: number) =>
+  racer.power !== null || racer.powerRollUntil > now;
+
+/** The nearest box not given up on, wherever it is */
+function nearestBox(
+  racer: Racer,
+  boxes: Point[],
+  skip: (goal: Exclude<BattleGoal, null>) => boolean
+): BattleGoal {
+  let best: BattleGoal = null;
+  let bestDist = Infinity;
+  for (const box of boxes) {
+    const goal = { kind: "box" as const, x: box.x, y: box.y };
+    const dist = Math.hypot(box.x - racer.x, box.y - racer.y);
+    if (dist < bestDist && !skip(goal)) {
+      best = goal;
+      bestDist = dist;
+    }
+  }
+  return best;
+}
+
 /** "Crazy" objects: attacks and area ones only */
 export function drawCrazy(): PowerId {
   const pool = POWER_IDS.filter((id) =>
@@ -92,6 +115,11 @@ export class HubBattle extends HubRace {
     { goal: BattleGoal; until: number }[]
   >();
   private readonly paths = new Map<Racer, Point[]>();
+  /**
+   * An AI with nothing in hand goes for a box first, wherever it is (the map apart's,
+   * game.service.ts, follow a kart close by: unarmed, they bumped in a heap)
+   */
+  protected readonly boxFirst: boolean = true;
   /** When the results come (0: still on) */
   private overAt = 0;
   private now = 0;
@@ -409,17 +437,18 @@ export class HubBattle extends HubRace {
   private pickGoal(racer: Racer, now: number): BattleGoal {
     const current = this.goals.get(racer) ?? null;
     const skipped = this.givenUp.get(racer) ?? [];
-    const goal =
-      chooseGoal(
-        racer,
-        this.active,
-        this.boxes?.(now) ?? [],
-        now,
-        (candidate) =>
-          skipped.some(
-            (entry) => entry.until > now && sameGoal(entry.goal, candidate)
-          )
-      ) ?? this.roamGoal();
+    const skip = (candidate: Exclude<BattleGoal, null>) =>
+      skipped.some(
+        (entry) => entry.until > now && sameGoal(entry.goal, candidate)
+      );
+    const boxes = this.boxes?.(now) ?? [];
+    let goal = chooseGoal(racer, this.active, boxes, now, skip);
+    if (this.boxFirst && goal?.kind !== "box" && !armed(racer, now)) {
+      // Nothing in hand: a box first, wherever it is in the arena (unarmed karts
+      // chasing one another only bumped in a heap, nobody fighting)
+      goal = nearestBox(racer, boxes, skip) ?? goal;
+    }
+    goal ??= this.roamGoal();
     // (the same goal: its progress goes on)
     return sameGoal(goal, current) ? current : this.setGoal(racer, goal, now);
   }

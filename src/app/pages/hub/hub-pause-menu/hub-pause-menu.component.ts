@@ -156,6 +156,8 @@ export class HubPauseMenuComponent implements OnDestroy {
    * (`leaveRace`), the island as before
    */
   readonly racing = input(false);
+  /** That race is an arena's battle (hub-battle.ts): its own words */
+  readonly battle = input(false);
   /** A race run together: it goes on for the others meanwhile */
   readonly together = input(false);
   readonly leaveRace = output<void>();

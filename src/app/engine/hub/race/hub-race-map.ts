@@ -35,6 +35,8 @@ const PLAYER = "#ff4fa0";
 const OPPONENT = "#f5f2fa";
 const DARK = "#140c1e";
 const TRACK = "rgba(245, 242, 250, 0.85)";
+/** An arena's floor (a battle): the dome's ground, the karts read on it */
+const ARENA_FLOOR = "#4a3d6b";
 /** A stretch passing over another one: opaque (the one under it not seen through) */
 const TRACK_OVER = "#dcd9e2";
 /** ...its light drawn this many points of the line past its dark edges' ends */
@@ -167,6 +169,48 @@ export function drawRaceMapTrack(
     ctx.lineWidth = s * 0.026;
     ctx.strokeStyle = "#ffd640";
     ctx.stroke();
+  }
+}
+
+/**
+ * An arena's background (a battle on the island), drawn once: the disc, its dome's
+ * floor filled with a dark rim, its item boxes' places as small gold squares
+ */
+export function drawRaceMapArena(
+  ctx: CanvasRenderingContext2D,
+  frame: HubRaceMapFrame,
+  outline: readonly Point[],
+  boxes: readonly Point[] = []
+) {
+  const s = frame.size;
+  ctx.fillStyle = "#1b1530";
+  ctx.fillRect(0, 0, s, s);
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  outline.forEach((p, i) => {
+    const [x, y] = projectRaceMap(frame, p.x, p.y);
+    if (i === 0) {
+      ctx.moveTo(x, y);
+    } else {
+      ctx.lineTo(x, y);
+    }
+  });
+  ctx.closePath();
+  ctx.fillStyle = ARENA_FLOOR;
+  ctx.fill();
+  ctx.lineWidth = s * 0.03;
+  ctx.strokeStyle = DARK;
+  ctx.stroke();
+  ctx.lineWidth = s * 0.012;
+  ctx.strokeStyle = TRACK;
+  ctx.stroke();
+  const half = s * 0.014;
+  for (const box of boxes) {
+    const [x, y] = projectRaceMap(frame, box.x, box.y);
+    ctx.fillStyle = DARK;
+    ctx.fillRect(x - half - 1, y - half - 1, half * 2 + 2, half * 2 + 2);
+    ctx.fillStyle = "#ffd640";
+    ctx.fillRect(x - half, y - half, half * 2, half * 2);
   }
 }
 
