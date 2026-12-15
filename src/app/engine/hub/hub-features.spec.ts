@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { CircuitConveyor } from "../models/circuit";
 import { Driver } from "../models/driver";
 import { Difficulty } from "../models/rules";
-import { Racer } from "../models/racer";
+import { MoveAction, Racer } from "../models/racer";
 import { HIT_SAFE, HIT_SPIN, spinKart } from "../traps/trap";
 import { beltPush } from "../world/belts";
 import {
@@ -160,6 +160,59 @@ describe("hub features: the circuits' traps and belts on the island", () => {
     expect(player.spinUntil).toBeGreaterThan(0);
     const hitAt = player.spinUntil - HIT_SPIN;
     expect(player.safeUntil).toBe(hitAt + HIT_SPIN + HIT_SAFE);
+    features.dispose();
+  });
+
+  it("runs its traps on a race's clock when given (every side of a race together)", () => {
+    // (a blade swinging along x over (1200, 1200): through its middle at 0, 1 100,
+    // 2 200 ms..., at its reach a quarter period off)
+    const blade: HubCircuitFeatures = {
+      ...circuit(),
+      traps: [
+        {
+          type: "pendulum",
+          x: 1200,
+          y: 1200,
+          angle: 0,
+          reach: 21,
+          period: 2200,
+          phase: 0,
+        },
+      ],
+      conveyors: [],
+    };
+    const features = new HubFeatures(
+      new Scene(),
+      [blade],
+      host({ heightAt: () => 0 }),
+      600
+    );
+    const player = kart(1200, 1320);
+    const other = kart(5000, 5000);
+    let now = 0;
+    for (let k = 0; k < 33; k++) {
+      now += 1000 / 60;
+      features.tick(now, player, [player, other]);
+    }
+    // (its own clock: 567 ms, the blade at its reach, clear of the middle)
+    other.x = other.prevX = 1200;
+    other.y = other.prevY = 1200;
+    now += 1000 / 60;
+    features.tick(now, player, [player, other]);
+    expect(other.spinUntil).toBeLessThan(now);
+    // (the race's clock: 2 200 ms, the blade through the middle)
+    now += 1000 / 60;
+    features.tick(now, player, [player, other], 2200);
+    expect(other.spinUntil).toBeGreaterThan(now);
+    features.dispose();
+  });
+
+  it("leaves a kart's keys as they are with no trap live", () => {
+    const features = new HubFeatures(new Scene(), [circuit()], host(), 600);
+    const player = kart(3000, 1200);
+    features.tick(0, player);
+    const actions = { [MoveAction.go_forward]: true };
+    expect(features.aiActions(player, actions)).toBe(actions);
     features.dispose();
   });
 

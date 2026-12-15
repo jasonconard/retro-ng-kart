@@ -2854,7 +2854,11 @@ the island lays Toit Néon's own climbing lanes instead (folds with a `shift`,
 
 In the engine (`hub-features.ts`), the races' code runs them (`Traps`, `Belts`,
 `beltPush`) through the hub's `TrapHost` (the island's heights and walls, `spinKart`
-the races' spin-out, a trapdoor's fall putting the kart back past it). The traps are
+the races' spin-out, a trapdoor's fall putting the kart back past it). In a race on
+the island they run on the race's clock (ms since its start: the same on every side of
+a race together, each judging its own karts, `OnlinePowers.trapHit`), hit the player
+and the AIs (not one in the magnet), and the AIs wait before them as in the races
+(`HubFeatures.aiActions`, `Traps.aiActions`). The traps are
 lit by the hour as the island (`Traps.setLight`, every frame with the kart's light:
 their meshes are in a group of their own, each material tinted from its own colour;
 the glowing ones are left bright, additive or marked `userData.glow`: a lantern's
