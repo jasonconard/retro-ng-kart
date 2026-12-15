@@ -49,12 +49,14 @@
       @if (card.role) {
         <p class="role">{{ card.role }}</p>
       }
-      @if (card.talent; as talent) {
-        <p class="talent">
-          <span>✦ {{ talent.name }}</span> {{ talent.description }}
-        </p>
-      }
     </div>
+    <!-- The special power: a box of its own, its name, then what it does -->
+    @if (card.talent; as talent) {
+      <div class="talent">
+        <b>✦ {{ talent.name }}</b>
+        <p>{{ talent.description }}</p>
+      </div>
+    }
   </section>
 
   <!-- The kart on its podium -->

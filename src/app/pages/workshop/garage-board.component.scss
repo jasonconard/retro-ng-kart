@@ -96,16 +96,32 @@
   }
 }
 
-.role,
-.talent {
+.role {
   margin: 0;
   font-size: 13px;
   color: $rr-text-2;
 }
 
-.talent span {
-  font-weight: 800;
-  color: $rr-gold;
+.talent {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px;
+  border: 1px solid rgba(255, 200, 61, 0.4);
+  border-radius: 8px;
+  background: rgba(255, 200, 61, 0.07);
+
+  b {
+    font-size: 14px;
+    font-weight: 800;
+    color: $rr-gold;
+  }
+  p {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.35;
+    color: $rr-text-2;
+  }
 }
 
 // ---- Stage ----
