@@ -1,13 +1,9 @@
 import { Routes } from "@angular/router";
-import { GameMode } from "./engine/models/rules";
 
 /**
- * Race, sandbox: /pilote/:mode → /garage/:mode → /circuit/:mode.
- * Arena: /arene/mode (its game) → /pilote/arena → /garage/arena → /circuit/arena →
- * /arene/combat.
- * Cups: /pilote/cup → /garage/cup → /coupes → /coupes/:cup (the 4 races).
- * Challenges: /defis → /defis/:world → /defis/:world/:challenge/pilote →
- * /defis/:world/:challenge (the race).
+ * Roam Riders: the title, the garage (first launch), the island. The races and the
+ * arenas launched from the island that have their own screen: /course, /arene/combat
+ * (back to the island after).
  */
 export const routes: Routes = [
   {
@@ -24,82 +20,10 @@ export const routes: Routes = [
       ),
   },
   {
-    path: "pilote/:mode",
-    loadComponent: () =>
-      import("./pages/driver-choice/driver-choice.component").then(
-        (m) => m.DriverChoiceComponent
-      ),
-  },
-  {
-    path: "garage/:mode",
-    loadComponent: () =>
-      import("./pages/garage/garage.component").then((m) => m.GarageComponent),
-  },
-  {
-    path: "circuit/:mode",
-    loadComponent: () =>
-      import("./pages/place-choice/place-choice.component").then(
-        (m) => m.PlaceChoiceComponent
-      ),
-  },
-  {
-    path: "sandbox",
-    loadComponent: () =>
-      import("./pages/sandbox/sandbox.component").then(
-        (m) => m.SandboxComponent
-      ),
-  },
-  {
     path: "course",
     loadComponent: () =>
       import("./pages/race/race-page.component").then(
         (m) => m.RacePageComponent
-      ),
-  },
-  {
-    path: "coupes",
-    loadComponent: () =>
-      import("./pages/cups/cups.component").then((m) => m.CupsComponent),
-  },
-  {
-    path: "coupes/:cup",
-    loadComponent: () =>
-      import("./pages/cup-run/cup-run.component").then(
-        (m) => m.CupRunComponent
-      ),
-  },
-  {
-    path: "defis",
-    loadComponent: () =>
-      import("./pages/worlds/worlds.component").then((m) => m.WorldsComponent),
-  },
-  {
-    path: "defis/:world",
-    loadComponent: () =>
-      import("./pages/challenges/challenges.component").then(
-        (m) => m.ChallengesComponent
-      ),
-  },
-  {
-    path: "defis/:world/:challenge/pilote",
-    loadComponent: () =>
-      import("./pages/driver-choice/driver-choice.component").then(
-        (m) => m.DriverChoiceComponent
-      ),
-    data: { mode: GameMode.challenge },
-  },
-  {
-    path: "defis/:world/:challenge",
-    loadComponent: () =>
-      import("./pages/challenge-run/challenge-run.component").then(
-        (m) => m.ChallengeRunComponent
-      ),
-  },
-  {
-    path: "arene/mode",
-    loadComponent: () =>
-      import("./pages/arena-games/arena-games.component").then(
-        (m) => m.ArenaGamesComponent
       ),
   },
   {

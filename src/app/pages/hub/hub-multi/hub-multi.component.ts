@@ -29,7 +29,7 @@ import { HubService } from "../../../engine/hub/hub.service";
 import { AppUpdateService } from "../../../shared/services/app-update.service";
 import { MenuSfxService } from "../../../shared/services/menu-sfx.service";
 import { KeyCapComponent } from "../../../shared/pad-key/pad-key.component";
-import { DriverCellComponent } from "../../driver-choice/driver-cell/driver-cell.component";
+import { DriverCellComponent } from "../../../menu/ui/driver-cell/driver-cell.component";
 import { MultiIconComponent } from "./multi-icon.component";
 
 export type MultiView = "choice" | "host" | "join";

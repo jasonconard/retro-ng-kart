@@ -34,7 +34,6 @@ import {
   TYRES,
   WORLDS,
 } from "../../menu/catalog";
-import { STARS_PER_WORLD } from "../worlds/worlds.component";
 import { RELEASE_NOTES } from "../../shared/release-notes";
 import { AppUpdateService } from "../../shared/services/app-update.service";
 import { version } from "../../../../package.json";
@@ -50,6 +49,8 @@ import {
 const MUSIC_PREVIEW = "assets/m4a/pixel-speedster.m4a";
 /** The effects' test: the drift's sound, this long (ms) */
 const EFFECTS_TEST = 900;
+/** The old worlds' challenges: 9 × 3 stars each (their progress kept in the save) */
+const STARS_PER_WORLD = 27;
 
 /**
  * The settings: sound (volumes, music, effects), display, controls (keyboard and

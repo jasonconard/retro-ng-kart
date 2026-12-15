@@ -7,8 +7,6 @@ import {
 } from "@angular/core";
 import { Router } from "@angular/router";
 import { RaceComponent } from "../../engine/race/race.component";
-import { GameMode } from "../../engine/models/rules";
-import { HubStateService } from "../../engine/hub/hub-state.service";
 import { MenuStateService } from "../../menu/menu-state.service";
 import { GameService } from "../../engine/services/game.service";
 import { ControlsService } from "../../engine/services/controls.service";
@@ -32,7 +30,6 @@ export class ArenaPageComponent implements OnDestroy {
   private router = inject(Router);
   /** A touch screen: the quit button goes up, away from the stick */
   readonly isTouch = inject(ControlsService).isTouchDevice;
-  private hubState = inject(HubStateService);
   private raceService = inject(RaceService);
 
   private state = inject(MenuStateService);
@@ -60,12 +57,10 @@ export class ArenaPageComponent implements OnDestroy {
 
   backToMenu() {
     // (launched from the island: back on it)
-    this.router.navigate(
-      this.hubState.returnTo() ? ["/hub"] : ["/circuit", GameMode.arena]
-    );
+    this.router.navigate(["/hub"]);
   }
 
   changeDriver() {
-    this.router.navigate(["/pilote", GameMode.arena]);
+    this.router.navigate(["/atelier"]);
   }
 }

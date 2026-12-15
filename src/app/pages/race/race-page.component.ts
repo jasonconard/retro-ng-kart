@@ -6,13 +6,11 @@ import {
 } from "@angular/core";
 import { Router } from "@angular/router";
 import { RaceComponent } from "../../engine/race/race.component";
-import { GameMode } from "../../engine/models/rules";
 import { MenuStateService } from "../../menu/menu-state.service";
 import { GameService } from "../../engine/services/game.service";
 import { ControlsService } from "../../engine/services/controls.service";
 import { RaceService } from "../../engine/services/race.service";
 import { RaceResultComponent } from "./race-result/race-result.component";
-import { HubStateService } from "../../engine/hub/hub-state.service";
 
 /** A race against the AIs: 3 laps, the standings at the end. */
 @Component({
@@ -31,7 +29,6 @@ export class RacePageComponent implements OnDestroy {
   /** A touch screen: the quit button goes up, away from the stick */
   readonly isTouch = inject(ControlsService).isTouchDevice;
   private raceService = inject(RaceService);
-  private hubState = inject(HubStateService);
 
   /** 3 laps against the AIs, at the engine class chosen in the menu */
   readonly rules = inject(MenuStateService).raceRules();
@@ -48,11 +45,10 @@ export class RacePageComponent implements OnDestroy {
 
   backToMenu() {
     // (launched from the island: back on it)
-    this.router.navigate(this.hubState.returnTo() ? ["/hub"] : ["/"]);
+    this.router.navigate(["/hub"]);
   }
 
   changeDriver() {
-    this.hubState.returnTo.set(null);
-    this.router.navigate(["/pilote", GameMode.race]);
+    this.router.navigate(["/atelier"]);
   }
 }
