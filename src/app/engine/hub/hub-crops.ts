@@ -7,9 +7,9 @@ import {
   InstancedInterleavedBuffer,
   InterleavedBufferAttribute,
   Mesh,
+  MathUtils,
   MeshBasicMaterial,
   Object3D,
-  Vector2,
   Vector3,
   Vector4,
 } from "three";
@@ -41,8 +41,10 @@ import { GrassIsland, generator, hash2 } from "./hub-grass";
  * ears, rapeseed's yellow flowers on tall green stems, lavender's mauve spikes in round
  * bushes (the ploughed earth stays bare, the greens have their `croprow`s). And the
  * tall crops, in a mesh of their own (`tall`: a stalk or two per tuft, their leaves, a
- * head of a disc and petals): maize, taller than the kart (a green maze, its tassels
- * over the camera), sunflowers, their heads all turned east (a fixed side, their backs
+ * head of a disc and petals, a cob): maize, taller than the kart (a green maze, its
+ * thin tassels over the camera, a yellow cob in its green husk on each stalk),
+ * sunflowers, their heads following the island's sun (east in the morning, south at
+ * noon, west at dusk: sunflowerFacing), bowed to the ground at night (their backs
  * green). Bending with the wind and away from the kart, which drives through them (the
  * maize laid down along its trail); lit as the grass.
  *
@@ -95,9 +97,19 @@ interface CropKind {
   ear: string;
   /** The field's painted rows (farms.py CROPS): the far tufts melt into them */
   ground: [number, number, number];
-  /** A tall crop (its own mesh, tallGeometry): its leaves' length (px), its heads'
-   * heart (as written), turned east (a fixed side, not the tuft's) */
-  tall?: { leaf: number; heart: string; east: boolean };
+  /**
+   * A tall crop (its own mesh, tallGeometry): its leaves' length (px), its heads'
+   * heart (as written), following the sun (all its heads the same side, not the
+   * tuft's), its disc's width (a share of the head's), its cob: length, the kernels'
+   * half width, the husk's (px; none if 0)
+   */
+  tall?: {
+    leaf: number;
+    heart: string;
+    sun: boolean;
+    disc: number;
+    cob: [number, number, number];
+  };
 }
 
 /** The crops grown in relief, by their farms.py name (the others: none) */
@@ -142,14 +154,21 @@ const CROP_KINDS: Record<string, CropKind> = {
     height: 13,
     step: 4.4,
     spread: 1.4,
-    head: 0.55,
+    head: 0.3,
     stem: 0.32,
-    headShare: 0.13,
+    headShare: 0.15,
     foot: "#4f7e2c",
     top: "#86b444",
     ear: "#dcc278",
     ground: [122, 158, 74],
-    tall: { leaf: 3.6, heart: "#c4a95c", east: false },
+    tall: {
+      leaf: 3.6,
+      heart: "#c4a95c",
+      sun: false,
+      // (the tassel: a thin spike, its branches; the cob a hand long)
+      disc: 0.3,
+      cob: [1.3, 0.3, 0.42],
+    },
   },
   sunflower: {
     height: 10,
@@ -162,7 +181,7 @@ const CROP_KINDS: Record<string, CropKind> = {
     top: "#7ca43e",
     ear: "#f4c42c",
     ground: [204, 184, 76],
-    tall: { leaf: 2.3, heart: "#6a3e1c", east: true },
+    tall: { leaf: 2.3, heart: "#6a3e1c", sun: true, disc: 1, cob: [0, 0, 0] },
   },
 };
 /** The crops of the low mesh, of the tall one */
@@ -176,13 +195,22 @@ const STALKS = 5;
 export const CROP_TUFT_TRIANGLES = STALKS * 3;
 /**
  * A tall tuft's stalks, its leaves per stalk; triangles per stalk: a stem, 2 per leaf,
- * the head's disc (4) and petals (HEAD_PETALS)
+ * the head's disc (4) and petals (HEAD_PETALS), the cob (its kernels and husk: 2 each;
+ * collapsed on the sunflowers)
  */
 const TALL_STALKS = 2;
 const TALL_LEAVES = 3;
 const HEAD_PETALS = 6;
+const COB_TRIANGLES = 4;
 export const CROP_TALL_TRIANGLES =
-  TALL_STALKS * (1 + TALL_LEAVES * 2 + 4 + HEAD_PETALS);
+  TALL_STALKS * (1 + TALL_LEAVES * 2 + 4 + HEAD_PETALS + COB_TRIANGLES);
+/** The cob's kernels, its husk (as written: linear) */
+const COB_KERNEL = "#f8dc5c";
+const COB_HUSK = "#b2d26c";
+/** The sunflowers' heads: raised toward the sun up to this (rad), bowed this low at
+ * night (rad, under the horizon) */
+const SUN_RISE = 0.6;
+const SUN_BOW = -1.05;
 /** The fields in range are listed again when the center has moved this far (map px) */
 const REFRESH = 40;
 /** The center goes this share of the radius ahead of the kart (in its direction) */
@@ -199,6 +227,26 @@ const MAX_SLOPE = 1.1;
 const SINK = 0.3;
 /** The cache keeps this many fields more than in range */
 const CACHE_EXTRA = 24;
+
+/**
+ * Where the sunflowers' heads face (world: x east, y north, z up), from the sun's
+ * direction (time-of-day.ts sunDirection): toward it, raised with it (up to SUN_RISE),
+ * bowed to the ground as it sets (SUN_BOW), turning back east under it through the
+ * night as the real ones do. `w`: how bowed (0 by day, 1 at night).
+ */
+export function sunflowerFacing(sunDir: Vector3, out: Vector4): Vector4 {
+  const flat = Math.hypot(sunDir.x, sunDir.y);
+  const ax = flat > 1e-6 ? sunDir.x / flat : 1;
+  const ay = flat > 1e-6 ? sunDir.y / flat : 0;
+  const bow = 1 - MathUtils.smoothstep(sunDir.z, -0.06, 0.14);
+  const rise = MathUtils.clamp(
+    Math.asin(MathUtils.clamp(sunDir.z, -1, 1)),
+    0,
+    SUN_RISE
+  );
+  const tilt = rise + (SUN_BOW - rise) * bow;
+  return out.set(Math.cos(tilt) * ax, Math.cos(tilt) * ay, Math.sin(tilt), bow);
+}
 
 /** The share of the tufts kept at this share of the radius (as the shader does) */
 export function cropKeep(t: number): number {
@@ -358,7 +406,9 @@ function tuftGeometry(): InstancedBufferGeometry {
  * drooping: aPart.x 2, aPart.y their height's share of the stalk's, aSide.z how far
  * out, a share of the crop's leaf), its head: a disc (a hexagon, aPart.x 1.25: the
  * crop's heart) ringed by petals (aPart.x 1: its ear; aSide.z across, aPart.y along
- * the head as tuftGeometry's)
+ * the head as tuftGeometry's), its cob: two crossed diamonds out of the stem, leaning
+ * out along aSide.xy (aPart.x 3 + the share of the stalk it grows at: the kernels;
+ * 4 + it: the husk, across them; aSide.z across, aPart.y along)
  */
 function tallGeometry(): InstancedBufferGeometry {
   const feet: number[] = [];
@@ -366,6 +416,8 @@ function tallGeometry(): InstancedBufferGeometry {
   const parts: number[] = [];
   const index: number[] = [];
   const random = generator(311);
+  // (the cobs their own draws: the stalks and leaves the same as without them)
+  const cobRandom = generator(523);
   const vertex = (
     foot: number[],
     face: number[],
@@ -430,6 +482,22 @@ function tallGeometry(): InstancedBufferGeometry {
         vertex(foot, face, Math.cos(t), 1, 0.5 + Math.sin(t) * 0.5, shade)
       );
     }
+    // (the cob: its kernels a diamond, the husk across them, wider, opened at the top)
+    const at = 0.42 + cobRandom() * 0.12;
+    const outward = around + 1.1 + cobRandom() * 0.8;
+    const dir = [Math.cos(outward), Math.sin(outward)];
+    const kernel = 3 + at;
+    const husk = 4 + at;
+    const k0 = vertex(foot, dir, 0, kernel, 0, shade);
+    const k1 = vertex(foot, dir, -1, kernel, 0.4, shade);
+    const k2 = vertex(foot, dir, 1, kernel, 0.4, shade);
+    const k3 = vertex(foot, dir, 0, kernel, 1, shade);
+    index.push(k0, k2, k1, k1, k2, k3);
+    const h0 = vertex(foot, dir, 0, husk, -0.08, shade);
+    const h1 = vertex(foot, dir, -1, husk, 0.3, shade);
+    const h2 = vertex(foot, dir, 1, husk, 0.3, shade);
+    const h3 = vertex(foot, dir, 0, husk, 0.78, shade);
+    index.push(h0, h2, h1, h1, h2, h3);
   }
   const geometry = new InstancedBufferGeometry();
   geometry.setIndex(index);
@@ -456,6 +524,12 @@ function tallGeometry(): InstancedBufferGeometry {
 
 // ---- The shader ----
 
+/** A color as a GLSL vec3 (as written: linear) */
+function glslColor(hex: string): string {
+  const c = new Color(hex);
+  return `vec3(${c.r.toFixed(3)}, ${c.g.toFixed(3)}, ${c.b.toFixed(3)})`;
+}
+
 const vertexHead = (slots: number, kinds: number) => /* glsl */ `
 ${WIND_GLSL}
 ${TRAMPLE_GLSL}
@@ -472,7 +546,9 @@ uniform vec3 uCropTop[${kinds}];
 uniform vec3 uCropEar[${kinds}];
 uniform vec3 uCropGround[${kinds}];
 uniform vec3 uCropHeart[${kinds}];
-uniform vec2 uCropTall[${kinds}];
+uniform vec4 uCropTall[${kinds}];
+uniform vec3 uCropCob[${kinds}];
+uniform vec4 uCropSun;
 uniform vec4 uHubCover[${slots}];
 ${hubWetGlsl(slots)}
 uniform vec3 uSunDir;
@@ -499,27 +575,56 @@ const VERTEX_BODY = /* glsl */ `
   vec4 cShape = uCropShape[cK];
   vec4 cCover = uHubCover[cB];
   float cHeight = iShape.x * cScale * (1.0 - 0.4 * cCover.a);
-  vec2 cTall = uCropTall[cK];
+  vec4 cTall = uCropTall[cK];
+  vec3 cCob = uCropCob[cK];
   // (the share of the stalk's height: its stem up to the head, the head above; a
-  // leaf's its own)
+  // leaf's its own, a cob's where it grows)
   bool cIsHead = aPart.x > 0.5 && aPart.x < 1.5;
-  bool cIsLeaf = aPart.x > 1.5;
+  bool cIsLeaf = aPart.x > 1.5 && aPart.x < 2.5;
+  bool cIsCob = aPart.x > 2.5;
+  bool cIsHusk = aPart.x > 3.95;
   float cHead = 1.0 - cShape.z;
   float cUp = cIsLeaf ? aPart.y
-    : (cIsHead ? cHead + aPart.y * cShape.z : aPart.y * cHead);
-  float cWidth = (cIsHead ? cShape.y
+    : (cIsCob ? fract(aPart.x)
+    : (cIsHead ? cHead + aPart.y * cShape.z : aPart.y * cHead));
+  float cWidth = (cIsHead ? cShape.y * (aPart.x > 1.1 ? cTall.z : 1.0)
     : (cIsLeaf ? cTall.x : cShape.w * (1.0 - 0.7 * aPart.y)))
     * cScale * (1.0 + 0.5 * smoothstep(0.3, 1.0, cT));
-  // (the heads turned east: across them along the world's y, whatever the tuft's turn)
-  bool cEast = cIsHead && cTall.y > 0.5;
+  // (the heads following the sun, all the same side whatever the tuft's turn: a little
+  // apart from each other; hinged at the stem's top, lowered as they bow)
+  bool cSun = cIsHead && cTall.y > 0.5;
+  vec3 cFace = vec3(1.0, 0.0, 0.0);
+  vec3 cOffset = vec3(0.0);
+  vec3 cWorldOffset = vec3(0.0);
+  if (cSun) {
+    float cJ = (iShape.z - 0.5) * 0.5;
+    cFace = uCropSun.xyz;
+    cFace.xy = vec2(cos(cJ) * cFace.x - sin(cJ) * cFace.y,
+      sin(cJ) * cFace.x + cos(cJ) * cFace.y);
+    vec3 cAcross = normalize(vec3(-cFace.y, cFace.x, 0.0));
+    vec3 cAlong = cross(cFace, cAcross);
+    cWorldOffset = cAcross * aSide.z * cWidth
+      + cAlong * aPart.y * cShape.z * cHeight;
+    cUp = cHead - 0.08 * uCropSun.w;
+  }
+  // (a cob out of the stem, leaning out: its kernels across the lean, the husk along)
+  if (cIsCob) {
+    vec3 cAxis = normalize(vec3(aSide.xy * 0.55, 0.85));
+    vec3 cSide = vec3(-aSide.y, aSide.x, 0.0);
+    if (cIsHusk) {
+      cSide = normalize(cross(cAxis, cSide));
+    }
+    cOffset = (cAxis * aPart.y * cCob.x
+      + cSide * aSide.z * (cIsHusk ? cCob.z : cCob.y)) * cScale;
+  }
   vec2 cLocal = aFoot.xy * cShape.x * cScale + aFoot.zw * cHeight * cUp * cUp
-    + (cEast ? vec2(0.0) : aSide.xy * aSide.z * cWidth);
+    + cOffset.xy + (cSun || cIsCob ? vec2(0.0) : aSide.xy * aSide.z * cWidth);
   float cZ = cUp * cHeight;
   float cC = cos(iPos.w);
   float cS = sin(iPos.w);
   vec3 cWorld = vec3(
-    iPos.x + cC * cLocal.x - cS * cLocal.y,
-    iPos.y + cS * cLocal.x + cC * cLocal.y + (cEast ? aSide.z * cWidth : 0.0),
+    iPos.x + cC * cLocal.x - cS * cLocal.y + cWorldOffset.x,
+    iPos.y + cS * cLocal.x + cC * cLocal.y + cWorldOffset.y,
     iPos.z);
   // The wind (the tuft's foot for its gusts), the kart pushing the stalks aside
   vec2 cBend = hubWindOffset(iPos.xyz, cUp, cHeight * 0.55);
@@ -529,17 +634,21 @@ const VERTEX_BODY = /* glsl */ `
   cBend *= min(1.0, cMax / max(cLen, 0.001));
   cLen = min(cLen, cMax);
   cWorld.xy += cBend;
-  cWorld.z += sqrt(max(cZ * cZ - cLen * cLen, 0.0));
+  cWorld.z += sqrt(max(cZ * cZ - cLen * cLen, 0.0)) + cOffset.z + cWorldOffset.z;
   vec3 transformed = cWorld;
 
   // The color: the stem darker at the foot, the head its own; a tint per tuft, a
   // shade per stalk
-  // (a head's disc its heart, its back green when turned away from the camera)
+  // (a head's disc its heart, its back green when turned away from the camera; a
+  // cob's kernels yellow in its green husk)
   vec3 cAlbedo = cIsHead
     ? (aPart.x > 1.1 ? uCropHeart[cK] : uCropEar[cK] * (0.9 + 0.2 * aPart.y))
-    : mix(uCropFoot[cK], uCropTop[cK], cIsLeaf ? cUp : aPart.y)
-      * (cIsLeaf ? 1.08 : 1.0);
-  if (cEast && cameraPosition.x < cWorld.x) {
+    : (cIsCob
+      ? (cIsHusk ? ${glslColor(COB_HUSK)} : ${glslColor(COB_KERNEL)})
+        * (0.85 + 0.25 * aPart.y)
+      : mix(uCropFoot[cK], uCropTop[cK], cIsLeaf ? cUp : aPart.y)
+        * (cIsLeaf ? 1.08 : 1.0));
+  if (cSun && dot(cameraPosition - cWorld, cFace) < 0.0) {
     cAlbedo = uCropFoot[cK] * 1.1;
   }
   cAlbedo *= (0.88 + 0.24 * iShape.z) * (1.0 + 0.07 * aPart.z);
@@ -573,7 +682,9 @@ export class HubCrops {
     uCropEar: { value: [] as Vector3[] },
     uCropGround: { value: [] as Vector3[] },
     uCropHeart: { value: [] as Vector3[] },
-    uCropTall: { value: [] as Vector2[] },
+    uCropTall: { value: [] as Vector4[] },
+    uCropCob: { value: [] as Vector3[] },
+    uCropSun: { value: new Vector4(1, 0, 0, 0) },
   };
   /** The fields with a crop in relief (this mesh's), their crops' names */
   private readonly fields: Field[];
@@ -639,7 +750,16 @@ export class HubCrops {
       );
       push(this.uniforms.uCropHeart.value, kind.tall?.heart ?? kind.ear);
       this.uniforms.uCropTall.value.push(
-        new Vector2(kind.tall?.leaf ?? 0, kind.tall?.east ? 1 : 0)
+        // (leaf, following the sun, disc's width, -)
+        new Vector4(
+          kind.tall?.leaf ?? 0,
+          kind.tall?.sun ? 1 : 0,
+          kind.tall?.disc ?? 1,
+          0
+        )
+      );
+      this.uniforms.uCropCob.value.push(
+        new Vector3(...(kind.tall?.cob ?? [0, 0, 0]))
       );
     }
     const slots = hubBiomeSlots();
@@ -709,6 +829,9 @@ export class HubCrops {
     const cx = x + dirX * ahead;
     const cy = y + dirY * ahead;
     this.uniforms.uCropCenter.value.set(cx, -cy, radius);
+    if (this.options.tall) {
+      sunflowerFacing(HUB_LIGHT.uSunDir.value, this.uniforms.uCropSun.value);
+    }
 
     if (this.decals !== hubDecalsVersion()) {
       this.decals = hubDecalsVersion();

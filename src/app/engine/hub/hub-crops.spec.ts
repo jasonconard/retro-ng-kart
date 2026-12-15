@@ -1,5 +1,11 @@
-import { Group } from "three";
-import { HubCrops, cropKeep } from "./hub-crops";
+import { Group, Vector3, Vector4 } from "three";
+import {
+  CROP_TALL_TRIANGLES,
+  HubCrops,
+  cropKeep,
+  sunflowerFacing,
+} from "./hub-crops";
+import { sunDirection } from "./time-of-day";
 import { GrassIsland } from "./hub-grass";
 import { IslandField, IslandInfo } from "./island";
 
@@ -46,6 +52,43 @@ describe("hub crops", () => {
     expect(cropKeep(0)).toBe(1);
     expect(cropKeep(1)).toBeCloseTo(0.4);
     expect(cropKeep(0.7)).toBeLessThan(1);
+  });
+
+  it("turns the sunflowers toward the sun, bowed at night", () => {
+    const at = (hour: number) =>
+      sunflowerFacing(sunDirection(hour, new Vector3()), new Vector4());
+    // (the morning: east, raised; noon: south and higher; the evening: west)
+    const morning = at(8);
+    expect(morning.x).toBeGreaterThan(0.6);
+    expect(morning.z).toBeGreaterThan(0);
+    expect(morning.w).toBe(0);
+    const noon = at(13);
+    expect(noon.y).toBeLessThan(-0.6);
+    expect(noon.z).toBeGreaterThan(morning.z);
+    expect(noon.z).toBeLessThan(0.6);
+    const evening = at(17.5);
+    expect(evening.x).toBeLessThan(-0.6);
+    expect(evening.w).toBe(0);
+    // (the night: bowed to the ground, turning back east before the dawn)
+    const night = at(1);
+    expect(night.w).toBe(1);
+    expect(night.z).toBeLessThan(-0.8);
+    expect(at(4.5).x).toBeGreaterThan(night.x);
+    for (const hour of [1, 8, 13, 17.5]) {
+      const f = at(hour);
+      expect(Math.hypot(f.x, f.y, f.z)).toBeCloseTo(1);
+    }
+  });
+
+  it("keeps a tall tuft's triangles low (its cobs included)", () => {
+    expect(CROP_TALL_TRIANGLES).toBe(42);
+    const tall = new HubCrops(fakeIsland([]), new Group(), {
+      radius: 400,
+      density: 1,
+      tall: true,
+    });
+    expect(tall.mesh.geometry.index!.count / 3).toBe(CROP_TALL_TRIANGLES);
+    tall.dispose();
   });
 
   it("grows nothing where no decal is painted, nor on a crop without relief", () => {
