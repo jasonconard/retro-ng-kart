@@ -9,7 +9,9 @@ import type { FaunaTrack } from "./hub-fauna-track";
  * bats; Gorge rouage's marmots, dipper and falcon; the north mountain's yaks, wolves
  * and golden eagle (tools/hub/alpine_north.py); the north-west heights' snow
  * macaques at their hot springs (tools/hub/highlands_west.py); the open lands' ducks on
- * the guinguette's lake (tools/hub/open_lands.py). As the rest of the wildlife (hub-props.ts FAUNA, which takes these in): one
+ * the guinguette's lake (tools/hub/open_lands.py); the poorest biomes' pigeons by
+ * Retro City's benches, fire salamanders by the forge valley's lava and giant snails
+ * in the mushroom forest (tools/hub/biome_fauna.py). As the rest of the wildlife (hub-props.ts FAUNA, which takes these in): one
  * low-poly model per type, drawn as instances, moved entirely in its vertex shader;
  * no solid, no AI.
  *
@@ -1431,6 +1433,213 @@ const duckAngle = (k: number, seed: number, t: number) =>
   (seed > 0.5 ? 1 : -1) *
   (t * DUCK_LOOP.speed + seed * TAU - k * DUCK_LOOP.gap);
 
+// ---- The poorest biomes' (tools/hub/biome_fauna.py) ----
+
+/**
+ * How far up their motion lifts these low ones (model units): a prop stands half a px
+ * into the ground (hub-props.ts PropPlacer), which would bury a salamander flat on it
+ */
+const SINK = { pigeon: 0.6, salamander: 0.75, snail: 0.5 } as const;
+
+const PIGEON = "#b4b8c4";
+const PIGEON_DARK = "#646a7a";
+const PIGEON_WING = "#8e94a2";
+const PIGEON_FOOT = "#d97a68";
+const SALAMANDER = "#2c2826";
+const SALAMANDER_SPOT = "#f4b41e";
+const SNAIL = "#cfc4aa";
+const SNAIL_DARK = "#8f846c";
+const SNAIL_SHELL = "#ecc486";
+const SNAIL_SPIRAL = "#b07c44";
+
+/**
+ * A pigeon facing +x (~2.4 long with its tail), standing on z 0: its round body, its
+ * dark head, its wings spread along y (folded on its back by its motion on the
+ * ground), its tail's fan, its pink feet
+ */
+function pigeon(b: LowPolyBuilder, part: Part, k: number) {
+  part(k, BODY, () => {
+    b.blob([0, 0, 0.95], 0.85, 0.55, PIGEON, 0.08);
+    quad(
+      b,
+      [
+        [-0.6, -0.25, 1.05],
+        [-0.6, 0.25, 1.05],
+        [-1.5, 0.42, 0.95],
+        [-1.5, -0.42, 0.95],
+      ],
+      PIGEON_DARK
+    );
+    for (const y of [-0.25, 0.25]) {
+      b.tri([0, y, 0.5], [0.3, y, 0.5], [0.15, y, 0], PIGEON_FOOT, true);
+    }
+  });
+  part(k, HEAD, () => {
+    b.box([0.78, 0, 1.2], 0.48, 0.42, 0.55, 0, PIGEON_DARK);
+    b.tri(
+      [1.02, -0.08, 1.58],
+      [1.02, 0.08, 1.58],
+      [1.32, 0, 1.48],
+      FUR_PALE,
+      true
+    );
+  });
+  part(k, LIMB, () => {
+    for (const y of [-1, 1]) {
+      b.tri(
+        [0.45, y * 0.3, 1.25],
+        [-0.75, y * 0.3, 1.2],
+        [-0.3, y * 1.5, 1.25],
+        PIGEON_WING,
+        true
+      );
+    }
+  });
+}
+
+/**
+ * Their flock: each its spot round the prop (in front of a bench), pecking, a few
+ * steps; one cycle in PIGEON_CYCLE's, the first PIGEON_FLIGHT of it flying a round
+ * together over the bench
+ */
+const PIGEON_CYCLE = 0.04;
+const PIGEON_FLIGHT = 0.19;
+const PIGEON_RING = { ground: 2.2, air: 6, z: 5 } as const;
+
+/** Member k's place (into `out`: its body's middle) and how far up it is flying */
+const pigeonPlace = (k: number, seed: number, t: number, out: Vector3) => {
+  const c = fract(t * PIGEON_CYCLE + seed * 3);
+  const fly =
+    smoothstep(0, 0.03, c) *
+    (1 - smoothstep(PIGEON_FLIGHT - 0.04, PIGEON_FLIGHT, c));
+  const dir = seed > 0.5 ? 1 : -1;
+  const a =
+    k * 2.094 + seed * TAU + dir * smoothstep(0, PIGEON_FLIGHT, c) * TAU;
+  const r = PIGEON_RING.ground + (PIGEON_RING.air - PIGEON_RING.ground) * fly;
+  const loop = smoothstep(0, PIGEON_FLIGHT, c) * TAU;
+  out.set(
+    Math.cos(a) * r + (1 - fly) * 0.5 * Math.sin(t * 0.23 + k * 2 + seed * 7),
+    Math.sin(a) * r + (1 - fly) * 0.5 * Math.cos(t * 0.19 + k * 3),
+    1 + SINK.pigeon + fly * (PIGEON_RING.z + Math.sin(loop + k))
+  );
+  return fly;
+};
+
+/**
+ * A fire salamander facing +x (~4.4 long with its tail), flat on the ground: its black
+ * body and head, yellow spots on its back and behind its eyes, its four splayed legs
+ */
+function salamander(b: LowPolyBuilder, part: Part) {
+  part(0, BODY, () => {
+    b.box([0, 0, 0.15], 2.2, 0.8, 0.45, 0, SALAMANDER);
+    for (const [x, y] of [
+      [0.7, 0.2],
+      [0.15, -0.18],
+      [-0.55, 0.16],
+      [0.55, -0.22],
+      [-0.1, 0.22],
+      [-0.75, -0.16],
+    ]) {
+      b.tri(
+        [x - 0.24, y - 0.12, 0.61],
+        [x + 0.24, y - 0.1, 0.61],
+        [x, y + 0.14, 0.61],
+        SALAMANDER_SPOT,
+        true
+      );
+    }
+  });
+  part(0, HEAD, () => {
+    b.box([1.45, 0, 0.18], 0.75, 0.7, 0.38, 0, SALAMANDER);
+    for (const y of [-1, 1]) {
+      b.tri(
+        [1.2, y * 0.12, 0.57],
+        [1.5, y * 0.12, 0.57],
+        [1.3, y * 0.33, 0.57],
+        SALAMANDER_SPOT,
+        true
+      );
+    }
+  });
+  part(0, LIMB, () => {
+    for (const x of [-0.65, 0.65]) {
+      for (const y of [-1, 1]) {
+        b.prism(
+          [x, 0.35 * y, 0.35],
+          [x + 0.25, 1.05 * y, 0],
+          0.14,
+          0.1,
+          3,
+          SALAMANDER
+        );
+      }
+    }
+  });
+  part(0, TAIL, () => {
+    b.prism([-1.05, 0, 0.38], [-3.2, 0, 0.12], 0.3, 0.05, 4, SALAMANDER);
+    b.tri(
+      [-1.4, -0.1, 0.62],
+      [-1.4, 0.1, 0.62],
+      [-2, 0, 0.5],
+      SALAMANDER_SPOT,
+      true
+    );
+  });
+}
+
+/** Its slow rounds (model units: half lengths along x and y), its pace */
+const SALAMANDER_LOOP = [5, 3] as const;
+const SALAMANDER_SPEED = 0.06;
+
+/** Its angle on its round */
+const salamanderPlace = (seed: number, t: number) => {
+  const u = t * SALAMANDER_SPEED + seed * TAU;
+  return (seed > 0.5 ? 1 : -1) * (u + 0.9 * Math.sin(u));
+};
+
+/**
+ * A giant snail facing +x (~4.4 long): its pale foot along the ground, its shell's
+ * dome and its spiral's eyes on both sides, its head and its two eye stalks
+ */
+function snail(b: LowPolyBuilder, part: Part) {
+  part(0, BODY, () => {
+    b.prism([-1.9, 0, 0.28], [1.5, 0, 0.32], 0.4, 0.45, 5, SNAIL);
+  });
+  part(0, TAIL, () => {
+    b.blob([-0.2, 0, 1.45], 1.25, 1.2, SNAIL_SHELL, 0.06);
+    for (const y of [-1, 1]) {
+      b.prism(
+        [-0.25, y * 0.85, 1.5],
+        [-0.25, y * 1.18, 1.5],
+        0.62,
+        0.22,
+        5,
+        SNAIL_SPIRAL
+      );
+    }
+  });
+  part(0, HEAD, () => {
+    b.prism([1.3, 0, 0.4], [1.95, 0, 1], 0.38, 0.3, 5, SNAIL);
+  });
+  part(0, LIMB, () => {
+    for (const y of [-1, 1]) {
+      b.prism(
+        [1.9, y * 0.12, 0.95],
+        [2.3, y * 0.45, 1.9],
+        0.08,
+        0.06,
+        3,
+        SNAIL_DARK
+      );
+      b.pyramid([2.3, y * 0.45, 1.82], 0.28, 0.3, 0, DARK);
+    }
+  });
+}
+
+/** Its round (model units), its pace (radians a second: a round in four minutes) */
+const SNAIL_RING = 3;
+const SNAIL_SPEED = 0.025;
+
 export const WILDLIFE: Record<string, WildType> = {
   /**
    * Up an oak's trunk, a pause under its leaves, down again head first, a pause at
@@ -2181,6 +2390,109 @@ export const WILDLIFE: Record<string, WildType> = {
       [1.1, 1.08, 1.04],
     ],
   },
+  /**
+   * The poorest biomes' (biome_fauna.py). Three pigeons pecking in front of a bench
+   * of Retro City, a few steps each, their heads bobbing down; now and then the
+   * three fly off together, a round over the bench, wings beating, and land again
+   */
+  pigeon: {
+    reach: 10,
+    range: 0.35,
+    build: (b, part) => {
+      for (let k = 0; k < 3; k++) {
+        pigeon(b, part, k);
+      }
+    },
+    motion: /* glsl */ `
+      float hubC = fract(hubT * ${PIGEON_CYCLE.toFixed(2)} + hubSeed * 3.0);
+      float hubFly = smoothstep(0.0, 0.03, hubC)
+        * (1.0 - smoothstep(${(PIGEON_FLIGHT - 0.04).toFixed(2)}, ${PIGEON_FLIGHT.toFixed(2)}, hubC));
+      float hubDir = hubSeed > 0.5 ? 1.0 : -1.0;
+      float hubLoop = smoothstep(0.0, ${PIGEON_FLIGHT.toFixed(2)}, hubC) * 6.2831;
+      float hubA = hubK * 2.094 + hubSeed * 6.2831 + hubDir * hubLoop;
+      float hubR = mix(${PIGEON_RING.ground.toFixed(1)}, ${PIGEON_RING.air.toFixed(1)}, hubFly);
+      vec2 hubAt = vec2(cos(hubA), sin(hubA)) * hubR + (1.0 - hubFly) * 0.5
+        * vec2(sin(hubT * 0.23 + hubK * 2.0 + hubSeed * 7.0), cos(hubT * 0.19 + hubK * 3.0));
+      float hubHead = mix(hubK * 3.56 + hubSeed * 10.7 + 0.6 * sin(hubT * 0.17 + hubK * 2.3),
+        hubA + hubDir * 1.5708, hubFly);
+      float hubPeck = (1.0 - hubFly)
+        * pow(max(0.0, sin(hubT * 2.6 + hubK * 2.1 + hubSeed * 9.0)), 6.0);
+      vec3 hubB = transformed;
+      vec3 hubNeck = vec3(0.6, 0.0, 1.1);
+      hubB = mix(hubB, hubPitch(hubB - hubNeck, -1.1 * hubPeck) + hubNeck, hubIs(2.0));
+      hubB.y *= mix(1.0, mix(0.28, 1.0, hubFly), hubIs(1.0));
+      hubB = hubFlap(hubB - vec3(0.0, 0.0, 1.2), hubIs(1.0),
+        hubFly * 0.9 * sin(hubT * 22.0 + hubK)) + vec3(0.0, 0.0, 1.2);
+      hubP = hubTurn(hubB, hubHead) + vec3(hubAt,
+        ${SINK.pigeon.toFixed(2)} + hubFly * (${PIGEON_RING.z.toFixed(1)} + sin(hubLoop + hubK)));`,
+    // (grey, brown, dark)
+    tints: [
+      [1, 1, 1],
+      [1.1, 0.98, 0.84],
+      [0.8, 0.8, 0.86],
+    ],
+  },
+  /**
+   * The forge valley's fire salamander: slow rounds on the cinders by the lava,
+   * wriggling, its legs stepping, its tail swaying; it stops now and then and turns
+   * its head
+   */
+  salamander: {
+    reach: 10,
+    range: 0.35,
+    build: salamander,
+    motion: /* glsl */ `
+      float hubDir = hubSeed > 0.5 ? 1.0 : -1.0;
+      float hubU = hubT * ${SALAMANDER_SPEED.toFixed(2)} + hubSeed * 6.2831;
+      float hubA = hubDir * (hubU + 0.9 * sin(hubU));
+      float hubWalk = min(1.0, 1.0 + 0.9 * cos(hubU));
+      vec3 hubB = transformed;
+      hubB.y += sin(hubT * 4.0 - transformed.x * 1.2) * 0.18 * hubWalk * (1.0 - hubIs(1.0));
+      hubB.x += hubIs(1.0) * sin(hubT * 4.0 + sign(transformed.x) * sign(transformed.y)
+        * 1.5708) * 0.3 * hubWalk;
+      hubB.y += hubIs(3.0) * sin(hubT * 1.3 + hubSeed * 5.0) * 0.15 * (-1.05 - transformed.x);
+      vec3 hubNeck = vec3(1.1, 0.0, 0.3);
+      hubB = mix(hubB, hubTurn(hubB - hubNeck, (1.0 - hubWalk) * 0.5
+        * sin(hubT * 0.9 + hubSeed * 4.0)) + hubNeck, hubIs(2.0));
+      hubP = hubTurn(hubB, atan(hubDir * ${SALAMANDER_LOOP[1].toFixed(1)} * cos(hubA),
+        -hubDir * ${SALAMANDER_LOOP[0].toFixed(1)} * sin(hubA)))
+        + vec3(cos(hubA) * ${SALAMANDER_LOOP[0].toFixed(1)}, sin(hubA) * ${SALAMANDER_LOOP[1].toFixed(1)},
+          ${SINK.salamander.toFixed(2)});`,
+    // (yellow spots, orange ones)
+    tints: [
+      [1, 1, 1],
+      [1.1, 0.72, 0.6],
+    ],
+  },
+  /**
+   * The mushroom forest's giant snail: gliding a round in four minutes, its foot
+   * stretching and its shell rocking, its eye stalks waving
+   */
+  snail: {
+    reach: 6,
+    range: 0.4,
+    build: snail,
+    motion: /* glsl */ `
+      float hubDir = hubSeed > 0.5 ? 1.0 : -1.0;
+      float hubA = hubDir * hubT * ${SNAIL_SPEED.toFixed(3)} + hubSeed * 6.2831;
+      float hubS = 0.5 + 0.5 * sin(hubT * 0.7 + hubSeed * 5.0);
+      vec3 hubB = transformed;
+      float hubFront = hubIs(1.0) + hubIs(2.0);
+      hubB.x += hubIs(0.0) * max(0.0, transformed.x) * 0.1 * hubS + hubFront * 0.2 * hubS;
+      hubB.z += hubIs(3.0) * 0.07 * sin(hubT * 0.7 + hubSeed * 5.0 + 1.0);
+      vec3 hubBase = vec3(1.95 + 0.2 * hubS, 0.0, 0.95);
+      float hubSide = sign(transformed.y);
+      hubB = mix(hubB, hubPitch(hubTurn(hubB - hubBase, 0.3 * sin(hubT * 1.3 + hubSide
+        * 1.2 + hubSeed * 7.0)), 0.25 * sin(hubT * 0.9 + hubSide)) + hubBase, hubIs(1.0));
+      hubP = hubTurn(hubB, hubA + hubDir * 1.5708)
+        + vec3(cos(hubA) * ${SNAIL_RING.toFixed(1)}, sin(hubA) * ${SNAIL_RING.toFixed(1)}, ${SINK.snail.toFixed(2)});`,
+    // (amber, blue, pink shells)
+    tints: [
+      [1, 1, 1],
+      [0.72, 0.95, 1.25],
+      [1.15, 0.8, 1.02],
+    ],
+  },
 };
 
 /**
@@ -2470,6 +2782,40 @@ export const WILD_TRACKS: Record<string, FaunaTrack> = {
         Math.cos(a) * DUCK_LOOP.radius,
         Math.sin(a) * DUCK_LOOP.radius,
         0.6
+      );
+      return true;
+    },
+  },
+  pigeon: {
+    members: 3,
+    radius: 1.4,
+    at: (k, seed, t, _night, out) => {
+      pigeonPlace(k, seed, t, out);
+      return true;
+    },
+  },
+  salamander: {
+    members: 1,
+    radius: 2.4,
+    at: (_k, seed, t, _night, out) => {
+      const a = salamanderPlace(seed, t);
+      out.set(
+        Math.cos(a) * SALAMANDER_LOOP[0],
+        Math.sin(a) * SALAMANDER_LOOP[1],
+        0.4 + SINK.salamander
+      );
+      return true;
+    },
+  },
+  snail: {
+    members: 1,
+    radius: 2.4,
+    at: (_k, seed, t, _night, out) => {
+      const a = (seed > 0.5 ? 1 : -1) * t * SNAIL_SPEED + seed * TAU;
+      out.set(
+        Math.cos(a) * SNAIL_RING,
+        Math.sin(a) * SNAIL_RING,
+        1.2 + SINK.snail
       );
       return true;
     },

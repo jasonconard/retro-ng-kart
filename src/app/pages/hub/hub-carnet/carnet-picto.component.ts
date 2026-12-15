@@ -198,6 +198,23 @@ const PICTOS: Record<CarnetPicto, { lines: string; fill?: string }> = {
       "M8 30c0-5 6-8 14-8h8c0-6 3-10 8-10s7 3 7 6l4 1l-4 2c-1 3-3 5-6 6c1 2 2 3 2 5c0 4-7 7-16 7s-17-3-17-9zM14 27c4 2 9 2 13 0M5 41c4-2 8-2 12 0s8 2 12 0s8-2 12 0",
     fill: "M38.5 16a1.2 1.2 0 1 0 0.1 0z",
   },
+  // (the poorest biomes': a pigeon pecking, a fire salamander from above, a giant
+  // snail and its eye stalks)
+  pigeon: {
+    lines:
+      "M12 30c0-7 6-12 14-12c3 0 5-4 9-4c4 0 6 3 6 6l5 2l-5 1c0 3-2 5-5 6c-1 6-7 10-14 10h-4l-10 3l4-6c0-2 0-4 0-6zM16 27c5 0 10 2 13 6M24 37v5M30 36v6M20 42h14",
+    fill: "M36.5 18a1.2 1.2 0 1 0 0.1 0z",
+  },
+  salamander: {
+    lines:
+      "M24 4c3 0 5 3 5 6c0 2-1 3-2 4v12c0 4-1 7-3 9c-3 3-3 6-1 9M21 14c-1-1-2-2-2-4c0-3 2-6 5-6M21 14v12c0 4 1 7 3 9M21 16l-7-3l-2 3M27 16l7-3l2 3M21 27l-7 3l-2-2M27 27l7 3l2-2",
+    fill: "M22 9a1.4 1.4 0 1 0 0.1 0zM26 9a1.4 1.4 0 1 0 0.1 0zM23 19h2v3h-2zM23 25h2v3h-2z",
+  },
+  snail: {
+    lines:
+      "M4 38h32c3 0 5-2 6-5l2-7M42 26l-3-10M44 26l3-9M20 34a11 11 0 1 1 0.1 0M20 30a6 6 0 1 1-0.1 0M20 27a2.5 2.5 0 1 1 0.1 0",
+    fill: "M39 16a1.4 1.4 0 1 0 0.1 0zM47 17a1.4 1.4 0 1 0 0.1 0z",
+  },
 };
 
 /** An animal's picto (the notebook's Faune tab): white lines, a few filled bits */

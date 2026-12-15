@@ -112,6 +112,7 @@ from ground_details import place_details
 from waterfalls import place_falls, settle_falls
 from fauna import place_fauna
 from wildlife import place_wildlife
+from biome_fauna import wildlife as biome_wildlife
 from swamp_glow import place_swamp_glow
 from mountain_roads import lay_half_tunnels, lay_mountain_roads
 from mountain_sites import place_mountain_sites
@@ -1480,7 +1481,11 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               "duck",
               # (the vegetable gardens' own pieces by the farms and the houses: tomato
               # stakes, pumpkins, a scarecrow: variants, farms.py POTAGER, gardens.py)
-              "potager"]
+              "potager",
+              # (the poorest biomes' animals, moved in the shader: the city's
+              # pigeons, the forge valley's fire salamanders, the mushroom forest's
+              # giant snails; biome_fauna.py)
+              "pigeon", "salamander", "snail"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -3640,6 +3645,11 @@ def export(data, out_dir, holes=()):
     # numbers, after the others: nothing else moves)
     props += open_wildlife(fin, names, props, PROP_TYPES, CELL, all_roads, road_halves,
                            sites + open_sites(fin["h"], CELL), SEED + 6001)
+    # The poorest biomes' pigeons, fire salamanders and giant snails, the desert's
+    # jerboas and the forge valley's bats (biome_fauna.py: its own random numbers,
+    # after the others: nothing else moves)
+    props += biome_wildlife(fin, names, props, PROP_TYPES, CELL, all_roads, road_halves,
+                            sites + open_sites(fin["h"], CELL), SEED + 6500)
     # The fords' marks on their banks (fords.py place_ford_marks: stakes with a
     # pennant, a cairn in the stony biomes; after the animals: they move nothing)
     props += place_ford_marks(fin, names, props, PROP_TYPES, fords, all_roads,

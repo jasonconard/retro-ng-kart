@@ -44,6 +44,7 @@ from mars_base import check as check_mars_base
 from alpine_north import check as check_alpine_north
 from highlands_west import check as check_highlands_west
 from open_lands import check as check_open_lands
+from biome_fauna import check as check_biome_fauna
 from gorge_sky import check as check_gorge_sky
 from gorge_back import check as check_gorge_back
 from gorge_mine import check as check_gorge_mine
@@ -1092,6 +1093,11 @@ def main():
     # ground off the roads and the water, a path reaching it; the ducks on the lake
     more, open_report = check_open_lands(info, h, a, biomes, props)
     report["open lands"] = open_report.get("open lands", "")
+    problems += more
+    # The poorest biomes' animals (biome_fauna.py): the pigeons, the salamanders and
+    # the snails there, each in its biome, off the roads, the water and the lava
+    more, fauna_report = check_biome_fauna(info, h, a, biomes, props)
+    report["poorest biomes"] = fauna_report.get("poorest biomes", "")
     problems += more
     # Its sky (gorge_sky.py): the airship laid once, its gondola high over the ground
     # all round its loop

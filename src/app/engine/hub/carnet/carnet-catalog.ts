@@ -3,7 +3,8 @@
  * to find on island n°1. The places (68, docs/carnet/contenu.md with its grouping: the
  * lighthouses one entry, the heads with the colossi...; Gorge rouage's six places; the
  * south-west's Mars four, the north mountain's six (its rope bridge among them), the
- * north-west heights' four, the open lands' five) and the wildlife (36 species and two
+ * north-west heights' four, the open lands' five) and the wildlife (39 species, the
+ * poorest biomes' pigeons, fire salamanders and giant snails the last ones, and two
  * curiosities out of the total: the wisps, Gorge rouage's airship). Coordinates
  * in map px (28 672 × 20 480).
  * Its points are named as on the big map (island-places.ts: the lighthouses' stamps,
@@ -885,6 +886,7 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
 /** The wildlife's filter groups (the Faune tab's left column) */
 export type CarnetFaunaGroup =
   | "campagne"
+  | "ville"
   | "cote"
   | "bois"
   | "prairie"
@@ -898,6 +900,7 @@ export const CARNET_FAUNA_GROUPS: readonly {
   name: string;
 }[] = [
   { id: "campagne", name: "La campagne" },
+  { id: "ville", name: "La ville" },
   { id: "cote", name: "Côte et lacs" },
   { id: "bois", name: "Forêts et marais" },
   { id: "prairie", name: "Prairie et sakura" },
@@ -945,7 +948,10 @@ export type CarnetPicto =
   | "wolf"
   | "eagle"
   | "macaque"
-  | "duck";
+  | "duck"
+  | "pigeon"
+  | "salamander"
+  | "snail";
 
 export interface CarnetVariant {
   name: string;
@@ -1012,6 +1018,18 @@ export const CARNET_SPECIES: readonly CarnetSpecies[] = [
     where: "La campagne",
     picto: "pig",
     tint: "#3e7a3a",
+    variants: [],
+  },
+  // (the poorest biomes', hub-wildlife.ts, tools/hub/biome_fauna.py: Retro City's)
+  {
+    id: "pigeon",
+    name: "Pigeons des bancs",
+    group: "ville",
+    description:
+      "Trois pigeons picorent devant un banc de Retro City. Ils ne bougent pas quand tu passes, puis s'envolent tous ensemble pour un petit tour et reviennent se poser au même endroit.",
+    where: "Les bancs de Retro City, ses rues et son parc",
+    picto: "pigeon",
+    tint: "#5a6478",
     variants: [],
   },
   {
@@ -1151,6 +1169,18 @@ export const CARNET_SPECIES: readonly CarnetSpecies[] = [
     where: "Nénuphars des étangs",
     picto: "frog",
     tint: "#3e7a3a",
+    variants: [],
+  },
+  // (the poorest biomes', hub-wildlife.ts, tools/hub/biome_fauna.py)
+  {
+    id: "escargot-geant",
+    name: "Escargot géant",
+    group: "bois",
+    description:
+      "Gros comme un chien, il fait le tour d'un champignon en quatre minutes, les yeux au bout des cornes. Sa coquille est ambre, bleue ou rose. Lui, au moins, il ne dépasse jamais la limite de vitesse.",
+    where: "La forêt de champignons",
+    picto: "snail",
+    tint: "#6a4a8a",
     variants: [],
   },
   {
@@ -1333,7 +1363,7 @@ export const CARNET_SPECIES: readonly CarnetSpecies[] = [
     group: "desert",
     description:
       "Elles sortent à la nuit tombée et volent n'importe comment. C'est voulu.",
-    where: "Volcan, terres arides, la nuit",
+    where: "Volcan, forges, terres arides, la nuit",
     picto: "bat",
     tint: "#4a3a5a",
     variants: [],
@@ -1357,9 +1387,21 @@ export const CARNET_SPECIES: readonly CarnetSpecies[] = [
     group: "desert",
     description:
       "Des oreilles immenses, une queue à pompon et des bonds de kangourou. Puis elle s'assoit et te regarde.",
-    where: "Terres rouges du sud-ouest",
+    where: "Terres rouges du sud-ouest, désert",
     picto: "jerboa",
     tint: "#c89a62",
+    variants: [],
+  },
+  // (the poorest biomes', hub-wildlife.ts, tools/hub/biome_fauna.py)
+  {
+    id: "salamandre",
+    name: "Salamandre de feu",
+    group: "desert",
+    description:
+      "Noire à taches jaunes, elle fait sa ronde au ras des braises, tout près de la lave. Elle s'arrête, tourne la tête, et repart en se tortillant. Il fait 60 degrés, elle adore.",
+    where: "La vallée des forges, au bord de la lave",
+    picto: "salamander",
+    tint: "#a85a1a",
     variants: [],
   },
   // ---- Gorge rouage's animals (hub-wildlife.ts, tools/hub/gorge_places.py) ----
@@ -1481,4 +1523,7 @@ export const CARNET_FAUNA_PROPS: Record<
   eagle: { species: ["aigle"], variants: 1 },
   macaque: { species: ["macaque"], variants: 1 },
   duck: { species: ["canard"], variants: 1 },
+  pigeon: { species: ["pigeon"], variants: 1 },
+  salamander: { species: ["salamandre"], variants: 1 },
+  snail: { species: ["escargot-geant"], variants: 1 },
 };
