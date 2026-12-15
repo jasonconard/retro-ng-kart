@@ -7,6 +7,7 @@ import {
   CarnetService,
   PLACE_TOAST_TIME,
   TOAST_TIME,
+  placeThumb,
 } from "./carnet.service";
 import {
   PlaceGrid,
@@ -318,5 +319,17 @@ describe("Carnet de l'île", () => {
       "village"
     );
     expect(grid.near(14_000, 19_900)).toEqual([]);
+  });
+});
+
+describe("Carnet de l'île : les photos des lieux", () => {
+  it("gives every place its photo taken in the game (src/assets/img/carnet)", async () => {
+    const fs = (await import(/* @vite-ignore */ "node:fs" as string)) as {
+      existsSync(path: string): boolean;
+    };
+    const missing = CARNET_PLACES.map((p) => placeThumb(p.id)).filter(
+      (thumb) => !fs.existsSync(`src/${thumb}`)
+    );
+    expect(missing, missing.join("\n")).toEqual([]);
   });
 });
