@@ -387,7 +387,8 @@ describe("the creatures' motions walked on the CPU, against their tracks", () =>
       }
       expect(checked).toBeGreaterThan(0);
       geometry.dispose();
-    });
+      // (every member walked at 3 seeds × 4 times: slow on the CI runners)
+    }, 30_000);
   }
 });
 

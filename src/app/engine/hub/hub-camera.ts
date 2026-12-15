@@ -132,6 +132,8 @@ export class HubCinema {
   readonly position = new Vector3();
   readonly target = new Vector3();
   shot: CinemaShot | null = null;
+  /** The shot that ran before (the next cut picks another one) */
+  private previous: CinemaShot | null = null;
   /** When the shot cuts (ms) */
   private until = 0;
   /** Which side of the kart (+1 its left, -1 its right) */
@@ -190,7 +192,7 @@ export class HubCinema {
 
   /** A new shot (another one than the last), the first that sees the kart */
   private cut(kart: CinemaKart, now: number, ground: CinemaGround): boolean {
-    const was = this.shot;
+    const was = this.previous;
     const order = [...SHOTS].sort(() => this.random() - 0.5);
     // (the last one at the end: another one if any can)
     order.sort((a, b) => Number(a === was) - Number(b === was));
@@ -200,6 +202,7 @@ export class HubCinema {
       this.frame(shot, kart, ground, 0, true);
       if (!this.hidden(kart, ground)) {
         this.shot = shot;
+        this.previous = shot;
         this.until = now + SHOT_TIME + this.random() * CUT_SPREAD;
         this.blocked = 0;
         return true;

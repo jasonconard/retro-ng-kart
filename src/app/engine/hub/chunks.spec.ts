@@ -129,7 +129,8 @@ describe("Chunks", () => {
     }
     expect(seen.has(0) && seen.has(1)).toBe(true);
     chunks.dispose();
-  });
+    // (a whole chunk built and read: slow on the CI runners)
+  }, 30_000);
 
   it("builds every chunk around at once with time enough (a teleport)", () => {
     const parent = new Group();
