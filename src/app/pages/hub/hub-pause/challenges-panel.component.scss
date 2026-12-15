@@ -376,10 +376,51 @@ i.m3 {
   }
 }
 
+// (a phone on its side: the regions a row of chips above, the list and the detail
+// side by side, each scrolling)
 @media (max-height: 520px) and (orientation: landscape) {
   .challenges {
-    grid-template-columns: 150px minmax(0, 1fr) minmax(220px, 280px);
+    grid-template-columns: minmax(0, 1fr) minmax(220px, 280px);
+    grid-template-rows: auto minmax(0, 1fr);
     gap: 8px;
+    overflow: hidden;
+  }
+  .regions {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    overflow-x: auto;
+    overflow-y: hidden;
+
+    .eyebrow,
+    .medal-counts {
+      display: none;
+    }
+  }
+  .region {
+    flex: none;
+    gap: 6px;
+    padding: 5px 10px;
+    font-size: 12px;
+  }
+  .list {
+    overflow-y: auto;
+  }
+  .item-text b {
+    font-size: 15px;
+    line-height: 1.1;
+    white-space: normal;
+  }
+  // (the detail's buttons on one line each)
+  .btn {
+    min-height: 40px;
+    padding: 0 10px;
+    font-size: 12px;
+    white-space: nowrap;
+
+    app-icon {
+      width: 16px;
+      height: 16px;
+    }
   }
   .item {
     padding: 6px 8px;

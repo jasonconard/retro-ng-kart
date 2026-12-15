@@ -546,6 +546,11 @@
   .pilots {
     overflow: auto;
   }
+  // (their boxes keep their height: the column scrolls, nothing is cut)
+  .pilots > *,
+  .side > * {
+    flex-shrink: 0;
+  }
   .grid {
     grid-template-columns: repeat(6, 1fr);
   }

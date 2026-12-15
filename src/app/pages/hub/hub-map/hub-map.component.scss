@@ -965,4 +965,21 @@ canvas {
   .head {
     display: none;
   }
+
+  // (no header over the map here: the filters at the top left of the map, at most
+  // its height, scrolling)
+  .legend {
+    top: 12px;
+    left: 12px;
+    max-height: calc(100% - 72px);
+    overflow-y: auto;
+  }
+  @media (max-height: 500px) {
+    .legend {
+      top: 8px;
+      left: 8px;
+      // (above the « Centre » chip at the bottom left)
+      max-height: calc(100% - 64px);
+    }
+  }
 }

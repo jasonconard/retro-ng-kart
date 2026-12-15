@@ -1,4 +1,5 @@
 @use "../../../../styles/menu" as *;
+@use "../../../../styles/rr";
 
 // « Jouer à plusieurs » (design/retro-ng-kart.pen, « Multijoueur en ligne »): over the
 // frozen game as the pause menu, its colours and its big targets (phones, iPads).
@@ -1281,5 +1282,70 @@ button {
     border: 1px solid #2a5277;
     border-radius: 14px;
     background: rgba(19, 42, 64, 0.82);
+  }
+
+  // The code in the Roam Riders look: big readable letters, a calm card
+  .code-card {
+    border-color: rr.$rr-line;
+    background: rgba(8, 18, 29, 0.7);
+  }
+  .code-side .label {
+    @include rr.rr-eyebrow;
+  }
+  .code-boxes .box {
+    border-width: 1px;
+    border-color: rr.$rr-line-2;
+    background: rr.$rr-bg;
+    font-family: rr.$rr-font;
+    font-size: 26px;
+    font-weight: 900;
+    color: rr.$rr-text;
+  }
+  .code-boxes.host .box {
+    border-color: rr.$rr-gold;
+    color: rr.$rr-gold;
+  }
+  .pill-btn {
+    border: 1px solid rr.$rr-line-2;
+    background: rgba(8, 18, 29, 0.6);
+    font-family: rr.$rr-font;
+  }
+
+  // (a phone on its side: one line — the code, then its buttons as icons, the QR
+  // small at the end)
+  @media #{$landscape} {
+    .code-card {
+      flex-direction: row;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 12px;
+    }
+    .code-side {
+      gap: 6px;
+    }
+    .code-boxes {
+      flex-wrap: nowrap;
+      gap: 4px;
+
+      .box {
+        width: 30px;
+        height: 38px;
+        font-size: 20px;
+        border-radius: 7px;
+      }
+    }
+    .code-actions {
+      flex-wrap: nowrap;
+      gap: 6px;
+    }
+    .pill-btn {
+      min-height: 34px;
+      padding: 0 10px;
+      font-size: 11px;
+    }
+    .qr svg {
+      width: 84px;
+      height: 84px;
+    }
   }
 }

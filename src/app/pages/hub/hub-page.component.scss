@@ -1267,10 +1267,15 @@ $top-radius: 12px;
     padding: 5px 12px;
     font-size: 13px;
   }
-  // (in the touch bar: plain text)
+  // (the bar takes the row: the FPS at its right end, by the buttons — top right)
+  .info {
+    flex: 1 1 auto;
+  }
   .fps {
     height: auto;
+    margin-left: auto;
     border: 0;
+    background: none;
   }
   .back,
   .view-btn {
@@ -1328,8 +1333,21 @@ $top-radius: 12px;
     .status {
       display: none;
     }
-    .place b {
-      font-size: 18px;
+    // (a narrow phone: the FPS without the profile)
+    @media (max-width: 520px) {
+      .fps-profile {
+        display: none;
+      }
+    }
+    // (one line, in the bar's middle: the region left out)
+    .place {
+      .eyebrow {
+        display: none;
+      }
+      b {
+        font-size: 18px;
+        line-height: 1.1;
+      }
     }
   }
 
