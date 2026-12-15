@@ -15,6 +15,18 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.27",
+    date: "2026-12-15",
+    notes: [
+      "L'île : neuf courses se lancent maintenant sur place, sous leur dôme, dont Circuit Tina, Frost Peak, le Dédale Ninja et la Jungle Volcanique avec ses éruptions.",
+      "L'île : on peut jouer la Bataille du Cratère sur place, contre les adversaires.",
+      "L'île : la montagne du nord a ses lieux, ses animaux et un pont suspendu à traverser en kart.",
+      "L'île : la Plaine de Tharsis, au sud-ouest, a sa base martienne, son sol rouge et ses tourbillons de poussière.",
+      "L'île : il y a de nouveaux animaux, des champs de maïs et de tournesols, et plus de panneaux. Le carnet compte 68 lieux et 39 espèces.",
+      "Les adversaires passent mieux les pièges, et le jeu est plus fluide sur mobile.",
+    ],
+  },
+  {
     version: "0.1.26",
     date: "2026-12-14",
     notes: [

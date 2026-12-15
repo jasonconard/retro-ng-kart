@@ -1,7 +1,7 @@
 {
   "$schema": "./node_modules/@angular/service-worker/config/schema.json",
   "index": "/index.html",
-  "appData": { "version": "0.1.26" },
+  "appData": { "version": "0.1.27" },
   "assetGroups": [
     {
       "name": "app",
