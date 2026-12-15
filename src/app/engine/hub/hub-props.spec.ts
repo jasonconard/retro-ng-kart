@@ -308,6 +308,8 @@ describe("hub props: the wildlife", () => {
     eagle: [1, true],
     // (the north-west heights' hot springs: three macaques round a pool)
     macaque: [3, true],
+    // (the open lands' guinguette lake: a mallard and her two ducklings)
+    duck: [3, true],
   };
 
   it("marks every creature's vertex with its member and wing", () => {
@@ -334,10 +336,11 @@ describe("hub props: the wildlife", () => {
       expect(triangles, type).toBeLessThanOrEqual(420);
       total += triangles;
     }
-    expect(Object.keys(WILDLIFE).length).toBe(25);
-    // (25 species: the Mars creatures, the north mountain's yaks, wolves and eagle and
-    // the north-west heights' macaques the last ones, ~170 for their three)
-    expect(total).toBeLessThan(3700);
+    expect(Object.keys(WILDLIFE).length).toBe(26);
+    // (26 species: the Mars creatures, the north mountain's yaks, wolves and eagle,
+    // the north-west heights' macaques and the open lands' ducks the last ones, ~170
+    // and ~280 for their three)
+    expect(total).toBeLessThan(4000);
   });
 });
 

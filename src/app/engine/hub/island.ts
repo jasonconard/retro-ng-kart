@@ -902,6 +902,9 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   // (the north-west heights' places' pieces, highlands_west.py: their variants' own,
   // SOLID_VARIANTS, the shrine's base here)
   highsite: [9, 7],
+  // (the open lands' places' pieces, open_lands.py: their variants' own,
+  // SOLID_VARIANTS, the diner here)
+  opensite: [12, 6.5],
 };
 /**
  * The props drawn in variants (a bit of their hue each) whose variants stop the kart
@@ -1063,6 +1066,55 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
       [0, 0, 9.6, 7.6],
       [11.2, 1, 1.8, 1.7],
     ],
+  },
+  // (the open lands' places, open_lands.py, hub-props.ts OPEN_SITE: the diner on its
+  // plinth and its door's steps, the pumps' island and the canopy's four posts (the
+  // kart under the canopy), the neon sign's pole, the water tower's four legs (the
+  // kart between them), a planted car's body where it stands out of the sand, the
+  // guinguette's five posts and its bar (the kart on its dance floor), a string of
+  // bulbs (the kart under it, through its thin poles), a bistro table, a rowboat, a
+  // row of hives, the honey hut and its jars' table, the observatory on its legs and
+  // its steps, the mast's foot)
+  opensite: {
+    1: [
+      [0, 0, 12, 6.2],
+      [8.6, 6.6, 2, 0.9],
+    ],
+    2: [
+      [0, 0, 6.5, 1.7],
+      [-7.6, -4.6, 0.5, 0.5],
+      [7.6, -4.6, 0.5, 0.5],
+      [-7.6, 4.6, 0.5, 0.5],
+      [7.6, 4.6, 0.5, 0.5],
+    ],
+    4: 0.6,
+    8: [
+      [-3.4, -3.4, 0.4, 0.4],
+      [3.4, -3.4, 0.4, 0.4],
+      [-3.4, 3.4, 0.4, 0.4],
+      [3.4, 3.4, 0.4, 0.4],
+    ],
+    16: [[0, -0.3, 2.2, 2.7]],
+    32: [
+      [-11, -8, 0.5, 0.5],
+      [11, -8, 0.5, 0.5],
+      [-11, 8, 0.5, 0.5],
+      [11, 8, 0.5, 0.5],
+      [0, -7, 6.8, 1.6],
+    ],
+    64: 0,
+    128: 1.8,
+    256: [2, 5.4],
+    512: [7.5, 1.8],
+    1024: [
+      [0, 0, 5.7, 4.2],
+      [2.6, 5.4, 1.5, 0.7],
+    ],
+    2048: [
+      [0, 0, 8, 6],
+      [5.6, 8, 1.2, 2.2],
+    ],
+    4096: 1,
   },
   // (Neon Harbour's circuit pieces, its race's models at the map's size (model units
   // a map px at scale 100 / 1.5): its four containers' walls either side of the road

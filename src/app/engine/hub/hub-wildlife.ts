@@ -8,7 +8,8 @@ import type { FaunaTrack } from "./hub-fauna-track";
  * flamingos, penguins, scorpions, lizards, reindeer, a hare, an ibex, a fox, a turtle,
  * bats; Gorge rouage's marmots, dipper and falcon; the north mountain's yaks, wolves
  * and golden eagle (tools/hub/alpine_north.py); the north-west heights' snow
- * macaques at their hot springs (tools/hub/highlands_west.py). As the rest of the wildlife (hub-props.ts FAUNA, which takes these in): one
+ * macaques at their hot springs (tools/hub/highlands_west.py); the open lands' ducks on
+ * the guinguette's lake (tools/hub/open_lands.py). As the rest of the wildlife (hub-props.ts FAUNA, which takes these in): one
  * low-poly model per type, drawn as instances, moved entirely in its vertex shader;
  * no solid, no AI.
  *
@@ -1367,6 +1368,69 @@ const macaqueSpot = (k: number, seed: number, t: number) =>
         heading: Math.PI,
       };
 
+// ---- The open lands' ducks (tools/hub/open_lands.py) ----
+
+const DUCK = "#9a7450";
+const DUCK_DARK = "#5e4630";
+const DUCK_WING = "#3f6fc8";
+const DUCK_BILL = "#e8a33a";
+const DUCKLING = "#e4c45a";
+
+/**
+ * A mallard facing +x, floating, the water at z 0 (k 0: the mother, ~4.6 long; k 1, 2:
+ * her ducklings, DUCKLING_SIZE of her, yellow and brown)
+ */
+function duck(b: LowPolyBuilder, part: Part, k: number) {
+  const s = k === 0 ? 1 : DUCKLING_SIZE;
+  const coat = k === 0 ? DUCK : DUCKLING;
+  part(k, BODY, () => {
+    b.blob([0, 0, 0.55 * s], 1.75 * s, 0.85 * s, coat, 0.08);
+    b.tri(
+      [-1.3 * s, -0.5 * s, 0.9 * s],
+      [-1.3 * s, 0.5 * s, 0.9 * s],
+      [-2.3 * s, 0, 1.5 * s],
+      k === 0 ? DUCK_DARK : coat,
+      true
+    );
+    if (k === 0) {
+      for (const y of [-1, 1]) {
+        b.box([-0.3, y * 1.05, 0.75], 1.4, 0.2, 0.45, 0, DUCK_WING);
+      }
+    }
+  });
+  part(k, HEAD, () => {
+    b.prism(
+      [1.1 * s, 0, 0.9 * s],
+      [1.45 * s, 0, 1.75 * s],
+      0.42 * s,
+      0.38 * s,
+      5,
+      coat
+    );
+    b.blob(
+      [1.55 * s, 0, 2 * s],
+      0.6 * s,
+      0.52 * s,
+      k === 0 ? DUCK_DARK : coat,
+      0.05
+    );
+    b.box([2.25 * s, 0, 1.78 * s], 0.9 * s, 0.5 * s, 0.25 * s, 0, DUCK_BILL);
+    for (const y of [-0.42, 0.42]) {
+      b.box([1.75 * s, y * s, 2.1 * s], 0.18, 0.12, 0.18, 0, DARK);
+    }
+  });
+}
+
+/** The ducklings' size (of their mother's) */
+const DUCKLING_SIZE = 0.55;
+/** Their round on the water (model units), its speed, how far behind each follows */
+const DUCK_LOOP = { radius: 7, speed: 0.12, gap: 0.32 } as const;
+
+/** Member k's angle on the round */
+const duckAngle = (k: number, seed: number, t: number) =>
+  (seed > 0.5 ? 1 : -1) *
+  (t * DUCK_LOOP.speed + seed * TAU - k * DUCK_LOOP.gap);
+
 export const WILDLIFE: Record<string, WildType> = {
   /**
    * Up an oak's trunk, a pause under its leaves, down again head first, a pause at
@@ -2083,6 +2147,40 @@ export const WILDLIFE: Record<string, WildType> = {
       [1.08, 1.06, 1.04],
     ],
   },
+  /**
+   * The open lands' guinguette lake (open_lands.py): a mallard swimming slow rounds,
+   * her two ducklings in her wake, all three bobbing on the ripples; now and then she
+   * dips her head under to feed
+   */
+  duck: {
+    reach: 10,
+    range: 0.4,
+    build: (b, part) => {
+      for (let k = 0; k < 3; k++) {
+        duck(b, part, k);
+      }
+    },
+    motion: /* glsl */ `
+      float hubDir = hubSeed > 0.5 ? 1.0 : -1.0;
+      float hubA = hubDir * (hubT * ${DUCK_LOOP.speed.toFixed(2)} + hubSeed * 6.2831
+        - hubK * ${DUCK_LOOP.gap.toFixed(2)});
+      float hubS = mix(${DUCKLING_SIZE.toFixed(2)}, 1.0, 1.0 - step(0.5, hubK));
+      float hubDip = (1.0 - step(0.5, hubK))
+        * smoothstep(0.75, 0.95, sin(hubT * 0.5 + hubSeed * 9.0));
+      vec3 hubNeck = vec3(1.1, 0.0, 1.0) * hubS;
+      vec3 hubB = mix(transformed, hubPitch(transformed - hubNeck, -1.5 * hubDip)
+        + hubNeck, hubIs(2.0));
+      hubB.z += 0.08 * sin(hubT * 2.0 + hubK * 1.7 + hubSeed * 5.0) - 0.25 * hubDip;
+      hubB = hubRoll(hubB, 0.05 * sin(hubT * 1.6 + hubK));
+      float hubR = ${DUCK_LOOP.radius.toFixed(1)};
+      hubP = hubTurn(hubB, hubA + hubDir * 1.5708) + vec3(cos(hubA) * hubR,
+        sin(hubA) * hubR, 0.0);`,
+    // (brown, a paler one)
+    tints: [
+      [1, 1, 1],
+      [1.1, 1.08, 1.04],
+    ],
+  },
 };
 
 /**
@@ -2360,6 +2458,19 @@ export const WILD_TRACKS: Record<string, FaunaTrack> = {
       out.x += spot.x;
       out.y += spot.y;
       out.z += spot.z;
+      return true;
+    },
+  },
+  duck: {
+    members: 3,
+    radius: 2,
+    at: (k, seed, t, _night, out) => {
+      const a = duckAngle(k, seed, t);
+      out.set(
+        Math.cos(a) * DUCK_LOOP.radius,
+        Math.sin(a) * DUCK_LOOP.radius,
+        0.6
+      );
       return true;
     },
   },

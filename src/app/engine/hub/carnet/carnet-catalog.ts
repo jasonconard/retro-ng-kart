@@ -1,9 +1,9 @@
 /**
  * The island's notebook (« Carnet de l'île », design/retro-ng-kart.pen): what there is
- * to find on island n°1. The places (62, docs/carnet/contenu.md with its grouping: the
+ * to find on island n°1. The places (67, docs/carnet/contenu.md with its grouping: the
  * lighthouses one entry, the heads with the colossi...; Gorge rouage's six places; the
- * south-west's Mars four, the north mountain's five, the north-west heights' four) and
- * the wildlife (35 species and two curiosities out of the
+ * south-west's Mars four, the north mountain's five, the north-west heights' four, the
+ * open lands' five) and the wildlife (36 species and two curiosities out of the
  * total: the wisps, Gorge rouage's airship). Coordinates
  * in map px (28 672 × 20 480).
  * Its points are named as on the big map (island-places.ts: the lighthouses' stamps,
@@ -221,6 +221,29 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     description:
       "Deux vieilles tours de pierre, l'une dans les prés, l'autre au milieu des bois. La nuit, leur feu de signal s'allume pour personne.",
     points: [at("tower", 7200, 14_144), at("tower", 8464, 8464)],
+    radius: S,
+  },
+  // (the open lands' meadow round the lake between Tina and the Gala,
+  // tools/hub/open_lands.py: their sites in island.json; photos
+  // assets/img/carnet/<id>.webp)
+  {
+    id: "guinguette-lac",
+    name: "Guinguette du Lac",
+    region: "campagne",
+    biome: "meadow",
+    description:
+      "Un pavillon de bois au toit rayé rouge et blanc au bord du lac, sa piste de danse, son comptoir et ses guirlandes d'ampoules qui s'allument le soir. Une barque attend sur la rive, les canards font des ronds dans l'eau.",
+    points: [p(7968, 13_856)],
+    radius: M,
+  },
+  {
+    id: "rucher-pres",
+    name: "Rucher des Prés",
+    region: "campagne",
+    biome: "meadow",
+    description:
+      "Des ruches jaunes, bleues et blanches alignées sur leur banc au milieu des fleurs, la cabane de l'apiculteur et ses pots de miel. Ne klaxonne pas, elles travaillent.",
+    points: [p(8560, 14_420)],
     radius: S,
   },
   // ---- Collines sakura ----
@@ -498,6 +521,17 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     points: [p(26_112, 8480), p(25_081, 8764), at("forge", 25_600, 7600)],
     radius: L,
   },
+  // (the open lands' volcano shoulder, tools/hub/open_lands.py)
+  {
+    id: "observatoire-volcan",
+    name: "Observatoire du Volcan",
+    region: "volcan",
+    biome: "volcano",
+    description:
+      "Une cabane orange et blanche sur ses pieds d'acier, perchée au-dessus du sentier du cratère. Les volcanologues écoutent le volcan respirer. La nuit, la balise rouge de leur mât se voit de loin.",
+    points: [p(24_320, 6448)],
+    radius: S,
+  },
   // ---- Le grand désert ----
   {
     id: "colosses",
@@ -679,6 +713,28 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     description:
       "Sur un îlot d'herbe perdu dans le sable, un œuf tacheté plus grand que trois karts, déjà fêlé. Ne klaxonne pas trop fort.",
     points: [p(15_743, 12_065)],
+    radius: S,
+  },
+  // (the open lands' south desert, on the road from the swamp to Gorge rouage,
+  // tools/hub/open_lands.py)
+  {
+    id: "relais-mirage",
+    name: "Relais du Mirage",
+    region: "desert",
+    biome: "desert",
+    description:
+      "Un diner chromé au bord de la route, deux pompes sous leur auvent, un château d'eau et une grande enseigne au néon, une étoile et une flèche qui s'allument à la nuit tombée. Plein, café, et on repart.",
+    points: [p(16_050, 17_320)],
+    radius: M,
+  },
+  {
+    id: "voitures-plantees",
+    name: "Les Voitures plantées",
+    region: "desert",
+    biome: "desert",
+    description:
+      "Six vieilles voitures à ailerons plantées le nez dans le sable, en rang, les roues arrière vers le ciel, taguées de toutes les couleurs. Personne ne sait qui les a garées comme ça.",
+    points: [p(15_600, 17_728)],
     radius: S,
   },
   // ---- Marais et friches du sud ----
@@ -876,7 +932,8 @@ export type CarnetPicto =
   | "yak"
   | "wolf"
   | "eagle"
-  | "macaque";
+  | "macaque"
+  | "duck";
 
 export interface CarnetVariant {
   name: string;
@@ -1104,6 +1161,18 @@ export const CARNET_SPECIES: readonly CarnetSpecies[] = [
     where: "Lagunes des plages",
     picto: "flamingo",
     tint: "#a83a6a",
+    variants: [],
+  },
+  // (the open lands' guinguette lake, hub-wildlife.ts, tools/hub/open_lands.py)
+  {
+    id: "canard",
+    name: "Canard colvert",
+    group: "cote",
+    description:
+      "Une cane fait des ronds sur le lac, ses deux canetons en file derrière elle. De temps en temps, elle plonge la tête sous l'eau et ne montre plus que sa queue.",
+    where: "Le lac de la guinguette",
+    picto: "duck",
+    tint: "#2b5ea8",
     variants: [],
   },
   {
@@ -1399,4 +1468,5 @@ export const CARNET_FAUNA_PROPS: Record<
   wolf: { species: ["loup"], variants: 1 },
   eagle: { species: ["aigle"], variants: 1 },
   macaque: { species: ["macaque"], variants: 1 },
+  duck: { species: ["canard"], variants: 1 },
 };

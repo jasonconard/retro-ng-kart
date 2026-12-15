@@ -47,6 +47,8 @@ from gorge_back import (BACK_ROAD as GORGE_BACK_PX, lay as lay_gorge_back,
 from gorge_mine import lay as lay_gorge_mine, site as gorge_mine_site
 from highlands_west import (lay as lay_highlands_west, sites as highlands_sites,
                             wildlife as highlands_wildlife)
+from open_lands import (lay as lay_open_lands, light as open_light,
+                        sites as open_sites, wildlife as open_wildlife)
 from gorge_track import (decal as gorge_decal, lay_bed as lay_gorge_bed,
                          lay_tunnel as lay_gorge_tunnel, low_walls as gorge_walls,
                          ribbon as gorge_ribbon)
@@ -1466,7 +1468,14 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               # semaphore: variants, highlands_west.py)
               "highsite",
               # (its hot springs' snow macaques, moved in the shader)
-              "macaque"]
+              "macaque",
+              # (the open lands' places' pieces: the roadside diner, its pumps, neon
+              # sign and water tower, the planted cars, the guinguette's pavilion,
+              # strings of bulbs, tables and rowboat, the apiary's hives and honey
+              # hut, the volcano observatory and its mast: variants, open_lands.py)
+              "opensite",
+              # (the guinguette lake's ducks, moved in the shader: open_lands.py)
+              "duck"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -3368,6 +3377,13 @@ def export(data, out_dir, holes=()):
     props, highlands_paths = lay_highlands_west(fin, names, props, PROP_TYPES, CELL,
                                                 SEED + 5500, trails=trails)
     trails = trails + highlands_paths
+    # The open lands' places (open_lands.py): the roadside diner and the planted cars
+    # in the south desert, the guinguette and the apiary by the lake between Tina and
+    # the Gala, the volcano observatory, a path each to the nearest road or path (the
+    # same way, nothing else moves; the plants under them and along the paths removed)
+    props, open_paths = lay_open_lands(fin, names, props, PROP_TYPES, CELL, SEED + 6000,
+                                       trails=trails)
+    trails = trails + open_paths
     approaches = approaches + gate_approaches + back_approaches
     # The city's quays: its banks raised into walls, bollards and railings on them
     # (after the signposts, before the steps are rounded off: every road, bridge,
@@ -3508,6 +3524,9 @@ def export(data, out_dir, holes=()):
         fin["glow_layers"].append(mars_light(CELL, GLOW_EXPOSURE, GLOW_MAX))
         fin["glow_layers"].append(alpine_light(props, PROP_TYPES, CELL, GLOW_EXPOSURE,
                                                GLOW_MAX))
+        # (the open lands' diner and sign, guinguette bulbs, observatory: a box per
+        # land, open_lands.py)
+        fin["glow_layers"] += open_light(props, PROP_TYPES, CELL, GLOW_EXPOSURE, GLOW_MAX)
         fin["far_places_lit"] = True
     fin["glow_map"], fin["glow_boxes"] = glow_atlas(fin["glow_layers"])
     # The sites (their arches: hub-markers.ts) and every road the engine knows
@@ -3600,6 +3619,11 @@ def export(data, out_dir, holes=()):
     props += highlands_wildlife(fin, names, props, PROP_TYPES, CELL, all_roads,
                                 road_halves, sites + alpine_sites(fin["h"], CELL) +
                                 highlands_sites(fin["h"], CELL), SEED + 5501)
+    # The open lands' scorpions, lizards, jerboas, foxes, butterflies and bats in their
+    # empty corners, the guinguette lake's ducks (open_lands.py: its own random
+    # numbers, after the others: nothing else moves)
+    props += open_wildlife(fin, names, props, PROP_TYPES, CELL, all_roads, road_halves,
+                           sites + open_sites(fin["h"], CELL), SEED + 6001)
     # The fords' marks on their banks (fords.py place_ford_marks: stakes with a
     # pennant, a cairn in the stony biomes; after the animals: they move nothing)
     props += place_ford_marks(fin, names, props, PROP_TYPES, fords, all_roads,
@@ -3736,7 +3760,8 @@ def export(data, out_dir, holes=()):
         # (the Mars places' too, mars_base.py)
         mars_sites(hq * HEIGHT_UNIT, CELL) +
         alpine_sites(hq * HEIGHT_UNIT, CELL) +
-        highlands_sites(hq * HEIGHT_UNIT, CELL),
+        highlands_sites(hq * HEIGHT_UNIT, CELL) +
+        open_sites(hq * HEIGHT_UNIT, CELL),
         # (the places named on the signposts that are not sites: after the sites)
         "signNames": [name for _, name, _ in SIGN_PLACES],
         "spawn": {"x": village["x"], "y": village["y"], "direction": round(direction)},
