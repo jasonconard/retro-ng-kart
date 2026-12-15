@@ -4038,10 +4038,11 @@ describe("hub props: the south-west's Mars base", () => {
     return box;
   }
 
-  it("draws the eleven pieces in one light model, each with its solid", () => {
+  it("draws the fourteen pieces in one light model, each with its solid", () => {
     const geometry = propModel("marsbase");
     expect(geometry).toBeTruthy();
-    expect(geometry?.getAttribute("position").count ?? 0).toBeLessThan(9000);
+    // (the radio tower's lattice the most of it)
+    expect(geometry?.getAttribute("position").count ?? 0).toBeLessThan(14_000);
     const solids = SOLID_VARIANTS["marsbase"];
     for (const bit of Object.values(MARS_BASE.bits)) {
       expect(piece(bit).count, String(bit)).toBeGreaterThan(0);
@@ -4059,6 +4060,17 @@ describe("hub props: the south-west's Mars base", () => {
     expect(piece(MARS_BASE.bits.rocket).z).toBeGreaterThan(
       MARS_BASE.rocket.top
     );
+    // (the command dome twice a dome's height, within its wall and its airlock;
+    // the radio tower over everything, its beacon on top)
+    const hub = piece(MARS_BASE.bits.hub);
+    expect(hub.z).toBeGreaterThan(MARS_BASE.dome.height * 2);
+    expect(hub.x).toBeLessThanOrEqual(MARS_BASE.hub.radius + 0.7);
+    expect(hub.y1).toBeLessThanOrEqual(29.5);
+    expect(piece(MARS_BASE.bits.tower).z).toBeGreaterThan(
+      MARS_BASE.tower.top + 6
+    );
+    expect(piece(MARS_BASE.bits.tower).lit).toBeGreaterThan(0);
+    expect(piece(MARS_BASE.bits.hub).lit).toBeGreaterThan(0);
   });
 
   it("lights its windows at night, glows its lights and the meteorite", () => {

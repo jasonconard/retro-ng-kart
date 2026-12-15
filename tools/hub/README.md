@@ -3894,10 +3894,22 @@ gets a Mars outpost, original, in the island's low-poly toon way: five places (s
 of kind `place`, `unsigned`, `quiet`, appended last to island.json's; their notebook
 pages, carnet-catalog.ts, region `sud`):
 
-- « Base Tharsis » (5 250, 16 900): three habitat domes joined by pressurised tubes
-  (each tube scaled to the gap between its domes' walls, `_tubes`), two greenhouses
-  (their panes lit at night, a pink grow light along the ridge), five rows of solar
-  panels, four light masts, crates and barrels by the big dome's airlock;
+- « Base Tharsis » (5 250, 16 820): a review in game found it « low, sparse, hard to
+  read », hidden from the trail behind a knoll. Now gathered round a tall command
+  dome (`HUB`, 120 %: ~47 px high, its glass lookout lit, its airlock facing the trail,
+  its door framed in lights), three habitat domes round it (west, east, south), each
+  joined to it by a pressurised tube (`tubes`: indexes of the place's pieces; each
+  tube scaled to the gap between the walls, `WALL`, ~100 %: ~60 px long; orange
+  collars at its ends), a radio tower north-west of it (`TOWER`, 110 %: ~120 px, its
+  red lights blinking, a landmark), the base's rover parked by the airlock (`BUGGY`),
+  crates and barrels (kart-sized), two greenhouses (their panes lit at night, a pink
+  grow light along the ridge), five rows of solar panels, three light masts. Its yard
+  is set down to `level` (85 px, the high ground's top ~100: the trail climbing past
+  sees the base whole), closed between the pieces (`YARD_CLOSE`: no knoll left among
+  them), a bank behind it; the knoll north-west of it lowered (`BUTTE`: its top pulled
+  toward 84 px). The trail to the lookout (trails.py) now passes ~100 px north of the
+  airlock, at the tower's foot; seen from it coming from the road (5 486, 16 610,
+  looking south-west);
 - « Aire d'atterrissage » (5 900, 17 330): two landing pads (floors: FLOOR_PROPS, no
   solid, no grass through them), a rocket standing on one, a landing module on the
   other, two masts;
@@ -3909,13 +3921,15 @@ pages, carnet-catalog.ts, region `sud`):
   its cracks glowing (`bright`).
 
 The pieces: `marsbase`, the one new decor type (PARTS, `marsBaseParts` in
-hub-props.ts; SOLID_VARIANTS; the dish and the rocket landmarks, LANDMARK_VARIANTS 8 |
-64): 1 dome, 2 tube, 4 greenhouse, 8 dish, 16 rover, 32 landing module, 64 rocket, 128
-pad, 256 solar row, 512 meteorite, 1024 light mast (its red light blinking at night,
-BLINK, as the domes', the dish's and the rocket's). Each place's pieces stand on one
-level (the median under them, `FLAT_RINGS` blending it in; the crater left as dug); the
-natural props under them removed (NATURAL, CLEAR). The trail to the lookout over the
-sea (`trails.py`, laid after) is kept clear (TRAIL: its route as it was).
+hub-props.ts; SOLID_VARIANTS; the dish, the rocket, the command dome and the radio
+tower landmarks, LANDMARK_VARIANTS 8 | 64 | 2048 | 4096): 1 dome, 2 tube, 4
+greenhouse, 8 dish, 16 rover, 32 landing module, 64 rocket, 128 pad, 256 solar row,
+512 meteorite, 1024 light mast (its red light blinking at night, BLINK, as the domes',
+the dish's and the rocket's), 2048 command dome, 4096 radio tower (the kart drives
+between its legs), 8192 parked rover. Each place's pieces stand on one level (the
+median under them, or its `level`, `FLAT_RINGS` blending it in; the crater left as
+dug); the natural props under them removed (NATURAL, CLEAR). The trail to the lookout
+over the sea (`trails.py`, laid after) is kept clear (TRAIL: its route as it is).
 
 The relief and the decor: 9 small craters (`SMALL_CRATERS`, SEED + 5200) off the
 roads, the water, the sea, the trail and the pieces; the natural decor (SEED + 5201)
@@ -3932,10 +3946,10 @@ place reached driving from a road, each species there.
 Their light at night (`light`, export, after Gorge rouage's lanterns: a box of its
 own on the glow map, below the others; no new uniform, the ground's shader reads the
 glow map as for every other light): the greenhouses' pale green-white splash, the
-masts' cold white-blue, the meteorite's red-orange (LIGHTS: colour, strength, spread
-per variant).
+masts' cold white-blue, the meteorite's red-orange, the command dome's warm white
+(LIGHTS: colour, strength, spread per variant).
 
-Today: 35 pieces (29 `marsbase`, 6 crates and barrels), 10 craters, 114 decor
+Today: 39 pieces (32 `marsbase`, 7 crates and barrels), 10 craters, 114 decor
 props, 35 animals; the wasteland 160 props before, 340 after; only the regions r1–r4 x
 7–9 changed.
 

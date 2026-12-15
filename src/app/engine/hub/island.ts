@@ -893,9 +893,9 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   // (its places' pieces, gorge_places.py: their variants' own, SOLID_VARIANTS, the
   // foundry's hall's box here)
   gorgehouse: [13, 9.4],
-  // (the Mars base's pieces, mars_base.py: their variants' own, SOLID_VARIANTS, a
-  // dome with its airlock's reach here)
-  marsbase: [14.4, 17.4],
+  // (the Mars base's pieces, mars_base.py: their variants' own, SOLID_VARIANTS, the
+  // command dome with its airlock's reach here)
+  marsbase: [20.6, 27],
   // (the north mountain's places' pieces, alpine_north.py: their variants' own,
   // SOLID_VARIANTS, the hermitage's plinth here)
   alpinesite: [15, 11],
@@ -1354,7 +1354,9 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
   // three boxes) and its airlock; a tube; a greenhouse; the giant dish's four legs
   // (the kart drives between them); the sunken rover and its drift; the landing
   // module's body; the rocket; a landing pad stops nothing (a floor, FLOOR_PROPS); a
-  // row of solar panels; the meteorite; a light mast's pole)
+  // row of solar panels; the meteorite; a light mast's pole; the command dome (its
+  // round wall in three boxes) and its airlock; the radio tower's four legs (the kart
+  // drives between them) and its hut; the parked rover)
   marsbase: {
     1: [
       [0, 0, 14, 6],
@@ -1362,7 +1364,7 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
       [0, 0, 10.4, 10.4],
       [0, 15.2, 3, 2.4],
     ],
-    2: [20, 2.8],
+    2: [20, 3.2],
     4: [15.3, 7.3],
     8: [
       [-7, -7, 1.2, 1.2],
@@ -1377,6 +1379,20 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
     256: [12.4, 2.6],
     512: 5,
     1024: 0.6,
+    2048: [
+      [0, 0, 20.4, 8.6],
+      [0, 0, 8.6, 20.4],
+      [0, 0, 14.6, 14.6],
+      [0, 23, 4.6, 4.2],
+    ],
+    4096: [
+      [-5, -5, 1, 1],
+      [5, -5, 1, 1],
+      [5, 5, 1, 1],
+      [-5, 5, 1, 1],
+      [0, 8.8, 2.7, 2.2],
+    ],
+    8192: [7, 4.6],
   },
 };
 /**

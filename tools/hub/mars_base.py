@@ -7,9 +7,14 @@ its creatures. Original, in the island's low-poly toon way.
 The places (island.json's sites, kind `place`, `unsigned`, `quiet`: as Gorge rouage's
 places, gorge_places.py; their notebook pages, carnet-catalog.ts):
 
-- « Base Tharsis », south of the trail to the lookout over the sea: three habitat
-  domes joined by pressurised tubes, two greenhouses (their glass lit at night, their
-  grow lights glowing), rows of solar panels, light masts blinking red at night;
+- « Base Tharsis », south of the trail to the lookout over the sea, on the lip of
+  the high ground over it (read from the trail): a tall command dome in the middle
+  (its glass lookout, its airlock facing the trail, its door framed in lights), three
+  habitat domes gathered round it, each joined to it by a pressurised tube (orange
+  collars), a radio tower over them (a landmark, its red lights blinking), the base's
+  rover parked by the airlock, crates and barrels, two greenhouses (their glass lit
+  at night, their grow lights glowing), rows of solar panels, light masts blinking
+  red at night; the knoll west of it, which hid it from the trail, lowered (BUTTE);
 - « Aire d'atterrissage », south-east of the base on the high ground: two landing
   pads, a rocket standing on one, a landing module on its legs on the other, their
   edge lights;
@@ -27,14 +32,16 @@ marsBaseParts; its solids island.ts SOLID_VARIANTS, its pads island.ts FLOOR_PRO
 a bit of its 6th number each: 1 a habitat dome, 2 a pressurised tube (along its x,
 scaled to the gap it spans), 4 a greenhouse, 8 the giant dish, 16 the sunken rover, 32
 the landing module, 64 the rocket, 128 a landing pad (a floor, driven over), 256 a
-row of solar panels, 512 the meteorite, 1024 a light mast; and existing types: `crate`,
+row of solar panels, 512 the meteorite, 1024 a light mast, 2048 the command dome,
+4096 the radio tower, 8192 the parked rover; and existing types: `crate`,
 `barrel` by the base, `hoodoo` (fairy chimneys in clusters), `rock` and `boulder` (red
 sandstone, their hue 2), `pebbles`. A prop's turn: 0 its front (+y of its model) to
 the north, 90 to the west.
 
 The relief: the meteorite's crater and smaller craters dug into the ground (a bowl,
-its rim raised: CRATER), the ground flattened under the pieces (a ring blending in),
-off the roads, the water and the circuits.
+its rim raised: CRATER), the knoll hiding the base from the trail lowered (BUTTE), the
+ground flattened under the pieces (a ring blending in), off the roads, the water and
+the circuits.
 
 The wildlife (wildlife.py's way, laid in the export as exported: lay_fauna): `marsbot`
 (a little six-wheeled explorer robot driving its loop, stopping to scan round, its
@@ -71,6 +78,7 @@ FAUNA = ("marsbot", "jerboa")
 #: marsbase's variants
 DOME, TUBE, GREENHOUSE, DISH, ROVER, LANDER, ROCKET, PAD, SOLAR, METEOR, MAST = \
     1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024
+HUB, TOWER, BUGGY = 2048, 4096, 8192
 #: The props drawn 1.5 times their model's units (island1_map.py HUB_PROP_SCALE)
 DRAWN = 1.5
 #: Dusty rust: the rocks' and the boulders' hue (hub-props.ts PROP_TINTS), matching
@@ -81,7 +89,7 @@ MARS = 5
 #: solids are island.ts SOLID_VARIANTS' (marsbase)
 SHAPES = {
     (BASE, DOME): (-14.6, 14.6, -14.6, 17.0),
-    (BASE, TUBE): (-20.0, 20.0, -3.4, 3.4),
+    (BASE, TUBE): (-20.0, 20.0, -3.8, 3.8),
     (BASE, GREENHOUSE): (-16.0, 16.0, -7.6, 7.6),
     (BASE, DISH): (-24.0, 24.0, -20.0, 24.0),
     (BASE, ROVER): (-9.0, 9.0, -6.0, 6.0),
@@ -91,46 +99,64 @@ SHAPES = {
     (BASE, SOLAR): (-12.6, 12.6, -3.4, 3.4),
     (BASE, METEOR): (-6.0, 6.0, -6.0, 6.0),
     (BASE, MAST): (-1.2, 1.2, -1.2, 1.2),
+    (BASE, HUB): (-21.0, 21.0, -21.0, 29.2),
+    (BASE, TOWER): (-6.0, 6.0, -6.0, 11.2),
+    (BASE, BUGGY): (-8.0, 8.0, -5.0, 5.0),
     ("crate", 0): (-2.5, 2.5, -2.5, 2.5),
     ("barrel", 0): (-1.8, 1.8, -1.8, 1.8),
 }
 #: A tube's length (model units, hub-props.ts MARS_BASE.tube): scaled to its gap
 TUBE_LENGTH = 40.0
-#: The domes' radius (model units, MARS_BASE.dome): the tubes start at their wall
-DOME_RADIUS = 14.0
+#: The radius (model units) a tube starts from, by the piece it meets: a dome's wall
+#: (MARS_BASE.dome), the command dome's (MARS_BASE.hub), a greenhouse's short end
+WALL = {DOME: 14.0, HUB: 20.0, GREENHOUSE: 15.0}
 
 #: The places: id, name, the site's point (x, y), its pieces (type, variant, x, y,
 #: turn, scale %); the tubes from dome to dome (their two ends: indexes of the
-#: place's domes) laid by `pieces`
+#: place's pieces) laid by `pieces`
 PLACES = [
     {
-        "id": "mars-base", "name": "Base Tharsis", "at": (5250, 16900),
+        "id": "mars-base", "name": "Base Tharsis", "at": (5250, 16820),
         "pieces": [
-            # (the three domes: the big one in the middle, two smaller north of it)
-            (BASE, DOME, 5250, 16890, 90, 125),
-            (BASE, DOME, 5330, 16815, 30, 95),
-            (BASE, DOME, 5170, 16815, 330, 95),
-            # (the greenhouses south of the big dome, along x)
-            (BASE, GREENHOUSE, 5232, 17000, 0, 120),
-            (BASE, GREENHOUSE, 5338, 16968, 20, 110),
+            # (the command dome in the middle, its airlock facing the trail (north),
+            # three domes round it: west, east, south (its airlock to the
+            # greenhouses))
+            (BASE, HUB, 5250, 16820, 0, 120),
+            (BASE, DOME, 5145, 16858, 0, 100),
+            (BASE, DOME, 5355, 16858, 0, 100),
+            (BASE, DOME, 5250, 16934, 180, 100),
+            # (the radio tower north-west of it, its hut facing the trail: seen
+            # beside the command dome, not over it, from the trail coming from the
+            # road (north-east))
+            (BASE, TOWER, 5128, 16770, 0, 110),
+            # (the rover parked by the airlock, crates by it, barrels on the other
+            # side)
+            (BASE, BUGGY, 5338, 16768, 200, 110),
+            # (kart-sized at most: not as big as the airlock)
+            ("crate", 0, 5292, 16772, 15, 55),
+            ("crate", 0, 5299, 16780, 40, 50),
+            ("crate", 0, 5284, 16762, 30, 45),
+            ("barrel", 0, 5218, 16776, 0, 60),
+            ("barrel", 0, 5224, 16770, 0, 55),
+            ("barrel", 0, 5212, 16769, 0, 55),
+            # (the greenhouses south-west and south-east, along x)
+            (BASE, GREENHOUSE, 5110, 16962, 0, 110),
+            (BASE, GREENHOUSE, 5392, 16962, 0, 110),
             # (the solar panels in rows east and west)
-            (BASE, SOLAR, 5470, 16860, 0, 120),
-            (BASE, SOLAR, 5470, 16900, 0, 120),
-            (BASE, SOLAR, 5470, 16940, 0, 120),
-            (BASE, SOLAR, 5060, 16930, 0, 115),
-            (BASE, SOLAR, 5060, 16968, 0, 115),
+            (BASE, SOLAR, 5500, 16830, 0, 120),
+            (BASE, SOLAR, 5500, 16870, 0, 120),
+            (BASE, SOLAR, 5500, 16910, 0, 120),
+            (BASE, SOLAR, 5000, 16890, 0, 115),
+            (BASE, SOLAR, 5000, 16928, 0, 115),
             # (the light masts round it)
-            (BASE, MAST, 5140, 16890, 0, 110),
-            (BASE, MAST, 5420, 16810, 0, 110),
-            (BASE, MAST, 5300, 17060, 0, 110),
-            (BASE, MAST, 5180, 16730, 0, 100),
-            # (crates and barrels by the big dome's airlock, facing west)
-            ("crate", 0, 5196, 16902, 15, 100),
-            ("crate", 0, 5188, 16914, 40, 90),
-            ("barrel", 0, 5198, 16872, 0, 100),
-            ("barrel", 0, 5190, 16864, 0, 95),
+            (BASE, MAST, 5050, 16822, 0, 110),
+            (BASE, MAST, 5432, 16790, 0, 110),
+            (BASE, MAST, 5250, 17032, 0, 110),
         ],
         "tubes": [(0, 1), (0, 2), (0, 3)],
+        # (its ground set down to this level (px), below the high ground's top: the
+        # trail climbing past it sees the base whole, not its domes' tops over the lip)
+        "level": 85.0,
     },
     {
         "id": "mars-pad", "name": "Aire d'atterrissage", "at": (5900, 17330),
@@ -167,6 +193,10 @@ PLACES = [
         ],
     },
 ]
+#: The knoll north-west of the base that hid it from the trail, lowered: its middle
+#: (x, y), its reach (px), the level (px) the ground above is pulled toward, the share
+#: of its height over that level taken away at its middle (eased out to its reach)
+BUTTE = (5035, 16680, 135, 84.0, 0.75)
 #: The meteorite's crater (x, y, radius px, depth px); its rim raised round it
 CRATER = (4700, 17650, 125, 24)
 #: The rim's height (a share of the depth) and width (a share of the radius)
@@ -175,11 +205,12 @@ RIM = (0.3, 0.28)
 #: radius), px apart from each other and from the pieces, off the roads (px), the
 #: water (px), the sea (px)
 SMALL_CRATERS = (9, (34, 72), (0.12, 0.2), 260, 70, 120, 260)
-#: The trail to the lookout over the sea (trails.py, laid after: its route as it was,
-#: map px): the pieces, the craters and the decor kept off it so it keeps its way
-TRAIL = [(5879, 16132), (5673, 16263), (5493, 16443), (5257, 16496), (5004, 16496),
-         (4768, 16560), (4574, 16722), (4388, 16892), (4208, 17072), (4029, 17251),
-         (3984, 17296)]
+#: The trail to the lookout over the sea (trails.py, laid after: its route as it is,
+#: past the base's airlock since the knoll was lowered and the base set down; map
+#: px): the pieces, the craters and the decor kept off it so it keeps its way
+TRAIL = [(5911, 16228), (5757, 16339), (5620, 16476), (5482, 16614), (5310, 16672),
+         (5120, 16692), (4945, 16751), (4808, 16888), (4649, 16984), (4467, 17024),
+         (4294, 17082), (4157, 17219), (3984, 17296)]
 TRAIL_CLEAR = 70.0
 
 #: The plants and stones removed under a piece and this far round it (px); the
@@ -192,6 +223,9 @@ ROAD_CLEAR = 70.0
 #: The ground flattened under a piece: this far round it (px), a ring blending in
 FLAT_MARGIN = 8.0
 FLAT_RINGS = ((40.0, 0.35), (22.0, 0.65))
+#: A place set down to its "level": the gaps between its pieces closed this many
+#: cells wide (its yard flattened whole)
+YARD_CLOSE = 6
 
 #: The natural decor (on the wasteland, in its emptiest tiles first): kind -> (how
 #: many, scales, hues); the fairy chimneys in clusters (how many, 2..5 each within
@@ -259,17 +293,9 @@ def _tubes(place):
     """A place's tubes from dome to dome: (BASE, TUBE, x, y, turn, scale), along the
     line between their centres, scaled to span the gap between their walls"""
     out = []
-    domes = [q for q in place["pieces"] if q[:2] == (BASE, DOME)]
     for a, b in place.get("tubes", ()):
-        if b >= len(domes):
-            # (to a greenhouse: the first one, its short end)
-            g = [q for q in place["pieces"] if q[:2] == (BASE, GREENHOUSE)][0]
-            ends = [domes[a], g]
-            radii = [DOME_RADIUS * DRAWN * domes[a][5] / 100.0,
-                     7.0 * DRAWN * g[5] / 100.0]
-        else:
-            ends = [domes[a], domes[b]]
-            radii = [DOME_RADIUS * DRAWN * q[5] / 100.0 for q in ends]
+        ends = [place["pieces"][a], place["pieces"][b]]
+        radii = [WALL[q[1]] * DRAWN * q[5] / 100.0 for q in ends]
         (x0, y0), (x1, y1) = ends[0][2:4], ends[1][2:4]
         d = math.hypot(x1 - x0, y1 - y0)
         ux, uy = (x1 - x0) / d, (y1 - y0) / d
@@ -333,19 +359,13 @@ def _box_mask(shape, cell, p, types, margin):
     return out
 
 
-def light_spots():
-    """The places' lights warming the ground at night (x, y map px, scale %): the
-    greenhouses, the masts"""
-    return [(x, y, scale) for place in PLACES
-            for name, variant, x, y, turn, scale in place["pieces"]
-            if name == BASE and variant in (GREENHOUSE, MAST)]
-
-
 #: Their light on the island's glow map (a box of its own round them all): per kind,
 #: the splash's sRGB colour, its strength before the exposure, its spread (cells at
 #: scale 100): the greenhouses' grow lights a pale green-white, the masts' lamps a
-#: cold white-blue, the meteorite's cracks a red-orange; the box's margin (cells)
+#: cold white-blue, the meteorite's cracks a red-orange, the command dome's windows
+#: and its airlock's lights a warm white; the box's margin (cells)
 LIGHTS = {GREENHOUSE: ((196, 255, 222), 0.9, 2.4),
+          HUB: ((255, 228, 178), 0.8, 3.2),
           MAST: ((206, 226, 255), 0.45, 1.5),
           METEOR: ((255, 104, 40), 1.1, 2.2)}
 LIGHT_PAD = 7
@@ -354,7 +374,8 @@ LIGHT_PAD = 7
 def light(cell, exposure, strongest):
     """The light the places cast round them at night (linear RGB, a pixel per cell, as
     island1_map.py's glow maps) and its box (cells: x, y, width, height): the
-    greenhouses, the masts, the meteorite (PLACES: their places are fixed)"""
+    greenhouses, the masts, the meteorite, the command dome (PLACES: their places are
+    fixed)"""
     from neon_rooftop import splash_light
     spots = [(x, y, LIGHTS[variant][0], LIGHTS[variant][1],
               LIGHTS[variant][2] * scale / 100)
@@ -426,6 +447,16 @@ def place_mars_base(fin, names, props, prop_types, cell, seed):
     from_sea = ndimage.distance_transform_edt(~fin["sea"]) * cell
     waste = mars_land(fin["biome"], names, cell)
     new = pieces(prop_types)
+    # --- The knoll hiding the base from the trail lowered (its top pulled down toward
+    # the level round it, eased out to its reach)
+    bx, by, br, level, share = BUTTE
+    j0, j1 = max(0, int((by - br) // cell)), min(rows, int((by + br) // cell) + 2)
+    i0, i1 = max(0, int((bx - br) // cell)), min(cols, int((bx + br) // cell) + 2)
+    jj, ii = np.mgrid[j0:j1, i0:i1]
+    ease = np.clip(1 - (np.hypot(ii * cell - bx, jj * cell - by) / br) ** 2, 0, 1) ** 2
+    ease[hard[jj, ii]] = 0
+    patch = h[jj, ii]
+    h[jj, ii] = patch - ease * share * np.maximum(0, patch - level)
     # --- The meteorite's crater, then the small ones (their own random numbers)
     cx, cy, cr, cd = CRATER
     _dig(h, cell, cx, cy, cr, cd, hard)
@@ -458,7 +489,7 @@ def place_mars_base(fin, names, props, prop_types, cell, seed):
         _dig(h, cell, x, y, r, r * pick_d[k], hard)
         craters.append((x, y, r))
     # --- The ground flattened under the pieces (each place's pieces on its own level:
-    # its median), a ring blending in (not the roads, the water)
+    # its median, or its "level"), a ring blending in (not the roads, the water)
     for place in PLACES:
         mine = [[prop_types.index(t), x, y, s, rot, v]
                 for t, v, x, y, rot, s in place_pieces(place)]
@@ -467,11 +498,20 @@ def place_mars_base(fin, names, props, prop_types, cell, seed):
         under = np.zeros(shape, bool)
         for q in mine:
             under |= _box_mask(shape, cell, q, prop_types, FLAT_MARGIN)
-        target = float(np.median(h[under]))
+        target = place.get("level", float(np.median(h[under])))
+        if "level" in place:
+            # (set down as a whole: the gaps between its pieces too, no knoll left
+            # standing among them; its rings round the whole yard)
+            under = ndimage.binary_closing(under, np.ones((3, 3), bool),
+                                           iterations=YARD_CLOSE)
+            reach = ndimage.distance_transform_edt(~under) * cell
         for ring, keep in FLAT_RINGS:
-            band = np.zeros(shape, bool)
-            for q in mine:
-                band |= _box_mask(shape, cell, q, prop_types, ring)
+            if "level" in place:
+                band = reach <= ring
+            else:
+                band = np.zeros(shape, bool)
+                for q in mine:
+                    band |= _box_mask(shape, cell, q, prop_types, ring)
             band &= ~hard & ~under
             h[band] = h[band] * (1 - keep) + target * keep
         under &= ~hard

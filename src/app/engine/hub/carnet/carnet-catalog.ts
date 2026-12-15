@@ -730,7 +730,7 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     biome: "redcanyon",
     description:
       "Des dômes blancs reliés par des tubes, des serres qui s'allument la nuit et une fusée prête à partir. Ici, on s'entraîne pour Mars.",
-    points: [p(5250, 16_900), p(5900, 17_330, "Aire d'atterrissage")],
+    points: [p(5250, 16_820), p(5900, 17_330, "Aire d'atterrissage")],
     radius: M,
   },
   {

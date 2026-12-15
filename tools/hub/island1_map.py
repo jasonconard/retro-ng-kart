@@ -1502,7 +1502,8 @@ LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cables
                   "gorgeworks",
                   # (its stacks' plumes, over them)
                   "gorgesteam",
-                  # (the Mars base's giant dish and its rocket, LANDMARK_VARIANTS)
+                  # (the Mars base's giant dish, its rocket, its command dome and
+                  # its radio tower, LANDMARK_VARIANTS)
                   "marsbase",
                   # (the north mountain's hermitage and its belfry, its watchtower,
                   # LANDMARK_VARIANTS)
@@ -1517,8 +1518,8 @@ LANDMARK_VARIANTS = {"orbitpad": 1, "tourplace": 1, "soupprop": 1, "castlekeep":
                      "gorgeworks": 1 | 2 | 4 | 8 | 64 | 1024 | 8192,
                      # (the stacks' plumes: gorge_machines.py S_STACK)
                      "gorgesteam": 1,
-                     # (mars_base.py DISH, ROCKET)
-                     "marsbase": 8 | 64,
+                     # (mars_base.py DISH, ROCKET, HUB, TOWER)
+                     "marsbase": 8 | 64 | 2048 | 4096,
                      # (alpine_north.py HERMITAGE, BELFRY, WATCHTOWER)
                      "alpinesite": 1 | 2 | 8}
 # The buildings' footprints: half width (model x), half depth (model y), model units
