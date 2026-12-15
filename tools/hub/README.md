@@ -2859,7 +2859,11 @@ relief; start 6 442, 4 457) and Jungle Volcanique (start 24 250, 8 782: its volc
 crater lake and streams the island's lava, inside its dome and off its road, the
 island's own volcano 2 700 px north of the dome; its eruptions, `world/volcano.ts`'s
 lava bombs, are its map apart's only: not on the island for now; its relief, the
-circuit's heightmap, laid with it), each with the default margin. Frost Peak's line
+circuit's heightmap, laid with it), Lava Works (start 26 112, 8 480: its causeway over
+the island's lava, a kart falling in put back on the line at once) and Neon Harbour
+(start 2 649, 9 142: its containers the road goes through open, their walls solid,
+`harbourtunnel`; its sea, canal and the channel under its bridge the island's water),
+each with the default margin. Frost Peak's line
 hugs the inside of its tight bends (`hug`: [(x, y), reach, px] map px, its points
 within reach moved up to that much toward the side it turns to, 20 px off the road's
 edge, eased out by a cosine, `clearance` written 16 px at most there, the AIs' lanes
@@ -2869,7 +2873,10 @@ at 200cc a kart ran wide, up the bank outside the hairpin west of the gorge or o
 road out of the one over it, down into the gorge, and was carried back. Its hairpin
 west of the gorge (424, 975; 150, 14), over the gorge (785, 1245; 110, 16) and its way
 out (735, 1295; 110, 16), the bend into the gallery (225, 1215; 150, 12); seven
-neighbouring settings benched clean as well. `circuit_races.py`
+neighbouring settings benched clean as well. Neon Harbour's bend out of its car park
+too (563, 1234; 130, 30): at 200cc a kart sped up out of it before it was round, ran
+wide onto the quay past its 5th checkpoint's end (the line drawn across the road
+only) and was carried back; six neighbouring settings benched clean. `circuit_races.py`
 writes `races.json` beside `island.json` (format 1; the export calls it, or alone in
 2 s: `.venv/bin/python tools/hub/circuit_races.py`), everything in the island's frame
 (`to_island`), nothing computed at run time:
@@ -2920,7 +2927,8 @@ Migrating a circuit:
    (the exported island read from the disk through a stubbed `fetch`: its regions,
    props' solids, `features.json`'s walls, banks and anti-gravity walls, the traps
    left out; 7 AIs, 2 laps at 150 and 200cc, 2 carried back at most: today none, on
-   Circuit Tina, Frost Peak, Dédale Ninja and Jungle Volcanique; under 1 s each).
+   Circuit Tina, Frost Peak, Dédale Ninja, Jungle Volcanique, Lava Works and Neon
+   Harbour; under 1 s each).
    A kart carried back there: trace it (its place, speed, rotation, line index, road
    flag a tick) back to where it left the road; a bend its line takes too tight for
    the AIs' turning: `hug` (above).

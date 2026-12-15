@@ -58,14 +58,18 @@ const CARRIED_MOST = 2;
 /**
  * The circuits benched: its id, its two laps' most ticks at 150cc and 200cc (today:
  * 7 049 and 4 582 ticks for Circuit Tina, 6 767 and 5 213 for Frost Peak, 5 979 and
- * 4 230 for Dédale Ninja, 6 821 and 4 411 for Jungle Volcanique; none carried back:
- * Frost Peak's line hugs the inside of its hairpins, circuit_races.py `hug`)
+ * 4 230 for Dédale Ninja, 6 821 and 4 411 for Jungle Volcanique, 7 739 and 5 472 for
+ * Lava Works, 5 945 and 4 108 for Neon Harbour; none carried back: Frost Peak's line
+ * hugs the inside of its hairpins, Neon Harbour's the bend out of its car park,
+ * circuit_races.py `hug`)
  */
 const BENCHED: readonly [string, number, number][] = [
   ["tina", 8500, 5800],
   ["frost-peak", 8300, 6600],
   ["ninja-maze", 7300, 5300],
   ["volcano-jungle", 8200, 5400],
+  ["lava-works", 9300, 6600],
+  ["harbour", 7200, 5000],
 ];
 
 /** fetch, as the game's, on the files on the disk */
