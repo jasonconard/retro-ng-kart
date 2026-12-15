@@ -2224,6 +2224,53 @@ swarms), 9 -> 24; 4 ducks' families. wildlife.py's own reshuffled elsewhere (its
 follow the props before it). The ducks' model ~280 triangles for three (the
 wildlife's 26: < 4 000, hub-props.spec.ts).
 
+### The poorest biomes' animals (`biome_fauna.py`)
+
+A player's wish (« encore quelques animaux »). Measured first: the wildlife per biome
+(every animal prop, its biome at its foot, over the biome's area: 3.5 px a metre),
+/tmp/fauna/biomes.txt when run by hand. Before: the city 2.3 animals a km² (2
+species: fish and a flock), the forge valley 2.6 (1: a flock), the desert 18 (5), the
+mushroom forest 21 (3, its ground empty by day: bats at night, fish, a flock); every
+other land 33 to 134. The three poorest each given a species of its own (types at the
+end of PROP_TYPES, `hub-wildlife.ts` WILDLIFE and WILD_TRACKS, notebook pages), and a
+few existing ones where they were missing; its own random numbers (SEED + 6500: the
+grids, + 6501: turns, scales and hues, + 6502: the benches chosen), after every other
+animal (`wildlife` in the export, after `open_lands.py`'s): nothing else moves.
+
+- `pigeon` (new, notebook « Pigeons des bancs », new fauna group « La ville »): three
+  pecking round a point PIGEONS px in front of one of Retro City's benches
+  (`streetprop` variant 1, its front +y), a few steps each; every 25 s or so the three
+  fly a round of 6 units over the bench and land (`hubFlap` on their wings, folded on
+  the ground by a squeeze across). One bench per 300 px square kept so often,
+  PIGEON_MOST flocks; the island's roads through the city kept off PIGEON_ROAD_CLEAR
+  only (the city's streets are decals: the pigeons on their sidewalks). These three
+  low ones lifted by their motion (`SINK` in `hub-wildlife.ts`): a prop stands half a
+  px into the ground, which buried a flat salamander.
+- `salamander` (new, « Salamandre de feu »): black, yellow spots; slow rounds on an
+  ellipse (5 × 3 units) at an uneven pace (`marsbot`'s), wriggling, legs stepping, its
+  head turning when it stops. SALAMANDERS: in the forge valley (keep 0.9 within 160
+  px of the lava, 0.45 elsewhere) and by the volcano's lava (0.6), LAVA_CLEAR px off it.
+- `snail` (new, « Escargot géant »): ~4.5 px long, a round of 3 units in four minutes,
+  its foot stretching, its shell rocking, its eye stalks waving; the shell amber, blue
+  or pink (its hue). On the mushroom forest's ground (SNAILS).
+- DENSER: `jerboa` in the desert (only on the south-west's red lands before:
+  `mars_base.py`'s check lets the desert's ones be), `bat` over the forge valley at
+  night.
+- Off the roads and paths (ROAD_CLEAR), the circuits' squares, the sites (SITE_CLEAR,
+  smaller than wildlife.py's: the forge valley is small round its race's site), the
+  built props (BUILT_CLEAR: forges, crucibles, wagons, lampposts), the trunks
+  (TRUNK_CLEAR; the mushroom forest's small caps and clusters soft), the water and the
+  lava; APART from every animal on the ground.
+- `check` (check_island.py, « poorest biomes »): each species there, in its biome, off
+  the roads, the water and the lava.
+
+Today: 40 pigeons' flocks, 24 salamanders (22 in the forge valley, 2 on the volcano),
+29 snails, 26 jerboas in the desert, 4 bats over the forge valley. After: the city 25
+animals a km² (3 species), the forge valley 71 (3), the mushroom forest 59 (4), the
+desert 23 (6). Their models: 111
+triangles for the three pigeons, 67 the salamander, 94 the snail (the wildlife's 29:
+4 151, < 4 200 in hub-props.spec.ts, raised from 4 000 for them).
+
 ### The woods' variety (`woodland.py`)
 
 The generic woods (meadow, forest, taiga, the low mountain's pines) repeated a few

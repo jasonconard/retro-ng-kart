@@ -724,8 +724,9 @@ def check(info, h, attrs, biomes, props):
     there; no piece nor animal on a road or in the water; the pieces on even ground
     (the meteorite apart: in its crater); every place a site, on the red ground
     (mars_ground.py), reached by driving from a road; each species there, on the
-    wasteland or its red ground; the red ground big enough, no green plant on it, the
-    robot factory left on the wasteland"""
+    wasteland or its red ground (the jerboas: or the desert, biome_fauna.py's); the
+    red ground big enough, no green plant on it, the robot factory left on the
+    wasteland"""
     cell = info["cell"]
     types = info["propTypes"]
     names = [b["id"] for b in info["biomes"]]
@@ -783,7 +784,9 @@ def check(info, h, attrs, biomes, props):
             problems.append("%s: %s" % (what, fault))
         j = min(rows - 1, int(round(p[2] / cell)))
         i = min(cols - 1, int(round(p[1] / cell)))
-        if not waste[j, i]:
+        # (the desert's own jerboas: biome_fauna.py's, the red lands' cousins)
+        if not waste[j, i] and not (kind == "jerboa" and "desert" in names and
+                                    biomes[j, i] == names.index("desert")):
             problems.append("%s: off the wasteland and its red ground" % what)
     for kind, n in count.items():
         if not n:

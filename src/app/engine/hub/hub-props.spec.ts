@@ -311,6 +311,11 @@ describe("hub props: the wildlife", () => {
     macaque: [3, true],
     // (the open lands' guinguette lake: a mallard and her two ducklings)
     duck: [3, true],
+    // (the poorest biomes': a flock of three pigeons, a fire salamander, a giant
+    // snail)
+    pigeon: [3, true],
+    salamander: [1, true],
+    snail: [1, true],
   };
 
   it("marks every creature's vertex with its member and wing", () => {
@@ -337,11 +342,12 @@ describe("hub props: the wildlife", () => {
       expect(triangles, type).toBeLessThanOrEqual(420);
       total += triangles;
     }
-    expect(Object.keys(WILDLIFE).length).toBe(26);
-    // (26 species: the Mars creatures, the north mountain's yaks, wolves and eagle,
-    // the north-west heights' macaques and the open lands' ducks the last ones, ~170
-    // and ~280 for their three)
-    expect(total).toBeLessThan(4000);
+    expect(Object.keys(WILDLIFE).length).toBe(29);
+    // (29 species: the Mars creatures, the north mountain's yaks, wolves and eagle,
+    // the north-west heights' macaques, the open lands' ducks and the poorest biomes'
+    // pigeons, salamander and snail the last ones, ~170 and ~280 for their three;
+    // 3 879 before the last three, ~270 for them: a flock of three pigeons, 111)
+    expect(total).toBeLessThan(4200);
   });
 });
 
