@@ -445,14 +445,6 @@ export interface HubHud {
 
 /** A moment for the page to paint (the loading bar) before a long synchronous step */
 const nextPaint = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
-/** The next frame (requestAnimationFrame) */
-const nextFrame = () =>
-  new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-/**
- * Frames drawn under the loading screen before it goes: the GPU's first work (the
- * textures and buffers sent while loading, the first images' passes) done unseen
- */
-const HIDDEN_FRAMES = 3;
 
 @Injectable({ providedIn: "root" })
 export class HubService implements HubDebugHost {
@@ -922,17 +914,11 @@ export class HubService implements HubDebugHost {
       this.controls.setRacing(true);
       this.controls.bindTouching(this.renderer.domElement);
       this.audio.playSound(SoundKey.engine);
-      this.lastFrame = performance.now();
-      this.animation = requestAnimationFrame(this.frame);
-      for (let k = 0; k < HIDDEN_FRAMES; k++) {
-        await nextFrame();
-      }
-      if (!this.running) {
-        return;
-      }
       this.loadStep(1, "");
       this.compileWatch.loaded();
       this.loading.set(false);
+      this.lastFrame = performance.now();
+      this.animation = requestAnimationFrame(this.frame);
       // (the image comparison's commands; a view point asked by the URL)
       installHubDebug(this);
       const view = hubDebugViewFromUrl(
