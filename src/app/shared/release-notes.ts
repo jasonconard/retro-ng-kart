@@ -15,6 +15,13 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.47",
+    date: "2026-12-16",
+    notes: [
+      "Sur écran tactile : glisser le doigt de SAUT vers FREIN fait un dérapage freiné.",
+    ],
+  },
+  {
     version: "0.1.46",
     date: "2026-12-16",
     notes: [
