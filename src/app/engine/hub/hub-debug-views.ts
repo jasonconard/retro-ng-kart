@@ -1,4 +1,5 @@
 import { HUB_RENDERER_KEY } from "./hub-node-materials";
+import type { CompileStats } from "./hub-compile-watch";
 import { HUB_PERF_KEY, HubPerfResult } from "./hub-perf";
 import { HUB_TIME, HUB_WIND } from "./hub-wind";
 
@@ -360,6 +361,8 @@ export interface HubDebugHost {
   debugSeeds(feet: readonly (readonly [number, number])[]): Promise<number[]>;
   /** The next frames' CPU and GPU times, the island's load (hub-perf.ts) */
   debugPerf(frames: number): Promise<HubPerfResult | null>;
+  /** What was compiled while playing (hub-compile-watch.ts) */
+  debugCompiles(): CompileStats;
 }
 
 /** The console's commands (window.hubDebug), for this hub */
@@ -379,6 +382,8 @@ export function installHubDebug(host: HubDebugHost) {
       host.debugSeeds(feet),
     // (the CPU's and the GPU's time per frame, ~300 frames; the island's load)
     perf: (frames = 300) => host.debugPerf(frames),
+    // (the pipelines compiled while playing: each one made at once a hitch's share)
+    compiles: () => host.debugCompiles(),
     // (the GPU's time: its timestamp queries, the island reloaded)
     perfGpu: (on = true) => {
       if (on) {

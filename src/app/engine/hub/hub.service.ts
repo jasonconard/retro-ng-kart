@@ -143,6 +143,7 @@ import {
   createRenderer,
   ThreeWebGPUModule,
 } from "../render/renderer-factory";
+import { HubCompileWatch } from "./hub-compile-watch";
 import { HUB_PERF_KEY, HubPerf, HubPerfResult } from "./hub-perf";
 import { placeFocus } from "./hub-place-view";
 import {
@@ -429,6 +430,12 @@ export interface HubHud {
   wind: WindInfo;
   x: number;
   y: number;
+  /**
+   * While playing: the pipelines compiled at once (each a hitch's share) and the
+   * frames over 50 ms (the FPS line, hub-compile-watch.ts)
+   */
+  compiles: number;
+  hitches: number;
 }
 
 /** A moment for the page to paint (the loading bar) before a long synchronous step */
@@ -490,6 +497,8 @@ export class HubService implements HubDebugHost {
     wind: windInfo(0),
     x: 0,
     y: 0,
+    compiles: 0,
+    hitches: 0,
   });
 
   private island: Island | null = null;
@@ -514,6 +523,8 @@ export class HubService implements HubDebugHost {
   private compileQueue: Promise<unknown> | null = null;
   /** The measures of the debug (hubDebug.perf): the load, the frames' times */
   private readonly perf = new HubPerf();
+  /** What the renderer compiles while playing (the FPS line, hubDebug.compiles) */
+  private readonly compileWatch = new HubCompileWatch();
   private scene: Scene | null = null;
   private camera: PerspectiveCamera | null = null;
   private chunks: Chunks | null = null;
@@ -869,6 +880,7 @@ export class HubService implements HubDebugHost {
       this.controls.bindTouching(this.renderer.domElement);
       this.audio.playSound(SoundKey.engine);
       this.loadStep(1, "");
+      this.compileWatch.loaded();
       this.loading.set(false);
       this.lastFrame = performance.now();
       this.animation = requestAnimationFrame(this.frame);
@@ -1181,6 +1193,7 @@ export class HubService implements HubDebugHost {
     if (this.debugView) {
       this.releaseDebugView();
     }
+    this.compileWatch.stop();
     this.running = false;
     this.clearRace();
     this.oldDome?.dispose();
@@ -1531,6 +1544,7 @@ export class HubService implements HubDebugHost {
     const delta = Math.min(now - this.lastFrame, MAX_FRAME_DELTA);
     const raw = now - this.lastFrame;
     this.lastFrame = now;
+    this.compileWatch.frame(raw);
     // (a game pad: read once a frame; the kart's hits felt in it)
     const pad = this.controls.gamepad;
     if (pad.isConnected) {
@@ -2227,6 +2241,8 @@ export class HubService implements HubDebugHost {
         site: island.siteNear(x, y, SITE_RANGE),
         biome: this.zoneName(island, x, y),
         fps: Math.round(this.fps),
+        compiles: this.compileWatch.read().sync,
+        hitches: this.compileWatch.read().hitches,
         profile: `${this.profile.name} ×${(this.renderer?.getPixelRatio() ?? 0).toFixed(2)}`,
         clock: formatHour(this.clock.hour()),
         weather: this.weatherName(),
@@ -3108,6 +3124,7 @@ export class HubService implements HubDebugHost {
       return;
     }
     tsl.installHubNodeMaterials();
+    this.compileWatch.attach(renderer);
     this.nodeRenderer = renderer;
     this.webgpu = webgpu;
     this.nodeFrames = 0;
@@ -3158,6 +3175,11 @@ export class HubService implements HubDebugHost {
     this.faunaSeeds ??= new FaunaSeedReader();
     const reader = this.faunaSeeds;
     return Promise.all(feet.map(([x, y]) => reader.seedOf(renderer, x, y)));
+  }
+
+  /** What was compiled while playing (hubDebug.compiles) */
+  debugCompiles() {
+    return this.compileWatch.read();
   }
 
   /** The next frames' CPU and GPU times, the island's load (hubDebug.perf) */
