@@ -63,7 +63,7 @@ interface Wrappable {
     isWebGPUBackend?: boolean;
     createRenderPipeline?: (
       renderObject: RenderObjectLike,
-      promises: unknown,
+      promises: unknown
     ) => unknown;
   };
   _nodes?: { getForRender?: (...args: unknown[]) => unknown };
@@ -163,7 +163,7 @@ export class HubCompileWatch {
         (object?.isInstancedMesh ? " (instances)" : ""),
       parents: namedParents(object),
       attributes: Object.keys(renderObject.geometry?.attributes ?? {}).join(
-        ",",
+        ","
       ),
     });
     if (this.stats.recent.length > KEPT) {
@@ -203,7 +203,7 @@ export function compileReport(stats: CompileStats, profile: string): string {
         entry.attributes,
       ]
         .filter(Boolean)
-        .join(" · "),
+        .join(" · ")
     );
   }
   return lines.join("\n");
