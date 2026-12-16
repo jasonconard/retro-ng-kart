@@ -45,9 +45,11 @@ export const TOAST_OUT = 450;
           }
           <span class="card">
             @if (t.thumb && !(t.place && carnet.mirror())) {
+              <!-- (decoded apart: not in the frame it shows in) -->
               <img
                 class="pic"
                 [src]="t.thumb"
+                decoding="async"
                 alt="" />
             } @else if (t.picto && !(t.at && carnet.mirror())) {
               <span class="pic picto"
