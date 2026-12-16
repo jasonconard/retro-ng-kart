@@ -264,9 +264,12 @@ export function hubProfile(
 
 /** Checked this often (ms of frames) */
 const WINDOW = 2000;
-/** Below this many frames per second the resolution goes down, above it back up */
-const SLOW_FPS = 50;
-const FAST_FPS = 57;
+/**
+ * Below this share of the frames per second aimed at the resolution goes down, above
+ * this one back up (50 and 57 at 60)
+ */
+const SLOW_SHARE = 50 / 60;
+const FAST_SHARE = 57 / 60;
 /** Fast windows in a row before going back up */
 const FAST_WINDOWS = 3;
 const DOWN = 0.85;
@@ -292,13 +295,20 @@ export class AdaptiveResolution {
   private before: number | null = null;
   private since = 0;
 
+  private readonly slowFps: number;
+  private readonly fastFps: number;
+
   constructor(
     private readonly start: number,
     private readonly min: number,
-    top = start
+    top = start,
+    /** The frames per second aimed at (the display's cap, 60 at most) */
+    fps = 60
   ) {
     this.ratio = start;
     this.top = Math.max(start, top);
+    this.slowFps = fps * SLOW_SHARE;
+    this.fastFps = fps * FAST_SHARE;
   }
 
   /** A frame took this long (ms): the new ratio when it changes, else null */
@@ -316,7 +326,7 @@ export class AdaptiveResolution {
     this.elapsed = 0;
     this.frames = 0;
     let next = this.ratio;
-    if (fps < SLOW_FPS) {
+    if (fps < this.slowFps) {
       this.fast = 0;
       // (slow just after a step up beyond the start: that step was too much)
       if (this.before !== null && this.since <= PROBE_WINDOWS) {
@@ -326,7 +336,7 @@ export class AdaptiveResolution {
         next = Math.max(this.min, this.ratio * DOWN);
       }
       this.before = null;
-    } else if (fps >= FAST_FPS) {
+    } else if (fps >= this.fastFps) {
       this.fast++;
       if (this.fast >= FAST_WINDOWS) {
         this.fast = 0;

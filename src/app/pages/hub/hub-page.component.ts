@@ -282,6 +282,7 @@ export class HubPageComponent implements OnDestroy {
     renderer: RendererChoice;
     antialias: boolean;
     sharpness: string;
+    maxFps: string;
   } | null = null;
   /** Where the kart waits, in the pause menu */
   /** Free ride: the place's name, big (its region above), « Île n°1 » off the sites */
@@ -998,6 +999,7 @@ export class HubPageComponent implements OnDestroy {
       renderer: this.settings().renderer,
       antialias: this.settings().antialias,
       sharpness: this.settings().sharpness,
+      maxFps: this.settings().maxFps,
     };
     this.hub.setPaused(true, true);
     this.pauseTab.set(tab);
@@ -1040,7 +1042,11 @@ export class HubPageComponent implements OnDestroy {
     if (driverChanged) {
       void this.hub.setDriver(prepared);
     }
-    if (before && before.sharpness !== this.settings().sharpness) {
+    if (
+      before &&
+      (before.sharpness !== this.settings().sharpness ||
+        before.maxFps !== this.settings().maxFps)
+    ) {
       this.hub.sharpnessChanged();
     }
     // (a challenge's countdown: the kart waits on)

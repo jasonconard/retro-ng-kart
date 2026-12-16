@@ -134,6 +134,8 @@ import { POWERS, POWER_IDS, PowerId } from "../models/power";
 import { Point } from "../models/point";
 import {
   LIGHT_RAIN,
+  fpsCap,
+  frameInterval,
   QUALITY_PIXEL_RATIO,
   RETRO_LINES,
   SettingsService,
@@ -908,6 +910,12 @@ export class GameService {
 
   private readonly frame = (now: number) => {
     if (!this.race) {
+      return;
+    }
+    // (the display's frame rate at most: none on auto)
+    const maxFps = fpsCap(this.settings.value.maxFps, 0);
+    if (maxFps > 0 && now - this.lastFrameTime < frameInterval(maxFps)) {
+      this.animation = requestAnimationFrame(this.frame);
       return;
     }
 

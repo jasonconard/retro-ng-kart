@@ -80,6 +80,15 @@ describe("hub profiles", () => {
     expect(resolution.ratio).toBeCloseTo(1.5);
   });
 
+  it("aims at the frames per second capped", () => {
+    // (30 a second, capped so: kept)
+    const resolution = new AdaptiveResolution(1.5, 0.6, 1.5, 30);
+    for (let k = 0; k < 600; k++) {
+      resolution.frame(33);
+    }
+    expect(resolution.ratio).toBeCloseTo(1.5);
+  });
+
   it("ignores a long pause", () => {
     const resolution = new AdaptiveResolution(1.5, 0.6);
     expect(resolution.frame(5000)).toBeNull();

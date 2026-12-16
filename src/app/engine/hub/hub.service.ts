@@ -65,6 +65,8 @@ import { AudioService } from "../services/audio.service";
 import { normalizeAngle } from "../ai/ai-driver";
 import {
   RETRO_LINES,
+  fpsCap,
+  frameInterval,
   SettingsService,
 } from "../../shared/services/settings.service";
 import {
@@ -1425,12 +1427,15 @@ export class HubService implements HubDebugHost {
    */
   private adaptiveResolution(profile: HubProfile): AdaptiveResolution {
     const start = Math.min(window.devicePixelRatio, profile.pixelRatio);
+    const cap = fpsCap(this.settings.value.maxFps, profile.maxFps);
     return new AdaptiveResolution(
       start,
       Math.min(start, profile.minPixelRatio),
       this.settings.value.sharpness === "screen"
         ? window.devicePixelRatio
-        : start
+        : start,
+      // (aimed at 60 frames a second at most: beyond, the frames are a bonus)
+      cap > 0 ? Math.min(cap, 60) : 60
     );
   }
 
@@ -1592,9 +1597,10 @@ export class HubService implements HubDebugHost {
     if (!this.running || !this.player) {
       return;
     }
-    // (the profile's frame rate at most: the battery of the phones and tablets)
-    const maxFps = this.profile.maxFps;
-    if (maxFps > 0 && now - this.lastFrame < 1000 / maxFps - 2) {
+    // (the display's frame rate at most, auto the profile's: the battery of the
+    // phones and tablets)
+    const maxFps = fpsCap(this.settings.value.maxFps, this.profile.maxFps);
+    if (maxFps > 0 && now - this.lastFrame < frameInterval(maxFps)) {
       this.animation = requestAnimationFrame(this.frame);
       return;
     }

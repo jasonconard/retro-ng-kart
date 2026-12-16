@@ -148,6 +148,20 @@ export const ROWS: Record<SectionId, SettingRow[]> = {
       ],
     },
     {
+      key: "maxFps",
+      kind: "choice",
+      icon: "activity",
+      name: "Images par seconde max",
+      sub: "Auto : 60 sur téléphone et tablette, sans limite ailleurs",
+      options: [
+        { value: "auto", label: "Auto" },
+        { value: "30", label: "30" },
+        { value: "60", label: "60" },
+        { value: "120", label: "120" },
+        { value: "max", label: "Illimité" },
+      ],
+    },
+    {
       key: "hubProfile",
       kind: "choice",
       icon: "mountain",

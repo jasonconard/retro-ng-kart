@@ -46,6 +46,12 @@ export interface Settings {
    * reached while the frames keep up (hub-profile.ts AdaptiveResolution)
    */
   sharpness: "profile" | "screen";
+  /**
+   * Frames drawn per second at most, the island's and the races' (auto: the island's
+   * profile's, 60 on the phones and tablets; none in the races; max: as the screen
+   * refreshes)
+   */
+  maxFps: "auto" | "30" | "60" | "120" | "max";
   /** The 3D in low resolution, scaled up (Nintendo 64 style) */
   retroPixels: boolean;
   showFps: boolean;
@@ -85,6 +91,7 @@ export const DEFAULT_SETTINGS: Settings = {
   renderer: "auto",
   antialias: true,
   sharpness: "screen",
+  maxFps: "auto",
   retroPixels: false,
   showFps: false,
   showMinimap: true,
@@ -102,6 +109,26 @@ export const DEFAULT_SETTINGS: Settings = {
   gamepadRumble: true,
   gamepadSwapAB: false,
 };
+
+/**
+ * The frames per second at most (0: as the screen refreshes) from the display's option,
+ * `auto` its own (the island's profile's, the races' none)
+ */
+export function fpsCap(choice: Settings["maxFps"], auto: number): number {
+  if (choice === "auto") {
+    return auto;
+  }
+  return choice === "max" ? 0 : Number(choice);
+}
+
+/**
+ * The least time between two frames drawn at most `fps` a second (ms): a tenth of it
+ * spared (2 ms at least), the screen's frames coming a little early or late
+ */
+export function frameInterval(fps: number): number {
+  const interval = 1000 / fps;
+  return interval - Math.max(2, interval / 10);
+}
 
 /** A volume (0..10) as a gain: 8 plays the sounds as they were made */
 export const volumeGain = (volume: number) => volume / 8;
