@@ -453,8 +453,7 @@ canvas {
 .legend,
 .chip,
 .zoom,
-.panel,
-.aim-hint {
+.panel {
   z-index: 1;
 }
 
@@ -793,19 +792,6 @@ canvas {
   }
 }
 
-.aim-hint {
-  position: absolute;
-  left: 50%;
-  bottom: 18px;
-  transform: translateX(-50%);
-  padding: 6px 12px;
-  border-radius: 8px;
-  background: rgba(10, 10, 18, 0.6);
-  font-size: 13px;
-  font-weight: 600;
-  pointer-events: none;
-  white-space: nowrap;
-}
 
 .foot {
   display: flex;
@@ -933,10 +919,6 @@ canvas {
     gap: 6px;
   }
 
-  .aim-hint {
-    display: none;
-  }
-
 
   .cursor-at {
     left: max(12px, var(--safe-left));
@@ -1024,21 +1006,15 @@ $rr-panel: rgba(8, 18, 29, 0.9);
   .zoom button,
   .zoom .level,
   .panel,
-  .aim-hint,
   .players {
     border: 1.5px solid rr.$rr-line;
     border-radius: 4px 12px 4px 12px;
     background: $rr-panel;
     font-family: rr.$rr-font;
   }
-  .zoom .level,
-  .aim-hint {
+  .zoom .level {
     border: 0;
     border-radius: 8px;
-  }
-  .aim-hint {
-    border-radius: 16px;
-    color: rr.$rr-text-2;
   }
 
   // (the filters)
@@ -1346,14 +1322,6 @@ $rr-panel: rgba(8, 18, 29, 0.9);
     height: 36px;
   }
 }
-@media (max-width: 760px) and (orientation: portrait) {
-  // (upright: the aiming hint at the top, under the chips)
-  :host(.embedded) .aim-hint {
-    top: 52px;
-    bottom: auto;
-    font-size: 12px;
-  }
-}
 
 // (the pause: the map flush against its box, no gap at the edges)
 :host(.embedded) .frame {
@@ -1417,9 +1385,20 @@ $rr-panel: rgba(8, 18, 29, 0.9);
   .follow {
     @include rr.rr-button-dark;
   }
+  .actions {
+    flex-wrap: nowrap;
+  }
   .actions button {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding-inline: 10px;
     white-space: nowrap;
   }
+}
+
+// (the filters open over the chips: they can be folded away)
+:host .legend {
+  z-index: 5;
 }
 
 // (a phone: the challenge's window compact, all of it on screen)
