@@ -15,6 +15,14 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.44",
+    date: "2026-12-16",
+    notes: [
+      "Les courses sur l'île sont plus fluides : moins de saccades et de flashs.",
+      "Nouvelle option d'affichage : résolution adaptative (Oui, 45 i/s, 30 i/s ou Non).",
+    ],
+  },
+  {
     version: "0.1.43",
     date: "2026-12-16",
     notes: [
