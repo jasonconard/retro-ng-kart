@@ -12,6 +12,7 @@ import {
   LucideClipboardPaste,
   LucideCopy,
   LucideDynamicIcon,
+  LucideHousePlus,
   LucideIcon,
   LucideInfo,
   LucideLink,
@@ -23,13 +24,16 @@ import {
   LucidePower,
   LucideRadioTower,
   LucideRefreshCw,
+  LucideScanLine,
   LucideShare2,
+  LucideShieldCheck,
   LucideSmartphone,
   LucideSun,
   LucideUnlink,
   LucideUserPlus,
   LucideUsers,
   LucideUsersRound,
+  LucideWifi,
   LucideX,
 } from "@lucide/angular";
 
@@ -59,6 +63,10 @@ const ICONS: Record<string, LucideIcon> = {
   users: LucideUsers,
   "users-round": LucideUsersRound,
   x: LucideX,
+  "house-plus": LucideHousePlus,
+  scan: LucideScanLine,
+  shield: LucideShieldCheck,
+  wifi: LucideWifi,
 };
 
 /** An icon of the online screens: `<app-multi-icon name="copy" />`, sized by the font */

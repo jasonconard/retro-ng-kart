@@ -1284,25 +1284,51 @@ button {
     background: rgba(19, 42, 64, 0.82);
   }
 
-  // The choice in the Roam Riders look. No back arrow (« Reprendre » and the
-  // pause's tabs do it), no 1 / 2 on the cards; gold for the host's, cyan to focus
-  .choice .close,
-  .card-index {
-    display: none;
+  // The choice (design « En ligne (accueil) »): the title and the pseudo, a banner,
+  // « Créer » in gold (its button), « Rejoindre » in cyan (the code typed in it),
+  // the three promises under them. No back arrow: « Reprendre » and the tabs do it.
+  .choice {
+    gap: 14px;
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 8px 0;
+    font-family: rr.$rr-font;
+    text-align: left;
   }
-  .title {
-    @include rr.rr-display(34px);
+  .choice-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 10px 24px;
+    width: 100%;
+  }
+  .choice-titles {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+
+    .eyebrow {
+      @include rr.rr-eyebrow;
+    }
+    .title {
+      @include rr.rr-display(32px);
+      @include rr.rr-gold-text;
+    }
+  }
+  .choice .name-field {
+    width: min(300px, 100%);
+    gap: 6px;
   }
   .label {
-    @include rr.rr-eyebrow;
+    @include rr.rr-eyebrow(rr.$rr-text-3);
   }
-  .lead,
-  .card-text,
   .name-field .hint {
-    color: rr.$rr-text-2;
+    color: rr.$rr-gold;
   }
   .name-box {
-    border: 1.5px solid rr.$rr-line;
+    height: 44px;
+    border: 1.5px solid rr.$rr-line-2;
     border-radius: 4px 12px 4px 12px;
     background: rgba(8, 18, 29, 0.8);
 
@@ -1311,47 +1337,239 @@ button {
     }
     input {
       font-family: rr.$rr-font;
+      font-size: 16px;
+    }
+    .count {
+      color: rr.$rr-text-3;
     }
   }
   .name-field.wanted .name-box {
     border-color: rr.$rr-gold;
   }
+  .banner {
+    width: 100%;
+    height: clamp(120px, 24vh, 300px);
+    overflow: hidden;
+    border: 1.5px solid rr.$rr-line-2;
+    border-radius: 4px 18px 4px 18px;
+
+    img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+  }
+  .cards {
+    gap: 14px;
+    padding: 0;
+  }
   .card {
-    border: 1.5px solid rr.$rr-line;
+    gap: 8px;
+    min-height: 0;
+    padding: 18px;
+    border: 1.5px solid rr.$rr-line-2;
     border-radius: 4px 18px 4px 18px;
     background: rr.$rr-panel-grad;
-    font-family: rr.$rr-font;
+    cursor: default;
 
     b {
       @include rr.rr-display(24px);
-      color: rr.$rr-text;
+    }
+    &.create {
+      border-color: rr.$rr-gold;
+      background: linear-gradient(
+        180deg,
+        rgba(74, 52, 8, 0.95) 0%,
+        rgba(36, 24, 6, 0.95) 100%
+      );
+
+      b {
+        color: rr.$rr-gold;
+      }
+    }
+    &.join {
+      border-color: rr.$rr-cyan-dim;
     }
     &:hover,
     &:focus {
-      border-color: rr.$rr-cyan;
+      background: rr.$rr-panel-grad;
+    }
+    &.create:hover {
       background: linear-gradient(
         180deg,
-        rgba(21, 90, 122, 0.95) 0%,
-        rgba(13, 29, 46, 0.95) 100%
+        rgba(74, 52, 8, 0.95) 0%,
+        rgba(36, 24, 6, 0.95) 100%
       );
     }
-    &:focus-visible {
-      outline: 3px solid rr.$rr-gold;
-      outline-offset: 2px;
-    }
     .card-icon {
+      width: 40px;
+      height: 40px;
       border-radius: 4px 12px 4px 12px;
-      background: rr.$rr-gold-grad;
-      color: rr.$rr-ink;
+      background: rgba(255, 200, 61, 0.15);
+      color: rr.$rr-gold;
+      font-size: 20px;
 
       &.dark {
-        border: 1.5px solid rr.$rr-line-2;
-        background: #0b1826;
+        background: rgba(53, 214, 255, 0.15);
         color: rr.$rr-cyan;
       }
     }
-    .card-note app-multi-icon {
-      color: rr.$rr-gold;
+    .card-text {
+      color: rr.$rr-text-2;
+      font-size: 13px;
+    }
+    .code-boxes {
+      align-items: center;
+      gap: 8px;
+
+      .box {
+        width: 40px;
+        height: 46px;
+        border: 1.5px solid rr.$rr-cyan-dim;
+        border-radius: 4px 10px 4px 10px;
+        background: #0b1826;
+        color: rr.$rr-cyan;
+        font-family: rr.$rr-font;
+        font-size: 22px;
+        font-style: italic;
+        font-weight: 900;
+      }
+      .box.cursor {
+        border-color: rr.$rr-gold;
+        box-shadow: 0 0 0 3px rgba(255, 200, 61, 0.2);
+      }
+      &.ok .box {
+        border-color: rr.$rr-green;
+      }
+      &.bad .box {
+        border-color: rr.$rr-red;
+      }
+      .dash {
+        color: rr.$rr-text-3;
+        font-style: normal;
+      }
+    }
+    .steps {
+      gap: 6px;
+
+      li {
+        font-size: 13px;
+      }
+    }
+    .qr-help {
+      color: rr.$rr-text-2;
+    }
+  }
+  .card .cta {
+    width: 100%;
+    margin-top: 4px;
+  }
+  .join-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: auto;
+
+    .cta {
+      flex: 1;
+      margin: 0;
+    }
+    .cta.icon {
+      flex: none;
+      width: 48px;
+      padding: 0;
+    }
+  }
+  .perks {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px 24px;
+    margin: 0;
+    padding: 0;
+    color: rr.$rr-text-3;
+    font-size: 12px;
+    list-style: none;
+
+    li {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+  }
+
+  // (a phone on its side: the two cards, the title, the pseudo beside it; no banner)
+  @media #{$landscape} {
+    .choice {
+      gap: 8px;
+      padding: 0;
+    }
+    .choice-head {
+      align-items: center;
+    }
+    .choice-titles .title {
+      font-size: 22px;
+    }
+    .choice .name-field {
+      flex-direction: row;
+      align-items: center;
+      width: min(280px, 100%);
+
+      .label {
+        white-space: nowrap;
+      }
+    }
+    .name-box {
+      flex: 1;
+      min-width: 0;
+      height: 38px;
+    }
+    .banner,
+    .perks,
+    .choice-titles .eyebrow {
+      display: none;
+    }
+    .card {
+      gap: 6px;
+      padding: 12px 14px;
+
+      b {
+        font-size: 18px;
+      }
+      .card-icon {
+        width: 32px;
+        height: 32px;
+        font-size: 16px;
+      }
+      .card-text {
+        font-size: 12px;
+      }
+      .code-boxes .box {
+        width: 32px;
+        height: 38px;
+        font-size: 18px;
+      }
+      .qr-help {
+        font-size: 11px;
+        line-height: 1.35;
+      }
+    }
+    .card .cta {
+      min-height: 40px;
+    }
+  }
+
+  // (a phone upright: one column, no banner)
+  @media #{$portrait} {
+    .banner,
+    .perks {
+      display: none;
+    }
+    .choice .name-field {
+      width: 100%;
+    }
+    .card .code-boxes .box {
+      width: 38px;
     }
   }
 
@@ -1438,9 +1656,14 @@ button {
     height: auto;
     font-size: 13px;
 
-    &.ghost {
+    &.ghost,
+    &.dark {
       @include rr.rr-button-dark;
       font-size: 13px;
+    }
+    &:disabled {
+      opacity: 0.5;
+      cursor: default;
     }
     &.danger-ghost {
       @include rr.rr-button-dark;

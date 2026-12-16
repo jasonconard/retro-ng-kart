@@ -188,7 +188,8 @@ export class HubMultiComponent implements OnDestroy {
         if (!code || this.multi.active()) {
           return;
         }
-        this.view.set("join");
+        // (typed in the choice's « Rejoindre » card, joined from there)
+        this.view.set("choice");
         this.typed.set(code);
         if (this.multi.name()) {
           void this.connect();
@@ -196,6 +197,12 @@ export class HubMultiComponent implements OnDestroy {
           this.nameWanted.set(true);
         }
       });
+    });
+    // Joined (the choice's card, a link): the guest's screen
+    effect(() => {
+      if (this.multi.role() === "guest") {
+        untracked(() => this.view.set("join"));
+      }
     });
     // Each screen: the focus on its first choice
     effect(() => {
