@@ -299,45 +299,75 @@ kbd {
 }
 
 // ---- Phones, landscape: the rail, « Reprendre » at its head ----
+// (design/roam-riders.pen, « Carnet · paysage »: a rail 76 px wide against the left
+// edge, the whole height, a line on its right; « Reprendre » a gold block 70 px high;
+// the tabs 50 px high, the one shown tinted gold with a gold bar on its left)
 
 @media (max-height: 520px) and (orientation: landscape) {
   :host {
     grid-template-columns: auto minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
     grid-template-areas: "tabs content";
-    gap: 8px 10px;
-    padding: max(8px, var(--safe-top)) max(12px, var(--safe-right))
-      max(8px, var(--safe-bottom)) max(12px, var(--safe-left));
+    gap: 0 12px;
+    padding: 0 max(12px, var(--safe-right)) 0 0;
   }
-  // (« Reprendre » in the rail: the whole height for the tab)
   .bar,
   .keys {
     display: none;
   }
-  .tab.rail-resume {
-    display: flex;
-    margin-bottom: 2px;
-    padding: 8px 2px;
-    background: $rr-gold-grad;
-    color: $rr-ink;
-
-    app-icon {
-      width: 24px;
-      height: 24px;
-    }
+  .content {
+    margin: max(12px, var(--safe-top)) 0 max(12px, var(--safe-bottom));
   }
   .tabs {
     flex-direction: column;
-    gap: 4px;
-    width: 76px;
+    gap: 0;
+    width: calc(76px + var(--safe-left));
+    padding: 0 0 0 var(--safe-left);
     overflow-y: auto;
+    border: 0;
+    border-right: 1px solid $rr-line;
+    border-radius: 0;
+    background: rgba(8, 18, 29, 0.9);
+    scrollbar-width: none;
   }
   .tab {
-    flex: none;
+    flex: 0 1 50px;
+    flex-direction: column;
     gap: 3px;
-    min-height: 0;
-    padding: 5px 2px;
+    min-height: 42px;
+    padding: 0 2px;
+    border-left: 3px solid transparent;
+    border-radius: 0;
     font-size: 10px;
+
+    app-icon {
+      width: 20px;
+      height: 20px;
+    }
+    &.on {
+      border-left-color: $rr-gold;
+      background: rgba(255, 200, 61, 0.12);
+      color: $rr-gold;
+    }
+  }
+  .tab.rail-resume {
+    display: flex;
+    flex: 0 1 70px;
+    min-height: 56px;
+    margin-bottom: 8px;
+    border-left: 0;
+    background: $rr-gold-grad;
+    color: $rr-ink;
+    font-size: 11px;
+    font-weight: 900;
+
+    app-icon {
+      width: 22px;
+      height: 22px;
+    }
+  }
+  .badge {
+    top: 3px;
   }
   .content.tab-map {
     padding: 6px;

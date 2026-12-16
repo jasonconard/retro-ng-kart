@@ -371,7 +371,7 @@ $wide: "(min-width: 1000px) and (min-height: 521px)";
 
 .card-sub {
   overflow: hidden;
-  color: $rr-text-2;
+  color: $rr-text-3;
   font-size: 11px;
   font-weight: 600;
   white-space: nowrap;
@@ -435,6 +435,45 @@ $wide: "(min-width: 1000px) and (min-height: 521px)";
   color: $rr-green;
   font-size: 12px;
   font-weight: 800;
+}
+
+// (a phone on its side: the mockup's sizes, « Carnet · paysage »)
+@media #{ui.$phone} {
+  .titles h2 {
+    font-size: 20px;
+  }
+  .tabs {
+    padding: 4px;
+
+    button {
+      min-height: 0;
+      padding: 5px 9px;
+      font-size: 9.5px;
+
+      small {
+        font-size: 9px;
+      }
+    }
+  }
+  .chip {
+    min-height: 0;
+    padding: 5px 9px;
+    font-size: 10px;
+    font-weight: 700;
+
+    small {
+      font-size: 9px;
+    }
+  }
+  .card-body {
+    padding: 6px 8px;
+  }
+  .card-name {
+    font-size: 12px;
+  }
+  .card-sub {
+    font-size: 9px;
+  }
 }
 
 // ---- The keys ----
