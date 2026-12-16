@@ -2,7 +2,7 @@ import {
   BufferGeometry,
   Color,
   DoubleSide,
-  Float32BufferAttribute,
+  BufferAttribute,
   LinearSRGBColorSpace,
   Mesh,
   Material,
@@ -15,6 +15,7 @@ import {
   setHubGroundBiomes,
   withHubGround,
 } from "./hub-ground";
+import { FloatList } from "./float-list";
 import { GLOW, litByHub } from "./hub-light";
 import { RoadJunctions } from "./hub-junctions";
 import { TUNNEL_MOUTH_REACH } from "./hub-tunnels";
@@ -197,13 +198,19 @@ export class Chunks {
   );
   private readonly colors: Rgb[];
   /** Each vertex's biome (the weather's ground), filled with the positions */
-  private vertexBiomes: number[] = [];
+  /** The chunk being built: its positions and colors (kept: float-list.ts) */
+  private readonly positions = new FloatList(65_536);
+  private readonly vertexColors = new FloatList(65_536);
+  /** Its ribbons' (built while the chunk's are in use) */
+  private readonly ribbonPositions = new FloatList();
+  private readonly ribbonColors = new FloatList();
+  private readonly vertexBiomes = new FloatList();
   /** Each vertex: painted (road, bridge, ice: 1) or natural ground (0) */
-  private vertexPlain: number[] = [];
+  private readonly vertexPlain = new FloatList();
   /** Each vertex: a low bank by a river or lake (1: no rock) or not (0) */
-  private vertexBank: number[] = [];
+  private readonly vertexBank = new FloatList();
   /** Each vertex: its facet's second biome and its share around (hub-ground.ts hubMix) */
-  private vertexMix: number[] = [];
+  private readonly vertexMix = new FloatList();
   /**
    * The chunk being built: per point, how many of the points around it (MIX_REACH) are
    * of each natural biome (biomes.length per point)
@@ -234,9 +241,9 @@ export class Chunks {
   /** The rivers' and lakes' facets (HubWater's material: set before building) */
   waterMaterial: Material | null = null;
   /** The chunk being built: its water facets */
-  private waterPositions: number[] = [];
+  private readonly waterPositions = new FloatList();
   /** Their distance to the shore (px) and its weight (1; 0: the shore map's) */
-  private waterShore: number[] = [];
+  private readonly waterShore = new FloatList();
   /** The chunk being built paints its road cells (no ribbon) */
   private paintRoads = true;
   private readonly color = new Color();
@@ -558,14 +565,17 @@ export class Chunks {
     const shore = this.shoreDistances(as, es, side, reach, len);
     this.countBiomes(es, side, reach, step);
     this.lavaGrid = lavaEdge(es, side, reach, ATTR_LAVA);
-    const positions: number[] = [];
-    const colors: number[] = [];
-    this.vertexBiomes = [];
-    this.vertexPlain = [];
-    this.vertexBank = [];
-    this.vertexMix = [];
-    this.waterPositions = [];
-    this.waterShore = [];
+    // (the lists kept from one chunk to the next: float-list.ts)
+    const positions = this.positions;
+    const colors = this.vertexColors;
+    positions.clear();
+    colors.clear();
+    this.vertexBiomes.clear();
+    this.vertexPlain.clear();
+    this.vertexBank.clear();
+    this.vertexMix.clear();
+    this.waterPositions.clear();
+    this.waterShore.clear();
     this.paintRoads = step > RIBBON_MAX_STEP;
     const tri = (
       a0: number,
@@ -621,23 +631,23 @@ export class Chunks {
     this.skirts(positions, colors, hs, as, side, spanX, spanY, len, shore);
 
     const geometry = new BufferGeometry();
-    geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
-    geometry.setAttribute("color", new Float32BufferAttribute(colors, 3));
+    geometry.setAttribute("position", new BufferAttribute(positions.copy(), 3));
+    geometry.setAttribute("color", new BufferAttribute(colors.copy(), 3));
     geometry.setAttribute(
       "hubBiome",
-      new Float32BufferAttribute(flatFacets(this.vertexBiomes), 1)
+      new BufferAttribute(this.vertexBiomes.flatFacets().copy(), 1)
     );
     geometry.setAttribute(
       "hubPlain",
-      new Float32BufferAttribute(flatFacets(this.vertexPlain), 1)
+      new BufferAttribute(this.vertexPlain.flatFacets().copy(), 1)
     );
     geometry.setAttribute(
       "hubBank",
-      new Float32BufferAttribute(this.vertexBank, 1)
+      new BufferAttribute(this.vertexBank.copy(), 1)
     );
     geometry.setAttribute(
       "hubMix",
-      new Float32BufferAttribute(this.vertexMix, 1)
+      new BufferAttribute(this.vertexMix.copy(), 1)
     );
     geometry.computeBoundingSphere();
     const mesh = new Mesh(geometry, this.material);
@@ -649,16 +659,14 @@ export class Chunks {
       const water = new BufferGeometry();
       water.setAttribute(
         "position",
-        new Float32BufferAttribute(this.waterPositions, 3)
+        new BufferAttribute(this.waterPositions.copy(), 3)
       );
       water.setAttribute(
         "hubShore",
-        new Float32BufferAttribute(this.waterShore, 2)
+        new BufferAttribute(this.waterShore.copy(), 2)
       );
       water.computeBoundingSphere();
       mesh.add(new Mesh(water, this.waterMaterial));
-      this.waterPositions = [];
-      this.waterShore = [];
     }
     if (!this.paintRoads) {
       yield;
@@ -780,9 +788,12 @@ export class Chunks {
     size: number
   ): Generator<void, Mesh | null, void> {
     const island = this.island;
-    const positions: number[] = [];
-    const colors: number[] = [];
-    this.vertexBiomes = [];
+    // (their own lists: the chunk's are built when its ribbons are)
+    const positions = this.ribbonPositions;
+    const colors = this.ribbonColors;
+    positions.clear();
+    colors.clear();
+    this.vertexBiomes.clear();
     const margin =
       Math.max(ROAD_HALF, ...this.roadSamples.map((road) => road.half)) +
       ROAD_SAMPLE;
@@ -931,11 +942,11 @@ export class Chunks {
       return null;
     }
     const geometry = new BufferGeometry();
-    geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
-    geometry.setAttribute("color", new Float32BufferAttribute(colors, 3));
+    geometry.setAttribute("position", new BufferAttribute(positions.copy(), 3));
+    geometry.setAttribute("color", new BufferAttribute(colors.copy(), 3));
     geometry.setAttribute(
       "hubBiome",
-      new Float32BufferAttribute(flatFacets(this.vertexBiomes), 1)
+      new BufferAttribute(this.vertexBiomes.flatFacets().copy(), 1)
     );
     geometry.computeBoundingSphere();
     return new Mesh(geometry, this.ribbonMaterial);
@@ -946,8 +957,8 @@ export class Chunks {
    * colour of each corner
    */
   private quad(
-    positions: number[],
-    colors: number[],
+    positions: FloatList,
+    colors: FloatList,
     from: number[],
     to: number[],
     a: number,
@@ -957,15 +968,19 @@ export class Chunks {
     c10: Rgb,
     c11: Rgb
   ) {
-    const p00 = [from[a], from[a + 1], from[a + 2]];
-    const p01 = [from[b], from[b + 1], from[b + 2]];
-    const p10 = [to[a], to[a + 1], to[a + 2]];
-    const p11 = [to[b], to[b + 1], to[b + 2]];
     // (the colors as they are: the hub's light shades them)
-    positions.push(...p00, ...p10, ...p11, ...p00, ...p11, ...p01);
-    for (const rgb of [c00, c10, c11, c00, c11, c01]) {
-      colors.push(rgb[0], rgb[1], rgb[2]);
-    }
+    positions.pushXyz(from, a);
+    positions.pushXyz(to, a);
+    positions.pushXyz(to, b);
+    positions.pushXyz(from, a);
+    positions.pushXyz(to, b);
+    positions.pushXyz(from, b);
+    colors.pushXyz(c00);
+    colors.pushXyz(c10);
+    colors.pushXyz(c11);
+    colors.pushXyz(c00);
+    colors.pushXyz(c11);
+    colors.pushXyz(c01);
   }
 
   /**
@@ -982,8 +997,8 @@ export class Chunks {
     y0: number,
     size: number,
     height: (x: number, y: number, fallback: number) => number,
-    positions: number[],
-    colors: number[]
+    positions: FloatList,
+    colors: FloatList
   ) {
     const island = this.island;
     const rgb = this.road;
@@ -1024,7 +1039,9 @@ export class Chunks {
         continue;
       }
       const triangle = (a: number, b: number, c: number) => {
-        positions.push(...xyz[a], ...xyz[b], ...xyz[c]);
+        positions.pushXyz(xyz[a]);
+        positions.pushXyz(xyz[b]);
+        positions.pushXyz(xyz[c]);
         for (let v = 0; v < 3; v++) {
           colors.push(rgb[0], rgb[1], rgb[2]);
           this.vertexBiomes.push(biome);
@@ -1253,8 +1270,8 @@ export class Chunks {
 
   /** A facet all water or all land: its color by what its points are */
   private pushTri(
-    positions: number[],
-    colors: number[],
+    positions: FloatList,
+    colors: FloatList,
     p: Xyz[],
     attrs: number[],
     i: number,
@@ -1282,7 +1299,9 @@ export class Chunks {
     } else if (count(ATTR_WATER) >= 2) {
       const frozen = !this.liquid(attrs[0]);
       if (!frozen && this.waterMaterial) {
-        this.waterPositions.push(...p[0], ...p[1], ...p[2]);
+        this.waterPositions.pushXyz(p[0]);
+        this.waterPositions.pushXyz(p[1]);
+        this.waterPositions.pushXyz(p[2]);
         for (const q of k) {
           this.waterShore.push(shore[q * 2], shore[q * 2 + 1]);
         }
@@ -1329,8 +1348,8 @@ export class Chunks {
   }
 
   private pushShore(
-    positions: number[],
-    colors: number[],
+    positions: FloatList,
+    colors: FloatList,
     p: Xyz[],
     attrs: number[],
     wet: boolean[],
@@ -1435,8 +1454,8 @@ export class Chunks {
    * banks in teeth)
    */
   private pushLavaEdge(
-    positions: number[],
-    colors: number[],
+    positions: FloatList,
+    colors: FloatList,
     p: Xyz[],
     attrs: number[],
     hot: boolean[],
@@ -1503,8 +1522,8 @@ export class Chunks {
 
   /** A ground facet, lit by the sun */
   private pushFacet(
-    positions: number[],
-    colors: number[],
+    positions: FloatList,
+    colors: FloatList,
     p0: Xyz,
     p1: Xyz,
     p2: Xyz,
@@ -1534,7 +1553,9 @@ export class Chunks {
     const r = Math.min(1, rgb[0] * shade) + glow;
     const g = Math.min(1, rgb[1] * shade);
     const b = Math.min(1, rgb[2] * shade);
-    positions.push(...p0, ...p1, ...p2);
+    positions.pushXyz(p0);
+    positions.pushXyz(p1);
+    positions.pushXyz(p2);
     colors.push(r, g, b, r, g, b, r, g, b);
   }
 
@@ -1543,8 +1564,8 @@ export class Chunks {
    * under a river's or lake's edge, cut at the waterline on a shore)
    */
   private skirts(
-    positions: number[],
-    colors: number[],
+    positions: FloatList,
+    colors: FloatList,
     hs: Float32Array,
     as: Uint16Array,
     side: number,
@@ -1610,8 +1631,8 @@ export class Chunks {
 
   /** A wall under a segment (its top points), as what it hangs from: water, ice, ground */
   private skirt(
-    positions: number[],
-    colors: number[],
+    positions: FloatList,
+    colors: FloatList,
     t0: Xyz,
     t1: Xyz,
     attr: number,
@@ -1640,14 +1661,14 @@ export class Chunks {
       if (biome === 0 || !this.waterMaterial) {
         return;
       }
-      this.waterPositions.push(...quad);
+      this.waterPositions.pushAll(quad);
       for (const s of [shore0, shore1, shore1, shore0, shore1, shore0]) {
         this.waterShore.push(s[0], s[1]);
       }
       return;
     }
     const rgb = water ? this.ice : this.colors[biome];
-    positions.push(...quad);
+    positions.pushAll(quad);
     for (let v = 0; v < 6; v++) {
       this.vertexBiomes.push(biome);
       this.vertexPlain.push(water ? 1 : 0);

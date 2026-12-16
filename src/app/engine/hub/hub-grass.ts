@@ -12,6 +12,7 @@ import {
   Vector3,
   Vector4,
 } from "three";
+import { FloatList } from "./float-list";
 import {
   ATTR_BIOME,
   ATTR_BRIDGE,
@@ -390,6 +391,8 @@ export class HubGrass {
   private readonly roads = new Map<number, number[]>();
   /** The biomes' weights around a clump (joinAt), per biome slot */
   private readonly joinWeights: Float32Array;
+  /** The tile being built: its clumps (kept from one tile to the next: float-list.ts) */
+  private readonly clumpList = new FloatList(8192);
 
   private options: Required<HubGrassOptions>;
   /** Built tiles (rank-sorted clumps), most recently used last */
@@ -682,7 +685,9 @@ export class HubGrass {
       Math.floor((y0 + GRASS_TILE / 2) / ROAD_BUCKET) * 4096 +
         Math.floor((x0 + GRASS_TILE / 2) / ROAD_BUCKET)
     );
-    const out: number[] = [];
+    // (the list kept from one tile to the next: float-list.ts)
+    const out = this.clumpList;
+    out.clear();
     const blocked =
       ATTR_WATER | ATTR_LAVA | ATTR_ROAD | ATTR_BRIDGE | ATTR_PORTAL;
     for (let gy = 0; gy < side; gy++) {
@@ -794,29 +799,21 @@ export class HubGrass {
           (0.7 + 0.6 * size) *
           (0.8 + 0.3 * open) *
           (mown ? VERGE_TRIM : 1);
-        out.push(
-          x,
-          -y,
-          h - SINK,
-          angle,
-          height,
-          rank,
-          tint,
-          biome,
-          -dx * inv,
-          dy * inv
-        );
+        // (GRASS_STRIDE numbers, in two pushes of 5)
+        out.push(x, -y, h - SINK, angle, height);
+        out.push(rank, tint, biome, -dx * inv, dy * inv);
       }
     }
     // Sorted by rank: the share drawn far away is the start of the list
     const count = out.length / GRASS_STRIDE;
+    const values = out.array;
     const order = Array.from({ length: count }, (_, i) => i).sort(
-      (a, b) => out[a * GRASS_STRIDE + 5] - out[b * GRASS_STRIDE + 5]
+      (a, b) => values[a * GRASS_STRIDE + 5] - values[b * GRASS_STRIDE + 5]
     );
     const clumps = new Float32Array(out.length);
     order.forEach((from, to) => {
       for (let k = 0; k < GRASS_STRIDE; k++) {
-        clumps[to * GRASS_STRIDE + k] = out[from * GRASS_STRIDE + k];
+        clumps[to * GRASS_STRIDE + k] = values[from * GRASS_STRIDE + k];
       }
     });
     return clumps;
@@ -835,7 +832,10 @@ export class HubGrass {
     const weights = this.joinWeights;
     weights.fill(0);
     let mixed = false;
-    for (const [s, [sx, sy, w]] of JOIN_SAMPLES.entries()) {
+    for (const [s, sample] of JOIN_SAMPLES.entries()) {
+      const sx = sample[0];
+      const sy = sample[1];
+      const w = sample[2];
       const t = island.attrAt(qx + sx * JOIN_REACH, qy + sy * JOIN_REACH);
       const b = t & ATTR_BIOME;
       if ((t & blocked) === 0 && b < weights.length) {
