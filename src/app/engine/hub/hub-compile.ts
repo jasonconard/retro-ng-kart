@@ -1,4 +1,4 @@
-import type { Camera, Object3D, RenderTarget, Scene } from "three";
+import type { Camera, Material, Object3D, RenderTarget, Scene } from "three";
 import type { HubRenderer } from "./hub-node-materials";
 
 /*
@@ -16,8 +16,9 @@ export const WARM_LAYER = 31;
 export interface CompileOptions {
   /**
    * Its objects out of the camera's view too, and the hidden ones (the grass until
-   * its first fill, the decks and far models shown by distance): their lights never
-   * (a light more changes every material's environment: all built again)
+   * its first fill, the decks and far models shown by distance, the materials waiting
+   * for their texture): their lights never (a light more changes every material's
+   * environment: all built again)
    */
   everywhere?: boolean;
   /** The image drawn to (null: the screen) */
@@ -41,6 +42,7 @@ export function compileEverywhere(
 ): Promise<unknown> {
   const culled: Object3D[] = [];
   const hidden: Object3D[] = [];
+  const unseen: Material[] = [];
   if (options.everywhere) {
     object.traverse((child) => {
       if (child.frustumCulled) {
@@ -50,6 +52,13 @@ export function compileEverywhere(
       if (!child.visible && !hasLight(child)) {
         child.visible = true;
         hidden.push(child);
+      }
+      const material = (child as { material?: Material | Material[] }).material;
+      for (const one of [material ?? []].flat()) {
+        if (!one.visible) {
+          one.visible = true;
+          unseen.push(one);
+        }
       }
     });
   }
@@ -79,6 +88,9 @@ export function compileEverywhere(
     }
     for (const child of hidden) {
       child.visible = false;
+    }
+    for (const material of unseen) {
+      material.visible = false;
     }
   }
 }

@@ -192,13 +192,15 @@ export class AntiGravityView {
       polygonOffsetUnits: -1,
     });
     this.foldMaterials.push(material);
-    const texture = new TextureLoader().load(url, (loaded) => {
-      loaded.magFilter = NearestFilter;
-      loaded.minFilter = NearestFilter;
-      material.map = loaded;
+    const texture = new TextureLoader().load(url, () => {
       material.visible = true;
-      material.needsUpdate = true;
     });
+    texture.magFilter = NearestFilter;
+    texture.minFilter = NearestFilter;
+    // (its texture set at once, hidden until loaded: the material's shaders the same
+    // before and after, compiled in advance; set on its load they would be made again,
+    // at once, as it shows)
+    material.map = texture;
     this.foldTextures.push(texture);
     return material;
   }

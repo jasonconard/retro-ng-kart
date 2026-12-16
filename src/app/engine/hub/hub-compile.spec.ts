@@ -2,6 +2,7 @@ import {
   AmbientLight,
   Group,
   Mesh,
+  MeshBasicMaterial,
   PerspectiveCamera,
   RenderTarget,
   Scene,
@@ -27,7 +28,9 @@ function fakeRenderer(scene: Scene) {
       const shown: string[] = [];
       const culled: string[] = [];
       scene.traverse((child) => {
-        if (child.visible) {
+        const material = (child as Mesh).material as
+          MeshBasicMaterial | undefined;
+        if (child.visible && (material?.visible ?? true)) {
           shown.push(child.name);
         }
         if (child.frustumCulled) {
@@ -66,23 +69,30 @@ describe("compileEverywhere: the island's warm-up", () => {
     lamps.name = "lamps";
     lamps.visible = false;
     lamps.add(new AmbientLight());
-    scene.add(far, hidden, lamps);
-    return { scene, far, hidden, lamps };
+    const waiting = new Mesh(
+      undefined,
+      new MeshBasicMaterial({ visible: false })
+    );
+    waiting.name = "waiting";
+    scene.add(far, hidden, lamps, waiting);
+    return { scene, far, hidden, lamps, waiting };
   }
 
   it("compiles every object, seen or not, never the hidden lights, all set back", async () => {
-    const { scene, far, hidden, lamps } = island();
+    const { scene, far, hidden, lamps, waiting } = island();
     const camera = new PerspectiveCamera();
     const { renderer, seen, finish } = fakeRenderer(scene);
     const done = compileEverywhere(renderer, scene, camera, null, {
       everywhere: true,
     });
     expect(seen[0].shown).toContain("hidden");
+    expect(seen[0].shown).toContain("waiting");
     expect(seen[0].shown).not.toContain("lamps");
     expect(seen[0].culled).toEqual([]);
     // (at once, before three's first wait: everything as it was)
     expect(hidden.visible).toBe(false);
     expect(lamps.visible).toBe(false);
+    expect((waiting.material as MeshBasicMaterial).visible).toBe(false);
     expect(far.frustumCulled).toBe(true);
     expect(camera.layers.isEnabled(WARM_LAYER)).toBe(false);
     finish();
