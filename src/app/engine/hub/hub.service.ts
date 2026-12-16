@@ -1455,7 +1455,8 @@ export class HubService implements HubDebugHost {
 
   /**
    * The resolution following the frame rate: from the profile's, up to the screen's own
-   * when the display's option lets it (sharpness), down to the profile's floor
+   * when the display's option lets it (maxSharpness: a new key, the v0.1.41 default
+   * « screen » left behind), down to the profile's floor
    */
   private adaptiveResolution(profile: HubProfile): AdaptiveResolution {
     const start = Math.min(window.devicePixelRatio, profile.pixelRatio);
@@ -1463,7 +1464,7 @@ export class HubService implements HubDebugHost {
     return new AdaptiveResolution(
       start,
       Math.min(start, profile.minPixelRatio),
-      this.settings.value.sharpness === "screen"
+      this.settings.value.maxSharpness === "screen"
         ? window.devicePixelRatio
         : start,
       // (aimed at 60 frames a second at most: beyond, the frames are a bonus)
@@ -1472,7 +1473,7 @@ export class HubService implements HubDebugHost {
   }
 
   /** The display's sharpness changed: the resolution starts again from the profile's */
-  sharpnessChanged() {
+  maxSharpnessChanged() {
     if (this.profile) {
       this.resolution = this.adaptiveResolution(this.profile);
       this.resize();
@@ -1651,6 +1652,7 @@ export class HubService implements HubDebugHost {
     if (!this.settings.value.retroPixels) {
       const ratio = this.resolution.frame(raw);
       if (ratio !== null) {
+        this.compileWatch.note(`résolution ×${ratio.toFixed(2)}`);
         this.resize();
       }
     }

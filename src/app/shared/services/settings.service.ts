@@ -45,7 +45,7 @@ export interface Settings {
    * The island's resolution at most: its profile's (as it starts), or the screen's own,
    * reached while the frames keep up (hub-profile.ts AdaptiveResolution)
    */
-  sharpness: "profile" | "screen";
+  maxSharpness: "profile" | "screen";
   /**
    * Frames drawn per second at most, the island's and the races' (auto: the island's
    * profile's, 60 on the phones and tablets; none in the races; max: as the screen
@@ -90,7 +90,7 @@ export const DEFAULT_SETTINGS: Settings = {
   quality: "normal",
   renderer: "auto",
   antialias: true,
-  sharpness: "screen",
+  maxSharpness: "profile",
   maxFps: "auto",
   retroPixels: false,
   showFps: false,

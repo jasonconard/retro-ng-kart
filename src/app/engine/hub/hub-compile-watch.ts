@@ -47,7 +47,12 @@ export interface SlowFrame {
    * regions read, a wait on the GPU)
    */
   outside: number;
+  /** What happened just before it (note: a resolution changed...) */
+  notes?: string[];
 }
+
+/** A note is told with the slow frames of this long after it (ms) */
+const NOTE_REACH = 1500;
 
 export interface CompileStats {
   /** Pipelines made at once while playing (each a hitch's share) */
@@ -105,6 +110,7 @@ export class HubCompileWatch {
   private lapAt = 0;
   private readonly stages = new Map<string, number>();
   private last: [string, number][] = [];
+  private notes: [number, string][] = [];
   private stats: CompileStats = HubCompileWatch.empty();
 
   private static empty(): CompileStats {
@@ -188,11 +194,30 @@ export class HubCompileWatch {
           .sort((a, b) => b[1] - a[1])
           .map(([name, ms]) => [name, Math.round(ms)]),
         outside: Math.max(0, Math.round(raw - work)),
+        notes: this.recentNotes(),
       });
       if (this.stats.slow.length > SLOW_KEPT) {
         this.stats.slow.shift();
       }
     }
+  }
+
+  /**
+   * Something that may make the next frames slow (the resolution changed: the GPU's
+   * images made again), told with them
+   */
+  note(text: string) {
+    if (this.playing) {
+      this.notes.push([performance.now(), text]);
+    }
+  }
+
+  private recentNotes(): string[] | undefined {
+    const now = performance.now();
+    this.notes = this.notes.filter(([at]) => now - at < NOTE_REACH);
+    return this.notes.length > 0
+      ? this.notes.map(([, text]) => text)
+      : undefined;
   }
 
   /** A frame's work begins (its stages timed: lap) */
@@ -307,6 +332,7 @@ export function compileReport(stats: CompileStats, profile: string): string {
     const parts = [
       ...frame.stages.slice(0, 4).map(([name, ms]) => `${name} ${ms}`),
       `hors code ${frame.outside}`,
+      ...(frame.notes ?? []),
     ];
     lines.push(
       `${(frame.at / 1000).toFixed(1)} s · ${frame.raw} ms : ${parts.join(" · ")}`

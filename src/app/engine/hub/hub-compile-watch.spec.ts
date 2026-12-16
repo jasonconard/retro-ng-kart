@@ -131,4 +131,26 @@ describe("HubCompileWatch: what the renderer compiles while playing", () => {
       "70 ms : rendu 20 · terrain 5 · autre 1 · hors code 44"
     );
   });
+
+  it("tells a note (a resolution changed) with the slow frames just after it", () => {
+    const watch = new HubCompileWatch();
+    watch.loaded();
+    let now = 1000;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
+    watch.note("résolution ×1.65");
+    now += 100;
+    watch.begin();
+    watch.end();
+    watch.frame(700);
+    // (long after: not told)
+    now += 5000;
+    watch.frame(80);
+    clock.mockRestore();
+    const { slow } = watch.read();
+    expect(slow[0].notes).toEqual(["résolution ×1.65"]);
+    expect(slow[1].notes).toBeUndefined();
+    expect(compileReport(watch.read(), "Tablette")).toContain(
+      "hors code 700 · résolution ×1.65"
+    );
+  });
 });

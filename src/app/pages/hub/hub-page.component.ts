@@ -281,7 +281,7 @@ export class HubPageComponent implements OnDestroy {
     profile: HubProfileChoice;
     renderer: RendererChoice;
     antialias: boolean;
-    sharpness: string;
+    maxSharpness: string;
     maxFps: string;
   } | null = null;
   /** Where the kart waits, in the pause menu */
@@ -998,7 +998,7 @@ export class HubPageComponent implements OnDestroy {
       profile: this.settings().hubProfile,
       renderer: this.settings().renderer,
       antialias: this.settings().antialias,
-      sharpness: this.settings().sharpness,
+      maxSharpness: this.settings().maxSharpness,
       maxFps: this.settings().maxFps,
     };
     this.hub.setPaused(true, true);
@@ -1044,10 +1044,10 @@ export class HubPageComponent implements OnDestroy {
     }
     if (
       before &&
-      (before.sharpness !== this.settings().sharpness ||
+      (before.maxSharpness !== this.settings().maxSharpness ||
         before.maxFps !== this.settings().maxFps)
     ) {
-      this.hub.sharpnessChanged();
+      this.hub.maxSharpnessChanged();
     }
     // (a challenge's countdown: the kart waits on)
     if (this.challenges.run()?.countdown) {
