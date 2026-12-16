@@ -143,7 +143,7 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     minPixelRatio: 0.75,
     maxFps: 60,
     featureRange: 750,
-    mirrorEvery: 2,
+    mirrorEvery: 3,
     wakePoints: 40,
     tramplePoints: 4,
     decalScale: 1,
