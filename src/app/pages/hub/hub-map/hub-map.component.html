@@ -97,7 +97,7 @@
         @let tp = at(t.x, t.y);
         <span
           class="target"
-          [class.water]="targetState() === 'water'"
+          [class.water]="targetState() === 'water' && !aimedChallenge()"
           [style.transform]="'translate(' + tp[0] + 'px,' + tp[1] + 'px)'"
         ></span>
       }
@@ -225,7 +225,7 @@
         <b>Kart</b><span><i>x </i>{{ coord(k.x) }}</span
         ><span><i>y </i>{{ coord(k.y) }}</span>
         @if (kartZ() !== null) {
-          <span class="z">z {{ coord(kartZ() ?? 0) }}</span>
+          <span class="z"><i>z </i>{{ coord(kartZ() ?? 0) }}</span>
         }
         <button
           type="button"
@@ -303,15 +303,25 @@
     @if (target(); as t) {
       <section
         class="panel ctl"
-        [class.water]="targetState() === 'water'"
+        [class.water]="targetState() === 'water' && !aimedChallenge()"
+        [class.challenge]="aimedChallenge()"
         [class.bubble]="bubble()"
         [style.left.px]="bubble()?.left"
         [style.top.px]="bubble()?.top"
         aria-live="polite"
       >
-        <span class="eyebrow">{{
-          targetState() === "water" ? "De l'eau ici" : "Destination"
-        }}</span>
+        @if (aimedChallenge(); as c) {
+          <span class="eyebrow violet"
+            >{{ c.kind }} · {{ c.region }}
+            @if (c.distance) {
+              · {{ c.distance }}
+            }
+          </span>
+        } @else {
+          <span class="eyebrow">{{
+            targetState() === "water" ? "De l'eau ici" : "Destination"
+          }}</span>
+        }
         @if (t.poi; as poi) {
           <div class="poi-name">
             <span [class]="'dot k-' + poi.kind" aria-hidden="true"
@@ -320,8 +330,22 @@
             <b>{{ poi.name }}</b>
           </div>
         }
-        <span class="coords">x {{ coord(t.x) }} · y {{ coord(t.y) }}</span>
-        @if (targetState() === "water") {
+        @if (aimedChallenge(); as c) {
+          <div class="medals">
+            @for (m of c.medals; track m.label) {
+              <span [class]="'medal m' + $index" [class.won]="m.won"
+                ><small>{{ m.label }}</small
+                ><b>{{ m.value }}</b></span
+              >
+            }
+          </div>
+          <span class="coords">{{
+            c.record ? "Ton record : " + c.record : "Pas encore tenté"
+          }}</span>
+        } @else {
+          <span class="coords">x {{ coord(t.x) }} · y {{ coord(t.y) }}</span>
+        }
+        @if (targetState() === "water" && !aimedChallenge()) {
           <p class="note">
             Le kart ne peut pas aller là (eau ou hors de l'île).
             @if (nearest(); as n) {
@@ -339,8 +363,9 @@
             data-sfx="confirm"
             [disabled]="
               busy() ||
-              targetState() === 'checking' ||
-              (targetState() === 'water' && !nearest())
+              (!aimedChallenge() &&
+                (targetState() === 'checking' ||
+                  (targetState() === 'water' && !nearest())))
             "
             (click)="go()"
           >
@@ -348,11 +373,23 @@
               <app-pad-button glyph="A" />
             }
             {{
-              targetState() === "water"
-                ? "Aller au plus proche"
-                : "Se téléporter ici"
+              aimedChallenge()
+                ? "Voyage rapide"
+                : targetState() === "water"
+                  ? "Aller au plus proche"
+                  : "Se téléporter ici"
             }}
           </button>
+          @if (aimedChallenge(); as c) {
+            <button
+              class="follow"
+              type="button"
+              [attr.aria-pressed]="c.tracked"
+              (click)="toggleTrack(c.challenge)"
+            >
+              {{ c.tracked ? "Ne plus suivre" : "Suivre" }}
+            </button>
+          }
           <button class="cancel" type="button" (click)="cancelAim()">
             @if (padActive()) {
               <app-pad-button glyph="B" />

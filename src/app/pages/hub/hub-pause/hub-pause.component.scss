@@ -219,13 +219,19 @@ kbd {
       height: 20px;
     }
   }
-  // (narrower: the icon over a small label)
+  // (narrower: the icon over a small label, the dot on the icon's corner)
   @media #{$narrow} {
     flex-direction: column;
     justify-content: center;
     gap: 3px;
     padding: 0 6px;
     font-size: 11px;
+
+    .badge {
+      position: absolute;
+      top: calc(50% - 22px);
+      left: calc(50% + 8px);
+    }
   }
 }
 
@@ -403,14 +409,10 @@ kbd {
   position: relative;
   min-height: 0;
   overflow: hidden;
-  padding: 12px;
+  padding: 0;
 
   app-hub-map {
     height: 100%;
-  }
-
-  @media #{$landscape}, #{$portrait} {
-    padding: 6px;
   }
 }
 

@@ -107,6 +107,15 @@ export type TargetState = "checking" | "land" | "water";
  * online party: the other players (their head, their colour, their pseudo), and
  * their list, « Y aller » taking the kart near one of them (MP11).
  */
+/** A challenge's kind, as its window names it */
+const CHALLENGE_KINDS: Record<string, string> = {
+  trial: "Contre-la-montre",
+  drift: "Drift",
+  jump: "Saut",
+  carnet: "Défi du carnet",
+};
+const MEDAL_LABELS = ["Bronze", "Argent", "Or"] as const;
+
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: "app-hub-map",
@@ -234,6 +243,47 @@ export class HubMapComponent {
       top: Math.min(Math.max(12, sy - 30), view.height - 150 - 12),
     };
   });
+
+  /**
+   * A challenge's start aimed at: its window (its kind, its region, how far, its
+   * three medals, the one won, the record), « Voyage rapide », follow it or no longer
+   */
+  readonly aimedChallenge = computed(() => {
+    const id = this.target()?.poi?.id;
+    const challenge = id?.startsWith("challenge-")
+      ? CHALLENGES.find((c) => `challenge-${c.id}` === id)
+      : undefined;
+    if (!challenge) {
+      return null;
+    }
+    const start = this.challenges.startOf(challenge);
+    const kart = this.kartAt();
+    const best = this.challenges.best()[challenge.id];
+    const won = this.challenges.medals()[challenge.id] ?? 0;
+    return {
+      challenge,
+      kind: CHALLENGE_KINDS[challenge.kind] ?? "Défi",
+      region: CARNET_REGIONS.find((r) => r.id === challenge.region)?.name ?? "",
+      distance:
+        kart && start
+          ? distanceText(Math.hypot(kart.x - start.x, kart.y - start.y))
+          : "",
+      medals: MEDAL_LABELS.map((label, i) => ({
+        label,
+        value: formatValue(challenge, challenge.medals[i]),
+        won: won > i,
+      })),
+      record: best == null ? null : formatValue(challenge, best),
+      tracked: this.challenges.tracked()?.id === challenge.id,
+    };
+  });
+
+  /** The aimed challenge followed (its bubble, the HUD), or no longer */
+  toggleTrack(challenge: Challenge) {
+    this.challenges.track(
+      this.challenges.tracked()?.id === challenge.id ? null : challenge
+    );
+  }
 
   /** « Voyage rapide » to the challenge followed: the kart there, the map closed */
   async travelTracked(challenge: Challenge) {
@@ -387,7 +437,8 @@ export class HubMapComponent {
     }
     const [sx, sy] = this.at(target.x, target.y);
     const width = 330;
-    const height = 190;
+    // (a challenge's window: its medals, a row more)
+    const height = this.aimedChallenge() ? 250 : 190;
     const left = sx + 40 + width <= view.width - 76 ? sx + 40 : sx - 40 - width;
     return {
       left: Math.max(12, left),
@@ -554,6 +605,10 @@ export class HubMapComponent {
   /** The panel's button: the kart taken to the aimed point (or the nearest ground) */
   async go() {
     const target = this.target();
+    const aimed = this.aimedChallenge();
+    if (aimed) {
+      return this.travelTracked(aimed.challenge);
+    }
     if (!target || this.busy() || this.targetState() === "checking") {
       return;
     }

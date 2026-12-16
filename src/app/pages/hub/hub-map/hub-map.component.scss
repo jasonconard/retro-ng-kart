@@ -1322,7 +1322,6 @@ $rr-panel: rgba(8, 18, 29, 0.9);
       font-size: 10px;
     }
     i,
-    .z,
     .copy-word {
       display: none;
     }
@@ -1353,5 +1352,112 @@ $rr-panel: rgba(8, 18, 29, 0.9);
     top: 52px;
     bottom: auto;
     font-size: 12px;
+  }
+}
+
+// (the pause: the map flush against its box, no gap at the edges)
+:host(.embedded) .frame {
+  border-radius: 0;
+}
+
+// (a challenge's start aimed at: its window, violet, its medals)
+:host .panel.challenge {
+  border-color: #8a5bff;
+
+  .eyebrow.violet {
+    color: #a98bff;
+  }
+  .medals {
+    display: flex;
+    gap: 8px;
+  }
+  .medal {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 1px;
+    padding: 6px 8px;
+    border: 1px solid rr.$rr-line;
+    border-radius: 6px;
+    background: rgba(11, 24, 38, 0.8);
+    opacity: 0.75;
+
+    small {
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+    }
+    b {
+      color: rr.$rr-text;
+      font-size: 14px;
+    }
+    &.m0 small {
+      color: #d08a4a;
+    }
+    &.m1 small {
+      color: #c9d6e3;
+    }
+    &.m2 small {
+      color: rr.$rr-gold;
+    }
+    &.won {
+      border-color: currentColor;
+      opacity: 1;
+    }
+    &.m0.won {
+      color: #d08a4a;
+    }
+    &.m1.won {
+      color: #c9d6e3;
+    }
+    &.m2.won {
+      color: rr.$rr-gold;
+    }
+  }
+  .follow {
+    @include rr.rr-button-dark;
+  }
+  .actions button {
+    white-space: nowrap;
+  }
+}
+
+// (a phone: the challenge's window compact, all of it on screen)
+@media (max-height: 520px) and (orientation: landscape),
+  (max-width: 760px) and (orientation: portrait) {
+  :host .panel.challenge {
+    gap: 6px;
+    max-height: calc(100% - 16px);
+    padding: 10px 12px;
+
+    .eyebrow {
+      font-size: 10px;
+    }
+    .poi-name b {
+      font-size: 16px;
+    }
+    .medal {
+      padding: 3px 6px;
+
+      small {
+        font-size: 9px;
+      }
+      b {
+        font-size: 12px;
+      }
+    }
+    .coords {
+      font-size: 11px;
+    }
+    .actions {
+      gap: 6px;
+    }
+    .actions button {
+      flex: 1 1 auto;
+      min-width: 0;
+      min-height: 34px;
+      padding: 4px 8px;
+      font-size: 12px;
+    }
   }
 }
