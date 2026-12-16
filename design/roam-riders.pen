@@ -8342,231 +8342,6 @@
               ]
             },
             {
-              "type": "frame",
-              "id": "Cs8jd",
-              "x": 1440,
-              "y": 36,
-              "name": "Cylindrée",
-              "stroke": "$gold",
-              "strokeWidth": 2,
-              "fill": "#0B1826E6",
-              "cornerRadius": [
-                4,
-                16,
-                4,
-                16
-              ],
-              "layout": "vertical",
-              "gap": 6,
-              "padding": 10,
-              "alignItems": "center",
-              "children": [
-                {
-                  "type": "frame",
-                  "id": "lO60f",
-                  "name": "Choix",
-                  "gap": 6,
-                  "children": [
-                    {
-                      "type": "frame",
-                      "id": "fJnuu",
-                      "name": "50cc",
-                      "stroke": "#2A5277",
-                      "strokeWidth": 1,
-                      "fill": "#14304A",
-                      "cornerRadius": 8,
-                      "layout": "vertical",
-                      "padding": [
-                        8,
-                        14
-                      ],
-                      "alignItems": "center",
-                      "children": [
-                        {
-                          "type": "text",
-                          "id": "P0rmR",
-                          "name": "Valeur",
-                          "fill": "$text",
-                          "fontFamily": "$font-display",
-                          "fontSize": 22,
-                          "fontWeight": "900",
-                          "fontStyle": "italic",
-                          "content": "50cc"
-                        },
-                        {
-                          "type": "text",
-                          "id": "IH5Y0",
-                          "name": "Nom",
-                          "fill": "$text-3",
-                          "fontFamily": "$font-body",
-                          "fontSize": 11,
-                          "fontWeight": "700",
-                          "letterSpacing": 1,
-                          "content": "Balade"
-                        }
-                      ]
-                    },
-                    {
-                      "type": "frame",
-                      "id": "mSZWN",
-                      "name": "100cc",
-                      "stroke": "#2A5277",
-                      "strokeWidth": 1,
-                      "fill": "#14304A",
-                      "cornerRadius": 8,
-                      "layout": "vertical",
-                      "padding": [
-                        8,
-                        14
-                      ],
-                      "alignItems": "center",
-                      "children": [
-                        {
-                          "type": "text",
-                          "id": "UlnqM",
-                          "name": "Valeur",
-                          "fill": "$text",
-                          "fontFamily": "$font-display",
-                          "fontSize": 22,
-                          "fontWeight": "900",
-                          "fontStyle": "italic",
-                          "content": "100cc"
-                        },
-                        {
-                          "type": "text",
-                          "id": "XXyqN",
-                          "name": "Nom",
-                          "fill": "$text-3",
-                          "fontFamily": "$font-body",
-                          "fontSize": 11,
-                          "fontWeight": "700",
-                          "letterSpacing": 1,
-                          "content": "Urbain"
-                        }
-                      ]
-                    },
-                    {
-                      "type": "frame",
-                      "id": "k4hiw",
-                      "name": "150cc",
-                      "effect": {
-                        "type": "shadow",
-                        "shadowType": "outer",
-                        "color": "#FFC83D88",
-                        "blur": 16
-                      },
-                      "stroke": "#FFF1B8",
-                      "strokeWidth": 2,
-                      "fill": {
-                        "type": "gradient",
-                        "gradientType": "linear",
-                        "enabled": true,
-                        "rotation": 180,
-                        "size": {
-                          "height": 1
-                        },
-                        "colors": [
-                          {
-                            "color": "#FFE27A",
-                            "position": 0
-                          },
-                          {
-                            "color": "#FFC83D",
-                            "position": 0.45
-                          },
-                          {
-                            "color": "#FF9F1C",
-                            "position": 1
-                          }
-                        ]
-                      },
-                      "cornerRadius": 8,
-                      "layout": "vertical",
-                      "padding": [
-                        8,
-                        14
-                      ],
-                      "alignItems": "center",
-                      "children": [
-                        {
-                          "type": "text",
-                          "id": "S9M3Vv",
-                          "name": "Valeur",
-                          "fill": "$ink",
-                          "fontFamily": "$font-display",
-                          "fontSize": 22,
-                          "fontWeight": "900",
-                          "fontStyle": "italic",
-                          "content": "150cc"
-                        },
-                        {
-                          "type": "text",
-                          "id": "UqJTy",
-                          "name": "Nom",
-                          "fill": "#4A2A00",
-                          "fontFamily": "$font-body",
-                          "fontSize": 11,
-                          "fontWeight": "700",
-                          "letterSpacing": 1,
-                          "content": "Turbo"
-                        }
-                      ]
-                    },
-                    {
-                      "type": "frame",
-                      "id": "seuZF",
-                      "name": "200cc",
-                      "stroke": "#2A5277",
-                      "strokeWidth": 1,
-                      "fill": "#14304A",
-                      "cornerRadius": 8,
-                      "layout": "vertical",
-                      "padding": [
-                        8,
-                        14
-                      ],
-                      "alignItems": "center",
-                      "children": [
-                        {
-                          "type": "text",
-                          "id": "zJ3fm",
-                          "name": "Valeur",
-                          "fill": "$text",
-                          "fontFamily": "$font-display",
-                          "fontSize": 22,
-                          "fontWeight": "900",
-                          "fontStyle": "italic",
-                          "content": "200cc"
-                        },
-                        {
-                          "type": "text",
-                          "id": "QOF75",
-                          "name": "Nom",
-                          "fill": "$text-3",
-                          "fontFamily": "$font-body",
-                          "fontSize": 11,
-                          "fontWeight": "700",
-                          "letterSpacing": 1,
-                          "content": "Nitro"
-                        }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "type": "text",
-                  "id": "mVJMT",
-                  "name": "Légende",
-                  "fill": "$text-2",
-                  "fontFamily": "$font-body",
-                  "fontSize": 12,
-                  "fontWeight": "800",
-                  "letterSpacing": 2,
-                  "content": "CYLINDRÉE · L'ÎLE ET SES COURSES"
-                }
-              ]
-            },
-            {
               "id": "N46lKm",
               "type": "ref",
               "ref": "tHbOe",
@@ -9218,7 +8993,7 @@
                 "ek4Oy": {
                   "children": [
                     {
-                      "id": "xh1vP",
+                      "id": "ulOu4",
                       "type": "ref",
                       "ref": "DrdgW",
                       "name": "Pièce VÉHICULE",
@@ -9239,7 +9014,7 @@
                       }
                     },
                     {
-                      "id": "sapvI",
+                      "id": "pgFT6",
                       "type": "ref",
                       "ref": "DrdgW",
                       "name": "Pièce ROUES",
@@ -9260,7 +9035,7 @@
                       }
                     },
                     {
-                      "id": "GAYLL",
+                      "id": "J4jQUx",
                       "type": "ref",
                       "ref": "DmLJN",
                       "name": "Pièce ACCESSOIRE",
@@ -9281,7 +9056,28 @@
                       }
                     },
                     {
-                      "id": "dazrA",
+                      "id": "wMJrB",
+                      "type": "ref",
+                      "ref": "DrdgW",
+                      "name": "Pièce CYLINDRÉE",
+                      "width": "fill_container",
+                      "descendants": {
+                        "brhmA": {
+                          "icon": "gauge"
+                        },
+                        "K3suVv": {
+                          "content": "CYLINDRÉE"
+                        },
+                        "vkpFz": {
+                          "content": "100cc · Urbain"
+                        },
+                        "d0Cay1": {
+                          "content": "2/4"
+                        }
+                      }
+                    },
+                    {
+                      "id": "rfw4f",
                       "type": "ref",
                       "ref": "DrdgW",
                       "name": "Pièce PERSONNALISATION",
@@ -9303,7 +9099,7 @@
                     },
                     {
                       "type": "frame",
-                      "id": "nNOzr",
+                      "id": "ZfT5u",
                       "name": "Effets",
                       "gap": 8,
                       "padding": [
@@ -9316,7 +9112,7 @@
                       "children": [
                         {
                           "type": "frame",
-                          "id": "emxus",
+                          "id": "lKTmJ",
                           "name": "Flamme",
                           "stroke": "#2A5277",
                           "strokeWidth": 1,
@@ -9333,7 +9129,7 @@
                           "children": [
                             {
                               "type": "ellipse",
-                              "id": "I9n7m",
+                              "id": "GJCLy",
                               "name": "Couleur",
                               "width": 14,
                               "height": 14,
@@ -9343,7 +9139,7 @@
                             },
                             {
                               "type": "text",
-                              "id": "TYLkg",
+                              "id": "E8nErp",
                               "name": "Nom",
                               "fill": "$text-2",
                               "fontFamily": "$font-body",
@@ -9355,7 +9151,7 @@
                         },
                         {
                           "type": "frame",
-                          "id": "z8nXqi",
+                          "id": "AkArj",
                           "name": "Néon",
                           "stroke": "#2A5277",
                           "strokeWidth": 1,
@@ -9372,7 +9168,7 @@
                           "children": [
                             {
                               "type": "ellipse",
-                              "id": "UAxBg",
+                              "id": "N4l48",
                               "name": "Couleur",
                               "width": 14,
                               "height": 14,
@@ -9382,7 +9178,7 @@
                             },
                             {
                               "type": "text",
-                              "id": "kpLD4",
+                              "id": "UFNWb",
                               "name": "Nom",
                               "fill": "$text-2",
                               "fontFamily": "$font-body",
@@ -9394,7 +9190,7 @@
                         },
                         {
                           "type": "frame",
-                          "id": "TGDII",
+                          "id": "zHJ57",
                           "name": "Traînées",
                           "stroke": "#2A5277",
                           "strokeWidth": 1,
@@ -9411,7 +9207,7 @@
                           "children": [
                             {
                               "type": "ellipse",
-                              "id": "y0UpHi",
+                              "id": "Z6SoHu",
                               "name": "Couleur",
                               "width": 14,
                               "height": 14,
@@ -9421,7 +9217,7 @@
                             },
                             {
                               "type": "text",
-                              "id": "Rdbhy",
+                              "id": "LqmLD",
                               "name": "Nom",
                               "fill": "$text-2",
                               "fontFamily": "$font-body",
@@ -9443,7 +9239,7 @@
               "ref": "tHbOe",
               "name": "Panneau stats",
               "x": 1424,
-              "y": 620,
+              "y": 694,
               "width": 440,
               "descendants": {
                 "PZZx4": {
@@ -9988,221 +9784,6 @@
                   "fontWeight": "900",
                   "fontStyle": "italic",
                   "content": "PILOTE & VÉHICULE"
-                }
-              ]
-            },
-            {
-              "type": "frame",
-              "id": "gln7G",
-              "x": 881.6,
-              "y": 23.200000000000003,
-              "name": "Cylindrée",
-              "stroke": "$gold",
-              "strokeWidth": 2,
-              "fill": "#0B1826E6",
-              "cornerRadius": [
-                4,
-                11.200000000000001,
-                4,
-                11.200000000000001
-              ],
-              "layout": "vertical",
-              "gap": 3.2,
-              "padding": 6.4,
-              "alignItems": "center",
-              "children": [
-                {
-                  "type": "frame",
-                  "id": "UTaRq",
-                  "name": "Choix",
-                  "gap": 4,
-                  "children": [
-                    {
-                      "type": "frame",
-                      "id": "EPuCz",
-                      "name": "50cc",
-                      "stroke": "#2A5277",
-                      "strokeWidth": 1,
-                      "fill": "#14304A",
-                      "cornerRadius": 5.6000000000000005,
-                      "layout": "vertical",
-                      "padding": [
-                        4.800000000000001,
-                        8.8
-                      ],
-                      "alignItems": "center",
-                      "children": [
-                        {
-                          "type": "text",
-                          "id": "S0WdPy",
-                          "name": "Valeur",
-                          "fill": "$text",
-                          "fontFamily": "$font-display",
-                          "fontSize": 16,
-                          "fontWeight": "900",
-                          "fontStyle": "italic",
-                          "content": "50cc"
-                        },
-                        {
-                          "type": "text",
-                          "id": "fexe2",
-                          "name": "Nom",
-                          "fill": "$text-3",
-                          "fontFamily": "$font-body",
-                          "fontSize": 8.8,
-                          "fontWeight": "700",
-                          "content": "Balade"
-                        }
-                      ]
-                    },
-                    {
-                      "type": "frame",
-                      "id": "NvkWN",
-                      "name": "100cc",
-                      "stroke": "#2A5277",
-                      "strokeWidth": 1,
-                      "fill": "#14304A",
-                      "cornerRadius": 5.6000000000000005,
-                      "layout": "vertical",
-                      "padding": [
-                        4.800000000000001,
-                        8.8
-                      ],
-                      "alignItems": "center",
-                      "children": [
-                        {
-                          "type": "text",
-                          "id": "LVfro",
-                          "name": "Valeur",
-                          "fill": "$text",
-                          "fontFamily": "$font-display",
-                          "fontSize": 16,
-                          "fontWeight": "900",
-                          "fontStyle": "italic",
-                          "content": "100cc"
-                        },
-                        {
-                          "type": "text",
-                          "id": "r9A5yU",
-                          "name": "Nom",
-                          "fill": "$text-3",
-                          "fontFamily": "$font-body",
-                          "fontSize": 8.8,
-                          "fontWeight": "700",
-                          "content": "Urbain"
-                        }
-                      ]
-                    },
-                    {
-                      "type": "frame",
-                      "id": "OWcG4",
-                      "name": "150cc",
-                      "stroke": "#FFF1B8",
-                      "strokeWidth": 2,
-                      "fill": {
-                        "type": "gradient",
-                        "gradientType": "linear",
-                        "enabled": true,
-                        "rotation": 180,
-                        "size": {
-                          "height": 1
-                        },
-                        "colors": [
-                          {
-                            "color": "#FFE27A",
-                            "position": 0
-                          },
-                          {
-                            "color": "#FFC83D",
-                            "position": 0.45
-                          },
-                          {
-                            "color": "#FF9F1C",
-                            "position": 1
-                          }
-                        ]
-                      },
-                      "cornerRadius": 5.6000000000000005,
-                      "layout": "vertical",
-                      "padding": [
-                        4.800000000000001,
-                        8.8
-                      ],
-                      "alignItems": "center",
-                      "children": [
-                        {
-                          "type": "text",
-                          "id": "hUGiU",
-                          "name": "Valeur",
-                          "fill": "$ink",
-                          "fontFamily": "$font-display",
-                          "fontSize": 16,
-                          "fontWeight": "900",
-                          "fontStyle": "italic",
-                          "content": "150cc"
-                        },
-                        {
-                          "type": "text",
-                          "id": "fq4Nh",
-                          "name": "Nom",
-                          "fill": "#4A2A00",
-                          "fontFamily": "$font-body",
-                          "fontSize": 8.8,
-                          "fontWeight": "700",
-                          "content": "Turbo"
-                        }
-                      ]
-                    },
-                    {
-                      "type": "frame",
-                      "id": "I6x1q",
-                      "name": "200cc",
-                      "stroke": "#2A5277",
-                      "strokeWidth": 1,
-                      "fill": "#14304A",
-                      "cornerRadius": 5.6000000000000005,
-                      "layout": "vertical",
-                      "padding": [
-                        4.800000000000001,
-                        8.8
-                      ],
-                      "alignItems": "center",
-                      "children": [
-                        {
-                          "type": "text",
-                          "id": "VsjmY",
-                          "name": "Valeur",
-                          "fill": "$text",
-                          "fontFamily": "$font-display",
-                          "fontSize": 16,
-                          "fontWeight": "900",
-                          "fontStyle": "italic",
-                          "content": "200cc"
-                        },
-                        {
-                          "type": "text",
-                          "id": "Vfpl2",
-                          "name": "Nom",
-                          "fill": "$text-3",
-                          "fontFamily": "$font-body",
-                          "fontSize": 8.8,
-                          "fontWeight": "700",
-                          "content": "Nitro"
-                        }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "type": "text",
-                  "id": "wPIie",
-                  "name": "Légende",
-                  "fill": "$text-2",
-                  "fontFamily": "$font-body",
-                  "fontSize": 8.8,
-                  "fontWeight": "800",
-                  "letterSpacing": 2,
-                  "content": "CYLINDRÉE"
                 }
               ]
             },
@@ -10841,7 +10422,7 @@
                 "ek4Oy": {
                   "children": [
                     {
-                      "id": "tLzRj",
+                      "id": "PZJ9K",
                       "type": "ref",
                       "ref": "DrdgW",
                       "name": "Pièce VÉHICULE",
@@ -10864,7 +10445,7 @@
                       }
                     },
                     {
-                      "id": "KfMF8",
+                      "id": "p5LKz",
                       "type": "ref",
                       "ref": "DrdgW",
                       "name": "Pièce ROUES",
@@ -10887,7 +10468,7 @@
                       }
                     },
                     {
-                      "id": "HZ3aW",
+                      "id": "zIVqe",
                       "type": "ref",
                       "ref": "DmLJN",
                       "name": "Pièce ACCESSOIRE",
@@ -10910,7 +10491,30 @@
                       }
                     },
                     {
-                      "id": "LdMYd",
+                      "id": "AkYrP",
+                      "type": "ref",
+                      "ref": "DrdgW",
+                      "name": "Pièce CYLINDRÉE",
+                      "width": "fill_container",
+                      "height": 44.800000000000004,
+                      "descendants": {
+                        "brhmA": {
+                          "icon": "gauge"
+                        },
+                        "K3suVv": {
+                          "content": "CYLINDRÉE"
+                        },
+                        "vkpFz": {
+                          "content": "100cc · Urbain",
+                          "fontSize": 16
+                        },
+                        "d0Cay1": {
+                          "content": "2/4"
+                        }
+                      }
+                    },
+                    {
+                      "id": "jLPcA",
                       "type": "ref",
                       "ref": "DrdgW",
                       "name": "Pièce PERSONNALISATION",
@@ -10942,7 +10546,7 @@
               "ref": "tHbOe",
               "name": "Panneau stats",
               "x": 798.8,
-              "y": 452.40000000000003,
+              "y": 512,
               "width": 354,
               "descendants": {
                 "PZZx4": {
@@ -11458,221 +11062,6 @@
                   "fontWeight": "900",
                   "fontStyle": "italic",
                   "content": "PILOTE & VÉHICULE"
-                }
-              ]
-            },
-            {
-              "type": "frame",
-              "id": "phMVH",
-              "x": 805.6,
-              "y": 23.200000000000003,
-              "name": "Cylindrée",
-              "stroke": "$gold",
-              "strokeWidth": 2,
-              "fill": "#0B1826E6",
-              "cornerRadius": [
-                4,
-                11.200000000000001,
-                4,
-                11.200000000000001
-              ],
-              "layout": "vertical",
-              "gap": 3.2,
-              "padding": 6.4,
-              "alignItems": "center",
-              "children": [
-                {
-                  "type": "frame",
-                  "id": "SUJSg",
-                  "name": "Choix",
-                  "gap": 4,
-                  "children": [
-                    {
-                      "type": "frame",
-                      "id": "PuF7E",
-                      "name": "50cc",
-                      "stroke": "#2A5277",
-                      "strokeWidth": 1,
-                      "fill": "#14304A",
-                      "cornerRadius": 5.6000000000000005,
-                      "layout": "vertical",
-                      "padding": [
-                        4.800000000000001,
-                        8.8
-                      ],
-                      "alignItems": "center",
-                      "children": [
-                        {
-                          "type": "text",
-                          "id": "FE9NI",
-                          "name": "Valeur",
-                          "fill": "$text",
-                          "fontFamily": "$font-display",
-                          "fontSize": 16,
-                          "fontWeight": "900",
-                          "fontStyle": "italic",
-                          "content": "50cc"
-                        },
-                        {
-                          "type": "text",
-                          "id": "y60ZT",
-                          "name": "Nom",
-                          "fill": "$text-3",
-                          "fontFamily": "$font-body",
-                          "fontSize": 8.8,
-                          "fontWeight": "700",
-                          "content": "Balade"
-                        }
-                      ]
-                    },
-                    {
-                      "type": "frame",
-                      "id": "vHV6w",
-                      "name": "100cc",
-                      "stroke": "#2A5277",
-                      "strokeWidth": 1,
-                      "fill": "#14304A",
-                      "cornerRadius": 5.6000000000000005,
-                      "layout": "vertical",
-                      "padding": [
-                        4.800000000000001,
-                        8.8
-                      ],
-                      "alignItems": "center",
-                      "children": [
-                        {
-                          "type": "text",
-                          "id": "Ddm8Y",
-                          "name": "Valeur",
-                          "fill": "$text",
-                          "fontFamily": "$font-display",
-                          "fontSize": 16,
-                          "fontWeight": "900",
-                          "fontStyle": "italic",
-                          "content": "100cc"
-                        },
-                        {
-                          "type": "text",
-                          "id": "eQW2D",
-                          "name": "Nom",
-                          "fill": "$text-3",
-                          "fontFamily": "$font-body",
-                          "fontSize": 8.8,
-                          "fontWeight": "700",
-                          "content": "Urbain"
-                        }
-                      ]
-                    },
-                    {
-                      "type": "frame",
-                      "id": "d0hCS",
-                      "name": "150cc",
-                      "stroke": "#FFF1B8",
-                      "strokeWidth": 2,
-                      "fill": {
-                        "type": "gradient",
-                        "gradientType": "linear",
-                        "enabled": true,
-                        "rotation": 180,
-                        "size": {
-                          "height": 1
-                        },
-                        "colors": [
-                          {
-                            "color": "#FFE27A",
-                            "position": 0
-                          },
-                          {
-                            "color": "#FFC83D",
-                            "position": 0.45
-                          },
-                          {
-                            "color": "#FF9F1C",
-                            "position": 1
-                          }
-                        ]
-                      },
-                      "cornerRadius": 5.6000000000000005,
-                      "layout": "vertical",
-                      "padding": [
-                        4.800000000000001,
-                        8.8
-                      ],
-                      "alignItems": "center",
-                      "children": [
-                        {
-                          "type": "text",
-                          "id": "Ap4oB",
-                          "name": "Valeur",
-                          "fill": "$ink",
-                          "fontFamily": "$font-display",
-                          "fontSize": 16,
-                          "fontWeight": "900",
-                          "fontStyle": "italic",
-                          "content": "150cc"
-                        },
-                        {
-                          "type": "text",
-                          "id": "ZPCh1",
-                          "name": "Nom",
-                          "fill": "#4A2A00",
-                          "fontFamily": "$font-body",
-                          "fontSize": 8.8,
-                          "fontWeight": "700",
-                          "content": "Turbo"
-                        }
-                      ]
-                    },
-                    {
-                      "type": "frame",
-                      "id": "zQbOw",
-                      "name": "200cc",
-                      "stroke": "#2A5277",
-                      "strokeWidth": 1,
-                      "fill": "#14304A",
-                      "cornerRadius": 5.6000000000000005,
-                      "layout": "vertical",
-                      "padding": [
-                        4.800000000000001,
-                        8.8
-                      ],
-                      "alignItems": "center",
-                      "children": [
-                        {
-                          "type": "text",
-                          "id": "stm2j",
-                          "name": "Valeur",
-                          "fill": "$text",
-                          "fontFamily": "$font-display",
-                          "fontSize": 16,
-                          "fontWeight": "900",
-                          "fontStyle": "italic",
-                          "content": "200cc"
-                        },
-                        {
-                          "type": "text",
-                          "id": "JPnU9",
-                          "name": "Nom",
-                          "fill": "$text-3",
-                          "fontFamily": "$font-body",
-                          "fontSize": 8.8,
-                          "fontWeight": "700",
-                          "content": "Nitro"
-                        }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "type": "text",
-                  "id": "MyxCk",
-                  "name": "Légende",
-                  "fill": "$text-2",
-                  "fontFamily": "$font-body",
-                  "fontSize": 8.8,
-                  "fontWeight": "800",
-                  "letterSpacing": 2,
-                  "content": "CYLINDRÉE"
                 }
               ]
             },
@@ -12311,7 +11700,7 @@
                 "ek4Oy": {
                   "children": [
                     {
-                      "id": "Dmi71",
+                      "id": "YqF2P",
                       "type": "ref",
                       "ref": "DrdgW",
                       "name": "Pièce VÉHICULE",
@@ -12334,7 +11723,7 @@
                       }
                     },
                     {
-                      "id": "vgniQ",
+                      "id": "DHcCg",
                       "type": "ref",
                       "ref": "DrdgW",
                       "name": "Pièce ROUES",
@@ -12357,7 +11746,7 @@
                       }
                     },
                     {
-                      "id": "VDgMk",
+                      "id": "cC31l",
                       "type": "ref",
                       "ref": "DmLJN",
                       "name": "Pièce ACCESSOIRE",
@@ -12380,7 +11769,30 @@
                       }
                     },
                     {
-                      "id": "c457X",
+                      "id": "ja6sk",
+                      "type": "ref",
+                      "ref": "DrdgW",
+                      "name": "Pièce CYLINDRÉE",
+                      "width": "fill_container",
+                      "height": 44.800000000000004,
+                      "descendants": {
+                        "brhmA": {
+                          "icon": "gauge"
+                        },
+                        "K3suVv": {
+                          "content": "CYLINDRÉE"
+                        },
+                        "vkpFz": {
+                          "content": "100cc · Urbain",
+                          "fontSize": 16
+                        },
+                        "d0Cay1": {
+                          "content": "2/4"
+                        }
+                      }
+                    },
+                    {
+                      "id": "dHmj6",
                       "type": "ref",
                       "ref": "DrdgW",
                       "name": "Pièce PERSONNALISATION",
@@ -12412,7 +11824,7 @@
               "ref": "tHbOe",
               "name": "Panneau stats",
               "x": 745.5999999999999,
-              "y": 452.40000000000003,
+              "y": 512,
               "width": 331.2,
               "descendants": {
                 "PZZx4": {
@@ -12875,139 +12287,6 @@
                   "fontWeight": "900",
                   "fontStyle": "italic",
                   "content": "GARAGE"
-                }
-              ]
-            },
-            {
-              "type": "frame",
-              "id": "MpU5w",
-              "x": 200,
-              "y": 16,
-              "name": "Cylindrée",
-              "stroke": "$gold",
-              "strokeWidth": 1.5,
-              "fill": "#0B1826E6",
-              "cornerRadius": 9,
-              "gap": 3,
-              "padding": 3,
-              "children": [
-                {
-                  "type": "frame",
-                  "id": "GcEeb",
-                  "name": "50cc",
-                  "fill": "#14304A",
-                  "cornerRadius": 6,
-                  "padding": [
-                    5,
-                    8
-                  ],
-                  "children": [
-                    {
-                      "type": "text",
-                      "id": "APhqx",
-                      "name": "Valeur",
-                      "fill": "$text",
-                      "fontFamily": "$font-display",
-                      "fontSize": 13,
-                      "fontWeight": "900",
-                      "fontStyle": "italic",
-                      "content": "50cc"
-                    }
-                  ]
-                },
-                {
-                  "type": "frame",
-                  "id": "lGZmQ",
-                  "name": "100cc",
-                  "fill": "#14304A",
-                  "cornerRadius": 6,
-                  "padding": [
-                    5,
-                    8
-                  ],
-                  "children": [
-                    {
-                      "type": "text",
-                      "id": "EN77Z",
-                      "name": "Valeur",
-                      "fill": "$text",
-                      "fontFamily": "$font-display",
-                      "fontSize": 13,
-                      "fontWeight": "900",
-                      "fontStyle": "italic",
-                      "content": "100cc"
-                    }
-                  ]
-                },
-                {
-                  "type": "frame",
-                  "id": "sa8D6",
-                  "name": "150cc",
-                  "fill": {
-                    "type": "gradient",
-                    "gradientType": "linear",
-                    "enabled": true,
-                    "rotation": 180,
-                    "size": {
-                      "height": 1
-                    },
-                    "colors": [
-                      {
-                        "color": "#FFE27A",
-                        "position": 0
-                      },
-                      {
-                        "color": "#FFC83D",
-                        "position": 0.45
-                      },
-                      {
-                        "color": "#FF9F1C",
-                        "position": 1
-                      }
-                    ]
-                  },
-                  "cornerRadius": 6,
-                  "padding": [
-                    5,
-                    8
-                  ],
-                  "children": [
-                    {
-                      "type": "text",
-                      "id": "bv2oc",
-                      "name": "Valeur",
-                      "fill": "$ink",
-                      "fontFamily": "$font-display",
-                      "fontSize": 13,
-                      "fontWeight": "900",
-                      "fontStyle": "italic",
-                      "content": "150cc"
-                    }
-                  ]
-                },
-                {
-                  "type": "frame",
-                  "id": "i0O3gb",
-                  "name": "200cc",
-                  "fill": "#14304A",
-                  "cornerRadius": 6,
-                  "padding": [
-                    5,
-                    8
-                  ],
-                  "children": [
-                    {
-                      "type": "text",
-                      "id": "R1u0TC",
-                      "name": "Valeur",
-                      "fill": "$text",
-                      "fontFamily": "$font-display",
-                      "fontSize": 13,
-                      "fontWeight": "900",
-                      "fontStyle": "italic",
-                      "content": "200cc"
-                    }
-                  ]
                 }
               ]
             },
@@ -13789,139 +13068,6 @@
               ]
             },
             {
-              "type": "frame",
-              "id": "bzSkU",
-              "x": 200,
-              "y": 16,
-              "name": "Cylindrée",
-              "stroke": "$gold",
-              "strokeWidth": 1.5,
-              "fill": "#0B1826E6",
-              "cornerRadius": 9,
-              "gap": 3,
-              "padding": 3,
-              "children": [
-                {
-                  "type": "frame",
-                  "id": "E7r8Wf",
-                  "name": "50cc",
-                  "fill": "#14304A",
-                  "cornerRadius": 6,
-                  "padding": [
-                    5,
-                    8
-                  ],
-                  "children": [
-                    {
-                      "type": "text",
-                      "id": "zclnW",
-                      "name": "Valeur",
-                      "fill": "$text",
-                      "fontFamily": "$font-display",
-                      "fontSize": 13,
-                      "fontWeight": "900",
-                      "fontStyle": "italic",
-                      "content": "50cc"
-                    }
-                  ]
-                },
-                {
-                  "type": "frame",
-                  "id": "NMrmE",
-                  "name": "100cc",
-                  "fill": "#14304A",
-                  "cornerRadius": 6,
-                  "padding": [
-                    5,
-                    8
-                  ],
-                  "children": [
-                    {
-                      "type": "text",
-                      "id": "rRRzm",
-                      "name": "Valeur",
-                      "fill": "$text",
-                      "fontFamily": "$font-display",
-                      "fontSize": 13,
-                      "fontWeight": "900",
-                      "fontStyle": "italic",
-                      "content": "100cc"
-                    }
-                  ]
-                },
-                {
-                  "type": "frame",
-                  "id": "e0HgO",
-                  "name": "150cc",
-                  "fill": {
-                    "type": "gradient",
-                    "gradientType": "linear",
-                    "enabled": true,
-                    "rotation": 180,
-                    "size": {
-                      "height": 1
-                    },
-                    "colors": [
-                      {
-                        "color": "#FFE27A",
-                        "position": 0
-                      },
-                      {
-                        "color": "#FFC83D",
-                        "position": 0.45
-                      },
-                      {
-                        "color": "#FF9F1C",
-                        "position": 1
-                      }
-                    ]
-                  },
-                  "cornerRadius": 6,
-                  "padding": [
-                    5,
-                    8
-                  ],
-                  "children": [
-                    {
-                      "type": "text",
-                      "id": "CCZfc",
-                      "name": "Valeur",
-                      "fill": "$ink",
-                      "fontFamily": "$font-display",
-                      "fontSize": 13,
-                      "fontWeight": "900",
-                      "fontStyle": "italic",
-                      "content": "150cc"
-                    }
-                  ]
-                },
-                {
-                  "type": "frame",
-                  "id": "cJTJg",
-                  "name": "200cc",
-                  "fill": "#14304A",
-                  "cornerRadius": 6,
-                  "padding": [
-                    5,
-                    8
-                  ],
-                  "children": [
-                    {
-                      "type": "text",
-                      "id": "DknPw",
-                      "name": "Valeur",
-                      "fill": "$text",
-                      "fontFamily": "$font-display",
-                      "fontSize": 13,
-                      "fontWeight": "900",
-                      "fontStyle": "italic",
-                      "content": "200cc"
-                    }
-                  ]
-                }
-              ]
-            },
-            {
               "type": "ellipse",
               "id": "Cpy77",
               "x": 80,
@@ -14443,6 +13589,113 @@
                 },
                 {
                   "type": "frame",
+                  "id": "r2irS",
+                  "name": "Pièce CYLINDRÉE",
+                  "width": "fill_container",
+                  "height": 50,
+                  "stroke": "#2A5277",
+                  "strokeWidth": 1,
+                  "fill": "#0B1826",
+                  "cornerRadius": 8,
+                  "gap": 10,
+                  "padding": [
+                    0,
+                    6,
+                    0,
+                    10
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "DW6z7",
+                      "name": "Icône",
+                      "width": 20,
+                      "height": 20,
+                      "library": "lucide",
+                      "icon": "gauge",
+                      "fill": "$text-2"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "V3fb6",
+                      "name": "Textes",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "gXxSX",
+                          "name": "Catégorie",
+                          "fill": "$gold",
+                          "fontFamily": "$font-body",
+                          "fontSize": 10,
+                          "fontWeight": "800",
+                          "letterSpacing": 1.2,
+                          "content": "CYLINDRÉE"
+                        },
+                        {
+                          "type": "text",
+                          "id": "v8S0s",
+                          "name": "Nom",
+                          "fill": "$text",
+                          "fontFamily": "$font-body",
+                          "fontSize": 15,
+                          "fontWeight": "700",
+                          "content": "100cc · Urbain"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "IapCo",
+                      "name": "Précédent",
+                      "width": 40,
+                      "height": 40,
+                      "fill": "#1A3754",
+                      "cornerRadius": 8,
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "plpaR",
+                          "name": "Flèche",
+                          "width": 20,
+                          "height": 20,
+                          "library": "lucide",
+                          "icon": "chevron-left",
+                          "fill": "$gold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "kLlrl",
+                      "name": "Suivant",
+                      "width": 40,
+                      "height": 40,
+                      "fill": "#1A3754",
+                      "cornerRadius": 8,
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "GXyen",
+                          "name": "Flèche",
+                          "width": 20,
+                          "height": 20,
+                          "library": "lucide",
+                          "icon": "chevron-right",
+                          "fill": "$gold"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
                   "id": "wzkEs",
                   "name": "Pièce PERSONNALISATION",
                   "width": "fill_container",
@@ -14795,137 +14048,6 @@
                   "fontWeight": "900",
                   "fontStyle": "italic",
                   "content": "GARAGE"
-                },
-                {
-                  "type": "frame",
-                  "id": "TyIc2",
-                  "name": "Cylindrée",
-                  "stroke": "$gold",
-                  "strokeWidth": 1.5,
-                  "fill": "#0B1826E6",
-                  "cornerRadius": 9,
-                  "gap": 3,
-                  "padding": 3,
-                  "children": [
-                    {
-                      "type": "frame",
-                      "id": "yRFBM",
-                      "name": "50cc",
-                      "fill": "#14304A",
-                      "cornerRadius": 6,
-                      "padding": [
-                        5,
-                        8
-                      ],
-                      "children": [
-                        {
-                          "type": "text",
-                          "id": "P1NgyD",
-                          "name": "Valeur",
-                          "fill": "$text",
-                          "fontFamily": "$font-display",
-                          "fontSize": 13,
-                          "fontWeight": "900",
-                          "fontStyle": "italic",
-                          "content": "50cc"
-                        }
-                      ]
-                    },
-                    {
-                      "type": "frame",
-                      "id": "Z1g88j",
-                      "name": "100cc",
-                      "fill": "#14304A",
-                      "cornerRadius": 6,
-                      "padding": [
-                        5,
-                        8
-                      ],
-                      "children": [
-                        {
-                          "type": "text",
-                          "id": "s5Awo",
-                          "name": "Valeur",
-                          "fill": "$text",
-                          "fontFamily": "$font-display",
-                          "fontSize": 13,
-                          "fontWeight": "900",
-                          "fontStyle": "italic",
-                          "content": "100cc"
-                        }
-                      ]
-                    },
-                    {
-                      "type": "frame",
-                      "id": "MO8ce",
-                      "name": "150cc",
-                      "fill": {
-                        "type": "gradient",
-                        "gradientType": "linear",
-                        "enabled": true,
-                        "rotation": 180,
-                        "size": {
-                          "height": 1
-                        },
-                        "colors": [
-                          {
-                            "color": "#FFE27A",
-                            "position": 0
-                          },
-                          {
-                            "color": "#FFC83D",
-                            "position": 0.45
-                          },
-                          {
-                            "color": "#FF9F1C",
-                            "position": 1
-                          }
-                        ]
-                      },
-                      "cornerRadius": 6,
-                      "padding": [
-                        5,
-                        8
-                      ],
-                      "children": [
-                        {
-                          "type": "text",
-                          "id": "rBvzP",
-                          "name": "Valeur",
-                          "fill": "$ink",
-                          "fontFamily": "$font-display",
-                          "fontSize": 13,
-                          "fontWeight": "900",
-                          "fontStyle": "italic",
-                          "content": "150cc"
-                        }
-                      ]
-                    },
-                    {
-                      "type": "frame",
-                      "id": "inDGj",
-                      "name": "200cc",
-                      "fill": "#14304A",
-                      "cornerRadius": 6,
-                      "padding": [
-                        5,
-                        8
-                      ],
-                      "children": [
-                        {
-                          "type": "text",
-                          "id": "C8V4f",
-                          "name": "Valeur",
-                          "fill": "$text",
-                          "fontFamily": "$font-display",
-                          "fontSize": 13,
-                          "fontWeight": "900",
-                          "fontStyle": "italic",
-                          "content": "200cc"
-                        }
-                      ]
-                    }
-                  ]
                 }
               ]
             },
@@ -15729,137 +14851,6 @@
                   "fontWeight": "900",
                   "fontStyle": "italic",
                   "content": "GARAGE"
-                },
-                {
-                  "type": "frame",
-                  "id": "qSlXK",
-                  "name": "Cylindrée",
-                  "stroke": "$gold",
-                  "strokeWidth": 1.5,
-                  "fill": "#0B1826E6",
-                  "cornerRadius": 9,
-                  "gap": 3,
-                  "padding": 3,
-                  "children": [
-                    {
-                      "type": "frame",
-                      "id": "nCu8Q",
-                      "name": "50cc",
-                      "fill": "#14304A",
-                      "cornerRadius": 6,
-                      "padding": [
-                        5,
-                        8
-                      ],
-                      "children": [
-                        {
-                          "type": "text",
-                          "id": "UxaLk",
-                          "name": "Valeur",
-                          "fill": "$text",
-                          "fontFamily": "$font-display",
-                          "fontSize": 13,
-                          "fontWeight": "900",
-                          "fontStyle": "italic",
-                          "content": "50cc"
-                        }
-                      ]
-                    },
-                    {
-                      "type": "frame",
-                      "id": "y1Xy7W",
-                      "name": "100cc",
-                      "fill": "#14304A",
-                      "cornerRadius": 6,
-                      "padding": [
-                        5,
-                        8
-                      ],
-                      "children": [
-                        {
-                          "type": "text",
-                          "id": "qBLCB",
-                          "name": "Valeur",
-                          "fill": "$text",
-                          "fontFamily": "$font-display",
-                          "fontSize": 13,
-                          "fontWeight": "900",
-                          "fontStyle": "italic",
-                          "content": "100cc"
-                        }
-                      ]
-                    },
-                    {
-                      "type": "frame",
-                      "id": "GAGkJ",
-                      "name": "150cc",
-                      "fill": {
-                        "type": "gradient",
-                        "gradientType": "linear",
-                        "enabled": true,
-                        "rotation": 180,
-                        "size": {
-                          "height": 1
-                        },
-                        "colors": [
-                          {
-                            "color": "#FFE27A",
-                            "position": 0
-                          },
-                          {
-                            "color": "#FFC83D",
-                            "position": 0.45
-                          },
-                          {
-                            "color": "#FF9F1C",
-                            "position": 1
-                          }
-                        ]
-                      },
-                      "cornerRadius": 6,
-                      "padding": [
-                        5,
-                        8
-                      ],
-                      "children": [
-                        {
-                          "type": "text",
-                          "id": "PQnps",
-                          "name": "Valeur",
-                          "fill": "$ink",
-                          "fontFamily": "$font-display",
-                          "fontSize": 13,
-                          "fontWeight": "900",
-                          "fontStyle": "italic",
-                          "content": "150cc"
-                        }
-                      ]
-                    },
-                    {
-                      "type": "frame",
-                      "id": "gnF62",
-                      "name": "200cc",
-                      "fill": "#14304A",
-                      "cornerRadius": 6,
-                      "padding": [
-                        5,
-                        8
-                      ],
-                      "children": [
-                        {
-                          "type": "text",
-                          "id": "whOIr",
-                          "name": "Valeur",
-                          "fill": "$text",
-                          "fontFamily": "$font-display",
-                          "fontSize": 13,
-                          "fontWeight": "900",
-                          "fontStyle": "italic",
-                          "content": "200cc"
-                        }
-                      ]
-                    }
-                  ]
                 }
               ]
             },
@@ -32272,149 +31263,6 @@
               "children": [
                 {
                   "type": "frame",
-                  "id": "fGI7S",
-                  "name": "Cylindrée",
-                  "stroke": "$gold",
-                  "strokeWidth": 1.5,
-                  "fill": "#0B1826",
-                  "cornerRadius": 10,
-                  "gap": 4,
-                  "padding": 4,
-                  "alignItems": "center",
-                  "children": [
-                    {
-                      "type": "text",
-                      "id": "jLCgR",
-                      "name": "Libellé",
-                      "fill": "$text-3",
-                      "fontFamily": "$font-body",
-                      "fontSize": 11,
-                      "fontWeight": "900",
-                      "letterSpacing": 1,
-                      "content": "CC"
-                    },
-                    {
-                      "type": "frame",
-                      "id": "E7jNV",
-                      "name": "50cc",
-                      "fill": "#14304A",
-                      "cornerRadius": 7,
-                      "padding": [
-                        5,
-                        9
-                      ],
-                      "children": [
-                        {
-                          "type": "text",
-                          "id": "r8olb",
-                          "name": "Valeur",
-                          "fill": "$text",
-                          "fontFamily": "$font-display",
-                          "fontSize": 15,
-                          "fontWeight": "900",
-                          "fontStyle": "italic",
-                          "content": "50"
-                        }
-                      ]
-                    },
-                    {
-                      "type": "frame",
-                      "id": "yKEJX",
-                      "name": "100cc",
-                      "fill": "#14304A",
-                      "cornerRadius": 7,
-                      "padding": [
-                        5,
-                        9
-                      ],
-                      "children": [
-                        {
-                          "type": "text",
-                          "id": "VPTzJ",
-                          "name": "Valeur",
-                          "fill": "$text",
-                          "fontFamily": "$font-display",
-                          "fontSize": 15,
-                          "fontWeight": "900",
-                          "fontStyle": "italic",
-                          "content": "100"
-                        }
-                      ]
-                    },
-                    {
-                      "type": "frame",
-                      "id": "q4pae",
-                      "name": "150cc",
-                      "fill": {
-                        "type": "gradient",
-                        "gradientType": "linear",
-                        "enabled": true,
-                        "rotation": 180,
-                        "size": {
-                          "height": 1
-                        },
-                        "colors": [
-                          {
-                            "color": "#FFE27A",
-                            "position": 0
-                          },
-                          {
-                            "color": "#FFC83D",
-                            "position": 0.45
-                          },
-                          {
-                            "color": "#FF9F1C",
-                            "position": 1
-                          }
-                        ]
-                      },
-                      "cornerRadius": 7,
-                      "padding": [
-                        5,
-                        9
-                      ],
-                      "children": [
-                        {
-                          "type": "text",
-                          "id": "WXsYk",
-                          "name": "Valeur",
-                          "fill": "$ink",
-                          "fontFamily": "$font-display",
-                          "fontSize": 15,
-                          "fontWeight": "900",
-                          "fontStyle": "italic",
-                          "content": "150"
-                        }
-                      ]
-                    },
-                    {
-                      "type": "frame",
-                      "id": "t2j0d",
-                      "name": "200cc",
-                      "fill": "#14304A",
-                      "cornerRadius": 7,
-                      "padding": [
-                        5,
-                        9
-                      ],
-                      "children": [
-                        {
-                          "type": "text",
-                          "id": "Bt0uS",
-                          "name": "Valeur",
-                          "fill": "$text",
-                          "fontFamily": "$font-display",
-                          "fontSize": 15,
-                          "fontWeight": "900",
-                          "fontStyle": "italic",
-                          "content": "200"
-                        }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "type": "frame",
                   "id": "p3jeqs",
                   "name": "Aléatoire",
                   "fill": "#08121DCC",
@@ -32844,6 +31692,113 @@
                             {
                               "type": "icon",
                               "id": "vRWVa",
+                              "name": "Flèche",
+                              "width": 18,
+                              "height": 18,
+                              "library": "lucide",
+                              "icon": "chevron-right",
+                              "fill": "$gold"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "t8VziQ",
+                      "name": "Pièce CYLINDRÉE",
+                      "width": "fill_container",
+                      "height": 56,
+                      "stroke": "#2A5277",
+                      "strokeWidth": 1,
+                      "fill": "#0B1826",
+                      "cornerRadius": 8,
+                      "gap": 10,
+                      "padding": [
+                        0,
+                        6,
+                        0,
+                        10
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "zmQpf",
+                          "name": "Icône",
+                          "width": 20,
+                          "height": 20,
+                          "library": "lucide",
+                          "icon": "gauge",
+                          "fill": "$text-2"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "Rr2xG",
+                          "name": "Textes",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "x7LUQ8",
+                              "name": "Catégorie",
+                              "fill": "$gold",
+                              "fontFamily": "$font-body",
+                              "fontSize": 10,
+                              "fontWeight": "800",
+                              "letterSpacing": 1.2,
+                              "content": "CYLINDRÉE"
+                            },
+                            {
+                              "type": "text",
+                              "id": "BN8pR",
+                              "name": "Nom",
+                              "fill": "$text",
+                              "fontFamily": "$font-body",
+                              "fontSize": 15,
+                              "fontWeight": "700",
+                              "content": "100cc · Urbain"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "kVGxX",
+                          "name": "Précédent",
+                          "width": 44,
+                          "height": 44,
+                          "fill": "#1A3754",
+                          "cornerRadius": 8,
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "o8xq6",
+                              "name": "Flèche",
+                              "width": 18,
+                              "height": 18,
+                              "library": "lucide",
+                              "icon": "chevron-left",
+                              "fill": "$gold"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "CAH6M",
+                          "name": "Suivant",
+                          "width": 44,
+                          "height": 44,
+                          "fill": "#1A3754",
+                          "cornerRadius": 8,
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "FlFAr",
                               "name": "Flèche",
                               "width": 18,
                               "height": 18,
@@ -34796,149 +33751,6 @@
               "children": [
                 {
                   "type": "frame",
-                  "id": "qM6fp",
-                  "name": "Cylindrée",
-                  "stroke": "$gold",
-                  "strokeWidth": 1.5,
-                  "fill": "#0B1826",
-                  "cornerRadius": 10,
-                  "gap": 3.28,
-                  "padding": 3.28,
-                  "alignItems": "center",
-                  "children": [
-                    {
-                      "type": "text",
-                      "id": "zxUx4",
-                      "name": "Libellé",
-                      "fill": "$text-3",
-                      "fontFamily": "$font-body",
-                      "fontSize": 9.02,
-                      "fontWeight": "900",
-                      "letterSpacing": 1,
-                      "content": "CC"
-                    },
-                    {
-                      "type": "frame",
-                      "id": "vNdpU",
-                      "name": "50cc",
-                      "fill": "#14304A",
-                      "cornerRadius": 7,
-                      "padding": [
-                        4.1,
-                        7.38
-                      ],
-                      "children": [
-                        {
-                          "type": "text",
-                          "id": "wSrU1",
-                          "name": "Valeur",
-                          "fill": "$text",
-                          "fontFamily": "$font-display",
-                          "fontSize": 12.299999999999999,
-                          "fontWeight": "900",
-                          "fontStyle": "italic",
-                          "content": "50"
-                        }
-                      ]
-                    },
-                    {
-                      "type": "frame",
-                      "id": "xXpZM",
-                      "name": "100cc",
-                      "fill": "#14304A",
-                      "cornerRadius": 7,
-                      "padding": [
-                        4.1,
-                        7.38
-                      ],
-                      "children": [
-                        {
-                          "type": "text",
-                          "id": "QZS8e",
-                          "name": "Valeur",
-                          "fill": "$text",
-                          "fontFamily": "$font-display",
-                          "fontSize": 12.299999999999999,
-                          "fontWeight": "900",
-                          "fontStyle": "italic",
-                          "content": "100"
-                        }
-                      ]
-                    },
-                    {
-                      "type": "frame",
-                      "id": "VZu25",
-                      "name": "150cc",
-                      "fill": {
-                        "type": "gradient",
-                        "gradientType": "linear",
-                        "enabled": true,
-                        "rotation": 180,
-                        "size": {
-                          "height": 1
-                        },
-                        "colors": [
-                          {
-                            "color": "#FFE27A",
-                            "position": 0
-                          },
-                          {
-                            "color": "#FFC83D",
-                            "position": 0.45
-                          },
-                          {
-                            "color": "#FF9F1C",
-                            "position": 1
-                          }
-                        ]
-                      },
-                      "cornerRadius": 7,
-                      "padding": [
-                        4.1,
-                        7.38
-                      ],
-                      "children": [
-                        {
-                          "type": "text",
-                          "id": "rLino",
-                          "name": "Valeur",
-                          "fill": "$ink",
-                          "fontFamily": "$font-display",
-                          "fontSize": 12.299999999999999,
-                          "fontWeight": "900",
-                          "fontStyle": "italic",
-                          "content": "150"
-                        }
-                      ]
-                    },
-                    {
-                      "type": "frame",
-                      "id": "iPU01",
-                      "name": "200cc",
-                      "fill": "#14304A",
-                      "cornerRadius": 7,
-                      "padding": [
-                        4.1,
-                        7.38
-                      ],
-                      "children": [
-                        {
-                          "type": "text",
-                          "id": "e9RDro",
-                          "name": "Valeur",
-                          "fill": "$text",
-                          "fontFamily": "$font-display",
-                          "fontSize": 12.299999999999999,
-                          "fontWeight": "900",
-                          "fontStyle": "italic",
-                          "content": "200"
-                        }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "type": "frame",
                   "id": "qCCW0",
                   "name": "Aléatoire",
                   "fill": "#08121DCC",
@@ -35368,6 +34180,113 @@
                             {
                               "type": "icon",
                               "id": "yADmR",
+                              "name": "Flèche",
+                              "width": 14.76,
+                              "height": 14.76,
+                              "library": "lucide",
+                              "icon": "chevron-right",
+                              "fill": "$gold"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "UegpE",
+                      "name": "Pièce CYLINDRÉE",
+                      "width": "fill_container",
+                      "height": 46,
+                      "stroke": "#2A5277",
+                      "strokeWidth": 1,
+                      "fill": "#0B1826",
+                      "cornerRadius": 8,
+                      "gap": 8.2,
+                      "padding": [
+                        0,
+                        4.92,
+                        0,
+                        8.2
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "v6Or3",
+                          "name": "Icône",
+                          "width": 16.4,
+                          "height": 16.4,
+                          "library": "lucide",
+                          "icon": "gauge",
+                          "fill": "$text-2"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "konOG",
+                          "name": "Textes",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "xaaTi",
+                              "name": "Catégorie",
+                              "fill": "$gold",
+                              "fontFamily": "$font-body",
+                              "fontSize": 8.2,
+                              "fontWeight": "800",
+                              "letterSpacing": 1.2,
+                              "content": "CYLINDRÉE"
+                            },
+                            {
+                              "type": "text",
+                              "id": "M28Gar",
+                              "name": "Nom",
+                              "fill": "$text",
+                              "fontFamily": "$font-body",
+                              "fontSize": 12.299999999999999,
+                              "fontWeight": "700",
+                              "content": "100cc · Urbain"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "dLYfI",
+                          "name": "Précédent",
+                          "width": 34,
+                          "height": 34,
+                          "fill": "#1A3754",
+                          "cornerRadius": 8,
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "AEXue",
+                              "name": "Flèche",
+                              "width": 14.76,
+                              "height": 14.76,
+                              "library": "lucide",
+                              "icon": "chevron-left",
+                              "fill": "$gold"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "CA8eq",
+                          "name": "Suivant",
+                          "width": 34,
+                          "height": 34,
+                          "fill": "#1A3754",
+                          "cornerRadius": 8,
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "h4jIEq",
                               "name": "Flèche",
                               "width": 14.76,
                               "height": 14.76,
@@ -37320,149 +36239,6 @@
               "children": [
                 {
                   "type": "frame",
-                  "id": "lBKOS",
-                  "name": "Cylindrée",
-                  "stroke": "$gold",
-                  "strokeWidth": 1.5,
-                  "fill": "#0B1826",
-                  "cornerRadius": 10,
-                  "gap": 3.28,
-                  "padding": 3.28,
-                  "alignItems": "center",
-                  "children": [
-                    {
-                      "type": "text",
-                      "id": "BhdXF",
-                      "name": "Libellé",
-                      "fill": "$text-3",
-                      "fontFamily": "$font-body",
-                      "fontSize": 9.02,
-                      "fontWeight": "900",
-                      "letterSpacing": 1,
-                      "content": "CC"
-                    },
-                    {
-                      "type": "frame",
-                      "id": "pTmRm",
-                      "name": "50cc",
-                      "fill": "#14304A",
-                      "cornerRadius": 7,
-                      "padding": [
-                        4.1,
-                        7.38
-                      ],
-                      "children": [
-                        {
-                          "type": "text",
-                          "id": "hbvwY",
-                          "name": "Valeur",
-                          "fill": "$text",
-                          "fontFamily": "$font-display",
-                          "fontSize": 12.299999999999999,
-                          "fontWeight": "900",
-                          "fontStyle": "italic",
-                          "content": "50"
-                        }
-                      ]
-                    },
-                    {
-                      "type": "frame",
-                      "id": "s58Dq",
-                      "name": "100cc",
-                      "fill": "#14304A",
-                      "cornerRadius": 7,
-                      "padding": [
-                        4.1,
-                        7.38
-                      ],
-                      "children": [
-                        {
-                          "type": "text",
-                          "id": "cMv9T",
-                          "name": "Valeur",
-                          "fill": "$text",
-                          "fontFamily": "$font-display",
-                          "fontSize": 12.299999999999999,
-                          "fontWeight": "900",
-                          "fontStyle": "italic",
-                          "content": "100"
-                        }
-                      ]
-                    },
-                    {
-                      "type": "frame",
-                      "id": "iyM4O",
-                      "name": "150cc",
-                      "fill": {
-                        "type": "gradient",
-                        "gradientType": "linear",
-                        "enabled": true,
-                        "rotation": 180,
-                        "size": {
-                          "height": 1
-                        },
-                        "colors": [
-                          {
-                            "color": "#FFE27A",
-                            "position": 0
-                          },
-                          {
-                            "color": "#FFC83D",
-                            "position": 0.45
-                          },
-                          {
-                            "color": "#FF9F1C",
-                            "position": 1
-                          }
-                        ]
-                      },
-                      "cornerRadius": 7,
-                      "padding": [
-                        4.1,
-                        7.38
-                      ],
-                      "children": [
-                        {
-                          "type": "text",
-                          "id": "tfrxO",
-                          "name": "Valeur",
-                          "fill": "$ink",
-                          "fontFamily": "$font-display",
-                          "fontSize": 12.299999999999999,
-                          "fontWeight": "900",
-                          "fontStyle": "italic",
-                          "content": "150"
-                        }
-                      ]
-                    },
-                    {
-                      "type": "frame",
-                      "id": "wWpn3",
-                      "name": "200cc",
-                      "fill": "#14304A",
-                      "cornerRadius": 7,
-                      "padding": [
-                        4.1,
-                        7.38
-                      ],
-                      "children": [
-                        {
-                          "type": "text",
-                          "id": "bk7IF",
-                          "name": "Valeur",
-                          "fill": "$text",
-                          "fontFamily": "$font-display",
-                          "fontSize": 12.299999999999999,
-                          "fontWeight": "900",
-                          "fontStyle": "italic",
-                          "content": "200"
-                        }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "type": "frame",
                   "id": "znKL7",
                   "name": "Aléatoire",
                   "fill": "#08121DCC",
@@ -37892,6 +36668,113 @@
                             {
                               "type": "icon",
                               "id": "jRBm3",
+                              "name": "Flèche",
+                              "width": 14.76,
+                              "height": 14.76,
+                              "library": "lucide",
+                              "icon": "chevron-right",
+                              "fill": "$gold"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "BqGdT",
+                      "name": "Pièce CYLINDRÉE",
+                      "width": "fill_container",
+                      "height": 46,
+                      "stroke": "#2A5277",
+                      "strokeWidth": 1,
+                      "fill": "#0B1826",
+                      "cornerRadius": 8,
+                      "gap": 8.2,
+                      "padding": [
+                        0,
+                        4.92,
+                        0,
+                        8.2
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "BxBtV",
+                          "name": "Icône",
+                          "width": 16.4,
+                          "height": 16.4,
+                          "library": "lucide",
+                          "icon": "gauge",
+                          "fill": "$text-2"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "dgyHV",
+                          "name": "Textes",
+                          "width": "fill_container",
+                          "layout": "vertical",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "QCI3M",
+                              "name": "Catégorie",
+                              "fill": "$gold",
+                              "fontFamily": "$font-body",
+                              "fontSize": 8.2,
+                              "fontWeight": "800",
+                              "letterSpacing": 1.2,
+                              "content": "CYLINDRÉE"
+                            },
+                            {
+                              "type": "text",
+                              "id": "YQsgw",
+                              "name": "Nom",
+                              "fill": "$text",
+                              "fontFamily": "$font-body",
+                              "fontSize": 12.299999999999999,
+                              "fontWeight": "700",
+                              "content": "100cc · Urbain"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "kr8jn",
+                          "name": "Précédent",
+                          "width": 34,
+                          "height": 34,
+                          "fill": "#1A3754",
+                          "cornerRadius": 8,
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "aL5Ks",
+                              "name": "Flèche",
+                              "width": 14.76,
+                              "height": 14.76,
+                              "library": "lucide",
+                              "icon": "chevron-left",
+                              "fill": "$gold"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "Bv7vL",
+                          "name": "Suivant",
+                          "width": 34,
+                          "height": 34,
+                          "fill": "#1A3754",
+                          "cornerRadius": 8,
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "FQIuk",
                               "name": "Flèche",
                               "width": 14.76,
                               "height": 14.76,
@@ -39355,152 +38238,9 @@
               "x": 96,
               "y": 20,
               "name": "Haut du podium",
-              "gap": 6,
-              "children": [
-                {
-                  "type": "frame",
-                  "id": "OM5qb",
-                  "name": "Cylindrée",
-                  "stroke": "$gold",
-                  "strokeWidth": 1.5,
-                  "fill": "#0B1826",
-                  "cornerRadius": 10,
-                  "gap": 3,
-                  "padding": 3,
-                  "alignItems": "center",
-                  "children": [
-                    {
-                      "type": "text",
-                      "id": "xfML0",
-                      "name": "Libellé",
-                      "fill": "$text-3",
-                      "fontFamily": "$font-body",
-                      "fontSize": 8.25,
-                      "fontWeight": "900",
-                      "letterSpacing": 1,
-                      "content": "CC"
-                    },
-                    {
-                      "type": "frame",
-                      "id": "iWeuy",
-                      "name": "50cc",
-                      "fill": "#14304A",
-                      "cornerRadius": 7,
-                      "padding": [
-                        3.75,
-                        6.75
-                      ],
-                      "children": [
-                        {
-                          "type": "text",
-                          "id": "kNxkR",
-                          "name": "Valeur",
-                          "fill": "$text",
-                          "fontFamily": "$font-display",
-                          "fontSize": 11.25,
-                          "fontWeight": "900",
-                          "fontStyle": "italic",
-                          "content": "50"
-                        }
-                      ]
-                    },
-                    {
-                      "type": "frame",
-                      "id": "XEKc1",
-                      "name": "100cc",
-                      "fill": "#14304A",
-                      "cornerRadius": 7,
-                      "padding": [
-                        3.75,
-                        6.75
-                      ],
-                      "children": [
-                        {
-                          "type": "text",
-                          "id": "J8ppA4",
-                          "name": "Valeur",
-                          "fill": "$text",
-                          "fontFamily": "$font-display",
-                          "fontSize": 11.25,
-                          "fontWeight": "900",
-                          "fontStyle": "italic",
-                          "content": "100"
-                        }
-                      ]
-                    },
-                    {
-                      "type": "frame",
-                      "id": "O4Uzd",
-                      "name": "150cc",
-                      "fill": {
-                        "type": "gradient",
-                        "gradientType": "linear",
-                        "enabled": true,
-                        "rotation": 180,
-                        "size": {
-                          "height": 1
-                        },
-                        "colors": [
-                          {
-                            "color": "#FFE27A",
-                            "position": 0
-                          },
-                          {
-                            "color": "#FFC83D",
-                            "position": 0.45
-                          },
-                          {
-                            "color": "#FF9F1C",
-                            "position": 1
-                          }
-                        ]
-                      },
-                      "cornerRadius": 7,
-                      "padding": [
-                        3.75,
-                        6.75
-                      ],
-                      "children": [
-                        {
-                          "type": "text",
-                          "id": "kCMDr",
-                          "name": "Valeur",
-                          "fill": "$ink",
-                          "fontFamily": "$font-display",
-                          "fontSize": 11.25,
-                          "fontWeight": "900",
-                          "fontStyle": "italic",
-                          "content": "150"
-                        }
-                      ]
-                    },
-                    {
-                      "type": "frame",
-                      "id": "R6bMgj",
-                      "name": "200cc",
-                      "fill": "#14304A",
-                      "cornerRadius": 7,
-                      "padding": [
-                        3.75,
-                        6.75
-                      ],
-                      "children": [
-                        {
-                          "type": "text",
-                          "id": "uvMiv",
-                          "name": "Valeur",
-                          "fill": "$text",
-                          "fontFamily": "$font-display",
-                          "fontSize": 11.25,
-                          "fontWeight": "900",
-                          "fontStyle": "italic",
-                          "content": "200"
-                        }
-                      ]
-                    }
-                  ]
-                }
-              ]
+              "width": "fit_content(160)",
+              "height": "fit_content(27.5)",
+              "gap": 6
             },
             {
               "type": "frame",
@@ -39957,6 +38697,113 @@
                         {
                           "type": "icon",
                           "id": "V6kMH",
+                          "name": "Flèche",
+                          "width": 17.099999999999998,
+                          "height": 17.099999999999998,
+                          "library": "lucide",
+                          "icon": "chevron-right",
+                          "fill": "$gold"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "mCHPl",
+                  "name": "Pièce CYLINDRÉE",
+                  "width": "fill_container",
+                  "height": 54,
+                  "stroke": "#2A5277",
+                  "strokeWidth": 1,
+                  "fill": "#0B1826",
+                  "cornerRadius": 8,
+                  "gap": 9.5,
+                  "padding": [
+                    0,
+                    5.699999999999999,
+                    0,
+                    9.5
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "L51gO5",
+                      "name": "Icône",
+                      "width": 19,
+                      "height": 19,
+                      "library": "lucide",
+                      "icon": "gauge",
+                      "fill": "$text-2"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "K5GOgq",
+                      "name": "Textes",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "sZsoL",
+                          "name": "Catégorie",
+                          "fill": "$gold",
+                          "fontFamily": "$font-body",
+                          "fontSize": 9.5,
+                          "fontWeight": "800",
+                          "letterSpacing": 1.2,
+                          "content": "CYLINDRÉE"
+                        },
+                        {
+                          "type": "text",
+                          "id": "IQoSp",
+                          "name": "Nom",
+                          "fill": "$text",
+                          "fontFamily": "$font-body",
+                          "fontSize": 14.25,
+                          "fontWeight": "700",
+                          "content": "100cc · Urbain"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "K4cHG",
+                      "name": "Précédent",
+                      "width": 42,
+                      "height": 42,
+                      "fill": "#1A3754",
+                      "cornerRadius": 8,
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "u3M7u",
+                          "name": "Flèche",
+                          "width": 17.099999999999998,
+                          "height": 17.099999999999998,
+                          "library": "lucide",
+                          "icon": "chevron-left",
+                          "fill": "$gold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "Fhihq",
+                      "name": "Suivant",
+                      "width": 42,
+                      "height": 42,
+                      "fill": "#1A3754",
+                      "cornerRadius": 8,
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "ZhIqW",
                           "name": "Flèche",
                           "width": 17.099999999999998,
                           "height": 17.099999999999998,
@@ -40549,152 +39396,9 @@
               "x": 20,
               "y": 120,
               "name": "Haut du podium",
-              "gap": 6,
-              "children": [
-                {
-                  "type": "frame",
-                  "id": "UGRjZ",
-                  "name": "Cylindrée",
-                  "stroke": "$gold",
-                  "strokeWidth": 1.5,
-                  "fill": "#0B1826",
-                  "cornerRadius": 10,
-                  "gap": 3.2,
-                  "padding": 3.2,
-                  "alignItems": "center",
-                  "children": [
-                    {
-                      "type": "text",
-                      "id": "IvobP",
-                      "name": "Libellé",
-                      "fill": "$text-3",
-                      "fontFamily": "$font-body",
-                      "fontSize": 8.8,
-                      "fontWeight": "900",
-                      "letterSpacing": 1,
-                      "content": "CC"
-                    },
-                    {
-                      "type": "frame",
-                      "id": "ZhUQD",
-                      "name": "50cc",
-                      "fill": "#14304A",
-                      "cornerRadius": 7,
-                      "padding": [
-                        4,
-                        7.2
-                      ],
-                      "children": [
-                        {
-                          "type": "text",
-                          "id": "h6Yii1",
-                          "name": "Valeur",
-                          "fill": "$text",
-                          "fontFamily": "$font-display",
-                          "fontSize": 12,
-                          "fontWeight": "900",
-                          "fontStyle": "italic",
-                          "content": "50"
-                        }
-                      ]
-                    },
-                    {
-                      "type": "frame",
-                      "id": "F5rfJr",
-                      "name": "100cc",
-                      "fill": "#14304A",
-                      "cornerRadius": 7,
-                      "padding": [
-                        4,
-                        7.2
-                      ],
-                      "children": [
-                        {
-                          "type": "text",
-                          "id": "wbPOm",
-                          "name": "Valeur",
-                          "fill": "$text",
-                          "fontFamily": "$font-display",
-                          "fontSize": 12,
-                          "fontWeight": "900",
-                          "fontStyle": "italic",
-                          "content": "100"
-                        }
-                      ]
-                    },
-                    {
-                      "type": "frame",
-                      "id": "Ure8F",
-                      "name": "150cc",
-                      "fill": {
-                        "type": "gradient",
-                        "gradientType": "linear",
-                        "enabled": true,
-                        "rotation": 180,
-                        "size": {
-                          "height": 1
-                        },
-                        "colors": [
-                          {
-                            "color": "#FFE27A",
-                            "position": 0
-                          },
-                          {
-                            "color": "#FFC83D",
-                            "position": 0.45
-                          },
-                          {
-                            "color": "#FF9F1C",
-                            "position": 1
-                          }
-                        ]
-                      },
-                      "cornerRadius": 7,
-                      "padding": [
-                        4,
-                        7.2
-                      ],
-                      "children": [
-                        {
-                          "type": "text",
-                          "id": "lma0L",
-                          "name": "Valeur",
-                          "fill": "$ink",
-                          "fontFamily": "$font-display",
-                          "fontSize": 12,
-                          "fontWeight": "900",
-                          "fontStyle": "italic",
-                          "content": "150"
-                        }
-                      ]
-                    },
-                    {
-                      "type": "frame",
-                      "id": "i4ADvy",
-                      "name": "200cc",
-                      "fill": "#14304A",
-                      "cornerRadius": 7,
-                      "padding": [
-                        4,
-                        7.2
-                      ],
-                      "children": [
-                        {
-                          "type": "text",
-                          "id": "Ivrxr",
-                          "name": "Valeur",
-                          "fill": "$text",
-                          "fontFamily": "$font-display",
-                          "fontSize": 12,
-                          "fontWeight": "900",
-                          "fontStyle": "italic",
-                          "content": "200"
-                        }
-                      ]
-                    }
-                  ]
-                }
-              ]
+              "width": "fit_content(170.8)",
+              "height": "fit_content(28.400000000000002)",
+              "gap": 6
             },
             {
               "type": "frame",
@@ -41150,6 +39854,113 @@
                         {
                           "type": "icon",
                           "id": "GjUZr",
+                          "name": "Flèche",
+                          "width": 18,
+                          "height": 18,
+                          "library": "lucide",
+                          "icon": "chevron-right",
+                          "fill": "$gold"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "wQmG1",
+                  "name": "Pièce CYLINDRÉE",
+                  "width": "fill_container",
+                  "height": 58,
+                  "stroke": "#2A5277",
+                  "strokeWidth": 1,
+                  "fill": "#0B1826",
+                  "cornerRadius": 8,
+                  "gap": 10,
+                  "padding": [
+                    0,
+                    6,
+                    0,
+                    10
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "ZRRZ5",
+                      "name": "Icône",
+                      "width": 20,
+                      "height": 20,
+                      "library": "lucide",
+                      "icon": "gauge",
+                      "fill": "$text-2"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "dhJRC",
+                      "name": "Textes",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "zP92r",
+                          "name": "Catégorie",
+                          "fill": "$gold",
+                          "fontFamily": "$font-body",
+                          "fontSize": 10,
+                          "fontWeight": "800",
+                          "letterSpacing": 1.2,
+                          "content": "CYLINDRÉE"
+                        },
+                        {
+                          "type": "text",
+                          "id": "dU74f",
+                          "name": "Nom",
+                          "fill": "$text",
+                          "fontFamily": "$font-body",
+                          "fontSize": 15,
+                          "fontWeight": "700",
+                          "content": "100cc · Urbain"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "Y0LdO",
+                      "name": "Précédent",
+                      "width": 46,
+                      "height": 46,
+                      "fill": "#1A3754",
+                      "cornerRadius": 8,
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "kLh6O",
+                          "name": "Flèche",
+                          "width": 18,
+                          "height": 18,
+                          "library": "lucide",
+                          "icon": "chevron-left",
+                          "fill": "$gold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "iNc0d",
+                      "name": "Suivant",
+                      "width": 46,
+                      "height": 46,
+                      "fill": "#1A3754",
+                      "cornerRadius": 8,
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "vt0x6",
                           "name": "Flèche",
                           "width": 18,
                           "height": 18,
