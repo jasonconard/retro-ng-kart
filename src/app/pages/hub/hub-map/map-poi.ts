@@ -15,7 +15,16 @@ import { IslandInfo, IslandSite } from "../../../engine/hub/island";
  */
 
 export type PoiKind =
-  "circuit" | "arena" | "place" | "town" | "port" | "bridge" | "nature";
+  | "todo"
+  | "won"
+  | "circuit"
+  | "arena"
+  | "place"
+  | "town"
+  | "port"
+  | "bridge"
+  | "nature"
+  | "friend";
 
 export type PoiRank = 1 | 2 | 3;
 
@@ -33,6 +42,10 @@ export interface MapPoi {
 
 /** The kinds in the legend's order, their names */
 export const POI_KINDS: readonly { kind: PoiKind; label: string }[] = [
+  // (the challenges' starts: the map's, not island.json's; the friends: an online
+  // party's players)
+  { kind: "todo", label: "Défis à faire" },
+  { kind: "won", label: "Défis réussis" },
   { kind: "circuit", label: "Circuits" },
   { kind: "arena", label: "Arènes" },
   { kind: "place", label: "Lieux" },
@@ -40,6 +53,7 @@ export const POI_KINDS: readonly { kind: PoiKind; label: string }[] = [
   { kind: "port", label: "Ports" },
   { kind: "bridge", label: "Ponts et tunnels" },
   { kind: "nature", label: "Nature" },
+  { kind: "friend", label: "Amis" },
 ];
 
 /** The sites' kinds on the map */

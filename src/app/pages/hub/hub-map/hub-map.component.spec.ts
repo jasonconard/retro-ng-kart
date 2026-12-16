@@ -81,6 +81,11 @@ describe("HubMapComponent: the island's big map", () => {
 
   beforeEach(async () => {
     localStorage.clear();
+    // (the challenges' starts hidden: the island's own points under test)
+    localStorage.setItem(
+      "retro-ng-kart.hub-map.hidden.v1",
+      JSON.stringify(["todo", "won"])
+    );
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
     vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("offline"));
     hub = new FakeHub();
@@ -174,11 +179,22 @@ describe("HubMapComponent: the island's big map", () => {
     expect(map.nearest()).toEqual({ x: 100, y: 200 });
   });
 
+  it("shows the challenges' starts as a kind of their own", async () => {
+    localStorage.clear();
+    await create();
+    expect(map.counts().todo).toBeGreaterThan(0);
+    expect(
+      element.querySelectorAll(".poi.k-todo, .poi.group.k-todo").length
+    ).toBeGreaterThan(0);
+  });
+
   it("hides a kind from the legend, and remembers it", async () => {
     await create();
-    const circuits = element.querySelector<HTMLInputElement>(
-      ".legend .filter input"
-    )!;
+    const circuits = [
+      ...element.querySelectorAll<HTMLElement>(".legend .filter"),
+    ]
+      .find((f) => f.textContent?.includes("Circuits"))!
+      .querySelector<HTMLInputElement>("input")!;
     circuits.click();
     await fixture.whenStable();
     expect(element.querySelectorAll(".poi").length).toBe(0);
@@ -186,7 +202,9 @@ describe("HubMapComponent: the island's big map", () => {
     await create();
     expect(map.hidden().has("circuit")).toBe(true);
     expect(
-      element.querySelector<HTMLInputElement>(".legend .filter input")!.checked
+      [...element.querySelectorAll<HTMLElement>(".legend .filter")]
+        .find((f) => f.textContent?.includes("Circuits"))!
+        .querySelector<HTMLInputElement>("input")!.checked
     ).toBe(false);
   });
 

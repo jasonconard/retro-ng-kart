@@ -61,6 +61,7 @@
             class="poi"
             [class]="'poi k-' + p.poi.kind"
             [class.r3]="p.poi.rank === 3"
+            [class.tracked]="p.poi.id === trackedId()"
             [class.named]="p.named"
             [style.transform]="'translate(' + p.sx + 'px,' + p.sy + 'px)'"
           >
@@ -264,6 +265,34 @@
         </svg>
       </button>
     </div>
+
+    <!-- The challenge followed: a bubble beside its start (design: « Carte (mix) ») -->
+    @if (trackedBubble(); as tb) {
+      <section
+        class="tracked-bubble ctl"
+        [style.left.px]="tb.left"
+        [style.top.px]="tb.top"
+      >
+        <span class="eyebrow">Défi suivi · {{ tb.region }}</span>
+        <b>{{ tb.challenge.name }}</b>
+        <span class="detail">{{ tb.detail }}</span>
+        <button
+          type="button"
+          class="travel"
+          data-sfx="confirm"
+          [disabled]="busy()"
+          (click)="travelTracked(tb.challenge)"
+        >
+          @if (padActive()) {
+            <app-pad-button glyph="A" />
+          }
+          Voyage rapide
+          @if (tb.distance) {
+            · {{ tb.distance }}
+          }
+        </button>
+      </section>
+    }
 
     @if (target(); as t) {
       <section

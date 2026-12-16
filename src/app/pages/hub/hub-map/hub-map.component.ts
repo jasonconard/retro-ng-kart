@@ -17,6 +17,14 @@ import { HubService } from "../../../engine/hub/hub.service";
 import { GamepadService } from "../../../engine/services/gamepad.service";
 import { ControlsService } from "../../../engine/services/controls.service";
 import { PadButtonComponent } from "../../../shared/pad-key/pad-key.component";
+import { ChallengeService } from "../../../engine/hub/challenges/challenge.service";
+import {
+  CHALLENGES,
+  Challenge,
+  formatValue,
+} from "../../../engine/hub/challenges/challenge-catalog";
+import { CARNET_REGIONS } from "../../../engine/hub/carnet/carnet-catalog";
+import { distanceText } from "../../../shared/speedometer/speedometer";
 import { HubMapService } from "./hub-map.service";
 import { MultiService, PlayerSpot } from "../../../engine/multi/multi.service";
 import {
@@ -42,6 +50,10 @@ import {
 
 /** The kinds' icons (24×24, stroked) */
 const ICONS: Record<PoiKind, string> = {
+  todo: "M5 21V4M5 4h12l-2 4 2 4H5",
+  won: "M5 12l5 5 9-10",
+  friend:
+    "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8",
   circuit: "M6 21V4M6 4h11l-2.5 4L17 12H6",
   arena: "M4 4l11 11M20 4L9 15M6 16l-2 4M18 16l2 4M5 13l6 6M19 13l-6 6",
   place: "M3 21h18M5 21v-9M10 21v-9M14 21v-9M19 21v-9M2 10l10-6 10 6z",
@@ -149,16 +161,98 @@ export class HubMapComponent {
     width: 0,
     height: 0,
   });
+  private readonly challenges = inject(ChallengeService);
+  /** The island's points, and the challenges' starts (to do, or won: a medal) */
   readonly pois = computed(() => {
     const info = this.hub.islandInfo();
-    return info ? islandPois(info) : [];
+    if (!info) {
+      return [];
+    }
+    const medals = this.challenges.medals();
+    const starts: MapPoi[] = CHALLENGES.flatMap((challenge) => {
+      const start = this.challenges.startOf(challenge);
+      return start
+        ? [
+            {
+              id: `challenge-${challenge.id}`,
+              kind: medals[challenge.id] > 0 ? "won" : "todo",
+              name: challenge.name,
+              x: start.x,
+              y: start.y,
+              rank: 1,
+            } satisfies MapPoi,
+          ]
+        : [];
+    });
+    return [...islandPois(info), ...starts];
   });
+  /** The challenge followed: its start's id among the points */
+  readonly trackedId = computed(() => {
+    const tracked = this.challenges.tracked();
+    return tracked ? `challenge-${tracked.id}` : null;
+  });
+  /**
+   * The challenge followed, a bubble beside its start (a wide map, nothing aimed):
+   * its region, its name, the gold's goal and the record, « Voyage rapide »
+   */
+  readonly trackedBubble = computed(() => {
+    const challenge = this.challenges.tracked();
+    const view = this.view();
+    const start = challenge ? this.challenges.startOf(challenge) : null;
+    if (
+      !challenge ||
+      !start ||
+      this.target() ||
+      this.hidden().has("todo") ||
+      view.width < 720 ||
+      view.height < 420
+    ) {
+      return null;
+    }
+    const [sx, sy] = this.at(start.x, start.y);
+    if (sx < 0 || sy < 0 || sx > view.width || sy > view.height) {
+      return null;
+    }
+    const width = 320;
+    const best = this.challenges.best()[challenge.id];
+    const kart = this.kartAt();
+    return {
+      challenge,
+      region: CARNET_REGIONS.find((r) => r.id === challenge.region)?.name ?? "",
+      detail: [
+        `Or : ${formatValue(challenge, challenge.medals[2])}`,
+        ...(best == null ? [] : [`ton record ${formatValue(challenge, best)}`]),
+      ].join(" · "),
+      distance: kart
+        ? distanceText(Math.hypot(kart.x - start.x, kart.y - start.y))
+        : "",
+      left: Math.max(
+        12,
+        sx + 30 + width <= view.width - 76 ? sx + 30 : sx - 30 - width
+      ),
+      top: Math.min(Math.max(12, sy - 30), view.height - 150 - 12),
+    };
+  });
+
+  /** « Voyage rapide » to the challenge followed: the kart there, the map closed */
+  async travelTracked(challenge: Challenge) {
+    if (this.busy()) {
+      return;
+    }
+    this.busy.set(true);
+    const there = await this.challenges.travel(challenge);
+    this.busy.set(false);
+    if (there) {
+      this.closed.emit(true);
+    }
+  }
   readonly hidden = signal(loadHiddenKinds());
   readonly counts = computed(() => {
     const counts: Partial<Record<PoiKind, number>> = {};
     for (const poi of this.pois()) {
       counts[poi.kind] = (counts[poi.kind] ?? 0) + 1;
     }
+    counts.friend = this.players().length;
     return counts;
   });
   readonly legendOpen = signal(true);
@@ -197,7 +291,7 @@ export class HubMapComponent {
   /** An online party's other players on the island, where they are */
   readonly players = signal<readonly PlayerSpot[]>([]);
   readonly playersShown = computed(() =>
-    this.players().map((spot) => {
+    (this.hidden().has("friend") ? [] : this.players()).map((spot) => {
       const [sx, sy] = this.at(spot.x, spot.y);
       return { spot, sx, sy };
     })
@@ -239,7 +333,8 @@ export class HubMapComponent {
       (x, y) => toScreen(view, size, x, y),
       view.width,
       view.height,
-      new Set(aimed ? [aimed] : [])
+      // (the aimed point, the challenge followed: always apart, named)
+      new Set([aimed, this.trackedId()].filter((id): id is string => !!id))
     );
   });
   /** The same, the point under the mouse named too */
