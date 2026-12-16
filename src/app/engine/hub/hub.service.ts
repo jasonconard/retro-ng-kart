@@ -145,7 +145,7 @@ import {
   ThreeWebGPUModule,
 } from "../render/renderer-factory";
 import { CompileOptions, WARM_LAYER, compileEverywhere } from "./hub-compile";
-import { HubCompileWatch } from "./hub-compile-watch";
+import { HubCompileWatch, compileReport } from "./hub-compile-watch";
 import { HUB_PERF_KEY, HubPerf, HubPerfResult } from "./hub-perf";
 import { placeFocus } from "./hub-place-view";
 import {
@@ -3199,6 +3199,11 @@ export class HubService implements HubDebugHost {
   /** What was compiled while playing (hubDebug.compiles) */
   debugCompiles() {
     return this.compileWatch.read();
+  }
+
+  /** The compilations while playing, as text (the FPS line's detail) */
+  compileReport(): string {
+    return compileReport(this.compileWatch.read(), this.profile.name);
   }
 
   /** The next frames' CPU and GPU times, the island's load (hubDebug.perf) */

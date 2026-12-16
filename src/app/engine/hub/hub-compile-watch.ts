@@ -24,6 +24,10 @@ export interface CompileEntry {
   target: "screen" | "texture";
   material: string;
   object: string;
+  /** Its named parents, nearest first (an anonymous mesh's owner) */
+  parents: string;
+  /** Its geometry's attributes (an anonymous mesh told apart) */
+  attributes: string;
 }
 
 export interface CompileStats {
@@ -36,19 +40,30 @@ export interface CompileStats {
   /** Frames longer than HITCH_MS while playing */
   hitches: number;
   recent: CompileEntry[];
+  /** The renderer's backend (Safari, an old device: WebGL in WebGPU's place) */
+  backend: "webgpu" | "webgl2" | "?";
+}
+
+interface ObjectLike {
+  name?: string;
+  type?: string;
+  isInstancedMesh?: boolean;
+  parent?: ObjectLike | null;
 }
 
 interface RenderObjectLike {
-  object?: { name?: string; type?: string; isInstancedMesh?: boolean };
+  object?: ObjectLike;
   material?: { name?: string; type?: string };
+  geometry?: { attributes?: Record<string, unknown> };
   context?: { renderTarget?: unknown };
 }
 
 interface Wrappable {
   backend?: {
+    isWebGPUBackend?: boolean;
     createRenderPipeline?: (
       renderObject: RenderObjectLike,
-      promises: unknown
+      promises: unknown,
     ) => unknown;
   };
   _nodes?: { getForRender?: (...args: unknown[]) => unknown };
@@ -57,10 +72,18 @@ interface Wrappable {
 export class HubCompileWatch {
   private playing = false;
   private since = 0;
+  private backend: CompileStats["backend"] = "?";
   private stats: CompileStats = HubCompileWatch.empty();
 
   private static empty(): CompileStats {
-    return { sync: 0, background: 0, nodeMs: 0, hitches: 0, recent: [] };
+    return {
+      sync: 0,
+      background: 0,
+      nodeMs: 0,
+      hitches: 0,
+      recent: [],
+      backend: "?",
+    };
   }
 
   /** The renderer's pipelines and TSL builds counted from now on */
@@ -68,6 +91,9 @@ export class HubCompileWatch {
     const target = renderer as unknown as Wrappable;
     const backend = target.backend;
     const create = backend?.createRenderPipeline;
+    if (backend) {
+      this.backend = backend.isWebGPUBackend ? "webgpu" : "webgl2";
+    }
     if (backend && create) {
       backend.createRenderPipeline = (renderObject, promises) => {
         this.pipeline(renderObject, !promises);
@@ -109,7 +135,11 @@ export class HubCompileWatch {
 
   /** What was compiled while playing */
   read(): CompileStats {
-    return { ...this.stats, recent: [...this.stats.recent] };
+    return {
+      ...this.stats,
+      recent: [...this.stats.recent],
+      backend: this.backend,
+    };
   }
 
   private pipeline(renderObject: RenderObjectLike, sync: boolean) {
@@ -131,9 +161,50 @@ export class HubCompileWatch {
       object:
         (object?.name || object?.type || "?") +
         (object?.isInstancedMesh ? " (instances)" : ""),
+      parents: namedParents(object),
+      attributes: Object.keys(renderObject.geometry?.attributes ?? {}).join(
+        ",",
+      ),
     });
     if (this.stats.recent.length > KEPT) {
       this.stats.recent.shift();
     }
   }
+}
+
+/** An object's named parents, nearest first (3 at most; the scene's left out) */
+function namedParents(object: ObjectLike | undefined): string {
+  const names: string[] = [];
+  for (
+    let parent = object?.parent;
+    parent && names.length < 3;
+    parent = parent.parent
+  ) {
+    if (parent.name && parent.type !== "Scene") {
+      names.push(parent.name);
+    }
+  }
+  return names.join(" < ");
+}
+
+/** The compilations as text (the FPS line's detail, to copy and send) */
+export function compileReport(stats: CompileStats, profile: string): string {
+  const lines = [
+    `${stats.backend} · ${profile} · ${stats.sync} compil. · ${stats.background} en fond · ${stats.hitches} sacc. · nœuds ${Math.round(stats.nodeMs)} ms`,
+  ];
+  for (const entry of stats.recent.filter((one) => one.sync).slice(-12)) {
+    lines.push(
+      [
+        `${(entry.at / 1000).toFixed(1)} s`,
+        entry.target === "screen" ? "écran" : "texture",
+        entry.material,
+        entry.object,
+        entry.parents,
+        entry.attributes,
+      ]
+        .filter(Boolean)
+        .join(" · "),
+    );
+  }
+  return lines.join("\n");
 }

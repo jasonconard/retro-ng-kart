@@ -206,6 +206,10 @@ export class HubPageComponent implements OnDestroy {
   );
   /** The pause menu open: the game frozen under it */
   readonly pauseOpen = signal(false);
+  /** The compilations' detail under the FPS (a tap on it): its text, null closed */
+  readonly compileDetail = signal<string | null>(null);
+  /** The detail copied (a moment's word on its button) */
+  readonly compileCopied = signal(false);
   private readonly pauseView = viewChild(HubPauseComponent);
   private readonly racePauseView = viewChild(RacePauseComponent);
   /** The pause's tab (Carte, Défis, Carnet, Garage, En ligne, Options) */
@@ -1066,5 +1070,31 @@ export class HubPageComponent implements OnDestroy {
   touch(event: Event, key: ControlsKey, pressed: boolean) {
     event.preventDefault();
     this.controls.touchButton(key, pressed);
+  }
+
+  /** The FPS tapped: the compilations' detail shown (taken now), or closed */
+  toggleCompileDetail() {
+    this.compileCopied.set(false);
+    this.compileDetail.set(
+      this.compileDetail() === null ? this.hub.compileReport() : null
+    );
+  }
+
+  /** The detail taken again (what was compiled since) */
+  refreshCompileDetail() {
+    this.compileCopied.set(false);
+    this.compileDetail.set(this.hub.compileReport());
+  }
+
+  /** The detail copied, to be sent */
+  copyCompileDetail() {
+    const text = this.compileDetail();
+    if (text === null) {
+      return;
+    }
+    void navigator.clipboard?.writeText(text).then(
+      () => this.compileCopied.set(true),
+      () => undefined
+    );
   }
 }

@@ -81,8 +81,14 @@
         </span>
       }
       @if (showFps()) {
-        <span class="fps"
-          ><span class="fps-n">{{ hub.hud().fps }}</span> FPS
+        <!-- (a tap: what was compiled while playing, in detail, to copy) -->
+        <button
+          type="button"
+          class="fps"
+          [attr.aria-expanded]="compileDetail() !== null"
+          (click)="toggleCompileDetail()"
+        >
+          <span class="fps-n">{{ hub.hud().fps }}</span> FPS
           <span class="fps-profile">· {{ hub.hud().profile }}</span>
           <!-- (what was compiled while playing, the frames over 50 ms: the hitches' why) -->
           <span
@@ -90,8 +96,24 @@
             title="Pipelines compilés en jouant · images de plus de 50 ms"
             >· {{ hub.hud().compiles }} compil. ·
             {{ hub.hud().hitches }} sacc.</span
-          ></span
-        >
+          >
+        </button>
+        @if (compileDetail(); as detail) {
+          <div class="compile-detail" role="dialog" aria-label="Compilations">
+            <pre>{{ detail }}</pre>
+            <div class="compile-actions">
+              <button type="button" (click)="refreshCompileDetail()">
+                Actualiser
+              </button>
+              <button type="button" (click)="copyCompileDetail()">
+                {{ compileCopied() ? "Copié" : "Copier" }}
+              </button>
+              <button type="button" (click)="toggleCompileDetail()">
+                Fermer
+              </button>
+            </div>
+          </div>
+        }
       }
     </div>
     @if (showTouch()) {

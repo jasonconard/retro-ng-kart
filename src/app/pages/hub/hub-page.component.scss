@@ -659,8 +659,7 @@ $under-bar: calc(#{$top} + var(--bar) - 2px);
     z-index: 20;
     right: max(16px, var(--safe-right));
     bottom: calc(
-      max(16px, var(--safe-bottom)) + 84px * var(--touch-scale, 1) +
-        16px
+      max(16px, var(--safe-bottom)) + 84px * var(--touch-scale, 1) + 16px
     );
     display: inline-flex;
     align-items: center;
@@ -700,10 +699,7 @@ $under-bar: calc(#{$top} + var(--bar) - 2px);
 
     right: auto;
     bottom: $bottom;
-    left: min(
-      calc(50% + var(--speedometer-size) * 0.6),
-      var(--beside-buttons)
-    );
+    left: min(calc(50% + var(--speedometer-size) * 0.6), var(--beside-buttons));
   }
 
   &.buttons-left .speedometer {
@@ -1009,6 +1005,9 @@ $top-radius: 12px;
 }
 
 .fps {
+  font: inherit;
+  pointer-events: auto;
+  cursor: pointer;
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -1473,6 +1472,52 @@ $top-radius: 12px;
       left: $left;
       transform: none;
     }
+  }
+}
 
+// The compilations' detail (a tap on the FPS): under the bar, at its right, to copy
+.compile-detail {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 8px);
+  right: 0;
+  width: min(560px, calc(100vw - 24px));
+  max-height: 60vh;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid $rr-line-2;
+  border-radius: 10px;
+  background: rgba(8, 18, 29, 0.92);
+  pointer-events: auto;
+  text-shadow: none;
+
+  pre {
+    margin: 0;
+    overflow: auto;
+    color: $rr-green;
+    font-size: 11px;
+    line-height: 1.4;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+}
+
+.compile-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+
+  button {
+    min-height: 36px;
+    padding: 0 12px;
+    border: 1px solid $rr-line-2;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.08);
+    color: white;
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
   }
 }

@@ -1,4 +1,4 @@
-import { HITCH_MS, HubCompileWatch } from "./hub-compile-watch";
+import { HITCH_MS, HubCompileWatch, compileReport } from "./hub-compile-watch";
 import type { HubRenderer } from "./hub-node-materials";
 
 /** A renderer's insides as three has them: its backend's pipelines, its TSL builds */
@@ -6,6 +6,7 @@ function fakeRenderer() {
   const made: boolean[] = [];
   const renderer = {
     backend: {
+      isWebGPUBackend: true,
       createRenderPipeline: (_object: unknown, promises: unknown) => {
         made.push(!promises);
         return "pipeline";
@@ -65,5 +66,35 @@ describe("HubCompileWatch: what the renderer compiles while playing", () => {
     watch.stop();
     watch.frame(200);
     expect(watch.read().hitches).toBe(1);
+  });
+
+  it("tells an anonymous mesh by its named parents and geometry, as text to copy", () => {
+    const { renderer } = fakeRenderer();
+    const watch = new HubCompileWatch();
+    watch.attach(renderer as unknown as HubRenderer);
+    watch.loaded();
+    const scene = { name: "", type: "Scene", parent: null };
+    const wall = { name: "gorge", type: "Group", parent: scene };
+    renderer.backend.createRenderPipeline(
+      {
+        object: { type: "Mesh", parent: wall },
+        material: { type: "MeshBasicMaterial" },
+        geometry: { attributes: { position: {}, uv: {} } },
+        context: {},
+      },
+      null
+    );
+    renderer.backend.createRenderPipeline({ object: { name: "far" } }, []);
+    const stats = watch.read();
+    expect(stats.backend).toBe("webgpu");
+    expect(stats.recent[0]).toMatchObject({
+      parents: "gorge",
+      attributes: "position,uv",
+    });
+    const report = compileReport(stats, "Tablette").split("\n");
+    expect(report[0]).toContain("webgpu · Tablette · 1 compil. · 1 en fond");
+    // (only those made at once: the hitches')
+    expect(report).toHaveLength(2);
+    expect(report[1]).toContain("écran · MeshBasicMaterial · Mesh · gorge");
   });
 });
