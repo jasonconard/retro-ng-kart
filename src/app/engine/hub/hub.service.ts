@@ -3911,6 +3911,18 @@ export class HubService implements HubDebugHost {
       );
       this.magnets = new Magnets(scene);
       void this.warm(this.raceAdded(scene, before));
+      // (the items' effects made as the race goes, one of each: compiled now, hidden,
+      // then removed)
+      const samples = this.powers?.samples(player.x, player.y) ?? [];
+      for (const sample of samples) {
+        scene.add(sample);
+      }
+      void this.warm(samples).then(() => {
+        for (const sample of samples) {
+          sample.removeFromParent();
+          sample.geometry.dispose();
+        }
+      });
       this.raceInput = null;
       this.raceResult.set(null);
       this.raceHud.set(this.race.hud(now));

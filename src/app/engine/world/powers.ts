@@ -347,6 +347,29 @@ export class Powers {
   }
 
   /**
+   * One of each thing made as the race goes, at (x, y): an oil slick, a ring or a
+   * shield (their colored, added light), a sprite (the items thrown, the flashes):
+   * their programs compiled at the race's start (the hub's), not at their first use
+   * in it; to be removed then (their materials are the powers', disposed with them)
+   */
+  samples(x: number, y: number): (Mesh | Sprite)[] {
+    const oil = new Mesh(
+      new PlaneGeometry(OIL_SIZE, OIL_SIZE),
+      this.planeMaterial(IMG + "oil-slick.png")
+    );
+    const ring = new Mesh(
+      new RingGeometry(RING_INNER, 1, RING_SEGMENTS),
+      this.meshMaterial(0xff_ff_ff, 0.8)
+    );
+    const sprite = new Sprite(this.spriteMaterial(IMG + "item-box.png"));
+    const things = [oil, ring, sprite];
+    for (const thing of things) {
+      thing.position.set(x, -y, 0);
+    }
+    return things;
+  }
+
+  /**
    * A pause over (`waited` ms): what waits on the road, the boxes taken and the
    * effects are as old as before it
    */
