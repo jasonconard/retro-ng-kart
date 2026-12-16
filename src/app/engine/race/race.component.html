@@ -188,6 +188,7 @@
           class="touch-btn brake"
           type="button"
           aria-label="Frein"
+          [class.pushed]="brakeSlid()"
           (touchstart)="touch($event, keys.arrow_down, true)"
           (touchend)="touch($event, keys.arrow_down, false)"
           (touchcancel)="touch($event, keys.arrow_down, false)"
@@ -200,6 +201,7 @@
           aria-label="Saut et dérapage"
           [class.pushed]="jumpButtonPushed()"
           (touchstart)="touch($event, keys.jump, true)"
+          (touchmove)="jumpSlid($event)"
           (touchend)="touch($event, keys.jump, false)"
           (touchcancel)="touch($event, keys.jump, false)"
         >

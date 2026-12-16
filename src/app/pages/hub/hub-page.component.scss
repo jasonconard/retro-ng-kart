@@ -465,7 +465,8 @@
   touch-action: none;
   -webkit-tap-highlight-color: transparent;
 
-  &:active {
+  &:active,
+  &.pushed {
     background: rgba(255, 255, 255, 0.3);
   }
 
@@ -1320,7 +1321,8 @@ $top-radius: 12px;
   font-weight: 900;
   letter-spacing: 1px;
 
-  &:active {
+  &:active,
+  &.pushed {
     background: rgba(53, 214, 255, 0.3);
   }
   &.jump {
