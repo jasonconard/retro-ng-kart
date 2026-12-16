@@ -2274,8 +2274,9 @@ export class HubService implements HubDebugHost {
     renderer.render(this.scene, camera);
     this.perf.frame(renderer, performance.now() - drawStart);
     stages.lap("rendu");
+    stages.lap("autre");
     this.renderDiscovery(x, y, delta, now);
-    stages.lap("découverte");
+    stages.lap("découverte : rétroviseur");
     if (!this.silent) {
       this.kartSound();
     }
@@ -2392,6 +2393,7 @@ export class HubService implements HubDebugHost {
           () => this.mineBats?.flight(at.x, at.y) ?? null
         );
         this.placeView = null;
+        this.compileWatch.lap("découverte : animal");
       } else if (toast?.place) {
         // (a place: its view worked out once, it does not move)
         const place = toast.place;
@@ -2404,6 +2406,7 @@ export class HubService implements HubDebugHost {
         );
         this.placeAim.x = place.x;
         this.placeAim.y = -place.y;
+        this.compileWatch.lap("découverte : lieu");
       } else {
         tracker.stop();
         this.placeView = null;
@@ -2427,6 +2430,7 @@ export class HubService implements HubDebugHost {
         kart?.z ?? 0
       );
     }
+    this.compileWatch.lap("découverte : suivi");
     if (fresh) {
       // (world y = -map y; a place's: its clearest side, the kart's if it can)
       const side = focus.side ?? Math.atan2(-y - focus.y, x - focus.x);
@@ -2436,12 +2440,14 @@ export class HubService implements HubDebugHost {
         placeView ? mirrorAngle(placeView, side, groundAt, blocked) : side
       );
     }
+    this.compileWatch.lap("découverte : angle");
     const canvas = renderer.domElement.getBoundingClientRect();
     this.aimPointer(placeView ? this.placeAim : focus, canvas);
     if (!mirror?.active) {
       return;
     }
     const slot = this.carnet.mirrorSlot?.getBoundingClientRect() ?? null;
+    this.compileWatch.lap("découverte : mise en page");
     mirror.render(
       renderer,
       this.scene,
