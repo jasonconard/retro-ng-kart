@@ -47,7 +47,7 @@ describe("hub profiles", () => {
     }
     expect(resolution.ratio).toBeCloseTo(0.6);
     // 60 fps for a while: back up, never above the start
-    for (let k = 0; k < 6000; k++) {
+    for (let k = 0; k < 9000; k++) {
       resolution.frame(16);
     }
     expect(resolution.ratio).toBeCloseTo(1.5);
@@ -87,6 +87,30 @@ describe("hub profiles", () => {
       resolution.frame(33);
     }
     expect(resolution.ratio).toBeCloseTo(1.5);
+  });
+
+  it("does not go up again past a step that was too much, even below the start", () => {
+    const resolution = new AdaptiveResolution(1.5, 0.6);
+    // (slow: down a step, 1.275)
+    for (let k = 0; k < 50; k++) {
+      resolution.frame(40);
+    }
+    expect(resolution.ratio).toBeCloseTo(1.275);
+    // (fast: up a step, 1.4)
+    let k = 0;
+    while (resolution.ratio < 1.3 && k++ < 2000) {
+      resolution.frame(16);
+    }
+    expect(resolution.ratio).toBeCloseTo(1.4025);
+    // (slow at once: back to 1.275, its top now)
+    for (let j = 0; j < 50; j++) {
+      resolution.frame(40);
+    }
+    expect(resolution.ratio).toBeCloseTo(1.275);
+    for (let j = 0; j < 12_000; j++) {
+      resolution.frame(16);
+    }
+    expect(resolution.ratio).toBeCloseTo(1.275);
   });
 
   it("ignores a long pause", () => {

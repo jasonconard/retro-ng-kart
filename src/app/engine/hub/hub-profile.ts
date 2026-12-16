@@ -270,11 +270,14 @@ const WINDOW = 2000;
  */
 const SLOW_SHARE = 50 / 60;
 const FAST_SHARE = 57 / 60;
-/** Fast windows in a row before going back up */
-const FAST_WINDOWS = 3;
+/**
+ * Fast windows in a row before going back up (10 s: each change of resolution makes
+ * the GPU's images again, a hitch, a flash of the page behind on an iPad)
+ */
+const FAST_WINDOWS = 5;
 const DOWN = 0.85;
 const UP = 1.1;
-/** Windows after a step up beyond the start in which slow frames undo it */
+/** Windows after a step up in which slow frames undo it */
 const PROBE_WINDOWS = 2;
 
 /**
@@ -282,7 +285,7 @@ const PROBE_WINDOWS = 2;
  * slow, up a step after a few fast ones, never below the floor. Up to where it started
  * (the profile's), or beyond up to `top` (the screen's own: the display's option) while
  * the frames keep up: a step up followed by slow frames brings it back down and makes
- * the ratio before it the new top (no going up and down again), never below the start
+ * the ratio before it the new top (no going up and down again: each change a hitch)
  */
 export class AdaptiveResolution {
   ratio: number;
@@ -328,9 +331,10 @@ export class AdaptiveResolution {
     let next = this.ratio;
     if (fps < this.slowFps) {
       this.fast = 0;
-      // (slow just after a step up beyond the start: that step was too much)
+      // (slow just after a step up: that step was too much, not tried again; no
+      // going down and up again)
       if (this.before !== null && this.since <= PROBE_WINDOWS) {
-        this.top = Math.max(this.start, this.before);
+        this.top = this.before;
         next = this.before;
       } else {
         next = Math.max(this.min, this.ratio * DOWN);
@@ -341,10 +345,8 @@ export class AdaptiveResolution {
       if (this.fast >= FAST_WINDOWS) {
         this.fast = 0;
         next = Math.min(this.top, this.ratio * UP);
-        if (next > this.start + 0.01) {
-          this.before = this.ratio;
-          this.since = 0;
-        }
+        this.before = this.ratio;
+        this.since = 0;
       }
     } else {
       this.fast = 0;
