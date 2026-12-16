@@ -144,10 +144,9 @@ const degToRad = MathUtils.degToRad;
 // Keep the pre-r152 color pipeline (no sRGB conversion) so textures render as before.
 ColorManagement.enabled = false;
 
-/** The races' renderer: transparent over the 2D canvas, no antialiasing */
+/** The races' renderer: transparent over the 2D canvas (antialiased: the option) */
 const RACE_RENDERER = {
   alpha: true,
-  antialias: false,
   powerPreference: "high-performance",
 } as const;
 // Textures are loaded again on each race (retry): keep them in memory.
@@ -614,6 +613,7 @@ export class GameService {
           const created = createRenderer({
             choice: this.settings.value.renderer,
             ...RACE_RENDERER,
+            antialias: this.settings.value.antialias,
             onDeviceLost: () => this.fallBackToWebGL(),
           });
           void created.then(
@@ -689,6 +689,7 @@ export class GameService {
     void createRenderer({
       choice: "webgl2",
       ...RACE_RENDERER,
+      antialias: this.settings.value.antialias,
     }).then(({ renderer }) => {
       if (this.scene !== scene || this.renderer !== lost) {
         renderer.dispose();

@@ -82,6 +82,7 @@ const EN_ROWS: Partial<Record<SettingRow["key"], string>> = {
   muted: "Mute",
   quality: "Render quality",
   renderer: "Renderer",
+  antialias: "Antialiasing",
   hubProfile: "Island profile",
   retroPixels: "Retro pixels",
   showFps: "Frames per second",

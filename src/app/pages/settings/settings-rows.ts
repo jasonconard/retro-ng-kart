@@ -130,6 +130,13 @@ export const ROWS: Record<SectionId, SettingRow[]> = {
       ],
     },
     {
+      key: "antialias",
+      kind: "toggle",
+      icon: "sparkles",
+      name: "Anticrénelage",
+      sub: "Bords lissés (l'île se recharge au changement)",
+    },
+    {
       key: "hubProfile",
       kind: "choice",
       icon: "mountain",

@@ -3171,7 +3171,8 @@ export class HubService implements HubDebugHost {
         choice: plan.choice,
         forceWebGL: plan.forceWebGL,
         alpha: false,
-        antialias: false,
+        // (the edges smoothed: the display's option)
+        antialias: this.settings.value.antialias,
         powerPreference: "high-performance",
         // (a stencil: the trapdoors' pits drawn through their openings, castle-traps.ts)
         stencil: true,

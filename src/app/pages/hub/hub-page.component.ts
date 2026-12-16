@@ -280,6 +280,7 @@ export class HubPageComponent implements OnDestroy {
     driver: Driver;
     profile: HubProfileChoice;
     renderer: RendererChoice;
+    antialias: boolean;
   } | null = null;
   /** Where the kart waits, in the pause menu */
   /** Free ride: the place's name, big (its region above), « Île n°1 » off the sites */
@@ -994,6 +995,7 @@ export class HubPageComponent implements OnDestroy {
       driver: this.state.preparedDriver(),
       profile: this.settings().hubProfile,
       renderer: this.settings().renderer,
+      antialias: this.settings().antialias,
     };
     this.hub.setPaused(true, true);
     this.pauseTab.set(tab);
@@ -1021,11 +1023,13 @@ export class HubPageComponent implements OnDestroy {
       this.state.commitDriver();
       this.multi.lookChanged();
     }
-    // (another profile, another renderer: the island built again where the kart is)
+    // (another profile, another renderer or its antialiasing: the island built
+    // again where the kart is)
     if (
       before &&
       (before.profile !== this.settings().hubProfile ||
-        before.renderer !== this.settings().renderer)
+        before.renderer !== this.settings().renderer ||
+        before.antialias !== this.settings().antialias)
     ) {
       const at = this.hub.position();
       this.hub.start(this.screen().nativeElement, prepared, at);

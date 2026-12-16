@@ -36,6 +36,11 @@ export interface Settings {
    * browser has it, else WebGL 2; the island built again when it changes)
    */
   renderer: RendererChoice;
+  /**
+   * The edges smoothed (MSAA, 4 samples: cheap on Apple's GPUs, dearer elsewhere;
+   * the island built again, a race's renderer made again, when it changes)
+   */
+  antialias: boolean;
   /** The 3D in low resolution, scaled up (Nintendo 64 style) */
   retroPixels: boolean;
   showFps: boolean;
@@ -73,6 +78,7 @@ export const DEFAULT_SETTINGS: Settings = {
   muted: false,
   quality: "normal",
   renderer: "auto",
+  antialias: true,
   retroPixels: false,
   showFps: false,
   showMinimap: true,
