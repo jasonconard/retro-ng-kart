@@ -523,3 +523,23 @@
     gap: 6px;
   }
 }
+
+// The object button's finger slid (its aim): a dot on the button, its way and reach
+.touch-btn.item {
+  position: relative;
+
+  .aim-mark {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 14px;
+    height: 14px;
+    margin: -7px 0 0 -7px;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: rgba(255, 79, 160, 0.85);
+    box-shadow: 0 0 6px rgba(255, 79, 160, 0.9);
+    pointer-events: none;
+    z-index: 1;
+  }
+}

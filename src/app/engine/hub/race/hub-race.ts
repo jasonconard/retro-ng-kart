@@ -480,6 +480,14 @@ export class HubRace {
     return this.outside(x, y);
   }
 
+  /**
+   * The game paused: the player's object aimed or held kept, neither thrown nor held
+   * (the key must be pressed again)
+   */
+  pauseKeys(now: number) {
+    this.powerKey.cancel(this.items, this.player, now);
+  }
+
   /** The pause over: every clock moved on by the time waited */
   shift(pausedAt: number, waited: number) {
     this.startTime += waited;

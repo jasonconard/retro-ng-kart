@@ -28,6 +28,7 @@ describe("the objects' aim (power-aim)", () => {
       shuriken: "line",
       burger: "none",
       shootingStar: "line",
+      tripleStar: "line",
       snatch: "none",
     });
     expect(POWERS.magicHat.back).toBe(false);

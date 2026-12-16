@@ -53,9 +53,11 @@ import { POWER_IDS, PowerId } from "../models/power";
  *    its kart where the host's AI left it (resume).
  * 7: an object's aim (use, used): its way relative to the kart and its reach, in
  *    place of ahead / behind.
+ * 8: the objects reworked: a heavy hit (fx heavy, the flip flag), slowed (fx slow),
+ *    an object held behind its kart (hold, held), the three stars (tripleStar).
  */
 
-export const PROTOCOL = 7;
+export const PROTOCOL = 8;
 
 /** What a player looks like: the driver and the garage's parts (ids) */
 export interface KartLook {
@@ -111,6 +113,8 @@ export const KART_FLAGS = {
   hidden: 4,
   /** In a boost (its trails shown) */
   boost: 8,
+  /** A heavy hit's somersault: its turn (deg) is the somersault's, not a spin's */
+  flip: 16,
 } as const;
 
 /**
@@ -192,6 +196,10 @@ export type UseAim = [x: number, y: number, reach: number];
  */
 export interface KartFx {
   spin?: number;
+  /** The spin is a heavy hit's (a somersault) */
+  heavy?: true;
+  /** Slowed (ms: the green puddle) */
+  slow?: number;
   poison?: number;
   knock?: [number, number];
   unshield?: true;
@@ -255,6 +263,13 @@ export type MultiMessage =
   | { t: "use"; a: UseAim; s: UseState }
   | { t: "used"; id: string; p: PowerId; a: UseAim; s: UseState }
   | { t: "fx"; id: string; fx: KartFx }
+  /** A guest holds its object behind its kart (1), or not any more (0) */
+  | { t: "hold"; on: 0 | 1 }
+  /**
+   * What a kart is seen carrying (the host's word): its object held behind it (h 1)
+   * or its stars round it (the object, so many), or nothing (null)
+   */
+  | { t: "carry"; id: string; p: PowerId | null; n: number; h: 0 | 1 }
   | { t: "resume"; id: string; s: ResumeState; r: RaceProgress }
   | {
       t: "erupt";
@@ -282,13 +297,18 @@ export type RaceMessage = Extract<
       | "use"
       | "used"
       | "fx"
+      | "hold"
+      | "carry"
       | "erupt"
       | "resume";
   }
 >;
 
 /** The objects' messages (the race together's objects: hub/race/hub-online-items.ts) */
-export type ItemMessage = Extract<MultiMessage, { t: "use" | "used" | "fx" }>;
+export type ItemMessage = Extract<
+  MultiMessage,
+  { t: "use" | "used" | "fx" | "hold" | "carry" }
+>;
 
 /** A guest's kart given back by the host's AI (hub/race/hub-online-race.ts) */
 export type ResumeMessage = Extract<MultiMessage, { t: "resume" }>;
@@ -577,6 +597,15 @@ function readFx(value: unknown): KartFx | null {
   if (fx["unshield"] === true) {
     out.unshield = true;
   }
+  if (fx["heavy"] === true) {
+    out.heavy = true;
+  }
+  if (fx["slow"] !== undefined) {
+    if (!isNumber(fx["slow"]) || fx["slow"] < 0 || fx["slow"] > 10_000) {
+      return null;
+    }
+    out.slow = fx["slow"];
+  }
   if (fx["item"] !== undefined) {
     const item = fx["item"] as unknown[];
     if (
@@ -753,6 +782,30 @@ export function decode(text: unknown): MultiMessage | null {
     case "fx": {
       const fx = readFx(data["fx"]);
       return isId(data["id"]) && fx ? { t: "fx", id: data["id"], fx } : null;
+    }
+    case "hold": {
+      return data["on"] === 0 || data["on"] === 1
+        ? { t: "hold", on: data["on"] }
+        : null;
+    }
+    case "carry": {
+      const p = data["p"];
+      const n = data["n"];
+      const h = data["h"];
+      return isId(data["id"]) &&
+        (p === null || isPower(p)) &&
+        Number.isInteger(n) &&
+        (n as number) >= 0 &&
+        (n as number) <= 9 &&
+        (h === 0 || h === 1)
+        ? {
+            t: "carry",
+            id: data["id"],
+            p: p as PowerId | null,
+            n: n as number,
+            h,
+          }
+        : null;
     }
     case "erupt": {
       const b = readBombs(data["b"]);

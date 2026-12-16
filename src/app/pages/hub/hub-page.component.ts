@@ -129,6 +129,8 @@ export class HubPageComponent implements OnDestroy {
   private router = inject(Router);
   private drivers = inject(DriverService);
   private controls = inject(ControlsService);
+  /** The object button's finger slid: its mark on the button */
+  protected readonly aimSlide = this.controls.aimSlide;
   private circuits = inject(CircuitService);
   private state = inject(MenuStateService);
   private hubState = inject(HubStateService);

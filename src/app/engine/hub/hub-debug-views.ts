@@ -2,6 +2,7 @@ import { HUB_RENDERER_KEY } from "./hub-node-materials";
 import type { CompileStats } from "./hub-compile-watch";
 import { HUB_PERF_KEY, HubPerfResult } from "./hub-perf";
 import { HUB_TIME, HUB_WIND } from "./hub-wind";
+import type { PowerId } from "../models/power";
 
 /*
  * The island's image comparison mode (the WebGPU migration: the same frames before
@@ -363,6 +364,10 @@ export interface HubDebugHost {
   debugPerf(frames: number): Promise<HubPerfResult | null>;
   /** What was compiled while playing (hub-compile-watch.ts) */
   debugCompiles(): CompileStats;
+  /** A race's object given to the player (none: a heavy hit on its kart) */
+  debugGive(power: PowerId | null): string;
+  /** A circuit's race of the island launched at once (its id: "tina") */
+  debugRace(id: string): Promise<boolean>;
 }
 
 /** The console's commands (window.hubDebug), for this hub */
@@ -384,6 +389,10 @@ export function installHubDebug(host: HubDebugHost) {
     perf: (frames = 300) => host.debugPerf(frames),
     // (the pipelines compiled while playing: each one made at once a hitch's share)
     compiles: () => host.debugCompiles(),
+    // (in a race: an object to try, `hubDebug.give("rock")`; null: a heavy hit)
+    give: (power: PowerId | null) => host.debugGive(power),
+    // (a circuit's race of the island at once, `hubDebug.race("tina")`)
+    race: (id: string) => host.debugRace(id),
     // (the GPU's time: its timestamp queries, the island reloaded)
     perfGpu: (on = true) => {
       if (on) {

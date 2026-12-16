@@ -370,6 +370,14 @@ export class Racer {
   safeUntil: number;
   shieldUntil: number;
   poisonUntil: number;
+  /**
+   * A heavy hit (models/flip.ts): its somersault began then (ms; -1: a plain spin)
+   */
+  flipAt: number;
+  /** Its object held behind it, its key held (world/powers.ts Powers.hold) */
+  holding: boolean;
+  /** Slowed down (the green puddle) until then (ms) */
+  slowUntil: number;
   /** Hitbox, measured on the sprite's drawn pixels (map pixels, from the middle) */
   hitHalfWidth: number;
   hitHalfLength: number;
@@ -462,6 +470,9 @@ export class Racer {
     this.safeUntil = -1;
     this.shieldUntil = -1;
     this.poisonUntil = -1;
+    this.flipAt = -1;
+    this.holding = false;
+    this.slowUntil = -1;
     this.hitHalfWidth = o.hitHalfWidth ?? DEFAULT_HITBOX.halfWidth;
     this.hitHalfLength = o.hitHalfLength ?? DEFAULT_HITBOX.halfLength;
     this.knockX = 0;
@@ -495,6 +506,7 @@ export function shiftRacerClocks(
     "fallStart",
     "trickStart",
     "driftingTime",
+    "flipAt",
   ] as const) {
     if (racer[key] > 0) {
       racer[key] += waited;
@@ -509,6 +521,7 @@ export function shiftRacerClocks(
     "safeUntil",
     "shieldUntil",
     "poisonUntil",
+    "slowUntil",
   ] as const) {
     if (racer[key] > pausedAt) {
       racer[key] += waited;

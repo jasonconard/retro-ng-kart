@@ -812,7 +812,9 @@ export class MultiService {
       }
       case "use":
       case "used":
-      case "fx": {
+      case "fx":
+      case "hold":
+      case "carry": {
         // (kept for the race's next step; a race never read: not piled up)
         if (this.raceSetup() && this.items.length < 256) {
           this.items.push([from, message]);

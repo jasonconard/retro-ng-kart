@@ -116,6 +116,8 @@ export class HubKart3d {
       fx?: DriftFx;
       /** Seen from afar: its effects left out, its pilot posed less often */
       far?: boolean;
+      /** A heavy hit's somersault (rad, nose down first: models/flip.ts) */
+      flip?: number;
     } = {}
   ) {
     if (!this.kart) {
@@ -129,6 +131,8 @@ export class HubKart3d {
       racer.driver.stats.width * WHEEL_LINE - racer.zBeforeJump
     );
     this.root.rotation.set(0, 0, angle + Math.PI / 2 + (turn * Math.PI) / 180);
+    // (round its axle: the model's width is its x)
+    this.upright.rotation.x = Math.PI / 2 + (more.flip ?? 0);
     this.kart.update(
       dt,
       {

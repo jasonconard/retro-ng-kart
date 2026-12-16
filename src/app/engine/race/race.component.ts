@@ -63,6 +63,8 @@ export class RaceComponent implements OnInit, OnDestroy {
   private gameService = inject(GameService);
   private raceService = inject(RaceService);
   private controlsService = inject(ControlsService);
+  /** The object button's finger slid: its mark on the button */
+  protected readonly aimSlide = this.controlsService.aimSlide;
 
   private readonly screenRef =
     viewChild.required<ElementRef<HTMLElement>>("screen");

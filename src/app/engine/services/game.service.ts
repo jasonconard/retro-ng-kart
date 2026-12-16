@@ -92,6 +92,7 @@ import { AudioService } from "./audio.service";
 import { AppVisibilityService } from "../../shared/services/app-visibility.service";
 import { SoundKey } from "../models/sound";
 import { FALL_SINK_TIME, shiftRacerClocks } from "../models/racer";
+import { flipPose, flipping, spinTurn } from "../models/flip";
 import { Rain, RAIN_STYLE, SNOW_STYLE } from "../world/rain";
 import { Splashes } from "../world/splash";
 import { Glows } from "../world/glows";
@@ -965,6 +966,8 @@ export class GameService {
     if (paused) {
       this.pausedAt = now;
       this.paused.set(true);
+      // (an object aimed or held: kept, neither thrown nor held, at the pause)
+      this.powerKey.cancel(this.powers, race.player, now);
       this.audioService.stopSound(SoundKey.engine);
       this.audioService.stopSound(SoundKey.drift);
       this.audioService.pauseSound(SoundKey.stageMusic);
@@ -2257,6 +2260,9 @@ export class GameService {
       isWall: (x, y) =>
         this.racerService.getGround(x, y) <= WALL &&
         !this.circuitService.isWater(x, y),
+      // (the circuit's traps that stop a kart: a shooting star bounces off them)
+      obstacle: (racer, x, y) =>
+        this.racerService.obstacle?.(racer, x, y) ?? false,
       setBonus: (racer, amount, duration) =>
         this.racerService.setBonus(racer, amount, duration),
       push: (racer, dx, dy) => this.pushKart(racer, dx, dy),
@@ -2455,8 +2461,8 @@ export class GameService {
         const fire = this.racerService.getDriftingFire(player, now);
         racerPic = DRIFT_PICS[player.driftDirection][fire][frameValue];
       }
-    } else if (player.spinUntil > now) {
-      // Hit: spins round and round
+    } else if (player.spinUntil > now && !flipping(player, now)) {
+      // Hit: spins round and round (a heavy hit: a somersault instead)
       racerPic = viewPic((now / 2.2) % 360, player.driver.turntable);
     } else if (player.trick && player.airborne) {
       // A trick: the kart spins (a full turn on the turntable's views)
@@ -2670,6 +2676,7 @@ export class GameService {
     const back = this.controlsService.lookingBack;
     const view = back ? -1 : 1;
     player.design.plane.rotation.y = degToRad(rotation - (back ? 0 : 180));
+    player.design.plane.rotation.z = flipPose(player, now).angle;
     this.lightKart(player, x, y);
 
     // The camera follows the kart's height, smoothly (no shaking on small bumps, a
@@ -2790,8 +2797,10 @@ export class GameService {
       this.lightKart(racer, x, y);
 
       racer.design.plane.rotation.y = facing;
+      // (a heavy hit: its somersault, the sprite turned in its plane)
+      racer.design.plane.rotation.z = flipPose(racer, now).angle;
       // Its view by its angle to the camera, every 11.25° (side, front...)
-      const spin = racer.spinUntil > now ? (now / 2.2) % 360 : 0;
+      const spin = spinTurn(racer, now);
       const relative = normalizeAngle(
         GameService.interpolateRotation(racer, alpha) - cameraRotation + spin
       );

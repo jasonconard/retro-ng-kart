@@ -7,7 +7,7 @@ import { RotateDirection } from "../models/racer";
 import { SettingsService } from "../../shared/services/settings.service";
 import { GamepadService } from "./gamepad.service";
 import { PowerAim } from "../models/power";
-import { slideAim, stickAim } from "../world/power-aim";
+import { AIM_SLIDE_FULL, slideAim, stickAim } from "../world/power-aim";
 /**
  * Stick: steers past this many pixels sideways (at the default sensitivity, 6: the
  * more sensitive, the smaller)
@@ -34,6 +34,11 @@ export class ControlsService {
   /** The object button's finger: where it was put, how far it slid (px) */
   private aimTouch: { x0: number; y0: number; dx: number; dy: number } | null =
     null;
+  /**
+   * The object button's finger slid, for its mark on the button: its way and reach
+   * (-1..1 each, y down; null: no finger on it)
+   */
+  public readonly aimSlide = signal<{ x: number; y: number } | null>(null);
   /** FREIN pressed by its own finger */
   private brakeTouched = false;
 
@@ -176,6 +181,7 @@ export class ControlsService {
   public aimSlid(event: TouchEvent, phase: "start" | "move" | "end") {
     if (phase === "end") {
       this.aimTouch = null;
+      this.aimSlide.set(null);
       return;
     }
     const touch = event.targetTouches[0];
@@ -184,11 +190,17 @@ export class ControlsService {
     }
     if (phase === "start" || !this.aimTouch) {
       this.aimTouch = { x0: touch.clientX, y0: touch.clientY, dx: 0, dy: 0 };
+      this.aimSlide.set({ x: 0, y: 0 });
       return;
     }
     event.preventDefault();
-    this.aimTouch.dx = touch.clientX - this.aimTouch.x0;
-    this.aimTouch.dy = touch.clientY - this.aimTouch.y0;
+    const dx = touch.clientX - this.aimTouch.x0;
+    const dy = touch.clientY - this.aimTouch.y0;
+    this.aimTouch.dx = dx;
+    this.aimTouch.dy = dy;
+    // (its mark: as far as the longest throw at most)
+    const scale = 1 / Math.max(AIM_SLIDE_FULL, Math.hypot(dx, dy));
+    this.aimSlide.set({ x: dx * scale, y: dy * scale });
   }
 
   /**

@@ -28,8 +28,9 @@ import {
   PowerId,
   drawPower,
 } from "../models/power";
-import { aimFor, aimWay, lobShare } from "./power-aim";
+import { LOB_MIN_SHARE, aimFor, aimWay, lobShare } from "./power-aim";
 import { Point } from "../models/point";
+import { HEAVY_SPIN } from "../models/flip";
 import { SurfacePlacer } from "./antigravity-place";
 
 const IMG = "assets/img/powers/";
@@ -58,19 +59,20 @@ const HIT_SPEED = 0.25;
 /** After a hit (its spin-out), nothing hits the kart again this long (ms) */
 const SAFE_AFTER_HIT = 1500;
 
-const SHOCK_RADIUS = 38;
+const SHOCK_RADIUS = 76;
 const SHOCK_PUSH = 3.2;
 /** Lightning: a kart seen ahead (closer than this, at most ~37° off the way) */
-const LIGHTNING_RANGE = 160;
+const LIGHTNING_RANGE = 320;
 const LIGHTNING_CONE = 0.8;
 /** The hat: thrown ahead, comes back (a boomerang) */
 const HAT_SPEED = 4;
 const HAT_OUT_TICKS = 28;
 const HAT_LIFE = 90;
 /** Snatch: a ring around the kart, its radius */
-const SNATCH_RADIUS = 34;
+const SNATCH_RADIUS = 68;
 const CARROT = { boost: 1.45, time: 1300 };
-const BURGER = { boost: 1.3, time: 2800 };
+/** The burger: the carrot's boost */
+const BURGER = CARROT;
 const SHIELD_TIME = 10_000;
 /** One oil slick behind the kart: its size (map pixels), its life, where it hits */
 const OIL_SIZE = 18;
@@ -85,24 +87,66 @@ const OIL_RIM: [number, number] = [0.34, 0.43];
 const OIL_GLINT: [number, number] = [0.13, 0.2];
 const OIL_SHEEN_COLOR = 0x8a_6c_ff;
 const OIL_GLINT_COLOR = 0x9c_f4_ff;
-const POTION_LIFE = 30_000;
-const POTION_RADIUS = 5;
-const CLOUD_LIFE = 4000;
-const CLOUD_RADIUS = 16;
+/**
+ * The potion broken: a green puddle (its colour, laid flat), its life, where it
+ * touches; a kart in it sees blurred (its poison) and is slowed (its speed's share)
+ */
+const PUDDLE_COLOR = 0xc8_ff_c0;
+const PUDDLE_LIFE = 9000;
+const PUDDLE_RADIUS = 8;
 const POISON_TIME = 3000;
+export const SLOW = { factor: 0.7, time: 2000 };
 const SHURIKEN_SPEED = 4.5;
 const SHURIKEN_LIFE = 80;
-const ROCK_SPEED = 2.4;
+/** Thrown rock: speed (its longest throw twice the old one), flight, blast */
+const ROCK_SPEED = 4.8;
 const ROCK_FLIGHT = 30;
-const ROCK_BLAST = 24;
+const ROCK_BLAST = 34;
 /** Thrown potion: speed and flight (a smaller arc than the rock) */
-const POTION_SPEED = 2;
+const POTION_SPEED = 4;
 const POTION_FLIGHT = 22;
-/** The stars fall in a rectangle this far ahead of the kart (it is safe from them) */
-const STAR_ZONE = { across: 80, along: 55, ahead: 45, time: 2000 };
+/**
+ * The shooting star: straight on (its speed, ticks of life), off the walls and
+ * obstacles a few times, its size, where it touches
+ */
+const STAR = { speed: 4, life: 150, bounces: 4, size: 6, radius: 5 };
+/**
+ * The three stars round their kart: their circle's radius, a turn (ms), their size,
+ * how close a kart is touched by them
+ */
+const ORBIT = { radius: 9, turn: 700, size: 4, touch: 11 };
+/** An object held behind its kart: this far behind, a kart touches it this close */
+const HELD_BEHIND = 6;
+/** Its sprite's size (small: between the player's kart and the camera) */
+const HELD_SIZE = 3;
+const HELD_TOUCH = 7;
+/** The sprite of an object held behind its kart */
+const HELD_IMAGE: Partial<Record<PowerId, string>> = {
+  rock: "rock.png",
+  potion: "potion.png",
+  magicHat: "magic-hat.png",
+  shootingStar: "shooting-star.png",
+};
+/** Two objects in flight meet this close (one breaks the other) */
+const CLASH_RADIUS = 6;
 /** A trap dropped this far behind (map pixels), its owner safe from it a moment */
 const DROP_BEHIND = 9;
 const OWNER_SAFE = 1200;
+/**
+ * An AI holds its object behind it when a kart follows this close (px), this long
+ * at least (ms) before it uses it
+ */
+const AI_GUARD = 45;
+/** An AI shoots at a kart ahead closer than this, at most so far off its way (cos) */
+const AI_SHOTS: Record<
+  "shuriken" | "magicHat" | "lightning",
+  [number, number]
+> = {
+  shuriken: [110, 0.97],
+  magicHat: [100, 0.9],
+  lightning: [LIGHTNING_RANGE, LIGHTNING_CONE],
+};
+const AI_HOLD_TIME = 1500;
 
 /**
  * On a relief (the island's): what lies on the road (a slick, a ring) is tilted to
@@ -129,7 +173,8 @@ const SIGHT_DOT = 1.5;
 const SIGHT_LINE: Partial<Record<PowerId, number>> = {
   shuriken: 80,
   magicHat: 90,
-  shootingStar: STAR_ZONE.ahead + STAR_ZONE.along / 2,
+  shootingStar: 110,
+  tripleStar: 110,
 };
 const SIGHT_COLOR: Record<Exclude<PowerAimKind, "none">, number> = {
   line: 0xff_e1_4a,
@@ -178,6 +223,21 @@ export interface PowerHost {
    * the island): the hat turns back there, no star falls beyond
    */
   barrier?(x: number, y: number): boolean;
+  /**
+   * What stops a kart there that is no wall of the ground (the island's banks,
+   * traps and walls, a map's obstacles): the shooting star bounces off it
+   */
+  obstacle?(racer: Racer, x: number, y: number): boolean;
+}
+
+/**
+ * How a kart is hit (Powers.hit): `from` where the object that hits it is (an
+ * object behind it meets what it holds there first, its stars round it), `heavy` a
+ * heavy hit (a somersault, models/flip.ts)
+ */
+export interface HitHow {
+  from?: { x: number; y: number };
+  heavy?: boolean;
 }
 
 export interface PowersOptions {
@@ -228,21 +288,14 @@ type Thing =
       mesh: Mesh;
     }
   | {
-      kind: "potion";
+      /** The potion broken: a green puddle */
+      kind: "puddle";
       x: number;
       y: number;
       level: number;
       owner: Racer;
       at: number;
-      sprite: Sprite;
-    }
-  | {
-      kind: "cloud";
-      x: number;
-      y: number;
-      level: number;
-      at: number;
-      sprite: Sprite;
+      mesh: Mesh;
     }
   | {
       kind: "shuriken";
@@ -254,6 +307,24 @@ type Thing =
       owner: Racer;
       ticks: number;
       sprite: Sprite;
+      /** Broken by another object (gone at its next step) */
+      gone?: boolean;
+    }
+  | {
+      /** A shooting star: straight on, off the walls (`bounces` left) */
+      kind: "star";
+      x: number;
+      y: number;
+      vx: number;
+      vy: number;
+      level: number;
+      owner: Racer;
+      ticks: number;
+      bounces: number;
+      /** It came back off a wall: its thrower is no longer safe from it */
+      bounced: boolean;
+      sprite: Sprite;
+      gone?: boolean;
     }
   | {
       /** Thrown in an arc: a rock explodes where it lands, a potion stays there */
@@ -279,17 +350,7 @@ type Thing =
       owner: Racer;
       ticks: number;
       sprite: Sprite;
-    }
-  | {
-      kind: "stars";
-      x: number;
-      y: number;
-      angle: number;
-      level: number;
-      owner: Racer;
-      at: number;
-      hit: Set<Racer>;
-      sprites: Sprite[];
+      gone?: boolean;
     }
   | {
       kind: "flash";
@@ -301,7 +362,30 @@ type Thing =
       drape?: { x: number; y: number; level: number };
     };
 
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+/** What flies straight (and breaks or is broken by what it meets) */
+type Shot = Extract<Thing, { kind: "shuriken" | "star" | "hat" }>;
+
+const isShot = (thing: Thing): thing is Shot =>
+  thing.kind === "shuriken" || thing.kind === "star" || thing.kind === "hat";
+
+/** The object a shot is (whether another object breaks it: PowerInfo.breakable) */
+const SHOT_POWER: Record<Shot["kind"], PowerId> = {
+  shuriken: "shuriken",
+  star: "shootingStar",
+  hat: "magicHat",
+};
+
+/**
+ * The reach (0..1) a lob is thrown at to land `dist` ahead of its kart, as a kart
+ * going its way sees it (its own speed share of `speed`, for `flight` ticks)
+ */
+export function lobReach(dist: number, speed: number, flight: number): number {
+  const share = (dist - 6) / flight / speed;
+  return Math.min(
+    1,
+    Math.max(0, (share - LOB_MIN_SHARE) / (1 - LOB_MIN_SHARE))
+  );
+}
 
 /** Forward unit vector of a kart (the karts head to (sin, cos) of their angle) */
 function forward(racer: Racer) {
@@ -353,6 +437,9 @@ export class Powers {
   private readonly textures = new Map<string, Texture>();
   private readonly materials: (SpriteMaterial | MeshBasicMaterial)[] = [];
   private readonly shields = new Map<Racer, Mesh>();
+  /** The objects held behind their karts, the stars round them (drawn) */
+  private readonly held = new Map<Racer, Sprite>();
+  private readonly orbits = new Map<Racer, Sprite[]>();
   /** The cubes' shape (the boxes on the sections), made with the first one */
   private boxGeometry: BoxGeometry | null = null;
   /** The slicks' sheen on the sections (made with the first one there) */
@@ -514,6 +601,7 @@ export class Powers {
         this.removeShield(racer);
       }
     }
+    this.updateHeld(now);
     this.updateThings(now);
   }
 
@@ -570,73 +658,120 @@ export class Powers {
       return;
     }
     const waited = now - racer.powerUseAt > 6000;
-    const info = POWERS[racer.power];
-    let use = waited;
-    switch (info.kind) {
-      case "boost":
-      case "defense": {
-        use = true;
+    const power = racer.power as PowerId;
+    const info = POWERS[power];
+    const beside = this.beside(racer);
+    const ahead = (range: number, cone: number) =>
+      nearestAhead(racer, this.racers, range, cone, beside);
+    const following = (range: number) =>
+      nearestAhead(racer, this.racers, range, 0.5, beside, {
+        x: -Math.sin(racer.angle),
+        y: -Math.cos(racer.angle),
+      });
+    // (an object it can hold, a kart close behind: held there a moment, a guard)
+    if (info.hold && !racer.holding && !waited && following(AI_GUARD)) {
+      this.hold(racer, now, true);
+      racer.powerUseAt = now + AI_HOLD_TIME;
+      return;
+    }
+    let aim: PowerAim | null = null;
+    switch (power) {
+      case "carrot":
+      case "burger":
+      case "shield": {
+        aim = AIM_FORWARD;
         break;
       }
-      case "attack": {
-        if (racer.power === "snatch") {
-          use ||= this.snatchTarget(racer, now) !== null;
-          break;
+      case "snatch": {
+        aim = this.snatchTarget(racer, now) ? AIM_FORWARD : null;
+        break;
+      }
+      case "shuriken":
+      case "magicHat":
+      case "lightning": {
+        const [range, cone] = AI_SHOTS[power];
+        aim = ahead(range, cone) ? AIM_FORWARD : null;
+        break;
+      }
+      case "rock":
+      case "potion": {
+        // (a kart ahead in its throw's reach: thrown to land on it)
+        const rock = power === "rock";
+        const speed = rock ? ROCK_SPEED : POTION_SPEED;
+        const flight = rock ? ROCK_FLIGHT : POTION_FLIGHT;
+        const longest = 6 + speed * flight;
+        const target = ahead(longest, 0.9);
+        const dist = target
+          ? Math.hypot(target.x - racer.x, target.y - racer.y)
+          : 0;
+        if (target && dist > longest * LOB_MIN_SHARE) {
+          aim = { x: 0, y: 1, reach: lobReach(dist, speed, flight) };
+        } else if (!rock && following(70)) {
+          aim = AIM_BACK;
         }
-        const aims: Partial<Record<PowerId, [number, number]>> = {
-          shuriken: [110, 0.97],
-          rock: [100, 0.9],
-          magicHat: [100, 0.9],
-          lightning: [LIGHTNING_RANGE, LIGHTNING_CONE],
-        };
-        const [range, cone] = aims[racer.power] ?? [150, 0.6];
-        use ||=
-          nearestAhead(racer, this.racers, range, cone, this.beside(racer)) !==
-          null;
         break;
       }
-      case "trap": {
-        const beside = this.beside(racer);
-        use ||= this.racers.some((other) => {
-          const f = forward(racer);
-          const dx = other.x - racer.x;
-          const dy = other.y - racer.y;
-          return (
-            other !== racer &&
-            Math.hypot(dx, dy) < 70 &&
-            dx * f.x + dy * f.y < 0 &&
-            beside(other)
-          );
-        });
+      case "oil": {
+        aim = following(70) ? AIM_BACK : null;
         break;
       }
-      case "area": {
-        const range = racer.power === "shockwave" ? SHOCK_RADIUS : 50;
-        const beside = this.beside(racer);
-        use ||= this.racers.some(
+      case "shockwave": {
+        aim = this.racers.some(
           (other) =>
             other !== racer &&
-            Math.hypot(other.x - racer.x, other.y - racer.y) < range &&
+            Math.hypot(other.x - racer.x, other.y - racer.y) <
+              SHOCK_RADIUS * 0.6 &&
             beside(other)
-        );
+        )
+          ? AIM_FORWARD
+          : null;
+        break;
+      }
+      case "shootingStar":
+      case "tripleStar": {
+        if (ahead(110, 0.95)) {
+          aim = AIM_FORWARD;
+        } else if (following(80)) {
+          aim = AIM_BACK;
+        }
         break;
       }
     }
-    if (use) {
-      // (a trap: dropped behind, at the karts following)
-      this.use(racer, now, info.kind === "trap" ? AIM_BACK : AIM_FORWARD);
+    if (!aim && waited) {
+      aim = info.kind === "trap" ? AIM_BACK : AIM_FORWARD;
+    }
+    if (aim) {
+      this.use(racer, now, aim);
       racer.powerUseAt = now + 700;
     }
   }
 
   /**
+   * The kart's object held behind it (`on`: its key pressed and held) or not any
+   * more (let go: Powers.use throws it). Only an object that is held (PowerInfo.hold),
+   * drawn, its kart not spinning. True: held.
+   */
+  hold(racer: Racer, now: number, on: boolean): boolean {
+    if (!on) {
+      racer.holding = false;
+      return false;
+    }
+    if (!this.ready(racer, now) || !POWERS[racer.power as PowerId].hold) {
+      return false;
+    }
+    racer.holding = true;
+    return true;
+  }
+
+  /**
    * Uses the kart's object (one use). `aim`: where it goes, relative to the kart
-   * (models/power.ts PowerAim): the shuriken and the hat go its way (the hat never
-   * behind), the rock and the potion are thrown its way as far as its reach (the
-   * potion aimed behind: dropped there), the lightning strikes the nearest kart that
-   * way, the stars fall that way; the others take no aim.
+   * (models/power.ts PowerAim): the shuriken, the stars and the hat go its way (the
+   * hat never behind), the rock and the potion are thrown its way as far as its
+   * reach (the potion aimed behind: broken there), the lightning strikes the nearest
+   * kart that way; the others take no aim. An object held behind is let go so.
    */
   use(racer: Racer, now: number, aim: PowerAim = AIM_FORWARD) {
+    racer.holding = false;
     if (!this.ready(racer, now)) {
       return;
     }
@@ -734,7 +869,7 @@ export class Powers {
           );
           break;
         }
-        this.dropPotion(
+        this.dropPuddle(
           racer,
           racer.x - f.x * DROP_BEHIND,
           racer.y - f.y * DROP_BEHIND,
@@ -764,7 +899,12 @@ export class Powers {
         break;
       }
       case "shootingStar": {
-        this.starZone(racer, now, way);
+        this.launchStar(racer, way, STAR.bounces);
+        break;
+      }
+      case "tripleStar": {
+        // (one of the three round the kart, straight on)
+        this.launchStar(racer, way, 0);
         break;
       }
       case "snatch": {
@@ -786,27 +926,57 @@ export class Powers {
           racer.powerUses = target.powerUses;
           racer.powerRollUntil = now;
           racer.powerUseAt = now + 800;
+          racer.holding = false;
           target.power = null;
           target.powerUses = 0;
+          target.holding = false;
         }
         break;
       }
     }
   }
 
+  /** A shooting star from the kart, `way` (the kart's speed ahead, its own that way) */
+  private launchStar(
+    racer: Racer,
+    way: { x: number; y: number },
+    bounces: number
+  ) {
+    const f = forward(racer);
+    const ahead = Math.max(0, racer.speed);
+    this.things.push({
+      kind: "star",
+      x: racer.x + way.x * 6,
+      y: racer.y + way.y * 6,
+      vx: f.x * ahead + way.x * STAR.speed,
+      vy: f.y * ahead + way.y * STAR.speed,
+      level: this.levelOf(racer),
+      owner: racer,
+      ticks: 0,
+      bounces,
+      bounced: false,
+      sprite: this.sprite(IMG + "shooting-star.png", STAR.size, STAR.size),
+    });
+  }
+
   // ---- Hits ----
 
   /**
-   * A kart hit (`by` another one): spins out, slowed (a shield takes the hit instead).
-   * True: hit.
+   * A kart hit (`by` another one): spins out, slowed (a shield takes the hit instead;
+   * an object from behind meets what it holds there first, an object its stars round
+   * it). `how.heavy`: a heavy hit, a somersault (models/flip.ts), longer. True: hit.
    */
   hit(
     racer: Racer,
     now: number,
     spin: number,
-    by: Racer | null = null
+    by: Racer | null = null,
+    how: HitHow = {}
   ): boolean {
     if (racer.fallStart >= 0 || racer.safeUntil > now) {
+      return false;
+    }
+    if (how.from && this.guard(racer, now, how.from, by)) {
       return false;
     }
     if (racer.shieldUntil > now) {
@@ -814,7 +984,9 @@ export class Powers {
       this.removeShield(racer);
       return false;
     }
-    racer.spinUntil = now + spin;
+    const heavy = !!how.heavy;
+    racer.spinUntil = now + (heavy ? Math.max(spin, HEAVY_SPIN) : spin);
+    racer.flipAt = heavy ? now : -1;
     racer.safeUntil = racer.spinUntil + SAFE_AFTER_HIT;
     racer.accelerationLevel *= HIT_SPEED;
     if (!racer.ai) {
@@ -822,6 +994,150 @@ export class Powers {
     }
     this.host.onHit?.(racer, now, by === racer ? null : by);
     return true;
+  }
+
+  /**
+   * An object reaching the kart from `from`: one of its stars round it takes it, or
+   * (from behind) the object it holds there: a star or a hat broken in its place, a
+   * rock bursting on its back (its holder somersaults), a potion breaking on it (its
+   * holder sickened). True: the kart is not hit by the object itself.
+   */
+  private guard(
+    racer: Racer,
+    now: number,
+    from: { x: number; y: number },
+    by: Racer | null
+  ): boolean {
+    if (this.orbiting(racer, now)) {
+      this.loseOrbitStar(racer, now);
+      return true;
+    }
+    if (!racer.holding || !racer.power) {
+      return false;
+    }
+    const f = forward(racer);
+    if ((from.x - racer.x) * f.x + (from.y - racer.y) * f.y >= 0) {
+      return false;
+    }
+    const power = racer.power;
+    this.breakHeld(racer, now);
+    if (power === "rock") {
+      this.hit(racer, now, SPIN_HIT, by, { heavy: true });
+    } else if (power === "potion") {
+      this.sicken(racer, now);
+    }
+    return true;
+  }
+
+  /** Where the kart's held object is (behind it) */
+  private heldAt(racer: Racer): { x: number; y: number } {
+    const f = forward(racer);
+    return { x: racer.x - f.x * HELD_BEHIND, y: racer.y - f.y * HELD_BEHIND };
+  }
+
+  /** The object held behind the kart broken (one use gone): its burst */
+  private breakHeld(racer: Racer, now: number) {
+    const power = racer.power;
+    const { x, y } = this.heldAt(racer);
+    racer.holding = false;
+    racer.powerUses--;
+    if (racer.powerUses <= 0) {
+      racer.power = null;
+      racer.powerUses = 0;
+    }
+    const level = this.levelOf(racer);
+    if (power === "rock") {
+      this.flash(now, IMG + "explosion.png", x, y, 20, 20, 450, level);
+    } else if (power === "potion") {
+      this.flash(now, IMG + "poison-cloud.png", x, y, 16, 12, 500, level);
+    } else {
+      this.flash(now, IMG + "shooting-star.png", x, y, 7, 7, 300, level);
+    }
+  }
+
+  /** The potion's effect: the view blurred, slowed (a shield keeps it off) */
+  protected sicken(racer: Racer, now: number) {
+    if (racer.shieldUntil > now || racer.fallStart >= 0) {
+      return;
+    }
+    racer.poisonUntil = Math.max(racer.poisonUntil, now + POISON_TIME);
+    if (racer.slowUntil <= now) {
+      racer.slowUntil = now + SLOW.time;
+      this.host.setBonus(racer, SLOW.factor, SLOW.time);
+    }
+  }
+
+  /** The kart's three stars turn round it (drawn, not fallen) */
+  protected orbiting(racer: Racer, now: number): boolean {
+    return (
+      racer.power === "tripleStar" &&
+      racer.powerUses > 0 &&
+      now >= racer.powerRollUntil &&
+      racer.fallStart < 0
+    );
+  }
+
+  /** One star of the kart's round it gone (broken, or into a kart) */
+  private loseOrbitStar(racer: Racer, now: number) {
+    racer.powerUses--;
+    if (racer.powerUses <= 0) {
+      racer.power = null;
+      racer.powerUses = 0;
+    }
+    this.flash(
+      now,
+      IMG + "shooting-star.png",
+      racer.x,
+      racer.y,
+      7,
+      7,
+      300,
+      this.levelOf(racer)
+    );
+  }
+
+  /**
+   * Each step: what is held behind the karts (a rock touched by a kart bursts, that
+   * kart somersaulting; a potion breaks on it), the stars round them (a kart they
+   * touch spins out, a star gone)
+   */
+  private updateHeld(now: number) {
+    for (const racer of this.racers) {
+      if (racer.holding && (!racer.power || !POWERS[racer.power].hold)) {
+        racer.holding = false;
+      }
+      if (racer.holding && racer.fallStart < 0) {
+        const power = racer.power;
+        if (power === "rock" || power === "potion") {
+          const { x, y } = this.heldAt(racer);
+          const other = this.touching(
+            x,
+            y,
+            HELD_TOUCH,
+            this.levelOf(racer)
+          ).find((kart) => kart !== racer && kart.safeUntil <= now);
+          if (other) {
+            this.breakHeld(racer, now);
+            if (power === "rock") {
+              this.hit(other, now, SPIN_HIT, racer, { heavy: true });
+            } else {
+              this.sicken(other, now);
+            }
+          }
+        }
+      }
+      if (this.orbiting(racer, now)) {
+        const other = this.touching(
+          racer.x,
+          racer.y,
+          ORBIT.touch,
+          this.levelOf(racer)
+        ).find((kart) => kart !== racer && kart.safeUntil <= now);
+        if (other && this.hit(other, now, SPIN_SLIP, racer)) {
+          this.loseOrbitStar(racer, now);
+        }
+      }
+    }
   }
 
   /** Two karts touched: a shield shocks the other one */
@@ -1015,7 +1331,7 @@ export class Powers {
           const spot = {
             x: racer.x - f.x * DROP_BEHIND,
             y: racer.y - f.y * DROP_BEHIND,
-            radius: POTION_RADIUS * 1.6,
+            radius: PUDDLE_RADIUS,
           };
           return { kind, points, spot, target: null };
         }
@@ -1040,7 +1356,7 @@ export class Powers {
         const spot = {
           x: end.x,
           y: end.y,
-          radius: rock ? ROCK_BLAST : CLOUD_RADIUS,
+          radius: rock ? ROCK_BLAST : PUDDLE_RADIUS,
         };
         return { kind, points, spot, target: null };
       }
@@ -1179,17 +1495,23 @@ export class Powers {
     });
   }
 
-  /** A potion on the road: it bursts into a cloud when a kart touches it */
-  private dropPotion(
+  /** The potion broken: a green puddle on the road, laid as a slick is */
+  private dropPuddle(
     owner: Racer,
     x: number,
     y: number,
     now: number,
     level: number
   ) {
-    const sprite = this.sprite(IMG + "potion.png", 5, 5);
-    this.place(sprite, x, y, 2.5, level);
-    this.things.push({ kind: "potion", x, y, level, owner, at: now, sprite });
+    // (the potion's green, laid flat: the slick's place, its size)
+    const material = this.planeMaterial(IMG + "poison-cloud.png");
+    material.color.setHex(PUDDLE_COLOR);
+    const mesh = new Mesh(new PlaneGeometry(OIL_SIZE, OIL_SIZE), material);
+    mesh.rotation.z = Math.random() * Math.PI * 2;
+    this.put(mesh, x, y, 0.1, true, mesh.rotation.z, level);
+    this.scene.add(mesh);
+    this.things.push({ kind: "puddle", x, y, level, owner, at: now, mesh });
+    this.flash(now, IMG + "poison-cloud.png", x, y, 16, 12, 500, level);
   }
 
   private shockwave(racer: Racer, now: number) {
@@ -1215,39 +1537,6 @@ export class Powers {
       other.knockY += (dy / (dist || 1)) * push;
       other.accelerationLevel *= 0.5;
     }
-  }
-
-  private starZone(
-    racer: Racer,
-    now: number,
-    way: { x: number; y: number } = forward(racer)
-  ) {
-    const sprites = Array.from({ length: 16 }, () =>
-      this.sprite(IMG + "shooting-star.png", 6, 6)
-    );
-    this.things.push({
-      kind: "stars",
-      x: racer.x + way.x * STAR_ZONE.ahead,
-      y: racer.y + way.y * STAR_ZONE.ahead,
-      angle: Math.atan2(way.x, way.y),
-      level: this.levelOf(racer),
-      owner: racer,
-      at: now,
-      hit: new Set(),
-      sprites,
-    });
-  }
-
-  /** Inside the zone of stars (a rectangle across the way it was used) */
-  private inStars(zone: { x: number; y: number; angle: number }, racer: Racer) {
-    const dx = racer.x - zone.x;
-    const dy = racer.y - zone.y;
-    const along = dx * Math.sin(zone.angle) + dy * Math.cos(zone.angle);
-    const across = dx * Math.cos(zone.angle) - dy * Math.sin(zone.angle);
-    return (
-      Math.abs(along) < STAR_ZONE.along / 2 &&
-      Math.abs(across) < STAR_ZONE.across / 2
-    );
   }
 
   private dropOil(racer: Racer, now: number) {
@@ -1327,52 +1616,32 @@ export class Powers {
         }
         return true;
       }
-      case "potion": {
-        if (now - thing.at > POTION_LIFE) {
+      case "puddle": {
+        const age = now - thing.at;
+        if (age > PUDDLE_LIFE) {
           return false;
         }
-        const touched = this.touching(
-          thing.x,
-          thing.y,
-          POTION_RADIUS,
-          thing.level
-        ).filter(
-          (racer) => racer !== thing.owner || now - thing.at > OWNER_SAFE
+        // (fading out its last second)
+        (thing.mesh.material as MeshBasicMaterial).opacity = Math.min(
+          1,
+          (PUDDLE_LIFE - age) / 1000
         );
-        if (touched.length > 0) {
-          const sprite = this.sprite(IMG + "poison-cloud.png", 30, 24);
-          this.place(sprite, thing.x, thing.y, 8, thing.level);
-          this.things.push({
-            kind: "cloud",
-            x: thing.x,
-            y: thing.y,
-            level: thing.level,
-            at: now,
-            sprite,
-          });
-          return false;
-        }
-        return true;
-      }
-      case "cloud": {
-        const age = (now - thing.at) / CLOUD_LIFE;
-        if (age > 1) {
-          return false;
-        }
-        thing.sprite.material.opacity = Math.min(1, (1 - age) * 3) * 0.85;
         for (const racer of this.touching(
           thing.x,
           thing.y,
-          CLOUD_RADIUS,
+          PUDDLE_RADIUS,
           thing.level
         )) {
-          if (racer.shieldUntil <= now) {
-            racer.poisonUntil = now + POISON_TIME;
+          if (racer !== thing.owner || age > OWNER_SAFE) {
+            this.sicken(racer, now);
           }
         }
         return true;
       }
       case "shuriken": {
+        if (thing.gone) {
+          return false;
+        }
         thing.ticks++;
         thing.x += thing.vx;
         thing.y += thing.vy;
@@ -1386,14 +1655,18 @@ export class Powers {
         }
         thing.level = this.follow(thing.x, thing.y, thing.level);
         this.place(thing.sprite, thing.x, thing.y, 4, thing.level);
+        this.clash(thing, now);
         const target = this.touching(thing.x, thing.y, 5, thing.level).find(
           (racer) => racer !== thing.owner
         );
         if (target) {
-          this.hit(target, now, SPIN_HIT, thing.owner);
+          this.hit(target, now, SPIN_HIT, thing.owner, { from: thing });
           return false;
         }
         return true;
+      }
+      case "star": {
+        return this.updateStar(thing, now);
       }
       case "thrown": {
         thing.ticks++;
@@ -1420,11 +1693,14 @@ export class Powers {
         if (thing.payload === "rock") {
           this.explode(thing.x, thing.y, now, thing.owner, thing.level);
         } else {
-          this.dropPotion(thing.owner, thing.x, thing.y, now, thing.level);
+          this.dropPuddle(thing.owner, thing.x, thing.y, now, thing.level);
         }
         return false;
       }
       case "hat": {
+        if (thing.gone) {
+          return false;
+        }
         thing.ticks++;
         // Out ahead, then back to its thrower (a boomerang)
         if (thing.ticks > HAT_OUT_TICKS) {
@@ -1452,9 +1728,16 @@ export class Powers {
         thing.sprite.material.rotation += 0.35;
         thing.level = this.follow(thing.x, thing.y, thing.level);
         this.place(thing.sprite, thing.x, thing.y, 4, thing.level);
+        if (this.clash(thing, now)) {
+          return false;
+        }
         const target = this.touching(thing.x, thing.y, 5, thing.level).find(
           (racer) => racer !== thing.owner && racer.safeUntil <= now
         );
+        // (what it holds behind it, its stars round it: the hat broken there)
+        if (target && this.guard(target, now, thing, thing.owner)) {
+          return false;
+        }
         if (target) {
           for (const racer of [thing.owner, target]) {
             this.flash(
@@ -1470,51 +1753,6 @@ export class Powers {
           }
           this.host.swap(thing.owner, target);
           return false;
-        }
-        return true;
-      }
-      case "stars": {
-        const age = now - thing.at;
-        if (age > STAR_ZONE.time) {
-          return false;
-        }
-        // Stars falling at random places of the zone
-        for (const [i, sprite] of thing.sprites.entries()) {
-          const phase = (((age / 500 + i / thing.sprites.length) % 1) + 1) % 1;
-          if (phase < 0.05 || sprite.userData["x"] === undefined) {
-            const along = (Math.random() - 0.5) * STAR_ZONE.along;
-            const across = (Math.random() - 0.5) * STAR_ZONE.across;
-            sprite.userData["x"] =
-              thing.x +
-              Math.sin(thing.angle) * along +
-              Math.cos(thing.angle) * across;
-            sprite.userData["y"] =
-              thing.y +
-              Math.cos(thing.angle) * along -
-              Math.sin(thing.angle) * across;
-          }
-          this.place(
-            sprite,
-            sprite.userData["x"],
-            sprite.userData["y"],
-            lerp(30, 0, phase),
-            thing.level
-          );
-          sprite.visible = !this.host.barrier?.(
-            sprite.userData["x"],
-            sprite.userData["y"]
-          );
-        }
-        for (const racer of this.racers) {
-          if (
-            racer !== thing.owner &&
-            !thing.hit.has(racer) &&
-            this.inStars(thing, racer) &&
-            this.onLevel(racer, thing.level)
-          ) {
-            thing.hit.add(racer);
-            this.hit(racer, now, SPIN_SLIP, thing.owner);
-          }
         }
         return true;
       }
@@ -1539,6 +1777,130 @@ export class Powers {
     }
   }
 
+  /**
+   * A shooting star's step: straight on, off a wall or an obstacle (the wall's side
+   * it meets turns it back: its way across or along it), gone after its last bounce;
+   * the first kart it touches slides out (its thrower too once it came back). False:
+   * gone.
+   */
+  private updateStar(thing: Extract<Thing, { kind: "star" }>, now: number) {
+    if (thing.gone || ++thing.ticks > STAR.life) {
+      return false;
+    }
+    const nx = thing.x + thing.vx;
+    const ny = thing.y + thing.vy;
+    if (this.blocked(thing, nx, ny)) {
+      if (thing.bounces <= 0) {
+        this.flash(
+          now,
+          IMG + "shooting-star.png",
+          thing.x,
+          thing.y,
+          7,
+          7,
+          300,
+          thing.level
+        );
+        return false;
+      }
+      thing.bounces--;
+      thing.bounced = true;
+      const acrossX = this.blocked(thing, nx, thing.y);
+      const acrossY = this.blocked(thing, thing.x, ny);
+      if (acrossX) {
+        thing.vx = -thing.vx;
+      }
+      if (acrossY) {
+        thing.vy = -thing.vy;
+      }
+      if (!acrossX && !acrossY) {
+        // (a corner met head on: straight back)
+        thing.vx = -thing.vx;
+        thing.vy = -thing.vy;
+      }
+    } else {
+      thing.x = nx;
+      thing.y = ny;
+      thing.level = this.follow(nx, ny, thing.level);
+    }
+    thing.sprite.material.rotation += 0.3;
+    this.place(thing.sprite, thing.x, thing.y, 4, thing.level);
+    if (this.clash(thing, now)) {
+      return false;
+    }
+    const target = this.touching(
+      thing.x,
+      thing.y,
+      STAR.radius,
+      thing.level
+    ).find((racer) => racer !== thing.owner || thing.bounced);
+    if (target) {
+      this.hit(target, now, SPIN_SLIP, thing.owner, { from: thing });
+      return false;
+    }
+    return true;
+  }
+
+  /** What a star bounces off at (x, y): a wall, the dome, an obstacle */
+  private blocked(
+    thing: { level: number; owner: Racer },
+    x: number,
+    y: number
+  ): boolean {
+    return (
+      this.isWall(x, y, thing.level) ||
+      !!this.host.barrier?.(x, y) ||
+      !!this.host.obstacle?.(thing.owner, x, y)
+    );
+  }
+
+  /**
+   * A shot meets another one's (another kart's): what breaks (PowerInfo.breakable:
+   * the stars, the hat; never the shuriken) is gone, both when both do. True: this
+   * one is gone.
+   */
+  private clash(shot: Shot, now: number): boolean {
+    const breaks = POWERS[SHOT_POWER[shot.kind]].breakable;
+    for (const other of this.things) {
+      if (
+        other === shot ||
+        !isShot(other) ||
+        other.gone ||
+        other.owner === shot.owner ||
+        Math.hypot(other.x - shot.x, other.y - shot.y) >= CLASH_RADIUS ||
+        !(
+          Number.isNaN(shot.level) ||
+          Number.isNaN(other.level) ||
+          Math.abs(shot.level - other.level) <= (this.levels ?? Infinity)
+        )
+      ) {
+        continue;
+      }
+      const otherBreaks = POWERS[SHOT_POWER[other.kind]].breakable;
+      if (!breaks && !otherBreaks) {
+        continue;
+      }
+      this.flash(
+        now,
+        IMG + "shooting-star.png",
+        (shot.x + other.x) / 2,
+        (shot.y + other.y) / 2,
+        8,
+        8,
+        300,
+        shot.level
+      );
+      if (otherBreaks) {
+        other.gone = true;
+      }
+      if (breaks) {
+        shot.gone = true;
+        return true;
+      }
+    }
+    return false;
+  }
+
   /** An explosion, an effect only (a kart knocked out) */
   burst(x: number, y: number, now: number) {
     this.flash(now, IMG + "explosion.png", x, y, 30, 30, 650);
@@ -1551,9 +1913,21 @@ export class Powers {
     owner: Racer,
     level: number
   ) {
-    this.flash(now, IMG + "explosion.png", x, y, 26, 26, 500, level);
+    this.flash(now, IMG + "explosion.png", x, y, 36, 36, 550, level);
+    // (what flies through the blast and breaks: gone)
+    for (const thing of this.things) {
+      if (
+        isShot(thing) &&
+        POWERS[SHOT_POWER[thing.kind]].breakable &&
+        Math.hypot(thing.x - x, thing.y - y) < ROCK_BLAST
+      ) {
+        thing.gone = true;
+      }
+    }
     for (const racer of this.touching(x, y, ROCK_BLAST, level)) {
-      if (this.hit(racer, now, SPIN_HIT, owner)) {
+      if (
+        this.hit(racer, now, SPIN_HIT, owner, { from: { x, y }, heavy: true })
+      ) {
         const dx = racer.x - x;
         const dy = racer.y - y;
         const dist = Math.hypot(dx, dy) || 1;
@@ -1619,6 +1993,77 @@ export class Powers {
       }
       (bubble.material as MeshBasicMaterial).opacity =
         0.25 + 0.12 * Math.sin(now / 90);
+    }
+    this.renderHeld(now);
+  }
+
+  /**
+   * The objects held behind their karts (a sprite there, swaying), the stars turning
+   * round them: made, moved, taken away as the karts' objects go
+   */
+  private renderHeld(now: number) {
+    for (const racer of this.racers) {
+      const power = racer.power;
+      let sprite = this.held.get(racer);
+      if (racer.holding && power) {
+        if (!sprite || sprite.userData["power"] !== power) {
+          this.dropSprite(sprite);
+          sprite = this.sprite(IMG + HELD_IMAGE[power], HELD_SIZE, HELD_SIZE);
+          sprite.userData["power"] = power;
+          this.held.set(racer, sprite);
+        }
+        const { x, y } = this.heldAt(racer);
+        this.place(
+          sprite,
+          x,
+          y,
+          this.riseOf(racer) + 2.2 + 0.3 * Math.sin(now / 120),
+          this.levelOf(racer)
+        );
+      } else if (sprite) {
+        this.dropSprite(sprite);
+        this.held.delete(racer);
+      }
+      let stars = this.orbits.get(racer);
+      const count = this.orbiting(racer, now) ? racer.powerUses : 0;
+      if ((stars?.length ?? 0) !== count) {
+        for (const star of stars ?? []) {
+          this.dropSprite(star);
+        }
+        stars = Array.from({ length: count }, () =>
+          this.sprite(IMG + "shooting-star.png", ORBIT.size, ORBIT.size)
+        );
+        this.orbits.set(racer, stars);
+      }
+      if (!stars) {
+        continue;
+      }
+      const level = this.levelOf(racer);
+      const lift = this.riseOf(racer) + 3;
+      const turn = (now / ORBIT.turn) * Math.PI * 2;
+      for (const [i, star] of stars.entries()) {
+        const angle = turn + (i * Math.PI * 2) / stars.length;
+        this.place(
+          star,
+          racer.x + Math.cos(angle) * ORBIT.radius,
+          racer.y + Math.sin(angle) * ORBIT.radius,
+          lift,
+          level
+        );
+      }
+    }
+  }
+
+  /** How high the kart is over its ground (a jump, a ramp's flight) */
+  private riseOf(racer: Racer): number {
+    const rise = racer.h - this.ground(racer.x, racer.y, this.levelOf(racer));
+    return Number.isFinite(rise) ? Math.max(0, rise) : 0;
+  }
+
+  /** A sprite of its own taken off the scene (its material the powers') */
+  private dropSprite(sprite: Sprite | undefined) {
+    if (sprite) {
+      this.scene.remove(sprite);
     }
   }
 
@@ -1719,12 +2164,9 @@ export class Powers {
   private removeThing(thing: Thing) {
     let objects: (Sprite | Mesh)[];
     switch (thing.kind) {
-      case "oil": {
+      case "oil":
+      case "puddle": {
         objects = [thing.mesh];
-        break;
-      }
-      case "stars": {
-        objects = thing.sprites;
         break;
       }
       case "flash": {
@@ -1811,6 +2253,14 @@ export class Powers {
     for (const racer of this.shields.keys()) {
       this.removeShield(racer);
     }
+    for (const sprite of this.held.values()) {
+      this.dropSprite(sprite);
+    }
+    this.held.clear();
+    for (const stars of this.orbits.values()) {
+      stars.forEach((star) => this.dropSprite(star));
+    }
+    this.orbits.clear();
     if (this.sightParts) {
       const { dots, ring, lock } = this.sightParts;
       this.scene.remove(...dots, ring, lock);

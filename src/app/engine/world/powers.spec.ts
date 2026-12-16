@@ -20,7 +20,8 @@ import { HubClimbs } from "../hub/hub-climb";
 import { gorgeWall, WALL, wallPoint } from "../hub/testing/gorge-wall";
 import { AntiGravity } from "./antigravity";
 import { SurfacePlacer } from "./antigravity-place";
-import { PowerHost, Powers, nearestAhead } from "./powers";
+import { PowerHost, Powers, lobReach, nearestAhead } from "./powers";
+import { HEAVY_SPIN, flipPose, flipping, spinTurn } from "../models/flip";
 
 function kart(x: number, y: number, angle = 0): Racer {
   const racer = new Racer({
@@ -46,9 +47,10 @@ const host: PowerHost = {
 };
 
 describe("objects", () => {
-  it("has one object per driver", () => {
-    expect(POWER_IDS).toHaveLength(12);
+  it("has one object per driver (Luna Star two: the star and the three stars)", () => {
+    expect(POWER_IDS).toHaveLength(13);
     expect(new Set(POWER_IDS.map((id) => POWERS[id].driverId)).size).toBe(12);
+    expect(POWERS.tripleStar.driverId).toBe(POWERS.shootingStar.driverId);
   });
 
   it("gives more boosts to the last ones, more traps to the first ones", () => {
@@ -261,7 +263,7 @@ describe("objects", () => {
       expect(under.spinUntil).toBeGreaterThan(3016);
     });
 
-    it("a potion's cloud poisons its level only", () => {
+    it("a potion's green puddle sickens its level only", () => {
       const owner = on(kart(0, 0), 0);
       const above = on(kart(0, -9), 88);
       const beside = on(kart(4, -9), 0);
@@ -275,16 +277,19 @@ describe("objects", () => {
       );
       give(owner, "potion");
       powers.use(owner, 1000, AIM_BACK);
-      powers.update(1016);
-      expect(things(powers).map((thing) => thing.kind)).toEqual(["cloud"]);
-      // (the potion's sprite is gone with it: the cloud's is the only one left)
-      const cloud = scene.children.find(
-        (child): child is Sprite => child instanceof Sprite
+      expect(things(powers).map((thing) => thing.kind)).toEqual([
+        "puddle",
+        "flash",
+      ]);
+      const puddle = scene.children.find(
+        (child): child is Mesh => child instanceof Mesh
       );
-      expect(cloud.position.z).toBeLessThan(40);
+      expect(puddle.position.z).toBeLessThan(40);
       powers.update(1032);
       expect(beside.poisonUntil).toBeGreaterThan(1032);
+      expect(beside.slowUntil).toBe(1032 + 2000);
       expect(above.poisonUntil).toBeLessThan(0);
+      expect(above.slowUntil).toBeLessThan(0);
     });
 
     it("a shuriken flies under the kart of the other level, hits the next one on its own", () => {
@@ -355,13 +360,15 @@ describe("objects", () => {
       powers.use(owner, 1000);
       expect(owner.power).toBe("burger");
       expect(above.power).toBe("carrot");
-      // (the stars fall 45 px ahead, on both places: the kart over them is spared)
+      // (the star flies under the kart over its way, hits the next one on its own)
       ahead.spinUntil = ahead.safeUntil = -1;
-      above.y = 45;
+      above.y = 25;
       ahead.y = 50;
       give(owner, "shootingStar");
       powers.use(owner, 9000);
-      powers.update(9016);
+      for (let t = 9016; t < 9300; t += 16) {
+        powers.update(t);
+      }
       expect(above.spinUntil).toBeLessThan(0);
       expect(ahead.spinUntil).toBeGreaterThan(9016);
     });
@@ -535,6 +542,331 @@ describe("objects", () => {
     expect(a.shieldUntil).toBeLessThan(1000);
   });
 
+  describe("the objects reworked (heavy hits, held behind, broken)", () => {
+    type Shot = {
+      kind: string;
+      x: number;
+      y: number;
+      vx: number;
+      vy: number;
+      bounces?: number;
+    };
+    const shots = (powers: Powers) =>
+      (powers as unknown as { things: Shot[] }).things.filter(
+        (thing) => thing.kind !== "flash"
+      );
+    const give = (racer: Racer, power: Racer["power"], uses = 1) => {
+      racer.power = power;
+      racer.powerUses = uses;
+      racer.powerRollUntil = 0;
+      racer.speed = 0;
+    };
+    const steps = (powers: Powers, from: number, to: number) => {
+      for (let t = from; t <= to; t += 16) {
+        powers.update(t);
+      }
+    };
+
+    it("a heavy hit: a somersault, longer, its turn no spin; a shield takes it", () => {
+      const a = kart(0, 0);
+      const powers = new Powers(new Scene(), [a], host, null);
+      expect(powers.hit(a, 1000, 1100, null, { heavy: true })).toBe(true);
+      expect(a.spinUntil).toBe(1000 + HEAVY_SPIN);
+      expect(flipping(a, 1200)).toBe(true);
+      expect(spinTurn(a, 1200)).toBe(0);
+      const top = flipPose(a, 1500);
+      expect(top.lift).toBeCloseTo(9);
+      expect(top.angle).toBeCloseTo(Math.PI);
+      expect(flipPose(a, 2000).angle).toBeCloseTo(Math.PI * 2);
+      // (a plain hit later: a spin again)
+      expect(powers.hit(a, 9000, 1100)).toBe(true);
+      expect(flipping(a, 9100)).toBe(false);
+      expect(spinTurn(a, 9100)).not.toBe(0);
+      const b = kart(0, 0);
+      b.shieldUntil = 5000;
+      const shielded = new Powers(new Scene(), [b], host, null);
+      expect(shielded.hit(b, 1000, 1100, null, { heavy: true })).toBe(false);
+      expect(b.shieldUntil).toBeLessThan(0);
+    });
+
+    it("the rock's blast: wider, a heavy hit", () => {
+      const me = kart(0, 0);
+      const near = kart(0, 0);
+      const powers = new Powers(new Scene(), [me, near], host, null);
+      give(me, "rock");
+      me.x = -500;
+      powers.use(me, 1000, { x: 0, y: 1, reach: 0 });
+      // (it lands where `near` waits, 30 px off its blast's centre: hit)
+      const rock = shots(powers)[0];
+      near.x = rock.x + rock.vx * 30 + 30;
+      near.y = rock.y + rock.vy * 30;
+      steps(powers, 1016, 1016 + 31 * 16);
+      expect(near.flipAt).toBeGreaterThan(1000);
+      expect(near.spinUntil - near.flipAt).toBe(HEAVY_SPIN);
+    });
+
+    it("a rock held behind: a kart touching it somersaults; an object on it, its holder", () => {
+      const me = kart(0, 0);
+      const follower = kart(0, -30);
+      const powers = new Powers(new Scene(), [me, follower], host, null);
+      give(me, "rock");
+      expect(powers.hold(me, 1000, true)).toBe(true);
+      powers.update(1016);
+      expect(me.holding).toBe(true);
+      follower.y = -8;
+      powers.update(1032);
+      expect(follower.flipAt).toBe(1032);
+      expect(me.power).toBeNull();
+      expect(me.holding).toBe(false);
+      // An object from behind on the rock held: its holder somersaults
+      const holder = kart(100, 0);
+      const thrower = kart(100, -60);
+      const other = new Powers(new Scene(), [holder, thrower], host, null);
+      give(holder, "rock");
+      other.hold(holder, 2000, true);
+      give(thrower, "shuriken");
+      other.use(thrower, 2000);
+      steps(other, 2016, 2400);
+      expect(holder.flipAt).toBeGreaterThan(2000);
+      expect(holder.power).toBeNull();
+    });
+
+    it("a star held behind takes a shuriken from behind in the kart's place; not one from ahead", () => {
+      const me = kart(0, 0);
+      const back = kart(0, -60);
+      const powers = new Powers(new Scene(), [me, back], host, null);
+      give(me, "shootingStar");
+      powers.hold(me, 1000, true);
+      give(back, "shuriken", 3);
+      powers.use(back, 1000);
+      steps(powers, 1016, 1400);
+      expect(me.spinUntil).toBeLessThan(0);
+      expect(me.power).toBeNull();
+      // (nothing held now: the next one hits)
+      powers.use(back, 2000);
+      steps(powers, 2016, 2400);
+      expect(me.spinUntil).toBeGreaterThan(2000);
+      // From ahead: the kart hit, its hat kept
+      const you = kart(200, 0);
+      const front = kart(200, 60, Math.PI);
+      const ahead = new Powers(new Scene(), [you, front], host, null);
+      give(you, "magicHat");
+      ahead.hold(you, 1000, true);
+      give(front, "shuriken");
+      ahead.use(front, 1000);
+      steps(ahead, 1016, 1400);
+      expect(you.spinUntil).toBeGreaterThan(1000);
+      expect(you.power).toBe("magicHat");
+    });
+
+    it("a potion held behind: a kart touching it sickened, slowed 30 %", () => {
+      const slowed: number[] = [];
+      const me = kart(0, 0);
+      const follower = kart(0, -8);
+      const powers = new Powers(
+        new Scene(),
+        [me, follower],
+        { ...host, setBonus: (_r, amount) => slowed.push(amount) },
+        null
+      );
+      give(me, "potion");
+      powers.hold(me, 1000, true);
+      powers.update(1016);
+      expect(follower.poisonUntil).toBeGreaterThan(1016);
+      expect(follower.slowUntil).toBe(1016 + 2000);
+      expect(slowed).toEqual([0.7]);
+      expect(me.power).toBeNull();
+    });
+
+    it("a potion thrown breaks where it lands: a green puddle, as far as twice before", () => {
+      const me = kart(0, 0);
+      const powers = new Powers(new Scene(), [me], host, null);
+      give(me, "potion");
+      powers.use(me, 1000);
+      const potion = shots(powers)[0];
+      // (its longest throw: speed 4 for 22 ticks, twice the old 2)
+      expect(potion.vy).toBeCloseTo(4);
+      steps(powers, 1016, 1016 + 23 * 16);
+      const puddle = shots(powers).find((thing) => thing.kind === "puddle");
+      expect(puddle?.y).toBeCloseTo(6 + 4 * 22, 0);
+    });
+
+    it("a shooting star bounces off the walls, then hits the first kart (its thrower too)", () => {
+      // (a wall across the way at y = 40: the star comes back down)
+      const walled: PowerHost = { ...host, isWall: (_x, y) => y >= 40 };
+      const me = kart(0, 0);
+      const powers = new Powers(new Scene(), [me], walled, null);
+      give(me, "shootingStar");
+      powers.use(me, 1000);
+      steps(powers, 1016, 1016 + 9 * 16);
+      const star = shots(powers)[0];
+      expect(star.vy).toBeLessThan(0);
+      expect(star.bounces).toBe(3);
+      steps(powers, 1016 + 10 * 16, 1600);
+      expect(me.spinUntil).toBeGreaterThan(1000);
+      // (no bounces left: gone on the next wall)
+      const box: PowerHost = {
+        ...host,
+        isWall: (x, y) => Math.abs(x) > 20 || Math.abs(y) > 20,
+      };
+      const lone = kart(0, 0);
+      const alone = new Powers(new Scene(), [], box, null);
+      give(lone, "shootingStar");
+      alone.use(lone, 1000, { x: 0.6, y: 0.8, reach: 1 });
+      steps(alone, 1016, 3000);
+      expect(shots(alone)).toHaveLength(0);
+    });
+
+    it("a shooting star bounces off an obstacle (a trap that stops the karts)", () => {
+      const me = kart(0, 0);
+      const powers = new Powers(
+        new Scene(),
+        [me],
+        { ...host, obstacle: (_r, _x, y) => y >= 30 && y < 34 },
+        null
+      );
+      give(me, "shootingStar");
+      powers.use(me, 1000);
+      steps(powers, 1016, 1016 + 8 * 16);
+      expect(shots(powers)[0].vy).toBeLessThan(0);
+    });
+
+    it("the three stars turn round their kart: each press throws one straight, one touches a kart", () => {
+      const me = kart(0, 0);
+      const scene = new Scene();
+      const powers = new Powers(scene, [me], host, null);
+      give(me, "tripleStar", 3);
+      powers.render(1000);
+      const sprites = () =>
+        scene.children.filter((child) => child instanceof Sprite);
+      expect(sprites()).toHaveLength(3);
+      powers.use(me, 1000, AIM_BACK);
+      const star = shots(powers)[0];
+      expect(star).toMatchObject({ kind: "star", bounces: 0 });
+      expect(star.vy).toBeLessThan(0);
+      expect(me.powerUses).toBe(2);
+      powers.render(1016);
+      // (two round it, the one thrown)
+      expect(sprites()).toHaveLength(3);
+      const other = kart(0, 10);
+      const two = new Powers(new Scene(), [me, other], host, null);
+      two.update(2000);
+      expect(other.spinUntil).toBeGreaterThan(2000);
+      expect(me.powerUses).toBe(1);
+    });
+
+    it("the stars round a kart take a shot in its place, one star each", () => {
+      const me = kart(0, 0);
+      const back = kart(0, 60, Math.PI);
+      const powers = new Powers(new Scene(), [me, back], host, null);
+      give(me, "tripleStar", 3);
+      give(back, "shuriken");
+      powers.use(back, 1000);
+      steps(powers, 1016, 1400);
+      expect(me.spinUntil).toBeLessThan(0);
+      expect(me.powerUses).toBe(2);
+    });
+
+    it("a shot breaks what breaks: a star and a hat break each other, a shuriken goes on", () => {
+      const a = kart(0, 0);
+      const b = kart(0, 80, Math.PI);
+      const c = kart(0, 200, Math.PI);
+      const powers = new Powers(new Scene(), [a, b], host, null);
+      give(a, "shootingStar");
+      give(b, "magicHat");
+      powers.use(a, 1000);
+      powers.use(b, 1000);
+      steps(powers, 1016, 1300);
+      expect(shots(powers)).toHaveLength(0);
+      expect(a.spinUntil).toBeLessThan(0);
+      expect(b.spinUntil).toBeLessThan(0);
+      // A shuriken through a star: the star gone, the shuriken on to its kart
+      const more = new Powers(new Scene(), [a, c], host, null);
+      give(a, "shuriken");
+      give(c, "shootingStar");
+      more.use(a, 2000);
+      more.use(c, 2000);
+      steps(more, 2016, 2700);
+      expect(c.spinUntil).toBeGreaterThan(2000);
+      expect(a.spinUntil).toBeLessThan(0);
+    });
+
+    it("the rock's blast breaks the stars flying through it", () => {
+      const me = kart(0, 0);
+      const other = kart(500, 500);
+      const powers = new Powers(new Scene(), [me, other], host, null);
+      give(other, "shootingStar");
+      other.angle = Math.PI;
+      powers.use(other, 1000);
+      const star = shots(powers)[0];
+      star.vx = 0;
+      star.vy = 0;
+      give(me, "rock");
+      me.x = star.x;
+      me.y = star.y - 6 - 4.8 * 30;
+      powers.use(me, 1000);
+      steps(powers, 1016, 1016 + 32 * 16);
+      expect(shots(powers).some((thing) => thing.kind === "star")).toBe(false);
+    });
+
+    it("the shockwave and the snatch reach twice as far", () => {
+      const me = kart(0, 0);
+      const far = kart(0, 60);
+      const powers = new Powers(new Scene(), [me, far], host, null);
+      give(me, "shockwave");
+      powers.use(me, 1000);
+      expect(far.knockY).toBeGreaterThan(0);
+      give(far, "carrot");
+      give(me, "snatch");
+      powers.use(me, 1000);
+      expect(me.power).toBe("carrot");
+    });
+
+    it("the lightning reaches twice as far", () => {
+      const me = kart(0, 0);
+      const far = kart(0, 300);
+      const powers = new Powers(new Scene(), [me, far], host, null);
+      give(me, "lightning");
+      powers.use(me, 1000);
+      expect(far.spinUntil).toBeGreaterThan(1000);
+    });
+
+    it("the burger: the carrot's boost", () => {
+      const boosts: [number, number][] = [];
+      const me = kart(0, 0);
+      const powers = new Powers(
+        new Scene(),
+        [me],
+        {
+          ...host,
+          setBonus: (_r, amount, time) => boosts.push([amount, time]),
+        },
+        null
+      );
+      give(me, "burger");
+      powers.use(me, 1000);
+      give(me, "carrot");
+      powers.use(me, 2000);
+      expect(boosts).toEqual([
+        [1.45, 1300],
+        [1.45, 1300],
+      ]);
+    });
+
+    it("an object held only if it is held (not the three stars), let go when used", () => {
+      const me = kart(0, 0);
+      const powers = new Powers(new Scene(), [me], host, null);
+      give(me, "tripleStar", 3);
+      expect(powers.hold(me, 1000, true)).toBe(false);
+      give(me, "magicHat");
+      expect(powers.hold(me, 1000, true)).toBe(true);
+      powers.use(me, 1000);
+      expect(me.holding).toBe(false);
+      expect(lobReach(6, 4.8, 30)).toBe(0);
+      expect(lobReach(1000, 4.8, 30)).toBe(1);
+    });
+  });
+
   describe("the aim", () => {
     type Moving = {
       kind: string;
@@ -579,7 +911,7 @@ describe("objects", () => {
       expect(moving(powers)[0].vy).toBeGreaterThan(0);
     });
 
-    it("a rock thrown as far as its reach (1: its longest, as before)", () => {
+    it("a rock thrown as far as its reach (1: its longest, twice the old one)", () => {
       const me = kart(0, 0);
       const powers = new Powers(new Scene(), [me], host, null);
       holding(me, "rock");
@@ -587,20 +919,20 @@ describe("objects", () => {
       holding(me, "rock");
       powers.use(me, 1000, { x: 0, y: 1, reach: 0 });
       const [far, near] = moving(powers);
-      expect(far.vy).toBeCloseTo(2 + 2.4);
+      expect(far.vy).toBeCloseTo(2 + 4.8);
       expect(near.vy).toBeLessThan(far.vy);
       expect(near.vy).toBeGreaterThan(2);
     });
 
-    it("a potion aimed behind is dropped there, aimed ahead thrown", () => {
+    it("a potion aimed behind is broken there (its puddle), aimed ahead thrown", () => {
       const me = kart(0, 0);
       const powers = new Powers(new Scene(), [me], host, null);
       holding(me, "potion");
       powers.use(me, 1000, { x: 0.3, y: -0.9, reach: 0.2 });
-      expect(moving(powers)[0]).toMatchObject({ kind: "potion", y: -9 });
+      expect(moving(powers)[0]).toMatchObject({ kind: "puddle", y: -9 });
       holding(me, "potion");
       powers.use(me, 1000, { x: 0, y: 1, reach: 0.5 });
-      expect(moving(powers)[1].kind).toBe("thrown");
+      expect(moving(powers).at(-1)?.kind).toBe("thrown");
     });
 
     it("the lightning strikes the nearest kart the way aimed", () => {
@@ -631,7 +963,7 @@ describe("objects", () => {
       expect(far?.kind).toBe("lob");
       expect(far?.spot?.y).toBeGreaterThan(near?.spot?.y ?? Infinity);
       // (where it lands: as far as the rock goes)
-      expect(far?.spot?.y).toBeCloseTo(6 + (2 + 2.4) * 30);
+      expect(far?.spot?.y).toBeCloseTo(6 + (2 + 4.8) * 30);
       holding(me, "lightning");
       expect(powers.sightOf(me, AIM_FORWARD)).toMatchObject({
         kind: "lock",
@@ -669,7 +1001,7 @@ describe("objects", () => {
       expect(scene.children).toHaveLength(0);
     });
 
-    it("the AIs aim as before: ahead, a trap behind", () => {
+    it("the AIs: a kart close behind, the potion held there a moment, then broken there", () => {
       const ai = kart(0, 0);
       ai.ai = {} as Racer["ai"];
       const follower = kart(0, -30);
@@ -677,7 +1009,26 @@ describe("objects", () => {
       holding(ai, "potion");
       ai.powerUseAt = 0;
       powers.updateAi(ai, 1000);
-      expect(moving(powers)[0]).toMatchObject({ kind: "potion", y: -9 });
+      expect(ai.holding).toBe(true);
+      expect(moving(powers)).toHaveLength(0);
+      powers.updateAi(ai, 3000);
+      expect(ai.holding).toBe(false);
+      expect(moving(powers)[0]).toMatchObject({ kind: "puddle", y: -9 });
+    });
+
+    it("the AIs throw the rock to land on the kart ahead", () => {
+      const ai = kart(0, 0);
+      ai.ai = {} as Racer["ai"];
+      const target = kart(0, 100);
+      const powers = new Powers(new Scene(), [ai, target], host, null);
+      holding(ai, "rock");
+      ai.speed = 0;
+      ai.powerUseAt = 0;
+      powers.updateAi(ai, 1000);
+      const rock = moving(powers)[0];
+      expect(rock.kind).toBe("thrown");
+      // (where it lands: by the kart ahead, as a kart going its way sees it)
+      expect(rock.y + rock.vy * 30).toBeCloseTo(100, 0);
     });
   });
 });

@@ -41,6 +41,7 @@ describe("the races' objects (kart-items)", () => {
       use: (_racer: Racer, _now: number, aim: PowerAim = AIM_FORWARD) =>
         uses.push(aim.y < 0 ? "back" : "forward"),
       sight: () => undefined,
+      hold: () => false,
     };
     const key = new PowerKey();
     const racer = kart(0, 0);
@@ -69,6 +70,7 @@ describe("the races' objects (kart-items)", () => {
       use: (_racer: Racer, _now: number, aim: PowerAim = AIM_FORWARD) =>
         uses.push(aim),
       sight: (_racer: Racer, aim: PowerAim | null) => sights.push(aim),
+      hold: (racer: Racer, _now: number, on: boolean) => (racer.holding = on),
     };
     const key = new PowerKey();
     const racer = kart(0, 0);
@@ -105,6 +107,47 @@ describe("the races' objects (kart-items)", () => {
     key.press(items, racer, {}, 7032);
     expect(uses).toHaveLength(3);
     expect(sights.at(-1)).toBeNull();
+  });
+
+  it("the object key: an object held behind while its key is held, the pause keeps it", () => {
+    const uses: PowerAim[] = [];
+    const holds: boolean[] = [];
+    const items = {
+      use: (racer: Racer, _now: number, aim: PowerAim = AIM_FORWARD) => {
+        racer.holding = false;
+        uses.push(aim);
+      },
+      sight: () => undefined,
+      hold: (racer: Racer, _now: number, on: boolean) => {
+        holds.push(on);
+        racer.holding = on;
+        return on;
+      },
+    };
+    const key = new PowerKey();
+    const racer = kart(0, 0);
+    racer.power = "rock";
+    const pressed: Actions = { [MoveAction.object]: true };
+    key.press(items, racer, pressed, 0);
+    expect(racer.holding).toBe(true);
+    key.press(items, racer, pressed, 300);
+    expect(racer.holding).toBe(true);
+    expect(uses).toEqual([]);
+    // (let go: thrown where it is aimed, no longer held)
+    key.press(items, racer, {}, 316);
+    expect(uses).toHaveLength(1);
+    expect(racer.holding).toBe(false);
+    // The pause while it is held: kept, neither thrown nor held
+    key.press(items, racer, pressed, 1000);
+    expect(racer.holding).toBe(true);
+    key.cancel(items, racer, 1100);
+    expect(racer.holding).toBe(false);
+    expect(holds.at(-1)).toBe(false);
+    // (the key let go after the pause: nothing thrown; pressed again: held again)
+    key.press(items, racer, {}, 2000);
+    expect(uses).toHaveLength(1);
+    key.press(items, racer, pressed, 2016);
+    expect(racer.holding).toBe(true);
   });
 
   it("a poisoned AI zigzags, a healthy one keeps its line", () => {

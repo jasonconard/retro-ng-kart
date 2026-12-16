@@ -60,6 +60,7 @@ import { RacerItem } from "../models/racerItem";
 import { ControlsService } from "./controls.service";
 import { AudioService } from "./audio.service";
 import { SoundKey } from "../models/sound";
+import { flipPose } from "../models/flip";
 
 /** Ground under this value is a wall */
 const WALL = 0.05;
@@ -874,18 +875,22 @@ export class RacerService {
 
   /** Height of the kart over the ground during a jump: up, short hold, down. */
   public getJumpHeight(racer: Racer, now: number): number {
+    // (a heavy hit: thrown up, its somersault)
+    const flip = flipPose(racer, now).lift;
     if (racer.jumpStart < 0) {
-      return 0;
+      return flip;
     }
     const t = now - racer.jumpStart;
+    let hop = 0;
     if (t < JUMP_UP_TIME) {
-      return (JUMP_HEIGHT * t) / JUMP_UP_TIME;
+      hop = (JUMP_HEIGHT * t) / JUMP_UP_TIME;
+    } else if (t < JUMP_DOWN_START) {
+      hop = JUMP_HEIGHT;
+    } else {
+      const down = t - JUMP_DOWN_START;
+      hop = down < JUMP_UP_TIME ? JUMP_HEIGHT * (1 - down / JUMP_UP_TIME) : 0;
     }
-    if (t < JUMP_DOWN_START) {
-      return JUMP_HEIGHT;
-    }
-    const down = t - JUMP_DOWN_START;
-    return down < JUMP_UP_TIME ? JUMP_HEIGHT * (1 - down / JUMP_UP_TIME) : 0;
+    return Math.max(hop, flip);
   }
 
   /** Sparks of the drift: charged by drifting long */

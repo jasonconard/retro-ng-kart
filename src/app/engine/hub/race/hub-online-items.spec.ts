@@ -239,6 +239,74 @@ describe("the objects of a race together (host and guest)", () => {
     expect(host.out).toEqual([]);
   });
 
+  it("tells a guest its kart somersaulted (a heavy hit) on a rock held by an AI, and who holds what", () => {
+    const { host, guest } = pair();
+    const ai = host.karts.get("a1") as Racer;
+    const copy = host.karts.get("g") as Racer;
+    (host.karts.get("h") as Racer).x = 100;
+    ai.x = 0;
+    ai.y = 0;
+    ai.power = "rock";
+    ai.powerUses = 1;
+    expect(host.powers.hold(ai, 1000, true)).toBe(true);
+    copy.x = 50;
+    host.powers.update(1016);
+    // (the AI's rock held: told to the guests, seen there behind it)
+    const carried = host.out.filter(([m]) => m.t === "carry");
+    expect(carried.map(([m]) => m)).toContainEqual({
+      t: "carry",
+      id: "a1",
+      p: "rock",
+      n: 1,
+      h: 1,
+    });
+    flush(host, guest, 1020);
+    const seen = guest.karts.get("a1") as Racer;
+    expect(seen.holding).toBe(true);
+    expect(seen.power).toBe("rock");
+    // (the guest's kart runs into it on the host: a heavy hit, told)
+    copy.x = 0;
+    copy.y = -8;
+    host.powers.update(1032);
+    expect(copy.flipAt).toBe(1032);
+    flush(host, guest, 1040);
+    const mine = guest.karts.get("g") as Racer;
+    expect(mine.spinUntil).toBeGreaterThan(1040);
+    expect(mine.flipAt).toBe(1040);
+    expect(seen.holding).toBe(false);
+  });
+
+  it("tells a guest its kart was slowed by a potion held, and the host its guest's object held", () => {
+    const { host, guest } = pair();
+    const ai = host.karts.get("a1") as Racer;
+    const copy = host.karts.get("g") as Racer;
+    (host.karts.get("h") as Racer).x = 100;
+    ai.x = 0;
+    ai.y = 0;
+    ai.power = "potion";
+    ai.powerUses = 1;
+    host.powers.hold(ai, 1000, true);
+    copy.x = 0;
+    copy.y = -8;
+    host.powers.update(1016);
+    flush(host, guest, 1020);
+    const mine = guest.karts.get("g") as Racer;
+    expect(mine.poisonUntil).toBeGreaterThan(1020);
+    expect(mine.slowUntil).toBe(1020 + 2000);
+    // The guest holds its own object: the host knows
+    mine.power = "magicHat";
+    mine.powerUses = 1;
+    copy.power = "magicHat";
+    copy.powerUses = 1;
+    guest.powers.hold(mine, 5000, true);
+    expect(guest.out.map(([m]) => m)).toEqual([{ t: "hold", on: 1 }]);
+    flush(host, guest, 5010);
+    expect(copy.holding).toBe(true);
+    guest.powers.hold(mine, 5100, false);
+    flush(host, guest, 5110);
+    expect(copy.holding).toBe(false);
+  });
+
   it("decodes the objects' messages, refuses the wrong ones", () => {
     const messages: ItemMessage[] = [
       { t: "use", a: [0, -1, 1], s: [1, 2, 3, 0.5, 2] },
@@ -262,6 +330,10 @@ describe("the objects of a race together (host and guest)", () => {
         },
       },
       { t: "fx", id: "p1", fx: { item: [null, 0, 0] } },
+      { t: "fx", id: "p1", fx: { spin: 1800, heavy: true, slow: 2000 } },
+      { t: "hold", on: 1 },
+      { t: "carry", id: "a1", p: "tripleStar", n: 3, h: 0 },
+      { t: "carry", id: "a1", p: null, n: 0, h: 0 },
     ];
     for (const message of messages) {
       expect(decode(encode(message))).toEqual(message);
@@ -274,5 +346,10 @@ describe("the objects of a race together (host and guest)", () => {
     expect(decode('{"t":"use","a":[0,1],"s":[1,2,3,4,5]}')).toBeNull();
     expect(decode('{"t":"fx","id":"p1","fx":{"spin":-1}}')).toBeNull();
     expect(decode('{"t":"fx","id":"p1","fx":{"item":["oil",1]}}')).toBeNull();
+    expect(decode('{"t":"hold","on":2}')).toBeNull();
+    expect(
+      decode('{"t":"carry","id":"a1","p":"banana","n":1,"h":1}')
+    ).toBeNull();
+    expect(decode('{"t":"fx","id":"p1","fx":{"slow":-5}}')).toBeNull();
   });
 });

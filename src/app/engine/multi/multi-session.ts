@@ -545,7 +545,8 @@ export class HostSession {
       case "answer":
       case "propose":
       case "ready":
-      case "use": {
+      case "use":
+      case "hold": {
         this.listener.race?.(id, message);
         break;
       }
@@ -1093,6 +1094,7 @@ export class GuestSession {
       case "race-end":
       case "used":
       case "fx":
+      case "carry":
       case "erupt":
       case "resume": {
         this.listener.race?.(HOST_ID, message);

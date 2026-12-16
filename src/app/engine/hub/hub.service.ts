@@ -54,7 +54,9 @@ import {
   opponentDriftPic,
   viewPic,
 } from "../models/racer";
-import { Difficulty, Rules } from "../models/rules";
+import { flipPose, flipping, spinTurn } from "../models/flip";
+import { POWERS, PowerId } from "../models/power";
+import { Difficulty, RACE_RULES, Rules } from "../models/rules";
 import { Driver } from "../models/driver";
 import { SoundKey } from "../models/sound";
 import { CAMERA_BACK, CAMERA_FOCUS, CAMERA_HEIGHT } from "../kart.constants";
@@ -1021,6 +1023,9 @@ export class HubService implements HubDebugHost {
    */
   setPaused(paused: boolean, silent = false) {
     const player = this.player;
+    if (paused && !this.paused) {
+      this.race?.pauseKeys(performance.now());
+    }
     // (a race together goes on for the others: the kart rolls on without its keys,
     // nothing waits)
     if (this.online) {
@@ -2199,8 +2204,8 @@ export class HubService implements HubDebugHost {
       }
       const fire: DriftFire = this.racerService.getDriftingFire(player, now);
       pic = DRIFT_PICS[player.driftDirection][fire][frame];
-    } else if (player.spinUntil > now) {
-      // Hit: spins round and round (as in the races)
+    } else if (player.spinUntil > now && !flipping(player, now)) {
+      // Hit: spins round and round (as in the races; a heavy hit: a somersault)
       this.viewTurn = (now / 2.2) % 360;
       pic = viewPic(this.viewTurn, player.driver.turntable);
     } else if (player.trick && player.airborne) {
@@ -2695,6 +2700,9 @@ export class HubService implements HubDebugHost {
     const back = this.controls.lookingBack;
     const view = back ? -1 : 1;
     player.design.plane.rotation.y = degToRad(rotation - (back ? 0 : 180));
+    // (a heavy hit: its somersault, the sprite turned in its plane)
+    const flip = flipPose(player, now).angle;
+    player.design.plane.rotation.z = flip;
     // The 3D kart: turned less than the sprite's view when steering (it shows the
     // wheels' turn), as much when drifting, spinning or in a trick
     const steerTurn = this.lean * LEAN_ANGLE;
@@ -2724,6 +2732,7 @@ export class HubService implements HubDebugHost {
         drift: driftSide,
         fire: driftSide ? this.racerService.getDriftingFire(player, now) : 0,
         fx: this.driftFx,
+        flip,
       }
     );
 
@@ -3325,6 +3334,28 @@ export class HubService implements HubDebugHost {
   /** What was compiled while playing (hubDebug.compiles) */
   debugCompiles() {
     return this.compileWatch.read();
+  }
+
+  /** A circuit's race of the island launched at once (hubDebug.race) */
+  debugRace(id: string): Promise<boolean> {
+    return this.startRace(id, RACE_RULES);
+  }
+
+  /** A race's object given to the player (hubDebug.give); null: a heavy hit on it */
+  debugGive(power: PowerId | null): string {
+    const player = this.player;
+    if (!this.race || !player) {
+      return "pas de course";
+    }
+    if (power === null) {
+      player.safeUntil = -1;
+      this.powers?.hit(player, performance.now(), 0, null, { heavy: true });
+      return "impact lourd";
+    }
+    player.power = power;
+    player.powerUses = POWERS[power].uses;
+    player.powerRollUntil = -1;
+    return POWERS[power].name;
   }
 
   /** The compilations while playing, as text (the FPS line's detail) */
@@ -4063,6 +4094,11 @@ export class HubService implements HubDebugHost {
     if (obj && !obj.visible) {
       flags |= KART_FLAGS.hidden;
     }
+    // (a heavy hit: its somersault's turn in place of the spin's)
+    const flip = flipping(racer, now);
+    if (flip) {
+      flags |= KART_FLAGS.flip;
+    }
     return packKart(
       now,
       racer.x,
@@ -4070,7 +4106,9 @@ export class HubService implements HubDebugHost {
       obj ? obj.position.z - racer.zBeforeJump : racer.h,
       racer.rotation,
       racer.speed,
-      racer.spinUntil > now ? (now / 2.2) % 360 : 0,
+      flip
+        ? (flipPose(racer, now).angle * 180) / Math.PI
+        : spinTurn(racer, now),
       flags
     );
   }
@@ -4423,6 +4461,9 @@ export class HubService implements HubDebugHost {
           ? isWall(x, y)
           : this.terrain.at(level, () => isWall(x, y)) || offLane(x, y, level),
       barrier: (x, y) => race.outside(x, y),
+      // (the island's banks, traps and walls: a shooting star bounces off them)
+      obstacle: (racer, x, y) =>
+        this.racerService.obstacle?.(racer, x, y) ?? false,
       setBonus: (racer, amount, duration) =>
         this.racerService.setBonus(racer, amount, duration),
       push: (racer, dx, dy) => race.push(racer, dx, dy),
@@ -4640,12 +4681,13 @@ export class HubService implements HubDebugHost {
         racer,
         racer.prevRotation +
           normalizeAngle(racer.rotation - racer.prevRotation) * alpha,
-        racer.spinUntil > now ? (now / 2.2) % 360 : 0,
+        spinTurn(racer, now),
         racer.status === RacerStatus.drifting
           ? driftSideOf(racer.driftDirection)
           : 0,
         this.racerService.getDriftingFire(racer, now),
-        racer.bonus > 1
+        racer.bonus > 1,
+        flipPose(racer, now).angle
       );
       const material = racer.design.material;
       material.color.setRGB(
@@ -4680,8 +4722,12 @@ export class HubService implements HubDebugHost {
         );
         continue;
       }
-      racer.design.plane.rotation.set(Math.PI / 2, facing, 0);
-      const spin = racer.spinUntil > now ? (now / 2.2) % 360 : 0;
+      racer.design.plane.rotation.set(
+        Math.PI / 2,
+        facing,
+        flipPose(racer, now).angle
+      );
+      const spin = spinTurn(racer, now);
       const relative = normalizeAngle(rotation - cameraRotation + spin);
       // (drifting, seen from behind: its drift's smoke then sparks, as on the maps)
       this.racerService.updateRacerPic(
@@ -4708,7 +4754,8 @@ export class HubService implements HubDebugHost {
 
   /**
    * A race's other kart in 3D, this frame: `rotation` its heading (deg), `spin` a
-   * spin's turn (deg), `drift` its side (-1 left, 1 right, 0 none) and fire
+   * spin's turn (deg), `drift` its side (-1 left, 1 right, 0 none) and fire, `flip`
+   * a heavy hit's somersault (rad)
    */
   private updateRaceKart(
     racer: Racer,
@@ -4716,7 +4763,8 @@ export class HubService implements HubDebugHost {
     spin: number,
     drift: number,
     fire: DriftFire,
-    boost: boolean
+    boost: boolean,
+    flip = 0
   ) {
     const kart = this.raceKarts.get(racer);
     if (!kart) {
@@ -4736,6 +4784,7 @@ export class HubService implements HubDebugHost {
       fire,
       fx: this.driftFx ?? undefined,
       far,
+      flip,
     });
   }
 
@@ -4764,7 +4813,9 @@ export class HubService implements HubDebugHost {
       Math.min(1, Math.max(MIN_KART_LIGHT, light.g * 1.05)),
       Math.min(1, Math.max(MIN_KART_LIGHT, light.b * 1.05))
     );
-    racer.design.plane.rotation.set(Math.PI / 2, facing, 0);
+    // (a heavy hit: its turn is its somersault's)
+    const flip = (at.flags & KART_FLAGS.flip) === 0 ? 0 : degToRad(at.turn);
+    racer.design.plane.rotation.set(Math.PI / 2, facing, flip);
     const drift = at.flags & (KART_FLAGS.driftLeft | KART_FLAGS.driftRight);
     racer.status = drift ? RacerStatus.drifting : RacerStatus.normal;
     if (at.flags & KART_FLAGS.driftLeft) {
@@ -4774,7 +4825,9 @@ export class HubService implements HubDebugHost {
     } else {
       racer.driftDirection = RotateDirection.front;
     }
-    const relative = normalizeAngle(at.rotation + at.turn - cameraRotation);
+    const relative = normalizeAngle(
+      at.rotation + (flip ? 0 : at.turn) - cameraRotation
+    );
     this.racerService.updateRacerPic(
       racer,
       opponentDriftPic(racer, relative, now, DriftFire.none, this.ticks) ??
@@ -4784,12 +4837,13 @@ export class HubService implements HubDebugHost {
     this.updateRaceKart(
       racer,
       at.rotation,
-      Math.abs(at.turn) > 60 ? at.turn : 0,
+      !flip && Math.abs(at.turn) > 60 ? at.turn : 0,
       racer.status === RacerStatus.drifting
         ? driftSideOf(racer.driftDirection)
         : 0,
       DriftFire.none,
-      (at.flags & KART_FLAGS.boost) !== 0
+      (at.flags & KART_FLAGS.boost) !== 0,
+      flip
     );
   }
 

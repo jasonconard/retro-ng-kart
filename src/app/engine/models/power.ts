@@ -14,6 +14,7 @@ export type PowerId =
   | "shuriken"
   | "burger"
   | "shootingStar"
+  | "tripleStar"
   | "snatch";
 
 /** What the AI does with it: go faster, hit someone ahead, drop it behind, defend */
@@ -55,6 +56,13 @@ export interface PowerInfo {
   aim: PowerAimKind;
   /** It can be aimed behind the kart (else an aim behind turns to its side) */
   back: boolean;
+  /**
+   * Held behind the kart while its key is held (seen there, it guards the kart's
+   * back), used as the key is let go (world/powers.ts Powers.hold)
+   */
+  hold: boolean;
+  /** Thrown or held, another object destroys it (a shuriken, a star, a blast) */
+  breakable: boolean;
 }
 
 const ICONS = "assets/img/powers/";
@@ -70,6 +78,8 @@ export const POWERS: Record<PowerId, PowerInfo> = {
     description: "Repousse tous les karts proches",
     aim: "none",
     back: false,
+    hold: false,
+    breakable: false,
   },
   lightning: {
     id: "lightning",
@@ -78,9 +88,11 @@ export const POWERS: Record<PowerId, PowerInfo> = {
     icon: ICONS + "lightning.png",
     kind: "attack",
     uses: 1,
-    description: "Un éclair frappe le kart proche devant",
+    description: "Un éclair frappe le kart visé, même loin devant",
     aim: "lock",
     back: false,
+    hold: false,
+    breakable: false,
   },
   carrot: {
     id: "carrot",
@@ -92,6 +104,8 @@ export const POWERS: Record<PowerId, PowerInfo> = {
     description: "Un coup de vitesse",
     aim: "none",
     back: false,
+    hold: false,
+    breakable: false,
   },
   magicHat: {
     id: "magicHat",
@@ -100,9 +114,11 @@ export const POWERS: Record<PowerId, PowerInfo> = {
     icon: ICONS + "magic-hat.png",
     kind: "attack",
     uses: 1,
-    description: "Échange ta place avec le kart proche devant",
+    description: "Lancé devant, il échange ta place avec le kart touché",
     aim: "line",
     back: false,
+    hold: true,
+    breakable: true,
   },
   oil: {
     id: "oil",
@@ -114,6 +130,8 @@ export const POWERS: Record<PowerId, PowerInfo> = {
     description: "Une flaque derrière toi fait glisser les autres (20 s)",
     aim: "none",
     back: true,
+    hold: false,
+    breakable: false,
   },
   shield: {
     id: "shield",
@@ -125,6 +143,8 @@ export const POWERS: Record<PowerId, PowerInfo> = {
     description: "Bloque une attaque ou un contact (10 s)",
     aim: "none",
     back: false,
+    hold: false,
+    breakable: true,
   },
   potion: {
     id: "potion",
@@ -133,9 +153,12 @@ export const POWERS: Record<PowerId, PowerInfo> = {
     icon: ICONS + "potion.png",
     kind: "trap",
     uses: 1,
-    description: "Posée derrière toi : une fumée qui trouble la vue",
+    description:
+      "Lancée en cloche, elle se casse en flaque verte : vue troublée, vitesse réduite",
     aim: "lob",
     back: true,
+    hold: true,
+    breakable: true,
   },
   rock: {
     id: "rock",
@@ -144,9 +167,11 @@ export const POWERS: Record<PowerId, PowerInfo> = {
     icon: ICONS + "rock.png",
     kind: "attack",
     uses: 1,
-    description: "Lancé devant toi, il explose",
+    description: "Lancé en cloche, il explose : le kart touché fait un salto",
     aim: "lob",
     back: false,
+    hold: true,
+    breakable: true,
   },
   shuriken: {
     id: "shuriken",
@@ -158,6 +183,8 @@ export const POWERS: Record<PowerId, PowerInfo> = {
     description: "3 lancers droit devant",
     aim: "line",
     back: true,
+    hold: false,
+    breakable: false,
   },
   burger: {
     id: "burger",
@@ -166,9 +193,11 @@ export const POWERS: Record<PowerId, PowerInfo> = {
     icon: ICONS + "burger.png",
     kind: "boost",
     uses: 1,
-    description: "Une longue poussée de vitesse",
+    description: "Un coup de vitesse",
     aim: "none",
     back: false,
+    hold: false,
+    breakable: false,
   },
   shootingStar: {
     id: "shootingStar",
@@ -177,9 +206,11 @@ export const POWERS: Record<PowerId, PowerInfo> = {
     icon: ICONS + "shooting-star.png",
     kind: "area",
     uses: 1,
-    description: "Une pluie d'étoiles tout autour de toi (2 s)",
+    description: "Une étoile file droit et rebondit sur les murs",
     aim: "line",
     back: true,
+    hold: true,
+    breakable: true,
   },
   snatch: {
     id: "snatch",
@@ -191,10 +222,28 @@ export const POWERS: Record<PowerId, PowerInfo> = {
     description: "Vole l'objet du kart proche devant",
     aim: "none",
     back: false,
+    hold: false,
+    breakable: false,
+  },
+  tripleStar: {
+    id: "tripleStar",
+    name: "Étoile filante ×3",
+    driverId: "luna-star",
+    icon: ICONS + "shooting-star.png",
+    kind: "area",
+    uses: 3,
+    description: "3 étoiles tournent autour de toi ; chaque appui en lance une",
+    aim: "line",
+    back: true,
+    hold: false,
+    breakable: true,
   },
 };
 
 export const POWER_IDS = Object.keys(POWERS) as PowerId[];
+
+/** An object drawn less often than the others of its kind (its share of their chance) */
+const DRAW_SHARE: Partial<Record<PowerId, number>> = { tripleStar: 0.5 };
 
 /**
  * Chances of each object by the place in the race (0: first, 1: last): the leaders
@@ -211,7 +260,7 @@ export function powerWeights(rank: number): Record<PowerId, number> {
     area: 0.8,
   };
   return Object.fromEntries(
-    POWER_IDS.map((id) => [id, byKind[POWERS[id].kind]])
+    POWER_IDS.map((id) => [id, byKind[POWERS[id].kind] * (DRAW_SHARE[id] ?? 1)])
   ) as Record<PowerId, number>;
 }
 

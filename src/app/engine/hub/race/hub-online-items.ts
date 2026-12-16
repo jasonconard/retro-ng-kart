@@ -7,7 +7,13 @@ import {
   UseAim,
   UseState,
 } from "../../multi/multi-protocol";
-import { PowerHost, Powers, PowersOptions } from "../../world/powers";
+import {
+  HitHow,
+  PowerHost,
+  Powers,
+  PowersOptions,
+  SLOW,
+} from "../../world/powers";
 
 /**
  * The objects of a race of the island run together (an online party), round the
@@ -30,6 +36,10 @@ import { PowerHost, Powers, PowersOptions } from "../../world/powers";
  * as before every step). Its own object it uses at once (its boost, its shield, what
  * it throws) and tells the host; driving through a box turns the reel at once, the
  * host's draw fills it. What befalls its kart comes from the host.
+ *
+ * An object held behind a kart: the guest says when it holds its own (`hold`), the
+ * host tells every guest what each kart is seen carrying (`carry`: an object held
+ * behind it, the stars round it), as it changes.
  *
  * A message lost is an object lost: nothing waits for an answer.
  */
@@ -66,8 +76,10 @@ interface Snap {
   powerRollUntil: number;
   powerUseAt: number;
   spinUntil: number;
+  flipAt: number;
   shieldUntil: number;
   poisonUntil: number;
+  slowUntil: number;
   knockX: number;
   knockY: number;
   accelerationLevel: number;
@@ -79,8 +91,10 @@ function snap(racer: Racer, out: Partial<Snap> = {}): Snap {
   out.powerRollUntil = racer.powerRollUntil;
   out.powerUseAt = racer.powerUseAt;
   out.spinUntil = racer.spinUntil;
+  out.flipAt = racer.flipAt;
   out.shieldUntil = racer.shieldUntil;
   out.poisonUntil = racer.poisonUntil;
+  out.slowUntil = racer.slowUntil;
   out.knockX = racer.knockX;
   out.knockY = racer.knockY;
   out.accelerationLevel = racer.accelerationLevel;
@@ -151,6 +165,9 @@ export class OnlinePowers extends Powers {
   private readonly sound: PowerHost["sound"];
   /** A guest's own kart drove through a box in the step played */
   private took = false;
+  private readonly setBonus: PowerHost["setBonus"];
+  /** The host: what each kart was last told carrying (Powers.carried) */
+  private readonly told = new Map<Racer, string>();
 
   constructor(
     scene: Scene,
@@ -178,6 +195,8 @@ export class OnlinePowers extends Powers {
     this.karts = racers;
     this.gate = gate;
     this.sound = (kind) => host.sound(kind);
+    this.setBonus = (racer, amount, duration) =>
+      host.setBonus(racer, amount, duration);
   }
 
   // ---- Each step ----
@@ -187,6 +206,7 @@ export class OnlinePowers extends Powers {
     const had = me.power !== null || me.powerRollUntil > now;
     if (this.link.host) {
       this.quietly(() => this.judged(now, null, () => super.update(now)));
+      this.tellCarried(now);
     } else {
       this.played(() => this.quietly(() => super.update(now)));
       // (its kart through a box: the reel turns, the host's draw fills it)
@@ -212,10 +232,31 @@ export class OnlinePowers extends Powers {
     racer: Racer,
     now: number,
     spin: number,
-    by: Racer | null = null
+    by: Racer | null = null,
+    how: HitHow = {}
   ): boolean {
     // (a guest touches nobody: the host says who was hit)
-    return this.link.host ? super.hit(racer, now, spin, by) : false;
+    return this.link.host ? super.hit(racer, now, spin, by, how) : false;
+  }
+
+  /** (a guest sickens nobody: the host says, its poison and its slowing) */
+  protected override sicken(racer: Racer, now: number) {
+    if (this.link.host) {
+      super.sicken(racer, now);
+    }
+  }
+
+  /**
+   * Held behind its kart or not: a guest's own told to the host, the host's karts'
+   * (its own, its AIs') told with the next step's `carry`
+   */
+  override hold(racer: Racer, now: number, on: boolean): boolean {
+    const was = racer.holding;
+    const held = super.hold(racer, now, on);
+    if (!this.link.host && racer === this.link.me && racer.holding !== was) {
+      this.link.send({ t: "hold", on: racer.holding ? 1 : 0 });
+    }
+    return held;
   }
 
   /**
@@ -296,6 +337,49 @@ export class OnlinePowers extends Powers {
           this.apply(message.id, message.fx, now);
         }
         break;
+      }
+      case "hold": {
+        // (the host: a guest's kart holding its object, as the guest says)
+        const racer = this.link.host ? this.link.racerOf(from) : undefined;
+        if (racer && this.link.remote(racer)) {
+          super.hold(racer, now, message.on === 1);
+        }
+        break;
+      }
+      case "carry": {
+        // (a guest: another kart's object held, its stars round it, to be seen)
+        const racer = this.link.host
+          ? undefined
+          : this.link.racerOf(message.id);
+        if (racer && racer !== this.link.me) {
+          racer.power = message.p;
+          racer.powerUses = message.p === null ? 0 : message.n;
+          racer.powerRollUntil = -1;
+          racer.holding = message.h === 1 && message.p !== null;
+        }
+        break;
+      }
+    }
+  }
+
+  /**
+   * The host: what each kart is seen carrying (an object held behind it, the stars
+   * round it), told to the guests as it changes
+   */
+  private tellCarried(now: number) {
+    for (const racer of this.karts) {
+      const id = this.link.idOf(racer);
+      if (!id) {
+        continue;
+      }
+      const stars = this.orbiting(racer, now);
+      const p = racer.holding || stars ? racer.power : null;
+      const n = p === null ? 0 : racer.powerUses;
+      const h = racer.holding ? 1 : 0;
+      const key = `${p}:${n}:${h}`;
+      if (this.told.get(racer) !== key) {
+        this.told.set(racer, key);
+        this.link.send({ t: "carry", id, p, n, h });
       }
     }
   }
@@ -408,9 +492,14 @@ export class OnlinePowers extends Powers {
     }
     if (fx.spin !== undefined) {
       racer.spinUntil = now + fx.spin;
+      racer.flipAt = fx.heavy ? now : -1;
       racer.safeUntil = racer.spinUntil + SAFE_AFTER_HIT;
       racer.accelerationLevel *= HIT_SPEED;
       this.sound("hit");
+    }
+    if (fx.slow !== undefined && racer.slowUntil < now + fx.slow) {
+      racer.slowUntil = now + fx.slow;
+      this.setBonus(racer, SLOW.factor, fx.slow);
     }
     if (fx.poison !== undefined) {
       racer.poisonUntil = Math.max(racer.poisonUntil, now + fx.poison);
@@ -489,6 +578,12 @@ export class OnlinePowers extends Powers {
   private changes(racer: Racer, was: Snap, now: number, fx: KartFx) {
     if (racer.spinUntil > was.spinUntil && racer.spinUntil > now) {
       fx.spin = Math.round(racer.spinUntil - now);
+      if (racer.flipAt > was.flipAt) {
+        fx.heavy = true;
+      }
+    }
+    if (racer.slowUntil > was.slowUntil && racer.slowUntil > now) {
+      fx.slow = Math.round(racer.slowUntil - now);
     }
     if (racer.poisonUntil > was.poisonUntil && racer.poisonUntil > now) {
       fx.poison = Math.round(racer.poisonUntil - now);

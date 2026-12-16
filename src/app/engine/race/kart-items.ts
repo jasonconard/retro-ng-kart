@@ -16,7 +16,7 @@ import type { Powers } from "../world/powers";
 /** What a race's rules call of the objects (world/powers.ts Powers) */
 export type RaceItems = Pick<
   Powers,
-  "update" | "updateAi" | "use" | "contact" | "sight"
+  "update" | "updateAi" | "use" | "contact" | "sight" | "hold"
 >;
 
 /**
@@ -24,6 +24,11 @@ export type RaceItems = Pick<
  * aimed one (models/power.ts PowerInfo.aim) aimed while it is held (its sight shown),
  * used as it is let go. The aim: a touch slid on the object's button or the pad's
  * right stick (`pointer`), else the keys (Down: behind; the time held: the reach).
+ *
+ * An object that is held (PowerInfo.hold: the shooting star, the hat, the rock, the
+ * potion) hangs behind the kart as long as its key is held, whatever the aim: seen
+ * there, it guards the kart's back; let go, it goes where the aim says. A tap:
+ * thrown ahead at once, as before.
  */
 export class PowerKey {
   private held = false;
@@ -36,7 +41,7 @@ export class PowerKey {
    * this step (null: none, the keys aim)
    */
   press(
-    items: Pick<Powers, "use" | "sight"> | null,
+    items: Pick<Powers, "use" | "sight" | "hold"> | null,
     racer: Racer,
     input: Actions,
     now: number,
@@ -50,14 +55,20 @@ export class PowerKey {
         items?.use(racer, now, back ? AIM_BACK : AIM_FORWARD);
       } else {
         this.since = now;
+        items?.hold(racer, now, true);
       }
     }
     if (this.since >= 0) {
       if (kind === "none") {
-        // (its object gone meanwhile: stolen, or none left)
+        // (its object gone meanwhile: stolen, broken, or none left)
         this.since = -1;
         items?.sight(racer, null, now);
+        items?.hold(racer, now, false);
       } else if (pressed) {
+        // (drawn or back from a spin while the key is held: held from then)
+        if (!racer.holding) {
+          items?.hold(racer, now, true);
+        }
         this.aim = pointer ?? keyAim(back, now - this.since);
         items?.sight(racer, this.aim, now);
       } else {
@@ -79,6 +90,23 @@ export class PowerKey {
   release() {
     this.held = false;
     this.since = -1;
+  }
+
+  /**
+   * The game paused: the aim given up, the object kept (not held, not used); the key
+   * must be pressed again (a key still down or let go meanwhile does nothing)
+   */
+  cancel(
+    items: Pick<Powers, "sight" | "hold"> | null,
+    racer: Racer,
+    now: number
+  ) {
+    if (this.since >= 0) {
+      items?.sight(racer, null, now);
+      items?.hold(racer, now, false);
+    }
+    this.since = -1;
+    this.held = true;
   }
 }
 
@@ -157,5 +185,7 @@ export function clearItems(racer: Racer) {
   racer.powerUseAt = -1;
   racer.shieldUntil = -1;
   racer.poisonUntil = -1;
+  racer.holding = false;
+  racer.slowUntil = -1;
   racer.draftTicks = 0;
 }

@@ -179,6 +179,14 @@
           (touchend)="itemTouch($event, 'end')"
           (touchcancel)="itemTouch($event, 'end')"
         >
+          @if (aimSlide(); as slide) {
+            <span
+              class="aim-mark"
+              [style.transform]="
+                'translate(' + slide.x * 22 + 'px, ' + slide.y * 22 + 'px)'
+              "
+            ></span>
+          }
           @if (power(); as item) {
             <img [src]="item.icon" alt="" />
           } @else {
