@@ -68,7 +68,14 @@
   </section>
 
   <!-- The kart on its podium -->
-  <section class="stage">
+  <section
+    class="stage"
+    style="
+      background-image:
+        linear-gradient(180deg, rgba(8, 18, 29, 0.1), rgba(8, 18, 29, 0.55)),
+        url(assets/img/roam/workshop.webp);
+    "
+  >
     <div class="stage-top">
       <button type="button" class="random" (click)="random()">
         <app-icon name="shuffle" />{{ "garage.random" | t }}

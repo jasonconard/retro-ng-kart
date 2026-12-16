@@ -162,10 +162,8 @@
   position: relative;
   min-height: 0;
   overflow: hidden;
-  background:
-    linear-gradient(180deg, rgba(8, 18, 29, 0.1), rgba(8, 18, 29, 0.55)),
-    url("/assets/img/roam/workshop.webp") center / cover no-repeat,
-    #0b1826;
+  // (the picture is set in the template, from the game's base: see the title)
+  background: #0b1826 center / cover no-repeat;
 }
 
 .stage-top {

@@ -20,27 +20,23 @@ import { GarageBoardComponent } from "./garage-board.component";
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: "app-workshop",
   template: `
-    <div class="workshop">
+    <div
+      class="workshop"
+      style="
+        background-image:
+          linear-gradient(180deg, rgba(8, 18, 29, 0.82), rgba(8, 18, 29, 0.94)),
+          url(assets/img/roam/workshop.webp);
+      "
+    >
       <header class="top">
-        <app-rr-logo
-          class="logo"
-          [slogan]="false" />
+        <app-rr-logo class="logo" [slogan]="false" />
         <h1>{{ "garage.title" | t }}</h1>
-        <button
-          type="button"
-          class="go"
-          data-sfx="confirm"
-          (click)="go()">
+        <button type="button" class="go" data-sfx="confirm" (click)="go()">
           {{ "garage.go" | t }}<app-icon name="play" />
         </button>
       </header>
-      <app-garage-board
-        #garage
-        class="board"
-        (confirmed)="go()" />
-      <footer
-        class="hints"
-        aria-hidden="true">
+      <app-garage-board #garage class="board" (confirmed)="go()" />
+      <footer class="hints" aria-hidden="true">
         @for (hint of garage.hints(); track hint.label) {
           <span
             ><kbd>{{ hint.key }}</kbd
@@ -70,10 +66,8 @@ import { GarageBoardComponent } from "./garage-board.component";
       height: 100%;
       padding: calc(var(--safe-top) + 18px) max(40px, var(--safe-right))
         max(16px, var(--safe-bottom)) max(40px, var(--safe-left));
-      background:
-        linear-gradient(180deg, rgba(8, 18, 29, 0.82), rgba(8, 18, 29, 0.94)),
-        url("/assets/img/roam/workshop.webp") center / cover no-repeat,
-        $rr-bg;
+      // (the picture is set in the template, from the game's base: see the title)
+      background: $rr-bg center / cover no-repeat;
       color: $rr-text;
       font-family: $rr-font;
     }

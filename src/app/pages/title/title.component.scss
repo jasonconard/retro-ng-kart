@@ -24,7 +24,9 @@
 .title-art {
   position: absolute;
   inset: 0;
-  background: url("/assets/img/roam/title.webp") 56% 70% / cover no-repeat;
+  // (the picture is set in the template: a path from the game's base, which the
+  // site's sub-folder needs — an absolute « /assets » misses it once published)
+  background: 56% 70% / cover no-repeat;
   animation: drift 24s ease-in-out infinite alternate;
 }
 
