@@ -147,7 +147,7 @@
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5" />
             </svg>
-            <span>Afficher</span>
+            <span>Filtres</span>
           </span>
           <button
             class="legend-close"
@@ -236,7 +236,7 @@
         </button>
       </div>
     }
-    <div class="chip cursor-at ctl" aria-live="off">
+    <div class="chip cursor-at ctl" [class.aimed]="target()" aria-live="off">
       <b>{{ readout().label }}</b><span>x {{ coord(readout().x) }}</span
       ><span>y {{ coord(readout().y) }}</span>
     </div>
@@ -269,6 +269,9 @@
       <section
         class="panel ctl"
         [class.water]="targetState() === 'water'"
+        [class.bubble]="bubble()"
+        [style.left.px]="bubble()?.left"
+        [style.top.px]="bubble()?.top"
         aria-live="polite"
       >
         <span class="eyebrow">{{

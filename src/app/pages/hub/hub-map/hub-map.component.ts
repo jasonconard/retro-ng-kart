@@ -265,18 +265,38 @@ export class HubMapComponent {
     // (rotation 0: south, 90: east; the arrow drawn pointing north)
     return { sx, sy, angle: 180 - kart.rotation };
   });
-  /** The live coordinates: the mouse's, else the aimed point's, else the centre's */
+  /** The live coordinates: the aimed point's, else the mouse's, else the centre's */
   readonly readout = computed(() => {
+    const target = this.target();
+    if (target) {
+      return { label: "Visé", x: target.x, y: target.y };
+    }
     const cursor = this.cursor();
     if (cursor) {
       return { label: "Curseur", x: cursor[0], y: cursor[1] };
     }
-    const target = this.target();
-    if (target) {
-      return { label: "Cible", x: target.x, y: target.y };
-    }
     const view = this.view();
     return { label: "Centre", x: view.cx, y: view.cy };
+  });
+  /**
+   * A wide map: the aimed point's panel a bubble beside it, on its right (on its left
+   * near the right edge), kept inside the frame (design: « Carte (mix) · desktop ·
+   * viser »); a phone: the panel at the bottom
+   */
+  readonly bubble = computed(() => {
+    const target = this.target();
+    const view = this.view();
+    if (!target || view.width < 720 || view.height < 420) {
+      return null;
+    }
+    const [sx, sy] = this.at(target.x, target.y);
+    const width = 330;
+    const height = 190;
+    const left = sx + 40 + width <= view.width - 76 ? sx + 40 : sx - 40 - width;
+    return {
+      left: Math.max(12, left),
+      top: Math.min(Math.max(12, sy - 30), view.height - height - 12),
+    };
   });
   readonly zoomLabel = computed(() => {
     const zoom = this.view().zoom;
@@ -299,7 +319,10 @@ export class HubMapComponent {
   constructor() {
     const destroy = inject(DestroyRef);
     if (typeof matchMedia === "function") {
-      this.legendOpen.set(!matchMedia("(max-height: 500px)").matches);
+      // (a phone: folded, a « Filtres » button)
+      this.legendOpen.set(
+        !matchMedia("(max-height: 500px), (max-width: 760px)").matches
+      );
     }
     // The map redrawn when its view or its image change
     effect(() => {

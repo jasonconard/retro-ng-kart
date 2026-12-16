@@ -1,3 +1,5 @@
+@use "../../../../styles/rr" as rr;
+
 // The island's map (design: retro-ng-kart.pen, section « Carte de l'île »)
 $accent: #ff4fa0;
 $gold: #ffc83d;
@@ -5,13 +7,13 @@ $line: #2c2c3e;
 $muted: #8c89a3;
 $panel: rgba(20, 20, 31, 0.94);
 $kinds: (
-  circuit: #ec3c78,
-  arena: #45c8ff,
-  place: #b58cff,
-  town: #ffd640,
-  port: #4fd1c5,
-  bridge: #c9b79c,
-  nature: #7fd36b,
+  circuit: #ff4f7b,
+  arena: #35d6ff,
+  place: #1f86c9,
+  town: #ffc83d,
+  port: #2ec4b6,
+  bridge: #b59a78,
+  nature: #5bc94f,
 );
 
 :host {
@@ -987,4 +989,229 @@ canvas {
 // (inside the pause: its keys at the pause's bottom)
 :host(.embedded) .foot {
   display: none;
+}
+
+// ---- Roam Riders (design/roam-riders.pen, « Carte (mix) »): the game's controls in the
+// new colours: dark panels with a blue line and bevelled corners, cyan for the
+// filters and the kart's chip, gold for « Recentrer » and the aimed point ----
+
+
+$rr-panel: rgba(8, 18, 29, 0.9);
+
+:host(.embedded),
+:host {
+  .poi,
+  .dot {
+    border: 2px solid #fff;
+    color: #fff;
+  }
+  .poi.group .count {
+    border-color: rgba(8, 18, 29, 0.9);
+    background: rr.$rr-gold;
+    color: rr.$rr-ink;
+  }
+  .name {
+    background: rgba(11, 24, 38, 0.9);
+    font-family: rr.$rr-font;
+    font-weight: 800;
+  }
+
+  .legend,
+  .chip,
+  .zoom button,
+  .zoom .level,
+  .panel,
+  .aim-hint,
+  .players {
+    border: 1.5px solid rr.$rr-line;
+    border-radius: 4px 12px 4px 12px;
+    background: $rr-panel;
+    font-family: rr.$rr-font;
+  }
+  .zoom .level,
+  .aim-hint {
+    border: 0;
+    border-radius: 8px;
+  }
+  .aim-hint {
+    border-radius: 16px;
+    color: rr.$rr-text-2;
+  }
+
+  // (the filters)
+  .legend {
+    width: 236px;
+    padding: 6px 12px 8px;
+  }
+  .legend.legend-btn {
+    min-height: 36px;
+    padding: 0 12px 0 10px;
+    border-radius: 4px 12px 4px 12px;
+    font-family: rr.$rr-font;
+  }
+  .legend-head {
+    min-height: 34px;
+    padding: 0;
+    color: rr.$rr-cyan;
+    font-family: rr.$rr-font;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+
+    svg {
+      width: 16px;
+      height: 16px;
+    }
+  }
+  .legend-close {
+    color: rr.$rr-text-3;
+  }
+  .filter {
+    min-height: 30px;
+    font-family: rr.$rr-font;
+    font-size: 14px;
+    font-weight: 700;
+
+    .box {
+      width: 16px;
+      height: 16px;
+      border: 1.5px solid rr.$rr-cyan;
+      border-radius: 4px;
+      background-color: rr.$rr-cyan;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12l5 5 9-10' fill='none' stroke='%231b1206' stroke-width='3.5'/%3E%3C/svg%3E");
+      background-size: 11px;
+    }
+    .dot {
+      width: 20px;
+      height: 20px;
+      border-width: 1.5px;
+
+      svg {
+        width: 11px;
+        height: 11px;
+      }
+    }
+    .count {
+      color: rr.$rr-text-3;
+      font-size: 13px;
+    }
+    &.off .box {
+      border-color: #5a7a99;
+      background: none;
+    }
+  }
+
+  // (the coordinates)
+  .chip {
+    gap: 10px;
+    padding: 6px 6px 6px 12px;
+    font-family: rr.$rr-font;
+    font-size: 14px;
+    font-weight: 700;
+
+    b {
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 1.5px;
+    }
+  }
+  .cursor-at {
+    padding-right: 12px;
+    color: rr.$rr-text-2;
+
+    b {
+      color: rr.$rr-text-3;
+    }
+  }
+  .kart-at {
+    b {
+      color: rr.$rr-cyan;
+    }
+    .copy {
+      padding: 4px 10px;
+      border: 1.5px solid rr.$rr-cyan;
+      border-radius: 3px 8px 3px 8px;
+      color: rr.$rr-cyan;
+      font-family: rr.$rr-font;
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: none;
+    }
+  }
+  .cursor-at.aimed b {
+    color: rr.$rr-gold;
+  }
+
+  // (the zoom, « Recentrer » in gold)
+  .zoom {
+    gap: 8px;
+
+    .level {
+      padding: 2px 8px;
+      color: rr.$rr-text-2;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    button {
+      width: 44px;
+      height: 44px;
+      color: rr.$rr-text;
+    }
+    .recentre {
+      margin-top: 0;
+      border-color: rr.$rr-gold;
+      color: rr.$rr-gold;
+    }
+  }
+
+  // (the aimed point: « Destination », se téléporter ou annuler)
+  .target {
+    border-color: rr.$rr-gold;
+  }
+  .panel {
+    border: 2px solid rr.$rr-cyan;
+    border-radius: 4px 14px 4px 14px;
+    background: rgba(8, 18, 29, 0.95);
+
+    .eyebrow {
+      color: rr.$rr-cyan;
+      font-family: rr.$rr-font;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 1.5px;
+    }
+    .poi-name b {
+      @include rr.rr-display(20px);
+    }
+    .coords {
+      color: rr.$rr-text-2;
+      font-family: rr.$rr-font;
+      font-size: 14px;
+    }
+    &.water {
+      border-color: rr.$rr-gold;
+    }
+    &.bubble {
+      right: auto;
+      bottom: auto;
+      width: 330px;
+    }
+  }
+  .actions {
+    button {
+      min-height: 40px;
+      border: 1.5px solid rr.$rr-line;
+      border-radius: 4px 12px 4px 12px;
+      background: #0b1826;
+      color: rr.$rr-text-2;
+      font-family: rr.$rr-font;
+      font-weight: 800;
+    }
+    .go {
+      @include rr.rr-button-gold;
+      flex: 1;
+      min-height: 40px;
+      font-size: 13px;
+    }
+  }
 }
