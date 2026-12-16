@@ -13,7 +13,8 @@
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background-image: url("../assets/img/ui/wallpaper.png");
+  // (Roam Riders' night blue: the same as the island's loading screen, no pattern)
+  background: #08121d;
 }
 
 .app-content {

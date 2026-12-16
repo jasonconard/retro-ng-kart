@@ -448,7 +448,7 @@ export class HubService implements HubDebugHost {
 
   readonly loading = signal(true);
   /** The island's loading: how far (0-1), the step under way (the loading bar) */
-  readonly loadProgress = signal({ value: 0, step: "" });
+  readonly loadProgress = signal({ value: 0, step: "Préparation du rendu" });
   private loadStep(value: number, step: string) {
     this.loadProgress.set({ value, step });
   }

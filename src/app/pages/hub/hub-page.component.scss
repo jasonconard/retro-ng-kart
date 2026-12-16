@@ -1179,6 +1179,12 @@ $top-radius: 12px;
 .loading {
   background: $rr-bg;
   font-weight: 800;
+  animation: load-fade 0.3s ease-out both;
+}
+@keyframes load-fade {
+  from {
+    opacity: 0;
+  }
 }
 
 // (the island's loading: its steps on a gold bar)
@@ -1188,6 +1194,34 @@ $top-radius: 12px;
   gap: 12px;
   width: min(520px, calc(100% - 48px));
   font-family: $rr-font;
+
+  // (it comes in: each line in turn, rising, the bar opening from the left)
+  > * {
+    animation: load-rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  > :nth-child(2) {
+    animation-delay: 0.08s;
+  }
+  > :nth-child(3) {
+    animation-name: load-open;
+    animation-delay: 0.16s;
+    transform-origin: left center;
+  }
+  > :nth-child(4) {
+    animation-delay: 0.24s;
+  }
+}
+@keyframes load-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@keyframes load-open {
+  from {
+    opacity: 0;
+    transform: scaleX(0.2);
+  }
 }
 .load-eyebrow {
   @include rr-eyebrow;
@@ -1204,10 +1238,41 @@ $top-radius: 12px;
   background: #0b1826;
 
   i {
+    position: relative;
     display: block;
+    min-width: 8px;
     height: 100%;
+    overflow: hidden;
     background: $rr-gold-grad;
     transition: width 0.4s ease-out;
+
+    // (a gleam running along the gold: still alive while a step takes long)
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        100deg,
+        transparent 30%,
+        rgba(255, 255, 255, 0.55) 50%,
+        transparent 70%
+      );
+      animation: load-gleam 1.4s ease-in-out infinite;
+    }
+  }
+}
+@keyframes load-gleam {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .load-box > *,
+  .load-bar i::after {
+    animation: none;
   }
 }
 .load-step {
