@@ -41,6 +41,11 @@ export interface Settings {
    * the island built again, a race's renderer made again, when it changes)
    */
   antialias: boolean;
+  /**
+   * The island's resolution at most: its profile's (as it starts), or the screen's own,
+   * reached while the frames keep up (hub-profile.ts AdaptiveResolution)
+   */
+  sharpness: "profile" | "screen";
   /** The 3D in low resolution, scaled up (Nintendo 64 style) */
   retroPixels: boolean;
   showFps: boolean;
@@ -79,6 +84,7 @@ export const DEFAULT_SETTINGS: Settings = {
   quality: "normal",
   renderer: "auto",
   antialias: true,
+  sharpness: "screen",
   retroPixels: false,
   showFps: false,
   showMinimap: true,

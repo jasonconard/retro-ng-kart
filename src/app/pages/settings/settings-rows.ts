@@ -137,6 +137,17 @@ export const ROWS: Record<SectionId, SettingRow[]> = {
       sub: "Bords lissés (l'île se recharge au changement)",
     },
     {
+      key: "sharpness",
+      kind: "choice",
+      icon: "monitor",
+      name: "Netteté maximale",
+      sub: "Écran : l'île monte jusqu'à la résolution de l'écran quand elle a de la marge",
+      options: [
+        { value: "screen", label: "Écran" },
+        { value: "profile", label: "Profil" },
+      ],
+    },
+    {
       key: "hubProfile",
       kind: "choice",
       icon: "mountain",

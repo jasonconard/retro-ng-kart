@@ -271,22 +271,34 @@ const FAST_FPS = 57;
 const FAST_WINDOWS = 3;
 const DOWN = 0.85;
 const UP = 1.1;
+/** Windows after a step up beyond the start in which slow frames undo it */
+const PROBE_WINDOWS = 2;
 
 /**
  * The resolution following the frame rate: each window of frames, down a step when too
- * slow, up a step after a few fast ones (never above the start, never below the floor)
+ * slow, up a step after a few fast ones, never below the floor. Up to where it started
+ * (the profile's), or beyond up to `top` (the screen's own: the display's option) while
+ * the frames keep up: a step up followed by slow frames brings it back down and makes
+ * the ratio before it the new top (no going up and down again), never below the start
  */
 export class AdaptiveResolution {
   ratio: number;
   private elapsed = 0;
   private frames = 0;
   private fast = 0;
+  /** How high it may go now (lowered when a step up beyond the start was too much) */
+  private top: number;
+  /** The ratio before the last step up beyond the start, and the windows since it */
+  private before: number | null = null;
+  private since = 0;
 
   constructor(
-    private readonly max: number,
-    private readonly min: number
+    private readonly start: number,
+    private readonly min: number,
+    top = start
   ) {
-    this.ratio = max;
+    this.ratio = start;
+    this.top = Math.max(start, top);
   }
 
   /** A frame took this long (ms): the new ratio when it changes, else null */
@@ -306,16 +318,28 @@ export class AdaptiveResolution {
     let next = this.ratio;
     if (fps < SLOW_FPS) {
       this.fast = 0;
-      next = Math.max(this.min, this.ratio * DOWN);
+      // (slow just after a step up beyond the start: that step was too much)
+      if (this.before !== null && this.since <= PROBE_WINDOWS) {
+        this.top = Math.max(this.start, this.before);
+        next = this.before;
+      } else {
+        next = Math.max(this.min, this.ratio * DOWN);
+      }
+      this.before = null;
     } else if (fps >= FAST_FPS) {
       this.fast++;
       if (this.fast >= FAST_WINDOWS) {
         this.fast = 0;
-        next = Math.min(this.max, this.ratio * UP);
+        next = Math.min(this.top, this.ratio * UP);
+        if (next > this.start + 0.01) {
+          this.before = this.ratio;
+          this.since = 0;
+        }
       }
     } else {
       this.fast = 0;
     }
+    this.since++;
     if (Math.abs(next - this.ratio) < 0.01) {
       return null;
     }

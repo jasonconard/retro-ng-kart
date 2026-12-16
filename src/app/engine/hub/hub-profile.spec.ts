@@ -53,6 +53,33 @@ describe("hub profiles", () => {
     expect(resolution.ratio).toBeCloseTo(1.5);
   });
 
+  it("goes up to the screen's resolution while the frames keep up", () => {
+    const resolution = new AdaptiveResolution(1.5, 0.6, 2);
+    for (let k = 0; k < 12_000; k++) {
+      resolution.frame(16);
+    }
+    expect(resolution.ratio).toBeCloseTo(2);
+  });
+
+  it("goes back down after a step up that was too much, and stays below it", () => {
+    const resolution = new AdaptiveResolution(1.5, 0.6, 2);
+    // (fast: up beyond the start once, 1.65)
+    let k = 0;
+    while (resolution.ratio <= 1.5 && k++ < 2000) {
+      resolution.frame(16);
+    }
+    expect(resolution.ratio).toBeCloseTo(1.65);
+    // (then slow: back to 1.5, the new top)
+    for (let j = 0; j < 50; j++) {
+      resolution.frame(40);
+    }
+    expect(resolution.ratio).toBeCloseTo(1.5);
+    for (let j = 0; j < 12_000; j++) {
+      resolution.frame(16);
+    }
+    expect(resolution.ratio).toBeCloseTo(1.5);
+  });
+
   it("ignores a long pause", () => {
     const resolution = new AdaptiveResolution(1.5, 0.6);
     expect(resolution.frame(5000)).toBeNull();
