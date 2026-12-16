@@ -47,6 +47,12 @@ export interface Settings {
    */
   maxSharpness: "profile" | "screen";
   /**
+   * The island's resolution lowered when the frames are late (on), only under 45 or
+   * 30 a second (a compromise: the sharpness kept while they hold), or never (off: the
+   * profile's, each change a hitch and a flash on an iPad)
+   */
+  adaptiveResolution: "on" | "45" | "30" | "off";
+  /**
    * Frames drawn per second at most, the island's and the races' (auto: the island's
    * profile's, 60 on the phones and tablets; none in the races; max: as the screen
    * refreshes)
@@ -91,6 +97,7 @@ export const DEFAULT_SETTINGS: Settings = {
   renderer: "auto",
   antialias: true,
   maxSharpness: "profile",
+  adaptiveResolution: "on",
   maxFps: "auto",
   retroPixels: false,
   showFps: false,

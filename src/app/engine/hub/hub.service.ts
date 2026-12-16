@@ -1465,20 +1465,28 @@ export class HubService implements HubDebugHost {
    */
   private adaptiveResolution(profile: HubProfile): AdaptiveResolution {
     const start = Math.min(window.devicePixelRatio, profile.pixelRatio);
-    const cap = fpsCap(this.settings.value.maxFps, profile.maxFps);
+    const { maxFps, maxSharpness, adaptiveResolution } = this.settings.value;
+    // (not adaptive: the profile's, never changed)
+    if (adaptiveResolution === "off") {
+      return new AdaptiveResolution(start, start);
+    }
+    const cap = fpsCap(maxFps, profile.maxFps);
     return new AdaptiveResolution(
       start,
       Math.min(start, profile.minPixelRatio),
-      this.settings.value.maxSharpness === "screen"
-        ? window.devicePixelRatio
-        : start,
+      maxSharpness === "screen" ? window.devicePixelRatio : start,
       // (aimed at 60 frames a second at most: beyond, the frames are a bonus)
-      cap > 0 ? Math.min(cap, 60) : 60
+      cap > 0 ? Math.min(cap, 60) : 60,
+      // (a compromise: lowered only under these)
+      adaptiveResolution === "on" ? 0 : Number(adaptiveResolution)
     );
   }
 
-  /** The display's sharpness changed: the resolution starts again from the profile's */
-  maxSharpnessChanged() {
+  /**
+   * The display's resolution options changed (sharpness, adaptive, frames per second):
+   * the resolution starts again from the profile's
+   */
+  resolutionChanged() {
     if (this.profile) {
       this.resolution = this.adaptiveResolution(this.profile);
       this.resize();

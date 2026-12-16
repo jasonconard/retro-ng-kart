@@ -113,6 +113,31 @@ describe("hub profiles", () => {
     expect(resolution.ratio).toBeCloseTo(1.275);
   });
 
+  it("keeps the sharpness while a compromise's frames per second hold", () => {
+    // (45 a second: kept at a compromise of 45, lowered when aiming at 60)
+    const kept = new AdaptiveResolution(1.5, 0.6, 1.5, 60, 45);
+    const lowered = new AdaptiveResolution(1.5, 0.6, 1.5, 60);
+    for (let k = 0; k < 600; k++) {
+      kept.frame(22);
+      lowered.frame(22);
+    }
+    expect(kept.ratio).toBeCloseTo(1.5);
+    expect(lowered.ratio).toBeLessThan(1.5);
+    // (under them: lowered)
+    for (let k = 0; k < 600; k++) {
+      kept.frame(28);
+    }
+    expect(kept.ratio).toBeLessThan(1.5);
+  });
+
+  it("never changes when not adaptive", () => {
+    const fixed = new AdaptiveResolution(1.5, 1.5);
+    for (let k = 0; k < 600; k++) {
+      expect(fixed.frame(40)).toBeNull();
+    }
+    expect(fixed.ratio).toBe(1.5);
+  });
+
   it("ignores a long pause", () => {
     const resolution = new AdaptiveResolution(1.5, 0.6);
     expect(resolution.frame(5000)).toBeNull();

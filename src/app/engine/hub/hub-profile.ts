@@ -269,6 +269,8 @@ const WINDOW = 2000;
  * this one back up (50 and 57 at 60)
  */
 const SLOW_SHARE = 50 / 60;
+/** A compromise's frames per second held: a little under them still (42 for 45) */
+const FLOOR_SHARE = 0.93;
 const FAST_SHARE = 57 / 60;
 /**
  * Fast windows in a row before going back up (10 s: each change of resolution makes
@@ -306,11 +308,19 @@ export class AdaptiveResolution {
     private readonly min: number,
     top = start,
     /** The frames per second aimed at (the display's cap, 60 at most) */
-    fps = 60
+    fps = 60,
+    /**
+     * The frames per second kept at the least before going down (the display's
+     * compromise, 45 or 30: the sharpness kept while they hold; 0: as `fps` aims)
+     */
+    floor = 0
   ) {
     this.ratio = start;
     this.top = Math.max(start, top);
-    this.slowFps = fps * SLOW_SHARE;
+    this.slowFps =
+      floor > 0
+        ? Math.min(fps * SLOW_SHARE, floor * FLOOR_SHARE)
+        : fps * SLOW_SHARE;
     this.fastFps = fps * FAST_SHARE;
   }
 

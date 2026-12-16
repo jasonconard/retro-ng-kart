@@ -148,6 +148,19 @@ export const ROWS: Record<SectionId, SettingRow[]> = {
       ],
     },
     {
+      key: "adaptiveResolution",
+      kind: "choice",
+      icon: "gauge",
+      name: "Résolution adaptative",
+      sub: "Baisse la netteté quand le jeu ralentit · 45 ou 30 : seulement sous ces images par seconde",
+      options: [
+        { value: "on", label: "Oui" },
+        { value: "45", label: "45 i/s" },
+        { value: "30", label: "30 i/s" },
+        { value: "off", label: "Non" },
+      ],
+    },
+    {
       key: "maxFps",
       kind: "choice",
       icon: "activity",
