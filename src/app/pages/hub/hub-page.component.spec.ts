@@ -68,6 +68,7 @@ function setVisibility(state: DocumentVisibilityState) {
 /** The hub without three.js: what the page reads and calls */
 class FakeHub {
   loading = signal(false);
+  loadProgress = signal({ value: 0, step: "" });
   rendererNotice = signal<string | null>(null);
   error = signal<string | null>(null);
   windArrow = signal(0);

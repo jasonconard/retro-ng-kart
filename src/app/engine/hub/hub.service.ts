@@ -431,6 +431,9 @@ export interface HubHud {
   y: number;
 }
 
+/** A moment for the page to paint (the loading bar) before a long synchronous step */
+const nextPaint = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
 @Injectable({ providedIn: "root" })
 export class HubService implements HubDebugHost {
   private racerService = inject(RacerService);
@@ -444,6 +447,11 @@ export class HubService implements HubDebugHost {
   private multi = inject(MultiService);
 
   readonly loading = signal(true);
+  /** The island's loading: how far (0-1), the step under way (the loading bar) */
+  readonly loadProgress = signal({ value: 0, step: "" });
+  private loadStep(value: number, step: string) {
+    this.loadProgress.set({ value, step });
+  }
   /**
    * A race run on the island itself (race/hub-race.ts): its HUD while it is run (null:
    * the island driven freely), its result once the player has done its laps
@@ -693,6 +701,7 @@ export class HubService implements HubDebugHost {
     this.silent = false;
     this.container = container;
     this.loading.set(true);
+    this.loadProgress.set({ value: 0, step: "Préparation du rendu" });
     this.error.set(null);
     this.perf.started();
     try {
@@ -712,6 +721,7 @@ export class HubService implements HubDebugHost {
       if (!this.running) {
         return;
       }
+      this.loadStep(0.15, "Lecture de l'île");
       const island = await Island.load(ISLAND);
       if (!this.running) {
         return;
@@ -738,6 +748,7 @@ export class HubService implements HubDebugHost {
           kind: "village" as const,
         })),
       ]);
+      this.loadStep(0.3, "Relief, lieux et circuits");
       [
         this.farTerrain,
         this.landmarks,
@@ -754,7 +765,14 @@ export class HubService implements HubDebugHost {
       const spawn = at
         ? { x: at.x, y: at.y, direction: at.rotation }
         : island.info.spawn;
+      this.loadStep(0.45, "Le sol autour du kart");
       await island.ensureAround(spawn.x, spawn.y, 2200);
+      if (!this.running) {
+        return;
+      }
+      this.loadStep(0.6, "Construction du décor");
+      // (a frame for the bar: the scene is built in one go)
+      await nextPaint();
       if (!this.running) {
         return;
       }
@@ -806,6 +824,7 @@ export class HubService implements HubDebugHost {
       this.racerService.obstacle = (racer, x, y) =>
         features.blocks(racer, x, y) ||
         (this.race?.blocks(racer, x, y) ?? false);
+      this.loadStep(0.72, "Arrivée du kart");
       await new Promise<void>((resolve, reject) =>
         this.racerService.loadDesignElement(this.player).subscribe({
           next: (design) => {
@@ -822,12 +841,18 @@ export class HubService implements HubDebugHost {
       if (!this.running) {
         return;
       }
+      this.loadStep(0.82, "Les environs");
+      await nextPaint();
+      if (!this.running) {
+        return;
+      }
       // The nearest chunks built before the first frame
       for (let k = 0; k < 40 && !this.chunks.ready(spawn.x, spawn.y); k++) {
         this.chunks.update(spawn.x, spawn.y, LOAD_BUILD_BUDGET);
       }
       this.props.update(spawn.x, spawn.y, true);
       // Every prop type's shader compiled now, not when it first comes near
+      this.loadStep(0.92, "Préparation des matériaux");
       this.props.compileAll(() => this.compileScene());
       // (compiled in the background, the loading screen waiting)
       if (this.compiling) {
@@ -843,6 +868,7 @@ export class HubService implements HubDebugHost {
       this.controls.setRacing(true);
       this.controls.bindTouching(this.renderer.domElement);
       this.audio.playSound(SoundKey.engine);
+      this.loadStep(1, "");
       this.loading.set(false);
       this.lastFrame = performance.now();
       this.animation = requestAnimationFrame(this.frame);

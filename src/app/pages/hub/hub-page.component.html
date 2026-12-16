@@ -294,7 +294,27 @@
   }
 
   @if (hub.loading()) {
-    <div class="loading">Chargement de l'île…</div>
+    @let load = hub.loadProgress();
+    <div class="loading" role="status">
+      <div class="load-box">
+        <span class="load-eyebrow">Île n°1</span>
+        <b class="load-title">Chargement de l'île</b>
+        <div
+          class="load-bar"
+          role="progressbar"
+          aria-label="Chargement de l'île"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          [attr.aria-valuenow]="percent(load.value)"
+        >
+          <i [style.width.%]="load.value * 100"></i>
+        </div>
+        <div class="load-step">
+          <span>{{ load.step }}…</span>
+          <b>{{ percent(load.value) }} %</b>
+        </div>
+      </div>
+    </div>
   }
   @if (hub.error(); as error) {
     <div class="loading">{{ error }}</div>

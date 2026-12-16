@@ -318,6 +318,11 @@ export class HubPageComponent implements OnDestroy {
     };
   });
 
+  /** The loading bar's share, as a whole percentage */
+  percent(value: number) {
+    return Math.round(value * 100);
+  }
+
   /** The minimap tapped, M, Select: the pause menu on its Carte tab (no race on) */
   openMapTab() {
     if (!this.hub.racing()) {
