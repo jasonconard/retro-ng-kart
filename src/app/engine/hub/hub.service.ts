@@ -895,6 +895,9 @@ export class HubService implements HubDebugHost {
           return;
         }
       }
+      // (the discoveries' mirror drawn once now: its image and its resources made on
+      // the GPU under the loading screen, not at the first discovery)
+      this.mirror?.prime(this.renderer, this.scene, this.camera);
       this.racerService.resetHeight(this.player);
       this.cameraGround = this.player.h;
       this.controls.setMode(ControlsType.keyboard);

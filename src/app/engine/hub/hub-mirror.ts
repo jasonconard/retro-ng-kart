@@ -1,4 +1,5 @@
 import {
+  Camera,
   Color,
   Mesh,
   NearestFilter,
@@ -277,6 +278,30 @@ export class HubMirror {
   /** Its frame's quad and camera (compiled with the island's, at its load) */
   get framePass(): { scene: Scene; camera: OrthographicCamera } {
     return { scene: this.quadScene, camera: this.quadCamera };
+  }
+
+  /**
+   * Drawn once, from `from`'s point of view, its frame invisible: its image and its
+   * frame's resources made on the GPU (at the island's load: not at the first
+   * discovery)
+   */
+  prime(renderer: HubRenderer, scene: Scene, from: Camera) {
+    this.camera.position.copy(from.position);
+    this.camera.quaternion.copy(from.quaternion);
+    this.camera.updateMatrixWorld();
+    const before = renderer.getRenderTarget();
+    renderer.setRenderTarget(this.target);
+    renderer.clear();
+    renderer.render(scene, this.camera);
+    renderer.setRenderTarget(before);
+    const material = this.quad.material;
+    const alpha = material.uniforms["uAlpha"].value;
+    material.uniforms["uAlpha"].value = 0;
+    renderer.getSize(this.size);
+    renderer.setViewport(0, 0, 1, 1);
+    renderer.render(this.quadScene, this.quadCamera);
+    renderer.setViewport(0, 0, this.size.x, this.size.y);
+    material.uniforms["uAlpha"].value = alpha;
   }
 
   /** Is an animal watched */
