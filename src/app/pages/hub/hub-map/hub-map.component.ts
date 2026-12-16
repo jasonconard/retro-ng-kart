@@ -7,7 +7,6 @@ import {
   computed,
   effect,
   inject,
-  input,
   output,
   signal,
   untracked,
@@ -95,7 +94,8 @@ export interface MapTarget {
 export type TargetState = "checking" | "land" | "water";
 
 /**
- * The whole island's map (M, a tap on the minimap, Select; HubMapService.openMapAt):
+ * The whole island's map, the pause's Carte tab (M, a tap on the minimap, Select;
+ * HubMapService.openMapAt):
  * zoomed (wheel, pinch, + / −, the pad's triggers or shoulders) about the pointer,
  * dragged (mouse, finger, the pad's stick), its points of interest (map-poi.ts) by
  * kind, each kind hidden or shown by the legend (remembered), the kart; the circuits
@@ -126,9 +126,8 @@ const MEDAL_LABELS = ["Bronze", "Argent", "Or"] as const;
     "aria-label": "Carte de l'île",
     "[class.pad]": "padActive()",
     "[class.touch]": "touch",
-    "[class.embedded]": "embedded()",
-    "[attr.role]": "embedded() ? null : 'dialog'",
-    "[attr.aria-modal]": "embedded() ? null : 'true'",
+    // (always inside the pause's Carte tab)
+    class: "embedded",
   },
 })
 export class HubMapComponent {
@@ -138,10 +137,6 @@ export class HubMapComponent {
   private readonly pad = inject(GamepadService);
   readonly touch = inject(ControlsService).isTouchDevice;
   readonly padActive = this.pad.active;
-  /** Where Escape takes back to ("au carnet"), else it closes */
-  readonly backTo = input<string | null>(null);
-  /** Inside the pause's Carte tab: no backdrop, no header of its own */
-  readonly embedded = input(false);
   /** The map is to close: `true` the kart taken somewhere */
   readonly closed = output<boolean>();
 

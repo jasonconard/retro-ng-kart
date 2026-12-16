@@ -12,35 +12,28 @@ export interface MapFocus {
 export const FOCUS_ZOOM = 4;
 
 /**
- * The island's big map, open or not, from anywhere on the hub's page (M, the minimap,
- * Select, the island's notebook: "Voir sur la carte").
+ * The island's big map, the pause's Carte tab, asked for from anywhere on the hub's
+ * page (the island's notebook: "Voir sur la carte", the console):
  *
  *   inject(HubMapService).openMapAt(x, y, zoom?, label?)
  *
- * opens it centred on (x, y) (map px, as island.json's sites and landmarks.json), at
- * `zoom` (1: the whole island, up to 16; FOCUS_ZOOM by default), the point ringed
- * (with `label` next to it). Over the pause menu, the pause closes first. The hub's page
- * pauses the game while it is open.
+ * opens the pause on its Carte tab centred on (x, y) (map px, as island.json's sites
+ * and landmarks.json), at `zoom` (1: the whole island, up to 16; FOCUS_ZOOM by
+ * default), the point ringed (with `label` next to it).
  */
 @Injectable({ providedIn: "root" })
 export class HubMapService {
-  private readonly opened = signal(false);
   private readonly focusAt = signal<MapFocus | null>(null);
-  /** The map is open */
-  readonly isOpen = this.opened.asReadonly();
-  /** The point it was asked to show (null: opened on the whole island) */
+  private readonly asked = signal(0);
+  /** The point it was asked to show (null: the whole island) */
   readonly focus = this.focusAt.asReadonly();
+  /** Bumped each time the map is asked for (the hub's page opens its pause there) */
+  readonly requests = this.asked.asReadonly();
 
-  /** Opens the map on the whole island */
-  openMap() {
-    this.focusAt.set(null);
-    this.opened.set(true);
-  }
-
-  /** Opens the map centred on (x, y) (map px), at that zoom, the point ringed */
+  /** The pause opened on its Carte tab, centred on (x, y) (map px), the point ringed */
   openMapAt(x: number, y: number, zoom = FOCUS_ZOOM, label?: string) {
-    this.focusAt.set({ x, y, zoom, label });
-    this.opened.set(true);
+    this.focusOn(x, y, zoom, label);
+    this.asked.update((n) => n + 1);
   }
 
   /** The point the map shows next (the pause's Carte tab), without opening it */
@@ -51,9 +44,5 @@ export class HubMapService {
   /** The map shows the whole island next */
   clearFocus() {
     this.focusAt.set(null);
-  }
-
-  close() {
-    this.opened.set(false);
   }
 }

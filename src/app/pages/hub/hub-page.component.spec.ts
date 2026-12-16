@@ -42,7 +42,7 @@ function testDrivers(): Driver[] {
           luck: 3,
           width: 6,
         }),
-      }),
+      })
   );
 }
 
@@ -175,7 +175,7 @@ function raceHud(): HubRaceHud {
 
 function escape() {
   document.dispatchEvent(
-    new KeyboardEvent("keydown", { key: "Escape", cancelable: true }),
+    new KeyboardEvent("keydown", { key: "Escape", cancelable: true })
   );
 }
 
@@ -245,16 +245,6 @@ describe("HubPageComponent: the pause menu", () => {
     expect(hub.setPaused).not.toHaveBeenCalled();
   });
 
-  it("keeps the map open when hidden, the engine silenced", async () => {
-    const page = fixture.componentInstance;
-    page.toggleMap(true);
-    setVisibility("hidden");
-    setVisibility("visible");
-    expect(page.mapOpen()).toBe(true);
-    expect(page.pauseOpen()).toBe(false);
-    expect(hub.setPaused).toHaveBeenLastCalledWith(true, true);
-  });
-
   it("shows a notebook's place in the pause's Carte tab, zoomed in", async () => {
     const page = fixture.componentInstance;
     page.openPause(true, "carnet");
@@ -272,21 +262,19 @@ describe("HubPageComponent: the pause menu", () => {
     expect(page.pauseTab()).toBe("map");
     expect(element.querySelector("app-hub-pause app-hub-map")).not.toBeNull();
     expect(element.querySelector("app-hub-carnet")).toBeNull();
-    expect(page.mapOpen()).toBe(false);
     escape();
     await fixture.whenStable();
     expect(page.pauseOpen()).toBe(false);
   });
 
-  it("pauses the game under the map opened from anywhere (openMapAt)", async () => {
+  it("opens the pause on its Carte tab when asked from anywhere (openMapAt)", async () => {
+    const page = fixture.componentInstance;
     TestBed.inject(HubMapService).openMapAt(100, 200);
     await fixture.whenStable();
-    expect(element.querySelector("app-hub-map")).not.toBeNull();
+    expect(page.pauseOpen()).toBe(true);
+    expect(page.pauseTab()).toBe("map");
+    expect(element.querySelector("app-hub-pause app-hub-map")).not.toBeNull();
     expect(hub.setPaused).toHaveBeenLastCalledWith(true, true);
-    escape();
-    await fixture.whenStable();
-    expect(element.querySelector("app-hub-map")).toBeNull();
-    expect(hub.setPaused).toHaveBeenLastCalledWith(false);
   });
 
   it("opens with the Pause button, resumes with Reprendre", async () => {
@@ -364,7 +352,7 @@ describe("HubPageComponent: the pause menu", () => {
       .spyOn(TestBed.inject(Router), "navigate")
       .mockResolvedValue(true);
     vi.spyOn(TestBed.inject(CircuitService), "selectCircuit").mockReturnValue(
-      of(null as never),
+      of(null as never)
     );
     const state = TestBed.inject(MenuStateService);
     state.difficultyId.set("cc150");
@@ -385,7 +373,7 @@ describe("HubPageComponent: the pause menu", () => {
         .spyOn(TestBed.inject(Router), "navigate")
         .mockResolvedValue(true) as never;
       hub.raceCourse.mockImplementation((id) =>
-        id === "soup-forest" ? {} : null,
+        id === "soup-forest" ? {} : null
       );
     });
 
@@ -405,16 +393,16 @@ describe("HubPageComponent: the pause menu", () => {
       expect(rules.items).toBe(true);
       // Its HUD: the lap at the top, the position big, the countdown, the standings
       expect(
-        element.querySelector("app-hub-race-hud .lap").textContent,
+        element.querySelector("app-hub-race-hud .lap").textContent
       ).toContain("Tour 1/3");
       expect(
-        element.querySelector("app-hub-race-hud .rank").textContent,
+        element.querySelector("app-hub-race-hud .rank").textContent
       ).toContain("8");
       expect(
-        element.querySelector("app-hub-race-hud .countdown").textContent,
+        element.querySelector("app-hub-race-hud .countdown").textContent
       ).toContain("3");
       expect(
-        element.querySelectorAll("app-hub-race-hud .standings li").length,
+        element.querySelectorAll("app-hub-race-hud .standings li").length
       ).toBe(2);
     });
 
@@ -457,7 +445,7 @@ describe("HubPageComponent: the pause menu", () => {
 
     it("keeps the other circuits on their map apart", () => {
       vi.spyOn(TestBed.inject(CircuitService), "selectCircuit").mockReturnValue(
-        of(null as never),
+        of(null as never)
       );
       fixture.componentInstance.enter({
         id: "city",
@@ -478,8 +466,8 @@ describe("HubPageComponent: the pause menu", () => {
       expect(element.querySelector(".site")).toBeNull();
       fixture.componentInstance.enter(site as IslandSite);
       expect(hub.startRace).toHaveBeenCalledTimes(1);
-      fixture.componentInstance.toggleMap(true);
-      expect(fixture.componentInstance.mapOpen()).toBe(false);
+      fixture.componentInstance.openMapTab();
+      expect(fixture.componentInstance.pauseOpen()).toBe(false);
     });
 
     it("« Abandonner » in the race's pause gives the race up", async () => {
@@ -488,7 +476,7 @@ describe("HubPageComponent: the pause menu", () => {
       escape();
       await fixture.whenStable();
       const leave = element.querySelector<HTMLButtonElement>(
-        "app-race-pause .action.red",
+        "app-race-pause .action.red"
       );
       expect(leave).not.toBeNull();
       leave.click();
@@ -534,7 +522,7 @@ describe("HubPageComponent: the pause menu", () => {
       await fixture.whenStable();
       const buttons = [
         ...element.querySelectorAll<HTMLButtonElement>(
-          "app-race-result button",
+          "app-race-result button"
         ),
       ];
       expect(buttons.map((button) => button.textContent.trim())).toEqual([
@@ -557,7 +545,7 @@ describe("HubPageComponent: the pause menu", () => {
     const panel = () => element.querySelector("app-hub-arena-choice");
     const press = (key: string) =>
       document.dispatchEvent(
-        new KeyboardEvent("keydown", { key, cancelable: true }),
+        new KeyboardEvent("keydown", { key, cancelable: true })
       );
     let navigate: ReturnType<typeof vi.fn>;
 
@@ -566,7 +554,7 @@ describe("HubPageComponent: the pause menu", () => {
         .spyOn(TestBed.inject(Router), "navigate")
         .mockResolvedValue(true) as never;
       vi.spyOn(TestBed.inject(CircuitService), "selectCircuit").mockReturnValue(
-        of(null as never),
+        of(null as never)
       );
       hub.hud.update((hud) => ({
         ...hud,
@@ -616,7 +604,7 @@ describe("HubPageComponent: the pause menu", () => {
 
     it("plays the Bataille on the island itself when the arena is laid for it", async () => {
       hub.arenaCourse.mockImplementation((id) =>
-        id === "crater-arena" ? {} : null,
+        id === "crater-arena" ? {} : null
       );
       const state = TestBed.inject(MenuStateService);
       state.arenaGame.set("battle");
@@ -633,13 +621,13 @@ describe("HubPageComponent: the pause menu", () => {
       expect(hub.setPaused).toHaveBeenLastCalledWith(false);
       // Its HUD: the hearts, the time left, the karts in play, each one's hearts
       expect(
-        element.querySelector("app-hub-race-hud .rank.battle").textContent,
+        element.querySelector("app-hub-race-hud .rank.battle").textContent
       ).toContain("♥♥♥");
       expect(
-        element.querySelector("app-hub-race-hud .lap").textContent,
+        element.querySelector("app-hub-race-hud .lap").textContent
       ).toContain("3");
       expect(
-        element.querySelectorAll("app-hub-race-hud .standings li").length,
+        element.querySelectorAll("app-hub-race-hud .standings li").length
       ).toBe(2);
     });
 
@@ -662,7 +650,7 @@ describe("HubPageComponent: the pause menu", () => {
     await fixture.whenStable();
     expect(hub.cycleView).toHaveBeenCalledTimes(1);
     expect(element.querySelector(".view-label")?.textContent).toContain(
-      "Vue proche",
+      "Vue proche"
     );
     expect(element.querySelector(".letterbox")).toBeNull();
     key("KeyV");
@@ -670,7 +658,7 @@ describe("HubPageComponent: the pause menu", () => {
     await fixture.whenStable();
     expect(hub.view()).toBe("cinema");
     expect(element.querySelector(".view-label")?.textContent).toContain(
-      "Vue cinéma",
+      "Vue cinéma"
     );
     expect(element.querySelector(".letterbox")).not.toBeNull();
     // (the pause open: V is not the views')
@@ -735,7 +723,7 @@ describe("HubPageComponent: a game pad", () => {
     element = fixture.nativeElement;
     await fixture.whenStable();
     window.dispatchEvent(
-      Object.assign(new Event("gamepadconnected"), { gamepad: pad }),
+      Object.assign(new Event("gamepadconnected"), { gamepad: pad })
     );
   });
 
@@ -814,9 +802,8 @@ describe("HubPageComponent: a game pad", () => {
   it("opens the pause on its Carte tab with Select, Select again resumes", async () => {
     await tap(PAD.SELECT);
     expect(fixture.componentInstance.pauseOpen()).toBe(true);
-    expect(fixture.componentInstance.mapOpen()).toBe(false);
     expect(element.querySelector("app-hub-pause .tab.on")?.textContent).toMatch(
-      /Carte|Map/,
+      /Carte|Map/
     );
     await tap(PAD.SELECT);
     expect(fixture.componentInstance.pauseOpen()).toBe(false);
@@ -827,7 +814,7 @@ describe("HubPageComponent: a game pad", () => {
       .spyOn(TestBed.inject(Router), "navigate")
       .mockResolvedValue(true);
     vi.spyOn(TestBed.inject(CircuitService), "selectCircuit").mockReturnValue(
-      of(null as never),
+      of(null as never)
     );
     hub.hud.update((hud) => ({
       ...hud,

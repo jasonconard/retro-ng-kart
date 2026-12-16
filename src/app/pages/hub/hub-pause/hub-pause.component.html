@@ -82,7 +82,7 @@
     @case ("map") {
       <div class="map-tab">
         <div class="map-box">
-          <app-hub-map [embedded]="true" (closed)="mapClosed()" />
+          <app-hub-map (closed)="mapClosed()" />
         </div>
         <app-map-side
           (travelled)="resume()"

@@ -25,7 +25,6 @@ import { SettingsService } from "../../shared/services/settings.service";
 import { MenuStateService } from "../../menu/menu-state.service";
 import { ARENAS, CIRCUITS } from "../../menu/catalog";
 import { HubMinimapComponent } from "./hub-minimap.component";
-import { HubMapComponent } from "./hub-map/hub-map.component";
 import { HubMapService } from "./hub-map/hub-map.service";
 import { AppVisibilityService } from "../../shared/services/app-visibility.service";
 import { HubPauseComponent, PauseTabId } from "./hub-pause/hub-pause.component";
@@ -102,7 +101,6 @@ const SITE_KINDS: Record<string, string> = {
   imports: [
     StickComponent,
     HubMinimapComponent,
-    HubMapComponent,
     HubPauseComponent,
     RacePauseComponent,
     ChallengeHudComponent,
@@ -189,10 +187,8 @@ export class HubPageComponent implements OnDestroy {
   /** A teleport pad's flash on screen (its race about to start) */
   readonly teleporting = signal(false);
   private teleportTimer = 0;
-  /** The island's map open (M, Select, the minimap, openMapAt): the kart waits */
+  /** The island's map asked for (openMapAt): the pause on its Carte tab */
   private readonly maps = inject(HubMapService);
-  readonly mapOpen = this.maps.isOpen;
-  private readonly mapView = viewChild(HubMapComponent);
   /** The cinema view: black bars above and below */
   readonly letterbox = computed(() => this.hub.view() === "cinema");
   /** The view just chosen: its name, a moment */
@@ -322,23 +318,6 @@ export class HubPageComponent implements OnDestroy {
     };
   });
 
-  toggleMap(open = !this.mapOpen()) {
-    // (a race on the island: no map, nobody leaves its dome)
-    if (
-      this.hub.loading() ||
-      this.hub.error() ||
-      this.arenaChoice() ||
-      (open && this.hub.racing())
-    ) {
-      return;
-    }
-    if (open) {
-      this.maps.openMap();
-    } else {
-      this.maps.close();
-    }
-  }
-
   /** The minimap tapped, M, Select: the pause menu on its Carte tab (no race on) */
   openMapTab() {
     if (!this.hub.racing()) {
@@ -362,10 +341,6 @@ export class HubPageComponent implements OnDestroy {
     }
     if (this.arenaChoice()) {
       this.arenaView()?.onKey(event);
-      return;
-    }
-    if (this.mapOpen()) {
-      this.mapView()?.onKey(event);
       return;
     }
     if (this.challenges.result() && !this.pauseOpen()) {
@@ -426,35 +401,26 @@ export class HubPageComponent implements OnDestroy {
   constructor() {
     // The challenges: their clock while the island shows, stopped under the pause
     this.challenges.attach();
-    effect(() =>
-      this.challenges.frozen.set(this.pauseOpen() || this.mapOpen())
-    );
-    // A menu over the island (the pause, the map, a teleport's flash): the pad
+    effect(() => this.challenges.frozen.set(this.pauseOpen()));
+    // A menu over the island (the pause, a teleport's flash): the pad
     // navigates it instead of driving
     effect(() => {
       const open =
         this.pauseOpen() ||
-        this.mapOpen() ||
         this.teleporting() ||
         !!this.arenaChoice() ||
         this.lobbyOpen() ||
         !!this.hub.raceResult();
       this.pad.setOverlay("hub", open);
     });
-    // The map open (from anywhere: HubMapService), the game paused under it (unless
-    // the pause menu already holds it)
+    // The map asked for (from anywhere: HubMapService): the pause on its Carte tab
+    let mapAsked = this.maps.requests();
     effect(() => {
-      const open = this.maps.isOpen();
-      untracked(() => {
-        if (this.pauseOpen() || this.arenaChoice()) {
-          return;
-        }
-        if (open) {
-          this.hub.setPaused(true, true);
-        } else {
-          this.hub.setPaused(false);
-        }
-      });
+      const asked = this.maps.requests();
+      if (asked !== mapAsked) {
+        mapAsked = asked;
+        untracked(() => this.openMapTab());
+      }
     });
     const presses = this.pad.pressed$.subscribe(({ button, driving }) =>
       this.padPress(button, driving)
@@ -521,7 +487,7 @@ export class HubPageComponent implements OnDestroy {
       const open = this.lobbyOpen();
       untracked(() => {
         if (!open && this.lobbyWas && !this.multi.raceSetup()) {
-          this.hub.setPaused(this.pauseOpen() || this.mapOpen(), true);
+          this.hub.setPaused(this.pauseOpen(), true);
         }
         this.lobbyWas = open;
       });
@@ -562,7 +528,6 @@ export class HubPageComponent implements OnDestroy {
     if (this.multi.active()) {
       this.multi.setPresence("race");
     }
-    this.maps.close();
     this.hub.stop();
   }
 
@@ -574,12 +539,7 @@ export class HubPageComponent implements OnDestroy {
     if (this.propose(site)) {
       return;
     }
-    if (
-      !this.playable(site) ||
-      this.launching ||
-      this.teleporting() ||
-      this.mapOpen()
-    ) {
+    if (!this.playable(site) || this.launching || this.teleporting()) {
       return;
     }
     this.teleporting.set(true);
@@ -672,13 +632,7 @@ export class HubPageComponent implements OnDestroy {
    * an arena's: its game chosen first (openArena)
    */
   enter(site = this.entrance()) {
-    if (
-      !site ||
-      this.launching ||
-      this.mapOpen() ||
-      this.arenaChoice() ||
-      this.hub.racing()
-    ) {
+    if (!site || this.launching || this.arenaChoice() || this.hub.racing()) {
       return;
     }
     if (site.kind === "arena") {
@@ -706,7 +660,6 @@ export class HubPageComponent implements OnDestroy {
   /** The challenge's pause: « Recommencer » from its start */
   retryChallenge() {
     this.pauseOpen.set(false);
-    this.maps.close();
     void this.challenges.retry();
   }
 
@@ -908,9 +861,6 @@ export class HubPageComponent implements OnDestroy {
     clearTimeout(this.teleportTimer);
     this.teleporting.set(false);
     this.arenaChoice.set(null);
-    if (this.mapOpen()) {
-      this.maps.close();
-    }
     if (this.pauseOpen()) {
       this.resume();
     }
@@ -993,24 +943,14 @@ export class HubPageComponent implements OnDestroy {
     }
   }
 
-  /** The map closed: the kart taken somewhere (the pause over), or nothing */
-  mapClosed() {
-    this.toggleMap(false);
-  }
-
-  /** Escape: the map closed, else the pause menu */
+  /** Escape: the pause menu */
   back() {
-    if (this.mapOpen()) {
-      this.toggleMap(false);
-      return;
-    }
     this.openPause();
   }
 
   /**
-   * The app hidden: the pause menu opened (already open, the notebook or the map over
-   * it: left as they are); the map open alone stays open, the engine silenced; the
-   * island loading or a race about to start: nothing to pause
+   * The app hidden: the pause menu opened (already open: left as it is); the island
+   * loading or a race about to start: nothing to pause
    */
   private pauseHidden() {
     if (
@@ -1021,10 +961,6 @@ export class HubPageComponent implements OnDestroy {
       this.hub.loading() ||
       this.hub.error()
     ) {
-      return;
-    }
-    if (this.mapOpen()) {
-      this.hub.setPaused(true, true);
       return;
     }
     this.openPause(false);
@@ -1044,9 +980,6 @@ export class HubPageComponent implements OnDestroy {
     if (this.hub.loading() || this.hub.error()) {
       this.router.navigate(["/"]);
       return;
-    }
-    if (this.mapOpen()) {
-      this.maps.close();
     }
     this.beforePause = {
       driver: this.state.preparedDriver(),
@@ -1071,7 +1004,6 @@ export class HubPageComponent implements OnDestroy {
     }
     this.pauseOpen.set(false);
     this.multiCode.set(null);
-    this.maps.close();
     const before = this.beforePause;
     this.beforePause = null;
     const prepared = this.state.preparedDriver();

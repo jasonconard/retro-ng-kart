@@ -161,10 +161,6 @@
     <app-speedometer class="speedometer" [kart]="kart" [neon]="true" />
   }
 
-  @if (mapOpen()) {
-    <app-hub-map (closed)="mapClosed()" />
-  }
-
   <app-carnet-toast />
   <app-carnet-pointer />
 
@@ -200,7 +196,7 @@
     @if (multi.reconnectUntil() !== null && !pauseOpen()) {
       <app-hub-host-lost />
     }
-    @if (canEmote() && !pauseOpen() && !mapOpen()) {
+    @if (canEmote() && !pauseOpen()) {
       <app-hub-emotes [keys]="!isTouchScreen && !padActive()" />
     }
     @if (
@@ -284,7 +280,7 @@
     <app-challenge-hud
       [touch]="showTouch()"
       [pad]="padActive()"
-      [quiet]="!!entrance() || pauseOpen() || mapOpen() || !!arenaChoice()"
+      [quiet]="!!entrance() || pauseOpen() || !!arenaChoice()"
     />
   }
   @if (challenges.result(); as result) {

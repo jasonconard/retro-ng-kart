@@ -59,50 +59,11 @@ button {
   cursor: pointer;
 }
 
-.head {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-
-.close {
-  display: grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  background: #1d1d2b;
-  border: 1px solid $line;
-
-  svg {
-    width: 22px;
-    height: 22px;
-  }
-}
-
-.titles {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-
-  b {
-    font-family: Unbounded, system-ui, sans-serif;
-    font-size: 26px;
-    font-weight: 800;
-  }
-}
-
 .eyebrow {
   color: $accent;
   font-family: "Press Start 2P", monospace;
   font-size: 8px;
   text-transform: uppercase;
-}
-
-.paused {
-  margin-left: auto;
-  color: $muted;
-  font-size: 13px;
 }
 
 .frame {
@@ -793,24 +754,6 @@ canvas {
 }
 
 
-.foot {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 20px;
-  color: $muted;
-  font-size: 12px;
-
-  span {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-  }
-}
-
-:host(.touch:not(.pad)) .foot {
-  display: none;
-}
-
 // A phone upright: the kart's chip and the legend side by side do not fit, the legend
 // goes under the chip (the panel, when one is aimed, over the legend)
 @media (max-width: 560px) and (min-height: 501px) {
@@ -839,35 +782,6 @@ canvas {
 
   .frame {
     border-radius: 0;
-  }
-
-  .head {
-    position: absolute;
-    z-index: 3;
-    left: max(12px, var(--safe-left));
-    top: calc(var(--safe-top) + 10px);
-    gap: 10px;
-  }
-
-  .close {
-    width: 44px;
-    height: 44px;
-    background: $panel;
-  }
-
-  .titles {
-    padding: 7px 12px;
-    border-radius: 10px;
-    background: $panel;
-
-    b {
-      font-size: 14px;
-    }
-  }
-
-  .paused,
-  .foot {
-    display: none;
   }
 
   .legend {
@@ -949,9 +863,6 @@ canvas {
     border-radius: 0;
     background: none;
   }
-  .head {
-    display: none;
-  }
 
   // (no header over the map here: the filters at the top left of the map, at most
   // its height, scrolling)
@@ -969,11 +880,6 @@ canvas {
       max-height: calc(100% - 64px);
     }
   }
-}
-
-// (inside the pause: its keys at the pause's bottom)
-:host(.embedded) .foot {
-  display: none;
 }
 
 // ---- Roam Riders (design/roam-riders.pen, « Carte (mix) »): the game's controls in the
