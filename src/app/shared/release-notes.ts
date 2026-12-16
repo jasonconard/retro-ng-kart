@@ -15,6 +15,18 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.30",
+    date: "2026-12-16",
+    notes: [
+      "Le jeu devient Roam Riders : nouvel écran titre, nouvelles couleurs et nouveau garage, où l'on choisit d'abord le pilote, puis le véhicule et la cylindrée.",
+      "L'île est tout le jeu : les courses et les arènes se lancent depuis l'île, et les anciens menus disparaissent.",
+      "Le menu pause a des onglets : Carte, Défis, Carnet, Garage, En ligne et Options.",
+      "L'île a des défis : contre-la-montre, drift, saut et défis du carnet, avec des médailles et des pièces à gagner.",
+      "La carte montre les départs des défis, et la touche M, le bouton Select ou la mini-carte l'ouvrent directement.",
+      "Le chargement de l'île affiche sa progression.",
+    ],
+  },
+  {
     version: "0.1.29",
     date: "2026-12-15",
     notes: [
