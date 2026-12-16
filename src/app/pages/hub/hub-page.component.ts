@@ -87,6 +87,13 @@ export const TOUCH_ROW = { base: 64 + 12 + 84, item: 64 + 12, emote: 48 + 12 };
  * 6 send one (the pad: its right stick pressed; a touch screen: the button near
  * FREIN); its host lost, a guest's banner counts down.
  */
+/** A site's kind, over its name (« Village », « Arène »…) */
+const SITE_KINDS: Record<string, string> = {
+  arena: "Arène",
+  village: "Village",
+  place: "Lieu",
+};
+
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: "app-hub-page",
@@ -278,8 +285,13 @@ export class HubPageComponent implements OnDestroy {
   /** Free ride: the place's name, big (its region above), « Île n°1 » off the sites */
   readonly spot = computed(() => {
     const hud = this.hub.hud();
+    // (a touch screen has no site's pill: the place's kind over its name, top left)
+    const kind =
+      hud.site && this.showTouch() && !this.hub.raceHud()
+        ? (SITE_KINDS[hud.site.kind] ?? "Circuit")
+        : null;
     return {
-      eyebrow: hud.site ? hud.biome : "Île n°1",
+      eyebrow: kind ?? (hud.site ? hud.biome : "Île n°1"),
       name: hud.site?.name ?? hud.biome,
     };
   });

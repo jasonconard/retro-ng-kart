@@ -775,7 +775,8 @@ $under-bar: calc(#{$top} + var(--bar) - 2px);
       display: none;
     }
 
-    .site .eyebrow {
+    .site .eyebrow,
+    .place .eyebrow {
       display: inline;
     }
 
@@ -1307,9 +1308,9 @@ $top-radius: 12px;
     left: 50%;
     transform: translateX(-50%);
   }
+  // (no site's pill: its kind and its name are the bar's, top left)
   .site {
-    top: $under-bar;
-    bottom: auto;
+    display: none;
   }
   .play {
     border: 2px solid #8b5cf6;
@@ -1340,10 +1341,13 @@ $top-radius: 12px;
         display: none;
       }
     }
-    // (one line, in the bar's middle: the region left out)
+    // (the kind in blue over the name, in white)
     .place {
+      gap: 1px;
+
       .eyebrow {
-        display: none;
+        font-size: 9px;
+        line-height: 1;
       }
       b {
         font-size: 18px;
@@ -1362,23 +1366,5 @@ $top-radius: 12px;
       transform: none;
     }
 
-    // (the site's pill beside the map, on the other side of it)
-    .site {
-      left: calc(#{$left} + var(--map) + 12px);
-      max-width: calc(100% - var(--map) - 24px - #{$left});
-      transform: none;
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 0;
-      padding: 6px 14px;
-      border-radius: 14px;
-
-      b {
-        font-size: 15px;
-      }
-    }
-    &.buttons-left .site {
-      left: $left;
-    }
   }
 }
