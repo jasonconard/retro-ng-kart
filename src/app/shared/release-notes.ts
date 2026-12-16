@@ -15,6 +15,11 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.37",
+    date: "2026-12-16",
+    notes: ["Les découvertes s'affichent sans à-coup."],
+  },
+  {
     version: "0.1.36",
     date: "2026-12-16",
     notes: [
