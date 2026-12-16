@@ -17,11 +17,18 @@ import {
   viewChild,
 } from "@angular/core";
 import {
+  CARNET_BIOMES,
   CARNET_FAUNA_GROUPS,
+  CARNET_PLACES,
   CARNET_REGIONS,
   CarnetFaunaGroup,
   CarnetRegionId,
 } from "../../../engine/hub/carnet/carnet-catalog";
+import {
+  CHALLENGES,
+  MEDAL_COINS,
+  medalOf,
+} from "../../../engine/hub/challenges/challenge-catalog";
 import {
   CarnetService,
   CarnetTab,
@@ -79,6 +86,9 @@ interface SideFilter {
  * the island's pause; its keys come from the hub's page (onKey): the arrows move,
  * Enter opens, Escape goes back, Tab (LB / RB) changes tab, F (X) filters.
  */
+/** The medal to win next (« médaille d'argent ») */
+const MEDAL_NAMES = ["de bronze", "d'argent", "d'or"] as const;
+
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: "app-hub-carnet",
@@ -105,7 +115,8 @@ export class HubCarnetComponent implements OnDestroy {
   private injector = inject(Injector);
   readonly padActive = this.pad.active;
   /** The island's map (the cards' corner, the pages' map) */
-  readonly minimap = `url("${inject(HubService).islandAsset("minimap.png")}")`;
+  private hub = inject(HubService);
+  readonly minimap = `url("${this.hub.islandAsset("minimap.png")}")`;
   readonly touch = inject(ControlsService).isTouchDevice;
 
   /** Back to the pause menu */
@@ -170,46 +181,58 @@ export class HubCarnetComponent implements OnDestroy {
   readonly sides = computed<SideFilter[]>(() => {
     if (this.tab() === "places") {
       const counts = this.carnet.regionCounts();
-      return [
-        {
-          id: null,
-          name: "Tout",
-          short: "Tout",
-          found: this.carnet.placesFound(),
-          total: this.carnet.placesTotal,
-        },
-        ...CARNET_REGIONS.map((region) => ({
-          id: region.id,
-          name: region.name,
-          short: region.short,
-          ...counts[region.id],
-        })),
-      ];
+      return CARNET_REGIONS.map((region) => ({
+        id: region.id,
+        name: region.name,
+        short: region.short,
+        ...counts[region.id],
+      }));
     }
     const species = this.species().filter((s) => !s.curiosity);
-    return [
-      {
-        id: null,
-        name: "Tous",
-        short: "Tous",
-        found: this.carnet.speciesFound(),
-        total: this.carnet.speciesTotal,
-      },
-      ...CARNET_FAUNA_GROUPS.map((group) => {
-        const own = species.filter((s) => s.group === group.id);
-        return {
-          id: group.id,
-          name: group.name,
-          short: group.name.replace("La campagne", "Campagne"),
-          found: own.filter((s) => s.found).length,
-          total: own.length,
-        };
-      }),
-    ];
+    return CARNET_FAUNA_GROUPS.map((group) => {
+      const own = species.filter((s) => s.group === group.id);
+      return {
+        id: group.id,
+        name: group.name,
+        short: group.name.replace("La campagne", "Campagne"),
+        found: own.filter((s) => s.found).length,
+        total: own.length,
+      };
+    });
   });
   readonly side = computed(() =>
     this.tab() === "places" ? this.region() : this.group()
   );
+  /** The title: the region (or the group) shown */
+  readonly sideName = computed(
+    () => this.sides().find((item) => item.id === this.side())?.name ?? ""
+  );
+
+  /** The region's « Défi du carnet »: its places found, the next medal */
+  readonly challenge = computed(() => {
+    const region = this.region();
+    const challenge = CHALLENGES.find(
+      (c) => c.kind === "carnet" && c.region === region
+    );
+    if (this.tab() !== "places" || !region || !challenge) {
+      return null;
+    }
+    const { found, total } = this.carnet.regionCounts()[region];
+    const medal = medalOf(challenge, found);
+    return {
+      name: CARNET_REGIONS.find((r) => r.id === region)?.name ?? "",
+      found,
+      total,
+      next:
+        medal < 3
+          ? {
+              medal: MEDAL_NAMES[medal],
+              goal: challenge.medals[medal],
+              coins: MEDAL_COINS[medal + 1],
+            }
+          : null,
+    };
+  });
 
   /** The cards shown, filtered and in order */
   readonly entries = computed<CarnetEntry[]>(() => {
@@ -274,6 +297,13 @@ export class HubCarnetComponent implements OnDestroy {
 
   constructor() {
     this.sfx.setOverlay(true);
+    // (no « Tout »: the region the kart is in, the first wildlife's group)
+    if (!this.region()) {
+      this.region.set(this.nearRegion());
+    }
+    if (!this.group()) {
+      this.group.set(CARNET_FAUNA_GROUPS[0].id);
+    }
     // (the pad's X: the filter; the other buttons come as keys)
     const presses = this.pad.pressed$.subscribe(({ button, driving }) => {
       if (button === PAD.X && !driving) {
@@ -295,6 +325,33 @@ export class HubCarnetComponent implements OnDestroy {
 
   ngOnDestroy() {
     this.sfx.setOverlay(false);
+  }
+
+  /** The region of the notebook's place nearest the kart (the first without it) */
+  private nearRegion(): CarnetRegionId {
+    const at = this.hub.position();
+    let best: CarnetRegionId = CARNET_REGIONS[0].id;
+    let far = Infinity;
+    for (const place of at ? CARNET_PLACES : []) {
+      for (const point of place.points) {
+        const d = Math.hypot(point.x - at!.x, point.y - at!.y);
+        if (d < far) {
+          far = d;
+          best = place.region;
+        }
+      }
+    }
+    return best;
+  }
+
+  /** A card's line under its name: a place's first words, a hint, an animal's home */
+  sub(entry: CarnetEntry): string {
+    if (entry.kind === "place") {
+      return entry.found
+        ? (entry.place?.description.split(/[!.:;?]/)[0] ?? "")
+        : `Indice : ${(CARNET_BIOMES[entry.biome ?? ""] ?? entry.where).toLowerCase()}`;
+    }
+    return entry.found ? entry.where : `Indice : ${entry.where}`;
   }
 
   // ---- Actions ----
