@@ -26,17 +26,27 @@ import { GarageBoardComponent } from "./garage-board.component";
         background-image:
           linear-gradient(180deg, rgba(8, 18, 29, 0.82), rgba(8, 18, 29, 0.94)),
           url(assets/img/roam/workshop.webp);
-      "
-    >
+      ">
       <header class="top">
-        <app-rr-logo class="logo" [slogan]="false" />
+        <app-rr-logo
+          class="logo"
+          [slogan]="false" />
         <h1>{{ "garage.title" | t }}</h1>
-        <button type="button" class="go" data-sfx="confirm" (click)="go()">
+        <button
+          type="button"
+          class="go"
+          data-sfx="confirm"
+          (click)="go()">
           {{ "garage.go" | t }}<app-icon name="play" />
         </button>
       </header>
-      <app-garage-board #garage class="board" (confirmed)="go()" />
-      <footer class="hints" aria-hidden="true">
+      <app-garage-board
+        #garage
+        class="board"
+        (confirmed)="go()" />
+      <footer
+        class="hints"
+        aria-hidden="true">
         @for (hint of garage.hints(); track hint.label) {
           <span
             ><kbd>{{ hint.key }}</kbd

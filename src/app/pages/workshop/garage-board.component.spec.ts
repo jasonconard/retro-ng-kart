@@ -59,6 +59,19 @@ describe("GarageBoardComponent", () => {
     expect(el.textContent).toContain(state.driver().name);
   });
 
+  it("opens phones on the pilots, a tap on one choosing it", async () => {
+    const { fixture, state, board } = await create();
+    const el: HTMLElement = fixture.nativeElement;
+    expect(board.sub()).toBe("pilot");
+    expect(el.querySelector(".board")!.getAttribute("data-sub")).toBe("pilot");
+    const other = board.drivers().find((d) => d.id !== state.driver().id)!;
+    el.querySelector<HTMLButtonElement>(
+      `.cell[aria-label="${other.name}"]`
+    )!.click();
+    await fixture.whenStable();
+    expect(state.driver().id).toBe(other.id);
+  });
+
   it("changes a part with the arrows and moves between the lines", async () => {
     const { fixture, state, board } = await create();
     board.row.set("tyres");

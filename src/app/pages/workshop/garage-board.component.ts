@@ -121,7 +121,7 @@ export class GarageBoardComponent {
   readonly notches = Array.from({ length: STAT_LIMIT }, (_, i) => i);
 
   readonly row = signal<GarageRow>("pilot");
-  readonly sub = signal<GarageSub>("vehicle");
+  readonly sub = signal<GarageSub>("pilot");
   readonly effectsOpen = signal(false);
   /** In the effects' window: the line under the keys (the last one: « Terminé ») */
   readonly fxIndex = signal(0);

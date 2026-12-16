@@ -547,6 +547,11 @@
   .board[data-sub="stats"] .side .statbox {
     display: flex;
   }
+  // (the column of the vehicle and the stats shares the pilots' place: empty on
+  // the pilots, it would still lie over them and take their taps and scrolling)
+  .board[data-sub="pilot"] .side {
+    display: none;
+  }
   .side {
     gap: 0;
     overflow: auto;
