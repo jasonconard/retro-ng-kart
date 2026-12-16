@@ -92,6 +92,55 @@ describe("GarageBoardComponent", () => {
     expect(fixture.nativeElement.querySelector(".fx")).toBeNull();
   });
 
+  it("moves in the pilots' grid, ↓ past its last row to the vehicle", async () => {
+    const { board, state } = await create();
+    const key = (k: string) =>
+      board.onKey(new KeyboardEvent("keydown", { key: k }));
+    // (the vehicle: ↑ goes to the pilots, said by the hints)
+    expect(board.hints().map((h) => h.key)).toContain("↑");
+    key("ArrowUp");
+    expect(board.row()).toBe("pilot");
+    const drivers = board.drivers();
+    state.selectDriver(drivers[0]);
+    key("ArrowDown");
+    // (jsdom lays nothing out: the grid's 4 columns not read, one column then)
+    const moved = drivers.findIndex((d) => d.id === state.driver().id);
+    expect(moved).toBeGreaterThan(0);
+    for (let i = 0; i < drivers.length && board.row() === "pilot"; i++) {
+      key("ArrowDown");
+    }
+    expect(board.row()).toBe("vehicle");
+  });
+
+  it("works the effects' window with the keys", async () => {
+    const { fixture, state, board } = await create();
+    const key = (k: string) =>
+      board.onKey(new KeyboardEvent("keydown", { key: k }));
+    board.row.set("custom");
+    key("Enter");
+    await fixture.whenStable();
+    const first = board.effects[0].id;
+    const on = state.effects()[first].on;
+    key("Enter");
+    expect(state.effects()[first].on).toBe(!on);
+    const color = state.effects()[first].color;
+    key("ArrowRight");
+    expect(state.effects()[first].color).not.toBe(color);
+    expect(state.effects()[first].on).toBe(true);
+    key("ArrowDown");
+    expect(board.fxIndex()).toBe(1);
+    await fixture.whenStable();
+    expect(
+      fixture.nativeElement.querySelectorAll(".fx-row")[1].classList
+    ).toContain("focus");
+    for (let i = 0; i < board.effects.length; i++) {
+      key("ArrowDown");
+    }
+    key("Enter");
+    await fixture.whenStable();
+    expect(board.effectsOpen()).toBe(false);
+  });
+
   it("sets the cylinder class", async () => {
     const { fixture, state } = await create();
     const buttons = fixture.nativeElement.querySelectorAll(".cc button");

@@ -40,6 +40,32 @@
   border-color: $rr-cyan;
 }
 
+// (the vehicle chosen: ↑ to the pilots, said on their panel)
+.up-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 10px;
+  color: $rr-cyan;
+  letter-spacing: 0;
+
+  kbd {
+    padding: 1px 6px;
+    border: 1px solid $rr-cyan;
+    border-radius: 4px;
+    font: inherit;
+    font-weight: 900;
+  }
+}
+:host-context(.touch) .up-hint {
+  display: none;
+}
+@media (hover: none) and (pointer: coarse) {
+  .up-hint {
+    display: none;
+  }
+}
+
 .grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -413,6 +439,12 @@
   &.off {
     opacity: 0.7;
   }
+  // (the line under the keys)
+  &.focus {
+    border-color: $rr-cyan;
+    box-shadow: 0 0 0 1px $rr-cyan;
+    opacity: 1;
+  }
   .part-text small {
     letter-spacing: 0;
     text-transform: none;
@@ -476,6 +508,11 @@
   @include rr-button-gold;
   align-self: flex-end;
   font-size: 15px;
+
+  &.focus {
+    outline: 2px solid $rr-cyan;
+    outline-offset: 3px;
+  }
 }
 
 // ---- Tablets and foldables: narrower columns ----

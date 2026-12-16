@@ -35,16 +35,21 @@ import { GarageBoardComponent } from "./garage-board.component";
         </button>
       </header>
       <app-garage-board
+        #garage
         class="board"
         (confirmed)="go()" />
       <footer
         class="hints"
         aria-hidden="true">
-        <span><kbd>↑ ↓</kbd>{{ "garage.hint.rows" | t }}</span>
-        <span><kbd>← →</kbd>{{ "garage.hint.change" | t }}</span>
-        <span><kbd>Q E</kbd>{{ "garage.hint.turn" | t }}</span>
-        <span><kbd>C</kbd>{{ "garage.hint.random" | t }}</span>
-        <span><kbd>↵</kbd>{{ "garage.hint.go" | t }}</span>
+        @for (hint of garage.hints(); track hint.label) {
+          <span
+            ><kbd>{{ hint.key }}</kbd
+            >{{ hint.label }}</span
+          >
+        }
+        @if (!garage.effectsOpen() && garage.row() !== "custom") {
+          <span><kbd>↵</kbd>{{ "garage.hint.go" | t }}</span>
+        }
       </footer>
     </div>
   `,

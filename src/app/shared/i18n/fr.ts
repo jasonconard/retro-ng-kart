@@ -57,6 +57,13 @@ export const FR = {
   "garage.hint.turn": "Tourner",
   "garage.hint.random": "Aléatoire",
   "garage.hint.go": "Valider",
+  "garage.hint.pilot": "Pilote",
+  "garage.hint.vehicle": "Véhicule",
+  "garage.hint.effects": "Effets",
+  "garage.hint.effect": "Effet",
+  "garage.hint.color": "Couleur",
+  "garage.hint.toggle": "Activer",
+  "garage.hint.close": "Fermer",
   "garage.cc": "CC",
 
   "stat.speed": "Vitesse",

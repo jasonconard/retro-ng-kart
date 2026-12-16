@@ -154,12 +154,23 @@ export class HubPauseComponent implements OnDestroy {
 
   /** The keys of the tab shown (a key with no pad button: hidden on a pad) */
   readonly hints = computed(() => {
-    const list =
-      this.tab() === "carnet" && this.carnet.openId()
-        ? CARNET_PAGE_HINTS
-        : PAUSE_HINTS[this.tab()];
+    const list = this.tabHints();
     return this.padActive() ? list.filter((h) => h.pad.length) : list;
   });
+
+  /** The tab's keys: the garage's from its board (its effects' window: theirs alone) */
+  private tabHints(): PauseHint[] {
+    const garage = this.tab() === "garage" ? this.garage() : undefined;
+    if (garage) {
+      return garage.effectsOpen()
+        ? garage.hints()
+        : [...garage.hints(), TABS_HINT, RESUME];
+    }
+    if (this.tab() === "carnet" && this.carnet.openId()) {
+      return CARNET_PAGE_HINTS;
+    }
+    return PAUSE_HINTS[this.tab()];
+  }
 
   /** The online tab's badge: the party's size */
   readonly partySize = computed(() =>
@@ -217,7 +228,10 @@ export class HubPauseComponent implements OnDestroy {
   onKey(event: KeyboardEvent) {
     if (event.key === "Tab") {
       event.preventDefault();
-      this.cycle(event.shiftKey ? -1 : 1);
+      // (the garage's effects open over it: they stay, the tab with them)
+      if (!(this.tab() === "garage" && this.garage()?.effectsOpen())) {
+        this.cycle(event.shiftKey ? -1 : 1);
+      }
       return;
     }
     switch (this.tab()) {

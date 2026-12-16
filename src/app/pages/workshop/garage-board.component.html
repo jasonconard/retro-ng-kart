@@ -23,7 +23,15 @@
 
   <!-- The pilots -->
   <section class="gpanel pilots" [class.focus]="row() === 'pilot'">
-    <h3 class="eyebrow">{{ "garage.pilot" | t }} · {{ driver().name }}</h3>
+    <h3 class="eyebrow">
+      {{ "garage.pilot" | t }} · {{ driver().name }}
+      <!-- (on the vehicle: ↑ comes here, said where it shows) -->
+      @if (row() === "vehicle") {
+        <span class="up-hint" aria-hidden="true"
+          ><kbd>↑</kbd>{{ "garage.hint.pilot" | t }}</span
+        >
+      }
+    </h3>
     <div class="grid">
       @for (d of drivers(); track d.id) {
         <button
@@ -123,11 +131,7 @@
           </button>
         </div>
       }
-      <div
-        class="part"
-        [class.on]="row() === 'custom'"
-        (click)="row.set('custom'); effectsOpen.set(true)"
-      >
+      <div class="part" [class.on]="row() === 'custom'" (click)="openEffects()">
         <app-icon class="part-icon" name="palette" />
         <span class="part-text">
           <small>{{ "garage.custom" | t }}</small>
@@ -137,7 +141,7 @@
           type="button"
           class="arrow"
           [attr.aria-label]="'garage.custom' | t"
-          (click)="$event.stopPropagation(); effectsOpen.set(true)"
+          (click)="$event.stopPropagation(); openEffects()"
         >
           <app-icon name="chevron-right" />
         </button>
@@ -174,7 +178,12 @@
         <h3 class="fx-title">{{ "garage.effectsTitle" | t }}</h3>
         @for (fx of effects; track fx.id) {
           @let choice = state.effects()[fx.id];
-          <div class="fx-row" [class.off]="!choice.on">
+          <div
+            class="fx-row"
+            [class.off]="!choice.on"
+            [class.focus]="fxIndex() === $index"
+            (click)="fxIndex.set($index)"
+          >
             <app-icon
               class="part-icon"
               [name]="fx.icon"
@@ -209,7 +218,12 @@
           </div>
         }
         <p class="fx-note">{{ "garage.effectsNote" | t }}</p>
-        <button type="button" class="fx-done" (click)="effectsOpen.set(false)">
+        <button
+          type="button"
+          class="fx-done"
+          [class.focus]="fxIndex() === effects.length"
+          (click)="effectsOpen.set(false)"
+        >
           {{ "garage.done" | t }}
         </button>
       </div>

@@ -56,6 +56,13 @@ export const EN: Record<TextKey, string> = {
   "garage.hint.turn": "Turn",
   "garage.hint.random": "Random",
   "garage.hint.go": "Confirm",
+  "garage.hint.pilot": "Driver",
+  "garage.hint.vehicle": "Vehicle",
+  "garage.hint.effects": "Effects",
+  "garage.hint.effect": "Effect",
+  "garage.hint.color": "Colour",
+  "garage.hint.toggle": "Turn on / off",
+  "garage.hint.close": "Close",
   "garage.cc": "CC",
 
   "stat.speed": "Speed",

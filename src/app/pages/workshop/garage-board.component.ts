@@ -2,6 +2,7 @@ import { ChallengeService } from "../../engine/hub/challenges/challenge.service"
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   computed,
   inject,
   input,
@@ -32,6 +33,14 @@ import {
   TextKey,
   TranslatePipe,
 } from "../../shared/i18n/i18n.service";
+import { PadGlyph } from "../../shared/pad-key/pad-key.component";
+
+/** A key's help under the board (the pause's or the workshop's footer) */
+export interface GarageHint {
+  key: string;
+  pad: PadGlyph[];
+  label: string;
+}
 
 /** The lines moved through with ↑ ↓ (← → change them) */
 export type GarageRow = "pilot" | "vehicle" | "tyres" | "gadget" | "custom";
@@ -88,6 +97,7 @@ export class GarageBoardComponent {
   readonly state = inject(MenuStateService);
   private readonly i18n = inject(I18nService);
   private readonly showroom = viewChild(KartShowroomComponent);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   /** In the pause: a note that the changes apply on resuming */
   readonly inPause = input(false);
@@ -109,6 +119,61 @@ export class GarageBoardComponent {
   readonly row = signal<GarageRow>("vehicle");
   readonly sub = signal<GarageSub>("vehicle");
   readonly effectsOpen = signal(false);
+  /** In the effects' window: the line under the keys (the last one: « Terminé ») */
+  readonly fxIndex = signal(0);
+
+  /**
+   * The keys that do something now, for the line under the board: the pilots' grid,
+   * the parts (↑ from the vehicle: the pilots), the effects' window
+   */
+  readonly hints = computed<GarageHint[]>(() => {
+    const t = (key: string) => this.i18n.t(`garage.hint.${key}` as TextKey);
+    const cross: PadGlyph[] = ["cross"];
+    if (this.effectsOpen()) {
+      return [
+        { key: "↑ ↓", pad: cross, label: t("effect") },
+        { key: "← →", pad: cross, label: t("color") },
+        { key: "↵", pad: ["A"], label: t("toggle") },
+        { key: "Échap", pad: ["B"], label: t("close") },
+      ];
+    }
+    return [
+      ...this.rowHints(this.row(), t, cross),
+      { key: "Q E", pad: [], label: t("turn") },
+      { key: "C", pad: ["Y"], label: t("random") },
+    ];
+  });
+
+  /** The arrows' help on a line (↑ from the vehicle: the pilots) */
+  private rowHints(
+    row: GarageRow,
+    t: (key: string) => string,
+    cross: PadGlyph[]
+  ): GarageHint[] {
+    switch (row) {
+      case "pilot":
+        return [
+          { key: "← → ↑ ↓", pad: cross, label: t("pilot") },
+          { key: "↓", pad: [], label: t("vehicle") },
+        ];
+      case "vehicle":
+        return [
+          { key: "↑", pad: cross, label: t("pilot") },
+          { key: "← →", pad: cross, label: t("change") },
+          { key: "↓", pad: [], label: t("rows") },
+        ];
+      case "custom":
+        return [
+          { key: "↑", pad: cross, label: t("rows") },
+          { key: "↵", pad: ["A"], label: t("effects") },
+        ];
+      default:
+        return [
+          { key: "↑ ↓", pad: cross, label: t("rows") },
+          { key: "← →", pad: cross, label: t("change") },
+        ];
+    }
+  }
 
   readonly portrait = (driver: Driver) => portraitUrl(driver.id);
   readonly bio = computed(() => {
@@ -219,9 +284,77 @@ export class GarageBoardComponent {
         );
         break;
       case "custom":
-        this.effectsOpen.set(true);
+        this.openEffects();
         break;
     }
+  }
+
+  openEffects() {
+    this.row.set("custom");
+    this.fxIndex.set(0);
+    this.effectsOpen.set(true);
+  }
+
+  /** The pilots' grid's columns (as laid out: 4 on a wide screen) */
+  private gridColumns() {
+    const grid = this.host.nativeElement.querySelector(".grid");
+    const columns = grid
+      ? getComputedStyle(grid).gridTemplateColumns.split(" ").length
+      : 4;
+    return Math.max(1, columns);
+  }
+
+  /** ↑ ↓ in the pilots' grid: a row up or down; past its last row: the vehicle */
+  private pilotRow(direction: 1 | -1) {
+    const drivers = this.drivers();
+    const index = drivers.findIndex((d) => d.id === this.driver().id);
+    const next = index + direction * this.gridColumns();
+    if (next >= drivers.length) {
+      this.row.set("vehicle");
+    } else if (next >= 0) {
+      this.state.selectDriver(drivers[next]);
+    }
+  }
+
+  /** The effects' window's keys: ↑ ↓ a line, ← → its colour, Enter on / off */
+  private effectsKey(event: KeyboardEvent): boolean {
+    const last = EFFECTS.length;
+    const index = this.fxIndex();
+    const fx = EFFECTS[index];
+    switch (event.key) {
+      case "ArrowUp":
+        this.fxIndex.set(Math.max(0, index - 1));
+        return true;
+      case "ArrowDown":
+        this.fxIndex.set(Math.min(last, index + 1));
+        return true;
+      case "ArrowLeft":
+      case "ArrowRight": {
+        if (!fx) {
+          return true;
+        }
+        const colors = this.colors();
+        const at = colors.indexOf(this.state.effects()[fx.id].color);
+        const step = event.key === "ArrowLeft" ? -1 : 1;
+        this.colorEffect(
+          fx.id,
+          colors[(at + step + colors.length) % colors.length]
+        );
+        return true;
+      }
+      case "Enter":
+      case " ":
+        if (fx) {
+          this.toggleEffect(fx.id);
+        } else {
+          this.effectsOpen.set(false);
+        }
+        return true;
+      case "Escape":
+        this.effectsOpen.set(false);
+        return true;
+    }
+    return false;
   }
 
   toggleEffect(id: EffectId) {
@@ -248,19 +381,25 @@ export class GarageBoardComponent {
   /** The keyboard (and a pad, through its keys): true when the key was used */
   onKey(event: KeyboardEvent): boolean {
     if (this.effectsOpen()) {
-      if (event.key === "Escape" || event.key === "Enter") {
-        this.effectsOpen.set(false);
-        return true;
-      }
-      return false;
+      return this.effectsKey(event);
     }
     const index = GARAGE_ROWS.indexOf(this.row());
     switch (event.key) {
       case "ArrowUp":
-        this.row.set(GARAGE_ROWS[Math.max(0, index - 1)]);
+        if (this.row() === "pilot") {
+          this.pilotRow(-1);
+        } else {
+          this.row.set(GARAGE_ROWS[Math.max(0, index - 1)]);
+        }
         return true;
       case "ArrowDown":
-        this.row.set(GARAGE_ROWS[Math.min(GARAGE_ROWS.length - 1, index + 1)]);
+        if (this.row() === "pilot") {
+          this.pilotRow(1);
+        } else {
+          this.row.set(
+            GARAGE_ROWS[Math.min(GARAGE_ROWS.length - 1, index + 1)]
+          );
+        }
         return true;
       case "ArrowLeft":
         this.step(this.row(), -1);
@@ -270,7 +409,7 @@ export class GarageBoardComponent {
         return true;
       case "Enter":
         if (this.row() === "custom") {
-          this.effectsOpen.set(true);
+          this.openEffects();
         } else {
           this.confirmed.emit();
         }
