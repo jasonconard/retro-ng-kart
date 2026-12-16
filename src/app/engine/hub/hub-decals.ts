@@ -236,12 +236,16 @@ function scaledPage(
  * then), at `scale` of their texels a side (the profile's `decalScale`: half on a
  * phone; their rectangles and sizes the same share, the shader reads them so)
  */
+/**
+ * The decals set (their pages loaded in the background): resolves with the pages
+ * loaded (a page that failed left out), for the loading to send them to the GPU
+ */
 export function setHubDecals(
   base: string,
   decals: IslandDecal[] = [],
   decalPages: IslandDecalPage[] = [],
   scale = 1
-) {
+): Promise<Texture[]> {
   // (a share that keeps the rectangles whole: 1, 0.5, 0.25)
   const share =
     scale >= 1
@@ -285,36 +289,47 @@ export function setHubDecals(
     );
   });
   const loader = new TextureLoader();
-  decalPages.slice(0, pageCount).forEach((page, p) => {
+  const loads = decalPages.slice(0, pageCount).map((page, p) => {
     HUB_DECALS.uDecalPageSizes.value[p].set(
       page.width * share,
       page.height * share
     );
-    loader.load(`${base}${page.image}`, (texture) => {
-      // (smaller on a phone: its graphics memory)
-      (texture as Texture).image = scaledPage(texture.image, share);
-      // (the colours as painted, the circuits' and the fields': the hub draws
-      // without colour management, as its props' colours, so an image decoded from
-      // sRGB would come out darker and more saturated than its circuit's map)
-      texture.colorSpace = NoColorSpace;
-      // (pixel art: sharp up close, smooth far away)
-      texture.magFilter = NearestFilter;
-      texture.minFilter = LinearMipmapLinearFilter;
-      texture.anisotropy = 4;
-      texture.flipY = false;
-      texture.needsUpdate = true;
-      for (const decal of kept) {
-        if (decal.bare && decal.page === p) {
-          readMask(
-            decal,
-            texture.image as HTMLImageElement | HTMLCanvasElement,
-            share
-          );
-        }
-      }
-      HUB_DECALS.uDecalPages.value[p] = texture;
-    });
+    return new Promise<Texture | null>((resolve) =>
+      loader.load(
+        `${base}${page.image}`,
+        (texture) => {
+          // (smaller on a phone: its graphics memory)
+          (texture as Texture).image = scaledPage(texture.image, share);
+          // (the colours as painted, the circuits' and the fields': the hub draws
+          // without colour management, as its props' colours, so an image decoded from
+          // sRGB would come out darker and more saturated than its circuit's map)
+          texture.colorSpace = NoColorSpace;
+          // (pixel art: sharp up close, smooth far away)
+          texture.magFilter = NearestFilter;
+          texture.minFilter = LinearMipmapLinearFilter;
+          texture.anisotropy = 4;
+          texture.flipY = false;
+          texture.needsUpdate = true;
+          for (const decal of kept) {
+            if (decal.bare && decal.page === p) {
+              readMask(
+                decal,
+                texture.image as HTMLImageElement | HTMLCanvasElement,
+                share
+              );
+            }
+          }
+          HUB_DECALS.uDecalPages.value[p] = texture;
+          resolve(texture);
+        },
+        undefined,
+        () => resolve(null)
+      )
+    );
   });
+  return Promise.all(loads).then((textures) =>
+    textures.filter((texture): texture is Texture => texture !== null)
+  );
 }
 
 export function disposeHubDecals() {

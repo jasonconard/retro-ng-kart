@@ -746,7 +746,9 @@ export class HubService implements HubDebugHost {
       this.applyProfile();
       this.weather = new HubWeatherState(island.info.biomes.map((b) => b.id));
       // (before the ground's materials: their shader paints the circuits' ground)
-      setHubDecals(
+      // (its pages awaited at the loading's end: decoded and sent to the GPU under
+      // the loading screen, not while playing)
+      const decalPages = setHubDecals(
         ISLAND,
         island.info.decals,
         island.info.decalPages,
@@ -885,6 +887,14 @@ export class HubService implements HubDebugHost {
       if (this.mirror) {
         this.faunaSeeds ??= new FaunaSeedReader();
         this.faunaSeeds.read(this.renderer, spawn.x, -spawn.y);
+      }
+      // (the ground's pages: on the GPU before the first frame, their bindings with
+      // them in the materials compiled)
+      for (const page of await decalPages) {
+        this.renderer.initTexture(page);
+      }
+      if (!this.running) {
+        return;
       }
       this.compileScene((compile) => this.props.compileAll(compile));
       // (compiled in the background, the loading screen waiting)
