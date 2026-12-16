@@ -1494,7 +1494,8 @@ export class HubService implements HubDebugHost {
       island,
       scene,
       profile.propRange,
-      profile.lowRange
+      profile.lowRange,
+      profile.lighterFar
     );
     // The landmarks beyond the props: in the near pass up to its camera's reach (a
     // little short: whole), in the far one from the props' range to the profile's
@@ -1504,7 +1505,8 @@ export class HubService implements HubDebugHost {
         this.landmarks,
         farScene,
         profile.propRange,
-        profile.landmarkRange
+        profile.landmarkRange,
+        profile.lighterFar
       );
     }
     this.props.setLandmarks(

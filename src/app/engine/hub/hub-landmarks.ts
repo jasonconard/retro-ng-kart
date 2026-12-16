@@ -96,7 +96,7 @@ export class HubLandmarks {
   /** Per type: its variants' own meshes' slots (null: drawn in one mesh) */
   private readonly variants: (Map<number, number> | null)[];
   private readonly tints: (PropTints | undefined)[];
-  private readonly materials = new PropMaterials();
+  private readonly materials: PropMaterials;
   private readonly placer = new PropPlacer();
   private readonly from2: number;
   private readonly to2: number;
@@ -118,14 +118,17 @@ export class HubLandmarks {
     /** Drawn beyond this distance of the kart (px: the props' range)... */
     from: number,
     /** ...and within this one (px: the profile's) */
-    to: number
+    to: number,
+    /** The heavy props' poorer models made from their own too (`lighterFar`) */
+    lighter = false
   ) {
+    this.materials = new PropMaterials(lighter);
     this.from2 = from * from;
     this.to2 = to * to;
     const types = island.info.propTypes;
     // (in their poorer model afar: one mesh for all their variants)
     this.variants = variantSlots(
-      types.map((type) => (hasFarModel(type) ? "" : type)),
+      types.map((type) => (hasFarModel(type, lighter) ? "" : type)),
       types.length
     );
     const variantOf: [number, number][] = [];
@@ -145,7 +148,7 @@ export class HubLandmarks {
       const [k, variant] = variantOf[slot] ?? [slot, undefined];
       const type = types[k];
       const mesh = count
-        ? this.materials.mesh(type, count, hasFarModel(type), variant)
+        ? this.materials.mesh(type, count, hasFarModel(type, lighter), variant)
         : null;
       if (mesh) {
         parent.add(mesh);

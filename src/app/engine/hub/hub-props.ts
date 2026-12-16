@@ -34,6 +34,7 @@ import {
   SLOPED_PROPS,
 } from "./island";
 import type { HubLandmarks, Landmark } from "./hub-landmarks";
+import { withoutSmallPieces } from "./hub-far-pieces";
 import { LAMP, LAMP_IDS, litByHub } from "./hub-light";
 import { hubNodes } from "./hub-node-materials";
 import {
@@ -18611,18 +18612,45 @@ function farOrbitPadParts(b: LowPolyBuilder, part: PropPart) {
   });
 }
 
-/** The prop types drawn in a poorer model afar (FAR_MODELS) */
-export function hasFarModel(type: string): boolean {
-  return !!FAR_MODELS[type];
+/**
+ * The heavy props without a hand-made poorer model, made one from their own on the
+ * lighter profiles (the phone's, the tablet's: hub-profile.ts `lighterFar`): their
+ * pieces smaller than this left out (model units, hub-far-pieces.ts), seen so beyond
+ * FAR_MODEL_FROM. Those whose pieces left out save the most: Gorge rouage's machinery,
+ * mine and houses (~15–40 % of their triangles), the port's and the streets' props, the
+ * roofs', the harbour's tunnel and fences (~30–60 %), the vegetable gardens (~40 %).
+ * Not the types with variants drawn in their own mesh (SPLIT_VARIANTS)
+ */
+const AUTO_FAR: Record<string, number> = {
+  gorgeprop: 3,
+  gorgemine: 3,
+  gorgehouse: 3,
+  portprop: 3,
+  streetprop: 2,
+  roofprop: 2,
+  harbourtunnel: 3,
+  harbourfence: 2,
+  potager: 2,
+};
+
+/**
+ * The prop types drawn in a poorer model afar (FAR_MODELS; `lighter`: AUTO_FAR's
+ * too, the lighter profiles)
+ */
+export function hasFarModel(type: string, lighter = false): boolean {
+  return !!FAR_MODELS[type] || (lighter && !!AUTO_FAR[type]);
 }
 
 /**
  * The distance (px) beyond which a prop type is seen in its poorer model: the big
  * landmarks' own (LANDMARK_FAR_FROM), FAR_MODEL_FROM for the others; 0 if it has none
  */
-export function farModelFrom(type: string): number {
+export function farModelFrom(type: string, lighter = false): number {
   const poor = FAR_MODELS[type];
-  return poor ? (poor.from ?? FAR_MODEL_FROM) : 0;
+  if (poor) {
+    return poor.from ?? FAR_MODEL_FROM;
+  }
+  return lighter && AUTO_FAR[type] ? FAR_MODEL_FROM : 0;
 }
 
 /**
@@ -18635,12 +18663,25 @@ export function farModelFrom(type: string): number {
 export function propModel(
   type: string,
   far = false,
-  variant?: number
+  variant?: number,
+  lighter = false
 ): BufferGeometry | null {
   const poor = far ? FAR_MODELS[type] : undefined;
-  if (far && !poor) {
+  // (made from its own: its small pieces left out at the end)
+  const pieces = far && !poor && lighter ? AUTO_FAR[type] : undefined;
+  if (far && !poor && !pieces) {
     return null;
   }
+  const model = buildPropModel(type, poor, variant);
+  return model && pieces ? withoutSmallPieces(model, pieces) : model;
+}
+
+/** A prop type's model, its own or its hand-made poorer one (`poor`): propModel */
+function buildPropModel(
+  type: string,
+  poor: (typeof FAR_MODELS)[string] | undefined,
+  variant?: number
+): BufferGeometry | null {
   const build = poor ? poor.model : MODELS[type];
   const fauna = poor ? undefined : FAUNA[type];
   if (!build && !fauna) {
@@ -19653,6 +19694,9 @@ const GRAINED = new Set(["gorgeworks", "gorgeprop", "gorgehouse", "gorgemine"]);
  * share one), disposed together
  */
 export class PropMaterials {
+  /** The lighter profiles' poorer models afar too (AUTO_FAR) */
+  constructor(private readonly lighter = false) {}
+
   readonly base = litByHub(
     new MeshBasicMaterial({ vertexColors: true, side: DoubleSide })
   );
@@ -19682,7 +19726,7 @@ export class PropMaterials {
     far = false,
     variant?: number
   ): InstancedMesh | null {
-    const geometry = propModel(type, far, variant);
+    const geometry = propModel(type, far, variant, this.lighter);
     if (!geometry) {
       return null;
     }
@@ -20059,7 +20103,7 @@ export class HubProps {
    * no snow on the tube's floor)
    */
   private readonly fauna: boolean[];
-  private readonly materials = new PropMaterials();
+  private readonly materials: PropMaterials;
   private readonly placer = new PropPlacer();
   private placedAt: [number, number] | null = null;
   /** The landmarks drawn here beyond the range up to `landmarkReach`, `far` beyond */
@@ -20073,13 +20117,16 @@ export class HubProps {
     /** Drawn within this distance (px): the profile */
     private readonly range = DEFAULT_RANGE,
     /** The low props drawn within this share of it (the profile's `lowRange`) */
-    low = 1
+    low = 1,
+    /** The heavy props' poorer models made from their own too (`lighterFar`) */
+    lighter = false
   ) {
+    this.materials = new PropMaterials(lighter);
     const types = island.info.propTypes;
     this.meshes = [false, true].flatMap((far) =>
       types.map((type) => {
         const mesh =
-          far && !hasFarModel(type)
+          far && !hasFarModel(type, lighter)
             ? null
             : this.materials.mesh(type, FIRST_CAPACITY, far);
         if (mesh) {
@@ -20127,7 +20174,7 @@ export class HubProps {
       }
     });
     this.farFrom = types.map((type, k) =>
-      this.meshes[types.length + k] ? farModelFrom(type) : 0
+      this.meshes[types.length + k] ? farModelFrom(type, lighter) : 0
     );
     this.tints = island.info.propTypes.map((type) => propTints(type));
     this.fauna = island.info.propTypes.map(

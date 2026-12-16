@@ -53,6 +53,11 @@ export interface HubProfile {
    * many frames (0: no mirror, its picto shown instead)
    */
   mirrorEvery: number;
+  /**
+   * The heavy props without a hand-made poorer model seen afar in one made from their
+   * own, their small pieces left out (hub-props.ts AUTO_FAR): fewer triangles drawn
+   */
+  lighterFar: boolean;
   /** The wake behind the kart in the shallows (hub-wake.ts): its points (0: none) */
   wakePoints: number;
   /**
@@ -114,6 +119,7 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     maxFps: 60,
     featureRange: 600,
     mirrorEvery: 3,
+    lighterFar: true,
     wakePoints: 24,
     tramplePoints: 0,
     decalScale: 0.5,
@@ -144,6 +150,7 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     maxFps: 60,
     featureRange: 750,
     mirrorEvery: 3,
+    lighterFar: true,
     wakePoints: 40,
     tramplePoints: 4,
     decalScale: 1,
@@ -174,6 +181,7 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     maxFps: 0,
     featureRange: 900,
     mirrorEvery: 1,
+    lighterFar: false,
     wakePoints: 56,
     tramplePoints: 7,
     decalScale: 1,
@@ -204,6 +212,7 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     maxFps: 0,
     featureRange: 900,
     mirrorEvery: 1,
+    lighterFar: false,
     wakePoints: 64,
     tramplePoints: 7,
     decalScale: 1,
