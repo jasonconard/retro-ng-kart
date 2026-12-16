@@ -543,6 +543,8 @@ export class GorgeMist {
   private building = false;
   private built = false;
   private disposed = false;
+  /** Its warm-up's sheet (hidden: compiled at the island's load) */
+  private readonly warmSheet: Mesh;
 
   constructor(
     private readonly island: MistIsland,
@@ -558,6 +560,14 @@ export class GorgeMist {
       hubNodes()?.mist(uniforms, mistSheetAlpha(layers)) ??
       untranslated(uniforms);
     this.group.visible = false;
+    // (a sheet never drawn, built as theirs: the mist's pipelines compiled with the
+    // island's at its load, its sheets built later, near the gorge)
+    const warm = new BufferGeometry();
+    warm.setAttribute("position", new Float32BufferAttribute(9, 3));
+    warm.setAttribute("mistInfo", new Float32BufferAttribute(12, 4));
+    warm.setIndex(new Uint32BufferAttribute([0, 1, 2], 1));
+    this.warmSheet = this.pieceMesh(warm);
+    this.group.add(this.warmSheet);
   }
 
   /** Is the camera near the gorge's box (map px) */
@@ -677,6 +687,7 @@ export class GorgeMist {
   dispose() {
     this.disposed = true;
     this.group.removeFromParent();
+    this.warmSheet.geometry.dispose();
     for (const piece of this.pieces) {
       piece.fine.geometry.dispose();
       piece.coarse.geometry.dispose();
