@@ -418,6 +418,11 @@ const NOTICE_TIME = 8000;
 const RACE_GROUND_MARGIN = 700;
 /** A race's volcano: its smoke and fire puffs at most at once (a phone's budget) */
 const VOLCANO_PUFFS = 70;
+/**
+ * A race launched waits this long at most for its opponents' 3D karts (ms: loaded
+ * from the network the first time; their sprites shown meanwhile if late)
+ */
+const KARTS_LOAD_WAIT = 4000;
 /** No key held (the karts waiting on the grid, carried, fallen) */
 const NO_ACTIONS: Actions = {};
 
@@ -3423,12 +3428,12 @@ export class HubService implements HubDebugHost {
    * group's programs go with it when it is let go: compiled again each time it comes
    * near.
    */
-  private warm(objects: Object3D[]) {
+  private warm(objects: Object3D[]): Promise<void> {
     const renderer = this.renderer;
     const scene = this.scene;
     const camera = this.camera;
-    if (!renderer || !scene || !camera) {
-      return;
+    if (!renderer || !scene || !camera || objects.length === 0) {
+      return Promise.resolve();
     }
     const masks = new Map<Object3D, number>();
     for (const object of objects) {
@@ -3444,7 +3449,7 @@ export class HubService implements HubDebugHost {
     };
     // (only theirs: the scene's other materials are ready; all of theirs, seen or not)
     const mirror = this.mirror;
-    Promise.all(
+    return Promise.all(
       objects.flatMap((object) => [
         this.compileNodes(renderer, object, camera, scene, {
           everywhere: true,
@@ -3459,6 +3464,11 @@ export class HubService implements HubDebugHost {
           : []),
       ])
     ).then(show, show);
+  }
+
+  /** The new objects of a race launched: their programs compiled, drawn once ready */
+  private raceAdded(scene: Scene, before: Set<Object3D>): Object3D[] {
+    return scene.children.filter((child) => !before.has(child));
   }
 
   /**
@@ -3750,15 +3760,43 @@ export class HubService implements HubDebugHost {
         }
         return false;
       }
+      // The opponents' 3D karts and pilots loaded before they are shown (their
+      // sprites else, then the models popping in), then compiled for the screen and
+      // the mirror, hidden meanwhile: no frame compiling them at the start
+      const karts = opponents.map((racer) => {
+        const kart = new HubKart3d();
+        return {
+          racer,
+          kart,
+          shown: kart
+            .show(racer, looks3d.get(racer) ?? aiLook(racer.driver.id))
+            .catch(() => false),
+        };
+      });
+      await Promise.race([
+        Promise.all(karts.map(({ shown }) => shown)),
+        new Promise((resolve) => setTimeout(resolve, KARTS_LOAD_WAIT)),
+      ]);
+      for (const { racer, kart } of karts) {
+        this.raceKarts.set(racer, kart);
+      }
+      if (!this.running || this.player !== player || this.race) {
+        for (const design of designs) {
+          design.material.map?.dispose();
+          design.material.dispose();
+        }
+        return false;
+      }
       const back = this.position();
       for (const design of designs) {
         scene.add(design.obj);
       }
-      for (const racer of opponents) {
-        const kart = new HubKart3d();
-        this.raceKarts.set(racer, kart);
-        void kart.show(racer, looks3d.get(racer) ?? aiLook(racer.driver.id));
+      await this.warm(designs.map((design) => design.obj));
+      if (!this.running || this.player !== player || this.race) {
+        return false;
       }
+      // (the race's own objects, the items' boxes, the dome...: compiled as they come)
+      const before = new Set(scene.children);
       // The player's kart on its place (alone: the grid's last), its race not begun
       player.x = player.prevX = place.x;
       player.y = player.prevY = place.y;
@@ -3871,8 +3909,8 @@ export class HubService implements HubDebugHost {
         (x, y) => island.heightAt(x, y),
         now
       );
-      this.warm([this.dome.mesh]);
       this.magnets = new Magnets(scene);
+      void this.warm(this.raceAdded(scene, before));
       this.raceInput = null;
       this.raceResult.set(null);
       this.raceHud.set(this.race.hud(now));
