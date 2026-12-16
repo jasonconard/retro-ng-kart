@@ -34,7 +34,7 @@
           [attr.aria-pressed]="d.id === driver().id"
           (click)="selectDriver(d)"
         >
-          <img [src]="portrait(d)" alt="" loading="lazy" />
+          <img [src]="portrait(d)" alt="" loading="lazy" draggable="false" />
         </button>
       }
     </div>

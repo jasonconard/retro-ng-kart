@@ -60,6 +60,10 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
+    // (a finger sliding on a face scrolls the list, it does not drag the picture)
+    pointer-events: none;
+    -webkit-user-drag: none;
+    user-select: none;
   }
   &.on {
     border: 3px solid $rr-gold;

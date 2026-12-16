@@ -127,3 +127,9 @@ body {
     }
   }
 }
+
+// (no picture is dragged in the game: a finger or a mouse sliding on one scrolls its
+// list — Chrome's device mode took the slide for a drag)
+img {
+  -webkit-user-drag: none;
+}
