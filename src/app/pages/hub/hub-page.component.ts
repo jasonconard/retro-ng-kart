@@ -613,8 +613,13 @@ export class HubPageComponent implements OnDestroy {
     } else if (button === PAD.LS && driving && !this.pauseOpen()) {
       // (the left stick pressed: the next view, as V)
       this.cycleView();
-    } else if (button === PAD.RS && !this.pauseOpen()) {
-      // (an online party: the emotes' wheel, the cross then picks, A sends)
+    } else if (
+      button === PAD.RS &&
+      !this.pauseOpen() &&
+      !this.controls.isDown(ControlsKey.obj)
+    ) {
+      // (an online party: the emotes' wheel, the cross then picks, A sends; not
+      // while the object's button is held, the right stick aiming it)
       this.emotesView()?.toggle();
     } else if (button === PAD.A && this.calling() && !this.pauseOpen()) {
       this.callView()?.yes();
@@ -1088,6 +1093,17 @@ export class HubPageComponent implements OnDestroy {
   touch(event: Event, key: ControlsKey, pressed: boolean) {
     event.preventDefault();
     this.controls.touchButton(key, pressed);
+  }
+
+  /**
+   * The object button's finger: put (the object pressed), slid (its aim: up ahead,
+   * down behind, aside; its length the reach), lifted (used)
+   */
+  itemTouch(event: TouchEvent, phase: "start" | "move" | "end") {
+    this.controls.aimSlid(event, phase);
+    if (phase !== "move") {
+      this.touch(event, this.keys.obj, phase === "start");
+    }
   }
 
   /** SAUT's finger moved: slid onto FREIN, a drift braking */

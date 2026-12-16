@@ -19,6 +19,28 @@ export type PowerId =
 /** What the AI does with it: go faster, hit someone ahead, drop it behind, defend */
 export type PowerKind = "boost" | "attack" | "trap" | "defense" | "area";
 
+/**
+ * How the player aims it while holding its key: no aim (used at once), a straight
+ * line on the ground (a shot), an arc and where it lands (a lob, its reach set by
+ * the stick, the slide or the time held), a target locked on a kart
+ */
+export type PowerAimKind = "none" | "line" | "lob" | "lock";
+
+/**
+ * Where an object is aimed, relative to its kart: (x, y) a unit vector (x to its
+ * right, y ahead), `reach` the share of its longest throw (0..1, a lob's)
+ */
+export interface PowerAim {
+  x: number;
+  y: number;
+  reach: number;
+}
+
+/** Straight ahead, as far as it goes (a tap, the AIs) */
+export const AIM_FORWARD: PowerAim = Object.freeze({ x: 0, y: 1, reach: 1 });
+/** Straight behind (a trap dropped at the karts following) */
+export const AIM_BACK: PowerAim = Object.freeze({ x: 0, y: -1, reach: 1 });
+
 export interface PowerInfo {
   id: PowerId;
   name: string;
@@ -29,6 +51,10 @@ export interface PowerInfo {
   /** Uses (the shuriken: 3) */
   uses: number;
   description: string;
+  /** How it is aimed (none: used as soon as its key is pressed) */
+  aim: PowerAimKind;
+  /** It can be aimed behind the kart (else an aim behind turns to its side) */
+  back: boolean;
 }
 
 const ICONS = "assets/img/powers/";
@@ -42,6 +68,8 @@ export const POWERS: Record<PowerId, PowerInfo> = {
     kind: "area",
     uses: 1,
     description: "Repousse tous les karts proches",
+    aim: "none",
+    back: false,
   },
   lightning: {
     id: "lightning",
@@ -51,6 +79,8 @@ export const POWERS: Record<PowerId, PowerInfo> = {
     kind: "attack",
     uses: 1,
     description: "Un éclair frappe le kart proche devant",
+    aim: "lock",
+    back: false,
   },
   carrot: {
     id: "carrot",
@@ -60,6 +90,8 @@ export const POWERS: Record<PowerId, PowerInfo> = {
     kind: "boost",
     uses: 1,
     description: "Un coup de vitesse",
+    aim: "none",
+    back: false,
   },
   magicHat: {
     id: "magicHat",
@@ -69,6 +101,8 @@ export const POWERS: Record<PowerId, PowerInfo> = {
     kind: "attack",
     uses: 1,
     description: "Échange ta place avec le kart proche devant",
+    aim: "line",
+    back: false,
   },
   oil: {
     id: "oil",
@@ -78,6 +112,8 @@ export const POWERS: Record<PowerId, PowerInfo> = {
     kind: "trap",
     uses: 1,
     description: "Une flaque derrière toi fait glisser les autres (20 s)",
+    aim: "none",
+    back: true,
   },
   shield: {
     id: "shield",
@@ -87,6 +123,8 @@ export const POWERS: Record<PowerId, PowerInfo> = {
     kind: "defense",
     uses: 1,
     description: "Bloque une attaque ou un contact (10 s)",
+    aim: "none",
+    back: false,
   },
   potion: {
     id: "potion",
@@ -96,6 +134,8 @@ export const POWERS: Record<PowerId, PowerInfo> = {
     kind: "trap",
     uses: 1,
     description: "Posée derrière toi : une fumée qui trouble la vue",
+    aim: "lob",
+    back: true,
   },
   rock: {
     id: "rock",
@@ -105,6 +145,8 @@ export const POWERS: Record<PowerId, PowerInfo> = {
     kind: "attack",
     uses: 1,
     description: "Lancé devant toi, il explose",
+    aim: "lob",
+    back: false,
   },
   shuriken: {
     id: "shuriken",
@@ -114,6 +156,8 @@ export const POWERS: Record<PowerId, PowerInfo> = {
     kind: "attack",
     uses: 3,
     description: "3 lancers droit devant",
+    aim: "line",
+    back: true,
   },
   burger: {
     id: "burger",
@@ -123,6 +167,8 @@ export const POWERS: Record<PowerId, PowerInfo> = {
     kind: "boost",
     uses: 1,
     description: "Une longue poussée de vitesse",
+    aim: "none",
+    back: false,
   },
   shootingStar: {
     id: "shootingStar",
@@ -132,6 +178,8 @@ export const POWERS: Record<PowerId, PowerInfo> = {
     kind: "area",
     uses: 1,
     description: "Une pluie d'étoiles tout autour de toi (2 s)",
+    aim: "line",
+    back: true,
   },
   snatch: {
     id: "snatch",
@@ -141,6 +189,8 @@ export const POWERS: Record<PowerId, PowerInfo> = {
     kind: "attack",
     uses: 1,
     description: "Vole l'objet du kart proche devant",
+    aim: "none",
+    back: false,
   },
 };
 

@@ -8,7 +8,14 @@ import {
 } from "three";
 import { Racer } from "../models/racer";
 import { Driver } from "../models/driver";
-import { POWERS, POWER_IDS, drawPower, powerWeights } from "../models/power";
+import {
+  AIM_BACK,
+  AIM_FORWARD,
+  POWERS,
+  POWER_IDS,
+  drawPower,
+  powerWeights,
+} from "../models/power";
 import { HubClimbs } from "../hub/hub-climb";
 import { gorgeWall, WALL, wallPoint } from "../hub/testing/gorge-wall";
 import { AntiGravity } from "./antigravity";
@@ -267,7 +274,7 @@ describe("objects", () => {
         LEVELS
       );
       give(owner, "potion");
-      powers.use(owner, 1000, "back");
+      powers.use(owner, 1000, AIM_BACK);
       powers.update(1016);
       expect(things(powers).map((thing) => thing.kind)).toEqual(["cloud"]);
       // (the potion's sprite is gone with it: the cloud's is the only one left)
@@ -526,5 +533,151 @@ describe("objects", () => {
     powers.contact(a, b, 1000);
     expect(b.spinUntil).toBeGreaterThan(1000);
     expect(a.shieldUntil).toBeLessThan(1000);
+  });
+
+  describe("the aim", () => {
+    type Moving = {
+      kind: string;
+      x: number;
+      y: number;
+      vx: number;
+      vy: number;
+    };
+    const moving = (powers: Powers) =>
+      (powers as unknown as { things: Moving[] }).things;
+    const holding = (racer: Racer, power: Racer["power"]) => {
+      racer.power = power;
+      racer.powerUses = 1;
+      racer.powerRollUntil = 0;
+      racer.speed = 2;
+    };
+
+    it("a shuriken goes the way aimed (the kart's speed ahead kept), ahead by default", () => {
+      const me = kart(0, 0);
+      const powers = new Powers(new Scene(), [me], host, null);
+      holding(me, "shuriken");
+      powers.use(me, 1000);
+      // (heading +y: ahead, as before the aim)
+      expect(moving(powers)[0]).toMatchObject({ x: 0, y: 6, vx: 0, vy: 6.5 });
+      holding(me, "shuriken");
+      powers.use(me, 1000, { x: 1, y: 0, reach: 1 });
+      const shot = moving(powers)[1];
+      // (its right: -x on the map)
+      expect(shot.x).toBeCloseTo(-6);
+      expect(shot.vx).toBeCloseTo(-4.5);
+      expect(shot.vy).toBeCloseTo(2);
+      holding(me, "shuriken");
+      powers.use(me, 1000, AIM_BACK);
+      expect(moving(powers)[2].vy).toBeCloseTo(2 - 4.5);
+    });
+
+    it("the hat never goes behind", () => {
+      const me = kart(0, 0);
+      const powers = new Powers(new Scene(), [me], host, null);
+      holding(me, "magicHat");
+      powers.use(me, 1000, AIM_BACK);
+      expect(moving(powers)[0].vy).toBeGreaterThan(0);
+    });
+
+    it("a rock thrown as far as its reach (1: its longest, as before)", () => {
+      const me = kart(0, 0);
+      const powers = new Powers(new Scene(), [me], host, null);
+      holding(me, "rock");
+      powers.use(me, 1000);
+      holding(me, "rock");
+      powers.use(me, 1000, { x: 0, y: 1, reach: 0 });
+      const [far, near] = moving(powers);
+      expect(far.vy).toBeCloseTo(2 + 2.4);
+      expect(near.vy).toBeLessThan(far.vy);
+      expect(near.vy).toBeGreaterThan(2);
+    });
+
+    it("a potion aimed behind is dropped there, aimed ahead thrown", () => {
+      const me = kart(0, 0);
+      const powers = new Powers(new Scene(), [me], host, null);
+      holding(me, "potion");
+      powers.use(me, 1000, { x: 0.3, y: -0.9, reach: 0.2 });
+      expect(moving(powers)[0]).toMatchObject({ kind: "potion", y: -9 });
+      holding(me, "potion");
+      powers.use(me, 1000, { x: 0, y: 1, reach: 0.5 });
+      expect(moving(powers)[1].kind).toBe("thrown");
+    });
+
+    it("the lightning strikes the nearest kart the way aimed", () => {
+      const me = kart(0, 0);
+      const ahead = kart(0, 60);
+      // (on its right: -x)
+      const aside = kart(-40, 0);
+      const powers = new Powers(new Scene(), [me, ahead, aside], host, null);
+      holding(me, "lightning");
+      powers.use(me, 1000, { x: 1, y: 0, reach: 1 });
+      expect(aside.spinUntil).toBeGreaterThan(1000);
+      expect(ahead.spinUntil).toBeLessThan(1000);
+    });
+
+    it("each kind of aim its sight: a line, an arc and its landing, a target", () => {
+      const me = kart(0, 0);
+      const ahead = kart(0, 60);
+      const powers = new Powers(new Scene(), [me, ahead], host, null);
+      holding(me, "shuriken");
+      const line = powers.sightOf(me, AIM_FORWARD);
+      expect(line?.kind).toBe("line");
+      expect(line?.points.every((p) => Math.abs(p.x) < 1e-9 && p.y > 0)).toBe(
+        true
+      );
+      holding(me, "rock");
+      const far = powers.sightOf(me, AIM_FORWARD);
+      const near = powers.sightOf(me, { x: 0, y: 1, reach: 0 });
+      expect(far?.kind).toBe("lob");
+      expect(far?.spot?.y).toBeGreaterThan(near?.spot?.y ?? Infinity);
+      // (where it lands: as far as the rock goes)
+      expect(far?.spot?.y).toBeCloseTo(6 + (2 + 2.4) * 30);
+      holding(me, "lightning");
+      expect(powers.sightOf(me, AIM_FORWARD)).toMatchObject({
+        kind: "lock",
+        target: ahead,
+        spot: null,
+      });
+      const none = powers.sightOf(me, AIM_BACK);
+      expect(none?.target).toBe(ahead);
+      ahead.x = 500;
+      expect(powers.sightOf(me, AIM_FORWARD)?.spot).not.toBeNull();
+      holding(me, "carrot");
+      expect(powers.sightOf(me, AIM_FORWARD)).toBeNull();
+    });
+
+    it("draws the sight while held, hides it when let go", () => {
+      const me = kart(0, 0);
+      const ahead = kart(0, 60);
+      const scene = new Scene();
+      const powers = new Powers(scene, [me, ahead], host, null);
+      // (nothing made before it shows)
+      powers.sight(me, null);
+      expect(scene.children).toHaveLength(0);
+      holding(me, "rock");
+      powers.sight(me, AIM_FORWARD, 100);
+      const shown = () => scene.children.filter((child) => child.visible);
+      // (12 dots, the landing's ring)
+      expect(shown()).toHaveLength(13);
+      holding(me, "lightning");
+      powers.sight(me, AIM_FORWARD, 116);
+      expect(shown()).toHaveLength(1);
+      expect(shown()[0].position.y).toBeCloseTo(-60);
+      powers.sight(me, null);
+      expect(shown()).toHaveLength(0);
+      powers.dispose();
+      expect(scene.children).toHaveLength(0);
+    });
+
+    it("the AIs aim as before: ahead, a trap behind", () => {
+      const ai = kart(0, 0);
+      ai.ai = {} as Racer["ai"];
+      const follower = kart(0, -30);
+      const powers = new Powers(new Scene(), [ai, follower], host, null);
+      holding(ai, "potion");
+      ai.powerUseAt = 0;
+      powers.updateAi(ai, 1000);
+      expect(moving(powers)[0]).toMatchObject({ kind: "potion", y: -9 });
+    });
   });
 });

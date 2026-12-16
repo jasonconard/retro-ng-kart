@@ -28,6 +28,12 @@ npm start          # http://localhost:4200/
 | `npm run lint:fix` | Corrige le formatage ; à lancer avant chaque commit. |
 | `AI_BENCH=1 npx ng test --watch=false --include "**/ai-bench.spec.ts"` | Banc d'essai des IA (une vingtaine de secondes, sans navigateur) : écrit `tmp/ai-bench.md` et `tmp/ai-bench.json` (voir « Banc d'essai des IA » dans [TECHNIQUE.md](TECHNIQUE.md)). |
 
+Viser les objets (rocher, potion, shuriken, chapeau, étoile filante, foudre ; les autres partent dès l'appui) :
+
+- tactile : maintenir le bouton objet et glisser le doigt (haut : devant, bas : derrière, côtés : de côté ; la longueur du glissement règle la portée des lancers en cloche), relâcher pour lancer ; un appui court lance droit devant ;
+- manette : maintenir X et viser au stick droit (direction, et portée selon l'inclinaison), relâcher X ; stick droit au repos : comme au clavier ;
+- clavier : maintenir F (flèche Bas en plus : derrière), relâcher ; plus on maintient, plus un lancer en cloche porte loin ; la foudre verrouille seule le kart visé.
+
 Pour déboguer l'île :
 
 - `http://localhost:4200/#/hub?hubView=village` ouvre l'île sur un point de vue figé (heure, météo et caméra fixées) ;

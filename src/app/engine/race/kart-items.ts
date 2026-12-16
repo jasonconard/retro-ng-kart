@@ -1,5 +1,7 @@
 import { Actions } from "../ai/ai-driver";
 import { MoveAction, Racer } from "../models/racer";
+import { AIM_BACK, AIM_FORWARD, POWERS, PowerAim } from "../models/power";
+import { keyAim } from "../world/power-aim";
 import { SoundKey } from "../models/sound";
 import { MAX_SPEED_BASE, MAX_SPEED_PER_STAT } from "../services/driver.service";
 import type { Powers } from "../world/powers";
@@ -12,33 +14,71 @@ import type { Powers } from "../world/powers";
  */
 
 /** What a race's rules call of the objects (world/powers.ts Powers) */
-export type RaceItems = Pick<Powers, "update" | "updateAi" | "use" | "contact">;
+export type RaceItems = Pick<
+  Powers,
+  "update" | "updateAi" | "use" | "contact" | "sight"
+>;
 
-/** The player's object key: one use per press */
+/**
+ * The player's object key: an object that takes no aim used as it is pressed; an
+ * aimed one (models/power.ts PowerInfo.aim) aimed while it is held (its sight shown),
+ * used as it is let go. The aim: a touch slid on the object's button or the pad's
+ * right stick (`pointer`), else the keys (Down: behind; the time held: the reach).
+ */
 export class PowerKey {
   private held = false;
+  /** Aiming since (ms; -1: not aiming) */
+  private since = -1;
+  private aim: PowerAim = AIM_FORWARD;
 
-  /** `input`: the player's keys of this step (held back: a potion dropped behind) */
+  /**
+   * `input`: the player's keys of this step; `pointer`: the aim of a slide or a stick
+   * this step (null: none, the keys aim)
+   */
   press(
-    items: Pick<Powers, "use"> | null,
+    items: Pick<Powers, "use" | "sight"> | null,
     racer: Racer,
     input: Actions,
-    now: number
+    now: number,
+    pointer: PowerAim | null = null
   ) {
     const pressed = !!input[MoveAction.object];
+    const back = !!input[MoveAction.go_backward];
+    const kind = racer.power ? POWERS[racer.power].aim : "none";
     if (pressed && !this.held) {
-      items?.use(
-        racer,
-        now,
-        input[MoveAction.go_backward] ? "back" : "forward"
-      );
+      if (kind === "none") {
+        items?.use(racer, now, back ? AIM_BACK : AIM_FORWARD);
+      } else {
+        this.since = now;
+      }
+    }
+    if (this.since >= 0) {
+      if (kind === "none") {
+        // (its object gone meanwhile: stolen, or none left)
+        this.since = -1;
+        items?.sight(racer, null, now);
+      } else if (pressed) {
+        this.aim = pointer ?? keyAim(back, now - this.since);
+        items?.sight(racer, this.aim, now);
+      } else {
+        // (let go: the aim held last)
+        this.since = -1;
+        items?.sight(racer, null, now);
+        items?.use(racer, now, this.aim);
+      }
     }
     this.held = pressed;
+  }
+
+  /** The aim being held (null: not aiming) */
+  get aiming(): PowerAim | null {
+    return this.since >= 0 ? this.aim : null;
   }
 
   /** A new race: the key as never pressed */
   release() {
     this.held = false;
+    this.since = -1;
   }
 }
 

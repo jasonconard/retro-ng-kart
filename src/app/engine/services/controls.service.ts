@@ -6,6 +6,8 @@ import { ControlsKey, ControlsType } from "../enums/controls";
 import { RotateDirection } from "../models/racer";
 import { SettingsService } from "../../shared/services/settings.service";
 import { GamepadService } from "./gamepad.service";
+import { PowerAim } from "../models/power";
+import { slideAim, stickAim } from "../world/power-aim";
 /**
  * Stick: steers past this many pixels sideways (at the default sensitivity, 6: the
  * more sensitive, the smaller)
@@ -29,6 +31,9 @@ export class ControlsService {
    * brake held by it too, until it leaves or lifts
    */
   public readonly brakeSlid = signal(false);
+  /** The object button's finger: where it was put, how far it slid (px) */
+  private aimTouch: { x0: number; y0: number; dx: number; dy: number } | null =
+    null;
   /** FREIN pressed by its own finger */
   private brakeTouched = false;
 
@@ -162,6 +167,42 @@ export class ControlsService {
     return (
       !!this.down[key] || (this.gamepad.isConnected && !!this.gamepad.held[key])
     );
+  }
+
+  /**
+   * The object button's finger (its touch events: start, moves, end): where it was
+   * put, where it is now (null: lifted), the aim it slides
+   */
+  public aimSlid(event: TouchEvent, phase: "start" | "move" | "end") {
+    if (phase === "end") {
+      this.aimTouch = null;
+      return;
+    }
+    const touch = event.targetTouches[0];
+    if (!touch) {
+      return;
+    }
+    if (phase === "start" || !this.aimTouch) {
+      this.aimTouch = { x0: touch.clientX, y0: touch.clientY, dx: 0, dy: 0 };
+      return;
+    }
+    event.preventDefault();
+    this.aimTouch.dx = touch.clientX - this.aimTouch.x0;
+    this.aimTouch.dy = touch.clientY - this.aimTouch.y0;
+  }
+
+  /**
+   * The aim the player gives now, while its object key is held: the object button's
+   * finger slid (a tap: ahead), else the pad's right stick tilted; null: neither, the
+   * keys aim (world/power-aim.ts keyAim)
+   */
+  public aimPointer(): PowerAim | null {
+    if (this.aimTouch) {
+      return slideAim(this.aimTouch.dx, this.aimTouch.dy);
+    }
+    return this.gamepad.isConnected
+      ? stickAim(this.gamepad.stick.x, this.gamepad.stick.y)
+      : null;
   }
 
   /** A touch button pressed or released (and the touch screen is used) */

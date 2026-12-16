@@ -237,6 +237,8 @@ export class GamepadService {
 
   /** The keys the pad holds, driving (see driveKeys) */
   held: Partial<Record<ControlsKey, boolean>> = {};
+  /** The right stick, driving (dead zone taken out, -1..1, y down): the objects' aim */
+  stick = { x: 0, y: 0 };
   /** Plain flags for the game loops (no signal read per tick) */
   isConnected = false;
   isActive = false;
@@ -309,6 +311,7 @@ export class GamepadService {
     const pad = this.currentPad();
     if (!pad) {
       this.held = {};
+      this.stick = { x: 0, y: 0 };
       return;
     }
     const s = readPad(pad, this.settings.value.gamepadSwapAB);
@@ -320,6 +323,7 @@ export class GamepadService {
     }
     const driving = this.driving;
     this.held = driving ? driveKeys(s) : {};
+    this.stick = driving ? { x: s.rx, y: s.ry } : { x: 0, y: 0 };
 
     for (let i = 0; i < s.buttons.length; i++) {
       if (s.buttons[i] && !this.previous[i]) {

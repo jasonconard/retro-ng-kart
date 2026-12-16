@@ -4308,6 +4308,7 @@ export class HubService implements HubDebugHost {
         this.raceInput = this.paused ? NO_ACTIONS : this.controls.getAction();
         return this.raceInput;
       },
+      playerAim: () => (this.paused ? null : this.controls.aimPointer()),
       heightAt: (x, y) => this.terrain?.heightAt(x, y) ?? 0,
       ground: (x, y) => this.terrain?.ground(x, y) ?? 0,
       // (the lava, the bottom of a circuit's gulf: the kart put back on the line at

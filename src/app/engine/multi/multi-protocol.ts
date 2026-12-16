@@ -51,9 +51,11 @@ import { POWER_IDS, PowerId } from "../models/power";
  *    boost flag.
  * 6: the volcano's eruptions in the races together (erupt); a guest back takes
  *    its kart where the host's AI left it (resume).
+ * 7: an object's aim (use, used): its way relative to the kart and its reach, in
+ *    place of ahead / behind.
  */
 
-export const PROTOCOL = 6;
+export const PROTOCOL = 7;
 
 /** What a player looks like: the driver and the garage's parts (ids) */
 export interface KartLook {
@@ -176,8 +178,11 @@ export type UseState = [
   speed: number,
 ];
 
-/** An object used ahead (0) or dropped behind (1: a potion held back) */
-export type UseAim = 0 | 1;
+/**
+ * Where an object is aimed (models/power.ts PowerAim): x, y its way relative to the
+ * kart (x to its right, y ahead), its reach (0..1)
+ */
+export type UseAim = [x: number, y: number, reach: number];
 
 /**
  * What befalls a kart (the host's judgement): spinning (ms), poisoned (ms), pushed
@@ -533,7 +538,10 @@ function readUse(value: unknown): UseState | null {
 }
 
 function readAim(value: unknown): UseAim | null {
-  return value === 0 || value === 1 ? value : null;
+  return isNumbers(value, 3) &&
+    (value as number[]).every((n) => Math.abs(n) <= 1.01)
+    ? (value as UseAim)
+    : null;
 }
 
 function isNumbers(value: unknown, length: number): boolean {

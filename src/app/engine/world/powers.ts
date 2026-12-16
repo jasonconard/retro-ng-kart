@@ -19,7 +19,16 @@ import {
 } from "three";
 import { RacingLine } from "../ai/racing-line";
 import { Racer } from "../models/racer";
-import { POWERS, PowerId, drawPower } from "../models/power";
+import {
+  AIM_BACK,
+  AIM_FORWARD,
+  POWERS,
+  PowerAim,
+  PowerAimKind,
+  PowerId,
+  drawPower,
+} from "../models/power";
+import { aimFor, aimWay, lobShare } from "./power-aim";
 import { Point } from "../models/point";
 import { SurfacePlacer } from "./antigravity-place";
 
@@ -109,6 +118,39 @@ const UP = new Vector3(0, 0, 1);
  */
 const RING_SEGMENTS = 40;
 const RING_INNER = 0.8;
+
+/**
+ * The sights shown while the player holds an aimed object's key: dots along its
+ * way (so many, their size), how long a shot's line is (map px), a lob's mark where
+ * it lands (its radius: the rock's blast, the potion's cloud), each kind's colour
+ */
+const SIGHT_DOTS = 12;
+const SIGHT_DOT = 1.5;
+const SIGHT_LINE: Partial<Record<PowerId, number>> = {
+  shuriken: 80,
+  magicHat: 90,
+  shootingStar: STAR_ZONE.ahead + STAR_ZONE.along / 2,
+};
+const SIGHT_COLOR: Record<Exclude<PowerAimKind, "none">, number> = {
+  line: 0xff_e1_4a,
+  lob: 0xff_8a_2a,
+  lock: 0xff_33_55,
+};
+/** The lock's target over the kart it will hit: its size, its height over it */
+const SIGHT_LOCK = 12;
+const SIGHT_LOCK_LIFT = 5;
+
+/**
+ * What the player's sight shows of an aimed object (Powers.sightOf): dots along its
+ * way (map px, each `z` over the ground), where it lands (a lob's; a lock with nobody
+ * in sight: the road it strikes), the kart it will hit (a lock's)
+ */
+export interface PowerSight {
+  kind: Exclude<PowerAimKind, "none">;
+  points: { x: number; y: number; z: number }[];
+  spot: { x: number; y: number; radius: number } | null;
+  target: Racer | null;
+}
 
 /** What the game gives the objects: the world around them */
 export interface PowerHost {
@@ -276,9 +318,10 @@ export function nearestAhead(
   racers: Racer[],
   range: number,
   cone = 0,
-  reachable?: (other: Racer) => boolean
+  reachable?: (other: Racer) => boolean,
+  way: { x: number; y: number } = forward(racer)
 ): Racer | null {
-  const f = forward(racer);
+  const f = way;
   let best: Racer | null = null;
   let bestDist = range;
   for (const other of racers) {
@@ -321,6 +364,9 @@ export class Powers {
   private readonly levels: number | null;
   private readonly normal = new Vector3();
   private readonly spin = new Quaternion();
+  /** The player's sight (Powers.sight), made the first time it shows */
+  private sightParts: { dots: Sprite[]; ring: Mesh; lock: Sprite } | null =
+    null;
 
   /**
    * `racers`: the karts in play (an arena takes the ones knocked out off this list)
@@ -578,20 +624,25 @@ export class Powers {
     }
     if (use) {
       // (a trap: dropped behind, at the karts following)
-      this.use(racer, now, info.kind === "trap" ? "back" : "forward");
+      this.use(racer, now, info.kind === "trap" ? AIM_BACK : AIM_FORWARD);
       racer.powerUseAt = now + 700;
     }
   }
 
   /**
-   * Uses the kart's object (one use). `aim`: the potion is thrown ahead, or dropped
-   * behind (the player holding back).
+   * Uses the kart's object (one use). `aim`: where it goes, relative to the kart
+   * (models/power.ts PowerAim): the shuriken and the hat go its way (the hat never
+   * behind), the rock and the potion are thrown its way as far as its reach (the
+   * potion aimed behind: dropped there), the lightning strikes the nearest kart that
+   * way, the stars fall that way; the others take no aim.
    */
-  use(racer: Racer, now: number, aim: "forward" | "back" = "forward") {
+  use(racer: Racer, now: number, aim: PowerAim = AIM_FORWARD) {
     if (!this.ready(racer, now)) {
       return;
     }
-    const power = racer.power;
+    const power = racer.power as PowerId;
+    const aimed = aimFor(power, aim);
+    const way = aimWay(racer.angle, aimed);
     racer.powerUses--;
     if (racer.powerUses <= 0) {
       racer.power = null;
@@ -607,21 +658,15 @@ export class Powers {
         break;
       }
       case "lightning": {
-        const target = nearestAhead(
-          racer,
-          this.racers,
-          LIGHTNING_RANGE,
-          LIGHTNING_CONE,
-          this.beside(racer)
-        );
+        const target = this.lockTarget(racer, way);
         if (!target) {
           // Nobody in sight: it strikes the road ahead
           const reach = LIGHTNING_RANGE * 0.5;
           this.flash(
             now,
             IMG + "lightning-bolt.png",
-            racer.x + f.x * reach,
-            racer.y + f.y * reach,
+            racer.x + way.x * reach,
+            racer.y + way.y * reach,
             8,
             24,
             350,
@@ -652,13 +697,14 @@ export class Powers {
         break;
       }
       case "magicHat": {
-        const speed = Math.max(0, racer.speed) + HAT_SPEED;
+        // (the kart's speed ahead, its own the way aimed: ahead, as before)
+        const ahead = Math.max(0, racer.speed);
         this.things.push({
           kind: "hat",
-          x: racer.x + f.x * 6,
-          y: racer.y + f.y * 6,
-          vx: f.x * speed,
-          vy: f.y * speed,
+          x: racer.x + way.x * 6,
+          y: racer.y + way.y * 6,
+          vx: f.x * ahead + way.x * HAT_SPEED,
+          vy: f.y * ahead + way.y * HAT_SPEED,
           level,
           owner: racer,
           ticks: 0,
@@ -676,8 +722,16 @@ export class Powers {
         break;
       }
       case "potion": {
-        if (aim === "forward") {
-          this.throw(racer, "potion", POTION_SPEED, POTION_FLIGHT, 5);
+        if (aimed.y >= 0) {
+          this.throw(
+            racer,
+            "potion",
+            POTION_SPEED,
+            POTION_FLIGHT,
+            5,
+            way,
+            aimed.reach
+          );
           break;
         }
         this.dropPotion(
@@ -690,18 +744,18 @@ export class Powers {
         break;
       }
       case "rock": {
-        this.throw(racer, "rock", ROCK_SPEED, ROCK_FLIGHT, 6);
+        this.throw(racer, "rock", ROCK_SPEED, ROCK_FLIGHT, 6, way, aimed.reach);
         break;
       }
       case "shuriken": {
-        const speed = Math.max(0, racer.speed) + SHURIKEN_SPEED;
+        const ahead = Math.max(0, racer.speed);
         const sprite = this.sprite(IMG + "shuriken.png", 5, 5);
         this.things.push({
           kind: "shuriken",
-          x: racer.x + f.x * 6,
-          y: racer.y + f.y * 6,
-          vx: f.x * speed,
-          vy: f.y * speed,
+          x: racer.x + way.x * 6,
+          y: racer.y + way.y * 6,
+          vx: f.x * ahead + way.x * SHURIKEN_SPEED,
+          vy: f.y * ahead + way.y * SHURIKEN_SPEED,
           level,
           owner: racer,
           ticks: 0,
@@ -710,7 +764,7 @@ export class Powers {
         break;
       }
       case "shootingStar": {
-        this.starZone(racer, now);
+        this.starZone(racer, now, way);
         break;
       }
       case "snatch": {
@@ -902,6 +956,180 @@ export class Powers {
     return (other) => this.onLevel(other, level);
   }
 
+  /** Where a throw `way` starts, its speed (the kart's ahead, its own that way) */
+  private throwStart(
+    racer: Racer,
+    way: { x: number; y: number },
+    speed: number,
+    reach: number
+  ) {
+    const f = forward(racer);
+    const ahead = Math.max(0, racer.speed);
+    const own = speed * lobShare(reach);
+    return {
+      x: racer.x + way.x * 6,
+      y: racer.y + way.y * 6,
+      vx: f.x * ahead + way.x * own,
+      vy: f.y * ahead + way.y * own,
+    };
+  }
+
+  /** The kart the lightning strikes aimed `way`: the nearest that way, if any */
+  private lockTarget(racer: Racer, way: { x: number; y: number }) {
+    return nearestAhead(
+      racer,
+      this.racers,
+      LIGHTNING_RANGE,
+      LIGHTNING_CONE,
+      this.beside(racer),
+      way
+    );
+  }
+
+  /**
+   * What the sight of the kart's object aimed so shows (null: no object, or one that
+   * takes no aim): a shot's line, a lob's arc and where it lands, a lock's target
+   */
+  sightOf(racer: Racer, aim: PowerAim): PowerSight | null {
+    const power = racer.power;
+    const kind = power ? POWERS[power].aim : "none";
+    if (!power || kind === "none") {
+      return null;
+    }
+    const aimed = aimFor(power, aim);
+    const way = aimWay(racer.angle, aimed);
+    const points: PowerSight["points"] = [];
+    switch (kind) {
+      case "line": {
+        const length = SIGHT_LINE[power] ?? 80;
+        for (let i = 0; i < SIGHT_DOTS; i++) {
+          const d = 8 + ((length - 8) * i) / (SIGHT_DOTS - 1);
+          points.push({ x: racer.x + way.x * d, y: racer.y + way.y * d, z: 1 });
+        }
+        return { kind, points, spot: null, target: null };
+      }
+      case "lob": {
+        const f = forward(racer);
+        if (power === "potion" && aimed.y < 0) {
+          // (dropped behind: where it lies)
+          const spot = {
+            x: racer.x - f.x * DROP_BEHIND,
+            y: racer.y - f.y * DROP_BEHIND,
+            radius: POTION_RADIUS * 1.6,
+          };
+          return { kind, points, spot, target: null };
+        }
+        const rock = power === "rock";
+        const flight = rock ? ROCK_FLIGHT : POTION_FLIGHT;
+        const start = this.throwStart(
+          racer,
+          way,
+          rock ? ROCK_SPEED : POTION_SPEED,
+          aimed.reach
+        );
+        for (let i = 1; i <= SIGHT_DOTS; i++) {
+          const ticks = (flight * i) / SIGHT_DOTS;
+          const t = ticks / flight;
+          points.push({
+            x: start.x + start.vx * ticks,
+            y: start.y + start.vy * ticks,
+            z: 3 + 14 * t * (1 - t),
+          });
+        }
+        const end = points.at(-1) as { x: number; y: number };
+        const spot = {
+          x: end.x,
+          y: end.y,
+          radius: rock ? ROCK_BLAST : CLOUD_RADIUS,
+        };
+        return { kind, points, spot, target: null };
+      }
+      case "lock": {
+        const target = this.lockTarget(racer, way);
+        const reach = LIGHTNING_RANGE * 0.5;
+        const spot = target
+          ? null
+          : {
+              x: racer.x + way.x * reach,
+              y: racer.y + way.y * reach,
+              radius: 6,
+            };
+        return { kind, points, spot, target };
+      }
+    }
+  }
+
+  /**
+   * The player's sight while it holds its object's key (null: none): the dots of the
+   * way, the mark where it lands, the target over a kart
+   */
+  sight(racer: Racer, aim: PowerAim | null, now = 0) {
+    const shown = aim ? this.sightOf(racer, aim) : null;
+    if (!shown && !this.sightParts) {
+      return;
+    }
+    const parts = this.sightParts ?? this.makeSight();
+    const color = shown ? SIGHT_COLOR[shown.kind] : 0xff_ff_ff;
+    const level = this.levelOf(racer);
+    parts.dots.forEach((dot, i) => {
+      const point = shown?.points[i];
+      dot.visible = !!point;
+      if (point) {
+        this.place(dot, point.x, point.y, point.z, level);
+      }
+    });
+    (parts.dots[0].material as SpriteMaterial).color.setHex(color);
+    const spot = shown?.spot;
+    parts.ring.visible = !!spot;
+    if (spot) {
+      (parts.ring.material as MeshBasicMaterial).color.setHex(color);
+      parts.ring.scale.set(spot.radius, spot.radius, 1);
+      this.put(parts.ring, spot.x, spot.y, 0.3, true, 0, level);
+    }
+    const target = shown?.target;
+    parts.lock.visible = !!target;
+    if (target) {
+      const pulse = 1 + 0.12 * Math.sin(now / 90);
+      parts.lock.scale.set(SIGHT_LOCK * pulse, SIGHT_LOCK * pulse, 1);
+      parts.lock.material.rotation = now / 400;
+      this.place(
+        parts.lock,
+        target.x,
+        target.y,
+        SIGHT_LOCK_LIFT,
+        this.levelOf(target)
+      );
+    }
+  }
+
+  /** The sight's parts, made the first time it shows (hidden) */
+  private makeSight() {
+    const material = new SpriteMaterial({
+      color: 0xff_ff_ff,
+      transparent: true,
+      opacity: 0.9,
+      depthTest: false,
+    });
+    this.materials.push(material);
+    const dots = Array.from({ length: SIGHT_DOTS }, () => {
+      const dot = new Sprite(material);
+      dot.scale.set(SIGHT_DOT, SIGHT_DOT, 1);
+      dot.renderOrder = 10;
+      this.scene.add(dot);
+      return dot;
+    });
+    const ring = new Mesh(
+      new RingGeometry(0.82, 1, 32),
+      this.meshMaterial(0xff_ff_ff, 0.85)
+    );
+    this.scene.add(ring);
+    const lock = this.sprite(IMG + "aim-lock.svg", SIGHT_LOCK, SIGHT_LOCK);
+    lock.material.depthTest = false;
+    lock.renderOrder = 11;
+    this.sightParts = { dots, ring, lock };
+    return this.sightParts;
+  }
+
   /** The nearest kart in the snatch's ring holding an object (drawn), if any */
   private snatchTarget(racer: Racer, now: number): Racer | null {
     let best: Racer | null = null;
@@ -922,23 +1150,27 @@ export class Powers {
     return best;
   }
 
-  /** Thrown ahead in an arc (faster than the kart) */
+  /**
+   * Thrown in an arc `way` (the kart's speed ahead, its own that way: as far as
+   * `reach` takes it, 1 its longest)
+   */
   private throw(
     racer: Racer,
     payload: "rock" | "potion",
     speed: number,
     flight: number,
-    size: number
+    size: number,
+    way: { x: number; y: number },
+    reach: number
   ) {
-    const f = forward(racer);
-    const v = Math.max(0, racer.speed) + speed;
+    const { x, y, vx, vy } = this.throwStart(racer, way, speed, reach);
     this.things.push({
       kind: "thrown",
       payload,
-      x: racer.x + f.x * 6,
-      y: racer.y + f.y * 6,
-      vx: f.x * v,
-      vy: f.y * v,
+      x,
+      y,
+      vx,
+      vy,
       level: this.levelOf(racer),
       owner: racer,
       ticks: 0,
@@ -985,16 +1217,19 @@ export class Powers {
     }
   }
 
-  private starZone(racer: Racer, now: number) {
+  private starZone(
+    racer: Racer,
+    now: number,
+    way: { x: number; y: number } = forward(racer)
+  ) {
     const sprites = Array.from({ length: 16 }, () =>
       this.sprite(IMG + "shooting-star.png", 6, 6)
     );
-    const f = forward(racer);
     this.things.push({
       kind: "stars",
-      x: racer.x + f.x * STAR_ZONE.ahead,
-      y: racer.y + f.y * STAR_ZONE.ahead,
-      angle: racer.angle,
+      x: racer.x + way.x * STAR_ZONE.ahead,
+      y: racer.y + way.y * STAR_ZONE.ahead,
+      angle: Math.atan2(way.x, way.y),
       level: this.levelOf(racer),
       owner: racer,
       at: now,
@@ -1575,6 +1810,12 @@ export class Powers {
     this.boxGeometry = null;
     for (const racer of this.shields.keys()) {
       this.removeShield(racer);
+    }
+    if (this.sightParts) {
+      const { dots, ring, lock } = this.sightParts;
+      this.scene.remove(...dots, ring, lock);
+      ring.geometry.dispose();
+      this.sightParts = null;
     }
     if (this.sheen) {
       this.sheen.rim.geometry.dispose();

@@ -1156,7 +1156,13 @@ export class GameService {
         const input = this.controlsService.getAction();
         const actions = spinning ? GameService.SPIN_ACTIONS : input;
         this.applyActions(racer, actions);
-        this.powerKey.press(this.powers, racer, input, now);
+        this.powerKey.press(
+          this.powers,
+          racer,
+          input,
+          now,
+          this.controlsService.aimPointer()
+        );
         this.defineDriverMaterial(actions, now);
         this.defineDriverSound();
       }

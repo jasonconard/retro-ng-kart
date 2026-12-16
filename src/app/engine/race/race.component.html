@@ -174,9 +174,10 @@
           class="touch-btn item"
           type="button"
           aria-label="Objet"
-          (touchstart)="touch($event, keys.obj, true)"
-          (touchend)="touch($event, keys.obj, false)"
-          (touchcancel)="touch($event, keys.obj, false)"
+          (touchstart)="itemTouch($event, 'start')"
+          (touchmove)="itemTouch($event, 'move')"
+          (touchend)="itemTouch($event, 'end')"
+          (touchcancel)="itemTouch($event, 'end')"
         >
           @if (power(); as item) {
             <img [src]="item.icon" alt="" />

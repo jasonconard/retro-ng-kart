@@ -2,6 +2,7 @@ import { Actions } from "../ai/ai-driver";
 import { Driver } from "../models/driver";
 import { MoveAction, Racer } from "../models/racer";
 import { SoundKey } from "../models/sound";
+import { AIM_FORWARD, PowerAim } from "../models/power";
 import {
   PowerKey,
   clearItems,
@@ -37,11 +38,14 @@ describe("the races' objects (kart-items)", () => {
   it("the object key: one use per press, dropped behind when held back", () => {
     const uses: string[] = [];
     const items = {
-      use: (_racer: Racer, _now: number, aim: "forward" | "back" = "forward") =>
-        uses.push(aim),
+      use: (_racer: Racer, _now: number, aim: PowerAim = AIM_FORWARD) =>
+        uses.push(aim.y < 0 ? "back" : "forward"),
+      sight: () => undefined,
     };
     const key = new PowerKey();
     const racer = kart(0, 0);
+    // (an object that takes no aim: used as pressed)
+    racer.power = "oil";
     const pressed: Actions = { [MoveAction.object]: true };
     key.press(items, racer, pressed, 0);
     key.press(items, racer, pressed, 16);
@@ -56,6 +60,51 @@ describe("the races' objects (kart-items)", () => {
     // (a race without objects: nothing to use)
     key.release();
     expect(() => key.press(null, racer, pressed, 80)).not.toThrow();
+  });
+
+  it("the object key: an aimed object aimed while held, used as let go", () => {
+    const uses: PowerAim[] = [];
+    const sights: (PowerAim | null)[] = [];
+    const items = {
+      use: (_racer: Racer, _now: number, aim: PowerAim = AIM_FORWARD) =>
+        uses.push(aim),
+      sight: (_racer: Racer, aim: PowerAim | null) => sights.push(aim),
+    };
+    const key = new PowerKey();
+    const racer = kart(0, 0);
+    racer.power = "rock";
+    const pressed: Actions = { [MoveAction.object]: true };
+    // The keys: the reach grows with the time held
+    key.press(items, racer, pressed, 0);
+    key.press(items, racer, pressed, 450);
+    expect(uses).toEqual([]);
+    expect(key.aiming).toEqual({ x: 0, y: 1, reach: 0.5 });
+    expect(sights.at(-1)).toEqual({ x: 0, y: 1, reach: 0.5 });
+    key.press(items, racer, {}, 466);
+    expect(uses).toEqual([{ x: 0, y: 1, reach: 0.5 }]);
+    expect(sights.at(-1)).toBeNull();
+    expect(key.aiming).toBeNull();
+    // Held long, Down held: behind, the longest throw (capped)
+    racer.power = "potion";
+    const back = { ...pressed, [MoveAction.go_backward]: true };
+    key.press(items, racer, back, 1000);
+    key.press(items, racer, back, 5000);
+    key.press(items, racer, {}, 5016);
+    expect(uses.at(-1)).toEqual({ x: 0, y: -1, reach: 1 });
+    // A slide or a stick: its aim, the last one held when let go
+    racer.power = "shuriken";
+    const right = { x: 1, y: 0, reach: 0.8 };
+    key.press(items, racer, pressed, 6000, right);
+    key.press(items, racer, pressed, 6016, right);
+    key.press(items, racer, {}, 6032, null);
+    expect(uses.at(-1)).toEqual(right);
+    // (its object gone while aiming: nothing used, the sight hidden)
+    key.press(items, racer, pressed, 7000);
+    racer.power = null;
+    key.press(items, racer, pressed, 7016);
+    key.press(items, racer, {}, 7032);
+    expect(uses).toHaveLength(3);
+    expect(sights.at(-1)).toBeNull();
   });
 
   it("a poisoned AI zigzags, a healthy one keeps its line", () => {

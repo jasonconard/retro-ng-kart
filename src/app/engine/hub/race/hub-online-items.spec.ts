@@ -130,7 +130,7 @@ describe("the objects of a race together (host and guest)", () => {
     expect(guest.karts.get("h")?.spinUntil).toBeLessThan(2000);
     expect(guest.out[0][0]).toEqual({
       t: "use",
-      a: 0,
+      a: [0, 1, 1],
       s: [0, 40, 0, 0, 0],
     });
     flush(host, guest, 2050);
@@ -170,7 +170,11 @@ describe("the objects of a race together (host and guest)", () => {
     mine.power = "carrot";
     mine.powerUses = 1;
     guest.out.length = 0;
-    host.powers.receive("g", { t: "use", a: 0, s: [0, 40, 0, 0, 0] }, 1100);
+    host.powers.receive(
+      "g",
+      { t: "use", a: [0, 1, 1], s: [0, 40, 0, 0, 0] },
+      1100
+    );
     expect(host.out[0][0]).toEqual({
       t: "fx",
       id: "g",
@@ -237,8 +241,14 @@ describe("the objects of a race together (host and guest)", () => {
 
   it("decodes the objects' messages, refuses the wrong ones", () => {
     const messages: ItemMessage[] = [
-      { t: "use", a: 1, s: [1, 2, 3, 0.5, 2] },
-      { t: "used", id: "p1", p: "shuriken", a: 0, s: [1, 2, 3, 0.5, 2] },
+      { t: "use", a: [0, -1, 1], s: [1, 2, 3, 0.5, 2] },
+      {
+        t: "used",
+        id: "p1",
+        p: "shuriken",
+        a: [0.71, 0.71, 0.5],
+        s: [1, 2, 3, 0.5, 2],
+      },
       {
         t: "fx",
         id: "a2",
@@ -257,9 +267,11 @@ describe("the objects of a race together (host and guest)", () => {
       expect(decode(encode(message))).toEqual(message);
     }
     expect(
-      decode('{"t":"used","id":"p1","p":"banana","a":0,"s":[1,2,3,4,5]}')
+      decode('{"t":"used","id":"p1","p":"banana","a":[0,1,1],"s":[1,2,3,4,5]}')
     ).toBeNull();
     expect(decode('{"t":"use","a":2,"s":[1,2,3,4,5]}')).toBeNull();
+    expect(decode('{"t":"use","a":[0,5,1],"s":[1,2,3,4,5]}')).toBeNull();
+    expect(decode('{"t":"use","a":[0,1],"s":[1,2,3,4,5]}')).toBeNull();
     expect(decode('{"t":"fx","id":"p1","fx":{"spin":-1}}')).toBeNull();
     expect(decode('{"t":"fx","id":"p1","fx":{"item":["oil",1]}}')).toBeNull();
   });

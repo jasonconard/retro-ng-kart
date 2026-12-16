@@ -1,6 +1,6 @@
 import { Scene } from "three";
 import { Racer } from "../../models/racer";
-import { PowerId } from "../../models/power";
+import { AIM_FORWARD, PowerAim, PowerId } from "../../models/power";
 import {
   ItemMessage,
   KartFx,
@@ -103,6 +103,16 @@ const round = (value: number, decimals: number) => {
   const scale = 10 ** decimals;
   return Math.round(value * scale) / scale;
 };
+
+/** An aim as sent (rounded) */
+export function sentAim(aim: PowerAim): UseAim {
+  return [round(aim.x, 2), round(aim.y, 2), round(aim.reach, 2)];
+}
+
+/** An aim as received */
+export function aimOf(a: UseAim): PowerAim {
+  return { x: a[0], y: a[1], reach: a[2] };
+}
 
 /** A kart's height as sent (not known yet: the ground's level) */
 const heightOf = (racer: Racer) => (Number.isFinite(racer.h) ? racer.h : 0);
@@ -224,12 +234,14 @@ export class OnlinePowers extends Powers {
     return hit;
   }
 
-  override use(racer: Racer, now: number, aim: "forward" | "back" = "forward") {
+  override use(racer: Racer, now: number, aim: PowerAim = AIM_FORWARD) {
     if (!this.ready(racer, now)) {
       return;
     }
     const power = racer.power as PowerId;
-    const a: UseAim = aim === "back" ? 1 : 0;
+    const a = sentAim(aim);
+    // (played here as sent: the same aim on every side)
+    aim = aimOf(a);
     if (this.link.host) {
       const id = this.link.idOf(racer);
       const quiet = racer !== this.link.me;
@@ -347,7 +359,7 @@ export class OnlinePowers extends Powers {
     racer.fallStart = -1;
     if (this.ready(racer, now)) {
       this.origin = from;
-      this.use(racer, now, a === 1 ? "back" : "forward");
+      this.use(racer, now, aimOf(a));
       this.origin = undefined;
     } else {
       // (no object on the host's side: the guest's put right)
@@ -376,7 +388,7 @@ export class OnlinePowers extends Powers {
       racer.powerRollUntil = -1;
       racer.spinUntil = -1;
       racer.fallStart = -1;
-      this.quietly(() => super.use(racer, now, a === 1 ? "back" : "forward"));
+      this.quietly(() => super.use(racer, now, aimOf(a)));
     });
     this.unpose(racer, pose);
   }

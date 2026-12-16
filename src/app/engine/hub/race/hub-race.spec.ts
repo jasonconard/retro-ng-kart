@@ -905,7 +905,7 @@ describe("HubRace", () => {
     );
   });
 
-  it("the player's object: taken at a box, shown on the HUD, used by its key once a press", () => {
+  it("the player's object: taken at a box, shown on the HUD, used by its key once a press (aimed: let go)", () => {
     const course = ringCourse();
     const race = start(course, { ...RULES, opponents: 0 });
     const player = race.player;
@@ -927,13 +927,17 @@ describe("HubRace", () => {
     expect(race.hud(now).powerRolling).toBe(false);
     player.power = "shuriken";
     player.powerUses = 3;
+    // (an aimed object: aimed while held, thrown as let go)
     input = { [MoveAction.object]: true };
     run(race, 5);
-    expect(player.powerUses).toBe(2);
-    expect(race.hud(now).powerUses).toBe(2);
+    expect(player.powerUses).toBe(3);
     input = {};
     run(race, 1);
+    expect(player.powerUses).toBe(2);
+    expect(race.hud(now).powerUses).toBe(2);
     input = { [MoveAction.object]: true };
+    run(race, 1);
+    input = {};
     run(race, 1);
     expect(player.powerUses).toBe(1);
     // (a boost: the carrot)

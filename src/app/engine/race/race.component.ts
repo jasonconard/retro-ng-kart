@@ -245,6 +245,17 @@ export class RaceComponent implements OnInit, OnDestroy {
     this.controlsService.touchButton(key, pressed);
   }
 
+  /**
+   * The object button's finger: put (the object pressed), slid (its aim: up ahead,
+   * down behind, aside; its length the reach), lifted (used)
+   */
+  itemTouch(event: TouchEvent, phase: "start" | "move" | "end") {
+    this.controlsService.aimSlid(event, phase);
+    if (phase !== "move") {
+      this.touch(event, this.keys.obj, phase === "start");
+    }
+  }
+
   /** SAUT's finger moved: slid onto FREIN, a drift braking */
   jumpSlid(event: TouchEvent) {
     this.controlsService.jumpSlid(event);

@@ -27,7 +27,7 @@ import {
 } from "../../race/kart-items";
 import { MissedCheckpoints } from "../../race/missed-checkpoint";
 import { slipstreamGauge, updateSlipstream } from "../../race/slipstream";
-import { PowerId } from "../../models/power";
+import { PowerAim, PowerId } from "../../models/power";
 import { CARRY_RELEASE, CarryPath, carryPose } from "../../world/magnets";
 import {
   HubRaceCourse,
@@ -144,6 +144,8 @@ export interface HubRaceHost {
   push(racer: Racer, dx: number, dy: number): void;
   /** The player's keys now */
   playerActions(): Actions;
+  /** The player's aim now: a touch slid on the object's button, the right stick */
+  playerAim?(): PowerAim | null;
   heightAt(x: number, y: number): number;
   /** The ground's speed factor (<= 0.05: a wall) */
   ground(x: number, y: number): number;
@@ -657,7 +659,13 @@ export class HubRace {
     }
     const input = this.host.playerActions();
     this.host.applyActions(racer, spinning ? SPIN_ACTIONS : input);
-    this.powerKey.press(this.items, racer, input, now);
+    this.powerKey.press(
+      this.items,
+      racer,
+      input,
+      now,
+      this.host.playerAim?.() ?? null
+    );
   }
 
   // ---- The objects, the slipstream ----
