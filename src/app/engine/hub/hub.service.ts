@@ -29,6 +29,7 @@ import {
 } from "./hub-debug-views";
 import { Injectable, computed, inject, signal } from "@angular/core";
 import {
+  Camera,
   Color,
   ColorManagement,
   Fog,
@@ -143,6 +144,7 @@ import {
   createRenderer,
   ThreeWebGPUModule,
 } from "../render/renderer-factory";
+import { CompileOptions, WARM_LAYER, compileEverywhere } from "./hub-compile";
 import { HubCompileWatch } from "./hub-compile-watch";
 import { HUB_PERF_KEY, HubPerf, HubPerfResult } from "./hub-perf";
 import { placeFocus } from "./hub-place-view";
@@ -280,8 +282,6 @@ const LANDMARK_NEAR_REACH = 0.85;
  * keep smooth: the kart's chunk built at once), the profile's while driving
  */
 const LOAD_BUILD_BUDGET = 40;
-/** A layer the camera doesn't draw: new objects wait there for their shaders */
-const WARM_LAYER = 31;
 /** The fog: the island fades into the horizon far away */
 /** The weather's particles with the light weather setting (share of the profile's) */
 const LIGHT_WEATHER = 0.35;
@@ -836,13 +836,16 @@ export class HubService implements HubDebugHost {
         features.blocks(racer, x, y) ||
         (this.race?.blocks(racer, x, y) ?? false);
       this.loadStep(0.72, "Arrivée du kart");
+      // (its 3D model awaited before the materials are compiled: else built after,
+      // its own materials compiled at once in the first frames)
+      let kartModel: Promise<unknown> = Promise.resolve();
       await new Promise<void>((resolve, reject) =>
         this.racerService.loadDesignElement(this.player).subscribe({
           next: (design) => {
             this.wadeLine = wadeSprite(design.material);
             this.scene?.add(design.obj);
             if (this.look) {
-              void this.kart3d.show(this.player, this.look);
+              kartModel = this.kart3d.show(this.player, this.look);
             }
             resolve();
           },
@@ -864,7 +867,21 @@ export class HubService implements HubDebugHost {
       this.props.update(spawn.x, spawn.y, true);
       // Every prop type's shader compiled now, not when it first comes near
       this.loadStep(0.92, "Préparation des matériaux");
-      this.props.compileAll(() => this.compileScene());
+      await kartModel.catch(() => false);
+      if (!this.running) {
+        return;
+      }
+      // (the kart's lights in the scene before compiling: a light added later changes
+      // every material's environment, all built and compiled again as they show)
+      this.kartLights ??= new HubKartLights(this.scene);
+      this.driftFx ??= new DriftFx(this.scene, new Vector3(0, 0, 1));
+      // (the creatures' seeds read on the GPU: its pass drawn once now, not at the
+      // first animal found)
+      if (this.mirror) {
+        this.faunaSeeds ??= new FaunaSeedReader();
+        this.faunaSeeds.read(this.renderer, spawn.x, -spawn.y);
+      }
+      this.compileScene((compile) => this.props.compileAll(compile));
       // (compiled in the background, the loading screen waiting)
       if (this.compiling) {
         await this.compiling;
@@ -2225,6 +2242,8 @@ export class HubService implements HubDebugHost {
       this.adaptForNodes();
     }
     const drawStart = performance.now();
+    // (the screen: a compile for the mirror's image may have left its target set)
+    renderer.setRenderTarget(null);
     renderer.clear();
     renderer.render(this.farScene, farCamera);
     renderer.clearDepth();
@@ -3196,24 +3215,45 @@ export class HubService implements HubDebugHost {
   }
 
   /**
-   * Every material of the scene compiled now (in the background, the
-   * far scene too, the promise kept for the loading screen)
+   * Every material of the scene compiled now (in the background, the far scene too,
+   * the promise kept for the loading screen): every object, seen or not from the
+   * spawn (WebGPU makes a pipeline the first time an object is drawn: at once, a
+   * hitch, unless made here), and again for the discovery's mirror (its image's
+   * format another: pipelines of its own). `reveal` runs a compile with every
+   * prop type's mesh shown (HubProps.compileAll).
    */
-  private compileScene() {
+  private compileScene(reveal: (compile: () => void) => void) {
     const renderer = this.renderer;
     this.adaptForNodes();
-    this.compiling = Promise.all([
-      this.compileNodes(renderer, this.scene, this.camera),
-      this.compileNodes(renderer, this.farScene, this.farCamera),
-    ]);
+    const everywhere = { everywhere: true, reveal };
+    const jobs = [
+      this.compileNodes(renderer, this.scene, this.camera, null, everywhere),
+      this.compileNodes(renderer, this.farScene, this.farCamera, null, {
+        everywhere: true,
+      }),
+    ];
+    const mirror = this.mirror;
+    if (mirror) {
+      const frame = mirror.framePass;
+      jobs.push(
+        this.compileNodes(renderer, this.scene, mirror.camera, null, {
+          ...everywhere,
+          target: mirror.renderTarget,
+        }),
+        this.compileNodes(renderer, frame.scene, frame.camera)
+      );
+    }
+    this.compiling = Promise.all(jobs);
   }
 
   /** What the circuits' traps and belts need from the hub */
   /**
    * New objects in the scene drawn once their shaders are compiled: on a hidden layer
-   * meanwhile (still compiled, not drawn), compiled in the background
-   * (KHR_parallel_shader_compile), back on theirs when ready. A feature group's
-   * programs go with it when it is let go: compiled again each time it comes near.
+   * meanwhile (still compiled, not drawn: the camera sees it while compiling), compiled
+   * in the background (WebGPU's pipelines made apart, KHR_parallel_shader_compile on
+   * WebGL 2), back on theirs when ready; for the discovery's mirror too. A feature
+   * group's programs go with it when it is let go: compiled again each time it comes
+   * near.
    */
   private warm(objects: Object3D[]) {
     const renderer = this.renderer;
@@ -3234,26 +3274,53 @@ export class HubService implements HubDebugHost {
         child.layers.mask = mask;
       }
     };
-    // (only theirs: the scene's other materials are ready)
+    // (only theirs: the scene's other materials are ready; all of theirs, seen or not)
+    const mirror = this.mirror;
     Promise.all(
-      objects.map((object) =>
-        this.compileNodes(renderer, object, camera, scene)
-      )
+      objects.flatMap((object) => [
+        this.compileNodes(renderer, object, camera, scene, {
+          everywhere: true,
+        }),
+        ...(mirror
+          ? [
+              this.compileNodes(renderer, object, mirror.camera, scene, {
+                everywhere: true,
+                target: mirror.renderTarget,
+              }),
+            ]
+          : []),
+      ])
     ).then(show, show);
   }
 
   /**
    * The renderer's compileAsync, one at a time (three's precompilation state is
-   * the renderer's own: two at once break each other). Nothing compiling: started
-   * at once (its objects taken as they are now, compileAll's visibility)
+   * the renderer's own: two at once break each other). Its objects are read at its
+   * start (three takes them at once, then compiles them over the next frames), when
+   * its turn comes: then, `everywhere`, the ones out of the camera's view too
+   * (compileAsync culls as a frame does), those on the warm-up's hidden layer, `target`
+   * the image drawn to (the mirror's: its pipelines are not the screen's), `reveal`
+   * round it (the props' empty types shown).
    */
   private compileNodes(
     renderer: HubRenderer,
     object: Object3D,
-    camera: PerspectiveCamera,
-    scene: Scene | null = null
+    camera: Camera,
+    scene: Scene | null = null,
+    options: CompileOptions = {}
   ): Promise<unknown> {
-    const run = () => renderer.compileAsync(object, camera, scene);
+    const run = () => {
+      let started: Promise<unknown> = Promise.resolve();
+      const start = () => {
+        started = compileEverywhere(renderer, object, camera, scene, options);
+      };
+      if (options.reveal) {
+        options.reveal(start);
+      } else {
+        start();
+      }
+      return started;
+    };
     const queued = this.compileQueue;
     const next = (queued ? queued.then(run) : run()).catch((error: unknown) =>
       console.warn(error)

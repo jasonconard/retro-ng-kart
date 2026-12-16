@@ -1,0 +1,93 @@
+import type { Camera, Object3D, RenderTarget, Scene } from "three";
+import type { HubRenderer } from "./hub-node-materials";
+
+/*
+ * The island's warm-up (HubService.compileNodes): WebGPU makes a render pipeline
+ * (shaders, the material's state, the image's formats) the first time an object is
+ * drawn, at once, a hitch, unless compileAsync made it first, in the background. Three's
+ * compileAsync takes the objects as a frame would (in the camera's view, shown, on its
+ * layers, for the image drawn to now): here, as asked, every one of them, for any image.
+ */
+
+/** A layer the camera doesn't draw: new objects wait there for their shaders */
+export const WARM_LAYER = 31;
+
+/** How a compile is made (HubService.compileNodes) */
+export interface CompileOptions {
+  /**
+   * Its objects out of the camera's view too, and the hidden ones (the grass until
+   * its first fill, the decks and far models shown by distance): their lights never
+   * (a light more changes every material's environment: all built again)
+   */
+  everywhere?: boolean;
+  /** The image drawn to (null: the screen) */
+  target?: RenderTarget | null;
+  /** Run round its start (the props' empty types shown meanwhile) */
+  reveal?: (compile: () => void) => void;
+}
+
+/**
+ * The renderer's compileAsync on `object`, the camera seeing the warm-up's hidden
+ * layer, `everywhere` nothing culled, drawn to `target`: all set back once three has
+ * read the objects (at once, before its first wait); the target again once it is
+ * done (three puts back the one it found at each of its steps)
+ */
+export function compileEverywhere(
+  renderer: HubRenderer,
+  object: Object3D,
+  camera: Camera,
+  scene: Scene | null,
+  options: CompileOptions
+): Promise<unknown> {
+  const culled: Object3D[] = [];
+  const hidden: Object3D[] = [];
+  if (options.everywhere) {
+    object.traverse((child) => {
+      if (child.frustumCulled) {
+        child.frustumCulled = false;
+        culled.push(child);
+      }
+      if (!child.visible && !hasLight(child)) {
+        child.visible = true;
+        hidden.push(child);
+      }
+    });
+  }
+  const mask = camera.layers.mask;
+  camera.layers.enable(WARM_LAYER);
+  const previous = renderer.getRenderTarget();
+  if (options.target) {
+    renderer.setRenderTarget(options.target);
+  }
+  try {
+    const compiled = renderer.compileAsync(object, camera, scene);
+    const target = options.target;
+    return target
+      ? compiled.finally(() => {
+          if (renderer.getRenderTarget() === target) {
+            renderer.setRenderTarget(previous);
+          }
+        })
+      : compiled;
+  } finally {
+    if (options.target) {
+      renderer.setRenderTarget(previous);
+    }
+    camera.layers.mask = mask;
+    for (const child of culled) {
+      child.frustumCulled = true;
+    }
+    for (const child of hidden) {
+      child.visible = false;
+    }
+  }
+}
+
+/** A light in this object or under it */
+function hasLight(object: Object3D): boolean {
+  let found = false;
+  object.traverse((child) => {
+    found ||= (child as { isLight?: boolean }).isLight === true;
+  });
+  return found;
+}

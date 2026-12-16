@@ -269,6 +269,16 @@ export class HubMirror {
     this.quadScene.add(this.quad);
   }
 
+  /** Its image (the island's materials compiled for it too: its own pipelines) */
+  get renderTarget(): RenderTarget {
+    return this.target;
+  }
+
+  /** Its frame's quad and camera (compiled with the island's, at its load) */
+  get framePass(): { scene: Scene; camera: OrthographicCamera } {
+    return { scene: this.quadScene, camera: this.quadCamera };
+  }
+
   /** Is an animal watched */
   get active(): boolean {
     return this.watching;

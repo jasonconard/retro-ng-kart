@@ -1,0 +1,110 @@
+import {
+  AmbientLight,
+  Group,
+  Mesh,
+  PerspectiveCamera,
+  RenderTarget,
+  Scene,
+} from "three";
+import { WARM_LAYER, compileEverywhere } from "./hub-compile";
+import type { HubRenderer } from "./hub-node-materials";
+
+/** A renderer noting what compileAsync saw: its target, the objects' state */
+function fakeRenderer(scene: Scene) {
+  let target: RenderTarget | null = null;
+  const seen: {
+    target: RenderTarget | null;
+    shown: string[];
+    culled: string[];
+  }[] = [];
+  let finish: () => void = () => undefined;
+  const renderer = {
+    getRenderTarget: () => target,
+    setRenderTarget: (next: RenderTarget | null) => {
+      target = next;
+    },
+    compileAsync: (_object: unknown, camera: PerspectiveCamera) => {
+      const shown: string[] = [];
+      const culled: string[] = [];
+      scene.traverse((child) => {
+        if (child.visible) {
+          shown.push(child.name);
+        }
+        if (child.frustumCulled) {
+          culled.push(child.name);
+        }
+      });
+      seen.push({ target, shown, culled });
+      expect(camera.layers.isEnabled(WARM_LAYER)).toBe(true);
+      // (three's steps put back the target it found)
+      const found = target;
+      return new Promise<void>((resolve) => {
+        finish = () => {
+          target = found;
+          resolve();
+        };
+      });
+    },
+  };
+  return {
+    renderer: renderer as unknown as HubRenderer,
+    seen,
+    finish: () => finish(),
+    target: () => target,
+  };
+}
+
+describe("compileEverywhere: the island's warm-up", () => {
+  function island() {
+    const scene = new Scene();
+    const far = new Mesh();
+    far.name = "far";
+    const hidden = new Mesh();
+    hidden.name = "hidden";
+    hidden.visible = false;
+    const lamps = new Group();
+    lamps.name = "lamps";
+    lamps.visible = false;
+    lamps.add(new AmbientLight());
+    scene.add(far, hidden, lamps);
+    return { scene, far, hidden, lamps };
+  }
+
+  it("compiles every object, seen or not, never the hidden lights, all set back", async () => {
+    const { scene, far, hidden, lamps } = island();
+    const camera = new PerspectiveCamera();
+    const { renderer, seen, finish } = fakeRenderer(scene);
+    const done = compileEverywhere(renderer, scene, camera, null, {
+      everywhere: true,
+    });
+    expect(seen[0].shown).toContain("hidden");
+    expect(seen[0].shown).not.toContain("lamps");
+    expect(seen[0].culled).toEqual([]);
+    // (at once, before three's first wait: everything as it was)
+    expect(hidden.visible).toBe(false);
+    expect(lamps.visible).toBe(false);
+    expect(far.frustumCulled).toBe(true);
+    expect(camera.layers.isEnabled(WARM_LAYER)).toBe(false);
+    finish();
+    await done;
+  });
+
+  it("compiles for another image, the screen's put back once three is done", async () => {
+    const { scene } = island();
+    const image = new RenderTarget(4, 4);
+    const { renderer, seen, finish, target } = fakeRenderer(scene);
+    const done = compileEverywhere(
+      renderer,
+      scene,
+      new PerspectiveCamera(),
+      null,
+      { target: image }
+    );
+    expect(seen[0].target).toBe(image);
+    expect(seen[0].shown).not.toContain("hidden");
+    // (three's last step put the image back: the screen again once done)
+    finish();
+    await done;
+    expect(target()).toBeNull();
+  });
+});
