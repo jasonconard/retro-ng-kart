@@ -7,7 +7,7 @@ import {
   RenderTarget,
   Scene,
 } from "three";
-import { WARM_LAYER, compileEverywhere } from "./hub-compile";
+import { WARM_LAYER, compileEverywhere, keepCompiled } from "./hub-compile";
 import type { HubRenderer } from "./hub-node-materials";
 
 /** A renderer noting what compileAsync saw: its target, the objects' state */
@@ -116,5 +116,32 @@ describe("compileEverywhere: the island's warm-up", () => {
     finish();
     await done;
     expect(target()).toBeNull();
+  });
+});
+
+describe("keepCompiled: nothing compiled let go while the island lives", () => {
+  it("counts each pipeline, its shaders and its TSL build once more, once", () => {
+    const vertexProgram = { usedTimes: 1 };
+    const fragmentProgram = { usedTimes: 1 };
+    const pipeline = { usedTimes: 1, vertexProgram, fragmentProgram };
+    const state = { usedTimes: 1 };
+    const renderer = {
+      _pipelines: { getForRender: () => pipeline },
+      _nodes: { getForRender: () => state },
+    };
+    keepCompiled(renderer as unknown as HubRenderer);
+    // (two objects drawn with them: kept once)
+    for (let k = 0; k < 2; k++) {
+      expect(renderer._pipelines.getForRender()).toBe(pipeline);
+      expect(renderer._nodes.getForRender()).toBe(state);
+    }
+    expect(pipeline.usedTimes).toBe(2);
+    expect(vertexProgram.usedTimes).toBe(2);
+    expect(fragmentProgram.usedTimes).toBe(2);
+    expect(state.usedTimes).toBe(2);
+  });
+
+  it("leaves a renderer without those insides as it is", () => {
+    expect(() => keepCompiled({} as unknown as HubRenderer)).not.toThrow();
   });
 });

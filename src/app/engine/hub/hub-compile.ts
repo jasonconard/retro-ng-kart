@@ -103,3 +103,59 @@ function hasLight(object: Object3D): boolean {
   });
   return found;
 }
+
+interface Counted {
+  usedTimes?: number;
+}
+
+interface PipelineLike extends Counted {
+  vertexProgram?: Counted;
+  fragmentProgram?: Counted;
+}
+
+interface KeepInsides {
+  _pipelines?: {
+    getForRender?: (...args: unknown[]) => PipelineLike | undefined;
+  } | null;
+  _nodes?: {
+    getForRender?: (...args: unknown[]) => Counted | undefined;
+  } | null;
+}
+
+/**
+ * What the renderer compiled kept as long as it lives (the island's: disposed when it
+ * is left). Three lets a pipeline, its shaders and its TSL build go with the last
+ * object using them: a prop type's mesh grown (a new one in its place), a circuit's
+ * traps let go then found again were compiled again, at once, in a frame. Each one
+ * counted once more, never back to none. Three's insides: looked for, never assumed.
+ */
+export function keepCompiled(renderer: HubRenderer) {
+  const insides = renderer as unknown as KeepInsides;
+  const kept = new WeakSet<object>();
+  const keep = (one: Counted | undefined) => {
+    if (one && typeof one.usedTimes === "number" && !kept.has(one)) {
+      kept.add(one);
+      one.usedTimes++;
+    }
+  };
+  const pipelines = insides._pipelines;
+  const pipelineFor = pipelines?.getForRender;
+  if (pipelines && pipelineFor) {
+    pipelines.getForRender = (...args: unknown[]) => {
+      const pipeline = pipelineFor.apply(pipelines, args);
+      keep(pipeline);
+      keep(pipeline?.vertexProgram);
+      keep(pipeline?.fragmentProgram);
+      return pipeline;
+    };
+  }
+  const nodes = insides._nodes;
+  const nodesFor = nodes?.getForRender;
+  if (nodes && nodesFor) {
+    nodes.getForRender = (...args: unknown[]) => {
+      const state = nodesFor.apply(nodes, args);
+      keep(state);
+      return state;
+    };
+  }
+}

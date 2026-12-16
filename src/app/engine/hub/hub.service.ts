@@ -144,7 +144,12 @@ import {
   createRenderer,
   ThreeWebGPUModule,
 } from "../render/renderer-factory";
-import { CompileOptions, WARM_LAYER, compileEverywhere } from "./hub-compile";
+import {
+  CompileOptions,
+  WARM_LAYER,
+  compileEverywhere,
+  keepCompiled,
+} from "./hub-compile";
 import { HubCompileWatch, compileReport } from "./hub-compile-watch";
 import { HUB_PERF_KEY, HubPerf, HubPerfResult } from "./hub-perf";
 import { placeFocus } from "./hub-place-view";
@@ -3144,6 +3149,8 @@ export class HubService implements HubDebugHost {
     }
     tsl.installHubNodeMaterials();
     this.compileWatch.attach(renderer);
+    // (nothing compiled let go while the island lives: compiled again at once otherwise)
+    keepCompiled(renderer);
     this.nodeRenderer = renderer;
     this.webgpu = webgpu;
     this.nodeFrames = 0;
