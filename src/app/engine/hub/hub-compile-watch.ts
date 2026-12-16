@@ -30,6 +30,8 @@ export interface CompileEntry {
   parents: string;
   /** Its geometry's attributes (an anonymous mesh told apart) */
   attributes: string;
+  /** Where it is on the map (px: x, y), to find an anonymous one */
+  where: string;
 }
 
 /** A frame over HITCH_MS: where its time went */
@@ -68,6 +70,8 @@ interface ObjectLike {
   type?: string;
   isInstancedMesh?: boolean;
   parent?: ObjectLike | null;
+  /** Its world matrix (column-major: its position at 12, 13, 14) */
+  matrixWorld?: { elements?: ArrayLike<number> };
 }
 
 interface RenderObjectLike {
@@ -225,11 +229,21 @@ export class HubCompileWatch {
       attributes: Object.keys(renderObject.geometry?.attributes ?? {}).join(
         ","
       ),
+      where: mapPosition(object),
     });
     if (this.stats.recent.length > KEPT) {
       this.stats.recent.shift();
     }
   }
+}
+
+/** Where an object is on the map (world y = -map y), "" without its matrix */
+function mapPosition(object: ObjectLike | undefined): string {
+  const elements = object?.matrixWorld?.elements;
+  if (!elements || elements.length < 16) {
+    return "";
+  }
+  return `à ${Math.round(elements[12])}, ${Math.round(-elements[13])}`;
 }
 
 /** An object's named parents, nearest first (3 at most; the scene's left out) */
@@ -261,6 +275,7 @@ export function compileReport(stats: CompileStats, profile: string): string {
         entry.object,
         entry.parents,
         entry.attributes,
+        entry.where,
       ]
         .filter(Boolean)
         .join(" · ")
