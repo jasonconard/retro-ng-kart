@@ -117,7 +117,9 @@ describe("hub anti-gravity: Circuit Tina's walls on the island", () => {
     const scene = new Scene();
     const walls = new HubAntiGravity(scene, [zone()], () => GROUND, null);
     const meshes = scene.children.filter((c): c is Mesh => c instanceof Mesh);
-    expect(meshes.length).toBe(3);
+    // (the surface, its back, its neon lines; the first kart's glow, hidden)
+    expect(meshes.length).toBe(4);
+    expect(meshes.filter((mesh) => mesh.visible)).toHaveLength(3);
     // (the surface: from the ground up to about its half curled, past it the curbs)
     const surface = meshes[0].geometry as BufferGeometry;
     surface.computeBoundingBox();

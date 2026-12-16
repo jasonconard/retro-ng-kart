@@ -174,6 +174,21 @@ export class AntiGravityView {
     this.glowGeometry = new PlaneGeometry(GLOW_WIDTH, GLOW_LENGTH);
     // (its bright end at the kart, trailing behind it: +y the kart's way)
     this.glowGeometry.translate(0, -GLOW_LENGTH * 0.35, 0);
+    // (the first kart's glow made now, hidden: its shaders compiled with the
+    // surface's, not at once the first time a kart rides up the wall)
+    this.glowMesh(0).visible = false;
+  }
+
+  /** The kart number `index`'s glow mesh (made on its first use) */
+  private glowMesh(index: number): Mesh {
+    let mesh = this.glows[index];
+    if (!mesh) {
+      mesh = new Mesh(this.glowGeometry, this.glowMaterial.clone());
+      mesh.renderOrder = 2;
+      this.glows[index] = mesh;
+      this.scene.add(mesh);
+    }
+    return mesh;
   }
 
   /** A fold's sheet's material: its own image (once loaded), or the map's */
@@ -233,12 +248,7 @@ export class AntiGravityView {
       }
       return;
     }
-    if (!mesh) {
-      mesh = new Mesh(this.glowGeometry, this.glowMaterial.clone());
-      mesh.renderOrder = 2;
-      this.glows[index] = mesh;
-      this.scene.add(mesh);
-    }
+    mesh = this.glowMesh(index);
     mesh.visible = true;
     mesh.position.set(x + nx * 0.3, y + ny * 0.3, z + nz * 0.3);
     // Turned to the heading (its +y the kart's way), then laid on the surface
