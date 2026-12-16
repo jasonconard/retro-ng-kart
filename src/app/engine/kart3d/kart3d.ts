@@ -587,6 +587,9 @@ const SPARK_CARRY = 0.8;
 /** The puffs a little bigger than in the garage: seen from the chase camera */
 const PUFF_SIZE = 1.6;
 
+/** Seen from afar: its pilot posed one frame in this many */
+const FAR_POSE_EVERY = 4;
+
 /** Smoke puffs and sparks: one every this many seconds per rear wheel */
 const PUFF_EVERY = 0.11;
 const SPARK_EVERY = 0.03;
@@ -759,9 +762,14 @@ export class Kart3d {
     return { w: this.vehicle.foot.w * s, l: this.vehicle.foot.l * s };
   }
 
-  /** One frame: wheels, steering, pilot, flag, effects */
-  update(dt: number, s: Kart3dState, fx?: DriftFx) {
+  /**
+   * One frame: wheels, steering, pilot, flag, effects. `far`: seen from afar (a few
+   * px on screen): its effects not drawn (flames, neon, shadow, trails, drift's
+   * flames, smoke and sparks), its pilot posed one frame in FAR_POSE_EVERY
+   */
+  update(dt: number, s: Kart3dState, fx?: DriftFx, far = false) {
     this.time += dt;
+    this.frames++;
     const t = this.time;
     const v = this.vehicle;
     const drift = s.drift ?? 0;
@@ -775,14 +783,16 @@ export class Kart3d {
     // drifting: the body rolls out of the turn
     v.body.rotation.z = drift ? -drift * 0.1 : 0;
     const fire = drift ? (s.fire ?? 0) : 0;
-    this.driftFlames.forEach((g, i) => setDriftFlame(g, fire, t, i));
-    if (fx) {
+    this.driftFlames.forEach((g, i) => {
+      setDriftFlame(g, far ? 0 : fire, t, i);
+    });
+    if (fx && !far) {
       this.emitDrift(fx, dt, drift, fire, s.speed);
     }
     v.steer.rotation.set(v.steer.userData["base"] ?? 0, 0, -s.steer * 1.3);
     v.body.rotation.x = -s.boost * 0.05;
     v.body.position.y = v.lift + (s.speed > 0 ? Math.sin(t * 17) * 0.007 : 0);
-    if (this.pilot) {
+    if (this.pilot && (!far || this.frames % FAR_POSE_EVERY === 0)) {
       posePilot(this.pilot, {
         torso: [-s.boost * 0.12, 0, s.steer * 0.18],
         // idle: a look around now and then
@@ -803,14 +813,15 @@ export class Kart3d {
         (0.7 + Math.sin(t * 40 + i * 2) * 0.15 + Math.random() * 0.15) *
         (1 + s.boost * 1.2) *
         (s.speed > 0 || s.boost > 0 ? 1 : 0.7);
-      f.visible = e.flame.on;
+      f.visible = e.flame.on && !far;
       f.scale.set(1, 1, k);
     });
-    this.neon.visible = e.neon.on;
+    this.neon.visible = e.neon.on && !far;
+    this.shadow.visible = !far;
     (this.neon.material as MeshBasicMaterial).opacity =
       0.7 + Math.sin(t * 3) * 0.15;
     for (const m of this.trails) {
-      m.visible = e.trail.on && s.boost > 0.05;
+      m.visible = e.trail.on && s.boost > 0.05 && !far;
       (m.material as MeshBasicMaterial).opacity = 0.9 * s.boost;
     }
   }

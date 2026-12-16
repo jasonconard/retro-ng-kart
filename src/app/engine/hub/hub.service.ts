@@ -334,6 +334,11 @@ const MIN_KART_LIGHT = 0.32;
 const PLAYER_SPRITE_BACK = SPRITE_BACK;
 /** A drifting 3D kart's turn into the bend (deg): the player's lean × its share */
 const DRIFT_TURN = 45 * 0.65;
+/**
+ * A race's other kart farther than this from the camera (map px, ~15 karts' lengths):
+ * a few px on screen, drawn without its effects, its pilot posed less often
+ */
+const KART_FAR = 250;
 /** The vehicles the AIs drive: one per driver, always the same */
 const AI_VEHICLES = ["kart", "drakkar", "carotte"];
 const AI_WHEELS = ["classique", "slick", "tout-terrain"];
@@ -4718,11 +4723,18 @@ export class HubService implements HubDebugHost {
     }
     // (drifting: turned into the turn as the player's is, a lean as the sprite's)
     const turn = spin || (drift ? -drift * DRIFT_TURN : 0);
+    // (far from the camera: a few px, its effects left out, its pilot posed less)
+    const camera = this.camera;
+    const far =
+      !!camera &&
+      Math.hypot(racer.x - camera.position.x, -racer.y - camera.position.y) >
+        KART_FAR;
     kart.update(racer, this.frameDt, degToRad(rotation - 90), 0, turn, -drift, {
       boost,
       drift,
       fire,
       fx: this.driftFx ?? undefined,
+      far,
     });
   }
 

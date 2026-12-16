@@ -109,7 +109,14 @@ export class HubKart3d {
     back: number,
     turn: number,
     lean: number,
-    more: { boost?: boolean; drift?: number; fire?: number; fx?: DriftFx } = {}
+    more: {
+      boost?: boolean;
+      drift?: number;
+      fire?: number;
+      fx?: DriftFx;
+      /** Seen from afar: its effects left out, its pilot posed less often */
+      far?: boolean;
+    } = {}
   ) {
     if (!this.kart) {
       return;
@@ -131,7 +138,8 @@ export class HubKart3d {
         drift: more.drift ?? 0,
         fire: more.fire ?? 0,
       },
-      more.fx
+      more.fx,
+      more.far
     );
   }
 
