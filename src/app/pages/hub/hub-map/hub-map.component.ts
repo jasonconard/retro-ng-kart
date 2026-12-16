@@ -790,7 +790,7 @@ export class HubMapComponent {
       } else {
         this.close();
       }
-    } else if (event.code === "KeyM" && !event.repeat) {
+    } else if (key.toLowerCase() === "m" && !event.repeat) {
       this.close();
     } else if (key === "Enter") {
       if (onButton) {

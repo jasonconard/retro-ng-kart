@@ -339,7 +339,7 @@ export class HubPageComponent implements OnDestroy {
     }
   }
 
-  /** A tap on the minimap: the pause menu, on its Carte tab (not during a race) */
+  /** The minimap tapped, M, Select: the pause menu on its Carte tab (no race on) */
   openMapTab() {
     if (!this.hub.racing()) {
       this.openPause(true, "map");
@@ -399,13 +399,14 @@ export class HubPageComponent implements OnDestroy {
   /**
    * [ / ] or Page down / up: an hour less / more (to see the light); N / Shift+N: the
    * next / previous weather forced everywhere (back to the island's after the last);
-   * M the map, V the next view (a guest too)
+   * M the pause on its Carte tab, V the next view (a guest too)
    */
   clockKey(event: KeyboardEvent) {
     // (an online party's guest: the host's clock and weather, not its own)
     const guest = this.multi.role() === "guest";
-    if (event.code === "KeyM" && !event.repeat) {
-      this.toggleMap();
+    // (M: the letter, whatever the keyboard; AZERTY's M is not QWERTY's place)
+    if (event.key.toLowerCase() === "m" && !event.repeat) {
+      this.openMapTab();
     } else if (event.code === "KeyV" && !event.repeat) {
       this.cycleView();
     } else if (guest) {
@@ -629,8 +630,13 @@ export class HubPageComponent implements OnDestroy {
       } else {
         this.openPause();
       }
-    } else if (button === PAD.SELECT && !this.pauseOpen()) {
-      this.toggleMap();
+    } else if (button === PAD.SELECT) {
+      // (Select: the pause on its Carte tab; again on that tab: back to the game)
+      if (!this.pauseOpen()) {
+        this.openMapTab();
+      } else if (!this.shortPause() && this.pauseView()?.tab() === "map") {
+        this.resume();
+      }
     } else if (button === PAD.LS && driving && !this.pauseOpen()) {
       // (the left stick pressed: the next view, as V)
       this.cycleView();
