@@ -15,6 +15,17 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.32",
+    date: "2026-12-16",
+    notes: [
+      "L'illustration de l'écran titre et le décor de l'atelier du garage s'affichent de nouveau.",
+      "Carte : un bouton au bord de la carte masque la colonne d'infos pour l'agrandir.",
+      "Garage sur téléphone : l'onglet Pilote s'ouvre en premier, un toucher choisit le pilote et la liste défile jusqu'à son talent.",
+      "Sur téléphone, le défi suivi ne touche plus les boutons du coin de l'écran.",
+      "Écran titre : le bouton d'installation de la mise à jour reste dans son cadre sur les petits écrans.",
+    ],
+  },
+  {
     version: "0.1.31",
     date: "2026-12-16",
     notes: [
