@@ -289,15 +289,18 @@
         </div>
 
         <div class="party-actions">
-          <button
-            class="cta"
-            type="button"
-            data-nav
-            data-sfx="confirm"
-            (click)="ride.emit()"
-          >
-            <app-multi-icon name="play" />Rouler sur l'île
-          </button>
+          <!-- (in the pause: « Reprendre » does it) -->
+          @if (!embedded()) {
+            <button
+              class="cta"
+              type="button"
+              data-nav
+              data-sfx="confirm"
+              (click)="ride.emit()"
+            >
+              <app-multi-icon name="play" />Rouler sur l'île
+            </button>
+          }
           <button
             class="cta danger-ghost"
             type="button"
@@ -512,16 +515,18 @@
 
         <div class="party-actions">
           @if (multi.role() === "guest") {
-            <button
-              class="cta"
-              type="button"
-              data-nav
-              data-first
-              data-sfx="confirm"
-              (click)="ride.emit()"
-            >
-              <app-multi-icon name="play" />Rouler sur l'île
-            </button>
+            @if (!embedded()) {
+              <button
+                class="cta"
+                type="button"
+                data-nav
+                data-first
+                data-sfx="confirm"
+                (click)="ride.emit()"
+              >
+                <app-multi-icon name="play" />Rouler sur l'île
+              </button>
+            }
             <button
               class="cta danger-ghost"
               type="button"
