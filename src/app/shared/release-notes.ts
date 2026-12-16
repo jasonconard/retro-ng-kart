@@ -15,6 +15,14 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.41",
+    date: "2026-12-16",
+    notes: [
+      "Nouvelles options d'affichage : anticrénelage, netteté maximale et images par seconde max.",
+      "Sur tablette et téléphone, l'île est plus nette et plus fluide.",
+    ],
+  },
+  {
     version: "0.1.40",
     date: "2026-12-16",
     notes: [
