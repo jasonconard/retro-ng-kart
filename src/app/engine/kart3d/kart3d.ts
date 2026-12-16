@@ -38,6 +38,7 @@ import { GLTF, GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
 import { GABARIT_SCALE, pilotLook } from "./kart3d-looks";
 import { DriftFx, driftFlame, setDriftFlame } from "./drift-fx";
+import { mergeSkinned, mergeStatic } from "./kart3d-merge";
 
 const MODELS = "assets/models/";
 const EMBLEMS = "assets/img/emblems/";
@@ -602,10 +603,14 @@ export class Kart3d {
     private readonly flag: Object3D | null,
     private readonly flames: Group[],
     private readonly neon: Mesh,
+    private readonly shadow: Mesh,
     private readonly trails: Mesh[],
-    private readonly driftFlames: Group[]
+    private readonly driftFlames: Group[],
+    /** Its pieces merged (kart3d-merge.ts): their geometries its own */
+    private readonly merged: Mesh[] = []
   ) {}
 
+  private frames = 0;
   private puffClock = 0;
   private sparkClock = 0;
   private readonly at = new Vector3();
@@ -719,6 +724,17 @@ export class Kart3d {
         v.root.add(g);
         return g;
       });
+    // (its pieces moving together, alike but for their colour: one mesh each, ~60
+    // drawn down to ~8; kart3d-merge.ts)
+    const merged: Mesh[] = [
+      ...mergeStatic(v.root, [
+        v.body,
+        v.steer,
+        ...v.wheels.map((w) => w.wheel),
+        ...(flag ? [flag] : []),
+      ]),
+      ...(rig ? mergeSkinned(rig.root) : []),
+    ];
     const kart = new Kart3d(
       look,
       v,
@@ -726,8 +742,10 @@ export class Kart3d {
       flag,
       flames,
       neon,
+      shadow,
       trails,
-      driftFlames
+      driftFlames,
+      merged
     );
     kart.group.add(group);
     group.scale.setScalar(GABARIT_SCALE[pl.gabarit]);
@@ -880,6 +898,7 @@ export class Kart3d {
       this.neon,
       ...this.trails,
       ...this.driftFlames.flatMap((g) => g.children[0].children),
+      ...this.merged,
     ]) {
       (m as Mesh).geometry?.dispose();
     }
