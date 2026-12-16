@@ -558,12 +558,29 @@
 
 @media (max-width: 760px) and (orientation: portrait) {
   @include phone;
-  // (a short phone: a smaller showroom, so the pilot's sheet shows whole)
+  // (a short phone: a smaller showroom and a tighter sheet, so the pilot's sheet,
+  // its talent with it, shows whole without scrolling)
   .board {
-    grid-template-rows: clamp(170px, 30svh, 236px) auto minmax(0, 1fr);
+    grid-template-rows: clamp(150px, 26svh, 236px) auto minmax(0, 1fr);
   }
   .grid {
-    gap: 6px;
+    gap: 5px;
+  }
+  .gpanel {
+    gap: 8px;
+    padding: 10px;
+  }
+  .card,
+  .talent {
+    gap: 2px;
+    padding: 7px 10px;
+  }
+  .card-name b {
+    font-size: 20px;
+  }
+  .role,
+  .talent p {
+    font-size: 12px;
   }
   .pilots,
   .side {
@@ -613,5 +630,13 @@
   .cc button {
     padding: 4px 7px;
     font-size: 13px;
+  }
+}
+
+// (a narrow phone upright: « Aléatoire » its icon alone, the cc's buttons in the row)
+@media (max-width: 380px) and (orientation: portrait) {
+  .random {
+    gap: 0;
+    font-size: 0;
   }
 }
