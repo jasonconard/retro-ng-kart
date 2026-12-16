@@ -15,6 +15,16 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.31",
+    date: "2026-12-16",
+    notes: [
+      "Le jeu a une nouvelle icône : l'emblème Roam Riders, sur l'écran d'accueil comme dans l'onglet du navigateur.",
+      "Le jeu installé s'appelle maintenant Roam Riders.",
+      "Sur iPhone, retirez le jeu de l'écran d'accueil puis ajoutez-le de nouveau pour voir la nouvelle icône et le nouveau nom.",
+      "Écran titre : pendant une mise à jour, une jauge montre où en est le téléchargement.",
+    ],
+  },
+  {
     version: "0.1.30",
     date: "2026-12-16",
     notes: [
