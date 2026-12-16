@@ -29,6 +29,7 @@ import { CarnetMapTarget } from "../hub-carnet/carnet-page.component";
 import { HubMultiComponent } from "../hub-multi/hub-multi.component";
 import { OptionsPanelComponent } from "./options-panel.component";
 import { ChallengesPanelComponent } from "./challenges-panel.component";
+import { MapSideComponent } from "./map-side.component";
 import { ChallengeService } from "../../../engine/hub/challenges/challenge.service";
 
 export type PauseTabId =
@@ -116,6 +117,7 @@ const CARNET_PAGE_HINTS: PauseHint[] = [
     HubMultiComponent,
     OptionsPanelComponent,
     ChallengesPanelComponent,
+    MapSideComponent,
   ],
   host: { role: "dialog", "aria-modal": "true", "aria-label": "Pause" },
 })
@@ -190,6 +192,15 @@ export class HubPauseComponent implements OnDestroy {
 
   resume() {
     this.resumed.emit();
+  }
+
+  /** « Y aller » from beside the map: the kart taken near that player */
+  goToPlayer(id: string) {
+    const map = this.mapView();
+    const spot = map?.players().find((p) => p.id === id);
+    if (map && spot) {
+      void map.goTo(spot);
+    }
   }
 
   /** The map closed from inside: taken somewhere or not, back to the game */

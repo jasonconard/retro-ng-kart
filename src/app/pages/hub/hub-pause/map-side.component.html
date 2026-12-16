@@ -1,0 +1,150 @@
+<!-- Where the kart is -->
+<section class="card where">
+  <span class="eyebrow">{{ place().area }}</span>
+  <b class="place">{{ place().name }}</b>
+  <span class="facts">
+    <span><app-icon name="clock" />{{ hub.hud().clock }}</span>
+    @if (hub.hud().weather) {
+      <span
+        ><span class="weather-icon" aria-hidden="true">{{
+          hub.hud().weatherIcon
+        }}</span
+        >{{ hub.hud().weather }}</span
+      >
+    }
+    @if (cc()) {
+      <span><app-icon name="gauge" />{{ cc() }}</span>
+    }
+  </span>
+</section>
+
+<!-- The island's progress -->
+<section class="card progress">
+  <div class="row">
+    <span class="eyebrow">Île n°1 · explorée</span>
+    <b class="percent">{{ challenges.islandPercent() }} %</b>
+  </div>
+  <span class="bar"><i [style.width.%]="challenges.islandPercent()"></i></span>
+  <div class="counts">
+    <span class="pct"
+      ><b
+        ><app-icon name="compass" />{{ challenges.islandPercent() }} %</b
+      ></span
+    >
+    <span
+      ><b
+        ><app-icon name="map-pin" />{{ carnet.placesFound() }}/{{
+          carnet.placesTotal
+        }}</b
+      ><small>Lieux</small></span
+    >
+    <span
+      ><b
+        ><app-icon name="paw-print" />{{ carnet.speciesFound() }}/{{
+          carnet.speciesTotal
+        }}</b
+      ><small>Animaux</small></span
+    >
+    <span
+      ><b
+        ><app-icon name="flag" />{{ challenges.done() }}/{{
+          challenges.total
+        }}</b
+      ><small>Défis</small></span
+    >
+    <span
+      ><b><app-icon name="coins" />{{ challenges.coins() }}</b
+      ><small>Pièces</small></span
+    >
+  </div>
+  <!-- (a phone on its side: one line) -->
+  <span class="short"
+    >Île explorée à {{ challenges.islandPercent() }} % ·
+    {{ challenges.coins() }} pièces</span
+  >
+</section>
+
+<!-- The challenge followed (the map's bubble on a wide screen) -->
+@if (tracked(); as t) {
+  <section class="card tracked">
+    <span class="eyebrow gold"
+      >Défi suivi · {{ t.region }}
+      @if (t.distance) {
+        · {{ t.distance }}
+      }
+    </span>
+    <b class="name">{{ t.challenge.name }}</b>
+    <span class="detail">{{ t.detail }}</span>
+    <button
+      type="button"
+      class="cta"
+      data-sfx="confirm"
+      [disabled]="busy()"
+      (click)="travel(t.challenge)"
+    >
+      <app-icon name="navigation" />Voyage rapide
+    </button>
+  </section>
+}
+
+<!-- The online party -->
+@if (multi.active()) {
+  <section class="card online">
+    <div class="row">
+      <span class="eyebrow green"
+        >En ligne · {{ multi.players().length }}/{{ maxPlayers }}</span
+      >
+      <span class="code">Code {{ multi.code() }}</span>
+    </div>
+    <div class="players">
+      @for (p of multi.players(); track p.id) {
+        <span class="player">
+          <img
+            [src]="'assets/players/' + p.look.driver + '/head.png'"
+            alt=""
+            draggable="false"
+          />
+          <span class="who"
+            ><b>{{ p.me ? "Toi" : p.name }}</b
+            ><small>{{ p.host ? "Hôte" : "Invité" }}</small></span
+          >
+          @if (!p.me) {
+            <button
+              type="button"
+              class="go"
+              [attr.aria-label]="'Aller près de ' + p.name"
+              (click)="goToPlayer.emit(p.id)"
+            >
+              <app-icon name="navigation" />Y aller
+            </button>
+          }
+        </span>
+      }
+    </div>
+  </section>
+}
+
+<!-- The challenges nearby -->
+@if (nearby().length) {
+  <section class="card nearby">
+    <span class="eyebrow violet">Défis à proximité</span>
+    @for (n of nearby(); track n.challenge.id) {
+      <button
+        type="button"
+        class="near"
+        [class.on]="challenges.tracked()?.id === n.challenge.id"
+        [attr.aria-pressed]="challenges.tracked()?.id === n.challenge.id"
+        (click)="follow(n.challenge)"
+      >
+        <span class="badge"><app-icon [name]="n.icon" /></span>
+        <span class="texts"
+          ><b>{{ n.challenge.name }}</b></span
+        >
+        <span class="state"
+          ><small>{{ n.distance }}</small
+          ><em [class]="'m' + n.medal">{{ n.word }}</em></span
+        >
+      </button>
+    }
+  </section>
+}

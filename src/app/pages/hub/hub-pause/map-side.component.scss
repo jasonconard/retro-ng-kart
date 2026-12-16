@@ -1,0 +1,429 @@
+@use "../../../../styles/rr" as *;
+
+// Beside the pause's map (design/roam-riders.pen, « Carte (mix) »). Desktop: the place,
+// the island's progress, the party, the challenges nearby (the one followed: its bubble
+// on the map). A tablet, a foldable: the place, the progress, the challenge followed,
+// the party. A phone on its side: the place, one line of progress, the challenge
+// followed. Upright: the counts in chips, the challenge followed.
+
+$tablet: "(max-width: 1280px)";
+$portrait: "(max-width: 760px) and (orientation: portrait)";
+$landscape: "(max-height: 520px) and (orientation: landscape)";
+
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  font-family: $rr-font;
+  color: $rr-text;
+
+  @media #{$tablet} {
+    gap: 12px;
+  }
+}
+
+.card {
+  @include rr-panel;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px;
+
+  @media #{$tablet} {
+    gap: 8px;
+    padding: 14px;
+  }
+}
+
+.eyebrow {
+  @include rr-eyebrow;
+  font-size: 13px;
+
+  &.gold {
+    color: $rr-gold;
+  }
+  &.green {
+    color: $rr-green;
+  }
+  &.violet {
+    color: #a98bff;
+  }
+}
+
+.row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+app-icon {
+  width: 16px;
+  height: 16px;
+}
+
+// ---- Where ----
+
+.place {
+  @include rr-display(34px);
+
+  @media #{$tablet} {
+    font-size: 26px;
+  }
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  color: $rr-text-2;
+  font-size: 15px;
+
+  > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+}
+
+// ---- The progress ----
+
+.percent {
+  @include rr-display(40px);
+  @include rr-gold-text;
+
+  @media #{$tablet} {
+    font-size: 30px;
+  }
+}
+
+.bar {
+  display: block;
+  height: 12px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #24405c;
+
+  i {
+    display: block;
+    height: 100%;
+    border-radius: 6px;
+    background: $rr-gold-grad;
+  }
+}
+
+.counts {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 6px;
+
+  > span {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  b {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 22px;
+    font-weight: 800;
+
+    app-icon {
+      color: $rr-cyan;
+    }
+  }
+  small {
+    color: $rr-text-3;
+    font-size: 12px;
+  }
+  .pct {
+    display: none;
+  }
+
+  @media #{$tablet} {
+    b {
+      font-size: 16px;
+    }
+  }
+}
+
+.short {
+  display: none;
+  color: $rr-text-2;
+  font-size: 13px;
+}
+
+// ---- The challenge followed ----
+
+.tracked {
+  display: none;
+  border-color: $rr-gold;
+
+  .name {
+    @include rr-display(22px);
+  }
+  .detail {
+    color: $rr-text-2;
+    font-size: 14px;
+  }
+  .cta {
+    @include rr-button-gold;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 4px;
+  }
+
+  @media #{$tablet} {
+    display: flex;
+  }
+}
+
+// ---- The party ----
+
+.code {
+  color: $rr-text-2;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.players {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.player {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px 6px 6px;
+  border: 1px solid $rr-line;
+  border-radius: 24px;
+  background: #0b1826;
+
+  img {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: #14304a;
+  }
+  .who {
+    display: flex;
+    flex-direction: column;
+
+    b {
+      font-size: 15px;
+    }
+    small {
+      color: $rr-text-3;
+      font-size: 11px;
+    }
+  }
+  .go {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px;
+    border: 1.5px solid $rr-cyan;
+    border-radius: 3px 8px 3px 8px;
+    background: none;
+    color: $rr-cyan;
+    font-family: $rr-font;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+
+    app-icon {
+      width: 12px;
+      height: 12px;
+    }
+  }
+}
+
+// ---- The challenges nearby ----
+
+.nearby {
+  gap: 8px;
+
+  @media #{$tablet} {
+    display: none;
+  }
+}
+
+.near {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid $rr-line;
+  border-radius: 8px;
+  background: #0b1826;
+  color: $rr-text;
+  font-family: $rr-font;
+  text-align: left;
+  cursor: pointer;
+
+  &.on {
+    border-color: $rr-gold;
+  }
+  .badge {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    background: rgba(138, 91, 255, 0.2);
+    color: #c5b0ff;
+  }
+  .texts {
+    flex: 1;
+    min-width: 0;
+
+    b {
+      display: block;
+      overflow: hidden;
+      font-size: 15px;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+  }
+  .state {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+
+    small {
+      color: $rr-text-2;
+      font-size: 12px;
+    }
+    em {
+      color: $rr-cyan;
+      font-size: 11px;
+      font-style: normal;
+      font-weight: 800;
+      text-transform: uppercase;
+
+      &.m1 {
+        color: #d08a4a;
+      }
+      &.m2 {
+        color: #c9d6e3;
+      }
+      &.m3 {
+        color: $rr-gold;
+      }
+    }
+  }
+}
+
+// ---- A phone on its side: the place, one line, the challenge followed ----
+
+@media #{$landscape} {
+  :host {
+    gap: 8px;
+  }
+  .card {
+    padding: 10px 12px;
+  }
+  .where {
+    padding: 0;
+    border: 0;
+    background: none;
+    gap: 2px;
+  }
+  .place {
+    font-size: 20px;
+  }
+  .facts,
+  .online,
+  .nearby {
+    display: none;
+  }
+  .progress {
+    padding: 0;
+    border: 0;
+    background: none;
+
+    .row,
+    .bar,
+    .counts {
+      display: none;
+    }
+    .short {
+      display: block;
+    }
+  }
+  .tracked {
+    display: flex;
+    gap: 4px;
+
+    .name {
+      font-size: 17px;
+    }
+    .detail {
+      font-size: 12px;
+    }
+  }
+}
+
+// ---- Upright: the counts in chips, the challenge followed ----
+
+@media #{$portrait} {
+  :host {
+    gap: 10px;
+    overflow: visible;
+  }
+  .where,
+  .online,
+  .nearby {
+    display: none;
+  }
+  .progress {
+    padding: 0;
+    border: 0;
+    background: none;
+
+    .row,
+    .bar {
+      display: none;
+    }
+  }
+  .counts {
+    padding: 0;
+
+    > span {
+      flex-direction: row;
+      align-items: center;
+      padding: 5px 10px;
+      border: 1px solid $rr-line;
+      border-radius: 14px;
+      background: #0b1826;
+    }
+    .pct {
+      display: flex;
+    }
+    // (as the design: the share explored, the places, the animals, the coins)
+    > span:nth-child(4) {
+      display: none;
+    }
+    small {
+      display: none;
+    }
+    b {
+      font-size: 13px;
+      white-space: nowrap;
+    }
+  }
+  .tracked {
+    display: flex;
+  }
+}

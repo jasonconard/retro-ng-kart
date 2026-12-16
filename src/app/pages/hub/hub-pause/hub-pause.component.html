@@ -80,7 +80,15 @@
 <main class="content" [class]="'content tab-' + tab()">
   @switch (tab()) {
     @case ("map") {
-      <app-hub-map [embedded]="true" (closed)="mapClosed()" />
+      <div class="map-tab">
+        <div class="map-box">
+          <app-hub-map [embedded]="true" (closed)="mapClosed()" />
+        </div>
+        <app-map-side
+          (travelled)="resume()"
+          (goToPlayer)="goToPlayer($event)"
+        />
+      </div>
     }
     @case ("challenges") {
       <app-challenges-panel (travelled)="resume()" />

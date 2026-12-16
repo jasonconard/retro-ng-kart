@@ -1,0 +1,140 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  output,
+  signal,
+} from "@angular/core";
+import { HubService } from "../../../engine/hub/hub.service";
+import { CarnetService } from "../../../engine/hub/carnet/carnet.service";
+import { CARNET_REGIONS } from "../../../engine/hub/carnet/carnet-catalog";
+import { ChallengeService } from "../../../engine/hub/challenges/challenge.service";
+import {
+  CHALLENGES,
+  Challenge,
+  formatValue,
+} from "../../../engine/hub/challenges/challenge-catalog";
+import { MultiService } from "../../../engine/multi/multi.service";
+import { MAX_PLAYERS } from "../../../engine/multi/multi-config";
+import { MenuStateService } from "../../../menu/menu-state.service";
+import { DIFFICULTIES } from "../../../menu/catalog";
+import { IconComponent } from "../../../menu/ui/icon.component";
+import { distanceText } from "../../../shared/speedometer/speedometer";
+
+/** A challenge's medal as a word (none yet: « Nouveau ») */
+const MEDAL_WORDS = ["Nouveau", "Bronze", "Argent", "Or"] as const;
+const KIND_ICONS: Record<string, string> = {
+  trial: "timer",
+  drift: "wind",
+  jump: "rocket",
+  carnet: "book-open",
+};
+
+/**
+ * The pause's Carte tab, beside the map (design/roam-riders.pen, « Carte (mix) »):
+ * where the kart is (its area, its place, the hour, the weather, the cc), the island's
+ * progress, the challenge followed (« Voyage rapide »; on a tablet, a phone), the
+ * online party (« Y aller » near a player), the challenges nearby (one picked: followed,
+ * its bubble on the map).
+ */
+@Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  selector: "app-map-side",
+  templateUrl: "./map-side.component.html",
+  styleUrl: "./map-side.component.scss",
+  imports: [IconComponent],
+})
+export class MapSideComponent {
+  readonly hub = inject(HubService);
+  readonly carnet = inject(CarnetService);
+  readonly challenges = inject(ChallengeService);
+  readonly multi = inject(MultiService);
+  private readonly state = inject(MenuStateService);
+
+  /** « Voyage rapide » done: the pause to close */
+  readonly travelled = output<void>();
+  /** « Y aller » near a player (the map takes the kart there) */
+  readonly goToPlayer = output<string>();
+
+  readonly maxPlayers = MAX_PLAYERS;
+  readonly busy = signal(false);
+
+  readonly cc = computed(
+    () =>
+      DIFFICULTIES.find((d) => d.id === this.state.difficultyId())?.label ?? ""
+  );
+  readonly place = computed(() => {
+    const hud = this.hub.hud();
+    return { area: hud.biome, name: hud.site?.name ?? "Île n°1" };
+  });
+
+  /** The challenge followed: its region, the gold to beat, the record, how far */
+  readonly tracked = computed(() => {
+    const challenge = this.challenges.tracked();
+    if (!challenge || !this.challenges.startOf(challenge)) {
+      return null;
+    }
+    const best = this.challenges.best()[challenge.id];
+    return {
+      challenge,
+      region: CARNET_REGIONS.find((r) => r.id === challenge.region)?.name ?? "",
+      detail: [
+        `Or : ${formatValue(challenge, challenge.medals[2])}`,
+        ...(best == null ? [] : [`ton record ${formatValue(challenge, best)}`]),
+      ].join(" · "),
+      distance: this.distance(challenge),
+    };
+  });
+
+  /** The three challenges nearest the kart (with a start), their medal */
+  readonly nearby = computed(() => {
+    const at = this.hub.position();
+    const medals = this.challenges.medals();
+    if (!at) {
+      return [];
+    }
+    return CHALLENGES.flatMap((challenge) => {
+      const start = this.challenges.startOf(challenge);
+      return start
+        ? [{ challenge, d: Math.hypot(at.x - start.x, at.y - start.y) }]
+        : [];
+    })
+      .sort((a, b) => a.d - b.d)
+      .slice(0, 3)
+      .map(({ challenge, d }) => ({
+        challenge,
+        icon: KIND_ICONS[challenge.kind] ?? "flag",
+        distance: distanceText(d),
+        medal: medals[challenge.id] ?? 0,
+        word: MEDAL_WORDS[medals[challenge.id] ?? 0],
+      }));
+  });
+
+  distance(challenge: Challenge): string {
+    const at = this.hub.position();
+    const start = this.challenges.startOf(challenge);
+    return at && start
+      ? distanceText(Math.hypot(at.x - start.x, at.y - start.y))
+      : "";
+  }
+
+  /** A challenge nearby picked: followed (its bubble on the map), or no longer */
+  follow(challenge: Challenge) {
+    this.challenges.track(
+      this.challenges.tracked()?.id === challenge.id ? null : challenge
+    );
+  }
+
+  async travel(challenge: Challenge) {
+    if (this.busy()) {
+      return;
+    }
+    this.busy.set(true);
+    const there = await this.challenges.travel(challenge);
+    this.busy.set(false);
+    if (there) {
+      this.travelled.emit();
+    }
+  }
+}

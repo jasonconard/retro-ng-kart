@@ -1047,6 +1047,7 @@ $rr-panel: rgba(8, 18, 29, 0.9);
     padding: 6px 12px 8px;
   }
   .legend.legend-btn {
+    width: auto;
     min-height: 36px;
     padding: 0 12px 0 10px;
     border-radius: 4px 12px 4px 12px;
@@ -1279,5 +1280,78 @@ $rr-panel: rgba(8, 18, 29, 0.9);
     &:disabled {
       opacity: 0.5;
     }
+  }
+}
+
+// (the pause on a wide screen: the party in the column beside the map)
+@media (min-width: 761px) and (min-height: 521px) {
+  :host(.embedded) .players {
+    display: none;
+  }
+}
+
+// (the kart's chip: its copy button an icon and a word; i: the x / y letters)
+:host .kart-at {
+  i {
+    font-style: normal;
+  }
+  .copy {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+
+    svg {
+      width: 13px;
+      height: 13px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2.2;
+    }
+  }
+}
+
+// (a phone's map: the kart's chip short, « 10 895 · 11 469 » and the copy icon)
+@media (max-height: 520px) and (orientation: landscape),
+  (max-width: 760px) and (orientation: portrait) {
+  :host(.embedded) .kart-at {
+    gap: 6px;
+    padding: 4px 4px 4px 8px;
+    font-size: 11px;
+
+    b {
+      font-size: 10px;
+    }
+    i,
+    .z,
+    .copy-word {
+      display: none;
+    }
+    span + span::before {
+      content: "· ";
+      color: rr.$rr-text-3;
+    }
+    .copy {
+      padding: 3px 6px;
+    }
+  }
+  :host(.embedded) .cursor-at {
+    padding: 4px 8px;
+    font-size: 11px;
+
+    b {
+      font-size: 10px;
+    }
+  }
+  :host(.embedded) .zoom button {
+    width: 36px;
+    height: 36px;
+  }
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  // (upright: the aiming hint at the top, under the chips)
+  :host(.embedded) .aim-hint {
+    top: 52px;
+    bottom: auto;
+    font-size: 12px;
   }
 }

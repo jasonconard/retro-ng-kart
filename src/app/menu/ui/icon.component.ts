@@ -28,6 +28,8 @@ import {
   LucideCrown,
   LucideDynamicIcon,
   LucideFlag,
+  LucideClock,
+  LucideNavigation,
   LucideFlame,
   LucideGauge,
   LucideGhost,
@@ -198,6 +200,8 @@ const ICONS: Record<string, LucideIcon> = {
   lightbulb: LucideLightbulb,
   palette: LucidePalette,
   "rotate-cw": LucideRotateCw,
+  clock: LucideClock,
+  navigation: LucideNavigation,
 };
 
 /** A Lucide icon by name: `<app-icon name="flag" />`, sized by the font size. */

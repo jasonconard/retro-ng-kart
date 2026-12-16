@@ -192,7 +192,7 @@ export class HubMapComponent {
     return tracked ? `challenge-${tracked.id}` : null;
   });
   /**
-   * The challenge followed, a bubble beside its start (a wide map, nothing aimed):
+   * The challenge followed, a bubble beside its start (a desktop's map, nothing aimed):
    * its region, its name, the gold's goal and the record, « Voyage rapide »
    */
   readonly trackedBubble = computed(() => {
@@ -204,7 +204,8 @@ export class HubMapComponent {
       !start ||
       this.target() ||
       this.hidden().has("todo") ||
-      view.width < 720 ||
+      // (a smaller map, a tablet's: the challenge in the column beside it)
+      view.width < 1000 ||
       view.height < 420
     ) {
       return null;

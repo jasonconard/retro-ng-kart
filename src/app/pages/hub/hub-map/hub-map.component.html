@@ -222,10 +222,10 @@
     <!-- The coordinates: the kart's always, the pointer's (or the aimed point's) live -->
     @if (kartAt(); as k) {
       <div class="chip kart-at ctl">
-        <b>Kart</b><span>x {{ coord(k.x) }}</span
-        ><span>y {{ coord(k.y) }}</span>
+        <b>Kart</b><span><i>x </i>{{ coord(k.x) }}</span
+        ><span><i>y </i>{{ coord(k.y) }}</span>
         @if (kartZ() !== null) {
-          <span>z {{ coord(kartZ() ?? 0) }}</span>
+          <span class="z">z {{ coord(kartZ() ?? 0) }}</span>
         }
         <button
           type="button"
@@ -233,7 +233,13 @@
           aria-label="Copier les coordonnées du kart"
           (click)="copyKart()"
         >
-          {{ copied() ? "Copié" : "Copier" }}
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="9" y="9" width="12" height="12" rx="2" />
+            <path
+              d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"
+            />
+          </svg>
+          <span class="copy-word">{{ copied() ? "Copié" : "Copier" }}</span>
         </button>
       </div>
     }
