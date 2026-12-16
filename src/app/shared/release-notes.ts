@@ -15,6 +15,15 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.33",
+    date: "2026-12-16",
+    notes: [
+      "Sur l'île, l'image ne saute plus en approchant des zones chargées comme la gorge.",
+      "Le rétroviseur des découvertes s'affiche sans à-coup.",
+      "Le chargement de l'île prépare un peu plus de choses à l'avance.",
+    ],
+  },
+  {
     version: "0.1.32",
     date: "2026-12-16",
     notes: [
