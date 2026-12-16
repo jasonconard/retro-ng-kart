@@ -14,6 +14,16 @@
 </header>
 
 <nav class="tabs" role="tablist">
+  <!-- (a phone on its side: « Reprendre » heads the rail, no bar over the tab) -->
+  <button
+    type="button"
+    class="tab rail-resume"
+    data-sfx="back"
+    (click)="resume()"
+  >
+    <app-icon name="play" />
+    <span class="label">{{ "pause.resume" | t }}</span>
+  </button>
   @for (item of tabs; track item.id) {
     <button
       type="button"

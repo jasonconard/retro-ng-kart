@@ -293,40 +293,50 @@ kbd {
   }
 }
 
-// ---- Phones, landscape: one compact bar ----
+// (« Reprendre » in the rail: a phone on its side only)
+.tab.rail-resume {
+  display: none;
+}
+
+// ---- Phones, landscape: the rail, « Reprendre » at its head ----
 
 @media (max-height: 520px) and (orientation: landscape) {
   :host {
     grid-template-columns: auto minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
-    grid-template-areas:
-      "tabs bar"
-      "tabs content";
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-areas: "tabs content";
     gap: 8px 10px;
     padding: max(8px, var(--safe-top)) max(12px, var(--safe-right))
       max(8px, var(--safe-bottom)) max(12px, var(--safe-left));
   }
-  .logo,
-  .keys,
-  .resume kbd {
+  // (« Reprendre » in the rail: the whole height for the tab)
+  .bar,
+  .keys {
     display: none;
   }
-  .bar {
-    gap: 10px;
-  }
-  .resume {
-    min-height: 36px;
-    padding: 6px 14px;
+  .tab.rail-resume {
+    display: flex;
+    margin-bottom: 2px;
+    padding: 8px 2px;
+    background: $rr-gold-grad;
+    color: $rr-ink;
+
+    app-icon {
+      width: 24px;
+      height: 24px;
+    }
   }
   .tabs {
     flex-direction: column;
+    gap: 4px;
     width: 76px;
     overflow-y: auto;
   }
   .tab {
     flex: none;
+    gap: 3px;
     min-height: 0;
-    padding: 6px 2px;
+    padding: 5px 2px;
     font-size: 10px;
   }
   .content.tab-map {
