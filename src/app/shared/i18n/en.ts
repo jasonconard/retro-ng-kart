@@ -77,6 +77,8 @@ export const EN: Record<TextKey, string> = {
   "pause.title": "Pause",
   "pause.resume": "Resume",
   "pause.tab.map": "Map",
+  "pause.mapSideHide": "Enlarge the map",
+  "pause.mapSideShow": "Show the column",
   "pause.tab.challenges": "Challenges",
   "pause.tab.carnet": "Notebook",
   "pause.tab.garage": "Garage",

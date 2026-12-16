@@ -78,6 +78,8 @@ export const FR = {
   "pause.title": "Pause",
   "pause.resume": "Reprendre",
   "pause.tab.map": "Carte",
+  "pause.mapSideHide": "Agrandir la carte",
+  "pause.mapSideShow": "Afficher la colonne",
   "pause.tab.challenges": "Défis",
   "pause.tab.carnet": "Carnet",
   "pause.tab.garage": "Garage",

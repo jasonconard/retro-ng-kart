@@ -402,6 +402,40 @@ kbd {
     grid-template-rows: minmax(0, 1fr) auto;
     gap: 10px;
   }
+  &.wide {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+// (the column's fold, on the map's right edge, clear of its chip and zoom)
+.side-toggle {
+  position: absolute;
+  top: 30%;
+  right: 0;
+  z-index: 6;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 64px;
+  padding: 0;
+  border: 1px solid $rr-line;
+  border-right: 0;
+  border-radius: 12px 0 0 12px;
+  background: rgba(8, 18, 29, 0.85);
+  color: $rr-text;
+  cursor: pointer;
+
+  &:hover {
+    color: $rr-gold;
+  }
+  app-icon {
+    width: 20px;
+    height: 20px;
+  }
+  // (upright, the column sits under the map: nothing to fold)
+  @media #{$portrait} {
+    display: none;
+  }
 }
 
 .map-box {

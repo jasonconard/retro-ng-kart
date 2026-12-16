@@ -6,6 +6,7 @@ import {
   inject,
   input,
   model,
+  signal,
   output,
   viewChild,
 } from "@angular/core";
@@ -141,6 +142,8 @@ export class HubPauseComponent implements OnDestroy {
   readonly quit = output<void>();
 
   readonly tabs = PAUSE_TABS;
+  /** The Carte tab's column folded away: the map takes the whole width */
+  readonly mapWide = signal(false);
   readonly padActive = inject(GamepadService).active;
   /** (no keys to show on a touch screen) */
   readonly touch = inject(ControlsService).isTouchDevice;

@@ -80,14 +80,32 @@
 <main class="content" [class]="'content tab-' + tab()">
   @switch (tab()) {
     @case ("map") {
-      <div class="map-tab">
+      <div class="map-tab" [class.wide]="mapWide()">
         <div class="map-box">
           <app-hub-map (closed)="mapClosed()" />
+          <!-- Fold the column away, for a bigger map -->
+          <button
+            type="button"
+            class="side-toggle"
+            data-sfx="tick"
+            [attr.aria-expanded]="!mapWide()"
+            [attr.aria-label]="
+              (mapWide() ? 'pause.mapSideShow' : 'pause.mapSideHide') | t
+            "
+            [title]="
+              (mapWide() ? 'pause.mapSideShow' : 'pause.mapSideHide') | t
+            "
+            (click)="mapWide.set(!mapWide())"
+          >
+            <app-icon [name]="mapWide() ? 'chevron-left' : 'chevron-right'" />
+          </button>
         </div>
-        <app-map-side
-          (travelled)="resume()"
-          (goToPlayer)="goToPlayer($event)"
-        />
+        @if (!mapWide()) {
+          <app-map-side
+            (travelled)="resume()"
+            (goToPlayer)="goToPlayer($event)"
+          />
+        }
       </div>
     }
     @case ("challenges") {
