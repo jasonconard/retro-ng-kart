@@ -1090,6 +1090,14 @@ export class HubPageComponent implements OnDestroy {
     this.controls.touchButton(key, pressed);
   }
 
+  /** SAUT's finger moved: slid onto FREIN, a drift braking */
+  jumpSlid(event: TouchEvent) {
+    this.controls.jumpSlid(event);
+  }
+
+  /** FREIN held by the jump's finger slid onto it */
+  protected readonly brakeSlid = this.controls.brakeSlid;
+
   /** The FPS tapped: the compilations' detail shown (taken now), or closed */
   toggleCompileDetail() {
     this.compileCopied.set(false);

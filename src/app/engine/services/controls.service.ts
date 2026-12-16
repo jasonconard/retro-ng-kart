@@ -24,6 +24,13 @@ export class ControlsService {
   /** Touch joystick shown on the screen */
   public readonly stickState = signal<Stick | null>(null);
   public readonly jumpPushed = signal(false);
+  /**
+   * The jump's finger slid onto FREIN (a drift braking, as LB + LT on a pad): the
+   * brake held by it too, until it leaves or lifts
+   */
+  public readonly brakeSlid = signal(false);
+  /** FREIN pressed by its own finger */
+  private brakeTouched = false;
 
   private keydownSubject = new Subject<string>();
   public keydownState = this.keydownSubject.asObservable();
@@ -160,10 +167,42 @@ export class ControlsService {
   /** A touch button pressed or released (and the touch screen is used) */
   public touchButton(key: ControlsKey, pressed: boolean) {
     this.touchDriving = true;
+    if (key === ControlsKey.arrow_down) {
+      this.brakeTouched = pressed;
+      this.down[key] = pressed || this.brakeSlid();
+      return;
+    }
     this.down[key] = pressed;
     if (key === ControlsKey.jump) {
       this.updateJump(pressed);
+      // (the jump's finger lifted: off FREIN too)
+      if (!pressed) {
+        this.slideBrake(false);
+      }
     }
+  }
+
+  /** The jump's finger on FREIN (true) or off it: the brake held by it too, or not */
+  public slideBrake(on: boolean) {
+    if (on === this.brakeSlid()) {
+      return;
+    }
+    this.brakeSlid.set(on);
+    this.down[ControlsKey.arrow_down] = on || this.brakeTouched;
+  }
+
+  /**
+   * The jump's finger moved (touchmove on SAUT, which keeps its events wherever the
+   * finger goes): on FREIN, the brake held too
+   */
+  public jumpSlid(event: TouchEvent) {
+    event.preventDefault();
+    const touch = event.targetTouches[0];
+    if (!touch) {
+      return;
+    }
+    const under = document.elementFromPoint(touch.clientX, touch.clientY);
+    this.slideBrake(!!under?.closest(".touch-btn.brake"));
   }
 
   public bindTouching(canvas: HTMLElement) {

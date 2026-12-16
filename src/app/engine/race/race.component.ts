@@ -119,6 +119,8 @@ export class RaceComponent implements OnInit, OnDestroy {
   readonly heart = "assets/img/ui/heart.png";
   readonly heartEmpty = "assets/img/ui/heart-empty.png";
   public readonly jumpButtonPushed = this.controlsService.jumpPushed;
+  /** FREIN held by the jump's finger slid onto it */
+  public readonly brakeSlid = this.controlsService.brakeSlid;
 
   public readonly circuitBackground = signal("");
 
@@ -241,6 +243,11 @@ export class RaceComponent implements OnInit, OnDestroy {
   touch(event: Event, key: ControlsKey, pressed: boolean) {
     event.preventDefault();
     this.controlsService.touchButton(key, pressed);
+  }
+
+  /** SAUT's finger moved: slid onto FREIN, a drift braking */
+  jumpSlid(event: TouchEvent) {
+    this.controlsService.jumpSlid(event);
   }
 
   ngOnInit(): void {
