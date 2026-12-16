@@ -1284,6 +1284,77 @@ button {
     background: rgba(19, 42, 64, 0.82);
   }
 
+  // The choice in the Roam Riders look. No back arrow (« Reprendre » and the
+  // pause's tabs do it), no 1 / 2 on the cards; gold for the host's, cyan to focus
+  .choice .close,
+  .card-index {
+    display: none;
+  }
+  .title {
+    @include rr.rr-display(34px);
+  }
+  .label {
+    @include rr.rr-eyebrow;
+  }
+  .lead,
+  .card-text,
+  .name-field .hint {
+    color: rr.$rr-text-2;
+  }
+  .name-box {
+    border: 1.5px solid rr.$rr-line;
+    border-radius: 4px 12px 4px 12px;
+    background: rgba(8, 18, 29, 0.8);
+
+    &:focus-within {
+      border-color: rr.$rr-cyan;
+    }
+    input {
+      font-family: rr.$rr-font;
+    }
+  }
+  .name-field.wanted .name-box {
+    border-color: rr.$rr-gold;
+  }
+  .card {
+    border: 1.5px solid rr.$rr-line;
+    border-radius: 4px 18px 4px 18px;
+    background: rr.$rr-panel-grad;
+    font-family: rr.$rr-font;
+
+    b {
+      @include rr.rr-display(24px);
+      color: rr.$rr-text;
+    }
+    &:hover,
+    &:focus {
+      border-color: rr.$rr-cyan;
+      background: linear-gradient(
+        180deg,
+        rgba(21, 90, 122, 0.95) 0%,
+        rgba(13, 29, 46, 0.95) 100%
+      );
+    }
+    &:focus-visible {
+      outline: 3px solid rr.$rr-gold;
+      outline-offset: 2px;
+    }
+    .card-icon {
+      border-radius: 4px 12px 4px 12px;
+      background: rr.$rr-gold-grad;
+      color: rr.$rr-ink;
+
+      &.dark {
+        border: 1.5px solid rr.$rr-line-2;
+        background: #0b1826;
+        color: rr.$rr-cyan;
+      }
+    }
+    .card-note app-multi-icon {
+      color: rr.$rr-gold;
+    }
+  }
+
   // The code in the Roam Riders look: big readable letters, a calm card
   .code-card {
     border-color: rr.$rr-line;
