@@ -13,6 +13,8 @@ import type { HubRenderer } from "./hub-node-materials";
 export const HITCH_MS = 50;
 /** The last compilations kept for the console */
 const KEPT = 60;
+/** The last hitches kept, with their stages */
+const SLOW_KEPT = 12;
 
 /** A pipeline made while playing: where, for what */
 export interface CompileEntry {
@@ -30,6 +32,21 @@ export interface CompileEntry {
   attributes: string;
 }
 
+/** A frame over HITCH_MS: where its time went */
+export interface SlowFrame {
+  /** ms since the loading's end */
+  at: number;
+  /** Its length (ms: from the frame before) */
+  raw: number;
+  /** The frame before's own work by stage (ms), the heaviest first */
+  stages: [string, number][];
+  /**
+   * The rest (ms): outside the frame's code (the page, the garbage collector, the
+   * regions read, a wait on the GPU)
+   */
+  outside: number;
+}
+
 export interface CompileStats {
   /** Pipelines made at once while playing (each a hitch's share) */
   sync: number;
@@ -40,6 +57,8 @@ export interface CompileStats {
   /** Frames longer than HITCH_MS while playing */
   hitches: number;
   recent: CompileEntry[];
+  /** The last hitches, where their time went */
+  slow: SlowFrame[];
   /** The renderer's backend (Safari, an old device: WebGL in WebGPU's place) */
   backend: "webgpu" | "webgl2" | "?";
 }
@@ -73,6 +92,9 @@ export class HubCompileWatch {
   private playing = false;
   private since = 0;
   private backend: CompileStats["backend"] = "?";
+  private lapAt = 0;
+  private readonly stages = new Map<string, number>();
+  private last: [string, number][] = [];
   private stats: CompileStats = HubCompileWatch.empty();
 
   private static empty(): CompileStats {
@@ -82,6 +104,7 @@ export class HubCompileWatch {
       nodeMs: 0,
       hitches: 0,
       recent: [],
+      slow: [],
       backend: "?",
     };
   }
@@ -126,11 +149,47 @@ export class HubCompileWatch {
     this.playing = false;
   }
 
-  /** A frame's raw time (ms): a hitch counted */
+  /**
+   * A frame's raw time (ms): a hitch counted, with the frame before's stages (its
+   * work made it late)
+   */
   frame(raw: number) {
     if (this.playing && raw > HITCH_MS) {
       this.stats.hitches++;
+      const last = this.last;
+      const work = last.reduce((sum, [, ms]) => sum + ms, 0);
+      this.stats.slow.push({
+        at: Math.round(performance.now() - this.since),
+        raw: Math.round(raw),
+        stages: last
+          .filter(([, ms]) => ms >= 1)
+          .sort((a, b) => b[1] - a[1])
+          .map(([name, ms]) => [name, Math.round(ms)]),
+        outside: Math.max(0, Math.round(raw - work)),
+      });
+      if (this.stats.slow.length > SLOW_KEPT) {
+        this.stats.slow.shift();
+      }
     }
+  }
+
+  /** A frame's work begins (its stages timed: lap) */
+  begin() {
+    this.lapAt = performance.now();
+    this.stages.clear();
+  }
+
+  /** The time since the last lap given to this stage */
+  lap(stage: string) {
+    const now = performance.now();
+    this.stages.set(stage, (this.stages.get(stage) ?? 0) + now - this.lapAt);
+    this.lapAt = now;
+  }
+
+  /** The frame's work done: kept for the next frame, if it comes late */
+  end() {
+    this.lap("autre");
+    this.last = [...this.stages];
   }
 
   /** What was compiled while playing */
@@ -138,6 +197,7 @@ export class HubCompileWatch {
     return {
       ...this.stats,
       recent: [...this.stats.recent],
+      slow: [...this.stats.slow],
       backend: this.backend,
     };
   }
@@ -204,6 +264,19 @@ export function compileReport(stats: CompileStats, profile: string): string {
       ]
         .filter(Boolean)
         .join(" · ")
+    );
+  }
+  const slow = stats.slow.slice(-8);
+  if (slow.length > 0) {
+    lines.push("Images lentes (le travail de l'image d'avant, en ms) :");
+  }
+  for (const frame of slow) {
+    const parts = [
+      ...frame.stages.slice(0, 4).map(([name, ms]) => `${name} ${ms}`),
+      `hors code ${frame.outside}`,
+    ];
+    lines.push(
+      `${(frame.at / 1000).toFixed(1)} s · ${frame.raw} ms : ${parts.join(" · ")}`
     );
   }
   return lines.join("\n");

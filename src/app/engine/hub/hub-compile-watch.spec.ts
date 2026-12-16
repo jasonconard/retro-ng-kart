@@ -97,4 +97,38 @@ describe("HubCompileWatch: what the renderer compiles while playing", () => {
     expect(report).toHaveLength(2);
     expect(report[1]).toContain("écran · MeshBasicMaterial · Mesh · gorge");
   });
+
+  it("tells a slow frame's time by the frame before's stages, and what was outside", () => {
+    const watch = new HubCompileWatch();
+    watch.loaded();
+    let now = 1000;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
+    watch.begin();
+    now += 5;
+    watch.lap("terrain");
+    now += 20;
+    watch.lap("rendu");
+    now += 1;
+    watch.end();
+    // (the next frame came 70 ms later: 26 of them the frame's own work)
+    watch.frame(70);
+    watch.frame(16);
+    clock.mockRestore();
+    const { slow, hitches } = watch.read();
+    expect(hitches).toBe(1);
+    expect(slow).toHaveLength(1);
+    expect(slow[0]).toMatchObject({
+      raw: 70,
+      stages: [
+        ["rendu", 20],
+        ["terrain", 5],
+        ["autre", 1],
+      ],
+      outside: 44,
+    });
+    const report = compileReport(watch.read(), "Tablette");
+    expect(report).toContain(
+      "70 ms : rendu 20 · terrain 5 · autre 1 · hors code 44"
+    );
+  });
 });

@@ -1567,6 +1567,8 @@ export class HubService implements HubDebugHost {
     const raw = now - this.lastFrame;
     this.lastFrame = now;
     this.compileWatch.frame(raw);
+    const stages = this.compileWatch;
+    stages.begin();
     // (a game pad: read once a frame; the kart's hits felt in it)
     const pad = this.controls.gamepad;
     if (pad.isConnected) {
@@ -1586,11 +1588,14 @@ export class HubService implements HubDebugHost {
     // (a race together: it goes on, the kart without its keys)
     this.accumulator =
       this.paused && !this.online ? 0 : this.accumulator + delta;
+    stages.lap("autre");
     while (this.accumulator >= PHYSICS_STEP) {
       this.tick(now);
       this.accumulator -= PHYSICS_STEP;
     }
+    stages.lap("physique");
     this.render(this.accumulator / PHYSICS_STEP, delta, now);
+    stages.end();
     this.animation = requestAnimationFrame(this.frame);
   };
 
@@ -2159,14 +2164,19 @@ export class HubService implements HubDebugHost {
     const island = this.island;
     const x = player.prevX + (player.x - player.prevX) * alpha;
     const y = player.prevY + (player.y - player.prevY) * alpha;
+    // (each stage timed: the slow frames' detail, under the FPS)
+    const stages = this.compileWatch;
 
     this.chunks.update(x, y);
+    stages.lap("terrain");
     this.props.update(x, y);
+    stages.lap("décors");
     // (the grass mostly ahead: rotation 0 faces +y, 90 +x)
     const facing = degToRad(player.rotation);
     this.grass?.update(x, y, Math.sin(facing), Math.cos(facing));
     this.crops?.update(x, y, Math.sin(facing), Math.cos(facing));
     this.tallCrops?.update(x, y, Math.sin(facing), Math.cos(facing));
+    stages.lap("herbe");
     // (up the gorge's wall the kart is on the map under the plateau: its grass
     // is not the kart's)
     const onWall =
@@ -2178,8 +2188,10 @@ export class HubService implements HubDebugHost {
       !player.airborne && !onWall
     );
     this.prefetch(x, y, now);
+    stages.lap("chargement");
 
     this.renderPlayer(x, y, alpha, delta, now);
+    stages.lap("kart");
     this.publishKart(now);
     const camera = this.camera;
     // (paused: the clock, the weather and the sea stand still)
@@ -2209,6 +2221,7 @@ export class HubService implements HubDebugHost {
     if (this.debugView) {
       this.water.setTime(FROZEN_WIND.time);
     }
+    stages.lap("ciel et eau");
     const farCamera = this.farCamera;
     farCamera.position.copy(camera.position);
     farCamera.quaternion.copy(camera.quaternion);
@@ -2223,6 +2236,7 @@ export class HubService implements HubDebugHost {
       this.farLandmarks.cull(farCamera);
     }
     this.farTerrain?.update(camera.position.x, camera.position.y, this.hole);
+    stages.lap("lointain");
     const light = this.kartLight;
     const beltLight = Math.max(
       MIN_BELT_LIGHT,
@@ -2242,10 +2256,12 @@ export class HubService implements HubDebugHost {
       this.shoreMagnets?.render(now);
     }
     this.renderRemotes(now);
+    stages.lap("circuits");
     const renderer = this.renderer;
     if (this.nodeFrames++ % 120 === 0) {
       this.adaptForNodes();
     }
+    stages.lap("autre");
     const drawStart = performance.now();
     // (the screen: a compile for the mirror's image may have left its target set)
     renderer.setRenderTarget(null);
@@ -2254,7 +2270,9 @@ export class HubService implements HubDebugHost {
     renderer.clearDepth();
     renderer.render(this.scene, camera);
     this.perf.frame(renderer, performance.now() - drawStart);
+    stages.lap("rendu");
     this.renderDiscovery(x, y, delta, now);
+    stages.lap("découverte");
     if (!this.silent) {
       this.kartSound();
     }
