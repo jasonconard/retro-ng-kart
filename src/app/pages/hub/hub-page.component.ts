@@ -339,6 +339,13 @@ export class HubPageComponent implements OnDestroy {
     }
   }
 
+  /** A tap on the minimap: the pause menu, on its Carte tab (not during a race) */
+  openMapTab() {
+    if (!this.hub.racing()) {
+      this.openPause(true, "map");
+    }
+  }
+
   /** The keys: to the pause menu while it is open, else the island's ones */
   onKey(event: KeyboardEvent) {
     // (the host's lobby: its keys)
