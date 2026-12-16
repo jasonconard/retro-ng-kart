@@ -345,7 +345,9 @@ export class HubMirror {
     fresh: boolean,
     groundAt: (x: number, y: number) => number,
     /** A building's footprint at (x, y) (map px): a place's camera not turned into it */
-    blocked?: (x: number, y: number) => boolean
+    blocked?: (x: number, y: number) => boolean,
+    /** Told when its image is drawn (the slow frames' detail: the image, the frame) */
+    drawn?: () => void
   ) {
     if (!this.watching) {
       return;
@@ -408,6 +410,7 @@ export class HubMirror {
       renderer.setRenderTarget(null);
       renderer.setClearColor(this.clearColor, clearAlpha);
       this.drawn = true;
+      drawn?.();
     }
     this.frames++;
 

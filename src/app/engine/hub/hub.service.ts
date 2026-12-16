@@ -445,6 +445,14 @@ export interface HubHud {
 
 /** A moment for the page to paint (the loading bar) before a long synchronous step */
 const nextPaint = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+/** The next frame (requestAnimationFrame) */
+const nextFrame = () =>
+  new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+/**
+ * Frames drawn under the loading screen before it goes: the GPU's first work (the
+ * textures and buffers sent while loading, the first images' passes) done unseen
+ */
+const HIDDEN_FRAMES = 3;
 
 @Injectable({ providedIn: "root" })
 export class HubService implements HubDebugHost {
@@ -914,11 +922,17 @@ export class HubService implements HubDebugHost {
       this.controls.setRacing(true);
       this.controls.bindTouching(this.renderer.domElement);
       this.audio.playSound(SoundKey.engine);
+      this.lastFrame = performance.now();
+      this.animation = requestAnimationFrame(this.frame);
+      for (let k = 0; k < HIDDEN_FRAMES; k++) {
+        await nextFrame();
+      }
+      if (!this.running) {
+        return;
+      }
       this.loadStep(1, "");
       this.compileWatch.loaded();
       this.loading.set(false);
-      this.lastFrame = performance.now();
-      this.animation = requestAnimationFrame(this.frame);
       // (the image comparison's commands; a view point asked by the URL)
       installHubDebug(this);
       const view = hubDebugViewFromUrl(
@@ -1468,6 +1482,7 @@ export class HubService implements HubDebugHost {
       profile.fineRings,
       profile.buildBudget
     );
+    this.chunks.installed = (mesh) => this.prepareForMirror(mesh);
     const weatherLevel = this.settings.value.weather;
     let particles = profile.particles;
     if (weatherLevel === "light") {
@@ -2286,7 +2301,7 @@ export class HubService implements HubDebugHost {
     stages.lap("rendu");
     stages.lap("autre");
     this.renderDiscovery(x, y, delta, now);
-    stages.lap("découverte : rétroviseur");
+    stages.lap("découverte : cadre");
     if (!this.silent) {
       this.kartSound();
     }
@@ -2470,7 +2485,8 @@ export class HubService implements HubDebugHost {
       // (the device falling behind: the last image kept)
       this.fps >= MIRROR_MIN_FPS,
       groundAt,
-      blocked
+      blocked,
+      () => this.compileWatch.lap("découverte : image")
     );
   }
 
@@ -3293,6 +3309,24 @@ export class HubService implements HubDebugHost {
       );
     }
     this.compiling = Promise.all(jobs);
+  }
+
+  /**
+   * A new object (a chunk of ground, as it comes) prepared in the background for the
+   * discoveries' mirror: its resources for that image made now, a few at a time, not
+   * all at once in the frame of the next discovery (the loading's compile has those
+   * there from the start)
+   */
+  private prepareForMirror(object: Object3D) {
+    const mirror = this.mirror;
+    const renderer = this.renderer;
+    if (!mirror || !renderer || this.loading()) {
+      return;
+    }
+    void this.compileNodes(renderer, object, mirror.camera, this.scene, {
+      everywhere: true,
+      target: mirror.renderTarget,
+    });
   }
 
   /** What the circuits' traps and belts need from the hub */

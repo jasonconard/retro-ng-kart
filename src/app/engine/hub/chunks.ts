@@ -422,6 +422,12 @@ export class Chunks {
       : this.stepAt(want.ring);
   }
 
+  /**
+   * Told of each chunk built and shown (the hub prepares it for the discoveries'
+   * mirror meanwhile: else all those new since its last image prepared at once)
+   */
+  installed: ((mesh: Mesh) => void) | null = null;
+
   /** A chunk built: shown, in place of its other level of detail if any */
   private install(cx: number, cy: number, step: number, mesh: Mesh) {
     const key = cy * 4096 + cx;
@@ -431,6 +437,7 @@ export class Chunks {
     }
     this.parent.add(mesh);
     this.chunks.set(key, { cx, cy, step, mesh });
+    this.installed?.(mesh);
   }
 
   /**
