@@ -246,6 +246,17 @@
   }
 }
 
+// (narrow screens: the button goes under the text, the whole card's width)
+@media (max-width: 560px) {
+  .title-update {
+    flex-wrap: wrap;
+  }
+  .update-install {
+    flex: 1 1 100%;
+    justify-content: center;
+  }
+}
+
 .credits {
   position: absolute;
   right: max(var(--safe-right), 16px);
