@@ -36,7 +36,8 @@
 
 // ---- Pilots ----
 
-.pilots.focus {
+.pilots.focus,
+.parts.focus {
   border-color: $rr-cyan;
 }
 
@@ -173,42 +174,10 @@
   z-index: 2;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 8px;
 }
 
-.cc {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px;
-  border: 1.5px solid $rr-gold;
-  border-radius: 10px;
-  background: #0b1826;
-
-  button {
-    @include rr-display(15px);
-    padding: 5px 9px;
-    border: 0;
-    border-radius: 7px;
-    background: #14304a;
-    color: $rr-text;
-    cursor: pointer;
-
-    &.on {
-      background: $rr-gold-grad;
-      color: $rr-ink;
-    }
-  }
-}
-
-.cc-label {
-  padding: 0 4px;
-  font-size: 11px;
-  font-weight: 900;
-  letter-spacing: 0.08em;
-  color: $rr-text-3;
-}
 
 .random {
   display: inline-flex;
@@ -667,10 +636,6 @@
   .random {
     gap: 0;
     font-size: 0;
-  }
-  .cc button {
-    padding: 4px 7px;
-    font-size: 13px;
   }
 }
 

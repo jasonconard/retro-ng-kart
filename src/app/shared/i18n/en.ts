@@ -64,6 +64,8 @@ export const EN: Record<TextKey, string> = {
   "garage.hint.toggle": "Turn on / off",
   "garage.hint.close": "Close",
   "garage.cc": "CC",
+  "garage.ccRow": "Engine class",
+  "garage.hint.back": "Driver",
 
   "stat.speed": "Speed",
   "stat.acceleration": "Acceleration",

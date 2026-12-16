@@ -47,7 +47,11 @@ import { GarageBoardComponent } from "./garage-board.component";
             >{{ hint.label }}</span
           >
         }
-        @if (!garage.effectsOpen() && garage.row() !== "custom") {
+        @if (
+          !garage.effectsOpen() &&
+          garage.row() !== "custom" &&
+          garage.row() !== "pilot"
+        ) {
           <span><kbd>↵</kbd>{{ "garage.hint.go" | t }}</span>
         }
       </footer>

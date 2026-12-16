@@ -162,9 +162,19 @@ export class HubPauseComponent implements OnDestroy {
   private tabHints(): PauseHint[] {
     const garage = this.tab() === "garage" ? this.garage() : undefined;
     if (garage) {
-      return garage.effectsOpen()
-        ? garage.hints()
-        : [...garage.hints(), TABS_HINT, RESUME];
+      if (garage.effectsOpen()) {
+        return garage.hints();
+      }
+      // (the pilot: Escape resumes; the vehicle: Escape back to the pilot, Enter resumes)
+      return garage.row() === "pilot"
+        ? [...garage.hints(), TABS_HINT, RESUME]
+        : [
+            ...garage.hints(),
+            ...(garage.row() === "custom"
+              ? []
+              : [{ key: "↵", pad: ["A"], label: "Reprendre" } as PauseHint]),
+            TABS_HINT,
+          ];
     }
     if (this.tab() === "carnet" && this.carnet.openId()) {
       return CARNET_PAGE_HINTS;

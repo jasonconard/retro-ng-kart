@@ -25,10 +25,10 @@
   <section class="gpanel pilots" [class.focus]="row() === 'pilot'">
     <h3 class="eyebrow">
       {{ "garage.pilot" | t }} · {{ driver().name }}
-      <!-- (on the vehicle: ↑ comes here, said where it shows) -->
-      @if (row() === "vehicle") {
+      <!-- (on the vehicle: Escape comes back here, said where it shows) -->
+      @if (row() !== "pilot") {
         <span class="up-hint" aria-hidden="true"
-          ><kbd>↑</kbd>{{ "garage.hint.pilot" | t }}</span
+          ><kbd>Échap</kbd>{{ "garage.hint.back" | t }}</span
         >
       }
     </h3>
@@ -70,20 +70,6 @@
   <!-- The kart on its podium -->
   <section class="stage">
     <div class="stage-top">
-      <div class="cc" role="radiogroup" [attr.aria-label]="'garage.cc' | t">
-        <span class="cc-label">{{ "garage.cc" | t }}</span>
-        @for (d of difficulties; track d.id) {
-          <button
-            type="button"
-            role="radio"
-            [class.on]="state.difficultyId() === d.id"
-            [attr.aria-checked]="state.difficultyId() === d.id"
-            (click)="setDifficulty(d.id)"
-          >
-            {{ d.label.replace("cc", "") }}
-          </button>
-        }
-      </div>
       <button type="button" class="random" (click)="random()">
         <app-icon name="shuffle" />{{ "garage.random" | t }}
       </button>
@@ -99,8 +85,16 @@
 
   <!-- The parts, the effects, the stats -->
   <section class="side">
-    <div class="gpanel parts">
-      <h3 class="eyebrow">{{ "garage.vehicleRows" | t }}</h3>
+    <div class="gpanel parts" [class.focus]="row() !== 'pilot'">
+      <h3 class="eyebrow">
+        {{ "garage.vehicleRows" | t }}
+        <!-- (on the pilot: Enter comes here) -->
+        @if (row() === "pilot") {
+          <span class="up-hint" aria-hidden="true"
+            ><kbd>↵</kbd>{{ "garage.hint.vehicle" | t }}</span
+          >
+        }
+      </h3>
       @for (part of parts(); track part.row) {
         <div
           class="part"

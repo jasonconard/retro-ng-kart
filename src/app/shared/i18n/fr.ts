@@ -65,6 +65,8 @@ export const FR = {
   "garage.hint.toggle": "Activer",
   "garage.hint.close": "Fermer",
   "garage.cc": "CC",
+  "garage.ccRow": "Cylindrée",
+  "garage.hint.back": "Pilote",
 
   "stat.speed": "Vitesse",
   "stat.acceleration": "Accélération",

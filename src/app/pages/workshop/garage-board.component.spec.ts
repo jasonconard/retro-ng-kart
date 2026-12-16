@@ -53,7 +53,8 @@ describe("GarageBoardComponent", () => {
     expect(el.querySelectorAll(".cell").length).toBe(
       fixture.componentInstance.drivers().length
     );
-    expect(el.querySelectorAll(".part").length).toBe(4);
+    // (the vehicle, the tyres, the accessory, the cylinder class, the effects)
+    expect(el.querySelectorAll(".part").length).toBe(5);
     expect(el.querySelectorAll(".stat").length).toBe(6);
     expect(el.textContent).toContain(state.driver().name);
   });
@@ -92,24 +93,25 @@ describe("GarageBoardComponent", () => {
     expect(fixture.nativeElement.querySelector(".fx")).toBeNull();
   });
 
-  it("moves in the pilots' grid, ↓ past its last row to the vehicle", async () => {
+  it("the pilot first, Enter to the vehicle, Escape back", async () => {
     const { board, state } = await create();
     const key = (k: string) =>
       board.onKey(new KeyboardEvent("keydown", { key: k }));
-    // (the vehicle: ↑ goes to the pilots, said by the hints)
-    expect(board.hints().map((h) => h.key)).toContain("↑");
-    key("ArrowUp");
     expect(board.row()).toBe("pilot");
     const drivers = board.drivers();
     state.selectDriver(drivers[0]);
     key("ArrowDown");
-    // (jsdom lays nothing out: the grid's 4 columns not read, one column then)
-    const moved = drivers.findIndex((d) => d.id === state.driver().id);
-    expect(moved).toBeGreaterThan(0);
-    for (let i = 0; i < drivers.length && board.row() === "pilot"; i++) {
-      key("ArrowDown");
-    }
+    // (a row down: 4 pilots further)
+    expect(drivers.findIndex((d) => d.id === state.driver().id)).toBe(4);
+    key("Enter");
     expect(board.row()).toBe("vehicle");
+    // (the vehicle's top: ↑ stays, Escape goes back)
+    key("ArrowUp");
+    expect(board.row()).toBe("vehicle");
+    expect(key("Escape")).toBe(true);
+    expect(board.row()).toBe("pilot");
+    // (on the pilot, Escape is the host's)
+    expect(key("Escape")).toBe(false);
   });
 
   it("works the effects' window with the keys", async () => {
@@ -141,10 +143,13 @@ describe("GarageBoardComponent", () => {
     expect(board.effectsOpen()).toBe(false);
   });
 
-  it("sets the cylinder class", async () => {
-    const { fixture, state } = await create();
-    const buttons = fixture.nativeElement.querySelectorAll(".cc button");
-    (buttons[3] as HTMLButtonElement).click();
-    expect(state.difficultyId()).toBe("cc200");
+  it("sets the cylinder class from its line in the vehicle", async () => {
+    const { fixture, state, board } = await create();
+    state.difficultyId.set("cc100");
+    board.row.set("cc");
+    board.onKey(new KeyboardEvent("keydown", { key: "ArrowRight" }));
+    expect(state.difficultyId()).toBe("cc150");
+    await fixture.whenStable();
+    expect(fixture.nativeElement.textContent).toContain("150cc · Turbo");
   });
 });
