@@ -12,6 +12,28 @@ const CHECK_EVERY = 30 * 60 * 1000;
  */
 export type UpdateState = "idle" | "downloading" | "ready" | "failed";
 
+/** How often the download's progress is measured (ms) */
+const MEASURE_EVERY = 250;
+
+/**
+ * How far a new version's download is (0-1): the app's files stored for it, and the
+ * game's files kept by the running version (re-downloaded when they changed). Held
+ * under 1 until the service worker says it is ready.
+ */
+export function downloadShare(
+  appTotal: number,
+  appDone: number,
+  gameTotal: number,
+  gameDone: number
+): number {
+  const total = appTotal + gameTotal;
+  if (total <= 0) {
+    return 0;
+  }
+  const done = Math.min(appDone, appTotal) + Math.min(gameDone, gameTotal);
+  return Math.min(0.99, done / total);
+}
+
 /** A version's number, from the service worker's appData ("" when unknown) */
 function versionOf(appData: object | undefined): string {
   return (appData as { version?: string } | undefined)?.version ?? "";
@@ -41,6 +63,9 @@ export class AppUpdateService {
   readonly checking = signal(false);
   /** The offer put off ("Plus tard"): the version stays ready */
   readonly putOff = signal(false);
+  /** The new version's download, 0-1 (null: not measured, the bar waits) */
+  readonly progress = signal<number | null>(null);
+  private measuring = 0;
 
   constructor() {
     if (this.enabled) {
@@ -77,6 +102,65 @@ export class AppUpdateService {
     }
   }
 
+  /**
+   * The download's progress, measured while it goes on: the service worker says
+   * nothing between « found » and « ready », but it stores the new version's files in
+   * caches named after it (…:<hash>:assets:app:cache, …:game:cache), the list of the
+   * app's files in its manifest (ngsw.json). Best effort: unknown, the bar just waits.
+   */
+  private async measure(hash: string) {
+    const run = ++this.measuring;
+    try {
+      if (!("caches" in globalThis)) {
+        return;
+      }
+      const manifest = (await fetch(new URL("ngsw.json", document.baseURI), {
+        cache: "no-store",
+      }).then((response) => response.json())) as {
+        assetGroups?: { name: string; urls: string[] }[];
+      };
+      const appTotal =
+        manifest.assetGroups?.find((group) => group.name === "app")?.urls
+          .length ?? 0;
+      const count = async (name: string | undefined) =>
+        name ? (await (await caches.open(name)).keys()).length : 0;
+      // (this game's caches only: other sites may share the domain, as on GitHub
+      // Pages, « ngsw:/<their path>/:… »)
+      const scope = `ngsw:${new URL(document.baseURI).pathname}:`;
+      const ours = async () =>
+        (await caches.keys()).filter((n) => n.startsWith(scope));
+      // (the game's files the running version keeps: the most of the other versions)
+      const names = await ours();
+      const gameTotal = Math.max(
+        0,
+        ...(await Promise.all(
+          names
+            .filter(
+              (n) => n.endsWith(":assets:game:cache") && !n.includes(hash)
+            )
+            .map((n) => count(n))
+        ))
+      );
+      while (run === this.measuring && this.state() === "downloading") {
+        const now = await ours();
+        const mine = (group: string) =>
+          now.find((n) => n.endsWith(`:${hash}:assets:${group}:cache`));
+        const share = downloadShare(
+          appTotal,
+          await count(mine("app")),
+          gameTotal,
+          await count(mine("game"))
+        );
+        if (run === this.measuring && this.state() === "downloading") {
+          this.progress.set(Math.max(this.progress() ?? 0, share));
+        }
+        await new Promise((resolve) => setTimeout(resolve, MEASURE_EVERY));
+      }
+    } catch {
+      // (not measured: the bar keeps waiting)
+    }
+  }
+
   private watch() {
     const swUpdate = this.swUpdate as SwUpdate;
     swUpdate.versionUpdates
@@ -86,10 +170,13 @@ export class AppUpdateService {
           case "VERSION_DETECTED":
             this.next.set(versionOf(event.version.appData));
             this.state.set("downloading");
+            this.progress.set(null);
+            void this.measure(event.version.hash);
             break;
           case "VERSION_READY":
             this.next.set(versionOf(event.latestVersion.appData));
             this.state.set("ready");
+            this.progress.set(1);
             break;
           case "VERSION_INSTALLATION_FAILED":
             // (a version already downloaded stays ready)

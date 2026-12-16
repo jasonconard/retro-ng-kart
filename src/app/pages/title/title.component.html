@@ -30,7 +30,19 @@
           }}</b>
           <span>{{ updateText() }}</span>
           @if (update.state() === "downloading") {
-            <span class="update-bar" aria-hidden="true"><i></i></span>
+            @let share = update.progress();
+            <span
+              class="update-bar"
+              [class.measured]="share !== null"
+              role="progressbar"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              [attr.aria-valuenow]="share === null ? null : percent(share)"
+              ><i [style.width.%]="share === null ? null : share * 100"></i
+            ></span>
+            @if (share !== null) {
+              <span class="update-percent">{{ percent(share) }} %</span>
+            }
           }
         </span>
         @if (update.state() === "ready") {

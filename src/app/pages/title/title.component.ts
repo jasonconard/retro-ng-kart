@@ -57,6 +57,11 @@ export class TitleComponent {
   /** Press Start pressed: the screen fades out */
   readonly leaving = signal(false);
 
+  /** The download's share, as a whole percentage */
+  percent(share: number) {
+    return Math.round(share * 100);
+  }
+
   /** The update takes Press Start's place (downloading, or ready to install) */
   readonly updating = computed(() => {
     const state = this.update.state();

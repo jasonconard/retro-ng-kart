@@ -59,6 +59,7 @@ describe("TitleComponent", () => {
       state: signal<UpdateState>("downloading"),
       next: signal("0.2.0"),
       putOff: signal(false),
+      progress: signal<number | null>(null),
       restart: vi.fn(),
     };
     const { fixture, navigate } = await create(false, update);
@@ -67,6 +68,12 @@ describe("TitleComponent", () => {
 
     expect(card().textContent).toContain("Mise à jour en cours");
     expect(card().textContent).toContain("0.2.0");
+    // (the download measured: the bar and its percentage)
+    expect(card().querySelector(".update-percent")).toBeNull();
+    update.progress.set(0.42);
+    await fixture.whenStable();
+    expect(card().querySelector(".update-bar.measured")).not.toBeNull();
+    expect(card().textContent).toContain("42 %");
     expect(fixture.nativeElement.querySelector(".press-start")).toBeNull();
     document.dispatchEvent(new KeyboardEvent("keydown", { key: " " }));
     await new Promise((done) => setTimeout(done, 350));

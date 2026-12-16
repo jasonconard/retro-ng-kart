@@ -1,7 +1,7 @@
 import { TestBed } from "@angular/core/testing";
 import { SwUpdate, VersionEvent } from "@angular/service-worker";
 import { Subject } from "rxjs";
-import { AppUpdateService } from "./app-update.service";
+import { AppUpdateService, downloadShare } from "./app-update.service";
 import packageJson from "../../../../package.json";
 
 /** A service worker standing in: its events pushed by the test */
@@ -94,5 +94,16 @@ describe("AppUpdateService", () => {
     const service = TestBed.inject(AppUpdateService);
     expect(service.enabled).toBe(false);
     expect(service.state()).toBe("idle");
+  });
+});
+
+describe("downloadShare: how far a new version's download is", () => {
+  it("counts the app's files and the game's ones kept, under 1 until ready", () => {
+    expect(downloadShare(10, 0, 0, 0)).toBe(0);
+    expect(downloadShare(10, 5, 10, 5)).toBe(0.5);
+    expect(downloadShare(10, 10, 0, 0)).toBe(0.99);
+    // (more files stored than listed: still under 1)
+    expect(downloadShare(4, 9, 2, 9)).toBe(0.99);
+    expect(downloadShare(0, 0, 0, 0)).toBe(0);
   });
 });
