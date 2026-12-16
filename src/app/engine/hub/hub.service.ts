@@ -448,6 +448,37 @@ export interface HubHud {
 /** A moment for the page to paint (the loading bar) before a long synchronous step */
 const nextPaint = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
+/**
+ * The pipelines the last loading compiled, per renderer and profile (the next
+ * loading's gauge: out of as many)
+ */
+const PIPELINE_COUNTS_KEY = "retro-ng-kart.hubPipelines";
+/**
+ * The first loading's guess (none kept yet: ~200 on the tablet's profile, WebGPU),
+ * else the gauge full at once, its count growing as fast as its pipelines are made
+ */
+const PIPELINES_GUESS = 200;
+
+function readPipelineCounts(): Record<string, number> {
+  try {
+    const raw = globalThis.localStorage?.getItem(PIPELINE_COUNTS_KEY);
+    return raw ? (JSON.parse(raw) as Record<string, number>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writePipelineCounts(counts: Record<string, number>) {
+  try {
+    globalThis.localStorage?.setItem(
+      PIPELINE_COUNTS_KEY,
+      JSON.stringify(counts)
+    );
+  } catch {
+    // (no room: the gauge counts as it goes)
+  }
+}
+
 @Injectable({ providedIn: "root" })
 export class HubService implements HubDebugHost {
   private racerService = inject(RacerService);
@@ -875,7 +906,7 @@ export class HubService implements HubDebugHost {
       }
       this.props.update(spawn.x, spawn.y, true);
       // Every prop type's shader compiled now, not when it first comes near
-      this.loadStep(0.92, "Préparation des matériaux");
+      this.loadStep(0.88, "Textures du sol");
       await kartModel.catch(() => false);
       if (!this.running) {
         return;
@@ -899,9 +930,10 @@ export class HubService implements HubDebugHost {
         return;
       }
       this.compileScene((compile) => this.props.compileAll(compile));
-      // (compiled in the background, the loading screen waiting)
+      // (compiled in the background, the loading screen waiting: its gauge filled
+      // pipeline by pipeline)
       if (this.compiling) {
-        await this.compiling;
+        await this.followCompile(this.compiling);
         this.compiling = null;
         if (!this.running) {
           return;
@@ -3301,6 +3333,43 @@ export class HubService implements HubDebugHost {
    * format another: pipelines of its own). `reveal` runs a compile with every
    * prop type's mesh shown (HubProps.compileAll).
    */
+  /**
+   * The loading's compile waited for, its gauge filled as its pipelines are made (out
+   * of as many as the last loading's at least: known only as they are asked for, the
+   * gauge not going back); their count kept for the next loading
+   */
+  private async followCompile(compiling: Promise<unknown>) {
+    const watch = this.compileWatch;
+    const from = { started: watch.started, ready: watch.ready };
+    const webgpu = (this.renderer?.backend as { isWebGPUBackend?: boolean })
+      ?.isWebGPUBackend;
+    const key = `${webgpu ? "webgpu" : "webgl2"}.${this.profile.id}`;
+    const counts = readPipelineCounts();
+    let shown = 0;
+    const show = () => {
+      const ready = watch.ready - from.ready;
+      const total = Math.max(
+        watch.started - from.started,
+        counts[key] ?? PIPELINES_GUESS,
+        1
+      );
+      shown = Math.max(shown, Math.min(1, ready / total));
+      this.loadStep(
+        0.9 + 0.09 * shown,
+        `Préparation des matériaux · ${Math.min(ready, total)} / ${total}`
+      );
+    };
+    show();
+    const timer = setInterval(show, 100);
+    try {
+      await compiling;
+    } finally {
+      clearInterval(timer);
+    }
+    counts[key] = watch.started - from.started;
+    writePipelineCounts(counts);
+  }
+
   private compileScene(reveal: (compile: () => void) => void) {
     const renderer = this.renderer;
     this.adaptForNodes();

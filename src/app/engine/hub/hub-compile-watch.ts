@@ -86,13 +86,19 @@ interface Wrappable {
     isWebGPUBackend?: boolean;
     createRenderPipeline?: (
       renderObject: RenderObjectLike,
-      promises: unknown
+      promises: Promise<unknown>[] | null
     ) => unknown;
   };
   _nodes?: { getForRender?: (...args: unknown[]) => unknown };
 }
 
 export class HubCompileWatch {
+  /**
+   * The pipelines made in the background since attached: asked for, and ready (the
+   * loading's gauge follows them)
+   */
+  started = 0;
+  ready = 0;
   private playing = false;
   private since = 0;
   private backend: CompileStats["backend"] = "?";
@@ -122,9 +128,21 @@ export class HubCompileWatch {
       this.backend = backend.isWebGPUBackend ? "webgpu" : "webgl2";
     }
     if (backend && create) {
+      this.started = 0;
+      this.ready = 0;
       backend.createRenderPipeline = (renderObject, promises) => {
         this.pipeline(renderObject, !promises);
-        return create.call(backend, renderObject, promises);
+        const before = promises?.length ?? 0;
+        const result = create.call(backend, renderObject, promises);
+        // (made in the background: its promise followed, for the loading's gauge)
+        if (promises && promises.length > before) {
+          this.started++;
+          const done = () => {
+            this.ready++;
+          };
+          void promises.at(-1).then(done, done);
+        }
+        return result;
       };
     }
     const nodes = target._nodes;
