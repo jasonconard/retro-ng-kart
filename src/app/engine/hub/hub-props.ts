@@ -179,7 +179,7 @@ const SWAY: Record<string, Sway> = {
   swamptree: { bend: 2, leaves: 0.9 },
   // (the woods' variety: its trees sway, its trunks on the ground and stumps barely;
   // drawn in parts, see partSwayMaterial)
-  woodland: { bend: 5, leaves: 1.2 },
+  woodland: { bend: 5, leaves: 1.2, height: 32.5 },
   // (Forêt Potage: the giant carrots' leaves (2) and the broccoli trees' crowns (4)
   // swaying, ~30 high; the soup pot (1) and the vegetable heaps (8) still)
   soupprop: { bend: 3, leaves: 0.8, height: 30, still: 1 | 8 },
@@ -19589,6 +19589,22 @@ export const SPLIT_VARIANTS: Record<string, readonly number[]> = {
   // And each one's height its own: the kart jumps over a row of solar panels, not over
   // the radio tower)
   marsbase: Object.values(MARS_BASE.bits),
+  // (the themed lands' small pieces and buildings, one shown each: in one mesh, each
+  // instance ran every piece's triangles, folded away in the vertex shader — Forêt
+  // Potage's 700 carrots and broccoli the soup pot's 1 265 too, ~1 700 000 triangles
+  // drawn near it in a race, the iPad's frame dropped (the island flashing); one mesh
+  // each, ~330 000. Each one's height its own too)
+  soupprop: [1, 2, 4, 8],
+  woodland: [1, 2, 4, 8, 16],
+  potageprop: [1, 2, 4, 8, 16, 32, 64],
+  valhallaprop: [1, 2, 4, 8, 16, 32, 64, 128, 256],
+  nordprop: [1, 2, 4, 8, 16, 32],
+  gardenprop: [1, 2, 4, 8, 16, 32],
+  dojohall: [1, 2, 4, 8, 16, 32],
+  castlekeep: [1, 2, 4, 8, 16, 32, 64],
+  tinaprop: [1, 2, 4, 8, 16, 32],
+  vikingprop: [1, 2, 4, 8, 16, 32, 64, 128],
+  ninjaprop: [1, 2, 4],
 };
 
 /**
