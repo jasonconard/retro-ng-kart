@@ -220,7 +220,8 @@ button.prompt {
   }
   // (under the bar on the right, the map on the left)
   .tracked {
-    top: calc(max(8px, var(--safe-top)) + var(--bar, 48px) - 2px);
+    // (the round buttons, 44 px, stand taller than a phone's 40 px bar)
+    top: calc(max(8px, var(--safe-top)) + max(var(--bar, 48px), 44px) + 10px);
     padding: 4px 12px 4px 8px;
   }
   .prompt {
