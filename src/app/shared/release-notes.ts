@@ -15,6 +15,13 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.36",
+    date: "2026-12-16",
+    notes: [
+      "Le détail du compteur d'images par seconde dit aussi d'où viennent les images lentes.",
+    ],
+  },
+  {
     version: "0.1.35",
     date: "2026-12-16",
     notes: ["Sur tablette, l'île est plus fluide en roulant."],
