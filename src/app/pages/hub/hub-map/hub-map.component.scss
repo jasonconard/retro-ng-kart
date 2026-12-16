@@ -983,3 +983,8 @@ canvas {
     }
   }
 }
+
+// (inside the pause: its keys at the pause's bottom)
+:host(.embedded) .foot {
+  display: none;
+}

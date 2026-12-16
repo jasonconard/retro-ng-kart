@@ -683,3 +683,8 @@ $portrait: "(max-width: 760px) and (orientation: portrait)";
     font-family: $rr-font;
   }
 }
+
+// (inside the pause: its keys at the pause's bottom)
+:host-context(app-hub-carnet.embedded) .keys {
+  display: none;
+}

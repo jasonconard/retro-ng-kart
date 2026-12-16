@@ -1,49 +1,81 @@
 <div class="backdrop" aria-hidden="true"></div>
 
+<!-- design/roam-riders.pen, « 4 · Pause »: one bar against the top (the place's
+  pill, the tabs between their keys, « Reprendre »); upright: the place over the tab,
+  the tabs at the bottom; on its side: a rail, « Reprendre » at its head -->
 <header class="bar">
-  <app-rr-logo class="logo" [slogan]="false" />
+  <span class="pill">{{ place() }}</span>
   <div class="where">
-    <span class="eyebrow">{{ "pause.title" | t }}</span>
-    <b>{{ place() }}</b>
+    <span class="eyebrow">{{ where().eyebrow }}</span>
+    <b>{{ where().name }}</b>
   </div>
+  @if (!touch) {
+    <button
+      type="button"
+      class="shoulder left"
+      tabindex="-1"
+      aria-hidden="true"
+      (click)="cycle(-1)"
+    >
+      {{ padActive() ? "LB" : "⇧ Tab" }}
+    </button>
+  }
+  <nav class="tabs" role="tablist">
+    <!-- (a phone on its side: « Reprendre » heads the rail) -->
+    <button
+      type="button"
+      class="tab rail-resume"
+      data-sfx="back"
+      (click)="resume()"
+    >
+      <app-icon name="play" />
+      <span class="label">{{ "pause.resume" | t }}</span>
+    </button>
+    @for (item of tabs; track item.id) {
+      <button
+        type="button"
+        role="tab"
+        class="tab"
+        [class.on]="tab() === item.id"
+        [attr.aria-selected]="tab() === item.id"
+        (click)="select(item.id)"
+      >
+        <app-icon [name]="item.icon" />
+        <span class="label">{{ item.label | t }}</span>
+        @if (item.id === "carnet" && carnet.freshCount() > 0) {
+          <i
+            class="badge"
+            role="img"
+            [attr.aria-label]="carnet.freshCount() + ' nouveautés'"
+          ></i>
+        }
+        @if (item.id === "online" && partySize() > 0) {
+          <i
+            class="badge cyan"
+            role="img"
+            [attr.aria-label]="partySize() + ' joueurs'"
+          ></i>
+        }
+      </button>
+    }
+  </nav>
+  @if (!touch) {
+    <button
+      type="button"
+      class="shoulder right"
+      tabindex="-1"
+      aria-hidden="true"
+      (click)="cycle(1)"
+    >
+      {{ padActive() ? "RB" : "Tab" }}
+    </button>
+  }
   <button type="button" class="resume" data-sfx="back" (click)="resume()">
     <app-icon name="play" />
     <span>{{ "pause.resume" | t }}</span>
     <kbd>Échap</kbd>
   </button>
 </header>
-
-<nav class="tabs" role="tablist">
-  <!-- (a phone on its side: « Reprendre » heads the rail, no bar over the tab) -->
-  <button
-    type="button"
-    class="tab rail-resume"
-    data-sfx="back"
-    (click)="resume()"
-  >
-    <app-icon name="play" />
-    <span class="label">{{ "pause.resume" | t }}</span>
-  </button>
-  @for (item of tabs; track item.id) {
-    <button
-      type="button"
-      role="tab"
-      class="tab"
-      [class.on]="tab() === item.id"
-      [attr.aria-selected]="tab() === item.id"
-      (click)="select(item.id)"
-    >
-      <app-icon [name]="item.icon" />
-      <span class="label">{{ item.label | t }}</span>
-      @if (item.id === "carnet" && carnet.freshCount() > 0) {
-        <i class="badge">{{ carnet.freshCount() }}</i>
-      }
-      @if (item.id === "online" && partySize() > 0) {
-        <i class="badge cyan">{{ partySize() }}</i>
-      }
-    </button>
-  }
-</nav>
 
 <main class="content" [class]="'content tab-' + tab()">
   @switch (tab()) {
@@ -78,7 +110,25 @@
   }
 </main>
 
-<footer class="keys" aria-hidden="true">
-  <span><kbd>Tab</kbd>{{ "pause.hint.tabs" | t }}</span>
-  <span><kbd>Échap</kbd>{{ "pause.hint.resume" | t }}</span>
+<footer class="keys">
+  <span class="hints" aria-hidden="true">
+    @for (hint of hints(); track hint.label) {
+      <span class="hint">
+        @if (padActive()) {
+          @for (glyph of hint.pad; track glyph) {
+            <app-pad-button [glyph]="glyph" />
+          }
+        } @else {
+          <app-key-cap [key]="hint.key" />
+        }
+        {{ hint.label }}
+      </span>
+    }
+  </span>
+  @if (tab() !== "options") {
+    <button type="button" class="to-title" (click)="select('options')">
+      <app-icon name="log-out" />
+      Retour au titre (Options)
+    </button>
+  }
 </footer>

@@ -501,8 +501,10 @@ $wide: "(min-width: 1000px) and (min-height: 521px)";
     inset: 0;
     padding: 0;
   }
+  // (its keys at the pause's bottom)
   .backdrop,
-  .head .round-btn {
+  .head .round-btn,
+  .keys {
     display: none;
   }
   .sheet {

@@ -306,6 +306,21 @@ export class HubPageComponent implements OnDestroy {
     }
     return ["Île n°1", hud.biome, hud.clock].filter(Boolean).join(" · ");
   });
+  /** The pause upright: the area and the time over the place's name */
+  readonly pauseWhere = computed(() => {
+    const hud = this.hub.hud();
+    const race = this.hub.raceHud();
+    if (race) {
+      return {
+        eyebrow: race.battle ? "Bataille" : `Tour ${race.lap} / ${race.laps}`,
+        name: race.name,
+      };
+    }
+    return {
+      eyebrow: [hud.biome, hud.clock].filter(Boolean).join(" · "),
+      name: hud.site?.name ?? "Île n°1",
+    };
+  });
 
   toggleMap(open = !this.mapOpen()) {
     // (a race on the island: no map, nobody leaves its dome)

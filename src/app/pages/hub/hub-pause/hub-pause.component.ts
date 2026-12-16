@@ -12,7 +12,13 @@ import {
 import { CarnetService } from "../../../engine/hub/carnet/carnet.service";
 import { MultiService } from "../../../engine/multi/multi.service";
 import { IconComponent } from "../../../menu/ui/icon.component";
-import { RrLogoComponent } from "../../../shared/rr-logo/rr-logo.component";
+import {
+  KeyCapComponent,
+  PadButtonComponent,
+  PadGlyph,
+} from "../../../shared/pad-key/pad-key.component";
+import { GamepadService } from "../../../engine/services/gamepad.service";
+import { ControlsService } from "../../../engine/services/controls.service";
 import { TextKey, TranslatePipe } from "../../../shared/i18n/i18n.service";
 import { MenuSfxService } from "../../../shared/services/menu-sfx.service";
 import { GarageBoardComponent } from "../../workshop/garage-board.component";
@@ -37,9 +43,59 @@ export const PAUSE_TABS: { id: PauseTabId; icon: string; label: TextKey }[] = [
   { id: "options", icon: "settings", label: "pause.tab.options" },
 ];
 
+/** A key's hint at the bottom: the keyboard's key, the pad's buttons, what it does */
+interface PauseHint {
+  key: string;
+  pad: PadGlyph[];
+  label: string;
+}
+
+const RESUME: PauseHint = { key: "Échap", pad: ["B"], label: "Reprendre" };
+const TABS_HINT: PauseHint = {
+  key: "Tab",
+  pad: ["LB", "RB"],
+  label: "Onglets",
+};
+
+/** Each tab's keys (design/roam-riders.pen, the « Aides » under each screen) */
+const PAUSE_HINTS: Record<PauseTabId, PauseHint[]> = {
+  map: [
+    { key: "↵", pad: ["A"], label: "Voyage rapide" },
+    { key: "C", pad: ["Y"], label: "Centrer sur moi" },
+    RESUME,
+  ],
+  challenges: [
+    { key: "↵", pad: ["A"], label: "Voyage rapide" },
+    { key: "C", pad: ["Y"], label: "Suivre ce défi" },
+    { key: "← →", pad: [], label: "Région" },
+    RESUME,
+  ],
+  carnet: [
+    { key: "↵", pad: ["A"], label: "Ouvrir" },
+    { key: "F", pad: ["X"], label: "Lieux / animaux" },
+    RESUME,
+  ],
+  garage: [
+    TABS_HINT,
+    { key: "C", pad: ["Y"], label: "Aléatoire" },
+    { key: "Q E", pad: [], label: "Tourner" },
+    RESUME,
+  ],
+  online: [{ key: "↵", pad: ["A"], label: "Choisir" }, TABS_HINT, RESUME],
+  options: [{ key: "↵", pad: ["A"], label: "Changer" }, TABS_HINT, RESUME],
+};
+
+/** A notebook's page open */
+const CARNET_PAGE_HINTS: PauseHint[] = [
+  { key: "Échap", pad: ["B"], label: "Retour au carnet" },
+  { key: "← →", pad: [], label: "Fiche précédente / suivante" },
+  { key: "↵", pad: ["A"], label: "Voir sur la carte" },
+  { key: "V", pad: [], label: "Voyage rapide" },
+];
+
 /**
  * The island's pause (Roam Riders): its tabs (Carte, Défis, Carnet, Garage, En ligne,
- * Options) under a bar with the logo and « Reprendre ». The map, the notebook and the
+ * Options) in a bar with the place and « Reprendre ». The map, the notebook and the
  * online screen are the island's own, shown inside their tab. Keys from the hub's page
  * (onKey): Tab / Shift+Tab (RB / LB) change the tab, Escape resumes (a tab's own
  * screen first: a notebook page, an aimed point, the effects).
@@ -51,7 +107,8 @@ export const PAUSE_TABS: { id: PauseTabId; icon: string; label: TextKey }[] = [
   styleUrls: ["./hub-pause.component.scss"],
   imports: [
     IconComponent,
-    RrLogoComponent,
+    KeyCapComponent,
+    PadButtonComponent,
     TranslatePipe,
     GarageBoardComponent,
     HubMapComponent,
@@ -71,12 +128,20 @@ export class HubPauseComponent implements OnDestroy {
   readonly tab = model<PauseTabId>("map");
   /** Where the kart waits ("Île n°1 · Prairie · 09:00") */
   readonly place = input("");
+  /** Upright: the line over the place's name, and its name */
+  readonly where = input<{ eyebrow: string; name: string }>({
+    eyebrow: "",
+    name: "",
+  });
   /** A party code to join (a shared link) */
   readonly joinCode = input<string | null>(null);
   readonly resumed = output<void>();
   readonly quit = output<void>();
 
   readonly tabs = PAUSE_TABS;
+  readonly padActive = inject(GamepadService).active;
+  /** (no keys to show on a touch screen) */
+  readonly touch = inject(ControlsService).isTouchDevice;
   private readonly mapView = viewChild(HubMapComponent);
   private readonly carnetView = viewChild(HubCarnetComponent);
   private readonly multiView = viewChild(HubMultiComponent);
@@ -84,6 +149,15 @@ export class HubPauseComponent implements OnDestroy {
   private readonly options = viewChild(OptionsPanelComponent);
   private readonly challengesView = viewChild(ChallengesPanelComponent);
   readonly challenges = inject(ChallengeService);
+
+  /** The keys of the tab shown (a key with no pad button: hidden on a pad) */
+  readonly hints = computed(() => {
+    const list =
+      this.tab() === "carnet" && this.carnet.openId()
+        ? CARNET_PAGE_HINTS
+        : PAUSE_HINTS[this.tab()];
+    return this.padActive() ? list.filter((h) => h.pad.length) : list;
+  });
 
   /** The online tab's badge: the party's size */
   readonly partySize = computed(() =>

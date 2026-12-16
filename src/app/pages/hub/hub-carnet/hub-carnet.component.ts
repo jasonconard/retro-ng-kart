@@ -47,7 +47,6 @@ import { CarnetPageComponent, CarnetMapTarget } from "./carnet-page.component";
 import {
   CarnetEntry,
   FAUNA_GROUP_NAMES,
-  PLACE_BIOMES,
   biomeName,
   placeEntries,
   speciesEntries,
@@ -84,7 +83,7 @@ interface SideFilter {
  * places found (Découvertes) and the animals seen (Faune), a grid of cards (the ones
  * not found yet a silhouette, their region as a hint), a page per card. Opened from
  * the island's pause; its keys come from the hub's page (onKey): the arrows move,
- * Enter opens, Escape goes back, Tab (LB / RB) changes tab, F (X) filters.
+ * Enter opens, Escape goes back, Tab or F (X) changes tab (Lieux / Animaux).
  */
 /** The medal to win next (« médaille d'argent ») */
 const MEDAL_NAMES = ["de bronze", "d'argent", "d'or"] as const;
@@ -304,10 +303,10 @@ export class HubCarnetComponent implements OnDestroy {
     if (!this.group()) {
       this.group.set(CARNET_FAUNA_GROUPS[0].id);
     }
-    // (the pad's X: the filter; the other buttons come as keys)
+    // (the pad's X: Lieux / Animaux; the other buttons come as keys)
     const presses = this.pad.pressed$.subscribe(({ button, driving }) => {
-      if (button === PAD.X && !driving) {
-        this.cycleFilter();
+      if (button === PAD.X && !driving && !this.openId()) {
+        this.cycleTab();
       }
     });
     inject(DestroyRef).onDestroy(() => presses.unsubscribe());
@@ -383,22 +382,6 @@ export class HubCarnetComponent implements OnDestroy {
     }
   }
 
-  /** X (F): the next biome (Découvertes), the next order (Faune) */
-  cycleFilter() {
-    if (this.openId()) {
-      return;
-    }
-    if (this.tab() === "places") {
-      const list = [null, ...PLACE_BIOMES];
-      const index = list.indexOf(this.biome());
-      this.biome.set(list[(index + 1) % list.length]);
-    } else {
-      const order: FaunaSort[] = ["catalog", "count", "name"];
-      this.sort.set(order[(order.indexOf(this.sort()) + 1) % order.length]);
-    }
-    this.sfx.play("move");
-  }
-
   /** A card chosen: its page (the ones not found: nothing to read yet) */
   openEntry(entry: CarnetEntry) {
     if (!entry.found) {
@@ -471,8 +454,8 @@ export class HubCarnetComponent implements OnDestroy {
         return;
       case "f":
       case "F":
-        if (!event.repeat) {
-          this.cycleFilter();
+        if (!event.repeat && !this.openId()) {
+          this.cycleTab();
         }
         return;
       case "ArrowLeft":
