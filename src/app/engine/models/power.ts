@@ -15,7 +15,13 @@ export type PowerId =
   | "burger"
   | "shootingStar"
   | "tripleStar"
-  | "snatch";
+  | "snatch"
+  | "rainbow"
+  | "ufo"
+  | "missile"
+  | "tripleMissile"
+  | "elekBall"
+  | "comet";
 
 /** What the AI does with it: go faster, hit someone ahead, drop it behind, defend */
 export type PowerKind = "boost" | "attack" | "trap" | "defense" | "area";
@@ -238,12 +244,103 @@ export const POWERS: Record<PowerId, PowerInfo> = {
     hold: false,
     breakable: true,
   },
+  rainbow: {
+    id: "rainbow",
+    name: "Fleur arc-en-ciel",
+    driverId: "luna-star",
+    icon: ICONS + "rainbow.png",
+    kind: "boost",
+    uses: 1,
+    description: "Un long coup de vitesse, le kart brille arc-en-ciel",
+    aim: "none",
+    back: false,
+    hold: false,
+    breakable: false,
+  },
+  ufo: {
+    id: "ufo",
+    name: "O.V.N.I",
+    driverId: "loki",
+    icon: ICONS + "ufo.png",
+    kind: "attack",
+    uses: 1,
+    description:
+      "Une soucoupe file vers le premier et le foudroie d'un rayon : salto",
+    aim: "none",
+    back: false,
+    hold: false,
+    breakable: false,
+  },
+  missile: {
+    id: "missile",
+    name: "Missile",
+    driverId: "captain-bolt",
+    icon: ICONS + "missile.png",
+    kind: "attack",
+    uses: 1,
+    description:
+      "Un missile suit la piste jusqu'au kart devant toi (le dernier, si tu es premier)",
+    aim: "lock",
+    back: false,
+    hold: false,
+    breakable: false,
+  },
+  tripleMissile: {
+    id: "tripleMissile",
+    name: "Missiles ×3",
+    driverId: "captain-bolt",
+    icon: ICONS + "missile-3.png",
+    kind: "attack",
+    uses: 3,
+    description: "3 missiles à tête chercheuse",
+    aim: "lock",
+    back: false,
+    hold: false,
+    breakable: false,
+  },
+  elekBall: {
+    id: "elekBall",
+    name: "Boule elek",
+    driverId: "captain-bolt",
+    icon: ICONS + "elek-ball.png",
+    kind: "boost",
+    uses: 1,
+    description:
+      "Bouclier doré incassable, le kart file seul sur la piste (5 s) et écarte les autres",
+    aim: "none",
+    back: false,
+    hold: false,
+    breakable: false,
+  },
+  comet: {
+    id: "comet",
+    name: "Comète",
+    driverId: "rex-rumble",
+    icon: ICONS + "comet.png",
+    kind: "boost",
+    uses: 1,
+    description:
+      "Boule de feu géante (2 s) : très vite, les karts touchés font un salto",
+    aim: "none",
+    back: false,
+    hold: false,
+    breakable: false,
+  },
 };
 
 export const POWER_IDS = Object.keys(POWERS) as PowerId[];
 
-/** An object drawn less often than the others of its kind (its share of their chance) */
-const DRAW_SHARE: Partial<Record<PowerId, number>> = { tripleStar: 0.5 };
+/**
+ * An object drawn less often than the others of its kind (its share of their
+ * chance): the UFO very rare (and twice a race at most: world/powers.ts UFO_MAX)
+ */
+const DRAW_SHARE: Partial<Record<PowerId, number>> = {
+  tripleStar: 0.5,
+  tripleMissile: 0.5,
+  comet: 0.6,
+  elekBall: 0.6,
+  ufo: 0.12,
+};
 
 /**
  * Chances of each object by the place in the race (0: first, 1: last): the leaders
@@ -272,14 +369,18 @@ const LUCK_SHIFT = 0.06;
 /**
  * An object drawn at random with these chances (`random` in [0, 1)). Luck above
  * average draws as if a little further back (more boosts and attacks), below as
- * if a little further ahead.
+ * if a little further ahead. `without`: objects not drawn (the UFO twice drawn).
  */
 export function drawPower(
   rank: number,
   random = Math.random(),
-  luck = LUCK_NEUTRAL
+  luck = LUCK_NEUTRAL,
+  without: readonly PowerId[] = []
 ): PowerId {
   const weights = powerWeights(rank + (luck - LUCK_NEUTRAL) * LUCK_SHIFT);
+  for (const id of without) {
+    weights[id] = 0;
+  }
   const total = POWER_IDS.reduce((sum, id) => sum + weights[id], 0);
   let left = random * total;
   for (const id of POWER_IDS) {
@@ -288,5 +389,5 @@ export function drawPower(
       return id;
     }
   }
-  return POWER_IDS.at(-1);
+  return [...POWER_IDS].reverse().find((id) => weights[id] > 0) ?? POWER_IDS[0];
 }

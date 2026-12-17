@@ -307,6 +307,35 @@ describe("the objects of a race together (host and guest)", () => {
     expect(copy.holding).toBe(false);
   });
 
+  it("the new objects together: the host's AI comet somersaults the guest, the guest's elek ball holds on the host", () => {
+    const { host, guest } = pair();
+    const mine = guest.karts.get("g") as Racer;
+    const copy = host.karts.get("g") as Racer;
+    const ai = host.karts.get("a1") as Racer;
+    ai.x = 0;
+    ai.y = 34;
+    ai.power = "comet";
+    ai.powerUses = 1;
+    host.powers.use(ai, 1000);
+    host.powers.update(1016);
+    flush(host, guest, 1020);
+    expect(mine.flipAt).toBe(1020);
+    expect(mine.spinUntil).toBeGreaterThan(1020);
+    // (its fire seen on the guest's screen too)
+    expect(guest.karts.get("a1")?.cometUntil).toBe(3020);
+    for (const g of [mine, copy]) {
+      g.power = "elekBall";
+      g.powerUses = 1;
+      g.spinUntil = -1;
+      g.safeUntil = -1;
+    }
+    guest.powers.use(mine, 5000);
+    expect(mine.elekUntil).toBe(10_000);
+    flush(host, guest, 5000);
+    expect(copy.elekUntil).toBe(10_000);
+    expect(host.powers.hit(copy, 5100, 800)).toBe(false);
+  });
+
   it("decodes the objects' messages, refuses the wrong ones", () => {
     const messages: ItemMessage[] = [
       { t: "use", a: [0, -1, 1], s: [1, 2, 3, 0.5, 2] },

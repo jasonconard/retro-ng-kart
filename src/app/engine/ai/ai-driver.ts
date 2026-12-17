@@ -237,7 +237,15 @@ export function getAiActions(
     care
   );
   // (its own mini-turbo goes over its top speed: not held back on a clear road)
-  const turbo = racer.turboUntil > performance.now() ? racer.bonus || 1 : 1;
+  // (the objects that run over it too: the rainbow flower, the comet, the elek ball)
+  const clock = performance.now();
+  const turbo =
+    racer.turboUntil > clock ||
+    racer.rainbowUntil > clock ||
+    racer.cometUntil > clock ||
+    racer.elekUntil > clock
+      ? racer.bonus || 1
+      : 1;
   const bend = Math.min(plan[ai.lineIndex], plan[(ai.lineIndex + 1) % count]);
   // (its own pace: over it, it only lifts off)
   const allowed = Math.min(bend, topSpeed * ai.skill * Math.max(1, turbo));

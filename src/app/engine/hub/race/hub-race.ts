@@ -19,6 +19,7 @@ import { bumpKarts } from "../../race/kart-bumps";
 import {
   PowerKey,
   RaceItems,
+  autopilot,
   clearItems,
   poisonAi,
   rankShare,
@@ -666,7 +667,12 @@ export class HubRace {
       return;
     }
     const input = this.host.playerActions();
-    this.host.applyActions(racer, spinning ? SPIN_ACTIONS : input);
+    // (the elek ball: the kart drives itself along the line; a battle has none)
+    const auto =
+      this.items && !this.rules.battle
+        ? autopilot(racer, this.course.racingLine, now)
+        : null;
+    this.host.applyActions(racer, spinning ? SPIN_ACTIONS : (auto ?? input));
     this.powerKey.press(
       this.items,
       racer,

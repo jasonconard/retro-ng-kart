@@ -55,9 +55,12 @@ import { POWER_IDS, PowerId } from "../models/power";
  *    place of ahead / behind.
  * 8: the objects reworked: a heavy hit (fx heavy, the flip flag), slowed (fx slow),
  *    an object held behind its kart (hold, held), the three stars (tripleStar).
+ * 9: the new objects (rainbow, ufo, missile, tripleMissile, elekBall, comet): their
+ *    ids in use, used, fx and carry; their effects played from the use on every
+ *    side, their hits judged by the host as the others'.
  */
 
-export const PROTOCOL = 8;
+export const PROTOCOL = 9;
 
 /** What a player looks like: the driver and the garage's parts (ids) */
 export interface KartLook {

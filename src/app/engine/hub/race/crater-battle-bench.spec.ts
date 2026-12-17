@@ -507,6 +507,7 @@ describe("The Bataille du Cratère: eight AIs, on the island and on its map", ()
     };
     const powers = new Powers(new Scene(), run.active, powerHost, null, {
       spots: arena.itemSpots,
+      battle: true,
       ...options,
     });
     const use = powers.use.bind(powers);

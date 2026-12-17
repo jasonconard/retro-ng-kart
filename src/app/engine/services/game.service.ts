@@ -108,6 +108,7 @@ import { COIN_PICKUP, ChallengeObjects } from "../world/challenge-objects";
 import { PowerHost, Powers } from "../world/powers";
 import {
   PowerKey,
+  autopilot,
   poisonAi,
   powerSound,
   rankShare,
@@ -596,6 +597,7 @@ export class GameService {
                   ? CRAZY_BOX_RESPAWN
                   : undefined,
                 surface: this.surface,
+                battle: !!race.rules.battle,
               }
             );
           }
@@ -1157,7 +1159,11 @@ export class GameService {
         this.powers?.updateAi(racer, now);
       } else {
         const input = this.controlsService.getAction();
-        const actions = spinning ? GameService.SPIN_ACTIONS : input;
+        // (the elek ball: the kart drives itself along the line, race/kart-items.ts)
+        const auto = race.rules.battle
+          ? null
+          : autopilot(racer, this.line, now);
+        const actions = spinning ? GameService.SPIN_ACTIONS : (auto ?? input);
         this.applyActions(racer, actions);
         this.powerKey.press(
           this.powers,
@@ -2564,12 +2570,24 @@ export class GameService {
   /** The kart's colors at its place: dark at night but under the lamps */
   private lightKart(racer: Racer, x: number, y: number) {
     const lighting = this.race.circuit.lighting;
+    // (the rainbow flower: the kart's colours running through the rainbow)
+    const now = performance.now();
+    const rainbow = racer.rainbowUntil > now;
+    const material = racer.design.material;
     if (!lighting) {
+      if (rainbow) {
+        material.color.setHSL((now / 400) % 1, 1, 0.75);
+        this.rainbowKarts.add(racer);
+      } else if (this.rainbowKarts.delete(racer)) {
+        material.color.setRGB(1, 1, 1);
+        if (racer.tint !== null) {
+          material.color.multiply(this.tintColor.setHex(racer.tint));
+        }
+      }
       return;
     }
     const light = this.circuitService.lightAt(x, y, this.light);
     const min = lighting.minKartLight;
-    const material = racer.design.material;
     material.color.setRGB(
       Math.max(min, light[0]),
       Math.max(min, light[1]),
@@ -2578,7 +2596,16 @@ export class GameService {
     if (racer.tint !== null) {
       material.color.multiply(this.tintColor.setHex(racer.tint));
     }
+    if (rainbow) {
+      material.color.multiply(
+        this.rainbowColor.setHSL((now / 400) % 1, 1, 0.75)
+      );
+    }
   }
+
+  /** The karts tinted by the rainbow flower (their colours given back after it) */
+  private readonly rainbowKarts = new Set<Racer>();
+  private readonly rainbowColor = new Color();
 
   private readonly tintColor = new Color();
 

@@ -30,6 +30,12 @@ describe("the objects' aim (power-aim)", () => {
       shootingStar: "line",
       tripleStar: "line",
       snatch: "none",
+      rainbow: "none",
+      ufo: "none",
+      missile: "lock",
+      tripleMissile: "lock",
+      elekBall: "none",
+      comet: "none",
     });
     expect(POWERS.magicHat.back).toBe(false);
     expect(POWERS.potion.back).toBe(true);

@@ -1,5 +1,6 @@
-import { Actions } from "../ai/ai-driver";
-import { MoveAction, Racer } from "../models/racer";
+import { Actions, getAiActions } from "../ai/ai-driver";
+import { RacingLine } from "../ai/racing-line";
+import { AiState, MoveAction, Racer } from "../models/racer";
 import { AIM_BACK, AIM_FORWARD, POWERS, PowerAim } from "../models/power";
 import { keyAim } from "../world/power-aim";
 import { SoundKey } from "../models/sound";
@@ -110,6 +111,37 @@ export class PowerKey {
   }
 }
 
+/** The player's kart driven by the elek ball: its line's state (as an AI's) */
+const AUTOPILOTS = new WeakMap<Racer, AiState>();
+
+/**
+ * The elek ball (world/powers.ts): the player's kart drives itself along the racing
+ * line, as an AI does (its keys while the ball lasts; null: not now, or no line to
+ * follow — a battle, where the player keeps its kart). The AIs follow their line
+ * anyway.
+ */
+export function autopilot(
+  racer: Racer,
+  line: RacingLine | null | undefined,
+  now: number
+): Actions | null {
+  if (racer.ai || !line || racer.elekUntil <= now) {
+    return null;
+  }
+  let ai = AUTOPILOTS.get(racer);
+  if (!ai) {
+    // (its index found on the whole line at its first step: far from point 0)
+    ai = { lineIndex: 0, offset: 0, skill: 1, stuckTicks: 0, recoverTicks: 0 };
+    AUTOPILOTS.set(racer, ai);
+  }
+  racer.ai = ai;
+  try {
+    return getAiActions(racer, line, topSpeed(racer));
+  } finally {
+    racer.ai = null;
+  }
+}
+
 /** A poisoned AI can't see well: it zigzags */
 export function poisonAi(racer: Racer, actions: Actions, now: number): Actions {
   if (racer.poisonUntil <= now) {
@@ -187,5 +219,8 @@ export function clearItems(racer: Racer) {
   racer.poisonUntil = -1;
   racer.holding = false;
   racer.slowUntil = -1;
+  racer.rainbowUntil = -1;
+  racer.cometUntil = -1;
+  racer.elekUntil = -1;
   racer.draftTicks = 0;
 }

@@ -2,7 +2,12 @@ import {
   AdditiveBlending,
   BoxGeometry,
   BufferAttribute,
+  BufferGeometry,
+  Color,
+  ConeGeometry,
+  CylinderGeometry,
   DoubleSide,
+  Group,
   Mesh,
   MeshBasicMaterial,
   NearestFilter,
@@ -74,6 +79,49 @@ const CARROT = { boost: 1.45, time: 1300 };
 /** The burger: the carrot's boost */
 const BURGER = CARROT;
 const SHIELD_TIME = 10_000;
+/** The rainbow flower: the carrot's boost, twice as long */
+const RAINBOW = { boost: CARROT.boost, time: CARROT.time * 2 };
+/**
+ * The comet: a fireball, its top speed twice its own this long; a kart it touches
+ * (this close) gets a heavy hit; its fire's size
+ */
+const COMET = { boost: 2, time: 2000, radius: 10, size: 11 };
+/**
+ * The elek ball: an unbreakable golden shield this long, the kart driven along the
+ * racing line at 1.5 times its top speed; a kart it touches (this close) pushed
+ * aside (as the shockwave does), once in so long (ms)
+ */
+const ELEK = { boost: 1.5, time: 5000, radius: 10, push: 3.2, every: 450 };
+/** UFOs drawn in a race at most (all the karts together) */
+export const UFO_MAX = 2;
+/**
+ * The UFO: its height over the ground, its speed (px a tick, at least: faster than
+ * its prey), its beam (ticks; the hit at its middle), its flight away (ticks), its
+ * longest life (ticks), its saucer's radius
+ */
+const UFO = {
+  height: 18,
+  speed: 4.5,
+  beam: 40,
+  leave: 70,
+  life: 1500,
+  radius: 6,
+  climb: 0.6,
+};
+/**
+ * The missile: its speed (px a tick, at least: faster than its prey), its longest
+ * life (ticks), it leaves the racing line this close to its target, hits it this
+ * close; its life without a target (straight on); a battle's reach (no line to
+ * follow: the nearest kart this close)
+ */
+const MISSILE = {
+  speed: 5,
+  life: 720,
+  home: 34,
+  radius: 6,
+  alone: 90,
+  battleRange: 220,
+};
 /** One oil slick behind the kart: its size (map pixels), its life, where it hits */
 const OIL_SIZE = 18;
 const OIL_LIFE = 20_000;
@@ -147,6 +195,14 @@ const AI_SHOTS: Record<
   lightning: [LIGHTNING_RANGE, LIGHTNING_CONE],
 };
 const AI_HOLD_TIME = 1500;
+/** An AI uses a boost (the flower, the comet, the elek ball) further back than this */
+const AI_BOOST_RANK = 0.25;
+/**
+ * A straight road ahead (an AI's boost): the racing line's way over so many points,
+ * then the next as many, at most so far apart (cos)
+ */
+const STRAIGHT_POINTS = 10;
+const STRAIGHT_COS = 0.97;
 
 /**
  * On a relief (the island's): what lies on the road (a slick, a ring) is tilted to
@@ -155,6 +211,8 @@ const AI_HOLD_TIME = 1500;
 const RELIEF_REACH = 5;
 const RELIEF_LIFT = 1.3;
 const UP = new Vector3(0, 0, 1);
+/** A model's nose (the missile's) */
+const NOSE = new Vector3(0, 1, 0);
 /**
  * A ring (the shockwave's, the snatch's) on a relief: as wide as it grows, a plane
  * tilted to the slope under its centre would sink into a bump or float over a dip, so
@@ -241,6 +299,16 @@ export interface HitHow {
 }
 
 export interface PowersOptions {
+  /**
+   * The racing line, where the boxes are given as `spots` (the island's): the
+   * missiles follow it, the elek ball's kart too
+   */
+  line?: RacingLine | null;
+  /**
+   * A battle: the missile goes for the nearest kart (no standings), the elek ball
+   * drives no kart (no racing line to follow)
+   */
+  battle?: boolean;
   /**
    * Where the boxes are (else: rows across the racing line). `level`: a box's height
    * on a track with levels (`levels`): it stands on the ground of that level there
@@ -353,6 +421,40 @@ type Thing =
       gone?: boolean;
     }
   | {
+      /** A homing missile: along the racing line to its target, then straight at it */
+      kind: "missile";
+      x: number;
+      y: number;
+      vx: number;
+      vy: number;
+      level: number;
+      owner: Racer;
+      target: Racer | null;
+      /** Its point on the racing line (-1: it flies straight at its target) */
+      index: number;
+      ticks: number;
+      model: Group;
+    }
+  | {
+      /**
+       * The UFO: flies over the track to the first kart, beams it, leaves (the first
+       * kart's own: off into space at once)
+       */
+      kind: "ufo";
+      x: number;
+      y: number;
+      /** Its height (world) */
+      z: number;
+      owner: Racer;
+      target: Racer | null;
+      phase: "fly" | "beam" | "leave";
+      /** Ticks in its phase, in all */
+      ticks: number;
+      age: number;
+      model: Group;
+      beam: Mesh;
+    }
+  | {
       kind: "flash";
       at: number;
       life: number;
@@ -440,6 +542,28 @@ export class Powers {
   /** The objects held behind their karts, the stars round them (drawn) */
   private readonly held = new Map<Racer, Sprite>();
   private readonly orbits = new Map<Racer, Sprite[]>();
+  /** The glows round the karts: the rainbow's, the comet's fire, the elek ball's */
+  private readonly auras = new Map<
+    Racer,
+    { kind: "rainbow" | "comet" | "elek"; object: Mesh | Sprite }
+  >();
+  /** When the elek ball last pushed a kart aside (ms) */
+  private readonly pushed = new Map<Racer, number>();
+  /** The UFOs drawn in this race (UFO_MAX at most) */
+  private ufos = 0;
+  /** The racing line (the missiles follow it, the AIs look ahead on it) */
+  private readonly line: RacingLine | null;
+  private readonly battle: boolean;
+  /** The missile's, the UFO's, the glows' shapes, made with the first one */
+  private shapes: {
+    body: BufferGeometry;
+    tip: BufferGeometry;
+    saucer: BufferGeometry;
+    dome: BufferGeometry;
+    beam: BufferGeometry;
+    ball: BufferGeometry;
+  } | null = null;
+  private ticks = 0;
   /** The cubes' shape (the boxes on the sections), made with the first one */
   private boxGeometry: BoxGeometry | null = null;
   /** The slicks' sheen on the sections (made with the first one there) */
@@ -450,6 +574,9 @@ export class Powers {
   private readonly relief: boolean;
   private readonly levels: number | null;
   private readonly normal = new Vector3();
+  private readonly way = new Vector3();
+  private readonly tint = new Color();
+  private readonly solids = new Map<number, MeshBasicMaterial>();
   private readonly spin = new Quaternion();
   /** The player's sight (Powers.sight), made the first time it shows */
   private sightParts: { dots: Sprite[]; ring: Mesh; lock: Sprite } | null =
@@ -469,6 +596,8 @@ export class Powers {
     this.surface = options.surface ?? null;
     this.relief = options.relief ?? false;
     this.levels = options.levels ?? null;
+    this.battle = options.battle ?? false;
+    this.line = options.line ?? line;
     if (options.spots) {
       const material = this.spriteMaterial(IMG + "item-box.png");
       for (const spot of options.spots) {
@@ -495,7 +624,9 @@ export class Powers {
       this.meshMaterial(0xff_ff_ff, 0.8)
     );
     const sprite = new Sprite(this.spriteMaterial(IMG + "item-box.png"));
-    const things = [oil, ring, sprite];
+    // (the missile's, the UFO's solid colours)
+    const solid = new Mesh(new BoxGeometry(1, 1, 1), this.solid(0xff_ff_ff));
+    const things = [oil, ring, sprite, solid];
     for (const thing of things) {
       thing.position.set(x, -y, 0);
     }
@@ -595,6 +726,7 @@ export class Powers {
   // ---- Each tick ----
 
   update(now: number) {
+    this.ticks++;
     this.pickBoxes(now);
     for (const racer of this.racers) {
       if (racer.shieldUntil <= now) {
@@ -602,6 +734,7 @@ export class Powers {
       }
     }
     this.updateHeld(now);
+    this.updateEffects(now);
     this.updateThings(now);
   }
 
@@ -622,13 +755,7 @@ export class Powers {
           box.takenAt = now;
           if (racer.power === null && racer.powerRollUntil < now) {
             racer.powerRollUntil = now + ROLL_TIME;
-            racer.power =
-              this.host.draw?.(racer) ??
-              drawPower(
-                this.host.rankOf(racer),
-                Math.random(),
-                racer.driver?.stats?.luck
-              );
+            racer.power = this.drawFor(racer);
             racer.powerUses = POWERS[racer.power].uses;
             // The AIs wait a bit (and the right moment) to use it
             racer.powerUseAt = now + ROLL_TIME + 600 + Math.random() * 2500;
@@ -640,6 +767,28 @@ export class Powers {
         }
       }
     }
+  }
+
+  /**
+   * A box's object for the kart: the host's draw or by its place; the UFO twice in a
+   * race at most (then drawn again without it)
+   */
+  private drawFor(racer: Racer): PowerId {
+    const luck = racer.driver?.stats?.luck;
+    const rank = this.host.rankOf(racer);
+    let power = this.host.draw?.(racer) ?? drawPower(rank, Math.random(), luck);
+    if (power === "ufo" && this.ufos >= UFO_MAX) {
+      power = drawPower(rank, Math.random(), luck, ["ufo"]);
+    }
+    if (power === "ufo") {
+      this.ufos++;
+    }
+    return power;
+  }
+
+  /** UFOs drawn in this race so far */
+  get ufosDrawn(): number {
+    return this.ufos;
   }
 
   /** The object can be used (drawn, not spinning out) */
@@ -734,6 +883,25 @@ export class Powers {
         } else if (following(80)) {
           aim = AIM_BACK;
         }
+        break;
+      }
+      case "rainbow":
+      case "comet":
+      case "elekBall": {
+        // (behind in the race, or a straight road ahead)
+        aim =
+          this.host.rankOf(racer) > AI_BOOST_RANK || this.straightAhead(racer)
+            ? AIM_FORWARD
+            : null;
+        break;
+      }
+      case "missile":
+      case "tripleMissile": {
+        aim = this.missileTarget(racer) ? AIM_FORWARD : null;
+        break;
+      }
+      case "ufo": {
+        aim = AIM_FORWARD;
         break;
       }
     }
@@ -907,6 +1075,30 @@ export class Powers {
         this.launchStar(racer, way, 0);
         break;
       }
+      case "rainbow": {
+        racer.rainbowUntil = now + RAINBOW.time;
+        this.host.setBonus(racer, RAINBOW.boost, RAINBOW.time);
+        break;
+      }
+      case "comet": {
+        racer.cometUntil = now + COMET.time;
+        this.host.setBonus(racer, COMET.boost, COMET.time);
+        break;
+      }
+      case "elekBall": {
+        racer.elekUntil = now + ELEK.time;
+        this.host.setBonus(racer, ELEK.boost, ELEK.time);
+        break;
+      }
+      case "missile":
+      case "tripleMissile": {
+        this.launchMissile(racer);
+        break;
+      }
+      case "ufo": {
+        this.launchUfo(racer);
+        break;
+      }
       case "snatch": {
         // A ring around the kart: the nearest kart it touches with an object loses it
         this.ring(racer, now, 0xff_8a_2a, SNATCH_RADIUS);
@@ -959,6 +1151,563 @@ export class Powers {
     });
   }
 
+  // ---- The new objects: the missile, the UFO, the glows ----
+
+  /**
+   * The kart a missile goes for: the one just ahead in the race (the first's: the
+   * last); in a battle (no standings), the nearest in its reach. Null: nobody.
+   */
+  missileTarget(racer: Racer): Racer | null {
+    const others = this.racers.filter(
+      (other) => other !== racer && other.outAt < 0
+    );
+    if (this.battle) {
+      let best: Racer | null = null;
+      let bestDist = MISSILE.battleRange;
+      for (const other of others) {
+        const dist = Math.hypot(other.x - racer.x, other.y - racer.y);
+        if (other.fallStart < 0 && dist < bestDist) {
+          best = other;
+          bestDist = dist;
+        }
+      }
+      return best;
+    }
+    const mine = this.host.rankOf(racer);
+    let ahead: Racer | null = null;
+    let last: Racer | null = null;
+    for (const other of others) {
+      const rank = this.host.rankOf(other);
+      if (rank < mine && (!ahead || rank > this.host.rankOf(ahead))) {
+        ahead = other;
+      }
+      if (!last || rank > this.host.rankOf(last)) {
+        last = other;
+      }
+    }
+    return ahead ?? last;
+  }
+
+  /**
+   * The first kart (the UFO's prey): the best placed (a battle: the most hearts,
+   * then the most hits given), still in play
+   */
+  leader(): Racer | null {
+    let best: Racer | null = null;
+    for (const racer of this.racers) {
+      if (racer.outAt >= 0) {
+        continue;
+      }
+      const rank = this.host.rankOf(racer);
+      const bestRank = best ? this.host.rankOf(best) : Infinity;
+      if (
+        rank < bestRank ||
+        (best && rank === bestRank && racer.hitsGiven > best.hitsGiven)
+      ) {
+        best = racer;
+      }
+    }
+    return best;
+  }
+
+  /** A straight road ahead of an AI (its racing line); no line: as if it were */
+  private straightAhead(racer: Racer): boolean {
+    const line = this.line;
+    const index = racer.ai?.lineIndex;
+    if (!line || index === undefined || this.battle) {
+      return true;
+    }
+    const points = line.points;
+    const count = points.length;
+    const a = points[index % count];
+    const b = points[(index + STRAIGHT_POINTS) % count];
+    const c = points[(index + 2 * STRAIGHT_POINTS) % count];
+    const ux = b.x - a.x;
+    const uy = b.y - a.y;
+    const vx = c.x - b.x;
+    const vy = c.y - b.y;
+    const lengths = Math.hypot(ux, uy) * Math.hypot(vx, vy);
+    return lengths === 0 || (ux * vx + uy * vy) / lengths > STRAIGHT_COS;
+  }
+
+  /** The racing line's point nearest to (x, y) (-1: no line, a battle) */
+  private lineIndexAt(x: number, y: number): number {
+    if (!this.line || this.battle) {
+      return -1;
+    }
+    let best = -1;
+    let bestDist = Infinity;
+    for (const [i, point] of this.line.points.entries()) {
+      const dist = (point.x - x) ** 2 + (point.y - y) ** 2;
+      if (dist < bestDist) {
+        best = i;
+        bestDist = dist;
+      }
+    }
+    return best;
+  }
+
+  /** A missile from the kart, after the kart its lock shows */
+  private launchMissile(racer: Racer) {
+    const f = forward(racer);
+    const x = racer.x + f.x * 6;
+    const y = racer.y + f.y * 6;
+    const speed = Math.max(MISSILE.speed, racer.speed + 1);
+    const model = this.missileModel();
+    this.things.push({
+      kind: "missile",
+      x,
+      y,
+      vx: f.x * speed,
+      vy: f.y * speed,
+      level: this.levelOf(racer),
+      owner: racer,
+      target: this.missileTarget(racer),
+      index: this.lineIndexAt(x, y),
+      ticks: 0,
+      model,
+    });
+  }
+
+  /**
+   * A missile's step: along the racing line (no mountain crossed, the track's own
+   * way) until close to its target, then straight at it; nothing breaks it. Its
+   * target hit (or what it holds behind it: a missile comes from behind). False:
+   * gone.
+   */
+  private updateMissile(
+    thing: Extract<Thing, { kind: "missile" }>,
+    now: number
+  ) {
+    thing.ticks++;
+    const target = thing.target;
+    const life = target ? MISSILE.life : MISSILE.alone;
+    if (thing.ticks > life || (target && target.outAt >= 0)) {
+      this.flash(
+        now,
+        IMG + "explosion.png",
+        thing.x,
+        thing.y,
+        10,
+        10,
+        350,
+        thing.level
+      );
+      return false;
+    }
+    const speed = Math.max(MISSILE.speed, (target?.speed ?? 0) + 2.5);
+    const dist = target
+      ? Math.hypot(target.x - thing.x, target.y - thing.y)
+      : Infinity;
+    const fromX = thing.x;
+    const fromY = thing.y;
+    if (target && (thing.index < 0 || dist < MISSILE.home)) {
+      // (close: straight at it)
+      thing.index = -1;
+      const step = Math.min(speed, dist);
+      thing.x += ((target.x - thing.x) / (dist || 1)) * step;
+      thing.y += ((target.y - thing.y) / (dist || 1)) * step;
+      thing.level = this.levelOf(target);
+    } else if (thing.index >= 0 && this.line) {
+      // (along the line, point after point)
+      const points = this.line.points;
+      const heights = this.line.heights;
+      let left = speed;
+      while (left > 0) {
+        const next = points[(thing.index + 1) % points.length];
+        const d = Math.hypot(next.x - thing.x, next.y - thing.y);
+        if (d <= left) {
+          thing.x = next.x;
+          thing.y = next.y;
+          thing.index = (thing.index + 1) % points.length;
+          left -= d;
+        } else {
+          thing.x += ((next.x - thing.x) / d) * left;
+          thing.y += ((next.y - thing.y) / d) * left;
+          left = 0;
+        }
+      }
+      thing.level =
+        heights && !Number.isNaN(thing.level)
+          ? heights[thing.index]
+          : this.follow(thing.x, thing.y, thing.level);
+    } else {
+      // (nobody to go for: straight on)
+      thing.x += thing.vx;
+      thing.y += thing.vy;
+      thing.level = this.follow(thing.x, thing.y, thing.level);
+    }
+    const dx = thing.x - fromX;
+    const dy = thing.y - fromY;
+    if (dx !== 0 || dy !== 0) {
+      thing.vx = dx;
+      thing.vy = dy;
+    }
+    this.orient(
+      thing.model,
+      thing.x,
+      thing.y,
+      3,
+      thing.vx,
+      thing.vy,
+      thing.level
+    );
+    if (this.ticks % 3 === 0) {
+      this.trailDot(now, thing.x, thing.y, 0xff_d0_a0, thing.level, 2.2, 3);
+    }
+    if (
+      target &&
+      dist < MISSILE.radius &&
+      target.fallStart < 0 &&
+      target.safeUntil <= now
+    ) {
+      this.flash(
+        now,
+        IMG + "explosion.png",
+        target.x,
+        target.y,
+        14,
+        14,
+        450,
+        this.levelOf(target)
+      );
+      this.hit(target, now, SPIN_HIT, thing.owner, {
+        from: { x: fromX, y: fromY },
+      });
+      return false;
+    }
+    return true;
+  }
+
+  /**
+   * The UFO from over the kart: after the first kart; the first's own flies off into
+   * space (no effect)
+   */
+  private launchUfo(racer: Racer) {
+    const leader = this.leader();
+    const target = leader === racer ? null : leader;
+    const model = this.ufoModel();
+    const beam = model.userData["beam"] as Mesh;
+    // (low just ahead of its kart, in sight, then up over the track)
+    const f = forward(racer);
+    const x = racer.x + f.x * 14;
+    const y = racer.y + f.y * 14;
+    this.things.push({
+      kind: "ufo",
+      x,
+      y,
+      z: this.ground(x, y, Number.NaN) + UFO.height * 0.35,
+      owner: racer,
+      target,
+      phase: target ? "fly" : "leave",
+      ticks: 0,
+      age: 0,
+      model,
+      beam,
+    });
+  }
+
+  /**
+   * The UFO's step: over the track (over the mountains: its height over the ground
+   * under it) to its prey, a beam on it (a heavy hit: a shield breaks taking it, the
+   * elek ball keeps it off), then away into the sky. False: gone.
+   */
+  private updateUfo(thing: Extract<Thing, { kind: "ufo" }>, now: number) {
+    thing.ticks++;
+    thing.age++;
+    const target = thing.target;
+    if (thing.age > UFO.life && thing.phase !== "leave") {
+      thing.phase = "leave";
+      thing.ticks = 0;
+    }
+    thing.beam.visible = false;
+    switch (thing.phase) {
+      case "fly": {
+        const t = target as Racer;
+        const dx = t.x - thing.x;
+        const dy = t.y - thing.y;
+        const dist = Math.hypot(dx, dy);
+        const speed = Math.max(UFO.speed, t.speed * 1.6 + 1);
+        const step = Math.min(speed, dist);
+        thing.x += (dx / (dist || 1)) * step;
+        thing.y += (dy / (dist || 1)) * step;
+        const floor = this.ground(thing.x, thing.y, Number.NaN) + UFO.height;
+        // (up quickly over a ridge, down gently after it)
+        thing.z =
+          floor > thing.z
+            ? Math.min(
+                floor,
+                thing.z + Math.max(UFO.climb, floor - thing.z - UFO.height)
+              )
+            : thing.z + (floor - thing.z) * 0.05;
+        if (dist < 4 && t.fallStart < 0) {
+          thing.phase = "beam";
+          thing.ticks = 0;
+        }
+        break;
+      }
+      case "beam": {
+        const t = target as Racer;
+        thing.x += (t.x - thing.x) * 0.5;
+        thing.y += (t.y - thing.y) * 0.5;
+        const ground = this.ground(t.x, t.y, this.levelOf(t));
+        const length = Math.max(1, thing.z - ground);
+        thing.beam.visible = true;
+        thing.beam.scale.set(1, 1, length);
+        thing.beam.position.set(0, 0, -length / 2);
+        (thing.beam.material as MeshBasicMaterial).opacity =
+          0.45 + 0.25 * Math.sin(thing.ticks * 0.8);
+        if (thing.ticks === Math.floor(UFO.beam / 2)) {
+          this.flash(
+            now,
+            IMG + "lightning-bolt.png",
+            t.x,
+            t.y,
+            8,
+            24,
+            400,
+            this.levelOf(t)
+          );
+          this.hit(t, now, SPIN_HIT, thing.owner, { heavy: true });
+        }
+        if (thing.ticks >= UFO.beam) {
+          thing.phase = "leave";
+          thing.ticks = 0;
+        }
+        break;
+      }
+      case "leave": {
+        // (off into the sky, faster and faster)
+        thing.z += 0.5 + thing.ticks * 0.08;
+        if (thing.ticks > UFO.leave) {
+          return false;
+        }
+        break;
+      }
+    }
+    thing.model.position.set(thing.x, -thing.y, thing.z);
+    thing.model.rotation.z += 0.12;
+    return true;
+  }
+
+  /**
+   * Each step: the comet's fire hits the karts it touches (heavy), the elek ball
+   * pushes them aside; the rainbow's and the comet's trails
+   */
+  private updateEffects(now: number) {
+    for (const racer of this.racers) {
+      if (racer.fallStart >= 0) {
+        continue;
+      }
+      const level = this.levelOf(racer);
+      if (racer.cometUntil > now) {
+        for (const other of this.touching(
+          racer.x,
+          racer.y,
+          COMET.radius,
+          level
+        )) {
+          if (other !== racer && other.safeUntil <= now) {
+            this.hit(other, now, SPIN_HIT, racer, { heavy: true });
+          }
+        }
+        if (this.ticks % 3 === 0) {
+          this.flash(
+            now,
+            IMG + "explosion.png",
+            racer.x,
+            racer.y,
+            6,
+            6,
+            380,
+            level
+          );
+        }
+      }
+      if (racer.elekUntil > now) {
+        this.elekPush(racer, now, level);
+      }
+      if (racer.rainbowUntil > now && this.ticks % 2 === 0) {
+        const f = forward(racer);
+        const hue = (now / 600 + this.ticks * 0.03) % 1;
+        this.trailDot(
+          now,
+          racer.x - f.x * 5,
+          racer.y - f.y * 5,
+          this.hueColor(hue),
+          level,
+          2.4,
+          1.2
+        );
+      }
+    }
+  }
+
+  /** The elek ball's kart pushes aside the karts it touches (its golden shield) */
+  private elekPush(racer: Racer, now: number, level: number) {
+    const f = forward(racer);
+    // (its right: the karts its way across)
+    const rx = f.y;
+    const ry = -f.x;
+    for (const other of this.touching(racer.x, racer.y, ELEK.radius, level)) {
+      if (
+        other === racer ||
+        other.elekUntil > now ||
+        (this.pushed.get(other) ?? -Infinity) + ELEK.every > now
+      ) {
+        continue;
+      }
+      this.pushed.set(other, now);
+      if (other.shieldUntil > now) {
+        // (a shield takes the shock and goes, as the shockwave's)
+        this.hit(other, now, 0);
+        continue;
+      }
+      const side =
+        Math.sign((other.x - racer.x) * rx + (other.y - racer.y) * ry) || 1;
+      other.knockX += rx * side * ELEK.push;
+      other.knockY += ry * side * ELEK.push;
+      other.accelerationLevel *= 0.5;
+      this.flash(
+        now,
+        IMG + "lightning.png",
+        other.x,
+        other.y,
+        6,
+        6,
+        300,
+        level
+      );
+    }
+  }
+
+  /** A colour of the rainbow (hue 0..1) */
+  private hueColor(hue: number): number {
+    return this.tint.setHSL(hue, 1, 0.6).getHex();
+  }
+
+  /** A dot left behind (a trail: the rainbow's, a missile's smoke), fading */
+  private trailDot(
+    now: number,
+    x: number,
+    y: number,
+    color: number,
+    level: number,
+    size: number,
+    z: number
+  ) {
+    const material = new SpriteMaterial({
+      color,
+      transparent: true,
+      depthWrite: false,
+      blending: AdditiveBlending,
+    });
+    this.materials.push(material);
+    const dot = new Sprite(material);
+    dot.scale.set(size, size, 1);
+    this.place(dot, x, y, z, level);
+    this.scene.add(dot);
+    this.things.push({
+      kind: "flash",
+      at: now,
+      life: 500,
+      object: dot,
+      grow: 0,
+    });
+  }
+
+  /** The shapes of the missile, the UFO, the glows (one of each, shared) */
+  private shapesOf() {
+    if (!this.shapes) {
+      // (made upright along z: the world's up; the missile along y, its nose)
+      const saucer = new CylinderGeometry(
+        UFO.radius * 0.5,
+        UFO.radius,
+        1.6,
+        10
+      );
+      saucer.rotateX(Math.PI / 2);
+      const dome = new SphereGeometry(
+        UFO.radius * 0.42,
+        8,
+        4,
+        0,
+        Math.PI * 2,
+        0,
+        Math.PI / 2
+      );
+      dome.rotateX(Math.PI / 2);
+      dome.translate(0, 0, 0.6);
+      const beam = new CylinderGeometry(1.4, 5, 1, 10, 1, true);
+      beam.rotateX(Math.PI / 2);
+      this.shapes = {
+        body: new CylinderGeometry(0.7, 0.7, 4, 6),
+        tip: new ConeGeometry(0.7, 1.8, 6).translate(0, 2.9, 0),
+        saucer,
+        dome,
+        beam,
+        ball: new SphereGeometry(1, 14, 10),
+      };
+    }
+    return this.shapes;
+  }
+
+  /** A missile: a red body, a white nose (low poly) */
+  private missileModel(): Group {
+    const shapes = this.shapesOf();
+    const group = new Group();
+    group.add(
+      new Mesh(shapes.body, this.solid(0xe0_3a_2e)),
+      new Mesh(shapes.tip, this.solid(0xf4_f4_f4))
+    );
+    this.scene.add(group);
+    return group;
+  }
+
+  /** The UFO: a grey saucer, a glass dome, its beam under it (hidden) */
+  private ufoModel(): Group {
+    const shapes = this.shapesOf();
+    const group = new Group();
+    const beam = new Mesh(shapes.beam, this.meshMaterial(0xff_f0_80, 0.5));
+    beam.visible = false;
+    group.add(
+      new Mesh(shapes.saucer, this.solid(0x9a_a4_b4)),
+      new Mesh(shapes.dome, this.solid(0x7c_f0_c8)),
+      beam
+    );
+    group.userData["beam"] = beam;
+    this.scene.add(group);
+    return group;
+  }
+
+  /** A model `z` over the ground at (x, y), its nose (its y) turned to (vx, vy) */
+  private orient(
+    model: Group,
+    x: number,
+    y: number,
+    z: number,
+    vx: number,
+    vy: number,
+    level: number
+  ) {
+    model.position.set(x, -y, this.ground(x, y, level) + z);
+    // (world y is the map's -y)
+    this.way.set(vx, -vy, 0).normalize();
+    model.quaternion.setFromUnitVectors(NOSE, this.way);
+  }
+
+  /** A solid colour (the missile, the UFO) */
+  private solid(color: number): MeshBasicMaterial {
+    const key = color;
+    let material = this.solids.get(key);
+    if (!material) {
+      material = new MeshBasicMaterial({ color });
+      this.materials.push(material);
+      this.solids.set(key, material);
+    }
+    return material;
+  }
+
   // ---- Hits ----
 
   /**
@@ -974,6 +1723,10 @@ export class Powers {
     how: HitHow = {}
   ): boolean {
     if (racer.fallStart >= 0 || racer.safeUntil > now) {
+      return false;
+    }
+    // (the elek ball's golden shield never breaks; the comet's fire burns through)
+    if (racer.elekUntil > now || racer.cometUntil > now) {
       return false;
     }
     if (how.from && this.guard(racer, now, how.from, by)) {
@@ -1057,7 +1810,12 @@ export class Powers {
 
   /** The potion's effect: the view blurred, slowed (a shield keeps it off) */
   protected sicken(racer: Racer, now: number) {
-    if (racer.shieldUntil > now || racer.fallStart >= 0) {
+    if (
+      racer.shieldUntil > now ||
+      racer.elekUntil > now ||
+      racer.cometUntil > now ||
+      racer.fallStart >= 0
+    ) {
       return;
     }
     racer.poisonUntil = Math.max(racer.poisonUntil, now + POISON_TIME);
@@ -1146,7 +1904,12 @@ export class Powers {
       [a, b],
       [b, a],
     ]) {
-      if (shielded.shieldUntil > now && other.shieldUntil <= now) {
+      if (
+        shielded.shieldUntil > now &&
+        other.shieldUntil <= now &&
+        // (the elek ball's kart: the shock taken by its golden shield, both kept)
+        other.elekUntil <= now
+      ) {
         this.hit(other, now, SPIN_HIT, shielded);
         shielded.shieldUntil = -1;
         this.removeShield(shielded);
@@ -1361,7 +2124,11 @@ export class Powers {
         return { kind, points, spot, target: null };
       }
       case "lock": {
-        const target = this.lockTarget(racer, way);
+        // (a missile: the kart it will go for, wherever the aim)
+        const missile = power === "missile" || power === "tripleMissile";
+        const target = missile
+          ? this.missileTarget(racer)
+          : this.lockTarget(racer, way);
         const reach = LIGHTNING_RANGE * 0.5;
         const spot = target
           ? null
@@ -1528,6 +2295,9 @@ export class Powers {
       ) {
         continue;
       }
+      if (other.elekUntil > now) {
+        continue;
+      }
       if (other.shieldUntil > now) {
         this.hit(other, now, 0);
         continue;
@@ -1667,6 +2437,12 @@ export class Powers {
       }
       case "star": {
         return this.updateStar(thing, now);
+      }
+      case "missile": {
+        return this.updateMissile(thing, now);
+      }
+      case "ufo": {
+        return this.updateUfo(thing, now);
       }
       case "thrown": {
         thing.ticks++;
@@ -1995,6 +2771,84 @@ export class Powers {
         0.25 + 0.12 * Math.sin(now / 90);
     }
     this.renderHeld(now);
+    this.renderAuras(now);
+  }
+
+  /** The glow round the kart, if any (the elek ball's first, then the comet's) */
+  private auraOf(
+    racer: Racer,
+    now: number
+  ): "elek" | "comet" | "rainbow" | null {
+    if (racer.elekUntil > now) {
+      return "elek";
+    }
+    if (racer.cometUntil > now) {
+      return "comet";
+    }
+    return racer.rainbowUntil > now ? "rainbow" : null;
+  }
+
+  /**
+   * The glows round the karts: the elek ball's golden shield, the comet's fire, the
+   * rainbow flower's colours running round the kart
+   */
+  private renderAuras(now: number) {
+    for (const racer of this.racers) {
+      const kind = this.auraOf(racer, now);
+      let aura = this.auras.get(racer);
+      if (aura && aura.kind !== kind) {
+        this.scene.remove(aura.object);
+        this.auras.delete(racer);
+        aura = undefined;
+      }
+      if (!kind || racer.fallStart >= 0) {
+        if (aura) {
+          aura.object.visible = false;
+        }
+        continue;
+      }
+      if (!aura) {
+        const object =
+          kind === "comet"
+            ? this.sprite(IMG + "explosion.png", COMET.size, COMET.size)
+            : new Mesh(
+                this.shapesOf().ball,
+                this.meshMaterial(
+                  kind === "elek" ? 0xff_c8_3d : 0xff_ff_ff,
+                  0.35
+                )
+              );
+        this.scene.add(object);
+        aura = { kind, object };
+        this.auras.set(racer, aura);
+      }
+      const object = aura.object;
+      object.visible = true;
+      const material = object.material as MeshBasicMaterial | SpriteMaterial;
+      const lift = this.riseOf(racer) + 3.5;
+      if (kind === "comet") {
+        const size = COMET.size * (1 + 0.08 * Math.sin(now / 50));
+        object.scale.set(size, size, 1);
+        (material as SpriteMaterial).rotation = now / 120;
+        this.place(
+          object as Sprite,
+          racer.x,
+          racer.y,
+          lift,
+          this.levelOf(racer)
+        );
+        continue;
+      }
+      const radius = kind === "elek" ? 6.5 : 5;
+      object.scale.set(radius, radius, radius);
+      if (kind === "rainbow") {
+        material.color.setHSL((now / 500) % 1, 1, 0.55);
+        material.opacity = 0.3 + 0.08 * Math.sin(now / 70);
+      } else {
+        material.opacity = 0.35 + 0.15 * Math.sin(now / 60);
+      }
+      this.put(object, racer.x, racer.y, lift, false, 0, this.levelOf(racer));
+    }
   }
 
   /**
@@ -2173,6 +3027,12 @@ export class Powers {
         objects = [thing.object];
         break;
       }
+      case "missile":
+      case "ufo": {
+        // (their shapes, their colours shared: kept)
+        this.scene.remove(thing.model);
+        return;
+      }
       default: {
         objects = [thing.sprite];
       }
@@ -2252,6 +3112,16 @@ export class Powers {
     this.boxGeometry = null;
     for (const racer of this.shields.keys()) {
       this.removeShield(racer);
+    }
+    for (const aura of this.auras.values()) {
+      this.scene.remove(aura.object);
+    }
+    this.auras.clear();
+    if (this.shapes) {
+      for (const shape of Object.values(this.shapes)) {
+        shape.dispose();
+      }
+      this.shapes = null;
     }
     for (const sprite of this.held.values()) {
       this.dropSprite(sprite);

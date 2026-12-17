@@ -48,7 +48,7 @@ const host: PowerHost = {
 
 describe("objects", () => {
   it("has one object per driver (Luna Star two: the star and the three stars)", () => {
-    expect(POWER_IDS).toHaveLength(13);
+    expect(POWER_IDS).toHaveLength(19);
     expect(new Set(POWER_IDS.map((id) => POWERS[id].driverId)).size).toBe(12);
     expect(POWERS.tripleStar.driverId).toBe(POWERS.shootingStar.driverId);
   });

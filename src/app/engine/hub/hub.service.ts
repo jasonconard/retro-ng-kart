@@ -3910,6 +3910,9 @@ export class HubService implements HubDebugHost {
           surface: walls ? new SurfacePlacer(walls.rig.track) : null,
           relief: true,
           levels: LEVELS_APART,
+          // (the missiles, the elek ball follow the circuit's line; a battle: none)
+          line: arena ? null : course.racingLine,
+          battle: race instanceof HubBattle,
           ...(rules.battle?.crazy ? { respawn: CRAZY_BOX_RESPAWN } : {}),
         };
         // (a race together: the host decides, hub/race/hub-online-items.ts)

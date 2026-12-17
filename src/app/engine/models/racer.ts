@@ -378,6 +378,14 @@ export class Racer {
   holding: boolean;
   /** Slowed down (the green puddle) until then (ms) */
   slowUntil: number;
+  /**
+   * The new objects' effects until then (ms): the rainbow flower's glow, the comet's
+   * fireball (it hits the karts it touches), the elek ball (an unbreakable golden
+   * shield, the kart driven along the racing line: race/kart-items.ts autopilot)
+   */
+  rainbowUntil: number;
+  cometUntil: number;
+  elekUntil: number;
   /** Hitbox, measured on the sprite's drawn pixels (map pixels, from the middle) */
   hitHalfWidth: number;
   hitHalfLength: number;
@@ -473,6 +481,9 @@ export class Racer {
     this.flipAt = -1;
     this.holding = false;
     this.slowUntil = -1;
+    this.rainbowUntil = -1;
+    this.cometUntil = -1;
+    this.elekUntil = -1;
     this.hitHalfWidth = o.hitHalfWidth ?? DEFAULT_HITBOX.halfWidth;
     this.hitHalfLength = o.hitHalfLength ?? DEFAULT_HITBOX.halfLength;
     this.knockX = 0;
@@ -522,6 +533,9 @@ export function shiftRacerClocks(
     "shieldUntil",
     "poisonUntil",
     "slowUntil",
+    "rainbowUntil",
+    "cometUntil",
+    "elekUntil",
   ] as const) {
     if (racer[key] > pausedAt) {
       racer[key] += waited;

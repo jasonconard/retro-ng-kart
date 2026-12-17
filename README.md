@@ -28,7 +28,7 @@ npm start          # http://localhost:4200/
 | `npm run lint:fix` | Corrige le formatage ; à lancer avant chaque commit. |
 | `AI_BENCH=1 npx ng test --watch=false --include "**/ai-bench.spec.ts"` | Banc d'essai des IA (une vingtaine de secondes, sans navigateur) : écrit `tmp/ai-bench.md` et `tmp/ai-bench.json` (voir « Banc d'essai des IA » dans [TECHNIQUE.md](TECHNIQUE.md)). |
 
-Viser les objets (rocher, potion, shuriken, chapeau, étoiles filantes, foudre ; les autres partent dès l'appui) :
+Viser les objets (rocher, potion, shuriken, chapeau, étoiles filantes, foudre ; le missile montre seul sa cible, le kart devant ; les autres partent dès l'appui) :
 
 - tactile : maintenir le bouton objet et glisser le doigt (haut : devant, bas : derrière, côtés : de côté ; la longueur du glissement règle la portée des lancers en cloche), relâcher pour lancer ; un appui court lance droit devant ;
 - manette : maintenir X et viser au stick droit (direction, et portée selon l'inclinaison), relâcher X ; stick droit au repos : comme au clavier ;
@@ -36,12 +36,12 @@ Viser les objets (rocher, potion, shuriken, chapeau, étoiles filantes, foudre ;
 
 Objet tenu derrière (étoile filante, chapeau, rocher, potion) : tant qu'on maintient le bouton objet, l'objet reste accroché derrière le kart, visible ; la visée choisit seulement où il part au relâchement (un appui court le lance aussitôt devant). Tenu, il protège des objets venus de derrière : une étoile ou un chapeau est détruit à la place du kart ; un rocher explose sur le porteur, une potion se casse sur lui. Un kart qui heurte un rocher ou une potion tenus en subit l'effet. Mettre en pause garde l'objet sans le lancer. Les 3 étoiles de l'étoile filante ×3 tournent autour du kart (elles le protègent, touchent les karts au contact) ; chaque appui en lance une.
 
-Impact lourd (rocher explosif) : le kart fait un salto (saut et tour complet vers l'avant) au lieu d'un tête-à-queue, et reste plus longtemps sans contrôle ; le bouclier l'arrête comme un autre choc ; en bataille il enlève un cœur.
+Impact lourd (rocher explosif, rayon de l'O.V.N.I, comète) : le kart fait un salto (saut et tour complet vers l'avant) au lieu d'un tête-à-queue, et reste plus longtemps sans contrôle ; le bouclier l'arrête comme un autre choc ; en bataille il enlève un cœur.
 
 Pour déboguer l'île :
 
 - `http://localhost:4200/#/hub?hubView=village` ouvre l'île sur un point de vue figé (heure, météo et caméra fixées) ;
-- dans la console : `hubDebug.list()`, `hubDebug.go("mine-night")` puis `hubDebug.release()` ; `hubDebug.perf` donne les mesures de l'image ; `hubDebug.race("tina")` lance la course de l'île, `hubDebug.give("rock")` donne un objet au joueur (`hubDebug.give(null)` : un impact lourd).
+- dans la console : `hubDebug.list()`, `hubDebug.go("mine-night")` puis `hubDebug.release()` ; `hubDebug.perf` donne les mesures de l'image ; `hubDebug.race("tina")` lance la course de l'île, `hubDebug.give("rock")` donne un objet au joueur (nouveaux : `rainbow`, `ufo`, `missile`, `tripleMissile`, `elekBall`, `comet`) (`hubDebug.give(null)` : un impact lourd).
 
 L'île est générée hors ligne par les outils Python de `tools/hub/` (`python3 tools/hub/island1_map.py --export`) ; leur mode d'emploi est dans [tools/hub/README.md](tools/hub/README.md).
 
