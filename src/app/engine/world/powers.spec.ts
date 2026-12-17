@@ -13,6 +13,10 @@ import {
   AIM_FORWARD,
   POWERS,
   POWER_IDS,
+  PowerId,
+  battlePlace,
+  chanceTable,
+  drawCrazy,
   drawPower,
   powerWeights,
 } from "../models/power";
@@ -56,9 +60,73 @@ describe("objects", () => {
   it("gives more boosts to the last ones, more traps to the first ones", () => {
     const first = powerWeights(0);
     const last = powerWeights(1);
-    expect(last.carrot).toBeGreaterThan(first.carrot);
+    const boosts = (weights: Record<PowerId, number>) =>
+      POWER_IDS.filter((id) => POWERS[id].kind === "boost").reduce(
+        (sum, id) => sum + weights[id],
+        0
+      );
+    expect(boosts(last)).toBeGreaterThan(boosts(first) * 3);
     expect(first.oil).toBeGreaterThan(last.oil);
     expect(POWER_IDS).toContain(drawPower(0.5, 0.999));
+  });
+
+  it("draws each object mostly at its places (8 karts)", () => {
+    const table = chanceTable(8);
+    const top = (place: number, n: number) =>
+      [...POWER_IDS]
+        .sort((a, b) => table[place - 1][b] - table[place - 1][a])
+        .slice(0, n);
+    // Each place sums to 1, each object is drawn somewhere
+    for (const row of table) {
+      expect(POWER_IDS.reduce((sum, id) => sum + row[id], 0)).toBeCloseTo(1);
+    }
+    for (const id of POWER_IDS) {
+      expect(Math.max(...table.map((row) => row[id]))).toBeGreaterThan(0.02);
+    }
+    // The catching-up objects rule the back (6th..8th)
+    for (const place of [6, 7, 8]) {
+      const best = top(place, 3);
+      for (const id of ["rainbow", "elekBall", "comet"] as PowerId[]) {
+        expect(best).toContain(id);
+      }
+    }
+    // The oil and the shield ahead, the first almost never a UFO or a comet
+    expect(top(1, 1)).toEqual(["oil"]);
+    expect(top(2, 3)).toEqual(expect.arrayContaining(["oil", "shield"]));
+    expect(table[0].ufo).toBeLessThan(0.002);
+    expect(table[0].comet).toBeLessThan(0.002);
+    expect(table[0].elekBall).toBeLessThan(0.002);
+    // The UFO very rare everywhere, more at the back
+    for (const row of table) {
+      expect(row.ufo).toBeLessThanOrEqual(0.03);
+    }
+    expect(table[7].ufo).toBeGreaterThan(table[3].ufo);
+    // Single-target attacks mostly in the middle, boosts from the 4th on
+    expect(table[4].shuriken).toBeGreaterThan(table[0].shuriken);
+    expect(table[4].shuriken).toBeGreaterThan(table[7].shuriken);
+    expect(table[2].missile).toBeGreaterThan(table[6].missile);
+    expect(table[7].tripleMissile).toBeGreaterThan(table[1].tripleMissile);
+    expect(table[4].carrot).toBeGreaterThan(table[1].carrot);
+    // The shield: rarer for the first than the second
+    expect(table[0].shield).toBeLessThan(table[1].shield / 2);
+  });
+
+  it("draws the same table for any number of karts at the same places", () => {
+    expect(chanceTable(2)[0].oil).toBeCloseTo(chanceTable(8)[0].oil);
+    expect(chanceTable(2)[1].comet).toBeCloseTo(chanceTable(8)[7].comet);
+  });
+
+  it("draws crazy objects among the attacks and the area ones only", () => {
+    for (let i = 0; i < 50; i++) {
+      expect(["attack", "area"]).toContain(POWERS[drawCrazy(i / 50)].kind);
+    }
+    expect(drawCrazy(0.999)).not.toBe("comet");
+  });
+
+  it("draws in a battle by the hearts lost, from the middle-front", () => {
+    expect(battlePlace(3, 3)).toBeCloseTo(0.3);
+    expect(battlePlace(1, 3)).toBeGreaterThan(battlePlace(2, 3));
+    expect(battlePlace(0, 3)).toBe(1);
   });
 
   it("finds the nearest kart ahead, not behind", () => {

@@ -55,7 +55,7 @@ import {
   viewPic,
 } from "../models/racer";
 import { flipPose, flipping, spinTurn } from "../models/flip";
-import { POWERS, PowerId } from "../models/power";
+import { POWERS, PowerId, drawCrazy } from "../models/power";
 import { Difficulty, RACE_RULES, Rules } from "../models/rules";
 import { Driver } from "../models/driver";
 import { SoundKey } from "../models/sound";
@@ -177,12 +177,7 @@ import {
 } from "../race/starting-grid";
 import { HubRaceCourse, HubRaceVolcano, loadRaces } from "./race/hub-race-data";
 import { HubArena, loadArenas } from "./race/hub-arena-data";
-import {
-  CRAZY_BOX_RESPAWN,
-  HubBattle,
-  HubBattleHost,
-  drawCrazy,
-} from "./race/hub-battle";
+import { CRAZY_BOX_RESPAWN, HubBattle, HubBattleHost } from "./race/hub-battle";
 import { HeartBadges } from "../world/hearts";
 import { MultiService } from "../multi/multi.service";
 import {

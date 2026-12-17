@@ -132,7 +132,7 @@ import { playTrapSound } from "../traps/trap-sounds";
 import { CARRY_RELEASE, CarryPath, Magnets, carryPose } from "../world/magnets";
 import { PLAYER_SPRITE_BACK, bumpKarts } from "../race/kart-bumps";
 import { MissedCheckpoints } from "../race/missed-checkpoint";
-import { POWERS, POWER_IDS, PowerId } from "../models/power";
+import { PowerId, battlePlace, drawCrazy } from "../models/power";
 import { Point } from "../models/point";
 import {
   LIGHT_RAIN,
@@ -1423,14 +1423,6 @@ export class GameService {
     return rise / (Math.hypot(b.x - a.x, b.y - a.y) || 1) < AI_MAX_CLIMB;
   }
 
-  /** "Crazy" objects: attacks and area ones only */
-  private static drawCrazy(): PowerId {
-    const pool = POWER_IDS.filter((id) =>
-      ["attack", "area"].includes(POWERS[id].kind)
-    );
-    return pool[Math.floor(Math.random() * pool.length)];
-  }
-
   /**
    * Hit by an object in the arena: a heart lost in a battle (the last one: knocked
    * out), the other games decide
@@ -2276,14 +2268,12 @@ export class GameService {
         const battle = this.race.rules.battle;
         if (battle) {
           // (fewer hearts left: better objects)
-          return 1 - racer.hearts / battle.hearts;
+          return battlePlace(racer.hearts, battle.hearts);
         }
         return rankShare(this.ranking, racer);
       },
       swap: (a, b) => this.swapKarts(a, b),
-      draw: this.race.rules.battle?.crazy
-        ? () => GameService.drawCrazy()
-        : undefined,
+      draw: this.race.rules.battle?.crazy ? () => drawCrazy() : undefined,
       onHit: (racer, now, by) => this.loseHeart(racer, now, by),
       sound: (kind) => {
         const key = powerSound(kind);

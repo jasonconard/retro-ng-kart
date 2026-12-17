@@ -7,10 +7,10 @@ import {
   sameGoal,
 } from "../../ai/battle-ai";
 import { NavGrid } from "../../ai/racing-line";
-import { POWERS, POWER_IDS, PowerId } from "../../models/power";
 import { Point } from "../../models/point";
 import { Racer } from "../../models/racer";
 import { Rules } from "../../models/rules";
+import { battlePlace } from "../../models/power";
 import { bumpKarts } from "../../race/kart-bumps";
 import { topSpeed } from "../../race/kart-items";
 import { HubArena } from "./hub-arena-data";
@@ -89,14 +89,6 @@ function nearestBox(
     }
   }
   return best;
-}
-
-/** "Crazy" objects: attacks and area ones only */
-export function drawCrazy(): PowerId {
-  const pool = POWER_IDS.filter((id) =>
-    ["attack", "area"].includes(POWERS[id].kind)
-  );
-  return pool[Math.floor(Math.random() * pool.length)];
 }
 
 export class HubBattle extends HubRace {
@@ -275,10 +267,9 @@ export class HubBattle extends HubRace {
     return [...inPlay, ...out];
   }
 
-  /** Fewer hearts left: better objects (0 the best placed .. 1 the last) */
+  /** Fewer hearts left: better objects (models/power.ts battlePlace) */
   override rankOf(racer: Racer): number {
-    const hearts = this.rules.battle?.hearts ?? 3;
-    return 1 - racer.hearts / hearts;
+    return battlePlace(racer.hearts, this.rules.battle?.hearts ?? 3);
   }
 
   /** The results (the game.service.ts battle's) */
