@@ -15,6 +15,18 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.48",
+    date: "2026-12-17",
+    notes: [
+      "Les objets se visent : maintiens le bouton objet et fais glisser le doigt, ou utilise le stick droit à la manette, ou maintiens F au clavier (Bas pour viser derrière).",
+      "Un viseur montre où part l'objet : une ligne, un tir en cloche ou une cible verrouillée sur le kart visé.",
+      "Six nouveaux objets : la fleur arc-en-ciel, l'O.V.N.I, le missile, les missiles ×3, la boule elek et la comète.",
+      "L'étoile filante rebondit sur les murs, et l'étoile filante ×3 tourne autour du kart.",
+      "Maintiens le bouton pour garder l'étoile, le chapeau, le rocher ou la potion derrière toi : ils te protègent.",
+      "Le rocher, l'O.V.N.I et la comète font faire un salto ; les objets dépendent maintenant de ta place dans la course.",
+    ],
+  },
+  {
     version: "0.1.47",
     date: "2026-12-16",
     notes: [
