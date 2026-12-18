@@ -61,6 +61,7 @@ import { ControlsService } from "./controls.service";
 import { AudioService } from "./audio.service";
 import { SoundKey } from "../models/sound";
 import { flipPose } from "../models/flip";
+import { surfaceNormal } from "../world/bounce";
 
 /** Ground under this value is a wall */
 const WALL = 0.05;
@@ -70,6 +71,39 @@ const KART_PLANE_RATIO = 1.5;
 const WALL_HIT_SPEED = 0.6;
 /** Share of the speed kept (backwards) when hitting a wall */
 const WALL_BOUNCE = 0.45;
+/**
+ * A wall met at a slant (under WALL_HEAD_ON degrees off along it): the kart slides
+ * along it instead of bouncing back, only its way into the wall taken off
+ * (v' = v − (v·n)n). Each tick against it, its engine's level loses
+ * WALL_SCRAPE_DRAG × sin²(angle) (10°: 1.5%, 30°: 12.5%, 55°: 34%), its nose
+ * turning along it meanwhile (a 10° graze: ~4% in all). Steeper than WALL_HEAD_ON:
+ * the bounce, as before.
+ */
+export const WALL_HEAD_ON = 60;
+export const WALL_SCRAPE_DRAG = 0.5;
+/**
+ * Sliding along a wall met under WALL_ALIGN_ANGLE degrees, the kart's nose turns
+ * toward the wall's way (WALL_ALIGN of the gap a tick, WALL_ALIGN_MAX degrees at
+ * most): it follows a curved wall instead of grinding into it
+ */
+export const WALL_ALIGN_ANGLE = 40;
+export const WALL_ALIGN = 0.5;
+export const WALL_ALIGN_MAX = 6;
+/**
+ * Sliding along a wall: moved off it this much (map px) when the slide alone won't
+ * do (a curve)
+ */
+const WALL_PUSH = 0.6;
+/** The wall's normal read on these rings (map px) round the impact, these samples each */
+const WALL_NORMAL_RINGS = [2, 4];
+const WALL_NORMAL_SAMPLES = 16;
+/** The normal read as going away from the wall by up to this (a sine): along it */
+const WALL_NORMAL_SLACK = 0.25;
+/**
+ * A tick's way checked every this many map px (no going through a thin wall at a
+ * turbo's speed)
+ */
+const PATH_STEP = 1;
 /** Both pedals: the kart turns this much tighter */
 const BRAKE_TURN_RATIO = 1.45;
 /** On a slippery ground, the traction stat (1..6) makes the karts grip more */
@@ -406,11 +440,18 @@ export class RacerService {
     racer.angle = MathUtils.degToRad(racer.heading);
     racer.speed *= this.getSlopeFactor(racer);
 
-    const nextX = racer.x + Math.sin(racer.angle) * racer.speed;
-    const nextY = racer.y + Math.cos(racer.angle) * racer.speed;
+    const dx = Math.sin(racer.angle) * racer.speed;
+    const dy = Math.cos(racer.angle) * racer.speed;
+    const nextX = racer.x + dx;
+    const nextY = racer.y + dy;
 
     // (the karts can drive into the water: they fall in)
-    if (this.blocked(racer, nextX, nextY)) {
+    const impact = this.pathBlocked(racer, nextX, nextY);
+    if (impact && this.scrape(racer, dx, dy, impact)) {
+      this.manageItems(racer);
+      return;
+    }
+    if (impact) {
       // A hit (not a kart already stopped against the wall)
       if (!racer.againstWall && Math.abs(racer.speed) > WALL_HIT_SPEED) {
         racer.wallHits++;
@@ -426,6 +467,117 @@ export class RacerService {
       racer.y = nextY;
       racer.againstWall = false;
     }
+  }
+
+  /**
+   * The first blocked point on the kart's way to (x, y) (checked every PATH_STEP
+   * px: a turbo's long step doesn't jump a thin wall), or null
+   */
+  private pathBlocked(
+    racer: Racer,
+    x: number,
+    y: number
+  ): { x: number; y: number } | null {
+    const dx = x - racer.x;
+    const dy = y - racer.y;
+    const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / PATH_STEP));
+    for (let k = 1; k <= steps; k++) {
+      const px = racer.x + (dx * k) / steps;
+      const py = racer.y + (dy * k) / steps;
+      if (this.blocked(racer, px, py)) {
+        return { x: px, y: py };
+      }
+    }
+    return null;
+  }
+
+  /**
+   * The kart's way (dx, dy) blocked at `impact`: met at a slant (under
+   * WALL_HEAD_ON), it slides along the wall (its way into it taken off, a toll on
+   * its speed growing with the angle) and its nose turns along it. False: met head
+   * on, in a corner, or no wall's side to tell — the bounce, as before.
+   */
+  private scrape(
+    racer: Racer,
+    dx: number,
+    dy: number,
+    impact: { x: number; y: number }
+  ): boolean {
+    const step = Math.hypot(dx, dy);
+    if (step === 0) {
+      return false;
+    }
+    const n = surfaceNormal(
+      impact.x,
+      impact.y,
+      (x, y) => this.blocked(racer, x, y),
+      WALL_NORMAL_RINGS,
+      WALL_NORMAL_SAMPLES
+    );
+    if (!n) {
+      return false;
+    }
+    // (the sine of the angle it meets the wall at: 0 along it, 1 head on; read as
+    // going along it when the normal, a rough read, says it's going away a bit;
+    // well away: no wall's side to trust)
+    const meet = -(dx * n.x + dy * n.y) / step;
+    if (
+      meet < -WALL_NORMAL_SLACK ||
+      meet > Math.sin(MathUtils.degToRad(WALL_HEAD_ON))
+    ) {
+      return false;
+    }
+    const into = Math.max(0, meet);
+    // v − (v·n)n: its way along the wall
+    const tx = dx + into * step * n.x;
+    const ty = dy + into * step * n.y;
+    let moved = false;
+    for (const share of [1, 0.5]) {
+      for (const push of [0, WALL_PUSH, 2 * WALL_PUSH]) {
+        const x = racer.x + tx * share + n.x * push;
+        const y = racer.y + ty * share + n.y * push;
+        if (!this.pathBlocked(racer, x, y)) {
+          this.manageCheckpoints(racer, x, y);
+          racer.x = x;
+          racer.y = y;
+          moved = true;
+          break;
+        }
+      }
+      if (moved) {
+        break;
+      }
+    }
+    if (!moved) {
+      return false;
+    }
+    // The toll, growing with the angle
+    racer.accelerationLevel *= 1 - WALL_SCRAPE_DRAG * into * into;
+    racer.againstWall = false;
+    this.alignAlong(racer, n);
+    return true;
+  }
+
+  /** Its nose turned a bit toward the wall's way nearest to it (a slant only) */
+  private alignAlong(racer: Racer, n: { x: number; y: number }) {
+    const angle = MathUtils.degToRad(racer.rotation);
+    const fx = Math.sin(angle);
+    const fy = Math.cos(angle);
+    const facing = fx * n.x + fy * n.y;
+    if (Math.abs(facing) > Math.sin(MathUtils.degToRad(WALL_ALIGN_ANGLE))) {
+      return;
+    }
+    const along =
+      (Math.atan2(fx - facing * n.x, fy - facing * n.y) * 180) / Math.PI;
+    const gap = normalizeAngle(along - racer.rotation);
+    // (the last degree at once: along it, it no longer rubs)
+    const turn =
+      Math.abs(gap) < 1
+        ? gap
+        : Math.max(-WALL_ALIGN_MAX, Math.min(WALL_ALIGN_MAX, gap * WALL_ALIGN));
+    racer.rotation = (racer.rotation + turn + 360) % 360;
+    racer.heading = (racer.heading + turn + 360) % 360;
+    racer.angle = MathUtils.degToRad(racer.heading);
   }
 
   /**

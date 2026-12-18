@@ -11,18 +11,21 @@ const SAMPLES = 24;
  * The surface's normal at (x, y), out of the solid side: the solid cells round it
  * (`blocked`) on rings of samples, their offsets summed (a gradient of the solid
  * ground; a straight wall: exactly across it). Null: nothing solid round it, or
- * solid all round (no side to tell).
+ * solid all round (no side to tell). `rings` and `samples`: a coarser read (the
+ * karts scraping a wall, every tick).
  */
 export function surfaceNormal(
   x: number,
   y: number,
-  blocked: (x: number, y: number) => boolean
+  blocked: (x: number, y: number) => boolean,
+  rings: readonly number[] = RINGS,
+  samples = SAMPLES
 ): { x: number; y: number } | null {
   let sx = 0;
   let sy = 0;
-  for (const ring of RINGS) {
-    for (let i = 0; i < SAMPLES; i++) {
-      const a = (i / SAMPLES) * Math.PI * 2;
+  for (const ring of rings) {
+    for (let i = 0; i < samples; i++) {
+      const a = (i / samples) * Math.PI * 2;
       const ox = Math.cos(a);
       const oy = Math.sin(a);
       if (blocked(x + ox * ring, y + oy * ring)) {
