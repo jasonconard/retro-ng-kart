@@ -15,6 +15,18 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.50",
+    date: "2026-12-18",
+    notes: [
+      "Jauge de départ : accélère pendant le décompte et arrête le curseur dans le vert pour un départ turbo, dans le jaune pour un bon départ ; trop loin, tu cales !",
+      "La comète et la boule elek suivent la route comme sur un rail, et l'étoile filante rebondit sur les murs selon leur angle.",
+      "En 200cc, les adversaires sont plus coriaces : ils ne lâchent rien et visent mieux.",
+      "Les objets ont leurs sons : l'O.V.N.I qui approche, l'alerte du missile, l'explosion du rocher, la potion qui se brise…",
+      "L'île : les messages ne se chevauchent plus, chaque découverte montre les lieux et animaux trouvés dans la zone, et les pièces gagnées s'additionnent à l'écran.",
+      "La carte écarte les repères posés au même endroit, des volutes de vent passent dans le ciel, et l'affichage des FPS a quatre niveaux.",
+    ],
+  },
+  {
     version: "0.1.49",
     date: "2026-12-18",
     notes: [
