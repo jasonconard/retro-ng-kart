@@ -12,6 +12,8 @@
  */
 
 import { IslandPlaceType, islandPlaceNear } from "./island-places";
+// The names of src/data/lieux.json laid over before islandPlaceNear reads them
+import "./place-names";
 
 export type CarnetRegionId =
   | "ville"

@@ -1,6 +1,7 @@
 import { DriverJson } from "../models/gameData";
 import { Injectable, signal } from "@angular/core";
 import { Driver } from "../models/driver";
+import { DRIVERS_FILE, readDriverData } from "../data/data-files";
 import { MoveAction, Racer } from "../models/racer";
 
 /** Top speed (engine units): base + per point of the speed stat (1 to 6) */
@@ -26,10 +27,21 @@ export class DriverService {
   public readonly drivers = signal<Driver[]>([]);
   public currentDriver: Driver = null;
 
-  loadDrivers(jsonDrivers: DriverJson[]) {
-    const drivers = jsonDrivers.map((jsonDriver) =>
-      Driver.fromJson(jsonDriver)
-    );
+  loadDrivers(jsonDrivers: DriverJson[], file: unknown = DRIVERS_FILE) {
+    // Names and stats of src/data/pilotes.json (hand-editable) over gamedata.json's
+    const edits = readDriverData(file, jsonDrivers);
+    const drivers = jsonDrivers.map((jsonDriver) => {
+      const edit = edits.get(jsonDriver.id);
+      return Driver.fromJson(
+        edit
+          ? {
+              ...jsonDriver,
+              name: edit.name ?? jsonDriver.name,
+              stats: { ...jsonDriver.stats, ...edit.stats },
+            }
+          : jsonDriver
+      );
+    });
     this.currentDriver = drivers[0];
     this.drivers.set(drivers);
   }

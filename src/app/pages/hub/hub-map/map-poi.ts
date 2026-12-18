@@ -1,8 +1,8 @@
 import {
-  ISLAND_PLACES,
   IslandPlace,
   IslandPlaceType,
 } from "../../../engine/hub/carnet/island-places";
+import { ISLAND_PLACES } from "../../../engine/hub/carnet/place-names";
 import { IslandInfo, IslandSite } from "../../../engine/hub/island";
 
 /**

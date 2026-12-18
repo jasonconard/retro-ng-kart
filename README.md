@@ -15,6 +15,8 @@ npm install
 npm start          # http://localhost:4200/
 ```
 
+Réglages modifiables à la main (jauge de départ, noms des lieux, stats des pilotes) : fichiers JSON de [`src/data/`](src/data/README.md).
+
 ## Commandes utiles
 
 | Commande | Rôle |

@@ -1,9 +1,5 @@
-import {
-  ISLAND_AREA_GRID,
-  ISLAND_AREAS,
-  ISLAND_PLACES,
-  IslandPlace,
-} from "./island-places";
+import { ISLAND_AREA_GRID, ISLAND_AREAS, IslandPlace } from "./island-places";
+import { ISLAND_PLACES } from "./place-names";
 
 /** A named area as the HUD reads it: its name, its biome, its squares */
 interface AreaZone {
