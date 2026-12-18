@@ -118,14 +118,14 @@ Visées : **aucune** (part dès l'appui), **ligne** (tir droit), **cloche** (lan
 
 ### Boule elek — `elekBall`
 - Pilote : Captain Bolt · icône `elek-ball.png` · genre boost · 1 utilisation.
-- Effet : 5 s de bouclier doré **incassable** (aucun coup ne passe) ; en course le kart suit seul la ligne de course à vitesse ×1,5 ; un kart touché (rayon 10 px) est écarté sur le côté (poussée 3,2, élan ÷2, une fois toutes les 450 ms) ; un bouclier électrique encaisse la poussée et disparaît.
+- Effet : 5 s de bouclier doré **incassable** (aucun coup ne passe) ; en course (courses à part et courses de l'île), le kart du lanceur (joueur ou IA) suit le **milieu de la route comme sur un rail** (`src/app/engine/race/rail.ts`) : ni la maniabilité, ni l'adhérence, ni le poids, ni l'accélération ne comptent, seule sa vitesse de pointe, ×1,5 (il la rejoint vite, `RAIL_PICKUP`, et revient au milieu en une demi-seconde, `RAIL_CENTER`) ; un kart touché (rayon 10 px) est écarté sur le côté (poussée 3,2, élan ÷2, une fois toutes les 450 ms) ; un bouclier électrique encaisse la poussée et disparaît.
 - En bataille : pas de ligne à suivre, le joueur garde le volant (vitesse ×1,5 et bouclier quand même).
 - Visée : aucune. Indestructible. Pas tenue.
 - IA : comme la fleur.
 
 ### Comète — `comet`
 - Pilote : Rex Rumble · icône `comet.png` · genre boost · 1 utilisation.
-- Effet : boule de feu 2 s : vitesse de pointe ×2 ; tout kart touché (rayon 10 px) fait un **impact lourd** (salto). Pendant ce temps le kart ne peut pas être touché.
+- Effet : boule de feu 2 s : vitesse de pointe ×2 ; en course, le kart suit le milieu de la route sur un rail comme avec la boule elek (seule sa vitesse de pointe compte) ; en bataille, le joueur garde le volant ; tout kart touché (rayon 10 px) fait un **impact lourd** (salto). Pendant ce temps le kart ne peut pas être touché.
 - Visée : aucune. Indestructible. Pas tenue.
 - IA : comme la fleur.
 

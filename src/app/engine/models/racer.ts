@@ -381,7 +381,7 @@ export class Racer {
   /**
    * The new objects' effects until then (ms): the rainbow flower's glow, the comet's
    * fireball (it hits the karts it touches), the elek ball (an unbreakable golden
-   * shield, the kart driven along the racing line: race/kart-items.ts autopilot)
+   * shield; with the comet, the kart rides the road's middle: race/rail.ts)
    */
   rainbowUntil: number;
   cometUntil: number;

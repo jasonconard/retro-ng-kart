@@ -20,13 +20,13 @@ import { Honker } from "../../race/honk-sound";
 import {
   PowerKey,
   RaceItems,
-  autopilot,
   clearItems,
   poisonAi,
   rankShare,
   swapKarts,
   topSpeed,
 } from "../../race/kart-items";
+import { railStep } from "../../race/rail";
 import { MissedCheckpoints } from "../../race/missed-checkpoint";
 import { slipstreamGauge, updateSlipstream } from "../../race/slipstream";
 import { PowerAim, PowerId } from "../../models/power";
@@ -663,7 +663,20 @@ export class HubRace {
   /** A kart's step: its keys (hit: spinning, no control), its object */
   protected drive(racer: Racer, now: number) {
     const spinning = racer.spinUntil > now;
+    // (the comet, the elek ball: the kart rides the middle of the road as on a
+    // rail, its stats aside; a battle has no line, the kart keeps its wheels)
+    const railed =
+      !!this.items &&
+      !this.rules.battle &&
+      !this.result &&
+      railStep(racer, this.course.racingLine, now, (dx, dy) =>
+        this.push(racer, dx, dy)
+      );
     if (racer.ai) {
+      if (railed) {
+        this.items?.updateAi(racer, now);
+        return;
+      }
       this.host.applyActions(
         racer,
         spinning ? SPIN_ACTIONS : poisonAi(racer, this.aiActions(racer), now)
@@ -677,12 +690,9 @@ export class HubRace {
       return;
     }
     const input = this.host.playerActions();
-    // (the elek ball: the kart drives itself along the line; a battle has none)
-    const auto =
-      this.items && !this.rules.battle
-        ? autopilot(racer, this.course.racingLine, now)
-        : null;
-    this.host.applyActions(racer, spinning ? SPIN_ACTIONS : (auto ?? input));
+    if (!railed) {
+      this.host.applyActions(racer, spinning ? SPIN_ACTIONS : input);
+    }
     this.powerKey.press(
       this.items,
       racer,

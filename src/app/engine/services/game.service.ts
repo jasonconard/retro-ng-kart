@@ -108,13 +108,13 @@ import { COIN_PICKUP, ChallengeObjects } from "../world/challenge-objects";
 import { PowerHost, Powers } from "../world/powers";
 import {
   PowerKey,
-  autopilot,
   poisonAi,
   powerSound,
   rankShare,
   swapKarts,
   topSpeed,
 } from "../race/kart-items";
+import { railStep } from "../race/rail";
 import { slipstreamGauge, updateSlipstream } from "../race/slipstream";
 import { buildLowPoly } from "../world/lowpoly";
 import { Volcano } from "../world/volcano";
@@ -1162,20 +1162,29 @@ export class GameService {
       const next = this.missedRule?.next(racer) ?? -1;
       // Hit: spins out, no control
       const spinning = racer.spinUntil > now;
+      // (the comet, the elek ball: the kart rides the middle of the road as on a
+      // rail, its stats aside; a battle has no line, the kart keeps its wheels)
+      const railed =
+        !race.rules.battle &&
+        railStep(racer, this.line, now, (dx, dy) =>
+          this.racerService.push(racer, dx, dy)
+        );
       if (racer.ai) {
-        const actions = spinning
-          ? GameService.SPIN_ACTIONS
-          : poisonAi(racer, this.trapAi(racer, now), now);
-        this.applyActions(racer, actions);
+        if (!railed) {
+          this.applyActions(
+            racer,
+            spinning
+              ? GameService.SPIN_ACTIONS
+              : poisonAi(racer, this.trapAi(racer, now), now)
+          );
+        }
         this.powers?.updateAi(racer, now);
       } else {
         const input = this.controlsService.getAction();
-        // (the elek ball: the kart drives itself along the line, race/kart-items.ts)
-        const auto = race.rules.battle
-          ? null
-          : autopilot(racer, this.line, now);
-        const actions = spinning ? GameService.SPIN_ACTIONS : (auto ?? input);
-        this.applyActions(racer, actions);
+        const actions = spinning ? GameService.SPIN_ACTIONS : input;
+        if (!railed) {
+          this.applyActions(racer, actions);
+        }
         this.powerKey.press(
           this.powers,
           racer,

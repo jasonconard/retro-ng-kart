@@ -3,7 +3,6 @@ import { Racer } from "../models/racer";
 import { Driver } from "../models/driver";
 import { AIM_FORWARD, POWERS, PowerId, drawPower } from "../models/power";
 import { RacingLine } from "../ai/racing-line";
-import { autopilot } from "../race/kart-items";
 import { PowerHost, Powers, UFO_MAX } from "./powers";
 
 function kart(x: number, y: number, angle = 0): Racer {
@@ -123,29 +122,6 @@ describe("the new objects", () => {
     expect(b.spinUntil).toBe(-1);
     // (gone with its time)
     expect(powers.hit(a, 6100, 800)).toBe(true);
-  });
-
-  it("elek ball: the player's kart drives itself along the line, not in a battle", () => {
-    const a = kart(20, 100, 0.5);
-    const line = straightLine();
-    expect(autopilot(a, line, 1000)).toBeNull();
-    a.elekUntil = 6000;
-    const actions = autopilot(a, line, 1000);
-    expect(actions).not.toBeNull();
-    expect(a.ai).toBeNull();
-    // (no line, as in a battle: the player keeps its kart)
-    expect(autopilot(a, null, 1000)).toBeNull();
-    // (an AI follows its own line anyway)
-    const ai = kart(0, 0);
-    ai.ai = {
-      lineIndex: 0,
-      offset: 0,
-      skill: 1,
-      stuckTicks: 0,
-      recoverTicks: 0,
-    };
-    ai.elekUntil = 6000;
-    expect(autopilot(ai, line, 1000)).toBeNull();
   });
 
   it("missile: goes for the kart just ahead, along the line, and hits it", () => {
