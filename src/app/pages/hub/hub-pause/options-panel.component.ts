@@ -9,11 +9,13 @@ import {
   inject,
   output,
   signal,
+  viewChild,
 } from "@angular/core";
 import { version } from "../../../../../package.json";
 import { ChallengeService } from "../../../engine/hub/challenges/challenge.service";
 import { CarnetService } from "../../../engine/hub/carnet/carnet.service";
 import { IconComponent } from "../../../menu/ui/icon.component";
+import { HelpPanelComponent } from "./help-panel.component";
 import { ROWS, SettingRow } from "../../settings/settings-rows";
 import {
   I18nService,
@@ -32,7 +34,7 @@ import {
 } from "../../../shared/services/settings.service";
 
 export type OptionsSection =
-  "general" | "sound" | "display" | "controls" | "data";
+  "general" | "sound" | "display" | "controls" | "data" | "help";
 
 export const OPTIONS_SECTIONS: {
   id: OptionsSection;
@@ -69,6 +71,12 @@ export const OPTIONS_SECTIONS: {
     icon: "database",
     name: "options.data",
     sub: "options.dataSub",
+  },
+  {
+    id: "help",
+    icon: "circle-help",
+    name: "options.help",
+    sub: "options.helpSub",
   },
 ];
 
@@ -137,6 +145,7 @@ const SECTION_ROWS: Record<OptionsSection, SettingRow[]> = {
   ),
   controls: ROWS.controls,
   data: [],
+  help: [],
 };
 
 /** Can the page go full screen here (not on an iPhone) */
@@ -148,7 +157,8 @@ function fullscreenAvailable(): boolean {
 /**
  * The pause's Options tab: its five sections (Général with the language and the way
  * back to the title, Son, Affichage with the renderer, Commandes, Données with the save),
- * the same settings and storage as the Paramètres page. Keys: ↑ ↓ a line, ← → change
+ * the same settings and storage as the Paramètres page; Aide: the objects and the
+ * game tips (HelpPanelComponent, its own keys). Keys: ↑ ↓ a line, ← → change
  * it, Enter a toggle; above the first line, ← → change the section.
  */
 @Component({
@@ -156,7 +166,7 @@ function fullscreenAvailable(): boolean {
   selector: "app-options-panel",
   templateUrl: "./options-panel.component.html",
   styleUrls: ["./options-panel.component.scss"],
-  imports: [IconComponent, TranslatePipe],
+  imports: [IconComponent, TranslatePipe, HelpPanelComponent],
 })
 export class OptionsPanelComponent {
   private readonly settingsService = inject(SettingsService);
@@ -187,8 +197,12 @@ export class OptionsPanelComponent {
   );
   /** The lines the keys move through (Général: « Retour au titre » last) */
   private readonly lineCount = computed(
-    () => this.rows().length + (this.section() === "general" ? 1 : 0)
+    () =>
+      this.rows().length +
+      (this.section() === "general" || this.section() === "help" ? 1 : 0)
   );
+  /** The help (Aide) shown: its keys and hints */
+  readonly help = viewChild(HelpPanelComponent);
   readonly islandPercent = inject(ChallengeService).islandPercent;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
@@ -357,6 +371,17 @@ export class OptionsPanelComponent {
           event.preventDefault();
           this.focus.set(0);
           return true;
+      }
+      return false;
+    }
+    // The help: its own keys; what it leaves (←, ↑ at its top, Escape) to the column
+    if (this.section() === "help") {
+      if (this.help()?.onKey(event)) {
+        return true;
+      }
+      if (["Escape", "ArrowLeft", "ArrowUp"].includes(event.key)) {
+        this.focus.set(-1);
+        return true;
       }
       return false;
     }

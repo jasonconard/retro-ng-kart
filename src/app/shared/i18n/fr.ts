@@ -116,6 +116,8 @@ export const FR = {
   "options.controlsSub": "Stick, boutons, manette",
   "options.data": "Données",
   "options.dataSub": "Sauvegarde, version",
+  "options.help": "Aide",
+  "options.helpSub": "Objets, astuces de jeu",
   "options.title": "Paramètres",
   "options.quit": "Retour au titre",
   "options.quitSub": "L'île est sauvegardée : tu reviendras sur l'île.",

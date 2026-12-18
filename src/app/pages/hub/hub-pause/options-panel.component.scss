@@ -90,6 +90,12 @@
   }
 }
 
+// (the help's panel as tall as its content — design « 8 · Aide »)
+.rows.help {
+  align-self: start;
+  max-height: 100%;
+}
+
 .title {
   @include rr-display(30px);
   @include rr-gold-text;
@@ -410,6 +416,12 @@
   .rows {
     padding: 10px;
   }
+  // (the help: its boxes on the backdrop, no panel — design « 8 · Aide »)
+  .rows.help {
+    padding: 0;
+    border: 0;
+    background: none;
+  }
   .title {
     display: none;
   }
@@ -443,6 +455,12 @@
   }
   .rows {
     padding: 8px;
+  }
+  // (the help: its boxes on the backdrop, no panel — design « 8 · Aide »)
+  .rows.help {
+    padding: 0;
+    border: 0;
+    background: none;
   }
   .row {
     min-height: 48px;
