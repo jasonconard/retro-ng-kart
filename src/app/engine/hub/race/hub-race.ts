@@ -27,6 +27,7 @@ import {
   topSpeed,
 } from "../../race/kart-items";
 import { railStep } from "../../race/rail";
+import { stretchAis } from "../../ai/top-class";
 import { MissedCheckpoints } from "../../race/missed-checkpoint";
 import { slipstreamGauge, updateSlipstream } from "../../race/slipstream";
 import { PowerAim, PowerId } from "../../models/power";
@@ -1114,6 +1115,10 @@ export class HubRace {
           racer.ai.pace = PACE_BEHIND;
         }
       }
+    }
+    // (200cc: the AIs behind the player pulled on, ai/top-class.ts)
+    if (!this.rules.battle) {
+      stretchAis(this.racers, this.player, (racer) => progress.get(racer));
     }
     this.position = this.ranking.indexOf(this.player) + 1;
   }

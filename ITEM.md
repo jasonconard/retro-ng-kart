@@ -131,6 +131,8 @@ Visées : **aucune** (part dès l'appui), **ligne** (tir droit), **cloche** (lan
 
 ## Règles communes
 
+- **IA en 200cc** (`src/app/engine/ai/top-class.ts`, seulement la classe la plus haute, pas en bataille) : effet élastique, une IA derrière le joueur roule au-delà de sa vitesse de pointe, +5 % juste derrière jusqu'à +10 % à 3 portes ou plus (rien quand elle est devant) ; objets mieux utilisés : attente de 0,3 à 0,9 s après le tirage (au lieu de 0,6 à 3,1 s), 0,4 s entre deux utilisations (au lieu de 0,7 s), shuriken, chapeau, étoiles, rocher et potion visés droit sur la cible et pris dans un cône plus large. Les mêmes objets que dans les autres classes.
+
 - **Coup normal** : tête-à-queue de 1 100 ms (objets d'attaque) ou 750 ms (huile, étoiles : une glissade), l'élan réduit à 25 %.
 - **Impact lourd** (rocher, rayon de l'O.V.N.I, comète) : salto (saut et tour complet vers l'avant), au moins 1 800 ms sans contrôle ; le bouclier l'encaisse comme un autre coup.
 - **Invulnérabilité après un coup** : 1 500 ms après la fin du tête-à-queue ou du salto.

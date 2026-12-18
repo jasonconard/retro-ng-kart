@@ -297,6 +297,46 @@ describe("the AIs' bench", () => {
   );
 
   it.skipIf(FULL)(
+    "200cc's rubber band: the AIs finish closer to the player (Tina, Ninja Maze)",
+    async () => {
+      // (the fastest kart without the band stands for a good player: the others'
+      // mean gap to it at the finish, without and with the band)
+      const gaps = { loose: 0, pulled: 0 };
+      for (const id of ["tina", "ninja-maze"]) {
+        const circuit = await loadCircuit(id);
+        const race = (stretch?: number) =>
+          benchRace(
+            circuit,
+            drivers,
+            { ...options(Difficulty.cc200, 2), stretch },
+            racerService,
+            circuitService
+          );
+        const gap = (reports: KartReport[], lead: number) =>
+          reports
+            .filter((_, i) => i !== lead)
+            .reduce(
+              (sum, report) =>
+                sum + (report.time ?? Infinity) - reports[lead].time,
+              0
+            ) /
+          (reports.length - 1);
+        const loose = race();
+        const times = loose.map((report) => report.time ?? Infinity);
+        const lead = times.indexOf(Math.min(...times));
+        const pulled = race(lead);
+        expect(pulled.every((report) => report.finished)).toBe(true);
+        expect(pulled.reduce((sum, r) => sum + r.carries, 0)).toBe(0);
+        gaps.loose += gap(loose, lead) / 2;
+        gaps.pulled += gap(pulled, lead) / 2;
+      }
+      // (measured: 7.8 s without the band, 5.8 s with it)
+      expect(gaps.pulled).toBeLessThan(gaps.loose * 0.85);
+    },
+    90_000
+  );
+
+  it.skipIf(FULL)(
     "in 50cc the AIs lap as cleanly as before, without a drift (Tina)",
     async () => {
       const reports = await run("tina", Difficulty.cc50, 1);

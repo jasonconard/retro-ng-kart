@@ -26,6 +26,7 @@ import { beltPush } from "../../world/belts";
 import { CARRY_RELEASE } from "../../world/magnets";
 import { Actions, getAiActions, nearestLineIndex } from "../ai-driver";
 import { computeRacingLine } from "../racing-line";
+import { stretchAis } from "../top-class";
 import { MissedCheckpoints } from "../../race/missed-checkpoint";
 import {
   RespawnPoint,
@@ -77,6 +78,11 @@ export interface BenchOptions {
   aiSkill?: number;
   /** The circuit's traps live (spinning out the karts, their trapdoors open) */
   traps?: boolean;
+  /**
+   * The top class's rubber band (ai/top-class.ts): this kart (its index) stands for
+   * the player, untouched; the others pulled on behind it. None: no band
+   */
+  stretch?: number;
   /** Called for each kart at each tick with its keys (to follow one closely) */
   trace?: (racer: Racer, actions: Actions, time: number) => void;
 }
@@ -199,7 +205,8 @@ function emptyReport(racer: Racer): KartReport {
 
 const topSpeed = (racer: Racer) =>
   ((MAX_SPEED_BASE + MAX_SPEED_PER_STAT * racer.driver.stats.speed) *
-    (racer.ai?.pace ?? 1)) /
+    (racer.ai?.pace ?? 1) *
+    (racer.ai?.stretch ?? 1)) /
   racer.difficulty;
 
 /** One more tick of a kart's keys in its report */
@@ -638,10 +645,34 @@ export function benchRace(
     ? (racer, x, y) => traps.blocks(racer, x, y)
     : null;
 
+  // GameService.getProgress: checkpoints crossed, how close the next one is
+  const middle = (c: (typeof checkpoints)[number]) => ({
+    x: (c.a.x + c.b.x) / 2,
+    y: (c.a.y + c.b.y) / 2,
+  });
+  const progressOf = (racer: Racer) => {
+    const previous =
+      checkpoints[(((racer.nbCheckpoint - 1) % count) + count) % count];
+    const to = middle(racer.checkpoint);
+    const from = middle(previous);
+    const segment = Math.hypot(to.x - from.x, to.y - from.y) || 1;
+    const left = Math.hypot(to.x - racer.x, to.y - racer.y);
+    return racer.nbCheckpoint + Math.min(1, Math.max(0, 1 - left / segment));
+  };
+
   const maxTicks = options.laps * MAX_LAP_SECONDS * 60;
   for (let tick = 0; tick < maxTicks && finished.size < racers.length; tick++) {
     options.advance(BENCH_STEP);
     const now = performance.now();
+    // (as GameService's standings, every few ticks)
+    if (options.stretch !== undefined && tick % 10 === 0) {
+      const player = racers[options.stretch];
+      stretchAis(
+        racers.filter((racer) => racer !== player),
+        player,
+        progressOf
+      );
+    }
     for (const racer of racers) {
       if (finished.has(racer)) {
         continue;

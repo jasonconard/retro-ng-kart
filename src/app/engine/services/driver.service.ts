@@ -45,7 +45,8 @@ export class DriverService {
   public getCarMaxSpeed(racer: Racer): number {
     return (
       (MAX_SPEED_BASE + MAX_SPEED_PER_STAT * racer.driver.stats.speed) *
-      (racer.ground || 1)
+      (racer.ground || 1) *
+      (racer.ai?.stretch ?? 1)
     );
   }
 

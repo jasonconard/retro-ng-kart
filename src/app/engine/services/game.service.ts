@@ -115,6 +115,7 @@ import {
   topSpeed,
 } from "../race/kart-items";
 import { railStep } from "../race/rail";
+import { stretchAis } from "../ai/top-class";
 import { slipstreamGauge, updateSlipstream } from "../race/slipstream";
 import { buildLowPoly } from "../world/lowpoly";
 import { Volcano } from "../world/volcano";
@@ -2420,6 +2421,10 @@ export class GameService {
           racer.ai.pace = PACE_BEHIND;
         }
       }
+    }
+    // (200cc: the AIs behind the player pulled on, ai/top-class.ts)
+    if (!race.rules.battle) {
+      stretchAis(race.racers, race.player, (racer) => progress.get(racer));
     }
 
     const changed = ranking.some((racer, i) => racer !== this.ranking[i]);

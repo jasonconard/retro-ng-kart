@@ -22,6 +22,14 @@ import {
   TextureLoader,
   Vector3,
 } from "three";
+import {
+  SHARP_CONE,
+  SHARP_REUSE,
+  SHARP_WAIT,
+  SHARP_WAIT_RANDOM,
+  aimAt,
+  topClass,
+} from "../ai/top-class";
 import { bounceOff } from "./bounce";
 import { RacingLine } from "../ai/racing-line";
 import { Racer } from "../models/racer";
@@ -764,7 +772,12 @@ export class Powers {
             racer.power = this.drawFor(racer);
             racer.powerUses = POWERS[racer.power].uses;
             // The AIs wait a bit (and the right moment) to use it
-            racer.powerUseAt = now + ROLL_TIME + 600 + Math.random() * 2500;
+            racer.powerUseAt =
+              now +
+              ROLL_TIME +
+              (topClass(racer)
+                ? SHARP_WAIT + Math.random() * SHARP_WAIT_RANDOM
+                : 600 + Math.random() * 2500);
           }
           if (!racer.ai) {
             this.host.sound("pickup");
@@ -816,8 +829,14 @@ export class Powers {
     const power = racer.power as PowerId;
     const info = POWERS[power];
     const beside = this.beside(racer);
+    // (200cc: a wider look ahead, the shot aimed at its target, ai/top-class.ts)
+    const sharp = topClass(racer);
     const ahead = (range: number, cone: number) =>
       nearestAhead(racer, this.racers, range, cone, beside);
+    const shotAt = (range: number, cone: number): PowerAim | null => {
+      const target = ahead(range, sharp ? Math.min(cone, SHARP_CONE) : cone);
+      return target ? (sharp ? aimAt(racer, target) : AIM_FORWARD) : null;
+    };
     const following = (range: number) =>
       nearestAhead(racer, this.racers, range, 0.5, beside, {
         x: -Math.sin(racer.angle),
@@ -842,7 +861,11 @@ export class Powers {
         break;
       }
       case "shuriken":
-      case "magicHat":
+      case "magicHat": {
+        const [range, cone] = AI_SHOTS[power];
+        aim = shotAt(range, cone);
+        break;
+      }
       case "lightning": {
         const [range, cone] = AI_SHOTS[power];
         aim = ahead(range, cone) ? AIM_FORWARD : null;
@@ -855,12 +878,13 @@ export class Powers {
         const speed = rock ? ROCK_SPEED : POTION_SPEED;
         const flight = rock ? ROCK_FLIGHT : POTION_FLIGHT;
         const longest = 6 + speed * flight;
-        const target = ahead(longest, 0.9);
+        const target = ahead(longest, sharp ? SHARP_CONE : 0.9);
         const dist = target
           ? Math.hypot(target.x - racer.x, target.y - racer.y)
           : 0;
         if (target && dist > longest * LOB_MIN_SHARE) {
-          aim = { x: 0, y: 1, reach: lobReach(dist, speed, flight) };
+          const reach = lobReach(dist, speed, flight);
+          aim = sharp ? aimAt(racer, target, reach) : { x: 0, y: 1, reach };
         } else if (!rock && following(70)) {
           aim = AIM_BACK;
         }
@@ -884,9 +908,8 @@ export class Powers {
       }
       case "shootingStar":
       case "tripleStar": {
-        if (ahead(110, 0.95)) {
-          aim = AIM_FORWARD;
-        } else if (following(80)) {
+        aim = shotAt(110, 0.95);
+        if (!aim && following(80)) {
           aim = AIM_BACK;
         }
         break;
@@ -916,7 +939,7 @@ export class Powers {
     }
     if (aim) {
       this.use(racer, now, aim);
-      racer.powerUseAt = now + 700;
+      racer.powerUseAt = now + (sharp ? SHARP_REUSE : 700);
     }
   }
 

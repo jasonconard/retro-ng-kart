@@ -29,6 +29,11 @@ export interface AiState {
    */
   pace?: number;
   /**
+   * Over its top speed (around 1; 200cc only: an AI behind the player, ai/top-class.ts
+   * stretchFor). Default 1.
+   */
+  stretch?: number;
+  /**
    * A drift: the side the jump key is held for (1 left, -1 right; 0 or none: no
    * drift), the ticks since the hop
    */
