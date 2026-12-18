@@ -175,6 +175,7 @@ export class HubMultiComponent implements OnDestroy {
 
   constructor() {
     this.sfx.setOverlay(true);
+    this.followKeyboard();
     if (this.multi.role() === "host") {
       this.view.set("host");
     } else if (this.multi.role() === "guest") {
@@ -216,6 +217,7 @@ export class HubMultiComponent implements OnDestroy {
 
   ngOnDestroy() {
     this.sfx.setOverlay(false);
+    this.unfollowKeyboard?.();
     clearTimeout(this.copiedTimer);
     this.multi.clearJoin();
   }
@@ -447,6 +449,51 @@ export class HubMultiComponent implements OnDestroy {
       return;
     }
     target?.focus();
+  }
+
+  /** Stops following the on-screen keyboard (followKeyboard) */
+  private unfollowKeyboard: (() => void) | null = null;
+
+  /**
+   * A text field focused (the code, the pseudo) on a phone: the screen's keyboard
+   * covers the bottom of the page (in landscape, the code's field with it). The
+   * panel moved up just enough for the field to show over the keyboard
+   * (visualViewport: the part of the page still visible), back down once it closes.
+   */
+  private followKeyboard() {
+    const view = typeof window === "undefined" ? null : window.visualViewport;
+    const host = this.host.nativeElement;
+    if (!view) {
+      return;
+    }
+    let shift = 0;
+    const place = () => {
+      const field = document.activeElement;
+      let next = 0;
+      if (field instanceof HTMLInputElement && host.contains(field)) {
+        // (where the field would be without the shift; the visible part's bottom)
+        const bottom = field.getBoundingClientRect().bottom + shift;
+        const visible = view.offsetTop + view.height;
+        next = Math.max(0, Math.ceil(bottom + 12 - visible));
+      }
+      if (next !== shift) {
+        shift = next;
+        host.style.transform = shift ? `translateY(${-shift}px)` : "";
+      }
+    };
+    // (the keyboard opens after the focus: placed again as the viewport shrinks)
+    const later = () => setTimeout(place, 50);
+    view.addEventListener("resize", place);
+    view.addEventListener("scroll", place);
+    host.addEventListener("focusin", later);
+    host.addEventListener("focusout", later);
+    this.unfollowKeyboard = () => {
+      view.removeEventListener("resize", place);
+      view.removeEventListener("scroll", place);
+      host.removeEventListener("focusin", later);
+      host.removeEventListener("focusout", later);
+      host.style.transform = "";
+    };
   }
 
   private element<T extends Element>(selector: string): T | null {
