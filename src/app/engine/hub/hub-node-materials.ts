@@ -24,7 +24,7 @@ import type { HubPropNodes } from "./hub-prop-nodes";
  *
  * litByHub's light (hub/tsl/hub-lit.tsl.ts: `lit`, with a node extension, HubLitExtra,
  * for the ground, the decals, the far island, the props with their own look, the
- * creatures), the water, the wake and the mist, the grass and the crops, and the
+ * creatures), the water, the wake, the grass and the crops, and the
  * isolated materials (the races' dome, the mine's ray of light, the mirror's quad, the
  * pads' columns, the wading kart, the creatures' seed pixel). The classic materials
  * without a look of their own (the sky, the karts' toon, the sprites, the signs'
@@ -268,9 +268,6 @@ export interface WakeUniforms extends Record<string, IUniform> {
   uTime: IUniform<number>;
 }
 
-/** The mist's uniforms (hub-mist.ts gorgeMistUniforms) */
-export type MistUniforms = Record<string, IUniform>;
-
 /** The island's TSL materials (hub/tsl/hub-materials.tsl.ts) */
 export interface HubNodeMaterials {
   /**
@@ -334,11 +331,6 @@ export interface HubNodeMaterials {
   water(material: MeshBasicMaterial, options: WaterNodeOptions): void;
   /** hub-wake.ts: the wake's ribbon behind the kart in the shallows */
   wake(uniforms: WakeUniforms): HubUniformsMaterial<WakeUniforms>;
-  /** hub-mist.ts: Gorge rouage's mist sheets, `sheet` a sheet's alpha at full mist */
-  mist(
-    uniforms: MistUniforms,
-    sheet: number
-  ): HubUniformsMaterial<MistUniforms>;
 }
 
 let installed: HubNodeMaterials | null = null;

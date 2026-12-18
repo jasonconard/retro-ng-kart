@@ -27,6 +27,7 @@ import {
   InterpolationSamplingType,
 } from "three/webgpu";
 import type { InstancedMesh, Node, NodeBuilder } from "three/webgpu";
+import { hubMisted } from "./hub-mist.tsl";
 import type {
   HubLitAlbedoIn,
   HubLitAlbedoOut,
@@ -326,7 +327,8 @@ function litColor(extra: HubLitExtra | undefined): V4 {
         glow: out.glow ?? glow,
         glowAt: (at) => fn.hubGlowAt(at, uniforms.light.uNight),
       }) ?? lit;
-    return vec4(shown, out.alpha ?? float(1));
+    // (the island's mist over it all: hub-mist.tsl.ts)
+    return vec4(hubMisted(shown, world), out.alpha ?? float(1));
   }, "vec4")() as unknown as V4;
 }
 

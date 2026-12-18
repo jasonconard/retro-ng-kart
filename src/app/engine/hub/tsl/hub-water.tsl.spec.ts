@@ -1,6 +1,5 @@
 import {
   BufferGeometry,
-  DoubleSide,
   Float32BufferAttribute,
   Material,
   Mesh,
@@ -10,7 +9,6 @@ import {
   Scene,
 } from "three";
 import { afterEach, describe, expect, it } from "vitest";
-import { GorgeMist, gorgeMistGeometry } from "../hub-mist";
 import { setHubNodes } from "../hub-node-materials";
 import { WakeRibbon } from "../hub-wake";
 import { HubWater } from "../hub-water";
@@ -81,23 +79,6 @@ function riverGeometry(): BufferGeometry {
   return geometry;
 }
 
-/** A small mist field (a flat floor, open everywhere) */
-function mistGeometry(): BufferGeometry {
-  const cols = 6;
-  const rows = 6;
-  const n = cols * rows;
-  return gorgeMistGeometry(
-    {
-      cols,
-      rows,
-      floor: new Float32Array(n).fill(40),
-      rock: new Float32Array(n).fill(40),
-      zone: new Float32Array(n).fill(1),
-    },
-    3
-  )!;
-}
-
 /** The wake's ribbon after a few frames in the water (its geometry filled) */
 function wake(): WakeRibbon {
   const ribbon = new WakeRibbon(new Scene(), 12);
@@ -109,16 +90,6 @@ function wake(): WakeRibbon {
 
 const wakeMesh = (ribbon: WakeRibbon) =>
   (ribbon as unknown as { mesh: Mesh }).mesh;
-const mistMaterialOf = (mist: GorgeMist) =>
-  (mist as unknown as { material: Material & { uniforms: object } }).material;
-
-const MIST_ISLAND = {
-  info: { cell: 32, region: 64, biomes: [] },
-  ensureRegion: () => Promise.resolve(),
-  pointHeight: () => 0,
-  pointAttr: () => 0,
-};
-
 describe("the island's water, wake and mist in TSL (step 5)", () => {
   afterEach(() => setHubNodes(null));
 
@@ -128,7 +99,6 @@ describe("the island's water, wake and mist in TSL (step 5)", () => {
       (rivers as unknown as { colorNode: unknown }).colorNode ?? null
     ).toBeNull();
     expect((wakeMesh(wake()).material as Material).visible).toBe(false);
-    expect(mistMaterialOf(new GorgeMist(MIST_ISLAND, 3)).visible).toBe(false);
   });
 
   it("have their TSL looks once installed, the old GLSL's flags and uniforms", () => {
@@ -148,12 +118,9 @@ describe("the island's water, wake and mist in TSL (step 5)", () => {
     const tslWake = wakeMesh(wake()).material as Material & {
       uniforms: object;
     };
-    const tslMist = mistMaterialOf(new GorgeMist(MIST_ISLAND, 3));
-    for (const tsl of [tslWake, tslMist]) {
-      expect(
-        (tsl as unknown as { isNodeMaterial: boolean }).isNodeMaterial
-      ).toBe(true);
-    }
+    expect(
+      (tslWake as unknown as { isNodeMaterial: boolean }).isNodeMaterial
+    ).toBe(true);
     expect(flags(tslWake)).toEqual({
       ...flags(new MeshBasicMaterial()),
       transparent: true,
@@ -165,13 +132,6 @@ describe("the island's water, wake and mist in TSL (step 5)", () => {
       forceSinglePass: true,
     });
     expect(Object.keys(tslWake.uniforms)).toEqual(["uTime"]);
-    expect(flags(tslMist)).toEqual({
-      ...flags(new MeshBasicMaterial()),
-      transparent: true,
-      depthWrite: false,
-      side: DoubleSide,
-      forceSinglePass: true,
-    });
   });
 
   describe.each(BACKENDS)("compiled for %s", (backend) => {
@@ -219,15 +179,13 @@ describe("the island's water, wake and mist in TSL (step 5)", () => {
       expect(overBudget(out.budget)).toEqual([]);
     });
 
-    it("the mist (lifted sheets, the noise texture, discard)", () => {
+    it("the island's mist over the water (computed: no texture)", () => {
       setHubNodes(HUB_NODE_MATERIALS);
-      const material = mistMaterialOf(new GorgeMist(MIST_ISLAND, 3));
+      const { sea } = water();
       setHubNodes(null);
-      const out = compileMaterial(material, mistGeometry(), backend);
-      expect(out.vertex).toMatch(/mistInfo/);
-      expect(out.vertex).toMatch(/uRange/);
-      expect(out.fragment).toContain("discard");
-      expect(out.budget.textures).toBe(1);
+      const out = compileMaterial(sea, new PlaneGeometry(100, 100), backend);
+      expect(out.fragment).toMatch(/uMistDrift/);
+      expect(out.fragment).toMatch(/uMistColor/);
       expect(overBudget(out.budget)).toEqual([]);
     });
   });

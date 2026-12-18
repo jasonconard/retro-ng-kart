@@ -28,10 +28,12 @@ import {
   vec2,
   vec3,
   vec4,
+  positionWorld,
 } from "three/tsl";
 import type { Node, UniformArrayNode } from "three/webgpu";
 import type { CropShader, GrassShader } from "../hub-node-materials";
 import { hubBuildFunctions, hubTsl } from "./hub-functions.tsl";
+import { hubMisted } from "./hub-mist.tsl";
 import { gatheredArray } from "./tsl-bind";
 import { keyByNodes } from "./node-key";
 
@@ -154,9 +156,13 @@ function setSlots(
     return graph.position;
   }, "vec3")() as unknown as Node;
   // (the material's color, white, times the lit color)
+  // (the island's mist over it: hub-mist.tsl.ts)
   slots.colorNode = vec4(
-    (materialColor as unknown as V3).mul(
-      varyingProperty("vec3", varyingName) as unknown as V3
+    hubMisted(
+      (materialColor as unknown as V3).mul(
+        varyingProperty("vec3", varyingName) as unknown as V3
+      ),
+      positionWorld as unknown as V3
     ),
     1
   ) as unknown as Node;

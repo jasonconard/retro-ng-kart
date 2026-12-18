@@ -11,7 +11,7 @@ import { WindInfo, weatherIcon, windInfo, windOnScreen } from "./hub-hud";
 import { HubWater } from "./hub-water";
 import { setHubHeadlights } from "./hub-headlights";
 import { HubLamps } from "./hub-lamps";
-import { GorgeMist } from "./hub-mist";
+import { HubMist, MIST } from "./hub-mist";
 import { MineBats } from "./hub-mine-bats";
 import { HubCrops } from "./hub-crops";
 import { HubGrass } from "./hub-grass";
@@ -633,8 +633,8 @@ export class HubService implements HubDebugHost {
   private mineBats: MineBats | null = null;
   /** Gorge rouage's airship, seen by the notebook (hub-airship.ts) */
   private airship: HubAirship | null = null;
-  /** Gorge rouage's morning mist (hub-mist.ts) */
-  private mist: GorgeMist | null = null;
+  /** The island's mist, drawn by the shaders (hub-mist.ts) */
+  private mist: HubMist | null = null;
   private wadeLine: WadeLine | null = null;
   /** The shallows' depth share under the kart (0: out of them), how deep it is drawn */
   private wade = 0;
@@ -1618,13 +1618,7 @@ export class HubService implements HubDebugHost {
     this.mineBats = new MineBats(island);
     this.airship = HubAirship.find(this.landmarks, island.info.propTypes);
     scene.add(this.lamps.ray);
-    this.mist = new GorgeMist(
-      island,
-      weatherLevel === "off" ? 0 : profile.mistSheets,
-      profile.mistRange,
-      profile.mistCoarse
-    );
-    scene.add(this.mist.group);
+    this.mist = new HubMist(weatherLevel !== "off", profile.mistDetail);
     this.props = new HubProps(
       island,
       scene,
@@ -3116,21 +3110,22 @@ export class HubService implements HubDebugHost {
     }
     this.markers.update(dt, camera.x, camera.y, this.hole, sky.night);
     this.decks?.update(camera.x, camera.y, this.hole);
-    const [near, far] = fogRange(local.fog);
+    // (the scene's fog the far haze only, the banks the rest: hub-mist.ts)
+    const [near, far] = fogRange(local.fog * MIST.sceneShare);
     for (const fog of [this.scene.fog as Fog, this.farScene.fog as Fog]) {
       fog.color.copy(sky.skyHorizon);
       fog.near = near;
       fog.far = far;
     }
     (this.farScene.background as Color).copy(sky.skyHorizon);
-    // (under the rock: the mine's shade on)
+    // (the mist: none under the rock, the mine's shade on)
     this.mist?.update(
+      dt,
       hour,
       local,
       sky,
-      camera,
-      this.scene.fog as Fog,
-      HUB_LIGHT.uLocalOn.value.w > 0.5
+      HUB_LIGHT.uLocalOn.value.w > 0.5,
+      this.cameraGround
     );
     // The kart (a sprite): as bright as a facet facing the sky
     const light = this.kartLight

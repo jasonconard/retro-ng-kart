@@ -6,8 +6,6 @@ import {
   abs,
   attribute,
   cameraPosition,
-  cameraProjectionMatrix,
-  cameraViewMatrix,
   clamp,
   cross,
   dFdx,
@@ -36,19 +34,15 @@ import {
   sin,
   smoothstep,
   step,
-  texture,
   varying,
   vec2,
   vec3,
   vec4,
 } from "three/tsl";
 // (three's values from three/webgpu, not "three": this chunk keeps to the node build)
-import { DoubleSide } from "three/webgpu";
 import type { Node, NodeBuilder, UniformArrayNode } from "three/webgpu";
-import { GORGE_MIST } from "../hub-mist";
 import type {
   HubUniformsMaterial,
-  MistUniforms,
   WakeUniforms,
   WaterNodeOptions,
 } from "../hub-node-materials";
@@ -56,6 +50,7 @@ import { WAKE_PIXELS } from "../hub-wake";
 import { WATER_TSL } from "../hub-water";
 import { hubBuildFunctions, hubTsl } from "./hub-functions.tsl";
 import { SHORE_EMPTY } from "./hub-ground.tsl";
+import { hubMisted } from "./hub-mist.tsl";
 import { bareMaterial, uniformOf } from "./hub-materials.tsl";
 import {
   followTexture,
@@ -66,7 +61,7 @@ import {
 import { keyByNodes } from "./node-key";
 
 /*
- * The island's water, its wake and its mist in TSL (translated line for line from the
+ * The island's water and its wake in TSL (translated line for line from the
  * old GLSL):
  *
  * - waterNodes (hub-water.ts waterMaterial): the sea's waves
@@ -77,8 +72,7 @@ import { keyByNodes } from "./node-key";
  *   slots (colorNode, positionNode), the scene's fog three's own;
  * - wakeMaterial (hub-wake.ts): the ribbon's V, read at the center of its pixel-art
  *   cell by the derivatives;
- * - mistMaterial (hub-mist.ts GorgeMist): the sheets lifted off the canyon's
- *   floor, faded by the rock, the camera, the fog and the range, torn by the noise.
+ * The water's color under the island's mist (tsl/hub-mist.tsl.ts hubMisted).
  *
  * WGSL's uniformity: the implicit texture reads and the derivatives all at the top
  * of the fragment, before any discard (taken last), the branches as selects.
@@ -426,7 +420,12 @@ export function waterNodes(
     colorNode: Node | null;
     positionNode: Node | null;
   };
-  slots.colorNode = waterColor(inputs, waved?.crest ?? float(0), options);
+  const shown = waterColor(inputs, waved?.crest ?? float(0), options);
+  // (the island's mist over it: tsl/hub-mist.tsl.ts)
+  slots.colorNode = vec4(
+    hubMisted(shown.xyz, positionWorld as unknown as V3),
+    shown.w
+  ) as unknown as Node;
   slots.positionNode = waved?.position ?? null;
   keyByNodes(material);
   material.needsUpdate = true;
@@ -524,109 +523,5 @@ export function wakeMaterial(
   material.polygonOffset = true;
   material.polygonOffsetFactor = -1;
   material.polygonOffsetUnits = -4;
-  return material;
-}
-
-// ---- hub-mist.ts ----
-
-/**
- * Gorge rouage's mist sheets: each vertex lifted off the canyon's floor (mistInfo:
- * floor, rock, zone, the sheet's place), swelling slowly, its alpha faded before
- * the rock, toward its top, near the camera, in the fog and toward the range, lit by
- * the sky; the fragment torn by the drifting noise. `sheet`: a sheet's alpha at full
- * mist (the profile's sheets)
- */
-export function mistMaterial(
-  uniforms: MistUniforms,
-  sheet: number
-): HubUniformsMaterial<MistUniforms> {
-  const M = GORGE_MIST;
-  const uAmount = uniformOf<F>("uAmount", uniforms["uAmount"]);
-  const uLift = uniformOf<F>("uLift", uniforms["uLift"]);
-  const uThick = uniformOf<F>("uThick", uniforms["uThick"]);
-  const uHubTime = uniformOf<F>("uHubTime", uniforms["uHubTime"]);
-  const uCamera = uniformOf<V3>("uCamera", uniforms["uCamera"]);
-  const uFog = uniformOf<V2>("uFog", uniforms["uFog"]);
-  const uRange = uniformOf<V2>("uRange", uniforms["uRange"]);
-  const uHorizon = uniformOf<V3>("uHorizon", uniforms["uHorizon"]);
-  const uAmbient = uniformOf<V3>("uAmbient", uniforms["uAmbient"]);
-  const uSunColor = uniformOf<V3>("uSunColor", uniforms["uSunColor"]);
-  const uSunDir = uniformOf<V3>("uSunDir", uniforms["uSunDir"]);
-  const noise = uniforms["uNoise"];
-
-  // (vertex)
-  const info = attribute("mistInfo", "vec4") as unknown as V4;
-  const t = info.w;
-  const position = positionGeometry as unknown as V3;
-  // (a slow swell along the sheet)
-  const swell = sin(
-    position.x.mul(0.0041).add(uHubTime.mul(0.13)).add(t.mul(5))
-  )
-    .mul(5)
-    .mul(sin(position.y.mul(0.0033).sub(uHubTime.mul(0.09))));
-  const w = vec3(
-    position.xy,
-    info.x.add(uLift).add(uThick.mul(t)).add(swell)
-  ).toVar() as unknown as V3;
-  const d = distance(w, uCamera).toVar();
-  const alpha = smoothstep(M.rockSoft[0], M.rockSoft[1], w.z.sub(info.y))
-    .mul(info.z)
-    // (thinner toward its top)
-    .mul(mix(float(1), M.top, t))
-    .mul(smoothstep(M.near[0], M.near[1], d))
-    .mul(
-      float(1).sub(smoothstep(uFog.x, max(uFog.x.add(1), uFog.y.mul(0.6)), d))
-    )
-    .mul(float(1).sub(smoothstep(uRange.x, uRange.y, d)));
-  const vAlpha = varying(
-    alpha.mul(uAmount).mul(sheet),
-    "vAlpha"
-  ) as unknown as F;
-  // (the sky's light: its horizon, the ambient, the sun brighter toward it; the
-  // power written out: x^5 of a base >= 0)
-  const view = normalize(w.sub(uCamera));
-  const g = max(dot(view, uSunDir), 0).toVar();
-  const glow = g.mul(g).mul(g).mul(g).mul(g);
-  const vColor = varying(
-    min(
-      vec3(1),
-      uHorizon
-        .mul(0.85)
-        .add(uAmbient.mul(0.45))
-        .add(uSunColor.mul(float(0.3).add(t.mul(0.2)).add(glow.mul(1.1))))
-    ),
-    "vColor"
-  ) as unknown as V3;
-  const vUv = varying(vec3(w.xy, t), "vUv") as unknown as V3;
-  const vertex = cameraProjectionMatrix.mul(cameraViewMatrix.mul(vec4(w, 1)));
-
-  // (fragment)
-  const fragment = Fn(() => {
-    // (drifting down the canyon: the scene's y is the map's -y)
-    const drift = vec2(M.drift[0], -M.drift[1]).mul(uHubTime).toVar();
-    const p = vUv.xy.sub(drift).toVar();
-    const read = (uv: Node) => {
-      const node = texture(noise.value, uv as never);
-      node.onObjectUpdate(() => noise.value);
-      return node as unknown as V4;
-    };
-    const n = read(p.div(M.scales[0]).add(vUv.z.mul(0.37)))
-      .x.mul(0.6)
-      .add(
-        read(p.sub(drift.mul(0.6)).div(M.scales[1]).add(vUv.z.mul(0.71))).x.mul(
-          0.4
-        )
-      );
-    const a = min(0.9, vAlpha.mul(smoothstep(0.22, 0.72, n))).toVar();
-    If(a.lessThan(0.003), () => {
-      Discard();
-    });
-    return vec4(vColor, a);
-  })();
-  const material = bareMaterial(uniforms, vertex, fragment, "hub-mist");
-  material.transparent = true;
-  material.depthWrite = false;
-  material.side = DoubleSide;
-  material.forceSinglePass = true;
   return material;
 }

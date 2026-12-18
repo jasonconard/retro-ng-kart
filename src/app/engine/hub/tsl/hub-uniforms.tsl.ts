@@ -1,5 +1,6 @@
 import type { Node, TextureNode, UniformArrayNode } from "three/webgpu";
 import { HUB_GLOW, HUB_LIGHT, hubBiomeSlots } from "../hub-light";
+import { HUB_MIST } from "../hub-mist";
 import { HUB_TRAMPLE } from "../hub-trample";
 import { HUB_TIME, HUB_WIND } from "../hub-wind";
 import {
@@ -69,6 +70,13 @@ export interface HubTrampleNodes {
   uTrampleBox: Node;
 }
 
+/** The mist's (hub-mist.ts HUB_MIST) */
+export interface HubMistNodes {
+  uMist: Node;
+  uMistColor: Node;
+  uMistDrift: Node;
+}
+
 export interface HubUniformNodes {
   /** The biome slots these were built for (the island's biomes + 1) */
   slots: number;
@@ -77,6 +85,7 @@ export interface HubUniformNodes {
   wind: HubWindNodes;
   time: HubTimeNodes;
   trample: HubTrampleNodes;
+  mist: HubMistNodes;
 }
 
 /** The nodes of the shared uniforms, for the biome slots now (no cache) */
@@ -121,6 +130,11 @@ export function buildHubUniforms(): HubUniformNodes {
       uTrample: sharedArray("uTrample", HUB_TRAMPLE.uTrample),
       uTrampleCount: followUniform("uTrampleCount", HUB_TRAMPLE.uTrampleCount),
       uTrampleBox: sharedUniform("uTrampleBox", HUB_TRAMPLE.uTrampleBox),
+    },
+    mist: {
+      uMist: sharedUniform("uMist", HUB_MIST.uMist),
+      uMistColor: sharedUniform("uMistColor", HUB_MIST.uMistColor),
+      uMistDrift: sharedUniform("uMistDrift", HUB_MIST.uMistDrift),
     },
   };
 }

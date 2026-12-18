@@ -46,6 +46,8 @@ Effets de vitesse au turbo (île et courses à part, rien de coûteux, pas de po
 
 Volutes de vent sur l'île : quand la météo est venteuse, de petites volutes blanches traversent le ciel de temps en temps devant la caméra, s'enroulent en boucle puis s'effacent (façon Wind Waker) ; quelques-unes à la fois selon le profil de performance, aucune quand la météo est coupée dans les réglages.
 
+Brume sur l'île : calculée dans les shaders de l'île (sol, eau, herbe, décors, animaux, île lointaine), sans modèle 3D. Des nappes de bruit qui dérivent avec le vent, plus légères près de la caméra et en hauteur, jamais opaques ; leur force suit la météo (brume, brouillard) avec une transition douce, leur couleur l'heure (pâle le jour, bleu sombre la nuit). La brume du matin de la Gorge rouage reste au fond du canyon. Le brouillard de distance de la scène ne garde que le voile lointain. Profil bas : une seule couche de bruit ; rien n'est calculé sans brume.
+
 Pour déboguer l'île :
 
 - `http://localhost:4200/#/hub?hubView=village` ouvre l'île sur un point de vue figé (heure, météo et caméra fixées) ;
