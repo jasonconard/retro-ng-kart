@@ -100,8 +100,10 @@ export class HubLamps {
       { length: Math.max(0, Math.min(HUB_LOCAL_LIGHTS, count)) },
       () => ({ key: "", x: 0, y: 0, z: 0, w: 0, day: false })
     );
-    const galleries = (island.info.tunnels ?? []).filter(
-      (t) => t.roof !== undefined
+    // (the mine's galleries only: another roofed tunnel far away, the pirates'
+    // cave, would stretch the box over the island and shade all under it)
+    const galleries = mineGalleries(
+      (island.info.tunnels ?? []).filter((t) => t.roof !== undefined)
     );
     if (galleries.length > 0 && this.type >= 0) {
       this.box = underBox(galleries);
@@ -401,6 +403,43 @@ function soft(inside: number): number {
  * their sides by UNDER_PAST (the walls), not past an open end (the mouth: the bank
  * in front of it in the sun)
  */
+/** Two galleries this close (map px, end to end) are one mine's */
+const GALLERY_LINK = 400;
+
+/**
+ * The mine's galleries among the roofed tunnels: the largest group of galleries
+ * joined end to end (GALLERY_LINK); the others, far away, left out
+ */
+export function mineGalleries(tunnels: IslandTunnel[]): IslandTunnel[] {
+  const group = tunnels.map((_, i) => i);
+  const root = (i: number): number =>
+    group[i] === i ? i : (group[i] = root(group[i]));
+  const near = (a: IslandTunnel, b: IslandTunnel) =>
+    [a.a, a.b].some((p) =>
+      [b.a, b.b].some(
+        (q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < GALLERY_LINK
+      )
+    );
+  for (let i = 0; i < tunnels.length; i++) {
+    for (let j = i + 1; j < tunnels.length; j++) {
+      if (near(tunnels[i], tunnels[j])) {
+        group[root(i)] = root(j);
+      }
+    }
+  }
+  const sizes = new Map<number, number>();
+  for (let i = 0; i < tunnels.length; i++) {
+    sizes.set(root(i), (sizes.get(root(i)) ?? 0) + 1);
+  }
+  let best = -1;
+  for (const [key, size] of sizes) {
+    if (best < 0 || size > (sizes.get(best) ?? 0)) {
+      best = key;
+    }
+  }
+  return tunnels.filter((_, i) => root(i) === best);
+}
+
 export function underBox(
   galleries: IslandTunnel[]
 ): [number, number, number, number] {

@@ -1,5 +1,11 @@
 import { HUB_LIGHT, HUB_LOCAL_LIGHTS } from "./hub-light";
-import { HubLamps, LAMP_REACH, SHAFT_MOON, underBox } from "./hub-lamps";
+import {
+  HubLamps,
+  LAMP_REACH,
+  SHAFT_MOON,
+  mineGalleries,
+  underBox,
+} from "./hub-lamps";
 import { GORGE_MINE } from "./hub-props";
 import type { IslandTunnel } from "./hub-tunnels";
 import type { Island, IslandProp } from "./island";
@@ -58,6 +64,23 @@ describe("hub lamps: the mine's lanterns' real lights", () => {
     expect(x1).toBeGreaterThan(1600);
     expect(y0).toBeLessThan(500 - 40);
     expect(y1).toBeGreaterThan(500 + 40);
+  });
+
+  it("keeps a far roofed tunnel (the pirates' cave) out of the mine's box", () => {
+    const branch: IslandTunnel = {
+      ...TRUNK,
+      a: [1300, 500, TRUNK.a[2]],
+      b: [1300, 700, TRUNK.a[2]],
+    };
+    const cave: IslandTunnel = {
+      ...TRUNK,
+      a: [5000, -9000, 10],
+      b: [5000, -8800, 10],
+    };
+    const mine = mineGalleries([TRUNK, cave, branch]);
+    expect(mine).toEqual([TRUNK, branch]);
+    const [, y0] = underBox(mine);
+    expect(y0).toBeGreaterThan(0);
   });
 
   it("lights the lanterns nearest the kart in the mine, a fixed count in the shaders", () => {
