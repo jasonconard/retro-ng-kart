@@ -38,6 +38,8 @@ Objet tenu derrière (étoile filante, chapeau, rocher, potion) : tant qu'on mai
 
 Impact lourd (rocher explosif, rayon de l'O.V.N.I, comète) : le kart fait un salto (saut et tour complet vers l'avant) au lieu d'un tête-à-queue, et reste plus longtemps sans contrôle ; le bouclier l'arrête comme un autre choc ; en bataille il enlève un cœur.
 
+Sons des objets (synthétisés, sans fichier, au volume des effets, d'autant plus faibles que l'objet est loin du joueur, rien de très loin ; courses à part et sur l'île) : l'O.V.N.I fait « bip-bip » de plus en plus vite à l'approche du kart visé (fort pour la cible) ; une alarme sonne tant qu'un missile nous suit, et le missile part dans un « woosh » ; le rocher explose, la potion se brise comme du verre, le chapeau part dans un coup de vent, la trace d'huile fait un petit bruit de flaque.
+
 Pour déboguer l'île :
 
 - `http://localhost:4200/#/hub?hubView=village` ouvre l'île sur un point de vue figé (heure, météo et caméra fixées) ;

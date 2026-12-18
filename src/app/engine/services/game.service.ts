@@ -128,6 +128,12 @@ import { SurfacePlacer } from "../world/antigravity-place";
 import { AntiGravityView } from "../world/antigravity-view";
 import { playAntiGravitySound } from "../world/antigravity-sound";
 import { Honker, playHonkSound } from "../race/honk-sound";
+import {
+  ItemBeeps,
+  itemVolume,
+  playItemBeep,
+  playItemSound,
+} from "../world/item-sounds";
 import { HIT_SPIN, spinKart } from "../traps/trap";
 import { playTrapSound } from "../traps/trap-sounds";
 import { CARRY_RELEASE, CarryPath, Magnets, carryPose } from "../world/magnets";
@@ -408,6 +414,8 @@ export class GameService {
   private onAntiGravity = false;
   /** Another kart bumping the player: a honk, not too often */
   private readonly honker = new Honker();
+  /** The UFOs' beeps, the missile alarm */
+  private readonly itemBeeps = new ItemBeeps();
   /** Where the camera looks (the player's kart ahead) */
   private readonly lookTarget = new Vector3();
   private generator: Generator | null = null;
@@ -1188,6 +1196,15 @@ export class GameService {
 
     this.collideKarts();
     this.powers?.update(now);
+    if (this.powers) {
+      for (const beep of this.itemBeeps.update(
+        now,
+        race.player,
+        this.powers.homing()
+      )) {
+        this.audioService.synth((ctx, out) => playItemBeep(beep, ctx, out));
+      }
+    }
     this.volcano?.tick(now, race.racers, race.player);
     this.traps?.tick(now, now - this.startTime, race.racers, race.player);
     this.updateSlipstream();
@@ -2282,6 +2299,15 @@ export class GameService {
         const key = powerSound(kind);
         if (key !== null) {
           this.audioService.playSound(key);
+        }
+      },
+      itemSound: (kind, x, y) => {
+        const player = this.race.player;
+        const volume = itemVolume(x - player.x, y - player.y);
+        if (volume > 0) {
+          this.audioService.synth((ctx, out) =>
+            playItemSound(kind, ctx, out, volume)
+          );
         }
       },
     };

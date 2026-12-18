@@ -37,6 +37,7 @@ import { LOB_MIN_SHARE, aimFor, aimWay, lobShare } from "./power-aim";
 import { Point } from "../models/point";
 import { HEAVY_SPIN } from "../models/flip";
 import { SurfacePlacer } from "./antigravity-place";
+import { HomingThing, ItemSoundKind } from "./item-sounds";
 
 const IMG = "assets/img/powers/";
 
@@ -274,6 +275,8 @@ export interface PowerHost {
   /** Two karts swap their places (the race's progress too) */
   swap(a: Racer, b: Racer): void;
   sound(kind: "pickup" | "use" | "hit"): void;
+  /** An item's own sound where it happens (heard by its distance to the player) */
+  itemSound?(kind: ItemSoundKind, x: number, y: number): void;
   /** Draws the object of a box (default: by the kart's place in the race) */
   draw?(racer: Racer): PowerId;
   /** A kart was hit (it spins out) */
@@ -1004,6 +1007,7 @@ export class Powers {
       case "magicHat": {
         // (the kart's speed ahead, its own the way aimed: ahead, as before)
         const ahead = Math.max(0, racer.speed);
+        this.host.itemSound?.("wind", racer.x, racer.y);
         this.things.push({
           kind: "hat",
           x: racer.x + way.x * 6,
@@ -1019,6 +1023,7 @@ export class Powers {
       }
       case "oil": {
         this.dropOil(racer, now);
+        this.host.itemSound?.("splash", racer.x, racer.y);
         break;
       }
       case "shield": {
@@ -1155,6 +1160,14 @@ export class Powers {
 
   // ---- The new objects: the missile, the UFO, the glows ----
 
+  /** The missiles and UFOs in flight, with their prey (their beeps: item-sounds.ts) */
+  homing(): HomingThing[] {
+    return this.things.filter(
+      (thing): thing is Extract<Thing, { kind: "missile" | "ufo" }> =>
+        thing.kind === "missile" || thing.kind === "ufo"
+    );
+  }
+
   /**
    * The kart a missile goes for: the one just ahead in the race (the first's: the
    * last); in a battle (no standings), the nearest in its reach. Null: nobody.
@@ -1269,6 +1282,7 @@ export class Powers {
       ticks: 0,
       model,
     });
+    this.host.itemSound?.("launch", x, y);
   }
 
   /**
@@ -2493,8 +2507,10 @@ export class Powers {
         }
         if (thing.payload === "rock") {
           this.explode(thing.x, thing.y, now, thing.owner, thing.level);
+          this.host.itemSound?.("boom", thing.x, thing.y);
         } else {
           this.dropPuddle(thing.owner, thing.x, thing.y, now, thing.level);
+          this.host.itemSound?.("shatter", thing.x, thing.y);
         }
         return false;
       }

@@ -133,6 +133,12 @@ import { HIT_SPIN, spinKart } from "../traps/trap";
 import { playTrapSound } from "../traps/trap-sounds";
 import { playAntiGravitySound } from "../world/antigravity-sound";
 import { playHonkSound } from "../race/honk-sound";
+import {
+  ItemBeeps,
+  itemVolume,
+  playItemBeep,
+  playItemSound,
+} from "../world/item-sounds";
 import { playWaterNoise, waterNoiseVolume } from "./water-noise";
 import { Actions } from "../ai/ai-driver";
 import { CarnetService, CarnetToast } from "./carnet/carnet.service";
@@ -617,6 +623,8 @@ export class HubService implements HubDebugHost {
   private wade = 0;
   /** The water noise's loop (made the first time the kart wades), its volume set each tick */
   private waterNoise: { set(volume: number): void; stop(): void } | null = null;
+  /** The UFOs' beeps, the missile alarm (a race's objects) */
+  private readonly itemBeeps = new ItemBeeps();
   private sink = 0;
   /** Out at sea: how far under its floor the sea's surface is drawn there (px) */
   private seaDrop = 0;
@@ -4523,6 +4531,13 @@ export class HubService implements HubDebugHost {
           this.audio.playSound(key);
         }
       },
+      itemSound: (kind, x, y) => {
+        const player = race.player;
+        const volume = itemVolume(x - player.x, y - player.y);
+        if (volume > 0 && !this.silent) {
+          this.audio.synth((ctx, out) => playItemSound(kind, ctx, out, volume));
+        }
+      },
     };
   }
 
@@ -4577,6 +4592,15 @@ export class HubService implements HubDebugHost {
       }
     }
     race.tick(now);
+    if (this.powers && !this.silent) {
+      for (const beep of this.itemBeeps.update(
+        now,
+        player,
+        this.powers.homing()
+      )) {
+        this.audio.synth((ctx, out) => playItemBeep(beep, ctx, out));
+      }
+    }
     if (online) {
       this.onlineTick(online, race, now);
     }
