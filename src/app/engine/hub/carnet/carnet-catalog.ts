@@ -953,7 +953,8 @@ export type CarnetPicto =
   | "duck"
   | "pigeon"
   | "salamander"
-  | "snail";
+  | "snail"
+  | "treant";
 
 export interface CarnetVariant {
   name: string;
@@ -1183,6 +1184,18 @@ export const CARNET_SPECIES: readonly CarnetSpecies[] = [
     where: "La forêt de champignons",
     picto: "snail",
     tint: "#6a4a8a",
+    variants: [],
+  },
+  // (the mushroom forest's walking tree, hub-wildlife.ts, tools/hub/treant.py)
+  {
+    id: "treant",
+    name: "Tréant",
+    group: "bois",
+    description:
+      "Un arbre qui marche, six fois haut comme un kart, des champignons lumineux sur la tête et les épaules. Il fait les cent pas dans la forêt et prend tout son temps pour faire demi-tour. Ne te gare pas sous ses racines.",
+    where: "La forêt de champignons",
+    picto: "treant",
+    tint: "#4f6a3a",
     variants: [],
   },
   {
@@ -1528,4 +1541,5 @@ export const CARNET_FAUNA_PROPS: Record<
   pigeon: { species: ["pigeon"], variants: 1 },
   salamander: { species: ["salamandre"], variants: 1 },
   snail: { species: ["escargot-geant"], variants: 1 },
+  treant: { species: ["treant"], variants: 1 },
 };

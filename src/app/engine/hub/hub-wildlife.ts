@@ -11,7 +11,8 @@ import type { FaunaTrack } from "./hub-fauna-track";
  * macaques at their hot springs (tools/hub/highlands_west.py); the open lands' ducks on
  * the guinguette's lake (tools/hub/open_lands.py); the poorest biomes' pigeons by
  * Retro City's benches, fire salamanders by the forge valley's lava and giant snails
- * in the mushroom forest (tools/hub/biome_fauna.py). As the rest of the wildlife (hub-props.ts FAUNA, which takes these in): one
+ * in the mushroom forest (tools/hub/biome_fauna.py); the mushroom forest's walking
+ * treants (tools/hub/treant.py). As the rest of the wildlife (hub-props.ts FAUNA, which takes these in): one
  * low-poly model per type, drawn as instances, moved entirely in its vertex shader;
  * no solid, no AI.
  *
@@ -1650,6 +1651,170 @@ function snail(b: LowPolyBuilder, part: Part) {
 const SNAIL_RING = 3;
 const SNAIL_SPEED = 0.025;
 
+// ---- The mushroom forest's treant (tools/hub/treant.py) ----
+
+const BARK = "#6b4f3a";
+const BARK_DARK = "#4a3628";
+const MOSS = "#5f8a4a";
+const MOSS_DARK = "#3f6436";
+const SHROOM_STEM = "#e8e0cc";
+const SHROOM_PINK = "#ff4fd8";
+const SHROOM_TEAL = "#2ee6d6";
+const TREANT_EYE = "#c8ff5a";
+/** Its right root-leg's mark (its left one: LIMB) */
+const LEG_RIGHT = 4;
+
+/** A small glowing mushroom: its stem from `foot`, its cap's cone over it */
+function shroom(
+  b: LowPolyBuilder,
+  foot: Vec,
+  height: number,
+  radius: number,
+  color: string
+) {
+  const top: Vec = [foot[0], foot[1], foot[2] + height];
+  b.prism(foot, top, radius * 0.28, radius * 0.22, 4, SHROOM_STEM);
+  const n = 7;
+  const peak: Vec = [top[0], top[1], top[2] + radius * 0.75];
+  const under: Vec = [top[0], top[1], top[2] - radius * 0.05];
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * TAU;
+    const c = (i + 1) / n;
+    const p: Vec = [
+      top[0] + Math.cos(a) * radius,
+      top[1] + Math.sin(a) * radius,
+      top[2] - radius * 0.15,
+    ];
+    const q: Vec = [
+      top[0] + Math.cos(c * TAU) * radius,
+      top[1] + Math.sin(c * TAU) * radius,
+      top[2] - radius * 0.15,
+    ];
+    b.tri(peak, p, q, color, true, true);
+    b.tri(under, q, p, SHROOM_STEM, true, true);
+  }
+}
+
+/**
+ * A treant facing +x (~19 high with its mushroom): two root-legs splayed into roots,
+ * its mossy trunk and its face (glowing eyes, a beard of moss), two branch-arms
+ * hanging down, twigs up, its crown of moss; glowing mushrooms on its shoulders and
+ * its crown
+ */
+function treant(b: LowPolyBuilder, part: Part) {
+  for (const [side, mark] of [
+    [1, LIMB],
+    [-1, LEG_RIGHT],
+  ] as const) {
+    part(0, mark, () => {
+      b.prism(
+        [0, side * 1.3, 5.6],
+        [0.2, side * 1.5, 2.2],
+        1.05,
+        0.85,
+        5,
+        BARK_DARK
+      );
+      b.prism([0.2, side * 1.5, 2.2], [0, side * 1.6, -0.4], 0.85, 1, 5, BARK);
+      for (const [x, y] of [
+        [2, 1.9],
+        [-1.4, 2.4],
+        [0.6, 3],
+      ]) {
+        b.prism(
+          [0, side * 1.6, 0.5],
+          [x, side * y, -0.5],
+          0.45,
+          0.12,
+          3,
+          BARK_DARK
+        );
+      }
+    });
+  }
+  part(0, BODY, () => {
+    b.prism([0, 0, 4.2], [0, 0, 9], 2.3, 2, 7, BARK);
+    b.prism([0, 0, 9], [0.2, 0, 13.4], 2, 1.6, 7, BARK_DARK);
+    b.box([1.85, 0, 10.9], 0.6, 2.8, 0.5, 0, MOSS_DARK);
+    b.box([1.95, 0, 8.3], 0.4, 1.4, 0.35, 0, DARK);
+    b.blob([1.6, 0, 7.2], 1, 1.3, MOSS);
+    for (const y of [-0.7, 0.7]) {
+      quad(
+        b,
+        [
+          [2.15, y - 0.3, 10.3],
+          [2.15, y, 10],
+          [2.15, y + 0.3, 10.3],
+          [2.15, y, 10.6],
+        ],
+        TREANT_EYE,
+        true
+      );
+    }
+    shroom(b, [0.2, 1.9, 12.3], 0.9, 1.1, SHROOM_TEAL);
+    shroom(b, [-0.2, -1.8, 12.2], 0.7, 0.9, SHROOM_PINK);
+    shroom(b, [0.6, -1.6, 12.1], 0.5, 0.6, SHROOM_TEAL);
+  });
+  part(0, HEAD, () => {
+    b.blob([0, 0, 14.6], 3.2, 2.6, MOSS);
+    b.blob([-0.8, 1.2, 15.9], 2.2, 1.8, MOSS_DARK);
+    shroom(b, [0.3, -0.5, 16.2], 2, 2.2, SHROOM_PINK);
+    shroom(b, [-1.3, 1.8, 17.2], 0.8, 1.2, SHROOM_TEAL);
+  });
+  part(0, TAIL, () => {
+    for (const side of [1, -1]) {
+      const elbow: Vec = [0.6, side * 4.2, 10.4];
+      const hand: Vec = [1.4, side * 5.2, 7.6];
+      b.prism([0, side * 1.8, 11.8], elbow, 0.6, 0.45, 5, BARK);
+      b.prism(elbow, hand, 0.45, 0.3, 4, BARK_DARK);
+      for (const [x, y, z] of [
+        [1.9, 5.6, 6.6],
+        [2.2, 5, 6.8],
+        [1.4, 5.9, 7],
+      ]) {
+        b.prism(hand, [x, side * y, z], 0.2, 0.06, 3, BARK_DARK);
+      }
+      b.prism(elbow, [0.2, side * 5.4, 13], 0.3, 0.08, 3, BARK);
+      b.blob([0.2, side * 5.4, 13.2], 0.8, 0.7, MOSS);
+    }
+  });
+}
+
+/**
+ * Its lane (model units, tools/hub/treant.py WALK and WEAVE: KEEP IN STEP): along its
+ * x from -walk to +walk and back, weaving across, `leg` seconds a way, `turn` seconds
+ * to turn round at each end; `stride` its legs' phase a unit walked (a whole number of
+ * strides a lap: 4 walk stride / 2π)
+ */
+const TREANT_WALK = 60;
+const TREANT_WEAVE = 4;
+const TREANT_WAVE = 0.11;
+const TREANT_LEG = 75;
+const TREANT_TURN = 7;
+const TREANT_STRIDE = (TAU * 30) / (4 * TREANT_WALK);
+/** Its lap (seconds), the share of a way spent walking */
+const TREANT_LAP = 2 * (TREANT_LEG + TREANT_TURN);
+const TREANT_SHARE = TREANT_LEG / (TREANT_LEG + TREANT_TURN);
+
+/** Where it is on its lane at `t`: its x, y and heading (model units, radians) */
+const treantPlace = (seed: number, t: number) => {
+  const lap = fract(t / TREANT_LAP + seed);
+  const back = lap >= 0.5 ? 1 : 0;
+  const q = fract(lap * 2);
+  const u = clamp01(q / TREANT_SHARE);
+  const turning = clamp01((q - TREANT_SHARE) / (1 - TREANT_SHARE));
+  const x = (2 * back - 1) * TREANT_WALK * Math.cos(Math.PI * u);
+  const wave = x * TREANT_WAVE + seed * TAU;
+  return {
+    x,
+    y: TREANT_WEAVE * Math.sin(wave),
+    heading:
+      back * Math.PI +
+      Math.atan(TREANT_WEAVE * TREANT_WAVE * Math.cos(wave)) +
+      Math.PI * smoothstep(0, 1, turning),
+  };
+};
+
 export const WILDLIFE: Record<string, WildType> = {
   /**
    * Up an oak's trunk, a pause under its leaves, down again head first, a pause at
@@ -2503,6 +2668,52 @@ export const WILDLIFE: Record<string, WildType> = {
       [1.15, 0.8, 1.02],
     ],
   },
+  /**
+   * The mushroom forest's treant (treant.py): strolling slowly along its lane, its
+   * root-legs stepping in turn, its trunk swaying from one to the other, its arms
+   * swinging and its crown nodding; at each end of its lane slowing down and turning
+   * round on the spot
+   */
+  treant: {
+    reach: 72,
+    range: 1,
+    build: treant,
+    motion: /* motion */ `
+      float hubLap = fract(hubT / ${TREANT_LAP.toFixed(1)} + hubSeed);
+      float hubBack = step(0.5, hubLap);
+      float hubQ = fract(hubLap * 2.0);
+      float hubU = clamp(hubQ / ${TREANT_SHARE.toFixed(4)}, 0.0, 1.0);
+      float hubTurning = clamp((hubQ - ${TREANT_SHARE.toFixed(4)}) / ${(1 - TREANT_SHARE).toFixed(4)}, 0.0, 1.0);
+      float hubX = (2.0 * hubBack - 1.0) * ${TREANT_WALK.toFixed(1)} * cos(3.1416 * hubU);
+      float hubWave = hubX * ${TREANT_WAVE.toFixed(2)} + hubSeed * 6.2831;
+      float hubHead = hubBack * 3.1416 + atan(${(TREANT_WEAVE * TREANT_WAVE).toFixed(3)} * cos(hubWave), 1.0)
+        + 3.1416 * smoothstep(0.0, 1.0, hubTurning);
+      float hubM = max(clamp(sin(3.1416 * hubU) * 2.5, 0.0, 1.0), 0.6 * sin(3.1416 * hubTurning));
+      float hubPh = (hubBack * ${(2 * TREANT_WALK).toFixed(1)} + ${TREANT_WALK.toFixed(1)} * (1.0 - cos(3.1416 * hubU)))
+        * ${TREANT_STRIDE.toFixed(4)} + 6.2831 * hubTurning;
+      float hubSw = sin(hubPh);
+      float hubSide = sign(transformed.y);
+      vec3 hubHip = vec3(0.0, 0.0, 5.4);
+      float hubLeg = hubIs(1.0) - hubIs(4.0);
+      vec3 hubB = transformed;
+      hubB = mix(hubB, hubPitch(transformed - hubHip, 0.38 * hubM * hubSw * hubLeg) + hubHip
+        + vec3(0.0, 0.0, 0.9 * hubM * max(0.0, cos(hubPh) * hubLeg)), abs(hubLeg));
+      vec3 hubShoulder = vec3(0.0, 0.0, 11.8);
+      hubB = mix(hubB, hubPitch(transformed - hubShoulder, -0.25 * hubM * hubSw * hubSide
+        + 0.07 * sin(hubT * 1.1 + hubSide + hubSeed * 5.0)) + hubShoulder, hubIs(3.0));
+      vec3 hubNeck = vec3(0.0, 0.0, 13.2);
+      hubB = mix(hubB, hubRoll(transformed - hubNeck, 0.06 * sin(hubT * 0.9 + hubSeed * 4.0))
+        + hubNeck, hubIs(2.0));
+      float hubUpper = 1.0 - abs(hubLeg);
+      hubB = mix(hubB, hubRoll(hubPitch(hubB - hubHip, -0.06 * hubM), 0.07 * hubM * hubSw
+        + 0.02 * sin(hubT * 0.5)) + hubHip + vec3(0.0, 0.0, 0.3 * hubM * abs(cos(hubPh))), hubUpper);
+      hubP = hubTurn(hubB, hubHead) + vec3(hubX, ${TREANT_WEAVE.toFixed(1)} * sin(hubWave), 0.3);`,
+    // (its bark brown, a paler, greyer one)
+    tints: [
+      [1, 1, 1],
+      [1.15, 1.12, 1.05],
+    ],
+  },
 };
 
 /**
@@ -2827,6 +3038,15 @@ export const WILD_TRACKS: Record<string, FaunaTrack> = {
         Math.sin(a) * SNAIL_RING,
         1.2 + SINK.snail
       );
+      return true;
+    },
+  },
+  treant: {
+    members: 1,
+    radius: 9,
+    at: (_k, seed, t, _night, out) => {
+      const { x, y } = treantPlace(seed, t);
+      out.set(x, y, 9.5);
       return true;
     },
   },

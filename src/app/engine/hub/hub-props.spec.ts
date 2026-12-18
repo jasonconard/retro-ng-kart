@@ -316,6 +316,8 @@ describe("hub props: the wildlife", () => {
     pigeon: [3, true],
     salamander: [1, true],
     snail: [1, true],
+    // (the mushroom forest's walking treant)
+    treant: [1, true],
   };
 
   it("marks every creature's vertex with its member and wing", () => {
@@ -339,15 +341,19 @@ describe("hub props: the wildlife", () => {
     let total = 0;
     for (const type of Object.keys(WILDLIFE)) {
       const triangles = propModel(type)!.getAttribute("position").count / 3;
-      expect(triangles, type).toBeLessThanOrEqual(420);
+      // (the treant, six karts high: more, still well under 1 500)
+      expect(triangles, type).toBeLessThanOrEqual(
+        type === "treant" ? 900 : 420
+      );
       total += triangles;
     }
-    expect(Object.keys(WILDLIFE).length).toBe(29);
+    expect(Object.keys(WILDLIFE).length).toBe(30);
     // (29 species: the Mars creatures, the north mountain's yaks, wolves and eagle,
     // the north-west heights' macaques, the open lands' ducks and the poorest biomes'
     // pigeons, salamander and snail the last ones, ~170 and ~280 for their three;
-    // 3 879 before the last three, ~270 for them: a flock of three pigeons, 111)
-    expect(total).toBeLessThan(4200);
+    // 3 879 before the last three, ~270 for them: a flock of three pigeons, 111;
+    // then the mushroom forest's treant, 478)
+    expect(total).toBeLessThan(4700);
   });
 });
 

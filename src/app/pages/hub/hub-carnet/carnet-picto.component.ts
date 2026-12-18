@@ -215,6 +215,13 @@ const PICTOS: Record<CarnetPicto, { lines: string; fill?: string }> = {
       "M4 38h32c3 0 5-2 6-5l2-7M42 26l-3-10M44 26l3-9M20 34a11 11 0 1 1 0.1 0M20 30a6 6 0 1 1-0.1 0M20 27a2.5 2.5 0 1 1 0.1 0",
     fill: "M39 16a1.4 1.4 0 1 0 0.1 0zM47 17a1.4 1.4 0 1 0 0.1 0z",
   },
+  // (the mushroom forest's treant: its crown, a mushroom on top, its arms, its
+  // root-legs)
+  treant: {
+    lines:
+      "M17 16a8 6 0 0 1 14 0M18 16v14M30 16v14M18 20l-8 6l-1 6M30 20l8 6l1 6M18 30l-3 11l-4 1M15 41l2 1M30 30l3 11l4 1M33 41l-2 1M24 10V6M19 6c0-4 10-4 10 0z",
+    fill: "M21 21h2v2h-2zM25 21h2v2h-2z",
+  },
 };
 
 /** An animal's picto (the notebook's Faune tab): white lines, a few filled bits */

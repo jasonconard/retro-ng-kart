@@ -2278,6 +2278,31 @@ desert 23 (6). Their models: 111
 triangles for the three pigeons, 74 the salamander, 94 the snail (the wildlife's 29:
 4 151, < 4 200 in hub-props.spec.ts, raised from 4 000 for them).
 
+### The mushroom forest's treants (`treant.py`)
+
+A walking tree, « Tréant » in the notebook (group bois, « La forêt de champignons »):
+two root-legs, a mossy trunk with glowing eyes, two branch-arms, a crown of moss and
+glowing mushrooms on its crown and shoulders; ~19 model units high at 80-90 % (~22 px,
+six karts high, a third of a giant mushroom). One type, `treant` (hub-wildlife.ts),
+478 triangles, moved in its vertex shader as the rest of the wildlife (no far model:
+the wildlife has none), compiled with the other creatures.
+
+- `treants` (export, after biome_fauna.py, `SEED + 6700`): a jittered grid over the
+  mushroom forest, 18 turns tried at each point; a lane kept where its whole rectangle
+  (±64 units along, ±10.5 across) is in the forest, off the roads, the water, the lava,
+  the sites (200 px) and the built (40 px), on flat ground (1.6 px off its foot's
+  height at most: the engine keeps the foot's height) and clear of the giant
+  mushrooms' stems and roots (22 px), the tall ones (11), the small ones, the trees,
+  the rocks and the snails. Two at most, 1 500 px apart.
+- Its motion (`TREANT_*`, KEEP IN STEP with WALK and WEAVE): along its lane from -60
+  to +60 units in 75 s (slowing at the ends), weaving ±4, then 7 s turning round on
+  the spot; the legs stepping in turn with the distance walked (no sliding), the
+  trunk swaying and bobbing, the arms swinging, the crown nodding.
+- `check` (check_island.py, « treants »): one or two, their lanes flat, in the forest,
+  off the roads, the water and the lava.
+
+Today: 2 treants, at (13003, 7241) and (15852, 7300); debug view `fauna-treant`.
+
 ### The woods' variety (`woodland.py`)
 
 The generic woods (meadow, forest, taiga, the low mountain's pines) repeated a few

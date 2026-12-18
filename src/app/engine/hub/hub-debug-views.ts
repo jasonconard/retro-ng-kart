@@ -28,7 +28,7 @@ import type { PowerId } from "../models/power";
  * The measures: `await hubDebug.perf()` (CPU and GPU ms per frame over 300 frames,
  * the island's load), `hubDebug.perfGpu()` first for WebGPU's timestamp queries.
  * The names: village, mine-night, maize, sunflowers, beach, snow, tharsis (and
- * the others below); the creatures': fauna-pigeons, -salamanders, -snails, -yaks,
+ * the others below); the creatures': fauna-pigeons, -salamanders, -snails, -treant, -yaks,
  * -wolves, -macaques, -mars, -ducks, -bats.
  */
 
@@ -217,6 +217,16 @@ export const HUB_DEBUG_VIEWS: readonly HubDebugView[] = [
     lookX: 25_041,
     lookY: 7190,
     hour: 12,
+    weather: "sunny",
+  },
+  {
+    name: "fauna-treant",
+    label: "Tréant de la forêt de champignons",
+    x: 13_003,
+    y: 7300,
+    lookX: 13_003,
+    lookY: 7241,
+    hour: 10,
     weather: "sunny",
   },
   {

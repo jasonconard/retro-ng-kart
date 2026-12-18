@@ -45,6 +45,7 @@ from alpine_north import check as check_alpine_north
 from highlands_west import check as check_highlands_west
 from open_lands import check as check_open_lands
 from biome_fauna import check as check_biome_fauna
+from treant import check as check_treants
 from mars_relief import check as check_mars_relief
 from gorge_sky import check as check_gorge_sky
 from gorge_back import check as check_gorge_back
@@ -1099,6 +1100,11 @@ def main():
     # the snails there, each in its biome, off the roads, the water and the lava
     more, fauna_report = check_biome_fauna(info, h, a, biomes, props)
     report["poorest biomes"] = fauna_report.get("poorest biomes", "")
+    problems += more
+    # The mushroom forest's treants (treant.py): one or two, their lanes flat in the
+    # forest, off the roads, the water and the lava
+    more, treant_report = check_treants(info, h, a, biomes, props)
+    report["treants"] = treant_report.get("treants", "")
     problems += more
     # Tharsis' relief (mars_relief.py): 4 to 8 dust devils, each loop whole on the red
     # ground, off the roads and the water
