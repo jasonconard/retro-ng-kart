@@ -133,6 +133,7 @@ import { HIT_SPIN, spinKart } from "../traps/trap";
 import { playTrapSound } from "../traps/trap-sounds";
 import { playAntiGravitySound } from "../world/antigravity-sound";
 import { playHonkSound } from "../race/honk-sound";
+import { HubWindWisps, wispCount } from "./weather/hub-wind-wisps";
 import {
   ItemBeeps,
   itemVolume,
@@ -597,6 +598,7 @@ export class HubService implements HubDebugHost {
   private readonly playerLight = new Color();
   /** Where the chase camera looks (the kart, ahead of it) */
   private readonly lookTarget = new Vector3();
+  private readonly viewDir = new Vector3();
   private profile: HubProfile = HUB_PROFILES.desktop;
   private resolution = new AdaptiveResolution(1, 1);
   private weather: HubWeatherState | null = null;
@@ -604,6 +606,8 @@ export class HubService implements HubDebugHost {
   /** The wind: its direction and speed (the grass, the leaves, the particles) */
   private readonly wind = new HubWind();
   private particles: HubParticles | null = null;
+  /** The wind's white wisps in the sky (a windy weather) */
+  private wisps: HubWindWisps | null = null;
   /** The fireflies' lights near the kart (their x, y in the scene), where and when
    * they were looked up (fireflyLights) */
   private lights: number[] = [];
@@ -1347,6 +1351,8 @@ export class HubService implements HubDebugHost {
     this.trample = null;
     this.particles?.dispose();
     this.particles = null;
+    this.wisps?.dispose();
+    this.wisps = null;
     this.wake?.dispose();
     this.wake = null;
     setHubHeadlights(0, 0, 0, 0, 0, 0, 0, 0, 0, false);
@@ -1582,6 +1588,8 @@ export class HubService implements HubDebugHost {
     }
     this.particles = new HubParticles(particles);
     scene.add(this.particles.group);
+    this.wisps = new HubWindWisps(wispCount(particles));
+    scene.add(this.wisps.group);
     this.wake = new WadeWake(scene, profile.particles, profile.wakePoints);
     this.lamps = new HubLamps(island, profile.localLights);
     this.mineBats = new MineBats(island);
@@ -2965,6 +2973,12 @@ export class HubService implements HubDebugHost {
     return this.lights;
   }
 
+  /** Where the camera looks, on the ground's plane (rad) */
+  private viewAngle(camera: PerspectiveCamera): number {
+    camera.getWorldDirection(this.viewDir);
+    return Math.atan2(this.viewDir.y, this.viewDir.x);
+  }
+
   private updateSky(
     delta: number,
     camera: Vector3,
@@ -3040,6 +3054,17 @@ export class HubService implements HubDebugHost {
     // (no rain nor snow in a tunnel)
     this.particles.group.visible =
       this.terrain.inside < 0 && !this.terrain.sheltered(x, y);
+    if (this.wisps) {
+      this.wisps.update(
+        dt,
+        local.wind,
+        this.wind.angle,
+        camera,
+        this.cameraGround,
+        this.camera ? this.viewAngle(this.camera) : undefined
+      );
+      this.wisps.group.visible = this.particles.group.visible;
+    }
     this.markers.update(dt, camera.x, camera.y, this.hole, sky.night);
     this.decks?.update(camera.x, camera.y, this.hole);
     const [near, far] = fogRange(local.fog);
