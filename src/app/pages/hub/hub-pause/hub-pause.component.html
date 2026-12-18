@@ -20,11 +20,14 @@
       {{ padActive() ? "LB" : "⇧ Tab" }}
     </button>
   }
-  <nav class="tabs" role="tablist">
+  <nav #tabsNav class="tabs" role="tablist">
+    <!-- (the gold mark under the tab shown: one, gliding from tab to tab) -->
+    <span #ink class="ink" aria-hidden="true"></span>
     <!-- (a phone on its side: « Reprendre » heads the rail) -->
     <button
       type="button"
       class="tab rail-resume"
+      style="--i: 0"
       data-sfx="back"
       (click)="resume()"
     >
@@ -37,6 +40,7 @@
         role="tab"
         class="tab"
         [class.on]="tab() === item.id"
+        [style.--i]="$index + 1"
         [attr.aria-selected]="tab() === item.id"
         (click)="select(item.id)"
       >
@@ -80,7 +84,11 @@
 <main class="content" [class]="'content tab-' + tab()">
   @switch (tab()) {
     @case ("map") {
-      <div class="map-tab" [class.wide]="mapWide()">
+      <div
+        class="map-tab"
+        [animate.enter]="enterClass()"
+        [class.wide]="mapWide()"
+      >
         <div class="map-box">
           <app-hub-map (closed)="mapClosed()" />
           <!-- Fold the column away, for a bigger map -->
@@ -109,10 +117,14 @@
       </div>
     }
     @case ("challenges") {
-      <app-challenges-panel (travelled)="resume()" />
+      <app-challenges-panel
+        [animate.enter]="enterClass()"
+        (travelled)="resume()"
+      />
     }
     @case ("carnet") {
       <app-hub-carnet
+        [animate.enter]="enterClass()"
         [embedded]="true"
         (closed)="resume()"
         (travelled)="resume()"
@@ -120,10 +132,15 @@
       />
     }
     @case ("garage") {
-      <app-garage-board [inPause]="true" (confirmed)="resume()" />
+      <app-garage-board
+        [animate.enter]="enterClass()"
+        [inPause]="true"
+        (confirmed)="resume()"
+      />
     }
     @case ("online") {
       <app-hub-multi
+        [animate.enter]="enterClass()"
         [embedded]="true"
         [joinCode]="joinCode()"
         (closed)="resume()"
@@ -131,7 +148,7 @@
       />
     }
     @case ("options") {
-      <app-options-panel (quit)="quit.emit()" />
+      <app-options-panel [animate.enter]="enterClass()" (quit)="quit.emit()" />
     }
   }
 </main>

@@ -22,6 +22,7 @@ import {
   HELP_TIP_LEVELS,
   HelpTip,
 } from "../../../shared/help/help-tips";
+import { StaggerDirective } from "../../../shared/motion/stagger.directive";
 
 export type HelpTab = "items" | "tips";
 /** Where the keys are in the list: the tabs, the kinds' filters, the cards */
@@ -39,7 +40,7 @@ type HelpRow = "tabs" | "filters" | "list";
   selector: "app-help-panel",
   templateUrl: "./help-panel.component.html",
   styleUrls: ["./help-panel.component.scss"],
-  imports: [IconComponent],
+  imports: [IconComponent, StaggerDirective],
 })
 export class HelpPanelComponent {
   /** The keys are here (else on the options' column) */

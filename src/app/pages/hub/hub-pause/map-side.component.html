@@ -1,5 +1,5 @@
 <!-- Where the kart is -->
-<section class="card where">
+<section [appStagger]="0" class="card where">
   <span class="eyebrow">{{ place().area }}</span>
   <b class="place">{{ place().name }}</b>
   <span class="facts">
@@ -19,7 +19,7 @@
 </section>
 
 <!-- The island's progress -->
-<section class="card progress">
+<section [appStagger]="1" class="card progress">
   <div class="row">
     <span class="eyebrow">Île n°1 · explorée</span>
     <b class="percent">{{ challenges.islandPercent() }} %</b>
@@ -66,7 +66,7 @@
 
 <!-- The challenge followed (the map's bubble on a wide screen) -->
 @if (tracked(); as t) {
-  <section class="card tracked">
+  <section [appStagger]="2" class="card tracked">
     <span class="eyebrow gold"
       >Défi suivi · {{ t.region }}
       @if (t.distance) {
@@ -89,7 +89,7 @@
 
 <!-- The online party -->
 @if (multi.active()) {
-  <section class="card online">
+  <section [appStagger]="3" class="card online">
     <div class="row">
       <span class="eyebrow green"
         >En ligne · {{ multi.players().length }}/{{ maxPlayers }}</span
@@ -98,7 +98,7 @@
     </div>
     <div class="players">
       @for (p of multi.players(); track p.id) {
-        <span class="player">
+        <span class="player" [appStagger]="$index">
           <img
             [src]="'assets/players/' + p.look.driver + '/head.png'"
             alt=""
@@ -126,12 +126,13 @@
 
 <!-- The challenges nearby -->
 @if (nearby().length) {
-  <section class="card nearby">
+  <section [appStagger]="4" class="card nearby">
     <span class="eyebrow violet">Défis à proximité</span>
     @for (n of nearby(); track n.challenge.id) {
       <button
         type="button"
         class="near"
+        [appStagger]="$index + 1"
         [class.on]="challenges.tracked()?.id === n.challenge.id"
         [attr.aria-pressed]="challenges.tracked()?.id === n.challenge.id"
         (click)="follow(n.challenge)"

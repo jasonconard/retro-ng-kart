@@ -8,9 +8,9 @@ import {
   input,
 } from "@angular/core";
 
-/** Each diagonal's wait after the one before (ms), and the longest wait */
-const STEP = 45;
-const LONGEST = 700;
+/** Each diagonal's wait after the one before (ms), and the longest wait (8 steps) */
+const STEP = 35;
+const LONGEST = 8 * STEP;
 
 /**
  * A grid's tiles shown one diagonal after the other: the first at the top left, then
@@ -35,9 +35,11 @@ export class DiagonalStaggerDirective {
   }
 
   private play() {
+    // (still: reduced motion, or « Animations du menu » off)
     if (
-      typeof matchMedia === "function" &&
-      matchMedia("(prefers-reduced-motion: reduce)").matches
+      (typeof matchMedia === "function" &&
+        matchMedia("(prefers-reduced-motion: reduce)").matches) ||
+      document.documentElement.classList.contains("no-menu-motion")
     ) {
       return;
     }
@@ -59,13 +61,13 @@ export class DiagonalStaggerDirective {
         tops.indexOf(tile.offsetTop) + lefts.indexOf(tile.offsetLeft);
       tile.animate(
         [
-          { opacity: 0, transform: "translate(-6px, 10px) scale(0.96)" },
+          { opacity: 0, transform: "translateY(8px)" },
           { opacity: 1, transform: "none" },
         ],
         {
-          duration: 320,
+          duration: 220,
           delay: Math.min(LONGEST, diagonal * STEP),
-          easing: "cubic-bezier(0.2, 0.8, 0.3, 1)",
+          easing: "cubic-bezier(0.2, 0.8, 0.2, 1)",
           fill: "backwards",
         }
       );

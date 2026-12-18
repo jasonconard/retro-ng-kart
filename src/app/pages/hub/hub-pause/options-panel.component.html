@@ -101,7 +101,12 @@
         }
       } @else {
         @for (row of rows(); track row.key; let i = $index) {
-          <div class="row" [class.focus]="focus() === i" (click)="focus.set(i)">
+          <div
+            class="row"
+            [appStagger]="i"
+            [class.focus]="focus() === i"
+            (click)="focus.set(i)"
+          >
             <span class="badge"><app-icon [name]="row.icon" /></span>
             <span class="row-text">
               <b>{{ rowName(row) }}</b>

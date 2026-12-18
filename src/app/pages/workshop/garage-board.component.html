@@ -152,11 +152,18 @@
     <div class="gpanel statbox">
       <h3 class="eyebrow">{{ "garage.stats" | t }}</h3>
       @for (line of statLines(); track line.key) {
+        @let trend = statTrend()[line.key];
         <div class="stat">
           <span class="stat-name">{{ line.label | t }}</span>
           <span class="cells">
             @for (cell of line.cells; track $index) {
-              <i [class]="cell"></i>
+              <i [class]="cell" [style.--n]="$index"></i>
+            }
+            <!-- (the stat went up or down: a green or red tint, played again each time) -->
+            @if (trend) {
+              @for (stamp of [trend.stamp]; track stamp) {
+                <b class="mm-flash" [class.down]="trend.down"></b>
+              }
             }
           </span>
           <span class="gdelta" [class.minus]="line.delta < 0">
@@ -209,6 +216,8 @@
                 <button
                   type="button"
                   class="swatch"
+                  staggerKind="pop"
+                  [appStagger]="$index"
                   [class.on]="choice.color === color"
                   [style.background]="color"
                   [attr.aria-label]="fx.name + ' ' + color"

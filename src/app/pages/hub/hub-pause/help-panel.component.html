@@ -257,10 +257,11 @@
         }
       </div>
       <div class="grid">
-        @for (item of items(); track item.id; let i = $index) {
+        @for (item of items(); track filter() + item.id; let i = $index) {
           <button
             type="button"
             class="item"
+            [appStagger]="i"
             [class.focus]="active() && row() === 'list' && cursor() === i"
             (click)="open(i)"
           >
@@ -281,6 +282,7 @@
           <button
             type="button"
             class="tip-row"
+            [appStagger]="i"
             [class.focus]="active() && row() === 'list' && cursor() === i"
             (click)="open(i)"
           >

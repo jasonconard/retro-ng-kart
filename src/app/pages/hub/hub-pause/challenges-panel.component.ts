@@ -28,6 +28,7 @@ import {
 } from "../../../shared/i18n/i18n.service";
 import { distanceText } from "../../../shared/speedometer/speedometer";
 import { HubService } from "../../../engine/hub/hub.service";
+import { StaggerDirective } from "../../../shared/motion/stagger.directive";
 
 const KIND_ICONS: Record<Challenge["kind"], string> = {
   trial: "timer",
@@ -47,7 +48,12 @@ const KIND_ICONS: Record<Challenge["kind"], string> = {
   selector: "app-challenges-panel",
   templateUrl: "./challenges-panel.component.html",
   styleUrls: ["./challenges-panel.component.scss"],
-  imports: [IconComponent, TranslatePipe, DiagonalStaggerDirective],
+  imports: [
+    IconComponent,
+    TranslatePipe,
+    DiagonalStaggerDirective,
+    StaggerDirective,
+  ],
 })
 export class ChallengesPanelComponent {
   readonly challenges = inject(ChallengeService);

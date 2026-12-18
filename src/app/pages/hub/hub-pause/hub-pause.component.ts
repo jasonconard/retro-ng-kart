@@ -1,10 +1,13 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   OnDestroy,
+  afterRenderEffect,
   computed,
   inject,
   input,
+  linkedSignal,
   model,
   signal,
   output,
@@ -32,6 +35,7 @@ import { OptionsPanelComponent } from "./options-panel.component";
 import { ChallengesPanelComponent } from "./challenges-panel.component";
 import { MapSideComponent } from "./map-side.component";
 import { ChallengeService } from "../../../engine/hub/challenges/challenge.service";
+import { tabEnterClass } from "../../../shared/motion/pause-tabs";
 
 export type PauseTabId =
   "map" | "challenges" | "carnet" | "garage" | "online" | "options";
@@ -169,6 +173,28 @@ export class HubPauseComponent implements OnDestroy {
   private readonly options = viewChild(OptionsPanelComponent);
   private readonly challengesView = viewChild(ChallengesPanelComponent);
   readonly challenges = inject(ChallengeService);
+  private readonly tabsNav = viewChild<ElementRef<HTMLElement>>("tabsNav");
+  private readonly ink = viewChild<ElementRef<HTMLElement>>("ink");
+  /** (the bar's size changed: the gold mark set again, without gliding) */
+  private readonly resized =
+    typeof ResizeObserver === "undefined"
+      ? undefined
+      : new ResizeObserver(() => this.placeInk(false));
+  private inkPlaced = false;
+
+  /**
+   * The class the tab's content enters with (styles/_motion.scss): from the side of
+   * the tab chosen; the pause opening, it rises
+   */
+  readonly enterClass = linkedSignal<PauseTabId, string>({
+    source: this.tab,
+    computation: (tab, previous) =>
+      tabEnterClass(
+        PAUSE_TABS.map((t) => t.id),
+        previous?.source,
+        tab
+      ),
+  });
 
   /** The keys of the tab shown (a key with no pad button: hidden on a pad) */
   readonly hints = computed(() => {
@@ -211,9 +237,46 @@ export class HubPauseComponent implements OnDestroy {
 
   constructor() {
     this.sfx.setOverlay(true);
+    afterRenderEffect({
+      write: () => {
+        this.tab();
+        const nav = this.tabsNav()?.nativeElement;
+        if (nav && !this.inkPlaced) {
+          this.resized?.observe(nav);
+        }
+        this.placeInk(this.inkPlaced);
+      },
+    });
+  }
+
+  /**
+   * The gold mark on the tab shown: its box, from the tab's (the same in the three
+   * layouts: the bar, the tabs at the bottom, the rail); it glides there (a transition)
+   * unless `glide` is false (the pause opening, the screen turned)
+   */
+  private placeInk(glide: boolean) {
+    const ink = this.ink()?.nativeElement;
+    const on =
+      this.tabsNav()?.nativeElement.querySelector<HTMLElement>(".tab.on");
+    if (!ink || !on) {
+      return;
+    }
+    if (!glide) {
+      ink.style.transition = "none";
+    }
+    ink.style.width = `${on.offsetWidth}px`;
+    ink.style.height = `${on.offsetHeight}px`;
+    ink.style.transform = `translate(${on.offsetLeft}px, ${on.offsetTop}px)`;
+    if (!glide) {
+      // (the box taken at once, then the transitions back)
+      void ink.offsetWidth;
+      ink.style.transition = "";
+    }
+    this.inkPlaced = true;
   }
 
   ngOnDestroy() {
+    this.resized?.disconnect();
     this.sfx.setOverlay(false);
     this.maps.clearFocus();
   }

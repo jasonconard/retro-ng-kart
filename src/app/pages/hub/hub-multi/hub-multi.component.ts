@@ -31,6 +31,7 @@ import { MenuSfxService } from "../../../shared/services/menu-sfx.service";
 import { KeyCapComponent } from "../../../shared/pad-key/pad-key.component";
 import { DriverCellComponent } from "../../../menu/ui/driver-cell/driver-cell.component";
 import { MultiIconComponent } from "./multi-icon.component";
+import { StaggerDirective } from "../../../shared/motion/stagger.directive";
 
 export type MultiView = "choice" | "host" | "join";
 
@@ -80,7 +81,12 @@ function newer(a: string, b: string): boolean {
   selector: "app-hub-multi",
   templateUrl: "./hub-multi.component.html",
   styleUrls: ["./hub-multi.component.scss"],
-  imports: [MultiIconComponent, KeyCapComponent, DriverCellComponent],
+  imports: [
+    MultiIconComponent,
+    KeyCapComponent,
+    DriverCellComponent,
+    StaggerDirective,
+  ],
   host: { "[class.embedded]": "embedded()" },
 })
 export class HubMultiComponent implements OnDestroy {

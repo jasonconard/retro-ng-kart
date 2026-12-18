@@ -32,6 +32,7 @@ import {
   Settings,
   SettingsService,
 } from "../../../shared/services/settings.service";
+import { StaggerDirective } from "../../../shared/motion/stagger.directive";
 
 export type OptionsSection =
   "general" | "sound" | "display" | "controls" | "data" | "help";
@@ -104,6 +105,7 @@ const EN_ROWS: Partial<Record<SettingRow["key"], string>> = {
   minimapTurn: "Minimap orientation",
   showSpeedometer: "Speedometer",
   cameraShake: "Camera shake",
+  menuMotion: "Menu animations",
   speedEffect: "Speed effect",
   speedLines: "Speed lines",
   weather: "Weather",
@@ -185,7 +187,7 @@ function fullscreenAvailable(): boolean {
   selector: "app-options-panel",
   templateUrl: "./options-panel.component.html",
   styleUrls: ["./options-panel.component.scss"],
-  imports: [IconComponent, TranslatePipe, HelpPanelComponent],
+  imports: [IconComponent, TranslatePipe, HelpPanelComponent, StaggerDirective],
 })
 export class OptionsPanelComponent {
   private readonly settingsService = inject(SettingsService);
