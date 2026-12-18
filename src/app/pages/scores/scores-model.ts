@@ -1,0 +1,284 @@
+import { RaceResult } from "../../engine/models/raceResult";
+import { pilotLook, portraitUrl } from "../../engine/kart3d/kart3d-looks";
+import { RaceRecords } from "../../engine/hub/race/race-rewards";
+
+/**
+ * The scores' screen (design « 10 · Scores », planche « apparition »): its data and
+ * its appearance in four steps.
+ * 1. The camera alone (0-1.2 s): the HUD gone, the cinema bars in.
+ * 2. The title (1.2-1.8 s): « VICTOIRE ! » drops with a bounce (a place: « 5e / 8 »
+ *    faded in), then the summary.
+ * 3. The standings (1.8-2.6 s): the panel slides in, its lines one by one (60 ms),
+ *    the player's lit last, then the best lap.
+ * 4. The rewards (2.6-4 s): the coins counted up, the record's stamp; the buttons on
+ *    at the end. A / Enter / a touch during it: straight to the end (all shown);
+ *    « Continuer » takes A only CONTINUE_GUARD after step 4 began (A hammered at the
+ *    finish line does not leave the scores by mistake).
+ */
+export const TITLE_AT = 1200;
+export const ROWS_AT = 1800;
+export const REWARDS_AT = 2600;
+export const SHOW_END = 4000;
+/** Each line of the standings after the one before (ms) */
+export const ROW_STEP = 60;
+/** « Continuer » taken this long after step 4 began (ms) */
+export const CONTINUE_GUARD = 400;
+
+/** The step at `ms`: 1 the camera alone … 4 the rewards, 5 all shown */
+export function scoresStep(ms: number): 1 | 2 | 3 | 4 | 5 {
+  if (ms >= SHOW_END) {
+    return 5;
+  }
+  if (ms >= REWARDS_AT) {
+    return 4;
+  }
+  if (ms >= ROWS_AT) {
+    return 3;
+  }
+  return ms >= TITLE_AT ? 2 : 1;
+}
+
+/**
+ * The show's clock: `ms` since it began, a skip taking it to the end at once; the
+ * time from which « Continuer » is taken
+ */
+export class ScoresClock {
+  private skippedAt = -1;
+  private readonly start: number;
+
+  constructor(now: number) {
+    this.start = now;
+  }
+
+  elapsed(now: number): number {
+    return this.skippedAt >= 0 ? SHOW_END : now - this.start;
+  }
+
+  get skipped(): boolean {
+    return this.skippedAt >= 0;
+  }
+
+  /** Straight to the end (all shown); false: already there */
+  skip(now: number): boolean {
+    if (this.skipped || now - this.start >= SHOW_END) {
+      return false;
+    }
+    this.skippedAt = now;
+    return true;
+  }
+
+  /** « Continuer » taken now */
+  canContinue(now: number): boolean {
+    if (this.skippedAt >= 0) {
+      return now - this.skippedAt >= CONTINUE_GUARD;
+    }
+    return now - this.start >= REWARDS_AT + CONTINUE_GUARD;
+  }
+}
+
+/** The coins shown `ms` into the show: counted from 0 during step 4 */
+export function coinsShown(ms: number, coins: number): number {
+  if (ms >= SHOW_END) {
+    return coins;
+  }
+  if (ms < REWARDS_AT) {
+    return 0;
+  }
+  // (counted in the step's first 1.1 s, the stamp after)
+  return Math.min(
+    coins,
+    Math.floor((coins * (ms - REWARDS_AT)) / (SHOW_END - REWARDS_AT - 300))
+  );
+}
+
+export type Podium = "gold" | "silver" | "bronze" | null;
+
+/** A line of the standings */
+export interface ScoresRow {
+  position: number;
+  name: string;
+  isPlayer: boolean;
+  /** The pilot's colour (its stroke, its portrait's ring) */
+  color: string;
+  portrait: string;
+  /** « 2:31.84 », « en course » */
+  time: string;
+  /** « +1.92 » from the first, « — » the first, "" still racing */
+  gap: string;
+  podium: Podium;
+  /** Its entrance's delay in step 3 (ms; the player's last) */
+  delay: number;
+}
+
+/** A time in ms as m:ss.cc */
+export function formatTime(ms: number): string {
+  const cs = Math.floor(ms / 10);
+  return (
+    Math.floor(cs / 6000) +
+    ":" +
+    String(Math.floor(cs / 100) % 60).padStart(2, "0") +
+    "." +
+    String(cs % 100).padStart(2, "0")
+  );
+}
+
+/** A gap in ms as « 1.92 » (s, two decimals) */
+function seconds(ms: number): string {
+  return (Math.floor(ms / 10) / 100).toFixed(2);
+}
+
+/** The same in French (« 1,92 ») */
+function secondsFr(ms: number): string {
+  return seconds(ms).replace(".", ",");
+}
+
+const PODIUM: Podium[] = ["gold", "silver", "bronze"];
+
+/** The standings' lines (the player's « (toi) ») */
+export function scoresRows(result: RaceResult): ScoresRow[] {
+  const first = result.standings[0]?.time ?? null;
+  const count = result.standings.length;
+  let order = 0;
+  return result.standings.map((standing, i) => {
+    const look = pilotLook(standing.driverId);
+    const time = standing.time;
+    let gap = "";
+    if (time !== null) {
+      gap = i === 0 || first === null ? "—" : "+" + seconds(time - first);
+    }
+    return {
+      position: standing.position,
+      name: standing.isPlayer ? `${standing.name} (toi)` : standing.name,
+      isPlayer: standing.isPlayer,
+      color: look.color,
+      portrait: portraitUrl(standing.driverId),
+      time: time === null ? "en course" : formatTime(time),
+      gap,
+      podium: PODIUM[i] ?? null,
+      delay: standing.isPlayer ? (count - 1) * ROW_STEP : ROW_STEP * order++,
+    };
+  });
+}
+
+/** The screen's heading: its eyebrow, its title (a win) or its place, its summary */
+export interface ScoresHeading {
+  victory: boolean;
+  /** « 1ER · CIRCUIT DU PHARE · 3 TOURS » */
+  eyebrow: string;
+  /** « 5e », « 2e » */
+  rank: string;
+  /** « / 8 » */
+  total: string;
+  /** « 2:31.84 · 1,92 s d'avance », « Bien joué · à 3,38 s du podium » */
+  summary: string;
+}
+
+export function scoresHeading(
+  result: RaceResult,
+  course: string,
+  laps: number
+): ScoresHeading {
+  const position = result.position;
+  const victory = position === 1;
+  const where = `${course} · ${laps} tour${laps > 1 ? "s" : ""}`.toUpperCase();
+  const standings = result.standings;
+  let summary: string;
+  if (victory) {
+    const second = standings[1]?.time ?? null;
+    summary =
+      second === null
+        ? formatTime(result.raceTime)
+        : `${formatTime(result.raceTime)} · ${secondsFr(second - result.raceTime)} s d'avance`;
+  } else if (position <= 3) {
+    const first = standings[0]?.time ?? null;
+    summary =
+      first === null
+        ? "Sur le podium !"
+        : `Sur le podium · à ${secondsFr(result.raceTime - first)} s de la victoire`;
+  } else {
+    const third = standings[2]?.time ?? null;
+    summary =
+      third === null
+        ? "Bien joué !"
+        : `Bien joué · à ${secondsFr(result.raceTime - third)} s du podium`;
+  }
+  return {
+    victory,
+    eyebrow: victory ? `1ER · ${where}` : where,
+    rank: `${position}e`,
+    total: `/ ${standings.length}`,
+    summary,
+  };
+}
+
+/** The best lap's line: its time, its record (a new one: the badge, the gain) */
+export interface ScoresLap {
+  time: string;
+  newRecord: boolean;
+  /** « −0.69 » (a new record), « record 0:49.62 · +1.46 », "" (none to compare) */
+  note: string;
+}
+
+export function scoresLap(
+  bestLap: number | null,
+  records: RaceRecords | null
+): ScoresLap | null {
+  if (bestLap === null) {
+    return null;
+  }
+  const previous = records?.lapPrevious;
+  if (records?.newLap) {
+    return {
+      time: formatTime(bestLap),
+      newRecord: true,
+      note: previous === undefined ? "" : "−" + seconds(previous - bestLap),
+    };
+  }
+  return {
+    time: formatTime(bestLap),
+    newRecord: false,
+    note:
+      previous === undefined
+        ? ""
+        : `record ${formatTime(previous)} · +${seconds(bestLap - previous)}`,
+  };
+}
+
+/** A reward's card: coins, a record, the next tier */
+export interface ScoresReward {
+  kind: "coins" | "record" | "tier";
+  label: string;
+  value: string;
+  icon: string;
+}
+
+/** What the race gave: the coins (counted up), the race's record, the next tier */
+export function scoresRewards(
+  coins: number,
+  records: RaceRecords | null,
+  next: { place: number; coins: number } | null
+): ScoresReward[] {
+  const rewards: ScoresReward[] = [
+    { kind: "coins", label: "Pièces", value: `+${coins}`, icon: "coins" },
+  ];
+  if (records?.newRace) {
+    rewards.push({
+      kind: "record",
+      label: "Record",
+      value: formatTime(records.race),
+      icon: "medal",
+    });
+  }
+  if (next) {
+    rewards.push({
+      kind: "tier",
+      label: "Prochain palier",
+      value:
+        next.place === 1
+          ? `Victoire : +${next.coins}`
+          : `Top ${next.place} : +${next.coins}`,
+      icon: "target",
+    });
+  }
+  return rewards;
+}

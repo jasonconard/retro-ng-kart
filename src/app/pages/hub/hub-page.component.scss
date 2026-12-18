@@ -1688,3 +1688,21 @@ $top-radius: 12px;
     }
   }
 }
+
+// (the scores, a race together on the host: the others still racing)
+.scores-note {
+  margin: 0;
+  color: $rr-text-2;
+  font-size: 11px;
+  text-align: center;
+}
+
+// (the scores over the race: the island's HUD gone)
+.hub.scores {
+  > .hud,
+  > .minimap,
+  > .map-chip,
+  > .speedometer {
+    display: none;
+  }
+}

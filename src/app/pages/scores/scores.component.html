@@ -1,0 +1,143 @@
+<div class="band top" aria-hidden="true"></div>
+<div class="band bottom" aria-hidden="true"></div>
+
+@if (heading().victory) {
+  <div class="confetti" aria-hidden="true">
+    @for (piece of confetti; track $index) {
+      <i
+        [style.left.%]="piece.left"
+        [style.background]="piece.color"
+        [style.width.px]="piece.w"
+        [style.height.px]="piece.h"
+        [style.animation-delay.s]="piece.delay"
+        [style.animation-duration.s]="piece.time"
+        [style.--sway.px]="piece.sway"
+      ></i>
+    }
+  </div>
+}
+
+<header class="heading">
+  <span class="sc-eyebrow">{{ heading().eyebrow }}</span>
+  @if (heading().victory) {
+    <h2 class="title">VICTOIRE !</h2>
+  } @else {
+    <h2 class="place">
+      <span class="rank">{{ heading().rank }}</span>
+      <span class="total">{{ heading().total }}</span>
+    </h2>
+  }
+  <p class="summary">{{ heading().summary }}</p>
+</header>
+
+<section class="sc-panel" aria-label="Classement">
+  <div class="panel-head">
+    <span class="panel-title">CLASSEMENT</span>
+    <span class="panel-info"
+      >{{ laps() }} tour{{ laps() > 1 ? "s" : "" }} ·
+      {{ result().standings.length }} pilotes</span
+    >
+  </div>
+  <ol class="rows">
+    @for (row of rows(); track row.position) {
+      <li
+        class="row"
+        [class.me]="row.isPlayer"
+        [class]="row.podium ?? ''"
+        [style.--d.ms]="row.delay"
+      >
+        <span class="pos">{{ row.position }}</span>
+        <i class="stroke" [style.background]="row.color"></i>
+        <img
+          class="face"
+          [src]="row.portrait"
+          alt=""
+          [style.border-color]="row.color"
+        />
+        <span class="name">{{ row.name }}</span>
+        <span class="time" [class.racing]="!row.gap">{{ row.time }}</span>
+        <span class="gap">{{ row.gap }}</span>
+      </li>
+    }
+  </ol>
+  @if (lap(); as lap) {
+    <div class="lap">
+      <app-icon name="timer" />
+      <span class="lap-label">Meilleur tour</span>
+      <b class="lap-time">{{ lap.time }}</b>
+      <span class="spacer"></span>
+      @if (lap.newRecord) {
+        <span class="stamp"><app-icon name="sparkles" />NOUVEAU RECORD</span>
+      }
+      @if (lap.note) {
+        <span class="lap-note">{{ lap.note }}</span>
+      }
+    </div>
+  }
+  <div class="rewards">
+    @for (reward of rewards(); track reward.kind) {
+      <div class="reward" [class]="reward.kind">
+        <span class="badge"><app-icon [name]="reward.icon" /></span>
+        <span class="reward-texts">
+          <small>{{ reward.label }}</small>
+          <b>{{ reward.kind === "coins" ? "+" + coinsNow() : reward.value }}</b>
+        </span>
+      </div>
+    }
+  </div>
+  <div class="actions">
+    <button type="button" class="btn gold" (click)="act('continue', $event)">
+      <app-icon name="chevron-right" />Continuer
+    </button>
+    <button
+      type="button"
+      class="btn"
+      [disabled]="!retryable()"
+      (click)="act('retry', $event)"
+    >
+      <app-icon name="rotate-ccw" />Rejouer
+    </button>
+    <button
+      type="button"
+      class="btn"
+      data-sfx="back"
+      (click)="act('quit', $event)"
+    >
+      <app-icon name="log-out" />Quitter
+    </button>
+  </div>
+  <ng-content />
+  @if (!touch) {
+    <div class="hints in-panel" aria-hidden="true">
+      @for (hint of hints(); track hint.label) {
+        @if (hint.show) {
+          <span class="hint">
+            @if (padActive()) {
+              <app-pad-button [glyph]="hint.pad" />
+            } @else {
+              <app-key-cap [key]="hint.key" />
+            }
+            {{ hint.label }}
+          </span>
+        }
+      }
+    </div>
+  }
+</section>
+
+@if (!touch) {
+  <div class="hints in-band" aria-hidden="true">
+    @for (hint of hints(); track hint.label) {
+      @if (hint.show) {
+        <span class="hint">
+          @if (padActive()) {
+            <app-pad-button [glyph]="hint.pad" />
+          } @else {
+            <app-key-cap [key]="hint.key" />
+          }
+          {{ hint.label }}
+        </span>
+      }
+    }
+  </div>
+}

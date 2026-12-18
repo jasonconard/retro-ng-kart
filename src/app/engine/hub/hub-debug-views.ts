@@ -382,6 +382,7 @@ export interface HubDebugHost {
   debugRace(id: string): Promise<boolean>;
   /** A boss's fight launched at once (its id: "sand-serpent") */
   debugBoss(id: string): Promise<boolean>;
+  debugFinish(place: number): string;
   /** The clock put on an hour where one stands (frozen: held; null: the clock again) */
   debugHour(hour: number | null, frozen?: boolean): string;
   /** A weather forced where one stands (null: the island's own again) */
@@ -413,6 +414,8 @@ export function installHubDebug(host: HubDebugHost) {
     race: (id: string) => host.debugRace(id),
     // (a boss's fight at once, unlocked or not: `hubDebug.boss("sand-serpent")`)
     boss: (id = "sand-serpent") => host.debugBoss(id),
+    // (the race over at once, the player at this place: `hubDebug.finish(5)`)
+    finish: (place = 1) => host.debugFinish(place),
     // (where one stands, no teleport: `hubDebug.hour(7)` (the time goes on from
     // it; `hubDebug.hour(7, true)`: held there), `hubDebug.weather("fog")`; no
     // argument: back to the clock's, the island's own)

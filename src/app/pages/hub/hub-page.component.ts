@@ -59,6 +59,13 @@ import { BossHudComponent } from "./boss-hud/boss-hud.component";
 import { BossReward, BossService } from "../../engine/hub/boss/boss.service";
 import { decodeBossArenas } from "../../engine/hub/boss/boss-catalog";
 import { RaceResultComponent } from "../race/race-result/race-result.component";
+import { ScoresComponent } from "../scores/scores.component";
+import {
+  RaceRecords,
+  nextTier,
+  raceCoins,
+  recordRace,
+} from "../../engine/hub/race/race-rewards";
 import { MultiService } from "../../engine/multi/multi.service";
 import { LONG_PAUSE } from "../../engine/multi/multi-config";
 import { HubEmotesComponent } from "./hub-emotes/hub-emotes.component";
@@ -123,6 +130,7 @@ const SITE_KINDS: Record<string, string> = {
     HubRaceHudComponent,
     BossHudComponent,
     RaceResultComponent,
+    ScoresComponent,
     PowerSlotComponent,
     RaceFxComponent,
     HubEmotesComponent,
@@ -291,6 +299,17 @@ export class HubPageComponent implements OnDestroy {
       this.hub.raceCourse(site.id) !== null
     );
   });
+  /**
+   * A race's scores (not a battle's): its circuit, the coins won (paid once, at the
+   * finish), its records, the next tier
+   */
+  readonly raceScores = signal<{
+    course: string;
+    laps: number;
+    coins: number;
+    records: RaceRecords | null;
+    next: { place: number; coins: number } | null;
+  } | null>(null);
   /** The race run together: its results' note on the host (the others still racing) */
   readonly stillRacing = computed(() => {
     if (!this.hub.raceResult() || this.multi.role() !== "host") {
@@ -381,7 +400,8 @@ export class HubPageComponent implements OnDestroy {
     }
     // (a race's results: their own keys, Escape back to the island)
     if (this.hub.raceResult()) {
-      if (event.key === "Escape") {
+      // (the scores take their keys themselves)
+      if (event.key === "Escape" && this.hub.raceResult()?.battle) {
         this.leaveRace();
       }
       return;
@@ -446,6 +466,36 @@ export class HubPageComponent implements OnDestroy {
   }
 
   constructor() {
+    // A race's end: its rewards (coins, records) once, for the scores
+    effect(() => {
+      const result = this.hub.raceResult();
+      untracked(() => {
+        if (!result) {
+          this.raceScores.set(null);
+          return;
+        }
+        if (result.battle || this.raceScores()) {
+          return;
+        }
+        const hud = this.hub.raceHud();
+        const times = result.lapTimes;
+        const coins = raceCoins(result.position);
+        this.challenges.earn(coins);
+        this.raceScores.set({
+          course: hud?.name ?? "",
+          laps: hud?.laps ?? times.length,
+          coins,
+          records: hud?.id
+            ? recordRace(
+                hud.id,
+                result.raceTime,
+                times.length > 0 ? Math.min(...times) : null
+              )
+            : null,
+          next: nextTier(result.position),
+        });
+      });
+    });
     // The challenges: their clock while the island shows, stopped under the pause
     this.challenges.attach();
     effect(() => this.challenges.frozen.set(this.pauseOpen()));

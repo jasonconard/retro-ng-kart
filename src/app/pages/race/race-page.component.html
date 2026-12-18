@@ -1,12 +1,26 @@
 <kart-race [rules]="rules" (exitRace)="backToMenu()"></kart-race>
 
 @if (result(); as result) {
-  <app-race-result
-    [result]="result"
-    (retry)="retry()"
-    (changeDriver)="changeDriver()"
-    (menu)="backToMenu()"
-  ></app-race-result>
+  @if (!result.battle && !result.challenge) {
+    <!-- A race: the scores (design « 10 · Scores ») -->
+    <app-scores
+      [result]="result"
+      [course]="courseName"
+      [laps]="rules.laps ?? 3"
+      [coins]="0"
+      [records]="records()"
+      (continued)="backToMenu()"
+      (retry)="retry()"
+      (quit)="backToMenu()"
+    />
+  } @else {
+    <app-race-result
+      [result]="result"
+      (retry)="retry()"
+      (changeDriver)="changeDriver()"
+      (menu)="backToMenu()"
+    ></app-race-result>
+  }
 } @else {
   <div class="race-actions">
     <button

@@ -15,6 +15,7 @@ import {
 import { Checkpoint } from "../../models/checkpoint";
 import { RaceResult, Standing } from "../../models/raceResult";
 import {
+  AiState,
   FALL_SINK_TIME,
   MoveAction,
   Racer,
@@ -118,6 +119,9 @@ export const LEVELS_APART = 40;
  */
 export const FALL_DROP = 12;
 const levelsApart = (a: Racer, b: Racer) => Math.abs(a.h - b.h) > LEVELS_APART;
+
+/** The player's race over: its kart driven on at this share of its top speed */
+export const AUTOPILOT_PACE = 0.7;
 
 /** Hit (a trap): spinning, no control; the race over: the kart let go */
 export const SPIN_ACTIONS: Actions = {
@@ -262,6 +266,10 @@ export class HubRace {
   private readonly honker = new Honker();
   /** The player's race over: its result */
   result: RaceResult | null = null;
+  /** The karts in the result's order (their times filled in as they finish) */
+  private resultRacers: Racer[] = [];
+  /** The player's AI state once its race is over (autopilotActions) */
+  private autopilot: AiState | null = null;
   startTime: number;
   private readonly laps: number;
   protected ticks = 0;
@@ -747,9 +755,13 @@ export class HubRace {
       this.items?.updateAi(racer, now);
       return;
     }
-    // (its race over: the kart let go, it slows down)
+    // (its race over: the kart drives on by itself along the AIs' line, calmer,
+    // under the results' cinema camera)
     if (this.result) {
-      this.host.applyActions(racer, SPIN_ACTIONS);
+      this.host.applyActions(
+        racer,
+        spinning ? SPIN_ACTIONS : this.autopilotActions(racer)
+      );
       return;
     }
     const input = this.host.playerActions();
@@ -763,6 +775,72 @@ export class HubRace {
       now,
       this.host.playerAim?.() ?? null
     );
+  }
+
+  /**
+   * The player's kart once its race is over: driven as an AI on the racing line, at
+   * AUTOPILOT_PACE of its top speed (its own AI state, set on it only for the call:
+   * elsewhere `racer.ai` still tells the AIs from the humans)
+   */
+  private autopilotActions(racer: Racer): Actions {
+    const line = this.course.racingLine;
+    this.autopilot ??= {
+      lineIndex: this.nearestIndex(racer),
+      offset: 0,
+      skill: 1,
+      stuckTicks: 0,
+      recoverTicks: 0,
+    };
+    racer.ai = this.autopilot;
+    try {
+      return getAiActions(racer, line, topSpeed(racer) * AUTOPILOT_PACE);
+    } finally {
+      racer.ai = null;
+    }
+  }
+
+  /**
+   * The debug's finish (hubDebug.finish): the player over the line now, `place - 1`
+   * AIs just before it, its laps' times made up if it had none
+   */
+  debugFinish(now: number, place: number) {
+    const time = now - this.startTime;
+    const others = this.racers.filter((racer) => racer !== this.player);
+    others.slice(0, Math.max(0, place - 1)).forEach((racer, i, ahead) => {
+      racer.finishTime = time - (ahead.length - i) * 1500;
+    });
+    this.player.finishTime = time;
+    if (this.lapTimes.length < this.laps) {
+      this.lapTimes = Array.from(
+        { length: this.laps },
+        (_, i) => time / this.laps + (i - 1) * 700
+      );
+    }
+    this.finish();
+  }
+
+  /**
+   * After the player's finish: the other karts' times as they cross the line, in
+   * its results (true: one more time known, `result` is a new object)
+   */
+  refreshResult(): boolean {
+    const result = this.result;
+    if (!result) {
+      return false;
+    }
+    let changed = false;
+    const standings = result.standings.map((standing, i) => {
+      const time = this.resultRacers[i]?.finishTime ?? null;
+      if (standing.time === null && time !== null) {
+        changed = true;
+        return { ...standing, time };
+      }
+      return standing;
+    });
+    if (changed) {
+      this.result = { ...result, standings };
+    }
+    return changed;
   }
 
   // ---- The objects, the slipstream ----
@@ -1226,6 +1304,7 @@ export class HubRace {
     this.draft = 0;
     this.draftBoostAt = 0;
     this.updateRanking();
+    this.resultRacers = [...this.ranking];
     const standings: Standing[] = this.ranking.map((racer, i) => ({
       position: i + 1,
       name: racer.name,
