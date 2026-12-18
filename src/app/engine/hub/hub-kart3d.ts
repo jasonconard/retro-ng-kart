@@ -118,6 +118,9 @@ export class HubKart3d {
       far?: boolean;
       /** A heavy hit's somersault (rad, nose down first: models/flip.ts) */
       flip?: number;
+      /** The scores' hop (px over the ground) and raised arm (0…1) */
+      lift?: number;
+      arm?: number;
     } = {}
   ) {
     if (!this.kart) {
@@ -128,7 +131,9 @@ export class HubKart3d {
     this.root.position.set(
       back * cos,
       back * sin,
-      racer.driver.stats.width * WHEEL_LINE - racer.zBeforeJump
+      racer.driver.stats.width * WHEEL_LINE -
+        racer.zBeforeJump +
+        (more.lift ?? 0)
     );
     this.root.rotation.set(0, 0, angle + Math.PI / 2 + (turn * Math.PI) / 180);
     // (round its axle: the model's width is its x)
@@ -141,6 +146,7 @@ export class HubKart3d {
         boost: (more.boost ?? racer.bonus > 1) ? 1 : 0,
         drift: more.drift ?? 0,
         fire: more.fire ?? 0,
+        arm: more.arm ?? 0,
       },
       more.fx,
       more.far

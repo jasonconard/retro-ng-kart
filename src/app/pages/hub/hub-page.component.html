@@ -1,6 +1,7 @@
 <div
   class="hub"
   [class.touch]="isTouchScreen"
+  [class.scores]="!!raceScores() && !!hub.raceResult()"
   [class.pad]="padActive()"
   [class.buttons-left]="buttonsLeft()"
   [style.--touch-scale]="buttonScale()"
@@ -159,7 +160,7 @@
     </button>
   </div>
 
-  @if (hub.raceHud(); as race) {
+  @if (!hub.raceResult() && hub.raceHud(); as race) {
     <app-hub-race-hud [hud]="race" [touch]="isTouchScreen" />
     <!-- Its objects and its slipstream: the races' own HUD (shared) -->
     @if (race.items) {
@@ -374,7 +375,7 @@
     <div class="loading">{{ error }}</div>
   }
 
-  @if (showTouch()) {
+  @if (showTouch() && !hub.raceResult()) {
     <kart-stick></kart-stick>
     <div class="touch-buttons" [class.left]="buttonsLeft()">
       @if (hub.raceHud()?.items) {
@@ -478,22 +479,44 @@
     }
   }
   @if (hub.raceResult(); as result) {
-    <!-- The race run on the island is over: its results, then the island again -->
-    <div class="race-result">
-      <app-race-result
+    @if (!result.battle && raceScores(); as scores) {
+      <!-- The race run on the island is over: its scores over the race going on -->
+      <app-scores
         [result]="result"
-        [island]="true"
+        [course]="scores.course"
+        [laps]="scores.laps"
+        [coins]="scores.coins"
+        [records]="scores.records"
+        [next]="scores.next"
         [retryable]="!hub.onlineRacing()"
+        (continued)="leaveRace()"
         (retry)="retryRace()"
-        (menu)="leaveRace()"
-      />
-      @if (stillRacing(); as names) {
-        <p class="still-racing" role="status">
-          {{ names }} roule encore : « Retour à l'île » termine la course pour
-          tout le monde.
-        </p>
-      }
-    </div>
+        (quit)="quitToTitle()"
+      >
+        @if (stillRacing(); as names) {
+          <p class="scores-note" role="status">
+            {{ names }} roule encore : « Continuer » termine la course pour tout
+            le monde.
+          </p>
+        }
+      </app-scores>
+    } @else if (result.battle) {
+      <div class="race-result">
+        <app-race-result
+          [result]="result"
+          [island]="true"
+          [retryable]="!hub.onlineRacing()"
+          (retry)="retryRace()"
+          (menu)="leaveRace()"
+        />
+        @if (stillRacing(); as names) {
+          <p class="still-racing" role="status">
+            {{ names }} roule encore : « Retour à l'île » termine la course pour
+            tout le monde.
+          </p>
+        }
+      </div>
+    }
   }
   @if (lobbyOpen()) {
     <app-hub-race-lobby />

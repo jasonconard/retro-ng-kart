@@ -232,6 +232,12 @@ import {
   LEVELS_APART,
   RACE_RESPAWN_DELAY,
 } from "./race/hub-race";
+import {
+  ScoresCamera,
+  ScoresMood,
+  celebration,
+  scoresMood,
+} from "./race/scores-show";
 import { HubDome } from "./race/hub-dome";
 import { HubKart3d, HubKartLights, SPRITE_BACK } from "./hub-kart3d";
 import {
@@ -723,6 +729,9 @@ export class HubService implements HubDebugHost {
   private cameraPitch = 0;
   /** The cinema view's shots */
   private readonly cinema = new HubCinema();
+  /** The scores' camera (race/scores-show.ts) and when they began (performance.now) */
+  private readonly scoresCamera = new ScoresCamera();
+  private scoresAt = 0;
   /** The boost's speed effects (world/speed-fx.ts): FOV, recoil, shake, lines */
   private readonly speedFx = new SpeedFx();
   private speedLines: SpeedLines | null = null;
@@ -2796,6 +2805,15 @@ export class HubService implements HubDebugHost {
     // wheels' turn), as much when drifting, spinning or in a trick
     const steerTurn = this.lean * LEAN_ANGLE;
     const drifting = player.status === RacerStatus.drifting;
+    // (the scores: the pilot celebrates its place, scores-show.ts)
+    const result = this.race ? this.raceResult() : null;
+    const party =
+      result && !result.battle
+        ? celebration(
+            scoresMood(result.position),
+            performance.now() - this.scoresAt
+          )
+        : null;
     this.kartLights ??= new HubKartLights(this.scene);
     this.kartLights.update(obj.position);
     this.driftFx ??= new DriftFx(this.scene, new Vector3(0, 0, 1));
@@ -2815,13 +2833,15 @@ export class HubService implements HubDebugHost {
       dt,
       angle,
       PLAYER_SPRITE_BACK,
-      this.viewTurn - steerTurn * (drifting ? 0.35 : 0.8),
+      this.viewTurn - steerTurn * (drifting ? 0.35 : 0.8) + (party?.spin ?? 0),
       this.lean,
       {
         drift: driftSide,
         fire: driftSide ? this.racerService.getDriftingFire(player, now) : 0,
         fx: this.driftFx,
         flip,
+        lift: party?.lift ?? 0,
+        arm: party?.arm ?? 0,
       }
     );
 
@@ -2850,18 +2870,21 @@ export class HubService implements HubDebugHost {
     const speedFx = this.speedFx;
     speedFx.update(player, this.paused ? 0 : delta);
     const settings = this.settings.value;
-    const feel = mode !== "cinema" && settings.speedEffect;
+    const feel = mode !== "cinema" && !party && settings.speedEffect;
     this.speedLines?.draw(
-      mode !== "cinema" && settings.speedLines ? speedFx.lines : 0,
+      mode !== "cinema" && !party && settings.speedLines ? speedFx.lines : 0,
       speedFx.tint,
       this.paused ? 0 : delta
     );
     // (the pilot's view: the kart hidden, the camera in its helmet; NaN: a sprite)
     const eye =
       mode === "first" ? this.kart3d.heightOver(player, EYE_SHARE) : Number.NaN;
-    this.kart3d.hidden = mode === "first";
+    this.kart3d.hidden = mode === "first" && !party;
     this.cameraYaw = Number.NaN;
-    if (mode === "first") {
+    if (party && result) {
+      // The scores: their own cinema shots, whatever the view
+      this.scoresShot(obj, angle, scoresMood(result.position), delta);
+    } else if (mode === "first") {
       // The pilot's eyes: over the kart's foot, a touch ahead
       const fx = obj.position.x + PLAYER_SPRITE_BACK * cos;
       const fy = obj.position.y + PLAYER_SPRITE_BACK * sin;
@@ -2903,12 +2926,17 @@ export class HubService implements HubDebugHost {
         this.cameraGround + player.z - CAMERA_HEIGHT - lower + this.cameraPitch
       );
     }
-    this.cameraFov(
-      mode === "cinema" && Number.isNaN(this.cameraYaw) ? "chase" : mode,
-      feel ? speedFx.fov : 0
-    );
+    // (the cinema with no shot framed: the chase camera's field)
+    const lens =
+      mode === "cinema" && Number.isNaN(this.cameraYaw) ? "chase" : mode;
+    this.cameraFov(party ? "cinema" : lens, feel ? speedFx.fov : 0);
     // A strong boost's start: a short shake
-    if (speedFx.shake > 0 && mode !== "cinema" && settings.cameraShake) {
+    if (
+      speedFx.shake > 0 &&
+      mode !== "cinema" &&
+      !party &&
+      settings.cameraShake
+    ) {
       camera.position.x += (Math.random() - 0.5) * speedFx.shake;
       camera.position.y += (Math.random() - 0.5) * speedFx.shake;
       camera.position.z += (Math.random() - 0.5) * speedFx.shake;
@@ -2992,6 +3020,38 @@ export class HubService implements HubDebugHost {
     // (scene heading (cos, sin) = the rotation - 90°)
     this.cameraYaw = (Math.atan2(dy, dx) * 180) / Math.PI + 90;
     return true;
+  }
+
+  /** The scores' shot this frame (race/scores-show.ts) on the camera and its target */
+  private scoresShot(
+    obj: Object3D,
+    angle: number,
+    mood: ScoresMood,
+    delta: number
+  ) {
+    const foot = PLAYER_SPRITE_BACK;
+    this.scoresCamera.update(
+      {
+        x: obj.position.x + foot * Math.cos(angle),
+        y: obj.position.y + foot * Math.sin(angle),
+        z: obj.position.z,
+        heading: angle,
+        speed: Math.abs(this.player.speed) * 60,
+      },
+      mood,
+      performance.now() - this.scoresAt,
+      delta,
+      this.cinemaGround,
+      {
+        fov: hubViewFov("cinema", this.camera.aspect),
+        aspect: this.camera.aspect,
+      }
+    );
+    this.camera.position.copy(this.scoresCamera.position);
+    this.lookTarget.copy(this.scoresCamera.target);
+    const dx = this.lookTarget.x - this.camera.position.x;
+    const dy = this.lookTarget.y - this.camera.position.y;
+    this.cameraYaw = (Math.atan2(dy, dx) * 180) / Math.PI + 90;
   }
 
   /** The camera's field of view for this view (its projection redone on a change) */
@@ -3525,6 +3585,15 @@ export class HubService implements HubDebugHost {
 
   debugRace(id: string): Promise<boolean> {
     return this.startRace(id, RACE_RULES);
+  }
+
+  /** The race over at once, the player at `place` (hubDebug.finish) */
+  debugFinish(place: number): string {
+    if (!this.race || this.race.result) {
+      return "pas de course";
+    }
+    this.race.debugFinish(performance.now(), place);
+    return "arrivé";
   }
 
   /** A race's object given to the player (hubDebug.give); null: a heavy hit on it */
@@ -4788,7 +4857,13 @@ export class HubService implements HubDebugHost {
     }
     this.raceSlipstream.set(race.draft);
     this.raceSlipstreamBoost.set(race.draftBoostAt);
+    if (race.result && this.raceResult() && race.refreshResult()) {
+      // (the others' times as they cross the line, on the scores)
+      this.raceResult.set(race.result);
+    }
     if (race.result && !this.raceResult()) {
+      this.scoresAt = performance.now();
+      this.scoresCamera.reset();
       this.audio.stopSound(SoundKey.drift);
       this.audio.stopSound(SoundKey.stageMusic);
       // (a battle: knocked out, a defeat)

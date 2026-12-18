@@ -380,6 +380,7 @@ export interface HubDebugHost {
   debugGive(power: PowerId | null): string;
   /** A circuit's race of the island launched at once (its id: "tina") */
   debugRace(id: string): Promise<boolean>;
+  debugFinish(place: number): string;
   /** The clock put on an hour where one stands (frozen: held; null: the clock again) */
   debugHour(hour: number | null, frozen?: boolean): string;
   /** A weather forced where one stands (null: the island's own again) */
@@ -409,6 +410,8 @@ export function installHubDebug(host: HubDebugHost) {
     give: (power: PowerId | null) => host.debugGive(power),
     // (a circuit's race of the island at once, `hubDebug.race("tina")`)
     race: (id: string) => host.debugRace(id),
+    // (the race over at once, the player at this place: `hubDebug.finish(5)`)
+    finish: (place = 1) => host.debugFinish(place),
     // (where one stands, no teleport: `hubDebug.hour(7)` (the time goes on from
     // it; `hubDebug.hour(7, true)`: held there), `hubDebug.weather("fog")`; no
     // argument: back to the clock's, the island's own)

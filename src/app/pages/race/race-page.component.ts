@@ -2,6 +2,8 @@ import {
   ChangeDetectionStrategy,
   Component,
   OnDestroy,
+  computed,
+  untracked,
   inject,
 } from "@angular/core";
 import { Router } from "@angular/router";
@@ -11,6 +13,9 @@ import { GameService } from "../../engine/services/game.service";
 import { ControlsService } from "../../engine/services/controls.service";
 import { RaceService } from "../../engine/services/race.service";
 import { RaceResultComponent } from "./race-result/race-result.component";
+import { ScoresComponent } from "../scores/scores.component";
+import { CircuitService } from "../../engine/services/circuit.service";
+import { RaceRecords, recordRace } from "../../engine/hub/race/race-rewards";
 
 /** A race against the AIs: 3 laps, the standings at the end. */
 @Component({
@@ -18,7 +23,7 @@ import { RaceResultComponent } from "./race-result/race-result.component";
   selector: "app-race-page",
   templateUrl: "./race-page.component.html",
   styleUrls: ["./race-page.component.scss"],
-  imports: [RaceComponent, RaceResultComponent],
+  imports: [RaceComponent, RaceResultComponent, ScoresComponent],
   host: {
     "[class.touch]": "isTouch",
     "(document:keydown.escape)": "backToMenu()",
@@ -33,6 +38,23 @@ export class RacePageComponent implements OnDestroy {
   /** 3 laps against the AIs, at the engine class chosen in the menu */
   readonly rules = inject(MenuStateService).raceRules();
   readonly result = inject(GameService).result;
+  private readonly circuit = inject(CircuitService).currentCircuit;
+  readonly courseName = this.circuit?.name ?? "";
+  /** The circuit's records, compared and saved once per race's end */
+  readonly records = computed<RaceRecords | null>(() => {
+    const result = this.result();
+    if (!result || result.battle || result.challenge || !this.circuit) {
+      return null;
+    }
+    const times = result.lapTimes;
+    return untracked(() =>
+      recordRace(
+        this.circuit.id,
+        result.raceTime,
+        times.length > 0 ? Math.min(...times) : null
+      )
+    );
+  });
 
   ngOnDestroy(): void {
     this.result.set(null);

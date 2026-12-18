@@ -451,6 +451,8 @@ export interface PilotPose {
   head: [number, number, number];
   /** 0…1: arms up (victory) */
   armsUp: number;
+  /** 0…1: only the right arm up (a fist, a wave) */
+  arm?: number;
   /** Time (s): waves, flapping */
   time: number;
   /** Speed (m/s): the cape lifts with it */
@@ -479,14 +481,17 @@ function posePilot(p: PilotRig, o: PilotPose) {
       0.02
     ).add(p.steer);
     reach(arm, root.localToWorld(local));
-    if (o.armsUp > 0 && arm.upper && arm.fore) {
-      turnWorld(
-        arm.upper,
-        pilotEuler(root, -2.4 * o.armsUp, 0, arm.side * 0.4 * o.armsUp)
-      );
+    const up = Math.max(o.armsUp, arm.side > 0 ? (o.arm ?? 0) : 0);
+    if (up > 0 && arm.upper && arm.fore) {
+      turnWorld(arm.upper, pilotEuler(root, -2.4 * up, 0, arm.side * 0.4 * up));
       turnWorld(
         arm.fore,
-        pilotEuler(root, 0.6 * o.armsUp * Math.sin(o.time * 24), 0, 0)
+        pilotEuler(
+          root,
+          0.6 * up * Math.sin(o.time * (o.armsUp > 0 ? 24 : 9)),
+          0,
+          0
+        )
       );
     }
   }
@@ -576,6 +581,8 @@ export interface Kart3dState {
   drift?: number;
   /** The drift's mini-turbo: 0 none, 1 blue, 2 orange (flames, sparks) */
   fire?: number;
+  /** 0…1: one arm raised (the scores' fist, a wave) */
+  arm?: number;
 }
 
 /**
@@ -798,6 +805,7 @@ export class Kart3d {
         // idle: a look around now and then
         head: [0, -s.steer * 0.3 + (s.speed ? 0 : Math.sin(t * 0.7) * 0.25), 0],
         armsUp: 0,
+        arm: s.arm ?? 0,
         time: t,
         speed: s.speed,
         wheel: s.steer * 1.3,

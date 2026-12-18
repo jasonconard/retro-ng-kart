@@ -496,9 +496,11 @@ describe("HubPageComponent: the pause menu", () => {
       expect(element.querySelector("app-hub-pause")).not.toBeNull();
     });
 
-    it("shows the results at the end: back to the island, or the race again", async () => {
+    it("shows the scores at the end: back to the island, or the race again", async () => {
       fixture.componentInstance.enter(site as IslandSite);
       await fixture.whenStable();
+      let now = 1000;
+      const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
       hub.raceResult.set({
         mode: GameMode.race,
         position: 2,
@@ -525,23 +527,27 @@ describe("HubPageComponent: the pause menu", () => {
       });
       await fixture.whenStable();
       const buttons = [
-        ...element.querySelectorAll<HTMLButtonElement>(
-          "app-race-result button"
-        ),
+        ...element.querySelectorAll<HTMLButtonElement>("app-scores button"),
       ];
       expect(buttons.map((button) => button.textContent.trim())).toEqual([
-        "Retour à l'île",
+        "Continuer",
         "Rejouer",
+        "Quitter",
       ]);
+      // (during the appearance: a skip only; then the race again)
+      buttons[1].click();
+      expect(hub.retryRace).not.toHaveBeenCalled();
+      now += 400;
       buttons[1].click();
       await fixture.whenStable();
       expect(hub.retryRace).toHaveBeenCalledTimes(1);
-      // (Escape: back to the island, not the pause menu)
-      escape();
+      // (« Continuer »: back to the island)
+      buttons[0].click();
       await fixture.whenStable();
       expect(hub.endRace).toHaveBeenCalledTimes(1);
       expect(fixture.componentInstance.pauseOpen()).toBe(false);
-      expect(element.querySelector("app-race-result")).toBeNull();
+      expect(element.querySelector("app-scores")).toBeNull();
+      clock.mockRestore();
     });
   });
 

@@ -526,6 +526,13 @@ export class ChallengeService {
     });
   }
 
+  /** Coins won elsewhere (a race's place: the scores show them): added to the purse */
+  earn(coins: number) {
+    if (coins > 0) {
+      this.save.update((s) => ({ ...s, coins: s.coins + Math.floor(coins) }));
+    }
+  }
+
   /** A notebook's medal won: its success in the pile, its coins counted up */
   private toast(name: string, coins: number) {
     this.notices.push({
