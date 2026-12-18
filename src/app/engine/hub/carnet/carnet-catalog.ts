@@ -547,6 +547,18 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     points: [p(24_320, 6448)],
     radius: S,
   },
+  // (the pirates' hideout on the north-east coast, tools/hub/pirate_cove.py: its
+  // site in island.json)
+  {
+    id: "repaire-forbans",
+    name: "Repaire des Forbans",
+    region: "cote",
+    biome: "rock",
+    description:
+      "Un canal taillé dans la falaise, invisible depuis la mer, et au bout un navire noir aux voiles déchirées, pavillon à tête de mort. Derrière son ponton, une grotte éclairée de lanternes s'enfonce dans la roche. Au fond, un coffre qui brille. Personne ne garde la porte… en apparence.",
+    points: [p(22_184, 2370)],
+    radius: S,
+  },
   // ---- Le grand désert ----
   {
     id: "colosses",

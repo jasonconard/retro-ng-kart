@@ -2114,6 +2114,12 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
    * observatory and its mast: PARTS, its variants, one mesh each (openSiteParts,
    * SPLIT_VARIANTS) */
   opensite: () => undefined,
+  /** The pirates' ship moored in their canal (pirate_cove.py): pirateShip */
+  pirateship: (b) => pirateShip(b),
+  /** The pirates' hideout's pieces (pirate_cove.py): the cave's mouth, segments and
+   * end, the treasure chest, the ropes: PARTS, its variants, one mesh each
+   * (piratePropParts, SPLIT_VARIANTS) */
+  pirateprop: () => undefined,
   /** The vegetable gardens' own pieces (farms.py POTAGER, gardens.py): tomato stakes,
    * pumpkins, a scarecrow: PARTS, its variants (potagerParts) */
   potager: () => undefined,
@@ -16300,6 +16306,7 @@ const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   alpinesite: alpineSiteParts,
   highsite: highSiteParts,
   opensite: openSiteParts,
+  pirateprop: piratePropParts,
   potager: potagerParts,
 };
 
@@ -16586,6 +16593,8 @@ const FAR_MODELS: Record<
     parts: farOrbitPadParts,
     from: LANDMARK_FAR_FROM,
   },
+  // (the pirates' ship: its hull, masts, sails and flag, no cannon nor rigging)
+  pirateship: { model: farPirateShip },
   castlekeep: {
     model: () => undefined,
     parts: farNinjaKeepParts,
@@ -19525,6 +19534,20 @@ export const OPEN_SITE = {
 };
 
 /**
+ * The pirates' hideout's pieces (`pirateprop`, model units, a map px each 1.5 at scale
+ * 100; the cave's: their front (+y) toward its mouth): the variants' bits
+ * (pirate_cove.py), one mesh each (SPLIT_VARIANTS); the cave's walls (half its width)
+ * and roof, a segment's half length (pirate_cove.py: 60 px), the mouth's face
+ */
+export const PIRATE_PROP = {
+  bits: { mouth: 1, seg: 2, end: 4, chest: 8, ropes: 16 },
+  wall: 26,
+  roof: 27,
+  seg: 20,
+  face: { side: 48, top: 52, lid: 20 },
+} as const;
+
+/**
  * The Mars base's pieces (`marsbase`, model units, a map px each 1.5 at scale 100):
  * the variants' bits; a dome's radius and height, the command dome's (the hub the
  * others gather round), the radio tower's top, a tube's half length and radius (its
@@ -19580,6 +19603,9 @@ export const SPLIT_VARIANTS: Record<string, readonly number[]> = {
   // (the open lands' places: the same, the kart drives under the canopy and over the
   // dance floor, not over the diner; open_lands.py)
   opensite: Object.values(OPEN_SITE.bits),
+  // (the pirates' hideout's pieces, pirate_cove.py: the cave's mouth, segments and
+  // end, its chest, the ropes on the landing)
+  pirateprop: Object.values(PIRATE_PROP.bits),
   // (the hot springs' steam, highlands_west.py: its own meshes, not run by each of
   // Gorge rouage's plumes; LOOSE_VARIANTS)
   gorgesteam: [GORGE_STEAM.bits.pool, GORGE_STEAM.bits.terrace],
@@ -27881,4 +27907,607 @@ function marsBaseParts(b: LowPolyBuilder, part: PropPart) {
     marsBeacon(b, [0, 0, MARS_BASE.tower.top + 1.4], 0.9);
   });
   part(bits.buggy, 1, 0, () => marsBuggy(b));
+}
+
+// ---- The pirates' hideout on the north-east coast (tools/hub/pirate_cove.py) ----
+
+const PIR_HULL = "#4a3222";
+const PIR_HULL_DARK = "#33221a";
+const PIR_HULL_LOW = "#2a1f19";
+const PIR_BAND = "#7a2b22";
+const PIR_DECK = "#8a6a46";
+const PIR_PORT = "#141010";
+const PIR_IRON = "#2b2b2e";
+const PIR_MAST = "#5e4330";
+const PIR_SAIL = "#3a3534";
+const PIR_SAIL_DARK = "#2a2627";
+const PIR_FLAG = "#141414";
+const PIR_BONE = "#ece6d6";
+const PIR_GOLD = "#ffcf4a";
+const PIR_LAMP = "#ffc46a";
+const PIR_ROCK = "#5c5650";
+const PIR_ROCK_DARK = "#403b37";
+const PIR_ROCK_LIGHT = "#78716a";
+const PIR_FLOOR = "#3b332c";
+const PIR_WOOD = "#7a5636";
+const PIR_ROPE = "#c8a46a";
+
+/**
+ * The ship's hull (model units, along x, its bow +x; the waterline z 0): its sections
+ * (x, half beam, gunwale's height), the keel's depth
+ */
+const PIRATE_HULL: readonly [number, number, number][] = [
+  [-52, 11, 17],
+  [-42, 14, 17],
+  [-30, 15, 15.5],
+  [-18, 15, 10],
+  [0, 15, 9],
+  [18, 14.5, 9],
+  [34, 11.5, 10.5],
+  [46, 6.5, 12.5],
+  [56, 0.6, 14],
+];
+const PIRATE_KEEL = -5;
+
+/** A point of the hull: section k, its side (±1), its level (0 keel, 1 waterline, 2 gunwale) */
+function pirateHullPoint(k: number, side: number, level: number): Vec {
+  const [x, w, g] = PIRATE_HULL[k];
+  if (level === 0) {
+    return [x, side * w * 0.35, PIRATE_KEEL + (x > 40 ? (x - 40) * 0.3 : 0)];
+  }
+  if (level === 1) {
+    return [x, side * w * 0.96, 0];
+  }
+  return [x, side * w, g];
+}
+
+/** The hull: its planking (dark below the water), its red band, its deck, its transom */
+function pirateHull(b: LowPolyBuilder, ports: boolean) {
+  const n = PIRATE_HULL.length;
+  for (let k = 0; k + 1 < n; k++) {
+    for (const side of [-1, 1]) {
+      const p = (kk: number, level: number) => pirateHullPoint(kk, side, level);
+      const [a, c] = side > 0 ? [k, k + 1] : [k + 1, k];
+      quad(b, p(a, 0), p(c, 0), p(c, 1), p(a, 1), PIR_HULL_LOW);
+      // (the band under the gunwale: the gun ports' row)
+      const band = (kk: number): Vec => {
+        const lo = p(kk, 1);
+        const hi = p(kk, 2);
+        return [hi[0], hi[1], lo[2] + (hi[2] - lo[2]) * 0.62];
+      };
+      quad(b, p(a, 1), p(c, 1), band(c), band(a), PIR_HULL);
+      quad(b, band(a), band(c), p(c, 2), p(a, 2), k % 2 ? PIR_BAND : PIR_HULL);
+    }
+    // (the deck, a little under the gunwale)
+    const d = (kk: number, side: number): Vec => {
+      const [x, w, g] = PIRATE_HULL[kk];
+      return [x, side * w * 0.92, g - 1.6];
+    };
+    quad(b, d(k, 1), d(k + 1, 1), d(k + 1, -1), d(k, -1), PIR_DECK);
+  }
+  // (the transom, its stern windows lit at night)
+  const t = (side: number, level: number) => pirateHullPoint(0, side, level);
+  quad(b, t(1, 0), t(-1, 0), t(-1, 2), t(1, 2), PIR_HULL_DARK);
+  for (const y of [-6, 0, 6]) {
+    lamp(b, y + 7, () =>
+      quad(
+        b,
+        [-52.3, y - 1.6, 10.5],
+        [-52.3, y + 1.6, 10.5],
+        [-52.3, y + 1.6, 13.5],
+        [-52.3, y - 1.6, 13.5],
+        PIR_LAMP
+      )
+    );
+  }
+  // (the castles' rails, aft and fore)
+  b.box([-41, 0, 15.4], 22, 29, 0.9, 0, PIR_HULL_DARK);
+  b.box([44, 0, 11.4], 8, 12, 0.9, 0, PIR_HULL_DARK);
+  if (!ports) {
+    return;
+  }
+  // The gun ports and their cannons, five a side
+  for (const x of [-22, -10, 2, 14, 26]) {
+    const w = x < 20 ? 15 : 13.6;
+    for (const side of [-1, 1]) {
+      b.box([x, side * (w + 0.1), 4.2], 2.6, 0.5, 2.4, 0, PIR_PORT);
+      b.prism(
+        [x, side * (w - 0.5), 5.4],
+        [x, side * (w + 2.6), 5.4],
+        0.55,
+        0.45,
+        5,
+        PIR_IRON
+      );
+    }
+  }
+  // (the rudder)
+  b.box([-53, 0, PIRATE_KEEL], 1.6, 1, 15, 0, PIR_HULL_DARK);
+}
+
+/**
+ * A square sail hanging from its yard (along y, `half` wide) at x, from z0 to z1,
+ * bellied toward the bow (+x) in its middle; its yard
+ */
+function pirateSail(
+  b: LowPolyBuilder,
+  x: number,
+  z0: number,
+  z1: number,
+  half: number,
+  color: string
+) {
+  const belly = (z1 - z0) * 0.22;
+  const zm = (z0 + z1) / 2;
+  const tl: Vec = [x + 0.6, -half, z1];
+  const tr: Vec = [x + 0.6, half, z1];
+  const ml: Vec = [x + belly, -half * 0.95, zm];
+  const mr: Vec = [x + belly, half * 0.95, zm];
+  const bl: Vec = [x + 0.8, -half * 0.9, z0];
+  const br: Vec = [x + 0.8, half * 0.9, z0];
+  // (a tear in the lower corner: a pirate's sail)
+  const cut: Vec = [x + 0.8, half * 0.45, z0 + 1.6];
+  b.tri(tl, tr, mr, color, true);
+  b.tri(tl, mr, ml, color, true);
+  b.tri(ml, mr, cut, color, true);
+  b.tri(ml, cut, bl, color, true);
+  b.tri(mr, br, cut, PIR_SAIL_DARK, true);
+  b.prism(
+    [x + 0.6, -half - 1.5, z1],
+    [x + 0.6, half + 1.5, z1],
+    0.4,
+    0.4,
+    4,
+    PIR_MAST
+  );
+}
+
+/** The black flag at the main mast's top, its skull and crossbones (both sides) */
+function pirateFlag(b: LowPolyBuilder, x: number, z: number) {
+  const len = 11;
+  const high = 7;
+  const wave = (u: number): number => Math.sin(u * 0.5) * 0.8;
+  const cols = 3;
+  for (let k = 0; k < cols; k++) {
+    const u0 = (k / cols) * len;
+    const u1 = ((k + 1) / cols) * len;
+    quad(
+      b,
+      [x - u0, wave(u0), z],
+      [x - u1, wave(u1), z],
+      [x - u1, wave(u1), z + high],
+      [x - u0, wave(u0), z + high],
+      PIR_FLAG,
+      false,
+      true
+    );
+  }
+  // (the skull and its crossbones, white, on each face)
+  const cx = x - len / 2;
+  const cz = z + high / 2 + 0.6;
+  for (const side of [-1, 1]) {
+    const y = wave(len / 2) + side * 0.12;
+    const ring: Vec[] = Array.from({ length: 6 }, (_, i) => {
+      const a = (i / 6) * Math.PI * 2;
+      return [cx + Math.cos(a) * 1.5, y, cz + 0.4 + Math.sin(a) * 1.4];
+    });
+    for (let i = 1; i + 1 < 6; i++) {
+      b.tri(ring[0], ring[i], ring[i + 1], PIR_BONE, true);
+    }
+    quad(
+      b,
+      [cx - 0.8, y, cz - 1.6],
+      [cx + 0.8, y, cz - 1.6],
+      [cx + 0.8, y, cz - 0.6],
+      [cx - 0.8, y, cz - 0.6],
+      PIR_BONE,
+      false,
+      true
+    );
+    for (const [ex, ez] of [
+      [-0.55, 0.5],
+      [0.55, 0.5],
+    ]) {
+      const ey = y + side * 0.05;
+      b.tri(
+        [cx + ex - 0.4, ey, cz + ez - 0.3],
+        [cx + ex + 0.4, ey, cz + ez - 0.3],
+        [cx + ex, ey, cz + ez + 0.4],
+        PIR_FLAG,
+        true
+      );
+    }
+    for (const dir of [-1, 1]) {
+      quad(
+        b,
+        [cx - 2.6, y, cz - 2.6 * dir - 0.3],
+        [cx + 2.6, y, cz + 2.6 * dir - 0.3],
+        [cx + 2.6, y, cz + 2.6 * dir + 0.3],
+        [cx - 2.6, y, cz - 2.6 * dir + 0.3],
+        PIR_BONE,
+        false,
+        true
+      );
+    }
+  }
+}
+
+/** A mast (x, from the deck to `top`), its tapering column */
+function pirateMast(b: LowPolyBuilder, x: number, deck: number, top: number) {
+  b.prism([x, 0, deck - 1], [x, 0, top], 1.2, 0.7, 6, PIR_MAST);
+}
+
+/**
+ * The pirates' ship moored in their canal (`pirateship`, model units, a map px each
+ * 1.5 at scale 100, along x, its bow +x, the waterline z 0): its dark hull and red
+ * band, ten gun ports and cannons, its castles, two masts with dark torn sails, its
+ * crow's nest, the black flag (skull and crossbones) on the main mast, a bowsprit and
+ * its jib, rigging, two stern lanterns and its stern windows lit at night. Solid
+ * (island.ts SOLID_PROPS), all of it on the water (check_island.py SHIPS)
+ */
+function pirateShip(b: LowPolyBuilder) {
+  pirateHull(b, true);
+  const main = -6;
+  const fore = 24;
+  pirateMast(b, main, 8, 76);
+  pirateMast(b, fore, 8, 62);
+  pirateMast(b, -40, 15, 46);
+  pirateSail(b, main, 22, 42, 17, PIR_SAIL);
+  pirateSail(b, main, 45, 62, 13, PIR_SAIL);
+  pirateSail(b, fore, 20, 36, 14, PIR_SAIL);
+  pirateSail(b, fore, 39, 52, 10, PIR_SAIL);
+  pirateSail(b, -40, 24, 40, 9, PIR_SAIL_DARK);
+  // (the crow's nest)
+  drum(b, main, 0, 64, 66.5, 3, 3.4, 6, PIR_HULL_DARK);
+  pirateFlag(b, main, 77);
+  // (the bowsprit and its jib to the fore mast)
+  b.prism([50, 0, 12], [72, 0, 20], 0.8, 0.4, 5, PIR_MAST);
+  b.tri([70, 0, 19.4], [fore + 1, 0, 56], [fore + 2, 0, 16], PIR_SAIL, true);
+  // (the rigging: from the mast tops down to the gunwales)
+  for (const [x, top] of [
+    [main, 70],
+    [fore, 56],
+  ]) {
+    for (const side of [-1, 1]) {
+      b.prism(
+        [x, 0, top],
+        [x - 10, side * 14.6, 10],
+        0.18,
+        0.18,
+        3,
+        PIR_HULL_DARK
+      );
+    }
+  }
+  b.prism([main, 0, 74], [fore, 0, 60], 0.18, 0.18, 3, PIR_HULL_DARK);
+  // (the stern lanterns, lit)
+  for (const y of [-9, 9]) {
+    b.box([-51.5, y, 17], 1, 1, 2.6, 0, PIR_IRON);
+    b.blob([-51.5, y, 21], 1.1, 1.4, PIR_LAMP, 0.05, true);
+  }
+}
+
+/** The ship seen afar (FAR_MODELS): its hull, its masts and sails, its flag */
+function farPirateShip(b: LowPolyBuilder) {
+  pirateHull(b, false);
+  pirateMast(b, -6, 8, 76);
+  pirateMast(b, 24, 8, 62);
+  for (const [x, z0, z1, half] of [
+    [-6, 22, 42, 17],
+    [-6, 45, 62, 13],
+    [24, 20, 36, 14],
+    [24, 39, 52, 10],
+  ]) {
+    quad(
+      b,
+      [x + 1, -half, z0],
+      [x + 1, half, z0],
+      [x + 1, half, z1],
+      [x + 1, -half, z1],
+      PIR_SAIL,
+      false,
+      true
+    );
+  }
+  quad(
+    b,
+    [-6, 0, 77],
+    [-17, 0, 77],
+    [-17, 0, 84],
+    [-6, 0, 84],
+    PIR_FLAG,
+    false,
+    true
+  );
+}
+
+/** A small pseudo-random offset from integers (the rock's jitter, the same each build) */
+function pirateJitter(i: number, j: number): number {
+  const s = Math.sin(i * 12.9898 + j * 78.233) * 43_758.5453;
+  return s - Math.floor(s) - 0.5;
+}
+
+/**
+ * The cave's wall on one side (x = side * wall), rough between its ends (y ±half,
+ * where it meets the next piece's: no jitter there), from the floor to the roof's edge
+ */
+function pirateCaveWall(
+  b: LowPolyBuilder,
+  side: number,
+  half: number,
+  wall: number,
+  roof: number
+) {
+  const ys = [-half, -half / 2, 0, half / 2, half];
+  const zs = [0, roof * 0.45, roof * 0.85];
+  const at = (iy: number, iz: number): Vec => {
+    const inner = iy > 0 && iy < ys.length - 1;
+    const bulge = iz === 1 ? -1.5 : 0;
+    const j = inner ? pirateJitter(iy + side * 7, iz) * 4 : 0;
+    return [side * (wall + bulge + j), ys[iy], zs[iz]];
+  };
+  for (let iy = 0; iy + 1 < ys.length; iy++) {
+    for (let iz = 0; iz + 1 < zs.length; iz++) {
+      const color = [PIR_ROCK_DARK, PIR_ROCK, PIR_ROCK_LIGHT][(iy + iz) % 3];
+      quad(
+        b,
+        at(iy, iz),
+        at(iy + 1, iz),
+        at(iy + 1, iz + 1),
+        at(iy, iz + 1),
+        color
+      );
+    }
+    // (up to the roof's edge, leaning in)
+    const top = (k: number): Vec => [side * (wall - 6), ys[k], roof];
+    quad(b, at(iy, 2), at(iy + 1, 2), top(iy + 1), top(iy), PIR_ROCK_DARK);
+  }
+}
+
+/** A lantern hung on a bracket out of a wall (x, y, z: its flame), glowing */
+function pirateLantern(b: LowPolyBuilder, x: number, y: number, z: number) {
+  const out = Math.sign(x);
+  b.box([x + out * 1.6, y, z + 2.2], 3.4, 0.5, 0.5, 0, PIR_IRON);
+  b.box([x, y, z - 0.9], 1.6, 1.6, 0.4, 0, PIR_IRON);
+  flame(b, x, y, z - 0.5, 0.6, 1.8, PIR_LAMP);
+  b.pyramid([x, y, z + 1.4], 2, 1, 0, PIR_IRON);
+}
+
+/** The cave's floor between y0 and y1 (its walls' width), dark sand */
+function pirateCaveFloor(b: LowPolyBuilder, y0: number, y1: number) {
+  const w = PIRATE_PROP.wall + 2;
+  quad(
+    b,
+    [-w, y0, 0.05],
+    [w, y0, 0.05],
+    [w, y1, 0.05],
+    [-w, y1, 0.05],
+    PIR_FLOOR
+  );
+}
+
+/**
+ * The cave's mouth (its face on y 0, the cave behind -y): a rough rock face round an
+ * arched opening as wide as the cave, its lid back over the strip of the island left
+ * out (pirate_cove.py STRIP), its apron of gravel in front, a skull carved over the
+ * arch, two lanterns hung either side (glowing)
+ */
+function pirateMouth(b: LowPolyBuilder) {
+  const { wall, roof } = PIRATE_PROP;
+  const { side, top, lid } = PIRATE_PROP.face;
+  const opening: [number, number][] = [
+    [-wall, 0],
+    [-wall, roof * 0.6],
+    [-wall * 0.7, roof * 0.92],
+    [0, roof + 2],
+    [wall * 0.7, roof * 0.92],
+    [wall, roof * 0.6],
+    [wall, 0],
+  ];
+  const outline: [number, number][] = [
+    [-side, 0],
+    [-side - 2, top * 0.55],
+    [-side * 0.62, top * 0.95],
+    [0, top + 2],
+    [side * 0.6, top * 0.92],
+    [side + 2, top * 0.5],
+    [side, 0],
+  ];
+  for (let k = 0; k + 1 < opening.length; k++) {
+    const o0 = opening[k];
+    const o1 = opening[k + 1];
+    const p0 = outline[k];
+    const p1 = outline[k + 1];
+    const color = k % 2 ? PIR_ROCK : PIR_ROCK_LIGHT;
+    // (its front, a little out at the outline: rough)
+    quad(
+      b,
+      [o0[0], 0.4, o0[1]],
+      [p0[0], 2.5 + pirateJitter(k, 1) * 2, p0[1]],
+      [p1[0], 2.5 + pirateJitter(k + 1, 1) * 2, p1[1]],
+      [o1[0], 0.4, o1[1]],
+      color
+    );
+    // (the opening's reveal, back to the first segment)
+    quad(
+      b,
+      [o0[0], 0.4, o0[1]],
+      [o1[0], 0.4, o1[1]],
+      [o1[0], -6, o1[1]],
+      [o0[0], -6, o0[1]],
+      PIR_ROCK_DARK
+    );
+  }
+  // (the lid over the strip, back into the cliff)
+  b.box([0, -lid / 2, top - 6], side * 2 + 4, lid, 7, 0, PIR_ROCK_DARK);
+  // (rocks heaped round its feet and its brow)
+  for (const [x, y, z, r] of [
+    [-side + 2, 3, 2, 6],
+    [side - 2, 3, 2, 7],
+    [-side * 0.5, 2, top * 0.9, 7],
+    [side * 0.45, 2, top * 0.86, 6],
+  ]) {
+    b.blob([x, y, z], r, r * 0.8, PIR_ROCK, 0.25);
+  }
+  // (the apron of gravel in front, over the strip's front)
+  b.box([0, 6, -0.8], side * 2, 14, 1, 0, PIR_FLOOR);
+  pirateCaveFloor(b, -6, 0.4);
+  // (a skull carved over the arch)
+  b.blob([0, 2.8, roof + 8], 3, 3.2, PIR_BONE, 0.08);
+  for (const x of [-1.2, 1.2]) {
+    b.box([x, 5.6, roof + 8], 1.2, 0.6, 1.2, 0, PIR_FLAG);
+  }
+  for (const x of [-wall - 3, wall + 3]) {
+    pirateLantern(b, x, 3, roof * 0.7);
+  }
+}
+
+/** A segment of the cave (y ±seg): its floor, rough walls, low roof, stalactites, a lantern on its right wall */
+function pirateSegment(b: LowPolyBuilder) {
+  const { wall, roof, seg } = PIRATE_PROP;
+  pirateCaveFloor(b, -seg, seg);
+  pirateCaveWall(b, -1, seg, wall, roof);
+  pirateCaveWall(b, 1, seg, wall, roof);
+  // (the roof, its ridge a little higher)
+  const r = wall - 6;
+  for (const [y0, y1] of [
+    [-seg, 0],
+    [0, seg],
+  ]) {
+    quad(
+      b,
+      [-r, y0, roof],
+      [0, y0, roof + 3],
+      [0, y1, roof + 3],
+      [-r, y1, roof],
+      PIR_ROCK_DARK
+    );
+    quad(
+      b,
+      [0, y0, roof + 3],
+      [r, y0, roof],
+      [r, y1, roof],
+      [0, y1, roof + 3],
+      PIR_ROCK_DARK
+    );
+  }
+  for (const [x, y, len] of [
+    [-8, -9, 6],
+    [6, 5, 8],
+    [12, -14, 5],
+  ]) {
+    b.prism([x, y, roof + 1], [x, y, roof + 1 - len], 1.4, 0.1, 4, PIR_ROCK);
+  }
+  pirateLantern(b, wall - 2.5, 0, roof * 0.6);
+  // (stones at its walls' feet, off the lane)
+  b.blob([-wall + 2, 8, 1], 2.4, 1.6, PIR_ROCK_DARK, 0.3);
+  b.blob([wall - 2, -12, 1], 2, 1.4, PIR_ROCK_DARK, 0.3);
+}
+
+/** The cave's end: its back wall (y 0) and the rubble at its feet */
+function pirateEnd(b: LowPolyBuilder) {
+  const { wall, roof } = PIRATE_PROP;
+  const xs = [-wall - 2, -wall / 2, 0, wall / 2, wall + 2];
+  const zs = [0, roof * 0.5, roof + 3];
+  const at = (ix: number, iz: number): Vec => [
+    xs[ix],
+    pirateJitter(ix, iz + 3) * 3,
+    zs[iz],
+  ];
+  for (let ix = 0; ix + 1 < xs.length; ix++) {
+    for (let iz = 0; iz + 1 < zs.length; iz++) {
+      quad(
+        b,
+        at(ix, iz),
+        at(ix + 1, iz),
+        at(ix + 1, iz + 1),
+        at(ix, iz + 1),
+        (ix + iz) % 2 ? PIR_ROCK_DARK : PIR_ROCK
+      );
+    }
+  }
+  b.blob([-wall + 4, 3, 1], 4, 2.6, PIR_ROCK, 0.3);
+  b.blob([wall - 5, 3, 1], 3.4, 2.2, PIR_ROCK_DARK, 0.3);
+}
+
+/**
+ * The treasure chest, open (its front +y): its wooden box banded in gold, its lid
+ * thrown back, its heap of gold coins and gems glowing, coins spilled round it
+ */
+function pirateChest(b: LowPolyBuilder) {
+  b.box([0, 0, 0], 8, 5, 4.2, 0, PIR_WOOD);
+  for (const x of [-3, 3]) {
+    b.box([x, 0, -0.05], 0.8, 5.3, 4.4, 0, PIR_GOLD);
+  }
+  // (the lid thrown back)
+  const c = Math.cos(1.9);
+  const s = Math.sin(1.9);
+  const lid = (x: number, y: number, z: number): Vec => [
+    x,
+    -2.5 + y * c - z * s,
+    4.2 + y * s + z * c,
+  ];
+  quad(
+    b,
+    lid(-4, 0, 0),
+    lid(4, 0, 0),
+    lid(4, 5, 0),
+    lid(-4, 5, 0),
+    PIR_WOOD,
+    false,
+    true
+  );
+  quad(
+    b,
+    lid(-4, 0, 1.4),
+    lid(4, 0, 1.4),
+    lid(4, 5, 1.4),
+    lid(-4, 5, 1.4),
+    PIR_WOOD,
+    false,
+    true
+  );
+  // (the gold heaped in it, its gems: glowing)
+  b.blob([0, 0, 4.2], 3.6, 1.6, PIR_GOLD, 0.15, true);
+  b.blob([-1.6, 0.6, 5.4], 0.6, 0.6, "#ff4a5a", 0.05, true);
+  b.blob([1.4, -0.4, 5.3], 0.6, 0.6, "#4affa8", 0.05, true);
+  for (const [x, y] of [
+    [5.6, 2],
+    [-5.2, 3.4],
+    [2.4, 4.6],
+    [-1.4, 5.2],
+  ]) {
+    drum(b, x, y, 0, 0.3, 0.8, 0.8, 6, PIR_GOLD, PIR_GOLD, true);
+  }
+}
+
+/** The ropes on the landing: two coils, a cargo net heaped, an anchor leaning */
+function pirateRopes(b: LowPolyBuilder) {
+  for (const [x, y] of [
+    [-3, 0],
+    [2.6, 2.4],
+  ]) {
+    drum(b, x, y, 0, 0.9, 2.4, 2.2, 8, PIR_ROPE);
+    drum(b, x, y, 0.9, 1.6, 2, 1.6, 8, PIR_ROPE, PIR_HULL_DARK);
+  }
+  b.blob([3, -3.4, 0.6], 3.4, 1.4, "#4f5a3c", 0.25);
+  // (the anchor, leaning on a crate's height)
+  b.prism([-6, -3, 0.4], [-6, -3, 9], 0.5, 0.5, 4, PIR_IRON);
+  b.prism([-8.6, -3, 1.6], [-3.4, -3, 1.6], 0.45, 0.45, 4, PIR_IRON);
+  b.box([-6, -3, 8.4], 3, 0.6, 0.6, 0, PIR_IRON);
+}
+
+/**
+ * The pirates' hideout (tools/hub/pirate_cove.py), one piece per variant (the prop's
+ * 6th number, a bit each, PIRATE_PROP.bits): the cave's mouth (1), a segment of the
+ * cave (2), its end (4), the treasure chest (8), the ropes and anchor on the landing
+ * (16). None solid: the cave's walls are its lane's edges (hub-tunnels.ts)
+ */
+function piratePropParts(b: LowPolyBuilder, part: PropPart) {
+  const bits = PIRATE_PROP.bits;
+  part(bits.mouth, 1, 0, () => pirateMouth(b));
+  part(bits.seg, 1, 0, () => pirateSegment(b));
+  part(bits.end, 1, 0, () => pirateEnd(b));
+  part(bits.chest, 1, 0, () => pirateChest(b));
+  part(bits.ropes, 1, 0, () => pirateRopes(b));
 }

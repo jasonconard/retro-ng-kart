@@ -814,6 +814,9 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   lighthouse: 9.5,
   fishhut: [10, 9],
   wreck: [22, 7],
+  // (the pirates' ship moored in their canal, tools/hub/pirate_cove.py: its hull
+  // along x, hub-props.ts pirateShip)
+  pirateship: [54, 14.5],
   // (the alien ship in its crater, its debris)
   alienship: ALIEN_SHIP_HULL,
   aliendebris: 3.5,

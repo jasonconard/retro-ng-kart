@@ -2304,6 +2304,44 @@ desert 23 (6). Their models: 111
 triangles for the three pigeons, 74 the salamander, 94 the snail (the wildlife's 29:
 4 151, < 4 200 in hub-props.spec.ts, raised from 4 000 for them).
 
+### The pirates' hideout (`pirate_cove.py`)
+
+« Repaire des Forbans » on the north-east coast, in the north massif's seaward flank
+east of the Mine du Filon gris (a player's idea: a cave in the mountain, a pirate ship
+hidden in a canal joining the sea to the north). Laid by the export right after the
+open lands' places (`lay`, SEED + 7000; nothing else moves, the props in the carved
+ground removed):
+
+- the canal (`CANAL`): cut south from the sea (y ~1 600) to a round basin (y ~2 310),
+  140 to 190 px wide, its water the sea's (level 0, the sea's biome and flags: joined
+  to the open sea), its banks rock walls rising `RISE` (1.6) px per px from a 3 px lip
+  up to the slope: a gorge 100-170 px deep, the ship's masts under its rims;
+- the landing (`LANDING`): a flat shelf of rock at `FLOOR` (10 px) between the basin
+  and the cliff, its walls rising the same; the cliff behind the face line rising
+  `CLIFF` (3.6) px per px (no step with the side walls at the face line);
+- the cave: one `open` tunnel under a `roof` (40 px), as Gorge rouage's mine's
+  galleries, from the mouth (22 184, 2 440) 174 px south into the rock, shut at its
+  end; the mouth's strip of facets left out (A_PORTAL), its band A_TUNNEL (the rock
+  72 px over the floor at least);
+- the way down: a ramp cut into the gorge's east wall (22 250 -> 22 500, y 2 380, up
+  to the ground there, ~0.29), then a path (`alpine_north._path`) to the nearest
+  path: the mine's (885 px);
+- the pieces: `pirateship` (along x, its bow to the sea; 658 triangles, 182 afar in
+  FAR_MODELS; solid; check_island.py SHIPS: all of it on the water) and `pirateprop`
+  (one mesh per variant: the mouth 222, a cave segment 156 (three), its end 56, the
+  treasure chest 158 (glowing gold), the ropes and anchor 138; in hub-tunnels.ts
+  TUNNEL_PROPS: the cave's pieces on its floor; none solid); the island's `pier`,
+  `barrel`, `crate`, `alpinesite` 1024 (lantern posts) round them;
+- its light: the landing's lanterns and the mouth's on the glow map (a box of its own:
+  GLOW_LIGHTS 28);
+- its site (`pirate-repaire`, after the open lands': `unsigned`, `quiet`), the
+  notebook's place `repaire-forbans` (Le littoral).
+
+check_island.py calls `check`: its site, its canal's head joined to the open sea, one
+ship, its cave among the tunnels, its chest, its landing at its floor (and the north
+massif's check: reached driving from a road, 0.74 at most). gorge_mine.py's check
+keeps to the roofed tunnels round its own mouth.
+
 ### The mushroom forest's treants (`treant.py`)
 
 A walking tree, « Tréant » in the notebook (group bois, « La forêt de champignons »):

@@ -47,6 +47,7 @@ from highlands_west import check as check_highlands_west
 from open_lands import check as check_open_lands
 from biome_fauna import check as check_biome_fauna
 from treant import check as check_treants
+from pirate_cove import check as check_pirate_cove
 from mars_relief import check as check_mars_relief
 from gorge_sky import check as check_gorge_sky
 from gorge_back import check as check_gorge_back
@@ -175,7 +176,7 @@ ON_ROAD_OK = {"lamppost", "ruinlintel", "rockarch", "fence", "torch", "grass", "
 #: on the forest's lake, viking_village.py: its hull checked there, all on the water)
 WET_OK = {"waterfall", "plungefall", "foam", "pier", "wreck", "birds", "fish", "lilypads", "wisps",
           "minecart", "ninjaprop", "mist", "portcrane", "portprop", "culvert", "forge",
-          "breakwater", "harbourship", "vikingvillage",
+          "breakwater", "harbourship", "vikingvillage", "pirateship",
           # (Valhalla's crater's mist, over its lake too: valhalla_decor.py)
           "helmist",
           # (the animals of the water and the ice: wildlife.py)
@@ -184,7 +185,9 @@ WET_OK = {"waterfall", "plungefall", "foam", "pier", "wreck", "birds", "fish", "
 #: model 3 times its size): type -> their footprint along their model's x (stern, bow)
 #: and either side (over the bridge's wings), model units at 100 %. All of it on the
 #: water (not the land, a road, a bridge), no other prop under it (`ship_aground`)
-SHIPS = {"harbourship": ((-260 * 3, 262 * 3), 144)}
+SHIPS = {"harbourship": ((-260 * 3, 262 * 3), 144),
+         # (the pirates' ship in their canal, pirate_cove.py SHIP_FOOT)
+         "pirateship": ((-52, 56), 15)}
 #: Variants (the props' 6th number, a bit each) that may stand on a road, their type
 #: kept off the roads otherwise.
 #: Toit Néon's ramp's walls (`roofshell` 16) stand on its edge, their origin on the
@@ -225,9 +228,9 @@ VALLEY_RADII = {"forge": 22, "crucible": 10, "lamppost": 4, "minecart": 5, "rock
 #: Neon Harbour, Circuit Tina, Toit
 #: Néon's block's tower, its arena's deck and its immense tower's foot, Valhalla,
 #: Visite Urbaine, the gala's garden, Skjaldvik's campfire and braziers, the Mars
-#: base's, the north mountain's, the open lands' three (open_lands.py)...); its
-#: index's slots: a texel's 2 bytes (hub-light.ts)
-GLOW_LIGHTS = 27
+#: base's, the north mountain's, the open lands' three (open_lands.py), the pirates'
+#: hideout's (pirate_cove.py)...); its index's slots: a texel's 2 bytes (hub-light.ts)
+GLOW_LIGHTS = 28
 GLOW_SLOTS = 256
 #: A point's biome byte: no biome (format 2)
 NO_BIOME = 255
@@ -885,9 +888,11 @@ def main():
                 problems.append("the tunnel's mouth at (%d, %d): its approach %.1f px off "
                                 "its floor (%.0f px)" % (px, py, off, pz))
         # (a portal at each open end: a mine's mouth is its own piece, gorge_mine.py)
-        portal = "gorgemine" if tunnel.get("roof") is not None else "tunnel"
+        # (the pirates' cave's mouth too, pirate_cove.py)
+        portal = ("gorgemine", "pirateprop") if tunnel.get("roof") is not None else \
+            ("tunnel",)
         ends = [e for e, closed in zip(((ax, ay), (bx, by)), shut) if not closed]
-        if sum(1 for p in props if 0 <= p[0] < len(types) and types[p[0]] == portal and
+        if sum(1 for p in props if 0 <= p[0] < len(types) and types[p[0]] in portal and
                min((np.hypot(p[1] - x, p[2] - y) for x, y in ends), default=9) < 2) != \
                 len(ends):
             problems.append("the tunnel (%d, %d)-(%d, %d) without its portals" % (
@@ -1110,6 +1115,11 @@ def main():
     # forest, off the roads, the water and the lava
     more, treant_report = check_treants(info, h, a, biomes, props)
     report["treants"] = treant_report.get("treants", "")
+    problems += more
+    # The pirates' hideout (pirate_cove.py): its site, its canal joined to the open
+    # sea, its ship, its cave among the tunnels, its chest, its landing at its floor
+    more, pirate_report = check_pirate_cove(info, h, a, props)
+    report.update(pirate_report)
     problems += more
     # Tharsis' relief (mars_relief.py): 4 to 8 dust devils, each loop whole on the red
     # ground, off the roads and the water

@@ -69,6 +69,8 @@ Combats de boss : l'arène d'un boss apparaît sur l'île quand sa zone du carne
 
 Montagnes du nord : leur relief est adouci à la génération (`tools/hub/north_relief.py` : les plis anguleux du bruit lissés, le style low poly gardé) ; un saut (petit bond) ne fait plus grimper les pentes : la pente freine et fait glisser le kart pendant le bond comme au sol (`racer.service.ts`), donc sauter sur une pente ne fait pas monter plus haut que rouler, et les murs à plus de 70° restent infranchissables. Chaque lieu de la montagne reste atteignable en roulant depuis une route (sentiers en pente d'au plus 0,62, vérifié par `check_island.py`).
 
+Repaire des Forbans (côte nord-est, vers x 22 184, y 2 370 px) : un canal taillé dans le flanc de la montagne relie la mer à une petite crique de roche ; un navire pirate (coque sombre, deux mâts, voiles noires déchirées, pavillon à tête de mort, sabords et canons) y est amarré le long d'un ponton, caché entre les falaises. Au fond, une vraie grotte s'ouvre dans la falaise : on y entre en kart sur 180 px (lanternes allumées, stalactites, un coffre au trésor qui brille au bout). Une rampe et un sentier y descendent depuis le chemin de la Mine du Filon gris. Lieu du carnet (Le littoral). Génération : `tools/hub/pirate_cove.py`.
+
 L'île est générée hors ligne par les outils Python de `tools/hub/` (`python3 tools/hub/island1_map.py --export`) ; leur mode d'emploi est dans [tools/hub/README.md](tools/hub/README.md).
 
 ## Publier une version
