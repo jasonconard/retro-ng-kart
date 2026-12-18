@@ -1055,9 +1055,12 @@ export class HubService implements HubDebugHost {
       this.oldDome?.shift(waited);
       this.pausedAt = -1;
     }
+    const wasPaused = this.paused;
     this.paused = paused;
-    if (this.race && !this.online) {
-      // (the race's music waits where it was, as the races' own pause)
+    if (this.race && paused !== wasPaused) {
+      // (the race's music waits where it was, as the races' own pause; online too:
+      // the race goes on for the others, but its music is hushed under the pause
+      // menu's own, not played over it)
       if (paused) {
         this.audio.pauseSound(SoundKey.stageMusic);
       } else {
