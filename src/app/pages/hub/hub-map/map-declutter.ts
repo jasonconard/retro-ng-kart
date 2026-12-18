@@ -86,7 +86,7 @@ export type FanSide = "left" | "right" | "top";
  * its outer side (above for the middle one)
  */
 export function fanOut(
-  count: number,
+  count: number
 ): { dx: number; dy: number; side: FanSide }[] {
   const radius0 = Math.hypot(FAN_DX, FAN_DY);
   const step0 = 2 * Math.asin(FAN_DX / radius0);
@@ -96,11 +96,13 @@ export function fanOut(
     const angle = (i - (count - 1) / 2) * step;
     const dx = Math.sin(angle) * radius;
     const dy = -Math.cos(angle) * radius;
-    return {
-      dx,
-      dy,
-      side: dx < -1 ? "left" : dx > 1 ? "right" : "top",
-    };
+    let side: FanSide = "top";
+    if (dx < -1) {
+      side = "left";
+    } else if (dx > 1) {
+      side = "right";
+    }
+    return { dx, dy, side };
   });
 }
 
@@ -124,7 +126,7 @@ export function declutter(
   width: number,
   height: number,
   forced: ReadonlySet<string> = new Set(),
-  fan = false,
+  fan = false
 ): ShownPoi[] {
   const candidates: (ShownPoi & { order: number })[] = [];
   for (const [index, poi] of pois.entries()) {
@@ -238,7 +240,7 @@ export function declutter(
  */
 function gather(
   candidates: readonly ShownPoi[],
-  apart: ReadonlySet<string>,
+  apart: ReadonlySet<string>
 ): Map<MapPoi, { sx: number; sy: number; members: MapPoi[] } | null> {
   const groups = candidates
     .filter(({ poi }) => !poi.area && !apart.has(poi.id))
@@ -250,7 +252,7 @@ function gather(
       for (let j = i + 1; j < groups.length; j++) {
         const d = Math.hypot(
           groups[i].sx - groups[j].sx,
-          groups[i].sy - groups[j].sy,
+          groups[i].sy - groups[j].sy
         );
         if (d < nearest) {
           nearest = d;

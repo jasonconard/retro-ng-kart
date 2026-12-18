@@ -6,7 +6,7 @@ const poi = (
   rank: MapPoi["rank"],
   x: number,
   y: number,
-  extra: Partial<MapPoi> = {},
+  extra: Partial<MapPoi> = {}
 ): MapPoi => ({ id, kind: "place", name: id, x, y, rank, ...extra });
 
 /** 1 map px = 1 CSS px at zoom 1, the zoom scaling about (0, 0) */
@@ -104,10 +104,10 @@ describe("map-declutter: what the map shows at a zoom", () => {
       poi("challenge", 1, 100, 120, { kind: "todo" }),
     ];
     expect(
-      declutter(pair, 3.5, at(1), 500, 500).find((s) => s.group)?.group?.length,
+      declutter(pair, 3.5, at(1), 500, 500).find((s) => s.group)?.group?.length
     ).toBe(2);
     expect(declutter(pair, 3.5, at(1.25), 500, 500).some((s) => s.group)).toBe(
-      false,
+      false
     );
   });
 
@@ -140,7 +140,7 @@ describe("map-declutter: what the map shows at a zoom", () => {
       500,
       500,
       new Set(["course"]),
-      true,
+      true
     );
     expect(aimed.every((s) => s.anchor)).toBe(true);
   });
@@ -152,7 +152,7 @@ describe("map-declutter: what the map shows at a zoom", () => {
       for (let i = 1; i < count; i++) {
         const gap = Math.hypot(
           spots[i].dx - spots[i - 1].dx,
-          spots[i].dy - spots[i - 1].dy,
+          spots[i].dy - spots[i - 1].dy
         );
         expect(gap).toBeCloseTo(52, 0);
         expect(spots[i].dx).toBeGreaterThan(spots[i - 1].dx);

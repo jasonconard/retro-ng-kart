@@ -135,7 +135,7 @@ const MEDAL_LABELS = ["Bronze", "Argent", "Or"] as const;
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: "app-hub-map",
   templateUrl: "./hub-map.component.html",
-  styleUrl: "./hub-map.component.scss",
+  styleUrls: ["./hub-map.component.scss", "./map-cluster.scss"],
   imports: [PadButtonComponent],
   host: {
     "aria-label": "Carte de l'île",
@@ -248,7 +248,7 @@ export class HubMapComponent {
         : "",
       left: Math.max(
         12,
-        sx + 30 + width <= view.width - 76 ? sx + 30 : sx - 30 - width,
+        sx + 30 + width <= view.width - 76 ? sx + 30 : sx - 30 - width
       ),
       top: Math.min(Math.max(12, sy - 30), view.height - 150 - 12),
     };
@@ -291,7 +291,7 @@ export class HubMapComponent {
   /** The aimed challenge followed (its bubble, the HUD), or no longer */
   toggleTrack(challenge: Challenge) {
     this.challenges.track(
-      this.challenges.tracked()?.id === challenge.id ? null : challenge,
+      this.challenges.tracked()?.id === challenge.id ? null : challenge
     );
   }
 
@@ -355,7 +355,7 @@ export class HubMapComponent {
     (this.hidden().has("friend") ? [] : this.players()).map((spot) => {
       const [sx, sy] = this.at(spot.x, spot.y);
       return { spot, sx, sy };
-    }),
+    })
   );
   private playersAt = -Infinity;
 
@@ -397,7 +397,7 @@ export class HubMapComponent {
       // (the aimed point, the challenge followed: always apart, named)
       new Set([aimed, this.trackedId()].filter((id): id is string => !!id)),
       // (zoomed in to the full: the points too close fanned out, not gathered)
-      view.zoom >= MAX_ZOOM * FAN_ZOOM,
+      view.zoom >= MAX_ZOOM * FAN_ZOOM
     );
   });
   /** The same, the point under the mouse named too */
@@ -480,7 +480,7 @@ export class HubMapComponent {
     if (typeof matchMedia === "function") {
       // (a phone: folded, a « Filtres » button)
       this.legendOpen.set(
-        !matchMedia("(max-height: 500px), (max-width: 760px)").matches,
+        !matchMedia("(max-height: 500px), (max-width: 760px)").matches
       );
     }
     // The map redrawn when its view or its image change
@@ -495,8 +495,8 @@ export class HubMapComponent {
       if (focus && untracked(() => this.sized)) {
         untracked(() =>
           this.view.update((v) =>
-            centreOn(v, this.size(), focus.x, focus.y, focus.zoom),
-          ),
+            centreOn(v, this.size(), focus.x, focus.y, focus.zoom)
+          )
         );
       }
     });
@@ -527,7 +527,7 @@ export class HubMapComponent {
     const size = this.size();
     if (this.sized) {
       this.view.update((v) =>
-        centreOn({ ...v, width: w, height: h }, size, v.cx, v.cy),
+        centreOn({ ...v, width: w, height: h }, size, v.cx, v.cy)
       );
     } else {
       this.sized = true;
@@ -540,7 +540,7 @@ export class HubMapComponent {
         height: h,
       };
       this.view.set(
-        focus ? centreOn(start, size, focus.x, focus.y, focus.zoom) : start,
+        focus ? centreOn(start, size, focus.x, focus.y, focus.zoom) : start
       );
     }
     const canvas = this.canvas().nativeElement;
@@ -567,7 +567,7 @@ export class HubMapComponent {
     const kart = this.hub.position(true);
     if (kart) {
       this.view.update((v) =>
-        centreOn(v, this.size(), kart.x, kart.y, Math.max(v.zoom, 3)),
+        centreOn(v, this.size(), kart.x, kart.y, Math.max(v.zoom, 3))
       );
     }
   }
@@ -605,7 +605,7 @@ export class HubMapComponent {
     const near = await this.hub.nearestLand(x, y);
     if (token === this.aimToken) {
       this.nearest.set(
-        near ? { x: Math.round(near.x), y: Math.round(near.y) } : null,
+        near ? { x: Math.round(near.x), y: Math.round(near.y) } : null
       );
     }
   }
@@ -756,7 +756,7 @@ export class HubMapComponent {
       this.cursor.set(
         HubMapComponent.onControl(event)
           ? null
-          : toMap(this.view(), this.size(), x, y),
+          : toMap(this.view(), this.size(), x, y)
       );
     }
     const previous = this.pointers.get(event.pointerId);
@@ -779,7 +779,7 @@ export class HubMapComponent {
     }
     // Two fingers: the pinch zooms about their middle, which pans as it moves
     const other = [...this.pointers.entries()].find(
-      ([id]) => id !== event.pointerId,
+      ([id]) => id !== event.pointerId
     )?.[1];
     this.pointers.set(event.pointerId, { x, y });
     if (!other) {
@@ -834,7 +834,7 @@ export class HubMapComponent {
   onKey(event: KeyboardEvent) {
     const key = event.key;
     const onButton = !!(event.target as Element | null)?.closest?.(
-      "button, input, label",
+      "button, input, label"
     );
     let handled = true;
     if (key === "Escape") {
@@ -974,7 +974,7 @@ export class HubMapComponent {
       x0 * ratio,
       y0 * ratio,
       image.naturalWidth * perPixel * scale,
-      image.naturalHeight * perPixel * scale,
+      image.naturalHeight * perPixel * scale
     );
   }
 }

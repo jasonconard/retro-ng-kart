@@ -109,7 +109,7 @@ export function placesOf(info: IslandInfo): readonly IslandPlace[] {
 /** The island's points of interest: its sites, then its named places */
 export function islandPois(
   info: IslandInfo,
-  places: readonly IslandPlace[] = placesOf(info),
+  places: readonly IslandPlace[] = placesOf(info)
 ): MapPoi[] {
   const pois: MapPoi[] = info.sites.map((site) => ({
     id: `site-${site.id}`,
@@ -143,7 +143,7 @@ export function loadHiddenKinds(): Set<PoiKind> {
     return new Set(
       Array.isArray(saved)
         ? saved.filter((k): k is PoiKind => kinds.has(k))
-        : [],
+        : []
     );
   } catch {
     return new Set();
