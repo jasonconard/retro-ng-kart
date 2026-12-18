@@ -15,6 +15,18 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.49",
+    date: "2026-12-18",
+    notes: [
+      "Sur iPhone, plus de bande en bas de l'écran après avoir tourné le téléphone.",
+      "Manette : l'objet se lance avec LB, pour viser plus facilement au stick droit.",
+      "Tactile : pendant un dérapage, freiner n'arrête plus d'accélérer.",
+      "Le missile explose autour de sa cible et touche tous les karts proches, même celui qui l'a lancé ; le premier en reçoit plus souvent.",
+      "Un petit klaxon quand un kart te percute, un bruit d'eau quand tu roules dans l'eau, et la musique du menu revient sous la pause.",
+      "L'île : moutons de la Bergerie des Estives à la bonne taille, plaques de vitesse plus petites et mieux visibles, Gorge rouage plus facile à négocier.",
+    ],
+  },
+  {
     version: "0.1.48",
     date: "2026-12-17",
     notes: [
