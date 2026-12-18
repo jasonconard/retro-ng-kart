@@ -38,6 +38,9 @@ export interface HubProfile {
   waveCell: number;
   /** Share of each weather particle pool drawn */
   particles: number;
+  /** The rain's impacts on the ground: their pool, drawn by default (the setting's « Profil ») */
+  rainImpacts: number;
+  rainImpactsOn: boolean;
   /** The resolution (pixel ratio, at most the screen's): where it starts, its bounds */
   pixelRatio: number;
   minPixelRatio: number;
@@ -107,6 +110,8 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     waveHalf: 1200,
     waveCell: 48,
     particles: 0.3,
+    rainImpacts: 64,
+    rainImpactsOn: false,
     pixelRatio: 1.25,
     minPixelRatio: 0.6,
     maxFps: 60,
@@ -136,6 +141,8 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     waveHalf: 1600,
     waveCell: 44,
     particles: 0.55,
+    rainImpacts: 128,
+    rainImpactsOn: true,
     pixelRatio: 1.5,
     minPixelRatio: 0.75,
     maxFps: 60,
@@ -165,6 +172,8 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     waveHalf: 2400,
     waveCell: 40,
     particles: 0.8,
+    rainImpacts: 192,
+    rainImpactsOn: true,
     pixelRatio: 1.5,
     minPixelRatio: 0.85,
     maxFps: 0,
@@ -194,6 +203,8 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     waveHalf: 3000,
     waveCell: 36,
     particles: 1,
+    rainImpacts: 256,
+    rainImpactsOn: true,
     pixelRatio: 2,
     minPixelRatio: 1,
     maxFps: 0,

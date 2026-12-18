@@ -80,6 +80,8 @@ export interface Settings {
   /** Speed lines on the screen's edges during a boost */
   speedLines: boolean;
   weather: WeatherLevel;
+  /** The rain's drops hitting the ground on the island (profile: its default) */
+  rainImpacts: "profile" | "on" | "off";
   /** The island's performance profile (auto: the device's) */
   hubProfile: HubProfileChoice;
   /** The island's view (V): chase, close, the pilot's, cinema */
@@ -117,6 +119,7 @@ export const DEFAULT_SETTINGS: Settings = {
   speedEffect: true,
   speedLines: true,
   weather: "normal",
+  rainImpacts: "profile",
   hubProfile: "auto",
   hubView: "chase",
   stickSide: "left",
@@ -286,6 +289,9 @@ export class SettingsService {
     result.renderer = rendererChoiceOf(result.renderer);
     if (!["normal", "light", "off"].includes(result.weather)) {
       result.weather = DEFAULT_SETTINGS.weather;
+    }
+    if (!["profile", "on", "off"].includes(result.rainImpacts)) {
+      result.rainImpacts = DEFAULT_SETTINGS.rainImpacts;
     }
     if (!["left", "right"].includes(result.stickSide)) {
       result.stickSide = DEFAULT_SETTINGS.stickSide;

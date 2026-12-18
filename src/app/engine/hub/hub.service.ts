@@ -137,6 +137,14 @@ import { playAntiGravitySound } from "../world/antigravity-sound";
 import { playHonkSound } from "../race/honk-sound";
 import { HubWindWisps, wispCount } from "./weather/hub-wind-wisps";
 import {
+  HubRainImpacts,
+  SPOT_GROUND,
+  SPOT_NONE,
+  SPOT_WATER,
+  rainImpactIntensity,
+  rainImpactsOn,
+} from "./weather/hub-rain-impacts";
+import {
   ItemBeeps,
   itemVolume,
   playItemBeep,
@@ -621,6 +629,8 @@ export class HubService implements HubDebugHost {
   private particles: HubParticles | null = null;
   /** The wind's white wisps in the sky (a windy weather) */
   private wisps: HubWindWisps | null = null;
+  /** The rain's drops hitting the ground around the kart */
+  private rainImpacts: HubRainImpacts | null = null;
   /** The fireflies' lights near the kart (their x, y in the scene), where and when
    * they were looked up (fireflyLights) */
   private lights: number[] = [];
@@ -1369,6 +1379,8 @@ export class HubService implements HubDebugHost {
     this.particles = null;
     this.wisps?.dispose();
     this.wisps = null;
+    this.rainImpacts?.dispose();
+    this.rainImpacts = null;
     this.wake?.dispose();
     this.wake = null;
     setHubHeadlights(0, 0, 0, 0, 0, 0, 0, 0, 0, false);
@@ -1613,6 +1625,13 @@ export class HubService implements HubDebugHost {
     scene.add(this.particles.group);
     this.wisps = new HubWindWisps(wispCount(particles));
     scene.add(this.wisps.group);
+    this.rainImpacts = new HubRainImpacts(
+      weatherLevel === "off" ? 0 : profile.rainImpacts,
+      (sx, sy, out) => this.impactSpot(sx, sy, out)
+    );
+    if (this.rainImpacts.mesh) {
+      scene.add(this.rainImpacts.mesh);
+    }
     this.wake = new WadeWake(scene, profile.particles, profile.wakePoints);
     this.lamps = new HubLamps(island, profile.localLights);
     this.mineBats = new MineBats(island);
@@ -3016,6 +3035,24 @@ export class HubService implements HubDebugHost {
     return this.lights;
   }
 
+  /**
+   * The ground under a rain drop at (sx, sy) (the scene's coordinates): none in a
+   * tunnel, under a roof or a rock (a prop's solid over the ground), on the water
+   */
+  private impactSpot(sx: number, sy: number, out: [number]): number {
+    const terrain = this.terrain;
+    if (!terrain) {
+      return SPOT_NONE;
+    }
+    const x = sx;
+    const y = -sy;
+    if (terrain.sheltered(x, y) || terrain.solidTop(x, y) > -Infinity) {
+      return SPOT_NONE;
+    }
+    out[0] = terrain.heightAt(x, y);
+    return terrain.isWater(x, y) ? SPOT_WATER : SPOT_GROUND;
+  }
+
   /** Where the camera looks, on the ground's plane (rad) */
   private viewAngle(camera: PerspectiveCamera): number {
     camera.getWorldDirection(this.viewDir);
@@ -3107,6 +3144,21 @@ export class HubService implements HubDebugHost {
         this.camera ? this.viewAngle(this.camera) : undefined
       );
       this.wisps.group.visible = this.particles.group.visible;
+    }
+    if (this.rainImpacts) {
+      const { rainImpacts, weather: level } = this.settings.value;
+      const on =
+        this.particles.group.visible &&
+        rainImpactsOn(rainImpacts, this.profile.rainImpactsOn, level);
+      // (the scene's y: the island's, the other way)
+      this.rainImpacts.update(
+        dt,
+        on ? rainImpactIntensity(local) : 0,
+        x,
+        -y,
+        camera.x,
+        camera.y
+      );
     }
     this.markers.update(dt, camera.x, camera.y, this.hole, sky.night);
     this.decks?.update(camera.x, camera.y, this.hole);

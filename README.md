@@ -46,6 +46,8 @@ Effets de vitesse au turbo (île et courses à part, rien de coûteux, pas de po
 
 Volutes de vent sur l'île : quand la météo est venteuse, de petites volutes blanches traversent le ciel de temps en temps devant la caméra, s'enroulent en boucle puis s'effacent (façon Wind Waker) ; quelques-unes à la fois selon le profil de performance, aucune quand la météo est coupée dans les réglages.
 
+Impacts de pluie sur l'île : sous la pluie (averse, orage, bruine, pluies acide et toxique…), de petits anneaux blanc bleuté, un peu inclinés vers la caméra, éclaboussent le sol devant et autour du kart, s'élargissent et s'effacent en 0,3 s ; sur l'eau, des anneaux plus larges ; aucun sous une voûte de tunnel, un toit ou une roche. Leur nombre suit la force de la pluie, dans une réserve fixe recyclée selon le profil (64 sur téléphone à 256 en Ultra). Réglage « Impacts de pluie » (Affichage) : Profil (coupés sur téléphone), Oui ou Non ; aucun quand la météo est coupée.
+
 Brume sur l'île : calculée dans les shaders de l'île (sol, eau, herbe, décors, animaux, île lointaine), sans modèle 3D. Des nappes de bruit qui dérivent avec le vent, plus légères près de la caméra et en hauteur, jamais opaques ; leur force suit la météo (brume, brouillard) avec une transition douce, leur couleur l'heure (pâle le jour, bleu sombre la nuit). La brume du matin de la Gorge rouage reste au fond du canyon. Le brouillard de distance de la scène ne garde que le voile lointain. Profil bas : une seule couche de bruit ; rien n'est calculé sans brume.
 
 Pour déboguer l'île :

@@ -267,6 +267,18 @@ export const ROWS: Record<SectionId, SettingRow[]> = {
         { value: "off", label: "Coupée" },
       ],
     },
+    {
+      key: "rainImpacts",
+      kind: "choice",
+      icon: "droplets",
+      name: "Impacts de pluie",
+      sub: "Les gouttes qui éclaboussent le sol et l'eau sur l'île · Profil : coupés sur téléphone",
+      options: [
+        { value: "profile", label: "Profil" },
+        { value: "on", label: "Oui" },
+        { value: "off", label: "Non" },
+      ],
+    },
   ],
   controls: [
     {
