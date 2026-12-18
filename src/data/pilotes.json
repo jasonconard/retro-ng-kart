@@ -1,0 +1,122 @@
+{
+  "dark-bald": {
+    "nom": "Dark Bald",
+    "speed": 2,
+    "acceleration": 5,
+    "weight": 2,
+    "handling": 5,
+    "traction": 5,
+    "luck": 3,
+    "width": 5
+  },
+  "loki": {
+    "nom": "Loki",
+    "speed": 6,
+    "acceleration": 1,
+    "weight": 5,
+    "handling": 3,
+    "traction": 3,
+    "luck": 2,
+    "width": 6
+  },
+  "tooney": {
+    "nom": "Tooney",
+    "speed": 4,
+    "acceleration": 5,
+    "weight": 1,
+    "handling": 5,
+    "traction": 3,
+    "luck": 4,
+    "width": 5
+  },
+  "hat-trick": {
+    "nom": "Hat Trick",
+    "speed": 4,
+    "acceleration": 4,
+    "weight": 3,
+    "handling": 3,
+    "traction": 3,
+    "luck": 2,
+    "width": 6
+  },
+  "turbo-tina": {
+    "nom": "Turbo Tina",
+    "speed": 5,
+    "acceleration": 5,
+    "weight": 2,
+    "handling": 4,
+    "traction": 3,
+    "luck": 3,
+    "width": 5
+  },
+  "captain-bolt": {
+    "nom": "Captain Bolt",
+    "speed": 6,
+    "acceleration": 2,
+    "weight": 6,
+    "handling": 2,
+    "traction": 4,
+    "luck": 1,
+    "width": 6
+  },
+  "nonna-nitro": {
+    "nom": "Nonna Nitro",
+    "speed": 3,
+    "acceleration": 5,
+    "weight": 2,
+    "handling": 5,
+    "traction": 4,
+    "luck": 5,
+    "width": 5
+  },
+  "rex-rumble": {
+    "nom": "Rex Rumble",
+    "speed": 5,
+    "acceleration": 2,
+    "weight": 6,
+    "handling": 2,
+    "traction": 4,
+    "luck": 2,
+    "width": 6
+  },
+  "ninja-drift": {
+    "nom": "Ninja Drift",
+    "speed": 4,
+    "acceleration": 4,
+    "weight": 2,
+    "handling": 6,
+    "traction": 2,
+    "luck": 3,
+    "width": 5
+  },
+  "chef-pepper": {
+    "nom": "Chef Pepper",
+    "speed": 4,
+    "acceleration": 3,
+    "weight": 5,
+    "handling": 3,
+    "traction": 5,
+    "luck": 4,
+    "width": 6
+  },
+  "luna-star": {
+    "nom": "Luna Star",
+    "speed": 6,
+    "acceleration": 2,
+    "weight": 3,
+    "handling": 3,
+    "traction": 3,
+    "luck": 3,
+    "width": 5
+  },
+  "punk-fox": {
+    "nom": "Punk Fox",
+    "speed": 5,
+    "acceleration": 4,
+    "weight": 3,
+    "handling": 4,
+    "traction": 3,
+    "luck": 3,
+    "width": 5
+  }
+}

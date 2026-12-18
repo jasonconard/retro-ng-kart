@@ -1,5 +1,6 @@
 import { DRIFT_TURBOS, Racer } from "../models/racer";
 import { Difficulty } from "../models/rules";
+import { START_GAUGE_DATA } from "../data/data-files";
 
 /**
  * The start gauge (design/roam-riders.pen, « 6 · Jauge de départ »), the races' and
@@ -9,22 +10,23 @@ import { Difficulty } from "../models/rules";
  * turbo (a level 2 drift's), red too much: the engine stalls, the kart held still as
  * if hit for a second. The AIs draw theirs by the cylinder class. Plain numbers, no
  * DOM, no clock of its own: the race steps it before its start, resolves it at GO.
+ * Its bounds and times: src/data/jauge-depart.json (hand-editable).
  */
 
 /** Where the yellow (a good start) begins: share of the gauge */
-export const START_GOOD_FROM = 0.6;
+export const START_GOOD_FROM = START_GAUGE_DATA.goodFrom;
 /** Where the green (the turbo) begins */
-export const START_TURBO_FROM = 0.7;
+export const START_TURBO_FROM = START_GAUGE_DATA.turboFrom;
 /** Where the red (a stall) begins, up to the end */
-export const START_STALL_FROM = 0.75;
+export const START_STALL_FROM = START_GAUGE_DATA.stallFrom;
 /** Held, the cursor crosses the whole gauge in this (ms) */
-export const START_RISE_TIME = 1200;
+export const START_RISE_TIME = START_GAUGE_DATA.riseTime;
 /** Let go, it comes back from the end to the start in this (ms) */
-export const START_FALL_TIME = 1200;
+export const START_FALL_TIME = START_GAUGE_DATA.fallTime;
 /** In the green (narrow) the cursor slows down to this share of its speed */
-export const START_GREEN_SLOW = 0.6;
+export const START_GREEN_SLOW = START_GAUGE_DATA.greenSlow;
 /** Stalled: the kart held still this long after GO (ms) */
-export const START_STALL_TIME = 1000;
+export const START_STALL_TIME = START_GAUGE_DATA.stallTime;
 /**
  * The gauge stays shown (frozen) this long after GO (ms), then the result's label,
  * under « GO ! » still (the design's portrait frame)

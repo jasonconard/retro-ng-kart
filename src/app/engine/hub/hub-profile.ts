@@ -91,6 +91,11 @@ export interface HubProfile {
    * (the low profiles)
    */
   mistDetail: boolean;
+  /**
+   * The poorer models' distances (hub-props.ts farModelFrom) scaled by this: lower,
+   * the props seen poorer sooner (the settings' « Modèles simplifiés »)
+   */
+  farScale: number;
 }
 
 export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
@@ -124,6 +129,7 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     localLights: 3,
     materialGrain: true,
     mistDetail: false,
+    farScale: 1,
   },
   tablet: {
     id: "tablet",
@@ -155,6 +161,7 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     localLights: 4,
     materialGrain: true,
     mistDetail: true,
+    farScale: 1,
   },
   desktop: {
     id: "desktop",
@@ -186,6 +193,7 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     localLights: 6,
     materialGrain: true,
     mistDetail: true,
+    farScale: 1,
   },
   ultra: {
     id: "ultra",
@@ -217,8 +225,65 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     localLights: 6,
     materialGrain: true,
     mistDetail: true,
+    farScale: 1,
   },
 };
+
+/** The settings' view distance: the profile's, or the one of another profile */
+export type ViewDistance = "profile" | "short" | "medium" | "long" | "max";
+export const VIEW_DISTANCES: ViewDistance[] = [
+  "profile",
+  "short",
+  "medium",
+  "long",
+  "max",
+];
+/** The profile whose distances (rings, props, landmarks) each view distance takes */
+const VIEW_DISTANCE_PROFILE: Record<
+  Exclude<ViewDistance, "profile">,
+  HubProfileId
+> = { short: "phone", medium: "tablet", long: "desktop", max: "ultra" };
+
+/** The settings' poorer models afar: the profile's, sooner, as usual, later */
+export type FarModels = "profile" | "near" | "normal" | "far";
+export const FAR_MODELS_CHOICES: FarModels[] = [
+  "profile",
+  "near",
+  "normal",
+  "far",
+];
+const FAR_MODEL_SCALE: Record<Exclude<FarModels, "profile">, number> = {
+  near: 0.6,
+  normal: 1,
+  far: 1.75,
+};
+
+/**
+ * A profile with the settings' distances: how far the island is drawn (its rings, its
+ * props, its landmarks, taken from another profile) and where the poorer models start
+ * (sooner: the heavy props' own made from theirs too; later: those left out)
+ */
+export function withDistances(
+  profile: HubProfile,
+  view: ViewDistance,
+  far: FarModels
+): HubProfile {
+  const result = { ...profile };
+  if (view !== "profile") {
+    const from = HUB_PROFILES[VIEW_DISTANCE_PROFILE[view]];
+    result.viewRings = from.viewRings;
+    result.fineRings = Math.min(profile.fineRings, from.viewRings);
+    result.propRange = from.propRange;
+    result.landmarkRange = from.landmarkRange;
+  }
+  if (far !== "profile") {
+    result.farScale = FAR_MODEL_SCALE[far];
+    if (far !== "normal") {
+      result.lighterFar = far === "near";
+    }
+  }
+  return result;
+}
 
 /** What the device tells about itself */
 export interface DeviceInfo {

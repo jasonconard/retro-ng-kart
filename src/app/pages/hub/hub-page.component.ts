@@ -307,6 +307,8 @@ export class HubPageComponent implements OnDestroy {
   private beforePause: {
     driver: Driver;
     profile: HubProfileChoice;
+    viewDistance: string;
+    farModels: string;
     renderer: RendererChoice;
     antialias: boolean;
     maxSharpness: string;
@@ -1073,6 +1075,8 @@ export class HubPageComponent implements OnDestroy {
     this.beforePause = {
       driver: this.state.preparedDriver(),
       profile: this.settings().hubProfile,
+      viewDistance: this.settings().viewDistance,
+      farModels: this.settings().farModels,
       renderer: this.settings().renderer,
       antialias: this.settings().antialias,
       maxSharpness: this.settings().maxSharpness,
@@ -1110,6 +1114,8 @@ export class HubPageComponent implements OnDestroy {
     if (
       before &&
       (before.profile !== this.settings().hubProfile ||
+        before.viewDistance !== this.settings().viewDistance ||
+        before.farModels !== this.settings().farModels ||
         before.renderer !== this.settings().renderer ||
         before.antialias !== this.settings().antialias)
     ) {

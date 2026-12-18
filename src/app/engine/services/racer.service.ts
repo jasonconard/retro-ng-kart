@@ -396,10 +396,12 @@ export class RacerService {
 
   /**
    * Across a steep slope, the kart slides down it sideways (SLOPE_SLIDE): the share
-   * of the slope across its way. Not in the air, nor jumping, nor into a wall.
+   * of the slope across its way. Not in the air, nor into a wall. A hop is only
+   * drawn (the kart stays on the ground): it slides all the same, no hopping up a
+   * steep slope
    */
   public slopeSlide(racer: Racer) {
-    if (racer.airborne || racer.jumpStart >= 0 || racer.fallStart >= 0) {
+    if (racer.airborne || racer.fallStart >= 0) {
       return;
     }
     const [gx, gy] = this.gradientAt(racer.x, racer.y);
@@ -662,10 +664,11 @@ export class RacerService {
    * The kart's speed level `level` pulled back by the slope it stands on past
    * SLOPE_FREE (its weight): uphill it loses speed (more the steeper, SLOPE_PULL),
    * reversing up one too; stopped on a steep one, it rolls back down. Not in the
-   * air, nor jumping.
+   * air (a hop, only drawn, pulled back all the same: hopping on and on up a slope
+   * climbs no faster nor higher than driving up it).
    */
   public slopePull(racer: Racer, level: number): number {
-    if (racer.airborne || racer.jumpStart >= 0) {
+    if (racer.airborne) {
       return level;
     }
     const grade = this.gradeAhead(racer);
@@ -687,10 +690,10 @@ export class RacerService {
   /**
    * Speed factor of the slope the kart drives on (1 on flat ground), in the way it
    * moves (forward or backward): uphill, slower the steeper (CLIMB_DRAG); downhill, a
-   * little faster. Not while jumping.
+   * little faster. Not in the air (hopping: as on the ground, the hop only drawn).
    */
   public getSlopeFactor(racer: Racer): number {
-    if (!racer.speed || racer.jumpStart >= 0 || racer.airborne) {
+    if (!racer.speed || racer.airborne) {
       return 1;
     }
     const way = Math.sign(racer.speed) * SLOPE_PROBE;

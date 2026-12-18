@@ -15,6 +15,8 @@ npm install
 npm start          # http://localhost:4200/
 ```
 
+Réglages modifiables à la main (jauge de départ, noms des lieux, stats des pilotes) : fichiers JSON de [`src/data/`](src/data/README.md).
+
 ## Commandes utiles
 
 | Commande | Rôle |
@@ -42,9 +44,13 @@ Impact lourd (rocher explosif, rayon de l'O.V.N.I, comète) : le kart fait un sa
 
 Sons des objets (synthétisés, sans fichier, au volume des effets, d'autant plus faibles que l'objet est loin du joueur, rien de très loin ; courses à part et sur l'île) : l'O.V.N.I fait « bip-bip » de plus en plus vite à l'approche du kart visé (fort pour la cible) ; une alarme sonne tant qu'un missile nous suit, et le missile part dans un « woosh » ; le rocher explose, la potion se brise comme du verre, le chapeau part dans un coup de vent, la trace d'huile fait un petit bruit de flaque.
 
+Son du moteur (synthétisé, sans fichier, kart du joueur seulement, île et courses à part) : un grondement grave (dents de scie + carré une octave sous elle, pulsé, un peu de souffle filtré, le tout passe-bas), de 52 Hz au ralenti à 150 Hz en haut du 4ᵉ rapport, jamais au-dessus de 175 Hz. Quatre rapports (fin à 26 / 50 / 75 / 100 % de la vitesse max) : le régime monte dans chacun puis retombe à mi-régime au passage, avec une coupure de 0,12 s. Le volume suit la charge (accélérateur, lu sur la montée du régime) plus que la vitesse : 0,11 à fond, 0,05 en roue libre, 0,035 au ralenti (× volume des effets ; muet et pause : coupé). Effets légers : boost (+5 % de note, un peu plus de mordant), dérapage, saut, eau (étouffé). Chaque pilote a sa note (±10 %) et son timbre (±15 %). Réglages : constantes `ENGINE_*` de `src/app/engine/race/engine-sound.ts`.
+
 Jauge de départ (courses à part et de l'île) : pendant le décompte, tenir l'accélérateur (flèche haut, gâchette, ou le stick tenu sur écran tactile) pousse le curseur ; lâcher le fait revenir. Au GO : vert « Départ turbo ! », jaune « Bon départ », gris départ normal, rouge « Calé ! » (1 s immobile). Détails dans [JEU.md](JEU.md), crans dans `engine/race/start-gauge.ts`.
 
 Effets de vitesse au turbo (île et courses à part, rien de coûteux, pas de post-traitement) : la vue s'élargit puis revient en douceur (sauf vue cinéma), la caméra recule sur un ressort, une courte secousse sur les turbos forts, et des traits de vitesse sur les bords de l'écran (orange pour la comète, jaune et bleu pour la boule elek), jamais au centre. L'intensité dépend de la source (dérapage, objet, plaque, comète…) : table `SPEED_FX` dans `engine/world/speed-fx.ts`. Réglages (Paramètres, Affichage) : « Effet de vitesse » (vue et recul), « Traits de vitesse », « Tremblements de caméra » (secousse).
+
+Profils de performance (Paramètres, Affichage, en tête du groupe Image) : Auto (selon l'appareil, les réglages par défaut), Économie, Équilibré, Qualité, Ultra et Personnalisé. Un profil règle d'un coup les détails de l'île (Mobile, Tablette, PC, Ultra), la distance d'affichage (anneaux de terrain, décors et monuments repris d'un autre profil : Courte à Maximale), la distance des modèles simplifiés (Tôt, Normale, Loin), la qualité du rendu, l'anticrénelage, la netteté maximale, la résolution adaptative, les images par seconde, la météo, les impacts de pluie, les pixels rétro, l'effet et les traits de vitesse (`RENDER_PRESETS` dans `shared/services/settings.service.ts`). « Personnaliser » déplie ces réglages ; en changer un passe le profil en Personnalisé, revenir à un profil les réécrit. Les anciennes sauvegardes passent en Auto si rien n'avait été touché, en Personnalisé sinon (valeurs gardées). Le menu pause de l'île montre tous ces réglages à plat ; les distances rechargent l'île au retour en jeu.
 
 Volutes de vent sur l'île : quand la météo est venteuse, de petites volutes blanches traversent le ciel de temps en temps devant la caméra, s'enroulent en boucle puis s'effacent (façon Wind Waker) ; quelques-unes à la fois selon le profil de performance, aucune quand la météo est coupée dans les réglages.
 
@@ -58,6 +64,8 @@ Pour déboguer l'île :
 - dans la console : `hubDebug.list()`, `hubDebug.go("mine-night")` puis `hubDebug.release()` ; `hubDebug.perf` donne les mesures de l'image ; `hubDebug.race("tina")` lance la course de l'île, `hubDebug.boss("sand-serpent")` lance le combat du Serpent des sables (débloqué ou non), `hubDebug.give("rock")` donne un objet au joueur (nouveaux : `rainbow`, `ufo`, `missile`, `tripleMissile`, `elekBall`, `comet`) (`hubDebug.give(null)` : un impact lourd) ; sur place, sans téléportation : `hubDebug.hour(7)` met l'horloge à 7 h et le temps continue (`hubDebug.hour(7, true)` : l'heure reste bloquée) et `hubDebug.weather("fog")` la météo (sans argument : retour à la normale ; un nom inconnu liste les météos).
 
 Combats de boss : l'arène d'un boss apparaît sur l'île quand sa zone du carnet est découverte à 80 % ; on y roule pour se battre seul contre lui (premier boss : le Serpent des sables, dans le désert). Détails, PV du joueur et phases dans [JEU.md](JEU.md).
+
+Montagnes du nord : leur relief est adouci à la génération (`tools/hub/north_relief.py` : les plis anguleux du bruit lissés, le style low poly gardé) ; un saut (petit bond) ne fait plus grimper les pentes : la pente freine et fait glisser le kart pendant le bond comme au sol (`racer.service.ts`), donc sauter sur une pente ne fait pas monter plus haut que rouler, et les murs à plus de 70° restent infranchissables. Chaque lieu de la montagne reste atteignable en roulant depuis une route (sentiers en pente d'au plus 0,62, vérifié par `check_island.py`).
 
 L'île est générée hors ligne par les outils Python de `tools/hub/` (`python3 tools/hub/island1_map.py --export`) ; leur mode d'emploi est dans [tools/hub/README.md](tools/hub/README.md).
 

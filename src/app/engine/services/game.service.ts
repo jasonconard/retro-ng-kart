@@ -2518,12 +2518,7 @@ export class GameService {
       this.audioService.stopSound(SoundKey.drift);
     }
 
-    const volume = Math.min(Math.max(player.speed / 3, 0.2), 0.4);
-    this.audioService.updatePitch(
-      SoundKey.engine,
-      player.speed * (150 * player.driver.stats.weight)
-    );
-    this.audioService.updateVolume(SoundKey.engine, volume);
+    this.audioService.updateEngine(player);
   }
 
   private defineDriverMaterial(actions: Actions, now: number) {

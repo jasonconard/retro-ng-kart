@@ -100,6 +100,7 @@ import {
   HUB_PROFILES,
   HubProfile,
   hubProfile,
+  withDistances,
   qualityLevel,
 } from "./hub-profile";
 import { disposeHubMaterials, setHubMaterials } from "./hub-materials";
@@ -1563,7 +1564,8 @@ export class HubService implements HubDebugHost {
 
   /** The profile and the resolution following it (at the start) */
   private applyProfile() {
-    const profile = hubProfile(this.settings.value.hubProfile);
+    const { hubProfile: choice, viewDistance, farModels } = this.settings.value;
+    const profile = withDistances(hubProfile(choice), viewDistance, farModels);
     this.profile = profile;
     this.resolution = this.adaptiveResolution(profile);
   }
@@ -1678,7 +1680,8 @@ export class HubService implements HubDebugHost {
       scene,
       profile.propRange,
       profile.lowRange,
-      profile.lighterFar
+      profile.lighterFar,
+      profile.farScale
     );
     // The landmarks beyond the props: in the near pass up to its camera's reach (a
     // little short: whole), in the far one from the props' range to the profile's
@@ -5310,13 +5313,6 @@ export class HubService implements HubDebugHost {
     } else {
       this.audio.stopSound(SoundKey.drift);
     }
-    this.audio.updatePitch(
-      SoundKey.engine,
-      player.speed * (150 * player.driver.stats.weight)
-    );
-    this.audio.updateVolume(
-      SoundKey.engine,
-      Math.min(Math.max(player.speed / 3, 0.2), 0.4)
-    );
+    this.audio.updateEngine(player);
   }
 }

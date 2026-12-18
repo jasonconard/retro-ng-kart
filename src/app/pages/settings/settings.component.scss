@@ -170,6 +170,11 @@ $danger: #ff6b6b;
   margin-top: 4px;
 }
 
+// The detailed rendering settings (« Personnaliser »): set in under their profile
+.row.detail {
+  margin-left: 18px;
+}
+
 .row {
   display: flex;
   align-items: center;

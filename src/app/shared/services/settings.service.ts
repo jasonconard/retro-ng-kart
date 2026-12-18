@@ -1,6 +1,13 @@
 import { Injectable, effect, inject, signal } from "@angular/core";
 import { AudioService } from "../../engine/services/audio.service";
-import { HUB_PROFILES, HubProfileChoice } from "../../engine/hub/hub-profile";
+import {
+  FAR_MODELS_CHOICES,
+  FarModels,
+  HUB_PROFILES,
+  HubProfileChoice,
+  VIEW_DISTANCES,
+  ViewDistance,
+} from "../../engine/hub/hub-profile";
 import { HUB_VIEWS, HubView } from "../../engine/hub/hub-camera";
 import {
   RendererChoice,
@@ -17,6 +24,20 @@ export type Language = "fr" | "en";
 export type FpsDisplay = "none" | "fps" | "quality" | "perf";
 export const FPS_DISPLAYS: FpsDisplay[] = ["none", "fps", "quality", "perf"];
 export const LANGUAGES: Language[] = ["fr", "en"];
+/**
+ * The display's profiles: each sets all the rendering settings at once (auto: the
+ * device's island profile, the defaults); custom: one of them changed by hand
+ */
+export type RenderProfile =
+  "auto" | "eco" | "balanced" | "quality" | "ultra" | "custom";
+export const RENDER_PROFILES: RenderProfile[] = [
+  "auto",
+  "eco",
+  "balanced",
+  "quality",
+  "ultra",
+  "custom",
+];
 
 /** The browser's language when it is one of the game's (else French) */
 export function browserLanguage(): Language {
@@ -82,8 +103,17 @@ export interface Settings {
   weather: WeatherLevel;
   /** The rain's drops hitting the ground on the island (profile: its default) */
   rainImpacts: "profile" | "on" | "off";
+  /**
+   * The display's profile, setting the rendering ones below at once (RENDER_PRESETS);
+   * custom when one of them is changed by hand
+   */
+  renderProfile: RenderProfile;
   /** The island's performance profile (auto: the device's) */
   hubProfile: HubProfileChoice;
+  /** How far the island is drawn (profile: its profile's; else another profile's) */
+  viewDistance: ViewDistance;
+  /** Where the props start being drawn in their poorer models (profile: its own) */
+  farModels: FarModels;
   /** The island's view (V): chase, close, the pilot's, cinema */
   hubView: HubView;
   /** Touch screens: the stick's side, the kart going on its own, the buttons */
@@ -120,7 +150,10 @@ export const DEFAULT_SETTINGS: Settings = {
   speedLines: true,
   weather: "normal",
   rainImpacts: "profile",
+  renderProfile: "auto",
   hubProfile: "auto",
+  viewDistance: "profile",
+  farModels: "profile",
   hubView: "chase",
   stickSide: "left",
   autoAccelerate: false,
@@ -129,6 +162,137 @@ export const DEFAULT_SETTINGS: Settings = {
   gamepadRumble: true,
   gamepadSwapAB: false,
 };
+
+/** The rendering settings a display profile sets */
+export const RENDER_KEYS = [
+  "hubProfile",
+  "quality",
+  "antialias",
+  "maxSharpness",
+  "adaptiveResolution",
+  "maxFps",
+  "viewDistance",
+  "farModels",
+  "weather",
+  "rainImpacts",
+  "retroPixels",
+  "speedEffect",
+  "speedLines",
+] as const satisfies readonly (keyof Settings)[];
+export type RenderSettings = Pick<Settings, (typeof RENDER_KEYS)[number]>;
+
+/** Each display profile's rendering settings (auto: the defaults) */
+export const RENDER_PRESETS: Record<
+  Exclude<RenderProfile, "custom">,
+  RenderSettings
+> = {
+  auto: {
+    hubProfile: "auto",
+    quality: "normal",
+    antialias: true,
+    maxSharpness: "profile",
+    adaptiveResolution: "on",
+    maxFps: "auto",
+    viewDistance: "profile",
+    farModels: "profile",
+    weather: "normal",
+    rainImpacts: "profile",
+    retroPixels: false,
+    speedEffect: true,
+    speedLines: true,
+  },
+  eco: {
+    hubProfile: "phone",
+    quality: "low",
+    antialias: false,
+    maxSharpness: "profile",
+    adaptiveResolution: "on",
+    maxFps: "30",
+    viewDistance: "short",
+    farModels: "near",
+    weather: "light",
+    rainImpacts: "off",
+    retroPixels: false,
+    speedEffect: true,
+    speedLines: false,
+  },
+  balanced: {
+    hubProfile: "tablet",
+    quality: "normal",
+    antialias: true,
+    maxSharpness: "profile",
+    adaptiveResolution: "on",
+    maxFps: "60",
+    viewDistance: "medium",
+    farModels: "normal",
+    weather: "normal",
+    rainImpacts: "profile",
+    retroPixels: false,
+    speedEffect: true,
+    speedLines: true,
+  },
+  quality: {
+    hubProfile: "desktop",
+    quality: "high",
+    antialias: true,
+    maxSharpness: "profile",
+    adaptiveResolution: "45",
+    maxFps: "auto",
+    viewDistance: "long",
+    farModels: "normal",
+    weather: "normal",
+    rainImpacts: "on",
+    retroPixels: false,
+    speedEffect: true,
+    speedLines: true,
+  },
+  ultra: {
+    hubProfile: "ultra",
+    quality: "high",
+    antialias: true,
+    maxSharpness: "screen",
+    adaptiveResolution: "30",
+    maxFps: "max",
+    viewDistance: "max",
+    farModels: "far",
+    weather: "normal",
+    rainImpacts: "on",
+    retroPixels: false,
+    speedEffect: true,
+    speedLines: true,
+  },
+};
+
+/**
+ * The settings with a change: a display profile chosen writes its rendering settings,
+ * a rendering setting changed by hand makes it custom
+ */
+export function withChange(
+  settings: Settings,
+  change: Partial<Settings>
+): Settings {
+  const next = { ...settings, ...change };
+  const profile = change.renderProfile;
+  if (profile && profile !== "custom") {
+    return { ...next, ...RENDER_PRESETS[profile] };
+  }
+  if (
+    !profile &&
+    RENDER_KEYS.some((key) => key in change && change[key] !== settings[key])
+  ) {
+    next.renderProfile = "custom";
+  }
+  return next;
+}
+
+/** The rendering settings are those of this display profile */
+export function matchesPreset(
+  settings: Settings,
+  profile: Exclude<RenderProfile, "custom">
+): boolean {
+  const preset = RENDER_PRESETS[profile];
+  return RENDER_KEYS.every((key) => settings[key] === preset[key]);
+}
 
 /**
  * The frames per second at most (0: as the screen refreshes) from the display's option,
@@ -197,7 +361,7 @@ export class SettingsService {
   }
 
   update(change: Partial<Settings>) {
-    this.settings.update((settings) => ({ ...settings, ...change }));
+    this.settings.update((settings) => withChange(settings, change));
     this.save();
   }
 
@@ -208,7 +372,21 @@ export class SettingsService {
       for (const key of keys) {
         (change as Record<string, unknown>)[key] = DEFAULT_SETTINGS[key];
       }
-      this.settings.update((settings) => ({ ...settings, ...change }));
+      this.settings.update((settings) => {
+        const next = { ...settings, ...change };
+        // (some rendering settings back alone: the profile follows them)
+        if (
+          !keys.includes("renderProfile") &&
+          keys.some((key) => (RENDER_KEYS as readonly string[]).includes(key))
+        ) {
+          const kept = settings.renderProfile;
+          next.renderProfile = matchesPreset(next, "auto") ? "auto" : "custom";
+          if (kept !== "custom" && matchesPreset(next, kept)) {
+            next.renderProfile = kept;
+          }
+        }
+        return next;
+      });
     } else {
       this.settings.set({ ...DEFAULT_SETTINGS });
     }
@@ -292,6 +470,20 @@ export class SettingsService {
     }
     if (!["profile", "on", "off"].includes(result.rainImpacts)) {
       result.rainImpacts = DEFAULT_SETTINGS.rainImpacts;
+    }
+    if (!VIEW_DISTANCES.includes(result.viewDistance)) {
+      result.viewDistance = DEFAULT_SETTINGS.viewDistance;
+    }
+    if (!FAR_MODELS_CHOICES.includes(result.farModels)) {
+      result.farModels = DEFAULT_SETTINGS.farModels;
+    }
+    // (before the display profiles: auto if the rendering settings were all left as
+    // they come, custom else, the player's values kept)
+    if (
+      values["renderProfile"] === undefined ||
+      !RENDER_PROFILES.includes(result.renderProfile)
+    ) {
+      result.renderProfile = matchesPreset(result, "auto") ? "auto" : "custom";
     }
     if (!["left", "right"].includes(result.stickSide)) {
       result.stickSide = DEFAULT_SETTINGS.stickSide;

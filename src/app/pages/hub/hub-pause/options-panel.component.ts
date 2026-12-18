@@ -94,7 +94,10 @@ const EN_ROWS: Partial<Record<SettingRow["key"], string>> = {
   maxSharpness: "Max sharpness",
   adaptiveResolution: "Adaptive resolution",
   maxFps: "Max frame rate",
-  hubProfile: "Island profile",
+  renderProfile: "Performance profile",
+  hubProfile: "Island details",
+  viewDistance: "View distance",
+  farModels: "Simplified models",
   retroPixels: "Retro pixels",
   fpsDisplay: "FPS display",
   showMinimap: "Minimap",
@@ -123,6 +126,17 @@ const EN_CHOICES: Record<string, string> = {
   Tablette: "Tablet",
   Légère: "Light",
   Coupée: "Off",
+  Économie: "Saver",
+  Équilibré: "Balanced",
+  Qualité: "Quality",
+  Personnalisé: "Custom",
+  Profil: "Profile",
+  Courte: "Short",
+  Moyenne: "Medium",
+  Longue: "Long",
+  Maximale: "Max",
+  Tôt: "Early",
+  Loin: "Far",
   "À gauche": "Left",
   "À droite": "Right",
   Petits: "Small",
@@ -141,8 +155,12 @@ const byKey = (key: SettingRow["key"]) =>
 const SECTION_ROWS: Record<OptionsSection, SettingRow[]> = {
   general: [byKey("language"), byKey("fullscreen")],
   sound: ROWS.sound,
+  // (the detailed settings all shown, no « Personnaliser » here)
   display: ROWS.display.filter(
-    (row) => row.key !== "language" && row.key !== "fullscreen"
+    (row) =>
+      row.key !== "language" &&
+      row.key !== "fullscreen" &&
+      row.kind !== "expand"
   ),
   controls: ROWS.controls,
   data: [],
@@ -244,6 +262,10 @@ export class OptionsPanelComponent {
   }
 
   isOn(row: SettingRow): boolean {
+    // (the detailed settings' button: not in the pause, its settings all shown)
+    if (row.key === "details") {
+      return false;
+    }
     if (row.key === "fullscreen") {
       return this.fullscreen.enabled();
     }
@@ -251,13 +273,16 @@ export class OptionsPanelComponent {
   }
 
   valueOf(row: SettingRow): number | string {
-    return row.key === "fullscreen"
+    return row.key === "fullscreen" || row.key === "details"
       ? ""
       : (this.settings()[row.key] as number | string);
   }
 
   /** A volume or a level by a step, a toggle, a choice */
   adjust(row: SettingRow, delta: number) {
+    if (row.key === "details") {
+      return;
+    }
     if (row.key === "fullscreen") {
       this.fullscreen.set(delta === 0 ? !this.isOn(row) : delta > 0);
       return;
@@ -290,13 +315,13 @@ export class OptionsPanelComponent {
   }
 
   setLevel(row: SettingRow, level: number) {
-    if (row.key !== "fullscreen") {
+    if (row.key !== "fullscreen" && row.key !== "details") {
       this.set(row.key, Math.max(row.kind === "level" ? 1 : 0, level));
     }
   }
 
   choose(row: SettingRow, value: string) {
-    if (row.key !== "fullscreen") {
+    if (row.key !== "fullscreen" && row.key !== "details") {
       this.set(row.key, value);
     }
   }

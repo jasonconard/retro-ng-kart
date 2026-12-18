@@ -263,6 +263,7 @@
                   class="row"
                   [class]="'row-' + row.kind"
                   [class.main]="row.main"
+                  [class.detail]="row.detail"
                   [class.focused]="i === focus()"
                   (click)="focus.set(i)"
                 >
@@ -291,6 +292,18 @@
                         (click)="adjust(row, 0)"
                       >
                         <i></i>
+                      </button>
+                    }
+                    @case ("expand") {
+                      <button
+                        class="pill"
+                        type="button"
+                        [attr.aria-expanded]="expanded()"
+                        (click)="adjust(row, 0)"
+                      >
+                        <app-icon
+                          [name]="expanded() ? 'chevron-left' : 'settings'"
+                        />{{ expanded() ? "Replier" : "Personnaliser" }}
                       </button>
                     }
                     @case ("choice") {
