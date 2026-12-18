@@ -344,6 +344,13 @@ export const ROWS: Record<SectionId, SettingRow[]> = {
       name: "Tremblements de caméra",
       sub: "Volcan, météorites, explosions proches, turbos forts",
     },
+    {
+      key: "menuMotion",
+      kind: "toggle",
+      icon: "move",
+      name: "Animations du menu",
+      sub: "Onglets qui glissent, listes en cascade, stats qui bougent",
+    },
   ],
   controls: [
     {

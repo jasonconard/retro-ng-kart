@@ -21,6 +21,7 @@ import { MenuStateService } from "../../../menu/menu-state.service";
 import { DIFFICULTIES } from "../../../menu/catalog";
 import { IconComponent } from "../../../menu/ui/icon.component";
 import { distanceText } from "../../../shared/speedometer/speedometer";
+import { StaggerDirective } from "../../../shared/motion/stagger.directive";
 
 /** A challenge's medal as a word (none yet: « Nouveau ») */
 const MEDAL_WORDS = ["Nouveau", "Bronze", "Argent", "Or"] as const;
@@ -43,7 +44,7 @@ const KIND_ICONS: Record<string, string> = {
   selector: "app-map-side",
   templateUrl: "./map-side.component.html",
   styleUrl: "./map-side.component.scss",
-  imports: [IconComponent],
+  imports: [IconComponent, StaggerDirective],
 })
 export class MapSideComponent {
   readonly hub = inject(HubService);

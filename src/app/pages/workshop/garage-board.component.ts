@@ -6,6 +6,7 @@ import {
   computed,
   inject,
   input,
+  linkedSignal,
   output,
   signal,
   viewChild,
@@ -34,6 +35,7 @@ import {
   TranslatePipe,
 } from "../../shared/i18n/i18n.service";
 import { PadGlyph } from "../../shared/pad-key/pad-key.component";
+import { StaggerDirective } from "../../shared/motion/stagger.directive";
 
 /** A key's help under the board (the pause's or the workshop's footer) */
 export interface GarageHint {
@@ -79,6 +81,29 @@ function cellOf(i: number, base: number, value: number): string {
   return i < base ? "loss" : "off";
 }
 
+/** A stat that changed: down or up, and its change's number (to play its tint again) */
+export interface StatTrend {
+  down: boolean;
+  stamp: number;
+}
+
+/** The stats that went up or down from `before` to `now` (the others: as they were) */
+export function statTrends(
+  before: Record<string, number> | undefined,
+  now: Record<string, number>,
+  last: Record<string, StatTrend | undefined> = {}
+): Record<string, StatTrend | undefined> {
+  const result: Record<string, StatTrend | undefined> = {};
+  for (const key of Object.keys(now)) {
+    const was = before?.[key];
+    result[key] =
+      was === undefined || was === now[key]
+        ? last[key]
+        : { down: now[key] < was, stamp: (last[key]?.stamp ?? 0) + 1 };
+  }
+  return result;
+}
+
 /** The parts of a list that can be chosen (the locked ones skipped) */
 function usable(parts: GaragePart[], locked: (p: GaragePart) => boolean) {
   return parts.filter((part) => !locked(part));
@@ -95,7 +120,12 @@ function usable(parts: GaragePart[], locked: (p: GaragePart) => boolean) {
   selector: "app-garage-board",
   templateUrl: "./garage-board.component.html",
   styleUrls: ["./garage-board.component.scss"],
-  imports: [IconComponent, KartShowroomComponent, TranslatePipe],
+  imports: [
+    IconComponent,
+    KartShowroomComponent,
+    TranslatePipe,
+    StaggerDirective,
+  ],
 })
 export class GarageBoardComponent {
   private readonly challenges = inject(ChallengeService);
@@ -244,10 +274,22 @@ export class GarageBoardComponent {
       return {
         key,
         label: `stat.${key}` as TextKey,
+        value,
         delta: value - base,
         cells: this.notches.map((i) => cellOf(i, base, value)),
       };
     });
+  });
+
+  /** Each stat that just went up or down (a pilot, a part, an accessory changed) */
+  readonly statTrend = linkedSignal<
+    Record<string, number>,
+    Record<string, StatTrend | undefined>
+  >({
+    source: () =>
+      Object.fromEntries(this.statLines().map((l) => [l.key, l.value])),
+    computation: (now, previous) =>
+      statTrends(previous?.source, now, previous?.value),
   });
 
   selectDriver(driver: Driver) {

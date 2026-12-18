@@ -1,0 +1,192 @@
+// The menus' motion (the island's pause and its tabs): global classes, so that the
+// components' own style sheets stay small. Transform and opacity only.
+// All of it is still under `prefers-reduced-motion: reduce`, or with « Animations du
+// menu » off (Options → Affichage → Confort: the class `no-menu-motion` on <html>).
+//
+// The timings, to tune:
+$ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+$step: 35ms; // between two items of a list (the 9th and after: together)
+$rise: 220ms; // an item of a list
+$open: 240ms; // the pause's bar, its keys
+$tab-step: 30ms; // between two tabs, the pause opening
+$slide: 240ms; // a tab's content, from the side of the tab chosen
+$close: 120ms; // the pause closing
+$flash: 600ms; // a garage stat tinted green / red
+
+/** The rules inside only when the menus may move */
+@mixin moving {
+  @media (prefers-reduced-motion: no-preference) {
+    html:not(.no-menu-motion) & {
+      @content;
+    }
+  }
+}
+
+@keyframes mm-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes mm-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes mm-hold {
+  to {
+    visibility: visible;
+  }
+}
+@keyframes mm-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes mm-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+}
+@keyframes mm-up {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@keyframes mm-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+@keyframes mm-from-right {
+  from {
+    opacity: 0;
+    transform: translateX(40px);
+  }
+}
+@keyframes mm-from-left {
+  from {
+    opacity: 0;
+    transform: translateX(-40px);
+  }
+}
+@keyframes mm-flash {
+  0% {
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.55;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+// ---- Lists in cascade (StaggerDirective: --i, the item's index capped at 8) ----
+
+.mm-rise {
+  @include moving {
+    animation: mm-rise $rise $ease both;
+    animation-delay: calc(var(--i, 0) * #{$step});
+  }
+}
+.mm-pop {
+  @include moving {
+    animation: mm-pop $rise $ease both;
+    animation-delay: calc(var(--i, 0) * #{$step} + 80ms);
+  }
+}
+
+// ---- A tab's content: from the side of the tab chosen; the pause opening, it rises ----
+
+.mm-from-right {
+  @include moving {
+    animation: mm-from-right $slide $ease;
+  }
+}
+.mm-from-left {
+  @include moving {
+    animation: mm-from-left $slide $ease;
+  }
+}
+.mm-content-in {
+  @include moving {
+    animation: mm-rise 260ms $ease 120ms both;
+  }
+}
+
+// ---- The island's pause opening: the veil, the bar, the tabs one by one, the keys ----
+
+app-hub-pause {
+  > .backdrop {
+    @include moving {
+      animation: mm-fade 200ms ease-out;
+    }
+  }
+  > .bar {
+    @include moving {
+      animation: mm-drop $open $ease;
+    }
+  }
+  .tabs > .tab {
+    @include moving {
+      animation: mm-drop 180ms $ease both;
+      animation-delay: calc(40ms + var(--i, 0) * #{$tab-step});
+    }
+    // (upright, the tabs are at the bottom: they come up)
+    @media (max-width: 760px) and (orientation: portrait) {
+      @include moving {
+        animation-name: mm-up;
+      }
+    }
+  }
+  .tabs > .ink {
+    @include moving {
+      animation: mm-fade 200ms ease-out 120ms both;
+      transition:
+        transform $slide $ease,
+        width $slide $ease,
+        height $slide $ease;
+    }
+  }
+  > .keys {
+    @include moving {
+      animation: mm-up $open $ease 150ms both;
+    }
+  }
+}
+
+// The pause closing (animate.leave): each part fades, the host waits for them (its
+// own fade would cut the backdrop's blur short)
+.mm-pause-out {
+  @include moving {
+    animation: mm-hold $close linear;
+
+    // (the bar's parts too: on a phone the bar is only a box for them)
+    > *,
+    > .bar > * {
+      animation: mm-out $close ease-in forwards;
+    }
+  }
+}
+
+// ---- The garage: the stats' notches fill or empty one after the other, a tint ----
+
+app-garage-board .cells > i::after {
+  @include moving {
+    transition: transform 200ms $ease;
+    transition-delay: calc(var(--n, 0) * 18ms);
+  }
+}
+.mm-flash {
+  @include moving {
+    animation: mm-flash $flash ease-out both;
+  }
+}

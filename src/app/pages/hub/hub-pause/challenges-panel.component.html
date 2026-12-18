@@ -93,8 +93,13 @@
       <h2>{{ name(c) }}</h2>
       <p>{{ description(c) }}</p>
       <div class="medals">
-        @for (m of [0, 1, 2]; track m) {
-          <div class="medal" [class.won]="challenges.medals()[c.id] > m">
+        @for (m of [0, 1, 2]; track (selected()?.id ?? "") + m) {
+          <div
+            class="medal"
+            staggerKind="pop"
+            [appStagger]="m"
+            [class.won]="challenges.medals()[c.id] > m"
+          >
             <i [class]="'m' + (m + 1)"></i>
             <small>{{ medalKeys[m] | t }}</small>
             <b>{{ goal(c, m) }}</b>

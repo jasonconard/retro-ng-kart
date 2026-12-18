@@ -96,6 +96,8 @@ export interface Settings {
   /** The speedometer in the bottom right corner (the island, the races) */
   showSpeedometer: boolean;
   cameraShake: boolean;
+  /** The menus' motion (the pause's cascades, slides, stats gliding): off, all still */
+  menuMotion: boolean;
   /** The view widens and the camera pulls back during a boost */
   speedEffect: boolean;
   /** Speed lines on the screen's edges during a boost */
@@ -146,6 +148,7 @@ export const DEFAULT_SETTINGS: Settings = {
   minimapTurn: "north",
   showSpeedometer: true,
   cameraShake: true,
+  menuMotion: true,
   speedEffect: true,
   speedLines: true,
   weather: "normal",
@@ -351,6 +354,13 @@ export class SettingsService {
         s.muted ? 0 : s.masterVolume / 10,
         volumeGain(s.musicVolume),
         volumeGain(s.effectsVolume)
+      );
+    });
+    // (the menus' motion off: a class on <html> that stills them, see styles/_motion.scss)
+    effect(() => {
+      document.documentElement.classList.toggle(
+        "no-menu-motion",
+        !this.settings().menuMotion
       );
     });
   }

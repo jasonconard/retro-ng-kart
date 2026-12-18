@@ -302,7 +302,11 @@
           </div>
           <ul class="players">
             @for (line of lines(); track line.player.id) {
-              <li class="player" [class.me]="line.player.me">
+              <li
+                class="player"
+                [appStagger]="$index"
+                [class.me]="line.player.me"
+              >
                 <app-driver-cell class="avatar" [driver]="line.driver" />
                 <span class="who">
                   <b
@@ -541,7 +545,11 @@
             }
             <ul class="players compact">
               @for (line of lines(); track line.player.id) {
-                <li class="player" [class.me]="line.player.me">
+                <li
+                  class="player"
+                  [appStagger]="$index"
+                  [class.me]="line.player.me"
+                >
                   <i class="dot" [style.background]="line.color"></i>
                   <b>{{ line.player.name }}</b>
                   @if (line.player.host) {

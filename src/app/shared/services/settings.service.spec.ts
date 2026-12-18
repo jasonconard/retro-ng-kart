@@ -40,6 +40,33 @@ describe("SettingsService", () => {
     ).toEqual(expect.objectContaining({ muted: true, musicVolume: 4 }));
   });
 
+  it("saves « Animations du menu » and stills the menus with a class on <html>", () => {
+    const root = document.documentElement;
+    const service = TestBed.inject(SettingsService);
+    TestBed.tick();
+    expect(service.value.menuMotion).toBe(true);
+    expect(root.classList.contains("no-menu-motion")).toBe(false);
+    service.update({ menuMotion: false });
+    TestBed.tick();
+    expect(root.classList.contains("no-menu-motion")).toBe(true);
+    expect(
+      JSON.parse(localStorage.getItem("retro-ng-kart.settings.v1") ?? "{}")
+    ).toEqual(expect.objectContaining({ menuMotion: false }));
+    service.update({ menuMotion: true });
+    TestBed.tick();
+    expect(root.classList.contains("no-menu-motion")).toBe(false);
+  });
+
+  it("gives an older save without the menus' motion its default", () => {
+    localStorage.setItem(
+      "retro-ng-kart.settings.v1",
+      JSON.stringify({ muted: true })
+    );
+    const service = TestBed.inject(SettingsService);
+    expect(service.value.muted).toBe(true);
+    expect(service.value.menuMotion).toBe(true);
+  });
+
   it("resets only the keys asked", () => {
     const service = TestBed.inject(SettingsService);
     service.update({ musicVolume: 2, fpsDisplay: "perf" });

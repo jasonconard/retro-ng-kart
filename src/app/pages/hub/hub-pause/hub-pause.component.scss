@@ -25,13 +25,6 @@ $landscape: "(max-height: 520px) and (orientation: landscape)";
   color: $rr-text;
   font-family: $rr-font;
   text-shadow: none;
-  animation: pause-in 0.18s ease-out;
-}
-
-@keyframes pause-in {
-  from {
-    opacity: 0;
-  }
 }
 
 .backdrop {
@@ -167,6 +160,7 @@ kbd {
 // ---- The tabs ----
 
 .tabs {
+  position: relative;
   display: flex;
   flex: 1;
   align-self: stretch;
@@ -200,12 +194,6 @@ kbd {
     color: $rr-text;
   }
   &.on {
-    border-bottom-color: $rr-gold;
-    background: linear-gradient(
-      to top,
-      rgba(255, 200, 61, 0.16),
-      rgba(255, 200, 61, 0)
-    );
     color: $rr-gold;
   }
 
@@ -233,6 +221,21 @@ kbd {
       left: calc(50% + 8px);
     }
   }
+}
+
+// (the tab shown's mark: one box set on it, gliding from tab to tab; see placeInk)
+.ink {
+  position: absolute;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  border-bottom: 4px solid $rr-gold;
+  background: linear-gradient(
+    to top,
+    rgba(255, 200, 61, 0.16),
+    rgba(255, 200, 61, 0)
+  );
+  pointer-events: none;
 }
 
 // (« Reprendre » in the rail: a phone on its side only)
@@ -509,10 +512,11 @@ kbd {
       width: 22px;
       height: 22px;
     }
-    &.on {
-      border-top-color: $rr-gold;
-      background: none;
-    }
+  }
+  .ink {
+    border-top: 3px solid $rr-gold;
+    border-bottom: 0;
+    background: none;
   }
   .badge {
     position: absolute;
@@ -579,10 +583,11 @@ kbd {
       width: 20px;
       height: 20px;
     }
-    &.on {
-      border-left-color: $rr-gold;
-      background: rgba(255, 200, 61, 0.12);
-    }
+  }
+  .ink {
+    border-bottom: 0;
+    border-left: 3px solid $rr-gold;
+    background: rgba(255, 200, 61, 0.12);
   }
   .tab.rail-resume {
     display: flex;

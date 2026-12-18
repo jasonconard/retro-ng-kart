@@ -335,23 +335,54 @@
 }
 
 .cells {
+  position: relative;
   display: flex;
   flex: 1;
   gap: 2px;
 
+  // (a notch's colour on a layer that grows or shrinks: they glide to a new value,
+  // styles/_motion.scss)
   i {
+    position: relative;
     flex: 1;
     height: 9px;
+    overflow: hidden;
     border-radius: 2px;
     background: #24405c;
+    color: #24405c;
 
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: currentColor;
+      transform: scaleX(0);
+      transform-origin: left;
+    }
     &.on {
-      background: $rr-gold;
+      color: $rr-gold;
     }
     &.gain {
-      background: $rr-green;
+      color: $rr-green;
     }
     &.loss {
+      color: $rr-red;
+    }
+    &.on::after,
+    &.gain::after,
+    &.loss::after {
+      transform: none;
+    }
+  }
+  .mm-flash {
+    position: absolute;
+    inset: -3px -4px;
+    border-radius: 4px;
+    background: $rr-green;
+    opacity: 0;
+    pointer-events: none;
+
+    &.down {
       background: $rr-red;
     }
   }
