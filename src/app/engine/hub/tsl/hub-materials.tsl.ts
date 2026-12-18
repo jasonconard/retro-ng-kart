@@ -25,6 +25,7 @@ import {
   modelViewMatrix,
   modelWorldMatrix,
   normalView,
+  output,
   positionGeometry,
   positionView,
   positionWorld,
@@ -64,6 +65,7 @@ import type {
   WadeUniforms,
 } from "../hub-node-materials";
 import { faunaLit } from "./hub-fauna.tsl";
+import { hubMisted } from "./hub-mist.tsl";
 import { hubWindHash } from "./hub-functions.tsl";
 import { cropsMaterial, grassMaterial } from "./hub-grass.tsl";
 import { farWaterLit, grainLit, groundLit } from "./hub-ground.tsl";
@@ -298,6 +300,20 @@ export function mirrorQuadMaterial(
   return material;
 }
 
+// ---- hub-antigravity.ts ----
+
+/** The island's mist over a basic material's output (WebGPURenderer copies the slot) */
+export function mistedMaterial(material: MeshBasicMaterial) {
+  const shown = output as unknown as Node<"vec4">;
+  Object.assign(material, {
+    outputNode: vec4(
+      hubMisted(shown.xyz as unknown as V3, positionWorld as unknown as V3),
+      shown.w
+    ),
+  });
+  material.needsUpdate = true;
+}
+
 // ---- hub-markers.ts ----
 
 export function padColumnMaterial(
@@ -467,6 +483,7 @@ export const HUB_NODE_MATERIALS: HubNodeMaterials = {
   shaftRay: shaftRayMaterial,
   mirrorQuad: mirrorQuadMaterial,
   padColumn: padColumnMaterial,
+  misted: mistedMaterial,
   wadeSprite,
   lit: hubLitMaterial,
   farHole: farHoleLit,

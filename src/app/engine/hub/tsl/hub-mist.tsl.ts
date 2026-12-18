@@ -65,7 +65,7 @@ export function hubMisted(color: V3, world: V3): V3 {
         .mul(smoothstep(y0, y0 + e, xy.y))
         .mul(smoothstep(y1, y1 - e, xy.y));
       const low = smoothstep(mist.z, mist.z.sub(GORGE_MIST.soft), z);
-      const amount = mist.x.add(mist.y.mul(inBox).mul(low));
+      const gorge = mist.y.mul(inBox).mul(low).mul(GORGE_MIST.gain);
       // (two layers drifting opposite ways, the second one only with the detail)
       const noise = valueNoise(
         xy.add(drift.xy).div(MIST.scales[0]) as unknown as V2
@@ -81,8 +81,16 @@ export function hubMisted(color: V3, world: V3): V3 {
         MIST.far,
         distance(world, cameraPosition)
       );
-      const f = amount
+      // (the weather's mist thin near the camera; the gorge's, a ground mist
+      // seen from inside, nearly as thick near as far)
+      const amount = mist.x
         .mul(near.mul(0.65).add(0.35))
+        .add(
+          gorge.mul(
+            near.mul(1 - GORGE_MIST.nearShare).add(GORGE_MIST.nearShare)
+          )
+        );
+      const f = amount
         .mul(mix(float(0.45), float(1.25), noise))
         .mul(float(1).sub(smoothstep(MIST.low, MIST.high, z).mul(0.35)))
         .clamp(0, MIST.cap);

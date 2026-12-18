@@ -179,6 +179,14 @@ export class AntiGravityView {
     this.glowMesh(0).visible = false;
   }
 
+  /**
+   * The wall's opaque materials (the road on it, its back, the folds' sheets): the
+   * island's mist set on them (the neon and the glows, additive, kept clear)
+   */
+  solidMaterials(): MeshBasicMaterial[] {
+    return [this.surfaceMaterial, this.backMaterial, ...this.foldMaterials];
+  }
+
   /** The kart number `index`'s glow mesh (made on its first use) */
   private glowMesh(index: number): Mesh {
     let mesh = this.glows[index];

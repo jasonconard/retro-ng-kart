@@ -5,6 +5,7 @@ import {
   freezeHubUniforms,
   hubDebugRotation,
   hubDebugViewFromUrl,
+  installHubDebug,
 } from "./hub-debug-views";
 import { HUB_TIME, HUB_WIND } from "./hub-wind";
 import { HUB_WEATHERS } from "./weather/hub-weather-catalog";
@@ -47,5 +48,33 @@ describe("the island's image comparison views", () => {
     expect(HUB_WIND.uWindTravel.value).toBe(FROZEN_WIND.travel);
     expect(HUB_TIME.uHubTime.value).toBe(FROZEN_WIND.time);
     expect(HUB_TIME.uHubHour.value).toBe(23);
+  });
+});
+
+describe("hubDebug: the hour and the weather where one stands", () => {
+  it("forwards hubDebug.hour and hubDebug.weather to the hub (no argument: null)", () => {
+    const calls: string[] = [];
+    const host = {
+      debugHour: (h: number | null, frozen?: boolean) => (
+        calls.push(`h${h}${frozen ? "!" : ""}`),
+        ""
+      ),
+      debugWeather: (w: string | null) => (calls.push(`w${w}`), ""),
+    } as unknown as Parameters<typeof installHubDebug>[0];
+    installHubDebug(host);
+    const debug = (
+      window as unknown as {
+        hubDebug: {
+          hour(h?: number | null, frozen?: boolean): string;
+          weather(w?: string | null): string;
+        };
+      }
+    ).hubDebug;
+    debug.hour(7);
+    debug.hour(5, true);
+    debug.weather("fog");
+    debug.hour();
+    debug.weather();
+    expect(calls).toEqual(["h7", "h5!", "wfog", "hnull", "wnull"]);
   });
 });

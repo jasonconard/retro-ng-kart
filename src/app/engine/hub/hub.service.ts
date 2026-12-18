@@ -3440,6 +3440,34 @@ export class HubService implements HubDebugHost {
   }
 
   /** A circuit's race of the island launched at once (hubDebug.race) */
+  /**
+   * The clock put on an hour where one stands, the time going on from it (frozen:
+   * held there; null: the clock's own again)
+   */
+  debugHour(hour: number | null, frozen = false): string {
+    if (hour === null) {
+      this.clock.force(null);
+      return "heure : l'horloge reprend";
+    }
+    if (frozen) {
+      this.clock.force(hour);
+      return `heure : ${hour} h (bloquée)`;
+    }
+    this.clock.force(null);
+    // (forward to that hour: the days never go back, the weathers follow them)
+    this.clock.shift((((hour - this.clock.hour()) % 24) + 24) % 24);
+    return `heure : ${hour} h (le temps continue)`;
+  }
+
+  /** A weather forced where one stands (null: the island's own again) */
+  debugWeather(weather: string | null): string {
+    if (weather !== null && !(weather in HUB_WEATHERS)) {
+      return `météo inconnue ; au choix : ${Object.keys(HUB_WEATHERS).join(", ")}`;
+    }
+    this.clock.weather.set(weather);
+    return weather === null ? "météo : celle de l'île" : `météo : ${weather}`;
+  }
+
   debugRace(id: string): Promise<boolean> {
     return this.startRace(id, RACE_RULES);
   }

@@ -292,6 +292,11 @@ export interface HubNodeMaterials {
    * material (its node slots: WebGPURenderer's conversion copies them)
    */
   wadeSprite(material: MeshBasicMaterial, uniforms: WadeUniforms): void;
+  /**
+   * The island's mist (hub/tsl/hub-mist.tsl.ts) over a plain basic material's
+   * output (its node slot: the anti-gravity wall's road, back and folds)
+   */
+  misted(material: MeshBasicMaterial): void;
   /** hub-far.ts: litByHub's extension for the coarse island, its hole round the camera */
   farHole(uniforms: FarHoleUniforms): HubLitExtra;
   /** hub-markers.ts: litByHub's extension for a pad, its glowing ring's waves */

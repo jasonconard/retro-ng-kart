@@ -19,6 +19,7 @@ import { normalizeAngle } from "../ai/ai-driver";
 import { ClimbJump, HubClimbs } from "./hub-climb";
 import { IslandDecal, IslandDecalPage } from "./island";
 import { HUB_LIGHT } from "./hub-light";
+import { hubNodes } from "./hub-node-materials";
 
 /**
  * A laid circuit's anti-gravity sections on the island (Circuit Tina's: La Paroi, Le
@@ -249,6 +250,11 @@ export class HubAntiGravity {
         base: heightAt,
       }
     );
+    // (the island's mist on the wall, as on the ground round it)
+    const nodes = hubNodes();
+    for (const material of nodes ? this.view.solidMaterials() : []) {
+      nodes?.misted(material);
+    }
   }
 
   /**

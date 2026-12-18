@@ -14,7 +14,9 @@ import type { PowerId } from "../models/power";
  *
  * Use it:
  * - by the URL: `/#/hub?hubView=village` (the island loaded, the view shown);
- * - from the console: `hubDebug.list()`, `hubDebug.go("mine-night")` (another weather:
+ * - from the console: `hubDebug.hour(7)` (the time goes on;
+ *   `hubDebug.hour(7, true)`: held), `hubDebug.weather("fog")` (where one stands; no
+ *   argument: back to normal), `hubDebug.list()`, `hubDebug.go("mine-night")` (another weather:
  *   `hubDebug.go("village", "rainy")`; another hour too: `hubDebug.go("village",
  *   "sunny", 22)`), `hubDebug.release()`
  *   (back to the game: the hour, the weather, the pause released).
@@ -368,6 +370,10 @@ export interface HubDebugHost {
   debugGive(power: PowerId | null): string;
   /** A circuit's race of the island launched at once (its id: "tina") */
   debugRace(id: string): Promise<boolean>;
+  /** The clock put on an hour where one stands (frozen: held; null: the clock again) */
+  debugHour(hour: number | null, frozen?: boolean): string;
+  /** A weather forced where one stands (null: the island's own again) */
+  debugWeather(weather: string | null): string;
 }
 
 /** The console's commands (window.hubDebug), for this hub */
@@ -393,6 +399,12 @@ export function installHubDebug(host: HubDebugHost) {
     give: (power: PowerId | null) => host.debugGive(power),
     // (a circuit's race of the island at once, `hubDebug.race("tina")`)
     race: (id: string) => host.debugRace(id),
+    // (where one stands, no teleport: `hubDebug.hour(7)` (the time goes on from
+    // it; `hubDebug.hour(7, true)`: held there), `hubDebug.weather("fog")`; no
+    // argument: back to the clock's, the island's own)
+    hour: (hour: number | null = null, frozen = false) =>
+      host.debugHour(hour, frozen),
+    weather: (weather: string | null = null) => host.debugWeather(weather),
     // (the GPU's time: its timestamp queries, the island reloaded)
     perfGpu: (on = true) => {
       if (on) {

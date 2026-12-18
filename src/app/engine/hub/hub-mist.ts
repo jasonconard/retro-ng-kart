@@ -48,7 +48,13 @@ export const GORGE_MIST = {
   soft: 40,
   /** gorgeMistAt's amount at most, the amount giving the full mist */
   most: 3,
-  full: 1.5,
+  full: 1,
+  /**
+   * The gorge's mist over the weather's: a ground mist, seen from inside it, so
+   * thicker (gain) and barely thinner near the camera (its share at 0 px)
+   */
+  gain: 1.7,
+  nearShare: 0.75,
 } as const;
 
 /** The mist's uniforms (the shaders read them: tsl/hub-uniforms.tsl.ts) */
