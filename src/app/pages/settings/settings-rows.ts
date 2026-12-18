@@ -85,6 +85,13 @@ export const ROWS: Record<SectionId, SettingRow[]> = {
       name: "Effets sonores",
       sub: "Moteur, dérapages, objets",
     },
+    {
+      key: "ambienceVolume",
+      kind: "volume",
+      icon: "wind",
+      name: "Ambiance",
+      sub: "Nature, météo, animaux",
+    },
     { key: "muted", kind: "toggle", icon: "volume-x", name: "Couper le son" },
   ],
   display: [

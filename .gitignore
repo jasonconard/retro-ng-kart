@@ -62,3 +62,8 @@ Thumbs.db
 
 # Blender backups
 *.blend1
+# Local secrets written by `elevenlabs onboard`
+/.env
+
+# ElevenLabs drafts (tools/sfx: the chosen ones copied to src/assets/sfx)
+/tools/sfx/out/

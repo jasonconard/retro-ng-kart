@@ -1,0 +1,93 @@
+[
+  {
+    "id": "a-arcade-propre",
+    "name": "A · Arcade propre",
+    "text": "Arcade racing game kart engine loop, clean smooth motor hum at steady mid RPM, punchy and energetic, warm rounded mid tone, polished video game sound design, no grit, no crackle, no distortion, not shrill, no ambience, seamless loop",
+    "file": "a-arcade-propre.mp3",
+    "round": 1
+  },
+  {
+    "id": "b-synthetique",
+    "name": "B · Plus synthétique",
+    "text": "Stylized arcade kart engine loop, smooth synthesized motor tone, steady pitched hum with a light pulsing rhythm, punchy and lively, clean and polished like a classic console racing game, no noise, no grit, mid-range pitch, seamless loop",
+    "file": "b-synthetique.mp3",
+    "round": 1
+  },
+  {
+    "id": "c-vivant",
+    "name": "C · Lisse mais vivant",
+    "text": "Arcade kart engine loop, smooth but lively motor purr with a subtle rhythmic flutter, punchy mid tone, clean video game sound, minimal grit, not shrill, seamless loop",
+    "file": "c-vivant.mp3",
+    "round": 1
+  },
+  {
+    "id": "d-nerveux-propre",
+    "name": "D · Nerveux et propre",
+    "text": "Small arcade kart engine at steady high RPM, nervous energetic motor tone with quick tight pulses, clean and smooth, polished video game sound effect, warm mid-range body, no grit, no crackle, not shrill, no ambience, seamless loop",
+    "file": "d-nerveux-propre.mp3",
+    "round": 1
+  },
+  {
+    "round": 2,
+    "id": "e-hurlement-vtec",
+    "name": "E · Hurlement haut régime (A revu)",
+    "note": "A sans le sifflement, qui hurle plus",
+    "text": "Arcade kart engine loop at very high RPM, screaming high-revving four-cylinder howl like a Japanese sport engine past the cam switchover, raw metallic intake roar with rich harmonics, aggressive and exciting, full-bodied, no whistle, no turbo whine, no hiss, clean video game sound, seamless loop"
+  },
+  {
+    "round": 2,
+    "id": "f-hurlement-brut",
+    "name": "F · Hurlement plus brut",
+    "note": "Même idée que E, plus rageur et moins poli",
+    "text": "Racing kart engine loop screaming at the redline, hard-edged high-revving inline-four wail with a sharp rasp on top of a solid mid-range growl, intense and thrilling arcade racer sound, no whistle, no turbo whine, no hiss, no ambience, seamless loop"
+  },
+  {
+    "round": 2,
+    "id": "g-synthetique-clair",
+    "name": "G · Synthétique plus clair (B revu)",
+    "note": "B moins étouffé",
+    "text": "Stylized arcade kart engine loop, smooth synthesized motor tone, steady pitched hum with a light pulsing rhythm, punchy and lively, bright and present, crisp and open sound, not muffled, clean and polished like a classic console racing game, no noise, no grit, mid-range pitch, seamless loop"
+  },
+  {
+    "round": 2,
+    "id": "h-4x4-pistons",
+    "name": "H · 4x4 aux pistons (D en grave)",
+    "note": "D plus grave, pour un véhicule 4x4",
+    "text": "Arcade off-road 4x4 truck engine loop at steady mid RPM, deep low-pitched big-displacement motor rumble with clearly audible rhythmic piston thumps, chunky and powerful, warm bass body, clean polished video game sound, no grit, no crackle, no hiss, no ambience, seamless loop"
+  },
+  {
+    "round": 3,
+    "id": "i-hurlement-grave",
+    "name": "I · Hurlement plus grave (E revu)",
+    "note": "E en plus grave",
+    "text": "Arcade kart engine loop at high RPM, deep-voiced high-revving four-cylinder howl like a Japanese sport engine past the cam switchover, lower pitch with a strong chesty mid-bass body, raw metallic intake roar, aggressive and exciting, no whistle, no turbo whine, no hiss, clean video game sound, seamless loop"
+  },
+  {
+    "round": 3,
+    "id": "j-hurlement-constant",
+    "name": "J · Hurlement brut à régime fixe (F revu)",
+    "note": "F sans les montées et descentes de régime",
+    "text": "Racing kart engine loop held at one constant high RPM, steady unchanging pitch, no revving up or down, no gear shifts, hard-edged high-revving inline-four wail with a sharp rasp on top of a solid mid-range growl, intense arcade racer sound, no whistle, no turbo whine, no hiss, no ambience, seamless loop"
+  },
+  {
+    "round": 3,
+    "id": "k-synthetique-medium",
+    "name": "K · Synthétique un cran plus bas (G revu)",
+    "note": "G un peu moins aigu, entre B et G",
+    "text": "Stylized arcade kart engine loop, smooth synthesized motor tone, steady pitched hum with a light pulsing rhythm, punchy and lively, clear and present but not muffled, slightly lower mid pitch with a warm body, clean and polished like a classic console racing game, no noise, no grit, not shrill, seamless loop"
+  },
+  {
+    "round": 4,
+    "id": "l-synthetique-grave",
+    "name": "L · Synthétique plus grave (K revu)",
+    "note": "K encore plus bas, plus doux à l'oreille",
+    "text": "Stylized arcade kart engine loop, smooth synthesized motor tone, steady low-mid pitched hum with a soft pulsing rhythm, warm rounded body, easy on the ears for long listening, clear but mellow, not muffled, not shrill, clean and polished like a classic console racing game, no noise, no grit, seamless loop"
+  },
+  {
+    "round": 4,
+    "id": "m-synthetique-doux",
+    "name": "M · Synthétique grave et régulier",
+    "note": "Comme L, avec une pulsation plus discrète",
+    "text": "Stylized arcade kart engine loop, smooth synthesized low-mid motor drone, deep warm hum with a very subtle even pulse, gentle and non-fatiguing, round and clean, not muffled, no harsh highs, polished console racing game sound, no noise, no grit, steady constant pitch, seamless loop"
+  }
+]

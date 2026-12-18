@@ -114,6 +114,21 @@ import {
   wadeSprite,
 } from "./hub-wade";
 import { TunnelTerrain, tunnelFloorAt } from "./hub-tunnels";
+import { Notice, NoticeService } from "./notices/notice.service";
+import { noticeSound } from "./notices/notice-sounds";
+import {
+  AnimalCalls,
+  TreantSteps,
+  treantStepSounds,
+  waterfallNear,
+} from "./animal-sounds";
+import { treantStride } from "./hub-wildlife";
+import {
+  AmbienceMix,
+  THUNDER_URLS,
+  ambienceTargets,
+  thunderFor,
+} from "./ambience";
 import { isCaveBat } from "./hub-wildlife";
 import {
   FOG_CLEAR,
@@ -147,9 +162,11 @@ import {
 } from "./weather/hub-rain-impacts";
 import {
   ItemBeeps,
+  ITEM_SOUNDS,
+  itemHeard,
+  itemLoopsHeard,
   itemVolume,
   playItemBeep,
-  playItemSound,
 } from "../world/item-sounds";
 import { playWaterNoise, waterNoiseVolume } from "./water-noise";
 import { Actions } from "../ai/ai-driver";
@@ -185,10 +202,11 @@ import { placeFocus } from "./hub-place-view";
 import {
   FaunaFocus,
   FaunaSeedReader,
+  faunaSeedGuess,
   FaunaTracker,
   faunaBearing,
 } from "./hub-fauna-track";
-import { faunaAround } from "./carnet/carnet-detect";
+import { FaunaSighting, faunaAround } from "./carnet/carnet-detect";
 import { islandAreaNames } from "./carnet/area-names";
 import { HubDoors } from "./hub-doors";
 import { DriverService } from "../services/driver.service";
@@ -544,6 +562,7 @@ export class HubService implements HubDebugHost {
   private settings = inject(SettingsService);
   readonly clock = inject(HubClockService);
   private carnet = inject(CarnetService);
+  private readonly notices = inject(NoticeService);
   private drivers = inject(DriverService);
   /** An online party: the other players' karts, this one's sent to them */
   private multi = inject(MultiService);
@@ -803,6 +822,14 @@ export class HubService implements HubDebugHost {
   private hearts: HeartBadges | null = null;
   /** The race's item boxes and their objects (null: none, no race) */
   private powers: Powers | null = null;
+  /** The ambience's loops, crossfaded from ground to ground */
+  private readonly ambienceMix = new AmbienceMix();
+  /** The animals' calls now and then */
+  private readonly animalCalls = new AnimalCalls();
+  /** The treants near the kart (found with the notebook's animals), their seeds, steps */
+  private treantsNear: FaunaSighting[] = [];
+  private readonly treantSeeds = new Map<string, number>();
+  private readonly treantSteps = new TreantSteps();
   /** The race's volcano erupting (Jungle Volcanique's: world/volcano.ts) */
   private volcano: Volcano | null = null;
   private raceStarting = false;
@@ -839,6 +866,7 @@ export class HubService implements HubDebugHost {
     this.running = true;
     this.paused = false;
     this.silent = false;
+    this.notices.onShown = this.noticeSound;
     this.container = container;
     if (typeof ResizeObserver !== "undefined") {
       this.sizeWatch = new ResizeObserver(() => this.resize());
@@ -1083,6 +1111,7 @@ export class HubService implements HubDebugHost {
   /** The garage's look of the player's kart, shown in 3D (kept for the next start) */
   setLook(look: Kart3dLook) {
     this.look = look;
+    this.audio.setPlayerVehicle(look.vehicle);
     if (this.player?.design && this.running) {
       void this.kart3d.show(this.player, look);
     }
@@ -1387,6 +1416,9 @@ export class HubService implements HubDebugHost {
     this.mirror?.dispose();
     this.mirror = null;
     this.mirrorToast = null;
+    if (this.notices.onShown === this.noticeSound) {
+      this.notices.onShown = null;
+    }
     this.faunaTracker.stop();
     this.placeView = null;
     this.faunaSeeds?.dispose();
@@ -2545,6 +2577,7 @@ export class HubService implements HubDebugHost {
           this.skyState.night,
           (bat) => this.mineBats?.seenFlying(bat.x, bat.y) ?? false
         );
+        this.animalSound(now, animals, x, y);
         // (Gorge rouage's airship: seen from the kart's camera, out of the tunnels)
         const airship = this.airship?.sighting(
           camera,
@@ -3160,6 +3193,118 @@ export class HubService implements HubDebugHost {
     return Math.atan2(this.viewDir.y, this.viewDir.x);
   }
 
+  /**
+   * The ambience where the kart is (each frame): its ground's loop (the biome, a
+   * cave; the crickets at night), the weather over it, a thunder after a flash
+   */
+  private ambienceSound(
+    dt: number,
+    x: number,
+    y: number,
+    local: {
+      rain: number;
+      drizzle: number;
+      wind: number;
+      snow: number;
+      sand: number;
+      lightning: number;
+    }
+  ) {
+    const island = this.island;
+    if (!island) {
+      return;
+    }
+    const cave = (this.terrain?.inside ?? -1) >= 0;
+    const targets = ambienceTargets({
+      biome: island.inside(x, y) ? island.biomeAt(x, y).id : "sea",
+      night: this.skyState.night,
+      cave,
+      weather: local,
+    });
+    if (!cave) {
+      const fall = waterfallNear(island, x, y);
+      if (fall > 0.001) {
+        targets.set(
+          "waterfall",
+          Math.min(1, (targets.get("waterfall") ?? 0) + fall)
+        );
+      }
+      this.treantSound(x, y);
+    }
+    this.ambienceMix.step(targets, dt);
+    this.audio.updateAmbience(this.ambienceMix.heard());
+    if (this.events.struck && !cave) {
+      const thunder = thunderFor(local.lightning);
+      this.audio.playFile(
+        THUNDER_URLS[thunder.kind],
+        thunder.volume,
+        1,
+        "ambience",
+        thunder.delay
+      );
+    }
+  }
+
+  /** A notification's card shown: its sound (a place, the notebook, a success) */
+  private noticeSound = (notice: Notice) => {
+    const sound = noticeSound(notice);
+    if (sound && !this.silent) {
+      this.audio.playFile(sound.url, sound.volume);
+    }
+  };
+
+  /**
+   * The animals around (the notebook's, every quarter of a second): now and then one
+   * of them calls; the treants among them kept for their steps (treantSound)
+   */
+  private animalSound(
+    now: number,
+    animals: readonly FaunaSighting[],
+    x: number,
+    y: number
+  ) {
+    this.treantsNear = animals.filter((a) => a.species === "treant" && a.at);
+    const cry = this.animalCalls.update(now / 1000, animals, x, y);
+    if (cry && !this.silent) {
+      this.audio.playFile(cry.url, cry.volume, cry.rate, "ambience");
+    }
+  }
+
+  /** The treants near the kart: a thud and a creak at each of their steps */
+  private treantSound(x: number, y: number) {
+    for (const treant of this.treantsNear) {
+      const at = treant.at!;
+      let seed = this.treantSeeds.get(treant.key);
+      if (seed === undefined) {
+        // (its seed from the GPU, as its shader walks it: the guess meanwhile)
+        seed = faunaSeedGuess(at.x, -at.y);
+        this.treantSeeds.set(treant.key, seed);
+        if (this.renderer) {
+          this.faunaSeeds ??= new FaunaSeedReader();
+          void this.faunaSeeds
+            .seedOf(this.renderer, at.x, -at.y)
+            .then((s) => this.treantSeeds.set(treant.key, s));
+        }
+      }
+      const stride = treantStride(seed, HUB_WIND.uWindPhase.value);
+      if (!this.treantSteps.step(treant.key, stride.phase, stride.moving)) {
+        continue;
+      }
+      // (where it walks: its lane turned and scaled with its prop, y down the island)
+      const scale = at.scale || 1;
+      const cos = Math.cos(at.rotation ?? 0) * scale;
+      const sin = Math.sin(at.rotation ?? 0) * scale;
+      const tx = at.x + stride.x * cos - stride.y * sin;
+      const ty = at.y - (stride.x * sin + stride.y * cos);
+      if (this.silent) {
+        continue;
+      }
+      for (const s of treantStepSounds(Math.hypot(tx - x, ty - y))) {
+        this.audio.playFile(s.url, s.volume, s.rate, "ambience");
+      }
+    }
+  }
+
   private updateSky(
     delta: number,
     camera: Vector3,
@@ -3183,6 +3328,7 @@ export class HubService implements HubDebugHost {
     weather.update(dt, this.clock.total(), x, y, this.island);
     const local = weather.local;
     this.events.update(dt, local.lightning, local.quake);
+    this.ambienceSound(Math.min(0.1, delta / 1000) || 1 / 60, x, y, local);
     applyWeather(sky, local, day, this.events.flash);
     setHubLight(sky);
     for (let b = 0; b < weather.biomeParams.length; b++) {
@@ -5058,11 +5204,11 @@ export class HubService implements HubDebugHost {
           this.audio.playSound(key);
         }
       },
-      itemSound: (kind, x, y) => {
-        const player = race.player;
-        const volume = itemVolume(x - player.x, y - player.y);
+      itemSound: (kind, x, y, heardBy) => {
+        const volume = itemHeard(x, y, race.player, heardBy);
         if (volume > 0 && !this.silent) {
-          this.audio.synth((ctx, out) => playItemSound(kind, ctx, out, volume));
+          const sound = ITEM_SOUNDS[kind];
+          this.audio.playFile(sound.url, sound.volume * volume);
         }
       },
     };
@@ -5454,6 +5600,15 @@ export class HubService implements HubDebugHost {
     } else {
       this.audio.stopSound(SoundKey.drift);
     }
-    this.audio.updateEngine(player);
+    // (the nearest karts heard too: the race's, the other players')
+    const others = [
+      ...(this.race?.racers ?? []),
+      ...(this.remotes?.kartRacers() ?? []),
+    ];
+    const now = performance.now();
+    this.audio.updateEngine(player, now, others);
+    this.audio.updateLoops(
+      itemLoopsHeard(this.powers?.soundLoops(now) ?? [], player)
+    );
   }
 }

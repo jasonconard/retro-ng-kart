@@ -278,6 +278,11 @@ export class Racer {
   tint: number | null;
   /** Race time when it crossed the finish line of the last lap (ms), null: racing */
   finishTime: number | null;
+  /**
+   * Its vehicle's model as its 3D kart shows it (kart, drakkar, carotte: its engine's
+   * sound), undefined: not shown in 3D (the player's garage one, else a kart)
+   */
+  vehicle?: string;
 
   /** State at the previous physics tick, for the interpolated rendering */
   prevX: number;

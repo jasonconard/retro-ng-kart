@@ -26,7 +26,8 @@ describe("SettingsService", () => {
     expect(setVolumes).toHaveBeenLastCalledWith(
       1,
       volumeGain(DEFAULT_SETTINGS.musicVolume),
-      volumeGain(DEFAULT_SETTINGS.effectsVolume)
+      volumeGain(DEFAULT_SETTINGS.effectsVolume),
+      volumeGain(DEFAULT_SETTINGS.ambienceVolume)
     );
   });
 
@@ -34,7 +35,12 @@ describe("SettingsService", () => {
     const service = TestBed.inject(SettingsService);
     service.update({ muted: true, musicVolume: 4 });
     TestBed.tick();
-    expect(setVolumes).toHaveBeenLastCalledWith(0, 0.5, 1);
+    expect(setVolumes).toHaveBeenLastCalledWith(
+      0,
+      0.5,
+      1,
+      volumeGain(DEFAULT_SETTINGS.ambienceVolume)
+    );
     expect(
       JSON.parse(localStorage.getItem("retro-ng-kart.settings.v1") ?? "{}")
     ).toEqual(expect.objectContaining({ muted: true, musicVolume: 4 }));

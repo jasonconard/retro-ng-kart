@@ -68,6 +68,7 @@ export class HubKart3d {
     }
     this.clear();
     this.kart = kart;
+    racer.vehicle = look.vehicle;
     // as long as the hitbox (the collisions' kart), whatever its gabarit
     const metres = kart.footprint.l;
     this.scale = (SIZE * racer.hitHalfLength * 2) / Math.max(0.5, metres);

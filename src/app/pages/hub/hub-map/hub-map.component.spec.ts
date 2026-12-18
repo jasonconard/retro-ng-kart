@@ -100,6 +100,7 @@ describe("HubMapComponent: the island's big map", () => {
             playSound: () => undefined,
             stopSound: () => undefined,
             synth: () => undefined,
+            playFile: () => undefined,
           },
         },
       ],

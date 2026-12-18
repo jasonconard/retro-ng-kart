@@ -1816,6 +1816,32 @@ const treantPlace = (seed: number, t: number) => {
   };
 };
 
+/**
+ * Its stride at `t` (as its motion's shader works it out): where it is (model units),
+ * its legs' phase (a foot down each time it passes π/2 + kπ) and how much it walks
+ * (0 still .. 1 striding: slowing down at its lane's ends, turning round)
+ */
+export const treantStride = (seed: number, t: number) => {
+  const lap = fract(t / TREANT_LAP + seed);
+  const back = lap >= 0.5 ? 1 : 0;
+  const q = fract(lap * 2);
+  const u = clamp01(q / TREANT_SHARE);
+  const turning = clamp01((q - TREANT_SHARE) / (1 - TREANT_SHARE));
+  const { x, y } = treantPlace(seed, t);
+  return {
+    x,
+    y,
+    phase:
+      (back * 2 * TREANT_WALK + TREANT_WALK * (1 - Math.cos(Math.PI * u))) *
+        TREANT_STRIDE +
+      TAU * turning,
+    moving: Math.max(
+      clamp01(Math.sin(Math.PI * u) * 2.5),
+      0.6 * Math.sin(Math.PI * turning)
+    ),
+  };
+};
+
 export const WILDLIFE: Record<string, WildType> = {
   /**
    * Up an oak's trunk, a pause under its leaves, down again head first, a pause at

@@ -70,6 +70,8 @@ export class NoticeService {
   private readonly started = new Map<number, number>();
   private nextId = 1;
   readonly paused = signal(false);
+  /** Told each card shown (the hub plays its sound) */
+  onShown: ((notice: Notice) => void) | null = null;
 
   /** The cards shown: the successes first, then the newest above */
   readonly shown = computed(() =>
@@ -143,6 +145,10 @@ export class NoticeService {
       this.queue.set(rest);
       this.shownList.update((list) => [...list, next]);
       this.start(next);
+      // (a card back from the pause, its time already started: heard once)
+      if (next.left === next.time) {
+        this.onShown?.(next);
+      }
     }
   }
 

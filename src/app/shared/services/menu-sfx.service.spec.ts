@@ -24,6 +24,9 @@ describe("MenuSfxService", () => {
       <button id="back" data-sfx="back">Back</button>
       <button id="mute" data-sfx="none">Test</button>
       <button id="off" disabled>Off</button>
+      <button id="locked" aria-disabled="true">Locked</button>
+      <button id="panel" aria-expanded="false">More</button>
+      <button id="opened" aria-expanded="true">Less</button>
       <p id="text">Text</p>`;
     const at = (id: string) => root.querySelector(`#${id}`);
     expect(MenuSfxService.clickSound(at("inner"))).toBe("confirm");
@@ -31,6 +34,9 @@ describe("MenuSfxService", () => {
     expect(MenuSfxService.clickSound(at("back"))).toBe("back");
     expect(MenuSfxService.clickSound(at("mute"))).toBeNull();
     expect(MenuSfxService.clickSound(at("off"))).toBeNull();
+    expect(MenuSfxService.clickSound(at("locked"))).toBe("error");
+    expect(MenuSfxService.clickSound(at("panel"))).toBe("open");
+    expect(MenuSfxService.clickSound(at("opened"))).toBe("move");
     expect(MenuSfxService.clickSound(at("text"))).toBeNull();
   });
 });

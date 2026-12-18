@@ -53,6 +53,8 @@ export interface Settings {
   masterVolume: number;
   musicVolume: number;
   effectsVolume: number;
+  /** The ambience's volume (nature, weather, animals, 0 to 10) */
+  ambienceVolume: number;
   muted: boolean;
   quality: Quality;
   /**
@@ -135,6 +137,7 @@ export const DEFAULT_SETTINGS: Settings = {
   masterVolume: 10,
   musicVolume: 8,
   effectsVolume: 8,
+  ambienceVolume: 8,
   muted: false,
   quality: "normal",
   renderer: "auto",
@@ -353,7 +356,8 @@ export class SettingsService {
       this.audio.setVolumes(
         s.muted ? 0 : s.masterVolume / 10,
         volumeGain(s.musicVolume),
-        volumeGain(s.effectsVolume)
+        volumeGain(s.effectsVolume),
+        volumeGain(s.ambienceVolume)
       );
     });
     // (the menus' motion off: a class on <html> that stills them, see styles/_motion.scss)
@@ -444,6 +448,7 @@ export class SettingsService {
       "masterVolume",
       "musicVolume",
       "effectsVolume",
+      "ambienceVolume",
     ] as const) {
       result[key] = Math.min(10, Math.max(0, Math.round(result[key])));
     }

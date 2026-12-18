@@ -197,6 +197,11 @@ export class HubRemoteKarts {
     this.scene.add(this.own);
   }
 
+  /** The other players' karts shown (their engines heard) */
+  kartRacers(): Racer[] {
+    return [...this.karts.values()].filter((k) => k.shown).map((k) => k.racer);
+  }
+
   /** The players now: karts added, changed (driver, vehicle) or removed */
   sync(players: readonly RemotePlayer[]) {
     for (const [id, kart] of this.karts) {
@@ -268,6 +273,7 @@ export class HubRemoteKarts {
       racer.x = racer.prevX = at.x;
       racer.y = racer.prevY = at.y;
       racer.rotation = racer.prevRotation = at.rotation;
+      racer.speed = at.speed;
       obj.position.set(at.x, -at.y, at.z + racer.zBeforeJump);
       obj.quaternion.identity();
       racer.design.material.color.copy(this.color);

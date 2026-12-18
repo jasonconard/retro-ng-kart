@@ -127,14 +127,20 @@ import { Traps } from "../traps/traps";
 import { AntiGravity } from "../world/antigravity";
 import { AntiGravityRig } from "../world/antigravity-rig";
 import { SurfacePlacer } from "../world/antigravity-place";
+import {
+  AmbienceMix,
+  CIRCUIT_AMBIENCE_SCALE,
+  circuitAmbience,
+} from "../hub/ambience";
 import { AntiGravityView } from "../world/antigravity-view";
 import { playAntiGravitySound } from "../world/antigravity-sound";
 import { Honker, playHonkSound } from "../race/honk-sound";
 import {
   ItemBeeps,
-  itemVolume,
+  ITEM_SOUNDS,
+  itemHeard,
+  itemLoopsHeard,
   playItemBeep,
-  playItemSound,
 } from "../world/item-sounds";
 import { HIT_SPIN, spinKart } from "../traps/trap";
 import { playTrapSound } from "../traps/trap-sounds";
@@ -393,6 +399,8 @@ export class GameService {
   private placedSprites: PlacedSprite[] = [];
   private challengeObjects: ChallengeObjects | null = null;
   private powers: Powers | null = null;
+  /** The circuit's ambience (its loops, its weather's) */
+  private ambienceMix = new AmbienceMix();
   /** The next power failure (ms) */
   private blackoutAt = 0;
   /** The object key was held at the last tick (one use per press) */
@@ -601,6 +609,7 @@ export class GameService {
         });
       }
 
+      this.ambienceMix = new AmbienceMix();
       const sub = this.loadResources().subscribe({
         next: () => {
           this.prepareAi();
@@ -2366,13 +2375,11 @@ export class GameService {
           this.audioService.playSound(key);
         }
       },
-      itemSound: (kind, x, y) => {
-        const player = this.race.player;
-        const volume = itemVolume(x - player.x, y - player.y);
+      itemSound: (kind, x, y, heardBy) => {
+        const volume = itemHeard(x, y, this.race.player, heardBy);
         if (volume > 0) {
-          this.audioService.synth((ctx, out) =>
-            playItemSound(kind, ctx, out, volume)
-          );
+          const sound = ITEM_SOUNDS[kind];
+          this.audioService.playFile(sound.url, sound.volume * volume);
         }
       },
     };
@@ -2518,7 +2525,20 @@ export class GameService {
       this.audioService.stopSound(SoundKey.drift);
     }
 
-    this.audioService.updateEngine(player);
+    const now = performance.now();
+    this.audioService.updateEngine(player, now, this.race.racers);
+    this.audioService.updateLoops(
+      itemLoopsHeard(this.powers?.soundLoops(now) ?? [], player)
+    );
+    // (the circuit's ambience, quiet under its music: faded in at the start)
+    const circuit = this.race.circuit;
+    this.ambienceMix.step(
+      circuitAmbience(circuit.id, circuit.weather?.type ?? null),
+      1 / 60
+    );
+    this.audioService.updateAmbience(
+      this.ambienceMix.heard(CIRCUIT_AMBIENCE_SCALE)
+    );
   }
 
   private defineDriverMaterial(actions: Actions, now: number) {

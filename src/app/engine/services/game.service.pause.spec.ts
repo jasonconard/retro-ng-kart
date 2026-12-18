@@ -36,6 +36,7 @@ describe("GameService: the pause in the background", () => {
     pauseSound: vi.fn(),
     resumeSound: vi.fn(),
     synth: vi.fn(),
+    playFile: vi.fn(),
     suspend: vi.fn(() => Promise.resolve()),
     resume: vi.fn(() => Promise.resolve(true)),
   };

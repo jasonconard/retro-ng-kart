@@ -32,6 +32,7 @@ const SILENT = {
   playSound: () => undefined,
   stopSound: () => undefined,
   synth: () => undefined,
+  playFile: () => undefined,
 };
 
 /** The hub's private parts the test reaches */

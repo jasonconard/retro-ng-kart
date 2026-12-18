@@ -46,7 +46,12 @@ import { LOB_MIN_SHARE, aimFor, aimWay, lobShare } from "./power-aim";
 import { Point } from "../models/point";
 import { HEAVY_SPIN } from "../models/flip";
 import { SurfacePlacer } from "./antigravity-place";
-import { HomingThing, ItemSoundKind } from "./item-sounds";
+import {
+  HomingThing,
+  ItemLoopKind,
+  ItemSoundKind,
+  UFO_WARN_DISTANCE,
+} from "./item-sounds";
 
 const IMG = "assets/img/powers/";
 
@@ -109,6 +114,29 @@ export const UFO_MAX = 2;
  * its prey), its beam (ticks; the hit at its middle), its flight away (ticks), its
  * longest life (ticks), its saucer's radius
  */
+/**
+ * The sound of an object as it is used (heard by its kart, the others by their
+ * distance). Not here: the lightning (where it strikes), the rock and the thrown
+ * potion (where they land), the rainbow (a loop while it lasts)
+ */
+const USE_SOUNDS: Partial<Record<PowerId, ItemSoundKind>> = {
+  shockwave: "shockwave",
+  carrot: "carrot",
+  burger: "burger",
+  magicHat: "magicHat",
+  oil: "oil",
+  shield: "shield",
+  shuriken: "shuriken",
+  shootingStar: "shootingStar",
+  tripleStar: "shootingStar",
+  snatch: "snatch",
+  ufo: "ufo",
+  missile: "missile",
+  tripleMissile: "missile",
+  elekBall: "elekBall",
+  comet: "comet",
+};
+
 const UFO = {
   height: 18,
   speed: 4.5,
@@ -284,8 +312,16 @@ export interface PowerHost {
   /** Two karts swap their places (the race's progress too) */
   swap(a: Racer, b: Racer): void;
   sound(kind: "pickup" | "use" | "hit"): void;
-  /** An item's own sound where it happens (heard by its distance to the player) */
-  itemSound?(kind: ItemSoundKind, x: number, y: number): void;
+  /**
+   * An item's own sound where it happens: full for the player when it is one of
+   * `heardBy` (its object, or one striking it), else heard by its distance
+   */
+  itemSound?(
+    kind: ItemSoundKind,
+    x: number,
+    y: number,
+    heardBy?: readonly (Racer | null)[]
+  ): void;
   /** Draws the object of a box (default: by the kart's place in the race) */
   draw?(racer: Racer): PowerId;
   /** A kart was hit (it spins out) */
@@ -484,6 +520,8 @@ type Thing =
       age: number;
       model: Group;
       beam: Mesh;
+      /** Its approach heard by its prey (once) */
+      warned?: boolean;
     }
   | {
       kind: "flash";
@@ -1003,6 +1041,10 @@ export class Powers {
     }
     const f = forward(racer);
     const level = this.levelOf(racer);
+    const used = USE_SOUNDS[power];
+    if (used) {
+      this.host.itemSound?.(used, racer.x, racer.y, [racer]);
+    }
     switch (power) {
       case "shockwave": {
         this.shockwave(racer, now);
@@ -1024,6 +1066,13 @@ export class Powers {
             level
           );
         }
+        // (the bolt heard where it strikes: full by its kart and by the one struck)
+        this.host.itemSound?.(
+          "lightning",
+          target?.x ?? racer.x,
+          target?.y ?? racer.y,
+          [racer, target]
+        );
         if (target) {
           this.flash(
             now,
@@ -1050,7 +1099,6 @@ export class Powers {
       case "magicHat": {
         // (the kart's speed ahead, its own the way aimed: ahead, as before)
         const ahead = Math.max(0, racer.speed);
-        this.host.itemSound?.("wind", racer.x, racer.y);
         this.things.push({
           kind: "hat",
           x: racer.x + way.x * 6,
@@ -1066,7 +1114,6 @@ export class Powers {
       }
       case "oil": {
         this.dropOil(racer, now);
-        this.host.itemSound?.("splash", racer.x, racer.y);
         break;
       }
       case "shield": {
@@ -1087,6 +1134,7 @@ export class Powers {
           );
           break;
         }
+        this.host.itemSound?.("potion", racer.x, racer.y, [racer]);
         this.dropPuddle(
           racer,
           racer.x - f.x * DROP_BEHIND,
@@ -1327,7 +1375,6 @@ export class Powers {
       model,
       foe: !target && this.foe !== null,
     });
-    this.host.itemSound?.("launch", x, y);
   }
 
   /**
@@ -1588,9 +1635,15 @@ export class Powers {
                 thing.z + Math.max(UFO.climb, floor - thing.z - UFO.height)
               )
             : thing.z + (floor - thing.z) * 0.05;
+        if (!thing.warned && dist < UFO_WARN_DISTANCE) {
+          // (heard coming by its prey: it passes over it at the sound's end)
+          thing.warned = true;
+          this.host.itemSound?.("ufoApproach", thing.x, thing.y, [t]);
+        }
         if (dist < 4 && t.fallStart < 0) {
           thing.phase = "beam";
           thing.ticks = 0;
+          this.host.itemSound?.("ufoLaser", t.x, t.y, [t]);
         }
         break;
       }
@@ -1981,6 +2034,20 @@ export class Powers {
       now >= racer.powerRollUntil &&
       racer.fallStart < 0
     );
+  }
+
+  /** The items heard as long as they last: each kart's stars round it, its rainbow */
+  soundLoops(now: number): { racer: Racer; kind: ItemLoopKind }[] {
+    const loops: { racer: Racer; kind: ItemLoopKind }[] = [];
+    for (const racer of this.racers) {
+      if (this.orbiting(racer, now)) {
+        loops.push({ racer, kind: "tripleStar" });
+      }
+      if (racer.rainbowUntil > now) {
+        loops.push({ racer, kind: "rainbow" });
+      }
+    }
+    return loops;
   }
 
   /** One star of the kart's round it gone (broken, or into a kart) */
@@ -2616,10 +2683,10 @@ export class Powers {
         }
         if (thing.payload === "rock") {
           this.explode(thing.x, thing.y, now, thing.owner, thing.level);
-          this.host.itemSound?.("boom", thing.x, thing.y);
+          this.host.itemSound?.("rock", thing.x, thing.y);
         } else {
           this.dropPuddle(thing.owner, thing.x, thing.y, now, thing.level);
-          this.host.itemSound?.("shatter", thing.x, thing.y);
+          this.host.itemSound?.("potion", thing.x, thing.y);
         }
         return false;
       }

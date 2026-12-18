@@ -2,7 +2,32 @@ import { Injectable } from "@angular/core";
 import { Sound, SoundKey } from "../models/sound";
 import { AudioLoader, AudioListener, Audio } from "three";
 import { Racer } from "../models/racer";
-import { EngineState, EngineVoice, playEngine } from "../race/engine-sound";
+import {
+  ENGINE_LOOP_URLS,
+  ENGINE_NEAR_GAIN,
+  EngineLoopId,
+  EngineRev,
+  EngineTone,
+  engineLoopOf,
+  nearEngines,
+} from "../race/engine-loops";
+import { loopBounds } from "./sound-buffers";
+
+/** Which volume of the settings a sound follows */
+export type SoundChannel = "effects" | "ambience";
+
+/** A kart's engine playing: its loop's voice and its rpm */
+interface EngineSlot {
+  loop: EngineLoopId;
+  voice: LoopVoice;
+  rev: EngineRev;
+}
+
+/** A recorded loop playing: `set` its rate and volume (0 to 1, eased), `stop` it */
+export interface LoopVoice {
+  set(rate: number, volume: number): void;
+  stop(): void;
+}
 
 @Injectable({
   providedIn: "root",
@@ -16,17 +41,26 @@ export class AudioService {
   private master = 1;
   private music = 1;
   private effects = 1;
-  /** The player's engine: synthesized (no file), played from SoundKey.engine to its stop */
-  private engine: {
-    loop: { set(volume: number): void; stop(): void };
-    voice: EngineVoice;
-  } | null = null;
-  private engineState = new EngineState();
+  /** The ambience's gain (nature, weather, animals: its own slider) */
+  private ambience = 1;
+  /**
+   * The engines, played from SoundKey.engine to its stop: the player's, and the
+   * nearest karts' (each with its vehicle's loop)
+   */
+  private engineOn = false;
+  private engines = new Map<Racer, EngineSlot>();
   private engineAt = 0;
+  /** The player's vehicle (its garage's look): its engine's loop */
+  private playerVehicle: string | null = null;
+  /** The item loops playing (updateLoops), by what plays them */
+  private loops = new Map<string, { url: string; voice: LoopVoice }>();
+  /** The ambience's loops playing (updateAmbience), by what plays them */
+  private ambienceLoops = new Map<string, { url: string; voice: LoopVoice }>();
+  /** Decoded files (each loaded once; null: missing or not decodable) */
+  private buffers = new Map<string, Promise<AudioBuffer | null>>();
 
-  // Drift sound; the engine is synthesized (playEngine), the music is the circuit's
-  // one (setSound), item sounds are to come (playSound / stopSound ignore a sound
-  // without file).
+  // Drift sound; the engines are recorded loops (engine-loops), the music is the
+  // circuit's one (setSound); a sound without file is ignored by playSound / stopSound.
   constructor() {
     this.sounds[SoundKey.drift] = {
       url: "assets/wav/drift.wav",
@@ -239,10 +273,16 @@ export class AudioService {
    * The settings' volumes: `master` for every sound (0: muted), `music` and
    * `effects` (gains: 1, the sounds as they were made)
    */
-  setVolumes(master: number, music: number, effects: number) {
+  setVolumes(
+    master: number,
+    music: number,
+    effects: number,
+    ambience = effects
+  ) {
     this.master = master;
     this.music = music;
     this.effects = effects;
+    this.ambience = ambience;
     this.audioListener?.setMasterVolume(master);
     for (const [key, sound] of this.sounds.entries()) {
       if (sound?.ready) {
@@ -296,44 +336,239 @@ export class AudioService {
     };
   }
 
-  /** The engine started (once): silent until updateEngine gives it its tone */
-  private startEngine() {
-    if (this.engine) {
-      return;
-    }
-    let voice!: EngineVoice;
-    const loop = this.synthLoop((ctx, out) => {
-      voice = playEngine(ctx, out);
-      return voice.stop;
-    });
-    if (loop) {
-      this.engine = { loop, voice };
-      this.engineState.reset();
-      this.engineAt = 0;
-    }
+  /** The player's vehicle (its 3D look's model): the loop its engine plays */
+  setPlayerVehicle(vehicle: string | null) {
+    this.playerVehicle = vehicle;
   }
 
-  private stopEngine() {
-    this.engine?.loop.stop();
-    this.engine = null;
+  /** A sound file decoded (loaded once, shared); null if it cannot be */
+  buffer(url: string): Promise<AudioBuffer | null> {
+    let buffer = this.buffers.get(url);
+    if (!buffer) {
+      buffer = new Promise((resolve) => {
+        if (!this.audioLoader) {
+          resolve(null);
+          return;
+        }
+        this.audioLoader.load(url, resolve, undefined, () => resolve(null));
+      });
+      this.buffers.set(url, buffer);
+    }
+    return buffer;
   }
 
   /**
-   * The engine following the player's kart (each frame): its gear, its load and the
-   * light effects (EngineState); silent when muted. Nothing when it is stopped (the
-   * pause, the end of a race).
+   * A recorded loop (its file's padding skipped), silent until `set`: the effects'
+   * volume, then the master one. Null: no audio context yet
    */
-  updateEngine(racer: Racer, now = performance.now()) {
-    if (!this.engine) {
+  loopVoice(url: string, channel: SoundChannel = "effects"): LoopVoice | null {
+    const listener = this.audioListener;
+    if (!listener) {
+      return null;
+    }
+    const ctx = listener.context;
+    const out = ctx.createGain();
+    out.gain.value = 0;
+    out.connect(listener.getInput());
+    let source: AudioBufferSourceNode | null = null;
+    let rate = 1;
+    let stopped = false;
+    void this.buffer(url).then((buffer) => {
+      if (!buffer || stopped) {
+        return;
+      }
+      const bounds = loopBounds(buffer.getChannelData(0), buffer.sampleRate);
+      source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.loop = true;
+      source.loopStart = bounds.start;
+      source.loopEnd = bounds.end;
+      source.playbackRate.value = rate;
+      source.connect(out);
+      source.start(0, bounds.start);
+    });
+    return {
+      set: (r, volume) => {
+        rate = r;
+        const now = ctx.currentTime;
+        source?.playbackRate.setTargetAtTime(r, now, 0.05);
+        out.gain.setTargetAtTime(volume * this.channelGain(channel), now, 0.08);
+      },
+      stop: () => {
+        stopped = true;
+        try {
+          source?.stop();
+        } catch {
+          // (never started)
+        }
+        out.disconnect();
+      },
+    };
+  }
+
+  /**
+   * A recorded effect played once (a menu's, an item's): `volume` 0 to 1 (times the
+   * effects' one, then the master one), `rate` its speed (and pitch). Nothing when
+   * the effects are off or before the audio context
+   */
+  playFile(
+    url: string,
+    volume = 1,
+    rate = 1,
+    channel: SoundChannel = "effects",
+    delay = 0
+  ) {
+    const listener = this.audioListener;
+    const gain = this.channelGain(channel);
+    if (!listener || gain <= 0 || volume <= 0) {
+      return;
+    }
+    const ctx = listener.context;
+    void this.buffer(url).then((buffer) => {
+      if (!buffer) {
+        return;
+      }
+      const out = ctx.createGain();
+      out.gain.value = volume * gain;
+      out.connect(listener.getInput());
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.playbackRate.value = rate;
+      source.connect(out);
+      source.onended = () => out.disconnect();
+      source.start(ctx.currentTime + delay);
+    });
+  }
+
+  /** The engines on (once): silent until updateEngine gives them their tone */
+  private startEngine() {
+    if (this.engineOn) {
+      return;
+    }
+    this.engineOn = true;
+    this.engineAt = 0;
+  }
+
+  private stopEngine() {
+    this.engineOn = false;
+    for (const slot of this.engines.values()) {
+      slot.voice.stop();
+    }
+    this.engines.clear();
+    this.updateLoops(new Map());
+    this.updateAmbience(new Map());
+  }
+
+  /**
+   * The recorded loops of the race's items (the stars round a kart, a rainbow
+   * boost), as asked each frame: those asked play at their volume, the others stop.
+   * None while the engines are off (the pause, the end of a race)
+   */
+  updateLoops(wanted: ReadonlyMap<string, { url: string; volume: number }>) {
+    this.playLoops(this.loops, this.engineOn ? wanted : new Map(), "effects");
+  }
+
+  /**
+   * The ambience's loops (the ground's, the weather's), as asked each frame, on the
+   * ambience's volume. None while the engines are off (the pause, out of a game)
+   */
+  updateAmbience(wanted: ReadonlyMap<string, { url: string; volume: number }>) {
+    this.playLoops(
+      this.ambienceLoops,
+      this.engineOn ? wanted : new Map(),
+      "ambience"
+    );
+  }
+
+  /** A set of loops brought to what is asked: new ones started, the others stopped */
+  private playLoops(
+    playing: Map<string, { url: string; voice: LoopVoice }>,
+    asked: ReadonlyMap<string, { url: string; volume: number }>,
+    channel: SoundChannel
+  ) {
+    for (const [key, loop] of playing) {
+      if (asked.get(key)?.url !== loop.url) {
+        loop.voice.stop();
+        playing.delete(key);
+      }
+    }
+    for (const [key, want] of asked) {
+      let loop = playing.get(key);
+      if (!loop) {
+        const voice = this.loopVoice(want.url, channel);
+        if (!voice) {
+          continue;
+        }
+        loop = { url: want.url, voice };
+        playing.set(key, loop);
+      }
+      loop.voice.set(1, this.master > 0 ? want.volume : 0);
+    }
+  }
+
+  /** The loop a racer's engine plays: its vehicle's (the player's garage one) */
+  private engineLoop(racer: Racer, player: Racer): EngineLoopId {
+    return engineLoopOf(
+      racer.vehicle ?? (racer === player ? this.playerVehicle : null)
+    );
+  }
+
+  /** A racer's engine slot, (re)made when its vehicle changed; null: no context */
+  private engineSlot(racer: Racer, loop: EngineLoopId): EngineSlot | null {
+    const slot = this.engines.get(racer);
+    if (slot?.loop === loop) {
+      return slot;
+    }
+    slot?.voice.stop();
+    const voice = this.loopVoice(ENGINE_LOOP_URLS[loop]);
+    if (!voice) {
+      this.engines.delete(racer);
+      return null;
+    }
+    const made = { loop, voice, rev: new EngineRev() };
+    this.engines.set(racer, made);
+    return made;
+  }
+
+  /**
+   * The engines following the karts (each frame): the player's at full volume, the
+   * nearest `others` (AIs, other players) by their distance; silent when muted.
+   * Nothing when they are stopped (the pause, the end of a race).
+   */
+  updateEngine(
+    racer: Racer,
+    now = performance.now(),
+    others: readonly Racer[] = []
+  ) {
+    if (!this.engineOn) {
       return;
     }
     const dt = this.engineAt
       ? Math.min(0.1, Math.max(0, (now - this.engineAt) / 1000))
       : 1 / 60;
     this.engineAt = now;
-    const tone = this.engineState.step(racer, dt);
-    this.engine.voice.tune(tone);
-    this.engine.loop.set(this.master > 0 ? tone.volume : 0);
+    const heard = new Map<Racer, number>([[racer, 1]]);
+    for (const near of nearEngines(
+      racer,
+      others.filter((o) => o !== racer)
+    )) {
+      heard.set(near.racer, near.hear * ENGINE_NEAR_GAIN);
+    }
+    for (const [kart, slot] of this.engines) {
+      if (!heard.has(kart)) {
+        slot.voice.stop();
+        this.engines.delete(kart);
+      }
+    }
+    for (const [kart, hear] of heard) {
+      const loop = this.engineLoop(kart, racer);
+      const slot = this.engineSlot(kart, loop);
+      if (!slot) {
+        continue;
+      }
+      const tone: EngineTone = slot.rev.step(kart, dt, loop);
+      slot.voice.set(tone.rate, this.master > 0 ? tone.volume * hear : 0);
+    }
   }
 
   /** Is this sound music (else an effect) */
@@ -344,6 +579,10 @@ export class AudioService {
       SoundKey.stageFailed,
       SoundKey.menuMusic,
     ].includes(soundKey);
+  }
+
+  private channelGain(channel: SoundChannel): number {
+    return channel === "ambience" ? this.ambience : this.effects;
   }
 
   private gain(soundKey: SoundKey): number {

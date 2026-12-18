@@ -59,6 +59,7 @@ const SILENT = {
   playSound: () => undefined,
   stopSound: () => undefined,
   synth: () => undefined,
+  playFile: () => undefined,
 };
 
 describe("the pad's reading", () => {

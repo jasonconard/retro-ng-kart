@@ -9,6 +9,7 @@ const SILENT = {
   playSound: () => undefined,
   stopSound: () => undefined,
   synth: () => undefined,
+  playFile: () => undefined,
 };
 
 function key(key: string): KeyboardEvent {
