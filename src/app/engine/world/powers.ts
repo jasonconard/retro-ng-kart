@@ -22,6 +22,7 @@ import {
   TextureLoader,
   Vector3,
 } from "three";
+import { bounceOff } from "./bounce";
 import { RacingLine } from "../ai/racing-line";
 import { Racer } from "../models/racer";
 import {
@@ -2595,8 +2596,8 @@ export class Powers {
   }
 
   /**
-   * A shooting star's step: straight on, off a wall or an obstacle (the wall's side
-   * it meets turns it back: its way across or along it), gone after its last bounce;
+   * A shooting star's step: straight on, off a wall or an obstacle (its way mirrored
+   * about the surface's normal, Pong-like), gone after its last bounce;
    * the first kart it touches slides out (its thrower too once it came back). False:
    * gone.
    */
@@ -2622,19 +2623,12 @@ export class Powers {
       }
       thing.bounces--;
       thing.bounced = true;
-      const acrossX = this.blocked(thing, nx, thing.y);
-      const acrossY = this.blocked(thing, thing.x, ny);
-      if (acrossX) {
-        thing.vx = -thing.vx;
-      }
-      if (acrossY) {
-        thing.vy = -thing.vy;
-      }
-      if (!acrossX && !acrossY) {
-        // (a corner met head on: straight back)
-        thing.vx = -thing.vx;
-        thing.vy = -thing.vy;
-      }
+      // (as a Pong ball: mirrored about the wall's or obstacle's normal, world/bounce.ts)
+      const way = bounceOff(nx, ny, thing.vx, thing.vy, (x, y) =>
+        this.blocked(thing, x, y)
+      );
+      thing.vx = way.vx;
+      thing.vy = way.vy;
     } else {
       thing.x = nx;
       thing.y = ny;

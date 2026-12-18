@@ -17,7 +17,7 @@ Visées : **aucune** (part dès l'appui), **ligne** (tir droit), **cloche** (lan
 
 ### Étoile filante — `shootingStar`
 - Pilote : Luna Star (`luna-star`) · icône `assets/img/powers/shooting-star.png` · genre zone · 1 utilisation.
-- Effet : une étoile file droit à 4 px/tick (plus la vitesse du kart), vit 150 ticks (2,5 s), rebondit jusqu'à 4 fois sur les murs, barrières et obstacles ; le premier kart touché (rayon 5 px) fait un tête-à-queue court (750 ms). Après un rebond, elle peut toucher son lanceur.
+- Effet : une étoile file droit à 4 px/tick (plus la vitesse du kart), vit 150 ticks (2,5 s), rebondit jusqu'à 4 fois sur les murs, barrières (le dôme de l'île) et obstacles, **comme une balle de Pong** : sa course est renvoyée en miroir selon l'angle de ce qu'elle touche (normale estimée sur la grille de collision autour du point d'impact, `src/app/engine/world/bounce.ts`), tout droit en arrière seulement dans un coin pris de face ; le premier kart touché (rayon 5 px) fait un tête-à-queue court (750 ms). Après un rebond, elle peut toucher son lanceur.
 - Visée : ligne, devant ou derrière (ligne de visée de 110 px).
 - Destructible (un autre objet la casse) ; peut être tenue derrière.
 - IA : la lance devant si un kart est à moins de 110 px dans l'axe, derrière si un kart suit à moins de 80 px ; la tient derrière si un kart la suit à moins de 45 px.
