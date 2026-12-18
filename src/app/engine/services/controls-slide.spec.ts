@@ -1,6 +1,7 @@
 import { TestBed } from "@angular/core/testing";
 import { ControlsService } from "./controls.service";
-import { ControlsKey } from "../enums/controls";
+import { ControlsKey, ControlsType } from "../enums/controls";
+import { MoveAction } from "../models/racer";
 import { AudioService } from "./audio.service";
 
 const SILENT = {} as AudioService;
@@ -70,5 +71,18 @@ describe("controls: SAUT slid onto FREIN", () => {
     expect(controls.isDown(ControlsKey.arrow_down)).toBe(true);
     controls.touchButton(ControlsKey.jump, false);
     expect(controls.isDown(ControlsKey.arrow_down)).toBe(false);
+  });
+
+  it("keeps accelerating while braking in a drift: both pedals, as on a pad", () => {
+    controls.setMode(ControlsType.keyboard);
+    // (the stick held: the kart goes on its own)
+    (
+      controls as unknown as { directionTouches: object | null }
+    ).directionTouches = { id: 1, x: 0, y: 0 };
+    controls.touchButton(ControlsKey.arrow_down, true);
+    // (no drift: FREIN stops it)
+    expect(controls.getAction()[MoveAction.brake_turn]).toBeUndefined();
+    controls.touchButton(ControlsKey.jump, true);
+    expect(controls.getAction()[MoveAction.brake_turn]).toBe(true);
   });
 });

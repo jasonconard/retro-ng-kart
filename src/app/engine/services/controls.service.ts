@@ -374,9 +374,12 @@ export class ControlsService {
         // On a touch screen the kart goes on its own (the brake button stops it), or
         // while the stick is held (the settings)
         // (a pad played with: its own pedals, the touch screen's driving set aside)
+        // (the jump held — a drift: the brake no longer stops the kart, both pedals
+        // together as on a keyboard or a pad, a tight braking drift)
         const touchDriving = this.touchDriving && !this.gamepad.isActive;
         const forward = touchDriving
-          ? !this.isDown(ControlsKey.arrow_down) &&
+          ? (!this.isDown(ControlsKey.arrow_down) ||
+              this.isDown(ControlsKey.jump)) &&
             (this.settings.value.autoAccelerate || !!this.directionTouches)
           : this.isDown(
               this.inverted ? ControlsKey.arrow_down : ControlsKey.arrow_up
