@@ -1,0 +1,52 @@
+<!-- Top centre: the boss, its health, its phase -->
+<div class="boss" role="status" aria-live="polite">
+  <span class="name">{{ boss().name }}</span>
+  <div
+    class="bar"
+    role="meter"
+    aria-label="Points de vie du boss"
+    [attr.aria-valuenow]="boss().hp"
+    aria-valuemin="0"
+    [attr.aria-valuemax]="boss().maxHp"
+  >
+    <i [style.width.%]="bossShare()" [class]="'phase-' + boss().phase"></i>
+  </div>
+  <span class="phase">Phase {{ boss().phase + 1 }} / 3</span>
+</div>
+
+<!-- The player's health points -->
+<div class="player" aria-label="Tes points de vie">
+  <span class="label">PV</span>
+  @for (full of pips(); track $index) {
+    <i [class.lost]="!full"></i>
+  }
+  <b>{{ boss().playerHp }}/{{ boss().playerMaxHp }}</b>
+</div>
+
+@if (notice(); as text) {
+  <div class="notice" role="status">{{ text }}</div>
+}
+
+<app-start-gauge [countdown]="hud().countdown" [gauge]="null" />
+
+@if (boss().outcome; as outcome) {
+  <div class="outcome" [class.won]="outcome === 'won'" role="dialog">
+    <b>{{ outcome === "won" ? "Victoire !" : "Défaite…" }}</b>
+    <p>
+      @if (outcome === "won") {
+        {{ boss().name }} est vaincu.
+        @if (coins()) {
+          <span class="coins">+{{ coins() }} pièces</span>
+        }
+      } @else {
+        Le {{ boss().name.toLowerCase() }} t'a mis K.O.
+      }
+    </p>
+    <div class="actions">
+      <button type="button" class="retry" (click)="retry.emit()">
+        Réessayer
+      </button>
+      <button type="button" class="quit" (click)="quit.emit()">Quitter</button>
+    </div>
+  </div>
+}

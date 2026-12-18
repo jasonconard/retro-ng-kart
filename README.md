@@ -55,7 +55,9 @@ Brume sur l'île : calculée dans les shaders de l'île (sol, eau, herbe, décor
 Pour déboguer l'île :
 
 - `http://localhost:4200/#/hub?hubView=village` ouvre l'île sur un point de vue figé (heure, météo et caméra fixées) ;
-- dans la console : `hubDebug.list()`, `hubDebug.go("mine-night")` puis `hubDebug.release()` ; `hubDebug.perf` donne les mesures de l'image ; `hubDebug.race("tina")` lance la course de l'île, `hubDebug.give("rock")` donne un objet au joueur (nouveaux : `rainbow`, `ufo`, `missile`, `tripleMissile`, `elekBall`, `comet`) (`hubDebug.give(null)` : un impact lourd) ; sur place, sans téléportation : `hubDebug.hour(7)` met l'horloge à 7 h et le temps continue (`hubDebug.hour(7, true)` : l'heure reste bloquée) et `hubDebug.weather("fog")` la météo (sans argument : retour à la normale ; un nom inconnu liste les météos).
+- dans la console : `hubDebug.list()`, `hubDebug.go("mine-night")` puis `hubDebug.release()` ; `hubDebug.perf` donne les mesures de l'image ; `hubDebug.race("tina")` lance la course de l'île, `hubDebug.boss("sand-serpent")` lance le combat du Serpent des sables (débloqué ou non), `hubDebug.give("rock")` donne un objet au joueur (nouveaux : `rainbow`, `ufo`, `missile`, `tripleMissile`, `elekBall`, `comet`) (`hubDebug.give(null)` : un impact lourd) ; sur place, sans téléportation : `hubDebug.hour(7)` met l'horloge à 7 h et le temps continue (`hubDebug.hour(7, true)` : l'heure reste bloquée) et `hubDebug.weather("fog")` la météo (sans argument : retour à la normale ; un nom inconnu liste les météos).
+
+Combats de boss : l'arène d'un boss apparaît sur l'île quand sa zone du carnet est découverte à 80 % ; on y roule pour se battre seul contre lui (premier boss : le Serpent des sables, dans le désert). Détails, PV du joueur et phases dans [JEU.md](JEU.md).
 
 L'île est générée hors ligne par les outils Python de `tools/hub/` (`python3 tools/hub/island1_map.py --export`) ; leur mode d'emploi est dans [tools/hub/README.md](tools/hub/README.md).
 

@@ -1,0 +1,141 @@
+@use "../../../../styles/rr" as *;
+
+// Provisional (the Pencil mock-up replaces it): the boss's bar top centre, the
+// player's points under it, the outcome in a panel in the middle
+:host {
+  font-family: $rr-font;
+  position: absolute;
+  z-index: 19;
+  inset: 0;
+  display: block;
+  color: white;
+  pointer-events: none;
+  text-shadow: 0 2px 6px rgba(8, 18, 29, 0.7);
+}
+
+.boss {
+  position: absolute;
+  top: calc(var(--safe-top) + 12px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: min(420px, 70vw);
+
+  .name {
+    @include rr-eyebrow($rr-gold);
+  }
+  .phase {
+    font-size: 12px;
+    font-weight: 700;
+    opacity: 0.85;
+  }
+}
+
+.bar {
+  width: 100%;
+  height: 14px;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  border-radius: 8px;
+  background: rgba(8, 18, 29, 0.6);
+  overflow: hidden;
+
+  i {
+    display: block;
+    height: 100%;
+    transition: width 0.25s ease-out;
+    background: $rr-green;
+    &.phase-1 {
+      background: $rr-gold;
+    }
+    &.phase-2 {
+      background: $rr-red;
+    }
+  }
+}
+
+.player {
+  position: absolute;
+  top: calc(var(--safe-top) + 84px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+
+  .label {
+    @include rr-eyebrow;
+    margin-right: 4px;
+  }
+  i {
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+    background: $rr-cyan;
+    box-shadow: 0 0 6px rgba(53, 214, 255, 0.6);
+    &.lost {
+      background: rgba(255, 255, 255, 0.18);
+      box-shadow: none;
+    }
+  }
+  b {
+    margin-left: 6px;
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.notice {
+  position: absolute;
+  top: 38%;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.outcome {
+  @include rr-panel;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 22px 28px;
+  pointer-events: auto;
+  text-align: center;
+
+  b {
+    @include rr-display(34px);
+    color: $rr-red;
+  }
+  &.won b {
+    @include rr-gold-text;
+  }
+  p {
+    margin: 0;
+    font-size: 15px;
+  }
+  .coins {
+    display: block;
+    margin-top: 4px;
+    color: $rr-gold;
+    font-weight: 800;
+  }
+  .actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 6px;
+  }
+  .retry {
+    @include rr-button-gold;
+  }
+  .quit {
+    @include rr-button-dark;
+  }
+}

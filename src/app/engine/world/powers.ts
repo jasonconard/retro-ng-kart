@@ -312,7 +312,22 @@ export interface HitHow {
   heavy?: boolean;
 }
 
+/**
+ * Something else than a kart the objects can hit (a boss: hub/boss/hub-boss.ts): the
+ * missiles home in on it, the rocks' blasts reach it, only while it can be hit
+ */
+export interface PowersFoe {
+  /** Where a missile goes (its middle, its size), null: out of reach now */
+  target(): { x: number; y: number; radius: number } | null;
+  /** A blast at (x, y) of `radius` reaches it */
+  reached(x: number, y: number, radius: number): boolean;
+  /** Hit by an object (`by`: its thrower); `kind`: a missile or a rock's blast */
+  hit(kind: "missile" | "rock", by: Racer, now: number): void;
+}
+
 export interface PowersOptions {
+  /** A foe that is no kart (a boss): the missiles go for it, the blasts reach it */
+  foe?: PowersFoe | null;
   /**
    * The racing line, where the boxes are given as `spots` (the island's): the
    * missiles follow it, the elek ball's kart too
@@ -448,6 +463,8 @@ type Thing =
       index: number;
       ticks: number;
       model: Group;
+      /** No kart to go for: after the foe (PowersOptions.foe) */
+      foe?: boolean;
     }
   | {
       /**
@@ -568,6 +585,7 @@ export class Powers {
   /** The racing line (the missiles follow it, the AIs look ahead on it) */
   private readonly line: RacingLine | null;
   private readonly battle: boolean;
+  private readonly foe: PowersFoe | null;
   /** The missile's, the UFO's, the glows' shapes, made with the first one */
   private shapes: {
     body: BufferGeometry;
@@ -611,6 +629,7 @@ export class Powers {
     this.relief = options.relief ?? false;
     this.levels = options.levels ?? null;
     this.battle = options.battle ?? false;
+    this.foe = options.foe ?? null;
     this.line = options.line ?? line;
     if (options.spots) {
       const material = this.spriteMaterial(IMG + "item-box.png");
@@ -1293,6 +1312,7 @@ export class Powers {
     const y = racer.y + f.y * 6;
     const speed = Math.max(MISSILE.speed, racer.speed + 1);
     const model = this.missileModel();
+    const target = this.missileTarget(racer);
     this.things.push({
       kind: "missile",
       x,
@@ -1301,10 +1321,11 @@ export class Powers {
       vy: f.y * speed,
       level: this.levelOf(racer),
       owner: racer,
-      target: this.missileTarget(racer),
+      target,
       index: this.lineIndexAt(x, y),
       ticks: 0,
       model,
+      foe: !target && this.foe !== null,
     });
     this.host.itemSound?.("launch", x, y);
   }
@@ -1320,6 +1341,9 @@ export class Powers {
     now: number
   ) {
     thing.ticks++;
+    if (thing.foe && this.foe) {
+      return this.updateFoeMissile(thing, this.foe, now);
+    }
     const target = thing.target;
     const life = target ? MISSILE.life : MISSILE.alone;
     if (thing.ticks > life || (target && target.outAt >= 0)) {
@@ -1401,6 +1425,67 @@ export class Powers {
       // hit() leaves a safe kart alone)
       this.missileBlast(thing, target, now, { x: fromX, y: fromY });
       return false;
+    }
+    return true;
+  }
+
+  /**
+   * A missile after the foe: straight at it while it can be hit (it bursts on it),
+   * straight on while it cannot (out of reach under the sand), gone after its life
+   */
+  private updateFoeMissile(
+    thing: Extract<Thing, { kind: "missile" }>,
+    foe: PowersFoe,
+    now: number
+  ): boolean {
+    const spot = foe.target();
+    const level = thing.level;
+    if (thing.ticks > MISSILE.life || this.isWall(thing.x, thing.y, level)) {
+      this.flash(now, IMG + "explosion.png", thing.x, thing.y, 10, 10, 350);
+      return false;
+    }
+    const speed = MISSILE.speed + 1;
+    if (spot) {
+      const dist = Math.hypot(spot.x - thing.x, spot.y - thing.y);
+      if (dist < spot.radius + MISSILE.radius) {
+        this.flash(
+          now,
+          IMG + "explosion.png",
+          thing.x,
+          thing.y,
+          MISSILE.blast,
+          MISSILE.blast,
+          450
+        );
+        foe.hit("missile", thing.owner, now);
+        return false;
+      }
+      // (turning towards it, not at once: a curve)
+      const tx = (spot.x - thing.x) / (dist || 1);
+      const ty = (spot.y - thing.y) / (dist || 1);
+      const vx = thing.vx / (Math.hypot(thing.vx, thing.vy) || 1);
+      const vy = thing.vy / (Math.hypot(thing.vx, thing.vy) || 1);
+      const turn = Math.min(1, 0.25 + thing.ticks / 60);
+      const wx = vx + (tx - vx) * turn;
+      const wy = vy + (ty - vy) * turn;
+      const w = Math.hypot(wx, wy) || 1;
+      thing.vx = (wx / w) * speed;
+      thing.vy = (wy / w) * speed;
+    }
+    thing.x += thing.vx;
+    thing.y += thing.vy;
+    thing.level = this.follow(thing.x, thing.y, level);
+    this.orient(
+      thing.model,
+      thing.x,
+      thing.y,
+      3,
+      thing.vx,
+      thing.vy,
+      thing.level
+    );
+    if (this.ticks % 3 === 0) {
+      this.trailDot(now, thing.x, thing.y, 0xff_d0_a0, thing.level, 2.2, 3);
     }
     return true;
   }
@@ -2757,6 +2842,10 @@ export class Powers {
       ) {
         thing.gone = true;
       }
+    }
+    // (a foe out of reach under the sand: nothing)
+    if (this.foe?.reached(x, y, ROCK_BLAST)) {
+      this.foe.hit("rock", owner, now);
     }
     for (const racer of this.touching(x, y, ROCK_BLAST, level)) {
       if (

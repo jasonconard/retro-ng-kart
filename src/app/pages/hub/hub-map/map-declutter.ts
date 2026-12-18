@@ -26,6 +26,7 @@ export const AREA_ZOOM = 1.5;
 const KIND_ORDER: readonly PoiKind[] = [
   "circuit",
   "arena",
+  "boss",
   "town",
   "place",
   "port",

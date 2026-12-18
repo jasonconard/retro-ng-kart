@@ -55,6 +55,8 @@ import { NoticeService } from "../../engine/hub/notices/notice.service";
 import { CarnetService } from "../../engine/hub/carnet/carnet.service";
 import { HubArenaChoiceComponent } from "./hub-arena-choice/hub-arena-choice.component";
 import { HubRaceHudComponent } from "./hub-race-hud/hub-race-hud.component";
+import { BossHudComponent } from "./boss-hud/boss-hud.component";
+import { BossService } from "../../engine/hub/boss/boss.service";
 import { RaceResultComponent } from "../race/race-result/race-result.component";
 import { MultiService } from "../../engine/multi/multi.service";
 import { LONG_PAUSE } from "../../engine/multi/multi-config";
@@ -118,6 +120,7 @@ const SITE_KINDS: Record<string, string> = {
     CoinGainComponent,
     HubArenaChoiceComponent,
     HubRaceHudComponent,
+    BossHudComponent,
     RaceResultComponent,
     PowerSlotComponent,
     RaceFxComponent,
@@ -218,6 +221,9 @@ export class HubPageComponent implements OnDestroy {
   /** The wind indicator's bars (1-5) */
   readonly windBars = [1, 2, 3, 4, 5];
   readonly challenges = inject(ChallengeService);
+  private readonly bosses = inject(BossService);
+  /** A boss beaten: the coins its victory gave (0: beaten before), null: none yet */
+  readonly bossCoins = signal<number | null>(null);
   private readonly notices = inject(NoticeService);
   private readonly resultView = viewChild(ChallengeResultComponent);
   /** The island's progress: the notebook and the challenges' medals, in % */
@@ -541,6 +547,28 @@ export class HubPageComponent implements OnDestroy {
     effect(() => {
       this.hub.setLook(this.state.kartLook());
       untracked(() => this.multi.lookChanged());
+    });
+    // The bosses open on the island (their zone found enough), the garage's accessory
+    // (its defence: the fights' health points)
+    effect(() => this.hub.setBosses(this.bosses.unlocked()));
+    effect(() => this.hub.setGadget(this.state.loadout().gadget));
+    // Into an open boss's arena: its fight
+    effect(() => {
+      const id = this.hub.bossEntered();
+      if (id) {
+        untracked(() => this.startBoss(id));
+      }
+    });
+    // A boss beaten: its reward (the first time), told in its outcome
+    effect(() => {
+      const boss = this.hub.raceHud()?.boss;
+      untracked(() => {
+        if (!boss?.outcome) {
+          this.bossCoins.set(null);
+        } else if (boss.outcome === "won" && this.bossCoins() === null) {
+          this.bossCoins.set(this.bosses.defeated(boss.id));
+        }
+      });
     });
     // Onto a teleport pad: a flash, then its race
     effect(() => {
@@ -940,6 +968,20 @@ export class HubPageComponent implements OnDestroy {
     } else {
       this.hub.raceSolo();
     }
+  }
+
+  /** A boss's fight (boss/hub-boss.ts), alone, where its arena lies */
+  private startBoss(id: string) {
+    if (this.launching || this.hub.racing() || this.multi.active()) {
+      return;
+    }
+    this.launching = true;
+    void this.hub.startBoss(id).then((started) => {
+      this.launching = false;
+      if (!started) {
+        this.sfx.play("back");
+      }
+    });
   }
 
   /** The results' « Rejouer »: the same race again, from its grid */

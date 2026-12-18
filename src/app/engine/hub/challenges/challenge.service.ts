@@ -526,6 +526,16 @@ export class ChallengeService {
     });
   }
 
+  /**
+   * A success won elsewhere (a boss beaten the first time: boss.service.ts): its coins
+   * added, its card in the pile
+   */
+  award(name: string, coins: number) {
+    const save = this.save();
+    this.save.set({ ...save, coins: save.coins + coins });
+    this.toast(name, coins);
+  }
+
   /** A notebook's medal won: its success in the pile, its coins counted up */
   private toast(name: string, coins: number) {
     this.notices.push({

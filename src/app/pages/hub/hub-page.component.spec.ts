@@ -106,6 +106,11 @@ class FakeHub {
   islandAsset = (name: string) => name;
   setDifficulty = vi.fn();
   setLook = vi.fn();
+  /** The bosses (HubService.setBosses, setGadget, bossEntered, startBoss) */
+  setBosses = vi.fn();
+  setGadget = vi.fn();
+  bossEntered = signal<string | null>(null);
+  startBoss = vi.fn(() => Promise.resolve(true));
   kart = () => null;
   /** A race run on the island itself (HubService.startRace): none by default */
   raceHud = signal<HubRaceHud | null>(null);
