@@ -122,6 +122,7 @@ import {
 } from "./weather/hub-weather-fx";
 import { HubReturn } from "./hub-state.service";
 import { HubBoostPads, PAD_BOOST } from "./hub-boost";
+import { SpeedFx, SpeedLines } from "../world/speed-fx";
 import { HubDecks } from "./hub-decks";
 import { HubPlatforms } from "./hub-platforms";
 import {
@@ -711,6 +712,9 @@ export class HubService implements HubDebugHost {
   private cameraPitch = 0;
   /** The cinema view's shots */
   private readonly cinema = new HubCinema();
+  /** The boost's speed effects (world/speed-fx.ts): FOV, recoil, shake, lines */
+  private readonly speedFx = new SpeedFx();
+  private speedLines: SpeedLines | null = null;
   /**
    * The camera's heading as a kart's rotation (deg): the player's, but the cinema
    * view's own shots (the other karts' sprites turned to it); NaN: the player's
@@ -1420,6 +1424,8 @@ export class HubService implements HubDebugHost {
     this.renderer?.dispose();
     this.renderer?.domElement.remove();
     this.renderer = null;
+    this.speedLines?.dispose();
+    this.speedLines = null;
     this.nodeRenderer = null;
     this.webgpu = null;
     this.compiling = null;
@@ -1689,6 +1695,9 @@ export class HubService implements HubDebugHost {
       : "";
     container.append(renderer.domElement);
     this.renderer = renderer;
+    this.speedLines?.dispose();
+    this.speedLines = new SpeedLines(container);
+    this.speedFx.reset();
 
     if (profile.mirrorEvery > 0) {
       this.mirror = new HubMirror(profile.mirrorEvery);
@@ -2821,6 +2830,16 @@ export class HubService implements HubDebugHost {
     const walls = this.features?.antiGravity() ?? null;
     // (an image comparison's view point: the chase camera, whatever the setting)
     const mode = this.debugView ? "chase" : this.view();
+    // The boost's speed effects (none in the cinema view, nor paused)
+    const speedFx = this.speedFx;
+    speedFx.update(player, this.paused ? 0 : delta);
+    const settings = this.settings.value;
+    const feel = mode !== "cinema" && settings.speedEffect;
+    this.speedLines?.draw(
+      mode !== "cinema" && settings.speedLines ? speedFx.lines : 0,
+      speedFx.tint,
+      this.paused ? 0 : delta
+    );
     // (the pilot's view: the kart hidden, the camera in its helmet; NaN: a sprite)
     const eye =
       mode === "first" ? this.kart3d.heightOver(player, EYE_SHARE) : Number.NaN;
@@ -2847,7 +2866,8 @@ export class HubService implements HubDebugHost {
     ) {
       // The chase camera behind the kart (the close view: nearer, lower)
       const close = mode === "close";
-      const behind = close ? CLOSE_BACK : CAMERA_BACK;
+      const behind =
+        (close ? CLOSE_BACK : CAMERA_BACK) - (feel ? speedFx.recoil : 0);
       const lower = close ? CAMERA_HEIGHT - CLOSE_HEIGHT : 0;
       camera.position.x = obj.position.x + behind * cos * view;
       camera.position.y = obj.position.y + behind * sin * view;
@@ -2868,8 +2888,15 @@ export class HubService implements HubDebugHost {
       );
     }
     this.cameraFov(
-      mode === "cinema" && Number.isNaN(this.cameraYaw) ? "chase" : mode
+      mode === "cinema" && Number.isNaN(this.cameraYaw) ? "chase" : mode,
+      feel ? speedFx.fov : 0
     );
+    // A strong boost's start: a short shake
+    if (speedFx.shake > 0 && mode !== "cinema" && settings.cameraShake) {
+      camera.position.x += (Math.random() - 0.5) * speedFx.shake;
+      camera.position.y += (Math.random() - 0.5) * speedFx.shake;
+      camera.position.z += (Math.random() - 0.5) * speedFx.shake;
+    }
     // Circuit Tina's anti-gravity sections (near them): the kart on the wall, the
     // camera rolling with it, as in the race (the cinema's shots: off them)
     if (walls) {
@@ -2952,9 +2979,9 @@ export class HubService implements HubDebugHost {
   }
 
   /** The camera's field of view for this view (its projection redone on a change) */
-  private cameraFov(mode: HubView) {
-    const fov = hubViewFov(mode, this.camera.aspect);
-    if (this.camera.fov !== fov) {
+  private cameraFov(mode: HubView, boost = 0) {
+    const fov = hubViewFov(mode, this.camera.aspect) + boost;
+    if (Math.abs(this.camera.fov - fov) > 0.01) {
       this.camera.fov = fov;
       this.camera.updateProjectionMatrix();
     }

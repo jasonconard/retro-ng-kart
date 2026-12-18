@@ -239,14 +239,21 @@ export const ROWS: Record<SectionId, SettingRow[]> = {
       kind: "toggle",
       icon: "vibrate",
       name: "Tremblements de caméra",
-      sub: "Volcan, météorites, explosions proches",
+      sub: "Volcan, météorites, explosions proches, turbos forts",
     },
     {
       key: "speedEffect",
       kind: "toggle",
       icon: "wind",
       name: "Effet de vitesse",
-      sub: "La vue s'élargit pendant un turbo",
+      sub: "La vue s'élargit et recule pendant un turbo",
+    },
+    {
+      key: "speedLines",
+      kind: "toggle",
+      icon: "zap",
+      name: "Traits de vitesse",
+      sub: "Traits sur les bords de l'écran pendant un turbo",
     },
     {
       key: "weather",

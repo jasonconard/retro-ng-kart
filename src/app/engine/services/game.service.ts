@@ -47,6 +47,7 @@ import {
   CAMERA_HEIGHT,
   CAMERA_MAX,
 } from "../kart.constants";
+import { SpeedFx, SpeedLines } from "../world/speed-fx";
 import { Race } from "../models/race";
 import { RaceResult, Standing } from "../models/raceResult";
 import { Checkpoint } from "../models/checkpoint";
@@ -182,10 +183,8 @@ interface PlacedSprite {
 /** 3, 2, 1 before the start, then "GO!" shown a bit (ms) */
 const COUNTDOWN_DURATION = 3000;
 const GO_DURATION = 800;
-/** Field of view, widened by a boost (degrees per unit of boost), eased (ms) */
+/** Field of view (degrees), widened by a boost (world/speed-fx.ts SPEED_FX) */
 const CAMERA_FOV = 100;
-const CAMERA_BOOST_FOV = 22;
-const CAMERA_BOOST_EASE = 120;
 /** AI pace by the gap to the player (checkpoints): far ahead, far behind */
 const PACE_GAP = 2;
 const PACE_AHEAD = 0.95;
@@ -476,6 +475,9 @@ export class GameService {
   private readonly rainTarget = new Vector3();
   /** Ground height the camera follows (smoothed) */
   private cameraGround = 0;
+  /** The boost's speed effects (world/speed-fx.ts): FOV, recoil, shake, lines */
+  private readonly speedFx = new SpeedFx();
+  private speedLines: SpeedLines | null = null;
   private readonly light: [number, number, number] = [1, 1, 1];
 
   private readonly onWindowResize = () => {
@@ -689,6 +691,9 @@ export class GameService {
       ? "pixelated"
       : "";
     container.append(this.threeCanvas);
+    this.speedLines?.dispose();
+    this.speedLines = new SpeedLines(container, "14");
+    this.speedFx.reset();
 
     this.controlsService.bindTouching(this.threeCanvas);
   }
@@ -2631,12 +2636,10 @@ export class GameService {
   /** A boost widens the view (the speed is felt), back smoothly after */
   private renderBoost(delta: number) {
     const camera = this.camera;
-    const boost = this.settings.value.speedEffect
-      ? Math.max(0, this.race.player.bonus - 1)
-      : 0;
-    const target = CAMERA_FOV + boost * CAMERA_BOOST_FOV;
-    const step = 1 - Math.exp(-delta / CAMERA_BOOST_EASE);
-    const fov = camera.fov + (target - camera.fov) * step;
+    const settings = this.settings.value;
+    const fx = this.speedFx;
+    this.speedLines?.draw(settings.speedLines ? fx.lines : 0, fx.tint, delta);
+    const fov = CAMERA_FOV + (settings.speedEffect ? fx.fov : 0);
     if (Math.abs(fov - camera.fov) > 0.01) {
       camera.fov = fov;
       camera.updateProjectionMatrix();
@@ -2810,7 +2813,11 @@ export class GameService {
     this.carryView +=
       ((carried ? 1 : 0) - this.carryView) *
       (1 - Math.exp(-delta / CARRY_CAMERA_SMOOTHING));
-    const behind = CAMERA_BACK - CARRY_CAMERA_BACK * this.carryView;
+    this.speedFx.update(player, delta);
+    const behind =
+      CAMERA_BACK -
+      CARRY_CAMERA_BACK * this.carryView -
+      (this.settings.value.speedEffect ? this.speedFx.recoil : 0);
     // On a slope: looking up (climbing) or down (going down), smoothly
     const ahead = this.circuitService.heightAt(
       x + CAMERA_SLOPE_PROBE * cos * view,
@@ -2831,7 +2838,8 @@ export class GameService {
     // A volcano's rumble, a lava bomb landing or a crusher slamming close: the view shakes
     const shake = this.settings.value.cameraShake
       ? (this.volcano?.shake(now, x, y) ?? 0) +
-        (this.traps?.shake(now, x, y) ?? 0)
+        (this.traps?.shake(now, x, y) ?? 0) +
+        this.speedFx.shake
       : 0;
     if (shake > 0) {
       camera.position.x += (Math.random() - 0.5) * shake;
@@ -3057,6 +3065,8 @@ export class GameService {
       this.renderer.dispose();
     }
     this.threeCanvas?.remove();
+    this.speedLines?.dispose();
+    this.speedLines = null;
 
     this.threeCanvas = null;
     this.container = null;

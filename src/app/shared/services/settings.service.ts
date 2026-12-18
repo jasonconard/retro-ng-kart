@@ -75,8 +75,10 @@ export interface Settings {
   /** The speedometer in the bottom right corner (the island, the races) */
   showSpeedometer: boolean;
   cameraShake: boolean;
-  /** The view widens during a boost */
+  /** The view widens and the camera pulls back during a boost */
   speedEffect: boolean;
+  /** Speed lines on the screen's edges during a boost */
+  speedLines: boolean;
   weather: WeatherLevel;
   /** The island's performance profile (auto: the device's) */
   hubProfile: HubProfileChoice;
@@ -113,6 +115,7 @@ export const DEFAULT_SETTINGS: Settings = {
   showSpeedometer: true,
   cameraShake: true,
   speedEffect: true,
+  speedLines: true,
   weather: "normal",
   hubProfile: "auto",
   hubView: "chase",

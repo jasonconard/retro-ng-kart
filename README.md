@@ -42,6 +42,8 @@ Sons des objets (synthétisés, sans fichier, au volume des effets, d'autant plu
 
 Jauge de départ (courses à part et de l'île) : pendant le décompte, tenir l'accélérateur (flèche haut, gâchette, ou le stick tenu sur écran tactile) pousse le curseur ; lâcher le fait revenir. Au GO : vert « Départ turbo ! », jaune « Bon départ », gris départ normal, rouge « Calé ! » (1 s immobile). Détails dans [JEU.md](JEU.md), crans dans `engine/race/start-gauge.ts`.
 
+Effets de vitesse au turbo (île et courses à part, rien de coûteux, pas de post-traitement) : la vue s'élargit puis revient en douceur (sauf vue cinéma), la caméra recule sur un ressort, une courte secousse sur les turbos forts, et des traits de vitesse sur les bords de l'écran (orange pour la comète, jaune et bleu pour la boule elek), jamais au centre. L'intensité dépend de la source (dérapage, objet, plaque, comète…) : table `SPEED_FX` dans `engine/world/speed-fx.ts`. Réglages (Paramètres, Affichage) : « Effet de vitesse » (vue et recul), « Traits de vitesse », « Tremblements de caméra » (secousse).
+
 Volutes de vent sur l'île : quand la météo est venteuse, de petites volutes blanches traversent le ciel de temps en temps devant la caméra, s'enroulent en boucle puis s'effacent (façon Wind Waker) ; quelques-unes à la fois selon le profil de performance, aucune quand la météo est coupée dans les réglages.
 
 Pour déboguer l'île :
