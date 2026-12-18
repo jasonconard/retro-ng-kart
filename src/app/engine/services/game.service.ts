@@ -141,6 +141,7 @@ import { CARRY_RELEASE, CarryPath, Magnets, carryPose } from "../world/magnets";
 import { PLAYER_SPRITE_BACK, bumpKarts } from "../race/kart-bumps";
 import { MissedCheckpoints } from "../race/missed-checkpoint";
 import { PowerId, battlePlace, drawCrazy } from "../models/power";
+import { StartGauge, StartHud, aiStart, applyStart } from "../race/start-gauge";
 import { Point } from "../models/point";
 import {
   LIGHT_RAIN,
@@ -326,6 +327,8 @@ export class GameService {
   public readonly standings = signal<LiveStanding[]>([]);
   /** Seconds before the start (3, 2, 1), 0: "GO!", null: no countdown shown */
   public readonly countdown = signal<number | null>(null);
+  /** The start gauge during the countdown, then the start's label (start-gauge.ts) */
+  public readonly startGauge = signal<StartHud | null>(null);
   /** A challenge: what the player has done so far, null: not a challenge */
   public readonly challengeStats = signal<ChallengeStats | null>(null);
   /** The player's slipstream gauge (0..1) and the time of its last boost */
@@ -371,6 +374,8 @@ export class GameService {
   private animation = 0;
   /** performance.now() when the karts can go (after the countdown) */
   private startTime = 0;
+  /** The player's start gauge for this race (a countdown's) */
+  private gauge = new StartGauge();
   private lastFrameTime = 0;
   private accumulator = 0;
   /** Physics ticks done, drives the drifting animation. */
@@ -519,6 +524,7 @@ export class GameService {
       this.position.set(race.racers.length);
       this.standings.set([]);
       this.countdown.set(null);
+      this.startGauge.set(null);
       this.challengeStats.set(race.rules.challenge ? emptyStats() : null);
       this.slipstream.set(0);
       this.slipstreamBoost.set(0);
@@ -911,6 +917,7 @@ export class GameService {
 
     const now = performance.now();
     this.startTime = now + (this.race.rules.countdown ? COUNTDOWN_DURATION : 0);
+    this.gauge = new StartGauge();
     this.lastFrameTime = now;
     this.lapStartTime = this.startTime;
     this.lastTurn = 0;
@@ -990,6 +997,7 @@ export class GameService {
     const waited = Math.max(0, now - this.pausedAt);
     const after = this.pausedAt;
     this.startTime += waited;
+    this.gauge.shift(waited);
     this.lapStartTime += waited;
     if (this.battleOverAt > 0) {
       this.battleOverAt += waited;
@@ -1101,6 +1109,40 @@ export class GameService {
     );
   }
 
+  /** A start gauge in this race: a countdown, not a battle's */
+  private get gauged(): boolean {
+    return this.race.rules.countdown && !this.race.rules.battle;
+  }
+
+  /**
+   * At GO, once: the player's start from its gauge, the AIs' drawn by the class
+   * (a drift's boost, or stalled: start-gauge.ts)
+   */
+  private giveStarts(now: number) {
+    const result = this.gauge.resolve(now);
+    if (result === null) {
+      return;
+    }
+    const setBonus = (racer: Racer, amount: number, duration: number) =>
+      this.racerService.setBonus(racer, amount, duration);
+    applyStart(this.race.player, result, now, setBonus);
+    for (const racer of this.race.racers) {
+      if (racer.ai) {
+        applyStart(racer, aiStart(this.race.rules.difficulty), now, setBonus);
+      }
+    }
+  }
+
+  /** The start gauge's HUD: its cursor to the hundredth, the label after GO */
+  private updateStartHud(now: number) {
+    const hud = this.gauged ? this.gauge.hud(now, now < this.startTime) : null;
+    const level = hud?.level == null ? null : Math.round(hud.level * 100) / 100;
+    const current = this.startGauge();
+    if (current?.level !== level || current?.result !== hud?.result) {
+      this.startGauge.set(hud ? { level, result: hud.result } : null);
+    }
+  }
+
   /** The signals only notify the template when their value changes. */
   private updateHud(now: number) {
     const player = this.race.player;
@@ -1120,6 +1162,7 @@ export class GameService {
     this.receivedItems.set(race.player.receivedItems);
     this.fps.set(race.fps);
 
+    this.updateStartHud(now);
     if (!race.rules.countdown) {
       this.countdown.set(null);
     } else if (now < this.startTime) {
@@ -1139,10 +1182,17 @@ export class GameService {
       this.savePrevious(racer);
     }
 
-    // Before the start: the karts wait on the grid
+    // Before the start: the karts wait on the grid, the player's start gauge filled
+    // while it accelerates
     if (now < this.startTime) {
+      if (this.gauged) {
+        this.gauge.step(this.controlsService.startThrottle(), 1000 / 60);
+      }
       this.defineDriverSound();
       return;
+    }
+    if (this.gauged) {
+      this.giveStarts(now);
     }
 
     for (const racer of race.racers) {

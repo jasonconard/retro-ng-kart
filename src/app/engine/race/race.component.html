@@ -92,13 +92,7 @@
       }
     }
 
-    @if (countdown() !== null) {
-      <div class="hud-countdown" [class.go]="countdown() === 0">
-        <span class="countdown-pop" [kartReplayAnimation]="countdown()">
-          {{ countdown() === 0 ? "GO !" : countdown() }}
-        </span>
-      </div>
-    }
+    <app-start-gauge [countdown]="countdown()" [gauge]="startGauge()" />
 
     <!-- The object held: a slot machine while drawn, then its icon -->
     @if (hasItems()) {

@@ -5,7 +5,7 @@ import {
   input,
 } from "@angular/core";
 import { HubRaceHud } from "../../../engine/hub/race/hub-race";
-import { ReplayAnimationDirective } from "../../../shared/directives/replay-animation.directive";
+import { StartGaugeComponent } from "../../../shared/start-gauge/start-gauge.component";
 import { LapTimePipe } from "../../../shared/pipes/lap-time.pipe";
 import { TimePipe } from "../../../shared/pipes/time.pipe";
 
@@ -34,7 +34,7 @@ const BATTLE_NOTICES: Record<NonNullable<HubRaceHud["notice"]>, string> = {
   selector: "app-hub-race-hud",
   templateUrl: "./hub-race-hud.component.html",
   styleUrls: ["./hub-race-hud.component.scss"],
-  imports: [ReplayAnimationDirective, LapTimePipe, TimePipe],
+  imports: [StartGaugeComponent, LapTimePipe, TimePipe],
   host: { "[class.touch]": "touch()" },
 })
 export class HubRaceHudComponent {

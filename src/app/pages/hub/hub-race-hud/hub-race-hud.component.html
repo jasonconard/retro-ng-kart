@@ -68,10 +68,4 @@
   <div class="waiting" role="status">En attente des autres joueurs…</div>
 }
 
-@if (hud().countdown !== null) {
-  <div class="countdown" [class.go]="hud().countdown === 0">
-    <span class="pop" [kartReplayAnimation]="hud().countdown">
-      {{ hud().countdown === 0 ? "GO !" : hud().countdown }}
-    </span>
-  </div>
-}
+<app-start-gauge [countdown]="hud().countdown" [gauge]="hud().start" />

@@ -1,0 +1,221 @@
+@use "../../../styles/rr" as rr;
+
+// Sizes from design/roam-riders.pen, « 6 · Jauge · paysage » (lsrwz) and « portrait »
+// (muv7K): the number 96 px from 62 px down on a 390 px high phone (80 px from 150
+// on an 844 px high one), the gauge 260 × 51 just under it (narrower in portrait,
+// its hint shorter), the label 42 px high under « GO ! »
+
+:host {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.start {
+  position: absolute;
+  left: 50%;
+  // (the design's 62 px on a 390 px high phone, a little lower: clear of the lap's
+  // time over it)
+  top: calc(16% + 8px);
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.count {
+  @include rr.rr-display(96px);
+  color: rr.$rr-gold;
+  line-height: 115px;
+  height: 115px;
+  white-space: nowrap;
+  text-shadow: 4px 4px 0 rgba(8, 18, 29, 0.6);
+
+  &.gone {
+    visibility: hidden;
+  }
+}
+
+@keyframes countdown-pop {
+  from {
+    opacity: 0;
+    transform: scale(2.5);
+  }
+}
+
+.pop {
+  display: inline-block;
+  animation: countdown-pop 300ms ease-out;
+}
+
+.gauge {
+  margin-top: 1px;
+  width: 260px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px 8px;
+  border-radius: 12px;
+  background: rgba(8, 18, 29, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.hint {
+  font-family: rr.$rr-font;
+  font-size: 8.5px;
+  font-weight: 800;
+  line-height: 10px;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: rr.$rr-text-2;
+  white-space: nowrap;
+
+  &.short {
+    display: none;
+  }
+}
+
+.track {
+  position: relative;
+  width: 100%;
+  height: 22px;
+}
+
+.zone {
+  position: absolute;
+  top: 5px;
+  height: 12px;
+  opacity: 0.45;
+
+  &.on {
+    opacity: 1;
+  }
+  &.grey {
+    background: #5f7f9c;
+    border-radius: 6px 0 0 6px;
+  }
+  &.yellow {
+    background: rr.$rr-gold;
+  }
+  &.green {
+    background: rr.$rr-green;
+  }
+  &.red {
+    background: rr.$rr-red;
+    border-radius: 0 6px 6px 0;
+  }
+}
+
+.cursor {
+  position: absolute;
+  top: 0;
+  width: 4px;
+  height: 22px;
+  margin-left: -2px;
+  box-sizing: border-box;
+  border-radius: 2px;
+  background: #fff;
+  border: 1px solid rr.$rr-bg;
+}
+
+.result {
+  --c: #{rr.$rr-green};
+  margin-top: 4px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 42px;
+  box-sizing: border-box;
+  padding: 6px 14px 6px 8px;
+  border-radius: 16px;
+  background: rgba(8, 18, 29, 0.9);
+  border: 2px solid var(--c);
+  animation: result-in 200ms ease-out;
+
+  &.good {
+    --c: #{rr.$rr-gold};
+  }
+  &.stall {
+    --c: #{rr.$rr-red};
+  }
+}
+
+@keyframes result-in {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+
+.badge {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--c);
+
+  svg {
+    width: 17px;
+    height: 17px;
+    fill: none;
+    stroke: rr.$rr-bg;
+    stroke-width: 2.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+}
+
+.label {
+  @include rr.rr-display(22px);
+  color: var(--c);
+  line-height: 26px;
+  white-space: nowrap;
+}
+
+// A phone held upright: the number smaller, lower; the gauge narrower, its hint short
+@media (orientation: portrait) and (max-width: 600px) {
+  .start {
+    top: 17.8%;
+  }
+  .count {
+    font-size: 80px;
+    line-height: 96px;
+    height: 96px;
+  }
+  .gauge {
+    width: 200px;
+  }
+  .hint.long {
+    display: none;
+  }
+  .hint.short {
+    display: inline;
+  }
+}
+
+// A big screen: all a third bigger
+@media (min-height: 600px) and (min-width: 900px) {
+  .start {
+    top: 18%;
+  }
+  .count {
+    font-size: 140px;
+    line-height: 168px;
+    height: 168px;
+  }
+  .gauge,
+  .result {
+    zoom: 1.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pop,
+  .result {
+    animation: none;
+  }
+}

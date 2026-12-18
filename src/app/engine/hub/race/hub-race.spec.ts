@@ -2,7 +2,12 @@ import { TestBed } from "@angular/core/testing";
 import { Actions } from "../../ai/ai-driver";
 import { Driver } from "../../models/driver";
 import { DriverJson } from "../../models/gameData";
-import { MoveAction, Racer, RotateDirection } from "../../models/racer";
+import {
+  DRIFT_TURBOS,
+  MoveAction,
+  Racer,
+  RotateDirection,
+} from "../../models/racer";
 import { Difficulty, GameMode, Rules } from "../../models/rules";
 import { bumpKarts } from "../../race/kart-bumps";
 import { createAi, gridPlaces, gridRacer } from "../../race/starting-grid";
@@ -338,6 +343,8 @@ describe("HubRace", () => {
       now
     );
     racerService.obstacle = (racer, x, y) => race.blocks(racer, x, y);
+    // (the AIs all start plainly: the tests' karts as before the start gauge)
+    race.startRandom = () => 0.99;
     for (const racer of race.racers) {
       racerService.resetHeight(racer);
     }
@@ -412,6 +419,39 @@ describe("HubRace", () => {
     run(race, 30);
     expect(race.hud(now).countdown).toBe(0);
     expect(race.racers.some((racer) => racer.speed > 0)).toBe(true);
+  });
+
+  it("gives the player its start from its gauge at GO, the AIs theirs", () => {
+    // (held all along: the cursor runs into the red, the engine stalls)
+    input = { [MoveAction.go_forward]: true };
+    const stalled = start(ringCourse());
+    let throttle = true;
+    (stalled as unknown as { host: HubRaceHost }).host.startThrottle = () =>
+      throttle;
+    run(stalled, Math.floor((COUNTDOWN_DURATION - 100) / STEP));
+    expect(stalled.hud(now).start?.level).toBe(1);
+    run(stalled, 10);
+    expect(stalled.gauge.result).toBe("stall");
+    expect(stalled.player.spinUntil).toBeGreaterThan(now);
+    expect(stalled.hud(now).start).toEqual({ level: 1, result: null });
+
+    // (let go in the green: the turbo, a level 2 drift's boost; an AI's turbo)
+    bonuses.length = 0;
+    const turbo = start(ringCourse());
+    turbo.startRandom = () => 0;
+    (turbo as unknown as { host: HubRaceHost }).host.startThrottle = () =>
+      throttle;
+    // (held in the green until GO)
+    while (turbo.gauge.result === null) {
+      throttle = turbo.gauge.level < 0.72;
+      run(turbo, 1);
+    }
+    expect(turbo.gauge.result).toBe("turbo");
+    expect(bonuses.filter(([racer]) => racer === turbo.player)).toEqual([
+      [turbo.player, DRIFT_TURBOS[2].boost],
+    ]);
+    expect(bonuses.length).toBe(turbo.racers.length);
+    input = {};
   });
 
   it("a race together: waits for the start, ranks the karts driven elsewhere by their progress", () => {

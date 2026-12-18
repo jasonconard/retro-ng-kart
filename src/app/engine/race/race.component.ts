@@ -1,3 +1,4 @@
+import { StartGaugeComponent } from "../../shared/start-gauge/start-gauge.component";
 import {
   ChangeDetectionStrategy,
   Component,
@@ -29,7 +30,6 @@ import { PadButtonComponent } from "../../shared/pad-key/pad-key.component";
 import { SpeedometerComponent } from "../../shared/speedometer/speedometer.component";
 import { TimePipe } from "../../shared/pipes/time.pipe";
 import { LapTimePipe } from "../../shared/pipes/lap-time.pipe";
-import { ReplayAnimationDirective } from "../../shared/directives/replay-animation.directive";
 import { PowerSlotComponent } from "../../shared/power-slot/power-slot.component";
 import { RaceFxComponent } from "../../shared/race-fx/race-fx.component";
 import {
@@ -47,11 +47,11 @@ import {
   templateUrl: "./race.component.html",
   styleUrls: ["./race.component.scss", "./race-touch.scss"],
   imports: [
+    StartGaugeComponent,
     StickComponent,
     NgClass,
     TimePipe,
     LapTimePipe,
-    ReplayAnimationDirective,
     SpeedometerComponent,
     PadButtonComponent,
     PowerSlotComponent,
@@ -80,6 +80,7 @@ export class RaceComponent implements OnInit, OnDestroy {
   public readonly position = this.gameService.position;
   public readonly standings = this.gameService.standings;
   public readonly countdown = this.gameService.countdown;
+  public readonly startGauge = this.gameService.startGauge;
   public readonly lap = this.gameService.lap;
   public readonly lapTimes = this.gameService.lapTimes;
   /** Slipstream gauge (0..1), and its boost (keyed: the text pops at each one) */

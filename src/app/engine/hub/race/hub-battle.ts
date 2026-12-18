@@ -357,6 +357,8 @@ export class HubBattle extends HubRace {
         isPlayer: racer === player,
       })),
       countdown,
+      // (no start gauge in a battle)
+      start: null,
       time: Math.floor(elapsed / 1000),
       lapTimes: [],
       notice,

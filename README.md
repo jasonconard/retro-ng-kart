@@ -40,6 +40,8 @@ Impact lourd (rocher explosif, rayon de l'O.V.N.I, comète) : le kart fait un sa
 
 Sons des objets (synthétisés, sans fichier, au volume des effets, d'autant plus faibles que l'objet est loin du joueur, rien de très loin ; courses à part et sur l'île) : l'O.V.N.I fait « bip-bip » de plus en plus vite à l'approche du kart visé (fort pour la cible) ; une alarme sonne tant qu'un missile nous suit, et le missile part dans un « woosh » ; le rocher explose, la potion se brise comme du verre, le chapeau part dans un coup de vent, la trace d'huile fait un petit bruit de flaque.
 
+Jauge de départ (courses à part et de l'île) : pendant le décompte, tenir l'accélérateur (flèche haut, gâchette, ou le stick tenu sur écran tactile) pousse le curseur ; lâcher le fait revenir. Au GO : vert « Départ turbo ! », jaune « Bon départ », gris départ normal, rouge « Calé ! » (1 s immobile). Détails dans [JEU.md](JEU.md), crans dans `engine/race/start-gauge.ts`.
+
 Volutes de vent sur l'île : quand la météo est venteuse, de petites volutes blanches traversent le ciel de temps en temps devant la caméra, s'enroulent en boucle puis s'effacent (façon Wind Waker) ; quelques-unes à la fois selon le profil de performance, aucune quand la météo est coupée dans les réglages.
 
 Pour déboguer l'île :

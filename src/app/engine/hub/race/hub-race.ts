@@ -1,5 +1,11 @@
 import { Actions, getAiActions } from "../../ai/ai-driver";
 import {
+  StartGauge,
+  StartHud,
+  aiStart,
+  applyStart,
+} from "../../race/start-gauge";
+import {
   RespawnPoint,
   Stall,
   lineProgress,
@@ -165,8 +171,10 @@ export interface HubRaceHost {
   isRoad(x: number, y: number): boolean;
   /** After a kart's move: the island's own rules (an anti-gravity wall's top) */
   settle?(racer: Racer): void;
-  /** A kart's boost (the slipstream's) */
+  /** A kart's boost (the slipstream's, a good start's) */
   setBonus?(racer: Racer, amount: number, duration: number): void;
+  /** The player's accelerator held (the start gauge: start-gauge.ts) */
+  startThrottle?(): boolean;
   /**
    * An AI's keys with the circuit's traps (it waits before one firing when it gets
    * there: traps.ts aiActions); none: as they are
@@ -202,6 +210,8 @@ export interface HubRaceHud {
   poisoned: boolean;
   /** A race together: the karts loaded, the others awaited (no countdown yet) */
   waiting: boolean;
+  /** The start gauge during the countdown, then the start's label */
+  start: StartHud | null;
   /** A battle in an arena of the island (hub-battle.ts): its hearts, its time left */
   battle?: HubBattleHud;
 }
@@ -275,6 +285,13 @@ export class HubRace {
   /** The player's slipstream gauge (0..1), the time of its last boost (0: none) */
   draft = 0;
   draftBoostAt = 0;
+  /**
+   * The player's start gauge (a countdown's): each side its own player's, the host
+   * its AIs' drawn; a boost or a stall then travels as the kart's state does
+   */
+  readonly gauge = new StartGauge();
+  /** The AIs' starts' draw (0..1; the tests set theirs) */
+  startRandom: () => number = Math.random;
   /**
    * A race together: the karts driven elsewhere (their state set by the hub each
    * step, their progress from the network), none in a race alone
@@ -498,6 +515,7 @@ export class HubRace {
   /** The pause over: every clock moved on by the time waited */
   shift(pausedAt: number, waited: number) {
     this.startTime += waited;
+    this.gauge.shift(waited);
     this.lapStart += waited;
     if (this.noticeUntil > pausedAt) {
       this.noticeUntil += waited;
@@ -517,7 +535,14 @@ export class HubRace {
       HubRace.savePrevious(racer);
     }
     if (now < this.startTime) {
+      // (the countdown: the player's start gauge filled while it accelerates)
+      if (this.rules.countdown && !this.waiting) {
+        this.gauge.step(this.host.startThrottle?.() ?? false, 1000 / 60);
+      }
       return;
+    }
+    if (this.rules.countdown) {
+      this.giveStarts(now);
     }
     for (const racer of this.racers) {
       // (driven elsewhere: its state is the network's)
@@ -582,6 +607,31 @@ export class HubRace {
     this.host.cancelDrift(racer);
   }
 
+  /**
+   * At GO, once: the player's start from its gauge, the AIs driven here drawn by
+   * the class (a drift's boost, or stalled); the karts driven elsewhere start on
+   * their own side
+   */
+  private giveStarts(now: number) {
+    const result = this.gauge.resolve(now);
+    if (result === null) {
+      return;
+    }
+    const setBonus = (racer: Racer, amount: number, duration: number) =>
+      this.host.setBonus?.(racer, amount, duration);
+    applyStart(this.player, result, now, setBonus);
+    for (const racer of this.racers) {
+      if (racer.ai && !this.remotes.has(racer)) {
+        applyStart(
+          racer,
+          aiStart(this.rules.difficulty, this.startRandom()),
+          now,
+          setBonus
+        );
+      }
+    }
+  }
+
   /** The HUD now (the same object while nothing it shows has changed) */
   hud(now: number): HubRaceHud {
     let countdown: number | null = null;
@@ -602,7 +652,14 @@ export class HubRace {
     const rolling = player.powerRollUntil > now;
     // (its race over: no veil left behind the results)
     const poisoned = !finished && player.poisonUntil > now;
+    const start = this.rules.countdown
+      ? this.gauge.hud(now, !waiting && now < this.startTime)
+      : null;
+    const level =
+      start?.level == null ? null : Math.round(start.level * 100) / 100;
     const key = [
+      level,
+      start?.result,
       lap,
       this.position,
       countdown,
@@ -641,6 +698,7 @@ export class HubRace {
         powerRolling: rolling,
         poisoned,
         waiting,
+        start: start ? { level, result: start.result } : null,
       };
     }
     return this.hudCache;

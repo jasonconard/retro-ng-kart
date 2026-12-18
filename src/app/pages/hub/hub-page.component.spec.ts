@@ -172,6 +172,7 @@ function raceHud(): HubRaceHud {
     powerRolling: false,
     poisoned: false,
     waiting: false,
+    start: null,
   };
 }
 
@@ -401,7 +402,8 @@ describe("HubPageComponent: the pause menu", () => {
         element.querySelector("app-hub-race-hud .rank").textContent
       ).toContain("8");
       expect(
-        element.querySelector("app-hub-race-hud .countdown").textContent
+        element.querySelector("app-hub-race-hud app-start-gauge .count")
+          .textContent
       ).toContain("3");
       expect(
         element.querySelectorAll("app-hub-race-hud .standings li").length

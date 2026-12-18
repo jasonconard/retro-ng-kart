@@ -365,6 +365,23 @@ export class ControlsService {
     this.mode = mode;
   }
 
+  /**
+   * The accelerator held, for the start gauge: the forward pedal (keys, pad); on a
+   * touch screen the stick held, even with « Accélération automatique » on (else the
+   * gauge would always run into the red)
+   */
+  public startThrottle(): boolean {
+    if (
+      this.mode === ControlsType.keyboard &&
+      this.touchDriving &&
+      !this.gamepad.isActive
+    ) {
+      return !!this.directionTouches && !this.isDown(ControlsKey.arrow_down);
+    }
+    const actions = this.getAction();
+    return !!(actions[MoveAction.go_forward] || actions[MoveAction.brake_turn]);
+  }
+
   public getAction(): Partial<Record<MoveAction, boolean>> {
     const actions: Partial<Record<MoveAction, boolean>> = {};
     let rotation = null;

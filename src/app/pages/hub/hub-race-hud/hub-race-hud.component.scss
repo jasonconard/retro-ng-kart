@@ -173,33 +173,6 @@
   }
 }
 
-.countdown {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 160px;
-  font-style: italic;
-  font-weight: 900;
-  text-shadow: 6px 6px 0 rgba(8, 18, 29, 0.7);
-
-  &.go {
-    color: $rr-gold;
-  }
-}
-
-@keyframes countdown-pop {
-  from {
-    opacity: 0;
-    transform: scale(2.5);
-  }
-}
-
-.pop {
-  animation: countdown-pop 300ms ease-out;
-}
-
 // A touch screen: under the bar, beside the minimap (the stick's side), smaller
 :host(.touch) {
   .lap {
@@ -252,14 +225,9 @@
   .notice {
     font-size: 15px;
   }
-
-  .countdown {
-    font-size: 110px;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pop,
   .notice {
     animation: none;
   }

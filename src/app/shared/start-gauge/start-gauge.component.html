@@ -1,0 +1,52 @@
+@if (shown()) {
+  <div class="start">
+    <!-- (its place kept once « GO ! » is gone: the label stays where it was) -->
+    <div
+      class="count"
+      [class.go]="countdown() === 0"
+      [class.gone]="countdown() === null"
+    >
+      @if (countdown() !== null) {
+        <span class="pop" [kartReplayAnimation]="countdown()">
+          {{ countdown() === 0 ? "GO !" : countdown() }}
+        </span>
+      } @else {
+        <span aria-hidden="true">GO !</span>
+      }
+    </div>
+    @if (gauge(); as g) {
+      @if (g.level !== null) {
+        <div
+          class="gauge"
+          role="meter"
+          aria-label="Jauge de départ"
+          [attr.aria-valuenow]="g.level"
+          aria-valuemin="0"
+          aria-valuemax="1"
+        >
+          <span class="hint long">Maintiens l'accélération</span>
+          <span class="hint short">Accélère !</span>
+          <div class="track">
+            @for (z of zones; track z.zone) {
+              <i
+                [class]="'zone ' + z.zone"
+                [class.on]="zone() === z.zone"
+                [style.left.%]="z.from * 100"
+                [style.width.%]="(z.to - z.from) * 100"
+              ></i>
+            }
+            <b class="cursor" [style.left.%]="g.level * 100"></b>
+          </div>
+        </div>
+      } @else if (g.result; as r) {
+        <div [class]="'result ' + r" role="status">
+          <span class="badge" aria-hidden="true"
+            ><svg viewBox="0 0 24 24">
+              <path [attr.d]="icons[r === 'normal' ? 'good' : r]" /></svg
+          ></span>
+          <span class="label">{{ labels[r] }}</span>
+        </div>
+      }
+    }
+  </div>
+}
