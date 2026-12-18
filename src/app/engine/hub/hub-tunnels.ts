@@ -68,7 +68,13 @@ export interface IslandTunnel {
 }
 
 /** The tunnels' props, stood on the floor (a mine's pieces on its galleries') */
-export const TUNNEL_PROPS = new Set(["tunnel", "tunnelsection", "gorgemine"]);
+export const TUNNEL_PROPS = new Set([
+  "tunnel",
+  "tunnelsection",
+  "gorgemine",
+  // (the pirates' cave, tools/hub/pirate_cove.py)
+  "pirateprop",
+]);
 /**
  * px along the axis: the kart enters on its lane this far out of a portal (the
  * approach level with the floor there), leaves this far out (beyond: the island)

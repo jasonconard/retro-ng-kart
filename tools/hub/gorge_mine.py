@@ -622,7 +622,10 @@ def check(info, h, attrs, props, types, cell):
     on its floor, no animal in it"""
     problems = []
     tunnels = info.get("tunnels", [])
-    mine = [t for t in tunnels if t.get("roof") is not None]
+    # (its galleries: the roofed tunnels round its mouth, not the pirates' cave,
+    # pirate_cove.py)
+    mine = [t for t in tunnels if t.get("roof") is not None and
+            math.hypot(t["a"][0] - MOUTH[0], t["a"][1] - MOUTH[1]) < 1000]
     if len(mine) != len(GALLERIES):
         return ["gorge mine: %d galleries of %d" % (len(mine), len(GALLERIES))], {}
     for t in mine:

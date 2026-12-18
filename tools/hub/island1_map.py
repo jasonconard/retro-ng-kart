@@ -116,6 +116,8 @@ from fauna import place_fauna
 from wildlife import place_wildlife
 from biome_fauna import wildlife as biome_wildlife
 from treant import treants
+from pirate_cove import (lay as lay_pirate_cove, light as pirate_light,
+                         site as pirate_site)
 from swamp_glow import place_swamp_glow
 from mountain_roads import lay_half_tunnels, lay_mountain_roads
 from mountain_sites import place_mountain_sites
@@ -1496,7 +1498,10 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               "treant",
               # (Tharsis' dust devils wandering round their loops, translucent,
               # moved in the shader: mars_relief.py)
-              "dustdevil"]
+              "dustdevil",
+              # (the pirates' hideout on the north-east coast: their ship moored in
+              # its canal, the cave's and the landing's pieces: pirate_cove.py)
+              "pirateship", "pirateprop"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -3408,6 +3413,15 @@ def export(data, out_dir, holes=()):
     props, open_paths = lay_open_lands(fin, names, props, PROP_TYPES, CELL, SEED + 6000,
                                        trails=trails)
     trails = trails + open_paths
+    # The pirates' hideout on the north-east coast (pirate_cove.py): its canal cut
+    # from the sea into the north massif's flank, the landing at its head, the cave
+    # in the cliff (an open tunnel under a roof, the last of the tunnels), its ship,
+    # the ramp and a path to the nearest road or path (the same way: nothing else
+    # moves; the props in the carved ground removed)
+    props, pirate_paths, pirate_tunnels = lay_pirate_cove(
+        fin, names, props, PROP_TYPES, CELL, SEED + 7000, trails=trails)
+    trails = trails + pirate_paths
+    tunnels = tunnels + pirate_tunnels
     # Those places named where their paths leave the roads, the Mars of the
     # south-west's (« Plaine de Tharsis ») where the lookout's trail does: an arrow on
     # the post standing there, else a post of their own (after the open lands' paths,
@@ -3562,6 +3576,10 @@ def export(data, out_dir, holes=()):
         # (the open lands' diner and sign, guinguette bulbs, observatory: a box per
         # land, open_lands.py)
         fin["glow_layers"] += open_light(props, PROP_TYPES, CELL, GLOW_EXPOSURE, GLOW_MAX)
+        # (the pirates' lanterns on their landing and at their cave's mouth,
+        # pirate_cove.py)
+        fin["glow_layers"].append(pirate_light(props, PROP_TYPES, CELL, GLOW_EXPOSURE,
+                                               GLOW_MAX))
         fin["far_places_lit"] = True
     fin["glow_map"], fin["glow_boxes"] = glow_atlas(fin["glow_layers"])
     # The sites (their arches: hub-markers.ts) and every road the engine knows
@@ -3828,7 +3846,9 @@ def export(data, out_dir, holes=()):
         mars_sites(hq * HEIGHT_UNIT, CELL) +
         alpine_sites(hq * HEIGHT_UNIT, CELL) +
         highlands_sites(hq * HEIGHT_UNIT, CELL) +
-        open_sites(hq * HEIGHT_UNIT, CELL),
+        open_sites(hq * HEIGHT_UNIT, CELL) +
+        # (the pirates' hideout's, pirate_cove.py)
+        [pirate_site(hq * HEIGHT_UNIT, CELL)],
         # (the places named on the signposts that are not sites: after the sites; the
         # late places' after them, sign_late_places; Gorge rouage's last,
         # sign_forks_and_gorge)
