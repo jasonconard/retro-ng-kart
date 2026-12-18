@@ -264,6 +264,33 @@ export class AudioService {
     setTimeout(() => out.disconnect(), 2000);
   }
 
+  /**
+   * A synthesized loop (no file): `play` builds it once on the context, into a gain
+   * the caller drives (`set`: 0 to 1, times the effects' volume, eased) until `stop`.
+   * Null: no audio context yet
+   */
+  synthLoop(
+    play: (ctx: BaseAudioContext, out: AudioNode) => () => void
+  ): { set(volume: number): void; stop(): void } | null {
+    const listener = this.audioListener;
+    if (!listener) {
+      return null;
+    }
+    const ctx = listener.context;
+    const out = ctx.createGain();
+    out.gain.value = 0;
+    out.connect(listener.getInput());
+    const end = play(ctx, out);
+    return {
+      set: (volume) =>
+        out.gain.setTargetAtTime(volume * this.effects, ctx.currentTime, 0.08),
+      stop: () => {
+        end();
+        out.disconnect();
+      },
+    };
+  }
+
   /** Is this sound music (else an effect) */
   private static isMusic(soundKey: SoundKey): boolean {
     return [

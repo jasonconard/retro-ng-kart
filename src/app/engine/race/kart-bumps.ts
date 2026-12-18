@@ -55,14 +55,16 @@ export function kartMass(racer: Racer): number {
  * light one flies, the heavy one barely moves), slowed by the hit. `skip`: a kart out
  * of it (carried, falling); `push` moves a kart (never into a wall); `contact`: two
  * karts touching (the objects, the arena games); `apart`: two karts that can't touch
- * (the island's races: one over the other, on two levels of a track).
+ * (the island's races: one over the other, on two levels of a track); `hit`: two
+ * karts coming into each other, with the impulse (the player's honk).
  */
 export function bumpKarts(
   racers: readonly Racer[],
   skip: (racer: Racer) => boolean,
   push: (racer: Racer, dx: number, dy: number) => void,
   contact?: (a: Racer, b: Racer) => void,
-  apart?: (a: Racer, b: Racer) => boolean
+  apart?: (a: Racer, b: Racer) => boolean,
+  hit?: (a: Racer, b: Racer, impulse: number) => void
 ) {
   for (let i = 0; i < racers.length; i++) {
     for (let j = i + 1; j < racers.length; j++) {
@@ -116,6 +118,7 @@ export function bumpKarts(
         continue;
       }
       const impulse = ((1 + BUMP_RESTITUTION) * closing * ma * mb) / (ma + mb);
+      hit?.(a, b, impulse);
       a.knockX -= (nx * impulse * BUMP_PUSH) / ma;
       a.knockY -= (ny * impulse * BUMP_PUSH) / ma;
       b.knockX += (nx * impulse * BUMP_PUSH) / mb;

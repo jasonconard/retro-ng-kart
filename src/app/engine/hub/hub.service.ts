@@ -132,6 +132,8 @@ import {
 import { HIT_SPIN, spinKart } from "../traps/trap";
 import { playTrapSound } from "../traps/trap-sounds";
 import { playAntiGravitySound } from "../world/antigravity-sound";
+import { playHonkSound } from "../race/honk-sound";
+import { playWaterNoise, waterNoiseVolume } from "./water-noise";
 import { Actions } from "../ai/ai-driver";
 import { CarnetService, CarnetToast } from "./carnet/carnet.service";
 import { HubMirror, mirrorAngle } from "./hub-mirror";
@@ -613,6 +615,8 @@ export class HubService implements HubDebugHost {
   private wadeLine: WadeLine | null = null;
   /** The shallows' depth share under the kart (0: out of them), how deep it is drawn */
   private wade = 0;
+  /** The water noise's loop (made the first time the kart wades), its volume set each tick */
+  private waterNoise: { set(volume: number): void; stop(): void } | null = null;
   private sink = 0;
   /** Out at sea: how far under its floor the sea's surface is drawn there (px) */
   private seaDrop = 0;
@@ -1018,6 +1022,10 @@ export class HubService implements HubDebugHost {
    */
   setPaused(paused: boolean, silent = false) {
     const player = this.player;
+    if (paused) {
+      // (the water noise hushed under the pause, back with the next tick's wading)
+      this.waterNoise?.set(0);
+    }
     if (paused && !this.paused) {
       this.race?.pauseKeys(performance.now());
     }
@@ -1332,6 +1340,8 @@ export class HubService implements HubDebugHost {
     this.mist = null;
     this.wadeLine = null;
     this.wade = 0;
+    this.waterNoise?.stop();
+    this.waterNoise = null;
     this.sink = 0;
     this.seaDrop = 0;
     this.seaCalm = 0;
@@ -2089,6 +2099,11 @@ export class HubService implements HubDebugHost {
       : (this.terrain?.waterDepth(player.x, player.y) ?? 0);
     const entered = depth > 0 && this.wade === 0;
     this.wade = depth;
+    const volume = waterNoiseVolume(depth, player.speed);
+    if (volume > 0 && !this.waterNoise) {
+      this.waterNoise = this.audio.synthLoop(playWaterNoise);
+    }
+    this.waterNoise?.set(volume);
     this.wake?.tick(
       player.x,
       player.y,
@@ -4330,6 +4345,7 @@ export class HubService implements HubDebugHost {
       },
       seam: (racer) => this.raceSeam(racer),
       cancelDrift: (racer) => this.racerService.cancelDrift(racer),
+      honk: () => this.audio.synth((ctx, out) => playHonkSound(ctx, out)),
       push: (racer, dx, dy) => {
         this.terrain?.attend(racer.h);
         // (in short steps: a blast's knock and a bump's in the same tick may be

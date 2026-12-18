@@ -16,6 +16,7 @@ import {
 } from "../../models/racer";
 import { Rules } from "../../models/rules";
 import { bumpKarts } from "../../race/kart-bumps";
+import { Honker } from "../../race/honk-sound";
 import {
   PowerKey,
   RaceItems,
@@ -141,6 +142,8 @@ export interface HubRaceHost {
    */
   drawn?(racer: Racer): { x: number; y: number; z: number } | null;
   cancelDrift(racer: Racer): void;
+  /** Another kart bumped the player hard: a short honk (not too often: Honker) */
+  honk?(): void;
   /** The kart moved by a bump (never into a wall; the checkpoints it goes through count) */
   push(racer: Racer, dx: number, dy: number): void;
   /** The player's keys now */
@@ -240,6 +243,8 @@ interface Carry extends CarryPath {
 
 export class HubRace {
   readonly player: Racer;
+  /** Another kart bumping the player: a honk, not too often */
+  private readonly honker = new Honker();
   /** The player's race over: its result */
   result: RaceResult | null = null;
   startTime: number;
@@ -542,7 +547,12 @@ export class HubRace {
       (racer) => this.carries.has(racer),
       (racer, dx, dy) => this.push(racer, dx, dy),
       (a, b) => this.items?.contact(a, b, now),
-      levelsApart
+      levelsApart,
+      (a, b, impulse) => {
+        if (this.honker.bumped(this.player, a, b, impulse, now)) {
+          this.host.honk?.();
+        }
+      }
     );
     this.items?.update(now);
     this.updateSlipstream(now);

@@ -127,6 +127,7 @@ import { AntiGravityRig } from "../world/antigravity-rig";
 import { SurfacePlacer } from "../world/antigravity-place";
 import { AntiGravityView } from "../world/antigravity-view";
 import { playAntiGravitySound } from "../world/antigravity-sound";
+import { Honker, playHonkSound } from "../race/honk-sound";
 import { HIT_SPIN, spinKart } from "../traps/trap";
 import { playTrapSound } from "../traps/trap-sounds";
 import { CARRY_RELEASE, CarryPath, Magnets, carryPose } from "../world/magnets";
@@ -405,6 +406,8 @@ export class GameService {
   private surface: SurfacePlacer | null = null;
   /** The player on a section (its hum played going in) */
   private onAntiGravity = false;
+  /** Another kart bumping the player: a honk, not too often */
+  private readonly honker = new Honker();
   /** Where the camera looks (the player's kart ahead) */
   private readonly lookTarget = new Vector3();
   private generator: Generator | null = null;
@@ -2307,6 +2310,16 @@ export class GameService {
       (a, b) => {
         this.powers?.contact(a, b, performance.now());
         this.arenaMode?.contact?.(a, b, performance.now());
+      },
+      undefined,
+      (a, b, impulse) => {
+        const player = this.race?.player;
+        if (
+          player &&
+          this.honker.bumped(player, a, b, impulse, performance.now())
+        ) {
+          this.audioService.synth((ctx, out) => playHonkSound(ctx, out));
+        }
       }
     );
   }
