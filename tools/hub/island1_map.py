@@ -67,6 +67,7 @@ from desert_biomes import carve_desert_biomes, place_desert_biome_props
 from crystal_trails import lay_crystal_trails
 from crystal_waste import carve_crystal_waste, place_crystal_waste_props
 from desert_sites import place_desert_sites
+from boss_arenas import place_boss_arenas
 from dino_egg import place_dino_egg
 from dragon_bones import place_dragon_bones
 from viking_village import pier_path, place_viking_village, village_light
@@ -3706,6 +3707,20 @@ def export(data, out_dir, holes=()):
         fin, names, props, PROP_TYPES, CELL, sign_roads, trails + late_paths,
         [np.array(cell((x, y))) * CELL for _, _, x, y in SITES],
         FOOTPRINTS, HUB_PROP_SCALE, len(SITES), SEED + 6200)
+    # The bosses' arenas (boss_arenas.py: a flat clear disc in their biome, its ground
+    # levelled, the props in it removed; its own random numbers: last of the props)
+    boss_squares = []
+    for spec in CIRCUITS:
+        br, bc = square_cells(spec, CELL)
+        boss_squares.append((bc.start * CELL, br.start * CELL, bc.stop * CELL,
+                             br.stop * CELL))
+    boss_h = hq * HEIGHT_UNIT
+    props, boss_arenas = place_boss_arenas(props, PROP_TYPES, boss_h, attrs, biomes,
+                                           names, sites, boss_squares, CELL,
+                                           SEED + 6900)
+    levelled = np.abs(boss_h - hq * HEIGHT_UNIT) > 1e-6
+    fin["h"][levelled] = boss_h[levelled]
+    hq = np.round(boss_h / HEIGHT_UNIT).astype(np.int16)
     rcols, rrows = W // REGION, H // REGION
     for ry in range(rrows):
         for rx in range(rcols):
@@ -3844,6 +3859,9 @@ def export(data, out_dir, holes=()):
         # The boost pads: [x, y, their way (degrees, map px), the ground's height at
         # their back and front ends] (boost_pads.py, hub-boost.ts)
         "boostPads": boost_pads,
+        # The bosses' arenas: their floor's middle, its radius (px), the kart's way in,
+        # the notebook's zone that unlocks them (boss_arenas.py, hub-boss.ts)
+        "bosses": boss_arenas,
         # The props driven onto: strips from a to b (x, y, height, map px), half
         # their driven width, their rims; surfaces, their heights on a grid
         # (platforms.py, hub-platforms.ts)
