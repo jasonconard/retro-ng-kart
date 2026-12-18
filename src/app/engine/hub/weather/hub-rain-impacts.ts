@@ -34,10 +34,10 @@ const IMPACT_COLOR = new Color(0xc8_dc_ff);
 /** The drops' disc: its center this far ahead of the kart, away from the camera (px) */
 const AHEAD = IMPACT_RADIUS * 0.35;
 /**
- * The rings tilted toward the camera (rad): seen from a chase camera close to the
- * ground, a flat ring is a sub-pixel line
+ * The rings flat on the ground (rad toward the camera: 0). A tilt kept them readable from
+ * the low chase camera but looked odd (player's feedback): flat, a thicker ring instead
  */
-const TILT = 0.7;
+const TILT = 0;
 const UP = new Vector3(0, 0, 1);
 const RISE = Math.sin(TILT) * 0.85;
 
@@ -99,8 +99,8 @@ export class HubRainImpacts {
       this.mesh = null;
       return;
     }
-    // (a ring in the ground's plane, z up, tilted toward the camera each frame)
-    const geometry = new RingGeometry(0.6, 1, 16);
+    // (a ring in the ground's plane, z up)
+    const geometry = new RingGeometry(0.45, 1, 16);
     const material = new MeshBasicMaterial({
       color: 0xff_ff_ff,
       transparent: true,

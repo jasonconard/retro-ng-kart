@@ -515,6 +515,8 @@ export class HubPageComponent implements OnDestroy {
         this.lobbyOpen() ||
         !!this.hub.raceResult();
       this.pad.setOverlay("hub", open);
+      // (the menus' sounds there too: the island's route is not a menu's)
+      this.sfx.setOverlay(open && !this.teleporting());
     });
     // The map asked for (from anywhere: HubMapService): the pause on its Carte tab
     let mapAsked = this.maps.requests();
@@ -544,6 +546,7 @@ export class HubPageComponent implements OnDestroy {
       presses.unsubscribe();
       hides.unsubscribe();
       this.pad.setOverlay("hub", false);
+      this.sfx.setOverlay(false);
       this.menuMusic.pauseMenu(false);
     });
     // An online party: in a race on the island, or a long pause, the others don't

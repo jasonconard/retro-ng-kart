@@ -1,5 +1,10 @@
 @for (notice of notices.shown(); track notice.id) {
   <div class="notice" role="status" aria-live="polite" [class]="look(notice)">
+    @if (mirrored(notice)) {
+      <!-- The discovery's rear-view mirror: a live view of the animal or the place
+        (the hub draws it into the glass's box, transparent here: hub-mirror.ts) -->
+      <span class="mirror"><i #glass class="glass"></i></span>
+    }
     <div class="body">
       <span class="dot"><app-icon [name]="icon(notice)" /></span>
       <span class="texts">

@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, inject } from "@angular/core";
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  effect,
+  inject,
+  viewChild,
+} from "@angular/core";
+import { CarnetService } from "../../../engine/hub/carnet/carnet.service";
 import {
   Notice,
   NoticeService,
@@ -23,6 +31,32 @@ import { IconComponent } from "../../../menu/ui/icon.component";
 })
 export class NoticePileComponent {
   readonly notices = inject(NoticeService);
+  private readonly carnet = inject(CarnetService);
+  private readonly glass = viewChild<ElementRef<HTMLElement>>("glass");
+
+  constructor() {
+    // (the hub draws the discovery's mirror into the glass's box)
+    effect((onCleanup) => {
+      const glass = this.glass()?.nativeElement ?? null;
+      this.carnet.mirrorSlot = glass;
+      onCleanup(() => {
+        if (this.carnet.mirrorSlot === glass) {
+          this.carnet.mirrorSlot = null;
+        }
+      });
+    });
+  }
+
+  /** The newest discovery's card, of an animal or a place: its live mirror on top */
+  mirrored(notice: Notice): boolean {
+    const toast = notice.toast;
+    return (
+      !!toast &&
+      toast === this.carnet.toast() &&
+      !!(toast.at || toast.place) &&
+      this.carnet.mirror()
+    );
+  }
 
   /** The card's look: success, place, animal, a complete zone */
   look(notice: Notice): string {

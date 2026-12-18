@@ -176,7 +176,7 @@
       <app-hub-race-hud [hud]="race" [touch]="isTouchScreen" />
     }
     <!-- Its objects and its slipstream: the races' own HUD (shared) -->
-    @if (race.items) {
+    @if (race.items && !hub.raceResult()) {
       <app-power-slot
         class="race-power"
         [power]="race.power"

@@ -56,6 +56,42 @@
   }
 }
 
+/* The discovery's rear-view mirror: the glass (the canvas under it), a neon line */
+.mirror {
+  position: relative;
+  flex: none;
+  height: 96px;
+  border-bottom: 1.5px solid var(--tone-line);
+}
+
+.glass {
+  position: absolute;
+  inset: 0;
+  /* (a glint across the glass) */
+  background: linear-gradient(
+    118deg,
+    transparent 30%,
+    rgba(255, 255, 255, 0.12) 37%,
+    transparent 44%
+  );
+  box-shadow: inset 0 0 0 1px rgba(10, 10, 18, 0.6);
+}
+
+/* (the glass is the canvas seen through the card: its back on the rest only) */
+.notice:has(.mirror) {
+  background: transparent;
+
+  .body {
+    background: rgba($rr-bg, 0.9);
+  }
+}
+
+@media (max-height: 520px) {
+  .mirror {
+    height: 72px;
+  }
+}
+
 .body {
   display: flex;
   align-items: center;
