@@ -15,6 +15,18 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.51",
+    date: "2026-12-19",
+    notes: [
+      "Le jeu a de vrais sons : un moteur propre à chaque véhicule, les menus, les objets et les découvertes du carnet.",
+      "L'île : on entend la nature selon l'endroit, la pluie, le vent, le tonnerre, les cascades et les animaux. Un nouveau curseur « Ambiance » règle leur volume dans Options → Son.",
+      "L'île : un tréant se promène dans la forêt de champignons, un repaire pirate se cache sur la côte nord-est, et le Serpent des sables t'attend dans le désert.",
+      "La brume et les gouttes de pluie arrivent sur l'île, et le turbo donne une vraie sensation de vitesse.",
+      "Un mur pris en biais ne fait plus rebondir le kart : il glisse le long.",
+      "Nouvel écran des scores en fin de course, avec des pièces selon ta place et tes records, écran d'aide sur les objets, profils de performance dans les réglages et menu pause animé.",
+    ],
+  },
+  {
     version: "0.1.50",
     date: "2026-12-18",
     notes: [
