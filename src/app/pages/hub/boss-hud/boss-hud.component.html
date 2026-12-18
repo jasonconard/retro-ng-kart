@@ -1,0 +1,235 @@
+<ng-template #gauge>
+  <!-- The boss's gauge: its name, its phase, its health with its notches -->
+  <div
+    class="gauge"
+    [class]="'gauge phase-' + phase()"
+    role="meter"
+    aria-label="Points de vie du boss"
+    [attr.aria-valuenow]="boss().hp"
+    aria-valuemin="0"
+    [attr.aria-valuemax]="boss().maxHp"
+  >
+    <div class="gauge-head">
+      <span class="gauge-name">
+        <app-icon name="skull" />
+        {{ boss().name.toUpperCase() }}
+      </span>
+      <span class="gauge-phase">{{ phaseLabel() }}</span>
+    </div>
+    <div class="gauge-bar">
+      <i class="gauge-back"></i>
+      <i class="gauge-recent" [style.width.%]="bossShare()"></i>
+      <i class="gauge-hp" [style.width.%]="bossShare()"></i>
+      @for (notch of notches(); track notch.at) {
+        <i
+          class="gauge-notch"
+          [class.crossed]="notch.crossed"
+          [style.left.%]="notch.at"
+        ></i>
+      }
+    </div>
+  </div>
+</ng-template>
+
+@if (!boss().outcome && !showIntro()) {
+  @if (enraged()) {
+    <!-- The last phase: the screen's edges pulsing red -->
+    <i class="edges" aria-hidden="true"></i>
+  }
+
+  <!-- The player's hearts, under the object's slot -->
+  <div
+    class="hearts"
+    role="img"
+    [attr.aria-label]="
+      'Tes cœurs : ' + boss().playerHp + ' sur ' + boss().playerMaxHp
+    "
+  >
+    @for (full of hearts(); track $index) {
+      <svg viewBox="0 0 16 15" [class.empty]="!full" aria-hidden="true">
+        <path
+          d="M8 14.595c0 0-7.6-4.865-7.6-10.054 0-2.514 1.92-4.379 4.24-4.379 1.44 0 2.64 .73 3.36 1.865 .72-1.135 1.92-1.865 3.36-1.865 2.32 0 4.24 1.865 4.24 4.379 0 5.189-7.6 10.054-7.6 10.054z"
+        />
+      </svg>
+    }
+  </div>
+
+  <!-- The arena's radar: its dome, the warning, the serpent, the kart -->
+  <div class="radar" aria-hidden="true">
+    <i class="radar-dome"></i>
+    @if (radar().warning; as at) {
+      <i
+        class="radar-warning"
+        [style.left.px]="44 + at.x * 36"
+        [style.top.px]="44 + at.y * 36"
+      ></i>
+    }
+    @if (radar().serpent; as at) {
+      <i
+        class="radar-serpent"
+        [style.left.px]="44 + at.x * 36"
+        [style.top.px]="44 + at.y * 36"
+      ></i>
+    }
+    <svg
+      class="radar-you"
+      viewBox="0 0 14 16"
+      [style.left.px]="44 + radar().player.x * 36"
+      [style.top.px]="44 + radar().player.y * 36"
+      [style.transform]="
+        'translate(-50%, -50%) rotate(' +
+        (180 - radar().player.direction) +
+        'deg)'
+      "
+    >
+      <path d="M7 0l7 16-7-4-7 4z" />
+    </svg>
+  </div>
+
+  <!-- The boss's gauge, at the bottom in the middle -->
+  <div class="gauge-slot" role="status" aria-live="polite">
+    <ng-container [ngTemplateOutlet]="gauge" />
+  </div>
+
+  @if (banner(); as phaseBanner) {
+    <div
+      class="banner"
+      [class]="'banner phase-' + phaseBanner.phase"
+      role="status"
+    >
+      <b>{{ phaseBanner.title }}</b>
+      <span>{{ phaseBanner.text }}</span>
+    </div>
+  }
+
+  @if (notice(); as text) {
+    <div class="notice" role="status">{{ text }}</div>
+  }
+}
+
+<!-- The « Touchable » sight over the serpent out of the sand (placed by the hub) -->
+<div class="target" #target aria-hidden="true">
+  <i class="target-ring"></i>
+  <i class="tick n"></i><i class="tick s"></i><i class="tick w"></i
+  ><i class="tick e"></i>
+  <span class="target-label">TOUCHABLE</span>
+</div>
+
+@if (showIntro()) {
+  <!-- Its introduction card, before the countdown's end (a tap: gone) -->
+  <button
+    type="button"
+    class="intro"
+    data-sfx="confirm"
+    (click)="skipIntro.emit()"
+  >
+    <i class="intro-band"></i>
+    <span class="intro-picture"></span>
+    <span class="intro-texts">
+      <span class="intro-eyebrow">
+        <app-icon name="skull" />
+        BOSS · {{ (info()?.place ?? "").toUpperCase() }}
+      </span>
+      <b class="intro-name">{{ boss().name.toUpperCase() }}</b>
+      <span class="intro-line">{{ info()?.tagline }}</span>
+      <span class="intro-chips lead">
+        <span class="chip"
+          ><app-icon name="layers" class="red" /> 3 phases</span
+        >
+        <span class="chip"
+          ><app-icon name="heart" class="pink" /> Tes PV :
+          {{ boss().playerMaxHp }}</span
+        >
+      </span>
+      <span class="intro-chips">
+        <span class="chip"
+          ><app-icon name="package" class="gold" /> Boîtes :
+          {{ info()?.boxes }}</span
+        >
+      </span>
+    </span>
+    <span class="intro-count">
+      <span class="intro-count-label">LE DÔME SE FERME</span>
+      <b>{{ hud().countdown }}</b>
+    </span>
+    <span class="intro-skip">
+      <app-icon name="skip-forward" /> Toucher pour passer
+    </span>
+  </button>
+} @else {
+  <app-start-gauge [countdown]="hud().countdown" [gauge]="null" />
+}
+
+@if (boss().outcome; as outcome) {
+  @if (outcome === "won") {
+    <div class="outcome won" role="dialog" aria-label="Victoire">
+      <span class="out-eyebrow">{{ boss().name.toUpperCase() }} VAINCU</span>
+      <b class="out-title">VICTOIRE !</b>
+      <span class="summary"
+        >{{ time() }} · {{ boss().playerHp }}/{{ boss().playerMaxHp }} PV
+        restants · {{ boss().hits }}
+        {{ boss().hits > 1 ? "objets touchés" : "objet touché" }}</span
+      >
+      @if (reward(); as won) {
+        <div class="rewards" [class.again]="!won.first">
+          <div class="reward coins">
+            <span class="badge"><app-icon name="coins" /></span>
+            <span class="reward-kind">PIÈCES</span>
+            <span class="reward-value">{{
+              won.first ? "+" + won.coins : "Déjà gagnées"
+            }}</span>
+          </div>
+          <div class="reward accessory">
+            <span class="badge"><app-icon name="gem" /></span>
+            <span class="reward-kind">ACCESSOIRE</span>
+            <span class="reward-value">{{ won.accessory }}</span>
+          </div>
+          <div class="reward success">
+            <span class="badge"><app-icon name="trophy" /></span>
+            <span class="reward-kind">SUCCÈS</span>
+            <span class="reward-value">{{ won.success }}</span>
+          </div>
+        </div>
+      }
+      <div class="actions">
+        <button type="button" class="primary" (click)="quit.emit()">
+          <app-icon name="map" /> Retour à l'île
+        </button>
+        <button type="button" class="secondary" (click)="retry.emit()">
+          <app-icon name="rotate-ccw" /> Rejouer (record)
+        </button>
+      </div>
+    </div>
+  } @else {
+    <div class="outcome lost" role="dialog" aria-label="Défaite">
+      <span class="out-eyebrow">LE SERPENT T'A EU</span>
+      <b class="out-title">K.O. !</b>
+      <div class="left">
+        <span class="summary"
+          >Il ne lui restait que {{ leftPercent() }} % · phase
+          {{ phase() + 1 }} atteinte</span
+        >
+        <div class="mini">
+          <ng-container [ngTemplateOutlet]="gauge" />
+        </div>
+      </div>
+      @if (info()?.tip; as tip) {
+        <div class="tip">
+          <app-icon name="lightbulb" />
+          <span>{{ tip }}</span>
+        </div>
+      }
+      <div class="actions">
+        <button type="button" class="primary" (click)="retry.emit()">
+          <app-icon name="rotate-ccw" /> Réessayer
+        </button>
+        <button type="button" class="secondary" (click)="quit.emit()">
+          <app-icon name="log-out" /> Quitter l'arène
+        </button>
+      </div>
+      <span class="note"
+        >Réessayer relance sans le carton · objets et pièces conservés</span
+      >
+    </div>
+  }
+}

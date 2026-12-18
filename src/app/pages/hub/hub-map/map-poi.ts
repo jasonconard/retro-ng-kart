@@ -19,6 +19,7 @@ export type PoiKind =
   | "won"
   | "circuit"
   | "arena"
+  | "boss"
   | "place"
   | "town"
   | "port"
@@ -48,6 +49,8 @@ export const POI_KINDS: readonly { kind: PoiKind; label: string }[] = [
   { kind: "won", label: "Défis réussis" },
   { kind: "circuit", label: "Circuits" },
   { kind: "arena", label: "Arènes" },
+  // (the bosses' arenas open: their zone found enough, boss-catalog.ts)
+  { kind: "boss", label: "Boss" },
   { kind: "place", label: "Lieux" },
   { kind: "town", label: "Villages" },
   { kind: "port", label: "Ports" },

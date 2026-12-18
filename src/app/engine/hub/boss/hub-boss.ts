@@ -1,0 +1,421 @@
+import { Point } from "../../models/point";
+import { Racer } from "../../models/racer";
+import { Rules } from "../../models/rules";
+import { HubRaceCourse } from "../race/hub-race-data";
+import {
+  GO_DURATION,
+  HubRace,
+  HubRaceHost,
+  HubRaceHud,
+  SPIN_ACTIONS,
+} from "../race/hub-race";
+import { BossArena, BossInfo, HEAVY_DAMAGE, HIT_DAMAGE } from "./boss-catalog";
+import {
+  MISSILE_DAMAGE,
+  ROCK_DAMAGE,
+  SERPENT_HP,
+  SandSerpent,
+  SerpentEvents,
+} from "./sand-serpent";
+
+/**
+ * A boss fight on the island (the first: the Sand Serpent in its desert arena): run
+ * as a race of the island (hub-race.ts: its dome, its countdown, its magnet carrying
+ * the kart back inside, its item boxes through world/powers.ts), the player alone
+ * against the boss, no AI. The boss has health points, the player too
+ * (boss-catalog.ts playerBossHp: its weight, its accessory, its talent): an object
+ * or a rock hitting the kart takes HIT_DAMAGE, a heavy hit HEAVY_DAMAGE; the boss's
+ * own taken by the objects (sand-serpent.ts). The boss at 0: won; the player at 0:
+ * lost; BOSS_END_DELAY later the outcome shows (retry, or back to the island).
+ *
+ * No drawing here (serpent-view.ts, the hub's), no result screen of the races: the
+ * outcome is the boss HUD's (pages/hub/boss-hud).
+ */
+
+/** The outcome shows this long after the last hit (ms) */
+export const BOSS_END_DELAY = 1400;
+/** The dome this far beyond the arena's floor (px), its outline's points */
+const DOME_MARGIN = 26;
+const DOME_POINTS = 48;
+/** The ring the kart is carried back onto (px from the middle, share of the floor) */
+const RING_SHARE = 0.55;
+const RING_POINTS = 64;
+/** The kart's start: this share of the floor from the middle, facing it */
+const START_SHARE = 0.75;
+
+export type BossOutcome = "won" | "lost";
+
+/** The boss HUD's (pages/hub/boss-hud) */
+export interface HubBossHud {
+  id: string;
+  name: string;
+  hp: number;
+  maxHp: number;
+  /** Its phase (0, 1, 2) */
+  phase: number;
+  playerHp: number;
+  playerMaxHp: number;
+  outcome: BossOutcome | null;
+  /** The objects that touched it; the fight's time (ms, stopped at its end) */
+  hits: number;
+  time: number;
+  /** The arena's radar (the HUD's mini-map), each in -1..1 of the dome's radius */
+  radar: BossRadar;
+}
+
+/** The arena's mini-map: the kart (its heading, deg), the serpent out, its warning */
+export interface BossRadar {
+  player: { x: number; y: number; direction: number };
+  serpent: { x: number; y: number } | null;
+  warning: { x: number; y: number } | null;
+}
+
+/** The radar's step (share of the radius): the HUD remade only when it moves that much */
+const RADAR_STEP = 0.04;
+
+/** What the fight needs from the hub beyond a race's */
+export interface HubBossHost extends HubRaceHost {
+  /**
+   * The kart hit by the boss (`heavy`: a somersault): through the objects' rules (a
+   * shield, the time safe after a hit: world/powers.ts hit). True: hit (its health
+   * then taken by `playerHit`, as an object's)
+   */
+  strike?(racer: Racer, now: number, heavy: boolean): boolean;
+  /** The boss's moves (its sounds, its bursts) */
+  serpent?(events: SerpentEvents, now: number): void;
+}
+
+/** A boss's arena as a race of the island: its dome, its ring, its start */
+export function bossCourse(arena: BossArena): HubRaceCourse {
+  const at = (share: number, count: number): Point[] =>
+    Array.from({ length: count }, (_, i) => {
+      const a = (i / count) * Math.PI * 2;
+      return {
+        x: arena.x + Math.cos(a) * arena.radius * share,
+        y: arena.y + Math.sin(a) * arena.radius * share,
+      };
+    });
+  const dome = at(1 + DOME_MARGIN / arena.radius, DOME_POINTS);
+  const ring = at(RING_SHARE, RING_POINTS);
+  const start = bossStart(arena);
+  const box: [number, number, number, number] = [
+    Math.floor(arena.x - arena.radius - DOME_MARGIN),
+    Math.floor(arena.y - arena.radius - DOME_MARGIN),
+    Math.ceil(arena.x + arena.radius + DOME_MARGIN),
+    Math.ceil(arena.y + arena.radius + DOME_MARGIN),
+  ];
+  return {
+    id: arena.id,
+    name: arena.name,
+    start,
+    grid: [{ x: start.x, y: start.y }],
+    checkpoints: [],
+    racingLine: {
+      points: ring,
+      clearance: ring.map(() => arena.radius * (1 - RING_SHARE)),
+    },
+    boxes: bossBoxes(arena),
+    // (the crater arena's battle's, arena_battles.py: no music of its own yet)
+    music: "assets/m4a/pixel-speedster.m4a",
+    musicVolume: 0.45,
+    dome,
+    box,
+    over: [],
+    mapLine: dome,
+  };
+}
+
+/** The kart's start: on its way in (`direction`), facing the middle */
+export function bossStart(arena: BossArena): Point & { direction: number } {
+  const a = (arena.direction * Math.PI) / 180;
+  // (the karts head to (sin, cos) of their angle: from the middle back along it)
+  const x = arena.x - Math.sin(a) * arena.radius * START_SHARE;
+  const y = arena.y - Math.cos(a) * arena.radius * START_SHARE;
+  return { x, y, direction: arena.direction };
+}
+
+/** The item boxes: two rings round the middle */
+export function bossBoxes(arena: BossArena): Point[] {
+  const boxes: Point[] = [];
+  for (const [share, count, turn] of [
+    [0.35, 4, 0.4],
+    [0.7, 8, 0],
+  ]) {
+    for (let i = 0; i < count; i++) {
+      const a = turn + (i / count) * Math.PI * 2;
+      boxes.push({
+        x: arena.x + Math.cos(a) * arena.radius * share,
+        y: arena.y + Math.sin(a) * arena.radius * share,
+      });
+    }
+  }
+  return boxes;
+}
+
+export class HubBossFight extends HubRace {
+  readonly serpent: SandSerpent;
+  playerHp: number;
+  outcome: BossOutcome | null = null;
+  /** The objects that touched the boss */
+  hits = 0;
+  /** When it ended (the fight's time stops), 0: still on */
+  private endedAt = 0;
+  /** When the outcome shows (0: still on), shown */
+  private overAt = 0;
+  private shown = false;
+  private bossHudCache: HubRaceHud | null = null;
+  private bossHudKey = "";
+
+  constructor(
+    readonly arena: BossArena,
+    readonly boss: BossInfo,
+    rules: Rules,
+    player: Racer,
+    private readonly bossHost: HubBossHost,
+    now: number,
+    readonly playerMaxHp: number,
+    random: () => number = Math.random
+  ) {
+    super(bossCourse(arena), rules, [player], bossHost, now);
+    this.playerHp = playerMaxHp;
+    this.serpent = new SandSerpent(
+      { x: arena.x, y: arena.y, radius: arena.radius },
+      this.startTime,
+      random
+    );
+  }
+
+  /** The outcome shown (won or lost, its delay past) */
+  get over(): boolean {
+    return this.shown;
+  }
+
+  override shift(pausedAt: number, waited: number) {
+    super.shift(pausedAt, waited);
+    this.serpent.shift(waited);
+    if (this.overAt > 0) {
+      this.overAt += waited;
+    }
+    if (this.endedAt > 0) {
+      this.endedAt += waited;
+    }
+  }
+
+  override tick(now: number) {
+    this.ticks++;
+    const player = this.player;
+    HubRace.savePrevious(player);
+    if (this.overAt > 0 && now >= this.overAt) {
+      this.shown = true;
+    }
+    if (now < this.startTime) {
+      return;
+    }
+    if (this.carries.has(player)) {
+      this.updateCarry(player, now);
+    } else if (player.fallStart >= 0) {
+      this.updateFall(player, now);
+    } else {
+      this.drive(player, now);
+      this.host.settle?.(player);
+      this.host.updateHeight(player, now);
+      if (
+        !this.checkWater(player, now) &&
+        !player.airborne &&
+        this.outside(player.x, player.y)
+      ) {
+        this.startCarry(player, now, "dome");
+      }
+    }
+    this.items?.update(now);
+    if (this.overAt === 0) {
+      const events = this.serpent.tick(now, {
+        x: player.x,
+        y: player.y,
+        vx: player.x - player.prevX,
+        vy: player.y - player.prevY,
+        airborne: player.airborne || this.carries.has(player),
+      });
+      this.bossHost.serpent?.(events, now);
+      if (events.heavy) {
+        this.strike(now, true);
+      } else if (events.rock) {
+        this.strike(now, false);
+      }
+      if (this.serpent.hp <= 0) {
+        this.end("won", now);
+      }
+    } else {
+      // (its body falls back on the sand)
+      this.serpent.tick(now, {
+        x: player.x,
+        y: player.y,
+        vx: 0,
+        vy: 0,
+        airborne: true,
+      });
+    }
+  }
+
+  /** The boss hits the kart: through the objects' rules, else at once */
+  private strike(now: number, heavy: boolean) {
+    const struck = this.bossHost.strike;
+    if (struck) {
+      struck(this.player, now, heavy);
+      return;
+    }
+    this.playerHit(now, heavy);
+  }
+
+  /** The kart hit (an object, a rock, the serpent): its health taken */
+  playerHit(now: number, heavy: boolean) {
+    if (this.outcome || !this.started(now)) {
+      return;
+    }
+    this.playerHp = Math.max(
+      0,
+      this.playerHp - (heavy ? HEAVY_DAMAGE : HIT_DAMAGE)
+    );
+    if (this.playerHp === 0) {
+      this.end("lost", now);
+    }
+  }
+
+  /** The boss hit by an object (world/powers.ts PowersFoe) */
+  bossHit(kind: "missile" | "rock", now: number): boolean {
+    if (this.outcome) {
+      return false;
+    }
+    const hit = this.serpent.hit(
+      kind === "missile" ? MISSILE_DAMAGE : ROCK_DAMAGE,
+      now
+    );
+    if (hit) {
+      this.hits++;
+    }
+    return hit;
+  }
+
+  private end(outcome: BossOutcome, now: number) {
+    if (this.outcome) {
+      return;
+    }
+    this.outcome = outcome;
+    this.endedAt = now;
+    this.overAt = now + BOSS_END_DELAY;
+    if (outcome === "won") {
+      // (lost: nothing taken, its object kept)
+      const player = this.player;
+      player.power = null;
+      player.powerUses = 0;
+    }
+  }
+
+  /** The arena's radar now (rounded to RADAR_STEP: the HUD's key) */
+  radar(now: number): BossRadar {
+    const { x, y, radius } = this.arena;
+    const scale = radius + DOME_MARGIN;
+    const at = (px: number, py: number) => ({
+      x: Math.round((px - x) / scale / RADAR_STEP) * RADAR_STEP,
+      y: Math.round((py - y) / scale / RADAR_STEP) * RADAR_STEP,
+    });
+    const serpent = this.serpent;
+    const target = serpent.target();
+    let warning: { x: number; y: number } | null = null;
+    if (serpent.exitWarning(now) !== null) {
+      warning = serpent.exit;
+    } else if (serpent.diveWarning(now) !== null) {
+      warning = serpent.dive;
+    }
+    return {
+      player: {
+        ...at(this.player.x, this.player.y),
+        direction: Math.round(this.player.rotation / 15) * 15,
+      },
+      serpent: target ? at(target.x, target.y) : null,
+      warning: warning ? at(warning.x, warning.y) : null,
+    };
+  }
+
+  /** Its result over: the kart let go */
+  protected override drive(racer: Racer, now: number) {
+    if (this.outcome) {
+      this.host.applyActions(racer, SPIN_ACTIONS);
+      return;
+    }
+    super.drive(racer, now);
+  }
+
+  /** The draw's place: the boss's own boxes (the hub's draw) */
+  override rankOf(): number {
+    return 0.5;
+  }
+
+  override hud(now: number): HubRaceHud {
+    const player = this.player;
+    let countdown: number | null = null;
+    if (now < this.startTime) {
+      countdown = Math.ceil((this.startTime - now) / 1000);
+    } else if (now < this.startTime + GO_DURATION) {
+      countdown = 0;
+    }
+    const outcome = this.over ? this.outcome : null;
+    const notice = now < this.noticeUntil ? this.notice : null;
+    const rolling = player.powerRollUntil > now;
+    const poisoned = player.poisonUntil > now;
+    const radar = this.radar(now);
+    const key = [
+      JSON.stringify(radar),
+      this.hits,
+      countdown,
+      notice,
+      outcome,
+      player.power,
+      player.powerUses,
+      rolling,
+      poisoned,
+      this.serpent.hp,
+      this.playerHp,
+    ].join(";");
+    if (this.bossHudCache && key === this.bossHudKey) {
+      return this.bossHudCache;
+    }
+    this.bossHudKey = key;
+    const elapsed = Math.max(0, now - this.startTime);
+    this.bossHudCache = {
+      id: this.arena.id,
+      name: this.boss.name,
+      lap: 1,
+      laps: 1,
+      position: 1,
+      count: 1,
+      standings: [],
+      countdown,
+      start: null,
+      time: Math.floor(elapsed / 1000),
+      lapTimes: [],
+      notice,
+      finished: outcome !== null,
+      items: this.items !== null,
+      power: player.power,
+      powerUses: player.powerUses,
+      powerRolling: rolling,
+      poisoned,
+      waiting: false,
+      boss: {
+        id: this.boss.id,
+        name: this.boss.name,
+        hp: this.serpent.hp,
+        maxHp: SERPENT_HP,
+        phase: this.serpent.phase,
+        playerHp: this.playerHp,
+        playerMaxHp: this.playerMaxHp,
+        outcome,
+        hits: this.hits,
+        time: Math.max(0, (this.endedAt || now) - this.startTime),
+        radar,
+      },
+    };
+    return this.bossHudCache;
+  }
+}

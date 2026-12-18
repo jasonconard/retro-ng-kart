@@ -1,0 +1,176 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+  untracked,
+  viewChild,
+} from "@angular/core";
+import { NgTemplateOutlet } from "@angular/common";
+import { HubRaceHud } from "../../../engine/hub/race/hub-race";
+import { HubService } from "../../../engine/hub/hub.service";
+import { bossInfo } from "../../../engine/hub/boss/boss-catalog";
+import type { BossReward } from "../../../engine/hub/boss/boss.service";
+import { SERPENT_PHASES } from "../../../engine/hub/boss/sand-serpent";
+import { StartGaugeComponent } from "../../../shared/start-gauge/start-gauge.component";
+import { IconComponent } from "../../../menu/ui/icon.component";
+
+const NOTICES: Record<NonNullable<HubRaceHud["notice"]>, string> = {
+  missed: "Retour dans l'arène",
+  offroad: "Coincé : retour dans l'arène",
+  dome: "Hors du dôme : retour dans l'arène",
+  water: "À l'eau : retour dans l'arène",
+};
+
+/** Each phase's banner as it begins (the first: none) */
+const PHASE_BANNERS: readonly { title: string; text: string }[] = [
+  { title: "", text: "" },
+  {
+    title: "PHASE 2 !",
+    text: "Alerte au sol plus courte · plus de rochers",
+  },
+  {
+    title: "PHASE 3 !",
+    text: "Enragé : alerte éclair · sauts en série · pluie de rochers",
+  },
+];
+
+/** The phase banner's time on screen (ms) */
+const BANNER_TIME = 2200;
+
+/** The fight's time as « m:ss.d » */
+export function bossTime(ms: number): string {
+  const tenths = Math.max(0, Math.round(ms / 100));
+  const minutes = Math.floor(tenths / 600);
+  const seconds = Math.floor((tenths % 600) / 10);
+  return `${minutes}:${String(seconds).padStart(2, "0")}.${tenths % 10}`;
+}
+
+/**
+ * A boss fight's HUD (engine/hub/boss/hub-boss.ts), the Pencil mock-up « 9 · Boss »:
+ *
+ * - the introduction card before the countdown (its portrait, its zone, its chips;
+ *   « Toucher pour passer »), not on a retry;
+ * - the boss's gauge at the bottom in the middle (notches at 2/3 and 1/3, a white band
+ *   of the recent damage, its phase's colour, the last phase « ENRAGÉ » in red with
+ *   the screen's edges pulsing), a banner as a phase begins;
+ * - the player's hearts under the object's slot, the arena's radar (its dome, the
+ *   warning, the serpent, the kart), the « Touchable » sight over the serpent out of
+ *   the sand (placed each frame by the hub: `bossTargetSlot`);
+ * - the outcome: victory (its time, its hearts left, its hits; its rewards) or defeat
+ *   (what was left of the boss, a tip, « Réessayer » without the card).
+ */
+@Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  selector: "app-boss-hud",
+  templateUrl: "./boss-hud.component.html",
+  styleUrls: ["./boss-hud.component.scss"],
+  imports: [StartGaugeComponent, IconComponent, NgTemplateOutlet],
+  host: {
+    "[class.enraged]": "enraged() && !boss().outcome",
+    "[class.covering]": "showIntro() || !!boss().outcome",
+  },
+})
+export class BossHudComponent {
+  private readonly hub = inject(HubService);
+
+  readonly hud = input.required<HubRaceHud>();
+  /** The victory's rewards (null: not told yet) */
+  readonly reward = input<BossReward | null>(null);
+  /** Its introduction card shown (before the countdown's end) */
+  readonly intro = input(false);
+  readonly touch = input(false);
+  readonly skipIntro = output<void>();
+  readonly retry = output<void>();
+  readonly quit = output<void>();
+
+  private readonly target = viewChild<ElementRef<HTMLElement>>("target");
+
+  readonly boss = computed(() => this.hud().boss!);
+  readonly info = computed(() => bossInfo(this.boss().id));
+  /** The card: shown while counting down */
+  readonly showIntro = computed(() => {
+    const countdown = this.hud().countdown;
+    return this.intro() && countdown !== null && countdown > 0;
+  });
+  /** The boss's health left (%) */
+  readonly bossShare = computed(() => {
+    const boss = this.boss();
+    return boss.maxHp > 0 ? (100 * boss.hp) / boss.maxHp : 0;
+  });
+  /** What was left of it (%, rounded up: never « 0 % » on a defeat) */
+  readonly leftPercent = computed(() => Math.ceil(this.bossShare()));
+  readonly phase = computed(() => this.boss().phase);
+  readonly enraged = computed(() => this.phase() >= SERPENT_PHASES.length - 1);
+  readonly phaseLabel = computed(
+    () =>
+      `PHASE ${this.phase() + 1}/${SERPENT_PHASES.length}` +
+      (this.enraged() ? " · ENRAGÉ" : "")
+  );
+  /** The phases' notches (% of the gauge), crossed or not */
+  readonly notches = computed(() =>
+    SERPENT_PHASES.slice(1).map((phase) => ({
+      at: phase.from * 100,
+      crossed: this.bossShare() <= phase.from * 100 + 1e-6,
+    }))
+  );
+  /** The player's hearts (lost ones empty) */
+  readonly hearts = computed(() => {
+    const boss = this.boss();
+    return Array.from(
+      { length: boss.playerMaxHp },
+      (_, i) => i < boss.playerHp
+    );
+  });
+  readonly notice = computed(() => {
+    const notice = this.hud().notice;
+    return notice ? NOTICES[notice] : null;
+  });
+  readonly radar = computed(() => this.boss().radar);
+  /** The banner of the phase that just began (null: none now) */
+  readonly banner = signal<{
+    phase: number;
+    title: string;
+    text: string;
+  } | null>(null);
+  readonly time = computed(() => bossTime(this.boss().time));
+
+  constructor() {
+    const destroyRef = inject(DestroyRef);
+    // (the hub places the sight each frame, over the serpent)
+    effect(() => {
+      const element = this.target()?.nativeElement ?? null;
+      untracked(() => (this.hub.bossTargetSlot = element));
+    });
+    destroyRef.onDestroy(() => (this.hub.bossTargetSlot = null));
+    // A phase beginning: its banner a moment
+    let shown = 0;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    effect(() => {
+      const phase = this.phase();
+      untracked(() => {
+        if (phase <= shown) {
+          shown = phase;
+          return;
+        }
+        shown = phase;
+        this.banner.set({ phase, ...PHASE_BANNERS[phase] });
+        if (timer) {
+          clearTimeout(timer);
+        }
+        timer = setTimeout(() => this.banner.set(null), BANNER_TIME);
+      });
+    });
+    destroyRef.onDestroy(() => {
+      if (timer) {
+        clearTimeout(timer);
+      }
+    });
+  }
+}

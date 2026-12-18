@@ -1,0 +1,184 @@
+import { PowerId } from "../../models/power";
+import type { CarnetRegionId } from "../carnet/carnet-catalog";
+import type { ZoneProgress } from "../notices/notice.service";
+
+/**
+ * The island's bosses: who they are, where they unlock, what they give, and the
+ * player's health points in a fight. Pure data and rules (tested in
+ * boss-catalog.spec.ts); the fight itself is hub-boss.ts, the Sand Serpent's moves
+ * sand-serpent.ts, its arena tools/hub/boss_arenas.py (island.json's "bosses").
+ */
+
+export type BossId = "sand-serpent";
+
+export interface BossInfo {
+  id: BossId;
+  name: string;
+  /** The notebook's zone whose discoveries unlock it (carnet-catalog.ts) */
+  zone: CarnetRegionId;
+  /** Coins given at its first defeat */
+  coins: number;
+  /** The success told at its first defeat (« Charmeur de serpent ») */
+  success: string;
+  /** The garage's accessory it gives (catalog.ts KART_GADGETS), its name */
+  accessory: { id: string; name: string };
+  /** Its zone as its own texts name it (the notebook's zone may be named otherwise) */
+  place: string;
+  /** Its introduction card's line, its chips' objects */
+  tagline: string;
+  boxes: string;
+  /** The defeat's tip */
+  tip: string;
+  /** What its fight's item boxes give, each with its weight */
+  powers: readonly { power: PowerId; weight: number }[];
+}
+
+/** A boss's arena unlocks once this share of its zone is found (places + animals) */
+export const BOSS_UNLOCK_SHARE = 0.8;
+
+export const BOSSES: readonly BossInfo[] = [
+  {
+    id: "sand-serpent",
+    name: "Serpent des sables",
+    zone: "desert",
+    coins: 250,
+    success: "Charmeur de serpent",
+    accessory: { id: "dune-crest", name: "Crête des dunes" },
+    place: "Désert d'Ocre",
+    tagline:
+      "Gardien des dunes rouges. Il plonge, jaillit… et crache des rochers.",
+    boxes: "missiles, rochers explosifs",
+    tip: "Zone violette = il va replonger là : attends-le avec un missile, il y passe forcément.",
+    // (the missile homes in on the serpent out of the sand; the rock bursts on it)
+    powers: [
+      { power: "missile", weight: 45 },
+      { power: "tripleMissile", weight: 20 },
+      { power: "rock", weight: 35 },
+    ],
+  },
+];
+
+export function bossInfo(id: string): BossInfo | null {
+  return BOSSES.find((boss) => boss.id === id) ?? null;
+}
+
+/** The share (0..1) of a zone found: its places and its animals together */
+export function zoneShare(progress: Pick<ZoneProgress, "places" | "animals">) {
+  const total = progress.places.total + progress.animals.total;
+  return total > 0
+    ? (progress.places.found + progress.animals.found) / total
+    : 0;
+}
+
+/** The boss of that zone unlocked (its arena on the island, its marker on the map) */
+export function bossUnlocked(
+  progress: Pick<ZoneProgress, "places" | "animals">
+): boolean {
+  return zoneShare(progress) >= BOSS_UNLOCK_SHARE - 1e-9;
+}
+
+/** An object from the boss's own boxes (`random`: 0..1) */
+export function drawBossPower(
+  boss: BossInfo,
+  random: () => number = Math.random
+): PowerId {
+  const total = boss.powers.reduce((sum, entry) => sum + entry.weight, 0);
+  let pick = random() * total;
+  for (const entry of boss.powers) {
+    pick -= entry.weight;
+    if (pick < 0) {
+      return entry.power;
+    }
+  }
+  return boss.powers.at(-1)!.power;
+}
+
+// ---- The player's health points in a boss fight: hearts ----
+
+/** The fewest and the most hearts a kart gets */
+export const PLAYER_MIN_HP = 3;
+export const PLAYER_MAX_HP = 7;
+/** One heart more per this much weight past the lightest (the driver's with the parts: 1..7) */
+export const HP_PER_WEIGHT = 2;
+/** The accessories that take the blows better: a heart each (garage: catalog.ts) */
+export const DEFENCE_GADGETS: Readonly<Record<string, number>> = {
+  "pare-choc": 1,
+  bumper: 1,
+  anchor: 1,
+  // (the Sand Serpent's own reward)
+  "dune-crest": 1,
+};
+/** The talents that take the blows better (catalog.ts TALENTS: « Cœur de viking ») */
+export const TOUGH_TALENTS: Readonly<Record<string, number>> = {
+  loki: 1,
+  "rex-rumble": 1,
+};
+/** What a hit takes: a rock's (1 heart), a heavy one (the serpent's body: 2) */
+export const HIT_DAMAGE = 1;
+export const HEAVY_DAMAGE = 2;
+
+/**
+ * The player's hearts: PLAYER_MIN_HP + floor((weight - 1) / HP_PER_WEIGHT) + the
+ * accessory's (DEFENCE_GADGETS) + the driver's talent (TOUGH_TALENTS), kept between
+ * PLAYER_MIN_HP and PLAYER_MAX_HP. A light kart (weight 1) with nothing: 3; weight 7,
+ * the pare-choc and Loki's talent: 3 + 3 + 1 + 1 = 8, kept at 7.
+ */
+export function playerBossHp(kart: {
+  weight: number;
+  gadget?: string | null;
+  driver?: string | null;
+}): number {
+  const weight = Number.isFinite(kart.weight) ? Math.max(1, kart.weight) : 1;
+  const hp =
+    PLAYER_MIN_HP +
+    Math.floor((weight - 1) / HP_PER_WEIGHT) +
+    (DEFENCE_GADGETS[kart.gadget ?? ""] ?? 0) +
+    (TOUGH_TALENTS[kart.driver ?? ""] ?? 0);
+  return Math.min(PLAYER_MAX_HP, Math.max(PLAYER_MIN_HP, hp));
+}
+
+// ---- The bosses beaten (kept in the browser: boss.service.ts) ----
+
+export const BOSSES_STORAGE_KEY = "retro-ng-kart.bosses.v1";
+
+/** That boss beaten in this browser (the garage's reward: catalog.ts « boss:<id> ») */
+export function bossBeaten(id: string): boolean {
+  try {
+    const saved = JSON.parse(
+      localStorage.getItem(BOSSES_STORAGE_KEY) ?? "null"
+    ) as { beaten?: unknown } | null;
+    return Array.isArray(saved?.beaten) && saved.beaten.includes(id);
+  } catch {
+    return false;
+  }
+}
+
+// ---- Its arena (island.json's "bosses", tools/hub/boss_arenas.py) ----
+
+/** A boss's arena as island.json has it */
+export interface BossArena {
+  id: string;
+  name: string;
+  zone: string;
+  /** Its floor's middle and radius (map px) */
+  x: number;
+  y: number;
+  radius: number;
+  /** The kart's way at the start (degrees, the karts') */
+  direction: number;
+}
+
+/** The arenas read from island.json (none: an older island) */
+export function decodeBossArenas(raw: unknown): BossArena[] {
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+  return raw.filter(
+    (entry): entry is BossArena =>
+      !!entry &&
+      typeof entry.id === "string" &&
+      !!bossInfo(entry.id) &&
+      [entry.x, entry.y, entry.radius].every(Number.isFinite) &&
+      entry.radius > 40
+  );
+}

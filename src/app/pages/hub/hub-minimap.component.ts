@@ -9,6 +9,7 @@ import {
 } from "@angular/core";
 import { HubService } from "../../engine/hub/hub.service";
 import { MultiService } from "../../engine/multi/multi.service";
+import { ChallengeService } from "../../engine/hub/challenges/challenge.service";
 import { IslandSite } from "../../engine/hub/island";
 import { SettingsService } from "../../shared/services/settings.service";
 import {
@@ -65,6 +66,7 @@ const SITE_DOTS: Record<IslandSite["kind"], string> = {
 export class HubMinimapComponent implements OnDestroy {
   private hub = inject(HubService);
   private multi = inject(MultiService);
+  private readonly challenges = inject(ChallengeService);
   private settings = inject(SettingsService).settings;
   private readonly canvas =
     viewChild.required<ElementRef<HTMLCanvasElement>>("canvas");
@@ -184,6 +186,17 @@ export class HubMinimapComponent implements OnDestroy {
         ctx.stroke();
       }
     }
+    // The open boss's arena: a red sign with a pulsing wave (out of sight: on the rim)
+    const boss = this.challenges.bossGuide();
+    if (boss) {
+      let [bx, by] = toCanvas(boss.x, boss.y);
+      const far = Math.hypot(bx - c, by - c);
+      if (far > c * 0.8) {
+        bx = c + ((bx - c) * c * 0.8) / far;
+        by = c + ((by - c) * c * 0.8) / far;
+      }
+      this.drawBossSign(ctx, w, bx, by, turn);
+    }
     ctx.restore();
     this.drawNorth(ctx, w, turn);
     // The kart: an arrow its way (rotation 0: south, 90: east; turned: up)
@@ -205,6 +218,48 @@ export class HubMinimapComponent implements OnDestroy {
   };
 
   /** The north: an « N » in a dark round on the rim, where the north is */
+  /** A boss's sign at (x, y): its wave, its red rounded square, a skull */
+  private drawBossSign(
+    ctx: CanvasRenderingContext2D,
+    w: number,
+    x: number,
+    y: number,
+    turn: number
+  ) {
+    const pulse = (performance.now() / 1400) % 1;
+    const unit = w / 88;
+    ctx.save();
+    ctx.translate(x, y);
+    // (upright whatever the map's turn)
+    ctx.rotate(-turn);
+    ctx.beginPath();
+    ctx.arc(0, 0, (8 + 10 * pulse) * unit, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(255, 79, 94, ${0.2 * (1 - pulse)})`;
+    ctx.fill();
+    ctx.lineWidth = 1.5 * unit;
+    ctx.strokeStyle = `rgba(255, 79, 94, ${1 - pulse})`;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.roundRect(-7 * unit, -7 * unit, 14 * unit, 14 * unit, 7 * unit);
+    ctx.fillStyle = "#ff4f5e";
+    ctx.fill();
+    ctx.strokeStyle = "#ffffff";
+    ctx.stroke();
+    // (a little skull)
+    ctx.beginPath();
+    ctx.arc(0, -0.8 * unit, 3.3 * unit, 0, Math.PI * 2);
+    ctx.rect(-2 * unit, 1 * unit, 4 * unit, 2.6 * unit);
+    ctx.fillStyle = "#ffffff";
+    ctx.fill();
+    ctx.fillStyle = "#ff4f5e";
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.arc(side * 1.3 * unit, -0.8 * unit, 0.9 * unit, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   private drawNorth(ctx: CanvasRenderingContext2D, w: number, turn: number) {
     const c = w / 2;
     const r = w * 0.052;

@@ -1004,6 +1004,15 @@ export const KART_GADGETS: GaragePart[] = [
     unlock: "3 étoiles au défi « Les pontons »",
     unlockKey: "stars:city-4:3",
   },
+  {
+    id: "dune-crest",
+    name: "Crête des dunes",
+    icon: "gem",
+    description: "Accroche le sable, un cœur de plus contre les boss",
+    deltas: { traction: 1, speed: -1 },
+    unlock: "Bats le Serpent des sables",
+    unlockKey: "boss:sand-serpent",
+  },
 ];
 
 /** Combat gadgets (arena) */

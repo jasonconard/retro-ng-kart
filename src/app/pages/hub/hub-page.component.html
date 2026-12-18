@@ -160,7 +160,20 @@
   </div>
 
   @if (hub.raceHud(); as race) {
-    <app-hub-race-hud [hud]="race" [touch]="isTouchScreen" />
+    @if (race.boss) {
+      <!-- A boss fight: its own HUD (the Pencil mock-up « 9 · Boss ») -->
+      <app-boss-hud
+        [hud]="race"
+        [reward]="bossReward()"
+        [intro]="hub.bossIntro()"
+        [touch]="isTouchScreen"
+        (skipIntro)="hub.bossIntro.set(false)"
+        (retry)="retryRace()"
+        (quit)="leaveRace()"
+      />
+    } @else {
+      <app-hub-race-hud [hud]="race" [touch]="isTouchScreen" />
+    }
     <!-- Its objects and its slipstream: the races' own HUD (shared) -->
     @if (race.items) {
       <app-power-slot

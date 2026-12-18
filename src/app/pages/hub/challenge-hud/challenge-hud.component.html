@@ -76,4 +76,16 @@
       </span>
     </div>
   }
+  @if (challenges.bossAim(); as aim) {
+    <!-- An open boss's arena: its guide (the Pencil mock-up « 9 · Boss », annonce) -->
+    <div class="boss-guide" role="status">
+      <span class="boss-arrow" aria-hidden="true">
+        <app-icon
+          name="navigation"
+          [style.transform]="'rotate(' + (aim.bearing ?? 0) + 'rad)'"
+        />
+      </span>
+      Arène du boss · {{ distance(aim.distance) }}
+    </div>
+  }
 }

@@ -56,7 +56,7 @@ import {
 } from "../models/racer";
 import { flipPose, flipping, spinTurn } from "../models/flip";
 import { POWERS, PowerId, drawCrazy } from "../models/power";
-import { Difficulty, RACE_RULES, Rules } from "../models/rules";
+import { Difficulty, GameMode, RACE_RULES, Rules } from "../models/rules";
 import { Driver } from "../models/driver";
 import { SoundKey } from "../models/sound";
 import { CAMERA_BACK, CAMERA_FOCUS, CAMERA_HEIGHT } from "../kart.constants";
@@ -202,6 +202,19 @@ import {
 } from "../race/starting-grid";
 import { HubRaceCourse, HubRaceVolcano, loadRaces } from "./race/hub-race-data";
 import { HubArena, loadArenas } from "./race/hub-arena-data";
+import {
+  BossArena,
+  BossInfo,
+  bossInfo,
+  decodeBossArenas,
+  drawBossPower,
+  playerBossHp,
+} from "./boss/boss-catalog";
+import { HubBossFight, HubBossHost, bossCourse } from "./boss/hub-boss";
+import { SerpentEvents } from "./boss/sand-serpent";
+import { SerpentView } from "./boss/serpent-view";
+import { SerpentSoundKind, playSerpentSound } from "./boss/serpent-sounds";
+import { BossMarkers } from "./boss/boss-markers";
 import { CRAZY_BOX_RESPAWN, HubBattle, HubBattleHost } from "./race/hub-battle";
 import { HeartBadges } from "../world/hearts";
 import { MultiService } from "../multi/multi.service";
@@ -428,6 +441,8 @@ const SEA_DROP_SMOOTHING = 80;
 const SEA_CALM_SMOOTHING = 400;
 /** A site's name shows within this distance (map px) */
 export const SITE_RANGE = 420;
+/** Out of a boss's arena's middle by this much (px): its fight can be called again */
+const BOSS_LEAVE = 60;
 /** Ground under this value is a wall (the races' WALL) */
 const WALL = 0.05;
 /** Hit (a trap): spinning, no control (the races' SPIN_ACTIONS) */
@@ -761,6 +776,21 @@ export class HubService implements HubDebugHost {
    * run as a race of the island: race/hub-battle.ts), the hearts over its karts
    */
   private arenas: HubArena[] = [];
+  /**
+   * The bosses' arenas (island.json's "bosses", boss/boss-catalog.ts), the ones open
+   * (their zone found enough: the page's BossService), their marks on the ground; the
+   * kart driving into one's middle: `bossEntered` (once, until it has left it)
+   */
+  private bossArenas: BossArena[] = [];
+  private bossOpen: string[] = [];
+  private bossMarkers: BossMarkers | null = null;
+  private bossArmed = false;
+  readonly bossEntered = signal<string | null>(null);
+  /** The garage's accessory (the boss fights' health points) */
+  private gadget = "";
+  /** A boss fight's serpent drawn */
+  private serpentView: SerpentView | null = null;
+  private bossTold = false;
   private hearts: HeartBadges | null = null;
   /** The race's item boxes and their objects (null: none, no race) */
   private powers: Powers | null = null;
@@ -900,11 +930,14 @@ export class HubService implements HubDebugHost {
         tunnel: this.terrain.tunnel,
       };
       this.pads = island.info.sites.filter((site) => site.entry === "pad");
+      this.bossArenas = decodeBossArenas(island.info.bosses);
+      this.bossArmed = false;
       this.onPad = this.padAt(spawn.x, spawn.y);
       this.doors = new HubDoors(island.info.sites);
       this.doors.placed(spawn.x, spawn.y);
       this.padEntered.set(null);
       this.buildScene(container);
+      this.syncBossMarkers();
       // (the circuits' traps and belts: the races' code, on the island)
       const features = new HubFeatures(
         this.scene,
@@ -1337,6 +1370,9 @@ export class HubService implements HubDebugHost {
     this.oldDome = null;
     this.races = [];
     this.arenas = [];
+    this.bossArenas = [];
+    this.bossMarkers?.dispose();
+    this.bossMarkers = null;
     this.carnet.clearToasts();
     this.carnet.mirror.set(false);
     this.mirror?.dispose();
@@ -1913,6 +1949,8 @@ export class HubService implements HubDebugHost {
         this.onPad = pad;
         this.padEntered.set(pad);
       }
+      // Into an open boss's arena (its middle): its fight
+      this.bossTrigger(player);
       // Through a door (Toit Néon's tower): where it leads, at once
       const door = this.doors?.entered(player.x, player.y);
       if (door) {
@@ -3527,6 +3565,112 @@ export class HubService implements HubDebugHost {
     return this.startRace(id, RACE_RULES);
   }
 
+  /** A boss fight's introduction card shown (before its countdown, not on a retry) */
+  readonly bossIntro = signal(false);
+
+  /** A boss's fight launched at once, unlocked or not (hubDebug.boss) */
+  debugBoss(id: string): Promise<boolean> {
+    return this.startBoss(id);
+  }
+
+  // ---- The bosses (boss/: their arenas, their fights) ----
+
+  /** The garage's accessory (its defence: the boss fights' health points) */
+  setGadget(gadget: string) {
+    this.gadget = gadget;
+  }
+
+  /** The bosses open (their zone found enough: BossService.unlocked) */
+  setBosses(ids: readonly string[]) {
+    this.bossOpen = [...ids];
+    this.syncBossMarkers();
+  }
+
+  /** The open bosses' arenas: their mark on the ground */
+  private syncBossMarkers() {
+    const scene = this.scene;
+    const island = this.island;
+    if (!scene || !island) {
+      return;
+    }
+    this.bossMarkers?.dispose();
+    const open = this.bossArenas.filter((arena) =>
+      this.bossOpen.includes(arena.id)
+    );
+    this.bossMarkers =
+      open.length > 0
+        ? new BossMarkers(scene, open, (x, y) => island.heightAt(x, y))
+        : null;
+    if (this.bossMarkers) {
+      void this.warm([this.bossMarkers.root]);
+    }
+  }
+
+  /** The bosses' arenas open on the island (the map's marks) */
+  openBossArenas(): BossArena[] {
+    return this.bossArenas.filter((arena) => this.bossOpen.includes(arena.id));
+  }
+
+  /**
+   * The kart driving into an open boss's arena's middle: its fight called
+   * (`bossEntered`), once until it has left it
+   */
+  private bossTrigger(player: Racer) {
+    let inside: string | null = null;
+    let near = false;
+    for (const arena of this.openBossArenas()) {
+      const dist = Math.hypot(player.x - arena.x, player.y - arena.y);
+      if (dist < BossMarkers.reach(arena)) {
+        inside = arena.id;
+      }
+      if (dist < BossMarkers.reach(arena) + BOSS_LEAVE) {
+        near = true;
+      }
+    }
+    if (inside && this.bossArmed) {
+      this.bossArmed = false;
+      this.bossEntered.set(inside);
+    } else if (!near) {
+      this.bossArmed = true;
+      if (this.bossEntered()) {
+        this.bossEntered.set(null);
+      }
+    }
+  }
+
+  /** The race run now, if it is a boss fight */
+  bossFight(): HubBossFight | null {
+    return this.race instanceof HubBossFight ? this.race : null;
+  }
+
+  /**
+   * The boss's fight launched in its arena (boss/hub-boss.ts): the player alone on its
+   * start, its dome raised, the countdown, its own boxes. False: it could not start
+   */
+  startBoss(id: string, intro = true): Promise<boolean> {
+    this.bossIntro.set(intro);
+    const arena = this.bossArenas.find((entry) => entry.id === id);
+    const info = bossInfo(id);
+    const player = this.player;
+    if (!arena || !info || !player) {
+      return Promise.resolve(false);
+    }
+    const hp = playerBossHp({
+      weight: player.driver.stats.weight,
+      gadget: this.gadget,
+      driver: player.driver.id,
+    });
+    const rules: Rules = {
+      mode: GameMode.arena,
+      laps: null,
+      items: true,
+      difficulty: this.difficulty,
+      opponents: 0,
+      countdown: true,
+    };
+    return this.launchRace(null, rules, null, null, { arena, info, hp });
+  }
+
   /** A race's object given to the player (hubDebug.give); null: a heavy hit on it */
   debugGive(power: PowerId | null): string {
     const player = this.player;
@@ -3891,13 +4035,20 @@ export class HubService implements HubDebugHost {
     return this.launchRace(arena.course, rules, null, arena);
   }
 
-  /** A race of the island launched (`arena`: an arena's battle, run as one) */
+  /**
+   * A race of the island launched (`arena`: an arena's battle, run as one; `boss`: a
+   * boss's fight, the player alone, its course its arena's)
+   */
   private async launchRace(
     course: HubRaceCourse | null,
     rules: Rules,
     together: { setup: RaceSetup; me: string; host: boolean } | null,
-    arena: HubArena | null
+    arena: HubArena | null,
+    boss: { arena: BossArena; info: BossInfo; hp: number } | null = null
   ): Promise<boolean> {
+    if (boss) {
+      course = bossCourse(boss.arena);
+    }
     const island = this.island;
     const player = this.player;
     if (!course || !island || !player || this.race || this.raceStarting) {
@@ -3952,10 +4103,10 @@ export class HubService implements HubDebugHost {
           opponents.push(racer);
         });
       } else {
-        const count = Math.max(
-          0,
-          Math.min(rules.opponents, course.grid.length - 1)
-        );
+        // (a boss fight: nobody else)
+        const count = boss
+          ? 0
+          : Math.max(0, Math.min(rules.opponents, course.grid.length - 1));
         const all = this.drivers.drivers();
         const drivers = rules.opponentIds
           ? rules.opponentIds
@@ -4032,6 +4183,8 @@ export class HubService implements HubDebugHost {
       player.y = player.prevY = place.y;
       player.rotation = player.prevRotation =
         arena?.spawns[opponents.length].direction ?? course.start.direction;
+      player.airborne = false;
+      player.vz = 0;
       player.heading = player.rotation;
       player.speed = 0;
       player.accelerationLevel = 0;
@@ -4070,9 +4223,23 @@ export class HubService implements HubDebugHost {
       // (launched while the game waits, a teleport's flash: from the pause's start,
       // its clocks are moved on by the whole pause when it ends)
       const now = this.raceClock(performance.now());
-      const race = arena
-        ? new HubBattle(arena, rules, racers, this.battleHost(), now)
-        : new HubRace(course, rules, racers, this.raceHost(), now);
+      let race: HubRace;
+      if (boss) {
+        race = new HubBossFight(
+          boss.arena,
+          boss.info,
+          rules,
+          player,
+          this.bossHost(),
+          now,
+          boss.hp
+        );
+      } else if (arena) {
+        race = new HubBattle(arena, rules, racers, this.battleHost(), now);
+      } else {
+        race = new HubRace(course, rules, racers, this.raceHost(), now);
+      }
+      this.bossTold = false;
       this.race = race;
       this.raceReturn = back;
       this.online = online;
@@ -4097,8 +4264,23 @@ export class HubService implements HubDebugHost {
           relief: true,
           levels: LEVELS_APART,
           // (the missiles, the elek ball follow the circuit's line; a battle: none)
-          line: arena ? null : course.racingLine,
-          battle: race instanceof HubBattle,
+          line: arena || boss ? null : course.racingLine,
+          battle: race instanceof HubBattle || race instanceof HubBossFight,
+          // (a boss: the missiles after it, the rocks' blasts on it)
+          ...(race instanceof HubBossFight
+            ? {
+                foe: {
+                  target: () => race.serpent.target(),
+                  reached: (x: number, y: number, r: number) =>
+                    race.serpent.reached(x, y, r),
+                  hit: (kind: "missile" | "rock", _by: Racer, at: number) => {
+                    if (race.bossHit(kind, at) && !this.silent) {
+                      this.audio.playSound(SoundKey.superbonus);
+                    }
+                  },
+                },
+              }
+            : {}),
           ...(rules.battle?.crazy ? { respawn: CRAZY_BOX_RESPAWN } : {}),
         };
         // (a race together: the host decides, hub/race/hub-online-items.ts)
@@ -4127,6 +4309,12 @@ export class HubService implements HubDebugHost {
       if (race instanceof HubBattle) {
         // (a battle: the AIs' hearts over their karts)
         this.hearts = new HeartBadges(scene, opponents);
+      }
+      if (race instanceof HubBossFight) {
+        // (its serpent: made now, compiled with the race's objects)
+        this.serpentView = new SerpentView(scene, race.serpent, (x, y) =>
+          island.heightAt(x, y)
+        );
       }
       // Its volcano's eruptions, the bombs falling on its track (a race together:
       // the host's, the same for all: hub/race/hub-online-volcano.ts)
@@ -4202,6 +4390,7 @@ export class HubService implements HubDebugHost {
       this.cameraGround = player.h;
       this.safe = { ...back };
       this.onPad = this.padAt(back.x, back.y);
+      this.bossArmed = false;
       this.doors?.placed(back.x, back.y);
       this.chunks?.update(back.x, back.y, LOAD_BUILD_BUDGET);
       this.props?.update(back.x, back.y, true);
@@ -4219,10 +4408,14 @@ export class HubService implements HubDebugHost {
     const { course, rules } = race;
     const back = this.raceReturn;
     this.clearRace();
-    const started =
-      race instanceof HubBattle
-        ? await this.startBattle(race.arena.id, rules)
-        : await this.startRace(course.id, rules);
+    let started: boolean;
+    if (race instanceof HubBossFight) {
+      started = await this.startBoss(race.arena.id, false);
+    } else if (race instanceof HubBattle) {
+      started = await this.startBattle(race.arena.id, rules);
+    } else {
+      started = await this.startRace(course.id, rules);
+    }
     // (still back where the first one was launched from)
     if (started && back) {
       this.raceReturn = back;
@@ -4390,6 +4583,8 @@ export class HubService implements HubDebugHost {
     this.volcano = null;
     this.hearts?.dispose();
     this.hearts = null;
+    this.serpentView?.dispose();
+    this.serpentView = null;
     const player = this.player;
     if (!race) {
       return;
@@ -4496,6 +4691,108 @@ export class HubService implements HubDebugHost {
         }
       },
     };
+  }
+
+  /**
+   * The boss HUD's « Touchable » sight (its element: `bossTargetSlot`), over the
+   * serpent's highest part out of the sand on the screen; hidden while it is buried
+   */
+  bossTargetSlot: HTMLElement | null = null;
+  private readonly bossTargetAt = new Vector3();
+
+  private aimBossTarget(race: HubBossFight) {
+    const slot = this.bossTargetSlot;
+    const camera = this.camera;
+    const renderer = this.renderer;
+    if (!slot) {
+      return;
+    }
+    const target = race.outcome ? null : race.serpent.target();
+    if (!target || !camera || !renderer || !this.island) {
+      slot.style.visibility = "hidden";
+      return;
+    }
+    const part = race.serpent.parts.reduce((best, p) =>
+      p.out && (!best.out || p.z > best.z) ? p : best
+    );
+    const at = this.bossTargetAt
+      .set(
+        target.x,
+        -target.y,
+        this.island.heightAt(target.x, target.y) + part.z + 8
+      )
+      .project(camera);
+    if (at.z > 1) {
+      slot.style.visibility = "hidden";
+      return;
+    }
+    const canvas = renderer.domElement.getBoundingClientRect();
+    const px = canvas.left + (at.x + 1) * 0.5 * canvas.width;
+    const py = canvas.top + (1 - at.y) * 0.5 * canvas.height;
+    slot.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px)`;
+    slot.style.visibility = "visible";
+  }
+
+  /** A boss fight's: the boss's blows through the objects' rules, its sounds */
+  private bossHost(): HubBossHost {
+    return {
+      ...this.raceHost(),
+      strike: (racer, now, heavy) => {
+        const race = this.race;
+        if (this.powers) {
+          return this.powers.hit(racer, now, HIT_SPIN, null, { heavy });
+        }
+        if (race instanceof HubBossFight) {
+          spinKart(racer, now);
+          race.playerHit(now, heavy);
+        }
+        return true;
+      },
+      serpent: (events: SerpentEvents) => this.serpentSounds(events),
+    };
+  }
+
+  /**
+   * The serpent's moves heard (by their distance to the kart: its rumble under the
+   * sand, its burst out with its rocks, its dive back, its bite) and seen (sand thrown
+   * up where it comes out and dives)
+   */
+  private serpentSounds(events: SerpentEvents) {
+    const race = this.race;
+    if (!(race instanceof HubBossFight)) {
+      return;
+    }
+    const serpent = race.serpent;
+    if (events.emerged) {
+      this.serpentView?.burst(serpent.exit.x, serpent.exit.y, true);
+    }
+    if (events.dived) {
+      this.serpentView?.burst(serpent.dive.x, serpent.dive.y, false);
+    }
+    if (this.silent) {
+      return;
+    }
+    const player = race.player;
+    const heard = (kind: SerpentSoundKind, at: { x: number; y: number }) => {
+      const volume = Math.max(
+        0.35,
+        itemVolume(at.x - player.x, at.y - player.y)
+      );
+      this.audio.synth((ctx, out) => playSerpentSound(kind, ctx, out, volume));
+    };
+    if (events.warned) {
+      heard("rumble", serpent.exit);
+    }
+    if (events.emerged) {
+      heard("emerge", serpent.exit);
+      heard("rocks", serpent.exit);
+    }
+    if (events.dived) {
+      heard("dive", serpent.dive);
+    }
+    if (events.heavy) {
+      heard("bite", player);
+    }
   }
 
   /** What the race needs of the hub: the karts' physics on the island */
@@ -4659,6 +4956,14 @@ export class HubService implements HubDebugHost {
         this.racerService.setBonus(racer, amount, duration),
       push: (racer, dx, dy) => race.push(racer, dx, dy),
       rankOf: (racer) => race.rankOf(racer),
+      // (a boss fight: a hit takes health points, its own boxes)
+      ...(race instanceof HubBossFight
+        ? {
+            onHit: (racer: Racer, now: number) =>
+              race.playerHit(now, racer.flipAt === now),
+            draw: () => drawBossPower(race.boss),
+          }
+        : {}),
       // (a battle: a hit takes a heart; "crazy" objects: attacks only)
       ...(race instanceof HubBattle
         ? {
@@ -4788,6 +5093,15 @@ export class HubService implements HubDebugHost {
     }
     this.raceSlipstream.set(race.draft);
     this.raceSlipstreamBoost.set(race.draftBoostAt);
+    if (race instanceof HubBossFight && race.over && !this.bossTold) {
+      // (a boss fight's outcome: its own screen, boss HUD's)
+      this.bossTold = true;
+      this.audio.stopSound(SoundKey.drift);
+      this.audio.stopSound(SoundKey.stageMusic);
+      this.audio.playSound(
+        race.outcome === "won" ? SoundKey.stageSuccess : SoundKey.stageFailed
+      );
+    }
     if (race.result && !this.raceResult()) {
       this.audio.stopSound(SoundKey.drift);
       this.audio.stopSound(SoundKey.stageMusic);
@@ -4828,6 +5142,7 @@ export class HubService implements HubDebugHost {
     this.magnets?.render(now);
     this.powers?.render(now);
     this.volcano?.render(now);
+    this.serpentView?.render(now);
     const player = this.player;
     const walls = this.features?.antiGravity() ?? null;
     const back = this.controls.lookingBack;
@@ -4950,6 +5265,9 @@ export class HubService implements HubDebugHost {
     }
     if (this.hearts && this.camera) {
       this.hearts.render(now, this.camera);
+    }
+    if (race instanceof HubBossFight) {
+      this.aimBossTarget(race);
     }
     const hud = race.hud(now);
     if (hud !== this.raceHud()) {

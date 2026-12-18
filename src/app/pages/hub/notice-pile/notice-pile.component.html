@@ -10,6 +10,9 @@
             <span class="gain">+{{ notice.gain }}</span>
           }
         </span>
+        @if (notice.line; as line) {
+          <span class="line"><app-icon name="map-pin" />{{ line }}</span>
+        }
         @if (notice.zone; as zone) {
           <span class="zone">
             @if (look(notice) !== "complete") {

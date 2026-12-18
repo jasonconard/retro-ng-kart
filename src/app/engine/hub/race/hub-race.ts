@@ -45,6 +45,8 @@ import {
   sheetLevel,
 } from "./hub-race-data";
 
+import type { HubBossHud } from "../boss/hub-boss";
+
 export { MISSED_NEAR, wrongGate } from "../../race/missed-checkpoint";
 
 /**
@@ -118,7 +120,7 @@ export const FALL_DROP = 12;
 const levelsApart = (a: Racer, b: Racer) => Math.abs(a.h - b.h) > LEVELS_APART;
 
 /** Hit (a trap): spinning, no control; the race over: the kart let go */
-const SPIN_ACTIONS: Actions = {
+export const SPIN_ACTIONS: Actions = {
   [MoveAction.no_move]: true,
   [MoveAction.no_turn]: true,
 };
@@ -214,6 +216,8 @@ export interface HubRaceHud {
   start: StartHud | null;
   /** A battle in an arena of the island (hub-battle.ts): its hearts, its time left */
   battle?: HubBattleHud;
+  /** A boss fight (boss/hub-boss.ts): its health, the player's, its outcome */
+  boss?: HubBossHud;
 }
 
 /** A battle's HUD (hub-battle.ts) */

@@ -155,6 +155,8 @@ export interface IslandInfo {
   waterColor: Rgb;
   iceColor: Rgb;
   sites: IslandSite[];
+  /** The bosses' arenas (tools/hub/boss_arenas.py; boss/boss-catalog.ts decodes them) */
+  bosses?: unknown;
   /**
    * Places named on the signposts that are not sites (a trail's end: Skjaldvik), their
    * rows in the names' atlas after the sites' (signposts.py SIGN_NAMES)

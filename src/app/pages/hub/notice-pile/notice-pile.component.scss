@@ -33,6 +33,14 @@
     --tone: #{$rr-green};
     --tone-line: #{rgba($rr-green, 0.67)};
   }
+  // (an open boss: red, glowing, on top of the pile)
+  &.boss {
+    --tone: #{$rr-red};
+    --tone-line: #{rgba($rr-red, 0.8)};
+
+    background: rgba(29, 10, 16, 0.92);
+    box-shadow: 0 0 12px rgba($rr-red, 0.33);
+  }
   &.waiting {
     --tone: #{$rr-text-2};
     --tone-line: #{rgba($rr-text-2, 0.67)};
@@ -71,6 +79,23 @@
   .complete & {
     background: $rr-gold-grad;
     color: $rr-ink;
+  }
+  .boss & {
+    background: linear-gradient(180deg, #ff8a6b 0%, $rr-red 50%, #c21e3a 100%);
+  }
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-top: 2px;
+  color: $rr-text-2;
+  font-size: 9.5px;
+  font-weight: 700;
+
+  app-icon {
+    font-size: 10px;
   }
 }
 

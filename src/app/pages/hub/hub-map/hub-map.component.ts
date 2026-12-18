@@ -37,6 +37,11 @@ import {
   zoomAt,
 } from "./map-view";
 import { ShownPoi, declutter } from "./map-declutter";
+import { BossService } from "../../../engine/hub/boss/boss.service";
+import {
+  BossId,
+  decodeBossArenas,
+} from "../../../engine/hub/boss/boss-catalog";
 import {
   MapPoi,
   POI_KINDS,
@@ -55,6 +60,7 @@ const ICONS: Record<PoiKind, string> = {
     "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8",
   circuit: "M6 21V4M6 4h11l-2.5 4L17 12H6",
   arena: "M4 4l11 11M20 4L9 15M6 16l-2 4M18 16l2 4M5 13l6 6M19 13l-6 6",
+  boss: "M12 3a7 7 0 0 0-7 7c0 2.6 1.4 4.3 3 5.3V19h8v-3.7c1.6-1 3-2.7 3-5.3a7 7 0 0 0-7-7M9 11h.01M15 11h.01M10 19v2M14 19v2",
   place: "M3 21h18M5 21v-9M10 21v-9M14 21v-9M19 21v-9M2 10l10-6 10 6z",
   town: "M3 11l9-7 9 7M5 10v11h14V10M10 21v-6h4v6",
   port: "M12 8v13M12 8a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5M5 13a7 7 0 0 0 14 0M8 11h8",
@@ -76,6 +82,7 @@ const KIND_NAMES: Record<PoiKind, string> = {
   friend: "Ami",
   circuit: "Circuit",
   arena: "Arène",
+  boss: "Boss",
   place: "Lieu",
   town: "Village",
   port: "Port",
@@ -181,6 +188,7 @@ export class HubMapComponent {
     height: 0,
   });
   private readonly challenges = inject(ChallengeService);
+  private readonly bosses = inject(BossService);
   /** The island's points, and the challenges' starts (to do, or won: a medal) */
   readonly pois = computed(() => {
     const info = this.hub.islandInfo();
@@ -203,7 +211,19 @@ export class HubMapComponent {
           ]
         : [];
     });
-    return [...islandPois(info), ...starts];
+    // (the bosses' arenas open: their zone found enough)
+    const open = this.bosses.unlocked();
+    const bosses: MapPoi[] = decodeBossArenas(info.bosses)
+      .filter((arena) => open.includes(arena.id as BossId))
+      .map((arena) => ({
+        id: `boss-${arena.id}`,
+        kind: "boss",
+        name: arena.name,
+        x: arena.x,
+        y: arena.y,
+        rank: 1,
+      }));
+    return [...islandPois(info), ...bosses, ...starts];
   });
   /** The challenge followed: its start's id among the points */
   readonly trackedId = computed(() => {

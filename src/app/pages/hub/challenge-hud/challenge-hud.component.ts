@@ -16,6 +16,7 @@ import {
   TextKey,
   TranslatePipe,
 } from "../../../shared/i18n/i18n.service";
+import { IconComponent } from "../../../menu/ui/icon.component";
 import { distanceText } from "../../../shared/speedometer/speedometer";
 import { PadButtonComponent } from "../../../shared/pad-key/pad-key.component";
 
@@ -30,7 +31,7 @@ import { PadButtonComponent } from "../../../shared/pad-key/pad-key.component";
   selector: "app-challenge-hud",
   templateUrl: "./challenge-hud.component.html",
   styleUrls: ["./challenge-hud.component.scss"],
-  imports: [TranslatePipe, PadButtonComponent],
+  imports: [TranslatePipe, PadButtonComponent, IconComponent],
   host: { "[class.touch]": "touch()" },
 })
 export class ChallengeHudComponent {

@@ -26,8 +26,8 @@ export class NoticePileComponent {
 
   /** The card's look: success, place, animal, a complete zone */
   look(notice: Notice): string {
-    if (notice.kind === "success") {
-      return "success";
+    if (notice.kind === "success" || notice.kind === "boss") {
+      return notice.kind;
     }
     if (notice.zone?.complete && notice.eyebrow === "Zone complète !") {
       return "complete";
@@ -39,6 +39,8 @@ export class NoticePileComponent {
     switch (this.look(notice)) {
       case "success":
         return "trophy";
+      case "boss":
+        return "skull";
       case "complete":
         return "crown";
       case "place":
