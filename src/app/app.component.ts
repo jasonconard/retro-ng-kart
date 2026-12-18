@@ -4,6 +4,7 @@ import { SettingsService } from "./shared/services/settings.service";
 import { MenuMusicService } from "./shared/services/menu-music.service";
 import { MenuSfxService } from "./shared/services/menu-sfx.service";
 import { AppVisibilityService } from "./shared/services/app-visibility.service";
+import { ViewportFixService } from "./shared/services/viewport-fix.service";
 import { I18nService } from "./shared/i18n/i18n.service";
 import { UpdatePromptComponent } from "./shared/update-prompt/update-prompt.component";
 
@@ -26,5 +27,7 @@ export class AppComponent {
     inject(MenuSfxService);
     // The app in the background: the games paused, every sound stopped
     inject(AppVisibilityService);
+    // The screen turned (iOS): no band left by the old safe area
+    inject(ViewportFixService);
   }
 }

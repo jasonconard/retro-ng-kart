@@ -659,6 +659,8 @@ export class HubService implements HubDebugHost {
   /** When the pause began (a spin-out waits with it) */
   private pausedAt = -1;
   private container: HTMLElement | null = null;
+  /** The container's size followed (iOS settles it late after the screen turns) */
+  private sizeWatch: ResizeObserver | null = null;
   private player: Racer | null = null;
   /** The kart's cylinder class (the pause menu's): its top speed and acceleration */
   private difficulty: Difficulty = Difficulty.cc100;
@@ -760,6 +762,10 @@ export class HubService implements HubDebugHost {
     this.paused = false;
     this.silent = false;
     this.container = container;
+    if (typeof ResizeObserver !== "undefined") {
+      this.sizeWatch = new ResizeObserver(() => this.resize());
+      this.sizeWatch.observe(container);
+    }
     this.loading.set(true);
     this.loadProgress.set({ value: 0, step: "Préparation du rendu" });
     this.error.set(null);
@@ -1280,6 +1286,8 @@ export class HubService implements HubDebugHost {
   }
 
   stop() {
+    this.sizeWatch?.disconnect();
+    this.sizeWatch = null;
     if (this.debugView) {
       this.releaseDebugView();
     }
