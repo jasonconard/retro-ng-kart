@@ -28,6 +28,7 @@ describe("HubService: the race's music under the pause menu", () => {
             playSound: () => undefined,
             stopSound: () => undefined,
             synth: () => undefined,
+            playFile: () => undefined,
           },
         },
       ],

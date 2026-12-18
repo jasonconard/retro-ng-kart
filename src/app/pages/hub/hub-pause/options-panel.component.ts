@@ -88,6 +88,7 @@ const EN_ROWS: Partial<Record<SettingRow["key"], string>> = {
   masterVolume: "Master volume",
   musicVolume: "Music",
   effectsVolume: "Sound effects",
+  ambienceVolume: "Ambience",
   muted: "Mute",
   quality: "Render quality",
   renderer: "Renderer",

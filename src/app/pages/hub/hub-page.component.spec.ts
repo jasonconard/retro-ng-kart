@@ -53,6 +53,7 @@ const SILENT = {
   playSound: () => undefined,
   stopSound: () => undefined,
   synth: () => undefined,
+  playFile: () => undefined,
   suspend: () => Promise.resolve(),
   resume: () => Promise.resolve(true),
 };

@@ -6,6 +6,8 @@ import {
   ALARM_FAST,
   ITEM_HEAR_RANGE,
   ItemBeeps,
+  itemHeard,
+  itemLoopsHeard,
   itemVolume,
   UFO_BEEP_FAST,
   UFO_BEEP_SLOW,
@@ -83,6 +85,7 @@ describe("the items' sounds, triggered", () => {
   };
   const setup = (power: Racer["power"]) => {
     const heard: string[] = [];
+    const by: (readonly (Racer | null)[])[] = [];
     const host: PowerHost = {
       heightAt: () => 0,
       isWall: () => false,
@@ -91,7 +94,10 @@ describe("the items' sounds, triggered", () => {
       rankOf: () => 0.5,
       swap: () => undefined,
       sound: () => undefined,
-      itemSound: (kind) => heard.push(kind),
+      itemSound: (kind, _x, _y, heardBy = []) => {
+        heard.push(kind);
+        by.push(heardBy);
+      },
     };
     const me = kart(0, 0);
     const other = kart(0, 400);
@@ -100,7 +106,7 @@ describe("the items' sounds, triggered", () => {
     me.powerUses = 1;
     me.powerRollUntil = 0;
     me.speed = 0;
-    return { heard, me, other, powers };
+    return { heard, by, me, other, powers };
   };
   const steps = (powers: Powers, from: number, to: number) => {
     for (let t = from; t <= to; t += 16) {
@@ -108,13 +114,30 @@ describe("the items' sounds, triggered", () => {
     }
   };
 
-  it("the hat: a gust; the oil: a splash", () => {
-    const hat = setup("magicHat");
-    hat.powers.use(hat.me, 1000);
-    expect(hat.heard).toEqual(["wind"]);
-    const oil = setup("oil");
-    oil.powers.use(oil.me, 1000);
-    expect(oil.heard).toEqual(["splash"]);
+  it("an object heard as it is used, full for its kart", () => {
+    for (const power of [
+      "magicHat",
+      "oil",
+      "carrot",
+      "shield",
+      "comet",
+    ] as const) {
+      const used = setup(power);
+      used.powers.use(used.me, 1000);
+      expect(used.heard).toEqual([power]);
+      expect(used.by.at(-1)).toContain(used.me);
+    }
+    const stars = setup("tripleStar");
+    stars.powers.use(stars.me, 1000);
+    expect(stars.heard).toEqual(["shootingStar"]);
+  });
+
+  it("the lightning heard where it strikes, full for the one struck", () => {
+    const { heard, by, me, other, powers } = setup("lightning");
+    other.y = 60;
+    powers.use(me, 1000);
+    expect(heard).toEqual(["lightning"]);
+    expect(by[0]).toContain(other);
   });
 
   it("the rock explodes, the potion shatters where they land", () => {
@@ -122,11 +145,11 @@ describe("the items' sounds, triggered", () => {
     rock.powers.use(rock.me, 1000, { x: 0, y: 1, reach: 0 });
     expect(rock.heard).toEqual([]);
     steps(rock.powers, 1016, 1016 + 80 * 16);
-    expect(rock.heard).toEqual(["boom"]);
+    expect(rock.heard).toEqual(["rock"]);
     const potion = setup("potion");
     potion.powers.use(potion.me, 1000, { x: 0, y: 1, reach: 0 });
     steps(potion.powers, 1016, 1016 + 80 * 16);
-    expect(potion.heard).toEqual(["shatter"]);
+    expect(potion.heard).toEqual(["potion"]);
   });
 
   it("the missile: a woosh at launch, then it is homing after its prey", () => {
@@ -134,7 +157,39 @@ describe("the items' sounds, triggered", () => {
     // (the other just ahead: its prey)
     other.y = 60;
     powers.use(me, 1000);
-    expect(heard).toEqual(["launch"]);
+    expect(heard).toEqual(["missile"]);
     expect(powers.homing()).toHaveLength(1);
+  });
+
+  it("the UFO: launched, heard coming by its prey, then its beam", () => {
+    const { heard, by, me, other, powers } = setup("ufo");
+    // (the other first: the prey)
+    other.y = 2000;
+    (powers as unknown as { host: PowerHost }).host.rankOf = (r) =>
+      r === other ? 0 : 1;
+    powers.use(me, 1000);
+    expect(heard).toEqual(["ufo"]);
+    steps(powers, 1016, 1016 + 1200 * 16);
+    expect(heard).toEqual(["ufo", "ufoApproach", "ufoLaser"]);
+    expect(by[1]).toEqual([other]);
+  });
+
+  it("the stars round a kart and its rainbow heard as long as they last", () => {
+    const { me, other, powers } = setup("tripleStar");
+    me.powerUses = 3;
+    other.rainbowUntil = 5000;
+    other.y = 50;
+    const loops = powers.soundLoops(1000);
+    expect(loops.map((l) => l.kind).sort()).toEqual(["rainbow", "tripleStar"]);
+    const heard = itemLoopsHeard(loops, me);
+    expect(heard.size).toBe(2);
+    expect(powers.soundLoops(6000)).toHaveLength(1);
+  });
+
+  it("full for the kart it belongs to, by distance for the others", () => {
+    const a = { x: 0, y: 0 } as Racer;
+    expect(itemHeard(200, 0, a, [a])).toBe(1);
+    expect(itemHeard(200, 0, a, [])).toBeLessThan(1);
+    expect(itemHeard(5000, 0, a)).toBe(0);
   });
 });

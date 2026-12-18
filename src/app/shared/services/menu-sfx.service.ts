@@ -4,7 +4,7 @@ import { filter } from "rxjs";
 import { AudioService } from "../../engine/services/audio.service";
 import { MenuMusicService } from "./menu-music.service";
 
-export type MenuSfx = "move" | "confirm" | "back";
+export type MenuSfx = "move" | "confirm" | "back" | "error" | "open";
 
 /** The keys that move the cursor (or change a choice) in the menus */
 const MOVE_KEYS = new Set([
@@ -26,11 +26,14 @@ const MOVE_KEYS = new Set([
 ]);
 
 /**
- * The menus' sound effects (synthesized, retro blips): a blip when the cursor moves,
- * a rising chime when a choice is confirmed, a falling one when going back. Heard on
- * the menu screens only (as the menu music), from the keyboard and the clicks.
+ * The menus' sound effects (recorded files, MENU_SOUNDS): a pop when the cursor
+ * moves, two rising notes when a choice is confirmed, two falling ones when going
+ * back, a soft bonk on a locked choice, a whoosh when a panel opens. Heard on the
+ * menu screens only (as the menu music), from the keyboard and the clicks.
  * A clickable element can choose its sound with `data-sfx` (move, confirm, back,
- * none); otherwise a link confirms (it opens a screen), a button moves.
+ * error, open, none); otherwise a locked one (aria-disabled) bonks, one that opens
+ * a panel (aria-expanded false, aria-haspopup) whooshes, a link confirms (it opens
+ * a screen), a button moves.
  */
 @Injectable({ providedIn: "root" })
 export class MenuSfxService {
@@ -84,12 +87,22 @@ export class MenuSfxService {
     const element = target?.closest?.(
       "[data-sfx], a[href], button, [role=button]"
     );
-    if (!element || element.matches(":disabled, [aria-disabled=true]")) {
+    if (!element || element.matches(":disabled")) {
       return null;
     }
     const chosen = element.getAttribute("data-sfx");
     if (chosen) {
       return chosen === "none" ? null : (chosen as MenuSfx);
+    }
+    if (element.matches("[aria-disabled=true]")) {
+      return "error";
+    }
+    if (
+      element.matches(
+        "[aria-expanded=false], [aria-haspopup]:not([aria-haspopup=false])"
+      )
+    ) {
+      return "open";
     }
     return element.matches("a[href]") ? "confirm" : "move";
   }
@@ -100,7 +113,8 @@ export class MenuSfxService {
   }
 
   play(sfx: MenuSfx) {
-    this.audio.synth((ctx, out) => SOUNDS[sfx](ctx, out));
+    const sound = MENU_SOUNDS[sfx];
+    this.audio.playFile(sound.url, sound.volume);
   }
 
   private onKeydown(event: KeyboardEvent) {
@@ -125,67 +139,16 @@ export class MenuSfxService {
   }
 }
 
-/** One note: a square wave from `from` to `to` Hz, `start` s from now, `length` s */
-function note(
-  ctx: BaseAudioContext,
-  out: AudioNode,
-  {
-    from,
-    to = from,
-    start = 0,
-    length,
-    volume = 0.12,
-    type = "square",
-  }: {
-    from: number;
-    to?: number;
-    start?: number;
-    length: number;
-    volume?: number;
-    type?: OscillatorType;
-  }
-) {
-  const t = ctx.currentTime + start;
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  osc.type = type;
-  osc.frequency.setValueAtTime(from, t);
-  if (to !== from) {
-    osc.frequency.exponentialRampToValueAtTime(to, t + length);
-  }
-  gain.gain.setValueAtTime(volume, t);
-  gain.gain.exponentialRampToValueAtTime(0.0001, t + length);
-  osc.connect(gain).connect(out);
-  osc.start(t);
-  osc.stop(t + length + 0.02);
-}
-
-const SOUNDS: Record<MenuSfx, (ctx: BaseAudioContext, out: AudioNode) => void> =
-  {
-    // A short, light tick
-    move: (ctx, out) =>
-      note(ctx, out, { from: 1250, to: 1500, length: 0.05, volume: 0.07 }),
-    // Two rising notes, then a bright one (a fifth, an octave)
-    confirm: (ctx, out) => {
-      note(ctx, out, { from: 660, length: 0.07 });
-      note(ctx, out, { from: 990, start: 0.06, length: 0.07 });
-      note(ctx, out, {
-        from: 1320,
-        start: 0.12,
-        length: 0.16,
-        type: "triangle",
-        volume: 0.16,
-      });
-    },
-    // Two falling notes
-    back: (ctx, out) => {
-      note(ctx, out, { from: 700, to: 620, length: 0.07, volume: 0.1 });
-      note(ctx, out, {
-        from: 470,
-        to: 400,
-        start: 0.07,
-        length: 0.12,
-        volume: 0.1,
-      });
-    },
-  };
+/** Each sound's file (recorded with ElevenLabs, tools/sfx) and its volume */
+export const MENU_SOUNDS: Record<MenuSfx, { url: string; volume: number }> = {
+  // A soft bubbly pop
+  move: { url: "assets/sfx/menu/move.mp3", volume: 0.45 },
+  // Two quick rising notes
+  confirm: { url: "assets/sfx/menu/confirm.mp3", volume: 0.55 },
+  // Two soft falling notes
+  back: { url: "assets/sfx/menu/back.mp3", volume: 0.5 },
+  // A friendly low double bonk (a locked choice)
+  error: { url: "assets/sfx/menu/error.mp3", volume: 0.5 },
+  // A panel sliding open
+  open: { url: "assets/sfx/menu/open.mp3", volume: 0.5 },
+};

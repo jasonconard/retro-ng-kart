@@ -1,7 +1,107 @@
 import { Racer } from "../models/racer";
 
-/** The items' one-off sounds (synthesized, no file) */
-export type ItemSoundKind = "launch" | "boom" | "shatter" | "wind" | "splash";
+/**
+ * The items' sounds (recorded with ElevenLabs, tools/sfx): one when an object is
+ * used, or where it lands or strikes (the rock, the potion, the UFO's beam)
+ */
+export type ItemSoundKind =
+  | "shockwave"
+  | "lightning"
+  | "carrot"
+  | "burger"
+  | "magicHat"
+  | "oil"
+  | "shield"
+  | "potion"
+  | "rock"
+  | "shuriken"
+  | "shootingStar"
+  | "snatch"
+  | "ufo"
+  | "ufoApproach"
+  | "ufoLaser"
+  | "missile"
+  | "elekBall"
+  | "comet";
+
+const ITEMS = "assets/sfx/items/";
+
+/** Each item sound's file and volume (0 to 1, times the effects' one) */
+export const ITEM_SOUNDS: Record<
+  ItemSoundKind,
+  { url: string; volume: number }
+> = {
+  // (louder: the user found it hard to hear)
+  shockwave: { url: ITEMS + "shockwave.mp3", volume: 1 },
+  lightning: { url: ITEMS + "lightning.mp3", volume: 0.7 },
+  carrot: { url: ITEMS + "carrot.mp3", volume: 0.7 },
+  burger: { url: ITEMS + "burger.mp3", volume: 0.7 },
+  magicHat: { url: ITEMS + "magic-hat.mp3", volume: 0.6 },
+  // (louder: the user found it hard to hear)
+  oil: { url: ITEMS + "oil.mp3", volume: 1 },
+  shield: { url: ITEMS + "shield.mp3", volume: 0.6 },
+  potion: { url: ITEMS + "potion.mp3", volume: 0.7 },
+  rock: { url: ITEMS + "rock.mp3", volume: 0.8 },
+  shuriken: { url: ITEMS + "shuriken.mp3", volume: 0.6 },
+  shootingStar: { url: ITEMS + "shooting-star.mp3", volume: 0.6 },
+  snatch: { url: ITEMS + "snatch.mp3", volume: 0.7 },
+  ufo: { url: ITEMS + "ufo.mp3", volume: 0.6 },
+  ufoApproach: { url: ITEMS + "ufo-approach.mp3", volume: 0.8 },
+  ufoLaser: { url: ITEMS + "ufo-laser.mp3", volume: 0.8 },
+  missile: { url: ITEMS + "missile.mp3", volume: 0.7 },
+  elekBall: { url: ITEMS + "elek-ball.mp3", volume: 0.7 },
+  comet: { url: ITEMS + "comet.mp3", volume: 0.8 },
+};
+
+/** The items heard as long as they last: the stars round a kart, the rainbow boost */
+export type ItemLoopKind = "tripleStar" | "rainbow";
+
+/** Each loop's file and volume (low: the user asked for both quieter) */
+export const ITEM_LOOPS: Record<ItemLoopKind, { url: string; volume: number }> =
+  {
+    tripleStar: { url: ITEMS + "triple-star-loop.mp3", volume: 0.25 },
+    rainbow: { url: ITEMS + "rainbow-loop.mp3", volume: 0.3 },
+  };
+
+/** The UFO's approach is heard from this far from its prey (px): it passes over at the end */
+export const UFO_WARN_DISTANCE = 300;
+
+/**
+ * How loud an item's sound is for the player: full when it is the player's own (or
+ * strikes the player: one of `heardBy`), else by its distance
+ */
+export function itemHeard(
+  x: number,
+  y: number,
+  player: { x: number; y: number },
+  heardBy: readonly (Racer | null)[] = []
+): number {
+  return heardBy.includes(player as Racer)
+    ? 1
+    : itemVolume(x - player.x, y - player.y);
+}
+
+/**
+ * The item loops to play for the player (keyed by kart and kind): its own at their
+ * volume, the others' by their distance; those out of earshot left out
+ */
+export function itemLoopsHeard(
+  loops: readonly { racer: Racer; kind: ItemLoopKind }[],
+  player: { x: number; y: number }
+): Map<string, { url: string; volume: number }> {
+  const heard = new Map<string, { url: string; volume: number }>();
+  for (const { racer, kind } of loops) {
+    const share = itemHeard(racer.x, racer.y, player, [racer]);
+    if (share > 0) {
+      const loop = ITEM_LOOPS[kind];
+      heard.set(`${kind}:${racer.name}`, {
+        url: loop.url,
+        volume: loop.volume * share,
+      });
+    }
+  }
+  return heard;
+}
 
 /** Beyond this (px from the player): nothing heard */
 export const ITEM_HEAR_RANGE = 260;
@@ -172,74 +272,6 @@ export function sweptNoise(
   const source = noise(ctx, length + 0.05);
   source.connect(filter);
   source.start(now);
-}
-
-/**
- * An item's one-off sound at `volume` (0 to 1): the missile's launch (a woosh), the
- * rock's explosion, the potion's glass shattering, the hat's gust, the oil's splash
- */
-export function playItemSound(
-  kind: ItemSoundKind,
-  ctx: BaseAudioContext,
-  out: AudioNode,
-  volume: number
-) {
-  switch (kind) {
-    case "launch": {
-      const gain = envelope(ctx, out, 0.5 * volume, 0.06, 0.45);
-      sweptNoise(ctx, gain, "bandpass", 350, 2600, 0.45, 1.4);
-      break;
-    }
-    case "boom": {
-      const gain = envelope(ctx, out, 0.9 * volume, 0.01, 0.9);
-      sweptNoise(ctx, gain, "lowpass", 1400, 90, 0.9, 0.7);
-      tone(ctx, gain, "sine", 90, 32, 0.6);
-      break;
-    }
-    case "shatter": {
-      const gain = envelope(ctx, out, 0.35 * volume, 0.004, 0.35);
-      sweptNoise(ctx, gain, "highpass", 5000, 2500, 0.2, 0.8);
-      for (let i = 0; i < 5; i++) {
-        const ping = envelope(ctx, out, 0.12 * volume, 0.003, 0.18 + i * 0.04);
-        tone(
-          ctx,
-          ping,
-          "sine",
-          2600 + Math.random() * 2600,
-          2400 + Math.random() * 2000,
-          0.2,
-          i * 0.025
-        );
-      }
-      break;
-    }
-    case "wind": {
-      const now = ctx.currentTime;
-      const gain = ctx.createGain();
-      gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.exponentialRampToValueAtTime(0.4 * volume + 0.0002, now + 0.25);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.8);
-      gain.connect(out);
-      const filter = ctx.createBiquadFilter();
-      filter.type = "bandpass";
-      filter.Q.value = 1.8;
-      filter.frequency.setValueAtTime(400, now);
-      filter.frequency.exponentialRampToValueAtTime(1300, now + 0.3);
-      filter.frequency.exponentialRampToValueAtTime(500, now + 0.8);
-      filter.connect(gain);
-      const source = noise(ctx, 0.85);
-      source.connect(filter);
-      source.start(now);
-      break;
-    }
-    case "splash": {
-      const gain = envelope(ctx, out, 0.4 * volume, 0.01, 0.3);
-      sweptNoise(ctx, gain, "bandpass", 1100, 280, 0.3, 1.2);
-      const bloop = envelope(ctx, out, 0.12 * volume, 0.01, 0.12);
-      tone(ctx, bloop, "sine", 260, 720, 0.12);
-      break;
-    }
-  }
 }
 
 /**

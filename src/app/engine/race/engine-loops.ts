@@ -1,0 +1,168 @@
+import { Racer, RacerStatus } from "../models/racer";
+import { MAX_SPEED_BASE } from "../services/driver.service";
+import { itemVolume } from "../world/item-sounds";
+
+/**
+ * The engines, recorded (ElevenLabs, tools/sfx): one loop per vehicle, played
+ * faster as the kart goes faster (a continuous rpm, no gear shifts), a little
+ * higher in a boost and in the air. The player's engine, and the nearest karts'
+ * (AIs, other players) by their distance.
+ */
+export type EngineLoopId = "kart" | "carotte" | "drakkar";
+
+export const ENGINE_LOOP_URLS: Record<EngineLoopId, string> = {
+  kart: "assets/sfx/engine/kart.mp3",
+  carotte: "assets/sfx/engine/carotte.mp3",
+  drakkar: "assets/sfx/engine/drakkar.mp3",
+};
+
+/** A vehicle's loop (the 3D look's vehicle model); a kart when unknown */
+export function engineLoopOf(vehicle: string | null | undefined): EngineLoopId {
+  return vehicle === "carotte" || vehicle === "drakkar" ? vehicle : "kart";
+}
+
+/**
+ * Each loop's playback rate idling and at the top speed (1: as recorded). The
+ * carrot's howl was recorded at a high rpm: it starts lower
+ */
+export const ENGINE_RATES: Record<EngineLoopId, { idle: number; top: number }> =
+  {
+    kart: { idle: 0.72, top: 1.3 },
+    carotte: { idle: 0.6, top: 1.12 },
+    drakkar: { idle: 0.78, top: 1.32 },
+  };
+/** Never played faster than this (a boost in the air at the top speed) */
+export const ENGINE_RATE_CAP = 1.5;
+
+/** The volume (0 to 1, times the effects' one): idling, coasting, full throttle */
+export const ENGINE_VOLUME_IDLE = 0.22;
+export const ENGINE_VOLUME_COAST = 0.3;
+export const ENGINE_VOLUME_LOAD = 0.45;
+/** How fast the load follows the pedal (per second) */
+export const ENGINE_LOAD_RATE = 6;
+
+/** The light effects: rate and volume factors */
+export const ENGINE_BOOST = { rate: 1.06, volume: 1.2 };
+export const ENGINE_DRIFT = { rate: 1.03, volume: 0.92 };
+export const ENGINE_AIR = { rate: 1.08, volume: 0.8 };
+export const ENGINE_WATER = { rate: 0.95, volume: 0.7 };
+
+/** Per driver: the rate's spread (±), two karts of a vehicle not quite the same */
+export const ENGINE_VARIANT = 0.05;
+
+/** The other karts heard: this many, the nearest, this much quieter than the player's */
+export const ENGINE_NEAR_COUNT = 3;
+export const ENGINE_NEAR_GAIN = 0.7;
+
+/** What a loop plays at a moment: its playback rate and its volume (0 to 1) */
+export interface EngineTone {
+  rate: number;
+  volume: number;
+}
+
+/** A driver's own rate factor (stable per name, ±5 %) */
+export function engineVariant(name: string): number {
+  let h = 2_166_136_261;
+  for (let i = 0; i < name.length; i++) {
+    h = Math.imul(h ^ name.charCodeAt(i), 16_777_619);
+  }
+  const a = ((h >>> 0) % 1000) / 999;
+  return 1 + (a * 2 - 1) * ENGINE_VARIANT;
+}
+
+/** The volume by the load (0 coasting, 1 full throttle); a soft purr when idling */
+export function engineVolume(
+  load: number,
+  share: number,
+  idle: boolean
+): number {
+  if (idle) {
+    return (
+      ENGINE_VOLUME_IDLE + (ENGINE_VOLUME_COAST - ENGINE_VOLUME_IDLE) * load
+    );
+  }
+  const base =
+    ENGINE_VOLUME_COAST + (ENGINE_VOLUME_LOAD - ENGINE_VOLUME_COAST) * load;
+  return base * (0.85 + 0.15 * share);
+}
+
+/** How fast a racer goes (a share of the top speed): its engine level, else its speed (other players) */
+export function speedShare(racer: Racer): number {
+  const level = Math.abs(racer.accelerationLevel || racer.speed || 0);
+  return Math.min(1, level / MAX_SPEED_BASE);
+}
+
+/**
+ * A kart's engine from frame to frame: the load (the pedal, read from its speed
+ * rising or falling) and the tone. No audio here: `step` gives the tone.
+ */
+export class EngineRev {
+  load = 0;
+  private share: number | null = null;
+
+  reset() {
+    this.load = 0;
+    this.share = null;
+  }
+
+  /** One frame (`dt` seconds) of the racer with this loop: the tone to play */
+  step(racer: Racer, dt: number, loop: EngineLoopId): EngineTone {
+    const share = speedShare(racer);
+    const rise = this.share === null ? 0 : share - this.share;
+    this.share = share;
+    // (rising: full throttle; falling: lifted off; held at the top: still pressed)
+    let pedal = share > 0.9 ? 0.85 : 0.35;
+    if (rise > 0.000_25) {
+      pedal = 1;
+    } else if (rise < -0.000_25) {
+      pedal = 0;
+    }
+    this.load += (pedal - this.load) * Math.min(1, ENGINE_LOAD_RATE * dt);
+
+    const effect = {
+      rate: engineVariant(racer.driver?.name ?? racer.name ?? ""),
+      volume: 1,
+    };
+    const apply = (e: { rate: number; volume: number }) => {
+      effect.rate *= e.rate;
+      effect.volume *= e.volume;
+    };
+    if ((racer.bonus ?? 1) > 1) {
+      apply(ENGINE_BOOST);
+    }
+    if (racer.status === RacerStatus.drifting) {
+      apply(ENGINE_DRIFT);
+    }
+    if (racer.airborne || racer.jumpStart >= 0) {
+      apply(ENGINE_AIR);
+    }
+    if ((racer.sunk ?? 0) > 0) {
+      apply(ENGINE_WATER);
+    }
+
+    const { idle, top } = ENGINE_RATES[loop];
+    return {
+      rate: Math.min(
+        ENGINE_RATE_CAP,
+        (idle + (top - idle) * share) * effect.rate
+      ),
+      volume: engineVolume(this.load, share, share < 0.02) * effect.volume,
+    };
+  }
+}
+
+/** The other karts heard from `at`: the nearest ones in earshot, with their volume share */
+export function nearEngines(
+  at: { x: number; y: number },
+  others: readonly Racer[],
+  count = ENGINE_NEAR_COUNT
+): { racer: Racer; hear: number }[] {
+  return others
+    .map((racer) => ({
+      racer,
+      hear: itemVolume(racer.x - at.x, racer.y - at.y),
+    }))
+    .filter((e) => e.hear > 0)
+    .sort((a, b) => b.hear - a.hear)
+    .slice(0, count);
+}

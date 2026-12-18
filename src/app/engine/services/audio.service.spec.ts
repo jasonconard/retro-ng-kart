@@ -1,6 +1,5 @@
 import { AudioService } from "./audio.service";
 import { Sound, SoundKey } from "../models/sound";
-import { EngineState } from "../race/engine-sound";
 
 /** A three.js Audio stand-in: playing or not */
 function fakeAudio() {
@@ -77,57 +76,171 @@ describe("AudioService: the music paused with a game", () => {
   });
 });
 
-describe("AudioService: the synthesized engine", () => {
+describe("AudioService: the recorded engines", () => {
   function engineService(master = 1) {
     const audio = service({});
-    const set = vi.fn();
-    const stop = vi.fn();
-    const tune = vi.fn();
+    const voices: {
+      url: string;
+      set: ReturnType<typeof vi.fn>;
+      stop: ReturnType<typeof vi.fn>;
+    }[] = [];
     Object.assign(audio, {
       master,
       effects: 1,
-      engine: null,
-      engineState: new EngineState(),
+      engineOn: false,
+      engines: new Map(),
       engineAt: 0,
+      loops: new Map(),
+      ambienceLoops: new Map(),
+      playerVehicle: null,
     });
-    // (no Web Audio: the loop and the voice faked, the voice put in once started)
-    audio.synthLoop = vi.fn(() => ({ set, stop })) as never;
-    const start = () => {
-      audio.playSound(SoundKey.engine);
-      (audio as unknown as { engine: { voice: unknown } }).engine.voice = {
-        tune,
-        stop: vi.fn(),
-      };
-    };
-    return { audio, set, stop, tune, start };
+    // (no Web Audio: each loop's voice faked)
+    audio.loopVoice = vi.fn((url: string) => {
+      const voice = { url, set: vi.fn(), stop: vi.fn() };
+      voices.push(voice);
+      return voice;
+    }) as never;
+    return { audio, voices };
   }
-  const racer = {
-    accelerationLevel: 100,
-    bonus: 1,
-    jumpStart: -1,
-    driver: { name: "Mario" },
-  } as never;
+  const kart = (name: string, x = 0, extra = {}) =>
+    ({
+      name,
+      x,
+      y: 0,
+      accelerationLevel: 100,
+      bonus: 1,
+      jumpStart: -1,
+      driver: { name },
+      ...extra,
+    }) as never;
 
   it("plays once, follows the kart, stops at the pause (no sound after)", () => {
-    const { audio, set, stop, tune, start } = engineService();
-    start();
+    const { audio, voices } = engineService();
+    const player = kart("Mario");
     audio.playSound(SoundKey.engine);
-    expect(audio.synthLoop).toHaveBeenCalledTimes(1);
-    audio.updateEngine(racer, 1000);
-    expect(set.mock.calls.at(-1)[0]).toBeGreaterThan(0);
-    expect(tune).toHaveBeenCalledTimes(1);
+    audio.playSound(SoundKey.engine);
+    audio.updateEngine(player, 1000);
+    expect(voices).toHaveLength(1);
+    const [rate, volume] = voices[0].set.mock.calls.at(-1);
+    expect(rate).toBeGreaterThan(0);
+    expect(volume).toBeGreaterThan(0);
 
     audio.stopSound(SoundKey.engine);
-    expect(stop).toHaveBeenCalledTimes(1);
-    set.mockClear();
-    audio.updateEngine(racer, 1016);
-    expect(set).not.toHaveBeenCalled();
+    expect(voices[0].stop).toHaveBeenCalledTimes(1);
+    audio.updateEngine(player, 1016);
+    expect(voices).toHaveLength(1);
+    expect(voices[0].set).toHaveBeenCalledTimes(1);
   });
 
   it("muted: silent", () => {
-    const { audio, set, start } = engineService(0);
-    start();
-    audio.updateEngine(racer, 1000);
-    expect(set).toHaveBeenLastCalledWith(0);
+    const { audio, voices } = engineService(0);
+    audio.playSound(SoundKey.engine);
+    audio.updateEngine(kart("Mario"), 1000);
+    expect(voices[0].set.mock.calls.at(-1)[1]).toBe(0);
+  });
+
+  it("the player's garage vehicle, else each kart's own", () => {
+    const { audio, voices } = engineService();
+    audio.setPlayerVehicle("carotte");
+    audio.playSound(SoundKey.engine);
+    audio.updateEngine(kart("Mario"), 1000, [
+      kart("Luigi", 50, { vehicle: "drakkar" }),
+    ]);
+    expect(voices.map((v) => v.url)).toEqual([
+      "assets/sfx/engine/carotte.mp3",
+      "assets/sfx/engine/drakkar.mp3",
+    ]);
+  });
+
+  it("hears the nearest karts only, quieter, and lets the far ones go", () => {
+    const { audio, voices } = engineService();
+    const player = kart("Mario");
+    const near = kart("Luigi", 40);
+    const far = kart("Peach", 1000);
+    audio.playSound(SoundKey.engine);
+    audio.updateEngine(player, 1000, [player, near, far]);
+    expect(voices).toHaveLength(2);
+    expect(voices[1].set.mock.calls.at(-1)[1]).toBeLessThan(
+      voices[0].set.mock.calls.at(-1)[1]
+    );
+
+    (near as { x: number }).x = 900;
+    audio.updateEngine(player, 1016, [player, near, far]);
+    expect(voices[1].stop).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("AudioService: the item loops", () => {
+  it("plays the loops asked, stops the others, and all with the engines", () => {
+    const audio = service({});
+    const voices: {
+      url: string;
+      set: ReturnType<typeof vi.fn>;
+      stop: ReturnType<typeof vi.fn>;
+    }[] = [];
+    Object.assign(audio, {
+      master: 1,
+      effects: 1,
+      engineOn: false,
+      engines: new Map(),
+      loops: new Map(),
+      ambienceLoops: new Map(),
+    });
+    audio.loopVoice = vi.fn((url: string) => {
+      const voice = { url, set: vi.fn(), stop: vi.fn() };
+      voices.push(voice);
+      return voice;
+    }) as never;
+    const star = new Map([["tripleStar:A", { url: "s.mp3", volume: 0.2 }]]);
+
+    // (no race running: nothing)
+    audio.updateLoops(star);
+    expect(voices).toHaveLength(0);
+
+    audio.playSound(SoundKey.engine);
+    audio.updateLoops(star);
+    audio.updateLoops(star);
+    expect(voices).toHaveLength(1);
+    expect(voices[0].set).toHaveBeenLastCalledWith(1, 0.2);
+
+    audio.updateLoops(new Map());
+    expect(voices[0].stop).toHaveBeenCalledTimes(1);
+
+    audio.updateLoops(star);
+    audio.stopSound(SoundKey.engine);
+    expect(voices[1].stop).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("AudioService: the ambience", () => {
+  it("plays its loops on the ambience's volume while a game runs, none after", () => {
+    const audio = service({});
+    const voices: {
+      url: string;
+      channel: string;
+      stop: ReturnType<typeof vi.fn>;
+    }[] = [];
+    Object.assign(audio, {
+      master: 1,
+      effects: 1,
+      ambience: 1,
+      engineOn: false,
+      engines: new Map(),
+      loops: new Map(),
+      ambienceLoops: new Map(),
+    });
+    audio.loopVoice = vi.fn((url: string, channel: string) => {
+      const voice = { url, channel, set: vi.fn(), stop: vi.fn() };
+      voices.push(voice);
+      return voice;
+    }) as never;
+    const waves = new Map([["waves", { url: "w.mp3", volume: 0.3 }]]);
+    audio.playSound(SoundKey.engine);
+    audio.updateAmbience(waves);
+    expect(voices.map((v) => v.channel)).toEqual(["ambience"]);
+    audio.stopSound(SoundKey.engine);
+    expect(voices[0].stop).toHaveBeenCalledTimes(1);
+    audio.updateAmbience(waves);
+    expect(voices).toHaveLength(1);
   });
 });

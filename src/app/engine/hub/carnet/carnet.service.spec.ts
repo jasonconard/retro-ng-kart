@@ -25,6 +25,7 @@ const SILENT = {
   playSound: () => undefined,
   stopSound: () => undefined,
   synth: () => undefined,
+  playFile: () => undefined,
 };
 const MOMENT = { clock: "09:00", weather: "Beau temps" };
 

@@ -28,6 +28,7 @@ describe("AppComponent", () => {
             playSound: () => {},
             stopSound: () => {},
             synth: () => {},
+            playFile: () => undefined,
           },
         },
       ],
