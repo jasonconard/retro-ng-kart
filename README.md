@@ -31,7 +31,7 @@ npm start          # http://localhost:4200/
 Viser les objets (rocher, potion, shuriken, chapeau, étoiles filantes, foudre ; le missile montre seul sa cible, le kart devant ; les autres partent dès l'appui) :
 
 - tactile : maintenir le bouton objet et glisser le doigt (haut : devant, bas : derrière, côtés : de côté ; la longueur du glissement règle la portée des lancers en cloche), relâcher pour lancer ; un appui court lance droit devant ;
-- manette : maintenir X et viser au stick droit (direction, et portée selon l'inclinaison), relâcher X ; stick droit au repos : comme au clavier ;
+- manette : maintenir LB (ou X) et viser au stick droit (direction, et portée selon l'inclinaison), relâcher ; stick droit au repos : comme au clavier ;
 - clavier : maintenir F (flèche Bas en plus : derrière), relâcher ; plus on maintient, plus un lancer en cloche porte loin ; la foudre verrouille seule le kart visé.
 
 Objet tenu derrière (étoile filante, chapeau, rocher, potion) : tant qu'on maintient le bouton objet, l'objet reste accroché derrière le kart, visible ; la visée choisit seulement où il part au relâchement (un appui court le lance aussitôt devant). Tenu, il protège des objets venus de derrière : une étoile ou un chapeau est détruit à la place du kart ; un rocher explose sur le porteur, une potion se casse sur lui. Un kart qui heurte un rocher ou une potion tenus en subit l'effet. Mettre en pause garde l'objet sans le lancer. Les 3 étoiles de l'étoile filante ×3 tournent autour du kart (elles le protègent, touchent les karts au contact) ; chaque appui en lance une.

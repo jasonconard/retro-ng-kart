@@ -85,7 +85,9 @@ describe("the pad's reading", () => {
     expect(keys(new FakePad().press(PAD.X))[ControlsKey.obj]).toBe(true);
     expect(keys(new FakePad().press(PAD.Y))[ControlsKey.look_back]).toBe(true);
     expect(keys(new FakePad().press(PAD.RB))[ControlsKey.jump]).toBe(true);
-    expect(keys(new FakePad().press(PAD.LB))[ControlsKey.jump]).toBe(true);
+    // (LB: the object, the right thumb free to aim)
+    expect(keys(new FakePad().press(PAD.LB))[ControlsKey.obj]).toBe(true);
+    expect(keys(new FakePad().press(PAD.LB))[ControlsKey.jump]).toBe(false);
     expect(keys(new FakePad().press(PAD.LEFT))[ControlsKey.arrow_left]).toBe(
       true
     );

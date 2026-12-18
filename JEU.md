@@ -130,8 +130,8 @@ Clavier (ordinateur), boutons à l'écran (téléphone, tablette) ou manette (Bl
 | Accélérer | ↑ ou Z | RT ou A |
 | Freiner, reculer | ↓ ou S | LT ou B |
 | Tourner | ← → ou Q D | stick gauche ou croix |
-| Sauter, déraper | Espace | RB ou LB |
-| Utiliser l'objet | F | X |
+| Sauter, déraper | Espace | RB |
+| Utiliser l'objet (maintenir : viser au stick droit) | F | LB (ou X) |
 | Regarder derrière | R | Y |
 | Pause (course, île) | P (course), Échap (île) | Start / Menu |
 | Carte de l'île | M | Select / Vue |

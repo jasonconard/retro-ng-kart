@@ -140,7 +140,7 @@ Visées : **aucune** (part dès l'appui), **ligne** (tir droit), **cloche** (lan
 - **Boîtes** (course) : 4 rangées de 4 boîtes posées en travers de la ligne de course à 12 %, 38 %, 63 % et 86 % du tour (espacées de 9 px) ; ramassées à 6 px ; réapparition 2,5 s (sur l'île : réglage du circuit). Tirage : la fente tourne 1,1 s avant que l'objet soit utilisable. Un kart qui a déjà un objet ne ramasse pas. Les IA attendent 0,6 à 3,1 s de plus avant d'utiliser le leur (au plus 6 s : passé ce délai, elles l'utilisent devant, ou derrière pour un piège).
 - **Visée** (objets à visée) : maintenir le bouton objet vise, relâcher lance ; un appui court lance droit devant à pleine portée.
   - tactile : glisser le doigt sur le bouton objet (haut : devant, bas : derrière, côtés : de côté ; la longueur du glissement règle la portée des lancers en cloche) ;
-  - manette : maintenir X et viser au stick droit (direction, et portée selon l'inclinaison) ;
+  - manette : maintenir LB (ou X) et viser au stick droit (direction, et portée selon l'inclinaison) ;
   - clavier : maintenir F (flèche Bas en plus : derrière) ; la portée d'un lancer en cloche croît avec le temps de maintien (pleine en 900 ms).
   - Un lancer en cloche porte entre 40 % et 100 % de sa portée maximale. Un objet qui ne va pas derrière, visé derrière, part sur le côté (ou devant).
 - **Objets fous** (option de bataille) : les boîtes ne donnent que des objets d'attaque et de zone (onde de choc, foudre, chapeau, rocher, shuriken, étoile filante, étoile filante ×3, vol à l'arraché, missile, missiles ×3, O.V.N.I), à chances égales quelle que soit la place, l'O.V.N.I quatre fois moins souvent (et 2 au plus par partie) ; les boîtes reviennent en 1,2 s.

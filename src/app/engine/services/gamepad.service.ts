@@ -150,8 +150,9 @@ export function readPad(pad: Gamepad, swapAB = false): PadSnapshot {
 
 /**
  * The keys a pad holds while driving: the keyboard's ones. RT or A accelerate, LT or B
- * brake (and reverse), the left stick or the cross steer, X the object, RB or LB jump
- * and drift (Space), Y looks behind.
+ * brake (and reverse), the left stick or the cross steer, LB the object (X too: LB
+ * leaves the right thumb on the right stick to aim), RB jumps and drifts (Space), Y
+ * looks behind.
  */
 export function driveKeys(
   s: PadSnapshot
@@ -162,8 +163,8 @@ export function driveKeys(
     [ControlsKey.arrow_down]: b[PAD.LT] || b[PAD.B] || b[PAD.DOWN],
     [ControlsKey.arrow_left]: b[PAD.LEFT] || s.lx < -STEER_THRESHOLD,
     [ControlsKey.arrow_right]: b[PAD.RIGHT] || s.lx > STEER_THRESHOLD,
-    [ControlsKey.jump]: b[PAD.RB] || b[PAD.LB],
-    [ControlsKey.obj]: b[PAD.X],
+    [ControlsKey.jump]: b[PAD.RB],
+    [ControlsKey.obj]: b[PAD.LB] || b[PAD.X],
     [ControlsKey.look_back]: b[PAD.Y],
   };
 }
