@@ -173,6 +173,53 @@ describe("the new objects", () => {
     expect(first.spinUntil).toBe(-1);
   });
 
+  it("missile: a target still getting over a hit, it bursts to no effect", () => {
+    const target = kart(0, 200);
+    const me = kart(0, 0);
+    target.spinUntil = 1500;
+    target.safeUntil = 2000;
+    const powers = new Powers(
+      new Scene(),
+      [target, me],
+      hostOf([target, me]),
+      null,
+      { line: straightLine(), spots: [] }
+    );
+    give(me, "missile");
+    powers.use(me, 1000);
+    // (long after it was safe again: no missile waiting for it)
+    run(powers, 1000, 200);
+    expect(target.spinUntil).toBe(1500);
+    expect(target.safeUntil).toBe(2000);
+  });
+
+  it("missile: its blast hits every kart close by, its thrower too", () => {
+    const far = kart(60, 200);
+    const near = kart(12, 200);
+    const target = kart(0, 200);
+    const me = kart(0, 185);
+    const shielded = kart(-12, 200);
+    shielded.shieldUntil = 99_000;
+    const powers = new Powers(
+      new Scene(),
+      [far, near, shielded, target, me],
+      hostOf([far, near, shielded, target, me]),
+      null,
+      { line: straightLine(), spots: [] }
+    );
+    expect(powers.missileTarget(me)).toBe(target);
+    give(me, "missile");
+    powers.use(me, 1000);
+    run(powers, 1000, 20);
+    expect(target.spinUntil).toBeGreaterThan(1000);
+    expect(near.spinUntil).toBeGreaterThan(1000);
+    expect(me.spinUntil).toBeGreaterThan(1000);
+    expect(far.spinUntil).toBe(-1);
+    // (a shield takes it, as usual)
+    expect(shielded.spinUntil).toBe(-1);
+    expect(shielded.shieldUntil).toBeLessThan(1000);
+  });
+
   it("missile: the first's goes for the last; three missiles, three uses", () => {
     const first = kart(0, 0);
     const second = kart(0, -100);

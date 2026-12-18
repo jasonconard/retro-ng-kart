@@ -330,7 +330,7 @@ export const POWERS: Record<PowerId, PowerInfo> = {
     back: false,
     hold: false,
     breakable: false,
-    chance: { from: place(2), to: place(4), weight: 0.9 },
+    chance: { from: place(1), to: place(4), weight: 0.75 },
   },
   tripleMissile: {
     id: "tripleMissile",

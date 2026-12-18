@@ -112,7 +112,7 @@ const UFO = {
  * The missile: its speed (px a tick, at least: faster than its prey), its longest
  * life (ticks), it leaves the racing line this close to its target, hits it this
  * close; its life without a target (straight on); a battle's reach (no line to
- * follow: the nearest kart this close)
+ * follow: the nearest kart this close); its blast
  */
 const MISSILE = {
   speed: 5,
@@ -121,6 +121,8 @@ const MISSILE = {
   radius: 6,
   alone: 90,
   battleRange: 220,
+  /** Its blast round its target: every kart this close is hit, its thrower too */
+  blast: 24,
 };
 /** One oil slick behind the kart: its size (map pixels), its life, where it hits */
 const OIL_SIZE = 18;
@@ -1355,28 +1357,51 @@ export class Powers {
     if (this.ticks % 3 === 0) {
       this.trailDot(now, thing.x, thing.y, 0xff_d0_a0, thing.level, 2.2, 3);
     }
-    if (
-      target &&
-      dist < MISSILE.radius &&
-      target.fallStart < 0 &&
-      target.safeUntil <= now
-    ) {
-      this.flash(
-        now,
-        IMG + "explosion.png",
-        target.x,
-        target.y,
-        14,
-        14,
-        450,
-        this.levelOf(target)
-      );
-      this.hit(target, now, SPIN_HIT, thing.owner, {
-        from: { x: fromX, y: fromY },
-      });
+    if (target && dist < MISSILE.radius && target.fallStart < 0) {
+      // (its target still getting over a hit — spinning, somersaulting, safe
+      // after it: the missile bursts on it to no effect, no missiles in a row;
+      // hit() leaves a safe kart alone)
+      this.missileBlast(thing, target, now, { x: fromX, y: fromY });
       return false;
     }
     return true;
+  }
+
+  /**
+   * A missile bursting on its target: every kart in its blast is hit (its thrower
+   * too), each by the usual rules (safe, shields, the elek ball, the comet). Its
+   * target meets it from where it came (what it holds behind stops it).
+   */
+  private missileBlast(
+    thing: Extract<Thing, { kind: "missile" }>,
+    target: Racer,
+    now: number,
+    from: { x: number; y: number }
+  ) {
+    const level = this.levelOf(target);
+    this.flash(
+      now,
+      IMG + "explosion.png",
+      target.x,
+      target.y,
+      MISSILE.blast,
+      MISSILE.blast,
+      450,
+      level
+    );
+    this.hit(target, now, SPIN_HIT, thing.owner, { from });
+    for (const racer of this.touching(
+      target.x,
+      target.y,
+      MISSILE.blast,
+      level
+    )) {
+      if (racer !== target) {
+        this.hit(racer, now, SPIN_HIT, thing.owner, {
+          from: { x: target.x, y: target.y },
+        });
+      }
+    }
   }
 
   /**
