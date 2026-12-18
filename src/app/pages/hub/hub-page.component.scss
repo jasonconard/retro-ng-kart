@@ -109,13 +109,6 @@
   }
 }
 
-.fps {
-  padding: 6px 10px;
-  border-radius: 8px;
-  background: rgba(10, 6, 20, 0.45);
-  font-size: 13px;
-}
-
 .back {
   margin-left: auto;
   padding: 8px 14px;
@@ -568,8 +561,7 @@ $under-bar: calc(#{$top} + var(--bar) - 2px);
   }
 
   .place,
-  .clock,
-  .fps {
+  .clock {
     padding: 0;
     border-radius: 0;
     background: none;
@@ -587,11 +579,6 @@ $under-bar: calc(#{$top} + var(--bar) - 2px);
 
   .clock {
     font-size: 14px;
-  }
-
-  .fps {
-    color: #4be38b;
-    font-size: 12px;
   }
 
   .back {
@@ -1005,33 +992,6 @@ $top-radius: 12px;
   }
 }
 
-.fps {
-  font: inherit;
-  pointer-events: auto;
-  cursor: pointer;
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 0.3em;
-  height: $top-height;
-  padding: 0 14px;
-  border: 1px solid $rr-line-2;
-  border-radius: $top-radius;
-  background: rgba(8, 18, 29, 0.72);
-  color: $rr-green;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  text-shadow: none;
-  white-space: nowrap;
-
-  // (3 digits' room: the chip keeps its width whatever the FPS)
-  .fps-n {
-    display: inline-block;
-    min-width: 3ch;
-    text-align: right;
-  }
-}
-
 .back,
 .view-btn {
   flex: none;
@@ -1063,9 +1023,9 @@ $top-radius: 12px;
 
 // (no place in a race: the FPS, else the pause, alone on the right — the race's power
 // has the top left)
-.info:not(:has(.status)) .fps,
-.info:not(:has(.status, .fps)) + .back,
-.info:not(:has(.status, .fps)) + .view-btn {
+.info:not(:has(.status)) + .fps-meter,
+.info:not(:has(.status)) + .back,
+.info:not(:has(.status)) + .view-btn {
   margin-left: auto;
 }
 
@@ -1378,15 +1338,9 @@ $top-radius: 12px;
     padding: 5px 12px;
     font-size: 13px;
   }
-  // (the bar takes the row: the FPS at its right end, by the buttons — top right)
+  // (the bar takes the row: the FPS by the buttons — top right)
   .info {
     flex: 1 1 auto;
-  }
-  .fps {
-    height: auto;
-    margin-left: auto;
-    border: 0;
-    background: none;
   }
   .back,
   .view-btn {
@@ -1443,12 +1397,6 @@ $top-radius: 12px;
   @media (max-height: 520px), (max-width: 520px) {
     .status {
       display: none;
-    }
-    // (a narrow phone: the FPS without the profile)
-    @media (max-width: 520px) {
-      .fps-profile {
-        display: none;
-      }
     }
     // (the kind in blue over the name, in white)
     .place {
@@ -1541,5 +1489,202 @@ $top-radius: 12px;
     box-shadow: 0 0 6px rgba(255, 79, 160, 0.9);
     pointer-events: none;
     z-index: 1;
+  }
+}
+
+// =====================================================================================
+// The frame counter (design « 1 · FPS »): by the view and pause buttons, aligned right,
+// a line per piece — the frames (a dot: green, yellow, red), the quality now, the
+// compiles and hitches. The log console under the place (the Performance level only).
+// =====================================================================================
+
+.fps-meter {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  align-self: flex-start;
+  gap: 2px;
+  margin-right: -2px;
+  padding: 5px 10px;
+  border: 1px solid $rr-line-2;
+  border-radius: $top-radius;
+  background: rgba(8, 18, 29, 0.8);
+  color: $rr-text;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 15px;
+  font-variant-numeric: tabular-nums;
+  text-shadow: none;
+  white-space: nowrap;
+  pointer-events: auto;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 3px solid $rr-gold;
+    outline-offset: 2px;
+  }
+}
+
+.fps-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.fps-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: $rr-green;
+
+  &.fair {
+    background: $rr-gold;
+  }
+  &.poor {
+    background: $rr-red;
+  }
+}
+
+.fps-quality {
+  color: $rr-text-2;
+}
+
+.fps-perf {
+  color: $rr-gold;
+}
+
+.perf-console {
+  position: absolute;
+  z-index: 19;
+  left: max(16px, var(--safe-left));
+  bottom: max(16px, var(--safe-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 320px;
+  padding: 6px 8px;
+  border: 1px solid rgba($rr-gold, 0.33);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.7);
+  font-family: $rr-font;
+  pointer-events: none;
+}
+
+.perf-title {
+  color: $rr-gold;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 12px;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+}
+
+.perf-line {
+  overflow: hidden;
+  color: rgba($rr-text, 0.8);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  &.quality {
+    color: $rr-cyan;
+  }
+}
+
+// The coins won (their own line) and the notifications' pile under it: a computer,
+// under the place's name, at the left
+.coin-gain,
+.notice-pile {
+  position: absolute;
+  z-index: 25;
+  left: max(12px, var(--safe-left));
+}
+
+.coin-gain {
+  top: calc(var(--safe-top) + 80px);
+}
+
+.notice-pile {
+  top: calc(var(--safe-top) + 116px);
+  width: 260px;
+}
+
+// A touch screen: the coins just under the mini-map; the pile under them (a portrait
+// screen), at the right of the map (a landscape one); the counter at the design's size
+.hub.touch {
+  --under-map: calc(#{$under-bar} + var(--map));
+
+  .fps-meter {
+    padding: 4px 8px;
+    border-color: rgba(255, 255, 255, 0.27);
+    border-radius: 8px;
+    font-size: 10px;
+    line-height: 12px;
+  }
+
+  .perf-console {
+    top: calc(var(--under-map) + 44px);
+    bottom: auto;
+    left: $left;
+    width: 240px;
+  }
+  .perf-title {
+    font-size: 8px;
+    line-height: 10px;
+  }
+  .perf-line {
+    font-size: 8.5px;
+    line-height: 10px;
+  }
+
+  .coin-gain {
+    top: calc(var(--under-map) + 8px);
+    left: $left;
+  }
+  &.buttons-left .coin-gain {
+    --coin-from: 1;
+
+    left: auto;
+    right: $right;
+  }
+
+  .notice-pile {
+    top: calc(var(--under-map) + 44px);
+    left: $left;
+  }
+  // (the log console there: the pile under it)
+  &:has(.perf-console) .notice-pile {
+    top: calc(var(--under-map) + 122px);
+  }
+
+  // A landscape phone: the pile at the right of the map, under the bar (a challenge's
+  // panel run: under it, the top centre kept clear)
+  @media (max-height: 520px) {
+    // (the console at the right, under the counter: the pile has the left)
+    .perf-console {
+      top: calc(#{$under-bar} + 8px);
+      left: auto;
+      right: $right;
+      width: 250px;
+    }
+    .notice-pile,
+    &:has(.perf-console) .notice-pile {
+      top: calc(#{$under-bar} + 4px);
+      left: calc(#{$left} + var(--map) + 12px);
+      width: 240px;
+    }
+    .notice-pile.running,
+    &:has(.perf-console) .notice-pile.running {
+      top: calc(#{$top} + 112px);
+    }
+    &.buttons-left {
+      .notice-pile {
+        left: $left;
+      }
+    }
   }
 }

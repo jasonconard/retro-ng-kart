@@ -1,0 +1,115 @@
+@use "../../../../styles/rr" as *;
+
+// (placed by the hub's page; --coin-from: the edge it slides from, -1 left, 1 right)
+:host {
+  --coin-from: -1;
+
+  display: block;
+  pointer-events: none;
+  font-family: $rr-font;
+}
+
+.coins {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 3px 10px 3px 3px;
+  border: 1.5px solid rgba($rr-gold, 0.53);
+  border-radius: 14px;
+  background: rgba($rr-bg, 0.7);
+  box-sizing: border-box;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
+  white-space: nowrap;
+
+  // 1 · in: slid from the edge, the coin turning once, the « + » big
+  &.in {
+    animation: coins-in 0.3s ease-out both;
+
+    .coin {
+      animation: coin-turn 0.3s ease-out;
+    }
+    .gain {
+      transform: scale(1.35);
+    }
+  }
+  // 3 · arrived: a golden bounce, the « + » fading
+  &.arrived {
+    .total {
+      animation: coins-bounce 0.35s ease-out;
+    }
+    .gain {
+      opacity: 0.45;
+    }
+  }
+  // 4 · out: faded, slid back to the edge
+  &.out {
+    animation: coins-out 0.4s ease-in forwards;
+
+    .gain {
+      opacity: 0;
+    }
+  }
+}
+
+.coin {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid #fff2b3;
+  border-radius: 50%;
+  background: $rr-gold-grad;
+  box-sizing: border-box;
+  color: $rr-ink;
+  font-size: 12px;
+}
+
+.total {
+  @include rr-display(16px);
+  display: inline-block;
+  color: $rr-text;
+  line-height: 19px;
+  font-variant-numeric: tabular-nums;
+}
+
+.gain {
+  color: $rr-gold;
+  font-size: 13px;
+  font-weight: 900;
+  transition:
+    opacity 0.4s,
+    transform 0.2s;
+}
+
+@keyframes coins-in {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--coin-from) * 32px));
+  }
+}
+
+@keyframes coins-out {
+  to {
+    opacity: 0;
+    transform: translateX(calc(var(--coin-from) * 32px));
+  }
+}
+
+@keyframes coin-turn {
+  from {
+    transform: rotateY(0deg);
+  }
+  to {
+    transform: rotateY(360deg);
+  }
+}
+
+@keyframes coins-bounce {
+  40% {
+    color: $rr-gold;
+    transform: translateY(-3px);
+  }
+}

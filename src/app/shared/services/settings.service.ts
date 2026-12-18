@@ -13,6 +13,9 @@ export type Quality = "low" | "normal" | "high";
 export type WeatherLevel = "normal" | "light" | "off";
 export type ButtonSize = "small" | "medium" | "large";
 export type Language = "fr" | "en";
+/** The frame counter's levels: none, the frames, + the quality, + the compiles/hitches (and the log console) */
+export type FpsDisplay = "none" | "fps" | "quality" | "perf";
+export const FPS_DISPLAYS: FpsDisplay[] = ["none", "fps", "quality", "perf"];
 export const LANGUAGES: Language[] = ["fr", "en"];
 
 /** The browser's language when it is one of the game's (else French) */
@@ -60,7 +63,11 @@ export interface Settings {
   maxFps: "auto" | "30" | "60" | "120" | "max";
   /** The 3D in low resolution, scaled up (Nintendo 64 style) */
   retroPixels: boolean;
-  showFps: boolean;
+  /**
+   * The frame counter (by the view and pause buttons): none, the frames per second,
+   * + the quality now, + the compiles and hitches with the log console
+   */
+  fpsDisplay: FpsDisplay;
   /** The mini-map in a corner (the track, the arena, the karts) */
   showMinimap: boolean;
   /** The island's mini-map: north up, or turning with the kart (its way up) */
@@ -100,7 +107,7 @@ export const DEFAULT_SETTINGS: Settings = {
   adaptiveResolution: "on",
   maxFps: "auto",
   retroPixels: false,
-  showFps: false,
+  fpsDisplay: "none",
   showMinimap: true,
   minimapTurn: "north",
   showSpeedometer: true,
@@ -250,6 +257,13 @@ export class SettingsService {
       10,
       Math.max(1, Math.round(result.stickSensitivity))
     );
+    if (!FPS_DISPLAYS.includes(result.fpsDisplay)) {
+      result.fpsDisplay = DEFAULT_SETTINGS.fpsDisplay;
+    }
+    // (the old on/off counter: on is the frames alone)
+    if (values["fpsDisplay"] === undefined && values["showFps"] === true) {
+      result.fpsDisplay = "fps";
+    }
     if (!LANGUAGES.includes(result.language)) {
       result.language = DEFAULT_SETTINGS.language;
     }

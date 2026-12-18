@@ -100,6 +100,7 @@ import {
   HUB_PROFILES,
   HubProfile,
   hubProfile,
+  qualityLevel,
 } from "./hub-profile";
 import { disposeHubMaterials, setHubMaterials } from "./hub-materials";
 import { HUB_WEATHERS } from "./weather/hub-weather-catalog";
@@ -163,7 +164,12 @@ import {
   compileEverywhere,
   keepCompiled,
 } from "./hub-compile";
-import { HubCompileWatch, compileReport } from "./hub-compile-watch";
+import {
+  HubCompileWatch,
+  PerfLine,
+  compileReport,
+  perfLog,
+} from "./hub-compile-watch";
 import { HUB_PERF_KEY, HubPerf, HubPerfResult } from "./hub-perf";
 import { placeFocus } from "./hub-place-view";
 import {
@@ -459,6 +465,10 @@ export interface HubHud {
    */
   compiles: number;
   hitches: number;
+  /** The quality now (« Normale »: the profile's, a step lower while lowered) */
+  quality: string;
+  /** The log console's last lines (compiles, hitches, quality changes) */
+  perfLog: PerfLine[];
 }
 
 /** A moment for the page to paint (the loading bar) before a long synchronous step */
@@ -553,6 +563,8 @@ export class HubService implements HubDebugHost {
     y: 0,
     compiles: 0,
     hitches: 0,
+    quality: "",
+    perfLog: [],
   });
 
   private island: Island | null = null;
@@ -1491,6 +1503,11 @@ export class HubService implements HubDebugHost {
     );
   }
 
+  /** The quality now, as a word (the frame counter's) */
+  private qualityNow(): string {
+    return qualityLevel(this.profile.id, this.resolution.lowered);
+  }
+
   /** The profile and the resolution following it (at the start) */
   private applyProfile() {
     const profile = hubProfile(this.settings.value.hubProfile);
@@ -1705,9 +1722,11 @@ export class HubService implements HubDebugHost {
       this.feel(this.player, now);
     }
     if (!this.settings.value.retroPixels) {
+      const before = this.qualityNow();
       const ratio = this.resolution.frame(raw);
       if (ratio !== null) {
         this.compileWatch.note(`résolution ×${ratio.toFixed(2)}`);
+        this.compileWatch.qualityChanged(before, this.qualityNow());
         this.resize();
       }
     }
@@ -2420,12 +2439,15 @@ export class HubService implements HubDebugHost {
 
     if (now - this.hudAt > 250) {
       this.hudAt = now;
+      const watched = this.compileWatch.read();
       this.hud.set({
         site: island.siteNear(x, y, SITE_RANGE),
         biome: this.zoneName(island, x, y),
         fps: Math.round(this.fps),
-        compiles: this.compileWatch.read().sync,
-        hitches: this.compileWatch.read().hitches,
+        compiles: watched.sync,
+        hitches: watched.hitches,
+        quality: this.qualityNow(),
+        perfLog: perfLog(watched),
         profile: `${this.profile.name} ×${(this.renderer?.getPixelRatio() ?? 0).toFixed(2)}`,
         clock: formatHour(this.clock.hour()),
         weather: this.weatherName(),

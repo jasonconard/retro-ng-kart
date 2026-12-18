@@ -1,4 +1,9 @@
-import { HITCH_MS, HubCompileWatch, compileReport } from "./hub-compile-watch";
+import {
+  HITCH_MS,
+  HubCompileWatch,
+  compileReport,
+  perfLog,
+} from "./hub-compile-watch";
 import type { HubRenderer } from "./hub-node-materials";
 
 /** A renderer's insides as three has them: its backend's pipelines, its TSL builds */
@@ -152,5 +157,67 @@ describe("HubCompileWatch: what the renderer compiles while playing", () => {
     expect(compileReport(watch.read(), "Tablette")).toContain(
       "hors code 700 · résolution ×1.65"
     );
+  });
+});
+
+describe("La console de logs (niveau Performance)", () => {
+  it("lists the compiles, the hitches and the quality's changes, the last 4 in order", () => {
+    const watch = new HubCompileWatch();
+    watch.loaded();
+    const stats = watch.read();
+    stats.startedAt = new Date(2026, 11, 18, 12, 4, 30).getTime();
+    stats.recent = [
+      {
+        at: 1000,
+        sync: true,
+        target: "screen",
+        material: "shader eau",
+        object: "",
+        parents: "",
+        attributes: "",
+        where: "",
+      },
+      {
+        at: 1500,
+        sync: false,
+        target: "screen",
+        material: "fond",
+        object: "",
+        parents: "",
+        attributes: "",
+        where: "",
+      },
+    ];
+    stats.slow = [
+      { at: 3000, raw: 52, stages: [["tuile 3-2", 30]], outside: 22 },
+      { at: 22_000, raw: 41, stages: [["ombres", 20]], outside: 21 },
+    ];
+    stats.quality = [{ at: 10_000, from: "Haute", to: "Normale" }];
+    const log = perfLog(stats);
+    expect(log.map((line) => line.time)).toEqual([
+      "12:04:31",
+      "12:04:33",
+      "12:04:40",
+      "12:04:52",
+    ]);
+    expect(log[0].text).toBe("compil. shader eau");
+    expect(log[1].text).toBe("saccade 52 ms · tuile 3-2");
+    expect(log[2]).toEqual(
+      expect.objectContaining({
+        text: "qualité Haute → Normale",
+        quality: true,
+      })
+    );
+    expect(perfLog(stats, 2).length).toBe(2);
+  });
+
+  it("tells a quality change only while playing, and only a real one", () => {
+    const watch = new HubCompileWatch();
+    watch.qualityChanged("Haute", "Normale");
+    expect(watch.read().quality.length).toBe(0);
+    watch.loaded();
+    watch.qualityChanged("Haute", "Haute");
+    watch.qualityChanged("Haute", "Normale");
+    expect(watch.read().quality.map((q) => q.to)).toEqual(["Normale"]);
   });
 });

@@ -4,10 +4,12 @@ import {
   CARNET_PLACES,
   CARNET_REGIONS,
   CARNET_SPECIES,
+  CarnetFaunaGroup,
   CarnetPicto,
   CarnetPlace,
   CarnetRegionId,
 } from "./carnet-catalog";
+import { NoticeService, ZoneProgress } from "../notices/notice.service";
 import {
   FaunaSighting,
   FaunaSpot,
@@ -17,12 +19,55 @@ import {
 import { MenuSfxService } from "../../../shared/services/menu-sfx.service";
 
 export const CARNET_STORAGE_KEY = "retro-ng-kart.carnet.v1";
-/** A toast's time on screen (ms) */
-export const TOAST_TIME = 3000;
-/** An animal's toast: longer (its rear-view mirror watched a while) */
-export const ANIMAL_TOAST_TIME = 6500;
-/** A place's: as long (its mirror on it too, hub-place-view.ts) */
-export const PLACE_TOAST_TIME = ANIMAL_TOAST_TIME;
+/** A discovery's time on screen (ms): the pile's 4 s (notice.service.ts) */
+export const TOAST_TIME = 4000;
+export const ANIMAL_TOAST_TIME = TOAST_TIME;
+export const PLACE_TOAST_TIME = TOAST_TIME;
+
+/** The animals' groups by zone (a region's own animals: its counter in the cards) */
+export const REGION_FAUNA: Record<CarnetRegionId, readonly CarnetFaunaGroup[]> =
+  {
+    ville: ["ville"],
+    campagne: ["campagne"],
+    sakura: ["prairie"],
+    nord: ["bois"],
+    montagne: ["montagne"],
+    volcan: ["jungle"],
+    desert: ["desert"],
+    sud: ["gorge"],
+    cote: ["cote"],
+  };
+
+/** The zone an animal's group belongs to */
+export function faunaRegion(group: CarnetFaunaGroup): CarnetRegionId {
+  return (Object.keys(REGION_FAUNA) as CarnetRegionId[]).find((region) =>
+    REGION_FAUNA[region].includes(group)
+  )!;
+}
+
+/**
+ * A zone's progress with this save: its places found, its animals seen (the curiosities
+ * apart), the count just raised
+ */
+export function zoneProgress(
+  region: CarnetRegionId,
+  save: CarnetSave,
+  fresh: ZoneProgress["fresh"]
+): ZoneProgress {
+  const places = CARNET_PLACES.filter((place) => place.region === region);
+  const animals = CARNET_COUNTED_SPECIES.filter((kind) =>
+    REGION_FAUNA[region].includes(kind.group)
+  );
+  const placesFound = places.filter((place) => save.places[place.id]).length;
+  const animalsFound = animals.filter((kind) => save.species[kind.id]).length;
+  return {
+    name: CARNET_REGIONS.find((r) => r.id === region)?.name ?? "",
+    places: { found: placesFound, total: places.length },
+    animals: { found: animalsFound, total: animals.length },
+    fresh,
+    complete: placesFound === places.length && animalsFound === animals.length,
+  };
+}
 
 /** When and how a place or a species was found */
 interface Found {
@@ -71,6 +116,10 @@ export interface CarnetToast {
   place?: PlaceSpot;
   /** Its time on screen (ms) */
   time: number;
+  /** Its zone (its region; an animal's: its group's) */
+  region?: CarnetRegionId;
+  /** Its zone's progress (the card's two counters) */
+  zone?: ZoneProgress;
 }
 
 /** The island's moment when something is found */
@@ -160,9 +209,9 @@ export class CarnetService {
 
   // ---- The toasts ----
 
-  readonly toast = signal<CarnetToast | null>(null);
-  private queue: CarnetToast[] = [];
-  private toastTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly notices = inject(NoticeService);
+  /** The newest discovery on screen (the pointer by the kart aims at it) */
+  readonly toast = this.notices.discovery;
 
   /**
    * The animals' and places' rear-view mirror: on (the hub's profile draws it), and where on the
@@ -216,12 +265,13 @@ export class CarnetService {
         );
         toasts.push({
           kind: "place",
-          eyebrow: "Nouvelle découverte !",
+          eyebrow: "Lieu découvert",
           name: place.name,
           thumb: placeThumb(place.id),
           count: `${found.length} / ${CARNET_PLACES.length}`,
           regionDone,
           place: placeSpot(place, hit.point),
+          region: place.region,
           time: PLACE_TOAST_TIME,
         });
       } else if (!record.points.includes(hit.point)) {
@@ -267,13 +317,14 @@ export class CarnetService {
         const seen = CARNET_COUNTED_SPECIES.filter((s) => species[s.id]);
         toasts.push({
           kind: "species",
-          eyebrow: kind.curiosity ? "Curiosité !" : "Nouvel animal !",
+          eyebrow: kind.curiosity ? "Curiosité !" : "Animal découvert",
           name: kind.name,
           picto: kind.picto,
           count: kind.curiosity
             ? "bonus"
             : `${seen.length} / ${CARNET_COUNTED_SPECIES.length}`,
           at: animal.at,
+          region: faunaRegion(kind.group),
           time: ANIMAL_TOAST_TIME,
         });
         continue;
@@ -303,6 +354,7 @@ export class CarnetService {
           picto: kind.picto,
           count: `${record.variants.length + 1} / ${kind.variants.length}`,
           at: animal.at,
+          region: faunaRegion(kind.group),
           time: ANIMAL_TOAST_TIME,
         });
       }
@@ -312,8 +364,9 @@ export class CarnetService {
       this.state.set({ places, species });
       this.save();
     }
+    const after = { places, species };
     for (const toast of toasts) {
-      this.tell(toast);
+      this.tell(toast, after);
     }
   }
 
@@ -356,30 +409,34 @@ export class CarnetService {
 
   /** The toasts gone (the hub left) */
   clearToasts() {
-    this.queue = [];
-    if (this.toastTimer) {
-      clearTimeout(this.toastTimer);
-      this.toastTimer = null;
-    }
-    this.toast.set(null);
+    this.notices.clear();
   }
 
-  private tell(toast: CarnetToast) {
-    this.queue.push(toast);
-    if (!this.toastTimer) {
-      this.next();
-    }
-  }
-
-  private next() {
-    const toast = this.queue.shift() ?? null;
-    this.toast.set(toast);
-    if (!toast) {
-      this.toastTimer = null;
-      return;
-    }
+  /** A discovery in the pile, its zone's progress with it */
+  private tell(toast: CarnetToast, save: CarnetSave) {
+    const region = toast.region;
+    const newOne =
+      toast.eyebrow === "Lieu découvert" ||
+      toast.eyebrow === "Animal découvert";
+    const zone = region
+      ? zoneProgress(
+          region,
+          save,
+          newOne ? (toast.kind === "place" ? "places" : "animals") : null
+        )
+      : undefined;
+    const full: CarnetToast = { ...toast, zone };
+    const complete = !!zone?.complete && newOne;
+    this.notices.push({
+      kind: toast.kind,
+      eyebrow: complete ? "Zone complète !" : toast.eyebrow,
+      name: complete && zone ? zone.name : toast.name,
+      waiting: `${toast.kind === "place" ? "Lieu" : "Animal"} : ${toast.name}`,
+      zone,
+      toast: full,
+      time: toast.time,
+    });
     this.ding();
-    this.toastTimer = setTimeout(() => this.next(), toast.time);
   }
 
   /** A small chime (the menus' one) */

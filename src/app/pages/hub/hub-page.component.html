@@ -80,42 +80,48 @@
           >
         </span>
       }
-      @if (showFps()) {
-        <!-- (a tap: what was compiled while playing, in detail, to copy) -->
-        <button
-          type="button"
-          class="fps"
-          [attr.aria-expanded]="compileDetail() !== null"
-          (click)="toggleCompileDetail()"
-        >
-          <span class="fps-n">{{ hub.hud().fps }}</span> FPS
-          <span class="fps-profile">· {{ hub.hud().profile }}</span>
-          <!-- (what was compiled while playing, the frames over 50 ms: the hitches' why) -->
-          <span
-            class="fps-compiles"
-            title="Pipelines compilés en jouant · images de plus de 50 ms"
-            >· {{ hub.hud().compiles }} compil. ·
+    </div>
+    @if (fpsLevel() > 0) {
+      <!-- The frame counter, by the view and pause buttons: a line per piece (the
+        frames, the quality now, the compiles and hitches); a tap: what was compiled
+        while playing, in detail, to copy -->
+      <button
+        type="button"
+        class="fps-meter"
+        [attr.aria-expanded]="compileDetail() !== null"
+        (click)="toggleCompileDetail()"
+      >
+        <span class="fps-line">
+          <i class="fps-dot" [class]="'fps-dot ' + fpsTone()"></i>
+          {{ hub.hud().fps }} FPS
+        </span>
+        @if (fpsLevel() > 1) {
+          <span class="fps-quality">Qualité {{ hub.hud().quality }}</span>
+        }
+        @if (fpsLevel() > 2) {
+          <span class="fps-perf"
+            >{{ hub.hud().compiles }} compil. ·
             {{ hub.hud().hitches }} sacc.</span
           >
-        </button>
-        @if (compileDetail(); as detail) {
-          <div class="compile-detail" role="dialog" aria-label="Compilations">
-            <pre>{{ detail }}</pre>
-            <div class="compile-actions">
-              <button type="button" (click)="refreshCompileDetail()">
-                Actualiser
-              </button>
-              <button type="button" (click)="copyCompileDetail()">
-                {{ compileCopied() ? "Copié" : "Copier" }}
-              </button>
-              <button type="button" (click)="toggleCompileDetail()">
-                Fermer
-              </button>
-            </div>
-          </div>
         }
+      </button>
+      @if (compileDetail(); as detail) {
+        <div class="compile-detail" role="dialog" aria-label="Compilations">
+          <pre>{{ detail }}</pre>
+          <div class="compile-actions">
+            <button type="button" (click)="refreshCompileDetail()">
+              Actualiser
+            </button>
+            <button type="button" (click)="copyCompileDetail()">
+              {{ compileCopied() ? "Copié" : "Copier" }}
+            </button>
+            <button type="button" (click)="toggleCompileDetail()">
+              Fermer
+            </button>
+          </div>
+        </div>
       }
-    </div>
+    }
     @if (showTouch()) {
       <!-- The views (V on a keyboard, the pad's left stick): a small button by the pause -->
       <button
@@ -190,7 +196,26 @@
     <app-speedometer class="speedometer" [kart]="kart" [neon]="true" />
   }
 
-  <app-carnet-toast />
+  @if (fpsLevel() > 2 && !hub.loading()) {
+    <!-- The log console (the counter's Performance level only): compiles, hitches,
+      the quality's changes -->
+    <div class="perf-console" aria-hidden="true">
+      <span class="perf-title">Console · Perf.</span>
+      @for (line of hub.hud().perfLog; track $index) {
+        <span class="perf-line" [class.quality]="line.quality"
+          >{{ line.time }}&nbsp; {{ line.text }}</span
+        >
+      } @empty {
+        <span class="perf-line">Rien à signaler</span>
+      }
+    </div>
+  }
+
+  @if (!pauseOpen() && !hub.loading()) {
+    <!-- The coins a success gave (their own line), the notifications' pile under it -->
+    <app-coin-gain class="coin-gain" />
+    <app-notice-pile class="notice-pile" [class.running]="!!challenges.run()" />
+  }
   <app-carnet-pointer />
 
   @if (multi.active()) {
@@ -255,7 +280,7 @@
   }
 
   @if (freeSite(); as site) {
-    <div class="site" [class.hidden]="!!carnet.toast()">
+    <div class="site">
       <span class="label">
         <span class="eyebrow">
           @switch (site.kind) {

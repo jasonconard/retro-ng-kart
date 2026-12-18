@@ -1,0 +1,219 @@
+@use "../../../../styles/rr" as *;
+
+// (placed by the hub's page: under the place's name, or under the mini-map)
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 240px;
+  pointer-events: none;
+  font-family: $rr-font;
+  color: $rr-text;
+}
+
+.notice {
+  --tone: #{$rr-cyan};
+  --tone-line: #{rgba($rr-cyan, 0.67)};
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1.5px solid var(--tone-line);
+  border-radius: 12px;
+  background: rgba($rr-bg, 0.9);
+  animation: notice-in 0.25s ease-out;
+
+  &.success,
+  &.complete {
+    --tone: #{$rr-gold};
+    --tone-line: #{rgba($rr-gold, 0.67)};
+  }
+  &.species {
+    --tone: #{$rr-green};
+    --tone-line: #{rgba($rr-green, 0.67)};
+  }
+  &.waiting {
+    --tone: #{$rr-text-2};
+    --tone-line: #{rgba($rr-text-2, 0.67)};
+
+    opacity: 0.7;
+  }
+}
+
+@keyframes notice-in {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+}
+
+.body {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px 7px 7px;
+}
+
+.dot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--tone);
+  color: #fff;
+  font-size: 15px;
+
+  .success &,
+  .complete & {
+    background: $rr-gold-grad;
+    color: $rr-ink;
+  }
+}
+
+.texts {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.kicker {
+  color: var(--tone);
+  font-size: 8.5px;
+  font-weight: 800;
+  line-height: 10px;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+}
+
+.name-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.name {
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gain {
+  flex: none;
+  color: $rr-gold;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.zone {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-top: 3px;
+}
+
+.zone-name {
+  overflow: hidden;
+  color: $rr-text-2;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.counts {
+  display: flex;
+  gap: 10px;
+}
+
+.count {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.count-line {
+  display: flex;
+  justify-content: space-between;
+  color: $rr-text-2;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 12px;
+
+  b {
+    color: $rr-text;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+  .complete & b {
+    color: $rr-gold;
+  }
+}
+
+.bar {
+  position: relative;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.13);
+
+  i {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    border-radius: 3px;
+  }
+  .fill {
+    left: 0;
+    background: var(--tone);
+  }
+  // (the notch just won: white, then the zone's color)
+  .notch {
+    background: #fff;
+    animation: notch 4s ease-in forwards;
+  }
+}
+
+@keyframes notch {
+  0%,
+  45% {
+    background: #fff;
+  }
+  100% {
+    background: var(--tone);
+  }
+}
+
+// The time left: a line under the card, running out
+.time {
+  display: block;
+  height: 2px;
+  background: color-mix(in srgb, var(--tone) 80%, transparent);
+  transform-origin: left;
+  animation: time-left linear forwards;
+
+  :host(.paused) & {
+    animation-play-state: paused;
+  }
+}
+
+@keyframes time-left {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}

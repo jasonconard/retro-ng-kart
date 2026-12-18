@@ -21,7 +21,10 @@ import { ControlsService } from "../../engine/services/controls.service";
 import { CircuitService } from "../../engine/services/circuit.service";
 import { ControlsKey } from "../../engine/enums/controls";
 import { StickComponent } from "../../engine/stick/stick.component";
-import { SettingsService } from "../../shared/services/settings.service";
+import {
+  FPS_DISPLAYS,
+  SettingsService,
+} from "../../shared/services/settings.service";
 import { MenuStateService } from "../../menu/menu-state.service";
 import { ARENAS, CIRCUITS } from "../../menu/catalog";
 import { HubMinimapComponent } from "./hub-minimap.component";
@@ -46,7 +49,9 @@ import { SpeedometerComponent } from "../../shared/speedometer/speedometer.compo
 import { GamepadService, PAD } from "../../engine/services/gamepad.service";
 import { PadButtonComponent } from "../../shared/pad-key/pad-key.component";
 import { CarnetPointerComponent } from "./hub-carnet/carnet-pointer.component";
-import { CarnetToastComponent } from "./hub-carnet/carnet-toast.component";
+import { NoticePileComponent } from "./notice-pile/notice-pile.component";
+import { CoinGainComponent } from "./coin-gain/coin-gain.component";
+import { NoticeService } from "../../engine/hub/notices/notice.service";
 import { CarnetService } from "../../engine/hub/carnet/carnet.service";
 import { HubArenaChoiceComponent } from "./hub-arena-choice/hub-arena-choice.component";
 import { HubRaceHudComponent } from "./hub-race-hud/hub-race-hud.component";
@@ -109,7 +114,8 @@ const SITE_KINDS: Record<string, string> = {
     SpeedometerComponent,
     PadButtonComponent,
     CarnetPointerComponent,
-    CarnetToastComponent,
+    NoticePileComponent,
+    CoinGainComponent,
     HubArenaChoiceComponent,
     HubRaceHudComponent,
     RaceResultComponent,
@@ -159,7 +165,18 @@ export class HubPageComponent implements OnDestroy {
     const hud = this.hub.raceHud();
     return hud?.power && !hud.powerRolling ? POWERS[hud.power] : null;
   });
-  readonly showFps = computed(() => this.settings().showFps);
+  /** The frame counter's level: 0 none, 1 the frames, 2 + the quality, 3 + the perf */
+  readonly fpsLevel = computed(() =>
+    FPS_DISPLAYS.indexOf(this.settings().fpsDisplay)
+  );
+  /** The frames' dot: green from 50, yellow from 30, else red */
+  readonly fpsTone = computed(() => {
+    const fps = this.hub.hud().fps;
+    if (fps >= 50) {
+      return "good";
+    }
+    return fps >= 30 ? "fair" : "poor";
+  });
   readonly showMinimap = computed(() => this.settings().showMinimap);
   readonly showSpeedometer = computed(() => this.settings().showSpeedometer);
   /** The kart the speedometer follows */
@@ -201,6 +218,7 @@ export class HubPageComponent implements OnDestroy {
   /** The wind indicator's bars (1-5) */
   readonly windBars = [1, 2, 3, 4, 5];
   readonly challenges = inject(ChallengeService);
+  private readonly notices = inject(NoticeService);
   private readonly resultView = viewChild(ChallengeResultComponent);
   /** The island's progress: the notebook and the challenges' medals, in % */
   readonly explored = this.challenges.islandPercent;
@@ -419,6 +437,10 @@ export class HubPageComponent implements OnDestroy {
     // The challenges: their clock while the island shows, stopped under the pause
     this.challenges.attach();
     effect(() => this.challenges.frozen.set(this.pauseOpen()));
+    // The notifications' pile: paused under the pause and a challenge's result
+    effect(() =>
+      this.notices.setPaused(this.pauseOpen() || !!this.challenges.result())
+    );
     // The pause menu: the menus' music under it (Lap of Leisure)
     effect(() => this.menuMusic.pauseMenu(this.pauseOpen()));
     // A menu over the island (the pause, a teleport's flash): the pad

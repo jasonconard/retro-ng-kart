@@ -140,7 +140,9 @@ export class RaceComponent implements OnInit, OnDestroy {
   public readonly padActive = this.pad.active;
   /** The settings: the frames per second shown, the touch buttons' side and size */
   private readonly settings = inject(SettingsService).settings;
-  public readonly showFps = computed(() => this.settings().showFps);
+  public readonly showFps = computed(
+    () => this.settings().fpsDisplay !== "none"
+  );
   public readonly showSpeedometer = computed(
     () => this.settings().showSpeedometer
   );

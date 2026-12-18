@@ -7,7 +7,9 @@ import {
   viewChild,
 } from "@angular/core";
 import { CarnetService } from "../../../engine/hub/carnet/carnet.service";
-import { TOAST_OUT } from "./carnet-toast.component";
+
+/** The pointer's way out (ms, before its discovery's end: faded) */
+const TOAST_OUT = 450;
 
 /**
  * An animal's or a place's discovery: a small triangle by the kart pointing where it

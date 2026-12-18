@@ -68,6 +68,27 @@ export interface CompileStats {
   slow: SlowFrame[];
   /** The renderer's backend (Safari, an old device: WebGL in WebGPU's place) */
   backend: "webgpu" | "webgl2" | "?";
+  /** The quality's changes (the resolution lowered or raised), the last ones */
+  quality: QualityChange[];
+  /** When the counting began (Date.now(): the log's hours) */
+  startedAt: number;
+}
+
+/** The quality changed (« Haute → Normale ») */
+export interface QualityChange {
+  /** ms since the loading's end */
+  at: number;
+  from: string;
+  to: string;
+}
+
+/** A line of the log console (the frame counter's Performance level) */
+export interface PerfLine {
+  /** « 12:04:31 » */
+  time: string;
+  text: string;
+  /** A quality change (cyan), else a compile or a hitch */
+  quality: boolean;
 }
 
 interface ObjectLike {
@@ -122,6 +143,8 @@ export class HubCompileWatch {
       recent: [],
       slow: [],
       backend: "?",
+      quality: [],
+      startedAt: Date.now(),
     };
   }
 
@@ -170,6 +193,20 @@ export class HubCompileWatch {
     this.playing = true;
     this.since = performance.now();
     this.stats = HubCompileWatch.empty();
+  }
+
+  /** The quality changed (the resolution lowered or raised): told in the log */
+  qualityChanged(from: string, to: string) {
+    if (this.playing && from !== to) {
+      this.stats.quality.push({
+        at: Math.round(performance.now() - this.since),
+        from,
+        to,
+      });
+      if (this.stats.quality.length > SLOW_KEPT) {
+        this.stats.quality.shift();
+      }
+    }
   }
 
   /** The island left */
@@ -245,6 +282,7 @@ export class HubCompileWatch {
       ...this.stats,
       recent: [...this.stats.recent],
       slow: [...this.stats.slow],
+      quality: [...this.stats.quality],
       backend: this.backend,
     };
   }
@@ -339,4 +377,46 @@ export function compileReport(stats: CompileStats, profile: string): string {
     );
   }
   return lines.join("\n");
+}
+
+/** « 12:04:31 » for a Date.now() */
+function clockOf(ms: number): string {
+  const date = new Date(ms);
+  return [date.getHours(), date.getMinutes(), date.getSeconds()]
+    .map((part) => String(part).padStart(2, "0"))
+    .join(":");
+}
+
+/**
+ * The log console's lines (the frame counter's Performance level): the compiles made
+ * at once, the hitches and the quality's changes, the last `count`, oldest first
+ */
+export function perfLog(stats: CompileStats, count = 4): PerfLine[] {
+  const lines: (Omit<PerfLine, "time"> & { at: number })[] = [
+    ...stats.recent
+      .filter((entry) => entry.sync)
+      .map((entry) => ({
+        at: entry.at,
+        text: `compil. ${entry.material || "matériau"}${entry.object ? ` · ${entry.object}` : ""}`,
+        quality: false,
+      })),
+    ...stats.slow.map((frame) => ({
+      at: frame.at,
+      text: `saccade ${frame.raw} ms${frame.stages[0] ? ` · ${frame.stages[0][0]}` : ""}`,
+      quality: false,
+    })),
+    ...stats.quality.map((change) => ({
+      at: change.at,
+      text: `qualité ${change.from} → ${change.to}`,
+      quality: true,
+    })),
+  ];
+  return lines
+    .sort((a, b) => a.at - b.at)
+    .slice(-count)
+    .map(({ at, text, quality }) => ({
+      time: clockOf(stats.startedAt + at),
+      text,
+      quality,
+    }));
 }

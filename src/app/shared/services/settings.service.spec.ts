@@ -40,10 +40,10 @@ describe("SettingsService", () => {
 
   it("resets only the keys asked", () => {
     const service = TestBed.inject(SettingsService);
-    service.update({ musicVolume: 2, showFps: true });
+    service.update({ musicVolume: 2, fpsDisplay: "perf" });
     service.reset(["musicVolume"]);
     expect(service.value.musicVolume).toBe(DEFAULT_SETTINGS.musicVolume);
-    expect(service.value.showFps).toBe(true);
+    expect(service.value.fpsDisplay).toBe("perf");
   });
 
   it("ignores the wrong values of a save", () => {
@@ -51,14 +51,26 @@ describe("SettingsService", () => {
       masterVolume: 42,
       quality: "ultra",
       weather: "light",
-      showFps: "yes",
+      fpsDisplay: "yes",
       stickSensitivity: 0,
     });
     expect(clean.masterVolume).toBe(10);
     expect(clean.quality).toBe(DEFAULT_SETTINGS.quality);
     expect(clean.weather).toBe("light");
-    expect(clean.showFps).toBe(DEFAULT_SETTINGS.showFps);
+    expect(clean.fpsDisplay).toBe(DEFAULT_SETTINGS.fpsDisplay);
     expect(clean.stickSensitivity).toBe(1);
+  });
+
+  it("moves the old FPS switch to the counter's levels (on: the frames alone)", () => {
+    expect(DEFAULT_SETTINGS.fpsDisplay).toBe("none");
+    expect(SettingsService.clean({ showFps: true }).fpsDisplay).toBe("fps");
+    expect(SettingsService.clean({ showFps: false }).fpsDisplay).toBe("none");
+    expect(
+      SettingsService.clean({ showFps: true, fpsDisplay: "quality" }).fpsDisplay
+    ).toBe("quality");
+    expect(SettingsService.clean({ fpsDisplay: "perf" }).fpsDisplay).toBe(
+      "perf"
+    );
   });
 
   it("keeps the renderer chosen, auto by default", () => {

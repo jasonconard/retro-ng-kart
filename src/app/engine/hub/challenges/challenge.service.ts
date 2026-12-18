@@ -1,6 +1,15 @@
-import { Injectable, computed, effect, inject, signal } from "@angular/core";
+import {
+  Injectable,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from "@angular/core";
 import { HubService, SITE_RANGE } from "../hub.service";
 import { CarnetService } from "../carnet/carnet.service";
+import { NoticeService } from "../notices/notice.service";
+import { CoinGain, addGain } from "../notices/coin-gain";
 import { RacerStatus } from "../../models/racer";
 import { METRES_PER_PX } from "../../../shared/speedometer/speedometer";
 import {
@@ -125,8 +134,9 @@ export class ChallengeService {
   } | null>(null);
   /** The pause, the map: the clock stopped */
   readonly frozen = signal(false);
-  /** A notebook's medal just won (its toast) */
-  readonly reward = signal<{ name: string; coins: number } | null>(null);
+  /** The coins a success just gave: the line where the total goes up (coin-gain.ts) */
+  readonly coinGain = signal<CoinGain | null>(null);
+  private readonly notices = inject(NoticeService);
 
   /** Each challenge's medal (0 to 3) */
   readonly medals = computed(() => {
@@ -173,7 +183,6 @@ export class ChallengeService {
   private last = 0;
   private ticks = 0;
   private air: { x: number; y: number } | null = null;
-  private rewardTimer: ReturnType<typeof setTimeout> | null = null;
   /** The notebook's medals already there at the start: paid without a toast */
   private primed = false;
 
@@ -203,7 +212,8 @@ export class ChallengeService {
       if (coins > 0) {
         this.save.update((s) => ({ ...s, coins: s.coins + coins, paid }));
         if (won && this.primed) {
-          this.toast(won.name, coins);
+          const name = won.name;
+          untracked(() => this.toast(name, coins));
         }
       }
       this.primed = true;
@@ -516,11 +526,17 @@ export class ChallengeService {
     });
   }
 
+  /** A notebook's medal won: its success in the pile, its coins counted up */
   private toast(name: string, coins: number) {
-    this.reward.set({ name, coins });
-    if (this.rewardTimer) {
-      clearTimeout(this.rewardTimer);
-    }
-    this.rewardTimer = setTimeout(() => this.reward.set(null), 4000);
+    this.notices.push({
+      kind: "success",
+      eyebrow: "Succès débloqué",
+      name,
+      waiting: `Succès : ${name}`,
+      gain: coins,
+    });
+    this.coinGain.set(
+      addGain(this.coinGain(), this.save().coins, coins, performance.now())
+    );
   }
 }

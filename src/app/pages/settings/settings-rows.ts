@@ -98,12 +98,25 @@ export const ROWS: Record<SectionId, SettingRow[]> = {
       ],
     },
     {
+      key: "fpsDisplay",
+      kind: "choice",
+      icon: "activity",
+      name: "Affichage des FPS",
+      sub: "Compteur en haut à droite",
+      options: [
+        { value: "none", label: "Aucun" },
+        { value: "fps", label: "FPS" },
+        { value: "quality", label: "+ Qualité" },
+        { value: "perf", label: "+ Perf." },
+      ],
+      group: "Image",
+    },
+    {
       key: "fullscreen",
       kind: "toggle",
       icon: "maximize",
       name: "Plein écran",
       sub: "Le jeu occupe tout l'écran",
-      group: "Image",
     },
     {
       key: "quality",
@@ -194,13 +207,6 @@ export const ROWS: Record<SectionId, SettingRow[]> = {
       icon: "grid-2x2",
       name: "Pixels rétro",
       sub: "La 3D en basse résolution, agrandie, comme sur N64",
-    },
-    {
-      key: "showFps",
-      kind: "toggle",
-      icon: "activity",
-      name: "Images par seconde",
-      sub: "Affichées dans un coin pendant la course",
     },
     {
       key: "showMinimap",

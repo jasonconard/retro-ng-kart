@@ -77,8 +77,3 @@
     </div>
   }
 }
-@if (challenges.reward(); as reward) {
-  <div class="reward" role="status">
-    {{ "ch.reward" | t: { name: reward.name, n: reward.coins } }}
-  </div>
-}

@@ -3,6 +3,7 @@ import {
   HUB_PROFILES,
   detectProfile,
   hubProfile,
+  qualityLevel,
 } from "./hub-profile";
 
 const device = (
@@ -142,5 +143,22 @@ describe("hub profiles", () => {
     const resolution = new AdaptiveResolution(1.5, 0.6);
     expect(resolution.frame(5000)).toBeNull();
     expect(resolution.ratio).toBe(1.5);
+  });
+});
+
+describe("Le niveau de qualité (compteur FPS)", () => {
+  it("is the profile's, a step lower while the resolution is lowered", () => {
+    expect(qualityLevel("phone", false)).toBe("Basse");
+    expect(qualityLevel("tablet", false)).toBe("Normale");
+    expect(qualityLevel("desktop", false)).toBe("Haute");
+    expect(qualityLevel("desktop", true)).toBe("Normale");
+    expect(qualityLevel("phone", true)).toBe("Basse");
+  });
+
+  it("knows when the resolution went under its start", () => {
+    const resolution = new AdaptiveResolution(2, 1);
+    expect(resolution.lowered).toBe(false);
+    resolution.ratio = 1.7;
+    expect(resolution.lowered).toBe(true);
   });
 });

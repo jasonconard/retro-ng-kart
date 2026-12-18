@@ -324,6 +324,11 @@ export class AdaptiveResolution {
     this.fastFps = fps * FAST_SHARE;
   }
 
+  /** Under where it started (the frames too slow: the quality lowered) */
+  get lowered(): boolean {
+    return this.ratio < this.start - 0.01;
+  }
+
   /** A frame took this long (ms): the new ratio when it changes, else null */
   frame(delta: number): number | null {
     // (a long pause: a hidden tab, a loading, not a slow frame)
@@ -368,4 +373,22 @@ export class AdaptiveResolution {
     this.ratio = next;
     return next;
   }
+}
+
+/** The quality's words, lowest first (the frame counter's « Qualité Normale ») */
+const QUALITY_LEVELS = ["Basse", "Normale", "Haute", "Ultra"];
+const PROFILE_QUALITY: Record<HubProfileId, number> = {
+  phone: 0,
+  tablet: 1,
+  desktop: 2,
+  ultra: 3,
+};
+
+/**
+ * The quality now, as a word: the profile's own (Mobile: Basse, Tablette: Normale, PC:
+ * Haute, Ultra), a step lower while the resolution is lowered (the frames too slow)
+ */
+export function qualityLevel(profile: HubProfileId, lowered: boolean): string {
+  const level = PROFILE_QUALITY[profile] - (lowered ? 1 : 0);
+  return QUALITY_LEVELS[Math.max(0, level)];
 }

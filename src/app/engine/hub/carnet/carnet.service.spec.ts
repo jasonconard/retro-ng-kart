@@ -7,8 +7,11 @@ import {
   CarnetService,
   PLACE_TOAST_TIME,
   TOAST_TIME,
+  faunaRegion,
   placeThumb,
+  zoneProgress,
 } from "./carnet.service";
+import { NOTICE_TIME, NoticeService } from "../notices/notice.service";
 import {
   PlaceGrid,
   faunaAround,
@@ -69,17 +72,20 @@ describe("Carnet de l'île", () => {
       expect(carnet.regionCounts().sakura).toEqual({ found: 1, total: 6 });
     });
 
-    it("tells it once in a toast (its view watched), the next ones queued", () => {
+    it("tells it once in the pile, the newest above, 4 s each", () => {
+      const notices = TestBed.inject(NoticeService);
       const a = place("village").points[0];
       const b = place("tina").points[0];
       carnet.observe(a.x, a.y, MOMENT);
       carnet.observe(a.x, a.y, MOMENT);
       carnet.observe(b.x, b.y, MOMENT);
-      expect(carnet.toast()?.name).toBe("Village du hub");
-      expect(carnet.toast()?.count).toBe("1 / 68");
-      vi.advanceTimersByTime(PLACE_TOAST_TIME);
+      expect(notices.shown().map((n) => n.name)).toEqual([
+        "Circuit Tina",
+        "Village du hub",
+      ]);
       expect(carnet.toast()?.name).toBe("Circuit Tina");
       expect(carnet.toast()?.count).toBe("2 / 68");
+      expect(PLACE_TOAST_TIME).toBe(NOTICE_TIME);
       vi.advanceTimersByTime(PLACE_TOAST_TIME);
       expect(carnet.toast()).toBeNull();
     });
@@ -103,9 +109,56 @@ describe("Carnet de l'île", () => {
         carnet.observe(p.points[0].x, p.points[0].y, MOMENT);
       }
       expect(carnet.regionCounts().volcan).toEqual({ found: 3, total: 3 });
-      // (the last place's toast, after the two before it)
-      vi.advanceTimersByTime(2 * PLACE_TOAST_TIME);
+      // (the last place's card, waiting while the two before it show)
+      vi.advanceTimersByTime(PLACE_TOAST_TIME);
       expect(carnet.toast()?.regionDone).toBe(true);
+      expect(carnet.toast()?.zone?.places).toEqual({ found: 3, total: 3 });
+    });
+  });
+
+  describe("a zone's progress", () => {
+    it("counts its places and its animals apart", () => {
+      const temple = place("temple-sakura").points[0];
+      carnet.observe(temple.x, temple.y, MOMENT);
+      const zone = carnet.toast()?.zone;
+      expect(zone?.name).toBe("Collines sakura");
+      expect(zone?.places).toEqual({ found: 1, total: 6 });
+      expect(zone?.animals.found).toBe(0);
+      expect(zone?.fresh).toBe("places");
+      expect(zone?.complete).toBe(false);
+    });
+
+    it("raises an animal's zone's own counter", () => {
+      carnet.observe(0, 0, MOMENT, [
+        { species: "mouton", variant: 0, key: "a" },
+      ]);
+      const zone = carnet.toast()?.zone;
+      expect(zone?.fresh).toBe("animals");
+      expect(zone?.animals.found).toBe(1);
+      expect(zone?.places.found).toBe(0);
+    });
+
+    it("is complete once all its places and animals are found", () => {
+      const save = { places: {}, species: {} } as Parameters<
+        typeof zoneProgress
+      >[1];
+      for (const p of CARNET_PLACES.filter((p) => p.region === "volcan")) {
+        save.places[p.id] = { at: 0, clock: "", weather: "", points: [0] };
+      }
+      expect(zoneProgress("volcan", save, null).complete).toBe(false);
+      for (const kind of ["perroquet", "singe"]) {
+        save.species[kind] = {
+          at: 0,
+          clock: "",
+          weather: "",
+          ids: [],
+          variants: [],
+        };
+      }
+      const zone = zoneProgress("volcan", save, null);
+      expect(zone.animals.found).toBe(zone.animals.total);
+      expect(zone.complete).toBe(true);
+      expect(faunaRegion("jungle")).toBe("volcan");
     });
   });
 
@@ -118,7 +171,7 @@ describe("Carnet de l'île", () => {
       ]);
       expect(carnet.species()["mouton"].ids).toEqual(["a", "b"]);
       expect(carnet.speciesFound()).toBe(1);
-      expect(carnet.toast()?.eyebrow).toBe("Nouvel animal !");
+      expect(carnet.toast()?.eyebrow).toBe("Animal découvert");
       expect(carnet.toast()?.count).toBe("1 / 39");
     });
 
@@ -135,16 +188,14 @@ describe("Carnet de l'île", () => {
       expect(record.variants).toEqual([2, 4, 0]);
       expect(record.ids.length).toBe(4);
       expect(record.fresh).toBe(true);
-      vi.advanceTimersByTime(ANIMAL_TOAST_TIME);
       expect(carnet.toast()?.eyebrow).toBe("Nouvelle couleur !");
       expect(carnet.toast()?.name).toBe("Papillons · Rose");
       expect(carnet.toast()?.count).toBe("2 / 5");
     });
 
-    it("tells an animal twice as long as a place, where it is with it", () => {
-      expect(ANIMAL_TOAST_TIME).toBeGreaterThanOrEqual(
-        Math.max(6000, 2 * TOAST_TIME)
-      );
+    it("tells an animal as long as a place (4 s), where it is with it", () => {
+      expect(ANIMAL_TOAST_TIME).toBe(TOAST_TIME);
+      expect(TOAST_TIME).toBe(4000);
       const at = { x: 120, y: 340, prop: "livestock", scale: 1.2 };
       carnet.observe(0, 0, MOMENT, [
         { species: "mouton", variant: 0, key: "a", at },
