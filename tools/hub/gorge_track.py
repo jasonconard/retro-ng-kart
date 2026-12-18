@@ -144,7 +144,9 @@ GRID_BOX = (11.0, 10.0, 10.0, 2.0)
 #: the cornice's north bend on to the north-west viaduct: an AI kart running wide
 #: there (a boost taken on the cornice) drove back to its line across the plateau,
 #: straight over the cliff beside the deck's first px; the wall takes the kart round)
-WALLS = [("high-west", 112.0, 420.0, 1), ("high-east", 122.0, -4.0, 1),
+#: (none at the wall's top any more: the player hit the one inside the bend there,
+#: north of a kart out of the wall, unexpectedly; the plateau is wide enough)
+WALLS = [("high-east", 122.0, -4.0, 1),
          ("high-east", 8.0, -4.0, -1), ("high-west", -410.0, -4.0, -1)]
 #: ...the band a kart out of the wall straight west drives through, clear of them:
 #: from x, to x, from y, to y (px: the lane's width and a margin, west of the rim)

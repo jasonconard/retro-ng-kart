@@ -1,37 +1,45 @@
 import {
   CanvasTexture,
+  ClampToEdgeWrapping,
   InstancedMesh,
   Matrix4,
   MeshBasicMaterial,
+  NearestFilter,
   PlaneGeometry,
   Quaternion,
   Scene,
   Vector3,
 } from "three";
-import { Belts, PERIOD } from "../world/belts";
 
 /**
  * The boost pads on the island's long empty roads (tools/hub/boost_pads.py,
- * island.json's boostPads): the races' boost belt (its chevrons running its way,
- * world/belts.ts) laid flat in the road's axis. Driving onto one gives a short boost
- * (the races' bonus, whatever the engine class), either way. All of them one
- * instanced mesh, drawn from afar (their heights from the island's file).
+ * island.json's boostPads): small square-ish pads laid flat in the road's axis, no
+ * arrow (driven over either way), their rings pulsing. Driving onto one puts the kart
+ * at once at its top speed, boosted (the races' bonus, whatever the engine class).
+ * All of them one instanced mesh, drawn from afar (their heights from the island's
+ * file: over every point of the ground under them), after the road.
  */
 
 /** A pad: x, y (map px), its way (degrees, atan2(dy, dx)), the ground at its back and front ends (px) */
 export type BoostPad = [number, number, number, number, number];
 
 /** The pad's size (map px): along the road, across it (boost_pads.py) */
-export const PAD_LENGTH = 128;
-export const PAD_WIDTH = 44;
+export const PAD_LENGTH = 40;
+export const PAD_WIDTH = 28;
 /** Its boost: the speed factor, its duration (ms): a trick's, shorter */
 export const PAD_BOOST = { boost: 1.5, time: 700 };
 /** Over the ground (world units): over the road's ribbon */
-const LIFT = 1.2;
-/** The chevrons' speed (map px per second): faster than a belt's */
-const SPEED = 120;
-/** The pad's paint under the chevrons */
+const LIFT = 2;
+/** Drawn after the ground and the roads (their order), never hidden by them */
+const RENDER_ORDER = 3;
+/** Its pulse (a second's turns) and its depth (a share of its brightness) */
+const PULSE = 2.5;
+const PULSE_DEPTH = 0.2;
+/** Its paint: the rim, the ground, the rings (pixel art, TEX px square) */
+const RIM = "#ffd23a";
 const BACKGROUND = "#c8401c";
+const RING = "#ffe9a0";
+const TEX = 16;
 /** Their glow at night: never darker than this share */
 const MIN_LIGHT = 0.75;
 
@@ -66,22 +74,17 @@ export class HubBoostPads {
     private readonly scene: Scene,
     private readonly pads: BoostPad[]
   ) {
-    this.texture = Belts.arrowTexture(BACKGROUND);
+    this.texture = HubBoostPads.padTexture();
     this.material = new MeshBasicMaterial({
       map: this.texture,
       polygonOffset: true,
-      polygonOffsetFactor: -2,
-      polygonOffsetUnits: -2,
+      polygonOffsetFactor: -4,
+      polygonOffsetUnits: -4,
     });
     if (pads.length === 0) {
       return;
     }
     const geometry = new PlaneGeometry(PAD_WIDTH, PAD_LENGTH);
-    // (its chevrons along it: one each PERIOD px)
-    const uv = geometry.getAttribute("uv");
-    for (let n = 0; n < uv.count; n++) {
-      uv.setY(n, (uv.getY(n) * PAD_LENGTH) / PERIOD);
-    }
     const mesh = new InstancedMesh(geometry, this.material, pads.length);
     const matrix = new Matrix4();
     const turn = new Quaternion();
@@ -92,7 +95,7 @@ export class HubBoostPads {
     const at = new Vector3();
     pads.forEach(([x, y, deg, back, front], n) => {
       const way = (deg * Math.PI) / 180;
-      // (the plane's +y, its chevrons' way, turned to the pad's way: (dx, -dy))
+      // (the plane's +y turned to the pad's way: (dx, -dy))
       turn.setFromAxisAngle(zAxis, Math.atan2(-Math.cos(way), -Math.sin(way)));
       tilt.setFromAxisAngle(xAxis, Math.atan2(front - back, PAD_LENGTH));
       turn.multiply(tilt);
@@ -101,6 +104,7 @@ export class HubBoostPads {
     });
     mesh.instanceMatrix.needsUpdate = true;
     mesh.computeBoundingSphere();
+    mesh.renderOrder = RENDER_ORDER;
     this.mesh = mesh;
     scene.add(mesh);
   }
@@ -116,11 +120,43 @@ export class HubBoostPads {
     return entered ? this.pads[n] : null;
   }
 
-  /** Every frame: the chevrons run, dimmed by the hour (a share of their brightness) */
+  /** Every frame: the pads pulse, dimmed by the hour (a share of their brightness) */
   render(now: number, light = 1) {
-    this.texture.offset.y = -((((now / 1000) * SPEED) / PERIOD) % 1);
+    const pulse =
+      1 -
+      PULSE_DEPTH * (0.5 + 0.5 * Math.sin((now / 1000) * PULSE * 2 * Math.PI));
     // (never darker than MIN_LIGHT: seen from afar, at night too)
-    this.material.color.setScalar(Math.max(MIN_LIGHT, light));
+    this.material.color.setScalar(Math.max(MIN_LIGHT, light) * pulse);
+  }
+
+  /** The pad's paint: a yellow rim, two rings round a bright centre, no arrow */
+  static padTexture(): CanvasTexture {
+    const canvas = document.createElement("canvas");
+    canvas.width = TEX;
+    canvas.height = TEX;
+    const ctx = canvas.getContext("2d");
+    if (ctx) {
+      ctx.fillStyle = RIM;
+      ctx.fillRect(0, 0, TEX, TEX);
+      ctx.fillStyle = BACKGROUND;
+      ctx.fillRect(1, 1, TEX - 2, TEX - 2);
+      // (square rings, every other px band from the edge in)
+      for (const [inset, color] of [
+        [3, RING],
+        [4, BACKGROUND],
+        [6, RING],
+        [7, RIM],
+      ] as const) {
+        ctx.fillStyle = color;
+        ctx.fillRect(inset, inset, TEX - 2 * inset, TEX - 2 * inset);
+      }
+    }
+    const texture = new CanvasTexture(canvas);
+    texture.magFilter = NearestFilter;
+    texture.minFilter = NearestFilter;
+    texture.wrapS = ClampToEdgeWrapping;
+    texture.wrapT = ClampToEdgeWrapping;
+    return texture;
   }
 
   dispose() {

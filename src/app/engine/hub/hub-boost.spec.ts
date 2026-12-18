@@ -7,10 +7,10 @@ describe("hub boost pads", () => {
 
   it("covers its turned rectangle", () => {
     expect(onBoostPad(pad, 1000, 2000)).toBe(true);
-    // (along its way, 30 px: inside its 64 px)
-    expect(onBoostPad(pad, 1000 + 21, 2000 + 21)).toBe(true);
-    // (across it, 30 px: outside its 36 px)
-    expect(onBoostPad(pad, 1000 + 21, 2000 - 21)).toBe(false);
+    // (along its way, 17 px: inside its 20 px)
+    expect(onBoostPad(pad, 1000 + 12, 2000 + 12)).toBe(true);
+    // (across it, 17 px: outside its 14 px)
+    expect(onBoostPad(pad, 1000 + 12, 2000 - 12)).toBe(false);
   });
 
   it("boosts once as the kart drives onto it, not in the air", () => {

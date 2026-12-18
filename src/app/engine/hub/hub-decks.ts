@@ -43,10 +43,14 @@ type Vec3 = [number, number, number];
 
 /** px: the deck's thickness under its roadway (trestle, stone) */
 const THICK = { trestle: 5, stone: 6 };
-/** px: a wooden guard rail's height over the deck, its post's and rail's section */
-const RAIL_HEIGHT = 13;
+/**
+ * px: a wooden guard rail's height over the deck, its post's and rail's section; low
+ * (about a kart's height) and closed under its hand rail: a wall for the kart where
+ * it stands (decks.py RIM), never one it seems to pass under
+ */
+const RAIL_HEIGHT = 6.5;
 const RAIL_POST = 3;
-const RAIL_BOARD: [number, number] = [4.5, 8.5];
+const RAIL_BOARD: [number, number] = [0.5, 5];
 /** px: a stone parapet's height */
 const PARAPET = 9;
 /** A trestle bent: its legs' and cap's section (px), its tiers' height */

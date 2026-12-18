@@ -1848,8 +1848,13 @@ export class HubService implements HubDebugHost {
     if (player.fallStart >= 0) {
       return;
     }
-    // A boost pad driven onto: the races' boost, short
+    // A boost pad driven onto: at once its top speed, boosted (x1.5), then the
+    // boost's own end
     if (this.boostPads?.tick(player)) {
+      player.accelerationLevel = Math.max(
+        player.accelerationLevel,
+        this.drivers.getCarMaxSpeed(player)
+      );
       this.racerService.setBonus(player, PAD_BOOST.boost, PAD_BOOST.time);
       this.audio.playSound(SoundKey.superbonus);
     }

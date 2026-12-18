@@ -494,11 +494,11 @@ describe("hub decks: their drawing", () => {
     expect(position.every((v) => Number.isFinite(v))).toBe(true);
     const { low, high } = box(position);
     // (the world's y is the map's, turned over; its legs reach under each foot's
-    // ground, its rails stand over its head)
+    // ground, its low rails stand over its head)
     expect(low[2]).toBeLessThan(100);
     expect(low[2]).toBeGreaterThan(94);
-    expect(high[2]).toBeGreaterThan(210);
-    expect(high[2]).toBeLessThan(218);
+    expect(high[2]).toBeGreaterThan(205);
+    expect(high[2]).toBeLessThan(211);
     expect(low[0]).toBeGreaterThan(4990);
     expect(high[0]).toBeLessThan(5190);
     expect(-high[1]).toBeGreaterThan(4810);

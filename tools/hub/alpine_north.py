@@ -197,10 +197,14 @@ PLACES = [
             (SITE, WALL, 40, 28, 0, 100),
             (SITE, WALL, 2, -12, 90, 100),
             (SITE, WALL, 2, 14, 90, 100),
-            ("livestock", 0, 22, -10, 30, 100),
-            ("livestock", 0, 36, 4, 200, 100),
-            ("livestock", 0, 20, 14, 110, 95),
-            ("livestock", 0, 40, -14, 300, 100),
+            # (sheep at the hut's scale: ~a third of its walls' height, ~1.4 karts;
+            # at 100 % they stood half as high as the hut)
+            ("livestock", 0, 22, -10, 30, 40),
+            ("livestock", 0, 36, 4, 200, 40),
+            ("livestock", 0, 20, 14, 110, 37),
+            ("livestock", 0, 40, -14, 300, 40),
+            ("livestock", 0, 30, 18, 160, 38),
+            ("livestock", 0, 44, 0, 250, 36),
             ("log", 0, -46, 8, 90, 85),
             (SITE, CAIRN, -10, 40, 0, 100),
             # (a lantern by the hut's door, lit at night as the other places')

@@ -20,8 +20,8 @@ class).
 - Each pad: [x, y, its way in degrees (atan2(dy, dx), map px), the ground's height at
   its back end and at its front end (px)]: island.json's boostPads, drawn instanced
   (one mesh for all, its height from here: seen from afar, before the ground is
-  loaded). Its way along the road, one way or the other at random (its chevrons); it
-  boosts both ways.
+  loaded), raised over every point of the ground under it. Its way along the road,
+  one way or the other at random; no arrow on it, it boosts both ways.
 
 island1_map.py's export calls place_boost_pads last, once every road's ground is
 evened; check_island.py checks each pad with pad_faults (on its road's centreline, in
@@ -36,8 +36,9 @@ from scipy.spatial import cKDTree
 from local_random import local_uniform
 
 #: The pad's size (map px): along the road, across it (hub-boost.ts PAD_LENGTH, PAD_WIDTH)
-PAD_LENGTH = 128
-PAD_WIDTH = 44
+#: (small and square-ish: pads to compose courses with, driven over either way)
+PAD_LENGTH = 40
+PAD_WIDTH = 28
 #: The roads densified every STEP px
 STEP = 8
 #: Straight this far each way of the pad (px), within BEND px of the chord
@@ -165,6 +166,16 @@ def place_boost_pads(roads, n_island, town, h, attrs, biome, city, boxes, sites,
             continue
         back = height_at(h, cell, x - ux * PAD_LENGTH / 2, y - uy * PAD_LENGTH / 2)
         front = height_at(h, cell, x + ux * PAD_LENGTH / 2, y + uy * PAD_LENGTH / 2)
+        # (the flat pad raised over every point of the ground under it: never buried
+        # in the road where the ground bulges between its ends or across it)
+        rise = 0.0
+        for a in np.linspace(-0.5, 0.5, 9):
+            for c in np.linspace(-0.5, 0.5, 5):
+                gx = x + ux * a * PAD_LENGTH - uy * c * PAD_WIDTH
+                gy = y + uy * a * PAD_LENGTH + ux * c * PAD_WIDTH
+                plane = back + (front - back) * (a + 0.5)
+                rise = max(rise, height_at(h, cell, gx, gy) - plane)
+        back, front = back + rise, front + rise
         pads.append([int(round(x)), int(round(y)),
                      round(math.degrees(math.atan2(uy, ux)), 1),
                      round(float(back), 1), round(float(front), 1)])
