@@ -1,3 +1,5 @@
+import { TestBed } from "@angular/core/testing";
+import { AudioService } from "../../engine/services/audio.service";
 import { MenuMusicService } from "./menu-music.service";
 
 describe("MenuMusicService.isMenu", () => {
@@ -30,5 +32,32 @@ describe("MenuMusicService.isMenu", () => {
     ]) {
       expect(MenuMusicService.isMenu(url), url).toBe(false);
     }
+  });
+});
+
+describe("MenuMusicService.pauseMenu", () => {
+  it("plays the menu music under a game's pause menu, stops it when it closes", () => {
+    const played: string[] = [];
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: AudioService,
+          useValue: {
+            setSound: () => undefined,
+            playSound: () => played.push("play"),
+            stopSound: () => played.push("stop"),
+          },
+        },
+      ],
+    });
+    const music = TestBed.inject(MenuMusicService);
+    music.pauseMenu(true);
+    expect(played).toEqual(["play"]);
+    // (the settings' preview over it: silent meanwhile)
+    music.pause(true);
+    music.pause(false);
+    music.pauseMenu(false);
+    expect(played).toEqual(["play", "stop", "play", "stop"]);
+    TestBed.resetTestingModule();
   });
 });

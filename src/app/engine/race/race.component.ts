@@ -17,6 +17,7 @@ import { NgClass } from "@angular/common";
 import { DriverService } from "../services/driver.service";
 import { CircuitService } from "../services/circuit.service";
 import { GameService } from "../services/game.service";
+import { MenuMusicService } from "../../shared/services/menu-music.service";
 import { ControlsService } from "../services/controls.service";
 import { RaceService } from "../services/race.service";
 import { Rules } from "../models/rules";
@@ -128,6 +129,7 @@ export class RaceComponent implements OnInit, OnDestroy {
 
   public readonly isTouchScreen = this.controlsService.isTouchDevice;
   private readonly pad = inject(GamepadService);
+  private readonly menuMusic = inject(MenuMusicService);
   /** The touch controls: on a touch screen, unless a pad is played with */
   public readonly showTouch = computed(
     () => this.isTouchScreen && !this.pad.active()
@@ -159,6 +161,8 @@ export class RaceComponent implements OnInit, OnDestroy {
       this.pad.setOverlay("race-pause", this.paused());
       this.pad.setOverlay("race-result", !!this.gameService.result());
     });
+    // The pause menu: the menus' music under it (Lap of Leisure)
+    effect(() => this.menuMusic.pauseMenu(this.paused()));
     // The pause's first button focused (the pad's and the keyboard's moves)
     effect(() => {
       if (this.paused()) {
@@ -180,6 +184,7 @@ export class RaceComponent implements OnInit, OnDestroy {
       document.removeEventListener("keydown", onKey, true);
       this.pad.setOverlay("race-pause", false);
       this.pad.setOverlay("race-result", false);
+      this.menuMusic.pauseMenu(false);
     });
   }
 

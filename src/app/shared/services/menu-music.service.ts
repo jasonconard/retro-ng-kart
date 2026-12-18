@@ -10,7 +10,8 @@ const MENU_MUSIC_VOLUME = 0.5;
 /**
  * The menus' music: plays in loop on the title screen and every choice screen
  * (driver, garage, circuit, cups, worlds, challenges, arena games, settings), stops on
- * the screens that play (race, sandbox, a cup's races, a challenge, an arena game).
+ * the screens that play (race, sandbox, a cup's races, a challenge, an arena game),
+ * except under their pause menu (the island's, a race's: pauseMenu).
  */
 @Injectable({ providedIn: "root" })
 export class MenuMusicService {
@@ -19,6 +20,8 @@ export class MenuMusicService {
   /** Paused by a screen that plays its own music (the settings' preview) */
   private paused = false;
   private inMenu = false;
+  /** A game's pause menu open (the island's, a race's): the menu music under it */
+  private overGame = false;
 
   constructor() {
     this.audio.setSound(SoundKey.menuMusic, {
@@ -41,8 +44,19 @@ export class MenuMusicService {
     this.update();
   }
 
+  /**
+   * A game's pause menu opened (`true`) or closed: its music plays under it, stops
+   * when it closes (the game's own music held by the game's pause meanwhile)
+   */
+  pauseMenu(open: boolean) {
+    if (open !== this.overGame) {
+      this.overGame = open;
+      this.update();
+    }
+  }
+
   private update() {
-    if (this.inMenu && !this.paused) {
+    if ((this.inMenu || this.overGame) && !this.paused) {
       this.audio.playSound(SoundKey.menuMusic);
     } else {
       this.audio.stopSound(SoundKey.menuMusic);

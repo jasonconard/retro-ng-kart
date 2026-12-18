@@ -33,6 +33,7 @@ import { ChallengeHudComponent } from "./challenge-hud/challenge-hud.component";
 import { ChallengeResultComponent } from "./challenge-result/challenge-result.component";
 import { ChallengeService } from "../../engine/hub/challenges/challenge.service";
 import { MenuSfxService } from "../../shared/services/menu-sfx.service";
+import { MenuMusicService } from "../../shared/services/menu-music.service";
 import { Driver } from "../../engine/models/driver";
 import { POWERS } from "../../engine/models/power";
 import { RACE_RULES } from "../../engine/models/rules";
@@ -127,6 +128,7 @@ const SITE_KINDS: Record<string, string> = {
 export class HubPageComponent implements OnDestroy {
   readonly hub = inject(HubService);
   private router = inject(Router);
+  private menuMusic = inject(MenuMusicService);
   private drivers = inject(DriverService);
   private controls = inject(ControlsService);
   /** The object button's finger slid: its mark on the button */
@@ -417,6 +419,8 @@ export class HubPageComponent implements OnDestroy {
     // The challenges: their clock while the island shows, stopped under the pause
     this.challenges.attach();
     effect(() => this.challenges.frozen.set(this.pauseOpen()));
+    // The pause menu: the menus' music under it (Lap of Leisure)
+    effect(() => this.menuMusic.pauseMenu(this.pauseOpen()));
     // A menu over the island (the pause, a teleport's flash): the pad
     // navigates it instead of driving
     effect(() => {
@@ -456,6 +460,7 @@ export class HubPageComponent implements OnDestroy {
       presses.unsubscribe();
       hides.unsubscribe();
       this.pad.setOverlay("hub", false);
+      this.menuMusic.pauseMenu(false);
     });
     // An online party: in a race on the island, or a long pause, the others don't
     // see the kart (its presence)
