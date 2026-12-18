@@ -103,6 +103,11 @@ import {
   LucideLightbulb,
   LucidePalette,
   LucideRotateCw,
+  LucideOctagonX,
+  LucideListOrdered,
+  LucidePackage,
+  LucideSmartphone,
+  LucideCrosshair,
 } from "@lucide/angular";
 
 /** The icons of the menus, by the names used in the catalog and templates */
@@ -200,6 +205,11 @@ const ICONS: Record<string, LucideIcon> = {
   "radio-tower": LucideRadioTower,
   rocket: LucideRocket,
   lightbulb: LucideLightbulb,
+  "octagon-x": LucideOctagonX,
+  "list-ordered": LucideListOrdered,
+  package: LucidePackage,
+  smartphone: LucideSmartphone,
+  crosshair: LucideCrosshair,
   palette: LucidePalette,
   "rotate-cw": LucideRotateCw,
   clock: LucideClock,

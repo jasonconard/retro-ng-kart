@@ -87,6 +87,21 @@ const PAUSE_HINTS: Record<PauseTabId, PauseHint[]> = {
   options: [{ key: "↵", pad: ["A"], label: "Changer" }, TABS_HINT, RESUME],
 };
 
+/** Options → Aide: its list, a card open (design/roam-riders.pen, « 8 · Aide ») */
+const HELP_HINTS: Record<"list" | "card", PauseHint[]> = {
+  list: [
+    { key: "↵", pad: ["A"], label: "Ouvrir" },
+    { key: "F", pad: ["X"], label: "Objets / astuces" },
+    TABS_HINT,
+    RESUME,
+  ],
+  card: [
+    { key: "↵", pad: ["A"], label: "Suivant" },
+    TABS_HINT,
+    { key: "Échap", pad: ["B"], label: "Retour" },
+  ],
+};
+
 /** A notebook's page open */
 const CARNET_PAGE_HINTS: PauseHint[] = [
   { key: "Échap", pad: ["B"], label: "Retour au carnet" },
@@ -181,6 +196,10 @@ export class HubPauseComponent implements OnDestroy {
     }
     if (this.tab() === "carnet" && this.carnet.openId()) {
       return CARNET_PAGE_HINTS;
+    }
+    const help = this.tab() === "options" ? this.options()?.help() : undefined;
+    if (help) {
+      return HELP_HINTS[help.hints()];
     }
     return PAUSE_HINTS[this.tab()];
   }

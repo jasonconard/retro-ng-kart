@@ -1,0 +1,316 @@
+<div class="help" [class.active]="active()">
+  @if (openItem(); as item) {
+    <header class="head">
+      <button
+        type="button"
+        class="square"
+        aria-label="Retour à la liste"
+        (click)="close()"
+      >
+        <app-icon name="arrow-left" />
+      </button>
+      <span class="titles">
+        <small
+          >Objet {{ openIndex()! + 1 }} / {{ count() }} ·
+          {{ item.genre.name }}</small
+        >
+        <h3>{{ item.name }}</h3>
+      </span>
+      <button
+        type="button"
+        class="square"
+        aria-label="Objet précédent"
+        (click)="step(-1)"
+      >
+        <app-icon name="chevron-left" />
+      </button>
+      <button
+        type="button"
+        class="square"
+        aria-label="Objet suivant"
+        (click)="step(1)"
+      >
+        <app-icon name="chevron-right" />
+      </button>
+      <span class="counter">{{ openIndex()! + 1 }} / {{ count() }}</span>
+    </header>
+    <div class="card-body item-body">
+      <div class="art">
+        <span class="big"><img [src]="item.icon" alt="" /></span>
+        <span class="summary">
+          <span class="tags">
+            <span class="tag" [style.--genre]="item.genre.color"
+              ><i></i>{{ item.genre.name }}</span
+            >
+            <span class="tag uses">{{ item.usesLabel }}</span>
+          </span>
+          <p class="effect-inline">{{ item.effect }}</p>
+        </span>
+      </div>
+      <div class="details">
+        <div class="box effect">
+          <h4>Ce qu'il fait</h4>
+          <p>{{ item.effect }}</p>
+        </div>
+        <div class="facts">
+          @for (
+            fact of [
+              { label: "Ciblage", icon: "crosshair", fact: item.target },
+              { label: "Tenu derrière", icon: "shield", fact: item.held },
+              {
+                label: "Destructible",
+                icon: "octagon-x",
+                fact: item.breakable,
+              },
+            ];
+            track fact.label
+          ) {
+            <div class="box fact">
+              <span class="badge"><app-icon [name]="fact.icon" /></span>
+              <span class="fact-text">
+                <small>{{ fact.label }}</small>
+                <b [class]="fact.fact.tone">{{ fact.fact.value }}</b>
+                <span>{{ fact.fact.note }}</span>
+              </span>
+            </div>
+          }
+          <div class="box fact">
+            <span class="badge"><app-icon name="trophy" /></span>
+            <span class="fact-text">
+              <small>Reçu surtout</small>
+              <b>{{ item.received }}</b>
+              <span
+                class="chart"
+                role="img"
+                [attr.aria-label]="'Reçu surtout : ' + item.received"
+              >
+                @for (bar of item.bars; track bar.place) {
+                  <span class="bar" [class]="bar.level">
+                    <i [style.height.px]="bar.height"></i>
+                    <em>{{ bar.place }}</em>
+                  </span>
+                }
+              </span>
+            </span>
+          </div>
+        </div>
+        <div class="box gold">
+          <h4><app-icon name="lightbulb" />Astuces</h4>
+          @for (tip of item.tips; track tip) {
+            <p class="tip"><b>›</b>{{ tip }}</p>
+          }
+        </div>
+        <div class="box controls">
+          <h4><app-icon name="crosshair" />{{ item.controlsTitle }}</h4>
+          @for (line of item.controls; track line.device) {
+            <p class="control">
+              <app-icon [name]="line.icon" /><b>{{ line.label }}</b
+              ><span>{{ line.text }}</span>
+            </p>
+          }
+        </div>
+      </div>
+    </div>
+  } @else if (openTip(); as tip) {
+    <header class="head">
+      <button
+        type="button"
+        class="square"
+        aria-label="Retour à la liste"
+        (click)="close()"
+      >
+        <app-icon name="arrow-left" />
+      </button>
+      <span class="titles">
+        <small
+          >Astuce {{ openIndex()! + 1 }} / {{ count() }} ·
+          {{ levels[tip.level] }}</small
+        >
+        <h3>{{ tip.title }}</h3>
+      </span>
+      <button
+        type="button"
+        class="square"
+        aria-label="Astuce précédente"
+        (click)="step(-1)"
+      >
+        <app-icon name="chevron-left" />
+      </button>
+      <button
+        type="button"
+        class="square"
+        aria-label="Astuce suivante"
+        (click)="step(1)"
+      >
+        <app-icon name="chevron-right" />
+      </button>
+      <span class="counter">{{ openIndex()! + 1 }} / {{ count() }}</span>
+    </header>
+    <div class="card-body tip-body">
+      <div class="picture">
+        @if (tip.illustration; as art) {
+          <div
+            class="illustration"
+            [style.background-image]="'url(' + art.image + ')'"
+          >
+            @if (art.overlay === "start-gauge") {
+              <span class="countdown">2</span>
+              <span class="gauge">
+                <small>Maintiens l'accélération</small>
+                <span class="track">
+                  <i class="grey"></i><i class="yellow"></i><i class="green"></i
+                  ><i class="red"></i><b class="cursor"></b>
+                </span>
+              </span>
+            }
+            <p class="caption">{{ art.caption }}</p>
+          </div>
+        } @else {
+          <div class="illustration plain">
+            <app-icon [name]="tip.icon" />
+          </div>
+        }
+      </div>
+      <div class="details">
+        <div class="box">
+          <h4><app-icon name="list-ordered" />Comment faire</h4>
+          @for (
+            text of tip.steps;
+            track text;
+            let i = $index;
+            let last = $last
+          ) {
+            <p class="how-step">
+              <b [class.goal]="last">{{ i + 1 }}</b>{{ text }}
+            </p>
+          }
+        </div>
+        @if (tip.legend; as legend) {
+          <div class="box">
+            <h4><app-icon [name]="legend.icon" />{{ legend.title }}</h4>
+            <div class="legend">
+              @for (entry of legend.entries; track entry.name) {
+                <span
+                  ><i [style.background]="entry.color"></i
+                  ><b>{{ entry.name }}</b
+                  >{{ entry.text }}</span
+                >
+              }
+            </div>
+          </div>
+        }
+        <div class="box gold">
+          <h4>
+            <app-icon name="lightbulb" />{{
+              tip.tips.length > 1 ? "Astuces" : "Astuce"
+            }}
+          </h4>
+          @for (text of tip.tips; track text) {
+            <p class="tip"><b>›</b>{{ text }}</p>
+          }
+        </div>
+      </div>
+    </div>
+  } @else {
+    <div class="top">
+      <div class="sections" [class.focus]="active() && row() === 'tabs'">
+        <button
+          type="button"
+          [class.on]="tab() === 'items'"
+          (click)="selectTab('items')"
+        >
+          <app-icon name="package" />Objets<small>{{ itemCount }}</small>
+        </button>
+        <button
+          type="button"
+          [class.on]="tab() === 'tips'"
+          (click)="selectTab('tips')"
+        >
+          <app-icon name="lightbulb" />Astuces de jeu<small>{{
+            tips.length
+          }}</small>
+        </button>
+      </div>
+      <span class="lead">{{
+        tab() === "items"
+          ? "Choisis un objet pour voir sa fiche"
+          : "De nouvelles astuces arrivent avec les mises à jour"
+      }}</span>
+    </div>
+    @if (tab() === "items") {
+      <div class="filters">
+        @for (f of filters(); track f.kind) {
+          <button
+            type="button"
+            class="filter"
+            [class.on]="filter() === f.kind"
+            [class.focus]="
+              active() && row() === 'filters' && filter() === f.kind
+            "
+            (click)="selectFilter(f.kind)"
+          >
+            @if (f.color) {
+              <i [style.background]="f.color"></i>
+            }
+            {{ f.name }}<small>{{ f.count }}</small>
+          </button>
+        }
+      </div>
+      <div class="grid">
+        @for (item of items(); track item.id; let i = $index) {
+          <button
+            type="button"
+            class="item"
+            [class.focus]="active() && row() === 'list' && cursor() === i"
+            (click)="open(i)"
+          >
+            <span class="pastille"><img [src]="item.icon" alt="" /></span>
+            <span class="item-text">
+              <b>{{ item.name }}</b>
+              <span class="genre" [style.--genre]="item.genre.color"
+                ><i></i>{{ item.genreLabel }}</span
+              >
+            </span>
+            <app-icon class="chevron" name="chevron-right" />
+          </button>
+        }
+      </div>
+    } @else {
+      <div class="tip-list">
+        @for (tip of tips; track tip.id; let i = $index) {
+          <button
+            type="button"
+            class="tip-row"
+            [class.focus]="active() && row() === 'list' && cursor() === i"
+            (click)="open(i)"
+          >
+            <span class="badge"><app-icon [name]="tip.icon" /></span>
+            <span class="tip-text">
+              <span class="name"
+                ><b>{{ tip.title }}</b>
+                @if (tip.isNew) {
+                  <em>Nouveau</em>
+                }
+              </span>
+              <small>{{ tip.summary }}</small>
+            </span>
+            <span class="level" [class]="tip.level">{{
+              levels[tip.level]
+            }}</span>
+            <app-icon class="chevron" name="chevron-right" />
+          </button>
+        }
+        <div class="tip-row soon">
+          <span class="badge"><app-icon name="plus" /></span>
+          <span class="tip-text">
+            <span class="name"><b>Plus d'astuces à venir</b></span>
+            <small
+              >Virages serrés, raccourcis, objets en défense… elles s'ajouteront
+              ici.</small
+            >
+          </span>
+        </div>
+      </div>
+    }
+  }
+</div>

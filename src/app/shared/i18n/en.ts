@@ -115,6 +115,8 @@ export const EN: Record<TextKey, string> = {
   "options.controlsSub": "Stick, buttons, gamepad",
   "options.data": "Data",
   "options.dataSub": "Save, version",
+  "options.help": "Help",
+  "options.helpSub": "Items, game tips",
   "options.title": "Settings",
   "options.quit": "Back to the title",
   "options.quitSub": "The island is saved: you will come back to it.",

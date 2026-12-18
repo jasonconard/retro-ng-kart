@@ -1,0 +1,941 @@
+@use "../../../../styles/rr" as *;
+
+// Sizes are the landscape phone's (design/roam-riders.pen, « 8 · Aide »); the
+// desktop's frames are the same at 1.44× (zoom below).
+
+$box: #0b1826;
+$zone: #b98cff;
+
+:host {
+  display: block;
+  min-height: 0;
+  color: $rr-text;
+  font-family: $rr-font;
+}
+
+.help {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+
+button {
+  font-family: $rr-font;
+  color: inherit;
+  cursor: pointer;
+}
+
+app-icon {
+  display: block;
+  flex: none;
+}
+
+p {
+  margin: 0;
+}
+
+// ---- The list ----
+
+.top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sections {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid $rr-line;
+  border-radius: 10px;
+  background: $rr-bg;
+
+  &.focus {
+    box-shadow: 0 0 0 2px $rr-gold;
+  }
+  button {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5.6px 10px;
+    border: 0;
+    border-radius: 7px;
+    background: none;
+    color: $rr-text-2;
+    font-size: 11.2px;
+    font-weight: 800;
+
+    app-icon {
+      width: 13px;
+      height: 13px;
+    }
+    small {
+      font-size: 9.6px;
+      font-weight: 700;
+      color: $rr-text-3;
+    }
+    &.on {
+      background: $rr-gold-grad;
+      color: $rr-ink;
+
+      small {
+        color: rgba(27, 18, 6, 0.7);
+      }
+    }
+  }
+}
+
+.lead {
+  flex: 1;
+  min-width: 0;
+  font-size: 9.6px;
+  font-weight: 600;
+  color: $rr-text-3;
+  text-align: right;
+}
+
+.filters {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.filter {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border: 1px solid $rr-line;
+  border-radius: 14px;
+  background: $box;
+  color: $rr-text-2;
+  font-size: 10.4px;
+  font-weight: 800;
+  line-height: 12px;
+
+  i {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+  }
+  small {
+    font-size: 9.6px;
+    font-weight: 700;
+    color: $rr-text-3;
+  }
+  &.on {
+    border-color: $rr-cyan;
+    background: #155a7a;
+    color: $rr-text;
+
+    small {
+      color: $rr-cyan;
+    }
+  }
+  &.focus {
+    box-shadow: 0 0 0 2px $rr-gold;
+  }
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(178px, 1fr));
+  gap: 8px 6px;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 42px;
+  padding: 6px 8px;
+  border: 1px solid $rr-line;
+  border-radius: 10px;
+  background: $box;
+  text-align: left;
+
+  .chevron {
+    display: none;
+    width: 14px;
+    height: 14px;
+    color: $rr-gold;
+  }
+  &.focus {
+    border-color: $rr-gold;
+
+    .chevron {
+      display: block;
+    }
+  }
+}
+
+.pastille {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border: 1px solid $rr-line;
+  border-radius: 8px;
+  background: $rr-bg;
+
+  img {
+    width: 23px;
+    height: 23px;
+    object-fit: contain;
+  }
+}
+
+.item-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+
+  b {
+    overflow: hidden;
+    font-size: 11.2px;
+    font-weight: 800;
+    line-height: 13px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+}
+
+.genre {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 9.6px;
+  font-weight: 700;
+  line-height: 12px;
+  color: var(--genre);
+
+  i {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--genre);
+  }
+}
+
+.tip-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tip-row {
+  display: flex;
+  align-items: center;
+  gap: 11.2px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8.8px 11.2px;
+  border: 1px solid $rr-line;
+  border-radius: 10px;
+  background: $box;
+  text-align: left;
+
+  .chevron {
+    width: 15px;
+    height: 15px;
+    color: $rr-text-3;
+  }
+  &.focus {
+    border-color: $rr-gold;
+
+    .chevron {
+      color: $rr-gold;
+    }
+  }
+  &.soon {
+    padding: 10px 11.2px;
+    border-style: dashed;
+    background: rgba(11, 24, 38, 0.4);
+    color: $rr-text-3;
+
+    .badge {
+      border: 1px dashed $rr-line;
+      background: none;
+      color: $rr-text-3;
+    }
+    b {
+      color: $rr-text-3;
+    }
+  }
+}
+
+.badge {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 29px;
+  height: 29px;
+  border-radius: 10px;
+  background: rgba(53, 214, 255, 0.12);
+  color: $rr-cyan;
+
+  app-icon {
+    width: 15px;
+    height: 15px;
+  }
+}
+
+.tip-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+
+  small {
+    font-size: 9.6px;
+    font-weight: 600;
+    line-height: 1.35;
+    color: $rr-text-3;
+  }
+}
+
+.name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  b {
+    font-size: 12.8px;
+    font-weight: 800;
+  }
+  em {
+    padding: 1px 5px;
+    border: 1px solid $rr-cyan;
+    border-radius: 4px;
+    font-size: 7.5px;
+    font-style: normal;
+    font-weight: 800;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: $rr-cyan;
+  }
+}
+
+.level {
+  flex: none;
+  padding: 3px 8px;
+  border: 1px solid $rr-text-3;
+  border-radius: 12px;
+  font-size: 9.6px;
+  font-weight: 800;
+  line-height: 12px;
+  color: $rr-text-2;
+
+  &.advanced {
+    border-color: $zone;
+    color: $zone;
+  }
+}
+
+// ---- A card ----
+
+.head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+}
+
+.square {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid $rr-line;
+  border-radius: 10px;
+  background: $box;
+  color: $rr-text;
+
+  app-icon {
+    width: 16px;
+    height: 16px;
+  }
+}
+
+.titles {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+
+  small {
+    font-size: 9.6px;
+    font-weight: 800;
+    letter-spacing: 1.2px;
+    line-height: 12px;
+    text-transform: uppercase;
+    color: $rr-cyan;
+  }
+  h3 {
+    @include rr-display(22px);
+    @include rr-gold-text;
+    overflow: hidden;
+    margin: 0;
+    line-height: 26px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+}
+
+.counter {
+  flex: none;
+  font-size: 11.2px;
+  font-weight: 800;
+  color: $rr-text-3;
+}
+
+.card-body {
+  display: flex;
+  gap: 8px;
+  min-height: 0;
+}
+
+.details {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 11px;
+  border: 1px solid $rr-line;
+  border-radius: 10px;
+  background: $box;
+
+  h4 {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin: 0;
+    font-size: 9.6px;
+    font-weight: 800;
+    letter-spacing: 1.2px;
+    line-height: 12px;
+    text-transform: uppercase;
+    color: $rr-cyan;
+
+    app-icon {
+      width: 12px;
+      height: 12px;
+    }
+  }
+  &.gold {
+    border-color: rgba(255, 200, 61, 0.4);
+    background: rgba(255, 200, 61, 0.07);
+
+    h4 {
+      color: $rr-gold;
+    }
+  }
+}
+
+.effect p {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.tip {
+  display: flex;
+  gap: 7px;
+  font-size: 11.2px;
+  font-weight: 600;
+  line-height: 1.35;
+
+  b {
+    flex: none;
+    font-size: 12px;
+    font-weight: 900;
+    line-height: 14px;
+    color: $rr-gold;
+  }
+}
+
+.item-body .art {
+  @include rr-panel;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 140px;
+  padding: 12px;
+  border-width: 1px;
+}
+
+.big {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 96px;
+  height: 96px;
+  border-radius: 16px;
+  background: radial-gradient(
+    circle,
+    rgba(53, 214, 255, 0.2) 0%,
+    rgba(53, 214, 255, 0) 70%
+  );
+
+  img {
+    width: 79px;
+    height: 79px;
+    object-fit: contain;
+  }
+}
+
+.summary {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.effect-inline {
+  display: none;
+}
+
+.tags {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.tag {
+  --genre: #{$rr-text-2};
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border: 1px solid var(--genre);
+  border-radius: 12px;
+  font-size: 10.4px;
+  font-weight: 800;
+  line-height: 12px;
+  white-space: nowrap;
+  color: var(--genre);
+
+  i {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--genre);
+  }
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: start;
+  gap: 6px;
+}
+
+.fact {
+  flex-direction: row;
+  gap: 9px;
+  padding: 8px 10px;
+
+  .badge {
+    width: 29px;
+    height: 29px;
+  }
+}
+
+.fact-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+
+  small {
+    font-size: 9.6px;
+    font-weight: 600;
+    line-height: 12px;
+    color: $rr-text-3;
+  }
+  b {
+    font-size: 11.2px;
+    font-weight: 800;
+    line-height: 13px;
+
+    &.yes {
+      color: $rr-green;
+    }
+    &.no {
+      color: $rr-text-2;
+    }
+  }
+  > span {
+    font-size: 9.6px;
+    font-weight: 600;
+    line-height: 1.35;
+    color: $rr-text-2;
+  }
+}
+
+.chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  padding-top: 4px;
+}
+
+.bar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 12px;
+
+  i {
+    width: 12px;
+    border-radius: 2px;
+    background: $rr-line;
+  }
+  em {
+    font-size: 8px;
+    font-style: normal;
+    font-weight: 700;
+    line-height: 10px;
+    color: $rr-text-3;
+  }
+  &.some i {
+    background: rgba(255, 200, 61, 0.5);
+  }
+  &.main {
+    i {
+      background: $rr-gold;
+    }
+    em {
+      color: $rr-gold;
+    }
+  }
+}
+
+.control {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 11.2px;
+  font-weight: 600;
+  line-height: 1.35;
+
+  app-icon {
+    width: 14px;
+    height: 14px;
+    margin-top: 1px;
+    color: $rr-text-2;
+  }
+  b {
+    flex: none;
+    width: 62px;
+    font-size: 10.4px;
+    font-weight: 800;
+    line-height: 15px;
+    color: $rr-text-2;
+  }
+}
+
+// ---- A tip ----
+
+.tip-body {
+  align-items: flex-start;
+
+  .picture {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 8px;
+    width: 270px;
+  }
+}
+
+.illustration {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  height: 210px;
+  border: 1.5px solid $rr-line-2;
+  border-radius: 4px 16px 4px 16px;
+  background: center / cover no-repeat $box;
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: rgba(8, 18, 29, 0.35);
+  }
+  &.plain {
+    @include rr-panel;
+
+    &::before {
+      display: none;
+    }
+    app-icon {
+      width: 72px;
+      height: 72px;
+      color: $rr-cyan;
+    }
+  }
+}
+
+.countdown {
+  @include rr-display(96px);
+  position: absolute;
+  top: -1px;
+  left: 50%;
+  transform: translateX(-50%);
+  line-height: 115px;
+  color: $rr-gold;
+  text-shadow: 0 4px 0 rgba(0, 0, 0, 0.35);
+}
+
+.gauge {
+  position: absolute;
+  top: 109px;
+  left: 50%;
+  width: 260px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px 8px;
+  border-radius: 12px;
+  background: rgba(8, 18, 29, 0.7);
+
+  small {
+    font-size: 8.5px;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+    line-height: 10px;
+    text-transform: uppercase;
+    color: $rr-text-2;
+  }
+}
+
+.track {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 22px;
+
+  i {
+    height: 12px;
+  }
+  .grey {
+    width: 60%;
+    border-radius: 6px 0 0 6px;
+    background: rgba(95, 127, 156, 0.45);
+  }
+  .yellow {
+    width: 10%;
+    background: $rr-gold;
+  }
+  .green {
+    width: 5%;
+    background: rgba(75, 227, 139, 0.45);
+  }
+  .red {
+    width: 25%;
+    border-radius: 0 6px 6px 0;
+    background: rgba(255, 79, 94, 0.45);
+  }
+  .cursor {
+    position: absolute;
+    top: 0;
+    left: 64.2%;
+    width: 4px;
+    height: 22px;
+    border-radius: 2px;
+    background: #fff;
+  }
+}
+
+.caption {
+  position: absolute;
+  bottom: 12px;
+  left: 0;
+  right: 0;
+  font-size: 9.6px;
+  font-weight: 800;
+  line-height: 12px;
+  text-align: center;
+  color: $rr-green;
+}
+
+.how-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 11.2px;
+  font-weight: 600;
+  line-height: 1.35;
+
+  b {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 18px;
+    height: 18px;
+    margin-top: -1px;
+    border-radius: 9px;
+    background: rgba(53, 214, 255, 0.12);
+    font-size: 10px;
+    font-weight: 900;
+    color: $rr-cyan;
+
+    &.goal {
+      background: $rr-gold-grad;
+      color: $rr-ink;
+    }
+  }
+}
+
+.legend {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 8px;
+
+  span {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 10.4px;
+    font-weight: 600;
+    line-height: 12px;
+    color: $rr-text-2;
+  }
+  i {
+    flex: none;
+    width: 14px;
+    height: 8px;
+    border-radius: 2px;
+  }
+  b {
+    font-weight: 800;
+    color: $rr-text;
+  }
+}
+
+// ---- Portrait phones: one column, the object's card on top ----
+
+@media (max-width: 760px) and (orientation: portrait) {
+  .sections {
+    flex: 1;
+
+    button {
+      flex: 1;
+      justify-content: center;
+    }
+  }
+  .lead {
+    display: none;
+  }
+  .card-body {
+    flex-direction: column;
+  }
+  .item-body .art {
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+    width: auto;
+    padding: 12px;
+  }
+  .big {
+    width: 76px;
+    height: 76px;
+
+    img {
+      width: 55px;
+      height: 55px;
+    }
+  }
+  .summary {
+    flex: 1;
+    min-width: 0;
+  }
+  .tags {
+    flex-direction: row;
+    align-items: center;
+  }
+  .effect-inline {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.35;
+  }
+  .details .effect {
+    display: none;
+  }
+  .tip-body {
+    align-items: stretch;
+
+    .picture {
+      width: auto;
+    }
+  }
+  .illustration {
+    height: 190px;
+  }
+  .gauge {
+    top: 99px;
+  }
+  .countdown {
+    top: -11px;
+  }
+}
+
+// ---- Landscape phones: the card's sides fill the height ----
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .item-body {
+    align-items: stretch;
+  }
+}
+
+// ---- Desktop: the same at 1.44× ----
+
+@media (min-width: 761px) and (min-height: 521px) {
+  .help {
+    zoom: 1.2;
+  }
+}
+
+@media (min-width: 1500px) and (min-height: 800px) {
+  .help {
+    zoom: 1.44;
+  }
+  .item-body .art {
+    width: 150px;
+  }
+  .tip-body .picture {
+    width: 300px;
+  }
+  .illustration {
+    height: 264px;
+  }
+}

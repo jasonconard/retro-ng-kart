@@ -18,14 +18,16 @@
     }
   </nav>
 
-  <section class="rows">
+  <section class="rows" [class.help]="section() === 'help'">
     @for (current of [section()]; track current) {
       @for (s of sections; track s.id) {
         @if (s.id === current) {
           <h2 class="title">{{ s.name | t }}</h2>
         }
       }
-      @if (current === "data") {
+      @if (current === "help") {
+        <app-help-panel [active]="focus() >= 0" />
+      } @else if (current === "data") {
         <div class="card">
           <h4>
             <app-icon name="hard-drive-download" />{{ "options.save" | t }}
