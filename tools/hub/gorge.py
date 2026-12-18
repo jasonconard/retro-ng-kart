@@ -933,10 +933,11 @@ def plants(f, x, y, h, zone, road, late_road, prop_types, cell):
         clumps > 0.15, TREES[1], np.where(f["void"], 0.06, 0.03)), TREES[2]),
             grass & ~f["tiers"])
     scatter(60, ("bush",), BUSHES, grass & ~f["tiers"])
-    # Red rocks at the cliffs' feet (rock, boulder: hub-props.ts PROP_TINTS 2)
+    # Brown sandstone rocks at the cliffs' feet (rock, boulder: hub-props.ts
+    # PROP_TINTS 6, the cliffs' own brown; the red 2 was a bright orange in the sun)
     cliff = ndimage.maximum_filter(slope, 7) > 1.2
     scatter(70, ("rock", "rock", "boulder"), ROCKS,
-            clear & cliff & (slope < 0.5) & ~high, hue=2)
+            clear & cliff & (slope < 0.5) & ~high, hue=6)
     # Crops along the tiers, turned along them
     along = np.degrees(np.arctan2(-gx, gy)) + 90
     d_out = ndimage.distance_transform_edt(~f["inside"]) * cell

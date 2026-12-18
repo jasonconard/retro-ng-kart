@@ -559,6 +559,9 @@ const PROP_TINTS: typeof DETAIL_TINTS = {
     // (a dusty rust: the Mars of the south-west's, matching its red ground,
     // mars_base.py)
     [1.25, 0.72, 0.56],
+    // (Gorge rouage's brown sandstone, its cliffs' feet: gorge.py; the red 2 was
+    // too bright an orange in the sun)
+    [1.28, 0.78, 0.57],
   ],
   boulder: [
     [1, 1, 1],
@@ -570,6 +573,8 @@ const PROP_TINTS: typeof DETAIL_TINTS = {
     [0.3, 0.28, 0.3],
     // (the Mars of the south-west's dusty rust, mars_base.py)
     [1.3, 0.76, 0.6],
+    // (Gorge rouage's brown sandstone, gorge.py)
+    [1.75, 1.08, 0.78],
   ],
   petrified: [
     [1.45, 0.82, 0.6],
