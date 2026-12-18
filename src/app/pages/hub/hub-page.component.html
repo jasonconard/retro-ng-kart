@@ -161,10 +161,13 @@
 
   @if (hub.raceHud(); as race) {
     @if (race.boss) {
-      <!-- A boss fight: its own HUD (provisional, boss-hud) -->
+      <!-- A boss fight: its own HUD (the Pencil mock-up « 9 · Boss ») -->
       <app-boss-hud
         [hud]="race"
-        [coins]="bossCoins()"
+        [reward]="bossReward()"
+        [intro]="hub.bossIntro()"
+        [touch]="isTouchScreen"
+        (skipIntro)="hub.bossIntro.set(false)"
         (retry)="retryRace()"
         (quit)="leaveRace()"
       />

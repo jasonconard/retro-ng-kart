@@ -229,6 +229,51 @@ describe("HubBossFight", () => {
     expect(fight.hud(now).boss?.outcome).toBe("lost");
   });
 
+  it("a defeat takes nothing: the kart keeps its object", () => {
+    const { fight } = start(false);
+    run(fight, COUNTDOWN_DURATION / STEP + 5);
+    fight.player.power = "missile";
+    fight.player.powerUses = 2;
+    for (let i = 0; i < 7; i++) {
+      fight.playerHit(now, false);
+    }
+    expect(fight.outcome).toBe("lost");
+    expect(fight.player.power).toBe("missile");
+    expect(fight.player.powerUses).toBe(2);
+  });
+
+  it("counts the objects that touched it, its time stops at its end", () => {
+    const { fight } = start(false);
+    run(fight, COUNTDOWN_DURATION / STEP + 5);
+    run(fight, 600, () => fight.serpent.out);
+    run(fight, 10);
+    expect(fight.bossHit("missile", now)).toBe(true);
+    expect(fight.hits).toBe(1);
+    fight.serpent.hp = 1;
+    run(fight, 60);
+    run(fight, 600, () => fight.serpent.out);
+    run(fight, 10);
+    expect(fight.bossHit("missile", now)).toBe(true);
+    run(fight, 2);
+    const time = fight.hud(now).boss!.time;
+    run(fight, BOSS_END_DELAY / STEP + 2);
+    expect(fight.hud(now).boss).toEqual(
+      expect.objectContaining({ outcome: "won", hits: 2, time })
+    );
+  });
+
+  it("its radar: the kart, the serpent out, its warning, within the dome", () => {
+    const { fight } = start(false);
+    run(fight, COUNTDOWN_DURATION / STEP + 5);
+    const radar = fight.radar(now);
+    expect(Math.hypot(radar.player.x, radar.player.y)).toBeLessThan(1);
+    run(fight, 600, () => fight.serpent.state === "warn");
+    expect(fight.radar(now).warning).not.toBeNull();
+    run(fight, 600, () => fight.serpent.out);
+    run(fight, 5);
+    expect(fight.radar(now).serpent).not.toBeNull();
+  });
+
   it("the boss at 0: won", () => {
     const { fight } = start(false);
     run(fight, COUNTDOWN_DURATION / STEP + 5);

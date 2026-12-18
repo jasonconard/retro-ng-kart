@@ -213,6 +213,7 @@ import {
 import { HubBossFight, HubBossHost, bossCourse } from "./boss/hub-boss";
 import { SerpentEvents } from "./boss/sand-serpent";
 import { SerpentView } from "./boss/serpent-view";
+import { SerpentSoundKind, playSerpentSound } from "./boss/serpent-sounds";
 import { BossMarkers } from "./boss/boss-markers";
 import { CRAZY_BOX_RESPAWN, HubBattle, HubBattleHost } from "./race/hub-battle";
 import { HeartBadges } from "../world/hearts";
@@ -3564,6 +3565,9 @@ export class HubService implements HubDebugHost {
     return this.startRace(id, RACE_RULES);
   }
 
+  /** A boss fight's introduction card shown (before its countdown, not on a retry) */
+  readonly bossIntro = signal(false);
+
   /** A boss's fight launched at once, unlocked or not (hubDebug.boss) */
   debugBoss(id: string): Promise<boolean> {
     return this.startBoss(id);
@@ -3643,7 +3647,8 @@ export class HubService implements HubDebugHost {
    * The boss's fight launched in its arena (boss/hub-boss.ts): the player alone on its
    * start, its dome raised, the countdown, its own boxes. False: it could not start
    */
-  startBoss(id: string): Promise<boolean> {
+  startBoss(id: string, intro = true): Promise<boolean> {
+    this.bossIntro.set(intro);
     const arena = this.bossArenas.find((entry) => entry.id === id);
     const info = bossInfo(id);
     const player = this.player;
@@ -4405,7 +4410,7 @@ export class HubService implements HubDebugHost {
     this.clearRace();
     let started: boolean;
     if (race instanceof HubBossFight) {
-      started = await this.startBoss(race.arena.id);
+      started = await this.startBoss(race.arena.id, false);
     } else if (race instanceof HubBattle) {
       started = await this.startBattle(race.arena.id, rules);
     } else {
@@ -4688,6 +4693,46 @@ export class HubService implements HubDebugHost {
     };
   }
 
+  /**
+   * The boss HUD's « Touchable » sight (its element: `bossTargetSlot`), over the
+   * serpent's highest part out of the sand on the screen; hidden while it is buried
+   */
+  bossTargetSlot: HTMLElement | null = null;
+  private readonly bossTargetAt = new Vector3();
+
+  private aimBossTarget(race: HubBossFight) {
+    const slot = this.bossTargetSlot;
+    const camera = this.camera;
+    const renderer = this.renderer;
+    if (!slot) {
+      return;
+    }
+    const target = race.outcome ? null : race.serpent.target();
+    if (!target || !camera || !renderer || !this.island) {
+      slot.style.visibility = "hidden";
+      return;
+    }
+    const part = race.serpent.parts.reduce((best, p) =>
+      p.out && (!best.out || p.z > best.z) ? p : best
+    );
+    const at = this.bossTargetAt
+      .set(
+        target.x,
+        -target.y,
+        this.island.heightAt(target.x, target.y) + part.z + 8
+      )
+      .project(camera);
+    if (at.z > 1) {
+      slot.style.visibility = "hidden";
+      return;
+    }
+    const canvas = renderer.domElement.getBoundingClientRect();
+    const px = canvas.left + (at.x + 1) * 0.5 * canvas.width;
+    const py = canvas.top + (1 - at.y) * 0.5 * canvas.height;
+    slot.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px)`;
+    slot.style.visibility = "visible";
+  }
+
   /** A boss fight's: the boss's blows through the objects' rules, its sounds */
   private bossHost(): HubBossHost {
     return {
@@ -4707,28 +4752,46 @@ export class HubService implements HubDebugHost {
     };
   }
 
-  /** The serpent coming out, diving back (heard by its distance to the kart) */
+  /**
+   * The serpent's moves heard (by their distance to the kart: its rumble under the
+   * sand, its burst out with its rocks, its dive back, its bite) and seen (sand thrown
+   * up where it comes out and dives)
+   */
   private serpentSounds(events: SerpentEvents) {
     const race = this.race;
-    if (this.silent || !(race instanceof HubBossFight)) {
+    if (!(race instanceof HubBossFight)) {
+      return;
+    }
+    const serpent = race.serpent;
+    if (events.emerged) {
+      this.serpentView?.burst(serpent.exit.x, serpent.exit.y, true);
+    }
+    if (events.dived) {
+      this.serpentView?.burst(serpent.dive.x, serpent.dive.y, false);
+    }
+    if (this.silent) {
       return;
     }
     const player = race.player;
-    const serpent = race.serpent;
-    let at: { x: number; y: number } | null = null;
-    if (events.emerged) {
-      at = serpent.exit;
-    } else if (events.dived) {
-      at = serpent.dive;
-    }
-    if (at) {
+    const heard = (kind: SerpentSoundKind, at: { x: number; y: number }) => {
       const volume = Math.max(
         0.35,
         itemVolume(at.x - player.x, at.y - player.y)
       );
-      this.audio.synth((ctx, out) =>
-        playItemSound(events.emerged ? "boom" : "splash", ctx, out, volume)
-      );
+      this.audio.synth((ctx, out) => playSerpentSound(kind, ctx, out, volume));
+    };
+    if (events.warned) {
+      heard("rumble", serpent.exit);
+    }
+    if (events.emerged) {
+      heard("emerge", serpent.exit);
+      heard("rocks", serpent.exit);
+    }
+    if (events.dived) {
+      heard("dive", serpent.dive);
+    }
+    if (events.heavy) {
+      heard("bite", player);
     }
   }
 
@@ -5202,6 +5265,9 @@ export class HubService implements HubDebugHost {
     }
     if (this.hearts && this.camera) {
       this.hearts.render(now, this.camera);
+    }
+    if (race instanceof HubBossFight) {
+      this.aimBossTarget(race);
     }
     const hud = race.hud(now);
     if (hud !== this.raceHud()) {

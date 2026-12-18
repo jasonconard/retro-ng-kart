@@ -100,7 +100,10 @@ export class ItemBeeps {
 }
 
 /** A white noise buffer (`seconds` long) */
-function noise(ctx: BaseAudioContext, seconds: number): AudioBufferSourceNode {
+export function noise(
+  ctx: BaseAudioContext,
+  seconds: number
+): AudioBufferSourceNode {
   const length = Math.ceil(ctx.sampleRate * seconds);
   const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
   const data = buffer.getChannelData(0);
@@ -113,7 +116,7 @@ function noise(ctx: BaseAudioContext, seconds: number): AudioBufferSourceNode {
 }
 
 /** A gain rising quickly to `peak`, then fading out by `end` (s from now) */
-function envelope(
+export function envelope(
   ctx: BaseAudioContext,
   out: AudioNode,
   peak: number,
@@ -130,7 +133,7 @@ function envelope(
 }
 
 /** A tone (oscillator) from `from` to `to` Hz over `length` s, into `into` */
-function tone(
+export function tone(
   ctx: BaseAudioContext,
   into: AudioNode,
   type: OscillatorType,
@@ -150,7 +153,7 @@ function tone(
 }
 
 /** A noise burst through a filter swept from `from` to `to` Hz over `length` s */
-function sweptNoise(
+export function sweptNoise(
   ctx: BaseAudioContext,
   into: AudioNode,
   type: BiquadFilterType,

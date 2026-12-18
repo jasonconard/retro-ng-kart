@@ -150,6 +150,46 @@ button.prompt {
 }
 
 // (under the top right's status and pause, never over them nor the place)
+// (a computer: under the status chips; a touch screen: in the top bar's middle)
+.boss-guide {
+  position: absolute;
+  top: calc(var(--safe-top) + 74px);
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px 5px 5px;
+  transform: translateX(-50%);
+  border-radius: 18px;
+  background: rgba(8, 18, 29, 0.7);
+  outline: 1.5px solid rgba(255, 200, 61, 0.53);
+  outline-offset: -0.75px;
+  color: $rr-text;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+:host-context(.hub.touch) .boss-guide {
+  top: calc(var(--safe-top) + 14px);
+}
+
+.boss-arrow {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 12px;
+  background: $rr-gold-grad;
+  color: $rr-ink;
+  font-size: 13px;
+
+  // (lucide's navigation points up-right: turned back to up)
+  app-icon {
+    rotate: -45deg;
+  }
+}
+
 .tracked {
   position: absolute;
   top: calc(var(--safe-top) + 70px);

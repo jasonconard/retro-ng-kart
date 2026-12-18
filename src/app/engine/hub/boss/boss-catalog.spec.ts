@@ -1,7 +1,11 @@
 import {
   BOSSES,
   BOSS_UNLOCK_SHARE,
-  PLAYER_BASE_HP,
+  HEAVY_DAMAGE,
+  HIT_DAMAGE,
+  PLAYER_MAX_HP,
+  PLAYER_MIN_HP,
+  bossBeaten,
   bossUnlocked,
   decodeBossArenas,
   drawBossPower,
@@ -34,20 +38,65 @@ describe("boss-catalog", () => {
     );
   });
 
-  it("gives the player 5 + weight / 2 + its defence accessory + its talent", () => {
-    expect(PLAYER_BASE_HP).toBe(5);
-    expect(playerBossHp({ weight: 1 })).toBe(5);
-    expect(playerBossHp({ weight: 3 })).toBe(6);
-    expect(playerBossHp({ weight: 6 })).toBe(8);
-    expect(playerBossHp({ weight: 3, gadget: "pare-choc" })).toBe(8);
-    expect(playerBossHp({ weight: 3, gadget: "anchor" })).toBe(7);
+  it("gives the player 3 to 7 hearts by weight, accessory and talent", () => {
+    expect([PLAYER_MIN_HP, PLAYER_MAX_HP]).toEqual([3, 7]);
+    expect(playerBossHp({ weight: 1 })).toBe(3);
+    expect(playerBossHp({ weight: 2 })).toBe(3);
+    expect(playerBossHp({ weight: 3 })).toBe(4);
+    expect(playerBossHp({ weight: 7 })).toBe(6);
+    expect(playerBossHp({ weight: 3, gadget: "pare-choc" })).toBe(5);
+    expect(playerBossHp({ weight: 3, gadget: "anchor" })).toBe(5);
+    expect(playerBossHp({ weight: 3, gadget: "dune-crest" })).toBe(5);
     // (an accessory with no defence)
-    expect(playerBossHp({ weight: 3, gadget: "wing" })).toBe(6);
-    expect(playerBossHp({ weight: 3, driver: "loki" })).toBe(7);
+    expect(playerBossHp({ weight: 3, gadget: "wing" })).toBe(4);
+    expect(playerBossHp({ weight: 3, driver: "loki" })).toBe(5);
+    // (kept within 3..7, whatever the kart)
     expect(
       playerBossHp({ weight: 7, gadget: "pare-choc", driver: "loki" })
-    ).toBe(11);
-    expect(playerBossHp({ weight: Number.NaN })).toBe(5);
+    ).toBe(7);
+    expect(playerBossHp({ weight: 99, gadget: "anchor", driver: "loki" })).toBe(
+      7
+    );
+    expect(playerBossHp({ weight: -4 })).toBe(3);
+    expect(playerBossHp({ weight: Number.NaN })).toBe(3);
+    for (let weight = 0; weight <= 9; weight++) {
+      for (const gadget of [null, "anchor", "dune-crest"]) {
+        for (const driver of [null, "loki"]) {
+          const hp = playerBossHp({ weight, gadget, driver });
+          expect(hp).toBeGreaterThanOrEqual(3);
+          expect(hp).toBeLessThanOrEqual(7);
+        }
+      }
+    }
+  });
+
+  it("takes a heart for a rock, two for the serpent's blow", () => {
+    expect(HIT_DAMAGE).toBe(1);
+    expect(HEAVY_DAMAGE).toBe(2);
+  });
+
+  it("names the serpent's texts, its reward, its success", () => {
+    expect(BOSSES[0]).toEqual(
+      expect.objectContaining({
+        success: "Charmeur de serpent",
+        coins: 250,
+        place: "Désert d'Ocre",
+        accessory: { id: "dune-crest", name: "Crête des dunes" },
+      })
+    );
+  });
+
+  it("reads the bosses beaten in the browser (the garage's reward)", () => {
+    localStorage.removeItem("retro-ng-kart.bosses.v1");
+    expect(bossBeaten("sand-serpent")).toBe(false);
+    localStorage.setItem(
+      "retro-ng-kart.bosses.v1",
+      JSON.stringify({ beaten: ["sand-serpent"] })
+    );
+    expect(bossBeaten("sand-serpent")).toBe(true);
+    localStorage.setItem("retro-ng-kart.bosses.v1", "{broken");
+    expect(bossBeaten("sand-serpent")).toBe(false);
+    localStorage.removeItem("retro-ng-kart.bosses.v1");
   });
 
   it("draws only the boss's own objects: missiles ×1 / ×3, rocks", () => {

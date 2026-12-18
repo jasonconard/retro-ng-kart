@@ -1,4 +1,5 @@
 import { Injectable, computed, signal } from "@angular/core";
+import { bossBeaten } from "../engine/hub/boss/boss-catalog";
 import { BOSS_REQUIRED, ChallengeInfo, WORLDS, WorldInfo } from "./catalog";
 
 const STORAGE_KEY = "retro-ng-kart.progress.v1";
@@ -96,12 +97,16 @@ export class ProgressService {
 
   /**
    * Garage parts unlocked by the challenges:
-   * "stars:<challenge>:<n>", "world:<world>" (every challenge succeeded), "never"
+   * "stars:<challenge>:<n>", "world:<world>" (every challenge succeeded),
+   * "boss:<boss>" (an island's boss beaten: hub/boss/boss.service.ts), "never"
    */
   isUnlocked(key: string): boolean {
     const [kind, id, count] = key.split(":");
     if (kind === "stars") {
       return this.stars(id) >= Number(count);
+    }
+    if (kind === "boss") {
+      return bossBeaten(id);
     }
     if (kind === "world") {
       const world = WORLDS.find((w) => w.id === id);

@@ -128,6 +128,15 @@ export class ChallengeService {
   readonly run = signal<ChallengeRun | null>(null);
   readonly result = signal<ChallengeResult | null>(null);
   /** The challenge followed: its start's distance (map px), its way on the screen */
+  /**
+   * An open boss's arena not beaten yet (set by the hub page from BossService), its
+   * guide: its distance, its way on the screen (« Arène du boss · 1,2 km »)
+   */
+  readonly bossGuide = signal<{ x: number; y: number } | null>(null);
+  readonly bossAim = signal<{
+    distance: number;
+    bearing: number | null;
+  } | null>(null);
   readonly trackedAim = signal<{
     distance: number;
     bearing: number | null;
@@ -409,6 +418,16 @@ export class ChallengeService {
           ? {
               distance: Math.hypot(kart.x - target.x, kart.y - target.y),
               bearing: this.hub.bearingTo(target.x, target.y),
+            }
+          : null
+      );
+      // (the open boss's arena, its guide: every frame)
+      const guide = this.bossGuide();
+      this.bossAim.set(
+        guide && !this.hub.racing()
+          ? {
+              distance: Math.hypot(kart.x - guide.x, kart.y - guide.y),
+              bearing: this.hub.bearingTo(guide.x, guide.y),
             }
           : null
       );

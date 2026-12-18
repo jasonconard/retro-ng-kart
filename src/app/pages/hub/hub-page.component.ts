@@ -56,7 +56,8 @@ import { CarnetService } from "../../engine/hub/carnet/carnet.service";
 import { HubArenaChoiceComponent } from "./hub-arena-choice/hub-arena-choice.component";
 import { HubRaceHudComponent } from "./hub-race-hud/hub-race-hud.component";
 import { BossHudComponent } from "./boss-hud/boss-hud.component";
-import { BossService } from "../../engine/hub/boss/boss.service";
+import { BossReward, BossService } from "../../engine/hub/boss/boss.service";
+import { decodeBossArenas } from "../../engine/hub/boss/boss-catalog";
 import { RaceResultComponent } from "../race/race-result/race-result.component";
 import { MultiService } from "../../engine/multi/multi.service";
 import { LONG_PAUSE } from "../../engine/multi/multi-config";
@@ -180,7 +181,10 @@ export class HubPageComponent implements OnDestroy {
     }
     return fps >= 30 ? "fair" : "poor";
   });
-  readonly showMinimap = computed(() => this.settings().showMinimap);
+  readonly showMinimap = computed(
+    // (a boss fight: its arena's own radar, boss-hud)
+    () => this.settings().showMinimap && !this.hub.raceHud()?.boss
+  );
   readonly showSpeedometer = computed(() => this.settings().showSpeedometer);
   /** The kart the speedometer follows */
   readonly kart = () => this.hub.kart();
@@ -222,8 +226,8 @@ export class HubPageComponent implements OnDestroy {
   readonly windBars = [1, 2, 3, 4, 5];
   readonly challenges = inject(ChallengeService);
   private readonly bosses = inject(BossService);
-  /** A boss beaten: the coins its victory gave (0: beaten before), null: none yet */
-  readonly bossCoins = signal<number | null>(null);
+  /** A boss beaten: its victory's rewards (given the first time), null: none yet */
+  readonly bossReward = signal<BossReward | null>(null);
   private readonly notices = inject(NoticeService);
   private readonly resultView = viewChild(ChallengeResultComponent);
   /** The island's progress: the notebook and the challenges' medals, in % */
@@ -553,6 +557,18 @@ export class HubPageComponent implements OnDestroy {
     // The bosses open on the island (their zone found enough), the garage's accessory
     // (its defence: the fights' health points)
     effect(() => this.hub.setBosses(this.bosses.unlocked()));
+    // The open boss not beaten yet: its arena's guide at the top (« Arène du boss »)
+    effect(() => {
+      const id = this.bosses.guide();
+      // (the island's description: read once it is loaded)
+      const arena =
+        id && !this.hub.loading()
+          ? decodeBossArenas(this.hub.islandInfo()?.bosses).find(
+              (entry) => entry.id === id
+            )
+          : undefined;
+      this.challenges.bossGuide.set(arena ? { x: arena.x, y: arena.y } : null);
+    });
     effect(() => this.hub.setGadget(this.state.loadout().gadget));
     // Into an open boss's arena: its fight
     effect(() => {
@@ -566,9 +582,9 @@ export class HubPageComponent implements OnDestroy {
       const boss = this.hub.raceHud()?.boss;
       untracked(() => {
         if (!boss?.outcome) {
-          this.bossCoins.set(null);
-        } else if (boss.outcome === "won" && this.bossCoins() === null) {
-          this.bossCoins.set(this.bosses.defeated(boss.id));
+          this.bossReward.set(null);
+        } else if (boss.outcome === "won" && this.bossReward() === null) {
+          this.bossReward.set(this.bosses.defeated(boss.id, boss.time));
         }
       });
     });

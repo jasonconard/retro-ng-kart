@@ -7,10 +7,13 @@ import {
   SERPENT_HP,
   SERPENT_PHASES,
   SERPENT_SAFE,
+  CHAIN_PAUSE,
   SandSerpent,
   SerpentEvents,
   SerpentPrey,
+  WARNING_COLORS,
   serpentPhase,
+  warningVariant,
 } from "./sand-serpent";
 
 const STEP = 1000 / 60;
@@ -58,6 +61,69 @@ describe("SandSerpent", () => {
     expect(serpentPhase(Math.ceil((SERPENT_HP * 2) / 3) - 1)).toBe(1);
     expect(serpentPhase(Math.floor(SERPENT_HP / 3))).toBe(2);
     expect(serpentPhase(1)).toBe(2);
+  });
+
+  it("warns 1.2 / 0.8 / 0.45 s, throws 6 / 10 / 16 rocks, leaps 1 / 2 / 3 times", () => {
+    expect(SERPENT_PHASES.map((phase) => phase.warn)).toEqual([1200, 800, 450]);
+    expect(SERPENT_PHASES.map((phase) => phase.rocks)).toEqual([6, 10, 16]);
+    expect(SERPENT_PHASES.map((phase) => phase.leaps)).toEqual([1, 2, 3]);
+  });
+
+  it("warns in red where it comes out, in violet where it dives; short in phase 3", () => {
+    expect(WARNING_COLORS).toEqual({ exit: "#ff4f5e", dive: "#a06bff" });
+    expect([0, 1, 2].map(warningVariant)).toEqual(["full", "full", "short"]);
+  });
+
+  it("shows where it dives with where it comes out, until its head goes in", () => {
+    const serpent = new SandSerpent(ARENA, 0, fixed(0.4));
+    run(serpent, 5000, () => serpent.state === "warn");
+    expect(serpent.exitWarning(now)).not.toBeNull();
+    expect(serpent.diveWarning(now)).not.toBeNull();
+    run(serpent, 5000, (events) => events.emerged);
+    expect(serpent.exitWarning(now)).toBeNull();
+    expect(serpent.diveWarning(now)).not.toBeNull();
+    run(serpent, 5000, (events) => events.dived);
+    expect(serpent.diveWarning(now)).toBeNull();
+  });
+
+  it("can be hit all through its leap, out of the sand", () => {
+    const serpent = new SandSerpent(ARENA, 0, fixed(0.4));
+    run(serpent, 5000, (events) => events.emerged);
+    let out = 0;
+    let steps = 0;
+    while (serpent.state === "leap") {
+      run(serpent, STEP);
+      steps++;
+      if (serpent.out && serpent.target()) {
+        out++;
+      }
+    }
+    // (every step of its leap but the very last, as its tail goes in)
+    expect(out).toBeGreaterThanOrEqual(steps - 2);
+  });
+
+  it("leaps three times in a row in its last phase, a short pause between", () => {
+    const serpent = new SandSerpent(ARENA, 0, fixed(0.4));
+    serpent.hp = 2;
+    const emerged: number[] = [];
+    for (let t = 0; t < 20_000 && emerged.length < 4; t += STEP) {
+      now += STEP;
+      if (serpent.tick(now, prey).emerged) {
+        emerged.push(now);
+      }
+    }
+    const gaps = emerged.slice(1).map((at, i) => at - emerged[i]);
+    const leap = serpent.leapTime + CHAIN_PAUSE + SERPENT_PHASES[2].warn;
+    expect(gaps[0]).toBeLessThan(leap + 3 * STEP);
+    expect(gaps[1]).toBeLessThan(leap + 3 * STEP);
+    // (then a longer time under the sand)
+    expect(gaps[2]).toBeGreaterThan(leap + SERPENT_PHASES[2].buried / 2);
+  });
+
+  it("rumbles under the sand as its warning shows", () => {
+    const serpent = new SandSerpent(ARENA, 0, fixed(0.4));
+    const events = run(serpent, 5000, () => serpent.state === "warn");
+    expect(events.at(-1)?.warned).toBe(true);
   });
 
   it("stays under the sand, warns where it comes out, leaps out, dives back", () => {

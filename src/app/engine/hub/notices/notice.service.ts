@@ -27,12 +27,14 @@ export interface ZoneProgress {
 /** A card of the notifications' pile (left, under the place's name or the map) */
 export interface Notice {
   id: number;
-  kind: "success" | "place" | "species";
+  kind: "success" | "place" | "species" | "boss";
   /** « Succès débloqué », « Lieu découvert »... */
   eyebrow: string;
   name: string;
   /** Its waiting card's line (« Animal : Renard roux ») */
   waiting: string;
+  /** A boss's line under its name (« Serpent des sables · repère sur la carte ») */
+  line?: string;
   /** A success's coins (« +50 ») */
   gain?: number;
   /** A discovery's zone */
@@ -45,8 +47,14 @@ export interface Notice {
   left: number;
 }
 
-/** A success first, then a discovery */
-const rank = (notice: Notice) => (notice.kind === "success" ? 0 : 1);
+/** A boss first (the top of the pile), a success, then a discovery */
+const RANKS: Record<Notice["kind"], number> = {
+  boss: -1,
+  success: 0,
+  place: 1,
+  species: 1,
+};
+const rank = (notice: Notice) => RANKS[notice.kind];
 
 /**
  * The notifications' pile: the successes and the discoveries, two cards at most (the

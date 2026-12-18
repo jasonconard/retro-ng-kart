@@ -56,7 +56,22 @@ export interface HubBossHud {
   playerHp: number;
   playerMaxHp: number;
   outcome: BossOutcome | null;
+  /** The objects that touched it; the fight's time (ms, stopped at its end) */
+  hits: number;
+  time: number;
+  /** The arena's radar (the HUD's mini-map), each in -1..1 of the dome's radius */
+  radar: BossRadar;
 }
+
+/** The arena's mini-map: the kart (its heading, deg), the serpent out, its warning */
+export interface BossRadar {
+  player: { x: number; y: number; direction: number };
+  serpent: { x: number; y: number } | null;
+  warning: { x: number; y: number } | null;
+}
+
+/** The radar's step (share of the radius): the HUD remade only when it moves that much */
+const RADAR_STEP = 0.04;
 
 /** What the fight needs from the hub beyond a race's */
 export interface HubBossHost extends HubRaceHost {
@@ -141,6 +156,10 @@ export class HubBossFight extends HubRace {
   readonly serpent: SandSerpent;
   playerHp: number;
   outcome: BossOutcome | null = null;
+  /** The objects that touched the boss */
+  hits = 0;
+  /** When it ended (the fight's time stops), 0: still on */
+  private endedAt = 0;
   /** When the outcome shows (0: still on), shown */
   private overAt = 0;
   private shown = false;
@@ -176,6 +195,9 @@ export class HubBossFight extends HubRace {
     this.serpent.shift(waited);
     if (this.overAt > 0) {
       this.overAt += waited;
+    }
+    if (this.endedAt > 0) {
+      this.endedAt += waited;
     }
   }
 
@@ -264,10 +286,14 @@ export class HubBossFight extends HubRace {
     if (this.outcome) {
       return false;
     }
-    return this.serpent.hit(
+    const hit = this.serpent.hit(
       kind === "missile" ? MISSILE_DAMAGE : ROCK_DAMAGE,
       now
     );
+    if (hit) {
+      this.hits++;
+    }
+    return hit;
   }
 
   private end(outcome: BossOutcome, now: number) {
@@ -275,10 +301,40 @@ export class HubBossFight extends HubRace {
       return;
     }
     this.outcome = outcome;
+    this.endedAt = now;
     this.overAt = now + BOSS_END_DELAY;
-    const player = this.player;
-    player.power = null;
-    player.powerUses = 0;
+    if (outcome === "won") {
+      // (lost: nothing taken, its object kept)
+      const player = this.player;
+      player.power = null;
+      player.powerUses = 0;
+    }
+  }
+
+  /** The arena's radar now (rounded to RADAR_STEP: the HUD's key) */
+  radar(now: number): BossRadar {
+    const { x, y, radius } = this.arena;
+    const scale = radius + DOME_MARGIN;
+    const at = (px: number, py: number) => ({
+      x: Math.round((px - x) / scale / RADAR_STEP) * RADAR_STEP,
+      y: Math.round((py - y) / scale / RADAR_STEP) * RADAR_STEP,
+    });
+    const serpent = this.serpent;
+    const target = serpent.target();
+    let warning: { x: number; y: number } | null = null;
+    if (serpent.exitWarning(now) !== null) {
+      warning = serpent.exit;
+    } else if (serpent.diveWarning(now) !== null) {
+      warning = serpent.dive;
+    }
+    return {
+      player: {
+        ...at(this.player.x, this.player.y),
+        direction: Math.round(this.player.rotation / 15) * 15,
+      },
+      serpent: target ? at(target.x, target.y) : null,
+      warning: warning ? at(warning.x, warning.y) : null,
+    };
   }
 
   /** Its result over: the kart let go */
@@ -307,7 +363,10 @@ export class HubBossFight extends HubRace {
     const notice = now < this.noticeUntil ? this.notice : null;
     const rolling = player.powerRollUntil > now;
     const poisoned = player.poisonUntil > now;
+    const radar = this.radar(now);
     const key = [
+      JSON.stringify(radar),
+      this.hits,
       countdown,
       notice,
       outcome,
@@ -352,6 +411,9 @@ export class HubBossFight extends HubRace {
         playerHp: this.playerHp,
         playerMaxHp: this.playerMaxHp,
         outcome,
+        hits: this.hits,
+        time: Math.max(0, (this.endedAt || now) - this.startTime),
+        radar,
       },
     };
     return this.bossHudCache;

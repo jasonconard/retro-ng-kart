@@ -34,16 +34,37 @@ export interface SerpentPhase {
   warn: number;
   /** The rocks thrown as it comes out */
   rocks: number;
-  /** Its time under the sand between two leaps (ms) */
+  /** Its time under the sand between two series of leaps (ms) */
   buried: number;
+  /** Its leaps in a row (a short pause between them) */
+  leaps: number;
 }
 
 /** Its three phases by health left: over 2/3, over 1/3, the last third */
 export const SERPENT_PHASES: readonly SerpentPhase[] = [
-  { from: 1, warn: 1500, rocks: 6, buried: 2600 },
-  { from: 2 / 3, warn: 1050, rocks: 10, buried: 2000 },
-  { from: 1 / 3, warn: 650, rocks: 15, buried: 1400 },
+  { from: 1, warn: 1200, rocks: 6, buried: 2600, leaps: 1 },
+  { from: 2 / 3, warn: 800, rocks: 10, buried: 2000, leaps: 2 },
+  { from: 1 / 3, warn: 450, rocks: 16, buried: 1400, leaps: 3 },
 ];
+
+/** The pause under the sand between two leaps in a row (ms) */
+export const CHAIN_PAUSE = 350;
+
+/**
+ * The ground's warnings (serpent-view.ts): where it comes out (« exit », red, its
+ * rings closing in, chevrons up) and where it dives back (« dive », violet, its rings
+ * widening, chevrons down); the last phase's short ones: one white ring, a « ! »
+ */
+export type WarningKind = "exit" | "dive";
+export const WARNING_COLORS: Readonly<Record<WarningKind, string>> = {
+  exit: "#ff4f5e",
+  dive: "#a06bff",
+};
+
+/** The warnings' look in a phase: the full ones, or the last phase's short ones */
+export function warningVariant(phase: number): "full" | "short" {
+  return phase >= SERPENT_PHASES.length - 1 ? "short" : "full";
+}
 
 /** Its phase (0, 1, 2) for its health left */
 export function serpentPhase(hp: number, max = SERPENT_HP): number {
@@ -113,6 +134,8 @@ export interface SerpentPart {
 
 /** What happened in a step (the fight's, the view's, the sounds') */
 export interface SerpentEvents {
+  /** Its warning began (it rumbles under the sand) */
+  warned: boolean;
   /** It came out (its rocks thrown) / dived back */
   emerged: boolean;
   dived: boolean;
@@ -145,6 +168,8 @@ export class SandSerpent {
   private nextWarn: number;
   private safeUntil = -1;
   private diveDone = false;
+  /** The leaps done in this series (the phase's `leaps` in a row) */
+  private chain = 0;
   readonly rocks: SerpentRock[] = [];
   /** Its body now (head first) */
   readonly parts: SerpentPart[] = Array.from({ length: SEGMENTS }, () => ({
@@ -197,17 +222,19 @@ export class SandSerpent {
     return Math.min(1, (now - this.since) / this.phaseInfo.warn);
   }
 
-  /** The zone where it dives back: shown its warning's time before, while it goes in */
+  /**
+   * The zone where it dives back: shown with the exit's (the arc between them), until
+   * its head goes in (0..1: how close it is)
+   */
   diveWarning(now: number): number | null {
-    if (this.state !== "leap") {
+    const total = this.phaseInfo.warn + this.diveAfter;
+    if (this.state === "warn") {
+      return Math.min(1, (now - this.since) / total);
+    }
+    if (this.state !== "leap" || this.diveDone) {
       return null;
     }
-    const diveAt = this.since + this.diveAfter;
-    const from = diveAt - this.phaseInfo.warn;
-    if (now < from) {
-      return null;
-    }
-    return Math.min(1, (now - from) / this.phaseInfo.warn);
+    return Math.min(1, (this.phaseInfo.warn + now - this.since) / total);
   }
 
   /** Where an object aimed at it goes (its highest part out), null: under the sand */
@@ -260,6 +287,7 @@ export class SandSerpent {
   /** A step: its moves, its rocks, what they do to the kart (`prey`) */
   tick(now: number, prey: SerpentPrey): SerpentEvents {
     const events: SerpentEvents = {
+      warned: false,
       emerged: false,
       dived: false,
       heavy: false,
@@ -283,6 +311,7 @@ export class SandSerpent {
           this.aim(prey);
           this.state = "warn";
           this.since = now;
+          events.warned = true;
         }
         break;
       }
@@ -311,7 +340,13 @@ export class SandSerpent {
         if (t >= this.leapTime) {
           this.state = "buried";
           this.since = now;
-          this.nextWarn = now + this.phaseInfo.buried;
+          this.chain++;
+          if (this.chain >= this.phaseInfo.leaps) {
+            this.chain = 0;
+            this.nextWarn = now + this.phaseInfo.buried;
+          } else {
+            this.nextWarn = now + CHAIN_PAUSE;
+          }
         }
         break;
       }

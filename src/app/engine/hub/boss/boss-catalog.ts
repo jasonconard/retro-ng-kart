@@ -18,8 +18,17 @@ export interface BossInfo {
   zone: CarnetRegionId;
   /** Coins given at its first defeat */
   coins: number;
-  /** The success told at its first defeat (« Dompteur des sables ») */
+  /** The success told at its first defeat (« Charmeur de serpent ») */
   success: string;
+  /** The garage's accessory it gives (catalog.ts KART_GADGETS), its name */
+  accessory: { id: string; name: string };
+  /** Its zone as its own texts name it (the notebook's zone may be named otherwise) */
+  place: string;
+  /** Its introduction card's line, its chips' objects */
+  tagline: string;
+  boxes: string;
+  /** The defeat's tip */
+  tip: string;
   /** What its fight's item boxes give, each with its weight */
   powers: readonly { power: PowerId; weight: number }[];
 }
@@ -33,7 +42,13 @@ export const BOSSES: readonly BossInfo[] = [
     name: "Serpent des sables",
     zone: "desert",
     coins: 250,
-    success: "Dompteur des sables",
+    success: "Charmeur de serpent",
+    accessory: { id: "dune-crest", name: "Crête des dunes" },
+    place: "Désert d'Ocre",
+    tagline:
+      "Gardien des dunes rouges. Il plonge, jaillit… et crache des rochers.",
+    boxes: "missiles, rochers explosifs",
+    tip: "Zone violette = il va replonger là : attends-le avec un missile, il y passe forcément.",
     // (the missile homes in on the serpent out of the sand; the rock bursts on it)
     powers: [
       { power: "missile", weight: 45 },
@@ -78,45 +93,64 @@ export function drawBossPower(
   return boss.powers.at(-1)!.power;
 }
 
-// ---- The player's health points in a boss fight ----
+// ---- The player's health points in a boss fight: hearts ----
 
-/** Every kart's base */
-export const PLAYER_BASE_HP = 5;
-/** One point per this much weight (the driver's with the garage's parts: 1..7) */
+/** The fewest and the most hearts a kart gets */
+export const PLAYER_MIN_HP = 3;
+export const PLAYER_MAX_HP = 7;
+/** One heart more per this much weight past the lightest (the driver's with the parts: 1..7) */
 export const HP_PER_WEIGHT = 2;
-/** The defence accessories (garage: catalog.ts KART_GADGETS, COMBAT_GADGETS) */
+/** The accessories that take the blows better: a heart each (garage: catalog.ts) */
 export const DEFENCE_GADGETS: Readonly<Record<string, number>> = {
-  "pare-choc": 2,
-  bumper: 2,
+  "pare-choc": 1,
+  bumper: 1,
   anchor: 1,
+  // (the Sand Serpent's own reward)
+  "dune-crest": 1,
 };
 /** The talents that take the blows better (catalog.ts TALENTS: « Cœur de viking ») */
 export const TOUGH_TALENTS: Readonly<Record<string, number>> = {
   loki: 1,
   "rex-rumble": 1,
 };
-/** What a hit takes: an object's or a rock's, a heavy one (the serpent's body) */
+/** What a hit takes: a rock's (1 heart), a heavy one (the serpent's body: 2) */
 export const HIT_DAMAGE = 1;
 export const HEAVY_DAMAGE = 2;
 
 /**
- * The player's health points: PLAYER_BASE_HP + floor(weight / HP_PER_WEIGHT) + the
- * accessory's defence (DEFENCE_GADGETS) + the driver's talent (TOUGH_TALENTS). A
- * light kart (weight 1) with nothing: 5; weight 6, the pare-choc (+1
- * weight: 7) and Loki's talent: 5 + 3 + 2 + 1 = 11.
+ * The player's hearts: PLAYER_MIN_HP + floor((weight - 1) / HP_PER_WEIGHT) + the
+ * accessory's (DEFENCE_GADGETS) + the driver's talent (TOUGH_TALENTS), kept between
+ * PLAYER_MIN_HP and PLAYER_MAX_HP. A light kart (weight 1) with nothing: 3; weight 7,
+ * the pare-choc and Loki's talent: 3 + 3 + 1 + 1 = 8, kept at 7.
  */
 export function playerBossHp(kart: {
   weight: number;
   gadget?: string | null;
   driver?: string | null;
 }): number {
-  const weight = Number.isFinite(kart.weight) ? Math.max(0, kart.weight) : 0;
-  return (
-    PLAYER_BASE_HP +
-    Math.floor(weight / HP_PER_WEIGHT) +
+  const weight = Number.isFinite(kart.weight) ? Math.max(1, kart.weight) : 1;
+  const hp =
+    PLAYER_MIN_HP +
+    Math.floor((weight - 1) / HP_PER_WEIGHT) +
     (DEFENCE_GADGETS[kart.gadget ?? ""] ?? 0) +
-    (TOUGH_TALENTS[kart.driver ?? ""] ?? 0)
-  );
+    (TOUGH_TALENTS[kart.driver ?? ""] ?? 0);
+  return Math.min(PLAYER_MAX_HP, Math.max(PLAYER_MIN_HP, hp));
+}
+
+// ---- The bosses beaten (kept in the browser: boss.service.ts) ----
+
+export const BOSSES_STORAGE_KEY = "retro-ng-kart.bosses.v1";
+
+/** That boss beaten in this browser (the garage's reward: catalog.ts « boss:<id> ») */
+export function bossBeaten(id: string): boolean {
+  try {
+    const saved = JSON.parse(
+      localStorage.getItem(BOSSES_STORAGE_KEY) ?? "null"
+    ) as { beaten?: unknown } | null;
+    return Array.isArray(saved?.beaten) && saved.beaten.includes(id);
+  } catch {
+    return false;
+  }
 }
 
 // ---- Its arena (island.json's "bosses", tools/hub/boss_arenas.py) ----
