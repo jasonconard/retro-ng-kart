@@ -1653,8 +1653,9 @@ const SNAIL_SPEED = 0.025;
 
 // ---- The mushroom forest's treant (tools/hub/treant.py) ----
 
-const BARK = "#6b4f3a";
-const BARK_DARK = "#4a3628";
+// (its bark: the glowing mushrooms' stems round it, hub-props.ts GLOW_STEM / _DARK)
+const BARK = "#3e5257";
+const BARK_DARK = "#2c3b40";
 const MOSS = "#5f8a4a";
 const MOSS_DARK = "#3f6436";
 const SHROOM_STEM = "#e8e0cc";
