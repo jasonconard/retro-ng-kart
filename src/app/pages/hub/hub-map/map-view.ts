@@ -38,7 +38,7 @@ export function toScreen(
   view: MapView,
   map: MapSize,
   x: number,
-  y: number
+  y: number,
 ): [number, number] {
   const s = viewScale(view, map);
   return [
@@ -52,7 +52,7 @@ export function toMap(
   view: MapView,
   map: MapSize,
   sx: number,
-  sy: number
+  sy: number,
 ): [number, number] {
   const s = viewScale(view, map);
   return [
@@ -87,7 +87,7 @@ export function zoomAt(
   map: MapSize,
   zoom: number,
   sx = view.width / 2,
-  sy = view.height / 2
+  sy = view.height / 2,
 ): MapView {
   const [mx, my] = toMap(view, map, sx, sy);
   const bounded = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));
@@ -103,12 +103,12 @@ export function panBy(
   view: MapView,
   map: MapSize,
   dx: number,
-  dy: number
+  dy: number,
 ): MapView {
   const s = viewScale(view, map);
   return clampView(
     { ...view, cx: view.cx - dx / s, cy: view.cy - dy / s },
-    map
+    map,
   );
 }
 
@@ -118,7 +118,7 @@ export function centreOn(
   map: MapSize,
   x: number,
   y: number,
-  zoom = view.zoom
+  zoom = view.zoom,
 ): MapView {
   return clampView({ ...view, cx: x, cy: y, zoom }, map);
 }

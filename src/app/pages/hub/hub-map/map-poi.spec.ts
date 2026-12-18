@@ -24,7 +24,7 @@ const INFO = {
 const place = (
   type: IslandPlace["type"],
   name: string,
-  rank: IslandPlace["rank"]
+  rank: IslandPlace["rank"],
 ): IslandPlace => ({
   id: `${type}-1`,
   type,
@@ -86,7 +86,7 @@ describe("map-poi: the map's points of interest", () => {
     expect(new Set(names).size).toBe(names.length);
     for (const name of names) {
       expect(
-        ISLAND_PLACES.some((p) => p.type === "ruins" && p.name === name)
+        ISLAND_PLACES.some((p) => p.type === "ruins" && p.name === name),
       ).toBe(true);
     }
   });
@@ -109,9 +109,9 @@ describe("map-poi: the map's points of interest", () => {
             (b) =>
               b.name === a.name &&
               !(a.name in SHARED) &&
-              Math.hypot(a.x - b.x, a.y - b.y) > SAME_POINT
+              Math.hypot(a.x - b.x, a.y - b.y) > SAME_POINT,
           )
-          .map((b) => `${a.name} (${a.from}, ${b.from})`)
+          .map((b) => `${a.name} (${a.from}, ${b.from})`),
       );
     // The map's points: its sites and places
     const map = islandPois(INFO).map((p) => ({ ...p, from: p.id }));
@@ -125,7 +125,7 @@ describe("map-poi: the map's points of interest", () => {
           x: point.x,
           y: point.y,
           from: `carnet ${place.id}`,
-        }))
+        })),
     );
     expect(twice(carnet)).toEqual([]);
   });

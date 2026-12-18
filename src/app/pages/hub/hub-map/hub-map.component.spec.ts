@@ -26,13 +26,13 @@ class FakeHub {
   position = vi.fn(() => ({ x: 14_000, y: 10_000, rotation: 0 }));
   height = vi.fn(() => 120);
   landAt = vi.fn<(x: number, y: number) => Promise<Spot>>((x, y) =>
-    Promise.resolve({ x, y })
+    Promise.resolve({ x, y }),
   );
   nearestLand = vi.fn<(x: number, y: number) => Promise<Spot>>(() =>
-    Promise.resolve(null)
+    Promise.resolve(null),
   );
   teleport = vi.fn<(x: number, y: number) => Promise<Spot>>((x, y) =>
-    Promise.resolve({ x, y })
+    Promise.resolve({ x, y }),
   );
 }
 
@@ -84,7 +84,7 @@ describe("HubMapComponent: the island's big map", () => {
     // (the challenges' starts hidden: the island's own points under test)
     localStorage.setItem(
       "retro-ng-kart.hub-map.hidden.v1",
-      JSON.stringify(["todo", "won"])
+      JSON.stringify(["todo", "won"]),
     );
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
     vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("offline"));
@@ -114,7 +114,7 @@ describe("HubMapComponent: the island's big map", () => {
   it("opens on the whole island, the kart's coordinates shown", async () => {
     await create();
     expect(map.view()).toEqual(
-      expect.objectContaining({ cx: 14_000, cy: 10_000, zoom: 1 })
+      expect.objectContaining({ cx: 14_000, cy: 10_000, zoom: 1 }),
     );
     expect(element.querySelector(".kart-at")?.textContent).toContain("14 000");
     expect(element.querySelectorAll(".poi").length).toBe(1);
@@ -140,7 +140,7 @@ describe("HubMapComponent: the island's big map", () => {
     // (Retro City: 7000, 5000 → 325, 125 on screen)
     await tapAt(330, 128);
     expect(element.querySelector(".panel .poi-name")?.textContent).toContain(
-      "Retro City"
+      "Retro City",
     );
     await key("Escape");
     expect(map.target()).toBeNull();
@@ -184,7 +184,7 @@ describe("HubMapComponent: the island's big map", () => {
     await create();
     expect(map.counts().todo).toBeGreaterThan(0);
     expect(
-      element.querySelectorAll(".poi.k-todo, .poi.group.k-todo").length
+      element.querySelectorAll(".poi.k-todo, .cluster .witness.k-todo").length,
     ).toBeGreaterThan(0);
   });
 
@@ -204,7 +204,7 @@ describe("HubMapComponent: the island's big map", () => {
     expect(
       [...element.querySelectorAll<HTMLElement>(".legend .filter")]
         .find((f) => f.textContent?.includes("Circuits"))!
-        .querySelector<HTMLInputElement>("input")!.checked
+        .querySelector<HTMLInputElement>("input")!.checked,
     ).toBe(false);
   });
 
@@ -222,7 +222,7 @@ describe("HubMapComponent: the island's big map", () => {
     TestBed.inject(HubMapService).openMapAt(5000, 4000, 4, "Phare");
     await create();
     expect(map.view()).toEqual(
-      expect.objectContaining({ cx: 5000, cy: 4000, zoom: 4 })
+      expect.objectContaining({ cx: 5000, cy: 4000, zoom: 4 }),
     );
     expect(element.querySelector(".focus")?.textContent).toContain("Phare");
   });

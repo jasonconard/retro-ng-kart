@@ -22,29 +22,51 @@
             >{{ p.poi.name }}</span
           >
         } @else if (p.group; as group) {
+          <!-- A group: a bubble, its count, the colours of its first two kinds -->
           <span
-            [class]="'poi group k-' + p.poi.kind"
-            [class.named]="p.named"
+            class="cluster"
             [style.transform]="'translate(' + p.sx + 'px,' + p.sy + 'px)'"
           >
-            <svg viewBox="0 0 24 24"><path [attr.d]="icons[p.poi.kind]" /></svg>
-            <b class="count">{{ group.length }}</b>
-            @if (p.named) {
-              <span class="name">{{ groupNames(group) }}</span>
+            <b>{{ group.length }}</b>
+            @for (w of witnesses(group); track w.id) {
+              <i [class]="'witness k-' + w.kind"></i>
             }
           </span>
         } @else {
+          @if (p.anchor; as a) {
+            <!-- Fanned out: a line from its real point to its icon -->
+            <span
+              class="fan-line"
+              [style.transform]="
+                'translate(' +
+                a.sx +
+                'px,' +
+                a.sy +
+                'px) rotate(' +
+                fanAngle(p) +
+                'rad)'
+              "
+              [style.width.px]="fanLength(p)"
+            ></span>
+            <span
+              class="fan-point"
+              [style.transform]="'translate(' + a.sx + 'px,' + a.sy + 'px)'"
+            ></span>
+          }
           <span
             class="poi"
             [class]="'poi k-' + p.poi.kind"
             [class.r3]="p.poi.rank === 3"
             [class.tracked]="p.poi.id === trackedId()"
             [class.named]="p.named"
+            [class.fanned]="p.side"
             [style.transform]="'translate(' + p.sx + 'px,' + p.sy + 'px)'"
           >
             <svg viewBox="0 0 24 24"><path [attr.d]="icons[p.poi.kind]" /></svg>
             @if (p.named) {
-              <span class="name">{{ p.poi.name }}</span>
+              <span [class]="'name' + (p.side ? ' side-' + p.side : '')">{{
+                p.poi.name
+              }}</span>
             }
           </span>
         }
@@ -111,6 +133,35 @@
         <span class="crosshair"></span>
       }
     </div>
+
+    <!-- A group's bubble opened: its points, each line taken as a tap on it -->
+    @if (cluster(); as c) {
+      @let cp = clusterAt() ?? [0, 0];
+      <div
+        class="cluster-list ctl"
+        role="menu"
+        aria-label="Repères à cet endroit"
+        [style.left.px]="cp[0]"
+        [style.top.px]="cp[1]"
+      >
+        @for (m of c.members; track m.id) {
+          <button
+            type="button"
+            class="pick"
+            role="menuitem"
+            (click)="pickFromCluster(m)"
+          >
+            <span [class]="'dot k-' + m.kind" aria-hidden="true"
+              ><svg viewBox="0 0 24 24"><path [attr.d]="icons[m.kind]" /></svg
+            ></span>
+            <span class="texts"
+              ><b>{{ m.name }}</b
+              ><small>{{ clusterKind(m) }}</small></span
+            >
+          </button>
+        }
+      </div>
+    }
 
     <!-- The legend: the kinds shown or hidden (remembered); folded, a « Filtres »
       button at the top left, unfolding from it (a cross to fold it again) -->

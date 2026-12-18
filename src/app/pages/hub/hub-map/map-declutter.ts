@@ -8,10 +8,11 @@ import { MapPoi, PoiKind, PoiRank } from "./map-poi";
  * from a little zoom. Laid greedily, the most important first: a lesser icon falling
  * on one already laid is left out (never a rank 1's), a name overlapping another name
  * or an icon is not written. The points aimed at (or ringed) always shown and named.
- * The rank 1 too close on screen to stand apart (zoomed out on a phone) gathered in a
- * group, one icon and their count at their middle, which parts as the map zooms in (a
- * tap on it zooms in on it: groupFocus). Plain numbers, no DOM: ~100 points, a few
- * thousand box tests a frame.
+ * Icons closer than GROUP_DIST on screen (design/roam-riders.pen, « 3 · Carte ·
+ * Options d'écartement ») gathered in a bubble with their count at their middle (a
+ * tap on it opens their list, the zoom unchanged); zoomed in to the full, fanned out
+ * instead in an arc above their real point, a line to it, each one named. Plain
+ * numbers, no DOM: ~100 points, a few thousand box tests a frame.
  */
 
 /** The zoom from which a rank's icons show */
@@ -42,13 +43,20 @@ const NAME_PAD = 14;
 /** Kept this far outside the frame (CSS px): half in sight */
 const MARGIN = 40;
 /**
- * Two rank 1 icons (or groups) closer than this on screen (CSS px, their centres) are
- * gathered: their icons (26 px, a group's 30 and its count) would touch, too close
- * to tell apart under a finger
+ * Two icons (or groups) closer than this on screen (CSS px, their centres) are
+ * gathered (validated by the player: « repères à moins de 24 px à l'écran »)
  */
-export const GROUP_DIST = 38;
-/** A group's icon's half size (CSS px): a little bigger, its count on it */
-export const GROUP_HALF = 15;
+export const GROUP_DIST = 24;
+/** A group's bubble's half size (CSS px): 32 px across */
+export const GROUP_HALF = 16;
+/**
+ * A fan's spread (CSS px): two icons 26 px either side of their real point and 34
+ * above it (the design's), more on a wider arc, their centres 52 px apart
+ */
+const FAN_DX = 26;
+const FAN_DY = 34;
+/** A fan's widest arc (radians), wider groups on a bigger circle */
+const FAN_ARC = (160 * Math.PI) / 180;
 
 export interface ShownPoi {
   poi: MapPoi;
@@ -58,10 +66,42 @@ export interface ShownPoi {
   /** Its name written */
   named: boolean;
   /**
-   * A group of rank 1 points too close to tell apart (`poi` the most important of
-   * them, sx, sy their middle): its members, the most important first
+   * A group of points too close to tell apart (`poi` the most important of them, sx,
+   * sy their middle): its members, the most important first
    */
   group?: readonly MapPoi[];
+  /**
+   * Fanned out (zoomed in to the full, too close to its neighbours): its real point on
+   * screen (sx, sy where its icon is drawn, a line from there), the side of its name
+   */
+  anchor?: { sx: number; sy: number };
+  side?: FanSide;
+}
+
+export type FanSide = "left" | "right" | "top";
+
+/**
+ * Where a fan of `count` icons stands from their real point (CSS px), left to right:
+ * on an arc above it, their centres FAN_DX * 2 apart, the name of each written on
+ * its outer side (above for the middle one)
+ */
+export function fanOut(
+  count: number,
+): { dx: number; dy: number; side: FanSide }[] {
+  const radius0 = Math.hypot(FAN_DX, FAN_DY);
+  const step0 = 2 * Math.asin(FAN_DX / radius0);
+  const step = count > 1 ? Math.min(step0, FAN_ARC / (count - 1)) : 0;
+  const radius = count > 1 ? FAN_DX / Math.sin(step / 2) : radius0;
+  return Array.from({ length: count }, (_, i) => {
+    const angle = (i - (count - 1) / 2) * step;
+    const dx = Math.sin(angle) * radius;
+    const dy = -Math.cos(angle) * radius;
+    return {
+      dx,
+      dy,
+      side: dx < -1 ? "left" : dx > 1 ? "right" : "top",
+    };
+  });
 }
 
 type Box = [number, number, number, number];
@@ -83,7 +123,8 @@ export function declutter(
   project: (x: number, y: number) => [number, number],
   width: number,
   height: number,
-  forced: ReadonlySet<string> = new Set()
+  forced: ReadonlySet<string> = new Set(),
+  fan = false,
 ): ShownPoi[] {
   const candidates: (ShownPoi & { order: number })[] = [];
   for (const [index, poi] of pois.entries()) {
@@ -107,7 +148,8 @@ export function declutter(
     candidates.push({ poi, sx, sy, named: false, order });
   }
   candidates.sort((a, b) => a.order - b.order);
-  const groups = gather(candidates, forced);
+  // (fanned out: the points aimed at with the others, all apart)
+  const groups = gather(candidates, fan ? new Set() : forced);
 
   const laid: Box[] = [];
   const free = (box: Box) => !laid.some((other) => overlaps(box, other));
@@ -117,8 +159,22 @@ export function declutter(
     if (group === null) {
       continue;
     }
+    if (group && fan) {
+      // (fanned out: each icon on the arc, named, a line to their real point)
+      const anchor = { sx: group.sx, sy: group.sy };
+      const spots = fanOut(group.members.length);
+      for (const [i, member] of group.members.entries()) {
+        const { dx, dy, side } = spots[i];
+        const half = iconHalf(member.rank);
+        const x = anchor.sx + dx;
+        const y = anchor.sy + dy;
+        laid.push([x - half, y - half, x + half, y + half]);
+        shown.push({ poi: member, sx: x, sy: y, named: true, anchor, side });
+      }
+      continue;
+    }
     if (group) {
-      // (a group: its icon at its members' middle, its count on it, no name)
+      // (a group: its bubble at its members' middle, their count on it, no name)
       const half = GROUP_HALF;
       laid.push([
         group.sx - half,
@@ -174,18 +230,18 @@ export function declutter(
 }
 
 /**
- * The rank 1 icons gathered: the two nearest groups (a lone icon a group of one)
- * merged while their middles are closer than GROUP_DIST on screen, so that no two
- * shown are. Per point: its group (laid at its first, most important member), null
- * for the other members (not laid), nothing when alone. The points aimed at never
- * gathered. A few dozen rank 1: a few thousand distance tests at most.
+ * The icons gathered: the two nearest groups (a lone icon a group of one) merged
+ * while their middles are closer than GROUP_DIST on screen, so that no two shown are.
+ * Per point: its group (laid at its first, most important member), null for the
+ * other members (not laid), nothing when alone. The points `apart` (aimed at) never
+ * gathered. A few dozen icons in sight: a few thousand distance tests at most.
  */
 function gather(
   candidates: readonly ShownPoi[],
-  forced: ReadonlySet<string>
+  apart: ReadonlySet<string>,
 ): Map<MapPoi, { sx: number; sy: number; members: MapPoi[] } | null> {
   const groups = candidates
-    .filter(({ poi }) => poi.rank === 1 && !poi.area && !forced.has(poi.id))
+    .filter(({ poi }) => !poi.area && !apart.has(poi.id))
     .map(({ poi, sx, sy }) => ({ sx, sy, members: [{ poi, sx, sy }] }));
   for (;;) {
     let best: [number, number] | null = null;
@@ -194,7 +250,7 @@ function gather(
       for (let j = i + 1; j < groups.length; j++) {
         const d = Math.hypot(
           groups[i].sx - groups[j].sx,
-          groups[i].sy - groups[j].sy
+          groups[i].sy - groups[j].sy,
         );
         if (d < nearest) {
           nearest = d;
@@ -233,51 +289,4 @@ function gather(
     }
   }
   return out;
-}
-
-/** Kept clear round a group's points when zoomed in on it (CSS px): their names */
-const FIT_MARGIN = 60;
-
-/**
- * Where to zoom for a group to part (a tap on it): the middle of its members' box (map
- * px), the zoom at which its two nearest members stand GROUP_DIST apart with room to
- * spare, as long as all of them stay in the frame (`width`, `height`, CSS px; else the
- * zoom showing them all: a group left there opened in turn); `zoom`: the current one,
- * `project`: map px to CSS px at it; at least `minFactor` times the current one,
- * `maxZoom` at most
- */
-export function groupFocus(
-  group: readonly MapPoi[],
-  zoom: number,
-  project: (x: number, y: number) => [number, number],
-  width: number,
-  height: number,
-  minFactor: number,
-  maxZoom: number
-): { x: number; y: number; zoom: number } {
-  const xs = group.map((p) => p.x);
-  const ys = group.map((p) => p.y);
-  const x = (Math.min(...xs) + Math.max(...xs)) / 2;
-  const y = (Math.min(...ys) + Math.max(...ys)) / 2;
-  const at = group.map((p) => project(p.x, p.y));
-  let closest = Infinity;
-  for (let i = 0; i < at.length; i++) {
-    for (let j = i + 1; j < at.length; j++) {
-      closest = Math.min(
-        closest,
-        Math.hypot(at[i][0] - at[j][0], at[i][1] - at[j][1])
-      );
-    }
-  }
-  const spanX =
-    Math.max(...at.map((a) => a[0])) - Math.min(...at.map((a) => a[0]));
-  const spanY =
-    Math.max(...at.map((a) => a[1])) - Math.min(...at.map((a) => a[1]));
-  const fit = Math.min(
-    Math.max(1, width - 2 * FIT_MARGIN) / Math.max(spanX, 1),
-    Math.max(1, height - 2 * FIT_MARGIN) / Math.max(spanY, 1)
-  );
-  const part = (GROUP_DIST * 1.4) / Math.max(closest, 1);
-  const factor = Math.max(minFactor, Math.min(part, fit));
-  return { x, y, zoom: Math.min(maxZoom, zoom * factor) };
 }

@@ -1,4 +1,4 @@
-import { GROUP_DIST, declutter, groupFocus } from "./map-declutter";
+import { GROUP_DIST, declutter, fanOut } from "./map-declutter";
 import { MapPoi } from "./map-poi";
 
 const poi = (
@@ -6,7 +6,7 @@ const poi = (
   rank: MapPoi["rank"],
   x: number,
   y: number,
-  extra: Partial<MapPoi> = {}
+  extra: Partial<MapPoi> = {},
 ): MapPoi => ({ id, kind: "place", name: id, x, y, rank, ...extra });
 
 /** 1 map px = 1 CSS px at zoom 1, the zoom scaling about (0, 0) */
@@ -67,7 +67,8 @@ describe("map-declutter: what the map shows at a zoom", () => {
     expect(ids(declutter(crowded, 2, at(1), 500, 500))).toEqual(["a", "b"]);
   });
 
-  it("gathers the rank 1 too close to tell apart, parting as it zooms in", () => {
+  it("gathers the icons closer than 24 px on screen in a bubble", () => {
+    expect(GROUP_DIST).toBe(24);
     const crowded = [
       poi("arena", 1, 105, 100, { kind: "arena" }),
       poi("circuit", 1, 100, 100, { kind: "circuit" }),
@@ -87,20 +88,78 @@ describe("map-declutter: what the map shows at a zoom", () => {
     expect(group?.sx).toBeCloseTo(305 / 3);
     expect(group?.sy).toBeCloseTo(104);
     expect(group?.named).toBe(false);
-    // (a tap on it: zoomed in until its nearest two stand apart)
-    const to = groupFocus(group!.group!, 1, at(1), 1000, 1000, 1.6, 16);
-    expect(to.zoom).toBeGreaterThan(GROUP_DIST / 5);
-    expect(ids(declutter(crowded, to.zoom, at(to.zoom), 1e4, 1e4))).toEqual([
+    // (zoomed in five times: 25 px and more apart on screen, all apart)
+    expect(ids(declutter(crowded, 5, at(5), 1e4, 1e4))).toEqual([
       "arena",
       "circuit",
       "far",
       "lighthouse",
     ]);
-    // (in a small frame: zoomed only as far as they all stay in sight)
-    const small = groupFocus(group!.group!, 1, at(1), 150, 150, 1.6, 16);
-    expect(small.zoom).toBeCloseTo(30 / 12);
-    expect(small.x).toBeCloseTo(102.5);
-    expect(small.y).toBeCloseTo(106);
+  });
+
+  it("measures the distance on screen, whatever the ranks", () => {
+    // (a place and a challenge 20 map px apart: gathered at zoom 1, not at 1.25)
+    const pair = [
+      poi("farm", 3, 100, 100),
+      poi("challenge", 1, 100, 120, { kind: "todo" }),
+    ];
+    expect(
+      declutter(pair, 3.5, at(1), 500, 500).find((s) => s.group)?.group?.length,
+    ).toBe(2);
+    expect(declutter(pair, 3.5, at(1.25), 500, 500).some((s) => s.group)).toBe(
+      false,
+    );
+  });
+
+  it("fans them out at the deepest zoom, a line to their real point, named", () => {
+    const pair = [
+      poi("bergerie", 1, 100, 100),
+      poi("course", 1, 100, 100, { kind: "todo" }),
+    ];
+    const shown = declutter(pair, 16, at(1), 500, 500, new Set(), true);
+    expect(shown.some((s) => s.group)).toBe(false);
+    expect(ids(shown)).toEqual(["bergerie", "course"]);
+    for (const s of shown) {
+      expect(s.named).toBe(true);
+      expect(s.anchor).toEqual({ sx: 100, sy: 100 });
+      expect(s.sy).toBeCloseTo(66);
+    }
+    // (the design's: 26 px either side, 34 above, names on the outer sides)
+    const xs = shown
+      .map((s) => [Math.round(s.sx), s.side])
+      .sort((a, b) => (a[0] as number) - (b[0] as number));
+    expect(xs).toEqual([
+      [74, "left"],
+      [126, "right"],
+    ]);
+    // (the point aimed at fanned with the others)
+    const aimed = declutter(
+      pair,
+      16,
+      at(1),
+      500,
+      500,
+      new Set(["course"]),
+      true,
+    );
+    expect(aimed.every((s) => s.anchor)).toBe(true);
+  });
+
+  it("spreads a wider fan on an arc, its icons 52 px apart", () => {
+    for (const count of [2, 3, 5, 8]) {
+      const spots = fanOut(count);
+      expect(spots).toHaveLength(count);
+      for (let i = 1; i < count; i++) {
+        const gap = Math.hypot(
+          spots[i].dx - spots[i - 1].dx,
+          spots[i].dy - spots[i - 1].dy,
+        );
+        expect(gap).toBeCloseTo(52, 0);
+        expect(spots[i].dx).toBeGreaterThan(spots[i - 1].dx);
+      }
+      expect(spots.every((s) => s.dy < 0 || Math.abs(s.dx) > 40)).toBe(true);
+    }
+    expect(fanOut(3).map((s) => s.side)).toEqual(["left", "top", "right"]);
   });
 
   it("never gathers the point aimed at", () => {

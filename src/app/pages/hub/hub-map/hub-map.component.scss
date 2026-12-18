@@ -140,34 +140,6 @@ canvas {
     z-index: 1;
   }
 
-  // (a group of points too close to tell apart: a bigger icon, a ring of the next
-  // ones behind it, their count; map-declutter.ts's GROUP_HALF)
-  &.group {
-    width: 30px;
-    height: 30px;
-    margin: -15px 0 0 -15px;
-    box-shadow:
-      3px -3px 0 -1px var(--c),
-      3px -3px 0 1px #140c1e;
-
-    .count {
-      position: absolute;
-      right: -8px;
-      bottom: -6px;
-      min-width: 18px;
-      height: 18px;
-      padding: 0 4px;
-      border-radius: 9px;
-      background: #fff;
-      border: 2px solid #140c1e;
-      color: #140c1e;
-      font-size: 11px;
-      font-weight: 800;
-      line-height: 14px;
-      text-align: center;
-    }
-  }
-
   // (the small places: a smaller icon, map-declutter.ts's iconHalf)
   &.r3 {
     width: 20px;
@@ -640,7 +612,6 @@ canvas {
   }
 }
 
-
 .zoom {
   position: absolute;
   right: 12px;
@@ -753,7 +724,6 @@ canvas {
   }
 }
 
-
 // A phone upright: the kart's chip and the legend side by side do not fit, the legend
 // goes under the chip (the panel, when one is aimed, over the legend)
 @media (max-width: 560px) and (min-height: 501px) {
@@ -833,12 +803,10 @@ canvas {
     gap: 6px;
   }
 
-
   .cursor-at {
     left: max(12px, var(--safe-left));
     bottom: max(12px, var(--safe-bottom));
   }
-
 }
 
 // ---- Inside the pause's Carte tab ----
@@ -886,7 +854,6 @@ canvas {
 // new colours: dark panels with a blue line and bevelled corners, cyan for the
 // filters and the kart's chip, gold for « Recentrer » and the aimed point ----
 
-
 $rr-panel: rgba(8, 18, 29, 0.9);
 
 :host(.embedded),
@@ -895,11 +862,6 @@ $rr-panel: rgba(8, 18, 29, 0.9);
   .dot {
     border: 2px solid #fff;
     color: #fff;
-  }
-  .poi.group .count {
-    border-color: rgba(8, 18, 29, 0.9);
-    background: rr.$rr-gold;
-    color: rr.$rr-ink;
   }
   .name {
     background: rgba(11, 24, 38, 0.9);
@@ -1343,6 +1305,169 @@ $rr-panel: rgba(8, 18, 29, 0.9);
       min-height: 34px;
       padding: 4px 8px;
       font-size: 12px;
+    }
+  }
+}
+
+// ---- Points too close (design/roam-riders.pen, « 3 · Carte · Options d'écartement »):
+// a bubble with their count and two witnesses of their kinds, opening a list; zoomed
+// in to the full, fanned out above their real point, a line to it, each named ----
+
+:host {
+  .cluster {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    margin: -16px 0 0 -16px;
+    border-radius: 50%;
+    background: rgba(8, 18, 29, 0.9);
+    border: 2px solid #fff;
+    z-index: 1;
+
+    b {
+      @include rr.rr-display(15px);
+      color: rr.$rr-text;
+      line-height: 1;
+    }
+
+    .witness {
+      position: absolute;
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: var(--c);
+      border: 1.5px solid #fff;
+      box-sizing: border-box;
+      // (from the bubble's top left: 24, -2 then 30, 8; its border outside)
+      left: 22px;
+      top: -4px;
+
+      & + .witness {
+        left: 28px;
+        top: 6px;
+      }
+    }
+  }
+
+  .fan-line {
+    height: 2px;
+    margin-top: -1px;
+    background: #fff;
+    transform-origin: 0 50%;
+  }
+
+  .fan-point {
+    width: 8px;
+    height: 8px;
+    margin: -4px 0 0 -4px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 0 0 2px rr.$rr-bg;
+  }
+
+  .poi.fanned {
+    z-index: 2;
+
+    .name {
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: rgba(8, 18, 29, 0.9);
+      color: rr.$rr-text;
+      font-size: 9px;
+      line-height: 11px;
+      transform: none;
+      top: -11px;
+
+      &.side-left {
+        left: auto;
+        right: 4px;
+      }
+
+      &.side-right {
+        left: 31px;
+      }
+
+      &.side-top {
+        top: auto;
+        bottom: calc(100% + 4px);
+        left: 50%;
+        transform: translateX(-50%);
+      }
+    }
+  }
+
+  .cluster-list {
+    position: absolute;
+    z-index: 3;
+    width: 180px;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 6px;
+    border-radius: 12px;
+    background: rgba(8, 18, 29, 0.95);
+    border: 1.5px solid rgba(255, 200, 61, 0.53);
+    // (its bottom 12 px above the group's middle, centred on it)
+    transform: translate(-50%, calc(-100% - 12px));
+
+    &::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 100%;
+      margin-left: -6px;
+      border: 6px solid transparent;
+      border-top: 7px solid rgba(8, 18, 29, 0.95);
+      border-bottom: 0;
+    }
+
+    .pick {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      height: 32px;
+      padding: 4px 6px;
+      border: 0;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.05);
+      color: rr.$rr-text;
+      font-family: rr.$rr-font;
+      text-align: left;
+      cursor: pointer;
+
+      &:hover,
+      &:focus-visible {
+        background: rgba(255, 255, 255, 0.12);
+        outline: none;
+      }
+    }
+
+    .texts {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+
+      b,
+      small {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      b {
+        font-size: 11px;
+        font-weight: 800;
+        line-height: 13px;
+      }
+
+      small {
+        color: rr.$rr-text-2;
+        font-size: 9px;
+        font-weight: 600;
+        line-height: 11px;
+      }
     }
   }
 }
