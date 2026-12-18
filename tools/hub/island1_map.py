@@ -118,6 +118,7 @@ from treant import treants
 from swamp_glow import place_swamp_glow
 from mountain_roads import lay_half_tunnels, lay_mountain_roads
 from mountain_sites import place_mountain_sites
+from north_relief import soften as soften_north
 from race_buildings import place_race_buildings
 from road_surface import embank_roads, even_roads
 from signposts import (GORGE_PLACES, LATE_PLACES, SIGN_PLACES, place_signposts,
@@ -943,6 +944,8 @@ def generate():
         width = ridge["width"] * W
         falloff = np.exp(-(dist / width) ** 2)
         height = np.maximum(height, height + top * falloff * (0.55 + 0.6 * ridged))
+    # (the north massif's creases softened: north_relief.py)
+    height = soften_north(height, XX, YY, CELL)
 
     # --- The volcano: a cone, its crater, lava channels down its flanks
     vx, vy = cell(VOLCANO["center"])

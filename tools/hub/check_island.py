@@ -42,6 +42,7 @@ from gorge_machines import check as check_gorge_machines
 from gorge_places import check as check_gorge_places
 from mars_base import check as check_mars_base
 from alpine_north import check as check_alpine_north
+from north_relief import check as check_north_relief
 from highlands_west import check as check_highlands_west
 from open_lands import check as check_open_lands
 from biome_fauna import check as check_biome_fauna
@@ -1084,6 +1085,10 @@ def main():
     # species there
     more, north_report = check_alpine_north(info, h, a, biomes, props)
     report["north mountain"] = north_report.get("north", "")
+    problems += more
+    # The north massif (north_relief.py): its sites reached driving from a road
+    more, massif_report = check_north_relief(info, h, a)
+    report.update(massif_report)
     problems += more
     # The north-west heights' places (highlands_west.py): each place a site, its pieces
     # on level ground off the roads and the water, a path reaching it; the macaques at

@@ -63,6 +63,8 @@ Pour déboguer l'île :
 - `http://localhost:4200/#/hub?hubView=village` ouvre l'île sur un point de vue figé (heure, météo et caméra fixées) ;
 - dans la console : `hubDebug.list()`, `hubDebug.go("mine-night")` puis `hubDebug.release()` ; `hubDebug.perf` donne les mesures de l'image ; `hubDebug.race("tina")` lance la course de l'île, `hubDebug.give("rock")` donne un objet au joueur (nouveaux : `rainbow`, `ufo`, `missile`, `tripleMissile`, `elekBall`, `comet`) (`hubDebug.give(null)` : un impact lourd) ; sur place, sans téléportation : `hubDebug.hour(7)` met l'horloge à 7 h et le temps continue (`hubDebug.hour(7, true)` : l'heure reste bloquée) et `hubDebug.weather("fog")` la météo (sans argument : retour à la normale ; un nom inconnu liste les météos).
 
+Montagnes du nord : leur relief est adouci à la génération (`tools/hub/north_relief.py` : les plis anguleux du bruit lissés, le style low poly gardé) ; un saut (petit bond) ne fait plus grimper les pentes : la pente freine et fait glisser le kart pendant le bond comme au sol (`racer.service.ts`), donc sauter sur une pente ne fait pas monter plus haut que rouler, et les murs à plus de 70° restent infranchissables. Chaque lieu de la montagne reste atteignable en roulant depuis une route (sentiers en pente d'au plus 0,62, vérifié par `check_island.py`).
+
 L'île est générée hors ligne par les outils Python de `tools/hub/` (`python3 tools/hub/island1_map.py --export`) ; leur mode d'emploi est dans [tools/hub/README.md](tools/hub/README.md).
 
 ## Publier une version

@@ -393,6 +393,31 @@ describe("RacerService", () => {
       // (reversing up a slope: pulled back down it too)
       expect(climb(-0.8, -10)).toBeGreaterThan(-10);
     });
+
+    it("hopping up a slope gains no more than driving up it (a hop is only drawn)", () => {
+      vi.spyOn(circuitService, "heightAt").mockImplementation(
+        (_x: number, y: number) => y * 1.2
+      );
+      vi.spyOn(circuitService, "getGroundValue").mockReturnValue(1);
+      circuitService.currentCircuit = {} as Circuit;
+      const kart = racer(3);
+      kart.x = 50;
+      kart.y = 50;
+      kart.rotation = 0;
+      kart.speed = 2;
+      kart.angle = 0;
+      const pull = service.slopePull(kart, 100);
+      const factor = service.getSlopeFactor(kart);
+      kart.jumpStart = performance.now();
+      expect(service.slopePull(kart, 100)).toBe(pull);
+      expect(pull).toBeLessThan(100);
+      expect(service.getSlopeFactor(kart)).toBe(factor);
+      expect(factor).toBeLessThan(1);
+      // (across it: slid down it, hopping or not)
+      kart.rotation = 90;
+      service.slopeSlide(kart);
+      expect(kart.y).toBeLessThan(50);
+    });
   });
 
   describe("slopes", () => {

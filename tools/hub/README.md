@@ -30,7 +30,8 @@ others where they were.
 ### The order of the export
 
 `generate()` builds the layout's fields: the coast polygon roughened by noise, the
-lowlands, the mountain ranges (ridged noise along `RIDGES`), the volcano and its lava
+lowlands, the mountain ranges (ridged noise along `RIDGES`, the north massif's
+creases softened: `north_relief.py`), the volcano and its lava
 channels, the alien crash crater, the biomes (nearest seed, warped), the desert's mesas
 and dunes, the alien ship's furrow, the swamp's ponds, the lakes (flat at their shore's
 level), the rivers carved downhill, the roads (a smoothed band of the relief), the
@@ -2099,6 +2100,31 @@ Today (the band x 12 500-24 600, y 900-5 600): 2 172 props before, 2 301 after; 
 1 966 and 2 833 px (20 trails on the island before, 25 now); yak 11, wolf 6, eagle 8;
 ibex 19 -> 49, hares 17 -> 25, reindeer 9 -> 17. The three new models: ~500
 triangles (the wildlife's 22: < 3 200, hub-props.spec.ts).
+
+### The north massif's relief softened (`north_relief.py`)
+
+The ranges' ridged noise (`ridged` squared) creased the north massif every 2 or 3
+cells: its flat-lit facets showed as big angular triangles, the slopes broken into
+steps steeper than the range. `soften` (in `generate()`, right after the ranges, before
+the volcano, the roads, the sites and everything laid on the relief) draws the ground
+toward its gaussian blur (SIGMA 2 cells: the noise's finest octaves gone, the range's
+shape kept), as much as it is mountain (MOUNTAIN: 0.10 to 0.24 of HEIGHT_MAX) inside
+BOX (x 11 800-25 200, y < 6 200, eased over FEATHER 900 px), STRENGTH 0.85 at most and
+all of it on the creases' cliffs (STEEP). Not round KEPT (the Tour de guet des Cimes'
+shoulder, its rope bridge `cimes-passerelle` and its signpost, drawn by hand on the old
+relief). The facets stay flat (low poly). No random numbers (its slot: SEED + 6800).
+
+Measured on the massif's land (x 12 500-24 600, y < 5 600): the creases (a slope's
+change from one cell to the next) p99 1.08 -> 0.65, p50 0.10 -> 0.06; cells steeper
+than the 70° walls 1 592 -> 874; the peaks ~3 % lower (1 484 -> 1 436 px at most).
+
+`check` (check_island.py, « north massif »): every site in BOX reached driving from a
+road (not a trail: a trail must lead to one), the step between two neighbouring
+points no steeper than CLIMB 0.75 (~37°: the slope's pull 1.5 a tick, under the
+weakest engine's push from a stop; a hop no longer helps, racer.service.ts), round
+the water; its report the way driven and its steepest step for each, the creases'
+p99. Today all 7 reached (the mine the furthest, 6 368 px), so no new path was needed:
+the places' own trails (`alpine_north.py`, PATH_GRADE 0.62) still climb to them.
 
 ### The north-west heights peopled (`highlands_west.py`)
 
