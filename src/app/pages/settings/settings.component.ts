@@ -92,7 +92,11 @@ export class SettingsComponent implements OnDestroy {
   readonly sectionInfo = computed(
     () => SECTIONS.find((s) => s.id === this.section()) ?? SECTIONS[0]
   );
-  readonly rows = computed(() => ROWS[this.section()]);
+  /** The detailed rendering settings shown (« Personnaliser ») */
+  readonly expanded = signal(false);
+  readonly rows = computed(() =>
+    ROWS[this.section()].filter((row) => !row.detail || this.expanded())
+  );
   /** The renderer really drawing the last race or showroom (WebGPU may fall back) */
   readonly engineUsed = computed(() => {
     const used = rendererUsed();
@@ -159,6 +163,9 @@ export class SettingsComponent implements OnDestroy {
 
   /** A toggle's state (the full screen: the page's own) */
   isOn(row: SettingRow): boolean {
+    if (row.key === "details") {
+      return this.expanded();
+    }
     if (row.key === "fullscreen") {
       return this.fullscreen.enabled();
     }
@@ -167,7 +174,7 @@ export class SettingsComponent implements OnDestroy {
 
   /** A volume's or a level's value, a choice's value */
   valueOf(row: SettingRow): number | string {
-    if (row.key === "fullscreen") {
+    if (row.key === "fullscreen" || row.key === "details") {
       return "";
     }
     return this.settings()[row.key] as number | string;
@@ -175,6 +182,10 @@ export class SettingsComponent implements OnDestroy {
 
   /** Changes a line: a volume or a level by a step, a toggle, a choice */
   adjust(row: SettingRow, delta: number) {
+    if (row.key === "details") {
+      this.expanded.set(delta === 0 ? !this.expanded() : delta > 0);
+      return;
+    }
     if (row.key === "fullscreen") {
       this.fullscreen.set(delta === 0 ? !this.isOn(row) : delta > 0);
       return;
@@ -209,14 +220,18 @@ export class SettingsComponent implements OnDestroy {
 
   /** A volume or a level set by clicking a notch */
   setLevel(row: SettingRow, level: number) {
-    if (row.key !== "fullscreen") {
+    if (row.key !== "fullscreen" && row.key !== "details") {
       this.set(row.key, Math.max(row.kind === "level" ? 1 : 0, level));
     }
   }
 
   choose(row: SettingRow, value: string) {
-    if (row.key !== "fullscreen") {
+    if (row.key !== "fullscreen" && row.key !== "details") {
       this.set(row.key, value);
+    }
+    // (custom chosen: its settings shown)
+    if (row.key === "renderProfile" && value === "custom") {
+      this.expanded.set(true);
     }
   }
 
@@ -358,7 +373,7 @@ export class SettingsComponent implements OnDestroy {
         break;
       }
       case "Enter": {
-        if (row?.kind === "toggle") {
+        if (row?.kind === "toggle" || row?.kind === "expand") {
           event.preventDefault();
           this.adjust(row, 0);
         }

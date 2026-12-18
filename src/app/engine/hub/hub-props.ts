@@ -20135,7 +20135,9 @@ export class HubProps {
     /** The low props drawn within this share of it (the profile's `lowRange`) */
     low = 1,
     /** The heavy props' poorer models made from their own too (`lighterFar`) */
-    lighter = false
+    lighter = false,
+    /** The poorer models' distances scaled by this (the settings' own) */
+    farScale = 1
   ) {
     this.materials = new PropMaterials(lighter);
     const types = island.info.propTypes;
@@ -20190,7 +20192,7 @@ export class HubProps {
       }
     });
     this.farFrom = types.map((type, k) =>
-      this.meshes[types.length + k] ? farModelFrom(type, lighter) : 0
+      this.meshes[types.length + k] ? farModelFrom(type, lighter) * farScale : 0
     );
     this.tints = island.info.propTypes.map((type) => propTints(type));
     this.fauna = island.info.propTypes.map(

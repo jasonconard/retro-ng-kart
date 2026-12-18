@@ -17,8 +17,9 @@ interface Section {
 
 /** A setting's line: what it changes, how */
 export interface SettingRow {
-  key: keyof Settings | "fullscreen";
-  kind: "volume" | "toggle" | "choice" | "level";
+  /** A setting, the page's full screen, or the detailed settings' button (details) */
+  key: keyof Settings | "fullscreen" | "details";
+  kind: "volume" | "toggle" | "choice" | "level" | "expand";
   icon: string;
   name: string;
   sub?: string;
@@ -28,6 +29,8 @@ export interface SettingRow {
   main?: boolean;
   /** Group's title above it */
   group?: string;
+  /** One of the detailed rendering settings: shown under « Personnaliser » */
+  detail?: boolean;
 }
 
 export const SECTIONS: Section[] = [
@@ -98,25 +101,71 @@ export const ROWS: Record<SectionId, SettingRow[]> = {
       ],
     },
     {
-      key: "fpsDisplay",
+      key: "renderProfile",
       kind: "choice",
-      icon: "activity",
-      name: "Affichage des FPS",
-      sub: "Compteur en haut à droite",
-      options: [
-        { value: "none", label: "Aucun" },
-        { value: "fps", label: "FPS" },
-        { value: "quality", label: "+ Qualité" },
-        { value: "perf", label: "+ Perf." },
-      ],
+      icon: "rocket",
+      name: "Profil de performance",
+      sub: "Règle d'un coup tous les réglages de l'image · Auto : selon l'appareil",
       group: "Image",
+      options: [
+        { value: "auto", label: "Auto" },
+        { value: "eco", label: "Économie" },
+        { value: "balanced", label: "Équilibré" },
+        { value: "quality", label: "Qualité" },
+        { value: "ultra", label: "Ultra" },
+        { value: "custom", label: "Personnalisé" },
+      ],
     },
     {
-      key: "fullscreen",
-      kind: "toggle",
-      icon: "maximize",
-      name: "Plein écran",
-      sub: "Le jeu occupe tout l'écran",
+      key: "details",
+      kind: "expand",
+      icon: "settings",
+      name: "Réglages détaillés",
+      sub: "En changer un passe le profil en Personnalisé",
+    },
+    {
+      key: "hubProfile",
+      kind: "choice",
+      icon: "smartphone",
+      name: "Détails de l'île",
+      sub: "Herbe, cultures, vagues, lumières, résolution de départ (l'île se recharge)",
+      options: [
+        { value: "auto", label: "Auto" },
+        { value: "phone", label: "Mobile" },
+        { value: "tablet", label: "Tablette" },
+        { value: "desktop", label: "PC" },
+        { value: "ultra", label: "Ultra" },
+      ],
+      detail: true,
+    },
+    {
+      key: "viewDistance",
+      kind: "choice",
+      icon: "mountain",
+      name: "Distance d'affichage",
+      sub: "Jusqu'où l'île, ses décors et ses monuments sont dessinés (l'île se recharge)",
+      options: [
+        { value: "profile", label: "Profil" },
+        { value: "short", label: "Courte" },
+        { value: "medium", label: "Moyenne" },
+        { value: "long", label: "Longue" },
+        { value: "max", label: "Maximale" },
+      ],
+      detail: true,
+    },
+    {
+      key: "farModels",
+      kind: "choice",
+      icon: "package",
+      name: "Modèles simplifiés",
+      sub: "À quelle distance les décors passent en version allégée (l'île se recharge)",
+      options: [
+        { value: "profile", label: "Profil" },
+        { value: "near", label: "Tôt" },
+        { value: "normal", label: "Normale" },
+        { value: "far", label: "Loin" },
+      ],
+      detail: true,
     },
     {
       key: "quality",
@@ -129,18 +178,7 @@ export const ROWS: Record<SectionId, SettingRow[]> = {
         { value: "normal", label: "Normale" },
         { value: "high", label: "Haute" },
       ],
-    },
-    {
-      key: "renderer",
-      kind: "choice",
-      icon: "cpu",
-      name: "Moteur de rendu",
-      sub: "Courses, garage et île (l'île se recharge au changement)",
-      options: [
-        { value: "auto", label: "Auto" },
-        { value: "webgl2", label: "WebGL 2 (secours)" },
-        { value: "webgpu", label: "WebGPU" },
-      ],
+      detail: true,
     },
     {
       key: "antialias",
@@ -148,6 +186,7 @@ export const ROWS: Record<SectionId, SettingRow[]> = {
       icon: "sparkles",
       name: "Anticrénelage",
       sub: "Bords lissés (l'île se recharge au changement)",
+      detail: true,
     },
     {
       key: "maxSharpness",
@@ -159,6 +198,7 @@ export const ROWS: Record<SectionId, SettingRow[]> = {
         { value: "profile", label: "Profil" },
         { value: "screen", label: "Écran" },
       ],
+      detail: true,
     },
     {
       key: "adaptiveResolution",
@@ -172,6 +212,7 @@ export const ROWS: Record<SectionId, SettingRow[]> = {
         { value: "30", label: "30 i/s" },
         { value: "off", label: "Non" },
       ],
+      detail: true,
     },
     {
       key: "maxFps",
@@ -186,20 +227,33 @@ export const ROWS: Record<SectionId, SettingRow[]> = {
         { value: "120", label: "120" },
         { value: "max", label: "Illimité" },
       ],
+      detail: true,
     },
     {
-      key: "hubProfile",
+      key: "weather",
       kind: "choice",
-      icon: "mountain",
-      name: "Profil de l'île",
-      sub: "Distance de vue, détails, résolution du mode Île",
+      icon: "cloud-rain",
+      name: "Météo",
+      sub: "La pluie de Retro City coûte cher sur mobile",
       options: [
-        { value: "auto", label: "Auto" },
-        { value: "phone", label: "Mobile" },
-        { value: "tablet", label: "Tablette" },
-        { value: "desktop", label: "PC" },
-        { value: "ultra", label: "Ultra" },
+        { value: "normal", label: "Normale" },
+        { value: "light", label: "Légère" },
+        { value: "off", label: "Coupée" },
       ],
+      detail: true,
+    },
+    {
+      key: "rainImpacts",
+      kind: "choice",
+      icon: "droplets",
+      name: "Impacts de pluie",
+      sub: "Les gouttes qui éclaboussent le sol et l'eau sur l'île · Profil : coupés sur téléphone",
+      options: [
+        { value: "profile", label: "Profil" },
+        { value: "on", label: "Oui" },
+        { value: "off", label: "Non" },
+      ],
+      detail: true,
     },
     {
       key: "retroPixels",
@@ -207,6 +261,55 @@ export const ROWS: Record<SectionId, SettingRow[]> = {
       icon: "grid-2x2",
       name: "Pixels rétro",
       sub: "La 3D en basse résolution, agrandie, comme sur N64",
+      detail: true,
+    },
+    {
+      key: "speedEffect",
+      kind: "toggle",
+      icon: "wind",
+      name: "Effet de vitesse",
+      sub: "La vue s'élargit et recule pendant un turbo",
+      detail: true,
+    },
+    {
+      key: "speedLines",
+      kind: "toggle",
+      icon: "zap",
+      name: "Traits de vitesse",
+      sub: "Traits sur les bords de l'écran pendant un turbo",
+      detail: true,
+    },
+    {
+      key: "renderer",
+      kind: "choice",
+      icon: "cpu",
+      name: "Moteur de rendu",
+      sub: "Courses, garage et île (l'île se recharge au changement)",
+      options: [
+        { value: "auto", label: "Auto" },
+        { value: "webgl2", label: "WebGL 2 (secours)" },
+        { value: "webgpu", label: "WebGPU" },
+      ],
+    },
+    {
+      key: "fpsDisplay",
+      kind: "choice",
+      icon: "activity",
+      name: "Affichage des FPS",
+      sub: "Compteur en haut à droite",
+      options: [
+        { value: "none", label: "Aucun" },
+        { value: "fps", label: "FPS" },
+        { value: "quality", label: "+ Qualité" },
+        { value: "perf", label: "+ Perf." },
+      ],
+    },
+    {
+      key: "fullscreen",
+      kind: "toggle",
+      icon: "maximize",
+      name: "Plein écran",
+      sub: "Le jeu occupe tout l'écran",
     },
     {
       key: "showMinimap",
@@ -240,44 +343,6 @@ export const ROWS: Record<SectionId, SettingRow[]> = {
       icon: "vibrate",
       name: "Tremblements de caméra",
       sub: "Volcan, météorites, explosions proches, turbos forts",
-    },
-    {
-      key: "speedEffect",
-      kind: "toggle",
-      icon: "wind",
-      name: "Effet de vitesse",
-      sub: "La vue s'élargit et recule pendant un turbo",
-    },
-    {
-      key: "speedLines",
-      kind: "toggle",
-      icon: "zap",
-      name: "Traits de vitesse",
-      sub: "Traits sur les bords de l'écran pendant un turbo",
-    },
-    {
-      key: "weather",
-      kind: "choice",
-      icon: "cloud-rain",
-      name: "Météo",
-      sub: "La pluie de Retro City coûte cher sur mobile",
-      options: [
-        { value: "normal", label: "Normale" },
-        { value: "light", label: "Légère" },
-        { value: "off", label: "Coupée" },
-      ],
-    },
-    {
-      key: "rainImpacts",
-      kind: "choice",
-      icon: "droplets",
-      name: "Impacts de pluie",
-      sub: "Les gouttes qui éclaboussent le sol et l'eau sur l'île · Profil : coupés sur téléphone",
-      options: [
-        { value: "profile", label: "Profil" },
-        { value: "on", label: "Oui" },
-        { value: "off", label: "Non" },
-      ],
     },
   ],
   controls: [

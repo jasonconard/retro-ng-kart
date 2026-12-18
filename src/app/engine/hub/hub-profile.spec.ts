@@ -4,6 +4,7 @@ import {
   detectProfile,
   hubProfile,
   qualityLevel,
+  withDistances,
 } from "./hub-profile";
 
 const device = (
@@ -160,5 +161,23 @@ describe("Le niveau de qualité (compteur FPS)", () => {
     expect(resolution.lowered).toBe(false);
     resolution.ratio = 1.7;
     expect(resolution.lowered).toBe(true);
+  });
+
+  it("the settings' distances: another profile's reach, the poorer models' scale", () => {
+    const phone = HUB_PROFILES.phone;
+    expect(withDistances(phone, "profile", "profile")).toEqual(phone);
+    const far = withDistances(phone, "max", "far");
+    expect(far.viewRings).toBe(HUB_PROFILES.ultra.viewRings);
+    expect(far.propRange).toBe(HUB_PROFILES.ultra.propRange);
+    expect(far.landmarkRange).toBe(HUB_PROFILES.ultra.landmarkRange);
+    expect(far.farScale).toBeGreaterThan(1);
+    expect(far.lighterFar).toBe(false);
+    // (the rest the profile's own)
+    expect(far.grassRadius).toBe(phone.grassRadius);
+    const near = withDistances(HUB_PROFILES.ultra, "short", "near");
+    expect(near.viewRings).toBe(HUB_PROFILES.phone.viewRings);
+    expect(near.fineRings).toBeLessThanOrEqual(near.viewRings);
+    expect(near.farScale).toBeLessThan(1);
+    expect(near.lighterFar).toBe(true);
   });
 });

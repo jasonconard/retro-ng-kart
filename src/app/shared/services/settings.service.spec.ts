@@ -2,6 +2,8 @@ import { TestBed } from "@angular/core/testing";
 import { AudioService } from "../../engine/services/audio.service";
 import {
   DEFAULT_SETTINGS,
+  RENDER_KEYS,
+  RENDER_PRESETS,
   SettingsService,
   volumeGain,
 } from "./settings.service";
@@ -88,5 +90,51 @@ describe("SettingsService", () => {
     expect(SettingsService.clean({ renderer: "webgl" as never }).renderer).toBe(
       "auto"
     );
+  });
+
+  it("the auto display profile is the defaults' rendering settings", () => {
+    for (const key of RENDER_KEYS) {
+      expect(RENDER_PRESETS.auto[key]).toBe(DEFAULT_SETTINGS[key]);
+    }
+  });
+
+  it("a display profile chosen writes all its rendering settings", () => {
+    const service = TestBed.inject(SettingsService);
+    service.update({ renderProfile: "eco" });
+    expect(service.value).toMatchObject(RENDER_PRESETS.eco);
+    expect(service.value.viewDistance).toBe("short");
+    service.update({ renderProfile: "ultra" });
+    expect(service.value).toMatchObject(RENDER_PRESETS.ultra);
+    expect(service.value.renderProfile).toBe("ultra");
+  });
+
+  it("a rendering setting changed by hand makes the profile custom", () => {
+    const service = TestBed.inject(SettingsService);
+    service.update({ renderProfile: "quality" });
+    service.update({ musicVolume: 3 });
+    expect(service.value.renderProfile).toBe("quality");
+    service.update({ viewDistance: "max" });
+    expect(service.value.renderProfile).toBe("custom");
+    expect(service.value.viewDistance).toBe("max");
+    // (the others kept: the quality profile's)
+    expect(service.value.hubProfile).toBe("desktop");
+    service.update({ renderProfile: "balanced" });
+    expect(service.value).toMatchObject(RENDER_PRESETS.balanced);
+  });
+
+  it("a save from before the profiles: auto if untouched, custom else", () => {
+    expect(SettingsService.clean({ musicVolume: 4 }).renderProfile).toBe(
+      "auto"
+    );
+    const old = SettingsService.clean({ hubProfile: "phone", weather: "off" });
+    expect(old.renderProfile).toBe("custom");
+    expect(old.hubProfile).toBe("phone");
+    expect(old.weather).toBe("off");
+    expect(
+      SettingsService.clean({ renderProfile: "ultra" }).renderProfile
+    ).toBe("ultra");
+    expect(
+      SettingsService.clean({ viewDistance: "far away" }).viewDistance
+    ).toBe("profile");
   });
 });
