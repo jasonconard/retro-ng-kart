@@ -5058,13 +5058,6 @@ export class HubService implements HubDebugHost {
     } else {
       this.audio.stopSound(SoundKey.drift);
     }
-    this.audio.updatePitch(
-      SoundKey.engine,
-      player.speed * (150 * player.driver.stats.weight)
-    );
-    this.audio.updateVolume(
-      SoundKey.engine,
-      Math.min(Math.max(player.speed / 3, 0.2), 0.4)
-    );
+    this.audio.updateEngine(player);
   }
 }

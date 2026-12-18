@@ -1,6 +1,8 @@
 import { Injectable } from "@angular/core";
 import { Sound, SoundKey } from "../models/sound";
 import { AudioLoader, AudioListener, Audio } from "three";
+import { Racer } from "../models/racer";
+import { EngineState, EngineVoice, playEngine } from "../race/engine-sound";
 
 @Injectable({
   providedIn: "root",
@@ -14,18 +16,21 @@ export class AudioService {
   private master = 1;
   private music = 1;
   private effects = 1;
+  /** The player's engine: synthesized (no file), played from SoundKey.engine to its stop */
+  private engine: {
+    loop: { set(volume: number): void; stop(): void };
+    voice: EngineVoice;
+  } | null = null;
+  private engineState = new EngineState();
+  private engineAt = 0;
 
-  // Engine and drift sounds; the music is the circuit's one (setSound), item sounds
-  // are to come (playSound / stopSound ignore a sound without file).
+  // Drift sound; the engine is synthesized (playEngine), the music is the circuit's
+  // one (setSound), item sounds are to come (playSound / stopSound ignore a sound
+  // without file).
   constructor() {
     this.sounds[SoundKey.drift] = {
       url: "assets/wav/drift.wav",
       volume: 0.3,
-      loop: true,
-    };
-    this.sounds[SoundKey.engine] = {
-      url: "assets/wav/engine.wav",
-      volume: 0.1,
       loop: true,
     };
     this.initSounds();
@@ -42,7 +47,6 @@ export class AudioService {
     this.initSound(SoundKey.stageFailed);
     this.initSound(SoundKey.stageSuccess);
     this.initSound(SoundKey.drift);
-    this.initSound(SoundKey.engine);
     this.unlockOnGesture();
   }
 
@@ -114,6 +118,10 @@ export class AudioService {
   }
 
   playSound(soundKey: SoundKey) {
+    if (soundKey === SoundKey.engine) {
+      this.startEngine();
+      return;
+    }
     const sound: Sound = this.sounds[soundKey];
     if (sound?.held && sound.loop) {
       sound.wanted = true;
@@ -137,6 +145,10 @@ export class AudioService {
   }
 
   stopSound(soundKey: SoundKey) {
+    if (soundKey === SoundKey.engine) {
+      this.stopEngine();
+      return;
+    }
     const sound: Sound = this.sounds[soundKey];
     if (sound) {
       sound.wanted = false;
@@ -216,13 +228,6 @@ export class AudioService {
       .catch(() => false);
   }
 
-  updatePitch(soundKey: SoundKey, pitch: number) {
-    const sound: Sound = this.sounds[soundKey];
-    if (sound && sound.ready) {
-      sound.audio.setDetune(pitch);
-    }
-  }
-
   updateVolume(soundKey: SoundKey, volume: number) {
     const sound: Sound = this.sounds[soundKey];
     if (sound && sound.ready) {
@@ -289,6 +294,46 @@ export class AudioService {
         out.disconnect();
       },
     };
+  }
+
+  /** The engine started (once): silent until updateEngine gives it its tone */
+  private startEngine() {
+    if (this.engine) {
+      return;
+    }
+    let voice!: EngineVoice;
+    const loop = this.synthLoop((ctx, out) => {
+      voice = playEngine(ctx, out);
+      return voice.stop;
+    });
+    if (loop) {
+      this.engine = { loop, voice };
+      this.engineState.reset();
+      this.engineAt = 0;
+    }
+  }
+
+  private stopEngine() {
+    this.engine?.loop.stop();
+    this.engine = null;
+  }
+
+  /**
+   * The engine following the player's kart (each frame): its gear, its load and the
+   * light effects (EngineState); silent when muted. Nothing when it is stopped (the
+   * pause, the end of a race).
+   */
+  updateEngine(racer: Racer, now = performance.now()) {
+    if (!this.engine) {
+      return;
+    }
+    const dt = this.engineAt
+      ? Math.min(0.1, Math.max(0, (now - this.engineAt) / 1000))
+      : 1 / 60;
+    this.engineAt = now;
+    const tone = this.engineState.step(racer, dt);
+    this.engine.voice.tune(tone);
+    this.engine.loop.set(this.master > 0 ? tone.volume : 0);
   }
 
   /** Is this sound music (else an effect) */
