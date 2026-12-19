@@ -36,7 +36,7 @@ import { Belts, PERIOD } from "../world/belts";
  * walls where it has them (`rails`), its open sides and nothing else letting the kart
  * fall onto what lies under it (the ground, the water, another deck). Its piers stop
  * a kart under it only, where they are drawn (`pier`, DECK_PIER: a bent's two legs,
- * a stone pier's shaft). Two decks, or two stretches of one,
+ * a stone pier's shaft, a helix's columns and mast). Two decks, or two stretches of one,
  * may lie one over the other: each kart is on the one it came by, as on any platform
  * (its height). Asked by the same PlatformSet (a deck's line cut in spans of
  * DECK_SPAN segments, each a platform of its own with its box). A deck's inner edge's
@@ -78,9 +78,11 @@ export interface IslandDeck {
   /**
    * How it is drawn (hub-decks.ts): planks on trestle bents (of wood, of iron), slabs
    * on stone arches, planks hung from two cables between two portals (a rope bridge:
-   * its piers are its portals, their posts stop a kart on the ground)
+   * its piers are its portals, their posts stop a kart on the ground), a spiral ramp
+   * of steel (a helix: its floors one over the other, its piers straight columns
+   * beside its roadway, never under it, and a mast at its centre)
    */
-  style: "trestle" | "iron" | "stone" | "suspended";
+  style: "trestle" | "iron" | "stone" | "suspended" | "helix";
   /** Half its driven width (px), its guard rails' width beyond it */
   half: number;
   rim: number;
@@ -101,6 +103,21 @@ export interface IslandDeck {
    * to the ground (hub-decks.ts)
    */
   ground?: [number, number][];
+  /**
+   * A helix's mast at its centre: x, y (map px), its top, the ground's height there
+   * (px), its side (px). Its columns are its `piers` (their feet: straight under
+   * their tops)
+   */
+  mast?: [number, number, number, number, number];
+  /**
+   * That end of it in the air: a jump's lip (no level DECK_END beyond it, the kart
+   * leaves it with the vertical speed its grade gives it: racer.service.ts
+   * updateHeight), the deck its flight reaches at full speed (decks.py lip_faults)
+   */
+  lip?: "start" | "end";
+  land?: string;
+  /** That end of it in the air too: a jump's reception */
+  catch?: "start" | "end";
 }
 
 /**
@@ -142,7 +159,9 @@ const DECK_END = 6;
  * of `post` px round each foot (the leg and a kart's wheel), nothing between them
  * (its girts and cross braces start `clear` px over its higher foot: over the
  * kart); a stone pier's shaft is a wall from foot to foot, `shaft` px thick along
- * the deck, `beyond` px past each foot
+ * the deck, `beyond` px past each foot; a helix's columns are `column` px a side
+ * (decks.py COLUMN), its mast its own side (`mast`), each a disc as a leg's (half its
+ * side and a wheel's `post - leg / 2`)
  */
 export const DECK_PIER = {
   leg: 6,
@@ -150,7 +169,13 @@ export const DECK_PIER = {
   clear: 18,
   shaft: 16,
   beyond: 4,
+  column: 8,
 } as const;
+
+/** px: a straight post `side` px a side stops a kart this far from its axis */
+export function postReach(side: number): number {
+  return side / 2 + DECK_PIER.post - DECK_PIER.leg / 2;
+}
 
 /** px: a point this far beyond a segment's mitre is still on it (no hairline gap) */
 const MITRE_EDGE = 1e-6;
@@ -389,7 +414,10 @@ export class PlatformSet {
   /** A platform's height at the point last asked, its rim there (`at`) */
   private rimmed = false;
 
-  /** The bents' legs: x, y (a foot, map px), the deck's height over it */
+  /**
+   * The bents' legs, a helix's columns and mast: x, y (a foot, map px), the deck's
+   * height over it, its reach (px)
+   */
   private readonly posts: number[] = [];
   /** The stone piers: x0, y0, x1, y1 (their feet, map px), the deck's height there */
   private readonly shafts: number[] = [];
@@ -481,23 +509,41 @@ export class PlatformSet {
         this.grow(ready);
         this.ready.push(ready);
       }
+      const post = postReach(
+        deck.style === "helix" ? DECK_PIER.column : DECK_PIER.leg
+      );
       for (const pier of deck.piers) {
         if (deck.style === "stone") {
           this.shafts.push(pier[3], pier[4], pier[6], pier[7], pier[2]);
-        } else {
-          this.posts.push(pier[3], pier[4], pier[2], pier[6], pier[7], pier[2]);
+          for (const k of [3, 6]) {
+            const reach = DECK_PIER.post;
+            this.grow({
+              x0: pier[k] - reach,
+              y0: pier[k + 1] - reach,
+              x1: pier[k] + reach,
+              y1: pier[k + 1] + reach,
+            });
+          }
+          continue;
         }
-        // (a rope bridge's portals' posts stand beyond its rims: asked too)
-        for (const k of [3, 6]) {
-          this.grow({
-            x0: pier[k] - DECK_PIER.post,
-            y0: pier[k + 1] - DECK_PIER.post,
-            x1: pier[k] + DECK_PIER.post,
-            y1: pier[k + 1] + DECK_PIER.post,
-          });
-        }
+        this.post(pier[3], pier[4], pier[2], post);
+        this.post(pier[6], pier[7], pier[2], post);
+      }
+      if (deck.mast) {
+        const [x, y, top, , side] = deck.mast;
+        this.post(x, y, top, postReach(side));
       }
     }
+  }
+
+  /**
+   * A straight post (a leg's foot, a column, a mast) at (x, y) under a deck at the
+   * height `top`, stopping a kart within `reach` px; the box grown round it (a rope
+   * bridge's portals' posts, a helix's columns: beyond its rims)
+   */
+  private post(x: number, y: number, top: number, reach: number) {
+    this.posts.push(x, y, top, reach);
+    this.grow({ x0: x - reach, y0: y - reach, x1: x + reach, y1: y + reach });
   }
 
   private grow(ready: Pick<Ready, "x0" | "y0" | "x1" | "y1">) {
@@ -514,13 +560,16 @@ export class PlatformSet {
    * nor overlap whatever its curve, and the share along a segment (from one mitre to
    * the next) is continuous from a segment to the next, on the inside of a hairpin
    * as on its outside: no step in height. Across: within its half width (its rail's
-   * beyond: `rimmed`; an open side: off it). Its two ends: square, DECK_END beyond.
+   * beyond: `rimmed`; an open side: off it). Its two ends: square, DECK_END beyond
+   * (a lip: none, the kart leaves it on its slope).
    */
   private onDeck(ready: Ready, x: number, y: number): number {
     const { deck, rails, tx, ty } = ready.deck;
     const line = deck.line;
     const reach = deck.half + deck.rim;
     const last = line.length - 2;
+    const first = deck.lip === "start" ? -MITRE_EDGE : -DECK_END;
+    const end = deck.lip === "end" ? -MITRE_EDGE : -DECK_END;
     let best = Infinity;
     let at = -1;
     let share = 0;
@@ -530,8 +579,8 @@ export class PlatformSet {
       const from = (x - a[0]) * tx[k] + (y - a[1]) * ty[k];
       const to = (b[0] - x) * tx[k + 1] + (b[1] - y) * ty[k + 1];
       if (
-        from < (k === 0 ? -DECK_END : -MITRE_EDGE) ||
-        to < (k === last ? -DECK_END : -MITRE_EDGE)
+        from < (k === 0 ? first : -MITRE_EDGE) ||
+        to < (k === last ? end : -MITRE_EDGE)
       ) {
         continue;
       }
@@ -574,11 +623,14 @@ export class PlatformSet {
     ) {
       return false;
     }
-    const reach = DECK_PIER.post * DECK_PIER.post;
-    for (let k = 0; k < posts.length; k += 3) {
+    for (let k = 0; k < posts.length; k += 4) {
       const ox = x - posts[k];
       const oy = y - posts[k + 1];
-      if (ox * ox + oy * oy <= reach && level <= posts[k + 2] - PLATFORM_STEP) {
+      const reach = posts[k + 3];
+      if (
+        ox * ox + oy * oy <= reach * reach &&
+        level <= posts[k + 2] - PLATFORM_STEP
+      ) {
         return true;
       }
     }

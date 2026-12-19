@@ -371,10 +371,12 @@ def place_ramp(ramp, h, attrs, cell, rng):
     return [int(x), int(y), int(round(math.degrees(math.atan2(ux, uy)))) % 360]
 
 
-def simulate(platform, h, attrs, cell, speed):
+def simulate(platform, h, attrs, cell, speed, floor=None):
     """A kart leaving a launching strip's lip at `speed` (px per tick), the engine's
     rules (racer.service.ts updateHeight: its launch, GRAVITY): where it lands (x, y),
-    how far from the lip (px), its ticks in the air, the flags there"""
+    how far from the lip (px), its ticks in the air, the flags there. `floor`: what
+    it lands on at (x, y) for a kart at the height z (decks.py lip_landing: the
+    decks too), else the ground"""
     ux, uy, _ = _axis(platform)
     x, y, z = platform["b"]
     vz = float(platform["launch"])
@@ -384,7 +386,8 @@ def simulate(platform, h, attrs, cell, speed):
         x, y = x + ux * speed, y + uy * speed
         vz -= GRAVITY
         z += vz
-        if not _inside(h, cell, x, y, 0) or z <= height_at(h, cell, x, y):
+        ground = height_at(h, cell, x, y) if floor is None else floor(x, y, z)
+        if not _inside(h, cell, x, y, 0) or z <= ground:
             break
     return x, y, speed * ticks, ticks, _flag(attrs, cell, x, y)
 

@@ -20,7 +20,8 @@ A deck is described here (DECKS), off line:
   bents down to the real ground under each leg), "iron" (the same, its bents and rails
   of riveted iron), "stone" (slabs, parapets, piers and arches) or "suspended" (a rope
   bridge: planks hung from two cables between a portal at each end, rope hand rails;
-  no pier between its portals);
+  no pier between its portals) or "helix" (a spiral ramp of steel, its floors one over
+  the other: see below);
 - `sag`: a suspended deck's droop at mid-span (px under its profile: a parabola, 0 at
   its two ends; the kart rolls on it);
 - `span`: its piers this far apart at most (px; SPAN if not given);
@@ -28,8 +29,26 @@ A deck is described here (DECKS), off line:
   way, or "both"); railed everywhere else (the kart falls off an open side onto what
   lies under it);
 - its two ends are abutments: on the ground there, at its height (or on another deck's
-  end: the same point, the same height, the same way).
+  end: the same point, the same height, the same way);
+- `lip`: "start" or "end", that end of it left in the air: a jump's lip, the kart
+  flying off it with the vertical speed its grade gives it (no level DECK_END beyond
+  it: the engine's take-off, racer.service.ts updateHeight); its profile's last grade
+  kept to the very end (not eased away); `land`: the deck its flight must reach at
+  full speed (else a deck's lane or dry ground; lip_faults);
+- `catch`: "start" or "end", that end in the air too: a jump's reception (another
+  deck's lip lands on it at full speed, checked).
 
+A helix (`style` "helix") has no `line` but a `helix`: {"centre": (x, y), "radius":
+its centre line's (px), "from": its start's angle (degrees, 0: east, 90: south on
+the map), "turns", "way": 1 (its angle growing: clockwise seen from above) or -1}; its
+`profile` and `half` as any deck's, its `bank` toward its centre by default
+(HELIX_BANK). None of its piers stands under its roadway: at each of HELIX_STATIONS
+angles round it a straight column COLUMN_GAP px beyond its outer rim and one as far
+inside its inner rim, from the ground up to its highest floor there (island.json's
+`piers`: the station on its highest floor, its height, the left then right column's
+foot), and a mast at its centre (island.json's `mast`: x, y, its top, the ground
+there, its side). Its columns stop a kart as a bent's legs do (hub-platforms.ts); no
+MAX_SPAN for it; its floors DECK_CLEAR px apart at least (its own crossing check).
 A suspended deck's piers are its two portals (`portals`): at each end, two posts
 PORTAL_OUT px beyond its rims, their tops PORTAL px over the deck (`piers`' format: its
 end, the posts' top, its left then right post's foot on the ground); they stop a kart
@@ -44,6 +63,7 @@ island.json's `decks`:
 
     {"id", "style", "half", "rim", "line": [[x, y, z], ...], "bank": [tan, ...] (if
      any), "rails": [[from point, to point, sides (1: left, 2: right, 3: both)], ...],
+     "lip", "land", "catch" (if any: as described), "mast" (a helix's),
      "piers": [[x, y, top, left foot x, y, z, right foot x, y, z], ...],
      "ground": [[left, right], ...] (a stone deck's: the ground under its two edges
      at each point, px)}
@@ -53,7 +73,11 @@ the ground (END_STEP px) or with the deck they join, their grade (MAX_GRADE), th
 radius (the inner edge's: MIN_INNER px), the ground never through them, their piers
 standing on the ground, none in deep water nor on a road nor through another deck, no
 span over MAX_SPAN, the room under them where a road passes (ROAD_CLEAR) and between
-two decks one over the other (DECK_CLEAR), nothing standing through them.
+two decks one over the other (DECK_CLEAR), nothing standing through them; a helix's
+columns never under its roadway; a lip's flight (lip_faults: platforms.py simulate at
+every speed: at full speed, LIP_FULL, on its `land` or a deck's lane or dry ground; at
+every other speed somewhere a kart is fished out of, the lava, the water or the
+ground, never on a rail nor off the island).
 
 The provisional way to them is staked out (WAYS: a stake with a pennant every WAY_STEP
 px on the plateau's grass, from the west ramp's top to the viaduct and on to the
@@ -61,6 +85,10 @@ lacets' head; no road, no relief touched).
 
 Its random numbers: `np.random.default_rng(seed)` (the island's SEED + 3100: the
 piers' places' ties, the stakes' scale and turn).
+
+`python tools/hub/decks.py --selftest` lays test decks (a helix and its way off, a
+helix too tight, a lip over a lava pool and its reception) on a made-up island and
+checks what deck_faults says of them.
 
 `python tools/hub/decks.py [island dir] [--views DIR]` checks an exported island's
 decks and draws them (etape3-dessus.png: the decks on the relief, their piers;
@@ -93,6 +121,22 @@ PIER_SLIDE = 32.0
 MAX_SPAN = 150.0
 #: The styles on leaning bents (the others: upright piers)
 BENTS = ("trestle", "iron")
+#: The spiral ramps (see the module): their columns' stations round them, a column's
+#: side (px), its gap to the rim (px); the mast's side, its top over the highest floor
+#: (px); their bank toward the centre (tan), eased in over HELIX_BANK_IN px from each
+#: end (hub-decks.ts and hub-platforms.ts DECK_PIER: the same sizes)
+HELIX = ("helix",)
+HELIX_STATIONS = 12
+COLUMN = 8.0
+COLUMN_GAP = 3.0
+MAST = 24.0
+MAST_CAP = 30.0
+HELIX_BANK = 0.05
+HELIX_BANK_IN = 160.0
+#: A lip's flight: the full speeds at which it must reach its landing (px per tick:
+#: 100cc's and 150cc's, README "Scale"); the engine's rule (racer.ts MAX_RISE)
+LIP_FULL = (1.4, 1.6)
+MAX_RISE = 0.6
 #: The styles hung from cables: no pier between their portals (no MAX_SPAN), a portal at
 #: each end: its two posts PORTAL_OUT px beyond the rims, their tops PORTAL px over the
 #: deck (hub-decks.ts: the same)
@@ -242,20 +286,49 @@ def centre_line(control):
     return np.stack([np.interp(s, at, dense[:, 0]), np.interp(s, at, dense[:, 1])], 1)
 
 
+def helix_line(helix):
+    """A helix's centre line (`helix`: see the module): its points every STEP px or a
+    little less, [(x, y)]"""
+    cx, cy = helix["centre"]
+    radius = float(helix["radius"])
+    turn = 2 * math.pi * float(helix["turns"]) * helix.get("way", 1)
+    n = max(1, int(math.ceil(abs(turn) * radius / STEP)))
+    a = math.radians(helix.get("from", 0.0)) + np.linspace(0, turn, n + 1)
+    return np.stack([cx + radius * np.cos(a), cy + radius * np.sin(a)], 1)
+
+
+def line_of(deck):
+    """A deck's centre line as described: [(x, y)] every STEP px or a little less"""
+    return helix_line(deck["helix"]) if "helix" in deck else centre_line(deck["line"])
+
+
 def _along(xy):
     return np.r_[0, np.cumsum(np.hypot(*np.diff(xy, axis=0).T))]
 
 
-def _eased(points, s, ease=EASE):
+def _eased(points, s, ease=EASE, lip=None):
     """A list of (distance, value) (a negative distance: from the end) read at `s`,
-    straight between them, its breaks eased over `ease` px (the ends kept)"""
+    straight between them, its breaks eased over `ease` px (the ends kept; a `lip`
+    end, "start" or "end", keeps its grade to the very end: not eased level)"""
     length = s[-1]
     nodes = sorted(((d if d >= 0 else length + d), v) for d, v in points)
     fine = np.arange(0, length + 1, 1.0)
     raw = np.interp(fine, [d for d, _ in nodes], [v for _, v in nodes])
+    # (a lip: its first or last two nodes' grade carried on to the end and beyond)
+    grade = {}
+    if lip == "start" and len(nodes) > 1:
+        (d0, v0), (d1, v1) = nodes[0], nodes[1]
+        grade["start"] = (v1 - v0) / ((d1 - d0) or 1.0)
+        raw = np.where(fine < d0, v0 + grade["start"] * (fine - d0), raw)
+    if lip == "end" and len(nodes) > 1:
+        (d0, v0), (d1, v1) = nodes[-2], nodes[-1]
+        grade["end"] = (v1 - v0) / ((d1 - d0) or 1.0)
+        raw = np.where(fine > d1, v1 + grade["end"] * (fine - d1), raw)
     w = int(ease / 2)
     if w > 0:
-        pad = np.r_[np.full(w, raw[0]), raw, np.full(w, raw[-1])]
+        head = raw[0] - grade.get("start", 0.0) * np.arange(w, 0, -1)
+        tail = raw[-1] + grade.get("end", 0.0) * np.arange(1, w + 1)
+        pad = np.r_[head, raw, tail]
         raw = np.convolve(pad, np.ones(2 * w + 1) / (2 * w + 1), "valid")
     return np.interp(s, fine, raw)
 
@@ -264,7 +337,7 @@ def sample(deck, h, cell, laid=()):
     """A deck's points: x, y, z (px), its bank (tan) at each, the distance along
     (`h`: the island's heights, for its profile's "ground" heights; `laid`: the decks
     laid before it, for its "deck" heights: the deck's it ends on, at that end)"""
-    xy = centre_line(deck["line"])
+    xy = line_of(deck)
     s = _along(xy)
     ends = [height_at(h, cell, *xy[0]) + GROUND_LIFT,
             height_at(h, cell, *xy[-1]) + GROUND_LIFT]
@@ -273,7 +346,7 @@ def sample(deck, h, cell, laid=()):
     named = {"ground": ends, "deck": on}
     profile = [(d, named[v][0 if 0 <= d < s[-1] / 2 else 1] if isinstance(v, str)
                 else v) for d, v in deck["profile"]]
-    z = _eased(profile, s, deck.get("ease", EASE))
+    z = _eased(profile, s, deck.get("ease", EASE), deck.get("lip"))
     # (the eased ends: exactly the ground's, the deck's)
     for k, d in ((0, 0), (-1, -1)):
         for dist, v in deck["profile"]:
@@ -283,8 +356,17 @@ def sample(deck, h, cell, laid=()):
     if deck.get("sag"):
         u = s / s[-1]
         z = z - deck["sag"] * (4 * u * (1 - u)) ** 2
-    bank = _eased(deck.get("bank", [(0, 0.0)]), s, 0)
+    bank = _eased(deck.get("bank", helix_bank(deck)), s, 0)
     return xy, z, bank, s
+
+
+def helix_bank(deck):
+    """A deck's default bank: none; a helix's, toward its centre (its outer side
+    raised: its left for a way of 1, its normal pointing out), eased in from its ends"""
+    if "helix" not in deck:
+        return [(0, 0.0)]
+    tan = HELIX_BANK * deck["helix"].get("way", 1)
+    return [(0, 0.0), (HELIX_BANK_IN, tan), (-HELIX_BANK_IN, tan), (-1, 0.0)]
 
 
 def _frame(xy):
@@ -319,7 +401,8 @@ def deck_at(deck, x, y):
     end = (b[:, 0] - x) * tangent[1:, 0] + (b[:, 1] - y) * tangent[1:, 1]
     edge = np.full(len(a), -1e-6)
     low, high = edge.copy(), edge.copy()
-    low[0], high[-1] = -DECK_END, -DECK_END
+    low[0] = -1e-6 if deck.get("lip") == "start" else -DECK_END
+    high[-1] = -1e-6 if deck.get("lip") == "end" else -DECK_END
     off = ((x - a[:, 0]) * d[:, 1] - (y - a[:, 1]) * d[:, 0]) / length
     inside = (start >= low) & (end >= high)
     if not inside.any():
@@ -455,6 +538,54 @@ def _portals(deck, xy, z, h, cell):
     return out
 
 
+def _columns(deck, xy, z, h, cell):
+    """A helix's columns, as its piers: at each of HELIX_STATIONS angles round its
+    centre, one COLUMN_GAP px beyond its outer rim and one as far inside its inner
+    rim, straight, from the ground up to its highest floor at that angle: [[x, y (the
+    station on that floor), top, left foot x, y, z, right foot x, y, z]]; and its mast
+    at the centre: [x, y, top, ground, side]"""
+    helix = deck["helix"]
+    cx, cy = helix["centre"]
+    radius = float(helix["radius"])
+    reach = deck["half"] + deck.get("rim", RIM) + COLUMN_GAP + COLUMN / 2
+    _, normal = _frame(xy)
+    # (each point's angle, unwrapped along the way)
+    angle = np.unwrap(np.arctan2(xy[:, 1] - cy, xy[:, 0] - cx))
+    rising = angle[-1] > angle[0]
+    piers = []
+    for m in range(HELIX_STATIONS):
+        # (half a step off its ends' angle: no column where a kart drives on or off)
+        a = math.radians(helix.get("from", 0.0)) + \
+            2 * math.pi * (m + 0.5) / HELIX_STATIONS
+        # (its passes: every turn's point at that angle, the highest kept)
+        best = None
+        lo, hi = (angle[0], angle[-1]) if rising else (angle[-1], angle[0])
+        k0 = math.ceil((lo - a) / (2 * math.pi) - 1e-9)
+        k1 = math.floor((hi - a) / (2 * math.pi) + 1e-9)
+        for turn in range(k0, k1 + 1):
+            at = a + 2 * math.pi * turn
+            order = angle if rising else -angle
+            i = float(np.interp(at if rising else -at, order, np.arange(len(angle))))
+            k = min(len(xy) - 2, int(i))
+            t = i - k
+            top = float(z[k] + (z[k + 1] - z[k]) * t)
+            if best is None or top > best[0]:
+                best = (top, xy[k] + (xy[k + 1] - xy[k]) * t, normal[k])
+        top, p, n = best
+        u = np.array([math.cos(a), math.sin(a)])
+        outer = np.array([cx, cy]) + u * (radius + reach)
+        inner = np.array([cx, cy]) + u * (radius - reach)
+        # (left, right of its way: its left normal points out or in)
+        feet = (outer, inner) if float(n @ u) > 0 else (inner, outer)
+        row = [p[0], p[1], top]
+        for q in feet:
+            row += [q[0], q[1], height_at(h, cell, q[0], q[1])]
+        piers.append([round(float(v), 1) for v in row])
+    mast = [round(float(v), 1) for v in (cx, cy, float(z.max()) + MAST_CAP,
+                                          height_at(h, cell, cx, cy), MAST)]
+    return piers, mast
+
+
 def _edges_ground(xy, wide, h, cell):
     """The ground under a deck's two edges at each point: [[left of its way, right]]
     (px). A stone deck's (hub-decks.ts): where a kart cannot drive under it (less
@@ -495,7 +626,7 @@ def lantern_spots(decks=None):
     for deck in DECKS if decks is None else decks:
         if deck["style"] != "stone":
             continue
-        xy = centre_line(deck["line"])
+        xy = line_of(deck)
         _, normal = _frame(xy)
         off = deck["half"] + deck.get("rim", RIM) / 2
         for k in lantern_points(len(xy) - 1):
@@ -556,8 +687,15 @@ def lay_decks(props, prop_types, h, attrs, cell, seed, decks=None):
         if np.abs(bank).max() > 0:
             laid["bank"] = [round(float(b), 3) for b in bank]
         laid["rails"] = _rails(deck, s)
-        laid["piers"] = _portals(deck, xy, z, h, cell) if deck["style"] in SUSPENDED \
-            else _piers(deck, xy, z, s, h, attrs, cell, out, rng)
+        for key in ("lip", "land", "catch"):
+            if key in deck:
+                laid[key] = deck[key]
+        if deck["style"] in SUSPENDED:
+            laid["piers"] = _portals(deck, xy, z, h, cell)
+        elif deck["style"] in HELIX:
+            laid["piers"], laid["mast"] = _columns(deck, xy, z, h, cell)
+        else:
+            laid["piers"] = _piers(deck, xy, z, s, h, attrs, cell, out, rng)
         if deck["style"] == "stone":
             laid["ground"] = _edges_ground(xy, deck["half"] + laid["rim"], h, cell)
         out.append(laid)
@@ -586,7 +724,9 @@ def lay_decks(props, prop_types, h, attrs, cell, seed, decks=None):
             at = _near(deck, x, y, UNDER)
             if (at is not None and at - height_at(h, cell, x, y) < TALL) or any(
                     math.hypot(x - p[k], y - p[k + 1]) < FOOT
-                    for p in deck["piers"] for k in (3, 6)):
+                    for p in deck["piers"] for k in (3, 6)) or (
+                    "mast" in deck and math.hypot(x - deck["mast"][0],
+                                                  y - deck["mast"][1]) < FOOT):
                 removed[n] = True
     print("decks: %d decks, %d props removed under them" % (len(out),
                                                            int(removed.sum())))
@@ -662,6 +802,10 @@ def deck_faults(decks, h, attrs, props, prop_types, cell):
         s = _along(xy)
         # Its ends: on the ground at its height, or on another deck's end
         for k, nxt in ((0, 1), (len(line) - 1, len(line) - 2)):
+            # (a lip, a reception: an end in the air, their flight checked below)
+            end = "start" if k == 0 else "end"
+            if end in (deck.get("lip"), deck.get("catch")):
+                continue
             joined = _joined(decks, deck, line[k])
             out = (xy[k] - xy[nxt]) / np.linalg.norm(xy[k] - xy[nxt])
             if joined is not None:
@@ -728,9 +872,29 @@ def deck_faults(decks, h, attrs, props, prop_types, cell):
         over = z - high >= PIER_MIN + 6
         marks = sorted(stations + [float(v) for v in s[~over]])
         gaps = np.diff(marks) if len(marks) > 1 else np.array([s[-1]])
-        if len(gaps) and gaps.max() > MAX_SPAN and deck["style"] not in SUSPENDED:
+        if len(gaps) and gaps.max() > MAX_SPAN and \
+                deck["style"] not in SUSPENDED + HELIX:
             faults.append("%s: %d px without a pier at %d px" % (
                 name, gaps.max(), marks[int(gaps.argmax())]))
+        # A helix's columns: never under its roadway; its mast on the ground, off the
+        # roads, the lava and the deep water
+        if deck["style"] in HELIX:
+            for pier in deck["piers"]:
+                for k in (3, 6):
+                    if deck_at(deck, pier[k], pier[k + 1]) is not None:
+                        faults.append("%s: a column under its roadway at (%d, %d)" % (
+                            name, pier[k], pier[k + 1]))
+            mx, my, _, mz, _ = deck.get("mast", (0, 0, 0, 0, 0))
+            flag = _flag(attrs, cell, mx, my)
+            if "mast" not in deck or abs(height_at(h, cell, mx, my) - mz) > FOOT_OFF:
+                faults.append("%s: its mast is not on the ground" % name)
+            elif flag & (A_ROAD | A_BRIDGE | A_LAVA) or \
+                    (flag & A_WATER and not flag & A_WADE):
+                faults.append("%s: its mast on a road or in the water at (%d, %d)" % (
+                    name, mx, my))
+        # A lip's flight
+        if deck.get("lip"):
+            faults += lip_faults(deck, decks, h, attrs, cell)
         # The room under it: over a road, over another deck
         for x, y, top, k in footprint(deck):
             ground = height_at(h, cell, x, y)
@@ -761,6 +925,12 @@ def deck_faults(decks, h, attrs, props, prop_types, cell):
             else:
                 continue
             break
+    # A reception: reached by a lip at full speed
+    for deck in decks:
+        if deck.get("catch") and not any(
+                lip_landing(other, decks, h, attrs, cell, v)[1] == deck["id"]
+                for other in decks if other.get("lip") for v in LIP_FULL):
+            faults.append("%s: no lip lands on its reception" % deck["id"])
     # Nothing standing through them
     for prop in props:
         name = prop_types[prop[0]]
@@ -771,6 +941,68 @@ def deck_faults(decks, h, attrs, props, prop_types, cell):
             if at is not None and 0 < at - height_at(h, cell, prop[1], prop[2]) < TALL / 2:
                 faults.append("a %s under %s at (%d, %d)" % (name, deck["id"], prop[1],
                                                              prop[2]))
+    return faults
+
+
+def lip_landing(deck, decks, h, attrs, cell, speed):
+    """A kart leaving a deck's lip at `speed` (px per tick), the engine's rules
+    (platforms.py simulate: its vertical speed the grade's at its last segment, as
+    racer.service.ts updateHeight leaves a deck): (what it lands on: "deck" (a
+    deck's lane), "rim" (a deck's rail), "ground", "water", "lava" or "off" (beyond the
+    island), the deck's id or None, how far from the lip (px), its ticks in the air)"""
+    from platforms import simulate
+    line = np.asarray(deck["line"], float)
+    e, b = (0, 1) if deck["lip"] == "start" else (len(line) - 1, len(line) - 2)
+    run = math.hypot(*(line[e, :2] - line[b, :2]))
+    grade = (line[e, 2] - line[b, 2]) / (run or 1.0)
+    strip = {"a": list(line[b]), "b": list(line[e]),
+             "launch": min(grade * speed, MAX_RISE)}
+    hit = {}
+
+    def floor(x, y, z):
+        # (the highest of the ground and the decks there the kart can step onto)
+        best = height_at(h, cell, x, y)
+        hit["on"] = None
+        for other in decks:
+            at = deck_at(other, x, y)
+            if at is not None and at[0] <= z + PLATFORM_STEP and at[0] > best:
+                best = at[0]
+                hit["on"] = (other["id"], abs(at[1]) > other["half"])
+        return best
+
+    x, y, far, ticks, flag = simulate(strip, h, attrs, cell, speed, floor)
+    if not (0 <= x <= (h.shape[1] - 1) * cell and 0 <= y <= (h.shape[0] - 1) * cell) \
+            or ticks >= 2000:
+        return "off", None, far, ticks
+    if hit.get("on"):
+        name, rim = hit["on"]
+        return ("rim" if rim else "deck"), name, far, ticks
+    if flag & A_LAVA:
+        return "lava", None, far, ticks
+    if flag & A_WATER:
+        return "water", None, far, ticks
+    return "ground", None, far, ticks
+
+
+def lip_faults(deck, decks, h, attrs, cell):
+    """A lip's flight (see the module): at full speed (LIP_FULL) on its `land`, else on
+    a deck's lane or dry ground; at every speed (platforms.py FLIGHT_SPEEDS) never on a
+    rail nor off the island: [why]"""
+    from platforms import FLIGHT_SPEEDS
+    faults = []
+    for v in sorted(set(LIP_FULL) | {round(float(v), 2) for v in FLIGHT_SPEEDS}):
+        what, name, far, _ = lip_landing(deck, decks, h, attrs, cell, v)
+        if v in LIP_FULL:
+            if deck.get("land") and name != deck["land"] or what not in ("deck",
+                                                                         "ground"):
+                faults.append("%s: at full speed (%.1f px a tick) its lip's flight "
+                              "ends %d px off in %s, not on %s" % (
+                                  deck["id"], v, far, name or what,
+                                  deck.get("land", "a deck or dry ground")))
+        elif what in ("rim", "off"):
+            faults.append("%s: at %.1f px a tick its lip's flight ends %d px off %s" % (
+                deck["id"], v, far, "on a rail" if what == "rim" else
+                "beyond the island"))
     return faults
 
 
@@ -884,11 +1116,113 @@ def views(info, heights, attrs, out_dir):
     img.save(os.path.join(out_dir, "etape3-profil.png"))
 
 
+#: The test decks (selftest; none of them on the island). A helix of 2.5 turns round
+#: (2000, 2000), its centre line's radius 150 px, from the ground (100) up to 320, its
+#: last 200 px level, so that the rope bridge leaving its top end north, tangent to
+#: it, never lies a few px over its last turn (DECK_CLEAR), down onto a plateau at
+#: 320; the same helix too tight (30 px between floors); a lip 160 px high, 10 % up,
+#: over a lava pool, and its reception 40 px beyond, 150 px high, over the pool too
+TEST_HELIX = {"id": "test-helix", "style": "helix", "half": 52.0,
+              "helix": {"centre": (2000, 2000), "radius": 150.0, "from": 0.0,
+                        "turns": 2.5, "way": 1},
+              "profile": [(0, "ground"), (8, "ground"), (-200, 320.2), (-1, 320.2)]}
+TEST_HELIX_OUT = {"id": "test-helix-out", "style": "suspended", "half": 52.0,
+                  "line": [(1850, 2000), (1850, 1600)],
+                  "profile": [(0, "deck"), (-1, "ground")], "ease": 24.0}
+TEST_TIGHT = {"id": "test-tight", "style": "helix", "half": 52.0,
+              "helix": {"centre": (1000, 3800), "radius": 150.0, "from": 0.0,
+                        "turns": 2.5, "way": -1},
+              "profile": [(0, "ground"), (8, "ground"), (-1, 175.2)]}
+TEST_LIP = {"id": "test-lip", "style": "iron", "half": 52.0,
+            "line": [(3000, 3500), (3600, 3500)],
+            "profile": [(0, "ground"), (8, "ground"), (-120, 148.0), (-1, 160.0)],
+            "lip": "end", "land": "test-catch"}
+TEST_CATCH = {"id": "test-catch", "style": "iron", "half": 52.0,
+              "line": [(3640, 3500), (4160, 3500)],
+              "profile": [(0, 150.0), (-8, "ground"), (-1, "ground")],
+              "catch": "start"}
+
+
+def test_island():
+    """The made-up island of the test decks: 300 x 300 points of 16 px, level at 100,
+    a plateau at 320 north of the helix, a lava pool under the lip's flight"""
+    cell = 16.0
+    h = np.full((300, 300), 100.0)
+    attrs = np.zeros((300, 300), np.uint8)
+    h[:int(1640 / cell) + 1, int(1760 / cell):int(1940 / cell) + 1] = 320.0
+    attrs[int(3420 / cell):int(3580 / cell) + 1,
+          int(3606 / cell + 0.5):int(3700 / cell + 0.5) + 1] = A_LAVA
+    return h, attrs, cell
+
+
+def selftest(out=None):
+    """The test decks laid on the test island, checked: the helix and its way off
+    without a fault, the tight helix crossing itself, the lip's flight reaching its
+    reception at full speed, falling in the lava slowly (`out`: the laid decks
+    written there, JSON)"""
+    h, attrs, cell = test_island()
+    ok = True
+
+    def expect(what, cond):
+        nonlocal ok
+        print("%s: %s" % ("ok" if cond else "FAILED", what))
+        ok = ok and cond
+
+    _, good = lay_decks([], [], h, attrs, cell, 1, [TEST_HELIX, TEST_HELIX_OUT])
+    faults = deck_faults(good, h, attrs, [], [], cell)
+    for fault in faults:
+        print("  " + fault)
+    expect("a helix and its way off: no fault", not faults)
+    helix = good[0]
+    line = np.asarray(helix["line"])
+    expect("its columns: %d pairs, its mast" % len(helix["piers"]),
+           len(helix["piers"]) == HELIX_STATIONS and len(helix["mast"]) == 5)
+    radii = sorted({round(math.hypot(p[k] - 2000, p[k + 1] - 2000))
+                    for p in helix["piers"] for k in (3, 6)})
+    expect("its columns outside its rims: at %s px from its centre" % radii,
+           radii == [83, 217])
+    bank = np.asarray(helix["bank"])
+    expect("banked toward its centre (%.2f)" % bank.max(), bank.max() == HELIX_BANK)
+    s = _along(line[:, :2])
+    floors = np.interp(s[(s > 300) & (s < s[-1] - 942)] + 2 * math.pi * 150, s,
+                       line[:, 2]) - line[(s > 300) & (s < s[-1] - 942), 2]
+    expect("its floors %d to %d px apart" % (floors.min(), floors.max()),
+           floors.min() >= 75)
+    tight = lay_decks([], [], h, attrs, cell, 1, [TEST_TIGHT])[1]
+    faults = deck_faults(tight, h, attrs, [], [], cell)
+    expect("a helix too tight: crosses itself", any("crosses itself" in f
+                                                     for f in faults))
+    _, jump = lay_decks([], [], h, attrs, cell, 1, [TEST_LIP, TEST_CATCH])
+    faults = deck_faults(jump, h, attrs, [], [], cell)
+    for fault in faults:
+        print("  " + fault)
+    expect("a lip and its reception: no fault", not faults)
+    for v in (0.6, 1.0, 1.4, 1.6, 3.0):
+        what, name, far, ticks = lip_landing(jump[0], jump, h, attrs, cell, v)
+        print("  at %.1f px a tick: %s %s, %d px off, %d ticks" % (
+            v, what, name or "", far, ticks))
+    expect("slowly in the lava", lip_landing(jump[0], jump, h, attrs, cell, 0.6)[0]
+           == "lava")
+    expect("at full speed on its reception",
+           all(lip_landing(jump[0], jump, h, attrs, cell, v)[1] == "test-catch"
+               for v in LIP_FULL))
+    short = dict(jump[1], line=[[x + 60, y, z] for x, y, z in jump[1]["line"]])
+    faults = deck_faults([jump[0], short], h, attrs, [], [], cell)
+    expect("a reception too far: its lip's flight told", any(
+        "full speed" in f for f in faults) and any("no lip lands" in f for f in faults))
+    if out:
+        with open(out, "w") as f:
+            json.dump(good + jump, f)
+    return ok
+
+
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
     sys.path.insert(0, here)
-    from check_island import load
     argv = sys.argv[1:]
+    if argv and argv[0] == "--selftest":
+        sys.exit(0 if selftest(argv[1] if len(argv) > 1 else None) else 1)
+    from check_island import load
     out_dir = None
     if "--views" in argv:
         k = argv.index("--views")
