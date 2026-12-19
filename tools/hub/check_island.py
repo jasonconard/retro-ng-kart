@@ -46,12 +46,15 @@ from mars_base import check as check_mars_base
 from alpine_north import check as check_alpine_north
 from north_relief import check as check_north_relief
 from highlands_west import check as check_highlands_west
+from rare_fauna import check as check_rare_fauna
 from open_lands import check as check_open_lands
 from biome_fauna import check as check_biome_fauna
 from treant import check as check_treants
+from hint_steles import check as check_hint_steles
 from pirate_cove import check as check_pirate_cove
 from lava_walls import check as check_lava_walls
 from lava_floor import check as check_lava_floor
+from npcs import check as check_npcs
 from lava_arch import check as check_lava_arch
 from mars_relief import check as check_mars_relief
 from gorge_sky import check as check_gorge_sky
@@ -1130,6 +1133,11 @@ def main():
     more, west_report = check_highlands_west(info, h, a, biomes, props)
     report["north-west heights"] = west_report.get("north-west", "")
     problems += more
+    # The rare animals (rare_fauna.py): the white fox's places by its shrine, on dry
+    # ground off the roads, clear of the props
+    more, rare_report = check_rare_fauna(info, h, a, props)
+    report["rare fauna"] = rare_report.get("rare fauna", "")
+    problems += more
     # The open lands' places (open_lands.py): each place a site, its pieces on level
     # ground off the roads and the water, a path reaching it; the ducks on the lake
     more, open_report = check_open_lands(info, h, a, biomes, props)
@@ -1144,6 +1152,11 @@ def main():
     # forest, off the roads, the water and the lava
     more, treant_report = check_treants(info, h, a, biomes, props)
     report["treants"] = treant_report.get("treants", "")
+    problems += more
+    # The hint steles (hint_steles.py): each one listed and placed, in its biome, off
+    # the roads and the water, on flat ground, at its distance from its animal's site
+    more, stele_report = check_hint_steles(info, h, a, biomes, props)
+    report.update(stele_report)
     problems += more
     # The pirates' hideout (pirate_cove.py): its site, its canal joined to the open
     # sea, its ship, its cave among the tunnels, its chest, its landing at its floor
@@ -1167,6 +1180,11 @@ def main():
     # its top
     more, floor_report = check_lava_floor(info, h, a, props)
     report.update(floor_report)
+    problems += more
+    # The talking characters (npcs.py): Brumaire and Boulon, a name and a line each,
+    # their prop at their foot, off the roads, the water and the lava
+    more, npc_report = check_npcs(info, h, a, props)
+    report.update(npc_report)
     problems += more
     # Tharsis' relief (mars_relief.py): 4 to 8 dust devils, each loop whole on the red
     # ground, off the roads and the water

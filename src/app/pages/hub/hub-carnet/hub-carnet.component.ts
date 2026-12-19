@@ -43,6 +43,7 @@ import {
   PadButtonComponent,
 } from "../../../shared/pad-key/pad-key.component";
 import { CarnetPictoComponent } from "./carnet-picto.component";
+import { CarnetRareFoxComponent } from "./carnet-rare-fox.component";
 import { CarnetPageComponent, CarnetMapTarget } from "./carnet-page.component";
 import {
   CarnetEntry,
@@ -99,6 +100,7 @@ const MEDAL_NAMES = ["de bronze", "d'argent", "d'or"] as const;
     PadButtonComponent,
     CarnetPictoComponent,
     CarnetPageComponent,
+    CarnetRareFoxComponent,
     DiagonalStaggerDirective,
   ],
   host: {
@@ -146,8 +148,14 @@ export class HubCarnetComponent implements OnDestroy {
     places: this.carnet.places(),
     species: this.carnet.species(),
   }));
-  private readonly places = computed(() => placeEntries(this.save()));
-  private readonly species = computed(() => speciesEntries(this.save()));
+  private readonly places = computed(() =>
+    placeEntries(this.save(), Date.now(), (id) => this.carnet.photo(id))
+  );
+  private readonly species = computed(() =>
+    speciesEntries(this.save(), Date.now(), this.carnet.hintsRead(), (id) =>
+      this.carnet.photo(id)
+    )
+  );
 
   readonly states = computed(() =>
     this.tab() === "places"
@@ -345,6 +353,12 @@ export class HubCarnetComponent implements OnDestroy {
 
   /** A card's line under its name: a place's first words, a hint, an animal's home */
   sub(entry: CarnetEntry): string {
+    // (a rare animal: its stele's poem once read, else where its stele hides)
+    if (entry.rare && !entry.found) {
+      return entry.rare.hintRead
+        ? entry.rare.poem
+        : `Indice non trouvé : une stèle se cache dans les ${entry.rare.region}.`;
+    }
     if (entry.kind === "place") {
       return entry.found
         ? (entry.place?.description.split(/[!.:;?]/)[0] ?? "")

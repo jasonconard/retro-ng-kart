@@ -6,6 +6,7 @@
   [class.buttons-left]="buttonsLeft()"
   [style.--touch-scale]="buttonScale()"
   [style.--touch-row.px]="touchRow()"
+  [class.stele-open]="!!steles.card()"
 >
   <div class="hub-screen" #screen></div>
   @if (letterbox()) {
@@ -234,7 +235,22 @@
     <app-coin-gain class="coin-gain" />
     <app-notice-pile class="notice-pile" [class.running]="!!challenges.run()" />
   }
+  @if (!pauseOpen() && !hub.loading() && !hub.raceHud()) {
+    <!-- A hint stele by the kart: its poem, open by itself (hint-steles.ts) -->
+    <app-stele-card class="stele-card" [class.large]="!isTouchScreen" />
+  }
   <app-carnet-pointer />
+  @if (
+    !hub.raceHud() &&
+    !challenges.run() &&
+    !pauseOpen() &&
+    !letterbox() &&
+    !hub.loading()
+  ) {
+    <!-- A talking character near: its bubble over its head (none in a race, a
+      challenge, the pause, the cinema view) -->
+    <app-hub-talk />
+  }
 
   @if (multi.active()) {
     <!-- The online party: its players' dots, their number, its code (its host

@@ -284,6 +284,13 @@ $wide: "(min-width: 1000px) and (min-height: 521px)";
     object-fit: cover;
   }
 
+  // (a discovery's photo over its picto's or its drawing's box: the whole card)
+  &.picto img,
+  &.rare-thumb img {
+    position: absolute;
+    inset: 0;
+  }
+
   &.picto {
     display: flex;
     align-items: center;
@@ -380,6 +387,149 @@ $wide: "(min-width: 1000px) and (min-height: 521px)";
   .unknown & {
     color: $rr-text-3;
   }
+}
+
+// ---- The rare animals (design « 11 · Faune rare », « 3 · Carnet · animaux rares ») ----
+
+.chip.rare {
+  border-color: $rr-azure;
+  background: rgba($rr-azure, 0.2);
+  color: $rr-text-2;
+
+  &.on {
+    border: 2px solid $rr-azure;
+    background: rgba($rr-azure, 0.32);
+    color: $rr-text;
+  }
+}
+
+.card.rare {
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 12px;
+  background: #0b1826;
+
+  &:not(.unknown) {
+    border: 1.5px solid $rr-azure;
+    box-shadow: 0 0 14px rgba($rr-azure, 0.25);
+  }
+  // (its « ✦ RARE » badge on the left: « Nouveau » on the right)
+  .new {
+    right: 8px;
+    left: auto;
+  }
+  .card-body {
+    gap: 3px;
+    padding: 7px 8px 8px;
+    background: $rr-bg;
+  }
+  .card-name {
+    color: $rr-text;
+    font-size: 12px;
+    font-style: normal;
+    font-weight: 800;
+  }
+}
+
+.rare-thumb {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: #0e1b2a;
+
+  &.hinted {
+    background: radial-gradient(
+      circle at 50% 50%,
+      rgba($rr-azure, 0.13),
+      #0e1b2a 70%
+    );
+  }
+  &.seen {
+    background: radial-gradient(
+      circle at 50% 50%,
+      rgba(191, 244, 255, 0.53) 0%,
+      #1a3a5a 38%,
+      #0e1b2a 70%
+    );
+  }
+}
+
+.rare-ask {
+  display: flex;
+  color: rgba(255, 255, 255, 0.27);
+  font-size: 30px;
+}
+
+.rare-region {
+  color: $rr-azure;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+}
+
+.rare-mark {
+  display: flex;
+  color: rgba($rr-azure, 0.4);
+  font-size: 34px;
+}
+
+.conditions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 0 8px;
+}
+
+.condition {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.08);
+  color: $rr-text;
+  font-size: 8px;
+  font-weight: 700;
+  white-space: nowrap;
+
+  app-icon {
+    color: $rr-azure;
+    font-size: 10px;
+  }
+}
+
+.rare-badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: $rr-azure;
+  color: $rr-ink;
+  font-size: 8px;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.rare-seen,
+.rare-sub {
+  color: $rr-text-2;
+  font-size: 9px;
+  line-height: 1.3;
+  white-space: normal;
+}
+
+.rare-seen {
+  color: $rr-azure;
+}
+
+.rare-sub.poem {
+  color: $rr-text;
+  font-style: italic;
 }
 
 .empty {

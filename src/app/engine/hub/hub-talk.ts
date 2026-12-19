@@ -1,0 +1,160 @@
+import { Camera, Vector3 } from "three";
+import type { IslandNpc } from "./island";
+
+/*
+ * The talking characters (PNJ): a speech bubble over the head of the one the kart
+ * comes near (tools/hub/npcs.py lays them, island.json's `npcs` lists them). Only the
+ * bubble for now: nothing to press, no choice. The hub's page holds the bubble
+ * (pages/hub/hub-talk); the hub moves it each frame (HubService.aimTalk: its style's
+ * transform, no change detection), and says which character speaks and whether it
+ * shows (a signal, changed only when that changes).
+ */
+
+/** The bubble appears within this distance of the kart (map px)... */
+export const TALK_NEAR = 220;
+/** ...and fades out beyond this one (the gap: no flicker on its edge) */
+export const TALK_FAR = 260;
+/** The bubble's anchor this far over the head's top (px, world) */
+export const TALK_OVER = 1;
+/** The head this far inside the screen's edge at least (share of its half size) */
+export const TALK_EDGE = 0.92;
+/** The ground between the eye and the head looked at in this many points */
+export const TALK_SIGHT_STEPS = 10;
+/** The ground hides the head when it rises this far over the line of sight (px) */
+export const TALK_SIGHT_TOLERANCE = 1.5;
+
+/** What the bubble shows: who speaks, what, whether it shows (else fading out) */
+export interface HubTalkShown {
+  npc: IslandNpc;
+  line: string;
+  on: boolean;
+}
+
+/** A point of the screen (CSS px, the page's) */
+export interface TalkPoint {
+  x: number;
+  y: number;
+}
+
+/** The canvas' box on the page (a DOMRect's) */
+export interface TalkCanvas {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * A world point (world: x, -map y, height) on the screen: the page's px, null behind
+ * the camera or out of the screen (TALK_EDGE)
+ */
+export function talkScreen(
+  world: Vector3,
+  camera: Camera,
+  canvas: TalkCanvas,
+  out: TalkPoint,
+  scratch = new Vector3()
+): TalkPoint | null {
+  const at = scratch.copy(world).project(camera);
+  if (
+    at.z > 1 ||
+    at.z < -1 ||
+    Math.abs(at.x) > TALK_EDGE ||
+    Math.abs(at.y) > TALK_EDGE
+  ) {
+    return null;
+  }
+  out.x = canvas.left + (at.x + 1) * 0.5 * canvas.width;
+  out.y = canvas.top + (1 - at.y) * 0.5 * canvas.height;
+  return out;
+}
+
+/**
+ * The head seen from the eye (world points): the ground (map px: `groundAt(x, y)`)
+ * nowhere over the line between them (a hill, a bank in between hides it)
+ */
+export function talkInSight(
+  eye: Vector3,
+  head: Vector3,
+  groundAt: (x: number, y: number) => number
+): boolean {
+  for (let k = 1; k < TALK_SIGHT_STEPS; k++) {
+    const t = k / TALK_SIGHT_STEPS;
+    const x = eye.x + (head.x - eye.x) * t;
+    const y = eye.y + (head.y - eye.y) * t;
+    const z = eye.z + (head.z - eye.z) * t;
+    if (groundAt(x, -y) > z + TALK_SIGHT_TOLERANCE) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Who speaks: the character nearest the kart within TALK_NEAR (kept until TALK_FAR),
+ * its bubble on while its head is on the screen and seen; a line each time the kart
+ * comes near, in turn. Hidden (a race, the pause, the cinema view): nobody near.
+ */
+export class HubTalk {
+  /** The character near, its bubble fading in or out (null: none) */
+  private near: IslandNpc | null = null;
+  private shown: HubTalkShown | null = null;
+  /** Each character's next line (its index) */
+  private readonly turns = new Map<string, number>();
+
+  constructor(readonly npcs: readonly IslandNpc[]) {}
+
+  /**
+   * The frame's: the kart at (x, y) (map px); `hidden`: no bubble at all; `seen`: the
+   * character's head on the screen and in sight. The bubble's state now, the same
+   * object as long as it does not change (null: none, nor fading out)
+   */
+  update(
+    x: number,
+    y: number,
+    hidden: boolean,
+    seen: (npc: IslandNpc) => boolean
+  ): HubTalkShown | null {
+    let near = this.near;
+    if (hidden) {
+      near = null;
+    } else if (!near || Math.hypot(near.x - x, near.y - y) > TALK_FAR) {
+      near = null;
+      let best = TALK_NEAR;
+      for (const npc of this.npcs) {
+        const d = Math.hypot(npc.x - x, npc.y - y);
+        if (d <= best) {
+          best = d;
+          near = npc;
+        }
+      }
+    }
+    if (near !== this.near) {
+      this.near = near;
+      if (near) {
+        const turn = this.turns.get(near.id) ?? 0;
+        this.turns.set(near.id, turn + 1);
+        this.shown = {
+          npc: near,
+          line: near.lines[turn % near.lines.length] ?? "",
+          on: false,
+        };
+      }
+    }
+    const shown = this.shown;
+    if (!shown) {
+      return null;
+    }
+    const on = !hidden && near === shown.npc && seen(shown.npc);
+    if (on !== shown.on) {
+      this.shown = { ...shown, on };
+    }
+    return this.shown;
+  }
+
+  /** Forgets the bubble (the island left, the bubble gone) */
+  reset() {
+    this.near = null;
+    this.shown = null;
+  }
+}

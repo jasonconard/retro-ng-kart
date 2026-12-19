@@ -55,6 +55,13 @@ export class MotionBlur {
   readonly quad: ThreeWebGPU.QuadMesh;
   /** The quad drawing the target hazed only (no blur: one sample) */
   readonly hazeQuad: ThreeWebGPU.QuadMesh;
+  /**
+   * Each quad alone in a scene, drawn as a scene (not by QuadMesh.render): see render
+   */
+  readonly blurPass: ThreeWebGPU.Scene;
+  readonly hazePass: ThreeWebGPU.Scene;
+  /** The quads' camera (their triangle placed by its vertex node: any will do) */
+  readonly camera: ThreeWebGPU.OrthographicCamera;
   private readonly strength: { value: number };
   private readonly aspect: { value: number };
   private readonly haze: { value: number };
@@ -88,9 +95,17 @@ export class MotionBlur {
     for (let i = 1; i < BLUR_SAMPLES; i++) {
       sum = sum.add(TSL.texture(map, st.sub(toMiddle.mul(step.mul(i)))));
     }
+    // (the screen's triangle, as QuadMesh.render sets it while it draws: kept here,
+    // the quads drawn as scenes)
+    const corner = (values: number[]) =>
+      TSL.array(values.map((v) => TSL.float(v)))
+        .element(TSL.vertexIndex)
+        .toFloat();
+    const screen = TSL.vec4(corner([-1, -1, 3]), corner([3, -1, -1]), 0, 1);
     const make = (name: string, color: ThreeWebGPU.Node<"vec4">) => {
       const material = new webgpu.MeshBasicNodeMaterial();
       material.colorNode = color;
+      material.vertexNode = screen;
       // (the alpha kept as drawn: the races' canvas is see-through)
       material.blending = webgpu.NoBlending;
       material.depthTest = false;
@@ -103,6 +118,15 @@ export class MotionBlur {
     this.materials = [blurred, hazed];
     this.quad = new webgpu.QuadMesh(blurred);
     this.hazeQuad = new webgpu.QuadMesh(hazed);
+    this.camera = new webgpu.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    const pass = (quad: ThreeWebGPU.QuadMesh) => {
+      quad.frustumCulled = false;
+      const scene = new webgpu.Scene();
+      scene.add(quad);
+      return scene;
+    };
+    this.blurPass = pass(this.quad);
+    this.hazePass = pass(this.hazeQuad);
     this.size = new webgpu.Vector2();
   }
 
@@ -131,7 +155,13 @@ export class MotionBlur {
     // (seconds, wrapped: the sines' precision kept)
     this.time.value = (performance.now() / 1000) % 600;
     this.aspect.value = size.x / Math.max(1, size.y);
-    (blurred ? this.quad : this.hazeQuad).render(renderer);
+    // (as a scene, not QuadMesh.render: three draws a QuadMesh to the screen without
+    // its multisampling, straight on the canvas, and the next pass drawn to the screen
+    // with it (the discovery's mirror, hub-mirror.ts) loads the multisampled buffer
+    // instead, the frame before the blur or the haze, and resolves it over the whole
+    // canvas: the island frozen under the mirror. Drawn as a scene, with the
+    // multisampling as any other: the buffer holds this frame)
+    renderer.render(blurred ? this.blurPass : this.hazePass, this.camera);
   }
 
   /**
@@ -149,8 +179,8 @@ export class MotionBlur {
     renderer.setRenderTarget(previous);
     return Promise.all([
       compiled,
-      renderer.compileAsync(this.quad, this.quad.camera),
-      renderer.compileAsync(this.hazeQuad, this.hazeQuad.camera),
+      renderer.compileAsync(this.blurPass, this.camera),
+      renderer.compileAsync(this.hazePass, this.camera),
     ]).catch(() => undefined);
   }
 

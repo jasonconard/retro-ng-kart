@@ -157,6 +157,8 @@ export interface IslandInfo {
   sites: IslandSite[];
   /** The bosses' arenas (tools/hub/boss_arenas.py; boss/boss-catalog.ts decodes them) */
   bosses?: unknown;
+  /** The hint steles (tools/hub/hint_steles.py; carnet/hint-steles.ts decodes them) */
+  hintSteles?: unknown;
   /**
    * Places named on the signposts that are not sites (a trail's end: Skjaldvik), their
    * rows in the names' atlas after the sites' (signposts.py SIGN_NAMES)
@@ -212,6 +214,11 @@ export interface IslandInfo {
    * (chunks.ts: their models drawn afar, hub-props.ts farRoofSpireParts)
    */
   towers?: [number, number, number, number][];
+  /**
+   * The rare animals' places (tools/hub/rare_fauna.py; hub-rare-fox.ts): a species'
+   * spots [x, y, turn] (map px, degrees as a prop's)
+   */
+  rareFauna?: { species: string; spots: [number, number, number][] }[];
   rivers: [number, number][][];
   /**
    * The big rivers' fords (tools/hub/fords.py: shallow from bank to bank): x, y, the
@@ -219,6 +226,8 @@ export interface IslandInfo {
    */
   fords?: [number, number, number, number, number][];
   propTypes: string[];
+  /** The talking characters, a bubble over their head (tools/hub/npcs.py, hub-talk.ts) */
+  npcs?: IslandNpc[];
   minimap: string;
   minimapScale: number;
   /** The big map's sharper image (the island's map, M), its map px per pixel: absent,
@@ -230,6 +239,22 @@ export interface IslandInfo {
   shore?: string;
   shoreStride?: number;
   shoreScale?: number;
+}
+
+/**
+ * A talking character (tools/hub/npcs.py): its foot (map px), its head's height over
+ * the ground (px: its bubble's anchor), the point the kart is put on to look at it
+ * (hubDebug.npc), its name and its lines (shown in turn, one each time the kart comes
+ * near)
+ */
+export interface IslandNpc {
+  id: string;
+  name: string;
+  x: number;
+  y: number;
+  head: number;
+  view: [number, number];
+  lines: string[];
 }
 
 /**
@@ -949,6 +974,9 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   // (the desert's dinosaur egg: the egg itself, hub-props.ts DINO_EGG; its nest round
   // it the kart drives over)
   dinoegg: 7.5,
+  // (the talking characters' bodies: Vieux Brumaire, hub-props.ts villager, his staff
+  // inside)
+  villager: 2.4,
   // (Skjaldvik, the Viking village: its pieces' own, SOLID_VARIANTS, the biggest
   // here)
   vikingvillage: [14.2, 30.4],
@@ -985,6 +1013,8 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   // the blast furnace's plinth here)
   lavaworks: 20,
   lavaprop: [15.5, 9.5],
+  // (the hint steles by the roads: their plinth, hub-props.ts HINT_STELE)
+  hintstele: [5.5, 2.5],
 };
 /**
  * The props drawn in variants (a bit of their hue each) whose variants stop the kart

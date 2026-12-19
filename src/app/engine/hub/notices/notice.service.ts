@@ -27,7 +27,9 @@ export interface ZoneProgress {
 /** A card of the notifications' pile (left, under the place's name or the map) */
 export interface Notice {
   id: number;
-  kind: "success" | "place" | "species" | "boss";
+  kind: "success" | "place" | "species" | "boss" | "hint";
+  /** Its own color, whatever its kind: a rare animal's azure card */
+  tone?: "rare";
   /** « Succès débloqué », « Lieu découvert »... */
   eyebrow: string;
   name: string;
@@ -47,12 +49,13 @@ export interface Notice {
   left: number;
 }
 
-/** A boss first (the top of the pile), a success, then a discovery */
+/** A boss first (the top of the pile), a success, then a discovery (a hint read too) */
 const RANKS: Record<Notice["kind"], number> = {
   boss: -1,
   success: 0,
   place: 1,
   species: 1,
+  hint: 1,
 };
 const rank = (notice: Notice) => RANKS[notice.kind];
 

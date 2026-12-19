@@ -33,6 +33,15 @@
     --tone: #{$rr-green};
     --tone-line: #{rgba($rr-green, 0.67)};
   }
+  // (a rare animal's hint read on a stele: its azure, the stele's card's)
+  &.hint {
+    --tone: #{$rr-hint};
+    --tone-line: #{rgba($rr-hint, 0.67)};
+  }
+  // (a rare animal: azure, design « 11 · Faune rare », Notif · animal rare)
+  &.rare {
+    --tone: #{$rr-azure};
+  }
   // (an open boss: red, glowing, on top of the pile)
   &.boss {
     --tone: #{$rr-red};
@@ -86,9 +95,27 @@
   }
 }
 
+// (a phone on its side: the glass square, to the right of the card, as high as it)
 @media (max-height: 520px) {
+  .notice:has(.mirror) {
+    flex-direction: row;
+    width: max-content;
+    max-width: calc(100vw - 32px);
+
+    .body {
+      width: 240px;
+      min-height: 78px;
+      box-sizing: border-box;
+    }
+  }
+
   .mirror {
-    height: 72px;
+    order: 1;
+    align-self: stretch;
+    width: 78px;
+    height: auto;
+    border-bottom: 0;
+    border-left: 1.5px solid var(--tone-line);
   }
 }
 
@@ -118,6 +145,9 @@
   }
   .boss & {
     background: linear-gradient(180deg, #ff8a6b 0%, $rr-red 50%, #c21e3a 100%);
+  }
+  .hint & {
+    color: $rr-ink;
   }
 }
 

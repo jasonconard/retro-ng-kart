@@ -8,6 +8,7 @@ import {
   CarnetPicto,
   CarnetPlace,
   CarnetRegionId,
+  CarnetCondition,
   CarnetSpecies,
   CarnetVariant,
 } from "../../../engine/hub/carnet/carnet-catalog";
@@ -34,6 +35,12 @@ export interface CarnetEntry {
   /** When found (ms), 0: not yet */
   at: number;
   thumb?: string;
+  /** Its discovery photo (the device's), in place of its thumbnail, its picto */
+  photo?: string;
+  /** Its photo's date (ms) */
+  photoAt?: number;
+  /** « Reprendre la photo »: a new one at its next visit */
+  retake?: boolean;
   picto?: CarnetPicto;
   tint?: string;
   /** Animals seen */
@@ -41,6 +48,18 @@ export interface CarnetEntry {
   /** A collection's colors, seen or not */
   variants: { variant: CarnetVariant; seen: boolean }[];
   curiosity: boolean;
+  /**
+   * A rare animal's card (group `rare`): its hint read (the stele's poem and its
+   * conditions shown while not seen), the region its stele hides in, its poem's first
+   * sentence, its conditions, when and in what weather it was seen
+   */
+  rare?: {
+    hintRead: boolean;
+    region: string;
+    poem: string;
+    conditions: readonly CarnetCondition[];
+    seen: string;
+  };
   /** On the map (% of the island), a place's first point */
   mapX: number;
   mapY: number;
@@ -89,13 +108,31 @@ export function longDate(at: number, now = Date.now()): string {
 
 const REGION_NAMES = new Map(CARNET_REGIONS.map((r) => [r.id, r.name]));
 
+/** A discovery's photo on the device (its URL), null: none */
+export type CarnetPhotoOf = (id: string) => string | null;
+
+/** A found record's photo fields (none: its drawing) */
+function photoFields(
+  id: string,
+  record: { photoAt?: number; retake?: boolean } | undefined,
+  photoOf: CarnetPhotoOf
+): Pick<CarnetEntry, "photo" | "photoAt" | "retake"> {
+  const photo = record ? photoOf(id) : null;
+  return {
+    ...(photo && record?.photoAt ? { photo, photoAt: record.photoAt } : {}),
+    ...(record?.retake ? { retake: true } : {}),
+  };
+}
+
 export function placeEntries(
-  save: CarnetSave,
-  now = Date.now()
+  save: Pick<CarnetSave, "places" | "species">,
+  now = Date.now(),
+  photoOf: CarnetPhotoOf = () => null
 ): CarnetEntry[] {
   return CARNET_PLACES.map((place) => {
     const record = save.places[place.id];
     return {
+      ...photoFields(place.id, record, photoOf),
       id: place.id,
       kind: "place",
       name: place.name,
@@ -117,13 +154,49 @@ export function placeEntries(
   });
 }
 
-export function speciesEntries(
-  save: CarnetSave,
+/** « Vu le 19 déc. à 23:40 · brume féérique » (the island's clock, its weather) */
+export function seenLine(
+  record: { at: number; clock: string; weather: string },
   now = Date.now()
+): string {
+  const date = shortDate(record.at, now);
+  const words: Record<string, string> = {
+    "Aujourd'hui": "aujourd'hui",
+    Hier: "hier",
+  };
+  const day = words[date] ?? `le ${date}`;
+  const weather = record.weather ? ` · ${record.weather.toLowerCase()}` : "";
+  return `Vu ${day} à ${record.clock}${weather}`;
+}
+
+/** A poem's first sentence, in quotes (« Quand la brume ... sanctuaire. ») */
+export function firstSentence(text: string): string {
+  const end = text.search(/[!.?](\s|$)/);
+  return `« ${end >= 0 ? text.slice(0, end + 1) : text} »`;
+}
+
+export function speciesEntries(
+  save: Pick<CarnetSave, "places" | "species">,
+  now = Date.now(),
+  hints: ReadonlySet<string> = new Set(),
+  photoOf: CarnetPhotoOf = () => null
 ): CarnetEntry[] {
   return CARNET_SPECIES.map((species) => {
     const record = save.species[species.id];
+    const rare =
+      species.group === "rare"
+        ? {
+            hintRead: hints.has(species.id),
+            region: species.hintRegion
+              ? (REGION_NAMES.get(species.hintRegion) ?? "")
+              : "",
+            poem: firstSentence(species.hint ?? ""),
+            conditions: species.conditions ?? [],
+            seen: record ? seenLine(record, now) : "",
+          }
+        : undefined;
     return {
+      ...photoFields(species.id, record, photoOf),
       id: species.id,
       kind: "species",
       name: species.name,
@@ -140,6 +213,7 @@ export function speciesEntries(
         seen: !!record?.variants.includes(k),
       })),
       curiosity: !!species.curiosity,
+      ...(rare ? { rare } : {}),
       mapX: 0,
       mapY: 0,
       group: species.group,

@@ -6,6 +6,9 @@ import {
 } from "@angular/core";
 import {
   LucideAnchor,
+  LucideCamera,
+  LucideRefreshCw,
+  LucideUndo2,
   LucideMedal,
   LucideCompass,
   LucideTimerOff,
@@ -23,6 +26,8 @@ import {
   LucideCircleOff,
   LucideCloud,
   LucideCloudRain,
+  LucideCloudFog,
+  LucideLandmark,
   LucideDroplets,
   LucideCoins,
   LucideCpu,
@@ -54,6 +59,7 @@ import {
   LucideShuffle,
   LucideSnowflake,
   LucideSparkles,
+  LucideScrollText,
   LucideStar,
   LucideSwords,
   LucideTarget,
@@ -182,6 +188,7 @@ const ICONS: Record<string, LucideIcon> = {
   mountain: LucideMountain,
   brush: LucideBrush,
   sparkles: LucideSparkles,
+  "scroll-text": LucideScrollText,
   wrench: LucideWrench,
   play: LucidePlay,
   shuffle: LucideShuffle,
@@ -222,6 +229,11 @@ const ICONS: Record<string, LucideIcon> = {
   "rotate-cw": LucideRotateCw,
   clock: LucideClock,
   navigation: LucideNavigation,
+  "cloud-fog": LucideCloudFog,
+  landmark: LucideLandmark,
+  camera: LucideCamera,
+  "refresh-cw": LucideRefreshCw,
+  "undo-2": LucideUndo2,
 };
 
 /** A Lucide icon by name: `<app-icon name="flag" />`, sized by the font size. */

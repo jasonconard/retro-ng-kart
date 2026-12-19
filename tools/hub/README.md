@@ -2257,6 +2257,24 @@ swarms), 9 -> 24; 4 ducks' families. wildlife.py's own reshuffled elsewhere (its
 follow the props before it). The ducks' model ~280 triangles for three (the
 wildlife's 26: < 4 000, hub-props.spec.ts).
 
+### The rare animals (`rare_fauna.py`)
+
+The notebook's « ✦ Animaux rares », shown only at their own hours and weathers (the
+game never draws them at random: their places are laid here). The first one, the white
+fox of the « Sanctuaire du Renard blanc » (`hw-sanctuaire`, highlands_west.py; not its
+two stone foxes on their pedestals): COUNT (3) places on a ring 82-130 px from the
+shrine's point, within 100° of the hall's front (its path's way), on dry, even ground
+(6 px over 14 px), off the roads, the paths (22 px), the water and the lava, 14 px from
+any prop, 48 px apart, each facing the shrine (±25°). Its random numbers:
+`SEED + 8500` (the candidates' order, the turns). The export calls `rare_fauna` once
+every prop is laid (it only reads them) and writes island.json's `rareFauna`:
+`[{"species": "renard-blanc", "spots": [[x, y, turn], ...]}]` (map px, a prop's turn in
+degrees); check_island.py's `check` wants its 3 places on the ring, off the roads and
+the water, clear of the props. The game (hub-rare-fox.ts) shows it from 21 h to 5 h
+when the sakura biome's weather is a mist, at one place a night (the island's night:
+`floor((hours + 3) / 24)` modulo 3). Its places now: (6 871, 2 479), (7 032, 2 500),
+(7 034, 2 435).
+
 ### The poorest biomes' animals (`biome_fauna.py`)
 
 A player's wish (« encore quelques animaux »). Measured first: the wildlife per biome
@@ -2834,6 +2852,33 @@ vallée des forges » (its id `lava-works` kept, its points the valley's).
 `python tools/hub/lava_floor.py [island dir] [--view PNG]` checks an exported island,
 draws etape4-fond-dessus.png.
 
+### The talking characters: speech bubbles (`npcs.py`)
+
+Characters with a speech bubble over their head (only the bubble for now: no forced
+weather, no dialogue choice). The engine (`hub-talk.ts`, the page's `hub-talk`
+component) fades the bubble in when the kart is within 220 px and the head is on the
+screen and not behind the relief, out beyond 260 px; never in a race, a challenge, the
+pause or the cinema view. Each character is exported in `island.json`'s `npcs`: `id`,
+`name`, its foot `x`, `y` (map px), `head` (px over the ground: the bubble's anchor),
+`view` (the point `hubDebug.npc(id)` puts the kart on, turned toward it) and `lines`
+(shown in turn, one per approach). Add one by adding it to `place_npcs`.
+
+- « Vieux Brumaire »: an old villager (`villager`, the last prop type, at scale 150,
+  ~9.6 model units high; solid, `SOLID_PROPS`; 362 triangles near, 99 in its far
+  model) by the street of the sakura hills' hidden village (ninja_village.py): along
+  the spur road within 220 px of `TARGET` (6 110, 3 770), 44 to 62 px off its
+  centreline, the clearest spot nearest the target (no road, water or lava within 10
+  px, nothing standing within 22 px, the ground level within 4 px), turned toward the
+  street (± 8°, `SEED + 8700`); the small things under him removed. Today at (6 105,
+  3 701).
+- « Boulon », Lava Works' foreman robot already laid by `lava_floor.py`
+  (`FOREMAN_AT`): only his bubble (head 22.5 px, view 120 px toward `FOREMAN_FACES`).
+
+`island1_map.py --export` calls `place_npcs` last of the props (after the bosses'
+arenas): nothing else moves. `check_island.py` runs `npcs.check`: both characters
+there with a name and a line (90 characters at most), their prop at their foot, off
+the roads, the water and the lava, their view point dry.
+
 ### Lava Works' dangers: ladles, spouts, the chimney's bombs (`lava_hazards.py`)
 
 Step 3 of the crater's track: its dangers, as traps of the circuits' (a group of
@@ -2897,6 +2942,40 @@ the wildlife has none), compiled with the other creatures.
   off the roads, the water and the lava.
 
 Today: 2 treants, at (13003, 7241) and (15852, 7300); debug view `fauna-treant`.
+
+### The hint steles (`hint_steles.py`)
+
+A carved stone by a road telling, in a short poem, where and when a rare animal shows
+itself (design « 11 · Faune rare, stèles, PNJ », frame « 2 · Stèle d'indice »). One
+for now: the white fox's (`renard-blanc`), in the Collines sakura, far from its shrine
+(highlands_west.py's « Sanctuaire du Renard blanc », hw-sanctuaire, (6 950, 2 500)).
+
+- `hintstele` (one prop each, scale 100, hub-props.ts `hintStele`, `HINT_STELE`): a grey
+  slab on its plinth, its top rounded, a fox's glyph glowing azure on both faces (bright
+  triangles), three engraved lines, moss and stones at its foot; ~21 px high, 176
+  triangles; its far model (FAR_MODELS, beyond 420 px) its plinth, slab and glyph, 34.
+  It stops the kart (island.ts SOLID_PROPS, its plinth's box). Compiled at the load with
+  the other props (a mesh per type).
+- `place_hint_steles` (export, last of the props after the bosses' arenas, SEED +
+  8600): the island's roads (not the trails nor the circuits) sampled every 24 px, a spot
+  58 px off the centreline on either side, 1 500 to 3 000 px from the site, its biome all
+  round (48 px), off every ribbon (20 px from its edge), the water, the lava and the
+  bridges, on flat ground (3 px of spread within 28 px, the road beside it within 5 px:
+  seen from it), 450 px from the sites (island.json's, the places' too), 36 px from
+  every prop not a plant nor a creature; sorted by flatness and distance to 2 250 px,
+  one of the 6 best (120 px apart) drawn. Turned to face its road; the plants within 22
+  px removed. island.json's `hintSteles`: `[{id, species, x, y, direction}]`.
+- The engine (carnet/hint-steles.ts): the card opens by itself within 80 px, closes
+  beyond 110 px (in a fade), not in a race nor during a challenge; its first reading
+  writes the hint into the notebook's save (`hints`, CarnetService.readHint) and tells
+  « Indice trouvé · Renard blanc » in the pile. `hubDebug.stele()`: the kart on the
+  road in front of it.
+- `check` (check_island.py, « hint_steles »): each one listed and placed, in its biome,
+  off the roads, the water and the lava, on flat ground, at its distance from its site.
+
+Today: the white fox's stele at (5 014, 4 483), 2 771 px south-west of the shrine, by
+the main road climbing from the Dojo Sakura toward the north-east, ~120 px south-west
+of the junction of the trail going north to the coast.
 
 ### The woods' variety (`woodland.py`)
 

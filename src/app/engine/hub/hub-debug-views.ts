@@ -25,9 +25,15 @@ import type { PowerId } from "../models/power";
  * `?hubRenderer=nodes` (WebGPURenderer on its WebGL 2 backend) or `nodes-webgpu`
  * (on WebGPU), or `hubDebug.nodes()` (`"webgpu"`: kept for the tab's session, the
  * page reloaded; `hubDebug.nodes(false)`: the setting's again).
+ * A talking character: `hubDebug.npc("brumaire")` (the kart before it, turned to it).
+ * A rare animal: `hubDebug.rare("renard-blanc")` (the night and the fog forced, the
+ * kart put in front of it).
  * The heat haze: `hubDebug.haze(1)` (forced, 0..1; no argument: the lava's).
  * Lava Works' rising lava: `hubDebug.lava("warn")` ("low", "warn", "high"; no
  * argument: its cycle's again).
+ * The notebook's photos: `hubDebug.photo("village")` (taken again now, its view).
+ * The hint steles: `hubDebug.stele()` (the kart on the road in front of the first one,
+ * facing it: its card opens).
  * The measures: `await hubDebug.perf()` (CPU and GPU ms per frame over 300 frames,
  * the island's load), `hubDebug.perfGpu()` first for WebGPU's timestamp queries.
  * The names: village, mine-night, maize, sunflowers, beach, snow, tharsis (and
@@ -411,10 +417,18 @@ export interface HubDebugHost {
   debugHour(hour: number | null, frozen?: boolean): string;
   /** A weather forced where one stands (null: the island's own again) */
   debugWeather(weather: string | null): string;
+  /** A rare animal shown: its night and its mist forced, the kart put near it */
+  debugRare(id: string): Promise<string>;
   /** The heat haze forced (0..1; null: the lava's again) */
   debugHaze(amount: number | null): string;
   /** The rising lava's phase forced (null: its cycle's again) */
   debugLava(phase: "low" | "warn" | "high" | null): string;
+  /** The kart put before a talking character (its id: "brumaire") */
+  debugNpc(id: string): Promise<string>;
+  /** The kart taken in front of a hint stele (its index), its card opening */
+  debugStele(index: number): Promise<string>;
+  /** A place's discovery photo taken again now (none: the nearest place found) */
+  debugPhoto(id: string | null): string;
 }
 
 /** The console's commands (window.hubDebug), for this hub */
@@ -450,12 +464,23 @@ export function installHubDebug(host: HubDebugHost) {
     hour: (hour: number | null = null, frozen = false) =>
       host.debugHour(hour, frozen),
     weather: (weather: string | null = null) => host.debugWeather(weather),
+    // (a rare animal at once: its night and its mist, the kart near it,
+    // `hubDebug.rare("renard-blanc")`)
+    rare: (id = "renard-blanc") => host.debugRare(id),
     // (the heat haze forced, `hubDebug.haze(1)`; no argument: the lava's again)
     haze: (amount: number | null = null) => host.debugHaze(amount),
     // (Lava Works' rising lava forced, `hubDebug.lava("high")`; no argument: its
     // cycle's again)
     lava: (phase: "low" | "warn" | "high" | null = null) =>
       host.debugLava(phase),
+    // (the kart before a talking character, turned to it: `hubDebug.npc("brumaire")`;
+    // an unknown id lists them)
+    npc: (id = "brumaire") => host.debugNpc(id),
+    // (in front of the white fox's hint stele, its card opening: `hubDebug.stele()`)
+    stele: (index = 0) => host.debugStele(index),
+    // (a place's notebook photo taken again now, its view: `hubDebug.photo("village")`;
+    // no argument: the nearest place found; a species': at its next sighting)
+    photo: (id: string | null = null) => host.debugPhoto(id),
     // (the GPU's time: its timestamp queries, the island reloaded)
     perfGpu: (on = true) => {
       if (on) {

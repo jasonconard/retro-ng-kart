@@ -46,6 +46,7 @@ from gorge_sky import lay as lay_gorge_sky
 from gorge_back import (BACK_ROAD as GORGE_BACK_PX, lay as lay_gorge_back,
                         plateau_path as gorge_plateau_path)
 from gorge_mine import lay as lay_gorge_mine, site as gorge_mine_site
+from rare_fauna import rare_fauna
 from highlands_west import (lay as lay_highlands_west, sites as highlands_sites,
                             wildlife as highlands_wildlife)
 from open_lands import (lay as lay_open_lands, light as open_light,
@@ -74,6 +75,7 @@ from crystal_trails import lay_crystal_trails
 from crystal_waste import carve_crystal_waste, place_crystal_waste_props
 from desert_sites import place_desert_sites
 from boss_arenas import place_boss_arenas
+from hint_steles import place_hint_steles
 from dino_egg import place_dino_egg
 from dragon_bones import place_dragon_bones
 from viking_village import pier_path, place_viking_village, village_light
@@ -100,6 +102,7 @@ from neon_harbour import QUAY as HARBOUR_QUAY, REACH as HARBOUR_REACH, dress_har
     mast_light
 from neon_rooftop import dress_rooftop, spire_light, tower_light
 from ninja_village import dress_ninja_village
+from npcs import place_npcs
 from quays import lay_quays, quay_shore
 from promenade import lay_promenade
 from orbital_base import dress_orbital
@@ -1533,7 +1536,13 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               # variants, one mesh each (hub-props.ts LAVA_WORKS, LAVA_PROP); its
               # lava falls down the crater's wall. Their smoke and sparks: gorgesteam
               # 2048, 4096, 8192, 16384)
-              "lavaworks", "lavaprop", "lavafall"]
+              "lavaworks", "lavaprop", "lavafall",
+              # (the talking characters: Vieux Brumaire, the old villager of the sakura
+              # hills' hidden village, npcs.py)
+              "villager",
+              # (the hint steles by the roads, their glyph glowing in azure: a rare
+              # animal's poem, hint_steles.py)
+              "hintstele"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -3893,9 +3902,27 @@ def export(data, out_dir, holes=()):
     props, boss_arenas = place_boss_arenas(props, PROP_TYPES, boss_h, attrs, biomes,
                                            names, sites, boss_squares, CELL,
                                            SEED + 6900)
+    # The talking characters (npcs.py: Brumaire by the hidden village's street, Lava
+    # Works' foreman already laid; their own random numbers, last of the props:
+    # nothing else moves, the small things under Brumaire taken away)
+    props, npcs = place_npcs(props, PROP_TYPES, boss_h, attrs,
+                             [resample_px(r) for r in data["roads"]], CELL, SEED + 8700)
     levelled = np.abs(boss_h - hq * HEIGHT_UNIT) > 1e-6
     fin["h"][levelled] = boss_h[levelled]
     hq = np.round(boss_h / HEIGHT_UNIT).astype(np.int16)
+    # The hint steles by the roads (hint_steles.py: a flat spot by an island's road in
+    # its biome, far from its animal's site, the plants under it removed; its own
+    # random numbers: last of the props, on the ground as written)
+    # (every site island.json lists: the places' too, the shrine its stele hints at)
+    listed_sites = sites + gorge_place_sites(hq * HEIGHT_UNIT, CELL) + \
+        [gorge_mine_site(hq * HEIGHT_UNIT, CELL)] + \
+        mars_sites(hq * HEIGHT_UNIT, CELL) + alpine_sites(hq * HEIGHT_UNIT, CELL) + \
+        highlands_sites(hq * HEIGHT_UNIT, CELL) + open_sites(hq * HEIGHT_UNIT, CELL) + \
+        [pirate_site(hq * HEIGHT_UNIT, CELL)]
+    props, hint_steles = place_hint_steles(
+        props, PROP_TYPES, hq * HEIGHT_UNIT, attrs, biomes, names,
+        [resample_px(r) for r in data["roads"]], all_roads, road_halves, listed_sites,
+        CELL, SEED + 8600)
     rcols, rrows = W // REGION, H // REGION
     for ry in range(rrows):
         for rx in range(rcols):
@@ -3976,6 +4003,11 @@ def export(data, out_dir, holes=()):
         [(s["x"], s["y"]) for s in sites], tunnels, CELL, SEED + 2700)
     print("boost pads: %d (%s...)" % (len(boost_pads), ", ".join(
         "(%d, %d)" % tuple(p[:2]) for p in boost_pads[:4])))
+    # The rare animals' places (rare_fauna.py: the white fox by its shrine; once every
+    # prop is laid, which it only reads; its own random numbers)
+    rare = rare_fauna(hq * HEIGHT_UNIT, attrs, props, PROP_TYPES, CELL,
+                      [resample_px(r) for r in data["roads"]] + trails + late_paths,
+                      sites + highlands_sites(hq * HEIGHT_UNIT, CELL), SEED + 8500)
     island = {
         "format": ISLAND_FORMAT,
         "id": "island1", "name": "Île n°1",
@@ -3989,15 +4021,9 @@ def export(data, out_dir, holes=()):
         "waterColor": list(WATER_COLOR), "iceColor": list(ICE_COLOR),
         # (Gorge rouage's places last, the north mountain's after them: `unsigned`,
         # `quiet`, nothing else read them)
-        "sites": sites + gorge_place_sites(hq * HEIGHT_UNIT, CELL) +
-        [gorge_mine_site(hq * HEIGHT_UNIT, CELL)] +
-        # (the Mars places' too, mars_base.py)
-        mars_sites(hq * HEIGHT_UNIT, CELL) +
-        alpine_sites(hq * HEIGHT_UNIT, CELL) +
-        highlands_sites(hq * HEIGHT_UNIT, CELL) +
-        open_sites(hq * HEIGHT_UNIT, CELL) +
-        # (the pirates' hideout's, pirate_cove.py)
-        [pirate_site(hq * HEIGHT_UNIT, CELL)],
+        # (the Mars places' too, mars_base.py; the pirates' hideout's, pirate_cove.py:
+        # listed_sites, before the hint steles)
+        "sites": listed_sites,
         # (the places named on the signposts that are not sites: after the sites; the
         # late places' after them, sign_late_places; Gorge rouage's last,
         # sign_forks_and_gorge)
@@ -4041,6 +4067,9 @@ def export(data, out_dir, holes=()):
         # The bosses' arenas: their floor's middle, its radius (px), the kart's way in,
         # the notebook's zone that unlocks them (boss_arenas.py, hub-boss.ts)
         "bosses": boss_arenas,
+        # The hint steles: their id, the species they hint at, their foot (map px), the
+        # way they face (degrees, the props'); hint_steles.py, hint-steles.ts
+        "hintSteles": hint_steles,
         # The props driven onto: strips from a to b (x, y, height, map px), half
         # their driven width, their rims; surfaces, their heights on a grid
         # (platforms.py, hub-platforms.ts)
@@ -4055,11 +4084,17 @@ def export(data, out_dir, holes=()):
         # tower's model seen afar)
         "towers": [[round(cx), round(cy), round(reach), round(ground, 1)]
                    for cx, cy, reach, ground in raised_towers(fin["h"], CELL)],
+        # The rare animals' places: [{species, spots: [[x, y, turn], ...]}] (map px,
+        # degrees; rare_fauna.py, hub-rare-fox.ts)
+        "rareFauna": rare,
         "rivers": [resample_px(r) for r in data["river_paths"]],
         # The big rivers' fords: [x, y, the stream's way there (degrees), the water's
         # width (px), the river's index] (fords.py)
         "fords": fords,
         "propTypes": PROP_TYPES,
+        # The talking characters: their foot, their head's height, the kart's view
+        # point, their name and lines (npcs.py, hub-talk.ts)
+        "npcs": npcs,
         "minimap": "minimap.png", "minimapScale": 32,
         "mapImage": "map.png", "mapImageScale": MAP_IMAGE_SCALE,
         "shore": "shore.png", "shoreStride": SHORE_STRIDE,

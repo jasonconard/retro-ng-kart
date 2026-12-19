@@ -46,9 +46,11 @@ import {
   MathUtils,
   Object3D,
   PerspectiveCamera,
+  RenderTarget,
   Scene,
   Vector3,
 } from "three";
+import { encodePhoto } from "./carnet/carnet-photos";
 import {
   DRIFT_PICS,
   DriftFire,
@@ -98,6 +100,7 @@ import {
 import { FarTerrain } from "./hub-far";
 import { HubLandmarks, Landmark, loadLandmarks } from "./hub-landmarks";
 import { HubAirship } from "./hub-airship";
+import { HubRareFox, RARE_FOX_BIOME, RARE_FOX_SPECIES } from "./hub-rare-fox";
 import { HubSky } from "./hub-sky";
 import { DAY_LENGTH, HubClockService } from "./hub-clock.service";
 import {
@@ -196,6 +199,11 @@ import {
 import { playWaterNoise, waterNoiseVolume } from "./water-noise";
 import { Actions } from "../ai/ai-driver";
 import { CarnetService, CarnetToast } from "./carnet/carnet.service";
+import {
+  HintSteleService,
+  decodeHintSteles,
+  steleFront,
+} from "./carnet/hint-steles";
 import { HubMirror, mirrorAngle } from "./hub-mirror";
 import {
   HUB_RENDERER_KEY,
@@ -224,6 +232,14 @@ import {
 } from "./hub-compile-watch";
 import { HUB_PERF_KEY, HubPerf, HubPerfResult } from "./hub-perf";
 import { placeFocus } from "./hub-place-view";
+import {
+  HubTalk,
+  HubTalkShown,
+  TALK_OVER,
+  TalkPoint,
+  talkInSight,
+  talkScreen,
+} from "./hub-talk";
 import {
   FaunaFocus,
   FaunaSeedReader,
@@ -355,6 +371,11 @@ const SEA_LEVEL = -1;
 /** Under this frame rate the discovery's mirror keeps its last image (hub-mirror.ts) */
 const MIRROR_MIN_FPS = 40;
 /**
+ * A discovery's photo (the notebook's): taken this long after its view starts (ms:
+ * the mirror faded in, the camera settled on it)
+ */
+const PHOTO_DELAY = 800;
+/**
  * The discovery's triangle: its ring round the kart on the screen (CSS px, a share of
  * the canvas's height within these bounds), flattened this much (lying on the ground)
  */
@@ -407,6 +428,8 @@ const NO_LIGHTS: readonly number[] = [];
 const TELEPORT_SEARCH = 240;
 /** ...and this far from any of them all round (the kart, its camera behind it: px) */
 const TELEPORT_CLEARANCE = 24;
+/** hubDebug.stele: the kart this far in front of the stele (px: on its road) */
+const STELE_DEBUG_AWAY = 58;
 /** The map's nearest ground to a point in the water: searched this far (px)... */
 const LAND_SEARCH = 4000;
 /** ...on rings this far apart (px) */
@@ -594,6 +617,7 @@ export class HubService implements HubDebugHost {
   private settings = inject(SettingsService);
   readonly clock = inject(HubClockService);
   private carnet = inject(CarnetService);
+  private readonly steles = inject(HintSteleService);
   private readonly notices = inject(NoticeService);
   private drivers = inject(DriverService);
   /** An online party: the other players' karts, this one's sent to them */
@@ -622,6 +646,18 @@ export class HubService implements HubDebugHost {
   readonly rendererNotice = signal<string | null>(null);
   /** The wind's direction on screen (degrees clockwise from up: where it blows to) */
   readonly windArrow = signal(0);
+  /**
+   * The talking character near the kart, its bubble's line, on or fading out
+   * (hub-talk.ts; the hub's page shows it, pages/hub/hub-talk)
+   */
+  readonly talk = signal<HubTalkShown | null>(null);
+  /** The bubble's element, moved over the character's head each frame (aimTalk) */
+  talkSlot: HTMLElement | null = null;
+  private talker: HubTalk | null = null;
+  private talkerIsland: Island | null = null;
+  private readonly talkHead = new Vector3();
+  private readonly talkScratch = new Vector3();
+  private readonly talkAt: TalkPoint = { x: 0, y: 0 };
   /** The island's view (hub-camera.ts; V cycles through them, kept in the settings) */
   readonly view = computed<HubView>(() =>
     hubViewOf(this.settings.settings().hubView)
@@ -724,6 +760,10 @@ export class HubService implements HubDebugHost {
   private mineBats: MineBats | null = null;
   /** Gorge rouage's airship, seen by the notebook (hub-airship.ts) */
   private airship: HubAirship | null = null;
+  /** The shrine's white fox, the first rare animal (hub-rare-fox.ts) */
+  private rareFox: HubRareFox | null = null;
+  /** Its biome's index (its weather: the shrine's) */
+  private rareFoxBiome = -1;
   /** The island's mist, drawn by the shaders (hub-mist.ts) */
   private mist: HubMist | null = null;
   private wadeLine: WadeLine | null = null;
@@ -1027,6 +1067,7 @@ export class HubService implements HubDebugHost {
       };
       this.pads = island.info.sites.filter((site) => site.entry === "pad");
       this.bossArenas = decodeBossArenas(island.info.bosses);
+      this.steles.setSteles(decodeHintSteles(island.info.hintSteles));
       this.bossArmed = false;
       this.onPad = this.padAt(spawn.x, spawn.y);
       this.doors = new HubDoors(island.info.sites);
@@ -1515,6 +1556,7 @@ export class HubService implements HubDebugHost {
     this.bossMarkers?.dispose();
     this.bossMarkers = null;
     this.carnet.clearToasts();
+    this.steles.close();
     this.carnet.mirror.set(false);
     this.mirror?.dispose();
     this.mirror = null;
@@ -1580,6 +1622,8 @@ export class HubService implements HubDebugHost {
     this.mineBats?.dispose();
     this.mineBats = null;
     this.airship = null;
+    this.rareFox?.dispose();
+    this.rareFox = null;
     this.mist?.dispose();
     this.mist = null;
     this.wadeLine = null;
@@ -1845,6 +1889,14 @@ export class HubService implements HubDebugHost {
     this.crater.addHalo(scene, farScene);
     this.mineBats = new MineBats(island);
     this.airship = HubAirship.find(this.landmarks, island.info.propTypes);
+    // (the white fox: in the scene from now on, hidden, compiled with it)
+    this.rareFox = HubRareFox.create(island);
+    this.rareFoxBiome = island.info.biomes.findIndex(
+      (biome) => biome.id === RARE_FOX_BIOME
+    );
+    if (this.rareFox) {
+      scene.add(this.rareFox.group);
+    }
     scene.add(this.lamps.ray);
     this.mist = new HubMist(weatherLevel !== "off", profile.mistDetail);
     this.props = new HubProps(
@@ -2372,6 +2424,51 @@ export class HubService implements HubDebugHost {
     return level > 0 && !!this.craterCull?.hides(level);
   }
 
+  /**
+   * The kart put before a talking character (its view point: up the street from it),
+   * turned toward it (hubDebug.npc("brumaire")); its ids when unknown
+   */
+  async debugNpc(id: string): Promise<string> {
+    const npcs = this.island?.info.npcs ?? [];
+    const npc = npcs.find((one) => one.id === id);
+    if (!npc || !this.player) {
+      return `PNJ inconnu : ${npcs.map((one) => one.id).join(", ")}`;
+    }
+    this.setPaused(false);
+    const spot = await this.teleport(npc.view[0], npc.view[1]);
+    const player = this.player;
+    if (!spot || !player) {
+      return `${npc.name} : téléportation refusée`;
+    }
+    player.rotation = player.prevRotation = hubDebugRotation({
+      ...spot,
+      lookX: npc.x,
+      lookY: npc.y,
+    } as HubDebugView);
+    return `${npc.name} (${npc.x}, ${npc.y})`;
+  }
+
+  /** The kart on the road in front of a hint stele, facing it (hubDebug.stele) */
+  async debugStele(index: number): Promise<string> {
+    const stele = this.steles.steles()[index];
+    if (!stele) {
+      return "pas de stèle d'indice sur cette île";
+    }
+    const front = steleFront(stele, STELE_DEBUG_AWAY);
+    const spot = await this.teleport(front.x, front.y);
+    const player = this.player;
+    if (!spot || !player) {
+      return "stèle d'indice : téléportation refusée";
+    }
+    player.rotation = player.prevRotation = hubDebugRotation({
+      x: spot.x,
+      y: spot.y,
+      lookX: stele.x,
+      lookY: stele.y,
+    } as HubDebugView);
+    return `stèle d'indice ${stele.id} (${stele.x}, ${stele.y})`;
+  }
+
   debugLava(phase: LavaPhase | null): string {
     this.lavaForced =
       phase === "low" || phase === "warn" || phase === "high" ? phase : null;
@@ -2789,6 +2886,7 @@ export class HubService implements HubDebugHost {
     stages.lap("autre");
     this.renderDiscovery(x, y, delta, now);
     stages.lap("découverte : cadre");
+    this.aimTalk(x, y);
     if (!this.silent) {
       this.kartSound();
     }
@@ -2821,6 +2919,12 @@ export class HubService implements HubDebugHost {
         x: Math.round(x),
         y: Math.round(y),
       });
+      // The hint steles' cards (opened near one: not in a race; held while it waits)
+      let steleMode: "drive" | "hold" | "off" = this.paused ? "hold" : "drive";
+      if (this.race) {
+        steleMode = "off";
+      }
+      this.steles.observe(x, y, steleMode);
       // The notebook: the places and the animals near the kart (not while it waits,
       // nor in a race)
       if (!this.paused && !this.race) {
@@ -2840,6 +2944,11 @@ export class HubService implements HubDebugHost {
         );
         if (airship) {
           animals.push(airship);
+        }
+        // (the shrine's white fox: out, near, on screen)
+        const rare = this.rareFox?.sighting(camera, x, y);
+        if (rare) {
+          animals.push(rare);
         }
         this.carnet.observe(
           x,
@@ -2957,12 +3066,23 @@ export class HubService implements HubDebugHost {
         toast.time,
         placeView ? mirrorAngle(placeView, side, groundAt, blocked) : side
       );
+      // (its photo for the notebook, its view settled; never in a race)
+      const photo = toast.photo;
+      if (photo && mirror && !this.race) {
+        mirror.takePhoto(now + PHOTO_DELAY, (target) =>
+          this.readPhoto(photo, target)
+        );
+      }
     }
     this.compileWatch.lap("découverte : angle");
     const canvas = renderer.domElement.getBoundingClientRect();
     this.aimPointer(placeView ? this.placeAim : focus, canvas);
     if (!mirror?.active) {
       return;
+    }
+    // (a race started meanwhile: no photo, no frame drawn for it)
+    if (this.race && mirror.photoPending) {
+      mirror.cancelPhoto();
     }
     const slot = this.carnet.mirrorSlot?.getBoundingClientRect() ?? null;
     this.compileWatch.lap("découverte : mise en page");
@@ -2980,6 +3100,51 @@ export class HubService implements HubDebugHost {
       groundAt,
       blocked,
       () => this.compileWatch.lap("découverte : image")
+    );
+  }
+
+  /**
+   * A discovery's photo drawn (hub-mirror.ts): read back from the GPU without waiting
+   * (readRenderTargetPixelsAsync), encoded by the browser (webp, ~20 KB), kept by the
+   * notebook (IndexedDB). Its rows read top first on both backends (the mirror's quad
+   * flips its v for the same reason).
+   */
+  private readPhoto(id: string, target: RenderTarget) {
+    const renderer = this.renderer;
+    if (!renderer) {
+      return;
+    }
+    const { width, height } = target;
+    const started = performance.now();
+    void renderer
+      .readRenderTargetPixelsAsync(target, 0, 0, width, height)
+      .then((pixels) => encodePhoto(pixels as Uint8Array, width, height))
+      .then((photo) => {
+        this.lastPhoto = {
+          id,
+          bytes: photo?.size ?? 0,
+          ms: Math.round(performance.now() - started),
+        };
+        return photo ? this.carnet.storePhoto(id, photo) : false;
+      })
+      .catch((error: unknown) => console.warn("Photo du carnet :", error));
+  }
+
+  /** The last photo taken: its size, its time read and encoded (hubDebug.photo) */
+  private lastPhoto: { id: string; bytes: number; ms: number } | null = null;
+
+  /** A place's notebook photo taken again now (hubDebug.photo; the last one's size) */
+  debugPhoto(id: string | null): string {
+    const at = this.position();
+    if (!at || this.race) {
+      return "pas sur l'île (ou en course)";
+    }
+    const last = this.lastPhoto;
+    return (
+      this.carnet.photoNow(id, at.x, at.y) +
+      (last
+        ? ` · la précédente : ${last.id}, ${(last.bytes / 1024).toFixed(1)} Ko, lue et encodée en ${last.ms} ms`
+        : "")
     );
   }
 
@@ -3014,6 +3179,51 @@ export class HubService implements HubDebugHost {
       Math.cos(bearing) * radius * POINTER_FLAT;
     pointer.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px) rotate(${bearing.toFixed(3)}rad)`;
     pointer.style.visibility = "visible";
+  }
+
+  /**
+   * The talking character near the kart (hub-talk.ts): its bubble over its head on
+   * the screen (its slot's transform, the page's px), on while its head is on the
+   * screen and in sight; none in a race, the pause or the cinema view
+   */
+  private aimTalk(x: number, y: number) {
+    const island = this.island;
+    if (!island) {
+      return;
+    }
+    if (this.talkerIsland !== island) {
+      this.talkerIsland = island;
+      this.talker = new HubTalk(island.info.npcs ?? []);
+    }
+    const talker = this.talker;
+    if (!talker || talker.npcs.length === 0) {
+      return;
+    }
+    const slot = this.talkSlot;
+    const camera = this.camera;
+    const canvas = this.renderer.domElement.getBoundingClientRect();
+    const hidden =
+      !slot || !!this.race || this.paused || this.view() === "cinema";
+    const groundAt = (gx: number, gy: number) => island.heightAt(gx, gy);
+    let placed = false;
+    const shown = talker.update(x, y, hidden, (npc) => {
+      const head = this.talkHead.set(
+        npc.x,
+        -npc.y,
+        island.heightAt(npc.x, npc.y) + npc.head + TALK_OVER
+      );
+      placed =
+        talkScreen(head, camera, canvas, this.talkAt, this.talkScratch) !==
+        null;
+      return placed && talkInSight(camera.position, head, groundAt);
+    });
+    if (shown !== this.talk()) {
+      this.talk.set(shown);
+    }
+    if (slot && shown && placed) {
+      const at = this.talkAt;
+      slot.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px)`;
+    }
   }
 
   /** The kart and the chase camera behind it (as in the races) */
@@ -3120,6 +3330,18 @@ export class HubService implements HubDebugHost {
       ground,
       (this.lamps?.level ?? 0) > 0
     );
+    if (this.rareFox) {
+      const shrine = this.weather?.biomeNow[this.rareFoxBiome];
+      this.rareFox.update(
+        Math.min(0.1, delta / 1000),
+        x,
+        y,
+        this.clock.hour(),
+        this.clock.total(),
+        shrine ? (shrine.fade > 0.5 ? shrine.next : shrine.weather).id : null,
+        this.camera
+      );
+    }
     const back = this.controls.lookingBack;
     const view = back ? -1 : 1;
     player.design.plane.rotation.y = degToRad(rotation - (back ? 0 : 180));
@@ -4107,6 +4329,45 @@ export class HubService implements HubDebugHost {
   }
 
   /** A weather forced where one stands (null: the island's own again) */
+  /**
+   * A rare animal shown (hubDebug.rare): the night and the mist forced where it lives
+   * (the clock on to 23 h, going on; the fog), the kart put near its place tonight,
+   * facing it, the animal back at once
+   */
+  async debugRare(id: string): Promise<string> {
+    const fox = this.rareFox;
+    if (id !== RARE_FOX_SPECIES || !fox) {
+      return `animal rare inconnu ; au choix : ${fox ? RARE_FOX_SPECIES : "aucun sur cette île"}`;
+    }
+    const hour = this.clock.hour();
+    if (hour < 21 && hour >= 5) {
+      this.clock.force(null);
+      this.clock.shift((((23 - hour) % 24) + 24) % 24);
+    }
+    this.clock.weather.set("fog");
+    fox.callBack();
+    const spot = fox.spotAt(this.clock.total());
+    if (!spot) {
+      return "aucune place pour lui";
+    }
+    // (the kart ~90 px away on its outer side, a little round: its front, map px, a
+    // prop's +y turned, (-sin, -cos), toward the shrine; seen three-quarters)
+    const turn = (spot[2] * Math.PI) / 180 + 0.7;
+    const at = await this.teleport(
+      spot[0] + Math.sin(turn) * 90,
+      spot[1] + Math.cos(turn) * 90
+    );
+    const player = this.player;
+    if (!at || !player) {
+      return "téléportation impossible";
+    }
+    const dx = spot[0] - at.x;
+    const dy = -(spot[1] - at.y);
+    player.rotation = player.prevRotation =
+      ((((Math.atan2(dy, dx) * 180) / Math.PI + 90) % 360) + 360) % 360;
+    return `${RARE_FOX_SPECIES} : nuit et brume, près de (${spot[0]}, ${spot[1]})`;
+  }
+
   debugWeather(weather: string | null): string {
     if (weather !== null && !(weather in HUB_WEATHERS)) {
       return `météo inconnue ; au choix : ${Object.keys(HUB_WEATHERS).join(", ")}`;
@@ -4334,6 +4595,11 @@ export class HubService implements HubDebugHost {
           ...everywhere,
           target: mirror.renderTarget,
         }),
+        // (the discoveries' photo: its target's own render objects)
+        this.compileNodes(renderer, this.scene, mirror.camera, null, {
+          ...everywhere,
+          target: mirror.photoTarget,
+        }),
         this.compileNodes(renderer, frame.scene, frame.camera)
       );
     }
@@ -4355,10 +4621,10 @@ export class HubService implements HubDebugHost {
           target: blur.target,
         }),
         ...(blurOn
-          ? [this.compileNodes(renderer, blur.quad, blur.quad.camera)]
+          ? [this.compileNodes(renderer, blur.blurPass, blur.camera)]
           : []),
         ...(hazeOn
-          ? [this.compileNodes(renderer, blur.hazeQuad, blur.hazeQuad.camera)]
+          ? [this.compileNodes(renderer, blur.hazePass, blur.camera)]
           : [])
       );
     }
@@ -4377,10 +4643,12 @@ export class HubService implements HubDebugHost {
     if (!mirror || !renderer || this.loading()) {
       return;
     }
-    void this.compileNodes(renderer, object, mirror.camera, this.scene, {
-      everywhere: true,
-      target: mirror.renderTarget,
-    });
+    for (const target of [mirror.renderTarget, mirror.photoTarget]) {
+      void this.compileNodes(renderer, object, mirror.camera, this.scene, {
+        everywhere: true,
+        target,
+      });
+    }
   }
 
   /** What the circuits' traps and belts need from the hub */
@@ -4419,12 +4687,12 @@ export class HubService implements HubDebugHost {
           everywhere: true,
         }),
         ...(mirror
-          ? [
+          ? [mirror.renderTarget, mirror.photoTarget].map((target) =>
               this.compileNodes(renderer, object, mirror.camera, scene, {
                 everywhere: true,
-                target: mirror.renderTarget,
-              }),
-            ]
+                target,
+              })
+            )
           : []),
       ])
     ).then(show, show);

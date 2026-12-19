@@ -2142,6 +2142,13 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   lavaprop: () => undefined,
   /** A lava fall down the crater's wall, glowing, its streaks running down: lavaFall */
   lavafall: (b) => lavaFall(b),
+  // ---- The talking characters (tools/hub/npcs.py, hub-talk.ts) ----
+  /** Vieux Brumaire, the sakura hills' old villager: straw hat, white beard, blue
+   * tunic, his staff (~9.6 high): villager() */
+  villager: (b) => villager(b, false),
+  /** A hint stele by a road (hint_steles.py): a carved stone, its glyph glowing in
+   * azure, a rare animal's poem (hint-steles.ts): hintStele */
+  hintstele: (b) => hintStele(b, false),
   /** The vegetable gardens' own pieces (farms.py POTAGER, gardens.py): tomato stakes,
    * pumpkins, a scarecrow: PARTS, its variants (potagerParts) */
   potager: () => undefined,
@@ -16705,6 +16712,11 @@ const FAR_MODELS: Record<
   },
   woodland: { model: () => undefined, parts: farWoodlandParts },
   nordprop: { model: () => undefined, parts: farNordPropParts },
+  // (the talking characters: their body, head, hat and staff in a few facets)
+  villager: { model: (b) => villager(b, true) },
+  // (the hint steles: their plinth, their slab, their glyph still glowing: 34
+  // triangles, 176 near)
+  hintstele: { model: (b) => hintStele(b, true) },
 };
 
 /**
@@ -29826,4 +29838,239 @@ function lavaFall(b: LowPolyBuilder) {
   b.blob([0, 1.6, 0.6], 4.6, 1.4, LW_LAVA_HOT, 0.25, true);
   b.blob([-3.4, 3.2, 0.3], 2, 0.8, LW_LAVA, 0.25, true);
   b.blob([3.6, 2.8, 0.3], 2.2, 0.8, LW_LAVA, 0.25, true);
+}
+
+/**
+ * The old villager (`villager`, model units, his front +y): his height to his hat's
+ * tip (the bubble's anchor, tools/hub/npcs.py VILLAGER_TOP), his colours (the mock-up's,
+ * design/roam-riders.pen page 11)
+ */
+export const VILLAGER = { top: 9.6 } as const;
+const VILLAGER_TUNIC = "#5b7fb8";
+const VILLAGER_TUNIC_DARK = "#4a6a9e";
+const VILLAGER_CLOTH = "#3a3050";
+const VILLAGER_SKIN = "#f1c9a5";
+const VILLAGER_BEARD = "#ededed";
+const VILLAGER_HAT = "#c9a23a";
+const VILLAGER_HAT_DARK = "#a8832a";
+const VILLAGER_STAFF = "#7a5230";
+const VILLAGER_EYE = "#2a2030";
+
+/**
+ * Vieux Brumaire (`far`: his poorer model, FAR_MODELS): an old villager a little bent,
+ * his blue tunic belted, his conical straw hat wide over his white beard, his hands
+ * on his staff at his right (about 9.6 high, 5 wide with the hat's brim)
+ */
+function villager(b: LowPolyBuilder, far: boolean) {
+  const sides = far ? 4 : 7;
+  if (!far) {
+    // (his sandals, his legs under the tunic)
+    for (const x of [-0.55, 0.55]) {
+      b.box([x, 0.15, 0], 0.7, 1.1, 0.35, 0, VILLAGER_STAFF);
+      b.box([x, 0, 0.35], 0.55, 0.55, 1.6, 0, VILLAGER_CLOTH);
+    }
+  }
+  // (the tunic: wider at its hem, a darker hem, its belt)
+  drum(b, 0, 0, far ? 0.2 : 1.6, 4.4, 1.75, 1.35, sides, VILLAGER_TUNIC);
+  if (!far) {
+    drum(b, 0, 0, 1.5, 1.9, 1.8, 1.78, sides, VILLAGER_TUNIC_DARK);
+    drum(b, 0, 0, 4, 4.45, 1.42, 1.38, sides, VILLAGER_CLOTH);
+  }
+  // (the chest, bent a little forward)
+  b.prism([0, 0, 4.3], [0, 0.35, 6.3], 1.38, 1.05, sides, VILLAGER_TUNIC);
+  // (the arms down to his hands on the staff, at his right; his left by his side)
+  b.prism([1.15, 0.3, 6], [1.85, 0.95, 4.6], 0.38, 0.32, 4, VILLAGER_TUNIC);
+  b.prism([-1.15, 0.3, 6], [-1.45, 0.45, 4], 0.38, 0.32, 4, VILLAGER_TUNIC);
+  if (!far) {
+    b.blob([1.95, 1.05, 4.5], 0.36, 0.36, VILLAGER_SKIN, 0.1);
+    b.blob([-1.5, 0.5, 3.85], 0.34, 0.34, VILLAGER_SKIN, 0.1);
+  }
+  // (the head, forward of the shoulders)
+  drum(b, 0, 0.45, 6.3, 7.75, 0.78, 0.72, sides, VILLAGER_SKIN);
+  // (the beard: a white wedge down his chest; his moustache)
+  b.prism(
+    [0, 1.05, 6.9],
+    [0, 1.45, 4.7],
+    0.72,
+    0.08,
+    far ? 3 : 5,
+    VILLAGER_BEARD
+  );
+  if (!far) {
+    b.box([0, 1.15, 6.85], 1.2, 0.3, 0.3, 0, VILLAGER_BEARD);
+    for (const x of [-0.32, 0.32]) {
+      b.box([x, 1.15, 7.2], 0.18, 0.1, 0.22, 0, VILLAGER_EYE);
+    }
+    // (his white eyebrows under the brim)
+    b.box([0, 1.12, 7.48], 1, 0.14, 0.14, 0, VILLAGER_BEARD);
+  }
+  // (the conical straw hat: its wide brim, its band, its tip)
+  drum(
+    b,
+    0,
+    0.45,
+    7.55,
+    7.8,
+    2.6,
+    2.45,
+    far ? 6 : 10,
+    VILLAGER_HAT_DARK,
+    VILLAGER_HAT
+  );
+  b.prism(
+    [0, 0.45, 7.8],
+    [0, 0.4, VILLAGER.top],
+    2.3,
+    0.05,
+    far ? 6 : 10,
+    VILLAGER_HAT
+  );
+  if (!far) {
+    drum(b, 0, 0.45, 7.8, 8.15, 1.75, 1.6, 10, VILLAGER_HAT_DARK);
+  }
+  // (the staff, taller than him, its knob)
+  b.prism([2.05, 1.2, 0], [1.95, 1.05, 8.4], 0.2, 0.16, 4, VILLAGER_STAFF);
+  if (!far) {
+    b.blob([1.95, 1.05, 8.5], 0.34, 0.3, VILLAGER_STAFF, 0.15);
+  }
+}
+
+// ---- The hint steles (tools/hub/hint_steles.py, hint-steles.ts) ----
+
+/**
+ * A hint stele's measures (model units, its foot at the origin; at scale 100 a model
+ * unit is 1.5 map px): its slab `width` x `depth`, its straight sides up to `shoulder`
+ * then its rounded top (`width` / 2 round), on its plinth `plinth` high
+ */
+export const HINT_STELE = {
+  width: 8,
+  depth: 2.6,
+  plinth: 1.6,
+  shoulder: 13.4,
+} as const;
+const STELE_STONE = "#8e97a3";
+const STELE_STONE_DARK = "#5c6570";
+const STELE_CARVED = "#3a414a";
+/** Its glyph's azure (the design's #BFF4FF light, #7FE3FF line): glowing softly */
+const STELE_GLYPH = "#9eeaff";
+const STELE_GLYPH_DIM = "#4fa9c4";
+
+/**
+ * A hint stele (`hintstele`, hint_steles.py): a grey stone slab on its plinth, its top
+ * rounded, a fox's glyph glowing azure on both its faces (a diamond, two ears, a tail's
+ * flick: bright triangles, the glow's), three engraved lines under it (the poem); moss
+ * and two stones at its foot. ~20 map px high. `far`: its plinth, its slab and its
+ * glyph only (FAR_MODELS)
+ */
+function hintStele(b: LowPolyBuilder, far: boolean) {
+  const { width, depth, plinth, shoulder } = HINT_STELE;
+  const half = width / 2;
+  // (its plinth, sunk a little: a slope under it)
+  b.box(
+    [0, 0, -1.2],
+    width + 3,
+    depth + 2.4,
+    plinth + 1.2,
+    0,
+    STELE_STONE_DARK
+  );
+  // (its slab up to its shoulders)
+  b.box([0, 0, plinth], width, depth, shoulder - plinth, 0, STELE_STONE);
+  if (far) {
+    // (its top: a wedge)
+    b.prism(
+      [0, -depth / 2, shoulder],
+      [0, depth / 2, shoulder],
+      half,
+      half,
+      4,
+      STELE_STONE
+    );
+  } else {
+    // (its rounded top: a half drum across it, its lower half in the slab)
+    b.prism(
+      [0, -depth / 2, shoulder],
+      [0, depth / 2, shoulder],
+      half,
+      half,
+      10,
+      STELE_STONE
+    );
+  }
+  // The glyph on both faces, just off the stone: a fox's head (a diamond), its two
+  // ears, a flick of its tail; a dimmer ring of light round it (near only)
+  const gz = shoulder - 1.2;
+  for (const side of [-1, 1]) {
+    const y = side * (depth / 2 + 0.06);
+    const at = (x: number, z: number): Vec => [x, y, gz + z];
+    // (the head)
+    quad(
+      b,
+      at(0, -2.1),
+      at(1.7, 0),
+      at(0, 1.3),
+      at(-1.7, 0),
+      STELE_GLYPH,
+      true
+    );
+    if (far) {
+      continue;
+    }
+    // (its ears)
+    b.tri(
+      at(-1.5, 0.3),
+      at(-0.4, 1.1),
+      at(-1.4, 2.4),
+      STELE_GLYPH,
+      false,
+      true
+    );
+    b.tri(at(1.5, 0.3), at(1.4, 2.4), at(0.4, 1.1), STELE_GLYPH, false, true);
+    // (the tail's flick under it)
+    b.tri(
+      at(0.3, -2.4),
+      at(2.4, -3.3),
+      at(0.9, -2.9),
+      STELE_GLYPH,
+      false,
+      true
+    );
+    // (its halo: four dim strokes round it, as a light on the stone)
+    const ys = side * (depth / 2 + 0.03);
+    const ring = (x: number, z: number): Vec => [x, ys, gz + z];
+    quad(
+      b,
+      ring(-2.6, -0.2),
+      ring(-2.2, -0.2),
+      ring(-2.2, 1.8),
+      ring(-2.6, 1.8),
+      STELE_GLYPH_DIM,
+      true
+    );
+    quad(
+      b,
+      ring(2.2, -0.2),
+      ring(2.6, -0.2),
+      ring(2.6, 1.8),
+      ring(2.2, 1.8),
+      STELE_GLYPH_DIM,
+      true
+    );
+  }
+  if (far) {
+    return;
+  }
+  // The engraved lines under the glyph (through the slab: on both faces)
+  for (const [z, w] of [
+    [shoulder - 5.6, 5.4],
+    [shoulder - 7.2, 4.2],
+    [shoulder - 8.8, 5],
+  ] as const) {
+    b.box([0, 0, z], w, depth + 0.16, 0.36, 0, STELE_CARVED);
+  }
+  // Moss and two stones at its foot
+  b.blob([-half - 0.6, depth / 2 + 0.8, 0.3], 1.4, 0.7, MOSS, 0.25);
+  b.blob([half + 0.2, -depth / 2 - 0.9, 0.2], 1.1, 0.6, MOSS_LIGHT, 0.25);
+  b.blob([half + 1.9, depth / 2 + 1.6, 0], 0.9, 0.6, STELE_STONE_DARK, 0.3);
+  b.blob([-half - 2.1, -depth / 2 - 1.2, 0], 0.7, 0.5, STELE_STONE, 0.3);
 }

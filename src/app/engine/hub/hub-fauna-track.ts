@@ -11,6 +11,7 @@ import {
 import type { FaunaSpot } from "./carnet/carnet-detect";
 import { AIRSHIP_TRACK, isAirship } from "./hub-airship";
 import { HubRenderer, hubNodes } from "./hub-node-materials";
+import { RARE_FOX_TRACK, isRareFox } from "./hub-rare-fox";
 import { WILD_TRACKS, caveBatTrack, isCaveBat } from "./hub-wildlife";
 
 /**
@@ -382,6 +383,9 @@ export class FaunaTracker {
       this.track = caveBatTrack(spot.hue ?? 0, spot.scale, flight);
     } else if (isAirship(spot.prop, spot.hue)) {
       this.track = AIRSHIP_TRACK;
+    } else if (isRareFox(spot.prop)) {
+      // (the shrine's white fox, sitting still: hub-rare-fox.ts)
+      this.track = RARE_FOX_TRACK;
     } else {
       this.track = FAUNA_TRACKS[spot.prop] ?? DEFAULT_TRACK;
     }
