@@ -1143,8 +1143,8 @@
     "loop": false,
     "promptInfluence": 0.6,
     "round": 5,
-    "status": "à reprendre",
-    "reason": "joueur : garder « éclat et carillon » avec le carillon (série 7 : mélanges)"
+    "status": "replaced",
+    "reason": "mélangés dans « éclat + carillon superposés » (item-pickup-6)"
   },
   {
     "cat": "objets",
@@ -1275,8 +1275,8 @@
     "loop": false,
     "promptInfluence": 0.6,
     "round": 6,
-    "status": "à reprendre",
-    "reason": "joueur : garder « éclat et carillon » avec le carillon (série 7 : mélanges)"
+    "status": "replaced",
+    "reason": "mélangés dans « éclat + carillon superposés » (item-pickup-6)"
   },
   {
     "cat": "objets",
@@ -1319,70 +1319,74 @@
     "loop": false,
     "promptInfluence": 0.6,
     "round": 7,
-    "status": "proposé",
+    "status": "ok",
     "id": "item-pickup-6",
     "name": "Boîte d'objet ramassée · éclat + carillon superposés",
     "text": "(mélange ffmpeg : item-pickup-5 entier et item-pickup-3 par-dessus ; tools/sfx/edit-sounds.sh)",
     "duration": 0.9,
     "generated": false,
-    "integration": "en jeu (choix provisoire) : assets/sfx/items/pickup.mp3, à chaque boîte prise ; les autres karts au volume selon la distance"
+    "integration": "en jeu : assets/sfx/items/pickup.mp3, à chaque boîte prise ; les autres karts au volume selon la distance"
   },
   {
     "cat": "objets",
     "loop": false,
     "promptInfluence": 0.6,
     "round": 7,
-    "status": "proposé",
+    "status": "rejected",
     "id": "item-pickup-7",
     "name": "Boîte d'objet ramassée · éclat puis carillon",
     "text": "(mélange ffmpeg : l'éclat de item-pickup-5 (0,15 s) puis item-pickup-3 50 ms après ; tools/sfx/edit-sounds.sh)",
     "duration": 0.85,
-    "generated": false
+    "generated": false,
+    "reason": "joueur : préfère « éclat + carillon superposés »"
   },
   {
     "cat": "objets",
     "loop": false,
     "promptInfluence": 0.6,
     "round": 7,
-    "status": "proposé",
+    "status": "ok",
     "id": "item-roulette-7",
     "name": "Roulette d'objets · pachinko synthétisé",
     "text": "(synthèse : tools/sfx/synth-roulette.py — petites notes aiguës en gamme pentatonique, très rapides puis qui ralentissent sur 1,1 s, deux notes de fin)",
     "duration": 1.7,
     "generated": false,
-    "integration": "en jeu (choix provisoire) : assets/sfx/items/roulette.mp3, la roulette du joueur (1,1 s)"
+    "integration": "en jeu : assets/sfx/items/roulette.mp3, la roulette du joueur (1,1 s)"
   },
   {
     "cat": "objets",
     "loop": false,
     "promptInfluence": 0.6,
     "round": 7,
-    "status": "proposé",
+    "status": "rejected",
     "id": "item-roulette-8",
     "name": "Roulette d'objets · pachinko aigu",
     "text": "Pachinko-style item roulette, a rapid cascade of tiny high-pitched bell and glockenspiel notes bouncing up and down very fast, then slowing down over one second, ending on a bright two-note chime, cartoon arcade kart racing game sound effect, clean and polished, no music, no voice, no ambience",
-    "duration": 1.3
+    "duration": 1.3,
+    "reason": "joueur : préfère « pachinko synthétisé »"
   },
   {
     "cat": "objets",
     "loop": false,
     "promptInfluence": 0.6,
     "round": 7,
-    "status": "proposé",
+    "status": "rejected",
     "id": "item-roulette-9",
     "name": "Roulette d'objets · notes 8 bits",
     "text": "Retro 1990s console item roulette, very fast high-pitched chiptune blips cycling through a cheerful pentatonic scale, gradually decelerating for about one second, landing on a sparkly high ding, cartoon arcade kart racing game sound effect, clean and polished, no music, no voice, no ambience",
-    "duration": 1.3
+    "duration": 1.3,
+    "reason": "joueur : préfère « pachinko synthétisé »"
   },
   {
     "cat": "objets",
     "loop": false,
     "promptInfluence": 0.6,
     "round": 7,
-    "status": "proposé",
+    "status": "rejected",
     "id": "item-roulette-10",
     "name": "Roulette d'objets · billes et clochettes",
     "text": "Little metal balls rattling through a pachinko machine with bright high xylophone notes ringing on every bounce, fast then slowing down, finishing with a cheerful high chime, cartoon arcade kart racing game sound effect, clean and polished, no music, no voice, no ambience",
-    "duration": 1.3
+    "duration": 1.3,
+    "reason": "joueur : préfère « pachinko synthétisé »"
   }
 ]
