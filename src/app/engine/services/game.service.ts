@@ -598,6 +598,7 @@ export class GameService {
         racer.hearts = battle?.hearts ?? 0;
         racer.outAt = -1;
         racer.hitsGiven = 0;
+        racer.knockOutsGiven = 0;
       }
       this.timeLeft.set(battle ? Math.ceil(battle.duration / 1000) : 0);
       this.updateBattleStandings();
@@ -1605,6 +1606,9 @@ export class GameService {
     racer.hearts = Math.max(0, racer.hearts - 1);
     this.hearts?.lose(racer, now);
     if (racer.hearts === 0) {
+      if (by && by !== racer) {
+        by.knockOutsGiven++;
+      }
       this.knockOut(racer, now);
     }
     this.updateBattleStandings();
@@ -1973,6 +1977,11 @@ export class GameService {
         time: null,
         hearts: racer.hearts,
         score: outcome?.scores.get(racer),
+        facts:
+          outcome?.facts?.get(racer) ??
+          (racer.outAt >= 0
+            ? { outAt: racer.outAt, kos: racer.knockOutsGiven }
+            : { kos: racer.knockOutsGiven }),
       })),
       points: 0,
       itemNb: 0,
@@ -1980,6 +1989,10 @@ export class GameService {
         knockedOut: race.player.outAt >= 0,
         timeUp: race.player.outAt < 0 && this.active.length > 1,
         title: outcome?.title,
+        game: race.rules.battle?.game ?? "battle",
+        duration: race.rules.battle?.duration ?? 0,
+        stat: outcome ? outcome.stat : race.player.hitsGiven,
+        teams: outcome?.teams,
       },
     };
     this.audioService.stopSound(SoundKey.drift);

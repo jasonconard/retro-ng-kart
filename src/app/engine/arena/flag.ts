@@ -63,6 +63,8 @@ export class FlagMode implements ArenaMode {
   private readonly flags: Flag[];
   private readonly scores = [0, 0];
   private readonly captures = new Map<Racer, number>();
+  /** Its own flag brought back home by the player (counted only) */
+  private returned = 0;
   private readonly pads: Mesh[] = [];
   private readonly rings: KartRings;
   private readonly puffs: Puffs;
@@ -172,6 +174,9 @@ export class FlagMode implements ArenaMode {
         if (this.teamOf(racer) === flag.team) {
           // Its own team touches it where it was dropped: back home
           if (flag.droppedAt >= 0) {
+            if (racer === this.host.player) {
+              this.returned++;
+            }
             this.home(flag);
           }
           continue;
@@ -425,7 +430,20 @@ export class FlagMode implements ArenaMode {
         `${TEAM_NAMES[this.teamOf(racer)]} · ${this.captures.get(racer) ?? 0}`,
       ])
     );
-    return { title, ranking: this.ranking(), scores };
+    const facts = new Map(
+      this.host.racers.map((racer) => [
+        racer,
+        { team: this.teamOf(racer), captures: this.captures.get(racer) ?? 0 },
+      ])
+    );
+    return {
+      title,
+      ranking: this.ranking(),
+      scores,
+      facts,
+      stat: this.returned,
+      teams: [this.scores[0], this.scores[1]],
+    };
   }
 
   dispose() {

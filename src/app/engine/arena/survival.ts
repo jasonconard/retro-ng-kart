@@ -55,6 +55,8 @@ const DODGE_RANGE = 26;
 /** Share of the meteors an AI doesn't see coming */
 const UNSEEN = 0.3;
 const WANDER_TIME = 2500;
+/** A meteor dodged (the scores' stat, read only): landed this close to the player, missed */
+const DODGED = BLAST * 3;
 
 interface Meteor {
   x: number;
@@ -78,6 +80,8 @@ export class SurvivalMode implements ArenaMode {
   private readonly wall: Mesh;
   private readonly puffs: Puffs;
   private next = 0;
+  /** The meteors that landed near the player and missed it (counted only) */
+  private dodged = 0;
   private readonly outsideSince = new Map<Racer, number>();
   private readonly wander = new Map<Racer, { point: Point; until: number }>();
   private radius: number;
@@ -258,10 +262,12 @@ export class SurvivalMode implements ArenaMode {
         this.host.knockOut(racer, now);
       }
     }
-    if (
-      Math.hypot(this.host.player.x - meteor.x, this.host.player.y - meteor.y) <
-      160
-    ) {
+    const player = this.host.player;
+    const near = Math.hypot(player.x - meteor.x, player.y - meteor.y);
+    if (player.outAt < 0 && near < DODGED) {
+      this.dodged++;
+    }
+    if (near < 160) {
       this.host.sound("boom");
     }
   }
@@ -448,7 +454,13 @@ export class SurvivalMode implements ArenaMode {
         racer.outAt < 0 ? "Survivant" : formatTime(racer.outAt),
       ])
     );
-    return { title, ranking: this.ranking(), scores };
+    const facts = new Map(
+      this.host.racers.map((racer) => [
+        racer,
+        racer.outAt < 0 ? {} : { outAt: racer.outAt },
+      ])
+    );
+    return { title, ranking: this.ranking(), scores, facts, stat: this.dodged };
   }
 
   dispose() {

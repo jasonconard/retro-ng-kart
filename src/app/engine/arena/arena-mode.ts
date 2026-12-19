@@ -13,6 +13,7 @@ import { MinimapMarker } from "../world/minimap";
 import { SurfacePlacer } from "../world/antigravity-place";
 import { AntiGravityFold } from "../world/antigravity";
 import { ArenaHudState, ArenaMarker } from "./arena-hud";
+import { ArenaFacts } from "../models/raceResult";
 
 /** What the game gives an arena game */
 export interface ArenaHost {
@@ -61,6 +62,10 @@ export interface ArenaOutcome {
   title: string;
   ranking: Racer[];
   scores: Map<Racer, string>;
+  /** What each kart did, the player's stat, the teams' captures (the scores' screen) */
+  facts?: Map<Racer, ArenaFacts>;
+  stat?: number;
+  teams?: [number, number];
 }
 
 /**

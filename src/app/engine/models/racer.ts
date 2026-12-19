@@ -419,6 +419,8 @@ export class Racer {
   outAt: number;
   /** A battle: the hits it gave with its objects (ties broken by them) */
   hitsGiven: number;
+  /** A battle: the karts it knocked out (the scores' screen, counted only) */
+  knockOutsGiven = 0;
 
   totalTime: number;
 

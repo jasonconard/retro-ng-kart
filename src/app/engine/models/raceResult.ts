@@ -1,4 +1,4 @@
-import { GameMode } from "./rules";
+import { ArenaGame, GameMode } from "./rules";
 import { ChallengeStats } from "./challenge";
 
 export interface Standing {
@@ -11,6 +11,31 @@ export interface Standing {
   /** A battle: hearts left; another arena game: its score */
   hearts?: number;
   score?: string;
+  /** An arena's game: what it did (the scores' screen, pages/scores) */
+  facts?: ArenaFacts;
+}
+
+/**
+ * What a kart did in an arena's game, read from the game (nothing counted for the
+ * scores alone changes its rules): times are ms of the game
+ */
+export interface ArenaFacts {
+  /** Battle, survival: when it was knocked out (absent: still in at the end) */
+  outAt?: number;
+  /** Battle: the karts it knocked out */
+  kos?: number;
+  /** Bomb: its time with the bomb, the bomb went off on it */
+  heldMs?: number;
+  exploded?: boolean;
+  /** Épidémie: when it was contaminated (absent: healthy), the first one, its own */
+  infectedAt?: number;
+  patientZero?: boolean;
+  infections?: number;
+  /** Zone: its points */
+  points?: number;
+  /** Flag: its team (0 blues, 1 reds), the flags it brought home */
+  team?: number;
+  captures?: number;
 }
 
 export interface RaceResult {
@@ -38,5 +63,16 @@ export interface RaceResult {
     timeUp: boolean;
     /** Another arena game: its own title */
     title?: string;
+    /** The game played (absent: the battle), its time limit (ms, 0: none) */
+    game?: ArenaGame;
+    duration?: number;
+    /**
+     * The player's stat of the game (battle: hits given, survival: meteors dodged,
+     * bomb: bombs passed, épidémie: contacts dodged, zone: zones taken, flag: own
+     * flags returned); absent: not counted
+     */
+    stat?: number;
+    /** Flag: the blues' and the reds' captures */
+    teams?: [number, number];
   };
 }
