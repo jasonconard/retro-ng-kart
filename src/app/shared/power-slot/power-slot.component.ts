@@ -4,13 +4,44 @@ import {
   computed,
   input,
 } from "@angular/core";
-import { POWERS, POWER_IDS, PowerId } from "../../engine/models/power";
+import {
+  POWERS,
+  POWER_IDS,
+  PowerId,
+  ROLL_TIME,
+} from "../../engine/models/power";
 import { KeyCapComponent } from "../pad-key/pad-key.component";
+
+/** Icons the roulette shows before the one drawn */
+export const REEL_STEPS = 16;
+
+/**
+ * The roulette's icons: `steps` objects picked at random (never twice in a row), then
+ * the one drawn (`drawn`: unknown yet, a guest waiting for the host: a random one, set
+ * when it comes)
+ */
+export function reelStrip(
+  drawn: PowerId | null,
+  steps = REEL_STEPS,
+  random = Math.random
+): PowerId[] {
+  const strip: PowerId[] = [];
+  for (let i = 0; i < steps; i++) {
+    let id: PowerId;
+    do {
+      id = POWER_IDS[Math.floor(random() * POWER_IDS.length)];
+    } while (POWER_IDS.length > 1 && id === strip[i - 1]);
+    strip.push(id);
+  }
+  return [...strip, drawn ?? strip[steps - 1]];
+}
 
 /**
  * The object held (the item boxes'), the races' HUD on their maps and on the island: a
- * slot machine while it is drawn, then its icon, its uses left and its name with the
- * key that uses it. The box itself: the screen that shows it places it (its host).
+ * box taken, the roulette (the objects scroll past, slowing down, onto the one drawn,
+ * `rollTime`), then its icon pops in with a flash, its uses left and its name with
+ * the key that uses it. The draw is the engine's, made at once: the roulette only
+ * shows it. The box itself: the screen that shows it places it (its host).
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -24,8 +55,10 @@ export class PowerSlotComponent {
   /** The object held, null: none */
   readonly power = input<PowerId | null>(null);
   readonly uses = input(0);
-  /** Still drawn: the icons scroll */
+  /** Still drawn: the roulette turns */
   readonly rolling = input(false);
+  /** The roulette's length (ms): the engine's */
+  readonly rollTime = input(ROLL_TIME);
   /** The key's hint by the name (not on a touch screen: its own button) */
   readonly keyHint = input(true);
 
@@ -33,5 +66,19 @@ export class PowerSlotComponent {
     const id = this.power();
     return id ? POWERS[id] : null;
   });
-  readonly icons = POWER_IDS.map((id) => POWERS[id].icon);
+
+  /** The roulette's random objects, drawn anew each time it turns */
+  private readonly passing = computed(() =>
+    this.rolling() ? reelStrip(null).slice(0, REEL_STEPS) : []
+  );
+
+  /** The roulette's icons, the object drawn last (where it stops) */
+  readonly reel = computed(() => {
+    const passing = this.passing();
+    if (!passing.length) {
+      return [];
+    }
+    const drawn = this.power() ?? passing[passing.length - 1];
+    return [...passing, drawn].map((id) => POWERS[id].icon);
+  });
 }
