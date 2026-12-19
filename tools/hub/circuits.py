@@ -271,8 +271,9 @@ CIRCUITS = [
         # Its red rocks and spires: the hub's red sandstone tints (PROP_TINTS,
         # hub-props.ts)
         "tints": {"rock": 2, "boulder": 2, "spire": 1},
-        # (its Bataille played on the island, under a dome: arena_battles.py)
-        "island_battle": True,
+        # (its Bataille played on the island, under a dome on its rim's crest, its
+        # inner slopes in play: arena_battles.py)
+        "island_battle": {"dome_radius": 360},
     },
     {
         # Patinoire Glacier: its rink at the foot of the snowy mountains south of
@@ -297,6 +298,9 @@ CIRCUITS = [
         # centre's ramps otherwise; its goal creases' orange kept); decal px, once
         # turned (x0, y0, x1, y1)
         "erase_red": [(372, 200, 396, 568)],
+        # (its Bataille played on the island, under a dome on its glacier's crest, the
+        # walls' top: arena_battles.py)
+        "island_battle": {"dome_radius": 380},
     },
     {
         # Dojo Sakura: its walled temple courtyard in the sakura hills, between the
@@ -317,6 +321,9 @@ CIRCUITS = [
         "bare": True,
         # (its pond's koi, lily pads and petals are water too: no lava)
         "water_all": True,
+        # (its Bataille played on the island, under a square dome on its walls (286 px
+        # from its middle), out to its yard's edge: its gate shut, arena_battles.py)
+        "island_battle": {"dome_square": 292},
     },
     {
         # Forêt Potage: its forest track north-west of its soup kitchen (its former
@@ -672,6 +679,13 @@ CIRCUITS = [
                            "corridors": [[-256, -528], [-256, -400]]}},
         # Its ground drawn up to its parapet
         "yard": 324,
+        # (its Bataille played on the island, on its deck: a square dome on its parapet,
+        # 316 px from its square's middle, on the deck's flat top (its last point 320
+        # px out on the island's 16 px points, its walls falling from there: a dome
+        # further out stood on their slope, the karts sliding down against it); the
+        # climbing lanes' gaps shut while it is played, the kart come up by the main
+        # door: arena_battles.py)
+        "island_battle": {"dome_square": 316},
         # Its map's light is the night's (the lamps' pools, the neon): taken off by
         # colour, its albedo drawn this bright, and the lamps' and the neon's light on
         # the island's glow map at night (night_glow)
