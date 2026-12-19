@@ -1109,5 +1109,141 @@
     "round": 4,
     "replaces": "item-ufo-laser",
     "status": "ok"
+  },
+  {
+    "cat": "objets",
+    "id": "item-pickup",
+    "name": "Boîte d'objet ramassée · tintement",
+    "text": "Kart driving through a floating item box, a light cardboard pop then a short happy two-note sparkly chime, bright and cheerful, not shrill, cartoon arcade kart racing game sound effect, clean and polished, no music, no voice, no ambience",
+    "duration": 0.7,
+    "loop": false,
+    "promptInfluence": 0.6,
+    "round": 5,
+    "status": "proposé"
+  },
+  {
+    "cat": "objets",
+    "id": "item-pickup-2",
+    "name": "Boîte d'objet ramassée · pop bulle",
+    "text": "Quick bubbly pop of a magic item box being grabbed, soft plop with a tiny rising twinkle, playful and round, cartoon arcade kart racing game sound effect, clean and polished, no music, no voice, no ambience",
+    "duration": 0.6,
+    "loop": false,
+    "promptInfluence": 0.6,
+    "round": 5,
+    "status": "proposé"
+  },
+  {
+    "cat": "objets",
+    "id": "item-pickup-3",
+    "name": "Boîte d'objet ramassée · carillon",
+    "text": "Item box collected, crisp little box crack followed by a short rising arpeggio of three soft bell notes, joyful reward, cartoon arcade kart racing game sound effect, clean and polished, no music, no voice, no ambience",
+    "duration": 0.8,
+    "loop": false,
+    "promptInfluence": 0.6,
+    "round": 5,
+    "status": "proposé",
+    "integration": "en jeu (choix provisoire) : assets/sfx/items/pickup.mp3, à chaque boîte prise ; les autres karts au volume selon la distance"
+  },
+  {
+    "cat": "objets",
+    "id": "item-spin",
+    "name": "Kart touché, toupie · bonk et tournoiement",
+    "text": "Kart gets hit and spins out, a cartoon bonk impact followed by a comic whirling spin whoosh going round and round and slowing down, funny, not harsh, cartoon arcade kart racing game sound effect, clean and polished, no music, no voice, no ambience",
+    "duration": 1.4,
+    "loop": false,
+    "promptInfluence": 0.6,
+    "round": 5,
+    "status": "proposé"
+  },
+  {
+    "cat": "objets",
+    "id": "item-spin-2",
+    "name": "Kart touché, toupie · boing et sifflet",
+    "text": "Cartoon kart hit, a springy boing crash then a slide whistle swirling spin, goofy spinning out, comic and light, cartoon arcade kart racing game sound effect, clean and polished, no music, no voice, no ambience",
+    "duration": 1.4,
+    "loop": false,
+    "promptInfluence": 0.6,
+    "round": 5,
+    "status": "proposé",
+    "integration": "en jeu (choix provisoire) : assets/sfx/items/spin.mp3, kart touché qui part en toupie ; les autres karts selon la distance"
+  },
+  {
+    "cat": "objets",
+    "id": "item-spin-3",
+    "name": "Kart touché, toupie · choc et vrille",
+    "text": "Small car bumped hard, a punchy thud with a little rattle of tin, then a fast swishing spin like a top whirling three times, cartoon, cartoon arcade kart racing game sound effect, clean and polished, no music, no voice, no ambience",
+    "duration": 1.3,
+    "loop": false,
+    "promptInfluence": 0.6,
+    "round": 5,
+    "status": "proposé"
+  },
+  {
+    "cat": "objets",
+    "id": "item-flip",
+    "name": "Coup lourd, salto · choc et culbute",
+    "text": "Kart hit by a heavy blast and flipped into the air, a big cartoon boom thump, a whoosh up and over in a somersault, then a bouncy landing clunk, cartoon arcade kart racing game sound effect, clean and polished, no music, no voice, no ambience",
+    "duration": 1.8,
+    "loop": false,
+    "promptInfluence": 0.6,
+    "round": 5,
+    "status": "proposé"
+  },
+  {
+    "cat": "objets",
+    "id": "item-flip-2",
+    "name": "Coup lourd, salto · ressort",
+    "text": "Heavy cartoon crash launching a kart into a flip, a deep bonk, a rising spring boing as it tumbles through the air, a rattling bounce on landing, cartoon arcade kart racing game sound effect, clean and polished, no music, no voice, no ambience",
+    "duration": 1.8,
+    "loop": false,
+    "promptInfluence": 0.6,
+    "round": 5,
+    "status": "proposé",
+    "integration": "en jeu (choix provisoire) : assets/sfx/items/flip.mp3, coup lourd (salto) ; les autres karts selon la distance"
+  },
+  {
+    "cat": "objets",
+    "id": "item-flip-3",
+    "name": "Coup lourd, salto · tonneau",
+    "text": "Big hit sends a little kart tumbling head over heels, a heavy whump, a swooshing double tumble whoosh, then a thud and a small metal clatter, cartoon arcade kart racing game sound effect, clean and polished, no music, no voice, no ambience",
+    "duration": 1.8,
+    "loop": false,
+    "promptInfluence": 0.6,
+    "round": 5,
+    "status": "proposé"
+  },
+  {
+    "cat": "objets",
+    "id": "item-roulette",
+    "name": "Roulette d'objets · machine à sous",
+    "text": "Item roulette in a kart game, rapid slot machine reel clicks starting very fast then slowing down over one second, ending with a bright ding when it stops, cartoon arcade kart racing game sound effect, clean and polished, no music, no voice, no ambience",
+    "duration": 1.4,
+    "loop": false,
+    "promptInfluence": 0.6,
+    "round": 5,
+    "status": "proposé"
+  },
+  {
+    "cat": "objets",
+    "id": "item-roulette-2",
+    "name": "Roulette d'objets · tic-tac de roue",
+    "text": "Prize wheel spinning, quick plastic ticking clicks that start fast and gradually slow down for about one second, then a happy little chime as it lands, cartoon arcade kart racing game sound effect, clean and polished, no music, no voice, no ambience",
+    "duration": 1.4,
+    "loop": false,
+    "promptInfluence": 0.6,
+    "round": 5,
+    "status": "proposé",
+    "integration": "en jeu (choix provisoire) : assets/sfx/items/roulette.mp3, la roulette du joueur (1,1 s, ses tics ralentissent et finissent vers 1,1 s)"
+  },
+  {
+    "cat": "objets",
+    "id": "item-roulette-3",
+    "name": "Roulette d'objets · bips rétro",
+    "text": "Retro arcade item selector, a rapid run of soft blip notes cycling fast then decelerating over one second, finishing on a cheerful confirm jingle, cartoon arcade kart racing game sound effect, clean and polished, no music, no voice, no ambience",
+    "duration": 1.4,
+    "loop": false,
+    "promptInfluence": 0.6,
+    "round": 5,
+    "status": "proposé"
   }
 ]

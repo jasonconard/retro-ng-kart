@@ -1,7 +1,7 @@
 import { Actions } from "../ai/ai-driver";
 import { Driver } from "../models/driver";
 import { MoveAction, Racer } from "../models/racer";
-import { SoundKey } from "../models/sound";
+import { ITEM_SOUNDS } from "../world/item-sounds";
 import { AIM_FORWARD, PowerAim } from "../models/power";
 import {
   PowerKey,
@@ -196,9 +196,17 @@ describe("the races' objects (kart-items)", () => {
   });
 
   it("the sounds of an object taken and used; a kart let go holds nothing", () => {
-    expect(powerSound("pickup")).toBe(SoundKey.bonus);
-    expect(powerSound("use")).toBe(SoundKey.superbonus);
-    expect(powerSound("hit")).toBeNull();
+    expect(powerSound("pickup")).toBe("pickup");
+    expect(powerSound("roll")).toBe("roulette");
+    expect(powerSound("hit")).toBe("spin");
+    expect(powerSound("flip")).toBe("flip");
+    // (an object used: its own sound, PowerHost.itemSound)
+    expect(powerSound("use")).toBeNull();
+    // (each one a file of its own)
+    for (const kind of ["pickup", "roll", "hit", "flip"] as const) {
+      const key = powerSound(kind);
+      expect(key && ITEM_SOUNDS[key].url).toMatch(/^assets\/sfx\/items\/.+\.mp3$/);
+    }
     const racer = kart(0, 0);
     racer.power = "shuriken";
     racer.powerUses = 2;

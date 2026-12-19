@@ -380,6 +380,13 @@ export const POWERS: Record<PowerId, PowerInfo> = {
 
 export const POWER_IDS = Object.keys(POWERS) as PowerId[];
 
+/**
+ * A box taken: the roulette turns this long (ms) before the object drawn shows and can
+ * be used, the player's as the AIs' (the draw itself is made at once, the roulette
+ * only shows it: shared/power-slot)
+ */
+export const ROLL_TIME = 1100;
+
 /** Chance of an object at a place (0: first .. 1: last) */
 export function powerChance(chance: PowerChance, rank: number): number {
   const out = Math.max(0, chance.from - rank, rank - chance.to);
