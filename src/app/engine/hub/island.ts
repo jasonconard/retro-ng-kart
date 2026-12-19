@@ -157,6 +157,8 @@ export interface IslandInfo {
   sites: IslandSite[];
   /** The bosses' arenas (tools/hub/boss_arenas.py; boss/boss-catalog.ts decodes them) */
   bosses?: unknown;
+  /** The hint steles (tools/hub/hint_steles.py; carnet/hint-steles.ts decodes them) */
+  hintSteles?: unknown;
   /**
    * Places named on the signposts that are not sites (a trail's end: Skjaldvik), their
    * rows in the names' atlas after the sites' (signposts.py SIGN_NAMES)
@@ -985,6 +987,8 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   // the blast furnace's plinth here)
   lavaworks: 20,
   lavaprop: [15.5, 9.5],
+  // (the hint steles by the roads: their plinth, hub-props.ts HINT_STELE)
+  hintstele: [5.5, 2.5],
 };
 /**
  * The props drawn in variants (a bit of their hue each) whose variants stop the kart

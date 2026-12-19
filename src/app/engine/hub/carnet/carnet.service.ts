@@ -1,4 +1,11 @@
-import { Injectable, Injector, computed, inject, signal } from "@angular/core";
+import {
+  Injectable,
+  Injector,
+  Signal,
+  computed,
+  inject,
+  signal,
+} from "@angular/core";
 import {
   CARNET_COUNTED_SPECIES,
   CARNET_PLACES,
@@ -51,7 +58,7 @@ export function faunaRegion(group: CarnetFaunaGroup): CarnetRegionId {
  */
 export function zoneProgress(
   region: CarnetRegionId,
-  save: CarnetSave,
+  save: Pick<CarnetSave, "places" | "species">,
   fresh: ZoneProgress["fresh"]
 ): ZoneProgress {
   const places = CARNET_PLACES.filter((place) => place.region === region);
@@ -95,6 +102,8 @@ export interface SpeciesRecord extends Found {
 export interface CarnetSave {
   places: Record<string, PlaceRecord>;
   species: Record<string, SpeciesRecord>;
+  /** The rare animals' hints read (their species' ids: a stele's poem, hint-steles.ts) */
+  hints: string[];
 }
 
 /** What is told when something is found (top centre, 6.5 s: its mirror watched) */
@@ -142,7 +151,7 @@ function placeSpot(place: CarnetPlace, point: number): PlaceSpot {
 }
 
 function emptySave(): CarnetSave {
-  return { places: {}, species: {} };
+  return { places: {}, species: {}, hints: [] };
 }
 
 /**
@@ -158,6 +167,10 @@ export class CarnetService {
   private readonly state = signal<CarnetSave>(CarnetService.load());
   readonly places = computed(() => this.state().places);
   readonly species = computed(() => this.state().species);
+  /** The rare animals' hints read (their species' ids) */
+  readonly hintsRead: Signal<ReadonlySet<string>> = computed(
+    () => new Set(this.state().hints)
+  );
 
   /** Places found / in all */
   readonly placesFound = computed(
@@ -361,10 +374,10 @@ export class CarnetService {
     }
 
     if (places !== save.places || species !== save.species) {
-      this.state.set({ places, species });
+      this.state.set({ ...save, places, species });
       this.save();
     }
-    const after = { places, species };
+    const after = { ...save, places, species };
     for (const toast of toasts) {
       this.tell(toast, after);
     }
@@ -389,6 +402,20 @@ export class CarnetService {
       });
       this.save();
     }
+  }
+
+  /**
+   * A rare animal's hint read (a stele's poem): written down the first time (true),
+   * already there after (false)
+   */
+  readHint(speciesId: string): boolean {
+    const save = this.state();
+    if (save.hints.includes(speciesId)) {
+      return false;
+    }
+    this.state.set({ ...save, hints: [...save.hints, speciesId] });
+    this.save();
+    return true;
   }
 
   // ---- The save ----
@@ -465,6 +492,10 @@ export class CarnetService {
       places: save.places && typeof save.places === "object" ? save.places : {},
       species:
         save.species && typeof save.species === "object" ? save.species : {},
+      // (an older save: none read)
+      hints: Array.isArray(save.hints)
+        ? save.hints.filter((id): id is string => typeof id === "string")
+        : [],
     };
   }
 

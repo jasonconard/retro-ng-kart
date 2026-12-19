@@ -50,6 +50,8 @@ import { GamepadService, PAD } from "../../engine/services/gamepad.service";
 import { PadButtonComponent } from "../../shared/pad-key/pad-key.component";
 import { CarnetPointerComponent } from "./hub-carnet/carnet-pointer.component";
 import { NoticePileComponent } from "./notice-pile/notice-pile.component";
+import { SteleCardComponent } from "./stele-card/stele-card.component";
+import { HintSteleService } from "../../engine/hub/carnet/hint-steles";
 import { CoinGainComponent } from "./coin-gain/coin-gain.component";
 import { NoticeService } from "../../engine/hub/notices/notice.service";
 import { CarnetService } from "../../engine/hub/carnet/carnet.service";
@@ -125,6 +127,7 @@ const SITE_KINDS: Record<string, string> = {
     PadButtonComponent,
     CarnetPointerComponent,
     NoticePileComponent,
+    SteleCardComponent,
     CoinGainComponent,
     HubArenaChoiceComponent,
     HubRaceHudComponent,
@@ -159,6 +162,7 @@ export class HubPageComponent implements OnDestroy {
   private visibility = inject(AppVisibilityService);
   /** The island's notebook: its toasts, its badge on the pause button */
   readonly carnet = inject(CarnetService);
+  readonly steles = inject(HintSteleService);
   /** An online party: its chip in the HUD, its messages, its screens */
   readonly multi = inject(MultiService);
 
@@ -500,6 +504,8 @@ export class HubPageComponent implements OnDestroy {
     // The challenges: their clock while the island shows, stopped under the pause
     this.challenges.attach();
     effect(() => this.challenges.frozen.set(this.pauseOpen()));
+    // The hint steles' cards: none during a challenge
+    effect(() => this.steles.blocked.set(!!this.challenges.run()));
     // The notifications' pile: paused under the pause and a challenge's result
     effect(() =>
       this.notices.setPaused(this.pauseOpen() || !!this.challenges.result())

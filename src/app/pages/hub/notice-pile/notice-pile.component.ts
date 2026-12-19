@@ -79,6 +79,8 @@ export class NoticePileComponent {
         return "crown";
       case "place":
         return "map-pin";
+      case "hint":
+        return "scroll-text";
       default:
         return "paw-print";
     }

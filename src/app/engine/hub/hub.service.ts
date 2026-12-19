@@ -196,6 +196,11 @@ import {
 import { playWaterNoise, waterNoiseVolume } from "./water-noise";
 import { Actions } from "../ai/ai-driver";
 import { CarnetService, CarnetToast } from "./carnet/carnet.service";
+import {
+  HintSteleService,
+  decodeHintSteles,
+  steleFront,
+} from "./carnet/hint-steles";
 import { HubMirror, mirrorAngle } from "./hub-mirror";
 import {
   HUB_RENDERER_KEY,
@@ -407,6 +412,8 @@ const NO_LIGHTS: readonly number[] = [];
 const TELEPORT_SEARCH = 240;
 /** ...and this far from any of them all round (the kart, its camera behind it: px) */
 const TELEPORT_CLEARANCE = 24;
+/** hubDebug.stele: the kart this far in front of the stele (px: on its road) */
+const STELE_DEBUG_AWAY = 58;
 /** The map's nearest ground to a point in the water: searched this far (px)... */
 const LAND_SEARCH = 4000;
 /** ...on rings this far apart (px) */
@@ -594,6 +601,7 @@ export class HubService implements HubDebugHost {
   private settings = inject(SettingsService);
   readonly clock = inject(HubClockService);
   private carnet = inject(CarnetService);
+  private readonly steles = inject(HintSteleService);
   private readonly notices = inject(NoticeService);
   private drivers = inject(DriverService);
   /** An online party: the other players' karts, this one's sent to them */
@@ -1027,6 +1035,7 @@ export class HubService implements HubDebugHost {
       };
       this.pads = island.info.sites.filter((site) => site.entry === "pad");
       this.bossArenas = decodeBossArenas(island.info.bosses);
+      this.steles.setSteles(decodeHintSteles(island.info.hintSteles));
       this.bossArmed = false;
       this.onPad = this.padAt(spawn.x, spawn.y);
       this.doors = new HubDoors(island.info.sites);
@@ -1515,6 +1524,7 @@ export class HubService implements HubDebugHost {
     this.bossMarkers?.dispose();
     this.bossMarkers = null;
     this.carnet.clearToasts();
+    this.steles.close();
     this.carnet.mirror.set(false);
     this.mirror?.dispose();
     this.mirror = null;
@@ -2372,6 +2382,27 @@ export class HubService implements HubDebugHost {
     return level > 0 && !!this.craterCull?.hides(level);
   }
 
+  /** The kart on the road in front of a hint stele, facing it (hubDebug.stele) */
+  async debugStele(index: number): Promise<string> {
+    const stele = this.steles.steles()[index];
+    if (!stele) {
+      return "pas de stèle d'indice sur cette île";
+    }
+    const front = steleFront(stele, STELE_DEBUG_AWAY);
+    const spot = await this.teleport(front.x, front.y);
+    const player = this.player;
+    if (!spot || !player) {
+      return "stèle d'indice : téléportation refusée";
+    }
+    player.rotation = player.prevRotation = hubDebugRotation({
+      x: spot.x,
+      y: spot.y,
+      lookX: stele.x,
+      lookY: stele.y,
+    } as HubDebugView);
+    return `stèle d'indice ${stele.id} (${stele.x}, ${stele.y})`;
+  }
+
   debugLava(phase: LavaPhase | null): string {
     this.lavaForced =
       phase === "low" || phase === "warn" || phase === "high" ? phase : null;
@@ -2821,6 +2852,12 @@ export class HubService implements HubDebugHost {
         x: Math.round(x),
         y: Math.round(y),
       });
+      // The hint steles' cards (opened near one: not in a race; held while it waits)
+      let steleMode: "drive" | "hold" | "off" = this.paused ? "hold" : "drive";
+      if (this.race) {
+        steleMode = "off";
+      }
+      this.steles.observe(x, y, steleMode);
       // The notebook: the places and the animals near the kart (not while it waits,
       // nor in a race)
       if (!this.paused && !this.race) {

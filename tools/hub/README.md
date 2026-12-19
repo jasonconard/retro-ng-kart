@@ -2898,6 +2898,40 @@ the wildlife has none), compiled with the other creatures.
 
 Today: 2 treants, at (13003, 7241) and (15852, 7300); debug view `fauna-treant`.
 
+### The hint steles (`hint_steles.py`)
+
+A carved stone by a road telling, in a short poem, where and when a rare animal shows
+itself (design « 11 · Faune rare, stèles, PNJ », frame « 2 · Stèle d'indice »). One
+for now: the white fox's (`renard-blanc`), in the Collines sakura, far from its shrine
+(highlands_west.py's « Sanctuaire du Renard blanc », hw-sanctuaire, (6 950, 2 500)).
+
+- `hintstele` (one prop each, scale 100, hub-props.ts `hintStele`, `HINT_STELE`): a grey
+  slab on its plinth, its top rounded, a fox's glyph glowing azure on both faces (bright
+  triangles), three engraved lines, moss and stones at its foot; ~21 px high, 176
+  triangles; its far model (FAR_MODELS, beyond 420 px) its plinth, slab and glyph, 34.
+  It stops the kart (island.ts SOLID_PROPS, its plinth's box). Compiled at the load with
+  the other props (a mesh per type).
+- `place_hint_steles` (export, last of the props after the bosses' arenas, SEED +
+  8600): the island's roads (not the trails nor the circuits) sampled every 24 px, a spot
+  58 px off the centreline on either side, 1 500 to 3 000 px from the site, its biome all
+  round (48 px), off every ribbon (20 px from its edge), the water, the lava and the
+  bridges, on flat ground (3 px of spread within 28 px, the road beside it within 5 px:
+  seen from it), 450 px from the sites (island.json's, the places' too), 36 px from
+  every prop not a plant nor a creature; sorted by flatness and distance to 2 250 px,
+  one of the 6 best (120 px apart) drawn. Turned to face its road; the plants within 22
+  px removed. island.json's `hintSteles`: `[{id, species, x, y, direction}]`.
+- The engine (carnet/hint-steles.ts): the card opens by itself within 80 px, closes
+  beyond 110 px (in a fade), not in a race nor during a challenge; its first reading
+  writes the hint into the notebook's save (`hints`, CarnetService.readHint) and tells
+  « Indice trouvé · Renard blanc » in the pile. `hubDebug.stele()`: the kart on the
+  road in front of it.
+- `check` (check_island.py, « hint_steles »): each one listed and placed, in its biome,
+  off the roads, the water and the lava, on flat ground, at its distance from its site.
+
+Today: the white fox's stele at (5 014, 4 483), 2 771 px south-west of the shrine, by
+the main road climbing from the Dojo Sakura toward the north-east, ~120 px south-west
+of the junction of the trail going north to the coast.
+
 ### The woods' variety (`woodland.py`)
 
 The generic woods (meadow, forest, taiga, the low mountain's pines) repeated a few

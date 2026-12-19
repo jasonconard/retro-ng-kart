@@ -74,6 +74,7 @@ from crystal_trails import lay_crystal_trails
 from crystal_waste import carve_crystal_waste, place_crystal_waste_props
 from desert_sites import place_desert_sites
 from boss_arenas import place_boss_arenas
+from hint_steles import place_hint_steles
 from dino_egg import place_dino_egg
 from dragon_bones import place_dragon_bones
 from viking_village import pier_path, place_viking_village, village_light
@@ -1533,7 +1534,10 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               # variants, one mesh each (hub-props.ts LAVA_WORKS, LAVA_PROP); its
               # lava falls down the crater's wall. Their smoke and sparks: gorgesteam
               # 2048, 4096, 8192, 16384)
-              "lavaworks", "lavaprop", "lavafall"]
+              "lavaworks", "lavaprop", "lavafall",
+              # (the hint steles by the roads, their glyph glowing in azure: a rare
+              # animal's poem, hint_steles.py)
+              "hintstele"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -3896,6 +3900,19 @@ def export(data, out_dir, holes=()):
     levelled = np.abs(boss_h - hq * HEIGHT_UNIT) > 1e-6
     fin["h"][levelled] = boss_h[levelled]
     hq = np.round(boss_h / HEIGHT_UNIT).astype(np.int16)
+    # The hint steles by the roads (hint_steles.py: a flat spot by an island's road in
+    # its biome, far from its animal's site, the plants under it removed; its own
+    # random numbers: last of the props, on the ground as written)
+    # (every site island.json lists: the places' too, the shrine its stele hints at)
+    listed_sites = sites + gorge_place_sites(hq * HEIGHT_UNIT, CELL) + \
+        [gorge_mine_site(hq * HEIGHT_UNIT, CELL)] + \
+        mars_sites(hq * HEIGHT_UNIT, CELL) + alpine_sites(hq * HEIGHT_UNIT, CELL) + \
+        highlands_sites(hq * HEIGHT_UNIT, CELL) + open_sites(hq * HEIGHT_UNIT, CELL) + \
+        [pirate_site(hq * HEIGHT_UNIT, CELL)]
+    props, hint_steles = place_hint_steles(
+        props, PROP_TYPES, hq * HEIGHT_UNIT, attrs, biomes, names,
+        [resample_px(r) for r in data["roads"]], all_roads, road_halves, listed_sites,
+        CELL, SEED + 8600)
     rcols, rrows = W // REGION, H // REGION
     for ry in range(rrows):
         for rx in range(rcols):
@@ -3989,15 +4006,9 @@ def export(data, out_dir, holes=()):
         "waterColor": list(WATER_COLOR), "iceColor": list(ICE_COLOR),
         # (Gorge rouage's places last, the north mountain's after them: `unsigned`,
         # `quiet`, nothing else read them)
-        "sites": sites + gorge_place_sites(hq * HEIGHT_UNIT, CELL) +
-        [gorge_mine_site(hq * HEIGHT_UNIT, CELL)] +
-        # (the Mars places' too, mars_base.py)
-        mars_sites(hq * HEIGHT_UNIT, CELL) +
-        alpine_sites(hq * HEIGHT_UNIT, CELL) +
-        highlands_sites(hq * HEIGHT_UNIT, CELL) +
-        open_sites(hq * HEIGHT_UNIT, CELL) +
-        # (the pirates' hideout's, pirate_cove.py)
-        [pirate_site(hq * HEIGHT_UNIT, CELL)],
+        # (the Mars places' too, mars_base.py; the pirates' hideout's, pirate_cove.py:
+        # listed_sites, before the hint steles)
+        "sites": listed_sites,
         # (the places named on the signposts that are not sites: after the sites; the
         # late places' after them, sign_late_places; Gorge rouage's last,
         # sign_forks_and_gorge)
@@ -4041,6 +4052,9 @@ def export(data, out_dir, holes=()):
         # The bosses' arenas: their floor's middle, its radius (px), the kart's way in,
         # the notebook's zone that unlocks them (boss_arenas.py, hub-boss.ts)
         "bosses": boss_arenas,
+        # The hint steles: their id, the species they hint at, their foot (map px), the
+        # way they face (degrees, the props'); hint_steles.py, hint-steles.ts
+        "hintSteles": hint_steles,
         # The props driven onto: strips from a to b (x, y, height, map px), half
         # their driven width, their rims; surfaces, their heights on a grid
         # (platforms.py, hub-platforms.ts)
