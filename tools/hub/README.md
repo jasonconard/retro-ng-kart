@@ -1354,7 +1354,10 @@ the decks, clockwise, the start heading west, 6 061 px without the wall:
 
 **Step 5 (the wall, `gorge_wall.py`)**: the climb up the west wall's face, the lap's
 missing piece, anti-gravity as Toit Néon's tower's lanes (`facade_climb.py`,
-engine/hub/hub-climb.ts) with three differences.
+engine/hub/hub-climb.ts) with three differences. (The fold, its lane, its image, its
+clearing and its check are `wall_fold.py`'s `WallFold` now, for any straight edge:
+Lava Works' furnace tower is one more, `lava_tower.py`; the gorge's wall's numbers and
+exported data are unchanged.)
 
 - **No hidden corridor.** The tower's sheets lie unfolded in a corridor of a meadow;
   the plateau behind this wall is driven (the cornice). The wall's sheet lies unfolded
@@ -2503,9 +2506,72 @@ Random numbers: SEED + 8000 (the setts; the second decal + 8001).
   the west pool along the ribbons (300 x 210 px), the site `lava-works` on the straight
   (23 497, 6 377: its arch across the track, check_island.py arches).
 - check_island.py runs `check` (the line, the pieces at their profile within 3 px,
-  on their road, off the lava; the last 48 px of `lw-rubans-sortie` left out: the
-  floor beyond its end until the tower's wall is laid). `python tools/hub/lava_track.py
+  on their road, off the lava; `lw-rubans-sortie` to its very end now: the tower's
+  forecourt at its level beyond it, `lava_tower.py`). `python tools/hub/lava_track.py
   [island dir] [--plan] [--views DIR]` draws etape2-trace.png and etape2-profil.png.
+
+### Lava Works' anti-gravity: the twisted ribbon and the furnace tower (`lava_tower.py`)
+
+Step 2 of the new Lava Works, sub-tasks 7 and 8 (docs/nuit/lava-works/plan-etape2.md).
+Random numbers: SEED + 8300 (the wall's image's grain; the roof's decal's).
+
+- **The twisted ribbon (7)**: `ribbon_zone`, an AntiGravityZone along the right lane
+  `lw-rubans-droite` (its centre line from ZONE_FROM 100 px after its start to 100 px
+  before its end, a point every 6 px; half 40, no curb, `side` 1, ZONE_ANGLE 60,
+  ZONE_FLAT 0.25, ZONE_RAMP 120, `wall`, neon #3aa8ff): the lane curls up on its right,
+  the low lane stays flat. The rock it climbs (`lay`, `_ridge_height`): a basalt ridge
+  along its right edge, from circuits.py `zone_wall_foot` (the rock's foot under the
+  curled half's top edge, 3 px up per px across) to a crest RIDGE_RISE 56 px over the
+  lane (RIDGE_TOP 12 px wide), down RIDGE_BACK 2 px per px into the west pool's lava
+  (taken out where the rock stands). The lane slopes (165 -> 157): circuit_features.py
+  checks a `wall` zone level ACROSS (its ground less its centreline's, the karts'
+  ground there: hub-antigravity.ts), its low side no wider than its road and room (the
+  low wall's `parapet` beyond: 46 px off the lane's line).
+- **The furnace tower (8)**: TOWER, the relief's block (its top's points x 22 336 to
+  22 624, y 5 808 to 6 032, the corners off by a median of each 3 x 3: no lone spike,
+  its south-east corner cut square to the descent's way a cell past its start), its
+  top at TOP 275 (lava_track.py WALL_TOP, the plans' 130; the crater's wall kept where
+  higher, at its south-west corner); its north face between the foot's row (y 5 792) and
+  the rim's (5 808), one cell. The forecourt (`_apron`): the lane's level BASE 157 over
+  the sheet's ends and 24 px more, from 110 px before the edge to the foot, eased into
+  the floor over 32 px (not the lava): the ribbons' end runs onto it without a step.
+- **The wall (8)**: `WALL_FOLD`, a wall_fold.py `WallFold` (Gorge rouage's wall made
+  general: any straight edge), its edge along y EDGE_Y 5 776 from x 22 352 to 22 528
+  (the tower south of it: the sheet's way +y), RADIUS 16, BEFORE 80, AFTER 32, rise 118
+  (157 -> 275), depth 168.3, `under`. Its lane (wall_fold.py `turtle_lane`): from the
+  ribbons' end (22 437, 5 717), heading their way (34.2 degrees west of south), 25 px
+  before it, a bend left of LANE_R 95 px (inner edge 43) through the foot's quarter pipe
+  to 34.2 degrees east, the same bend back right up the face (an S), straight up over
+  the rim, out at x 22 453; 263 px. Its image `src/assets/img/maps/lava-tower-wall.png`
+  (`python tools/hub/lava_tower.py`: the gorge's, soot-dark plates). The seam at the
+  top moves the kart 104.3 px north onto the roof, at (22 453, 5 840).
+- **The roof's road** (`roof_line`): from there a bend left of 338 px then 18 px
+  straight to DESCENT (22 497, 6 007), the descent on grates' start (`lw-grilles`'
+  first point, heading its way: 26.6 degrees east of south), 174 px at 275; its road's
+  flags and a ribbon (half 52), its decal (`decal`: the lane's steel deck, blue neon
+  borders, chevrons, hazard stripes at the descent). The lane's flat start on the
+  forecourt is flagged road too. `dress`: the props on the tower, round it, on the
+  forecourt and the ridge removed (and wall_fold.py `clear`); a blast furnace
+  (`lavaworks` 4, scale 100, turned 90) and its smoke (`gorgesteam` 8192) on the roof's
+  east part, cyan neon lamp posts (`roofprop` 32) along the roof's road (every 56 px,
+  66 px off its line, on the top only) and at the forecourt's two corners.
+- The grated deck's start (`lw-grilles`, its first 60 px at 275) on the roof: lava_track.py
+  LANDINGS' temporary pad under it removed (LANDINGS empty). The right lane's ribbon
+  cut where the ridge's rock stands under its edge (`ribbons`, as circuits.py's wall
+  zones'), the rock and the lane's ground from a cell in from its low edge kept as
+  laid by the roads' evening (`fin["walls_kept"]`); circuit_features.py checks a wall
+  zone's ground from a cell in from its low edge (the low lane's slope beyond).
+- island1_map.py: `lay` after `lay_lava_track` (its ribbon among the track's roads),
+  `dress` after the gorge's wall's clearing, `group` into features.json (a group of its
+  own, `lava-works`, its box the ribbons' decal's square: the zone's surface is drawn
+  from it), `decal` with the circuits'. check_island.py runs `check`: the zone and the
+  fold as this module has them, the wall (wall_fold.py `check`: foot and rim level,
+  the forecourt, the lane in its sheet, its bends, nothing in its way) and the lap
+  across it (the ribbons' end, the seam, the roof's road, the descent's start: 2 px at
+  most), the roof level under its road, its road's flags, the right lane at its
+  profile, the ridge's crest over it, no prop on the roof's road. `--write [island
+  dir]` writes the group into an exported island's features.json, `--views DIR`
+  draws etape2-antigrav-dessus.png, `--test` its own checks.
 ### Lava Works' rock arch over the tunnel 3 (`lava_arch.py`)
 
 Step 2 of the new Lava Works, sub-task 4 (docs/nuit/lava-works/plan-etape2.md).

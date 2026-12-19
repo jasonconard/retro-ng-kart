@@ -38,6 +38,7 @@ from platforms import platform_faults
 from decks import deck_faults
 from gorge_track import check as check_gorge_track
 from lava_track import check as check_lava_track
+from lava_tower import check as check_lava_tower
 from gorge_works import check as check_gorge_works
 from gorge_machines import check as check_gorge_machines
 from gorge_places import check as check_gorge_places
@@ -1075,6 +1076,13 @@ def main():
     # the crater's floor at their profile, on their road, off the lava
     more, lava_report = check_lava_track(info, h, a)
     report["lava track"] = "; ".join(lava_report.values())
+    problems += more
+    # Its anti-gravity (lava_tower.py): the twisted ribbon's zone on its ridge, the
+    # furnace tower's wall (its foot and rim level, its forecourt, its lane in its
+    # sheet, the lap across it from the ribbons' end to the descent's start), the
+    # roof level under its road, nothing in their way
+    more, tower_report = check_lava_tower(info, h, a, props, _features(base))
+    report["lava tower"] = "; ".join(tower_report.values())
     problems += more
     # Gorge rouage's machinery, stands and shortcut (gorge_works.py): its pieces on
     # dry ground off the track (the wheels in the water), its planks level with the

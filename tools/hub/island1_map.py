@@ -56,6 +56,9 @@ from gorge_track import (decal as gorge_decal, lay_bed as lay_gorge_bed,
 from lava_track import (decals as lava_decals, lay_bed as lay_lava_bed,
                         lay_landings as lay_lava_landings, low_walls as lava_walls,
                         ribbon as lava_ribbon)
+from lava_tower import (decal as lava_tower_decal, dress as dress_lava_tower,
+                        group as lava_tower_group, lay as lay_lava_tower,
+                        ribbons as lava_tower_ribbons)
 from bridges import BRIDGE_TYPES, lay_bridges, level_deck
 from circuits import (CIRCUITS, decal_image, map_size, night_glow, raised_towers,
                       rune_spots, square_cells, start_px, stamp_circuits, track_px)
@@ -2909,8 +2912,11 @@ def lay_lava_track(fin):
         fin["road_i"] = np.where(nearer, offset + nearest, fin["road_i"])
         fin["road_p"] = np.where(nearer, piece["z"][::4][nearest], fin["road_p"])
         fin["road_path"] = np.concatenate([fin["road_path"], path])
-        roads.append(lava_ribbon(piece))
-        halves.append(int(piece["half"]))
+        # (the right twisted ribbon's none along its ridge: its curled road's mesh is
+        # the road there, the rock under its edge, lava_tower.py)
+        for ribbon in lava_tower_ribbons(piece["id"], lava_ribbon(piece)):
+            roads.append(ribbon)
+            halves.append(int(piece["half"]))
     return gone, roads, halves
 
 
@@ -3148,6 +3154,14 @@ def export(data, out_dir, holes=()):
     late_road |= lava_gone
     track_roads += lava_roads
     track_halves += lava_halves
+    # (its anti-gravity, lava_tower.py: the ridge the right twisted ribbon climbs, the
+    # furnace tower's forecourt and block at the ribbons' end, the roads' flags on its
+    # top and on its lane's flat start, its roof's road's ribbon; the props there
+    # removed)
+    tower_gone, tower_ribbon, tower_half, _ = lay_lava_tower(fin, CELL)
+    late_road |= tower_gone
+    track_roads.append(tower_ribbon)
+    track_halves.append(tower_half)
     gone = late_mask | late_road
     props = [p for p in props if not gone[min(H - 1, max(0, int(round(p[2] / CELL)))),
                                           min(W - 1, max(0, int(round(p[1] / CELL))))]]
@@ -3629,6 +3643,11 @@ def export(data, out_dir, holes=()):
     # features.json with the gorge's group, from the heights as exported)
     props, wall_gone = clear_gorge_wall(props, PROP_TYPES)
     print("gorge wall: %d props removed at its foot and on its lane's ends" % wall_gone)
+    # Lava Works' furnace tower (lava_tower.py): the props on it, its forecourt, the
+    # twisted ribbons' ridge and its wall's sheet's foot and ends removed; its blast
+    # furnace and its cyan lamp posts (its fold and the ribbons' zone are written to
+    # features.json from the heights as exported)
+    props = dress_lava_tower(fin, CELL, PROP_TYPES, props)
     # The ground under the circuits' anti-gravity sections flat (their walls are meshes
     # of their own over it, hub-features.ts: no relief through them; Circuit Tina's
     # square is flat already, nothing changes)
@@ -3930,7 +3949,8 @@ def export(data, out_dir, holes=()):
     decal_pages, decal_entries = write_atlas(
         [decal_image(c, [(resample_px(r), 26) for r in data["roads"]], SEED + 2860)
          for c in CIRCUITS] + [gorge_decal(SEED + 3200)] + lava_decals(SEED + 8000) +
-        [lava_arch_decal(SEED + 8200)] + farm_decals(fin), out_dir)
+        [lava_arch_decal(SEED + 8200), lava_tower_decal(SEED + 8300)] +
+        farm_decals(fin), out_dir)
     # The boost pads on the long empty roads' straights (last: nothing else moves;
     # their ground's height the exported one, boost_pads.py)
     pad_boxes = []
@@ -4047,8 +4067,10 @@ def export(data, out_dir, holes=()):
     if gorge_group:
         # (its west wall: the anti-gravity sheet folded up its face, gorge_wall.py)
         gorge_group["antiGravity"] = [gorge_wall_fold(hq * HEIGHT_UNIT, CELL)]
+    # (Lava Works' twisted ribbon's zone on its ridge and its furnace tower's wall,
+    # lava_tower.py: a group of their own, the circuit's id)
     write_features(out_dir, heights=fin["h"], cell=CELL, roads=feature_roads,
-                   more=[gorge_group])
+                   more=[gorge_group, lava_tower_group(hq * HEIGHT_UNIT, CELL)])
     # (the circuits raced on the island itself, under a dome: their race in the
     # island's frame, races.json, circuit_races.py)
     write_races(out_dir)
