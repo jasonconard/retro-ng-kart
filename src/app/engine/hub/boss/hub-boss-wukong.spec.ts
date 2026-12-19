@@ -13,7 +13,15 @@ import { PowerHost, Powers } from "../../world/powers";
 import { COUNTDOWN_DURATION } from "../race/hub-race";
 import { BossArena, bossInfo, drawBossPower } from "./boss-catalog";
 import { HubBossFight, bossCourse } from "./hub-boss";
-import { BOLT_WARN, WUKONG_HP, WUKONG_MISSILE_DAMAGE } from "./wukong";
+import {
+  BOLT_WARN,
+  BURN_TIME,
+  GROUND_TIME,
+  SPIKE_STAND,
+  WUKONG_HP,
+  WUKONG_MISSILE_DAMAGE,
+  WukongBody,
+} from "./wukong";
 
 interface NodeFs {
   readFileSync(path: string, encoding?: string): string;
@@ -246,5 +254,67 @@ describe("HubBossFight against Wukong", () => {
       run(fight, 2);
       expect(fight.playerHp < before, `brake ${brake}`).toBe(!brake);
     }
+  });
+
+  it("its embers cost a heart a second without a spin; its rock spikes are a wall", () => {
+    const { fight } = start(false);
+    run(fight, COUNTDOWN_DURATION / STEP + 5);
+    const wukong = fight.wukong!;
+    const player = fight.player;
+    wukong.hp = WUKONG_HP * 0.5;
+    wukong.burns.push({
+      x: player.x,
+      y: player.y,
+      at: now,
+      until: now + BURN_TIME,
+    });
+    const before = fight.playerHp;
+    run(fight, 1400 / STEP);
+    expect(fight.playerHp).toBe(before - 2);
+    expect(player.spinUntil < now).toBe(true);
+    // (standing spikes ahead: a wall from outside)
+    wukong.burns.splice(0);
+    wukong.spikes.push({
+      x: player.x + 30,
+      y: player.y,
+      at: now - 10,
+      until: now + SPIKE_STAND,
+      risen: true,
+    });
+    run(fight, 1);
+    expect(fight.blocks(player, player.x + 30, player.y)).toBe(true);
+    expect(fight.blocks(player, player.x + 15, player.y)).toBe(false);
+  });
+
+  it("phase 4: a missile on a clone in his window makes him vanish, the boss keeps his health", () => {
+    const { fight, powers } = start();
+    run(fight, COUNTDOWN_DURATION / STEP + 5);
+    const wukong = fight.wukong!;
+    const player = fight.player;
+    player.safeUntil = Infinity;
+    wukong.hp = WUKONG_HP * 0.25;
+    run(fight, 5);
+    expect(wukong.bodies).toHaveLength(3);
+    const clone = wukong.bodies.find((body) => !body.real)!;
+    // (the clone on the ground ahead of the kart, the others far aside)
+    const a = player.angle;
+    const put = (body: WukongBody, dist: number, side: number) => {
+      body.state = "grounded";
+      body.since = now;
+      body.until = now + GROUND_TIME * 4;
+      body.x = player.x + Math.sin(a) * dist + Math.cos(a) * side;
+      body.y = player.y + Math.cos(a) * dist - Math.sin(a) * side;
+      body.z = 2;
+    };
+    for (const body of wukong.bodies) {
+      const aside = body.index === 0 ? -150 : 150;
+      put(body, 60, body === clone ? 0 : aside);
+    }
+    fire(fight, powers!);
+    run(fight, 200, () => !clone.present);
+    expect(clone.present).toBe(false);
+    expect(wukong.hp).toBe(WUKONG_HP * 0.25);
+    expect(fight.hits).toBe(0);
+    expect(fight.radar(now).others).toHaveLength(1);
   });
 });

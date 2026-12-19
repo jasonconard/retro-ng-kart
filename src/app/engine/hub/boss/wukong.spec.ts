@@ -3,7 +3,22 @@ import {
   BOLT_GAP,
   BOLT_RADIUS,
   BOLT_WARN,
+  BOULDER_RADIUS,
+  BOULDER_WARN,
   BUBBLES,
+  BURN_COUNT,
+  BURN_FIRST,
+  BURN_RADIUS,
+  BURN_TIME,
+  BURN_WARN,
+  CLONE_GONE,
+  DANGER_CAP,
+  GROUND_TIME,
+  PASSAGE_GAP,
+  SPIKE_BLOCK,
+  SPIKE_RADIUS,
+  SPIKE_STAND,
+  SPIKE_WARN,
   CLOUD_Z,
   FIRST_MOVE,
   PERCH_TIME,
@@ -15,8 +30,10 @@ import {
   WUKONG_NOTCHES,
   WUKONG_PHASES,
   Wukong,
+  WukongBody,
   WukongEvents,
   boltTargets,
+  burnTargets,
   fallbackPerches,
   inStaffArc,
   wukongPhase,
@@ -308,7 +325,8 @@ describe("Wukong", () => {
       const wukong = new Wukong(ARENA, 0, fixed(0.4));
       wukong.hp = 1;
       run(wukong, 100);
-      run(wukong, 60_000, () => wukong.weak());
+      // (phase 4: the true one in his window, among his clones)
+      run(wukong, 60_000, () => wukong.real.weak());
       expect(wukong.hit(2, now)).toBe(true);
       const events = run(wukong, 100);
       expect(events.some((e) => e.died)).toBe(true);
@@ -338,5 +356,359 @@ describe("Wukong", () => {
     }
     const own = [{ x: 1, y: 2, h: 40 }];
     expect(new Wukong({ ...ARENA, perches: own }, 0).perches).toEqual(own);
+  });
+
+  describe("phase 3: fierce, levitating", () => {
+    const PHASE_3 = WUKONG_HP * 0.5;
+
+    it("lays embers on the kart's way: BURN_WARN smouldering, then BURN_TIME burning", () => {
+      const wukong = new Wukong(ARENA, 0, sequence(4));
+      wukong.hp = PHASE_3;
+      prey = { ...prey, vx: 0, vy: 2.2 };
+      run(wukong, 20_000, (e) => e.cast && wukong.real.spell === "burn");
+      expect(wukong.real.spell).toBe("burn");
+      expect(wukong.burns.length).toBeGreaterThan(0);
+      expect(wukong.burns.length).toBeLessThanOrEqual(BURN_COUNT);
+      expect(wukong.bubble(now)).toBe(BUBBLES.burn);
+      const burn = wukong.burns[0];
+      expect(burn.at - now).toBeCloseTo(BURN_WARN, 0);
+      expect(burn.until - burn.at).toBe(BURN_TIME);
+      // (ahead of the kart, in its way: never on it)
+      expect(burn.y - prey.y).toBeGreaterThan(BURN_RADIUS);
+    });
+
+    it("burns a kart in them a heart a second (the first BURN_FIRST in), none outside or in the air", () => {
+      for (const where of ["in", "out", "air"] as const) {
+        now = 0;
+        const wukong = new Wukong(ARENA, 0, sequence(4));
+        wukong.hp = PHASE_3;
+        wukong.burns.push({ x: 1000, y: 1000, at: 0, until: BURN_TIME });
+        prey = {
+          x: where === "out" ? 1000 + BURN_RADIUS + 2 : 1000,
+          y: 1000,
+          vx: 0,
+          vy: 0,
+          airborne: where === "air",
+          heading: 0,
+        };
+        const events = run(wukong, 3000);
+        const burns = events
+          .map((e, i) => (e.burn ? (i + 1) * STEP : -1))
+          .filter((t) => t >= 0);
+        if (where !== "in") {
+          expect(burns).toHaveLength(0);
+          continue;
+        }
+        expect(burns).toHaveLength(3);
+        expect(burns[0]).toBeGreaterThanOrEqual(BURN_FIRST - STEP);
+        expect(burns[0]).toBeLessThanOrEqual(BURN_FIRST + 2 * STEP);
+        expect(burns[1] - burns[0]).toBeCloseTo(1000, -2);
+        // (no spin: a burn is no blow)
+        expect(events.some((e) => e.rock)).toBe(false);
+      }
+    });
+
+    it("never shuts the kart in: the embers and spikes keep PASSAGE_GAP apart and from the edge", () => {
+      for (const [seed, hp] of [
+        [1, PHASE_3],
+        [2, PHASE_3],
+        [3, WUKONG_HP * 0.25],
+        [4, WUKONG_HP * 0.25],
+      ]) {
+        now = 0;
+        const wukong = new Wukong(ARENA, 0, sequence(seed));
+        wukong.hp = hp;
+        let angle = 0;
+        let lasting = 0;
+        for (let t = 0; t < 90_000; t += STEP) {
+          // (the kart round the arena)
+          angle += 2.2 / 130;
+          const x = ARENA.x + Math.cos(angle) * 130;
+          const y = ARENA.y + Math.sin(angle) * 130;
+          prey = {
+            x,
+            y,
+            vx: x - prey.x,
+            vy: y - prey.y,
+            airborne: false,
+            heading: Math.atan2(x - prey.x, y - prey.y),
+          };
+          now += STEP;
+          const before = wukong.burns.length + wukong.spikes.length;
+          wukong.tick(now, prey);
+          const discs = wukong.lasting();
+          lasting = Math.max(lasting, discs.length);
+          // (no more warnings and zones than DANGER_CAP)
+          expect(wukong.dangers()).toBeLessThanOrEqual(DANGER_CAP);
+          for (const [i, a] of discs.entries()) {
+            expect(
+              Math.hypot(a.x - ARENA.x, a.y - ARENA.y) + a.r + PASSAGE_GAP
+            ).toBeLessThanOrEqual(ARENA.radius + 1e-6);
+            for (const b of discs.slice(i + 1)) {
+              expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(
+                a.r + b.r + PASSAGE_GAP - 1e-6
+              );
+            }
+          }
+          // (a new one never on the kart)
+          if (wukong.burns.length + wukong.spikes.length > before) {
+            for (const disc of discs.slice(-1)) {
+              expect(Math.hypot(disc.x - x, disc.y - y)).toBeGreaterThan(
+                disc.r
+              );
+            }
+          }
+        }
+        expect(lasting).toBeGreaterThanOrEqual(2);
+      }
+    });
+
+    it("places embers aside when the way ahead is taken, never on one already there", () => {
+      const kart: BossPrey = {
+        x: 1000,
+        y: 900,
+        vx: 0,
+        vy: 2.5,
+        airborne: false,
+        heading: 0,
+      };
+      const ahead = { x: 1000, y: 900 + 2.5 * 54 + 6, r: BURN_RADIUS };
+      const targets = burnTargets(kart, 2, [ahead], ARENA, sequence(9));
+      for (const at of targets) {
+        expect(
+          Math.hypot(at.x - ahead.x, at.y - ahead.y)
+        ).toBeGreaterThanOrEqual(BURN_RADIUS * 2 + PASSAGE_GAP - 1e-6);
+      }
+    });
+
+    it("raises rock spikes: a cracked circle SPIKE_WARN ahead, then a wall SPIKE_STAND long", () => {
+      const wukong = new Wukong(ARENA, 0, sequence(6));
+      wukong.hp = PHASE_3;
+      prey = { ...prey, vx: 0, vy: 2.2 };
+      run(wukong, 20_000, (e) => e.cast && wukong.real.spell === "spikes");
+      expect(wukong.spikes).toHaveLength(1);
+      const spikes = wukong.spikes[0];
+      const castAt = now;
+      expect(spikes.at - castAt).toBeCloseTo(SPIKE_WARN, 0);
+      // (ahead of the kart, in its camera's view)
+      expect(spikes.y - prey.y).toBeGreaterThan(SPIKE_RADIUS);
+      // (no wall while it warns)
+      expect(wukong.solid(spikes.x, spikes.y)).toBe(false);
+      prey = { ...prey, vx: 0, vy: 0 };
+      run(wukong, 2000, (e) => e.spikes.length > 0);
+      expect(now - castAt).toBeGreaterThanOrEqual(SPIKE_WARN - STEP);
+      expect(spikes.risen).toBe(true);
+      // (a wall from outside, not for a kart caught in it: it drives out)
+      expect(wukong.solid(spikes.x + SPIKE_BLOCK - 1, spikes.y, prey)).toBe(
+        true
+      );
+      expect(
+        wukong.solid(spikes.x, spikes.y, { x: spikes.x + 2, y: spikes.y })
+      ).toBe(false);
+      run(wukong, SPIKE_STAND + 100, () => wukong.spikes.length === 0);
+      expect(wukong.spikes).toHaveLength(0);
+      expect(now - spikes.at).toBeGreaterThanOrEqual(SPIKE_STAND - STEP);
+      expect(wukong.solid(spikes.x, spikes.y)).toBe(false);
+    });
+
+    it("hits and throws out a kart standing on the spikes as they burst out", () => {
+      const wukong = new Wukong(ARENA, 0, sequence(6));
+      wukong.hp = PHASE_3;
+      run(wukong, 100);
+      wukong.spikes.push({
+        x: 1003,
+        y: 900,
+        at: now + 50,
+        until: now + 50 + SPIKE_STAND,
+        risen: false,
+      });
+      const events = run(wukong, 200, (e) => e.spikes.length > 0);
+      const hit = events.at(-1)!;
+      expect(hit.rock).toBe(true);
+      // (away from their middle: to -x)
+      expect(hit.knock!.x).toBeLessThan(0);
+    });
+
+    it("lands on the ground after a salvo: GROUND_TIME TOUCHABLE, hurt there", () => {
+      const wukong = new Wukong(ARENA, 0, sequence(8));
+      wukong.hp = PHASE_3;
+      run(wukong, 60_000, (e) => e.landed);
+      expect(wukong.state).toBe("grounded");
+      expect(wukong.weak()).toBe(true);
+      expect(wukong.bubble(now)).toBe(BUBBLES.land);
+      expect(wukong.weakTargets()).toHaveLength(1);
+      const landedAt = now;
+      expect(wukong.hit(1, now)).toBe(true);
+      expect(wukong.hp).toBe(PHASE_3 - 1);
+      run(wukong, GROUND_TIME + 500, () => !wukong.weak());
+      expect(now - landedAt).toBeGreaterThanOrEqual(GROUND_TIME - STEP);
+    });
+  });
+
+  describe("phase 4: three Wukong", () => {
+    const PHASE_4 = WUKONG_HP * 0.25;
+
+    /** Phase 4 begun, its pause over */
+    const fourth = (seed: number) => {
+      const wukong = new Wukong(ARENA, 0, sequence(seed));
+      wukong.hp = PHASE_4;
+      const events = run(wukong, 100);
+      expect(events.some((e) => e.split)).toBe(true);
+      return wukong;
+    };
+
+    /** A body put on the ground in its window, in front of the kart */
+    const ground = (body: WukongBody, x: number) => {
+      body.state = "grounded";
+      body.since = now;
+      body.until = now + GROUND_TIME;
+      body.x = x;
+      body.y = 960;
+      body.z = 2;
+    };
+
+    it("splits in three, one of them the true one, the same to the eye", () => {
+      const wukong = fourth(3);
+      expect(wukong.bodies).toHaveLength(3);
+      expect(wukong.bodies.filter((body) => body.real)).toHaveLength(1);
+      expect(wukong.radarMarks(now).others).toHaveLength(2);
+      // (the true one's place among them drawn: not always the first; seeds whose
+      // first draw is no tiny number)
+      const places = new Set(
+        [1e8, 3e8, 5e8, 7e8, 9e8, 12e8].map((seed) =>
+          fourth(seed).bodies.findIndex((body) => body.real)
+        )
+      );
+      expect(places.size).toBeGreaterThan(1);
+    });
+
+    it("a clone touched in his window vanishes CLONE_GONE, the boss keeps his health; the true one loses it", () => {
+      const wukong = fourth(5);
+      const clone = wukong.bodies.find((body) => !body.real)!;
+      const real = wukong.real;
+      ground(clone, 970);
+      ground(real, 1030);
+      // (both in their windows: two sights, none told apart)
+      expect(wukong.weakTargets()).toHaveLength(2);
+      const chest = { x: clone.x, y: clone.y, z: clone.z + 7 };
+      expect(wukong.struck(chest.x, chest.y, chest.z, 1)).toBe(true);
+      expect(wukong.hit(1, now)).toBe(false);
+      expect(wukong.hp).toBe(PHASE_4);
+      expect(clone.state).toBe("gone");
+      expect(wukong.present()).toHaveLength(2);
+      expect(wukong.tag(now)?.text).toBe("CLONE · disparaît 10 s");
+      expect(wukong.puffs.some((puff) => puff.violet)).toBe(true);
+      expect(run(wukong, 1).some((e) => e.vanish)).toBe(true);
+      // (gone: nothing reaches him)
+      expect(wukong.struck(chest.x, chest.y, chest.z, 1)).toBe(false);
+      // (the true one in his window: hurt)
+      expect(wukong.struck(real.x, real.y, real.z + 7, 1)).toBe(true);
+      expect(wukong.hit(1, now)).toBe(true);
+      expect(wukong.hp).toBe(PHASE_4 - 1);
+      // (back CLONE_GONE later, in smoke)
+      run(wukong, CLONE_GONE - 200);
+      expect(clone.state).toBe("gone");
+      run(wukong, 400);
+      expect(clone.present).toBe(true);
+    });
+
+    it("parries out of the windows, the clones as the true one", () => {
+      const wukong = fourth(5);
+      const clone = wukong.bodies.find((body) => !body.real)!;
+      clone.state = "roam";
+      expect(wukong.hitBody(clone, 1, now)).toBe(false);
+      expect(clone.present).toBe(true);
+      expect(clone.parriedAt).toBe(now);
+    });
+
+    it("homes a missile on the one it heads to", () => {
+      const wukong = fourth(5);
+      for (const [i, body] of wukong.bodies.entries()) {
+        body.x = 900 + i * 100;
+        body.y = 1100;
+      }
+      for (const body of wukong.bodies) {
+        const target = wukong.target({
+          x: 1000,
+          y: 900,
+          vx: body.x - 1000,
+          vy: body.y - 900,
+        })!;
+        expect(target.x).toBe(body.x);
+      }
+    });
+
+    it("attacks all at once, never two staffs at once, never past DANGER_CAP; vanishes and swaps", () => {
+      const wukong = fourth(7);
+      let together = 0;
+      let teleports = 0;
+      let swaps = 0;
+      const moves = new Set<string>();
+      let angle = 0;
+      for (let t = 0; t < 120_000; t += STEP) {
+        angle += 2.2 / 130;
+        const x = ARENA.x + Math.cos(angle) * 130;
+        const y = ARENA.y + Math.sin(angle) * 130;
+        prey = {
+          x,
+          y,
+          vx: x - prey.x,
+          vy: y - prey.y,
+          airborne: false,
+          heading: Math.atan2(x - prey.x, y - prey.y),
+        };
+        now += STEP;
+        const events = wukong.tick(now, prey);
+        teleports += events.teleport ? 1 : 0;
+        swaps += events.swap ? 1 : 0;
+        const busy = wukong.bodies.filter(
+          (body) => body.state === "cast" || body.striking
+        );
+        if (busy.length >= 2) {
+          together++;
+        }
+        for (const body of busy) {
+          moves.add(body.state === "cast" ? body.spell : "staff");
+        }
+        expect(
+          wukong.bodies.filter((body) => body.striking).length
+        ).toBeLessThanOrEqual(1);
+        expect(wukong.dangers()).toBeLessThanOrEqual(DANGER_CAP);
+      }
+      expect(together).toBeGreaterThan(0);
+      expect(teleports).toBeGreaterThan(0);
+      expect(swaps).toBeGreaterThan(0);
+      expect([...moves].sort()).toEqual(
+        ["bolts", "boulders", "burn", "spikes", "staff"].sort()
+      );
+    });
+
+    it("drops exploding boulders: BOULDER_WARN of shadow, then a blow in BOULDER_RADIUS", () => {
+      const wukong = fourth(5);
+      wukong.boulders.push({
+        x: 1000,
+        y: 900,
+        at: now + BOULDER_WARN,
+        fallen: false,
+      });
+      prey = { ...prey, x: 1000 + BOULDER_RADIUS - 2, y: 900 };
+      const events = run(
+        wukong,
+        BOULDER_WARN + 100,
+        (e) => e.boulders.length > 0
+      );
+      expect(events.at(-1)?.rock).toBe(true);
+      expect(events.slice(0, -1).some((e) => e.boulders.length > 0)).toBe(
+        false
+      );
+    });
+
+    it("swaps places: two of them exchange where they are", () => {
+      const wukong = fourth(5);
+      run(wukong, 60_000, (e) => e.swap);
+      // (two puffs at once, where each of them now is)
+      const last = wukong.puffs.filter((puff) => puff.at === now);
+      expect(last.length).toBeGreaterThanOrEqual(2);
+    });
   });
 });

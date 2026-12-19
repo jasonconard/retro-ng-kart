@@ -5,10 +5,14 @@ import {
   BufferGeometry,
   CanvasTexture,
   CircleGeometry,
+  Color,
+  ConeGeometry,
   CylinderGeometry,
   DataTexture,
   DoubleSide,
+  FrontSide,
   Group,
+  IcosahedronGeometry,
   InstancedMesh,
   LoopOnce,
   LoopRepeat,
@@ -22,6 +26,7 @@ import {
   Quaternion,
   RingGeometry,
   Scene,
+  SphereGeometry,
   Sprite,
   SpriteMaterial,
   Texture,
@@ -32,17 +37,30 @@ import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
 import {
   BOLT_RADIUS,
   BOLT_SHOW,
+  BOULDER_FALL,
+  BOULDER_RADIUS,
+  BOULDER_SHOW,
+  BOULDER_WARN,
+  BURN_RADIUS,
+  BURN_TIME,
+  BURN_WARN,
+  PUFF_TIME,
+  SPIKE_RADIUS,
+  SPIKE_SINK,
+  SPIKE_WARN,
   STAFF_ARC,
   STAFF_HIT,
   STAFF_REACH,
   STAFF_SWING,
   WUKONG_HEIGHT,
   Wukong,
+  WukongBody,
+  spikePoints,
 } from "./wukong";
 
 /**
  * Wukong drawn (wukong.ts tells where he is and what he does), the Pencil mock-ups
- * « 12 · Boss Wukong » (its indicators' board):
+ * « 12 · Boss Wukong » (its indicators' board, frames 3a-4b):
  *
  * - his model (assets/models/boss-wukong.glb, design/boss/blender/wukong_kit.py: a
  *   skeleton and its actions, idle_cloud, perch, staff_ready, staff_swing, cast,
@@ -50,19 +68,26 @@ import {
  *   steps, a third bright one for the golds: kart3d.ts), ~5 m = WUKONG_HEIGHT px; its
  *   far version (boss-wukong-far.glb, a third of the triangles) past FAR_DISTANCE;
  *   one face shown (calm; fierce when levitating), one staff (in his hand; on his
- *   back while levitating): the others hidden as soon as loaded;
+ *   back while levitating, in his hand again to strike): the others hidden;
+ * - BODIES_MAX of him made at once (phase 4: the true one and his two clones, each
+ *   his own skeleton and mixer, the materials and geometries shared): the clones
+ *   hidden until they show up, compiled with the rest;
  * - his cloud under his feet (boss-wukong-cloud.glb, its far version);
- * - the bolts' warnings on the ground (yellow: a fill, an edge, a ring closing in
- *   over BOLT_WARN, a sign with a bolt), then the light falling (a column, a flash
- *   ring);
+ * - the ground's warnings (the indicators' board): the bolts' (yellow, a ring closing
+ *   in, a sign with a bolt, then the light falling), the embers' (orange, smouldering
+ *   then burning, flames and a timer over them), the rock spikes' (a cracked brown
+ *   circle, then the spikes bursting out, standing, sinking), the boulders' (a shadow
+ *   growing in a red circle, the boulder falling, its burst);
  * - his raised staff's golden glint (no mark on the ground: his posture is the
- *   warning), his sweep's arc a moment, a spark as he parries;
+ *   warning), his sweep's arc a moment, a spark as he parries; the TOUCHABLE ring on
+ *   the ground under him while he can be hurt there;
+ * - smoke puffs (a teleport, a swap; violet: a clone vanishing);
  * - the high bamboos he lands on, when the arena has none of its own (the debug's).
  *
  * Everything made at the fight's start (compiled with the race's objects, hub.service.ts
  * raceAdded; the models loaded before: `WukongView.load`), nothing made afterwards:
- * the hidden parts are hidden or made transparent, never added or removed. About
- * 12 000 triangles near (4 600 far), ~30 draws.
+ * the hidden parts are hidden, never added or removed. About 12 000 triangles near a
+ * body (4 600 far).
  */
 
 const MODELS = "assets/models/";
@@ -70,18 +95,31 @@ const MODELS = "assets/models/";
 const MODEL_HEIGHT = 4.82;
 /** Past this far from the camera (px): his far models */
 export const FAR_DISTANCE = 170;
-/** The bolts drawn at most at once */
-const BOLTS_MAX = 4;
-/** The light's column (px high) */
+/** His bodies drawn at most (the true one and two clones) */
+const BODIES_MAX = 3;
+/** The ground's warnings drawn at most at once, of each kind */
+const BOLTS_MAX = 6;
+const BURNS_MAX = 4;
+const SPIKES_MAX = 3;
+const BOULDERS_MAX = 4;
+const PUFFS_MAX = 10;
+/** The light's column (px high), a boulder's fall (px high) */
 const COLUMN_HEIGHT = 110;
+const FALL_HEIGHT = 120;
+/** The indicators' colours (the mock-up's board) */
 const BOLT_COLOR = "#ffd84a";
 const GOLD = "#ffd23a";
-/** Out of sight (px) */
-const HIDDEN = -80;
+const SPIKE_COLOR = "#c98a4b";
+const BURN_COLOR = "#ff7a1a";
+const BOULDER_COLOR = "#ff4f5e";
+const WEAK_COLOR = "#35d6ff";
 /** The crossfade between two actions (s) */
 const FADE = 0.18;
 /** The sweep's action: its blow's frame (s at 24 fps, f9) brought to STAFF_HIT */
 const SWING_BLOW = 9 / 24;
+/** A spike's size (px): its foot's radius, its height */
+const SPIKE_FOOT = 2.6;
+const SPIKE_HEIGHT = 9;
 
 const loader = new GLTFLoader();
 let LOADING: Promise<WukongModels | null> | null = null;
@@ -152,14 +190,28 @@ function named(root: Object3D, name: string): Object3D | null {
   return root.getObjectByName(name) ?? null;
 }
 
-/** A sign's picture: a disc of the bolt's colour, a white rim, a bolt (lucide zap) */
-function boltSign(): Texture {
-  const size = 64;
+/** A 64 px canvas drawn by `draw`, as a texture */
+function canvasTexture(
+  width: number,
+  height: number,
+  draw: (g: CanvasRenderingContext2D) => void
+): Texture {
   const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = size;
+  canvas.width = width;
+  canvas.height = height;
   const g = canvas.getContext("2d");
   if (g) {
-    g.fillStyle = BOLT_COLOR;
+    draw(g);
+  }
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = "srgb";
+  return texture;
+}
+
+/** A sign's picture: a disc of the warning's colour, a white rim, its pictogram */
+function sign(color: string, pictogram: (g: CanvasRenderingContext2D) => void) {
+  return canvasTexture(64, 64, (g) => {
+    g.fillStyle = color;
     g.strokeStyle = "#ffffff";
     g.lineWidth = 4.3;
     g.beginPath();
@@ -168,7 +220,16 @@ function boltSign(): Texture {
     g.stroke();
     g.lineWidth = 4;
     g.lineJoin = "round";
+    g.lineCap = "round";
     g.beginPath();
+    pictogram(g);
+    g.stroke();
+  });
+}
+
+/** The pictograms (lucide's: zap, mountain, flame, bomb) */
+const PICTOGRAMS = {
+  bolt: (g: CanvasRenderingContext2D) => {
     g.moveTo(35, 14);
     g.lineTo(20, 35);
     g.lineTo(32, 35);
@@ -176,26 +237,42 @@ function boltSign(): Texture {
     g.lineTo(44, 29);
     g.lineTo(32, 29);
     g.closePath();
-    g.stroke();
-  }
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = "srgb";
-  return texture;
-}
+  },
+  spikes: (g: CanvasRenderingContext2D) => {
+    g.moveTo(16, 44);
+    g.lineTo(27, 22);
+    g.lineTo(33, 32);
+    g.lineTo(38, 26);
+    g.lineTo(48, 44);
+    g.closePath();
+  },
+  burn: (g: CanvasRenderingContext2D) => {
+    g.moveTo(32, 14);
+    g.bezierCurveTo(40, 24, 46, 30, 44, 39);
+    g.bezierCurveTo(42, 47, 36, 50, 32, 50);
+    g.bezierCurveTo(26, 50, 20, 46, 20, 38);
+    g.bezierCurveTo(20, 32, 24, 30, 26, 26);
+    g.bezierCurveTo(28, 31, 30, 33, 32, 34);
+    g.bezierCurveTo(32, 26, 30, 20, 32, 14);
+  },
+  boulder: (g: CanvasRenderingContext2D) => {
+    g.arc(30, 36, 12, 0, Math.PI * 2);
+    g.moveTo(38, 27);
+    g.lineTo(43, 21);
+    g.moveTo(45, 15);
+    g.lineTo(47, 13);
+  },
+} as const;
 
 /** A soft star of light (the staff's glint, the parry's spark) */
 function glintTexture(): Texture {
-  const size = 64;
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = size;
-  const g = canvas.getContext("2d");
-  if (g) {
+  return canvasTexture(64, 64, (g) => {
     const glow = g.createRadialGradient(32, 32, 0, 32, 32, 30);
     glow.addColorStop(0, "rgba(255,255,255,1)");
     glow.addColorStop(0.25, "rgba(255,226,122,0.9)");
     glow.addColorStop(1, "rgba(255,200,61,0)");
     g.fillStyle = glow;
-    g.fillRect(0, 0, size, size);
+    g.fillRect(0, 0, 64, 64);
     g.fillStyle = "rgba(255,255,255,0.95)";
     for (const [w, h] of [
       [3, 30],
@@ -203,10 +280,106 @@ function glintTexture(): Texture {
     ]) {
       g.fillRect(32 - w / 2, 32 - h / 2, w, h);
     }
-  }
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = "srgb";
-  return texture;
+  });
+}
+
+/** A smoke puff's picture: soft white balls (tinted by its material) */
+function smokeTexture(): Texture {
+  return canvasTexture(64, 64, (g) => {
+    for (const [x, y, r] of [
+      [32, 36, 20],
+      [20, 30, 13],
+      [44, 30, 13],
+      [32, 20, 14],
+    ]) {
+      const ball = g.createRadialGradient(x, y, 0, x, y, r);
+      ball.addColorStop(0, "rgba(255,255,255,0.95)");
+      ball.addColorStop(0.7, "rgba(235,235,240,0.7)");
+      ball.addColorStop(1, "rgba(220,220,230,0)");
+      g.fillStyle = ball;
+      g.beginPath();
+      g.arc(x, y, r, 0, Math.PI * 2);
+      g.fill();
+    }
+  });
+}
+
+/** The embers' flames: a row of tongues of fire, their feet glowing */
+function flamesTexture(): Texture {
+  return canvasTexture(128, 64, (g) => {
+    const glow = g.createLinearGradient(0, 64, 0, 0);
+    glow.addColorStop(0, "rgba(255,210,90,0.95)");
+    glow.addColorStop(0.45, "rgba(255,122,26,0.85)");
+    glow.addColorStop(1, "rgba(255,60,20,0)");
+    g.fillStyle = glow;
+    for (const [x, w, h] of [
+      [14, 12, 34],
+      [34, 16, 52],
+      [56, 12, 40],
+      [76, 18, 58],
+      [98, 12, 38],
+      [116, 10, 28],
+    ]) {
+      g.beginPath();
+      g.moveTo(x - w, 64);
+      g.quadraticCurveTo(x - w * 0.6, 64 - h * 0.5, x, 64 - h);
+      g.quadraticCurveTo(x + w * 0.6, 64 - h * 0.5, x + w, 64);
+      g.closePath();
+      g.fill();
+    }
+  });
+}
+
+/** The spikes' cracked ground: a brown disc, dark cracks out of its middle */
+function crackTexture(): Texture {
+  return canvasTexture(128, 128, (g) => {
+    g.fillStyle = "rgba(201,138,75,0.95)";
+    g.beginPath();
+    g.arc(64, 64, 62, 0, Math.PI * 2);
+    g.fill();
+    g.strokeStyle = "rgba(50,24,8,1)";
+    g.lineWidth = 4;
+    g.lineCap = "round";
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2 + 0.3;
+      g.beginPath();
+      g.moveTo(64, 64);
+      let x = 64;
+      let y = 64;
+      for (let k = 1; k <= 4; k++) {
+        const bend = a + Math.sin(i * 3 + k) * 0.35;
+        x += Math.cos(bend) * 14;
+        y += Math.sin(bend) * 14;
+        g.lineTo(x, y);
+      }
+      g.stroke();
+    }
+  });
+}
+
+/** The embers' timer (the mock-up's: a dark pill, an orange rim, a flame, its seconds) */
+function timerTexture(seconds: number): Texture {
+  return canvasTexture(96, 64, (g) => {
+    g.fillStyle = "rgba(8,18,29,0.9)";
+    g.strokeStyle = BURN_COLOR;
+    g.lineWidth = 4;
+    g.beginPath();
+    g.roundRect(4, 8, 88, 48, 22);
+    g.fill();
+    g.stroke();
+    g.fillStyle = BURN_COLOR;
+    g.beginPath();
+    g.moveTo(28, 18);
+    g.bezierCurveTo(36, 26, 38, 32, 36, 38);
+    g.bezierCurveTo(34, 45, 22, 46, 20, 38);
+    g.bezierCurveTo(19, 32, 24, 28, 28, 18);
+    g.fill();
+    g.fillStyle = "#ffffff";
+    g.font = "900 30px system-ui, sans-serif";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillText(String(seconds), 62, 33);
+  });
 }
 
 /** One of his models (near or far): its root, its mixer, its actions, its parts */
@@ -218,35 +391,77 @@ interface Body {
   staffs: { hand: Object3D | null; back: Object3D | null };
 }
 
-/** A bolt's drawing: its zone on the ground, its sign, its light */
-interface BoltDraw {
+/** One of him drawn: his near and far models, his cloud, his action now */
+interface BodyDraw {
+  near: Body;
+  far: Body;
+  cloud: Object3D;
+  cloudFar: Object3D;
+  action: string;
+  /** His TOUCHABLE ring on the ground */
+  weak: Group;
+}
+
+/** A warning on the ground: its fill, its edge, its ring closing in, its sign */
+interface ZoneDraw {
   zone: Group;
   fill: Mesh;
   edge: Mesh;
   ring: Mesh;
-  sign: Sprite;
+  sign: Sprite | null;
+}
+
+/** A bolt's drawing: its zone on the ground, its light */
+interface BoltDraw extends ZoneDraw {
   column: Mesh;
   flash: Mesh;
 }
 
+/** Embers: their zone, their flames, their timer (a sprite a second: one shown) */
+interface BurnDraw extends ZoneDraw {
+  flames: Sprite;
+  timer: Sprite[];
+}
+
+/** A boulder: its zone, its shadow, the rock, its burst */
+interface BoulderDraw extends ZoneDraw {
+  shadow: Mesh;
+  rock: Mesh;
+  blast: Mesh;
+}
+
 export class WukongView {
   readonly root = new Group();
-  private readonly near: Body;
-  private readonly far: Body;
-  private readonly cloud: Object3D;
-  private readonly cloudFar: Object3D;
+  private readonly draws: BodyDraw[] = [];
   private readonly bolts: BoltDraw[] = [];
+  private readonly burnDraws: BurnDraw[] = [];
+  private readonly spikeZones: ZoneDraw[] = [];
+  private readonly spikeMeshes: InstancedMesh;
+  private readonly boulderDraws: BoulderDraw[] = [];
+  private readonly puffDraws: Sprite[] = [];
+  private readonly timers: SpriteMaterial[] = [];
   private readonly glint: Sprite;
   private readonly spark: Sprite;
   private readonly arc: Mesh;
   private readonly poles: InstancedMesh | null = null;
-  private action = "";
   private lastRender = -1;
   private readonly geometries: BufferGeometry[] = [];
   private readonly materials: Material[] = [];
   private readonly textures: Texture[] = [];
   private readonly camera = new Vector3();
   private readonly at = new Vector3();
+  private readonly matrix = new Matrix4();
+  private readonly turn = new Quaternion();
+  private readonly size = new Vector3();
+  private readonly spot = new Vector3();
+  private readonly violet = new Color("#b9a6ff");
+  private readonly grey = new Color("#e8e4ee");
+  /** The shared shapes of the ground's warnings */
+  private readonly shapes: {
+    disc: BufferGeometry;
+    edge: BufferGeometry;
+    thin: BufferGeometry;
+  };
 
   /** His models loaded once (null: they could not be) */
   static load(): Promise<WukongModels | null> {
@@ -277,30 +492,113 @@ export class WukongView {
   ) {
     const shared = new Map<string, Material>();
     const scale = WUKONG_HEIGHT / MODEL_HEIGHT;
-    this.near = this.body(models.near, shared, scale);
-    this.far = this.body(models.far, shared, scale);
-    this.cloud = this.upright(SkeletonUtils.clone(models.cloud.scene), scale);
-    this.cloudFar = this.upright(
-      SkeletonUtils.clone(models.cloudFar.scene),
-      scale
-    );
-    toonify(this.cloud, shared);
-    toonify(this.cloudFar, shared);
-    this.materials.push(...shared.values());
-    this.root.add(this.near.root, this.far.root, this.cloud, this.cloudFar);
-    // The bolts' zones and lights
     const disc = new CircleGeometry(1, 32);
     const edge = new RingGeometry(0.9, 1, 40);
     const thin = new RingGeometry(0.86, 1, 40);
+    this.shapes = { disc, edge, thin };
+    this.geometries.push(disc, edge, thin);
+    for (let i = 0; i < BODIES_MAX; i++) {
+      const cloud = this.upright(
+        SkeletonUtils.clone(models.cloud.scene),
+        scale
+      );
+      const cloudFar = this.upright(
+        SkeletonUtils.clone(models.cloudFar.scene),
+        scale
+      );
+      toonify(cloud, shared);
+      toonify(cloudFar, shared);
+      const draw: BodyDraw = {
+        near: this.body(models.near, shared, scale),
+        far: this.body(models.far, shared, scale),
+        cloud,
+        cloudFar,
+        action: "",
+        weak: this.zoneDraw(WEAK_COLOR, null, 1.6).zone,
+      };
+      this.root.add(draw.near.root, draw.far.root, cloud, cloudFar);
+      this.draws.push(draw);
+      this.play(draw, "idle_cloud", true);
+    }
+    this.materials.push(...shared.values());
+    // The bolts' zones and lights
     const column = new CylinderGeometry(0.22, 0.32, 1, 10, 1, true);
     // (up the world's z, its foot at 0)
     column.rotateX(Math.PI / 2);
     column.translate(0, 0, 0.5);
-    this.geometries.push(disc, edge, thin, column);
-    const sign = boltSign();
-    this.textures.push(sign);
+    this.geometries.push(column);
+    const boltSign = sign(BOLT_COLOR, PICTOGRAMS.bolt);
+    this.textures.push(boltSign);
     for (let i = 0; i < BOLTS_MAX; i++) {
-      this.bolts.push(this.boltDraw(disc, edge, thin, column, sign));
+      this.bolts.push(this.boltDraw(column, boltSign));
+    }
+    // The embers: their zone, their flames, their timer (one picture a second)
+    const burnSign = sign(BURN_COLOR, PICTOGRAMS.burn);
+    const flames = flamesTexture();
+    this.textures.push(burnSign, flames);
+    for (let s = 1; s <= BURN_TIME / 1000; s++) {
+      const texture = timerTexture(s);
+      this.textures.push(texture);
+      const material = new SpriteMaterial({
+        map: texture,
+        transparent: true,
+        depthTest: false,
+        depthWrite: false,
+      });
+      this.materials.push(material);
+      this.timers.push(material);
+    }
+    for (let i = 0; i < BURNS_MAX; i++) {
+      this.burnDraws.push(this.burnDraw(burnSign, flames));
+    }
+    // The rock spikes: their cracked circle, the spikes (one draw for all)
+    const spikeSign = sign(SPIKE_COLOR, PICTOGRAMS.spikes);
+    const crack = crackTexture();
+    this.textures.push(spikeSign, crack);
+    for (let i = 0; i < SPIKES_MAX; i++) {
+      const zone = this.zoneDraw(SPIKE_COLOR, spikeSign, SPIKE_RADIUS);
+      const fill = zone.fill.material as MeshBasicMaterial;
+      fill.map = crack;
+      fill.color.set("#ffffff");
+      this.spikeZones.push(zone);
+    }
+    const spike = new ConeGeometry(SPIKE_FOOT, SPIKE_HEIGHT, 5);
+    spike.rotateX(Math.PI / 2);
+    spike.translate(0, 0, SPIKE_HEIGHT / 2);
+    const rockMaterial = new MeshToonMaterial({
+      color: "#8a6a4a",
+      gradientMap: ramps().cloth,
+    });
+    this.geometries.push(spike);
+    this.materials.push(rockMaterial);
+    this.spikeMeshes = new InstancedMesh(spike, rockMaterial, SPIKES_MAX * 5);
+    this.spikeMeshes.castShadow = true;
+    this.spikeMeshes.frustumCulled = false;
+    this.root.add(this.spikeMeshes);
+    // The boulders: their zone, their shadow, the rock, its burst
+    const boulderSign = sign(BOULDER_COLOR, PICTOGRAMS.boulder);
+    this.textures.push(boulderSign);
+    const rock = new IcosahedronGeometry(5, 0);
+    const ball = new SphereGeometry(1, 16, 10);
+    this.geometries.push(rock, ball);
+    for (let i = 0; i < BOULDERS_MAX; i++) {
+      this.boulderDraws.push(this.boulderDraw(boulderSign, rock, ball));
+    }
+    // The smoke puffs
+    const smoke = smokeTexture();
+    this.textures.push(smoke);
+    for (let i = 0; i < PUFFS_MAX; i++) {
+      const material = new SpriteMaterial({
+        map: smoke,
+        transparent: true,
+        depthWrite: false,
+      });
+      this.materials.push(material);
+      const puff = new Sprite(material);
+      puff.renderOrder = 7;
+      puff.visible = false;
+      this.root.add(puff);
+      this.puffDraws.push(puff);
     }
     // The staff's glint, the parry's spark
     const glint = glintTexture();
@@ -319,7 +617,7 @@ export class WukongView {
     const sweepMaterial = new MeshBasicMaterial({
       color: GOLD,
       transparent: true,
-      opacity: 0,
+      opacity: 0.4,
       depthWrite: false,
       side: DoubleSide,
       blending: AdditiveBlending,
@@ -327,6 +625,7 @@ export class WukongView {
     this.arc = new Mesh(sweep, sweepMaterial);
     this.arc.scale.setScalar(STAFF_REACH);
     this.arc.renderOrder = 4;
+    this.arc.visible = false;
     this.geometries.push(sweep);
     this.materials.push(sweepMaterial);
     this.root.add(this.arc);
@@ -341,14 +640,13 @@ export class WukongView {
       });
       const perches = wukong.perches;
       this.poles = new InstancedMesh(pole, poleMaterial, perches.length);
-      const matrix = new Matrix4();
       for (const [i, perch] of perches.entries()) {
-        matrix.compose(
+        this.matrix.compose(
           new Vector3(perch.x, -perch.y, this.heightAt(perch.x, perch.y)),
           new Quaternion(),
           new Vector3(1, 1, perch.h)
         );
-        this.poles.setMatrixAt(i, matrix);
+        this.poles.setMatrixAt(i, this.matrix);
       }
       this.poles.castShadow = true;
       this.geometries.push(pole);
@@ -356,7 +654,7 @@ export class WukongView {
       this.root.add(this.poles);
     }
     scene.add(this.root);
-    this.play("idle_cloud", true);
+    // (everything hidden at once, as the first frame has it; compiled hidden all the same)
     this.render(wukong.since, null);
   }
 
@@ -390,13 +688,12 @@ export class WukongView {
       },
       staffs: { hand: find("Wukong_staff"), back: find("Wukong_staff_back") },
     };
-    // (one face, one staff: the others hidden at once, the file keeps no hidden state)
-    this.dress(body, false);
+    this.dress(body, false, true);
     return body;
   }
 
-  /** Calm, staff in hand; fierce (levitating): his fierce face, his staff on his back */
-  private dress(body: Body, fierce: boolean) {
+  /** His face (calm, fierce: levitating), his staff (in his hand, on his back) */
+  private dress(body: Body, fierce: boolean, inHand: boolean) {
     const { faces, staffs } = body;
     if (faces.calm) {
       faces.calm.visible = !fierce;
@@ -405,80 +702,133 @@ export class WukongView {
       faces.fierce.visible = fierce;
     }
     if (staffs.hand) {
-      staffs.hand.visible = !fierce;
+      staffs.hand.visible = inHand;
     }
     if (staffs.back) {
-      staffs.back.visible = fierce;
+      staffs.back.visible = !inHand;
     }
   }
 
-  private boltDraw(
-    disc: BufferGeometry,
-    edge: BufferGeometry,
-    thin: BufferGeometry,
-    column: BufferGeometry,
-    sign: Texture
-  ): BoltDraw {
-    const flat = (geometry: BufferGeometry, color: string, order: number) => {
-      const material = new MeshBasicMaterial({
-        color,
+  private flat(
+    geometry: BufferGeometry,
+    color: string,
+    order: number,
+    opacity = 1,
+    additive = false
+  ): Mesh {
+    const material = new MeshBasicMaterial({
+      color,
+      transparent: true,
+      opacity,
+      depthWrite: false,
+      side: DoubleSide,
+      ...(additive ? { blending: AdditiveBlending } : {}),
+    });
+    this.materials.push(material);
+    const mesh = new Mesh(geometry, material);
+    mesh.renderOrder = order;
+    return mesh;
+  }
+
+  /** A warning on the ground of `radius` (px): fill, edge, closing ring, its sign */
+  private zoneDraw(
+    color: string,
+    signTexture: Texture | null,
+    radius: number
+  ): ZoneDraw {
+    const { disc, edge, thin } = this.shapes;
+    const zone = new Group();
+    const fill = this.flat(disc, color, 2, 0.3);
+    const edgeMesh = this.flat(edge, color, 3, 0.9);
+    const ring = this.flat(thin, "#ffffff", 3, 0.75);
+    zone.add(fill, edgeMesh, ring);
+    let signSprite: Sprite | null = null;
+    if (signTexture) {
+      const material = new SpriteMaterial({
+        map: signTexture,
         transparent: true,
-        opacity: 0,
+        depthTest: false,
         depthWrite: false,
-        side: DoubleSide,
       });
       this.materials.push(material);
-      const mesh = new Mesh(geometry, material);
-      mesh.renderOrder = order;
-      return mesh;
-    };
-    const zone = new Group();
-    const fill = flat(disc, BOLT_COLOR, 2);
-    const edgeMesh = flat(edge, BOLT_COLOR, 3);
-    const ring = flat(thin, "#fff3b0", 3);
-    const signMaterial = new SpriteMaterial({
-      map: sign,
+      signSprite = new Sprite(material);
+      signSprite.scale.setScalar(10 / radius);
+      signSprite.position.z = 16 / radius;
+      signSprite.renderOrder = 6;
+      zone.add(signSprite);
+    }
+    zone.scale.setScalar(radius);
+    zone.visible = false;
+    this.root.add(zone);
+    return { zone, fill, edge: edgeMesh, ring, sign: signSprite };
+  }
+
+  private boltDraw(column: BufferGeometry, signTexture: Texture): BoltDraw {
+    const zone = this.zoneDraw(BOLT_COLOR, signTexture, BOLT_RADIUS);
+    (zone.ring.material as MeshBasicMaterial).color.set("#fff3b0");
+    const flash = this.flat(this.shapes.thin, "#ffffff", 3);
+    zone.zone.add(flash);
+    const columnMesh = this.flat(column, "#fff6c8", 5, 0.9, true);
+    (columnMesh.material as MeshBasicMaterial).side = FrontSide;
+    columnMesh.scale.set(BOLT_RADIUS, BOLT_RADIUS, COLUMN_HEIGHT);
+    columnMesh.visible = false;
+    this.root.add(columnMesh);
+    return { ...zone, column: columnMesh, flash };
+  }
+
+  private burnDraw(signTexture: Texture, flames: Texture): BurnDraw {
+    const zone = this.zoneDraw(BURN_COLOR, signTexture, BURN_RADIUS);
+    const flameMaterial = new SpriteMaterial({
+      map: flames,
       transparent: true,
-      opacity: 0,
-      depthTest: false,
-      depthWrite: false,
-    });
-    this.materials.push(signMaterial);
-    const signSprite = new Sprite(signMaterial);
-    signSprite.scale.setScalar(10 / BOLT_RADIUS);
-    signSprite.position.z = 16 / BOLT_RADIUS;
-    signSprite.renderOrder = 6;
-    const flash = flat(thin, "#ffffff", 3);
-    zone.add(fill, edgeMesh, ring, signSprite, flash);
-    zone.scale.setScalar(BOLT_RADIUS);
-    const columnMaterial = new MeshBasicMaterial({
-      color: "#fff6c8",
-      transparent: true,
-      opacity: 0,
       depthWrite: false,
       blending: AdditiveBlending,
     });
-    this.materials.push(columnMaterial);
-    const columnMesh = new Mesh(column, columnMaterial);
-    columnMesh.scale.set(BOLT_RADIUS, BOLT_RADIUS, COLUMN_HEIGHT);
-    columnMesh.renderOrder = 5;
-    this.root.add(zone, columnMesh);
-    return {
-      zone,
-      fill,
-      edge: edgeMesh,
-      ring,
-      sign: signSprite,
-      column: columnMesh,
-      flash,
-    };
+    this.materials.push(flameMaterial);
+    const flameSprite = new Sprite(flameMaterial);
+    flameSprite.center.set(0.5, 0);
+    flameSprite.renderOrder = 5;
+    flameSprite.visible = false;
+    // (one sprite a second, shown in turn: no material changed as it counts down)
+    const timer = this.timers.map((material) => {
+      const sprite = new Sprite(material);
+      sprite.scale.set(10.5, 7, 1);
+      sprite.renderOrder = 8;
+      sprite.visible = false;
+      this.root.add(sprite);
+      return sprite;
+    });
+    this.root.add(flameSprite);
+    return { ...zone, flames: flameSprite, timer };
+  }
+
+  private boulderDraw(
+    signTexture: Texture,
+    rock: BufferGeometry,
+    ball: BufferGeometry
+  ): BoulderDraw {
+    const zone = this.zoneDraw(BOULDER_COLOR, signTexture, BOULDER_RADIUS);
+    const shadow = this.flat(this.shapes.disc, "#10060a", 2, 0.45);
+    shadow.visible = false;
+    const rockMaterial = new MeshToonMaterial({
+      color: "#6b5a52",
+      emissive: "#3a0c08",
+      gradientMap: ramps().cloth,
+    });
+    this.materials.push(rockMaterial);
+    const rockMesh = new Mesh(rock, rockMaterial);
+    rockMesh.castShadow = true;
+    rockMesh.visible = false;
+    const blast = this.flat(ball, "#ffb04a", 6, 0.8, true);
+    blast.visible = false;
+    this.root.add(shadow, rockMesh, blast);
+    return { ...zone, shadow, rock: rockMesh, blast };
   }
 
   private glow(texture: Texture, size: number): Sprite {
     const material = new SpriteMaterial({
       map: texture,
       transparent: true,
-      opacity: 0,
       depthWrite: false,
       blending: AdditiveBlending,
     });
@@ -486,18 +836,19 @@ export class WukongView {
     const sprite = new Sprite(material);
     sprite.scale.setScalar(size);
     sprite.renderOrder = 7;
+    sprite.visible = false;
     this.root.add(sprite);
     return sprite;
   }
 
-  /** His action now (crossfaded from the last); `loop` or played once, held */
-  private play(name: string, loop: boolean, speed = 1) {
-    if (name === this.action) {
+  /** One of him's action now (crossfaded from the last); `loop` or played once, held */
+  private play(draw: BodyDraw, name: string, loop: boolean, speed = 1) {
+    if (name === draw.action) {
       return;
     }
-    const last = this.action;
-    this.action = name;
-    for (const body of [this.near, this.far]) {
+    const last = draw.action;
+    draw.action = name;
+    for (const body of [draw.near, draw.far]) {
       const next = body.actions.get(name);
       if (!next) {
         continue;
@@ -515,24 +866,23 @@ export class WukongView {
   }
 
   /** His action for what he does (wukong.ts's state) */
-  private actionOf(now: number): {
-    name: string;
-    loop: boolean;
-    speed?: number;
-  } {
-    const wukong = this.wukong;
-    const levitating = wukong.phaseInfo.form === "levitate";
-    if (wukong.state === "dead") {
+  private actionOf(
+    body: WukongBody,
+    now: number
+  ): { name: string; loop: boolean; speed?: number } {
+    const levitating = this.wukong.phaseInfo.form === "levitate";
+    if (body.state === "dead") {
       return { name: "defeat", loop: false };
     }
-    if (now - wukong.hurtAt < 450) {
+    if (now - body.hurtAt < 450) {
       return { name: "hit", loop: false };
     }
-    switch (wukong.state) {
+    switch (body.state) {
       case "cast": {
         return { name: "cast", loop: false };
       }
-      case "perched": {
+      case "perched":
+      case "grounded": {
         return { name: "perch", loop: true };
       }
       case "ready": {
@@ -551,155 +901,387 @@ export class WukongView {
     }
   }
 
-  /** Every screen frame: him, his cloud, his bolts, his staff's glint and arc */
+  /** Every screen frame: him (his clones), his cloud, the ground's warnings, his staff */
   render(now: number, camera: { x: number; y: number; z: number } | null) {
     const wukong = this.wukong;
     const dt =
       this.lastRender < 0 ? 0 : Math.min(0.1, (now - this.lastRender) / 1000);
     this.lastRender = now;
-    const action = this.actionOf(now);
-    this.play(action.name, action.loop, action.speed);
-    const fierce = wukong.phaseInfo.form === "levitate";
-    const ground = this.heightAt(wukong.x, wukong.y);
-    // (his height over the ground under him: on a perch, its top)
-    const z = ground + wukong.z;
-    // Near or far
-    let far = false;
     if (camera) {
       this.camera.set(camera.x, camera.y, camera.z);
-      far =
-        this.camera.distanceTo(this.at.set(wukong.x, -wukong.y, z)) >
-        FAR_DISTANCE;
     }
-    for (const [body, shown] of [
-      [this.near, !far],
-      [this.far, far],
-    ] as const) {
-      body.root.visible = shown;
-      body.root.position.set(wukong.x, -wukong.y, z);
-      body.root.rotation.z = wukong.facing;
-      this.dress(body, fierce);
-      body.mixer.update(dt);
-    }
-    // His cloud under his feet (bobbing), not on a perch nor levitating
-    const onCloud = wukong.onCloud;
-    const bob = Math.sin(now / 420) * 0.4;
-    for (const [cloud, shown] of [
-      [this.cloud, onCloud && !far],
-      [this.cloudFar, onCloud && far],
-    ] as const) {
-      cloud.visible = shown;
-      cloud.position.set(wukong.x, -wukong.y, z + bob);
-      cloud.rotation.z = wukong.facing;
+    const fierce = wukong.phaseInfo.form === "levitate";
+    for (const [i, draw] of this.draws.entries()) {
+      this.renderBody(draw, wukong.bodies[i] ?? null, now, dt, fierce, camera);
     }
     this.renderBolts(now);
-    // His raised staff's glint: over his right shoulder, pulsing
-    const ready = wukong.readyWarning(now);
-    const glintMaterial = this.glint.material;
-    if (ready === null) {
-      glintMaterial.opacity = 0;
-    } else {
-      const side = wukong.facing - Math.PI / 2;
-      this.glint.position.set(
-        wukong.x + Math.sin(side) * 4,
-        -(wukong.y + Math.cos(side) * 4),
-        z + WUKONG_HEIGHT * 1.05
-      );
-      glintMaterial.opacity = 0.55 + 0.45 * Math.sin(now / 70);
-      this.glint.scale.setScalar(6 + 4 * ready);
+    this.renderBurns(now);
+    this.renderSpikes(now);
+    this.renderBoulders(now);
+    this.renderPuffs(now);
+    this.renderStaff(now);
+  }
+
+  private renderBody(
+    draw: BodyDraw,
+    body: WukongBody | null,
+    now: number,
+    dt: number,
+    fierce: boolean,
+    camera: unknown
+  ) {
+    if (!body?.present) {
+      for (const part of [
+        draw.near.root,
+        draw.far.root,
+        draw.cloud,
+        draw.cloudFar,
+        draw.weak,
+      ]) {
+        part.visible = false;
+      }
+      return;
     }
-    // The sweep's arc, a moment as the staff goes through
-    const arcMaterial = this.arc.material as MeshBasicMaterial;
-    const sweep = wukong.state === "swing" ? now - wukong.since : -1;
-    if (sweep < 0 || sweep > STAFF_SWING) {
-      arcMaterial.opacity = 0;
-      this.arc.position.z = HIDDEN;
-    } else {
-      const t = sweep / STAFF_SWING;
-      arcMaterial.opacity = sweep < STAFF_HIT ? 0.2 : 0.5 * (1 - t);
-      this.arc.position.set(wukong.x, -wukong.y, ground + wukong.z + 4);
-      // (its middle along his facing: the ring's +y turned to the world's
-      // (sin, -cos) of it)
-      this.arc.rotation.z = wukong.facing + Math.PI;
+    const action = this.actionOf(body, now);
+    this.play(draw, action.name, action.loop, action.speed);
+    const ground = this.heightAt(body.x, body.y);
+    // (his height over the ground under him: on a perch, its top)
+    const z = ground + body.z;
+    const far =
+      camera !== null &&
+      this.camera.distanceTo(this.at.set(body.x, -body.y, z)) > FAR_DISTANCE;
+    const inHand = !fierce || body.staffInHand;
+    for (const [model, shown] of [
+      [draw.near, !far],
+      [draw.far, far],
+    ] as const) {
+      model.root.visible = shown;
+      if (!shown) {
+        continue;
+      }
+      model.root.position.set(body.x, -body.y, z);
+      model.root.rotation.z = body.facing;
+      this.dress(model, fierce, inHand);
+      model.mixer.update(dt);
     }
-    // His parry's spark (on his staff, in front of him)
-    const parry = now - wukong.parriedAt;
-    const sparkMaterial = this.spark.material;
-    if (parry >= 0 && parry < 350) {
-      this.spark.position.set(
-        wukong.x + Math.sin(wukong.facing) * 3,
-        -(wukong.y + Math.cos(wukong.facing) * 3),
-        z + WUKONG_HEIGHT * 0.55
-      );
-      sparkMaterial.opacity = 1 - parry / 350;
-      this.spark.scale.setScalar(10 + 14 * (parry / 350));
-    } else {
-      sparkMaterial.opacity = 0;
+    // His cloud under his feet (bobbing), not on a perch nor levitating
+    const onCloud = this.wukong.cloudUnder(body);
+    const bob = Math.sin(now / 420) * 0.4;
+    for (const [cloud, shown] of [
+      [draw.cloud, onCloud && !far],
+      [draw.cloudFar, onCloud && far],
+    ] as const) {
+      cloud.visible = shown;
+      cloud.position.set(body.x, -body.y, z + bob);
+      cloud.rotation.z = body.facing;
+    }
+    // His TOUCHABLE ring on the ground (out of breath, landed)
+    const weakRing =
+      body.weak() && body.state !== "perched" && this.wukong.hp > 0;
+    draw.weak.visible = weakRing;
+    if (weakRing) {
+      const left = body.weakLeft(now) ?? 0;
+      draw.weak.position.set(body.x, -body.y, ground + 0.6);
+      draw.weak.scale.setScalar(7 + Math.sin(now / 120) * 0.4);
+      const ring = draw.weak.children[2] as Mesh;
+      ring.scale.setScalar(Math.max(0.05, left));
+    }
+  }
+
+  /** A warning's zone at (x, y): shown, its ring closing in (`warning` 0..1), pulsing */
+  private showZone(
+    draw: ZoneDraw,
+    x: number,
+    y: number,
+    warning: number,
+    now: number
+  ) {
+    draw.zone.visible = true;
+    draw.zone.position.set(x, -y, this.heightAt(x, y) + 0.8);
+    const pulse = 0.5 + 0.5 * Math.sin(now / (50 + 90 * (1 - warning)));
+    (draw.fill.material as MeshBasicMaterial).opacity = 0.28 + 0.14 * pulse;
+    (draw.edge.material as MeshBasicMaterial).opacity = 0.85 + 0.15 * pulse;
+    draw.ring.visible = true;
+    draw.ring.scale.setScalar(Math.max(0.04, 1 - warning));
+    if (draw.sign) {
+      draw.sign.visible = true;
     }
   }
 
   /** The bolts: their zones closing in, then their light falling */
   private renderBolts(now: number) {
     const wukong = this.wukong;
-    const set = (mesh: Mesh | Sprite, value: number) => {
-      (mesh.material as MeshBasicMaterial).opacity = value;
-    };
     for (const [i, draw] of this.bolts.entries()) {
       const bolt = wukong.bolts[i];
       if (!bolt) {
-        for (const mesh of [
-          draw.fill,
-          draw.edge,
-          draw.ring,
-          draw.sign,
-          draw.column,
-          draw.flash,
-        ]) {
-          set(mesh, 0);
-        }
+        draw.zone.visible = false;
+        draw.column.visible = false;
         continue;
       }
       const ground = this.heightAt(bolt.x, bolt.y);
-      draw.zone.position.set(bolt.x, -bolt.y, ground + 0.8);
       draw.column.position.set(bolt.x, -bolt.y, ground);
       const warning = wukong.boltWarning(bolt, now);
       if (warning !== null) {
-        const pulse = 0.5 + 0.5 * Math.sin(now / (50 + 90 * (1 - warning)));
-        set(draw.fill, 0.28 + 0.14 * pulse);
-        set(draw.edge, 0.85 + 0.15 * pulse);
-        // (closing in: it reaches the middle as the bolt falls)
-        draw.ring.scale.setScalar(Math.max(0.04, 1 - warning));
-        set(draw.ring, 1);
-        set(draw.sign, 1);
-        set(draw.column, warning > 0.85 ? 0.15 : 0);
+        this.showZone(draw, bolt.x, bolt.y, warning, now);
+        draw.column.visible = warning > 0.85;
+        (draw.column.material as MeshBasicMaterial).opacity = 0.15;
         draw.column.scale.set(0.3, 0.3, COLUMN_HEIGHT);
-        set(draw.flash, 0);
+        draw.flash.visible = false;
         continue;
       }
       // (fallen: the light, the flash ring widening)
       const t = Math.min(1, (now - bolt.at) / BOLT_SHOW);
-      set(draw.fill, 0.5 * (1 - t));
-      set(draw.edge, 1 - t);
-      set(draw.ring, 0);
-      set(draw.sign, 0);
-      set(draw.column, 0.95 * (1 - t));
+      draw.zone.visible = true;
+      (draw.fill.material as MeshBasicMaterial).opacity = 0.5 * (1 - t);
+      (draw.edge.material as MeshBasicMaterial).opacity = 1 - t;
+      draw.ring.visible = false;
+      draw.sign!.visible = false;
+      draw.column.visible = true;
+      (draw.column.material as MeshBasicMaterial).opacity = 0.95 * (1 - t);
       draw.column.scale.set(
         BOLT_RADIUS * (0.6 + 0.4 * (1 - t)),
         BOLT_RADIUS * (0.6 + 0.4 * (1 - t)),
         COLUMN_HEIGHT
       );
+      draw.flash.visible = true;
       draw.flash.scale.setScalar(1 + 0.8 * t);
-      set(draw.flash, 1 - t);
+      (draw.flash.material as MeshBasicMaterial).opacity = 1 - t;
+    }
+  }
+
+  /** The embers: smouldering (their ring closing in), burning (flames, their timer) */
+  private renderBurns(now: number) {
+    const burns = this.wukong.burns;
+    for (const [i, draw] of this.burnDraws.entries()) {
+      const burn = burns[i];
+      if (!burn) {
+        draw.zone.visible = draw.flames.visible = false;
+        this.showTimer(draw, -1);
+        continue;
+      }
+      const ground = this.heightAt(burn.x, burn.y);
+      if (now < burn.at) {
+        this.showZone(
+          draw,
+          burn.x,
+          burn.y,
+          1 - (burn.at - now) / BURN_WARN,
+          now
+        );
+        draw.flames.visible = false;
+        this.showTimer(draw, -1);
+        continue;
+      }
+      this.showZone(draw, burn.x, burn.y, 1, now);
+      draw.ring.visible = false;
+      draw.sign!.visible = false;
+      // (burning: brighter, flickering; its last seconds fading)
+      const left = burn.until - now;
+      const fade = Math.min(1, left / 800);
+      const flicker = 0.5 + 0.5 * Math.sin(now / 60 + i * 2);
+      (draw.fill.material as MeshBasicMaterial).opacity =
+        (0.45 + 0.15 * flicker) * fade;
+      draw.flames.visible = true;
+      draw.flames.position.set(burn.x, -burn.y, ground + 0.2);
+      draw.flames.scale.set(
+        BURN_RADIUS * 1.9,
+        BURN_RADIUS * (0.7 + 0.12 * flicker),
+        1
+      );
+      draw.flames.material.opacity = 0.9 * fade;
+      const second = Math.max(
+        0,
+        Math.min(this.timers.length - 1, Math.ceil(left / 1000) - 1)
+      );
+      this.showTimer(draw, second);
+      draw.timer[second].position.set(burn.x, -burn.y, ground + 11);
+    }
+  }
+
+  /** The embers' timer showing `second` (its index; -1: none) */
+  private showTimer(draw: BurnDraw, second: number) {
+    for (const [i, sprite] of draw.timer.entries()) {
+      sprite.visible = i === second;
+    }
+  }
+
+  /** The rock spikes: their cracked circle, then bursting out, standing, sinking */
+  private renderSpikes(now: number) {
+    const spikes = this.wukong.spikes;
+    let n = 0;
+    for (const [i, zone] of this.spikeZones.entries()) {
+      const one = spikes[i];
+      if (!one) {
+        zone.zone.visible = false;
+        continue;
+      }
+      const ground = this.heightAt(one.x, one.y);
+      if (now < one.at) {
+        this.showZone(zone, one.x, one.y, 1 - (one.at - now) / SPIKE_WARN, now);
+        // (its cracked ground plain to see)
+        (zone.fill.material as MeshBasicMaterial).opacity = 0.85;
+        continue;
+      }
+      zone.zone.visible = true;
+      zone.ring.visible = false;
+      zone.sign!.visible = false;
+      (zone.fill.material as MeshBasicMaterial).opacity = 0.85;
+      (zone.edge.material as MeshBasicMaterial).opacity = 0.5;
+      // (out in 120 ms, down over SPIKE_SINK)
+      const rise = Math.min(1, (now - one.at) / 120);
+      const sink = Math.min(1, Math.max(0, (one.until - now) / SPIKE_SINK));
+      const height = Math.min(rise, sink);
+      for (const [k, point] of spikePoints(one).entries()) {
+        const tall = k === 0 ? 1.25 : 0.85 + ((k * 37) % 10) / 40;
+        this.turn.setFromAxisAngle(
+          this.spot.set(Math.cos(k * 2.1), Math.sin(k * 2.1), 0),
+          k === 0 ? 0 : 0.22
+        );
+        this.matrix.compose(
+          this.at.set(point.x, -point.y, ground - 0.5),
+          this.turn,
+          this.size.set(1, 1, Math.max(0.01, height * tall))
+        );
+        this.spikeMeshes.setMatrixAt(n++, this.matrix);
+      }
+    }
+    this.spikeMeshes.count = n;
+    this.spikeMeshes.visible = n > 0;
+    this.spikeMeshes.instanceMatrix.needsUpdate = true;
+  }
+
+  /** The boulders: a shadow growing in a red circle, the fall, the burst */
+  private renderBoulders(now: number) {
+    const boulders = this.wukong.boulders;
+    for (const [i, draw] of this.boulderDraws.entries()) {
+      const boulder = boulders[i];
+      if (!boulder) {
+        draw.zone.visible = false;
+        draw.shadow.visible = draw.rock.visible = draw.blast.visible = false;
+        continue;
+      }
+      const ground = this.heightAt(boulder.x, boulder.y);
+      if (!boulder.fallen) {
+        const warning = 1 - (boulder.at - now) / BOULDER_WARN;
+        this.showZone(draw, boulder.x, boulder.y, warning, now);
+        draw.shadow.visible = true;
+        draw.shadow.position.set(boulder.x, -boulder.y, ground + 0.7);
+        draw.shadow.scale.setScalar(BOULDER_RADIUS * (0.15 + 0.5 * warning));
+        // (falling, its last BOULDER_FALL)
+        const fall = (boulder.at - now) / BOULDER_FALL;
+        draw.rock.visible = fall < 1;
+        draw.rock.position.set(
+          boulder.x,
+          -boulder.y,
+          ground + 5 + Math.max(0, fall) * FALL_HEIGHT
+        );
+        draw.rock.rotation.set(now / 200, now / 300, 0);
+        draw.blast.visible = false;
+        continue;
+      }
+      // (burst: a ball of fire widening, the zone fading)
+      const t = Math.min(1, (now - boulder.at) / BOULDER_SHOW);
+      draw.zone.visible = true;
+      draw.ring.visible = false;
+      draw.sign!.visible = false;
+      (draw.fill.material as MeshBasicMaterial).opacity = 0.5 * (1 - t);
+      (draw.edge.material as MeshBasicMaterial).opacity = 1 - t;
+      draw.shadow.visible = draw.rock.visible = false;
+      draw.blast.visible = true;
+      draw.blast.position.set(boulder.x, -boulder.y, ground + 3);
+      draw.blast.scale.setScalar(BOULDER_RADIUS * (0.4 + 0.7 * t));
+      (draw.blast.material as MeshBasicMaterial).opacity = 0.85 * (1 - t);
+    }
+  }
+
+  /** The smoke puffs: swelling, rising, fading (violet: a clone gone) */
+  private renderPuffs(now: number) {
+    const puffs = this.wukong.puffs;
+    for (const [i, sprite] of this.puffDraws.entries()) {
+      const puff = puffs[puffs.length - 1 - i];
+      if (!puff) {
+        sprite.visible = false;
+        continue;
+      }
+      const t = Math.min(1, (now - puff.at) / PUFF_TIME);
+      sprite.visible = true;
+      sprite.position.set(
+        puff.x,
+        -puff.y,
+        this.heightAt(puff.x, puff.y) + puff.z + WUKONG_HEIGHT * 0.5 + 4 * t
+      );
+      sprite.scale.setScalar(WUKONG_HEIGHT * (0.9 + 0.9 * t));
+      sprite.material.color.copy(puff.violet ? this.violet : this.grey);
+      sprite.material.opacity = 0.95 * (1 - t * t);
+    }
+  }
+
+  /** The raised staffs' glint, the sweep's arc, the parry's spark */
+  private renderStaff(now: number) {
+    const bodies = this.wukong.present();
+    const raised = bodies.find((body) => body.readyWarning(now) !== null);
+    this.glint.visible = !!raised;
+    if (raised) {
+      const ready = raised.readyWarning(now)!;
+      const z = this.heightAt(raised.x, raised.y) + raised.z;
+      const side = raised.facing - Math.PI / 2;
+      this.glint.position.set(
+        raised.x + Math.sin(side) * 4,
+        -(raised.y + Math.cos(side) * 4),
+        z + WUKONG_HEIGHT * 1.05
+      );
+      this.glint.material.opacity = 0.55 + 0.45 * Math.sin(now / 70);
+      this.glint.scale.setScalar(6 + 4 * ready);
+    }
+    // The sweep's arc, a moment as the staff goes through
+    const swinging = bodies.find(
+      (body) => body.state === "swing" && now - body.since <= STAFF_SWING
+    );
+    this.arc.visible = !!swinging;
+    if (swinging) {
+      const sweep = now - swinging.since;
+      const t = sweep / STAFF_SWING;
+      (this.arc.material as MeshBasicMaterial).opacity =
+        sweep < STAFF_HIT ? 0.2 : 0.5 * (1 - t);
+      this.arc.position.set(
+        swinging.x,
+        -swinging.y,
+        this.heightAt(swinging.x, swinging.y) + swinging.z + 4
+      );
+      // (its middle along his facing: the ring's +y turned to the world's
+      // (sin, -cos) of it)
+      this.arc.rotation.z = swinging.facing + Math.PI;
+    }
+    // His parry's spark (on his staff, in front of him)
+    let parried: WukongBody | null = null;
+    for (const body of bodies) {
+      if (now - body.parriedAt >= 0 && now - body.parriedAt < 350) {
+        parried = body;
+      }
+    }
+    this.spark.visible = !!parried;
+    if (parried) {
+      const parry = now - parried.parriedAt;
+      this.spark.position.set(
+        parried.x + Math.sin(parried.facing) * 3,
+        -(parried.y + Math.cos(parried.facing) * 3),
+        this.heightAt(parried.x, parried.y) + parried.z + WUKONG_HEIGHT * 0.55
+      );
+      this.spark.material.opacity = 1 - parry / 350;
+      this.spark.scale.setScalar(10 + 14 * (parry / 350));
     }
   }
 
   dispose() {
     this.root.removeFromParent();
-    for (const body of [this.near, this.far]) {
-      body.mixer.stopAllAction();
-      body.mixer.uncacheRoot(body.mixer.getRoot());
+    for (const draw of this.draws) {
+      for (const body of [draw.near, draw.far]) {
+        body.mixer.stopAllAction();
+        body.mixer.uncacheRoot(body.mixer.getRoot());
+      }
     }
     this.poles?.dispose();
+    this.spikeMeshes.dispose();
     for (const geometry of this.geometries) {
       geometry.dispose();
     }

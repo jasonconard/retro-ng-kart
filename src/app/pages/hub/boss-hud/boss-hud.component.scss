@@ -221,6 +221,11 @@ $line: rgba(255, 255, 255, 0.2);
   outline-offset: -1px;
 }
 
+// (Wukong and his clones: the mock-up's gold)
+.radar .radar-serpent.gold {
+  background: #ffc83d;
+}
+
 .radar .radar-you {
   width: 14px;
   height: 16px;
@@ -308,6 +313,40 @@ $line: rgba(255, 255, 255, 0.2);
   font-weight: 800;
   letter-spacing: 1.2px;
   text-align: center;
+}
+
+// (a clone's tag, its top middle under where it vanished: the hub moves it)
+.tag-slot {
+  position: fixed;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  will-change: transform;
+}
+
+// (the mock-up's « Étiquette clone touché »: a dark pill, a violet rim, a ghost)
+.clone-tag {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  transform: translateX(-50%);
+  border-radius: 10px;
+  background: rgba(8, 18, 29, 0.9);
+  outline: 1.5px solid #b9a6ff;
+  outline-offset: -0.75px;
+  color: #ffffff;
+  font-size: 9.5px;
+  font-weight: 800;
+  white-space: nowrap;
+
+  app-icon {
+    font-size: 11px;
+    color: #b9a6ff;
+  }
 }
 
 // (its bottom middle over the boss's head: the hub moves it)

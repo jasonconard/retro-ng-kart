@@ -362,7 +362,12 @@ export interface PowersFoe {
    * Where a missile goes (its middle, its size; `z`: its middle's height over the
    * ground, px, 0 if none), null: out of reach now
    */
-  target(): { x: number; y: number; z?: number; radius: number } | null;
+  target(from?: {
+    x: number;
+    y: number;
+    vx: number;
+    vy: number;
+  }): { x: number; y: number; z?: number; radius: number } | null;
   /** A blast at (x, y) of `radius` reaches it */
   reached(x: number, y: number, radius: number): boolean;
   /**
@@ -1504,7 +1509,13 @@ export class Powers {
     foe: PowersFoe,
     now: number
   ): boolean {
-    const spot = foe.target();
+    // (a boss of several bodies: the one it heads to)
+    const spot = foe.target({
+      x: thing.x,
+      y: thing.y,
+      vx: thing.vx,
+      vy: thing.vy,
+    });
     const level = thing.level;
     const z = thing.z ?? MISSILE.z;
     if (thing.ticks > MISSILE.life || this.isWall(thing.x, thing.y, level)) {

@@ -83,6 +83,8 @@ export interface BossRadar {
   player: { x: number; y: number; direction: number };
   serpent: { x: number; y: number } | null;
   warning: { x: number; y: number } | null;
+  /** Its other bodies (Wukong's clones, marked as he is) */
+  others: { x: number; y: number }[];
 }
 
 /** The radar's step (share of the radius): the HUD remade only when it moves that much */
@@ -246,7 +248,7 @@ export class HubBossFight extends HubRace {
   powersFoe(onHit?: (now: number) => void): PowersFoe {
     const foe = this.foe;
     return {
-      target: () => (this.outcome ? null : foe.target()),
+      target: (from) => (this.outcome ? null : foe.target(from)),
       reached: (x, y, r) => foe.reached(x, y, r),
       struck: (x, y, z, r) => foe.struck(x, y, z, r),
       hit: (kind, _by, at) => {
@@ -313,6 +315,10 @@ export class HubBossFight extends HubRace {
       });
       this.bossHost.bossEvents?.(events, now);
       let struck = false;
+      // (the embers: a heart, no spin, no shield)
+      if (events.burn) {
+        this.playerHit(now, false);
+      }
       if (events.heavy) {
         struck = this.strike(now, true);
       } else if (events.rock) {
@@ -402,7 +408,7 @@ export class HubBossFight extends HubRace {
       x: Math.round((px - x) / scale / RADAR_STEP) * RADAR_STEP,
       y: Math.round((py - y) / scale / RADAR_STEP) * RADAR_STEP,
     });
-    const { body, warning } = this.foe.radarMarks(now);
+    const { body, warning, others } = this.foe.radarMarks(now);
     return {
       player: {
         ...at(this.player.x, this.player.y),
@@ -410,7 +416,16 @@ export class HubBossFight extends HubRace {
       },
       serpent: body ? at(body.x, body.y) : null,
       warning: warning ? at(warning.x, warning.y) : null,
+      others: (others ?? []).map((other) => at(other.x, other.y)),
     };
+  }
+
+  /** The dome's wall, the boss's own (Wukong's rock spikes: a kart in them drives out) */
+  override blocks(racer: Racer, x: number, y: number): boolean {
+    return (
+      super.blocks(racer, x, y) ||
+      (this.foe.solid?.(x, y, { x: racer.x, y: racer.y }) ?? false)
+    );
   }
 
   /** Its result over: the kart let go */

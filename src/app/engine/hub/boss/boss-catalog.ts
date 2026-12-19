@@ -88,7 +88,7 @@ export const BOSSES: readonly BossInfo[] = [
     boxes: "missiles surtout, rochers explosifs",
     weakness: "quand il se pose",
     notice: { zone: "Zone asiatique", title: "Un singe divin te défie…" },
-    tip: "Il ne craint les objets que posé sur un bambou ou juste après son coup de bâton : garde ton missile pour ces moments-là.",
+    tip: "Il ne craint les objets que posé (bambou, sol) ou juste après son coup de bâton. Phase 4 : un clone touché disparaît 10 s, vise les autres !",
     // (the missiles climb to him on his perch; a rock's blast only reaches him low,
     // after his staff's blow)
     powers: [

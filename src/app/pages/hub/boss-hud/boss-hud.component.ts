@@ -11,6 +11,7 @@ import {
   signal,
   untracked,
   viewChild,
+  viewChildren,
 } from "@angular/core";
 import { NgTemplateOutlet } from "@angular/common";
 import { HubRaceHud } from "../../../engine/hub/race/hub-race";
@@ -51,14 +52,22 @@ const PHASE_BANNERS: Readonly<
     },
     {
       title: "PHASE 3 !",
-      text: "Regard féroce : il quitte son nuage",
+      text: "Regard féroce : braises · pics de roche · il se pose au sol",
     },
     {
       title: "PHASE 4 !",
-      text: "Enragé : il accélère",
+      text: "3 Wukong, un seul vrai · rochers explosifs · plus rapides",
     },
   ],
 };
+
+/** Each boss's phases' tags on its gauge (none: « ENRAGÉ » on the last) */
+const PHASE_TAGS: Readonly<Record<string, readonly string[]>> = {
+  wukong: ["", "", "FÉROCE", "CLONES"],
+};
+
+/** The « Touchable » sights at most (Wukong and his two clones) */
+const TARGETS = 3;
 
 /** The phase banner's time on screen (ms) */
 const BANNER_TIME = 2200;
@@ -82,8 +91,9 @@ export function bossTime(ms: number): string {
  *   pulsing), a banner as a phase begins;
  * - the player's hearts under the object's slot, the arena's radar (its dome, the
  *   warning, the boss, the kart), the « Touchable » sight over the boss while it can
- *   be hurt and its help bubble over its head (placed each frame by the hub:
- *   `bossTargetSlot`, `bossBubbleSlot`; the mock-up « 12 · Boss Wukong »);
+ *   be hurt (one per body: Wukong's clones too) and its help bubble over its head,
+ *   a vanished clone's tag (placed each frame by the hub: `bossTargetSlots`,
+ *   `bossBubbleSlot`, `bossTagSlot`; the mock-up « 12 · Boss Wukong »);
  * - the outcome: victory (its time, its hearts left, its hits; its rewards) or defeat
  *   (what was left of the boss, a tip, « Réessayer » without the card).
  */
@@ -111,7 +121,9 @@ export class BossHudComponent {
   readonly retry = output<void>();
   readonly quit = output<void>();
 
-  private readonly target = viewChild<ElementRef<HTMLElement>>("target");
+  private readonly targets = viewChildren<ElementRef<HTMLElement>>("target");
+  private readonly tagSlot = viewChild<ElementRef<HTMLElement>>("tagSlot");
+  readonly targetSlots = Array.from({ length: TARGETS }, (_, i) => i);
   private readonly bubbleSlot =
     viewChild<ElementRef<HTMLElement>>("bubbleSlot");
 
@@ -132,11 +144,14 @@ export class BossHudComponent {
   readonly phase = computed(() => this.boss().phase);
   readonly phases = computed(() => this.boss().phases);
   readonly enraged = computed(() => this.phase() >= this.phases() - 1);
-  readonly phaseLabel = computed(
-    () =>
-      `PHASE ${this.phase() + 1}/${this.phases()}` +
-      (this.enraged() ? " · ENRAGÉ" : "")
-  );
+  readonly phaseLabel = computed(() => {
+    const tag =
+      PHASE_TAGS[this.boss().id]?.[this.phase()] ??
+      (this.enraged() ? "ENRAGÉ" : "");
+    return (
+      `PHASE ${this.phase() + 1}/${this.phases()}` + (tag ? ` · ${tag}` : "")
+    );
+  });
   /** The phases' notches (% of the gauge), crossed or not */
   readonly notches = computed(() =>
     this.boss().notches.map((from) => ({
@@ -165,6 +180,8 @@ export class BossHudComponent {
     return notice ? NOTICES[notice] : null;
   });
   readonly radar = computed(() => this.boss().radar);
+  /** Its clone's tag's text (placed by the hub: « CLONE · disparaît 10 s ») */
+  readonly tagText = "CLONE · disparaît 10 s";
   /** The banner of the phase that just began (null: none now) */
   readonly banner = signal<{
     phase: number;
@@ -177,15 +194,20 @@ export class BossHudComponent {
     const destroyRef = inject(DestroyRef);
     // (the hub places the sight each frame, over the serpent)
     effect(() => {
-      const element = this.target()?.nativeElement ?? null;
-      untracked(() => (this.hub.bossTargetSlot = element));
+      const elements = this.targets().map((target) => target.nativeElement);
+      untracked(() => (this.hub.bossTargetSlots = elements));
+    });
+    effect(() => {
+      const element = this.tagSlot()?.nativeElement ?? null;
+      untracked(() => (this.hub.bossTagSlot = element));
     });
     effect(() => {
       const element = this.bubbleSlot()?.nativeElement ?? null;
       untracked(() => (this.hub.bossBubbleSlot = element));
     });
     destroyRef.onDestroy(() => {
-      this.hub.bossTargetSlot = null;
+      this.hub.bossTargetSlots = [];
+      this.hub.bossTagSlot = null;
       this.hub.bossBubbleSlot = null;
     });
     // A phase beginning: its banner a moment

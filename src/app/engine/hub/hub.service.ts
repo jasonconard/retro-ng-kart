@@ -4439,7 +4439,20 @@ export class HubService implements HubDebugHost {
   debugBossState(): string {
     const foe = this.bossFight()?.foe;
     if (foe instanceof Wukong) {
-      return foe.state;
+      // (phase 4: each of him, the true one marked; the ground's dangers)
+      const bodies = foe.bodies.map(
+        (body) =>
+          (body.real ? "*" : "") +
+          body.state +
+          (body.state === "cast" ? `(${body.spell})` : "")
+      );
+      const risen = foe.spikes.filter((one) => one.risen).length;
+      return (
+        bodies.join(" / ") +
+        ` · braises ${foe.burns.length} · pics ${foe.spikes.length}` +
+        (risen > 0 ? " (dressés)" : "") +
+        ` · rochers ${foe.boulders.length} · éclairs ${foe.bolts.length}`
+      );
     }
     return foe instanceof SandSerpent ? foe.state : "pas de boss";
   }
@@ -5633,22 +5646,33 @@ export class HubService implements HubDebugHost {
   }
 
   /**
-   * The boss HUD's « Touchable » sight (its element: `bossTargetSlot`), over where
-   * the missiles go on the boss (the serpent's head out of the sand, Wukong's chest)
-   * on the screen while it can be hurt, hidden otherwise; its help bubble
-   * (`bossBubbleSlot`) over its head
+   * The boss HUD's « Touchable » sights (their elements: `bossTargetSlots`, one per
+   * body: Wukong's clones in phase 4), over where the missiles go on the boss (the
+   * serpent's head out of the sand, Wukong's chest) on the screen while it can be
+   * hurt, hidden otherwise; its help bubble (`bossBubbleSlot`) over its head; Wukong's
+   * vanished clone's tag (`bossTagSlot`)
    */
-  bossTargetSlot: HTMLElement | null = null;
+  bossTargetSlots: HTMLElement[] = [];
   bossBubbleSlot: HTMLElement | null = null;
+  bossTagSlot: HTMLElement | null = null;
   private readonly bossTargetAt = new Vector3();
 
   private aimBossTarget(race: HubBossFight, now: number) {
     const foe = race.foe;
-    const target = race.outcome || !foe.weak(now) ? null : foe.target();
-    this.placeOnScreen(this.bossTargetSlot, target);
+    const weak = !race.outcome && foe.weak(now);
+    const targets = weak
+      ? (foe.weakTargets?.(now) ?? [foe.target()].filter((t) => t !== null))
+      : [];
+    for (const [i, slot] of this.bossTargetSlots.entries()) {
+      this.placeOnScreen(slot, targets[i] ?? null);
+    }
     this.placeOnScreen(
       this.bossBubbleSlot,
       race.outcome || !foe.bubble(now) ? null : foe.anchor()
+    );
+    this.placeOnScreen(
+      this.bossTagSlot,
+      race.outcome ? null : (foe.tag?.(now) ?? null)
     );
   }
 
@@ -5713,12 +5737,19 @@ export class HubService implements HubDebugHost {
    */
   private wukongMoves(events: WukongEvents) {
     // The hooks, by event (by its distance to the kart: itemVolume, as the serpent's):
-    // - events.cast: his cast, the bolts' crackle as their zones show
+    // - events.cast: his cast, the bolts' crackle as their zones show (Wukong.bodies'
+    //   `spell`: "bolts", "burn", "spikes", "boulders")
     // - events.bolts: the thunder, at the nearest bolt
     // - events.ready: his staff raised, a metal ring; events.swing: its swoosh
-    // - events.perched: landing on the bamboo, its creak
-    // - events.phase: his roar as a phase begins
-    // - events.rock (the kart hit) and a parry (Wukong.parriedAt): their own later
+    // - events.perched: landing on the bamboo, its creak; events.landed: on the ground
+    // - events.phase: his roar as a phase begins; events.split: his clones out of him
+    // - events.burns: the embers catching (a whoosh of fire, then their crackle while
+    //   Wukong.burns lasts); events.burn: the kart burnt (a sizzle)
+    // - events.spikes: the rock spikes bursting out (a crack of stone)
+    // - events.boulders: the boulders bursting (the serpent's rocks' blast)
+    // - events.teleport, events.swap: a puff of smoke; events.vanish: a clone gone
+    //   (a magic pop)
+    // - events.rock (the kart hit) and a parry (WukongBody.parriedAt): their own later
     void events;
   }
 
