@@ -477,58 +477,11 @@
   animation: item-slide 200ms reverse forwards;
 }
 
-// ---- The pause (Start, P) ----
+// ---- The pause (Start, P): app-race-pause, over the whole screen ----
 
-.race-pause {
+app-race-pause {
   position: fixed;
-  inset: 0;
   z-index: 50;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
-  background: rgba(0, 0, 0, 0.55);
-}
-
-.race-pause-box {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 14px;
-  min-width: 260px;
-  padding: 24px 32px;
-  border: 2px solid var(--color-text);
-  background: rgba(10, 6, 20, 0.92);
-  box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.6);
-  text-align: center;
-
-  h2 {
-    margin: 0 0 6px;
-    font-size: 40px;
-    font-weight: normal;
-    letter-spacing: 2px;
-  }
-
-  .retro-btn:focus {
-    border-color: var(--color-accent);
-    color: var(--color-accent);
-  }
-}
-
-.race-pause-keys {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 14px;
-  margin: 6px 0 0;
-  color: var(--color-muted);
-  font-size: 16px;
-
-  span {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-  }
 }
 
 // The object button's finger slid (its aim): a dot on the button, its way and reach

@@ -481,19 +481,17 @@
   }
 
   @if (pauseOpen()) {
-    @if (hub.raceHud()) {
+    @if (racePause(); as info) {
       <app-race-pause
-        [place]="place()"
+        [info]="info"
         [together]="hub.onlineRacing()"
         (resumed)="resume()"
         (restart)="resume(); retryRace()"
         (giveUp)="leaveRace()"
       />
-    } @else if (challenges.run(); as run) {
+    } @else if (challengePause(); as info) {
       <app-race-pause
-        heading="ch.pause"
-        note="ch.giveUpSub"
-        [place]="run.challenge.name"
+        [info]="info"
         (resumed)="resume()"
         (restart)="retryChallenge()"
         (giveUp)="giveUpChallenge()"

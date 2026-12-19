@@ -32,6 +32,11 @@ import { HubMapService } from "./hub-map/hub-map.service";
 import { AppVisibilityService } from "../../shared/services/app-visibility.service";
 import { HubPauseComponent, PauseTabId } from "./hub-pause/hub-pause.component";
 import { RacePauseComponent } from "./race-pause/race-pause.component";
+import {
+  PauseInfo,
+  arenaPauseInfo,
+  racePauseInfo,
+} from "./race-pause/pause-info";
 import { ChallengeHudComponent } from "./challenge-hud/challenge-hud.component";
 import { ChallengeResultComponent } from "./challenge-result/challenge-result.component";
 import { ChallengeService } from "../../engine/hub/challenges/challenge.service";
@@ -369,6 +374,55 @@ export class HubPageComponent implements OnDestroy {
       return `Course · ${race.name} · Tour ${race.lap} / ${race.laps}`;
     }
     return ["Île n°1", hud.biome, hud.clock].filter(Boolean).join(" · ");
+  });
+  /** A race's or a battle's pause (« Pause · en course », « 9 · Pause en arène ») */
+  readonly racePause = computed<PauseInfo | null>(() => {
+    const race = this.hub.raceHud();
+    if (!race) {
+      return null;
+    }
+    const battle = race.battle;
+    if (battle) {
+      return arenaPauseInfo(
+        "battle",
+        race.name,
+        {
+          game: "battle",
+          hearts: battle.hearts,
+          maxHearts: battle.maxHearts ?? battle.hearts,
+          left: battle.left,
+          rivals: [],
+          lastOut: null,
+          hitsGiven: battle.hitsGiven ?? 0,
+        },
+        battle.timeLeft,
+        true
+      );
+    }
+    return racePauseInfo({
+      name: race.name,
+      lap: race.lap,
+      laps: race.laps,
+      position: race.position,
+      count: race.count,
+      time: race.time,
+      note: this.hub.onlineRacing()
+        ? "La course continue pour les autres."
+        : "Abandonner : retour à l'île, là où la course a été lancée.",
+    });
+  });
+  /** A challenge's pause: its name, its note */
+  readonly challengePause = computed<PauseInfo | null>(() => {
+    const run = this.challenges.run();
+    return run
+      ? {
+          eyebrow: "Défi en pause",
+          title: run.challenge.name,
+          chips: [],
+          recap: null,
+          note: "Le défi s'arrête, tu restes où tu es.",
+        }
+      : null;
   });
   /** The pause upright: the area and the time over the place's name */
   readonly pauseWhere = computed(() => {
