@@ -31,6 +31,7 @@ import type { PowerId } from "../models/power";
  * The heat haze: `hubDebug.haze(1)` (forced, 0..1; no argument: the lava's).
  * Lava Works' rising lava: `hubDebug.lava("warn")` ("low", "warn", "high"; no
  * argument: its cycle's again).
+ * The notebook's photos: `hubDebug.photo("village")` (taken again now, its view).
  * The hint steles: `hubDebug.stele()` (the kart on the road in front of the first one,
  * facing it: its card opens).
  * The measures: `await hubDebug.perf()` (CPU and GPU ms per frame over 300 frames,
@@ -426,6 +427,8 @@ export interface HubDebugHost {
   debugNpc(id: string): Promise<string>;
   /** The kart taken in front of a hint stele (its index), its card opening */
   debugStele(index: number): Promise<string>;
+  /** A place's discovery photo taken again now (none: the nearest place found) */
+  debugPhoto(id: string | null): string;
 }
 
 /** The console's commands (window.hubDebug), for this hub */
@@ -475,6 +478,9 @@ export function installHubDebug(host: HubDebugHost) {
     npc: (id = "brumaire") => host.debugNpc(id),
     // (in front of the white fox's hint stele, its card opening: `hubDebug.stele()`)
     stele: (index = 0) => host.debugStele(index),
+    // (a place's notebook photo taken again now, its view: `hubDebug.photo("village")`;
+    // no argument: the nearest place found; a species': at its next sighting)
+    photo: (id: string | null = null) => host.debugPhoto(id),
     // (the GPU's time: its timestamp queries, the island reloaded)
     perfGpu: (on = true) => {
       if (on) {

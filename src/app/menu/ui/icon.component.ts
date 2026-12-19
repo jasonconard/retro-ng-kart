@@ -6,6 +6,9 @@ import {
 } from "@angular/core";
 import {
   LucideAnchor,
+  LucideCamera,
+  LucideRefreshCw,
+  LucideUndo2,
   LucideMedal,
   LucideCompass,
   LucideTimerOff,
@@ -228,6 +231,9 @@ const ICONS: Record<string, LucideIcon> = {
   navigation: LucideNavigation,
   "cloud-fog": LucideCloudFog,
   landmark: LucideLandmark,
+  camera: LucideCamera,
+  "refresh-cw": LucideRefreshCw,
+  "undo-2": LucideUndo2,
 };
 
 /** A Lucide icon by name: `<app-icon name="flag" />`, sized by the font size. */

@@ -12,6 +12,7 @@ import {
   Vector3,
 } from "three";
 import type { FaunaFocus } from "./hub-fauna-track";
+import { PHOTO_HEIGHT, PHOTO_WIDTH } from "./carnet/carnet-photos";
 import {
   HubRenderer,
   HubUniformsMaterial,
@@ -207,6 +208,30 @@ export function mirrorAngle(
   return best;
 }
 
+/** An animal's photo: so many angles tried round it for one in clear view */
+const PHOTO_ANGLES = 12;
+
+/**
+ * Is the line of sight from `position` to `target` (world) crossed low by a solid (a
+ * trunk, a wall: `blocked`, map px), its two ends' own ground apart
+ */
+export function sightHidden(
+  position: Vector3,
+  target: Vector3,
+  groundAt: (x: number, y: number) => number,
+  blocked: (x: number, y: number) => boolean
+): boolean {
+  for (let s = 0.1; s < 0.96; s += 0.05) {
+    const x = target.x + (position.x - target.x) * s;
+    const y = -(target.y + (position.y - target.y) * s);
+    const z = target.z + (position.z - target.z) * s;
+    if (z - groundAt(x, y) < OCCLUDER && blocked(x, y)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 const clamp = (v: number, lo: number, hi: number) =>
   Math.max(lo, Math.min(hi, v));
 
@@ -237,11 +262,27 @@ export class HubMirror {
     1,
     4000
   );
+  // (a stencil like the screen's: the trapdoors' pits drawn the same, their
+  // pipelines made for a depth-stencil format, castle-traps.ts)
   private readonly target = new RenderTarget(MIRROR_WIDTH, MIRROR_HEIGHT, {
     minFilter: NearestFilter,
     magFilter: NearestFilter,
     depthBuffer: true,
+    stencilBuffer: true,
   });
+  /**
+   * The discovery's photo (the notebook's, 360 × 240): drawn once by the same camera,
+   * its view settled, then read back (the hub's), apart from the mirror's image
+   */
+  private readonly photo = new RenderTarget(PHOTO_WIDTH, PHOTO_HEIGHT, {
+    depthBuffer: true,
+    stencilBuffer: true,
+  });
+  /** Its photo to take: from this time on (ms), handed over when drawn */
+  private photoDue: {
+    at: number;
+    taken: (target: RenderTarget) => void;
+  } | null = null;
   private readonly quad: Mesh<
     PlaneGeometry,
     HubUniformsMaterial<MirrorUniforms>
@@ -286,6 +327,30 @@ export class HubMirror {
     return this.target;
   }
 
+  /** The discovery's photo (compiled for at the load too) */
+  get photoTarget(): RenderTarget {
+    return this.photo;
+  }
+
+  /**
+   * The thing watched photographed once, from `at` (ms) on (its view settled, the
+   * mirror's image drawn): drawn into the photo's target instead of the mirror's image
+   * that frame, `taken` told (the target to read back). Forgotten if it stops first.
+   */
+  takePhoto(at: number, taken: (target: RenderTarget) => void) {
+    this.photoDue = { at, taken };
+  }
+
+  /** A photo to take (not taken yet) */
+  get photoPending(): boolean {
+    return this.photoDue !== null;
+  }
+
+  /** Its photo not taken (a race started) */
+  cancelPhoto() {
+    this.photoDue = null;
+  }
+
   /** Its frame's quad and camera (compiled with the island's, at its load) */
   get framePass(): { scene: Scene; camera: OrthographicCamera } {
     return { scene: this.quadScene, camera: this.quadCamera };
@@ -302,6 +367,9 @@ export class HubMirror {
     this.camera.updateMatrixWorld();
     const before = renderer.getRenderTarget();
     renderer.setRenderTarget(this.target);
+    renderer.clear();
+    renderer.render(scene, this.camera);
+    renderer.setRenderTarget(this.photo);
     renderer.clear();
     renderer.render(scene, this.camera);
     renderer.setRenderTarget(before);
@@ -332,11 +400,13 @@ export class HubMirror {
     this.drawnAngle = angle;
     this.frames = 0;
     this.drawn = false;
+    this.photoDue = null;
   }
 
   stop() {
     this.watching = false;
     this.drawn = false;
+    this.photoDue = null;
   }
 
   /**
@@ -384,7 +454,10 @@ export class HubMirror {
       camera.updateProjectionMatrix();
       this.drawn = false;
     }
-    if (!this.drawn || (fresh && this.frames % this.every === 0)) {
+    const photo = this.photoDue;
+    // (its photo: once its view is on screen, the device keeping up or not)
+    const snap = !!photo && this.drawn && now >= photo.at;
+    if (snap || !this.drawn || (fresh && this.frames % this.every === 0)) {
       const travel = (now - this.start) / (this.end - this.start);
       let distance = mirrorView(
         focus,
@@ -425,13 +498,52 @@ export class HubMirror {
       camera.updateMatrixWorld();
       renderer.getClearColor(this.clearColor);
       const clearAlpha = renderer.getClearAlpha();
-      renderer.setRenderTarget(this.target);
       renderer.setClearColor(sky, 1);
-      renderer.clear();
-      renderer.render(scene, camera);
+      if (snap && photo) {
+        // (an animal behind a trunk, a wall from here: the photo from the first
+        // angle round it in clear view; the mirror's own back next frame)
+        if (
+          blocked &&
+          !focus.sight &&
+          !focus.eye &&
+          !focus.hall &&
+          sightHidden(camera.position, this.look, groundAt, blocked)
+        ) {
+          let clear = false;
+          for (let k = 1; k < PHOTO_ANGLES && !clear; k++) {
+            const angle = this.angle + (k / PHOTO_ANGLES) * Math.PI * 2;
+            mirrorView(focus, angle, groundAt, camera.position, this.look);
+            clear = !sightHidden(camera.position, this.look, groundAt, blocked);
+          }
+          // (none clear: the mirror's own view)
+          if (!clear) {
+            mirrorView(focus, this.angle, groundAt, camera.position, this.look);
+          }
+          camera.lookAt(this.look);
+          camera.updateMatrixWorld();
+        }
+        // (the photo's shape for once, the mirror's last image kept this frame)
+        const aspect = camera.aspect;
+        camera.aspect = PHOTO_WIDTH / PHOTO_HEIGHT;
+        camera.updateProjectionMatrix();
+        renderer.setRenderTarget(this.photo);
+        renderer.clear();
+        renderer.render(scene, camera);
+        camera.aspect = aspect;
+        camera.updateProjectionMatrix();
+        this.photoDue = null;
+      } else {
+        renderer.setRenderTarget(this.target);
+        renderer.clear();
+        renderer.render(scene, camera);
+      }
       renderer.setRenderTarget(null);
       renderer.setClearColor(this.clearColor, clearAlpha);
-      this.drawn = true;
+      if (snap && photo) {
+        photo.taken(this.photo);
+      } else {
+        this.drawn = true;
+      }
       drawn?.();
     }
     this.frames++;
@@ -450,6 +562,7 @@ export class HubMirror {
 
   dispose() {
     this.target.dispose();
+    this.photo.dispose();
     this.quad.geometry.dispose();
     this.quad.material.dispose();
   }

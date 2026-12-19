@@ -148,9 +148,13 @@ export class HubCarnetComponent implements OnDestroy {
     places: this.carnet.places(),
     species: this.carnet.species(),
   }));
-  private readonly places = computed(() => placeEntries(this.save()));
+  private readonly places = computed(() =>
+    placeEntries(this.save(), Date.now(), (id) => this.carnet.photo(id))
+  );
   private readonly species = computed(() =>
-    speciesEntries(this.save(), Date.now(), this.carnet.hintsRead())
+    speciesEntries(this.save(), Date.now(), this.carnet.hintsRead(), (id) =>
+      this.carnet.photo(id)
+    )
   );
 
   readonly states = computed(() =>
