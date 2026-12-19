@@ -298,6 +298,9 @@ CIRCUITS = [
         # centre's ramps otherwise; its goal creases' orange kept); decal px, once
         # turned (x0, y0, x1, y1)
         "erase_red": [(372, 200, 396, 568)],
+        # (its Bataille played on the island, under a dome on its glacier's crest, the
+        # walls' top: arena_battles.py)
+        "island_battle": {"dome_radius": 380},
     },
     {
         # Dojo Sakura: its walled temple courtyard in the sakura hills, between the
