@@ -176,7 +176,7 @@ describe("HubBossFight against Wukong", () => {
     powers.use(player, now);
   };
 
-  it("its HUD: four phases notched at 75 / 50 / 25 %, 5 hearts", () => {
+  it("its HUD: four phases notched at 90 / 60 / 30 %, 5 hearts", () => {
     const { fight } = start(false);
     expect(fight.wukong).not.toBeNull();
     expect(() => fight.serpent).toThrow();
@@ -186,7 +186,7 @@ describe("HubBossFight against Wukong", () => {
         maxHp: WUKONG_HP,
         phase: 0,
         phases: 4,
-        notches: [0.75, 0.5, 0.25],
+        notches: [0.9, 0.6, 0.3],
         playerHp: 5,
         weak: false,
       })
@@ -261,7 +261,7 @@ describe("HubBossFight against Wukong", () => {
     run(fight, COUNTDOWN_DURATION / STEP + 5);
     const wukong = fight.wukong!;
     const player = fight.player;
-    wukong.hp = WUKONG_HP * 0.5;
+    wukong.hp = WUKONG_HP * 0.6;
     wukong.burns.push({
       x: player.x,
       y: player.y,
@@ -292,7 +292,7 @@ describe("HubBossFight against Wukong", () => {
     const wukong = fight.wukong!;
     const player = fight.player;
     player.safeUntil = Infinity;
-    wukong.hp = WUKONG_HP * 0.25;
+    wukong.hp = WUKONG_HP * 0.3;
     run(fight, 5);
     expect(wukong.bodies).toHaveLength(3);
     const clone = wukong.bodies.find((body) => !body.real)!;
@@ -313,7 +313,7 @@ describe("HubBossFight against Wukong", () => {
     fire(fight, powers!);
     run(fight, 200, () => !clone.present);
     expect(clone.present).toBe(false);
-    expect(wukong.hp).toBe(WUKONG_HP * 0.25);
+    expect(wukong.hp).toBe(WUKONG_HP * 0.3);
     expect(fight.hits).toBe(0);
     expect(fight.radar(now).others).toHaveLength(1);
   });

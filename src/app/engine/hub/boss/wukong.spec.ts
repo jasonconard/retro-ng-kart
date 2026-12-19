@@ -27,6 +27,7 @@ import {
   STAFF_READY,
   STAFF_REACH,
   WUKONG_HP,
+  WUKONG_MISSILE_DAMAGE,
   WUKONG_NOTCHES,
   WUKONG_PHASES,
   Wukong,
@@ -82,18 +83,21 @@ describe("Wukong", () => {
     return all;
   }
 
-  it("has four phases, notched at 75, 50 and 25 % of his health", () => {
+  it("has four phases, notched at 90, 60 and 30 % (phase 1: two hits) of his health", () => {
     expect(WUKONG_PHASES).toHaveLength(4);
-    expect(WUKONG_NOTCHES).toEqual([0.75, 0.5, 0.25]);
+    expect(WUKONG_NOTCHES).toEqual([0.9, 0.6, 0.3]);
     expect(WUKONG_PHASES.map((phase) => phase.from)).toEqual([
-      1, 0.75, 0.5, 0.25,
+      1, 0.9, 0.6, 0.3,
     ]);
     expect(wukongPhase(WUKONG_HP)).toBe(0);
-    expect(wukongPhase(WUKONG_HP * 0.75 + 1)).toBe(0);
-    expect(wukongPhase(WUKONG_HP * 0.75)).toBe(1);
-    expect(wukongPhase(WUKONG_HP * 0.5)).toBe(2);
-    expect(wukongPhase(WUKONG_HP * 0.25)).toBe(3);
+    expect(wukongPhase(WUKONG_HP * 0.9 + 1)).toBe(0);
+    expect(wukongPhase(WUKONG_HP * 0.9)).toBe(1);
+    expect(wukongPhase(WUKONG_HP * 0.6)).toBe(2);
+    expect(wukongPhase(WUKONG_HP * 0.3)).toBe(3);
     expect(wukongPhase(1)).toBe(3);
+    // (phase 1 is two missiles long)
+    expect(wukongPhase(WUKONG_HP - WUKONG_MISSILE_DAMAGE)).toBe(0);
+    expect(wukongPhase(WUKONG_HP - 2 * WUKONG_MISSILE_DAMAGE)).toBe(1);
     // (phases 1-2 on his cloud, phases 3-4 levitating)
     expect(WUKONG_PHASES.map((phase) => phase.form)).toEqual([
       "cloud",
@@ -143,7 +147,7 @@ describe("Wukong", () => {
     it("casts his phase's bolts: 2 in phase 1, 3 in phase 2, their warning BOLT_WARN", () => {
       for (const [phase, hp] of [
         [0, WUKONG_HP],
-        [1, WUKONG_HP * 0.75],
+        [1, WUKONG_HP * 0.9],
       ]) {
         now = 0;
         const wukong = new Wukong(ARENA, 0, sequence(3));
@@ -194,13 +198,13 @@ describe("Wukong", () => {
       const first = count(WUKONG_HP);
       expect(first.staffs).toBe(0);
       expect(first.casts).toBeGreaterThanOrEqual(4);
-      expect(first.perches).toBeGreaterThanOrEqual(2);
-      // (two casts for a perch)
-      expect(first.casts).toBeGreaterThanOrEqual(first.perches * 2 - 1);
-      const second = count(WUKONG_HP * 0.75);
+      // (a cast, a perch, over and over: often on the bamboos)
+      expect(first.perches).toBeGreaterThanOrEqual(4);
+      expect(Math.abs(first.casts - first.perches)).toBeLessThanOrEqual(1);
+      const second = count(WUKONG_HP * 0.9);
       expect(second.staffs).toBeGreaterThanOrEqual(3);
       expect(second.casts).toBeGreaterThanOrEqual(3);
-      expect(second.perches).toBeGreaterThanOrEqual(1);
+      expect(second.perches).toBeGreaterThanOrEqual(3);
       // (more blows: his staff's on top of the bolts)
       expect(second.casts + second.staffs).toBeGreaterThan(first.casts);
     });
@@ -237,7 +241,7 @@ describe("Wukong", () => {
     it("raises his staff STAFF_READY before sweeping it: no blow meanwhile; a kart in front hit and thrown back", () => {
       now = 0;
       const wukong = new Wukong(ARENA, 0, sequence(2));
-      wukong.hp = WUKONG_HP * 0.75;
+      wukong.hp = WUKONG_HP * 0.9;
       const before = run(wukong, 30_000, (e) => e.ready);
       expect(before.at(-1)?.ready).toBe(true);
       expect(before.some((e) => e.rock)).toBe(false);
@@ -271,7 +275,7 @@ describe("Wukong", () => {
     it("misses a kart that got behind him", () => {
       now = 0;
       const wukong = new Wukong(ARENA, 0, sequence(2));
-      wukong.hp = WUKONG_HP * 0.75;
+      wukong.hp = WUKONG_HP * 0.9;
       run(wukong, 30_000, (e) => e.ready);
       wukong.bolts.splice(0);
       run(wukong, 3000, (e) => e.swing);
@@ -310,10 +314,10 @@ describe("Wukong", () => {
 
     it("never goes past a notch at once: a phase begins, he flies up out of reach", () => {
       const wukong = new Wukong(ARENA, 0, fixed(0.4));
-      wukong.hp = WUKONG_HP * 0.75 + 1;
+      wukong.hp = WUKONG_HP * 0.9 + 1;
       run(wukong, 40_000, (e) => e.perched);
       expect(wukong.hit(5, now)).toBe(true);
-      expect(wukong.hp).toBe(WUKONG_HP * 0.75);
+      expect(wukong.hp).toBe(WUKONG_HP * 0.9);
       expect(wukong.phase).toBe(1);
       const events = run(wukong, 100);
       expect(events.some((e) => e.phase)).toBe(true);
@@ -359,7 +363,7 @@ describe("Wukong", () => {
   });
 
   describe("phase 3: fierce, levitating", () => {
-    const PHASE_3 = WUKONG_HP * 0.5;
+    const PHASE_3 = WUKONG_HP * 0.6;
 
     it("lays embers on the kart's way: BURN_WARN smouldering, then BURN_TIME burning", () => {
       const wukong = new Wukong(ARENA, 0, sequence(4));
@@ -412,8 +416,8 @@ describe("Wukong", () => {
       for (const [seed, hp] of [
         [1, PHASE_3],
         [2, PHASE_3],
-        [3, WUKONG_HP * 0.25],
-        [4, WUKONG_HP * 0.25],
+        [3, WUKONG_HP * 0.3],
+        [4, WUKONG_HP * 0.3],
       ]) {
         now = 0;
         const wukong = new Wukong(ARENA, 0, sequence(seed));
@@ -546,7 +550,7 @@ describe("Wukong", () => {
   });
 
   describe("phase 4: three Wukong", () => {
-    const PHASE_4 = WUKONG_HP * 0.25;
+    const PHASE_4 = WUKONG_HP * 0.3;
 
     /** Phase 4 begun, its pause over */
     const fourth = (seed: number) => {
