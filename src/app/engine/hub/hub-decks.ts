@@ -31,8 +31,10 @@ import type { IslandDeck } from "./hub-platforms";
  *   each end a portal (its piers: two posts on the ground, a lintel over the way far
  *   over the kart) and its cables' backstays down to a stake behind it;
  * - `helix`: a spiral ramp of steel, the look of a works. Steel plates, a low steel
- *   wall a side (yellow and black bands facing the way, a neon strip along its top,
- *   glowing at night), its floors carried by brackets from straight columns beside
+ *   wall a side (yellow and black bands facing the way, a thin neon strip along its
+ *   top's inner edge, glowing at night, its top sloping down outward to the plates'
+ *   underside, dark steel banded yellow and black: a barrier's profile, not a
+ *   block), its floors carried by brackets from straight columns beside
  *   them (never under the roadway: the kart on a floor never meets them), yellow and
  *   black at their feet, and a mast at its centre, a red beacon on its top.
  *
@@ -169,13 +171,14 @@ const ROPE = {
 
 /**
  * A helix (`helix`): its plates' thickness, its walls' height and thickness (px: a
- * wall for the kart, decks.py RIM), its columns' (DECK_PIER.column) and brackets'
- * sections, the columns' tops over the highest floor, their banded feet's height
- * (px), the mast's beacon (px)
+ * wall for the kart, decks.py RIM), the neon strip's width along their top's inner
+ * edge, its columns' (DECK_PIER.column) and brackets' sections, the columns' tops
+ * over the highest floor, their banded feet's height (px), the mast's beacon (px)
  */
 const HELIX = {
   thick: 4,
   wall: 7,
+  neon: 2.5,
   column: DECK_PIER.column,
   bracket: 5,
   cap: 10,
@@ -1012,9 +1015,12 @@ function helix(deck: IslandDeck, b: DeckBuilder) {
         );
         continue;
       }
-      // (its wall: banded toward the way, its neon top, steel outside down to the
-      // plates' underside)
+      // (its wall: banded toward the way, a thin neon strip along its top's inner
+      // edge, the rest of its top sloping down outward to the plates' underside,
+      // dark steel banded yellow and black: as many faces as a flat top and an
+      // upright outer side)
       const inner = side * (deck.half + 1);
+      const lit = inner + side * HELIX.neon;
       b.quad(
         b.at(k, inner, 0),
         b.at(k + 1, inner, 0),
@@ -1025,16 +1031,16 @@ function helix(deck: IslandDeck, b: DeckBuilder) {
       b.quad(
         b.at(k, inner, HELIX.wall),
         b.at(k + 1, inner, HELIX.wall),
-        b.at(k + 1, side * wide, HELIX.wall),
-        b.at(k, side * wide, HELIX.wall),
+        b.at(k + 1, lit, HELIX.wall),
+        b.at(k, lit, HELIX.wall),
         STEEL.neon
       );
       b.quad(
-        b.at(k, side * wide, HELIX.wall),
-        b.at(k + 1, side * wide, HELIX.wall),
+        b.at(k, lit, HELIX.wall),
+        b.at(k + 1, lit, HELIX.wall),
         b.at(k + 1, side * wide, -thick),
         b.at(k, side * wide, -thick),
-        STEEL.wall
+        k % 4 < 2 ? STEEL.hazard[k % 2] : STEEL.wall
       );
     }
   }

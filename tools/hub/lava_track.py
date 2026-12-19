@@ -221,9 +221,17 @@ PIECES = [
 #: The tunnel 3 (its two ends, map px: its floor level at TUNNEL_Z; its arch and its
 #: rock: tunnels.py, a later step)
 TUNNEL = tuple(_abs(S3))
-#: The jump's flight: from the ramp's lip to the landing's first point (map px; the
-#: rings along it: a later step)
+#: The jump's flight: from the ramp's lip to the landing's first point (map px; its
+#: rings over it: RINGS)
 FLIGHT = (_abs([TAKE_OFF])[0], _abs([LANDING_START])[0])
+#: The rings over the flight (the plans' three, the reference's neon blue, violet and
+#: gold): (px from the lip across the map, radius px, colour), decks.py `rings` (each
+#: centred on the flight at full speed, boosted by those before it: lay_rings; a
+#: kart through one boosted, hub-rings.ts). Wide enough to go through without aiming:
+#: a kart up to RING_R px off the deck's axis, a little faster or slower
+RING_R = 30.0
+RINGS = [(28.0, RING_R, "#3aa8ff"), (68.0, RING_R, "#b45cff"),
+         (108.0, RING_R, "#ffc23a")]
 #: The tower's wall: its lane seen from above, from its foot to its top (roughly: the
 #: fold, its S up the face and the roof's road are lava_tower.py's)
 WALL = _abs(S8)
@@ -248,7 +256,7 @@ DECK_SPECS = [
      "line": _abs(S4[:-1]) + _abs([RAMP_START]) + _abs([TAKE_OFF]),
      "profile": [(0, TUNNEL_Z), (150, TUNNEL_Z), (-RAMP - 40, DECK_TOP),
                  (-RAMP, DECK_TOP), (-1, RAMP_TOP)],
-     "lip": "end", "land": "lw-reception"},
+     "lip": "end", "land": "lw-reception", "rings": RINGS},
     {"id": "lw-reception", "section": 5, "style": "iron", "half": RECEPTION_HALF,
      "line": _abs([LANDING_START, SPIRAL_ENTRY]),
      "profile": [(0, LANDING_Z), (-1, LANDING_Z)], "catch": "start",

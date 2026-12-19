@@ -37,7 +37,11 @@ A deck is described here (DECKS), off line:
   flying off it with the vertical speed its grade gives it (no level DECK_END beyond
   it: the engine's take-off, racer.service.ts updateHeight); its profile's last grade
   kept to the very end (not eased away); `land`: the deck its flight must reach at
-  full speed (else a deck's lane or dry ground; lip_faults);
+  full speed (else a deck's lane or dry ground; lip_faults); `rings`: the glowing
+  rings over its flight, (distance from the lip px across the map, radius px, colour
+  "#rrggbb"), each centred on the flight at RING_SPEED as boosted by the rings before
+  it (lay_rings: platforms.py simulate, ring_crossed; the engine's boost through one:
+  hub-rings.ts);
 - `catch`: "start" or "end", that end in the air too: a jump's reception (another
   deck's lip lands on it at full speed, checked).
 
@@ -68,6 +72,8 @@ island.json's `decks`:
     {"id", "style", "half", "rim", "line": [[x, y, z], ...], "bank": [tan, ...] (if
      any), "rails": [[from point, to point, sides (1: left, 2: right, 3: both)], ...],
      "lip", "land", "catch", "bare" (if any: as described), "mast" (a helix's),
+     "rings" (a lip's: [[x, y, z (its centre: px), radius, way (degrees, atan2(dy,
+     dx): the lip's), colour], ...]),
      "piers": [[x, y, top, left foot x, y, z, right foot x, y, z], ...],
      "ground": [[left, right], ...] (a stone deck's: the ground under its two edges
      at each point, px)}
@@ -81,9 +87,11 @@ standing on the ground, none in deep water nor on a road nor through another dec
 span over MAX_SPAN, the room under them where a road passes (ROAD_CLEAR) and between
 two decks one over the other (DECK_CLEAR), nothing standing through them; a helix's
 columns never under its roadway; a lip's flight (lip_faults: platforms.py simulate at
-every speed: at full speed, LIP_FULL, on its `land` or a deck's lane or dry ground; at
-every other speed somewhere a kart is fished out of, the lava, the water or the
-ground, never on a rail nor off the island).
+every speed: at full speed, LIP_FULL, on its `land` or a deck's lane or dry ground,
+through its rings or missing them all; at every speed from the slowest reaching its
+`land` without them up to full speed, on its `land` through those it meets too, never
+beyond it; at every other speed somewhere a kart is fished out of, the lava, the
+water or the ground, never on a rail nor off the island).
 
 The provisional way to them is staked out (WAYS: a stake with a pennant every WAY_STEP
 px on the plateau's grass, from the west ramp's top to the viaduct and on to the
@@ -144,6 +152,8 @@ COLUMN_TURN = (0.0, -5.0, 5.0, -10.0, 10.0, -15.0, 15.0)
 #: 100cc's and 150cc's, README "Scale"); the engine's rule (racer.ts MAX_RISE)
 LIP_FULL = (1.4, 1.6)
 MAX_RISE = 0.6
+#: A lip's rings centred on its flight at this speed (px per tick: between LIP_FULL's)
+RING_SPEED = 1.5
 #: The styles hung from cables: no pier between their portals (no MAX_SPAN), a portal at
 #: each end: its two posts PORTAL_OUT px beyond the rims, their tops PORTAL px over the
 #: deck (hub-decks.ts: the same)
@@ -728,6 +738,8 @@ def lay_decks(props, prop_types, h, attrs, cell, seed, decks=None):
         for key in ("lip", "land", "catch", "bare"):
             if key in deck:
                 laid[key] = deck[key]
+        if deck.get("rings"):
+            laid["rings"] = lay_rings(laid, deck["rings"], h, attrs, cell)
         if deck["style"] in SUSPENDED:
             laid["piers"] = _portals(deck, xy, z, h, cell)
         elif deck["style"] in HELIX:
@@ -980,10 +992,10 @@ def deck_faults(decks, h, attrs, props, prop_types, cell, tunnels=()):
             else:
                 continue
             break
-    # A reception: reached by a lip at full speed
+    # A reception: reached by a lip at full speed (through no ring)
     for deck in decks:
         if deck.get("catch") and not any(
-                lip_landing(other, decks, h, attrs, cell, v)[1] == deck["id"]
+                lip_landing(other, decks, h, attrs, cell, v, False)[1] == deck["id"]
                 for other in decks if other.get("lip") for v in LIP_FULL):
             faults.append("%s: no lip lands on its reception" % deck["id"])
     # Nothing standing through them
@@ -999,19 +1011,53 @@ def deck_faults(decks, h, attrs, props, prop_types, cell, tunnels=()):
     return faults
 
 
-def lip_landing(deck, decks, h, attrs, cell, speed):
-    """A kart leaving a deck's lip at `speed` (px per tick), the engine's rules
-    (platforms.py simulate: its vertical speed the grade's at its last segment, as
-    racer.service.ts updateHeight leaves a deck): (what it lands on: "deck" (a
-    deck's lane), "rim" (a deck's rail), "ground", "water", "lava" or "off" (beyond the
-    island), the deck's id or None, how far from the lip (px), its ticks in the air)"""
-    from platforms import simulate
+def _lip_strip(deck, speed):
+    """A lip's last segment as platforms.py simulate's strip: its vertical speed the
+    grade's at its last segment, as racer.service.ts updateHeight leaves a deck"""
     line = np.asarray(deck["line"], float)
     e, b = (0, 1) if deck["lip"] == "start" else (len(line) - 1, len(line) - 2)
     run = math.hypot(*(line[e, :2] - line[b, :2]))
     grade = (line[e, 2] - line[b, 2]) / (run or 1.0)
-    strip = {"a": list(line[b]), "b": list(line[e]),
-             "launch": min(grade * speed, MAX_RISE)}
+    return {"a": list(line[b]), "b": list(line[e]),
+            "launch": min(grade * speed, MAX_RISE)}
+
+
+def lay_rings(deck, rings, h, attrs, cell):
+    """A lip's rings (see the module): each centred on the flight at RING_SPEED, as
+    boosted by the rings before it, at its distance from the lip; [[x, y, z, radius,
+    way, colour], ...]"""
+    from platforms import RING_KART, simulate
+    strip = _lip_strip(deck, RING_SPEED)
+    lip = strip["b"]
+    way = math.degrees(math.atan2(lip[1] - strip["a"][1], lip[0] - strip["a"][0]))
+    out = []
+    for far, radius, colour in rings:
+        path = [tuple(lip)]
+
+        def floor(x, y, z):
+            path.append((x, y, z))
+            # (on to the ring's distance, whatever lies under the flight)
+            return -1e9 if math.hypot(x - lip[0], y - lip[1]) < far + 8 else 1e9
+
+        simulate(strip, h, attrs, cell, RING_SPEED, floor, out)
+        apart = np.hypot(*(np.asarray(path)[:, :2] - lip[:2]).T)
+        pts = np.asarray(path)
+        x, y, z = (float(np.interp(far, apart, pts[:, k])) for k in range(3))
+        out.append([round(x, 1), round(y, 1), round(z + RING_KART, 1), radius,
+                    round(way, 2), colour])
+    return out
+
+
+def lip_landing(deck, decks, h, attrs, cell, speed, rings=True, passed=None):
+    """A kart leaving a deck's lip at `speed` (px per tick), the engine's rules
+    (platforms.py simulate: its vertical speed the grade's at its last segment, as
+    racer.service.ts updateHeight leaves a deck; through its rings, boosted, unless
+    `rings` is False: the indexes of those it goes through appended to `passed`):
+    (what it lands on: "deck" (a deck's lane), "rim" (a deck's rail), "ground",
+    "water", "lava" or "off" (beyond the island), the deck's id or None, how far from
+    the lip (px), its ticks in the air)"""
+    from platforms import simulate
+    strip = _lip_strip(deck, speed)
     hit = {}
 
     def floor(x, y, z):
@@ -1025,7 +1071,8 @@ def lip_landing(deck, decks, h, attrs, cell, speed):
                 hit["on"] = (other["id"], abs(at[1]) > other["half"])
         return best
 
-    x, y, far, ticks, flag = simulate(strip, h, attrs, cell, speed, floor)
+    x, y, far, ticks, flag = simulate(strip, h, attrs, cell, speed, floor,
+                                      deck.get("rings", ()) if rings else (), passed)
     if not (0 <= x <= (h.shape[1] - 1) * cell and 0 <= y <= (h.shape[0] - 1) * cell) \
             or ticks >= 2000:
         return "off", None, far, ticks
@@ -1045,15 +1092,41 @@ def lip_faults(deck, decks, h, attrs, cell):
     rail nor off the island: [why]"""
     from platforms import FLIGHT_SPEEDS
     faults = []
+    speeds = sorted(set(LIP_FULL) | {round(float(v), 2) for v in FLIGHT_SPEEDS})
+    rings = deck.get("rings", ())
+    if rings and deck.get("land"):
+        # (from the slowest reaching its landing without the rings to full speed:
+        # through those it meets, still on it, never beyond)
+        made = [v for v in speeds if v <= max(LIP_FULL) and lip_landing(
+            deck, decks, h, attrs, cell, v, False)[1] == deck["land"]]
+        for v in speeds if made else ():
+            if min(made) <= v <= max(LIP_FULL):
+                passed = []
+                what, name, far, _ = lip_landing(deck, decks, h, attrs, cell, v,
+                                                 passed=passed)
+                if name != deck["land"] or what != "deck":
+                    faults.append("%s: at %.1f px a tick through %d of its rings its "
+                                  "lip's flight ends %d px off in %s, not on %s" % (
+                                      deck["id"], v, len(passed), far, name or what,
+                                      deck["land"]))
     for v in sorted(set(LIP_FULL) | {round(float(v), 2) for v in FLIGHT_SPEEDS}):
         what, name, far, _ = lip_landing(deck, decks, h, attrs, cell, v)
         if v in LIP_FULL:
-            if deck.get("land") and name != deck["land"] or what not in ("deck",
-                                                                         "ground"):
+            passed = []
+            for ringed in ((True, False) if rings else (True,)):
+                what, name, far, _ = lip_landing(deck, decks, h, attrs, cell, v,
+                                                 ringed, passed if ringed else None)
+                if deck.get("land") and name != deck["land"] or what not in (
+                        "deck", "ground"):
+                    faults.append("%s: at full speed (%.1f px a tick%s) its lip's "
+                                  "flight ends %d px off in %s, not on %s" % (
+                                      deck["id"], v, "" if ringed else ", no ring",
+                                      far, name or what,
+                                      deck.get("land", "a deck or dry ground")))
+            if len(passed) != len(rings):
                 faults.append("%s: at full speed (%.1f px a tick) its lip's flight "
-                              "ends %d px off in %s, not on %s" % (
-                                  deck["id"], v, far, name or what,
-                                  deck.get("land", "a deck or dry ground")))
+                              "goes through %d of its %d rings" % (
+                                  deck["id"], v, len(passed), len(rings)))
         elif what in ("rim", "off"):
             faults.append("%s: at %.1f px a tick its lip's flight ends %d px off %s" % (
                 deck["id"], v, far, "on a rail" if what == "rim" else
@@ -1176,7 +1249,8 @@ def views(info, heights, attrs, out_dir):
 #: last 200 px level, so that the rope bridge leaving its top end north, tangent to
 #: it, never lies a few px over its last turn (DECK_CLEAR), down onto a plateau at
 #: 320; the same helix too tight (30 px between floors); a lip 160 px high, 10 % up,
-#: over a lava pool, and its reception 40 px beyond, 150 px high, over the pool too;
+#: over a lava pool, three rings over its flight, and its reception 40 px beyond, 150
+#: px high, over the pool too;
 #: a road's point under the helix's first outer column (its station turned off it)
 TEST_HELIX = {"id": "test-helix", "style": "helix", "half": 52.0,
               "helix": {"centre": (2000, 2000), "radius": 150.0, "from": 0.0,
@@ -1192,7 +1266,8 @@ TEST_TIGHT = {"id": "test-tight", "style": "helix", "half": 52.0,
 TEST_LIP = {"id": "test-lip", "style": "iron", "half": 52.0,
             "line": [(3000, 3500), (3600, 3500)],
             "profile": [(0, "ground"), (8, "ground"), (-120, 148.0), (-1, 160.0)],
-            "lip": "end", "land": "test-catch"}
+            "lip": "end", "land": "test-catch",
+            "rings": [(12, 24, "#3aa8ff"), (30, 24, "#b45cff"), (48, 24, "#ffc23a")]}
 TEST_CATCH = {"id": "test-catch", "style": "iron", "half": 52.0,
               "line": [(3640, 3500), (4160, 3500)],
               "profile": [(0, 150.0), (-8, "ground"), (-1, "ground")],
@@ -1270,6 +1345,19 @@ def selftest(out=None):
     expect("at full speed on its reception",
            all(lip_landing(jump[0], jump, h, attrs, cell, v)[1] == "test-catch"
                for v in LIP_FULL))
+    rings = jump[0].get("rings", [])
+    expect("its three rings laid over its flight, going down (%s)" % [
+        r[2] for r in rings], len(rings) == 3 and rings[0][2] > rings[2][2])
+    for v in LIP_FULL:
+        passed = []
+        plain = lip_landing(jump[0], jump, h, attrs, cell, v, False)[2]
+        far = lip_landing(jump[0], jump, h, attrs, cell, v, passed=passed)[2]
+        expect("at %.1f px a tick through its %d rings: %d px flown, %d without" % (
+            v, len(passed), far, plain), len(passed) == 3 and far > plain)
+    high = dict(jump[0], rings=[r[:2] + [r[2] + 40] + r[3:] for r in rings])
+    faults = deck_faults([high, jump[1]], h, attrs, [], [], cell)
+    expect("its rings off its flight: told", any("of its 3 rings" in f
+                                                 for f in faults))
     short = dict(jump[1], line=[[x + 60, y, z] for x, y, z in jump[1]["line"]])
     faults = deck_faults([jump[0], short], h, attrs, [], [], cell)
     expect("a reception too far: its lip's flight told", any(
