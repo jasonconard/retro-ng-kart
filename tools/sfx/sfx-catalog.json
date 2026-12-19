@@ -1119,7 +1119,8 @@
     "loop": false,
     "promptInfluence": 0.6,
     "round": 5,
-    "status": "proposé"
+    "status": "rejected",
+    "reason": "joueur : préfère « carillon »"
   },
   {
     "cat": "objets",
@@ -1130,7 +1131,8 @@
     "loop": false,
     "promptInfluence": 0.6,
     "round": 5,
-    "status": "proposé"
+    "status": "rejected",
+    "reason": "joueur : préfère « carillon »"
   },
   {
     "cat": "objets",
@@ -1141,8 +1143,8 @@
     "loop": false,
     "promptInfluence": 0.6,
     "round": 5,
-    "status": "proposé",
-    "integration": "en jeu (choix provisoire) : assets/sfx/items/pickup.mp3, à chaque boîte prise ; les autres karts au volume selon la distance"
+    "status": "à reprendre",
+    "reason": "joueur : partir sur celui-ci avec un effet d'éclatement (série 6)"
   },
   {
     "cat": "objets",
@@ -1153,7 +1155,8 @@
     "loop": false,
     "promptInfluence": 0.6,
     "round": 5,
-    "status": "proposé"
+    "status": "rejected",
+    "reason": "joueur : préfère « choc et vrille »"
   },
   {
     "cat": "objets",
@@ -1164,8 +1167,8 @@
     "loop": false,
     "promptInfluence": 0.6,
     "round": 5,
-    "status": "proposé",
-    "integration": "en jeu (choix provisoire) : assets/sfx/items/spin.mp3, kart touché qui part en toupie ; les autres karts selon la distance"
+    "status": "rejected",
+    "reason": "joueur : préfère « choc et vrille »"
   },
   {
     "cat": "objets",
@@ -1176,7 +1179,8 @@
     "loop": false,
     "promptInfluence": 0.6,
     "round": 5,
-    "status": "proposé"
+    "status": "ok",
+    "integration": "en jeu : assets/sfx/items/spin.mp3, kart touché qui part en toupie ; les autres karts selon la distance"
   },
   {
     "cat": "objets",
@@ -1187,7 +1191,8 @@
     "loop": false,
     "promptInfluence": 0.6,
     "round": 5,
-    "status": "proposé"
+    "status": "ok",
+    "integration": "en jeu : assets/sfx/items/flip.mp3, coup lourd (salto) ; les autres karts selon la distance"
   },
   {
     "cat": "objets",
@@ -1198,8 +1203,8 @@
     "loop": false,
     "promptInfluence": 0.6,
     "round": 5,
-    "status": "proposé",
-    "integration": "en jeu (choix provisoire) : assets/sfx/items/flip.mp3, coup lourd (salto) ; les autres karts selon la distance"
+    "status": "rejected",
+    "reason": "joueur : préfère « choc et culbute »"
   },
   {
     "cat": "objets",
@@ -1210,7 +1215,8 @@
     "loop": false,
     "promptInfluence": 0.6,
     "round": 5,
-    "status": "proposé"
+    "status": "rejected",
+    "reason": "joueur : préfère « choc et culbute »"
   },
   {
     "cat": "objets",
@@ -1221,7 +1227,8 @@
     "loop": false,
     "promptInfluence": 0.6,
     "round": 5,
-    "status": "proposé"
+    "status": "rejected",
+    "reason": "joueur : préfère « tic-tac de roue »"
   },
   {
     "cat": "objets",
@@ -1232,8 +1239,8 @@
     "loop": false,
     "promptInfluence": 0.6,
     "round": 5,
-    "status": "proposé",
-    "integration": "en jeu (choix provisoire) : assets/sfx/items/roulette.mp3, la roulette du joueur (1,1 s, ses tics ralentissent et finissent vers 1,1 s)"
+    "status": "à reprendre",
+    "reason": "joueur : essayer une version plus aiguë, genre casino (série 6)"
   },
   {
     "cat": "objets",
@@ -1244,6 +1251,64 @@
     "loop": false,
     "promptInfluence": 0.6,
     "round": 5,
+    "status": "rejected",
+    "reason": "joueur : préfère « tic-tac de roue »"
+  },
+  {
+    "cat": "objets",
+    "id": "item-pickup-4",
+    "name": "Boîte d'objet ramassée · carillon qui éclate",
+    "text": "Item box bursting open when collected, a crisp glassy crack and a sparkly burst of shards popping outward, immediately followed by a short rising arpeggio of three soft bell notes, joyful reward, cartoon arcade kart racing game sound effect, clean and polished, no music, no voice, no ambience",
+    "duration": 0.9,
+    "loop": false,
+    "promptInfluence": 0.6,
+    "round": 6,
+    "status": "proposé",
+    "integration": "en jeu (choix provisoire) : assets/sfx/items/pickup.mp3, à chaque boîte prise ; les autres karts au volume selon la distance"
+  },
+  {
+    "cat": "objets",
+    "id": "item-pickup-5",
+    "name": "Boîte d'objet ramassée · éclat et carillon",
+    "text": "A magic crystal box shatters with a bright punchy pop and twinkling glitter burst, then three quick ascending chime notes, bright and cheerful, not shrill, cartoon arcade kart racing game sound effect, clean and polished, no music, no voice, no ambience",
+    "duration": 0.9,
+    "loop": false,
+    "promptInfluence": 0.6,
+    "round": 6,
+    "status": "proposé"
+  },
+  {
+    "cat": "objets",
+    "id": "item-roulette-4",
+    "name": "Roulette d'objets · tic-tac de roue, aigu",
+    "text": "(retouche ffmpeg de item-roulette-2 : un peu plus d'une quarte plus aiguë, même durée ; tools/sfx/edit-sounds.sh)",
+    "duration": 1.35,
+    "loop": false,
+    "round": 6,
+    "generated": false,
+    "status": "proposé",
+    "integration": "en jeu (choix provisoire) : assets/sfx/items/roulette.mp3, la roulette du joueur (1,1 s)"
+  },
+  {
+    "cat": "objets",
+    "id": "item-roulette-5",
+    "name": "Roulette d'objets · casino aigu",
+    "text": "Casino roulette wheel ball rattling, high-pitched bright metallic ticks starting very fast then slowing down over one second, finishing with a sparkling high chime as it lands, glitzy and exciting, cartoon arcade kart racing game sound effect, clean and polished, no music, no voice, no ambience",
+    "duration": 1.3,
+    "loop": false,
+    "promptInfluence": 0.6,
+    "round": 6,
+    "status": "proposé"
+  },
+  {
+    "cat": "objets",
+    "id": "item-roulette-6",
+    "name": "Roulette d'objets · roue de casino cliquetante",
+    "text": "High-pitched casino prize wheel, tiny bright plastic and metal clicks spinning fast then decelerating for about one second, ending on a short shiny bell ding, playful jackpot feeling, cartoon arcade kart racing game sound effect, clean and polished, no music, no voice, no ambience",
+    "duration": 1.3,
+    "loop": false,
+    "promptInfluence": 0.6,
+    "round": 6,
     "status": "proposé"
   }
 ]

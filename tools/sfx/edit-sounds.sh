@@ -27,4 +27,8 @@ ffmpeg -y -v error -i nature/nat-craquement-bois.mp3 -i nature/nat-craquement-bo
   -filter_complex "[0][1]amix=inputs=2:weights=1 1.8:normalize=0,alimiter=limit=0.7" \
   -c:a libmp3lame -q:a 2 nature/nat-craquement-bois-3.mp3
 
+# Roulette, tic-tac de roue plus aigu (série 6) : la série 5 montée d'un peu plus d'une quarte, même durée.
+ffmpeg -y -v error -i objets/item-roulette-2.mp3 \
+  -af "asetrate=44100*1.35,aresample=44100,atempo=0.7407,highpass=f=300" -c:a libmp3lame -q:a 2 objets/item-roulette-4.mp3
+
 echo "Retouches faites."
