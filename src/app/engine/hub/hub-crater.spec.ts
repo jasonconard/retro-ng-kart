@@ -1,6 +1,7 @@
-import { Color } from "three";
+import { Color, Mesh, MeshBasicMaterial, Scene } from "three";
 import {
   CRATER_EMBERS,
+  CRATER_HALO,
   CRATER_HEAT,
   CRATER_WEATHER,
   HubCrater,
@@ -8,6 +9,7 @@ import {
   applyCraterSky,
   applyCraterWeather,
   craterAt,
+  craterHalo,
   craterTint,
   craterView,
 } from "./hub-crater";
@@ -91,5 +93,34 @@ describe("hub crater: Lava Works' smoky light", () => {
     // (the icon the crater's own weather would show anyway: its embers)
     expect(weatherIcon(rainy, 0)).toBe(CRATER_WEATHER.icon);
     expect(rainy.temperature).toBe(CRATER_HEAT);
+  });
+
+  it("glows over the rim from afar at night only, never near it", () => {
+    expect(craterHalo(C.crest + 100, 1)).toBe(0);
+    expect(craterHalo(4000, 0)).toBe(0);
+    expect(craterHalo(4000, 1)).toBeCloseTo(CRATER_HALO.strength, 5);
+    const near = new Scene();
+    const far = new Scene();
+    const crater = new HubCrater(true);
+    crater.addHalo(near, far);
+    const halo = (scene: Scene) => scene.children[0] as Mesh;
+    // (from afar, past the island's view: the far scene's copy only)
+    crater.update(C.x - 3800, C.y, 300, 1, 3000);
+    expect(halo(far).visible).toBe(true);
+    expect(halo(near).visible).toBe(false);
+    expect((halo(far).material as MeshBasicMaterial).opacity).toBeGreaterThan(
+      0.5
+    );
+    // (nearer, within it: the island's)
+    crater.update(C.x - 2600, C.y, 300, 1, 4500);
+    expect(halo(near).visible).toBe(true);
+    expect(halo(far).visible).toBe(false);
+    // (by day, on the rim: none)
+    crater.update(C.x - 3800, C.y, 300, 0, 3000);
+    expect(halo(far).visible).toBe(false);
+    crater.update(C.x - C.wall, C.y, C.rimZ, 1, 3000);
+    expect(halo(near).visible || halo(far).visible).toBe(false);
+    crater.dispose();
+    expect(near.children.length + far.children.length).toBe(0);
   });
 });

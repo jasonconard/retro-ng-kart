@@ -2,6 +2,7 @@ import {
   AdditiveBlending,
   BufferAttribute,
   BufferGeometry,
+  Camera,
   CircleGeometry,
   Color,
   DoubleSide,
@@ -12,6 +13,7 @@ import {
   Mesh,
   MeshBasicMaterial,
   PlaneGeometry,
+  Vector3,
 } from "three";
 import { Racer } from "../models/racer";
 import { LowPolyBuilder } from "../world/lowpoly";
@@ -90,6 +92,29 @@ const WARN_FENCE = 7;
 /** A pour's splashes: one every this long (ms), how long they fly */
 const SPLASH_EVERY = 90;
 const SPLASH_LIFE = 520;
+
+/**
+ * A pour's curtain: its opacity (pulsing round it), its width at the lip and at the
+ * road (shares of the band's half width). A camera this near it (px: inside it, behind
+ * the kart it burns) sees it faded to CURTAIN_INSIDE of it, fully from CURTAIN_FAR on:
+ * a sheet of glow over the whole screen otherwise
+ */
+const CURTAIN_OPACITY = 0.6;
+const CURTAIN_PULSE = 0.12;
+const CURTAIN_LIP = 0.35;
+const CURTAIN_ROAD = 0.8;
+const CURTAIN_NEAR = 10;
+const CURTAIN_FAR = 50;
+const CURTAIN_INSIDE = 0.1;
+
+/** A pour's curtain's opacity's share seen from `distance` px of it */
+export function curtainFade(distance: number): number {
+  const t = Math.min(
+    1,
+    Math.max(0, (distance - CURTAIN_NEAR) / (CURTAIN_FAR - CURTAIN_NEAR))
+  );
+  return CURTAIN_INSIDE + (1 - CURTAIN_INSIDE) * t * t * (3 - 2 * t);
+}
 
 /** A material glowing over the scene (additive), one color */
 function glow(color: Color, opacity = 0): MeshBasicMaterial {
@@ -177,6 +202,16 @@ class Ladle implements Runner {
   private readonly curtain: Mesh;
   private readonly curtainMaterial: MeshBasicMaterial;
   private readonly corners = new Float32Array(12);
+  /** The curtain as drawn last (the ladle's frame): its opacity, its box */
+  private readonly sheet = {
+    opacity: 0,
+    along: 0,
+    middle: 0,
+    half: 0,
+    low: 0,
+    high: 0,
+  };
+  private readonly eye = new Vector3();
   private splashAt = 0;
 
   constructor(
@@ -274,6 +309,11 @@ class Ladle implements Runner {
     this.curtain = new Mesh(geometry, this.curtainMaterial);
     this.curtain.frustumCulled = false;
     this.curtain.visible = false;
+    // (faded for a camera in it or near it: each camera's own, the others still see
+    // it whole)
+    this.curtain.onBeforeRender = (...args: unknown[]) => {
+      this.fadeCurtain(args[2] as Camera);
+    };
     this.root.add(this.curtain);
     fx.scene.add(this.root);
   }
@@ -421,6 +461,18 @@ class Ladle implements Runner {
     this.fence.visible = fence > 0.01;
   }
 
+  /** The curtain's opacity for this camera: faded as it comes near it, inside it */
+  private fadeCurtain(camera: Camera) {
+    const sheet = this.sheet;
+    const eye = this.root.worldToLocal(
+      this.eye.setFromMatrixPosition(camera.matrixWorld)
+    );
+    const across = Math.max(0, Math.abs(eye.y - sheet.middle) - sheet.half);
+    const up = Math.max(0, sheet.low - eye.z, eye.z - sheet.high);
+    const distance = Math.hypot(eye.x - sheet.along, across, up);
+    this.curtainMaterial.opacity = sheet.opacity * curtainFade(distance);
+  }
+
   /** The curtain of molten iron from the lip down to the band, its splashes */
   private renderCurtain(state: LadleState, now: number) {
     const pouring =
@@ -437,8 +489,8 @@ class Ladle implements Runner {
     const width = band.left + band.right;
     // (narrow at the lip, the band's width on the road; thinning as it stops)
     const thin = state.stage === "righting" ? 1 - state.progress * 4 : 1;
-    const top = Math.min(width, 34) * 0.5 * thin;
-    const bottom = width * 0.5 * Math.max(0.3, thin);
+    const top = Math.min(width, 34) * CURTAIN_LIP * thin;
+    const bottom = width * 0.5 * CURTAIN_ROAD * Math.max(0.3, thin);
     const lipZ = lip.height;
     const roadZ = band.z - this.trap.z + MARK_LIFT;
     const along = (band.from + band.to) / 2;
@@ -448,7 +500,14 @@ class Ladle implements Runner {
     c.set([along, middle + bottom, roadZ], 6);
     c.set([along, middle - bottom, roadZ], 9);
     this.curtain.geometry.getAttribute("position").needsUpdate = true;
-    this.curtainMaterial.opacity = 0.75 + 0.2 * Math.sin(now / 45);
+    const sheet = this.sheet;
+    sheet.opacity = CURTAIN_OPACITY + CURTAIN_PULSE * Math.sin(now / 45);
+    sheet.along = along;
+    sheet.middle = middle;
+    sheet.half = bottom;
+    sheet.low = roadZ;
+    sheet.high = lipZ;
+    this.curtainMaterial.opacity = sheet.opacity;
     if (state.stage === "pouring" && now - this.splashAt > SPLASH_EVERY) {
       this.splashAt = now;
       // (a splash on the band, somewhere across it: the world's frame)

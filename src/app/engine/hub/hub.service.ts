@@ -1795,6 +1795,7 @@ export class HubService implements HubDebugHost {
       island.info.id === "island1" &&
         island.info.sites.some((s) => s.id === CRATER_SITE)
     );
+    this.crater.addHalo(scene, farScene);
     this.mineBats = new MineBats(island);
     this.airship = HubAirship.find(this.landmarks, island.info.propTypes);
     scene.add(this.lamps.ray);
@@ -3506,7 +3507,13 @@ export class HubService implements HubDebugHost {
     }
     // (Lava Works' crater round the camera: its smoky sky, its dry weather)
     const crater = this.crater;
-    crater?.update(camera.x, -camera.y, camera.z, sky.night);
+    crater?.update(
+      camera.x,
+      -camera.y,
+      camera.z,
+      sky.night,
+      this.camera?.far ?? Infinity
+    );
     const smoke = crater?.view ?? 0;
     weather.crater = smoke;
     weather.update(dt, this.clock.total(), x, y, this.island);

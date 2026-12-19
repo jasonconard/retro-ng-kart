@@ -1,4 +1,10 @@
-import { Scene } from "three";
+import {
+  Camera,
+  Mesh,
+  MeshBasicMaterial,
+  PerspectiveCamera,
+  Scene,
+} from "three";
 import { describe, expect, it } from "vitest";
 import { Racer } from "../models/racer";
 import { lavaLadlePieces, LAVA_WORKS } from "../hub/hub-props";
@@ -22,6 +28,7 @@ import {
   spoutState,
   SpoutTrap,
 } from "./lava-trap";
+import { curtainFade } from "./lava-traps";
 import { TrapHost, Traps } from "./traps";
 
 /** A ladle over a road heading +x (its left: the map's -y) */
@@ -170,6 +177,48 @@ describe("Lava Works' dangers: their logic", () => {
     traps.tick(10_016, pouring + 16, [kart], kart);
     expect(hits).toBe(1);
     traps.render(10_020, pouring + 20, [kart]);
+    traps.dispose();
+  });
+
+  it("fades a pour's curtain for a camera in it or near it, whole from afar", () => {
+    expect(curtainFade(0)).toBeLessThan(0.15);
+    expect(curtainFade(30)).toBeGreaterThan(curtainFade(15));
+    expect(curtainFade(80)).toBe(1);
+    const host: TrapHost = {
+      heightAt: () => 150,
+      isWall: () => false,
+      hit: () => true,
+      hopHeight: () => 0,
+      active: () => true,
+      sound: () => undefined,
+    };
+    const scene = new Scene();
+    const traps = new Traps(scene, [LADLE], host);
+    const pouring = LADLE_WARN + LADLE_TILT + 500;
+    traps.render(10_000, pouring, []);
+    let curtain: Mesh | undefined;
+    scene.traverse((o) => {
+      if (o instanceof Mesh && o.visible && o.geometry.index?.count === 6) {
+        curtain = o;
+      }
+    });
+    expect(curtain).toBeDefined();
+    const material = curtain!.material as MeshBasicMaterial;
+    const whole = material.opacity;
+    const seen = (x: number) => {
+      const camera = new PerspectiveCamera();
+      camera.position.set(x, 0, 312);
+      camera.updateMatrixWorld();
+      curtain!.onBeforeRender(
+        ...([undefined, scene, camera as Camera] as unknown as Parameters<
+          Mesh["onBeforeRender"]
+        >)
+      );
+      return material.opacity;
+    };
+    // (the chase camera inside it, behind the kart it burns: nearly clear)
+    expect(seen(ladleReach().along)).toBeLessThan(whole * 0.15);
+    expect(seen(ladleReach().along - 300)).toBeCloseTo(whole, 5);
     traps.dispose();
   });
 });
