@@ -262,6 +262,9 @@ def relief(px, py, n_wide, n_ravine, n_fine):
     r = r - _wave(a, WANDER, SEED)
     crest = RIM_H + _wave(a, CREST_ROUGH, SEED + 1)
     u = (r - FLOOR_R) / (WALL_R - FLOOR_R)
+    # (the wall's benches, each held level across it: lava_walls.py)
+    from lava_walls import benches
+    u = benches(u, a)
     wall = FLOOR_H + (crest - FLOOR_H) * wall_profile(np.clip(u, 0, 1))
     t = (r - CREST_R) / outer_width(a)
     fall = 1 - _smooth(t)
@@ -291,7 +294,10 @@ def lava_mask(px, py):
     rock = (dv < vr) & (cone > 4.0)
     depth = np.where(rock, np.minimum(depth, (FLOOR_H - LAVA_H) - cone), depth)
     lava &= ~rock
-    return lava, depth
+    # (the falls' pools at the wall's foot: lava_walls.py)
+    from lava_walls import pools
+    fall_lava, fall_depth = pools(px, py)
+    return lava | fall_lava, np.maximum(depth, fall_depth)
 
 
 def site_px():
@@ -703,6 +709,9 @@ def light(fin, cell, exposure, strongest):
             spots.append((x, y, GLOW_COLOR, GLOW_POWER, GLOW_SPREAD))
     vx, vy = CENTRE[0] + VENT[0], CENTRE[1] + VENT[1]
     spots.append((vx, vy, GLOW_COLOR, GLOW_POWER * 2, GLOW_SPREAD * 2.5))
+    # (the walls' falls, furnaces and workshops: lava_walls.py)
+    from lava_walls import light_spots
+    spots += light_spots()
     print("volcano crater: the lava's light, %d spots" % len(spots))
     return splash_light(spots, cell, exposure, strongest, GLOW_PAD)
 

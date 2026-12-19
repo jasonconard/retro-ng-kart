@@ -62,6 +62,9 @@ S_STACK, S_TOWER, S_BLOCK, S_GAUGE, S_VENT, S_BOILER, S_ENGINE, S_GANTRY, S_DROP
 #: ...not this decor's: the north-west heights' hot springs' steam (highlands_west.py
 #: STEAM: over a pool's water, over the upper basin's)
 S_SPRINGS = 512 | 1024
+#: ...nor Lava Works' smoke and sparks (lava_walls.py: its stacks', its furnaces'; the
+#: welders' sparks)
+S_LAVA = 2048 | 4096 | 8192 | 16384
 #: The props drawn 1.5 times their model's units (island1_map.py HUB_PROP_SCALE)
 DRAWN = 1.5
 #: The island's flags (island1_map.py A_*)
@@ -387,7 +390,7 @@ def check(info, h, attrs, props, features=None):
     wanted = sorted(key(p) for p in want)
     # (this decor's pieces: the variants of its own, gorge_works.py's 6 bits and
     # gorge_sky.py's airship apart)
-    mine = [p for p in props if (types[p[0]] == STEAM and not p[5] & S_SPRINGS) or (
+    mine = [p for p in props if (types[p[0]] == STEAM and not p[5] & (S_SPRINGS | S_LAVA)) or (
         types[p[0]] == WORKS and 64 <= p[5] < AIRSHIP) or (
         types[p[0]] == PROP and p[5] >= 128) or (
         types[p[0]] == PROP and p[5] == PIPE and (p[0], p[1], p[2], p[5]) in set(wanted))]
@@ -493,7 +496,7 @@ def main():
                 types.append(t)
         mine = {types.index(t) for t in TYPES}
         steam_t = types.index(STEAM)
-        props = [p for p in props if not ((p[0] == steam_t and not p[5] & S_SPRINGS) or (
+        props = [p for p in props if not ((p[0] == steam_t and not p[5] & (S_SPRINGS | S_LAVA)) or (
             p[0] in mine and types[p[0]] == WORKS and 64 <= p[5] < AIRSHIP) or (
             p[0] in mine and types[p[0]] == PROP and p[5] >= 128))]
         wanted = {(q[1], q[2]) for q in hosts(types, heights, info["cell"], 0)

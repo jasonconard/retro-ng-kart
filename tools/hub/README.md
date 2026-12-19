@@ -2441,6 +2441,42 @@ the game's data); its valley of forges stays (LAVA_VALLEY). Check: `check_island
 OK; SIGNPOST_SITES: Lava Works' crossroads now the rim road's (22 536, 9 165), the
 alpine path's post (21 268, 6 031), the observatory's (23 221, 3 827).
 
+### The crater's walls and rim: Lava Works' decor (`lava_walls.py`)
+
+Step 4 of the new Lava Works: the walls and the rim dressed, the floor left to the
+race's track (`lava_track.py`): nothing on the floor but the falls' pools. Random
+numbers: SEED + 8100 (the scree's clumps, the workers' turns).
+
+- the benches (`benches`, called by `volcano_crater.relief` on the wall's u): level
+  terraces held at one u across the wall, eased back to it (EASE along and behind,
+  EASE_FRONT under them: a buttress, no spike): high ones (HIGH, u 0.667, ~515 px)
+  under each tall piece, a corniche part way up (MID, u 0.38, ~375 px) along
+  CORNICHES; no tall piece under the rim road's crest stretch (185..258 degrees: its
+  lowered bed's banks ease down the wall's top) nor over the plunge or the tunnel;
+- the tall pieces (TALL, `lavaworks` 1 / 2 / 4 at 120..140 %, LANDMARK_VARIANTS and
+  their far models): 3 stacks (42, 80, 330 degrees), 2 twin stacks (92, 129), 2 blast
+  furnaces (31, 149), 64..119 px over the rim; their smoke `gorgesteam` 2048 / 4096 /
+  8192 (gorge_machines.py S_LAVA: not its own);
+- the falls (FALLS, `lavafall`, 5: 166, 185, 215, 243, 2 degrees): their foot FALL_IN
+  px inside the wall's foot, scaled to the drop from the corniche to the lava (~230
+  px); their pools (`pools`, added to `volcano_crater.lava_mask`): half an ellipse
+  against the wall's foot (POOL: 80 px along, 46 px into the floor), the lake's lava;
+- on the corniche: 3 gear trains (GEARS, `lavaworks` 16, east), 2 pipe runs (RUNS:
+  south-west 103.., north-east 339..; a corner, 5 sections, a lit workshop, 2 workers:
+  `lavaprop` 2, 1, 4, 32; the workers on the corniche beside the catwalk, a prop not
+  liftable onto it);
+- 2 gantry cranes on the crest (GANTRIES, `lavaworks` 8, 25 and 110 degrees, along it);
+- the scree (SCREE_*): ~110 dark rocks and boulders (tint 4) on the wall's lowest slope
+  (26..70 px past its foot), none by the plunge, the tunnel, the track's tower wall
+  (138..158) nor the falls;
+- the light (`light_spots`, added to `volcano_crater.light`: no glow light more): the
+  falls (foot and part way up), the furnaces' tapholes, the workshops.
+
+Check (`check`, check_island.py): 4 falls at least, each with lava at its foot
+(`lavafall` among WET_OK); the wall's and the rim's pieces off the lava, on level
+ground (8 px), the tall ones RIM_OVER px over the rim. Views:
+docs/nuit/lava-works/etape4-parois.png (top), etape4-belvedere.png, etape4-cascades.png.
+
 ### The mushroom forest's treants (`treant.py`)
 
 A walking tree, « Tréant » in the notebook (group bois, « La forêt de champignons »):
