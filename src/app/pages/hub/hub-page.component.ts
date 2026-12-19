@@ -337,6 +337,7 @@ export class HubPageComponent implements OnDestroy {
     maxSharpness: string;
     adaptiveResolution: string;
     maxFps: string;
+    retroPixels: boolean;
   } | null = null;
   /** Where the kart waits, in the pause menu */
   /** Free ride: the place's name, big (its region above), « Île n°1 » off the sites */
@@ -1151,6 +1152,7 @@ export class HubPageComponent implements OnDestroy {
       maxSharpness: this.settings().maxSharpness,
       adaptiveResolution: this.settings().adaptiveResolution,
       maxFps: this.settings().maxFps,
+      retroPixels: this.settings().retroPixels,
     };
     this.hub.setPaused(true, true);
     this.pauseTab.set(tab);
@@ -1199,7 +1201,8 @@ export class HubPageComponent implements OnDestroy {
       before &&
       (before.maxSharpness !== this.settings().maxSharpness ||
         before.adaptiveResolution !== this.settings().adaptiveResolution ||
-        before.maxFps !== this.settings().maxFps)
+        before.maxFps !== this.settings().maxFps ||
+        before.retroPixels !== this.settings().retroPixels)
     ) {
       this.hub.resolutionChanged();
     }

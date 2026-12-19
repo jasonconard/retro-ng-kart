@@ -25,6 +25,9 @@ import type { PowerId } from "../models/power";
  * `?hubRenderer=nodes` (WebGPURenderer on its WebGL 2 backend) or `nodes-webgpu`
  * (on WebGPU), or `hubDebug.nodes()` (`"webgpu"`: kept for the tab's session, the
  * page reloaded; `hubDebug.nodes(false)`: the setting's again).
+ * The heat haze: `hubDebug.haze(1)` (forced, 0..1; no argument: the lava's).
+ * Lava Works' rising lava: `hubDebug.lava("warn")` ("low", "warn", "high"; no
+ * argument: its cycle's again).
  * The measures: `await hubDebug.perf()` (CPU and GPU ms per frame over 300 frames,
  * the island's load), `hubDebug.perfGpu()` first for WebGPU's timestamp queries.
  * The names: village, mine-night, maize, sunflowers, beach, snow, tharsis (and
@@ -299,6 +302,27 @@ export const HUB_DEBUG_VIEWS: readonly HubDebugView[] = [
     hour: 23,
     weather: "sunny",
   },
+  {
+    name: "lava-floor",
+    label:
+      "Fond du cratère de Lava Works, à midi (ciel enfumé, lave par en dessous)",
+    x: 23_460,
+    y: 6150,
+    lookX: 23_547,
+    lookY: 5417,
+    hour: 12,
+    weather: "rainy",
+  },
+  {
+    name: "lava-belvedere",
+    label: "Belvédère de l'observatoire, au bord du cratère de Lava Works",
+    x: 24_405,
+    y: 4192,
+    lookX: 23_547,
+    lookY: 5417,
+    hour: 17,
+    weather: "sunny",
+  },
 ];
 
 /** The URL's parameter naming a view */
@@ -387,6 +411,10 @@ export interface HubDebugHost {
   debugHour(hour: number | null, frozen?: boolean): string;
   /** A weather forced where one stands (null: the island's own again) */
   debugWeather(weather: string | null): string;
+  /** The heat haze forced (0..1; null: the lava's again) */
+  debugHaze(amount: number | null): string;
+  /** The rising lava's phase forced (null: its cycle's again) */
+  debugLava(phase: "low" | "warn" | "high" | null): string;
 }
 
 /** The console's commands (window.hubDebug), for this hub */
@@ -422,6 +450,12 @@ export function installHubDebug(host: HubDebugHost) {
     hour: (hour: number | null = null, frozen = false) =>
       host.debugHour(hour, frozen),
     weather: (weather: string | null = null) => host.debugWeather(weather),
+    // (the heat haze forced, `hubDebug.haze(1)`; no argument: the lava's again)
+    haze: (amount: number | null = null) => host.debugHaze(amount),
+    // (Lava Works' rising lava forced, `hubDebug.lava("high")`; no argument: its
+    // cycle's again)
+    lava: (phase: "low" | "warn" | "high" | null = null) =>
+      host.debugLava(phase),
     // (the GPU's time: its timestamp queries, the island reloaded)
     perfGpu: (on = true) => {
       if (on) {

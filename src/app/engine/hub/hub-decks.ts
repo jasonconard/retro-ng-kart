@@ -9,6 +9,7 @@ import {
 import { GLOW, litByHub } from "./hub-light";
 import { DECK_PIER, PLATFORM_HEADROOM } from "./hub-platforms";
 import type { IslandDeck } from "./hub-platforms";
+import type { BowlLevel } from "./hub-crater-cull";
 
 /**
  * The decks' drawing (tools/hub/decks.py, island.json's `decks`; their ground:
@@ -29,7 +30,17 @@ import type { IslandDeck } from "./hub-platforms";
  *   rails a side, two carrying cables from portal to portal sagging down to the hand
  *   rails at mid-span, a hanger from the cable to the planks' end at each point; at
  *   each end a portal (its piers: two posts on the ground, a lintel over the way far
- *   over the kart) and its cables' backstays down to a stake behind it.
+ *   over the kart) and its cables' backstays down to a stake behind it;
+ * - `helix`: a spiral ramp of steel, the look of a works. Steel plates, a low steel
+ *   wall a side (yellow and black bands facing the way, a thin neon strip along its
+ *   top's inner edge, glowing at night, its top sloping down outward to the plates'
+ *   underside, dark steel banded yellow and black: a barrier's profile, not a
+ *   block), its floors carried by brackets from straight columns beside
+ *   them (never under the roadway: the kart on a floor never meets them), yellow and
+ *   black at their feet, and a mast at its centre, a red beacon on its top.
+ *
+ * A lip or a reception (`lip`, `catch`: an end in the air) has yellow and black
+ * bands across its roadway at that end.
  *
  * One merged geometry a deck (vertex colours, the hub's light: no texture, no shader
  * of its own), so one draw call a deck; a second mesh of the same geometry in the
@@ -158,6 +169,37 @@ const ROPE = {
   post: rgb("#6a4828"),
   lintel: rgb("#7a5532"),
 };
+
+/**
+ * A helix (`helix`): its plates' thickness, its walls' height and thickness (px: a
+ * wall for the kart, decks.py RIM), the neon strip's width along their top's inner
+ * edge, its columns' (DECK_PIER.column) and brackets' sections, the columns' tops
+ * over the highest floor, their banded feet's height (px), the mast's beacon (px)
+ */
+const HELIX = {
+  thick: 4,
+  wall: 7,
+  neon: 2.5,
+  column: DECK_PIER.column,
+  bracket: 5,
+  cap: 10,
+  band: 14,
+  beacon: 6,
+};
+const STEEL = {
+  plates: [rgb("#5d6168"), rgb("#545860")],
+  under: rgb("#2f3135"),
+  edge: rgb("#3c3f44"),
+  wall: rgb("#474b51"),
+  hazard: [rgb("#f2c230"), rgb("#1f1f21")],
+  neon: glowing("#ff8a2a"),
+  column: rgb("#4d4f54"),
+  bracket: rgb("#3b3d42"),
+  mast: rgb("#6a3a2c"),
+  beacon: glowing("#ff3b2a"),
+};
+/** A lip's bands across its roadway: how many, their length along it (px), lift */
+const LIP_BANDS = { count: 6, length: 10, lift: 0.4 };
 
 /** A deck's triangles: positions (world: x, -y, z) and colours, three a vertex */
 export interface DeckMesh {
@@ -913,16 +955,228 @@ function suspended(deck: IslandDeck, b: DeckBuilder) {
   });
 }
 
+/**
+ * Each pass of a helix's line at an angle round its centre (radians, the map's): its
+ * point k and its share t toward the next
+ */
+export function helixPasses(
+  deck: IslandDeck,
+  angle: number
+): { k: number; t: number }[] {
+  const [cx, cy] = deck.mast;
+  const line = deck.line;
+  const out: { k: number; t: number }[] = [];
+  let prev = Math.atan2(line[0][1] - cy, line[0][0] - cx);
+  for (let k = 0; k + 1 < line.length; k++) {
+    // (the next point's angle, unwrapped from this one's)
+    let next = Math.atan2(line[k + 1][1] - cy, line[k + 1][0] - cx);
+    next = prev + Math.atan2(Math.sin(next - prev), Math.cos(next - prev));
+    const turns = Math.ceil((Math.min(prev, next) - angle) / (2 * Math.PI));
+    const at = angle + turns * 2 * Math.PI;
+    if (at <= Math.max(prev, next) && next !== prev) {
+      const t = (at - prev) / (next - prev);
+      if (t >= 0 && (t < 1 || k + 2 === line.length)) {
+        out.push({ k, t: Math.min(1, t) });
+      }
+    }
+    prev = next;
+  }
+  return out;
+}
+
+/** A spiral ramp of steel on its columns and its mast */
+function helix(deck: IslandDeck, b: DeckBuilder) {
+  const wide = deck.half + deck.rim;
+  const thick = HELIX.thick;
+  const segments = deck.line.length - 1;
+  const rails = b.railed();
+  for (let k = 0; k < segments; k++) {
+    b.quad(
+      b.at(k, wide, 0),
+      b.at(k + 1, wide, 0),
+      b.at(k + 1, -wide, 0),
+      b.at(k, -wide, 0),
+      STEEL.plates[(k >> 1) % 2]
+    );
+    b.quad(
+      b.at(k, wide, -thick),
+      b.at(k + 1, wide, -thick),
+      b.at(k + 1, -wide, -thick),
+      b.at(k, -wide, -thick),
+      STEEL.under
+    );
+    for (const side of [1, -1]) {
+      if ((rails[k] & (side > 0 ? 1 : 2)) === 0) {
+        b.quad(
+          b.at(k, side * wide, 0),
+          b.at(k + 1, side * wide, 0),
+          b.at(k + 1, side * wide, -thick),
+          b.at(k, side * wide, -thick),
+          STEEL.edge
+        );
+        continue;
+      }
+      // (its wall: banded toward the way, a thin neon strip along its top's inner
+      // edge, the rest of its top sloping down outward to the plates' underside,
+      // dark steel banded yellow and black: as many faces as a flat top and an
+      // upright outer side)
+      const inner = side * (deck.half + 1);
+      const lit = inner + side * HELIX.neon;
+      b.quad(
+        b.at(k, inner, 0),
+        b.at(k + 1, inner, 0),
+        b.at(k + 1, inner, HELIX.wall),
+        b.at(k, inner, HELIX.wall),
+        STEEL.hazard[k % 2]
+      );
+      b.quad(
+        b.at(k, inner, HELIX.wall),
+        b.at(k + 1, inner, HELIX.wall),
+        b.at(k + 1, lit, HELIX.wall),
+        b.at(k, lit, HELIX.wall),
+        STEEL.neon
+      );
+      b.quad(
+        b.at(k, lit, HELIX.wall),
+        b.at(k + 1, lit, HELIX.wall),
+        b.at(k + 1, side * wide, -thick),
+        b.at(k, side * wide, -thick),
+        k % 4 < 2 ? STEEL.hazard[k % 2] : STEEL.wall
+      );
+    }
+  }
+  for (const k of [0, segments]) {
+    b.quad(
+      b.at(k, wide, 0),
+      b.at(k, -wide, 0),
+      b.at(k, -wide, -thick),
+      b.at(k, wide, -thick),
+      STEEL.edge
+    );
+  }
+  if (!deck.mast) {
+    return;
+  }
+  // Its columns: straight, from under the ground to over the highest floor at their
+  // angle, banded at their feet; a bracket under each floor passing them
+  const [cx, cy, mastTop, mastGround, mastSide] = deck.mast;
+  for (const pier of deck.piers) {
+    for (const [k, side] of [
+      [3, 1],
+      [6, -1],
+    ]) {
+      const [fx, fy, fz] = [pier[k], pier[k + 1], pier[k + 2]];
+      const angle = Math.atan2(fy - cy, fx - cx);
+      // (square to its radius, in the world: y turned over)
+      const radial: Vec3 = [Math.cos(angle), -Math.sin(angle), 0];
+      const band = fz + HELIX.band;
+      b.beam(
+        [fx, -fy, fz - SUNK],
+        [fx, -fy, band],
+        HELIX.column,
+        HELIX.column,
+        STEEL.hazard[0],
+        radial
+      );
+      b.beam(
+        [fx, -fy, band],
+        [fx, -fy, pier[2] + HELIX.cap],
+        HELIX.column,
+        HELIX.column,
+        STEEL.column,
+        radial
+      );
+      for (const { k: at, t } of helixPasses(deck, angle)) {
+        const edge = b.at(at, side * wide, -thick - HELIX.bracket / 2, t);
+        b.beam(
+          [fx, -fy, edge[2]],
+          edge,
+          HELIX.bracket,
+          HELIX.bracket,
+          STEEL.bracket
+        );
+      }
+    }
+  }
+  b.beam(
+    [cx, -cy, mastGround - SUNK],
+    [cx, -cy, mastGround + HELIX.band],
+    mastSide,
+    mastSide,
+    STEEL.hazard[0],
+    [1, 0, 0]
+  );
+  b.beam(
+    [cx, -cy, mastGround + HELIX.band],
+    [cx, -cy, mastTop],
+    mastSide,
+    mastSide,
+    STEEL.mast,
+    [1, 0, 0]
+  );
+  b.beam(
+    [cx, -cy, mastTop],
+    [cx, -cy, mastTop + HELIX.beacon],
+    HELIX.beacon,
+    HELIX.beacon,
+    STEEL.beacon,
+    [1, 0, 0]
+  );
+}
+
+/**
+ * A lip's or a reception's bands: yellow and black across its roadway, the last
+ * LIP_BANDS.length px before that end
+ */
+function lipBands(deck: IslandDeck, b: DeckBuilder) {
+  const segments = deck.line.length - 1;
+  const half = deck.half;
+  for (const end of [deck.lip, deck.catch]) {
+    if (!end) {
+      continue;
+    }
+    const k = end === "start" ? 0 : segments - 1;
+    const length = b.along[k + 1] - b.along[k] || 1;
+    const share = Math.min(1, LIP_BANDS.length / length);
+    const [t0, t1] = end === "start" ? [0, share] : [1 - share, 1];
+    for (let n = 0; n < LIP_BANDS.count; n++) {
+      const o0 = half - (2 * half * n) / LIP_BANDS.count;
+      const o1 = half - (2 * half * (n + 1)) / LIP_BANDS.count;
+      b.quad(
+        b.at(k, o0, LIP_BANDS.lift, t0),
+        b.at(k, o0, LIP_BANDS.lift, t1),
+        b.at(k, o1, LIP_BANDS.lift, t1),
+        b.at(k, o1, LIP_BANDS.lift, t0),
+        STEEL.hazard[n % 2]
+      );
+    }
+  }
+}
+
 /** A deck's triangles, in its style */
 export function deckMesh(deck: IslandDeck): DeckMesh {
   const builder = new DeckBuilder(deck);
-  if (deck.style === "stone") {
-    stone(deck, builder);
-  } else if (deck.style === "suspended") {
-    suspended(deck, builder);
-  } else {
-    trestle(deck, builder, deck.style === "iron" ? IRON : WOOD);
+  switch (deck.style) {
+    case "stone": {
+      stone(deck, builder);
+
+      break;
+    }
+    case "suspended": {
+      suspended(deck, builder);
+
+      break;
+    }
+    case "helix": {
+      helix(deck, builder);
+
+      break;
+    }
+    default: {
+      trestle(deck, builder, deck.style === "iron" ? IRON : WOOD);
+    }
   }
+  lipBands(deck, builder);
   return builder.mesh;
 }
 
@@ -935,6 +1189,8 @@ interface Drawn {
   radius: number;
   /** A suspended deck's sway (`swayOf`); none: it never moves */
   sway: Sway | null;
+  /** How far out of sight with Lava Works' bowl (hub-crater-cull.ts BowlLevel) */
+  bowl: BowlLevel;
 }
 
 /** A suspended deck's sway: its vertices at rest, how much each sways, which way */
@@ -989,7 +1245,9 @@ export class HubDecks {
     private readonly farScene: Scene,
     decks: readonly IslandDeck[],
     /** A deck's biome (its weather's ground), from a point of its line (map px) */
-    biomeAt: (x: number, y: number) => number
+    biomeAt: (x: number, y: number) => number,
+    /** A deck's mesh's level in Lava Works' bowl (hub-crater-cull.ts), 0: none */
+    inBowl: (mesh: Mesh) => BowlLevel = () => 0
   ) {
     let triangles = 0;
     for (const deck of decks) {
@@ -1024,6 +1282,7 @@ export class HubDecks {
         y: sphere.center.y,
         radius: sphere.radius,
         sway: deck.style === "suspended" ? swayOf(deck, position) : null,
+        bowl: inBowl(near),
       });
       triangles += position.length / 9;
     }
@@ -1032,19 +1291,27 @@ export class HubDecks {
 
   /**
    * Each frame: a deck is drawn in the near pass while part of it is within
-   * `nearRange` px of the camera (world x, y), in the far one while part is beyond;
-   * a suspended deck sways while it is in the near one (`time`: s)
+   * `nearRange` px of the camera (world x, y), in the far one while part is beyond
+   * and within `farRange` (the profile's landmarks'); neither while out of the
+   * camera's sight in Lava Works' bowl (`hides`: its level's, hub-crater-cull.ts); a
+   * suspended deck sways while it is in the near one (`time`: s)
    */
   update(
     cameraX: number,
     cameraY: number,
     nearRange: number,
-    time = performance.now() / 1000
+    time = performance.now() / 1000,
+    farRange = Infinity,
+    hides: (level: BowlLevel) => boolean = () => false
   ) {
     for (const deck of this.drawn) {
       const distance = Math.hypot(deck.x - cameraX, deck.y - cameraY);
-      deck.near.visible = distance - deck.radius < nearRange;
-      deck.far.visible = distance + deck.radius > nearRange;
+      const shown = deck.bowl === 0 || !hides(deck.bowl);
+      deck.near.visible = shown && distance - deck.radius < nearRange;
+      deck.far.visible =
+        shown &&
+        distance + deck.radius > nearRange &&
+        distance - deck.radius < farRange;
       if (deck.sway && deck.near.visible) {
         this.swing(deck.near, deck.sway, time);
       }

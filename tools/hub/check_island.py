@@ -37,6 +37,8 @@ from boost_pads import pad_faults
 from platforms import platform_faults
 from decks import deck_faults
 from gorge_track import check as check_gorge_track
+from lava_track import check as check_lava_track
+from lava_tower import check as check_lava_tower
 from gorge_works import check as check_gorge_works
 from gorge_machines import check as check_gorge_machines
 from gorge_places import check as check_gorge_places
@@ -48,6 +50,9 @@ from open_lands import check as check_open_lands
 from biome_fauna import check as check_biome_fauna
 from treant import check as check_treants
 from pirate_cove import check as check_pirate_cove
+from lava_walls import check as check_lava_walls
+from lava_floor import check as check_lava_floor
+from lava_arch import check as check_lava_arch
 from mars_relief import check as check_mars_relief
 from gorge_sky import check as check_gorge_sky
 from gorge_back import check as check_gorge_back
@@ -109,7 +114,8 @@ SIGNPOST_SITES = (
     ((17732, 5095), ("ice-arena", "frost-peak")),
     ((10229, 8001), ("soup-forest", "village")),
     ((16106, 10692), ("crater-arena", "village", "volcano-jungle")),
-    ((24486, 8531), ("volcano-jungle", "lava-works")),
+    # (Lava Works: its rim road's crossroads, south-west of the volcano)
+    ((22536, 9165), ("volcano-jungle", "lava-works")),
     ((16106, 14694), ("crater-arena", "alien-ship")),
     ((19085, 15976), ("alien-ship", "crater-arena", "orbital-station")),
     ((17764, 17471), ("gorge", "crater-arena", "toxic-lab")),
@@ -135,7 +141,8 @@ SIGNPOST_SITES = (
     ((5973, 16209), ("plaine-tharsis",)),
     ((17101, 4800), ("alpine-ermitage",)),
     ((16313, 4767), ("alpine-refuge",)),
-    ((19096, 5616), ("alpine-tour", "alpine-mine")),
+    # (their path up from Lava Works' rim road, its first leg of lacets)
+    ((21268, 6031), ("alpine-tour", "alpine-mine")),
     ((11807, 3520), ("hw-onsen", "alpine-bergerie")),
     ((7313, 3124), ("hw-sanctuaire",)),
     ((7756, 2890), ("hw-semaphore",)),
@@ -143,11 +150,11 @@ SIGNPOST_SITES = (
     ((16192, 17098), ("open-relais", "open-voitures")),
     ((7535, 13863), ("open-guinguette",)),
     ((8069, 14934), ("open-rucher",)),
-    ((24842, 7654), ("open-observatoire",)),
+    # (its path along the crater's rim from the belvedere, volcano_crater.py)
+    ((23221, 3827), ("open-observatoire",)),
     # (the trails' forks and Gorge rouage's places, sign_forks_and_gorge: last of the
     # props)
     ((12402, 2849), ("hw-onsen", "alpine-bergerie")),
-    ((20615, 3685), ("alpine-tour", "alpine-mine")),
     ((17828, 17370), ("gorge-tourelles",)),
     ((19416, 18261), ("gorge-mine", "gorge-source")),
     ((20969, 17325), ("gorge-belvedere", "gorge-moulin", "gorge-fonderie")),
@@ -173,10 +180,13 @@ ON_ROAD_OK = {"lamppost", "ruinlintel", "rockarch", "fence", "torch", "grass", "
 #: Works' forges, its track's brick blocks standing in its lava lake; the city's
 #: breakwater at the foot of its quays, promenade.py; Neon Harbour's circuit's
 #: container ship, moored in the sea, SHIPS; Skjaldvik's drakkar moored at its pier
-#: on the forest's lake, viking_village.py: its hull checked there, all on the water)
+#: on the forest's lake, viking_village.py: its hull checked there, all on the water;
+#: Lava Works' crater's lava falls, lava_walls.py)
 WET_OK = {"waterfall", "plungefall", "foam", "pier", "wreck", "birds", "fish", "lilypads", "wisps",
           "minecart", "ninjaprop", "mist", "portcrane", "portprop", "culvert", "forge",
           "breakwater", "harbourship", "vikingvillage", "pirateship",
+          # (Lava Works' crater's lava falls, their foot in their pool: lava_walls.py)
+          "lavafall",
           # (Valhalla's crater's mist, over its lake too: valhalla_decor.py)
           "helmist",
           # (the animals of the water and the ice: wildlife.py)
@@ -229,8 +239,9 @@ VALLEY_RADII = {"forge": 22, "crucible": 10, "lamppost": 4, "minecart": 5, "rock
 #: Néon's block's tower, its arena's deck and its immense tower's foot, Valhalla,
 #: Visite Urbaine, the gala's garden, Skjaldvik's campfire and braziers, the Mars
 #: base's, the north mountain's, the open lands' three (open_lands.py), the pirates'
-#: hideout's (pirate_cove.py)...); its index's slots: a texel's 2 bytes (hub-light.ts)
-GLOW_LIGHTS = 28
+#: hideout's (pirate_cove.py), Lava Works' crater's lava (volcano_crater.py)...); its
+#: index's slots: a texel's 2 bytes (hub-light.ts)
+GLOW_LIGHTS = 29
 GLOW_SLOTS = 256
 #: A point's biome byte: no biome (format 2)
 NO_BIOME = 255
@@ -1048,7 +1059,7 @@ def main():
     # grade and radius, the ground never through them, their piers on the ground, off
     # the roads and the deep water, the room under them, nothing standing through them
     decks = info.get("decks", [])
-    deck_wrong = deck_faults(decks, h, a, props, types, cell)
+    deck_wrong = deck_faults(decks, h, a, props, types, cell, info.get("tunnels", []))
     report["decks"] = "%d decks, %d px, %d piers (%d wrong)" % (
         len(decks), sum(sum(math.hypot(q[0] - p[0], q[1] - p[1])
                             for p, q in zip(d["line"], d["line"][1:])) for d in decks),
@@ -1061,6 +1072,24 @@ def main():
     more, track_report = check_gorge_track(info, h, a, _features(base), props)
     report["gorge track"] = track_report.get("track", "")
     problems += more
+    # Lava Works' track (lava_track.py): its fixed line's rules (grades, radii, the
+    # room between its levels, no pier in the lava, the ways in clear), its pieces on
+    # the crater's floor at their profile, on their road, off the lava
+    more, lava_report = check_lava_track(info, h, a)
+    report["lava track"] = "; ".join(lava_report.values())
+    problems += more
+    # Its anti-gravity (lava_tower.py): the twisted ribbon's zone on its ridge, the
+    # furnace tower's wall (its foot and rim level, its forecourt, its lane in its
+    # sheet, the lap across it from the ribbons' end to the descent's start), the
+    # roof level under its road, nothing in their way
+    more, tower_report = check_lava_tower(info, h, a, props, _features(base))
+    report["lava tower"] = "; ".join(tower_report.values())
+    problems += more
+    # Its race on the island (lava_race.py, its problems with the races' below:
+    # circuit_races.py check): its line, checkpoints by level (one every less than
+    # half a turn down the spiral), item boxes, dome
+    from lava_race import check as check_lava_race
+    report["lava race"] = check_lava_race(base)[1]
     # Gorge rouage's machinery, stands and shortcut (gorge_works.py): its pieces on
     # dry ground off the track (the wheels in the water), its planks level with the
     # lacets, carried by their wheel
@@ -1120,6 +1149,24 @@ def main():
     # sea, its ship, its cave among the tunnels, its chest, its landing at its floor
     more, pirate_report = check_pirate_cove(info, h, a, props)
     report.update(pirate_report)
+    problems += more
+    # Lava Works' crater's walls and rim (lava_walls.py): its falls each in its pool,
+    # its pieces on the walls and the rim on dry level ground, its tall ones over the
+    # rim
+    more, walls_report = check_lava_walls(info, h, a, props)
+    report.update(walls_report)
+    problems += more
+    # Its rock arch (lava_arch.py): its tunnel among the island's (not roofed), its
+    # ledges exactly at the tunnel's floor, its crown well over it, no road nor lava on
+    # it, off the wall's foot
+    more, arch_report = check_lava_arch(info, h, a, props)
+    report.update(arch_report)
+    problems += more
+    # Its floor's decor (lava_floor.py): its pieces all laid, on the floor's level,
+    # none on a road, a tunnel's mouth, the lava, a pier, nor under a deck lower than
+    # its top
+    more, floor_report = check_lava_floor(info, h, a, props)
+    report.update(floor_report)
     problems += more
     # Tharsis' relief (mars_relief.py): 4 to 8 dust devils, each loop whole on the red
     # ground, off the roads and the water

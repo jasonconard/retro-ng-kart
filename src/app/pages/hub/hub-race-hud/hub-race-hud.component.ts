@@ -14,6 +14,7 @@ const NOTICES: Record<NonNullable<HubRaceHud["notice"]>, string> = {
   offroad: "Hors-piste : retour sur la piste",
   dome: "Hors du dôme : retour sur la piste",
   water: "À l'eau : retour sur la piste",
+  fall: "Chute : retour au checkpoint",
 };
 
 const BATTLE_NOTICES: Record<NonNullable<HubRaceHud["notice"]>, string> = {
@@ -21,6 +22,7 @@ const BATTLE_NOTICES: Record<NonNullable<HubRaceHud["notice"]>, string> = {
   offroad: "Coincé : retour dans l'arène",
   dome: "Hors du dôme : retour dans l'arène",
   water: "À l'eau : retour dans l'arène",
+  fall: "Chute : retour dans l'arène",
 };
 
 /**

@@ -492,6 +492,8 @@ $ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   &.tier {
     --c: #{$rr-cyan};
+    // (its value the longest: « Top 3 · +40 »)
+    flex: 1.25;
   }
 
   .badge {

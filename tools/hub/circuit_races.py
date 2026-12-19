@@ -39,8 +39,10 @@ x0, y0; one map px an island px):
   stretches of the line passing over another one, [from, to] (the line's points'
   indexes): the mini-map draws them across the one under them.
 
-One race has no map apart: Gorge rouage's « Cité rouage » (gorge_race.py: its entry
-made from the lap as laid on the exported island, added to races.json here).
+Two races have no map on the island apart from it: Gorge rouage's « Cité rouage »
+(gorge_race.py) and Lava Works in the volcano's crater (lava_race.py: its map apart
+stays the menu's): their entry made from the lap as laid on the exported island, added
+to races.json here.
 
 Migrating a circuit: see tools/hub/README.md (« Races on the island »).
 
@@ -624,14 +626,18 @@ def races(circuits=CIRCUITS):
 
 
 def island_only(base):
-    """The races with no map apart, made from the island as exported in `base`
-    (gorge_race.py: « Cité rouage »; none while its wall is not exported)"""
+    """The races made from the island as exported in `base` (gorge_race.py: « Cité
+    rouage »; lava_race.py: Lava Works; either left out while its wall is not
+    exported)"""
     from gorge_race import race_data as gorge_race
-    try:
-        return [gorge_race(base)]
-    except (AssertionError, OSError) as error:
-        print("races: Cité rouage not written (%s)" % error)
-        return []
+    from lava_race import race_data as lava_race
+    out = []
+    for name, make in (("Cité rouage", gorge_race), ("Lava Works", lava_race)):
+        try:
+            out.append(make(base))
+        except (AssertionError, OSError) as error:
+            print("races: %s not written (%s)" % (name, error))
+    return out
 
 
 def write_races(out_dir, circuits=CIRCUITS):
@@ -689,11 +695,14 @@ def check(base, road, water, cell, circuits=CIRCUITS):
             problems.append("%s: races.json out of date (run tools/hub/"
                             "circuit_races.py)" % cid)
         problems += ["%s: %s" % (cid, p) for p in check_race(group, road, water, cell)]
-    # (the race with no map apart: its own check, gorge_race.py)
+    # (the races made from the island: their own check, gorge_race.py, lava_race.py)
     from gorge_race import ID as GORGE_RACE, check as check_gorge_race
-    more, _ = check_gorge_race(base) if circuits is CIRCUITS else ([], "")
-    problems += more
-    extra = sorted(set(groups) - {spec["id"] for spec in wanted} - {GORGE_RACE})
+    from lava_race import ID as LAVA_RACE, check as check_lava_race
+    for check_made in (check_gorge_race, check_lava_race):
+        more, _ = check_made(base) if circuits is CIRCUITS else ([], "")
+        problems += more
+    extra = sorted(set(groups) - {spec["id"] for spec in wanted} -
+                   {GORGE_RACE, LAVA_RACE})
     if extra:
         problems.append("races.json: %s not raced on the island" % ", ".join(extra))
     return "%d (%s)" % (len(groups), ", ".join(

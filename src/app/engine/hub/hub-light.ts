@@ -118,6 +118,18 @@ export const HUB_LIGHT = {
   uUnderBox: { value: new Vector4() },
   /** Its floor's and top's heights, its soft edge (px) */
   uUnderZ: { value: new Vector3() },
+  /**
+   * Lava Works' crater (hub-crater.ts, world): its middle (xy), the radius where its
+   * light is whole (z) and the one where none is left (w)
+   */
+  uCraterBox: { value: new Vector4() },
+  /**
+   * The heights where its light is whole (x) and none is left (y), its floor's (z),
+   * how much it is on (w, 0: none, nothing computed: the camera far from it)
+   */
+  uCraterZ: { value: new Vector4() },
+  /** The lava's warm light from below (rgb), the share of the sun kept (a) */
+  uCraterLight: { value: new Vector4(0, 0, 0, 1) },
 };
 
 /** Sizes the biome slots to the island's biomes (the same count: kept) */
@@ -178,6 +190,17 @@ export const UNDER_SUN = 0.12;
 export const UNDER_AMBIENT = 0.42;
 /** Out of the underground: the share of the local lights' by day (all of it at night) */
 export const LOCAL_DAY = 0.2;
+/**
+ * In Lava Works' crater (hub-crater.ts): the ambient light's cast (the smoke's), the
+ * lava's light on a facet looking up and at its rim (shares of the one looking down
+ * on its floor), the glow map's night there (the neons as at night), the glowing
+ * parts' boost
+ */
+export const CRATER_AMBIENT = [0.78, 0.6, 0.52] as const;
+export const CRATER_UP = 0.45;
+export const CRATER_RIM = 0.55;
+export const CRATER_GLOW_NIGHT = 0.7;
+export const CRATER_GLOW = 0.3;
 
 /** The island's glow map (its image, its tiles' index) */
 export function setHubGlow(base: string, glow?: IslandGlow) {

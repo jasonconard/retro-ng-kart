@@ -1,7 +1,14 @@
 import { Mesh, Scene } from "three";
 import { describe, expect, it } from "vitest";
 import { GRAVITY, MAX_RISE, TAKE_OFF_GAP } from "../models/racer";
-import { HubDecks, SWAY, deckMesh, lanternPoints, swayOf } from "./hub-decks";
+import {
+  HubDecks,
+  SWAY,
+  deckMesh,
+  helixPasses,
+  lanternPoints,
+  swayOf,
+} from "./hub-decks";
 import {
   DECK_PIER,
   DECK_SPAN,
@@ -10,7 +17,14 @@ import {
   PLATFORM_HEADROOM,
   PLATFORM_STEP,
   PlatformSet,
+  postReach,
 } from "./hub-platforms";
+import {
+  CAMERA_EDGE_DROP,
+  CAMERA_PITCH_MAX,
+  CAMERA_SLOPE_PROBE,
+  cameraSlopePitch,
+} from "./hub-camera";
 import { TunnelTerrain } from "./hub-tunnels";
 import { Island, IslandRegion } from "./island";
 
@@ -146,7 +160,13 @@ function drive(terrain: TunnelTerrain, path: [number, number][], from: number) {
   let vz = 0;
   let airborne = false;
   const offs: [number, number][] = [];
-  const log: { x: number; y: number; h: number; ground: number }[] = [];
+  const log: {
+    x: number;
+    y: number;
+    h: number;
+    ground: number;
+    airborne: boolean;
+  }[] = [];
   let step = 0;
   for (const [x, y] of path) {
     terrain.follow(x, y, h, airborne);
@@ -169,7 +189,7 @@ function drive(terrain: TunnelTerrain, path: [number, number][], from: number) {
         h = floor;
       }
     }
-    log.push({ x, y, h, ground: terrain.ground(x, y) });
+    log.push({ x, y, h, ground: terrain.ground(x, y), airborne });
   }
   return { offs, log, h, step, airborne };
 }
@@ -787,6 +807,63 @@ describe("hub decks: the way read ahead of the kart (the camera's)", () => {
     // (a brink: the ground it falls to)
     expect(terrain.heightToward(4990, 4700, 200, 5030, 4700)).toBe(100);
   });
+
+  it("stops at a brink when asked: a jump's lip read as the road's end, not the void", () => {
+    // A deck climbing 15 % to its end in the air, 135 px over the gorge's floor
+    const line: [number, number, number][] = [];
+    for (let x = 6000; x <= 6200; x += 16) {
+      line.push([x, 6000, 200 + 0.15 * (x - 6000)]);
+    }
+    const lip: IslandDeck = {
+      id: "lip",
+      style: "iron",
+      half: 40,
+      rim: 6,
+      line,
+      rails: [[0, line.length - 1, 3]],
+      piers: [],
+      lip: "end",
+    };
+    const terrain = new TunnelTerrain(fakeIsland([lip]));
+    const end = line.at(-1);
+    for (const x of [6100, 6140, 6170, 6190]) {
+      const z = 200 + 0.15 * (x - 6000);
+      terrain.attend(z);
+      const ahead = terrain.heightToward(
+        x,
+        6000,
+        z,
+        x + CAMERA_SLOPE_PROBE,
+        6000,
+        CAMERA_EDGE_DROP
+      );
+      // (up the deck to its lip at most, never the floor beyond it)
+      expect(ahead).toBeGreaterThanOrEqual(z);
+      expect(ahead).toBeLessThanOrEqual(end[2] + 0.5);
+      if (x + CAMERA_SLOPE_PROBE <= end[0]) {
+        // (the lip still ahead: its slope, as before)
+        expect(ahead).toBeCloseTo(z + 0.15 * CAMERA_SLOPE_PROBE, 0);
+      } else {
+        // (past it, without the brink's stop: the floor, 100)
+        expect(
+          terrain.heightToward(x, 6000, z, x + CAMERA_SLOPE_PROBE, 6000)
+        ).toBe(100);
+      }
+      // The camera: raised a little as up the slope, never lowered at the void
+      const pitch = cameraSlopePitch(z, ahead, false);
+      expect(pitch).toBeGreaterThanOrEqual(0);
+      expect(pitch).toBeLessThanOrEqual(CAMERA_PITCH_MAX);
+    }
+    // The hairpin's 17 % slope down: read as before, the brink's stop never met
+    const [x, y, z] = onHairpin(-60);
+    const [tx, ty, tz] = onHairpin(-60 + (46 / 120) * (180 / Math.PI));
+    const hairpin = new TunnelTerrain(fakeIsland([HAIRPIN]));
+    hairpin.attend(z);
+    expect(hairpin.heightToward(x, y, z, tx, ty, CAMERA_EDGE_DROP)).toBeCloseTo(
+      tz,
+      0
+    );
+  });
 });
 
 describe("hub decks: the island under them", () => {
@@ -1091,5 +1168,317 @@ describe("hub decks: a rope bridge hung from its cables (suspended)", () => {
       3
     );
     decks.dispose();
+  });
+});
+
+describe("hub decks: a spiral ramp of steel (helix)", () => {
+  // (as decks.py's test helix: 2.5 turns round (2000, 2000), its centre line's
+  // radius 150, 88 px a turn from the ground at 100, banked 5 % toward its centre;
+  // twelve pairs of columns 83 and 217 px from its centre, half a step off its ends;
+  // its mast 24 px a side)
+  const [CX, CY, R, PER_TURN, TURNS] = [2000, 2000, 150, 88, 2.5];
+  const floorAt = (angle: number) => 100 + (PER_TURN * angle) / (2 * Math.PI);
+
+  function helixDeck(): IslandDeck {
+    const length = 2 * Math.PI * R * TURNS;
+    const n = Math.ceil(length / 16);
+    const line: [number, number, number][] = [];
+    const bank: number[] = [];
+    for (let k = 0; k <= n; k++) {
+      const a = (2 * Math.PI * TURNS * k) / n;
+      const s = (length * k) / n;
+      line.push([CX + R * Math.cos(a), CY + R * Math.sin(a), floorAt(a)]);
+      bank.push(0.05 * Math.min(1, s / 160, (length - s) / 160));
+    }
+    const piers: number[][] = [];
+    for (let m = 0; m < 12; m++) {
+      const a = ((m + 0.5) * Math.PI) / 6;
+      let top = a;
+      while (top + 2 * Math.PI <= 2 * Math.PI * TURNS) {
+        top += 2 * Math.PI;
+      }
+      const [c, s] = [Math.cos(a), Math.sin(a)];
+      piers.push([
+        CX + R * c,
+        CY + R * s,
+        floorAt(top),
+        CX + 217 * c,
+        CY + 217 * s,
+        100,
+        CX + 83 * c,
+        CY + 83 * s,
+        100,
+      ]);
+    }
+    return {
+      id: "helix",
+      style: "helix",
+      half: 52,
+      rim: 8,
+      line,
+      bank,
+      rails: [[0, n, 3]],
+      piers,
+      mast: [CX, CY, line[n][2] + 30, 100, 24],
+    };
+  }
+  const HELIX = helixDeck();
+
+  /**
+   * A kart driven round the helix from the angle a0 to a1 (radians), `off` px out
+   * of its centre line, from the floor there: each step's angle, its height
+   */
+  function round(a0: number, a1: number, off = 0, step = 1.4) {
+    const terrain = new TunnelTerrain(fakeIsland([HELIX]));
+    const set = new PlatformSet([], [HELIX]);
+    const r = R + off;
+    const path: [number, number][] = [];
+    const angles: number[] = [];
+    for (let a = a0; a <= a1; a += step / r) {
+      path.push([CX + r * Math.cos(a), CY + r * Math.sin(a)]);
+      angles.push(a);
+    }
+    const from = set.floor(path[0][0], path[0][1], floorAt(a0) + 4).h;
+    return { ...drive(terrain, path, from), angles };
+  }
+
+  it("is driven up its three floors without a break, banked toward its centre", () => {
+    const up = round(0.005, 2 * Math.PI * TURNS - 0.005);
+    expect(up.offs).toEqual([]);
+    expect(up.log.every((at) => at.ground === 1)).toBe(true);
+    expect(up.h).toBeCloseTo(100 + PER_TURN * TURNS, 0);
+    // (its outer side raised: the bank toward its centre)
+    const set = new PlatformSet([], [HELIX]);
+    const a = 2 * Math.PI + 1;
+    const at = (r: number) =>
+      set.floor(CX + r * Math.cos(a), CY + r * Math.sin(a), floorAt(a) + 4);
+    expect(at(195).h - at(105).h).toBeCloseTo(0.05 * 90, 1);
+    // Its walls: rims on both sides
+    expect(at(R + 56).rim).toBe(true);
+    expect(at(R - 56).rim).toBe(true);
+  });
+
+  it("keeps a kart on its top floor over the floors under it, never falling", () => {
+    for (const off of [-40, 0, 40]) {
+      const a0 = 2 * Math.PI * 1.6;
+      const top = round(a0, 2 * Math.PI * 2.45, off, 2.2);
+      expect(top.offs, `${off} px out`).toEqual([]);
+      for (const [k, at] of top.log.entries()) {
+        const bank = 0.05 * off;
+        expect(Math.abs(at.h - floorAt(top.angles[k]) - bank)).toBeLessThan(
+          2.3
+        );
+        expect(at.ground).toBe(1);
+      }
+    }
+  });
+
+  it("keeps a kart that came up from below on its lower floor, under the others", () => {
+    const low = round(0.005, 2 * Math.PI * 1.2);
+    expect(low.offs).toEqual([]);
+    for (const [k, at] of low.log.entries()) {
+      expect(Math.abs(at.h - floorAt(low.angles[k]))).toBeLessThan(0.6);
+    }
+    // At one place, three floors: each kart on its own by its height
+    const set = new PlatformSet([], [HELIX]);
+    const a = 0.5;
+    const [x, y] = [CX + R * Math.cos(a), CY + R * Math.sin(a)];
+    for (const turn of [0, 1, 2]) {
+      const z = floorAt(a + 2 * Math.PI * turn);
+      expect(set.floor(x, y, z + 1).h).toBeCloseTo(z, 0);
+    }
+  });
+
+  it("stands on columns beside its roadway and a mast: they stop a kart, never on it", () => {
+    const set = new PlatformSet([], [HELIX]);
+    const reach = postReach(DECK_PIER.column);
+    for (const pier of HELIX.piers) {
+      for (const k of [3, 6]) {
+        const [fx, fy] = [pier[k], pier[k + 1]];
+        const r = Math.hypot(fx - CX, fy - CY);
+        const [ux, uy] = [(fx - CX) / r, (fy - CY) / r];
+        expect(set.pier(fx, fy, 100), `column at ${fx}, ${fy}`).toBe(true);
+        const by = (d: number) => set.pier(fx + ux * d, fy + uy * d, 100);
+        expect(by(reach - 0.5)).toBe(true);
+        expect(by(-(reach - 0.5))).toBe(true);
+        expect(by(reach + 0.5)).toBe(false);
+        expect(by(-(reach + 0.5))).toBe(false);
+        // (beyond the rims of every floor: its lane and its walls clear of it)
+        expect(Math.abs(r - R) - reach).toBeGreaterThan(
+          HELIX.half + HELIX.rim - 1e-6
+        );
+      }
+    }
+    expect(set.pier(CX, CY, 100)).toBe(true);
+    expect(set.pier(CX + postReach(24) - 0.5, CY, 100)).toBe(true);
+    expect(set.pier(CX + postReach(24) + 0.5, CY, 100)).toBe(false);
+    // A kart on a floor at a column's angle: on its lane, never stopped
+    const a = (0.5 * Math.PI) / 6 + 2 * Math.PI;
+    for (const off of [-52, 0, 52]) {
+      const [x, y] = [
+        CX + (R + off) * Math.cos(a),
+        CY + (R + off) * Math.sin(a),
+      ];
+      expect(set.pier(x, y, floorAt(a))).toBe(false);
+    }
+  });
+
+  it("is drawn: nothing between its floors over its lane, columns, brackets, mast", () => {
+    const { position, color } = deckMesh(HELIX);
+    expect(position.length).toBe(color.length);
+    expect(position.every((v) => Number.isFinite(v))).toBe(true);
+    // Over its lane, only its plates and their underside: nothing hangs under a
+    // floor into the kart's way on the floor under it
+    for (let k = 0; k < position.length; k += 3) {
+      const [x, y, z] = [position[k], -position[k + 1], position[k + 2]];
+      const r = Math.hypot(x - CX, y - CY);
+      if (Math.abs(r - R) > HELIX.half - 1) {
+        continue;
+      }
+      let a = Math.atan2(y - CY, x - CX);
+      a = a < 0 ? a + 2 * Math.PI : a;
+      const near = Math.min(
+        ...[0, 1, 2].map((turn) =>
+          Math.abs(z - floorAt(a + 2 * Math.PI * turn) - 0.05 * (r - R))
+        )
+      );
+      expect(near, `at ${x}, ${y}, ${z}`).toBeLessThan(6);
+    }
+    // Its columns from under the ground to over its top floor, its beacon glowing
+    const zs = position.filter((_, k) => k % 3 === 2);
+    expect(Math.min(...zs)).toBeLessThan(100);
+    expect(Math.max(...zs)).toBeGreaterThan(100 + PER_TURN * TURNS + 30);
+    expect(color.some((v) => v > 1.5)).toBe(true);
+    // Its passes at a column's angle: one a turn
+    expect(helixPasses(HELIX, (0.5 * Math.PI) / 6).length).toBe(3);
+    expect(helixPasses(HELIX, Math.PI + 0.3).length).toBe(2);
+    // Its cost: under 1 700 triangles a floor (a turn), columns and mast included
+    const triangles = position.length / 9;
+    expect(triangles).toBeLessThan(1700 * TURNS);
+    expect(triangles).toBeGreaterThan(900 * TURNS);
+  });
+
+  it("lights only a thin neon strip along its walls' inner edge, as many faces", () => {
+    // (Lava Works' spiral: its walls 20 px wide, as wide as its landing's rails)
+    const wide = { ...HELIX, rim: 20 };
+    const { position, color } = deckMesh(wide);
+    expect(position.length).toBe(deckMesh(HELIX).position.length);
+    let neon = 0;
+    for (let v = 0; v < color.length; v += 3) {
+      // (the neon: glowing orange; the beacon glows red, its green lower)
+      if (color[v] < 1.5 || color[v + 1] < 0.5) {
+        continue;
+      }
+      neon++;
+      const r = Math.hypot(position[v] - CX, -position[v + 1] - CY);
+      const off = Math.abs(r - R);
+      expect(off, `at ${r}`).toBeGreaterThan(wide.half + 0.5);
+      expect(off, `at ${r}`).toBeLessThan(wide.half + 4);
+    }
+    expect(neon).toBeGreaterThan(0);
+  });
+});
+
+describe("hub decks: a lip, a deck's end in the air", () => {
+  // (along x at y 3500: 10 % up from 100 to its lip at x 3600, 160 px; a reception
+  // 40 px beyond, at 150, going down to the ground at 100)
+  const LIP: IslandDeck = {
+    id: "lip",
+    style: "iron",
+    half: 52,
+    rim: 8,
+    line: Array.from({ length: 38 }, (_, k) => [
+      3000 + (600 * k) / 37,
+      3500,
+      100 + (60 * k) / 37,
+    ]),
+    rails: [[0, 37, 3]],
+    piers: [],
+    lip: "end",
+    land: "catch",
+  };
+  const CATCH: IslandDeck = {
+    id: "catch",
+    style: "iron",
+    half: 52,
+    rim: 8,
+    line: Array.from({ length: 33 }, (_, k) => [
+      3640 + 16 * k,
+      3500,
+      150 - (50 * k) / 32,
+    ]),
+    rails: [[0, 32, 3]],
+    piers: [],
+    catch: "start",
+  };
+  const GRADE = 60 / 600;
+  /** What the flight lands on along y 3500: the reception (its apron) or the ground */
+  const landing = (x: number) =>
+    x >= 3634 && x <= 4152 ? 150 - (50 * Math.max(0, x - 3640)) / 512 : 100;
+
+  function run(speed: number, decks: IslandDeck[], to = 4100) {
+    const terrain = new TunnelTerrain(fakeIsland(decks));
+    const path: [number, number][] = [];
+    for (let x = 3001; x < to; x += speed) {
+      path.push([x, 3500]);
+    }
+    return drive(terrain, path, 100);
+  }
+
+  it("lets the kart take off at its very end with the speed its grade gives it", () => {
+    for (const speed of [1.4, 1.6, 3]) {
+      const { offs, log } = run(speed, [LIP, CATCH]);
+      expect(offs.length, `at ${speed}`).toBe(1);
+      // (off at its end, not before: no level apron beyond a lip)
+      expect(offs[0][0]).toBeGreaterThan(3600);
+      expect(offs[0][0]).toBeLessThan(3600 + speed + 0.01);
+      // Its vertical speed on leaving: its grade's (platforms.py simulate's launch)
+      const off = log.findIndex((at) => at.airborne);
+      const launch = log[off - 1].h - log[off - 2].h;
+      expect(launch).toBeCloseTo(GRADE * speed, 2);
+      // Its flight (platforms.py simulate: the same rule) lands on the reception
+      let [x, z, vz] = [log[off - 1].x, log[off - 1].h, launch];
+      do {
+        x += speed;
+        vz -= GRAVITY;
+        z += vz;
+      } while (z > landing(x));
+      const down = log.findIndex((at, k) => k > off && !at.airborne);
+      expect(log[down].x).toBeCloseTo(x, 1);
+      // (on the reception: its height there, the ground 100 under it)
+      expect(log[down].x).toBeGreaterThan(3634);
+      expect(log[down].h).toBeCloseTo(landing(x), 0);
+    }
+  });
+
+  it("keeps its grade to its end: rises off it, where a deck's level apron does not", () => {
+    const flat = { ...LIP, lip: undefined, land: undefined };
+    const peak = (decks: IslandDeck[]) =>
+      Math.max(...run(3, decks).log.map((at) => at.h));
+    expect(peak([LIP])).toBeGreaterThan(160 + 1.5);
+    expect(peak([flat])).toBeLessThan(160 + 0.01);
+    // (and the lip is no apron: off the deck at once beyond its last point)
+    const set = new PlatformSet([], [LIP]);
+    expect(set.floor(3599.5, 3500, 165)).not.toBeNull();
+    expect(set.floor(3600.5, 3500, 165)).toBeNull();
+    expect(new PlatformSet([], [flat]).floor(3605, 3500, 165)?.h).toBe(160);
+  });
+
+  it("drops a slow kart short of the reception, onto what lies under the lip", () => {
+    const { offs, log } = run(0.6, [LIP, CATCH], 3700);
+    expect(offs.length).toBe(1);
+    const down = log.find((at) => at.x > 3600 && !at.airborne);
+    expect(down.x).toBeLessThan(3660);
+    expect(down.h).toBe(100);
+  });
+
+  it("draws yellow and black bands across its roadway at the lip and the reception", () => {
+    const bare = { ...LIP, lip: undefined, land: undefined };
+    expect(deckMesh(LIP).position.length).toBe(
+      deckMesh(bare).position.length + 6 * 2 * 9
+    );
+    expect(deckMesh(CATCH).position.length).toBe(
+      deckMesh({ ...CATCH, catch: undefined }).position.length + 6 * 2 * 9
+    );
   });
 });

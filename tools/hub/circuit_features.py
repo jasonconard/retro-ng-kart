@@ -328,8 +328,9 @@ def check(base, water, cell, heights=None, props=None, prop_types=None):
                 if water[j, i]:
                     problems.append("feature %s: in the water" % where)
         zones = [z for z in group.get("antiGravity", []) if "points" in z]
-        # (Toit Néon's climbing lanes; Gorge rouage's wall, a fold with a `lane`, is
-        # checked with its track: gorge_wall.py)
+        # (Toit Néon's climbing lanes; Gorge rouage's wall and Lava Works' tower's,
+        # folds with a `lane`, are checked with their tracks: gorge_wall.py,
+        # lava_tower.py)
         lanes = [z for z in group.get("antiGravity", [])
                  if z.get("kind") == "fold" and "lane" not in z]
         for zone in zones:
@@ -406,9 +407,22 @@ def _check_zone(group, zone, water, cell, heights, props, prop_types):
     jj, ii = zone_cells(zone, cell, water.shape)
     if water[jj, ii].any():
         problems.append("%s: %d points in the water" % (where, int(water[jj, ii].sum())))
+    low = -(zone["half"] + zone.get("curb", 0) + ZONE_ROOM)
     if heights is not None and len(jj):
         h = heights[jj, ii]
-        if h.max() - h.min() > ZONE_FLAT:
+        if zone.get("wall"):
+            # (on a rock wall: the karts' ground all across it its centreline's,
+            # hub-antigravity.ts, so level across it, not along it (Lava Works' right
+            # lane slopes a little, lava_tower.py); its road only, a cell in from its
+            # low edge (the ground beyond may be another road's, lower: Lava Works'
+            # low lane 12 px past it; the road's mesh drawn over it there)
+            from boost_pads import height_at
+            _, s, u = zone_frame(zone, ii * cell, jj * cell)
+            arc = np.r_[0, np.cumsum(np.hypot(*np.diff(pts, axis=0).T))]
+            line = np.array([height_at(heights, cell, x, y) for x, y in pts])
+            road = zone["half"] + zone.get("curb", 0)
+            h = (h - np.interp(s, arc, line))[(u >= cell - road) & (u <= road + ZONE_ROOM)]
+        if len(h) and h.max() - h.min() > ZONE_FLAT:
             problems.append("%s: its ground not flat (%.0f..%.0f px)" % (
                 where, h.min(), h.max()))
     if props:
@@ -417,6 +431,9 @@ def _check_zone(group, zone, water, cell, heights, props, prop_types):
         box = ((xy[:, 0] > pts[:, 0].min() - 100) & (xy[:, 0] < pts[:, 0].max() + 100) &
                (xy[:, 1] > pts[:, 1].min() - 100) & (xy[:, 1] < pts[:, 1].max() + 100))
         for k in np.flatnonzero(box):
+            if zone.get("wall") and zone_frame(zone, xy[k, 0], xy[k, 1])[2] < low:
+                # (beyond its low side's room: Lava Works' low wall between its lanes)
+                continue
             if zone_distance(zone, xy[k, 0], xy[k, 1]) <= zone_reach(zone):
                 kind = props[k][0]
                 name = prop_types[kind] if prop_types and isinstance(kind, int) else kind

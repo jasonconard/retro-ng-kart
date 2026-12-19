@@ -55,6 +55,8 @@ import {
   motionBlurAmount,
   prefersReducedMotion,
 } from "../render/motion-blur";
+import { craterHeat, HeatFollower, heatHazeAmount } from "../render/heat-haze";
+import { hubProfile } from "../hub/hub-profile";
 import { Race } from "../models/race";
 import { RaceResult, Standing } from "../models/raceResult";
 import { Checkpoint } from "../models/checkpoint";
@@ -505,6 +507,8 @@ export class GameService {
   private speedLines: SpeedLines | null = null;
   /** The boost's motion blur (render/motion-blur.ts; drawn only while it shows) */
   private motionBlur: MotionBlur | null = null;
+  /** The heat near a circuit's volcano, followed smoothly (render/heat-haze.ts) */
+  private readonly heat = new HeatFollower();
   private readonly light: [number, number, number] = [1, 1, 1];
 
   private readonly onWindowResize = () => {
@@ -742,11 +746,13 @@ export class GameService {
     this.speedFx.reset();
     this.motionBlur?.dispose();
     this.motionBlur = new MotionBlur(webgpu);
-    // (the blur on: its pipelines made now, not at the first boost)
+    this.heat.reset();
+    // (the blur or the haze on: their pipelines made now, not at the first boost)
     if (
       this.scene &&
       this.camera &&
-      this.settings.value.motionBlur &&
+      (this.settings.value.motionBlur ||
+        (this.settings.value.heatHaze && this.race?.circuit.volcano)) &&
       !prefersReducedMotion()
     ) {
       void this.motionBlur.prime(renderer, this.scene, this.camera);
@@ -2680,11 +2686,30 @@ export class GameService {
       this.motionBlur.render(
         renderer,
         motionBlurAmount(this.settings.value, this.speedFx.blur),
-        draw
+        draw,
+        this.hazeAmount(delta)
       );
     } else {
       draw();
     }
+  }
+
+  /**
+   * The heat haze's strength this frame: near a circuit's volcano (its lava lake),
+   * the setting on, not on a phone's profile
+   */
+  private hazeAmount(delta: number): number {
+    const settings = this.settings.value;
+    const volcano = this.race.circuit.volcano;
+    if (!settings.heatHaze || !volcano) {
+      return 0;
+    }
+    const phone = hubProfile(settings.hubProfile).id === "phone";
+    const player = this.race.player;
+    const heat = this.heat.update(delta, () =>
+      craterHeat(volcano, player.x, player.y)
+    );
+    return heatHazeAmount(settings, heat, phone, prefersReducedMotion());
   }
 
   /**

@@ -12,6 +12,7 @@ import {
   respawnPoint,
   stalled,
 } from "../../ai/respawn";
+import { RacingLine } from "../../ai/racing-line";
 import { Checkpoint } from "../../models/checkpoint";
 import { RaceResult, Standing } from "../../models/raceResult";
 import {
@@ -83,6 +84,12 @@ export { MISSED_NEAR, wrongGate } from "../../race/missed-checkpoint";
  * among its level's points. A fall costs there (`fallsToCheckpoint`): a kart put
  * back from a ground well off the line's (FALL_DROP) goes to the last checkpoint it
  * validated, by the same rule's respawn; merely off the road, to the nearest point.
+ * A kart down off the road FALL_GAP px under the line's ground (Lava Works' jump
+ * missed onto the ravine's bank, a deck's edge left) has fallen: carried back at once.
+ * Lava Works' rising lava (hub-lava-rise.ts, the host's `flooded`): a kart on the low
+ * lane it covers falls in, put back at the last checkpoint it validated (dry: the
+ * ribbons' entry); the AIs take the dry lane (the course's `dryLine`) when the lava
+ * would cover the low one before they are through it (`lineOf`).
  */
 
 /** The start: 3, 2, 1 (ms), then "GO !" shown this long */
@@ -118,7 +125,25 @@ export const LEVELS_APART = 40;
  * this far (px) under or over the line's there has fallen off the track
  */
 export const FALL_DROP = 12;
+/**
+ * On such a course: a kart on the ground, off the road, this far (px) under the line's
+ * ground at its nearest point has fallen off the track (a jump missed onto the bank
+ * under its landing, off a deck onto the floor under it): carried back to its last
+ * checkpoint at once, not after OFFROAD_TICKS (the levels' room, DECK_CLEAR)
+ */
+export const FALL_GAP = 40;
 const levelsApart = (a: Racer, b: Racer) => Math.abs(a.h - b.h) > LEVELS_APART;
+/**
+ * The dry line (a course's `dryLine`): an AI chooses its lane from this many points
+ * of the line before it (and again at each step until it is on it, then keeps it);
+ * the low lane when the lava stays low for the time it takes to drive through it,
+ * at its speed (at least DRY_SPEED px a tick), DRY_MARGIN times over, DRY_SPARE ms
+ * more
+ */
+const DRY_LOOK = 60;
+const DRY_SPEED = 2;
+const DRY_MARGIN = 1.4;
+const DRY_SPARE = 1500;
 
 /** The player's race over: its kart driven on at this share of its top speed */
 export const AUTOPILOT_PACE = 0.7;
@@ -129,7 +154,7 @@ export const SPIN_ACTIONS: Actions = {
   [MoveAction.no_turn]: true,
 };
 
-export type HubRaceNotice = "missed" | "offroad" | "dome" | "water";
+export type HubRaceNotice = "missed" | "offroad" | "dome" | "water" | "fall";
 
 /** What the race needs from the hub: the karts' physics on the island */
 export interface HubRaceHost {
@@ -173,6 +198,14 @@ export interface HubRaceHost {
    * (it falls in); none: the water is `isWater`'s
    */
   sink?(racer: Racer): boolean;
+  /**
+   * Under the rising lava at the race's time `t` (ms since its start; Lava Works'
+   * low lane, hub-lava-rise.ts): a kart there falls in, put back at the last
+   * checkpoint it validated
+   */
+  flooded?(x: number, y: number, t: number): boolean;
+  /** ms before the rising lava covers its lane (0: covered now) at the race's time `t` */
+  dryFor?(t: number): number;
   /** On one of the island's roads (the circuit's track) */
   isRoad(x: number, y: number): boolean;
   /** After a kart's move: the island's own rules (an anti-gravity wall's top) */
@@ -287,6 +320,12 @@ export class HubRace {
   >();
   /** A checkpoint missed: the races' rule (it follows the player along the line) */
   private readonly rule: MissedCheckpoints;
+  /** The karts fallen in the rising lava, until put back (at their last checkpoint) */
+  private readonly flooded = new Set<Racer>();
+  /** Each AI's lane before and along the dry line's stretch: true the dry one */
+  private readonly dryLane = new Map<object, boolean>();
+  /** The line's mean step (px), for the dry line's choice */
+  private lineStep = 0;
   protected notice: HubRaceNotice | null = null;
   protected noticeUntil = -1;
   private hudCache: HubRaceHud | null = null;
@@ -722,10 +761,10 @@ export class HubRace {
    * An AI's keys: its line, careful before the circuit's traps (as the races': one
    * wedged waiting there carried back, the races' isWedged)
    */
-  protected aiActions(racer: Racer): Actions {
+  protected aiActions(racer: Racer, now = this.startTime): Actions {
     const actions = getAiActions(
       racer,
-      this.course.racingLine,
+      this.lineOf(racer, now),
       topSpeed(racer)
     );
     return this.host.aiActions?.(racer, actions) ?? actions;
@@ -740,7 +779,7 @@ export class HubRace {
       !!this.items &&
       !this.rules.battle &&
       !this.result &&
-      railStep(racer, this.course.racingLine, now, (dx, dy) =>
+      railStep(racer, this.lineOf(racer, now), now, (dx, dy) =>
         this.push(racer, dx, dy)
       );
     if (racer.ai) {
@@ -750,7 +789,9 @@ export class HubRace {
       }
       this.host.applyActions(
         racer,
-        spinning ? SPIN_ACTIONS : poisonAi(racer, this.aiActions(racer), now)
+        spinning
+          ? SPIN_ACTIONS
+          : poisonAi(racer, this.aiActions(racer, now), now)
       );
       this.items?.updateAi(racer, now);
       return;
@@ -760,7 +801,7 @@ export class HubRace {
     if (this.result) {
       this.host.applyActions(
         racer,
-        spinning ? SPIN_ACTIONS : this.autopilotActions(racer)
+        spinning ? SPIN_ACTIONS : this.autopilotActions(racer, now)
       );
       return;
     }
@@ -778,12 +819,43 @@ export class HubRace {
   }
 
   /**
+   * The line a kart follows (an AI's, the rail's, the autopilot's): the racing line,
+   * or the course's dry line when the rising lava would cover its low lane before
+   * the kart is through it (chosen until the kart is on the stretch, then kept)
+   */
+  protected lineOf(racer: Racer, now: number): RacingLine {
+    const main = this.course.racingLine;
+    const dry = this.course.dryLine;
+    if (!dry || !this.host.dryFor) {
+      return main;
+    }
+    const count = main.points.length;
+    const index = racer.ai ? racer.ai.lineIndex : this.nearestIndex(racer);
+    const on = index >= dry.from && index <= dry.to;
+    if (!on && (dry.from - index + count) % count > DRY_LOOK) {
+      this.dryLane.delete(racer);
+      return main;
+    }
+    let choice = this.dryLane.get(racer);
+    if (choice === undefined || !on) {
+      if (this.lineStep === 0) {
+        this.lineStep = meanStep(main);
+      }
+      const left = ((dry.to - index + count) % count) * this.lineStep;
+      const ticks = left / Math.max(Math.abs(racer.speed), DRY_SPEED);
+      const time = ((ticks * 1000) / 60) * DRY_MARGIN + DRY_SPARE;
+      choice = this.host.dryFor(now - this.startTime) < time;
+      this.dryLane.set(racer, choice);
+    }
+    return choice ? dry.line : main;
+  }
+
+  /**
    * The player's kart once its race is over: driven as an AI on the racing line, at
    * AUTOPILOT_PACE of its top speed (its own AI state, set on it only for the call:
    * elsewhere `racer.ai` still tells the AIs from the humans)
    */
-  private autopilotActions(racer: Racer): Actions {
-    const line = this.course.racingLine;
+  private autopilotActions(racer: Racer, now: number): Actions {
     this.autopilot ??= {
       lineIndex: this.nearestIndex(racer),
       offset: 0,
@@ -793,7 +865,11 @@ export class HubRace {
     };
     racer.ai = this.autopilot;
     try {
-      return getAiActions(racer, line, topSpeed(racer) * AUTOPILOT_PACE);
+      return getAiActions(
+        racer,
+        this.lineOf(racer, now),
+        topSpeed(racer) * AUTOPILOT_PACE
+      );
     } finally {
       racer.ai = null;
     }
@@ -937,6 +1013,13 @@ export class HubRace {
       this.host.splashed?.(racer, now);
       return true;
     }
+    // (under the rising lava: back at the last checkpoint, never on the covered lane)
+    if (this.host.flooded?.(racer.x, racer.y, now - this.startTime)) {
+      this.startFall(racer, now);
+      this.flooded.add(racer);
+      this.host.splashed?.(racer, now);
+      return true;
+    }
     if (this.host.isWater(racer.x, racer.y)) {
       this.startFall(racer, now);
       this.host.splashed?.(racer, now);
@@ -952,7 +1035,12 @@ export class HubRace {
   protected updateFall(racer: Racer, now: number) {
     const t = now - racer.fallStart;
     if (!racer.respawned && t >= FALL_SINK_TIME + FALL_RESPAWN_PAUSE) {
-      this.respawn(racer, this.backPoint(racer));
+      this.respawn(
+        racer,
+        this.flooded.delete(racer)
+          ? this.validatedRespawn(racer)
+          : this.backPoint(racer)
+      );
     }
     if (t >= RACE_RESPAWN_DELAY) {
       racer.fallStart = -1;
@@ -1020,6 +1108,10 @@ export class HubRace {
       return;
     }
     const off = !this.host.isRoad(racer.x, racer.y);
+    if (off && this.dropped(racer)) {
+      this.startCarry(racer, now, "fall");
+      return;
+    }
     const ticks = off ? (this.offroad.get(racer) ?? 0) + 1 : 0;
     this.offroad.set(racer, ticks);
     if (ticks >= OFFROAD_TICKS) {
@@ -1027,6 +1119,23 @@ export class HubRace {
     } else if (racer.ai && (this.isWedged(racer) || this.isStalled(racer))) {
       this.startCarry(racer, now, "offroad");
     }
+  }
+
+  /**
+   * On a course whose falls cost: a kart on the ground FALL_GAP px and more under the
+   * line's ground at its nearest point (off the road: the caller's), fallen off the
+   * track
+   */
+  private dropped(racer: Racer): boolean {
+    if (
+      !this.course.fallsToCheckpoint ||
+      racer.jumpStart >= 0 ||
+      Number.isNaN(racer.h)
+    ) {
+      return false;
+    }
+    const level = lineLevel(this.course, this.nearestIndex(racer));
+    return level !== undefined && level - racer.h > FALL_GAP;
   }
 
   /** An AI no further along the line than STALL_TICKS ago */
@@ -1322,4 +1431,22 @@ export class HubRace {
       itemNb: this.player.totalItems.length,
     };
   }
+}
+
+/** A line's mean step between two points (px; its seams' moves left out) */
+function meanStep(line: RacingLine): number {
+  const points = line.points;
+  let sum = 0;
+  let n = 0;
+  for (let i = 1; i < points.length; i++) {
+    const step = Math.hypot(
+      points[i].x - points[i - 1].x,
+      points[i].y - points[i - 1].y
+    );
+    if (step < 30) {
+      sum += step;
+      n++;
+    }
+  }
+  return n > 0 ? sum / n : 6;
 }

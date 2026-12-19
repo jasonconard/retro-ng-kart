@@ -183,6 +183,6 @@ describe("scores' data", () => {
     const none = compareRecords({ race: 1 }, 151_840, null);
     expect(
       scoresRewards(20, none, { place: 3, coins: 40 }).map((r) => r.value)
-    ).toEqual(["+20", "Top 3 : +40"]);
+    ).toEqual(["+20", "Top 3 · +40"]);
   });
 });

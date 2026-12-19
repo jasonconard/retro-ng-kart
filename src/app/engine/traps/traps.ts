@@ -70,6 +70,8 @@ import {
 } from "./trap";
 import { TrapSound } from "./trap-sounds";
 import { castleRunner } from "./castle-traps";
+import { isLavaTrap } from "./lava-trap";
+import { lavaRunner } from "./lava-traps";
 
 /** What the traps need from the game */
 export interface TrapHost {
@@ -89,6 +91,11 @@ export interface TrapHost {
    * its own pit under its opening (castle-traps.ts), its doors swinging down into it
    */
   solidFloor?: boolean;
+  /**
+   * The factory's ladle's model (Lava Works' pouring ladles: hub-props.ts
+   * lavaLadlePieces, its portal and its pot round its tilt axis); none: not drawn
+   */
+  ladle?(): { portal: BufferGeometry; pot: BufferGeometry } | null;
 }
 
 /** A kart's half size against the crushers (map pixels) */
@@ -137,9 +144,16 @@ export interface Runner {
   /**
    * Along the ray from o (unit d), a kart reaching each distance after eta(distance)
    * ms: the trap on its way within AI_LOOK, not passed yet (where its danger starts
-   * and ends, and whether it's dangerous as the kart crosses it), null: none
+   * and ends, and whether it's dangerous as the kart crosses it), null: none. `h`:
+   * the kart's height (a trap on another level of the track left out)
    */
-  threat(o: Point2, d: Point2, eta: Eta, t: number): TrapCrossing | null;
+  threat(
+    o: Point2,
+    d: Point2,
+    eta: Eta,
+    t: number,
+    h?: number
+  ): TrapCrossing | null;
   dispose(): void;
 }
 
@@ -240,8 +254,10 @@ export class Traps implements TrapFx {
           break;
         }
         default: {
-          // (Dédale Ninja's: castle-traps.ts)
-          this.runners.push(castleRunner(trap, this));
+          // (Lava Works': lava-traps.ts; Dédale Ninja's: castle-traps.ts)
+          this.runners.push(
+            isLavaTrap(trap) ? lavaRunner(trap, this) : castleRunner(trap, this)
+          );
         }
       }
     }
@@ -320,7 +336,7 @@ export class Traps implements TrapFx {
     const eta = aiEta(racer);
     const crossings: TrapCrossing[] = [];
     for (const runner of this.runners) {
-      const found = runner.threat(o, d, eta, t);
+      const found = runner.threat(o, d, eta, t, racer.h);
       if (found) {
         crossings.push(found);
       }

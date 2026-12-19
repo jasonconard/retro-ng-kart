@@ -15,7 +15,7 @@ import {
  * The island's shared uniforms as TSL nodes, fed by the very values the island's
  * modules set (tsl-bind.ts):
  * HUB_LIGHT (the sun, the moon, the ambient, the night, the weather's ground per
- * biome, the headlights, the local lights, the underground), HUB_GLOW, HUB_WIND,
+ * biome, the headlights, the local lights, the underground, the crater), HUB_GLOW, HUB_WIND,
  * HUB_TIME, HUB_TRAMPLE. Each uniform keeps its name (the generated shaders
  * read alike, the tests look them up).
  *
@@ -41,6 +41,9 @@ export interface HubLightNodes {
   uLocalOn: Node;
   uUnderBox: Node;
   uUnderZ: Node;
+  uCraterBox: Node;
+  uCraterZ: Node;
+  uCraterLight: Node;
 }
 
 export interface HubGlowNodes {
@@ -109,6 +112,9 @@ export function buildHubUniforms(): HubUniformNodes {
       uLocalOn: sharedUniform("uLocalOn", L.uLocalOn),
       uUnderBox: sharedUniform("uUnderBox", L.uUnderBox),
       uUnderZ: sharedUniform("uUnderZ", L.uUnderZ),
+      uCraterBox: sharedUniform("uCraterBox", L.uCraterBox),
+      uCraterZ: sharedUniform("uCraterZ", L.uCraterZ),
+      uCraterLight: sharedUniform("uCraterLight", L.uCraterLight),
     },
     glow: {
       uGlowMap: followTexture("uGlowMap", HUB_GLOW.uGlowMap),

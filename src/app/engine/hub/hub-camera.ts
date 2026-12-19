@@ -72,6 +72,40 @@ export const EYE_SHARE = 0.78;
 export const EYE_AHEAD = 0.4;
 export const EYE_LOOK_DOWN = 3.5;
 
+// ---- The chase camera's pitch ----
+
+/** px: the road read this far ahead of the kart for the camera's pitch */
+export const CAMERA_SLOPE_PROBE = 46;
+/** The aim's rise (px) for each px the road climbs over the probe's length */
+export const CAMERA_SLOPE_LOOK = 0.9;
+/**
+ * px: a step of the road ahead falling more than this is a brink (a jump's lip, a
+ * deck's end, a bank): read no further (hub-tunnels.ts heightToward's `drop`)
+ */
+export const CAMERA_EDGE_DROP = 12;
+/**
+ * px: the aim raised or lowered this much at most (a 68 % slope over the probe:
+ * the steepest decks' 63 % within it), the camera never diving at a void
+ */
+export const CAMERA_PITCH_MAX = 28;
+
+/**
+ * The chase camera's aim raised (px, negative: lowered) for the road `ahead`'s
+ * height, CAMERA_SLOPE_PROBE px ahead of the kart on its `ground`: following its
+ * slope, bounded; level in the air (a jump's flight: the horizon kept)
+ */
+export function cameraSlopePitch(
+  ground: number,
+  ahead: number,
+  airborne: boolean
+): number {
+  if (airborne || !Number.isFinite(ahead - ground)) {
+    return 0;
+  }
+  const pitch = (ahead - ground) * CAMERA_SLOPE_LOOK;
+  return Math.max(-CAMERA_PITCH_MAX, Math.min(CAMERA_PITCH_MAX, pitch));
+}
+
 // ---- The cinema camera ----
 
 export type CinemaShot = "side" | "low" | "roadside" | "aerial" | "offset";

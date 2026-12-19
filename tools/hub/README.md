@@ -883,7 +883,7 @@ Today: 28 signposts, 0 plants removed. In the country 23 (3 × 1, 14 × 2, 6 × 
 arrows): 12 at the roads' crossroads ((7 433, 12 644) by Circuit Tina; (4 333,
 10 456) by Toit Néon; (4 934, 7 073); (5 949, 3 584) by Dédale Ninja; (10 552, 7 300)
 and (10 229, 8 001) by Forêt Potage; (17 732, 5 095) the tunnel's west junction;
-(16 106, 10 692) the east road's fork; (24 486, 8 531) Lava Works' spur; (16 106,
+(16 106, 10 692) the east road's fork; (22 536, 9 165) Lava Works' rim road; (16 106,
 14 694) by Cratère; (19 085, 15 976) the alien crater's; (17 828, 17 370) the desert's
 southern crossroads, west of Gorge rouage: « Gorge rouage » along its access road) and
 11 at trail starts ((19 096, 5 616), (11 689, 3 831), (4 599, 5 256),
@@ -1354,7 +1354,10 @@ the decks, clockwise, the start heading west, 6 061 px without the wall:
 
 **Step 5 (the wall, `gorge_wall.py`)**: the climb up the west wall's face, the lap's
 missing piece, anti-gravity as Toit Néon's tower's lanes (`facade_climb.py`,
-engine/hub/hub-climb.ts) with three differences.
+engine/hub/hub-climb.ts) with three differences. (The fold, its lane, its image, its
+clearing and its check are `wall_fold.py`'s `WallFold` now, for any straight edge:
+Lava Works' furnace tower is one more, `lava_tower.py`; the gorge's wall's numbers and
+exported data are unchanged.)
 
 - **No hidden corridor.** The tower's sheets lie unfolded in a corridor of a meadow;
   the plateau behind this wall is driven (the cornice). The wall's sheet lies unfolded
@@ -1418,7 +1421,8 @@ no kart carried back « off the road » on a viaduct); the race's mini-map draws
 only; a projectile stops at the lane's borders), bumps and slipstream too
 (LEVELS_APART).
 
-**Step 7 (the race « Cité rouage », `gorge_race.py`)**: the lap is raced on the island
+**Step 7 (the race « Cité rouage », `gorge_race.py`)** (Lava Works' race in the crater
+the same way: `lava_race.py`, below): the lap is raced on the island
 as Forêt Potage and Valhalla are, but it has NO map apart and no entry in the menus:
 its races.json entry is made from the island as exported (`race_data(base)`, added by
 circuit_races.py `write_races`, checked by its `check` through check_island.py's
@@ -2219,7 +2223,8 @@ their turns and scales, the ducks):
   (15 600, 17 728: six cars planted nose down in a row), « Guinguette du Lac » (7 968,
   13 856: the pavilion, three strings of bulbs, three bistro tables, the rowboat, a
   lantern of `alpinesite`), « Rucher des Prés » (8 560, 14 420: the honey hut, three
-  rows of hives, flowers), « Observatoire du Volcan » (24 320, 6 448: the hut on its
+  rows of hives, flowers), « Observatoire du Volcan » (on the volcano crater's
+  north-east rim, `volcano_crater.observatory_px()`: (24 453, 4 123); the hut on its
   steel legs, its mast). Sites appended last (`kind: place`, `unsigned`, `quiet`),
   notebook pages in `carnet-catalog.ts` (regions desert, campagne, volcan).
 - One new type, `opensite` (`hub-props.ts` `openSiteParts`, OPEN_SITE.bits): 1 the
@@ -2341,6 +2346,532 @@ check_island.py calls `check`: its site, its canal's head joined to the open sea
 ship, its cave among the tunnels, its chest, its landing at its floor (and the north
 massif's check: reached driving from a road, 0.74 at most). gorge_mine.py's check
 keeps to the roofed tunnels round its own mouth.
+
+### Lava Works' factory models (not laid yet)
+
+The decor of the future Lava Works race in the volcano's crater (docs/nuit/lava-works
+cahier.md): its models only, ready to be laid by the crater's script. Three types at
+the end of `PROP_TYPES` (`lavaworks`, `lavaprop`, `lavafall`), their models in
+hub-props.ts; their variants (a bit of the hue each, `LAVA_WORKS.bits`,
+`LAVA_PROP.bits`) each in its own mesh (SPLIT_VARIANTS), each with a poorer model afar
+(FAR_MODELS: stripes, bands, ladders, bolts left out). Model units, a map px each 1.5 at
+scale 100, front +y. Triangles near / afar:
+
+- `lavaworks` (worksMaterial, as Gorge rouage's machinery): 1 the tall brick stack
+  (~133 high, striped plinth, beacon blinking at night; 206 / 86), 2 twin steel stacks
+  on their lit boiler house (96 and 78 high; 430 / 196), 4 the blast furnace (conical
+  shaft, ring main and tuyeres, uptakes, downcomer and dust catcher (+x), skip bridge
+  (-x), taphole and runner glowing (+y); 885 / 380), 8 the gantry crane (legs at x
+  ±62, girder 148 long at z 56, its trolley, cable and hook sliding ±40 along x in 24
+  s: SLIDE_X; 394 / 186), 16 the great gear's train against the wall (rock behind -y,
+  three gears meshing and turning, a turn in 30 s for the great one: `turning`; 707 /
+  607; stops nothing), 32 the ladle's portal (legs at y ±21, the pot hung on its tilt
+  axis along y through `LAVA_WORKS.ladle.pivot` (0, 34), its spout at +x: still, its
+  pour to come; 382 / 218). Solid (island.ts SOLID_VARIANTS): the plinths, the boiler
+  house, the furnace and its dust catcher, the crane's and the portal's legs (the kart
+  drives under the girder and the pot). Landmarks: 1 | 2 | 4 | 8 (LANDMARK_VARIANTS).
+- `lavaprop` (worksMaterial): 1 a pipe run's section along x (±20) under its catwalk
+  (deck z 11.6, railings, a blue lamp; 354 / 128), 2 its corner (from -x round to +y;
+  500 / 272), 4 a workshop lit from inside (door on the forge's glow, windows, blue
+  neon; 160 / 56), 8 the welding robot over its girder, its arm sweeping the seam (ROCK,
+  4 s; 194 / 172), 16 the foreman robot (a character to come: `LAVA_PROP.foreman`, its
+  name and French line; its antenna blinking; 171 / 156), 32 a worker in orange
+  overalls (129 / 106). All solid (their own footprints). Sloped (island.ts
+  SLOPED_PROPS, span 64): a hue over 64 carries a level lift (lava_walls.py `_lift`:
+  the catwalks' workers up on the deck).
+- `lavafall`: a lava fall down the crater's wall, as `plungefall` (lip z 20, foot at the
+  origin, 14 wide, scaled to the drop), glowing, its streaks running down in
+  `waterfallMaterial`; its crust dark, its splash at its foot (126 triangles; not solid).
+- Their smoke and sparks: `gorgesteam` 2048 (the tall stack's), 4096 (the twin
+  stacks'), 8192 (the furnace's), dark grey plumes; 16384 the welder's sparks, glowing,
+  spraying out of `LAVA_PROP.welder.seam` now and then (side jets). Each placed as its
+  piece, in its own mesh (LOOSE_VARIANTS: not run by Gorge rouage's plumes); landmarks
+  2048 | 4096 | 8192.
+
+Reused rather than made again: the forge valley's `forge`, `crucible`, `minecart` (its
+rails and wagons) and `lamppost`; Circuit Tina's `tinastand` (grandstand and crowd) or
+Gorge rouage's stands (`gorgeworks` 16); Gorge rouage's steam (`gorgesteam`).
+The sheet of their renders: docs/nuit/lava-works/modeles.png.
+### The volcano's crater: Lava Works' new site (`volcano_crater.py`)
+
+Step 1 of the new Lava Works: the terrain only (its track comes later). The volcano
+(Mont Ombaki) 1.3 times wider, a flat-floored crater in it. Random numbers: SEED +
+7100 (the tunnel's sections; the relief's noise is `generate`'s own fbm draws, their
+order unchanged).
+
+- the relief (`relief`, called by `generate` in place of the old cone): the cone
+  (VOLCANO_CENTRE, BASE_R 2 795, BASE_H 450 px) and around CENTRE (23 547, 5 417:
+  750 px north-west of the cone's middle, the valley of forges off its outer wall) a
+  ring: the floor (FLOOR_R 1 320, FLOOR_H 170 px), steep walls up to WALL_R with two
+  ledges (LEDGE), the crest (CREST_R 1 600, RIM_H 640 px, CREST_ROUGH), its outer wall
+  down OUTER px (wider to the west, OUTER_WEST, where the rim road climbs; narrower
+  toward the forges, OUTER_FORGES); the rim's wander (WANDER, LOBES) and the noise
+  of the island's own fbm. In the ring the crater's relief replaces the island's;
+- the lava (`lava_mask`, POOLS): a round lake round a chimney (VENT: a cone rising
+  out of it), a ravine north-west, a low pool west, a basin south-east, all LAVA_H
+  (145 px) deep in the floor with BANK px of banks; `finalize` sets the crater's lava
+  at LAVA_H. The island's lava flag: a kart falling in is fished out as anywhere;
+- the floor kept free (`reserved`: FLOOR_R + 24, in `fin["circuit"]`: no plants,
+  trails, streams or animals), the site `lava-works` on it (SITE: (23 497, 6 377),
+  south, by the future stands); the rim no lookout of the trails' (`rim`,
+  `fin["no_lookout"]`, read by `trails.py`: its belvedere is its own);
+- the rim road (`RIM_ROAD`, the island's road LAVA_RIM in ROADS in place of the old
+  spur, not meandered): from (22 527, 9 102) on the road south-west of the volcano,
+  north up the foot, then three legs across the west wall at a steady climb (LEGS:
+  each point at the radius where the wall stands that high, `radius_at`; ~11 %), two
+  hairpins, onto the crest and along it to the belvedere (BELVEDERE: (23 222, 3 891),
+  north rim, 595 px); its signpost at its start (22 536, 9 165);
+- the plunge (`plunge_line`, `lay_plunge`): from the belvedere's end a straight road
+  down the inner wall to the floor (1 488 px, level PLUNGE_TOP px on the crest, then
+  eased in and out, 40 % at most: steep on purpose), cut into the wall, road flags,
+  parapets (`dress`, PARAPET_STEP) along its open edge;
+- the forges' tunnel (`lay_tunnel`, after the valley of forges is dressed, before the
+  signposts): from the island's road at the valley's mouth (TUNNEL_FOOT (24 687,
+  7 689)) a cutting, the portal (24 512, 7 342), 828 px bored at 7.8 % through the
+  ring (rock over it 64..537 px), out of the portal (24 141, 6 602) onto the floor at
+  (24 085, 6 489) (the grade meets the floor MEET px past it: the approach stays on
+  grade out of the portal); portals `tunnel` GORGE | GEAR (industrial), 18
+  `tunnelsection` (SOOT, LAMP); no roof (not one of the mine's galleries:
+  `hub-lamps.ts`'s uUnderBox untouched); island.json `tunnels` the last (the others
+  keep their indexes); its route given to `signposts.py` as a road, its end a road
+  place of `lava-works` (as the rim road's end);
+- the belvedere: 4 parapets round it and a bench (`hutprop` 2); the Observatoire du
+  Volcan (`open_lands.py`, `observatory_px()`: (24 453, 4 123), north-east rim);
+- the glow (`light`, `neon_rooftop.splash_light`): spots along the crater's lava's
+  edges and the chimney (GLOW_STEP), orange (255, 120, 40), one glow light more
+  (check_island.py GLOW_LIGHTS 29).
+
+Removed from the island: Lava Works' old track (its `circuits.py` entry, its spur
+LAVA_ROAD/LAVA_BEND/LAVA_TRACK, its dome, its island race; the race itself stays in
+the game's data); its valley of forges stays (LAVA_VALLEY). Check: `check_island.py`
+OK; SIGNPOST_SITES: Lava Works' crossroads now the rim road's (22 536, 9 165), the
+alpine path's post (21 268, 6 031), the observatory's (23 221, 3 827).
+
+### Lava Works' track: its fixed line, its parts on the ground (`lava_track.py`)
+
+Step 2 of the new Lava Works (docs/nuit/lava-works/plan-etape2.md, sub-tasks 1 and 2).
+Random numbers: SEED + 8000 (the setts; the second decal + 8001).
+
+- The line, fixed (`lap`): the plans' nine sections (plans.py SECTIONS) fitted to the
+  crater as laid, anticlockwise, 8 972 px a lap. Heights: the plans' are over the lava,
+  here LAVA_H (145) + theirs (map px, the engine's). The floor stands at 170 (the plans'
+  25, not raised to their 40). Corrections: the tunnel 3 level at 345 (plans 200), the
+  lacets 170 -> 345, the high deck 345 -> 425 and its ramp to 445, the landing 395, the
+  spiral 395 -> 170 in 2.2 turns (~100 px between its levels), the twisted ribbons 170
+  -> 157 (the low lane 149: 4 px over the lava), the tower's wall 157 -> 275 (plans
+  130), the grated deck 275 -> 170 over 808 px. Start line (23 477, 6 377), heading east,
+  the grid behind it (the pole north). Sections (start, map px): 1 (23 247, 6 377); 2
+  (23 907, 6 377); 3 (24 497, 5 287) -> (24 517, 5 017); 4 (24 517, 5 017); 5 the ramp
+  then the flight (23 380, 4 598) -> (23 090, 4 692) and its landing; 6 (22 900, 4 754);
+  7 (22 797, 4 897); 8 (22 437, 5 717); 9 (22 497, 6 007).
+- `PIECES` (on the ground: the straight `lw-tribunes`, the twisted ribbons
+  `lw-rubans-entree`, `-basse`, `-droite`, `-sortie`, the foot of 9 `lw-grilles-bas`),
+  `DECK_SPECS` (decks.py DECKS' format, laid: see below), TUNNEL, FLIGHT, WALL (their
+  ends only).
+- The decks (sub-tasks 3, 5, 6; decks.py `island_decks`: DECKS then DECK_SPECS, laid by
+  `lay_decks` on the exported heights), ~16 100 triangles:
+  `lw-lacets` (trestle, 1 706 px, 170 -> 345, into the tunnel's south mouth in its axis:
+  S2's last corner on its line; level its last 150 px, over lava_arch.py's ledge);
+  `lw-pont` (iron, span 120, 1 478 px, out of the north mouth in its axis (S4's first
+  corner on its line, 130 px round, 185 px off the plunge), 345 -> 455 (DECK_TOP, the
+  plans' 310), its ramp 200 px at 15 % to 485 (RAMP_TOP, the plans' 340): `lip` "end",
+  `land` `lw-reception`); the flight (FLIGHT_RUN 120 px across the ravine, the lip
+  over its near bank): lip_landing lands it on the reception from 1.2 px a tick (130 px
+  at 1.3, 141 at 1.4, 165 at 1.6), short of it in the lava under 0.9, on the far bank
+  under the reception at ~1.0 (to be a fall of the race: lava_race.py), on the spiral's
+  floors at 3.5..4; its RINGS (decks.py `rings`: 28, 68 and 108 px from the lip,
+  RING_R 30 px, neon blue #3aa8ff, violet #b45cff, gold #ffc23a; laid at (23 259,
+  4 638, 490), (23 221, 4 650, 482), (23 183, 4 663, 468)): through all three the
+  flight lands 182 px out at 1.3, 200 at 1.4, 240 at 1.6, 290 at 2.4 (the reception
+  ends 405 px out), the slowest landing without them (1.2) through two or three of
+  them, 1.0 through the first two lands at 122 (else in the lava); at 200cc's full
+  speed (LIP_FULL 2.74 and 3.02) through the rings (their boost capped, RING_TOP 2.0:
+  3.0 px a tick in the air at most) on the reception too, 364 and 386 px out, 304 and
+  341 without them; boosted beyond (an object), on the spiral's top floor (3.4 to 4.0)
+  or down on the crater's floor (a fall), never on a rail up to 4.45; `lw-reception`
+  (iron, RECEPTION_HALF 64, LANDING 305 px at 395 (285 at first: the spiral's entry
+  moved 20 px on), `catch` "start", `bare` from HELIX_BARE (~260 px: where a bent's
+  frame, its legs leaning out, would reach the spiral's walls) before its end to its
+  end: one bent on the ravine's far bank, its end on the spiral's top floor; no bent
+  straddling the spiral's lower floors any more: its braces across their roadway read
+  as an obstacle, the player's word, and `gauge_faults` tells one); `lw-spirale` (helix
+  round SPIRAL, radius 200 (150 at first: too tight at 200cc, the player's word; its
+  middle ~54 px further south, its entry where the jump's way meets it), from 252
+  degrees, 2.2 turns, way -1, 395 -> 170, its top level HELIX_LEVEL 220 px where the
+  landing joins it, 9.0 % at most, 73 px between floors at least; `rim` 20: its walls
+  as far out as the landing's rails; its columns over the west pool's edge turned off
+  the lava: check_line checks each station as decks.py `_columns` turns it); `lw-grilles` (iron, 808 px, 275 -> 170 from the wall's top).
+  Their conveyor belts (decks.py `belts`): BELT_DECK on `lw-pont` 600 to 880 px along
+  (between the plans' two ladles, ~35 % and ~65 % of section 4: none under them; 400
+  px before the lip, its ramp untouched), the left lane fast first; BELT_GRATES on
+  `lw-grilles` 200 to 600 px (past the wall's seam, before its foot), the right lane
+  fast first, phase 3 s (its swaps half a cycle after the deck's).
+  BULGE is 0 (the helix's radius one all round).
+- LANDINGS / `lay_landings` (island1_map.py `lay_lava_track`): TEMPORARY, a level pad at
+  WALL_TOP (275) under `lw-grilles`' start, 48 + PAD px along the wall's end, HALF + 24
+  px across, its sides sloping over PAD_SIDE (no spike), until the tower's wall is laid
+  (then removed).
+- `check_line`: the legs unbroken (2 px), grades 16 % at most, inner edges 40 px round
+  at least, DECK_CLEAR 40 between two levels (65 at least), no deck over the lava longer
+  than a span with no dry place for a pier (helix posts 12 px off the roadway), the
+  plunge 180 px off and the tunnel's mouth 130 px off (185 and 138 today); 8 748 px a
+  lap now.
+- `lay_bed` (island1_map.py `lay_lava_track`, after Gorge rouage's track): each point the
+  nearest piece's by its edge (the two lanes side by side), the ground brought to its
+  profile over its half + BED, eased over EASE beyond (the lava round it left level),
+  the lava taken out under the bed (`fin["lava"]`, A_LAVA); the road's flags, the
+  ribbons (half 52; the lanes 40, 46 px off the road's line, a 12 px gap). `low_walls`:
+  `parapet` sections between the lanes. `decals`: one per group (the ribbons 960 px;
+  the straight and the foot of 9 896 px), basalt setts, a stone border, yellow and black
+  kerbs in the bends, an iron grating with yellow bands at the foot of 9, the start's
+  chequers and eight grid boxes.
+- volcano_crater.py changed with it: the ravine across the jump's flight (90 x 150 px),
+  the west pool along the ribbons (300 x 210 px), the site `lava-works` on the straight
+  (23 497, 6 377: its arch across the track, check_island.py arches).
+- check_island.py runs `check` (the line, the pieces at their profile within 3 px,
+  on their road, off the lava; `lw-rubans-sortie` to its very end now: the tower's
+  forecourt at its level beyond it, `lava_tower.py`). `python tools/hub/lava_track.py
+  [island dir] [--plan] [--views DIR]` draws etape2-trace.png and etape2-profil.png.
+
+### Lava Works' anti-gravity: the twisted ribbon and the furnace tower (`lava_tower.py`)
+
+Step 2 of the new Lava Works, sub-tasks 7 and 8 (docs/nuit/lava-works/plan-etape2.md).
+Random numbers: SEED + 8300 (the wall's image's grain; the roof's decal's).
+
+- **The twisted ribbon (7)**: `ribbon_zone`, an AntiGravityZone along the right lane
+  `lw-rubans-droite` (its centre line from ZONE_FROM 100 px after its start to 100 px
+  before its end, a point every 6 px; half 40, no curb, `side` 1, ZONE_ANGLE 60,
+  ZONE_FLAT 0.25, ZONE_RAMP 120, `wall`, neon #3aa8ff): the lane curls up on its right,
+  the low lane stays flat. The rock it climbs (`lay`, `_ridge_height`): a basalt ridge
+  along its right edge, from circuits.py `zone_wall_foot` (the rock's foot under the
+  curled half's top edge, 3 px up per px across) to a crest RIDGE_RISE 56 px over the
+  lane (RIDGE_TOP 12 px wide), down RIDGE_BACK 2 px per px into the west pool's lava
+  (taken out where the rock stands). The lane slopes (165 -> 157): circuit_features.py
+  checks a `wall` zone level ACROSS (its ground less its centreline's, the karts'
+  ground there: hub-antigravity.ts), its low side no wider than its road and room (the
+  low wall's `parapet` beyond: 46 px off the lane's line).
+- **The furnace tower (8)**: TOWER, the relief's block (its top's points x 22 336 to
+  22 624, y 5 808 to 6 032, the corners off by a median of each 3 x 3: no lone spike,
+  its south-east corner cut square to the descent's way a cell past its start), its
+  top at TOP 275 (lava_track.py WALL_TOP, the plans' 130; the crater's wall kept where
+  higher, at its south-west corner); its north face between the foot's row (y 5 792) and
+  the rim's (5 808), one cell. The forecourt (`_apron`): the lane's level BASE 157 over
+  the sheet's ends and 24 px more, from 110 px before the edge to the foot, eased into
+  the floor over 32 px (not the lava): the ribbons' end runs onto it without a step.
+- **The wall (8)**: `WALL_FOLD`, a wall_fold.py `WallFold` (Gorge rouage's wall made
+  general: any straight edge), its edge along y EDGE_Y 5 776 from x 22 352 to 22 528
+  (the tower south of it: the sheet's way +y), RADIUS 16, BEFORE 80, AFTER 32, rise 118
+  (157 -> 275), depth 168.3, `under`. Its lane (wall_fold.py `turtle_lane`): from the
+  ribbons' end (22 437, 5 717), heading their way (34.2 degrees west of south), 25 px
+  before it, a bend left of LANE_R 95 px (inner edge 43) through the foot's quarter pipe
+  to 34.2 degrees east, the same bend back right up the face (an S), straight up over
+  the rim, out at x 22 453; 263 px. Its image `src/assets/img/maps/lava-tower-wall.png`
+  (`python tools/hub/lava_tower.py`: the gorge's, soot-dark plates). The seam at the
+  top moves the kart 104.3 px north onto the roof, at (22 453, 5 840).
+- **The roof's road** (`roof_line`): from there a bend left of 338 px then 18 px
+  straight to DESCENT (22 497, 6 007), the descent on grates' start (`lw-grilles`'
+  first point, heading its way: 26.6 degrees east of south), 174 px at 275; its road's
+  flags and a ribbon (half 52), its decal (`decal`: the lane's steel deck, blue neon
+  borders, chevrons, hazard stripes at the descent). The lane's flat start on the
+  forecourt is flagged road too. `dress`: the props on the tower, round it, on the
+  forecourt and the ridge removed (and wall_fold.py `clear`); a blast furnace
+  (`lavaworks` 4, scale 100, turned 90) and its smoke (`gorgesteam` 8192) on the roof's
+  east part, cyan neon lamp posts (`roofprop` 32) along the roof's road (every 56 px,
+  66 px off its line, on the top only) and at the forecourt's two corners. The roof's
+  rail (`roof_rails`): Toit Néon's concrete barriers with their neon tube (`roofprop`
+  8, BARRIER 18 px each at scale 100, solid) end to end along the top's outline,
+  RAIL_INSET 8 px in from it: its west, south and east sides, the cut's ends and the
+  north rim east of the sheet; open where the lap comes in (the sheet's north rim,
+  RAIL_SHEET px beyond its ends) and where it leaves (the descent's mouth, RAIL_ROAD
+  px either side of its line), never on the roof's road (34 barriers, 6 on the south
+  side: a kart driving straight on from the wall's top is stopped there, no longer
+  dropped under the grates). check: every barrier there, the south ones on the roof.
+- The grated deck's start (`lw-grilles`, its first 60 px at 275) on the roof: lava_track.py
+  LANDINGS' temporary pad under it removed (LANDINGS empty). The right lane's ribbon
+  cut where the ridge's rock stands under its edge (`ribbons`, as circuits.py's wall
+  zones'), the rock and the lane's ground from a cell in from its low edge kept as
+  laid by the roads' evening (`fin["walls_kept"]`); circuit_features.py checks a wall
+  zone's ground from a cell in from its low edge (the low lane's slope beyond).
+- island1_map.py: `lay` after `lay_lava_track` (its ribbon among the track's roads),
+  `dress` after the gorge's wall's clearing, `group` into features.json (a group of its
+  own, `lava-works`, its box the ribbons' decal's square: the zone's surface is drawn
+  from it), `decal` with the circuits'. check_island.py runs `check`: the zone and the
+  fold as this module has them, the wall (wall_fold.py `check`: foot and rim level,
+  the forecourt, the lane in its sheet, its bends, nothing in its way) and the lap
+  across it (the ribbons' end, the seam, the roof's road, the descent's start: 2 px at
+  most), the roof level under its road, its road's flags, the right lane at its
+  profile, the ridge's crest over it, no prop on the roof's road. `--write [island
+  dir]` writes the group into an exported island's features.json, `--views DIR`
+  draws etape2-antigrav-dessus.png, `--test` its own checks.
+### Lava Works' race on the island (`lava_race.py`)
+
+Step 2 of the new Lava Works, sub-tasks 9 and 10 (docs/nuit/lava-works/plan-etape2.md).
+The race « Lava Works » is raced in the crater, on the island itself, as Gorge
+rouage's « Cité rouage » (`gorge_race.py`, whose racing line, K1999's `racing_offsets`,
+is reused): its races.json entry is made from the island as exported (`race_data`,
+added by circuit_races.py `island_only`, checked by its `check`; check_island.py
+prints `lava race`). The id stays `lava-works` (its scores, cups and menus read it):
+the hub launches the island's race when races.json has it (HubService.raceCourse),
+its map apart stays the menu's. Its random numbers: the island's SEED + 8030 (none
+drawn: all computed).
+
+- **The axis** (`axis`, `_legs`): lava_track.py LAP on the island: the ground's pieces
+  on the island's heights, the decks as exported (island.json `decks`), the tunnel's
+  floor at 345, the jump's flight (straight from the lip at 485 to the landing at
+  395), the tower's wall (lava_tower.py WALL_FOLD `line`: its lane in its sheet at the
+  foot's 157), then the roof's road at 275 (`roof_line`), unrolled at the seam (the
+  roof and on moved back by it, 104.3 px). The start line at (23 477, 6 377), heading
+  east (`direction` 90), the grid behind it (lava_track.py `grid_boxes`).
+- **The racing line**: STEP 6 px, EDGE 26 px from the edge, the bends cut on their
+  inside (OUTSIDE 4 px, DECK_INSIDE 12 px on a deck), the tunnel's room told TUBE_NEAR
+  72 px either side, dead on the axis SEAM_NEAR 70 px before the wall's top to SEAM_PAST
+  14 past it, and FLIGHT_NEAR 160 px before the lip to 20 px past the landing (the jump
+  taken straight): 1 397 points, 8 383 px (the axis 8 886).
+- **The checkpoints** (MARKS, 19 with the start line), each with its level
+  (`levels`): three on the lacets, three on the high deck (the tunnel's north mouth,
+  its bend, the ramp's foot), none on the landing (a kart at 200cc flies over most of
+  it more than CHECKPOINT_LEVELS 40 px over it, boosted onto the spiral's top floor
+  beyond it: a checkpoint missed there, the player's word), SPIRAL_MARKS 7 down the
+  spiral (the first ~200 px in, past every landing; one every 0.31 turn: hub-race.ts nearestIndex looks for a kart among the points between
+  its last checkpoint and its next whatever their height, so no stretch between two
+  checkpoints passes over another: `check`, SEGMENT_RISE 40 px within NEAR_LEVEL 104
+  px), the ribbons' entry (`wide`: its gate sealed past the road's edges, a kart
+  thrown wide out of the spiral's foot at full speed validates it; none on either lane: a kart drives the one it likes, the
+  low one under the rising lava for a while), the wall's foot (FOOT_BEFORE 50 px before the
+  fold) and top (TOP_AFTER 2 points past the seam: found past the seam, the sheet
+  under the roof crosses its line lower), the descent's middle and its foot (sealed:
+  SEAL 110 px on the floor), the start line.
+- `falls` "checkpoint": a kart fallen is carried back to its last checkpoint
+  (hub-race.ts: FALL_DROP; and FALL_GAP: a kart down off the road 40 px and more under
+  the line's ground at its nearest point is carried back at once, notice « Chute »).
+  The jump missed at 1.15..1.4 px a tick lands on the ravine's far bank under the
+  landing: carried back to the ramp's foot's checkpoint; slower (or at 1.5, against
+  the landing's end), into the ravine's lava: a fall, put back there too; from 1.6 on
+  the landing. The lava everywhere is a fall at once (the island's lava: water
+  without depth); the rising lava over the low lane too, put back at the last
+  checkpoint (the ribbons' entry, dry: hub-race.ts `flooded`).
+- `dryLine` (`dry_line`): the line's stretch along the low lane (128 points) moved
+  onto the right lane's centre, eased from one to the other over the lanes' first and
+  last DRY_EASE 110 px (side by side there, no wall yet): the AIs' while the rising
+  lava would cover the low lane before they are through it (hub-race.ts `lineOf`:
+  chosen from 60 points before, at the kart's speed, x1.4 and 1.5 s more, then kept
+  along the stretch); the same indexes as the line (an AI switches lines without
+  losing its place). `check`: on the right lane's centre where the lanes are apart,
+  its ends the line's.
+- `boxes` (ROWS, 4 of 4): past the start line, on the high deck past the tunnel, on
+  the ribbons' entry, on the descent's last straight; `over` (the mini-map): the line's
+  stretches over another one (the landing and the spiral's upper turns; the wall's
+  sheet left out, drawn where it is seen, `sheets`); `dome` DOME 240 px round the line.
+- Its site (volcano_crater.py SITE, (-70, 960) from the crater's middle): over the
+  start line, (23 477, 6 377).
+- Tests: `src/app/engine/hub/race/lava-bench.spec.ts` (on the island as exported: the
+  seven AIs round a lap at 200cc, none carried back, none fallen in the spiral, every
+  one over the jump onto the landing, 3 502 to 4 276 ticks; the jump cleared at full
+  speed; missed at 1.2 px a tick: carried back at once; at 1.0: into the lava, put
+  back; the rising lava: a kart left on the low lane falls in when it is high, put
+  back on the ribbons' entry; two laps at 200cc with the lava's cycle from the start:
+  the AIs take the dry lane 7 times out of 14, none falls in, 8 490 ticks), and
+  island-races-bench.spec.ts (two laps at 150cc and 200cc: 12 176 and 8 408
+  ticks). `python tools/hub/lava_race.py [island dir] [--view out.png]` prints the
+  entry's numbers and problems (the view: the line, white where it is over another,
+  the checkpoints, the boxes, the dome).
+
+### Lava Works' rising lava over the twisted ribbons (`lava_track.py` `lava_rise`)
+
+Step 3 of the new Lava Works (the dangers), section 7: the crater's lava by the
+twisted ribbons rises over their low lane for a while, again and again, and goes
+down; the right lane, twisted up its basalt ridge, stays dry (docs/nuit/lava-works
+3-rubans-tordus.png, D). features.json's `lavaRise` in the `lava-works` group
+(lava_tower.py `group`, from the heights as exported; engine: hub-lava-rise.ts):
+
+- `polygons`: the ground it floods at its high level, the low lane's strip (RISE_LANE
+  56 px from its line) and the west pool (volcano_crater.py POOLS[3]) grown by its
+  bank, where the ground is under RISE_HIGH, the right lane's strip kept out; a cell
+  over their edge (the sheet's border under the ground beside); two parts today (the
+  low lane's side, the lava behind the ridge), 134 points.
+- `low` 145 (LAVA_H), `high` 154 (RISE_HIGH: 5 px over the low lane at 149, 1.8 px
+  under the right lane where they join, its lowest); `times` RISE_TIMES 20 s low, 3 s
+  of warning (the lava boiling, its spouts, the lamps flashing; its last `up` 1 s
+  rising), 8 s high, 2 s going down (the lane covered through its first half).
+- `lane`: the low lane's line where it is under the high level; `lamps`: two warning
+  lamps on the low wall's ends (where the lanes part and join, RISE_LAMP 14 px over
+  them); `spouts`: RISE_SPOUTS 12 sites along the low lane (SEED + 1).
+- The clock: a race's time since its start (the same for its players together); on
+  the island, the hub's clock (HubClockService `total`: an online party's guests
+  follow their host's). A kart on the ground it floods under the lava falls in: on
+  the island put back on the last safe place (never on that ground), in a race at
+  its last checkpoint. The AIs take `dryLine` (lava_race.py). The mini-map draws the
+  low lane red while it is covered. Its look: one flat unlit sheet over the polygons
+  (a 32-texel crust texture drifting, its colour the island's lava, brighter and
+  pulsing while it boils, ~3 Hz), the spouts' blobs one instanced mesh (36), the lamps
+  a post and a bulb each. `hubDebug.lava("low" | "warn" | "high")`, `hubDebug.lava()`.
+- `check_rise` (lava_tower.py `check`, check_island.py `lava tower`): features.json's
+  is this module's, the whole low lane under its high level inside the polygons, the
+  right lane out of them and over the high lava (RISE_DRY 1 px at least).
+- Tests: hub-lava-rise.spec.ts (the cycle, the ground covered), lava-bench.spec.ts.
+
+### Lava Works' rock arch over the tunnel 3 (`lava_arch.py`)
+
+Step 2 of the new Lava Works, sub-task 4 (docs/nuit/lava-works/plan-etape2.md).
+Random numbers: SEED + 8200 (the outline's wander, the crown, the cracks, the first
+lamp).
+
+- `shape`: an isolated spur on the floor's east side round lava_track.py's TUNNEL (its
+  plan a superellipse, BODY: 34 px past each portal along the axis, 132 px half wide,
+  its middle 16 px east of the axis; WANDER 14 px), sheer flanks (CLIFF: over 22 % of
+  its inside), its crown 130..190 px over the tunnel's floor, rough; ~340 x 270 px, its
+  top at ~534 (364 over the floor 170). Off the wall's foot (~1 150 px from the crater's
+  middle at most), its fall's pool and its scree.
+- The tunnel (`lay`, after `dress_lava_walls`), as gorge_track.py's: level at 345
+  (TUNNEL_Z) from a (24 497, 5 287) to b (24 517, 5 017), 270 px, tunnels.py's flags,
+  `open`, no roof (hub-lamps.ts mineGalleries keeps the roofed ones only: the mine's
+  under-box does not grow); the faces over its portals capped at HEAD (64 px), rising
+  FACE (3) px per px behind and beside; the rock 64..189 px over the tube. Its portals
+  `tunnel` GORGE | GEAR (south), GORGE (north); 6 sections `tunnelsection` ROCK (the
+  underworld's dark tube) with a LAMP every other one. The last of the island's tunnels.
+- The ledges: the ground exactly at 345 out of each portal over LEDGE (64) + a cell
+  along the deck meeting it (lava_track.py DECK_SPECS: `lw-lacets`' end, `lw-pont`'s
+  start: it leaves b ~28 degrees west of the axis) and LEDGE_HALF (60) either side,
+  and along the axis (check_island.py MOUTH_ALONG), INTO (18) px into the portal's strip;
+  a sheer drop beyond (a lone point 56 px off its neighbours' median brought to it:
+  the ledges' outer corners, a cliff's notch; their core, CORE 60 px out, 44 across,
+  kept at 345).
+- `decal` (448 texels, a texel a px, nearest): dark basalt, the cracks (a noise's zero
+  lines: an orange rim, a yellow core), transparent off the spur and on the ledges, its
+  foot faded; on the flanks the cracks drawn from above run down as streaks.
+  `light_spots` (added to `volcano_crater.light`): a spot every 90 px round the flanks.
+- `check` (check_island.py): its tunnel among the island's, not roofed, its ledges at
+  345 (0.05 px) 0..32 px out across the lane, its crown 130 px over the floor at least,
+  no road nor lava on it, off the wall's foot. `python tools/hub/lava_arch.py [island
+  dir] [--plan] [--views DIR]` draws etape2-arche-dessus.png and etape2-arche-coupe.png.
+
+### The crater's walls and rim: Lava Works' decor (`lava_walls.py`)
+
+Step 4 of the new Lava Works: the walls and the rim dressed, the floor left to the
+race's track (`lava_track.py`): nothing on the floor but the falls' pools. Random
+numbers: SEED + 8100 (the scree's clumps, the workers' turns).
+
+- the benches (`benches`, called by `volcano_crater.relief` on the wall's u): level
+  terraces held at one u across the wall, eased back to it (EASE along and behind,
+  EASE_FRONT under them: a buttress, no spike): high ones (HIGH, u 0.667, ~515 px)
+  under each tall piece, a corniche part way up (MID, u 0.38, ~375 px) along
+  CORNICHES; no tall piece under the rim road's crest stretch (185..258 degrees: its
+  lowered bed's banks ease down the wall's top) nor over the plunge or the tunnel;
+- the tall pieces (TALL, `lavaworks` 1 / 2 / 4 at 120..140 %, LANDMARK_VARIANTS and
+  their far models): 3 stacks (42, 80, 330 degrees), 2 twin stacks (92, 129), 2 blast
+  furnaces (31, 149), 64..119 px over the rim; their smoke `gorgesteam` 2048 / 4096 /
+  8192 (gorge_machines.py S_LAVA: not its own);
+- the falls (FALLS, `lavafall`, 5: 166, 185, 215, 243, 2 degrees): their foot FALL_IN
+  px inside the wall's foot, scaled to the drop from the corniche to the lava (~230
+  px); their pools (`pools`, added to `volcano_crater.lava_mask`): half an ellipse
+  against the wall's foot (POOL: 80 px along, 46 px into the floor), the lake's lava;
+- on the corniche: 3 gear trains (GEARS, `lavaworks` 16, east), 2 pipe runs (RUNS:
+  south-west 103.., north-east 339..; a corner, 5 sections, a lit workshop, 2 workers:
+  `lavaprop` 2, 1, 4, 32; the workers on the corniche beside the catwalk) and 3 more
+  workers up on each catwalk (DECK_WORKERS, 1.3 / 2.9 / 4.5 sections from the corner:
+  `lavaprop` 32 lifted onto the deck, DECK 11.6 model units over the section's ground,
+  its hue's lift code over KIT_SPAN 64; facing along it or over a rail). `check`: 4 at
+  least lifted;
+- 2 gantry cranes on the crest (GANTRIES, `lavaworks` 8, 25 and 110 degrees, along it);
+- the scree (SCREE_*): ~50 dark rocks and boulders (tint 4) on the wall's level spots
+  only (its benches, its ledge: 20..180 px past its foot, SCREE_TRIES spots tried each,
+  level within SCREE_LEVEL px per px of the rock's radius), none by the plunge, the
+  tunnel, the track's tower wall (138..158), the falls nor the pieces; `settle_rocks`
+  (on the heights as written, before platforms.py) removes any rock or boulder on the
+  walls hanging off the slope (the scree, the island's own: they stood on their middle,
+  their downhill side in the air, read as floating blocks or holes), and the check
+  fails on one;
+- the light (`light_spots`, added to `volcano_crater.light`: no glow light more): the
+  falls (foot and part way up), the furnaces' tapholes, the workshops.
+
+Check (`check`, check_island.py): 4 falls at least, each with lava at its foot
+(`lavafall` among WET_OK); the wall's and the rim's pieces off the lava, on level
+ground (8 px), the tall ones RIM_OVER px over the rim. Views:
+docs/nuit/lava-works/etape4-parois.png (top), etape4-belvedere.png, etape4-cascades.png.
+
+### The crater's floor: Lava Works' venue and life (`lava_floor.py`)
+
+Step 4 of the new Lava Works, its floor round the track (the walls: `lava_walls.py`).
+Every piece at a fixed place (map px, chosen on the exported island: the track and its
+decks are fixed), off the track, the lava, the tunnels' mouths and the decks' piers,
+never under a deck lower than its top (HEIGHT, CLEAR px more). Random numbers: SEED +
+8400 (the wagons, the workers' turns, the ore heaps). Called after `lay_lava_arch`.
+
+- the venue along the start straight (y 6 377): 2 covered grandstands and their crowd
+  (`tinastand` 1 at 140 %, Circuit Tina's: ~4 800 triangles each near, 226 far) south
+  of it either side of the start line (x 23 300 and 23 700; the race's arch over the
+  line is hub-markers.ts's, the site's), the timing tower (`tinastand` 2, at 60 %:
+  ~65 px high, a stand's scale; 130 % towered over them) in the infield by the line, 2 chequered flags (`tinaprop` 4) short of it, 7 lamp posts;
+- the ore line (RAIL_LINE: an arc at 1 272 px round the crater's middle from 56 to 28
+  degrees, between the S-bends' first trestles and the wall's foot, then north up the
+  east floor): `minecart` rails (6th number 1) from beside the forges' tunnel's mouth
+  to the depot under the east wall's gears, wagons of glowing ore (6th number 0: a
+  train of 3 at the depot, a few on the way); the depot: a lit workshop (`lavaprop`
+  4), a crucible, two heaps of dark ore (rocks, tint 4), 2 workers;
+- 5 welding robots (`lavaprop` 8, their sparks `gorgesteam` 16384 on the same place
+  and turn) facing a pier: 3 by the S-bends' trestles, 2 under the foundry's high
+  deck (~200 px under it), a worker by 4 of them;
+- the foreman robot « Boulon » (`lavaprop` 16) on the floor at the forges' tunnel's
+  mouth, facing it (no talking characters on the island: LAVA_PROP.foreman's line not
+  shown yet), a worker beside him;
+- 2 decorative ladles (`lavaworks` 32, their lip, model +x, toward the lava) on the
+  big lake's south-east and west banks (the pouring ones, the race's dangers, will
+  hang over the foundry's high deck: nothing of the floor's there);
+- 2 more lit workshops south of the straight's ends, a worker each;
+- the light (`light_spots`, added to `volcano_crater.light`): the workshops, the
+  welders' arcs, the lamp posts, the timing board, the ladles' pots.
+
+`dress` drops (and prints) a piece on a road, a tunnel's flag, the lava or off the
+floor's level (6 px); `check` (check_island.py): every piece laid, on the floor's
+level, none on a road, in the lava, at a tunnel's mouth (70 px), on a pier's leg
+(18 px past its footprint) nor under a `lw-` deck lower than its top + CLEAR. ~72
+pieces, ~19 000 triangles near (the grandstands ~9 600 of them, the rails and wagons
+~3 500). The notebook: « Fonderie du Volcan » (`carnet-catalog.ts`, region volcan,
+biome volcano, radius 300: the grandstands, the tunnel's mouth, the plunge's foot; its
+photo `assets/img/carnet/fonderie-volcan.webp`; its view tuned in hub-place-view.ts:
+the grandstands from the track); « Lava Works et la vallée des forges » is now « La
+vallée des forges » (its id `lava-works` kept, its points the valley's).
+`python tools/hub/lava_floor.py [island dir] [--view PNG]` checks an exported island,
+draws etape4-fond-dessus.png.
+
+### Lava Works' dangers: ladles, spouts, the chimney's bombs (`lava_hazards.py`)
+
+Step 3 of the crater's track: its dangers, as traps of the circuits' (a group of
+features.json of its own, `lava-works-dangers`, added by island1_map.py's
+write_features; the engine: `traps/lava-trap.ts` for their logic, `traps/lava-traps.ts`
+for their runners, run by hub-features.ts with the races' traps). Places computed from
+the fixed line (lava_track.py `pieces`, `_deck_line`), heights the track's (`z`: a
+kart on another level is left alone):
+
+- two `ladle`s on the foundry's high deck (`lw-pont`, 520 and 900 px from the tunnel's
+  mouth, never by the ramp, its lip and the rings: RAMP_CLEAR): the factory's ladle
+  (hub-props.ts LAVA_WORKS.ladle, `lavaLadlePieces`: its portal and its pot round its
+  tilt axis) drawn 3.1 px a model unit, its legs either side of the 104 px deck and on
+  down to the floor. A loop of 7.2 s (the second one 3.6 s later): 1.5 s of warning
+  (the pot shivers, its molten top glows, an orange shadow blinks on the band), it
+  tips (the shadow 3 px wider each way as it warns, a glowing fence 7 px high round
+  it, fading upward: read edge on from the kart's low camera), ~2 s of pour (a curtain of molten iron onto a 40 px band ~60 px ahead of the
+  portal, splashes), it rights itself, the puddle cooling. Each pour's side in turn
+  (`pours`: -1 the left half, 1 the right, 0 the whole width);
+- three `spout`s by the road's edge: the twisted ribbons' way out, the start straight's
+  lake side (west of the line), the spiral's foot (outside it): a crusted vent that
+  bubbles and casts its shadow for 1.5 s, then throws an arc of lava blobs (one
+  instanced mesh) over the road's edge for 1.4 s every 5.4 s;
+- `bombs` of the lake's chimney (volcano_crater.py VENT, its mouth at 206): world/
+  volcano.ts's bombs, smoke and blasts, on a fixed rhythm (every 8 s from 3 s), one
+  bomb on each of four ZONES (the lacets twice, the grates' foot, the high deck's
+  start), each zone's next target each eruption; their shadow blinks where they fall
+  for 2.6 s, `bold` (VolcanoOptions, Lava Works' only): a thicker ring, 1.4 times its
+  size at the launch shrinking onto the blast, pulsing.
+
+In a race, the race's clock (deterministic from its start, the same on every side of a
+race together); elsewhere the group's own clock. A kart caught spins out (the traps'
+hit: slowed, no control 1.1 s, no death); the AIs wait before a danger as before a
+laser (traps.ts `aiActions`, the trap's level checked: `threat`'s `h`).
+`python tools/hub/lava_hazards.py` prints the group and checks it (the ladles off the
+ramp, every target and splash on the road). Bench: lava-bench.spec.ts runs the race
+with them (the AIs' mean lap +1 %, one hit). Its random numbers: SEED + 8500 (none
+drawn).
 
 ### The mushroom forest's treants (`treant.py`)
 
@@ -2798,7 +3329,9 @@ Today (base px, props, the export's summary):
   (`lamp`). 877 props (160 faces, 120 base, 253 parapets, 53 gallery sections, 70 rail
   sections, 2 portals, 2 gates, 5 nobori, 1 keep, 8 turrets, 1 finish). The
   village's `_road_axis` skips the spur (SPUR_NEAR).
-- Lava Works (`lava-works`, `built` with its void's heightmap): x0 25 904, y0 8 320, no
+- Lava Works (`lava-works`): no longer laid into the island (its site now the
+  volcano crater's floor, `volcano_crater.py`; the paragraph below kept for its history).
+  Was: `built` with its void's heightmap: x0 25 904, y0 8 320, no
   turn, biome `forgevalley` spilt 16 cells, road half 52, base 47 px. In the lowland at
   the volcano's eastern foot, below its valley of forges (LAVA_VALLEY (0.875, 0.36),
   FORMER_SITES and KEPT_PLACES), 680 px from the sea (coast_sites.py's CIRCUIT_CLEAR is
@@ -3109,7 +3642,7 @@ dressed: its site dressed by a module of its own; building: `race_buildings.py`.
 | frost-peak (Frost Peak) | outdoor | laid (`fit`, `run`: its relief, tunnels, chairlift), its station on the pass (`frost_pass.py`) |
 | ice-arena (Patinoire Glacier) | arena | laid |
 | volcano-jungle (Jungle Volcanique) | outdoor | laid (the volcano, its lava, its road) |
-| lava-works (Lava Works) | outdoor | laid (`built`), its valley of forges (`forge_valley.py`) |
+| lava-works (Lava Works) | outdoor | raced on the island in the volcano's crater (`lava_track.py`, `lava_tower.py`, `lava_race.py`: its entry made from the island, its map apart the menu's), its valley of forges (`forge_valley.py`) |
 | crater-arena (Cratère) | arena | laid, a gate through its rim |
 | alien-ship (Vaisseau alien) | indoor | teleport pad on the crash crater's rim (`alien_crash.py`) |
 | illusions (Route des illusions) | outdoor | not on the island any more (a race of the menu's alone): Gorge rouage stands where it was (`gorge.py`) |
@@ -3146,8 +3679,7 @@ relief; start 6 442, 4 457) and Jungle Volcanique (start 24 250, 8 782: its volc
 crater lake and streams the island's lava, inside its dome and off its road, the
 island's own volcano 2 700 px north of the dome; its eruptions, `world/volcano.ts`'s
 lava bombs, are its map apart's only: not on the island for now; its relief, the
-circuit's heightmap, laid with it), Lava Works (start 26 112, 8 480: its causeway over
-the island's lava, a kart falling in put back on the line at once) and Neon Harbour
+circuit's heightmap, laid with it) and Neon Harbour
 (start 2 649, 9 142: its containers the road goes through open, their walls solid,
 `harbourtunnel`; its sea, canal and the channel under its bridge the island's water),
 each with the default margin. Frost Peak's line
@@ -3222,8 +3754,8 @@ Migrating a circuit:
    (the exported island read from the disk through a stubbed `fetch`: its regions,
    props' solids, `features.json`'s walls, banks and anti-gravity walls, the traps
    left out; 7 AIs, 2 laps at 150 and 200cc, 2 carried back at most: today none, on
-   Circuit Tina, Frost Peak, Dédale Ninja, Jungle Volcanique, Lava Works and Neon
-   Harbour; under 1 s each).
+   Circuit Tina, Frost Peak, Dédale Ninja, Jungle Volcanique and Neon Harbour; under
+   1 s each).
    A kart carried back there: trace it (its place, speed, rotation, line index, road
    flag a tick) back to where it left the road; a bend its line takes too tight for
    the AIs' turning: `hug` (above).
@@ -3354,8 +3886,9 @@ Valhalla's spur road ended 40 px from its arch's east pillar: its bend and end 8
 
 ### Lava Works' valley of forges (`forge_valley.py`)
 
-Lava Works' site (the volcano's south-east foot; its track is laid into the island,
-see "Circuits laid into the island") is dressed as a valley of forges. `export` calls
+The volcano's south-east foot (Lava Works' old site; its track no longer on the
+island, its new site the crater's floor, see "The volcano's crater") is dressed as a
+valley of forges. `export` calls
 `dress_forge_valley` right after the trails (SEED + 2024; the valley's plants, CLEARED,
 removed). The valley's frame: its axis the way the road comes in (AXIS_LOOK), its
 centre SHIFT px past the site, an ellipse HALF_LENGTH x HALF_WIDTH px. In it:
@@ -4776,8 +5309,8 @@ Step 3 of Gorge rouage (see "Gorge rouage"): the mechanism, and two decks to try
   platform). Two decks, or two turns of one, may lie one over the other: each kart is
   on the one it came by (the highest it can step onto at its height).
 - **Its styles**: `trestle`, `iron` (the same bents and rails in dark iron, planks on
-  top: Gorge rouage's north-west viaduct), `stone` and `suspended` (a rope bridge, see
-  below); `span` sets a deck's piers closer than 96 px (the stone bridge's: 60).
+  top: Gorge rouage's north-west viaduct), `stone`, `suspended` (a rope bridge, see
+  below) and `helix` (a spiral ramp, see below); `span` sets a deck's piers closer than 96 px (the stone bridge's: 60).
 - **A rope bridge** (`suspended`): no pier between its two ends, but a portal at each
   (`_portals`, island.json's `piers`: its end, the posts' top PORTAL 34 px over the
   deck, its two posts PORTAL_OUT 5 px beyond its rims on the ground). `sag` droops it
@@ -4831,14 +5364,142 @@ Step 3 of Gorge rouage (see "Gorge rouage"): the mechanism, and two decks to try
   ravines of the north mountain are shallow (60 px at most across 120 to 300 px,
   searched along its trails and over its whole range): this one is the deepest with a
   place at one end and level ground at both.
+- **A helix** (`helix`, Lava Works' spiral `lw-spirale`, lava_track.py): a spiral ramp of
+  steel, its floors one over the other. Described by `helix` instead of `line`:
+  `{"centre": (x, y), "radius": 150, "from": 0, "turns": 2.5, "way": 1}` (its centre
+  line's radius, its start's angle in degrees, 0 east, 90 south; `way` 1: the angle
+  growing, clockwise seen from above), with `profile` and `half` as any deck's, e.g.
+  `{"id": "lava-spiral", "style": "helix", "half": 52.0, "helix": {...}, "profile":
+  [(0, "ground"), (8, "ground"), (-200, 320.2), (-1, 320.2)]}`. Banked toward its
+  centre by default (`HELIX_BANK` 5 %, eased in over 160 px from each end). No pier
+  under its roadway: at 12 angles round it (`HELIX_STATIONS`, half a step off its
+  ends: none where a kart drives on or off), a straight column 8 px square
+  (`COLUMN`) 3 px beyond its outer rim and one as far inside its inner rim (83 and
+  217 px from the centre for a radius of 150), from the ground up to its highest
+  floor at that angle (island.json's `piers`: the station on that floor, its height,
+  the left then right column's foot; a station whose column would stand on a road,
+  the lava or deep water turned by up to 15 degrees, `COLUMN_TURN`, the nearest
+  first: `lw-spirale`'s two over the ribbons' road), and a mast 24 px square at its centre, 30 px
+  over its top (island.json's `mast`: x, y, top, ground, side). Its columns and mast
+  stop a kart as a bent's legs do (hub-platforms.ts `pier`, a disc of half their side
+  + 3 px: `postReach`); no MAX_SPAN; its floors DECK_CLEAR (40) px apart at least
+  (its own crossing check: 88 px a turn is 9.3 % at a radius of 150). Drawn: steel
+  plates, a low wall a side (7 px: yellow and black bands toward the way, a thin
+  orange neon strip (2.5 px, `HELIX.neon`) along its top's inner edge, glowing at
+  night, the rest of its top sloping down outward to the plates' underside, dark steel
+  banded yellow and black every other pair of segments: a barrier's profile, the same
+  three faces as a flat top and an upright outer side, so the same triangles), brackets from each column under each
+  floor passing it, the columns banded at their feet, the mast with a red beacon:
+  ~1 300 triangles a floor (a turn), columns included (3 260 for 2.5 turns). Leave
+  its top level over its last ~200 px when a deck joins it there: that deck,
+  tangent to it, lies over its last turn a long way, and would else be a few px
+  over it (a wall, PLATFORM_HEADROOM; DECK_CLEAR).
+- **A lip** (`lip`: "start" or "end"): that end of a deck left in the air, a jump.
+  No level DECK_END beyond it (decks.py `deck_at`, hub-platforms.ts `onDeck`), its
+  profile's last grade kept to the very end (`_eased`: not eased level): the kart
+  leaves it with the vertical speed its grade gives it (racer.service.ts
+  updateHeight: min(grade × speed, MAX_RISE)). Its flight (`lip_landing`:
+  platforms.py `simulate`, its `floor` the decks' and the ground's) is checked at
+  every speed of FLIGHT_SPEEDS and at LIP_FULL (1.4 and 1.6 px a tick, 100cc and
+  150cc; 2.74, 200cc's fastest driver, and 3.02, an AI pulled 10 % on behind the
+  player): at full speed it lands on its `land` deck if named, else on a deck's lane
+  or dry ground; at any speed never on a rail nor off the island (the lava, the
+  water, the ground: fished out). Its reception may be a deck whose end is in the
+  air too (`catch`: "start" or "end"; a lip must land on it at full speed). Both
+  ends get 6 yellow and black bands across the roadway (12 triangles). E.g. `{"id":
+  "lava-jump", "style": "iron", "half": 52.0, "line": [(3000, 3500), (3600, 3500)],
+  "profile": [(0, "ground"), (8, "ground"), (-120, 148.0), (-1, 160.0)], "lip": "end",
+  "land": "lava-landing"}` and `{"id": "lava-landing", ..., "line": [(3640, 3500),
+  (4160, 3500)], "profile": [(0, 150.0), (-8, "ground"), (-1, "ground")], "catch":
+  "start"}`: 10 % up to 160 px, 40 px of lava, landed at 1.4 px a tick 57 px beyond
+  the lip, in the lava at 0.6. Laid: Lava Works' `lw-pont` and `lw-reception`.
+- **Rings** (`rings`, a lip's: [(distance from the lip px across the map, radius px,
+  "#rrggbb"), ...]): glowing rings over its flight. `lay_rings` centres each on the
+  flight at RING_SPEED (1.5 px a tick) as boosted by the rings before it, square to
+  the lip's way; exported as `rings`: [[x, y, z (the kart's middle there: RING_KART 5
+  px over its wheels), radius, way (degrees, atan2(dy, dx)), colour], ...]. A kart's
+  middle through one (platforms.py `ring_crossed`, hub-rings.ts `throughRing`: within
+  its radius where it crosses its plane, either way) is boosted: its speed factor 1 +
+  RING_STEP (1/6) for each ring of the same flight (1.17, 1.33, 1.5: the third a boost
+  pad's; a stronger boost kept), RING_TIME 90 ticks (1 500 ms: past the landing), and
+  RING_LIFT 0.1 px a tick more vertical speed; `simulate` takes `rings` (a flight
+  faster than RING_TOP 2.0 taken as 2.0 boosted: never faster than 3.0 px a tick by
+  the rings; the engine the same, hub-rings.ts `ringBonus` and RING_BOOST.top, which
+  until now boosted a 200cc kart to 4.1 px a tick, onto the spiral and a checkpoint
+  missed). `lip_faults` checks, besides: at full
+  speed through all of them and on its `land`, and on its `land` with no ring too; at
+  every speed from the slowest that reaches its `land` without the rings up to full
+  speed, through those it meets, still on its `land` (never beyond); a reception
+  (`catch`) must be reached without them. Engine (hub-rings.ts `HubRings`): one
+  instanced mesh for all (a unit torus, 4 x 16 facets, 128 triangles a ring, striped
+  bright and dim, its colour per instance), unlit neon, turning round its axis (0.6
+  rad/s) and breathing (4 %), hidden beyond 5 000 px; `tick` per kart after its height
+  (hub.service.ts `updateHeight`: the player and a race's karts), counting each ring
+  once a flight (reset on landing), the ring flashing (320 ms, whiter, 30 % bigger);
+  the player's speed effects (fov, lines, motion blur) triggered as a turbo's
+  (`drift1`, the third `pad`). No sound of its own. Selftest: three rings on the test
+  lip (all gone through at full speed, the flight longer), rings moved off the flight
+  told.
+- **Conveyor belts** (`belts`: [(from px, to px along, "left" or "right": the lane
+  fast first, phase s)]): over each stretch two lanes side by side, each half the
+  deck's width; one runs the deck's way, the kart on it carried faster (BELT_FAST
+  1.25: its speed factor, a soft boost pad's), the other against it, the kart's top
+  speed held down (BELT_SLOW 0.7, reached by the engine's over-speed decay: no sudden
+  stop); they swap every BELT_CYCLE (6 s), told BELT_NOTICE (1 s) before. `lay_belts`
+  exports `belts`: [{"from", "to" (points), "first" (1 left, 2 right), "cycle",
+  "notice", "phase", "fast", "slow"}]; `belt_faults` (in `deck_faults`): on its line,
+  BELT_MIN 120 px long at least, BELT_LIP_KEEP 240 px off a lip (its ramp), not over
+  another, its cycle and factors sane. Engine (hub-lanes.ts `HubLanes`): the lane fast
+  at t = (t - phase) / cycle's turn, even: `first`; the clock: the race's from its start
+  (hub.service.ts `lanesClock`: every kart of a race together sees the same lanes),
+  the island's on a ride (its hours gone by, in real seconds). A kart on the roadway
+  (within 8 px of its height: not on the ground under the deck), not in the air, gets
+  `racer.belt` eased toward its lane's factor (0.03 a tick; driver.service.ts: over 1
+  its current speed multiplied, under 1 its top speed); `tick` for the player on a
+  ride, for every kart of a race after `race.tick`. The AIs: from 160 px before the
+  stretch on its deck, `ai.lane` (ai-driver.ts: their line's shift instead of their
+  offset, unclamped) puts them in the middle of the lane fast 0.8 s ahead (moving over
+  at the notice), their offset a little spread (8 px at most); their pace allows the
+  belt's carry. Drawn: one mesh a stretch (one draw call), a strip a lane (a point of
+  the deck's line each 16 px, 0.6 px over its roadway, polygon offset), a 32 x 16 px
+  texture of two columns (fast: green chevrons, slow: red, on a dark grating, yellow
+  and black bands at the edges), the fast lane's along its way, the slow one's against
+  it, its offset run each frame (60 px a second): the chevrons point and run the
+  lane's way; a swap, or a blink while it is told (every 125 ms), copies one of two UV
+  sets made once. Selftest: a belt on the test lip's deck (laid on its points), one
+  onto its ramp told.
+- **Bare stretches** (`bare`: (from, to) px along, exported; a `to` past the end: to
+  its end): no bent there, nor any MAX_SPAN: over what a bent would stand through
+  (`lw-reception`'s last ~260 px over the spiral's lower floors, its end on the
+  spiral's top floor).
+- **The gauge** (`gauge_faults`, in `deck_faults`): no pier drawn through another
+  deck's gauge, its roadway and rims across (each of its floors: `floors_at`) up to
+  GAUGE (DECK_CLEAR, 40 px) over it: a bent's or a stone pier's frame between its
+  legs from their feet to its cap (`_pier_frame`), a helix's column or a portal's post
+  from its foot up. A kart may drive through a bent's braces, it reads as an obstacle
+  (Lava Works' landing's last bent across the spiral's floors, the player's word).
+  Selftest: a bent straddling the test helix's floors told, the same off it not.
+- **Lava Works** (lava_track.py DECK_SPECS, `island_decks`: laid after DECKS):
+  `lw-lacets`, `lw-pont`, `lw-reception`, `lw-spirale`, `lw-grilles`, ~16 100
+  triangles, 5 draw calls (see lava_track.py's section).
 - `check_island.py` (`deck_faults`): the ends level with the ground (2 px on the axis,
-  6 across) or with the deck they join, the grade, the radius, the ground never more
-  than 1.5 px through a deck, the piers' feet on the ground, none on a road, in deep
-  water or through another deck, no stretch over 150 px without a pier (a rope
-  bridge's span excepted), 40 px of room
-  over a road and over another deck, nothing standing through a deck.
-  `python tools/hub/decks.py [island dir] [--views DIR]` checks an exported island's
-  decks alone and draws `etape3-dessus.png` and `etape3-profil.png`.
+  6 across), with the deck they join (a lip's and a reception's excepted) or with the
+  floor of a tunnel at whose mouth they end (island.json's `tunnels`; the ground
+  through the deck not checked within MOUTH_NEAR 20 px of the mouth: the portal,
+  narrower than the deck), the
+  grade, the radius, the ground never more than 1.5 px through a deck, the piers'
+  feet on the ground, none on a road, in deep water or through another deck, no
+  stretch over 150 px without a pier (a rope bridge's span and a helix excepted), a
+  helix's columns never under its roadway and its mast on the ground, 40 px of room
+  over a road and over another deck, nothing standing through a deck, a lip's
+  flight. `python tools/hub/decks.py [island dir] [--views DIR]` checks an exported
+  island's decks alone and draws `etape3-dessus.png` and `etape3-profil.png`;
+  `python tools/hub/decks.py --selftest [out.json]` lays the test decks (`TEST_*`: a
+  helix and the rope bridge off its top onto a plateau, a helix too tight, 30 px a
+  turn, a lip over a lava pool and its reception, a road's point under a column) on a
+  made-up island
+  (`test_island`) and checks that `deck_faults` passes the good ones and tells the
+  tight helix (it crosses itself) and a reception too far.
 
 ### Windows lit at night (no tool: the models)
 

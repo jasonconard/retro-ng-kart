@@ -93,6 +93,7 @@ class FakeHub {
   start = vi.fn();
   stop = vi.fn();
   resize = vi.fn();
+  resolutionChanged = vi.fn();
   cycleWeather = vi.fn();
   /** The island's views (HubService.cycleView: kept in the settings) */
   view = signal<HubView>("chase");
@@ -307,6 +308,14 @@ describe("HubPageComponent: the pause menu", () => {
     expect(hub.setDriver).toHaveBeenCalledTimes(1);
     expect(hub.setDriver.mock.calls[0]?.[0]?.id).toBe("tooney");
     expect(TestBed.inject(DriverService).currentDriver.id).toBe("tooney");
+  });
+
+  it("applies retro pixels changed in the pause when the game resumes", async () => {
+    const page = fixture.componentInstance;
+    page.openPause();
+    TestBed.inject(SettingsService).update({ retroPixels: true });
+    page.resume();
+    expect(hub.resolutionChanged).toHaveBeenCalledTimes(1);
   });
 
   it("rebuilds the island where the kart is after a new profile", async () => {

@@ -16,6 +16,7 @@ import {
   HubRaceMapFrame,
   HubRaceMapKart,
   drawRaceMapArena,
+  drawRaceMapFlooded,
   drawRaceMapKarts,
   drawRaceMapTrack,
   frameRaceMap,
@@ -315,6 +316,17 @@ export class HubMinimapComponent implements OnDestroy {
       track = this.raceTrack = { id: course.id, image, frame };
     }
     ctx.drawImage(track.image, 0, 0);
+    // (Lava Works' low lane under the rising lava: red while it is covered)
+    const flooded = race.arena ? null : this.hub.raceFlooded();
+    if (flooded) {
+      drawRaceMapFlooded(
+        ctx,
+        track.frame,
+        course.mapLine ?? course.racingLine.points,
+        flooded[0],
+        flooded[1]
+      );
+    }
     const karts = this.raceKarts;
     karts.length = racers.length;
     racers.forEach((racer, i) => {

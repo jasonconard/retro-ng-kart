@@ -30,6 +30,11 @@ import {
 } from "three/tsl";
 import type { Node } from "three/webgpu";
 import {
+  CRATER_AMBIENT,
+  CRATER_GLOW,
+  CRATER_GLOW_NIGHT,
+  CRATER_RIM,
+  CRATER_UP,
   DAYLIGHT_COLOR,
   GLOW,
   HEADLIGHT_WASH,
@@ -260,6 +265,8 @@ export interface HubFunctions {
   hubHeadlit: (albedo: V3, world: V3, normal: V3) => V3;
   /** hub-light.ts hubUnder: 0..1 in the underground */
   hubUnder: (world: V3) => F;
+  /** hub-crater.ts craterAt: 0..1 in Lava Works' crater (its light on) */
+  hubCrater: (world: V3) => F;
   /** hub-light.ts hubLocalLight: the local lights' light on a facet */
   hubLocalLight: (world: V3, normal: V3) => V3;
   /**
@@ -303,6 +310,9 @@ export function buildHubFunctions(u: HubUniformNodes): HubFunctions {
   const localOn = L.uLocalOn as V4;
   const underBox = L.uUnderBox as V4;
   const underZ = L.uUnderZ as V3;
+  const craterBox = L.uCraterBox as V4;
+  const craterZ = L.uCraterZ as V4;
+  const craterLight = L.uCraterLight as V4;
   const glowGrid = G.uGlowGrid as V3;
   const glowAtlas = G.uGlowAtlas as V4;
   const windDir = W.uWindDir as V2;
@@ -439,6 +449,17 @@ export function buildHubFunctions(u: HubUniformNodes): HubFunctions {
     inputs: [{ name: "world", type: "vec3" }],
   });
 
+  const hubCrater = Fn(([world]: [V3]) => {
+    const r = length(world.xy.sub(craterBox.xy));
+    return craterZ.w
+      .mul(f(1).sub(smoothstep(craterBox.z, craterBox.w, r)))
+      .mul(f(1).sub(smoothstep(craterZ.x, craterZ.y, world.z)));
+  }).setLayout({
+    name: "hubCrater",
+    type: "float",
+    inputs: [{ name: "world", type: "vec3" }],
+  });
+
   const hubLocalLight = Fn(([world, normal]: [V3, V3]) => {
     const sum = float(0).toVar();
     const day = float(0).toVar();
@@ -529,7 +550,31 @@ export function buildHubFunctions(u: HubUniformNodes): HubFunctions {
         .mul(max(dot(normal, sunDir), 0))
         .add(moonColor.mul(max(dot(normal, moonDir), 0)))
         .toVar();
-      const light = ambient.add(sky).add(hubGlowAt(world, night)).toVar();
+      // (Lava Works' crater: its smoke, the lava's light from below, its neons)
+      const crater = float(0).toVar();
+      If(craterZ.w.greaterThan(0), () => {
+        crater.assign(hubCrater(world));
+      });
+      const light = ambient
+        .add(sky)
+        .add(hubGlowAt(world, max(night, crater.mul(CRATER_GLOW_NIGHT))))
+        .toVar();
+      If(crater.greaterThan(0), () => {
+        // (the floor's facets looking down the most lit, the ones up the rim less)
+        const below = mix(f(1), f(CRATER_UP), smoothstep(-0.2, 1, normal.z))
+          .mul(
+            mix(f(1), f(CRATER_RIM), smoothstep(craterZ.z, craterZ.x, world.z))
+          )
+          .toVar();
+        light.subAssign(
+          crater.mul(
+            ambient
+              .mul(vec3(1).sub(vec3(...CRATER_AMBIENT)))
+              .add(sky.mul(f(1).sub(craterLight.w)))
+          )
+        );
+        light.addAssign(craterLight.xyz.mul(crater.mul(below)));
+      });
       // (the mine's lanterns near the kart, its underground out of the sun)
       If(localOn.w.greaterThan(0), () => {
         const under = hubUnder(world).toVar();
@@ -545,7 +590,13 @@ export function buildHubFunctions(u: HubUniformNodes): HubFunctions {
       });
       // (the kart's headlights: on the color washed out, not on the glowing parts)
       return color
-        .mul(mix(light, vec3(night.mul(0.25).add(1)), glow))
+        .mul(
+          mix(
+            light,
+            vec3(night.mul(0.25).add(1).add(crater.mul(CRATER_GLOW))),
+            glow
+          )
+        )
         .add(hubHeadlit(color, world, normal).mul(dry));
     }
   ).setLayout({
@@ -690,6 +741,7 @@ export function buildHubFunctions(u: HubUniformNodes): HubFunctions {
     hubHeadlight,
     hubHeadlit,
     hubUnder,
+    hubCrater,
     hubLocalLight,
     hubLit,
     hubWindGust,

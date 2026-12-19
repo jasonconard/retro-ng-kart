@@ -231,6 +231,10 @@ def _places(fin, names, prop_types, props, falls, cell, served):
     # The lookouts: crests (local tops well above the ground around), sea cliffs
     no = np.isin(fin["biome"], [names.index(b) for b in NO_LOOKOUT if b in names])
     bad = no | fin["water"] | fin["lava"] | fin["circuit"]
+    # (nor where a lookout of its own stands: Lava Works' crater's rim, its belvedere,
+    # volcano_crater.py)
+    if "no_lookout" in fin:
+        bad = bad | fin["no_lookout"]
     hs = ndimage.uniform_filter(h, 5)
     top = (hs == ndimage.maximum_filter(hs, 41)) & ~bad & \
         (hs > CREST_HEIGHT[0]) & (hs < CREST_HEIGHT[1])

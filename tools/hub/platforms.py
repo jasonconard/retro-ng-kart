@@ -92,6 +92,20 @@ HUB_PROP_SCALE = 1.5
 #: The engine's rules (hub-platforms.ts PLATFORM_STEP; racer.ts)
 STEP = 6.0
 GRAVITY = 0.022
+#: A jump's rings (decks.py `rings`; hub-rings.ts the same): a kart through one (its
+#: middle RING_KART px over its wheels, within the ring's radius in its plane) is
+#: boosted: its speed factor 1 + RING_STEP for each ring through in this flight (the
+#: third: a boost pad's 1.5), RING_TIME ticks (hub-rings.ts RING_BOOST.time, 1 500 ms
+#: at 60 ticks a second), and RING_LIFT px a tick more vertical speed. The factor
+#: replaces a boost the kart has (the stronger kept): a flight faster than RING_TOP
+#: (px a tick: over 150cc's full speed, under 200cc's) taken as RING_TOP boosted, its
+#: flight never faster than RING_TOP x 1.5 by the rings (hub-rings.ts RING_BOOST.top,
+#: ringBonus: the same)
+RING_KART = 5.0
+RING_TOP = 2.0
+RING_STEP = 1.0 / 6.0
+RING_LIFT = 0.1
+RING_TIME = 90
 
 #: The jumps of their own: where (px; the player's spot), what they jump toward (px)
 LAUNCH_RAMPS = [{"at": (18152, 14388), "toward": (19210, 14540)}]
@@ -371,22 +385,56 @@ def place_ramp(ramp, h, attrs, cell, rng):
     return [int(x), int(y), int(round(math.degrees(math.atan2(ux, uy)))) % 360]
 
 
-def simulate(platform, h, attrs, cell, speed):
+def ring_crossed(ring, a, b):
+    """Is a kart's middle from `a` to `b` (x, y, z: px) through `ring` (x, y, z, its
+    radius, its way in degrees: its plane square to it, crossed either way)"""
+    ux, uy = math.cos(math.radians(ring[4])), math.sin(math.radians(ring[4]))
+    sa = (a[0] - ring[0]) * ux + (a[1] - ring[1]) * uy
+    sb = (b[0] - ring[0]) * ux + (b[1] - ring[1]) * uy
+    if (sa < 0) == (sb < 0) or sa == sb:
+        return False
+    t = sa / (sa - sb)
+    return math.dist([a[k] + (b[k] - a[k]) * t for k in range(3)],
+                     ring[:3]) < ring[3]
+
+
+def simulate(platform, h, attrs, cell, speed, floor=None, rings=(), passed=None):
     """A kart leaving a launching strip's lip at `speed` (px per tick), the engine's
     rules (racer.service.ts updateHeight: its launch, GRAVITY): where it lands (x, y),
-    how far from the lip (px), its ticks in the air, the flags there"""
+    how far from the lip (px), its ticks in the air, the flags there. `floor`: what
+    it lands on at (x, y) for a kart at the height z (decks.py lip_landing: the
+    decks too), else the ground. `rings`: a jump's rings on its way (ring_crossed:
+    each boosts it, hub-rings.ts), the index of each one it goes through appended to
+    `passed`"""
     ux, uy, _ = _axis(platform)
     x, y, z = platform["b"]
     vz = float(platform["launch"])
     ticks = 0
+    far = 0.0
+    bonus, left, through = 1.0, 0, []
     while ticks < 2000:
         ticks += 1
-        x, y = x + ux * speed, y + uy * speed
+        a = (x, y, z + RING_KART)
+        fast = max(speed, min(speed, RING_TOP) * bonus)
+        x, y = x + ux * fast, y + uy * fast
+        far += fast
         vz -= GRAVITY
         z += vz
-        if not _inside(h, cell, x, y, 0) or z <= height_at(h, cell, x, y):
+        if left:
+            left -= 1
+            bonus = bonus if left else 1.0
+        for n, ring in enumerate(rings):
+            if n not in through and ring_crossed(ring, a, (x, y, z + RING_KART)):
+                through.append(n)
+                bonus = max(bonus, 1.0 + RING_STEP * len(through))
+                vz += RING_LIFT
+                left = RING_TIME
+        ground = height_at(h, cell, x, y) if floor is None else floor(x, y, z)
+        if not _inside(h, cell, x, y, 0) or z <= ground:
             break
-    return x, y, speed * ticks, ticks, _flag(attrs, cell, x, y)
+    if passed is not None:
+        passed.extend(through)
+    return x, y, far, ticks, _flag(attrs, cell, x, y)
 
 
 def launch_corridors(platforms, h, attrs, cell):

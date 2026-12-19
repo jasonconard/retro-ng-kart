@@ -26,6 +26,7 @@ const NOTICES: Record<NonNullable<HubRaceHud["notice"]>, string> = {
   offroad: "Coincé : retour dans l'arène",
   dome: "Hors du dôme : retour dans l'arène",
   water: "À l'eau : retour dans l'arène",
+  fall: "Chute : retour dans l'arène",
 };
 
 /** Each phase's banner as it begins (the first: none) */

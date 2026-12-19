@@ -33,7 +33,7 @@ import {
   propVariant,
   SLOPED_PROPS,
 } from "./island";
-import type { HubLandmarks, Landmark } from "./hub-landmarks";
+import type { HubLandmarks, Landmark, PropHider } from "./hub-landmarks";
 import { withoutSmallPieces } from "./hub-far-pieces";
 import { LAMP, LAMP_IDS, litByHub } from "./hub-light";
 import { hubNodes } from "./hub-node-materials";
@@ -53,6 +53,12 @@ import { SITE_COLORS } from "./hub-markers";
 import { propGround } from "./hub-tunnels";
 import { CAVE_BAT_SCARE } from "./hub-mine-bats";
 import { WILD_SIZES, WILDLIFE } from "./hub-wildlife";
+
+/**
+ * The model being built is the lighter profiles' (propModel's `lighter`, near): a few
+ * heavy details drawn simpler (a grandstand's crowd: tinaGrandstand)
+ */
+let lighterModels = false;
 
 /**
  * The island's props (trees, rocks, lampposts...) near the kart: one low-poly model per
@@ -2125,6 +2131,17 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
    * end, the treasure chest, the ropes: PARTS, its variants, one mesh each
    * (piratePropParts, SPLIT_VARIANTS) */
   pirateprop: () => undefined,
+  /** Lava Works' big factory pieces in the volcano's crater: the tall brick stack,
+   * the twin steel stacks, the blast furnace, the gantry crane, the great gear's
+   * train against the wall, the ladle's portal: PARTS, its variants, one mesh each
+   * (lavaWorksParts, SPLIT_VARIANTS) */
+  lavaworks: () => undefined,
+  /** Lava Works' small pieces: pipe runs and their catwalks (straight, corner), a lit
+   * workshop, a welding robot, the foreman robot, a worker: PARTS, its variants, one
+   * mesh each (lavaPropParts, SPLIT_VARIANTS) */
+  lavaprop: () => undefined,
+  /** A lava fall down the crater's wall, glowing, its streaks running down: lavaFall */
+  lavafall: (b) => lavaFall(b),
   /** The vegetable gardens' own pieces (farms.py POTAGER, gardens.py): tomato stakes,
    * pumpkins, a scarecrow: PARTS, its variants (potagerParts) */
   potager: () => undefined,
@@ -13578,6 +13595,18 @@ function tinaGrandstand(b: LowPolyBuilder) {
         }
         const x = x0 + 1.2 + s * 2.1;
         const shirt = TINA_CROWD[(k * 5 + r * 3 + s) % TINA_CROWD.length];
+        if (lighterModels) {
+          // (the lighter profiles: one block, its top the head's color; 10
+          // triangles, not 30)
+          portBox(
+            b,
+            [x - 0.6, x + 0.6, y1 - 2.4, y1 - 1.4, z1, z1 + 2.5],
+            shirt,
+            false,
+            TINA_SKIN
+          );
+          continue;
+        }
         portBox(b, [x - 0.6, x + 0.6, y1 - 2.4, y1 - 1.4, z1, z1 + 1.7], shirt);
         b.blob([x, y1 - 1.9, z1 + 2.2], 0.5, 0.5, TINA_SKIN, 0.05);
       }
@@ -16312,6 +16341,8 @@ const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   highsite: highSiteParts,
   opensite: openSiteParts,
   pirateprop: piratePropParts,
+  lavaworks: (b, part) => lavaWorksParts(b, part),
+  lavaprop: (b, part) => lavaPropParts(b, part),
   potager: potagerParts,
 };
 
@@ -16600,6 +16631,16 @@ const FAR_MODELS: Record<
   },
   // (the pirates' ship: its hull, masts, sails and flag, no cannon nor rigging)
   pirateship: { model: farPirateShip },
+  // (Lava Works' pieces: their bands, stripes, ladders, bolts and small things left
+  // out; their gears still turning, their trolley sliding)
+  lavaworks: {
+    model: () => undefined,
+    parts: (b, part) => lavaWorksParts(b, part, true),
+  },
+  lavaprop: {
+    model: () => undefined,
+    parts: (b, part) => lavaPropParts(b, part, true),
+  },
   castlekeep: {
     model: () => undefined,
     parts: farNinjaKeepParts,
@@ -18648,6 +18689,34 @@ const AUTO_FAR: Record<string, number> = {
 };
 
 /**
+ * A type drawn in one mesh per variant (SPLIT_VARIANTS) whose poorer model has at
+ * least this many triangles (all its variants') is drawn afar in one mesh per variant
+ * too: in one mesh, each instance ran every variant's far triangles, folded away in
+ * the vertex shader (Lava Works' pieces, 1 673 and 890 a piece: ~55 000 triangles
+ * from its start line, ~5 000 split). The light ones (a garden's, the woods': ~150)
+ * stay in one mesh, a draw call each
+ */
+const FAR_SPLIT_FROM = 400;
+const farSplitCache = new Map<string, boolean>();
+
+/** A type's poorer model drawn afar in one mesh per variant (FAR_SPLIT_FROM) */
+export function farSplits(type: string, lighter = false): boolean {
+  if (!SPLIT_VARIANTS[type] || !hasFarModel(type, lighter)) {
+    return false;
+  }
+  const key = `${type}:${lighter}`;
+  let splits = farSplitCache.get(key);
+  if (splits === undefined) {
+    const model = propModel(type, true, undefined, lighter);
+    splits =
+      !!model && model.getAttribute("position").count / 3 >= FAR_SPLIT_FROM;
+    model?.dispose();
+    farSplitCache.set(key, splits);
+  }
+  return splits;
+}
+
+/**
  * The prop types drawn in a poorer model afar (FAR_MODELS; `lighter`: AUTO_FAR's
  * too, the lighter profiles)
  */
@@ -18686,8 +18755,14 @@ export function propModel(
   if (far && !poor && !pieces) {
     return null;
   }
-  const model = buildPropModel(type, poor, variant);
-  return model && pieces ? withoutSmallPieces(model, pieces) : model;
+  // (the lighter profiles' own model, near too: a grandstand's crowd in blocks)
+  lighterModels = lighter && !far;
+  try {
+    const model = buildPropModel(type, poor, variant);
+    return model && pieces ? withoutSmallPieces(model, pieces) : model;
+  } finally {
+    lighterModels = false;
+  }
 }
 
 /** A prop type's model, its own or its hand-made poorer one (`poor`): propModel */
@@ -19459,6 +19534,13 @@ export const GORGE_STEAM = {
     drop: 256,
     pool: 512,
     terrace: 1024,
+    // (Lava Works' smoke, dark, from its tall stack, its twin stacks and its blast
+    // furnace; its welder's sparks spraying out of its seam: placed as their piece,
+    // LAVA_WORKS, LAVA_PROP)
+    lavastack: 2048,
+    lavapair: 4096,
+    furnace: 8192,
+    sparks: 16_384,
   },
   kinds: { plume: 0, jet: 1, vent: 2, side: 3 },
 } as const;
@@ -19553,6 +19635,61 @@ export const PIRATE_PROP = {
 } as const;
 
 /**
+ * Lava Works' big factory pieces (`lavaworks`, model units, a map px each 1.5 at scale
+ * 100), one mesh each (SPLIT_VARIANTS), their front +y: the variants' bits; the tall
+ * brick stack's mouth (its smoke: gorgesteam `lavastack`); the twin steel stacks'
+ * mouths (`lavapair`); the blast furnace's top (`furnace`) and its taphole; the gantry
+ * crane's legs at ± `half` along x, its girder's underside, its trolley's slide (±
+ * model units along x) and period (s); the great gear's train against the wall (the
+ * wall behind -y, its faces from y 1 to 3.5: centre x, z, pitch radius, teeth, a turn
+ * in s, negative the other way: meshing); the ladle's portal (its legs at y ± `legs`,
+ * its beam's top), its pot's tilt axis along the model's y through (x, z) `pivot`
+ * (to pour it later: worksMaterial's ROCK, or a motion of its own), its lip
+ */
+export const LAVA_WORKS = {
+  bits: { stack: 1, pair: 2, furnace: 4, gantry: 8, gear: 16, ladle: 32 },
+  stack: { top: 132 },
+  pair: {
+    tops: [
+      [-9, 0, 96],
+      [10, 1, 78],
+    ],
+  },
+  furnace: { top: 93, tap: [0, 14.5, 4] },
+  gantry: { half: 62, girder: 56, slide: 40, period: 24 },
+  train: [
+    { x: 0, z: 40, r: 26, teeth: 13, turn: 30 },
+    { x: 27.58, z: 63.14, r: 10, teeth: 5, turn: -(30 * 10) / 26 },
+    { x: -32.91, z: 59, r: 12, teeth: 6, turn: -(30 * 12) / 26 },
+  ],
+  ladle: { legs: 21, beam: 54, pivot: [0, 34], lip: [17, 46] },
+} as const;
+
+/**
+ * Lava Works' small pieces (`lavaprop`, model units as `lavaworks`), one mesh each
+ * (SPLIT_VARIANTS), their front +y: the variants' bits; a pipe run's section's half
+ * length (along x), its catwalk's deck (its top); the welder's seam (its sparks:
+ * gorgesteam `sparks`) and its arm's swing (a period, s); the foreman robot's line (a
+ * character, not laid yet: the factory's foreman at the forges' tunnel's mouth)
+ */
+export const LAVA_PROP = {
+  bits: {
+    pipe: 1,
+    elbow: 2,
+    workshop: 4,
+    welder: 8,
+    foreman: 16,
+    worker: 32,
+  },
+  pipe: { half: 20, deck: 11.6 },
+  welder: { seam: [0, 9, 6.6], period: 4 },
+  foreman: {
+    name: "Contremaître Boulon",
+    line: "Bienvenue à la fonderie ! Ici la fonte coule à 1 500 °C : casque vissé et pied au plancher.",
+  },
+} as const;
+
+/**
  * The Mars base's pieces (`marsbase`, model units, a map px each 1.5 at scale 100):
  * the variants' bits; a dome's radius and height, the command dome's (the hub the
  * others gather round), the radio tower's top, a tube's half length and radius (its
@@ -19611,9 +19748,20 @@ export const SPLIT_VARIANTS: Record<string, readonly number[]> = {
   // (the pirates' hideout's pieces, pirate_cove.py: the cave's mouth, segments and
   // end, its chest, the ropes on the landing)
   pirateprop: Object.values(PIRATE_PROP.bits),
+  // (Lava Works' pieces, each its own height and its own few hundred triangles)
+  lavaworks: Object.values(LAVA_WORKS.bits),
+  lavaprop: Object.values(LAVA_PROP.bits),
   // (the hot springs' steam, highlands_west.py: its own meshes, not run by each of
   // Gorge rouage's plumes; LOOSE_VARIANTS)
-  gorgesteam: [GORGE_STEAM.bits.pool, GORGE_STEAM.bits.terrace],
+  gorgesteam: [
+    GORGE_STEAM.bits.pool,
+    GORGE_STEAM.bits.terrace,
+    // (Lava Works' smoke and sparks: LOOSE_VARIANTS)
+    GORGE_STEAM.bits.lavastack,
+    GORGE_STEAM.bits.lavapair,
+    GORGE_STEAM.bits.furnace,
+    GORGE_STEAM.bits.sparks,
+  ],
   // (the Mars base's pieces, mars_base.py: in one mesh, each of its ~30 pieces ran the
   // whole base's ~13 500 vertices, the radio tower's lattice the most of it (~140 000
   // triangles drawn near Base Tharsis, ~75 % of the frame's); one mesh each, ~7 000.
@@ -19634,6 +19782,12 @@ export const SPLIT_VARIANTS: Record<string, readonly number[]> = {
   dojohall: [1, 2, 4, 8, 16, 32],
   castlekeep: [1, 2, 4, 8, 16, 32, 64],
   tinaprop: [1, 2, 4, 8, 16, 32],
+  // (Circuit Tina's grandstand, timing tower, pits and gantry, Lava Works' grandstands
+  // and timing tower: in one mesh, each ran all four's ~6 000 triangles)
+  tinastand: [1, 2, 4, 8],
+  // (the ore line's rails, most of them without their wagon: 0 the wagon on its rails,
+  // 1 the rails alone)
+  minecart: [0, 1],
   vikingprop: [1, 2, 4, 8, 16, 32, 64, 128],
   ninjaprop: [1, 2, 4],
 };
@@ -19660,6 +19814,10 @@ export const LOOSE_VARIANTS: Record<
   gorgesteam: {
     [GORGE_STEAM.bits.pool]: null,
     [GORGE_STEAM.bits.terrace]: null,
+    [GORGE_STEAM.bits.lavastack]: null,
+    [GORGE_STEAM.bits.lavapair]: null,
+    [GORGE_STEAM.bits.furnace]: null,
+    [GORGE_STEAM.bits.sparks]: null,
   },
 };
 
@@ -19820,7 +19978,9 @@ export class PropMaterials {
           break;
         }
         case "gorgeworks":
-        case "gorgeprop": {
+        case "gorgeprop":
+        case "lavaworks":
+        case "lavaprop": {
           this.works ??= worksMaterial();
           material = this.works;
 
@@ -19864,7 +20024,8 @@ export class PropMaterials {
     } else
       switch (type) {
         case "waterfall":
-        case "plungefall": {
+        case "plungefall":
+        case "lavafall": {
           this.waterfall ??= waterfallMaterial();
           material = this.waterfall;
 
@@ -20137,6 +20298,8 @@ export class HubProps {
   private readonly meshes: (InstancedMesh | null)[];
   /** Per type: its variants' own meshes' slots (null: drawn in one mesh) */
   private readonly variants: (Map<number, number> | null)[];
+  /** ...and their poorer models' (the types with one: FAR_MODELS, AUTO_FAR) */
+  private readonly farVariants: (Map<number, number> | null)[];
   /** Per type: the squared distance its props are drawn within */
   private readonly ranges2: number[];
   /** Per variant's own mesh's slot (SPLIT_VARIANTS): its range, squared (variantRange) */
@@ -20157,6 +20320,8 @@ export class HubProps {
   private landmarks: readonly Landmark[] = [];
   private landmarkReach = 0;
   private far: HubLandmarks | null = null;
+  /** The props out of the camera's sight, not placed (hideWhere) */
+  private hider: PropHider | null = null;
 
   constructor(
     private readonly island: Island,
@@ -20200,6 +20365,27 @@ export class HubProps {
         this.meshes[slot] = mesh;
       }
     });
+    // (their heavy poorer models afar one mesh per variant too, after those: farSplits)
+    this.farVariants = variantSlots(
+      types.map((type, k) =>
+        this.meshes[types.length + k] && farSplits(type, lighter) ? type : ""
+      ),
+      this.meshes.length
+    );
+    this.farVariants.forEach((slots, k) => {
+      for (const [variant, slot] of slots ?? []) {
+        const mesh = this.materials.mesh(
+          types[k],
+          FIRST_CAPACITY,
+          true,
+          variant
+        );
+        if (mesh) {
+          parent.add(mesh);
+        }
+        this.meshes[slot] = mesh;
+      }
+    });
     this.ranges2 = island.info.propTypes.map((type, k) => {
       const geometry = this.meshes[k]?.geometry;
       geometry?.computeBoundingBox();
@@ -20220,6 +20406,11 @@ export class HubProps {
           : (geometry?.boundingBox?.max.z ?? Infinity);
         const r = variantRange(types[k], variant, range, height, low);
         this.variantRanges2[slot] = r * r;
+        // (its poorer model's within the same)
+        const far = this.farVariants[k]?.get(variant);
+        if (far !== undefined) {
+          this.variantRanges2[far] = r * r;
+        }
       }
     });
     this.farFrom = types.map((type, k) =>
@@ -20231,6 +20422,22 @@ export class HubProps {
     );
     // (the karts jump over the solids lower than them, Island.solidTop)
     island.solidHeight = (type, hue, box) => this.modelHeight(type, hue, box);
+  }
+
+  /**
+   * The slot a prop is drawn in (`slot`: its type's own or its poorer model's,
+   * propSlot): its variant's own mesh's of either if it has one (variantSlot)
+   */
+  private slotOf(
+    prop: { type: number; hue?: number },
+    name: string,
+    slot: number
+  ): number {
+    if (slot === prop.type) {
+      return variantSlot(this.variants, prop, name, slot);
+    }
+    const far = variantSlot(this.farVariants, prop, name, prop.type);
+    return far === prop.type ? slot : far;
   }
 
   /** The models' heights (model units) by slot and footprint, measured once */
@@ -20290,6 +20497,51 @@ export class HubProps {
     this.placedAt = null;
   }
 
+  /**
+   * The props out of the camera's sight not placed while `hider` is set (Lava Works'
+   * bowl seen from outside: hub-crater-cull.ts): all placed again at the next update
+   * when it changes
+   */
+  hideWhere(hider: PropHider | null) {
+    if (hider !== this.hider) {
+      this.hider = hider;
+      this.placedAt = null;
+    }
+  }
+
+  /** A prop out of the hider's sight (its slot's model: its reach, its top) */
+  private hides(prop: IslandProp, slot: number): boolean {
+    const hider = this.hider;
+    if (!hider) {
+      return false;
+    }
+    const geometry = this.meshes[slot]?.geometry;
+    if (!geometry) {
+      return false;
+    }
+    if (!geometry.boundingSphere) {
+      geometry.computeBoundingSphere();
+    }
+    const sphere = geometry.boundingSphere!;
+    const reach =
+      (Math.hypot(sphere.center.x, sphere.center.y) + sphere.radius) *
+      prop.scale;
+    if (!hider.within(prop.x, prop.y, reach)) {
+      return false;
+    }
+    const height =
+      this.modelHeight(prop.type, prop.hue ?? 0) ??
+      sphere.center.z + sphere.radius;
+    const ground = propGround(this.island, prop);
+    return hider.holds(
+      prop.x,
+      prop.y,
+      reach,
+      ground + height * prop.scale,
+      ground
+    );
+  }
+
   /** Places the props around the kart again when it has moved far enough */
   update(x: number, y: number, force = false) {
     if (
@@ -20330,13 +20582,15 @@ export class HubProps {
           }
           // (afar: in its poorer model, if it has one; near, in its variant's own if
           // it has one)
-          const slot = variantSlot(
-            this.variants,
+          const slot = this.slotOf(
             prop,
             names[prop.type],
             propSlot(prop.type, types, d2, this.farFrom[prop.type])
           );
-          if (d2 > (this.variantRanges2[slot] ?? Infinity)) {
+          if (
+            d2 > (this.variantRanges2[slot] ?? Infinity) ||
+            this.hides(prop, slot)
+          ) {
             continue;
           }
           const mesh = this.meshes[slot]!;
@@ -20370,8 +20624,7 @@ export class HubProps {
       const d2 = dx * dx + dy * dy;
       const loaded = landmarkLoaded(island, landmark);
       // (afar: in its poorer model, if it has one; near, in its variant's own)
-      const slot = variantSlot(
-        this.variants,
+      const slot = this.slotOf(
         landmark,
         names[landmark.type],
         propSlot(landmark.type, types, d2, this.farFrom[landmark.type])
@@ -20386,7 +20639,8 @@ export class HubProps {
               this.ranges2[landmark.type],
               this.variantRanges2[slot] ?? Infinity
             )) ||
-        counts[slot] >= MAX_PER_TYPE
+        counts[slot] >= MAX_PER_TYPE ||
+        this.hides(landmark, slot)
       ) {
         continue;
       }
@@ -20423,7 +20677,7 @@ export class HubProps {
         PropPlacer.commit(mesh, counts[type]);
       }
     });
-    this.far?.place(x, y);
+    this.far?.place(x, y, this.hider);
   }
 
   /**
@@ -23141,7 +23395,9 @@ function puffs(
   c: Vec,
   kind: number,
   count: number,
-  r: number
+  r: number,
+  colors: readonly [string, string] = [WORKS_STEAM_SHADE, WORKS_STEAM],
+  bright = false
 ) {
   for (let k = 0; k < count; k++) {
     const from = b.vertexCount;
@@ -23149,8 +23405,9 @@ function puffs(
       c,
       r * (0.85 + (0.3 * ((k * 7) % 5)) / 4),
       r * 0.8,
-      k % 2 ? WORKS_STEAM : WORKS_STEAM_SHADE,
-      0.25
+      colors[k % 2],
+      0.25,
+      bright
     );
     puffMarks.push([
       from,
@@ -23227,6 +23484,32 @@ function gorgeSteamParts(b: LowPolyBuilder, part: PropPart) {
       puffs(b, [x, y, terrace.water + 0.8], kinds.vent, 2, 2.2);
     }
   });
+  // (Lava Works' smoke, dark, rising high from its stacks and its furnace; its
+  // welder's sparks, small and glowing, spraying out of its seam now and then)
+  const smoke = [LW_SMOKE, LW_SMOKE_LIGHT] as const;
+  part(bits.lavastack, 1, 0, () =>
+    puffs(b, [0, 0, LAVA_WORKS.stack.top + 1.5], kinds.plume, 6, 5.4, smoke)
+  );
+  part(bits.lavapair, 1, 0, () => {
+    for (const [x, y, top] of LAVA_WORKS.pair.tops) {
+      puffs(b, [x, y, top + 1.2], kinds.plume, 4, 3.4, smoke);
+    }
+  });
+  part(bits.furnace, 1, 0, () =>
+    puffs(b, [0, 0, LAVA_WORKS.furnace.top + 1], kinds.plume, 5, 4, smoke)
+  );
+  const [sx, sy, sz] = LAVA_PROP.welder.seam;
+  part(bits.sparks, 1, 0, () =>
+    puffs(
+      b,
+      [sx, sy + 0.4, sz + 0.2],
+      kinds.side,
+      4,
+      0.35,
+      [LW_LAVA_HOT, LW_ARC],
+      true
+    )
+  );
 }
 
 // ---- Gorge rouage's places (tools/hub/gorge_places.py) ----
@@ -28515,4 +28798,1032 @@ function piratePropParts(b: LowPolyBuilder, part: PropPart) {
   part(bits.end, 1, 0, () => pirateEnd(b));
   part(bits.chest, 1, 0, () => pirateChest(b));
   part(bits.ropes, 1, 0, () => pirateRopes(b));
+}
+
+// ---- Lava Works' factory in the volcano's crater (its models, to be laid) ----
+
+const LW_RUST = "#7a4632";
+const LW_RUST_DARK = "#53301f";
+const LW_STEEL = "#5a5862";
+const LW_STEEL_DARK = "#35343b";
+const LW_CONCRETE = "#5d5856";
+const LW_CONCRETE_DARK = "#433f3e";
+const LW_GRATE = "#2c2a2e";
+const LW_YELLOW = "#f2c230";
+const LW_YELLOW_DARK = "#b88a1c";
+const LW_BLACK = "#1e1c20";
+const LW_SOOT = "#262224";
+const LW_NEON = "#4fd8ff";
+const LW_WINDOW = "#ffb257";
+const LW_BEACON = "#ff3a2a";
+const LW_LAVA = "#ff6a1a";
+const LW_LAVA_HOT = "#ffb03a";
+const LW_LAVA_DEEP = "#e0401a";
+const LW_CRUST = "#3a2420";
+const LW_ORANGE = "#e8742a";
+const LW_ORANGE_DARK = "#a9501c";
+const LW_SKIN = "#d9a27a";
+const LW_ARC = "#d8f4ff";
+const LW_SMOKE = "#3e383c";
+const LW_SMOKE_LIGHT = "#5a5358";
+
+/**
+ * Black and yellow stripes, slanted, on the plane from o along u (length) and up v
+ * (height), a little out along their normal (the face's own drawn under them)
+ */
+function lavaHazard(
+  b: LowPolyBuilder,
+  o: Vec,
+  u: Vec,
+  v: Vec,
+  length: number,
+  height: number,
+  stripes: number
+) {
+  const w = length / stripes;
+  const slant = Math.min(w, height);
+  const at = (s: number, t: number): Vec => {
+    const c = Math.min(length, Math.max(0, s));
+    return [
+      o[0] + u[0] * c + v[0] * t,
+      o[1] + u[1] * c + v[1] * t,
+      o[2] + u[2] * c + v[2] * t,
+    ];
+  };
+  quad(
+    b,
+    at(0, 0),
+    at(length, 0),
+    at(length, height),
+    at(0, height),
+    LW_BLACK,
+    false,
+    true
+  );
+  for (let k = -1; k <= stripes; k += 2) {
+    const s0 = k * w;
+    const s1 = s0 + w;
+    const lift = (p: Vec): Vec => {
+      // (a hair in front of the black: along the plane's normal)
+      const n: Vec = [
+        u[1] * v[2] - u[2] * v[1],
+        u[2] * v[0] - u[0] * v[2],
+        u[0] * v[1] - u[1] * v[0],
+      ];
+      return [p[0] + n[0] * 0.05, p[1] + n[1] * 0.05, p[2] + n[2] * 0.05];
+    };
+    quad(
+      b,
+      lift(at(s0, 0)),
+      lift(at(s1, 0)),
+      lift(at(s1 + slant, height)),
+      lift(at(s0 + slant, height)),
+      LW_YELLOW,
+      false,
+      true
+    );
+  }
+}
+
+/** Hazard rings round an upright drum (x, y): `count` bands from z, alternating */
+function lavaHazardRings(
+  b: LowPolyBuilder,
+  x: number,
+  y: number,
+  z: number,
+  r: number,
+  count: number,
+  band: number
+) {
+  for (let k = 0; k < count; k++) {
+    const z0 = z + k * band;
+    drum(b, x, y, z0, z0 + band, r, r, 8, k % 2 ? LW_BLACK : LW_YELLOW);
+  }
+}
+
+/** The tall brick stack: its plinth striped, its banded shaft, its sooty crown glowing, its beacon */
+function lavaStack(b: LowPolyBuilder, part: PropPart, far: boolean) {
+  const bit = LAVA_WORKS.bits.stack;
+  const top = LAVA_WORKS.stack.top;
+  part(bit, 1, 0, () => {
+    b.box([0, 0, FOOTING_Z], 22, 22, 10 - FOOTING_Z, 0, LW_CONCRETE);
+    b.prism([0, 0, 10], [0, 0, top - 4], 9, 6, 8, FORGE_BRICK);
+    drum(b, 0, 0, top - 4, top, 6.8, 7.4, 8, LW_SOOT, LW_SOOT);
+    drum(b, 0, 0, top, top + 0.3, 5.6, 5.6, 8, FURNACE, FURNACE, true);
+    if (far) {
+      return;
+    }
+    for (const [x0, y0, ux, uy] of [
+      [-11, 11.01, 1, 0],
+      [11.01, 11, 0, -1],
+      [11, -11.01, -1, 0],
+      [-11.01, -11, 0, 1],
+    ]) {
+      lavaHazard(b, [x0, y0, 5.5], [ux, uy, 0], [0, 0, 1], 22, 3, 6);
+    }
+    for (const z of [42, 80, 112]) {
+      const r = 9 - (3 * (z - 10)) / (top - 14);
+      drum(b, 0, 0, z, z + 1.8, r + 0.6, r + 0.6, 8, LW_STEEL_DARK);
+    }
+    // (its ladder up the front)
+    for (const x of [-1.2, 1.2]) {
+      b.prism([x, 9.4, 10], [x, 6.6, top - 6], 0.25, 0.25, 3, LW_STEEL_DARK);
+    }
+  });
+  // (the red beacon on its crown, blinking at night)
+  part(bit, 1, BLINK, () =>
+    glowBox(b, [0, 7.2, top], 1.4, 1.4, 1.4, LW_BEACON)
+  );
+}
+
+/** The twin steel stacks on their boiler house: lit windows, a blue neon, hazard rings */
+function lavaPair(b: LowPolyBuilder, part: PropPart, far: boolean) {
+  const bit = LAVA_WORKS.bits.pair;
+  const [hx, hy, wall] = [15, 9, 22];
+  part(bit, 1, 0, () => {
+    b.box(
+      [0, 0, FOOTING_Z],
+      hx * 2 + 2,
+      hy * 2 + 2,
+      1 - FOOTING_Z,
+      0,
+      LW_CONCRETE_DARK
+    );
+    b.box([0, 0, 1], hx * 2, hy * 2, wall - 1, 0, LW_RUST);
+    b.box([0, 0, wall], hx * 2 + 1, hy * 2 + 1, 1.2, 0, LW_RUST_DARK);
+    const [first, second] = LAVA_WORKS.pair.tops;
+    for (const [[x, y, top], r] of [
+      [first, 4.6],
+      [second, 4],
+    ] as const) {
+      b.prism([x, y, wall], [x, y, top - 1], r, r * 0.88, 8, LW_STEEL);
+      drum(b, x, y, top - 1, top, r * 0.95, r, 8, LW_SOOT, LW_SOOT);
+      drum(
+        b,
+        x,
+        y,
+        top,
+        top + 0.2,
+        r * 0.8,
+        r * 0.8,
+        8,
+        FURNACE,
+        FURNACE,
+        true
+      );
+      if (!far) {
+        lavaHazardRings(b, x, y, top - 9, r * 0.92, 4, 1.6);
+        drum(
+          b,
+          x,
+          y,
+          wall + 10,
+          wall + 11.2,
+          r + 0.4,
+          r + 0.4,
+          8,
+          LW_RUST_DARK
+        );
+      }
+    }
+    // (the pipe joining them)
+    b.prism([first[0], 0, 52], [second[0], 0.6, 52], 1.4, 1.4, 6, LW_RUST_DARK);
+    for (const side of ["front", "back"] as const) {
+      for (let k = 0; k < 4; k++) {
+        panel(b, hx, hy, side, -11 + k * 7.3, 4, 9, 15, LW_WINDOW, true, 0.2);
+      }
+    }
+    panel(b, hx, hy, "front", 0, hx * 2 - 2, 17.5, 18.4, LW_NEON, true, 0.3);
+    if (!far) {
+      for (const side of ["left", "right"] as const) {
+        for (let k = 0; k < 3; k++) {
+          panel(
+            b,
+            hx,
+            hy,
+            side,
+            -6 + k * 6,
+            1.2,
+            1,
+            wall - 1,
+            LW_RUST_DARK,
+            false,
+            0.15
+          );
+        }
+      }
+      // (its door, glowing orange inside)
+      panel(b, hx, hy, "front", 0, 5, 1, 7, LW_LAVA, true, 0.25);
+    }
+  });
+}
+
+/**
+ * The blast furnace: its plinth, its hearth with the taphole and its runner glowing
+ * (+y), its bosh and conical shaft banded, the ring main and its tuyeres, four
+ * uptakes joining over its top, the downcomer down to the dust catcher (+x), its skip
+ * bridge climbing from -x
+ */
+function lavaFurnace(b: LowPolyBuilder, part: PropPart, far: boolean) {
+  const bit = LAVA_WORKS.bits.furnace;
+  const top = LAVA_WORKS.furnace.top;
+  const sides = far ? 8 : 10;
+  part(bit, 1, 0, () => {
+    drum(b, 0, 0, FOOTING_Z, 4, 20, 20, sides, LW_CONCRETE_DARK);
+    drum(b, 0, 0, 4, 20, 14, 14, sides, LW_RUST_DARK);
+    drum(b, 0, 0, 20, 30, 14, 16.5, sides, LW_RUST);
+    drum(b, 0, 0, 30, 70, 16.5, 10, sides, LW_RUST);
+    drum(b, 0, 0, 70, 76, 10, 8.5, sides, LW_STEEL_DARK);
+    drum(b, 0, 0, 76, 79, 8.5, 5, sides, LW_STEEL_DARK, LW_SOOT);
+    // (the taphole and its runner to the front, glowing)
+    const [tx, ty, tz] = LAVA_WORKS.furnace.tap;
+    glowBox(b, [tx, ty, tz], 4, 1.4, 4, FURNACE_HOT);
+    b.box([0, 22, 0], 5, 16, 1.2, 0, LW_CONCRETE_DARK);
+    quad(
+      b,
+      [-1.6, 14.4, 1.25],
+      [1.6, 14.4, 1.25],
+      [1.6, 30, 1.25],
+      [-1.6, 30, 1.25],
+      LW_LAVA,
+      true
+    );
+    // (the uptakes from its top, joining in their header)
+    for (const [x, y] of [
+      [6, 6],
+      [-6, 6],
+      [-6, -6],
+      [6, -6],
+    ]) {
+      b.prism([x, y, 74], [x * 0.4, y * 0.4, top - 4], 1.8, 1.6, 6, LW_STEEL);
+    }
+    drum(b, 0, 0, top - 5, top - 1, 4, 3.6, 8, LW_STEEL_DARK, LW_SOOT);
+    drum(b, 0, 0, top - 1, top - 0.8, 2.6, 2.6, 8, FURNACE, FURNACE, true);
+    // (the downcomer, over to the dust catcher and down)
+    b.prism([2, 0, top - 3], [26, 0, 60], 2, 2, 6, LW_STEEL);
+    b.prism([26, 0, 60], [30, 0, 36], 2, 2, 6, LW_STEEL);
+    drum(b, 30, 0, 0, 30, 6, 6, 8, LW_RUST_DARK);
+    drum(b, 30, 0, 30, 37, 6, 2, 8, LW_RUST_DARK);
+    drum(b, 30, 0, FOOTING_Z, 0, 6.6, 6.6, 8, LW_CONCRETE_DARK);
+    // (the skip bridge, climbing to the top from -x)
+    for (const y of [-2.5, 2.5]) {
+      b.prism([-44, y, 0], [-9, y, 80], 0.8, 0.8, 4, LW_YELLOW_DARK);
+    }
+    if (far) {
+      return;
+    }
+    for (let k = 1; k < 8; k++) {
+      const t = k / 8;
+      const p: Vec = [-44 + 35 * t, 0, 80 * t];
+      b.box([p[0], 0, p[2] - 0.4], 0.8, 5.6, 0.8, 0, LW_YELLOW_DARK);
+      b.prism([p[0], -2.5, 0], [p[0], -2.5, p[2]], 0.4, 0.4, 3, LW_STEEL_DARK);
+    }
+    // (its skip car halfway up)
+    b.box([-26, 0, 40.4], 5, 4, 3.4, 0, LW_RUST_DARK);
+    // (the bands, the ring main and its tuyeres glowing at their noses)
+    for (const z of [40, 54]) {
+      const r = 16.5 - (6.5 * (z - 30)) / 40;
+      drum(b, 0, 0, z, z + 1.6, r + 0.5, r + 0.5, sides, LW_STEEL_DARK);
+    }
+    const ring = 19;
+    for (let k = 0; k < 10; k++) {
+      const a0 = (k / 10) * Math.PI * 2;
+      const a1 = ((k + 1) / 10) * Math.PI * 2;
+      b.prism(
+        [Math.cos(a0) * ring, Math.sin(a0) * ring, 24],
+        [Math.cos(a1) * ring, Math.sin(a1) * ring, 24],
+        1.6,
+        1.6,
+        5,
+        LW_STEEL
+      );
+      if (k % 2 === 0) {
+        const a = a0 + 0.3;
+        const [c, s] = [Math.cos(a), Math.sin(a)];
+        b.prism(
+          [c * ring, s * ring, 23],
+          [c * 14.6, s * 14.6, 16],
+          0.6,
+          0.6,
+          4,
+          LW_STEEL_DARK
+        );
+        glowBox(b, [c * 14.4, s * 14.4, 15.4], 1, 1, 1, FURNACE_HOT);
+      }
+    }
+    // (glowing slits in its shell)
+    for (const a of [0.6, 1.9, 2.6, 4.1, 5.2]) {
+      const r = 15.7;
+      const [c, s] = [Math.cos(a), Math.sin(a)];
+      quad(
+        b,
+        [c * r - s * 1.2, s * r + c * 1.2, 33],
+        [c * r + s * 1.2, s * r - c * 1.2, 33],
+        [c * (r - 1.3) + s * 1.2, s * (r - 1.3) - c * 1.2, 38],
+        [c * (r - 1.3) - s * 1.2, s * (r - 1.3) + c * 1.2, 38],
+        FURNACE,
+        true,
+        true
+      );
+    }
+    // (a stripe round its hearth)
+    lavaHazardRings(b, 0, 0, 17.5, 14.15, 2, 1.2);
+  });
+}
+
+/**
+ * The gantry crane, yellow, its girder along x over ± (half + 12): two A-frame legs
+ * on their bogies (x ± half, braced), its girder striped at its ends, its cab under
+ * it lit blue; its trolley, cable and hook sliding to and fro along the girder
+ * (worksMaterial SLIDE_X)
+ */
+function lavaGantry(b: LowPolyBuilder, part: PropPart, far: boolean) {
+  const bit = LAVA_WORKS.bits.gantry;
+  const { half, girder, slide, period } = LAVA_WORKS.gantry;
+  const span = half + 12;
+  part(bit, 1, 0, () => {
+    for (const x of [-half, half]) {
+      b.box([x, 0, 0], 5, 20, 3, 0, LW_STEEL_DARK);
+      for (const y of [-8, 8]) {
+        b.prism([x, y, 3], [x, y * 0.3, girder], 1.4, 1.1, 4, LW_YELLOW);
+      }
+      b.box([x, 0, girder * 0.45], 2, 13, 1.6, 0, LW_YELLOW_DARK);
+      if (!far) {
+        for (const y of [-8, 8]) {
+          drum(b, x - 1.6, y, -0.2, 0.3, 1.5, 1.5, 6, LW_BLACK);
+          drum(b, x + 1.6, y, -0.2, 0.3, 1.5, 1.5, 6, LW_BLACK);
+        }
+        b.prism(
+          [x, -7.4, 6],
+          [x, 6.8, girder * 0.42],
+          0.5,
+          0.5,
+          4,
+          LW_YELLOW_DARK
+        );
+      }
+    }
+    b.box([0, 0, girder], span * 2, 7, 6, 0, LW_YELLOW);
+    b.box([0, 0, girder + 6], span * 2, 7.4, 0.6, 0, LW_YELLOW_DARK);
+    // (its cab hung under it, its glass lit blue)
+    b.box([half - 12, 4, girder - 7], 6, 5, 7, 0, LW_STEEL_DARK);
+    panel(
+      b,
+      3,
+      6.5,
+      "front",
+      half - 12,
+      4.6,
+      girder - 5,
+      girder - 1.6,
+      LW_NEON,
+      true,
+      0.2
+    );
+    if (far) {
+      return;
+    }
+    for (const [x0, dir] of [
+      [-span, 1],
+      [span, -1],
+    ]) {
+      for (const y of [-3.51, 3.51]) {
+        lavaHazard(
+          b,
+          [x0, y, girder + 0.8],
+          [dir, 0, 0],
+          [0, 0, 1],
+          12,
+          4.4,
+          4
+        );
+      }
+    }
+    // (its rails on the girder)
+    for (const y of [-2.2, 2.2]) {
+      b.box([0, y, girder + 6.6], span * 2 - 4, 0.6, 0.6, 0, LW_STEEL_DARK);
+    }
+  });
+  // (the trolley, its cable and hook)
+  part(bit, 1, 0, () =>
+    moving(b, slide, 0, SLIDE_X + (Math.PI * 2) / period, () => {
+      b.box([0, 0, girder + 7.2], 9, 9, 4, 0, LW_RUST);
+      b.box([0, 0, girder + 11.2], 7, 7, 1, 0, LW_RUST_DARK);
+      for (const y of [-1, 1]) {
+        b.prism([0, y, girder], [0, y, 24], 0.2, 0.2, 3, LW_STEEL_DARK);
+      }
+      b.box([0, 0, 20], 3.6, 3.6, 4, 0, LW_YELLOW);
+      if (!far) {
+        lavaHazard(b, [-1.8, 1.81, 20.5], [1, 0, 0], [0, 0, 1], 3.6, 3, 3);
+      }
+      b.prism([0, 0, 20], [0, 0, 17], 0.6, 0.6, 4, LW_STEEL_DARK);
+      b.prism([0, 0, 17], [1.8, 0, 15.6], 0.5, 0.5, 4, LW_STEEL_DARK);
+      b.prism([1.8, 0, 15.6], [1.4, 0, 18], 0.5, 0.4, 4, LW_STEEL_DARK);
+    })
+  );
+}
+
+/**
+ * The great gear's phase so that it meshes with `with` (phase `at`): a tooth of each
+ * into the other's gap where they touch
+ */
+function lavaMeshPhase(
+  gear: { x: number; z: number; r: number; teeth: number },
+  driver: { x: number; z: number; r: number; teeth: number },
+  at: number
+): number {
+  const theta = Math.atan2(gear.z - driver.z, gear.x - driver.x);
+  const step = (Math.PI * 2) / driver.teeth;
+  const gap = at + step / 2;
+  const delta = (((theta - gap) % step) + step) % step;
+  return theta + Math.PI + (delta * driver.r) / gear.r;
+}
+
+/**
+ * The great gear's train against the wall (its faces in the model's x–z plane, the
+ * wall behind -y): an iron plate bolted on the rock, the great gear and its two
+ * smaller ones meshing, turning (worksMaterial), their axles' brackets, a warning
+ * lamp glowing
+ */
+function lavaGear(b: LowPolyBuilder, part: PropPart, far: boolean) {
+  const bit = LAVA_WORKS.bits.gear;
+  const [great, pinion, idler] = LAVA_WORKS.train;
+  part(bit, 1, 0, () => {
+    // (the plate, its outline round the three)
+    const outline: [number, number][] = [
+      [-48, 46],
+      [-40, 74],
+      [-14, 72],
+      [8, 80],
+      [42, 76],
+      [42, 50],
+      [30, 14],
+      [0, 8],
+      [-30, 16],
+    ];
+    for (let k = 1; k + 1 < outline.length; k++) {
+      const [ax, az] = outline[0];
+      const [bx, bz] = outline[k];
+      const [cx, cz] = outline[k + 1];
+      b.tri([ax, 0.5, az], [bx, 0.5, bz], [cx, 0.5, cz], LW_STEEL_DARK, true);
+    }
+    for (const g of LAVA_WORKS.train) {
+      b.prism(
+        [g.x, 0.5, g.z],
+        [g.x, 1.2, g.z],
+        g.r * 0.4,
+        g.r * 0.36,
+        6,
+        LW_RUST_DARK
+      );
+    }
+    if (!far) {
+      for (const [x, z] of outline) {
+        b.box([x * 0.92, 0.6, z * 0.96 + 1.5], 1.4, 0.6, 1.4, 0, LW_STEEL);
+      }
+      glowBox(b, [36, 1.2, 64], 2.4, 1, 2.4, LW_LAVA_HOT);
+    }
+  });
+  const phase = 0.1;
+  const gears: [
+    { x: number; z: number; r: number; teeth: number; turn: number },
+    number,
+    string,
+    string,
+  ][] = [
+    [great, phase, LW_RUST, LW_RUST_DARK],
+    [pinion, lavaMeshPhase(pinion, great, phase), LW_STEEL, LW_STEEL_DARK],
+    [idler, lavaMeshPhase(idler, great, phase), LW_YELLOW_DARK, LW_RUST_DARK],
+  ];
+  for (const [g, at, color, dark] of gears) {
+    part(bit, 1, 0, () =>
+      turning(b, g.x, g.z, (Math.PI * 2) / g.turn, () =>
+        worksGear(b, g.x, g.z, g.r, g.teeth, at, 1.2, 3.5, color, dark)
+      )
+    );
+  }
+}
+
+/**
+ * The ladle's portal: two legs (y ± legs) and their beam, striped; the pot of molten
+ * iron hung by its trunnions on its tilt axis (LAVA_WORKS.ladle.pivot, along y), its
+ * spout at +x, glowing; still (its pour, a danger, to come)
+ */
+function lavaLadle(b: LowPolyBuilder, part: PropPart, far: boolean) {
+  const bit = LAVA_WORKS.bits.ladle;
+  const { legs, beam, pivot, lip } = LAVA_WORKS.ladle;
+  const [px, pz] = pivot;
+  part(bit, 1, 0, () => {
+    for (const y of [-legs, legs]) {
+      b.box([0, y, FOOTING_Z], 8, 6, 3 - FOOTING_Z, 0, LW_CONCRETE_DARK);
+      b.box([0, y, 3], 4, 4, beam - 3, 0, LW_RUST_DARK);
+      // (its bearing)
+      b.box([px, y - Math.sign(y) * 2.6, pz - 2], 3, 1.4, 4, 0, LW_STEEL_DARK);
+    }
+    b.box([0, 0, beam - 4], 5, legs * 2 + 4, 4, 0, LW_YELLOW);
+    if (!far) {
+      for (const x of [-2.51, 2.51]) {
+        lavaHazard(
+          b,
+          [x, -legs - 2, beam - 3.6],
+          [0, 1, 0],
+          [0, 0, 1],
+          legs * 2 + 4,
+          3.2,
+          10
+        );
+      }
+      lavaHazardRings(b, 0, -legs, 3, 2.9, 2, 1.4);
+      lavaHazardRings(b, 0, legs, 3, 2.9, 2, 1.4);
+    }
+  });
+  // (the pot on its trunnions, its tilt axis through (px, pz))
+  part(bit, 1, 0, () => {
+    drum(b, px, 0, 16, 18, 8, 10, 10, LW_RUST_DARK);
+    drum(b, px, 0, 18, 44, 10, 14, 10, LW_RUST);
+    drum(b, px, 0, 44, 45.4, 14.6, 14.6, 10, LW_STEEL_DARK);
+    drum(b, px, 0, 45.4, 45.6, 12.6, 12.6, 10, LW_LAVA, LW_LAVA_HOT, true);
+    for (const y of [-1, 1]) {
+      b.prism(
+        [px, y * 12, pz],
+        [px, y * (legs - 2.6), pz],
+        1.6,
+        1.6,
+        6,
+        LW_STEEL_DARK
+      );
+    }
+    // (the spout at +x, its molten lip)
+    const [lx, lz] = lip;
+    quad(
+      b,
+      [11, -3, 45.4],
+      [11, 3, 45.4],
+      [lx, 2, lz],
+      [lx, -2, lz],
+      LW_STEEL_DARK,
+      false,
+      true
+    );
+    quad(
+      b,
+      [11, -2, 45.6],
+      [11, 2, 45.6],
+      [lx - 0.4, 1.3, lz + 0.1],
+      [lx - 0.4, -1.3, lz + 0.1],
+      LW_LAVA_HOT,
+      true,
+      true
+    );
+    if (!far) {
+      drum(b, px, 0, 30, 31.6, 13, 13, 10, LW_STEEL_DARK);
+      b.blob([lx + 0.4, 0, lz - 2], 0.9, 1.6, LW_LAVA_HOT, 0.1, true);
+    }
+  });
+}
+
+/**
+ * The ladle's model in its two pieces (model units, unlit colors): its portal, its pot
+ * moved to its tilt axis (LAVA_WORKS.ladle.pivot at the origin). The pouring ladles
+ * over Lava Works' high deck (traps/lava-traps.ts: the pot tipped as it pours)
+ */
+export function lavaLadlePieces(): {
+  portal: BufferGeometry;
+  pot: BufferGeometry;
+} {
+  const b = new LowPolyBuilder(() => 0, 41);
+  const ends: number[] = [];
+  lavaLadle(
+    b,
+    (_mask, _want, _move, draw) => {
+      draw();
+      ends.push(b.vertexCount);
+    },
+    false
+  );
+  const whole = b.mesh()?.geometry;
+  const piece = (from: number, to: number, dx = 0, dz = 0) => {
+    const geometry = new BufferGeometry();
+    if (!whole || to <= from) {
+      return geometry;
+    }
+    const position = whole
+      .getAttribute("position")
+      .array.slice(from * 3, to * 3) as Float32Array;
+    for (let i = 0; i < position.length; i += 3) {
+      position[i] -= dx;
+      position[i + 2] -= dz;
+    }
+    geometry.setAttribute("position", new BufferAttribute(position, 3));
+    geometry.setAttribute(
+      "color",
+      new BufferAttribute(
+        whole.getAttribute("color").array.slice(from * 3, to * 3),
+        3
+      )
+    );
+    geometry.computeBoundingSphere();
+    return geometry;
+  };
+  const [px, pz] = LAVA_WORKS.ladle.pivot;
+  const pieces = {
+    portal: piece(0, ends[0] ?? 0),
+    pot: piece(ends[0] ?? 0, ends[1] ?? 0, px, pz),
+  };
+  whole?.dispose();
+  return pieces;
+}
+
+/** Lava Works' big pieces (LAVA_WORKS.bits; `far`: their poorer models, FAR_MODELS) */
+function lavaWorksParts(b: LowPolyBuilder, part: PropPart, far = false) {
+  lavaStack(b, part, far);
+  lavaPair(b, part, far);
+  lavaFurnace(b, part, far);
+  lavaGantry(b, part, far);
+  lavaGear(b, part, far);
+  lavaLadle(b, part, far);
+}
+
+/** A railing along x from x0 to x1 at y, its deck at z: posts, top and mid rails, yellow */
+function lavaRail(
+  b: LowPolyBuilder,
+  x0: number,
+  x1: number,
+  y: number,
+  z: number,
+  far: boolean
+) {
+  b.prism([x0, y, z + 4], [x1, y, z + 4], 0.3, 0.3, 4, LW_YELLOW);
+  if (far) {
+    return;
+  }
+  b.prism([x0, y, z + 2], [x1, y, z + 2], 0.22, 0.22, 3, LW_YELLOW);
+  const n = Math.max(1, Math.round(Math.abs(x1 - x0) / 8));
+  for (let k = 0; k <= n; k++) {
+    const x = x0 + ((x1 - x0) * k) / n;
+    b.box([x, y, z], 0.5, 0.5, 4, 0, LW_YELLOW_DARK);
+  }
+}
+
+/** A pipe's trestle at x (across y ± 5): two posts and a beam under the pipes */
+function lavaTrestle(b: LowPolyBuilder, x: number, top: number) {
+  for (const y of [-4.6, 4.6]) {
+    b.box([x, y, 0], 1, 1, top, 0, LW_STEEL_DARK);
+  }
+  b.box([x, 0, 1.6], 1.2, 10.4, 1, 0, LW_STEEL_DARK);
+}
+
+/**
+ * A pipe run's section along x (± LAVA_PROP.pipe.half): a big rusty pipe and a steel
+ * one on their trestles, flanged, the catwalk over them (its grating deck, black and
+ * yellow edges, its railings), a blue lamp on a post
+ */
+function lavaPipe(b: LowPolyBuilder, far: boolean) {
+  const { half, deck } = LAVA_PROP.pipe;
+  b.prism([-half, -2.4, 4.6], [half, -2.4, 4.6], 2.6, 2.6, 8, LW_RUST);
+  b.prism([-half, 2.8, 3.8], [half, 2.8, 3.8], 1.8, 1.8, 6, LW_STEEL);
+  for (const x of [-12, 12]) {
+    lavaTrestle(b, x, deck - 0.6);
+  }
+  b.box([0, 0, deck - 0.6], half * 2, 7, 0.6, 0, LW_GRATE);
+  for (const y of [-3.4, 3.4]) {
+    lavaRail(b, -half, half, y, deck, far);
+  }
+  if (far) {
+    return;
+  }
+  for (const x of [-8, 8]) {
+    b.prism(
+      [x - 0.4, -2.4, 4.6],
+      [x + 0.4, -2.4, 4.6],
+      3.1,
+      3.1,
+      8,
+      LW_RUST_DARK
+    );
+  }
+  for (const y of [-3.51, 3.51]) {
+    lavaHazard(
+      b,
+      [-half, y, deck - 0.6],
+      [1, 0, 0],
+      [0, 0, 1],
+      half * 2,
+      0.6,
+      10
+    );
+  }
+  b.box([half - 2, 3.4, deck], 0.5, 0.5, 7, 0, LW_STEEL_DARK);
+  glowBox(b, [half - 2, 3.4, deck + 7], 1, 1, 0.8, LW_NEON);
+}
+
+/**
+ * A pipe run's corner: the pipes from -x turning round to +y (their bends round
+ * (-6, 6)), the catwalk turning with them over them (its railings either side), a
+ * valve's hand wheel on the bend, its trestles
+ */
+function lavaElbow(b: LowPolyBuilder, far: boolean) {
+  const { half, deck } = LAVA_PROP.pipe;
+  const bend = 6;
+  // (a pipe `out` off the run's middle, on the turn's outer side if positive)
+  const pipe = (
+    out: number,
+    z: number,
+    radius: number,
+    color: string,
+    sides: number
+  ) => {
+    const steps = far ? 2 : 3;
+    let last: Vec = [-bend, -out, z];
+    b.prism([-half, -out, z], last, radius, radius, sides, color);
+    for (let k = 1; k <= steps; k++) {
+      const a = (k / steps) * (Math.PI / 2);
+      const p: Vec = [
+        -bend + Math.sin(a) * (bend + out),
+        bend - Math.cos(a) * (bend + out),
+        z,
+      ];
+      b.prism(last, p, radius, radius, sides, color);
+      last = p;
+    }
+    b.prism(last, [out, half, z], radius, radius, sides, color);
+  };
+  pipe(2.4, 4.6, 2.6, LW_RUST, 8);
+  pipe(-2.8, 3.8, 1.8, LW_STEEL, 6);
+  lavaTrestle(b, -12, deck - 0.6);
+  for (const x of [-4.6, 4.6]) {
+    b.box([x, 12, 0], 1, 1, deck - 0.6, 0, LW_STEEL_DARK);
+  }
+  b.box([0, 12, 1.6], 10.4, 1.2, 1, 0, LW_STEEL_DARK);
+  // (the deck: along x to the corner, then along y)
+  b.box([-(half - 3.5) / 2, 0, deck - 0.6], half + 3.5, 7, 0.6, 0, LW_GRATE);
+  b.box([0, (half + 3.5) / 2, deck - 0.6], 7, half - 3.5, 0.6, 0, LW_GRATE);
+  // (its railings: outer, inner)
+  lavaRail(b, -half, 3.4, -3.4, deck, far);
+  lavaRail(b, -half, -3.4, 3.4, deck, far);
+  b.prism([3.4, -3.4, deck + 4], [3.4, half, deck + 4], 0.3, 0.3, 4, LW_YELLOW);
+  b.prism(
+    [-3.4, 3.4, deck + 4],
+    [-3.4, half, deck + 4],
+    0.3,
+    0.3,
+    4,
+    LW_YELLOW
+  );
+  if (far) {
+    return;
+  }
+  for (const x of [-3.4, 3.4]) {
+    b.prism(
+      [x, x < 0 ? 3.4 : -3.4, deck + 2],
+      [x, half, deck + 2],
+      0.22,
+      0.22,
+      3,
+      LW_YELLOW
+    );
+    for (const y of [x < 0 ? 3.4 : -3.4, 10, half]) {
+      b.box([x, y, deck], 0.5, 0.5, 4, 0, LW_YELLOW_DARK);
+    }
+  }
+  // (the valve's hand wheel on the big pipe's bend)
+  const a = Math.PI / 4;
+  const [vx, vy] = [
+    -bend + Math.sin(a) * (bend + 2.4),
+    bend - Math.cos(a) * (bend + 2.4),
+  ];
+  b.prism([vx, vy, 7.2], [vx, vy, 9.2], 0.4, 0.4, 4, LW_STEEL_DARK);
+  drum(b, vx, vy, 9.2, 9.7, 1.8, 1.8, 8, LW_YELLOW, LW_BLACK);
+}
+
+/**
+ * A workshop lit from inside: its rusty walls of corrugated sheets, its roof and
+ * vent, its door rolled up on its forge's glow, its lit windows, a blue neon under its
+ * eaves, a lamp over its door
+ */
+function lavaWorkshop(b: LowPolyBuilder, far: boolean) {
+  const [hx, hy, wall] = [15, 9, 13];
+  b.box(
+    [0, 0, FOOTING_Z],
+    hx * 2 + 2,
+    hy * 2 + 2,
+    1 - FOOTING_Z,
+    0,
+    LW_CONCRETE_DARK
+  );
+  b.box([0, 0, 1], hx * 2, hy * 2, wall - 1, 0, LW_RUST);
+  const ridge = wall + 5;
+  quad(
+    b,
+    [-hx - 1, -hy - 1, wall],
+    [hx + 1, -hy - 1, wall],
+    [hx + 1, 0, ridge],
+    [-hx - 1, 0, ridge],
+    LW_STEEL_DARK
+  );
+  quad(
+    b,
+    [hx + 1, hy + 1, wall],
+    [-hx - 1, hy + 1, wall],
+    [-hx - 1, 0, ridge],
+    [hx + 1, 0, ridge],
+    LW_STEEL_DARK
+  );
+  b.tri([hx, hy, wall], [hx, -hy, wall], [hx, 0, ridge], LW_RUST_DARK);
+  b.tri([-hx, -hy, wall], [-hx, hy, wall], [-hx, 0, ridge], LW_RUST_DARK);
+  // (the door rolled up on the forge's glow, the windows lit, the neon)
+  panel(b, hx, hy, "front", -4, 10, 1, 9, FURNACE, true, 0.2);
+  for (const u of [7, 12]) {
+    panel(b, hx, hy, "front", u, 3, 5, 9, LW_WINDOW, true, 0.2);
+  }
+  panel(
+    b,
+    hx,
+    hy,
+    "front",
+    0,
+    hx * 2 - 1,
+    wall - 1.6,
+    wall - 0.9,
+    LW_NEON,
+    true,
+    0.3
+  );
+  for (const u of [-7, 0, 7]) {
+    panel(b, hx, hy, "back", u, 3.4, 5, 9, LW_WINDOW, true, 0.2);
+  }
+  // (its vent on the ridge)
+  drum(b, 8, 0, ridge - 1, ridge + 4, 1.6, 1.4, 6, LW_STEEL, LW_SOOT);
+  if (far) {
+    return;
+  }
+  for (const side of SIDES) {
+    const along = side === "front" || side === "back" ? hx : hy;
+    for (let u = -along + 2; u < along - 1; u += 4) {
+      if (side === "front" && u > -10 && u < 14) {
+        continue;
+      }
+      panel(b, hx, hy, side, u, 1.1, 1, wall - 0.6, LW_RUST_DARK, false, 0.12);
+    }
+  }
+  b.box([-4, hy + 0.4, 9.4], 11, 1, 1, 0, LW_STEEL_DARK);
+  lavaHazard(b, [-9, hy + 0.95, 9.4], [1, 0, 0], [0, 0, 1], 10, 1, 6);
+  b.box([-4, hy + 1.2, 11.2], 2, 1.6, 0.6, 0, LW_STEEL_DARK);
+  glowBox(b, [-4, hy + 1.2, 10.7], 1.4, 1.2, 0.5, LW_WINDOW);
+  // (barrels by the door)
+  drum(b, 9.5, hy + 3, 0, 3.4, 1.4, 1.4, 6, LW_YELLOW, LW_BLACK);
+  drum(b, 12.4, hy + 2.6, 0, 3.4, 1.4, 1.4, 6, LW_RUST_DARK);
+}
+
+/**
+ * The welding robot: its striped base, its turret, its arm reaching over the girder
+ * on its trestles in front (+y), sweeping along its seam (worksMaterial ROCK); its
+ * torch's arc glowing (its sparks: gorgesteam `sparks`, at LAVA_PROP.welder.seam)
+ */
+function lavaWelder(b: LowPolyBuilder, part: PropPart, far: boolean) {
+  const bit = LAVA_PROP.bits.welder;
+  const [sx, sy, sz] = LAVA_PROP.welder.seam;
+  part(bit, 1, 0, () => {
+    drum(b, 0, 0, 0, 2.2, 3.2, 3, 8, LW_STEEL_DARK);
+    drum(b, 0, 0, 2.2, 5.4, 2.6, 2.3, 8, LW_YELLOW);
+    // (the girder on its two trestles)
+    b.box([sx, sy, 4], 16, 1.6, 2.4, 0, LW_STEEL);
+    for (const x of [-6, 6]) {
+      b.box([x, sy, 0], 1.6, 2.6, 4, 0, LW_STEEL_DARK);
+    }
+    glowBox(b, [sx, sy, sz - 0.4], 2.6, 1.8, 0.2, LW_LAVA_HOT);
+    if (!far) {
+      lavaHazardRings(b, 0, 0, 0.6, 3.25, 1, 1.2);
+    }
+  });
+  part(bit, 1, 0, () =>
+    moving(b, 0, 5.4, ROCK + (Math.PI * 2) / LAVA_PROP.welder.period, () => {
+      b.box([0, 0, 5.4], 3.4, 3.4, 2.4, 0, LW_YELLOW_DARK);
+      b.prism([0, 0, 7], [0, 3.6, 12.4], 1, 0.9, 6, LW_YELLOW);
+      drum(b, 0, 3.6, 11.4, 13.2, 1.2, 1.2, 6, LW_STEEL_DARK);
+      b.prism([0, 3.6, 12.4], [0, sy - 0.6, sz + 3], 0.8, 0.7, 6, LW_YELLOW);
+      b.prism(
+        [0, sy - 0.6, sz + 3],
+        [0, sy, sz + 0.4],
+        0.4,
+        0.25,
+        4,
+        LW_STEEL_DARK
+      );
+      b.blob([0, sy, sz + 0.2], 0.6, 0.6, LW_ARC, 0.1, true);
+    })
+  );
+}
+
+/**
+ * The foreman robot (a character to come: LAVA_PROP.foreman, its line): on its tracks,
+ * its striped yellow body, its head's blue visor glowing under its hard hat, a
+ * clipboard in its left hand, its right raised; its antenna's light blinking at night
+ */
+function lavaForeman(b: LowPolyBuilder, part: PropPart, far: boolean) {
+  const bit = LAVA_PROP.bits.foreman;
+  part(bit, 1, 0, () => {
+    for (const x of [-2.6, 2.6]) {
+      b.box([x, 0, 0], 1.8, 6, 2.2, 0, LW_BLACK);
+    }
+    b.box([0, 0, 2.2], 4, 3, 1.4, 0, LW_STEEL_DARK);
+    b.box([0, 0, 3.6], 6, 3.8, 6, 0, LW_YELLOW);
+    b.box([0, 0, 9.6], 1.6, 1.6, 0.8, 0, LW_STEEL_DARK);
+    b.box([0, 0, 10.4], 4.4, 3.6, 3.2, 0, LW_STEEL);
+    panel(b, 2.2, 1.8, "front", 0, 3.4, 11.6, 12.8, LW_NEON, true, 0.1);
+    // (its hard hat)
+    drum(b, 0, 0, 13.6, 15, 2.6, 2, 8, LW_YELLOW);
+    drum(b, 0, 0.4, 13.5, 13.9, 3.2, 3.2, 8, LW_YELLOW_DARK);
+    // (its arms: the clipboard, the raised hand)
+    b.prism([-3.4, 0, 8.6], [-4, 1.8, 5.6], 0.6, 0.6, 4, LW_STEEL_DARK);
+    b.box([-4, 2.4, 5], 2.4, 0.3, 3, 0.2, TRIM);
+    b.prism([3.4, 0, 8.6], [4.6, 0.6, 12.6], 0.6, 0.6, 4, LW_STEEL_DARK);
+    b.box([4.6, 0.6, 12.6], 1, 1, 1, 0, LW_STEEL);
+    if (!far) {
+      lavaHazard(b, [-3, 1.91, 5], [1, 0, 0], [0, 0, 1], 6, 1.6, 4);
+      b.prism([1.4, 0, 15], [1.8, 0, 17.4], 0.12, 0.12, 3, LW_STEEL_DARK);
+    }
+  });
+  part(bit, 1, BLINK, () =>
+    glowBox(b, [1.8, 0, 17.4], 0.5, 0.5, 0.5, LW_BEACON)
+  );
+}
+
+/** A worker in orange overalls, hard hat on, a wrench in hand (about 9 high) */
+function lavaWorker(b: LowPolyBuilder, far: boolean) {
+  for (const x of [-0.7, 0.7]) {
+    b.box([x, 0.2, 0], 0.9, 1.3, 0.6, 0, LW_BLACK);
+    b.box([x, 0, 0.6], 0.8, 0.8, 3.4, 0, LW_ORANGE_DARK);
+  }
+  b.box([0, 0, 4], 2.4, 1.4, 2.8, 0, LW_ORANGE);
+  b.box([0, 0, 5.4], 2.45, 1.45, 0.4, 0, LW_YELLOW);
+  for (const x of [-1.5, 1.5]) {
+    b.prism([x, 0, 6.4], [x * 1.1, 0.4, 3.8], 0.35, 0.3, 4, LW_ORANGE);
+  }
+  b.box([0, 0, 6.8], 1.2, 1.2, 1.2, 0, LW_SKIN);
+  drum(b, 0, 0, 7.9, 8.8, 0.95, 0.75, 6, LW_YELLOW);
+  if (!far) {
+    drum(b, 0, 0.2, 7.85, 8.05, 1.2, 1.2, 6, LW_YELLOW_DARK);
+    b.prism([1.65, 0.4, 3.8], [1.9, 1.6, 2.4], 0.2, 0.2, 3, LW_STEEL);
+  }
+}
+
+/** Lava Works' small pieces (LAVA_PROP.bits; `far`: their poorer models, FAR_MODELS) */
+function lavaPropParts(b: LowPolyBuilder, part: PropPart, far = false) {
+  const bits = LAVA_PROP.bits;
+  part(bits.pipe, 1, 0, () => lavaPipe(b, far));
+  part(bits.elbow, 1, 0, () => lavaElbow(b, far));
+  part(bits.workshop, 1, 0, () => lavaWorkshop(b, far));
+  lavaWelder(b, part, far);
+  lavaForeman(b, part, far);
+  part(bits.worker, 1, 0, () => lavaWorker(b, far));
+}
+
+/**
+ * A lava fall down the crater's wall (`lavafall`): the molten tongue over its lip (z
+ * 20, from y -8 to -1.6), its veil falling all but straight to its foot (the origin,
+ * the lava below), 14 wide, scaled to the drop; glowing, its streaks running down as a
+ * fall's (`waterfallMaterial`); its crusted edges dark, its splash at its foot
+ */
+function lavaFall(b: LowPolyBuilder) {
+  const rows = [0, 0.15, 0.4, 0.7, 1];
+  const at = (c: number, r: number): Vec => {
+    const t = rows[r];
+    return [
+      -7 + c * 3.5,
+      -1.6 * (1 - Math.sqrt(t)) + ((c * 2 + r) % 3) * 0.12,
+      20 - 20 * t,
+    ];
+  };
+  for (let c = 0; c < 4; c++) {
+    quad(
+      b,
+      [-7 + c * 3.5, -8, 20.25],
+      [-3.5 + c * 3.5, -8, 20.25],
+      at(c + 1, 0),
+      at(c, 0),
+      LW_LAVA_HOT,
+      true
+    );
+    for (let r = 0; r < rows.length - 1; r++) {
+      const edge = c === 0 || c === 3;
+      quad(
+        b,
+        at(c, r),
+        at(c + 1, r),
+        at(c + 1, r + 1),
+        at(c, r + 1),
+        edge ? LW_LAVA_DEEP : LW_LAVA,
+        true
+      );
+    }
+  }
+  // (the crust either side, dark)
+  for (const x of [-7.6, 7.6]) {
+    b.prism([x, -3, 20.6], [x * 1.05, 0.2, 0.4], 1.1, 1.6, 5, LW_CRUST);
+  }
+  // (its splash at its foot)
+  b.blob([0, 1.6, 0.6], 4.6, 1.4, LW_LAVA_HOT, 0.25, true);
+  b.blob([-3.4, 3.2, 0.3], 2, 0.8, LW_LAVA, 0.25, true);
+  b.blob([3.6, 2.8, 0.3], 2.2, 0.8, LW_LAVA, 0.25, true);
 }

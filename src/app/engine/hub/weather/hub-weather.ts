@@ -1,3 +1,4 @@
+import { applyCraterWeather } from "../hub-crater";
 import { daylightAt } from "../time-of-day";
 import {
   BIOME_WEATHERS,
@@ -172,6 +173,11 @@ export class HubWeatherState {
   readonly local = cloneParams(BASE_WEATHER);
   /** The main weather around the kart (the one of the kart's biome) */
   here: BiomeWeatherNow | null = null;
+  /**
+   * 0..1: the camera in Lava Works' crater (hub-crater.ts): the weather there dry
+   * and smoky, its embers rising, whatever the biomes' around
+   */
+  crater = 0;
   private readonly target = cloneParams(BASE_WEATHER);
   private readonly sum = cloneParams(BASE_WEATHER);
   private started = false;
@@ -242,6 +248,7 @@ export class HubWeatherState {
     if (total > 0) {
       zeroParams(this.target);
       addParams(this.target, this.sum, 1 / total);
+      applyCraterWeather(this.target, this.crater);
       const t = this.started ? 1 - Math.exp(-dt / LOCAL_EASE) : 1;
       lerpParams(this.local, this.local, this.target, t);
     }
