@@ -244059,6 +244059,2368 @@
               "textGrowth": "fixed-width"
             }
           ]
+        },
+        {
+          "type": "text",
+          "id": "h3w0h",
+          "x": 0,
+          "y": 6590,
+          "name": "Titre · 7 · Cœurs en arc au-dessus du kart (tous les boss)",
+          "fill": "$text",
+          "fontFamily": "$font-display",
+          "fontSize": 36,
+          "fontWeight": "800",
+          "content": "7 · Cœurs en arc au-dessus du kart (tous les boss)"
+        },
+        {
+          "type": "frame",
+          "id": "gzXwv",
+          "x": 0,
+          "y": 6700,
+          "name": "7a · Cœurs en arc · 4/5 · paysage",
+          "width": 844,
+          "height": 390,
+          "fill": {
+            "type": "image",
+            "enabled": true,
+            "url": "generated-23.png",
+            "mode": "cover"
+          },
+          "layout": "none",
+          "clip": true,
+          "children": [
+            {
+              "type": "frame",
+              "id": "coVS2",
+              "x": 16,
+              "y": 14,
+              "name": "Haut",
+              "width": 812,
+              "justifyContent": "space_between",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "CjSzh",
+                  "name": "Objet",
+                  "width": 64,
+                  "height": 64,
+                  "stroke": "$gold",
+                  "strokeWidth": 3,
+                  "fill": "#08121DCC",
+                  "cornerRadius": [
+                    4,
+                    14,
+                    4,
+                    14
+                  ],
+                  "justifyContent": "center",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "yYjHG",
+                      "name": "Icône",
+                      "width": 34,
+                      "height": 34,
+                      "library": "lucide",
+                      "icon": "rocket",
+                      "fill": "$gold"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "VdWnn",
+                      "x": 38,
+                      "y": 42,
+                      "name": "Quantité",
+                      "layoutPosition": "absolute",
+                      "fill": "$gold",
+                      "cornerRadius": 6,
+                      "padding": [
+                        1,
+                        5
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "mKzl7",
+                          "name": "Quantité texte",
+                          "fill": "$ink",
+                          "fontFamily": "$font-body",
+                          "fontSize": 11,
+                          "fontWeight": "900",
+                          "content": "×3"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "y8AVRC",
+                  "name": "Boutons haut",
+                  "gap": 8,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "Jq1jp",
+                      "name": "Vue",
+                      "width": 40,
+                      "height": 40,
+                      "stroke": "#FFFFFF44",
+                      "strokeWidth": 1.5,
+                      "fill": "#08121DB3",
+                      "cornerRadius": 12,
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "y4V7T8",
+                          "name": "Icône",
+                          "width": 20,
+                          "height": 20,
+                          "library": "lucide",
+                          "icon": "camera",
+                          "fill": "#FFFFFF"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "GF8XV",
+                      "name": "Pause",
+                      "width": 40,
+                      "height": 40,
+                      "stroke": "#FFFFFF44",
+                      "strokeWidth": 1.5,
+                      "fill": "#08121DB3",
+                      "cornerRadius": 12,
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "msYTs",
+                          "name": "Icône",
+                          "width": 20,
+                          "height": 20,
+                          "library": "lucide",
+                          "icon": "pause",
+                          "fill": "#FFFFFF"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "Y1jqT",
+              "x": 28,
+              "y": 240,
+              "name": "Stick direction",
+              "width": 124,
+              "height": 124,
+              "layout": "none",
+              "children": [
+                {
+                  "type": "ellipse",
+                  "id": "C9z0xj",
+                  "x": 0,
+                  "y": 0,
+                  "name": "Base",
+                  "width": 124,
+                  "height": 124,
+                  "stroke": "#FFFFFF55",
+                  "strokeWidth": 2.5,
+                  "fill": "#08121D66"
+                },
+                {
+                  "type": "ellipse",
+                  "id": "mbsXZ",
+                  "x": 49.599999999999994,
+                  "y": 37.199999999999996,
+                  "name": "Bouton",
+                  "width": 49.6,
+                  "height": 49.6,
+                  "stroke": "$cyan",
+                  "strokeWidth": 3,
+                  "fill": "#FFFFFFCC"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "tPIbw",
+              "x": 732,
+              "y": 240,
+              "name": "Saut / drift",
+              "width": 88,
+              "height": 88,
+              "effect": {
+                "type": "background_blur",
+                "radius": 6
+              },
+              "stroke": "$gold",
+              "strokeWidth": 2.5,
+              "fill": "#08121D99",
+              "cornerRadius": 44,
+              "layout": "vertical",
+              "gap": 1,
+              "justifyContent": "center",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "icon",
+                  "id": "EuHK0",
+                  "name": "Icône",
+                  "width": 33.44,
+                  "height": 33.44,
+                  "library": "lucide",
+                  "icon": "chevrons-up",
+                  "fill": "$gold"
+                },
+                {
+                  "type": "text",
+                  "id": "OVZwH",
+                  "name": "Libellé",
+                  "fill": "$gold",
+                  "fontFamily": "$font-body",
+                  "fontSize": 12.32,
+                  "fontWeight": "800",
+                  "content": "SAUT"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "UXr73",
+              "x": 644,
+              "y": 300,
+              "name": "Frein",
+              "width": 66,
+              "height": 66,
+              "effect": {
+                "type": "background_blur",
+                "radius": 6
+              },
+              "stroke": "#FFFFFF66",
+              "strokeWidth": 2.5,
+              "fill": "#08121D99",
+              "cornerRadius": 33,
+              "layout": "vertical",
+              "gap": 1,
+              "justifyContent": "center",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "icon",
+                  "id": "P2X2b",
+                  "name": "Icône",
+                  "width": 25.080000000000002,
+                  "height": 25.080000000000002,
+                  "library": "lucide",
+                  "icon": "octagon-minus",
+                  "fill": "#FFFFFF"
+                },
+                {
+                  "type": "text",
+                  "id": "YNYKs",
+                  "name": "Libellé",
+                  "fill": "#FFFFFF",
+                  "fontFamily": "$font-body",
+                  "fontSize": 9.24,
+                  "fontWeight": "800",
+                  "content": "FREIN"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "p7V5VO",
+              "x": 648,
+              "y": 210,
+              "name": "Objet",
+              "width": 58,
+              "height": 58,
+              "effect": {
+                "type": "background_blur",
+                "radius": 6
+              },
+              "stroke": "$gold",
+              "strokeWidth": 2.5,
+              "fill": "#08121D99",
+              "cornerRadius": 29,
+              "layout": "vertical",
+              "gap": 1,
+              "justifyContent": "center",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "icon",
+                  "id": "vHgor",
+                  "name": "Icône",
+                  "width": 22.04,
+                  "height": 22.04,
+                  "library": "lucide",
+                  "icon": "rocket",
+                  "fill": "$gold"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "dgQF0",
+              "x": 16,
+              "y": 88,
+              "name": "PV joueur · 4/5",
+              "enabled": false,
+              "stroke": "#FFFFFF33",
+              "strokeWidth": 1,
+              "fill": "#08121DB3",
+              "cornerRadius": 12,
+              "gap": 3,
+              "padding": [
+                5,
+                8
+              ],
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "path",
+                  "id": "TnA7t",
+                  "name": "Cœur plein",
+                  "width": 16,
+                  "height": 15,
+                  "stroke": "#FFD1D6",
+                  "strokeWidth": 1.2,
+                  "fill": "#FF4F5E",
+                  "geometry": "M12 21c0 0-9.5-6-9.5-12.4 0-3.1 2.4-5.4 5.3-5.4 1.8 0 3.3 0.9 4.2 2.3 0.9-1.4 2.4-2.3 4.2-2.3 2.9 0 5.3 2.3 5.3 5.4 0 6.4-9.5 12.4-9.5 12.4z",
+                  "viewBox": [
+                    2,
+                    3,
+                    20,
+                    18.5
+                  ]
+                },
+                {
+                  "type": "path",
+                  "id": "hWb3h",
+                  "name": "Cœur plein",
+                  "width": 16,
+                  "height": 15,
+                  "stroke": "#FFD1D6",
+                  "strokeWidth": 1.2,
+                  "fill": "#FF4F5E",
+                  "geometry": "M12 21c0 0-9.5-6-9.5-12.4 0-3.1 2.4-5.4 5.3-5.4 1.8 0 3.3 0.9 4.2 2.3 0.9-1.4 2.4-2.3 4.2-2.3 2.9 0 5.3 2.3 5.3 5.4 0 6.4-9.5 12.4-9.5 12.4z",
+                  "viewBox": [
+                    2,
+                    3,
+                    20,
+                    18.5
+                  ]
+                },
+                {
+                  "type": "path",
+                  "id": "NobC3",
+                  "name": "Cœur plein",
+                  "width": 16,
+                  "height": 15,
+                  "stroke": "#FFD1D6",
+                  "strokeWidth": 1.2,
+                  "fill": "#FF4F5E",
+                  "geometry": "M12 21c0 0-9.5-6-9.5-12.4 0-3.1 2.4-5.4 5.3-5.4 1.8 0 3.3 0.9 4.2 2.3 0.9-1.4 2.4-2.3 4.2-2.3 2.9 0 5.3 2.3 5.3 5.4 0 6.4-9.5 12.4-9.5 12.4z",
+                  "viewBox": [
+                    2,
+                    3,
+                    20,
+                    18.5
+                  ]
+                },
+                {
+                  "type": "path",
+                  "id": "aba6Z",
+                  "name": "Cœur plein",
+                  "width": 16,
+                  "height": 15,
+                  "stroke": "#FFD1D6",
+                  "strokeWidth": 1.2,
+                  "fill": "#FF4F5E",
+                  "geometry": "M12 21c0 0-9.5-6-9.5-12.4 0-3.1 2.4-5.4 5.3-5.4 1.8 0 3.3 0.9 4.2 2.3 0.9-1.4 2.4-2.3 4.2-2.3 2.9 0 5.3 2.3 5.3 5.4 0 6.4-9.5 12.4-9.5 12.4z",
+                  "viewBox": [
+                    2,
+                    3,
+                    20,
+                    18.5
+                  ]
+                },
+                {
+                  "type": "path",
+                  "id": "t4R4B",
+                  "name": "Cœur vide",
+                  "width": 16,
+                  "height": 15,
+                  "stroke": "#FFFFFF55",
+                  "strokeWidth": 1.2,
+                  "fill": "#FFFFFF1A",
+                  "geometry": "M12 21c0 0-9.5-6-9.5-12.4 0-3.1 2.4-5.4 5.3-5.4 1.8 0 3.3 0.9 4.2 2.3 0.9-1.4 2.4-2.3 4.2-2.3 2.9 0 5.3 2.3 5.3 5.4 0 6.4-9.5 12.4-9.5 12.4z",
+                  "viewBox": [
+                    2,
+                    3,
+                    20,
+                    18.5
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "N2NTM",
+              "x": 232,
+              "y": 316,
+              "name": "Jauge du boss · phase 1",
+              "width": 380,
+              "stroke": "#FFFFFF33",
+              "strokeWidth": 1,
+              "fill": "#08121DCC",
+              "cornerRadius": 12,
+              "layout": "vertical",
+              "gap": 4,
+              "padding": [
+                6,
+                10,
+                8,
+                10
+              ],
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "Y56LLu",
+                  "name": "En-tête",
+                  "width": "fill_container",
+                  "justifyContent": "space_between",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "YIb2b",
+                      "name": "Nom",
+                      "gap": 5,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "YbOia",
+                          "name": "Icône",
+                          "width": 12,
+                          "height": 12,
+                          "library": "lucide",
+                          "icon": "skull",
+                          "fill": "#FFC83D"
+                        },
+                        {
+                          "type": "text",
+                          "id": "f7bWUA",
+                          "name": "Nom du boss",
+                          "fill": "$text",
+                          "fontFamily": "$font-display",
+                          "fontSize": 12,
+                          "fontWeight": "900",
+                          "letterSpacing": 0.5,
+                          "fontStyle": "italic",
+                          "content": "WUKONG"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "WepZY",
+                      "name": "Phase",
+                      "stroke": "#FFC83D",
+                      "strokeWidth": 1,
+                      "fill": "#FFC83D33",
+                      "cornerRadius": 6,
+                      "padding": [
+                        2,
+                        7
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "H8dmJE",
+                          "name": "Libellé phase",
+                          "fill": "#FFC83D",
+                          "fontFamily": "$font-body",
+                          "fontSize": 8.5,
+                          "fontWeight": "800",
+                          "letterSpacing": 1.2,
+                          "content": "PHASE 1/4"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "YrmZx",
+                  "name": "Barre",
+                  "width": 360,
+                  "height": 20,
+                  "layout": "none",
+                  "children": [
+                    {
+                      "type": "rectangle",
+                      "id": "ug5s0",
+                      "x": 0,
+                      "y": 4,
+                      "name": "Fond",
+                      "width": 360,
+                      "height": 12,
+                      "fill": "#FFFFFF1A",
+                      "cornerRadius": 6
+                    },
+                    {
+                      "type": "rectangle",
+                      "id": "G763Vz",
+                      "x": 278.8,
+                      "y": 4,
+                      "name": "Dégâts récents",
+                      "width": 23.599999999999998,
+                      "height": 12,
+                      "fill": "#FFFFFFCC",
+                      "cornerRadius": [
+                        0,
+                        6,
+                        6,
+                        0
+                      ]
+                    },
+                    {
+                      "type": "rectangle",
+                      "id": "dclom",
+                      "x": 0,
+                      "y": 4,
+                      "name": "PV",
+                      "width": 280.8,
+                      "height": 12,
+                      "fill": {
+                        "type": "gradient",
+                        "gradientType": "linear",
+                        "enabled": true,
+                        "rotation": 180,
+                        "size": {
+                          "height": 1
+                        },
+                        "colors": [
+                          {
+                            "color": "#FFE27A",
+                            "position": 0
+                          },
+                          {
+                            "color": "#FF9F1C",
+                            "position": 1
+                          }
+                        ]
+                      },
+                      "cornerRadius": 6
+                    },
+                    {
+                      "type": "rectangle",
+                      "id": "zcc1y",
+                      "x": 270,
+                      "y": 1,
+                      "name": "Cran phase 2",
+                      "width": 3,
+                      "height": 18,
+                      "stroke": "#FFFFFFCC",
+                      "strokeWidth": 1,
+                      "fill": "#08121D",
+                      "cornerRadius": 1.5
+                    },
+                    {
+                      "type": "rectangle",
+                      "id": "TDypZ",
+                      "x": 180,
+                      "y": 1,
+                      "name": "Cran phase 3",
+                      "width": 3,
+                      "height": 18,
+                      "stroke": "#FFFFFFCC",
+                      "strokeWidth": 1,
+                      "fill": "#08121D",
+                      "cornerRadius": 1.5
+                    },
+                    {
+                      "type": "rectangle",
+                      "id": "pibVO",
+                      "x": 90,
+                      "y": 1,
+                      "name": "Cran phase 4",
+                      "width": 3,
+                      "height": 18,
+                      "stroke": "#FFFFFFCC",
+                      "strokeWidth": 1,
+                      "fill": "#08121D",
+                      "cornerRadius": 1.5
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "Exqvm",
+              "x": 740,
+              "y": 66,
+              "name": "Mini-carte arène",
+              "width": 88,
+              "height": 88,
+              "stroke": "$gold",
+              "strokeWidth": 3,
+              "fill": "#C99A55",
+              "cornerRadius": 44,
+              "layout": "none",
+              "clip": true,
+              "children": [
+                {
+                  "type": "ellipse",
+                  "id": "JYYw2",
+                  "x": 8,
+                  "y": 8,
+                  "name": "Bord du dôme",
+                  "width": 72,
+                  "height": 72,
+                  "stroke": "#FFE27A",
+                  "strokeWidth": 1.5,
+                  "fill": "#E3B86A"
+                },
+                {
+                  "type": "ellipse",
+                  "id": "PVL2Y",
+                  "x": 46,
+                  "y": 22,
+                  "name": "Zone d'alerte",
+                  "width": 18,
+                  "height": 18,
+                  "stroke": "#FF6A2B",
+                  "strokeWidth": 2,
+                  "fill": "#FFE14D88"
+                },
+                {
+                  "type": "ellipse",
+                  "id": "rpS3w",
+                  "x": 36,
+                  "y": 30,
+                  "name": "Wukong",
+                  "width": 12,
+                  "height": 12,
+                  "stroke": "#FFFFFF",
+                  "strokeWidth": 2,
+                  "fill": "#FFC83D"
+                },
+                {
+                  "type": "path",
+                  "id": "Ys6So",
+                  "x": 36,
+                  "y": 56,
+                  "name": "Toi",
+                  "width": 14,
+                  "height": 16,
+                  "stroke": "#FFFFFF",
+                  "strokeWidth": 1.5,
+                  "fill": "$cyan",
+                  "geometry": "M7 0l7 16-7-4-7 4z",
+                  "viewBox": [
+                    0,
+                    0,
+                    14,
+                    16
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "PiOJM",
+              "x": 358,
+              "y": 28,
+              "name": "Cible · touchable",
+              "enabled": false,
+              "width": 64,
+              "height": 82,
+              "layout": "none",
+              "children": [
+                {
+                  "type": "ellipse",
+                  "id": "wletZ",
+                  "x": 0,
+                  "y": 0,
+                  "name": "Anneau",
+                  "width": 64,
+                  "height": 64,
+                  "stroke": "#4BE38B",
+                  "strokeWidth": 2.5,
+                  "fill": "#4BE38B1A"
+                },
+                {
+                  "type": "rectangle",
+                  "id": "waVPu",
+                  "x": 30.5,
+                  "y": -6,
+                  "name": "Repère",
+                  "width": 3,
+                  "height": 12,
+                  "fill": "#4BE38B",
+                  "cornerRadius": 1.5
+                },
+                {
+                  "type": "rectangle",
+                  "id": "T318xE",
+                  "x": 30.5,
+                  "y": 58,
+                  "name": "Repère",
+                  "width": 3,
+                  "height": 12,
+                  "fill": "#4BE38B",
+                  "cornerRadius": 1.5
+                },
+                {
+                  "type": "rectangle",
+                  "id": "B0WZl",
+                  "x": -6,
+                  "y": 30.5,
+                  "name": "Repère",
+                  "width": 12,
+                  "height": 3,
+                  "fill": "#4BE38B",
+                  "cornerRadius": 1.5
+                },
+                {
+                  "type": "rectangle",
+                  "id": "f1OS3",
+                  "x": 58,
+                  "y": 30.5,
+                  "name": "Repère",
+                  "width": 12,
+                  "height": 3,
+                  "fill": "#4BE38B",
+                  "cornerRadius": 1.5
+                },
+                {
+                  "type": "frame",
+                  "id": "ZRGGa",
+                  "x": -6,
+                  "y": 72,
+                  "name": "Étiquette",
+                  "width": 76,
+                  "fill": "#08121DCC",
+                  "cornerRadius": 6,
+                  "padding": [
+                    2,
+                    6
+                  ],
+                  "justifyContent": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "Tb2RY",
+                      "name": "Texte",
+                      "fill": "#4BE38B",
+                      "fontFamily": "$font-body",
+                      "fontSize": 9,
+                      "fontWeight": "800",
+                      "letterSpacing": 1.2,
+                      "content": "TOUCHABLE"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "A6J4q4",
+              "x": 360,
+              "y": 200,
+              "name": "Alerte éclair 1 (devant le kart)",
+              "width": 160,
+              "height": 77.2,
+              "layout": "none",
+              "children": [
+                {
+                  "type": "ellipse",
+                  "id": "ZSLO0",
+                  "x": -6,
+                  "y": 31,
+                  "name": "Halo",
+                  "width": 172,
+                  "height": 49.2,
+                  "fill": "#FFD23F22"
+                },
+                {
+                  "type": "ellipse",
+                  "id": "PvlsV",
+                  "x": 0,
+                  "y": 34,
+                  "name": "Zone",
+                  "width": 160,
+                  "height": 43.2,
+                  "stroke": "#FFD23F",
+                  "strokeWidth": 3,
+                  "fill": "#FFD23F38"
+                },
+                {
+                  "type": "ellipse",
+                  "id": "YaYK7",
+                  "x": 30.4,
+                  "y": 42.208,
+                  "name": "Anneau qui se resserre",
+                  "width": 99.2,
+                  "height": 26.784000000000002,
+                  "stroke": "#FFD23FAA",
+                  "strokeWidth": 2
+                },
+                {
+                  "type": "frame",
+                  "id": "eDT3k",
+                  "x": 65,
+                  "y": 0,
+                  "name": "Pictogramme",
+                  "width": 30,
+                  "height": 30,
+                  "stroke": "#FFFFFF",
+                  "strokeWidth": 2,
+                  "fill": "#FFD23F",
+                  "cornerRadius": 15,
+                  "justifyContent": "center",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "iN2bu",
+                      "name": "Icône",
+                      "width": 18,
+                      "height": 18,
+                      "library": "lucide",
+                      "icon": "zap",
+                      "fill": "#FFFFFF"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "A0IL93",
+              "x": 120,
+              "y": 170,
+              "name": "Alerte éclair 2",
+              "width": 120,
+              "height": 66.4,
+              "layout": "none",
+              "children": [
+                {
+                  "type": "ellipse",
+                  "id": "LDkJ0",
+                  "x": -6,
+                  "y": 31,
+                  "name": "Halo",
+                  "width": 132,
+                  "height": 38.400000000000006,
+                  "fill": "#FFD23F22"
+                },
+                {
+                  "type": "ellipse",
+                  "id": "iBoGh",
+                  "x": 0,
+                  "y": 34,
+                  "name": "Zone",
+                  "width": 120,
+                  "height": 32.400000000000006,
+                  "stroke": "#FFD23F",
+                  "strokeWidth": 3,
+                  "fill": "#FFD23F38"
+                },
+                {
+                  "type": "ellipse",
+                  "id": "CKnXF",
+                  "x": 22.8,
+                  "y": 40.156,
+                  "name": "Anneau qui se resserre",
+                  "width": 74.4,
+                  "height": 20.088000000000005,
+                  "stroke": "#FFD23FAA",
+                  "strokeWidth": 2
+                },
+                {
+                  "type": "frame",
+                  "id": "jBNzp",
+                  "x": 45,
+                  "y": 0,
+                  "name": "Pictogramme",
+                  "width": 30,
+                  "height": 30,
+                  "stroke": "#FFFFFF",
+                  "strokeWidth": 2,
+                  "fill": "#FFD23F",
+                  "cornerRadius": 15,
+                  "justifyContent": "center",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "ufBaH",
+                      "name": "Icône",
+                      "width": 18,
+                      "height": 18,
+                      "library": "lucide",
+                      "icon": "zap",
+                      "fill": "#FFFFFF"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "K5RilG",
+              "x": 560,
+              "y": 150,
+              "name": "Alerte éclair 3 (frappe imminente : zone pleine)",
+              "width": 110,
+              "height": 63.7,
+              "layout": "none",
+              "children": [
+                {
+                  "type": "ellipse",
+                  "id": "Lp65G",
+                  "x": -6,
+                  "y": 31,
+                  "name": "Halo",
+                  "width": 122,
+                  "height": 35.7,
+                  "fill": "#FFD23F22"
+                },
+                {
+                  "type": "ellipse",
+                  "id": "U7hk4",
+                  "x": 0,
+                  "y": 34,
+                  "name": "Zone",
+                  "width": 110,
+                  "height": 29.700000000000003,
+                  "stroke": "#FFD23F",
+                  "strokeWidth": 3,
+                  "fill": "#FFD23F38"
+                },
+                {
+                  "type": "ellipse",
+                  "id": "BMTgY",
+                  "x": 20.9,
+                  "y": 39.643,
+                  "name": "Anneau qui se resserre",
+                  "width": 68.2,
+                  "height": 18.414,
+                  "stroke": "#FFD23FAA",
+                  "strokeWidth": 2
+                },
+                {
+                  "type": "frame",
+                  "id": "gtIsr",
+                  "x": 40,
+                  "y": 0,
+                  "name": "Pictogramme",
+                  "width": 30,
+                  "height": 30,
+                  "stroke": "#FFFFFF",
+                  "strokeWidth": 2,
+                  "fill": "#FFD23F",
+                  "cornerRadius": 15,
+                  "justifyContent": "center",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "SQkWP",
+                      "name": "Icône",
+                      "width": 18,
+                      "height": 18,
+                      "library": "lucide",
+                      "icon": "zap",
+                      "fill": "#FFFFFF"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "rectangle",
+              "id": "wd2M7",
+              "x": 612,
+              "y": 0,
+              "name": "Éclair qui tombe (3)",
+              "width": 6,
+              "height": 185,
+              "fill": {
+                "type": "gradient",
+                "gradientType": "linear",
+                "enabled": true,
+                "rotation": 0,
+                "size": {
+                  "height": 1
+                },
+                "colors": [
+                  {
+                    "color": "#FFFFFF00",
+                    "position": 0
+                  },
+                  {
+                    "color": "#FFF6B0",
+                    "position": 0.6
+                  },
+                  {
+                    "color": "#FFFFFF",
+                    "position": 1
+                  }
+                ]
+              }
+            },
+            {
+              "type": "frame",
+              "id": "y7muoU",
+              "x": 338,
+              "y": 250,
+              "name": "Cœurs en arc (au-dessus du kart, suivent le kart)",
+              "width": 144,
+              "height": 44,
+              "layout": "none",
+              "children": [
+                {
+                  "type": "path",
+                  "id": "ZQZ68",
+                  "x": 21.86159298006148,
+                  "y": 20.973155640385407,
+                  "name": "Cœur plein",
+                  "rotation": 16,
+                  "width": 18,
+                  "height": 17,
+                  "stroke": "#FFD1D6",
+                  "strokeWidth": 1.2,
+                  "fill": "#FF4F5E",
+                  "geometry": "M12 21c0 0-9.5-6-9.5-12.4 0-3.1 2.4-5.4 5.3-5.4 1.8 0 3.3 0.9 4.2 2.3 0.9-1.4 2.4-2.3 4.2-2.3 2.9 0 5.3 2.3 5.3 5.4 0 6.4-9.5 12.4-9.5 12.4z",
+                  "viewBox": [
+                    2,
+                    3,
+                    20,
+                    18.5
+                  ]
+                },
+                {
+                  "type": "path",
+                  "id": "detZo",
+                  "x": 41.110710827157206,
+                  "y": 9.85967226970186,
+                  "name": "Cœur plein",
+                  "rotation": 8,
+                  "width": 18,
+                  "height": 17,
+                  "stroke": "#FFD1D6",
+                  "strokeWidth": 1.2,
+                  "fill": "#FF4F5E",
+                  "geometry": "M12 21c0 0-9.5-6-9.5-12.4 0-3.1 2.4-5.4 5.3-5.4 1.8 0 3.3 0.9 4.2 2.3 0.9-1.4 2.4-2.3 4.2-2.3 2.9 0 5.3 2.3 5.3 5.4 0 6.4-9.5 12.4-9.5 12.4z",
+                  "viewBox": [
+                    2,
+                    3,
+                    20,
+                    18.5
+                  ]
+                },
+                {
+                  "type": "path",
+                  "id": "IvsKa",
+                  "x": 63,
+                  "y": 6,
+                  "name": "Cœur plein",
+                  "width": 18,
+                  "height": 17,
+                  "stroke": "#FFD1D6",
+                  "strokeWidth": 1.2,
+                  "fill": "#FF4F5E",
+                  "geometry": "M12 21c0 0-9.5-6-9.5-12.4 0-3.1 2.4-5.4 5.3-5.4 1.8 0 3.3 0.9 4.2 2.3 0.9-1.4 2.4-2.3 4.2-2.3 2.9 0 5.3 2.3 5.3 5.4 0 6.4-9.5 12.4-9.5 12.4z",
+                  "viewBox": [
+                    2,
+                    3,
+                    20,
+                    18.5
+                  ]
+                },
+                {
+                  "type": "path",
+                  "id": "bxFYZ",
+                  "x": 84.88928917284281,
+                  "y": 9.859672269701868,
+                  "name": "Cœur plein",
+                  "rotation": -8,
+                  "width": 18,
+                  "height": 17,
+                  "stroke": "#FFD1D6",
+                  "strokeWidth": 1.2,
+                  "fill": "#FF4F5E",
+                  "geometry": "M12 21c0 0-9.5-6-9.5-12.4 0-3.1 2.4-5.4 5.3-5.4 1.8 0 3.3 0.9 4.2 2.3 0.9-1.4 2.4-2.3 4.2-2.3 2.9 0 5.3 2.3 5.3 5.4 0 6.4-9.5 12.4-9.5 12.4z",
+                  "viewBox": [
+                    2,
+                    3,
+                    20,
+                    18.5
+                  ]
+                },
+                {
+                  "type": "path",
+                  "id": "edqvE",
+                  "x": 104.13840701993851,
+                  "y": 20.973155640385407,
+                  "name": "Cœur vide",
+                  "rotation": -16,
+                  "width": 18,
+                  "height": 17,
+                  "stroke": "#FFFFFF55",
+                  "strokeWidth": 1.2,
+                  "fill": "#FFFFFF1A",
+                  "geometry": "M12 21c0 0-9.5-6-9.5-12.4 0-3.1 2.4-5.4 5.3-5.4 1.8 0 3.3 0.9 4.2 2.3 0.9-1.4 2.4-2.3 4.2-2.3 2.9 0 5.3 2.3 5.3 5.4 0 6.4-9.5 12.4-9.5 12.4z",
+                  "viewBox": [
+                    2,
+                    3,
+                    20,
+                    18.5
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "zjCqC",
+          "x": 944,
+          "y": 6700,
+          "name": "7b · Cœurs en arc · coup reçu (2/5, le cœur perdu éclate) · paysage",
+          "width": 844,
+          "height": 390,
+          "fill": {
+            "type": "image",
+            "enabled": true,
+            "url": "generated-23.png",
+            "mode": "cover"
+          },
+          "layout": "none",
+          "clip": true,
+          "children": [
+            {
+              "type": "frame",
+              "id": "a4en5U",
+              "x": 16,
+              "y": 14,
+              "name": "Haut",
+              "width": 812,
+              "justifyContent": "space_between",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "uChGb",
+                  "name": "Objet",
+                  "width": 64,
+                  "height": 64,
+                  "stroke": "$gold",
+                  "strokeWidth": 3,
+                  "fill": "#08121DCC",
+                  "cornerRadius": [
+                    4,
+                    14,
+                    4,
+                    14
+                  ],
+                  "justifyContent": "center",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "LeQER",
+                      "name": "Icône",
+                      "width": 34,
+                      "height": 34,
+                      "library": "lucide",
+                      "icon": "rocket",
+                      "fill": "$gold"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "pYCm0",
+                      "x": 38,
+                      "y": 42,
+                      "name": "Quantité",
+                      "layoutPosition": "absolute",
+                      "fill": "$gold",
+                      "cornerRadius": 6,
+                      "padding": [
+                        1,
+                        5
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "u6uAb",
+                          "name": "Quantité texte",
+                          "fill": "$ink",
+                          "fontFamily": "$font-body",
+                          "fontSize": 11,
+                          "fontWeight": "900",
+                          "content": "×3"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "cFRx7",
+                  "name": "Boutons haut",
+                  "gap": 8,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "J6y8Q",
+                      "name": "Vue",
+                      "width": 40,
+                      "height": 40,
+                      "stroke": "#FFFFFF44",
+                      "strokeWidth": 1.5,
+                      "fill": "#08121DB3",
+                      "cornerRadius": 12,
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "oHMDg",
+                          "name": "Icône",
+                          "width": 20,
+                          "height": 20,
+                          "library": "lucide",
+                          "icon": "camera",
+                          "fill": "#FFFFFF"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "wRFNX",
+                      "name": "Pause",
+                      "width": 40,
+                      "height": 40,
+                      "stroke": "#FFFFFF44",
+                      "strokeWidth": 1.5,
+                      "fill": "#08121DB3",
+                      "cornerRadius": 12,
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "rLLDQ",
+                          "name": "Icône",
+                          "width": 20,
+                          "height": 20,
+                          "library": "lucide",
+                          "icon": "pause",
+                          "fill": "#FFFFFF"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "nJrhy",
+              "x": 28,
+              "y": 240,
+              "name": "Stick direction",
+              "width": 124,
+              "height": 124,
+              "layout": "none",
+              "children": [
+                {
+                  "type": "ellipse",
+                  "id": "J2wDBd",
+                  "x": 0,
+                  "y": 0,
+                  "name": "Base",
+                  "width": 124,
+                  "height": 124,
+                  "stroke": "#FFFFFF55",
+                  "strokeWidth": 2.5,
+                  "fill": "#08121D66"
+                },
+                {
+                  "type": "ellipse",
+                  "id": "R209M",
+                  "x": 49.599999999999994,
+                  "y": 37.199999999999996,
+                  "name": "Bouton",
+                  "width": 49.6,
+                  "height": 49.6,
+                  "stroke": "$cyan",
+                  "strokeWidth": 3,
+                  "fill": "#FFFFFFCC"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "n7ByE",
+              "x": 732,
+              "y": 240,
+              "name": "Saut / drift",
+              "width": 88,
+              "height": 88,
+              "effect": {
+                "type": "background_blur",
+                "radius": 6
+              },
+              "stroke": "$gold",
+              "strokeWidth": 2.5,
+              "fill": "#08121D99",
+              "cornerRadius": 44,
+              "layout": "vertical",
+              "gap": 1,
+              "justifyContent": "center",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "icon",
+                  "id": "fd2fP",
+                  "name": "Icône",
+                  "width": 33.44,
+                  "height": 33.44,
+                  "library": "lucide",
+                  "icon": "chevrons-up",
+                  "fill": "$gold"
+                },
+                {
+                  "type": "text",
+                  "id": "v75RSP",
+                  "name": "Libellé",
+                  "fill": "$gold",
+                  "fontFamily": "$font-body",
+                  "fontSize": 12.32,
+                  "fontWeight": "800",
+                  "content": "SAUT"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "e6EPs",
+              "x": 644,
+              "y": 300,
+              "name": "Frein",
+              "width": 66,
+              "height": 66,
+              "effect": {
+                "type": "background_blur",
+                "radius": 6
+              },
+              "stroke": "#FFFFFF66",
+              "strokeWidth": 2.5,
+              "fill": "#08121D99",
+              "cornerRadius": 33,
+              "layout": "vertical",
+              "gap": 1,
+              "justifyContent": "center",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "icon",
+                  "id": "h6VaOX",
+                  "name": "Icône",
+                  "width": 25.080000000000002,
+                  "height": 25.080000000000002,
+                  "library": "lucide",
+                  "icon": "octagon-minus",
+                  "fill": "#FFFFFF"
+                },
+                {
+                  "type": "text",
+                  "id": "MoCOK",
+                  "name": "Libellé",
+                  "fill": "#FFFFFF",
+                  "fontFamily": "$font-body",
+                  "fontSize": 9.24,
+                  "fontWeight": "800",
+                  "content": "FREIN"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "O3UHJe",
+              "x": 648,
+              "y": 210,
+              "name": "Objet",
+              "width": 58,
+              "height": 58,
+              "effect": {
+                "type": "background_blur",
+                "radius": 6
+              },
+              "stroke": "$gold",
+              "strokeWidth": 2.5,
+              "fill": "#08121D99",
+              "cornerRadius": 29,
+              "layout": "vertical",
+              "gap": 1,
+              "justifyContent": "center",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "icon",
+                  "id": "Ly9ms",
+                  "name": "Icône",
+                  "width": 22.04,
+                  "height": 22.04,
+                  "library": "lucide",
+                  "icon": "rocket",
+                  "fill": "$gold"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "EIvdi",
+              "x": 16,
+              "y": 88,
+              "name": "PV joueur · 4/5",
+              "enabled": false,
+              "stroke": "#FFFFFF33",
+              "strokeWidth": 1,
+              "fill": "#08121DB3",
+              "cornerRadius": 12,
+              "gap": 3,
+              "padding": [
+                5,
+                8
+              ],
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "path",
+                  "id": "zaBz1",
+                  "name": "Cœur plein",
+                  "width": 16,
+                  "height": 15,
+                  "stroke": "#FFD1D6",
+                  "strokeWidth": 1.2,
+                  "fill": "#FF4F5E",
+                  "geometry": "M12 21c0 0-9.5-6-9.5-12.4 0-3.1 2.4-5.4 5.3-5.4 1.8 0 3.3 0.9 4.2 2.3 0.9-1.4 2.4-2.3 4.2-2.3 2.9 0 5.3 2.3 5.3 5.4 0 6.4-9.5 12.4-9.5 12.4z",
+                  "viewBox": [
+                    2,
+                    3,
+                    20,
+                    18.5
+                  ]
+                },
+                {
+                  "type": "path",
+                  "id": "DFuAQ",
+                  "name": "Cœur plein",
+                  "width": 16,
+                  "height": 15,
+                  "stroke": "#FFD1D6",
+                  "strokeWidth": 1.2,
+                  "fill": "#FF4F5E",
+                  "geometry": "M12 21c0 0-9.5-6-9.5-12.4 0-3.1 2.4-5.4 5.3-5.4 1.8 0 3.3 0.9 4.2 2.3 0.9-1.4 2.4-2.3 4.2-2.3 2.9 0 5.3 2.3 5.3 5.4 0 6.4-9.5 12.4-9.5 12.4z",
+                  "viewBox": [
+                    2,
+                    3,
+                    20,
+                    18.5
+                  ]
+                },
+                {
+                  "type": "path",
+                  "id": "VYwvY",
+                  "name": "Cœur plein",
+                  "width": 16,
+                  "height": 15,
+                  "stroke": "#FFD1D6",
+                  "strokeWidth": 1.2,
+                  "fill": "#FF4F5E",
+                  "geometry": "M12 21c0 0-9.5-6-9.5-12.4 0-3.1 2.4-5.4 5.3-5.4 1.8 0 3.3 0.9 4.2 2.3 0.9-1.4 2.4-2.3 4.2-2.3 2.9 0 5.3 2.3 5.3 5.4 0 6.4-9.5 12.4-9.5 12.4z",
+                  "viewBox": [
+                    2,
+                    3,
+                    20,
+                    18.5
+                  ]
+                },
+                {
+                  "type": "path",
+                  "id": "x4gFf",
+                  "name": "Cœur plein",
+                  "width": 16,
+                  "height": 15,
+                  "stroke": "#FFD1D6",
+                  "strokeWidth": 1.2,
+                  "fill": "#FF4F5E",
+                  "geometry": "M12 21c0 0-9.5-6-9.5-12.4 0-3.1 2.4-5.4 5.3-5.4 1.8 0 3.3 0.9 4.2 2.3 0.9-1.4 2.4-2.3 4.2-2.3 2.9 0 5.3 2.3 5.3 5.4 0 6.4-9.5 12.4-9.5 12.4z",
+                  "viewBox": [
+                    2,
+                    3,
+                    20,
+                    18.5
+                  ]
+                },
+                {
+                  "type": "path",
+                  "id": "t0ntU",
+                  "name": "Cœur vide",
+                  "width": 16,
+                  "height": 15,
+                  "stroke": "#FFFFFF55",
+                  "strokeWidth": 1.2,
+                  "fill": "#FFFFFF1A",
+                  "geometry": "M12 21c0 0-9.5-6-9.5-12.4 0-3.1 2.4-5.4 5.3-5.4 1.8 0 3.3 0.9 4.2 2.3 0.9-1.4 2.4-2.3 4.2-2.3 2.9 0 5.3 2.3 5.3 5.4 0 6.4-9.5 12.4-9.5 12.4z",
+                  "viewBox": [
+                    2,
+                    3,
+                    20,
+                    18.5
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "IbbgU",
+              "x": 232,
+              "y": 316,
+              "name": "Jauge du boss · phase 1",
+              "width": 380,
+              "stroke": "#FFFFFF33",
+              "strokeWidth": 1,
+              "fill": "#08121DCC",
+              "cornerRadius": 12,
+              "layout": "vertical",
+              "gap": 4,
+              "padding": [
+                6,
+                10,
+                8,
+                10
+              ],
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "mGPrS",
+                  "name": "En-tête",
+                  "width": "fill_container",
+                  "justifyContent": "space_between",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "jE82x",
+                      "name": "Nom",
+                      "gap": 5,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "b4vNaB",
+                          "name": "Icône",
+                          "width": 12,
+                          "height": 12,
+                          "library": "lucide",
+                          "icon": "skull",
+                          "fill": "#FFC83D"
+                        },
+                        {
+                          "type": "text",
+                          "id": "jemPh",
+                          "name": "Nom du boss",
+                          "fill": "$text",
+                          "fontFamily": "$font-display",
+                          "fontSize": 12,
+                          "fontWeight": "900",
+                          "letterSpacing": 0.5,
+                          "fontStyle": "italic",
+                          "content": "WUKONG"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "aaCTr",
+                      "name": "Phase",
+                      "stroke": "#FFC83D",
+                      "strokeWidth": 1,
+                      "fill": "#FFC83D33",
+                      "cornerRadius": 6,
+                      "padding": [
+                        2,
+                        7
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "v8A56W",
+                          "name": "Libellé phase",
+                          "fill": "#FFC83D",
+                          "fontFamily": "$font-body",
+                          "fontSize": 8.5,
+                          "fontWeight": "800",
+                          "letterSpacing": 1.2,
+                          "content": "PHASE 1/4"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "x2Y9H",
+                  "name": "Barre",
+                  "width": 360,
+                  "height": 20,
+                  "layout": "none",
+                  "children": [
+                    {
+                      "type": "rectangle",
+                      "id": "uNEIb",
+                      "x": 0,
+                      "y": 4,
+                      "name": "Fond",
+                      "width": 360,
+                      "height": 12,
+                      "fill": "#FFFFFF1A",
+                      "cornerRadius": 6
+                    },
+                    {
+                      "type": "rectangle",
+                      "id": "yG2hF",
+                      "x": 278.8,
+                      "y": 4,
+                      "name": "Dégâts récents",
+                      "width": 23.599999999999998,
+                      "height": 12,
+                      "fill": "#FFFFFFCC",
+                      "cornerRadius": [
+                        0,
+                        6,
+                        6,
+                        0
+                      ]
+                    },
+                    {
+                      "type": "rectangle",
+                      "id": "dpEDh",
+                      "x": 0,
+                      "y": 4,
+                      "name": "PV",
+                      "width": 280.8,
+                      "height": 12,
+                      "fill": {
+                        "type": "gradient",
+                        "gradientType": "linear",
+                        "enabled": true,
+                        "rotation": 180,
+                        "size": {
+                          "height": 1
+                        },
+                        "colors": [
+                          {
+                            "color": "#FFE27A",
+                            "position": 0
+                          },
+                          {
+                            "color": "#FF9F1C",
+                            "position": 1
+                          }
+                        ]
+                      },
+                      "cornerRadius": 6
+                    },
+                    {
+                      "type": "rectangle",
+                      "id": "h0QpkZ",
+                      "x": 270,
+                      "y": 1,
+                      "name": "Cran phase 2",
+                      "width": 3,
+                      "height": 18,
+                      "stroke": "#FFFFFFCC",
+                      "strokeWidth": 1,
+                      "fill": "#08121D",
+                      "cornerRadius": 1.5
+                    },
+                    {
+                      "type": "rectangle",
+                      "id": "lRHoD",
+                      "x": 180,
+                      "y": 1,
+                      "name": "Cran phase 3",
+                      "width": 3,
+                      "height": 18,
+                      "stroke": "#FFFFFFCC",
+                      "strokeWidth": 1,
+                      "fill": "#08121D",
+                      "cornerRadius": 1.5
+                    },
+                    {
+                      "type": "rectangle",
+                      "id": "YjcTg",
+                      "x": 90,
+                      "y": 1,
+                      "name": "Cran phase 4",
+                      "width": 3,
+                      "height": 18,
+                      "stroke": "#FFFFFFCC",
+                      "strokeWidth": 1,
+                      "fill": "#08121D",
+                      "cornerRadius": 1.5
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "n3uNQ",
+              "x": 740,
+              "y": 66,
+              "name": "Mini-carte arène",
+              "width": 88,
+              "height": 88,
+              "stroke": "$gold",
+              "strokeWidth": 3,
+              "fill": "#C99A55",
+              "cornerRadius": 44,
+              "layout": "none",
+              "clip": true,
+              "children": [
+                {
+                  "type": "ellipse",
+                  "id": "PIii8",
+                  "x": 8,
+                  "y": 8,
+                  "name": "Bord du dôme",
+                  "width": 72,
+                  "height": 72,
+                  "stroke": "#FFE27A",
+                  "strokeWidth": 1.5,
+                  "fill": "#E3B86A"
+                },
+                {
+                  "type": "ellipse",
+                  "id": "Bf8kF",
+                  "x": 46,
+                  "y": 22,
+                  "name": "Zone d'alerte",
+                  "width": 18,
+                  "height": 18,
+                  "stroke": "#FF6A2B",
+                  "strokeWidth": 2,
+                  "fill": "#FFE14D88"
+                },
+                {
+                  "type": "ellipse",
+                  "id": "zkjyh",
+                  "x": 36,
+                  "y": 30,
+                  "name": "Wukong",
+                  "width": 12,
+                  "height": 12,
+                  "stroke": "#FFFFFF",
+                  "strokeWidth": 2,
+                  "fill": "#FFC83D"
+                },
+                {
+                  "type": "path",
+                  "id": "Es102",
+                  "x": 36,
+                  "y": 56,
+                  "name": "Toi",
+                  "width": 14,
+                  "height": 16,
+                  "stroke": "#FFFFFF",
+                  "strokeWidth": 1.5,
+                  "fill": "$cyan",
+                  "geometry": "M7 0l7 16-7-4-7 4z",
+                  "viewBox": [
+                    0,
+                    0,
+                    14,
+                    16
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "lRnaH",
+              "x": 358,
+              "y": 28,
+              "name": "Cible · touchable",
+              "enabled": false,
+              "width": 64,
+              "height": 82,
+              "layout": "none",
+              "children": [
+                {
+                  "type": "ellipse",
+                  "id": "Vp4Ou",
+                  "x": 0,
+                  "y": 0,
+                  "name": "Anneau",
+                  "width": 64,
+                  "height": 64,
+                  "stroke": "#4BE38B",
+                  "strokeWidth": 2.5,
+                  "fill": "#4BE38B1A"
+                },
+                {
+                  "type": "rectangle",
+                  "id": "AcEDD",
+                  "x": 30.5,
+                  "y": -6,
+                  "name": "Repère",
+                  "width": 3,
+                  "height": 12,
+                  "fill": "#4BE38B",
+                  "cornerRadius": 1.5
+                },
+                {
+                  "type": "rectangle",
+                  "id": "WYzrl",
+                  "x": 30.5,
+                  "y": 58,
+                  "name": "Repère",
+                  "width": 3,
+                  "height": 12,
+                  "fill": "#4BE38B",
+                  "cornerRadius": 1.5
+                },
+                {
+                  "type": "rectangle",
+                  "id": "tDAFi",
+                  "x": -6,
+                  "y": 30.5,
+                  "name": "Repère",
+                  "width": 12,
+                  "height": 3,
+                  "fill": "#4BE38B",
+                  "cornerRadius": 1.5
+                },
+                {
+                  "type": "rectangle",
+                  "id": "YkNIt",
+                  "x": 58,
+                  "y": 30.5,
+                  "name": "Repère",
+                  "width": 12,
+                  "height": 3,
+                  "fill": "#4BE38B",
+                  "cornerRadius": 1.5
+                },
+                {
+                  "type": "frame",
+                  "id": "f1MGf",
+                  "x": -6,
+                  "y": 72,
+                  "name": "Étiquette",
+                  "width": 76,
+                  "fill": "#08121DCC",
+                  "cornerRadius": 6,
+                  "padding": [
+                    2,
+                    6
+                  ],
+                  "justifyContent": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "RwbDr",
+                      "name": "Texte",
+                      "fill": "#4BE38B",
+                      "fontFamily": "$font-body",
+                      "fontSize": 9,
+                      "fontWeight": "800",
+                      "letterSpacing": 1.2,
+                      "content": "TOUCHABLE"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "VfAPK",
+              "x": 360,
+              "y": 200,
+              "name": "Alerte éclair 1 (devant le kart)",
+              "width": 160,
+              "height": 77.2,
+              "layout": "none",
+              "children": [
+                {
+                  "type": "ellipse",
+                  "id": "UaXhv",
+                  "x": -6,
+                  "y": 31,
+                  "name": "Halo",
+                  "width": 172,
+                  "height": 49.2,
+                  "fill": "#FFD23F22"
+                },
+                {
+                  "type": "ellipse",
+                  "id": "MFJNU",
+                  "x": 0,
+                  "y": 34,
+                  "name": "Zone",
+                  "width": 160,
+                  "height": 43.2,
+                  "stroke": "#FFD23F",
+                  "strokeWidth": 3,
+                  "fill": "#FFD23F38"
+                },
+                {
+                  "type": "ellipse",
+                  "id": "ZH4Ed",
+                  "x": 30.4,
+                  "y": 42.208,
+                  "name": "Anneau qui se resserre",
+                  "width": 99.2,
+                  "height": 26.784000000000002,
+                  "stroke": "#FFD23FAA",
+                  "strokeWidth": 2
+                },
+                {
+                  "type": "frame",
+                  "id": "E6NQo",
+                  "x": 65,
+                  "y": 0,
+                  "name": "Pictogramme",
+                  "width": 30,
+                  "height": 30,
+                  "stroke": "#FFFFFF",
+                  "strokeWidth": 2,
+                  "fill": "#FFD23F",
+                  "cornerRadius": 15,
+                  "justifyContent": "center",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "P0iRNi",
+                      "name": "Icône",
+                      "width": 18,
+                      "height": 18,
+                      "library": "lucide",
+                      "icon": "zap",
+                      "fill": "#FFFFFF"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "NWbNK",
+              "x": 120,
+              "y": 170,
+              "name": "Alerte éclair 2",
+              "width": 120,
+              "height": 66.4,
+              "layout": "none",
+              "children": [
+                {
+                  "type": "ellipse",
+                  "id": "Te3QT",
+                  "x": -6,
+                  "y": 31,
+                  "name": "Halo",
+                  "width": 132,
+                  "height": 38.400000000000006,
+                  "fill": "#FFD23F22"
+                },
+                {
+                  "type": "ellipse",
+                  "id": "yUyUp",
+                  "x": 0,
+                  "y": 34,
+                  "name": "Zone",
+                  "width": 120,
+                  "height": 32.400000000000006,
+                  "stroke": "#FFD23F",
+                  "strokeWidth": 3,
+                  "fill": "#FFD23F38"
+                },
+                {
+                  "type": "ellipse",
+                  "id": "XOXIF",
+                  "x": 22.8,
+                  "y": 40.156,
+                  "name": "Anneau qui se resserre",
+                  "width": 74.4,
+                  "height": 20.088000000000005,
+                  "stroke": "#FFD23FAA",
+                  "strokeWidth": 2
+                },
+                {
+                  "type": "frame",
+                  "id": "aLkoS",
+                  "x": 45,
+                  "y": 0,
+                  "name": "Pictogramme",
+                  "width": 30,
+                  "height": 30,
+                  "stroke": "#FFFFFF",
+                  "strokeWidth": 2,
+                  "fill": "#FFD23F",
+                  "cornerRadius": 15,
+                  "justifyContent": "center",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "g7MpV1",
+                      "name": "Icône",
+                      "width": 18,
+                      "height": 18,
+                      "library": "lucide",
+                      "icon": "zap",
+                      "fill": "#FFFFFF"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "qc15O",
+              "x": 560,
+              "y": 150,
+              "name": "Alerte éclair 3 (frappe imminente : zone pleine)",
+              "width": 110,
+              "height": 63.7,
+              "layout": "none",
+              "children": [
+                {
+                  "type": "ellipse",
+                  "id": "ZZEOV",
+                  "x": -6,
+                  "y": 31,
+                  "name": "Halo",
+                  "width": 122,
+                  "height": 35.7,
+                  "fill": "#FFD23F22"
+                },
+                {
+                  "type": "ellipse",
+                  "id": "HNj11",
+                  "x": 0,
+                  "y": 34,
+                  "name": "Zone",
+                  "width": 110,
+                  "height": 29.700000000000003,
+                  "stroke": "#FFD23F",
+                  "strokeWidth": 3,
+                  "fill": "#FFD23F38"
+                },
+                {
+                  "type": "ellipse",
+                  "id": "R1n4E",
+                  "x": 20.9,
+                  "y": 39.643,
+                  "name": "Anneau qui se resserre",
+                  "width": 68.2,
+                  "height": 18.414,
+                  "stroke": "#FFD23FAA",
+                  "strokeWidth": 2
+                },
+                {
+                  "type": "frame",
+                  "id": "jI1RD",
+                  "x": 40,
+                  "y": 0,
+                  "name": "Pictogramme",
+                  "width": 30,
+                  "height": 30,
+                  "stroke": "#FFFFFF",
+                  "strokeWidth": 2,
+                  "fill": "#FFD23F",
+                  "cornerRadius": 15,
+                  "justifyContent": "center",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "aqd8A",
+                      "name": "Icône",
+                      "width": 18,
+                      "height": 18,
+                      "library": "lucide",
+                      "icon": "zap",
+                      "fill": "#FFFFFF"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "rectangle",
+              "id": "wgfDD",
+              "x": 612,
+              "y": 0,
+              "name": "Éclair qui tombe (3)",
+              "width": 6,
+              "height": 185,
+              "fill": {
+                "type": "gradient",
+                "gradientType": "linear",
+                "enabled": true,
+                "rotation": 0,
+                "size": {
+                  "height": 1
+                },
+                "colors": [
+                  {
+                    "color": "#FFFFFF00",
+                    "position": 0
+                  },
+                  {
+                    "color": "#FFF6B0",
+                    "position": 0.6
+                  },
+                  {
+                    "color": "#FFFFFF",
+                    "position": 1
+                  }
+                ]
+              }
+            },
+            {
+              "type": "frame",
+              "id": "yM56B",
+              "x": 338,
+              "y": 250,
+              "name": "Cœurs en arc (au-dessus du kart, suivent le kart)",
+              "width": 144,
+              "height": 44,
+              "layout": "none",
+              "children": [
+                {
+                  "type": "path",
+                  "id": "RTODv",
+                  "x": 21.86159298006148,
+                  "y": 20.973155640385407,
+                  "name": "Cœur plein",
+                  "rotation": 16,
+                  "width": 18,
+                  "height": 17,
+                  "stroke": "#FFD1D6",
+                  "strokeWidth": 1.2,
+                  "fill": "#FF4F5E",
+                  "geometry": "M12 21c0 0-9.5-6-9.5-12.4 0-3.1 2.4-5.4 5.3-5.4 1.8 0 3.3 0.9 4.2 2.3 0.9-1.4 2.4-2.3 4.2-2.3 2.9 0 5.3 2.3 5.3 5.4 0 6.4-9.5 12.4-9.5 12.4z",
+                  "viewBox": [
+                    2,
+                    3,
+                    20,
+                    18.5
+                  ]
+                },
+                {
+                  "type": "path",
+                  "id": "VShcn",
+                  "x": 41.110710827157206,
+                  "y": 9.85967226970186,
+                  "name": "Cœur plein",
+                  "rotation": 8,
+                  "width": 18,
+                  "height": 17,
+                  "stroke": "#FFD1D6",
+                  "strokeWidth": 1.2,
+                  "fill": "#FF4F5E",
+                  "geometry": "M12 21c0 0-9.5-6-9.5-12.4 0-3.1 2.4-5.4 5.3-5.4 1.8 0 3.3 0.9 4.2 2.3 0.9-1.4 2.4-2.3 4.2-2.3 2.9 0 5.3 2.3 5.3 5.4 0 6.4-9.5 12.4-9.5 12.4z",
+                  "viewBox": [
+                    2,
+                    3,
+                    20,
+                    18.5
+                  ]
+                },
+                {
+                  "type": "path",
+                  "id": "sJxck",
+                  "x": 63,
+                  "y": 6,
+                  "name": "Cœur qui vient d'éclater",
+                  "width": 18,
+                  "height": 17,
+                  "stroke": "#FFFFFF55",
+                  "strokeWidth": 1.2,
+                  "fill": "#FFFFFF1A",
+                  "geometry": "M12 21c0 0-9.5-6-9.5-12.4 0-3.1 2.4-5.4 5.3-5.4 1.8 0 3.3 0.9 4.2 2.3 0.9-1.4 2.4-2.3 4.2-2.3 2.9 0 5.3 2.3 5.3 5.4 0 6.4-9.5 12.4-9.5 12.4z",
+                  "viewBox": [
+                    2,
+                    3,
+                    20,
+                    18.5
+                  ]
+                },
+                {
+                  "type": "path",
+                  "id": "P9i5B",
+                  "x": 84.88928917284281,
+                  "y": 9.859672269701868,
+                  "name": "Cœur vide",
+                  "rotation": -8,
+                  "width": 18,
+                  "height": 17,
+                  "stroke": "#FFFFFF55",
+                  "strokeWidth": 1.2,
+                  "fill": "#FFFFFF1A",
+                  "geometry": "M12 21c0 0-9.5-6-9.5-12.4 0-3.1 2.4-5.4 5.3-5.4 1.8 0 3.3 0.9 4.2 2.3 0.9-1.4 2.4-2.3 4.2-2.3 2.9 0 5.3 2.3 5.3 5.4 0 6.4-9.5 12.4-9.5 12.4z",
+                  "viewBox": [
+                    2,
+                    3,
+                    20,
+                    18.5
+                  ]
+                },
+                {
+                  "type": "path",
+                  "id": "sCJtH",
+                  "x": 104.13840701993851,
+                  "y": 20.973155640385407,
+                  "name": "Cœur vide",
+                  "rotation": -16,
+                  "width": 18,
+                  "height": 17,
+                  "stroke": "#FFFFFF55",
+                  "strokeWidth": 1.2,
+                  "fill": "#FFFFFF1A",
+                  "geometry": "M12 21c0 0-9.5-6-9.5-12.4 0-3.1 2.4-5.4 5.3-5.4 1.8 0 3.3 0.9 4.2 2.3 0.9-1.4 2.4-2.3 4.2-2.3 2.9 0 5.3 2.3 5.3 5.4 0 6.4-9.5 12.4-9.5 12.4z",
+                  "viewBox": [
+                    2,
+                    3,
+                    20,
+                    18.5
+                  ]
+                },
+                {
+                  "type": "ellipse",
+                  "id": "COAmb",
+                  "x": 57,
+                  "y": 0,
+                  "name": "Éclat rouge",
+                  "width": 30,
+                  "height": 30,
+                  "fill": {
+                    "type": "gradient",
+                    "gradientType": "radial",
+                    "enabled": true,
+                    "rotation": 0,
+                    "size": {
+                      "width": 1,
+                      "height": 1
+                    },
+                    "colors": [
+                      {
+                        "color": "#FF4F5EAA",
+                        "position": 0
+                      },
+                      {
+                        "color": "#FF4F5E00",
+                        "position": 1
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "VcNlk",
+          "x": 1888,
+          "y": 6700,
+          "name": "Notes · cœurs en arc",
+          "width": 520,
+          "stroke": "$panel-line",
+          "strokeWidth": 1,
+          "fill": "$panel",
+          "cornerRadius": 12,
+          "layout": "vertical",
+          "gap": 8,
+          "padding": 20,
+          "children": [
+            {
+              "type": "text",
+              "id": "Bplbi",
+              "name": "Note",
+              "width": "fill_container",
+              "fill": "$text",
+              "fontFamily": "$font-body",
+              "fontSize": 13,
+              "fontWeight": "normal",
+              "lineHeight": 1.4,
+              "content": "• Tous les combats de boss (Serpent, Wukong…) : les cœurs quittent le coin haut gauche et se placent en arc au-dessus du kart, centrés sur lui, et le suivent.",
+              "textGrowth": "fixed-width"
+            },
+            {
+              "type": "text",
+              "id": "KcYlS",
+              "name": "Note",
+              "width": "fill_container",
+              "fill": "$text",
+              "fontFamily": "$font-body",
+              "fontSize": 13,
+              "fontWeight": "normal",
+              "lineHeight": 1.4,
+              "content": "• Arc de ~80°, 18 px par cœur (taille actuelle), 3 à 7 cœurs selon le boss ; pleins rouges, vides gris.",
+              "textGrowth": "fixed-width"
+            },
+            {
+              "type": "text",
+              "id": "uD8XA",
+              "name": "Note",
+              "width": "fill_container",
+              "fill": "$text",
+              "fontFamily": "$font-body",
+              "fontSize": 13,
+              "fontWeight": "normal",
+              "lineHeight": 1.4,
+              "content": "• Coup reçu : le cœur perdu éclate (flash rouge, petit saut) ; dernier cœur : il bat.",
+              "textGrowth": "fixed-width"
+            },
+            {
+              "type": "text",
+              "id": "hdeJP",
+              "name": "Note",
+              "width": "fill_container",
+              "fill": "$text",
+              "fontFamily": "$font-body",
+              "fontSize": 13,
+              "fontWeight": "normal",
+              "lineHeight": 1.4,
+              "content": "• Pendant le carton d'intro, la victoire et la défaite : cachés.",
+              "textGrowth": "fixed-width"
+            }
+          ]
         }
       ]
     }
