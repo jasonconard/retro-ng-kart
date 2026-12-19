@@ -152,6 +152,8 @@ PLUNGE_HALF = 34.0
 PLUNGE_TOP = 64.0
 ROAD_HALF = 28.0
 PLUNGE_UP = 3.0
+#: The crest's slope (px per px) down to its level top (lay_plunge)
+PLUNGE_SADDLE = 0.35
 PLUNGE_DOWN = 2.2
 PLUNGE_REACH = 260.0
 #: Its parapets along its inner edge (px apart, px out of its line)
@@ -379,15 +381,21 @@ def rim_road():
 RIM_ROAD = rim_road()
 
 
-def plunge_line():
+def plunge_line(top_h=RIM_H):
     """The plunge's centreline (map px, every 8 px) and its height along it (px): from
-    the crest at the belvedere down to the floor, one grade"""
+    the crest at the belvedere down to the floor, one grade. `top_h`: its level on the
+    crest, the belvedere's road's (`belvedere_h`: a step up to the crest's RIM_H
+    between them stopped the karts)"""
     (a0, r0), (a1, r1) = PLUNGE
     n = 400
     t = np.linspace(0, 1, n)
     ang = np.radians(a0 + (a1 - a0) * t)
     rad = r0 + (r1 - r0) * t
     pts = np.c_[CENTRE[0] + rad * np.cos(ang), CENTRE[1] + rad * np.sin(ang)]
+    # (its line from the belvedere's road on: no crest left between them)
+    bx, by = at(*BELVEDERE)
+    lead = np.linspace(0, 1, 16, endpoint=False)[:, None]
+    pts = np.r_[np.array([bx, by]) + (pts[0] - np.array([bx, by])) * lead, pts]
     seg = np.hypot(*np.diff(pts, axis=0).T)
     s = np.concatenate([[0], np.cumsum(seg)])
     u = np.arange(0, s[-1], 8.0)
@@ -397,11 +405,24 @@ def plunge_line():
     foot = int(np.argmax(r_line <= FLOOR_R - 20.0))
     z = np.full(len(line), FLOOR_H)
     # (level on the crest over its first PLUNGE_TOP px, then down eased in and out)
-    top = int(PLUNGE_TOP // 8)
+    top = plunge_top(line)
     t = np.linspace(0, 1, foot + 1 - top)
-    z[:top] = RIM_H
-    z[top:foot + 1] = RIM_H + (FLOOR_H - RIM_H) * _ease(t)
+    z[:top] = top_h
+    z[top:foot + 1] = top_h + (FLOOR_H - top_h) * _ease(t)
     return line, z
+
+
+def plunge_top(line):
+    """The plunge's level stretch on the crest (points of its line): to the arc's start
+    from the belvedere, then PLUNGE_TOP px"""
+    start = np.array(at(*PLUNGE[0]))
+    return int(np.argmin(np.hypot(*(line - start).T))) + int(PLUNGE_TOP // 8)
+
+
+def belvedere_h(fin, cell):
+    """The belvedere's road's height (px; fin["h"] as the roads left it)"""
+    bx, by = at(*BELVEDERE)
+    return float(fin["h"][int(round(by / cell)), int(round(bx / cell))])
 
 
 def _window(fin, x0, y0, x1, y1, cell):
@@ -414,7 +435,7 @@ def lay_plunge(fin, cell, a_road):
     """The plunge cut into the inner wall (heights, road flags in fin; fin["keep"]).
     Returns (its ribbon: px points, its heights' mask: the points it shaped)"""
     h = fin["h"]
-    line, z = plunge_line()
+    line, z = plunge_line(belvedere_h(fin, cell))
     x0, y0 = line.min(axis=0) - PLUNGE_REACH
     x1, y1 = line.max(axis=0) + PLUNGE_REACH
     win = _window(fin, x0, y0, x1, y1, cell)
@@ -433,7 +454,10 @@ def lay_plunge(fin, cell, a_road):
     core = dist <= PLUNGE_HALF
     # (the ends: the crest at its top, the floor at its foot, eased in)
     near = dist <= PLUNGE_REACH
-    up = np.where(outward, np.minimum(ground, zz + beyond * PLUNGE_UP), ground)
+    # (by its level top, under the crest: a gentle saddle, the observatory's trail
+    # beside it on a smooth slope, no trench's edge)
+    rise = np.where(k < plunge_top(line), PLUNGE_SADDLE, PLUNGE_UP)
+    up = np.where(outward, np.minimum(ground, zz + beyond * rise), ground)
     down = np.where(~outward, np.minimum(ground, np.maximum(FLOOR_H, zz - beyond *
                                                               PLUNGE_DOWN)), ground)
     new = np.where(core, zz, np.where(near, np.where(outward, up, down), ground))
@@ -449,7 +473,7 @@ def lay_plunge(fin, cell, a_road):
     print("volcano crater: the plunge %d px from (%d, %d, %.0f) to (%d, %d, %.0f), "
           "%.0f %%; %d points cut (up to %.0f px)" % (
               len(line) * 8, line[0, 0], line[0, 1], z[0], line[-1, 0], line[-1, 1],
-              z[-1], (z[0] - z[-1]) / ((np.argmax(z <= FLOOR_H) - PLUNGE_TOP // 8) * 8) * 100,
+              z[-1], (z[0] - z[-1]) / ((np.argmax(z <= FLOOR_H) - plunge_top(line)) * 8) * 100,
               int((ground - new > 0.05).sum()), (ground - new).max()))
     ribbon = [[int(round(x)), int(round(y))] for x, y in line[::4]]
     return ribbon, shaped
@@ -665,11 +689,13 @@ def dress(fin, cell, prop_types, props, footprint):
     out.append([t_bench, int(round(bx + vx / n * 20)), int(round(by + vy / n * 20)), 100,
                 int(round(math.degrees(math.atan2(-vx, -vy)))) % 360, 2])
     # (the plunge: its inner edge, from below the crest to above the floor)
-    line, z = plunge_line()
+    line, z = plunge_line(belvedere_h(fin, cell))
     seg = np.hypot(*np.diff(line, axis=0).T)
     s = np.concatenate([[0], np.cumsum(seg)])
     foot = s[int(np.argmax(z <= FLOOR_H + 30))]
-    for u in np.arange(120.0, foot, PARAPET_STEP):
+    # (from 120 px past the crest's arc's start: the belvedere's lead left free)
+    arc0 = s[plunge_top(line) - int(PLUNGE_TOP // 8)]
+    for u in np.arange(arc0 + 120.0, foot, PARAPET_STEP):
         k = int(np.searchsorted(s, u))
         p = line[k]
         tx, ty = line[min(k + 1, len(line) - 1)] - line[max(k - 1, 0)]
