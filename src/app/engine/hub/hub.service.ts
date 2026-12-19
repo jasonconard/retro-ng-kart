@@ -297,6 +297,8 @@ import {
 import { HubDome } from "./race/hub-dome";
 import { HubKart3d, HubKartLights, SPRITE_BACK } from "./hub-kart3d";
 import {
+  CAMERA_EDGE_DROP,
+  CAMERA_SLOPE_PROBE,
   CLOSE_BACK,
   CLOSE_HEIGHT,
   EYE_AHEAD,
@@ -305,6 +307,7 @@ import {
   HUB_VIEW_LABELS,
   HubCinema,
   HubView,
+  cameraSlopePitch,
   hubViewFov,
   hubViewOf,
   nextHubView,
@@ -460,8 +463,6 @@ function aiLook(driver: string): Kart3dLook {
   };
 }
 const CAMERA_GROUND_SMOOTHING = 90;
-const CAMERA_SLOPE_PROBE = 46;
-const CAMERA_SLOPE_LOOK = 0.9;
 const CAMERA_SLOPE_SMOOTHING = 180;
 const CAMERA_GROUND_CLEARANCE = 3;
 /** The cinema camera this far over the water's level (its waves: px) */
@@ -3161,15 +3162,17 @@ export class HubService implements HubDebugHost {
       (ground - this.cameraGround) *
       (1 - Math.exp(-delta / CAMERA_GROUND_SMOOTHING));
     // (the ground ahead as the kart will come to it: up a deck's slope too, not the
-    // island under it, hub-tunnels.ts heightToward)
+    // island under it, hub-tunnels.ts heightToward; up to a brink only, a jump's
+    // lip over the void read as the road's end, not as a dive to the lava)
     const ahead = terrain.heightToward(
       x,
       y,
       ground,
       x + CAMERA_SLOPE_PROBE * cos * view,
-      y - CAMERA_SLOPE_PROBE * sin * view
+      y - CAMERA_SLOPE_PROBE * sin * view,
+      CAMERA_EDGE_DROP
     );
-    const pitch = player.airborne ? 0 : (ahead - ground) * CAMERA_SLOPE_LOOK;
+    const pitch = cameraSlopePitch(ground, ahead, player.airborne);
     this.cameraPitch +=
       (pitch - this.cameraPitch) *
       (1 - Math.exp(-delta / CAMERA_SLOPE_SMOOTHING));
