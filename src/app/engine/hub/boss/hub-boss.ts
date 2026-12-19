@@ -152,6 +152,11 @@ export function bossBoxes(arena: BossArena): Point[] {
   return boxes;
 }
 
+/** A turn between two rotations (degrees), the short way */
+function turnOf(from: number, to: number): number {
+  return ((((to - from) % 360) + 540) % 360) - 180;
+}
+
 export class HubBossFight extends HubRace {
   readonly serpent: SandSerpent;
   playerHp: number;
@@ -235,6 +240,9 @@ export class HubBossFight extends HubRace {
         vx: player.x - player.prevX,
         vy: player.y - player.prevY,
         airborne: player.airborne || this.carries.has(player),
+        // (where the chase camera looks, its turn this tick: where it comes out)
+        heading: (player.rotation * Math.PI) / 180,
+        turn: (turnOf(player.prevRotation, player.rotation) * Math.PI) / 180,
       });
       this.bossHost.serpent?.(events, now);
       if (events.heavy) {

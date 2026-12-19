@@ -5,7 +5,8 @@ import { Point } from "../../models/point";
  * drawing (serpent-view.ts draws what it tells), tested in sand-serpent.spec.ts.
  *
  * Most of the time it swims under the sand, out of reach. Then a warning zone shows
- * on the ground where it is about to come out (near the kart, its way ahead); at the
+ * on the ground where it is about to come out (where the kart will be by then, a
+ * little further on: always ahead of it, in the chase camera's view; `aim`); at the
  * last moment it leaps out of it in an arc over the ground and dives back in further
  * on, where a second zone warns of it before. Out of the sand it can be hit (the
  * objects: missiles, rocks; `hit`), each hit takes health points; buried it cannot.
@@ -38,13 +39,19 @@ export interface SerpentPhase {
   buried: number;
   /** Its leaps in a row (a short pause between them) */
   leaps: number;
+  /**
+   * Where it comes out: this far (px) beyond where the kart will be as it comes out
+   * (driving on as it goes). Under HOLE_RADIUS: a kart going on unchanged is still
+   * caught, near the zone's back edge; the lower, the deeper
+   */
+  ahead: number;
 }
 
 /** Its three phases by health left: over 2/3, over 1/3, the last third */
 export const SERPENT_PHASES: readonly SerpentPhase[] = [
-  { from: 1, warn: 1200, rocks: 6, buried: 2600, leaps: 1 },
-  { from: 2 / 3, warn: 800, rocks: 10, buried: 2000, leaps: 2 },
-  { from: 1 / 3, warn: 450, rocks: 16, buried: 1400, leaps: 3 },
+  { from: 1, warn: 1200, rocks: 6, buried: 2600, leaps: 1, ahead: 14 },
+  { from: 2 / 3, warn: 800, rocks: 10, buried: 2000, leaps: 2, ahead: 10 },
+  { from: 1 / 3, warn: 450, rocks: 16, buried: 1400, leaps: 3, ahead: 6 },
 ];
 
 /** The pause under the sand between two leaps in a row (ms) */
@@ -91,11 +98,44 @@ export const LEAP_SPEED = 0.085;
 export const HOLE_RADIUS = 18;
 /** Its body's thickness: a kart this close to a segment low enough: heavy hit */
 export const BODY_RADIUS = 7;
+/** Its head's size (px, serpent-view.ts's model) */
+export const HEAD_SIZE = 9;
+
+/** A plate of its body's size (px: its radius), tapering to the tail (0: the head's) */
+export function partSize(index: number): number {
+  return BODY_RADIUS * (1 - (0.5 * index) / SEGMENTS);
+}
+
+/**
+ * Its body's volume at a part, as serpent-view.ts draws it: a ball's middle over the
+ * ground (px) and its radius (the head: its skull)
+ */
+export function partBall(
+  part: SerpentPart,
+  index: number
+): { z: number; radius: number } {
+  if (index === 0) {
+    return { z: part.z + HEAD_SIZE * 0.6, radius: HEAD_SIZE * 0.85 };
+  }
+  const size = partSize(index);
+  return { z: part.z + size * 0.6, radius: size };
+}
 /** A kart's height: the body under it touches it */
 export const KART_REACH = 10;
-/** Where it comes out: ahead of the kart this long (ms of its speed), this far around */
-export const AIM_LEAD = 600;
-export const AIM_SPREAD = 26;
+/**
+ * Where it comes out (`aim`): where the kart will be as it comes out (its speed and
+ * its turn kept for the warning's time, the turn at most AIM_TURN_MAX), its phase's
+ * `ahead` further on, this far aside at most (px). Always in the chase camera's view:
+ * at least AIM_NEAR ahead of the kart along its heading, at most AIM_CONE off it (the
+ * field of view seen from the kart; hub-camera.ts, 100° high, a phone held across or
+ * upright). A kart standing (slower than AIM_SLOW px a tick): AIM_REST ahead of it
+ */
+export const AIM_SPREAD = 6;
+export const AIM_TURN_MAX = Math.PI / 2;
+export const AIM_NEAR = 36;
+export const AIM_CONE = (45 * Math.PI) / 180;
+export const AIM_REST = 46;
+export const AIM_SLOW = 0.3;
 /** Its holes kept this far inside the arena's edge (px) */
 export const EDGE_KEEP = 40;
 /** Its first leap after the start (ms) */
@@ -155,6 +195,12 @@ export interface SerpentPrey {
   vy: number;
   /** In the air (a jump): nothing on the ground reaches it */
   airborne: boolean;
+  /**
+   * Where it faces (rad: it heads to (sin, cos)), the chase camera's way, and its
+   * turn over the last tick (rad); unknown: its move's way, no turn
+   */
+  heading?: number;
+  turn?: number;
 }
 
 export class SandSerpent {
@@ -237,18 +283,57 @@ export class SandSerpent {
     return Math.min(1, (this.phaseInfo.warn + now - this.since) / total);
   }
 
-  /** Where an object aimed at it goes (its highest part out), null: under the sand */
-  target(): (Point & { radius: number }) | null {
+  /**
+   * Where an object aimed at it goes, null: under the sand. Its head while out (else
+   * its highest part out): where, its middle's height over the ground (px), its size
+   */
+  target(): (Point & { z: number; radius: number }) | null {
     if (!this.out) {
       return null;
     }
-    let best: SerpentPart | null = null;
-    for (const part of this.parts) {
-      if (part.out && (!best || part.z > best.z)) {
-        best = part;
+    let best = -1;
+    for (const [i, part] of this.parts.entries()) {
+      if (!part.out) {
+        continue;
+      }
+      if (i === 0) {
+        best = 0;
+        break;
+      }
+      if (best < 0 || part.z > this.parts[best].z) {
+        best = i;
       }
     }
-    return best ? { x: best.x, y: best.y, radius: BODY_RADIUS + 6 } : null;
+    if (best < 0) {
+      return null;
+    }
+    const part = this.parts[best];
+    const ball = partBall(part, best);
+    return { x: part.x, y: part.y, z: ball.z, radius: ball.radius };
+  }
+
+  /**
+   * Something at (x, y), `z` over the ground (px), of `radius`, touches its body out
+   * of the sand (its plates and its head as drawn, in 3D)
+   */
+  struck(x: number, y: number, z: number, radius: number): boolean {
+    if (!this.out) {
+      return false;
+    }
+    for (const [i, part] of this.parts.entries()) {
+      if (!part.out) {
+        continue;
+      }
+      const ball = partBall(part, i);
+      const reach = ball.radius + radius;
+      const dx = part.x - x;
+      const dy = part.y - y;
+      const dz = ball.z - z;
+      if (dx * dx + dy * dy + dz * dz < reach * reach) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /** A blast at (x, y) of `radius` reaches a part of it out of the sand */
@@ -417,18 +502,12 @@ export class SandSerpent {
   }
 
   /**
-   * Where it comes out: ahead of the kart (its speed AIM_LEAD ms on), a little aside;
-   * where it dives: LEAP_LENGTH further on a way kept inside the arena
+   * Where it comes out: `exitAim` (ahead of the kart, in the camera's view); where it
+   * dives: LEAP_LENGTH further on a way kept inside the arena
    */
   private aim(prey: SerpentPrey) {
     const { x, y, radius } = this.arena;
-    const ticks = AIM_LEAD / (1000 / 60);
-    const angle = this.random() * Math.PI * 2;
-    const spread = this.random() * AIM_SPREAD;
-    const exit = this.keep({
-      x: prey.x + prey.vx * ticks + Math.cos(angle) * spread,
-      y: prey.y + prey.vy * ticks + Math.sin(angle) * spread,
-    });
+    const exit = exitAim(prey, this.phaseInfo, this.arena, this.random);
     // (its way: across the kart's, the one whose dive stays furthest inside)
     let best: Point | null = null;
     let bestDist = Infinity;
@@ -451,18 +530,6 @@ export class SandSerpent {
     }
     this.exit = exit;
     this.dive = best ?? { x, y };
-  }
-
-  /** A point kept inside the arena (EDGE_KEEP from its edge) */
-  private keep(point: Point): Point {
-    const { x, y, radius } = this.arena;
-    const dx = point.x - x;
-    const dy = point.y - y;
-    const dist = Math.hypot(dx, dy);
-    const max = radius - EDGE_KEEP;
-    return dist <= max
-      ? point
-      : { x: x + (dx / dist) * max, y: y + (dy / dist) * max };
   }
 
   /** Coming out: its phase's rocks all round, each its own way and reach */
@@ -515,4 +582,89 @@ export class SandSerpent {
       }
     }
   }
+}
+
+/** A point kept inside the arena (EDGE_KEEP from its edge) */
+function keepInside(point: Point, arena: Point & { radius: number }): Point {
+  const dx = point.x - arena.x;
+  const dy = point.y - arena.y;
+  const dist = Math.hypot(dx, dy);
+  const max = arena.radius - EDGE_KEEP;
+  return dist <= max
+    ? point
+    : { x: arena.x + (dx / dist) * max, y: arena.y + (dy / dist) * max };
+}
+
+/**
+ * Where the serpent comes out for a kart (`prey`), its warning shown for `phase.warn`:
+ * where the kart will be by then (its speed and turn kept: a curve in a bend), its
+ * phase's `ahead` further on, a little aside; then kept in the chase camera's view
+ * (at least AIM_NEAR ahead along its heading, at most AIM_CONE off it) and inside
+ * the arena. A kart standing: AIM_REST straight ahead. The way out stays open: brake
+ * (it comes out ahead), turn aside or speed through it.
+ */
+export function exitAim(
+  prey: SerpentPrey,
+  phase: Pick<SerpentPhase, "warn" | "ahead">,
+  arena: Point & { radius: number },
+  random: () => number = Math.random
+): Point {
+  const speed = Math.hypot(prey.vx, prey.vy);
+  const heading =
+    prey.heading ?? (speed > 0 ? Math.atan2(prey.vx, prey.vy) : 0);
+  const fx = Math.sin(heading);
+  const fy = Math.cos(heading);
+  let px: number;
+  let py: number;
+  if (speed < AIM_SLOW) {
+    px = prey.x + fx * AIM_REST;
+    py = prey.y + fy * AIM_REST;
+  } else {
+    // (its way along its move, turning as it turns: a step a tick)
+    const ticks = Math.round(phase.warn / (1000 / 60));
+    const turn = Math.max(
+      -AIM_TURN_MAX / ticks,
+      Math.min(AIM_TURN_MAX / ticks, prey.turn ?? 0)
+    );
+    let a = Math.atan2(prey.vx, prey.vy);
+    px = prey.x;
+    py = prey.y;
+    for (let k = 0; k < ticks; k++) {
+      a += turn;
+      px += Math.sin(a) * speed;
+      py += Math.cos(a) * speed;
+    }
+    px += Math.sin(a) * phase.ahead;
+    py += Math.cos(a) * phase.ahead;
+  }
+  // (a little aside, across its heading)
+  const side = (random() * 2 - 1) * AIM_SPREAD;
+  px += fy * side;
+  py -= fx * side;
+  return inView(
+    keepInside(inView({ x: px, y: py }, prey.x, prey.y, fx, fy), arena),
+    prey.x,
+    prey.y,
+    fx,
+    fy
+  );
+}
+
+/**
+ * A point brought into the chase camera's view of a kart at (x, y) heading (fx, fy):
+ * at least AIM_NEAR ahead along its heading, at most AIM_CONE off it
+ */
+function inView(point: Point, x: number, y: number, fx: number, fy: number) {
+  const dx = point.x - x;
+  const dy = point.y - y;
+  // (along its heading, across it: to its right)
+  let along = dx * fx + dy * fy;
+  let across = dx * fy - dy * fx;
+  along = Math.max(AIM_NEAR, along);
+  const wide = along * Math.tan(AIM_CONE);
+  across = Math.max(-wide, Math.min(wide, across));
+  return {
+    x: x + fx * along + fy * across,
+    y: y + fy * along - fx * across,
+  };
 }

@@ -129,6 +129,8 @@ describe("HubBossFight", () => {
         applyActions: (racer, actions) => {
           if (actions[MoveAction.go_forward]) {
             racerService.move(racer, MoveAction.go_forward);
+          } else if (actions[MoveAction.go_backward]) {
+            racerService.move(racer, MoveAction.go_backward);
           } else {
             racerService.move(racer, MoveAction.no_move);
           }
@@ -173,6 +175,7 @@ describe("HubBossFight", () => {
         foe: {
           target: () => fight.serpent.target(),
           reached: (x, y, r) => fight.serpent.reached(x, y, r),
+          struck: (x, y, z, r) => fight.serpent.struck(x, y, z, r),
           hit: (kind, _by, at) => fight.bossHit(kind, at),
         },
       });
@@ -309,6 +312,79 @@ describe("HubBossFight", () => {
     const before = fight.serpent.hp;
     run(fight, 200, () => fight.serpent.hp < before);
     expect(fight.serpent.hp).toBe(before - MISSILE_DAMAGE);
+  });
+
+  it("comes out ahead of the kart driving at it: going on is caught, braking gets out of it", () => {
+    for (const hp of [SERPENT_HP, 2]) {
+      for (const brake of [false, true]) {
+        now = 10_000;
+        input = {};
+        // (its blows through the objects' rules, as on the island)
+        const { fight } = start();
+        fight.serpent.hp = hp;
+        // (the kart heading for the middle, up to speed)
+        input = { [MoveAction.go_forward]: true };
+        run(fight, COUNTDOWN_DURATION / STEP + 5);
+        const serpent = fight.serpent;
+        run(fight, 900, () => serpent.state === "warn");
+        const player = fight.player;
+        const a = player.angle;
+        const along =
+          (serpent.exit.x - player.x) * Math.sin(a) +
+          (serpent.exit.y - player.y) * Math.cos(a);
+        expect(along).toBeGreaterThanOrEqual(36 - 1e-6);
+        if (brake) {
+          input = { [MoveAction.go_backward]: true };
+        }
+        const before = fight.playerHp;
+        run(fight, 200, () => serpent.state === "leap");
+        const caught = fight.playerHp < before;
+        expect(caught, `phase ${serpent.phase} brake ${brake}`).toBe(!brake);
+      }
+    }
+  });
+
+  it("a missile meets the serpent where it is, in the air: it climbs to it, bursts on its body", () => {
+    const { fight, powers } = start();
+    run(fight, COUNTDOWN_DURATION / STEP + 5);
+    const player = fight.player;
+    run(fight, 600, () => fight.serpent.state === "warn");
+    // (the kart aside its way, facing the middle of its leap, out of its blows)
+    const serpent = fight.serpent;
+    const mx = (serpent.exit.x + serpent.dive.x) / 2;
+    const my = (serpent.exit.y + serpent.dive.y) / 2;
+    player.x = player.prevX = mx + 70;
+    player.y = player.prevY = my;
+    player.angle = -Math.PI / 2;
+    player.safeUntil = now + 60_000;
+    run(fight, 600, () => serpent.out);
+    run(fight, 12);
+    player.spinUntil = -1;
+    player.power = "missile";
+    player.powerUses = 1;
+    player.powerRollUntil = -1;
+    powers.use(player, now);
+    const before = serpent.hp;
+    let height = 0;
+    let hitAt: { x: number; y: number; z: number } | null = null;
+    for (let i = 0; i < 200 && serpent.hp === before; i++) {
+      const missile = powers.homing()[0] as {
+        x: number;
+        y: number;
+        z?: number;
+      };
+      if (missile) {
+        hitAt = { x: missile.x, y: missile.y, z: missile.z ?? 0 };
+        height = Math.max(height, missile.z ?? 0);
+      }
+      now += STEP;
+      fight.tick(now);
+    }
+    expect(serpent.hp).toBe(before - MISSILE_DAMAGE);
+    expect(fight.hits).toBe(1);
+    // (it flew up to its body: no burst on the sand under it)
+    expect(height).toBeGreaterThan(15);
+    expect(hitAt!.z).toBeGreaterThan(15);
   });
 
   it("a missile fired while it is under the sand does not touch it", () => {
