@@ -1501,7 +1501,15 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               "dustdevil",
               # (the pirates' hideout on the north-east coast: their ship moored in
               # its canal, the cave's and the landing's pieces: pirate_cove.py)
-              "pirateship", "pirateprop"]
+              "pirateship", "pirateprop",
+              # (Lava Works' factory in the volcano's crater, its models to be laid:
+              # its tall stack, twin stacks, blast furnace, gantry crane, great gear
+              # turning against the wall and ladle's portal; its pipe runs and
+              # catwalks, lit workshop, welding robot, foreman robot and worker:
+              # variants, one mesh each (hub-props.ts LAVA_WORKS, LAVA_PROP); its
+              # lava falls down the crater's wall. Their smoke and sparks: gorgesteam
+              # 2048, 4096, 8192, 16384)
+              "lavaworks", "lavaprop", "lavafall"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -1542,7 +1550,10 @@ LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cables
                   "marsbase",
                   # (the north mountain's hermitage and its belfry, its watchtower,
                   # LANDMARK_VARIANTS)
-                  "alpinesite"]
+                  "alpinesite",
+                  # (Lava Works' stacks, blast furnace and gantry crane over the
+                  # crater's rim, LANDMARK_VARIANTS)
+                  "lavaworks"]
 # (of those drawn in variants, the ones of which only some variants stand out: those
 # variants' bits (of their hue), the others left to the props' range)
 LANDMARK_VARIANTS = {"orbitpad": 1, "tourplace": 1, "soupprop": 1, "castlekeep": 1,
@@ -1551,8 +1562,12 @@ LANDMARK_VARIANTS = {"orbitpad": 1, "tourplace": 1, "soupprop": 1, "castlekeep":
                      # (not its stands: gorge_works.py WHEEL, PROPELLER, TOWER, GEARS;
                      # gorge_machines.py CLIFF, STACK; gorge_sky.py AIRSHIP)
                      "gorgeworks": 1 | 2 | 4 | 8 | 64 | 1024 | 8192,
-                     # (the stacks' plumes: gorge_machines.py S_STACK)
-                     "gorgesteam": 1,
+                     # (the stacks' plumes: gorge_machines.py S_STACK; Lava
+                     # Works' smoke from its stacks and its blast furnace)
+                     "gorgesteam": 1 | 2048 | 4096 | 8192,
+                     # (Lava Works' tall stack, twin stacks, blast furnace and
+                     # gantry crane: hub-props.ts LAVA_WORKS)
+                     "lavaworks": 1 | 2 | 4 | 8,
                      # (mars_base.py DISH, ROCKET, HUB, TOWER)
                      "marsbase": 8 | 64 | 2048 | 4096,
                      # (alpine_north.py HERMITAGE, BELFRY, WATCHTOWER)

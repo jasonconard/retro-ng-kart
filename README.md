@@ -75,6 +75,8 @@ Montagnes du nord : leur relief est adouci à la génération (`tools/hub/north_
 
 Repaire des Forbans (côte nord-est, vers x 22 184, y 2 370 px) : un canal taillé dans le flanc de la montagne relie la mer à une petite crique de roche ; un navire pirate (coque sombre, deux mâts, voiles noires déchirées, pavillon à tête de mort, sabords et canons) y est amarré le long d'un ponton, caché entre les falaises. Au fond, une vraie grotte s'ouvre dans la falaise : on y entre en kart sur 180 px (lanternes allumées, stalactites, un coffre au trésor qui brille au bout). Une rampe et un sentier y descendent depuis le chemin de la Mine du Filon gris. Lieu du carnet (Le littoral). Génération : `tools/hub/pirate_cove.py`.
 
+Lava Works dans le volcan (à venir) : les modèles du décor de l'usine du cratère sont prêts, pas encore posés sur l'île : grande cheminée de brique (balise rouge la nuit), cheminées jumelles sur leur chaufferie éclairée, haut-fourneau (gueule et rigole de fonte qui rougeoient), grue à portique jaune dont le chariot va et vient, grand engrenage contre la paroi qui tourne avec ses deux pignons, poche de fonte sur son portique (axe de bascule prévu pour la faire verser), tuyaux et passerelles à garde-corps (droits, en coude), atelier éclairé, robot soudeur avec ses étincelles, contremaître robot (sa réplique est prête), ouvrier, cascade de lave animée ; fumée sombre des cheminées. Types `lavaworks`, `lavaprop`, `lavafall` (`hub-props.ts`), un maillage par pièce et un modèle de loin.
+
 L'île est générée hors ligne par les outils Python de `tools/hub/` (`python3 tools/hub/island1_map.py --export`) ; leur mode d'emploi est dans [tools/hub/README.md](tools/hub/README.md).
 
 ## Publier une version
