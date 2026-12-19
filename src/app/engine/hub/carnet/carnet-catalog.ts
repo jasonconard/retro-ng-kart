@@ -532,19 +532,21 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     region: "volcan",
     biome: "forgevalley",
     description:
-      "Des forges, des creusets et des wagonnets. Il fait chaud, très chaud. Sur le chemin, une arche de pierre noire : passe dessous, c'est la tradition.",
-    points: [p(26_112, 8480), p(25_081, 8764), at("forge", 25_600, 7600)],
+      "Des forges, des creusets et des wagonnets. Il fait chaud, très chaud. Un tunnel creusé dans la roche mène au fond du cratère, autour d'un lac de lave.",
+    // (the crater's floor, its tunnel's mouth there, the valley's forges:
+    // tools/hub/volcano_crater.py)
+    points: [p(23_497, 6477), p(24_085, 6489), at("forge", 25_600, 7600)],
     radius: L,
   },
-  // (the open lands' volcano shoulder, tools/hub/open_lands.py)
+  // (the open lands' place on the volcano crater's rim, tools/hub/open_lands.py)
   {
     id: "observatoire-volcan",
     name: "Observatoire du Volcan",
     region: "volcan",
     biome: "volcano",
     description:
-      "Une cabane orange et blanche sur ses pieds d'acier, perchée au-dessus du sentier du cratère. Les volcanologues écoutent le volcan respirer. La nuit, la balise rouge de leur mât se voit de loin.",
-    points: [p(24_320, 6448)],
+      "Une cabane orange et blanche sur ses pieds d'acier, perchée sur le bord du cratère. Les volcanologues écoutent le volcan respirer. La nuit, la balise rouge de leur mât se voit de loin.",
+    points: [p(24_453, 4123)],
     radius: S,
   },
   // (the pirates' hideout on the north-east coast, tools/hub/pirate_cove.py: its

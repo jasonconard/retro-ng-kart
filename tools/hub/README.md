@@ -883,7 +883,7 @@ Today: 28 signposts, 0 plants removed. In the country 23 (3 × 1, 14 × 2, 6 × 
 arrows): 12 at the roads' crossroads ((7 433, 12 644) by Circuit Tina; (4 333,
 10 456) by Toit Néon; (4 934, 7 073); (5 949, 3 584) by Dédale Ninja; (10 552, 7 300)
 and (10 229, 8 001) by Forêt Potage; (17 732, 5 095) the tunnel's west junction;
-(16 106, 10 692) the east road's fork; (24 486, 8 531) Lava Works' spur; (16 106,
+(16 106, 10 692) the east road's fork; (22 536, 9 165) Lava Works' rim road; (16 106,
 14 694) by Cratère; (19 085, 15 976) the alien crater's; (17 828, 17 370) the desert's
 southern crossroads, west of Gorge rouage: « Gorge rouage » along its access road) and
 11 at trail starts ((19 096, 5 616), (11 689, 3 831), (4 599, 5 256),
@@ -2219,7 +2219,8 @@ their turns and scales, the ducks):
   (15 600, 17 728: six cars planted nose down in a row), « Guinguette du Lac » (7 968,
   13 856: the pavilion, three strings of bulbs, three bistro tables, the rowboat, a
   lantern of `alpinesite`), « Rucher des Prés » (8 560, 14 420: the honey hut, three
-  rows of hives, flowers), « Observatoire du Volcan » (24 320, 6 448: the hut on its
+  rows of hives, flowers), « Observatoire du Volcan » (on the volcano crater's
+  north-east rim, `volcano_crater.observatory_px()`: (24 453, 4 123); the hut on its
   steel legs, its mast). Sites appended last (`kind: place`, `unsigned`, `quiet`),
   notebook pages in `carnet-catalog.ts` (regions desert, campagne, volcan).
 - One new type, `opensite` (`hub-props.ts` `openSiteParts`, OPEN_SITE.bits): 1 the
@@ -2385,6 +2386,60 @@ Reused rather than made again: the forge valley's `forge`, `crucible`, `minecart
 rails and wagons) and `lamppost`; Circuit Tina's `tinastand` (grandstand and crowd) or
 Gorge rouage's stands (`gorgeworks` 16); Gorge rouage's steam (`gorgesteam`).
 The sheet of their renders: docs/nuit/lava-works/modeles.png.
+### The volcano's crater: Lava Works' new site (`volcano_crater.py`)
+
+Step 1 of the new Lava Works: the terrain only (its track comes later). The volcano
+(Mont Ombaki) 1.3 times wider, a flat-floored crater in it. Random numbers: SEED +
+7100 (the tunnel's sections; the relief's noise is `generate`'s own fbm draws, their
+order unchanged).
+
+- the relief (`relief`, called by `generate` in place of the old cone): the cone
+  (VOLCANO_CENTRE, BASE_R 2 795, BASE_H 450 px) and around CENTRE (23 547, 5 417:
+  750 px north-west of the cone's middle, the valley of forges off its outer wall) a
+  ring: the floor (FLOOR_R 1 320, FLOOR_H 170 px), steep walls up to WALL_R with two
+  ledges (LEDGE), the crest (CREST_R 1 600, RIM_H 640 px, CREST_ROUGH), its outer wall
+  down OUTER px (wider to the west, OUTER_WEST, where the rim road climbs; narrower
+  toward the forges, OUTER_FORGES); the rim's wander (WANDER, LOBES) and the noise
+  of the island's own fbm. In the ring the crater's relief replaces the island's;
+- the lava (`lava_mask`, POOLS): a round lake round a chimney (VENT: a cone rising
+  out of it), a ravine north-west, a low pool west, a basin south-east, all LAVA_H
+  (145 px) deep in the floor with BANK px of banks; `finalize` sets the crater's lava
+  at LAVA_H. The island's lava flag: a kart falling in is fished out as anywhere;
+- the floor kept free (`reserved`: FLOOR_R + 24, in `fin["circuit"]`: no plants,
+  trails, streams or animals), the site `lava-works` on it (SITE: (23 497, 6 477),
+  south, by the future stands); the rim no lookout of the trails' (`rim`,
+  `fin["no_lookout"]`, read by `trails.py`: its belvedere is its own);
+- the rim road (`RIM_ROAD`, the island's road LAVA_RIM in ROADS in place of the old
+  spur, not meandered): from (22 527, 9 102) on the road south-west of the volcano,
+  north up the foot, then three legs across the west wall at a steady climb (LEGS:
+  each point at the radius where the wall stands that high, `radius_at`; ~11 %), two
+  hairpins, onto the crest and along it to the belvedere (BELVEDERE: (23 222, 3 891),
+  north rim, 595 px); its signpost at its start (22 536, 9 165);
+- the plunge (`plunge_line`, `lay_plunge`): from the belvedere's end a straight road
+  down the inner wall to the floor (1 488 px, level PLUNGE_TOP px on the crest, then
+  eased in and out, 40 % at most: steep on purpose), cut into the wall, road flags,
+  parapets (`dress`, PARAPET_STEP) along its open edge;
+- the forges' tunnel (`lay_tunnel`, after the valley of forges is dressed, before the
+  signposts): from the island's road at the valley's mouth (TUNNEL_FOOT (24 687,
+  7 689)) a cutting, the portal (24 512, 7 342), 828 px bored at 7.8 % through the
+  ring (rock over it 64..537 px), out of the portal (24 141, 6 602) onto the floor at
+  (24 085, 6 489) (the grade meets the floor MEET px past it: the approach stays on
+  grade out of the portal); portals `tunnel` GORGE | GEAR (industrial), 18
+  `tunnelsection` (SOOT, LAMP); no roof (not one of the mine's galleries:
+  `hub-lamps.ts`'s uUnderBox untouched); island.json `tunnels` the last (the others
+  keep their indexes); its route given to `signposts.py` as a road, its end a road
+  place of `lava-works` (as the rim road's end);
+- the belvedere: 4 parapets round it and a bench (`hutprop` 2); the Observatoire du
+  Volcan (`open_lands.py`, `observatory_px()`: (24 453, 4 123), north-east rim);
+- the glow (`light`, `neon_rooftop.splash_light`): spots along the crater's lava's
+  edges and the chimney (GLOW_STEP), orange (255, 120, 40), one glow light more
+  (check_island.py GLOW_LIGHTS 29).
+
+Removed from the island: Lava Works' old track (its `circuits.py` entry, its spur
+LAVA_ROAD/LAVA_BEND/LAVA_TRACK, its dome, its island race; the race itself stays in
+the game's data); its valley of forges stays (LAVA_VALLEY). Check: `check_island.py`
+OK; SIGNPOST_SITES: Lava Works' crossroads now the rim road's (22 536, 9 165), the
+alpine path's post (21 268, 6 031), the observatory's (23 221, 3 827).
 
 ### The mushroom forest's treants (`treant.py`)
 
@@ -2842,7 +2897,9 @@ Today (base px, props, the export's summary):
   (`lamp`). 877 props (160 faces, 120 base, 253 parapets, 53 gallery sections, 70 rail
   sections, 2 portals, 2 gates, 5 nobori, 1 keep, 8 turrets, 1 finish). The
   village's `_road_axis` skips the spur (SPUR_NEAR).
-- Lava Works (`lava-works`, `built` with its void's heightmap): x0 25 904, y0 8 320, no
+- Lava Works (`lava-works`): no longer laid into the island (its site now the
+  volcano crater's floor, `volcano_crater.py`; the paragraph below kept for its history).
+  Was: `built` with its void's heightmap: x0 25 904, y0 8 320, no
   turn, biome `forgevalley` spilt 16 cells, road half 52, base 47 px. In the lowland at
   the volcano's eastern foot, below its valley of forges (LAVA_VALLEY (0.875, 0.36),
   FORMER_SITES and KEPT_PLACES), 680 px from the sea (coast_sites.py's CIRCUIT_CLEAR is
@@ -3153,7 +3210,7 @@ dressed: its site dressed by a module of its own; building: `race_buildings.py`.
 | frost-peak (Frost Peak) | outdoor | laid (`fit`, `run`: its relief, tunnels, chairlift), its station on the pass (`frost_pass.py`) |
 | ice-arena (Patinoire Glacier) | arena | laid |
 | volcano-jungle (Jungle Volcanique) | outdoor | laid (the volcano, its lava, its road) |
-| lava-works (Lava Works) | outdoor | laid (`built`), its valley of forges (`forge_valley.py`) |
+| lava-works (Lava Works) | outdoor | not laid: its site the volcano crater's floor (`volcano_crater.py`, its track to come), its valley of forges (`forge_valley.py`) |
 | crater-arena (Cratère) | arena | laid, a gate through its rim |
 | alien-ship (Vaisseau alien) | indoor | teleport pad on the crash crater's rim (`alien_crash.py`) |
 | illusions (Route des illusions) | outdoor | not on the island any more (a race of the menu's alone): Gorge rouage stands where it was (`gorge.py`) |
@@ -3190,8 +3247,7 @@ relief; start 6 442, 4 457) and Jungle Volcanique (start 24 250, 8 782: its volc
 crater lake and streams the island's lava, inside its dome and off its road, the
 island's own volcano 2 700 px north of the dome; its eruptions, `world/volcano.ts`'s
 lava bombs, are its map apart's only: not on the island for now; its relief, the
-circuit's heightmap, laid with it), Lava Works (start 26 112, 8 480: its causeway over
-the island's lava, a kart falling in put back on the line at once) and Neon Harbour
+circuit's heightmap, laid with it) and Neon Harbour
 (start 2 649, 9 142: its containers the road goes through open, their walls solid,
 `harbourtunnel`; its sea, canal and the channel under its bridge the island's water),
 each with the default margin. Frost Peak's line
@@ -3266,8 +3322,8 @@ Migrating a circuit:
    (the exported island read from the disk through a stubbed `fetch`: its regions,
    props' solids, `features.json`'s walls, banks and anti-gravity walls, the traps
    left out; 7 AIs, 2 laps at 150 and 200cc, 2 carried back at most: today none, on
-   Circuit Tina, Frost Peak, Dédale Ninja, Jungle Volcanique, Lava Works and Neon
-   Harbour; under 1 s each).
+   Circuit Tina, Frost Peak, Dédale Ninja, Jungle Volcanique and Neon Harbour; under
+   1 s each).
    A kart carried back there: trace it (its place, speed, rotation, line index, road
    flag a tick) back to where it left the road; a bend its line takes too tight for
    the AIs' turning: `hug` (above).
@@ -3398,8 +3454,9 @@ Valhalla's spur road ended 40 px from its arch's east pillar: its bend and end 8
 
 ### Lava Works' valley of forges (`forge_valley.py`)
 
-Lava Works' site (the volcano's south-east foot; its track is laid into the island,
-see "Circuits laid into the island") is dressed as a valley of forges. `export` calls
+The volcano's south-east foot (Lava Works' old site; its track no longer on the
+island, its new site the crater's floor, see "The volcano's crater") is dressed as a
+valley of forges. `export` calls
 `dress_forge_valley` right after the trails (SEED + 2024; the valley's plants, CLEARED,
 removed). The valley's frame: its axis the way the road comes in (AXIS_LOOK), its
 centre SHIFT px past the site, an ellipse HALF_LENGTH x HALF_WIDTH px. In it:

@@ -85,17 +85,17 @@ const TRAPPED_CARRIED_MOST = 2;
  * and 5 449 for Dédale Ninja (its traps live, its AIs waiting before them, then going
  * flat out; 5 300 ticks at 200cc for six of them, the seventh carried back twice;
  * 5 913 and 4 527 without the drifts, 8 398 and 5 663 before), 6 985 and 4 402 for
- * Jungle Volcanique (under its bombs), 7 655 and 5 208 for Lava Works, 6 019 and
- * 4 156 for Neon Harbour; none carried back (but Dédale Ninja's): Frost Peak's line
- * hugs the inside of its hairpins, Neon Harbour's the bend out of its car park,
- * circuit_races.py `hug`)
+ * Jungle Volcanique (under its bombs), 6 019 and 4 156 for Neon Harbour; none
+ * carried back (but Dédale Ninja's): Frost Peak's line hugs the inside of its
+ * hairpins, Neon Harbour's the bend out of its car park, circuit_races.py `hug`;
+ * Lava Works no longer raced on the island: its race goes into the volcano's crater,
+ * tools/hub/volcano_crater.py)
  */
 const BENCHED: readonly [string, number, number][] = [
   ["tina", 8500, 5800],
   ["frost-peak", 7400, 5400],
   ["ninja-maze", 7000, 6000],
   ["volcano-jungle", 8200, 5400],
-  ["lava-works", 9300, 6600],
   ["harbour", 7200, 5000],
 ];
 

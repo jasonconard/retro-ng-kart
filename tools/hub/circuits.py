@@ -515,39 +515,9 @@ CIRCUITS = [
         # terraces)
         "island_race": {"margin": 72},
     },
-    {
-        # Lava Works: its causeway over a lava lake in the lowland at the volcano's
-        # eastern foot, below its valley of forges (its former site, the end of the road
-        # up the volcano, where forge_valley.py dresses it: the valley, its lava canals,
-        # forges and rails unchanged, ~600 px up the slope from the square's north-west
-        # corner), between Jungle Volcanique's square (west) and the fishing village on
-        # the coast (north-east: 680 px from the sea, beyond coast_sites.py's
-        # CIRCUIT_CLEAR, the coast's sites unchanged); not turned (its start at its
-        # north-west corner, heading east, the valley up on the left); a spur road from
-        # the road's hairpin below the valley east, north of Jungle Volcanique's track,
-        # to the track's west side, just before its start (island1_map.py). Its own
-        # relief (built: its lava 4 px under its track, build_circuits.py's VOID_DEPTH)
-        # set on the lowland's median, eased into the slope down to the sea
-        "id": "lava-works",
-        "x0": 25904, "y0": 8320, "turns": 0,
-        # (the circuit's half and its edge's 4 px)
-        "road_half": 52,
-        "built": True,
-        # (the valley's black cinders and slag, spilt round its square: the lake's
-        # shore, a noisy edge on the jungle's lowland)
-        "biome": "forgevalley",
-        "spill": 16,
-        # (its lamps: the valley's lampposts, at their sprites' height, 26 px)
-        "sprites": {"lamp": ("lamppost", 67)},
-        # Its dark brick blocks standing in the lava (the map's floating boxes) as the
-        # valley's forges (their walls the circuit's bricks, island.ts SOLID_PROPS): no
-        # variant, the forge's 68 model units matched to the box's long side, its
-        # furnace facing the track
-        "buildings": ("forge", None, 68),
-        # (raced on the island, under a dome: circuit_races.py; its lava the island's,
-        # a kart falling in fished out)
-        "island_race": {"margin": 72},
-    },
+    # (Lava Works: no longer laid into the island, its causeway over a lava lake at
+    # the volcano's eastern foot gone; its race goes into the volcano's crater, its
+    # terrain laid first: volcano_crater.py; its map apart stays the game's)
     {
         # Valhalla: its track of rune slabs in the taiga's valley south-west of the hall
         # of the fallen (its former site, the corner of the roads from Dédale Ninja and

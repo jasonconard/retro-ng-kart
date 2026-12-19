@@ -109,7 +109,8 @@ SIGNPOST_SITES = (
     ((17732, 5095), ("ice-arena", "frost-peak")),
     ((10229, 8001), ("soup-forest", "village")),
     ((16106, 10692), ("crater-arena", "village", "volcano-jungle")),
-    ((24486, 8531), ("volcano-jungle", "lava-works")),
+    # (Lava Works: its rim road's crossroads, south-west of the volcano)
+    ((22536, 9165), ("volcano-jungle", "lava-works")),
     ((16106, 14694), ("crater-arena", "alien-ship")),
     ((19085, 15976), ("alien-ship", "crater-arena", "orbital-station")),
     ((17764, 17471), ("gorge", "crater-arena", "toxic-lab")),
@@ -135,7 +136,8 @@ SIGNPOST_SITES = (
     ((5973, 16209), ("plaine-tharsis",)),
     ((17101, 4800), ("alpine-ermitage",)),
     ((16313, 4767), ("alpine-refuge",)),
-    ((19096, 5616), ("alpine-tour", "alpine-mine")),
+    # (their path up from Lava Works' rim road, its first leg of lacets)
+    ((21268, 6031), ("alpine-tour", "alpine-mine")),
     ((11807, 3520), ("hw-onsen", "alpine-bergerie")),
     ((7313, 3124), ("hw-sanctuaire",)),
     ((7756, 2890), ("hw-semaphore",)),
@@ -143,11 +145,11 @@ SIGNPOST_SITES = (
     ((16192, 17098), ("open-relais", "open-voitures")),
     ((7535, 13863), ("open-guinguette",)),
     ((8069, 14934), ("open-rucher",)),
-    ((24842, 7654), ("open-observatoire",)),
+    # (its path along the crater's rim from the belvedere, volcano_crater.py)
+    ((23221, 3827), ("open-observatoire",)),
     # (the trails' forks and Gorge rouage's places, sign_forks_and_gorge: last of the
     # props)
     ((12402, 2849), ("hw-onsen", "alpine-bergerie")),
-    ((20615, 3685), ("alpine-tour", "alpine-mine")),
     ((17828, 17370), ("gorge-tourelles",)),
     ((19416, 18261), ("gorge-mine", "gorge-source")),
     ((20969, 17325), ("gorge-belvedere", "gorge-moulin", "gorge-fonderie")),
@@ -229,8 +231,9 @@ VALLEY_RADII = {"forge": 22, "crucible": 10, "lamppost": 4, "minecart": 5, "rock
 #: Néon's block's tower, its arena's deck and its immense tower's foot, Valhalla,
 #: Visite Urbaine, the gala's garden, Skjaldvik's campfire and braziers, the Mars
 #: base's, the north mountain's, the open lands' three (open_lands.py), the pirates'
-#: hideout's (pirate_cove.py)...); its index's slots: a texel's 2 bytes (hub-light.ts)
-GLOW_LIGHTS = 28
+#: hideout's (pirate_cove.py), Lava Works' crater's lava (volcano_crater.py)...); its
+#: index's slots: a texel's 2 bytes (hub-light.ts)
+GLOW_LIGHTS = 29
 GLOW_SLOTS = 256
 #: A point's biome byte: no biome (format 2)
 NO_BIOME = 255
