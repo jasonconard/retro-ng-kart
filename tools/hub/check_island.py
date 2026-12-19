@@ -51,6 +51,7 @@ from open_lands import check as check_open_lands
 from biome_fauna import check as check_biome_fauna
 from treant import check as check_treants
 from hint_steles import check as check_hint_steles
+from bamboo_grove import check as check_bamboo_grove
 from pirate_cove import check as check_pirate_cove
 from lava_walls import check as check_lava_walls
 from lava_floor import check as check_lava_floor
@@ -242,9 +243,10 @@ VALLEY_RADII = {"forge": 22, "crucible": 10, "lamppost": 4, "minecart": 5, "rock
 #: Néon's block's tower, its arena's deck and its immense tower's foot, Valhalla,
 #: Visite Urbaine, the gala's garden, Skjaldvik's campfire and braziers, the Mars
 #: base's, the north mountain's, the open lands' three (open_lands.py), the pirates'
-#: hideout's (pirate_cove.py), Lava Works' crater's lava (volcano_crater.py)...); its
-#: index's slots: a texel's 2 bytes (hub-light.ts)
-GLOW_LIGHTS = 29
+#: hideout's (pirate_cove.py), Lava Works' crater's lava (volcano_crater.py), Wukong's
+#: bamboo grove's paper lanterns (bamboo_grove.py light)...); its index's slots: a
+#: texel's 2 bytes (hub-light.ts)
+GLOW_LIGHTS = 30
 GLOW_SLOTS = 256
 #: A point's biome byte: no biome (format 2)
 NO_BIOME = 255
@@ -1157,6 +1159,11 @@ def main():
     # the roads and the water, on flat ground, at its distance from its animal's site
     more, stele_report = check_hint_steles(info, h, a, biomes, props)
     report.update(stele_report)
+    problems += more
+    # Wukong's clearing (bamboo_grove.py): his arena, its floor flat, its perches and
+    # shrine on it as listed, nothing else standing there, its wall, its trail in
+    more, grove_report = check_bamboo_grove(info, h, a, props)
+    report.update(grove_report)
     problems += more
     # The pirates' hideout (pirate_cove.py): its site, its canal joined to the open
     # sea, its ship, its cave among the tunnels, its chest, its landing at its floor

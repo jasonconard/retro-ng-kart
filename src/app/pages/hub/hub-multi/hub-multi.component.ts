@@ -80,7 +80,7 @@ function newer(a: string, b: string): boolean {
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: "app-hub-multi",
   templateUrl: "./hub-multi.component.html",
-  styleUrls: ["./hub-multi.component.scss"],
+  styleUrls: ["./hub-multi.component.scss", "./hub-multi.screens.scss"],
   imports: [
     MultiIconComponent,
     KeyCapComponent,

@@ -6,6 +6,7 @@ import {
   PLAYER_MAX_HP,
   PLAYER_MIN_HP,
   bossBeaten,
+  bossInfo,
   bossUnlocked,
   decodeBossArenas,
   drawBossPower,
@@ -123,5 +124,43 @@ describe("boss-catalog", () => {
     expect(decodeBossArenas([{ ...good, id: "nobody" }])).toEqual([]);
     expect(decodeBossArenas([{ ...good, radius: 10 }])).toEqual([]);
     expect(decodeBossArenas(undefined)).toEqual([]);
+  });
+
+  it("names Wukong: the sakura zone, 4 phases, 5 hearts, 400 coins, no accessory", () => {
+    expect(bossInfo("wukong")).toEqual(
+      expect.objectContaining({
+        zone: "sakura",
+        place: "Clairière des bambous",
+        phases: 4,
+        playerHp: 5,
+        coins: 400,
+        success: "Dompteur du roi singe",
+        accessory: null,
+      })
+    );
+    const seen = new Set<string>();
+    for (let i = 0; i < 200; i++) {
+      seen.add(drawBossPower(bossInfo("wukong")!, () => i / 200));
+    }
+    expect(seen.has("missile")).toBe(true);
+  });
+
+  it("reads Wukong's perches, leaves out the broken ones", () => {
+    const arena = {
+      id: "wukong",
+      name: "Clairière des bambous",
+      zone: "sakura",
+      x: 100,
+      y: 200,
+      radius: 200,
+      direction: 0,
+      perches: [{ x: 120, y: 230, h: 40 }, { x: "a", y: 0, h: 3 }, null],
+    };
+    expect(decodeBossArenas([arena])[0].perches).toEqual([
+      { x: 120, y: 230, h: 40 },
+    ]);
+    expect(
+      decodeBossArenas([{ ...arena, perches: undefined }])[0].perches
+    ).toBeUndefined();
   });
 });

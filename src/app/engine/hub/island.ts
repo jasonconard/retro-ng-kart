@@ -1015,6 +1015,8 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   lavaprop: [15.5, 9.5],
   // (the hint steles by the roads: their plinth, hub-props.ts HINT_STELE)
   hintstele: [5.5, 2.5],
+  // (Wukong's bamboo grove: its variants' own, SOLID_VARIANTS, the ruined shrine here)
+  bamboogrove: [14, 12.5],
 };
 /**
  * The props drawn in variants (a bit of their hue each) whose variants stop the kart
@@ -1611,6 +1613,11 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
     16: 3.4,
     32: 1.2,
   },
+  // (Wukong's bamboo grove, hub-props.ts BAMBOO_GROVE: a giant clump's canes, a
+  // perch's cane (its root mound brushed by), the ruined shrine's plinth and steps, its
+  // rubble's stump and drum; the young shoots and the garlands nothing (overhead), a
+  // lantern post its pole)
+  bamboogrove: { 1: 2.6, 2: 2.4, 4: [14, 12.5], 8: 3.4, 16: 0, 32: 0, 64: 0.6 },
 };
 /**
  * The props laid along a sloping road, leaning with it (mountain_roads.py): by type,

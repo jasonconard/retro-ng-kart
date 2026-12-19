@@ -41,7 +41,8 @@ $line: rgba(255, 255, 255, 0.2);
     --hp: linear-gradient(180deg, #ffb15c 0%, #ff6a2b 100%);
   }
 
-  &.phase-2 {
+  &.phase-2,
+  &.phase-3 {
     --phase: #{$rr-red};
     --phase-bg: rgba(255, 79, 94, 0.2);
     --hp: linear-gradient(180deg, #ff7a85 0%, #d41e4a 100%);
@@ -143,23 +144,33 @@ $line: rgba(255, 255, 255, 0.2);
 
 // ---- The hearts, the radar, the sight ----
 
-.hearts {
+// (the mock-up « 7 · Cœurs en arc »: 18 × 17 hearts on an arc over the kart, placed
+// each frame by the hub, its anchor the point over the pilot's head; full ones red,
+// empty ones grey with a dark rim to be read on a light ground)
+.hearts-slot {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  visibility: hidden;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+.heart {
   position: absolute;
-  top: calc(var(--safe-top) + 88px);
-  left: max(16px, var(--safe-left));
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  padding: 5px 8px;
-  border-radius: 12px;
-  background: rgba(8, 18, 29, 0.7);
-  outline: 1px solid $line;
-  outline-offset: -0.5px;
+  top: -8.5px;
+  left: -9px;
+  width: 18px;
+  height: 17px;
 
   svg {
-    width: 16px;
-    height: 15px;
+    display: block;
+    width: 18px;
+    height: 17px;
     overflow: visible;
+    filter: drop-shadow(0 1px 1.5px rgba(8, 18, 29, 0.55));
   }
 
   path {
@@ -168,9 +179,92 @@ $line: rgba(255, 255, 255, 0.2);
     stroke-width: 1;
   }
 
-  .empty path {
-    fill: rgba(255, 255, 255, 0.1);
-    stroke: rgba(255, 255, 255, 0.55);
+  &.empty path,
+  &.burst path {
+    fill: rgba(150, 158, 170, 0.75);
+    stroke: rgba(8, 18, 29, 0.85);
+  }
+
+  // (the last one left: it beats)
+  &.beat svg {
+    animation: heart-beat 0.8s ease-in-out infinite;
+  }
+
+  // (just lost: a red flash, a little jump, then empty)
+  &.burst svg {
+    animation: heart-burst 0.7s ease-out both;
+  }
+
+  &.burst path {
+    animation: heart-burst-fill 0.7s ease-in both;
+  }
+}
+
+.heart-flash {
+  position: absolute;
+  top: -6.5px;
+  left: -6px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    rgba(255, 79, 94, 0.67),
+    rgba(255, 79, 94, 0)
+  );
+  animation: heart-flash 0.7s ease-out both;
+}
+
+@keyframes heart-beat {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+
+  15% {
+    transform: scale(1.22);
+  }
+
+  30% {
+    transform: scale(1);
+  }
+
+  45% {
+    transform: scale(1.14);
+  }
+}
+
+@keyframes heart-burst {
+  0% {
+    transform: translateY(0) scale(1.2);
+  }
+
+  30% {
+    transform: translateY(-7px) scale(1.25);
+  }
+
+  100% {
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes heart-burst-fill {
+  0%,
+  35% {
+    fill: #ff7a86;
+    stroke: #fff;
+  }
+}
+
+@keyframes heart-flash {
+  0% {
+    opacity: 1;
+    transform: scale(0.6);
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(1.4);
   }
 }
 
@@ -218,6 +312,11 @@ $line: rgba(255, 255, 255, 0.2);
   background: $rr-red;
   outline: 2px solid #ffffff;
   outline-offset: -1px;
+}
+
+// (Wukong and his clones: the mock-up's gold)
+.radar .radar-serpent.gold {
+  background: #ffc83d;
 }
 
 .radar .radar-you {
@@ -309,6 +408,74 @@ $line: rgba(255, 255, 255, 0.2);
   text-align: center;
 }
 
+// (a clone's tag, its top middle under where it vanished: the hub moves it)
+.tag-slot {
+  position: fixed;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  will-change: transform;
+}
+
+// (the mock-up's « Étiquette clone touché »: a dark pill, a violet rim, a ghost)
+.clone-tag {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  transform: translateX(-50%);
+  border-radius: 10px;
+  background: rgba(8, 18, 29, 0.9);
+  outline: 1.5px solid #b9a6ff;
+  outline-offset: -0.75px;
+  color: #ffffff;
+  font-size: 9.5px;
+  font-weight: 800;
+  white-space: nowrap;
+
+  app-icon {
+    font-size: 11px;
+    color: #b9a6ff;
+  }
+}
+
+// (its bottom middle over the boss's head: the hub moves it)
+.bubble-slot {
+  position: fixed;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  will-change: transform;
+}
+
+// (the mock-up's « Bulle d'aide »: a dark panel, a gold rim, a warning icon)
+.bubble {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  transform: translateX(-50%);
+  border-radius: 12px;
+  background: rgba(8, 18, 29, 0.9);
+  outline: 1.5px solid $rr-gold;
+  outline-offset: -0.75px;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 800;
+  white-space: nowrap;
+
+  app-icon {
+    font-size: 12px;
+    color: $rr-gold;
+  }
+}
+
 // ---- The last phase's edges, a phase's banner, the notices ----
 
 .edges {
@@ -350,7 +517,8 @@ $line: rgba(255, 255, 255, 0.2);
   outline-offset: -0.75px;
   animation: banner 0.35s ease-out;
 
-  &.phase-2 {
+  &.phase-2,
+  &.phase-3 {
     --phase: #{$rr-red};
   }
 
@@ -755,11 +923,6 @@ $line: rgba(255, 255, 255, 0.2);
 // ---- A phone held upright (390 × 844) ----
 
 @media (orientation: portrait) {
-  .hearts {
-    top: calc(var(--safe-top) + 124px);
-    left: max(14px, var(--safe-left));
-  }
-
   .radar {
     top: calc(var(--safe-top) + 120px);
     right: max(14px, var(--safe-right));

@@ -75,6 +75,7 @@ from crystal_trails import lay_crystal_trails
 from crystal_waste import carve_crystal_waste, place_crystal_waste_props
 from desert_sites import place_desert_sites
 from boss_arenas import place_boss_arenas
+from bamboo_grove import decal as grove_decal, light as grove_light, plan as plan_grove
 from hint_steles import place_hint_steles
 from dino_egg import place_dino_egg
 from dragon_bones import place_dragon_bones
@@ -1542,7 +1543,10 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               "villager",
               # (the hint steles by the roads, their glyph glowing in azure: a rare
               # animal's poem, hint_steles.py)
-              "hintstele"]
+              "hintstele",
+              # (Wukong's bamboo grove round his clearing: giant bamboo, his perches,
+              # the ruined shrine, its rubble, young shoots: variants, bamboo_grove.py)
+              "bamboogrove"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -3677,6 +3681,19 @@ def export(data, out_dir, holes=()):
     # approaches, no other road's index moves)
     props, plateau_path = gorge_plateau_path(props, PROP_TYPES)
     late_paths = [plateau_path]
+    # Wukong's clearing in the sakura hills (bamboo_grove.py: chosen now, its trail
+    # from the nearest road into it the last of the late paths, evened with the
+    # others; its grove dressed with the bosses' arenas below)
+    grove_sites = [(sid, np.array(cell((x, y))) * CELL) for sid, _, x, y in SITES] + \
+        [(sid, np.array(cell(p)) * CELL) for sid, p in FORMER_SITES.items()] + \
+        [(s["id"], (s["x"], s["y"])) for s in highlands_sites(fin["h"], CELL) +
+         alpine_sites(fin["h"], CELL) + open_sites(fin["h"], CELL)]
+    props, wukong_grove = plan_grove(
+        fin, names, props, PROP_TYPES, CELL,
+        [resample_px(r) for r in data["roads"]] + trails + approaches, grove_sites,
+        SEED + 9100)
+    if wukong_grove:
+        late_paths.append(wukong_grove["path"])
     # Every road the engine knows (its ribbons, chunks.ts): the island's, the circuits'
     # tracks, the trails, the tunnel's approaches, the late paths
     all_roads = [resample_px(r) for r in data["roads"]] + circuit_roads + trails + \
@@ -3901,7 +3918,18 @@ def export(data, out_dir, holes=()):
     boss_h = hq * HEIGHT_UNIT
     props, boss_arenas = place_boss_arenas(props, PROP_TYPES, boss_h, attrs, biomes,
                                            names, sites, boss_squares, CELL,
-                                           SEED + 6900)
+                                           SEED + 6900,
+                                           planned={"wukong": wukong_grove}
+                                           if wukong_grove else {},
+                                           trail_half=TRAIL_HALF, grove_seed=SEED + 9101,
+                                           lantern_seed=SEED + 9103)
+    # (the grove's paper lanterns warming its clearing, its shrine and its trail at
+    # night: a box of its own on the glow map, below the others; the map made again)
+    if wukong_grove and not fin.get("grove_lit"):
+        fin["glow_layers"].append(grove_light(props, PROP_TYPES, wukong_grove, CELL,
+                                              GLOW_EXPOSURE, GLOW_MAX))
+        fin["grove_lit"] = True
+        fin["glow_map"], fin["glow_boxes"] = glow_atlas(fin["glow_layers"])
     # The talking characters (npcs.py: Brumaire by the hidden village's street, Lava
     # Works' foreman already laid; their own random numbers, last of the props:
     # nothing else moves, the small things under Brumaire taken away)
@@ -3989,7 +4017,9 @@ def export(data, out_dir, holes=()):
         [decal_image(c, [(resample_px(r), 26) for r in data["roads"]], SEED + 2860)
          for c in CIRCUITS] + [gorge_decal(SEED + 3200)] + lava_decals(SEED + 8000) +
         [lava_arch_decal(SEED + 8200), lava_tower_decal(SEED + 8300)] +
-        farm_decals(fin), out_dir)
+        farm_decals(fin) +
+        # (Wukong's bamboo grove's moss and forest floor, bamboo_grove.py: last)
+        ([grove_decal(wukong_grove, SEED + 9102, TRAIL_HALF, TRAIL_COLOR)] if wukong_grove else []), out_dir)
     # The boost pads on the long empty roads' straights (last: nothing else moves;
     # their ground's height the exported one, boost_pads.py)
     pad_boxes = []
