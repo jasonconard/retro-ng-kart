@@ -3,10 +3,9 @@ import { Camera, Vector3 } from "three";
 /**
  * The player's hearts in an arc over the kart, centred on it, following it on the
  * screen (the Pencil mock-up « 12 · Boss Wukong », section « 7 · Cœurs en arc
- * au-dessus du kart »): in a boss fight and in a Bataille (on the island and on the
- * arena's own map). Its layout here (pure), the shared component draws it
- * (hearts-arc.component.ts), the game places it each frame (HeartsArcPlacer: the hub's
- * placeHeartsArc, the game's placeHeartsArc).
+ * au-dessus du kart »): in a boss fight and in a Bataille on the island. Its layout
+ * here (pure), the shared component draws it (hearts-arc.component.ts), the hub places
+ * it each frame (HeartsArcPlacer: hub.service.ts placeHeartsArc).
  */
 
 /** A heart's size (CSS px, at scale 1) */

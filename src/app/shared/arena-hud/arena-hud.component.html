@@ -32,7 +32,7 @@
 
 @if (battle(); as battle) {
   <!-- A Bataille: the player's hearts in an arc over its kart, following it (placed
-    every frame by the game; as in a boss fight: a lost one bursts, the last one beats) -->
+    every frame by the hub; as in a boss fight: a lost one bursts, the last one beats) -->
   <app-hearts-arc [hp]="battle.hearts" [max]="battle.maxHearts" />
 }
 

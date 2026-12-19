@@ -55,7 +55,7 @@ function podium<T extends ArenaHudKart>(rows: T[]): (T & { rank: number })[] {
  * the bomb's board, the zone's scores, a chaser's alert); the screen's edges pulsing
  * when you are the target, a big countdown; the marks over the karts and the places
  * (their layer: placed every frame by the game, `marks`); in a Bataille the player's
- * hearts in an arc over its kart (placed every frame by the game, `heartsArc`; its
+ * hearts in an arc over its kart (placed every frame by the hub, `heartsArc`; its
  * hearts stay in the left column too, as the mock-up's rules want). The object, the view, the
  * pause and the minimap are the page's.
  */
