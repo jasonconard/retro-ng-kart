@@ -15,6 +15,15 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.56",
+    date: "2026-12-19",
+    notes: [
+      "Boss Serpent des sables : il surgit maintenant devant ton kart, là où tu vas passer, et la zone d'alerte reste bien visible à l'écran.",
+      "Boss Serpent des sables : quand il est hors du sable, les missiles montent jusqu'à sa tête et explosent sur lui au lieu du sol.",
+      "Boss Serpent des sables : les rochers explosifs éclatent aussi quand ils heurtent son corps.",
+    ],
+  },
+  {
     version: "0.1.55",
     date: "2026-12-19",
     notes: [
