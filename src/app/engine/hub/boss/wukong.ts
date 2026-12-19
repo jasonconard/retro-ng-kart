@@ -58,24 +58,24 @@ import { exitAim, keepInside } from "./sand-serpent";
  * He is hurt by the objects only in those weakness windows (perched, after his staff's
  * blow, on the ground); out of them he parries with his staff (the missile bursts on
  * it: « Paré ! »). His health falls notch by notch: a hit never takes him past the next
- * notch (90, 60, 30 %); crossing one, he flies up a moment (`phase`) and his next
+ * notch (2, 4, 4, 2 points a phase); crossing one, he flies up a moment (`phase`) and his next
  * phase begins.
  *
  * Distances in map px, times in ms, heights in px over the ground (his feet's).
  */
 
-/** His health points (phase 1: 2, phases 2-4: 6 each, see WUKONG_NOTCHES) */
-export const WUKONG_HP = 20;
+/** His health points (phases 1 to 4: 2, 4, 4, 2, see WUKONG_NOTCHES) */
+export const WUKONG_HP = 12;
 /** What an object takes: a missile, a rock's blast */
 export const WUKONG_MISSILE_DAMAGE = 1;
 export const WUKONG_ROCK_DAMAGE = 2;
 /** Hit, he cannot be hit again so soon (ms: one blast counted once) */
 export const WUKONG_SAFE = 450;
 /**
- * The phases' notches (shares of his health): phase 1 short (2 points, two hits),
- * the rest shared by phases 2-4 (6 points each)
+ * The phases' notches (shares of his health), as the player chose: phase 1 short (2
+ * points, two hits), phases 2 and 3 4 points each, phase 4 2 points
  */
-export const WUKONG_NOTCHES: readonly number[] = [0.9, 0.6, 0.3];
+export const WUKONG_NOTCHES: readonly number[] = [10 / 12, 6 / 12, 2 / 12];
 
 /** A move between two flights ("any": one of his phase's `pool`, at random) */
 export type WukongMove =
@@ -113,7 +113,7 @@ export const WUKONG_PHASES: readonly WukongPhase[] = [
     bodies: 1,
   },
   {
-    from: 0.9,
+    from: WUKONG_NOTCHES[0],
     form: "cloud",
     roam: 1200,
     bolts: 3,
@@ -122,7 +122,7 @@ export const WUKONG_PHASES: readonly WukongPhase[] = [
     bodies: 1,
   },
   {
-    from: 0.6,
+    from: WUKONG_NOTCHES[1],
     form: "levitate",
     roam: 1100,
     bolts: 3,
@@ -141,7 +141,7 @@ export const WUKONG_PHASES: readonly WukongPhase[] = [
     bodies: 1,
   },
   {
-    from: 0.3,
+    from: WUKONG_NOTCHES[2],
     form: "levitate",
     roam: 900,
     bolts: 2,

@@ -208,7 +208,7 @@ export function simulate(seed: number, limit = 900_000): Outcome {
 }
 
 describe("Wukong's whole fight, a scripted average player", () => {
-  it("lasts 4 to 6 minutes, demanding but fair", () => {
+  it("lasts about 3 minutes (2, 4, 4, 2 points: the player's choice), demanding but fair", () => {
     const outcomes = [1, 2, 3, 4, 5, 6, 7, 8].map((seed) => simulate(seed));
     const seconds = outcomes.map((o) => o.seconds).sort((a, b) => a - b);
     const median = (seconds[3] + seconds[4]) / 2;
@@ -221,11 +221,12 @@ describe("Wukong's whole fight, a scripted average player", () => {
           `${o.hits} coups + ${o.burns} brûlures ${JSON.stringify(o.by)}`
       )
     );
-    expect(median).toBeGreaterThanOrEqual(240);
-    expect(median).toBeLessThanOrEqual(360);
+    expect(median).toBeGreaterThanOrEqual(120);
+    expect(median).toBeLessThanOrEqual(270);
     // (every fight ends)
     expect(seconds.at(-1)).toBeLessThan(900);
-    // (phases 3-4 harder, not a wall: their blows a minute at most twice phases 1-2's)
+    // (phases 3-4 harder, not a wall: their blows a minute at most 2.5 times phases 1-2's;
+    // phases 1-2 are short since the 2, 4, 4, 2 points)
     const rate = (from: number, to: number) => {
       let blows = 0;
       let time = 0;
@@ -237,6 +238,6 @@ describe("Wukong's whole fight, a scripted average player", () => {
       }
       return blows / time;
     };
-    expect(rate(2, 3)).toBeLessThanOrEqual(rate(0, 1) * 2);
+    expect(rate(2, 3)).toBeLessThanOrEqual(rate(0, 1) * 2.5);
   });
 });
