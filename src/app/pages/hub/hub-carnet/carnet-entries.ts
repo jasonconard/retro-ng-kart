@@ -90,7 +90,7 @@ export function longDate(at: number, now = Date.now()): string {
 const REGION_NAMES = new Map(CARNET_REGIONS.map((r) => [r.id, r.name]));
 
 export function placeEntries(
-  save: CarnetSave,
+  save: Pick<CarnetSave, "places" | "species">,
   now = Date.now()
 ): CarnetEntry[] {
   return CARNET_PLACES.map((place) => {
@@ -118,7 +118,7 @@ export function placeEntries(
 }
 
 export function speciesEntries(
-  save: CarnetSave,
+  save: Pick<CarnetSave, "places" | "species">,
   now = Date.now()
 ): CarnetEntry[] {
   return CARNET_SPECIES.map((species) => {

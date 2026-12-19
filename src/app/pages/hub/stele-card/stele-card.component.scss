@@ -1,0 +1,116 @@
+@use "../../../../styles/rr" as *;
+
+// (placed by the hub's page: centred at the bottom; a computer's larger)
+:host {
+  --stele-width: 380px;
+  --stele-kicker: 9px;
+  --stele-poem: 11px;
+  --stele-foot: 9px;
+
+  display: block;
+  width: min(var(--stele-width), calc(100vw - 24px));
+  pointer-events: none;
+  font-family: $rr-font;
+  color: $rr-text;
+}
+
+:host(.large) {
+  --stele-width: 440px;
+  --stele-kicker: 10px;
+  --stele-poem: 13px;
+  --stele-foot: 10.5px;
+
+  .card {
+    padding: 14px 18px;
+  }
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 16px;
+  border: 1.5px solid rgba($rr-hint, 0.53);
+  border-radius: 14px;
+  background: rgba($rr-bg, 0.92);
+  box-shadow: 0 0 14px rgba($rr-hint, 0.12);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: $rr-hint;
+  color: $rr-ink;
+  font-size: 13px;
+}
+
+.kicker {
+  color: $rr-hint;
+  font-size: var(--stele-kicker);
+  font-weight: 800;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+}
+
+.poem {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  font-size: var(--stele-poem);
+  font-style: italic;
+  line-height: 1.35;
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: $rr-gold;
+  font-size: var(--stele-foot);
+  font-weight: 700;
+
+  app-icon {
+    font-size: 11px;
+  }
+}
+
+// (in and out: a soft fade, a little rise)
+.stele-in {
+  animation: stele-in 0.35s ease-out;
+}
+
+.stele-out {
+  animation: stele-out 0.45s ease-in forwards;
+}
+
+@keyframes stele-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@keyframes stele-out {
+  to {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stele-in,
+  .stele-out {
+    animation-duration: 0.01s;
+  }
+}

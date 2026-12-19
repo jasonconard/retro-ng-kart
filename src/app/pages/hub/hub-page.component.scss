@@ -1706,3 +1706,39 @@ $top-radius: 12px;
     display: none;
   }
 }
+
+// A hint stele's card (« 11 · Faune rare » « 2 · Stèle d'indice »): centred at the
+// bottom; a computer: over the site's line, between the speedometer and the map
+.stele-card {
+  position: absolute;
+  z-index: 24;
+  left: 50%;
+  bottom: max(28px, var(--safe-bottom));
+  transform: translateX(-50%);
+}
+
+.hub.touch {
+  // A landscape touch screen: between the stick and the buttons, at the bottom (the
+  // design's 16 px), the speedometer away meanwhile (its place)
+  .stele-card {
+    bottom: max(16px, var(--safe-bottom));
+  }
+  &.stele-open .speedometer {
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+
+  // Upright: over the buttons and the speedometer (as « Jouer »), the stick's half
+  // kept free under it; the speedometer back
+  @media (orientation: portrait) {
+    .stele-card {
+      bottom: calc(
+        max(16px, var(--safe-bottom)) + 84px * var(--touch-scale, 1) + 36px +
+          var(--touch-speedometer)
+      );
+    }
+    &.stele-open .speedometer {
+      opacity: 1;
+    }
+  }
+}

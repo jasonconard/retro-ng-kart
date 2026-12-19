@@ -362,7 +362,34 @@ describe("Carnet de l'île", () => {
       places: { tina: { at: 1, clock: "", weather: "", points: [0] } },
     });
     carnet.reset();
-    expect(carnet.snapshot()).toEqual({ places: {}, species: {} });
+    expect(carnet.snapshot()).toEqual({ places: {}, species: {}, hints: [] });
+  });
+
+  it("reads a rare animal's hint once, kept in the save", () => {
+    expect(carnet.hintsRead().size).toBe(0);
+    expect(carnet.readHint("renard-blanc")).toBe(true);
+    expect(carnet.readHint("renard-blanc")).toBe(false);
+    expect([...carnet.hintsRead()]).toEqual(["renard-blanc"]);
+    expect(JSON.parse(localStorage.getItem(CARNET_STORAGE_KEY)!).hints).toEqual(
+      ["renard-blanc"]
+    );
+    // (a place found after: the hints kept)
+    const v = place("village").points[0];
+    carnet.observe(v.x, v.y, MOMENT);
+    expect(carnet.snapshot().hints).toEqual(["renard-blanc"]);
+  });
+
+  it("reads an older save without hints (none read), drops a broken list's junk", () => {
+    carnet.import({ places: {}, species: {} });
+    expect(carnet.snapshot().hints).toEqual([]);
+    carnet.import({
+      places: {},
+      species: {},
+      hints: ["renard-blanc", 3, null],
+    });
+    expect([...carnet.hintsRead()]).toEqual(["renard-blanc"]);
+    carnet.import({ places: {}, species: {}, hints: "renard-blanc" });
+    expect(carnet.hintsRead().size).toBe(0);
   });
 
   it("measures only the grid's nearby cells", () => {

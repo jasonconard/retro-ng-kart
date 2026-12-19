@@ -33,6 +33,11 @@
     --tone: #{$rr-green};
     --tone-line: #{rgba($rr-green, 0.67)};
   }
+  // (a rare animal's hint read on a stele: its azure, the stele's card's)
+  &.hint {
+    --tone: #{$rr-hint};
+    --tone-line: #{rgba($rr-hint, 0.67)};
+  }
   // (an open boss: red, glowing, on top of the pile)
   &.boss {
     --tone: #{$rr-red};
@@ -136,6 +141,9 @@
   }
   .boss & {
     background: linear-gradient(180deg, #ff8a6b 0%, $rr-red 50%, #c21e3a 100%);
+  }
+  .hint & {
+    color: $rr-ink;
   }
 }
 
