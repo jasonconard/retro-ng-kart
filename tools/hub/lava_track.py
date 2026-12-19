@@ -23,7 +23,7 @@ start straight (FLOOR_H, 25 over the lava: not raised for it).
 
 - The line (`lap`: every leg in its order, a point every 2 px, its height): the
   ground's pieces (PIECES), the decks (DECK_SPECS, decks.py DECKS' format: their line,
-  profile, half, bank, open, style; not laid yet: later steps), the tunnel (TUNNEL), the
+  profile, half, style; laid by decks.py island_decks), the tunnel (TUNNEL), the
   jump's flight (FLIGHT: no ground, the kart in the air), the tower's wall (WALL: its
   lane's line seen from above).
 - On the ground (this step: `lay_bed`, island1_map.py lay_lava_track): the road's flag
@@ -62,7 +62,7 @@ import numpy as np
 from scipy import ndimage
 from scipy.spatial import cKDTree
 
-from decks import _along, _eased, _frame, centre_line, radius_at
+from decks import _along, _eased, _frame, centre_line, line_of, radius_at
 from volcano_crater import CENTRE, FLOOR_H, FLOOR_R, LAVA_H, lava_mask
 
 #: Its random numbers' seed: the island's (island1_map.py SEED, 1987) + 8000
@@ -90,20 +90,21 @@ def _abs(points):
 
 
 # --- The line, relative to the crater's middle (px; volcano_crater.py CENTRE)
-#: The jump's way (its unit vector), the spiral's middle, its radius (at its two ends,
-#: bulging BULGE px in between), its entry (degrees round its middle, 0 east, 90 south)
-#: and its turns (down, anticlockwise on the map)
+#: The jump's way (its unit vector), the spiral's middle, its radius (BULGE: none, the
+#: helix's radius one all round, decks.py helix_line), its entry (degrees round its
+#: middle, 0 east, 90 south) and its turns (down, anticlockwise on the map)
 JUMP_WAY = (-0.951, 0.309)
 SPIRAL = (-600.0, -520.0)
 SPIRAL_R = 150.0
-BULGE = 30.0
+BULGE = 0.0
 SPIRAL_IN = 252.0
 TURNS = 2.2
-#: The jump: the landing's length before the spiral (px: its first point beyond the
-#: spiral's footprint, its pier off the lane under it), the flight's (px across), the
-#: ramp's length before it
-LANDING = 200.0
-FLIGHT_RUN = 305.0
+#: The jump: the landing's length before the spiral (px: its first point over the
+#: ravine's far bank, its piers off the lava), the flight's (px across: the lip over
+#: the ravine's near bank; the engine's flight, decks.py lip_landing: 120 px from a
+#: lip 90 px over the landing at 1.4 to 1.6 px a tick), the ramp's length before it
+LANDING = 285.0
+FLIGHT_RUN = 120.0
 RAMP = 200.0
 
 
@@ -131,20 +132,24 @@ RAMP_START = tuple(np.array(TAKE_OFF) - _W * RAMP)
 #: The sections' lines (relative px; a control point's third value: its corner's
 #: radius, decks.py centre_line)
 S1 = [(-300, 960), (360, 960)]
+#: (2 enters the tunnel in its axis: its last corner on the tunnel's line)
 S2 = [(360, 960), (740, 900, 220), (960, 730, 110), (640, 530, 110), (960, 330, 110),
-      (640, 130, 110), (930, 0, 170), (950, -130)]
+      (640, 130, 110), (942.6, -30, 140), (950, -130)]
 S3 = [(950, -130), (970, -400)]
-S4 = [(970, -400), (860, -650, 300), (380, -905, 520), RAMP_START]
+#: (4 leaves the tunnel in its axis, ~65 px straight: its first corner on the
+#: tunnel's line, 180 px off the plunge)
+S4 = [(970, -400), (981.8, -559.6, 130), (380, -905, 520), RAMP_START]
 S7 = [SPIRAL_FOOT, (-770, -200, 500), (-1110, 300)]
 S8 = [(-1110, 300), (-1105, 450, 500), (-1050, 590)]
 S9 = [(-1050, 590), (-930, 830, 500), (-640, 960, 520), (-300, 960)]
 #: The tunnel's floor (px: the plans' ~200), the deck's top before the ramp, the
-#: ramp's top (the plans' 280, 300), the landing's (the plans' 250), the wall's top
+#: ramp's top (the plans' 280, 300: raised 30 and 40, the lip 90 px over the
+#: landing, its flight long enough to clear the ravine), the landing's (the plans' 250), the wall's top
 #: (the plans' 130), the twisted ribbons' right lane (the plans' 30 -> 12), the
 #: twisted ribbons' entry
 TUNNEL_Z = plan(200.0)
-DECK_TOP = plan(280.0)
-RAMP_TOP = plan(300.0)
+DECK_TOP = plan(310.0)
+RAMP_TOP = plan(340.0)
 LANDING_Z = plan(250.0)
 WALL_TOP = plan(130.0)
 RIGHT_LANE = (plan(20.0), plan(12.0))
@@ -222,36 +227,61 @@ FLIGHT = (_abs([TAKE_OFF])[0], _abs([LANDING_START])[0])
 #: The tower's wall: its lane seen from above (the fold, gorge_wall.py's way: a later
 #: step), from its foot to its top
 WALL = _abs(S8)
-#: The decks (decks.py DECKS' format; laid by a later step): the lacets on trestles,
-#: the foundry's high deck and its ramp (its end the jump's lip), the landing (wider),
-#: the spiral (`helix`: no pier under its roadway, a mast), the grated deck down to the
-#: line. Their ends: on the ground, on the tunnel's floor, on another deck's end
+#: The decks (decks.py DECKS' format, laid by decks.py lay_decks after its own:
+#: island_decks): the lacets on trestles, the foundry's high deck and its ramp (its end
+#: the jump's lip, `land`: the landing at full speed), the landing (wider, its start
+#: the reception: `catch`; no pier over the spiral's floors, HELIX_BARE), the spiral (`helix`: no pier under its roadway, a mast; its
+#: top level over HELIX_LEVEL px where the landing meets it, tangent: no wall for the
+#: floor under it), the grated deck down to the line. Their ends: on the ground, on
+#: the tunnel's floor, the wall's top (LANDINGS until they are laid), another deck's end
+HELIX_LEVEL = 220.0
+RECEPTION_HALF = 64.0
+HELIX_BARE = 190.0
 DECK_SPECS = [
+    # (the lacets and the high deck level over their last and first 150 px: over the
+    # arch's ledges at the tunnel's floor, lava_arch.py)
     {"id": "lw-lacets", "section": 2, "style": "trestle", "half": HALF,
      "line": _abs(S2),
      "profile": [(0, "ground"), (60, "ground"), (200, FLOOR_H + 12.0),
-                 (-60, TUNNEL_Z), (-1, TUNNEL_Z)],
-     "bank": [(0, 0.0)], "open": []},
+                 (-150, TUNNEL_Z), (-1, TUNNEL_Z)]},
     {"id": "lw-pont", "section": 4, "style": "iron", "half": HALF, "span": 120.0,
      "line": _abs(S4[:-1]) + _abs([RAMP_START]) + _abs([TAKE_OFF]),
-     "profile": [(0, TUNNEL_Z), (60, TUNNEL_Z), (-RAMP - 40, DECK_TOP),
-                 (-RAMP, DECK_TOP), (-60, RAMP_TOP), (-1, RAMP_TOP)],
-     "bank": [(0, 0.0)], "open": [],
-     # (its end the jump's lip: decks.py `lip`, sub-task 6)
-     "lip": True},
-    {"id": "lw-reception", "section": 5, "style": "iron", "half": 64.0,
+     "profile": [(0, TUNNEL_Z), (150, TUNNEL_Z), (-RAMP - 40, DECK_TOP),
+                 (-RAMP, DECK_TOP), (-1, RAMP_TOP)],
+     "lip": "end", "land": "lw-reception"},
+    {"id": "lw-reception", "section": 5, "style": "iron", "half": RECEPTION_HALF,
      "line": _abs([LANDING_START, SPIRAL_ENTRY]),
-     "profile": [(0, LANDING_Z), (-1, LANDING_Z)], "bank": [(0, 0.0)], "open": []},
+     "profile": [(0, LANDING_Z), (-1, LANDING_Z)], "catch": "start",
+     # (no pier over the spiral's lower floors, HELIX_BARE px before its end: a bent
+     # on the ravine's far bank, one at its very end, straddling the spiral's floors,
+     # a leg in its core, a leg outside)
+     "bare": [(-HELIX_BARE, -12)]},
+    # (its walls reaching as far out as the landing's rails (RECEPTION_HALF): a kart
+    # along the landing's rail runs on into the spiral's wall, never off its edge)
     {"id": "lw-spirale", "section": 6, "style": "helix", "half": HALF,
-     "line": [tuple(p) for p in np.asarray(_abs([tuple(p) for p in _SP[::4]]))],
-     "profile": [(0, LANDING_Z), (60, LANDING_Z), (-60, FLOOR_H + 1.0),
-                 (-8, "ground"), (-1, "ground")],
-     # (a left-hand turn all the way: its right edge raised a little)
-     "bank": [(0, 0.0), (120, -0.04), (-120, -0.04), (-1, 0.0)], "open": []},
+     "rim": RECEPTION_HALF + 8.0 - HALF,
+     "helix": {"centre": _abs([SPIRAL])[0], "radius": SPIRAL_R, "from": SPIRAL_IN,
+               "turns": TURNS, "way": -1},
+     # (its bank: decks.py's, toward its middle, its right edge raised)
+     "profile": [(0, LANDING_Z), (HELIX_LEVEL, LANDING_Z), (-60, FLOOR_H + 1.0),
+                 (-8, "ground"), (-1, "ground")]},
     {"id": "lw-grilles", "section": 9, "style": "iron", "half": HALF,
      "line": _cut(S9, None, _L9 - NINE_FOOT),
-     "profile": [(0, WALL_TOP), (60, WALL_TOP), (-60, "ground"), (-1, "ground")],
-     "bank": [(0, 0.0)], "open": []},
+     "profile": [(0, WALL_TOP), (60, WALL_TOP), (-60, "ground"), (-1, "ground")]},
+]
+#: TEMPORARY landings, until the tower's wall (gorge_wall.py's way) is laid by its own
+#: sub-task: a level pad of ground under a deck's end left in the air there
+#: (deck_faults: an end on the ground at its height), from `a` to `b` (map px) and PAD
+#: px beyond each, `half` px across, at `z`, its sides sloping down to the ground over
+#: PAD_SIDE px (no spike): the wall's top under the grated deck's start. Replaced by
+#: the wall's top (remove it then; the tunnel 3's mouths: lava_arch.py's ground)
+PAD = 40.0
+PAD_SIDE = 64.0
+LANDINGS = [
+    {"id": "wall-top", "a": tuple(np.array(WALL[-1][:2]) - 48.0 * (
+        np.array(WALL[-1][:2]) - np.array(WALL[-2][:2])) / np.hypot(
+        *(np.array(WALL[-1][:2]) - np.array(WALL[-2][:2])))), "b": WALL[-1][:2],
+     "half": HALF + 24.0, "z": WALL_TOP},
 ]
 #: The lap's order: (id, kind)
 LAP = [("lw-tribunes", "ground"), ("lw-lacets", "deck"), ("tunnel", "tunnel"),
@@ -384,10 +414,10 @@ def pieces():
 def _deck_line(spec):
     """A deck spec's line as decks.py samples it (map px, every 16 px), its heights
     (its "ground" ends: FLOOR_H), its bank"""
-    xy = centre_line(spec["line"])
+    xy = line_of(spec)
     s = _along(xy)
     prof = [(d, FLOOR_H if isinstance(v, str) else v) for d, v in spec["profile"]]
-    z = _eased(prof, s, spec.get("ease", 120.0))
+    z = _eased(prof, s, spec.get("ease", 120.0), spec.get("lip"))
     # (its "ground" ends exactly the ground's, as decks.py sample has them)
     for k, d in ((0, 0), (-1, -1)):
         if any(dist == d and isinstance(v, str) for dist, v in spec["profile"]):
@@ -592,6 +622,30 @@ def lay_bed(h, attrs, lava, cell):
               len(laid), sum(p["s"][-1] for p in laid), int(road.sum()), moved,
               int(taken.sum())))
     return road, gone, laid
+
+
+def lay_landings(h, cell):
+    """The TEMPORARY landings (LANDINGS) in the heights `h` (px, changed): returns the
+    points raised (bool: their props removed)"""
+    rows, cols = h.shape
+    jj, ii = np.mgrid[0:rows, 0:cols]
+    raised = np.zeros((rows, cols), bool)
+    for pad in LANDINGS:
+        a, b = np.array(pad["a"], float), np.array(pad["b"], float)
+        way = (b - a) / np.hypot(*(b - a))
+        px, py = ii * cell - a[0], jj * cell - a[1]
+        along = px * way[0] + py * way[1]
+        across = np.abs(px * way[1] - py * way[0])
+        out = np.hypot(np.maximum(0, np.maximum(-PAD - along,
+                                                along - np.hypot(*(b - a)) - PAD)),
+                       np.maximum(0, across - pad["half"]))
+        on = out < PAD_SIDE
+        share = np.clip(out / PAD_SIDE, 0, 1)
+        h[on] = np.maximum(h[on], pad["z"] + (h[on] - pad["z"]) * share[on])
+        raised |= on
+        print("lava track: TEMPORARY landing %s at %.0f px, %d points" % (
+            pad["id"], pad["z"], int(on.sum())))
+    return raised
 
 
 def ribbon(piece):

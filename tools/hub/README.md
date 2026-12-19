@@ -2460,13 +2460,36 @@ Random numbers: SEED + 8000 (the setts; the second decal + 8001).
   7 (22 797, 4 897); 8 (22 437, 5 717); 9 (22 497, 6 007).
 - `PIECES` (on the ground: the straight `lw-tribunes`, the twisted ribbons
   `lw-rubans-entree`, `-basse`, `-droite`, `-sortie`, the foot of 9 `lw-grilles-bas`),
-  `DECK_SPECS` (decks.py DECKS' format, not laid yet: `lw-lacets` trestle, `lw-pont`
-  iron with its ramp at its end (`lip`, sub-task 6), `lw-reception` iron (half 64),
-  `lw-spirale` helix, `lw-grilles` iron), TUNNEL, FLIGHT, WALL (their ends only).
+  `DECK_SPECS` (decks.py DECKS' format, laid: see below), TUNNEL, FLIGHT, WALL (their
+  ends only).
+- The decks (sub-tasks 3, 5, 6; decks.py `island_decks`: DECKS then DECK_SPECS, laid by
+  `lay_decks` on the exported heights), ~16 100 triangles:
+  `lw-lacets` (trestle, 1 706 px, 170 -> 345, into the tunnel's south mouth in its axis:
+  S2's last corner on its line; level its last 150 px, over lava_arch.py's ledge);
+  `lw-pont` (iron, span 120, 1 478 px, out of the north mouth in its axis (S4's first
+  corner on its line, 130 px round, 185 px off the plunge), 345 -> 455 (DECK_TOP, the
+  plans' 310), its ramp 200 px at 15 % to 485 (RAMP_TOP, the plans' 340): `lip` "end",
+  `land` `lw-reception`); the flight (FLIGHT_RUN 120 px across the ravine, the lip
+  over its near bank): lip_landing lands it on the reception from 1.2 px a tick (130 px
+  at 1.3, 141 at 1.4, 165 at 1.6), short of it in the lava under 0.9, on the far bank
+  under the reception at ~1.0 (to be a fall of the race: lava_race.py), on the spiral's
+  floors at 3.5..4; `lw-reception` (iron, RECEPTION_HALF 64, LANDING 285 px at 395,
+  `catch` "start", `bare` its last HELIX_BARE 190 px: no bent over the spiral's lower
+  floors; a bent on the far bank, one at its very end straddling the spiral, a leg in
+  its core); `lw-spirale` (helix round SPIRAL, radius 150, from 252 degrees, 2.2 turns,
+  way -1, 395 -> 170, its top level HELIX_LEVEL 220 px where the landing joins it,
+  12.5 % at most, 65 px between floors at least; `rim` 20: its walls as far out as the
+  landing's rails); `lw-grilles` (iron, 808 px, 275 -> 170 from the wall's top).
+  BULGE is 0 (the helix's radius one all round).
+- LANDINGS / `lay_landings` (island1_map.py `lay_lava_track`): TEMPORARY, a level pad at
+  WALL_TOP (275) under `lw-grilles`' start, 48 + PAD px along the wall's end, HALF + 24
+  px across, its sides sloping over PAD_SIDE (no spike), until the tower's wall is laid
+  (then removed).
 - `check_line`: the legs unbroken (2 px), grades 16 % at most, inner edges 40 px round
-  at least, DECK_CLEAR 40 between two levels (76 at least), no deck over the lava longer
+  at least, DECK_CLEAR 40 between two levels (65 at least), no deck over the lava longer
   than a span with no dry place for a pier (helix posts 12 px off the roadway), the
-  plunge 180 px off and the tunnel's mouth 130 px off (191 and 138 today).
+  plunge 180 px off and the tunnel's mouth 130 px off (185 and 138 today); 8 748 px a
+  lap now.
 - `lay_bed` (island1_map.py `lay_lava_track`, after Gorge rouage's track): each point the
   nearest piece's by its edge (the two lanes side by side), the ground brought to its
   profile over its half + BED, eased over EASE beyond (the lava round it left level),
@@ -5045,7 +5068,7 @@ Step 3 of Gorge rouage (see "Gorge rouage"): the mechanism, and two decks to try
   ravines of the north mountain are shallow (60 px at most across 120 to 300 px,
   searched along its trails and over its whole range): this one is the deepest with a
   place at one end and level ground at both.
-- **A helix** (`helix`, for Lava Works' spiral; none laid yet): a spiral ramp of
+- **A helix** (`helix`, Lava Works' spiral `lw-spirale`, lava_track.py): a spiral ramp of
   steel, its floors one over the other. Described by `helix` instead of `line`:
   `{"centre": (x, y), "radius": 150, "from": 0, "turns": 2.5, "way": 1}` (its centre
   line's radius, its start's angle in degrees, 0 east, 90 south; `way` 1: the angle
@@ -5058,7 +5081,9 @@ Step 3 of Gorge rouage (see "Gorge rouage"): the mechanism, and two decks to try
   (`COLUMN`) 3 px beyond its outer rim and one as far inside its inner rim (83 and
   217 px from the centre for a radius of 150), from the ground up to its highest
   floor at that angle (island.json's `piers`: the station on that floor, its height,
-  the left then right column's foot), and a mast 24 px square at its centre, 30 px
+  the left then right column's foot; a station whose column would stand on a road,
+  the lava or deep water turned by up to 15 degrees, `COLUMN_TURN`, the nearest
+  first: `lw-spirale`'s two over the ribbons' road), and a mast 24 px square at its centre, 30 px
   over its top (island.json's `mast`: x, y, top, ground, side). Its columns and mast
   stop a kart as a bent's legs do (hub-platforms.ts `pier`, a disc of half their side
   + 3 px: `postReach`); no MAX_SPAN; its floors DECK_CLEAR (40) px apart at least
@@ -5087,9 +5112,18 @@ Step 3 of Gorge rouage (see "Gorge rouage"): the mechanism, and two decks to try
   "land": "lava-landing"}` and `{"id": "lava-landing", ..., "line": [(3640, 3500),
   (4160, 3500)], "profile": [(0, 150.0), (-8, "ground"), (-1, "ground")], "catch":
   "start"}`: 10 % up to 160 px, 40 px of lava, landed at 1.4 px a tick 57 px beyond
-  the lip, in the lava at 0.6.
+  the lip, in the lava at 0.6. Laid: Lava Works' `lw-pont` and `lw-reception`.
+- **Bare stretches** (`bare`: (from, to) px along, exported): no bent there, nor any
+  MAX_SPAN: over what a bent would stand through (`lw-reception`'s last 190 px over
+  the spiral's lower floors, carried by the spiral's top and a bent at its very end).
+- **Lava Works** (lava_track.py DECK_SPECS, `island_decks`: laid after DECKS):
+  `lw-lacets`, `lw-pont`, `lw-reception`, `lw-spirale`, `lw-grilles`, ~16 100
+  triangles, 5 draw calls (see lava_track.py's section).
 - `check_island.py` (`deck_faults`): the ends level with the ground (2 px on the axis,
-  6 across) or with the deck they join (a lip's and a reception's excepted), the
+  6 across), with the deck they join (a lip's and a reception's excepted) or with the
+  floor of a tunnel at whose mouth they end (island.json's `tunnels`; the ground
+  through the deck not checked within MOUTH_NEAR 20 px of the mouth: the portal,
+  narrower than the deck), the
   grade, the radius, the ground never more than 1.5 px through a deck, the piers'
   feet on the ground, none on a road, in deep water or through another deck, no
   stretch over 150 px without a pier (a rope bridge's span and a helix excepted), a
@@ -5099,7 +5133,8 @@ Step 3 of Gorge rouage (see "Gorge rouage"): the mechanism, and two decks to try
   island's decks alone and draws `etape3-dessus.png` and `etape3-profil.png`;
   `python tools/hub/decks.py --selftest [out.json]` lays the test decks (`TEST_*`: a
   helix and the rope bridge off its top onto a plateau, a helix too tight, 30 px a
-  turn, a lip over a lava pool and its reception) on a made-up island
+  turn, a lip over a lava pool and its reception, a road's point under a column) on a
+  made-up island
   (`test_island`) and checks that `deck_faults` passes the good ones and tells the
   tight helix (it crosses itself) and a reception too far.
 
