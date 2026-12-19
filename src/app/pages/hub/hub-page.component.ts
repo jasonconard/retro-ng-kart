@@ -116,7 +116,7 @@ const SITE_KINDS: Record<string, string> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: "app-hub-page",
   templateUrl: "./hub-page.component.html",
-  styleUrls: ["./hub-page.component.scss"],
+  styleUrls: ["./hub-page.component.scss", "./hub-page.roam-riders.scss"],
   imports: [
     StickComponent,
     HubMinimapComponent,
