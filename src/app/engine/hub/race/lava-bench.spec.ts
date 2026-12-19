@@ -17,6 +17,7 @@ import {
   loadFeatures,
 } from "../hub-features";
 import { LavaPhase, LavaRise } from "../hub-lava-rise";
+import { HubLanes } from "../hub-lanes";
 import { TunnelTerrain } from "../hub-tunnels";
 import { Island } from "../island";
 import { FALL_GAP, HubRace, HubRaceHost, HubRaceNotice } from "./hub-race";
@@ -32,9 +33,9 @@ import { HubRaceCourse, lineLevel, loadRaces } from "./hub-race-data";
  * jump cleared at full speed; missed at a crawl, a fall carried back to the last
  * checkpoint at once; the rising lava over the twisted ribbons' low lane (its cycle
  * from the start: the AIs take the dry lane, none falls in over two laps; a kart left
- * on the low lane falls in, put back on the ribbons' entry). Read from
- * src/assets/hub/island1 (skipped when its race is not there: an island exported
- * before it).
+ * on the low lane falls in, put back on the ribbons' entry); on the conveyor belts (the high deck's, the grates'), the AIs
+ * in the fast lane. Read from src/assets/hub/island1 (skipped when its race is not
+ * there: an island exported before it).
  */
 
 interface NodeFs {
@@ -402,6 +403,8 @@ describe("Lava Works' race in the crater: the AIs round the lap, the jump, the f
       now
     );
     const made = run;
+    // (the decks' conveyor belts, on the race's clock: HubService.raceTick)
+    const lanes = new HubLanes(null, island.info.decks ?? []);
     racerService.obstacle = (racer, x, y) =>
       hubFeatures.blocks(racer, x, y) || made.blocks(racer, x, y);
     return {
@@ -412,6 +415,11 @@ describe("Lava Works' race in the crater: the AIs round the lap, the jump, the f
         now += STEP;
         vi.advanceTimersByTime(STEP);
         made.tick(now);
+        lanes.tick(
+          racers,
+          Math.max(0, now - made.startTime) / 1000,
+          race.racingLine
+        );
         terrain.attend(player.h);
         hubFeatures.tick(now, player, racers, now - made.startTime);
       },
@@ -423,6 +431,7 @@ describe("Lava Works' race in the crater: the AIs round the lap, the jump, the f
         racerService.obstacle = null;
         racerService.course = null;
         hubFeatures.dispose();
+        lanes.dispose();
       },
     };
   }
@@ -475,10 +484,18 @@ describe("Lava Works' race in the crater: the AIs round the lap, the jump, the f
     let ticks = 0;
     let landed = 0;
     const flying = new Set<Racer>();
+    // (the AIs' ticks carried by a belt's fast lane, held back by its slow one)
+    let fast = 0;
+    let slow = 0;
     while (ticks < MOST_200 && ais.some((r) => r.finishTime === null)) {
       b.tick();
       ticks++;
       for (const racer of ais) {
+        if ((racer.belt ?? 1) > 1) {
+          fast++;
+        } else if ((racer.belt ?? 1) < 1) {
+          slow++;
+        }
         if (racer.falls !== falls.get(racer)) {
           falls.set(racer, racer.falls);
           if (
@@ -515,6 +532,10 @@ describe("Lava Works' race in the crater: the AIs round the lap, the jump, the f
     expect(spiralFalls).toEqual([]);
     // (every one over the jump and onto the landing)
     expect(landed).toBeGreaterThanOrEqual(7);
+    // (the belts driven, the fast lane picked: today 1 696 fast ticks for 48 slow,
+    // the last one home at 4 260 ticks)
+    expect(fast).toBeGreaterThan(7 * 60);
+    expect(slow * 4).toBeLessThan(fast);
   }, 30_000);
 
   /** The AIs' laps at 200cc (ticks each, null: not home), the hits taken */

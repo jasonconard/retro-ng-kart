@@ -47,6 +47,11 @@ export interface AiState {
   hitTicks?: number;
   /** Ticks left to come back to the line after a wall (aiming close ahead on it) */
   rejoinTicks?: number;
+  /**
+   * Its shift from the line instead of `offset` (map px, the same way), as far as
+   * asked: a conveyor belt's fast lane picked (hub-lanes.ts); none: its offset
+   */
+  lane?: number;
 }
 
 export const ROTATION_BASE_RATIO = 0.5;
@@ -333,6 +338,11 @@ export class Racer {
 
   bonus: number;
   bonusTimeout: number;
+  /**
+   * A conveyor belt's lane under it (hub-lanes.ts), eased: over 1 its speed carried
+   * that much faster, under 1 its top speed held down; none: 1
+   */
+  belt?: number;
 
   design: Design;
 

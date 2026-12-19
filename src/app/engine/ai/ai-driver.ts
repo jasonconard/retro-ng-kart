@@ -170,12 +170,11 @@ export function getAiActions(
     targetIndex = next;
     clearance = Math.min(clearance, widths[targetIndex]);
   }
-  let target = offsetPoint(
-    line,
-    targetIndex,
-    rejoin ? 0 : ai.offset,
-    clearance
-  );
+  // (a belt's fast lane picked: its shift as asked, the deck wide enough)
+  let target =
+    ai.lane === undefined
+      ? offsetPoint(line, targetIndex, rejoin ? 0 : ai.offset, clearance)
+      : offsetPoint(line, targetIndex, ai.lane, Infinity);
   if (line.seams?.length) {
     // (past a seam ahead: where the line leads from here, before the kart is moved)
     const seen = seenFrom(line, targetIndex, ai.lineIndex);
@@ -247,8 +246,11 @@ export function getAiActions(
       ? racer.bonus || 1
       : 1;
   const bend = Math.min(plan[ai.lineIndex], plan[(ai.lineIndex + 1) % count]);
-  // (its own pace: over it, it only lifts off)
-  const allowed = Math.min(bend, topSpeed * ai.skill * Math.max(1, turbo));
+  // (its own pace: over it, it only lifts off; a belt's fast lane carrying it over)
+  const allowed = Math.min(
+    bend,
+    topSpeed * ai.skill * Math.max(1, turbo) * Math.max(1, racer.belt ?? 1)
+  );
   const speed = racer.speed;
   const sharp = Math.abs(diff) > BRAKE_ANGLE && speed > topSpeed / 2;
   if (speed > bend * BRAKE_OVER && speed > BRAKE_MIN_SPEED) {

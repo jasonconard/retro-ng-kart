@@ -9,6 +9,7 @@ import {
 } from "three";
 import { Belts, PERIOD } from "../world/belts";
 import type { JumpRing } from "./hub-rings";
+import type { DeckBelt } from "./hub-lanes";
 
 /**
  * The props the kart drives onto (tools/hub/platforms.py, island.json's
@@ -121,6 +122,8 @@ export interface IslandDeck {
   catch?: "start" | "end";
   /** A lip's glowing rings over its flight (hub-rings.ts: a boost through each) */
   rings?: JumpRing[];
+  /** Its conveyor belts, two lanes swapping (hub-lanes.ts) */
+  belts?: DeckBelt[];
 }
 
 /**
