@@ -31,4 +31,11 @@ ffmpeg -y -v error -i nature/nat-craquement-bois.mp3 -i nature/nat-craquement-bo
 ffmpeg -y -v error -i objets/item-roulette-2.mp3 \
   -af "asetrate=44100*1.35,aresample=44100,atempo=0.7407,highpass=f=300" -c:a libmp3lame -q:a 2 objets/item-roulette-4.mp3
 
+# Ramassage de boîte (série 7) : l'éclat (item-pickup-5) et le carillon (item-pickup-3), superposés, puis l'un après l'autre.
+ffmpeg -y -v error -i objets/item-pickup-5.mp3 -i objets/item-pickup-3.mp3 \
+  -filter_complex "[1]volume=0.85[c];[0][c]amix=inputs=2:normalize=0,alimiter=limit=0.8" -c:a libmp3lame -q:a 2 objets/item-pickup-6.mp3
+ffmpeg -y -v error -i objets/item-pickup-5.mp3 -i objets/item-pickup-3.mp3 \
+  -filter_complex "[0]atrim=0:0.15,afade=t=out:st=0.08:d=0.07,asetpts=PTS-STARTPTS[b];[1]adelay=50|50,volume=0.9[c];[b][c]amix=inputs=2:normalize=0:duration=longest,alimiter=limit=0.8" \
+  -c:a libmp3lame -q:a 2 objets/item-pickup-7.mp3
+
 echo "Retouches faites."
