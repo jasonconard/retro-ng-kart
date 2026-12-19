@@ -124,6 +124,7 @@ import {
 import { disposeHubMaterials, setHubMaterials } from "./hub-materials";
 import { HUB_WEATHERS } from "./weather/hub-weather-catalog";
 import { HubParticles } from "./weather/hub-particles";
+import { HubLampionHalos } from "./hub-lampion-halos";
 import {
   dryLine,
   WADE_VIEW_SINK,
@@ -760,6 +761,8 @@ export class HubService implements HubDebugHost {
   private wake: WadeWake | null = null;
   /** The mine's lanterns' real lights near the kart (hub-lamps.ts) */
   private lamps: HubLamps | null = null;
+  /** Wukong's grove's paper lanterns' halos at night */
+  private lampionHalos: HubLampionHalos | null = null;
   /** Lava Works' crater's light, sky and weather round the camera (hub-crater.ts) */
   private crater: HubCrater | null = null;
   /** Lava Works' bowl out of the camera's sight (hub-crater-cull.ts) */
@@ -1640,6 +1643,8 @@ export class HubService implements HubDebugHost {
     setHubHeadlights(0, 0, 0, 0, 0, 0, 0, 0, 0, false);
     this.lamps?.dispose();
     this.lamps = null;
+    this.lampionHalos?.dispose();
+    this.lampionHalos = null;
     this.crater?.dispose();
     this.crater = null;
     this.craterCull = null;
@@ -1906,6 +1911,10 @@ export class HubService implements HubDebugHost {
     }
     this.wake = new WadeWake(scene, profile.particles, profile.wakePoints);
     this.lamps = new HubLamps(island, profile.localLights);
+    this.lampionHalos = new HubLampionHalos(island, profile.propRange);
+    if (this.lampionHalos.present) {
+      scene.add(this.lampionHalos.points);
+    }
     const crater =
       island.info.id === "island1" &&
       island.info.sites.some((s) => s.id === CRATER_SITE);
@@ -3897,6 +3906,7 @@ export class HubService implements HubDebugHost {
       lush * LUSH_FIREFLIES,
       lush > 0 && sky.night > 0 ? this.fireflyLights(x, y) : NO_LIGHTS
     );
+    this.lampionHalos?.update(dt, x, y, sky.night);
     // (no rain nor snow in a tunnel)
     this.particles.group.visible =
       this.terrain.inside < 0 && !this.terrain.sheltered(x, y);
