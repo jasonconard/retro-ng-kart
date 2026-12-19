@@ -118,8 +118,9 @@ VENT = (109.0, 146.0, 95.0, 70.0, 26.0, 18.0)
 FREE = 250.0
 
 #: The site: on the floor, south, by the future stands (px from CENTRE): on the
-#: track's start straight (lava_track.py S1), its arch across it
-SITE = (-50.0, 960.0)
+#: track's start straight (lava_track.py S1), its arch over its start line (S1's
+#: start + START: the race launched from there, lava_race.py)
+SITE = (-70.0, 960.0)
 #: The volcano observatory (open_lands.py): on the north-east rim, over the plunge
 #: (degrees, radius px)
 OBSERVATORY = (305.0, CREST_R - 20.0)

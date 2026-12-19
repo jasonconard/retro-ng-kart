@@ -1421,7 +1421,8 @@ no kart carried back « off the road » on a viaduct); the race's mini-map draws
 only; a projectile stops at the lane's borders), bumps and slipstream too
 (LEVELS_APART).
 
-**Step 7 (the race « Cité rouage », `gorge_race.py`)**: the lap is raced on the island
+**Step 7 (the race « Cité rouage », `gorge_race.py`)** (Lava Works' race in the crater
+the same way: `lava_race.py`, below): the lap is raced on the island
 as Forêt Potage and Valhalla are, but it has NO map apart and no entry in the menus:
 its races.json entry is made from the island as exported (`race_data(base)`, added by
 circuit_races.py `write_races`, checked by its `check` through check_island.py's
@@ -2482,6 +2483,8 @@ Random numbers: SEED + 8000 (the setts; the second decal + 8001).
   flight lands 182 px out at 1.3, 200 at 1.4, 240 at 1.6, 290 at 2.4 (the reception
   ends 405 px out), the slowest landing without them (1.2) through two or three of
   them, 1.0 through the first two lands at 122 (else in the lava); `lw-reception` (iron, RECEPTION_HALF 64, LANDING 285 px at 395,
+  under the reception at ~1.0 (a fall of the race: lava_race.py), on the spiral's
+  floors at 3.5..4; `lw-reception` (iron, RECEPTION_HALF 64, LANDING 285 px at 395,
   `catch` "start", `bare` its last HELIX_BARE 190 px: no bent over the spiral's lower
   floors; a bent on the far bank, one at its very end straddling the spiral, a leg in
   its core); `lw-spirale` (helix round SPIRAL, radius 150, from 252 degrees, 2.2 turns,
@@ -2559,7 +2562,15 @@ Random numbers: SEED + 8300 (the wall's image's grain; the roof's decal's).
   forecourt and the ridge removed (and wall_fold.py `clear`); a blast furnace
   (`lavaworks` 4, scale 100, turned 90) and its smoke (`gorgesteam` 8192) on the roof's
   east part, cyan neon lamp posts (`roofprop` 32) along the roof's road (every 56 px,
-  66 px off its line, on the top only) and at the forecourt's two corners.
+  66 px off its line, on the top only) and at the forecourt's two corners. The roof's
+  rail (`roof_rails`): Toit Néon's concrete barriers with their neon tube (`roofprop`
+  8, BARRIER 18 px each at scale 100, solid) end to end along the top's outline,
+  RAIL_INSET 8 px in from it: its west, south and east sides, the cut's ends and the
+  north rim east of the sheet; open where the lap comes in (the sheet's north rim,
+  RAIL_SHEET px beyond its ends) and where it leaves (the descent's mouth, RAIL_ROAD
+  px either side of its line), never on the roof's road (34 barriers, 6 on the south
+  side: a kart driving straight on from the wall's top is stopped there, no longer
+  dropped under the grates). check: every barrier there, the south ones on the roof.
 - The grated deck's start (`lw-grilles`, its first 60 px at 275) on the roof: lava_track.py
   LANDINGS' temporary pad under it removed (LANDINGS empty). The right lane's ribbon
   cut where the ridge's rock stands under its edge (`ribbons`, as circuits.py's wall
@@ -2577,6 +2588,63 @@ Random numbers: SEED + 8300 (the wall's image's grain; the roof's decal's).
   profile, the ridge's crest over it, no prop on the roof's road. `--write [island
   dir]` writes the group into an exported island's features.json, `--views DIR`
   draws etape2-antigrav-dessus.png, `--test` its own checks.
+### Lava Works' race on the island (`lava_race.py`)
+
+Step 2 of the new Lava Works, sub-tasks 9 and 10 (docs/nuit/lava-works/plan-etape2.md).
+The race « Lava Works » is raced in the crater, on the island itself, as Gorge
+rouage's « Cité rouage » (`gorge_race.py`, whose racing line, K1999's `racing_offsets`,
+is reused): its races.json entry is made from the island as exported (`race_data`,
+added by circuit_races.py `island_only`, checked by its `check`; check_island.py
+prints `lava race`). The id stays `lava-works` (its scores, cups and menus read it):
+the hub launches the island's race when races.json has it (HubService.raceCourse),
+its map apart stays the menu's. Its random numbers: the island's SEED + 8030 (none
+drawn: all computed).
+
+- **The axis** (`axis`, `_legs`): lava_track.py LAP on the island: the ground's pieces
+  on the island's heights, the decks as exported (island.json `decks`), the tunnel's
+  floor at 345, the jump's flight (straight from the lip at 485 to the landing at
+  395), the tower's wall (lava_tower.py WALL_FOLD `line`: its lane in its sheet at the
+  foot's 157), then the roof's road at 275 (`roof_line`), unrolled at the seam (the
+  roof and on moved back by it, 104.3 px). The start line at (23 477, 6 377), heading
+  east (`direction` 90), the grid behind it (lava_track.py `grid_boxes`).
+- **The racing line**: STEP 6 px, EDGE 26 px from the edge, the bends cut on their
+  inside (OUTSIDE 4 px, DECK_INSIDE 12 px on a deck), the tunnel's room told TUBE_NEAR
+  72 px either side, dead on the axis SEAM_NEAR 70 px before the wall's top to SEAM_PAST
+  14 past it, and FLIGHT_NEAR 160 px before the lip to 20 px past the landing (the jump
+  taken straight): 1 397 points, 8 383 px (the axis 8 886).
+- **The checkpoints** (MARKS, 20 with the start line), each with its level
+  (`levels`): three on the lacets, three on the high deck (the tunnel's north mouth,
+  its bend, the ramp's foot), one on the landing, SPIRAL_MARKS 6 down the spiral (one
+  every 0.37 turn: hub-race.ts nearestIndex looks for a kart among the points between
+  its last checkpoint and its next whatever their height, so no stretch between two
+  checkpoints passes over another: `check`, SEGMENT_RISE 40 px within NEAR_LEVEL 104
+  px), the ribbons' entry and low lane, the wall's foot (FOOT_BEFORE 50 px before the
+  fold) and top (TOP_AFTER 2 points past the seam: found past the seam, the sheet
+  under the roof crosses its line lower), the descent's middle and its foot (sealed:
+  SEAL 110 px on the floor), the start line.
+- `falls` "checkpoint": a kart fallen is carried back to its last checkpoint
+  (hub-race.ts: FALL_DROP; and FALL_GAP: a kart down off the road 40 px and more under
+  the line's ground at its nearest point is carried back at once, notice « Chute »).
+  The jump missed at 1.15..1.4 px a tick lands on the ravine's far bank under the
+  landing: carried back to the ramp's foot's checkpoint; slower (or at 1.5, against
+  the landing's end), into the ravine's lava: a fall, put back there too; from 1.6 on
+  the landing. The lava everywhere is a fall at once (the island's lava: water
+  without depth).
+- `boxes` (ROWS, 4 of 4): past the start line, on the high deck past the tunnel, on
+  the ribbons' entry, on the descent's last straight; `over` (the mini-map): the line's
+  stretches over another one (the landing and the spiral's upper turns; the wall's
+  sheet left out, drawn where it is seen, `sheets`); `dome` DOME 240 px round the line.
+- Its site (volcano_crater.py SITE, (-70, 960) from the crater's middle): over the
+  start line, (23 477, 6 377).
+- Tests: `src/app/engine/hub/race/lava-bench.spec.ts` (on the island as exported: the
+  seven AIs round a lap at 200cc, none carried back, none fallen in the spiral, every
+  one over the jump onto the landing, 3 502 to 4 276 ticks; the jump cleared at full
+  speed; missed at 1.2 px a tick: carried back at once; at 1.0: into the lava, put
+  back), and island-races-bench.spec.ts (two laps at 150cc and 200cc: 12 176 and 8 408
+  ticks). `python tools/hub/lava_race.py [island dir] [--view out.png]` prints the
+  entry's numbers and problems (the view: the line, white where it is over another,
+  the checkpoints, the boxes, the dome).
+
 ### Lava Works' rock arch over the tunnel 3 (`lava_arch.py`)
 
 Step 2 of the new Lava Works, sub-task 4 (docs/nuit/lava-works/plan-etape2.md).
@@ -3462,7 +3530,7 @@ dressed: its site dressed by a module of its own; building: `race_buildings.py`.
 | frost-peak (Frost Peak) | outdoor | laid (`fit`, `run`: its relief, tunnels, chairlift), its station on the pass (`frost_pass.py`) |
 | ice-arena (Patinoire Glacier) | arena | laid |
 | volcano-jungle (Jungle Volcanique) | outdoor | laid (the volcano, its lava, its road) |
-| lava-works (Lava Works) | outdoor | not laid: its site the volcano crater's floor (`volcano_crater.py`, its track to come), its valley of forges (`forge_valley.py`) |
+| lava-works (Lava Works) | outdoor | raced on the island in the volcano's crater (`lava_track.py`, `lava_tower.py`, `lava_race.py`: its entry made from the island, its map apart the menu's), its valley of forges (`forge_valley.py`) |
 | crater-arena (Cratère) | arena | laid, a gate through its rim |
 | alien-ship (Vaisseau alien) | indoor | teleport pad on the crash crater's rim (`alien_crash.py`) |
 | illusions (Route des illusions) | outdoor | not on the island any more (a race of the menu's alone): Gorge rouage stands where it was (`gorge.py`) |

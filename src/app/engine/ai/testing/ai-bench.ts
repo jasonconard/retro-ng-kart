@@ -90,8 +90,11 @@ export interface BenchOptions {
 /** Something that went wrong for a kart: where (map px, the line's point), when (s) */
 export interface BenchEvent {
   kind: "wall" | "fall" | "carry";
-  /** A carry: off the road too long, past a checkpoint missed, wedged, stalled */
-  why?: "offroad" | "missed" | "wedged" | "stalled" | "water";
+  /**
+   * A carry: off the road too long, past a checkpoint missed, wedged, stalled, in
+   * the water, fallen off the track (a race of the island's, hub-race.ts FALL_GAP)
+   */
+  why?: "offroad" | "missed" | "wedged" | "stalled" | "water" | "fall";
   x: number;
   y: number;
   index: number;

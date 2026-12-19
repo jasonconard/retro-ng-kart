@@ -88,8 +88,9 @@ const TRAPPED_CARRIED_MOST = 2;
  * Jungle Volcanique (under its bombs), 6 019 and 4 156 for Neon Harbour; none
  * carried back (but Dédale Ninja's): Frost Peak's line hugs the inside of its
  * hairpins, Neon Harbour's the bend out of its car park, circuit_races.py `hug`;
- * Lava Works no longer raced on the island: its race goes into the volcano's crater,
- * tools/hub/volcano_crater.py)
+ * 12 176 and 8 408 for Lava Works in the volcano's crater (tools/hub/lava_race.py,
+ * its lap ~8 400 px: up its furnace tower's wall and across its seam, over its jump,
+ * down its spiral; lava-bench.spec.ts its own bench))
  */
 const BENCHED: readonly [string, number, number][] = [
   ["tina", 8500, 5800],
@@ -97,6 +98,7 @@ const BENCHED: readonly [string, number, number][] = [
   ["ninja-maze", 7000, 6000],
   ["volcano-jungle", 8200, 5400],
   ["harbour", 7200, 5000],
+  ["lava-works", 14_000, 9500],
 ];
 
 /** A volcano's luck, the same at every run: a seeded draw in [0, 1) */
@@ -371,6 +373,35 @@ describe("The races on the island: seven opponents round two laps", () => {
       drawn: (racer) =>
         hubFeatures.antiGravity()?.drawnPlace(racer.x, racer.y, racer.h) ??
         null,
+      // (across an anti-gravity wall's top, Lava Works' tower's: out of its sheet
+      // onto the top, moved on the map, up only: HubService.raceSeam)
+      seam: (racer) => {
+        const walls = hubFeatures.antiGravity();
+        if (!walls || racer.airborne) {
+          return false;
+        }
+        const jump = walls.seam(
+          racer.x,
+          racer.y,
+          Math.sin(racer.angle) * racer.speed,
+          Math.cos(racer.angle) * racer.speed,
+          racer.h
+        );
+        if (!jump || (jump.h !== undefined && jump.h < racer.h)) {
+          return false;
+        }
+        racer.x += jump.dx;
+        racer.prevX += jump.dx;
+        racer.y += jump.dy;
+        racer.prevY += jump.dy;
+        racer.lastDryX = racer.x;
+        racer.lastDryY = racer.y;
+        if (jump.h !== undefined) {
+          terrain.attend(jump.h);
+        }
+        racerService.resetHeight(racer);
+        return true;
+      },
       carried: (racer, _now, why) => carried.push([racer, why]),
       // (its AIs careful before its traps, as in the game)
       aiActions: (racer, actions) => hubFeatures.aiActions(racer, actions),
