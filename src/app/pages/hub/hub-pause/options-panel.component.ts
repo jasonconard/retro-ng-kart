@@ -107,6 +107,7 @@ const EN_ROWS: Partial<Record<SettingRow["key"], string>> = {
   showSpeedometer: "Speedometer",
   cameraShake: "Camera shake",
   motionBlur: "Motion blur",
+  heatHaze: "Heat haze",
   menuMotion: "Menu animations",
   speedEffect: "Speed effect",
   speedLines: "Speed lines",
