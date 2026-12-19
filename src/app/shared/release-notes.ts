@@ -15,6 +15,17 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.52",
+    date: "2026-12-19",
+    notes: [
+      "L'île : le sol autour de la Gorge rouage et vers le nord-est retrouve la lumière du soleil.",
+      "Gorge rouage : les rochers au pied des falaises sont en grès brun, comme les falaises.",
+      "La petite vue en direct de l'animal ou du lieu découvert revient dans la notification.",
+      "Le menu pause fait de nouveau ses petits sons.",
+      "Fin de course : l'objet tenu ne reste plus affiché sur l'écran des scores, et les gouttes de pluie font des ronds à plat sur le sol.",
+    ],
+  },
+  {
     version: "0.1.51",
     date: "2026-12-19",
     notes: [
