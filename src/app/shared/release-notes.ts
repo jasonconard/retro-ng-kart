@@ -15,6 +15,18 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.54",
+    date: "2026-12-19",
+    notes: [
+      "Lava Works : la course se joue maintenant dans le cratère du grand volcan, en 2 tours. On y passe un tunnel, un saut à travers trois anneaux, une spirale et des rubans en anti-gravité.",
+      "Lava Works : attention à la lave qui monte, aux poches de fonte, aux gerbes, aux bombes du volcan et aux tapis roulants.",
+      "L'île : on peut entrer dans le cratère par le tunnel des forges ou par la route du bord, et le parcourir librement. On y trouve une fonderie animée et un nouveau lieu pour le carnet.",
+      "Près de la lave, l'air ondule sous la chaleur (Options → Affichage).",
+      "Le menu pause s'affiche bien sur iPad, et l'écran des scores montre le prochain palier en entier.",
+      "Les pixels rétro changés dans la pause s'appliquent dès qu'on reprend.",
+    ],
+  },
+  {
     version: "0.1.53",
     date: "2026-12-19",
     notes: [
