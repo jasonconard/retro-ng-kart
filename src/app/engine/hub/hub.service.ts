@@ -4355,10 +4355,10 @@ export class HubService implements HubDebugHost {
           target: blur.target,
         }),
         ...(blurOn
-          ? [this.compileNodes(renderer, blur.quad, blur.quad.camera)]
+          ? [this.compileNodes(renderer, blur.blurPass, blur.camera)]
           : []),
         ...(hazeOn
-          ? [this.compileNodes(renderer, blur.hazeQuad, blur.hazeQuad.camera)]
+          ? [this.compileNodes(renderer, blur.hazePass, blur.camera)]
           : [])
       );
     }
