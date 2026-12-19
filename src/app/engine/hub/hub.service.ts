@@ -309,6 +309,7 @@ import {
 import { Kart3dLook } from "../kart3d/kart3d";
 import { DriftFx } from "../kart3d/drift-fx";
 import { DEFAULT_EFFECTS, kart3dLookOf } from "../../menu/menu-state.service";
+import { CIRCUITS } from "../../menu/catalog";
 import { PowerHost, Powers, PowersOptions } from "../world/powers";
 import { Volcano } from "../world/volcano";
 import { SurfacePlacer } from "../world/antigravity-place";
@@ -3997,7 +3998,9 @@ export class HubService implements HubDebugHost {
   }
 
   debugRace(id: string): Promise<boolean> {
-    return this.startRace(id, RACE_RULES);
+    // (the circuit's own number of laps, as from its pad: Lava Works' 2)
+    const laps = CIRCUITS.find((c) => c.id === id)?.laps ?? RACE_RULES.laps;
+    return this.startRace(id, { ...RACE_RULES, laps });
   }
 
   /** A boss fight's introduction card shown (before its countdown, not on a retry) */
