@@ -5,8 +5,10 @@ import { METRES_PER_PX } from "../../shared/speedometer/speedometer";
  * player still healthy, a contaminated kart within GEIGER_RANGE metres makes it click,
  * at random (an exponential law, like a real one), faster and a bit louder as it
  * comes: about 1 click a second at 40 m, about 30 at 3 m (a square curve). Its clicks:
- * assets/sfx/arena/geiger-1..3 (tools/sfx/synth-geiger.py), each a little higher or
- * lower at random.
+ * assets/sfx/arena/geiger-1..4 (« Geiger qui s'affole », ElevenLabs, chosen by the
+ * player; tools/sfx/extract-clicks.py), each a little higher or lower at random. The
+ * player's own sound: no fading by distance, well over the engines (theirs at most
+ * ~0.54, engine-loops.ts), the engines lowered by ~4 dB when it races.
  */
 export const GEIGER_RANGE = 40;
 export const GEIGER_NEAR = 3;
@@ -14,7 +16,7 @@ export const GEIGER_NEAR = 3;
 export const GEIGER_SLOW = 1;
 export const GEIGER_FAST = 30;
 
-export const GEIGER_CLICKS = [1, 2, 3].map(
+export const GEIGER_CLICKS = [1, 2, 3, 4].map(
   (n) => `assets/sfx/arena/geiger-${n}.mp3`
 );
 
@@ -35,9 +37,42 @@ export function geigerRate(metres: number | null): number {
   return GEIGER_SLOW + (GEIGER_FAST - GEIGER_SLOW) * t * t;
 }
 
-/** A click's volume (0 to 1, times the effects' one), `metres` away */
+/** A click's volume (times the effects' one), `metres` away: high, a bit more closer */
 export function geigerVolume(metres: number): number {
-  return 0.45 + 0.4 * closeness(metres);
+  return GEIGER_LOUD + 0.2 * closeness(metres);
+}
+export const GEIGER_LOUD = 0.9;
+
+/**
+ * The most a click is played at, the effects' volume taken in (its files peak at
+ * -1 dB: never over 0 dB, no clipping)
+ */
+export const GEIGER_CEILING = 1.1;
+
+/**
+ * The volume to give playFile (which multiplies it by the effects' one): the click's,
+ * kept under GEIGER_CEILING once multiplied; 0 when muted (`master` 0) or no effects
+ */
+export function geigerLevel(
+  volume: number,
+  effects: number,
+  master: number
+): number {
+  if (master <= 0 || effects <= 0) {
+    return 0;
+  }
+  return Math.min(volume, GEIGER_CEILING / effects);
+}
+
+/** The engines lowered when it races: -4 dB from 8 clicks a second, all from 12 */
+export const GEIGER_DUCK = 10 ** (-4 / 20);
+const DUCK_FROM = 8;
+const DUCK_FULL = 12;
+
+/** The engines' factor (1: as they are) at `rate` clicks a second */
+export function geigerDuck(rate: number): number {
+  const t = Math.min(1, Math.max(0, (rate - DUCK_FROM) / (DUCK_FULL - DUCK_FROM)));
+  return 1 + (GEIGER_DUCK - 1) * t;
 }
 
 /** The time to the next click (ms): exponential, `rate` a second; `u` in [0, 1) */
@@ -62,6 +97,8 @@ export interface GeigerClick {
  */
 export class GeigerCounter {
   private nextAt = -1;
+  /** Its rate now (clicks a second, 0: silent): the engines' ducking */
+  rate = 0;
 
   constructor(private readonly random: () => number = Math.random) {}
 
@@ -77,6 +114,7 @@ export class GeigerCounter {
   ) {
     const metres = px === null ? null : px * METRES_PER_PX;
     const rate = geigerRate(metres);
+    this.rate = rate;
     if (metres === null || rate <= 0) {
       this.nextAt = -1;
       return;
@@ -100,5 +138,6 @@ export class GeigerCounter {
 
   reset() {
     this.nextAt = -1;
+    this.rate = 0;
   }
 }

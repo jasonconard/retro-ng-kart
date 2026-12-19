@@ -1,10 +1,15 @@
+import { ENGINE_BOOST, ENGINE_VOLUME_LOAD } from "../race/engine-loops";
 import {
+  GEIGER_CEILING,
   GEIGER_CLICKS,
+  GEIGER_DUCK,
   GEIGER_FAST,
   GEIGER_SLOW,
   GeigerClick,
   GeigerCounter,
+  geigerDuck,
   geigerGap,
+  geigerLevel,
   geigerRate,
   geigerVolume,
 } from "./geiger";
@@ -42,7 +47,31 @@ describe("the Épidémie's Geiger counter", () => {
 
   it("gets a bit louder when closer", () => {
     expect(geigerVolume(3)).toBeGreaterThan(geigerVolume(35));
-    expect(geigerVolume(0)).toBeLessThanOrEqual(1);
+    expect(geigerVolume(0)).toBeLessThanOrEqual(GEIGER_CEILING);
+  });
+
+  it("is played well over the engines, never over its ceiling, silent when muted", () => {
+    const loudestEngine = ENGINE_VOLUME_LOAD * ENGINE_BOOST.volume;
+    for (const metres of [39, 20, 3]) {
+      // (the player's own sound: no fading by distance, about +5 dB over the engines)
+      expect(geigerVolume(metres)).toBeGreaterThan(loudestEngine * 1.6);
+      for (const effects of [0.3, 0.8, 1, 1.6]) {
+        const level = geigerLevel(geigerVolume(metres), effects, 1);
+        expect(level * effects).toBeLessThanOrEqual(GEIGER_CEILING + 1e-9);
+        expect(level).toBeGreaterThan(0);
+      }
+      expect(geigerLevel(geigerVolume(metres), 0.8, 0)).toBe(0);
+      expect(geigerLevel(geigerVolume(metres), 0, 1)).toBe(0);
+    }
+  });
+
+  it("lowers the engines by about 4 dB once it races past 10 clicks a second", () => {
+    expect(geigerDuck(0)).toBe(1);
+    expect(geigerDuck(5)).toBe(1);
+    expect(geigerDuck(10)).toBeLessThan(1);
+    expect(geigerDuck(10)).toBeGreaterThan(GEIGER_DUCK);
+    expect(geigerDuck(30)).toBeCloseTo(GEIGER_DUCK, 9);
+    expect(20 * Math.log10(geigerDuck(30))).toBeCloseTo(-4, 6);
   });
 
   it("waits an exponential time: its mean, one over the rate", () => {
@@ -51,7 +80,7 @@ describe("the Épidémie's Geiger counter", () => {
     expect(geigerGap(4, 1 - Math.exp(-1))).toBeCloseTo(250, 5);
   });
 
-  it("plays about the rate's clicks a second, each file one of the three", () => {
+  it("plays about the rate's clicks a second, each file one of the four", () => {
     let seed = 1;
     const random = () => {
       seed = (seed * 16_807) % 2_147_483_647;

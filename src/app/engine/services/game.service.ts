@@ -101,7 +101,12 @@ import {
   BattleHud,
   hudKart,
 } from "../arena/arena-hud";
-import { GeigerClick, GeigerCounter } from "../arena/geiger";
+import {
+  GeigerClick,
+  GeigerCounter,
+  geigerDuck,
+  geigerLevel,
+} from "../arena/geiger";
 import { createArenaMode, isElimination } from "../arena/arena-games";
 import { RacerItem } from "../models/racerItem";
 import { CircuitSprite, SpritePosition } from "../models/circuitSprite";
@@ -497,7 +502,11 @@ export class GameService {
   private readonly geigerClick = (click: GeigerClick) =>
     this.audioService.playFile(
       click.url,
-      click.volume,
+      geigerLevel(
+        click.volume,
+        this.audioService.effectsGain,
+        this.audioService.masterGain
+      ),
       click.rate,
       "effects",
       click.delay
@@ -1799,6 +1808,7 @@ export class GameService {
       PHYSICS_STEP,
       this.geigerClick
     );
+    this.audioService.setEngineDuck(geigerDuck(this.geiger.rate));
     for (let i = this.active.length - 1; i >= 0; i--) {
       const racer = this.active[i];
       if (racer.outAt >= 0) {
@@ -3278,6 +3288,7 @@ export class GameService {
     this.arenaMode?.dispose();
     this.arenaMode = null;
     this.geiger.reset();
+    this.audioService.setEngineDuck(1);
     this.minimap?.dispose();
     this.minimap = null;
     this.heads.clear();

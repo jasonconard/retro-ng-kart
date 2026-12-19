@@ -41,6 +41,9 @@ export class AudioService {
   private master = 1;
   private music = 1;
   private effects = 1;
+  /** The engines' ducking (setEngineDuck): now, wanted */
+  private duck = 1;
+  private duckTarget = 1;
   /** The ambience's gain (nature, weather, animals: its own slider) */
   private ambience = 1;
   /**
@@ -547,6 +550,8 @@ export class AudioService {
       ? Math.min(0.1, Math.max(0, (now - this.engineAt) / 1000))
       : 1 / 60;
     this.engineAt = now;
+    // (lowered under a loud sound of the player's, eased: the Geiger counter)
+    this.duck += (this.duckTarget - this.duck) * Math.min(1, dt * 5);
     const heard = new Map<Racer, number>([[racer, 1]]);
     for (const near of nearEngines(
       racer,
@@ -567,8 +572,27 @@ export class AudioService {
         continue;
       }
       const tone: EngineTone = slot.rev.step(kart, dt, loop);
-      slot.voice.set(tone.rate, this.master > 0 ? tone.volume * hear : 0);
+      slot.voice.set(
+        tone.rate,
+        this.master > 0 ? tone.volume * hear * this.duck : 0
+      );
     }
+  }
+
+  /**
+   * The engines lowered (a factor, 1: as they are), eased over a few frames: under
+   * the Épidémie's Geiger counter racing (engine/arena/geiger.ts geigerDuck)
+   */
+  setEngineDuck(factor: number) {
+    this.duckTarget = factor;
+  }
+
+  /** The effects' volume, the master one (0: muted) */
+  get effectsGain(): number {
+    return this.effects;
+  }
+  get masterGain(): number {
+    return this.master;
   }
 
   /** Is this sound music (else an effect) */
