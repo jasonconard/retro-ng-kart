@@ -53,6 +53,8 @@ from open_lands import (lay as lay_open_lands, light as open_light,
 from gorge_track import (decal as gorge_decal, lay_bed as lay_gorge_bed,
                          lay_tunnel as lay_gorge_tunnel, low_walls as gorge_walls,
                          ribbon as gorge_ribbon)
+from lava_track import (decals as lava_decals, lay_bed as lay_lava_bed,
+                        low_walls as lava_walls, ribbon as lava_ribbon)
 from bridges import BRIDGE_TYPES, lay_bridges, level_deck
 from circuits import (CIRCUITS, decal_image, map_size, night_glow, raised_towers,
                       rune_spots, square_cells, start_px, stamp_circuits, track_px)
@@ -2880,6 +2882,32 @@ def lay_gorge_track(fin):
     return gone, roads, halves
 
 
+def lay_lava_track(fin):
+    """Lava Works' track on the crater's floor (lava_track.py lay_bed: its pieces on the
+    ground, their bed in the heights, the lava taken out under them), recorded as
+    lay_gorge_track records Gorge rouage's. Returns the cells its props are removed
+    from, its pieces as roads (px: their ribbons) and their half widths"""
+    road, gone, laid = lay_lava_bed(fin["h"], fin["attrs"], fin["lava"], CELL)
+    road &= ~fin["water"] & ~fin["lava"] & ~fin["bridge"]
+    fin["road"] |= road
+    fin["attrs"] |= np.where(road, A_ROAD, 0).astype(np.uint8)
+    roads, halves = [], []
+    for piece in laid:
+        path = piece["xy"][::4] / CELL
+        rdist, nearest = path_distance(path)
+        nearer = rdist < fin["road_dist"]
+        offset = len(fin["road_path"])
+        fin["road_dist"] = np.where(nearer, rdist, fin["road_dist"])
+        fin["road_x"] = np.where(nearer, path[nearest, 0], fin["road_x"])
+        fin["road_y"] = np.where(nearer, path[nearest, 1], fin["road_y"])
+        fin["road_i"] = np.where(nearer, offset + nearest, fin["road_i"])
+        fin["road_p"] = np.where(nearer, piece["z"][::4][nearest], fin["road_p"])
+        fin["road_path"] = np.concatenate([fin["road_path"], path])
+        roads.append(lava_ribbon(piece))
+        halves.append(int(piece["half"]))
+    return gone, roads, halves
+
+
 #: px: the ground under a building moved more than this by the late circuits and roads
 #: (their squares eased into the island's, their roads' profiles): the building gone
 LATE_MOVED = 2.0
@@ -3107,6 +3135,13 @@ def export(data, out_dir, holes=()):
     # removed), on the gorge's relief as laid
     track_gone, track_roads, track_halves = lay_gorge_track(fin)
     late_road |= track_gone
+    # Lava Works' track on the crater's floor (lava_track.py: step 2 of its project;
+    # the pieces on the ground: the straight, the twisted ribbons, the foot of 9; their
+    # bed over the lava, their road, their props removed; the decks come later)
+    lava_gone, lava_roads, lava_halves = lay_lava_track(fin)
+    late_road |= lava_gone
+    track_roads += lava_roads
+    track_halves += lava_halves
     gone = late_mask | late_road
     props = [p for p in props if not gone[min(H - 1, max(0, int(round(p[2] / CELL)))),
                                           min(W - 1, max(0, int(round(p[1] / CELL))))]]
@@ -3388,6 +3423,8 @@ def export(data, out_dir, holes=()):
                                          own=gorge_mask)
     tunnels = tunnels + mine_tunnels
     props += gorge_walls(PROP_TYPES)
+    # (the low wall between Lava Works' two twisted ribbons, lava_track.py)
+    props += lava_walls(PROP_TYPES)
     props, crater_spots = dress_crater(
         fin, props, PROP_TYPES, CELL, crater, track_px(crater),
         (circuit_features(crater) or {}).get("antiGravity", []), HUB_PROP_SCALE,
@@ -3870,7 +3907,8 @@ def export(data, out_dir, holes=()):
     # streets', packed into atlas pages (decal_atlas.py)
     decal_pages, decal_entries = write_atlas(
         [decal_image(c, [(resample_px(r), 26) for r in data["roads"]], SEED + 2860)
-         for c in CIRCUITS] + [gorge_decal(SEED + 3200)] + farm_decals(fin), out_dir)
+         for c in CIRCUITS] + [gorge_decal(SEED + 3200)] + lava_decals(SEED + 8000) +
+        farm_decals(fin), out_dir)
     # The boost pads on the long empty roads' straights (last: nothing else moves;
     # their ground's height the exported one, boost_pads.py)
     pad_boxes = []

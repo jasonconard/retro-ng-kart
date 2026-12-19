@@ -103,10 +103,12 @@ POOLS = [
     # the great lake round the chimney, its south-east basin
     (109.0, 146.0, 400.0, 400.0, 0.0),
     (273.0, 546.0, 215.0, 200.0, 30.0),
-    # the ravine under the rings' jump (north-west)
-    (-136.0, -691.0, 250.0, 120.0, -20.0),
-    # the low west zone (the twisted ribbons')
-    (-800.0, 200.0, 200.0, 185.0, 70.0),
+    # the ravine under the rings' jump (north-west: across its flight, lava_track.py
+    # FLIGHT, its ramp and its landing on dry ground beyond its banks)
+    (-311.0, -772.0, 90.0, 150.0, 162.0),
+    # the low west zone along the twisted ribbons (lava_track.py S7: their two lanes
+    # over it, the lava round them)
+    (-886.0, -36.0, 300.0, 210.0, 118.0),
 ]
 BANK = 60.0
 #: The chimney in the lake (px from CENTRE: dx, dy; its foot's radius, height over the
@@ -115,8 +117,9 @@ VENT = (109.0, 146.0, 95.0, 70.0, 26.0, 18.0)
 #: px along the wall's foot kept dry and flat (the track's ring)
 FREE = 250.0
 
-#: The site: on the floor, south, by the future stands (px from CENTRE)
-SITE = (-50.0, 1060.0)
+#: The site: on the floor, south, by the future stands (px from CENTRE): on the
+#: track's start straight (lava_track.py S1), its arch across it
+SITE = (-50.0, 960.0)
 #: The volcano observatory (open_lands.py): on the north-east rim, over the plunge
 #: (degrees, radius px)
 OBSERVATORY = (305.0, CREST_R - 20.0)
