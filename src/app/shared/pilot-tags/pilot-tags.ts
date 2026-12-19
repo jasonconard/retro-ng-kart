@@ -3,6 +3,7 @@ import { Racer } from "../../engine/models/racer";
 import { pilotLook, portraitUrl } from "../../engine/kart3d/kart3d-looks";
 import { METRES_PER_PX } from "../speedometer/speedometer";
 import { newPin, pinToScreen } from "../arena-hud/screen-pin";
+import type { ArcBox } from "../hearts-arc/hearts-arc";
 
 /**
  * The pilots' tags over the karts (the Pencil mock-up « 13 · Arènes », section 11):
@@ -11,7 +12,8 @@ import { newPin, pinToScreen } from "../arena-hud/screen-pin";
  * far, the avatar alone; about the same size on the screen (70 % to 105 %); out of
  * view, a rival closer than 60 m pinned on the edge with an arrow and its distance;
  * very close (under 8 m) it fades away; behind a wall, half see-through; never over
- * the player's kart; 7 at most; overlapping tags pushed apart (the nearest in front).
+ * the player's kart nor its hearts' arc (a Bataille: pushed up over it); 7 at most;
+ * overlapping tags pushed apart (the nearest in front).
  *
  * The DOM (pilot-tags.component.ts: 7 tags made once) is only moved: transform and
  * opacity each frame, its texts and picture when its kart changes. Nothing allocated
@@ -95,6 +97,32 @@ export function tagKind(
 }
 
 /**
+ * Pushes up over the player's hearts' arc (`avoid`, layer px) the tags in view
+ * overlapping it (their boxes centred on x, bottom on y); `ys` changed in place.
+ */
+export function clearArc(
+  count: number,
+  xs: readonly number[],
+  ys: number[],
+  widths: readonly number[],
+  heights: readonly number[],
+  kinds: readonly TagKind[],
+  avoid: ArcBox
+) {
+  for (let i = 0; i < count; i++) {
+    if (kinds[i] === "edge") {
+      continue;
+    }
+    const half = widths[i] / 2;
+    const overlapX = xs[i] + half > avoid.left && xs[i] - half < avoid.right;
+    const overlapY = ys[i] > avoid.top && ys[i] - heights[i] < avoid.bottom;
+    if (overlapX && overlapY) {
+      ys[i] = avoid.top - 2;
+    }
+  }
+}
+
+/**
  * Pushes apart the tags overlapping (their boxes centred on x, bottom on y): the
  * nearest first stays, each next one goes up over those it overlaps. `order` gives
  * them nearest first; `ys` changed in place.
@@ -156,6 +184,7 @@ export class PilotTags {
   private readonly slots: Slot[];
   private readonly at = new Vector3();
   private readonly pin = newPin();
+  private readonly avoid: ArcBox = { left: 0, top: 0, right: 0, bottom: 0 };
   // The candidates of a frame (grown when there are more karts, never per frame)
   private racers: (Racer | null)[] = [];
   private metres: number[] = [];
@@ -209,7 +238,8 @@ export class PilotTags {
 
   /**
    * Each frame: the karts' tags placed. `box` the canvas's client rect; the karts' 3D
-   * objects (racer.design.obj) already placed for the frame.
+   * objects (racer.design.obj) already placed for the frame; `arc` the player's hearts'
+   * arc on the screen (client px; null: none), kept clear.
    */
   update(
     camera: Camera,
@@ -217,7 +247,8 @@ export class PilotTags {
     racers: readonly Racer[],
     player: Racer,
     labels: PilotLabels,
-    game: PilotTagsHost
+    game: PilotTagsHost,
+    arc: ArcBox | null = null
   ) {
     if (labels === "none") {
       this.clear();
@@ -238,7 +269,15 @@ export class PilotTags {
       const at = this.at
         .set(obj.position.x, obj.position.y, obj.position.z + OVER_KART)
         .project(camera);
-      const pin = pinToScreen(at.x, at.y, at.z, box, host, EDGE_MARGIN, this.pin);
+      const pin = pinToScreen(
+        at.x,
+        at.y,
+        at.z,
+        box,
+        host,
+        EDGE_MARGIN,
+        this.pin
+      );
       const kind = tagKind(metres, !pin.out, labels);
       if (!kind) {
         continue;
@@ -267,6 +306,23 @@ export class PilotTags {
       order[b + 1] = i;
     }
     const shown = Math.min(count, this.slots.length);
+    if (arc) {
+      // (the arc in the layer's px)
+      const avoid = this.avoid;
+      avoid.left = arc.left - host.left;
+      avoid.right = arc.right - host.left;
+      avoid.top = arc.top - host.top;
+      avoid.bottom = arc.bottom - host.top;
+      clearArc(
+        count,
+        this.xs,
+        this.ys,
+        this.widths,
+        this.heights,
+        this.kinds,
+        avoid
+      );
+    }
     // (the pinned ones keep their place on the edge: only those in view pushed apart)
     spreadTags(shown, order, this.xs, this.ys, this.widths, this.heights);
     // Each kart shown keeps its tag; the others take the free ones

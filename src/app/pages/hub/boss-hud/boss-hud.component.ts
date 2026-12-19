@@ -20,12 +20,10 @@ import { bossInfo } from "../../../engine/hub/boss/boss-catalog";
 import type { BossReward } from "../../../engine/hub/boss/boss.service";
 import { StartGaugeComponent } from "../../../shared/start-gauge/start-gauge.component";
 import { IconComponent } from "../../../menu/ui/icon.component";
-import {
-  HeartState,
-  heartArc,
-  heartStates,
-  heartsShown,
-} from "../../../engine/hub/boss/boss-hearts";
+import { heartsShown } from "../../../shared/hearts-arc/hearts-arc";
+import { HeartsArcComponent } from "../../../shared/hearts-arc/hearts-arc.component";
+
+export { HEART_BURST_TIME } from "../../../shared/hearts-arc/hearts-arc";
 
 const NOTICES: Record<NonNullable<HubRaceHud["notice"]>, string> = {
   missed: "Retour dans l'arène",
@@ -75,9 +73,6 @@ const PHASE_TAGS: Readonly<Record<string, readonly string[]>> = {
 /** The « Touchable » sights at most (Wukong and his two clones) */
 const TARGETS = 3;
 
-/** A lost heart's burst's time on screen (ms) */
-export const HEART_BURST_TIME = 700;
-
 /** The phase banner's time on screen (ms) */
 const BANNER_TIME = 2200;
 
@@ -113,7 +108,12 @@ export function bossTime(ms: number): string {
   selector: "app-boss-hud",
   templateUrl: "./boss-hud.component.html",
   styleUrls: ["./boss-hud.component.scss"],
-  imports: [StartGaugeComponent, IconComponent, NgTemplateOutlet],
+  imports: [
+    StartGaugeComponent,
+    IconComponent,
+    NgTemplateOutlet,
+    HeartsArcComponent,
+  ],
   host: {
     "[class.enraged]": "enraged() && !boss().outcome",
     "[class.covering]": "showIntro() || !!boss().outcome",
@@ -137,8 +137,10 @@ export class BossHudComponent {
   readonly targetSlots = Array.from({ length: TARGETS }, (_, i) => i);
   private readonly bubbleSlot =
     viewChild<ElementRef<HTMLElement>>("bubbleSlot");
-  private readonly heartsSlot =
-    viewChild<ElementRef<HTMLElement>>("heartsSlot");
+  /** The hearts' arc (the shared component's host: placed by the hub) */
+  private readonly heartsSlot = viewChild(HeartsArcComponent, {
+    read: ElementRef,
+  });
   private readonly gaugeSlot = viewChild<ElementRef<HTMLElement>>("gaugeSlot");
 
   readonly boss = computed(() => this.hud().boss!);
@@ -185,21 +187,6 @@ export class BossHudComponent {
   readonly fighting = computed(() =>
     heartsShown(this.showIntro(), this.boss().outcome)
   );
-  /** The health before the last hit, while its lost hearts burst (null: none) */
-  readonly lostFrom = signal<number | null>(null);
-  /** The hearts' arc's places (by their count) */
-  private readonly arc = computed(() => heartArc(this.boss().playerMaxHp));
-  /** The player's hearts in their arc, left to right (their state, their place) */
-  readonly hearts = computed(() => {
-    const boss = this.boss();
-    const arc = this.arc();
-    const states: HeartState[] = heartStates(
-      boss.playerHp,
-      boss.playerMaxHp,
-      this.lostFrom() ?? boss.playerHp
-    );
-    return states.map((state, i) => ({ state, ...arc[i] }));
-  });
   readonly notice = computed(() => {
     const notice = this.hud().notice;
     return notice ? NOTICES[notice] : null;
@@ -244,35 +231,6 @@ export class BossHudComponent {
       this.hub.bossTargetSlots = [];
       this.hub.bossTagSlot = null;
       this.hub.bossBubbleSlot = null;
-    });
-    // A hit: the hearts it took burst a moment
-    let hpBefore: number | null = null;
-    let burstTimer: ReturnType<typeof setTimeout> | null = null;
-    effect(() => {
-      const hp = this.boss().playerHp;
-      untracked(() => {
-        const before = hpBefore;
-        hpBefore = hp;
-        if (before === null || hp >= before) {
-          if (before !== null && hp > before) {
-            this.lostFrom.set(null);
-          }
-          return;
-        }
-        this.lostFrom.set(Math.max(before, this.lostFrom() ?? before));
-        if (burstTimer) {
-          clearTimeout(burstTimer);
-        }
-        burstTimer = setTimeout(
-          () => this.lostFrom.set(null),
-          HEART_BURST_TIME
-        );
-      });
-    });
-    destroyRef.onDestroy(() => {
-      if (burstTimer) {
-        clearTimeout(burstTimer);
-      }
     });
     // A phase beginning: its banner a moment
     let shown = 0;

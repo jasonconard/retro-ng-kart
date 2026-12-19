@@ -1,4 +1,8 @@
+import { PerspectiveCamera } from "three";
 import {
+  HEART_BURST_TIME,
+  HeartsArcPlacer,
+  battleHeartsShown,
   HEART_GAP,
   HEART_HEIGHT,
   HEART_MARGIN,
@@ -10,7 +14,7 @@ import {
   heartScale,
   heartStates,
   heartsShown,
-} from "./boss-hearts";
+} from "./hearts-arc";
 
 describe("boss hearts' arc", () => {
   it("lays 5 hearts on an 80° arc, the middle one the highest, tilted -16..16°", () => {
@@ -130,5 +134,82 @@ describe("boss hearts' states", () => {
     expect(heartsShown(true, null)).toBe(false);
     expect(heartsShown(false, "won")).toBe(false);
     expect(heartsShown(false, "lost")).toBe(false);
+  });
+});
+
+describe("a Bataille's hearts' arc", () => {
+  it("shows in play, hides after the end and under the scores", () => {
+    expect(battleHeartsShown(false, -1, false)).toBe(true);
+    expect(battleHeartsShown(true, -1, false)).toBe(false);
+    expect(battleHeartsShown(false, -1, true)).toBe(false);
+  });
+
+  it("keeps the last heart's burst a moment on a knock-out, then hides", () => {
+    expect(battleHeartsShown(true, 0, false)).toBe(true);
+    expect(battleHeartsShown(true, HEART_BURST_TIME - 1, false)).toBe(true);
+    expect(battleHeartsShown(true, HEART_BURST_TIME, false)).toBe(false);
+    expect(battleHeartsShown(true, 10, true)).toBe(false);
+  });
+});
+
+describe("the hearts' arc placed", () => {
+  const screen = {
+    left: 0,
+    top: 0,
+    width: 844,
+    height: 390,
+    right: 844,
+    bottom: 390,
+    x: 0,
+    y: 0,
+  } as DOMRect;
+
+  /** An element's style as written (not parsed) */
+  function element(): HTMLElement {
+    return { style: {}, offsetParent: null } as unknown as HTMLElement;
+  }
+
+  function camera(): PerspectiveCamera {
+    const camera = new PerspectiveCamera(60, 844 / 390, 1, 1000);
+    camera.position.set(0, 0, 100);
+    camera.lookAt(0, 0, 0);
+    camera.updateMatrixWorld();
+    return camera;
+  }
+
+  it("goes over the point, writes its transform once while still, its box known", () => {
+    const placer = new HeartsArcPlacer();
+    const slot = element();
+    const view = camera();
+    placer.place(slot, view, screen, 0, 0, 0, 3, null);
+    expect(slot.style.visibility).toBe("visible");
+    expect(slot.style.transform).toBe(
+      "translate(422.0px, 195.0px) scale(1.000)"
+    );
+    expect(placer.shown).toBe(true);
+    const size = heartArcSize(3);
+    expect(placer.box.left).toBeCloseTo(422 - size.half, 3);
+    expect(placer.box.top).toBeCloseTo(195 - size.height, 3);
+    expect(placer.box.bottom).toBeCloseTo(195, 3);
+    // (still: not written again)
+    slot.style.transform = "none";
+    placer.place(slot, view, screen, 0, 0, 0, 3, null);
+    expect(slot.style.transform).toBe("none");
+  });
+
+  it("hides behind the camera and when told, once", () => {
+    const placer = new HeartsArcPlacer();
+    const slot = element();
+    const view = camera();
+    placer.place(slot, view, screen, 0, 0, 0, 3, null);
+    placer.place(slot, view, screen, 0, 0, 200, 3, null);
+    expect(slot.style.visibility).toBe("hidden");
+    expect(placer.shown).toBe(false);
+    placer.place(slot, view, screen, 0, 0, 0, 3, null);
+    placer.hide(slot);
+    expect(slot.style.visibility).toBe("hidden");
+    slot.style.visibility = "x";
+    placer.hide(slot);
+    expect(slot.style.visibility).toBe("x");
   });
 });

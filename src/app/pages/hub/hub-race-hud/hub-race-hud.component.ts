@@ -3,6 +3,7 @@ import {
   Component,
   computed,
   input,
+  viewChild,
 } from "@angular/core";
 import { HubRaceHud } from "../../../engine/hub/race/hub-race";
 import { StartGaugeComponent } from "../../../shared/start-gauge/start-gauge.component";
@@ -47,6 +48,8 @@ export class HubRaceHudComponent {
   readonly touch = input(false);
   /** A race together: the players' karts loaded, of those racing (null: unknown) */
   readonly readies = input<{ n: number; of: number } | null>(null);
+  /** A battle's arena HUD (its hearts' arc: placed by the hub) */
+  readonly arena = viewChild(ArenaHudComponent);
 
   readonly notice = computed(() => {
     const hud = this.hud();

@@ -51,6 +51,36 @@ describe("ArenaHudComponent", () => {
     expect(element.querySelectorAll(".head.out").length).toBe(1);
   });
 
+  it("draws the player's hearts in an arc in a battle, its host for the game", async () => {
+    await show(battle({ hearts: 2, maxHearts: 4 }));
+    const arc = fixture.componentInstance.heartsArc()
+      ?.nativeElement as HTMLElement;
+    expect(arc?.tagName).toBe("APP-HEARTS-ARC");
+    const states = [...arc.querySelectorAll(".heart")].map((heart) =>
+      heart.className.replace("heart ", "")
+    );
+    expect(states).toEqual(["full", "full", "empty", "empty"]);
+    await show(battle({ hearts: 1, maxHearts: 4 }));
+    expect(arc.querySelectorAll(".heart.burst").length).toBe(1);
+    // (its hearts still in the left column too: the mock-up's rules)
+    expect(element.querySelectorAll(".box.hearts svg").length).toBe(4);
+  });
+
+  it("has no hearts' arc in another game, nor once the battle is gone", async () => {
+    await show(battle());
+    expect(fixture.componentInstance.heartsArc()).toBeDefined();
+    const virus: VirusHud = {
+      game: "virus",
+      infected: false,
+      healthy: 4,
+      total: 5,
+    };
+    await show(virus);
+    expect(fixture.componentInstance.heartsArc()).toBeUndefined();
+    await show(null);
+    expect(element.querySelector("app-hearts-arc")).toBeNull();
+  });
+
   it("announces a hit for 3 s, one at a time", async () => {
     await show(battle());
     expect(element.querySelector(".news")).toBeNull();
@@ -75,7 +105,7 @@ describe("ArenaHudComponent", () => {
     await show(bomb);
     expect(element.querySelector(".edges.red")).not.toBeNull();
     expect(element.querySelector(".countdown .count")?.textContent).toContain(
-      "3,4",
+      "3,4"
     );
     expect(fixture.nativeElement.classList).toContain("target");
   });
