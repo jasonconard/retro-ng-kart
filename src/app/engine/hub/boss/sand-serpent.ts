@@ -1,4 +1,11 @@
 import { Point } from "../../models/point";
+import {
+  BossEvents,
+  BossFoe,
+  BossPrey,
+  BossRadarMarks,
+  BossTarget,
+} from "./boss-foe";
 
 /**
  * The Sand Serpent's moves (the first boss: its desert arena, hub-boss.ts), pure: no
@@ -173,7 +180,7 @@ export interface SerpentPart {
 }
 
 /** What happened in a step (the fight's, the view's, the sounds') */
-export interface SerpentEvents {
+export interface SerpentEvents extends BossEvents {
   /** Its warning began (it rumbles under the sand) */
   warned: boolean;
   /** It came out (its rocks thrown) / dived back */
@@ -186,24 +193,10 @@ export interface SerpentEvents {
   died: boolean;
 }
 
-/** The kart as the serpent sees it */
-export interface SerpentPrey {
-  x: number;
-  y: number;
-  /** Its move over the last tick (px) */
-  vx: number;
-  vy: number;
-  /** In the air (a jump): nothing on the ground reaches it */
-  airborne: boolean;
-  /**
-   * Where it faces (rad: it heads to (sin, cos)), the chase camera's way, and its
-   * turn over the last tick (rad); unknown: its move's way, no turn
-   */
-  heading?: number;
-  turn?: number;
-}
+/** The kart as the serpent sees it (every boss's: boss-foe.ts) */
+export type SerpentPrey = BossPrey;
 
-export class SandSerpent {
+export class SandSerpent implements BossFoe {
   hp = SERPENT_HP;
   state: SerpentState = "buried";
   /** Where it comes out, where it dives (its warning zones) */
@@ -239,6 +232,48 @@ export class SandSerpent {
 
   get phase(): number {
     return serpentPhase(this.hp);
+  }
+
+  get maxHp(): number {
+    return SERPENT_HP;
+  }
+
+  get phases(): number {
+    return SERPENT_PHASES.length;
+  }
+
+  get notches(): readonly number[] {
+    return SERPENT_PHASES.slice(1).map((phase) => phase.from);
+  }
+
+  /** Out of the sand: it can be hurt (the « Touchable » sight) */
+  weak(): boolean {
+    return this.out;
+  }
+
+  /** No help bubble: its warnings on the ground say it all */
+  anchor(): null {
+    return null;
+  }
+
+  bubble(): null {
+    return null;
+  }
+
+  /** Hit by an object: a missile, a rock's blast (`hit`) */
+  struckBy(kind: "missile" | "rock", now: number): boolean {
+    return this.hit(kind === "missile" ? MISSILE_DAMAGE : ROCK_DAMAGE, now);
+  }
+
+  /** The radar: its head out, the warning where it comes out (else dives back) */
+  radarMarks(now: number): BossRadarMarks {
+    let warning: Point | null = null;
+    if (this.exitWarning(now) !== null) {
+      warning = this.exit;
+    } else if (this.diveWarning(now) !== null) {
+      warning = this.dive;
+    }
+    return { body: this.target(), warning };
   }
 
   get phaseInfo(): SerpentPhase {
@@ -287,7 +322,7 @@ export class SandSerpent {
    * Where an object aimed at it goes, null: under the sand. Its head while out (else
    * its highest part out): where, its middle's height over the ground (px), its size
    */
-  target(): (Point & { z: number; radius: number }) | null {
+  target(): BossTarget | null {
     if (!this.out) {
       return null;
     }
@@ -584,12 +619,16 @@ export class SandSerpent {
   }
 }
 
-/** A point kept inside the arena (EDGE_KEEP from its edge) */
-function keepInside(point: Point, arena: Point & { radius: number }): Point {
+/** A point kept inside the arena (`keep` from its edge, EDGE_KEEP by default) */
+export function keepInside(
+  point: Point,
+  arena: Point & { radius: number },
+  keep = EDGE_KEEP
+): Point {
   const dx = point.x - arena.x;
   const dy = point.y - arena.y;
   const dist = Math.hypot(dx, dy);
-  const max = arena.radius - EDGE_KEEP;
+  const max = arena.radius - keep;
   return dist <= max
     ? point
     : { x: arena.x + (dx / dist) * max, y: arena.y + (dy / dist) * max };

@@ -41,7 +41,8 @@ $line: rgba(255, 255, 255, 0.2);
     --hp: linear-gradient(180deg, #ffb15c 0%, #ff6a2b 100%);
   }
 
-  &.phase-2 {
+  &.phase-2,
+  &.phase-3 {
     --phase: #{$rr-red};
     --phase-bg: rgba(255, 79, 94, 0.2);
     --hp: linear-gradient(180deg, #ff7a85 0%, #d41e4a 100%);
@@ -309,6 +310,40 @@ $line: rgba(255, 255, 255, 0.2);
   text-align: center;
 }
 
+// (its bottom middle over the boss's head: the hub moves it)
+.bubble-slot {
+  position: fixed;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  will-change: transform;
+}
+
+// (the mock-up's « Bulle d'aide »: a dark panel, a gold rim, a warning icon)
+.bubble {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  transform: translateX(-50%);
+  border-radius: 12px;
+  background: rgba(8, 18, 29, 0.9);
+  outline: 1.5px solid $rr-gold;
+  outline-offset: -0.75px;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 800;
+  white-space: nowrap;
+
+  app-icon {
+    font-size: 12px;
+    color: $rr-gold;
+  }
+}
+
 // ---- The last phase's edges, a phase's banner, the notices ----
 
 .edges {
@@ -350,7 +385,8 @@ $line: rgba(255, 255, 255, 0.2);
   outline-offset: -0.75px;
   animation: banner 0.35s ease-out;
 
-  &.phase-2 {
+  &.phase-2,
+  &.phase-3 {
     --phase: #{$rr-red};
   }
 

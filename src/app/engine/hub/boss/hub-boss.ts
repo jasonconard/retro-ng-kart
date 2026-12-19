@@ -9,26 +9,30 @@ import {
   HubRaceHud,
   SPIN_ACTIONS,
 } from "../race/hub-race";
-import { BossArena, BossInfo, HEAVY_DAMAGE, HIT_DAMAGE } from "./boss-catalog";
+import { PowersFoe } from "../../world/powers";
 import {
-  MISSILE_DAMAGE,
-  ROCK_DAMAGE,
-  SERPENT_HP,
-  SandSerpent,
-  SerpentEvents,
-} from "./sand-serpent";
+  BossArena,
+  BossId,
+  BossInfo,
+  HEAVY_DAMAGE,
+  HIT_DAMAGE,
+} from "./boss-catalog";
+import { BossEvents, BossFoe } from "./boss-foe";
+import { SandSerpent } from "./sand-serpent";
+import { Wukong } from "./wukong";
 
 /**
- * A boss fight on the island (the first: the Sand Serpent in its desert arena): run
+ * A boss fight on the island (the Sand Serpent in its desert arena, Wukong in his
+ * bamboo glade; each boss's moves its own, behind the common BossFoe: boss-foe.ts): run
  * as a race of the island (hub-race.ts: its dome, its countdown, its magnet carrying
  * the kart back inside, its item boxes through world/powers.ts), the player alone
  * against the boss, no AI. The boss has health points, the player too
  * (boss-catalog.ts playerBossHp: its weight, its accessory, its talent): an object
  * or a rock hitting the kart takes HIT_DAMAGE, a heavy hit HEAVY_DAMAGE; the boss's
- * own taken by the objects (sand-serpent.ts). The boss at 0: won; the player at 0:
+ * own taken by the objects (sand-serpent.ts, wukong.ts). The boss at 0: won; the player at 0:
  * lost; BOSS_END_DELAY later the outcome shows (retry, or back to the island).
  *
- * No drawing here (serpent-view.ts, the hub's), no result screen of the races: the
+ * No drawing here (serpent-view.ts, wukong-view.ts, the hub's), no result screen of the races: the
  * outcome is the boss HUD's (pages/hub/boss-hud).
  */
 
@@ -42,6 +46,8 @@ const RING_SHARE = 0.55;
 const RING_POINTS = 64;
 /** The kart's start: this share of the floor from the middle, facing it */
 const START_SHARE = 0.75;
+/** A blow's throw back fades this much a tick (its whole: its first step / (1 - this)) */
+const KNOCK_FADE = 0.8;
 
 export type BossOutcome = "won" | "lost";
 
@@ -51,8 +57,14 @@ export interface HubBossHud {
   name: string;
   hp: number;
   maxHp: number;
-  /** Its phase (0, 1, 2) */
+  /** Its phase (0 first), their count, their notches on its gauge (shares) */
   phase: number;
+  phases: number;
+  notches: readonly number[];
+  /** It can be hurt now (its weakness window: the « Touchable » sight) */
+  weak: boolean;
+  /** Its help bubble (« Bâton levé : il va frapper en arc ! »), null: none */
+  bubble: string | null;
   playerHp: number;
   playerMaxHp: number;
   outcome: BossOutcome | null;
@@ -63,7 +75,10 @@ export interface HubBossHud {
   radar: BossRadar;
 }
 
-/** The arena's mini-map: the kart (its heading, deg), the serpent out, its warning */
+/**
+ * The arena's mini-map: the kart (its heading, deg), the boss where it shows
+ * (`serpent`: named after the first, the serpent out, Wukong), its warning
+ */
 export interface BossRadar {
   player: { x: number; y: number; direction: number };
   serpent: { x: number; y: number } | null;
@@ -81,8 +96,29 @@ export interface HubBossHost extends HubRaceHost {
    * then taken by `playerHit`, as an object's)
    */
   strike?(racer: Racer, now: number, heavy: boolean): boolean;
-  /** The boss's moves (its sounds, its bursts) */
-  serpent?(events: SerpentEvents, now: number): void;
+  /** The boss's moves (its sounds, its bursts: each boss's own events) */
+  bossEvents?(events: BossEvents, now: number): void;
+}
+
+/** The boss of that id in its arena, its moves from `start` */
+export function makeBossFoe(
+  id: BossId,
+  arena: BossArena,
+  start: number,
+  random: () => number = Math.random
+): BossFoe {
+  switch (id) {
+    case "wukong": {
+      return new Wukong(arena, start, random);
+    }
+    case "sand-serpent": {
+      return new SandSerpent(
+        { x: arena.x, y: arena.y, radius: arena.radius },
+        start,
+        random
+      );
+    }
+  }
 }
 
 /** A boss's arena as a race of the island: its dome, its ring, its start */
@@ -158,7 +194,8 @@ function turnOf(from: number, to: number): number {
 }
 
 export class HubBossFight extends HubRace {
-  readonly serpent: SandSerpent;
+  /** The boss's moves (its health, its phases, its blows) */
+  readonly foe: BossFoe;
   playerHp: number;
   outcome: BossOutcome | null = null;
   /** The objects that touched the boss */
@@ -169,6 +206,8 @@ export class HubBossFight extends HubRace {
   private overAt = 0;
   private shown = false;
   private bossHudCache: HubRaceHud | null = null;
+  /** A blow's throw back still going (px a tick, fading) */
+  private readonly knock = { x: 0, y: 0 };
   private bossHudKey = "";
 
   constructor(
@@ -183,11 +222,39 @@ export class HubBossFight extends HubRace {
   ) {
     super(bossCourse(arena), rules, [player], bossHost, now);
     this.playerHp = playerMaxHp;
-    this.serpent = new SandSerpent(
-      { x: arena.x, y: arena.y, radius: arena.radius },
-      this.startTime,
-      random
-    );
+    this.foe = makeBossFoe(boss.id, arena, this.startTime, random);
+  }
+
+  /** The Sand Serpent's fight's serpent (another boss's: an error) */
+  get serpent(): SandSerpent {
+    if (!(this.foe instanceof SandSerpent)) {
+      throw new TypeError(`${this.boss.id} is no serpent`);
+    }
+    return this.foe;
+  }
+
+  /** Wukong's fight's Wukong, null: another boss */
+  get wukong(): Wukong | null {
+    return this.foe instanceof Wukong ? this.foe : null;
+  }
+
+  /**
+   * The boss as the objects see it (world/powers.ts): the missiles home in on its
+   * target, burst on its body in 3D, the rocks' blasts reach it; a hit counted by the
+   * boss (`onHit`: told when it took health)
+   */
+  powersFoe(onHit?: (now: number) => void): PowersFoe {
+    const foe = this.foe;
+    return {
+      target: () => (this.outcome ? null : foe.target()),
+      reached: (x, y, r) => foe.reached(x, y, r),
+      struck: (x, y, z, r) => foe.struck(x, y, z, r),
+      hit: (kind, _by, at) => {
+        if (this.bossHit(kind, at)) {
+          onHit?.(at);
+        }
+      },
+    };
   }
 
   /** The outcome shown (won or lost, its delay past) */
@@ -197,7 +264,7 @@ export class HubBossFight extends HubRace {
 
   override shift(pausedAt: number, waited: number) {
     super.shift(pausedAt, waited);
-    this.serpent.shift(waited);
+    this.foe.shift(waited);
     if (this.overAt > 0) {
       this.overAt += waited;
     }
@@ -234,7 +301,7 @@ export class HubBossFight extends HubRace {
     }
     this.items?.update(now);
     if (this.overAt === 0) {
-      const events = this.serpent.tick(now, {
+      const events = this.foe.tick(now, {
         x: player.x,
         y: player.y,
         vx: player.x - player.prevX,
@@ -244,18 +311,29 @@ export class HubBossFight extends HubRace {
         heading: (player.rotation * Math.PI) / 180,
         turn: (turnOf(player.prevRotation, player.rotation) * Math.PI) / 180,
       });
-      this.bossHost.serpent?.(events, now);
+      this.bossHost.bossEvents?.(events, now);
+      let struck = false;
       if (events.heavy) {
-        this.strike(now, true);
+        struck = this.strike(now, true);
       } else if (events.rock) {
-        this.strike(now, false);
+        struck = this.strike(now, false);
       }
-      if (this.serpent.hp <= 0) {
+      // (the staff's blow throws it back, over a few ticks)
+      if (struck && events.knock) {
+        this.knock.x = events.knock.x * (1 - KNOCK_FADE);
+        this.knock.y = events.knock.y * (1 - KNOCK_FADE);
+      }
+      if (Math.abs(this.knock.x) + Math.abs(this.knock.y) > 0.01) {
+        this.push(player, this.knock.x, this.knock.y);
+        this.knock.x *= KNOCK_FADE;
+        this.knock.y *= KNOCK_FADE;
+      }
+      if (this.foe.hp <= 0) {
         this.end("won", now);
       }
     } else {
-      // (its body falls back on the sand)
-      this.serpent.tick(now, {
+      // (its body falls back on the ground)
+      this.foe.tick(now, {
         x: player.x,
         y: player.y,
         vx: 0,
@@ -266,13 +344,13 @@ export class HubBossFight extends HubRace {
   }
 
   /** The boss hits the kart: through the objects' rules, else at once */
-  private strike(now: number, heavy: boolean) {
+  private strike(now: number, heavy: boolean): boolean {
     const struck = this.bossHost.strike;
     if (struck) {
-      struck(this.player, now, heavy);
-      return;
+      return struck(this.player, now, heavy);
     }
     this.playerHit(now, heavy);
+    return true;
   }
 
   /** The kart hit (an object, a rock, the serpent): its health taken */
@@ -294,10 +372,7 @@ export class HubBossFight extends HubRace {
     if (this.outcome) {
       return false;
     }
-    const hit = this.serpent.hit(
-      kind === "missile" ? MISSILE_DAMAGE : ROCK_DAMAGE,
-      now
-    );
+    const hit = this.foe.struckBy(kind, now);
     if (hit) {
       this.hits++;
     }
@@ -327,20 +402,13 @@ export class HubBossFight extends HubRace {
       x: Math.round((px - x) / scale / RADAR_STEP) * RADAR_STEP,
       y: Math.round((py - y) / scale / RADAR_STEP) * RADAR_STEP,
     });
-    const serpent = this.serpent;
-    const target = serpent.target();
-    let warning: { x: number; y: number } | null = null;
-    if (serpent.exitWarning(now) !== null) {
-      warning = serpent.exit;
-    } else if (serpent.diveWarning(now) !== null) {
-      warning = serpent.dive;
-    }
+    const { body, warning } = this.foe.radarMarks(now);
     return {
       player: {
         ...at(this.player.x, this.player.y),
         direction: Math.round(this.player.rotation / 15) * 15,
       },
-      serpent: target ? at(target.x, target.y) : null,
+      serpent: body ? at(body.x, body.y) : null,
       warning: warning ? at(warning.x, warning.y) : null,
     };
   }
@@ -372,7 +440,12 @@ export class HubBossFight extends HubRace {
     const rolling = player.powerRollUntil > now;
     const poisoned = player.poisonUntil > now;
     const radar = this.radar(now);
+    const foe = this.foe;
+    const weak = !this.outcome && foe.weak(now);
+    const bubble = this.outcome ? null : foe.bubble(now);
     const key = [
+      weak,
+      bubble,
       JSON.stringify(radar),
       this.hits,
       countdown,
@@ -382,7 +455,7 @@ export class HubBossFight extends HubRace {
       player.powerUses,
       rolling,
       poisoned,
-      this.serpent.hp,
+      foe.hp,
       this.playerHp,
     ].join(";");
     if (this.bossHudCache && key === this.bossHudKey) {
@@ -413,9 +486,13 @@ export class HubBossFight extends HubRace {
       boss: {
         id: this.boss.id,
         name: this.boss.name,
-        hp: this.serpent.hp,
-        maxHp: SERPENT_HP,
-        phase: this.serpent.phase,
+        hp: foe.hp,
+        maxHp: foe.maxHp,
+        phase: foe.phase,
+        phases: foe.phases,
+        notches: foe.notches,
+        weak,
+        bubble,
         playerHp: this.playerHp,
         playerMaxHp: this.playerMaxHp,
         outcome,

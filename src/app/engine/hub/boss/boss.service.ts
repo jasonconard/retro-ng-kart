@@ -31,7 +31,8 @@ export interface BossSave {
 export interface BossReward {
   first: boolean;
   coins: number;
-  accessory: string;
+  /** Its accessory's name (none: null, Wukong's) */
+  accessory: string | null;
   success: string;
   record: boolean;
 }
@@ -111,7 +112,7 @@ export class BossService {
     return {
       first,
       coins: first ? boss.coins : 0,
-      accessory: boss.accessory.name,
+      accessory: boss.accessory?.name ?? null,
       success: boss.success,
       record,
     };
@@ -126,8 +127,8 @@ export class BossService {
       }
       this.notices.push({
         kind: "boss",
-        eyebrow: `Boss · ${boss.place} ${Math.round(BOSS_UNLOCK_SHARE * 100)} %`,
-        name: "Un boss vous attend…",
+        eyebrow: `Boss · ${boss.notice?.zone ?? boss.place} ${Math.round(BOSS_UNLOCK_SHARE * 100)} %`,
+        name: boss.notice?.title ?? "Un boss vous attend…",
         line: `${boss.name} · repère sur la carte`,
         waiting: `Boss : ${boss.name}`,
         time: BOSS_NOTICE_TIME,

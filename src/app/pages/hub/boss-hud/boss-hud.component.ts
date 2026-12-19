@@ -17,7 +17,6 @@ import { HubRaceHud } from "../../../engine/hub/race/hub-race";
 import { HubService } from "../../../engine/hub/hub.service";
 import { bossInfo } from "../../../engine/hub/boss/boss-catalog";
 import type { BossReward } from "../../../engine/hub/boss/boss.service";
-import { SERPENT_PHASES } from "../../../engine/hub/boss/sand-serpent";
 import { StartGaugeComponent } from "../../../shared/start-gauge/start-gauge.component";
 import { IconComponent } from "../../../menu/ui/icon.component";
 
@@ -29,18 +28,37 @@ const NOTICES: Record<NonNullable<HubRaceHud["notice"]>, string> = {
   fall: "Chute : retour dans l'arène",
 };
 
-/** Each phase's banner as it begins (the first: none) */
-const PHASE_BANNERS: readonly { title: string; text: string }[] = [
-  { title: "", text: "" },
-  {
-    title: "PHASE 2 !",
-    text: "Alerte au sol plus courte · plus de rochers",
-  },
-  {
-    title: "PHASE 3 !",
-    text: "Enragé : alerte éclair · sauts en série · pluie de rochers",
-  },
-];
+/** Each boss's phases' banners as they begin (the first: none) */
+const PHASE_BANNERS: Readonly<
+  Record<string, readonly { title: string; text: string }[]>
+> = {
+  "sand-serpent": [
+    { title: "", text: "" },
+    {
+      title: "PHASE 2 !",
+      text: "Alerte au sol plus courte · plus de rochers",
+    },
+    {
+      title: "PHASE 3 !",
+      text: "Enragé : alerte éclair · sauts en série · pluie de rochers",
+    },
+  ],
+  wukong: [
+    { title: "", text: "" },
+    {
+      title: "PHASE 2 !",
+      text: "Bâton levé = coup en arc · 3 éclairs à la fois",
+    },
+    {
+      title: "PHASE 3 !",
+      text: "Regard féroce : il quitte son nuage",
+    },
+    {
+      title: "PHASE 4 !",
+      text: "Enragé : il accélère",
+    },
+  ],
+};
 
 /** The phase banner's time on screen (ms) */
 const BANNER_TIME = 2200;
@@ -58,12 +76,14 @@ export function bossTime(ms: number): string {
  *
  * - the introduction card before the countdown (its portrait, its zone, its chips;
  *   « Toucher pour passer »), not on a retry;
- * - the boss's gauge at the bottom in the middle (notches at 2/3 and 1/3, a white band
- *   of the recent damage, its phase's colour, the last phase « ENRAGÉ » in red with
- *   the screen's edges pulsing), a banner as a phase begins;
+ * - the boss's gauge at the bottom in the middle (its phases' notches: the serpent's at
+ *   2/3 and 1/3, Wukong's at 75 / 50 / 25 %; a white band of the recent damage, its
+ *   phase's colour, the last phase « ENRAGÉ » in red with the screen's edges
+ *   pulsing), a banner as a phase begins;
  * - the player's hearts under the object's slot, the arena's radar (its dome, the
- *   warning, the serpent, the kart), the « Touchable » sight over the serpent out of
- *   the sand (placed each frame by the hub: `bossTargetSlot`);
+ *   warning, the boss, the kart), the « Touchable » sight over the boss while it can
+ *   be hurt and its help bubble over its head (placed each frame by the hub:
+ *   `bossTargetSlot`, `bossBubbleSlot`; the mock-up « 12 · Boss Wukong »);
  * - the outcome: victory (its time, its hearts left, its hits; its rewards) or defeat
  *   (what was left of the boss, a tip, « Réessayer » without the card).
  */
@@ -92,6 +112,8 @@ export class BossHudComponent {
   readonly quit = output<void>();
 
   private readonly target = viewChild<ElementRef<HTMLElement>>("target");
+  private readonly bubbleSlot =
+    viewChild<ElementRef<HTMLElement>>("bubbleSlot");
 
   readonly boss = computed(() => this.hud().boss!);
   readonly info = computed(() => bossInfo(this.boss().id));
@@ -108,18 +130,27 @@ export class BossHudComponent {
   /** What was left of it (%, rounded up: never « 0 % » on a defeat) */
   readonly leftPercent = computed(() => Math.ceil(this.bossShare()));
   readonly phase = computed(() => this.boss().phase);
-  readonly enraged = computed(() => this.phase() >= SERPENT_PHASES.length - 1);
+  readonly phases = computed(() => this.boss().phases);
+  readonly enraged = computed(() => this.phase() >= this.phases() - 1);
   readonly phaseLabel = computed(
     () =>
-      `PHASE ${this.phase() + 1}/${SERPENT_PHASES.length}` +
+      `PHASE ${this.phase() + 1}/${this.phases()}` +
       (this.enraged() ? " · ENRAGÉ" : "")
   );
   /** The phases' notches (% of the gauge), crossed or not */
   readonly notches = computed(() =>
-    SERPENT_PHASES.slice(1).map((phase) => ({
-      at: phase.from * 100,
-      crossed: this.bossShare() <= phase.from * 100 + 1e-6,
+    this.boss().notches.map((from) => ({
+      at: from * 100,
+      crossed: this.bossShare() <= from * 100 + 1e-6,
     }))
+  );
+  /** Its help bubble over its head (placed by the hub), null: none */
+  readonly bubble = computed(() =>
+    this.boss().outcome ? null : this.boss().bubble
+  );
+  /** Its card's picture (assets/img/boss/<id>.jpg) */
+  readonly picture = computed(
+    () => `url("/assets/img/boss/${this.boss().id}.jpg")`
   );
   /** The player's hearts (lost ones empty) */
   readonly hearts = computed(() => {
@@ -149,7 +180,14 @@ export class BossHudComponent {
       const element = this.target()?.nativeElement ?? null;
       untracked(() => (this.hub.bossTargetSlot = element));
     });
-    destroyRef.onDestroy(() => (this.hub.bossTargetSlot = null));
+    effect(() => {
+      const element = this.bubbleSlot()?.nativeElement ?? null;
+      untracked(() => (this.hub.bossBubbleSlot = element));
+    });
+    destroyRef.onDestroy(() => {
+      this.hub.bossTargetSlot = null;
+      this.hub.bossBubbleSlot = null;
+    });
     // A phase beginning: its banner a moment
     let shown = 0;
     let timer: ReturnType<typeof setTimeout> | null = null;
@@ -161,7 +199,12 @@ export class BossHudComponent {
           return;
         }
         shown = phase;
-        this.banner.set({ phase, ...PHASE_BANNERS[phase] });
+        const banners = PHASE_BANNERS[this.boss().id] ?? [];
+        const text = banners[phase] ?? {
+          title: `PHASE ${phase + 1} !`,
+          text: "",
+        };
+        this.banner.set({ phase, ...text });
         if (timer) {
           clearTimeout(timer);
         }
