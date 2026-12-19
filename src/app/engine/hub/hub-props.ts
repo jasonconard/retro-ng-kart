@@ -29231,6 +29231,58 @@ function lavaLadle(b: LowPolyBuilder, part: PropPart, far: boolean) {
   });
 }
 
+/**
+ * The ladle's model in its two pieces (model units, unlit colors): its portal, its pot
+ * moved to its tilt axis (LAVA_WORKS.ladle.pivot at the origin). The pouring ladles
+ * over Lava Works' high deck (traps/lava-traps.ts: the pot tipped as it pours)
+ */
+export function lavaLadlePieces(): {
+  portal: BufferGeometry;
+  pot: BufferGeometry;
+} {
+  const b = new LowPolyBuilder(() => 0, 41);
+  const ends: number[] = [];
+  lavaLadle(
+    b,
+    (_mask, _want, _move, draw) => {
+      draw();
+      ends.push(b.vertexCount);
+    },
+    false
+  );
+  const whole = b.mesh()?.geometry;
+  const piece = (from: number, to: number, dx = 0, dz = 0) => {
+    const geometry = new BufferGeometry();
+    if (!whole || to <= from) {
+      return geometry;
+    }
+    const position = whole
+      .getAttribute("position")
+      .array.slice(from * 3, to * 3) as Float32Array;
+    for (let i = 0; i < position.length; i += 3) {
+      position[i] -= dx;
+      position[i + 2] -= dz;
+    }
+    geometry.setAttribute("position", new BufferAttribute(position, 3));
+    geometry.setAttribute(
+      "color",
+      new BufferAttribute(
+        whole.getAttribute("color").array.slice(from * 3, to * 3),
+        3
+      )
+    );
+    geometry.computeBoundingSphere();
+    return geometry;
+  };
+  const [px, pz] = LAVA_WORKS.ladle.pivot;
+  const pieces = {
+    portal: piece(0, ends[0] ?? 0),
+    pot: piece(ends[0] ?? 0, ends[1] ?? 0, px, pz),
+  };
+  whole?.dispose();
+  return pieces;
+}
+
 /** Lava Works' big pieces (LAVA_WORKS.bits; `far`: their poorer models, FAR_MODELS) */
 function lavaWorksParts(b: LowPolyBuilder, part: PropPart, far = false) {
   lavaStack(b, part, far);

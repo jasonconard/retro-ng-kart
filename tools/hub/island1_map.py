@@ -112,6 +112,7 @@ from valhalla_decor import dress_crater, light_layer as crater_light
 from lava_arch import decal as lava_arch_decal, lay as lay_lava_arch
 from lava_walls import dress as dress_lava_walls
 from lava_floor import dress as dress_lava_floor
+from lava_hazards import group as lava_hazards_group
 from valhalla_detour import lay_detour
 from valhalla_gate import gate_roads, lay_gate
 from valhalla_hall import brazier_light, dress_valhalla
@@ -4076,9 +4077,11 @@ def export(data, out_dir, holes=()):
         # (its west wall: the anti-gravity sheet folded up its face, gorge_wall.py)
         gorge_group["antiGravity"] = [gorge_wall_fold(hq * HEIGHT_UNIT, CELL)]
     # (Lava Works' twisted ribbon's zone on its ridge and its furnace tower's wall,
-    # lava_tower.py: a group of their own, the circuit's id)
+    # lava_tower.py: a group of their own, the circuit's id; its dangers, the pouring
+    # ladles, the spouts, the chimney's bombs: lava_hazards.py, another group)
     write_features(out_dir, heights=fin["h"], cell=CELL, roads=feature_roads,
-                   more=[gorge_group, lava_tower_group(hq * HEIGHT_UNIT, CELL)])
+                   more=[gorge_group, lava_tower_group(hq * HEIGHT_UNIT, CELL),
+                         lava_hazards_group()])
     # (the circuits raced on the island itself, under a dome: their race in the
     # island's frame, races.json, circuit_races.py)
     write_races(out_dir)

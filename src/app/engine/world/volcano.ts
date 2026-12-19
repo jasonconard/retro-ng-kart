@@ -7,9 +7,9 @@ import {
   MeshBasicMaterial,
   NearestFilter,
   NormalBlending,
+  Object3D,
   RepeatWrapping,
   RingGeometry,
-  Scene,
   Vector3,
 } from "three";
 import { Racer } from "../models/racer";
@@ -70,10 +70,11 @@ export interface VolcanoOptions {
   lead?: number;
 }
 
-const BOMB_FLIGHT = 2600;
-const BOMB_STAGGER = 260;
+/** A bomb's flight, the time between two of an eruption (ms), its blast's reach (px) */
+export const BOMB_FLIGHT = 2600;
+export const BOMB_STAGGER = 260;
 const BOMB_APEX = 150;
-const BOMB_BLAST = 17;
+export const BOMB_BLAST = 17;
 /** Above the ground, a kart is out of reach (jumping over) */
 const BOMB_REACH_HEIGHT = 7;
 /** Share of the bombs aimed near the player (when on the volcano) */
@@ -140,7 +141,7 @@ export class Volcano {
   private impactY = 0;
 
   constructor(
-    private readonly scene: Scene,
+    private readonly scene: Object3D,
     private readonly config: CircuitVolcano,
     private readonly host: VolcanoHost,
     options: VolcanoOptions = {}

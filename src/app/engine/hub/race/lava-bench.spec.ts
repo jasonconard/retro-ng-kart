@@ -7,6 +7,7 @@ import { MoveAction, Racer, RotateDirection } from "../../models/racer";
 import { Difficulty, GameMode, Rules } from "../../models/rules";
 import { createAi, gridRacer } from "../../race/starting-grid";
 import { topSpeed } from "../../race/kart-items";
+import { spinKart } from "../../traps/trap";
 import { AudioService } from "../../services/audio.service";
 import { RacerService } from "../../services/racer.service";
 import {
@@ -65,6 +66,13 @@ const RAMP_TOP = 485;
 const MOST_200 = 4800;
 /** Carried back this many times at most over the lap, every kart together */
 const CARRIED_MOST = 2;
+/** Its dangers' group (tools/hub/lava_hazards.py: the ladles, the spouts, the bombs) */
+const DANGERS = "lava-works-dangers";
+/**
+ * With its dangers, the AIs' mean lap this much longer at most than without (today:
+ * 3 865 ticks against 3 828, the seven home from 3 610 to 4 293, one hit)
+ */
+const DANGERS_SLOWER = 1.2;
 
 /** fetch, as the game's, on the files on the disk */
 function diskFetch(fs: NodeFs) {
@@ -141,8 +149,9 @@ describe("Lava Works' race in the crater: the AIs round the lap, the jump, the f
   async function bench(
     race: HubRaceCourse,
     opponents: number,
-    speedCap = Infinity
-  ): Promise<Bench> {
+    speedCap = Infinity,
+    dangers = false
+  ): Promise<Bench & { hits: () => number }> {
     const [x0, y0, x1, y1] = race.box;
     vi.stubGlobal("fetch", diskFetch(fs));
     await island.ensureAround(
@@ -172,14 +181,22 @@ describe("Lava Works' race in the crater: the AIs round the lap, the jump, the f
     const terrain = new TunnelTerrain(island);
     racerService.terrain = terrain;
     let run: HubRace | null = null;
+    let hits = 0;
     const hubFeatures = new HubFeatures(
       new Scene(),
-      features.map((f) => ({ ...f, traps: [] })),
+      // (its traps: its dangers only, when asked)
+      features.map((f) =>
+        dangers && f.id === DANGERS ? f : { ...f, traps: [] }
+      ),
       {
         heightAt: (x: number, y: number) => terrain.heightAt(x, y),
         isWall: (x: number, y: number) =>
           terrain.ground(x, y) <= WALL && !terrain.isWater(x, y),
-        hit: () => false,
+        hit: (racer: Racer, at: number) => {
+          const hit = spinKart(racer, at);
+          hits += hit ? 1 : 0;
+          return hit;
+        },
         hopHeight: (racer: Racer, at: number) =>
           racerService.getJumpHeight(racer, at),
         active: (racer: Racer) => !(run?.carrying(racer) ?? false),
@@ -360,6 +377,7 @@ describe("Lava Works' race in the crater: the AIs round the lap, the jump, the f
         hubFeatures.tick(now, player, racers, now - made.startTime);
       },
       now: () => now,
+      hits: () => hits,
       dispose: () => {
         vi.useRealTimers();
         racerService.terrain = null;
@@ -459,6 +477,42 @@ describe("Lava Works' race in the crater: the AIs round the lap, the jump, the f
     // (every one over the jump and onto the landing)
     expect(landed).toBeGreaterThanOrEqual(7);
   }, 30_000);
+
+  /** The AIs' laps at 200cc (ticks each, null: not home), the hits taken */
+  async function laps(dangers: boolean) {
+    const b = await bench(course!, 7, Infinity, dangers);
+    const ais = b.racers.slice(1);
+    const home = new Map<Racer, number>();
+    let ticks = 0;
+    while (ticks < MOST_200 * 1.5 && home.size < ais.length) {
+      b.tick();
+      ticks++;
+      for (const racer of ais) {
+        if (racer.finishTime !== null && !home.has(racer)) {
+          home.set(racer, ticks);
+        }
+      }
+    }
+    b.dispose();
+    return { home: ais.map((r) => home.get(r) ?? null), hits: b.hits() };
+  }
+
+  it("with its dangers (the ladles, the spouts, the bombs): the AIs round the lap, hardly slower", async () => {
+    if (!course || !features.some((f) => f.id === DANGERS)) {
+      return;
+    }
+    const mean = (home: (number | null)[]) =>
+      home.reduce<number>((sum, t) => sum + (t ?? Infinity), 0) / home.length;
+    const calm = await laps(false);
+    const hot = await laps(true);
+    // (every one home, its lap hardly longer: they wait before a pour, a spout, and
+    // take a hit now and then)
+    expect(hot.home.every((t) => t !== null)).toBe(true);
+    expect(Math.max(...hot.home.map((t) => t ?? Infinity))).toBeLessThan(
+      MOST_200
+    );
+    expect(mean(hot.home)).toBeLessThan(mean(calm.home) * DANGERS_SLOWER);
+  }, 60_000);
 
   it("the rings' jump cleared at full speed: onto the landing, nothing carried back", async () => {
     if (!course) {
