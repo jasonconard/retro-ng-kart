@@ -33,6 +33,7 @@ import { ArenaHudComponent } from "../../shared/arena-hud/arena-hud.component";
 import { PowerSlotComponent } from "../../shared/power-slot/power-slot.component";
 import { RaceFxComponent } from "../../shared/race-fx/race-fx.component";
 import { RacePauseComponent } from "../../pages/hub/race-pause/race-pause.component";
+import { PilotTagsComponent } from "../../shared/pilot-tags/pilot-tags.component";
 import {
   PauseInfo,
   arenaPauseInfo,
@@ -63,6 +64,7 @@ import {
     RaceFxComponent,
     ArenaHudComponent,
     RacePauseComponent,
+    PilotTagsComponent,
   ],
 })
 export class RaceComponent implements OnInit, OnDestroy {
@@ -126,6 +128,7 @@ export class RaceComponent implements OnInit, OnDestroy {
   public readonly arenaHud = this.gameService.arenaHud;
   public readonly arenaMarkers = this.gameService.arenaMarkers;
   private readonly arenaView = viewChild(ArenaHudComponent);
+  private readonly tagsView = viewChild(PilotTagsComponent);
   public readonly jumpButtonPushed = this.controlsService.jumpPushed;
   /** FREIN held by the jump's finger slid onto it */
   public readonly brakeSlid = this.controlsService.brakeSlid;
@@ -201,6 +204,11 @@ export class RaceComponent implements OnInit, OnDestroy {
     });
     // The pause menu: the menus' music under it (Lap of Leisure)
     effect(() => this.menuMusic.pauseMenu(this.paused()));
+    // (the pilots' tags: placed every frame by the game, in their layer)
+    effect(() => {
+      this.gameService.pilotTagLayer =
+        this.tagsView()?.layer().nativeElement ?? null;
+    });
     // (the arena's marks: placed every frame by the game, in the HUD's layer)
     effect(() => {
       this.gameService.arenaMarkerLayer =
@@ -274,6 +282,7 @@ export class RaceComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.controlsService.setRacing(false);
     this.gameService.arenaMarkerLayer = null;
+    this.gameService.pilotTagLayer = null;
     this.raceService.clearRace();
   }
 

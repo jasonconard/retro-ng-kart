@@ -198,6 +198,21 @@ export class FlagMode implements ArenaMode {
     return this.flags.some((flag) => flag.carrier === racer);
   }
 
+  /** The pilots' tags: ⚑ over a carrier (no allocation: each frame) */
+  carries(racer: Racer): boolean {
+    for (const flag of this.flags) {
+      if (flag.carrier === racer) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** The pilots' tags: its team's colour */
+  teamColor(racer: Racer): string {
+    return TEAM_COLORS[this.teamOf(racer)];
+  }
+
   private home(flag: Flag) {
     flag.carrier = null;
     flag.x = flag.home.x;

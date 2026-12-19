@@ -97,6 +97,11 @@ export interface Settings {
   minimapTurn: "north" | "kart";
   /** The speedometer in the bottom right corner (the island, the races) */
   showSpeedometer: boolean;
+  /**
+   * The pilots' tags over the karts (avatar + name, races and arenas): all, only the
+   * far ones (their avatar), none
+   */
+  pilotLabels: "all" | "far" | "none";
   cameraShake: boolean;
   /** The menus' motion (the pause's cascades, slides, stats gliding): off, all still */
   menuMotion: boolean;
@@ -160,6 +165,7 @@ export const DEFAULT_SETTINGS: Settings = {
   showMinimap: true,
   minimapTurn: "north",
   showSpeedometer: true,
+  pilotLabels: "all",
   cameraShake: true,
   menuMotion: true,
   speedEffect: true,

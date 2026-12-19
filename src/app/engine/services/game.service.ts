@@ -101,6 +101,8 @@ import {
   BattleHud,
   hudKart,
 } from "../arena/arena-hud";
+import { newPin, pinToScreen } from "../../shared/arena-hud/screen-pin";
+import { PilotTags, PilotTagsHost } from "../../shared/pilot-tags/pilot-tags";
 import {
   GeigerClick,
   GeigerCounter,
@@ -292,6 +294,8 @@ const BATTLE_ROAM_TIME = 1500;
 const BATTLE_END_DELAY = 1500;
 /** The arena's marks pinned on the screen's edge: this far from it (px) */
 const EDGE_MARGIN = 56;
+/** The pilots' tags: samples looked at for a wall between the player and a kart */
+const WALL_SAMPLES = 6;
 /** "Crazy" objects: the boxes come back this soon (ms) */
 const CRAZY_BOX_RESPAWN = 1200;
 /** The mini-map is drawn every so many frames */
@@ -390,7 +394,38 @@ export class GameService {
   public readonly arenaMarkers = signal<ArenaMarker[]>([]);
   /** Where the marks are placed on the screen, every frame (set by the HUD) */
   public arenaMarkerLayer: HTMLElement | null = null;
+  /** The pilots' tags over the karts (shared/pilot-tags), their layer's */
+  private pilotTags: PilotTags | null = null;
+  set pilotTagLayer(layer: HTMLElement | null) {
+    this.pilotTags = layer ? new PilotTags(layer) : null;
+  }
+  /** What a tag shows beside the name: the place, the hearts, the flag, a wall */
+  private readonly tagHost: PilotTagsHost = {
+    place: (racer) =>
+      this.race?.rules.battle ? null : this.ranking.indexOf(racer) + 1,
+    hearts: (racer) =>
+      this.race?.rules.battle?.game === "battle" ? racer.hearts : null,
+    carrying: (racer) => this.arenaMode?.carries?.(racer) ?? false,
+    team: (racer) => this.arenaMode?.teamColor?.(racer) ?? null,
+    hidden: (fromX, fromY, toX, toY) => {
+      // (a wall of the map on the way: a few samples between the two karts)
+      for (let i = 1; i < WALL_SAMPLES; i++) {
+        const t = i / WALL_SAMPLES;
+        if (
+          this.racerService.getGround(
+            fromX + (toX - fromX) * t,
+            fromY + (toY - fromY) * t
+          ) <= WALL
+        ) {
+          return true;
+        }
+      }
+      return false;
+    },
+  };
   private readonly markerAt = new Vector3();
+  /** A mark's or a tag's place on the HUD (shared/arena-hud/screen-pin.ts) */
+  private readonly pin = newPin();
   /** The race paused (Start, P): the karts, the clock and the engine stopped */
   public readonly paused = signal(false);
   private pausedAt = -1;
@@ -1920,33 +1955,16 @@ export class GameService {
           this.circuitService.heightAt(marker.x, marker.y) + marker.z
         )
         .project(camera);
-      const behind = at.z > 1;
-      // (behind the camera: the other way)
-      const nx = behind ? -at.x : at.x;
-      const ny = behind ? -at.y : at.y;
-      const out = behind || Math.abs(nx) > 1 || Math.abs(ny) > 1;
+      const pin = pinToScreen(at.x, at.y, at.z, box, host, EDGE_MARGIN, this.pin);
+      const out = pin.out;
       if (out && !marker.edge) {
         slot.style.visibility = "hidden";
         continue;
       }
-      let px = box.left - host.left + (nx + 1) * 0.5 * box.width;
-      let py = box.top - host.top + (1 - ny) * 0.5 * box.height;
+      let px = pin.x;
+      const py = pin.y;
       if (out) {
-        // Pinned on the edge, toward it
-        const cx = box.width / 2;
-        const cy = box.height / 2;
-        const dx = px - cx;
-        const dy = py - cy;
-        const k = Math.min(
-          (cx - EDGE_MARGIN) / Math.max(1, Math.abs(dx)),
-          (cy - EDGE_MARGIN) / Math.max(1, Math.abs(dy))
-        );
-        px = cx + dx * k;
-        py = cy + dy * k;
-        slot.style.setProperty(
-          "--toward",
-          `${Math.round((Math.atan2(dy, dx) * 180) / Math.PI)}deg`
-        );
+        slot.style.setProperty("--toward", `${Math.round(pin.toward)}deg`);
       }
       if (marker.edge && !out) {
         // (in view near a side: its bubble kept whole on the screen)
@@ -1956,6 +1974,27 @@ export class GameService {
       slot.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px)`;
       slot.style.visibility = "visible";
     }
+  }
+
+  /** The pilots' tags over the karts, every frame (none under the scores) */
+  private placePilotTags() {
+    const tags = this.pilotTags;
+    const canvas = this.threeCanvas;
+    if (!tags || !this.camera || !canvas || !this.race) {
+      return;
+    }
+    if (this.result()) {
+      tags.clear();
+      return;
+    }
+    tags.update(
+      this.camera,
+      canvas.getBoundingClientRect(),
+      this.race.racers,
+      this.race.player,
+      this.settings.value.pilotLabels,
+      this.tagHost
+    );
   }
 
   /** The karts in play by hearts left, then the ones out (the last out first) */
@@ -2822,6 +2861,7 @@ export class GameService {
     this.hearts?.render(now, this.camera);
     this.arenaMode?.render(now, this.camera);
     this.placeArenaMarkers(now);
+    this.placePilotTags();
     this.drawMinimap(now);
     this.renderItems(alpha, delta);
     this.renderSprites();

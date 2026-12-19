@@ -97,6 +97,9 @@ export interface ArenaMode {
    * Geiger counter: a contaminated kart, the player healthy); null: none
    */
   danger?(): number | null;
+  /** The pilots' tags: a kart carries the flag, its team's colour (null: none) */
+  carries?(racer: Racer): boolean;
+  teamColor?(racer: Racer): string | null;
   /** The game is over (its own end; the time limit is the host's) */
   over(now: number): boolean;
   outcome(timeUp: boolean): ArenaOutcome;

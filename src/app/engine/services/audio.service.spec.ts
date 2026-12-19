@@ -90,6 +90,8 @@ describe("AudioService: the recorded engines", () => {
       engineOn: false,
       engines: new Map(),
       engineAt: 0,
+      duck: 1,
+      duckTarget: 1,
       loops: new Map(),
       ambienceLoops: new Map(),
       playerVehicle: null,

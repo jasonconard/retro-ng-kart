@@ -32,6 +32,7 @@ import { HubMapService } from "./hub-map/hub-map.service";
 import { AppVisibilityService } from "../../shared/services/app-visibility.service";
 import { HubPauseComponent, PauseTabId } from "./hub-pause/hub-pause.component";
 import { RacePauseComponent } from "./race-pause/race-pause.component";
+import { PilotTagsComponent } from "../../shared/pilot-tags/pilot-tags.component";
 import {
   PauseInfo,
   arenaPauseInfo,
@@ -126,6 +127,7 @@ const SITE_KINDS: Record<string, string> = {
     HubMinimapComponent,
     HubPauseComponent,
     RacePauseComponent,
+    PilotTagsComponent,
     ChallengeHudComponent,
     ChallengeResultComponent,
     SpeedometerComponent,
@@ -266,6 +268,8 @@ export class HubPageComponent implements OnDestroy {
   /** An arena's entrance: its game chosen over the frozen island (the arena) */
   readonly arenaChoice = signal<IslandSite | null>(null);
   private readonly arenaView = viewChild(HubArenaChoiceComponent);
+  /** The pilots' tags' layer (a race, a battle on the island): placed by the hub */
+  private readonly tagsView = viewChild(PilotTagsComponent);
   /** A code to join at once (a link opened), given to the En ligne tab */
   readonly multiCode = signal<string | null>(null);
   /** The emotes' wheel: an online party on the island (not in a race on it) */
@@ -554,6 +558,10 @@ export class HubPageComponent implements OnDestroy {
           next: nextTier(result.position),
         });
       });
+    });
+    // (the pilots' tags over the karts: placed every frame by the island)
+    effect(() => {
+      this.hub.pilotTagLayer = this.tagsView()?.layer().nativeElement ?? null;
     });
     // The challenges: their clock while the island shows, stopped under the pause
     this.challenges.attach();

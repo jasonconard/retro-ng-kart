@@ -21,6 +21,8 @@
   [style.--touch-scale]="buttonScale()"
 >
   @if (race(); as race) {
+    <!-- Over the karts: their pilots' avatar and name (« 13 · Arènes », section 11) -->
+    <app-pilot-tags />
     @if (race.rules.battle; as battle) {
       <!-- The arena (« 13 · Arènes »): the timer and the game's state, the news, what
         makes you win, the marks over the karts and the places -->

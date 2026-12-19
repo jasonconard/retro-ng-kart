@@ -391,7 +391,14 @@ describe("HubBattle", () => {
     expect(battle.result).toBeNull();
     run(battle, BATTLE_END_DELAY / STEP + 2);
     const result = battle.result;
-    expect(result?.battle).toEqual({ knockedOut: true, timeUp: false });
+    expect(result?.battle).toEqual(
+      expect.objectContaining({ knockedOut: true, timeUp: false, game: "battle" })
+    );
+    // (the scores' screen: the KOs given, the player's hits given)
+    expect(result?.battle?.stat).toBe(player.hitsGiven);
+    expect(
+      result?.standings.find((standing) => standing.isPlayer)?.facts?.kos
+    ).toBe(1);
     expect(result?.standings).toHaveLength(8);
     // (the knocked out last: the player after the AI out before it)
     expect(result?.standings.at(-1)?.name).toBe(ai.name);
