@@ -95,6 +95,12 @@ import {
   ArenaMode,
   foldSpots,
 } from "../arena/arena-mode";
+import {
+  ArenaHudState,
+  ArenaMarker,
+  BattleHud,
+  hudKart,
+} from "../arena/arena-hud";
 import { createArenaMode, isElimination } from "../arena/arena-games";
 import { RacerItem } from "../models/racerItem";
 import { CircuitSprite, SpritePosition } from "../models/circuitSprite";
@@ -278,6 +284,8 @@ const BATTLE_GIVE_UP = 3000;
 const BATTLE_GIVE_UP_TIME = 5000;
 const BATTLE_ROAM_TIME = 1500;
 const BATTLE_END_DELAY = 1500;
+/** The arena's marks pinned on the screen's edge: this far from it (px) */
+const EDGE_MARGIN = 56;
 /** "Crazy" objects: the boxes come back this soon (ms) */
 const CRAZY_BOX_RESPAWN = 1200;
 /** The mini-map is drawn every so many frames */
@@ -371,6 +379,12 @@ export class GameService {
   /** An arena's game: its line for the player, its board */
   public readonly arenaStatus = signal<string | null>(null);
   public readonly arenaBoard = signal<ArenaBoardRow[]>([]);
+  /** An arena's HUD (« 13 · Arènes »): its state, its marks in the arena (their labels) */
+  public readonly arenaHud = signal<ArenaHudState | null>(null);
+  public readonly arenaMarkers = signal<ArenaMarker[]>([]);
+  /** Where the marks are placed on the screen, every frame (set by the HUD) */
+  public arenaMarkerLayer: HTMLElement | null = null;
+  private readonly markerAt = new Vector3();
   /** The race paused (Start, P): the karts, the clock and the engine stopped */
   public readonly paused = signal(false);
   private pausedAt = -1;
@@ -1802,6 +1816,11 @@ export class GameService {
   /** The HUD of an arena's game: its line for the player, its board */
   private updateArenaHud(now: number) {
     const mode = this.arenaMode;
+    this.arenaHud.set(mode?.hud?.(now) ?? this.battleHud());
+    const markers = mode?.markers?.(now) ?? [];
+    if (JSON.stringify(markers) !== JSON.stringify(this.arenaMarkers())) {
+      this.arenaMarkers.set(markers);
+    }
     if (!mode) {
       return;
     }
@@ -1809,6 +1828,101 @@ export class GameService {
     const board = mode.board();
     if (JSON.stringify(board) !== JSON.stringify(this.arenaBoard())) {
       this.arenaBoard.set(board);
+    }
+  }
+
+  /** A battle's HUD (no game of its own: the hearts) */
+  private battleHud(): BattleHud | null {
+    const race = this.race;
+    const battle = race?.rules.battle;
+    if (!battle || battle.game !== "battle") {
+      return null;
+    }
+    const player = race.player;
+    let lastOut: Racer | null = null;
+    for (const racer of race.racers) {
+      if (racer.outAt >= 0 && (!lastOut || racer.outAt > lastOut.outAt)) {
+        lastOut = racer;
+      }
+    }
+    return {
+      game: "battle",
+      hearts: player.hearts,
+      maxHearts: battle.hearts,
+      left: race.racers.filter((racer) => racer.outAt < 0).length,
+      rivals: race.racers
+        .filter((racer) => racer !== player)
+        .map((racer) => ({ ...hudKart(racer), out: racer.outAt >= 0 })),
+      lastOut: lastOut?.name ?? null,
+      hitsGiven: player.hitsGiven,
+    };
+  }
+
+  /**
+   * The arena's marks over their places, every frame (the HUD's layer: its children in
+   * the marks' order); those kept on the edge (the zone, the base) pinned to it when
+   * out of view, an arrow toward them
+   */
+  private placeArenaMarkers(now: number) {
+    const layer = this.arenaMarkerLayer;
+    const camera = this.camera;
+    const canvas = this.threeCanvas;
+    if (!layer || !camera || !canvas) {
+      return;
+    }
+    const markers = this.arenaMode?.markers?.(now) ?? [];
+    const slots = layer.children;
+    const box = canvas.getBoundingClientRect();
+    const host = layer.getBoundingClientRect();
+    for (let i = 0; i < slots.length; i++) {
+      const slot = slots[i] as HTMLElement;
+      const marker = markers[i];
+      if (!marker) {
+        slot.style.visibility = "hidden";
+        continue;
+      }
+      const at = this.markerAt
+        .set(
+          marker.x,
+          -marker.y,
+          this.circuitService.heightAt(marker.x, marker.y) + marker.z
+        )
+        .project(camera);
+      const behind = at.z > 1;
+      // (behind the camera: the other way)
+      const nx = behind ? -at.x : at.x;
+      const ny = behind ? -at.y : at.y;
+      const out = behind || Math.abs(nx) > 1 || Math.abs(ny) > 1;
+      if (out && !marker.edge) {
+        slot.style.visibility = "hidden";
+        continue;
+      }
+      let px = box.left - host.left + (nx + 1) * 0.5 * box.width;
+      let py = box.top - host.top + (1 - ny) * 0.5 * box.height;
+      if (out) {
+        // Pinned on the edge, toward it
+        const cx = box.width / 2;
+        const cy = box.height / 2;
+        const dx = px - cx;
+        const dy = py - cy;
+        const k = Math.min(
+          (cx - EDGE_MARGIN) / Math.max(1, Math.abs(dx)),
+          (cy - EDGE_MARGIN) / Math.max(1, Math.abs(dy))
+        );
+        px = cx + dx * k;
+        py = cy + dy * k;
+        slot.style.setProperty(
+          "--toward",
+          `${Math.round((Math.atan2(dy, dx) * 180) / Math.PI)}deg`
+        );
+      }
+      if (marker.edge && !out) {
+        // (in view near a side: its bubble kept whole on the screen)
+        px = Math.min(box.width - EDGE_MARGIN * 1.5, Math.max(EDGE_MARGIN * 1.5, px));
+      }
+      slot.classList.toggle("off", out);
+      slot.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px)`;
+      slot.style.visibility = "visible";
     }
   }
 
@@ -2666,6 +2780,7 @@ export class GameService {
     this.magnets?.render(now);
     this.hearts?.render(now, this.camera);
     this.arenaMode?.render(now, this.camera);
+    this.placeArenaMarkers(now);
     this.drawMinimap(now);
     this.renderItems(alpha, delta);
     this.renderSprites();
@@ -3136,6 +3251,8 @@ export class GameService {
     this.heads.clear();
     this.arenaStatus.set(null);
     this.arenaBoard.set([]);
+    this.arenaHud.set(null);
+    this.arenaMarkers.set([]);
     this.active = [];
     this.goals.clear();
     this.paths.clear();

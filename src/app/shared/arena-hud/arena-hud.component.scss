@@ -1,0 +1,845 @@
+@use "../../../styles/rr" as *;
+
+// An arena's HUD: the Pencil mock-up « 13 · Arènes » (« 2 · HUD Bataille » to « 7 · HUD
+// Drapeau », « 8 · Annonces par jeu »): its sizes as drawn on the 844 × 390 landscape
+// phone, the 390 × 844 portrait one's where they differ. Placed by the page through
+// --band-top (the timer's pill), --col-top and --col-left (the left column: under the
+// object's box, which keeps the page's own place).
+
+$portrait: "(max-width: 760px) and (orientation: portrait)";
+$panel: rgba(8, 18, 29, 0.8);
+$line: rgba(255, 255, 255, 0.2);
+$gold-news: linear-gradient(270deg, rgba(255, 159, 28, 0.93) 0%, rgba(255, 200, 61, 0.93) 100%);
+$blue: #2e6fe0;
+$red: #d93445;
+$virus: #1f9e57;
+$white: #f2f6fa;
+
+:host {
+  --band-top: calc(var(--safe-top, 0px) + 14px);
+  --col-top: calc(var(--safe-top, 0px) + 66px);
+  --col-left: max(16px, var(--safe-left, 0px));
+  position: absolute;
+  z-index: 18;
+  inset: 0;
+  display: block;
+  overflow: hidden;
+  font-family: $rr-font;
+  color: $rr-text;
+  pointer-events: none;
+}
+
+// (the game has objects: the column under the object's box)
+:host(.items) {
+  --col-top: calc(var(--safe-top, 0px) + 88px);
+}
+
+@media #{$portrait} {
+  :host,
+  :host(.items) {
+    --band-top: max(124px, calc(var(--safe-top, 0px) + 76px));
+    --col-top: max(214px, calc(var(--safe-top, 0px) + 166px));
+    --col-left: max(14px, var(--safe-left, 0px));
+  }
+
+  // (the bomb is yours: the band up by the buttons, the column under it)
+  :host(.game-bomb.target) {
+    --band-top: max(52px, calc(var(--safe-top, 0px) + 8px));
+    --col-top: max(124px, calc(var(--safe-top, 0px) + 76px));
+  }
+}
+
+// ---- The band: the timer's pill, the announcement ----
+
+.band {
+  position: absolute;
+  top: var(--band-top);
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  background: $panel;
+  box-shadow: inset 0 0 0 1px $line;
+  white-space: nowrap;
+
+  &.danger {
+    padding: 6px 12px;
+    background: rgba(255, 79, 94, 0.9);
+    box-shadow: inset 0 0 0 1px #ffd1d6;
+    animation: pulse 1s ease-in-out infinite;
+
+    app-icon {
+      font-size: 16px;
+      color: #fff;
+    }
+  }
+}
+
+.pill-icon {
+  font-size: 16px;
+  color: $rr-cyan;
+
+  :host(.game-bomb) & {
+    color: #ff6a2b;
+  }
+}
+
+.pill-time {
+  font-size: 22px;
+  font-weight: 900;
+  font-style: italic;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.pill-text {
+  font-size: 15px;
+  font-weight: 900;
+  font-style: italic;
+  text-transform: uppercase;
+  color: #fff;
+}
+
+.sep {
+  width: 1px;
+  height: 18px;
+  background: $line;
+}
+
+.pill-more {
+  font-size: 13px;
+  font-weight: 800;
+  color: $rr-text-2;
+}
+
+.pill-head {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px #ff6a2b;
+  object-fit: cover;
+}
+
+.pill-who {
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.pill-fuse {
+  font-size: 16px;
+  font-weight: 900;
+  font-style: italic;
+  font-variant-numeric: tabular-nums;
+  color: $rr-gold;
+}
+
+.fuse {
+  position: relative;
+  width: 70px;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.13);
+
+  i {
+    position: absolute;
+    inset: 0 auto 0 0;
+    border-radius: 4px;
+    background: linear-gradient(270deg, $rr-red 0%, $rr-gold 100%);
+  }
+
+  &.big {
+    width: 180px;
+  }
+}
+
+// (the epidemic: a bar a kart, the healthy white, the infected green)
+.bars {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+
+  i {
+    width: 10px;
+    height: 14px;
+    border-radius: 3px;
+    background: $white;
+    transition: background-color 0.3s;
+
+    &.sick {
+      background: $rr-green;
+      animation: pop 0.3s ease-out;
+    }
+  }
+}
+
+// (the flag: the teams' scores around the timer)
+.teams {
+  display: flex;
+  align-items: stretch;
+  overflow: hidden;
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px $line;
+  white-space: nowrap;
+}
+
+.team {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+
+  b {
+    font-size: 22px;
+    font-weight: 900;
+    font-style: italic;
+    line-height: 1.2;
+    color: #fff;
+  }
+
+  &.blue {
+    background: rgba(46, 111, 224, 0.9);
+
+    .team-name {
+      color: #cfe2ff;
+    }
+  }
+
+  &.red {
+    background: rgba(217, 52, 69, 0.9);
+
+    .team-name {
+      color: #ffd1d6;
+    }
+  }
+}
+
+.team-name {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.team-time {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  background: rgba(8, 18, 29, 0.9);
+
+  app-icon {
+    font-size: 14px;
+  }
+
+  b {
+    font-size: 17px;
+    font-weight: 900;
+    font-style: italic;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+// ---- The announcements (one at a time; the board « 8 · Annonces par jeu ») ----
+
+.news {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 4px 12px 4px 12px;
+  font-size: 13px;
+  font-weight: 900;
+  font-style: italic;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: $rr-ink;
+  animation: news-in 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+
+  app-icon {
+    font-size: 15px;
+  }
+
+  &.gold {
+    background: $gold-news;
+  }
+  &.red {
+    background: rgba(255, 79, 94, 0.9);
+    color: #fff;
+  }
+  &.white {
+    background: rgba(242, 246, 250, 0.93);
+  }
+  &.green {
+    background: rgba(31, 158, 87, 0.93);
+    color: #fff;
+  }
+  &.cyan {
+    background: rgba(53, 214, 255, 0.9);
+  }
+  &.blue {
+    background: rgba(46, 111, 224, 0.9);
+    color: #fff;
+  }
+}
+
+.news-short {
+  display: none;
+}
+
+:host ::ng-deep .news-leave {
+  animation: news-out 0.2s ease-in both;
+}
+
+// ---- The left column ----
+
+.column {
+  position: absolute;
+  top: var(--col-top);
+  left: var(--col-left);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.box {
+  display: flex;
+  align-items: center;
+  border-radius: 12px;
+  background: $panel;
+  box-shadow: inset 0 0 0 1px $line;
+}
+
+.hearts {
+  gap: 3px;
+  padding: 5px 8px;
+
+  svg {
+    width: 16px;
+    height: 15px;
+    fill: $rr-red;
+    stroke: #fff;
+    stroke-width: 1;
+    animation: pop 0.3s ease-out both;
+
+    &.empty {
+      fill: rgba(255, 255, 255, 0.15);
+      stroke: rgba(255, 255, 255, 0.5);
+      animation: burst 0.35s ease-out;
+    }
+  }
+}
+
+.heads {
+  gap: 4px;
+  padding: 4px 6px;
+}
+
+.head {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+
+  img {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    box-shadow: 0 0 0 1.5px $rr-red;
+    object-fit: cover;
+  }
+
+  app-icon {
+    position: absolute;
+    font-size: 16px;
+    color: #fff;
+  }
+
+  &.out {
+    img {
+      opacity: 0.35;
+      box-shadow: 0 0 0 1.5px $line;
+    }
+    app-icon {
+      animation: pop 0.3s ease-out;
+    }
+  }
+
+  // (survival: knocked out by a meteor)
+  .burnt {
+    position: static;
+    font-size: 18px;
+    color: #ff6a2b;
+  }
+}
+
+:host(.game-survival) .head img {
+  box-shadow: 0 0 0 1.5px #7fd4ff;
+}
+
+.tip-box {
+  gap: 6px;
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  color: $rr-text-2;
+
+  app-icon {
+    font-size: 13px;
+  }
+
+  &.goal {
+    font-size: 12px;
+    font-weight: 800;
+    color: $rr-text;
+
+    app-icon {
+      color: $rr-green;
+    }
+  }
+
+  &.chase {
+    box-shadow: inset 0 0 0 1px rgba(255, 79, 94, 0.6);
+    font-weight: 800;
+    color: $rr-text;
+    animation: news-in 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+
+    app-icon {
+      color: $rr-red;
+    }
+  }
+}
+
+.board {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  padding: 6px 10px;
+}
+
+.board-title {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  color: $rr-text-3;
+}
+
+.board-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 150px;
+  font-size: 12px;
+  font-weight: 800;
+
+  i {
+    font-size: 11px;
+    font-weight: 900;
+    font-style: normal;
+    color: $rr-text-3;
+  }
+
+  b {
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    color: $rr-text-2;
+  }
+
+  img {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.27);
+    object-fit: cover;
+  }
+
+  &.player {
+    &,
+    i,
+    b {
+      color: $rr-cyan;
+    }
+
+    img {
+      box-shadow: 0 0 0 1.5px $rr-cyan;
+    }
+  }
+}
+
+.board-name {
+  flex: 1;
+
+  :host(.game-zone) & {
+    flex: none;
+    width: 64px;
+  }
+}
+
+.dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.13);
+
+  &.on {
+    background: $rr-gold;
+    animation: pop 0.3s ease-out both;
+
+    .player & {
+      background: $rr-cyan;
+    }
+  }
+}
+
+// ---- You are the target: the edges, the big countdown ----
+
+.edges {
+  position: absolute;
+  inset: 0;
+  animation: edges 1s ease-in-out infinite;
+
+  &.red {
+    box-shadow:
+      inset 0 0 0 14px rgba(255, 79, 94, 0.8),
+      inset 0 0 60px 14px rgba(255, 79, 94, 0.6);
+  }
+
+  &.green {
+    box-shadow:
+      inset 0 0 0 12px rgba(75, 227, 139, 0.67),
+      inset 0 0 60px 12px rgba(75, 227, 139, 0.53);
+  }
+}
+
+.countdown {
+  position: absolute;
+  top: 30%;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+
+  > b {
+    font-size: 76px;
+    font-weight: 900;
+    font-style: italic;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    color: #fff;
+    filter: drop-shadow(0 0 9px rgba(255, 79, 94, 0.8));
+    animation: pulse 1s ease-in-out infinite;
+  }
+
+  .news {
+    font-size: 14px;
+  }
+
+  &.score {
+    top: 38%;
+    gap: 4px;
+    animation: big-in 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+
+    b {
+      font-size: 64px;
+      color: $rr-gold;
+      filter: drop-shadow(0 4px 0 #7a3e00) drop-shadow(0 0 8px rgba(0, 0, 0, 0.67));
+      animation: none;
+    }
+  }
+}
+
+.score-eyebrow {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: #ffe27a;
+  filter: drop-shadow(0 0 4px rgba(0, 0, 0, 0.8));
+}
+
+// ---- The marks in the arena (placed by the game: translate to their point) ----
+
+.marks {
+  position: absolute;
+  inset: 0;
+}
+
+.mark {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  will-change: transform;
+}
+
+// (centred over its point, its tip pointing at it)
+.bubble,
+.chip,
+.arrow,
+.impact,
+.tip {
+  position: absolute;
+  left: 0;
+  transform: translateX(-50%);
+}
+
+.bubble {
+  bottom: 7px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.67);
+  font-size: 12px;
+  font-weight: 900;
+  font-style: italic;
+  white-space: nowrap;
+  color: #fff;
+
+  app-icon {
+    font-size: 13px;
+  }
+}
+
+.tip {
+  bottom: 0;
+  width: 12px;
+  height: 7px;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+
+.bomb {
+  .bubble,
+  .tip {
+    background: rgba(255, 79, 94, 0.9);
+  }
+  .bubble {
+    font-size: 13px;
+    box-shadow: inset 0 0 0 1.5px #ffd1d6;
+    animation: pulse 1s ease-in-out infinite;
+  }
+  &.mine .bubble {
+    box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.67);
+  }
+}
+
+.virus {
+  .bubble,
+  .tip {
+    background: rgba(31, 158, 87, 0.9);
+  }
+}
+
+.zone {
+  .bubble,
+  .tip {
+    background: rgba(53, 214, 255, 0.9);
+  }
+  .bubble {
+    color: $rr-ink;
+  }
+}
+
+.base {
+  .bubble,
+  .tip {
+    background: rgba(46, 111, 224, 0.9);
+  }
+}
+
+.flag {
+  .bubble,
+  .tip {
+    background: rgba(217, 52, 69, 0.9);
+  }
+}
+
+// (a meteor's impact: a ring on the ground, its seconds over it)
+.impact {
+  top: -15px;
+  width: 90px;
+  height: 30px;
+  border-radius: 50%;
+  background: rgba(255, 106, 43, 0.2);
+  box-shadow: inset 0 0 0 2.5px #ff6a2b;
+}
+
+.chip {
+  bottom: 18px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(255, 106, 43, 0.9);
+  font-size: 11px;
+  font-weight: 900;
+  white-space: nowrap;
+  color: #fff;
+}
+
+// (out of view: pinned on the edge, an arrow toward it)
+.arrow {
+  display: none;
+  top: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px;
+  border-radius: 12px;
+  background: rgba(46, 111, 224, 0.8);
+  box-shadow: inset 0 0 0 1.5px #cfe2ff;
+  font-size: 11px;
+  font-weight: 900;
+  white-space: nowrap;
+  color: #fff;
+  transform: translate(-50%, -50%);
+
+  app-icon {
+    font-size: 22px;
+    transform: rotate(var(--toward, 0deg));
+  }
+
+  span {
+    font-size: 13px;
+    font-style: italic;
+  }
+
+  .zone & {
+    background: rgba(53, 214, 255, 0.85);
+    box-shadow: inset 0 0 0 1.5px #fff;
+    color: $rr-ink;
+  }
+}
+
+.mark.off {
+  .bubble,
+  .tip {
+    display: none;
+  }
+  .arrow {
+    display: flex;
+  }
+}
+
+// ---- A phone held upright ----
+
+@media #{$portrait} {
+  .pill-time {
+    font-size: 19.8px;
+  }
+
+  .wide,
+  .team-name {
+    display: none;
+  }
+
+  .team b {
+    font-size: 19.4px;
+  }
+
+  .team-time b {
+    font-size: 15px;
+  }
+
+  .bars i {
+    width: 9px;
+    height: 12.6px;
+  }
+
+  .news-text.long {
+    display: none;
+  }
+
+  .news-short {
+    display: inline;
+  }
+}
+
+// ---- Motion: short, transform and opacity only ----
+
+@keyframes news-in {
+  0% {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.9);
+  }
+  60% {
+    opacity: 1;
+    transform: translateY(2px) scale(1.04);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes news-out {
+  to {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.95);
+  }
+}
+
+@keyframes pop {
+  0% {
+    transform: scale(0.4);
+  }
+  70% {
+    transform: scale(1.2);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes burst {
+  0% {
+    transform: scale(1.4);
+    opacity: 0.4;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@keyframes pulse {
+  50% {
+    scale: 1.06;
+  }
+}
+
+@keyframes edges {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@keyframes big-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  :host ::ng-deep .news-leave {
+    animation: none !important;
+  }
+}

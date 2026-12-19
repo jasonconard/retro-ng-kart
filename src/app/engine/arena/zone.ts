@@ -1,3 +1,4 @@
+import { ArenaMarker, ZoneHud, hudKart, metres } from "./arena-hud";
 import {
   AdditiveBlending,
   CylinderGeometry,
@@ -178,6 +179,43 @@ export class ZoneMode implements ArenaMode {
         : `Point pour ${this.takenBy.name}`;
     }
     return `Zone : ${mine} / ${ZONE_POINTS}`;
+  }
+
+  hud(): ZoneHud {
+    const zone = this.zone;
+    const player = this.host.player;
+    const open = !!zone && this.takenAt < 0;
+    return {
+      game: "zone",
+      target: ZONE_POINTS,
+      open,
+      distance:
+        open && zone ? Math.hypot(zone.x - player.x, zone.y - player.y) : null,
+      takenBy: this.takenAt >= 0 && this.takenBy ? hudKart(this.takenBy) : null,
+      scores: this.ranking().map((racer) => ({
+        ...hudKart(racer),
+        points: this.points.get(racer) ?? 0,
+      })),
+    };
+  }
+
+  /** The zone while it can be taken: its distance (kept on the edge, out of view) */
+  markers(): ArenaMarker[] {
+    const zone = this.zone;
+    if (!zone || this.takenAt >= 0) {
+      return [];
+    }
+    const player = this.host.player;
+    return [
+      {
+        kind: "zone",
+        x: zone.x,
+        y: zone.y,
+        z: 16,
+        label: metres(Math.hypot(zone.x - player.x, zone.y - player.y)),
+        edge: true,
+      },
+    ];
   }
 
   board(): ArenaBoardRow[] {

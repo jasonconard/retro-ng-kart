@@ -1,3 +1,4 @@
+import { ArenaMarker, BombHud, OVER_KART, hudKart, seconds } from "./arena-hud";
 import { BufferGeometry, Mesh, MeshBasicMaterial } from "three";
 import { Point } from "../models/point";
 import { Racer } from "../models/racer";
@@ -242,6 +243,43 @@ export class BombMode implements ArenaMode {
     return holder === this.host.player
       ? `Tu as la bombe ! ${left}`
       : `Bombe : ${holder.name} · ${left}`;
+  }
+
+  hud(now: number): BombHud {
+    const holder = this.holder;
+    const times = this.ranking().map((racer) => {
+      let ms = this.held.get(racer) ?? 0;
+      if (racer === holder) {
+        ms += this.fuse(now);
+      }
+      return { ...hudKart(racer), ms, holds: racer === holder };
+    });
+    return {
+      game: "bomb",
+      holder: holder ? hudKart(holder) : null,
+      fuseLeft: holder ? Math.max(0, FUSE - this.fuse(now)) : 0,
+      fuse: FUSE,
+      exploded: this.exploded?.name ?? null,
+      times,
+    };
+  }
+
+  /** The bomb over its holder, its fuse left */
+  markers(now: number): ArenaMarker[] {
+    const holder = this.holder;
+    return holder
+      ? [
+          {
+            kind: "bomb",
+            x: holder.x,
+            y: holder.y,
+            // (the player's own: just over its head, the camera right behind)
+            z: holder.ai ? ABOVE + OVER_KART : ABOVE - 2,
+            label: seconds(FUSE - this.fuse(now)),
+            mine: !holder.ai,
+          },
+        ]
+      : [];
   }
 
   board(): ArenaBoardRow[] {

@@ -12,6 +12,7 @@ import { Racer } from "../models/racer";
 import { MinimapMarker } from "../world/minimap";
 import { SurfacePlacer } from "../world/antigravity-place";
 import { AntiGravityFold } from "../world/antigravity";
+import { ArenaHudState, ArenaMarker } from "./arena-hud";
 
 /** What the game gives an arena game */
 export interface ArenaHost {
@@ -83,6 +84,9 @@ export interface ArenaMode {
   /** The HUD: a line for the player, the board */
   status(now: number): string | null;
   board(): ArenaBoardRow[];
+  /** The HUD's state (« 13 · Arènes »), its marks in the arena (read only) */
+  hud?(now: number): ArenaHudState;
+  markers?(now: number): ArenaMarker[];
   /** The game is over (its own end; the time limit is the host's) */
   over(now: number): boolean;
   outcome(timeUp: boolean): ArenaOutcome;

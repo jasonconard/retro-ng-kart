@@ -1,0 +1,103 @@
+import { ComponentFixture, TestBed } from "@angular/core/testing";
+import { ArenaHudComponent } from "./arena-hud.component";
+import { BattleHud, BombHud, VirusHud } from "../../engine/arena/arena-hud";
+
+const battle = (over: Partial<BattleHud> = {}): BattleHud => ({
+  game: "battle",
+  hearts: 3,
+  maxHearts: 3,
+  left: 3,
+  rivals: [
+    { name: "Rex", driverId: "rex-rumble", isPlayer: false, out: false },
+    { name: "Luna", driverId: "luna-star", isPlayer: false, out: true },
+  ],
+  lastOut: "Luna",
+  hitsGiven: 0,
+  ...over,
+});
+
+describe("ArenaHudComponent", () => {
+  let fixture: ComponentFixture<ArenaHudComponent>;
+  let element: HTMLElement;
+
+  beforeEach(async () => {
+    vi.useFakeTimers();
+    await TestBed.configureTestingModule({
+      imports: [ArenaHudComponent],
+    }).compileComponents();
+    fixture = TestBed.createComponent(ArenaHudComponent);
+    element = fixture.nativeElement;
+  });
+
+  afterEach(() => {
+    fixture.destroy();
+    vi.useRealTimers();
+  });
+
+  async function show(state: unknown, timeLeft: number | null = 134) {
+    fixture.componentRef.setInput("state", state);
+    fixture.componentRef.setInput("timeLeft", timeLeft);
+    fixture.detectChanges();
+    await fixture.whenStable();
+  }
+
+  it("shows a battle's timer, karts in play, hearts and rivals", async () => {
+    await show(battle({ hearts: 2 }));
+    expect(element.querySelector(".pill-time")?.textContent).toBe("2:14");
+    expect(element.querySelector(".band")?.textContent).toContain("3 en lice");
+    expect(element.querySelectorAll(".hearts svg").length).toBe(3);
+    expect(element.querySelectorAll(".hearts svg.empty").length).toBe(1);
+    expect(element.querySelectorAll(".head").length).toBe(2);
+    expect(element.querySelectorAll(".head.out").length).toBe(1);
+  });
+
+  it("announces a hit for 3 s, one at a time", async () => {
+    await show(battle());
+    expect(element.querySelector(".news")).toBeNull();
+    await show(battle({ hearts: 2 }));
+    expect(element.querySelector(".news")?.textContent).toContain("Touché");
+    expect(element.querySelectorAll(".news").length).toBe(1);
+    vi.advanceTimersByTime(3100);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(element.querySelector(".news.red")).toBeNull();
+  });
+
+  it("lights the edges and the countdown when the player holds the bomb", async () => {
+    const bomb: BombHud = {
+      game: "bomb",
+      holder: { name: "Toi", driverId: "loki", isPlayer: true },
+      fuseLeft: 3400,
+      fuse: 10000,
+      exploded: null,
+      times: [],
+    };
+    await show(bomb);
+    expect(element.querySelector(".edges.red")).not.toBeNull();
+    expect(element.querySelector(".countdown .count")?.textContent).toContain(
+      "3,4",
+    );
+    expect(fixture.nativeElement.classList).toContain("target");
+  });
+
+  it("draws one bar a kart in the epidemic, the infected green", async () => {
+    const virus: VirusHud = {
+      game: "virus",
+      infected: false,
+      healthy: 3,
+      total: 8,
+    };
+    await show(virus);
+    expect(element.querySelectorAll(".bars i").length).toBe(8);
+    expect(element.querySelectorAll(".bars i.sick").length).toBe(5);
+    expect(element.querySelector(".edges")).toBeNull();
+  });
+
+  it("shows the item box's place only for games with items", async () => {
+    await show(battle());
+    expect(fixture.nativeElement.classList).not.toContain("items");
+    fixture.componentRef.setInput("items", true);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.classList).toContain("items");
+  });
+});

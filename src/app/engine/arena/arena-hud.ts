@@ -1,0 +1,136 @@
+import { Racer } from "../models/racer";
+import { METRES_PER_PX } from "../../shared/speedometer/speedometer";
+
+/**
+ * What an arena's game shows in its HUD (the Pencil mock-up « 13 · Arènes »): read
+ * from the game's state, nothing computed for the HUD alone changes its rules.
+ */
+
+/** A kart as the HUD shows it: its name, its driver (its portrait) */
+export interface ArenaHudKart {
+  name: string;
+  driverId: string;
+  isPlayer: boolean;
+}
+
+export interface BattleHud {
+  game: "battle";
+  /** The player's hearts left, of the battle's */
+  hearts: number;
+  maxHearts: number;
+  /** The karts still in play */
+  left: number;
+  /** The player's rivals, in their order: knocked out or not */
+  rivals: (ArenaHudKart & { out: boolean })[];
+  /** The last kart knocked out (its name), the player's own hits given */
+  lastOut: string | null;
+  hitsGiven: number;
+}
+
+export interface SurvivalHud {
+  game: "survival";
+  left: number;
+  /** The player out of the safe zone (the meteors aim at it), knocked out */
+  outside: boolean;
+  out: boolean;
+  /** The safe zone still shrinking */
+  shrinking: boolean;
+  rivals: (ArenaHudKart & { out: boolean })[];
+}
+
+export interface BombHud {
+  game: "bomb";
+  /** Who has it (null: not given yet, or gone off) */
+  holder: ArenaHudKart | null;
+  /** ms before it goes off, of its fuse */
+  fuseLeft: number;
+  fuse: number;
+  /** Who it went off on */
+  exploded: string | null;
+  /** Everyone's time with it, the least first (the one it went off on last) */
+  times: (ArenaHudKart & { ms: number; holds: boolean })[];
+}
+
+export interface VirusHud {
+  game: "virus";
+  infected: boolean;
+  healthy: number;
+  total: number;
+}
+
+export interface ZoneHud {
+  game: "zone";
+  /** Points to win */
+  target: number;
+  /** The zone open (to take), its distance from the player (map px) */
+  open: boolean;
+  distance: number | null;
+  /** Who has just taken it (null: open, or none yet) */
+  takenBy: ArenaHudKart | null;
+  /** Everyone's points, the best first */
+  scores: (ArenaHudKart & { points: number })[];
+}
+
+export interface FlagHud {
+  game: "flag";
+  /** Blues (the player's team), reds */
+  scores: [number, number];
+  target: number;
+  /** The player carries the reds' flag; the blues' flag taken by a red */
+  carrying: boolean;
+  stolen: boolean;
+  /** The blues' flag lying away from its base */
+  dropped: boolean;
+  /** The player's base: its distance (map px) */
+  baseDistance: number;
+  /** Reds near the player while it carries the flag */
+  chasers: number;
+}
+
+export type ArenaHudState =
+  | BattleHud
+  | SurvivalHud
+  | BombHud
+  | VirusHud
+  | ZoneHud
+  | FlagHud;
+
+/**
+ * A mark in the arena, over a kart or on the ground (map px; `z` over the ground):
+ * the bomb and its fuse, the infected, a meteor's impact, the zone, the bases
+ */
+export interface ArenaMarker {
+  kind: "bomb" | "virus" | "meteor" | "zone" | "base" | "flag";
+  x: number;
+  y: number;
+  z: number;
+  /** "6,2", "1,2 s", "64 m", "Ta base · 85 m" */
+  label: string;
+  /** The player's own (its bomb: a white edge) */
+  mine?: boolean;
+  /** Kept on the screen's edge when out of view (an arrow toward it) */
+  edge?: boolean;
+  /** A ground mark's width (map px) */
+  radius?: number;
+}
+
+/** Over a kart's head (map px over the ground) */
+export const OVER_KART = 9;
+
+export function hudKart(racer: Racer): ArenaHudKart {
+  return {
+    name: racer.name,
+    driverId: racer.driver.id,
+    isPlayer: !racer.ai,
+  };
+}
+
+/** A distance on the map as metres, to the metre: « 64 m » */
+export function metres(px: number): string {
+  return `${Math.max(0, Math.round(px * METRES_PER_PX))} m`;
+}
+
+/** Seconds with a decimal comma: « 6,2 » */
+export function seconds(ms: number): string {
+  return (Math.max(0, ms) / 1000).toFixed(1).replace(".", ",");
+}

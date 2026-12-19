@@ -118,6 +118,11 @@ import {
   LucidePackage,
   LucideSmartphone,
   LucideCrosshair,
+  LucideEye,
+  LucideHeartCrack,
+  LucideShrink,
+  LucideSiren,
+  LucideX,
 } from "@lucide/angular";
 
 /** The icons of the menus, by the names used in the catalog and templates */
@@ -234,6 +239,11 @@ const ICONS: Record<string, LucideIcon> = {
   camera: LucideCamera,
   "refresh-cw": LucideRefreshCw,
   "undo-2": LucideUndo2,
+  eye: LucideEye,
+  "heart-crack": LucideHeartCrack,
+  shrink: LucideShrink,
+  siren: LucideSiren,
+  x: LucideX,
 };
 
 /** A Lucide icon by name: `<app-icon name="flag" />`, sized by the font size. */
