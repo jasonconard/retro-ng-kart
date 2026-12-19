@@ -106,6 +106,12 @@ from valhalla_decor import dress_crater, light_layer as crater_light
 from valhalla_detour import lay_detour
 from valhalla_gate import gate_roads, lay_gate
 from valhalla_hall import brazier_light, dress_valhalla
+from volcano_crater import (RIM_ROAD as VOLCANO_RIM_PX, dress as dress_volcano_crater,
+                            lava_mask as crater_lava, lay_plunge,
+                            lay_tunnel as lay_forge_tunnel, light as volcano_light,
+                            rim as crater_rim,
+                            relief as volcano_relief, reserved as crater_reserved,
+                            site_px as crater_site, LAVA_H as CRATER_LAVA_H)
 from woodland import dress_woodland
 from farms import DECAL_FADE as FIELD_FADE, place_farms
 from gardens import DECAL_FADE as GARDEN_FADE, HOUSES, place_gardens
@@ -178,8 +184,10 @@ RIDGES = [
      "heights": [0.08, 0.10], "width": 0.03},
 ]
 
-VOLCANO = {"center": (0.84, 0.29), "radius": 0.075, "height": 1.05,
-           "crater": 0.018, "crater_depth": 0.12}
+# The volcano: its cone's middle, its foot's radius (fractions of the width: 2 795 px,
+# 1.3x the old one); its cone and its crater (Lava Works' race comes into it), the
+# crater's lava: volcano_crater.py
+VOLCANO = {"center": (0.84, 0.29), "radius": 0.0975}
 # The alien ship's crash crater, in the desert (its ship, furrow and teleport pad:
 # alien_crash.py)
 ALIEN_CRATER = {"center": (0.67, 0.71), "radius": 0.032, "depth": 0.08,
@@ -299,7 +307,9 @@ SITES = [
     ("frost-peak", "Frost Peak", None, None),
     ("ice-arena", "Patinoire Glacier", None, None),
     ("volcano-jungle", "Jungle Volcanique", None, None),
-    ("lava-works", "Lava Works", None, None),
+    # (on its crater's floor, south, by the future stands: volcano_crater.py)
+    ("lava-works", "Lava Works", crater_site()[0] / (W * CELL),
+     crater_site()[1] / (H * CELL)),
     ("crater-arena", "Cratère", None, None),
     ("alien-ship", "Vaisseau alien", *ALIEN_PAD),
     # (Gorge rouage: no race yet, a place (`GORGE_SITE`, below): the end of its
@@ -378,16 +388,14 @@ NINJA_JUNCTION = (0.21, 0.18)
 NINJA_ROAD = (5985 / (W * CELL), 3637 / (H * CELL))
 NINJA_STREET = (6287 / (W * CELL), 4030 / (H * CELL))
 NINJA_GATE = (6287 / (W * CELL), 4352 / (H * CELL))
-# The end of the road up the volcano (Lava Works' site before its track was laid into
-# the island south-east of it: its valley of forges still dug and dressed there,
-# forge_valley.py); its spur road from the road's hairpin below the valley (a point on
-# it, map px) east along the volcano's foot, north of Jungle Volcanique's square, to
-# the track's west side, ~250 px before its start (map px: on the track, short of its
-# centreline)
+# The end of the road up the volcano (Lava Works' site before its race went into the
+# volcano's crater: its valley of forges still dug and dressed there, forge_valley.py);
+# the rim road from the island's road south-west of the volcano up its west outer
+# wall in lacets, along its crest to the belvedere on the north rim (volcano_crater.py
+# RIM_ROAD: in place of the old spur road to Lava Works' causeway, its place in ROADS
+# kept, the other roads' meanders unchanged; drawn through its points, no meander)
 LAVA_VALLEY = (0.875, 0.36)
-LAVA_ROAD = (24452 / (W * CELL), 8600 / (H * CELL))
-LAVA_BEND = (25300 / (W * CELL), 8500 / (H * CELL))
-LAVA_TRACK = (26040 / (W * CELL), 8690 / (H * CELL))
+LAVA_RIM = [(x / (W * CELL), y / (H * CELL)) for x, y in VOLCANO_RIM_PX]
 # The corner of the roads from Dédale Ninja and from the Forêt Potage (Valhalla's site
 # before its track was laid into the island south-west of it: its hall of the fallen
 # still dressed there, valhalla_hall.py); its spur road from the road down to the Forêt
@@ -518,8 +526,9 @@ ROADS += [
     [FROST_ROAD, FROST_BEND, FROST_TRACK],
     # (to Dédale Ninja's court, through its village; last, as Cratère's)
     [NINJA_ROAD, NINJA_STREET, NINJA_GATE],
-    # (to Lava Works' track, just before its start; last, as Cratère's)
-    [LAVA_ROAD, LAVA_BEND, LAVA_TRACK],
+    # (Lava Works' rim road up the volcano to its belvedere; in place of the spur road
+    # to its old causeway, as Cratère's)
+    LAVA_RIM,
     # (to Valhalla's track, just before its start; last, as Cratère's)
     [VALHALLA_ROAD, VALHALLA_BEND, VALHALLA_TRACK],
     # (Gorge rouage's access road, from the crossroads to its low terrace; last, as
@@ -786,8 +795,8 @@ def road_polylines():
     roads = []
     for road in ROADS:
         pts = [site_pos[p] if isinstance(p, str) else p for p in road]
-        line = meander(pts, 0 if any(road is r for r in UNMEANDERED) else 0.004, 0.025,
-                       SEED + 100 + len(roads))
+        line = meander(pts, 0 if any(road is r for r in UNMEANDERED + (LAVA_RIM,))
+                       else 0.004, 0.025, SEED + 100 + len(roads))
         for pillar in PILLAR_DETOURS.get(len(roads), ()):
             line = _detour(line, np.array(pillar, dtype=float))
         roads.append(line)
@@ -950,18 +959,17 @@ def generate():
     # (the north massif's creases softened: north_relief.py)
     height = soften_north(height, XX, YY, CELL)
 
-    # --- The volcano: a cone, its crater, lava channels down its flanks
-    vx, vy = cell(VOLCANO["center"])
-    r = np.hypot(XX - vx, YY - vy) / W
-    r = r * (1 + 0.12 * fbm(60, 3))
-    cone = np.clip(1 - r / VOLCANO["radius"], 0, 1) ** 1.6 * VOLCANO["height"]
-    angle = np.arctan2(YY - vy, XX - vx)
-    ravines = np.abs(np.sin(angle * 9 + fbm(30, 2) * 3)) ** 0.5
-    fade = smoothstep(VOLCANO["crater"] * 1.5, VOLCANO["crater"] * 4, r)
-    cone *= (1 - 0.14 * fade * (1 - ravines)) * (1 + 0.06 * fbm(16, 3))
-    crater = smoothstep(VOLCANO["crater"] * 1.6, VOLCANO["crater"] * 0.6, r)
-    cone -= crater * VOLCANO["crater_depth"]
-    height = np.maximum(height, cone)
+    # --- The volcano: a broad cone, the great crater's ring on it, its floor and lava
+    # (volcano_crater.py; drawn with the island's noises the old cone was: their draws
+    # in the same order, the rest of the island as it was)
+    n_wide = fbm(60, 3)
+    n_ravine = fbm(30, 2)
+    n_fine = fbm(16, 3)
+    cone, ring = volcano_relief(XX * CELL, YY * CELL, n_wide, n_ravine, n_fine)
+    crater_lava_mask, crater_depth = crater_lava(XX * CELL, YY * CELL)
+    cone = (cone - np.where(ring, crater_depth, 0.0)) / HEIGHT_MAX
+    # (the island's own ground replaced inside the ring, raised to the cone outside)
+    height = np.where(ring, cone, np.maximum(height, cone))
 
     # --- The alien crash crater: a bowl and its rim
     ax, ay = cell(ALIEN_CRATER["center"])
@@ -1127,11 +1135,17 @@ def generate():
         ~np.isin(biome, [names.index("city"), names.index("swamp")])
     biome[beach] = names.index("beach")
     biome[~land] = names.index("sea")
+    vx, vy = cell(VOLCANO["center"])
     r_v = np.hypot(XX - vx, YY - vy) / W * (1 + 0.25 * fbm(40, 3))
-    near_volcano = r_v < VOLCANO["radius"] * 0.85
+    # (the volcano's ground: its cone, its crater's ring and outer wall, where the cone
+    # stands above the lowland round it)
+    near_volcano = (r_v < VOLCANO["radius"] * 0.85) | \
+        (ring | (cone > 0.2)) & (r_v < VOLCANO["radius"] * 1.25)
     biome[near_volcano & land] = names.index("volcano")
-    lava = (np.hypot(XX - vx, YY - vy) / W) * (1 + 0.3 * fbm(8, 2)) < \
-        VOLCANO["crater"] * 0.55
+    # (the old crater's lava's noise still drawn: the island's noises after it as
+    # they were)
+    fbm(8, 2)
+    lava = crater_lava_mask
 
     return {
         "height": height, "land": land, "water": water, "lakes": lake_mask,
@@ -1717,14 +1731,9 @@ def finalize(data):
     calm = all_land & (h < 0.3) & (biome != names.index("volcano"))
     h = np.where(calm, med, h)
 
-    # --- The lava: the crater filled up to the level that keeps the lava's area
-    vx, vy = cell(VOLCANO["center"])
-    r_v = np.hypot(XX - vx, YY - vy) / W
-    bowl = r_v < VOLCANO["crater"] * 1.3
-    level = np.sort(h[bowl])[min(bowl.sum() - 1, int(data["lava"].sum()))]
-    lab, _ = ndimage.label(bowl & (h <= level))
-    centre = lab[int(vy), int(vx)]
-    lava = (lab == centre) if centre else data["lava"]
+    # --- The lava: the crater's pools, level at their surface (volcano_crater.py)
+    lava = data["lava"].copy()
+    level = CRATER_LAVA_H / HEIGHT_MAX
     h[lava] = level
 
     # --- Roads: a smooth profile along each road, decks over the water
@@ -2516,6 +2525,11 @@ def place_props(data, fin, fall_props=()):
     if not fin.get("gorge_lit"):
         fin["glow_layers"].append(gorge_light(CELL, GLOW_EXPOSURE, GLOW_MAX))
         fin["gorge_lit"] = True
+    # (the crater's lava lighting its walls and floor at night: an orange halo over
+    # the volcano, a box of its own, volcano_crater.py)
+    if not fin.get("crater_lit"):
+        fin["glow_layers"].append(volcano_light(fin, CELL, GLOW_EXPOSURE, GLOW_MAX))
+        fin["crater_lit"] = True
     fin["glow_map"], fin["glow_boxes"] = glow_atlas(fin["glow_layers"])
     local = np.random.default_rng(SEED + 500)
     blocked = ndimage.binary_dilation(fin["water"] | fin["lava"], iterations=1)
@@ -3012,6 +3026,14 @@ def export(data, out_dir, holes=()):
         spur = ROADS.index([VALHALLA_ROAD, VALHALLA_BEND, VALHALLA_TRACK])
         data["roads"][spur] = [(x / CELL / W, y / CELL / H)
                                for x, y in gate_roads(fin, None)]
+    # Lava Works' crater (volcano_crater.py; its relief drawn with the island's): the
+    # plunge cut down its inner wall from the belvedere to the floor (a road's flag, its
+    # ribbon among the approaches), the floor a circuit's ground to the modules after
+    # it (no plant, stone, trail, stream nor animal: its race's track comes next)
+    plunge_ribbon, _ = lay_plunge(fin, CELL, A_ROAD)
+    fin["circuit"] |= crater_reserved(fin, CELL)
+    # (its rim no lookout of the trails': the belvedere is its own)
+    fin["no_lookout"] = crater_rim(fin, CELL)
     # The rivers' falls (their steep stretches terraced) and rapids, before the banks
     # are shaped again around the buildings
     fall_props, falls = place_falls(
@@ -3377,6 +3399,18 @@ def export(data, out_dir, holes=()):
         [(s, np.array(cell((x, y))) * CELL) for s, _, x, y in SITES],
         (A_WATER, A_BRIDGE), trails, SEED + 2680)
     trails = trails + crystal_paths
+    # Lava Works' tunnel of the forges (volcano_crater.py): from the island's road at
+    # the valley of forges' mouth through the crater's ring to its floor, its approaches
+    # cut, its industrial portals and sooty sections (after the valley is dressed: its
+    # relief as laid, the props on its cuttings removed; before the signposts: its
+    # route one road more, its end on the floor leading to Lava Works' site, as the
+    # rim road's end, the belvedere, does); the belvedere's and the plunge's parapets
+    props, forge_approaches, forge_tunnel, forge_route = lay_forge_tunnel(
+        fin, CELL, PROP_TYPES, props, [resample_px(r) for r in data["roads"]], A_ROAD,
+        SEED + 7100)
+    props = dress_volcano_crater(fin, CELL, PROP_TYPES, props, footprint_cells)
+    lava_site = [s for s, _, _, _ in SITES].index("lava-works")
+    rim_end = resample_px(data["roads"][ROADS.index(LAVA_RIM)])[-1]
     # The crossroads' signposts, their arrows toward the sites the roads lead to (after
     # every site is dressed, the last trail laid and the tunnel bored, its approaches
     # and tube one road more: every other site, road, trail and prop stays where it
@@ -3386,10 +3420,13 @@ def export(data, out_dir, holes=()):
     props = place_signposts(
         fin, names, props, PROP_TYPES, CELL,
         [resample_px(r) for r in data["roads"]] + [sum(approaches, []),
-                                                    back_approaches[0], back_route],
+                                                    back_approaches[0], back_route,
+                                                    forge_route],
         [(s, np.array(cell((x, y))) * CELL) for s, _, x, y in SITES], trails,
         FOOTPRINTS, HUB_PROP_SCALE, SEED + 2049,
-        road_places=[([s for s, _, _, _ in SITES].index("gorge"), back_head)])
+        road_places=[([s for s, _, _, _ in SITES].index("gorge"), back_head),
+                     (lava_site, forge_route[-1]),
+                     (lava_site, rim_end)])
     # The north mountain's places (alpine_north.py): the hermitage, the refuge, the
     # watchtower, the mine and the sheepfold on their platforms, a path each to the
     # nearest road or path (after the crossroads' signposts: every other site, road,
@@ -3422,18 +3459,23 @@ def export(data, out_dir, holes=()):
         fin, names, props, PROP_TYPES, CELL, SEED + 7000, trails=trails)
     trails = trails + pirate_paths
     tunnels = tunnels + pirate_tunnels
+    # (Lava Works' tunnel of the forges: the last of the tunnels, the others keep
+    # their indexes)
+    tunnels = tunnels + [forge_tunnel]
     # Those places named where their paths leave the roads, the Mars of the
     # south-west's (« Plaine de Tharsis ») where the lookout's trail does: an arrow on
     # the post standing there, else a post of their own (after the open lands' paths,
     # the last: every other post, arrow, road, trail and prop stays where it was; the
     # plants under the new posts removed)
     sign_roads = [resample_px(r) for r in data["roads"]] + [sum(approaches, []),
-                                                             back_approaches[0], back_route]
+                                                             back_approaches[0], back_route,
+                                                             forge_route]
     props = sign_late_places(
         fin, names, props, PROP_TYPES, CELL, sign_roads,
         trails, [np.array(cell((x, y))) * CELL for _, _, x, y in SITES],
         FOOTPRINTS, HUB_PROP_SCALE, len(SITES), SEED + 6100)
-    approaches = approaches + gate_approaches + back_approaches
+    approaches = approaches + gate_approaches + back_approaches + forge_approaches + \
+        [plunge_ribbon]
     # The city's quays: its banks raised into walls, bollards and railings on them
     # (after the signposts, before the steps are rounded off: every road, bridge,
     # trail, site and other prop stays where it was; Neon Harbour's port left alone

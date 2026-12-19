@@ -22,10 +22,10 @@ kept, each of another biome:
   bar, strings of bulbs lit at night, bistro tables under their parasols, a rowboat
   pulled up on the bank), and « Rucher des Prés », a beekeeper's apiary in the meadow
   south-east of it (his honey hut, three rows of painted hives);
-- the volcano's south-east shoulder (x 22 800-25 000, y 5 300-7 600, round the crater
-  trail; ~2 props a square): « Observatoire du Volcan », the volcanologists' station
-  on a shoulder above the trail (its hut on steel legs, its instruments on the roof,
-  a tall mast with its red beacon lit at night).
+- the volcano (x 22 600-25 600, y 3 600-7 600; ~2 props a square): « Observatoire du
+  Volcan », the volcanologists' station on the great crater's north-east rim, where
+  the view plunges into it (volcano_crater.py; its hut on steel legs, its instruments
+  on the roof, a tall mast with its red beacon lit at night).
 
 Each place: island.json's site (kind `place`, `unsigned`, `quiet`: as alpine_north.py's,
 found by driving round: the « LIEU » panel, the big map, the notebook's page,
@@ -72,6 +72,7 @@ from scipy import ndimage
 
 from alpine_north import _ease, _off_path, _path, _platform, to_map, DRAWN, NATURAL
 from trails import _resample, facing
+from volcano_crater import observatory_px
 
 SITE = "opensite"
 FAUNA = ("duck",)
@@ -178,9 +179,10 @@ PLACES = [
         ],
     },
     {
-        # (high on the crater's south-east shoulder, above its trail)
+        # (on the great crater's north-east rim, over the plunge down its inner wall:
+        # volcano_crater.py)
         "id": "open-observatoire", "name": "Observatoire du Volcan", "land": "volcano",
-        "at": (24320, 6448), "platform": 60,
+        "at": observatory_px(), "platform": 60,
         "pieces": [
             (SITE, OBSERVATORY, 0, -12, 0, 120),
             (SITE, MAST, 30, -26, 0, 125),
@@ -207,7 +209,7 @@ SCATTER_KINDS = {
 ZONES = {
     "desert": ((14600, 16000, 16900, 18400), "desert"),
     "meadow": ((6900, 12900, 9300, 15000), "meadow"),
-    "volcano": ((22800, 5300, 25000, 7600), "volcano"),
+    "volcano": ((22600, 3600, 25600, 7600), "volcano"),
 }
 #: The animals added where a land is empty: land -> kind -> (keep, grid px, steepest
 #: (px per px), (scale from, to), hues, along the contour) (the same scales as

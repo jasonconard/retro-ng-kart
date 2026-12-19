@@ -71,6 +71,7 @@ import numpy as np
 from gorge_mine import ENTRY as MINE_ENTRY, NAME as MINE_NAME, SITE_ID as MINE_ID
 from gorge_places import PLACES as GORGE_SPOTS
 from local_random import local_rng
+from volcano_crater import observatory_px
 
 #: The roads sampled every so many px
 STEP = 8.0
@@ -153,7 +154,7 @@ LATE_PLACES = (
     ("open-voitures", "Les Voitures plantées", (15600, 17728)),
     ("open-guinguette", "Guinguette du Lac", (7968, 13856)),
     ("open-rucher", "Rucher des Prés", (8560, 14420)),
-    ("open-observatoire", "Observatoire du Volcan", (24320, 6448)),
+    ("open-observatoire", "Observatoire du Volcan", observatory_px()),
 )
 #: px: a late place's way: the trail passing this close to it (its path's end at its
 #: platform's edge; Base Tharsis ~140 px off the lookout's trail); its trails followed
