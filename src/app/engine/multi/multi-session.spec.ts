@@ -259,6 +259,23 @@ describe("online sessions (on a fake network)", () => {
     expect(session.code).toBe("CCCCCC");
   });
 
+  it("lets a guest read the host's clock (the start together)", async () => {
+    const network = new MemoryNetwork();
+    const { session: h } = await host(network);
+    const a = await join(network, "AAAAAA", "Test2");
+    // (its reading sent on its arrival, answered once the messages go)
+    network.flush();
+    network.flush();
+    expect(a.session.hostClock.offset).toBe(0);
+    // (read again at each ping: still the one clock of these tests)
+    time += 2500;
+    h.tick();
+    network.flush();
+    time += 20;
+    network.flush();
+    expect(a.session.hostClock.offset).toBe(0);
+  });
+
   it("follows presences, looks, the clock; answers the pings", async () => {
     const network = new MemoryNetwork();
     const { session: h, events: he } = await host(network);
@@ -512,7 +529,7 @@ describe("online sessions (on a fake network)", () => {
       answers: {},
     };
     h.sendRace({ t: "invite", offer });
-    h.sendRace({ t: "go", in: 3000 }, [b.session.id]);
+    h.sendRace({ t: "go", in: 3000, at: 9000 }, [b.session.id]);
     network.flush();
     expect(a.events.races).toEqual([[HOST_ID, { t: "invite", offer }]]);
     expect(b.events.races.map(([, m]) => m.t)).toEqual(["invite", "go"]);

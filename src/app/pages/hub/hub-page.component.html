@@ -173,7 +173,11 @@
         (quit)="leaveRace()"
       />
     } @else if (!hub.raceResult()) {
-      <app-hub-race-hud [hud]="race" [touch]="isTouchScreen" />
+      <app-hub-race-hud
+        [hud]="race"
+        [touch]="isTouchScreen"
+        [readies]="multi.raceReadies()"
+      />
     }
     <!-- Its objects and its slipstream: the races' own HUD (shared) -->
     @if (race.items && !hub.raceResult()) {

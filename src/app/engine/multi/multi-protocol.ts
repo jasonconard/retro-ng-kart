@@ -18,8 +18,9 @@ import { POWER_IDS, PowerId } from "../models/power";
  * others (`invite`, sent again when its settings or the answers change; `uninvite`:
  * called off), each answers (`answer`); a guest at a circuit's entrance may propose
  * it (`propose`; `declined`: not now). The start: the grid to everyone coming
- * (`race`), each says it is `ready` (its karts loaded), the host gives the start
- * (`go`: in that many ms, its round trip's half taken off). In the race each kart's
+ * (`race`), each says it is `ready` (its karts loaded; `readies`: how many are),
+ * the host gives the start (`go`: at that time of its clock, read by each guest
+ * with `time`; else in that many ms, its round trip's half taken off). In the race each kart's
  * state carries its progress (`r`), the host's AIs go in one message (`ais`);
  * `race-end`: the host left the race, everyone back on the island.
  *
@@ -58,9 +59,13 @@ import { POWER_IDS, PowerId } from "../models/power";
  * 9: the new objects (rainbow, ufo, missile, tripleMissile, elekBall, comet): their
  *    ids in use, used, fx and carry; their effects played from the use on every
  *    side, their hits judged by the host as the others'.
+ * 10: the start together: the guest reads the host's clock (`time`: its own time
+ *    sent, the host's given back), the start given on that clock (`go` at, its
+ *    lead kept for a guest not synced yet), the players loaded told while waited
+ *    for (`readies`: so many of so many).
  */
 
-export const PROTOCOL = 9;
+export const PROTOCOL = 10;
 
 /** What a player looks like: the driver and the garage's parts (ids) */
 export interface KartLook {
@@ -260,7 +265,15 @@ export type MultiMessage =
   | { t: "declined" }
   | { t: "race"; setup: RaceSetup }
   | { t: "ready" }
-  | { t: "go"; in: number }
+  /**
+   * The start: `at` on the host's clock (ms), `in` ms after this message (a guest
+   * that has not read the host's clock yet)
+   */
+  | { t: "go"; in: number; at: number }
+  /** The players' karts loaded so far, of those racing (the host's start awaited) */
+  | { t: "readies"; n: number; of: number }
+  /** A guest reading the host's clock: its own time sent (at), the host's back (h) */
+  | { t: "time"; at: number; h?: number }
   | { t: "ais"; k: AiKart[] }
   | { t: "race-end" }
   | { t: "use"; a: UseAim; s: UseState }
@@ -295,6 +308,7 @@ export type RaceMessage = Extract<
       | "race"
       | "ready"
       | "go"
+      | "readies"
       | "ais"
       | "race-end"
       | "use"
@@ -764,7 +778,28 @@ export function decode(text: unknown): MultiMessage | null {
       return setup ? { t: "race", setup } : null;
     }
     case "go": {
-      return isNumber(data["in"]) ? { t: "go", in: data["in"] } : null;
+      return isNumber(data["in"]) && isNumber(data["at"])
+        ? { t: "go", in: data["in"], at: data["at"] }
+        : null;
+    }
+    case "readies": {
+      const n = data["n"];
+      const of = data["of"];
+      return Number.isInteger(n) &&
+        Number.isInteger(of) &&
+        (n as number) >= 0 &&
+        (of as number) >= (n as number) &&
+        (of as number) <= MAX_PLAYERS
+        ? { t: "readies", n: n as number, of: of as number }
+        : null;
+    }
+    case "time": {
+      if (!isNumber(data["at"])) {
+        return null;
+      }
+      return isNumber(data["h"])
+        ? { t: "time", at: data["at"], h: data["h"] }
+        : { t: "time", at: data["at"] };
     }
     case "ais": {
       const k = readAis(data["k"]);

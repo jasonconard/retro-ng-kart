@@ -65,7 +65,12 @@
 }
 
 @if (hud().waiting) {
-  <div class="waiting" role="status">En attente des autres joueurs…</div>
+  <div class="waiting" role="status">
+    En attente des joueurs…
+    @if (readies(); as readies) {
+      ({{ readies.n }}/{{ readies.of }})
+    }
+  </div>
 }
 
 <app-start-gauge [countdown]="hud().countdown" [gauge]="hud().start" />
