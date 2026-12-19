@@ -12,7 +12,9 @@ import { HubWater } from "./hub-water";
 import { setHubHeadlights } from "./hub-headlights";
 import {
   CRATER_FOG,
+  CRATER_HUD,
   CRATER_SITE,
+  CRATER_WEATHER,
   HubCrater,
   applyCraterSky,
   craterTint,
@@ -2732,7 +2734,9 @@ export class HubService implements HubDebugHost {
             this.skyState.night
           )
         ),
-        weatherIcon: weatherIcon(this.weather.local, this.skyState.night),
+        weatherIcon: this.inCrater()
+          ? CRATER_WEATHER.icon
+          : weatherIcon(this.weather.local, this.skyState.night),
         wind: windInfo(this.wind.strength),
         x: Math.round(x),
         y: Math.round(y),
@@ -3636,10 +3640,19 @@ export class HubService implements HubDebugHost {
   }
 
   /** The weather's name where the kart is (the next one once the fade is half done) */
+  /** The camera in Lava Works' crater (the HUD's weather: its smoke, its heat) */
+  private inCrater(): boolean {
+    return (this.crater?.view ?? 0) > CRATER_HUD;
+  }
+
   private weatherName(): string {
     const here = this.weather?.here;
     if (!here) {
       return "";
+    }
+    // (Lava Works' crater: smoky, whatever the island's weather over it)
+    if (this.inCrater()) {
+      return CRATER_WEATHER.name;
     }
     return (here.fade > 0.5 ? here.next : here.weather).name;
   }

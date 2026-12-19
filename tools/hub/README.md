@@ -2376,7 +2376,9 @@ scale 100, front +y. Triangles near / afar:
   neon; 160 / 56), 8 the welding robot over its girder, its arm sweeping the seam (ROCK,
   4 s; 194 / 172), 16 the foreman robot (a character to come: `LAVA_PROP.foreman`, its
   name and French line; its antenna blinking; 171 / 156), 32 a worker in orange
-  overalls (129 / 106). All solid (their own footprints).
+  overalls (129 / 106). All solid (their own footprints). Sloped (island.ts
+  SLOPED_PROPS, span 64): a hue over 64 carries a level lift (lava_walls.py `_lift`:
+  the catwalks' workers up on the deck).
 - `lavafall`: a lava fall down the crater's wall, as `plungefall` (lip z 20, foot at the
   origin, 14 wide, scaled to the drop), glowing, its streaks running down in
   `waterfallMaterial`; its crust dark, its splash at its foot (126 triangles; not solid).
@@ -2754,8 +2756,11 @@ numbers: SEED + 8100 (the scree's clumps, the workers' turns).
   against the wall's foot (POOL: 80 px along, 46 px into the floor), the lake's lava;
 - on the corniche: 3 gear trains (GEARS, `lavaworks` 16, east), 2 pipe runs (RUNS:
   south-west 103.., north-east 339..; a corner, 5 sections, a lit workshop, 2 workers:
-  `lavaprop` 2, 1, 4, 32; the workers on the corniche beside the catwalk, a prop not
-  liftable onto it);
+  `lavaprop` 2, 1, 4, 32; the workers on the corniche beside the catwalk) and 3 more
+  workers up on each catwalk (DECK_WORKERS, 1.3 / 2.9 / 4.5 sections from the corner:
+  `lavaprop` 32 lifted onto the deck, DECK 11.6 model units over the section's ground,
+  its hue's lift code over KIT_SPAN 64; facing along it or over a rail). `check`: 4 at
+  least lifted;
 - 2 gantry cranes on the crest (GANTRIES, `lavaworks` 8, 25 and 110 degrees, along it);
 - the scree (SCREE_*): ~110 dark rocks and boulders (tint 4) on the wall's lowest slope
   (26..70 px past its foot), none by the plunge, the tunnel, the track's tower wall
@@ -2779,8 +2784,8 @@ never under a deck lower than its top (HEIGHT, CLEAR px more). Random numbers: S
 - the venue along the start straight (y 6 377): 2 covered grandstands and their crowd
   (`tinastand` 1 at 140 %, Circuit Tina's: ~4 800 triangles each near, 226 far) south
   of it either side of the start line (x 23 300 and 23 700; the race's arch over the
-  line is hub-markers.ts's, the site's), the timing tower (`tinastand` 2) in the
-  infield by the line, 2 chequered flags (`tinaprop` 4) short of it, 7 lamp posts;
+  line is hub-markers.ts's, the site's), the timing tower (`tinastand` 2, at 60 %:
+  ~65 px high, a stand's scale; 130 % towered over them) in the infield by the line, 2 chequered flags (`tinaprop` 4) short of it, 7 lamp posts;
 - the ore line (RAIL_LINE: an arc at 1 272 px round the crater's middle from 56 to 28
   degrees, between the S-bends' first trestles and the wall's foot, then north up the
   east floor): `minecart` rails (6th number 1) from beside the forges' tunnel's mouth
@@ -2828,7 +2833,8 @@ kart on another level is left alone):
   tilt axis) drawn 3.1 px a model unit, its legs either side of the 104 px deck and on
   down to the floor. A loop of 7.2 s (the second one 3.6 s later): 1.5 s of warning
   (the pot shivers, its molten top glows, an orange shadow blinks on the band), it
-  tips, ~2 s of pour (a curtain of molten iron onto a 40 px band ~60 px ahead of the
+  tips (the shadow 3 px wider each way as it warns, a glowing fence 7 px high round
+  it, fading upward: read edge on from the kart's low camera), ~2 s of pour (a curtain of molten iron onto a 40 px band ~60 px ahead of the
   portal, splashes), it rights itself, the puddle cooling. Each pour's side in turn
   (`pours`: -1 the left half, 1 the right, 0 the whole width);
 - three `spout`s by the road's edge: the twisted ribbons' way out, the start straight's
@@ -2838,8 +2844,9 @@ kart on another level is left alone):
 - `bombs` of the lake's chimney (volcano_crater.py VENT, its mouth at 206): world/
   volcano.ts's bombs, smoke and blasts, on a fixed rhythm (every 8 s from 3 s), one
   bomb on each of four ZONES (the lacets twice, the grates' foot, the high deck's
-  start), each zone's next target each eruption; their shadow blinks and grows where
-  they fall for 2.6 s.
+  start), each zone's next target each eruption; their shadow blinks where they fall
+  for 2.6 s, `bold` (VolcanoOptions, Lava Works' only): a thicker ring, 1.4 times its
+  size at the launch shrinking onto the blast, pulsing.
 
 In a race, the race's clock (deterministic from its start, the same on every side of a
 race together); elsewhere the group's own clock. A kart caught spins out (the traps'

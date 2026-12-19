@@ -71,7 +71,7 @@ WAGON, RAILS = 0, 1
 #: The grandstands: (x, y, scale %), facing the track (north)
 STANDS = [(23300, 6472, 140), (23700, 6472, 140)]
 #: The timing tower (x, y, scale %), in the infield, facing the track (south)
-TIMING_TOWER = (23375, 6292, 130)
+TIMING_TOWER = (23375, 6292, 60)
 #: The chequered flags short of the line (x, y, scale %)
 FLAGS = [(23418, 6303, 120), (23418, 6452, 120)]
 #: The lamp posts along the straight (x, y)

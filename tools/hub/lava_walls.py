@@ -102,6 +102,15 @@ SHOP_BACK = 2.0
 WORKER_OUT = 12.0
 #: Workers per run (along its sections)
 WORKERS = 2
+#: The workers up on the catwalks: per run, where along it (in sections from its
+#: corner); their feet on its deck (LAVA_PROP.pipe.deck, model units)
+DECK_WORKERS = (1.3, 2.9, 4.5)
+DECK = 11.6
+#: `lavaprop`'s slope span (island.ts SLOPED_PROPS: its bits under it) and its codes
+#: (as mountain_roads.py: grade in hundredths + SLOPE_ZERO, plus SLOPE_CODES x the lift
+#: in tenths of px + LIFT_ZERO): a worker lifted onto the deck, level
+KIT_SPAN = 64
+SLOPE_ZERO, SLOPE_CODES, LIFT_ZERO = 64, 128, 32
 
 # --- The gantry cranes on the crest (degrees, px from its outer edge, CREST_R)
 GANTRIES = [(25.0, -40.0), (110.0, -40.0)]
@@ -229,9 +238,16 @@ def _tall():
     return out
 
 
+def _lift(lift):
+    """A `lavaprop` worker's hue lifted `lift` px over the ground, level"""
+    code = SLOPE_ZERO + SLOPE_CODES * (max(0, int(round(lift * 10))) + LIFT_ZERO)
+    return WORKER + KIT_SPAN * code
+
+
 def _runs():
-    """The pipe runs' pieces: (variant, x, y, turn); the workers' places (x, y)"""
-    pieces, workers = [], []
+    """The pipe runs' pieces: (variant, x, y, turn); the workers' places (x, y); the
+    catwalks' workers' (x, y, degrees round the crater, the run's piece under it)"""
+    pieces, workers, decks = [], [], []
     step = _along(0, PIPE_LENGTH * DRAWN)
     rb = _u_radius(MID[0])
     for first, sections, shop in RUNS:
@@ -248,7 +264,12 @@ def _runs():
         for k in range(WORKERS):
             deg = first + (1.5 + k * (sections - 1) / max(1, WORKERS - 1)) * step
             workers.append(_wall_px(deg, rb - WORKER_OUT))
-    return pieces, workers
+        for along in DECK_WORKERS:
+            deg = first + along * step
+            # (the section's middle under it: its ground the deck's base)
+            under = _wall_px(first + round(along) * step, rb + PIPE_BACK)
+            decks.append((*_wall_px(deg, rb + PIPE_BACK), deg, under))
+    return pieces, workers, decks
 
 
 def _fall_lip(deg):
@@ -276,7 +297,7 @@ def light_spots():
             k = 14.5 * DRAWN * scale / 100.0
             spots.append((x - k * math.sin(r), y - k * math.cos(r), GLOW_LAVA,
                           *GLOW_FURNACE))
-    pieces, _ = _runs()
+    pieces, _, _ = _runs()
     for variant, x, y, turn in pieces:
         if variant == WORKSHOP:
             spots.append((x, y, GLOW_WARM, *GLOW_SHOP))
@@ -321,13 +342,19 @@ def dress(fin, cell, prop_types, props):
         x, y = _wall_px(deg, _u_radius(MID[0]) + GEAR_BACK)
         put(works, x, y, 100, _turn_in(deg), GEAR, "gear")
     # The pipe runs, their workshops and workers
-    pieces, workers = _runs()
+    pieces, workers, decks = _runs()
     for variant, x, y, turn in pieces:
         put(kit, x, y, 100, turn, variant,
             {PIPE: "pipe", ELBOW: "pipe", WORKSHOP: "workshop"}[variant])
     for x, y in workers:
         deg = math.degrees(math.atan2(y - vc.CENTRE[1], x - vc.CENTRE[0])) % 360
         put(kit, x, y, 100, _turn_in(deg) + int(rng.integers(-60, 61)), WORKER, "worker")
+    # (up on the catwalks: their feet on the deck, facing along it or over the rail)
+    for x, y, deg, (ux, uy) in decks:
+        deck = float(vc._height(h, cell, ux, uy)[0]) + DECK * DRAWN
+        lift = deck - float(vc._height(h, cell, x, y)[0])
+        turn = _turn_in(deg) + int(rng.choice([-90, 0, 90])) + int(rng.integers(-25, 26))
+        put(kit, x, y, 100, turn, _lift(lift), "worker")
     # The gantry cranes on the crest, along it
     for deg, inside in GANTRIES:
         x, y = _wall_px(deg, vc.CREST_R + inside)
@@ -365,7 +392,8 @@ def dress(fin, cell, prop_types, props):
                                           min(cols - 1, max(0, round(p[1] / cell)))]]
     counts = {}
     for p in laid:
-        key = prop_types[p[0]] + (" %d" % p[5] if p[0] in (works, kit, steam) else "")
+        key = prop_types[p[0]] + (" %d" % (p[5] % KIT_SPAN if p[0] == kit else p[5])
+                                   if p[0] in (works, kit, steam) else "")
         counts[key] = counts.get(key, 0) + 1
     print("lava walls: %d pieces (%s), %d off a road; the tall pieces' tops %s px over "
           "the rim; the falls' drops %s px; %d natural props removed" % (
@@ -421,7 +449,8 @@ def check(info, h, attrs, props):
             over = g + TOPS[p[5]] * DRAWN * p[3] / 100.0 - vc.RIM_H
             if over < RIM_OVER:
                 low.append((p, over))
-        if p[0] == works and p[5] in (GEAR, GANTRY) or p[0] == kit and p[5] == WORKER:
+        if p[0] == works and p[5] in (GEAR, GANTRY) or \
+                p[0] == kit and p[5] % KIT_SPAN == WORKER:
             continue
         # (its footprint's middle and a ring round it: level ground)
         reach = 10.0 * DRAWN * p[3] / 100.0
@@ -438,9 +467,16 @@ def check(info, h, attrs, props):
         problems.append("lava walls: %d tall pieces under %.0f px over the rim, first "
                         "(%d, %d) %.0f px" % (len(low), RIM_OVER, low[0][0][1],
                                               low[0][0][2], low[0][1]))
+    # (the catwalks' workers: lifted onto them)
+    lifted = [p for p in mine if p[0] == kit and p[5] >= KIT_SPAN]
+    if len(lifted) < 4:
+        problems.append("lava walls: %d workers up on the catwalks (4 at least)"
+                        % len(lifted))
+    report["lava walls' catwalk workers"] = len(lifted)
     counts = {}
     for p in mine + falls:
-        key = "%s %d" % (types[p[0]], p[5] if len(p) > 5 else 0)
+        hue = p[5] if len(p) > 5 else 0
+        key = "%s %d" % (types[p[0]], hue % KIT_SPAN if p[0] == kit else hue)
         counts[key] = counts.get(key, 0) + 1
     report["lava walls"] = "%s" % ", ".join("%s: %d" % kv for kv in sorted(counts.items()))
     return problems, report
