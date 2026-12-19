@@ -1,0 +1,113 @@
+import { ComponentFixture, TestBed } from "@angular/core/testing";
+import { BossHudComponent, HEART_BURST_TIME } from "./boss-hud.component";
+import { HubService } from "../../../engine/hub/hub.service";
+import { HubRaceHud } from "../../../engine/hub/race/hub-race";
+import { HubBossHud } from "../../../engine/hub/boss/hub-boss";
+
+/** A boss fight's HUD as the race tells it */
+function fightHud(
+  boss: Partial<HubBossHud> = {},
+  countdown: number | null = null
+) {
+  return {
+    countdown,
+    notice: null,
+    boss: {
+      id: "wukong",
+      name: "Wukong",
+      hp: 100,
+      maxHp: 100,
+      phase: 0,
+      phases: 4,
+      notches: [0.75, 0.5, 0.25],
+      weak: false,
+      bubble: null,
+      playerHp: 5,
+      playerMaxHp: 5,
+      outcome: null,
+      hits: 0,
+      time: 0,
+      radar: {
+        player: { x: 0, y: 0, direction: 0 },
+        serpent: null,
+        warning: null,
+        others: [],
+      },
+      ...boss,
+    },
+  } as unknown as HubRaceHud;
+}
+
+describe("BossHudComponent: the hearts' arc", () => {
+  let fixture: ComponentFixture<BossHudComponent>;
+  let hub: {
+    bossHeartsSlot: HTMLElement | null;
+    bossHeartsFloor: HTMLElement | null;
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    hub = { bossHeartsSlot: null, bossHeartsFloor: null };
+    TestBed.configureTestingModule({
+      imports: [BossHudComponent],
+      providers: [{ provide: HubService, useValue: hub }],
+    });
+    fixture = TestBed.createComponent(BossHudComponent);
+  });
+
+  afterEach(() => vi.useRealTimers());
+
+  function show(hud: HubRaceHud, intro = false) {
+    fixture.componentRef.setInput("hud", hud);
+    fixture.componentRef.setInput("intro", intro);
+    fixture.detectChanges();
+  }
+
+  function hearts(): string[] {
+    return [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll(".heart"),
+    ].map((heart) => heart.className.replace("heart ", ""));
+  }
+
+  it("draws the hearts in an arc and gives its slot to the hub", () => {
+    show(fightHud({ playerHp: 4 }));
+    expect(hearts()).toEqual(["full", "full", "full", "full", "empty"]);
+    expect(hub.bossHeartsSlot?.classList.contains("hearts-slot")).toBe(true);
+    expect(hub.bossHeartsFloor?.classList.contains("gauge-slot")).toBe(true);
+    const middle = (
+      fixture.nativeElement as HTMLElement
+    ).querySelectorAll<HTMLElement>(".heart")[2];
+    expect(middle.style.transform).toContain("rotate(0deg)");
+  });
+
+  it("bursts a lost heart a moment, then empties it", () => {
+    show(fightHud({ playerHp: 3 }));
+    show(fightHud({ playerHp: 2 }));
+    expect(hearts()).toEqual(["full", "full", "burst", "empty", "empty"]);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelectorAll(".heart-flash")
+        .length
+    ).toBe(1);
+    vi.advanceTimersByTime(HEART_BURST_TIME + 10);
+    fixture.detectChanges();
+    expect(hearts()).toEqual(["full", "full", "empty", "empty", "empty"]);
+  });
+
+  it("beats the last heart", () => {
+    show(fightHud({ playerHp: 1, playerMaxHp: 3 }));
+    expect(hearts()).toEqual(["beat", "empty", "empty"]);
+  });
+
+  it("hides the hearts on the card, the victory and the defeat", () => {
+    show(fightHud({}, 3), true);
+    expect(hearts()).toEqual([]);
+    expect(hub.bossHeartsSlot).toBeNull();
+    show(fightHud({}, null), false);
+    expect(hearts().length).toBe(5);
+    show(fightHud({ outcome: "won" }));
+    expect(hearts()).toEqual([]);
+    show(fightHud({ outcome: "lost", playerHp: 0 }));
+    expect(hearts()).toEqual([]);
+    expect(hub.bossHeartsSlot).toBeNull();
+  });
+});

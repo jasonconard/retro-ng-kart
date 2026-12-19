@@ -31,26 +31,45 @@
   </div>
 </ng-template>
 
-@if (!boss().outcome && !showIntro()) {
+@if (fighting()) {
   @if (enraged()) {
     <!-- The last phase: the screen's edges pulsing red -->
     <i class="edges" aria-hidden="true"></i>
   }
 
-  <!-- The player's hearts, under the object's slot -->
+  <!-- The player's hearts in an arc over the kart, following it (placed by the hub;
+    the mock-up « 7 · Cœurs en arc »): a lost one bursts, the last one beats -->
   <div
-    class="hearts"
+    class="hearts-slot"
+    #heartsSlot
     role="img"
     [attr.aria-label]="
       'Tes cœurs : ' + boss().playerHp + ' sur ' + boss().playerMaxHp
     "
   >
-    @for (full of hearts(); track $index) {
-      <svg viewBox="0 0 16 15" [class.empty]="!full" aria-hidden="true">
-        <path
-          d="M8 14.595c0 0-7.6-4.865-7.6-10.054 0-2.514 1.92-4.379 4.24-4.379 1.44 0 2.64 .73 3.36 1.865 .72-1.135 1.92-1.865 3.36-1.865 2.32 0 4.24 1.865 4.24 4.379 0 5.189-7.6 10.054-7.6 10.054z"
-        />
-      </svg>
+    @for (heart of hearts(); track $index) {
+      <span
+        class="heart"
+        [class]="'heart ' + heart.state"
+        [style.transform]="
+          'translate(' +
+          heart.x +
+          'px, ' +
+          heart.y +
+          'px) rotate(' +
+          heart.rotate +
+          'deg)'
+        "
+      >
+        @if (heart.state === "burst") {
+          <i class="heart-flash"></i>
+        }
+        <svg viewBox="0 0 16 15" aria-hidden="true">
+          <path
+            d="M8 14.595c0 0-7.6-4.865-7.6-10.054 0-2.514 1.92-4.379 4.24-4.379 1.44 0 2.64 .73 3.36 1.865 .72-1.135 1.92-1.865 3.36-1.865 2.32 0 4.24 1.865 4.24 4.379 0 5.189-7.6 10.054-7.6 10.054z"
+          />
+        </svg>
+      </span>
     }
   </div>
 
@@ -96,7 +115,7 @@
   </div>
 
   <!-- The boss's gauge, at the bottom in the middle -->
-  <div class="gauge-slot" role="status" aria-live="polite">
+  <div class="gauge-slot" #gaugeSlot role="status" aria-live="polite">
     <ng-container [ngTemplateOutlet]="gauge" />
   </div>
 

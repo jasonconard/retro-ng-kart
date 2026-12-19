@@ -20,6 +20,12 @@ import { bossInfo } from "../../../engine/hub/boss/boss-catalog";
 import type { BossReward } from "../../../engine/hub/boss/boss.service";
 import { StartGaugeComponent } from "../../../shared/start-gauge/start-gauge.component";
 import { IconComponent } from "../../../menu/ui/icon.component";
+import {
+  HeartState,
+  heartArc,
+  heartStates,
+  heartsShown,
+} from "../../../engine/hub/boss/boss-hearts";
 
 const NOTICES: Record<NonNullable<HubRaceHud["notice"]>, string> = {
   missed: "Retour dans l'arène",
@@ -69,6 +75,9 @@ const PHASE_TAGS: Readonly<Record<string, readonly string[]>> = {
 /** The « Touchable » sights at most (Wukong and his two clones) */
 const TARGETS = 3;
 
+/** A lost heart's burst's time on screen (ms) */
+export const HEART_BURST_TIME = 700;
+
 /** The phase banner's time on screen (ms) */
 const BANNER_TIME = 2200;
 
@@ -89,7 +98,9 @@ export function bossTime(ms: number): string {
  *   2/3 and 1/3, Wukong's at 75 / 50 / 25 %; a white band of the recent damage, its
  *   phase's colour, the last phase « ENRAGÉ » in red with the screen's edges
  *   pulsing), a banner as a phase begins;
- * - the player's hearts under the object's slot, the arena's radar (its dome, the
+ * - the player's hearts in an arc over the kart, following it (placed each frame by
+ *   the hub: `bossHeartsSlot`; a lost one bursts, the last one beats; the mock-up
+ *   « 12 · Boss Wukong » 7a/7b), the arena's radar (its dome, the
  *   warning, the boss, the kart), the « Touchable » sight over the boss while it can
  *   be hurt (one per body: Wukong's clones too) and its help bubble over its head,
  *   a vanished clone's tag (placed each frame by the hub: `bossTargetSlots`,
@@ -126,6 +137,9 @@ export class BossHudComponent {
   readonly targetSlots = Array.from({ length: TARGETS }, (_, i) => i);
   private readonly bubbleSlot =
     viewChild<ElementRef<HTMLElement>>("bubbleSlot");
+  private readonly heartsSlot =
+    viewChild<ElementRef<HTMLElement>>("heartsSlot");
+  private readonly gaugeSlot = viewChild<ElementRef<HTMLElement>>("gaugeSlot");
 
   readonly boss = computed(() => this.hud().boss!);
   readonly info = computed(() => bossInfo(this.boss().id));
@@ -167,13 +181,24 @@ export class BossHudComponent {
   readonly picture = computed(
     () => `url("/assets/img/boss/${this.boss().id}.jpg")`
   );
-  /** The player's hearts (lost ones empty) */
+  /** The fight's HUD shown (its hearts too): not on its card, nor its outcome */
+  readonly fighting = computed(() =>
+    heartsShown(this.showIntro(), this.boss().outcome)
+  );
+  /** The health before the last hit, while its lost hearts burst (null: none) */
+  readonly lostFrom = signal<number | null>(null);
+  /** The hearts' arc's places (by their count) */
+  private readonly arc = computed(() => heartArc(this.boss().playerMaxHp));
+  /** The player's hearts in their arc, left to right (their state, their place) */
   readonly hearts = computed(() => {
     const boss = this.boss();
-    return Array.from(
-      { length: boss.playerMaxHp },
-      (_, i) => i < boss.playerHp
+    const arc = this.arc();
+    const states: HeartState[] = heartStates(
+      boss.playerHp,
+      boss.playerMaxHp,
+      this.lostFrom() ?? boss.playerHp
     );
+    return states.map((state, i) => ({ state, ...arc[i] }));
   });
   readonly notice = computed(() => {
     const notice = this.hud().notice;
@@ -205,10 +230,49 @@ export class BossHudComponent {
       const element = this.bubbleSlot()?.nativeElement ?? null;
       untracked(() => (this.hub.bossBubbleSlot = element));
     });
+    effect(() => {
+      const element = this.heartsSlot()?.nativeElement ?? null;
+      untracked(() => (this.hub.bossHeartsSlot = element));
+    });
+    effect(() => {
+      const element = this.gaugeSlot()?.nativeElement ?? null;
+      untracked(() => (this.hub.bossHeartsFloor = element));
+    });
     destroyRef.onDestroy(() => {
+      this.hub.bossHeartsSlot = null;
+      this.hub.bossHeartsFloor = null;
       this.hub.bossTargetSlots = [];
       this.hub.bossTagSlot = null;
       this.hub.bossBubbleSlot = null;
+    });
+    // A hit: the hearts it took burst a moment
+    let hpBefore: number | null = null;
+    let burstTimer: ReturnType<typeof setTimeout> | null = null;
+    effect(() => {
+      const hp = this.boss().playerHp;
+      untracked(() => {
+        const before = hpBefore;
+        hpBefore = hp;
+        if (before === null || hp >= before) {
+          if (before !== null && hp > before) {
+            this.lostFrom.set(null);
+          }
+          return;
+        }
+        this.lostFrom.set(Math.max(before, this.lostFrom() ?? before));
+        if (burstTimer) {
+          clearTimeout(burstTimer);
+        }
+        burstTimer = setTimeout(
+          () => this.lostFrom.set(null),
+          HEART_BURST_TIME
+        );
+      });
+    });
+    destroyRef.onDestroy(() => {
+      if (burstTimer) {
+        clearTimeout(burstTimer);
+      }
     });
     // A phase beginning: its banner a moment
     let shown = 0;
