@@ -127,16 +127,20 @@ export const CIRCUITS: CircuitInfo[] = [
       { icon: "mountain", label: "Descente" },
     ]
   ),
-  circuit(
-    "lava-works",
-    "Lava Works",
-    "Fonderie · Lave · 3 tours",
-    "Coupe Néon · Circuit 4",
-    [
-      { icon: "flame", label: "Lave" },
-      { icon: "moon", label: "Nuit" },
-    ]
-  ),
+  // (in the volcano's crater: a long lap, two of them)
+  {
+    ...circuit(
+      "lava-works",
+      "Lava Works",
+      "Fonderie · Lave · 2 tours",
+      "Coupe Néon · Circuit 4",
+      [
+        { icon: "flame", label: "Lave" },
+        { icon: "moon", label: "Nuit" },
+      ]
+    ),
+    laps: 2,
+  },
   circuit(
     "tina",
     "Circuit Tina",
