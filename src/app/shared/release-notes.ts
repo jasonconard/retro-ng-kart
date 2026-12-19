@@ -15,6 +15,17 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.53",
+    date: "2026-12-19",
+    notes: [
+      "Le turbo floute les côtés de l'écran en profil Ultra. On peut le couper dans Options → Affichage → Confort.",
+      "Les courses et les arènes se préparent avant le décompte : plus de saccades au départ.",
+      "En ligne, la course attend que tous les joueurs soient prêts, puis tout le monde part en même temps.",
+      "Les menus réagissent : l'élément choisi grossit et brille, les boutons s'enfoncent, et l'écran titre fait son entrée.",
+      "Écran des scores : Rejouer à gauche, Continuer à droite, et Échap continue.",
+    ],
+  },
+  {
     version: "0.1.52",
     date: "2026-12-19",
     notes: [
