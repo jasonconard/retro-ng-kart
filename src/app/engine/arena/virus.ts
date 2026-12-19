@@ -90,6 +90,21 @@ export class VirusMode implements ArenaMode {
     }
   }
 
+  /** The nearest contaminated kart in play (map px), the player healthy; else null */
+  danger(): number | null {
+    const player = this.host.player;
+    if (this.infected.size === 0 || this.infected.has(player)) {
+      return null;
+    }
+    let best = Infinity;
+    for (const racer of this.host.active()) {
+      if (racer !== player && this.infected.has(racer)) {
+        best = Math.min(best, Math.hypot(racer.x - player.x, racer.y - player.y));
+      }
+    }
+    return best === Infinity ? null : best;
+  }
+
   private infect(racer: Racer, now: number, by: Racer | null = null) {
     if (by) {
       this.spread.set(by, (this.spread.get(by) ?? 0) + 1);

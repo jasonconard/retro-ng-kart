@@ -101,6 +101,7 @@ import {
   BattleHud,
   hudKart,
 } from "../arena/arena-hud";
+import { GeigerClick, GeigerCounter } from "../arena/geiger";
 import { createArenaMode, isElimination } from "../arena/arena-games";
 import { RacerItem } from "../models/racerItem";
 import { CircuitSprite, SpritePosition } from "../models/circuitSprite";
@@ -491,6 +492,16 @@ export class GameService {
   private frameCount = 0;
   /** The arena's game (survival, bomb...; null: a battle or a race) */
   private arenaMode: ArenaMode | null = null;
+  /** The Épidémie's Geiger counter, its clicks (the effects' volume: none when muted) */
+  private readonly geiger = new GeigerCounter();
+  private readonly geigerClick = (click: GeigerClick) =>
+    this.audioService.playFile(
+      click.url,
+      click.volume,
+      click.rate,
+      "effects",
+      click.delay
+    );
   private battleOverAt = 0;
   /** The karts a magnet is carrying back to the road */
   private readonly carries = new Map<
@@ -1781,6 +1792,13 @@ export class GameService {
   private updateBattle(now: number) {
     const battle = this.race.rules.battle;
     this.arenaMode?.tick(now);
+    // (the Épidémie's Geiger counter: a contaminated kart near the healthy player)
+    this.geiger.update(
+      now,
+      this.battleOverAt > 0 ? null : (this.arenaMode?.danger?.() ?? null),
+      PHYSICS_STEP,
+      this.geigerClick
+    );
     for (let i = this.active.length - 1; i >= 0; i--) {
       const racer = this.active[i];
       if (racer.outAt >= 0) {
@@ -3259,6 +3277,7 @@ export class GameService {
     this.hearts = null;
     this.arenaMode?.dispose();
     this.arenaMode = null;
+    this.geiger.reset();
     this.minimap?.dispose();
     this.minimap = null;
     this.heads.clear();

@@ -92,6 +92,11 @@ export interface ArenaMode {
   /** The HUD's state (« 13 · Arènes »), its marks in the arena (read only) */
   hud?(now: number): ArenaHudState;
   markers?(now: number): ArenaMarker[];
+  /**
+   * How far (map px) the nearest threat the player should hear is (the Épidémie's
+   * Geiger counter: a contaminated kart, the player healthy); null: none
+   */
+  danger?(): number | null;
   /** The game is over (its own end; the time limit is the host's) */
   over(now: number): boolean;
   outcome(timeUp: boolean): ArenaOutcome;
