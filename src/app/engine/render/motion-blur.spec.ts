@@ -4,6 +4,7 @@ import {
   MotionBlur,
   motionBlurAmount,
 } from "./motion-blur";
+import * as webgpu from "three/webgpu";
 import { SpeedFx, SpeedRacer } from "../world/speed-fx";
 
 function kart(bonus = 1): SpeedRacer {
@@ -47,5 +48,47 @@ describe("motion blur", () => {
     expect(draw).toHaveBeenCalledTimes(1);
     expect(renderer.setRenderTarget).not.toHaveBeenCalled();
     expect(renderer.getDrawingBufferSize).not.toHaveBeenCalled();
+  });
+
+  it("draws its quad to the screen as a scene, multisampled as the frame", () => {
+    // (a QuadMesh drawn by QuadMesh.render goes to the canvas without the
+    // multisampling: the next pass to the screen (the discovery's mirror) resolved the
+    // multisampled buffer's old frame over it, the island frozen under the mirror)
+    const blur = new MotionBlur(webgpu);
+    const targets: unknown[] = [];
+    const drawn: { object: unknown; camera: unknown }[] = [];
+    let current: unknown = null;
+    const renderer = {
+      getDrawingBufferSize: (size: webgpu.Vector2) => size.set(320, 180),
+      getRenderTarget: () => current,
+      setRenderTarget: (target: unknown) => {
+        current = target;
+        targets.push(target);
+      },
+      render: (object: unknown, camera: unknown) =>
+        drawn.push({ object, camera }),
+    };
+    for (const [amount, haze] of [
+      [0.8, 0],
+      [0, 0.6],
+    ]) {
+      drawn.length = 0;
+      targets.length = 0;
+      blur.render(renderer as never, amount, () => undefined, haze);
+      expect(targets).toEqual([blur.target, null]);
+      expect(drawn).toHaveLength(1);
+      const [{ object, camera }] = drawn;
+      expect(object).toBe(amount > 0 ? blur.blurPass : blur.hazePass);
+      expect((object as { isQuadMesh?: boolean }).isQuadMesh).not.toBe(true);
+      expect(camera).toBe(blur.camera);
+      // (its triangle placed by its vertex node: never culled)
+      const quad = amount > 0 ? blur.quad : blur.hazeQuad;
+      expect(quad.parent).toBe(object);
+      expect(quad.frustumCulled).toBe(false);
+      expect(
+        (quad.material as webgpu.MeshBasicNodeMaterial).vertexNode
+      ).toBeTruthy();
+    }
+    blur.dispose();
   });
 });
