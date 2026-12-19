@@ -75,7 +75,7 @@ from crystal_trails import lay_crystal_trails
 from crystal_waste import carve_crystal_waste, place_crystal_waste_props
 from desert_sites import place_desert_sites
 from boss_arenas import place_boss_arenas
-from bamboo_grove import decal as grove_decal, plan as plan_grove
+from bamboo_grove import decal as grove_decal, light as grove_light, plan as plan_grove
 from hint_steles import place_hint_steles
 from dino_egg import place_dino_egg
 from dragon_bones import place_dragon_bones
@@ -3921,7 +3921,15 @@ def export(data, out_dir, holes=()):
                                            SEED + 6900,
                                            planned={"wukong": wukong_grove}
                                            if wukong_grove else {},
-                                           trail_half=TRAIL_HALF, grove_seed=SEED + 9101)
+                                           trail_half=TRAIL_HALF, grove_seed=SEED + 9101,
+                                           lantern_seed=SEED + 9103)
+    # (the grove's paper lanterns warming its clearing, its shrine and its trail at
+    # night: a box of its own on the glow map, below the others; the map made again)
+    if wukong_grove and not fin.get("grove_lit"):
+        fin["glow_layers"].append(grove_light(props, PROP_TYPES, wukong_grove, CELL,
+                                              GLOW_EXPOSURE, GLOW_MAX))
+        fin["grove_lit"] = True
+        fin["glow_map"], fin["glow_boxes"] = glow_atlas(fin["glow_layers"])
     # The talking characters (npcs.py: Brumaire by the hidden village's street, Lava
     # Works' foreman already laid; their own random numbers, last of the props:
     # nothing else moves, the small things under Brumaire taken away)

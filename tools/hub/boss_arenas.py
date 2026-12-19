@@ -59,13 +59,15 @@ def _disc(radius, cell):
 
 
 def place_boss_arenas(props, prop_types, heights, attrs, biomes, names, sites,
-                      squares, cell, seed, planned=None, trail_half=13, grove_seed=0):
+                      squares, cell, seed, planned=None, trail_half=13, grove_seed=0,
+                      lantern_seed=0):
     """
     The props with the arenas' removed, the arenas: [{id, name, zone, x, y, radius,
     direction}]. `heights` (px, the exported grid) is levelled in place under each
     arena; `squares`: the circuits' boxes (x0, y0, x1, y1, px). `planned`: by id, the
     arenas chosen before (bamboo_grove.py plan: x, y, radius, direction, path), dressed
-    with `grove_seed`'s numbers (their perches and temple added)
+    with `grove_seed`'s numbers (their perches and temple added), their paper lanterns
+    hung with `lantern_seed`'s (bamboo_grove.lanterns)
     """
     planned = planned or {}
     rng = np.random.default_rng(seed)
@@ -83,6 +85,9 @@ def place_boss_arenas(props, prop_types, heights, attrs, biomes, names, sites,
             props, arena = _planned_arena(props, prop_types, heights, attrs, biomes,
                                           names, boss, grove, cell, trail_half,
                                           grove_seed)
+            props = bamboo_grove.lanterns(props, prop_types, attrs, grove,
+                                          arena["temple"], cell, trail_half,
+                                          lantern_seed)
             arenas.append(arena)
             continue
         own = biomes == names.index(boss["biome"])

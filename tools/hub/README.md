@@ -2974,7 +2974,24 @@ Wukong »).
 - `bamboogrove` (hub-props.ts BAMBOO_GROVE, one mesh per variant, SWAY for the giant
   clumps only): 1 a giant clump (4 canes, ~75 px, 185 triangles, 45 afar), 2 a perch
   (its cut top, a sacred rope, 2 young canes), 4 the ruined shrine, 8 rubble, 16
-  shoots (no solid). Solids: island.ts SOLID_VARIANTS.
+  shoots (no solid), 32 a garland of paper lanterns (a cord 24 model units long tied
+  16 high at its ends, sagging 3.5, four red and orange lanterns hung from it,
+  `bright`; ~330 triangles, 70 afar; no solid), 64 a lantern post (a bamboo pole on a
+  stone, its arm toward +y, a lantern hung from it; solid 0.6). The shrine has two
+  lanterns under its eaves. Solids: island.ts SOLID_VARIANTS.
+- `lanterns` (boss_arenas.py, after `dress`, SEED + 9103: nothing else moves): a
+  garland from clump to clump of the wall's first row (R + 48) all round the
+  clearing, each between two clumps 28–46 px apart (its scale stretched to the
+  distance, its x along them), none across the trail's gap; a post every ~70 px
+  (jittered) along the trail, sides in turn, 6 px beyond its edge, from 40 px off the
+  road to the clearing's edge (its arm over the trail); two posts before the shrine.
+- `light` (export, after the arenas: a box of its own on the glow map, the map made
+  again): a warm splash per garland (0.35, 2.4 cells), post (0.45, 2.0) and the
+  shrine (0.9, 3.2), the shrine's stone lanterns, and a soft warm fill over the
+  clearing (0.65, spread 0.7 × R): its moss floor reads at night, Wukong's ground
+  warnings (unlit colours) stay clear on it. The 3D karts and Wukong (toon materials)
+  get a warm ambient there at night (hub-kart3d.ts `setLanternGlows`, from
+  island.json's Wukong arena: its radius + 220 px; no three.js light added).
 - `check` (check_island.py, « bamboo grove »): the arena listed, its floor flat and
   dry, 6–8 perches each with its prop at its listed height and off the kart's start,
   the shrine on the floor, nothing else standing there, at least 200 clumps in the
@@ -2982,8 +2999,10 @@ Wukong »).
 
 Today: the clearing at (3 344, 5 328), radius 280, way in 259° (from the east), the
 shrine at (3 104, 5 281); 856 giant clumps (387 in the wall), 249 `bamboo`, 91 ferns,
-37 shoots, 16 mist sheets; its trail from the main road at (4 533, 5 237). ~470 000
-triangles and 109 draw calls in view from the way in (PC profile).
+37 shoots, 16 mist sheets; its trail from the main road at (4 533, 5 237); 56
+garlands (224 lanterns), 14 posts along the trail, 2 before the shrine. ~500 000
+triangles and 109 draw calls in view by the shrine (PC profile; the lanterns two
+meshes of their own).
 
 ### The hint steles (`hint_steles.py`)
 
