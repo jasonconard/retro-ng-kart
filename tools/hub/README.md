@@ -2643,6 +2643,51 @@ Check (`check`, check_island.py): 4 falls at least, each with lava at its foot
 ground (8 px), the tall ones RIM_OVER px over the rim. Views:
 docs/nuit/lava-works/etape4-parois.png (top), etape4-belvedere.png, etape4-cascades.png.
 
+### The crater's floor: Lava Works' venue and life (`lava_floor.py`)
+
+Step 4 of the new Lava Works, its floor round the track (the walls: `lava_walls.py`).
+Every piece at a fixed place (map px, chosen on the exported island: the track and its
+decks are fixed), off the track, the lava, the tunnels' mouths and the decks' piers,
+never under a deck lower than its top (HEIGHT, CLEAR px more). Random numbers: SEED +
+8400 (the wagons, the workers' turns, the ore heaps). Called after `lay_lava_arch`.
+
+- the venue along the start straight (y 6 377): 2 covered grandstands and their crowd
+  (`tinastand` 1 at 140 %, Circuit Tina's: ~4 800 triangles each near, 226 far) south
+  of it either side of the start line (x 23 300 and 23 700; the race's arch over the
+  line is hub-markers.ts's, the site's), the timing tower (`tinastand` 2) in the
+  infield by the line, 2 chequered flags (`tinaprop` 4) short of it, 7 lamp posts;
+- the ore line (RAIL_LINE: an arc at 1 272 px round the crater's middle from 56 to 28
+  degrees, between the S-bends' first trestles and the wall's foot, then north up the
+  east floor): `minecart` rails (6th number 1) from beside the forges' tunnel's mouth
+  to the depot under the east wall's gears, wagons of glowing ore (6th number 0: a
+  train of 3 at the depot, a few on the way); the depot: a lit workshop (`lavaprop`
+  4), a crucible, two heaps of dark ore (rocks, tint 4), 2 workers;
+- 5 welding robots (`lavaprop` 8, their sparks `gorgesteam` 16384 on the same place
+  and turn) facing a pier: 3 by the S-bends' trestles, 2 under the foundry's high
+  deck (~200 px under it), a worker by 4 of them;
+- the foreman robot « Boulon » (`lavaprop` 16) on the floor at the forges' tunnel's
+  mouth, facing it (no talking characters on the island: LAVA_PROP.foreman's line not
+  shown yet), a worker beside him;
+- 2 decorative ladles (`lavaworks` 32, their lip, model +x, toward the lava) on the
+  big lake's south-east and west banks (the pouring ones, the race's dangers, will
+  hang over the foundry's high deck: nothing of the floor's there);
+- 2 more lit workshops south of the straight's ends, a worker each;
+- the light (`light_spots`, added to `volcano_crater.light`): the workshops, the
+  welders' arcs, the lamp posts, the timing board, the ladles' pots.
+
+`dress` drops (and prints) a piece on a road, a tunnel's flag, the lava or off the
+floor's level (6 px); `check` (check_island.py): every piece laid, on the floor's
+level, none on a road, in the lava, at a tunnel's mouth (70 px), on a pier's leg
+(18 px past its footprint) nor under a `lw-` deck lower than its top + CLEAR. ~72
+pieces, ~19 000 triangles near (the grandstands ~9 600 of them, the rails and wagons
+~3 500). The notebook: « Fonderie du Volcan » (`carnet-catalog.ts`, region volcan,
+biome volcano, radius 300: the grandstands, the tunnel's mouth, the plunge's foot; its
+photo `assets/img/carnet/fonderie-volcan.webp`; its view tuned in hub-place-view.ts:
+the grandstands from the track); « Lava Works et la vallée des forges » is now « La
+vallée des forges » (its id `lava-works` kept, its points the valley's).
+`python tools/hub/lava_floor.py [island dir] [--view PNG]` checks an exported island,
+draws etape4-fond-dessus.png.
+
 ### The mushroom forest's treants (`treant.py`)
 
 A walking tree, « Tréant » in the notebook (group bois, « La forêt de champignons »):

@@ -111,6 +111,7 @@ from urban_tour import dress_urban_tour, square_light
 from valhalla_decor import dress_crater, light_layer as crater_light
 from lava_arch import decal as lava_arch_decal, lay as lay_lava_arch
 from lava_walls import dress as dress_lava_walls
+from lava_floor import dress as dress_lava_floor
 from valhalla_detour import lay_detour
 from valhalla_gate import gate_roads, lay_gate
 from valhalla_hall import brazier_light, dress_valhalla
@@ -3493,6 +3494,13 @@ def export(data, out_dir, holes=()):
     # through it, its portals and dark rock sections, its two ledges at the tunnel's
     # floor where the decks meet it (its tunnel the last of the tunnels, below)
     props, arch_tunnel = lay_lava_arch(fin, CELL, PROP_TYPES, props, SEED + 8200)
+    # Its floor dressed round the track (lava_floor.py: step 4 of its project): the
+    # grandstands, the timing tower, flags and lamp posts along the start straight,
+    # the ore line's rails and wagons from the forges' tunnel to the depot under the
+    # gears, welding robots by the trestles and under the high deck, the foreman robot
+    # at the tunnel's mouth, ladles on the lake's banks, workshops and workers; their
+    # light added to the crater's (volcano_crater.py light)
+    props = dress_lava_floor(fin, CELL, PROP_TYPES, props)
     lava_site = [s for s, _, _, _ in SITES].index("lava-works")
     rim_end = resample_px(data["roads"][ROADS.index(LAVA_RIM)])[-1]
     # The crossroads' signposts, their arrows toward the sites the roads lead to (after

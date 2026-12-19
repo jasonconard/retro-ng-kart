@@ -1,12 +1,12 @@
 /**
  * The island's notebook (« Carnet de l'île », design/retro-ng-kart.pen): what there is
- * to find on island n°1. The places (68, docs/carnet/contenu.md with its grouping: the
+ * to find on island n°1. The places (70, docs/carnet/contenu.md with its grouping: the
  * lighthouses one entry, the heads with the colossi...; Gorge rouage's six places; the
  * south-west's Mars four, the north mountain's six (its rope bridge among them), the
- * north-west heights' four, the open lands' five) and the wildlife (39 species, the
- * poorest biomes' pigeons, fire salamanders and giant snails the last ones, and two
- * curiosities out of the total: the wisps, Gorge rouage's airship). Coordinates
- * in map px (28 672 × 20 480).
+ * north-west heights' four, the open lands' five, Lava Works' crater) and the wildlife
+ * (39 species, the poorest biomes' pigeons, fire salamanders and giant snails the last
+ * ones, and two curiosities out of the total: the wisps, Gorge rouage's airship).
+ * Coordinates in map px (28 672 × 20 480).
  * Its points are named as on the big map (island-places.ts: the lighthouses' stamps,
  * the villages, oases, colossi... of a place).
  */
@@ -526,16 +526,30 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     points: [p(24_169, 9124), p(24_250, 8782)],
     radius: L,
   },
+  // (the valley's forges and its tunnel's foot; the crater, its own place below.
+  // Its id kept: the places found before stay found)
   {
     id: "lava-works",
-    name: "Lava Works et la vallée des forges",
+    name: "La vallée des forges",
     region: "volcan",
     biome: "forgevalley",
     description:
-      "Des forges, des creusets et des wagonnets. Il fait chaud, très chaud. Un tunnel creusé dans la roche mène au fond du cratère, autour d'un lac de lave.",
-    // (the crater's floor, its tunnel's mouth there, the valley's forges:
-    // tools/hub/volcano_crater.py)
-    points: [p(23_497, 6477), p(24_085, 6489), at("forge", 25_600, 7600)],
+      "Des forges, des creusets et des wagonnets. Il fait chaud, très chaud. Au fond de la vallée, un tunnel creusé dans la roche file vers le cœur du volcan.",
+    // (the valley's forges, its tunnel's foot: tools/hub/forge_valley.py,
+    // volcano_crater.py)
+    points: [at("forge", 25_600, 7600), p(24_687, 7689)],
+    radius: L,
+  },
+  // (Lava Works' crater: its grandstands by the start line, the forges' tunnel's
+  // mouth on its floor, the plunge's foot; tools/hub/lava_floor.py)
+  {
+    id: "fonderie-volcan",
+    name: "Fonderie du Volcan",
+    region: "volcan",
+    biome: "volcano",
+    description:
+      "Au fond du cratère, une usine entière tourne autour d'un lac de lave : cheminées, grues, engrenages, wagonnets de minerai et robots soudeurs. La foule attend aux tribunes de Lava Works, et Boulon, le contremaître robot, accueille les pilotes à la sortie du tunnel.",
+    points: [p(23_700, 6472), p(24_085, 6489), p(24_532, 4647)],
     radius: L,
   },
   // (the open lands' place on the volcano crater's rim, tools/hub/open_lands.py)

@@ -74,6 +74,8 @@ export const PLACE_VIEWS: Record<string, PlaceViewTune> = {
   village: { radius: 120, lift: 6, rise: 0.3 },
   // (its way in, from the south: the gorge opening behind it)
   "gorge-rouage": { radius: 105, lift: 20, side: "s" },
+  // (the crater's grandstands seen from the track, the crowd and the lava behind)
+  "fonderie-volcan": { radius: 110, lift: 25, side: "n" },
 };
 
 /** The open mouths of the tunnels near (x, y): the nearest one, its tunnel */

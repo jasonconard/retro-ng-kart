@@ -50,11 +50,11 @@ describe("Carnet de l'île", () => {
     vi.useRealTimers();
   });
 
-  it("has 69 places in 9 regions and 40 species (and two curiosities)", () => {
-    expect(carnet.placesTotal).toBe(69);
+  it("has 70 places in 9 regions and 40 species (and two curiosities)", () => {
+    expect(carnet.placesTotal).toBe(70);
     expect(Object.keys(carnet.regionCounts()).length).toBe(9);
     expect(carnet.speciesTotal).toBe(40);
-    expect(new Set(CARNET_PLACES.map((p) => p.id)).size).toBe(69);
+    expect(new Set(CARNET_PLACES.map((p) => p.id)).size).toBe(70);
   });
 
   describe("places", () => {
@@ -85,7 +85,7 @@ describe("Carnet de l'île", () => {
         "Village du hub",
       ]);
       expect(carnet.toast()?.name).toBe("Circuit Tina");
-      expect(carnet.toast()?.count).toBe("2 / 69");
+      expect(carnet.toast()?.count).toBe("2 / 70");
       expect(PLACE_TOAST_TIME).toBe(NOTICE_TIME);
       vi.advanceTimersByTime(PLACE_TOAST_TIME);
       expect(carnet.toast()).toBeNull();
@@ -109,11 +109,11 @@ describe("Carnet de l'île", () => {
       for (const p of CARNET_PLACES.filter((p) => p.region === "volcan")) {
         carnet.observe(p.points[0].x, p.points[0].y, MOMENT);
       }
-      expect(carnet.regionCounts().volcan).toEqual({ found: 3, total: 3 });
+      expect(carnet.regionCounts().volcan).toEqual({ found: 4, total: 4 });
       // (the last place's card, waiting while the two before it show)
       vi.advanceTimersByTime(PLACE_TOAST_TIME);
       expect(carnet.toast()?.regionDone).toBe(true);
-      expect(carnet.toast()?.zone?.places).toEqual({ found: 3, total: 3 });
+      expect(carnet.toast()?.zone?.places).toEqual({ found: 4, total: 4 });
     });
   });
 
