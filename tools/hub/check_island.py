@@ -49,6 +49,7 @@ from open_lands import check as check_open_lands
 from biome_fauna import check as check_biome_fauna
 from treant import check as check_treants
 from pirate_cove import check as check_pirate_cove
+from lava_walls import check as check_lava_walls
 from mars_relief import check as check_mars_relief
 from gorge_sky import check as check_gorge_sky
 from gorge_back import check as check_gorge_back
@@ -176,10 +177,13 @@ ON_ROAD_OK = {"lamppost", "ruinlintel", "rockarch", "fence", "torch", "grass", "
 #: Works' forges, its track's brick blocks standing in its lava lake; the city's
 #: breakwater at the foot of its quays, promenade.py; Neon Harbour's circuit's
 #: container ship, moored in the sea, SHIPS; Skjaldvik's drakkar moored at its pier
-#: on the forest's lake, viking_village.py: its hull checked there, all on the water)
+#: on the forest's lake, viking_village.py: its hull checked there, all on the water;
+#: Lava Works' crater's lava falls, lava_walls.py)
 WET_OK = {"waterfall", "plungefall", "foam", "pier", "wreck", "birds", "fish", "lilypads", "wisps",
           "minecart", "ninjaprop", "mist", "portcrane", "portprop", "culvert", "forge",
           "breakwater", "harbourship", "vikingvillage", "pirateship",
+          # (Lava Works' crater's lava falls, their foot in their pool: lava_walls.py)
+          "lavafall",
           # (Valhalla's crater's mist, over its lake too: valhalla_decor.py)
           "helmist",
           # (the animals of the water and the ice: wildlife.py)
@@ -1130,6 +1134,12 @@ def main():
     # sea, its ship, its cave among the tunnels, its chest, its landing at its floor
     more, pirate_report = check_pirate_cove(info, h, a, props)
     report.update(pirate_report)
+    problems += more
+    # Lava Works' crater's walls and rim (lava_walls.py): its falls each in its pool,
+    # its pieces on the walls and the rim on dry level ground, its tall ones over the
+    # rim
+    more, walls_report = check_lava_walls(info, h, a, props)
+    report.update(walls_report)
     problems += more
     # Tharsis' relief (mars_relief.py): 4 to 8 dust devils, each loop whole on the red
     # ground, off the roads and the water

@@ -105,6 +105,7 @@ from soup_forest import dress_soup_forest, hearth_light
 from tina_ring import dress_tina, flood_light
 from urban_tour import dress_urban_tour, square_light
 from valhalla_decor import dress_crater, light_layer as crater_light
+from lava_walls import dress as dress_lava_walls
 from valhalla_detour import lay_detour
 from valhalla_gate import gate_roads, lay_gate
 from valhalla_hall import brazier_light, dress_valhalla
@@ -3461,6 +3462,13 @@ def export(data, out_dir, holes=()):
         fin, CELL, PROP_TYPES, props, [resample_px(r) for r in data["roads"]], A_ROAD,
         SEED + 7100)
     props = dress_volcano_crater(fin, CELL, PROP_TYPES, props, footprint_cells)
+    # Its walls and rim dressed (lava_walls.py; its benches cut with the crater's
+    # relief, its falls' pools with its lava): stacks and blast furnaces on the high
+    # benches standing over the rim, lava falls from the corniche into their pools, the
+    # east wall's gears, the pipe runs, workshops and workers on the corniche, gantry
+    # cranes on the crest, scree on the wall's lowest slope; their light added to the
+    # crater's (volcano_crater.py light). Its floor left to the race's track
+    props = dress_lava_walls(fin, CELL, PROP_TYPES, props)
     lava_site = [s for s, _, _, _ in SITES].index("lava-works")
     rim_end = resample_px(data["roads"][ROADS.index(LAVA_RIM)])[-1]
     # The crossroads' signposts, their arrows toward the sites the roads lead to (after
