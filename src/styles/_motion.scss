@@ -1,3 +1,5 @@
+@use "rr" as *;
+
 // The menus' motion (the island's pause and its tabs): global classes, so that the
 // components' own style sheets stay small. Transform and opacity only.
 // All of it is still under `prefers-reduced-motion: reduce`, or with « Animations du
@@ -12,11 +14,26 @@ $tab-step: 30ms; // between two tabs, the pause opening
 $slide: 240ms; // a tab's content, from the side of the tab chosen
 $close: 120ms; // the pause closing
 $flash: 600ms; // a garage stat tinted green / red
+$focus: 120ms; // the item chosen (keyboard, pad) growing, glowing
+$press: 80ms; // a button squashed while pressed
+$pulse: 2s; // the "something new" dots breathing
+$logo: 650ms; // the title's logo falling in
+$title-after: 420ms; // the title's buttons and hints, after the logo starts
+$blink: 1.6s; // « Appuyer », once arrived
 
 /** The rules inside only when the menus may move */
 @mixin moving {
   @media (prefers-reduced-motion: no-preference) {
     html:not(.no-menu-motion) & {
+      @content;
+    }
+  }
+}
+
+/** The same, with no weight: a component's own rule on the element always wins */
+@mixin moving-soft {
+  @media (prefers-reduced-motion: no-preference) {
+    :where(html:not(.no-menu-motion)) & {
       @content;
     }
   }
@@ -91,10 +108,11 @@ $flash: 600ms; // a garage stat tinted green / red
 
 // ---- Lists in cascade (StaggerDirective: --i, the item's index capped at 8) ----
 
+// (--mm-delay: a whole list arriving later, e.g. the title's, after its logo)
 .mm-rise {
   @include moving {
     animation: mm-rise $rise $ease both;
-    animation-delay: calc(var(--i, 0) * #{$step});
+    animation-delay: calc(var(--mm-delay, 0ms) + var(--i, 0) * #{$step});
   }
 }
 .mm-pop {
@@ -188,5 +206,137 @@ app-garage-board .cells > i::after {
 .mm-flash {
   @include moving {
     animation: mm-flash $flash ease-out both;
+  }
+}
+
+// ---- Small reactions, every menu: the item chosen grows and glows, a button pressed
+// squashes, a "something new" dot breathes. With no weight (:where): where a component
+// sets its own scale or shadow, its own stays. `scale` composes with the transforms
+// the components place things with. ----
+
+// The item chosen: keyboard (:focus-visible), a pad (any focus), or a menu's own
+// cursor (.focus / .focused, the pause's panels, options, garage, arena choice…)
+$mm-pressable: "button, a[href], summary, [role='tab'], [role='button'], [role='option']";
+$mm-wide: ".row, .fx-row, .param, .item, .tip-row";
+
+:where(#{$mm-pressable}, #{$mm-wide}):where(:not(:disabled, [tabindex="-1"])) {
+  @include moving-soft {
+    transition:
+      scale $focus $ease,
+      box-shadow $focus $ease;
+  }
+}
+
+:where(#{$mm-pressable}):where(
+    :focus-visible,
+    html.input-pad :focus,
+    .focus,
+    .focused
+  ):where(:not(:disabled, [tabindex="-1"])) {
+  @include moving-soft {
+    scale: 1.04;
+    box-shadow:
+      0 0 0 2px rgba($rr-gold, 0.75),
+      0 0 16px 2px rgba($rr-gold, 0.4);
+  }
+}
+
+// (a whole row: barely grows, a cyan glow)
+:where(#{$mm-wide}):where(
+  :focus-visible,
+  html.input-pad :focus,
+  .focus,
+  .focused
+) {
+  @include moving-soft {
+    scale: 1.015;
+    box-shadow:
+      0 0 0 1.5px rgba($rr-cyan, 0.7),
+      0 0 14px rgba($rr-cyan, 0.35);
+  }
+}
+
+:where(#{$mm-pressable}):where(:active:not(:disabled)) {
+  @include moving-soft {
+    scale: 0.96;
+    transition-duration: $press;
+  }
+}
+:where(#{$mm-wide}):where(:active:is(button):not(:disabled)) {
+  @include moving-soft {
+    scale: 0.985;
+    transition-duration: $press;
+  }
+}
+
+// "Something new": the notebook's dots (the pause's tab, the island's button), its
+// « Nouveau » labels; the party's dot on the online tab
+@keyframes mm-pulse {
+  50% {
+    opacity: 0.6;
+    scale: 1.18;
+  }
+}
+app-hub-pause .tab > .badge,
+app-hub-page .fresh-dot {
+  @include moving {
+    animation: mm-pulse $pulse ease-in-out infinite;
+  }
+}
+app-hub-carnet .new {
+  @include moving {
+    animation: mm-pulse-soft $pulse ease-in-out infinite;
+  }
+}
+@keyframes mm-pulse-soft {
+  50% {
+    opacity: 0.75;
+    scale: 1.05;
+  }
+}
+
+// ---- The title screen: the logo falls in, softly bounces; then the button, the
+// hints, the rest in cascade (appStagger); « Appuyer » keeps blinking after ----
+
+@keyframes mm-logo-in {
+  0% {
+    opacity: 0;
+    translate: 0 -40%;
+    scale: 0.86;
+  }
+  55% {
+    opacity: 1;
+    translate: 0 4%;
+    scale: 1.02;
+  }
+  78% {
+    translate: 0 -1.5%;
+    scale: 0.995;
+  }
+  100% {
+    translate: none;
+    scale: none;
+  }
+}
+@keyframes mm-blink {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+app-title {
+  --mm-delay: #{$title-after};
+
+  .title-logo {
+    @include moving {
+      animation: mm-logo-in $logo $ease both;
+    }
+  }
+  .press-start.mm-rise {
+    @include moving {
+      animation:
+        mm-rise $rise $ease $title-after both,
+        mm-blink $blink ease-in-out ($title-after + $rise) infinite;
+    }
   }
 }
