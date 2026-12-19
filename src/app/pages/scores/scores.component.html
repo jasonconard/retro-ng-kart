@@ -86,9 +86,6 @@
     }
   </div>
   <div class="actions">
-    <button type="button" class="btn gold" (click)="act('continue', $event)">
-      <app-icon name="chevron-right" />Continuer
-    </button>
     <button
       type="button"
       class="btn"
@@ -97,13 +94,8 @@
     >
       <app-icon name="rotate-ccw" />Rejouer
     </button>
-    <button
-      type="button"
-      class="btn"
-      data-sfx="back"
-      (click)="act('quit', $event)"
-    >
-      <app-icon name="log-out" />Quitter
+    <button type="button" class="btn gold" (click)="act('continue', $event)">
+      Continuer<app-icon name="chevron-right" />
     </button>
   </div>
   <ng-content />

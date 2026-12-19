@@ -96,7 +96,6 @@ export class ScoresComponent {
 
   readonly continued = output<void>();
   readonly retry = output<void>();
-  readonly quit = output<void>();
 
   private readonly clock = new ScoresClock(performance.now());
   /** ms into the show (frames until its end) */
@@ -125,9 +124,8 @@ export class ScoresComponent {
   readonly hints = computed<
     { pad: PadGlyph; key: string; label: string; show: boolean }[]
   >(() => [
-    { pad: "A", key: "Entrée", label: "Continuer", show: true },
     { pad: "X", key: "R", label: "Rejouer", show: this.retryable() },
-    { pad: "B", key: "Échap", label: "Quitter", show: true },
+    { pad: "A", key: "Entrée", label: "Continuer", show: true },
   ]);
 
   private frame = 0;
@@ -163,7 +161,7 @@ export class ScoresComponent {
   }
 
   /** A button: during the appearance (or too soon after it) a skip only */
-  act(what: "continue" | "retry" | "quit", event?: Event) {
+  act(what: "continue" | "retry", event?: Event) {
     event?.stopPropagation();
     if (!this.clock.canContinue(performance.now())) {
       this.skip();
@@ -171,12 +169,8 @@ export class ScoresComponent {
     }
     if (what === "continue") {
       this.continued.emit();
-    } else if (what === "retry") {
-      if (this.retryable()) {
-        this.retry.emit();
-      }
-    } else {
-      this.quit.emit();
+    } else if (this.retryable()) {
+      this.retry.emit();
     }
   }
 
@@ -198,8 +192,9 @@ export class ScoresComponent {
         break;
       }
       case "Escape": {
+        // (no « Quitter » any more: Escape, the pad's B, continues too)
         event.preventDefault();
-        this.act("quit");
+        this.act("continue");
 
         break;
       }

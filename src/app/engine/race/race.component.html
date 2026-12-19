@@ -1,5 +1,13 @@
 @if (isLoading()) {
-  <div class="game-loading">Chargement en cours ...</div>
+  <!-- (shown only when it lasts: a quick start stays a black frame) -->
+  <div class="game-loading" role="status">
+    <div class="prep">
+      <span class="label">{{ prepLabel() }}</span>
+      <span class="bar"
+        ><span class="fill" [style.width.%]="prepPercent()"></span
+      ></span>
+    </div>
+  </div>
 }
 
 <div

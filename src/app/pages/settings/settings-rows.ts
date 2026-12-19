@@ -352,6 +352,13 @@ export const ROWS: Record<SectionId, SettingRow[]> = {
       sub: "Volcan, météorites, explosions proches, turbos forts",
     },
     {
+      key: "motionBlur",
+      kind: "toggle",
+      icon: "rocket",
+      name: "Flou de vitesse",
+      sub: "Les bords de l'écran floutés pendant un turbo (profil Ultra)",
+    },
+    {
       key: "menuMotion",
       kind: "toggle",
       icon: "move",

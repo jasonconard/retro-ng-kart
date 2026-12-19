@@ -170,4 +170,38 @@ describe("SettingsService", () => {
       SettingsService.clean({ viewDistance: "far away" }).viewDistance
     ).toBe("profile");
   });
+
+  it("has the motion blur on the Ultra profile only, kept by hand on custom", () => {
+    for (const profile of ["auto", "eco", "balanced", "quality"] as const) {
+      expect(RENDER_PRESETS[profile].motionBlur).toBe(false);
+    }
+    expect(RENDER_PRESETS.ultra.motionBlur).toBe(true);
+    const service = TestBed.inject(SettingsService);
+    service.update({ renderProfile: "ultra" });
+    expect(service.value.motionBlur).toBe(true);
+    service.update({ motionBlur: false });
+    expect(service.value.renderProfile).toBe("custom");
+    expect(service.value.motionBlur).toBe(false);
+    service.update({ renderProfile: "eco" });
+    service.update({ motionBlur: true });
+    expect(service.value.renderProfile).toBe("custom");
+    expect(service.value.motionBlur).toBe(true);
+  });
+
+  it("gives a save from before the motion blur its profile's", () => {
+    expect(SettingsService.clean({ renderProfile: "ultra" }).motionBlur).toBe(
+      true
+    );
+    expect(SettingsService.clean({ renderProfile: "quality" }).motionBlur).toBe(
+      false
+    );
+    expect(SettingsService.clean({ renderProfile: "custom" }).motionBlur).toBe(
+      false
+    );
+    expect(SettingsService.clean({}).motionBlur).toBe(false);
+    expect(
+      SettingsService.clean({ renderProfile: "ultra", motionBlur: false })
+        .motionBlur
+    ).toBe(false);
+  });
 });

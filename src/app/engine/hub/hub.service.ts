@@ -139,6 +139,11 @@ import {
 import { HubReturn } from "./hub-state.service";
 import { HubBoostPads, PAD_BOOST } from "./hub-boost";
 import { SpeedFx, SpeedLines } from "../world/speed-fx";
+import {
+  MotionBlur,
+  motionBlurAmount,
+  prefersReducedMotion,
+} from "../render/motion-blur";
 import { HubDecks } from "./hub-decks";
 import { HubPlatforms } from "./hub-platforms";
 import {
@@ -769,6 +774,10 @@ export class HubService implements HubDebugHost {
   /** The boost's speed effects (world/speed-fx.ts): FOV, recoil, shake, lines */
   private readonly speedFx = new SpeedFx();
   private speedLines: SpeedLines | null = null;
+  /** The boost's motion blur (render/motion-blur.ts; drawn only while it shows) */
+  private motionBlur: MotionBlur | null = null;
+  /** Its strength this frame (0: the frame straight to the screen) */
+  private blurAmount = 0;
   /**
    * The camera's heading as a kart's rotation (deg): the player's, but the cinema
    * view's own shots (the other karts' sprites turned to it); NaN: the player's
@@ -1516,6 +1525,9 @@ export class HubService implements HubDebugHost {
     this.renderer = null;
     this.speedLines?.dispose();
     this.speedLines = null;
+    this.motionBlur?.dispose();
+    this.motionBlur = null;
+    this.blurAmount = 0;
     this.nodeRenderer = null;
     this.webgpu = null;
     this.compiling = null;
@@ -2528,10 +2540,18 @@ export class HubService implements HubDebugHost {
     const drawStart = performance.now();
     // (the screen: a compile for the mirror's image may have left its target set)
     renderer.setRenderTarget(null);
-    renderer.clear();
-    renderer.render(this.farScene, farCamera);
-    renderer.clearDepth();
-    renderer.render(this.scene, camera);
+    const draw = () => {
+      renderer.clear();
+      renderer.render(this.farScene, farCamera);
+      renderer.clearDepth();
+      renderer.render(this.scene, camera);
+    };
+    if (this.motionBlur) {
+      // (a boost on the Ultra profile: through the blur's target, else as is)
+      this.motionBlur.render(renderer, this.blurAmount, draw);
+    } else {
+      draw();
+    }
     this.perf.frame(renderer, performance.now() - drawStart);
     stages.lap("rendu");
     stages.lap("autre");
@@ -2942,6 +2962,10 @@ export class HubService implements HubDebugHost {
     speedFx.update(player, this.paused ? 0 : delta);
     const settings = this.settings.value;
     const feel = mode !== "cinema" && !party && settings.speedEffect;
+    this.blurAmount =
+      mode !== "cinema" && !party
+        ? motionBlurAmount(settings, speedFx.blur)
+        : 0;
     this.speedLines?.draw(
       mode !== "cinema" && !party && settings.speedLines ? speedFx.lines : 0,
       speedFx.tint,
@@ -3683,6 +3707,8 @@ export class HubService implements HubDebugHost {
     keepCompiled(renderer);
     this.nodeRenderer = renderer;
     this.webgpu = webgpu;
+    this.motionBlur?.dispose();
+    this.motionBlur = new MotionBlur(webgpu);
     this.nodeFrames = 0;
     console.info(`Île : rendu ${used}`);
   }
@@ -3985,6 +4011,22 @@ export class HubService implements HubDebugHost {
           target: mirror.renderTarget,
         }),
         this.compileNodes(renderer, frame.scene, frame.camera)
+      );
+    }
+    // (the motion blur on: the frame's pipelines for its target, its quad, made
+    // now rather than at the first boost)
+    const blur = this.motionBlur;
+    if (blur && this.settings.value.motionBlur && !prefersReducedMotion()) {
+      jobs.push(
+        this.compileNodes(renderer, this.scene, this.camera, null, {
+          ...everywhere,
+          target: blur.target,
+        }),
+        this.compileNodes(renderer, this.farScene, this.farCamera, null, {
+          everywhere: true,
+          target: blur.target,
+        }),
+        this.compileNodes(renderer, blur.quad, blur.quad.camera)
       );
     }
     this.compiling = Promise.all(jobs);

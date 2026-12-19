@@ -104,6 +104,11 @@ export interface Settings {
   speedEffect: boolean;
   /** Speed lines on the screen's edges during a boost */
   speedLines: boolean;
+  /**
+   * A radial blur on the screen's sides during a boost (the Ultra profile's; off
+   * anyway when the system asks for reduced motion: render/motion-blur.ts)
+   */
+  motionBlur: boolean;
   weather: WeatherLevel;
   /** The rain's drops hitting the ground on the island (profile: its default) */
   rainImpacts: "profile" | "on" | "off";
@@ -154,6 +159,7 @@ export const DEFAULT_SETTINGS: Settings = {
   menuMotion: true,
   speedEffect: true,
   speedLines: true,
+  motionBlur: false,
   weather: "normal",
   rainImpacts: "profile",
   renderProfile: "auto",
@@ -184,6 +190,7 @@ export const RENDER_KEYS = [
   "retroPixels",
   "speedEffect",
   "speedLines",
+  "motionBlur",
 ] as const satisfies readonly (keyof Settings)[];
 export type RenderSettings = Pick<Settings, (typeof RENDER_KEYS)[number]>;
 
@@ -206,6 +213,7 @@ export const RENDER_PRESETS: Record<
     retroPixels: false,
     speedEffect: true,
     speedLines: true,
+    motionBlur: false,
   },
   eco: {
     hubProfile: "phone",
@@ -221,6 +229,7 @@ export const RENDER_PRESETS: Record<
     retroPixels: false,
     speedEffect: true,
     speedLines: false,
+    motionBlur: false,
   },
   balanced: {
     hubProfile: "tablet",
@@ -236,6 +245,7 @@ export const RENDER_PRESETS: Record<
     retroPixels: false,
     speedEffect: true,
     speedLines: true,
+    motionBlur: false,
   },
   quality: {
     hubProfile: "desktop",
@@ -251,6 +261,7 @@ export const RENDER_PRESETS: Record<
     retroPixels: false,
     speedEffect: true,
     speedLines: true,
+    motionBlur: false,
   },
   ultra: {
     hubProfile: "ultra",
@@ -266,6 +277,7 @@ export const RENDER_PRESETS: Record<
     retroPixels: false,
     speedEffect: true,
     speedLines: true,
+    motionBlur: true,
   },
 };
 
@@ -499,6 +511,14 @@ export class SettingsService {
       !RENDER_PROFILES.includes(result.renderProfile)
     ) {
       result.renderProfile = matchesPreset(result, "auto") ? "auto" : "custom";
+    }
+    // (saved before the motion blur: its profile's, custom the default)
+    if (typeof values["motionBlur"] !== "boolean") {
+      const profile = result.renderProfile;
+      result.motionBlur =
+        profile === "custom"
+          ? DEFAULT_SETTINGS.motionBlur
+          : RENDER_PRESETS[profile].motionBlur;
     }
     if (!["left", "right"].includes(result.stickSide)) {
       result.stickSide = DEFAULT_SETTINGS.stickSide;

@@ -106,6 +106,7 @@ const EN_ROWS: Partial<Record<SettingRow["key"], string>> = {
   minimapTurn: "Minimap orientation",
   showSpeedometer: "Speedometer",
   cameraShake: "Camera shake",
+  motionBlur: "Motion blur",
   menuMotion: "Menu animations",
   speedEffect: "Speed effect",
   speedLines: "Speed lines",

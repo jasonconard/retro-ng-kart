@@ -12,7 +12,8 @@ import {
  * (RaceLobby: 20 s, the start as soon as everybody answered), the grid (the
  * players first, the host's AIs after them to fill it, or none), the start's gate
  * (StartGate: everyone's karts loaded, or a while waited), the start's time sent to
- * each guest (its round trip's half taken off: the same moment for all), a guest
+ * each guest on the host's clock (HostClock: each guest reads it; else its round
+ * trip's half taken off: the same moment for all), a guest
  * back in a race waiting for its kart from the host's AI (RESUME_WAIT).
  */
 
@@ -20,8 +21,11 @@ import {
 export const INVITE_WINDOW = 20_000;
 /** A guest's proposal waits this long for the host's answer (ms) */
 export const PROPOSAL_WINDOW = 20_000;
-/** The host waits this long at most for the karts of everybody loaded (ms) */
-export const READY_WAIT = 10_000;
+/**
+ * The host waits this long at most for the karts of everybody loaded (ms); a guest
+ * later than that starts late (the time left given when it is ready)
+ */
+export const READY_WAIT = 8000;
 /** The start: this long after the host's « go » (ms: the countdown's 3, 2, 1) */
 export const START_LEAD = 3000;
 /** The race's states (the AIs', the karts') sent this often (Hz) */
@@ -139,10 +143,13 @@ export class StartGate {
   private readonly waiting: Set<string>;
   private readonly since: number;
   private hostReady = false;
+  /** The players racing (the host with them) */
+  private total: number;
 
   constructor(guests: readonly string[], now: number) {
     this.waiting = new Set(guests);
     this.since = now;
+    this.total = this.waiting.size + 1;
   }
 
   /** A guest's karts loaded */
@@ -155,9 +162,23 @@ export class StartGate {
     this.hostReady = true;
   }
 
-  /** A guest gone: not waited for */
+  /** Still waited for */
+  waits(id: string): boolean {
+    return this.waiting.has(id);
+  }
+
+  /** A guest gone: not waited for (no more one of those racing) */
   drop(id: string) {
-    this.waiting.delete(id);
+    if (this.waiting.delete(id)) {
+      this.total = Math.max(1, this.total - 1);
+    }
+  }
+
+  /** The players loaded so far (the host's own race one of them), of all racing */
+  readies(): { n: number; of: number } {
+    const loaded =
+      this.total - 1 - this.waiting.size + (this.hostReady ? 1 : 0);
+    return { n: loaded, of: this.total };
   }
 
   /** The start can be given */
@@ -175,4 +196,59 @@ export class StartGate {
  */
 export function startIn(lead: number, ping: number | null): number {
   return Math.max(0, Math.round(lead - (ping ?? 80) / 2));
+}
+
+/** The host's clock read this many times at most (their best kept) */
+const CLOCK_SAMPLES = 8;
+
+/**
+ * The host's clock as a guest reads it (the `time` messages): its own time sent,
+ * the host's given back, the round trip's half taken as the way back. The reading
+ * with the shortest round trip of the last ones kept (the least delayed: the most
+ * exact), so the start falls at the same moment on every screen.
+ */
+export class HostClock {
+  private readonly samples: { trip: number; offset: number }[] = [];
+
+  /** A reading: sent at `sent` (our clock), the host's `host`, back at `now` */
+  sample(sent: number, host: number, now: number) {
+    const trip = now - sent;
+    // (a reply to a reading lost long ago, or the clock gone back: ignored)
+    if (trip < 0 || trip > 10_000) {
+      return;
+    }
+    this.samples.push({ trip, offset: host + trip / 2 - now });
+    if (this.samples.length > CLOCK_SAMPLES) {
+      this.samples.shift();
+    }
+  }
+
+  /** The host's clock minus ours (ms), or null before any reading */
+  get offset(): number | null {
+    let best: { trip: number; offset: number } | null = null;
+    for (const sample of this.samples) {
+      if (!best || sample.trip < best.trip) {
+        best = sample;
+      }
+    }
+    return best ? best.offset : null;
+  }
+
+  /** A time of the host's clock on ours, or null before any reading */
+  toLocal(host: number): number | null {
+    const offset = this.offset;
+    return offset === null ? null : host - offset;
+  }
+}
+
+/**
+ * When a guest starts (our clock): at the host's time read on our clock, or else
+ * `lead` ms from the « go »'s arrival (the host's estimate of the way)
+ */
+export function guestStart(
+  go: { in: number; at: number },
+  now: number,
+  clock: HostClock
+): number {
+  return clock.toLocal(go.at) ?? now + go.in;
 }

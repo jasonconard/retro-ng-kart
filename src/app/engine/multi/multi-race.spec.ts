@@ -1,9 +1,12 @@
 import {
+  HostClock,
   INVITE_WINDOW,
   READY_WAIT,
+  START_LEAD,
   RaceLobby,
   StartGate,
   buildGrid,
+  guestStart,
   startIn,
 } from "./multi-race";
 import { KartLook, RaceSettings } from "./multi-protocol";
@@ -101,5 +104,75 @@ describe("races together", () => {
     expect(startIn(3000, 100)).toBe(2950);
     expect(startIn(3000, null)).toBe(2960);
     expect(startIn(10, 400)).toBe(0);
+  });
+
+  it("waits 8 s at most for the guests, counting those loaded", () => {
+    expect(READY_WAIT).toBe(8000);
+    const gate = new StartGate(["p1", "p2"], 1000);
+    expect(gate.readies()).toEqual({ n: 0, of: 3 });
+    gate.readyHost();
+    gate.ready("p1");
+    expect(gate.readies()).toEqual({ n: 2, of: 3 });
+    expect(gate.waits("p2")).toBe(true);
+    expect(gate.open(1000 + READY_WAIT - 1)).toBe(false);
+    // (the late guest left behind: the start given anyway)
+    expect(gate.open(1000 + READY_WAIT)).toBe(true);
+    // (a guest gone while awaited: no more one of them)
+    gate.drop("p2");
+    expect(gate.readies()).toEqual({ n: 2, of: 2 });
+    expect(gate.open(1001)).toBe(true);
+    // (one already loaded and gone: still counted, the total kept)
+    gate.drop("p1");
+    expect(gate.readies()).toEqual({ n: 2, of: 2 });
+  });
+
+  it("reads the host's clock, keeping its least delayed reading", () => {
+    // (the guest's clock 5 s behind the host's)
+    const clock = new HostClock();
+    expect(clock.offset).toBeNull();
+    expect(clock.toLocal(10_000)).toBeNull();
+    // (a slow reading: 300 ms there and back, the host's time read at 150 ms)
+    clock.sample(1000, 6150, 1300);
+    expect(clock.offset).toBe(5000);
+    // (a lopsided one, long: less trusted than a short one)
+    clock.sample(2000, 7400, 2500);
+    clock.sample(3000, 8020, 3040);
+    expect(clock.offset).toBe(5000);
+    expect(clock.toLocal(15_000)).toBe(10_000);
+    // (a reply from long ago, a clock gone back: ignored)
+    clock.sample(4000, 0, 3990);
+    expect(clock.offset).toBe(5000);
+  });
+
+  it("starts every screen at the host's same time", () => {
+    // The host gives the start at its 20 000 (its clock); two guests, their clocks
+    // and their ways each their own, get the « go » at different moments
+    const goAt = 20_000;
+    const guests = [
+      { behind: 5000, way: 40 },
+      { behind: -12_345, way: 180 },
+    ];
+    const starts = guests.map(({ behind, way }) => {
+      const clock = new HostClock();
+      // (a reading: host time - behind = local; way there and back the same)
+      const sent = 1000;
+      clock.sample(sent, sent + behind + way, sent + 2 * way);
+      const sentGo = goAt - START_LEAD;
+      const arrived = sentGo - behind + way;
+      const local = guestStart(
+        { in: startIn(START_LEAD, 2 * way), at: goAt },
+        arrived,
+        clock
+      );
+      // (back on the host's clock)
+      return local + behind;
+    });
+    expect(starts).toEqual([goAt, goAt]);
+  });
+
+  it("falls back on the « go »'s lead before the host's clock is read", () => {
+    expect(guestStart({ in: 2950, at: 99_999 }, 500, new HostClock())).toBe(
+      3450
+    );
   });
 });

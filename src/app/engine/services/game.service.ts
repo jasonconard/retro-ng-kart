@@ -36,7 +36,9 @@ import {
   AnyRenderer,
   adaptPointsForWebGPU,
   createRenderer,
+  ThreeWebGPUModule,
 } from "../render/renderer-factory";
+import { warmBeforeStart } from "../render/start-warm";
 import { Circuit } from "../models/circuit";
 import { RacerService } from "./racer.service";
 import { ItemService } from "./item.service";
@@ -48,6 +50,11 @@ import {
   CAMERA_MAX,
 } from "../kart.constants";
 import { SpeedFx, SpeedLines } from "../world/speed-fx";
+import {
+  MotionBlur,
+  motionBlurAmount,
+  prefersReducedMotion,
+} from "../render/motion-blur";
 import { Race } from "../models/race";
 import { RaceResult, Standing } from "../models/raceResult";
 import { Checkpoint } from "../models/checkpoint";
@@ -188,6 +195,11 @@ interface PlacedSprite {
 
 /** 3, 2, 1 before the start, then "GO!" shown a bit (ms) */
 const COUNTDOWN_DURATION = 3000;
+/**
+ * The race's programs compiled before its countdown, waited for this long at most
+ * (ms: a slow phone starts anyway, the rest compiled as it comes)
+ */
+const START_WARM_WAIT = 4000;
 const GO_DURATION = 800;
 /** Field of view (degrees), widened by a boost (world/speed-fx.ts SPEED_FX) */
 const CAMERA_FOV = 100;
@@ -332,6 +344,11 @@ export class GameService {
   public readonly standings = signal<LiveStanding[]>([]);
   /** Seconds before the start (3, 2, 1), 0: "GO!", null: no countdown shown */
   public readonly countdown = signal<number | null>(null);
+  /**
+   * The race being prepared (0..1: its circuit, its decor and karts, its renderer,
+   * its programs compiled); null: ready, or no race
+   */
+  public readonly preparing = signal<number | null>(null);
   /** The start gauge during the countdown, then the start's label (start-gauge.ts) */
   public readonly startGauge = signal<StartHud | null>(null);
   /** A challenge: what the player has done so far, null: not a challenge */
@@ -486,6 +503,8 @@ export class GameService {
   /** The boost's speed effects (world/speed-fx.ts): FOV, recoil, shake, lines */
   private readonly speedFx = new SpeedFx();
   private speedLines: SpeedLines | null = null;
+  /** The boost's motion blur (render/motion-blur.ts; drawn only while it shows) */
+  private motionBlur: MotionBlur | null = null;
   private readonly light: [number, number, number] = [1, 1, 1];
 
   private readonly onWindowResize = () => {
@@ -534,6 +553,7 @@ export class GameService {
       this.position.set(race.racers.length);
       this.standings.set([]);
       this.countdown.set(null);
+      this.preparing.set(0);
       this.startGauge.set(null);
       this.challengeStats.set(race.rules.challenge ? emptyStats() : null);
       this.slipstream.set(0);
@@ -612,6 +632,7 @@ export class GameService {
       this.ambienceMix = new AmbienceMix();
       const sub = this.loadResources().subscribe({
         next: () => {
+          this.preparing.set(0.6);
           this.prepareAi();
           this.placeChallengeObjects();
           if (race.rules.items) {
@@ -658,21 +679,25 @@ export class GameService {
                 return;
               }
               this.undoWebGPU = adaptPointsForWebGPU(scene, webgpu);
-              this.mountRenderer(renderer);
+              this.mountRenderer(renderer, webgpu);
               this.buildMinimap();
-
-              this.startAnimate();
-
-              this.audioService.stopSound(SoundKey.stageFailed);
-              this.audioService.stopSound(SoundKey.stageSuccess);
-              this.audioService.playSound(SoundKey.stageMusic);
-              // (started in the background: paused at once, no time lost)
-              if (this.visibility.hidden()) {
-                this.setPaused(true);
-              }
-
-              observer.next(race);
-              observer.complete();
+              this.preparing.set(0.75);
+              // Every program made before the countdown (karts, circuit, decor,
+              // objects): no hitch at the start on a small device
+              return warmBeforeStart(
+                renderer,
+                scene,
+                this.camera,
+                START_WARM_WAIT
+              ).then(() => {
+                if (this.scene !== scene) {
+                  return;
+                }
+                this.preparing.set(null);
+                this.begin();
+                observer.next(race);
+                observer.complete();
+              });
             },
             (err) => observer.error(err)
           );
@@ -684,8 +709,20 @@ export class GameService {
     });
   }
 
+  /** The race prepared: its countdown, its music */
+  private begin() {
+    this.startAnimate();
+    this.audioService.stopSound(SoundKey.stageFailed);
+    this.audioService.stopSound(SoundKey.stageSuccess);
+    this.audioService.playSound(SoundKey.stageMusic);
+    // (started in the background: paused at once, no time lost)
+    if (this.visibility.hidden()) {
+      this.setPaused(true);
+    }
+  }
+
   /** The renderer set up and its canvas laid over the 2D one (alpha: see through) */
-  private mountRenderer(renderer: AnyRenderer) {
+  private mountRenderer(renderer: AnyRenderer, webgpu: ThreeWebGPUModule) {
     const container = this.container;
     this.renderer = renderer;
     renderer.outputColorSpace = LinearSRGBColorSpace;
@@ -703,6 +740,17 @@ export class GameService {
     this.speedLines?.dispose();
     this.speedLines = new SpeedLines(container, "14");
     this.speedFx.reset();
+    this.motionBlur?.dispose();
+    this.motionBlur = new MotionBlur(webgpu);
+    // (the blur on: its pipelines made now, not at the first boost)
+    if (
+      this.scene &&
+      this.camera &&
+      this.settings.value.motionBlur &&
+      !prefersReducedMotion()
+    ) {
+      void this.motionBlur.prime(renderer, this.scene, this.camera);
+    }
 
     this.controlsService.bindTouching(this.threeCanvas);
   }
@@ -727,12 +775,12 @@ export class GameService {
       choice: "webgl2",
       ...RACE_RENDERER,
       antialias: this.settings.value.antialias,
-    }).then(({ renderer }) => {
+    }).then(({ renderer, webgpu }) => {
       if (this.scene !== scene || this.renderer !== lost) {
         renderer.dispose();
         return;
       }
-      this.mountRenderer(renderer);
+      this.mountRenderer(renderer, webgpu);
     });
   }
 
@@ -744,6 +792,7 @@ export class GameService {
     const scene = this.scene;
     return this.circuitService.loadCircuit().pipe(
       map((circuit) => {
+        this.preparing.set(0.3);
         scene.add(circuit.three.mesh, circuit.background3d.mesh);
         const reliefs = this.circuitService.buildReliefs();
         if (reliefs) {
@@ -2624,7 +2673,18 @@ export class GameService {
     this.glows?.update(this.camera.quaternion, now);
     this.updateBlackout(now);
     this.renderWeather(delta, cameraRotation);
-    this.renderer.render(this.scene, this.camera);
+    const renderer = this.renderer;
+    const draw = () => renderer.render(this.scene, this.camera);
+    if (this.motionBlur) {
+      // (a boost on the Ultra profile: through the blur's target, else as is)
+      this.motionBlur.render(
+        renderer,
+        motionBlurAmount(this.settings.value, this.speedFx.blur),
+        draw
+      );
+    } else {
+      draw();
+    }
   }
 
   /**
@@ -3020,6 +3080,7 @@ export class GameService {
   public clearRace() {
     cancelAnimationFrame(this.animation);
     this.animation = 0;
+    this.preparing.set(null);
     this.paused.set(false);
 
     window.removeEventListener("resize", this.onWindowResize);
@@ -3082,6 +3143,8 @@ export class GameService {
     this.threeCanvas?.remove();
     this.speedLines?.dispose();
     this.speedLines = null;
+    this.motionBlur?.dispose();
+    this.motionBlur = null;
 
     this.threeCanvas = null;
     this.container = null;
