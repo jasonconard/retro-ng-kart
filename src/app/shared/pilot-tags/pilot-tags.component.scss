@@ -1,0 +1,150 @@
+@use "../../../styles/rr" as *;
+
+// The pilots' tags (« 13 · Arènes », section 11: « 11 · Course », « 11 · Bataille »):
+// a dark pill ringed in the pilot's colour (--c), its avatar 22 px, its place (gold),
+// its name (11 px), its hearts; a little tip under it toward the kart. Moved by the
+// game: transform (translate + scale) and opacity only.
+
+:host {
+  position: absolute;
+  inset: 0;
+  z-index: 16;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+}
+
+.layer {
+  position: absolute;
+  inset: 0;
+}
+
+.tag {
+  --c: #{$rr-text};
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  transform-origin: 0 0;
+  will-change: transform, opacity;
+}
+
+// (its bottom's middle on the point over the kart)
+.box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  transform: translate(-50%, -100%);
+}
+
+.pill {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px 2px 2px;
+  background: rgba(8, 18, 29, 0.85);
+  border: 1.5px solid var(--c);
+  border-radius: 20px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+  font-family: $rr-font;
+  white-space: nowrap;
+}
+
+.face {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: $rr-bg-2;
+}
+
+.place {
+  color: $rr-gold;
+  font-size: 12px;
+  font-weight: 900;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.name {
+  color: $rr-text;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.info {
+  color: #ff6b7a;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.tip {
+  width: 0;
+  height: 0;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 5px solid var(--c);
+}
+
+.arrow,
+.dist {
+  display: none;
+}
+
+// Far: the avatar alone
+.far {
+  .pill {
+    padding: 2px;
+  }
+  .place,
+  .name,
+  .info {
+    display: none;
+  }
+}
+
+// Out of view: pinned on the edge, an arrow toward the kart, its distance
+.edge {
+  .box {
+    transform: translate(-50%, -50%);
+  }
+  .pill {
+    gap: 3px;
+    padding: 3px 6px 3px 3px;
+  }
+  .tip,
+  .place,
+  .name,
+  .info {
+    display: none;
+  }
+  .face {
+    width: 20px;
+    height: 20px;
+  }
+  .arrow {
+    display: block;
+    width: 0;
+    height: 0;
+    margin: 0 2px;
+    border-top: 5px solid transparent;
+    border-bottom: 5px solid transparent;
+    border-left: 8px solid var(--c);
+    transform: rotate(var(--toward, 0deg));
+  }
+  .dist {
+    display: inline;
+    color: $rr-text-2;
+    font-size: 10px;
+    font-weight: 800;
+  }
+}

@@ -17,9 +17,12 @@
   [class.buttons-left]="buttonsLeft()"
   [class.speedometer]="showSpeedometer()"
   [class.arena]="!!race()?.rules.battle"
+  [class.over]="over()"
   [style.--touch-scale]="buttonScale()"
 >
   @if (race(); as race) {
+    <!-- Over the karts: their pilots' avatar and name (« 13 · Arènes », section 11) -->
+    <app-pilot-tags />
     @if (race.rules.battle; as battle) {
       <!-- The arena (« 13 · Arènes »): the timer and the game's state, the news, what
         makes you win, the marks over the karts and the places -->
@@ -182,23 +185,13 @@
   </div>
 </div>
 
-<!-- The race paused (Start on a pad, P on a keyboard) -->
-@if (paused()) {
-  <div class="race-pause" role="dialog" aria-label="Pause" #pause>
-    <div class="race-pause-box">
-      <h2>Pause</h2>
-      <button class="retro-btn primary" type="button" (click)="resume()">
-        Reprendre
-      </button>
-      <button class="retro-btn" type="button" (click)="quit()">Quitter</button>
-      <p class="race-pause-keys">
-        @if (padActive()) {
-          <span><app-pad-button glyph="Start" /> reprendre</span>
-          <span><app-pad-button glyph="A" /> valider</span>
-        } @else {
-          <span><kbd>P</kbd> / <kbd>Échap</kbd> reprendre</span>
-        }
-      </p>
-    </div>
-  </div>
+<!-- The race paused (Start on a pad, P on a keyboard): « 9 · Pause en arène » -->
+@if (pauseInfo(); as info) {
+  <app-race-pause
+    [info]="info"
+    (resumed)="resume()"
+    (restart)="restart()"
+    (giveUp)="quit()"
+    (quit)="quit()"
+  />
 }

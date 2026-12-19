@@ -13,13 +13,18 @@ import { IconComponent } from "../../../menu/ui/icon.component";
 import { TextKey, TranslatePipe } from "../../../shared/i18n/i18n.service";
 import { MenuSfxService } from "../../../shared/services/menu-sfx.service";
 import { OptionsPanelComponent } from "../hub-pause/options-panel.component";
+import { PauseInfo } from "./pause-info";
 
 type RaceAction = "resume" | "restart" | "giveUp" | "options";
 
 /**
- * The pause of a race on the island (design « Pause · en course »): Reprendre,
- * Recommencer (not together), Abandonner (back to the island), Options. Keys from the
- * hub's page: ↑ ↓ choose, Enter, Escape resumes (from the options: back).
+ * The pause of a race or an arena's game, on the island or on its own map (the Pencil
+ * mock-ups « Pause · en course » and « 9 · Pause en arène »): its eyebrow, the place's
+ * name, its pills (lap, place, time; an arena's time left and what counts), an
+ * arena's reminder of its rules, then Reprendre, Recommencer (not together), Options,
+ * Abandonner and the note. A card (upright, a computer), two columns on a phone held
+ * sideways. Keys from the page: ↑ ↓ ← → choose, Enter, Escape resumes (from the
+ * options: back).
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -32,11 +37,8 @@ type RaceAction = "resume" | "restart" | "giveUp" | "options";
 export class RacePauseComponent implements OnDestroy {
   private readonly sfx = inject(MenuSfxService);
 
-  /** "Course · Volcan · Tour 2 / 3" */
-  readonly place = input("");
-  /** Its title, its note (a challenge's: its own) */
-  readonly heading = input<TextKey>("race.pause");
-  readonly note = input<TextKey | null>(null);
+  /** What it shows (pause-info.ts) */
+  readonly info = input.required<PauseInfo>();
   /** A race run together: no restart, it goes on for the others */
   readonly together = input(false);
   readonly resumed = output<void>();
@@ -56,8 +58,8 @@ export class RacePauseComponent implements OnDestroy {
       list.push({ id: "restart", icon: "rotate-ccw", label: "race.restart" });
     }
     list.push(
-      { id: "giveUp", icon: "flag", label: "race.giveUp" },
-      { id: "options", icon: "settings", label: "race.options" }
+      { id: "options", icon: "settings", label: "race.options" },
+      { id: "giveUp", icon: "log-out", label: "race.giveUp" }
     );
     return list;
   });
@@ -98,9 +100,14 @@ export class RacePauseComponent implements OnDestroy {
     switch (event.key) {
       case "ArrowDown":
       case "ArrowUp":
+      case "ArrowRight":
+      case "ArrowLeft":
         event.preventDefault();
         this.focus.set(
-          (this.focus() + (event.key === "ArrowDown" ? 1 : -1) + count) % count
+          (this.focus() +
+            (event.key === "ArrowDown" || event.key === "ArrowRight" ? 1 : -1) +
+            count) %
+            count
         );
         this.sfx.play("move");
         break;

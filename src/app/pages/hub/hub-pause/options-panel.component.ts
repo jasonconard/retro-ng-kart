@@ -105,6 +105,7 @@ const EN_ROWS: Partial<Record<SettingRow["key"], string>> = {
   showMinimap: "Minimap",
   minimapTurn: "Minimap orientation",
   showSpeedometer: "Speedometer",
+  pilotLabels: "Pilot names",
   cameraShake: "Camera shake",
   motionBlur: "Motion blur",
   heatHaze: "Heat haze",
@@ -121,6 +122,8 @@ const EN_ROWS: Partial<Record<SettingRow["key"], string>> = {
   gamepadSwapAB: "Swap A and B",
 };
 const EN_CHOICES: Record<string, string> = {
+  Tous: "All",
+  "Loin seulement": "Far only",
   Basse: "Low",
   Normale: "Normal",
   Haute: "High",

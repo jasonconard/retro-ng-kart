@@ -926,6 +926,11 @@ export class HubRace {
 
   // ---- The objects, the slipstream ----
 
+  /** A kart's place in the race (1: the first; its pilot's tag) */
+  placeOf(racer: Racer): number {
+    return this.ranking.indexOf(racer) + 1;
+  }
+
   /** A kart's place for the draw of its object: 0 the first .. 1 the last */
   rankOf(racer: Racer): number {
     return rankShare(this.ranking, racer);

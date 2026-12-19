@@ -4,12 +4,13 @@
 }
 
 @if (result(); as result) {
-  <app-race-result
+  <!-- The game's scores (« 13 · Arènes », section 10) -->
+  <app-scores
     [result]="result"
+    [course]="arenaName()"
+    (continued)="backToMenu()"
     (retry)="retry()"
-    (changeDriver)="changeDriver()"
-    (menu)="backToMenu()"
-  ></app-race-result>
+  />
 } @else {
   <div class="race-actions">
     <button

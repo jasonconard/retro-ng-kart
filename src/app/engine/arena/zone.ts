@@ -246,7 +246,19 @@ export class ZoneMode implements ArenaMode {
         `${this.points.get(racer) ?? 0} pt`,
       ])
     );
-    return { title, ranking, scores };
+    const facts = new Map(
+      this.host.racers.map((racer) => [
+        racer,
+        { points: this.points.get(racer) ?? 0 },
+      ])
+    );
+    return {
+      title,
+      ranking,
+      scores,
+      facts,
+      stat: this.points.get(this.host.player) ?? 0,
+    };
   }
 
   dispose() {

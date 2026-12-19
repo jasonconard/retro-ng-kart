@@ -17,14 +17,34 @@
     <app-options-panel (quit)="quit.emit()" />
   </section>
 } @else {
-  <section class="card">
-    <span class="eyebrow">{{ place() }}</span>
-    <h2>{{ heading() | t }}</h2>
-    <div class="actions">
+  <section class="card" [class.arena]="!!info().recap">
+    <div class="info">
+      <span class="eyebrow">{{ info().eyebrow }}</span>
+      <h2>{{ info().title }}</h2>
+      @if (info().chips.length > 0) {
+        <ul class="chips">
+          @for (chip of info().chips; track $index) {
+            <li class="chip">
+              <app-icon [name]="chip.icon" /><span>{{ chip.text }}</span>
+            </li>
+          }
+        </ul>
+      }
+      @if (info().recap; as recap) {
+        <div class="recap">
+          <span class="recap-title">{{ recap.title }}</span>
+          @for (rule of recap.rules; track $index) {
+            <p class="rule"><app-icon [name]="rule.icon" />{{ rule.text }}</p>
+          }
+        </div>
+      }
+    </div>
+    <div class="actions" [class.three]="actions().length === 3">
       @for (action of actions(); track action.id; let i = $index) {
         <button
           type="button"
           class="action"
+          [class]="'action ' + action.id"
           [class.gold]="action.id === 'resume'"
           [class.red]="action.id === 'giveUp'"
           [class.focus]="focus() === i"
@@ -36,8 +56,8 @@
         </button>
       }
     </div>
-    <p class="note">
-      {{ note() ?? (together() ? "race.together" : "race.giveUpSub") | t }}
-    </p>
+    @if (info().note; as note) {
+      <p class="note">{{ note }}</p>
+    }
   </section>
 }

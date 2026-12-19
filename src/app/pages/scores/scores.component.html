@@ -20,7 +20,7 @@
 <header class="heading">
   <span class="sc-eyebrow">{{ heading().eyebrow }}</span>
   @if (heading().victory) {
-    <h2 class="title">VICTOIRE !</h2>
+    <h2 class="title">{{ heading().title }}</h2>
   } @else {
     <h2 class="place">
       <span class="rank">{{ heading().rank }}</span>
@@ -33,10 +33,7 @@
 <section class="sc-panel" aria-label="Classement">
   <div class="panel-head">
     <span class="panel-title">CLASSEMENT</span>
-    <span class="panel-info"
-      >{{ laps() }} tour{{ laps() > 1 ? "s" : "" }} ·
-      {{ result().standings.length }} pilotes</span
-    >
+    <span class="panel-info">{{ panelInfo() }}</span>
   </div>
   <ol class="rows">
     @for (row of rows(); track row.position) {
@@ -56,7 +53,12 @@
         />
         <span class="name">{{ row.name }}</span>
         <span class="time" [class.racing]="!row.gap">{{ row.time }}</span>
-        <span class="gap">{{ row.gap }}</span>
+        <span
+          class="gap"
+          [class.blue]="row.team === 'blue'"
+          [class.red]="row.team === 'red'"
+          >{{ row.gap }}</span
+        >
       </li>
     }
   </ol>
@@ -74,6 +76,14 @@
       }
     </div>
   }
+  @if (arena()?.stat; as stat) {
+    <div class="lap stat">
+      <app-icon [name]="stat.icon" />
+      <span class="lap-label">{{ stat.label }}</span>
+      <b class="lap-time">{{ stat.value }}</b>
+    </div>
+  }
+  @if (rewards().length > 0) {
   <div class="rewards">
     @for (reward of rewards(); track reward.kind) {
       <div class="reward" [class]="reward.kind">
@@ -85,6 +95,7 @@
       </div>
     }
   </div>
+  }
   <div class="actions">
     <button
       type="button"

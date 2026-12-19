@@ -134,6 +134,7 @@ export class HubBattle extends HubRace {
       racer.hearts = hearts;
       racer.outAt = -1;
       racer.hitsGiven = 0;
+      racer.knockOutsGiven = 0;
     }
   }
 
@@ -212,6 +213,9 @@ export class HubBattle extends HubRace {
     racer.hearts = Math.max(0, racer.hearts - 1);
     this.battleHost.heartLost?.(racer, now);
     if (racer.hearts === 0) {
+      if (by && by !== racer) {
+        by.knockOutsGiven++;
+      }
       this.knockOut(racer, now);
     }
   }
@@ -290,12 +294,19 @@ export class HubBattle extends HubRace {
         isPlayer: racer === player,
         time: null,
         hearts: racer.hearts,
+        facts:
+          racer.outAt >= 0
+            ? { outAt: racer.outAt, kos: racer.knockOutsGiven }
+            : { kos: racer.knockOutsGiven },
       })),
       points: 0,
       itemNb: 0,
       battle: {
         knockedOut: player.outAt >= 0,
         timeUp: player.outAt < 0 && this.active.length > 1,
+        game: "battle",
+        duration: this.rules.battle?.duration ?? 0,
+        stat: player.hitsGiven,
       },
     };
   }

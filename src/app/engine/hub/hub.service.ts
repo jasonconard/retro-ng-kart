@@ -1,3 +1,4 @@
+import { PilotTags, PilotTagsHost } from "../../shared/pilot-tags/pilot-tags";
 import { capPixelRatio } from "../render/pixel-ratio";
 import { firstValueFrom } from "rxjs";
 import {
@@ -917,6 +918,17 @@ export class HubService implements HubDebugHost {
   /** The circuits raced on the island itself (races.json), the race run now */
   private races: HubRaceCourse[] = [];
   private race: HubRace | null = null;
+  /** The pilots' tags over the karts of a race, a battle (shared/pilot-tags) */
+  private pilotTags: PilotTags | null = null;
+  set pilotTagLayer(layer: HTMLElement | null) {
+    this.pilotTags = layer ? new PilotTags(layer) : null;
+  }
+  /** What a tag shows beside the name: the place in a race, the hearts in a battle */
+  private readonly tagHost: PilotTagsHost = {
+    place: (racer) =>
+      this.race && !this.race.rules.battle ? this.race.placeOf(racer) : null,
+    hearts: (racer) => (this.race?.rules.battle ? racer.hearts : null),
+  };
   /**
    * The arenas whose battle is played on the island itself (arenas.json; the battle
    * run as a race of the island: race/hub-battle.ts), the hearts over its karts
@@ -6388,6 +6400,20 @@ export class HubService implements HubDebugHost {
     }
     if (race instanceof HubBossFight) {
       this.aimBossTarget(race, now);
+    } else if (this.pilotTags && this.camera && this.renderer) {
+      // (the karts placed: their pilots' tags over them; none under the scores)
+      if (this.raceResult()) {
+        this.pilotTags.clear();
+      } else {
+        this.pilotTags.update(
+          this.camera,
+          this.renderer.domElement.getBoundingClientRect(),
+          race.racers,
+          player,
+          this.settings.value.pilotLabels,
+          this.tagHost
+        );
+      }
     }
     const hud = race.hud(now);
     if (hud !== this.raceHud()) {

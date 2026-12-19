@@ -12,15 +12,18 @@ import { GameService } from "../../engine/services/game.service";
 import { ControlsService } from "../../engine/services/controls.service";
 import { RaceService } from "../../engine/services/race.service";
 import { CircuitService } from "../../engine/services/circuit.service";
-import { RaceResultComponent } from "../race/race-result/race-result.component";
+import { ScoresComponent } from "../scores/scores.component";
 
-/** A battle in the arena: hearts, objects, the last one standing wins. */
+/**
+ * An arena's game on its own map (the battle and the five others): its scores at the
+ * end (« 13 · Arènes », section 10), back to the island after.
+ */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: "app-arena-page",
   templateUrl: "./arena-page.component.html",
   styleUrls: ["../race/race-page.component.scss"],
-  imports: [RaceComponent, RaceResultComponent],
+  imports: [RaceComponent, ScoresComponent],
   host: {
     "[class.touch]": "isTouch",
     "(document:keydown.escape)": "backToMenu()",
@@ -37,13 +40,16 @@ export class ArenaPageComponent implements OnDestroy {
   /** The battle with the settings chosen in the menu */
   readonly rules = this.state.arenaRules();
   readonly result = inject(GameService).result;
-  /** The arena is the current circuit */
+  /** The arena is the current circuit (its name: the scores') */
   readonly ready = signal(false);
+  readonly arenaName = signal("");
 
   constructor() {
-    inject(CircuitService)
-      .selectCircuit(this.state.arenaId())
-      .subscribe(() => this.ready.set(true));
+    const circuits = inject(CircuitService);
+    circuits.selectCircuit(this.state.arenaId()).subscribe(() => {
+      this.arenaName.set(circuits.currentCircuit?.name ?? "");
+      this.ready.set(true);
+    });
   }
 
   ngOnDestroy(): void {
@@ -60,7 +66,4 @@ export class ArenaPageComponent implements OnDestroy {
     this.router.navigate(["/hub"]);
   }
 
-  changeDriver() {
-    this.router.navigate(["/atelier"]);
-  }
 }

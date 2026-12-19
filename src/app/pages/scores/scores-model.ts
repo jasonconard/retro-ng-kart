@@ -1,4 +1,5 @@
-import { RaceResult } from "../../engine/models/raceResult";
+import { RaceResult, Standing } from "../../engine/models/raceResult";
+import { ArenaGame } from "../../engine/models/rules";
 import { pilotLook, portraitUrl } from "../../engine/kart3d/kart3d-looks";
 import { RaceRecords } from "../../engine/hub/race/race-rewards";
 
@@ -281,4 +282,293 @@ export function scoresRewards(
     });
   }
   return rewards;
+}
+
+// ---- An arena's game (« 13 · Arènes », section 10: the scores of the six games) ----
+
+/** A time of the game (ms) as m:ss */
+function clock(ms: number): string {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+/** Seconds with a decimal comma: « 4,1 » */
+function tenths(ms: number): string {
+  return (Math.max(0, ms) / 1000).toFixed(1).replace(".", ",");
+}
+
+const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? "s" : ""}`;
+
+/** The arena games' names (menu/catalog.ts) */
+const GAME_NAMES: Record<ArenaGame, string> = {
+  battle: "Bataille",
+  survival: "Survie",
+  bomb: "Bombe",
+  virus: "Épidémie",
+  zone: "Zone",
+  flag: "Drapeau",
+};
+const TEAMS = ["Bleus", "Rouges"];
+
+/** The stat put forward under the standings: its icon, what it counts */
+const STATS: Record<ArenaGame, { icon: string; label: string }> = {
+  battle: { icon: "swords", label: "Coups donnés" },
+  survival: { icon: "flame", label: "Météorites esquivées" },
+  bomb: { icon: "zap", label: "Bombes passées" },
+  virus: { icon: "shield", label: "Contacts esquivés" },
+  zone: { icon: "target", label: "Zones prises" },
+  flag: { icon: "flag", label: "Drapeaux rendus" },
+};
+
+/** An arena's line: its second cell coloured by a team (the flag) */
+export interface ArenaScoresRow extends ScoresRow {
+  team: "blue" | "red" | null;
+}
+
+/** An arena's scores: its heading, its standings, its panel's info, its stat */
+export interface ArenaScores {
+  heading: ScoresHeading & { title: string };
+  rows: ArenaScoresRow[];
+  info: string;
+  stat: { icon: string; label: string; value: string } | null;
+}
+
+/** The game's two cells for a kart (its standing; `first`: the winner's) */
+function arenaCells(
+  game: ArenaGame,
+  standing: Standing,
+  first: Standing,
+  duration: number,
+  end: number
+): { main: string; side: string; team: "blue" | "red" | null } {
+  const facts = standing.facts ?? {};
+  const top = first.facts ?? {};
+  const isFirst = standing === first;
+  switch (game) {
+    case "survival": {
+      const held = facts.outAt ?? (duration || end);
+      const best = top.outAt ?? (duration || end);
+      return {
+        main: clock(held),
+        side: isFirst || held >= best ? "—" : `−${clock(best - held)}`,
+        team: null,
+      };
+    }
+    case "bomb": {
+      const held = facts.heldMs ?? 0;
+      if (facts.exploded) {
+        return {
+          main: "BOUM !",
+          side: `${Math.round(held / 1000)} s`,
+          team: null,
+        };
+      }
+      return {
+        main: `${tenths(held)} s`,
+        side: isFirst ? "—" : `+${tenths(held - (top.heldMs ?? 0))}`,
+        team: null,
+      };
+    }
+    case "virus": {
+      const healthy = facts.infectedAt === undefined;
+      let main = "Sain";
+      if (facts.patientZero) {
+        main = "Patient zéro";
+      } else if (!healthy) {
+        main = `Contaminé ${clock(facts.infectedAt ?? 0)}`;
+      }
+      return {
+        main,
+        side: healthy ? "—" : String(facts.infections ?? 0),
+        team: null,
+      };
+    }
+    case "zone": {
+      const points = facts.points ?? 0;
+      const best = top.points ?? 0;
+      return {
+        main: String(points),
+        side: isFirst || points >= best ? "—" : `−${best - points}`,
+        team: null,
+      };
+    }
+    case "flag": {
+      const captures = facts.captures ?? 0;
+      const team = facts.team === 1 ? 1 : 0;
+      return {
+        main: captures > 0 ? plural(captures, "prise") : "0",
+        side: TEAMS[team],
+        team: team === 1 ? "red" : "blue",
+      };
+    }
+    default: {
+      return {
+        main:
+          facts.outAt === undefined
+            ? plural(standing.hearts ?? 0, "cœur")
+            : `K.O. ${clock(facts.outAt)}`,
+        side: `${facts.kos ?? 0} K.O.`,
+        team: null,
+      };
+    }
+  }
+}
+
+/** The heading of an arena's game: won or not, its title, its summary */
+function arenaHeading(
+  result: RaceResult,
+  game: ArenaGame,
+  arena: string
+): ScoresHeading & { title: string } {
+  const standings = result.standings;
+  const me = standings.find((standing) => standing.isPlayer) ?? standings[0];
+  const facts = me?.facts ?? {};
+  const battle = result.battle;
+  const duration = battle?.duration ?? 0;
+  const position = result.position;
+  const name = GAME_NAMES[game];
+  let victory = position === 1;
+  let title = "VICTOIRE !";
+  let lead = victory ? "1ER" : `${position}E`;
+  let summary = "";
+  switch (game) {
+    case "survival": {
+      victory = facts.outAt === undefined;
+      lead = victory ? "SURVIVANT" : `${position}E`;
+      title = "SURVIVANT !";
+      summary = victory
+        ? battle?.timeUp
+          ? "Tenu jusqu'au bout du chrono"
+          : "Dernier en vie"
+        : duration > 0
+          ? `Touché à ${clock(duration - (facts.outAt ?? 0))} de la fin`
+          : `Touché à ${clock(facts.outAt ?? 0)}`;
+      break;
+    }
+    case "bomb": {
+      const held = `${tenths(facts.heldMs ?? 0)} s avec la bombe`;
+      summary = facts.exploded
+        ? "Elle a sauté sur toi"
+        : victory
+          ? `${held}, le moins de tous`
+          : held;
+      break;
+    }
+    case "virus": {
+      victory = facts.infectedAt === undefined;
+      const healthy = standings.filter(
+        (standing) => standing.facts?.infectedAt === undefined
+      ).length;
+      lead = victory ? "SAIN" : "CONTAMINÉ";
+      title = "SAIN JUSQU'AU BOUT !";
+      summary =
+        healthy === 0
+          ? "Tout le monde est contaminé"
+          : victory
+            ? `${plural(healthy, "sain")} sur ${standings.length} au bout du chrono`
+            : `Contaminé à ${clock(facts.infectedAt ?? 0)} · ${plural(healthy, "sain")} au bout`;
+      break;
+    }
+    case "zone": {
+      const points = plural(facts.points ?? 0, "point");
+      const leader = standings[0];
+      const target = 5;
+      summary =
+        victory || !leader
+          ? points
+          : (leader.facts?.points ?? 0) >= target
+            ? `${points} · ${leader.name} a marqué le ${target}e`
+            : `${points} · ${leader.name} en tête`;
+      break;
+    }
+    case "flag": {
+      const [blues, reds] = battle?.teams ?? [0, 0];
+      const mine = facts.team === 1 ? 1 : 0;
+      const winner = blues === reds ? -1 : blues > reds ? 0 : 1;
+      victory = winner === mine;
+      if (winner < 0) {
+        lead = "ÉGALITÉ";
+        title = `ÉGALITÉ ${blues} – ${reds}`;
+      } else {
+        lead = `VICTOIRE DES ${TEAMS[winner].toUpperCase()}`;
+        title = `${TEAMS[winner].toUpperCase()} ${Math.max(blues, reds)} – ${Math.min(blues, reds)}`;
+      }
+      const captures = facts.captures ?? 0;
+      summary =
+        captures > 0
+          ? `Tu as ramené ${captures} drapeau${captures > 1 ? "x" : ""}`
+          : "Aucun drapeau ramené";
+      break;
+    }
+    default: {
+      const kos = `${plural(facts.kos ?? 0, "K.O.").replace("K.O.s", "K.O.")} donné${(facts.kos ?? 0) > 1 ? "s" : ""}`;
+      if (facts.outAt !== undefined) {
+        summary = `K.O. à ${clock(facts.outAt)} · ${kos}`;
+      } else if (victory && !battle?.timeUp) {
+        summary = `Dernier en lice · ${kos}`;
+      } else {
+        summary = `${plural(me?.hearts ?? 0, "cœur")} au chrono · ${kos}`;
+      }
+    }
+  }
+  return {
+    victory,
+    title,
+    eyebrow: `${lead} · ${arena} · ${name}`.toUpperCase(),
+    rank: `${position}e`,
+    total: `/ ${standings.length}`,
+    summary,
+  };
+}
+
+/** The scores of an arena's game (result.battle): null for a race */
+export function arenaScores(
+  result: RaceResult,
+  arena: string
+): ArenaScores | null {
+  const battle = result.battle;
+  if (!battle) {
+    return null;
+  }
+  const game = battle.game ?? "battle";
+  const standings = result.standings;
+  const first = standings[0];
+  const count = standings.length;
+  const duration = battle.duration ?? 0;
+  let order = 0;
+  const rows = standings.map((standing, i) => {
+    const look = pilotLook(standing.driverId);
+    const cells = arenaCells(game, standing, first, duration, result.raceTime);
+    return {
+      position: standing.position,
+      name: standing.isPlayer ? `${standing.name} (toi)` : standing.name,
+      isPlayer: standing.isPlayer,
+      color: look.color,
+      portrait: portraitUrl(standing.driverId),
+      time: cells.main,
+      gap: cells.side,
+      podium: PODIUM[i] ?? null,
+      delay: standing.isPlayer ? (count - 1) * ROW_STEP : ROW_STEP * order++,
+      team: cells.team,
+    };
+  });
+  const minutes = Math.round(duration / 60_000);
+  let info = `${GAME_NAMES[game]} · ${count} pilotes`;
+  if ((game === "survival" || game === "virus") && minutes > 0) {
+    info = `${GAME_NAMES[game]} · ${minutes} min`;
+  } else if (game === "zone") {
+    info = "Zone · premier à 5";
+  } else if (game === "flag") {
+    const blues = standings.filter((s) => s.facts?.team !== 1).length;
+    info = `Drapeau · ${blues} contre ${count - blues}`;
+  }
+  return {
+    heading: arenaHeading(result, game, arena),
+    rows,
+    info,
+    stat:
+      battle.stat === undefined
+        ? null
+        : { ...STATS[game], value: String(battle.stat) },
+  };
 }

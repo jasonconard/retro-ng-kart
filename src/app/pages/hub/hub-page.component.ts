@@ -32,6 +32,12 @@ import { HubMapService } from "./hub-map/hub-map.service";
 import { AppVisibilityService } from "../../shared/services/app-visibility.service";
 import { HubPauseComponent, PauseTabId } from "./hub-pause/hub-pause.component";
 import { RacePauseComponent } from "./race-pause/race-pause.component";
+import { PilotTagsComponent } from "../../shared/pilot-tags/pilot-tags.component";
+import {
+  PauseInfo,
+  arenaPauseInfo,
+  racePauseInfo,
+} from "./race-pause/pause-info";
 import { ChallengeHudComponent } from "./challenge-hud/challenge-hud.component";
 import { ChallengeResultComponent } from "./challenge-result/challenge-result.component";
 import { ChallengeService } from "../../engine/hub/challenges/challenge.service";
@@ -61,7 +67,6 @@ import { HubRaceHudComponent } from "./hub-race-hud/hub-race-hud.component";
 import { BossHudComponent } from "./boss-hud/boss-hud.component";
 import { BossReward, BossService } from "../../engine/hub/boss/boss.service";
 import { decodeBossArenas } from "../../engine/hub/boss/boss-catalog";
-import { RaceResultComponent } from "../race/race-result/race-result.component";
 import { ScoresComponent } from "../scores/scores.component";
 import {
   RaceRecords,
@@ -122,6 +127,7 @@ const SITE_KINDS: Record<string, string> = {
     HubMinimapComponent,
     HubPauseComponent,
     RacePauseComponent,
+    PilotTagsComponent,
     ChallengeHudComponent,
     ChallengeResultComponent,
     SpeedometerComponent,
@@ -134,7 +140,6 @@ const SITE_KINDS: Record<string, string> = {
     HubArenaChoiceComponent,
     HubRaceHudComponent,
     BossHudComponent,
-    RaceResultComponent,
     ScoresComponent,
     PowerSlotComponent,
     RaceFxComponent,
@@ -263,6 +268,8 @@ export class HubPageComponent implements OnDestroy {
   /** An arena's entrance: its game chosen over the frozen island (the arena) */
   readonly arenaChoice = signal<IslandSite | null>(null);
   private readonly arenaView = viewChild(HubArenaChoiceComponent);
+  /** The pilots' tags' layer (a race, a battle on the island): placed by the hub */
+  private readonly tagsView = viewChild(PilotTagsComponent);
   /** A code to join at once (a link opened), given to the En ligne tab */
   readonly multiCode = signal<string | null>(null);
   /** The emotes' wheel: an online party on the island (not in a race on it) */
@@ -369,6 +376,55 @@ export class HubPageComponent implements OnDestroy {
       return `Course · ${race.name} · Tour ${race.lap} / ${race.laps}`;
     }
     return ["Île n°1", hud.biome, hud.clock].filter(Boolean).join(" · ");
+  });
+  /** A race's or a battle's pause (« Pause · en course », « 9 · Pause en arène ») */
+  readonly racePause = computed<PauseInfo | null>(() => {
+    const race = this.hub.raceHud();
+    if (!race) {
+      return null;
+    }
+    const battle = race.battle;
+    if (battle) {
+      return arenaPauseInfo(
+        "battle",
+        race.name,
+        {
+          game: "battle",
+          hearts: battle.hearts,
+          maxHearts: battle.maxHearts ?? battle.hearts,
+          left: battle.left,
+          rivals: [],
+          lastOut: null,
+          hitsGiven: battle.hitsGiven ?? 0,
+        },
+        battle.timeLeft,
+        true
+      );
+    }
+    return racePauseInfo({
+      name: race.name,
+      lap: race.lap,
+      laps: race.laps,
+      position: race.position,
+      count: race.count,
+      time: race.time,
+      note: this.hub.onlineRacing()
+        ? "La course continue pour les autres."
+        : "Abandonner : retour à l'île, là où la course a été lancée.",
+    });
+  });
+  /** A challenge's pause: its name, its note */
+  readonly challengePause = computed<PauseInfo | null>(() => {
+    const run = this.challenges.run();
+    return run
+      ? {
+          eyebrow: "Défi en pause",
+          title: run.challenge.name,
+          chips: [],
+          recap: null,
+          note: "Le défi s'arrête, tu restes où tu es.",
+        }
+      : null;
   });
   /** The pause upright: the area and the time over the place's name */
   readonly pauseWhere = computed(() => {
@@ -502,6 +558,10 @@ export class HubPageComponent implements OnDestroy {
           next: nextTier(result.position),
         });
       });
+    });
+    // (the pilots' tags over the karts: placed every frame by the island)
+    effect(() => {
+      this.hub.pilotTagLayer = this.tagsView()?.layer().nativeElement ?? null;
     });
     // The challenges: their clock while the island shows, stopped under the pause
     this.challenges.attach();

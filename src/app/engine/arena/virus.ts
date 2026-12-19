@@ -24,6 +24,12 @@ const FLEE_RANGE = 220;
 const WANDER_TIME = 2500;
 /** Slime drips off the infected karts this often (ms) */
 const DRIP_EVERY = 260;
+/**
+ * A contact dodged (the scores' stat, read only): a contaminated kart came this close
+ * to the healthy player (map px), then went this far without touching it
+ */
+const BRUSH = 12;
+const CLEAR = 30;
 
 /**
  * Virus: one kart is infected at the start; it infects the karts it touches, who play
@@ -38,6 +44,12 @@ export class VirusMode implements ArenaMode {
   private readonly wander = new Map<Racer, { point: Point; until: number }>();
   private readonly green = new Color(0.55, 1, 0.5);
   private dripAt = 0;
+  /** Patient zero, the karts each one contaminated (the scores, read only) */
+  private first: Racer | null = null;
+  private readonly spread = new Map<Racer, number>();
+  /** The contaminated karts brushing past the player, the contacts it dodged */
+  private readonly brushing = new Set<Racer>();
+  private dodged = 0;
 
   constructor(private readonly host: ArenaHost) {
     this.rings = new KartRings(host.scene, host.heightAt, host.surface);
@@ -54,12 +66,49 @@ export class VirusMode implements ArenaMode {
       const ais = this.host.racers.filter((racer) => racer.ai);
       const first = ais[Math.floor(Math.random() * ais.length)];
       if (first) {
+        this.first = first;
         this.infect(first, now);
+      }
+    }
+    this.watchContacts();
+  }
+
+  /** The contacts the healthy player dodged (counted only: no rule) */
+  private watchContacts() {
+    const player = this.host.player;
+    if (this.infected.has(player) || player.outAt >= 0) {
+      this.brushing.clear();
+      return;
+    }
+    for (const racer of this.infected.keys()) {
+      const d = Math.hypot(racer.x - player.x, racer.y - player.y);
+      if (d < BRUSH) {
+        this.brushing.add(racer);
+      } else if (d > CLEAR && this.brushing.delete(racer)) {
+        this.dodged++;
       }
     }
   }
 
-  private infect(racer: Racer, now: number) {
+  /** The nearest contaminated kart in play (map px), the player healthy; else null */
+  danger(): number | null {
+    const player = this.host.player;
+    if (this.infected.size === 0 || this.infected.has(player)) {
+      return null;
+    }
+    let best = Infinity;
+    for (const racer of this.host.active()) {
+      if (racer !== player && this.infected.has(racer)) {
+        best = Math.min(best, Math.hypot(racer.x - player.x, racer.y - player.y));
+      }
+    }
+    return best === Infinity ? null : best;
+  }
+
+  private infect(racer: Racer, now: number, by: Racer | null = null) {
+    if (by) {
+      this.spread.set(by, (this.spread.get(by) ?? 0) + 1);
+    }
     this.infected.set(racer, this.host.elapsed(now));
     this.rings.set(racer, VIRUS_COLOR);
     if (racer.ai) {
@@ -82,7 +131,7 @@ export class VirusMode implements ArenaMode {
     const ia = this.infected.has(a);
     const ib = this.infected.has(b);
     if (ia !== ib) {
-      this.infect(ia ? b : a, now);
+      this.infect(ia ? b : a, now, ia ? a : b);
     }
   }
 
@@ -225,7 +274,23 @@ export class VirusMode implements ArenaMode {
         return [racer, at === undefined ? "Sain" : formatTime(at)];
       })
     );
-    return { title, ranking: this.ranking(), scores };
+    const facts = new Map(
+      this.host.racers.map((racer) => [
+        racer,
+        {
+          infectedAt: this.infected.get(racer),
+          patientZero: racer === this.first,
+          infections: this.spread.get(racer) ?? 0,
+        },
+      ])
+    );
+    return {
+      title,
+      ranking: this.ranking(),
+      scores,
+      facts,
+      stat: this.dodged,
+    };
   }
 
   dispose() {

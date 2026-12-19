@@ -339,6 +339,16 @@ $ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
     font-variant-numeric: tabular-nums;
   }
 
+  // (the flag: each one's team in its colour, the player's too)
+  .gap.blue,
+  &.me .gap.blue {
+    color: #4f9bff;
+  }
+  .gap.red,
+  &.me .gap.red {
+    color: $rr-red;
+  }
+
   &.me {
     border-color: rgba(255, 200, 61, 0.67);
     background: rgba(255, 200, 61, 0.18);

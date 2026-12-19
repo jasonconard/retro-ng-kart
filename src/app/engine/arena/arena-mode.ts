@@ -13,6 +13,7 @@ import { MinimapMarker } from "../world/minimap";
 import { SurfacePlacer } from "../world/antigravity-place";
 import { AntiGravityFold } from "../world/antigravity";
 import { ArenaHudState, ArenaMarker } from "./arena-hud";
+import { ArenaFacts } from "../models/raceResult";
 
 /** What the game gives an arena game */
 export interface ArenaHost {
@@ -61,6 +62,10 @@ export interface ArenaOutcome {
   title: string;
   ranking: Racer[];
   scores: Map<Racer, string>;
+  /** What each kart did, the player's stat, the teams' captures (the scores' screen) */
+  facts?: Map<Racer, ArenaFacts>;
+  stat?: number;
+  teams?: [number, number];
 }
 
 /**
@@ -87,6 +92,14 @@ export interface ArenaMode {
   /** The HUD's state (« 13 · Arènes »), its marks in the arena (read only) */
   hud?(now: number): ArenaHudState;
   markers?(now: number): ArenaMarker[];
+  /**
+   * How far (map px) the nearest threat the player should hear is (the Épidémie's
+   * Geiger counter: a contaminated kart, the player healthy); null: none
+   */
+  danger?(): number | null;
+  /** The pilots' tags: a kart carries the flag, its team's colour (null: none) */
+  carries?(racer: Racer): boolean;
+  teamColor?(racer: Racer): string | null;
   /** The game is over (its own end; the time limit is the host's) */
   over(now: number): boolean;
   outcome(timeUp: boolean): ArenaOutcome;

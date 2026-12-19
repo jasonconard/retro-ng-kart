@@ -2,6 +2,7 @@ import { TestBed } from "@angular/core/testing";
 import { RacePauseComponent } from "./race-pause.component";
 import { AudioService } from "../../../engine/services/audio.service";
 import { MenuSfxService } from "../../../shared/services/menu-sfx.service";
+import { arenaPauseInfo } from "./pause-info";
 
 describe("RacePauseComponent", () => {
   beforeEach(async () => {
@@ -21,6 +22,24 @@ describe("RacePauseComponent", () => {
   const create = async (together: boolean) => {
     const fixture = TestBed.createComponent(RacePauseComponent);
     fixture.componentRef.setInput("together", together);
+    fixture.componentRef.setInput(
+      "info",
+      arenaPauseInfo(
+        "battle",
+        "Cratère",
+        {
+          game: "battle",
+          hearts: 4,
+          maxHearts: 5,
+          left: 5,
+          rivals: [],
+          lastOut: null,
+          hitsGiven: 0,
+        },
+        134,
+        true
+      )
+    );
     await fixture.whenStable();
     return fixture;
   };
@@ -33,12 +52,25 @@ describe("RacePauseComponent", () => {
     expect(pause.actions().map((a) => a.id)).toEqual([
       "resume",
       "restart",
-      "giveUp",
       "options",
+      "giveUp",
     ]);
     pause.onKey(new KeyboardEvent("keydown", { key: "ArrowDown" }));
     pause.onKey(new KeyboardEvent("keydown", { key: "Enter" }));
     expect(restart).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the arena's game, its place, its pills and its rules", async () => {
+    const fixture = await create(false);
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? "";
+    expect(text).toContain("Arène en pause · Bataille");
+    expect(text).toContain("Cratère");
+    expect(text).toContain("2:14 restantes");
+    expect(text).toContain("5 en lice");
+    expect(text).toContain("4 cœurs");
+    expect(text).toContain("Rappel · Bataille");
+    expect(text).toContain("Chaque objet reçu coûte un cœur");
+    expect(text).toContain("La partie ne compte pas.");
   });
 
   it("has no restart together, and its options go back with Escape", async () => {

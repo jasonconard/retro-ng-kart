@@ -54,6 +54,8 @@ export class BombMode implements ArenaMode {
   private readonly puffs: Puffs;
   private readonly wander = new Map<Racer, { point: Point; until: number }>();
   private boostAt = 0;
+  /** The bombs the player passed on (counted only) */
+  private passed = 0;
 
   constructor(private readonly host: ArenaHost) {
     const b = new LowPolyBuilder(() => 0, 23);
@@ -162,6 +164,7 @@ export class BombMode implements ArenaMode {
     if (other === this.host.player) {
       this.host.sound("bad");
     } else if (holder === this.host.player) {
+      this.passed++;
       this.host.sound("good");
     }
   }
@@ -326,7 +329,16 @@ export class BombMode implements ArenaMode {
     const scores = new Map(
       this.host.racers.map((racer) => [racer, this.score(racer)])
     );
-    return { title, ranking, scores };
+    const facts = new Map(
+      this.host.racers.map((racer) => [
+        racer,
+        {
+          heldMs: this.held.get(racer) ?? 0,
+          exploded: racer === this.exploded,
+        },
+      ])
+    );
+    return { title, ranking, scores, facts, stat: this.passed };
   }
 
   dispose() {

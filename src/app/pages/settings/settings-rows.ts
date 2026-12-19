@@ -345,6 +345,18 @@ export const ROWS: Record<SectionId, SettingRow[]> = {
       sub: "En bas à droite, sur l'île et en course",
     },
     {
+      key: "pilotLabels",
+      kind: "choice",
+      icon: "users",
+      name: "Noms des pilotes",
+      sub: "Avatar et nom au-dessus des karts, en course et en arène",
+      options: [
+        { value: "all", label: "Tous" },
+        { value: "far", label: "Loin seulement" },
+        { value: "none", label: "Aucun" },
+      ],
+    },
+    {
       key: "cameraShake",
       kind: "toggle",
       icon: "vibrate",

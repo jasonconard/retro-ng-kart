@@ -26,13 +26,19 @@ import { POWERS } from "../models/power";
 import { ControlsKey } from "../enums/controls";
 import { StickComponent } from "../stick/stick.component";
 import { GamepadService, PAD } from "../services/gamepad.service";
-import { PadButtonComponent } from "../../shared/pad-key/pad-key.component";
 import { SpeedometerComponent } from "../../shared/speedometer/speedometer.component";
 import { TimePipe } from "../../shared/pipes/time.pipe";
 import { LapTimePipe } from "../../shared/pipes/lap-time.pipe";
 import { ArenaHudComponent } from "../../shared/arena-hud/arena-hud.component";
 import { PowerSlotComponent } from "../../shared/power-slot/power-slot.component";
 import { RaceFxComponent } from "../../shared/race-fx/race-fx.component";
+import { RacePauseComponent } from "../../pages/hub/race-pause/race-pause.component";
+import { PilotTagsComponent } from "../../shared/pilot-tags/pilot-tags.component";
+import {
+  PauseInfo,
+  arenaPauseInfo,
+  racePauseInfo,
+} from "../../pages/hub/race-pause/pause-info";
 import {
   BUTTON_SCALE,
   SettingsService,
@@ -54,10 +60,11 @@ import {
     TimePipe,
     LapTimePipe,
     SpeedometerComponent,
-    PadButtonComponent,
     PowerSlotComponent,
     RaceFxComponent,
     ArenaHudComponent,
+    RacePauseComponent,
+    PilotTagsComponent,
   ],
 })
 export class RaceComponent implements OnInit, OnDestroy {
@@ -121,6 +128,7 @@ export class RaceComponent implements OnInit, OnDestroy {
   public readonly arenaHud = this.gameService.arenaHud;
   public readonly arenaMarkers = this.gameService.arenaMarkers;
   private readonly arenaView = viewChild(ArenaHudComponent);
+  private readonly tagsView = viewChild(PilotTagsComponent);
   public readonly jumpButtonPushed = this.controlsService.jumpPushed;
   /** FREIN held by the jump's finger slid onto it */
   public readonly brakeSlid = this.controlsService.brakeSlid;
@@ -136,7 +144,38 @@ export class RaceComponent implements OnInit, OnDestroy {
   );
   /** The race paused (Start, P): a small menu over it */
   public readonly paused = this.gameService.paused;
-  private readonly pauseRef = viewChild<ElementRef<HTMLElement>>("pause");
+  /** The race over: the HUD and the touch buttons gone, under the scores */
+  public readonly over = computed(() => !!this.gameService.result());
+  private readonly pauseView = viewChild(RacePauseComponent);
+  /**
+   * What the pause shows (« Pause · en course », « 9 · Pause en arène »): read when it
+   * opens (the race stopped meanwhile)
+   */
+  public readonly pauseInfo = computed<PauseInfo | null>(() => {
+    const race = this.race();
+    if (!this.paused() || !race) {
+      return null;
+    }
+    const battle = race.rules.battle;
+    if (battle) {
+      return arenaPauseInfo(
+        battle.game,
+        race.circuit.name,
+        this.arenaHud(),
+        battle.duration > 0 ? this.timeLeft() : null,
+        false
+      );
+    }
+    return racePauseInfo({
+      name: race.circuit.name,
+      lap: this.lap(),
+      laps: race.rules.laps ?? 3,
+      position: this.position(),
+      count: race.racers.length,
+      time: this.time(),
+      note: "Abandonner : retour au menu, la course ne compte pas.",
+    });
+  });
   public readonly padActive = this.pad.active;
   /** The settings: the frames per second shown, the touch buttons' side and size */
   private readonly settings = inject(SettingsService).settings;
@@ -165,18 +204,15 @@ export class RaceComponent implements OnInit, OnDestroy {
     });
     // The pause menu: the menus' music under it (Lap of Leisure)
     effect(() => this.menuMusic.pauseMenu(this.paused()));
+    // (the pilots' tags: placed every frame by the game, in their layer)
+    effect(() => {
+      this.gameService.pilotTagLayer =
+        this.tagsView()?.layer().nativeElement ?? null;
+    });
     // (the arena's marks: placed every frame by the game, in the HUD's layer)
     effect(() => {
       this.gameService.arenaMarkerLayer =
         this.arenaView()?.marks()?.nativeElement ?? null;
-    });
-    // The pause's first button focused (the pad's and the keyboard's moves)
-    effect(() => {
-      if (this.paused()) {
-        setTimeout(() =>
-          this.pauseRef()?.nativeElement.querySelector("button")?.focus()
-        );
-      }
     });
     const presses = this.pad.pressed$.subscribe(({ button }) => {
       if (button === PAD.START) {
@@ -203,6 +239,12 @@ export class RaceComponent implements OnInit, OnDestroy {
     this.gameService.setPaused(false);
   }
 
+  /** Start it again from its pause */
+  restart() {
+    this.gameService.setPaused(false);
+    this.raceService.retry();
+  }
+
   /** Quit the race from its pause (the page goes back where it came from) */
   quit() {
     this.gameService.setPaused(false);
@@ -226,31 +268,21 @@ export class RaceComponent implements OnInit, OnDestroy {
       }
       return;
     }
-    if (event.key === "Enter") {
-      // (the focused button clicked, by the browser or the pad)
-      event.stopImmediatePropagation();
-      return;
-    }
     event.stopImmediatePropagation();
     event.preventDefault();
-    if (event.key === "Escape" || event.code === "KeyP") {
+    const view = this.pauseView();
+    if (event.code === "KeyP" && !view?.optionsOpen()) {
       this.resume();
-    } else if (event.key.startsWith("Arrow")) {
-      const buttons = [
-        ...(this.pauseRef()?.nativeElement.querySelectorAll("button") ?? []),
-      ];
-      const index = buttons.indexOf(
-        document.activeElement as HTMLButtonElement
-      );
-      const step =
-        event.key === "ArrowDown" || event.key === "ArrowRight" ? 1 : -1;
-      buttons[(index + step + buttons.length) % buttons.length]?.focus();
+      return;
     }
+    // (the pause's own keys: ↑ ↓ ← → choose, Enter, Escape resumes or leaves its options)
+    view?.onKey(event);
   }
 
   ngOnDestroy(): void {
     this.controlsService.setRacing(false);
     this.gameService.arenaMarkerLayer = null;
+    this.gameService.pilotTagLayer = null;
     this.raceService.clearRace();
   }
 

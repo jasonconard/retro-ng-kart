@@ -29,62 +29,206 @@ button {
   cursor: pointer;
 }
 
+// The card (« 9 · Pause en arène », portrait 390 × 844: its sizes at --k 1; a computer's
+// 1920 × 1080: × 1.278). Its rules' reminder keeps its own small sizes.
 .card {
-  @include rr-panel;
+  --k: 1;
+  --w: 358px;
   position: relative;
+  font-family: $rr-font;
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  width: min(420px, 100%);
-  padding: 24px;
-  text-align: center;
+  gap: calc(10.8px * var(--k));
+  width: min(var(--w), 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: calc(21.6px * var(--k));
+  background: linear-gradient(
+    180deg,
+    rgba(26, 55, 84, 0.95) 0%,
+    rgba(13, 29, 46, 0.95) 100%
+  );
+  border: 2px solid $rr-gold;
+  border-radius: 6px 22px 6px 22px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.67);
+  text-align: left;
+}
 
-  .eyebrow {
-    @include rr-eyebrow;
+.info {
+  display: flex;
+  flex-direction: column;
+  gap: calc(10.8px * var(--k));
+}
+
+.eyebrow {
+  font-family: $rr-font;
+  font-size: calc(11.7px * var(--k));
+  font-weight: 800;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: $rr-cyan;
+}
+
+h2 {
+  @include rr-display(calc(30.6px * var(--k)));
+  @include rr-gold-text;
+  margin: 0;
+  line-height: 1.2;
+  // (the italic's last letter not clipped by the gold)
+  padding-right: 0.15em;
+  align-self: flex-start;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(9px * var(--k));
+  margin: 0;
+  padding: 0 0 calc(5.4px * var(--k));
+  list-style: none;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: calc(4.5px * var(--k)) calc(9px * var(--k));
+  background: #0b1826;
+  border: 1px solid $rr-line;
+  border-radius: 14px;
+  font-size: calc(13.5px * var(--k));
+  font-weight: 700;
+  color: $rr-text;
+
+  app-icon {
+    width: calc(14.4px * var(--k));
+    height: calc(14.4px * var(--k));
+    color: $rr-text-2;
   }
-  h2 {
-    @include rr-display(34px);
-    @include rr-gold-text;
-    margin: 0;
+}
+
+.recap {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 10px;
+  background: rgba(11, 24, 38, 0.8);
+  border: 1px solid $rr-line;
+  border-radius: 10px;
+}
+
+.recap-title {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: $rr-text-3;
+}
+
+.rule {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 10.8px;
+  font-weight: 700;
+  line-height: 13px;
+  color: $rr-text-2;
+
+  app-icon {
+    flex: none;
+    width: 11.7px;
+    height: 11.7px;
+    color: $rr-gold;
   }
 }
 
 .actions {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: calc(10.8px * var(--k));
 }
 
 .action {
-  @include rr-button-dark;
-  justify-content: flex-start;
-  gap: 12px;
-  min-height: 52px;
-  font-size: 17px;
+  @include rr-display(calc(19.8px * var(--k)));
+  display: flex;
+  align-items: center;
+  gap: calc(12.6px * var(--k));
+  height: calc(54px * var(--k));
+  padding: 0 calc(18px * var(--k));
+  background: #0b1826;
+  border: 1.5px solid $rr-line;
+  border-radius: 4px calc(14.4px * var(--k)) 4px calc(14.4px * var(--k));
+  color: $rr-text;
+  text-transform: uppercase;
+  text-align: left;
 
   app-icon {
-    width: 20px;
-    height: 20px;
+    flex: none;
+    width: calc(23.4px * var(--k));
+    height: calc(23.4px * var(--k));
   }
   &.gold {
-    @include rr-button-gold;
-    justify-content: flex-start;
-    gap: 12px;
-    min-height: 52px;
-    font-size: 17px;
+    height: calc(64.8px * var(--k));
+    font-size: calc(25.2px * var(--k));
+    background: $rr-gold-grad;
+    border: 2px solid #fff1b8;
+    color: $rr-ink;
+    box-shadow: 0 5px 0 #7a3e00;
+    margin-bottom: 5px;
   }
   &.red {
+    border-color: rgba(255, 79, 94, 0.53);
     color: #ff8a94;
+
+    app-icon {
+      color: $rr-red;
+    }
   }
   &.focus {
-    box-shadow: 0 0 0 2px $rr-cyan;
+    outline: 2px solid $rr-cyan;
+    outline-offset: 2px;
   }
 }
 
 .note {
   margin: 0;
   color: $rr-text-3;
-  font-size: 13px;
+  font-size: calc(11.7px * var(--k));
+  line-height: 1.2;
+}
+
+// (a phone upright: the three pills kept on one line, a bit tighter than the mock-up's
+// 9 px, whose line overflows its card)
+@media (max-width: 480px) {
+  .chips {
+    gap: 5px;
+  }
+  .chip {
+    gap: 5px;
+    padding: 4.5px 6px;
+  }
+}
+
+// A computer (« 9 · Pause en arène · desktop »): the same card, bigger; its reminder too
+@media (min-width: 1100px) and (min-height: 760px) {
+  .card {
+    --k: 1.278;
+    --w: 620px;
+  }
+  .recap-title {
+    font-size: 10px;
+  }
+  .rule {
+    gap: 6px;
+    font-size: 12px;
+    line-height: 14px;
+
+    app-icon {
+      width: 13px;
+      height: 13px;
+    }
+  }
 }
 
 .sheet {
@@ -119,18 +263,84 @@ button {
   }
 }
 
+// A phone held sideways (« 9 · Pause en arène · paysage », 844 × 390): no card, the
+// place and its pills on the left (300 px), the buttons on the right (452 px)
 @media (max-height: 520px) and (orientation: landscape) {
+  :host {
+    place-items: center;
+  }
   .card {
+    display: grid;
+    grid-template-columns: minmax(0, 300px) minmax(0, 452px);
+    align-items: center;
+    column-gap: 28px;
+    width: min(780px, 100%);
+    padding: 0;
+    background: none;
+    border: none;
+    box-shadow: none;
+    overflow: visible;
+  }
+  .info {
     gap: 8px;
-    padding: 14px;
+  }
+  .eyebrow {
+    font-size: 12px;
+  }
+  h2 {
+    font-size: 30px;
+  }
+  .chips {
+    flex-direction: column;
+    gap: 8px;
+    padding: 0;
+  }
+  .chip {
+    gap: 8px;
+    padding: 0;
+    background: none;
+    border: none;
+    font-size: 16px;
 
-    h2 {
-      font-size: 24px;
+    app-icon {
+      width: 18px;
+      height: 18px;
     }
   }
-  .action,
-  .action.gold {
-    min-height: 40px;
-    font-size: 15px;
+  .recap {
+    align-self: flex-start;
+  }
+  .actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .action {
+    grid-column: span 1;
+    gap: 12px;
+    height: 56px;
+    padding: 0 16px;
+    font-size: 18px;
+    border-radius: 4px 14px 4px 14px;
+
+    app-icon {
+      width: 22px;
+      height: 22px;
+    }
+    &.resume,
+    &.giveUp {
+      grid-column: 1 / -1;
+    }
+    &.gold {
+      height: 64px;
+      font-size: 24px;
+      margin-bottom: 0;
+    }
+  }
+  .actions.three .options {
+    grid-column: 1 / -1;
+  }
+  .note {
+    display: none;
   }
 }
