@@ -7,8 +7,8 @@ import { METRES_PER_PX } from "../../shared/speedometer/speedometer";
  * comes: about 1 click a second at 40 m, about 30 at 3 m (a square curve). Its clicks:
  * assets/sfx/arena/geiger-1..4 (« Geiger qui s'affole », ElevenLabs, chosen by the
  * player; tools/sfx/extract-clicks.py), each a little higher or lower at random. The
- * player's own sound: no fading by distance, well over the engines (theirs at most
- * ~0.54, engine-loops.ts), the engines lowered by ~4 dB when it races.
+ * player's own sound: no fading by distance, at the items' gain (GEIGER_GAIN), the
+ * engines lowered by 2 dB at most when it races past 15 clicks a second.
  */
 export const GEIGER_RANGE = 40;
 export const GEIGER_NEAR = 3;
@@ -37,37 +37,34 @@ export function geigerRate(metres: number | null): number {
   return GEIGER_SLOW + (GEIGER_FAST - GEIGER_SLOW) * t * t;
 }
 
-/** A click's volume (times the effects' one), `metres` away: high, a bit more closer */
+/**
+ * THE Geiger's gain (times the effects' volume, like the player's item sounds,
+ * world/item-sounds.ts ITEM_SOUNDS: 0.4 to 1): the one number to tune. Its files are
+ * already at the items' level, their highs lifted to cut through the engines.
+ */
+export const GEIGER_GAIN = 0.7;
+
+/**
+ * A click's volume (times the effects' one), `metres` away: the player's own sound, no
+ * fading by distance; just a little louder very close
+ */
 export function geigerVolume(metres: number): number {
-  return GEIGER_LOUD + 0.2 * closeness(metres);
+  return GEIGER_GAIN * (0.9 + 0.1 * closeness(metres));
 }
-export const GEIGER_LOUD = 0.9;
 
-/**
- * The most a click is played at, the effects' volume taken in (its files peak at
- * -1 dB: never over 0 dB, no clipping)
- */
-export const GEIGER_CEILING = 1.1;
-
-/**
- * The volume to give playFile (which multiplies it by the effects' one): the click's,
- * kept under GEIGER_CEILING once multiplied; 0 when muted (`master` 0) or no effects
- */
+/** The volume to give playFile: 0 when muted (`master` 0) or the effects off */
 export function geigerLevel(
   volume: number,
   effects: number,
   master: number
 ): number {
-  if (master <= 0 || effects <= 0) {
-    return 0;
-  }
-  return Math.min(volume, GEIGER_CEILING / effects);
+  return master <= 0 || effects <= 0 ? 0 : volume;
 }
 
-/** The engines lowered when it races: -4 dB from 8 clicks a second, all from 12 */
-export const GEIGER_DUCK = 10 ** (-4 / 20);
-const DUCK_FROM = 8;
-const DUCK_FULL = 12;
+/** The engines lowered when it races: -2 dB at most, from 15 clicks a second to 20 */
+export const GEIGER_DUCK = 10 ** (-2 / 20);
+const DUCK_FROM = 15;
+const DUCK_FULL = 20;
 
 /** The engines' factor (1: as they are) at `rate` clicks a second */
 export function geigerDuck(rate: number): number {

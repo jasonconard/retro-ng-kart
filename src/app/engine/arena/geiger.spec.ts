@@ -1,6 +1,6 @@
-import { ENGINE_BOOST, ENGINE_VOLUME_LOAD } from "../race/engine-loops";
+import { ITEM_SOUNDS } from "../world/item-sounds";
 import {
-  GEIGER_CEILING,
+  GEIGER_GAIN,
   GEIGER_CLICKS,
   GEIGER_DUCK,
   GEIGER_FAST,
@@ -47,31 +47,33 @@ describe("the Épidémie's Geiger counter", () => {
 
   it("gets a bit louder when closer", () => {
     expect(geigerVolume(3)).toBeGreaterThan(geigerVolume(35));
-    expect(geigerVolume(0)).toBeLessThanOrEqual(GEIGER_CEILING);
+    expect(geigerVolume(0)).toBeLessThanOrEqual(GEIGER_GAIN);
   });
 
-  it("is played well over the engines, never over its ceiling, silent when muted", () => {
-    const loudestEngine = ENGINE_VOLUME_LOAD * ENGINE_BOOST.volume;
+  it("is played at the items' gain, whatever the distance, silent when muted", () => {
     for (const metres of [39, 20, 3]) {
-      // (the player's own sound: no fading by distance, about +5 dB over the engines)
-      expect(geigerVolume(metres)).toBeGreaterThan(loudestEngine * 1.6);
-      for (const effects of [0.3, 0.8, 1, 1.6]) {
-        const level = geigerLevel(geigerVolume(metres), effects, 1);
-        expect(level * effects).toBeLessThanOrEqual(GEIGER_CEILING + 1e-9);
-        expect(level).toBeGreaterThan(0);
-      }
+      // (the player's own sound: no fading by distance)
+      expect(geigerVolume(metres)).toBeGreaterThanOrEqual(GEIGER_GAIN * 0.9);
+      expect(geigerVolume(metres)).toBeLessThanOrEqual(GEIGER_GAIN);
+      expect(geigerLevel(geigerVolume(metres), 0.8, 1)).toBe(
+        geigerVolume(metres)
+      );
       expect(geigerLevel(geigerVolume(metres), 0.8, 0)).toBe(0);
       expect(geigerLevel(geigerVolume(metres), 0, 1)).toBe(0);
     }
+    // (within the player's item sounds' gains)
+    const gains = Object.values(ITEM_SOUNDS).map((sound) => sound.volume);
+    expect(GEIGER_GAIN).toBeGreaterThanOrEqual(Math.min(...gains));
+    expect(GEIGER_GAIN).toBeLessThanOrEqual(Math.max(...gains));
   });
 
-  it("lowers the engines by about 4 dB once it races past 10 clicks a second", () => {
+  it("lowers the engines by 2 dB at most, only past 15 clicks a second", () => {
     expect(geigerDuck(0)).toBe(1);
-    expect(geigerDuck(5)).toBe(1);
-    expect(geigerDuck(10)).toBeLessThan(1);
-    expect(geigerDuck(10)).toBeGreaterThan(GEIGER_DUCK);
+    expect(geigerDuck(15)).toBe(1);
+    expect(geigerDuck(17)).toBeLessThan(1);
+    expect(geigerDuck(17)).toBeGreaterThan(GEIGER_DUCK);
     expect(geigerDuck(30)).toBeCloseTo(GEIGER_DUCK, 9);
-    expect(20 * Math.log10(geigerDuck(30))).toBeCloseTo(-4, 6);
+    expect(20 * Math.log10(geigerDuck(30))).toBeCloseTo(-2, 6);
   });
 
   it("waits an exponential time: its mean, one over the rate", () => {
