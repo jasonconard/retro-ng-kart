@@ -87,7 +87,12 @@ import {
   nearestShore,
 } from "./island";
 import { Chunks } from "./chunks";
-import { disposeSignpostSites, HubProps, setSignpostSites } from "./hub-props";
+import {
+  disposeSignpostSites,
+  HubProps,
+  lavaLadlePieces,
+  setSignpostSites,
+} from "./hub-props";
 import { FarTerrain } from "./hub-far";
 import { HubLandmarks, Landmark, loadLandmarks } from "./hub-landmarks";
 import { HubAirship } from "./hub-airship";
@@ -4367,6 +4372,8 @@ export class HubService implements HubDebugHost {
           ? this.race.startFall(racer, now)
           : this.fallThrough(racer, now),
       solidFloor: true,
+      // (Lava Works' pouring ladles: the factory's model, traps/lava-traps.ts)
+      ladle: () => lavaLadlePieces(),
       sound: (kind, volume) => {
         if (!this.silent) {
           this.audio.synth((ctx, out) => playTrapSound(ctx, out, kind, volume));

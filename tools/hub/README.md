@@ -2808,6 +2808,43 @@ vallée des forges » (its id `lava-works` kept, its points the valley's).
 `python tools/hub/lava_floor.py [island dir] [--view PNG]` checks an exported island,
 draws etape4-fond-dessus.png.
 
+### Lava Works' dangers: ladles, spouts, the chimney's bombs (`lava_hazards.py`)
+
+Step 3 of the crater's track: its dangers, as traps of the circuits' (a group of
+features.json of its own, `lava-works-dangers`, added by island1_map.py's
+write_features; the engine: `traps/lava-trap.ts` for their logic, `traps/lava-traps.ts`
+for their runners, run by hub-features.ts with the races' traps). Places computed from
+the fixed line (lava_track.py `pieces`, `_deck_line`), heights the track's (`z`: a
+kart on another level is left alone):
+
+- two `ladle`s on the foundry's high deck (`lw-pont`, 520 and 900 px from the tunnel's
+  mouth, never by the ramp, its lip and the rings: RAMP_CLEAR): the factory's ladle
+  (hub-props.ts LAVA_WORKS.ladle, `lavaLadlePieces`: its portal and its pot round its
+  tilt axis) drawn 3.1 px a model unit, its legs either side of the 104 px deck and on
+  down to the floor. A loop of 7.2 s (the second one 3.6 s later): 1.5 s of warning
+  (the pot shivers, its molten top glows, an orange shadow blinks on the band), it
+  tips, ~2 s of pour (a curtain of molten iron onto a 40 px band ~60 px ahead of the
+  portal, splashes), it rights itself, the puddle cooling. Each pour's side in turn
+  (`pours`: -1 the left half, 1 the right, 0 the whole width);
+- three `spout`s by the road's edge: the twisted ribbons' way out, the start straight's
+  lake side (west of the line), the spiral's foot (outside it): a crusted vent that
+  bubbles and casts its shadow for 1.5 s, then throws an arc of lava blobs (one
+  instanced mesh) over the road's edge for 1.4 s every 5.4 s;
+- `bombs` of the lake's chimney (volcano_crater.py VENT, its mouth at 206): world/
+  volcano.ts's bombs, smoke and blasts, on a fixed rhythm (every 8 s from 3 s), one
+  bomb on each of four ZONES (the lacets twice, the grates' foot, the high deck's
+  start), each zone's next target each eruption; their shadow blinks and grows where
+  they fall for 2.6 s.
+
+In a race, the race's clock (deterministic from its start, the same on every side of a
+race together); elsewhere the group's own clock. A kart caught spins out (the traps'
+hit: slowed, no control 1.1 s, no death); the AIs wait before a danger as before a
+laser (traps.ts `aiActions`, the trap's level checked: `threat`'s `h`).
+`python tools/hub/lava_hazards.py` prints the group and checks it (the ladles off the
+ramp, every target and splash on the road). Bench: lava-bench.spec.ts runs the race
+with them (the AIs' mean lap +1 %, one hit). Its random numbers: SEED + 8500 (none
+drawn).
+
 ### The mushroom forest's treants (`treant.py`)
 
 A walking tree, « Tréant » in the notebook (group bois, « La forêt de champignons »):

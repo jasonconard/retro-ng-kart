@@ -7,6 +7,7 @@
  * same race time gives the same state (fair, predictable).
  */
 import type { CastleTrap } from "./castle-trap";
+import type { LavaTrap } from "./lava-trap";
 
 /** Beams shooting across a corridor, between two emitters in the walls */
 export interface LaserTrap {
@@ -63,7 +64,7 @@ export interface ArcTrap {
 }
 
 export type CircuitTrap =
-  LaserTrap | CrusherTrap | ArcTrap | SnowballTrap | CastleTrap;
+  LaserTrap | CrusherTrap | ArcTrap | SnowballTrap | CastleTrap | LavaTrap;
 
 /** The emitters / the plate warn this long before firing (ms) */
 export const LASER_WARN = 600;
