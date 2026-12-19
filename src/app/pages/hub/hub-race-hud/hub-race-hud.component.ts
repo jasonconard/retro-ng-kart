@@ -1,15 +1,17 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   computed,
   input,
+  viewChild,
 } from "@angular/core";
 import { HubRaceHud } from "../../../engine/hub/race/hub-race";
 import { StartGaugeComponent } from "../../../shared/start-gauge/start-gauge.component";
 import { LapTimePipe } from "../../../shared/pipes/lap-time.pipe";
 import { TimePipe } from "../../../shared/pipes/time.pipe";
 import { ArenaHudComponent } from "../../../shared/arena-hud/arena-hud.component";
-import { BattleHud } from "../../../engine/arena/arena-hud";
+import { ArenaHudState, ArenaMarker } from "../../../engine/arena/arena-hud";
 
 const NOTICES: Record<NonNullable<HubRaceHud["notice"]>, string> = {
   missed: "Checkpoint manqué !",
@@ -47,6 +49,13 @@ export class HubRaceHudComponent {
   readonly touch = input(false);
   /** A race together: the players' karts loaded, of those racing (null: unknown) */
   readonly readies = input<{ n: number; of: number } | null>(null);
+  /** An arena's game: its marks over the karts and the places (their labels) */
+  readonly markers = input<ArenaMarker[]>([]);
+  private readonly arenaHud = viewChild(ArenaHudComponent);
+  /** The arena HUD's layer of marks (placed every frame by the hub) */
+  readonly marks = computed<ElementRef<HTMLElement> | undefined>(() =>
+    this.arenaHud()?.marks()
+  );
 
   readonly notice = computed(() => {
     const hud = this.hud();
@@ -57,11 +66,17 @@ export class HubRaceHudComponent {
     }
     return notice ? NOTICES[notice] : null;
   });
-  /** A battle: the arena's HUD's state (its rivals, its hearts) */
-  readonly battleState = computed<BattleHud | null>(() => {
+  /**
+   * A battle: the arena's HUD's state (its rivals, its hearts); another arena game:
+   * its own (the bomb's fuse, the zone's points, the flags...)
+   */
+  readonly battleState = computed<ArenaHudState | null>(() => {
     const battle = this.hud().battle;
     if (!battle) {
       return null;
+    }
+    if (battle.game) {
+      return battle.game;
     }
     const rivals = battle.standings.filter((standing) => !standing.isPlayer);
     return {

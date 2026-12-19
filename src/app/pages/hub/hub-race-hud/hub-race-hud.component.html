@@ -5,6 +5,7 @@
     [state]="battle"
     [timeLeft]="hud().battle?.timeLeft ?? null"
     [items]="hud().items"
+    [markers]="markers()"
   />
 } @else {
   <!-- Top centre: the lap and the time -->

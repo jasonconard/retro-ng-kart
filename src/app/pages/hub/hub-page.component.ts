@@ -35,6 +35,7 @@ import { RacePauseComponent } from "./race-pause/race-pause.component";
 import { PilotTagsComponent } from "../../shared/pilot-tags/pilot-tags.component";
 import {
   PauseInfo,
+  arenaGameName,
   arenaPauseInfo,
   racePauseInfo,
 } from "./race-pause/pause-info";
@@ -270,6 +271,8 @@ export class HubPageComponent implements OnDestroy {
   private readonly arenaView = viewChild(HubArenaChoiceComponent);
   /** The pilots' tags' layer (a race, a battle on the island): placed by the hub */
   private readonly tagsView = viewChild(PilotTagsComponent);
+  /** A race's HUD (an arena's game: its marks' layer, placed by the hub) */
+  private readonly raceHudView = viewChild(HubRaceHudComponent);
   /** A code to join at once (a link opened), given to the En ligne tab */
   readonly multiCode = signal<string | null>(null);
   /** The emotes' wheel: an online party on the island (not in a race on it) */
@@ -370,7 +373,7 @@ export class HubPageComponent implements OnDestroy {
     const hud = this.hub.hud();
     const race = this.hub.raceHud();
     if (race?.battle) {
-      return `Bataille · ${race.name}`;
+      return `${arenaGameName(race.battle.gameId ?? "battle")} · ${race.name}`;
     }
     if (race) {
       return `Course · ${race.name} · Tour ${race.lap} / ${race.laps}`;
@@ -386,9 +389,9 @@ export class HubPageComponent implements OnDestroy {
     const battle = race.battle;
     if (battle) {
       return arenaPauseInfo(
-        "battle",
+        battle.gameId ?? "battle",
         race.name,
-        {
+        battle.game ?? {
           game: "battle",
           hearts: battle.hearts,
           maxHearts: battle.maxHearts ?? battle.hearts,
@@ -432,7 +435,9 @@ export class HubPageComponent implements OnDestroy {
     const race = this.hub.raceHud();
     if (race) {
       return {
-        eyebrow: race.battle ? "Bataille" : `Tour ${race.lap} / ${race.laps}`,
+        eyebrow: race.battle
+          ? arenaGameName(race.battle.gameId ?? "battle")
+          : `Tour ${race.lap} / ${race.laps}`,
         name: race.name,
       };
     }
@@ -562,6 +567,11 @@ export class HubPageComponent implements OnDestroy {
     // (the pilots' tags over the karts: placed every frame by the island)
     effect(() => {
       this.hub.pilotTagLayer = this.tagsView()?.layer().nativeElement ?? null;
+    });
+    // (an arena's game: its marks over the karts and the places, placed every frame)
+    effect(() => {
+      this.hub.arenaView.layer =
+        this.raceHudView()?.marks()?.nativeElement ?? null;
     });
     // The challenges: their clock while the island shows, stopped under the pause
     this.challenges.attach();
@@ -939,13 +949,9 @@ export class HubPageComponent implements OnDestroy {
       this.launchOnIsland(site);
       return;
     }
-    // An arena's Bataille played on the island itself: there too (its other games,
-    // the other arenas: their map apart)
-    if (
-      arena &&
-      this.state.arenaGame() === "battle" &&
-      this.hub.arenaCourse(site.id)
-    ) {
+    // An arena's games played on the island itself: there too (an arena not laid on
+    // the island: its map apart)
+    if (arena && this.hub.arenaCourse(site.id)) {
       this.battleOnIsland(site);
       return;
     }
@@ -1006,8 +1012,9 @@ export class HubPageComponent implements OnDestroy {
   }
 
   /**
-   * The arena's Bataille played on the island (HubService.startBattle): the arena
-   * menu's settings (its hearts, its time, its rivals, its objects), alone
+   * The arena's game played on the island (HubService.startBattle: the Bataille, the
+   * Survie, the Bombe, the Épidémie, the Zone, the Drapeau): the arena menu's game and
+   * settings (its hearts, its time, its rivals, its objects), alone
    */
   private battleOnIsland(site: IslandSite) {
     this.launching = true;

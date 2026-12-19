@@ -1,5 +1,6 @@
 import { Checkpoint } from "../../models/checkpoint";
 import { Point } from "../../models/point";
+import type { MinimapMarker } from "../../arena/arena-mode";
 
 /**
  * The mini-map of a race run on the island (the hub's round minimap, while the race
@@ -240,6 +241,81 @@ export function drawRaceMapArena(
     ctx.fillRect(x - half - 1, y - half - 1, half * 2 + 2, half * 2 + 2);
     ctx.fillStyle = "#ffd640";
     ctx.fillRect(x - half, y - half, half * 2, half * 2);
+  }
+}
+
+/**
+ * An arena game's marks over the floor (the world/minimap.ts ones, at the disc's
+ * scale): the survival's safe zone (a dashed circle), the zone, the bases, the flags,
+ * the bomb over its holder
+ */
+export function drawRaceMapMarkers(
+  ctx: CanvasRenderingContext2D,
+  frame: HubRaceMapFrame,
+  markers: readonly MinimapMarker[],
+  now: number
+) {
+  const u = frame.size / 190;
+  for (const marker of markers) {
+    const [x, y] = projectRaceMap(frame, marker.x, marker.y);
+    ctx.save();
+    switch (marker.kind) {
+      case "circle": {
+        ctx.beginPath();
+        ctx.arc(x, y, (marker.radius ?? 0) * frame.scale, 0, Math.PI * 2);
+        ctx.setLineDash([4 * u, 3 * u]);
+        ctx.lineWidth = 2 * u;
+        ctx.strokeStyle = marker.color;
+        ctx.stroke();
+        break;
+      }
+      case "zone": {
+        const pulse = 1 + 0.25 * Math.sin(now / 160);
+        ctx.beginPath();
+        ctx.arc(x, y, 7 * u * pulse, 0, Math.PI * 2);
+        ctx.fillStyle = marker.color + "66";
+        ctx.fill();
+        ctx.lineWidth = 2 * u;
+        ctx.strokeStyle = marker.color;
+        ctx.stroke();
+        break;
+      }
+      case "base": {
+        ctx.beginPath();
+        ctx.arc(x, y, 8 * u, 0, Math.PI * 2);
+        ctx.fillStyle = marker.color + "44";
+        ctx.fill();
+        ctx.lineWidth = 1.5 * u;
+        ctx.strokeStyle = marker.color;
+        ctx.stroke();
+        break;
+      }
+      case "flag": {
+        ctx.lineWidth = 1.5 * u;
+        ctx.strokeStyle = "#f5f2fa";
+        ctx.beginPath();
+        ctx.moveTo(x - 3 * u, y + 6 * u);
+        ctx.lineTo(x - 3 * u, y - 7 * u);
+        ctx.stroke();
+        ctx.fillStyle = marker.color;
+        ctx.beginPath();
+        ctx.moveTo(x - 3 * u, y - 7 * u);
+        ctx.lineTo(x + 6 * u, y - 4 * u);
+        ctx.lineTo(x - 3 * u, y - u);
+        ctx.fill();
+        break;
+      }
+      case "bomb": {
+        ctx.beginPath();
+        ctx.arc(x, y - 13 * u, 4 * u, 0, Math.PI * 2);
+        ctx.fillStyle = "#26222c";
+        ctx.fill();
+        ctx.fillStyle = Math.floor(now / 120) % 2 ? "#ffe36a" : marker.color;
+        ctx.fillRect(x + u, y - 19 * u, 3 * u, 3 * u);
+        break;
+      }
+    }
+    ctx.restore();
   }
 }
 

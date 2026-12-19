@@ -4,18 +4,34 @@ import {
   DoubleSide,
   Mesh,
   MeshBasicMaterial,
+  Object3D,
   RingGeometry,
   Scene,
 } from "three";
 import { Point } from "../models/point";
 import { Racer } from "../models/racer";
-import { MinimapMarker } from "../world/minimap";
 import { SurfacePlacer } from "../world/antigravity-place";
 import { AntiGravityFold } from "../world/antigravity";
 import { ArenaHudState, ArenaMarker } from "./arena-hud";
 import { ArenaFacts } from "../models/raceResult";
 
-/** What the game gives an arena game */
+/**
+ * Something to find on a mini-map (an arena's game): the separate map's
+ * (world/minimap.ts) and the island's (hub/race/hub-race-map.ts)
+ */
+export interface MinimapMarker {
+  x: number;
+  y: number;
+  kind: "zone" | "flag" | "base" | "bomb" | "circle";
+  color: string;
+  /** A circle's radius (map pixels) */
+  radius?: number;
+}
+
+/**
+ * What the game gives an arena game: the arena's map apart (services/game.service.ts)
+ * or the island (hub/race/hub-arena-game.ts)
+ */
 export interface ArenaHost {
   scene: Scene;
   /** Every kart, the player first */
@@ -100,6 +116,17 @@ export interface ArenaMode {
   /** The pilots' tags: a kart carries the flag, its team's colour (null: none) */
   carries?(racer: Racer): boolean;
   teamColor?(racer: Racer): string | null;
+  /**
+   * A pause over (`waited` ms from `pausedAt`, performance.now): its own clocks moved
+   * on (a bomb's fuse, a meteor's fall, a dropped flag's return...)
+   */
+  shift?(pausedAt: number, waited: number): void;
+  /**
+   * One of each object it makes while it is played (a meteor, a ring under a kart,
+   * its puffs): compiled before the game starts, then let go (their materials only:
+   * the geometries may be the game's)
+   */
+  samples?(): Object3D[];
   /** The game is over (its own end; the time limit is the host's) */
   over(now: number): boolean;
   outcome(timeUp: boolean): ArenaOutcome;
@@ -233,6 +260,16 @@ export function ahead(racer: Racer, ticks = 10): Point {
   };
 }
 
+/** A roaming goal (an AI with nothing better to do): a pause moves its end on */
+export function shiftWander(
+  wander: Map<Racer, { point: Point; until: number }>,
+  waited: number
+) {
+  for (const entry of wander.values()) {
+    entry.until += waited;
+  }
+}
+
 /** A colored ring on the ground under the karts (teams, the infected...) */
 export class KartRings {
   private readonly rings = new Map<Racer, Mesh>();
@@ -243,6 +280,21 @@ export class KartRings {
     private readonly heightAt: (x: number, y: number) => number,
     private readonly surface: SurfacePlacer | null = null
   ) {}
+
+  /** A ring as the karts get (compiled before the game), not in the scene */
+  sample(): Mesh {
+    return new Mesh(this.geometry, KartRings.material());
+  }
+
+  private static material(): MeshBasicMaterial {
+    return new MeshBasicMaterial({
+      transparent: true,
+      opacity: 0.85,
+      depthWrite: false,
+      side: DoubleSide,
+      blending: AdditiveBlending,
+    });
+  }
 
   set(racer: Racer, color: string | null) {
     let ring = this.rings.get(racer);
@@ -255,16 +307,7 @@ export class KartRings {
       return;
     }
     if (!ring) {
-      ring = new Mesh(
-        this.geometry,
-        new MeshBasicMaterial({
-          transparent: true,
-          opacity: 0.85,
-          depthWrite: false,
-          side: DoubleSide,
-          blending: AdditiveBlending,
-        })
-      );
+      ring = new Mesh(this.geometry, KartRings.material());
       this.scene.add(ring);
       this.rings.set(racer, ring);
     }
