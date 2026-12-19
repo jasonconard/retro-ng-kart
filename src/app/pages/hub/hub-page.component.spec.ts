@@ -681,16 +681,22 @@ describe("HubPageComponent: the pause menu", () => {
       expect(rules.battle?.game).toBe("battle");
       expect(panel()).toBeNull();
       expect(hub.setPaused).toHaveBeenLastCalledWith(false);
-      // Its HUD: the hearts, the time left, the karts in play, each one's hearts
+      // Its HUD (the arena's): the time left, the karts in play, the hearts, the rivals
       expect(
-        element.querySelector("app-hub-race-hud .rank.battle").textContent
-      ).toContain("♥♥♥");
+        element.querySelector("app-hub-race-hud app-arena-hud .pill-time")
+          .textContent
+      ).toBe("3:00");
       expect(
-        element.querySelector("app-hub-race-hud .lap").textContent
-      ).toContain("3");
+        element.querySelector("app-hub-race-hud app-arena-hud .band")
+          .textContent
+      ).toContain("8 en lice");
       expect(
-        element.querySelectorAll("app-hub-race-hud .standings li").length
-      ).toBe(2);
+        element.querySelectorAll("app-hub-race-hud .hearts svg").length
+      ).toBe(3);
+      expect(
+        element.querySelectorAll("app-hub-race-hud .heads .head").length
+      ).toBe(1);
+      expect(element.querySelector("app-hub-race-hud .rank")).toBeNull();
     });
 
     it("keeps the other games on the arena's map apart", async () => {

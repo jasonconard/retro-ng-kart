@@ -61,10 +61,6 @@
     color: $rr-text;
     font-size: 14px;
   }
-  &.battle b {
-    font-size: 40px;
-    -webkit-text-fill-color: $rr-red;
-  }
 }
 
 .standings,
@@ -112,15 +108,6 @@
       background: $rr-gold;
       color: $rr-ink;
     }
-  }
-
-  // (a battle: the hearts left, the knocked out faded)
-  .hearts {
-    color: $rr-red;
-  }
-
-  .out {
-    opacity: 0.5;
   }
 }
 
