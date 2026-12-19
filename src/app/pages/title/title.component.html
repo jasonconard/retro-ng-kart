@@ -16,6 +16,7 @@
       <!-- A new version: Press Start comes back once it is installed -->
       <div
         class="title-update"
+        [appStagger]="0"
         [class.ready]="update.state() === 'ready'"
         role="status"
         (click)="$event.stopPropagation()"
@@ -64,25 +65,33 @@
       <button
         class="press-start"
         type="button"
+        [appStagger]="0"
         (click)="$event.stopPropagation(); start()"
       >
         {{ "title.pressStart" | t }}
       </button>
       <div class="start-hints" aria-hidden="true">
-        <span><app-icon name="gamepad-2" />{{ "title.anyKey" | t }}</span>
-        <span><app-icon name="keyboard" />{{ "title.enter" | t }}</span>
-        <span><app-icon name="hand" />{{ "title.tap" | t }}</span>
+        <span [appStagger]="1"
+          ><app-icon name="gamepad-2" />{{ "title.anyKey" | t }}</span
+        >
+        <span [appStagger]="2"
+          ><app-icon name="keyboard" />{{ "title.enter" | t }}</span
+        >
+        <span [appStagger]="3"
+          ><app-icon name="hand" />{{ "title.tap" | t }}</span
+        >
       </div>
     }
   </div>
 
-  <p class="credits">{{ "title.credits" | t }}</p>
+  <p class="credits" [appStagger]="4">{{ "title.credits" | t }}</p>
 
   <!-- Install the game (PWA): the browser's dialog, or how to on an iPhone -->
   @if (pwa.available()) {
     <button
       class="title-install"
       type="button"
+      [appStagger]="5"
       [title]="'title.install' | t"
       (click)="install($event)"
     >

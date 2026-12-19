@@ -13,6 +13,7 @@ import { GamepadService } from "../../engine/services/gamepad.service";
 import { MenuStateService } from "../../menu/menu-state.service";
 import { IconComponent } from "../../menu/ui/icon.component";
 import { I18nService, TranslatePipe } from "../../shared/i18n/i18n.service";
+import { StaggerDirective } from "../../shared/motion/stagger.directive";
 import { RrLogoComponent } from "../../shared/rr-logo/rr-logo.component";
 import { AppUpdateService } from "../../shared/services/app-update.service";
 import { PwaInstallService } from "../../shared/services/pwa-install.service";
@@ -40,7 +41,7 @@ const IGNORED_KEYS = new Set([
   selector: "app-title",
   templateUrl: "./title.component.html",
   styleUrls: ["./title.component.scss"],
-  imports: [IconComponent, RrLogoComponent, TranslatePipe],
+  imports: [IconComponent, RrLogoComponent, StaggerDirective, TranslatePipe],
   host: {
     "(document:keydown)": "onKeydown($event)",
   },
@@ -74,7 +75,7 @@ export class TitleComponent {
           this.update.state() === "ready"
             ? "title.updateReadySub"
             : "title.updatingSub",
-          { version }
+          { version },
         )
       : this.i18n.t("title.updatingSubUnknown");
   });
@@ -98,7 +99,7 @@ export class TitleComponent {
     }
     setTimeout(
       () => void this.router.navigate(known ? ["/hub"] : ["/atelier"]),
-      280
+      280,
     );
   }
 
