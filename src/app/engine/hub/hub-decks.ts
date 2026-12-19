@@ -9,6 +9,7 @@ import {
 import { GLOW, litByHub } from "./hub-light";
 import { DECK_PIER, PLATFORM_HEADROOM } from "./hub-platforms";
 import type { IslandDeck } from "./hub-platforms";
+import type { BowlLevel } from "./hub-crater-cull";
 
 /**
  * The decks' drawing (tools/hub/decks.py, island.json's `decks`; their ground:
@@ -1188,6 +1189,8 @@ interface Drawn {
   radius: number;
   /** A suspended deck's sway (`swayOf`); none: it never moves */
   sway: Sway | null;
+  /** How far out of sight with Lava Works' bowl (hub-crater-cull.ts BowlLevel) */
+  bowl: BowlLevel;
 }
 
 /** A suspended deck's sway: its vertices at rest, how much each sways, which way */
@@ -1242,7 +1245,9 @@ export class HubDecks {
     private readonly farScene: Scene,
     decks: readonly IslandDeck[],
     /** A deck's biome (its weather's ground), from a point of its line (map px) */
-    biomeAt: (x: number, y: number) => number
+    biomeAt: (x: number, y: number) => number,
+    /** A deck's mesh's level in Lava Works' bowl (hub-crater-cull.ts), 0: none */
+    inBowl: (mesh: Mesh) => BowlLevel = () => 0
   ) {
     let triangles = 0;
     for (const deck of decks) {
@@ -1277,6 +1282,7 @@ export class HubDecks {
         y: sphere.center.y,
         radius: sphere.radius,
         sway: deck.style === "suspended" ? swayOf(deck, position) : null,
+        bowl: inBowl(near),
       });
       triangles += position.length / 9;
     }
@@ -1285,19 +1291,27 @@ export class HubDecks {
 
   /**
    * Each frame: a deck is drawn in the near pass while part of it is within
-   * `nearRange` px of the camera (world x, y), in the far one while part is beyond;
-   * a suspended deck sways while it is in the near one (`time`: s)
+   * `nearRange` px of the camera (world x, y), in the far one while part is beyond
+   * and within `farRange` (the profile's landmarks'); neither while out of the
+   * camera's sight in Lava Works' bowl (`hides`: its level's, hub-crater-cull.ts); a
+   * suspended deck sways while it is in the near one (`time`: s)
    */
   update(
     cameraX: number,
     cameraY: number,
     nearRange: number,
-    time = performance.now() / 1000
+    time = performance.now() / 1000,
+    farRange = Infinity,
+    hides: (level: BowlLevel) => boolean = () => false
   ) {
     for (const deck of this.drawn) {
       const distance = Math.hypot(deck.x - cameraX, deck.y - cameraY);
-      deck.near.visible = distance - deck.radius < nearRange;
-      deck.far.visible = distance + deck.radius > nearRange;
+      const shown = deck.bowl === 0 || !hides(deck.bowl);
+      deck.near.visible = shown && distance - deck.radius < nearRange;
+      deck.far.visible =
+        shown &&
+        distance + deck.radius > nearRange &&
+        distance - deck.radius < farRange;
       if (deck.sway && deck.near.visible) {
         this.swing(deck.near, deck.sway, time);
       }

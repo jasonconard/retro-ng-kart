@@ -25,12 +25,17 @@ export interface HubPerfResult {
   fps: number;
   /** The island's load: its start to its first frame (ms) */
   load: number | null;
+  /** The mean draw calls and triangles per frame (the far and the near passes) */
+  drawCalls: number;
+  triangles: number;
 }
 
 interface Measure {
   frames: number;
   cpu: number;
   gpu: number[];
+  drawCalls: number;
+  triangles: number;
   start: number;
   done: (result: HubPerfResult) => void;
 }
@@ -61,6 +66,8 @@ export class HubPerf {
         frames: 0,
         cpu: 0,
         gpu: [],
+        drawCalls: 0,
+        triangles: 0,
         start: performance.now(),
         done: (result) => done({ ...result, renderer }),
       };
@@ -68,8 +75,11 @@ export class HubPerf {
     });
   }
 
-  /** After a frame's renders: its CPU time (ms), the GPU's asked */
-  frame(renderer: HubRenderer, cpu: number) {
+  /**
+   * After a frame's renders: its CPU time (ms), the GPU's asked; its draw calls and
+   * triangles (all its passes')
+   */
+  frame(renderer: HubRenderer, cpu: number, drawCalls = 0, triangles = 0) {
     this.load ??= performance.now() - this.startedAt;
     const measure = this.measure;
     if (!measure) {
@@ -77,6 +87,8 @@ export class HubPerf {
     }
     measure.frames++;
     measure.cpu += cpu;
+    measure.drawCalls += drawCalls;
+    measure.triangles += triangles;
     if (
       (renderer as { backend?: { trackTimestamp?: boolean } }).backend
         ?.trackTimestamp
@@ -106,6 +118,8 @@ export class HubPerf {
             : null,
         fps: Math.round(measure.frames / seconds),
         load: this.load === null ? null : Math.round(this.load),
+        drawCalls: Math.round(measure.drawCalls / measure.frames),
+        triangles: Math.round(measure.triangles / measure.frames),
       });
     }
   }

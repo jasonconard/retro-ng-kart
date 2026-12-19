@@ -227,6 +227,11 @@ export class HubLanes {
     }
   }
 
+  /** Each belt's mesh's `measure` (hub-crater-cull.ts: its level in Lava Works' bowl) */
+  meshLevels<T>(measure: (mesh: Mesh) => T): T[] {
+    return this.meshes.map(measure);
+  }
+
   /** Any belt to drive on */
   get empty(): boolean {
     return this.stretches.length === 0;
@@ -303,9 +308,19 @@ export class HubLanes {
     return undefined;
   }
 
-  /** Every frame at `t` (s on the lanes' clock): the chevrons run, blink before a swap */
-  render(t: number, light = 1) {
+  /**
+   * Every frame at `t` (s on the lanes' clock): the chevrons run, blink before a swap;
+   * none drawn while out of the camera's sight (`hidden`: Lava Works' bowl,
+   * hub-crater-cull.ts)
+   */
+  render(t: number, light = 1, hidden = false) {
     if (this.meshes.length === 0) {
+      return;
+    }
+    for (const mesh of this.meshes) {
+      mesh.visible = !hidden;
+    }
+    if (hidden) {
       return;
     }
     this.texture.offset.y = -(((t * SPEED) / PERIOD) % 1);

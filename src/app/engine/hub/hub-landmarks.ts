@@ -11,6 +11,7 @@ import {
   PropMaterials,
   PropPlacer,
   PropTints,
+  farSplits,
   hasFarModel,
   landmarkGround,
   landmarkLoaded,
@@ -87,6 +88,22 @@ export function landmarkSphere(
   return sphere;
 }
 
+/**
+ * The props out of the camera's sight (Lava Works' bowl seen from outside:
+ * hub-crater-cull.ts CraterCull): `within` a cheap first test (map px, the prop's
+ * reach), `holds` the whole one (its top and its bottom too, px)
+ */
+export interface PropHider {
+  within(x: number, y: number, reach: number): boolean;
+  holds(
+    x: number,
+    y: number,
+    reach: number,
+    top: number,
+    bottom?: number
+  ): boolean;
+}
+
 export class HubLandmarks {
   /**
    * Per prop type: its mesh (null: none of its landmarks, or no model), then the
@@ -126,9 +143,12 @@ export class HubLandmarks {
     this.from2 = from * from;
     this.to2 = to * to;
     const types = island.info.propTypes;
-    // (in their poorer model afar: one mesh for all their variants)
+    // (in their poorer model afar: one mesh for all their variants, but the heavy
+    // ones of the types drawn in one mesh per variant: one per variant, farSplits)
     this.variants = variantSlots(
-      types.map((type) => (hasFarModel(type, lighter) ? "" : type)),
+      types.map((type) =>
+        hasFarModel(type, lighter) && !farSplits(type, lighter) ? "" : type
+      ),
       types.length
     );
     const variantOf: [number, number][] = [];
@@ -166,7 +186,7 @@ export class HubLandmarks {
    * Places the landmarks far from the kart (x, y): all of them within the layer's
    * distances drawn until the next `cull`
    */
-  place(x: number, y: number) {
+  place(x: number, y: number, hider: PropHider | null = null) {
     const island = this.island;
     this.placed = [];
     for (const landmark of this.landmarks) {
@@ -182,6 +202,14 @@ export class HubLandmarks {
         landmark,
         landmarkLoaded(island, landmark)
       );
+      // (out of sight: its sphere's top under the hider's)
+      const reach = this.radii[slot] * landmark.scale;
+      if (
+        hider?.within(landmark.x, landmark.y, reach) &&
+        hider.holds(landmark.x, landmark.y, reach, z + reach, z)
+      ) {
+        continue;
+      }
       this.placed.push({
         landmark,
         z,

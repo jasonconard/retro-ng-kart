@@ -33,7 +33,7 @@ import {
   propVariant,
   SLOPED_PROPS,
 } from "./island";
-import type { HubLandmarks, Landmark } from "./hub-landmarks";
+import type { HubLandmarks, Landmark, PropHider } from "./hub-landmarks";
 import { withoutSmallPieces } from "./hub-far-pieces";
 import { LAMP, LAMP_IDS, litByHub } from "./hub-light";
 import { hubNodes } from "./hub-node-materials";
@@ -53,6 +53,12 @@ import { SITE_COLORS } from "./hub-markers";
 import { propGround } from "./hub-tunnels";
 import { CAVE_BAT_SCARE } from "./hub-mine-bats";
 import { WILD_SIZES, WILDLIFE } from "./hub-wildlife";
+
+/**
+ * The model being built is the lighter profiles' (propModel's `lighter`, near): a few
+ * heavy details drawn simpler (a grandstand's crowd: tinaGrandstand)
+ */
+let lighterModels = false;
 
 /**
  * The island's props (trees, rocks, lampposts...) near the kart: one low-poly model per
@@ -13589,6 +13595,18 @@ function tinaGrandstand(b: LowPolyBuilder) {
         }
         const x = x0 + 1.2 + s * 2.1;
         const shirt = TINA_CROWD[(k * 5 + r * 3 + s) % TINA_CROWD.length];
+        if (lighterModels) {
+          // (the lighter profiles: one block, its top the head's color; 10
+          // triangles, not 30)
+          portBox(
+            b,
+            [x - 0.6, x + 0.6, y1 - 2.4, y1 - 1.4, z1, z1 + 2.5],
+            shirt,
+            false,
+            TINA_SKIN
+          );
+          continue;
+        }
         portBox(b, [x - 0.6, x + 0.6, y1 - 2.4, y1 - 1.4, z1, z1 + 1.7], shirt);
         b.blob([x, y1 - 1.9, z1 + 2.2], 0.5, 0.5, TINA_SKIN, 0.05);
       }
@@ -18671,6 +18689,34 @@ const AUTO_FAR: Record<string, number> = {
 };
 
 /**
+ * A type drawn in one mesh per variant (SPLIT_VARIANTS) whose poorer model has at
+ * least this many triangles (all its variants') is drawn afar in one mesh per variant
+ * too: in one mesh, each instance ran every variant's far triangles, folded away in
+ * the vertex shader (Lava Works' pieces, 1 673 and 890 a piece: ~55 000 triangles
+ * from its start line, ~5 000 split). The light ones (a garden's, the woods': ~150)
+ * stay in one mesh, a draw call each
+ */
+const FAR_SPLIT_FROM = 400;
+const farSplitCache = new Map<string, boolean>();
+
+/** A type's poorer model drawn afar in one mesh per variant (FAR_SPLIT_FROM) */
+export function farSplits(type: string, lighter = false): boolean {
+  if (!SPLIT_VARIANTS[type] || !hasFarModel(type, lighter)) {
+    return false;
+  }
+  const key = `${type}:${lighter}`;
+  let splits = farSplitCache.get(key);
+  if (splits === undefined) {
+    const model = propModel(type, true, undefined, lighter);
+    splits =
+      !!model && model.getAttribute("position").count / 3 >= FAR_SPLIT_FROM;
+    model?.dispose();
+    farSplitCache.set(key, splits);
+  }
+  return splits;
+}
+
+/**
  * The prop types drawn in a poorer model afar (FAR_MODELS; `lighter`: AUTO_FAR's
  * too, the lighter profiles)
  */
@@ -18709,8 +18755,14 @@ export function propModel(
   if (far && !poor && !pieces) {
     return null;
   }
-  const model = buildPropModel(type, poor, variant);
-  return model && pieces ? withoutSmallPieces(model, pieces) : model;
+  // (the lighter profiles' own model, near too: a grandstand's crowd in blocks)
+  lighterModels = lighter && !far;
+  try {
+    const model = buildPropModel(type, poor, variant);
+    return model && pieces ? withoutSmallPieces(model, pieces) : model;
+  } finally {
+    lighterModels = false;
+  }
 }
 
 /** A prop type's model, its own or its hand-made poorer one (`poor`): propModel */
@@ -19730,6 +19782,12 @@ export const SPLIT_VARIANTS: Record<string, readonly number[]> = {
   dojohall: [1, 2, 4, 8, 16, 32],
   castlekeep: [1, 2, 4, 8, 16, 32, 64],
   tinaprop: [1, 2, 4, 8, 16, 32],
+  // (Circuit Tina's grandstand, timing tower, pits and gantry, Lava Works' grandstands
+  // and timing tower: in one mesh, each ran all four's ~6 000 triangles)
+  tinastand: [1, 2, 4, 8],
+  // (the ore line's rails, most of them without their wagon: 0 the wagon on its rails,
+  // 1 the rails alone)
+  minecart: [0, 1],
   vikingprop: [1, 2, 4, 8, 16, 32, 64, 128],
   ninjaprop: [1, 2, 4],
 };
@@ -20240,6 +20298,8 @@ export class HubProps {
   private readonly meshes: (InstancedMesh | null)[];
   /** Per type: its variants' own meshes' slots (null: drawn in one mesh) */
   private readonly variants: (Map<number, number> | null)[];
+  /** ...and their poorer models' (the types with one: FAR_MODELS, AUTO_FAR) */
+  private readonly farVariants: (Map<number, number> | null)[];
   /** Per type: the squared distance its props are drawn within */
   private readonly ranges2: number[];
   /** Per variant's own mesh's slot (SPLIT_VARIANTS): its range, squared (variantRange) */
@@ -20260,6 +20320,8 @@ export class HubProps {
   private landmarks: readonly Landmark[] = [];
   private landmarkReach = 0;
   private far: HubLandmarks | null = null;
+  /** The props out of the camera's sight, not placed (hideWhere) */
+  private hider: PropHider | null = null;
 
   constructor(
     private readonly island: Island,
@@ -20303,6 +20365,27 @@ export class HubProps {
         this.meshes[slot] = mesh;
       }
     });
+    // (their heavy poorer models afar one mesh per variant too, after those: farSplits)
+    this.farVariants = variantSlots(
+      types.map((type, k) =>
+        this.meshes[types.length + k] && farSplits(type, lighter) ? type : ""
+      ),
+      this.meshes.length
+    );
+    this.farVariants.forEach((slots, k) => {
+      for (const [variant, slot] of slots ?? []) {
+        const mesh = this.materials.mesh(
+          types[k],
+          FIRST_CAPACITY,
+          true,
+          variant
+        );
+        if (mesh) {
+          parent.add(mesh);
+        }
+        this.meshes[slot] = mesh;
+      }
+    });
     this.ranges2 = island.info.propTypes.map((type, k) => {
       const geometry = this.meshes[k]?.geometry;
       geometry?.computeBoundingBox();
@@ -20323,6 +20406,11 @@ export class HubProps {
           : (geometry?.boundingBox?.max.z ?? Infinity);
         const r = variantRange(types[k], variant, range, height, low);
         this.variantRanges2[slot] = r * r;
+        // (its poorer model's within the same)
+        const far = this.farVariants[k]?.get(variant);
+        if (far !== undefined) {
+          this.variantRanges2[far] = r * r;
+        }
       }
     });
     this.farFrom = types.map((type, k) =>
@@ -20334,6 +20422,22 @@ export class HubProps {
     );
     // (the karts jump over the solids lower than them, Island.solidTop)
     island.solidHeight = (type, hue, box) => this.modelHeight(type, hue, box);
+  }
+
+  /**
+   * The slot a prop is drawn in (`slot`: its type's own or its poorer model's,
+   * propSlot): its variant's own mesh's of either if it has one (variantSlot)
+   */
+  private slotOf(
+    prop: { type: number; hue?: number },
+    name: string,
+    slot: number
+  ): number {
+    if (slot === prop.type) {
+      return variantSlot(this.variants, prop, name, slot);
+    }
+    const far = variantSlot(this.farVariants, prop, name, prop.type);
+    return far === prop.type ? slot : far;
   }
 
   /** The models' heights (model units) by slot and footprint, measured once */
@@ -20393,6 +20497,51 @@ export class HubProps {
     this.placedAt = null;
   }
 
+  /**
+   * The props out of the camera's sight not placed while `hider` is set (Lava Works'
+   * bowl seen from outside: hub-crater-cull.ts): all placed again at the next update
+   * when it changes
+   */
+  hideWhere(hider: PropHider | null) {
+    if (hider !== this.hider) {
+      this.hider = hider;
+      this.placedAt = null;
+    }
+  }
+
+  /** A prop out of the hider's sight (its slot's model: its reach, its top) */
+  private hides(prop: IslandProp, slot: number): boolean {
+    const hider = this.hider;
+    if (!hider) {
+      return false;
+    }
+    const geometry = this.meshes[slot]?.geometry;
+    if (!geometry) {
+      return false;
+    }
+    if (!geometry.boundingSphere) {
+      geometry.computeBoundingSphere();
+    }
+    const sphere = geometry.boundingSphere!;
+    const reach =
+      (Math.hypot(sphere.center.x, sphere.center.y) + sphere.radius) *
+      prop.scale;
+    if (!hider.within(prop.x, prop.y, reach)) {
+      return false;
+    }
+    const height =
+      this.modelHeight(prop.type, prop.hue ?? 0) ??
+      sphere.center.z + sphere.radius;
+    const ground = propGround(this.island, prop);
+    return hider.holds(
+      prop.x,
+      prop.y,
+      reach,
+      ground + height * prop.scale,
+      ground
+    );
+  }
+
   /** Places the props around the kart again when it has moved far enough */
   update(x: number, y: number, force = false) {
     if (
@@ -20433,13 +20582,15 @@ export class HubProps {
           }
           // (afar: in its poorer model, if it has one; near, in its variant's own if
           // it has one)
-          const slot = variantSlot(
-            this.variants,
+          const slot = this.slotOf(
             prop,
             names[prop.type],
             propSlot(prop.type, types, d2, this.farFrom[prop.type])
           );
-          if (d2 > (this.variantRanges2[slot] ?? Infinity)) {
+          if (
+            d2 > (this.variantRanges2[slot] ?? Infinity) ||
+            this.hides(prop, slot)
+          ) {
             continue;
           }
           const mesh = this.meshes[slot]!;
@@ -20473,8 +20624,7 @@ export class HubProps {
       const d2 = dx * dx + dy * dy;
       const loaded = landmarkLoaded(island, landmark);
       // (afar: in its poorer model, if it has one; near, in its variant's own)
-      const slot = variantSlot(
-        this.variants,
+      const slot = this.slotOf(
         landmark,
         names[landmark.type],
         propSlot(landmark.type, types, d2, this.farFrom[landmark.type])
@@ -20489,7 +20639,8 @@ export class HubProps {
               this.ranges2[landmark.type],
               this.variantRanges2[slot] ?? Infinity
             )) ||
-        counts[slot] >= MAX_PER_TYPE
+        counts[slot] >= MAX_PER_TYPE ||
+        this.hides(landmark, slot)
       ) {
         continue;
       }
@@ -20526,7 +20677,7 @@ export class HubProps {
         PropPlacer.commit(mesh, counts[type]);
       }
     });
-    this.far?.place(x, y);
+    this.far?.place(x, y, this.hider);
   }
 
   /**

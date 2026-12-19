@@ -173,14 +173,17 @@ export class HubRings {
     return count;
   }
 
-  /** Every frame: the rings turning, breathing, flashing; hidden far from the camera */
-  render(now: number, cameraX: number, cameraY: number) {
+  /**
+   * Every frame: the rings turning, breathing, flashing; hidden far from the camera,
+   * or out of its sight (`hidden`: Lava Works' bowl, hub-crater-cull.ts)
+   */
+  render(now: number, cameraX: number, cameraY: number, hidden = false) {
     const mesh = this.mesh;
     if (!mesh) {
       return;
     }
     const [x, y] = this.rings[0];
-    mesh.visible = Math.hypot(x - cameraX, -y - cameraY) < SEEN;
+    mesh.visible = !hidden && Math.hypot(x - cameraX, -y - cameraY) < SEEN;
     if (mesh.visible) {
       this.place(now);
     }
