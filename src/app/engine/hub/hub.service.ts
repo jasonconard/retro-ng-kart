@@ -5133,6 +5133,9 @@ export class HubService implements HubDebugHost {
                   target: () => race.serpent.target(),
                   reached: (x: number, y: number, r: number) =>
                     race.serpent.reached(x, y, r),
+                  // (its body where it is drawn, in the air: hit in 3D)
+                  struck: (x: number, y: number, z: number, r: number) =>
+                    race.serpent.struck(x, y, z, r),
                   hit: (kind: "missile" | "rock", _by: Racer, at: number) => {
                     if (race.bossHit(kind, at) && !this.silent) {
                       this.audio.playSound(SoundKey.superbonus);
@@ -5554,8 +5557,8 @@ export class HubService implements HubDebugHost {
   }
 
   /**
-   * The boss HUD's « Touchable » sight (its element: `bossTargetSlot`), over the
-   * serpent's highest part out of the sand on the screen; hidden while it is buried
+   * The boss HUD's « Touchable » sight (its element: `bossTargetSlot`), over where
+   * the missiles go on the serpent out of the sand (its head) on the screen; hidden while it is buried
    */
   bossTargetSlot: HTMLElement | null = null;
   private readonly bossTargetAt = new Vector3();
@@ -5572,14 +5575,12 @@ export class HubService implements HubDebugHost {
       slot.style.visibility = "hidden";
       return;
     }
-    const part = race.serpent.parts.reduce((best, p) =>
-      p.out && (!best.out || p.z > best.z) ? p : best
-    );
+    // (where the missiles go: its head while out, sand-serpent.ts target)
     const at = this.bossTargetAt
       .set(
         target.x,
         -target.y,
-        this.island.heightAt(target.x, target.y) + part.z + 8
+        this.island.heightAt(target.x, target.y) + target.z
       )
       .project(camera);
     if (at.z > 1) {

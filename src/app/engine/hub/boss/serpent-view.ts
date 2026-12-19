@@ -26,7 +26,7 @@ import {
 } from "three";
 import { Splashes } from "../../world/splash";
 import {
-  BODY_RADIUS,
+  HEAD_SIZE,
   HOLE_RADIUS,
   LEAP_HEIGHT,
   SEGMENTS,
@@ -34,6 +34,7 @@ import {
   SerpentPart,
   WARNING_COLORS,
   WarningKind,
+  partSize,
   warningVariant,
 } from "./sand-serpent";
 
@@ -76,7 +77,7 @@ const ARC_DOTS = 15;
 const SIGN_SIZE = 11;
 const SIGN_HEIGHT = 18;
 /** The head's size (px) */
-const HEAD = 9;
+const HEAD = HEAD_SIZE;
 
 let RAMP: DataTexture | null = null;
 
@@ -389,7 +390,7 @@ export class SerpentView {
     for (let i = 0; i < SEGMENTS; i++) {
       const part = parts[i];
       const ground = this.heightAt(part.x, part.y);
-      const size = BODY_RADIUS * (1 - (0.5 * i) / SEGMENTS);
+      const size = partSize(i);
       const visible = part.out || serpent.state === "dead";
       const z = visible ? ground + part.z + size * 0.6 : HIDDEN;
       this.position.set(part.x, -part.y, z);

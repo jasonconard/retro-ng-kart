@@ -161,6 +161,9 @@ const MISSILE = {
   battleRange: 220,
   /** Its blast round its target: every kart this close is hit, its thrower too */
   blast: 24,
+  /** Its height over the ground (px), and how fast it climbs or dives (px a tick) */
+  z: 3,
+  climb: 3,
 };
 /** One oil slick behind the kart: its size (map pixels), its life, where it hits */
 const OIL_SIZE = 18;
@@ -190,6 +193,8 @@ const SHURIKEN_LIFE = 80;
 const ROCK_SPEED = 4.8;
 const ROCK_FLIGHT = 30;
 const ROCK_BLAST = 34;
+/** A thrown rock's size (px: its radius), what meets a foe's body in flight */
+const ROCK_SIZE = 3;
 /** Thrown potion: speed and flight (a smaller arc than the rock) */
 const POTION_SPEED = 4;
 const POTION_FLIGHT = 22;
@@ -353,10 +358,18 @@ export interface HitHow {
  * missiles home in on it, the rocks' blasts reach it, only while it can be hit
  */
 export interface PowersFoe {
-  /** Where a missile goes (its middle, its size), null: out of reach now */
-  target(): { x: number; y: number; radius: number } | null;
+  /**
+   * Where a missile goes (its middle, its size; `z`: its middle's height over the
+   * ground, px, 0 if none), null: out of reach now
+   */
+  target(): { x: number; y: number; z?: number; radius: number } | null;
   /** A blast at (x, y) of `radius` reaches it */
   reached(x: number, y: number, radius: number): boolean;
+  /**
+   * Something at (x, y), `z` over the ground (px), of `radius` touches its body (in
+   * 3D: a missile flying into it, a rock in flight); none: its target's circle
+   */
+  struck?(x: number, y: number, z: number, radius: number): boolean;
   /** Hit by an object (`by`: its thrower); `kind`: a missile or a rock's blast */
   hit(kind: "missile" | "rock", by: Racer, now: number): void;
 }
@@ -501,6 +514,8 @@ type Thing =
       model: Group;
       /** No kart to go for: after the foe (PowersOptions.foe) */
       foe?: boolean;
+      /** After the foe: its height over the ground (px, it climbs to the foe's) */
+      z?: number;
     }
   | {
       /**
@@ -1374,6 +1389,7 @@ export class Powers {
       ticks: 0,
       model,
       foe: !target && this.foe !== null,
+      z: MISSILE.z,
     });
   }
 
@@ -1477,8 +1493,11 @@ export class Powers {
   }
 
   /**
-   * A missile after the foe: straight at it while it can be hit (it bursts on it),
-   * straight on while it cannot (out of reach under the sand), gone after its life
+   * A missile after the foe, in 3D: at it while it can be hit (turning to it, not at
+   * once; climbing to its height to meet it where it is, its head in the air), bursting
+   * where it touches its body (PowersFoe.struck), in the air; straight on near the
+   * ground while it cannot (out of reach under the sand); gone after its life or on a
+   * wall (the ground under it is followed, never hit)
    */
   private updateFoeMissile(
     thing: Extract<Thing, { kind: "missile" }>,
@@ -1487,26 +1506,15 @@ export class Powers {
   ): boolean {
     const spot = foe.target();
     const level = thing.level;
+    const z = thing.z ?? MISSILE.z;
     if (thing.ticks > MISSILE.life || this.isWall(thing.x, thing.y, level)) {
       this.flash(now, IMG + "explosion.png", thing.x, thing.y, 10, 10, 350);
       return false;
     }
     const speed = MISSILE.speed + 1;
+    let rise = (MISSILE.z - z) * 0.2;
     if (spot) {
       const dist = Math.hypot(spot.x - thing.x, spot.y - thing.y);
-      if (dist < spot.radius + MISSILE.radius) {
-        this.flash(
-          now,
-          IMG + "explosion.png",
-          thing.x,
-          thing.y,
-          MISSILE.blast,
-          MISSILE.blast,
-          450
-        );
-        foe.hit("missile", thing.owner, now);
-        return false;
-      }
       // (turning towards it, not at once: a curve)
       const tx = (spot.x - thing.x) / (dist || 1);
       const ty = (spot.y - thing.y) / (dist || 1);
@@ -1518,23 +1526,72 @@ export class Powers {
       const w = Math.hypot(wx, wy) || 1;
       thing.vx = (wx / w) * speed;
       thing.vy = (wy / w) * speed;
+      // (its height: the foe's by the time it gets there)
+      const eta = Math.max(1, dist / speed);
+      rise = ((spot.z ?? 0) - z) / eta;
+    }
+    rise = Math.max(-MISSILE.climb, Math.min(MISSILE.climb, rise));
+    // (two half steps: nothing thin flown through between two ticks)
+    for (let k = 1; k <= 2; k++) {
+      const x = thing.x + (thing.vx * k) / 2;
+      const y = thing.y + (thing.vy * k) / 2;
+      const at = Math.max(MISSILE.z, z + (rise * k) / 2);
+      if (spot && this.foeStruck(foe, spot, x, y, at)) {
+        thing.level = this.follow(x, y, level);
+        this.flash(
+          now,
+          IMG + "explosion.png",
+          x,
+          y,
+          MISSILE.blast,
+          MISSILE.blast,
+          450,
+          thing.level,
+          at
+        );
+        foe.hit("missile", thing.owner, now);
+        return false;
+      }
     }
     thing.x += thing.vx;
     thing.y += thing.vy;
+    thing.z = Math.max(MISSILE.z, z + rise);
     thing.level = this.follow(thing.x, thing.y, level);
     this.orient(
       thing.model,
       thing.x,
       thing.y,
-      3,
+      thing.z,
       thing.vx,
       thing.vy,
       thing.level
     );
     if (this.ticks % 3 === 0) {
-      this.trailDot(now, thing.x, thing.y, 0xff_d0_a0, thing.level, 2.2, 3);
+      this.trailDot(
+        now,
+        thing.x,
+        thing.y,
+        0xff_d0_a0,
+        thing.level,
+        2.2,
+        thing.z
+      );
     }
     return true;
+  }
+
+  /** A missile at (x, y), `z` over the ground, touches the foe (its body, else its circle) */
+  private foeStruck(
+    foe: PowersFoe,
+    spot: { x: number; y: number; radius: number },
+    x: number,
+    y: number,
+    z: number
+  ): boolean {
+    if (foe.struck) {
+      return foe.struck(x, y, z, MISSILE.radius);
+    }
+    return Math.hypot(spot.x - x, spot.y - y) < spot.radius + MISSILE.radius;
   }
 
   /**
@@ -2671,18 +2728,24 @@ export class Powers {
         // An arc, then where it lands: a rock explodes (hitting all, its thrower
         // too), a potion stays
         const t = thing.ticks / thing.flight;
-        this.place(
-          thing.sprite,
-          thing.x,
-          thing.y,
-          3 + 14 * t * (1 - t),
-          thing.level
-        );
-        if (thing.ticks < thing.flight) {
+        const height = 3 + 14 * t * (1 - t);
+        this.place(thing.sprite, thing.x, thing.y, height, thing.level);
+        // (a rock flying into the foe's body, out of the sand: it bursts on it)
+        const intoFoe =
+          thing.payload === "rock" &&
+          (this.foe?.struck?.(thing.x, thing.y, height, ROCK_SIZE) ?? false);
+        if (thing.ticks < thing.flight && !intoFoe) {
           return true;
         }
         if (thing.payload === "rock") {
-          this.explode(thing.x, thing.y, now, thing.owner, thing.level);
+          this.explode(
+            thing.x,
+            thing.y,
+            now,
+            thing.owner,
+            thing.level,
+            intoFoe ? height : 0
+          );
           this.host.itemSound?.("rock", thing.x, thing.y);
         } else {
           this.dropPuddle(thing.owner, thing.x, thing.y, now, thing.level);
@@ -2897,9 +2960,10 @@ export class Powers {
     y: number,
     now: number,
     owner: Racer,
-    level: number
+    level: number,
+    z = 0
   ) {
-    this.flash(now, IMG + "explosion.png", x, y, 36, 36, 550, level);
+    this.flash(now, IMG + "explosion.png", x, y, 36, 36, 550, level, z);
     // (what flies through the blast and breaks: gone)
     for (const thing of this.things) {
       if (
@@ -3164,10 +3228,12 @@ export class Powers {
     width: number,
     height: number,
     life: number,
-    level = Number.NaN
+    level = Number.NaN,
+    /** Its middle's height over the ground (px), in the air; none: on the ground */
+    z = 0
   ) {
     const sprite = this.sprite(url, width, height);
-    this.place(sprite, x, y, height / 2, level);
+    this.place(sprite, x, y, Math.max(height / 2, z), level);
     this.things.push({ kind: "flash", at: now, life, object: sprite, grow: 0 });
   }
 
