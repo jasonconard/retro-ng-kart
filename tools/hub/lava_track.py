@@ -23,7 +23,7 @@ start straight (FLOOR_H, 25 over the lava: not raised for it).
 
 - The line (`lap`: every leg in its order, a point every 2 px, its height): the
   ground's pieces (PIECES), the decks (DECK_SPECS, decks.py DECKS' format: their line,
-  profile, half, bank, open, style; not laid yet: later steps), the tunnel (TUNNEL), the
+  profile, half, style; laid by decks.py island_decks), the tunnel (TUNNEL), the
   jump's flight (FLIGHT: no ground, the kart in the air), the tower's wall (WALL: its
   lane's line seen from above).
 - On the ground (this step: `lay_bed`, island1_map.py lay_lava_track): the road's flag
@@ -132,10 +132,13 @@ RAMP_START = tuple(np.array(TAKE_OFF) - _W * RAMP)
 #: The sections' lines (relative px; a control point's third value: its corner's
 #: radius, decks.py centre_line)
 S1 = [(-300, 960), (360, 960)]
+#: (2 enters the tunnel in its axis: its last corner on the tunnel's line)
 S2 = [(360, 960), (740, 900, 220), (960, 730, 110), (640, 530, 110), (960, 330, 110),
-      (640, 130, 110), (930, 0, 170), (950, -130)]
+      (640, 130, 110), (942.6, -30, 140), (950, -130)]
 S3 = [(950, -130), (970, -400)]
-S4 = [(970, -400), (860, -650, 300), (380, -905, 520), RAMP_START]
+#: (4 leaves the tunnel in its axis, ~65 px straight: its first corner on the
+#: tunnel's line, 180 px off the plunge)
+S4 = [(970, -400), (981.8, -559.6, 130), (380, -905, 520), RAMP_START]
 S7 = [SPIRAL_FOOT, (-770, -200, 500), (-1110, 300)]
 S8 = [(-1110, 300), (-1105, 450, 500), (-1050, 590)]
 S9 = [(-1050, 590), (-930, 830, 500), (-640, 960, 520), (-300, 960)]
@@ -232,25 +235,31 @@ WALL = _abs(S8)
 #: floor under it), the grated deck down to the line. Their ends: on the ground, on
 #: the tunnel's floor, the wall's top (LANDINGS until they are laid), another deck's end
 HELIX_LEVEL = 220.0
+RECEPTION_HALF = 64.0
 HELIX_BARE = 190.0
 DECK_SPECS = [
+    # (the lacets and the high deck level over their last and first 150 px: over the
+    # arch's ledges at the tunnel's floor, lava_arch.py)
     {"id": "lw-lacets", "section": 2, "style": "trestle", "half": HALF,
      "line": _abs(S2),
      "profile": [(0, "ground"), (60, "ground"), (200, FLOOR_H + 12.0),
-                 (-60, TUNNEL_Z), (-1, TUNNEL_Z)]},
+                 (-150, TUNNEL_Z), (-1, TUNNEL_Z)]},
     {"id": "lw-pont", "section": 4, "style": "iron", "half": HALF, "span": 120.0,
      "line": _abs(S4[:-1]) + _abs([RAMP_START]) + _abs([TAKE_OFF]),
-     "profile": [(0, TUNNEL_Z), (60, TUNNEL_Z), (-RAMP - 40, DECK_TOP),
+     "profile": [(0, TUNNEL_Z), (150, TUNNEL_Z), (-RAMP - 40, DECK_TOP),
                  (-RAMP, DECK_TOP), (-1, RAMP_TOP)],
      "lip": "end", "land": "lw-reception"},
-    {"id": "lw-reception", "section": 5, "style": "iron", "half": 64.0,
+    {"id": "lw-reception", "section": 5, "style": "iron", "half": RECEPTION_HALF,
      "line": _abs([LANDING_START, SPIRAL_ENTRY]),
      "profile": [(0, LANDING_Z), (-1, LANDING_Z)], "catch": "start",
      # (no pier over the spiral's lower floors, HELIX_BARE px before its end: a bent
      # on the ravine's far bank, one at its very end, straddling the spiral's floors,
      # a leg in its core, a leg outside)
      "bare": [(-HELIX_BARE, -12)]},
+    # (its walls reaching as far out as the landing's rails (RECEPTION_HALF): a kart
+    # along the landing's rail runs on into the spiral's wall, never off its edge)
     {"id": "lw-spirale", "section": 6, "style": "helix", "half": HALF,
+     "rim": RECEPTION_HALF + 8.0 - HALF,
      "helix": {"centre": _abs([SPIRAL])[0], "radius": SPIRAL_R, "from": SPIRAL_IN,
                "turns": TURNS, "way": -1},
      # (its bank: decks.py's, toward its middle, its right edge raised)
@@ -260,18 +269,15 @@ DECK_SPECS = [
      "line": _cut(S9, None, _L9 - NINE_FOOT),
      "profile": [(0, WALL_TOP), (60, WALL_TOP), (-60, "ground"), (-1, "ground")]},
 ]
-#: TEMPORARY landings, until the tunnel 3 (tunnels.py) and the tower's wall
-#: (gorge_wall.py's way) are laid by their own sub-tasks: a level pad of ground under
-#: each deck's end left in the air there (deck_faults: an end on the ground at its
-#: height), from `a` to `b` (map px) and PAD px beyond each, `half` px across, at
-#: `z`, its sides sloping down to the ground over PAD_SIDE px (no spike): the tunnel's floor between the lacets' end and the high deck's start, the
-#: wall's top under the grated deck's start. Replaced by the tunnel's floor and the
-#: wall's top (remove them then)
+#: TEMPORARY landings, until the tower's wall (gorge_wall.py's way) is laid by its own
+#: sub-task: a level pad of ground under a deck's end left in the air there
+#: (deck_faults: an end on the ground at its height), from `a` to `b` (map px) and PAD
+#: px beyond each, `half` px across, at `z`, its sides sloping down to the ground over
+#: PAD_SIDE px (no spike): the wall's top under the grated deck's start. Replaced by
+#: the wall's top (remove it then; the tunnel 3's mouths: lava_arch.py's ground)
 PAD = 40.0
 PAD_SIDE = 64.0
 LANDINGS = [
-    {"id": "tunnel", "a": TUNNEL[0], "b": TUNNEL[1], "half": HALF + 24.0,
-     "z": TUNNEL_Z},
     {"id": "wall-top", "a": tuple(np.array(WALL[-1][:2]) - 48.0 * (
         np.array(WALL[-1][:2]) - np.array(WALL[-2][:2])) / np.hypot(
         *(np.array(WALL[-1][:2]) - np.array(WALL[-2][:2])))), "b": WALL[-1][:2],

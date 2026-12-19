@@ -73,7 +73,9 @@ island.json's `decks`:
      at each point, px)}
 
 deck_faults (check_island.py) checks an exported island's decks: their ends level with
-the ground (END_STEP px) or with the deck they join, their grade (MAX_GRADE), their
+the ground (END_STEP px), with the deck they join or with the floor of the tunnel whose
+mouth they reach (island.json's `tunnels`; the ground through them not checked within
+MOUTH_NEAR px of it: the portal), their grade (MAX_GRADE), their
 radius (the inner edge's: MIN_INNER px), the ground never through them, their piers
 standing on the ground, none in deep water nor on a road nor through another deck, no
 span over MAX_SPAN, the room under them where a road passes (ROAD_CLEAR) and between
@@ -169,6 +171,9 @@ THROUGH = 1.5
 FOOT_OFF = 2.0
 ROAD_CLEAR = 40.0
 DECK_CLEAR = 40.0
+#: ...a deck's points this near a tunnel's mouth (px) not checked for the ground
+#: through it (the portal's rock: the tunnel narrower than the deck)
+MOUTH_NEAR = 20.0
 #: The props under a deck: removed (the removable ones) within its edge + UNDER px
 #: where it is less than TALL px over the ground, and round its piers' feet (FOOT px)
 UNDER = 10.0
@@ -180,7 +185,9 @@ IGNORED = ("grass", "flowers", "pebbles", "deadwood", "fern", "bones", "reeds",
            "squirrel", "monkey", "crocodile", "scorpion", "reindeer", "fox", "owl",
            "frog", "flamingo", "turtle", "lizard", "ibex", "hare", "parrot", "bat",
            "penguin", "yak", "wolf", "eagle", "macaque", "waterfall", "foam", "mist",
-           "plungefall", "rapids")
+           "plungefall", "rapids",
+           # (a tunnel's portals and sections: a deck ends at its mouth, Lava Works' 3)
+           "tunnel", "tunnelsection")
 #: The island's flags (island1_map.py A_*; bits 2..3: the shallows' level, 0: deep)
 A_WATER, A_ROAD, A_BRIDGE, A_LAVA = 0x10, 0x20, 0x40, 0x80
 A_WADE = 0x0c
@@ -823,9 +830,11 @@ def _joined(decks, deck, end):
     return None
 
 
-def deck_faults(decks, h, attrs, props, prop_types, cell):
-    """The exported decks' faults: [why] (see the module)"""
+def deck_faults(decks, h, attrs, props, prop_types, cell, tunnels=()):
+    """The exported decks' faults: [why] (see the module; `tunnels`: island.json's,
+    a deck's end at a tunnel's mouth)"""
     faults = []
+    mouths = [t[e] for t in tunnels for e in ("a", "b")]
     for deck in decks:
         name = deck["id"]
         line = np.asarray(deck["line"], float)
@@ -839,6 +848,14 @@ def deck_faults(decks, h, attrs, props, prop_types, cell):
                 continue
             joined = _joined(decks, deck, line[k])
             out = (xy[k] - xy[nxt]) / np.linalg.norm(xy[k] - xy[nxt])
+            # (at a tunnel's mouth: level with its floor, the kart driving on into it)
+            mouth = next((m for m in mouths if math.hypot(m[0] - xy[k, 0],
+                                                          m[1] - xy[k, 1]) < 2.0), None)
+            if mouth is not None:
+                if abs(mouth[2] - z[k]) > END_STEP:
+                    faults.append("%s: its end at (%d, %d) is %.1f px off the tunnel's "
+                                  "floor" % (name, xy[k, 0], xy[k, 1], z[k] - mouth[2]))
+                continue
             if joined is not None:
                 if abs(joined[0] - z[k]) > END_STEP or float(joined[1] @ out) > -0.98:
                     faults.append("%s: its end at (%d, %d) does not meet the deck it "
@@ -875,6 +892,10 @@ def deck_faults(decks, h, attrs, props, prop_types, cell):
                 name, radius.min(), s[1 + int(radius.argmin())],
                 radius.min() - deck["half"]))
         high, _, _ = ground_under(xy, deck["half"], h, cell)
+        # (its points by a tunnel's mouth: the portal's rock beside its rims there)
+        for m in mouths:
+            high = np.where(np.hypot(xy[:, 0] - m[0], xy[:, 1] - m[1]) < MOUTH_NEAR,
+                            -np.inf, high)
         if (high - z).max() > THROUGH:
             k = int((high - z).argmax())
             faults.append("%s: the ground %.1f px through it at (%d, %d)" % (
@@ -1275,7 +1296,8 @@ def main():
                                              "island1")
     info, heights, attrs, _, props = load(base)
     decks = info.get("decks", [])
-    faults = deck_faults(decks, heights, attrs, props, info["propTypes"], info["cell"])
+    faults = deck_faults(decks, heights, attrs, props, info["propTypes"], info["cell"],
+                         info.get("tunnels", []))
     for deck in decks:
         line = np.asarray(deck["line"])
         print("%s: %d points, %d piers, %d -> %d px" % (
