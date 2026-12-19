@@ -83,6 +83,8 @@ export { MISSED_NEAR, wrongGate } from "../../race/missed-checkpoint";
  * among its level's points. A fall costs there (`fallsToCheckpoint`): a kart put
  * back from a ground well off the line's (FALL_DROP) goes to the last checkpoint it
  * validated, by the same rule's respawn; merely off the road, to the nearest point.
+ * A kart down off the road FALL_GAP px under the line's ground (Lava Works' jump
+ * missed onto the ravine's bank, a deck's edge left) has fallen: carried back at once.
  */
 
 /** The start: 3, 2, 1 (ms), then "GO !" shown this long */
@@ -118,6 +120,13 @@ export const LEVELS_APART = 40;
  * this far (px) under or over the line's there has fallen off the track
  */
 export const FALL_DROP = 12;
+/**
+ * On such a course: a kart on the ground, off the road, this far (px) under the line's
+ * ground at its nearest point has fallen off the track (a jump missed onto the bank
+ * under its landing, off a deck onto the floor under it): carried back to its last
+ * checkpoint at once, not after OFFROAD_TICKS (the levels' room, DECK_CLEAR)
+ */
+export const FALL_GAP = 40;
 const levelsApart = (a: Racer, b: Racer) => Math.abs(a.h - b.h) > LEVELS_APART;
 
 /** The player's race over: its kart driven on at this share of its top speed */
@@ -129,7 +138,7 @@ export const SPIN_ACTIONS: Actions = {
   [MoveAction.no_turn]: true,
 };
 
-export type HubRaceNotice = "missed" | "offroad" | "dome" | "water";
+export type HubRaceNotice = "missed" | "offroad" | "dome" | "water" | "fall";
 
 /** What the race needs from the hub: the karts' physics on the island */
 export interface HubRaceHost {
@@ -1020,6 +1029,10 @@ export class HubRace {
       return;
     }
     const off = !this.host.isRoad(racer.x, racer.y);
+    if (off && this.dropped(racer)) {
+      this.startCarry(racer, now, "fall");
+      return;
+    }
     const ticks = off ? (this.offroad.get(racer) ?? 0) + 1 : 0;
     this.offroad.set(racer, ticks);
     if (ticks >= OFFROAD_TICKS) {
@@ -1027,6 +1040,23 @@ export class HubRace {
     } else if (racer.ai && (this.isWedged(racer) || this.isStalled(racer))) {
       this.startCarry(racer, now, "offroad");
     }
+  }
+
+  /**
+   * On a course whose falls cost: a kart on the ground FALL_GAP px and more under the
+   * line's ground at its nearest point (off the road: the caller's), fallen off the
+   * track
+   */
+  private dropped(racer: Racer): boolean {
+    if (
+      !this.course.fallsToCheckpoint ||
+      racer.jumpStart >= 0 ||
+      Number.isNaN(racer.h)
+    ) {
+      return false;
+    }
+    const level = lineLevel(this.course, this.nearestIndex(racer));
+    return level !== undefined && level - racer.h > FALL_GAP;
   }
 
   /** An AI no further along the line than STALL_TICKS ago */

@@ -50,8 +50,10 @@ export interface HubRaceEntry {
    * "checkpoint": a kart fallen off the track (put back from a ground well under or
    * over the line's: hub-race.ts FALL_DROP) is carried back to the last checkpoint
    * it validated, not to the line's nearest point (Gorge rouage: a fall from its
-   * lacets or its shortcut's planks costs more than the shortcut gains). None: the
-   * nearest point, always
+   * lacets or its shortcut's planks costs more than the shortcut gains; Lava Works:
+   * its jump missed, its decks' edges). A kart down off the road far under the
+   * line's ground is carried back at once (hub-race.ts FALL_GAP). None: the nearest
+   * point, always
    */
   falls?: "checkpoint";
   /** Its race's music (its map's), its volume */

@@ -119,8 +119,19 @@ POST_EVERY = 56.0
 POSTS_APRON = [(22336.0, EDGE_Y - 16.0), (22560.0, EDGE_Y - 16.0)]
 FURNACE = (22590.0, 5880.0, 90, 100)
 #: `lavaworks` (lava_walls.py), `roofprop` (hub-props.ts roofPropParts: its neon lamp
-#: post), `gorgesteam` (the furnace's smoke)
-FURNACE_BIT, POST_BIT, SMOKE_BIT = 4, 32, 8192
+#: post, its concrete barrier), `gorgesteam` (the furnace's smoke)
+FURNACE_BIT, POST_BIT, BARRIER_BIT, SMOKE_BIT = 4, 32, 8, 8192
+#: The roof's rail: Toit Néon's concrete barriers (`roofprop` 8, its neon tube on top;
+#: a solid of 12 x 2 model units, drawn x1.5: BARRIER px long at scale 100) end to end
+#: along the roof's edge, RAIL_INSET px in from it (on the roof's level), but where the
+#: lap comes in (the wall's sheet over the north rim, RAIL_SHEET px beyond its ends)
+#: and where it leaves (the descent's mouth on the cut, RAIL_ROAD px either side of
+#: its line), and never on the roof's road; a kart driving straight on from
+#: the wall's top is stopped at the south edge, not dropped under the grates
+BARRIER = 18.0
+RAIL_INSET = 8.0
+RAIL_ROAD = HALF + 8.0
+RAIL_SHEET = 8.0
 #: The decal over the roof's road: its margin (px), a texel a px
 DECAL_MARGIN = 8.0
 #: The island's flags (island1_map.py A_*)
@@ -442,9 +453,72 @@ def dress(fin, cell, prop_types, props):
         if not tower[j, i] and y > EDGE_Y:
             continue
         out.append([post, int(round(x)), int(round(y)), 100, 0, POST_BIT])
+    lamps = len(out) - 2
+    # (the roof's rail, clear of the lamp posts)
+    for x, y, turn in roof_rails(cell):
+        if any(math.hypot(x - px, y - py) < BARRIER / 2 + 2 for px, py in spots):
+            continue
+        out.append([post, int(round(x)), int(round(y)), 100, turn, BARRIER_BIT])
     print("lava tower: %d props removed (%d at the wall's foot and on its lane's ends), "
-          "the furnace, %d lamp posts" % (removed, foot, len(out) - 2))
+          "the furnace, %d lamp posts, %d barriers on the roof's edge" % (
+              removed, foot, lamps, len(out) - 2 - lamps))
     return kept + out
+
+
+def roof_rails(cell):
+    """The roof's rail: its barriers (x, y, turn: degrees, the model's length along the
+    edge), along the tower's top's outline (TOWER cut square to the descent's way a
+    cell past its start, `_tower_mask`), RAIL_INSET px in"""
+    x0, y0, x1, y1 = TOWER
+    way = descent_way()
+    # (the rectangle clipped by the cut: (p - DESCENT) . way <= cell)
+    corners = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+    poly = []
+    for a, b in zip(corners, corners[1:] + corners[:1]):
+        pa = (a[0] - DESCENT[0]) * way[0] + (a[1] - DESCENT[1]) * way[1] - cell
+        pb = (b[0] - DESCENT[0]) * way[0] + (b[1] - DESCENT[1]) * way[1] - cell
+        if pa <= 0:
+            poly.append(a)
+        if (pa <= 0) != (pb <= 0):
+            t = pa / (pa - pb)
+            poly.append((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t))
+    # (its edges moved in: each edge's inward normal, the corners where two meet)
+    n = len(poly)
+    lines = []
+    for k in range(n):
+        a, b = np.array(poly[k], float), np.array(poly[(k + 1) % n], float)
+        e = (b - a) / np.hypot(*(b - a))
+        inward = np.array([-e[1], e[0]])
+        lines.append((a + inward * RAIL_INSET, e, inward))
+    inset = []
+    for k in range(n):
+        (p, e, _), (q, f, _) = lines[k - 1], lines[k]
+        t = np.linalg.solve(np.array([e, -f]).T, q - p)[0]
+        inset.append(p + e * t)
+    roof, _, _ = roof_line()
+    road = cKDTree(roof)
+    out = []
+    for k in range(n):
+        a, b = inset[k], inset[(k + 1) % n]
+        length = float(np.hypot(*(b - a)))
+        e = (b - a) / length
+        inward = lines[k][2]
+        turn = int(round(math.degrees(math.atan2(-inward[0], -inward[1])))) % 360
+        count = int(math.ceil(length / BARRIER))
+        for m in range(count):
+            c = a + e * (m + 0.5) * length / count
+            # (the north rim over the wall's sheet: the lane comes in there)
+            if abs(c[1] - y0 - RAIL_INSET) < 1 and \
+                    SHEET_X[0] - RAIL_SHEET <= c[0] <= SHEET_X[1] + RAIL_SHEET:
+                continue
+            # (the descent's mouth on the cut; nothing on the roof's road itself)
+            mouth = abs((c[0] - DESCENT[0]) * way[1] - (c[1] - DESCENT[1]) * way[0])
+            if abs(np.dot(e, way)) < 1e-3 and mouth < RAIL_ROAD:
+                continue
+            if road.query(c)[0] < HALF + 2:
+                continue
+            out.append((float(c[0]), float(c[1]), turn))
+    return out
 
 
 # --- The roof's decal
@@ -570,6 +644,23 @@ def check(info, h, attrs, props, groups):
         foot = zone_wall_foot(zone, s_pts)
         report["ridge"] = "its crest %.0f px over the twisted lane at least (its foot " \
             "%.0f..%.0f px right of the lane's centre)" % (low, foot.min(), foot.max())
+    # The roof's rail: a barrier all along its edge but where the lap comes and goes
+    rails = [(p[1], p[2]) for p in props or ()
+             if types and types[p[0]] == "roofprop" and p[5] == BARRIER_BIT and
+             TOWER[0] <= p[1] <= TOWER[2] and TOWER[1] <= p[2] <= TOWER[3]]
+    wanted = roof_rails(cell)
+    missing = [w for w in wanted
+               if not any(math.hypot(w[0] - x, w[1] - y) < 1.5 for x, y in rails)]
+    if props is not None and len(missing) > 2:
+        problems.append("lava tower: %d of the roof's %d barriers missing, first at "
+                        "(%.0f, %.0f)" % (len(missing), len(wanted), *missing[0][:2]))
+    south = [w for w in wanted if abs(w[1] - TOWER[3] + RAIL_INSET) < 1]
+    for x, y, _ in south:
+        if height_at(h, cell, x, y) < TOP - 0.5:
+            problems.append("lava tower: a barrier off the roof at (%.0f, %.0f)" % (x, y))
+            break
+    report["rail"] = "%d barriers on the roof's edge (%d on its south side)" % (
+        len(rails), len(south))
     if props:
         xy = np.array([[p[1], p[2]] for p in props], float)
         d, _ = cKDTree(roof).query(xy)

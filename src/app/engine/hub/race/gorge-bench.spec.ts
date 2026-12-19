@@ -18,6 +18,7 @@ import { HubAntiGravity } from "../hub-antigravity";
 import { gorgeWall, WALL, WALL_SEAM } from "../testing/gorge-wall";
 import {
   FALL_DROP,
+  FALL_GAP,
   HubRace,
   HubRaceHost,
   HubRaceNotice,
@@ -905,11 +906,11 @@ describe("Gorge rouage's race: the levels' rules, a kart moved by a script", () 
     const falling = script.length;
     ticks(race, falling);
     expect(racer.checkpoint).toBe(gate);
-    expect(carried).toEqual([]);
-    // (3.5 s off the road: the magnet; back at the last checkpoint validated, the
-    // lacets' first bend, not on the line's nearest point over it)
-    ticks(race, OFFROAD_TICKS);
-    expect(carried).toEqual(["offroad"]);
+    // (down off the road, FALL_GAP px under the lacet: fallen, the magnet at once,
+    // not after OFFROAD_TICKS; back at the last checkpoint validated, the lacets'
+    // first bend, not on the line's nearest point over it)
+    expect(TERRACE).toBeLessThan(course.heights![from] - FALL_GAP);
+    expect(carried).toEqual(["fall"]);
     ticks(race, Math.ceil(CARRY_RELEASE / STEP) + 2);
     const back = indexes[k - 1] + 2;
     expect(racer.x).toBeCloseTo(line.points[back].x, 3);

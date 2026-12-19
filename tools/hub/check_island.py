@@ -1084,6 +1084,11 @@ def main():
     more, tower_report = check_lava_tower(info, h, a, props, _features(base))
     report["lava tower"] = "; ".join(tower_report.values())
     problems += more
+    # Its race on the island (lava_race.py, its problems with the races' below:
+    # circuit_races.py check): its line, checkpoints by level (one every less than
+    # half a turn down the spiral), item boxes, dome
+    from lava_race import check as check_lava_race
+    report["lava race"] = check_lava_race(base)[1]
     # Gorge rouage's machinery, stands and shortcut (gorge_works.py): its pieces on
     # dry ground off the track (the wheels in the water), its planks level with the
     # lacets, carried by their wheel

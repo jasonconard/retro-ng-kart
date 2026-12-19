@@ -396,6 +396,9 @@ describe("a missed checkpoint: the races' rule", () => {
     const problems: string[] = [];
     for (let i = -7; i <= count + past; i++) {
       const { x, y } = at(i);
+      // (on a track with levels, at its line's height there: Lava Works' landing
+      // over its spiral's lower turns drives over their lines, not through them)
+      racer.h = line.heights?.[((i % count) + count) % count] ?? Number.NaN;
       if (move(rule, gates, checkpoints, racer, x, y)) {
         problems.push(`point ${i} (${Math.round(x)}, ${Math.round(y)})`);
         break;
