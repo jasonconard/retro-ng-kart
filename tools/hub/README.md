@@ -2975,10 +2975,16 @@ Wukong »).
   clumps only): 1 a giant clump (4 canes, ~75 px, 185 triangles, 45 afar), 2 a perch
   (its cut top, a sacred rope, 2 young canes), 4 the ruined shrine, 8 rubble, 16
   shoots (no solid), 32 a garland of paper lanterns (a cord 24 model units long tied
-  16 high at its ends, sagging 3.5, four red and orange lanterns hung from it,
-  `bright`; ~330 triangles, 70 afar; no solid), 64 a lantern post (a bamboo pole on a
-  stone, its arm toward +y, a lantern hung from it; solid 0.6). The shrine has two
-  lanterns under its eaves. Solids: island.ts SOLID_VARIANTS.
+  21 high at its ends, sagging 5, four red and orange lanterns hung from it,
+  `bright`; ~490 triangles, ~70 afar; no solid), 64 a lantern post (a bamboo pole 12
+  high on a stone, its arm 3.4 toward +y, a lantern hung from it; solid 0.6). A
+  lantern: an oval paper ribbed in two tones (8 sides), dark bands top and bottom, a
+  string and a gold tassel, ~3.6 wide and ~7 high (~5 × 10 px: readable from the
+  kart's camera; ~105 triangles, a glowing box afar). The shrine has two lanterns
+  under its eaves. Solids: island.ts SOLID_VARIANTS. At night each lantern gets a
+  soft warm halo (hub-lampion-halos.ts: one additive point each, all in one draw,
+  within the profile's `propRange`, off by day; its places from the props loaded
+  round the camera and hub-props.ts `groveLampionSpots`).
 - `lanterns` (boss_arenas.py, after `dress`, SEED + 9103: nothing else moves): a
   garland from clump to clump of the wall's first row (R + 48) all round the
   clearing, each between two clumps 28–46 px apart (its scale stretched to the
