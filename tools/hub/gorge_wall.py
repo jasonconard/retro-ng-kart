@@ -36,6 +36,10 @@ with riveted iron, the lane's steel deck across it, blue neon borders, bright ch
 along the lane's way (up), hazard stripes at its two ends; clear (alpha) off the lane
 on the two flat ends, the terrace and the plateau seen there.
 
+The fold, its lane, its image, its props' clearing and its check are wall_fold.py's
+(`WallFold`, any straight edge: Lava Works' furnace tower, lava_tower.py, is one more);
+this module gives the gorge's wall's numbers (WALL) and its lap across it.
+
 island1_map.py's export: `clear` (the props under the sheet's foot and on the lane's
 two flat ends removed), `fold` (features.json: the gorge's group's `antiGravity`).
 check_island.py runs `check` (through gorge_track.check: the lap unbroken across the
@@ -54,15 +58,15 @@ import sys
 
 import numpy as np
 
+from wall_fold import AFTER, BEFORE, COLOURS, RADIUS, WallFold, s_lane
+
 SEED = 1987 + 3300
 #: The wall's face (gorge.py): its foot's column, its rim's (px)
 FOOT_X = 19280.0
 RIM_X = 19264.0
 #: The fold: its pipes' radius, its flat start on the terrace and its flat end on the
-#: plateau (px; the track's first 24 px at the top are straight, gorge_track.py)
-RADIUS = 16.0
-BEFORE = 40.0
-AFTER = 32.0
+#: plateau (px; the track's first 24 px at the top are straight, gorge_track.py):
+#: wall_fold.py RADIUS, BEFORE, AFTER
 #: Its edge (the quarter pipe's start, RADIUS px out from the foot), the sheet's ends
 #: along the wall (px: north, south; the wall is flat from y 17 904 to 18 416)
 EDGE_X = FOOT_X + RADIUS
@@ -77,36 +81,24 @@ EXIT_Y = 17987.0
 BEND = 80.0
 BEND_FROM = 4.0
 BEND_UNDER = 2.0
-#: The lane's points in features.json: a point every STEP px
-STEP = 6.0
-#: Only a kart within this of the terrace's height is on the sheet (px:
-#: hub-climb.ts UNDER_LEVEL)
-UNDER_LEVEL = 24.0
-#: The props removed this far round the sheet's foot and the lane's flat ends (px)
-CLEAR = 8.0
-#: The image: its served path, its file, its texels a px, its colours
+#: (the lane's points in features.json every STEP px, the sheet's karts within
+#: UNDER_LEVEL px of the terrace's height, the props cleared CLEAR px round its foot
+#: and its lane's ends, the image's TEXELS, COLOURS and LOOK: wall_fold.py's)
+#: The image: its served path, its file
 TEXTURE = "assets/img/maps/gorge-wall.png"
 TEXTURE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "src",
                             "assets", "img", "maps", "gorge-wall.png")
-TEXELS = 2
-COLOURS = 48
 NEON = "#3aa8ff"
-PLATE_SHADES = [(86, 66, 52), (78, 60, 48), (94, 72, 56), (72, 56, 46)]
-PLATE_SEAM = (40, 31, 27)
-RIVET = (176, 136, 78)
-PLATE = (56.0, 40.0)
-DECK_SHADES = [(44, 50, 66), (48, 55, 72), (40, 46, 60), (52, 58, 76)]
-DECK_JOINT = (28, 32, 44)
-DECK_STEP = 14.0
-EDGE = (58, 168, 255)
-EDGE_CORE = (214, 240, 255)
-EDGE_WIDE = 5.0
-CHEVRON = (130, 214, 255)
-CHEVRON_STEP = 30.0
-CHEVRON_WIDE = 5.0
-CHEVRON_HALF = 30.0
-STRIPES = ((240, 188, 40), (30, 28, 30))
-STRIPE_END = 6.0
+#: The track's px past the edge where the lap's line starts on the wall (its end at
+#: the wall's foot, gorge_track.py WALL_FOOT: x 19 292)
+LINE_FROM = EDGE_X - 19292.0
+
+#: The wall: its edge from north to south (the cliff, west, on its right), its S lane
+WALL = WallFold(
+    "the gorge's wall", (EDGE_X, SHEET_Y[0]), (EDGE_X, SHEET_Y[1]),
+    s_lane(ENTRY_Y - SHEET_Y[0], EXIT_Y - SHEET_Y[0], BEND, BEND_FROM, BEND_UNDER),
+    (TEXTURE, TEXTURE_FILE), SEED, top="the plateau", half=HALF, line_from=LINE_FROM,
+    neon=NEON)
 
 
 def rise_of(base=50.0, top=270.0):
@@ -115,13 +107,13 @@ def rise_of(base=50.0, top=270.0):
 
 def depth_of(rise):
     """The sheet's length past its edge: its pipe, the wall, its bend, its flat end"""
-    return math.pi * RADIUS + max(0.0, rise - 2 * RADIUS) + AFTER
+    return WALL.depth_of(rise)
 
 
 def top_shift(rise):
     """How far a point of the sheet's flat end is drawn from its place on the map (px
     east): the wall's height unfolded, less the two pipes' reach"""
-    return depth_of(rise) - AFTER - 2 * RADIUS
+    return WALL.top_shift(rise)
 
 
 def lane(rise=220.0, step=2.0):
@@ -129,132 +121,48 @@ def lane(rise=220.0, step=2.0):
     distance along it. Straight up from the flat start, a bend north (toward the
     sheet's `from`), a straight across the face, the same bend back, straight up over
     the rim to the flat end"""
-    depth = depth_of(rise)
-    t_in, t_out = ENTRY_Y - SHEET_Y[0], EXIT_Y - SHEET_Y[0]
-    d1, d2 = BEND_FROM, depth - AFTER - BEND_UNDER
-    theta = math.radians(BEND)
-    sin, cos = math.sin(theta), math.cos(theta)
-    across, up = t_in - t_out, d2 - d1
-    # (2 r sin + L cos = up, 2 r (1 - cos) + L sin = across)
-    r = (across * cos - up * sin) / (2 * (1 - cos) * cos - 2 * sin * sin)
-    run = (up - 2 * r * sin) / cos
-    assert r > HALF and run > 0, (r, run)
-    pts = [(t_in, -BEFORE), (t_in, d1)]
-    n = max(2, int(r * theta / step))
-    for k in range(1, n + 1):
-        phi = theta * k / n
-        pts.append((t_in - r * (1 - math.cos(phi)), d1 + r * math.sin(phi)))
-    a = pts[-1]
-    b = (a[0] - run * sin, a[1] + run * cos)
-    for k in range(1, n + 1):
-        phi = theta * (1 - k / n)
-        pts.append((t_out + r * (1 - math.cos(phi)), d2 - r * math.sin(phi)))
-    assert abs(pts[len(pts) - n][0] - (b[0] - 0)) < r, "the lane's bends do not meet"
-    pts.append((t_out, depth))
-    line = np.array(pts, float)
-    seg = np.hypot(*np.diff(line, axis=0).T)
-    at = np.concatenate([[0], np.cumsum(seg)])
-    s = np.arange(0, at[-1] + step / 2, step)
-    s[-1] = at[-1]
-    return np.stack([np.interp(s, at, line[:, 0]), np.interp(s, at, line[:, 1])], 1), s, r
+    return WALL.lane(rise, step)
 
 
 def to_map(td):
     """Sheet points (t, d) on the map (px): where the physics has them"""
-    td = np.asarray(td, float)
-    return np.stack([EDGE_X - td[..., 1], SHEET_Y[0] + td[..., 0]], -1)
+    return WALL.to_map(td)
 
 
 def profile(d, rise):
     """The fold's profile at d px past its edge (world/antigravity.ts foldSection, an
     upward wall with a rise): how far in from the edge it is drawn, how high"""
-    d = np.asarray(d, float)
-    arc = RADIUS * math.pi / 2
-    straight = max(0.0, rise - 2 * RADIUS)
-    phi = np.clip(d, 0, arc) / RADIUS
-    along = np.where(d <= 0, d, RADIUS * np.sin(phi))
-    z = RADIUS * (1 - np.cos(phi))
-    z = z + np.clip(d - arc, 0, straight)
-    back = np.clip(d - arc - straight, 0, arc) / RADIUS
-    along = along + RADIUS * (1 - np.cos(back))
-    z = z + RADIUS * np.sin(back)
-    along = along + np.maximum(0, d - 2 * arc - straight)
-    return along, z
+    return WALL.profile(d, rise)
 
 
 def drawn(td, rise, base=0.0):
     """Sheet points (t, d) where they are seen: x, y (map px), height"""
-    td = np.asarray(td, float)
-    along, z = profile(td[..., 1], rise)
-    return np.stack([EDGE_X - along, SHEET_Y[0] + td[..., 0], base + z], -1)
+    return WALL.drawn(td, rise, base)
 
 
 def levels(heights, cell):
     """The terrace's level under the sheet's flat start, the plateau's over its flat
     end (px), from the island's heights"""
-    from boost_pads import height_at
-    foot = [height_at(heights, cell, EDGE_X + 8, y)
-            for y in np.arange(ENTRY_Y - HALF, ENTRY_Y + HALF + 1, 8)]
-    top = [height_at(heights, cell, RIM_X - 8, y)
-           for y in np.arange(EXIT_Y - HALF, EXIT_Y + HALF + 1, 8)]
-    return round(float(np.median(foot)), 1), round(float(np.median(top)), 1)
+    return WALL.levels(heights, cell)
 
 
 def fold(heights, cell):
     """The wall as an anti-gravity fold for features.json (island px), from the
     island's heights as laid"""
-    base, top = levels(heights, cell)
-    rise = round(top - base, 1)
-    line, s, _ = lane(rise)
-    at = np.arange(0, s[-1] + STEP / 2, STEP)
-    at[-1] = s[-1]
-    points = np.stack([np.interp(at, s, line[:, 0]), np.interp(at, s, line[:, 1])], 1)
-    return {
-        "kind": "fold",
-        # (its edge from north to south: the wall, west, on its right)
-        "from": [EDGE_X, SHEET_Y[0]], "to": [EDGE_X, SHEET_Y[1]],
-        "radius": RADIUS, "depth": round(depth_of(rise), 2),
-        "angle": -90, "rise": rise, "before": BEFORE, "shift": [0, 0], "base": base,
-        "under": True,
-        "lane": {"half": HALF,
-                 "points": [[round(float(t), 1), round(float(d), 1)] for t, d in points]},
-        "texture": TEXTURE, "neon": NEON,
-    }
+    return WALL.fold(heights, cell)
 
 
 def line(fold_):
     """The lap's line up the wall where the physics has it (map px, a point every
     2 px, from the track's end at the wall's foot to the sheet's end under the
     plateau), and the seam's move there (px: onto the plateau, where it is drawn)"""
-    td, _, _ = lane(fold_["rise"])
-    td = td[td[:, 1] >= (EDGE_X - 19292.0) - 1e-6]
-    return to_map(td), (top_shift(fold_["rise"]), 0.0)
-
-
-def _foot(x, y, margin):
-    """Map points under the sheet's foot (its pipe, out from the cliff) or on the
-    lane's flat start"""
-    along = (y >= SHEET_Y[0] - margin) & (y <= SHEET_Y[1] + margin)
-    pipe = along & (x >= FOOT_X - 4) & (x <= EDGE_X + margin)
-    start = (np.abs(y - ENTRY_Y) <= HALF + margin) & (x >= FOOT_X) & \
-        (x <= EDGE_X + BEFORE + margin)
-    return pipe | start
-
-
-def _top(x, y, margin):
-    """Map points on the lane's flat end on the plateau"""
-    return (np.abs(y - EXIT_Y) <= HALF + margin) & (x <= RIM_X + 4) & \
-        (x >= RIM_X - AFTER - margin)
+    return WALL.line(fold_)
 
 
 def clear(props, prop_types):
     """The export's: the props under the sheet's foot and on the lane's two flat ends
     removed. Returns the props, how many went"""
-    if not props:
-        return props, 0
-    xy = np.array([[p[1], p[2]] for p in props], float)
-    gone = _foot(xy[:, 0], xy[:, 1], CLEAR) | _top(xy[:, 0], xy[:, 1], CLEAR)
-    return [p for p, g in zip(props, gone) if not g], int(gone.sum())
+    return WALL.clear(props, prop_types)
 
 
 def group_fold(groups):
@@ -272,67 +180,30 @@ def check(fold_, heights, cell, props=None, prop_types=None, attrs=None):
     the sheet, the terrace level under its foot, the plateau level under its flat end;
     the lane inside the sheet with its borders, its bends wider than its half; nothing
     standing under the sheet's foot nor on the lane's ends; the lap's line from the
-    track's end to the track's start, the seam counted"""
-    from boost_pads import height_at
+    track's end to the track's start, the seam counted (wall_fold.py WallFold.check)"""
     from gorge_track import WALL_FOOT, WALL_TOP
-    problems, report = [], {}
-    if fold_ is None:
-        return ["the gorge's wall is not in features.json"], report
-    base, rise = fold_["base"], fold_["rise"]
-    ys = np.arange(SHEET_Y[0], SHEET_Y[1] + 1, 8.0)
-    foot = np.array([[height_at(heights, cell, x, y) for y in ys]
-                     for x in (FOOT_X, EDGE_X, EDGE_X + 16)])
-    rim = np.array([[height_at(heights, cell, x, y) for y in ys]
-                    for x in (RIM_X, RIM_X - 16)])
-    if np.abs(foot - base).max() > 0.5:
-        problems.append("the gorge's wall: its foot not level at %.1f px (%.1f..%.1f)" % (
-            base, foot.min(), foot.max()))
-    if np.abs(rim - base - rise).max() > 0.5:
-        problems.append("the gorge's wall: its rim not level at %.1f px (%.1f..%.1f)" % (
-            base + rise, rim.min(), rim.max()))
-    start = np.array([height_at(heights, cell, x, y)
-                      for x in np.arange(EDGE_X, EDGE_X + BEFORE + 1, 8)
-                      for y in np.arange(ENTRY_Y - HALF, ENTRY_Y + HALF + 1, 8)])
-    if np.abs(start - base).max() > 0.5:
-        problems.append("the gorge's wall: its flat start not level (%.1f..%.1f)" % (
-            start.min(), start.max()))
-    end = np.array([height_at(heights, cell, x, y)
-                    for x in np.arange(RIM_X - AFTER - 16, RIM_X + 1, 8)
-                    for y in np.arange(EXIT_Y - HALF, EXIT_Y + HALF + 1, 8)])
-    if np.abs(end - base - rise).max() > 0.5:
-        problems.append("the gorge's wall: its flat end not level (%.1f..%.1f)" % (
-            end.min(), end.max()))
-    td, s, radius = lane(rise)
-    length = SHEET_Y[1] - SHEET_Y[0]
-    if td[:, 0].min() - HALF < 8 or td[:, 0].max() + HALF > length - 8:
-        problems.append("the gorge's wall: its lane out of its sheet")
-    if radius - HALF < 40:
-        problems.append("the gorge's wall: its bends' inner edge %.0f px" % (
-            radius - HALF))
-    if abs(fold_["depth"] - depth_of(rise)) > 0.1 or fold_["lane"]["half"] != HALF:
-        problems.append("the gorge's wall: features.json's fold is not this module's")
-    # The lap across it: the track's end, the lane, the seam, the track's start
-    xy, (sx, sy) = line(fold_)
-    gaps = (float(np.hypot(*(xy[0] - np.array(WALL_FOOT)))),
-            float(np.hypot(xy[-1][0] + sx - (WALL_TOP[0] - 24.0),
-                           xy[-1][1] + sy - WALL_TOP[1])))
-    seen = drawn(td[-1], rise, base)
-    if max(gaps) > 2.0 or abs(seen[0] - (xy[-1][0] + sx)) > 0.5:
-        problems.append("the gorge's wall: its line %.1f px from the track's end, "
+    joints = {}
+
+    def lap(f):
+        # The lap across it: the track's end, the lane, the seam, the track's start
+        xy, (sx, sy) = line(f)
+        gaps = (float(np.hypot(*(xy[0] - np.array(WALL_FOOT)))),
+                float(np.hypot(xy[-1][0] + sx - (WALL_TOP[0] - 24.0),
+                               xy[-1][1] + sy - WALL_TOP[1])))
+        td, _, _ = lane(f["rise"])
+        seen = drawn(td[-1], f["rise"], f["base"])
+        more = []
+        if max(gaps) > 2.0 or abs(seen[0] - (xy[-1][0] + sx)) > 0.5:
+            more.append("the gorge's wall: its line %.1f px from the track's end, "
                         "%.1f px from its start past the seam" % gaps)
-    if props:
-        pxy = np.array([[p[1], p[2]] for p in props], float)
-        near = _foot(pxy[:, 0], pxy[:, 1], 0) | _top(pxy[:, 0], pxy[:, 1], 0)
-        for k in np.flatnonzero(near):
-            problems.append("the gorge's wall: a prop (%s) at (%.0f, %.0f) in its way" % (
-                prop_types[props[k][0]] if prop_types else props[k][0], *pxy[k]))
-    report["wall"] = "a lane of %d px (%d wide, bends of %d px, %d at their inner " \
-        "edge) up %d px from %.1f, its sheet %d x %d px unfolded under the plateau, " \
-        "the seam %.1f px; joints %.1f px at most" % (
-            s[-1], 2 * HALF, radius, radius - HALF, rise, base, length,
-            fold_["depth"] + BEFORE, sx, max(gaps))
-    report["length"] = float(_along(xy)[-1])
-    report["gap"] = max(gaps)
+        joints["xy"] = xy
+        joints["gap"] = max(gaps)
+        return more, max(gaps), (sx, sy)
+
+    problems, report = WALL.check(fold_, heights, cell, props, prop_types, lap)
+    if "xy" in joints:
+        report["length"] = float(_along(joints["xy"])[-1])
+        report["gap"] = joints["gap"]
     return problems, report
 
 
@@ -343,62 +214,7 @@ def _along(xy):
 def texture(rise=220.0):
     """The sheet's image (RGBA): its columns along the edge from the north, its rows
     from the flat start (the top row) up to the flat end"""
-    from scipy.spatial import cKDTree
-    depth = depth_of(rise)
-    length = SHEET_Y[1] - SHEET_Y[0]
-    w, h = int(round(length * TEXELS)), int(round((depth + BEFORE) * TEXELS))
-    J, I = np.mgrid[0:h, 0:w]
-    t = (I + 0.5) / w * length
-    d = (J + 0.5) / h * (depth + BEFORE) - BEFORE
-    g = np.random.default_rng(SEED)
-    td, s, _ = lane(rise, 1.0)
-    dist, k = cKDTree(td).query(np.stack([t.ravel(), d.ravel()], 1))
-    dist, k = dist.reshape(t.shape), k.reshape(t.shape)
-    along = s[k]
-    # (its side of the line: the line's way turned)
-    way = np.gradient(td, axis=0)
-    way /= np.hypot(way[:, 0], way[:, 1])[:, None]
-    side = (t - td[k, 0]) * -way[k, 1] + (d - td[k, 1]) * way[k, 0]
-    grain = np.kron(g.random((h // 2 + 1, w // 2 + 1)), np.ones((2, 2)))[:h, :w]
-
-    # The cliff's plates: rows of riveted iron, every other row half a plate along
-    row = np.floor((d + BEFORE) / PLATE[1])
-    col_at = t + (row % 2) * PLATE[0] / 2
-    col = np.floor(col_at / PLATE[0])
-    shade = g.integers(0, len(PLATE_SHADES), (int(row.max()) + 2, int(col.max()) + 2))
-    img = np.array(PLATE_SHADES, float)[shade[row.astype(int), col.astype(int)]]
-    img *= (0.9 + 0.2 * grain)[..., None]
-    u, v = col_at % PLATE[0], (d + BEFORE) % PLATE[1]
-    seam = (u < 1.0) | (v < 1.0)
-    img[seam] = PLATE_SEAM
-    rivet = ((np.abs(u - 5) < 1.0) | (np.abs(u - PLATE[0] + 4) < 1.0)) & \
-        ((np.abs(v - 5) < 1.0) | (np.abs(v - PLATE[1] + 4) < 1.0))
-    img[rivet] = RIVET
-
-    # The lane: a steel deck in strips across its way, its neon borders, its chevrons
-    on = dist <= HALF
-    strip = np.floor(along / DECK_STEP).astype(int)
-    tone = g.integers(0, len(DECK_SHADES), strip.max() + 2)
-    deck = np.array(DECK_SHADES, float)[tone[strip]] * (0.92 + 0.16 * grain)[..., None]
-    deck[(along % DECK_STEP) < 1.0] = DECK_JOINT
-    chevron = (np.abs(side) <= CHEVRON_HALF) & \
-        ((along + np.abs(side) * 0.8) % CHEVRON_STEP < CHEVRON_WIDE)
-    deck[chevron] = CHEVRON
-    ends = (along < STRIPE_END) | (along > s[-1] - STRIPE_END)
-    stripe = np.floor((side + along) / 6) % 2 == 0
-    deck[ends & stripe] = STRIPES[0]
-    deck[ends & ~stripe] = STRIPES[1]
-    border = dist >= HALF - EDGE_WIDE
-    deck[border] = EDGE
-    deck[np.abs(dist - (HALF - EDGE_WIDE / 2)) < 1.0] = EDGE_CORE
-    img[on] = deck[on]
-    # (a dark shadow line just outside the border: the lane stands out of the plates)
-    img[(dist > HALF) & (dist <= HALF + 2)] = PLATE_SEAM
-
-    # Clear off the lane on the two flat ends (the terrace's and the plateau's ground)
-    alpha = np.full(t.shape, 255.0)
-    alpha[((d < 0) | (d > depth - AFTER)) & ~on] = 0
-    return np.dstack([np.clip(np.round(img), 0, 255), alpha]).astype(np.uint8)
+    return WALL.texture(rise)
 
 
 def views(info, heights, fold_, out_dir):

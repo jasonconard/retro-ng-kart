@@ -224,8 +224,8 @@ TUNNEL = tuple(_abs(S3))
 #: The jump's flight: from the ramp's lip to the landing's first point (map px; the
 #: rings along it: a later step)
 FLIGHT = (_abs([TAKE_OFF])[0], _abs([LANDING_START])[0])
-#: The tower's wall: its lane seen from above (the fold, gorge_wall.py's way: a later
-#: step), from its foot to its top
+#: The tower's wall: its lane seen from above, from its foot to its top (roughly: the
+#: fold, its S up the face and the roof's road are lava_tower.py's)
 WALL = _abs(S8)
 #: The decks (decks.py DECKS' format, laid by decks.py lay_decks after its own:
 #: island_decks): the lacets on trestles, the foundry's high deck and its ramp (its end
@@ -277,12 +277,9 @@ DECK_SPECS = [
 #: the wall's top (remove it then; the tunnel 3's mouths: lava_arch.py's ground)
 PAD = 40.0
 PAD_SIDE = 64.0
-LANDINGS = [
-    {"id": "wall-top", "a": tuple(np.array(WALL[-1][:2]) - 48.0 * (
-        np.array(WALL[-1][:2]) - np.array(WALL[-2][:2])) / np.hypot(
-        *(np.array(WALL[-1][:2]) - np.array(WALL[-2][:2])))), "b": WALL[-1][:2],
-     "half": HALF + 24.0, "z": WALL_TOP},
-]
+#: (none now: the wall's top, its first 60 px at WALL_TOP, the tower's roof,
+#: lava_tower.py)
+LANDINGS = []
 #: The lap's order: (id, kind)
 LAP = [("lw-tribunes", "ground"), ("lw-lacets", "deck"), ("tunnel", "tunnel"),
        ("lw-pont", "deck"), ("flight", "flight"), ("lw-reception", "deck"),
@@ -357,10 +354,10 @@ DECK_CLEAR = 40.0
 JOINT_GAP = 2.0
 JOINT_STEP = 2.0
 #: A piece's ground off its profile (px: the two lanes side by side, a cell across their
-#: gap, the roads' evening); its last px before the tower's wall (not laid yet: the
-#: floor beyond its end) left out
+#: gap, the roads' evening); its last px before the tower's wall left out (none: the
+#: tower's forecourt at its level beyond its end, lava_tower.py)
 PROFILE_OFF = 3.0
-WALL_END = 48.0
+WALL_END = 0.0
 LEG_INSET = 8.0
 MAX_SPAN = 150.0
 #: ...the helix's posts: off the roadway, this far beyond its edges (px)
