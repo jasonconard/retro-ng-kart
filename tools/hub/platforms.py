@@ -98,9 +98,11 @@ GRAVITY = 0.022
 #: third: a boost pad's 1.5), RING_TIME ticks (hub-rings.ts RING_BOOST.time, 1 500 ms
 #: at 60 ticks a second), and RING_LIFT px a tick more vertical speed. The factor
 #: replaces a boost the kart has (the stronger kept): a flight faster than RING_TOP
-#: (150cc's full speed) taken as RING_TOP boosted
+#: (px a tick: over 150cc's full speed, under 200cc's) taken as RING_TOP boosted, its
+#: flight never faster than RING_TOP x 1.5 by the rings (hub-rings.ts RING_BOOST.top,
+#: ringBonus: the same)
 RING_KART = 5.0
-RING_TOP = 1.6
+RING_TOP = 2.0
 RING_STEP = 1.0 / 6.0
 RING_LIFT = 0.1
 RING_TIME = 90

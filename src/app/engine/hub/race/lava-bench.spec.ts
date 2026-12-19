@@ -18,6 +18,7 @@ import {
 } from "../hub-features";
 import { LavaPhase, LavaRise } from "../hub-lava-rise";
 import { HubLanes } from "../hub-lanes";
+import { HubRings, RING_BOOST, ringBonus } from "../hub-rings";
 import { TunnelTerrain } from "../hub-tunnels";
 import { Island } from "../island";
 import { FALL_GAP, HubRace, HubRaceHost, HubRaceNotice } from "./hub-race";
@@ -29,8 +30,10 @@ import { HubRaceCourse, lineLevel, loadRaces } from "./hub-race-data";
  * landing, the spiral, the grates; the tunnel 3; the twisted ribbons; the furnace
  * tower's anti-gravity wall and its seam: the hub's terrain, TunnelTerrain,
  * HubFeatures), as island-races-bench.spec.ts drives the other races: the AI karts
- * round the whole lap at 200cc, none stuck, none fallen in the spiral; the rings'
- * jump cleared at full speed; missed at a crawl, a fall carried back to the last
+ * round the whole lap at 200cc, none stuck, none fallen in the spiral, no knock on
+ * its walls; the spiral driven flat out at 200cc by a player's hands; the rings' jump
+ * cleared at full speed, at 200cc's top speed with and without its rings onto the
+ * landing, no checkpoint missed; missed at a crawl, a fall carried back to the last
  * checkpoint at once; the rising lava over the twisted ribbons' low lane (its cycle
  * from the start: the AIs take the dry lane, none falls in over two laps; a kart left
  * on the low lane falls in, put back on the ribbons' entry); on the conveyor belts (the high deck's, the grates'), the AIs
@@ -59,8 +62,13 @@ const RULES: Rules = {
 };
 /** The ground loaded round the dome's box this much further (px) */
 const AROUND = 300;
-/** The spiral (tools/hub/lava_track.py SPIRAL, SPIRAL_R): its middle, its reach (px) */
-const SPIRAL = { x: 22_947, y: 4897, reach: 150 + 52 + 24 };
+/**
+ * The spiral (tools/hub/lava_track.py SPIRAL, SPIRAL_R: 200, 150 at first, too tight
+ * at 200cc): its middle, its radius, its reach (px)
+ */
+const SPIRAL = { x: 22_943.4, y: 4950.7, r: 200, reach: 200 + 52 + 24 };
+/** Just under the crater's floor (volcano_crater.py FLOOR_H: 170), the spiral's foot */
+const FLOOR_Z = 169;
 /** The landing's level (lava_track.py LANDING_Z), the lip's (RAMP_TOP) */
 const LANDING_Z = 395;
 const RAMP_TOP = 485;
@@ -69,6 +77,11 @@ const RAMP_TOP = 485;
  * ticks, 58 to 71 s, the lap ~8 400 px; none carried back, every one over the jump)
  */
 const MOST_200 = 4800;
+/**
+ * The spiral driven flat out at 200cc along the line (a player's hands, no brake):
+ * its walls knocked this many times at most
+ */
+const KNOCKS_FLAT_OUT = 2;
 /** Carried back this many times at most over the lap, every kart together */
 const CARRIED_MOST = 2;
 /** Its dangers' group (tools/hub/lava_hazards.py: the ladles, the spouts, the bombs) */
@@ -104,6 +117,40 @@ function heading(course: HubRaceCourse, index: number): number {
   const a = points[index];
   const b = points[index + 1];
   return (Math.atan2(b.x - a.x, b.y - a.y) * 180) / Math.PI;
+}
+
+/** Steering: the point of the line aimed at this far ahead (points), the dead band (degrees) */
+const AIM_AHEAD = 6;
+const DEAD_BAND = 1.5;
+
+/**
+ * A player's hands, flat out (no brake, no drift) along the racing line: the wheel
+ * turned toward its point AIM_AHEAD points ahead of the nearest one (followed along)
+ */
+function steering(course: HubRaceCourse, racer: Racer) {
+  const points = course.racingLine.points;
+  let at = -1;
+  return () => {
+    const from = at < 0 ? 0 : at;
+    const to = at < 0 ? points.length : Math.min(points.length, at + 20);
+    let best = Infinity;
+    for (let i = from; i < to; i++) {
+      const d = Math.hypot(points[i].x - racer.x, points[i].y - racer.y);
+      if (d < best) {
+        best = d;
+        at = i;
+      }
+    }
+    const aim = points[Math.min(points.length - 1, at + AIM_AHEAD)];
+    const want = (Math.atan2(aim.x - racer.x, aim.y - racer.y) * 180) / Math.PI;
+    const off = ((want - racer.rotation + 540) % 360) - 180;
+    return {
+      [MoveAction.go_forward]: true,
+      [MoveAction.turn_left]: off > DEAD_BAND,
+      [MoveAction.turn_right]: off < -DEAD_BAND,
+      [MoveAction.no_turn]: Math.abs(off) <= DEAD_BAND,
+    };
+  };
 }
 
 describe("Lava Works' race in the crater: the AIs round the lap, the jump, the falls", () => {
@@ -163,6 +210,12 @@ describe("Lava Works' race in the crater: the AIs round the lap, the jump, the f
       flooded?: Racer[];
       laps?: number;
       dangers?: boolean;
+      /** The jump's rings (the island's decks'), a kart through one boosted (HubService.throughRings) */
+      rings?: boolean;
+      /** The player's driver (the first one's by default) */
+      driver?: Driver;
+      /** The player steered along the racing line, flat out (else straight on) */
+      steer?: boolean;
     } = {}
   ): Promise<Bench & { hits: () => number }> {
     const dangers = options.dangers ?? false;
@@ -242,7 +295,7 @@ describe("Lava Works' race in the crater: the AIs round the lap, the jump, the f
     const player = gridRacer(
       race.checkpoints,
       RULES.difficulty,
-      drivers[0],
+      options.driver ?? drivers[0],
       race.grid[7],
       race.start.direction,
       {}
@@ -259,6 +312,13 @@ describe("Lava Works' race in the crater: the AIs round the lap, the jump, the f
       racerService.resetHeight(racer);
     }
     const carried: [Racer, HubRaceNotice, number, number][] = [];
+    const rings = options.rings
+      ? new HubRings(
+          new Scene(),
+          (island.info.decks ?? []).flatMap((deck) => deck.rings ?? [])
+        )
+      : null;
+    const steer = options.steer ? steering(race, player) : null;
     const host: HubRaceHost = {
       applyActions: (racer, actions) => {
         terrain.attend(racer.h);
@@ -301,6 +361,19 @@ describe("Lava Works' race in the crater: the AIs round the lap, the jump, the f
       updateHeight: (racer) => {
         terrain.attend(racer.h);
         racerService.updateHeight(racer);
+        // (through a ring: HubService.throughRings)
+        const count = rings?.tick(racer, now) ?? 0;
+        if (count > 0) {
+          const bonus = ringBonus(
+            racer.bonus,
+            count,
+            Math.abs(racer.speed) / (racer.bonus || 1)
+          );
+          if (bonus > racer.bonus) {
+            racerService.setBonus(racer, bonus, RING_BOOST.time);
+          }
+          racer.vz += RING_BOOST.lift;
+        }
       },
       resetHeight: (racer, level) => {
         if (level === undefined) {
@@ -317,11 +390,12 @@ describe("Lava Works' race in the crater: the AIs round the lap, the jump, the f
       },
       setBonus: (racer, amount, duration) =>
         racerService.setBonus(racer, amount, duration),
-      // (the player: straight on, flat out)
-      playerActions: () => ({
-        [MoveAction.go_forward]: true,
-        [MoveAction.no_turn]: true,
-      }),
+      // (the player: straight on, or steered along the line, flat out)
+      playerActions: () =>
+        steer?.() ?? {
+          [MoveAction.go_forward]: true,
+          [MoveAction.no_turn]: true,
+        },
       heightAt: (x, y) => terrain.heightAt(x, y),
       ground: (x, y) => terrain.ground(x, y),
       isWater: (x, y) =>
@@ -432,6 +506,7 @@ describe("Lava Works' race in the crater: the AIs round the lap, the jump, the f
         racerService.course = null;
         hubFeatures.dispose();
         lanes.dispose();
+        rings?.dispose();
       },
     };
   }
@@ -481,6 +556,9 @@ describe("Lava Works' race in the crater: the AIs round the lap, the jump, the f
     const ais = b.racers.slice(1);
     const falls = new Map(ais.map((r) => [r, r.falls]));
     const spiralFalls: [string, number, number][] = [];
+    // (their knocks on the spiral's walls)
+    const knocks = new Map(ais.map((r) => [r, r.wallHits]));
+    let spiralKnocks = 0;
     let ticks = 0;
     let landed = 0;
     const flying = new Set<Racer>();
@@ -495,6 +573,14 @@ describe("Lava Works' race in the crater: the AIs round the lap, the jump, the f
           fast++;
         } else if ((racer.belt ?? 1) < 1) {
           slow++;
+        }
+        if (racer.wallHits !== knocks.get(racer)) {
+          knocks.set(racer, racer.wallHits);
+          if (
+            Math.hypot(racer.x - SPIRAL.x, racer.y - SPIRAL.y) < SPIRAL.reach
+          ) {
+            spiralKnocks++;
+          }
         }
         if (racer.falls !== falls.get(racer)) {
           falls.set(racer, racer.falls);
@@ -530,6 +616,8 @@ describe("Lava Works' race in the crater: the AIs round the lap, the jump, the f
     ).toBeLessThanOrEqual(CARRIED_MOST);
     expect(spiral).toEqual([]);
     expect(spiralFalls).toEqual([]);
+    // (down the spiral without a knock on its walls, the seven of them)
+    expect(spiralKnocks).toBe(0);
     // (every one over the jump and onto the landing)
     expect(landed).toBeGreaterThanOrEqual(7);
     // (the belts driven, the fast lane picked: today 1 696 fast ticks for 48 slow,
@@ -797,4 +885,131 @@ describe("Lava Works' race in the crater: the AIs round the lap, the jump, the f
     // today 7)
     expect(onDry.size).toBeGreaterThan(2);
   }, 180_000);
+  /** The fastest driver of all (its speed stat the highest): 200cc's top speed */
+  function fastest(): Driver {
+    return drivers.reduce((a, b) => (b.stats.speed > a.stats.speed ? b : a));
+  }
+
+  /** Where a point (x, y) lies on a deck's line: px along it from its start, px off it */
+  function onDeck(id: string, x: number, y: number) {
+    const deck = (island.info.decks ?? []).find((d) => d.id === id)!;
+    const [a, b] = [deck.line[0], deck.line.at(-1)];
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const ux = (b[0] - a[0]) / length;
+    const uy = (b[1] - a[1]) / length;
+    const along = (x - a[0]) * ux + (y - a[1]) * uy;
+    const across = -(x - a[0]) * uy + (y - a[1]) * ux;
+    return { along, across, length, half: deck.half };
+  }
+
+  for (const rings of [true, false]) {
+    it(`the jump at 200cc's top speed ${rings ? "through its rings" : "without its rings"}: down on the landing, no checkpoint missed`, async () => {
+      if (!course) {
+        return;
+      }
+      // (steered along the line: dead on the jump's axis over the ramp)
+      const b = await bench(course, 0, Infinity, {
+        rings,
+        driver: fastest(),
+        steer: true,
+      });
+      const player = b.racers[0];
+      const points = course.racingLine.points;
+      const indexes = course.racingLine.checkpointIndexes!;
+      const lip = points.findIndex(
+        (_, i) => (course!.heights![i] ?? 0) >= RAMP_TOP - 1
+      );
+      // (240 px before the lip on the high deck, at its top speed)
+      const next = place(b, player, lip - 40, topSpeed(player));
+      player.accelerationLevel = topSpeed(player) * player.difficulty;
+      let flew = false;
+      let landed: { x: number; y: number; h: number } | null = null;
+      let speed = 0;
+      let flying = 0;
+      let air = 0;
+      let ticks = 0;
+      const spiralFirst = indexes.findIndex((i) => i > lip);
+      while (ticks < 600 && player.nbCheckpoint <= spiralFirst) {
+        b.tick();
+        ticks++;
+        // (its speeds in the air, past its take-off's tick)
+        if (player.airborne) {
+          air++;
+          speed = air === 2 ? player.speed : speed;
+          flying = air >= 2 ? Math.max(flying, player.speed) : flying;
+        }
+        flew ||= player.airborne;
+        if (flew && !player.airborne && !landed) {
+          landed = { x: player.x, y: player.y, h: player.h };
+        }
+      }
+      b.dispose();
+      // (its top speed off the lip, 2.6 px a tick or more: 200cc's)
+      expect(speed).toBeGreaterThan(2.5);
+      // (through its rings: boosted up to their cap, RING_BOOST.top x 1.5)
+      if (rings) {
+        expect(flying).toBeCloseTo(RING_BOOST.top * 1.5, 1);
+      } else {
+        expect(flying).toBeCloseTo(speed, 1);
+      }
+      expect(b.carried.map(([, why]) => why)).toEqual([]);
+      expect(landed).not.toBeNull();
+      expect(Math.abs(landed!.h - LANDING_Z)).toBeLessThan(2);
+      const on = onDeck("lw-reception", landed!.x, landed!.y);
+      expect(on.along).toBeGreaterThan(0);
+      expect(on.along).toBeLessThan(on.length);
+      expect(Math.abs(on.across)).toBeLessThan(on.half);
+      // (no checkpoint between the ramp's and the spiral's first, past every landing)
+      expect(next).toBe(spiralFirst);
+      expect(player.nbCheckpoint).toBe(spiralFirst + 1);
+    }, 30_000);
+  }
+
+  it("the spiral driven flat out at 200cc by a player's hands: hardly a knock on its walls", async () => {
+    if (!course) {
+      return;
+    }
+    const b = await bench(course, 0, Infinity, {
+      driver: fastest(),
+      steer: true,
+    });
+    const player = b.racers[0];
+    const points = course.racingLine.points;
+    // (from the landing's end, at the spiral's top floor, down to its foot)
+    const inside = (i: number) =>
+      Math.hypot(points[i].x - SPIRAL.x, points[i].y - SPIRAL.y) <
+      SPIRAL.r - 20;
+    const near = points.map(
+      (p) => Math.hypot(p.x - SPIRAL.x, p.y - SPIRAL.y) < SPIRAL.reach
+    );
+    const first = near.findIndex(
+      (n, i) => n && !inside(i) && (course!.heights![i] ?? 0) > LANDING_Z - 2
+    );
+    // (out of it: through the ribbons' entry's checkpoint, the first past its foot)
+    const indexes = course.racingLine.checkpointIndexes!;
+    const out = indexes.findIndex(
+      (i) => i > first && (course!.heights![i] ?? 0) < FLOOR_Z
+    );
+    place(b, player, first, topSpeed(player));
+    player.accelerationLevel = topSpeed(player) * player.difficulty;
+    const hits = player.wallHits;
+    let ticks = 0;
+    let slowest = Infinity;
+    while (
+      ticks < 2000 &&
+      player.nbCheckpoint <= out &&
+      b.carried.length === 0
+    ) {
+      b.tick();
+      ticks++;
+      slowest = ticks > 10 ? Math.min(slowest, player.speed) : slowest;
+    }
+    b.dispose();
+    const knocks = player.wallHits - hits;
+    expect(b.carried.map(([, why]) => why)).toEqual([]);
+    expect(player.nbCheckpoint).toBe(out + 1);
+    // (today: none, KNOCKS_FLAT_OUT at most; its speed never under half its top)
+    expect(knocks).toBeLessThanOrEqual(KNOCKS_FLAT_OUT);
+    expect(slowest).toBeGreaterThan(topSpeed(player) / 2);
+  }, 30_000);
 });
