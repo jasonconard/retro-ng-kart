@@ -4877,8 +4877,8 @@ Step 3 of Gorge rouage (see "Gorge rouage"): the mechanism, and two decks to try
   platform). Two decks, or two turns of one, may lie one over the other: each kart is
   on the one it came by (the highest it can step onto at its height).
 - **Its styles**: `trestle`, `iron` (the same bents and rails in dark iron, planks on
-  top: Gorge rouage's north-west viaduct), `stone` and `suspended` (a rope bridge, see
-  below); `span` sets a deck's piers closer than 96 px (the stone bridge's: 60).
+  top: Gorge rouage's north-west viaduct), `stone`, `suspended` (a rope bridge, see
+  below) and `helix` (a spiral ramp, see below); `span` sets a deck's piers closer than 96 px (the stone bridge's: 60).
 - **A rope bridge** (`suspended`): no pier between its two ends, but a portal at each
   (`_portals`, island.json's `piers`: its end, the posts' top PORTAL 34 px over the
   deck, its two posts PORTAL_OUT 5 px beyond its rims on the ground). `sag` droops it
@@ -4932,14 +4932,63 @@ Step 3 of Gorge rouage (see "Gorge rouage"): the mechanism, and two decks to try
   ravines of the north mountain are shallow (60 px at most across 120 to 300 px,
   searched along its trails and over its whole range): this one is the deepest with a
   place at one end and level ground at both.
+- **A helix** (`helix`, for Lava Works' spiral; none laid yet): a spiral ramp of
+  steel, its floors one over the other. Described by `helix` instead of `line`:
+  `{"centre": (x, y), "radius": 150, "from": 0, "turns": 2.5, "way": 1}` (its centre
+  line's radius, its start's angle in degrees, 0 east, 90 south; `way` 1: the angle
+  growing, clockwise seen from above), with `profile` and `half` as any deck's, e.g.
+  `{"id": "lava-spiral", "style": "helix", "half": 52.0, "helix": {...}, "profile":
+  [(0, "ground"), (8, "ground"), (-200, 320.2), (-1, 320.2)]}`. Banked toward its
+  centre by default (`HELIX_BANK` 5 %, eased in over 160 px from each end). No pier
+  under its roadway: at 12 angles round it (`HELIX_STATIONS`, half a step off its
+  ends: none where a kart drives on or off), a straight column 8 px square
+  (`COLUMN`) 3 px beyond its outer rim and one as far inside its inner rim (83 and
+  217 px from the centre for a radius of 150), from the ground up to its highest
+  floor at that angle (island.json's `piers`: the station on that floor, its height,
+  the left then right column's foot), and a mast 24 px square at its centre, 30 px
+  over its top (island.json's `mast`: x, y, top, ground, side). Its columns and mast
+  stop a kart as a bent's legs do (hub-platforms.ts `pier`, a disc of half their side
+  + 3 px: `postReach`); no MAX_SPAN; its floors DECK_CLEAR (40) px apart at least
+  (its own crossing check: 88 px a turn is 9.3 % at a radius of 150). Drawn: steel
+  plates, a low wall a side (7 px: yellow and black bands toward the way, an orange
+  neon strip on its top, glowing at night), brackets from each column under each
+  floor passing it, the columns banded at their feet, the mast with a red beacon:
+  ~1 300 triangles a floor (a turn), columns included (3 260 for 2.5 turns). Leave
+  its top level over its last ~200 px when a deck joins it there: that deck,
+  tangent to it, lies over its last turn a long way, and would else be a few px
+  over it (a wall, PLATFORM_HEADROOM; DECK_CLEAR).
+- **A lip** (`lip`: "start" or "end"): that end of a deck left in the air, a jump.
+  No level DECK_END beyond it (decks.py `deck_at`, hub-platforms.ts `onDeck`), its
+  profile's last grade kept to the very end (`_eased`: not eased level): the kart
+  leaves it with the vertical speed its grade gives it (racer.service.ts
+  updateHeight: min(grade × speed, MAX_RISE)). Its flight (`lip_landing`:
+  platforms.py `simulate`, its `floor` the decks' and the ground's) is checked at
+  every speed of FLIGHT_SPEEDS and at LIP_FULL (1.4 and 1.6 px a tick, 100cc and
+  150cc): at full speed it lands on its `land` deck if named, else on a deck's lane
+  or dry ground; at any speed never on a rail nor off the island (the lava, the
+  water, the ground: fished out). Its reception may be a deck whose end is in the
+  air too (`catch`: "start" or "end"; a lip must land on it at full speed). Both
+  ends get 6 yellow and black bands across the roadway (12 triangles). E.g. `{"id":
+  "lava-jump", "style": "iron", "half": 52.0, "line": [(3000, 3500), (3600, 3500)],
+  "profile": [(0, "ground"), (8, "ground"), (-120, 148.0), (-1, 160.0)], "lip": "end",
+  "land": "lava-landing"}` and `{"id": "lava-landing", ..., "line": [(3640, 3500),
+  (4160, 3500)], "profile": [(0, 150.0), (-8, "ground"), (-1, "ground")], "catch":
+  "start"}`: 10 % up to 160 px, 40 px of lava, landed at 1.4 px a tick 57 px beyond
+  the lip, in the lava at 0.6.
 - `check_island.py` (`deck_faults`): the ends level with the ground (2 px on the axis,
-  6 across) or with the deck they join, the grade, the radius, the ground never more
-  than 1.5 px through a deck, the piers' feet on the ground, none on a road, in deep
-  water or through another deck, no stretch over 150 px without a pier (a rope
-  bridge's span excepted), 40 px of room
-  over a road and over another deck, nothing standing through a deck.
-  `python tools/hub/decks.py [island dir] [--views DIR]` checks an exported island's
-  decks alone and draws `etape3-dessus.png` and `etape3-profil.png`.
+  6 across) or with the deck they join (a lip's and a reception's excepted), the
+  grade, the radius, the ground never more than 1.5 px through a deck, the piers'
+  feet on the ground, none on a road, in deep water or through another deck, no
+  stretch over 150 px without a pier (a rope bridge's span and a helix excepted), a
+  helix's columns never under its roadway and its mast on the ground, 40 px of room
+  over a road and over another deck, nothing standing through a deck, a lip's
+  flight. `python tools/hub/decks.py [island dir] [--views DIR]` checks an exported
+  island's decks alone and draws `etape3-dessus.png` and `etape3-profil.png`;
+  `python tools/hub/decks.py --selftest [out.json]` lays the test decks (`TEST_*`: a
+  helix and the rope bridge off its top onto a plateau, a helix too tight, 30 px a
+  turn, a lip over a lava pool and its reception) on a made-up island
+  (`test_island`) and checks that `deck_faults` passes the good ones and tells the
+  tight helix (it crosses itself) and a reception too far.
 
 ### Windows lit at night (no tool: the models)
 
