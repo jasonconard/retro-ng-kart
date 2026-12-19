@@ -15,6 +15,17 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.57",
+    date: "2026-12-19",
+    notes: [
+      "Nouveau boss : Wukong, le roi singe, t'attend dans la bambouseraie des Collines sakura quand tu as découvert 80 % de la zone.",
+      "Wukong : un combat en 4 phases, avec des éclairs, un coup de bâton en arc, des braises, des pics de roche, des rochers explosifs et, pour finir, trois Wukong à la fois.",
+      "Wukong : il ne se laisse toucher que posé sur un bambou, juste après son coup de bâton ou quand il se pose au sol.",
+      "L'île : la bambouseraie a sa clairière, son temple en ruine et des lampions qui l'éclairent la nuit. Elle est aussi un nouveau lieu du carnet.",
+      "Combats de boss : tes cœurs s'affichent en arc au-dessus de ton kart.",
+    ],
+  },
+  {
     version: "0.1.56",
     date: "2026-12-19",
     notes: [
