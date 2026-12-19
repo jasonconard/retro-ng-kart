@@ -1,3 +1,4 @@
+import { ArenaMarker, FlagHud, OVER_KART, metres } from "./arena-hud";
 import {
   AdditiveBlending,
   CircleGeometry,
@@ -36,6 +37,8 @@ const RETURN_TIME = 8000;
 const DROP_COOLDOWN = 1200;
 /** Defenders chase the enemies closer than this to their base (map pixels) */
 const GUARD_RANGE = 170;
+/** Enemies this close to the player carrying the flag: chasing it (the HUD's alert) */
+const CHASE_RANGE = 90;
 
 interface Flag {
   team: number;
@@ -324,6 +327,61 @@ export class FlagMode implements ArenaMode {
     return this.carrying(this.host.player)
       ? `${score} · ramène le drapeau !`
       : score;
+  }
+
+  hud(): FlagHud {
+    const player = this.host.player;
+    const team = this.teamOf(player);
+    const base = this.host.bases[team];
+    const own = this.flags.find((flag) => flag.team === team);
+    const carrying = this.carrying(player);
+    const chasers = carrying
+      ? this.host
+          .active()
+          .filter(
+            (racer) =>
+              this.teamOf(racer) !== team &&
+              Math.hypot(racer.x - player.x, racer.y - player.y) < CHASE_RANGE
+          ).length
+      : 0;
+    return {
+      game: "flag",
+      scores: [this.scores[team], this.scores[1 - team]],
+      target: FLAG_CAPTURES,
+      carrying,
+      stolen: !!own?.carrier,
+      dropped: !!own && !own.carrier && own.droppedAt >= 0,
+      baseDistance: Math.hypot(base.x - player.x, base.y - player.y),
+      chasers,
+    };
+  }
+
+  /** The player's base (its distance, kept on the edge), the enemies' flag */
+  markers(): ArenaMarker[] {
+    const player = this.host.player;
+    const team = this.teamOf(player);
+    const base = this.host.bases[team];
+    const marks: ArenaMarker[] = [
+      {
+        kind: "base",
+        x: base.x,
+        y: base.y,
+        z: 10,
+        label: `Ta base · ${metres(Math.hypot(base.x - player.x, base.y - player.y))}`,
+        edge: true,
+      },
+    ];
+    const enemy = this.flags.find((flag) => flag.team !== team);
+    if (enemy && enemy.carrier !== player) {
+      marks.push({
+        kind: "flag",
+        x: enemy.x,
+        y: enemy.y,
+        z: enemy.carrier ? OVER_KART + 4 : 14,
+        label: "",
+      });
+    }
+    return marks;
   }
 
   board(): ArenaBoardRow[] {

@@ -1,3 +1,4 @@
+import { ArenaMarker, OVER_KART, VirusHud } from "./arena-hud";
 import { Color } from "three";
 import { Point } from "../models/point";
 import { Racer } from "../models/racer";
@@ -161,6 +162,29 @@ export class VirusMode implements ArenaMode {
       return `Contaminé ! Plus que ${left} survivant${left > 1 ? "s" : ""}`;
     }
     return `${left} survivant${left > 1 ? "s" : ""} · évite le vert !`;
+  }
+
+  hud(): VirusHud {
+    return {
+      game: "virus",
+      infected: this.infected.has(this.host.player),
+      healthy: this.healthy().length,
+      total: this.host.racers.length,
+    };
+  }
+
+  /** A bubble over the infected karts in play (not the player's) */
+  markers(): ArenaMarker[] {
+    return this.host
+      .active()
+      .filter((racer) => racer.ai && this.infected.has(racer))
+      .map((racer) => ({
+        kind: "virus" as const,
+        x: racer.x,
+        y: racer.y,
+        z: OVER_KART,
+        label: "",
+      }));
   }
 
   board(): ArenaBoardRow[] {

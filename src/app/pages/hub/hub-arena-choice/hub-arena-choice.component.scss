@@ -1,15 +1,24 @@
-@use "../../../../styles/menu" as *;
+@use "../../../../styles/rr" as *;
 
-// An arena's game, chosen over the frozen island (design/retro-ng-kart.pen, "Entrée
-// d'arène — choix du jeu"): the pause menu's backdrop, its list's lines; on a phone
-// in landscape, tiles 3 × 2 and a big Jouer button.
+// An arena's game, chosen over the frozen island: the Pencil mock-up « 13 · Arènes »,
+// « 1 · Choix du jeu » (design/roam-riders.pen). Its sizes as drawn on the 1920 × 1080
+// desktop, then the tablet's (1180 × 820, the foldable's 1104 × 884 alike), the phone's
+// in landscape (844 × 390) and upright (390 × 844) where they differ.
+
+$desktop: "(min-width: 1440px) and (min-height: 860px)";
+$portrait: "(max-width: 760px) and (orientation: portrait)";
+$landscape: "(max-height: 520px) and (orientation: landscape)";
+
+$panel: #0b1826;
+$tile: rgba(11, 24, 38, 0.9);
+$chosen: linear-gradient(270deg, #0e3550 0%, #155a7a 100%);
 
 :host {
   position: absolute;
   z-index: 40;
   inset: 0;
-  color: $text;
-  font-family: $font-body;
+  color: $rr-text;
+  font-family: $rr-font;
   text-shadow: none;
 }
 
@@ -19,8 +28,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: calc(var(--safe-top) + 16px) max(16px, var(--safe-right))
-    max(16px, var(--safe-bottom)) max(16px, var(--safe-left));
+  padding: max(40px, var(--safe-top)) max(40px, var(--safe-right))
+    max(40px, var(--safe-bottom)) max(40px, var(--safe-left));
   outline: none;
   animation: fade-in 0.18s ease-out;
 }
@@ -31,18 +40,19 @@
   }
 }
 
-// (the pause menu's: darkened, blurred)
+// (the frozen island, blurred, under a veil)
 .backdrop {
   position: absolute;
   inset: 0;
-  background:
-    linear-gradient(90deg, rgba(10, 10, 18, 0.95), rgba(10, 10, 18, 0.6)),
-    rgba(10, 10, 18, 0.3);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background: rgba(8, 18, 29, 0.85);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
 }
 
 button {
+  padding: 0;
+  border: none;
+  background: none;
   font-family: inherit;
   color: inherit;
   cursor: pointer;
@@ -51,726 +61,1393 @@ button {
 .sheet {
   position: relative;
   display: grid;
-  grid-template:
-    "head card card" auto
-    "games card card" 1fr
-    "keys driver cta" auto / minmax(0, 1fr) minmax(0, 0.8fr) auto;
-  gap: 20px 40px;
+  grid-template-columns: minmax(0, 430fr) minmax(0, 646fr);
+  column-gap: 24px;
   width: 100%;
-  max-width: 1240px;
+  max-width: 1728px;
   height: 100%;
-  max-height: 800px;
-  padding: 24px 32px;
 }
 
-// ---- The arena, the games ----
+// ---- The games ----
 
-.head {
+.column {
   display: flex;
   flex-direction: column;
-  grid-area: head;
   gap: 14px;
+  min-height: 0;
+}
+
+.head {
+  display: grid;
+  grid-template:
+    "back where" auto
+    "title title" auto / auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 12px;
+  row-gap: 6px;
+  justify-items: start;
 }
 
 .back {
-  display: none;
-  align-items: center;
-  justify-content: center;
-  width: 48px;
-  height: 48px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: rgba(20, 20, 31, 0.9);
-  font-size: 22px;
-}
-
-.tag-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
+  grid-area: back;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1.5px solid rgba(255, 255, 255, 0.27);
+  border-radius: 12px;
+  background: rgba(8, 18, 29, 0.7);
+  color: #fff;
+  font-size: 24px;
 }
 
 .pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 10px;
-  border-radius: 6px;
-  background: $accent;
-  color: $bg;
-  font-family: $font-pixel;
-  font-size: 10px;
-  text-transform: uppercase;
+  display: none;
 }
 
-.where,
-.sub {
-  margin: 0;
-  color: $muted;
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.sub {
-  font-weight: 400;
-  font-size: 15px;
-}
-
-.title,
-.game-title {
-  margin: 0;
-  font-family: $font-display;
+.where {
+  grid-area: where;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 12px;
   font-weight: 800;
-  line-height: 1.05;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: $rr-cyan;
+}
+
+.where-island {
+  display: none;
 }
 
 .title {
-  font-size: clamp(32px, 4.4vw, 56px);
-}
-
-.driver {
-  display: inline-flex;
-  grid-area: driver;
-  align-items: center;
-  align-self: center;
-  justify-self: end;
-  gap: 10px;
-  padding: 10px 18px;
-  border: 1px solid $line;
-  border-radius: 999px;
-  background: rgba(20, 20, 31, 0.85);
-  font-size: 14px;
-  font-weight: 600;
+  grid-area: title;
+  margin: 0;
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 46px;
+  font-weight: 900;
+  font-style: italic;
+  line-height: 1.2;
+  text-overflow: ellipsis;
   white-space: nowrap;
-
-  i {
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-  }
+  color: $rr-gold;
 }
 
-.head .driver {
+.sub {
   display: none;
 }
 
 .games {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  grid-area: games;
+  gap: 8px;
   min-height: 0;
-  overflow-y: auto;
 }
 
 .game {
-  display: grid;
-  grid-template-columns: 28px 1fr auto;
+  display: flex;
+  flex: 1;
   align-items: center;
-  column-gap: 14px;
-  row-gap: 4px;
-  padding: 10px 12px;
-  border: 0;
-  border-top: 1px solid $line;
-  background: transparent;
+  gap: 14px;
+  min-height: 0;
+  padding: 0 14px;
+  border: 1.5px solid $rr-line;
+  border-radius: 4px 12px 4px 12px;
+  background: $tile;
   text-align: left;
-  transition: background 0.15s;
-
-  &:last-child {
-    border-bottom: 1px solid $line;
-  }
-
-  .game-icon {
-    color: $muted;
-    font-size: 22px;
-  }
-
-  .game-name {
-    color: #c9c6da;
-    font-family: $font-display;
-    font-size: clamp(18px, 1.9vw, 24px);
-    font-weight: 800;
-  }
-
-  .game-index {
-    color: #5e5b74;
-    font-family: $font-pixel;
-    font-size: 10px;
-  }
-
-  .game-short {
-    display: flex;
-    grid-column: 2 / -1;
-    align-items: center;
-    gap: 12px;
-    color: $muted;
-    font-size: 14px;
-
-    i {
-      display: none;
-      width: 32px;
-      height: 3px;
-      flex: none;
-      background: $accent;
-    }
-  }
-
-  &:hover {
-    background: rgba(255, 79, 160, 0.06);
-  }
 
   &.selected {
-    background: linear-gradient(90deg, rgba(255, 79, 160, 0.16), transparent);
-
-    .game-icon,
-    .game-index {
-      color: $accent;
-    }
-
-    .game-name {
-      color: $text;
-      font-size: clamp(22px, 2.4vw, 32px);
-    }
-
-    .game-short {
-      color: $text;
-
-      i {
-        display: block;
-      }
-    }
+    border: 2px solid $rr-cyan;
+    background: $chosen;
+    box-shadow: 0 0 16px rgba(53, 214, 255, 0.33);
   }
 }
 
-// ---- The game chosen ----
+.game-badge {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 9px;
+  background: $rr-panel-2;
+  color: $rr-text-2;
+  font-size: 24px;
+
+  .selected & {
+    background: rgba(53, 214, 255, 0.15);
+    color: $rr-cyan;
+  }
+}
+
+.game-texts {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.game-name {
+  font-size: 22px;
+  font-weight: 900;
+  font-style: italic;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: #d6e4f0;
+
+  .selected & {
+    color: $rr-text;
+  }
+}
+
+.game-short,
+.game-tag {
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: $rr-text-3;
+
+  .selected & {
+    color: $rr-text-2;
+  }
+}
+
+.game-tag {
+  display: none;
+}
+
+.game-index {
+  flex: none;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+  color: $rr-text-3;
+
+  .selected & {
+    color: $rr-gold;
+  }
+}
+
+.keys {
+  display: none;
+}
+
+// ---- The chosen game's card ----
 
 .card {
   display: flex;
   flex-direction: column;
-  grid-area: card;
-  align-self: start;
-  max-height: 100%;
   min-height: 0;
-  overflow: hidden auto;
-  border: 1px solid $line;
-  border-radius: 22px;
-  background: rgba(20, 20, 31, 0.92);
+  overflow: hidden;
+  border: 2px solid $rr-line-2;
+  border-radius: 6px 22px 6px 22px;
+  background: $rr-panel-grad;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
 }
 
 .shot {
   position: relative;
-  flex: 0 0 clamp(120px, 30vh, 220px);
-  background: $surface-2 center / cover no-repeat;
+  flex: 0 1 330px;
+  min-height: 120px;
+  overflow: hidden;
 
+  // (its bottom melting into the card)
   &::after {
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(transparent 60%, rgba(20, 20, 31, 0.92));
     content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: min(120px, 40%);
+    background: linear-gradient(
+      180deg,
+      rgba(13, 29, 46, 0) 0%,
+      rgba(26, 55, 84, 0.95) 100%
+    );
   }
 }
 
 .shot-chip {
   position: absolute;
+  z-index: 1;
   top: 14px;
-  left: 16px;
+  left: 14px;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 14px;
-  border-radius: 999px;
-  background: rgba(10, 10, 18, 0.8);
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 7px;
+  background: rgba(8, 18, 29, 0.8);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 700;
+  color: $rr-text;
 
   app-icon {
-    color: $accent;
+    font-size: 14px;
+    color: $rr-cyan;
   }
 }
 
 .badge {
-  position: absolute;
-  top: 14px;
-  right: 16px;
+  display: none;
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  padding: 18px 24px 24px;
+}
+
+.card-head {
   display: flex;
   align-items: center;
-  justify-content: center;
-  width: 52px;
-  height: 52px;
-  border-radius: 14px;
-  background: $accent;
-  color: $bg;
-  font-size: 26px;
-}
-
-.info {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 14px 26px 24px;
-}
-
-.eyebrow {
-  color: $accent;
-  font-family: $font-pixel;
-  font-size: 11px;
-  text-transform: uppercase;
-
-  &.muted {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    color: $muted;
-    font-size: 9px;
-  }
-
-  kbd {
-    min-width: 0;
-    height: auto;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: inherit;
-    font-size: 13px;
-  }
-}
-
-.game-title {
-  font-size: clamp(28px, 3.4vw, 44px);
-}
-
-.description {
-  margin: 0;
-  color: #c9c6da;
-  font-size: 15px;
-  line-height: 1.4;
-}
-
-.rules {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
 }
 
-.rule {
+.card-titles {
   display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.game-eyebrow {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 1.8px;
+  text-transform: uppercase;
+  color: $rr-cyan;
+}
+
+.game-title {
+  margin: 0;
+  font-size: 40px;
+  font-weight: 900;
+  font-style: italic;
+  line-height: 1.2;
+  color: $rr-gold;
+}
+
+// (the flag: the player's team)
+.team {
+  display: inline-flex;
+  flex: none;
   align-items: center;
-  gap: 12px;
-  padding: 10px 14px;
-  border-radius: 12px;
-  background: $surface-2;
+  gap: 6px;
+  padding: 5px 9px;
+  border: 1.5px solid #4f9bff;
+  border-radius: 6px;
+  background: rgba(46, 123, 255, 0.2);
+  font-size: 11px;
+  font-weight: 800;
+  color: #cfe2ff;
 
-  app-icon {
-    flex: none;
-    color: $accent;
-    font-size: 20px;
+  i {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #4f9bff;
   }
+}
 
-  span {
-    display: flex;
-    flex-direction: column;
-    color: $muted;
-    font-size: 12px;
-  }
+.description {
+  margin: -10px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 21px;
+  color: $rr-text-2;
+}
 
-  b {
-    color: $text;
-    font-size: 14px;
-  }
+.rules {
+  display: flex;
+  gap: 8px;
+}
+
+.rule {
+  display: grid;
+  flex: 1;
+  grid-template:
+    "icon value" auto
+    "label label" auto / auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 6px;
+  row-gap: 4px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1.5px solid $rr-line;
+  border-radius: 9px;
+  background: $panel;
+}
+
+.rule-icon {
+  grid-area: icon;
+  font-size: 18px;
+  color: $rr-gold;
+}
+
+.rule-value {
+  grid-area: value;
+  font-size: 15px;
+  font-weight: 800;
+  white-space: nowrap;
+  color: $rr-text;
+}
+
+.rule-label {
+  grid-area: label;
+  font-size: 12px;
+  font-weight: 600;
+  color: $rr-text-3;
+}
+
+.chips {
+  display: none;
+}
+
+.params-title {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: $rr-text-3;
 }
 
 .params {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr));
+  gap: 8px;
 }
 
 .param {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 6px 10px;
-  padding: 6px 6px 6px 14px;
-  border: 1.5px solid $line;
-  border-radius: 12px;
-  background: rgba(10, 10, 18, 0.5);
+  gap: 12px;
+  min-width: 0;
+  height: 56px;
+  padding: 0 10px 0 12px;
+  border: 1.5px solid $rr-line;
+  border-radius: 8px;
+  background: $panel;
+  cursor: pointer;
 
   &.focused {
-    border-color: $accent;
+    border: 2px solid $rr-cyan;
+    background: $chosen;
+    box-shadow: 0 0 16px rgba(53, 214, 255, 0.33);
   }
+}
+
+.param-badge {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  background: $rr-panel-2;
+  color: $rr-text-2;
+  font-size: 22px;
+
+  .focused & {
+    background: rgba(53, 214, 255, 0.15);
+    color: $rr-cyan;
+  }
+}
+
+.param-texts {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
 }
 
 .param-label {
-  color: #c9c6da;
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: $rr-gold;
 }
 
-.seg {
-  display: flex;
-  gap: 4px;
+.param-value {
+  font-size: 16px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: $rr-text;
+}
 
-  button {
-    min-width: 36px;
-    min-height: 34px;
-    padding: 0 10px;
-    border: 0;
-    border-radius: 8px;
-    background: $surface-2;
-    color: $muted;
-    font-size: 14px;
-    font-weight: 700;
+.param-step {
+  display: grid;
+  flex: none;
+  place-items: center;
+  font-size: 22px;
+  color: $rr-gold;
 
-    &.on {
-      background: $accent;
-      color: $bg;
-    }
+  &:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+
+  .focused & {
+    font-size: 24px;
   }
 }
 
-// ---- The keys, the launch ----
+.param-pos {
+  font-size: 13px;
+  font-weight: 700;
+  color: $rr-text-3;
 
-.keys {
-  display: flex;
-  flex-wrap: wrap;
-  grid-area: keys;
-  align-items: center;
-  gap: 10px 14px;
+  .focused & {
+    color: $rr-text-2;
+  }
 }
 
-.key-hint {
-  display: inline-flex;
+.spacer {
+  flex: 1;
+}
+
+.foot {
+  display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: $muted;
-  font-size: 14px;
+  justify-content: flex-end;
+  gap: 16px;
+}
+
+.driver {
+  display: none;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px 8px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 24px;
+  background: rgba(8, 18, 29, 0.7);
+  font-size: 16px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: $rr-text;
+
+  img {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    outline: 2px solid;
+    object-fit: cover;
+  }
 }
 
 .cta {
   display: inline-flex;
-  grid-area: cta;
+  flex: none;
   align-items: center;
+  justify-content: center;
   gap: 14px;
-  min-height: 56px;
-  padding: 0 28px;
-  border: 0;
-  border-radius: 999px;
-  background: $accent;
-  color: $bg;
-  font-family: $font-display;
-  font-size: 20px;
-  font-weight: 800;
+  height: 58px;
+  padding: 0 32px 0 20px;
+  border: 2px solid #fff1b8;
+  border-radius: 4px 18px 4px 18px;
+  background: $rr-gold-grad;
+  box-shadow:
+    0 6px 0 #7a3e00,
+    0 0 24px rgba(255, 200, 61, 0.4);
+  font-size: 23px;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: 1px;
+  text-transform: uppercase;
   white-space: nowrap;
-  box-shadow: 0 8px 28px rgba(255, 79, 160, 0.35);
+  color: $rr-ink;
 
-  app-icon {
-    font-size: 22px;
+  &:active {
+    transform: translateY(3px);
+    box-shadow:
+      0 3px 0 #7a3e00,
+      0 0 24px rgba(255, 200, 61, 0.4);
+  }
+}
+
+.cta-key,
+.cta-label {
+  display: none;
+}
+
+// The key hints: round white caps (the chart's « Aide touche »)
+:host ::ng-deep kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 5px;
+  border: 2px solid #0b1622;
+  border-radius: 15px;
+  background: #f2f6fa;
+  font-family: $rr-font;
+  font-size: 14px;
+  font-weight: 800;
+  color: #0b1622;
+}
+
+// ---- A desktop (1920 × 1080) ----
+
+@media #{$desktop} {
+  .arena-choice {
+    padding: clamp(24px, 6.67vh, 72px)
+      max(clamp(40px, 5vw, 96px), var(--safe-right)) clamp(24px, 6.67vh, 72px)
+      max(clamp(40px, 5vw, 96px), var(--safe-left));
+  }
+
+  .backdrop {
+    background: linear-gradient(
+      270deg,
+      rgba(8, 18, 29, 0.96) 0%,
+      rgba(8, 18, 29, 0.85) 45%,
+      rgba(8, 18, 29, 0.6) 100%
+    );
+    backdrop-filter: blur(7px);
+    -webkit-backdrop-filter: blur(7px);
+  }
+
+  .sheet {
+    grid-template-columns: minmax(0, 720fr) minmax(0, 924fr);
+    column-gap: clamp(40px, 4.4vw, 84px);
+    max-height: 936px;
+  }
+
+  .column {
+    gap: 28px;
+  }
+
+  .head {
+    grid-template:
+      "back pill where" auto
+      "title title title" auto
+      "sub sub sub" auto / auto auto minmax(0, 1fr);
+    column-gap: 16px;
+    row-gap: 10px;
+  }
+
+  .back {
+    width: 48px;
+    height: 48px;
+    font-size: 26px;
+  }
+
+  .pill {
+    grid-area: pill;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border: 1.5px solid $rr-cyan;
+    border-radius: 6px;
+    background: rgba(53, 214, 255, 0.15);
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: $rr-cyan;
+
+    app-icon {
+      font-size: 16px;
+    }
+  }
+
+  .where {
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: 0;
+    text-transform: none;
+    color: $rr-text-2;
+  }
+
+  .where-island {
+    display: inline;
+  }
+
+  .where-arena {
+    display: none;
+  }
+
+  .title {
+    font-size: 84px;
+  }
+
+  .sub {
+    grid-area: sub;
+    display: block;
+    margin: 0;
+    font-size: 20px;
+    font-weight: 600;
+    color: $rr-text-2;
+  }
+
+  .games {
+    flex: 0 1 auto;
+    gap: 10px;
+  }
+
+  .game {
+    flex: 0 1 84px;
+    gap: 18px;
+    min-height: 60px;
+    padding: 0 20px 0 16px;
+    border-radius: 4px 14px 4px 14px;
+
+    &.selected {
+      flex-basis: 104px;
+      box-shadow: 0 0 18px rgba(53, 214, 255, 0.33);
+    }
+  }
+
+  .game-badge {
+    width: 52px;
+    height: 52px;
+    border-radius: 10px;
+    font-size: 26px;
+
+    .selected & {
+      width: 60px;
+      height: 60px;
+      font-size: 32px;
+    }
+  }
+
+  .game-texts {
+    gap: 4px;
+  }
+
+  .game-name {
+    font-size: 26px;
+
+    .selected & {
+      font-size: 32px;
+    }
+  }
+
+  .game-short {
+    font-size: 16px;
+
+    .selected & {
+      font-size: 17px;
+    }
+  }
+
+  .game-index {
+    font-size: 14px;
+  }
+
+  .keys {
+    display: flex;
+    align-items: center;
+    gap: 28px;
+  }
+
+  .key-hint {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 15px;
+    font-weight: 600;
+    color: $rr-text-2;
+  }
+
+  .card {
+    border-radius: 6px 24px 6px 24px;
+    box-shadow:
+      0 10px 30px rgba(0, 0, 0, 0.5),
+      inset 0 2px 0 rgba(95, 200, 255, 0.2);
+  }
+
+  .shot {
+    flex-basis: 300px;
+  }
+
+  .shot-chip {
+    top: 20px;
+    left: 20px;
+    gap: 8px;
+    padding: 7px 12px;
+    border-radius: 8px;
+    font-size: 15px;
+
+    app-icon {
+      font-size: 16px;
+    }
+  }
+
+  .badge {
+    position: absolute;
+    z-index: 1;
+    top: 20px;
+    right: 20px;
+    display: grid;
+    place-items: center;
+    width: 72px;
+    height: 72px;
+    border: 3px solid $rr-gold;
+    border-radius: 4px 16px 4px 16px;
+    background: rgba(8, 18, 29, 0.8);
+    font-size: 36px;
+    color: $rr-gold;
+  }
+
+  .body {
+    gap: 22px;
+    padding: 24px 40px 36px;
+  }
+
+  .card-titles {
+    gap: 6px;
+  }
+
+  .game-eyebrow {
+    font-size: 14px;
+    letter-spacing: 2px;
+  }
+
+  .game-title {
+    font-size: 56px;
+  }
+
+  .team {
+    padding: 7px 12px;
+    font-size: 15px;
+  }
+
+  .description {
+    margin-top: -16px;
+    font-size: 19px;
+    line-height: 27px;
+  }
+
+  .rules {
+    gap: 12px;
+  }
+
+  .rule {
+    grid-template:
+      "icon value" auto
+      "icon label" auto / auto minmax(0, 1fr);
+    column-gap: 12px;
+    row-gap: 2px;
+    padding: 14px 16px;
+    border-radius: 10px;
+  }
+
+  .rule-icon {
+    font-size: 24px;
+  }
+
+  .rule-value {
+    font-size: 18px;
+  }
+
+  .rule-label {
+    font-size: 14px;
+    white-space: nowrap;
+  }
+
+  .params-title {
+    font-size: 13px;
+  }
+
+  .params {
+    gap: 12px;
+  }
+
+  .param {
+    height: 60px;
+
+    &.focused {
+      box-shadow: 0 0 16px rgba(53, 214, 255, 0.33);
+    }
+  }
+
+  .param-value {
+    font-size: 18px;
+  }
+
+  .foot {
+    align-items: flex-end;
+    justify-content: space-between;
+  }
+
+  .driver {
+    display: inline-flex;
+  }
+
+  .cta {
+    height: 64px;
+    font-size: 26px;
+
+    ::ng-deep kbd {
+      min-width: 30px;
+      height: 30px;
+      font-size: 15px;
+    }
+  }
+
+  .cta-key,
+  .cta-label {
+    display: inline-flex;
   }
 
   .cta-short {
     display: none;
   }
-
-  &:focus-visible {
-    outline: 3px solid $gold;
-    outline-offset: 3px;
-  }
 }
 
-// ---- Touch screens (iPads): a back button, no keys ----
+// ---- Touch screens (iPads): no keys to show ----
 
 @media (hover: none) and (pointer: coarse) {
-  .back {
-    display: flex;
-  }
-
-  .head {
-    position: relative;
-    padding-left: 64px;
-  }
-
-  .back {
-    position: absolute;
-    top: 0;
-    left: 0;
-  }
-
-  .keys {
-    visibility: hidden;
-  }
-
-  .param.focused {
-    border-color: $line;
+  .keys,
+  .cta-key {
+    display: none !important;
   }
 }
 
-// ---- Tablets (iPads): a bit tighter ----
-
-@media (max-width: 1100px) {
-  .sheet {
-    gap: 16px 24px;
-    padding: 8px 4px;
-  }
-
-  .game {
-    padding: 7px 10px;
-
-    .game-short {
-      font-size: 13px;
-    }
-  }
-
-  .cta {
-    padding: 0 22px;
-    font-size: 17px;
-  }
-}
-
-// ---- Phones in landscape: tiles 3 × 2, the game's card, a big Jouer ----
+// ---- A phone in landscape (844 × 390): the games 2 × 3, the card without its picture ----
 
 @media #{$landscape} {
   .arena-choice {
-    padding: calc(var(--safe-top) + 8px) max(12px, var(--safe-right))
-      max(8px, var(--safe-bottom)) max(12px, var(--safe-left));
+    padding: 14px max(44px, var(--safe-right)) max(14px, var(--safe-bottom))
+      max(44px, var(--safe-left));
+  }
+
+  .backdrop {
+    background: linear-gradient(
+      270deg,
+      rgba(8, 18, 29, 0.95) 0%,
+      rgba(8, 18, 29, 0.8) 50%,
+      rgba(8, 18, 29, 0.6) 100%
+    );
+    backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(5px);
   }
 
   .sheet {
-    grid-template:
-      "head head" auto
-      "games card" 1fr
-      "games cta" auto / minmax(0, 1.15fr) minmax(0, 1fr);
-    gap: 8px 12px;
-    max-height: none;
-    padding: 0;
+    grid-template-columns: minmax(0, 370fr) minmax(0, 374fr);
+    column-gap: 12px;
+  }
+
+  .column {
+    gap: 10px;
   }
 
   .head {
-    flex-direction: row;
-    align-items: center;
-    gap: 12px;
-    padding-left: 0;
+    grid-template:
+      "back where" auto
+      "back title" auto / auto minmax(0, 1fr);
+    column-gap: 10px;
+    row-gap: 0;
   }
 
   .back {
-    position: static;
-    display: flex;
-    width: 44px;
-    height: 44px;
-    flex: none;
-  }
-
-  .where,
-  .sub-more,
-  .shot,
-  .rules,
-  .eyebrow.params-hint,
-  .game.selected .game-short i,
-  .keys,
-  .sheet > .driver {
-    display: none;
-  }
-
-  .title {
-    font-size: 24px;
-  }
-
-  .sub {
-    font-size: 13px;
-  }
-
-  .head .driver {
-    display: inline-flex;
-    margin-left: auto;
-    padding: 6px 14px;
-  }
-
-  .games {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    grid-auto-rows: minmax(0, 1fr);
-    gap: 8px;
-    overflow: hidden;
-  }
-
-  .game,
-  .game:last-child {
-    grid-template:
-      "icon . index" auto
-      ". . ." 1fr
-      "name name name" auto
-      "short short short" auto / auto 1fr auto;
-    gap: 2px;
-    min-height: 0;
-    padding: 10px 12px;
-    border: 1.5px solid $line;
-    border-radius: 16px;
-    background: rgba(20, 20, 31, 0.9);
-
-    .game-icon {
-      grid-area: icon;
-      font-size: 24px;
-    }
-
-    .game-index {
-      grid-area: index;
-    }
-
-    .game-name,
-    &.selected .game-name {
-      grid-area: name;
-      font-size: 17px;
-    }
-
-    .game-short {
-      grid-area: short;
-      display: -webkit-box;
-      overflow: hidden;
-      font-size: 12px;
-      line-height: 1.25;
-      -webkit-box-orient: vertical;
-      -webkit-line-clamp: 2;
-    }
-
-    &.selected {
-      border: 2px solid $accent;
-      background: linear-gradient(rgba(255, 79, 160, 0.3), rgba(20, 20, 31, 0.9));
-
-      .game-short {
-        color: #c9c6da;
-      }
-    }
-  }
-
-  .card {
-    align-self: stretch;
-    border-radius: 18px;
-  }
-
-  .info {
-    gap: 6px;
-    padding: 12px 14px;
-  }
-
-  .eyebrow {
-    font-size: 9px;
-  }
-
-  .game-title {
+    width: 40px;
+    height: 40px;
     font-size: 22px;
   }
 
-  .description {
-    font-size: 13px;
+  .where {
+    align-self: end;
+    font-size: 10px;
   }
 
-  .params {
-    margin-top: 6px;
-    gap: 6px 10px;
-  }
-
-  .param,
-  .param.focused {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 4px;
-    padding: 0;
-    border: 0;
-    background: none;
-  }
-
-  .param-label {
-    font-family: $font-pixel;
-    font-size: 8px;
-    color: $muted;
-    text-transform: uppercase;
-  }
-
-  .seg {
-    padding: 3px;
-    border: 1px solid $line;
-    border-radius: 12px;
-    background: rgba(10, 10, 18, 0.6);
-
-    button {
-      flex: 1;
-      min-height: 36px;
-      padding: 0 6px;
-      background: none;
-    }
-  }
-
-  .cta {
-    justify-content: center;
-    min-height: 52px;
-    font-size: 18px;
-    text-transform: uppercase;
-
-    app-icon {
-      order: -1;
-    }
-
-    .cta-label {
-      display: none;
-    }
-
-    .cta-short {
-      display: inline;
-    }
-  }
-}
-
-// ---- Phones held upright: one column ----
-
-@media #{$portrait} {
-  .sheet {
-    grid-template:
-      "head" auto
-      "games" auto
-      "card" 1fr
-      "cta" auto / minmax(0, 1fr);
-    gap: 12px;
-    padding: 0;
-  }
-
-  .keys,
-  .sheet > .driver,
-  .rules {
-    display: none;
+  .title {
+    align-self: start;
+    font-size: 28px;
   }
 
   .games {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: minmax(0, 1fr);
+    gap: 10px 8px;
+  }
+
+  .game {
+    gap: 10px;
+    padding: 0 10px;
+
+    &.selected {
+      box-shadow: 0 0 14px rgba(53, 214, 255, 0.33);
+    }
+  }
+
+  .game-badge {
+    width: 38px;
+    height: 38px;
+    border-radius: 8px;
+    font-size: 22px;
+  }
+
+  .game-texts {
+    gap: 1px;
+  }
+
+  .game-name {
+    font-size: 17px;
+  }
+
+  .game-short,
+  .game-index {
+    display: none;
+  }
+
+  .game-tag {
+    display: block;
+    font-size: 11px;
+  }
+
+  .card {
+    border-radius: 4px 18px 4px 18px;
+    box-shadow: none;
+  }
+
+  .shot {
+    display: none;
+  }
+
+  .body {
+    gap: 10px;
+    padding: 14px 16px;
+  }
+
+  .card-titles {
+    gap: 0;
+  }
+
+  .game-eyebrow {
+    font-size: 10px;
+    letter-spacing: 1.5px;
+  }
+
+  .game-eyebrow-items {
+    display: none;
+  }
+
+  .game-title {
+    font-size: 28px;
+  }
+
+  .description {
+    margin: 0;
+    font-size: 13px;
+    line-height: 18px;
+  }
+
+  .rules,
+  .params-title {
+    display: none;
+  }
+
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
     gap: 6px;
   }
 
-  .game,
-  .game:last-child {
-    grid-template-columns: auto 1fr;
-    padding: 8px;
-    border: 1.5px solid $line;
-    border-radius: 12px;
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 8px;
+    border: 1px solid $rr-line;
+    border-radius: 6px;
+    background: $panel;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+    color: $rr-text;
 
-    .game-short,
-    .game-index {
-      display: none;
-    }
-
-    .game-name,
-    &.selected .game-name {
-      font-size: 14px;
-    }
-
-    &.selected {
-      border-color: $accent;
+    app-icon {
+      font-size: 13px;
+      color: $rr-gold;
     }
   }
 
+  .params {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .param {
+    gap: 6px;
+    height: 46px;
+    padding: 0 6px 0 10px;
+
+    &.focused {
+      box-shadow: none;
+    }
+  }
+
+  .param-badge,
+  .param-pos {
+    display: none;
+  }
+
+  .param-label {
+    font-size: 9px;
+    letter-spacing: 1.2px;
+  }
+
+  .param-value {
+    font-size: 14px;
+  }
+
+  .param-step,
+  .focused .param-step {
+    font-size: 20px;
+  }
+
   .cta {
-    justify-content: center;
+    width: 100%;
+    height: 52px;
+    padding: 0 16px;
+    font-size: 21px;
+  }
+}
+
+// ---- A phone held upright (390 × 844): the games 2 × 3 above the card ----
+
+@media #{$portrait} {
+  .arena-choice {
+    align-items: stretch;
+    padding: max(52px, calc(var(--safe-top) + 8px)) max(14px, var(--safe-right))
+      max(22px, var(--safe-bottom)) max(14px, var(--safe-left));
+  }
+
+  .sheet {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .column {
+    display: contents;
+  }
+
+  .head {
+    grid-template:
+      "back where" auto
+      "back title" auto / auto minmax(0, 1fr);
+    column-gap: 10px;
+    row-gap: 0;
+  }
+
+  .back {
+    width: 40px;
+    height: 40px;
+    font-size: 22px;
+  }
+
+  .where {
+    align-self: end;
+    font-size: 10px;
+  }
+
+  .title {
+    align-self: start;
+    font-size: 26px;
+  }
+
+  .games {
+    display: grid;
+    flex: none;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: 56px;
+    gap: 12px 8px;
+  }
+
+  .game {
+    gap: 9px;
+    padding: 0 9px;
+
+    &.selected {
+      box-shadow: 0 0 14px rgba(53, 214, 255, 0.33);
+    }
+  }
+
+  .game-badge {
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    font-size: 20px;
+  }
+
+  .game-texts {
+    gap: 1px;
+  }
+
+  .game-name {
+    font-size: 15px;
+  }
+
+  .game-short,
+  .game-index {
+    display: none;
+  }
+
+  .game-tag {
+    display: block;
+    font-size: 10px;
+  }
+
+  .card {
+    flex: 1;
+    border-radius: 4px 18px 4px 18px;
+    box-shadow: none;
+  }
+
+  .shot {
+    flex: 0 0 120px;
+  }
+
+  .shot-chip {
+    top: 10px;
+    left: 10px;
+    gap: 6px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    font-size: 11px;
+
+    app-icon {
+      font-size: 12px;
+    }
+  }
+
+  .body {
+    gap: 10px;
+    padding: 12px 14px 14px;
+    overflow-y: auto;
+  }
+
+  .card-titles {
+    gap: 0;
+  }
+
+  .game-eyebrow {
+    font-size: 10px;
+    letter-spacing: 1.5px;
+  }
+
+  .game-eyebrow-items {
+    display: none;
+  }
+
+  .game-title {
+    font-size: 26px;
+  }
+
+  .description {
+    margin: 0;
+    font-size: 13px;
+    line-height: 18px;
+  }
+
+  .rules {
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .rule {
+    display: flex;
+    gap: 10px;
+    padding: 7px 10px;
+    border-width: 1px;
+    border-radius: 8px;
+  }
+
+  .rule-icon {
+    font-size: 18px;
+  }
+
+  .rule-value {
+    font-size: 13px;
+  }
+
+  .rule-label {
+    flex: 1;
+    min-width: 0;
+    font-size: 11px;
+  }
+
+  .params-title {
+    display: none;
+  }
+
+  .params {
+    grid-template-columns: repeat(var(--cols-upright, 3), minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .param {
+    display: grid;
+    grid-template:
+      "label label label" auto
+      "prev value next" auto / auto minmax(0, 1fr) auto;
+    align-content: center;
+    gap: 2px 0;
+    height: 50px;
+    padding: 6px 8px;
+
+    &.focused {
+      box-shadow: none;
+    }
+  }
+
+  .param-badge,
+  .param-pos {
+    display: none;
+  }
+
+  .param-texts {
+    display: contents;
+  }
+
+  .param-label {
+    grid-area: label;
+    font-size: 9px;
+    letter-spacing: 1px;
+  }
+
+  .param-value {
+    grid-area: value;
+    overflow: hidden;
+    font-size: 14px;
+    text-align: center;
+    text-overflow: ellipsis;
+  }
+
+  .prev {
+    grid-area: prev;
+  }
+
+  .next {
+    grid-area: next;
+  }
+
+  .param-step,
+  .focused .param-step {
+    font-size: 16px;
+  }
+
+  .spacer {
+    min-height: 0;
+  }
+
+  .cta {
+    width: 100%;
+    height: 56px;
+    padding: 0 16px;
+    font-size: 22px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arena-choice {
+    animation: none;
+  }
+}
+
+// ---- Motion: short, transform and opacity only (none when asked for less) ----
+
+.shot-img {
+  position: absolute;
+  inset: 0;
+  background: center / cover no-repeat;
+  animation: shot-zoom 0.4s ease-out both;
+}
+
+.game {
+  animation: rise 0.3s ease-out both;
+  animation-delay: calc(var(--i, 0) * 40ms + 60ms);
+}
+
+.param {
+  animation: rise 0.3s ease-out both;
+  animation-delay: calc(var(--i, 0) * 50ms + 220ms);
+}
+
+.card-head,
+.description,
+.rules {
+  animation: card-in 0.3s ease-out both;
+}
+
+.description {
+  animation-delay: 40ms;
+}
+
+.rules {
+  animation-delay: 80ms;
+}
+
+.param-value {
+  animation: value-pop 0.25s ease-out;
+}
+
+.card {
+  animation: card-in 0.35s ease-out both;
+}
+
+.cta {
+  animation: cta-pulse 2.4s ease-in-out 0.6s infinite;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateX(14px);
+  }
+}
+
+@keyframes shot-zoom {
+  from {
+    opacity: 0.6;
+    transform: scale(1.08);
+  }
+}
+
+@keyframes value-pop {
+  from {
+    opacity: 0.4;
+    transform: scale(1.18);
+  }
+}
+
+@keyframes cta-pulse {
+  50% {
+    transform: scale(1.03);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shot-img,
+  .game,
+  .param,
+  .card,
+  .card-head,
+  .description,
+  .rules,
+  .param-value,
+  .cta {
+    animation: none;
   }
 }

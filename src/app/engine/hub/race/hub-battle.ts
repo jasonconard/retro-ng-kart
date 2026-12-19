@@ -338,11 +338,14 @@ export class HubBattle extends HubRace {
       hearts: player.hearts,
       timeLeft,
       left: this.active.length,
+      maxHearts: this.rules.battle?.hearts ?? 3,
+      hitsGiven: player.hitsGiven,
       standings: ranking.map((racer) => ({
         name: racer.name,
         isPlayer: racer === player,
         hearts: racer.hearts,
         out: racer.outAt >= 0,
+        driverId: racer.driver.id,
       })),
     };
     this.battleHudCache = {

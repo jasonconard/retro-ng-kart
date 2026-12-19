@@ -8,6 +8,8 @@ import { HubRaceHud } from "../../../engine/hub/race/hub-race";
 import { StartGaugeComponent } from "../../../shared/start-gauge/start-gauge.component";
 import { LapTimePipe } from "../../../shared/pipes/lap-time.pipe";
 import { TimePipe } from "../../../shared/pipes/time.pipe";
+import { ArenaHudComponent } from "../../../shared/arena-hud/arena-hud.component";
+import { BattleHud } from "../../../engine/arena/arena-hud";
 
 const NOTICES: Record<NonNullable<HubRaceHud["notice"]>, string> = {
   missed: "Checkpoint manqué !",
@@ -36,7 +38,7 @@ const BATTLE_NOTICES: Record<NonNullable<HubRaceHud["notice"]>, string> = {
   selector: "app-hub-race-hud",
   templateUrl: "./hub-race-hud.component.html",
   styleUrls: ["./hub-race-hud.component.scss"],
-  imports: [StartGaugeComponent, LapTimePipe, TimePipe],
+  imports: [StartGaugeComponent, LapTimePipe, TimePipe, ArenaHudComponent],
   host: { "[class.touch]": "touch()" },
 })
 export class HubRaceHudComponent {
@@ -54,6 +56,29 @@ export class HubRaceHudComponent {
       return BATTLE_NOTICES[notice];
     }
     return notice ? NOTICES[notice] : null;
+  });
+  /** A battle: the arena's HUD's state (its rivals, its hearts) */
+  readonly battleState = computed<BattleHud | null>(() => {
+    const battle = this.hud().battle;
+    if (!battle) {
+      return null;
+    }
+    const rivals = battle.standings.filter((standing) => !standing.isPlayer);
+    return {
+      game: "battle",
+      hearts: battle.hearts,
+      maxHearts: Math.max(battle.maxHearts ?? 3, battle.hearts),
+      left: battle.left,
+      rivals: rivals.map((standing) => ({
+        name: standing.name,
+        driverId: standing.driverId ?? "",
+        isPlayer: false,
+        out: standing.out,
+      })),
+      // (the knocked out last, the last one out first)
+      lastOut: battle.standings.find((standing) => standing.out)?.name ?? null,
+      hitsGiven: battle.hitsGiven ?? 0,
+    };
   });
   readonly bestLap = computed(() => {
     const times = this.hud().lapTimes;

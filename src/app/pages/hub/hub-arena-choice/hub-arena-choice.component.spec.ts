@@ -5,6 +5,10 @@ import { AudioService } from "../../../engine/services/audio.service";
 import { DriverService } from "../../../engine/services/driver.service";
 import { Driver } from "../../../engine/models/driver";
 import { DriverStats } from "../../../engine/models/driverStats";
+import {
+  GamepadService,
+  PAD,
+} from "../../../engine/services/gamepad.service";
 
 const SILENT = {
   setVolumes: () => undefined,
@@ -19,7 +23,7 @@ const SILENT = {
 function key(
   component: HubArenaChoiceComponent,
   name: string,
-  shiftKey = false
+  shiftKey = false,
 ) {
   const event = new KeyboardEvent("keydown", {
     key: name,
@@ -70,33 +74,50 @@ describe("HubArenaChoiceComponent", () => {
   afterEach(() => fixture.destroy());
 
   it("shows the arena, the 6 games, the last one played chosen", async () => {
-    expect(element.querySelector(".sheet > .driver")?.textContent).toContain(
-      "Loki · kart de l'île"
+    expect(element.querySelector(".foot .driver")?.textContent).toContain(
+      "Loki · kart de l'île",
     );
     state.arenaGame.set("zone");
     await fixture.whenStable();
     expect(element.querySelector(".title")?.textContent).toContain("Toit Néon");
     expect(element.querySelector(".where")?.textContent).toContain(
-      "Île · Ville"
+      "Ville · 8 pilotes",
     );
     expect(element.querySelectorAll(".game").length).toBe(6);
     expect(element.querySelector(".game.selected")?.textContent).toContain(
-      "Zone"
+      "Zone",
     );
     expect(element.querySelector(".cta")?.textContent).toContain(
-      "Lancer la Zone"
+      "Lancer la Zone",
     );
+    expect(element.querySelector(".game.selected .game-tag")?.textContent).toBe(
+      "Premier dedans",
+    );
+    expect(element.querySelector(".game-eyebrow")?.textContent).toContain(
+      "Jeu 05 · Course au point · Objets",
+    );
+    // (the player's team: only the flag has teams)
+    expect(element.querySelector(".team")).toBeNull();
+    state.arenaGame.set("flag");
+    await fixture.whenStable();
+    expect(element.querySelector(".team")?.textContent).toContain("Tu es bleu");
+  });
+
+  it("counts the drivers from the rivals set", async () => {
+    state.arenaSettings.update((values) => ({ ...values, rivals: 0 }));
+    await fixture.whenStable();
+    expect(element.querySelector(".where")?.textContent).toContain("4 pilotes");
   });
 
   it("shows only the game's settings", async () => {
     state.arenaGame.set("bomb");
     await fixture.whenStable();
     const labels = [...element.querySelectorAll(".param-label")].map((el) =>
-      el.textContent?.trim()
+      el.textContent?.trim(),
     );
     expect(labels).toEqual(["Adversaires"]);
     expect(element.querySelector(".cta")?.textContent).toContain(
-      "Lancer la Bombe"
+      "Lancer la Bombe",
     );
   });
 
@@ -109,7 +130,7 @@ describe("HubArenaChoiceComponent", () => {
     expect(state.arenaGame()).toBe("flag");
     await fixture.whenStable();
     expect(element.querySelector(".cta")?.textContent).toContain(
-      "Lancer le Drapeau"
+      "Lancer le Drapeau",
     );
   });
 
@@ -129,18 +150,24 @@ describe("HubArenaChoiceComponent", () => {
     expect(state.arenaSettings()["items"]).toBe(1);
     await fixture.whenStable();
     expect(element.querySelector(".param.focused")?.textContent).toContain(
-      "Objets"
+      "Objets",
     );
   });
 
-  it("sets a setting with a tap", async () => {
+  it("sets a setting with its arrows", async () => {
     state.arenaGame.set("battle");
+    state.arenaSettings.set({ hearts: 0, duration: 1, rivals: 2, items: 0 });
     await fixture.whenStable();
     const rivals = element.querySelectorAll<HTMLElement>(".param")[2];
-    rivals.querySelector<HTMLElement>("button")?.click();
+    expect(rivals.querySelector(".param-pos")?.textContent).toBe("3/3");
+    expect(rivals.querySelector<HTMLButtonElement>(".next")?.disabled).toBe(
+      true,
+    );
+    rivals.querySelector<HTMLElement>(".prev")?.click();
     await fixture.whenStable();
-    expect(state.arenaSettings()["rivals"]).toBe(0);
+    expect(state.arenaSettings()["rivals"]).toBe(1);
     expect(rivals.classList).toContain("focused");
+    expect(rivals.querySelector(".param-value")?.textContent).toBe("5");
   });
 
   it("launches with Enter, closes with Escape", () => {
@@ -152,5 +179,65 @@ describe("HubArenaChoiceComponent", () => {
     expect(launched).toHaveBeenCalledTimes(1);
     key(component, "Escape");
     expect(closed).toHaveBeenCalledTimes(1);
+  });
+
+  it("works with a pad: its buttons give the keyboard's keys", async () => {
+    // (the pad's service sends the menus' keys to the focused element; the hub's
+    // page hands them to the panel: here, straight to it)
+    const pad = TestBed.inject(GamepadService);
+    const sent: KeyboardEvent[] = [];
+    const listener = (event: Event) => {
+      sent.push(event as KeyboardEvent);
+      component.onKey(event as KeyboardEvent);
+    };
+    document.addEventListener("keydown", listener);
+    const launched = vi.fn();
+    const closed = vi.fn();
+    component.launched.subscribe(launched);
+    component.closed.subscribe(closed);
+    state.arenaGame.set("battle");
+    try {
+      pad["press"](PAD.RB, false);
+      await fixture.whenStable();
+      expect(
+        element.querySelector(".param.focused .param-label")?.textContent,
+      ).toBe(component.settings()[1].label);
+      pad["press"](PAD.LB, false);
+      await fixture.whenStable();
+      expect(
+        element.querySelector(".param.focused .param-label")?.textContent,
+      ).toBe(component.settings()[0].label);
+      pad.sendKey("ArrowDown", "ArrowDown");
+      await fixture.whenStable();
+      expect(component.game().id).toBe("survival");
+      pad["press"](PAD.A, false);
+      expect(launched).toHaveBeenCalledTimes(1);
+      pad["press"](PAD.B, false);
+      expect(closed).toHaveBeenCalledTimes(1);
+      expect(sent.map((event) => event.key)).toEqual([
+        "Tab",
+        "Tab",
+        "ArrowDown",
+        "Enter",
+        "Escape",
+      ]);
+    } finally {
+      document.removeEventListener("keydown", listener);
+    }
+  });
+
+  it("shows the pad's buttons once a pad is used, the keyboard's keys else", async () => {
+    state.arenaGame.set("battle");
+    await fixture.whenStable();
+    const hints = () =>
+      Array.from(element.querySelectorAll(".keys .key-hint")).map((hint) =>
+        hint.textContent?.trim(),
+      );
+    expect(hints()).toContain("TabRéglage");
+    expect(element.querySelector(".keys kbd")).not.toBeNull();
+    TestBed.inject(GamepadService).active.set(true);
+    await fixture.whenStable();
+    expect(element.querySelectorAll(".keys .pad-glyph").length).toBe(5);
+    expect(element.querySelector(".keys kbd")).toBeNull();
   });
 });

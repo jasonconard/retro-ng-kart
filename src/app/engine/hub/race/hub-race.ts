@@ -265,12 +265,17 @@ export interface HubBattleHud {
   timeLeft: number | null;
   /** The karts still in play */
   left: number;
+  /** The battle's hearts, the player's hits given (the arena's HUD) */
+  maxHearts?: number;
+  hitsGiven?: number;
   /** Every kart by hearts left, then the ones out (the last out first) */
   standings: {
     name: string;
     isPlayer: boolean;
     hearts: number;
     out: boolean;
+    /** Its driver (its portrait) */
+    driverId?: string;
   }[];
 }
 

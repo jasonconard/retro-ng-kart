@@ -16,60 +16,19 @@
   [class.touch]="isTouchScreen"
   [class.buttons-left]="buttonsLeft()"
   [class.speedometer]="showSpeedometer()"
+  [class.arena]="!!race()?.rules.battle"
   [style.--touch-scale]="buttonScale()"
 >
   @if (race(); as race) {
     @if (race.rules.battle; as battle) {
-      <!-- The arena: the player's hearts (a battle) or the game's line, the time left,
-        everyone's hearts or scores -->
-      <div class="hud-battle">
-        @if (battle.game === "battle") {
-          <div class="hud-hearts" aria-label="Cœurs">
-            @for (full of playerHearts(); track $index) {
-              <img
-                [src]="full ? heart : heartEmpty"
-                [class.lost]="!full"
-                alt=""
-              />
-            }
-          </div>
-        } @else {
-          <div class="hud-arena-status">{{ arenaStatus() }}</div>
-        }
-        @if (battle.duration) {
-          <div class="hud-time-left" [class.hurry]="timeLeft() <= 10">
-            {{ timeLeft() | time }}
-          </div>
-        }
-      </div>
-      <ol class="hud-standings hud-battle-standings">
-        @if (battle.game === "battle") {
-          @for (standing of battleView(); track standing.name) {
-            <li
-              [class.player]="standing.isPlayer"
-              [class.out]="!standing.hearts"
-            >
-              <span class="name">{{ standing.name }}</span>
-              @if (standing.hearts) {
-                <span class="mini-hearts">
-                  @for (h of standing.slots; track $index) {
-                    <img [src]="heart" alt="" />
-                  }
-                </span>
-              } @else {
-                <span class="ko">KO</span>
-              }
-            </li>
-          }
-        } @else {
-          @for (row of arenaBoard(); track row.name) {
-            <li [class.player]="row.isPlayer" [class.out]="row.out">
-              <span class="name" [style.color]="row.color">{{ row.name }}</span>
-              <span class="score">{{ row.text }}</span>
-            </li>
-          }
-        }
-      </ol>
+      <!-- The arena (« 13 · Arènes »): the timer and the game's state, the news, what
+        makes you win, the marks over the karts and the places -->
+      <app-arena-hud
+        [state]="arenaHud()"
+        [timeLeft]="battle.duration ? timeLeft() : null"
+        [markers]="arenaMarkers()"
+        [items]="hasItems()"
+      />
     } @else {
       <div class="hud-top">
         <!-- (a challenge in a zone has no laps) -->

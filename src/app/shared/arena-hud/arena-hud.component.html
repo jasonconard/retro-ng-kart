@@ -1,0 +1,221 @@
+@if (edges(); as color) {
+  <!-- You are the target: the screen's edges pulsing in the game's colour -->
+  <i class="edges" [class]="'edges ' + color" aria-hidden="true"></i>
+}
+
+<!-- The arena's marks over the karts and the places: placed every frame by the game -->
+<div class="marks" #marks aria-hidden="true">
+  @for (mark of markers(); track $index) {
+    <div class="mark" [class]="'mark ' + mark.kind" [class.mine]="mark.mine">
+      @if (mark.kind === "meteor") {
+        <span class="impact"></span>
+        <span class="chip">{{ mark.label }}</span>
+      } @else {
+        <span class="bubble"
+          ><app-icon [name]="markIcon(mark)" />{{ mark.label }}</span
+        >
+        <i class="tip"></i>
+        @if (mark.edge) {
+          <span class="arrow"
+            ><app-icon name="arrow-right" />
+            @if (mark.kind === "base") {
+              <b>Ta base</b><span>{{ mark.label.split(" · ")[1] }}</span>
+            } @else {
+              <span>{{ mark.label }}</span>
+            }
+          </span>
+        }
+      }
+    </div>
+  }
+</div>
+
+@if (state()) {
+  <!-- Top centre: the timer and the game's state, then one announcement at a time -->
+  <div class="band" role="status" aria-live="polite">
+    @if (flag(); as flag) {
+      <div class="teams">
+        <span class="team blue"
+          ><span class="team-name">Bleus</span><b>{{ flag.scores[0] }}</b></span
+        >
+        <span class="team-time"
+          ><app-icon name="flag" /><b>{{
+            time() ?? flag.target + " prises"
+          }}</b></span
+        >
+        <span class="team red"
+          ><b>{{ flag.scores[1] }}</b><span class="team-name">Rouges</span></span
+        >
+      </div>
+    } @else if (bomb(); as bomb) {
+      @if (bomb.holder?.isPlayer) {
+        <div class="pill danger">
+          <app-icon name="bomb" /><b class="pill-text">Tu as la bombe</b>
+        </div>
+      } @else {
+        <div class="pill">
+          <app-icon class="pill-icon" name="bomb" />
+          @if (fuse(); as fuse) {
+            <img class="pill-head" [src]="head(fuse.holder)" alt="" />
+            <span class="pill-who">Chez {{ fuse.holder.name }}</span>
+            <span class="fuse"><i [style.width.%]="fuse.share * 100"></i></span>
+            <b class="pill-fuse">{{ fuse.seconds }} s</b>
+          } @else {
+            <span class="pill-who">{{
+              bomb.exploded ? "Boum !" : "Bombe"
+            }}</span>
+          }
+        </div>
+      }
+    } @else {
+      <div class="pill">
+        <app-icon class="pill-icon" [name]="icon()" />
+        @if (time(); as time) {
+          <b class="pill-time">{{ time }}</b>
+        }
+        @if (virus()) {
+          <span class="bars">
+            @for (sick of bars(); track $index) {
+              <i [class.sick]="sick"></i>
+            }
+          </span>
+        } @else if (zone()) {
+          @if (zoneDistance(); as distance) {
+            <i class="sep wide"></i
+            ><span class="pill-more wide">Zone à {{ distance }}</span>
+          }
+        } @else {
+          @if (time()) {
+            <i class="sep"></i>
+          }
+          <span class="pill-more"
+            >{{ battle()?.left ?? survival()?.left }} en lice</span
+          >
+        }
+      </div>
+    }
+    @for (news of lines(); track news.id) {
+      <div
+        class="news"
+        [class]="'news ' + news.tone"
+        animate.leave="news-leave"
+      >
+        <app-icon [name]="news.icon" />
+        <span class="news-text" [class.long]="!!news.short">{{
+          news.text
+        }}</span>
+        @if (news.short) {
+          <span class="news-short">{{ news.short }}</span>
+        }
+      </div>
+    }
+  </div>
+
+  <!-- The left column: what makes you win -->
+  <div class="column">
+    @if (battle(); as battle) {
+      <div
+        class="box hearts"
+        role="img"
+        [attr.aria-label]="battle.hearts + ' cœurs'"
+      >
+        @for (full of hearts(); track $index) {
+          <svg viewBox="0 0 16 15" [class.empty]="!full" aria-hidden="true">
+            <path
+              d="M8 14.595c0 0-7.6-4.865-7.6-10.054 0-2.514 1.92-4.379 4.24-4.379 1.44 0 2.64 .73 3.36 1.865 .72-1.135 1.92-1.865 3.36-1.865 2.32 0 4.24 1.865 4.24 4.379 0 5.189-7.6 10.054-7.6 10.054z"
+            />
+          </svg>
+        }
+      </div>
+      <div class="box heads" aria-label="Pilotes en lice">
+        @for (rival of battle.rivals; track rival.name) {
+          <span class="head" [class.out]="rival.out" [title]="rival.name">
+            <img [src]="head(rival)" alt="" />
+            @if (rival.out) {
+              <app-icon name="x" />
+            }
+          </span>
+        }
+      </div>
+    } @else if (survival(); as survival) {
+      <div class="box heads" aria-label="Pilotes en lice">
+        @for (rival of survival.rivals; track rival.name) {
+          <span class="head" [class.out]="rival.out" [title]="rival.name">
+            @if (rival.out) {
+              <app-icon class="burnt" name="flame" />
+            } @else {
+              <img [src]="head(rival)" alt="" />
+            }
+          </span>
+        }
+      </div>
+      <div class="box tip-box"><app-icon name="info" />Reste loin du centre</div>
+    } @else if (bomb()) {
+      <div class="box board">
+        <span class="board-title">Moins de temps avec</span>
+        @for (row of bombBoard(); track row.name) {
+          <span class="board-row" [class.player]="row.isPlayer">
+            <i>{{ row.rank }}</i
+            ><span class="board-name">{{
+              row.isPlayer ? "Toi" : row.name
+            }}</span
+            ><b>{{ ms(row.ms) }}</b>
+          </span>
+        }
+      </div>
+    } @else if (virus(); as virus) {
+      @if (virus.infected) {
+        <div class="box tip-box goal">
+          <app-icon name="target" />Touche les {{ virus.healthy }} derniers
+          sains
+        </div>
+      } @else {
+        <div class="box tip-box">
+          <app-icon name="info" />Tiens sain jusqu'au bout
+        </div>
+      }
+    } @else if (zone(); as zone) {
+      <div class="box board">
+        <span class="board-title">Premier à {{ zone.target }}</span>
+        @for (row of zoneBoard(); track row.name) {
+          <span class="board-row" [class.player]="row.isPlayer">
+            <img [src]="head(row)" alt="" /><span class="board-name">{{
+              short(row)
+            }}</span>
+            @for (dot of row.dots; track $index) {
+              <i class="dot" [class.on]="dot"></i>
+            }
+          </span>
+        }
+      </div>
+    } @else if (flag(); as flag) {
+      @if (flag.chasers > 0) {
+        <div class="box tip-box chase">
+          <app-icon name="siren" />{{ flag.chasers }} rouge{{
+            flag.chasers > 1 ? "s" : ""
+          }}
+          derrière toi
+        </div>
+      }
+    }
+  </div>
+
+  @if (fuse(); as fuse) {
+    @if (fuse.holder.isPlayer) {
+      <!-- The bomb is yours: its seconds big, its fuse, what to do -->
+      <div class="countdown">
+        <b class="count" [attr.data-s]="fuse.seconds.split(',')[0]">{{
+          fuse.seconds
+        }}</b>
+        <span class="fuse big"><i [style.width.%]="fuse.share * 100"></i></span>
+        <span class="news gold"><app-icon name="zap" />Percute un kart !</span>
+      </div>
+    }
+  }
+  @if (big(); as big) {
+    <div class="countdown score">
+      <span class="score-eyebrow">{{ big.eyebrow }}</span>
+      <b>{{ big.value }}</b>
+    </div>
+  }
+}

@@ -1,3 +1,4 @@
+import { ArenaMarker, SurvivalHud, hudKart, seconds } from "./arena-hud";
 import {
   AdditiveBlending,
   BufferGeometry,
@@ -32,6 +33,8 @@ const FROM_HIGH = 230;
 const BLAST = 15;
 const REACH_HEIGHT = 6;
 const MARKER = 14;
+/** The impacts' countdowns shown, the nearest */
+const IMPACT_MARKS = 4;
 /** Time between two meteors (ms): at the start, at the end */
 const EVERY_START = 650;
 const EVERY_END = 180;
@@ -371,6 +374,43 @@ export class SurvivalMode implements ArenaMode {
       return "Hors de la zone : les météorites te visent !";
     }
     return `${this.host.active().length} pilotes en vie`;
+  }
+
+  hud(now: number): SurvivalHud {
+    const player = this.host.player;
+    const { arena } = this.host;
+    return {
+      game: "survival",
+      left: this.host.active().length,
+      outside:
+        player.outAt < 0 &&
+        Math.hypot(player.x - arena.x, player.y - arena.y) > this.radius,
+      out: player.outAt >= 0,
+      shrinking: this.safeRadius(now) > MIN_RADIUS,
+      rivals: this.host.racers
+        .filter((racer) => racer !== player)
+        .map((racer) => ({ ...hudKart(racer), out: racer.outAt >= 0 })),
+    };
+  }
+
+  /** The impacts to come nearest the player, their time left */
+  markers(now: number): ArenaMarker[] {
+    const player = this.host.player;
+    return [...this.meteors]
+      .sort(
+        (a, b) =>
+          Math.hypot(a.x - player.x, a.y - player.y) -
+          Math.hypot(b.x - player.x, b.y - player.y)
+      )
+      .slice(0, IMPACT_MARKS)
+      .map((meteor) => ({
+        kind: "meteor" as const,
+        x: meteor.x,
+        y: meteor.y,
+        z: 2,
+        label: `${seconds(meteor.launch + FALL - now)} s`,
+        radius: MARKER,
+      }));
   }
 
   board(): ArenaBoardRow[] {

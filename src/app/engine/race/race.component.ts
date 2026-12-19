@@ -30,6 +30,7 @@ import { PadButtonComponent } from "../../shared/pad-key/pad-key.component";
 import { SpeedometerComponent } from "../../shared/speedometer/speedometer.component";
 import { TimePipe } from "../../shared/pipes/time.pipe";
 import { LapTimePipe } from "../../shared/pipes/lap-time.pipe";
+import { ArenaHudComponent } from "../../shared/arena-hud/arena-hud.component";
 import { PowerSlotComponent } from "../../shared/power-slot/power-slot.component";
 import { RaceFxComponent } from "../../shared/race-fx/race-fx.component";
 import {
@@ -56,6 +57,7 @@ import {
     PadButtonComponent,
     PowerSlotComponent,
     RaceFxComponent,
+    ArenaHudComponent,
   ],
 })
 export class RaceComponent implements OnInit, OnDestroy {
@@ -115,22 +117,10 @@ export class RaceComponent implements OnInit, OnDestroy {
   /** A battle: everyone's hearts, the time left (s), the player's hearts (full or not) */
   public readonly battleStandings = this.gameService.battleStandings;
   public readonly timeLeft = this.gameService.timeLeft;
-  public readonly arenaStatus = this.gameService.arenaStatus;
-  public readonly arenaBoard = this.gameService.arenaBoard;
-  public readonly playerHearts = computed(() => {
-    const total = this.race()?.rules.battle?.hearts ?? 0;
-    const left =
-      this.battleStandings().find((standing) => standing.isPlayer)?.hearts ?? 0;
-    return Array.from({ length: total }, (_, i) => i < left);
-  });
-  public readonly battleView = computed(() =>
-    this.battleStandings().map((standing) => ({
-      ...standing,
-      slots: Array.from({ length: standing.hearts }, (_, i) => i),
-    }))
-  );
-  readonly heart = "assets/img/ui/heart.png";
-  readonly heartEmpty = "assets/img/ui/heart-empty.png";
+  /** An arena's HUD (« 13 · Arènes »): its state, its marks (placed by the game) */
+  public readonly arenaHud = this.gameService.arenaHud;
+  public readonly arenaMarkers = this.gameService.arenaMarkers;
+  private readonly arenaView = viewChild(ArenaHudComponent);
   public readonly jumpButtonPushed = this.controlsService.jumpPushed;
   /** FREIN held by the jump's finger slid onto it */
   public readonly brakeSlid = this.controlsService.brakeSlid;
@@ -175,6 +165,11 @@ export class RaceComponent implements OnInit, OnDestroy {
     });
     // The pause menu: the menus' music under it (Lap of Leisure)
     effect(() => this.menuMusic.pauseMenu(this.paused()));
+    // (the arena's marks: placed every frame by the game, in the HUD's layer)
+    effect(() => {
+      this.gameService.arenaMarkerLayer =
+        this.arenaView()?.marks()?.nativeElement ?? null;
+    });
     // The pause's first button focused (the pad's and the keyboard's moves)
     effect(() => {
       if (this.paused()) {
@@ -255,6 +250,7 @@ export class RaceComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.controlsService.setRacing(false);
+    this.gameService.arenaMarkerLayer = null;
     this.raceService.clearRace();
   }
 
