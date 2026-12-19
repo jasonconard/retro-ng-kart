@@ -68,7 +68,13 @@ import {
 } from "../models/racer";
 import { flipPose, flipping, spinTurn } from "../models/flip";
 import { POWERS, PowerId, drawCrazy } from "../models/power";
-import { Difficulty, GameMode, RACE_RULES, Rules } from "../models/rules";
+import {
+  ArenaGame,
+  Difficulty,
+  GameMode,
+  RACE_RULES,
+  Rules,
+} from "../models/rules";
 import { Driver } from "../models/driver";
 import { SoundKey } from "../models/sound";
 import { CAMERA_BACK, CAMERA_FOCUS, CAMERA_HEIGHT } from "../kart.constants";
@@ -4455,6 +4461,28 @@ export class HubService implements HubDebugHost {
     // (the circuit's own number of laps, as from its pad: Lava Works' 2)
     const laps = CIRCUITS.find((c) => c.id === id)?.laps ?? RACE_RULES.laps;
     return this.startRace(id, { ...RACE_RULES, laps });
+  }
+
+  debugArena(id: string, game: string): Promise<boolean> {
+    const known = ["battle", "survival", "bomb", "virus", "zone", "flag"];
+    const chosen = (known.includes(game) ? game : "battle") as ArenaGame;
+    // (the arena menu's defaults: 3 hearts, 3 minutes, 7 rivals, normal objects)
+    const items = ["battle", "zone", "flag"].includes(chosen);
+    return this.startBattle(id, {
+      mode: GameMode.arena,
+      laps: null,
+      items,
+      difficulty: Difficulty.cc100,
+      opponents: 7,
+      countdown: true,
+      aiSkill: 0.92,
+      battle: {
+        game: chosen,
+        hearts: 3,
+        duration: chosen === "bomb" ? 0 : 180_000,
+        crazy: false,
+      },
+    });
   }
 
   /** A boss fight's introduction card shown (before its countdown, not on a retry) */

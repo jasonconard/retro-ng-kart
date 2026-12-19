@@ -12,6 +12,7 @@ import {
   untracked,
   viewChild,
 } from "@angular/core";
+import type { HubRaceHud } from "../../engine/hub/race/hub-race";
 import { Router } from "@angular/router";
 import { HubService } from "../../engine/hub/hub.service";
 import { HubStateService } from "../../engine/hub/hub-state.service";
@@ -916,6 +917,15 @@ export class HubPageComponent implements OnDestroy {
     }
     this.multi.propose(site.id, site.name);
     return true;
+  }
+
+  /**
+   * An arena's game on the island: the Bombe in the player's hands (its pill up in
+   * portrait, the object's box with it — any game: the box under the pill)
+   */
+  bombIsMine(race: HubRaceHud): boolean {
+    const game = race.battle?.game;
+    return game?.game === "bomb" && !!game.holder?.isPlayer;
   }
 
   /** An arena's game chosen over the frozen island (its game, its settings) */

@@ -188,6 +188,7 @@
       <app-power-slot
         class="race-power"
         [class.arena-power]="!!race.battle"
+        [class.arena-power-up]="bombIsMine(race)"
         [power]="race.power"
         [uses]="race.powerUses"
         [rolling]="race.powerRolling"
