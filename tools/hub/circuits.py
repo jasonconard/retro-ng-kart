@@ -321,6 +321,9 @@ CIRCUITS = [
         "bare": True,
         # (its pond's koi, lily pads and petals are water too: no lava)
         "water_all": True,
+        # (its Bataille played on the island, under a square dome on its walls (286 px
+        # from its middle), out to its yard's edge: its gate shut, arena_battles.py)
+        "island_battle": {"dome_square": 292},
     },
     {
         # Forêt Potage: its forest track north-west of its soup kitchen (its former
