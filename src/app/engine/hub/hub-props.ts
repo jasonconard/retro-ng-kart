@@ -197,6 +197,14 @@ const SWAY: Record<string, Sway> = {
     height: 40,
     still: 4 | 8 | 16 | 32 | 64,
   },
+  // (Wukong's bamboo grove: its giant clumps swaying, ~50 high; his perches (he lands
+  // on their top), the shrine, its rubble and the shoots still)
+  bamboogrove: {
+    bend: 5,
+    leaves: 1,
+    height: 50,
+    still: 2 | 4 | 8 | 16,
+  },
 };
 
 const BARK = "#6b4a2b";
@@ -2149,6 +2157,10 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   /** A hint stele by a road (hint_steles.py): a carved stone, its glyph glowing in
    * azure, a rare animal's poem (hint-steles.ts): hintStele */
   hintstele: (b) => hintStele(b, false),
+  /** Wukong's bamboo grove round his clearing (bamboo_grove.py): giant bamboo, his
+   * perches, the ruined shrine, its rubble, young shoots: PARTS, its variants, one
+   * mesh each (bambooGroveParts, SPLIT_VARIANTS) */
+  bamboogrove: () => undefined,
   /** The vegetable gardens' own pieces (farms.py POTAGER, gardens.py): tomato stakes,
    * pumpkins, a scarecrow: PARTS, its variants (potagerParts) */
   potager: () => undefined,
@@ -16348,6 +16360,7 @@ const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   highsite: highSiteParts,
   opensite: openSiteParts,
   pirateprop: piratePropParts,
+  bamboogrove: bambooGroveParts,
   lavaworks: (b, part) => lavaWorksParts(b, part),
   lavaprop: (b, part) => lavaPropParts(b, part),
   potager: potagerParts,
@@ -16717,6 +16730,9 @@ const FAR_MODELS: Record<
   // (the hint steles: their plinth, their slab, their glyph still glowing: 34
   // triangles, 176 near)
   hintstele: { model: (b) => hintStele(b, true) },
+  // (Wukong's bamboo grove: its canes in three facets, a diamond of leaves; the
+  // shrine in three boxes)
+  bamboogrove: { model: () => undefined, parts: farBambooGroveParts },
 };
 
 /**
@@ -19735,6 +19751,22 @@ export const MARS_BASE = {
 } as const;
 
 /**
+ * The bamboo grove round Wukong's clearing (`bamboogrove`, model units, a map px each
+ * 1.5 at scale 100), one mesh each (SPLIT_VARIANTS): a clump of giant bamboo (`giant`:
+ * the clearing's wall and the forest round it, its tallest cane `giantTop` high, ~75
+ * px), a tall perch (`perch`: a thick cane cut flat at `perchTop`, the platform Wukong
+ * lands on, its two younger canes and its root mound; bamboo_grove.py exports its top's
+ * height), the ruined shrine at the clearing's back (`shrine`: mossy stone walls, an
+ * arched door, a sagging tiled roof, its front +y), its rubble (`rubble`: a broken
+ * pillar, a fallen drum, blocks) and young shoots (`shoots`: sharp sheaths, no solid)
+ */
+export const BAMBOO_GROVE = {
+  bits: { giant: 1, perch: 2, shrine: 4, rubble: 8, shoots: 16 },
+  giantTop: 50,
+  perchTop: 32,
+} as const;
+
+/**
  * The prop types drawn in one mesh per variant (their variants' values): each instance
  * runs only its own piece's vertices, not every variant's folded away in the shader
  * (PART_VERTEX). For the types of a few heavy pieces, each a variant of its own: the
@@ -19802,6 +19834,9 @@ export const SPLIT_VARIANTS: Record<string, readonly number[]> = {
   minecart: [0, 1],
   vikingprop: [1, 2, 4, 8, 16, 32, 64, 128],
   ninjaprop: [1, 2, 4],
+  // (Wukong's bamboo grove, bamboo_grove.py: its ~700 giant clumps never running the
+  // shrine's triangles; each one's height its own)
+  bamboogrove: Object.values(BAMBOO_GROVE.bits),
 };
 
 /**
@@ -30073,4 +30108,329 @@ function hintStele(b: LowPolyBuilder, far: boolean) {
   b.blob([half + 0.2, -depth / 2 - 0.9, 0.2], 1.1, 0.6, MOSS_LIGHT, 0.25);
   b.blob([half + 1.9, depth / 2 + 1.6, 0], 0.9, 0.6, STELE_STONE_DARK, 0.3);
   b.blob([-half - 2.1, -depth / 2 - 1.2, 0], 0.7, 0.5, STELE_STONE, 0.3);
+}
+
+// ---- Wukong's bamboo grove (tools/hub/bamboo_grove.py) ----
+
+const GROVE_CANE = "#7ea53c";
+const GROVE_CANE_DARK = "#5f8a2c";
+const GROVE_CANE_OLD = "#9fae4c";
+const GROVE_NODE = "#b7c96a";
+const GROVE_CUT = "#d9d39a";
+const GROVE_LEAF = "#4f9a36";
+const GROVE_LEAF_DARK = "#3a7d2a";
+const GROVE_LEAF_LIGHT = "#6fb447";
+const GROVE_SHEATH = "#8a7a3e";
+const GROVE_ROPE = "#e8e0c4";
+const GROVE_EARTH = "#5d5a36";
+const GROVE_STONE = "#8f938a";
+const GROVE_STONE_DARK = "#6c7069";
+const GROVE_STONE_DEEP = "#2c302b";
+const GROVE_TILE = "#4d5754";
+const GROVE_TILE_DARK = "#3b4442";
+const GROVE_MOSS = "#5f8a3a";
+const GROVE_MOSS_LIGHT = "#7aa646";
+
+/** A spray's leaves: the light one, the others in turn */
+const GROVE_LEAVES = [GROVE_LEAF_LIGHT, GROVE_LEAF, GROVE_LEAF_DARK];
+
+/** The giant clump's canes: x, y, height, radius, lean (its top's offset x, y) */
+const GROVE_GIANT_CANES: [number, number, number, number, number, number][] = [
+  [0, 0, BAMBOO_GROVE.giantTop, 1.15, 1.2, 0.6],
+  [2.6, 1.2, 44, 1, 2.6, 1.6],
+  [-2.2, 1.8, 39, 0.95, -2.4, 2],
+  [0.6, -2.4, 31, 0.8, 0.8, -2.6],
+];
+
+/** A leaf: a long thin diamond from `p` along `a` (radians), `l` long, drooping */
+function groveLeaf(
+  b: LowPolyBuilder,
+  p: Vec,
+  a: number,
+  l: number,
+  color: string
+) {
+  const dx = Math.cos(a);
+  const dy = Math.sin(a);
+  const w = l * 0.16;
+  const mid: Vec = [
+    p[0] + dx * l * 0.45,
+    p[1] + dy * l * 0.45,
+    p[2] + l * 0.05,
+  ];
+  quad(
+    b,
+    p,
+    [mid[0] - dy * w, mid[1] + dx * w, mid[2]],
+    [p[0] + dx * l, p[1] + dy * l, p[2] - l * 0.35],
+    [mid[0] + dy * w, mid[1] - dx * w, mid[2]],
+    color,
+    false,
+    true
+  );
+}
+
+/**
+ * A bamboo cane from (x, y, 0) to its top (tx, ty, h): `segments` lengths, each a
+ * little wider at its foot (the node's ring), the last one cut; `sprays` of three
+ * leaves at its upper nodes
+ */
+function groveCane(
+  b: LowPolyBuilder,
+  x: number,
+  y: number,
+  h: number,
+  r: number,
+  tx: number,
+  ty: number,
+  segments: number,
+  sides: number,
+  sprays: number,
+  seed: number
+) {
+  const at = (t: number): Vec => [x + (tx - x) * t, y + (ty - y) * t, h * t];
+  for (let k = 0; k < segments; k++) {
+    const t0 = k / segments;
+    const t1 = (k + 1) / segments;
+    const color = [GROVE_CANE_DARK, GROVE_CANE, GROVE_CANE_OLD][
+      k === 0 ? 0 : 2 - (k % 2)
+    ];
+    b.prism(
+      at(t0),
+      at(t1),
+      r * (k === 0 ? 1.25 : 1.12),
+      r * (1 - t1 * 0.25),
+      sides,
+      color,
+      k + 1 === segments ? GROVE_NODE : color
+    );
+  }
+  for (let s = 0; s < sprays; s++) {
+    const p = at(1 - (s + 0.5) / (segments + 1.5));
+    const a0 = seed + s * 2.3;
+    for (let k = 0; k < 3; k++) {
+      groveLeaf(
+        b,
+        p,
+        a0 + k * 2.1,
+        5 + ((k + s) % 3) * 1.2,
+        GROVE_LEAVES[(k + s) % 3 === 0 ? 0 : 1 + (k % 2)]
+      );
+    }
+  }
+}
+
+/** The ruined shrine (`bamboogrove` shrine): see BAMBOO_GROVE; its front +y */
+function groveShrine(b: LowPolyBuilder) {
+  // (its plinth, sunk a little; two steps up to its door)
+  b.box([0, 0, -2.4], 28, 22, 3.6, 0, GROVE_STONE_DARK);
+  b.box([0, 12.6, -2.4], 11, 3.2, 2.6, 0, GROVE_STONE_DARK);
+  b.box([0, 14.6, -2.4], 11, 2.4, 1.4, 0, GROVE_STONE);
+  const z = 1.2;
+  const wall = 11;
+  // (its back and its sides, the left one broken down at its front)
+  b.box([0, -8.5, z], 22, 2, wall, 0, GROVE_STONE);
+  b.box([10, 0, z], 2, 17, wall, 0, GROVE_STONE);
+  b.box([-10, -3, z], 2, 11, wall, 0, GROVE_STONE);
+  b.box([-10, 5.5, z], 2, 6, 6.4, 0, GROVE_STONE);
+  b.box([-10, 4.2, z + 6.4], 2, 3.4, 1.8, 0.2, GROVE_STONE_DARK);
+  // (its front: two piers, the arch over the door, the dark inside)
+  b.box([-6.5, 8.5, z], 9, 2, wall, 0, GROVE_STONE);
+  b.box([6.5, 8.5, z], 9, 2, wall, 0, GROVE_STONE);
+  b.box([0, 8.5, z + 8.2], 4, 2, wall - 8.2, 0, GROVE_STONE);
+  for (const side of [-1, 1]) {
+    b.tri(
+      [side * 2, 9.55, z + 6.6],
+      [side * 2, 9.55, z + 8.2],
+      [side * 0.9, 9.55, z + 8.2],
+      GROVE_STONE,
+      true
+    );
+  }
+  b.box([0, 7, z], 4, 0.4, 8.2, 0, GROVE_STONE_DEEP);
+  // (its eaves' slab, its hipped roof of dark tiles sagging on the broken side, its
+  // corners turned up, its ridge)
+  b.box([0, 0, z + wall], 27, 21, 1, 0, GROVE_TILE_DARK);
+  const e = z + wall + 1;
+  const ridgeL: Vec = [-6.5, 0, e + 4.2];
+  const ridgeR: Vec = [7, 0, e + 5.8];
+  const c = (x: number, y: number, dz = 0): Vec => [x, y, e + dz];
+  quad(b, c(-13.5, 10.5), c(13.5, 10.5), ridgeR, ridgeL, GROVE_TILE);
+  quad(b, c(13.5, -10.5), c(-13.5, -10.5), ridgeL, ridgeR, GROVE_TILE_DARK);
+  b.tri(c(13.5, 10.5), c(13.5, -10.5), ridgeR, GROVE_TILE_DARK);
+  b.tri(c(-13.5, -10.5), c(-13.5, 10.5), ridgeL, GROVE_TILE);
+  for (const [x, y] of [
+    [-13.5, 10.5],
+    [13.5, 10.5],
+    [13.5, -10.5],
+    [-13.5, -10.5],
+  ]) {
+    const sx = Math.sign(x);
+    const sy = Math.sign(y);
+    b.tri(
+      c(x - sx * 3, y, 0),
+      c(x + sx * 1.6, y + sy * 1.6, 2.2),
+      c(x, y - sy * 3, 0),
+      GROVE_TILE_DARK,
+      true
+    );
+  }
+  b.prism(ridgeL, ridgeR, 0.7, 0.7, 4, GROVE_TILE_DARK);
+  // (its roof's hole where it sagged: a dark patch; the tiles fallen at its foot)
+  b.tri(
+    [-9, 5.6, e + 1.6],
+    [-4.5, 4.2, e + 3],
+    [-7.6, 2.2, e + 3.4],
+    GROVE_STONE_DEEP,
+    true
+  );
+  b.box([-13.4, 9.4, -0.4], 5, 3, 1.2, 0.5, GROVE_TILE_DARK);
+  b.box([-15.6, 4, -0.6], 3.4, 3.4, 2.4, 0.3, GROVE_STONE);
+  // (moss on its roof, its walls' tops, at its foot)
+  b.blob([-5, 3, e + 3.4], 3.4, 1, GROVE_MOSS, 0.3);
+  b.blob([6.5, -4, e + 4], 3, 0.9, GROVE_MOSS_LIGHT, 0.3);
+  b.blob([10, 6, z + wall - 0.4], 1.6, 0.8, GROVE_MOSS, 0.3);
+  b.blob([-12.5, -6, 0.6], 2.6, 1.3, GROVE_MOSS, 0.3);
+  b.blob([12.8, 7.5, 0.4], 2.2, 1.1, GROVE_MOSS_LIGHT, 0.3);
+  b.blob([4.5, 15, 0.2], 1.8, 0.8, GROVE_MOSS, 0.3);
+}
+
+/**
+ * Wukong's bamboo grove, one shown each (see BAMBOO_GROVE): its giant clump, its
+ * perch, its ruined shrine, its rubble, its young shoots
+ */
+function bambooGroveParts(b: LowPolyBuilder, part: PropPart) {
+  const { bits, perchTop } = BAMBOO_GROVE;
+  part(bits.giant, 1, 0, () => {
+    // (the youngest cane in two lengths, one spray)
+    GROVE_GIANT_CANES.forEach(([x, y, h, r, lx, ly], k) => {
+      const young = k === GROVE_GIANT_CANES.length - 1;
+      groveCane(
+        b,
+        x,
+        y,
+        h,
+        r,
+        x + lx,
+        y + ly,
+        young ? 2 : 3,
+        5,
+        young ? 1 : 2,
+        k * 1.7
+      );
+    });
+  });
+  part(bits.perch, 1, 0, () => {
+    // (its root mound, its two younger canes)
+    b.blob([0, 0, 0.2], 4, 1.4, GROVE_EARTH, 0.3);
+    groveCane(b, 2.4, 1.2, 18, 0.8, 3.4, 2, 2, 5, 1, 0.6);
+    groveCane(b, -2, 1.8, 13, 0.7, -2.8, 2.6, 2, 5, 1, 2.2);
+    // (the perch: a thick cane, straight, cut flat at its top: where Wukong lands)
+    for (let k = 0; k < 4; k++) {
+      const z0 = (perchTop * k) / 4;
+      const z1 = (perchTop * (k + 1)) / 4;
+      const color = k % 2 ? GROVE_CANE : GROVE_CANE_OLD;
+      b.prism(
+        [0, 0, z0],
+        [0, 0, z1],
+        k === 0 ? 1.9 : 1.6,
+        1.45,
+        6,
+        color,
+        k === 3 ? GROVE_CUT : color
+      );
+    }
+    // (a sacred rope round it under its top, its paper strips)
+    drum(b, 0, 0, perchTop - 4.2, perchTop - 3.4, 1.62, 1.62, 6, GROVE_ROPE);
+    for (const a of [0.4, 2.5, 4.6]) {
+      const p: Vec = [Math.cos(a) * 1.7, Math.sin(a) * 1.7, perchTop - 3.8];
+      b.tri(
+        p,
+        [p[0] * 1.1, p[1] * 1.1, p[2] - 2.6],
+        [p[0] * 1.1 - Math.sin(a) * 0.8, p[1] * 1.1 + Math.cos(a) * 0.8, p[2]],
+        GROVE_ROPE,
+        true
+      );
+    }
+    // (two sprays of leaves on its upper nodes)
+    for (const [z, a] of [
+      [perchTop * 0.75, 0.8],
+      [perchTop * 0.55, 3.6],
+    ]) {
+      for (let k = 0; k < 3; k++) {
+        groveLeaf(
+          b,
+          [Math.cos(a) * 1.5, Math.sin(a) * 1.5, z],
+          a + (k - 1) * 0.7,
+          6,
+          k === 1 ? GROVE_LEAF_LIGHT : GROVE_LEAF
+        );
+      }
+    }
+  });
+  part(bits.shrine, 1, 0, () => groveShrine(b));
+  part(bits.rubble, 1, 0, () => {
+    // (a pillar's stump, its fallen drum, two blocks, moss)
+    drum(b, 0, 0, -1, 7.5, 2.2, 2, 6, GROVE_STONE, GROVE_STONE_DARK);
+    b.prism([3.4, -1, 1.8], [9.4, 1.6, 1.8], 1.9, 1.9, 6, GROVE_STONE);
+    b.box([-4.2, 3, -0.6], 3.6, 3.2, 2.8, 0.4, GROVE_STONE_DARK);
+    b.box([-2.6, -4, -0.6], 2.6, 2.4, 1.8, 1.1, GROVE_STONE);
+    b.blob([0, 0, 7.6], 2, 0.8, GROVE_MOSS, 0.3);
+    b.blob([6.4, 0.4, 3.5], 1.8, 0.7, GROVE_MOSS_LIGHT, 0.3);
+  });
+  part(bits.shoots, 1, 0, () => {
+    // (the two tallest in their green collar)
+    [
+      [0, 0, 7],
+      [2.2, 1, 5],
+      [-1.8, 1.6, 4.2],
+      [0.8, -2, 3.4],
+      [-2.4, -1.4, 2.6],
+    ].forEach(([x, y, h], k) => {
+      b.prism(
+        [x, y, -0.4],
+        [x * 1.08, y * 1.08, h],
+        0.9,
+        0.06,
+        4,
+        GROVE_SHEATH
+      );
+      if (k < 2) {
+        b.prism([x, y, -0.4], [x, y, h * 0.45], 1, 0.7, 4, GROVE_CANE_DARK);
+      }
+    });
+  });
+}
+
+/** Wukong's bamboo grove seen afar (see bambooGroveParts): its canes in three facets,
+ * a diamond of leaves; the shrine's plinth, walls and roof; the rubble's stump */
+function farBambooGroveParts(b: LowPolyBuilder, part: PropPart) {
+  const { bits, perchTop } = BAMBOO_GROVE;
+  part(bits.giant, 1, 0, () => {
+    GROVE_GIANT_CANES.slice(0, 3).forEach(([x, y, h, r, lx, ly], k) => {
+      b.prism([x, y, 0], [x + lx, y + ly, h], r * 1.2, r * 0.8, 3, GROVE_CANE);
+      farCrown(
+        b,
+        [x + lx * 0.85, y + ly * 0.85, h * 0.82],
+        3.4,
+        5,
+        k ? GROVE_LEAF_DARK : GROVE_LEAF
+      );
+    });
+  });
+  part(bits.perch, 1, 0, () => {
+    b.prism([0, 0, 0], [0, 0, perchTop], 1.8, 1.45, 4, GROVE_CANE, GROVE_CUT);
+    farCrown(b, [1.6, 0, perchTop * 0.7], 2.6, 3, GROVE_LEAF);
+  });
+  part(bits.shrine, 1, 0, () => {
+    b.box([0, 0, -2.4], 28, 22, 3.6, 0, GROVE_STONE_DARK);
+    b.box([0, 0, 1.2], 22, 17, 11, 0, GROVE_STONE);
+    b.pyramid([0, 0, 12.2], 27, 6, 0, GROVE_TILE);
+  });
+  part(bits.rubble, 1, 0, () => {
+    b.box([0, 0, -1], 4, 4, 8.5, 0, GROVE_STONE);
+  });
+  part(bits.shoots, 1, 0, () => {
+    b.pyramid([0, 0, -0.4], 3, 7, 0, GROVE_SHEATH);
+  });
 }

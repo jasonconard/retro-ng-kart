@@ -2943,6 +2943,48 @@ the wildlife has none), compiled with the other creatures.
 
 Today: 2 treants, at (13003, 7241) and (15852, 7300); debug view `fauna-treant`.
 
+### Wukong's bamboo grove (`bamboo_grove.py`)
+
+The second boss's arena (« Wukong », the notebook's « sakura » zone): a round clearing
+of flat ground in the sakura hills' west, no biome of its own (design « 12 · Boss
+Wukong »).
+
+- `plan` (export, before the late paths, SEED + 9100): the sakura points (every 4
+  cells) whose grove fits in the biome (580 px from its edge and the water), 500 to
+  1 180 px from a ribbon, 900 px from the sites, 800 px from anything made; the
+  north-western third of them (least x + y), one of the 6 flattest drawn (the next if
+  its trail fails). Its trail: landmarks_country.trail_to from the nearest road round
+  the grove (450 px from the middle) to the gap facing that road, on into the
+  clearing; the last of the late paths (evened with the others). `direction`: the
+  karts' angle from the gap to the middle.
+- boss_arenas.py `place_boss_arenas`: Wukong's arena taken from the plan, its floor
+  levelled (as the Serpent's) and cleared, then `dress` (SEED + 9101): the ring's
+  plants removed (to R + 430), the wall (3 rows from R + 48, a giant clump every
+  ~17 px, its gap at the trail), the forest to R + 520 (a 34 px jittered grid, thinning
+  out: 58 % giant clumps, 30 % `bamboo`, the rest ferns), `bamboo` and young shoots at
+  the wall's foot, 16 `helmist` sheets (12 in the forest, 4 at the floor's edge), the
+  ruined shrine at the back facing the way in (scale 120, two `dojowall` 2 lanterns,
+  rubble and shoots), 7 perches (38–80 % of the radius, 100 px apart, off the kart's
+  start and the shrine; scale 85–125). island.json's boss: `perches` [{x, y, h}] (h:
+  the cut top over the floor, 32 model units × 1.5 × scale) and `temple` {x, y,
+  direction}.
+- `decal` (export, SEED + 9102): its ground, a `bare` decal (4 px a texel, 1 792 px):
+  moss on the floor, a dark forest floor, earth and dead leaves, the trail painted in
+  the trails' colour, fading out at the forest's edge.
+- `bamboogrove` (hub-props.ts BAMBOO_GROVE, one mesh per variant, SWAY for the giant
+  clumps only): 1 a giant clump (4 canes, ~75 px, 185 triangles, 45 afar), 2 a perch
+  (its cut top, a sacred rope, 2 young canes), 4 the ruined shrine, 8 rubble, 16
+  shoots (no solid). Solids: island.ts SOLID_VARIANTS.
+- `check` (check_island.py, « bamboo grove »): the arena listed, its floor flat and
+  dry, 6–8 perches each with its prop at its listed height and off the kart's start,
+  the shrine on the floor, nothing else standing there, at least 200 clumps in the
+  wall, a trail from beyond the forest into the floor.
+
+Today: the clearing at (3 344, 5 328), radius 280, way in 259° (from the east), the
+shrine at (3 104, 5 281); 856 giant clumps (387 in the wall), 249 `bamboo`, 91 ferns,
+37 shoots, 16 mist sheets; its trail from the main road at (4 533, 5 237). ~470 000
+triangles and 109 draw calls in view from the way in (PC profile).
+
 ### The hint steles (`hint_steles.py`)
 
 A carved stone by a road telling, in a short poem, where and when a rare animal shows

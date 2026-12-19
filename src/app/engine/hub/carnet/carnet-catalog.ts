@@ -310,6 +310,18 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     points: [p(7728, 3264)],
     radius: S,
   },
+  // (Wukong's clearing in its bamboo grove, tools/hub/bamboo_grove.py: island.json's
+  // "bosses", its middle)
+  {
+    id: "bambouseraie",
+    name: "Bambouseraie",
+    region: "sakura",
+    biome: "sakura",
+    description:
+      "Des bambous géants si serrés qu'on y voit à peine le ciel. Au milieu, une clairière ronde, un vieux temple mangé par la mousse et quelques bambous très hauts, coupés net, comme si quelqu'un aimait s'y percher.",
+    points: [p(3344, 5328)],
+    radius: L,
+  },
   // ---- Forêts du nord ----
   {
     id: "foret-potage",
