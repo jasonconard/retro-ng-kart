@@ -2406,7 +2406,7 @@ order unchanged).
   (145 px) deep in the floor with BANK px of banks; `finalize` sets the crater's lava
   at LAVA_H. The island's lava flag: a kart falling in is fished out as anywhere;
 - the floor kept free (`reserved`: FLOOR_R + 24, in `fin["circuit"]`: no plants,
-  trails, streams or animals), the site `lava-works` on it (SITE: (23 497, 6 477),
+  trails, streams or animals), the site `lava-works` on it (SITE: (23 497, 6 377),
   south, by the future stands); the rim no lookout of the trails' (`rim`,
   `fin["no_lookout"]`, read by `trails.py`: its belvedere is its own);
 - the rim road (`RIM_ROAD`, the island's road LAVA_RIM in ROADS in place of the old
@@ -2440,6 +2440,49 @@ LAVA_ROAD/LAVA_BEND/LAVA_TRACK, its dome, its island race; the race itself stays
 the game's data); its valley of forges stays (LAVA_VALLEY). Check: `check_island.py`
 OK; SIGNPOST_SITES: Lava Works' crossroads now the rim road's (22 536, 9 165), the
 alpine path's post (21 268, 6 031), the observatory's (23 221, 3 827).
+
+### Lava Works' track: its fixed line, its parts on the ground (`lava_track.py`)
+
+Step 2 of the new Lava Works (docs/nuit/lava-works/plan-etape2.md, sub-tasks 1 and 2).
+Random numbers: SEED + 8000 (the setts; the second decal + 8001).
+
+- The line, fixed (`lap`): the plans' nine sections (plans.py SECTIONS) fitted to the
+  crater as laid, anticlockwise, 8 972 px a lap. Heights: the plans' are over the lava,
+  here LAVA_H (145) + theirs (map px, the engine's). The floor stands at 170 (the plans'
+  25, not raised to their 40). Corrections: the tunnel 3 level at 345 (plans 200), the
+  lacets 170 -> 345, the high deck 345 -> 425 and its ramp to 445, the landing 395, the
+  spiral 395 -> 170 in 2.2 turns (~100 px between its levels), the twisted ribbons 170
+  -> 157 (the low lane 149: 4 px over the lava), the tower's wall 157 -> 275 (plans
+  130), the grated deck 275 -> 170 over 808 px. Start line (23 477, 6 377), heading east,
+  the grid behind it (the pole north). Sections (start, map px): 1 (23 247, 6 377); 2
+  (23 907, 6 377); 3 (24 497, 5 287) -> (24 517, 5 017); 4 (24 517, 5 017); 5 the ramp
+  then the flight (23 380, 4 598) -> (23 090, 4 692) and its landing; 6 (22 900, 4 754);
+  7 (22 797, 4 897); 8 (22 437, 5 717); 9 (22 497, 6 007).
+- `PIECES` (on the ground: the straight `lw-tribunes`, the twisted ribbons
+  `lw-rubans-entree`, `-basse`, `-droite`, `-sortie`, the foot of 9 `lw-grilles-bas`),
+  `DECK_SPECS` (decks.py DECKS' format, not laid yet: `lw-lacets` trestle, `lw-pont`
+  iron with its ramp at its end (`lip`, sub-task 6), `lw-reception` iron (half 64),
+  `lw-spirale` helix, `lw-grilles` iron), TUNNEL, FLIGHT, WALL (their ends only).
+- `check_line`: the legs unbroken (2 px), grades 16 % at most, inner edges 40 px round
+  at least, DECK_CLEAR 40 between two levels (76 at least), no deck over the lava longer
+  than a span with no dry place for a pier (helix posts 12 px off the roadway), the
+  plunge 180 px off and the tunnel's mouth 130 px off (191 and 138 today).
+- `lay_bed` (island1_map.py `lay_lava_track`, after Gorge rouage's track): each point the
+  nearest piece's by its edge (the two lanes side by side), the ground brought to its
+  profile over its half + BED, eased over EASE beyond (the lava round it left level),
+  the lava taken out under the bed (`fin["lava"]`, A_LAVA); the road's flags, the
+  ribbons (half 52; the lanes 40, 46 px off the road's line, a 12 px gap). `low_walls`:
+  `parapet` sections between the lanes. `decals`: one per group (the ribbons 960 px;
+  the straight and the foot of 9 896 px), basalt setts, a stone border, yellow and black
+  kerbs in the bends, an iron grating with yellow bands at the foot of 9, the start's
+  chequers and eight grid boxes.
+- volcano_crater.py changed with it: the ravine across the jump's flight (90 x 150 px),
+  the west pool along the ribbons (300 x 210 px), the site `lava-works` on the straight
+  (23 497, 6 377: its arch across the track, check_island.py arches).
+- check_island.py runs `check` (the line, the pieces at their profile within 3 px,
+  on their road, off the lava; the last 48 px of `lw-rubans-sortie` left out: the
+  floor beyond its end until the tower's wall is laid). `python tools/hub/lava_track.py
+  [island dir] [--plan] [--views DIR]` draws etape2-trace.png and etape2-profil.png.
 
 ### The mushroom forest's treants (`treant.py`)
 

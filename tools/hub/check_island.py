@@ -37,6 +37,7 @@ from boost_pads import pad_faults
 from platforms import platform_faults
 from decks import deck_faults
 from gorge_track import check as check_gorge_track
+from lava_track import check as check_lava_track
 from gorge_works import check as check_gorge_works
 from gorge_machines import check as check_gorge_machines
 from gorge_places import check as check_gorge_places
@@ -1063,6 +1064,12 @@ def main():
     # round to its foot, its joints with its decks and its tunnel, its road, its grade
     more, track_report = check_gorge_track(info, h, a, _features(base), props)
     report["gorge track"] = track_report.get("track", "")
+    problems += more
+    # Lava Works' track (lava_track.py): its fixed line's rules (grades, radii, the
+    # room between its levels, no pier in the lava, the ways in clear), its pieces on
+    # the crater's floor at their profile, on their road, off the lava
+    more, lava_report = check_lava_track(info, h, a)
+    report["lava track"] = "; ".join(lava_report.values())
     problems += more
     # Gorge rouage's machinery, stands and shortcut (gorge_works.py): its pieces on
     # dry ground off the track (the wheels in the water), its planks level with the
