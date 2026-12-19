@@ -1,6 +1,7 @@
 import { ArenaMarker, SurvivalHud, hudKart, seconds } from "./arena-hud";
 import {
   AdditiveBlending,
+  Object3D,
   BufferGeometry,
   CircleGeometry,
   CylinderGeometry,
@@ -18,11 +19,12 @@ import {
   ArenaHost,
   ArenaMode,
   ArenaOutcome,
+  MinimapMarker,
+  shiftWander,
   fleePoint,
   randomPoint,
 } from "./arena-mode";
 import { Puffs } from "./fx";
-import { MinimapMarker } from "../world/minimap";
 import { formatTime } from "./format";
 
 /** A meteor's fall (ms), where it comes from (map pixels aside, world units up) */
@@ -201,8 +203,8 @@ export class SurvivalMode implements ArenaMode {
     return randomPoint({ ...arena, radius: this.radius }, 0.95);
   }
 
-  private launch(now: number, target: Point) {
-    const ground = this.host.heightAt(target.x, target.y);
+  /** A meteor and its shadow on the ground (its own materials) */
+  private meteorMeshes(): { mesh: Mesh; marker: Mesh } {
     const mesh = new Mesh(
       this.geometry,
       new MeshBasicMaterial({ vertexColors: true })
@@ -228,6 +230,12 @@ export class SurvivalMode implements ArenaMode {
         })
       )
     );
+    return { mesh, marker };
+  }
+
+  private launch(now: number, target: Point) {
+    const ground = this.host.heightAt(target.x, target.y);
+    const { mesh, marker } = this.meteorMeshes();
     // (on an anti-gravity section: on its surface, turned to it)
     if (
       !this.host.surface?.place(marker, target.x, target.y, ground, 1.2, true)
@@ -275,7 +283,12 @@ export class SurvivalMode implements ArenaMode {
   render(now: number) {
     const { arena } = this.host;
     this.wall.scale.set(this.radius, 1, this.radius);
-    this.wall.position.set(arena.x, -arena.y, 4);
+    // (its foot on the floor's middle: the island's arenas lie high)
+    this.wall.position.set(
+      arena.x,
+      -arena.y,
+      this.host.heightAt(arena.x, arena.y) + 4
+    );
     (this.wall.material as MeshBasicMaterial).opacity =
       0.13 + 0.06 * Math.sin(now / 200);
     for (const meteor of this.meteors) {
@@ -461,6 +474,28 @@ export class SurvivalMode implements ArenaMode {
       ])
     );
     return { title, ranking: this.ranking(), scores, facts, stat: this.dodged };
+  }
+
+  shift(_pausedAt: number, waited: number) {
+    if (this.next > 0) {
+      this.next += waited;
+    }
+    for (const meteor of this.meteors) {
+      meteor.launch += waited;
+      meteor.trailAt += waited;
+    }
+    for (const [racer, since] of this.outsideSince) {
+      this.outsideSince.set(racer, since + waited);
+    }
+    shiftWander(this.wander, waited);
+    this.puffs.shift(waited);
+  }
+
+  /** A meteor, its shadow, the puffs (the wall is in the scene from the start) */
+  samples(): Object3D[] {
+    const { mesh, marker } = this.meteorMeshes();
+    mesh.visible = true;
+    return [mesh, marker, ...this.puffs.samples()];
   }
 
   dispose() {
