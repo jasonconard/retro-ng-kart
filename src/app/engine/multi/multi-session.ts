@@ -13,6 +13,7 @@ import {
   WORLD_EVERY,
 } from "./multi-config";
 import { EMOTE_COOLDOWN_HOST } from "./emotes";
+import { HostClock } from "./multi-race";
 import {
   KartLook,
   KartState,
@@ -576,6 +577,11 @@ export class HostSession {
         this.changed();
         break;
       }
+      case "time": {
+        // (its clock read: ours given back at once)
+        this.send(link, { t: "time", at: message.at, h: now });
+        break;
+      }
       case "bye": {
         this.drop(id, "left");
         const link = guest.link;
@@ -783,6 +789,8 @@ export class GuestSession {
   private readonly clock: () => number;
   /** The host's name (the messages: « Max a fermé la partie ») */
   hostName = "";
+  /** The host's clock as read (the races' start together) */
+  readonly hostClock = new HostClock();
 
   private constructor(
     private readonly transport: MultiTransport,
@@ -1070,6 +1078,8 @@ export class GuestSession {
         }
       }
     );
+    // (the host's clock read at once: a race may start before the next ping)
+    this.send({ t: "time", at: this.clock() });
     this.changed();
   }
 
@@ -1160,6 +1170,14 @@ export class GuestSession {
       }
       case "ping": {
         this.send({ t: "pong", at: message.at });
+        // (the host's clock read again: the start together falls on it)
+        this.send({ t: "time", at: this.clock() });
+        break;
+      }
+      case "time": {
+        if (message.h !== undefined) {
+          this.hostClock.sample(message.at, message.h, this.clock());
+        }
         break;
       }
       case "close": {

@@ -21,7 +21,43 @@
     text-align: center;
     color: white;
     padding: 10px;
-    font-size: 48px;
+
+    // (seen only past its first 300 ms: a quick start shows nothing)
+    .prep {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      padding: 14px 22px;
+      border: 2px solid rgba(255, 200, 61, 0.8);
+      border-radius: 14px;
+      background: rgba(10, 6, 20, 0.75);
+      font-size: 18px;
+      opacity: 0;
+      animation: prep-show 0.2s ease-out 0.3s forwards;
+    }
+
+    .bar {
+      display: block;
+      width: 220px;
+      height: 8px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.15);
+      overflow: hidden;
+    }
+
+    .fill {
+      display: block;
+      height: 100%;
+      background: #ffc83d;
+      transition: width 0.3s ease-out;
+    }
+  }
+
+  @keyframes prep-show {
+    to {
+      opacity: 1;
+    }
   }
 
   .game-content {

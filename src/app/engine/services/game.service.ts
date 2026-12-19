@@ -38,6 +38,7 @@ import {
   createRenderer,
   ThreeWebGPUModule,
 } from "../render/renderer-factory";
+import { warmBeforeStart } from "../render/start-warm";
 import { Circuit } from "../models/circuit";
 import { RacerService } from "./racer.service";
 import { ItemService } from "./item.service";
@@ -194,6 +195,11 @@ interface PlacedSprite {
 
 /** 3, 2, 1 before the start, then "GO!" shown a bit (ms) */
 const COUNTDOWN_DURATION = 3000;
+/**
+ * The race's programs compiled before its countdown, waited for this long at most
+ * (ms: a slow phone starts anyway, the rest compiled as it comes)
+ */
+const START_WARM_WAIT = 4000;
 const GO_DURATION = 800;
 /** Field of view (degrees), widened by a boost (world/speed-fx.ts SPEED_FX) */
 const CAMERA_FOV = 100;
@@ -338,6 +344,11 @@ export class GameService {
   public readonly standings = signal<LiveStanding[]>([]);
   /** Seconds before the start (3, 2, 1), 0: "GO!", null: no countdown shown */
   public readonly countdown = signal<number | null>(null);
+  /**
+   * The race being prepared (0..1: its circuit, its decor and karts, its renderer,
+   * its programs compiled); null: ready, or no race
+   */
+  public readonly preparing = signal<number | null>(null);
   /** The start gauge during the countdown, then the start's label (start-gauge.ts) */
   public readonly startGauge = signal<StartHud | null>(null);
   /** A challenge: what the player has done so far, null: not a challenge */
@@ -542,6 +553,7 @@ export class GameService {
       this.position.set(race.racers.length);
       this.standings.set([]);
       this.countdown.set(null);
+      this.preparing.set(0);
       this.startGauge.set(null);
       this.challengeStats.set(race.rules.challenge ? emptyStats() : null);
       this.slipstream.set(0);
@@ -620,6 +632,7 @@ export class GameService {
       this.ambienceMix = new AmbienceMix();
       const sub = this.loadResources().subscribe({
         next: () => {
+          this.preparing.set(0.6);
           this.prepareAi();
           this.placeChallengeObjects();
           if (race.rules.items) {
@@ -668,19 +681,23 @@ export class GameService {
               this.undoWebGPU = adaptPointsForWebGPU(scene, webgpu);
               this.mountRenderer(renderer, webgpu);
               this.buildMinimap();
-
-              this.startAnimate();
-
-              this.audioService.stopSound(SoundKey.stageFailed);
-              this.audioService.stopSound(SoundKey.stageSuccess);
-              this.audioService.playSound(SoundKey.stageMusic);
-              // (started in the background: paused at once, no time lost)
-              if (this.visibility.hidden()) {
-                this.setPaused(true);
-              }
-
-              observer.next(race);
-              observer.complete();
+              this.preparing.set(0.75);
+              // Every program made before the countdown (karts, circuit, decor,
+              // objects): no hitch at the start on a small device
+              return warmBeforeStart(
+                renderer,
+                scene,
+                this.camera,
+                START_WARM_WAIT
+              ).then(() => {
+                if (this.scene !== scene) {
+                  return;
+                }
+                this.preparing.set(null);
+                this.begin();
+                observer.next(race);
+                observer.complete();
+              });
             },
             (err) => observer.error(err)
           );
@@ -690,6 +707,18 @@ export class GameService {
 
       return () => sub.unsubscribe();
     });
+  }
+
+  /** The race prepared: its countdown, its music */
+  private begin() {
+    this.startAnimate();
+    this.audioService.stopSound(SoundKey.stageFailed);
+    this.audioService.stopSound(SoundKey.stageSuccess);
+    this.audioService.playSound(SoundKey.stageMusic);
+    // (started in the background: paused at once, no time lost)
+    if (this.visibility.hidden()) {
+      this.setPaused(true);
+    }
   }
 
   /** The renderer set up and its canvas laid over the 2D one (alpha: see through) */
@@ -763,6 +792,7 @@ export class GameService {
     const scene = this.scene;
     return this.circuitService.loadCircuit().pipe(
       map((circuit) => {
+        this.preparing.set(0.3);
         scene.add(circuit.three.mesh, circuit.background3d.mesh);
         const reliefs = this.circuitService.buildReliefs();
         if (reliefs) {
@@ -3050,6 +3080,7 @@ export class GameService {
   public clearRace() {
     cancelAnimationFrame(this.animation);
     this.animation = 0;
+    this.preparing.set(null);
     this.paused.set(false);
 
     window.removeEventListener("resize", this.onWindowResize);

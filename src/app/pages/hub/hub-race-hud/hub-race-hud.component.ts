@@ -41,6 +41,8 @@ export class HubRaceHudComponent {
   readonly hud = input.required<HubRaceHud>();
   /** A touch screen: the standings beside the minimap, under the bar */
   readonly touch = input(false);
+  /** A race together: the players' karts loaded, of those racing (null: unknown) */
+  readonly readies = input<{ n: number; of: number } | null>(null);
 
   readonly notice = computed(() => {
     const hud = this.hud();

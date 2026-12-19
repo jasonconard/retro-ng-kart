@@ -39,6 +39,7 @@ import {
   START_LEAD,
   StartGate,
   buildGrid,
+  guestStart,
   startIn,
 } from "./multi-race";
 import {
@@ -223,6 +224,11 @@ export class MultiService {
   readonly raceSetup = signal<RaceSetup | null>(null);
   /** Its start, on this player's clock (performance.now, ms), once given */
   readonly raceGoAt = signal<number | null>(null);
+  /**
+   * The players whose karts are loaded, of those racing, while the start is awaited
+   * (« En attente des joueurs… (2/3) »); null: none awaited
+   */
+  readonly raceReadies = signal<{ n: number; of: number } | null>(null);
 
   private host: HostSession | null = null;
   private guest: GuestSession | null = null;
@@ -615,6 +621,7 @@ export class MultiService {
   raceReady() {
     if (this.host) {
       this.gate?.readyHost();
+      this.readiesChanged();
       this.tickRace(performance.now());
     } else {
       this.guest?.sendRace({ t: "ready" });
@@ -780,12 +787,22 @@ export class MultiService {
         this.invitation.set(null);
         this.progress.clear();
         this.raceGoAt.set(null);
+        this.raceReadies.set(null);
         this.raceSetup.set(message.setup);
         break;
       }
       case "go": {
-        if (this.raceSetup()) {
-          this.raceGoAt.set(now + message.in);
+        const guest = this.guest;
+        if (this.raceSetup() && guest) {
+          // (on the host's clock as read: the same moment on every screen)
+          this.raceGoAt.set(guestStart(message, now, guest.hostClock));
+          this.raceReadies.set(null);
+        }
+        break;
+      }
+      case "readies": {
+        if (this.raceSetup() && this.raceGoAt() === null) {
+          this.raceReadies.set({ n: message.n, of: message.of });
         }
         break;
       }
@@ -891,6 +908,7 @@ export class MultiService {
   private readied(from: string, now: number) {
     if (this.gate) {
       this.gate.ready(from);
+      this.readiesChanged();
       this.tickRace(now);
       return;
     }
@@ -901,6 +919,7 @@ export class MultiService {
         {
           t: "go",
           in: startIn(Math.max(0, this.goAt - now), host.pingOf(from)),
+          at: this.goAt,
         },
         [from]
       );
@@ -955,6 +974,19 @@ export class MultiService {
     this.goAt = null;
     this.raceGoAt.set(null);
     this.raceSetup.set(setup);
+    this.readiesChanged();
+  }
+
+  /** The host: the players loaded so far shown, and told to the guests racing */
+  private readiesChanged() {
+    const gate = this.gate;
+    const setup = this.raceSetup();
+    if (!gate || !setup) {
+      return;
+    }
+    const readies = gate.readies();
+    this.raceReadies.set(readies);
+    this.host?.sendRace({ t: "readies", ...readies }, this.racingGuests(setup));
   }
 
   /** The host's lobby and start, a guest's invitation's time, each tick of the party */
@@ -988,19 +1020,24 @@ export class MultiService {
       return;
     }
     for (const id of this.racingGuests(setup)) {
-      if (!others.some((p) => p.id === id)) {
+      if (gate.waits(id) && !others.some((p) => p.id === id)) {
         gate.drop(id);
+        this.readiesChanged();
       }
     }
     if (gate.open(now)) {
+      // (the same time of the host's clock for all: each guest reads it on its own)
       this.gate = null;
-      this.goAt = now + START_LEAD;
+      const goAt = now + START_LEAD;
+      this.goAt = goAt;
       for (const id of this.racingGuests(setup)) {
-        host.sendRace({ t: "go", in: startIn(START_LEAD, host.pingOf(id)) }, [
-          id,
-        ]);
+        host.sendRace(
+          { t: "go", in: startIn(START_LEAD, host.pingOf(id)), at: goAt },
+          [id]
+        );
       }
-      this.raceGoAt.set(this.goAt);
+      this.raceGoAt.set(goAt);
+      this.raceReadies.set(null);
     }
   }
 
@@ -1057,6 +1094,7 @@ export class MultiService {
     this.resume = null;
     this.resumeWait = -Infinity;
     this.raceGoAt.set(null);
+    this.raceReadies.set(null);
     this.raceSetup.set(null);
   }
 

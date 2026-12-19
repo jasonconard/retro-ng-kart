@@ -76,6 +76,15 @@ export class RaceComponent implements OnInit, OnDestroy {
 
   public readonly race = this.raceService.race;
   public readonly isLoading = this.raceService.loading;
+  /** The race prepared before its countdown: its label, how far (%) */
+  protected readonly prepLabel = computed(() =>
+    this.race()?.rules.battle
+      ? "Préparation de l'arène…"
+      : "Préparation de la course…"
+  );
+  protected readonly prepPercent = computed(() =>
+    Math.round((this.gameService.preparing() ?? 0) * 100)
+  );
   public readonly time = this.gameService.time;
   public readonly position = this.gameService.position;
   public readonly standings = this.gameService.standings;
