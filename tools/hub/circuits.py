@@ -679,6 +679,13 @@ CIRCUITS = [
                            "corridors": [[-256, -528], [-256, -400]]}},
         # Its ground drawn up to its parapet
         "yard": 324,
+        # (its Bataille played on the island, on its deck: a square dome on its parapet,
+        # 316 px from its square's middle, on the deck's flat top (its last point 320
+        # px out on the island's 16 px points, its walls falling from there: a dome
+        # further out stood on their slope, the karts sliding down against it); the
+        # climbing lanes' gaps shut while it is played, the kart come up by the main
+        # door: arena_battles.py)
+        "island_battle": {"dome_square": 316},
         # Its map's light is the night's (the lamps' pools, the neon): taken off by
         # colour, its albedo drawn this bright, and the lamps' and the neon's light on
         # the island's glow map at night (night_glow)

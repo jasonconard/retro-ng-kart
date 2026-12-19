@@ -30,6 +30,7 @@ const nodeFs = async () =>
 
 const STEP = 1000 / 60;
 const ARENAS_FILE = "src/assets/hub/island1/arenas.json";
+const ISLAND_FILE = "src/assets/hub/island1/island.json";
 
 /**
  * A round arena on flat ground, as arenas.json gives one: its floor of radius 280 round
@@ -148,7 +149,7 @@ describe("hub-arena-data", () => {
     expect(decodeArena(null as unknown as HubArenaEntry)).toBeNull();
   });
 
-  it("reads the island's arenas.json: Cratère's battle where it lies", async () => {
+  it("reads the island's arenas.json: the four arenas' battles where they lie", async () => {
     const fs = await nodeFs();
     if (!fs.existsSync(ARENAS_FILE)) {
       // (an island exported before the arenas' battles: their maps apart)
@@ -160,24 +161,36 @@ describe("hub-arena-data", () => {
     expect(file.format).toBe(ARENAS_FORMAT);
     const arenas = file.arenas.map(decodeArena);
     expect(arenas.every((arena) => arena !== null)).toBe(true);
-    const crater = arenas.find((arena) => arena.id === "crater-arena");
-    expect(crater).toBeDefined();
-    expect(crater.spawns).toHaveLength(8);
-    expect(crater.itemSpots.length).toBeGreaterThan(8);
-    // (its first start where the island's site is: its pad)
-    expect(crater.spawns[0]).toEqual(
-      expect.objectContaining({ x: 15_575, y: 14_751 })
-    );
-    for (const point of [...crater.spawns, ...crater.itemSpots]) {
-      expect(insidePolygon(crater.course.dome, point.x, point.y)).toBe(true);
+    const sites = (
+      JSON.parse(fs.readFileSync(ISLAND_FILE, "utf8")) as {
+        sites: { id: string; x: number; y: number }[];
+      }
+    ).sites;
+    expect(arenas.map((arena) => arena.id).sort()).toEqual([
+      "crater-arena",
+      "dojo-arena",
+      "ice-arena",
+      "rooftop-arena",
+    ]);
+    for (const arena of arenas) {
+      expect(arena.spawns).toHaveLength(8);
+      expect(arena.itemSpots.length).toBeGreaterThan(8);
+      // (its first start where the island's site is: its pad)
+      const site = sites.find((entry) => entry.id === arena.id);
+      expect(arena.spawns[0]).toEqual(
+        expect.objectContaining({ x: site.x, y: site.y })
+      );
+      for (const point of [...arena.spawns, ...arena.itemSpots]) {
+        expect(insidePolygon(arena.course.dome, point.x, point.y)).toBe(true);
+      }
+      // (a way across its floor between two opposite starts)
+      const { x, y } = arena.navOrigin;
+      const [a, , , , b] = arena.spawns;
+      const path = arena
+        .nav()
+        .path({ x: a.x - x, y: a.y - y }, { x: b.x - x, y: b.y - y });
+      expect(path.length, arena.id).toBeGreaterThan(5);
     }
-    // (a way across its floor between two opposite starts)
-    const { x, y } = crater.navOrigin;
-    const [a, , , , b] = crater.spawns;
-    const path = crater
-      .nav()
-      .path({ x: a.x - x, y: a.y - y }, { x: b.x - x, y: b.y - y });
-    expect(path.length).toBeGreaterThan(5);
   });
 });
 

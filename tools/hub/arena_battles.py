@@ -27,7 +27,7 @@ corner at x0, y0; one map px an island px):
   its corner (x0, y0), its size (cols, rows), each cell's ground as a digit 0..9 (its
   ground x 9: 0 a wall), column by column; the cliffs (ground steeper than
   CLIFF_SLOPE somewhere in the cell or round it: game.service.ts cliffCells, ported)
-  and everything out of the dome walls;
+  and everything out of the dome walls or within DOME_MARGIN of them;
 - `music`, `musicVolume`: its battle's music (its map's).
 
 usage: .venv/bin/python tools/hub/arena_battles.py [island dir]   (arenas.json alone,
@@ -56,6 +56,10 @@ RING_CLEARANCE = 40.0
 #: `island_battle` may give its own `dome_radius`)
 DOME_SIDES = 32
 DOME_RADIUS = 318.0
+#: The AIs kept this far off the dome's wall (px): its nav grid's cells there walls
+#: (a dome over open ground, Toit Néon's deck: else they wedge against it chasing a box
+#: near it)
+DOME_MARGIN = 12.0
 #: The nav grid's cells (racing-line.ts CELL), its cliffs (game.service.ts cliffCells:
 #: AI_CLIFF_SLOPE, AI_CLIFF_MARGIN, samples a cell)
 NAV_CELL = 5
@@ -130,6 +134,16 @@ def dome(spec, centre):
             for k in range(DOME_SIDES)]
 
 
+def edge_distance(outline, x, y):
+    """The distance from (x, y) to the closed outline's nearest side (px)"""
+    best = math.inf
+    for (ax, ay), (bx, by) in zip(outline, outline[1:] + outline[:1]):
+        dx, dy = bx - ax, by - ay
+        t = max(0.0, min(1.0, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)))
+        best = min(best, math.hypot(ax + t * dx - x, ay + t * dy - y))
+    return best
+
+
 def ring(centre, radius, open_at):
     """The respawn ring's points (island px), the closed ones left out"""
     count = int(round(2 * math.pi * radius / LINE_STEP))
@@ -176,7 +190,8 @@ def arena_data(spec):
         for r in range(rows):
             cx, cy = x0 + c * NAV_CELL, y0 + r * NAV_CELL
             mid = (cx + NAV_CELL / 2, cy + NAV_CELL / 2)
-            value = ground_at(*mid) if inside(outline, *mid) else 0.0
+            value = ground_at(*mid) if inside(outline, *mid) and \
+                edge_distance(outline, *mid) > DOME_MARGIN else 0.0
             if value > WALL:
                 # (the cell's corner on the map: its cliffs read there; a quarter
                 # turn moves the corner, the cell's middle stays)
@@ -297,6 +312,9 @@ def selftest():
     outline = dome({"island_battle": True}, (100.0, 200.0))
     assert len(outline) == DOME_SIDES and inside(outline, 100, 200)
     assert not inside(outline, 100 + DOME_RADIUS + 1, 200)
+    square = dome({"island_battle": {"dome_square": 50}, "id": "dojo-arena",
+                   "x0": 0, "y0": 0}, (0.0, 0.0))
+    assert len(square) == 4 and abs(edge_distance(square, 384, 384) - 50) < 1e-6
     points = ring((0.0, 0.0), 100.0, lambda x, y: x > 0)
     assert points and all(p[0] > 0 for p in points)
     assert all(abs(math.hypot(*p) - 100) < 0.2 for p in points)
