@@ -6,8 +6,10 @@
 // A phone upright: the place and « Reprendre » over the tab, the tabs at the bottom.
 // A phone on its side: a rail on the left, « Reprendre » at its head.
 
-$tablet: "(max-width: 1280px)";
-$narrow: "(max-width: 1000px)";
+// (the wide bar needs ~1 690 px: the place's pill, six tabs, their keys, « Reprendre »;
+// an iPad Pro on its side, 1 366-1 376, takes the tighter one)
+$tablet: "(max-width: 1720px)";
+$narrow: "(max-width: 1100px)"; // (an iPad on its side, 1 024)
 $portrait: "(max-width: 760px) and (orientation: portrait)";
 $landscape: "(max-height: 520px) and (orientation: landscape)";
 
