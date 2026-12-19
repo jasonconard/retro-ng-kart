@@ -1,0 +1,94 @@
+import { Point } from "../../models/point";
+
+/**
+ * What every boss of the island is to its fight (hub-boss.ts) and to the objects
+ * (world/powers.ts PowersFoe, through HubBossFight.powersFoe): its health and its
+ * phases, its steps and the blows they deal, where the objects can touch it, when it
+ * can be hurt (its weakness windows: the « Touchable » sight), its marks on the
+ * arena's radar, its help bubble. Pure: the bosses' moves (sand-serpent.ts,
+ * wukong.ts), their drawings elsewhere (serpent-view.ts, wukong-view.ts).
+ *
+ * Distances in map px, times in ms, heights in px over the ground.
+ */
+
+/** The kart as a boss sees it */
+export interface BossPrey {
+  x: number;
+  y: number;
+  /** Its move over the last tick (px) */
+  vx: number;
+  vy: number;
+  /** In the air (a jump, carried back): nothing on the ground reaches it */
+  airborne: boolean;
+  /**
+   * Where it faces (rad: it heads to (sin, cos)), the chase camera's way, and its
+   * turn over the last tick (rad); unknown: its move's way, no turn
+   */
+  heading?: number;
+  turn?: number;
+}
+
+/** The blows of a boss's step on the kart (each boss adds its own events) */
+export interface BossEvents {
+  /** A heavy hit (a somersault: the serpent's body) */
+  heavy: boolean;
+  /** A normal hit (a rock, a bolt, the staff) */
+  rock: boolean;
+  /** Killed this step */
+  died: boolean;
+  /** The kart thrown back by the blow (px), if any (the staff's) */
+  knock?: Point | null;
+}
+
+/** Where an object aimed at a boss goes: its middle, its height (px), its size */
+export type BossTarget = Point & { z: number; radius: number };
+
+/** A boss's marks on the arena's radar: its body (null: out of sight), its warning */
+export interface BossRadarMarks {
+  body: Point | null;
+  warning: Point | null;
+}
+
+export interface BossFoe {
+  readonly hp: number;
+  readonly maxHp: number;
+  /** Its phase now (0 first), their count */
+  readonly phase: number;
+  readonly phases: number;
+  /** The phases' notches on its gauge (shares of its health, the second phase's first) */
+  readonly notches: readonly number[];
+  /** A step: its moves, what they do to the kart */
+  tick(now: number, prey: BossPrey): BossEvents;
+  /** The pause over: its clocks moved on */
+  shift(waited: number): void;
+  /** Hit by an object (a missile, a rock's blast). True: its health taken */
+  struckBy(kind: "missile" | "rock", now: number): boolean;
+  /** Where a missile goes, null: out of reach now (nothing to home in on) */
+  target(): BossTarget | null;
+  /** A blast at (x, y) of `radius` reaches it */
+  reached(x: number, y: number, radius: number): boolean;
+  /** Something at (x, y), `z` over the ground, of `radius` touches its body (in 3D) */
+  struck(x: number, y: number, z: number, radius: number): boolean;
+  /** It can be hurt now: the HUD's « Touchable » sight over its target */
+  weak(now: number): boolean;
+  /** Where its help bubble shows (over its head), null: none */
+  anchor(): (Point & { z: number }) | null;
+  /** Its help bubble's text now (« Bâton levé : il va frapper en arc ! »), null: none */
+  bubble(now: number): string | null;
+  /** Its marks on the radar now */
+  radarMarks(now: number): BossRadarMarks;
+}
+
+/** The phase (0..) of a boss's health share, its notches (the second phase's first) */
+export function phaseOfShare(
+  share: number,
+  notches: readonly number[]
+): number {
+  let phase = 0;
+  for (const [i, notch] of notches.entries()) {
+    if (share <= notch + 1e-9) {
+      phase = i + 1;
+    }
+  }
+  return phase;
+}

@@ -5,11 +5,12 @@ import type { ZoneProgress } from "../notices/notice.service";
 /**
  * The island's bosses: who they are, where they unlock, what they give, and the
  * player's health points in a fight. Pure data and rules (tested in
- * boss-catalog.spec.ts); the fight itself is hub-boss.ts, the Sand Serpent's moves
- * sand-serpent.ts, its arena tools/hub/boss_arenas.py (island.json's "bosses").
+ * boss-catalog.spec.ts); the fight itself is hub-boss.ts, the bosses' moves
+ * sand-serpent.ts and wukong.ts, their arenas tools/hub/boss_arenas.py (island.json's
+ * "bosses").
  */
 
-export type BossId = "sand-serpent";
+export type BossId = "sand-serpent" | "wukong";
 
 export interface BossInfo {
   id: BossId;
@@ -20,13 +21,26 @@ export interface BossInfo {
   coins: number;
   /** The success told at its first defeat (« Charmeur de serpent ») */
   success: string;
-  /** The garage's accessory it gives (catalog.ts KART_GADGETS), its name */
-  accessory: { id: string; name: string };
+  /** The garage's accessory it gives (catalog.ts KART_GADGETS), its name; none: null */
+  accessory: { id: string; name: string } | null;
   /** Its zone as its own texts name it (the notebook's zone may be named otherwise) */
   place: string;
+  /** Its phases (the card's chip, its gauge) */
+  phases: number;
+  /**
+   * The player's hearts against it, the same for every kart; none: by the kart
+   * (`playerBossHp`)
+   */
+  playerHp?: number;
   /** Its introduction card's line, its chips' objects */
   tagline: string;
   boxes: string;
+  /** Its card's chip on when to hit it (« quand il se pose »); none: the boxes' chip */
+  weakness?: string;
+  /** Its opening's notice: its eyebrow's zone, its title (none: its place, « Un boss vous attend… ») */
+  notice?: { zone: string; title: string };
+  /** The defeat's eyebrow (« LE SERPENT T'A EU ») */
+  defeat: string;
   /** The defeat's tip */
   tip: string;
   /** What its fight's item boxes give, each with its weight */
@@ -45,6 +59,8 @@ export const BOSSES: readonly BossInfo[] = [
     success: "Charmeur de serpent",
     accessory: { id: "dune-crest", name: "Crête des dunes" },
     place: "Désert d'Ocre",
+    phases: 3,
+    defeat: "LE SERPENT T'A EU",
     tagline:
       "Gardien des dunes rouges. Il plonge, jaillit… et crache des rochers.",
     boxes: "missiles, rochers explosifs",
@@ -54,6 +70,31 @@ export const BOSSES: readonly BossInfo[] = [
       { power: "missile", weight: 45 },
       { power: "tripleMissile", weight: 20 },
       { power: "rock", weight: 35 },
+    ],
+  },
+  {
+    id: "wukong",
+    name: "Wukong",
+    zone: "sakura",
+    coins: 400,
+    success: "Dompteur du roi singe",
+    accessory: null,
+    place: "Clairière des bambous",
+    phases: 4,
+    playerHp: 5,
+    defeat: "LE ROI SINGE T'A EU",
+    tagline:
+      "Le roi singe de la bambouseraie. Il vole, frappe… et se multiplie.",
+    boxes: "missiles surtout, rochers explosifs",
+    weakness: "quand il se pose",
+    notice: { zone: "Zone asiatique", title: "Un singe divin te défie…" },
+    tip: "Il ne craint les objets que posé sur un bambou ou juste après son coup de bâton : garde ton missile pour ces moments-là.",
+    // (the missiles climb to him on his perch; a rock's blast only reaches him low,
+    // after his staff's blow)
+    powers: [
+      { power: "missile", weight: 50 },
+      { power: "tripleMissile", weight: 30 },
+      { power: "rock", weight: 20 },
     ],
   },
 ];
@@ -155,6 +196,13 @@ export function bossBeaten(id: string): boolean {
 
 // ---- Its arena (island.json's "bosses", tools/hub/boss_arenas.py) ----
 
+/** A high bamboo Wukong lands on: where, its top's height over the ground (px) */
+export interface BossPerch {
+  x: number;
+  y: number;
+  h: number;
+}
+
 /** A boss's arena as island.json has it */
 export interface BossArena {
   id: string;
@@ -166,6 +214,8 @@ export interface BossArena {
   radius: number;
   /** The kart's way at the start (degrees, the karts') */
   direction: number;
+  /** Wukong's: the high bamboos he lands on (none: wukong.ts makes some) */
+  perches?: BossPerch[];
 }
 
 /** The arenas read from island.json (none: an older island) */
@@ -173,12 +223,34 @@ export function decodeBossArenas(raw: unknown): BossArena[] {
   if (!Array.isArray(raw)) {
     return [];
   }
-  return raw.filter(
-    (entry): entry is BossArena =>
-      !!entry &&
-      typeof entry.id === "string" &&
-      !!bossInfo(entry.id) &&
-      [entry.x, entry.y, entry.radius].every(Number.isFinite) &&
-      entry.radius > 40
-  );
+  return raw
+    .filter(
+      (entry): entry is BossArena =>
+        !!entry &&
+        typeof entry.id === "string" &&
+        !!bossInfo(entry.id) &&
+        [entry.x, entry.y, entry.radius].every(Number.isFinite) &&
+        entry.radius > 40
+    )
+    .map((arena) => {
+      const perches = decodePerches(arena.perches);
+      return { ...arena, perches: perches.length > 0 ? perches : undefined };
+    });
+}
+
+/** The perches read (each with a finite place and a height over the ground) */
+function decodePerches(raw: unknown): BossPerch[] {
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+  return raw
+    .filter(
+      (perch): perch is BossPerch =>
+        !!perch &&
+        [perch.x, perch.y, perch.h].every(
+          (value) => typeof value === "number" && Number.isFinite(value)
+        ) &&
+        perch.h > 0
+    )
+    .map(({ x, y, h }) => ({ x, y, h }));
 }

@@ -410,8 +410,15 @@ export interface HubDebugHost {
   debugGive(power: PowerId | null): string;
   /** A circuit's race of the island launched at once (its id: "tina") */
   debugRace(id: string): Promise<boolean>;
-  /** A boss's fight launched at once (its id: "sand-serpent") */
-  debugBoss(id: string): Promise<boolean>;
+  /**
+   * A boss's fight launched at once (its id: "sand-serpent", "wukong"; no arena on
+   * the island: one made where the kart is, or round (x, y))
+   */
+  debugBoss(id: string, x?: number, y?: number): Promise<boolean>;
+  /** The boss fought put at the start of its phase `phase` (1..), its health cut */
+  debugBossPhase(phase: number): string;
+  /** What the boss fought does now (Wukong's state: "perched", "ready"…) */
+  debugBossState(): string;
   debugFinish(place: number): string;
   /** The clock put on an hour where one stands (frozen: held; null: the clock again) */
   debugHour(hour: number | null, frozen?: boolean): string;
@@ -454,8 +461,14 @@ export function installHubDebug(host: HubDebugHost) {
     give: (power: PowerId | null) => host.debugGive(power),
     // (a circuit's race of the island at once, `hubDebug.race("tina")`)
     race: (id: string) => host.debugRace(id),
-    // (a boss's fight at once, unlocked or not: `hubDebug.boss("sand-serpent")`)
-    boss: (id = "sand-serpent") => host.debugBoss(id),
+    // (a boss's fight at once, unlocked or not: `hubDebug.boss("sand-serpent")`,
+    // `hubDebug.boss("wukong")` where the kart is, `hubDebug.boss("wukong", x, y)`)
+    boss: (id = "sand-serpent", x?: number, y?: number) =>
+      host.debugBoss(id, x, y),
+    // (the boss fought at its phase's start: `hubDebug.bossPhase(2)`)
+    bossPhase: (phase = 2) => host.debugBossPhase(phase),
+    // (what the boss does now: `hubDebug.bossState()`)
+    bossState: () => host.debugBossState(),
     // (the race over at once, the player at this place: `hubDebug.finish(5)`)
     finish: (place = 1) => host.debugFinish(place),
     // (where one stands, no teleport: `hubDebug.hour(7)` (the time goes on from

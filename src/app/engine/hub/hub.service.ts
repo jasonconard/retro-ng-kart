@@ -270,8 +270,11 @@ import {
   playerBossHp,
 } from "./boss/boss-catalog";
 import { HubBossFight, HubBossHost, bossCourse } from "./boss/hub-boss";
-import { SerpentEvents } from "./boss/sand-serpent";
+import { BossEvents } from "./boss/boss-foe";
+import { SandSerpent, SerpentEvents } from "./boss/sand-serpent";
 import { SerpentView } from "./boss/serpent-view";
+import { Wukong, WukongEvents } from "./boss/wukong";
+import { WukongView } from "./boss/wukong-view";
 import { SerpentSoundKind, playSerpentSound } from "./boss/serpent-sounds";
 import { BossMarkers } from "./boss/boss-markers";
 import { CRAZY_BOX_RESPAWN, HubBattle, HubBattleHost } from "./race/hub-battle";
@@ -522,6 +525,8 @@ const SEA_CALM_SMOOTHING = 400;
 export const SITE_RANGE = 420;
 /** Out of a boss's arena's middle by this much (px): its fight can be called again */
 const BOSS_LEAVE = 60;
+/** A boss's arena made for the debug where the kart is (px: its radius) */
+const DEBUG_ARENA_RADIUS = 200;
 /** Ground under this value is a wall (the races' WALL) */
 const WALL = 0.05;
 /** Hit (a trap): spinning, no control (the races' SPIN_ACTIONS) */
@@ -915,8 +920,9 @@ export class HubService implements HubDebugHost {
   readonly bossEntered = signal<string | null>(null);
   /** The garage's accessory (the boss fights' health points) */
   private gadget = "";
-  /** A boss fight's serpent drawn */
+  /** A boss fight's boss drawn: the serpent, Wukong */
   private serpentView: SerpentView | null = null;
+  private wukongView: WukongView | null = null;
   private bossTold = false;
   private hearts: HeartBadges | null = null;
   /** The race's item boxes and their objects (null: none, no race) */
@@ -4385,9 +4391,57 @@ export class HubService implements HubDebugHost {
   /** A boss fight's introduction card shown (before its countdown, not on a retry) */
   readonly bossIntro = signal(false);
 
-  /** A boss's fight launched at once, unlocked or not (hubDebug.boss) */
-  debugBoss(id: string): Promise<boolean> {
+  /**
+   * A boss's fight launched at once, unlocked or not (hubDebug.boss); its arena not on
+   * the island yet (Wukong's before island.json has it): one of DEBUG_ARENA_RADIUS
+   * round where the kart is (its middle ahead of it) or round (x, y), the kart on its
+   * start, its perches made (wukong.ts fallbackPerches) — for the debug only
+   */
+  debugBoss(id: string, x?: number, y?: number): Promise<boolean> {
+    const info = bossInfo(id);
+    const player = this.player;
+    if (
+      info &&
+      player &&
+      !this.race &&
+      !this.bossArenas.some((arena) => arena.id === id)
+    ) {
+      const radius = DEBUG_ARENA_RADIUS;
+      const a = (player.rotation * Math.PI) / 180;
+      const at = x !== undefined && y !== undefined;
+      return this.startBoss(id, true, {
+        id: info.id,
+        name: info.place,
+        zone: info.zone,
+        // (the karts head to (sin, cos) of their angle: the middle ahead)
+        x: at ? x : player.x + Math.sin(a) * radius * 0.75,
+        y: at ? y : player.y + Math.cos(a) * radius * 0.75,
+        radius,
+        direction: at ? 0 : player.rotation,
+      });
+    }
     return this.startBoss(id);
+  }
+
+  /** The boss fought put at the start of its phase `phase` (1..: hubDebug.bossPhase) */
+  debugBossPhase(phase: number): string {
+    const foe = this.bossFight()?.foe;
+    if (!(foe instanceof Wukong || foe instanceof SandSerpent)) {
+      return "pas de boss";
+    }
+    const share =
+      phase <= 1 ? 1 : (foe.notches[Math.min(phase, foe.phases) - 2] ?? 1);
+    foe.hp = Math.max(1, Math.round(share * foe.maxHp));
+    return `phase ${foe.phase + 1} : ${foe.hp} PV`;
+  }
+
+  /** What the boss fought does now (hubDebug.bossState) */
+  debugBossState(): string {
+    const foe = this.bossFight()?.foe;
+    if (foe instanceof Wukong) {
+      return foe.state;
+    }
+    return foe instanceof SandSerpent ? foe.state : "pas de boss";
   }
 
   // ---- The bosses (boss/: their arenas, their fights) ----
@@ -4464,19 +4518,27 @@ export class HubService implements HubDebugHost {
    * The boss's fight launched in its arena (boss/hub-boss.ts): the player alone on its
    * start, its dome raised, the countdown, its own boxes. False: it could not start
    */
-  startBoss(id: string, intro = true): Promise<boolean> {
+  startBoss(
+    id: string,
+    intro = true,
+    debugArena: BossArena | null = null
+  ): Promise<boolean> {
     this.bossIntro.set(intro);
-    const arena = this.bossArenas.find((entry) => entry.id === id);
+    const arena =
+      debugArena ?? this.bossArenas.find((entry) => entry.id === id);
     const info = bossInfo(id);
     const player = this.player;
     if (!arena || !info || !player) {
       return Promise.resolve(false);
     }
-    const hp = playerBossHp({
-      weight: player.driver.stats.weight,
-      gadget: this.gadget,
-      driver: player.driver.id,
-    });
+    // (Wukong's: 5 for every kart; the serpent's: by the kart)
+    const hp =
+      info.playerHp ??
+      playerBossHp({
+        weight: player.driver.stats.weight,
+        gadget: this.gadget,
+        driver: player.driver.id,
+      });
     const rules: Rules = {
       mode: GameMode.arena,
       laps: null,
@@ -4917,6 +4979,9 @@ export class HubService implements HubDebugHost {
     this.raceStarting = true;
     try {
       const [x0, y0, x1, y1] = course.box;
+      // (Wukong's models, loaded once: drawn as the fight is made)
+      const wukongModels =
+        boss?.info.id === "wukong" ? await WukongView.load() : null;
       await island.ensureAround(
         (x0 + x1) / 2,
         (y0 + y1) / 2,
@@ -5126,22 +5191,15 @@ export class HubService implements HubDebugHost {
           // (the missiles, the elek ball follow the circuit's line; a battle: none)
           line: arena || boss ? null : course.racingLine,
           battle: race instanceof HubBattle || race instanceof HubBossFight,
-          // (a boss: the missiles after it, the rocks' blasts on it)
+          // (a boss: the missiles after it, bursting on its body where it is drawn,
+          // in the air; the rocks' blasts on it)
           ...(race instanceof HubBossFight
             ? {
-                foe: {
-                  target: () => race.serpent.target(),
-                  reached: (x: number, y: number, r: number) =>
-                    race.serpent.reached(x, y, r),
-                  // (its body where it is drawn, in the air: hit in 3D)
-                  struck: (x: number, y: number, z: number, r: number) =>
-                    race.serpent.struck(x, y, z, r),
-                  hit: (kind: "missile" | "rock", _by: Racer, at: number) => {
-                    if (race.bossHit(kind, at) && !this.silent) {
-                      this.audio.playSound(SoundKey.superbonus);
-                    }
-                  },
-                },
+                foe: race.powersFoe(() => {
+                  if (!this.silent) {
+                    this.audio.playSound(SoundKey.superbonus);
+                  }
+                }),
               }
             : {}),
           ...(rules.battle?.crazy ? { respawn: CRAZY_BOX_RESPAWN } : {}),
@@ -5174,10 +5232,21 @@ export class HubService implements HubDebugHost {
         this.hearts = new HeartBadges(scene, opponents);
       }
       if (race instanceof HubBossFight) {
-        // (its serpent: made now, compiled with the race's objects)
-        this.serpentView = new SerpentView(scene, race.serpent, (x, y) =>
-          island.heightAt(x, y)
-        );
+        // (its boss: made now, compiled with the race's objects)
+        const wukong = race.wukong;
+        if (race.foe instanceof SandSerpent) {
+          this.serpentView = new SerpentView(scene, race.foe, (x, y) =>
+            island.heightAt(x, y)
+          );
+        } else if (wukong && wukongModels) {
+          this.wukongView = new WukongView(
+            scene,
+            wukong,
+            wukongModels,
+            (x, y) => island.heightAt(x, y),
+            (race.arena.perches?.length ?? 0) > 0
+          );
+        }
       }
       // Its volcano's eruptions, the bombs falling on its track (a race together:
       // the host's, the same for all: hub/race/hub-online-volcano.ts)
@@ -5273,7 +5342,12 @@ export class HubService implements HubDebugHost {
     this.clearRace();
     let started: boolean;
     if (race instanceof HubBossFight) {
-      started = await this.startBoss(race.arena.id, false);
+      // (the debug's arena made where the kart was: the same again)
+      started = await this.startBoss(
+        race.arena.id,
+        false,
+        this.bossArenas.includes(race.arena) ? null : race.arena
+      );
     } else if (race instanceof HubBattle) {
       started = await this.startBattle(race.arena.id, rules);
     } else {
@@ -5448,6 +5522,8 @@ export class HubService implements HubDebugHost {
     this.hearts = null;
     this.serpentView?.dispose();
     this.serpentView = null;
+    this.wukongView?.dispose();
+    this.wukongView = null;
     const player = this.player;
     if (!race) {
       return;
@@ -5558,30 +5634,40 @@ export class HubService implements HubDebugHost {
 
   /**
    * The boss HUD's « Touchable » sight (its element: `bossTargetSlot`), over where
-   * the missiles go on the serpent out of the sand (its head) on the screen; hidden while it is buried
+   * the missiles go on the boss (the serpent's head out of the sand, Wukong's chest)
+   * on the screen while it can be hurt, hidden otherwise; its help bubble
+   * (`bossBubbleSlot`) over its head
    */
   bossTargetSlot: HTMLElement | null = null;
+  bossBubbleSlot: HTMLElement | null = null;
   private readonly bossTargetAt = new Vector3();
 
-  private aimBossTarget(race: HubBossFight) {
-    const slot = this.bossTargetSlot;
+  private aimBossTarget(race: HubBossFight, now: number) {
+    const foe = race.foe;
+    const target = race.outcome || !foe.weak(now) ? null : foe.target();
+    this.placeOnScreen(this.bossTargetSlot, target);
+    this.placeOnScreen(
+      this.bossBubbleSlot,
+      race.outcome || !foe.bubble(now) ? null : foe.anchor()
+    );
+  }
+
+  /** An element of the HUD over a point of the arena (`z` over its ground), hidden: null */
+  private placeOnScreen(
+    slot: HTMLElement | null,
+    point: { x: number; y: number; z: number } | null
+  ) {
     const camera = this.camera;
     const renderer = this.renderer;
     if (!slot) {
       return;
     }
-    const target = race.outcome ? null : race.serpent.target();
-    if (!target || !camera || !renderer || !this.island) {
+    if (!point || !camera || !renderer || !this.island) {
       slot.style.visibility = "hidden";
       return;
     }
-    // (where the missiles go: its head while out, sand-serpent.ts target)
     const at = this.bossTargetAt
-      .set(
-        target.x,
-        -target.y,
-        this.island.heightAt(target.x, target.y) + target.z
-      )
+      .set(point.x, -point.y, this.island.heightAt(point.x, point.y) + point.z)
       .project(camera);
     if (at.z > 1) {
       slot.style.visibility = "hidden";
@@ -5609,8 +5695,31 @@ export class HubService implements HubDebugHost {
         }
         return true;
       },
-      serpent: (events: SerpentEvents) => this.serpentSounds(events),
+      bossEvents: (events: BossEvents) => {
+        if (this.race instanceof HubBossFight) {
+          if (this.race.foe instanceof SandSerpent) {
+            this.serpentSounds(events as SerpentEvents);
+          } else if (this.race.wukong) {
+            this.wukongMoves(events as WukongEvents);
+          }
+        }
+      },
     };
+  }
+
+  /**
+   * Wukong's moves heard: no sounds of their own yet (audio.service.ts untouched),
+   * their hooks here
+   */
+  private wukongMoves(events: WukongEvents) {
+    // The hooks, by event (by its distance to the kart: itemVolume, as the serpent's):
+    // - events.cast: his cast, the bolts' crackle as their zones show
+    // - events.bolts: the thunder, at the nearest bolt
+    // - events.ready: his staff raised, a metal ring; events.swing: its swoosh
+    // - events.perched: landing on the bamboo, its creak
+    // - events.phase: his roar as a phase begins
+    // - events.rock (the kart hit) and a parry (Wukong.parriedAt): their own later
+    void events;
   }
 
   /**
@@ -6031,6 +6140,7 @@ export class HubService implements HubDebugHost {
     this.powers?.render(now);
     this.volcano?.render(now);
     this.serpentView?.render(now);
+    this.wukongView?.render(now, this.camera?.position ?? null);
     const player = this.player;
     const walls = this.features?.antiGravity() ?? null;
     const back = this.controls.lookingBack;
@@ -6155,7 +6265,7 @@ export class HubService implements HubDebugHost {
       this.hearts.render(now, this.camera);
     }
     if (race instanceof HubBossFight) {
-      this.aimBossTarget(race);
+      this.aimBossTarget(race, now);
     }
     const hud = race.hud(now);
     if (hud !== this.raceHud()) {
