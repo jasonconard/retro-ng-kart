@@ -2427,7 +2427,8 @@ export class GameService {
       sound: (kind) => {
         const key = powerSound(kind);
         if (key !== null) {
-          this.audioService.playSound(key);
+          const sound = ITEM_SOUNDS[key];
+          this.audioService.playFile(sound.url, sound.volume);
         }
       },
       itemSound: (kind, x, y, heardBy) => {

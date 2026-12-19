@@ -22,7 +22,11 @@ export type ItemSoundKind =
   | "ufoLaser"
   | "missile"
   | "elekBall"
-  | "comet";
+  | "comet"
+  | "pickup"
+  | "roulette"
+  | "spin"
+  | "flip";
 
 const ITEMS = "assets/sfx/items/";
 
@@ -51,6 +55,12 @@ export const ITEM_SOUNDS: Record<
   missile: { url: ITEMS + "missile.mp3", volume: 0.7 },
   elekBall: { url: ITEMS + "elek-ball.mp3", volume: 0.7 },
   comet: { url: ITEMS + "comet.mp3", volume: 0.8 },
+  // A box taken, its roulette (the player's: 1,1 s, its ticks slowing down), a kart
+  // hit spinning out, a heavy hit's somersault (louder files: their volumes lower)
+  pickup: { url: ITEMS + "pickup.mp3", volume: 0.45 },
+  roulette: { url: ITEMS + "roulette.mp3", volume: 0.4 },
+  spin: { url: ITEMS + "spin.mp3", volume: 0.55 },
+  flip: { url: ITEMS + "flip.mp3", volume: 0.5 },
 };
 
 /** The items heard as long as they last: the stars round a kart, the rainbow boost */

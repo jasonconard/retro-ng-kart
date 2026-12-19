@@ -40,6 +40,7 @@ import {
   PowerAim,
   PowerAimKind,
   PowerId,
+  ROLL_TIME,
   drawPower,
 } from "../models/power";
 import { LOB_MIN_SHARE, aimFor, aimWay, lobShare } from "./power-aim";
@@ -55,6 +56,9 @@ import {
 
 const IMG = "assets/img/powers/";
 
+/** The player's sounds of the objects (PowerHost.sound) */
+export type PowerSoundKind = "pickup" | "roll" | "use" | "hit" | "flip";
+
 /** Item boxes: rows across the racing line at these shares of a lap, boxes per row */
 const BOX_ROWS = [0.12, 0.38, 0.63, 0.86];
 const BOXES_PER_ROW = 4;
@@ -69,8 +73,6 @@ const BOX_RESPAWN = 2500;
  */
 const SURFACE_BOX = 5.4;
 const SURFACE_BOX_TURN = 2600;
-/** The object is drawn (the slot spins) this long (ms) */
-const ROLL_TIME = 1100;
 
 /** Hits: spin-out times (ms), the speed kept */
 const SPIN_HIT = 1100;
@@ -316,7 +318,11 @@ export interface PowerHost {
   rankOf(racer: Racer): number;
   /** Two karts swap their places (the race's progress too) */
   swap(a: Racer, b: Racer): void;
-  sound(kind: "pickup" | "use" | "hit"): void;
+  /**
+   * The player's own sounds: a box taken (`pickup`), its roulette starting (`roll`),
+   * an object used, hit (`hit`: a spin-out, `flip`: a heavy hit's somersault)
+   */
+  sound(kind: PowerSoundKind): void;
   /**
    * An item's own sound where it happens: full for the player when it is one of
    * `heardBy` (its object, or one striking it), else heard by its distance
@@ -844,7 +850,8 @@ export class Powers {
             Math.abs(racer.h - box.h) <= this.levels)
         ) {
           box.takenAt = now;
-          if (racer.power === null && racer.powerRollUntil < now) {
+          const rolls = racer.power === null && racer.powerRollUntil < now;
+          if (rolls) {
             racer.powerRollUntil = now + ROLL_TIME;
             racer.power = this.drawFor(racer);
             racer.powerUses = POWERS[racer.power].uses;
@@ -858,6 +865,12 @@ export class Powers {
           }
           if (!racer.ai) {
             this.host.sound("pickup");
+            if (rolls) {
+              this.host.sound("roll");
+            }
+          } else {
+            // (an AI's box: heard by its distance)
+            this.host.itemSound?.("pickup", racer.x, racer.y);
           }
           break;
         }
@@ -2012,7 +2025,10 @@ export class Powers {
     racer.safeUntil = racer.spinUntil + SAFE_AFTER_HIT;
     racer.accelerationLevel *= HIT_SPEED;
     if (!racer.ai) {
-      this.host.sound("hit");
+      this.host.sound(heavy ? "flip" : "hit");
+    } else {
+      // (an AI hit: heard by its distance)
+      this.host.itemSound?.(heavy ? "flip" : "spin", racer.x, racer.y);
     }
     this.host.onHit?.(racer, now, by === racer ? null : by);
     return true;

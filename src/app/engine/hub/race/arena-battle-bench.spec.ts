@@ -18,6 +18,7 @@ import { PowerHost, Powers, PowersOptions } from "../../world/powers";
 import { TunnelTerrain } from "../hub-tunnels";
 import { Island } from "../island";
 import { HubArena, loadArenas } from "./hub-arena-data";
+import { insidePolygon } from "./hub-race-data";
 import { BATTLE_END_DELAY, HubBattle } from "./hub-battle";
 import {
   COUNTDOWN_DURATION,
@@ -27,21 +28,19 @@ import {
 } from "./hub-race";
 
 /**
- * The Bataille du Cratère benched without a screen: on the island as exported (its
+ * The arenas' Batailles benched without a screen, each on the island as exported (its
  * relief, its props' solids: the hub's terrain, TunnelTerrain; arenas.json's arena,
- * dome and path-finding grid) and, to compare, on its map apart (crater-arena.json:
+ * dome and path-finding grid) and, to compare, on its map apart (<id>.json:
  * its grounds, its relief; the same AIs and objects as game.service.ts's battle, the
  * karts' physics the same RacerService). Eight karts, all driven by the AIs (the
  * player's too: the battle ends when it is out, as in the game), the menu's rules
  * (100cc, AIs at 0.92, 3 hearts, 3 minutes); the draws seeded.
  *
- * Measured: hearts lost a minute, objects used, the first knock-out's time, the karts
- * carried back by the magnet, the AIs stuck (hardly moved for long). Today (seeds 7,
- * 21, 42): on the island 8.9 to 12.2 hearts lost a minute, a first K.O. at 24 to 79 s,
- * no AI stuck; on the map apart 6.3 to 7.6, 63 to 124 s, a heap of unarmed AIs
- * bumping one another now and then (before the AIs went for a box first on the island,
- * hub-battle.ts boxFirst: its figures as the map's, 8 to 12 hearts a minute while the
- * player's kart was in play, three AIs stuck in a heap).
+ * Measured: hearts lost a minute, objects used a minute, the first knock-out's time,
+ * the karts carried back by the magnet, the AIs stuck (hardly moved for long), the
+ * karts found out of the dome, the starts and boxes out of it. The battle ends when
+ * the player's kart (an AI's here) is knocked out: some last half a minute. Today
+ * (seeds 7, 21, 42), on the island: see ISLAND_FIGURES.
  *
  *   BATTLE_BENCH=1 prints every run's figures (BATTLE_BENCH_IDLE=1: the player's kart
  *   left on its start, BATTLE_DEBUG=1: the AIs stuck, the karts carried back).
@@ -61,7 +60,8 @@ const VERBOSE = !!env["BATTLE_BENCH"];
 const IDLE = !!env["BATTLE_BENCH_IDLE"];
 
 const BASE = "src/assets/hub/island1/";
-const ARENA = "crater-arena";
+/** The arenas benched (arenas.json's: all four are played on the island) */
+const ARENAS = ["crater-arena", "ice-arena", "dojo-arena", "rooftop-arena"];
 const WALL = 0.05;
 const STEP = 1000 / 60;
 const DURATION = 180_000;
@@ -90,14 +90,13 @@ const AI_CLIFF_SLOPE = 1;
 const AI_CLIFF_MARGIN = 3;
 
 /**
- * The thresholds, on the island (every seed's battle; today 8.9 to 12.2 hearts lost a
- * minute, 58 to 64 objects, a first K.O. at 24 to 79 s, 0 to 5 carried back)
+ * The thresholds, on the island (every seed's battle, every arena: ISLAND_FIGURES)
  */
 const HEARTS_A_MINUTE_LEAST = 6;
-const OBJECTS_LEAST = 35;
+const OBJECTS_A_MINUTE_LEAST = 15;
 const FIRST_KO_MOST = 100_000;
 const CARRIED_MOST = 8;
-/** On the map apart: it ends, it fights (today 6.3 to 7.6 hearts a minute) */
+/** On the map apart: it ends, it fights */
 const MAP_HEARTS_A_MINUTE_LEAST = 4;
 
 /** The battle on its map apart: its AIs as game.service.ts's (a kart close by first) */
@@ -158,6 +157,9 @@ interface BattleFigures {
   heartsLost: number;
   heartsAMinute: number;
   objects: number;
+  objectsAMinute: number;
+  /** Ticks a kart was found out of the dome (never: it blocks them) */
+  escaped: number;
   firstKo: number | null;
   knockedOut: number;
   carried: [string, HubRaceNotice][];
@@ -172,7 +174,7 @@ interface BattleGround extends TerrainProvider {
   isRoad(x: number, y: number): boolean;
 }
 
-describe("The Bataille du Cratère: eight AIs, on the island and on its map", () => {
+describe.each(ARENAS)("Bataille, %s: eight AIs, island and map", (ARENA) => {
   let fs: NodeFs;
   let drivers: Driver[];
 
@@ -199,6 +201,8 @@ describe("The Bataille du Cratère: eight AIs, on the island and on its map", ()
     const arena = (await loadArenas(`${BASE}arenas.json`)).find(
       (a) => a.id === ARENA
     );
+    // (all four arenas are played on the island: arenas.json has each)
+    expect(arena, `${ARENA} not in arenas.json`).toBeDefined();
     if (!arena) {
       vi.unstubAllGlobals();
       return;
@@ -211,6 +215,9 @@ describe("The Bataille du Cratère: eight AIs, on the island and on its map", ()
     );
     vi.unstubAllGlobals();
     const terrain = new TunnelTerrain(island);
+    // (the rink's ice slippery, as the hub sets it: hub.service.ts)
+    island.zoneGrip =
+      arena.grip < 1 ? { box: arena.course.box, grip: arena.grip } : null;
     const ground: BattleGround = {
       ground: (x, y) => terrain.ground(x, y),
       heightAt: (x, y) => terrain.heightAt(x, y),
@@ -219,13 +226,21 @@ describe("The Bataille du Cratère: eight AIs, on the island and on its map", ()
       isRoad: (x, y) => island.isRoad(x, y) || terrain.perchedAt(x, y),
       attend: (h) => terrain.attend(h),
     };
+    // (its starts and its boxes all in its dome)
+    for (const point of [...arena.spawns, ...arena.itemSpots]) {
+      expect(
+        arena.course.dome.length >= 3 &&
+          insidePolygon(arena.course.dome, point.x, point.y),
+        `(${point.x}, ${point.y}) out of the dome`
+      ).toBe(true);
+    }
     const all = SEEDS.map((seed) =>
       bench(arena, ground, terrain, null, seed, {
         relief: true,
         levels: LEVELS_APART,
       })
     );
-    print("island", all);
+    print(`${ARENA} island`, all);
     all.forEach(check);
   }, 60_000);
 
@@ -247,7 +262,7 @@ describe("The Bataille du Cratère: eight AIs, on the island and on its map", ()
     const all = SEEDS.map((seed) =>
       bench(arena, ground, null, circuit, seed, {})
     );
-    print("map", all);
+    print(`${ARENA} map`, all);
     for (const figures of all) {
       expect(figures.over).toBe(true);
       expect(figures.length).toBeLessThanOrEqual(DURATION + 100);
@@ -268,6 +283,7 @@ describe("The Bataille du Cratère: eight AIs, on the island and on its map", ()
           length: Math.round(figures.length / 100) / 10,
           firstKo: figures.firstKo && Math.round(figures.firstKo / 100) / 10,
           heartsAMinute: Math.round(figures.heartsAMinute * 10) / 10,
+          objectsAMinute: Math.round(figures.objectsAMinute * 10) / 10,
         })}`
       )
     );
@@ -277,7 +293,10 @@ describe("The Bataille du Cratère: eight AIs, on the island and on its map", ()
     expect(figures.over).toBe(true);
     expect(figures.length).toBeLessThanOrEqual(DURATION + 100);
     expect(figures.heartsAMinute).toBeGreaterThanOrEqual(HEARTS_A_MINUTE_LEAST);
-    expect(figures.objects).toBeGreaterThanOrEqual(OBJECTS_LEAST);
+    expect(figures.objectsAMinute).toBeGreaterThanOrEqual(
+      OBJECTS_A_MINUTE_LEAST
+    );
+    expect(figures.escaped).toBe(0);
     expect(figures.firstKo).not.toBeNull();
     expect(figures.firstKo ?? Infinity).toBeLessThan(FIRST_KO_MOST);
     expect(figures.stuck, figures.stuck.join(", ")).toEqual([]);
@@ -335,6 +354,8 @@ describe("The Bataille du Cratère: eight AIs, on the island and on its map", ()
       id: circuit.id,
       name: circuit.name,
       arena: { ...middle },
+      // (its map's weather gives its grip: the circuit's, not the island's)
+      grip: 1,
       spawns,
       itemSpots: circuit.itemSpots ?? [],
       bases: [
@@ -468,7 +489,17 @@ describe("The Bataille du Cratère: eight AIs, on the island and on its map", ()
             "ground",
             ground.ground(racer.x, racer.y).toFixed(2),
             "speed",
-            racer.speed.toFixed(2)
+            racer.speed.toFixed(2),
+            "goal",
+            JSON.stringify(
+              (run as unknown as { goals: Map<Racer, unknown> }).goals.get(
+                racer
+              ),
+              (key, value) => (key === "racer" ? value.driver.id : value)
+            ),
+            "path",
+            (run as unknown as { paths: Map<Racer, Point[]> }).paths.get(racer)
+              ?.length
           );
         }
       },
@@ -527,6 +558,7 @@ describe("The Bataille du Cratère: eight AIs, on the island and on its map", ()
     const ticks =
       (COUNTDOWN_DURATION + DURATION + BATTLE_END_DELAY) / STEP + 60;
     let overAt = 0;
+    let escaped = 0;
     for (let t = 0; t < ticks && !run.result; t++) {
       vi.advanceTimersByTime(STEP);
       const now = performance.now();
@@ -537,6 +569,9 @@ describe("The Bataille du Cratère: eight AIs, on the island and on its map", ()
       if (now < run.startTime || run.over) {
         continue;
       }
+      escaped += run.active.filter((racer) =>
+        run.outside(racer.x, racer.y)
+      ).length;
       for (const racer of run.active) {
         if (!racer.ai) {
           continue;
@@ -609,6 +644,8 @@ describe("The Bataille du Cratère: eight AIs, on the island and on its map", ()
       heartsLost,
       heartsAMinute: heartsLost / (Math.max(1, length) / 60_000),
       objects,
+      objectsAMinute: objects / (Math.max(1, length) / 60_000),
+      escaped,
       firstKo,
       knockedOut,
       carried,

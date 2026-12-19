@@ -383,6 +383,18 @@ describe("island ice (the snow biome's frozen water)", () => {
     expect(lake.gripAt(16, 16)).toBe(1);
   });
 
+  it("a battle's slippery floor: its grip within its box only, the ice's kept", () => {
+    const meadow = island(() => MEADOW);
+    meadow.zoneGrip = { box: [0, 0, 20, 20], grip: 0.4 };
+    expect(meadow.gripAt(16, 16)).toBe(0.4);
+    expect(meadow.gripAt(30, 16)).toBe(1);
+    meadow.zoneGrip = null;
+    expect(meadow.gripAt(16, 16)).toBe(1);
+    const ice = island(() => ATTR_WATER | SNOW);
+    ice.zoneGrip = { box: [0, 0, 40, 40], grip: 0.4 };
+    expect(ice.gripAt(16, 16)).toBe(ICE_GRIP);
+  });
+
   it("follows the drawn shore: ice up to the waterline, then the bank", () => {
     // (ice on the first column of points, snowy ground beyond)
     const shore = island((i) => (i === 0 ? ATTR_WATER | SNOW : SNOW));

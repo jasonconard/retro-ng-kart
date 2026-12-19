@@ -3918,11 +3918,11 @@ Migrating a circuit:
 
 ### Battles on the island (`arena_battles.py`, engine: `hub/race/hub-battle.ts`)
 
-A first, exploratory slice (to be validated by the player): an arena laid into the
-island whose spec has `island_battle` (circuits.py `CIRCUITS`: Cratère only today)
-has its **Bataille** played where it lies, under a dome, instead of on its map apart.
-Its other games (Survie, Bombe, Épidémie, Zone, Drapeau) and the other arenas keep
-their map apart. Everything the battle needs is written offline to `arenas.json`
+An arena laid into the island whose spec has `island_battle` (circuits.py
+`CIRCUITS`: all four, Cratère, Patinoire Glacier, Dojo Sakura and Toit Néon) has its
+**Bataille** played where it lies, under a dome on its borders' top, instead of on its
+map apart. Its other games (Survie, Bombe, Épidémie, Zone, Drapeau) keep their map
+apart. Everything the battle needs is written offline to `arenas.json`
 beside `island.json` (`island1_map.py --export` writes it after `races.json`; alone:
 `.venv/bin/python tools/hub/arena_battles.py`, its self-test `--test`), in the
 island's frame (circuits.py `to_island`):
@@ -3934,14 +3934,29 @@ island's frame (circuits.py `to_island`):
   on open ground only: where a kart taken out of the dome or the water is put back
   (the races' respawns: the battle is run as a race of the island with no
   checkpoint);
-- `dome`: a regular polygon of `DOME_SIDES` (32) sides `DOME_RADIUS` (318) px from the
-  middle (a spec's `island_battle` may give its `dome_radius`): Cratère's floor is
-  open out to ~300 px, its rim wall by 330, its spur road's gate shut by the dome;
+- `dome`: on the arena's borders' top, its spur road's gate shut by it: a regular
+  polygon of `DOME_SIDES` (32) sides `dome_radius` px from the floor's middle
+  (`DOME_RADIUS`, 318, by default), or a square of `dome_square` px half side round
+  the arena's square's middle (`island_battle`'s options):
+  - Cratère: a circle of 360 px, on its rim's crest (its floor open out to ~300 px, its
+    inner slopes up to the crest in play: the AIs keep to the floor, the slopes past
+    330 a wall of its grounds; the karts may climb them);
+  - Patinoire Glacier: a circle of 380 px, on its glacier's walls' top (`rim`);
+  - Dojo Sakura: a square of 292 px, just behind its walls (286 px; `yard` 292), its
+    south gate shut;
+  - Toit Néon: a square of 316 px round its tower's middle, on its deck's flat top: the
+    deck's last point is 320 px out (the island's 16 px points), its walls falling from
+    there (a dome at the parapet, 324, stood on that slope: the karts slid down against
+    it, wedged); the kart comes up by the tower's main door, the climbing lanes' gaps
+    are shut while it is played (no door is taken during a race);
 - `nav`: the AIs' path-finding grid (racing-line.ts `NavGrid`, its 5 px cells) over
   the dome's box: each cell's ground from the arena's grounds image as a digit 0..9,
   column by column, the cliffs (game.service.ts `cliffCells`, ported: two samples a
   step apart over the cell and 3 px round it differing by more than the step) and
-  everything out of the dome walls (Cratère: 128 x 128 cells, ~16 kB).
+  everything out of the dome walls or within `DOME_MARGIN` (12 px) of them (the AIs
+  kept off the dome where it stands over open ground); its corner on the island's
+  multiples of 5 px (the same cells whatever the dome); 117 x 118 (Dojo) to 153 x 153
+  cells (Patinoire), ~14 to 23 kB.
 
 `check_island.py` (`island battles`): `arenas.json` up to date, its starts, item spots
 and bases inside the dome and on open cells, 8 starts, its ring nearly whole.
@@ -3954,12 +3969,20 @@ game.service.ts: hearts, knock-outs, the end after `BATTLE_END_DELAY`, results w
 hearts; the AIs of `ai/battle-ai.ts` on the grid). The hub's page sends the arena's
 choice there when the game is « Bataille » and the arena is in `arenas.json`.
 
-Still to do for the Bataille: a headless bench on the exported island (relief, props'
-solids), the AIs' fight rate on Cratère's real floor tuned against its map apart, the
-pause menu's words (« La course attend »), playing it together online. For the other
+The bench (`arena-battle-bench.spec.ts`, `BATTLE_BENCH=1` prints the figures,
+`BATTLE_DEBUG=1` the AIs stuck or carried back, with their goal): each arena's battle,
+8 karts all driven by the AIs, 3 seeds, on the exported island and on its map apart;
+on the island, every seed: 6 hearts lost a minute at least, 15 objects a minute, a
+first K.O. before 100 s, 8 karts carried back at most, no AI stuck, no kart out of the
+dome, its starts and boxes in it. Today 8.5 to 23.8 hearts lost a minute on the
+island (8 to 21 on the maps apart); Patinoire Glacier's AIs carried back 3 to 6 times
+a battle, wedged on its boards (as on its map apart).
+
+Still to do: playing it together online; Patinoire Glacier's slippery ice on the
+island (its map apart's weather grip, 0.4, everywhere; on the island the grip is the
+island's weather's there); for the other
 games: their `ArenaMode` (arena/*.ts) on a `HubBattle` (an `ArenaHost` from the hub:
-its scene, `knockOut`, `spin`, the dome as the floor); for the other arenas: their
-`island_battle` (Toit Néon's deck and façade need its anti-gravity folds' spots).
+its scene, `knockOut`, `spin`, the dome as the floor).
 
 ### The indoor races' buildings (`race_buildings.py`)
 

@@ -2,9 +2,9 @@ import { Actions } from "../ai/ai-driver";
 import { MoveAction, Racer } from "../models/racer";
 import { AIM_BACK, AIM_FORWARD, POWERS, PowerAim } from "../models/power";
 import { keyAim } from "../world/power-aim";
-import { SoundKey } from "../models/sound";
+import type { ItemSoundKind } from "../world/item-sounds";
 import { MAX_SPEED_BASE, MAX_SPEED_PER_STAT } from "../services/driver.service";
-import type { Powers } from "../world/powers";
+import type { PowerSoundKind, Powers } from "../world/powers";
 
 /**
  * The item boxes' objects in a race, what the races share round world/powers.ts (on
@@ -170,12 +170,24 @@ export function topSpeed(racer: Racer): number {
   );
 }
 
-/** The sound of the player's object taken or used (a hit has none) */
-export function powerSound(kind: "pickup" | "use" | "hit"): SoundKey | null {
-  if (kind === "hit") {
-    return null;
+/**
+ * The file played for the player's object sounds (item-sounds.ts ITEM_SOUNDS): a box
+ * taken, its roulette, a spin-out, a heavy hit's somersault; an object used has its own
+ * (PowerHost.itemSound): none here
+ */
+export function powerSound(kind: PowerSoundKind): ItemSoundKind | null {
+  switch (kind) {
+    case "pickup":
+      return "pickup";
+    case "roll":
+      return "roulette";
+    case "hit":
+      return "spin";
+    case "flip":
+      return "flip";
+    default:
+      return null;
   }
-  return kind === "pickup" ? SoundKey.bonus : SoundKey.superbonus;
 }
 
 /** A kart let go of its race: no object held, no shield, no poison, no slipstream */

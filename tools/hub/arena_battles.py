@@ -18,15 +18,19 @@ corner at x0, y0; one map px an island px):
 - `line`: a ring of points round its floor's middle, LINE_STEP px apart, at RING_SHARE
   of its radius, all on open ground: where a kart taken out of the dome or the water
   is put back (the races' respawns, hub-race.ts); `clearance` each point's (a constant);
-- `dome`: the wall raised round it while it is played (hub-dome.ts): a regular polygon
-  of DOME_SIDES sides `dome_radius` px from its middle (between its floor's edge and
-  its rim's crest: the spur road's gate shut), its bounding box `box`;
+- `dome`: the wall raised round it while it is played (hub-dome.ts), on its borders'
+  top: a regular polygon of DOME_SIDES sides `dome_radius` px from its middle (a
+  bowl's rim's crest: Cratère's, Patinoire Glacier's), or a square of `dome_square`
+  px half side round its square's middle (a walled yard: Dojo Sakura's; a raised
+  deck's parapet: Toit Néon's), the spur road's gate shut; its bounding box `box`;
 - `nav`: the battle AIs' path-finding grid (racing-line.ts NavGrid, its 5 px cells):
   its corner (x0, y0), its size (cols, rows), each cell's ground as a digit 0..9 (its
   ground x 9: 0 a wall), column by column; the cliffs (ground steeper than
   CLIFF_SLOPE somewhere in the cell or round it: game.service.ts cliffCells, ported)
-  and everything out of the dome walls;
-- `music`, `musicVolume`: its battle's music (its map's).
+  and everything out of the dome walls or within DOME_MARGIN of them;
+- `music`, `musicVolume`: its battle's music (its map's);
+- `grip`: its floor's grip when its map's weather makes it slippery (Patinoire
+  Glacier's ice: 0.4), applied within its dome while its battle is played.
 
 usage: .venv/bin/python tools/hub/arena_battles.py [island dir]   (arenas.json alone,
 without the whole export; island1_map.py --export writes it too)
@@ -54,6 +58,10 @@ RING_CLEARANCE = 40.0
 #: `island_battle` may give its own `dome_radius`)
 DOME_SIDES = 32
 DOME_RADIUS = 318.0
+#: The AIs kept this far off the dome's wall (px): its nav grid's cells there walls
+#: (a dome over open ground, Toit Néon's deck: else they wedge against it chasing a box
+#: near it)
+DOME_MARGIN = 12.0
 #: The nav grid's cells (racing-line.ts CELL), its cliffs (game.service.ts cliffCells:
 #: AI_CLIFF_SLOPE, AI_CLIFF_MARGIN, samples a cell)
 NAV_CELL = 5
@@ -111,11 +119,31 @@ def cliffs(h):
 
 
 def dome(spec, centre):
+    """The dome's outline (island px), closed: a regular polygon of DOME_SIDES sides
+    `dome_radius` px from the floor's middle (`centre`; DOME_RADIUS by default), or,
+    with `dome_square`, a square of that half side round the arena's square's middle
+    (a walled yard, a raised deck: along its walls)"""
     options = spec["island_battle"] if isinstance(spec["island_battle"], dict) else {}
+    if "dome_square" in options:
+        half = float(options["dome_square"])
+        size = map_size(spec)
+        cx, cy = spec["x0"] + size / 2, spec["y0"] + size / 2
+        return [[round(cx + sx * half, 1), round(cy + sy * half, 1)]
+                for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
     radius = float(options.get("dome_radius", DOME_RADIUS))
     return [[round(centre[0] + radius * math.cos(2 * math.pi * k / DOME_SIDES), 1),
              round(centre[1] + radius * math.sin(2 * math.pi * k / DOME_SIDES), 1)]
             for k in range(DOME_SIDES)]
+
+
+def edge_distance(outline, x, y):
+    """The distance from (x, y) to the closed outline's nearest side (px)"""
+    best = math.inf
+    for (ax, ay), (bx, by) in zip(outline, outline[1:] + outline[:1]):
+        dx, dy = bx - ax, by - ay
+        t = max(0.0, min(1.0, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)))
+        best = min(best, math.hypot(ax + t * dx - x, ay + t * dy - y))
+    return best
 
 
 def ring(centre, radius, open_at):
@@ -154,7 +182,9 @@ def arena_data(spec):
     box = [math.floor(min(xs)), math.floor(min(ys)), math.ceil(max(xs)), math.ceil(max(ys))]
     # The nav grid over the dome's box: the arena's ground at each cell's middle, its
     # cliffs and what is out of the dome walls
-    x0, y0 = box[0], box[1]
+    # (its corner on the island's multiples of NAV_CELL: the same cells whatever the
+    # dome's size)
+    x0, y0 = box[0] // NAV_CELL * NAV_CELL, box[1] // NAV_CELL * NAV_CELL
     cols = (box[2] - x0) // NAV_CELL + 1
     rows = (box[3] - y0) // NAV_CELL + 1
     digits = []
@@ -162,7 +192,8 @@ def arena_data(spec):
         for r in range(rows):
             cx, cy = x0 + c * NAV_CELL, y0 + r * NAV_CELL
             mid = (cx + NAV_CELL / 2, cy + NAV_CELL / 2)
-            value = ground_at(*mid) if inside(outline, *mid) else 0.0
+            value = ground_at(*mid) if inside(outline, *mid) and \
+                edge_distance(outline, *mid) > DOME_MARGIN else 0.0
             if value > WALL:
                 # (the cell's corner on the map: its cliffs read there; a quarter
                 # turn moves the corner, the cell's middle stays)
@@ -178,6 +209,7 @@ def arena_data(spec):
         return 0 <= c < cols and 0 <= r < rows and nav[c * rows + r] == "9"
 
     line = ring(centre, floor["radius"] * RING_SHARE, open_at)
+    grip = float((meta.get("weather") or {}).get("grip", 1.0))
     return {
         "id": spec["id"],
         "name": meta.get("name", spec["id"]),
@@ -194,6 +226,7 @@ def arena_data(spec):
                 "ground": nav},
         "music": meta.get("music"),
         "musicVolume": meta.get("musicVolume", 0.5),
+        **({"grip": round(grip, 3)} if grip < 1 else {}),
     }
 
 
@@ -283,6 +316,9 @@ def selftest():
     outline = dome({"island_battle": True}, (100.0, 200.0))
     assert len(outline) == DOME_SIDES and inside(outline, 100, 200)
     assert not inside(outline, 100 + DOME_RADIUS + 1, 200)
+    square = dome({"island_battle": {"dome_square": 50}, "id": "dojo-arena",
+                   "x0": 0, "y0": 0}, (0.0, 0.0))
+    assert len(square) == 4 and abs(edge_distance(square, 384, 384) - 50) < 1e-6
     points = ring((0.0, 0.0), 100.0, lambda x, y: x > 0)
     assert points and all(p[0] > 0 for p in points)
     assert all(abs(math.hypot(*p) - 100) < 0.2 for p in points)
