@@ -18,9 +18,11 @@ corner at x0, y0; one map px an island px):
 - `line`: a ring of points round its floor's middle, LINE_STEP px apart, at RING_SHARE
   of its radius, all on open ground: where a kart taken out of the dome or the water
   is put back (the races' respawns, hub-race.ts); `clearance` each point's (a constant);
-- `dome`: the wall raised round it while it is played (hub-dome.ts): a regular polygon
-  of DOME_SIDES sides `dome_radius` px from its middle (between its floor's edge and
-  its rim's crest: the spur road's gate shut), its bounding box `box`;
+- `dome`: the wall raised round it while it is played (hub-dome.ts), on its borders'
+  top: a regular polygon of DOME_SIDES sides `dome_radius` px from its middle (a
+  bowl's rim's crest: Cratère's, Patinoire Glacier's), or a square of `dome_square`
+  px half side round its square's middle (a walled yard: Dojo Sakura's; a raised
+  deck's parapet: Toit Néon's), the spur road's gate shut; its bounding box `box`;
 - `nav`: the battle AIs' path-finding grid (racing-line.ts NavGrid, its 5 px cells):
   its corner (x0, y0), its size (cols, rows), each cell's ground as a digit 0..9 (its
   ground x 9: 0 a wall), column by column; the cliffs (ground steeper than
@@ -111,7 +113,17 @@ def cliffs(h):
 
 
 def dome(spec, centre):
+    """The dome's outline (island px), closed: a regular polygon of DOME_SIDES sides
+    `dome_radius` px from the floor's middle (`centre`; DOME_RADIUS by default), or,
+    with `dome_square`, a square of that half side round the arena's square's middle
+    (a walled yard, a raised deck: along its walls)"""
     options = spec["island_battle"] if isinstance(spec["island_battle"], dict) else {}
+    if "dome_square" in options:
+        half = float(options["dome_square"])
+        size = map_size(spec)
+        cx, cy = spec["x0"] + size / 2, spec["y0"] + size / 2
+        return [[round(cx + sx * half, 1), round(cy + sy * half, 1)]
+                for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
     radius = float(options.get("dome_radius", DOME_RADIUS))
     return [[round(centre[0] + radius * math.cos(2 * math.pi * k / DOME_SIDES), 1),
              round(centre[1] + radius * math.sin(2 * math.pi * k / DOME_SIDES), 1)]
@@ -154,7 +166,9 @@ def arena_data(spec):
     box = [math.floor(min(xs)), math.floor(min(ys)), math.ceil(max(xs)), math.ceil(max(ys))]
     # The nav grid over the dome's box: the arena's ground at each cell's middle, its
     # cliffs and what is out of the dome walls
-    x0, y0 = box[0], box[1]
+    # (its corner on the island's multiples of NAV_CELL: the same cells whatever the
+    # dome's size)
+    x0, y0 = box[0] // NAV_CELL * NAV_CELL, box[1] // NAV_CELL * NAV_CELL
     cols = (box[2] - x0) // NAV_CELL + 1
     rows = (box[3] - y0) // NAV_CELL + 1
     digits = []

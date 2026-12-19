@@ -271,8 +271,9 @@ CIRCUITS = [
         # Its red rocks and spires: the hub's red sandstone tints (PROP_TINTS,
         # hub-props.ts)
         "tints": {"rock": 2, "boulder": 2, "spire": 1},
-        # (its Bataille played on the island, under a dome: arena_battles.py)
-        "island_battle": True,
+        # (its Bataille played on the island, under a dome on its rim's crest, its
+        # inner slopes in play: arena_battles.py)
+        "island_battle": {"dome_radius": 360},
     },
     {
         # Patinoire Glacier: its rink at the foot of the snowy mountains south of
