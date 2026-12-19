@@ -1388,5 +1388,51 @@
     "text": "Little metal balls rattling through a pachinko machine with bright high xylophone notes ringing on every bounce, fast then slowing down, finishing with a cheerful high chime, cartoon arcade kart racing game sound effect, clean and polished, no music, no voice, no ambience",
     "duration": 1.3,
     "reason": "joueur : préfère « pachinko synthétisé »"
+  },
+  {
+    "cat": "arene",
+    "id": "arena-geiger-demo-a",
+    "name": "Épidémie · Geiger, clics secs (synthèse)",
+    "text": "(synthèse : tools/sfx/synth-geiger.py — démo : clics secs tirés au hasard, de 1 à 30 par seconde en 8 s ; en jeu, le rythme suit la distance du contaminé le plus proche)",
+    "duration": 8.1,
+    "loop": false,
+    "promptInfluence": 0.6,
+    "round": 8,
+    "status": "proposé",
+    "generated": false
+  },
+  {
+    "cat": "arene",
+    "id": "arena-geiger-demo-b",
+    "name": "Épidémie · Geiger, clics graves et grésillement (synthèse)",
+    "text": "(synthèse : tools/sfx/synth-geiger.py — démo : clics plus graves et un grésillement qui monte, de 1 à 30 par seconde en 8 s)",
+    "duration": 8.1,
+    "loop": false,
+    "promptInfluence": 0.6,
+    "round": 8,
+    "status": "proposé",
+    "generated": false
+  },
+  {
+    "cat": "arene",
+    "id": "arena-geiger-el-1",
+    "name": "Épidémie · Geiger qui s'affole (ElevenLabs)",
+    "text": "Geiger counter detecting radiation, sparse random clicks that become faster and faster until a dense frantic crackle, tense, video game sound effect, clean, no music, no voice",
+    "duration": 6,
+    "loop": false,
+    "promptInfluence": 0.6,
+    "round": 8,
+    "status": "proposé"
+  },
+  {
+    "cat": "arene",
+    "id": "arena-geiger-el-2",
+    "name": "Épidémie · Geiger cartoon (ElevenLabs)",
+    "text": "Cartoonish radiation detector, crisp plastic ticks speeding up into a rapid buzzing rattle with a faint warning beep, playful but stressful, video game sound effect, clean, no music, no voice",
+    "duration": 6,
+    "loop": false,
+    "promptInfluence": 0.6,
+    "round": 8,
+    "status": "proposé"
   }
 ]
