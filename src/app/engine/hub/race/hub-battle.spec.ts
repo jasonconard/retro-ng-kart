@@ -172,6 +172,15 @@ describe("hub-arena-data", () => {
       "ice-arena",
       "rooftop-arena",
     ]);
+    // (the rink's ice slippery on the island too, as its map's weather: 0.4)
+    expect(
+      arenas.map((arena) => [arena.id, arena.grip]).sort()
+    ).toEqual([
+      ["crater-arena", 1],
+      ["dojo-arena", 1],
+      ["ice-arena", 0.4],
+      ["rooftop-arena", 1],
+    ]);
     for (const arena of arenas) {
       expect(arena.spawns).toHaveLength(8);
       expect(arena.itemSpots.length).toBeGreaterThan(8);

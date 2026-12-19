@@ -1847,6 +1847,11 @@ export class Island implements TerrainProvider {
   readonly ledges = false;
   /** The weather's grip where the kart is (set by the hub each frame) */
   grip = 1;
+  /**
+   * A slippery floor while a battle is played on it (the rink's ice: its arena's
+   * `grip` within its dome's box), null: none
+   */
+  zoneGrip: { box: readonly number[]; grip: number } | null = null;
   /** Map size (px) */
   readonly width: number;
   readonly height: number;
@@ -2283,6 +2288,18 @@ export class Island implements TerrainProvider {
 
   /** The ground's own grip (0..1, 1 dry): the ice's, the shallows' */
   gripAt(x: number, y: number): number {
+    const own = this.groundGrip(x, y);
+    const zone = this.zoneGrip;
+    return zone &&
+      x >= zone.box[0] &&
+      y >= zone.box[1] &&
+      x <= zone.box[2] &&
+      y <= zone.box[3]
+      ? Math.min(own, zone.grip)
+      : own;
+  }
+
+  private groundGrip(x: number, y: number): number {
     if (this.isIce(x, y)) {
       return ICE_GRIP;
     }

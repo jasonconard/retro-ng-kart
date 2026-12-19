@@ -5207,6 +5207,11 @@ export class HubService implements HubDebugHost {
         );
       } else if (arena) {
         race = new HubBattle(arena, rules, racers, this.battleHost(), now);
+        // (the rink's ice slippery within its dome, as on its map apart)
+        if (this.island) {
+          this.island.zoneGrip =
+            arena.grip < 1 ? { box: arena.course.box, grip: arena.grip } : null;
+        }
       } else {
         race = new HubRace(course, rules, racers, this.raceHost(), now);
       }
@@ -5548,6 +5553,9 @@ export class HubService implements HubDebugHost {
     const race = this.race;
     this.race = null;
     this.online = null;
+    if (this.island) {
+      this.island.zoneGrip = null;
+    }
     this.racerService.course = null;
     this.magnets?.dispose();
     this.magnets = null;

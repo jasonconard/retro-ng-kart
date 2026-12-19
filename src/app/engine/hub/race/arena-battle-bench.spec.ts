@@ -215,6 +215,9 @@ describe.each(ARENAS)("Bataille, %s: eight AIs, island and map", (ARENA) => {
     );
     vi.unstubAllGlobals();
     const terrain = new TunnelTerrain(island);
+    // (the rink's ice slippery, as the hub sets it: hub.service.ts)
+    island.zoneGrip =
+      arena.grip < 1 ? { box: arena.course.box, grip: arena.grip } : null;
     const ground: BattleGround = {
       ground: (x, y) => terrain.ground(x, y),
       heightAt: (x, y) => terrain.heightAt(x, y),
@@ -351,6 +354,8 @@ describe.each(ARENAS)("Bataille, %s: eight AIs, island and map", (ARENA) => {
       id: circuit.id,
       name: circuit.name,
       arena: { ...middle },
+      // (its map's weather gives its grip: the circuit's, not the island's)
+      grip: 1,
       spawns,
       itemSpots: circuit.itemSpots ?? [],
       bases: [

@@ -28,7 +28,9 @@ corner at x0, y0; one map px an island px):
   ground x 9: 0 a wall), column by column; the cliffs (ground steeper than
   CLIFF_SLOPE somewhere in the cell or round it: game.service.ts cliffCells, ported)
   and everything out of the dome walls or within DOME_MARGIN of them;
-- `music`, `musicVolume`: its battle's music (its map's).
+- `music`, `musicVolume`: its battle's music (its map's);
+- `grip`: its floor's grip when its map's weather makes it slippery (Patinoire
+  Glacier's ice: 0.4), applied within its dome while its battle is played.
 
 usage: .venv/bin/python tools/hub/arena_battles.py [island dir]   (arenas.json alone,
 without the whole export; island1_map.py --export writes it too)
@@ -207,6 +209,7 @@ def arena_data(spec):
         return 0 <= c < cols and 0 <= r < rows and nav[c * rows + r] == "9"
 
     line = ring(centre, floor["radius"] * RING_SHARE, open_at)
+    grip = float((meta.get("weather") or {}).get("grip", 1.0))
     return {
         "id": spec["id"],
         "name": meta.get("name", spec["id"]),
@@ -223,6 +226,7 @@ def arena_data(spec):
                 "ground": nav},
         "music": meta.get("music"),
         "musicVolume": meta.get("musicVolume", 0.5),
+        **({"grip": round(grip, 3)} if grip < 1 else {}),
     }
 
 
