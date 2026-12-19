@@ -39,7 +39,13 @@ the glb (the ramp's lit step), the game makes them MeshToonMaterial.
 Bones: root (at the feet, moves everything), pelvis, spine, chest, neck, head,
 upperarm/forearm/hand.L/R, thigh/shin/foot.L/R, tail_1..4, scarf_1..3, m_staff,
 m_staff_back.
-Actions: idle_cloud, perch, staff_ready, staff_swing, cast, levitate, hit, defeat.
+Actions: idle_cloud, surf_cloud, perch, staff_ready, staff_swing, cast, levitate, hit, defeat.
+  surf_cloud   riding the moving cloud as a surf / skate board: hips turned a quarter
+               to his right, feet one before the other along his way (-Y), knees
+               bent, face ahead, arms out (staff flat across as a balance pole),
+               tail and scarf streaming behind; a 2 s roll / pitch loop. The game
+               plays it while he moves on his cloud (crossfaded with idle_cloud)
+               and turns him to his true way (and leans him into the turns)
   staff_swing  READY (overhead) -> wind-up out to his right (f5) -> a flat sweep
                at waist height across his front, his right to his left (f7-f11,
                the staff slides to its end in his hand) -> follow-through (f15)
@@ -676,6 +682,29 @@ DEFEAT_END = merge(KNEEL, {
     "abs:m_staff": (80, 0, 70), "tail_1": (40, 0, 0), "tail_2": (30, 0, 0), "tail_3": (20, 0, 0), "tail_4": (10, 0, 0),
     "scarf_1": (40, 0, 0), "scarf_2": (30, 0, 0),
 })
+# on his moving cloud, the surfer's / skater's stance: the hips turned a quarter to
+# his right (chest to -X), so his feet are one before the other ALONG his way (-Y,
+# the glb's front: left foot ahead, right foot behind), knees bent, hips low; the
+# spine, chest and neck turn back so his face looks ahead (-Y); the front (left)
+# arm reaches ahead, the back (right) arm out behind, low, the staff flat ACROSS
+# his way as a balance pole (read side-on by the chase camera behind him); tail and
+# scarf streaming behind (+Y). The game turns him to his true way while he moves.
+SURF = {
+    "pelvis": (0, 0, -90), "spine": (14, 0, 18), "chest": (6, 0, 14), "neck": (4, 0, 22), "abs:head": (8, 0, 0),
+    "thigh.L": (-55, -30, 0), "shin.L": (98, 0, 0), "foot.L": (-38, 0, 0),
+    "thigh.R": (-50, 30, 0), "shin.R": (90, 0, 0), "foot.R": (-36, 0, 0),
+    "abs:upperarm.L": aim((0.4, 0, -0.57), (-0.25, -0.9, -0.05)),
+    "abs:forearm.L": aim((0.35, -0.04, -0.57), (-0.15, -0.95, 0.15)),
+    "abs:hand.L": aim((0.13, -0.04, -0.36), (-0.1, -0.9, 0.1)),
+    "abs:upperarm.R": aim((-0.4, 0, -0.57), (-0.2, 0.85, -0.35)),
+    "abs:forearm.R": aim((-0.35, -0.04, -0.57), (-0.3, 0.8, -0.1)),
+    "abs:hand.R": aim((-0.13, -0.04, -0.36), (-0.3, 0.8, -0.2)),
+    "abs:m_staff": aim((0, 0, 1), (1, 0.05, 0)),
+    "abs:tail_1": aim((0, 0.55, -0.3), (0.35, 0.8, -0.3)), "abs:tail_2": aim((0, 0.5, 0.3), (0.2, 1, 0.15)),
+    "abs:tail_3": aim((0, 0.15, 0.75), (0.1, 0.8, 0.5)), "abs:tail_4": aim((0, -0.28, 0.55), (0, 0.4, 0.8)),
+    "abs:scarf_1": aim((0.15, 0.49, -0.25), (0.45, 0.85, -0.15)), "abs:scarf_2": aim((0.2, 0.5, -0.2), (0.25, 1, 0.0)),
+    "abs:scarf_3": aim((0.15, 0.5, -0.1), (0.1, 1, 0.12)),
+}
 
 
 def bob(P, dz=0.0, **extra):
@@ -713,6 +742,19 @@ ANIMS = {
                  (37, bob(LEVITATE, 0.11, chest=(-3, 0, 0), upperarm__L=(-4, -4, 0), tail_2=(0, 0, -15), tail_3=(0, 0, -30), tail_4=(0, 0, -35),
                           scarf_2=(0, 0, -10), scarf_3=(0, 0, -25), shin__R=(6, 0, 0)), False),
                  (49, LEVITATE, False)],
+    # riding the cloud (2 s loop): a slow roll toe <-> heel (pelvis x: about his way)
+    # and a nose up / down pitch (pelvis y), the chest balancing against them, the
+    # arms see-sawing, a wave running down the tail and the scarf
+    "surf_cloud": [(1, SURF, True),
+                   (13, bob(SURF, 0.06, pelvis=(5, 0, 0), spine=(-3, 0, 0), chest=(-2, 0, 0),
+                            **{"abs:upperarm.L": (0, 6, 0), "abs:upperarm.R": (0, -8, 0), "abs:m_staff": (0, 8, 0),
+                               "abs:tail_2": (0, 0, -12), "abs:tail_3": (0, 0, -8), "abs:scarf_2": (0, 0, 10), "abs:scarf_3": (0, 0, -8)}), True),
+                   (25, bob(SURF, 0.1, pelvis=(0, 4, 0), chest=(0, -3, 0),
+                            **{"abs:tail_3": (0, 0, 10), "abs:tail_4": (0, 0, 12), "abs:scarf_2": (0, 0, -8), "abs:scarf_3": (0, 0, 12)}), True),
+                   (37, bob(SURF, 0.04, pelvis=(-5, 0, 0), spine=(3, 0, 0), chest=(2, 0, 0),
+                            **{"abs:upperarm.L": (0, -6, 0), "abs:upperarm.R": (0, 8, 0), "abs:m_staff": (0, -8, 0),
+                               "abs:tail_2": (0, 0, 12), "abs:tail_3": (0, 0, -6), "abs:scarf_2": (0, 0, -6), "abs:scarf_3": (0, 0, 10)}), True),
+                   (49, SURF, True)],
     "hit": [(1, IDLE, True), (4, HIT, True), (10, bob(HIT, -0.0, head=(10, 0, 0)), True), (20, IDLE, True)],
     "defeat": [(1, IDLE, True), (6, HIT, True), (18, merge(bob(HIT, spine=(25, 0, 0)), CROUCH_LEGS), True), (32, DEFEAT_END, True), (48, DEFEAT_END, True)],
 }
@@ -934,6 +976,14 @@ def previews(rig, staff, back, calm, fierce, cloud_col):
         cloud_col.hide_render = True
     staff_on_back(staff, back, False)
     board(tiles, 3, out("animations"))
+    # riding the cloud: face, profile, 3/4 (from behind, as the chase camera), on the cloud
+    pose_at(rig, "surf_cloud", 1)
+    surf = [shot(out("surf-0"), (0, 0, 2.3), (0, -1, 0.08), 10.5, size=400),
+            shot(out("surf-1"), (0, 0, 2.3), (1, 0, 0.08), 10.5, size=400),
+            shot(out("surf-2"), (0, 0, 2.3), (0.45, 1, 0.3), 10.5, size=400)]
+    cloud_col.hide_render = False
+    surf.append(shot(out("surf-3"), (0, 0.3, 2.0), (0.8, 0.9, 0.45), 12.5, size=400))
+    board(surf, 4, out("surf"))
     pose_at(rig, "idle_cloud", 1)
     cloud_col.hide_render = False
 

@@ -57,6 +57,7 @@ import {
   WukongBody,
   spikePoints,
 } from "./wukong";
+import { SurfMotion, stepSurf, surfMotion, turnTo } from "./wukong-surf";
 
 /**
  * Wukong drawn (wukong.ts tells where he is and what he does), the Pencil mock-ups
@@ -115,6 +116,8 @@ const BOULDER_COLOR = "#ff4f5e";
 const WEAK_COLOR = "#35d6ff";
 /** The crossfade between two actions (s) */
 const FADE = 0.18;
+/** His drawn yaw turned to his way (surfing) or his facing at most this fast (rad a s) */
+const YAW_TURN = 7;
 /** The sweep's action: its blow's frame (s at 24 fps, f9) brought to STAFF_HIT */
 const SWING_BLOW = 9 / 24;
 /** A spike's size (px): its foot's radius, its height */
@@ -398,6 +401,10 @@ interface BodyDraw {
   cloud: Object3D;
   cloudFar: Object3D;
   action: string;
+  /** On his cloud: his true way, his speed, surfing or not, his lean */
+  surf: SurfMotion;
+  /** His drawn yaw (rad: his facing, or his way while he surfs, turned to softly) */
+  yaw: number | null;
   /** His TOUCHABLE ring on the ground */
   weak: Group;
 }
@@ -514,8 +521,14 @@ export class WukongView {
         cloud,
         cloudFar,
         action: "",
+        surf: surfMotion(),
+        yaw: null,
         weak: this.zoneDraw(WEAK_COLOR, null, 1.6).zone,
       };
+      // (his lean about his way, then his yaw: rotation.y before rotation.z)
+      for (const part of [draw.near.root, draw.far.root, cloud, cloudFar]) {
+        part.rotation.order = "ZXY";
+      }
       this.root.add(draw.near.root, draw.far.root, cloud, cloudFar);
       this.draws.push(draw);
       this.play(draw, "idle_cloud", true);
@@ -868,7 +881,8 @@ export class WukongView {
   /** His action for what he does (wukong.ts's state) */
   private actionOf(
     body: WukongBody,
-    now: number
+    now: number,
+    surfing: boolean
   ): { name: string; loop: boolean; speed?: number } {
     const levitating = this.wukong.phaseInfo.form === "levitate";
     if (body.state === "dead") {
@@ -896,7 +910,11 @@ export class WukongView {
         };
       }
       default: {
-        return { name: levitating ? "levitate" : "idle_cloud", loop: true };
+        if (levitating) {
+          return { name: "levitate", loop: true };
+        }
+        // (on his cloud, moving: riding it as a board)
+        return { name: surfing ? "surf_cloud" : "idle_cloud", loop: true };
       }
     }
   }
@@ -940,10 +958,22 @@ export class WukongView {
       ]) {
         part.visible = false;
       }
+      draw.surf.x = draw.surf.y = null;
+      draw.yaw = null;
       return;
     }
-    const action = this.actionOf(body, now);
+    // On his cloud, moving: he surfs, side-on to his true way (turned to it, leaning
+    // into the turns); else turned to his facing (the kart)
+    const onCloud = this.wukong.cloudUnder(body);
+    const surf = stepSurf(draw.surf, body.x, body.y, dt);
+    const action = this.actionOf(body, now, onCloud && surf.surfing);
     this.play(draw, action.name, action.loop, action.speed);
+    const surfing = action.name === "surf_cloud";
+    if (draw.yaw === null) {
+      draw.yaw = body.facing;
+    }
+    draw.yaw = turnTo(draw.yaw, surfing ? surf.way : body.facing, YAW_TURN, dt);
+    const lean = surfing ? surf.lean : 0;
     const ground = this.heightAt(body.x, body.y);
     // (his height over the ground under him: on a perch, its top)
     const z = ground + body.z;
@@ -960,12 +990,13 @@ export class WukongView {
         continue;
       }
       model.root.position.set(body.x, -body.y, z);
-      model.root.rotation.z = body.facing;
+      model.root.rotation.z = draw.yaw;
+      model.root.rotation.y = lean;
       this.dress(model, fierce, inHand);
       model.mixer.update(dt);
     }
-    // His cloud under his feet (bobbing), not on a perch nor levitating
-    const onCloud = this.wukong.cloudUnder(body);
+    // His cloud under his feet (bobbing, turned and leaning with him: his board),
+    // not on a perch nor levitating
     const bob = Math.sin(now / 420) * 0.4;
     for (const [cloud, shown] of [
       [draw.cloud, onCloud && !far],
@@ -973,7 +1004,8 @@ export class WukongView {
     ] as const) {
       cloud.visible = shown;
       cloud.position.set(body.x, -body.y, z + bob);
-      cloud.rotation.z = body.facing;
+      cloud.rotation.z = draw.yaw;
+      cloud.rotation.y = lean;
     }
     // His TOUCHABLE ring on the ground (out of breath, landed)
     const weakRing =
