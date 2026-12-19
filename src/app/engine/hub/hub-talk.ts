@@ -15,7 +15,7 @@ export const TALK_NEAR = 220;
 /** ...and fades out beyond this one (the gap: no flicker on its edge) */
 export const TALK_FAR = 260;
 /** The bubble's anchor this far over the head's top (px, world) */
-export const TALK_OVER = 3;
+export const TALK_OVER = 1;
 /** The head this far inside the screen's edge at least (share of its half size) */
 export const TALK_EDGE = 0.92;
 /** The ground between the eye and the head looked at in this many points */

@@ -49,12 +49,13 @@ FOOT = 8
 SMALL = {"grass", "flowers", "pebbles", "deadwood", "butterflies", "fern", "bush",
          "mushroom", "reeds"}
 #: His scale (%, the model's units 1.5 px at 100) and his model's top (model units:
-#: the hat's tip, hub-props.ts VILLAGER.top)
-SCALE = 150
+#: the hat's tip, hub-props.ts VILLAGER.top): a man by the kart (its body ~4 px long,
+#: hub-kart3d.ts SIZE x the hitbox), his hat's tip ~5 px up
+SCALE = 35
 VILLAGER_TOP = 9.6
 #: The kart put this far from him along the street to look at him (hubDebug.npc), on
 #: the crossroads' side (VIEW_SIDE: the point it comes from)
-VIEW_ALONG = 130
+VIEW_ALONG = 48
 VIEW_SIDE = (5985, 3640)
 #: Boulon's top (the foreman's hard hat, model units at scale 100) and the kart's view
 #: point (px toward FOREMAN_FACES)
@@ -206,7 +207,7 @@ def check(info, h, attrs, props):
             problems.append("npcs: %s without a name or a line" % n["id"])
         if any(len(line) > 90 for line in n.get("lines", [])):
             problems.append("npcs: %s's line too long for its bubble" % n["id"])
-        if not 8 <= n.get("head", 0) <= 60:
+        if not 3 <= n.get("head", 0) <= 60:
             problems.append("npcs: %s's head at %s px" % (n["id"], n.get("head")))
         kind = "villager" if n["id"] == BRUMAIRE["id"] else "lavaprop"
         here = [p for p in props if types[p[0]] == kind and
