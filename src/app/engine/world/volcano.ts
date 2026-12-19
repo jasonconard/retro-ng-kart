@@ -68,6 +68,12 @@ export interface VolcanoOptions {
   remote?: boolean;
   /** An eruption drawn starts this long after (ms: the others told in time) */
   lead?: number;
+  /**
+   * The bombs' marks big from their launch, pulsing, shrinking onto their blast as
+   * they come (Lava Works' chimney: read from a low camera on a busy track), not
+   * growing from a dot
+   */
+  bold?: boolean;
 }
 
 /** A bomb's flight, the time between two of an eruption (ms), its blast's reach (px) */
@@ -81,6 +87,10 @@ const BOMB_REACH_HEIGHT = 7;
 const BOMBS_AT_PLAYER = 0.5;
 const PLAYER_AIM_RANGE = 260;
 const MARKER_RADIUS = 15;
+/** A bold mark's size at the launch, at the landing; its pulse (share, ms) */
+const BOLD_FROM = 1.4;
+const BOLD_PULSE = 0.12;
+const BOLD_BEAT = 110;
 const BLAST_TIME = 450;
 const SMOKE_PUFFS = 18;
 const SMOKE_EVERY = 280;
@@ -125,6 +135,7 @@ export class Volcano {
   private readonly relief: boolean;
   private readonly maxPuffs: number;
   private readonly remote: boolean;
+  private readonly bold: boolean;
   private readonly lead: number;
   /** The eruptions drawn or heard of, not started yet */
   private readonly pending: Eruption[] = [];
@@ -149,6 +160,7 @@ export class Volcano {
     this.relief = options.relief ?? false;
     this.maxPuffs = options.puffs ?? SMOKE_PUFFS * 10;
     this.remote = options.remote ?? false;
+    this.bold = options.bold ?? false;
     this.lead = options.lead ?? 0;
     if (options.lake ?? true) {
       // The lava lake: a low-poly disc, its texture flowing
@@ -240,10 +252,15 @@ export class Volcano {
       bomb.mesh.rotation.set(now / 160, now / 230, 0);
       // The shadow on the ground grows and blinks faster as it comes
       bomb.marker.visible = true;
-      const size = 0.25 + 0.75 * t;
+      const size = this.bold
+        ? (BOLD_FROM + (1 - BOLD_FROM) * t) *
+          (1 + BOLD_PULSE * Math.sin(now / (BOLD_BEAT * (1 - 0.5 * t))))
+        : 0.25 + 0.75 * t;
       bomb.marker.scale.set(size, size, 1);
-      const blink = Math.sin(now / (60 + 140 * (1 - t))) > 0 ? 0.75 : 0.35;
-      (bomb.marker.material as MeshBasicMaterial).opacity = blink;
+      const on = Math.sin(now / (60 + 140 * (1 - t))) > 0;
+      // (a bold mark brighter)
+      const [high, low] = this.bold ? [0.95, 0.6] : [0.75, 0.35];
+      (bomb.marker.material as MeshBasicMaterial).opacity = on ? high : low;
       if (now - bomb.trailAt > 45) {
         bomb.trailAt = now;
         const p = bomb.mesh.position;
@@ -444,7 +461,12 @@ export class Volcano {
     mesh.visible = false;
     // (a dark shadow, a red ring around it)
     const marker = new Mesh(
-      new RingGeometry(MARKER_RADIUS * 0.82, MARKER_RADIUS, 20),
+      // (a bold mark's ring thicker)
+      new RingGeometry(
+        MARKER_RADIUS * (this.bold ? 0.7 : 0.82),
+        MARKER_RADIUS,
+        20
+      ),
       new MeshBasicMaterial({
         color: 0xff_30_10,
         transparent: true,

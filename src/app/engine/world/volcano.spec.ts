@@ -104,6 +104,24 @@ describe("Volcano", () => {
     v.dispose();
   });
 
+  it("a bold mark (Lava Works) is big from the launch, a plain one grows from a dot", () => {
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    const size = (bold: boolean) => {
+      const { volcano: v, scene } = volcano(() => 0, { lake: false, bold });
+      v.tick(0, [], kart(0, 0));
+      v.tick(1000, [], kart(0, 0));
+      v.render(1100);
+      const mark = scene.children.find(
+        (child) => child instanceof Mesh && child.children.length > 0
+      );
+      const scale = mark?.scale.x ?? 0;
+      v.dispose();
+      return scale;
+    };
+    expect(size(false)).toBeLessThan(0.5);
+    expect(size(true)).toBeGreaterThan(1.1);
+  });
+
   it("waits with the game's pause: its clocks moved on", () => {
     vi.spyOn(Math, "random").mockReturnValue(0);
     const { volcano: v, hits } = volcano(() => 0, { lake: false });

@@ -1610,6 +1610,9 @@ export const SLOPED_PROPS: Record<string, number> = {
   // gorge_back.py; the level tunnels' hue under the span, as before)
   tunnel: 32,
   tunnelsection: 32,
+  // (Lava Works' small pieces: its workers lifted onto the pipe runs' catwalks,
+  // lava_walls.py DECK_WORKERS; the pieces on the ground under the span, as before)
+  lavaprop: 64,
 };
 /** A sloped prop's grade code for a level road, its codes, its lift code for none */
 export const SLOPE_ZERO = 64;

@@ -81,6 +81,12 @@ const CRUST = new Color("#3a2420");
 const RUST = new Color("#53301f");
 /** The road's marks lifted off it (world units) */
 const MARK_LIFT = 0.6;
+/**
+ * A ladle's warning read from a low camera: its band's mark this much wider each way
+ * (px), a glowing fence round it this high (px), fading upward
+ */
+const WARN_MARGIN = 3;
+const WARN_FENCE = 7;
 /** A pour's splashes: one every this long (ms), how long they fly */
 const SPLASH_EVERY = 90;
 const SPLASH_LIFE = 520;
@@ -112,6 +118,40 @@ function mark(color: Color): MeshBasicMaterial {
   return material;
 }
 
+/**
+ * A glowing fence round a unit square (x, y -0.5..0.5; z 0..1), open on top, its
+ * glow fading upward (vertex colors: white at its foot, black at its top, added)
+ */
+function fenceGeometry(): BufferGeometry {
+  const corners: Point2[] = [
+    [-0.5, -0.5],
+    [0.5, -0.5],
+    [0.5, 0.5],
+    [-0.5, 0.5],
+  ];
+  const position: number[] = [];
+  const color: number[] = [];
+  const index: number[] = [];
+  corners.forEach(([x0, y0], k) => {
+    const [x1, y1] = corners[(k + 1) % 4];
+    const base = k * 4;
+    position.push(x0, y0, 0, x1, y1, 0, x1, y1, 1, x0, y0, 1);
+    color.push(1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0);
+    index.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  });
+  const geometry = new BufferGeometry();
+  geometry.setAttribute(
+    "position",
+    new BufferAttribute(new Float32Array(position), 3)
+  );
+  geometry.setAttribute(
+    "color",
+    new BufferAttribute(new Float32Array(color), 3)
+  );
+  geometry.setIndex(index);
+  return geometry;
+}
+
 /** Blink faster as `p` (0..1) comes to 1: on or off */
 function blink(now: number, p: number): boolean {
   return Math.sin(now / (40 + 140 * (1 - p))) > 0;
@@ -132,6 +172,8 @@ class Ladle implements Runner {
   private readonly mouth: MeshBasicMaterial;
   private readonly shadow: Mesh;
   private readonly shadowMaterial: MeshBasicMaterial;
+  private readonly fence: Mesh;
+  private readonly fenceMaterial: MeshBasicMaterial;
   private readonly curtain: Mesh;
   private readonly curtainMaterial: MeshBasicMaterial;
   private readonly corners = new Float32Array(12);
@@ -215,6 +257,13 @@ class Ladle implements Runner {
     this.shadow = new Mesh(new PlaneGeometry(1, 1), this.shadowMaterial);
     this.shadow.visible = false;
     this.root.add(this.shadow);
+    // (its warning's fence round it, glowing up from the road: seen edge on)
+    this.fenceMaterial = glow(SHADOW);
+    this.fenceMaterial.vertexColors = true;
+    this.fence = new Mesh(fenceGeometry(), this.fenceMaterial);
+    this.fence.scale.z = WARN_FENCE;
+    this.fence.visible = false;
+    this.shadow.add(this.fence);
     // The curtain of molten iron, from the lip to the band
     const geometry = new BufferGeometry();
     const attribute = new BufferAttribute(this.corners, 3);
@@ -329,20 +378,26 @@ class Ladle implements Runner {
       (band.left - band.right) / 2,
       band.z - this.trap.z + MARK_LIFT
     );
-    this.shadow.scale.set(band.to - band.from, width, 1);
+    // (wider as it warns: a band read from afar, edge on)
+    const warning = state.stage === "warning" || state.stage === "tilting";
+    const margin = warning ? WARN_MARGIN * 2 : 0;
+    this.shadow.scale.set(band.to - band.from + margin, width + margin, 1);
     // (along the road's slope)
     this.shadow.rotation.y = -Math.atan(this.trap.grade ?? 0);
     const material = this.shadowMaterial;
+    let fence = 0;
     switch (state.stage) {
       case "warning": {
-        material.color.copy(SHADOW);
-        material.opacity =
-          (blink(now, state.progress) ? 0.8 : 0.45) * Math.sqrt(state.progress);
+        const on = blink(now, state.progress);
+        material.color.copy(SHADOW).lerp(LAVA_HOT, on ? 0.45 : 0);
+        material.opacity = (on ? 0.95 : 0.6) * Math.sqrt(state.progress);
+        fence = (on ? 0.85 : 0.45) * state.progress;
         break;
       }
       case "tilting": {
-        material.color.copy(SHADOW);
-        material.opacity = 0.8;
+        material.color.copy(SHADOW).lerp(LAVA_HOT, 0.45);
+        material.opacity = 0.95;
+        fence = 0.85;
         break;
       }
       case "pouring": {
@@ -362,6 +417,8 @@ class Ladle implements Runner {
       }
     }
     this.shadow.visible = material.opacity > 0.01;
+    this.fenceMaterial.opacity = fence;
+    this.fence.visible = fence > 0.01;
   }
 
   /** The curtain of molten iron from the lip down to the band, its splashes */
@@ -657,7 +714,7 @@ class Bombs implements Runner {
           }
         },
       },
-      { lake: false, puffs: BOMB_PUFFS, remote: true }
+      { lake: false, puffs: BOMB_PUFFS, remote: true, bold: true }
     );
   }
 

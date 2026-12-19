@@ -1,6 +1,8 @@
 import { Color } from "three";
 import {
   CRATER_EMBERS,
+  CRATER_HEAT,
+  CRATER_WEATHER,
   HubCrater,
   LAVA_CRATER,
   applyCraterSky,
@@ -9,6 +11,7 @@ import {
   craterTint,
   craterView,
 } from "./hub-crater";
+import { weatherIcon } from "./hub-hud";
 import { HUB_LIGHT } from "./hub-light";
 import { createSkyState, skyAt } from "./time-of-day";
 import { HUB_WEATHERS } from "./weather/hub-weather-catalog";
@@ -79,5 +82,14 @@ describe("hub crater: Lava Works' smoky light", () => {
     expect(rainy.snow).toBe(0);
     expect(rainy.grip).toBe(1);
     expect(rainy.embers).toBe(CRATER_EMBERS);
+  });
+
+  it("tells the HUD it is smoky and hot, not the island's rain", () => {
+    const rainy = cloneParams(HUB_WEATHERS["rainy"].params);
+    applyCraterWeather(rainy, 1);
+    expect(CRATER_WEATHER.name).toBe("Enfumé");
+    // (the icon the crater's own weather would show anyway: its embers)
+    expect(weatherIcon(rainy, 0)).toBe(CRATER_WEATHER.icon);
+    expect(rainy.temperature).toBe(CRATER_HEAT);
   });
 });

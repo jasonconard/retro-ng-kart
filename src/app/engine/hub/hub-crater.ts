@@ -73,6 +73,13 @@ export const CRATER_FOG = 0.3;
 export const CRATER_EMBERS = 0.45;
 export const CRATER_ASH = 0.08;
 export const CRATER_HEAT = 42;
+/**
+ * The HUD's weather in it (hub.service.ts weatherName / weatherIcon): smoky, the
+ * island's rain kept out (its temperature already the crater's: applyCraterWeather)
+ */
+export const CRATER_WEATHER = { name: "Enfumé", icon: "🌋" } as const;
+/** The camera's share in it past which the HUD says so */
+export const CRATER_HUD = 0.5;
 
 /** The weather's falls kept out of it (rain, snow...: the smoky dry air) */
 const DRY_KEYS = [
