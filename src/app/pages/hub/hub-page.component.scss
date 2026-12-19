@@ -732,11 +732,17 @@ $under-bar: calc(#{$top} + var(--bar) - 2px);
       top: calc(#{$under-bar} + var(--map) + 12px);
       left: $left;
       transform: none;
+      // (against the left edge: its name runs rightward, not cut by the screen)
+      --power-name-left: 0;
+      --power-name-shift: 0;
     }
 
+    // (against the right edge: its name runs leftward)
     &.buttons-left .race-power {
       right: $right;
       left: auto;
+      --power-name-left: 100%;
+      --power-name-shift: -100%;
     }
   }
 

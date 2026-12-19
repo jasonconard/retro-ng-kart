@@ -218,6 +218,9 @@ $top-radius: 12px;
   top: calc(var(--safe-top) + 14px);
   left: max(20px, var(--safe-left));
   transform: none;
+  // (against the left edge: its name runs rightward, not cut by the screen)
+  --power-name-left: 0;
+  --power-name-shift: 0;
 }
 
 .party-chip {
@@ -480,6 +483,9 @@ $top-radius: 12px;
     top: $under-bar;
     left: 50%;
     transform: translateX(-50%);
+    // (centred: its name too)
+    --power-name-left: 50%;
+    --power-name-shift: -50%;
   }
   // (no site's pill: its kind and its name are the bar's, top left)
   .site {
@@ -531,6 +537,8 @@ $top-radius: 12px;
     .race-power {
       left: $left;
       transform: none;
+      --power-name-left: 0;
+      --power-name-shift: 0;
     }
   }
 }

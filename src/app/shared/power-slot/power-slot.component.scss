@@ -70,6 +70,11 @@ img {
 .name {
   position: absolute;
   top: 70px;
+  // (under the box, centred by default; a box against an edge of the screen: its
+  // host anchors the name to that edge, --power-name-left 0 / 100%, --power-name-shift
+  // 0 / -100%: the whole name stays in view)
+  left: var(--power-name-left, 50%);
+  transform: translateX(var(--power-name-shift, -50%));
   color: white;
   font-size: 13px;
   white-space: nowrap;
