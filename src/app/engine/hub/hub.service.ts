@@ -85,7 +85,7 @@ import { FarTerrain } from "./hub-far";
 import { HubLandmarks, Landmark, loadLandmarks } from "./hub-landmarks";
 import { HubAirship } from "./hub-airship";
 import { HubSky } from "./hub-sky";
-import { HubClockService } from "./hub-clock.service";
+import { DAY_LENGTH, HubClockService } from "./hub-clock.service";
 import {
   HUB_LIGHT,
   disposeHubGlow,
@@ -140,6 +140,7 @@ import {
 import { HubReturn } from "./hub-state.service";
 import { HubBoostPads, PAD_BOOST } from "./hub-boost";
 import { HubRings, RING_BOOST, ringBonus } from "./hub-rings";
+import { HubLanes } from "./hub-lanes";
 import { SpeedFx, SpeedLines } from "../world/speed-fx";
 import {
   MotionBlur,
@@ -737,6 +738,8 @@ export class HubService implements HubDebugHost {
   private boostPads: HubBoostPads | null = null;
   /** A jump's glowing rings (Lava Works' over its ravine): a boost through each */
   private rings: HubRings | null = null;
+  /** The decks' conveyor belts, two lanes swapping (Lava Works'): hub-lanes.ts */
+  private lanes: HubLanes | null = null;
   /** The props driven onto: their chevrons (hub-platforms.ts) */
   private platforms: HubPlatforms | null = null;
   /** The decks along curved lines: their roadway, rails and piers (hub-decks.ts) */
@@ -1019,6 +1022,7 @@ export class HubService implements HubDebugHost {
         this.scene,
         (island.info.decks ?? []).flatMap((deck) => deck.rings ?? [])
       );
+      this.lanes = new HubLanes(this.scene, island.info.decks ?? []);
       // (a race on the island: its dome's wall too)
       this.racerService.obstacle = (racer, x, y) =>
         features.blocks(racer, x, y) ||
@@ -1465,6 +1469,8 @@ export class HubService implements HubDebugHost {
     this.decks?.dispose();
     this.rings?.dispose();
     this.rings = null;
+    this.lanes?.dispose();
+    this.lanes = null;
     this.decks = null;
     this.chunks?.dispose();
     this.props?.dispose();
@@ -2046,6 +2052,8 @@ export class HubService implements HubDebugHost {
       this.racerService.setBonus(player, PAD_BOOST.boost, PAD_BOOST.time);
       this.audio.playSound(SoundKey.superbonus);
     }
+    // A conveyor belt's lane under it: carried faster, or held back
+    this.lanes?.tick([player], this.lanesClock(now));
     const noted =
       this.ticks % SAFE_TICKS === 0 &&
       !player.airborne &&
@@ -2562,6 +2570,7 @@ export class HubService implements HubDebugHost {
       this.race?.racers ?? [player]
     );
     this.boostPads?.render(now, beltLight);
+    this.lanes?.render(this.lanesClock(now), beltLight);
     this.platforms?.render(now, beltLight);
     this.renderRace(alpha, now);
     if (!this.race) {
@@ -5399,6 +5408,8 @@ export class HubService implements HubDebugHost {
       }
     }
     race.tick(now);
+    // (the decks' conveyor belts on every kart, on the race's clock; the AIs' lane)
+    this.lanes?.tick(race.racers, this.lanesClock(now), race.course.racingLine);
     if (this.powers && !this.silent) {
       for (const beep of this.itemBeeps.update(
         now,
@@ -5476,6 +5487,21 @@ export class HubService implements HubDebugHost {
    */
   private raceClock(now: number): number {
     return this.paused && this.pausedAt >= 0 ? this.pausedAt : now;
+  }
+
+  /**
+   * The conveyor belts' clock (s, hub-lanes.ts): in a race, from its start (every
+   * kart of a race together sees the same lanes; 0 before it); on a ride, the
+   * island's clock (its hours gone by, in real seconds)
+   */
+  private lanesClock(now: number): number {
+    const race = this.race;
+    if (race) {
+      return Number.isFinite(race.startTime)
+        ? Math.max(0, this.raceClock(now) - race.startTime) / 1000
+        : 0;
+    }
+    return (this.clock.total() * DAY_LENGTH) / 24 / 1000;
   }
 
   /** The race's karts, its dome and its magnet drawn; its HUD followed */

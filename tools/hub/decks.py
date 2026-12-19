@@ -43,7 +43,14 @@ A deck is described here (DECKS), off line:
   it (lay_rings: platforms.py simulate, ring_crossed; the engine's boost through one:
   hub-rings.ts);
 - `catch`: "start" or "end", that end in the air too: a jump's reception (another
-  deck's lip lands on it at full speed, checked).
+  deck's lip lands on it at full speed, checked);
+- `belts`: its conveyor belts, (from px, to px along it, "left" or "right": the lane
+  fast first, phase s): over each stretch two lanes side by side, each half its
+  width, one running its way (the kart carried faster, BELT_FAST), the other against
+  it (its top speed BELT_SLOW), the two swapping every BELT_CYCLE s, the swap told
+  BELT_NOTICE s before (the engine: hub-lanes.ts, on the race's clock or the island's;
+  the phase: the clock's seconds at the first swap's start). None within
+  BELT_LIP_KEEP px of a lip (its ramp), BELT_MIN px long at least.
 
 A helix (`style` "helix") has no `line` but a `helix`: {"centre": (x, y), "radius":
 its centre line's (px), "from": its start's angle (degrees, 0: east, 90: south on
@@ -74,6 +81,8 @@ island.json's `decks`:
      "lip", "land", "catch", "bare" (if any: as described), "mast" (a helix's),
      "rings" (a lip's: [[x, y, z (its centre: px), radius, way (degrees, atan2(dy,
      dx): the lip's), colour], ...]),
+     "belts" (if any: [{"from": point, "to": point, "first": 1 (the left of its way
+     fast first) or 2 (the right), "cycle", "notice", "phase" (s), "fast", "slow"}]),
      "piers": [[x, y, top, left foot x, y, z, right foot x, y, z], ...],
      "ground": [[left, right], ...] (a stone deck's: the ground under its two edges
      at each point, px)}
@@ -154,6 +163,16 @@ LIP_FULL = (1.4, 1.6)
 MAX_RISE = 0.6
 #: A lip's rings centred on its flight at this speed (px per tick: between LIP_FULL's)
 RING_SPEED = 1.5
+#: The conveyor belts (`belts`, see the module): a lane's swap every BELT_CYCLE s,
+#: told BELT_NOTICE s before; the fast lane's speed factor (a soft boost pad's), the
+#: slow one's top speed factor; kept BELT_LIP_KEEP px off a lip (its ramp: the jump's
+#: speed its own), BELT_MIN px long at least
+BELT_CYCLE = 6.0
+BELT_NOTICE = 1.0
+BELT_FAST = 1.25
+BELT_SLOW = 0.7
+BELT_LIP_KEEP = 240.0
+BELT_MIN = 120.0
 #: The styles hung from cables: no pier between their portals (no MAX_SPAN), a portal at
 #: each end: its two posts PORTAL_OUT px beyond the rims, their tops PORTAL px over the
 #: deck (hub-decks.ts: the same)
@@ -740,6 +759,8 @@ def lay_decks(props, prop_types, h, attrs, cell, seed, decks=None):
                 laid[key] = deck[key]
         if deck.get("rings"):
             laid["rings"] = lay_rings(laid, deck["rings"], h, attrs, cell)
+        if deck.get("belts"):
+            laid["belts"] = lay_belts(deck["belts"], s)
         if deck["style"] in SUSPENDED:
             laid["piers"] = _portals(deck, xy, z, h, cell)
         elif deck["style"] in HELIX:
@@ -992,6 +1013,9 @@ def deck_faults(decks, h, attrs, props, prop_types, cell, tunnels=()):
             else:
                 continue
             break
+    # Their belts
+    for deck in decks:
+        faults.extend(belt_faults(deck))
     # A reception: reached by a lip at full speed (through no ring)
     for deck in decks:
         if deck.get("catch") and not any(
@@ -1008,6 +1032,51 @@ def deck_faults(decks, h, attrs, props, prop_types, cell, tunnels=()):
             if at is not None and 0 < at - height_at(h, cell, prop[1], prop[2]) < TALL / 2:
                 faults.append("a %s under %s at (%d, %d)" % (name, deck["id"], prop[1],
                                                              prop[2]))
+    return faults
+
+
+def lay_belts(belts, s):
+    """A deck's conveyor belts (see the module) on its points (`s`: their distance
+    along it, px): [{"from", "to", "first", "cycle", "notice", "phase", "fast",
+    "slow"}]"""
+    out = []
+    for a, b, first, phase in belts:
+        a = a if a >= 0 else s[-1] + a
+        b = b if b >= 0 else s[-1] + b
+        out.append({"from": int(np.abs(s - a).argmin()),
+                    "to": int(np.abs(s - b).argmin()),
+                    "first": {"left": 1, "right": 2}[first], "cycle": BELT_CYCLE,
+                    "notice": BELT_NOTICE, "phase": float(phase), "fast": BELT_FAST,
+                    "slow": BELT_SLOW})
+    return out
+
+
+def belt_faults(deck):
+    """An exported deck's belts' faults: [why] (on its line, long enough, off its lip,
+    apart, their swap told within a cycle, their factors either side of 1)"""
+    faults = []
+    line = np.asarray(deck["line"], float)
+    s = _along(line[:, :2])
+    last = len(line) - 1
+    spans = []
+    for belt in deck.get("belts", []):
+        a, b = belt["from"], belt["to"]
+        what = "%s: its belt %d-%d" % (deck["id"], a, b)
+        if not 0 <= a < b <= last:
+            faults.append("%s is off its line" % what)
+            continue
+        if s[b] - s[a] < BELT_MIN:
+            faults.append("%s is %d px long" % (what, s[b] - s[a]))
+        lip = deck.get("lip")
+        if (lip == "start" and s[a] < BELT_LIP_KEEP) or \
+                (lip == "end" and s[-1] - s[b] < BELT_LIP_KEEP):
+            faults.append("%s runs onto its lip's ramp" % what)
+        if any(a < y and x < b for x, y in spans):
+            faults.append("%s overlaps another" % what)
+        spans.append((a, b))
+        if not 0 < belt["notice"] < belt["cycle"] or belt["fast"] <= 1 or \
+                not 0 < belt["slow"] < 1 or belt["first"] not in (1, 2):
+            faults.append("%s: its cycle or its speeds are wrong" % what)
     return faults
 
 
@@ -1249,8 +1318,8 @@ def views(info, heights, attrs, out_dir):
 #: last 200 px level, so that the rope bridge leaving its top end north, tangent to
 #: it, never lies a few px over its last turn (DECK_CLEAR), down onto a plateau at
 #: 320; the same helix too tight (30 px between floors); a lip 160 px high, 10 % up,
-#: over a lava pool, three rings over its flight, and its reception 40 px beyond, 150
-#: px high, over the pool too;
+#: over a lava pool, three rings over its flight, a conveyor belt before its ramp, and
+#: its reception 40 px beyond, 150 px high, over the pool too;
 #: a road's point under the helix's first outer column (its station turned off it)
 TEST_HELIX = {"id": "test-helix", "style": "helix", "half": 52.0,
               "helix": {"centre": (2000, 2000), "radius": 150.0, "from": 0.0,
@@ -1267,7 +1336,8 @@ TEST_LIP = {"id": "test-lip", "style": "iron", "half": 52.0,
             "line": [(3000, 3500), (3600, 3500)],
             "profile": [(0, "ground"), (8, "ground"), (-120, 148.0), (-1, 160.0)],
             "lip": "end", "land": "test-catch",
-            "rings": [(12, 24, "#3aa8ff"), (30, 24, "#b45cff"), (48, 24, "#ffc23a")]}
+            "rings": [(12, 24, "#3aa8ff"), (30, 24, "#b45cff"), (48, 24, "#ffc23a")],
+            "belts": [(40, 300, "left", 0.0)]}
 TEST_CATCH = {"id": "test-catch", "style": "iron", "half": 52.0,
               "line": [(3640, 3500), (4160, 3500)],
               "profile": [(0, 150.0), (-8, "ground"), (-1, "ground")],
@@ -1358,6 +1428,15 @@ def selftest(out=None):
     faults = deck_faults([high, jump[1]], h, attrs, [], [], cell)
     expect("its rings off its flight: told", any("of its 3 rings" in f
                                                  for f in faults))
+    belts = jump[0].get("belts", [])
+    line = np.asarray(jump[0]["line"])
+    expect("its belt laid on its points 40 to 300 px along it (%s)" % [
+        (b["from"], b["to"]) for b in belts],
+        len(belts) == 1 and abs(line[belts[0]["from"], 0] - 3040) <= 8 and
+        abs(line[belts[0]["to"], 0] - 3300) <= 8 and belts[0]["first"] == 1)
+    onto = dict(jump[0], belts=[dict(belts[0], to=len(line) - 3)])
+    expect("a belt onto the lip's ramp: told", any(
+        "lip's ramp" in f for f in belt_faults(onto)))
     short = dict(jump[1], line=[[x + 60, y, z] for x, y, z in jump[1]["line"]])
     faults = deck_faults([jump[0], short], h, attrs, [], [], cell)
     expect("a reception too far: its lip's flight told", any(

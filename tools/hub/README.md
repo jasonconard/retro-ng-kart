@@ -2491,6 +2491,11 @@ Random numbers: SEED + 8000 (the setts; the second decal + 8001).
   way -1, 395 -> 170, its top level HELIX_LEVEL 220 px where the landing joins it,
   12.5 % at most, 65 px between floors at least; `rim` 20: its walls as far out as the
   landing's rails); `lw-grilles` (iron, 808 px, 275 -> 170 from the wall's top).
+  Their conveyor belts (decks.py `belts`): BELT_DECK on `lw-pont` 600 to 880 px along
+  (between the plans' two ladles, ~35 % and ~65 % of section 4: none under them; 400
+  px before the lip, its ramp untouched), the left lane fast first; BELT_GRATES on
+  `lw-grilles` 200 to 600 px (past the wall's seam, before its foot), the right lane
+  fast first, phase 3 s (its swaps half a cycle after the deck's).
   BULGE is 0 (the helix's radius one all round).
 - LANDINGS / `lay_landings` (island1_map.py `lay_lava_track`): TEMPORARY, a level pad at
   WALL_TOP (275) under `lw-grilles`' start, 48 + PAD px along the wall's end, HALF + 24
@@ -2614,7 +2619,7 @@ drawn: all computed).
   taken straight): 1 397 points, 8 383 px (the axis 8 886).
 - **The checkpoints** (MARKS, 20 with the start line), each with its level
   (`levels`): three on the lacets, three on the high deck (the tunnel's north mouth,
-  its bend, the ramp's foot), one on the landing, SPIRAL_MARKS 6 down the spiral (one
+  its bend, the ramp's foot), one on the landing (0.8 of it, near its end: at 200cc a kart leaves the lip at ~2.6 px a tick and flies over its first half more than CHECKPOINT_LEVELS 40 px over it, a checkpoint missed there; with the belts some AIs did), SPIRAL_MARKS 6 down the spiral (one
   every 0.37 turn: hub-race.ts nearestIndex looks for a kart among the points between
   its last checkpoint and its next whatever their height, so no stretch between two
   checkpoints passes over another: `check`, SEGMENT_RISE 40 px within NEAR_LEVEL 104
@@ -5324,6 +5329,34 @@ Step 3 of Gorge rouage (see "Gorge rouage"): the mechanism, and two decks to try
   (`drift1`, the third `pad`). No sound of its own. Selftest: three rings on the test
   lip (all gone through at full speed, the flight longer), rings moved off the flight
   told.
+- **Conveyor belts** (`belts`: [(from px, to px along, "left" or "right": the lane
+  fast first, phase s)]): over each stretch two lanes side by side, each half the
+  deck's width; one runs the deck's way, the kart on it carried faster (BELT_FAST
+  1.25: its speed factor, a soft boost pad's), the other against it, the kart's top
+  speed held down (BELT_SLOW 0.7, reached by the engine's over-speed decay: no sudden
+  stop); they swap every BELT_CYCLE (6 s), told BELT_NOTICE (1 s) before. `lay_belts`
+  exports `belts`: [{"from", "to" (points), "first" (1 left, 2 right), "cycle",
+  "notice", "phase", "fast", "slow"}]; `belt_faults` (in `deck_faults`): on its line,
+  BELT_MIN 120 px long at least, BELT_LIP_KEEP 240 px off a lip (its ramp), not over
+  another, its cycle and factors sane. Engine (hub-lanes.ts `HubLanes`): the lane fast
+  at t = (t - phase) / cycle's turn, even: `first`; the clock: the race's from its start
+  (hub.service.ts `lanesClock`: every kart of a race together sees the same lanes),
+  the island's on a ride (its hours gone by, in real seconds). A kart on the roadway
+  (within 8 px of its height: not on the ground under the deck), not in the air, gets
+  `racer.belt` eased toward its lane's factor (0.03 a tick; driver.service.ts: over 1
+  its current speed multiplied, under 1 its top speed); `tick` for the player on a
+  ride, for every kart of a race after `race.tick`. The AIs: from 160 px before the
+  stretch on its deck, `ai.lane` (ai-driver.ts: their line's shift instead of their
+  offset, unclamped) puts them in the middle of the lane fast 0.8 s ahead (moving over
+  at the notice), their offset a little spread (8 px at most); their pace allows the
+  belt's carry. Drawn: one mesh a stretch (one draw call), a strip a lane (a point of
+  the deck's line each 16 px, 0.6 px over its roadway, polygon offset), a 32 x 16 px
+  texture of two columns (fast: green chevrons, slow: red, on a dark grating, yellow
+  and black bands at the edges), the fast lane's along its way, the slow one's against
+  it, its offset run each frame (60 px a second): the chevrons point and run the
+  lane's way; a swap, or a blink while it is told (every 125 ms), copies one of two UV
+  sets made once. Selftest: a belt on the test lip's deck (laid on its points), one
+  onto its ramp told.
 - **Bare stretches** (`bare`: (from, to) px along, exported): no bent there, nor any
   MAX_SPAN: over what a bent would stand through (`lw-reception`'s last 190 px over
   the spiral's lower floors, carried by the spiral's top and a bent at its very end).

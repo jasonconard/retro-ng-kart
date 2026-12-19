@@ -25,7 +25,8 @@ start straight (FLOOR_H, 25 over the lava: not raised for it).
   ground's pieces (PIECES), the decks (DECK_SPECS, decks.py DECKS' format: their line,
   profile, half, style; laid by decks.py island_decks), the tunnel (TUNNEL), the
   jump's flight (FLIGHT: no ground, the kart in the air), the tower's wall (WALL: its
-  lane's line seen from above).
+  lane's line seen from above). The high deck and the grates carry a conveyor belt
+  each (BELT_DECK, BELT_GRATES: decks.py `belts`, two lanes swapping, hub-lanes.ts).
 - On the ground (this step: `lay_bed`, island1_map.py lay_lava_track): the road's flag
   over each piece's half width, its bed (the ground brought to the piece's profile
   across its width, eased into the floor beside it; over the lava: the lava taken out
@@ -244,6 +245,14 @@ WALL = _abs(S8)
 #: the tunnel's floor, the wall's top (LANDINGS until they are laid), another deck's end
 HELIX_LEVEL = 220.0
 RECEPTION_HALF = 64.0
+#: The conveyor belts' two stretches (decks.py `belts`: two lanes side by side, one
+#: fast, one slow, swapping): on the high deck between the plans' two ladles (their
+#: places, ~35 % and ~65 % of section 4: none under them), its middle stretch, well
+#: before its ramp (the jump's speed its own); on the grates' slope, past the wall's
+#: seam and before its foot. (from px, to px along the deck, the lane fast first, the
+#: phase s: the grates' swap half a cycle after the deck's)
+BELT_DECK = (600.0, 880.0, "left", 0.0)
+BELT_GRATES = (200.0, 600.0, "right", 3.0)
 HELIX_BARE = 190.0
 DECK_SPECS = [
     # (the lacets and the high deck level over their last and first 150 px: over the
@@ -256,7 +265,7 @@ DECK_SPECS = [
      "line": _abs(S4[:-1]) + _abs([RAMP_START]) + _abs([TAKE_OFF]),
      "profile": [(0, TUNNEL_Z), (150, TUNNEL_Z), (-RAMP - 40, DECK_TOP),
                  (-RAMP, DECK_TOP), (-1, RAMP_TOP)],
-     "lip": "end", "land": "lw-reception", "rings": RINGS},
+     "lip": "end", "land": "lw-reception", "rings": RINGS, "belts": [BELT_DECK]},
     {"id": "lw-reception", "section": 5, "style": "iron", "half": RECEPTION_HALF,
      "line": _abs([LANDING_START, SPIRAL_ENTRY]),
      "profile": [(0, LANDING_Z), (-1, LANDING_Z)], "catch": "start",
@@ -275,7 +284,8 @@ DECK_SPECS = [
                  (-8, "ground"), (-1, "ground")]},
     {"id": "lw-grilles", "section": 9, "style": "iron", "half": HALF,
      "line": _cut(S9, None, _L9 - NINE_FOOT),
-     "profile": [(0, WALL_TOP), (60, WALL_TOP), (-60, "ground"), (-1, "ground")]},
+     "profile": [(0, WALL_TOP), (60, WALL_TOP), (-60, "ground"), (-1, "ground")],
+     "belts": [BELT_GRATES]},
 ]
 #: TEMPORARY landings, until the tower's wall (gorge_wall.py's way) is laid by its own
 #: sub-task: a level pad of ground under a deck's end left in the air there
