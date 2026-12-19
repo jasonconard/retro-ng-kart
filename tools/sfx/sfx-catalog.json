@@ -1398,8 +1398,9 @@
     "loop": false,
     "promptInfluence": 0.6,
     "round": 8,
-    "status": "proposé",
-    "generated": false
+    "status": "rejected",
+    "generated": false,
+    "reason": "joueur : préfère « Geiger qui s'affole »"
   },
   {
     "cat": "arene",
@@ -1410,8 +1411,9 @@
     "loop": false,
     "promptInfluence": 0.6,
     "round": 8,
-    "status": "proposé",
-    "generated": false
+    "status": "rejected",
+    "generated": false,
+    "reason": "joueur : préfère « Geiger qui s'affole »"
   },
   {
     "cat": "arene",
@@ -1422,7 +1424,8 @@
     "loop": false,
     "promptInfluence": 0.6,
     "round": 8,
-    "status": "proposé"
+    "status": "ok",
+    "integration": "en jeu : ses clics isolés, plus forts (assets/sfx/arena/geiger-1..4, tools/sfx/extract-clicks.py), tirés au hasard à un rythme qui suit la distance du contaminé le plus proche"
   },
   {
     "cat": "arene",
@@ -1433,6 +1436,18 @@
     "loop": false,
     "promptInfluence": 0.6,
     "round": 8,
-    "status": "proposé"
+    "status": "rejected",
+    "reason": "joueur : préfère « Geiger qui s'affole »"
+  },
+  {
+    "cat": "arene",
+    "id": "arena-geiger-el-clics",
+    "name": "Épidémie · Geiger qui s'affole, clics du jeu plus forts",
+    "text": "(démo : les 4 clics de « Geiger qui s'affole » extraits, plus forts et plus présents dans les aigus pour passer au-dessus des moteurs, de 1 à 30 clics par seconde en 8 s, comme en jeu)",
+    "duration": 8.2,
+    "loop": false,
+    "round": 8,
+    "status": "proposé",
+    "generated": false
   }
 ]
