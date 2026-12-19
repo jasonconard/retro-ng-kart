@@ -7,6 +7,7 @@ import { TrapHost, Traps } from "../traps/traps";
 import { AntiGravitySection } from "../world/antigravity";
 import { beltPush, Belts } from "../world/belts";
 import { HubAntiGravity, HubSurface } from "./hub-antigravity";
+import type { LavaRiseData } from "./hub-lava-rise";
 
 /**
  * The laid circuits' features on the island (features.json, tools/hub/circuit_features.py):
@@ -104,6 +105,11 @@ export interface HubCircuitFeatures {
    * climbing lanes, folds), if it has any
    */
   antiGravity?: AntiGravitySection[];
+  /**
+   * Its lava rising over a low lane for a while, again and again (Lava Works'
+   * twisted ribbons: hub-lava-rise.ts), if it has one
+   */
+  lavaRise?: LavaRiseData;
   /**
    * Its walls, each fenced by something seen (Frost Peak's packed snow between its
    * lacets and its tunnels' cuttings, behind their nets), if it has any

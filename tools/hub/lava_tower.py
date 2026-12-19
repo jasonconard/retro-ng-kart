@@ -28,7 +28,8 @@ their ground):
 island1_map.py's export: `lay` (the ridge, the forecourt and the tower in the heights,
 the lava taken out under them, the roads' flags: after lava_track.py's bed), `dress`
 (the props in the way removed, the tower's own placed), `group` (features.json's
-`lava-works` group: the zone and the fold, from the heights as exported), `decal`;
+`lava-works` group: the zone and the fold, from the heights as exported; the lava
+rising over the low lane, lava_track.py `lava_rise`), `decal`;
 check_island.py runs `check`. Its random numbers: the island's SEED + 8300 (the wall's
 image's grain).
 
@@ -48,7 +49,8 @@ from scipy import ndimage
 from scipy.spatial import cKDTree
 
 from lava_track import (DECK_SPECS, HALF, LANE_HALF, PART, RIGHT_LANE, S7, WALL,
-                        WALL_TOP, _abs, _deck_line, pieces, squares)
+                        WALL_TOP, _abs, _deck_line, check_rise, lava_rise, pieces,
+                        squares)
 from volcano_crater import LAVA_H
 from wall_fold import AFTER, RADIUS, WallFold, _resampled, turtle, turtle_lane
 
@@ -251,10 +253,11 @@ def box():
 
 def group(heights, cell):
     """features.json's group: the ribbons' zone and the tower's fold, from the island's
-    heights as laid"""
+    heights as laid; the lava rising over the low lane (lava_track.py lava_rise)"""
     zone, _ = ribbon_zone()
     return {"id": GROUP, "name": NAME, "box": box(), "traps": [], "conveyors": [],
-            "antiGravity": [zone, WALL_FOLD.fold(heights, cell, TOP - BASE)]}
+            "antiGravity": [zone, WALL_FOLD.fold(heights, cell, TOP - BASE)],
+            "lavaRise": lava_rise(np.asarray(heights, float), cell)}
 
 
 def group_parts(groups):
@@ -667,6 +670,10 @@ def check(info, h, attrs, props, groups):
         for k in np.flatnonzero(d <= HALF):
             problems.append("lava tower: a prop (%s) at (%.0f, %.0f) on the roof's road" % (
                 types[props[k][0]] if types else props[k][0], *xy[k]))
+    # The lava rising over the low lane (lava_track.py check_rise)
+    more, rise = check_rise(h, cell, groups)
+    problems += more
+    report.update(rise)
     report["roof"] = "its road %.0f px (a bend of %.0f px, %.0f straight) at %.0f px from " \
         "(%.0f, %.0f) to the descent (%.0f, %.0f)" % (
             radius * math.atan2(*descent_way()) + run, radius, run, TOP, roof[0][0],

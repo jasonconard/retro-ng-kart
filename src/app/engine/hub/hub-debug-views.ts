@@ -26,6 +26,8 @@ import type { PowerId } from "../models/power";
  * (on WebGPU), or `hubDebug.nodes()` (`"webgpu"`: kept for the tab's session, the
  * page reloaded; `hubDebug.nodes(false)`: the setting's again).
  * The heat haze: `hubDebug.haze(1)` (forced, 0..1; no argument: the lava's).
+ * Lava Works' rising lava: `hubDebug.lava("warn")` ("low", "warn", "high"; no
+ * argument: its cycle's again).
  * The measures: `await hubDebug.perf()` (CPU and GPU ms per frame over 300 frames,
  * the island's load), `hubDebug.perfGpu()` first for WebGPU's timestamp queries.
  * The names: village, mine-night, maize, sunflowers, beach, snow, tharsis (and
@@ -390,6 +392,8 @@ export interface HubDebugHost {
   debugWeather(weather: string | null): string;
   /** The heat haze forced (0..1; null: the lava's again) */
   debugHaze(amount: number | null): string;
+  /** The rising lava's phase forced (null: its cycle's again) */
+  debugLava(phase: "low" | "warn" | "high" | null): string;
 }
 
 /** The console's commands (window.hubDebug), for this hub */
@@ -427,6 +431,10 @@ export function installHubDebug(host: HubDebugHost) {
     weather: (weather: string | null = null) => host.debugWeather(weather),
     // (the heat haze forced, `hubDebug.haze(1)`; no argument: the lava's again)
     haze: (amount: number | null = null) => host.debugHaze(amount),
+    // (Lava Works' rising lava forced, `hubDebug.lava("high")`; no argument: its
+    // cycle's again)
+    lava: (phase: "low" | "warn" | "high" | null = null) =>
+      host.debugLava(phase),
     // (the GPU's time: its timestamp queries, the island reloaded)
     perfGpu: (on = true) => {
       if (on) {

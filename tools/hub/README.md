@@ -2612,13 +2612,14 @@ drawn: all computed).
   72 px either side, dead on the axis SEAM_NEAR 70 px before the wall's top to SEAM_PAST
   14 past it, and FLIGHT_NEAR 160 px before the lip to 20 px past the landing (the jump
   taken straight): 1 397 points, 8 383 px (the axis 8 886).
-- **The checkpoints** (MARKS, 20 with the start line), each with its level
+- **The checkpoints** (MARKS, 19 with the start line), each with its level
   (`levels`): three on the lacets, three on the high deck (the tunnel's north mouth,
   its bend, the ramp's foot), one on the landing, SPIRAL_MARKS 6 down the spiral (one
   every 0.37 turn: hub-race.ts nearestIndex looks for a kart among the points between
   its last checkpoint and its next whatever their height, so no stretch between two
   checkpoints passes over another: `check`, SEGMENT_RISE 40 px within NEAR_LEVEL 104
-  px), the ribbons' entry and low lane, the wall's foot (FOOT_BEFORE 50 px before the
+  px), the ribbons' entry (none on either lane: a kart drives the one it likes, the
+  low one under the rising lava for a while), the wall's foot (FOOT_BEFORE 50 px before the
   fold) and top (TOP_AFTER 2 points past the seam: found past the seam, the sheet
   under the roof crosses its line lower), the descent's middle and its foot (sealed:
   SEAL 110 px on the floor), the start line.
@@ -2629,7 +2630,16 @@ drawn: all computed).
   landing: carried back to the ramp's foot's checkpoint; slower (or at 1.5, against
   the landing's end), into the ravine's lava: a fall, put back there too; from 1.6 on
   the landing. The lava everywhere is a fall at once (the island's lava: water
-  without depth).
+  without depth); the rising lava over the low lane too, put back at the last
+  checkpoint (the ribbons' entry, dry: hub-race.ts `flooded`).
+- `dryLine` (`dry_line`): the line's stretch along the low lane (128 points) moved
+  onto the right lane's centre, eased from one to the other over the lanes' first and
+  last DRY_EASE 110 px (side by side there, no wall yet): the AIs' while the rising
+  lava would cover the low lane before they are through it (hub-race.ts `lineOf`:
+  chosen from 60 points before, at the kart's speed, x1.4 and 1.5 s more, then kept
+  along the stretch); the same indexes as the line (an AI switches lines without
+  losing its place). `check`: on the right lane's centre where the lanes are apart,
+  its ends the line's.
 - `boxes` (ROWS, 4 of 4): past the start line, on the high deck past the tunnel, on
   the ribbons' entry, on the descent's last straight; `over` (the mini-map): the line's
   stretches over another one (the landing and the spiral's upper turns; the wall's
@@ -2640,10 +2650,47 @@ drawn: all computed).
   seven AIs round a lap at 200cc, none carried back, none fallen in the spiral, every
   one over the jump onto the landing, 3 502 to 4 276 ticks; the jump cleared at full
   speed; missed at 1.2 px a tick: carried back at once; at 1.0: into the lava, put
-  back), and island-races-bench.spec.ts (two laps at 150cc and 200cc: 12 176 and 8 408
+  back; the rising lava: a kart left on the low lane falls in when it is high, put
+  back on the ribbons' entry; two laps at 200cc with the lava's cycle from the start:
+  the AIs take the dry lane 7 times out of 14, none falls in, 8 490 ticks), and
+  island-races-bench.spec.ts (two laps at 150cc and 200cc: 12 176 and 8 408
   ticks). `python tools/hub/lava_race.py [island dir] [--view out.png]` prints the
   entry's numbers and problems (the view: the line, white where it is over another,
   the checkpoints, the boxes, the dome).
+
+### Lava Works' rising lava over the twisted ribbons (`lava_track.py` `lava_rise`)
+
+Step 3 of the new Lava Works (the dangers), section 7: the crater's lava by the
+twisted ribbons rises over their low lane for a while, again and again, and goes
+down; the right lane, twisted up its basalt ridge, stays dry (docs/nuit/lava-works
+3-rubans-tordus.png, D). features.json's `lavaRise` in the `lava-works` group
+(lava_tower.py `group`, from the heights as exported; engine: hub-lava-rise.ts):
+
+- `polygons`: the ground it floods at its high level, the low lane's strip (RISE_LANE
+  56 px from its line) and the west pool (volcano_crater.py POOLS[3]) grown by its
+  bank, where the ground is under RISE_HIGH, the right lane's strip kept out; a cell
+  over their edge (the sheet's border under the ground beside); two parts today (the
+  low lane's side, the lava behind the ridge), 134 points.
+- `low` 145 (LAVA_H), `high` 154 (RISE_HIGH: 5 px over the low lane at 149, 1.8 px
+  under the right lane where they join, its lowest); `times` RISE_TIMES 20 s low, 3 s
+  of warning (the lava boiling, its spouts, the lamps flashing; its last `up` 1 s
+  rising), 8 s high, 2 s going down (the lane covered through its first half).
+- `lane`: the low lane's line where it is under the high level; `lamps`: two warning
+  lamps on the low wall's ends (where the lanes part and join, RISE_LAMP 14 px over
+  them); `spouts`: RISE_SPOUTS 12 sites along the low lane (SEED + 1).
+- The clock: a race's time since its start (the same for its players together); on
+  the island, the hub's clock (HubClockService `total`: an online party's guests
+  follow their host's). A kart on the ground it floods under the lava falls in: on
+  the island put back on the last safe place (never on that ground), in a race at
+  its last checkpoint. The AIs take `dryLine` (lava_race.py). The mini-map draws the
+  low lane red while it is covered. Its look: one flat unlit sheet over the polygons
+  (a 32-texel crust texture drifting, its colour the island's lava, brighter and
+  pulsing while it boils, ~3 Hz), the spouts' blobs one instanced mesh (36), the lamps
+  a post and a bulb each. `hubDebug.lava("low" | "warn" | "high")`, `hubDebug.lava()`.
+- `check_rise` (lava_tower.py `check`, check_island.py `lava tower`): features.json's
+  is this module's, the whole low lane under its high level inside the polygons, the
+  right lane out of them and over the high lava (RISE_DRY 1 px at least).
+- Tests: hub-lava-rise.spec.ts (the cycle, the ground covered), lava-bench.spec.ts.
 
 ### Lava Works' rock arch over the tunnel 3 (`lava_arch.py`)
 

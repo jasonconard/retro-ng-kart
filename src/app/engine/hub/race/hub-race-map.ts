@@ -172,6 +172,35 @@ export function drawRaceMapTrack(
   }
 }
 
+/** A stretch under the rising lava (Lava Works' low lane, hub-lava-rise.ts) */
+const FLOODED = "#ff4a1c";
+
+/**
+ * A stretch of the line covered by the rising lava (`from`, `to`: its indexes),
+ * drawn red over the track every frame while it is
+ */
+export function drawRaceMapFlooded(
+  ctx: CanvasRenderingContext2D,
+  frame: HubRaceMapFrame,
+  line: readonly Point[],
+  from: number,
+  to: number
+) {
+  ctx.beginPath();
+  for (let i = from; i <= to && i < line.length; i++) {
+    const [x, y] = projectRaceMap(frame, line[i].x, line[i].y);
+    if (i === from) {
+      ctx.moveTo(x, y);
+    } else {
+      ctx.lineTo(x, y);
+    }
+  }
+  ctx.lineCap = "round";
+  ctx.lineWidth = frame.size * 0.045;
+  ctx.strokeStyle = FLOODED;
+  ctx.stroke();
+}
+
 /**
  * An arena's background (a battle on the island), drawn once: the disc, its dome's
  * floor filled with a dark rim, its item boxes' places as small gold squares
