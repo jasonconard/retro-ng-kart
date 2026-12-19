@@ -1442,12 +1442,13 @@
   {
     "cat": "arene",
     "id": "arena-geiger-el-clics",
-    "name": "Épidémie · Geiger qui s'affole, clics du jeu plus forts",
-    "text": "(démo : les 4 clics de « Geiger qui s'affole » extraits, plus forts et plus présents dans les aigus pour passer au-dessus des moteurs, de 1 à 30 clics par seconde en 8 s, comme en jeu)",
+    "name": "Épidémie · Geiger qui s'affole, clics du jeu",
+    "text": "(démo : les 4 clics de « Geiger qui s'affole » extraits, au niveau des sons d'objets, aigus renforcés pour passer au-dessus des moteurs, de 1 à 30 clics par seconde en 8 s, comme en jeu)",
     "duration": 8.2,
     "loop": false,
     "round": 8,
-    "status": "proposé",
-    "generated": false
+    "status": "ok",
+    "generated": false,
+    "integration": "en jeu : assets/sfx/arena/geiger-1..4 (volume validé par le joueur le 2026-12-19)"
   }
 ]
