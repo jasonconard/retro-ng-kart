@@ -100,19 +100,20 @@ DOME = 240.0
 #: along it) or ("foot",) / ("top",) (just before the wall's fold, just past its top);
 #: `wide`: on open ground (the crater's floor), its gate sealed SEAL px past its ends
 #: (the lacets' first bend; their middle; their head before the tunnel; the tunnel's
-#: far mouth; the high deck's bend; the ramp's foot; the landing (near its end: a kart
-#: at 200cc, ~2.6 px a tick off the lip, flies ~200 px over it, more than 40 px over
-#: its level across its first half: such a flight missed it); the spiral, one
-#: every SPIRAL_SHARE of it; the ribbons' entry; the wall's foot and top; the
+#: far mouth; the high deck's bend; the ramp's foot; none on the landing (a kart at
+#: 200cc flies over most of it, more than 40 px over its level, and may land on the
+#: spiral's top floor beyond it: such a flight missed a line there, the player's
+#: word); the spiral, one every 1 / SPIRAL_MARKS of it, the first (its 1/14th, ~200
+#: px in, the end of its top floor) beyond every flight's landing; the ribbons'
+#: entry; the wall's foot and top; the
 #: descent's middle; its foot). None on either lane of the twisted ribbons: a kart
 #: takes the one it likes (the low one covered by the rising lava for a while: one
 #: fallen in it put back on the ribbons' entry, dry)
-SPIRAL_MARKS = 6
+SPIRAL_MARKS = 7
 MARKS = [("lw-lacets", 0.18), ("lw-lacets", 0.5), ("lw-lacets", 0.85),
-         ("lw-pont", 0.06), ("lw-pont", 0.45), ("lw-pont", 0.8),
-         ("lw-reception", 0.8)] + \
+         ("lw-pont", 0.06), ("lw-pont", 0.45), ("lw-pont", 0.8)] + \
     [("lw-spirale", (k + 0.5) / SPIRAL_MARKS) for k in range(SPIRAL_MARKS)] + \
-    [("lw-rubans-entree", 0.5), ("foot",), ("top",),
+    [("lw-rubans-entree", 0.5, "wide"), ("foot",), ("top",),
      ("lw-grilles", 0.5), ("lw-grilles-bas", 0.5, "wide")]
 #: The dry line (`dryLine`): the racing line's stretch along the low lane moved onto
 #: the twisted right lane (its centre), eased from one to the other over the lanes'

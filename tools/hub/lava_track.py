@@ -64,7 +64,8 @@ import numpy as np
 from scipy import ndimage
 from scipy.spatial import cKDTree
 
-from decks import _along, _eased, _frame, centre_line, line_of, radius_at
+from decks import BATTER, RIM, _along, _eased, _frame, centre_line, line_of, radius_at
+from decks import LEG_INSET as BENT_INSET
 from volcano_crater import BANK, CENTRE, FLOOR_H, FLOOR_R, LAVA_H, POOLS, lava_mask
 
 #: Its random numbers' seed: the island's (island1_map.py SEED, 1987) + 8000
@@ -94,10 +95,15 @@ def _abs(points):
 # --- The line, relative to the crater's middle (px; volcano_crater.py CENTRE)
 #: The jump's way (its unit vector), the spiral's middle, its radius (BULGE: none, the
 #: helix's radius one all round, decks.py helix_line), its entry (degrees round its
-#: middle, 0 east, 90 south) and its turns (down, anticlockwise on the map)
+#: middle, 0 east, 90 south) and its turns (down, anticlockwise on the map). Its
+#: radius 200 (150 at first: too tight at 200cc, the player's word): its middle
+#: moved ~54 px south, its entry 20 px further along the jump's way (the landing 20 px
+#: longer, LANDING), the jump where it was; no flight off the lip up to 4.45 px a
+#: tick (200cc and a boost) lands on the spiral's rail (its curve away from the
+#: flight's line: other radii and places did)
 JUMP_WAY = (-0.951, 0.309)
-SPIRAL = (-600.0, -520.0)
-SPIRAL_R = 150.0
+SPIRAL = (-603.6, -466.3)
+SPIRAL_R = 200.0
 BULGE = 0.0
 SPIRAL_IN = 252.0
 TURNS = 2.2
@@ -105,7 +111,7 @@ TURNS = 2.2
 #: ravine's far bank, its piers off the lava), the flight's (px across: the lip over
 #: the ravine's near bank; the engine's flight, decks.py lip_landing: 120 px from a
 #: lip 90 px over the landing at 1.4 to 1.6 px a tick), the ramp's length before it
-LANDING = 285.0
+LANDING = 305.0
 FLIGHT_RUN = 120.0
 RAMP = 200.0
 
@@ -154,7 +160,9 @@ DECK_TOP = plan(310.0)
 RAMP_TOP = plan(340.0)
 LANDING_Z = plan(250.0)
 WALL_TOP = plan(130.0)
-RIGHT_LANE = (plan(20.0), plan(12.0))
+#: (its start 19, not 20: the lane 55 px shorter since the spiral's radius grew, its
+#: grade kept, the anti-gravity zone level across it, circuit_features.py)
+RIGHT_LANE = (plan(19.0), plan(12.0))
 #: The twisted ribbons: the entry's length (one road), the lanes' parting and joining
 #: (px along them), the low lane's ramps down and up (px)
 RIBBON_ENTRY = 90.0
@@ -261,7 +269,8 @@ WALL = _abs(S8)
 #: The decks (decks.py DECKS' format, laid by decks.py lay_decks after its own:
 #: island_decks): the lacets on trestles, the foundry's high deck and its ramp (its end
 #: the jump's lip, `land`: the landing at full speed), the landing (wider, its start
-#: the reception: `catch`; no pier over the spiral's floors, HELIX_BARE), the spiral (`helix`: no pier under its roadway, a mast; its
+#: the reception: `catch`; no pier over the spiral's floors, HELIX_BARE), the spiral
+#: (`helix`: no pier under its roadway, a mast; its
 #: top level over HELIX_LEVEL px where the landing meets it, tangent: no wall for the
 #: floor under it), the grated deck down to the line. Their ends: on the ground, on
 #: the tunnel's floor, the wall's top (LANDINGS until they are laid), another deck's end
@@ -275,7 +284,17 @@ RECEPTION_HALF = 64.0
 #: phase s: the grates' swap half a cycle after the deck's)
 BELT_DECK = (600.0, 880.0, "left", 0.0)
 BELT_GRATES = (200.0, 600.0, "right", 3.0)
-HELIX_BARE = 190.0
+#: The landing's end without a pier (px before its end): where a bent's frame (its
+#: legs RECEPTION_HALF - LEG_INSET px off its axis, leaning out BATTER px a px down to
+#: the floor) would reach the spiral's walls (SPIRAL_R + its half and rim), and
+#: BARE_MARGIN px more. Its end rests on the spiral's top floor (no bent across the
+#: lower floors: a frame drawn through a roadway reads as an obstacle, the player's
+#: word; decks.py deck_faults tells one)
+BARE_MARGIN = 16.0
+HELIX_BARE = math.sqrt(
+    (SPIRAL_R + RECEPTION_HALF + RIM) ** 2 -
+    (SPIRAL_R - (RECEPTION_HALF - BENT_INSET + BATTER * (LANDING_Z - FLOOR_H))) ** 2) + \
+    BARE_MARGIN
 DECK_SPECS = [
     # (the lacets and the high deck level over their last and first 150 px: over the
     # arch's ledges at the tunnel's floor, lava_arch.py)
@@ -291,14 +310,13 @@ DECK_SPECS = [
     {"id": "lw-reception", "section": 5, "style": "iron", "half": RECEPTION_HALF,
      "line": _abs([LANDING_START, SPIRAL_ENTRY]),
      "profile": [(0, LANDING_Z), (-1, LANDING_Z)], "catch": "start",
-     # (no pier over the spiral's lower floors, HELIX_BARE px before its end: a bent
-     # on the ravine's far bank, one at its very end, straddling the spiral's floors,
-     # a leg in its core, a leg outside)
-     "bare": [(-HELIX_BARE, -12)]},
+     # (no pier over the spiral's lower floors, from HELIX_BARE px before its end to
+     # its end: a bent on the ravine's far bank, its end on the spiral's top floor)
+     "bare": [(-HELIX_BARE, 99999)]},
     # (its walls reaching as far out as the landing's rails (RECEPTION_HALF): a kart
     # along the landing's rail runs on into the spiral's wall, never off its edge)
     {"id": "lw-spirale", "section": 6, "style": "helix", "half": HALF,
-     "rim": RECEPTION_HALF + 8.0 - HALF,
+     "rim": RECEPTION_HALF + RIM - HALF,
      "helix": {"centre": _abs([SPIRAL])[0], "radius": SPIRAL_R, "from": SPIRAL_IN,
                "turns": TURNS, "way": -1},
      # (its bank: decks.py's, toward its middle, its right edge raised)
@@ -400,8 +418,6 @@ PROFILE_OFF = 3.0
 WALL_END = 0.0
 LEG_INSET = 8.0
 MAX_SPAN = 150.0
-#: ...the helix's posts: off the roadway, this far beyond its edges (px)
-HELIX_POST = 12.0
 #: The ways in kept clear (px from the track's line, across): the plunge from the
 #: belvedere (volcano_crater.py plunge_line, its half 34 px), the forges' tunnel's inner
 #: approach (its mouth on the floor, as laid at step 1, and APPROACH px back out of it)
@@ -497,6 +513,29 @@ def _lava_at(xy):
     return lava_mask(xy[:, 0], xy[:, 1])[0]
 
 
+def _helix_columns_wet(spec):
+    """A helix's columns in the lava (decks.py _columns: at each station, its outer
+    and inner column COLUMN_GAP px beyond its rims, the station turned by up to
+    COLUMN_TURN degrees off the lava): [problem]"""
+    from decks import COLUMN, COLUMN_GAP, COLUMN_TURN, HELIX_STATIONS
+    helix = spec["helix"]
+    cx, cy = helix["centre"]
+    reach = spec["half"] + spec.get("rim", RIM) + COLUMN_GAP + COLUMN / 2
+    out = []
+    for m in range(HELIX_STATIONS):
+        for turn_by in COLUMN_TURN:
+            a = math.radians(helix.get("from", 0.0) + turn_by) + \
+                2 * math.pi * (m + 0.5) / HELIX_STATIONS
+            feet = [(cx + math.cos(a) * r, cy + math.sin(a) * r)
+                    for r in (helix["radius"] + reach, helix["radius"] - reach)]
+            if not _lava_at(np.array(feet)).any():
+                break
+        else:
+            out.append("lava track: %s's column in the lava at (%d, %d)" % (
+                spec["id"], *feet[0]))
+    return out
+
+
 def check_line():
     """The fixed line's rules: (problems, report). Its legs unbroken (each ends where
     the next begins, JOINT_GAP px, JOINT_STEP px in height; the flight and the wall
@@ -581,15 +620,18 @@ def check_line():
             problems.append("lava track: %.0f px between two levels at (%d, %d)" % (
                 room, pts[i][0], pts[i][1]))
             break
-    # (no pier in the lava: a deck's feet, either side, off its edge for the helix)
+    # (no pier in the lava: a deck's feet, either side; the helix's columns at their
+    # stations, each turned off the lava as decks.py _columns turns it)
     longest = 0.0
     for spec in DECK_SPECS:
+        if spec["style"] == "helix":
+            problems += _helix_columns_wet(spec)
+            continue
         xy, z, s = _deck_line(spec)
         fine = np.arange(0, s[-1], 4.0)
         line = np.c_[np.interp(fine, s, xy[:, 0]), np.interp(fine, s, xy[:, 1])]
         _, normal = _frame(line)
-        reach = spec["half"] + HELIX_POST if spec["style"] == "helix" else \
-            spec["half"] - LEG_INSET
+        reach = spec["half"] - LEG_INSET
         wet = _lava_at(line + normal * reach) | _lava_at(line - normal * reach)
         run = 0.0
         for k in range(len(fine)):
@@ -935,7 +977,9 @@ def decal(seed, square):
     site = np.zeros((n, n), int)
     for dj in (-1, 0, 1):
         for di in (-1, 0, 1):
-            cj, ci = gj + dj - j0, gi + di - i0
+            # (a square's far edge a site past the grid at worst: its last one)
+            cj = np.minimum(gj + dj - j0, rows - 1)
+            ci = np.minimum(gi + di - i0, cols - 1)
             sx = (gi + di + jitter[cj, ci, 0] + 0.5 * ((gj + dj) % 2)) * SETT
             sy = (gj + dj + jitter[cj, ci, 1]) * SETT
             d = np.hypot(x - sx, y - sy)

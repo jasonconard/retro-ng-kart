@@ -39,6 +39,16 @@ describe("hub rings: a jump's glowing rings", () => {
     expect(ringBonus(1.8, 1)).toBe(1.8);
   });
 
+  it("boosts a fast kart only up to its cap: a 200cc flight never past top × 1.5", () => {
+    const top = RING_BOOST.top;
+    // (under the cap: the plain factor)
+    expect(ringBonus(1, 3, 1.6)).toBeCloseTo(1.5);
+    // (200cc's full speed: its flight at top × 1.5 at most, never slowed)
+    expect(2.74 * ringBonus(1, 3, 2.74)).toBeCloseTo(top * 1.5);
+    expect(ringBonus(1, 1, 3.02)).toBe(1);
+    expect(ringBonus(1.2, 3, 4)).toBe(1.2);
+  });
+
   it("counts each ring once a flight, none once landed, and flashes", () => {
     const rings: JumpRing[] = [ring, [1100, 2000, 290, 30, 0, "#b45cff"]];
     const scene = new Scene();

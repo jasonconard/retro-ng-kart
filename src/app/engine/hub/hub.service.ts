@@ -2520,7 +2520,12 @@ export class HubService implements HubDebugHost {
     if (count === 0) {
       return;
     }
-    const bonus = ringBonus(racer.bonus, count);
+    // (its speed without its boost: a fast kart's flight boosted up to a cap)
+    const bonus = ringBonus(
+      racer.bonus,
+      count,
+      Math.abs(racer.speed) / (racer.bonus || 1)
+    );
     if (bonus > racer.bonus) {
       this.racerService.setBonus(racer, bonus, RING_BOOST.time);
     }

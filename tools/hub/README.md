@@ -2484,15 +2484,23 @@ Random numbers: SEED + 8000 (the setts; the second decal + 8001).
   4 638, 490), (23 221, 4 650, 482), (23 183, 4 663, 468)): through all three the
   flight lands 182 px out at 1.3, 200 at 1.4, 240 at 1.6, 290 at 2.4 (the reception
   ends 405 px out), the slowest landing without them (1.2) through two or three of
-  them, 1.0 through the first two lands at 122 (else in the lava); `lw-reception` (iron, RECEPTION_HALF 64, LANDING 285 px at 395,
-  under the reception at ~1.0 (a fall of the race: lava_race.py), on the spiral's
-  floors at 3.5..4; `lw-reception` (iron, RECEPTION_HALF 64, LANDING 285 px at 395,
-  `catch` "start", `bare` its last HELIX_BARE 190 px: no bent over the spiral's lower
-  floors; a bent on the far bank, one at its very end straddling the spiral, a leg in
-  its core); `lw-spirale` (helix round SPIRAL, radius 150, from 252 degrees, 2.2 turns,
-  way -1, 395 -> 170, its top level HELIX_LEVEL 220 px where the landing joins it,
-  12.5 % at most, 65 px between floors at least; `rim` 20: its walls as far out as the
-  landing's rails); `lw-grilles` (iron, 808 px, 275 -> 170 from the wall's top).
+  them, 1.0 through the first two lands at 122 (else in the lava); at 200cc's full
+  speed (LIP_FULL 2.74 and 3.02) through the rings (their boost capped, RING_TOP 2.0:
+  3.0 px a tick in the air at most) on the reception too, 364 and 386 px out, 304 and
+  341 without them; boosted beyond (an object), on the spiral's top floor (3.4 to 4.0)
+  or down on the crater's floor (a fall), never on a rail up to 4.45; `lw-reception`
+  (iron, RECEPTION_HALF 64, LANDING 305 px at 395 (285 at first: the spiral's entry
+  moved 20 px on), `catch` "start", `bare` from HELIX_BARE (~260 px: where a bent's
+  frame, its legs leaning out, would reach the spiral's walls) before its end to its
+  end: one bent on the ravine's far bank, its end on the spiral's top floor; no bent
+  straddling the spiral's lower floors any more: its braces across their roadway read
+  as an obstacle, the player's word, and `gauge_faults` tells one); `lw-spirale` (helix
+  round SPIRAL, radius 200 (150 at first: too tight at 200cc, the player's word; its
+  middle ~54 px further south, its entry where the jump's way meets it), from 252
+  degrees, 2.2 turns, way -1, 395 -> 170, its top level HELIX_LEVEL 220 px where the
+  landing joins it, 9.0 % at most, 73 px between floors at least; `rim` 20: its walls
+  as far out as the landing's rails; its columns over the west pool's edge turned off
+  the lava: check_line checks each station as decks.py `_columns` turns it); `lw-grilles` (iron, 808 px, 275 -> 170 from the wall's top).
   Their conveyor belts (decks.py `belts`): BELT_DECK on `lw-pont` 600 to 880 px along
   (between the plans' two ladles, ~35 % and ~65 % of section 4: none under them; 400
   px before the lip, its ramp untouched), the left lane fast first; BELT_GRATES on
@@ -2621,11 +2629,14 @@ drawn: all computed).
   taken straight): 1 397 points, 8 383 px (the axis 8 886).
 - **The checkpoints** (MARKS, 19 with the start line), each with its level
   (`levels`): three on the lacets, three on the high deck (the tunnel's north mouth,
-  its bend, the ramp's foot), one on the landing (0.8 of it, near its end: at 200cc a kart leaves the lip at ~2.6 px a tick and flies over its first half more than CHECKPOINT_LEVELS 40 px over it, a checkpoint missed there; with the belts some AIs did), SPIRAL_MARKS 6 down the spiral (one
-  every 0.37 turn: hub-race.ts nearestIndex looks for a kart among the points between
+  its bend, the ramp's foot), none on the landing (a kart at 200cc flies over most of
+  it more than CHECKPOINT_LEVELS 40 px over it, boosted onto the spiral's top floor
+  beyond it: a checkpoint missed there, the player's word), SPIRAL_MARKS 7 down the
+  spiral (the first ~200 px in, past every landing; one every 0.31 turn: hub-race.ts nearestIndex looks for a kart among the points between
   its last checkpoint and its next whatever their height, so no stretch between two
   checkpoints passes over another: `check`, SEGMENT_RISE 40 px within NEAR_LEVEL 104
-  px), the ribbons' entry (none on either lane: a kart drives the one it likes, the
+  px), the ribbons' entry (`wide`: its gate sealed past the road's edges, a kart
+  thrown wide out of the spiral's foot at full speed validates it; none on either lane: a kart drives the one it likes, the
   low one under the rising lava for a while), the wall's foot (FOOT_BEFORE 50 px before the
   fold) and top (TOP_AFTER 2 points past the seam: found past the seam, the sheet
   under the roof crosses its line lower), the descent's middle and its foot (sealed:
@@ -5390,7 +5401,8 @@ Step 3 of Gorge rouage (see "Gorge rouage"): the mechanism, and two decks to try
   updateHeight: min(grade × speed, MAX_RISE)). Its flight (`lip_landing`:
   platforms.py `simulate`, its `floor` the decks' and the ground's) is checked at
   every speed of FLIGHT_SPEEDS and at LIP_FULL (1.4 and 1.6 px a tick, 100cc and
-  150cc): at full speed it lands on its `land` deck if named, else on a deck's lane
+  150cc; 2.74, 200cc's fastest driver, and 3.02, an AI pulled 10 % on behind the
+  player): at full speed it lands on its `land` deck if named, else on a deck's lane
   or dry ground; at any speed never on a rail nor off the island (the lava, the
   water, the ground: fished out). Its reception may be a deck whose end is in the
   air too (`catch`: "start" or "end"; a lip must land on it at full speed). Both
@@ -5411,7 +5423,10 @@ Step 3 of Gorge rouage (see "Gorge rouage"): the mechanism, and two decks to try
   RING_STEP (1/6) for each ring of the same flight (1.17, 1.33, 1.5: the third a boost
   pad's; a stronger boost kept), RING_TIME 90 ticks (1 500 ms: past the landing), and
   RING_LIFT 0.1 px a tick more vertical speed; `simulate` takes `rings` (a flight
-  faster than RING_TOP 1.6 taken as 1.6 boosted). `lip_faults` checks, besides: at full
+  faster than RING_TOP 2.0 taken as 2.0 boosted: never faster than 3.0 px a tick by
+  the rings; the engine the same, hub-rings.ts `ringBonus` and RING_BOOST.top, which
+  until now boosted a 200cc kart to 4.1 px a tick, onto the spiral and a checkpoint
+  missed). `lip_faults` checks, besides: at full
   speed through all of them and on its `land`, and on its `land` with no ring too; at
   every speed from the slowest that reaches its `land` without the rings up to full
   speed, through those it meets, still on its `land` (never beyond); a reception
@@ -5453,9 +5468,17 @@ Step 3 of Gorge rouage (see "Gorge rouage"): the mechanism, and two decks to try
   lane's way; a swap, or a blink while it is told (every 125 ms), copies one of two UV
   sets made once. Selftest: a belt on the test lip's deck (laid on its points), one
   onto its ramp told.
-- **Bare stretches** (`bare`: (from, to) px along, exported): no bent there, nor any
-  MAX_SPAN: over what a bent would stand through (`lw-reception`'s last 190 px over
-  the spiral's lower floors, carried by the spiral's top and a bent at its very end).
+- **Bare stretches** (`bare`: (from, to) px along, exported; a `to` past the end: to
+  its end): no bent there, nor any MAX_SPAN: over what a bent would stand through
+  (`lw-reception`'s last ~260 px over the spiral's lower floors, its end on the
+  spiral's top floor).
+- **The gauge** (`gauge_faults`, in `deck_faults`): no pier drawn through another
+  deck's gauge, its roadway and rims across (each of its floors: `floors_at`) up to
+  GAUGE (DECK_CLEAR, 40 px) over it: a bent's or a stone pier's frame between its
+  legs from their feet to its cap (`_pier_frame`), a helix's column or a portal's post
+  from its foot up. A kart may drive through a bent's braces, it reads as an obstacle
+  (Lava Works' landing's last bent across the spiral's floors, the player's word).
+  Selftest: a bent straddling the test helix's floors told, the same off it not.
 - **Lava Works** (lava_track.py DECK_SPECS, `island_decks`: laid after DECKS):
   `lw-lacets`, `lw-pont`, `lw-reception`, `lw-spirale`, `lw-grilles`, ~16 100
   triangles, 5 draw calls (see lava_track.py's section).

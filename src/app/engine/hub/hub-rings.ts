@@ -25,11 +25,13 @@ import {
 export type JumpRing = [number, number, number, number, number, string];
 
 /**
- * The boost through a ring (platforms.py RING_STEP, RING_LIFT, RING_TIME): its speed
- * factor 1 + step for each ring through in this flight (the stronger boost kept),
- * its duration (ms), the vertical speed added (px a tick)
+ * The boost through a ring (platforms.py RING_STEP, RING_LIFT, RING_TIME, RING_TOP):
+ * its speed factor 1 + step for each ring through in this flight (the stronger boost
+ * kept), its duration (ms), the vertical speed added (px a tick); a kart faster than
+ * `top` (px a tick) boosted as if it flew at `top`: its flight never faster than
+ * top × 1.5 by the rings (the landing reached at 200cc too, the player's word)
  */
-export const RING_BOOST = { step: 1 / 6, time: 1500, lift: 0.1 };
+export const RING_BOOST = { step: 1 / 6, time: 1500, lift: 0.1, top: 2 };
 /** px: the kart's middle over its wheels, the point going through (platforms.py RING_KART) */
 export const RING_KART = 5;
 /** The tube's thickness (a share of the radius), its facets round it and along it */
@@ -89,9 +91,18 @@ export function throughRing(
   );
 }
 
-/** The speed factor after `count` rings of one flight, `bonus` the kart's own */
-export function ringBonus(bonus: number, count: number): number {
-  return Math.max(bonus, 1 + RING_BOOST.step * count);
+/**
+ * The speed factor after `count` rings of one flight, `bonus` the kart's own;
+ * `speed`: the kart's speed without its boost (px a tick), over RING_BOOST.top
+ * boosted only up to top × the rings' factor (platforms.py simulate, the same)
+ */
+export function ringBonus(bonus: number, count: number, speed = 0): number {
+  const factor = 1 + RING_BOOST.step * count;
+  const capped =
+    speed > RING_BOOST.top
+      ? Math.max(1, (RING_BOOST.top * factor) / speed)
+      : factor;
+  return Math.max(bonus, capped);
 }
 
 export class HubRings {

@@ -94,7 +94,9 @@ MOUTH_NEAR px of it: the portal), their grade (MAX_GRADE), their
 radius (the inner edge's: MIN_INNER px), the ground never through them, their piers
 standing on the ground, none in deep water nor on a road nor through another deck, no
 span over MAX_SPAN, the room under them where a road passes (ROAD_CLEAR) and between
-two decks one over the other (DECK_CLEAR), nothing standing through them; a helix's
+two decks one over the other (DECK_CLEAR), nothing standing through them, no pier
+drawn in another deck's gauge (`gauge_faults`: its roadway up to GAUGE px over it, a
+bent's braces across it read as an obstacle); a helix's
 columns never under its roadway; a lip's flight (lip_faults: platforms.py simulate at
 every speed: at full speed, LIP_FULL, on its `land` or a deck's lane or dry ground,
 through its rings or missing them all; at every speed from the slowest reaching its
@@ -158,8 +160,10 @@ HELIX_BANK = 0.05
 HELIX_BANK_IN = 160.0
 COLUMN_TURN = (0.0, -5.0, 5.0, -10.0, 10.0, -15.0, 15.0)
 #: A lip's flight: the full speeds at which it must reach its landing (px per tick:
-#: 100cc's and 150cc's, README "Scale"); the engine's rule (racer.ts MAX_RISE)
-LIP_FULL = (1.4, 1.6)
+#: 100cc's and 150cc's, README "Scale"; 200cc's, the fastest driver's (driver.service.ts
+#: (200 + 3.2 x 6) / 80: 2.74) and an AI's pulled on 10 % more behind the player
+#: (ai/top-class.ts STRETCH_MAX: 3.0)); the engine's rule (racer.ts MAX_RISE)
+LIP_FULL = (1.4, 1.6, 2.74, 3.02)
 MAX_RISE = 0.6
 #: A lip's rings centred on its flight at this speed (px per tick: between LIP_FULL's)
 RING_SPEED = 1.5
@@ -200,6 +204,8 @@ THROUGH = 1.5
 FOOT_OFF = 2.0
 ROAD_CLEAR = 40.0
 DECK_CLEAR = 40.0
+#: A deck's gauge over its roadway (px): no pier of another deck drawn in it
+GAUGE = DECK_CLEAR
 #: ...a deck's points this near a tunnel's mouth (px) not checked for the ground
 #: through it (the portal's rock: the tunnel narrower than the deck)
 MOUTH_NEAR = 20.0
@@ -465,6 +471,29 @@ def deck_at(deck, x, y):
     bank = deck.get("bank")
     tilt = 0.0 if not bank else bank[k] + (bank[k + 1] - bank[k]) * t
     return deck_height(line[:, 2], k, t) + tilt * off[k], float(off[k]), k
+
+
+def floors_at(deck, x, y):
+    """An exported deck's heights at (x, y), one for each of its floors there (a
+    helix's, one over the other; deck_at: the first only), within its edge and rims"""
+    line = np.asarray(deck["line"], float)
+    a, b = line[:-1], line[1:]
+    tangent, _ = _frame(line[:, :2])
+    d = b[:, :2] - a[:, :2]
+    length = np.hypot(d[:, 0], d[:, 1])
+    start = (x - a[:, 0]) * tangent[:-1, 0] + (y - a[:, 1]) * tangent[:-1, 1]
+    end = (b[:, 0] - x) * tangent[1:, 0] + (b[:, 1] - y) * tangent[1:, 1]
+    off = ((x - a[:, 0]) * d[:, 1] - (y - a[:, 1]) * d[:, 0]) / length
+    inside = (start >= -DECK_END) & (end >= -DECK_END) & \
+        (np.abs(off) <= deck["half"] + deck.get("rim", RIM))
+    out = []
+    for run in np.split(np.flatnonzero(inside),
+                        np.flatnonzero(np.diff(np.flatnonzero(inside)) > 1) + 1):
+        if len(run):
+            k = int(run[np.argmin(np.abs(off[run]))])
+            t = min(1.0, max(0.0, start[k] / ((start[k] + end[k]) or 1.0)))
+            out.append(deck_height(line[:, 2], k, t))
+    return out
 
 
 def deck_height(z, k, t):
@@ -863,6 +892,71 @@ def _joined(decks, deck, end):
     return None
 
 
+def _pier_frame(deck, pier):
+    """What a pier draws (hub-decks.ts), as points (x, y, z) over its face: a bent's
+    or a stone pier's frame between its two legs, from their feet up to its cap
+    (PLATFORM_STEP px under its deck's roadway: the cap itself under it); a helix's
+    columns and a suspended deck's portal posts straight up from their feet"""
+    top = pier[2]
+    feet = [np.array(pier[3:6], float), np.array(pier[6:9], float)]
+    if deck["style"] in HELIX + SUSPENDED:
+        tops = [np.array([f[0], f[1], top]) for f in feet]
+        across = (0.0, 1.0)
+    else:
+        # (its legs' tops: LEG_INSET px inside the deck's edges, on its way's normal)
+        line = np.asarray(deck["line"], float)
+        k = int(np.argmin(np.hypot(line[:, 0] - pier[0], line[:, 1] - pier[1])))
+        _, normal = _frame(line[:, :2])
+        reach = deck["half"] - LEG_INSET
+        centre = np.array(pier[:2], float)
+        tops = []
+        for f in feet:
+            side = 1.0 if float((f[:2] - centre) @ normal[k]) >= 0 else -1.0
+            tops.append(np.r_[centre + normal[k] * side * reach, top])
+        across = np.linspace(0, 1, 9)
+    out = []
+    for v in np.linspace(0, 1, 8):
+        a = feet[0] + (tops[0] - feet[0]) * v
+        b = feet[1] + (tops[1] - feet[1]) * v
+        for u in across:
+            p = a + (b - a) * u
+            if p[2] <= top - PLATFORM_STEP:
+                out.append(p)
+    return out
+
+
+def gauge_faults(decks):
+    """The piers drawn through another deck's gauge (its roadway and rims across, up to
+    GAUGE px over it): [why]. A frame across a roadway reads as an obstacle even
+    when a kart drives through it (the player's word: Lava Works' landing, its last
+    bent straddling the spiral's lower floors)"""
+    faults = []
+    boxes = []
+    for other in decks:
+        line = np.asarray(other["line"], float)
+        wide = other["half"] + other.get("rim", RIM)
+        boxes.append((line[:, 0].min() - wide, line[:, 1].min() - wide,
+                      line[:, 0].max() + wide, line[:, 1].max() + wide))
+    for deck in decks:
+        for pier in deck["piers"]:
+            frame = _pier_frame(deck, pier)
+            for other, (x0, y0, x1, y1) in zip(decks, boxes):
+                if other is deck:
+                    continue
+                hit = None
+                for x, y, z in frame:
+                    if not (x0 <= x <= x1 and y0 <= y <= y1):
+                        continue
+                    over = [z - f for f in floors_at(other, x, y) if f < z < f + GAUGE]
+                    if over:
+                        hit = (x, y, over[0])
+                        break
+                if hit:
+                    faults.append("%s: a pier drawn across %s's roadway at (%d, %d), "
+                                  "%d px over it" % (deck["id"], other["id"], *hit))
+    return faults
+
+
 def deck_faults(decks, h, attrs, props, prop_types, cell, tunnels=()):
     """The exported decks' faults: [why] (see the module; `tunnels`: island.json's,
     a deck's end at a tunnel's mouth)"""
@@ -1013,9 +1107,10 @@ def deck_faults(decks, h, attrs, props, prop_types, cell, tunnels=()):
             else:
                 continue
             break
-    # Their belts
+    # Their belts; their piers off the other decks' gauge
     for deck in decks:
         faults.extend(belt_faults(deck))
+    faults.extend(gauge_faults(decks))
     # A reception: reached by a lip at full speed (through no ring)
     for deck in decks:
         if deck.get("catch") and not any(
@@ -1397,6 +1492,17 @@ def selftest(out=None):
                        line[:, 2]) - line[(s > 300) & (s < s[-1] - 942), 2]
     expect("its floors %d to %d px apart" % (floors.min(), floors.max()),
            floors.min() >= 75)
+    # (a deck high over the helix, a bent of it straddling its floors: its frame
+    # across their roadway)
+    over = {"id": "test-over", "style": "iron", "half": 52.0,
+            "line": [[2150.0, 1800.0, 400.0], [2150.0, 2200.0, 400.0]],
+            "piers": [[2150.0, 2000.0, 400.0, 2080.0, 2000.0, 100.0,
+                       2220.0, 2000.0, 100.0]]}
+    expect("a bent straddling a helix's floors: told", any(
+        "test-over: a pier drawn across test-helix" in f
+        for f in gauge_faults(good + [over])))
+    expect("...not once off it", not gauge_faults(good + [dict(over, piers=[
+        [2150.0, 1700.0, 400.0, 2080.0, 1700.0, 100.0, 2220.0, 1700.0, 100.0]])]))
     tight = lay_decks([], [], h, attrs, cell, 1, [TEST_TIGHT])[1]
     faults = deck_faults(tight, h, attrs, [], [], cell)
     expect("a helix too tight: crosses itself", any("crosses itself" in f
@@ -1406,7 +1512,7 @@ def selftest(out=None):
     for fault in faults:
         print("  " + fault)
     expect("a lip and its reception: no fault", not faults)
-    for v in (0.6, 1.0, 1.4, 1.6, 3.0):
+    for v in (0.6, 1.0) + LIP_FULL:
         what, name, far, ticks = lip_landing(jump[0], jump, h, attrs, cell, v)
         print("  at %.1f px a tick: %s %s, %d px off, %d ticks" % (
             v, what, name or "", far, ticks))
@@ -1437,7 +1543,8 @@ def selftest(out=None):
     onto = dict(jump[0], belts=[dict(belts[0], to=len(line) - 3)])
     expect("a belt onto the lip's ramp: told", any(
         "lip's ramp" in f for f in belt_faults(onto)))
-    short = dict(jump[1], line=[[x + 60, y, z] for x, y, z in jump[1]["line"]])
+    # (beyond the flight at 200cc's full speed: 3.0 px a tick lands ~250 px off)
+    short = dict(jump[1], line=[[x + 400, y, z] for x, y, z in jump[1]["line"]])
     faults = deck_faults([jump[0], short], h, attrs, [], [], cell)
     expect("a reception too far: its lip's flight told", any(
         "full speed" in f for f in faults) and any("no lip lands" in f for f in faults))
