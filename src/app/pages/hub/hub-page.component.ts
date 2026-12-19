@@ -271,7 +271,10 @@ export class HubPageComponent implements OnDestroy {
   private readonly arenaView = viewChild(HubArenaChoiceComponent);
   /** The pilots' tags' layer (a race, a battle on the island): placed by the hub */
   private readonly tagsView = viewChild(PilotTagsComponent);
-  /** A race's HUD (an arena's game: its marks' layer, placed by the hub) */
+  /**
+   * A race's HUD on the island (a battle: its hearts' arc; another arena game: its
+   * marks' layer; both placed by the hub)
+   */
   private readonly raceHudView = viewChild(HubRaceHudComponent);
   /** A code to join at once (a link opened), given to the En ligne tab */
   readonly multiCode = signal<string | null>(null);
@@ -568,10 +571,15 @@ export class HubPageComponent implements OnDestroy {
     effect(() => {
       this.hub.pilotTagLayer = this.tagsView()?.layer().nativeElement ?? null;
     });
+    // (a battle: the player's hearts' arc over its kart, placed every frame too)
+    effect(() => {
+      this.hub.battleHeartsSlot =
+        this.raceHudView()?.arena()?.heartsArc()?.nativeElement ?? null;
+    });
     // (an arena's game: its marks over the karts and the places, placed every frame)
     effect(() => {
       this.hub.arenaView.layer =
-        this.raceHudView()?.marks()?.nativeElement ?? null;
+        this.raceHudView()?.arena()?.marks()?.nativeElement ?? null;
     });
     // The challenges: their clock while the island shows, stopped under the pause
     this.challenges.attach();

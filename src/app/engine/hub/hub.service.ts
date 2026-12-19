@@ -279,7 +279,12 @@ import { Wukong, WukongEvents } from "./boss/wukong";
 import { WukongView } from "./boss/wukong-view";
 import { SerpentSoundKind, playSerpentSound } from "./boss/serpent-sounds";
 import { BossMarkers } from "./boss/boss-markers";
-import { clampHeartArc, heartScale } from "./boss/boss-hearts";
+import {
+  HEARTS_OVER_HEAD,
+  HEARTS_SPRITE_TOP,
+  HeartsArcPlacer,
+  battleHeartsShown,
+} from "../../shared/hearts-arc/hearts-arc";
 import { CRAZY_BOX_RESPAWN, HubBattle, HubBattleHost } from "./race/hub-battle";
 import { playIslandGame } from "./race/hub-arena-game";
 import type { ArenaMode } from "../arena/arena-mode";
@@ -464,9 +469,6 @@ const KART_MIDDLE = 3.5;
 const MIN_KART_LIGHT = 0.32;
 
 const PLAYER_SPRITE_BACK = SPRITE_BACK;
-/** The boss fight's hearts' arc: a sprite kart's top over its object (share of its width), over it (px) */
-const HEARTS_SPRITE_TOP = 0.25;
-const HEARTS_OVER_HEAD = 1;
 /** A drifting 3D kart's turn into the bend (deg): the player's lean × its share */
 const DRIFT_TURN = 45 * 0.65;
 /**
@@ -5788,11 +5790,14 @@ export class HubService implements HubDebugHost {
   bossBubbleSlot: HTMLElement | null = null;
   bossTagSlot: HTMLElement | null = null;
   /**
-   * The player's hearts' arc (`bossHeartsSlot`), over the kart's pilot on the screen,
-   * kept over the boss's gauge (`bossHeartsFloor`) and in the screen (boss-hearts.ts)
+   * The player's hearts' arc (shared/hearts-arc) over the kart's pilot on the screen:
+   * a boss fight's (`bossHeartsSlot`, kept over the boss's gauge: `bossHeartsFloor`),
+   * a Bataille's (`battleHeartsSlot`, the arena's HUD's); placed by `heartsArc`
    */
   bossHeartsSlot: HTMLElement | null = null;
   bossHeartsFloor: HTMLElement | null = null;
+  battleHeartsSlot: HTMLElement | null = null;
+  private readonly heartsArc = new HeartsArcPlacer();
   private readonly bossTargetAt = new Vector3();
 
   private aimBossTarget(race: HubBossFight, now: number) {
@@ -5812,12 +5817,24 @@ export class HubService implements HubDebugHost {
       this.bossTagSlot,
       race.outcome ? null : (foe.tag?.(now) ?? null)
     );
-    this.placeBossHearts(race);
+    this.placeHeartsArc(
+      this.bossHeartsSlot,
+      race.playerMaxHp,
+      !race.outcome,
+      this.bossHeartsFloor
+    );
   }
 
-  /** The hearts' arc over the kart's pilot (its anchor: a bit over its head) */
-  private placeBossHearts(race: HubBossFight) {
-    const slot = this.bossHeartsSlot;
+  /**
+   * The player's hearts' arc over its kart's pilot (its anchor: a bit over its head),
+   * `count` hearts, hidden when not `shown`; kept over `floor` (the HUD under it)
+   */
+  private placeHeartsArc(
+    slot: HTMLElement | null,
+    count: number,
+    shown: boolean,
+    floor: HTMLElement | null = null
+  ) {
     if (!slot) {
       return;
     }
@@ -5825,8 +5842,8 @@ export class HubService implements HubDebugHost {
     const renderer = this.renderer;
     const player = this.player;
     const obj = player?.design?.obj;
-    if (race.outcome || !player || !obj || !camera || !renderer) {
-      slot.style.visibility = "hidden";
+    if (!shown || !player || !obj || !camera || !renderer) {
+      this.heartsArc.hide(slot);
       return;
     }
     // (the 3D kart's top, its pilot's head; a sprite's: about its width)
@@ -5835,26 +5852,16 @@ export class HubService implements HubDebugHost {
       (Number.isNaN(top)
         ? player.driver.stats.width * HEARTS_SPRITE_TOP
         : top) + HEARTS_OVER_HEAD;
-    const at = this.bossTargetAt
-      .set(obj.position.x, obj.position.y, obj.position.z + head)
-      .project(camera);
-    if (at.z > 1 || at.z < -1) {
-      slot.style.visibility = "hidden";
-      return;
-    }
-    const canvas = renderer.domElement.getBoundingClientRect();
-    const floor = this.bossHeartsFloor?.getBoundingClientRect().top;
-    const scale = heartScale(canvas.height);
-    const place = clampHeartArc(
-      canvas.left + (at.x + 1) * 0.5 * canvas.width,
-      canvas.top + (1 - at.y) * 0.5 * canvas.height,
-      race.playerMaxHp,
-      scale,
-      canvas,
-      floor || canvas.bottom
+    this.heartsArc.place(
+      slot,
+      camera,
+      renderer.domElement.getBoundingClientRect(),
+      obj.position.x,
+      obj.position.y,
+      obj.position.z + head,
+      count,
+      floor ? floor.getBoundingClientRect().top : null
     );
-    slot.style.transform = `translate(${place.x.toFixed(1)}px, ${place.y.toFixed(1)}px) scale(${scale.toFixed(3)})`;
-    slot.style.visibility = "visible";
   }
 
   /** An element of the HUD over a point of the arena (`z` over its ground), hidden: null */
@@ -6481,7 +6488,21 @@ export class HubService implements HubDebugHost {
     if (this.hearts && this.camera) {
       this.hearts.render(now, this.camera);
     }
-    // (an arena's game: its objects, its marks over the karts; none under the scores)
+    if (race instanceof HubBattle && !race.game) {
+      // (the player's hearts over its kart: in play; knocked out, its burst a moment)
+      const out = race.player.outAt;
+      this.placeHeartsArc(
+        this.battleHeartsSlot,
+        Math.max(race.rules.battle?.hearts ?? 3, race.player.hearts),
+        battleHeartsShown(
+          race.over,
+          out >= 0 ? now - race.startTime - out : -1,
+          !!this.raceResult()
+        )
+      );
+    }
+    // (another arena game: its objects, its marks over the karts; none under the
+    // scores)
     if (
       race instanceof HubBattle &&
       race.game &&
@@ -6512,7 +6533,10 @@ export class HubService implements HubDebugHost {
           race.racers,
           player,
           this.settings.value.pilotLabels,
-          this.tagHost
+          this.tagHost,
+          race instanceof HubBattle && this.heartsArc.shown
+            ? this.heartsArc.box
+            : null
         );
       }
     }

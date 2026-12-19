@@ -30,6 +30,12 @@
   }
 </div>
 
+@if (battle(); as battle) {
+  <!-- A Bataille: the player's hearts in an arc over its kart, following it (placed
+    every frame by the hub; as in a boss fight: a lost one bursts, the last one beats) -->
+  <app-hearts-arc [hp]="battle.hearts" [max]="battle.maxHearts" />
+}
+
 @if (state()) {
   <!-- Top centre: the timer and the game's state, then one announcement at a time -->
   <div class="band" role="status" aria-live="polite">
@@ -44,7 +50,8 @@
           }}</b></span
         >
         <span class="team red"
-          ><b>{{ flag.scores[1] }}</b><span class="team-name">Rouges</span></span
+          ><b>{{ flag.scores[1] }}</b
+          ><span class="team-name">Rouges</span></span
         >
       </div>
     } @else if (bomb(); as bomb) {
@@ -114,19 +121,6 @@
   <!-- The left column: what makes you win -->
   <div class="column">
     @if (battle(); as battle) {
-      <div
-        class="box hearts"
-        role="img"
-        [attr.aria-label]="battle.hearts + ' cœurs'"
-      >
-        @for (full of hearts(); track $index) {
-          <svg viewBox="0 0 16 15" [class.empty]="!full" aria-hidden="true">
-            <path
-              d="M8 14.595c0 0-7.6-4.865-7.6-10.054 0-2.514 1.92-4.379 4.24-4.379 1.44 0 2.64 .73 3.36 1.865 .72-1.135 1.92-1.865 3.36-1.865 2.32 0 4.24 1.865 4.24 4.379 0 5.189-7.6 10.054-7.6 10.054z"
-            />
-          </svg>
-        }
-      </div>
       <div class="box heads" aria-label="Pilotes en lice">
         @for (rival of battle.rivals; track rival.name) {
           <span class="head" [class.out]="rival.out" [title]="rival.name">
@@ -149,14 +143,15 @@
           </span>
         }
       </div>
-      <div class="box tip-box"><app-icon name="info" />Reste loin du centre</div>
+      <div class="box tip-box">
+        <app-icon name="info" />Reste loin du centre
+      </div>
     } @else if (bomb()) {
       <div class="box board">
         <span class="board-title">Moins de temps avec</span>
         @for (row of bombBoard(); track row.name) {
           <span class="board-row" [class.player]="row.isPlayer">
-            <i>{{ row.rank }}</i
-            ><span class="board-name">{{
+            <i>{{ row.rank }}</i><span class="board-name">{{
               row.isPlayer ? "Toi" : row.name
             }}</span
             ><b>{{ ms(row.ms) }}</b>

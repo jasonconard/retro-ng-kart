@@ -19,6 +19,7 @@ import {
   seconds,
 } from "../../engine/arena/arena-hud";
 import { IconComponent } from "../../menu/ui/icon.component";
+import { HeartsArcComponent } from "../hearts-arc/hearts-arc.component";
 import {
   ANNOUNCE_TIME,
   Announcement,
@@ -53,7 +54,9 @@ function podium<T extends ArenaHudKart>(rows: T[]): (T & { rank: number })[] {
  * at a time; on the left under the object, what makes you win (hearts, karts in play,
  * the bomb's board, the zone's scores, a chaser's alert); the screen's edges pulsing
  * when you are the target, a big countdown; the marks over the karts and the places
- * (their layer: placed every frame by the game, `marks`). The object, the view, the
+ * (their layer: placed every frame by the game, `marks`); in a Bataille the player's
+ * hearts in an arc over its kart (placed every frame by the hub, `heartsArc`; its
+ * hearts stay in the left column too, as the mock-up's rules want). The object, the view, the
  * pause and the minimap are the page's.
  */
 @Component({
@@ -61,7 +64,7 @@ function podium<T extends ArenaHudKart>(rows: T[]): (T & { rank: number })[] {
   selector: "app-arena-hud",
   templateUrl: "./arena-hud.component.html",
   styleUrls: ["./arena-hud.component.scss"],
-  imports: [IconComponent],
+  imports: [IconComponent, HeartsArcComponent],
   host: {
     "[class]": "'game-' + (state()?.game ?? 'none')",
     "[class.items]": "items()",
@@ -78,6 +81,8 @@ export class ArenaHudComponent {
   readonly items = input(false);
 
   readonly marks = viewChild<ElementRef<HTMLElement>>("marks");
+  /** A Bataille's hearts' arc (the shared component's host), null: none */
+  readonly heartsArc = viewChild(HeartsArcComponent, { read: ElementRef });
 
   /** The announcement shown (3 s), null: none */
   private readonly news = signal<Announcement | null>(null);
@@ -141,13 +146,6 @@ export class ArenaHudComponent {
     return state?.game === "flag" ? state : null;
   });
 
-  /** The battle's hearts: full or not, of the battle's */
-  readonly hearts = computed(() => {
-    const battle = this.battle();
-    return battle
-      ? Array.from({ length: battle.maxHearts }, (_, i) => i < battle.hearts)
-      : [];
-  });
   /** The bomb: who has it, its fuse left (share), its seconds */
   readonly fuse = computed(() => {
     const bomb = this.bomb();

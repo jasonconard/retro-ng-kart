@@ -1,7 +1,6 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  ElementRef,
   computed,
   input,
   viewChild,
@@ -51,11 +50,11 @@ export class HubRaceHudComponent {
   readonly readies = input<{ n: number; of: number } | null>(null);
   /** An arena's game: its marks over the karts and the places (their labels) */
   readonly markers = input<ArenaMarker[]>([]);
-  private readonly arenaHud = viewChild(ArenaHudComponent);
-  /** The arena HUD's layer of marks (placed every frame by the hub) */
-  readonly marks = computed<ElementRef<HTMLElement> | undefined>(() =>
-    this.arenaHud()?.marks()
-  );
+  /**
+   * The arena HUD (a battle's hearts' arc, another game's marks' layer: placed by
+   * the hub)
+   */
+  readonly arena = viewChild(ArenaHudComponent);
 
   readonly notice = computed(() => {
     const hud = this.hud();

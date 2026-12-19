@@ -1,6 +1,7 @@
 import {
   TAG_SCALE_FAR,
   TAG_SCALE_NEAR,
+  clearArc,
   spreadTags,
   tagFade,
   tagKind,
@@ -45,6 +46,17 @@ describe("the pilots' tags", () => {
     expect(ys[0]).toBe(200);
     expect(ys[1]).toBeLessThanOrEqual(200 - 30);
     expect(ys[2]).toBe(200);
+  });
+
+  it("pushes up over the player's hearts' arc the tags in view on it", () => {
+    const xs = [100, 300, 100];
+    const ys = [120, 120, 60];
+    const widths = [104, 104, 22];
+    const heights = [30, 30, 30];
+    const arc = { left: 60, right: 140, top: 80, bottom: 150 };
+    clearArc(3, xs, ys, widths, heights, ["near", "near", "edge"], arc);
+    // (on it: over it; aside: untouched; pinned on the edge: kept)
+    expect(ys).toEqual([78, 120, 60]);
   });
 
   it("projects on the layer, pinned on the edge out of view (the marks' own)", () => {
