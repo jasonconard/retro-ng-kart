@@ -23,6 +23,17 @@ import {
 /** The mirror's image (px): small, drawn at once and blown up crisp (the retro pixels) */
 export const MIRROR_WIDTH = 160;
 export const MIRROR_HEIGHT = 100;
+/**
+ * Its image's size for a frame of this shape (width / height): as many pixels as
+ * MIRROR_WIDTH × MIRROR_HEIGHT, never stretched (a square frame on a phone on its side,
+ * a wide one elsewhere)
+ */
+export function mirrorSize(aspect: number): { width: number; height: number } {
+  const shape = Math.min(4, Math.max(0.25, aspect || 1));
+  const height = Math.floor(Math.sqrt((MIRROR_WIDTH * MIRROR_HEIGHT) / shape));
+  return { width: Math.floor(height * shape), height };
+}
+
 /** Its corners' radius (CSS px, as the toast's frame) */
 const MIRROR_RADIUS = 10;
 /** Its fade in and out (ms) */
@@ -362,6 +373,17 @@ export class HubMirror {
     }
     this.angle += (ORBIT_SPEED * Math.min(delta, 100)) / 1000;
     const camera = this.camera;
+    // (the frame's shape: its image and its camera the same, not stretched)
+    const size = mirrorSize(slot.width / slot.height);
+    if (
+      size.width !== this.target.width ||
+      size.height !== this.target.height
+    ) {
+      this.target.setSize(size.width, size.height);
+      camera.aspect = size.width / size.height;
+      camera.updateProjectionMatrix();
+      this.drawn = false;
+    }
     if (!this.drawn || (fresh && this.frames % this.every === 0)) {
       const travel = (now - this.start) / (this.end - this.start);
       let distance = mirrorView(

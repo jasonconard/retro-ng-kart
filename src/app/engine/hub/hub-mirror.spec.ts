@@ -2,6 +2,7 @@ import { Vector3 } from "three";
 import {
   MIRROR_HEIGHT,
   MIRROR_WIDTH,
+  mirrorSize,
   mirrorAlpha,
   mirrorDistance,
   mirrorView,
@@ -62,5 +63,14 @@ describe("Rétroviseur des découvertes", () => {
     for (const profile of Object.values(HUB_PROFILES)) {
       expect(profile.mirrorEvery).toBeGreaterThanOrEqual(0);
     }
+  });
+
+  it("sizes its image to its frame's shape, never more pixels", () => {
+    for (const aspect of [1, 2.5, 240 / 72, 0.5]) {
+      const { width, height } = mirrorSize(aspect);
+      expect(width * height).toBeLessThanOrEqual(MIRROR_WIDTH * MIRROR_HEIGHT);
+      expect(Math.abs(width / height - aspect)).toBeLessThan(0.03);
+    }
+    expect(mirrorSize(1)).toEqual({ width: 126, height: 126 });
   });
 });

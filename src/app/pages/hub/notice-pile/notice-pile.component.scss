@@ -86,9 +86,27 @@
   }
 }
 
+// (a phone on its side: the glass square, to the right of the card, as high as it)
 @media (max-height: 520px) {
+  .notice:has(.mirror) {
+    flex-direction: row;
+    width: max-content;
+    max-width: calc(100vw - 32px);
+
+    .body {
+      width: 240px;
+      min-height: 78px;
+      box-sizing: border-box;
+    }
+  }
+
   .mirror {
-    height: 72px;
+    order: 1;
+    align-self: stretch;
+    width: 78px;
+    height: auto;
+    border-bottom: 0;
+    border-left: 1.5px solid var(--tone-line);
   }
 }
 
