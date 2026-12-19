@@ -2342,6 +2342,50 @@ ship, its cave among the tunnels, its chest, its landing at its floor (and the n
 massif's check: reached driving from a road, 0.74 at most). gorge_mine.py's check
 keeps to the roofed tunnels round its own mouth.
 
+### Lava Works' factory models (not laid yet)
+
+The decor of the future Lava Works race in the volcano's crater (docs/nuit/lava-works
+cahier.md): its models only, ready to be laid by the crater's script. Three types at
+the end of `PROP_TYPES` (`lavaworks`, `lavaprop`, `lavafall`), their models in
+hub-props.ts; their variants (a bit of the hue each, `LAVA_WORKS.bits`,
+`LAVA_PROP.bits`) each in its own mesh (SPLIT_VARIANTS), each with a poorer model afar
+(FAR_MODELS: stripes, bands, ladders, bolts left out). Model units, a map px each 1.5 at
+scale 100, front +y. Triangles near / afar:
+
+- `lavaworks` (worksMaterial, as Gorge rouage's machinery): 1 the tall brick stack
+  (~133 high, striped plinth, beacon blinking at night; 206 / 86), 2 twin steel stacks
+  on their lit boiler house (96 and 78 high; 430 / 196), 4 the blast furnace (conical
+  shaft, ring main and tuyeres, uptakes, downcomer and dust catcher (+x), skip bridge
+  (-x), taphole and runner glowing (+y); 885 / 380), 8 the gantry crane (legs at x
+  ±62, girder 148 long at z 56, its trolley, cable and hook sliding ±40 along x in 24
+  s: SLIDE_X; 394 / 186), 16 the great gear's train against the wall (rock behind -y,
+  three gears meshing and turning, a turn in 30 s for the great one: `turning`; 707 /
+  607; stops nothing), 32 the ladle's portal (legs at y ±21, the pot hung on its tilt
+  axis along y through `LAVA_WORKS.ladle.pivot` (0, 34), its spout at +x: still, its
+  pour to come; 382 / 218). Solid (island.ts SOLID_VARIANTS): the plinths, the boiler
+  house, the furnace and its dust catcher, the crane's and the portal's legs (the kart
+  drives under the girder and the pot). Landmarks: 1 | 2 | 4 | 8 (LANDMARK_VARIANTS).
+- `lavaprop` (worksMaterial): 1 a pipe run's section along x (±20) under its catwalk
+  (deck z 11.6, railings, a blue lamp; 354 / 128), 2 its corner (from -x round to +y;
+  500 / 272), 4 a workshop lit from inside (door on the forge's glow, windows, blue
+  neon; 160 / 56), 8 the welding robot over its girder, its arm sweeping the seam (ROCK,
+  4 s; 194 / 172), 16 the foreman robot (a character to come: `LAVA_PROP.foreman`, its
+  name and French line; its antenna blinking; 171 / 156), 32 a worker in orange
+  overalls (129 / 106). All solid (their own footprints).
+- `lavafall`: a lava fall down the crater's wall, as `plungefall` (lip z 20, foot at the
+  origin, 14 wide, scaled to the drop), glowing, its streaks running down in
+  `waterfallMaterial`; its crust dark, its splash at its foot (126 triangles; not solid).
+- Their smoke and sparks: `gorgesteam` 2048 (the tall stack's), 4096 (the twin
+  stacks'), 8192 (the furnace's), dark grey plumes; 16384 the welder's sparks, glowing,
+  spraying out of `LAVA_PROP.welder.seam` now and then (side jets). Each placed as its
+  piece, in its own mesh (LOOSE_VARIANTS: not run by Gorge rouage's plumes); landmarks
+  2048 | 4096 | 8192.
+
+Reused rather than made again: the forge valley's `forge`, `crucible`, `minecart` (its
+rails and wagons) and `lamppost`; Circuit Tina's `tinastand` (grandstand and crowd) or
+Gorge rouage's stands (`gorgeworks` 16); Gorge rouage's steam (`gorgesteam`).
+The sheet of their renders: docs/nuit/lava-works/modeles.png.
+
 ### The mushroom forest's treants (`treant.py`)
 
 A walking tree, « Tréant » in the notebook (group bois, « La forêt de champignons »):

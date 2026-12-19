@@ -981,6 +981,10 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   // (the vegetable gardens' own pieces, farms.py: their variants' own, SOLID_VARIANTS,
   // the scarecrow's post here)
   potager: 0.8,
+  // (Lava Works' pieces in the volcano's crater: their variants' own, SOLID_VARIANTS,
+  // the blast furnace's plinth here)
+  lavaworks: 20,
+  lavaprop: [15.5, 9.5],
 };
 /**
  * The props drawn in variants (a bit of their hue each) whose variants stop the kart
@@ -1535,6 +1539,47 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
       [0, 8.8, 2.7, 2.2],
     ],
     8192: [7, 4.6],
+  },
+  // (Lava Works' pieces, hub-props.ts LAVA_WORKS: the tall stack's plinth; the twin
+  // stacks' boiler house; the blast furnace's plinth and its dust catcher (its skip
+  // bridge and its runner driven by); the gantry crane's two legs on their bogies
+  // (the kart drives between them, under its girder); the great gear against the
+  // wall, high over the kart, stops nothing; the ladle's portal's two legs (the kart
+  // drives under its pot))
+  lavaworks: {
+    1: [11, 11],
+    2: [16, 10],
+    4: [
+      [0, 0, 14, 14],
+      [30, 0, 6, 6],
+    ],
+    8: [
+      [-62, 0, 2.5, 10],
+      [62, 0, 2.5, 10],
+    ],
+    16: 0,
+    32: [
+      [0, -21, 4, 3],
+      [0, 21, 4, 3],
+    ],
+  },
+  // (its small pieces, LAVA_PROP: a pipe run's pipes on their trestles (its catwalk
+  // over them), its corner's; the workshop; the welder's base and its girder; the
+  // foreman robot; a worker)
+  lavaprop: {
+    1: [20, 5.2],
+    2: [
+      [-13, -0.2, 7, 5],
+      [0.2, 13, 5, 7],
+      [-0.5, 0.5, 5.5, 5.5],
+    ],
+    4: [15.5, 9.5],
+    8: [
+      [0, 0, 3.2, 3.2],
+      [0, 9, 8, 1.3],
+    ],
+    16: 3.4,
+    32: 1.2,
   },
 };
 /**
