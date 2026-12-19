@@ -5,6 +5,10 @@ import { AudioService } from "../../../engine/services/audio.service";
 import { DriverService } from "../../../engine/services/driver.service";
 import { Driver } from "../../../engine/models/driver";
 import { DriverStats } from "../../../engine/models/driverStats";
+import {
+  GamepadService,
+  PAD,
+} from "../../../engine/services/gamepad.service";
 
 const SILENT = {
   setVolumes: () => undefined,
@@ -175,5 +179,65 @@ describe("HubArenaChoiceComponent", () => {
     expect(launched).toHaveBeenCalledTimes(1);
     key(component, "Escape");
     expect(closed).toHaveBeenCalledTimes(1);
+  });
+
+  it("works with a pad: its buttons give the keyboard's keys", async () => {
+    // (the pad's service sends the menus' keys to the focused element; the hub's
+    // page hands them to the panel: here, straight to it)
+    const pad = TestBed.inject(GamepadService);
+    const sent: KeyboardEvent[] = [];
+    const listener = (event: Event) => {
+      sent.push(event as KeyboardEvent);
+      component.onKey(event as KeyboardEvent);
+    };
+    document.addEventListener("keydown", listener);
+    const launched = vi.fn();
+    const closed = vi.fn();
+    component.launched.subscribe(launched);
+    component.closed.subscribe(closed);
+    state.arenaGame.set("battle");
+    try {
+      pad["press"](PAD.RB, false);
+      await fixture.whenStable();
+      expect(
+        element.querySelector(".param.focused .param-label")?.textContent,
+      ).toBe(component.settings()[1].label);
+      pad["press"](PAD.LB, false);
+      await fixture.whenStable();
+      expect(
+        element.querySelector(".param.focused .param-label")?.textContent,
+      ).toBe(component.settings()[0].label);
+      pad.sendKey("ArrowDown", "ArrowDown");
+      await fixture.whenStable();
+      expect(component.game().id).toBe("survival");
+      pad["press"](PAD.A, false);
+      expect(launched).toHaveBeenCalledTimes(1);
+      pad["press"](PAD.B, false);
+      expect(closed).toHaveBeenCalledTimes(1);
+      expect(sent.map((event) => event.key)).toEqual([
+        "Tab",
+        "Tab",
+        "ArrowDown",
+        "Enter",
+        "Escape",
+      ]);
+    } finally {
+      document.removeEventListener("keydown", listener);
+    }
+  });
+
+  it("shows the pad's buttons once a pad is used, the keyboard's keys else", async () => {
+    state.arenaGame.set("battle");
+    await fixture.whenStable();
+    const hints = () =>
+      Array.from(element.querySelectorAll(".keys .key-hint")).map((hint) =>
+        hint.textContent?.trim(),
+      );
+    expect(hints()).toContain("TabRéglage");
+    expect(element.querySelector(".keys kbd")).not.toBeNull();
+    TestBed.inject(GamepadService).active.set(true);
+    await fixture.whenStable();
+    expect(element.querySelectorAll(".keys .pad-glyph").length).toBe(5);
+    expect(element.querySelector(".keys kbd")).toBeNull();
   });
 });

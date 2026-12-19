@@ -256,7 +256,7 @@ button {
   position: relative;
   flex: 0 1 330px;
   min-height: 120px;
-  background: center / cover no-repeat;
+  overflow: hidden;
 
   // (its bottom melting into the card)
   &::after {
@@ -1355,6 +1355,99 @@ button {
 
 @media (prefers-reduced-motion: reduce) {
   .arena-choice {
+    animation: none;
+  }
+}
+
+// ---- Motion: short, transform and opacity only (none when asked for less) ----
+
+.shot-img {
+  position: absolute;
+  inset: 0;
+  background: center / cover no-repeat;
+  animation: shot-zoom 0.4s ease-out both;
+}
+
+.game {
+  animation: rise 0.3s ease-out both;
+  animation-delay: calc(var(--i, 0) * 40ms + 60ms);
+}
+
+.param {
+  animation: rise 0.3s ease-out both;
+  animation-delay: calc(var(--i, 0) * 50ms + 220ms);
+}
+
+.card-head,
+.description,
+.rules {
+  animation: card-in 0.3s ease-out both;
+}
+
+.description {
+  animation-delay: 40ms;
+}
+
+.rules {
+  animation-delay: 80ms;
+}
+
+.param-value {
+  animation: value-pop 0.25s ease-out;
+}
+
+.card {
+  animation: card-in 0.35s ease-out both;
+}
+
+.cta {
+  animation: cta-pulse 2.4s ease-in-out 0.6s infinite;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateX(14px);
+  }
+}
+
+@keyframes shot-zoom {
+  from {
+    opacity: 0.6;
+    transform: scale(1.08);
+  }
+}
+
+@keyframes value-pop {
+  from {
+    opacity: 0.4;
+    transform: scale(1.18);
+  }
+}
+
+@keyframes cta-pulse {
+  50% {
+    transform: scale(1.03);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shot-img,
+  .game,
+  .param,
+  .card,
+  .card-head,
+  .description,
+  .rules,
+  .param-value,
+  .cta {
     animation: none;
   }
 }

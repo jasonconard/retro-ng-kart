@@ -36,6 +36,7 @@
         @for (item of games; track item.id) {
           <button
             class="game"
+            [style.--i]="$index"
             type="button"
             role="radio"
             tabindex="-1"
@@ -60,6 +61,9 @@
         @if (settings().length) {
           <span class="key-hint"><app-key-cap key="← →" />Régler</span>
         }
+        @if (settings().length > 1) {
+          <span class="key-hint"><app-key-cap key="Tab" />Réglage</span>
+        }
         <span class="key-hint"><app-key-cap key="↵" />Lancer</span>
         <button class="key-hint" type="button" tabindex="-1" (click)="close()">
           <app-key-cap key="Échap" />Retour
@@ -68,13 +72,21 @@
     </div>
 
     <section class="card">
-      <div class="shot" [style.background-image]="'url(' + arena().image + ')'">
+      <div class="shot">
+        <!-- (zoomed in again at each game picked) -->
+        @for (shown of [game()]; track shown.id) {
+          <span
+            class="shot-img"
+            [style.background-image]="'url(' + arena().image + ')'"
+          ></span>
+        }
         <span class="shot-chip"
           ><app-icon name="map-pin" />{{ arenaChip() }}</span
         >
         <span class="badge"><app-icon [name]="game().icon" /></span>
       </div>
       <div class="body">
+        @for (shown of [game()]; track shown.id) {
         <div class="card-head">
           <div class="card-titles">
             <span class="game-eyebrow"
@@ -100,6 +112,7 @@
             </div>
           }
         </div>
+        }
         <div class="chips">
           @for (chip of chips(); track chip.text) {
             <span class="chip"
@@ -113,6 +126,7 @@
             @for (setting of settings(); track setting.id; let i = $index) {
               <div
                 class="param"
+                [style.--i]="i"
                 role="group"
                 [attr.aria-label]="setting.label"
                 [class.focused]="i === focusedRow()"
@@ -123,9 +137,13 @@
                 /></span>
                 <span class="param-texts">
                   <span class="param-label">{{ setting.label }}</span>
-                  <span class="param-value">{{
-                    setting.options[values()[setting.id] ?? 0]
-                  }}</span>
+                  <!-- (pops at each change) -->
+                  @for (
+                    value of [values()[setting.id] ?? 0];
+                    track value
+                  ) {
+                    <span class="param-value">{{ setting.options[value] }}</span>
+                  }
                 </span>
                 <button
                   class="param-step prev"
