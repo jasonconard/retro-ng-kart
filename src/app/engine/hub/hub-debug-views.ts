@@ -26,6 +26,8 @@ import type { PowerId } from "../models/power";
  * (on WebGPU), or `hubDebug.nodes()` (`"webgpu"`: kept for the tab's session, the
  * page reloaded; `hubDebug.nodes(false)`: the setting's again).
  * A talking character: `hubDebug.npc("brumaire")` (the kart before it, turned to it).
+ * A rare animal: `hubDebug.rare("renard-blanc")` (the night and the fog forced, the
+ * kart put in front of it).
  * The heat haze: `hubDebug.haze(1)` (forced, 0..1; no argument: the lava's).
  * Lava Works' rising lava: `hubDebug.lava("warn")` ("low", "warn", "high"; no
  * argument: its cycle's again).
@@ -414,6 +416,8 @@ export interface HubDebugHost {
   debugHour(hour: number | null, frozen?: boolean): string;
   /** A weather forced where one stands (null: the island's own again) */
   debugWeather(weather: string | null): string;
+  /** A rare animal shown: its night and its mist forced, the kart put near it */
+  debugRare(id: string): Promise<string>;
   /** The heat haze forced (0..1; null: the lava's again) */
   debugHaze(amount: number | null): string;
   /** The rising lava's phase forced (null: its cycle's again) */
@@ -457,6 +461,9 @@ export function installHubDebug(host: HubDebugHost) {
     hour: (hour: number | null = null, frozen = false) =>
       host.debugHour(hour, frozen),
     weather: (weather: string | null = null) => host.debugWeather(weather),
+    // (a rare animal at once: its night and its mist, the kart near it,
+    // `hubDebug.rare("renard-blanc")`)
+    rare: (id = "renard-blanc") => host.debugRare(id),
     // (the heat haze forced, `hubDebug.haze(1)`; no argument: the lava's again)
     haze: (amount: number | null = null) => host.debugHaze(amount),
     // (Lava Works' rising lava forced, `hubDebug.lava("high")`; no argument: its

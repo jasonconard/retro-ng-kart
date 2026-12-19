@@ -46,6 +46,7 @@ from mars_base import check as check_mars_base
 from alpine_north import check as check_alpine_north
 from north_relief import check as check_north_relief
 from highlands_west import check as check_highlands_west
+from rare_fauna import check as check_rare_fauna
 from open_lands import check as check_open_lands
 from biome_fauna import check as check_biome_fauna
 from treant import check as check_treants
@@ -1131,6 +1132,11 @@ def main():
     # the hot springs' pools, the torii along the shrine's path
     more, west_report = check_highlands_west(info, h, a, biomes, props)
     report["north-west heights"] = west_report.get("north-west", "")
+    problems += more
+    # The rare animals (rare_fauna.py): the white fox's places by its shrine, on dry
+    # ground off the roads, clear of the props
+    more, rare_report = check_rare_fauna(info, h, a, props)
+    report["rare fauna"] = rare_report.get("rare fauna", "")
     problems += more
     # The open lands' places (open_lands.py): each place a site, its pieces on level
     # ground off the roads and the water, a path reaching it; the ducks on the lake

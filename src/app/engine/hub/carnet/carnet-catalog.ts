@@ -5,7 +5,8 @@
  * south-west's Mars four, the north mountain's six (its rope bridge among them), the
  * north-west heights' four, the open lands' five, Lava Works' crater) and the wildlife
  * (39 species, the poorest biomes' pigeons, fire salamanders and giant snails the last
- * ones, and two curiosities out of the total: the wisps, Gorge rouage's airship).
+ * ones, and two curiosities out of the total: the wisps, Gorge rouage's airship; and
+ * the rare animals, apart too: the white fox).
  * Coordinates in map px (28 672 × 20 480).
  * Its points are named as on the big map (island-places.ts: the lighthouses' stamps,
  * the villages, oases, colossi... of a place).
@@ -923,7 +924,9 @@ export type CarnetFaunaGroup =
   | "jungle"
   | "montagne"
   | "desert"
-  | "gorge";
+  | "gorge"
+  // (the rare animals: out at their own hours and weathers only, counted apart)
+  | "rare";
 
 export const CARNET_FAUNA_GROUPS: readonly {
   id: CarnetFaunaGroup;
@@ -938,6 +941,7 @@ export const CARNET_FAUNA_GROUPS: readonly {
   { id: "montagne", name: "Montagnes et neiges" },
   { id: "desert", name: "Désert et volcan" },
   { id: "gorge", name: "Gorge rouage" },
+  { id: "rare", name: "✦ Animaux rares" },
 ];
 
 /** A species' picto (carnet-picto.component.ts) */
@@ -1006,6 +1010,19 @@ export interface CarnetSpecies {
   curiosity?: boolean;
   /** Only seen at night (or by day): the wildlife's own hours */
   hours?: "day" | "night";
+  /**
+   * A rare animal's (group `rare`): its hint, the poem on its stele (read: shown on its
+   * card while not seen), the region its stele hides in, the conditions it shows in
+   */
+  hint?: string;
+  hintRegion?: CarnetRegionId;
+  conditions?: readonly CarnetCondition[];
+}
+
+/** A rare animal's condition (its card's chips): its icon (lucide), its words */
+export interface CarnetCondition {
+  icon: string;
+  label: string;
 }
 
 export const CARNET_SPECIES: readonly CarnetSpecies[] = [
@@ -1513,11 +1530,36 @@ export const CARNET_SPECIES: readonly CarnetSpecies[] = [
     curiosity: true,
     hours: "night",
   },
+  {
+    // (the first rare animal: by its shrine on a misty night only, hub-rare-fox.ts;
+    // its places tools/hub/rare_fauna.py; its stele's poem, its hint)
+    id: "renard-blanc",
+    name: "Renard blanc",
+    group: "rare",
+    description: "Il brille d'un éclat azur et éclaire autour de lui.",
+    where: "Sanctuaire du Renard blanc, les nuits de brume",
+    picto: "fox",
+    tint: "#1a3a5a",
+    variants: [],
+    hours: "night",
+    hint: "Quand la brume couvre les cerisiers endormis, une lueur d'azur veille au seuil du sanctuaire. Viens sans bruit, à l'heure où les lanternes s'éteignent.",
+    hintRegion: "sakura",
+    conditions: [
+      { icon: "moon", label: "La nuit" },
+      { icon: "cloud-fog", label: "Brume" },
+      { icon: "landmark", label: "Sanctuaire du Renard blanc" },
+    ],
+  },
 ];
 
-/** The species counted in the total (not the curiosities) */
+/** The rare animals (group `rare`): counted apart, as the curiosities */
+export const CARNET_RARE_SPECIES = CARNET_SPECIES.filter(
+  (species) => species.group === "rare"
+);
+
+/** The species counted in the total (not the curiosities, nor the rare animals) */
 export const CARNET_COUNTED_SPECIES = CARNET_SPECIES.filter(
-  (species) => !species.curiosity
+  (species) => !species.curiosity && species.group !== "rare"
 );
 
 /**

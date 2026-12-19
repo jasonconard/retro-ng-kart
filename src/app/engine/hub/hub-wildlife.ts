@@ -289,27 +289,46 @@ const deerSpot = (k: number, seed: number) => ({
 
 // ---- The fox: trotting round, slowing down to sniff ----
 
-/** A fox facing +x: ~9 long with its brush */
-function fox(b: LowPolyBuilder, part: Part) {
+/** A fox's colors: its coat, its pale chest and muzzle, its dark ears, nose, legs, its brush */
+export interface FoxCoat {
+  coat: string;
+  pale: string;
+  dark: string;
+  brush: string;
+}
+
+/** The red fox's (the woods' and the meadows') */
+const RED_FOX: FoxCoat = {
+  coat: "#e0843a",
+  pale: FUR_PALE,
+  dark: DARK,
+  brush: "#d6742e",
+};
+
+/**
+ * A fox facing +x: ~9 long with its brush (`coat`: its colors, the red fox's; the
+ * white fox of the shrine's, hub-rare-fox.ts)
+ */
+export function fox(b: LowPolyBuilder, part: Part, coat: FoxCoat = RED_FOX) {
   part(0, BODY, () => {
-    b.box([0, 0, 1.4], 4.4, 1.5, 1.5, 0, "#e0843a");
-    b.box([1.8, 0, 1.25], 1, 1.3, 1.2, 0, FUR_PALE);
-    b.box([2.9, 0, 2.2], 1.5, 1.5, 1.3, 0, "#e0843a");
-    b.prism([3.5, 0, 2.7], [4.8, 0, 2.5], 0.48, 0.15, 4, FUR_PALE, DARK);
+    b.box([0, 0, 1.4], 4.4, 1.5, 1.5, 0, coat.coat);
+    b.box([1.8, 0, 1.25], 1, 1.3, 1.2, 0, coat.pale);
+    b.box([2.9, 0, 2.2], 1.5, 1.5, 1.3, 0, coat.coat);
+    b.prism([3.5, 0, 2.7], [4.8, 0, 2.5], 0.48, 0.15, 4, coat.pale, coat.dark);
     for (const y of [-0.5, 0.5]) {
-      b.tri([2.5, y, 3.5], [3.1, y, 3.5], [2.8, y * 1.2, 4.5], DARK, true);
+      b.tri([2.5, y, 3.5], [3.1, y, 3.5], [2.8, y * 1.2, 4.5], coat.dark, true);
     }
   });
   part(0, LIMB, () => {
     for (const x of [-1.6, 1.6]) {
       for (const y of [-0.5, 0.5]) {
-        b.prism([x, y, -0.3], [x, y, 1.5], 0.22, 0.28, 4, DARK);
+        b.prism([x, y, -0.3], [x, y, 1.5], 0.22, 0.28, 4, coat.dark);
       }
     }
   });
   part(0, TAIL, () => {
-    b.prism([-2.1, 0, 2.3], [-4.2, 0, 2.8], 0.45, 0.85, 5, "#d6742e");
-    b.prism([-4.2, 0, 2.8], [-5.3, 0, 3], 0.85, 0.2, 5, FUR_PALE);
+    b.prism([-2.1, 0, 2.3], [-4.2, 0, 2.8], 0.45, 0.85, 5, coat.brush);
+    b.prism([-4.2, 0, 2.8], [-5.3, 0, 3], 0.85, 0.2, 5, coat.pale);
   });
 }
 

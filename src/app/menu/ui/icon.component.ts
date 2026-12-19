@@ -23,6 +23,8 @@ import {
   LucideCircleOff,
   LucideCloud,
   LucideCloudRain,
+  LucideCloudFog,
+  LucideLandmark,
   LucideDroplets,
   LucideCoins,
   LucideCpu,
@@ -224,6 +226,8 @@ const ICONS: Record<string, LucideIcon> = {
   "rotate-cw": LucideRotateCw,
   clock: LucideClock,
   navigation: LucideNavigation,
+  "cloud-fog": LucideCloudFog,
+  landmark: LucideLandmark,
 };
 
 /** A Lucide icon by name: `<app-icon name="flag" />`, sized by the font size. */

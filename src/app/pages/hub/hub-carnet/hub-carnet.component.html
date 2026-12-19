@@ -82,6 +82,7 @@
             data-nav
             [class.on]="side() === item.id"
             [class.done]="item.found === item.total"
+            [class.rare]="item.id === 'rare'"
             [attr.aria-pressed]="side() === item.id"
             [attr.title]="item.name"
             (click)="setSide(item.id)"
@@ -101,6 +102,7 @@
               data-nav
               [attr.data-card]="entry.id"
               [class.unknown]="!entry.found"
+              [class.rare]="!!entry.rare"
               [class.fresh]="entry.fresh"
               [attr.aria-disabled]="!entry.found"
               [attr.aria-label]="
@@ -124,6 +126,40 @@
                     /></span>
                   }
                 </span>
+              } @else if (entry.rare; as rare) {
+                <!-- design « 11 · Faune rare », « 3 · Carnet · animaux rares »: its
+                  hint not found, its hint read (its conditions), seen (its drawing) -->
+                <span
+                  class="thumb rare-thumb"
+                  [class.hinted]="rare.hintRead && !entry.found"
+                  [class.seen]="entry.found"
+                >
+                  @if (entry.found) {
+                    <app-carnet-rare-fox />
+                    <span class="rare-badge">✦ Rare</span>
+                  } @else if (rare.hintRead) {
+                    <span class="rare-mark" aria-hidden="true"
+                      ><app-icon name="sparkles"
+                    /></span>
+                    <span class="conditions">
+                      @for (
+                        condition of rare.conditions;
+                        track condition.label
+                      ) {
+                        <span class="condition"
+                          ><app-icon [name]="condition.icon" />{{
+                            condition.label
+                          }}</span
+                        >
+                      }
+                    </span>
+                  } @else {
+                    <span class="rare-ask" aria-hidden="true"
+                      ><app-icon name="circle-help"
+                    /></span>
+                    <span class="rare-region">{{ rare.region }}</span>
+                  }
+                </span>
               } @else {
                 <span class="thumb picto" [style.--tint]="entry.tint">
                   <app-carnet-picto [picto]="entry.picto!" />
@@ -137,7 +173,16 @@
               }
               <span class="card-body">
                 <b class="card-name">{{ entry.found ? entry.name : "???" }}</b>
-                <span class="card-sub">{{ sub(entry) }}</span>
+                @if (entry.rare && entry.found) {
+                  <span class="rare-seen">{{ entry.rare.seen }}</span>
+                  <span class="rare-sub">{{ entry.species?.description }}</span>
+                } @else if (entry.rare) {
+                  <span class="rare-sub" [class.poem]="entry.rare.hintRead">{{
+                    sub(entry)
+                  }}</span>
+                } @else {
+                  <span class="card-sub">{{ sub(entry) }}</span>
+                }
               </span>
             </button>
           } @empty {

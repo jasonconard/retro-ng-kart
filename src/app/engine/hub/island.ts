@@ -214,6 +214,11 @@ export interface IslandInfo {
    * (chunks.ts: their models drawn afar, hub-props.ts farRoofSpireParts)
    */
   towers?: [number, number, number, number][];
+  /**
+   * The rare animals' places (tools/hub/rare_fauna.py; hub-rare-fox.ts): a species'
+   * spots [x, y, turn] (map px, degrees as a prop's)
+   */
+  rareFauna?: { species: string; spots: [number, number, number][] }[];
   rivers: [number, number][][];
   /**
    * The big rivers' fords (tools/hub/fords.py: shallow from bank to bank): x, y, the

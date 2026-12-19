@@ -392,6 +392,62 @@ describe("Carnet de l'île", () => {
     expect(carnet.hintsRead().size).toBe(0);
   });
 
+  describe("rare animals", () => {
+    const FOX = { species: "renard-blanc", variant: 0, key: "renard-blanc" };
+
+    it("reads a hint once, kept in the save", () => {
+      expect(carnet.hintsRead().has("renard-blanc")).toBe(false);
+      expect(carnet.readHint("renard-blanc")).toBe(true);
+      expect(carnet.readHint("renard-blanc")).toBe(false);
+      expect(carnet.hintsRead().has("renard-blanc")).toBe(true);
+      expect(
+        JSON.parse(localStorage.getItem(CARNET_STORAGE_KEY)!).hints
+      ).toEqual(["renard-blanc"]);
+    });
+
+    it("migrates a save from before the hints (none read), drops bad ones", () => {
+      localStorage.setItem(
+        CARNET_STORAGE_KEY,
+        JSON.stringify({ places: {}, species: {} })
+      );
+      carnet.import(JSON.parse(localStorage.getItem(CARNET_STORAGE_KEY)!));
+      expect(carnet.snapshot().hints).toEqual([]);
+      carnet.import({ places: {}, species: {}, hints: ["renard-blanc", 3] });
+      expect(carnet.snapshot().hints).toEqual(["renard-blanc"]);
+      // (an animal seen later keeps the hints read)
+      carnet.observe(0, 0, MOMENT, [FOX]);
+      expect(carnet.snapshot().hints).toEqual(["renard-blanc"]);
+    });
+
+    it("tells the white fox in azure, counted apart from the animals", () => {
+      const notices = TestBed.inject(NoticeService);
+      carnet.observe(6950, 2500, MOMENT, [FOX]);
+      const card = notices.shown()[0];
+      expect(card).toEqual(
+        expect.objectContaining({
+          kind: "species",
+          tone: "rare",
+          eyebrow: "Animal rare découvert",
+          name: "Renard blanc",
+        })
+      );
+      expect(card.zone).toEqual(
+        expect.objectContaining({
+          name: "Animaux rares",
+          places: { found: 0, total: 0 },
+          animals: { found: 1, total: 1 },
+          complete: false,
+        })
+      );
+      expect(carnet.species()["renard-blanc"].weather).toBe("Beau temps");
+      expect(carnet.speciesFound()).toBe(0);
+      expect(carnet.speciesTotal).toBe(40);
+      // (once)
+      carnet.observe(6950, 2500, MOMENT, [FOX]);
+      expect(notices.shown().length + notices.waitingCount()).toBe(2);
+    });
+  });
+
   it("measures only the grid's nearby cells", () => {
     const grid = new PlaceGrid(CARNET_PLACES);
     const v = place("village").points[0];
