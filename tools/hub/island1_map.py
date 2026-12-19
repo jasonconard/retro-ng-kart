@@ -110,7 +110,7 @@ from tina_ring import dress_tina, flood_light
 from urban_tour import dress_urban_tour, square_light
 from valhalla_decor import dress_crater, light_layer as crater_light
 from lava_arch import decal as lava_arch_decal, lay as lay_lava_arch
-from lava_walls import dress as dress_lava_walls
+from lava_walls import dress as dress_lava_walls, settle_rocks as settle_lava_rocks
 from lava_floor import dress as dress_lava_floor
 from lava_hazards import group as lava_hazards_group
 from valhalla_detour import lay_detour
@@ -3833,6 +3833,9 @@ def export(data, out_dir, holes=()):
     # pennant, a cairn in the stony biomes; after the animals: they move nothing)
     props += place_ford_marks(fin, names, props, PROP_TYPES, fords, all_roads,
                               road_halves, CELL, SEED + 2890)
+    # The rocks and boulders on Lava Works' crater's walls on the heights as written
+    # (lava_walls.py): those hanging off the steep slope removed
+    props = settle_lava_rocks(props, PROP_TYPES, hq * HEIGHT_UNIT, CELL)
     # The props driven onto (platforms.py): their strips and surfaces, the jumps of
     # their own placed, their landings cleared (last of the props, on the heights as
     # written: every other prop stays where it was)

@@ -2762,9 +2762,14 @@ numbers: SEED + 8100 (the scree's clumps, the workers' turns).
   its hue's lift code over KIT_SPAN 64; facing along it or over a rail). `check`: 4 at
   least lifted;
 - 2 gantry cranes on the crest (GANTRIES, `lavaworks` 8, 25 and 110 degrees, along it);
-- the scree (SCREE_*): ~110 dark rocks and boulders (tint 4) on the wall's lowest slope
-  (26..70 px past its foot), none by the plunge, the tunnel, the track's tower wall
-  (138..158) nor the falls;
+- the scree (SCREE_*): ~50 dark rocks and boulders (tint 4) on the wall's level spots
+  only (its benches, its ledge: 20..180 px past its foot, SCREE_TRIES spots tried each,
+  level within SCREE_LEVEL px per px of the rock's radius), none by the plunge, the
+  tunnel, the track's tower wall (138..158), the falls nor the pieces; `settle_rocks`
+  (on the heights as written, before platforms.py) removes any rock or boulder on the
+  walls hanging off the slope (the scree, the island's own: they stood on their middle,
+  their downhill side in the air, read as floating blocks or holes), and the check
+  fails on one;
 - the light (`light_spots`, added to `volcano_crater.light`: no glow light more): the
   falls (foot and part way up), the furnaces' tapholes, the workshops.
 

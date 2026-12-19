@@ -107,6 +107,7 @@ Performance mobile de Lava Works (mesurée sur Mac, Chrome WebGPU, profils Tél�
 | Flanc sud-est, hors de l'axe (25 200, 7 200) | 501 k / 167 | 398 k / 159 |
 
 Sur Téléphone : départ 277 k / 99 → 219 k / 109, spirale 344 k → 311 k, belvédère 329 k → 307 k, bouche du tunnel 345 k → 298 k, flanc sud-est 346 k / 126 → 262 k / 121 (village 263 k / 126). Le prix : une quinzaine d'appels de plus dans le cratère (un par pièce vue de loin), loin du budget.
+Lava Works, retouches après la recette : le rideau de fonte d'une poche s'efface quand la caméra s'en approche ou passe dedans (presque transparent à moins de 10 px, entier à 50 px ; chaque caméra le sien, les autres joueurs le voient entier), il est aussi plus fin et un peu moins opaque ; le coup reste le même. Les éboulis sombres des parois du cratère ne sont plus posés que sur les replats (corniches, terrasses) : sur la pente raide ils flottaient d'un côté et ressemblaient à des trous ; tout rocher des parois qui pend sur la pente est retiré, et le contrôle de l'île le signale. La nuit, de loin, une lueur orange douce monte au-dessus du rebord du cratère (une ellipse tournée vers la caméra, ~380 triangles, un appel de dessin, effacée à moins de 1 900 px du cratère et le jour) ; réglages `CRATER_HALO` dans `engine/hub/hub-crater.ts`.
 
 L'île est générée hors ligne par les outils Python de `tools/hub/` (`python3 tools/hub/island1_map.py --export`) ; leur mode d'emploi est dans [tools/hub/README.md](tools/hub/README.md).
 

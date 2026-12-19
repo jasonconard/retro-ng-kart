@@ -115,12 +115,20 @@ SLOPE_ZERO, SLOPE_CODES, LIFT_ZERO = 64, 128, 32
 # --- The gantry cranes on the crest (degrees, px from its outer edge, CREST_R)
 GANTRIES = [(25.0, -40.0), (110.0, -40.0)]
 
-# --- The scree: a clump every (degrees), its rocks (from, to), across the wall's
-#: lowest slope (px from its foot: from, to); none within these spans (degrees: the
-#: plunge's foot, the forges' tunnel, the tower's wall of the track) nor by a fall
+# --- The scree: a clump every (degrees), its rocks (from, to), on the wall's level
+#: spots only (px from its foot: from, to; the benches, the ledge: a rock on the steep
+#: wall stood on its middle, its downhill side hanging in the air), SCREE_TRIES spots
+#: tried for each; none within these spans (degrees: the plunge's foot, the forges'
+#: tunnel, the tower's wall of the track) nor by a fall
 SCREE_STEP = 6.0
 SCREE_ROCKS = (2, 5)
-SCREE_ACROSS = (26.0, 70.0)
+SCREE_ACROSS = (20.0, 180.0)
+SCREE_TRIES = 8
+#: A rock's ground: level within this many px per px of its radius (round it, at its
+#: blob's edge: lowpoly.ts rock 6, boulder 10 model units); the same for any rock or
+#: boulder on the walls (check: none hanging off the slope)
+SCREE_LEVEL = 0.35
+ROCK_RADIUS = {"rock": 6.0, "boulder": 10.0}
 SCREE_OFF = [(292.0, 328.0), (50.0, 76.0), (138.0, 158.0)]
 SCREE_TINT = 4
 #: px round a fall kept clear of scree (its pool)
@@ -304,6 +312,16 @@ def light_spots():
     return spots
 
 
+def rock_tilt(ground, kind, x, y, scale):
+    """A rock's or a boulder's ground's rise and fall round it (px, at its blob's edge;
+    `ground(x, y)`: the ground's height) and the most allowed (SCREE_LEVEL)"""
+    reach = ROCK_RADIUS[kind] * DRAWN * scale / 100.0
+    g = ground(x, y)
+    tilt = max(abs(ground(x + reach * math.cos(t), y + reach * math.sin(t)) - g)
+               for t in np.linspace(0, 2 * math.pi, 9)[:-1])
+    return tilt, SCREE_LEVEL * reach
+
+
 def dress(fin, cell, prop_types, props):
     """The walls' and the rim's pieces laid (see above; the natural props under them
     removed). Returns the props"""
@@ -359,22 +377,34 @@ def dress(fin, cell, prop_types, props):
     for deg, inside in GANTRIES:
         x, y = _wall_px(deg, vc.CREST_R + inside)
         put(works, x, y, 100, _turn_in(deg), GANTRY, "gantry")
-    # The scree on the wall's lowest slope
+    # The scree on the wall's level spots (its benches, its ledge), clear of the pieces
+    def ground(x, y):
+        return float(vc._height(h, cell, x, y)[0])
+
     falls = [_fall_lip(deg) for deg in FALLS]
+    pieces = list(clear)
     for deg in np.arange(0.0, 360.0, SCREE_STEP):
         deg = float(deg + rng.uniform(-SCREE_STEP / 3, SCREE_STEP / 3))
         count = int(rng.integers(*SCREE_ROCKS))
         if any(a0 <= deg % 360 <= a1 for a0, a1 in SCREE_OFF):
             continue
         for _ in range(count):
-            d = deg + rng.uniform(-1.6, 1.6)
-            x, y = _wall_px(d, vc.FLOOR_R + rng.uniform(*SCREE_ACROSS))
-            if min(math.hypot(x - fx, y - fy) for fx, fy in falls) < SCREE_FALL:
-                continue
             big = rng.uniform() < 0.4
             scale = rng.uniform(90, 160) if big else rng.uniform(70, 140)
-            put(boulder if big else rock, x, y, scale, rng.integers(360), SCREE_TINT,
-                "rock")
+            kind = "boulder" if big else "rock"
+            turn = rng.integers(360)
+            for _ in range(SCREE_TRIES):
+                d = deg + rng.uniform(-1.6, 1.6)
+                x, y = _wall_px(d, vc.FLOOR_R + rng.uniform(*SCREE_ACROSS))
+                if min(math.hypot(x - fx, y - fy) for fx, fy in falls) < SCREE_FALL:
+                    continue
+                if any(math.hypot(x - px, y - py) < r for px, py, r in pieces):
+                    continue
+                tilt, most = rock_tilt(ground, kind, x, y, scale)
+                # (a margin: the island's heights written rounded, eased after)
+                if tilt <= most * 0.7:
+                    put(boulder if big else rock, x, y, scale, turn, SCREE_TINT, "rock")
+                    break
     # (the natural props under them removed; none of the pieces on a road or a tunnel)
     natural = {prop_types.index(t) for t in NATURAL if t in prop_types}
     spots = np.array([(x, y) for x, y, _ in clear])
@@ -401,6 +431,32 @@ def dress(fin, cell, prop_types, props):
               len(out) - len(laid), "/".join("%.0f" % t for t in tops),
               "/".join("%.0f" % d for d in drops), len(props) - len(kept)))
     return kept + laid
+
+
+def settle_rocks(props, prop_types, h, cell):
+    """The rocks and boulders on the crater's walls (the scree, the island's own) on
+    the heights as written: those hanging off the slope removed (`h`: px). Returns the
+    props"""
+    vc = _ring()
+    from boost_pads import height_at
+
+    def ground(x, y):
+        return height_at(h, cell, x, y)
+
+    def hanging(p):
+        kind = prop_types[p[0]]
+        if kind not in ROCK_RADIUS:
+            return False
+        if not vc.FLOOR_R < math.hypot(p[1] - vc.CENTRE[0], p[2] - vc.CENTRE[1]) \
+                < vc.CREST_R:
+            return False
+        tilt, most = rock_tilt(ground, kind, p[1], p[2], p[3])
+        return tilt > most
+
+    kept = [p for p in props if not hanging(p)]
+    print("lava walls: %d rocks hanging off the walls' slope removed"
+          % (len(props) - len(kept)))
+    return kept
 
 
 def check(info, h, attrs, props):
@@ -467,6 +523,23 @@ def check(info, h, attrs, props):
         problems.append("lava walls: %d tall pieces under %.0f px over the rim, first "
                         "(%d, %d) %.0f px" % (len(low), RIM_OVER, low[0][0][1],
                                               low[0][0][2], low[0][1]))
+    # (the rocks and boulders on the walls: on level ground, none hanging off the slope)
+    def ground(x, y):
+        return height_at(h, cell, x, y)
+
+    rocks = [p for p in props if types[p[0]] in ROCK_RADIUS and
+             vc.FLOOR_R < radius(p) < vc.CREST_R]
+    hanging = []
+    for p in rocks:
+        tilt, most = rock_tilt(ground, types[p[0]], p[1], p[2], p[3])
+        if tilt > most:
+            hanging.append((p, tilt, most))
+    if hanging:
+        p, tilt, most = hanging[0]
+        problems.append("lava walls: %d rocks or boulders hanging off the walls' slope, "
+                        "first %s (%d, %d) %.0f px round it (%.0f at most)" % (
+                            len(hanging), types[p[0]], p[1], p[2], tilt, most))
+    report["lava walls' rocks"] = len(rocks)
     # (the catwalks' workers: lifted onto them)
     lifted = [p for p in mine if p[0] == kit and p[5] >= KIT_SPAN]
     if len(lifted) < 4:
