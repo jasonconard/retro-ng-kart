@@ -38,15 +38,32 @@ export interface BossEvents {
   died: boolean;
   /** The kart thrown back by the blow (px), if any (the staff's) */
   knock?: Point | null;
+  /** A burn (Wukong's embers): a heart lost, no spin, no shield */
+  burn?: boolean;
 }
 
 /** Where an object aimed at a boss goes: its middle, its height (px), its size */
 export type BossTarget = Point & { z: number; radius: number };
 
-/** A boss's marks on the arena's radar: its body (null: out of sight), its warning */
+/**
+ * A boss's marks on the arena's radar: its body (null: out of sight), its warning, its
+ * others (Wukong's clones: marked the same, never told apart)
+ */
 export interface BossRadarMarks {
   body: Point | null;
   warning: Point | null;
+  others?: Point[];
+}
+
+/** A tag over a point of the arena (`z` over its ground): Wukong's « CLONE · disparaît 10 s » */
+export type BossTag = Point & { z: number; text: string };
+
+/** Where an object aimed at the boss comes from (a missile: its place, its move) */
+export interface BossAimer {
+  x: number;
+  y: number;
+  vx?: number;
+  vy?: number;
 }
 
 export interface BossFoe {
@@ -63,8 +80,17 @@ export interface BossFoe {
   shift(waited: number): void;
   /** Hit by an object (a missile, a rock's blast). True: its health taken */
   struckBy(kind: "missile" | "rock", now: number): boolean;
-  /** Where a missile goes, null: out of reach now (nothing to home in on) */
-  target(): BossTarget | null;
+  /**
+   * Where a missile goes (`from`: the missile, the boss of several bodies picks the
+   * one it heads to), null: out of reach now (nothing to home in on)
+   */
+  target(from?: BossAimer): BossTarget | null;
+  /** Where its « Touchable » sights go (several bodies: each one that can be hurt) */
+  weakTargets?(now: number): BossTarget[];
+  /** A tag over the arena now (Wukong's vanished clone), null: none */
+  tag?(now: number): BossTag | null;
+  /** (x, y) is in a wall of its own (Wukong's rock spikes); a kart at `from` drives out */
+  solid?(x: number, y: number, from?: Point): boolean;
   /** A blast at (x, y) of `radius` reaches it */
   reached(x: number, y: number, radius: number): boolean;
   /** Something at (x, y), `z` over the ground, of `radius` touches its body (in 3D) */

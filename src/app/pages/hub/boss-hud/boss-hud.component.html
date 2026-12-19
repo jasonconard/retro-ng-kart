@@ -67,6 +67,15 @@
     @if (radar().serpent; as at) {
       <i
         class="radar-serpent"
+        [class.gold]="boss().id === 'wukong'"
+        [style.left.px]="44 + at.x * 36"
+        [style.top.px]="44 + at.y * 36"
+      ></i>
+    }
+    <!-- (Wukong's clones: marked as he is) -->
+    @for (at of radar().others; track $index) {
+      <i
+        class="radar-serpent gold"
         [style.left.px]="44 + at.x * 36"
         [style.top.px]="44 + at.y * 36"
       ></i>
@@ -107,12 +116,20 @@
   }
 }
 
-<!-- The « Touchable » sight over the boss while it can be hurt (placed by the hub) -->
-<div class="target" #target aria-hidden="true">
-  <i class="target-ring"></i>
-  <i class="tick n"></i><i class="tick s"></i><i class="tick w"></i
-  ><i class="tick e"></i>
-  <span class="target-label">TOUCHABLE</span>
+<!-- The « Touchable » sights over the boss while it can be hurt (placed by the hub;
+  one per body: Wukong's clones) -->
+@for (slot of targetSlots; track slot) {
+  <div class="target" #target aria-hidden="true">
+    <i class="target-ring"></i>
+    <i class="tick n"></i><i class="tick s"></i><i class="tick w"></i
+    ><i class="tick e"></i>
+    <span class="target-label">TOUCHABLE</span>
+  </div>
+}
+
+<!-- A clone touched: its tag where it vanished (placed by the hub; mock-up 4b) -->
+<div class="tag-slot" #tagSlot aria-hidden="true">
+  <span class="clone-tag"><app-icon name="ghost" /> {{ tagText }}</span>
 </div>
 
 <!-- Its help bubble over its head (placed by the hub; Wukong's mock-up 3b) -->
