@@ -1,5 +1,5 @@
 import { ArenaMarker, BombHud, OVER_KART, hudKart, seconds } from "./arena-hud";
-import { BufferGeometry, Mesh, MeshBasicMaterial } from "three";
+import { BufferGeometry, Mesh, MeshBasicMaterial, Object3D } from "three";
 import { Point } from "../models/point";
 import { Racer } from "../models/racer";
 import { LowPolyBuilder } from "../world/lowpoly";
@@ -10,13 +10,14 @@ import {
   ArenaMode,
   ArenaOutcome,
   KartRings,
+  MinimapMarker,
   ahead,
   fleePoint,
   nearestOf,
   randomPoint,
+  shiftWander,
 } from "./arena-mode";
 import { Puffs } from "./fx";
-import { MinimapMarker } from "../world/minimap";
 
 /** Held this long without passing it (ms), the bomb goes off */
 export const FUSE = 10_000;
@@ -28,6 +29,8 @@ const NO_RETURN = 2200;
 const ABOVE = 6.5;
 /** The AIs flee the holder closer than this (map pixels) */
 const FLEE_RANGE = 140;
+/** The holder this close to its prey goes right at it (map pixels) */
+const CLOSE_IN = 40;
 const WANDER_TIME = 2500;
 /** The holder goes faster (it would never catch anyone), refreshed this often (ms) */
 const HOLDER_BOOST = 1.3;
@@ -198,7 +201,12 @@ export class BombMode implements ArenaMode {
         racer,
         active.filter((other) => other !== racer && other !== giver)
       );
-      return prey ? ahead(prey) : this.roam(racer, now);
+      if (!prey) {
+        return this.roam(racer, now);
+      }
+      // (close by: right at it, a lead would have it circle round its prey)
+      const close = Math.hypot(prey.x - racer.x, prey.y - racer.y) < CLOSE_IN;
+      return close ? { x: prey.x, y: prey.y } : ahead(prey);
     }
     if (
       holder &&
@@ -339,6 +347,20 @@ export class BombMode implements ArenaMode {
       ])
     );
     return { title, ranking, scores, facts, stat: this.passed };
+  }
+
+  shift(_pausedAt: number, waited: number) {
+    // (the fuse: as far from going off as before the pause)
+    this.holdStart += waited;
+    this.passAt += waited;
+    this.boostAt += waited;
+    shiftWander(this.wander, waited);
+    this.puffs.shift(waited);
+  }
+
+  /** The ring under the holder, the blast (the bomb is in the scene from the start) */
+  samples(): Object3D[] {
+    return [this.rings.sample(), ...this.puffs.samples()];
   }
 
   dispose() {
