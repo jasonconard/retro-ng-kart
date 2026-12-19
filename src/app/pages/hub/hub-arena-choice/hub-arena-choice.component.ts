@@ -29,10 +29,39 @@ const ARTICLES: Partial<Record<ArenaGameInfo["id"], string>> = {
   flag: "le ",
 };
 
+/** A game's rule in two words: its tile on a phone (the mock-up « 13 · Arènes ») */
+const TAGS: Record<ArenaGameInfo["id"], string> = {
+  battle: "1 objet = 1 cœur",
+  survival: "Météorites",
+  bomb: "Patate chaude",
+  virus: "Évite le vert",
+  zone: "Premier dedans",
+  flag: "2 équipes",
+};
+
+/** Its 3 rules as short chips (a phone in landscape) */
+const CHIPS: Record<ArenaGameInfo["id"], [string, string, string]> = {
+  battle: ["3 ou 5 cœurs", "1 objet = 1 cœur", "2 à 5 min"],
+  survival: ["Météorites", "Zone qui rétrécit", "Dernier en vie"],
+  bomb: ["10 s de mèche", "1 choc = passée", "Le moins gagne"],
+  virus: ["1 contaminé", "1 contact", "2 à 5 min"],
+  zone: ["Zone au hasard", "Premier dedans", "5 points"],
+  flag: ["2 équipes", "Le drapeau", "3 prises"],
+};
+
+/** A setting's icon (its badge) */
+const SETTING_ICONS: Record<string, string> = {
+  hearts: "heart",
+  duration: "timer",
+  rivals: "users",
+  items: "package",
+};
+
 /**
  * An arena's entrance on the island: its game chosen over the frozen island
- * (design/retro-ng-kart.pen, "Entrée d'arène — choix du jeu"). The games on the left,
- * the one chosen on the right (its rules, its settings), the island's driver and kart.
+ * (design/roam-riders.pen, page « 13 · Arènes », « 1 · Choix du jeu » in 5 formats).
+ * The games on the left, the one chosen on the right (its picture, its rules, its
+ * settings), the island's driver and kart.
  * The game and the settings are the arena menu's ones (MenuStateService): the last
  * played preselected, Enter twice plays it again. The keys come from the hub's page
  * (onKey): ↑ ↓ the game, ← → the highlighted setting, Tab the next setting, Enter
@@ -62,7 +91,7 @@ export class HubArenaChoiceComponent implements OnDestroy {
   readonly values = this.state.arenaSettings;
   readonly driver = this.state.driver;
   readonly arena = computed<Place>(
-    () => ARENAS.find((arena) => arena.id === this.arenaId()) ?? ARENAS[0]
+    () => ARENAS.find((arena) => arena.id === this.arenaId()) ?? ARENAS[0],
   );
   /** "Cratère · Mesa · Tremplins" (the image's chip) */
   readonly arenaChip = computed(() => {
@@ -72,32 +101,60 @@ export class HubArenaChoiceComponent implements OnDestroy {
       .filter((part) => !/joueurs/.test(part));
     return [arena.name, ...meta.slice(1)].join(" · ");
   });
-  /** "Île · Désert · 8 joueurs" */
-  readonly where = computed(() =>
-    ["Île", this.place(), "8 joueurs"].filter(Boolean).join(" · ")
+  /** "Désert · 8 pilotes" (the rivals set, and the player) */
+  readonly where = computed(() => {
+    const rivals = ARENA_SETTINGS.find((setting) => setting.id === "rivals");
+    const at = this.values()["rivals"] ?? (rivals?.options.length ?? 1) - 1;
+    const count = Number(rivals?.options[at] ?? 7) + 1;
+    return [this.place(), `${count} pilotes`].filter(Boolean).join(" · ");
+  });
+  /** "Jeu 01 · Élimination" (and its objects, on a wide screen) */
+  readonly eyebrow = computed(() => {
+    const game = this.game();
+    return `Jeu ${this.index(game)} · ${game.kind}`;
+  });
+  readonly itemsLabel = computed(() =>
+    this.game().items ? "Objets" : "Sans objets",
   );
+  readonly chips = computed(() => {
+    const game = this.game();
+    return game.rules.map((rule, i) => ({
+      icon: rule.icon,
+      text: CHIPS[game.id][i],
+    }));
+  });
+  /** The settings' columns: 2 at most (a phone held upright: 3, or 2 × 2) */
+  readonly paramColumns = computed(() => Math.min(2, this.settings().length));
+  readonly paramColumnsUpright = computed(() => {
+    const count = this.settings().length;
+    return count === 4 ? 2 : Math.min(3, count);
+  });
   /** The game's settings only (as the arena menu) */
   readonly settings = computed<Setting[]>(() =>
     ARENA_SETTINGS.filter((setting) =>
-      this.game().settings.includes(setting.id)
-    )
+      this.game().settings.includes(setting.id),
+    ),
   );
   /** The setting ← → change */
   private readonly row = signal(0);
   readonly focusedRow = computed(() =>
-    Math.min(this.row(), this.settings().length - 1)
+    Math.min(this.row(), this.settings().length - 1),
   );
   readonly launchLabel = computed(() => {
     const game = this.game();
     return `Lancer ${ARTICLES[game.id] ?? "la "}${game.name}`;
   });
+  /** The island's driver's portrait */
+  readonly portrait = computed(
+    () => `assets/players/${this.driver().id}/head.png`,
+  );
 
   constructor() {
     this.sfx.setOverlay(true);
     afterNextRender(() =>
       this.host.nativeElement
         .querySelector<HTMLElement>(".arena-choice")
-        ?.focus({ preventScroll: true })
+        ?.focus({ preventScroll: true }),
     );
   }
 
@@ -108,6 +165,19 @@ export class HubArenaChoiceComponent implements OnDestroy {
   /** "01".."06" */
   index(game: ArenaGameInfo): string {
     return String(ARENA_GAMES.indexOf(game) + 1).padStart(2, "0");
+  }
+
+  tag(game: ArenaGameInfo): string {
+    return TAGS[game.id];
+  }
+
+  settingIcon(setting: Setting): string {
+    return SETTING_ICONS[setting.id] ?? "settings";
+  }
+
+  /** "1/2": the setting's value among its options */
+  position(setting: Setting): string {
+    return `${(this.values()[setting.id] ?? 0) + 1}/${setting.options.length}`;
   }
 
   select(game: ArenaGameInfo) {
@@ -168,6 +238,12 @@ export class HubArenaChoiceComponent implements OnDestroy {
     }
   }
 
+  /** A setting's arrow tapped: highlighted, one step */
+  stepSetting(row: number, step: number) {
+    this.row.set(row);
+    this.adjust(step);
+  }
+
   /** The highlighted setting's value, one step (kept within its options) */
   private adjust(step: number) {
     const setting = this.settings()[this.focusedRow()];
@@ -177,7 +253,7 @@ export class HubArenaChoiceComponent implements OnDestroy {
     const value = this.values()[setting.id] ?? 0;
     const next = Math.min(
       setting.options.length - 1,
-      Math.max(0, value + step)
+      Math.max(0, value + step),
     );
     this.setSetting(setting.id, next);
   }
