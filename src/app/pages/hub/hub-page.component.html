@@ -472,7 +472,6 @@
         (resumed)="resume()"
         (restart)="resume(); retryRace()"
         (giveUp)="leaveRace()"
-        (quit)="quitToTitle()"
       />
     } @else if (challenges.run(); as run) {
       <app-race-pause

@@ -535,20 +535,20 @@ describe("HubPageComponent: the pause menu", () => {
       const buttons = [
         ...element.querySelectorAll<HTMLButtonElement>("app-scores button"),
       ];
+      // (no « Quitter »: « Rejouer » at the left, « Continuer » at the right)
       expect(buttons.map((button) => button.textContent.trim())).toEqual([
-        "Continuer",
         "Rejouer",
-        "Quitter",
+        "Continuer",
       ]);
       // (during the appearance: a skip only; then the race again)
-      buttons[1].click();
+      buttons[0].click();
       expect(hub.retryRace).not.toHaveBeenCalled();
       now += 400;
-      buttons[1].click();
+      buttons[0].click();
       await fixture.whenStable();
       expect(hub.retryRace).toHaveBeenCalledTimes(1);
       // (« Continuer »: back to the island)
-      buttons[0].click();
+      buttons[1].click();
       await fixture.whenStable();
       expect(hub.endRace).toHaveBeenCalledTimes(1);
       expect(fixture.componentInstance.pauseOpen()).toBe(false);

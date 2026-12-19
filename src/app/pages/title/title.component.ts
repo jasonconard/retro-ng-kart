@@ -75,7 +75,7 @@ export class TitleComponent {
           this.update.state() === "ready"
             ? "title.updateReadySub"
             : "title.updatingSub",
-          { version },
+          { version }
         )
       : this.i18n.t("title.updatingSubUnknown");
   });
@@ -99,7 +99,7 @@ export class TitleComponent {
     }
     setTimeout(
       () => void this.router.navigate(known ? ["/hub"] : ["/atelier"]),
-      280,
+      280
     );
   }
 
