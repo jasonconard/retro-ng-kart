@@ -1,0 +1,25 @@
+<!-- Each heart on the arc, around the anchor (the point over the pilot's head) -->
+@for (heart of hearts(); track $index) {
+  <span
+    class="heart"
+    [class]="'heart ' + heart.state"
+    [style.transform]="
+      'translate(' +
+      heart.x +
+      'px, ' +
+      heart.y +
+      'px) rotate(' +
+      heart.rotate +
+      'deg)'
+    "
+  >
+    @if (heart.state === "burst") {
+      <i class="heart-flash"></i>
+    }
+    <svg viewBox="0 0 16 15" aria-hidden="true">
+      <path
+        d="M8 14.595c0 0-7.6-4.865-7.6-10.054 0-2.514 1.92-4.379 4.24-4.379 1.44 0 2.64 .73 3.36 1.865 .72-1.135 1.92-1.865 3.36-1.865 2.32 0 4.24 1.865 4.24 4.379 0 5.189-7.6 10.054-7.6 10.054z"
+      />
+    </svg>
+  </span>
+}

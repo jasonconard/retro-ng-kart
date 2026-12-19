@@ -270,6 +270,8 @@ export class HubPageComponent implements OnDestroy {
   private readonly arenaView = viewChild(HubArenaChoiceComponent);
   /** The pilots' tags' layer (a race, a battle on the island): placed by the hub */
   private readonly tagsView = viewChild(PilotTagsComponent);
+  /** A battle's HUD on the island: its hearts' arc placed by the hub */
+  private readonly raceHudView = viewChild(HubRaceHudComponent);
   /** A code to join at once (a link opened), given to the En ligne tab */
   readonly multiCode = signal<string | null>(null);
   /** The emotes' wheel: an online party on the island (not in a race on it) */
@@ -562,6 +564,11 @@ export class HubPageComponent implements OnDestroy {
     // (the pilots' tags over the karts: placed every frame by the island)
     effect(() => {
       this.hub.pilotTagLayer = this.tagsView()?.layer().nativeElement ?? null;
+    });
+    // (a battle: the player's hearts' arc over its kart, placed every frame too)
+    effect(() => {
+      this.hub.battleHeartsSlot =
+        this.raceHudView()?.arena()?.heartsArc()?.nativeElement ?? null;
     });
     // The challenges: their clock while the island shows, stopped under the pause
     this.challenges.attach();

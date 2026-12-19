@@ -1,0 +1,126 @@
+@use "../../../styles/rr" as *;
+
+// The player's hearts' arc, shared by the boss's HUD and the arena's (the Bataille).
+// (the mock-up « 7 · Cœurs en arc »: 18 × 17 hearts on an arc over the kart, placed
+// each frame by the game, its anchor the point over the pilot's head; full ones red,
+// empty ones grey with a dark rim to be read on a light ground)
+:host {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  visibility: hidden;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+.heart {
+  position: absolute;
+  top: -8.5px;
+  left: -9px;
+  width: 18px;
+  height: 17px;
+
+  svg {
+    display: block;
+    width: 18px;
+    height: 17px;
+    overflow: visible;
+    filter: drop-shadow(0 1px 1.5px rgba(8, 18, 29, 0.55));
+  }
+
+  path {
+    fill: $rr-red;
+    stroke: #ffd1d6;
+    stroke-width: 1;
+  }
+
+  &.empty path,
+  &.burst path {
+    fill: rgba(150, 158, 170, 0.75);
+    stroke: rgba(8, 18, 29, 0.85);
+  }
+
+  // (the last one left: it beats)
+  &.beat svg {
+    animation: heart-beat 0.8s ease-in-out infinite;
+  }
+
+  // (just lost: a red flash, a little jump, then empty)
+  &.burst svg {
+    animation: heart-burst 0.7s ease-out both;
+  }
+
+  &.burst path {
+    animation: heart-burst-fill 0.7s ease-in both;
+  }
+}
+
+.heart-flash {
+  position: absolute;
+  top: -6.5px;
+  left: -6px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    rgba(255, 79, 94, 0.67),
+    rgba(255, 79, 94, 0)
+  );
+  animation: heart-flash 0.7s ease-out both;
+}
+
+@keyframes heart-beat {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+
+  15% {
+    transform: scale(1.22);
+  }
+
+  30% {
+    transform: scale(1);
+  }
+
+  45% {
+    transform: scale(1.14);
+  }
+}
+
+@keyframes heart-burst {
+  0% {
+    transform: translateY(0) scale(1.2);
+  }
+
+  30% {
+    transform: translateY(-7px) scale(1.25);
+  }
+
+  100% {
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes heart-burst-fill {
+  0%,
+  35% {
+    fill: #ff7a86;
+    stroke: #fff;
+  }
+}
+
+@keyframes heart-flash {
+  0% {
+    opacity: 1;
+    transform: scale(0.6);
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(1.4);
+  }
+}

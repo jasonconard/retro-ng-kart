@@ -214,6 +214,11 @@ export class RaceComponent implements OnInit, OnDestroy {
       this.gameService.arenaMarkerLayer =
         this.arenaView()?.marks()?.nativeElement ?? null;
     });
+    // (a Bataille: the player's hearts' arc over its kart, placed every frame too)
+    effect(() => {
+      this.gameService.heartsArcSlot =
+        this.arenaView()?.heartsArc()?.nativeElement ?? null;
+    });
     const presses = this.pad.pressed$.subscribe(({ button }) => {
       if (button === PAD.START) {
         this.togglePause();
@@ -282,6 +287,7 @@ export class RaceComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.controlsService.setRacing(false);
     this.gameService.arenaMarkerLayer = null;
+    this.gameService.heartsArcSlot = null;
     this.gameService.pilotTagLayer = null;
     this.raceService.clearRace();
   }

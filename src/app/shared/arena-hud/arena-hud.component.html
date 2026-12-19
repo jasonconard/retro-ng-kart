@@ -30,6 +30,12 @@
   }
 </div>
 
+@if (battle(); as battle) {
+  <!-- A Bataille: the player's hearts in an arc over its kart, following it (placed
+    every frame by the game; as in a boss fight: a lost one bursts, the last one beats) -->
+  <app-hearts-arc [hp]="battle.hearts" [max]="battle.maxHearts" />
+}
+
 @if (state()) {
   <!-- Top centre: the timer and the game's state, then one announcement at a time -->
   <div class="band" role="status" aria-live="polite">
@@ -44,7 +50,8 @@
           }}</b></span
         >
         <span class="team red"
-          ><b>{{ flag.scores[1] }}</b><span class="team-name">Rouges</span></span
+          ><b>{{ flag.scores[1] }}</b
+          ><span class="team-name">Rouges</span></span
         >
       </div>
     } @else if (bomb(); as bomb) {
@@ -149,14 +156,15 @@
           </span>
         }
       </div>
-      <div class="box tip-box"><app-icon name="info" />Reste loin du centre</div>
+      <div class="box tip-box">
+        <app-icon name="info" />Reste loin du centre
+      </div>
     } @else if (bomb()) {
       <div class="box board">
         <span class="board-title">Moins de temps avec</span>
         @for (row of bombBoard(); track row.name) {
           <span class="board-row" [class.player]="row.isPlayer">
-            <i>{{ row.rank }}</i
-            ><span class="board-name">{{
+            <i>{{ row.rank }}</i><span class="board-name">{{
               row.isPlayer ? "Toi" : row.name
             }}</span
             ><b>{{ ms(row.ms) }}</b>

@@ -102,6 +102,12 @@ import {
   hudKart,
 } from "../arena/arena-hud";
 import { newPin, pinToScreen } from "../../shared/arena-hud/screen-pin";
+import {
+  HEARTS_OVER_HEAD,
+  HEARTS_SPRITE_TOP,
+  HeartsArcPlacer,
+  battleHeartsShown,
+} from "../../shared/hearts-arc/hearts-arc";
 import { PilotTags, PilotTagsHost } from "../../shared/pilot-tags/pilot-tags";
 import {
   GeigerClick,
@@ -394,6 +400,9 @@ export class GameService {
   public readonly arenaMarkers = signal<ArenaMarker[]>([]);
   /** Where the marks are placed on the screen, every frame (set by the HUD) */
   public arenaMarkerLayer: HTMLElement | null = null;
+  /** A Bataille: the player's hearts' arc (the arena HUD's), placed every frame */
+  public heartsArcSlot: HTMLElement | null = null;
+  private readonly heartsArc = new HeartsArcPlacer();
   /** The pilots' tags over the karts (shared/pilot-tags), their layer's */
   private pilotTags: PilotTags | null = null;
   set pilotTagLayer(layer: HTMLElement | null) {
@@ -1955,7 +1964,15 @@ export class GameService {
           this.circuitService.heightAt(marker.x, marker.y) + marker.z
         )
         .project(camera);
-      const pin = pinToScreen(at.x, at.y, at.z, box, host, EDGE_MARGIN, this.pin);
+      const pin = pinToScreen(
+        at.x,
+        at.y,
+        at.z,
+        box,
+        host,
+        EDGE_MARGIN,
+        this.pin
+      );
       const out = pin.out;
       if (out && !marker.edge) {
         slot.style.visibility = "hidden";
@@ -1968,12 +1985,61 @@ export class GameService {
       }
       if (marker.edge && !out) {
         // (in view near a side: its bubble kept whole on the screen)
-        px = Math.min(box.width - EDGE_MARGIN * 1.5, Math.max(EDGE_MARGIN * 1.5, px));
+        px = Math.min(
+          box.width - EDGE_MARGIN * 1.5,
+          Math.max(EDGE_MARGIN * 1.5, px)
+        );
       }
       slot.classList.toggle("off", out);
       slot.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px)`;
       slot.style.visibility = "visible";
     }
+  }
+
+  /**
+   * A Bataille: the player's hearts in an arc over its kart, every frame (in play;
+   * knocked out, its last heart's burst a moment; not after the end, nor under the
+   * scores)
+   */
+  private placeHeartsArc(now: number) {
+    const slot = this.heartsArcSlot;
+    if (!slot) {
+      return;
+    }
+    const camera = this.camera;
+    const canvas = this.threeCanvas;
+    const battle = this.race?.rules.battle;
+    const player = this.race?.player;
+    const obj = player?.design?.obj;
+    const out = player ? player.outAt : -1;
+    if (
+      !camera ||
+      !canvas ||
+      !player ||
+      !obj ||
+      battle?.game !== "battle" ||
+      !battleHeartsShown(
+        this.battleOverAt > 0,
+        out >= 0 ? now - this.startTime - out : -1,
+        !!this.result()
+      )
+    ) {
+      this.heartsArc.hide(slot);
+      return;
+    }
+    // (over the kart's sprite, its object at its middle)
+    this.heartsArc.place(
+      slot,
+      camera,
+      canvas.getBoundingClientRect(),
+      obj.position.x,
+      obj.position.y,
+      obj.position.z +
+        player.driver.stats.width * HEARTS_SPRITE_TOP +
+        HEARTS_OVER_HEAD,
+      Math.max(battle.hearts, player.hearts),
+      null
+    );
   }
 
   /** The pilots' tags over the karts, every frame (none under the scores) */
@@ -1993,7 +2059,8 @@ export class GameService {
       this.race.racers,
       this.race.player,
       this.settings.value.pilotLabels,
-      this.tagHost
+      this.tagHost,
+      this.heartsArc.shown && this.heartsArcSlot ? this.heartsArc.box : null
     );
   }
 
@@ -2861,6 +2928,7 @@ export class GameService {
     this.hearts?.render(now, this.camera);
     this.arenaMode?.render(now, this.camera);
     this.placeArenaMarkers(now);
+    this.placeHeartsArc(now);
     this.placePilotTags();
     this.drawMinimap(now);
     this.renderItems(alpha, delta);
