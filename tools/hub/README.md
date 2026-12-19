@@ -2257,6 +2257,24 @@ swarms), 9 -> 24; 4 ducks' families. wildlife.py's own reshuffled elsewhere (its
 follow the props before it). The ducks' model ~280 triangles for three (the
 wildlife's 26: < 4 000, hub-props.spec.ts).
 
+### The rare animals (`rare_fauna.py`)
+
+The notebook's « ✦ Animaux rares », shown only at their own hours and weathers (the
+game never draws them at random: their places are laid here). The first one, the white
+fox of the « Sanctuaire du Renard blanc » (`hw-sanctuaire`, highlands_west.py; not its
+two stone foxes on their pedestals): COUNT (3) places on a ring 82-130 px from the
+shrine's point, within 100° of the hall's front (its path's way), on dry, even ground
+(6 px over 14 px), off the roads, the paths (22 px), the water and the lava, 14 px from
+any prop, 48 px apart, each facing the shrine (±25°). Its random numbers:
+`SEED + 8500` (the candidates' order, the turns). The export calls `rare_fauna` once
+every prop is laid (it only reads them) and writes island.json's `rareFauna`:
+`[{"species": "renard-blanc", "spots": [[x, y, turn], ...]}]` (map px, a prop's turn in
+degrees); check_island.py's `check` wants its 3 places on the ring, off the roads and
+the water, clear of the props. The game (hub-rare-fox.ts) shows it from 21 h to 5 h
+when the sakura biome's weather is a mist, at one place a night (the island's night:
+`floor((hours + 3) / 24)` modulo 3). Its places now: (6 871, 2 479), (7 032, 2 500),
+(7 034, 2 435).
+
 ### The poorest biomes' animals (`biome_fauna.py`)
 
 A player's wish (« encore quelques animaux »). Measured first: the wildlife per biome

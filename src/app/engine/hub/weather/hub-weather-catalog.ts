@@ -995,6 +995,8 @@ export const BIOME_WEATHERS: Record<
     ["cloudy", "U"],
     ["drizzle", "R"],
     ["fairy-mist", "R"],
+    // (the mist on the cherry trees: the shrine's white fox's nights, hub-rare-fox.ts)
+    ["fog", "R"],
   ],
   forest: [
     ["forest", "C"],

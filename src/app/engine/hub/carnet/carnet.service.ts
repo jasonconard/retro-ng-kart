@@ -1,7 +1,16 @@
-import { Injectable, Injector, computed, inject, signal } from "@angular/core";
+import {
+  Injectable,
+  Injector,
+  Signal,
+  computed,
+  inject,
+  signal,
+} from "@angular/core";
 import {
   CARNET_COUNTED_SPECIES,
+  CARNET_FAUNA_GROUPS,
   CARNET_PLACES,
+  CARNET_RARE_SPECIES,
   CARNET_REGIONS,
   CARNET_SPECIES,
   CarnetFaunaGroup,
@@ -24,7 +33,10 @@ export const TOAST_TIME = 4000;
 export const ANIMAL_TOAST_TIME = TOAST_TIME;
 export const PLACE_TOAST_TIME = TOAST_TIME;
 
-/** The animals' groups by zone (a region's own animals: its counter in the cards) */
+/**
+ * The animals' groups by zone (a region's own animals: its counter in the cards; the
+ * rare animals in none: their own counter, rareProgress)
+ */
 export const REGION_FAUNA: Record<CarnetRegionId, readonly CarnetFaunaGroup[]> =
   {
     ville: ["ville"],
@@ -38,11 +50,32 @@ export const REGION_FAUNA: Record<CarnetRegionId, readonly CarnetFaunaGroup[]> =
     cote: ["cote"],
   };
 
-/** The zone an animal's group belongs to */
-export function faunaRegion(group: CarnetFaunaGroup): CarnetRegionId {
+/** The zone an animal's group belongs to (the rare animals: none) */
+export function faunaRegion(
+  group: CarnetFaunaGroup
+): CarnetRegionId | undefined {
   return (Object.keys(REGION_FAUNA) as CarnetRegionId[]).find((region) =>
     REGION_FAUNA[region].includes(group)
-  )!;
+  );
+}
+
+/** The rare animals' own progress (their discovery's card: « Animaux rares 1/1 ») */
+export function rareProgress(save: Pick<CarnetSave, "species">): ZoneProgress {
+  return {
+    name:
+      CARNET_FAUNA_GROUPS.find((g) => g.id === "rare")?.name.replace(
+        /^✦ /,
+        ""
+      ) ?? "",
+    places: { found: 0, total: 0 },
+    animals: {
+      found: CARNET_RARE_SPECIES.filter((kind) => save.species[kind.id]).length,
+      total: CARNET_RARE_SPECIES.length,
+    },
+    fresh: "animals",
+    // (never the golden « Zone complète ! »: its own azure card)
+    complete: false,
+  };
 }
 
 /**
@@ -51,7 +84,7 @@ export function faunaRegion(group: CarnetFaunaGroup): CarnetRegionId {
  */
 export function zoneProgress(
   region: CarnetRegionId,
-  save: CarnetSave,
+  save: Pick<CarnetSave, "places" | "species">,
   fresh: ZoneProgress["fresh"]
 ): ZoneProgress {
   const places = CARNET_PLACES.filter((place) => place.region === region);
@@ -95,6 +128,8 @@ export interface SpeciesRecord extends Found {
 export interface CarnetSave {
   places: Record<string, PlaceRecord>;
   species: Record<string, SpeciesRecord>;
+  /** The species whose hint was read (a rare animal's stele) */
+  hints: string[];
 }
 
 /** What is told when something is found (top centre, 6.5 s: its mirror watched) */
@@ -120,6 +155,8 @@ export interface CarnetToast {
   region?: CarnetRegionId;
   /** Its zone's progress (the card's two counters) */
   zone?: ZoneProgress;
+  /** A rare animal's (its azure card in the pile) */
+  rare?: boolean;
 }
 
 /** The island's moment when something is found */
@@ -142,7 +179,7 @@ function placeSpot(place: CarnetPlace, point: number): PlaceSpot {
 }
 
 function emptySave(): CarnetSave {
-  return { places: {}, species: {} };
+  return { places: {}, species: {}, hints: [] };
 }
 
 /**
@@ -158,6 +195,10 @@ export class CarnetService {
   private readonly state = signal<CarnetSave>(CarnetService.load());
   readonly places = computed(() => this.state().places);
   readonly species = computed(() => this.state().species);
+  /** The species whose hint was read (a rare animal's stele) */
+  readonly hintsRead: Signal<ReadonlySet<string>> = computed(
+    () => new Set(this.state().hints)
+  );
 
   /** Places found / in all */
   readonly placesFound = computed(
@@ -315,6 +356,21 @@ export class CarnetService {
           },
         };
         const seen = CARNET_COUNTED_SPECIES.filter((s) => species[s.id]);
+        if (kind.group === "rare") {
+          // (a rare animal: its azure card, its own count)
+          const rare = CARNET_RARE_SPECIES.filter((s) => species[s.id]);
+          toasts.push({
+            kind: "species",
+            eyebrow: "Animal rare découvert",
+            name: kind.name,
+            picto: kind.picto,
+            count: `${rare.length} / ${CARNET_RARE_SPECIES.length}`,
+            at: animal.at,
+            time: ANIMAL_TOAST_TIME,
+            rare: true,
+          });
+          continue;
+        }
         toasts.push({
           kind: "species",
           eyebrow: kind.curiosity ? "Curiosité !" : "Animal découvert",
@@ -361,13 +417,26 @@ export class CarnetService {
     }
 
     if (places !== save.places || species !== save.species) {
-      this.state.set({ places, species });
+      this.state.set({ ...save, places, species });
       this.save();
     }
-    const after = { places, species };
+    const after = { ...save, places, species };
     for (const toast of toasts) {
       this.tell(toast, after);
     }
+  }
+
+  /**
+   * A species' hint read (a rare animal's stele): kept; true the first time only
+   */
+  readHint(speciesId: string): boolean {
+    const save = this.state();
+    if (save.hints.includes(speciesId)) {
+      return false;
+    }
+    this.state.set({ ...save, hints: [...save.hints, speciesId] });
+    this.save();
+    return true;
   }
 
   /** A page opened: no longer new */
@@ -414,6 +483,21 @@ export class CarnetService {
 
   /** A discovery in the pile, its zone's progress with it */
   private tell(toast: CarnetToast, save: CarnetSave) {
+    if (toast.rare) {
+      const zone = rareProgress(save);
+      this.notices.push({
+        kind: toast.kind,
+        tone: "rare",
+        eyebrow: toast.eyebrow,
+        name: toast.name,
+        waiting: `Animal rare : ${toast.name}`,
+        zone,
+        toast: { ...toast, zone },
+        time: toast.time,
+      });
+      this.ding();
+      return;
+    }
     const region = toast.region;
     const newOne =
       toast.eyebrow === "Lieu découvert" ||
@@ -465,6 +549,10 @@ export class CarnetService {
       places: save.places && typeof save.places === "object" ? save.places : {},
       species:
         save.species && typeof save.species === "object" ? save.species : {},
+      // (a save from before the hints: none read)
+      hints: Array.isArray(save.hints)
+        ? save.hints.filter((id): id is string => typeof id === "string")
+        : [],
     };
   }
 

@@ -46,6 +46,7 @@ from gorge_sky import lay as lay_gorge_sky
 from gorge_back import (BACK_ROAD as GORGE_BACK_PX, lay as lay_gorge_back,
                         plateau_path as gorge_plateau_path)
 from gorge_mine import lay as lay_gorge_mine, site as gorge_mine_site
+from rare_fauna import rare_fauna
 from highlands_west import (lay as lay_highlands_west, sites as highlands_sites,
                             wildlife as highlands_wildlife)
 from open_lands import (lay as lay_open_lands, light as open_light,
@@ -3976,6 +3977,11 @@ def export(data, out_dir, holes=()):
         [(s["x"], s["y"]) for s in sites], tunnels, CELL, SEED + 2700)
     print("boost pads: %d (%s...)" % (len(boost_pads), ", ".join(
         "(%d, %d)" % tuple(p[:2]) for p in boost_pads[:4])))
+    # The rare animals' places (rare_fauna.py: the white fox by its shrine; once every
+    # prop is laid, which it only reads; its own random numbers)
+    rare = rare_fauna(hq * HEIGHT_UNIT, attrs, props, PROP_TYPES, CELL,
+                      [resample_px(r) for r in data["roads"]] + trails + late_paths,
+                      sites + highlands_sites(hq * HEIGHT_UNIT, CELL), SEED + 8500)
     island = {
         "format": ISLAND_FORMAT,
         "id": "island1", "name": "Île n°1",
@@ -4055,6 +4061,9 @@ def export(data, out_dir, holes=()):
         # tower's model seen afar)
         "towers": [[round(cx), round(cy), round(reach), round(ground, 1)]
                    for cx, cy, reach, ground in raised_towers(fin["h"], CELL)],
+        # The rare animals' places: [{species, spots: [[x, y, turn], ...]}] (map px,
+        # degrees; rare_fauna.py, hub-rare-fox.ts)
+        "rareFauna": rare,
         "rivers": [resample_px(r) for r in data["river_paths"]],
         # The big rivers' fords: [x, y, the stream's way there (degrees), the water's
         # width (px), the river's index] (fords.py)

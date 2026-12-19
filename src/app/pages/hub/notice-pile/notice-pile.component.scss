@@ -33,6 +33,10 @@
     --tone: #{$rr-green};
     --tone-line: #{rgba($rr-green, 0.67)};
   }
+  // (a rare animal: azure, design « 11 · Faune rare », Notif · animal rare)
+  &.rare {
+    --tone: #{$rr-azure};
+  }
   // (an open boss: red, glowing, on top of the pile)
   &.boss {
     --tone: #{$rr-red};

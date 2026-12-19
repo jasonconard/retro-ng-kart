@@ -28,6 +28,8 @@ export interface ZoneProgress {
 export interface Notice {
   id: number;
   kind: "success" | "place" | "species" | "boss";
+  /** Its own color, whatever its kind: a rare animal's azure card */
+  tone?: "rare";
   /** « Succès débloqué », « Lieu découvert »... */
   eyebrow: string;
   name: string;

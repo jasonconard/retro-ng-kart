@@ -20,7 +20,8 @@
         }
         @if (notice.zone; as zone) {
           <span class="zone">
-            @if (look(notice) !== "complete") {
+            <!-- (a rare animal's: its group named on its one counter) -->
+            @if (look(notice) !== "complete" && look(notice) !== "rare") {
               <span class="zone-name">{{ zone.name }}</span>
             }
             <span class="counts">
@@ -42,7 +43,9 @@
                 @if (count.value.total > 0) {
                   <span class="count">
                     <span class="count-line">
-                      <span>{{ count.label }}</span>
+                      <span>{{
+                        look(notice) === "rare" ? zone.name : count.label
+                      }}</span>
                       <b>{{ count.value.found }}/{{ count.value.total }}</b>
                     </span>
                     <span class="bar">

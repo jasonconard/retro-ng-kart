@@ -58,8 +58,11 @@ export class NoticePileComponent {
     );
   }
 
-  /** The card's look: success, place, animal, a complete zone */
+  /** The card's look: success, place, animal, a rare animal, a complete zone */
   look(notice: Notice): string {
+    if (notice.tone === "rare") {
+      return "rare";
+    }
     if (notice.kind === "success" || notice.kind === "boss") {
       return notice.kind;
     }
@@ -79,6 +82,8 @@ export class NoticePileComponent {
         return "crown";
       case "place":
         return "map-pin";
+      case "rare":
+        return "sparkles";
       default:
         return "paw-print";
     }
