@@ -36,6 +36,7 @@ import {
   AnyRenderer,
   adaptPointsForWebGPU,
   createRenderer,
+  ThreeWebGPUModule,
 } from "../render/renderer-factory";
 import { Circuit } from "../models/circuit";
 import { RacerService } from "./racer.service";
@@ -48,6 +49,11 @@ import {
   CAMERA_MAX,
 } from "../kart.constants";
 import { SpeedFx, SpeedLines } from "../world/speed-fx";
+import {
+  MotionBlur,
+  motionBlurAmount,
+  prefersReducedMotion,
+} from "../render/motion-blur";
 import { Race } from "../models/race";
 import { RaceResult, Standing } from "../models/raceResult";
 import { Checkpoint } from "../models/checkpoint";
@@ -486,6 +492,8 @@ export class GameService {
   /** The boost's speed effects (world/speed-fx.ts): FOV, recoil, shake, lines */
   private readonly speedFx = new SpeedFx();
   private speedLines: SpeedLines | null = null;
+  /** The boost's motion blur (render/motion-blur.ts; drawn only while it shows) */
+  private motionBlur: MotionBlur | null = null;
   private readonly light: [number, number, number] = [1, 1, 1];
 
   private readonly onWindowResize = () => {
@@ -658,7 +666,7 @@ export class GameService {
                 return;
               }
               this.undoWebGPU = adaptPointsForWebGPU(scene, webgpu);
-              this.mountRenderer(renderer);
+              this.mountRenderer(renderer, webgpu);
               this.buildMinimap();
 
               this.startAnimate();
@@ -685,7 +693,7 @@ export class GameService {
   }
 
   /** The renderer set up and its canvas laid over the 2D one (alpha: see through) */
-  private mountRenderer(renderer: AnyRenderer) {
+  private mountRenderer(renderer: AnyRenderer, webgpu: ThreeWebGPUModule) {
     const container = this.container;
     this.renderer = renderer;
     renderer.outputColorSpace = LinearSRGBColorSpace;
@@ -703,6 +711,17 @@ export class GameService {
     this.speedLines?.dispose();
     this.speedLines = new SpeedLines(container, "14");
     this.speedFx.reset();
+    this.motionBlur?.dispose();
+    this.motionBlur = new MotionBlur(webgpu);
+    // (the blur on: its pipelines made now, not at the first boost)
+    if (
+      this.scene &&
+      this.camera &&
+      this.settings.value.motionBlur &&
+      !prefersReducedMotion()
+    ) {
+      void this.motionBlur.prime(renderer, this.scene, this.camera);
+    }
 
     this.controlsService.bindTouching(this.threeCanvas);
   }
@@ -727,12 +746,12 @@ export class GameService {
       choice: "webgl2",
       ...RACE_RENDERER,
       antialias: this.settings.value.antialias,
-    }).then(({ renderer }) => {
+    }).then(({ renderer, webgpu }) => {
       if (this.scene !== scene || this.renderer !== lost) {
         renderer.dispose();
         return;
       }
-      this.mountRenderer(renderer);
+      this.mountRenderer(renderer, webgpu);
     });
   }
 
@@ -2624,7 +2643,18 @@ export class GameService {
     this.glows?.update(this.camera.quaternion, now);
     this.updateBlackout(now);
     this.renderWeather(delta, cameraRotation);
-    this.renderer.render(this.scene, this.camera);
+    const renderer = this.renderer;
+    const draw = () => renderer.render(this.scene, this.camera);
+    if (this.motionBlur) {
+      // (a boost on the Ultra profile: through the blur's target, else as is)
+      this.motionBlur.render(
+        renderer,
+        motionBlurAmount(this.settings.value, this.speedFx.blur),
+        draw
+      );
+    } else {
+      draw();
+    }
   }
 
   /**
@@ -3082,6 +3112,8 @@ export class GameService {
     this.threeCanvas?.remove();
     this.speedLines?.dispose();
     this.speedLines = null;
+    this.motionBlur?.dispose();
+    this.motionBlur = null;
 
     this.threeCanvas = null;
     this.container = null;

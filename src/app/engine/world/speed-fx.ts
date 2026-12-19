@@ -4,7 +4,8 @@
  * camera catches up), a short shake on the strong ones, and stylised speed lines
  * on the screen's edges (a 2D canvas laid over the game: no post-processing).
  * Cheap on phones: a few numbers per frame and, while lines show, a few dozen
- * strokes on a small canvas.
+ * strokes on a small canvas. On top, on the Ultra profile only (the motionBlur
+ * setting), a radial motion blur on the screen's sides (render/motion-blur.ts).
  */
 
 /** Where a boost comes from (its feel: SPEED_FX) */
@@ -23,6 +24,8 @@ export interface SpeedFxLevel {
   lines: number;
   /** The shake's amplitude when the boost fires (px; 0: none) */
   shake: number;
+  /** The motion blur's strength (0..1; render/motion-blur.ts, the Ultra profile) */
+  blur: number;
   tint: SpeedTint;
 }
 
@@ -32,14 +35,56 @@ export interface SpeedFxLevel {
  * flower: many lines; the comet, the elek ball: the strongest, tinted.
  */
 export const SPEED_FX: Record<SpeedSource, SpeedFxLevel> = {
-  light: { fov: 4, recoil: 0.4, lines: 0.15, shake: 0, tint: "white" },
-  drift1: { fov: 6, recoil: 0.8, lines: 0.25, shake: 0, tint: "white" },
-  drift2: { fov: 9, recoil: 1.4, lines: 0.5, shake: 0.12, tint: "white" },
-  item: { fov: 9, recoil: 1.4, lines: 0.5, shake: 0.12, tint: "white" },
-  pad: { fov: 10, recoil: 1.6, lines: 0.8, shake: 0.12, tint: "white" },
-  rainbow: { fov: 10, recoil: 1.6, lines: 0.8, shake: 0.12, tint: "white" },
-  comet: { fov: 14, recoil: 2.4, lines: 1, shake: 0.25, tint: "fire" },
-  elek: { fov: 13, recoil: 2.2, lines: 1, shake: 0.22, tint: "elek" },
+  light: {
+    fov: 4,
+    recoil: 0.4,
+    lines: 0.15,
+    shake: 0,
+    blur: 0.2,
+    tint: "white",
+  },
+  drift1: {
+    fov: 6,
+    recoil: 0.8,
+    lines: 0.25,
+    shake: 0,
+    blur: 0.4,
+    tint: "white",
+  },
+  drift2: {
+    fov: 9,
+    recoil: 1.4,
+    lines: 0.5,
+    shake: 0.12,
+    blur: 0.65,
+    tint: "white",
+  },
+  item: {
+    fov: 9,
+    recoil: 1.4,
+    lines: 0.5,
+    shake: 0.12,
+    blur: 0.65,
+    tint: "white",
+  },
+  pad: {
+    fov: 10,
+    recoil: 1.6,
+    lines: 0.8,
+    shake: 0.12,
+    blur: 0.8,
+    tint: "white",
+  },
+  rainbow: {
+    fov: 10,
+    recoil: 1.6,
+    lines: 0.8,
+    shake: 0.12,
+    blur: 0.8,
+    tint: "white",
+  },
+  comet: { fov: 14, recoil: 2.4, lines: 1, shake: 0.25, blur: 1, tint: "fire" },
+  elek: { fov: 13, recoil: 2.2, lines: 1, shake: 0.22, blur: 1, tint: "elek" },
 };
 
 /** The FOV widening in this fast (ms), back this slowly (exponential easing) */
@@ -48,6 +93,9 @@ export const FOV_RELEASE = 450;
 /** The lines appearing, fading (ms) */
 const LINES_ATTACK = 120;
 const LINES_RELEASE = 260;
+/** The motion blur coming, going (ms): it fades out a little after the lines */
+const BLUR_ATTACK = 150;
+const BLUR_RELEASE = 350;
 /** The recoil's spring: stiffness (1/s²), damping (1/s), the kick at the start */
 export const SPRING_STIFFNESS = 90;
 export const SPRING_DAMPING = 11;
@@ -109,6 +157,8 @@ export class SpeedFx {
   shake = 0;
   /** The speed lines' density now (0..1) */
   lines = 0;
+  /** The motion blur's strength now (0..1; 0: not drawn at all) */
+  blur = 0;
   tint: SpeedTint = "white";
   source: SpeedSource | null = null;
   private velocity = 0;
@@ -121,7 +171,7 @@ export class SpeedFx {
 
   /** Back to rest (a new race, a respawn) */
   reset() {
-    this.fov = this.recoil = this.shake = this.lines = 0;
+    this.fov = this.recoil = this.shake = this.lines = this.blur = 0;
     this.velocity = this.shakeLeft = this.shakeAmp = 0;
     this.source = null;
     this.lastBonus = 1;
@@ -186,6 +236,13 @@ export class SpeedFx {
         Math.exp(-delta / (lines > this.lines ? LINES_ATTACK : LINES_RELEASE)));
     if (this.lines < 0.005 && lines === 0) {
       this.lines = 0;
+    }
+    const blur = fx?.blur ?? 0;
+    this.blur +=
+      (blur - this.blur) *
+      (1 - Math.exp(-delta / (blur > this.blur ? BLUR_ATTACK : BLUR_RELEASE)));
+    if (this.blur < 0.01 && blur === 0) {
+      this.blur = 0;
     }
     // The recoil's spring (small steps: steady whatever the frame rate)
     const hold = (fx?.recoil ?? 0) * RECOIL_HOLD;
