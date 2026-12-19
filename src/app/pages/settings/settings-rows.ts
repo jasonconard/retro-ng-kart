@@ -359,6 +359,13 @@ export const ROWS: Record<SectionId, SettingRow[]> = {
       sub: "Les bords de l'écran floutés pendant un turbo (profil Ultra)",
     },
     {
+      key: "heatHaze",
+      kind: "toggle",
+      icon: "flame",
+      name: "Flou de chaleur",
+      sub: "L'image ondule au-dessus de la lave (profils Qualité et Ultra)",
+    },
+    {
       key: "menuMotion",
       kind: "toggle",
       icon: "move",

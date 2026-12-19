@@ -204,4 +204,38 @@ describe("SettingsService", () => {
         .motionBlur
     ).toBe(false);
   });
+
+  it("has the heat haze on the Quality and Ultra profiles, kept by hand on custom", () => {
+    for (const profile of ["auto", "eco", "balanced"] as const) {
+      expect(RENDER_PRESETS[profile].heatHaze).toBe(false);
+    }
+    expect(RENDER_PRESETS.quality.heatHaze).toBe(true);
+    expect(RENDER_PRESETS.ultra.heatHaze).toBe(true);
+    const service = TestBed.inject(SettingsService);
+    service.update({ renderProfile: "quality" });
+    expect(service.value.heatHaze).toBe(true);
+    service.update({ heatHaze: false });
+    expect(service.value.renderProfile).toBe("custom");
+    expect(service.value.heatHaze).toBe(false);
+  });
+
+  it("gives a save from before the heat haze its profile's", () => {
+    expect(SettingsService.clean({ renderProfile: "ultra" }).heatHaze).toBe(
+      true
+    );
+    expect(SettingsService.clean({ renderProfile: "quality" }).heatHaze).toBe(
+      true
+    );
+    expect(SettingsService.clean({ renderProfile: "eco" }).heatHaze).toBe(
+      false
+    );
+    expect(SettingsService.clean({ renderProfile: "custom" }).heatHaze).toBe(
+      false
+    );
+    expect(SettingsService.clean({}).heatHaze).toBe(false);
+    expect(
+      SettingsService.clean({ renderProfile: "quality", heatHaze: false })
+        .heatHaze
+    ).toBe(false);
+  });
 });

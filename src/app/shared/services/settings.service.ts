@@ -109,6 +109,11 @@ export interface Settings {
    * anyway when the system asks for reduced motion: render/motion-blur.ts)
    */
   motionBlur: boolean;
+  /**
+   * The image rippling over the lava (the Quality and Ultra profiles'; off anyway on
+   * a phone's profile and when the system asks for reduced motion: render/heat-haze.ts)
+   */
+  heatHaze: boolean;
   weather: WeatherLevel;
   /** The rain's drops hitting the ground on the island (profile: its default) */
   rainImpacts: "profile" | "on" | "off";
@@ -160,6 +165,7 @@ export const DEFAULT_SETTINGS: Settings = {
   speedEffect: true,
   speedLines: true,
   motionBlur: false,
+  heatHaze: false,
   weather: "normal",
   rainImpacts: "profile",
   renderProfile: "auto",
@@ -191,6 +197,7 @@ export const RENDER_KEYS = [
   "speedEffect",
   "speedLines",
   "motionBlur",
+  "heatHaze",
 ] as const satisfies readonly (keyof Settings)[];
 export type RenderSettings = Pick<Settings, (typeof RENDER_KEYS)[number]>;
 
@@ -214,6 +221,7 @@ export const RENDER_PRESETS: Record<
     speedEffect: true,
     speedLines: true,
     motionBlur: false,
+    heatHaze: false,
   },
   eco: {
     hubProfile: "phone",
@@ -230,6 +238,7 @@ export const RENDER_PRESETS: Record<
     speedEffect: true,
     speedLines: false,
     motionBlur: false,
+    heatHaze: false,
   },
   balanced: {
     hubProfile: "tablet",
@@ -246,6 +255,7 @@ export const RENDER_PRESETS: Record<
     speedEffect: true,
     speedLines: true,
     motionBlur: false,
+    heatHaze: false,
   },
   quality: {
     hubProfile: "desktop",
@@ -262,6 +272,7 @@ export const RENDER_PRESETS: Record<
     speedEffect: true,
     speedLines: true,
     motionBlur: false,
+    heatHaze: true,
   },
   ultra: {
     hubProfile: "ultra",
@@ -278,6 +289,7 @@ export const RENDER_PRESETS: Record<
     speedEffect: true,
     speedLines: true,
     motionBlur: true,
+    heatHaze: true,
   },
 };
 
@@ -519,6 +531,14 @@ export class SettingsService {
         profile === "custom"
           ? DEFAULT_SETTINGS.motionBlur
           : RENDER_PRESETS[profile].motionBlur;
+    }
+    // (saved before the heat haze: its profile's, custom the default)
+    if (typeof values["heatHaze"] !== "boolean") {
+      const profile = result.renderProfile;
+      result.heatHaze =
+        profile === "custom"
+          ? DEFAULT_SETTINGS.heatHaze
+          : RENDER_PRESETS[profile].heatHaze;
     }
     if (!["left", "right"].includes(result.stickSide)) {
       result.stickSide = DEFAULT_SETTINGS.stickSide;

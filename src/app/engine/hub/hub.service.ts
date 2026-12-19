@@ -73,6 +73,7 @@ import {
 } from "../../shared/services/settings.service";
 import {
   ATTR_BRIDGE,
+  ATTR_LAVA,
   Island,
   IslandSite,
   nearestFree,
@@ -144,6 +145,7 @@ import {
   motionBlurAmount,
   prefersReducedMotion,
 } from "../render/motion-blur";
+import { HeatFollower, heatHazeAmount, lavaHeat } from "../render/heat-haze";
 import { HubDecks } from "./hub-decks";
 import { HubPlatforms } from "./hub-platforms";
 import {
@@ -778,6 +780,10 @@ export class HubService implements HubDebugHost {
   private motionBlur: MotionBlur | null = null;
   /** Its strength this frame (0: the frame straight to the screen) */
   private blurAmount = 0;
+  /** The heat near the lava, followed smoothly (render/heat-haze.ts) */
+  private readonly heat = new HeatFollower();
+  /** The heat haze forced from the console (hubDebug.haze; null: the lava's) */
+  private hazeForced: number | null = null;
   /**
    * The camera's heading as a kart's rotation (deg): the player's, but the cinema
    * view's own shots (the other karts' sprites turned to it); NaN: the player's
@@ -1528,6 +1534,7 @@ export class HubService implements HubDebugHost {
     this.motionBlur?.dispose();
     this.motionBlur = null;
     this.blurAmount = 0;
+    this.heat.reset();
     this.nodeRenderer = null;
     this.webgpu = null;
     this.compiling = null;
@@ -2547,8 +2554,14 @@ export class HubService implements HubDebugHost {
       renderer.render(this.scene, camera);
     };
     if (this.motionBlur) {
-      // (a boost on the Ultra profile: through the blur's target, else as is)
-      this.motionBlur.render(renderer, this.blurAmount, draw);
+      // (a boost on the Ultra profile, the lava's heat: through the target, in one
+      // pass, else as is)
+      this.motionBlur.render(
+        renderer,
+        this.blurAmount,
+        draw,
+        this.hazeAmount(island, delta)
+      );
     } else {
       draw();
     }
@@ -3784,6 +3797,45 @@ export class HubService implements HubDebugHost {
     return `heure : ${hour} h (le temps continue)`;
   }
 
+  /**
+   * The heat haze's strength this frame: the lava's heat round the camera (read every
+   * few frames), the setting on, not on a phone's profile; forced from the console
+   */
+  private hazeAmount(island: Island | null, delta: number): number {
+    if (this.hazeForced !== null) {
+      return this.hazeForced;
+    }
+    const settings = this.settings.value;
+    const phone = this.profile.id === "phone";
+    if (!settings.heatHaze || phone || !island || this.paused) {
+      this.heat.reset();
+      return 0;
+    }
+    const camera = this.camera.position;
+    const heat = this.heat.update(delta, () =>
+      lavaHeat(
+        {
+          cell: island.info.cell,
+          lava: (i, j) => (island.pointAttr(i, j) & ATTR_LAVA) !== 0,
+          height: (i, j) => island.pointHeight(i, j),
+        },
+        camera.x,
+        -camera.y,
+        camera.z
+      )
+    );
+    return heatHazeAmount(settings, heat, phone, prefersReducedMotion());
+  }
+
+  /** The heat haze forced (0..1; null: the lava's again) */
+  debugHaze(amount: number | null): string {
+    this.hazeForced =
+      amount === null ? null : Math.max(0, Math.min(1, Number(amount) || 0));
+    return this.hazeForced === null
+      ? "flou de chaleur : celui de la lave"
+      : `flou de chaleur forcé : ${this.hazeForced}`;
+  }
+
   /** A weather forced where one stands (null: the island's own again) */
   debugWeather(weather: string | null): string {
     if (weather !== null && !(weather in HUB_WEATHERS)) {
@@ -4016,7 +4068,11 @@ export class HubService implements HubDebugHost {
     // (the motion blur on: the frame's pipelines for its target, its quad, made
     // now rather than at the first boost)
     const blur = this.motionBlur;
-    if (blur && this.settings.value.motionBlur && !prefersReducedMotion()) {
+    const settings = this.settings.value;
+    const reduced = prefersReducedMotion();
+    const blurOn = settings.motionBlur && !reduced;
+    const hazeOn = settings.heatHaze && !reduced && this.profile.id !== "phone";
+    if (blur && (blurOn || hazeOn)) {
       jobs.push(
         this.compileNodes(renderer, this.scene, this.camera, null, {
           ...everywhere,
@@ -4026,7 +4082,12 @@ export class HubService implements HubDebugHost {
           everywhere: true,
           target: blur.target,
         }),
-        this.compileNodes(renderer, blur.quad, blur.quad.camera)
+        ...(blurOn
+          ? [this.compileNodes(renderer, blur.quad, blur.quad.camera)]
+          : []),
+        ...(hazeOn
+          ? [this.compileNodes(renderer, blur.hazeQuad, blur.hazeQuad.camera)]
+          : [])
       );
     }
     this.compiling = Promise.all(jobs);
