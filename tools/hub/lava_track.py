@@ -54,6 +54,7 @@ exported island's track; `--views` draws etape2-trace.png (the line over the cra
 and etape2-profil.png (the lap's long section).
 """
 
+import json
 import math
 import os
 import sys
@@ -63,7 +64,7 @@ from scipy import ndimage
 from scipy.spatial import cKDTree
 
 from decks import _along, _eased, _frame, centre_line, line_of, radius_at
-from volcano_crater import CENTRE, FLOOR_H, FLOOR_R, LAVA_H, lava_mask
+from volcano_crater import BANK, CENTRE, FLOOR_H, FLOOR_R, LAVA_H, POOLS, lava_mask
 
 #: Its random numbers' seed: the island's (island1_map.py SEED, 1987) + 8000
 SEED = 1987 + 8000
@@ -160,6 +161,27 @@ PART = 140.0
 LANE_RAMP = 150.0
 #: The foot of 9 on the ground (px before the straight): the deck ends there
 NINE_FOOT = 100.0
+#: The lava rising over the low lane (section 7: `lava_rise`, hub-lava-rise.ts): its
+#: level high (px: 5 over the low lane, under the right lane, 2 px where they join), its
+#: cycle (ms: low, the warning (the lava boiling, the lamps flashing), high, going
+#: down; the lane covered while it is high and through the first half of its going
+#: down), the warning's last ms rising; the right lane's ground this far over it at
+#: least (px)
+RISE_HIGH = LAVA_H + 9.0
+RISE_TIMES = (20000, 3000, 8000, 2000)
+RISE_UP = 1000.0
+RISE_DRY = 1.0
+#: What it floods: the low lane's strip (px from its line) and the west pool
+#: (volcano_crater.py POOLS[RISE_POOL]) grown by its bank, where the ground is under
+#: its high level; its polygons' smallest part (cells), their simplification (px)
+RISE_LANE = LANE_HALF + 16.0
+RISE_POOL = 3
+RISE_MIN = 12
+RISE_SIMPLIFY = 4.0
+#: Its warning lamps over the low wall's ends (px over the lanes), its spouts' sites
+#: along the low lane
+RISE_LAMP = 14.0
+RISE_SPOUTS = 12
 
 
 def _dense(control, step=2.0, rel=True):
@@ -684,6 +706,129 @@ def low_walls(prop_types):
         out.append([kind, int(round(mid[k][0])), int(round(mid[k][1])), 100,
                     int(round(turn)) % 360, 0])
     return out
+
+
+def _rise_outlines(mask, x0, y0, cell):
+    """The outlines of a mask's parts (map px, closed, simplified), the biggest
+    first, the small ones (RISE_MIN cells) left out"""
+    from circuit_races import _outline, _simplify
+    lab, count = ndimage.label(mask)
+    sizes = ndimage.sum(mask, lab, range(1, count + 1))
+    out = []
+    for k in np.argsort(-sizes):
+        if sizes[k] < RISE_MIN:
+            break
+        part = ndimage.binary_fill_holes(lab == k + 1)
+        # (no pinch: a cell touching the rest by a corner only)
+        part = ndimage.binary_opening(np.pad(part, 1), np.ones((3, 3), bool))
+        loop = (_outline(part) - 1) * cell - cell / 2 + (x0, y0)
+        out.append([[round(float(x), 1), round(float(y), 1)]
+                    for x, y in _simplify(loop, RISE_SIMPLIFY)])
+    return out
+
+
+def lava_rise(h, cell):
+    """The lava rising over the low lane (features.json's `lavaRise`, the group of
+    lava_tower.py; hub-lava-rise.ts): the ground it floods at its high level (the
+    low lane's strip and the west pool round it, where the ground is under
+    RISE_HIGH: never the right lane) as polygons (map px, a cell over their edge:
+    the sheet's border under the ground beside), its levels, its cycle, the low
+    lane's line (the karts on it: covered), its warning lamps (on the low wall's
+    ends, between the lanes), its spouts' sites"""
+    by_id = {p["id"]: p for p in pieces()}
+    low, right = by_id["lw-rubans-basse"], by_id["lw-rubans-droite"]
+    pool = POOLS[RISE_POOL]
+    px, py = CENTRE[0] + pool[0], CENTRE[1] + pool[1]
+    reach = max(pool[2], pool[3]) + BANK + RISE_LANE
+    x0 = math.floor((min(low["xy"][:, 0].min(), px - reach)) / cell) * cell
+    y0 = math.floor((min(low["xy"][:, 1].min(), py - reach)) / cell) * cell
+    x1 = math.ceil((max(low["xy"][:, 0].max(), px + reach)) / cell) * cell
+    y1 = math.ceil((max(low["xy"][:, 1].max(), py + reach)) / cell) * cell
+    jj, ii = np.mgrid[int(y0 // cell):int(y1 // cell) + 1,
+                      int(x0 // cell):int(x1 // cell) + 1]
+    xx, yy = ii * cell, jj * cell
+    near, _ = cKDTree(low["xy"]).query(np.stack([xx.ravel(), yy.ravel()], 1))
+    strip = near.reshape(xx.shape) <= RISE_LANE
+    c, s = math.cos(math.radians(pool[4])), math.sin(math.radians(pool[4]))
+    dx, dy = xx - px, yy - py
+    e = np.hypot((dx * c + dy * s) / pool[2], (-dx * s + dy * c) / pool[3])
+    basin = (e - 1) * min(pool[2], pool[3]) < BANK
+    ground = h[jj.clip(0, h.shape[0] - 1), ii.clip(0, h.shape[1] - 1)]
+    wet = (strip | basin) & (ground < RISE_HIGH)
+    # (the right lane never: its strip kept out, whatever its ground)
+    near_r, _ = cKDTree(right["xy"]).query(np.stack([xx.ravel(), yy.ravel()], 1))
+    wet &= near_r.reshape(xx.shape) > LANE_HALF
+    # (a cell over the edge: under the ground beside it, no gap)
+    wet = ndimage.binary_dilation(wet) & (strip | basin)
+    polygons = _rise_outlines(wet, x0, y0, cell)
+    # The low lane: its line where it is under the high level (its ramps' tops dry)
+    under = low["z"] < RISE_HIGH
+    k0, k1 = np.flatnonzero(under)[[0, -1]]
+    lane = low["xy"][k0:k1 + 1:8]
+    # The lamps: on the low wall's ends (between the lanes, where they part and join)
+    n = min(len(low["xy"]), len(right["xy"]))
+    mid = (low["xy"][:n] + right["xy"][:n]) / 2
+    apart = np.hypot(*(low["xy"][:n] - right["xy"][:n]).T)
+    parted = np.flatnonzero(apart >= 2 * LANE_HALF + 8.0)
+    lamps = []
+    for k in (parted[0], parted[-1]):
+        z = max(low["z"][k], right["z"][k])
+        lamps.append([round(float(mid[k][0]), 1), round(float(mid[k][1]), 1),
+                      round(float(z + RISE_LAMP), 1)])
+    # The spouts: along the low lane, either side of its line
+    rng = np.random.default_rng(SEED + 1)
+    spouts = []
+    tangent, normal = _frame(low["xy"])
+    for at in np.linspace(0.08, 0.92, RISE_SPOUTS):
+        k = int(at * (len(low["xy"]) - 1))
+        side = rng.uniform(-LANE_HALF * 0.8, LANE_HALF * 0.8)
+        p = low["xy"][k] + normal[k] * side
+        spouts.append([round(float(p[0]), 1), round(float(p[1]), 1)])
+    return {"polygons": polygons, "low": float(LAVA_H), "high": float(RISE_HIGH),
+            "times": list(RISE_TIMES), "up": float(RISE_UP),
+            "lane": [[round(float(x), 1), round(float(y), 1)] for x, y in lane],
+            "laneHalf": LANE_HALF, "lamps": lamps, "spouts": spouts}
+
+
+def check_rise(h, cell, groups):
+    """The rising lava as features.json has it (`lavaRise` in the circuit's group):
+    this module's, over the whole low lane under its high level, never on the right
+    lane (its ground RISE_DRY px over it at least): (problems, report)"""
+    from check_island import height_at
+    problems = []
+    rise = next((g.get("lavaRise") for g in groups or () if g.get("id") == "lava-works"),
+                None)
+    if rise is None:
+        return ["lava rise: no lavaRise in features.json's lava-works group"], {}
+    if rise != json.loads(json.dumps(lava_rise(h, cell))):
+        problems.append("lava rise: features.json's is not this module's (export again)")
+    from circuit_races import inside
+    by_id = {p["id"]: p for p in pieces()}
+    polys = [np.asarray(p, float) for p in rise["polygons"]]
+
+    def covered(x, y):
+        return any(inside(p, x, y) for p in polys)
+
+    low = by_id["lw-rubans-basse"]
+    lane_pts = low["xy"][low["z"] < RISE_HIGH - 1.0][::6]
+    dry = [p for p in lane_pts if not covered(*p)]
+    if dry:
+        problems.append("lava rise: %d points of the low lane out of its polygons, first "
+                        "(%.0f, %.0f)" % (len(dry), *dry[0]))
+    right = by_id["lw-rubans-droite"]
+    margin = min(height_at(h, cell, x, y) for x, y in right["xy"][::6]) - RISE_HIGH
+    if margin < RISE_DRY:
+        problems.append("lava rise: the right lane only %.1f px over the high lava" %
+                        margin)
+    wet = [p for p in right["xy"][::6] if covered(*p)]
+    if wet:
+        problems.append("lava rise: the right lane in its polygons at (%.0f, %.0f)" %
+                        tuple(wet[0]))
+    return problems, {"rise": "%d polygons (%d points), the lava %.0f -> %.0f px, the "
+                      "right lane %.1f px over it at least; %d lamps, %d spouts" % (
+                          len(polys), sum(len(p) for p in polys), rise["low"],
+                          rise["high"], margin, len(rise["lamps"]),
+                          len(rise["spouts"]))}
 
 
 def grid_boxes():

@@ -92,7 +92,7 @@ import { FarTerrain } from "./hub-far";
 import { HubLandmarks, Landmark, loadLandmarks } from "./hub-landmarks";
 import { HubAirship } from "./hub-airship";
 import { HubSky } from "./hub-sky";
-import { HubClockService } from "./hub-clock.service";
+import { DAY_LENGTH, HubClockService } from "./hub-clock.service";
 import {
   HUB_LIGHT,
   disposeHubGlow,
@@ -147,6 +147,7 @@ import {
 import { HubReturn } from "./hub-state.service";
 import { HubBoostPads, PAD_BOOST } from "./hub-boost";
 import { HubRings, RING_BOOST, ringBonus } from "./hub-rings";
+import { LavaPhase, LavaRise, LavaRiseView, LavaState } from "./hub-lava-rise";
 import { SpeedFx, SpeedLines } from "../world/speed-fx";
 import {
   MotionBlur,
@@ -746,6 +747,13 @@ export class HubService implements HubDebugHost {
   private boostPads: HubBoostPads | null = null;
   /** A jump's glowing rings (Lava Works' over its ravine): a boost through each */
   private rings: HubRings | null = null;
+  /**
+   * Lava Works' rising lava over its low lane (hub-lava-rise.ts): where it floods,
+   * its look; its phase forced from the console (hubDebug.lava; null: its cycle's)
+   */
+  private lavaRise: LavaRise | null = null;
+  private lavaView: LavaRiseView | null = null;
+  private lavaForced: LavaPhase | null = null;
   /** The props driven onto: their chevrons (hub-platforms.ts) */
   private platforms: HubPlatforms | null = null;
   /** The decks along curved lines: their roadway, rails and piers (hub-decks.ts) */
@@ -1028,6 +1036,20 @@ export class HubService implements HubDebugHost {
         this.scene,
         (island.info.decks ?? []).flatMap((deck) => deck.rings ?? [])
       );
+      const rising = this.featureList.find((group) => group.lavaRise)?.lavaRise;
+      this.lavaRise = rising ? new LavaRise(rising) : null;
+      this.lavaView = this.lavaRise
+        ? new LavaRiseView(
+            this.scene,
+            this.lavaRise,
+            new Color().setRGB(
+              island.info.lavaColor[0] / 255,
+              island.info.lavaColor[1] / 255,
+              island.info.lavaColor[2] / 255,
+              LinearSRGBColorSpace
+            )
+          )
+        : null;
       // (a race on the island: its dome's wall too)
       this.racerService.obstacle = (racer, x, y) =>
         features.blocks(racer, x, y) ||
@@ -1474,6 +1496,9 @@ export class HubService implements HubDebugHost {
     this.decks?.dispose();
     this.rings?.dispose();
     this.rings = null;
+    this.lavaView?.dispose();
+    this.lavaView = null;
+    this.lavaRise = null;
     this.decks = null;
     this.chunks?.dispose();
     this.props?.dispose();
@@ -2009,8 +2034,9 @@ export class HubService implements HubDebugHost {
     // (drowned, in the lava, or at the bottom of a circuit's gulf, nothing to drive
     // back up: Valhalla's crater's scree, its wall's foot)
     const lava =
-      terrain.isWater(player.x, player.y) &&
-      terrain.waterDepth(player.x, player.y) === 0;
+      (terrain.isWater(player.x, player.y) &&
+        terrain.waterDepth(player.x, player.y) === 0) ||
+      this.underLava(player.x, player.y, this.lavaNow(now));
     if (
       !player.airborne &&
       (drowned || lava || this.inPit(player.x, player.y))
@@ -2233,7 +2259,59 @@ export class HubService implements HubDebugHost {
         return false;
       }
     }
-    return !this.inPit(x, y);
+    // (nor on the ground the rising lava floods: covered when put back there)
+    return (
+      !this.inPit(x, y) &&
+      !(this.lavaRise?.floods(x, y, this.terrain?.heightAt(x, y) ?? 0) ?? false)
+    );
+  }
+
+  /**
+   * The rising lava now (hub-lava-rise.ts): in a race, at the race's time (the same
+   * for all its players); on the island, at the hub's clock's (an online party's
+   * guests follow their host's); null: an island without
+   */
+  private lavaNow(now: number): LavaState | null {
+    const rise = this.lavaRise;
+    if (!rise) {
+      return null;
+    }
+    const race = this.race;
+    const t = race
+      ? now - race.startTime
+      : this.clock.total() * (DAY_LENGTH / 24);
+    return rise.at(t, this.lavaForced);
+  }
+
+  /** Under the rising lava `lava` at (x, y): a kart there falls in */
+  private underLava(x: number, y: number, lava: LavaState | null): boolean {
+    return (
+      !!lava &&
+      !!this.lavaRise &&
+      this.lavaRise.covers(x, y, this.terrain?.heightAt(x, y) ?? 0, lava)
+    );
+  }
+
+  /**
+   * The race's line stretch the rising lava covers now (the mini-map's, drawn red):
+   * [from, to], the line's indexes; null: none covered
+   */
+  raceFlooded(): [number, number] | null {
+    const dry = this.race?.course.dryLine;
+    const lava = dry ? this.lavaNow(performance.now()) : null;
+    return dry && lava?.covered ? [dry.from, dry.to] : null;
+  }
+
+  /** The rising lava's phase forced (hubDebug.lava; null: its cycle's again) */
+  debugLava(phase: LavaPhase | null): string {
+    this.lavaForced =
+      phase === "low" || phase === "warn" || phase === "high" ? phase : null;
+    if (!this.lavaRise) {
+      return "pas de lave qui monte sur cette île";
+    }
+    return this.lavaForced === null
+      ? "lave qui monte : son cycle"
+      : `lave qui monte forcée : ${this.lavaForced}`;
   }
 
   /** The player's keys on the kart (as in the races) */
@@ -3498,6 +3576,10 @@ export class HubService implements HubDebugHost {
     this.markers.update(dt, camera.x, camera.y, this.hole, sky.night);
     this.decks?.update(camera.x, camera.y, this.hole);
     this.rings?.render(performance.now(), camera.x, camera.y);
+    const lava = this.lavaView ? this.lavaNow(performance.now()) : null;
+    if (lava) {
+      this.lavaView?.render(lava, performance.now(), camera.x, camera.y);
+    }
     // (the scene's fog the far haze only, the banks the rest: hub-mist.ts)
     const [near, far] = fogRange(
       Math.max(local.fog * MIST.sceneShare, CRATER_FOG * smoke)
@@ -5217,6 +5299,10 @@ export class HubService implements HubDebugHost {
           this.terrain.waterDepth(x, y) === 0) ||
         this.inPit(x, y),
       sink: (racer) => this.racerService.sink(racer),
+      // (Lava Works' rising lava over its low lane, at the race's time)
+      flooded: (x, y, t) =>
+        this.underLava(x, y, this.lavaRise?.at(t, this.lavaForced) ?? null),
+      dryFor: (t) => this.lavaRise?.at(t, this.lavaForced).dryFor ?? Infinity,
       // (in a tunnel's tube: its floor a road, the peak over it none)
       // (nor on a climbing lane's sheet: the track up the gorge's wall; nor on a
       // deck or a platform: a roadway over the void, the gorge's viaducts and lacets)

@@ -30,7 +30,11 @@ Its entry (hub-race-data.ts HubRaceEntry), beyond what every race has:
   water without depth: the races' `isWater`);
 - `boxes`, `boxLevels`: ROWS of BOXES item boxes on straight stretches, their height;
 - `over`: the line's stretches passing over another one (the mini-map draws them over);
-- `dome`: the lap's reach and DOME px (the wall's sheet in it).
+- `dome`: the lap's reach and DOME px (the wall's sheet in it);
+- `dryLine`: the line's stretch along the twisted ribbons' low lane moved onto their
+  right lane (`dry_line`): the AIs' while the rising lava covers the low lane or is
+  about to (lava_track.py lava_rise, features.json; hub-race.ts). No checkpoint on
+  either lane: a kart fallen in the risen lava is put back on the ribbons' entry.
 
 Its random numbers: the island's SEED + 8030 (none drawn today: the line, its
 checkpoints and its boxes are all computed).
@@ -97,15 +101,22 @@ DOME = 240.0
 #: `wide`: on open ground (the crater's floor), its gate sealed SEAL px past its ends
 #: (the lacets' first bend; their middle; their head before the tunnel; the tunnel's
 #: far mouth; the high deck's bend; the ramp's foot; the landing; the spiral, one
-#: every SPIRAL_SHARE of it; the ribbons' entry; the low lane; the wall's foot and
-#: top; the descent's middle; its foot)
+#: every SPIRAL_SHARE of it; the ribbons' entry; the wall's foot and top; the
+#: descent's middle; its foot). None on either lane of the twisted ribbons: a kart
+#: takes the one it likes (the low one covered by the rising lava for a while: one
+#: fallen in it put back on the ribbons' entry, dry)
 SPIRAL_MARKS = 6
 MARKS = [("lw-lacets", 0.18), ("lw-lacets", 0.5), ("lw-lacets", 0.85),
          ("lw-pont", 0.06), ("lw-pont", 0.45), ("lw-pont", 0.8),
          ("lw-reception", 0.4)] + \
     [("lw-spirale", (k + 0.5) / SPIRAL_MARKS) for k in range(SPIRAL_MARKS)] + \
-    [("lw-rubans-entree", 0.5), ("lw-rubans-basse", 0.5), ("foot",), ("top",),
+    [("lw-rubans-entree", 0.5), ("foot",), ("top",),
      ("lw-grilles", 0.5), ("lw-grilles-bas", 0.5, "wide")]
+#: The dry line (`dryLine`): the racing line's stretch along the low lane moved onto
+#: the twisted right lane (its centre), eased from one to the other over the lanes'
+#: first and last DRY_EASE px (side by side there, no wall between); the AIs' while
+#: the lava covers the low lane or is about to (hub-race.ts)
+DRY_EASE = 110.0
 #: The wall's foot's checkpoint this far before the fold's edge, its top's this many
 #: points past the seam
 FOOT_BEFORE = 50.0
@@ -499,10 +510,34 @@ def race_data(base):
         "sheets": [{"from": sheet[0], "to": sheet[1], "h": float(fold["base"]),
                     "seen": [round(float(v), 1) for v in seen.ravel()]}],
     }
+    entry["dryLine"] = dry_line(r, line, z)
     _CACHE["key"] = (base, key)
     _CACHE["entry"] = json.dumps(entry)
     _CACHE["offsets"] = (float(np.abs(r["off"]).max()), r["length"], float(r["s"][-1]))
     return entry
+
+
+def dry_line(r, line, z):
+    """The dry line (`dryLine`): {from, to (the racing line's indexes along the low
+    lane), line (x, y... its points from `from` to `to` on the right lane), heights}"""
+    from lava_track import pieces
+    s0, s1 = r["legs"]["lw-rubans-basse"]
+    at = r["at"]
+    idx = np.flatnonzero((at >= s0) & (at <= s1))
+    a, b = int(idx[0]), int(idx[-1])
+    right = next(p for p in pieces() if p["id"] == "lw-rubans-droite")
+    f = (at[a:b + 1] - s0) / (s1 - s0)
+    along = f * right["s"][-1]
+    px = np.interp(along, right["s"], right["xy"][:, 0])
+    py = np.interp(along, right["s"], right["xy"][:, 1])
+    pz = np.interp(along, right["s"], right["z"])
+    w = np.clip(np.minimum(along, right["s"][-1] - along) / DRY_EASE, 0, 1)
+    w = w * w * (3 - 2 * w)
+    xy = line[a:b + 1] + (np.stack([px, py], 1) - line[a:b + 1]) * w[:, None]
+    hz = z[a:b + 1] + (pz - z[a:b + 1]) * w
+    return {"from": a, "to": b,
+            "line": [round(float(v), 1) for v in xy.ravel()],
+            "heights": [round(float(v), 1) for v in hz]}
 
 
 #: check: the line this far inside the dome at least (px); a checkpoint's level this
@@ -607,12 +642,28 @@ def check(base):
         near = np.flatnonzero(d < SPACING * BOXES)
         if not any(abs(z[i] - level) < 4 for i in near):
             problems.append("%s: an item box off its line at (%d, %d)" % (ID, x, y))
+    # The dry line: on the right lane where the lanes are apart, its ends the line's
+    from lava_track import LANE_HALF, PART, pieces
+    dry = entry["dryLine"]
+    pts = np.array(dry["line"]).reshape(-1, 2)
+    right = next(p for p in pieces() if p["id"] == "lw-rubans-droite")
+    d, k = cKDTree(right["xy"]).query(pts)
+    parted = (right["s"][k] > PART) & (right["s"][k] < right["s"][-1] - PART)
+    if len(pts) != dry["to"] - dry["from"] + 1 or len(dry["heights"]) != len(pts):
+        problems.append("%s: its dry line's points do not fit its stretch" % ID)
+    elif d[parted].max() > LANE_HALF - EDGE or \
+            np.hypot(*(pts[0] - line[dry["from"]])) > 0.5 or \
+            np.hypot(*(pts[-1] - line[dry["to"]])) > 0.5:
+        problems.append("%s: its dry line %.0f px off the right lane's centre" % (
+            ID, d[parted].max()))
     off, length, total = _CACHE["offsets"]
     report = "%s: %d line points (%.0f px, the axis %.0f; up to %.0f px off it), %d " \
         "checkpoints (%d in the spiral), %d item boxes, %d stretches over another, " \
         "a dome of %d sides; between two checkpoints the line %.0f px over itself " \
-        "at most" % (ID, n, length, total, off, len(marks), SPIRAL_MARKS,
-                     len(entry["boxes"]), len(entry["over"]), len(dome), worst)
+        "at most; a dry line of %d points on the right lane (%.0f px off its centre " \
+        "at most where the lanes are apart)" % (
+            ID, n, length, total, off, len(marks), SPIRAL_MARKS, len(entry["boxes"]),
+            len(entry["over"]), len(dome), worst, len(pts), d[parted].max())
     return problems, report
 
 

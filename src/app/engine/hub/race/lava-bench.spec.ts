@@ -15,6 +15,7 @@ import {
   HubFeaturesHost,
   loadFeatures,
 } from "../hub-features";
+import { LavaPhase, LavaRise } from "../hub-lava-rise";
 import { TunnelTerrain } from "../hub-tunnels";
 import { Island } from "../island";
 import { FALL_GAP, HubRace, HubRaceHost, HubRaceNotice } from "./hub-race";
@@ -28,8 +29,11 @@ import { HubRaceCourse, lineLevel, loadRaces } from "./hub-race-data";
  * HubFeatures), as island-races-bench.spec.ts drives the other races: the AI karts
  * round the whole lap at 200cc, none stuck, none fallen in the spiral; the rings'
  * jump cleared at full speed; missed at a crawl, a fall carried back to the last
- * checkpoint at once. Read from src/assets/hub/island1 (skipped when its race is not
- * there: an island exported before it).
+ * checkpoint at once; the rising lava over the twisted ribbons' low lane (its cycle
+ * from the start: the AIs take the dry lane, none falls in over two laps; a kart left
+ * on the low lane falls in, put back on the ribbons' entry). Read from
+ * src/assets/hub/island1 (skipped when its race is not there: an island exported
+ * before it).
  */
 
 interface NodeFs {
@@ -136,12 +140,20 @@ describe("Lava Works' race in the crater: the AIs round the lap, the jump, the f
 
   /**
    * The race made on the island (the player first, `opponents` AIs on the grid);
-   * `speedCap`: the player's speed held under it (px a tick), its keys forward
+   * `speedCap`: the player's speed held under it (px a tick), its keys forward;
+   * `lava`: the rising lava (its phase forced: `forced`), the karts fallen in it
+   * (`flooded`), `laps`
    */
   async function bench(
     race: HubRaceCourse,
     opponents: number,
-    speedCap = Infinity
+    speedCap = Infinity,
+    options: {
+      lava?: LavaRise;
+      forced?: LavaPhase;
+      flooded?: Racer[];
+      laps?: number;
+    } = {}
   ): Promise<Bench> {
     const [x0, y0, x1, y1] = race.box;
     vi.stubGlobal("fetch", diskFetch(fs));
@@ -343,8 +355,34 @@ describe("Lava Works' race in the crater: the AIs round the lap, the jump, the f
       carried: (racer, _now, why) =>
         carried.push([racer, why, racer.x, racer.y]),
       aiActions: (racer, actions) => hubFeatures.aiActions(racer, actions),
+      ...(options.lava
+        ? {
+            flooded: (x: number, y: number, t: number) => {
+              const lava = options.lava!;
+              const under = lava.covers(
+                x,
+                y,
+                terrain.heightAt(x, y),
+                lava.at(t, options.forced ?? null)
+              );
+              const racer = racers.find((r) => r.x === x && r.y === y);
+              if (under && racer) {
+                options.flooded?.push(racer);
+              }
+              return under;
+            },
+            dryFor: (t: number) =>
+              options.lava!.at(t, options.forced ?? null).dryFor,
+          }
+        : {}),
     };
-    run = new HubRace(race, { ...RULES, opponents }, racers, host, now);
+    run = new HubRace(
+      race,
+      { ...RULES, opponents, laps: options.laps ?? RULES.laps },
+      racers,
+      host,
+      now
+    );
     const made = run;
     racerService.obstacle = (racer, x, y) =>
       hubFeatures.blocks(racer, x, y) || made.blocks(racer, x, y);
@@ -567,4 +605,120 @@ describe("Lava Works' race in the crater: the AIs round the lap, the jump, the f
     expect(run.at).toBeLessThan(run.back + 6);
     expect(run.h).toBeCloseTo(course.heights![run.at], 0);
   }, 30_000);
+  /** The rising lava (features.json's lava-works group) */
+  function lavaRise(): LavaRise | null {
+    const data = features.find((f) => f.lavaRise)?.lavaRise;
+    return data ? new LavaRise(data) : null;
+  }
+
+  it("has a dry line along the twisted right lane, the low lane's stretch replaced", () => {
+    const lava = lavaRise();
+    if (!course || !lava) {
+      return;
+    }
+    const dry = course.dryLine!;
+    expect(dry).toBeDefined();
+    expect(dry.to - dry.from).toBeGreaterThan(80);
+    const main = course.racingLine.points;
+    const side = dry.line.points;
+    expect(side).toHaveLength(main.length);
+    // (the same line before and after; apart along the lanes, the main one flooded)
+    expect(side[dry.from - 1]).toBe(main[dry.from - 1]);
+    const middle = Math.round((dry.from + dry.to) / 2);
+    expect(
+      Math.hypot(
+        side[middle].x - main[middle].x,
+        side[middle].y - main[middle].y
+      )
+    ).toBeGreaterThan(60);
+    const ground = (p: { x: number; y: number }) => island.heightAt(p.x, p.y);
+    const high = lava.at(0, "high");
+    expect(
+      lava.covers(main[middle].x, main[middle].y, ground(main[middle]), high)
+    ).toBe(true);
+    for (let i = dry.from; i <= dry.to; i += 4) {
+      expect(lava.covers(side[i].x, side[i].y, ground(side[i]), high)).toBe(
+        false
+      );
+    }
+    // (no checkpoint along the lanes: either one is driven)
+    const indexes = course.racingLine.checkpointIndexes!;
+    expect(indexes.some((i) => i > dry.from && i < dry.to)).toBe(false);
+  });
+
+  it("the lava high: a kart on the low lane falls in, put back on the ribbons' entry", async () => {
+    const lava = lavaRise();
+    if (!course?.dryLine || !lava) {
+      return;
+    }
+    const flooded: Racer[] = [];
+    const b = await bench(course, 0, 0.5, { lava, forced: "high", flooded });
+    const player = b.racers[0];
+    const dry = course.dryLine;
+    const middle = Math.round((dry.from + dry.to) / 2);
+    const next = place(b, player, middle, 0);
+    for (
+      let k = 0;
+      k < 300 && !(player.falls > 0 && player.fallStart < 0);
+      k++
+    ) {
+      b.tick();
+    }
+    b.dispose();
+    expect(flooded[0]).toBe(player);
+    expect(player.falls).toBe(1);
+    // (at the last checkpoint validated, before the lanes part: dry)
+    const back = course.racingLine.checkpointIndexes![next - 1];
+    const points = course.racingLine.points;
+    const at = points.findIndex(
+      (p) => Math.hypot(p.x - player.x, p.y - player.y) < 2
+    );
+    expect(at).toBeGreaterThanOrEqual(back);
+    expect(at).toBeLessThan(dry.from);
+    expect(
+      lava.covers(
+        player.x,
+        player.y,
+        island.heightAt(player.x, player.y),
+        lava.at(0, "high")
+      )
+    ).toBe(false);
+  }, 30_000);
+
+  it("the lava rising and going down over two laps at 200cc: the AIs take the dry lane, none falls in", async () => {
+    const lava = lavaRise();
+    if (!course?.dryLine || !lava) {
+      return;
+    }
+    const flooded: Racer[] = [];
+    const b = await bench(course, 7, Infinity, { lava, flooded, laps: 2 });
+    const ais = b.racers.slice(1);
+    const dry = course.dryLine;
+    const main = course.racingLine.points;
+    const middle = Math.round((dry.from + dry.to) / 2);
+    // (an AI by the dry lane's middle, well off the low one's)
+    const onDry = new Set<string>();
+    let ticks = 0;
+    while (ticks < MOST_200 * 2 && ais.some((r) => r.finishTime === null)) {
+      b.tick();
+      ticks++;
+      for (const racer of ais) {
+        const p = dry.line.points[middle];
+        if (
+          Math.hypot(racer.x - p.x, racer.y - p.y) < 30 &&
+          Math.hypot(racer.x - main[middle].x, racer.y - main[middle].y) > 50
+        ) {
+          onDry.add(`${racer.driver.id} ${racer.turn}`);
+        }
+      }
+    }
+    b.dispose();
+    expect(ais.filter((r) => r.finishTime !== null)).toHaveLength(7);
+    expect(
+      flooded.filter((r) => r !== b.racers[0]).map((r) => r.driver.id)
+    ).toEqual([]);
+    // (the lava high for 8 s of every 33: some of the 14 passes on the dry lane;
+    // today 7)
+    expect(onDry.size).toBeGreaterThan(2);
+  }, 180_000);
 });
