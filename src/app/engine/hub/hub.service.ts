@@ -10,6 +10,13 @@ import { decalSurface, HubAntiGravity } from "./hub-antigravity";
 import { WindInfo, weatherIcon, windInfo, windOnScreen } from "./hub-hud";
 import { HubWater } from "./hub-water";
 import { setHubHeadlights } from "./hub-headlights";
+import {
+  CRATER_FOG,
+  CRATER_SITE,
+  HubCrater,
+  applyCraterSky,
+  craterTint,
+} from "./hub-crater";
 import { HubLamps } from "./hub-lamps";
 import { HubMist, MIST } from "./hub-mist";
 import { MineBats } from "./hub-mine-bats";
@@ -688,6 +695,8 @@ export class HubService implements HubDebugHost {
   private wake: WadeWake | null = null;
   /** The mine's lanterns' real lights near the kart (hub-lamps.ts) */
   private lamps: HubLamps | null = null;
+  /** Lava Works' crater's light, sky and weather round the camera (hub-crater.ts) */
+  private crater: HubCrater | null = null;
   /** The mine's bats taking off as the kart comes near (hub-mine-bats.ts) */
   private mineBats: MineBats | null = null;
   /** Gorge rouage's airship, seen by the notebook (hub-airship.ts) */
@@ -1488,6 +1497,8 @@ export class HubService implements HubDebugHost {
     setHubHeadlights(0, 0, 0, 0, 0, 0, 0, 0, 0, false);
     this.lamps?.dispose();
     this.lamps = null;
+    this.crater?.dispose();
+    this.crater = null;
     this.mineBats?.dispose();
     this.mineBats = null;
     this.airship = null;
@@ -1741,6 +1752,10 @@ export class HubService implements HubDebugHost {
     }
     this.wake = new WadeWake(scene, profile.particles, profile.wakePoints);
     this.lamps = new HubLamps(island, profile.localLights);
+    this.crater = new HubCrater(
+      island.info.id === "island1" &&
+        island.info.sites.some((s) => s.id === CRATER_SITE)
+    );
     this.mineBats = new MineBats(island);
     this.airship = HubAirship.find(this.landmarks, island.info.propTypes);
     scene.add(this.lamps.ray);
@@ -3392,11 +3407,17 @@ export class HubService implements HubDebugHost {
       weather.snap();
       this.hudAt = 0;
     }
+    // (Lava Works' crater round the camera: its smoky sky, its dry weather)
+    const crater = this.crater;
+    crater?.update(camera.x, -camera.y, camera.z, sky.night);
+    const smoke = crater?.view ?? 0;
+    weather.crater = smoke;
     weather.update(dt, this.clock.total(), x, y, this.island);
     const local = weather.local;
     this.events.update(dt, local.lightning, local.quake);
     this.ambienceSound(Math.min(0.1, delta / 1000) || 1 / 60, x, y, local);
     applyWeather(sky, local, day, this.events.flash);
+    applyCraterSky(sky, smoke, day);
     setHubLight(sky);
     for (let b = 0; b < weather.biomeParams.length; b++) {
       setHubGround(
@@ -3478,7 +3499,9 @@ export class HubService implements HubDebugHost {
     this.decks?.update(camera.x, camera.y, this.hole);
     this.rings?.render(performance.now(), camera.x, camera.y);
     // (the scene's fog the far haze only, the banks the rest: hub-mist.ts)
-    const [near, far] = fogRange(local.fog * MIST.sceneShare);
+    const [near, far] = fogRange(
+      Math.max(local.fog * MIST.sceneShare, CRATER_FOG * smoke)
+    );
     for (const fog of [this.scene.fog as Fog, this.farScene.fog as Fog]) {
       fog.color.copy(sky.skyHorizon);
       fog.near = near;
@@ -3506,6 +3529,7 @@ export class HubService implements HubDebugHost {
       const own = this.playerLight.copy(light);
       if (at) {
         this.lamps?.tint(own, at.x, at.y, at.z + KART_MIDDLE);
+        craterTint(own, at.x, at.y, at.z + KART_MIDDLE);
       }
       design.material.color.setRGB(
         Math.min(1, Math.max(MIN_KART_LIGHT, own.r * 1.05)),

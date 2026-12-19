@@ -7,6 +7,7 @@ import {
   Scene,
   Vector3,
 } from "three";
+import { CRATER_SUN, craterAt, craterTint } from "./hub-crater";
 import { HUB_LIGHT } from "./hub-light";
 import { Kart3d, Kart3dLook } from "../kart3d/kart3d";
 import { DriftFx } from "../kart3d/drift-fx";
@@ -212,9 +213,12 @@ export class HubKartLights {
   update(at: Vector3) {
     const L = HUB_LIGHT;
     this.group.position.copy(at);
-    this.ambient.color.copy(L.uAmbient.value);
+    // (in Lava Works' crater: the smoke's cast, the lava's light from below)
+    craterTint(this.ambient.color.copy(L.uAmbient.value), at.x, at.y, at.z);
     this.ambient.intensity = AMBIENT_GAIN;
-    this.sun.color.copy(L.uSunColor.value);
+    this.sun.color
+      .copy(L.uSunColor.value)
+      .multiplyScalar(1 - craterAt(at.x, at.y, at.z) * (1 - CRATER_SUN));
     this.sun.intensity = SUN_GAIN;
     this.sun.position.copy(L.uSunDir.value).multiplyScalar(LIGHT_REACH);
     this.moon.color.copy(L.uMoonColor.value);

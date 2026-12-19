@@ -300,6 +300,27 @@ export const HUB_DEBUG_VIEWS: readonly HubDebugView[] = [
     hour: 23,
     weather: "sunny",
   },
+  {
+    name: "lava-floor",
+    label:
+      "Fond du cratère de Lava Works, à midi (ciel enfumé, lave par en dessous)",
+    x: 23_460,
+    y: 6150,
+    lookX: 23_547,
+    lookY: 5417,
+    hour: 12,
+    weather: "rainy",
+  },
+  {
+    name: "lava-belvedere",
+    label: "Belvédère de l'observatoire, au bord du cratère de Lava Works",
+    x: 24_405,
+    y: 4192,
+    lookX: 23_547,
+    lookY: 5417,
+    hour: 17,
+    weather: "sunny",
+  },
 ];
 
 /** The URL's parameter naming a view */
