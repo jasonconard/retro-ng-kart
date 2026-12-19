@@ -50,6 +50,7 @@ from biome_fauna import check as check_biome_fauna
 from treant import check as check_treants
 from pirate_cove import check as check_pirate_cove
 from lava_walls import check as check_lava_walls
+from lava_arch import check as check_lava_arch
 from mars_relief import check as check_mars_relief
 from gorge_sky import check as check_gorge_sky
 from gorge_back import check as check_gorge_back
@@ -1140,6 +1141,12 @@ def main():
     # rim
     more, walls_report = check_lava_walls(info, h, a, props)
     report.update(walls_report)
+    problems += more
+    # Its rock arch (lava_arch.py): its tunnel among the island's (not roofed), its
+    # ledges exactly at the tunnel's floor, its crown well over it, no road nor lava on
+    # it, off the wall's foot
+    more, arch_report = check_lava_arch(info, h, a, props)
+    report.update(arch_report)
     problems += more
     # Tharsis' relief (mars_relief.py): 4 to 8 dust devils, each loop whole on the red
     # ground, off the roads and the water

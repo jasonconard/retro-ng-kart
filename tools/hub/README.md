@@ -2483,6 +2483,41 @@ Random numbers: SEED + 8000 (the setts; the second decal + 8001).
   on their road, off the lava; the last 48 px of `lw-rubans-sortie` left out: the
   floor beyond its end until the tower's wall is laid). `python tools/hub/lava_track.py
   [island dir] [--plan] [--views DIR]` draws etape2-trace.png and etape2-profil.png.
+### Lava Works' rock arch over the tunnel 3 (`lava_arch.py`)
+
+Step 2 of the new Lava Works, sub-task 4 (docs/nuit/lava-works/plan-etape2.md).
+Random numbers: SEED + 8200 (the outline's wander, the crown, the cracks, the first
+lamp).
+
+- `shape`: an isolated spur on the floor's east side round lava_track.py's TUNNEL (its
+  plan a superellipse, BODY: 34 px past each portal along the axis, 132 px half wide,
+  its middle 16 px east of the axis; WANDER 14 px), sheer flanks (CLIFF: over 22 % of
+  its inside), its crown 130..190 px over the tunnel's floor, rough; ~340 x 270 px, its
+  top at ~534 (364 over the floor 170). Off the wall's foot (~1 150 px from the crater's
+  middle at most), its fall's pool and its scree.
+- The tunnel (`lay`, after `dress_lava_walls`), as gorge_track.py's: level at 345
+  (TUNNEL_Z) from a (24 497, 5 287) to b (24 517, 5 017), 270 px, tunnels.py's flags,
+  `open`, no roof (hub-lamps.ts mineGalleries keeps the roofed ones only: the mine's
+  under-box does not grow); the faces over its portals capped at HEAD (64 px), rising
+  FACE (3) px per px behind and beside; the rock 64..189 px over the tube. Its portals
+  `tunnel` GORGE | GEAR (south), GORGE (north); 6 sections `tunnelsection` ROCK (the
+  underworld's dark tube) with a LAMP every other one. The last of the island's tunnels.
+- The ledges: the ground exactly at 345 out of each portal over LEDGE (64) + a cell
+  along the deck meeting it (lava_track.py DECK_SPECS: `lw-lacets`' end, `lw-pont`'s
+  start: it leaves b ~28 degrees west of the axis) and LEDGE_HALF (60) either side,
+  and along the axis (check_island.py MOUTH_ALONG), INTO (18) px into the portal's strip;
+  a sheer drop beyond (a lone point 56 px off its neighbours' median brought to it:
+  the ledges' outer corners, a cliff's notch; their core, CORE 60 px out, 44 across,
+  kept at 345).
+- `decal` (448 texels, a texel a px, nearest): dark basalt, the cracks (a noise's zero
+  lines: an orange rim, a yellow core), transparent off the spur and on the ledges, its
+  foot faded; on the flanks the cracks drawn from above run down as streaks.
+  `light_spots` (added to `volcano_crater.light`): a spot every 90 px round the flanks.
+- `check` (check_island.py): its tunnel among the island's, not roofed, its ledges at
+  345 (0.05 px) 0..32 px out across the lane, its crown 130 px over the floor at least,
+  no road nor lava on it, off the wall's foot. `python tools/hub/lava_arch.py [island
+  dir] [--plan] [--views DIR]` draws etape2-arche-dessus.png and etape2-arche-coupe.png.
+
 ### The crater's walls and rim: Lava Works' decor (`lava_walls.py`)
 
 Step 4 of the new Lava Works: the walls and the rim dressed, the floor left to the
