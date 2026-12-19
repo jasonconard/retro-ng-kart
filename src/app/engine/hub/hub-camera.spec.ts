@@ -1,9 +1,12 @@
 import {
+  CAMERA_PITCH_MAX,
+  CAMERA_SLOPE_LOOK,
   CINEMA_CLEARANCE,
   CinemaGround,
   CinemaKart,
   HUB_VIEWS,
   HubCinema,
+  cameraSlopePitch,
   hubViewFov,
   hubViewOf,
   nextHubView,
@@ -196,5 +199,23 @@ describe("hub-camera: the cinema", () => {
         () => Number.NaN
       )
     ).toBe(false);
+  });
+});
+
+describe("the chase camera's pitch", () => {
+  it("follows the road's slope, bounded, level in the air", () => {
+    // (a deck's 15 % over the probe: as it always was)
+    expect(cameraSlopePitch(450, 457, false)).toBeCloseTo(
+      7 * CAMERA_SLOPE_LOOK
+    );
+    expect(cameraSlopePitch(450, 443, false)).toBeCloseTo(
+      -7 * CAMERA_SLOPE_LOOK
+    );
+    // (a void ahead, a wall ahead: never more than the bound)
+    expect(cameraSlopePitch(485, 170, false)).toBe(-CAMERA_PITCH_MAX);
+    expect(cameraSlopePitch(170, 485, false)).toBe(CAMERA_PITCH_MAX);
+    // (a jump's flight, an unknown ground: the horizon kept)
+    expect(cameraSlopePitch(485, 170, true)).toBe(0);
+    expect(cameraSlopePitch(485, Number.NaN, false)).toBe(0);
   });
 });

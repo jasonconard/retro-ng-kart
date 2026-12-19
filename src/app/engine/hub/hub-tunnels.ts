@@ -298,9 +298,19 @@ export class TunnelTerrain implements TerrainProvider {
    * would climb or go down to it. Asked in one go at the kart's own height, a deck
    * climbing more than PLATFORM_STEP px over that distance was not its ground there
    * any more, the island far under it was (the hub's camera looking ahead up the
-   * lacets dived at the planks). The height attended is left as it was
+   * lacets dived at the planks). `drop` (px): a step falling more than this is a
+   * brink (a deck's end over the void, a jump's lip, a bank): the way stops there,
+   * its height the brink's (the camera's look ahead: the road, not the void under
+   * its end). The height attended is left as it was
    */
-  heightToward(x: number, y: number, h: number, tx: number, ty: number) {
+  heightToward(
+    x: number,
+    y: number,
+    h: number,
+    tx: number,
+    ty: number,
+    drop = Infinity
+  ) {
     const steps = Math.max(
       1,
       Math.ceil(Math.hypot(tx - x, ty - y) / PROBE_STEP)
@@ -309,10 +319,14 @@ export class TunnelTerrain implements TerrainProvider {
       let level = h;
       for (let k = 1; k <= steps; k++) {
         this.level = level;
-        level = this.heightAt(
+        const next = this.heightAt(
           x + ((tx - x) * k) / steps,
           y + ((ty - y) * k) / steps
         );
+        if (level - next > drop) {
+          break;
+        }
+        level = next;
       }
       return level;
     });

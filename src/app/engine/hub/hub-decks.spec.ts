@@ -19,6 +19,12 @@ import {
   PlatformSet,
   postReach,
 } from "./hub-platforms";
+import {
+  CAMERA_EDGE_DROP,
+  CAMERA_PITCH_MAX,
+  CAMERA_SLOPE_PROBE,
+  cameraSlopePitch,
+} from "./hub-camera";
 import { TunnelTerrain } from "./hub-tunnels";
 import { Island, IslandRegion } from "./island";
 
@@ -800,6 +806,63 @@ describe("hub decks: the way read ahead of the kart (the camera's)", () => {
     expect(terrain.heightToward(4900, 4880, 200, 4950, 4880)).toBe(200);
     // (a brink: the ground it falls to)
     expect(terrain.heightToward(4990, 4700, 200, 5030, 4700)).toBe(100);
+  });
+
+  it("stops at a brink when asked: a jump's lip read as the road's end, not the void", () => {
+    // A deck climbing 15 % to its end in the air, 135 px over the gorge's floor
+    const line: [number, number, number][] = [];
+    for (let x = 6000; x <= 6200; x += 16) {
+      line.push([x, 6000, 200 + 0.15 * (x - 6000)]);
+    }
+    const lip: IslandDeck = {
+      id: "lip",
+      style: "iron",
+      half: 40,
+      rim: 6,
+      line,
+      rails: [[0, line.length - 1, 3]],
+      piers: [],
+      lip: "end",
+    };
+    const terrain = new TunnelTerrain(fakeIsland([lip]));
+    const end = line.at(-1);
+    for (const x of [6100, 6140, 6170, 6190]) {
+      const z = 200 + 0.15 * (x - 6000);
+      terrain.attend(z);
+      const ahead = terrain.heightToward(
+        x,
+        6000,
+        z,
+        x + CAMERA_SLOPE_PROBE,
+        6000,
+        CAMERA_EDGE_DROP
+      );
+      // (up the deck to its lip at most, never the floor beyond it)
+      expect(ahead).toBeGreaterThanOrEqual(z);
+      expect(ahead).toBeLessThanOrEqual(end[2] + 0.5);
+      if (x + CAMERA_SLOPE_PROBE <= end[0]) {
+        // (the lip still ahead: its slope, as before)
+        expect(ahead).toBeCloseTo(z + 0.15 * CAMERA_SLOPE_PROBE, 0);
+      } else {
+        // (past it, without the brink's stop: the floor, 100)
+        expect(
+          terrain.heightToward(x, 6000, z, x + CAMERA_SLOPE_PROBE, 6000)
+        ).toBe(100);
+      }
+      // The camera: raised a little as up the slope, never lowered at the void
+      const pitch = cameraSlopePitch(z, ahead, false);
+      expect(pitch).toBeGreaterThanOrEqual(0);
+      expect(pitch).toBeLessThanOrEqual(CAMERA_PITCH_MAX);
+    }
+    // The hairpin's 17 % slope down: read as before, the brink's stop never met
+    const [x, y, z] = onHairpin(-60);
+    const [tx, ty, tz] = onHairpin(-60 + (46 / 120) * (180 / Math.PI));
+    const hairpin = new TunnelTerrain(fakeIsland([HAIRPIN]));
+    hairpin.attend(z);
+    expect(hairpin.heightToward(x, y, z, tx, ty, CAMERA_EDGE_DROP)).toBeCloseTo(
+      tz,
+      0
+    );
   });
 });
 
