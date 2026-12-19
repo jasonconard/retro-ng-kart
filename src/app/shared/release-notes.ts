@@ -15,6 +15,18 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.55",
+    date: "2026-12-19",
+    notes: [
+      "L'île : un animal rare se cache près du Sanctuaire du Renard blanc. Il ne sort que la nuit, par temps de brume, et brille d'un éclat azur.",
+      "L'île : une stèle gravée au bord d'une route des collines sakura donne un indice pour le trouver.",
+      "Le carnet a un nouveau groupe, les animaux rares, avec l'indice lu et la rencontre.",
+      "Le carnet garde une photo de chaque lieu et animal au moment de sa découverte. On peut la reprendre à la prochaine visite.",
+      "Des habitants de l'île te parlent quand tu passes près d'eux.",
+      "Sur mobile en paysage, la vue de découverte s'affiche en carré à côté de la notification. L'image du jeu ne se fige plus pendant cette vue.",
+    ],
+  },
+  {
     version: "0.1.54",
     date: "2026-12-19",
     notes: [
