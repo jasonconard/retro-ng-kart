@@ -2476,7 +2476,12 @@ Random numbers: SEED + 8000 (the setts; the second decal + 8001).
   over its near bank): lip_landing lands it on the reception from 1.2 px a tick (130 px
   at 1.3, 141 at 1.4, 165 at 1.6), short of it in the lava under 0.9, on the far bank
   under the reception at ~1.0 (to be a fall of the race: lava_race.py), on the spiral's
-  floors at 3.5..4; `lw-reception` (iron, RECEPTION_HALF 64, LANDING 285 px at 395,
+  floors at 3.5..4; its RINGS (decks.py `rings`: 28, 68 and 108 px from the lip,
+  RING_R 30 px, neon blue #3aa8ff, violet #b45cff, gold #ffc23a; laid at (23 259,
+  4 638, 490), (23 221, 4 650, 482), (23 183, 4 663, 468)): through all three the
+  flight lands 182 px out at 1.3, 200 at 1.4, 240 at 1.6, 290 at 2.4 (the reception
+  ends 405 px out), the slowest landing without them (1.2) through two or three of
+  them, 1.0 through the first two lands at 122 (else in the lava); `lw-reception` (iron, RECEPTION_HALF 64, LANDING 285 px at 395,
   `catch` "start", `bare` its last HELIX_BARE 190 px: no bent over the spiral's lower
   floors; a bent on the far bank, one at its very end straddling the spiral, a leg in
   its core); `lw-spirale` (helix round SPIRAL, radius 150, from 252 degrees, 2.2 turns,
@@ -5154,8 +5159,11 @@ Step 3 of Gorge rouage (see "Gorge rouage"): the mechanism, and two decks to try
   stop a kart as a bent's legs do (hub-platforms.ts `pier`, a disc of half their side
   + 3 px: `postReach`); no MAX_SPAN; its floors DECK_CLEAR (40) px apart at least
   (its own crossing check: 88 px a turn is 9.3 % at a radius of 150). Drawn: steel
-  plates, a low wall a side (7 px: yellow and black bands toward the way, an orange
-  neon strip on its top, glowing at night), brackets from each column under each
+  plates, a low wall a side (7 px: yellow and black bands toward the way, a thin
+  orange neon strip (2.5 px, `HELIX.neon`) along its top's inner edge, glowing at
+  night, the rest of its top sloping down outward to the plates' underside, dark steel
+  banded yellow and black every other pair of segments: a barrier's profile, the same
+  three faces as a flat top and an upright outer side, so the same triangles), brackets from each column under each
   floor passing it, the columns banded at their feet, the mast with a red beacon:
   ~1 300 triangles a floor (a turn), columns included (3 260 for 2.5 turns). Leave
   its top level over its last ~200 px when a deck joins it there: that deck,
@@ -5179,6 +5187,30 @@ Step 3 of Gorge rouage (see "Gorge rouage"): the mechanism, and two decks to try
   (4160, 3500)], "profile": [(0, 150.0), (-8, "ground"), (-1, "ground")], "catch":
   "start"}`: 10 % up to 160 px, 40 px of lava, landed at 1.4 px a tick 57 px beyond
   the lip, in the lava at 0.6. Laid: Lava Works' `lw-pont` and `lw-reception`.
+- **Rings** (`rings`, a lip's: [(distance from the lip px across the map, radius px,
+  "#rrggbb"), ...]): glowing rings over its flight. `lay_rings` centres each on the
+  flight at RING_SPEED (1.5 px a tick) as boosted by the rings before it, square to
+  the lip's way; exported as `rings`: [[x, y, z (the kart's middle there: RING_KART 5
+  px over its wheels), radius, way (degrees, atan2(dy, dx)), colour], ...]. A kart's
+  middle through one (platforms.py `ring_crossed`, hub-rings.ts `throughRing`: within
+  its radius where it crosses its plane, either way) is boosted: its speed factor 1 +
+  RING_STEP (1/6) for each ring of the same flight (1.17, 1.33, 1.5: the third a boost
+  pad's; a stronger boost kept), RING_TIME 90 ticks (1 500 ms: past the landing), and
+  RING_LIFT 0.1 px a tick more vertical speed; `simulate` takes `rings` (a flight
+  faster than RING_TOP 1.6 taken as 1.6 boosted). `lip_faults` checks, besides: at full
+  speed through all of them and on its `land`, and on its `land` with no ring too; at
+  every speed from the slowest that reaches its `land` without the rings up to full
+  speed, through those it meets, still on its `land` (never beyond); a reception
+  (`catch`) must be reached without them. Engine (hub-rings.ts `HubRings`): one
+  instanced mesh for all (a unit torus, 4 x 16 facets, 128 triangles a ring, striped
+  bright and dim, its colour per instance), unlit neon, turning round its axis (0.6
+  rad/s) and breathing (4 %), hidden beyond 5 000 px; `tick` per kart after its height
+  (hub.service.ts `updateHeight`: the player and a race's karts), counting each ring
+  once a flight (reset on landing), the ring flashing (320 ms, whiter, 30 % bigger);
+  the player's speed effects (fov, lines, motion blur) triggered as a turbo's
+  (`drift1`, the third `pad`). No sound of its own. Selftest: three rings on the test
+  lip (all gone through at full speed, the flight longer), rings moved off the flight
+  told.
 - **Bare stretches** (`bare`: (from, to) px along, exported): no bent there, nor any
   MAX_SPAN: over what a bent would stand through (`lw-reception`'s last 190 px over
   the spiral's lower floors, carried by the spiral's top and a bent at its very end).

@@ -139,6 +139,7 @@ import {
 } from "./weather/hub-weather-fx";
 import { HubReturn } from "./hub-state.service";
 import { HubBoostPads, PAD_BOOST } from "./hub-boost";
+import { HubRings, RING_BOOST, ringBonus } from "./hub-rings";
 import { SpeedFx, SpeedLines } from "../world/speed-fx";
 import {
   MotionBlur,
@@ -734,6 +735,8 @@ export class HubService implements HubDebugHost {
   private features: HubFeatures | null = null;
   /** The boost pads on the long roads (hub-boost.ts) */
   private boostPads: HubBoostPads | null = null;
+  /** A jump's glowing rings (Lava Works' over its ravine): a boost through each */
+  private rings: HubRings | null = null;
   /** The props driven onto: their chevrons (hub-platforms.ts) */
   private platforms: HubPlatforms | null = null;
   /** The decks along curved lines: their roadway, rails and piers (hub-decks.ts) */
@@ -1011,6 +1014,10 @@ export class HubService implements HubDebugHost {
         this.farScene,
         island.info.decks ?? [],
         (x, y) => island.biomeIndexAt(x, y)
+      );
+      this.rings = new HubRings(
+        this.scene,
+        (island.info.decks ?? []).flatMap((deck) => deck.rings ?? [])
       );
       // (a race on the island: its dome's wall too)
       this.racerService.obstacle = (racer, x, y) =>
@@ -1456,6 +1463,8 @@ export class HubService implements HubDebugHost {
     this.platforms?.dispose();
     this.platforms = null;
     this.decks?.dispose();
+    this.rings?.dispose();
+    this.rings = null;
     this.decks = null;
     this.chunks?.dispose();
     this.props?.dispose();
@@ -2343,6 +2352,27 @@ export class HubService implements HubDebugHost {
         this.audio.playSound(SoundKey.superbonus);
       }
       racer.trick = false;
+    }
+    this.throughRings(racer, now);
+  }
+
+  /**
+   * Through a jump's ring (hub-rings.ts): a little boost, stronger with each ring
+   * of the same flight (the stronger boost kept), a little lift; the player's speed
+   * effects as a turbo's
+   */
+  private throughRings(racer: Racer, now: number) {
+    const count = this.rings?.tick(racer, now) ?? 0;
+    if (count === 0) {
+      return;
+    }
+    const bonus = ringBonus(racer.bonus, count);
+    if (bonus > racer.bonus) {
+      this.racerService.setBonus(racer, bonus, RING_BOOST.time);
+    }
+    racer.vz += RING_BOOST.lift;
+    if (racer === this.player) {
+      this.speedFx.trigger(count >= 3 ? "pad" : "drift1");
     }
   }
 
@@ -3446,6 +3476,7 @@ export class HubService implements HubDebugHost {
     }
     this.markers.update(dt, camera.x, camera.y, this.hole, sky.night);
     this.decks?.update(camera.x, camera.y, this.hole);
+    this.rings?.render(performance.now(), camera.x, camera.y);
     // (the scene's fog the far haze only, the banks the rest: hub-mist.ts)
     const [near, far] = fogRange(local.fog * MIST.sceneShare);
     for (const fog of [this.scene.fog as Fog, this.farScene.fog as Fog]) {

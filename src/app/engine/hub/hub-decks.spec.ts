@@ -1294,6 +1294,26 @@ describe("hub decks: a spiral ramp of steel (helix)", () => {
     expect(triangles).toBeLessThan(1700 * TURNS);
     expect(triangles).toBeGreaterThan(900 * TURNS);
   });
+
+  it("lights only a thin neon strip along its walls' inner edge, as many faces", () => {
+    // (Lava Works' spiral: its walls 20 px wide, as wide as its landing's rails)
+    const wide = { ...HELIX, rim: 20 };
+    const { position, color } = deckMesh(wide);
+    expect(position.length).toBe(deckMesh(HELIX).position.length);
+    let neon = 0;
+    for (let v = 0; v < color.length; v += 3) {
+      // (the neon: glowing orange; the beacon glows red, its green lower)
+      if (color[v] < 1.5 || color[v + 1] < 0.5) {
+        continue;
+      }
+      neon++;
+      const r = Math.hypot(position[v] - CX, -position[v + 1] - CY);
+      const off = Math.abs(r - R);
+      expect(off, `at ${r}`).toBeGreaterThan(wide.half + 0.5);
+      expect(off, `at ${r}`).toBeLessThan(wide.half + 4);
+    }
+    expect(neon).toBeGreaterThan(0);
+  });
 });
 
 describe("hub decks: a lip, a deck's end in the air", () => {
