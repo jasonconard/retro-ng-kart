@@ -25,6 +25,7 @@ import type { PowerId } from "../models/power";
  * `?hubRenderer=nodes` (WebGPURenderer on its WebGL 2 backend) or `nodes-webgpu`
  * (on WebGPU), or `hubDebug.nodes()` (`"webgpu"`: kept for the tab's session, the
  * page reloaded; `hubDebug.nodes(false)`: the setting's again).
+ * A talking character: `hubDebug.npc("brumaire")` (the kart before it, turned to it).
  * The heat haze: `hubDebug.haze(1)` (forced, 0..1; no argument: the lava's).
  * Lava Works' rising lava: `hubDebug.lava("warn")` ("low", "warn", "high"; no
  * argument: its cycle's again).
@@ -415,6 +416,8 @@ export interface HubDebugHost {
   debugHaze(amount: number | null): string;
   /** The rising lava's phase forced (null: its cycle's again) */
   debugLava(phase: "low" | "warn" | "high" | null): string;
+  /** The kart put before a talking character (its id: "brumaire") */
+  debugNpc(id: string): Promise<string>;
 }
 
 /** The console's commands (window.hubDebug), for this hub */
@@ -456,6 +459,9 @@ export function installHubDebug(host: HubDebugHost) {
     // cycle's again)
     lava: (phase: "low" | "warn" | "high" | null = null) =>
       host.debugLava(phase),
+    // (the kart before a talking character, turned to it: `hubDebug.npc("brumaire")`;
+    // an unknown id lists them)
+    npc: (id = "brumaire") => host.debugNpc(id),
     // (the GPU's time: its timestamp queries, the island reloaded)
     perfGpu: (on = true) => {
       if (on) {

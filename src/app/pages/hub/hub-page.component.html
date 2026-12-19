@@ -235,6 +235,17 @@
     <app-notice-pile class="notice-pile" [class.running]="!!challenges.run()" />
   }
   <app-carnet-pointer />
+  @if (
+    !hub.raceHud() &&
+    !challenges.run() &&
+    !pauseOpen() &&
+    !letterbox() &&
+    !hub.loading()
+  ) {
+    <!-- A talking character near: its bubble over its head (none in a race, a
+      challenge, the pause, the cinema view) -->
+    <app-hub-talk />
+  }
 
   @if (multi.active()) {
     <!-- The online party: its players' dots, their number, its code (its host

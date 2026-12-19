@@ -225,6 +225,14 @@ import {
 import { HUB_PERF_KEY, HubPerf, HubPerfResult } from "./hub-perf";
 import { placeFocus } from "./hub-place-view";
 import {
+  HubTalk,
+  HubTalkShown,
+  TALK_OVER,
+  TalkPoint,
+  talkInSight,
+  talkScreen,
+} from "./hub-talk";
+import {
   FaunaFocus,
   FaunaSeedReader,
   faunaSeedGuess,
@@ -622,6 +630,18 @@ export class HubService implements HubDebugHost {
   readonly rendererNotice = signal<string | null>(null);
   /** The wind's direction on screen (degrees clockwise from up: where it blows to) */
   readonly windArrow = signal(0);
+  /**
+   * The talking character near the kart, its bubble's line, on or fading out
+   * (hub-talk.ts; the hub's page shows it, pages/hub/hub-talk)
+   */
+  readonly talk = signal<HubTalkShown | null>(null);
+  /** The bubble's element, moved over the character's head each frame (aimTalk) */
+  talkSlot: HTMLElement | null = null;
+  private talker: HubTalk | null = null;
+  private talkerIsland: Island | null = null;
+  private readonly talkHead = new Vector3();
+  private readonly talkScratch = new Vector3();
+  private readonly talkAt: TalkPoint = { x: 0, y: 0 };
   /** The island's view (hub-camera.ts; V cycles through them, kept in the settings) */
   readonly view = computed<HubView>(() =>
     hubViewOf(this.settings.settings().hubView)
@@ -2372,6 +2392,30 @@ export class HubService implements HubDebugHost {
     return level > 0 && !!this.craterCull?.hides(level);
   }
 
+  /**
+   * The kart put before a talking character (its view point: up the street from it),
+   * turned toward it (hubDebug.npc("brumaire")); its ids when unknown
+   */
+  async debugNpc(id: string): Promise<string> {
+    const npcs = this.island?.info.npcs ?? [];
+    const npc = npcs.find((one) => one.id === id);
+    if (!npc || !this.player) {
+      return `PNJ inconnu : ${npcs.map((one) => one.id).join(", ")}`;
+    }
+    this.setPaused(false);
+    const spot = await this.teleport(npc.view[0], npc.view[1]);
+    const player = this.player;
+    if (!spot || !player) {
+      return `${npc.name} : téléportation refusée`;
+    }
+    player.rotation = player.prevRotation = hubDebugRotation({
+      ...spot,
+      lookX: npc.x,
+      lookY: npc.y,
+    } as HubDebugView);
+    return `${npc.name} (${npc.x}, ${npc.y})`;
+  }
+
   debugLava(phase: LavaPhase | null): string {
     this.lavaForced =
       phase === "low" || phase === "warn" || phase === "high" ? phase : null;
@@ -2789,6 +2833,7 @@ export class HubService implements HubDebugHost {
     stages.lap("autre");
     this.renderDiscovery(x, y, delta, now);
     stages.lap("découverte : cadre");
+    this.aimTalk(x, y);
     if (!this.silent) {
       this.kartSound();
     }
@@ -3014,6 +3059,51 @@ export class HubService implements HubDebugHost {
       Math.cos(bearing) * radius * POINTER_FLAT;
     pointer.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px) rotate(${bearing.toFixed(3)}rad)`;
     pointer.style.visibility = "visible";
+  }
+
+  /**
+   * The talking character near the kart (hub-talk.ts): its bubble over its head on
+   * the screen (its slot's transform, the page's px), on while its head is on the
+   * screen and in sight; none in a race, the pause or the cinema view
+   */
+  private aimTalk(x: number, y: number) {
+    const island = this.island;
+    if (!island) {
+      return;
+    }
+    if (this.talkerIsland !== island) {
+      this.talkerIsland = island;
+      this.talker = new HubTalk(island.info.npcs ?? []);
+    }
+    const talker = this.talker;
+    if (!talker || talker.npcs.length === 0) {
+      return;
+    }
+    const slot = this.talkSlot;
+    const camera = this.camera;
+    const canvas = this.renderer.domElement.getBoundingClientRect();
+    const hidden =
+      !slot || !!this.race || this.paused || this.view() === "cinema";
+    const groundAt = (gx: number, gy: number) => island.heightAt(gx, gy);
+    let placed = false;
+    const shown = talker.update(x, y, hidden, (npc) => {
+      const head = this.talkHead.set(
+        npc.x,
+        -npc.y,
+        island.heightAt(npc.x, npc.y) + npc.head + TALK_OVER
+      );
+      placed =
+        talkScreen(head, camera, canvas, this.talkAt, this.talkScratch) !==
+        null;
+      return placed && talkInSight(camera.position, head, groundAt);
+    });
+    if (shown !== this.talk()) {
+      this.talk.set(shown);
+    }
+    if (slot && shown && placed) {
+      const at = this.talkAt;
+      slot.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px)`;
+    }
   }
 
   /** The kart and the chase camera behind it (as in the races) */

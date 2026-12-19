@@ -219,6 +219,8 @@ export interface IslandInfo {
    */
   fords?: [number, number, number, number, number][];
   propTypes: string[];
+  /** The talking characters, a bubble over their head (tools/hub/npcs.py, hub-talk.ts) */
+  npcs?: IslandNpc[];
   minimap: string;
   minimapScale: number;
   /** The big map's sharper image (the island's map, M), its map px per pixel: absent,
@@ -230,6 +232,22 @@ export interface IslandInfo {
   shore?: string;
   shoreStride?: number;
   shoreScale?: number;
+}
+
+/**
+ * A talking character (tools/hub/npcs.py): its foot (map px), its head's height over
+ * the ground (px: its bubble's anchor), the point the kart is put on to look at it
+ * (hubDebug.npc), its name and its lines (shown in turn, one each time the kart comes
+ * near)
+ */
+export interface IslandNpc {
+  id: string;
+  name: string;
+  x: number;
+  y: number;
+  head: number;
+  view: [number, number];
+  lines: string[];
 }
 
 /**
@@ -949,6 +967,9 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   // (the desert's dinosaur egg: the egg itself, hub-props.ts DINO_EGG; its nest round
   // it the kart drives over)
   dinoegg: 7.5,
+  // (the talking characters' bodies: Vieux Brumaire, hub-props.ts villager, his staff
+  // inside)
+  villager: 2.4,
   // (Skjaldvik, the Viking village: its pieces' own, SOLID_VARIANTS, the biggest
   // here)
   vikingvillage: [14.2, 30.4],

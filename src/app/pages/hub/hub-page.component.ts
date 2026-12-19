@@ -49,6 +49,7 @@ import { SpeedometerComponent } from "../../shared/speedometer/speedometer.compo
 import { GamepadService, PAD } from "../../engine/services/gamepad.service";
 import { PadButtonComponent } from "../../shared/pad-key/pad-key.component";
 import { CarnetPointerComponent } from "./hub-carnet/carnet-pointer.component";
+import { HubTalkComponent } from "./hub-talk/hub-talk.component";
 import { NoticePileComponent } from "./notice-pile/notice-pile.component";
 import { CoinGainComponent } from "./coin-gain/coin-gain.component";
 import { NoticeService } from "../../engine/hub/notices/notice.service";
@@ -124,6 +125,7 @@ const SITE_KINDS: Record<string, string> = {
     SpeedometerComponent,
     PadButtonComponent,
     CarnetPointerComponent,
+    HubTalkComponent,
     NoticePileComponent,
     CoinGainComponent,
     HubArenaChoiceComponent,

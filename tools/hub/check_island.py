@@ -52,6 +52,7 @@ from treant import check as check_treants
 from pirate_cove import check as check_pirate_cove
 from lava_walls import check as check_lava_walls
 from lava_floor import check as check_lava_floor
+from npcs import check as check_npcs
 from lava_arch import check as check_lava_arch
 from mars_relief import check as check_mars_relief
 from gorge_sky import check as check_gorge_sky
@@ -1167,6 +1168,11 @@ def main():
     # its top
     more, floor_report = check_lava_floor(info, h, a, props)
     report.update(floor_report)
+    problems += more
+    # The talking characters (npcs.py): Brumaire and Boulon, a name and a line each,
+    # their prop at their foot, off the roads, the water and the lava
+    more, npc_report = check_npcs(info, h, a, props)
+    report.update(npc_report)
     problems += more
     # Tharsis' relief (mars_relief.py): 4 to 8 dust devils, each loop whole on the red
     # ground, off the roads and the water
