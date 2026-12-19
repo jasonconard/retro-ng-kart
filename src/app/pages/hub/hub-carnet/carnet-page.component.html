@@ -60,11 +60,16 @@
     <div class="body" [animate.enter]="turn() > 0 ? 'from-right' : 'from-left'">
       <div class="left">
         @if (e.kind === "place") {
-          <div class="picture">
-            <img [src]="e.thumb" [alt]="e.name" />
-            <span class="stamp"
-              ><app-icon name="stamp" />Découvert {{ when() }}</span
-            >
+          <div class="picture" [class.retake]="e.retake">
+            <img [src]="e.photo ?? e.thumb" [alt]="e.name" />
+            @if (photoBadge(); as badge) {
+              <span class="stamp"><app-icon name="camera" />{{ badge }}</span>
+            } @else {
+              <span class="stamp"
+                ><app-icon name="stamp" />Découvert {{ when() }}</span
+              >
+            }
+            <ng-container *ngTemplateOutlet="photoButton" />
           </div>
           @if (region(); as r) {
             <div class="region-bar" [class.done]="r.done">
@@ -106,13 +111,26 @@
             </div>
           }
         } @else {
-          <div class="picture picto" [style.--tint]="e.tint">
-            <app-carnet-picto [picto]="e.picto!" />
-            <span class="stamp"
-              ><app-icon name="paw-print" />{{
-                e.curiosity ? "Curiosité" : "Vu"
-              }}</span
-            >
+          <div
+            class="picture picto"
+            [class.retake]="e.retake"
+            [style.--tint]="e.tint"
+          >
+            @if (e.photo) {
+              <img class="photo" [src]="e.photo" [alt]="e.name" />
+            } @else {
+              <app-carnet-picto [picto]="e.picto!" />
+            }
+            @if (photoBadge(); as badge) {
+              <span class="stamp"><app-icon name="camera" />{{ badge }}</span>
+            } @else {
+              <span class="stamp"
+                ><app-icon name="paw-print" />{{
+                  e.curiosity ? "Curiosité" : "Vu"
+                }}</span
+              >
+            }
+            <ng-container *ngTemplateOutlet="photoButton" />
             <span class="times">×{{ e.count }}</span>
           </div>
           @if (e.variants.length) {
@@ -248,6 +266,33 @@
       </div>
     </div>
   }
+
+  <!-- design « 11 · Faune rare », « 5 · Photo de découverte »: on the photo, top right -->
+  <ng-template #photoButton>
+    @if (e.retake) {
+      <button
+        class="photo-btn keep"
+        type="button"
+        data-nav
+        data-sfx="back"
+        (click)="keepPhoto()"
+      >
+        <app-icon name="undo-2" />Garder celle-ci
+      </button>
+    } @else {
+      <button
+        class="photo-btn"
+        type="button"
+        data-nav
+        data-sfx="confirm"
+        (click)="retakePhoto()"
+      >
+        <app-icon name="refresh-cw" />{{
+          e.photo ? "Reprendre la photo" : "Prendre une photo"
+        }}
+      </button>
+    }
+  </ng-template>
 
   <footer class="keys" aria-hidden="true">
     @if (!touch || padActive()) {

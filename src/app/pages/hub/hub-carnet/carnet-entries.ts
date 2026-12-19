@@ -35,6 +35,12 @@ export interface CarnetEntry {
   /** When found (ms), 0: not yet */
   at: number;
   thumb?: string;
+  /** Its discovery photo (the device's), in place of its thumbnail, its picto */
+  photo?: string;
+  /** Its photo's date (ms) */
+  photoAt?: number;
+  /** « Reprendre la photo »: a new one at its next visit */
+  retake?: boolean;
   picto?: CarnetPicto;
   tint?: string;
   /** Animals seen */
@@ -102,13 +108,31 @@ export function longDate(at: number, now = Date.now()): string {
 
 const REGION_NAMES = new Map(CARNET_REGIONS.map((r) => [r.id, r.name]));
 
+/** A discovery's photo on the device (its URL), null: none */
+export type CarnetPhotoOf = (id: string) => string | null;
+
+/** A found record's photo fields (none: its drawing) */
+function photoFields(
+  id: string,
+  record: { photoAt?: number; retake?: boolean } | undefined,
+  photoOf: CarnetPhotoOf
+): Pick<CarnetEntry, "photo" | "photoAt" | "retake"> {
+  const photo = record ? photoOf(id) : null;
+  return {
+    ...(photo && record?.photoAt ? { photo, photoAt: record.photoAt } : {}),
+    ...(record?.retake ? { retake: true } : {}),
+  };
+}
+
 export function placeEntries(
   save: Pick<CarnetSave, "places" | "species">,
-  now = Date.now()
+  now = Date.now(),
+  photoOf: CarnetPhotoOf = () => null
 ): CarnetEntry[] {
   return CARNET_PLACES.map((place) => {
     const record = save.places[place.id];
     return {
+      ...photoFields(place.id, record, photoOf),
       id: place.id,
       kind: "place",
       name: place.name,
@@ -154,7 +178,8 @@ export function firstSentence(text: string): string {
 export function speciesEntries(
   save: Pick<CarnetSave, "places" | "species">,
   now = Date.now(),
-  hints: ReadonlySet<string> = new Set()
+  hints: ReadonlySet<string> = new Set(),
+  photoOf: CarnetPhotoOf = () => null
 ): CarnetEntry[] {
   return CARNET_SPECIES.map((species) => {
     const record = save.species[species.id];
@@ -171,6 +196,7 @@ export function speciesEntries(
           }
         : undefined;
     return {
+      ...photoFields(species.id, record, photoOf),
       id: species.id,
       kind: "species",
       name: species.name,

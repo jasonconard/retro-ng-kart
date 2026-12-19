@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from "@angular/common";
 import {
   ChangeDetectionStrategy,
   Component,
@@ -18,6 +19,7 @@ import {
 import { GamepadService } from "../../../engine/services/gamepad.service";
 import { ControlsService } from "../../../engine/services/controls.service";
 import { HubService } from "../../../engine/hub/hub.service";
+import { photoDate } from "../../../engine/hub/carnet/carnet-photos";
 import { IconComponent } from "../../../menu/ui/icon.component";
 import { distanceText } from "../../../shared/speedometer/speedometer";
 import {
@@ -55,6 +57,7 @@ export interface CarnetMapTarget {
     KeyCapComponent,
     PadButtonComponent,
     CarnetPictoComponent,
+    NgTemplateOutlet,
   ],
 })
 export class CarnetPageComponent {
@@ -98,6 +101,28 @@ export class CarnetPageComponent {
     const record = this.record();
     return record ? longDate(record.at) : "";
   });
+  /**
+   * The photo's badge: « Photo du 19 déc. à 23:56 », « Nouvelle photo à ta prochaine
+   * visite » (asked again); none: its drawing's stamp
+   */
+  readonly photoBadge = computed(() => {
+    const entry = this.entry();
+    if (entry.retake) {
+      return "Nouvelle photo à ta prochaine visite";
+    }
+    return entry.photo && entry.photoAt ? photoDate(entry.photoAt) : "";
+  });
+
+  /** « Reprendre la photo »: a new one at the next visit, the old one kept meanwhile */
+  retakePhoto() {
+    this.carnet.retakePhoto(this.entry().id);
+  }
+
+  /** « Garder celle-ci »: the photo asked again no longer */
+  keepPhoto() {
+    this.carnet.keepPhoto(this.entry().id);
+  }
+
   readonly biome = computed(
     () => CARNET_BIOMES[this.entry().biome ?? ""] ?? ""
   );
@@ -118,7 +143,7 @@ export class CarnetPageComponent {
           id: p.id,
           name: p.name,
           found: !!places[p.id],
-          thumb: placeThumb(p.id),
+          thumb: this.carnet.photo(p.id) ?? placeThumb(p.id),
           current: p.id === entry.id,
         })
       ),

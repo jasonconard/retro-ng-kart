@@ -284,6 +284,13 @@ $wide: "(min-width: 1000px) and (min-height: 521px)";
     object-fit: cover;
   }
 
+  // (a discovery's photo over its picto's or its drawing's box: the whole card)
+  &.picto img,
+  &.rare-thumb img {
+    position: absolute;
+    inset: 0;
+  }
+
   &.picto {
     display: flex;
     align-items: center;

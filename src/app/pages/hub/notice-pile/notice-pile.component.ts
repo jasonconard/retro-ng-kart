@@ -73,6 +73,10 @@ export class NoticePileComponent {
   }
 
   icon(notice: Notice): string {
+    // (a discovery's photo taken again)
+    if (notice.toast?.retake) {
+      return "camera";
+    }
     switch (this.look(notice)) {
       case "success":
         return "trophy";

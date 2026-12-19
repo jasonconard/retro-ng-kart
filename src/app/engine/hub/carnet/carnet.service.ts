@@ -26,12 +26,18 @@ import {
   PlaceSpot,
 } from "./carnet-detect";
 import { MenuSfxService } from "../../../shared/services/menu-sfx.service";
+import { CARNET_PHOTO_STORE } from "./carnet-photos";
 
 export const CARNET_STORAGE_KEY = "retro-ng-kart.carnet.v1";
 /** A discovery's time on screen (ms): the pile's 4 s (notice.service.ts) */
 export const TOAST_TIME = 4000;
 export const ANIMAL_TOAST_TIME = TOAST_TIME;
 export const PLACE_TOAST_TIME = TOAST_TIME;
+/**
+ * A photo asked again (« Reprendre la photo »): its next visit's view not asked again
+ * for this long (ms) if its photo could not be taken (another notice on screen, a race)
+ */
+export const RETAKE_AGAIN = 20_000;
 
 /**
  * The animals' groups by zone (a region's own animals: its counter in the cards; the
@@ -111,6 +117,13 @@ interface Found {
   weather: string;
   /** Not opened in the notebook yet (its « nouveau » badge) */
   fresh?: boolean;
+  /**
+   * Its discovery photo's date (ms; the picture itself on the device, IndexedDB:
+   * carnet-photos.ts); none: its drawing (an older discovery)
+   */
+  photoAt?: number;
+  /** « Reprendre la photo »: a new one taken at its next visit */
+  retake?: boolean;
 }
 
 export interface PlaceRecord extends Found {
@@ -157,6 +170,10 @@ export interface CarnetToast {
   zone?: ZoneProgress;
   /** A rare animal's (its azure card in the pile) */
   rare?: boolean;
+  /** Its photo to take (the place's, the species' id), its view settled */
+  photo?: string;
+  /** A photo taken again (« Nouvelle photo »: no count) */
+  retake?: boolean;
 }
 
 /** The island's moment when something is found */
@@ -172,10 +189,70 @@ export function placeThumb(id: string): string {
   return `assets/img/carnet/${id}.webp`;
 }
 
+/** A photo taken again's card (« Nouvelle photo · Neon Harbour »): its view, no count */
+function retakeToast(
+  id: string,
+  name: string,
+  kind: CarnetToast["kind"],
+  aim: Pick<CarnetToast, "place" | "at" | "picto">
+): CarnetToast {
+  return {
+    kind,
+    eyebrow: "Nouvelle photo",
+    name,
+    ...(kind === "place" ? { thumb: placeThumb(id) } : {}),
+    ...aim,
+    count: "",
+    time: TOAST_TIME,
+    photo: id,
+    retake: true,
+  };
+}
+
 /** A place's point found: where the mirror looks */
 function placeSpot(place: CarnetPlace, point: number): PlaceSpot {
   const { x, y } = place.points[point];
   return { id: place.id, point, x, y, radius: place.radius };
+}
+
+/**
+ * A save's records, their photo's fields checked (an older save: none, its drawings;
+ * a wrong date, a wrong flag: dropped)
+ */
+function validPhotos<T extends Found>(
+  records: Record<string, T>
+): Record<string, T> {
+  const out: Record<string, T> = {};
+  for (const [id, record] of Object.entries(records)) {
+    if (!record || typeof record !== "object") {
+      continue;
+    }
+    const next = { ...record };
+    if (
+      next.photoAt !== undefined &&
+      !(typeof next.photoAt === "number" && next.photoAt > 0)
+    ) {
+      delete next.photoAt;
+    }
+    if (next.retake !== undefined && next.retake !== true) {
+      delete next.retake;
+    }
+    out[id] = next;
+  }
+  return out;
+}
+
+/** A picture's URL for the page ("" where the browser makes none) */
+function objectUrl(photo: Blob): string {
+  return typeof URL.createObjectURL === "function"
+    ? URL.createObjectURL(photo)
+    : "";
+}
+
+function revoke(url: string | undefined) {
+  if (url && typeof URL.revokeObjectURL === "function") {
+    URL.revokeObjectURL(url);
+  }
 }
 
 function emptySave(): CarnetSave {
@@ -295,6 +372,14 @@ export class CarnetService {
     for (const hit of hits) {
       const place = CARNET_PLACES[hit.place];
       const record = places[place.id];
+      // (its photo asked again: taken now, this visit's view)
+      if (record?.retake && this.askRetake(place.id, now)) {
+        toasts.push(
+          retakeToast(place.id, place.name, "place", {
+            place: placeSpot(place, hit.point),
+          })
+        );
+      }
       if (!record) {
         places = {
           ...places,
@@ -314,6 +399,7 @@ export class CarnetService {
           place: placeSpot(place, hit.point),
           region: place.region,
           time: PLACE_TOAST_TIME,
+          photo: place.id,
         });
       } else if (!record.points.includes(hit.point)) {
         places = {
@@ -368,6 +454,7 @@ export class CarnetService {
             at: animal.at,
             time: ANIMAL_TOAST_TIME,
             rare: true,
+            photo: kind.id,
           });
           continue;
         }
@@ -382,8 +469,18 @@ export class CarnetService {
           at: animal.at,
           region: faunaRegion(kind.group),
           time: ANIMAL_TOAST_TIME,
+          photo: kind.id,
         });
         continue;
+      }
+      // (its photo asked again: this animal seen, its view)
+      if (record.retake && this.askRetake(kind.id, now)) {
+        toasts.push(
+          retakeToast(kind.id, kind.name, "species", {
+            picto: kind.picto,
+            at: animal.at,
+          })
+        );
       }
       const newOne = !record.ids.includes(animal.key);
       const newColor =
@@ -424,6 +521,174 @@ export class CarnetService {
     for (const toast of toasts) {
       this.tell(toast, after);
     }
+  }
+
+  // ---- The discovery photos (carnet-photos.ts) ----
+
+  private readonly photoStore = inject(CARNET_PHOTO_STORE);
+  /** The photos kept on the device: an id → its picture's URL (loaded at the start) */
+  private readonly photoUrls = signal<Readonly<Record<string, string>>>({});
+  /** The photos asked again, when their view was last asked (ms) */
+  private readonly retakeAsked = new Map<string, number>();
+  /** The photos loaded from the device (the tests wait for it) */
+  readonly photosLoaded: Promise<void>;
+
+  constructor() {
+    this.photosLoaded = this.loadPhotos();
+  }
+
+  /** Its discovery photo's URL (a place's, a species' id), null: its drawing */
+  photo(id: string): string | null {
+    const record = this.recordOf(id);
+    return (record?.photoAt && this.photoUrls()[id]) || null;
+  }
+
+  /** « Reprendre la photo »: a new one at its next visit (the old one kept meanwhile) */
+  retakePhoto(id: string) {
+    this.retakeAsked.delete(id);
+    this.patch(id, { retake: true });
+  }
+
+  /** « Garder celle-ci »: the photo asked again no longer */
+  keepPhoto(id: string) {
+    this.patch(id, { retake: undefined });
+  }
+
+  /**
+   * A discovery's photo taken (the hub's view of it, encoded): kept on the device, shown
+   * in the notebook in place of its drawing (or of its older photo), its date saved
+   */
+  async storePhoto(id: string, photo: Blob): Promise<boolean> {
+    if (!this.recordOf(id)) {
+      return false;
+    }
+    try {
+      await this.photoStore.put(id, photo);
+    } catch {
+      // (no room, a private window: shown for the session)
+    }
+    // (the record may have gone meanwhile: the notebook reset)
+    if (!this.recordOf(id)) {
+      return false;
+    }
+    this.patch(id, { photoAt: Date.now(), retake: undefined });
+    this.retakeAsked.delete(id);
+    const url = objectUrl(photo);
+    this.photoUrls.update((urls) => {
+      revoke(urls[id]);
+      return url ? { ...urls, [id]: url } : urls;
+    });
+    return true;
+  }
+
+  /** The photos of the save's discoveries read from the device */
+  private async loadPhotos() {
+    let photos: Map<string, Blob>;
+    try {
+      photos = await this.photoStore.all();
+    } catch {
+      return;
+    }
+    const urls: Record<string, string> = {};
+    for (const [id, photo] of photos) {
+      const url = this.recordOf(id)?.photoAt ? objectUrl(photo) : "";
+      if (url) {
+        urls[id] = url;
+      }
+    }
+    this.photoUrls.update((before) => {
+      // (one taken while they were read: the newer kept)
+      for (const [id, url] of Object.entries(before)) {
+        revoke(urls[id]);
+        urls[id] = url;
+      }
+      return urls;
+    });
+  }
+
+  /**
+   * A place's photo taken again now (hubDebug.photo): its view from the kart at (x, y),
+   * its nearest point; no id: the nearest place found. A species': at its next sighting
+   */
+  photoNow(id: string | null, x: number, y: number): string {
+    const save = this.state();
+    const distance = (place: CarnetPlace) =>
+      Math.min(...place.points.map((p) => Math.hypot(p.x - x, p.y - y)));
+    const place = id
+      ? CARNET_PLACES.find((p) => p.id === id)
+      : CARNET_PLACES.filter((p) => save.places[p.id]).sort(
+          (a, b) => distance(a) - distance(b)
+        )[0];
+    if (!place) {
+      if (id && save.species[id]) {
+        this.retakePhoto(id);
+        return `${id} : nouvelle photo à sa prochaine rencontre`;
+      }
+      return id ? `inconnu ou pas encore vu : ${id}` : "aucun lieu découvert";
+    }
+    if (!save.places[place.id]) {
+      return `lieu pas encore découvert : ${place.id}`;
+    }
+    const point = place.points.reduce(
+      (best, p, k) =>
+        Math.hypot(p.x - x, p.y - y) <
+        Math.hypot(place.points[best].x - x, place.points[best].y - y)
+          ? k
+          : best,
+      0
+    );
+    this.retakeAsked.set(place.id, Date.now());
+    this.tell(
+      retakeToast(place.id, place.name, "place", {
+        place: placeSpot(place, point),
+      }),
+      save
+    );
+    return `${place.id} : photo dans ${Math.round(distance(place))} px de vue`;
+  }
+
+  /** A photo asked again: its view asked now, unless asked a moment ago */
+  private askRetake(id: string, now: number): boolean {
+    const last = this.retakeAsked.get(id);
+    if (last !== undefined && now - last < RETAKE_AGAIN) {
+      return false;
+    }
+    this.retakeAsked.set(id, now);
+    return true;
+  }
+
+  /** A place's or a species' record */
+  private recordOf(id: string): PlaceRecord | SpeciesRecord | undefined {
+    const save = this.state();
+    return save.places[id] ?? save.species[id];
+  }
+
+  /** A record changed (a place's or a species'), the save written */
+  private patch(id: string, change: Partial<Found>) {
+    const save = this.state();
+    const clean = <T extends Found>(record: T): T => {
+      const next = { ...record, ...change };
+      for (const key of Object.keys(change) as (keyof Found)[]) {
+        if (change[key] === undefined) {
+          delete next[key];
+        }
+      }
+      return next;
+    };
+    if (save.places[id]) {
+      this.state.set({
+        ...save,
+        places: { ...save.places, [id]: clean(save.places[id]) },
+      });
+    } else if (save.species[id]) {
+      this.state.set({
+        ...save,
+        species: { ...save.species, [id]: clean(save.species[id]) },
+      });
+    } else {
+      return;
+    }
+    this.save();
   }
 
   /** A page opened: no longer new */
@@ -467,14 +732,27 @@ export class CarnetService {
     return this.state();
   }
 
+  /** A save read (its photos not in it: the device's kept for its discoveries) */
   import(saved: unknown) {
     this.state.set(CarnetService.valid(saved));
     this.save();
+    this.dropPhotoUrls();
+    void this.loadPhotos();
   }
 
   reset() {
     this.state.set(emptySave());
     this.save();
+    this.dropPhotoUrls();
+    this.retakeAsked.clear();
+    void this.photoStore.clear().catch(() => undefined);
+  }
+
+  private dropPhotoUrls() {
+    for (const url of Object.values(this.photoUrls())) {
+      revoke(url);
+    }
+    this.photoUrls.set({});
   }
 
   /** The toasts gone (the hub left) */
@@ -484,6 +762,18 @@ export class CarnetService {
 
   /** A discovery in the pile, its zone's progress with it */
   private tell(toast: CarnetToast, save: CarnetSave) {
+    if (toast.retake) {
+      // (a small card: its name, no count, no chime)
+      this.notices.push({
+        kind: toast.kind,
+        eyebrow: toast.eyebrow,
+        name: toast.name,
+        waiting: `Nouvelle photo : ${toast.name}`,
+        toast,
+        time: toast.time,
+      });
+      return;
+    }
     if (toast.rare) {
       const zone = rareProgress(save);
       this.notices.push({
@@ -547,9 +837,14 @@ export class CarnetService {
       return emptySave();
     }
     return {
-      places: save.places && typeof save.places === "object" ? save.places : {},
+      places:
+        save.places && typeof save.places === "object"
+          ? validPhotos(save.places)
+          : {},
       species:
-        save.species && typeof save.species === "object" ? save.species : {},
+        save.species && typeof save.species === "object"
+          ? validPhotos(save.species)
+          : {},
       // (an older save: none read)
       hints: Array.isArray(save.hints)
         ? save.hints.filter((id): id is string => typeof id === "string")

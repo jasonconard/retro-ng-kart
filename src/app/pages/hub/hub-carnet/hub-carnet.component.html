@@ -114,8 +114,9 @@
               @if (entry.kind === "place") {
                 <span class="thumb">
                   @if (entry.found) {
+                    <!-- (its discovery photo, else its picture) -->
                     <img
-                      [src]="entry.thumb"
+                      [src]="entry.photo ?? entry.thumb"
                       alt=""
                       loading="lazy"
                       draggable="false"
@@ -135,7 +136,16 @@
                   [class.seen]="entry.found"
                 >
                   @if (entry.found) {
-                    <app-carnet-rare-fox />
+                    @if (entry.photo) {
+                      <img
+                        [src]="entry.photo"
+                        alt=""
+                        loading="lazy"
+                        draggable="false"
+                      />
+                    } @else {
+                      <app-carnet-rare-fox />
+                    }
                     <span class="rare-badge">✦ Rare</span>
                   } @else if (rare.hintRead) {
                     <span class="rare-mark" aria-hidden="true"
@@ -162,7 +172,17 @@
                 </span>
               } @else {
                 <span class="thumb picto" [style.--tint]="entry.tint">
-                  <app-carnet-picto [picto]="entry.picto!" />
+                  @if (entry.photo) {
+                    <img
+                      class="photo"
+                      [src]="entry.photo"
+                      alt=""
+                      loading="lazy"
+                      draggable="false"
+                    />
+                  } @else {
+                    <app-carnet-picto [picto]="entry.picto!" />
+                  }
                   @if (entry.found) {
                     <span class="times">×{{ entry.count }}</span>
                   }
