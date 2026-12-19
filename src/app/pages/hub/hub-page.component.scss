@@ -486,6 +486,26 @@
   transform: translateX(-50%);
 }
 
+// An arena game: in the middle, right under the timer's pill (shared/arena-hud's band:
+// --band-top, its pill's 40px), on every screen: better seen there (the player's choice);
+// the arena HUD's left column goes up in its old place, its news under it
+.hub .race-power.arena-power,
+.hub.touch .race-power.arena-power,
+.hub.touch.buttons-left .race-power.arena-power {
+  // (the band's top: arena-hud's --band-top, kept the same here)
+  --arena-band-top: calc(var(--safe-top, 0px) + 14px);
+  top: calc(var(--arena-band-top) + 46px);
+  right: auto;
+  left: 50%;
+  transform: translateX(-50%);
+  --power-name-left: 50%;
+  --power-name-shift: -50%;
+
+  @media (max-width: 760px) and (orientation: portrait) {
+    --arena-band-top: max(124px, calc(var(--safe-top, 0px) + 76px));
+  }
+}
+
 // ---- A touch screen: the thumbs' zones kept free (the design « HUD tactile ») ----
 // Bottom left the stick (anywhere on its half), bottom right the buttons: the rest goes
 // up. One compact bar, the map under it on the stick's side (a tap: the big map), the

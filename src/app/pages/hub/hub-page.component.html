@@ -186,6 +186,7 @@
     @if (race.items && !hub.raceResult()) {
       <app-power-slot
         class="race-power"
+        [class.arena-power]="!!race.battle"
         [power]="race.power"
         [uses]="race.powerUses"
         [rolling]="race.powerRolling"

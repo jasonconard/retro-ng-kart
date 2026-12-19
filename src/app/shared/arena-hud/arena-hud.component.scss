@@ -33,16 +33,21 @@ $white: #f2f6fa;
   pointer-events: none;
 }
 
-// (the game has objects: the column under the object's box)
+// (the game has objects: their box in the middle under the timer's pill, placed by the
+// page — hub-page .arena-power —, the news under it; the column keeps its own place)
 :host(.items) {
-  --col-top: calc(var(--safe-top, 0px) + 88px);
+  --slot-space: 90px;
 }
 
 @media #{$portrait} {
   :host,
   :host(.items) {
     --band-top: max(124px, calc(var(--safe-top, 0px) + 76px));
-    --col-top: max(214px, calc(var(--safe-top, 0px) + 166px));
+    // (under the map, the object's old place: the hub's bar and map when they are set)
+    --col-top: calc(
+      max(8px, var(--safe-top, 0px)) + var(--bar, 48px) - 2px +
+        var(--map, 140px) + 12px
+    );
     --col-left: max(14px, var(--safe-left, 0px));
   }
 
@@ -255,6 +260,11 @@ $white: #f2f6fa;
 }
 
 // ---- The announcements (one at a time; the board « 8 · Annonces par jeu ») ----
+
+// (the object's box sits under the pill: the news under it)
+.band > .news {
+  margin-top: var(--slot-space, 0px);
+}
 
 .news {
   display: flex;
