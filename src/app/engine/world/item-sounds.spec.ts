@@ -1,7 +1,8 @@
 import { Scene } from "three";
 import { Driver } from "../models/driver";
 import { Racer } from "../models/racer";
-import { PowerHost, Powers } from "./powers";
+import { PowerHost, PowerSoundKind, Powers } from "./powers";
+import { ROLL_TIME } from "../models/power";
 import {
   ALARM_FAST,
   ITEM_HEAR_RANGE,
@@ -191,5 +192,74 @@ describe("the items' sounds, triggered", () => {
     expect(itemHeard(200, 0, a, [a])).toBe(1);
     expect(itemHeard(200, 0, a, [])).toBeLessThan(1);
     expect(itemHeard(5000, 0, a)).toBe(0);
+  });
+});
+
+describe("a box taken, a kart hit: their sounds", () => {
+  const kart = (x: number, y: number, ai = false) => {
+    const racer = new Racer({
+      driver: { stats: { traction: 3, handling: 3 } } as Driver,
+      rotation: 0,
+    });
+    racer.x = x;
+    racer.y = y;
+    racer.fallStart = -1;
+    if (ai) {
+      racer.ai = { pace: 1 } as Racer["ai"];
+    }
+    return racer;
+  };
+  const setup = (racer: Racer) => {
+    const mine: PowerSoundKind[] = [];
+    const heard: string[] = [];
+    const host: PowerHost = {
+      heightAt: () => 0,
+      isWall: () => false,
+      setBonus: () => undefined,
+      push: () => undefined,
+      rankOf: () => 0.5,
+      swap: () => undefined,
+      sound: (kind) => mine.push(kind),
+      itemSound: (kind) => heard.push(kind),
+    };
+    const powers = new Powers(new Scene(), [racer], host, null, {
+      spots: [{ x: 0, y: 0 }],
+    });
+    return { mine, heard, powers };
+  };
+
+  it("the player's box: the pickup, then its roulette; the object usable at its end", () => {
+    const me = kart(0, 0);
+    const { mine, heard, powers } = setup(me);
+    powers.update(1000);
+    expect(mine).toEqual(["pickup", "roll"]);
+    expect(heard).toEqual([]);
+    expect(me.power).not.toBeNull();
+    expect(me.powerRollUntil).toBe(1000 + ROLL_TIME);
+    expect(powers.ready(me, 1000 + ROLL_TIME - 1)).toBe(false);
+    expect(powers.ready(me, 1000 + ROLL_TIME)).toBe(true);
+  });
+
+  it("an AI's box: heard by its distance, it waits for the roulette too", () => {
+    const ai = kart(0, 0, true);
+    const { mine, heard, powers } = setup(ai);
+    powers.update(1000);
+    expect(mine).toEqual([]);
+    expect(heard).toEqual(["pickup"]);
+    expect(ai.powerUseAt).toBeGreaterThanOrEqual(1000 + ROLL_TIME);
+    expect(powers.ready(ai, 1000 + ROLL_TIME - 1)).toBe(false);
+  });
+
+  it("a spin-out and a heavy hit: the player's own, an AI's by its distance", () => {
+    const me = kart(500, 500);
+    const player = setup(me);
+    player.powers.hit(me, 1000, 1100);
+    player.powers.hit(me, 9000, 1100, null, { heavy: true });
+    expect(player.mine).toEqual(["hit", "flip"]);
+    const ai = kart(500, 500, true);
+    const other = setup(ai);
+    other.powers.hit(ai, 1000, 1100);
+    other.powers.hit(ai, 9000, 1100, null, { heavy: true });
+    expect(other.heard).toEqual(["spin", "flip"]);
   });
 });

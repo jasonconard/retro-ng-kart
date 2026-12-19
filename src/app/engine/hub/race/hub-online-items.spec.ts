@@ -99,7 +99,7 @@ describe("the objects of a race together (host and guest)", () => {
     const mine = guest.karts.get("g") as Racer;
     expect(mine.power).toBeNull();
     expect(mine.powerRollUntil).toBe(1000 + ROLL_TIME);
-    expect(guest.sounds).toEqual(["pickup"]);
+    expect(guest.sounds).toEqual(["pickup", "roll"]);
     host.powers.update(1100);
     expect(host.karts.get("g")?.power).toBe("lightning");
     // (the host heard no pickup of its own)

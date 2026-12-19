@@ -6081,7 +6081,8 @@ export class HubService implements HubDebugHost {
       sound: (kind) => {
         const key = powerSound(kind);
         if (key !== null && !this.silent) {
-          this.audio.playSound(key);
+          const sound = ITEM_SOUNDS[key];
+          this.audio.playFile(sound.url, sound.volume);
         }
       },
       itemSound: (kind, x, y, heardBy) => {

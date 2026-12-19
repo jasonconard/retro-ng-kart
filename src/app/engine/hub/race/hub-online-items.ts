@@ -1,6 +1,6 @@
 import { Scene } from "three";
 import { Racer } from "../../models/racer";
-import { AIM_FORWARD, PowerAim, PowerId } from "../../models/power";
+import { AIM_FORWARD, PowerAim, PowerId, ROLL_TIME } from "../../models/power";
 import {
   ItemMessage,
   KartFx,
@@ -44,8 +44,8 @@ import {
  * A message lost is an object lost: nothing waits for an answer.
  */
 
-/** The reel turns this long (ms: world/powers.ts ROLL_TIME) */
-export const ROLL_TIME = 1100;
+/** The reel turns this long (ms: models/power.ts, the same as offline) */
+export { ROLL_TIME };
 /** After a hit, safe this long more (ms), its speed kept (world/powers.ts) */
 const SAFE_AFTER_HIT = 1500;
 const HIT_SPEED = 0.25;
@@ -218,6 +218,7 @@ export class OnlinePowers extends Powers {
     }
     if (!had && (me.power !== null || me.powerRollUntil > now)) {
       this.sound("pickup");
+      this.sound("roll");
     }
   }
 
@@ -495,7 +496,7 @@ export class OnlinePowers extends Powers {
       racer.flipAt = fx.heavy ? now : -1;
       racer.safeUntil = racer.spinUntil + SAFE_AFTER_HIT;
       racer.accelerationLevel *= HIT_SPEED;
-      this.sound("hit");
+      this.sound(fx.heavy ? "flip" : "hit");
     }
     if (fx.slow !== undefined && racer.slowUntil < now + fx.slow) {
       racer.slowUntil = now + fx.slow;
@@ -520,6 +521,7 @@ export class OnlinePowers extends Powers {
         if (!rolling && racer.power !== null) {
           racer.powerRollUntil = now + ROLL_TIME;
           this.sound("pickup");
+          this.sound("roll");
         }
       } else {
         racer.powerRollUntil = Math.min(racer.powerRollUntil, now);
