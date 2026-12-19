@@ -410,6 +410,8 @@ export interface HubDebugHost {
   debugGive(power: PowerId | null): string;
   /** A circuit's race of the island launched at once (its id: "tina") */
   debugRace(id: string): Promise<boolean>;
+  /** An arena's game on the island at once, the menu's default settings */
+  debugArena(id: string, game: string): Promise<boolean>;
   /**
    * A boss's fight launched at once (its id: "sand-serpent", "wukong"; no arena on
    * the island: one made where the kart is, or round (x, y))
@@ -461,6 +463,9 @@ export function installHubDebug(host: HubDebugHost) {
     give: (power: PowerId | null) => host.debugGive(power),
     // (a circuit's race of the island at once, `hubDebug.race("tina")`)
     race: (id: string) => host.debugRace(id),
+    // (an arena's game on the island at once: `hubDebug.arena("crater-arena",
+    // "bomb")`; battle, survival, bomb, virus, zone, flag)
+    arena: (id = "crater-arena", game = "battle") => host.debugArena(id, game),
     // (a boss's fight at once, unlocked or not: `hubDebug.boss("sand-serpent")`,
     // `hubDebug.boss("wukong")` where the kart is, `hubDebug.boss("wukong", x, y)`)
     boss: (id = "sand-serpent", x?: number, y?: number) =>

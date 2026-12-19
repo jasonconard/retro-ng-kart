@@ -1,0 +1,75 @@
+import { Scene } from "three";
+import { createArenaMode } from "../../arena/arena-games";
+import { ArenaHost, ArenaMode } from "../../arena/arena-mode";
+import { Racer } from "../../models/racer";
+import { HubBattle } from "./hub-battle";
+
+/**
+ * The arenas' games played on the island (the player asked: Survie, Bombe, Épidémie,
+ * Zone and Drapeau in the island's arenas, as the Bataille): the same games as on the
+ * arenas' maps apart (engine/arena: their rules, their objects, their HUD, their
+ * AIs' goals, their scores), given the island's arena (hub-arena-data.ts: its floor,
+ * its places, its bases) and its battle (hub-battle.ts: its karts in play, its
+ * knock-outs, its clock). The common ground a new game plugs into (Peinture: one more
+ * ArenaMode in arena-games.ts, nothing more here).
+ */
+
+/** What the island gives an arena's game beyond its battle */
+export interface IslandArenaDeps {
+  /** The race's scene (the game's objects drawn there) */
+  scene: Scene;
+  /** The ground's height (the arena's floor, at its level: the roof of Toit Néon's tower) */
+  heightAt(x: number, y: number): number;
+  /** A kart can drive there (no wall, in the dome) */
+  open(x: number, y: number): boolean;
+  /** A game's sound: a good news, a bad one, a blast */
+  sound(kind: "good" | "bad" | "boom"): void;
+  /** Faster (a speed factor) for a while (ms): the bomb's holder */
+  boost(racer: Racer, amount: number, duration: number): void;
+  /** A hit: spins out a moment (true: hit, not protected) */
+  spin?(racer: Racer, now: number): boolean;
+}
+
+/** What an arena's game needs, on the island: its battle's karts, its arena's places */
+export function islandArenaHost(
+  battle: HubBattle,
+  deps: IslandArenaDeps
+): ArenaHost {
+  const arena = battle.arena;
+  return {
+    scene: deps.scene,
+    racers: battle.racers,
+    player: battle.player,
+    active: () => battle.active,
+    heightAt: (x, y) => deps.heightAt(x, y),
+    // (no anti-gravity wall in an island's dome: the Toit Néon is played on its roof)
+    surface: null,
+    open: (x, y) => deps.open(x, y),
+    arena: arena.arena,
+    // (a zone's places: the boxes' and the starts', as on the maps apart)
+    spots: [...arena.itemSpots, ...arena.spawns.map(({ x, y }) => ({ x, y }))],
+    wallSpots: [],
+    bases: arena.bases,
+    knockOut: (racer, now) => battle.knockOut(racer, now),
+    spin: (racer, now) => deps.spin?.(racer, now) ?? false,
+    sound: (kind) => deps.sound(kind),
+    boost: (racer, amount, duration) => deps.boost(racer, amount, duration),
+    elapsed: (now) => Math.max(0, now - battle.startTime),
+  };
+}
+
+/**
+ * The battle's game plugged in (its rules' game; the Bataille: none, its hearts):
+ * made now, its objects in the scene (compiled with the race's), before the start
+ */
+export function playIslandGame(
+  battle: HubBattle,
+  deps: IslandArenaDeps
+): ArenaMode | null {
+  const rules = battle.rules.battle;
+  const game = rules
+    ? createArenaMode(rules, islandArenaHost(battle, deps))
+    : null;
+  battle.play(game);
+  return game;
+}

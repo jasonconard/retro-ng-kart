@@ -5,6 +5,7 @@ import {
   DoubleSide,
   Mesh,
   MeshBasicMaterial,
+  Object3D,
   RingGeometry,
   Vector3,
 } from "three";
@@ -15,9 +16,9 @@ import {
   ArenaHost,
   ArenaMode,
   ArenaOutcome,
+  MinimapMarker,
 } from "./arena-mode";
 import { Puffs } from "./fx";
-import { MinimapMarker } from "../world/minimap";
 
 /** Points to win */
 export const ZONE_POINTS = 5;
@@ -259,6 +260,18 @@ export class ZoneMode implements ArenaMode {
       facts,
       stat: this.points.get(this.host.player) ?? 0,
     };
+  }
+
+  shift(_pausedAt: number, waited: number) {
+    if (this.takenAt >= 0) {
+      this.takenAt += waited;
+    }
+    this.puffs.shift(waited);
+  }
+
+  /** The bursts of a zone taken (the column and the ring are in the scene) */
+  samples(): Object3D[] {
+    return this.puffs.samples();
   }
 
   dispose() {

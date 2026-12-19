@@ -68,7 +68,13 @@ import {
 } from "../models/racer";
 import { flipPose, flipping, spinTurn } from "../models/flip";
 import { POWERS, PowerId, drawCrazy } from "../models/power";
-import { Difficulty, GameMode, RACE_RULES, Rules } from "../models/rules";
+import {
+  ArenaGame,
+  Difficulty,
+  GameMode,
+  RACE_RULES,
+  Rules,
+} from "../models/rules";
 import { Driver } from "../models/driver";
 import { SoundKey } from "../models/sound";
 import { CAMERA_BACK, CAMERA_FOCUS, CAMERA_HEIGHT } from "../kart.constants";
@@ -286,6 +292,9 @@ import {
   battleHeartsShown,
 } from "../../shared/hearts-arc/hearts-arc";
 import { CRAZY_BOX_RESPAWN, HubBattle, HubBattleHost } from "./race/hub-battle";
+import { playIslandGame } from "./race/hub-arena-game";
+import type { ArenaMode } from "../arena/arena-mode";
+import { HubArenaView } from "./race/hub-arena-view";
 import { HeartBadges } from "../world/hearts";
 import { MultiService } from "../multi/multi.service";
 import {
@@ -544,6 +553,8 @@ const BOSS_LEAVE = 60;
 const DEBUG_ARENA_RADIUS = 200;
 /** Ground under this value is a wall (the races' WALL) */
 const WALL = 0.05;
+/** An arena game's hit (a spin, ms: game.service.ts ARENA_SPIN) */
+const ARENA_GAME_SPIN = 1100;
 /** Hit (a trap): spinning, no control (the races' SPIN_ACTIONS) */
 const SPIN_ACTIONS: Actions = {
   [MoveAction.no_move]: true,
@@ -655,6 +666,12 @@ export class HubService implements HubDebugHost {
    */
   readonly raceHud = signal<HubRaceHud | null>(null);
   readonly raceResult = signal<RaceResult | null>(null);
+  /**
+   * An arena's game played on the island (survival, bomb...: race/hub-arena-game.ts)
+   * seen and heard: its marks (the HUD's `markers`, their layer `arenaView.layer`),
+   * its Geiger counter
+   */
+  readonly arenaView = new HubArenaView(() => this.audio);
   /** The race's slipstream: the player's gauge (0..1), the time of its last boost */
   readonly raceSlipstream = signal(0);
   readonly raceSlipstreamBoost = signal(0);
@@ -925,12 +942,23 @@ export class HubService implements HubDebugHost {
   set pilotTagLayer(layer: HTMLElement | null) {
     this.pilotTags = layer ? new PilotTags(layer) : null;
   }
-  /** What a tag shows beside the name: the place in a race, the hearts in a battle */
+  /**
+   * What a tag shows beside the name: the place in a race, the hearts in a battle;
+   * another arena game: the flag carried, the team's colour
+   */
   private readonly tagHost: PilotTagsHost = {
     place: (racer) =>
       this.race && !this.race.rules.battle ? this.race.placeOf(racer) : null,
-    hearts: (racer) => (this.race?.rules.battle ? racer.hearts : null),
+    hearts: (racer) =>
+      this.race?.rules.battle?.game === "battle" ? racer.hearts : null,
+    carrying: (racer) => this.raceGame()?.carries?.(racer) ?? false,
+    team: (racer) => this.raceGame()?.teamColor?.(racer) ?? null,
   };
+  /** The arena's game played on the island now (null: none, or the Bataille) */
+  private raceGame(): ArenaMode | null {
+    const race = this.race;
+    return race instanceof HubBattle ? race.game : null;
+  }
   /**
    * The arenas whose battle is played on the island itself (arenas.json; the battle
    * run as a race of the island: race/hub-battle.ts), the hearts over its karts
@@ -4435,6 +4463,28 @@ export class HubService implements HubDebugHost {
     return this.startRace(id, { ...RACE_RULES, laps });
   }
 
+  debugArena(id: string, game: string): Promise<boolean> {
+    const known = ["battle", "survival", "bomb", "virus", "zone", "flag"];
+    const chosen = (known.includes(game) ? game : "battle") as ArenaGame;
+    // (the arena menu's defaults: 3 hearts, 3 minutes, 7 rivals, normal objects)
+    const items = ["battle", "zone", "flag"].includes(chosen);
+    return this.startBattle(id, {
+      mode: GameMode.arena,
+      laps: null,
+      items,
+      difficulty: Difficulty.cc100,
+      opponents: 7,
+      countdown: true,
+      aiSkill: 0.92,
+      battle: {
+        game: chosen,
+        hearts: 3,
+        duration: chosen === "bomb" ? 0 : 180_000,
+        crazy: false,
+      },
+    });
+  }
+
   /** A boss fight's introduction card shown (before its countdown, not on a retry) */
   readonly bossIntro = signal(false);
 
@@ -4982,6 +5032,8 @@ export class HubService implements HubDebugHost {
     course: HubRaceCourse;
     racers: readonly Racer[];
     arena?: HubArena;
+    /** An arena's game: its marks, the karts' colours (the teams, the bomb...) */
+    game?: ArenaMode | null;
   } | null {
     return this.race;
   }
@@ -4999,19 +5051,20 @@ export class HubService implements HubDebugHost {
     return this.launchRace(this.raceCourse(id), rules, together, null);
   }
 
-  /** The arena whose battle is played on the island itself, null: its map apart */
+  /** The arena whose games are played on the island itself, null: its map apart */
   arenaCourse(id: string): HubArena | null {
     return this.arenas.find((arena) => arena.id === id) ?? null;
   }
 
   /**
-   * The arena's Bataille played where it lies (race/hub-battle.ts): the AIs on its
+   * The arena's game played where it lies (race/hub-battle.ts; its Bataille, or its
+   * Survie, Bombe, Épidémie, Zone, Drapeau: race/hub-arena-game.ts): the AIs on its
    * starts (the player's kart on the last one), its item boxes on its places, its
    * dome raised, the countdown. Alone only. False when it could not start.
    */
   async startBattle(id: string, rules: Rules): Promise<boolean> {
     const arena = this.arenaCourse(id);
-    if (!arena || rules.battle?.game !== "battle") {
+    if (!arena || !rules.battle) {
       return false;
     }
     return this.launchRace(arena.course, rules, null, arena);
@@ -5220,7 +5273,36 @@ export class HubService implements HubDebugHost {
           boss.hp
         );
       } else if (arena) {
-        race = new HubBattle(arena, rules, racers, this.battleHost(), now);
+        const battle = new HubBattle(
+          arena,
+          rules,
+          racers,
+          this.battleHost(),
+          now
+        );
+        race = battle;
+        // Its game (none: the Bataille), its objects made now: compiled with the
+        // race's (their ground: the arena's floor, at its level)
+        const level = player.h;
+        const terrain = this.terrain;
+        playIslandGame(battle, {
+          scene,
+          heightAt: (x, y) =>
+            terrain ? terrain.at(level, () => terrain.heightAt(x, y)) : 0,
+          open: (x, y) =>
+            !battle.outside(x, y) && (terrain?.ground(x, y) ?? 0) > WALL,
+          sound: (kind) => {
+            if (!this.silent) {
+              this.audio.playSound(
+                kind === "bad" ? SoundKey.bonus : SoundKey.superbonus
+              );
+            }
+          },
+          boost: (racer, amount, duration) =>
+            this.racerService.setBonus(racer, amount, duration),
+          spin: (racer, at) =>
+            this.powers?.hit(racer, at, ARENA_GAME_SPIN) ?? false,
+        });
         // (the rink's ice slippery within its dome, as on its map apart)
         if (this.island) {
           this.island.zoneGrip =
@@ -5292,7 +5374,7 @@ export class HubService implements HubDebugHost {
           race.boxes = (at) => powers.availableBoxes(at);
         }
       }
-      if (race instanceof HubBattle) {
+      if (race instanceof HubBattle && !race.game) {
         // (a battle: the AIs' hearts over their karts)
         this.hearts = new HeartBadges(scene, opponents);
       }
@@ -5339,6 +5421,23 @@ export class HubService implements HubDebugHost {
         for (const sample of samples) {
           sample.removeFromParent();
           sample.geometry.dispose();
+        }
+      });
+      // (an arena's game's: a meteor, a ring under a kart, its puffs; their
+      // geometries the game's own)
+      const gameSamples =
+        race instanceof HubBattle ? (race.game?.samples?.() ?? []) : [];
+      for (const sample of gameSamples) {
+        scene.add(sample);
+      }
+      void this.warm(gameSamples).then(() => {
+        for (const sample of gameSamples) {
+          sample.removeFromParent();
+          sample.traverse((child) => {
+            const material = (child as { material?: { dispose(): void } })
+              .material;
+            material?.dispose();
+          });
         }
       });
       this.raceInput = null;
@@ -5570,6 +5669,14 @@ export class HubService implements HubDebugHost {
     if (this.island) {
       this.island.zoneGrip = null;
     }
+    // (an arena's game: its objects gone, its Geiger silent, the bomb's boost off)
+    if (race instanceof HubBattle) {
+      race.play(null);
+      if (this.player) {
+        this.racerService.setBonus(this.player, 1, 0);
+      }
+    }
+    this.arenaView.clear();
     this.racerService.course = null;
     this.magnets?.dispose();
     this.magnets = null;
@@ -6165,6 +6272,10 @@ export class HubService implements HubDebugHost {
       }
     }
     race.tick(now);
+    // (an arena's game: the Épidémie's Geiger counter)
+    if (race instanceof HubBattle && race.game) {
+      this.arenaView.tick(race, now, PHYSICS_STEP, this.silent);
+    }
     // (the decks' conveyor belts on every kart, on the race's clock; the AIs' lane)
     this.lanes?.tick(race.racers, this.lanesClock(now), race.course.racingLine);
     if (this.powers && !this.silent) {
@@ -6228,12 +6339,12 @@ export class HubService implements HubDebugHost {
       this.scoresCamera.reset();
       this.audio.stopSound(SoundKey.drift);
       this.audio.stopSound(SoundKey.stageMusic);
-      // (a battle: knocked out, a defeat)
-      this.audio.playSound(
-        race.result.battle?.knockedOut
-          ? SoundKey.stageFailed
-          : SoundKey.stageSuccess
-      );
+      // (a battle: knocked out, a defeat; another game: in the lower half)
+      const lost =
+        race instanceof HubBattle
+          ? race.lost
+          : !!race.result.battle?.knockedOut;
+      this.audio.playSound(lost ? SoundKey.stageFailed : SoundKey.stageSuccess);
       this.raceResult.set(race.result);
     }
   }
@@ -6405,7 +6516,7 @@ export class HubService implements HubDebugHost {
     if (this.hearts && this.camera) {
       this.hearts.render(now, this.camera);
     }
-    if (race instanceof HubBattle) {
+    if (race instanceof HubBattle && !race.game) {
       // (the player's hearts over its kart: in play; knocked out, its burst a moment)
       const out = race.player.outAt;
       this.placeHeartsArc(
@@ -6416,6 +6527,25 @@ export class HubService implements HubDebugHost {
           out >= 0 ? now - race.startTime - out : -1,
           !!this.raceResult()
         )
+      );
+    }
+    // (another arena game: its objects, its marks over the karts; none under the
+    // scores)
+    if (
+      race instanceof HubBattle &&
+      race.game &&
+      this.camera &&
+      this.renderer
+    ) {
+      const terrain = this.terrain;
+      const level = player.h;
+      this.arenaView.render(
+        race,
+        now,
+        this.camera,
+        this.renderer.domElement.getBoundingClientRect(),
+        (x, y) => terrain.at(level, () => terrain.heightAt(x, y)),
+        !this.raceResult()
       );
     }
     if (race instanceof HubBossFight) {

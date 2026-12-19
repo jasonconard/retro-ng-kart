@@ -1144,6 +1144,8 @@ export class GameService {
     for (const racer of race.racers) {
       GameService.shiftClocks(racer, after, waited);
     }
+    // (an arena's game: its fuse, its meteors... as they were at the pause)
+    this.arenaMode?.shift?.(after, waited);
     this.pausedAt = -1;
     this.paused.set(false);
     this.lastFrameTime = now;

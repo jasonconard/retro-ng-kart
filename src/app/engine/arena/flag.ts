@@ -5,6 +5,7 @@ import {
   DoubleSide,
   Mesh,
   MeshBasicMaterial,
+  Object3D,
   RingGeometry,
 } from "three";
 import { Point } from "../models/point";
@@ -17,17 +18,17 @@ import {
   ArenaMode,
   ArenaOutcome,
   KartRings,
+  MinimapMarker,
   TEAM_COLORS,
   ahead,
   hex,
   nearestOf,
 } from "./arena-mode";
 import { Puffs } from "./fx";
-import { MinimapMarker } from "../world/minimap";
+import { ArenaTeams, TEAM_NAMES } from "./teams";
 
 /** Captures to win */
 export const FLAG_CAPTURES = 3;
-const TEAM_NAMES = ["Bleus", "Rouges"];
 /** A base's radius, how close a kart takes a flag (map pixels) */
 const BASE_RADIUS = 18;
 const PICK = 9;
@@ -59,7 +60,8 @@ interface Flag {
  * touches it). The first team to 3 captures wins (or the most at the time limit).
  */
 export class FlagMode implements ArenaMode {
-  private readonly teams = new Map<Racer, number>();
+  /** Blues (the player's) and reds, 4 against 4 (teams.ts: shared with Peinture) */
+  private readonly teams: ArenaTeams;
   private readonly flags: Flag[];
   private readonly scores = [0, 0];
   private readonly captures = new Map<Racer, number>();
@@ -71,13 +73,9 @@ export class FlagMode implements ArenaMode {
 
   constructor(private readonly host: ArenaHost) {
     // The teams alternate in the karts' order (the player first: blue)
-    for (const [i, racer] of host.racers.entries()) {
-      this.teams.set(racer, i % 2);
-    }
+    this.teams = new ArenaTeams(host.racers);
     this.rings = new KartRings(host.scene, host.heightAt, host.surface);
-    for (const racer of host.racers) {
-      this.rings.set(racer, TEAM_COLORS[this.teams.get(racer) ?? 0]);
-    }
+    this.teams.paint(this.rings);
     this.puffs = new Puffs(host.scene);
     this.flags = host.bases.map((home, team) => {
       const b = new LowPolyBuilder(() => 0, 31 + team);
@@ -130,7 +128,7 @@ export class FlagMode implements ArenaMode {
   }
 
   private teamOf(racer: Racer): number {
-    return this.teams.get(racer) ?? 0;
+    return this.teams.teamOf(racer);
   }
 
   tick(now: number) {
@@ -291,9 +289,7 @@ export class FlagMode implements ArenaMode {
     if (own.droppedAt >= 0) {
       return own;
     }
-    const mates = this.host.racers.filter(
-      (other) => this.teamOf(other) === team
-    );
+    const mates = this.teams.members(team);
     const attacker = mates.indexOf(racer) % 2 === 0;
     const enemies = this.host
       .active()
@@ -459,6 +455,20 @@ export class FlagMode implements ArenaMode {
       stat: this.returned,
       teams: [this.scores[0], this.scores[1]],
     };
+  }
+
+  shift(_pausedAt: number, waited: number) {
+    for (const flag of this.flags) {
+      if (flag.droppedAt >= 0) {
+        flag.droppedAt += waited;
+      }
+    }
+    this.puffs.shift(waited);
+  }
+
+  /** The bursts of a capture (the flags, the bases, the rings are in the scene) */
+  samples(): Object3D[] {
+    return this.puffs.samples();
   }
 
   dispose() {

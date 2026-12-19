@@ -18,6 +18,7 @@ import {
   drawRaceMapArena,
   drawRaceMapFlooded,
   drawRaceMapKarts,
+  drawRaceMapMarkers,
   drawRaceMapTrack,
   frameRaceMap,
 } from "../../engine/hub/race/hub-race-map";
@@ -348,9 +349,16 @@ export class HubMinimapComponent implements OnDestroy {
       const seen = this.hub.raceSeen(racer);
       kart.x = seen.x;
       kart.y = seen.y;
-      kart.color = racer.driver.mainColor || null;
+      // (an arena's game: a team's colour, the bomb's holder, the contaminated)
+      kart.color =
+        race.game?.minimapColor?.(racer) ?? (racer.driver.mainColor || null);
       kart.player = racer === race.racers[0];
     });
+    const game = race.game;
+    if (game?.minimapMarkers) {
+      const now = performance.now();
+      drawRaceMapMarkers(ctx, track.frame, game.minimapMarkers(now), now);
+    }
     drawRaceMapKarts(ctx, track.frame, karts);
   }
 }

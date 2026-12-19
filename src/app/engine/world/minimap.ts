@@ -1,5 +1,6 @@
 import { Point } from "../models/point";
 import { AntiGravityFold } from "./antigravity";
+import { MinimapMarker } from "../arena/arena-mode";
 
 /** A kart on the mini-map: where, its driver's head, its ring's color */
 export interface MinimapKart {
@@ -11,15 +12,8 @@ export interface MinimapKart {
   player: boolean;
 }
 
-/** Something to find on the mini-map (an arena's game) */
-export interface MinimapMarker {
-  x: number;
-  y: number;
-  kind: "zone" | "flag" | "base" | "bomb" | "circle";
-  color: string;
-  /** A circle's radius (map pixels) */
-  radius?: number;
-}
+/** Something to find on the mini-map (an arena's game: its own type, shared) */
+export type { MinimapMarker } from "../arena/arena-mode";
 
 export interface MinimapBounds {
   x: number;

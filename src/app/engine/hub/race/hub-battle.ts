@@ -13,6 +13,9 @@ import { Rules } from "../../models/rules";
 import { battlePlace } from "../../models/power";
 import { bumpKarts } from "../../race/kart-bumps";
 import { topSpeed } from "../../race/kart-items";
+import { ArenaMode, ArenaOutcome } from "../../arena/arena-mode";
+import { isElimination } from "../../arena/arena-games";
+import { ArenaHudState } from "../../arena/arena-hud";
 import { HubArena } from "./hub-arena-data";
 import {
   GO_DURATION,
@@ -24,8 +27,16 @@ import {
 } from "./hub-race";
 
 /**
- * The Bataille of an arena played on the island itself (the player asked: the whole
- * game on the island, the arenas' games played where they lie): the arena laid into
+ * An arena's game played on the island itself (the player asked: the whole game on
+ * the island, the arenas' games played where they lie): the common ground of every
+ * arena game there. Without a game plugged in (`game` null) it is the Bataille: hearts,
+ * below. With one (survival, bomb, épidémie, zone, flag: engine/arena's ArenaMode,
+ * plugged in by hub-arena-game.ts) the game decides: an object's hit, two karts
+ * touching, where an AI drives, its own end, its HUD, its scores; this class keeps the
+ * karts, the dome, the boxes, the AIs' path-finding round the walls, the time limit
+ * and the knock-outs. A new game (Peinture...) is one more ArenaMode.
+ *
+ * The Bataille: the arena laid into
  * the island, its karts on its starts, its item boxes on its places, under a dome as
  * the races of the island (hub-race.ts, whose karts' physics, falls, magnet and dome
  * it keeps). Its rules are the battle's on its map apart (game.service.ts): each kart
@@ -39,6 +50,14 @@ import {
  * points (its "racing line": no checkpoint, no lap). No drawing here: the hearts over
  * the karts, the bursts are the hub's (HubBattleHost).
  */
+
+/** An arena game's HUD read at most this often (ms; the bomb's fuse ticking) */
+const GAME_HUD_EVERY = 100;
+/** A game's goal for an AI this far from the last one: its way found again (px) */
+const RETARGET = 30;
+/** A goal in a wall: looked for this far toward the floor's middle, by these steps */
+const SNAP_STEP = 6;
+const SNAP_STEPS = 60;
 
 /** The AIs choose what to go after every so many ticks; a box closer than this: done */
 const GOAL_TICKS = 20;
@@ -112,6 +131,16 @@ export class HubBattle extends HubRace {
    * game.service.ts, follow a kart close by: unarmed, they bumped in a heap)
    */
   protected readonly boxFirst: boolean = true;
+  /**
+   * The arena's game played (survival, bomb, épidémie, zone, flag), null: the
+   * Bataille (hearts). Plugged in once, before the start (`play`)
+   */
+  game: ArenaMode | null = null;
+  /** An AI's last goal given by the game, the way there found for it */
+  private readonly gameTargets = new Map<Racer, Point>();
+  private gameHud: ArenaHudState | null = null;
+  private gameHudKey = "";
+  private gameHudAt = -Infinity;
   /** When the results come (0: still on) */
   private overAt = 0;
   private now = 0;
@@ -143,11 +172,31 @@ export class HubBattle extends HubRace {
     return this.overAt > 0;
   }
 
+  /** The arena's game plugged in (hub-arena-game.ts), before the start */
+  play(game: ArenaMode | null) {
+    this.game?.dispose();
+    this.game = game;
+  }
+
+  /** The player lost (its sound): knocked out, else in the lower half of the scores */
+  get lost(): boolean {
+    const result = this.result;
+    if (!result) {
+      return false;
+    }
+    return this.game
+      ? result.position > Math.ceil(result.standings.length / 2)
+      : !!result.battle?.knockedOut;
+  }
+
   override shift(pausedAt: number, waited: number) {
     super.shift(pausedAt, waited);
     if (this.overAt > 0) {
       this.overAt += waited;
     }
+    this.gameHudAt += waited;
+    // (the game's own clocks: a bomb's fuse, a meteor's fall, a flag's return)
+    this.game?.shift?.(pausedAt, waited);
     for (const at of [this.goalSince, this.goalBestAt]) {
       for (const [racer, time] of at) {
         at.set(racer, time + waited);
@@ -193,10 +242,15 @@ export class HubBattle extends HubRace {
       this.active,
       (racer) => this.carries.has(racer),
       (racer, dx, dy) => this.push(racer, dx, dy),
-      (a, b) => this.items?.contact(a, b, now),
+      (a, b) => {
+        this.items?.contact(a, b, now);
+        // (the bomb passed on, a kart contaminated, a carrier's flag dropped)
+        this.game?.contact?.(a, b, now);
+      },
       levelsApart
     );
     this.items?.update(now);
+    this.game?.tick(now);
     this.updateBattle(now);
   }
 
@@ -210,6 +264,11 @@ export class HubBattle extends HubRace {
     if (by && by !== racer) {
       by.hitsGiven++;
     }
+    if (this.game) {
+      // (another game: no hearts, the game decides: a carrier drops its flag)
+      this.game.hit?.(racer, by, now);
+      return;
+    }
     racer.hearts = Math.max(0, racer.hearts - 1);
     this.battleHost.heartLost?.(racer, now);
     if (racer.hearts === 0) {
@@ -220,8 +279,11 @@ export class HubBattle extends HubRace {
     }
   }
 
-  /** Out of the game: it explodes (it leaves the arena after the tick) */
-  private knockOut(racer: Racer, now: number) {
+  /**
+   * Out of the game: it explodes (it leaves the arena after the tick); a game's too
+   * (crushed by a meteor, the bomb gone off on it)
+   */
+  knockOut(racer: Racer, now: number) {
     if (racer.outAt >= 0) {
       return;
     }
@@ -242,6 +304,7 @@ export class HubBattle extends HubRace {
         this.paths.delete(racer);
         this.offroad.delete(racer);
         this.wedged.delete(racer);
+        this.gameTargets.delete(racer);
       }
     }
     if (this.overAt > 0) {
@@ -250,7 +313,13 @@ export class HubBattle extends HubRace {
       }
       return;
     }
-    if (this.player.outAt >= 0 || this.active.length <= 1 || this.timeUp(now)) {
+    // (the Bataille, the survival: the player out or one kart left, it is over; the
+    // other games: their own end)
+    const battle = this.rules.battle;
+    const eliminated =
+      (!battle || isElimination(battle)) &&
+      (this.player.outAt >= 0 || this.active.length <= 1);
+    if (eliminated || this.timeUp(now) || !!this.game?.over(now)) {
       this.overAt = now + BATTLE_END_DELAY;
     }
   }
@@ -278,6 +347,14 @@ export class HubBattle extends HubRace {
 
   /** The results (the game.service.ts battle's) */
   private endBattle(now: number) {
+    const game = this.game;
+    if (game) {
+      this.endGame(
+        now,
+        game.outcome(this.timeUp(now - BATTLE_END_DELAY) && !game.over(now))
+      );
+      return;
+    }
     const ranking = this.battleRanking();
     const player = this.player;
     player.power = null;
@@ -311,6 +388,65 @@ export class HubBattle extends HubRace {
     };
   }
 
+  /** Another game's results: its ranking, its scores, its title (game.service.ts's) */
+  private endGame(now: number, outcome: ArenaOutcome) {
+    const { ranking } = outcome;
+    const player = this.player;
+    player.power = null;
+    player.powerUses = 0;
+    this.result = {
+      mode: this.rules.mode,
+      position: ranking.indexOf(player) + 1,
+      raceTime: Math.max(0, now - this.startTime - BATTLE_END_DELAY),
+      lapTimes: [],
+      standings: ranking.map((racer, i) => ({
+        position: i + 1,
+        name: racer.name,
+        driverId: racer.driver.id,
+        isPlayer: racer === player,
+        time: null,
+        hearts: racer.hearts,
+        score: outcome.scores.get(racer),
+        facts:
+          outcome.facts?.get(racer) ??
+          (racer.outAt >= 0 ? { outAt: racer.outAt } : {}),
+      })),
+      points: 0,
+      itemNb: 0,
+      battle: {
+        knockedOut: player.outAt >= 0,
+        timeUp: player.outAt < 0 && this.active.length > 1,
+        title: outcome.title,
+        game: this.rules.battle?.game ?? "battle",
+        duration: this.rules.battle?.duration ?? 0,
+        stat: outcome.stat,
+        teams: outcome.teams,
+      },
+    };
+  }
+
+  /**
+   * The game's HUD (« 13 · Arènes »), read at most every GAME_HUD_EVERY ms, the same
+   * object while it says the same (the HUD not redrawn for nothing)
+   */
+  private gameState(now: number): ArenaHudState | null {
+    const game = this.game;
+    if (!game?.hud) {
+      return null;
+    }
+    if (now - this.gameHudAt < GAME_HUD_EVERY && this.gameHud) {
+      return this.gameHud;
+    }
+    this.gameHudAt = now;
+    const state = game.hud(now);
+    const key = JSON.stringify(state);
+    if (key !== this.gameHudKey) {
+      this.gameHudKey = key;
+      this.gameHud = state;
+    }
+    return this.gameHud;
+  }
+
   override hud(now: number): HubRaceHud {
     const player = this.player;
     const duration = this.rules.battle?.duration ?? 0;
@@ -329,7 +465,9 @@ export class HubBattle extends HubRace {
     const rolling = player.powerRollUntil > now;
     const poisoned = !finished && player.poisonUntil > now;
     const ranking = this.battleRanking();
+    const game = this.gameState(now);
     const key = [
+      this.gameHudKey,
       countdown,
       timeLeft,
       Math.floor(elapsed / 1000),
@@ -351,6 +489,8 @@ export class HubBattle extends HubRace {
       left: this.active.length,
       maxHearts: this.rules.battle?.hearts ?? 3,
       hitsGiven: player.hitsGiven,
+      gameId: this.rules.battle?.game ?? "battle",
+      ...(game ? { game } : {}),
       standings: ranking.map((racer) => ({
         name: racer.name,
         isPlayer: racer === player,
@@ -396,6 +536,13 @@ export class HubBattle extends HubRace {
     const top = topSpeed(racer);
     // (each AI on its own tick: the paths are spread)
     const turn = this.racers.indexOf(racer) * 3;
+    // Another game: where it says (flee the bomb, chase the healthy, the zone, the
+    // flag...), round the walls; nothing to say (the zone just taken): the battle's
+    const custom = this.game?.aiTarget?.(racer, now) ?? null;
+    if (custom) {
+      return this.driveTo(racer, custom, top, turn);
+    }
+    this.gameTargets.delete(racer);
     let goal = this.goals.get(racer) ?? null;
     const since = this.goalSince.get(racer) ?? now;
     if (goal?.kind === "kart" && goal.racer.outAt >= 0) {
@@ -438,6 +585,69 @@ export class HubBattle extends HubRace {
       path.shift();
     }
     return driveTowards(racer, path[0] ?? target, top, true);
+  }
+
+  /**
+   * To a game's goal (game.service.ts driveTo): straight when nothing is in the way,
+   * else along the grid's way, found again when the goal moved or now and then
+   */
+  private driveTo(
+    racer: Racer,
+    target: Point,
+    top: number,
+    turn: number
+  ): Actions {
+    const goal = this.reachable(target);
+    if (clearPath(racer, goal, (a, b) => this.passable(a, b))) {
+      this.gameTargets.delete(racer);
+      return driveTowards(racer, goal, top, true);
+    }
+    const last = this.gameTargets.get(racer);
+    if (
+      !last ||
+      Math.hypot(last.x - goal.x, last.y - goal.y) > RETARGET ||
+      (this.ticks + turn) % GOAL_TICKS === 0
+    ) {
+      this.gameTargets.set(racer, goal);
+      this.paths.set(racer, this.path(racer, goal));
+    }
+    const path = this.paths.get(racer) ?? [];
+    while (
+      path.length > 1 &&
+      Math.hypot(path[0].x - racer.x, path[0].y - racer.y) < PATH_AHEAD
+    ) {
+      path.shift();
+    }
+    return driveTowards(racer, path[0] ?? goal, top, true);
+  }
+
+  /**
+   * A game's goal where a kart can drive: in a wall, off the dome (a point to flee
+   * to, a random one on the floor's circle), the nearest open ground toward the
+   * floor's middle
+   */
+  private reachable(target: Point): Point {
+    const open = (x: number, y: number) =>
+      this.host.ground(x, y) > WALL && !this.outside(x, y);
+    if (open(target.x, target.y)) {
+      return target;
+    }
+    const { x, y } = this.arena.arena;
+    const dx = x - target.x;
+    const dy = y - target.y;
+    const length = Math.hypot(dx, dy) || 1;
+    for (let i = 1; i <= SNAP_STEPS; i++) {
+      const d = Math.min(length, i * SNAP_STEP);
+      const px = target.x + (dx / length) * d;
+      const py = target.y + (dy / length) * d;
+      if (open(px, py)) {
+        return { x: px, y: py };
+      }
+      if (d >= length) {
+        break;
+      }
+    }
+    return target;
   }
 
   /** A new goal for the AI (a box, a kart, the player first), and the way there */

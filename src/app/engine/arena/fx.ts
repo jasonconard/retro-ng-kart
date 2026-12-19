@@ -60,12 +60,7 @@ export class Puffs {
     if (this.puffs.length > MAX_PUFFS) {
       return;
     }
-    const material = new MeshBasicMaterial({
-      vertexColors: true,
-      transparent: true,
-      depthWrite: false,
-      blending: kind === "fire" ? AdditiveBlending : NormalBlending,
-    });
+    const material = Puffs.material(kind);
     const mesh = new Mesh(this[kind], material);
     const [x, y, z] = position;
     mesh.position.set(x, y, z);
@@ -86,6 +81,35 @@ export class Puffs {
       size,
       grow,
     });
+  }
+
+  /** A puff's own material (fire: added light) */
+  private static material(
+    kind: "smoke" | "fire" | "slime" | "snow"
+  ): MeshBasicMaterial {
+    return new MeshBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      depthWrite: false,
+      blending: kind === "fire" ? AdditiveBlending : NormalBlending,
+    });
+  }
+
+  /**
+   * One puff of each kind (their own materials, the geometries shared), to compile
+   * before the game (nothing compiled while it is played); not added to the scene
+   */
+  samples(): Mesh[] {
+    return (["smoke", "fire", "slime", "snow"] as const).map(
+      (kind) => new Mesh(this[kind], Puffs.material(kind))
+    );
+  }
+
+  /** A pause over (`waited` ms): the puffs as old as before it */
+  shift(waited: number) {
+    for (const puff of this.puffs) {
+      puff.born += waited;
+    }
   }
 
   /** An explosion at a map position (fire, debris, smoke) */
@@ -157,5 +181,6 @@ export class Puffs {
     this.smoke.dispose();
     this.fire.dispose();
     this.slime.dispose();
+    this.snow.dispose();
   }
 }

@@ -503,6 +503,12 @@
 
   @media (max-width: 760px) and (orientation: portrait) {
     --arena-band-top: max(124px, calc(var(--safe-top, 0px) + 76px));
+
+    // (the Bombe yours: the pill goes up by the buttons — arena-hud's
+    // :host(.game-bomb.target) —, the box follows it)
+    &.arena-power-up {
+      --arena-band-top: max(52px, calc(var(--safe-top, 0px) + 8px));
+    }
   }
 }
 

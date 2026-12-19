@@ -22,7 +22,8 @@ import {
   Racer,
   shiftRacerClocks,
 } from "../../models/racer";
-import { Rules } from "../../models/rules";
+import { ArenaGame, Rules } from "../../models/rules";
+import type { ArenaHudState } from "../../arena/arena-hud";
 import { bumpKarts } from "../../race/kart-bumps";
 import { Honker } from "../../race/honk-sound";
 import {
@@ -268,6 +269,13 @@ export interface HubBattleHud {
   /** The battle's hearts, the player's hits given (the arena's HUD) */
   maxHearts?: number;
   hitsGiven?: number;
+  /** The game played (absent: the Bataille) */
+  gameId?: ArenaGame;
+  /**
+   * Another arena game's HUD (survival, bomb, épidémie, zone, flag: the mode's own,
+   * hub-arena-game.ts); absent: the Bataille's, from the hearts
+   */
+  game?: ArenaHudState;
   /** Every kart by hearts left, then the ones out (the last out first) */
   standings: {
     name: string;

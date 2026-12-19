@@ -1,5 +1,5 @@
 import { ArenaMarker, OVER_KART, VirusHud } from "./arena-hud";
-import { Color } from "three";
+import { Color, Object3D } from "three";
 import { Point } from "../models/point";
 import { Racer } from "../models/racer";
 import {
@@ -13,6 +13,7 @@ import {
   fleePoint,
   nearestOf,
   randomPoint,
+  shiftWander,
 } from "./arena-mode";
 import { Puffs } from "./fx";
 import { formatTime } from "./format";
@@ -99,7 +100,10 @@ export class VirusMode implements ArenaMode {
     let best = Infinity;
     for (const racer of this.host.active()) {
       if (racer !== player && this.infected.has(racer)) {
-        best = Math.min(best, Math.hypot(racer.x - player.x, racer.y - player.y));
+        best = Math.min(
+          best,
+          Math.hypot(racer.x - player.x, racer.y - player.y)
+        );
       }
     }
     return best === Infinity ? null : best;
@@ -291,6 +295,17 @@ export class VirusMode implements ArenaMode {
       facts,
       stat: this.dodged,
     };
+  }
+
+  shift(_pausedAt: number, waited: number) {
+    this.dripAt += waited;
+    shiftWander(this.wander, waited);
+    this.puffs.shift(waited);
+  }
+
+  /** The green ring under the contaminated, their slime */
+  samples(): Object3D[] {
+    return [this.rings.sample(), ...this.puffs.samples()];
   }
 
   dispose() {

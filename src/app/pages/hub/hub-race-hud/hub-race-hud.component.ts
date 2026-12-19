@@ -10,7 +10,7 @@ import { StartGaugeComponent } from "../../../shared/start-gauge/start-gauge.com
 import { LapTimePipe } from "../../../shared/pipes/lap-time.pipe";
 import { TimePipe } from "../../../shared/pipes/time.pipe";
 import { ArenaHudComponent } from "../../../shared/arena-hud/arena-hud.component";
-import { BattleHud } from "../../../engine/arena/arena-hud";
+import { ArenaHudState, ArenaMarker } from "../../../engine/arena/arena-hud";
 
 const NOTICES: Record<NonNullable<HubRaceHud["notice"]>, string> = {
   missed: "Checkpoint manqué !",
@@ -48,7 +48,12 @@ export class HubRaceHudComponent {
   readonly touch = input(false);
   /** A race together: the players' karts loaded, of those racing (null: unknown) */
   readonly readies = input<{ n: number; of: number } | null>(null);
-  /** A battle's arena HUD (its hearts' arc: placed by the hub) */
+  /** An arena's game: its marks over the karts and the places (their labels) */
+  readonly markers = input<ArenaMarker[]>([]);
+  /**
+   * The arena HUD (a battle's hearts' arc, another game's marks' layer: placed by
+   * the hub)
+   */
   readonly arena = viewChild(ArenaHudComponent);
 
   readonly notice = computed(() => {
@@ -60,11 +65,17 @@ export class HubRaceHudComponent {
     }
     return notice ? NOTICES[notice] : null;
   });
-  /** A battle: the arena's HUD's state (its rivals, its hearts) */
-  readonly battleState = computed<BattleHud | null>(() => {
+  /**
+   * A battle: the arena's HUD's state (its rivals, its hearts); another arena game:
+   * its own (the bomb's fuse, the zone's points, the flags...)
+   */
+  readonly battleState = computed<ArenaHudState | null>(() => {
     const battle = this.hud().battle;
     if (!battle) {
       return null;
+    }
+    if (battle.game) {
+      return battle.game;
     }
     const rivals = battle.standings.filter((standing) => !standing.isPlayer);
     return {

@@ -180,6 +180,7 @@
         [hud]="race"
         [touch]="isTouchScreen"
         [readies]="multi.raceReadies()"
+        [markers]="hub.arenaView.markers()"
       />
     }
     <!-- Its objects and its slipstream: the races' own HUD (shared) -->
@@ -187,6 +188,7 @@
       <app-power-slot
         class="race-power"
         [class.arena-power]="!!race.battle"
+        [class.arena-power-up]="bombIsMine(race)"
         [power]="race.power"
         [uses]="race.powerUses"
         [rolling]="race.powerRolling"

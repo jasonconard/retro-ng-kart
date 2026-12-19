@@ -43,7 +43,7 @@ function testDrivers(): Driver[] {
           luck: 3,
           width: 6,
         }),
-      }),
+      })
   );
 }
 
@@ -78,6 +78,8 @@ class FakeHub {
   /** A talking character's bubble (HubService.talk): none by default */
   talk = signal<HubTalkShown | null>(null);
   talkSlot: HTMLElement | null = null;
+  // (an arena's game on the island: its marks' layer, placed by the hub)
+  arenaView = { layer: null as HTMLElement | null, markers: signal([]) };
   padEntered = signal(null);
   hud = signal({
     site: null,
@@ -189,7 +191,7 @@ function raceHud(): HubRaceHud {
 
 function escape() {
   document.dispatchEvent(
-    new KeyboardEvent("keydown", { key: "Escape", cancelable: true }),
+    new KeyboardEvent("keydown", { key: "Escape", cancelable: true })
   );
 }
 
@@ -407,7 +409,7 @@ describe("HubPageComponent: the pause menu", () => {
       .spyOn(TestBed.inject(Router), "navigate")
       .mockResolvedValue(true);
     vi.spyOn(TestBed.inject(CircuitService), "selectCircuit").mockReturnValue(
-      of(null as never),
+      of(null as never)
     );
     const state = TestBed.inject(MenuStateService);
     state.difficultyId.set("cc150");
@@ -428,7 +430,7 @@ describe("HubPageComponent: the pause menu", () => {
         .spyOn(TestBed.inject(Router), "navigate")
         .mockResolvedValue(true) as never;
       hub.raceCourse.mockImplementation((id) =>
-        id === "soup-forest" ? {} : null,
+        id === "soup-forest" ? {} : null
       );
     });
 
@@ -448,17 +450,17 @@ describe("HubPageComponent: the pause menu", () => {
       expect(rules.items).toBe(true);
       // Its HUD: the lap at the top, the position big, the countdown, the standings
       expect(
-        element.querySelector("app-hub-race-hud .lap").textContent,
+        element.querySelector("app-hub-race-hud .lap").textContent
       ).toContain("Tour 1/3");
       expect(
-        element.querySelector("app-hub-race-hud .rank").textContent,
+        element.querySelector("app-hub-race-hud .rank").textContent
       ).toContain("8");
       expect(
         element.querySelector("app-hub-race-hud app-start-gauge .count")
-          .textContent,
+          .textContent
       ).toContain("3");
       expect(
-        element.querySelectorAll("app-hub-race-hud .standings li").length,
+        element.querySelectorAll("app-hub-race-hud .standings li").length
       ).toBe(2);
     });
 
@@ -501,7 +503,7 @@ describe("HubPageComponent: the pause menu", () => {
 
     it("keeps the other circuits on their map apart", () => {
       vi.spyOn(TestBed.inject(CircuitService), "selectCircuit").mockReturnValue(
-        of(null as never),
+        of(null as never)
       );
       fixture.componentInstance.enter({
         id: "city",
@@ -532,7 +534,7 @@ describe("HubPageComponent: the pause menu", () => {
       escape();
       await fixture.whenStable();
       const leave = element.querySelector<HTMLButtonElement>(
-        "app-race-pause .action.red",
+        "app-race-pause .action.red"
       );
       expect(leave).not.toBeNull();
       leave.click();
@@ -607,7 +609,7 @@ describe("HubPageComponent: the pause menu", () => {
     const panel = () => element.querySelector("app-hub-arena-choice");
     const press = (key: string) =>
       document.dispatchEvent(
-        new KeyboardEvent("keydown", { key, cancelable: true }),
+        new KeyboardEvent("keydown", { key, cancelable: true })
       );
     let navigate: ReturnType<typeof vi.fn>;
 
@@ -616,7 +618,7 @@ describe("HubPageComponent: the pause menu", () => {
         .spyOn(TestBed.inject(Router), "navigate")
         .mockResolvedValue(true) as never;
       vi.spyOn(TestBed.inject(CircuitService), "selectCircuit").mockReturnValue(
-        of(null as never),
+        of(null as never)
       );
       hub.hud.update((hud) => ({
         ...hud,
@@ -666,7 +668,7 @@ describe("HubPageComponent: the pause menu", () => {
 
     it("plays the Bataille on the island itself when the arena is laid for it", async () => {
       hub.arenaCourse.mockImplementation((id) =>
-        id === "crater-arena" ? {} : null,
+        id === "crater-arena" ? {} : null
       );
       const state = TestBed.inject(MenuStateService);
       state.arenaGame.set("battle");
@@ -684,31 +686,34 @@ describe("HubPageComponent: the pause menu", () => {
       // Its HUD (the arena's): the time left, the karts in play, the hearts, the rivals
       expect(
         element.querySelector("app-hub-race-hud app-arena-hud .pill-time")
-          .textContent,
+          .textContent
       ).toBe("3:00");
       expect(
         element.querySelector("app-hub-race-hud app-arena-hud .band")
-          .textContent,
+          .textContent
       ).toContain("8 en lice");
       expect(
         element.querySelectorAll("app-hub-race-hud app-hearts-arc .heart")
-          .length,
+          .length
       ).toBe(3);
       expect(
-        element.querySelectorAll("app-hub-race-hud .heads .head").length,
+        element.querySelectorAll("app-hub-race-hud .heads .head").length
       ).toBe(1);
       expect(element.querySelector("app-hub-race-hud .rank")).toBeNull();
     });
 
-    it("keeps the other games on the arena's map apart", async () => {
+    it("plays the other games on the island too (the Zone: its own rules)", async () => {
       hub.arenaCourse.mockImplementation(() => ({}));
       const state = TestBed.inject(MenuStateService);
       state.arenaGame.set("zone");
       press("Enter");
       await fixture.whenStable();
       press("Enter");
-      expect(hub.startBattle).not.toHaveBeenCalled();
-      expect(navigate).toHaveBeenCalledWith(["/arene", "combat"]);
+      expect(hub.startBattle).toHaveBeenCalledTimes(1);
+      const [id, rules] = hub.startBattle.mock.calls[0];
+      expect(id).toBe("crater-arena");
+      expect(rules.battle?.game).toBe("zone");
+      expect(navigate).not.toHaveBeenCalledWith(["/arene", "combat"]);
     });
   });
 
@@ -719,7 +724,7 @@ describe("HubPageComponent: the pause menu", () => {
     await fixture.whenStable();
     expect(hub.cycleView).toHaveBeenCalledTimes(1);
     expect(element.querySelector(".view-label")?.textContent).toContain(
-      "Vue proche",
+      "Vue proche"
     );
     expect(element.querySelector(".letterbox")).toBeNull();
     key("KeyV");
@@ -727,7 +732,7 @@ describe("HubPageComponent: the pause menu", () => {
     await fixture.whenStable();
     expect(hub.view()).toBe("cinema");
     expect(element.querySelector(".view-label")?.textContent).toContain(
-      "Vue cinéma",
+      "Vue cinéma"
     );
     expect(element.querySelector(".letterbox")).not.toBeNull();
     // (the pause open: V is not the views')
@@ -792,7 +797,7 @@ describe("HubPageComponent: a game pad", () => {
     element = fixture.nativeElement;
     await fixture.whenStable();
     window.dispatchEvent(
-      Object.assign(new Event("gamepadconnected"), { gamepad: pad }),
+      Object.assign(new Event("gamepadconnected"), { gamepad: pad })
     );
   });
 
@@ -872,7 +877,7 @@ describe("HubPageComponent: a game pad", () => {
     await tap(PAD.SELECT);
     expect(fixture.componentInstance.pauseOpen()).toBe(true);
     expect(element.querySelector("app-hub-pause .tab.on")?.textContent).toMatch(
-      /Carte|Map/,
+      /Carte|Map/
     );
     await tap(PAD.SELECT);
     expect(fixture.componentInstance.pauseOpen()).toBe(false);
@@ -883,7 +888,7 @@ describe("HubPageComponent: a game pad", () => {
       .spyOn(TestBed.inject(Router), "navigate")
       .mockResolvedValue(true);
     vi.spyOn(TestBed.inject(CircuitService), "selectCircuit").mockReturnValue(
-      of(null as never),
+      of(null as never)
     );
     hub.hud.update((hud) => ({
       ...hud,
