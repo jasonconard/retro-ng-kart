@@ -106,6 +106,7 @@ from soup_forest import dress_soup_forest, hearth_light
 from tina_ring import dress_tina, flood_light
 from urban_tour import dress_urban_tour, square_light
 from valhalla_decor import dress_crater, light_layer as crater_light
+from lava_arch import decal as lava_arch_decal, lay as lay_lava_arch
 from lava_walls import dress as dress_lava_walls
 from valhalla_detour import lay_detour
 from valhalla_gate import gate_roads, lay_gate
@@ -3473,6 +3474,11 @@ def export(data, out_dir, holes=()):
     # cranes on the crest, scree on the wall's lowest slope; their light added to the
     # crater's (volcano_crater.py light). Its floor left to the race's track
     props = dress_lava_walls(fin, CELL, PROP_TYPES, props)
+    # The rock arch over its track's tunnel 3 (lava_arch.py: step 2 of its project):
+    # a spur of dark rock raised on the floor's east side, the tunnel bored level
+    # through it, its portals and dark rock sections, its two ledges at the tunnel's
+    # floor where the decks meet it (its tunnel the last of the tunnels, below)
+    props, arch_tunnel = lay_lava_arch(fin, CELL, PROP_TYPES, props, SEED + 8200)
     lava_site = [s for s, _, _, _ in SITES].index("lava-works")
     rim_end = resample_px(data["roads"][ROADS.index(LAVA_RIM)])[-1]
     # The crossroads' signposts, their arrows toward the sites the roads lead to (after
@@ -3526,6 +3532,9 @@ def export(data, out_dir, holes=()):
     # (Lava Works' tunnel of the forges: the last of the tunnels, the others keep
     # their indexes)
     tunnels = tunnels + [forge_tunnel]
+    # (Lava Works' tunnel 3 under its rock arch: after it, the others keep their
+    # indexes)
+    tunnels = tunnels + [arch_tunnel]
     # Those places named where their paths leave the roads, the Mars of the
     # south-west's (« Plaine de Tharsis ») where the lookout's trail does: an arrow on
     # the post standing there, else a post of their own (after the open lands' paths,
@@ -3921,7 +3930,7 @@ def export(data, out_dir, holes=()):
     decal_pages, decal_entries = write_atlas(
         [decal_image(c, [(resample_px(r), 26) for r in data["roads"]], SEED + 2860)
          for c in CIRCUITS] + [gorge_decal(SEED + 3200)] + lava_decals(SEED + 8000) +
-        farm_decals(fin), out_dir)
+        [lava_arch_decal(SEED + 8200)] + farm_decals(fin), out_dir)
     # The boost pads on the long empty roads' straights (last: nothing else moves;
     # their ground's height the exported one, boost_pads.py)
     pad_boxes = []
