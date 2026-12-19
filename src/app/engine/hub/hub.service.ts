@@ -1760,6 +1760,13 @@ export class HubService implements HubDebugHost {
   resolutionChanged() {
     if (this.profile) {
       this.resolution = this.adaptiveResolution(this.profile);
+      // (retro pixels on or off: big squares, or smoothed back)
+      if (this.renderer) {
+        this.renderer.domElement.style.imageRendering = this.settings.value
+          .retroPixels
+          ? "pixelated"
+          : "";
+      }
       this.resize();
     }
   }
