@@ -25,6 +25,9 @@ A deck is described here (DECKS), off line:
 - `sag`: a suspended deck's droop at mid-span (px under its profile: a parabola, 0 at
   its two ends; the kart rolls on it);
 - `span`: its piers this far apart at most (px; SPAN if not given);
+- `bare`: the stretches without a pier, (from, to) px along it (no MAX_SPAN over
+  them): over what a bent would stand through (a helix's lower floors under the
+  deck joining its top end);
 - `open`: the stretches without a guard rail, (from, to, side: "left", "right" of its
   way, or "both"); railed everywhere else (the kart falls off an open side onto what
   lies under it);
@@ -46,7 +49,8 @@ the map), "turns", "way": 1 (its angle growing: clockwise seen from above) or -1
 angles round it a straight column COLUMN_GAP px beyond its outer rim and one as far
 inside its inner rim, from the ground up to its highest floor there (island.json's
 `piers`: the station on its highest floor, its height, the left then right column's
-foot), and a mast at its centre (island.json's `mast`: x, y, its top, the ground
+foot; a station whose column would stand on a road, the lava or deep water turned
+round by up to COLUMN_TURN degrees, the nearest first), and a mast at its centre (island.json's `mast`: x, y, its top, the ground
 there, its side). Its columns stop a kart as a bent's legs do (hub-platforms.ts); no
 MAX_SPAN for it; its floors DECK_CLEAR px apart at least (its own crossing check).
 A suspended deck's piers are its two portals (`portals`): at each end, two posts
@@ -63,7 +67,7 @@ island.json's `decks`:
 
     {"id", "style", "half", "rim", "line": [[x, y, z], ...], "bank": [tan, ...] (if
      any), "rails": [[from point, to point, sides (1: left, 2: right, 3: both)], ...],
-     "lip", "land", "catch" (if any: as described), "mast" (a helix's),
+     "lip", "land", "catch", "bare" (if any: as described), "mast" (a helix's),
      "piers": [[x, y, top, left foot x, y, z, right foot x, y, z], ...],
      "ground": [[left, right], ...] (a stone deck's: the ground under its two edges
      at each point, px)}
@@ -133,6 +137,7 @@ MAST = 24.0
 MAST_CAP = 30.0
 HELIX_BANK = 0.05
 HELIX_BANK_IN = 160.0
+COLUMN_TURN = (0.0, -5.0, 5.0, -10.0, 10.0, -15.0, 15.0)
 #: A lip's flight: the full speeds at which it must reach its landing (px per tick:
 #: 100cc's and 150cc's, README "Scale"); the engine's rule (racer.ts MAX_RISE)
 LIP_FULL = (1.4, 1.6)
@@ -231,6 +236,16 @@ DECKS = [
      "line": [(20614, 3812), (20340, 3694)],
      "profile": [(0, "ground"), (-1, "ground")], "ease": 24.0, "sag": 6.0},
 ]
+
+
+def island_decks():
+    """The island's decks: DECKS, then Lava Works' (lava_track.py DECK_SPECS: its
+    fixed line's, in the lap's order; imported here, lava_track importing this
+    module)"""
+    from lava_track import DECK_SPECS
+    return DECKS + DECK_SPECS
+
+
 #: The decks steeper than MAX_GRADE: their own steepest grade (the shortcut's chute)
 GRADES = {"gorge-raccourci": 0.75}
 
@@ -490,6 +505,9 @@ def _piers(deck, xy, z, s, h, attrs, cell, lower, rng):
     _, normal = _frame(xy)
     high, _, _ = ground_under(xy, deck["half"], h, cell)
     over = z - high >= PIER_MIN
+    for a, b in deck.get("bare", []):
+        a, b = (v if v >= 0 else s[-1] + v for v in (a, b))
+        over &= ~((s >= a) & (s <= b))
     piers = []
     k = 0
     while k < len(s):
@@ -538,7 +556,14 @@ def _portals(deck, xy, z, h, cell):
     return out
 
 
-def _columns(deck, xy, z, h, cell):
+def _wet_or_road(attrs, cell, x, y):
+    """Is (x, y) on a road, a bridge, the lava or in deep water"""
+    flag = _flag(attrs, cell, x, y)
+    return bool(flag & (A_ROAD | A_BRIDGE | A_LAVA) or
+                (flag & A_WATER and not flag & A_WADE))
+
+
+def _columns(deck, xy, z, h, attrs, cell):
     """A helix's columns, as its piers: at each of HELIX_STATIONS angles round its
     centre, one COLUMN_GAP px beyond its outer rim and one as far inside its inner
     rim, straight, from the ground up to its highest floor at that angle: [[x, y (the
@@ -554,9 +579,15 @@ def _columns(deck, xy, z, h, cell):
     rising = angle[-1] > angle[0]
     piers = []
     for m in range(HELIX_STATIONS):
-        # (half a step off its ends' angle: no column where a kart drives on or off)
-        a = math.radians(helix.get("from", 0.0)) + \
-            2 * math.pi * (m + 0.5) / HELIX_STATIONS
+        # (half a step off its ends' angle: no column where a kart drives on or off;
+        # turned off a road, the lava, the deep water)
+        for turn_by in COLUMN_TURN:
+            a = math.radians(helix.get("from", 0.0) + turn_by) + \
+                2 * math.pi * (m + 0.5) / HELIX_STATIONS
+            u = np.array([math.cos(a), math.sin(a)])
+            if not any(_wet_or_road(attrs, cell, cx + u[0] * r, cy + u[1] * r)
+                       for r in (radius + reach, radius - reach)):
+                break
         # (its passes: every turn's point at that angle, the highest kept)
         best = None
         lo, hi = (angle[0], angle[-1]) if rising else (angle[-1], angle[0])
@@ -678,7 +709,7 @@ def lay_decks(props, prop_types, h, attrs, cell, seed, decks=None):
     standing through a deck or at a pier's foot removed) and island.json's `decks`"""
     rng = np.random.default_rng(seed)
     out = []
-    for deck in DECKS if decks is None else decks:
+    for deck in island_decks() if decks is None else decks:
         xy, z, bank, s = sample(deck, h, cell, out)
         laid = {"id": deck["id"], "style": deck["style"], "half": deck["half"],
                 "rim": deck.get("rim", RIM),
@@ -687,13 +718,13 @@ def lay_decks(props, prop_types, h, attrs, cell, seed, decks=None):
         if np.abs(bank).max() > 0:
             laid["bank"] = [round(float(b), 3) for b in bank]
         laid["rails"] = _rails(deck, s)
-        for key in ("lip", "land", "catch"):
+        for key in ("lip", "land", "catch", "bare"):
             if key in deck:
                 laid[key] = deck[key]
         if deck["style"] in SUSPENDED:
             laid["piers"] = _portals(deck, xy, z, h, cell)
         elif deck["style"] in HELIX:
-            laid["piers"], laid["mast"] = _columns(deck, xy, z, h, cell)
+            laid["piers"], laid["mast"] = _columns(deck, xy, z, h, attrs, cell)
         else:
             laid["piers"] = _piers(deck, xy, z, s, h, attrs, cell, out, rng)
         if deck["style"] == "stone":
@@ -870,6 +901,9 @@ def deck_faults(decks, h, attrs, props, prop_types, cell):
                         faults.append("%s: a pier through %s at (%d, %d)" % (
                             name, other["id"], fx, fy))
         over = z - high >= PIER_MIN + 6
+        for a, b in deck.get("bare", []):
+            a, b = (v if v >= 0 else s[-1] + v for v in (a, b))
+            over &= ~((s >= a) & (s <= b))
         marks = sorted(stations + [float(v) for v in s[~over]])
         gaps = np.diff(marks) if len(marks) > 1 else np.array([s[-1]])
         if len(gaps) and gaps.max() > MAX_SPAN and \
@@ -1121,7 +1155,8 @@ def views(info, heights, attrs, out_dir):
 #: last 200 px level, so that the rope bridge leaving its top end north, tangent to
 #: it, never lies a few px over its last turn (DECK_CLEAR), down onto a plateau at
 #: 320; the same helix too tight (30 px between floors); a lip 160 px high, 10 % up,
-#: over a lava pool, and its reception 40 px beyond, 150 px high, over the pool too
+#: over a lava pool, and its reception 40 px beyond, 150 px high, over the pool too;
+#: a road's point under the helix's first outer column (its station turned off it)
 TEST_HELIX = {"id": "test-helix", "style": "helix", "half": 52.0,
               "helix": {"centre": (2000, 2000), "radius": 150.0, "from": 0.0,
                         "turns": 2.5, "way": 1},
@@ -1143,6 +1178,9 @@ TEST_CATCH = {"id": "test-catch", "style": "iron", "half": 52.0,
               "catch": "start"}
 
 
+TEST_ROAD = (2209.6, 2056.2)
+
+
 def test_island():
     """The made-up island of the test decks: 300 x 300 points of 16 px, level at 100,
     a plateau at 320 north of the helix, a lava pool under the lip's flight"""
@@ -1152,6 +1190,8 @@ def test_island():
     h[:int(1640 / cell) + 1, int(1760 / cell):int(1940 / cell) + 1] = 320.0
     attrs[int(3420 / cell):int(3580 / cell) + 1,
           int(3606 / cell + 0.5):int(3700 / cell + 0.5) + 1] = A_LAVA
+    # (a road's point under the helix's first outer column: TEST_ROAD)
+    attrs[int(TEST_ROAD[1] / cell + 0.5), int(TEST_ROAD[0] / cell + 0.5)] = A_ROAD
     return h, attrs, cell
 
 
@@ -1181,6 +1221,9 @@ def selftest(out=None):
                     for p in helix["piers"] for k in (3, 6)})
     expect("its columns outside its rims: at %s px from its centre" % radii,
            radii == [83, 217])
+    turned = min(math.hypot(p[k] - TEST_ROAD[0], p[k + 1] - TEST_ROAD[1])
+                 for p in helix["piers"] for k in (3, 6))
+    expect("its column turned off the road (%d px off)" % turned, turned > 12)
     bank = np.asarray(helix["bank"])
     expect("banked toward its centre (%.2f)" % bank.max(), bank.max() == HELIX_BANK)
     s = _along(line[:, :2])

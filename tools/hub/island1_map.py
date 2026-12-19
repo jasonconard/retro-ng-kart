@@ -54,7 +54,8 @@ from gorge_track import (decal as gorge_decal, lay_bed as lay_gorge_bed,
                          lay_tunnel as lay_gorge_tunnel, low_walls as gorge_walls,
                          ribbon as gorge_ribbon)
 from lava_track import (decals as lava_decals, lay_bed as lay_lava_bed,
-                        low_walls as lava_walls, ribbon as lava_ribbon)
+                        lay_landings as lay_lava_landings, low_walls as lava_walls,
+                        ribbon as lava_ribbon)
 from bridges import BRIDGE_TYPES, lay_bridges, level_deck
 from circuits import (CIRCUITS, decal_image, map_size, night_glow, raised_towers,
                       rune_spots, square_cells, start_px, stamp_circuits, track_px)
@@ -2889,6 +2890,9 @@ def lay_lava_track(fin):
     lay_gorge_track records Gorge rouage's. Returns the cells its props are removed
     from, its pieces as roads (px: their ribbons) and their half widths"""
     road, gone, laid = lay_lava_bed(fin["h"], fin["attrs"], fin["lava"], CELL)
+    # (TEMPORARY: the pads under its decks' ends at the tunnel 3 and the tower's wall,
+    # until they are laid)
+    gone |= lay_lava_landings(fin["h"], CELL)
     road &= ~fin["water"] & ~fin["lava"] & ~fin["bridge"]
     fin["road"] |= road
     fin["attrs"] |= np.where(road, A_ROAD, 0).astype(np.uint8)
@@ -3798,7 +3802,8 @@ def export(data, out_dir, holes=()):
     props, platforms = lay_platforms(props, PROP_TYPES, hq * HEIGHT_UNIT, attrs, CELL,
                                      SEED + 2900)
     # The decks along curved lines (decks.py: Gorge rouage's lacets on trestles, its
-    # north-east viaduct): their points, rails and piers on the heights as written;
+    # north-east viaduct; Lava Works' lacets, high deck, landing, spiral and grated
+    # deck, lava_track.py DECK_SPECS): their points, rails and piers on the heights as written;
     # the plants and rocks that would stand through them removed, nothing else moves
     props, decks = lay_decks(props, PROP_TYPES, hq * HEIGHT_UNIT, attrs, CELL,
                              SEED + 3100)
