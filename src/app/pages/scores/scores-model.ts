@@ -275,8 +275,8 @@ export function scoresRewards(
       label: "Prochain palier",
       value:
         next.place === 1
-          ? `Victoire : +${next.coins}`
-          : `Top ${next.place} : +${next.coins}`,
+          ? `1er · +${next.coins}`
+          : `Top ${next.place} · +${next.coins}`,
       icon: "target",
     });
   }
