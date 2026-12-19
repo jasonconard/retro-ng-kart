@@ -1,0 +1,114 @@
+@use "../../../../styles/rr" as *;
+
+// The bubble of design/roam-riders.pen, page 11, frame « 4 · PNJ à bulle de
+// dialogue · paysage »: its sizes on a phone, a little bigger on a computer
+:host {
+  position: fixed;
+  z-index: 5;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+// (placed by the hub over the head: its tip's point)
+.slot {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  will-change: transform;
+}
+
+.bubble {
+  position: absolute;
+  bottom: 12px;
+  left: 0;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 280px;
+  padding: 8px 13px 9px;
+  border: 1.5px solid #2a2030;
+  border-radius: 12px;
+  background: #fff8ec;
+  box-shadow: 0 3px 10px rgba(8, 18, 29, 0.28);
+  font-family: $rr-font;
+  text-align: left;
+  opacity: 0;
+  transform: translate(-50%, 4px);
+  visibility: hidden;
+  transition:
+    opacity 0.3s ease,
+    transform 0.3s ease,
+    visibility 0s linear 0.3s;
+
+  &.on {
+    opacity: 1;
+    transform: translate(-50%, 0);
+    visibility: visible;
+    transition:
+      opacity 0.3s ease,
+      transform 0.3s ease,
+      visibility 0s;
+  }
+}
+
+.name {
+  display: block;
+  color: #b5852a;
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: 0.8px;
+  line-height: 1.25;
+}
+
+.line {
+  margin: 2px 0 0;
+  color: #1b1420;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+// (the tip down to the head, over the bubble's border)
+.tip {
+  position: absolute;
+  bottom: -11.5px;
+  left: 50%;
+  width: 16px;
+  height: 12px;
+  margin-left: -8px;
+  overflow: visible;
+
+  path {
+    fill: #fff8ec;
+    stroke: #2a2030;
+    stroke-width: 1.5;
+    stroke-linejoin: round;
+  }
+}
+
+// A phone (landscape, or portrait): the mock-up's own sizes
+@media (max-height: 520px), (max-width: 600px) {
+  .bubble {
+    max-width: min(236px, 72vw);
+    padding: 7px 11px 8px;
+  }
+
+  .name {
+    font-size: 8px;
+  }
+
+  .line {
+    font-size: 11px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bubble,
+  .bubble.on {
+    transform: translate(-50%, 0);
+  }
+}

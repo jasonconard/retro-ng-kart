@@ -100,6 +100,7 @@ from neon_harbour import QUAY as HARBOUR_QUAY, REACH as HARBOUR_REACH, dress_har
     mast_light
 from neon_rooftop import dress_rooftop, spire_light, tower_light
 from ninja_village import dress_ninja_village
+from npcs import place_npcs
 from quays import lay_quays, quay_shore
 from promenade import lay_promenade
 from orbital_base import dress_orbital
@@ -1533,7 +1534,10 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               # variants, one mesh each (hub-props.ts LAVA_WORKS, LAVA_PROP); its
               # lava falls down the crater's wall. Their smoke and sparks: gorgesteam
               # 2048, 4096, 8192, 16384)
-              "lavaworks", "lavaprop", "lavafall"]
+              "lavaworks", "lavaprop", "lavafall",
+              # (the talking characters: Vieux Brumaire, the old villager of the sakura
+              # hills' hidden village, npcs.py)
+              "villager"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -3893,6 +3897,11 @@ def export(data, out_dir, holes=()):
     props, boss_arenas = place_boss_arenas(props, PROP_TYPES, boss_h, attrs, biomes,
                                            names, sites, boss_squares, CELL,
                                            SEED + 6900)
+    # The talking characters (npcs.py: Brumaire by the hidden village's street, Lava
+    # Works' foreman already laid; their own random numbers, last of the props:
+    # nothing else moves, the small things under Brumaire taken away)
+    props, npcs = place_npcs(props, PROP_TYPES, boss_h, attrs,
+                             [resample_px(r) for r in data["roads"]], CELL, SEED + 8700)
     levelled = np.abs(boss_h - hq * HEIGHT_UNIT) > 1e-6
     fin["h"][levelled] = boss_h[levelled]
     hq = np.round(boss_h / HEIGHT_UNIT).astype(np.int16)
@@ -4060,6 +4069,9 @@ def export(data, out_dir, holes=()):
         # width (px), the river's index] (fords.py)
         "fords": fords,
         "propTypes": PROP_TYPES,
+        # The talking characters: their foot, their head's height, the kart's view
+        # point, their name and lines (npcs.py, hub-talk.ts)
+        "npcs": npcs,
         "minimap": "minimap.png", "minimapScale": 32,
         "mapImage": "map.png", "mapImageScale": MAP_IMAGE_SCALE,
         "shore": "shore.png", "shoreStride": SHORE_STRIDE,

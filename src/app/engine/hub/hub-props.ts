@@ -2142,6 +2142,10 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   lavaprop: () => undefined,
   /** A lava fall down the crater's wall, glowing, its streaks running down: lavaFall */
   lavafall: (b) => lavaFall(b),
+  // ---- The talking characters (tools/hub/npcs.py, hub-talk.ts) ----
+  /** Vieux Brumaire, the sakura hills' old villager: straw hat, white beard, blue
+   * tunic, his staff (~9.6 high): villager() */
+  villager: (b) => villager(b, false),
   /** The vegetable gardens' own pieces (farms.py POTAGER, gardens.py): tomato stakes,
    * pumpkins, a scarecrow: PARTS, its variants (potagerParts) */
   potager: () => undefined,
@@ -16705,6 +16709,8 @@ const FAR_MODELS: Record<
   },
   woodland: { model: () => undefined, parts: farWoodlandParts },
   nordprop: { model: () => undefined, parts: farNordPropParts },
+  // (the talking characters: their body, head, hat and staff in a few facets)
+  villager: { model: (b) => villager(b, true) },
 };
 
 /**
@@ -29826,4 +29832,99 @@ function lavaFall(b: LowPolyBuilder) {
   b.blob([0, 1.6, 0.6], 4.6, 1.4, LW_LAVA_HOT, 0.25, true);
   b.blob([-3.4, 3.2, 0.3], 2, 0.8, LW_LAVA, 0.25, true);
   b.blob([3.6, 2.8, 0.3], 2.2, 0.8, LW_LAVA, 0.25, true);
+}
+
+/**
+ * The old villager (`villager`, model units, his front +y): his height to his hat's
+ * tip (the bubble's anchor, tools/hub/npcs.py VILLAGER_TOP), his colours (the mock-up's,
+ * design/roam-riders.pen page 11)
+ */
+export const VILLAGER = { top: 9.6 } as const;
+const VILLAGER_TUNIC = "#5b7fb8";
+const VILLAGER_TUNIC_DARK = "#4a6a9e";
+const VILLAGER_CLOTH = "#3a3050";
+const VILLAGER_SKIN = "#f1c9a5";
+const VILLAGER_BEARD = "#ededed";
+const VILLAGER_HAT = "#c9a23a";
+const VILLAGER_HAT_DARK = "#a8832a";
+const VILLAGER_STAFF = "#7a5230";
+const VILLAGER_EYE = "#2a2030";
+
+/**
+ * Vieux Brumaire (`far`: his poorer model, FAR_MODELS): an old villager a little bent,
+ * his blue tunic belted, his conical straw hat wide over his white beard, his hands
+ * on his staff at his right (about 9.6 high, 5 wide with the hat's brim)
+ */
+function villager(b: LowPolyBuilder, far: boolean) {
+  const sides = far ? 4 : 7;
+  if (!far) {
+    // (his sandals, his legs under the tunic)
+    for (const x of [-0.55, 0.55]) {
+      b.box([x, 0.15, 0], 0.7, 1.1, 0.35, 0, VILLAGER_STAFF);
+      b.box([x, 0, 0.35], 0.55, 0.55, 1.6, 0, VILLAGER_CLOTH);
+    }
+  }
+  // (the tunic: wider at its hem, a darker hem, its belt)
+  drum(b, 0, 0, far ? 0.2 : 1.6, 4.4, 1.75, 1.35, sides, VILLAGER_TUNIC);
+  if (!far) {
+    drum(b, 0, 0, 1.5, 1.9, 1.8, 1.78, sides, VILLAGER_TUNIC_DARK);
+    drum(b, 0, 0, 4, 4.45, 1.42, 1.38, sides, VILLAGER_CLOTH);
+  }
+  // (the chest, bent a little forward)
+  b.prism([0, 0, 4.3], [0, 0.35, 6.3], 1.38, 1.05, sides, VILLAGER_TUNIC);
+  // (the arms down to his hands on the staff, at his right; his left by his side)
+  b.prism([1.15, 0.3, 6], [1.85, 0.95, 4.6], 0.38, 0.32, 4, VILLAGER_TUNIC);
+  b.prism([-1.15, 0.3, 6], [-1.45, 0.45, 4], 0.38, 0.32, 4, VILLAGER_TUNIC);
+  if (!far) {
+    b.blob([1.95, 1.05, 4.5], 0.36, 0.36, VILLAGER_SKIN, 0.1);
+    b.blob([-1.5, 0.5, 3.85], 0.34, 0.34, VILLAGER_SKIN, 0.1);
+  }
+  // (the head, forward of the shoulders)
+  drum(b, 0, 0.45, 6.3, 7.75, 0.78, 0.72, sides, VILLAGER_SKIN);
+  // (the beard: a white wedge down his chest; his moustache)
+  b.prism(
+    [0, 1.05, 6.9],
+    [0, 1.45, 4.7],
+    0.72,
+    0.08,
+    far ? 3 : 5,
+    VILLAGER_BEARD
+  );
+  if (!far) {
+    b.box([0, 1.15, 6.85], 1.2, 0.3, 0.3, 0, VILLAGER_BEARD);
+    for (const x of [-0.32, 0.32]) {
+      b.box([x, 1.15, 7.2], 0.18, 0.1, 0.22, 0, VILLAGER_EYE);
+    }
+    // (his white eyebrows under the brim)
+    b.box([0, 1.12, 7.48], 1, 0.14, 0.14, 0, VILLAGER_BEARD);
+  }
+  // (the conical straw hat: its wide brim, its band, its tip)
+  drum(
+    b,
+    0,
+    0.45,
+    7.55,
+    7.8,
+    2.6,
+    2.45,
+    far ? 6 : 10,
+    VILLAGER_HAT_DARK,
+    VILLAGER_HAT
+  );
+  b.prism(
+    [0, 0.45, 7.8],
+    [0, 0.4, VILLAGER.top],
+    2.3,
+    0.05,
+    far ? 6 : 10,
+    VILLAGER_HAT
+  );
+  if (!far) {
+    drum(b, 0, 0.45, 7.8, 8.15, 1.75, 1.6, 10, VILLAGER_HAT_DARK);
+  }
+  // (the staff, taller than him, its knob)
+  b.prism([2.05, 1.2, 0], [1.95, 1.05, 8.4], 0.2, 0.16, 4, VILLAGER_STAFF);
+  if (!far) {
+    b.blob([1.95, 1.05, 8.5], 0.34, 0.3, VILLAGER_STAFF, 0.15);
+  }
 }

@@ -2834,6 +2834,33 @@ vallée des forges » (its id `lava-works` kept, its points the valley's).
 `python tools/hub/lava_floor.py [island dir] [--view PNG]` checks an exported island,
 draws etape4-fond-dessus.png.
 
+### The talking characters: speech bubbles (`npcs.py`)
+
+Characters with a speech bubble over their head (only the bubble for now: no forced
+weather, no dialogue choice). The engine (`hub-talk.ts`, the page's `hub-talk`
+component) fades the bubble in when the kart is within 220 px and the head is on the
+screen and not behind the relief, out beyond 260 px; never in a race, a challenge, the
+pause or the cinema view. Each character is exported in `island.json`'s `npcs`: `id`,
+`name`, its foot `x`, `y` (map px), `head` (px over the ground: the bubble's anchor),
+`view` (the point `hubDebug.npc(id)` puts the kart on, turned toward it) and `lines`
+(shown in turn, one per approach). Add one by adding it to `place_npcs`.
+
+- « Vieux Brumaire »: an old villager (`villager`, the last prop type, at scale 150,
+  ~9.6 model units high; solid, `SOLID_PROPS`; 362 triangles near, 99 in its far
+  model) by the street of the sakura hills' hidden village (ninja_village.py): along
+  the spur road within 220 px of `TARGET` (6 110, 3 770), 44 to 62 px off its
+  centreline, the clearest spot nearest the target (no road, water or lava within 10
+  px, nothing standing within 22 px, the ground level within 4 px), turned toward the
+  street (± 8°, `SEED + 8700`); the small things under him removed. Today at (6 105,
+  3 701).
+- « Boulon », Lava Works' foreman robot already laid by `lava_floor.py`
+  (`FOREMAN_AT`): only his bubble (head 22.5 px, view 120 px toward `FOREMAN_FACES`).
+
+`island1_map.py --export` calls `place_npcs` last of the props (after the bosses'
+arenas): nothing else moves. `check_island.py` runs `npcs.check`: both characters
+there with a name and a line (90 characters at most), their prop at their foot, off
+the roads, the water and the lava, their view point dry.
+
 ### Lava Works' dangers: ladles, spouts, the chimney's bombs (`lava_hazards.py`)
 
 Step 3 of the crater's track: its dangers, as traps of the circuits' (a group of

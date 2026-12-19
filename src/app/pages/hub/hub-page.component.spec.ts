@@ -15,6 +15,7 @@ import { Difficulty, GameMode, Rules } from "../../engine/models/rules";
 import { HubRaceHud } from "../../engine/hub/race/hub-race";
 import { RaceResult } from "../../engine/models/raceResult";
 import { IslandSite } from "../../engine/hub/island";
+import { HubTalkShown } from "../../engine/hub/hub-talk";
 import { of } from "rxjs";
 import { ControlsService } from "../../engine/services/controls.service";
 import { GamepadService, PAD } from "../../engine/services/gamepad.service";
@@ -74,6 +75,9 @@ class FakeHub {
   rendererNotice = signal<string | null>(null);
   error = signal<string | null>(null);
   windArrow = signal(0);
+  /** A talking character's bubble (HubService.talk): none by default */
+  talk = signal<HubTalkShown | null>(null);
+  talkSlot: HTMLElement | null = null;
   padEntered = signal(null);
   hud = signal({
     site: null,
@@ -228,6 +232,39 @@ describe("HubPageComponent: the pause menu", () => {
     await fixture.whenStable();
     expect(menu()).toBeNull();
     expect(hub.setPaused).toHaveBeenLastCalledWith(false);
+  });
+
+  it("shows a talking character's bubble, none in the pause nor a race", async () => {
+    hub.talk.set({
+      npc: {
+        id: "brumaire",
+        name: "Vieux Brumaire",
+        x: 0,
+        y: 0,
+        head: 21.6,
+        view: [0, 0],
+        lines: ["Je crois que ça va être brumeux cette nuit…"],
+      },
+      line: "Je crois que ça va être brumeux cette nuit…",
+      on: true,
+    });
+    await fixture.whenStable();
+    const bubble = () => element.querySelector("app-hub-talk .bubble");
+    expect(bubble()?.classList.contains("on")).toBe(true);
+    expect(bubble()?.textContent).toContain("Vieux Brumaire");
+    expect(bubble()?.textContent).toContain("brumeux cette nuit");
+    // (its slot given to the hub, which moves it)
+    expect(hub.talkSlot).toBe(element.querySelector("app-hub-talk .slot"));
+    escape();
+    await fixture.whenStable();
+    expect(bubble()).toBeNull();
+    expect(hub.talkSlot).toBeNull();
+    escape();
+    await fixture.whenStable();
+    expect(bubble()).not.toBeNull();
+    hub.raceHud.set(raceHud());
+    await fixture.whenStable();
+    expect(bubble()).toBeNull();
   });
 
   it("opens when the app goes to the background, stays open when back", async () => {
