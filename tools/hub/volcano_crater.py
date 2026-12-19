@@ -715,6 +715,9 @@ def light(fin, cell, exposure, strongest):
     # (the walls' falls, furnaces and workshops: lava_walls.py)
     from lava_walls import light_spots
     spots += light_spots()
+    # (the cracks of the rock arch over the track's tunnel: lava_arch.py)
+    from lava_arch import light_spots as arch_spots
+    spots += arch_spots()
     print("volcano crater: the lava's light, %d spots" % len(spots))
     return splash_light(spots, cell, exposure, strongest, GLOW_PAD)
 
