@@ -121,19 +121,6 @@
   <!-- The left column: what makes you win -->
   <div class="column">
     @if (battle(); as battle) {
-      <div
-        class="box hearts"
-        role="img"
-        [attr.aria-label]="battle.hearts + ' cœurs'"
-      >
-        @for (full of hearts(); track $index) {
-          <svg viewBox="0 0 16 15" [class.empty]="!full" aria-hidden="true">
-            <path
-              d="M8 14.595c0 0-7.6-4.865-7.6-10.054 0-2.514 1.92-4.379 4.24-4.379 1.44 0 2.64 .73 3.36 1.865 .72-1.135 1.92-1.865 3.36-1.865 2.32 0 4.24 1.865 4.24 4.379 0 5.189-7.6 10.054-7.6 10.054z"
-            />
-          </svg>
-        }
-      </div>
       <div class="box heads" aria-label="Pilotes en lice">
         @for (rival of battle.rivals; track rival.name) {
           <span class="head" [class.out]="rival.out" [title]="rival.name">

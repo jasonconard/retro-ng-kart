@@ -41,12 +41,11 @@ describe("ArenaHudComponent", () => {
     await fixture.whenStable();
   }
 
-  it("shows a battle's timer, karts in play, hearts and rivals", async () => {
+  it("shows a battle's timer, karts in play and rivals (its hearts: only in their arc)", async () => {
     await show(battle({ hearts: 2 }));
     expect(element.querySelector(".pill-time")?.textContent).toBe("2:14");
     expect(element.querySelector(".band")?.textContent).toContain("3 en lice");
-    expect(element.querySelectorAll(".hearts svg").length).toBe(3);
-    expect(element.querySelectorAll(".hearts svg.empty").length).toBe(1);
+    expect(element.querySelector(".box.hearts")).toBeNull();
     expect(element.querySelectorAll(".head").length).toBe(2);
     expect(element.querySelectorAll(".head.out").length).toBe(1);
   });
@@ -57,13 +56,11 @@ describe("ArenaHudComponent", () => {
       ?.nativeElement as HTMLElement;
     expect(arc?.tagName).toBe("APP-HEARTS-ARC");
     const states = [...arc.querySelectorAll(".heart")].map((heart) =>
-      heart.className.replace("heart ", "")
+      heart.className.replace("heart ", ""),
     );
     expect(states).toEqual(["full", "full", "empty", "empty"]);
     await show(battle({ hearts: 1, maxHearts: 4 }));
     expect(arc.querySelectorAll(".heart.burst").length).toBe(1);
-    // (its hearts still in the left column too: the mock-up's rules)
-    expect(element.querySelectorAll(".box.hearts svg").length).toBe(4);
   });
 
   it("has no hearts' arc in another game, nor once the battle is gone", async () => {
@@ -105,7 +102,7 @@ describe("ArenaHudComponent", () => {
     await show(bomb);
     expect(element.querySelector(".edges.red")).not.toBeNull();
     expect(element.querySelector(".countdown .count")?.textContent).toContain(
-      "3,4"
+      "3,4",
     );
     expect(fixture.nativeElement.classList).toContain("target");
   });

@@ -146,13 +146,6 @@ export class ArenaHudComponent {
     return state?.game === "flag" ? state : null;
   });
 
-  /** The battle's hearts: full or not, of the battle's */
-  readonly hearts = computed(() => {
-    const battle = this.battle();
-    return battle
-      ? Array.from({ length: battle.maxHearts }, (_, i) => i < battle.hearts)
-      : [];
-  });
   /** The bomb: who has it, its fuse left (share), its seconds */
   readonly fuse = computed(() => {
     const bomb = this.bomb();
