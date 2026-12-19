@@ -198,12 +198,12 @@ const SWAY: Record<string, Sway> = {
     still: 4 | 8 | 16 | 32 | 64,
   },
   // (Wukong's bamboo grove: its giant clumps swaying, ~50 high; his perches (he lands
-  // on their top), the shrine, its rubble and the shoots still)
+  // on their top), the shrine, its rubble, the shoots and the lanterns still)
   bamboogrove: {
     bend: 5,
     leaves: 1,
     height: 50,
-    still: 2 | 4 | 8 | 16,
+    still: 2 | 4 | 8 | 16 | 32 | 64,
   },
 };
 
@@ -19758,12 +19758,28 @@ export const MARS_BASE = {
  * lands on, its two younger canes and its root mound; bamboo_grove.py exports its top's
  * height), the ruined shrine at the clearing's back (`shrine`: mossy stone walls, an
  * arched door, a sagging tiled roof, its front +y), its rubble (`rubble`: a broken
- * pillar, a fallen drum, blocks) and young shoots (`shoots`: sharp sheaths, no solid)
+ * pillar, a fallen drum, blocks) and young shoots (`shoots`: sharp sheaths, no solid);
+ * its paper lanterns (glowing red and orange, `bright`): a garland (`garland`: a cord
+ * `garland.span` long along x, tied at `garland.height` at its ends to two giant clumps
+ * of the clearing's wall, sagging `garland.sag`, `garland.count` lanterns hung from it;
+ * bamboo_grove.py stretches it to fit by its scale) and a lantern post (`post`: a
+ * bamboo pole, its arm toward +y, a lantern hung from it: by the trail, before the
+ * shrine). The lanterns ~2 px; their light on the ground at night the island's glow map
  */
 export const BAMBOO_GROVE = {
-  bits: { giant: 1, perch: 2, shrine: 4, rubble: 8, shoots: 16 },
+  bits: {
+    giant: 1,
+    perch: 2,
+    shrine: 4,
+    rubble: 8,
+    shoots: 16,
+    garland: 32,
+    post: 64,
+  },
   giantTop: 50,
   perchTop: 32,
+  garland: { span: 24, height: 16, sag: 3.5, count: 4 },
+  post: { height: 7.5, arm: 2.2 },
 } as const;
 
 /**
@@ -30133,6 +30149,49 @@ const GROVE_MOSS_LIGHT = "#7aa646";
 
 /** A spray's leaves: the light one, the others in turn */
 const GROVE_LEAVES = [GROVE_LEAF_LIGHT, GROVE_LEAF, GROVE_LEAF_DARK];
+/** The paper lanterns: their glowing paper (in turn), caps, cord and tassel */
+const GROVE_LAMPIONS = ["#ff4a2e", "#ff8c34"];
+const GROVE_LAMPION_CAP = "#2b1a12";
+const GROVE_CORD = "#3a2a1c";
+const GROVE_TASSEL = "#e0a93a";
+
+/**
+ * A paper lantern hung from (x, y, top): its string, its dark cap, its round paper
+ * glowing (`bright`: lit at night), its bottom cap and tassel; ~1.4 wide, ~2.6 high
+ */
+function groveLampion(
+  b: LowPolyBuilder,
+  x: number,
+  y: number,
+  top: number,
+  color: string
+) {
+  const z1 = top - 0.5;
+  const z0 = z1 - 1.9;
+  const zm = (z0 + z1) / 2;
+  b.prism([x, y, top], [x, y, z1], 0.08, 0.08, 3, GROVE_CORD);
+  drum(b, x, y, z1 - 0.05, z1 + 0.2, 0.42, 0.32, 5, GROVE_LAMPION_CAP);
+  drum(b, x, y, z0, zm, 0.45, 0.72, 6, color, color, true);
+  drum(b, x, y, zm, z1, 0.72, 0.45, 6, color, color, true);
+  drum(b, x, y, z0 - 0.2, z0 + 0.05, 0.32, 0.42, 5, GROVE_LAMPION_CAP);
+  b.prism([x, y, z0 - 0.2], [x, y, z0 - 0.9], 0.14, 0.04, 3, GROVE_TASSEL);
+}
+
+/** The garland's cord's height at x (model units, see BAMBOO_GROVE.garland) */
+function garlandAt(x: number): number {
+  const { span, height, sag } = BAMBOO_GROVE.garland;
+  const t = (2 * x) / span;
+  return height - sag * (1 - t * t);
+}
+
+/** The garland's lanterns' x (evenly along its cord, off its ends) */
+function garlandLamps(): number[] {
+  const { span, count } = BAMBOO_GROVE.garland;
+  return Array.from(
+    { length: count },
+    (_, k) => -span / 2 + (span * (k + 1)) / (count + 1)
+  );
+}
 
 /** The giant clump's canes: x, y, height, radius, lean (its top's offset x, y) */
 const GROVE_GIANT_CANES: [number, number, number, number, number, number][] = [
@@ -30293,6 +30352,9 @@ function groveShrine(b: LowPolyBuilder) {
   b.blob([-12.5, -6, 0.6], 2.6, 1.3, GROVE_MOSS, 0.3);
   b.blob([12.8, 7.5, 0.4], 2.2, 1.1, GROVE_MOSS_LIGHT, 0.3);
   b.blob([4.5, 15, 0.2], 1.8, 0.8, GROVE_MOSS, 0.3);
+  // (two paper lanterns hung under its eaves' front corners)
+  groveLampion(b, -11, 10.4, z + wall, GROVE_LAMPIONS[0]);
+  groveLampion(b, 11, 10.4, z + wall, GROVE_LAMPIONS[0]);
 }
 
 /**
@@ -30400,6 +30462,41 @@ function bambooGroveParts(b: LowPolyBuilder, part: PropPart) {
       }
     });
   });
+  part(bits.garland, 1, 0, () => {
+    // (the cord in sagging lengths, its lanterns)
+    const { span } = BAMBOO_GROVE.garland;
+    const lengths = 6;
+    for (let k = 0; k < lengths; k++) {
+      const x0 = -span / 2 + (span * k) / lengths;
+      const x1 = -span / 2 + (span * (k + 1)) / lengths;
+      b.prism(
+        [x0, 0, garlandAt(x0)],
+        [x1, 0, garlandAt(x1)],
+        0.12,
+        0.12,
+        3,
+        GROVE_CORD
+      );
+    }
+    garlandLamps().forEach((x, k) =>
+      groveLampion(b, x, 0, garlandAt(x), GROVE_LAMPIONS[k % 2])
+    );
+  });
+  part(bits.post, 1, 0, () => {
+    // (a bamboo pole on a stone, its arm toward +y, the lantern hung at its end)
+    const { height, arm } = BAMBOO_GROVE.post;
+    b.box([0, 0, -0.3], 1.4, 1.4, 0.7, 0.3, GROVE_STONE_DARK);
+    groveCane(b, 0, 0, height, 0.3, 0, 0, 2, 5, 0, 0);
+    b.prism(
+      [0, -0.3, height - 0.6],
+      [0, arm + 0.2, height - 0.6],
+      0.14,
+      0.14,
+      4,
+      GROVE_CANE_OLD
+    );
+    groveLampion(b, 0, arm, height - 0.6, GROVE_LAMPIONS[1]);
+  });
 }
 
 /** Wukong's bamboo grove seen afar (see bambooGroveParts): its canes in three facets,
@@ -30426,11 +30523,43 @@ function farBambooGroveParts(b: LowPolyBuilder, part: PropPart) {
     b.box([0, 0, -2.4], 28, 22, 3.6, 0, GROVE_STONE_DARK);
     b.box([0, 0, 1.2], 22, 17, 11, 0, GROVE_STONE);
     b.pyramid([0, 0, 12.2], 27, 6, 0, GROVE_TILE);
+    for (const x of [-11, 11]) {
+      glowBox(b, [x, 10.4, 9.4], 1.3, 1.3, 1.9, GROVE_LAMPIONS[0]);
+    }
   });
   part(bits.rubble, 1, 0, () => {
     b.box([0, 0, -1], 4, 4, 8.5, 0, GROVE_STONE);
   });
   part(bits.shoots, 1, 0, () => {
     b.pyramid([0, 0, -0.4], 3, 7, 0, GROVE_SHEATH);
+  });
+  part(bits.garland, 1, 0, () => {
+    const { span } = BAMBOO_GROVE.garland;
+    const xs = [-span / 2, 0, span / 2];
+    for (let k = 0; k < 2; k++) {
+      b.prism(
+        [xs[k], 0, garlandAt(xs[k])],
+        [xs[k + 1], 0, garlandAt(xs[k + 1])],
+        0.15,
+        0.15,
+        3,
+        GROVE_CORD
+      );
+    }
+    garlandLamps().forEach((x, k) =>
+      glowBox(
+        b,
+        [x, 0, garlandAt(x) - 2.4],
+        1.3,
+        1.3,
+        1.9,
+        GROVE_LAMPIONS[k % 2]
+      )
+    );
+  });
+  part(bits.post, 1, 0, () => {
+    const { height, arm } = BAMBOO_GROVE.post;
+    b.prism([0, 0, 0], [0, 0, height], 0.35, 0.3, 3, GROVE_CANE);
+    glowBox(b, [0, arm, height - 3], 1.3, 1.3, 1.9, GROVE_LAMPIONS[1]);
   });
 }

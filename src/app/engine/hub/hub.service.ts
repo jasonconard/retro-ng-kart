@@ -314,7 +314,12 @@ import {
   scoresMood,
 } from "./race/scores-show";
 import { HubDome } from "./race/hub-dome";
-import { HubKart3d, HubKartLights, SPRITE_BACK } from "./hub-kart3d";
+import {
+  HubKart3d,
+  HubKartLights,
+  SPRITE_BACK,
+  setLanternGlows,
+} from "./hub-kart3d";
 import {
   CAMERA_EDGE_DROP,
   CAMERA_SLOPE_PROBE,
@@ -353,6 +358,8 @@ const degToRad = MathUtils.degToRad;
 const PHYSICS_STEP = 1000 / 60;
 const MAX_FRAME_DELTA = 250;
 const ISLAND = "assets/hub/island1/";
+/** Wukong's grove's lanterns' warm light on the karts reaches this far past its floor (px) */
+const LANTERN_GLOW_PAST = 220;
 
 const CAMERA_FOV = 100;
 /** The regions kept loaded around the kart (map px) */
@@ -1016,6 +1023,17 @@ export class HubService implements HubDebugHost {
         this.profile.decalScale
       );
       setHubGlow(ISLAND, island.info.glow);
+      // (Wukong's grove lit by its paper lanterns at night: the karts and the boss
+      // in their warm light there, hub-kart3d.ts)
+      setLanternGlows(
+        decodeBossArenas(island.info.bosses)
+          .filter((arena) => arena.id === "wukong")
+          .map((arena) => ({
+            x: arena.x,
+            y: arena.y,
+            reach: arena.radius + LANTERN_GLOW_PAST,
+          }))
+      );
       setHubMaterials(this.profile.materialGrain);
       // (the sites' names on the signposts' arrows)
       // (but a site no signpost points to, Gorge rouage's race: not one of the
@@ -1693,6 +1711,7 @@ export class HubService implements HubDebugHost {
     this.island = null;
     disposeHubDecals();
     disposeHubGlow();
+    setLanternGlows([]);
     disposeHubMaterials();
     disposeSignpostSites();
   }

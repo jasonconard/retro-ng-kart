@@ -113,7 +113,33 @@ SHRINE_PIECES = [("dojowall", 2, -26, 34, 100), ("dojowall", 2, 26, 34, 100),
                  ("bamboogrove", 8, -36, 40, 80), ("bamboogrove", 16, 40, 26, 110),
                  ("bamboogrove", 16, -52, -18, 100), ("bamboogrove", 16, 30, -30, 90)]
 #: Its variants (hub-props.ts BAMBOO_GROVE.bits)
-GIANT, PERCH, SHRINE, RUBBLE, SHOOTS = 1, 2, 4, 8, 16
+GIANT, PERCH, SHRINE, RUBBLE, SHOOTS, GARLAND, POST = 1, 2, 4, 8, 16, 32, 64
+#: The paper lanterns (`lanterns`, SEED + 9103): the garlands' cord (model units,
+#: hub-props.ts BAMBOO_GROVE.garland.span) tied between two giant clumps of the wall's
+#: first row whose distance is within GARLAND_FIT px (its scale stretched to it), one
+#: after the other round the clearing (none across the trail's gap: GARLAND_GAP px
+#: off the trail); the posts along the trail every POST_STEP px (jittered), sides in
+#: turn, POST_OFF px beyond its half width, none in its first POST_FROM px (the road),
+#: their scale (%); two before the shrine (px in its frame, as SHRINE_PIECES)
+GARLAND_SPAN = 24
+GARLAND_FIT = (28, 46)
+GARLAND_GAP = 26
+POST_STEP = 70
+POST_OFF = 6
+POST_FROM = 40
+POST_SCALE = (95, 115)
+SHRINE_POSTS = [(-15, 30), (15, 30)]
+#: Their light on the ground at night (the island's glow map, a box of its own): its
+#: colour (a lantern's warm red-orange), per garland, post and the shrine (strength
+#: before the exposure, spread in cells), the clearing's soft warm fill (strength, its
+#: spread a share of the radius in cells: the lanterns all round it), the box's margin
+LANTERN_TINT = (255, 150, 80)
+FILL_TINT = (255, 196, 130)
+GARLAND_LIGHT = (0.35, 2.4)
+POST_LIGHT = (0.45, 2.0)
+SHRINE_LIGHT = (0.9, 3.2)
+FILL_LIGHT = (0.65, 0.7)
+LIGHT_PAD = 10
 
 #: The plants (removed under the grove; the only props round a candidate)
 PLANTS = {"pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura", "cactus",
@@ -403,6 +429,122 @@ def dress(props, prop_types, attrs, biomes, names, grove, cell, trail_half, seed
               removed, walls, giants, bamboos, ferns, foot, sx, sy, len(perches),
               ", ".join("%.0f" % p["h"] for p in perches), mists))
     return props + new, perches, temple
+
+
+def lanterns(props, prop_types, attrs, grove, temple, cell, trail_half, seed):
+    """The grove's paper lanterns (`bamboogrove` GARLAND and POST, their own random
+    numbers `seed`: nothing else moves): garlands from clump to clump of the wall's
+    first row round the clearing (off the trail's gap), posts along the trail (sides in
+    turn) and two before the shrine. Returns the props with them"""
+    rng = np.random.default_rng(seed)
+    rows, cols = attrs.shape
+    cx, cy, radius = grove["x"], grove["y"], grove["radius"]
+    path = grove["path"]
+    t_grove = prop_types.index("bamboogrove")
+    new = []
+    # The garlands: the wall's first row's clumps round the clearing, by their angle
+    r0 = radius + WALL_FROM
+    ring = sorted(
+        ((math.atan2(p[2] - cy, p[1] - cx), p[1], p[2]) for p in props
+         if p[0] == t_grove and len(p) > 5 and p[5] == GIANT and
+         abs(math.hypot(p[1] - cx, p[2] - cy) - r0) <= 10))
+    k, garlands = 0, 0
+    n = len(ring)
+    while n and k < n:
+        a, ax, ay = ring[k]
+        best = None
+        for step in range(1, 5):
+            if k + step >= n + (1 if garlands else 0):
+                break
+            _, bx, by = ring[(k + step) % n]
+            d = math.hypot(bx - ax, by - ay)
+            if GARLAND_FIT[0] <= d <= GARLAND_FIT[1] and \
+                    (best is None or abs(d - 36) < abs(best[1] - 36)):
+                best = (step, d, bx, by)
+        if best is None:
+            k += 1
+            continue
+        step, d, bx, by = best
+        mx, my = (ax + bx) / 2, (ay + by) / 2
+        if _near_path(path, mx, my, trail_half + GARLAND_GAP) or \
+                _near_path(path, ax, ay, trail_half + 4) or \
+                _near_path(path, bx, by, trail_half + 4):
+            k += 1
+            continue
+        # (its cord along the model's x: from a to b)
+        rot = math.degrees(math.atan2(-(by - ay), bx - ax)) % 360
+        scale = int(round(d / (GARLAND_SPAN * DRAWN) * 100))
+        new.append([t_grove, int(round(mx)), int(round(my)), scale, int(round(rot)) % 360,
+                    GARLAND])
+        garlands += 1
+        k += step
+    # The posts along the trail, from the road to the clearing's edge
+    pts = np.asarray(path, float)
+    seg = np.hypot(*np.diff(pts, axis=0).T)
+    s = np.concatenate([[0], np.cumsum(seg)])
+    posts, side, at = 0, 1, POST_FROM
+    while at < s[-1]:
+        x, y = np.interp(at, s, pts[:, 0]), np.interp(at, s, pts[:, 1])
+        if math.hypot(x - cx, y - cy) < radius + 16:
+            break
+        i = min(int(np.searchsorted(s, at, side="right")) - 1, len(pts) - 2)
+        ux, uy = (pts[i + 1] - pts[i]) / max(seg[i], 1e-9)
+        nx, ny = -uy * side, ux * side
+        off = trail_half + POST_OFF
+        px, py = x + nx * off, y + ny * off
+        j, ii = int(round(py / cell)), int(round(px / cell))
+        if 0 <= j < rows and 0 <= ii < cols and \
+                not attrs[j, ii] & (A_WATER | A_BRIDGE | A_LAVA) and \
+                not _near_path(path, px, py, trail_half + POST_OFF - 1):
+            # (its arm toward the trail: its front +y facing -n)
+            new.append([t_grove, int(round(px)), int(round(py)),
+                        int(rng.integers(POST_SCALE[0], POST_SCALE[1] + 1)),
+                        int(round(facing(-nx, -ny))) % 360, POST])
+            posts += 1
+        side = -side
+        at += POST_STEP * rng.uniform(0.85, 1.15)
+    # Two before the shrine, their arms toward its middle line
+    a = math.radians(temple["direction"])
+    shrine_rot = facing(math.sin(a), math.cos(a))
+    ax, ay = to_map(0, 0, shrine_rot, 1, 1, 0)
+    for mx, my in SHRINE_POSTS:
+        px, py = to_map(temple["x"], temple["y"], shrine_rot, 1, mx, my)
+        toward = 1 if mx < 0 else -1
+        new.append([t_grove, int(round(px)), int(round(py)), 105,
+                    int(round(facing(ax * toward, ay * toward))) % 360, POST])
+    print("bamboo grove: lanterns: %d garlands round the clearing (%d lanterns), %d "
+          "posts along its trail, 2 before the shrine" % (
+              garlands, garlands * 4, posts))
+    return props + new
+
+
+def light(props, prop_types, grove, cell, exposure, strongest):
+    """The light the grove's lanterns cast round them at night (the island's glow map,
+    a box of its own: neon_rooftop.splash_light) and the clearing's warm fill; (None,
+    None) without a grove"""
+    from neon_rooftop import splash_light
+    if not grove or "bamboogrove" not in prop_types:
+        return None, None
+    t_grove = prop_types.index("bamboogrove")
+    t_dojo = prop_types.index("dojowall") if "dojowall" in prop_types else -1
+    cx, cy, radius = grove["x"], grove["y"], grove["radius"]
+    spots = []
+    for p in props:
+        if math.hypot(p[1] - cx, p[2] - cy) > radius + RING + 1200 or len(p) < 6:
+            continue
+        if p[0] == t_grove and p[5] == GARLAND:
+            spots.append((p[1], p[2], LANTERN_TINT) + GARLAND_LIGHT)
+        elif p[0] == t_grove and p[5] == POST:
+            spots.append((p[1], p[2], LANTERN_TINT) + POST_LIGHT)
+        elif p[0] == t_grove and p[5] == SHRINE:
+            spots.append((p[1], p[2], LANTERN_TINT) + SHRINE_LIGHT)
+        elif p[0] == t_dojo and p[5] == 2 and math.hypot(p[1] - cx, p[2] - cy) < radius:
+            spots.append((p[1], p[2], LANTERN_TINT) + POST_LIGHT)
+    if not spots:
+        return None, None
+    spots.append((cx, cy, FILL_TINT, FILL_LIGHT[0], FILL_LIGHT[1] * radius / cell))
+    print("bamboo grove: its lanterns' light, %d splashes" % len(spots))
+    return splash_light(spots, cell, exposure, strongest, LIGHT_PAD)
 
 
 def check(info, h, attrs, props):

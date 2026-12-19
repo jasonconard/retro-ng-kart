@@ -243,9 +243,10 @@ VALLEY_RADII = {"forge": 22, "crucible": 10, "lamppost": 4, "minecart": 5, "rock
 #: Néon's block's tower, its arena's deck and its immense tower's foot, Valhalla,
 #: Visite Urbaine, the gala's garden, Skjaldvik's campfire and braziers, the Mars
 #: base's, the north mountain's, the open lands' three (open_lands.py), the pirates'
-#: hideout's (pirate_cove.py), Lava Works' crater's lava (volcano_crater.py)...); its
-#: index's slots: a texel's 2 bytes (hub-light.ts)
-GLOW_LIGHTS = 29
+#: hideout's (pirate_cove.py), Lava Works' crater's lava (volcano_crater.py), Wukong's
+#: bamboo grove's paper lanterns (bamboo_grove.py light)...); its index's slots: a
+#: texel's 2 bytes (hub-light.ts)
+GLOW_LIGHTS = 30
 GLOW_SLOTS = 256
 #: A point's biome byte: no biome (format 2)
 NO_BIOME = 255

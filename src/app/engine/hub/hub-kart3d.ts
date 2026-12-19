@@ -21,6 +21,43 @@ const MOON_GAIN = 3;
 const LIGHT_REACH = 50;
 
 /**
+ * A place lit by its paper lanterns at night (Wukong's bamboo grove,
+ * tools/hub/bamboo_grove.py): its middle (map px), its reach (px: whole within
+ * LANTERN_WHOLE of it). The island's facets get their light from the glow map; the
+ * toon materials (the 3D karts, the bosses) a warm ambient here, so that they read
+ * against the lit ground: no light of three's more
+ */
+export interface LanternGlow {
+  x: number;
+  y: number;
+  reach: number;
+}
+/** The lanterns' warm light added to the ambient at night (linear rgb) */
+const LANTERN_WARM = [0.34, 0.22, 0.12] as const;
+const LANTERN_WHOLE = 0.75;
+let lanternGlows: readonly LanternGlow[] = [];
+
+/** The island's places lit by lanterns (island.json's; none: off) */
+export function setLanternGlows(glows: readonly LanternGlow[]) {
+  lanternGlows = glows;
+}
+
+/** 0..1: the lanterns' light at world (x, y) now (the night's share) */
+export function lanternGlowAt(x: number, y: number): number {
+  const night = HUB_LIGHT.uNight.value;
+  if (night <= 0) {
+    return 0;
+  }
+  let most = 0;
+  for (const glow of lanternGlows) {
+    const d = Math.hypot(x - glow.x, -y - glow.y) / glow.reach;
+    const t = Math.min(1, Math.max(0, (1 - d) / (1 - LANTERN_WHOLE)));
+    most = Math.max(most, t * t * (3 - 2 * t));
+  }
+  return most * night;
+}
+
+/**
  * The sprite's wheels are drawn this far (× the driver's width) above the ground
  * height (its centre at zBeforeJump = width × 0.75): the 3D wheels put there, on the
  * road as drawn
@@ -194,7 +231,8 @@ export class HubKart3d {
 /**
  * The island lights its own materials in their shaders (hub-light.ts), with no
  * three.js light: the 3D karts' toon materials get these, shared by all of them,
- * following the hour's sun, moon and ambient. Kept over the player's kart (the
+ * following the hour's sun, moon and ambient (and the lanterns' warm light where
+ * they light a place at night: setLanternGlows). Kept over the player's kart (the
  * directional lights aim at it; the others near it get the same directions).
  */
 export class HubKartLights {
@@ -215,6 +253,13 @@ export class HubKartLights {
     this.group.position.copy(at);
     // (in Lava Works' crater: the smoke's cast, the lava's light from below)
     craterTint(this.ambient.color.copy(L.uAmbient.value), at.x, at.y, at.z);
+    // (in a place lit by its lanterns at night: their warm light)
+    const warm = lanternGlowAt(at.x, at.y);
+    if (warm > 0) {
+      this.ambient.color.r += LANTERN_WARM[0] * warm;
+      this.ambient.color.g += LANTERN_WARM[1] * warm;
+      this.ambient.color.b += LANTERN_WARM[2] * warm;
+    }
     this.ambient.intensity = AMBIENT_GAIN;
     this.sun.color
       .copy(L.uSunColor.value)

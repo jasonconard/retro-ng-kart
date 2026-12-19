@@ -27,9 +27,12 @@ describe("Wukong's bamboo grove (bamboogrove)", () => {
     expect(triangles(bits.giant)).toBeLessThan(200);
     expect(triangles(bits.giant, true)).toBeLessThan(50);
     expect(triangles(bits.perch)).toBeLessThan(220);
-    expect(triangles(bits.shrine)).toBeLessThan(400);
+    expect(triangles(bits.shrine)).toBeLessThan(480);
     expect(triangles(bits.rubble)).toBeLessThan(120);
     expect(triangles(bits.shoots)).toBeLessThan(80);
+    // (~55 garlands round the clearing, ~15 posts along the trail)
+    expect(triangles(bits.garland)).toBeLessThan(360);
+    expect(triangles(bits.post)).toBeLessThan(140);
     for (const bit of Object.values(bits)) {
       expect(triangles(bit, true)).toBeLessThan(triangles(bit));
     }
@@ -60,5 +63,34 @@ describe("Wukong's bamboo grove (bamboogrove)", () => {
     expect(solids[bits.shrine]).toBeTruthy();
     expect(solids[bits.rubble]).toBeGreaterThan(0);
     expect(solids[bits.shoots]).toBe(0);
+    expect(solids[bits.garland]).toBe(0);
+    expect(solids[bits.post]).toBeGreaterThan(0);
+  });
+
+  it("lights its paper lanterns at night (glowing vertices), near and afar", () => {
+    for (const bit of [bits.garland, bits.post, bits.shrine]) {
+      for (const far of [false, true]) {
+        const model = propModel("bamboogrove", far, bit)!;
+        const colors = model.getAttribute("color");
+        let glowing = 0;
+        for (let i = 0; i < colors.count; i++) {
+          glowing += colors.getX(i) > 1.5 ? 1 : 0;
+        }
+        model.dispose();
+        expect(glowing).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it("hangs the garland's cord at its height at its ends, sagging between", () => {
+    const model = propModel("bamboogrove", false, bits.garland)!;
+    model.computeBoundingBox();
+    const box = model.boundingBox as Box3;
+    const { span, height, sag } = BAMBOO_GROVE.garland;
+    expect(box.max.x - box.min.x).toBeCloseTo(span, 0);
+    expect(box.max.z).toBeLessThan(height + 0.6);
+    // (its lanterns under the sagging cord, well off the ground)
+    expect(box.min.z).toBeGreaterThan(height - sag - 5);
+    model.dispose();
   });
 });
