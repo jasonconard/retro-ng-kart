@@ -22,6 +22,7 @@ import {
   faunaRadius,
   faunaReach,
   farModelFrom,
+  farSplits,
   hasFarModel,
   propCapacity,
   propModel,
@@ -467,5 +468,36 @@ describe("hub props: the pieces drawn in one mesh each", () => {
     const sphere = mesh?.geometry.boundingSphere;
     expect(sphere?.radius ?? 0).toBeGreaterThan(DUST_DEVIL.loop[0]);
     mesh?.geometry.dispose();
+  });
+
+  it("draws Lava Works' heavy pieces afar one mesh per variant, the light ones in one", () => {
+    // (each instance ran its type's far model whole: lavaworks 1 673, lavaprop 890)
+    for (const type of ["lavaworks", "lavaprop", "tinastand"]) {
+      expect(farSplits(type)).toBe(true);
+      const whole = propModel(type, true);
+      const one = propModel(type, true, SPLIT_VARIANTS[type][0]);
+      expect(one?.getAttribute("position").count ?? 0).toBeLessThan(
+        whole?.getAttribute("position").count ?? 0
+      );
+    }
+    expect(farSplits("gardenprop")).toBe(false);
+    expect(farSplits("pine")).toBe(false);
+  });
+
+  it("draws a grandstand's crowd lighter on the lighter profiles, the same height", () => {
+    const full = propModel("tinastand", false, 1);
+    const light = propModel("tinastand", false, 1, true);
+    const triangles = (model: BufferGeometry | null) =>
+      (model?.getAttribute("position").count ?? 0) / 3;
+    // (~4 800 triangles down to ~2 100: its spectators one block each)
+    expect(triangles(light)).toBeLessThan(triangles(full) * 0.5);
+    full?.computeBoundingBox();
+    light?.computeBoundingBox();
+    expect(light?.boundingBox?.max.z).toBeCloseTo(
+      full?.boundingBox?.max.z ?? 0
+    );
+    // (the split mesh: the grandstand alone, not the tower, pits and gantry too)
+    const all = propModel("tinastand");
+    expect(triangles(full)).toBeLessThan(triangles(all));
   });
 });

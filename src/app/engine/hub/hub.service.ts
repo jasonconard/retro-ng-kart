@@ -152,6 +152,7 @@ import {
 import { HubReturn } from "./hub-state.service";
 import { HubBoostPads, PAD_BOOST } from "./hub-boost";
 import { HubRings, RING_BOOST, ringBonus } from "./hub-rings";
+import { BowlLevel, CraterCull } from "./hub-crater-cull";
 import { LavaPhase, LavaRise, LavaRiseView, LavaState } from "./hub-lava-rise";
 import { HubLanes } from "./hub-lanes";
 import { SpeedFx, SpeedLines } from "../world/speed-fx";
@@ -406,6 +407,11 @@ const LAND_SEARCH = 4000;
 const LAND_STEP = 32;
 /** The kart's shaking camera in an earthquake (px) */
 const QUAKE_SHAKE = 7;
+/**
+ * px: Lava Works' rising lava's reach over its lane and its lamps (its spouts' blobs
+ * thrown up, its bulbs): hidden with the bowl (hub-crater-cull.ts) under it
+ */
+const LAVA_BOWL_LIFT = 60;
 
 /** The kart's sprite's middle over its foot (px: the mine's lanterns light it there) */
 const KART_MIDDLE = 3.5;
@@ -704,6 +710,12 @@ export class HubService implements HubDebugHost {
   private lamps: HubLamps | null = null;
   /** Lava Works' crater's light, sky and weather round the camera (hub-crater.ts) */
   private crater: HubCrater | null = null;
+  /** Lava Works' bowl out of the camera's sight (hub-crater-cull.ts) */
+  private craterCull: CraterCull | null = null;
+  /** ...its rings', its rising lava's and its belts' level in it (BowlLevel) */
+  private ringsInBowl: BowlLevel = 0;
+  private lavaInBowl: BowlLevel = 0;
+  private lanesInBowl: BowlLevel = 0;
   /** The mine's bats taking off as the kart comes near (hub-mine-bats.ts) */
   private mineBats: MineBats | null = null;
   /** Gorge rouage's airship, seen by the notebook (hub-airship.ts) */
@@ -1034,16 +1046,26 @@ export class HubService implements HubDebugHost {
         this.scene,
         island.info.platforms ?? []
       );
+      const cull = this.craterCull;
       this.decks = new HubDecks(
         this.scene,
         this.farScene,
         island.info.decks ?? [],
-        (x, y) => island.biomeIndexAt(x, y)
+        (x, y) => island.biomeIndexAt(x, y),
+        (mesh) => cull?.levelOfMesh(mesh) ?? 0
       );
-      this.rings = new HubRings(
-        this.scene,
-        (island.info.decks ?? []).flatMap((deck) => deck.rings ?? [])
+      const rings = (island.info.decks ?? []).flatMap(
+        (deck) => deck.rings ?? []
       );
+      this.rings = new HubRings(this.scene, rings);
+      this.ringsInBowl =
+        cull && rings.length > 0
+          ? least(
+              rings.map(([x, y, z, size]) =>
+                cull.levelOf(x, y, size, z + size, z - size)
+              )
+            )
+          : 0;
       const rising = this.featureList.find((group) => group.lavaRise)?.lavaRise;
       this.lavaRise = rising ? new LavaRise(rising) : null;
       this.lavaView = this.lavaRise
@@ -1058,7 +1080,22 @@ export class HubService implements HubDebugHost {
             )
           )
         : null;
+      // (its sheet over the low lane, its lamps and spouts' blobs a little over it)
+      const lavaTop =
+        Math.max(rising?.high ?? 0, ...(rising?.lamps ?? []).map((p) => p[2])) +
+        LAVA_BOWL_LIFT;
+      this.lavaInBowl =
+        cull && rising
+          ? least(
+              [...rising.lane, ...rising.lamps].map(([x, y]) =>
+                cull.levelOf(x, y, rising.laneHalf + LAVA_BOWL_LIFT, lavaTop)
+              )
+            )
+          : 0;
       this.lanes = new HubLanes(this.scene, island.info.decks ?? []);
+      this.lanesInBowl = cull
+        ? least(this.lanes.meshLevels((mesh) => cull.levelOfMesh(mesh)))
+        : 0;
       // (a race on the island: its dome's wall too)
       this.racerService.obstacle = (racer, x, y) =>
         features.blocks(racer, x, y) ||
@@ -1535,6 +1572,7 @@ export class HubService implements HubDebugHost {
     this.lamps = null;
     this.crater?.dispose();
     this.crater = null;
+    this.craterCull = null;
     this.mineBats?.dispose();
     this.mineBats = null;
     this.airship = null;
@@ -1788,10 +1826,11 @@ export class HubService implements HubDebugHost {
     }
     this.wake = new WadeWake(scene, profile.particles, profile.wakePoints);
     this.lamps = new HubLamps(island, profile.localLights);
-    this.crater = new HubCrater(
+    const crater =
       island.info.id === "island1" &&
-        island.info.sites.some((s) => s.id === CRATER_SITE)
-    );
+      island.info.sites.some((s) => s.id === CRATER_SITE);
+    this.crater = new HubCrater(crater);
+    this.craterCull = crater ? new CraterCull(island.info.tunnels ?? []) : null;
     this.mineBats = new MineBats(island);
     this.airship = HubAirship.find(this.landmarks, island.info.propTypes);
     scene.add(this.lamps.ray);
@@ -2316,6 +2355,11 @@ export class HubService implements HubDebugHost {
   }
 
   /** The rising lava's phase forced (hubDebug.lava; null: its cycle's again) */
+  /** A thing of Lava Works' bowl (its BowlLevel) out of the camera's sight */
+  private bowlHides(level: BowlLevel): boolean {
+    return level > 0 && !!this.craterCull?.hides(level);
+  }
+
   debugLava(phase: LavaPhase | null): string {
     this.lavaForced =
       phase === "low" || phase === "warn" || phase === "high" ? phase : null;
@@ -2587,6 +2631,14 @@ export class HubService implements HubDebugHost {
 
     this.chunks.update(x, y);
     stages.lap("terrain");
+    // (Lava Works' bowl out of sight from outside, under its crest: its props not
+    // placed, its decks, rings, belts and lava not drawn; the camera's last frame)
+    const cull = this.craterCull;
+    if (cull) {
+      const eye = this.camera.position;
+      cull.update(eye.x, -eye.y, eye.z);
+      this.props.hideWhere(cull.hider);
+    }
     this.props.update(x, y);
     stages.lap("décors");
     // (the grass mostly ahead: rotation 0 faces +y, 90 +x)
@@ -2668,7 +2720,11 @@ export class HubService implements HubDebugHost {
       this.race?.racers ?? [player]
     );
     this.boostPads?.render(now, beltLight);
-    this.lanes?.render(this.lanesClock(now), beltLight);
+    this.lanes?.render(
+      this.lanesClock(now),
+      beltLight,
+      this.bowlHides(this.lanesInBowl)
+    );
     this.platforms?.render(now, beltLight);
     this.renderRace(alpha, now);
     if (!this.race) {
@@ -2684,6 +2740,10 @@ export class HubService implements HubDebugHost {
     const drawStart = performance.now();
     // (the screen: a compile for the mirror's image may have left its target set)
     renderer.setRenderTarget(null);
+    // (the frame's draw calls and triangles: the renderer's counts never reset here)
+    const counts = renderer.info.render;
+    const callsBefore = counts.drawCalls;
+    const trianglesBefore = counts.triangles;
     const draw = () => {
       renderer.clear();
       renderer.render(this.farScene, farCamera);
@@ -2702,7 +2762,12 @@ export class HubService implements HubDebugHost {
     } else {
       draw();
     }
-    this.perf.frame(renderer, performance.now() - drawStart);
+    this.perf.frame(
+      renderer,
+      performance.now() - drawStart,
+      counts.drawCalls - callsBefore,
+      counts.triangles - trianglesBefore
+    );
     stages.lap("rendu");
     stages.lap("autre");
     this.renderDiscovery(x, y, delta, now);
@@ -3588,11 +3653,29 @@ export class HubService implements HubDebugHost {
       );
     }
     this.markers.update(dt, camera.x, camera.y, this.hole, sky.night);
-    this.decks?.update(camera.x, camera.y, this.hole);
-    this.rings?.render(performance.now(), camera.x, camera.y);
+    this.decks?.update(
+      camera.x,
+      camera.y,
+      this.hole,
+      undefined,
+      this.profile.landmarkRange,
+      (level) => this.bowlHides(level)
+    );
+    this.rings?.render(
+      performance.now(),
+      camera.x,
+      camera.y,
+      this.bowlHides(this.ringsInBowl)
+    );
     const lava = this.lavaView ? this.lavaNow(performance.now()) : null;
     if (lava) {
-      this.lavaView?.render(lava, performance.now(), camera.x, camera.y);
+      this.lavaView?.render(
+        lava,
+        performance.now(),
+        camera.x,
+        camera.y,
+        this.bowlHides(this.lavaInBowl)
+      );
     }
     // (the scene's fog the far haze only, the banks the rest: hub-mist.ts)
     const [near, far] = fogRange(
@@ -5888,4 +5971,9 @@ export class HubService implements HubDebugHost {
       itemLoopsHeard(this.powers?.soundLoops(now) ?? [], player)
     );
   }
+}
+
+/** The least of some levels in Lava Works' bowl (none: 0) */
+function least(levels: readonly BowlLevel[]): BowlLevel {
+  return levels.length === 0 ? 0 : (Math.min(...levels) as BowlLevel);
 }

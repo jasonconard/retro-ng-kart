@@ -272,10 +272,20 @@ export class LavaRiseView {
     scene.add(this.group);
   }
 
-  /** Every frame: the lava `lava` at the time `now` (ms); hidden far from the camera */
-  render(lava: LavaState, now: number, cameraX: number, cameraY: number) {
+  /**
+   * Every frame: the lava `lava` at the time `now` (ms); hidden far from the camera,
+   * or out of its sight (`hidden`: Lava Works' bowl, hub-crater-cull.ts)
+   */
+  render(
+    lava: LavaState,
+    now: number,
+    cameraX: number,
+    cameraY: number,
+    hidden = false
+  ) {
     const [mx, my] = this.middle;
-    this.group.visible = Math.hypot(mx - cameraX, -my - cameraY) < SEEN;
+    this.group.visible =
+      !hidden && Math.hypot(mx - cameraX, -my - cameraY) < SEEN;
     if (!this.group.visible) {
       return;
     }
