@@ -19,7 +19,10 @@ import {
   PadGlyph,
 } from "../../shared/pad-key/pad-key.component";
 import {
+  ArenaScoresRow,
   ScoresClock,
+  ScoresRow,
+  arenaScores,
   coinsShown,
   scoresHeading,
   scoresLap,
@@ -104,19 +107,46 @@ export class ScoresComponent {
   readonly skipped = signal(false);
   private readonly ready = signal(false);
 
-  readonly heading = computed(() =>
-    scoresHeading(this.result(), this.course(), this.laps())
+  /** An arena's game (« 13 · Arènes », section 10): its own heading, cells and stat */
+  readonly arena = computed(() => arenaScores(this.result(), this.course()));
+  readonly heading = computed(() => {
+    const arena = this.arena();
+    return arena
+      ? arena.heading
+      : {
+          ...scoresHeading(this.result(), this.course(), this.laps()),
+          title: "VICTOIRE !",
+        };
+  });
+  readonly rows = computed<(ScoresRow & Partial<ArenaScoresRow>)[]>(
+    () => this.arena()?.rows ?? scoresRows(this.result())
   );
-  readonly rows = computed(() => scoresRows(this.result()));
+  /** Over the standings, on the right: « 3 tours · 8 pilotes », « Survie · 3 min » */
+  readonly panelInfo = computed(() => {
+    const laps = this.laps();
+    return (
+      this.arena()?.info ??
+      `${laps} tour${laps > 1 ? "s" : ""} · ${this.result().standings.length} pilotes`
+    );
+  });
   readonly lap = computed(() => {
+    if (this.arena()) {
+      return null;
+    }
     const times = this.result().lapTimes;
     return scoresLap(
       times.length > 0 ? Math.min(...times) : null,
       this.records()
     );
   });
+  /**
+   * What the race gave; none for an arena's game (no coins, no record, no success
+   * kept for them: nothing shown that the game does not give)
+   */
   readonly rewards = computed(() =>
-    scoresRewards(this.coins(), this.records(), this.next())
+    this.arena()
+      ? []
+      : scoresRewards(this.coins(), this.records(), this.next())
   );
   readonly coinsNow = computed(() => coinsShown(this.elapsed(), this.coins()));
   readonly confetti = CONFETTI;

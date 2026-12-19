@@ -477,6 +477,17 @@
   animation: item-slide 200ms reverse forwards;
 }
 
+// ---- The race over: only the view under the scores (their cinema bars, their panel) ----
+
+.game-content.over > :not(.game-screen),
+.game-content.over .game-screen > :not(canvas) {
+  visibility: hidden;
+}
+// (drawn by the game, not by this template)
+.game-content.over .game-screen ::ng-deep .hud-minimap {
+  visibility: hidden;
+}
+
 // ---- The pause (Start, P): app-race-pause, over the whole screen ----
 
 app-race-pause {

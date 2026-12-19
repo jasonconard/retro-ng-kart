@@ -66,7 +66,6 @@ import { HubRaceHudComponent } from "./hub-race-hud/hub-race-hud.component";
 import { BossHudComponent } from "./boss-hud/boss-hud.component";
 import { BossReward, BossService } from "../../engine/hub/boss/boss.service";
 import { decodeBossArenas } from "../../engine/hub/boss/boss-catalog";
-import { RaceResultComponent } from "../race/race-result/race-result.component";
 import { ScoresComponent } from "../scores/scores.component";
 import {
   RaceRecords,
@@ -139,7 +138,6 @@ const SITE_KINDS: Record<string, string> = {
     HubArenaChoiceComponent,
     HubRaceHudComponent,
     BossHudComponent,
-    RaceResultComponent,
     ScoresComponent,
     PowerSlotComponent,
     RaceFxComponent,

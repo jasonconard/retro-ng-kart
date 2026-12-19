@@ -17,6 +17,7 @@
   [class.buttons-left]="buttonsLeft()"
   [class.speedometer]="showSpeedometer()"
   [class.arena]="!!race()?.rules.battle"
+  [class.over]="over()"
   [style.--touch-scale]="buttonScale()"
 >
   @if (race(); as race) {

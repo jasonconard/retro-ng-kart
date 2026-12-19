@@ -259,27 +259,6 @@
   letter-spacing: 0.1em;
 }
 
-.race-result {
-  position: absolute;
-  z-index: 40;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  flex-direction: column;
-  justify-content: center;
-  background: rgba(0, 0, 0, 0.55);
-}
-
-// (a race together, the host: the others still racing)
-.still-racing {
-  max-width: 420px;
-  margin: 12px 16px 0;
-  color: #f5f2fa;
-  font-size: 13px;
-  text-align: center;
-  text-shadow: 0 1px 2px #000;
-}
-
 // (new pages in the notebook)
 .fresh-dot {
   position: absolute;

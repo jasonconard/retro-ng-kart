@@ -532,21 +532,21 @@
         }
       </app-scores>
     } @else if (result.battle) {
-      <div class="race-result">
-        <app-race-result
-          [result]="result"
-          [island]="true"
-          [retryable]="!hub.onlineRacing()"
-          (retry)="retryRace()"
-          (menu)="leaveRace()"
-        />
+      <!-- A battle on the island: its scores (« 13 · Arènes », section 10) -->
+      <app-scores
+        [result]="result"
+        [course]="hub.raceHud()?.name ?? ''"
+        [retryable]="!hub.onlineRacing()"
+        (continued)="leaveRace()"
+        (retry)="retryRace()"
+      >
         @if (stillRacing(); as names) {
-          <p class="still-racing" role="status">
-            {{ names }} roule encore : « Retour à l'île » termine la course pour
+          <p class="scores-note" role="status">
+            {{ names }} roule encore : « Continuer » termine la bataille pour
             tout le monde.
           </p>
         }
-      </div>
+      </app-scores>
     }
   }
   @if (lobbyOpen()) {

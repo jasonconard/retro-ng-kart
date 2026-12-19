@@ -141,6 +141,8 @@ export class RaceComponent implements OnInit, OnDestroy {
   );
   /** The race paused (Start, P): a small menu over it */
   public readonly paused = this.gameService.paused;
+  /** The race over: the HUD and the touch buttons gone, under the scores */
+  public readonly over = computed(() => !!this.gameService.result());
   private readonly pauseView = viewChild(RacePauseComponent);
   /**
    * What the pause shows (« Pause · en course », « 9 · Pause en arène »): read when it
