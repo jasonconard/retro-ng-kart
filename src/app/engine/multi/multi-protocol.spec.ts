@@ -88,6 +88,7 @@ describe("online protocol", () => {
       { t: "leave", id: "p2", reason: "lost" },
       { t: "kart", id: "h", s: [1000, 1, 2, 3, 90, 1.5, -10, 1] },
       { t: "presence", id: "p1", presence: "away" },
+      { t: "presence", id: "p1", presence: "arena" },
       { t: "look", id: "p1", look: LOOK },
       { t: "world", world: { hours: 3, weather: "rain" } },
       { t: "ping", at: 12 },

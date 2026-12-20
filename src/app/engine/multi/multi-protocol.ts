@@ -71,9 +71,11 @@ import { ArenaFacts } from "../models/raceResult";
  *    knock-out, the game's own state), the Peinture's floor apart (`paint`: the
  *    cells changed, a band of the grid now and then), its end and its scores
  *    (`arena-end`: the same for all).
+ * 12: a player in an arena's game shown apart (presence `arena`: « en arène »,
+ *    not « en course »); a guest proposes an arena's game too (`propose` game).
  */
 
-export const PROTOCOL = 11;
+export const PROTOCOL = 12;
 
 /** What a player looks like: the driver and the garage's parts (ids) */
 export interface KartLook {
@@ -85,8 +87,13 @@ export interface KartLook {
   effects?: string;
 }
 
-/** Where a player is: on the island, in a race, away (a long pause) */
-export type Presence = "island" | "race" | "away";
+/** Where a player is: on the island, in a race, in an arena's game, away (a long pause) */
+export type Presence = "island" | "race" | "arena" | "away";
+
+/** In a race or an arena's game (not on the island) */
+export function inGame(presence: Presence): boolean {
+  return presence === "race" || presence === "arena";
+}
 
 export interface PlayerInfo {
   /** Given by the host ("h" for itself) */
@@ -418,7 +425,7 @@ export function cleanName(name: unknown): string {
     .trim();
 }
 
-const PRESENCES = new Set<Presence>(["island", "race", "away"]);
+const PRESENCES = new Set<Presence>(["island", "race", "arena", "away"]);
 const REJECTS = new Set<RejectReason>(["full", "version", "closed", "kicked"]);
 const LEAVES = new Set<LeaveReason>(["left", "kicked", "lost"]);
 

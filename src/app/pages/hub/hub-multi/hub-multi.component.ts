@@ -521,6 +521,9 @@ export class HubMultiComponent implements OnDestroy {
       case "race": {
         return `${driver.name} · en course`;
       }
+      case "arena": {
+        return `${driver.name} · en arène`;
+      }
       case "away": {
         return `${driver.name} · en pause`;
       }

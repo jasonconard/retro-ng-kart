@@ -56,6 +56,21 @@ describe("the pause's texts", () => {
     expect(flag.note).toContain("le dôme se retire");
   });
 
+  it("says what giving up does to an arena's game together", () => {
+    const note = (together: "none" | "host" | "guest") =>
+      arenaPauseInfo("bomb", "Dojo", null, null, true, together).note;
+    expect(note("none")).toContain("La partie ne compte pas");
+    expect(note("host")).toBe(
+      "Abandonner : la partie d'arène s'arrête pour tout le monde."
+    );
+    expect(note("guest")).toContain(
+      "la partie d'arène continue pour les autres"
+    );
+    for (const who of ["none", "host", "guest"] as const) {
+      expect(note(who)).not.toContain("course");
+    }
+  });
+
   it("shows a race's lap, place and time", () => {
     const info = racePauseInfo({
       name: "Jungle Volcanique",

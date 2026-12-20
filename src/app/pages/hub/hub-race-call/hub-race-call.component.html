@@ -32,7 +32,8 @@
     </ul>
     @if (invite.mine === "yes") {
       <p class="noted" role="status">
-        C'est noté : départ dans {{ left() }} s, on te téléporte sur la grille.
+        C'est noté : départ dans {{ left() }} s, on te téléporte
+        {{ invite.offer.settings.arena ? "dans l'arène" : "sur la grille" }}.
       </p>
     } @else {
       <div class="actions">
