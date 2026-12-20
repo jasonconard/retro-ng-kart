@@ -78,6 +78,7 @@ button {
 }
 
 .head {
+  flex: none;
   display: grid;
   grid-template:
     "back where" auto
@@ -140,20 +141,29 @@ button {
   display: none;
 }
 
+// (too many games for the height: the list scrolls, the selection kept in sight by
+// the component; its padding keeps the glow of the one chosen)
 .games {
   display: flex;
   flex: 1;
   flex-direction: column;
   gap: 8px;
   min-height: 0;
+  margin: -8px;
+  padding: 8px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-width: none;
 }
 
 .game {
   display: flex;
-  flex: 1;
+  flex: 1 0 auto;
   align-items: center;
   gap: 14px;
-  min-height: 0;
+  min-height: 56px;
   padding: 0 14px;
   border: 1.5px solid $rr-line;
   border-radius: 4px 12px 4px 12px;
@@ -241,11 +251,18 @@ button {
 
 // ---- The chosen game's card ----
 
+// (too high for the screen: the picture shrinks to its least, then the card scrolls,
+// the highlighted setting kept in sight by the component)
 .card {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
   border: 2px solid $rr-line-2;
   border-radius: 6px 22px 6px 22px;
   background: $rr-panel-grad;
@@ -299,11 +316,15 @@ button {
 
 .body {
   display: flex;
-  flex: 1;
+  flex: 1 0 auto;
   flex-direction: column;
   gap: 14px;
-  min-height: 0;
   padding: 18px 24px 24px;
+}
+
+// (the body's parts keep their height: the card scrolls, they are never squeezed)
+.body > :not(.spacer) {
+  flex-shrink: 0;
 }
 
 .card-head {
@@ -971,12 +992,13 @@ button {
   .games {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-auto-rows: minmax(0, 1fr);
+    grid-auto-rows: minmax(44px, 1fr);
     gap: 10px 8px;
   }
 
   .game {
     gap: 10px;
+    min-height: 44px;
     padding: 0 10px;
 
     &.selected {
@@ -1225,10 +1247,19 @@ button {
     }
   }
 
+  // (here the picture keeps its height, the body scrolls under it)
+  .card {
+    overflow-y: hidden;
+  }
+
   .body {
+    flex: 1 1 0;
     gap: 10px;
+    min-height: 0;
     padding: 12px 14px 14px;
     overflow-y: auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
   }
 
   .card-titles {
