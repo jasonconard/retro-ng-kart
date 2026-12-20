@@ -4464,10 +4464,19 @@ export class HubService implements HubDebugHost {
   }
 
   debugArena(id: string, game: string): Promise<boolean> {
-    const known = ["battle", "survival", "bomb", "virus", "zone", "flag"];
+    const known = [
+      "battle",
+      "survival",
+      "bomb",
+      "virus",
+      "zone",
+      "flag",
+      "paint",
+    ];
     const chosen = (known.includes(game) ? game : "battle") as ArenaGame;
-    // (the arena menu's defaults: 3 hearts, 3 minutes, 7 rivals, normal objects)
-    const items = ["battle", "zone", "flag"].includes(chosen);
+    // (the arena menu's defaults: 3 hearts, 3 minutes (the Peinture: 2), 7 rivals,
+    // normal objects)
+    const items = ["battle", "zone", "flag", "paint"].includes(chosen);
     return this.startBattle(id, {
       mode: GameMode.arena,
       laps: null,
@@ -4479,7 +4488,8 @@ export class HubService implements HubDebugHost {
       battle: {
         game: chosen,
         hearts: 3,
-        duration: chosen === "bomb" ? 0 : 180_000,
+        duration:
+          chosen === "bomb" ? 0 : chosen === "paint" ? 120_000 : 180_000,
         crazy: false,
       },
     });

@@ -87,13 +87,24 @@ export interface FlagHud {
   chasers: number;
 }
 
+export interface PaintHud {
+  game: "paint";
+  /** Blues (the player's team), reds: their shares of the paint (%, making 100) */
+  shares: [number, number];
+  /** The floor under the player: its team's paint, the rivals', none */
+  ground: "own" | "rival" | null;
+  /** The floor painted by the player and still its team's (% of the arena) */
+  mine: number;
+}
+
 export type ArenaHudState =
   | BattleHud
   | SurvivalHud
   | BombHud
   | VirusHud
   | ZoneHud
-  | FlagHud;
+  | FlagHud
+  | PaintHud;
 
 /**
  * A mark in the arena, over a kart or on the ground (map px; `z` over the ground):

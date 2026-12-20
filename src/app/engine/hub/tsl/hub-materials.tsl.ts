@@ -73,6 +73,8 @@ import { chainHubLit, hubLitMaterial } from "./hub-lit.tsl";
 // (a cycle, harmless: functions only, hoisted, called once both are loaded)
 import { wakeMaterial, waterNodes } from "./hub-water.tsl";
 import { HUB_PROP_NODES } from "./hub-props.tsl";
+// (a cycle too: the paint's builder reads uniformOf, called once both are loaded)
+import { paintMaterial } from "./hub-paint.tsl";
 
 /*
  * The island's isolated materials in TSL: the race's dome (race/hub-dome.ts), the
@@ -499,4 +501,5 @@ export const HUB_NODE_MATERIALS: HubNodeMaterials = {
   chain: chainHubLit,
   water: waterNodes,
   wake: wakeMaterial,
+  paint: paintMaterial,
 };

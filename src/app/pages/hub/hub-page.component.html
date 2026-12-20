@@ -189,6 +189,7 @@
         class="race-power"
         [class.arena-power]="!!race.battle"
         [class.arena-power-up]="bombIsMine(race)"
+        [class.arena-power-paint]="race.battle?.gameId === 'paint'"
         [power]="race.power"
         [uses]="race.powerUses"
         [rolling]="race.powerRolling"

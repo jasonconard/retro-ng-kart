@@ -16,6 +16,7 @@ import { ProgressService } from "./progress.service";
 import {
   ARENAS,
   ARENA_DURATIONS,
+  PAINT_DURATIONS,
   ARENA_GAMES,
   ARENA_HEARTS,
   ARENA_RIVALS,
@@ -259,7 +260,7 @@ export class MenuStateService {
   readonly challengeIndex = signal(0);
   readonly cupId = signal(CUPS[0].id);
   readonly sandboxSettings = signal(defaults(SANDBOX_SETTINGS, [1, 1, 0, 1]));
-  readonly arenaSettings = signal(defaults(ARENA_SETTINGS, [0, 1, 2, 0]));
+  readonly arenaSettings = signal(defaults(ARENA_SETTINGS, [0, 1, 2, 0, 1]));
 
   readonly loadout = computed(
     () => this.loadouts()[this.mode()] ?? DEFAULT_LOADOUT
@@ -318,10 +319,13 @@ export class MenuStateService {
       battle: {
         game: game.id,
         hearts: ARENA_HEARTS[settings["hearts"]] ?? 3,
-        // (the bomb: no time limit, it ends when it goes off)
-        duration: game.settings.includes("duration")
-          ? (ARENA_DURATIONS[settings["duration"]] ?? 180_000)
-          : 0,
+        // (the bomb: no time limit, it ends when it goes off; the Peinture: its own,
+        // 2 min by default)
+        duration: game.settings.includes("paintDuration")
+          ? (PAINT_DURATIONS[settings["paintDuration"]] ?? 120_000)
+          : game.settings.includes("duration")
+            ? (ARENA_DURATIONS[settings["duration"]] ?? 180_000)
+            : 0,
         crazy: game.items && settings["items"] === 1,
       },
     };

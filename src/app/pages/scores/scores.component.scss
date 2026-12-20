@@ -127,6 +127,22 @@ $ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   @include rr-gold-text;
   filter: drop-shadow(0 3px 0 #7a3e00);
   opacity: 0;
+
+  // (the Peinture's: « BLEUS 54 % – 46 % », in portrait « 54 % Bleus »)
+  .compact {
+    display: none;
+
+    small {
+      font-size: 0.45em;
+    }
+  }
+
+  // (a team game lost: its score, not in gold)
+  &.lost {
+    background: none;
+    color: $rr-text;
+    filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.6));
+  }
 }
 
 .place {
@@ -697,6 +713,16 @@ $ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 
   .title {
     font-size: 46px;
+
+    &:has(.compact) {
+      font-size: 54px;
+    }
+    .full {
+      display: none;
+    }
+    .compact {
+      display: inline;
+    }
   }
 
   .summary {

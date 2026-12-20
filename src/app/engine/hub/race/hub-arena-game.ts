@@ -2,13 +2,14 @@ import { Scene } from "three";
 import { createArenaMode } from "../../arena/arena-games";
 import { ArenaHost, ArenaMode } from "../../arena/arena-mode";
 import { Racer } from "../../models/racer";
+import type { Powers } from "../../world/powers";
 import { HubBattle } from "./hub-battle";
 
 /**
  * The arenas' games played on the island (the player asked: Survie, Bombe, Épidémie,
- * Zone and Drapeau in the island's arenas, as the Bataille): the same games as on the
- * arenas' maps apart (engine/arena: their rules, their objects, their HUD, their
- * AIs' goals, their scores), given the island's arena (hub-arena-data.ts: its floor,
+ * Zone, Drapeau and Peinture in the island's arenas, as the Bataille): the games of
+ * engine/arena (their rules, their objects, their HUD, their AIs' goals, their
+ * scores), given the island's arena (hub-arena-data.ts: its floor,
  * its places, its bases) and its battle (hub-battle.ts: its karts in play, its
  * knock-outs, its clock). The common ground a new game plugs into (Peinture: one more
  * ArenaMode in arena-games.ts, nothing more here).
@@ -46,7 +47,7 @@ export function islandArenaHost(
     surface: null,
     open: (x, y) => deps.open(x, y),
     arena: arena.arena,
-    // (a zone's places: the boxes' and the starts', as on the maps apart)
+    // (a zone's places: the boxes' and the starts')
     spots: [...arena.itemSpots, ...arena.spawns.map(({ x, y }) => ({ x, y }))],
     wallSpots: [],
     bases: arena.bases,
@@ -55,6 +56,14 @@ export function islandArenaHost(
     sound: (kind) => deps.sound(kind),
     boost: (racer, amount, duration) => deps.boost(racer, amount, duration),
     elapsed: (now) => Math.max(0, now - battle.startTime),
+    grip: arena.grip,
+    rescue: (racer, now) => battle.rescue(racer, now),
+    // (the objects set on the battle after its game: read when asked)
+    boxes: (now) => battle.boxes?.(now) ?? [],
+    things: (visit) => {
+      const items = battle.items as Partial<Pick<Powers, "eachThing">> | null;
+      items?.eachThing?.(visit);
+    },
   };
 }
 

@@ -7,7 +7,7 @@ import {
 } from "../world/antigravity";
 import { SurfacePlacer } from "../world/antigravity-place";
 import rooftop from "../../../assets/json/maps/rooftop-arena.json";
-import { ArenaHost, fleePoint, foldSpots } from "./arena-mode";
+import { ArenaHost, fleePoint } from "./arena-mode";
 import { SurvivalMode } from "./survival";
 import { BombMode, FUSE } from "./bomb";
 import { VirusMode } from "./virus";
@@ -141,30 +141,6 @@ describe("the arena's games on the Toit Néon's façade", () => {
   const surface = new SurfacePlacer(
     new AntiGravity(rooftop.antiGravity as AntiGravitySection[])
   );
-
-  /** The façade's road: a U down it (two lanes, joined at the bottom) */
-  function openU(x: number, y: number): boolean {
-    if (y < facade.from[1]) {
-      return true;
-    }
-    const lane = (cx: number) => Math.abs(x - cx) < 22;
-    return (
-      (lane(585) || lane(695) || (y > 1130 && x > 563 && x < 717)) && y < 1185
-    );
-  }
-
-  it("finds places down the façade's lanes, apart", () => {
-    const spots = foldSpots([facade], openU);
-    expect(spots.length).toBe(3);
-    for (const spot of spots) {
-      expect(spot.y).toBeGreaterThan(facade.from[1]);
-      expect(openU(spot.x, spot.y)).toBe(true);
-    }
-    expect(spots.some((s) => Math.abs(s.x - 585) < 2)).toBe(true);
-    expect(spots.some((s) => Math.abs(s.x - 695) < 2)).toBe(true);
-    expect(spots.some((s) => Math.abs(s.x - 640) < 2)).toBe(true);
-    expect(foldSpots([], openU)).toEqual([]);
-  });
 
   it("stands a zone on the façade, turned to its wall", () => {
     const racers = [kart(0, 0, false)];

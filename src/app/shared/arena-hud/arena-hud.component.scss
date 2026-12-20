@@ -259,6 +259,35 @@ $white: #f2f6fa;
   }
 }
 
+// (the Peinture: the teams' shares of the paint under the pill, « 12 · Peinture »)
+.gauge {
+  display: flex;
+  width: 260px;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: $panel;
+  box-shadow: inset 0 0 0 1px $line;
+
+  i {
+    height: 100%;
+    transition: width 0.4s ease-out;
+  }
+
+  .blue {
+    background: $blue;
+  }
+
+  .red {
+    background: $red;
+  }
+}
+
+// (the band's pill and its gauge: the object's box under both, the news under it)
+:host(.game-paint) {
+  --slot-space: 76px;
+}
+
 // ---- The announcements (one at a time; the board « 8 · Annonces par jeu ») ----
 
 // (the object's box sits under the pill: the news under it)
@@ -303,6 +332,15 @@ $white: #f2f6fa;
   }
   &.blue {
     background: rgba(46, 111, 224, 0.9);
+    color: #fff;
+  }
+  // (the Peinture: on your team's paint)
+  &.paint {
+    background: linear-gradient(
+      90deg,
+      rgba(46, 111, 224, 0.93) 0%,
+      rgba(79, 182, 255, 0.93) 100%
+    );
     color: #fff;
   }
 }
@@ -401,6 +439,18 @@ $white: #f2f6fa;
 
     app-icon {
       color: $rr-green;
+    }
+  }
+
+  // (the Peinture: the player's own share of the arena)
+  &.paint-share {
+    gap: 6px;
+    box-shadow: inset 0 0 0 1px rgba(79, 182, 255, 0.6);
+    font-weight: 800;
+    color: $rr-text;
+
+    app-icon {
+      color: #4fb6ff;
     }
   }
 
@@ -748,6 +798,10 @@ $white: #f2f6fa;
 
   .team-time b {
     font-size: 15px;
+  }
+
+  .gauge {
+    width: 220px;
   }
 
   .bars i {

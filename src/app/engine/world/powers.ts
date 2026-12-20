@@ -349,6 +349,25 @@ export interface PowerHost {
   obstacle?(racer: Racer, x: number, y: number): boolean;
 }
 
+/** An object on the ground or in flight, as Powers.eachThing gives it */
+export type PowerThingKind =
+  | "oil"
+  | "puddle"
+  | "shuriken"
+  | "star"
+  | "rock"
+  | "potion"
+  | "hat"
+  | "missile"
+  | "ufo";
+export type PowerThingVisit = (
+  kind: PowerThingKind,
+  x: number,
+  y: number,
+  owner: Racer | null,
+  key: object
+) => void;
+
 /**
  * How a kart is hit (Powers.hit): `from` where the object that hits it is (an
  * object behind it meets what it holds there first, its stars round it), `heavy` a
@@ -1280,6 +1299,29 @@ export class Powers {
       bounced: false,
       sprite: this.sprite(IMG + "shooting-star.png", STAR.size, STAR.size),
     });
+  }
+
+  /**
+   * Each object lying or flying on the ground now (the Peinture's splashes,
+   * engine/arena/paint.ts): its kind (a thrown one: its payload), where it is, its
+   * thrower, the object itself (the same while it lasts: its key). Nothing allocated:
+   * read every step
+   */
+  eachThing(visit: PowerThingVisit) {
+    for (const thing of this.things) {
+      switch (thing.kind) {
+        case "flash": {
+          break;
+        }
+        case "thrown": {
+          visit(thing.payload, thing.x, thing.y, thing.owner, thing);
+          break;
+        }
+        default: {
+          visit(thing.kind, thing.x, thing.y, thing.owner, thing);
+        }
+      }
+    }
   }
 
   // ---- The new objects: the missile, the UFO, the glows ----

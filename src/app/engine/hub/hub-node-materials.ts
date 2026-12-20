@@ -268,6 +268,14 @@ export interface WakeUniforms extends Record<string, IUniform> {
   uTime: IUniform<number>;
 }
 
+/** engine/arena/paint-layer.ts: the Peinture's floor */
+export interface PaintUniforms extends Record<string, IUniform> {
+  /** The grid's texture: red the blues' cells, green the reds' (filtered: soft) */
+  tPaint: IUniform<Texture>;
+  uBlue: IUniform<Color>;
+  uRed: IUniform<Color>;
+}
+
 /** The island's TSL materials (hub/tsl/hub-materials.tsl.ts) */
 export interface HubNodeMaterials {
   /**
@@ -336,6 +344,11 @@ export interface HubNodeMaterials {
   water(material: MeshBasicMaterial, options: WaterNodeOptions): void;
   /** hub-wake.ts: the wake's ribbon behind the kart in the shallows */
   wake(uniforms: WakeUniforms): HubUniformsMaterial<WakeUniforms>;
+  /**
+   * engine/arena/paint-layer.ts: the Peinture's paint on the arena's floor (its
+   * grid's texture thresholded: round blobs, ragged edges, a gloss)
+   */
+  paint(uniforms: PaintUniforms): HubUniformsMaterial<PaintUniforms>;
 }
 
 let installed: HubNodeMaterials | null = null;
