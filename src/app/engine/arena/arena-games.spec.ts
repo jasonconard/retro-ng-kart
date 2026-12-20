@@ -97,6 +97,34 @@ describe("VirusMode", () => {
     expect(virus.over()).toBe(true);
     expect(virus.outcome(false).title).toBe("Victoire des contaminés !");
   });
+
+  it("surrounds a healthy kart: one chases, one cuts its way, one comes from the middle", () => {
+    // The healthy player at (100, 0) heading +y; three infected AIs round it
+    const player = kart(100, 0, false);
+    player.angle = 0;
+    player.speed = 1.5;
+    const hunters = [kart(60, -10), kart(170, -40), kart(40, 60)];
+    const racers = [player, ...hunters];
+    const virus = new VirusMode(host(racers));
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    virus.tick(0);
+    vi.restoreAllMocks();
+    for (const hunter of hunters.slice(1)) {
+      virus.contact(hunters[0], hunter, 10);
+    }
+    const targets = hunters.map((hunter) => virus.aiTarget(hunter, 20));
+    // (the nearest: just ahead of it; the next: further along its way; the third:
+    // between it and the middle, the prey pushed toward the wall)
+    expect(targets[0].y).toBeCloseTo(21);
+    expect(targets[1].y).toBeGreaterThan(40);
+    expect(targets[1].x).toBeCloseTo(100);
+    expect(targets[2].x).toBeLessThan(100);
+    expect(targets[2].x).toBeCloseTo(45);
+    // (the same plan asked again: the same targets)
+    expect(hunters.map((hunter) => virus.aiTarget(hunter, 20))).toEqual(
+      targets
+    );
+  });
 });
 
 describe("ZoneMode", () => {

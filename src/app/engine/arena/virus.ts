@@ -12,7 +12,6 @@ import {
   VIRUS_COLOR,
   ahead,
   fleePoint,
-  nearestOf,
   randomPoint,
   shiftWander,
 } from "./arena-mode";
@@ -40,6 +39,18 @@ const DRIP_EVERY = 260;
  */
 const BRUSH = 12;
 const CLEAR = 30;
+/**
+ * The hunt (aiTarget): the infected after one prey share the roles, nearest first:
+ * the first chases it (aimed a little ahead), the second cuts its way (aimed where it
+ * will be when it gets there, looking this many ticks ahead at most), the third comes
+ * from the floor's middle (the prey pushed toward the dome's wall), the others from
+ * its sides (this far out); closer than STRIKE, each goes straight for it
+ */
+const LEAD = 14;
+const CUT_MOST = 80;
+const HERD = 55;
+const FLANK = 45;
+const STRIKE = 40;
 
 /**
  * Virus: one kart is infected at the start; it infects the karts it touches, who play
@@ -60,6 +71,11 @@ export class VirusMode implements ArenaMode {
   /** The contaminated karts brushing past the player, the contacts it dodged */
   private readonly brushing = new Set<Racer>();
   private dodged = 0;
+  /** The hunt's plan (made once a tick: each infected AI's prey, its role's rank) */
+  private planAt = -1;
+  private readonly hunters: Racer[] = [];
+  private readonly preyOf = new Map<Racer, Racer | null>();
+  private readonly rankOf = new Map<Racer, number>();
 
   constructor(private readonly host: ArenaHost) {
     this.rings = new KartRings(
@@ -191,17 +207,19 @@ export class VirusMode implements ArenaMode {
     this.puffs.render(now);
   }
 
-  /** The infected hunt the nearest healthy kart, the healthy flee the infected */
+  /**
+   * The infected hunt the nearest healthy kart together, surrounding it (the hunt's
+   * roles: LEAD, CUT_MOST, HERD, FLANK); the healthy flee the infected
+   */
   aiTarget(racer: Racer, now: number): Point {
-    const healthy = this.healthy();
     if (this.infected.has(racer)) {
-      const prey = nearestOf(racer, healthy);
-      return prey ? ahead(prey, 14) : this.roam(racer, now);
+      this.plan(now);
+      const prey = this.preyOf.get(racer) ?? null;
+      return prey
+        ? this.hunt(racer, prey, this.rankOf.get(racer) ?? 0)
+        : this.roam(racer, now);
     }
-    const threat = nearestOf(
-      racer,
-      this.host.active().filter((other) => this.infected.has(other))
-    );
+    const threat = this.nearest(racer, true);
     if (
       threat &&
       Math.hypot(threat.x - racer.x, threat.y - racer.y) < FLEE_RANGE
@@ -209,6 +227,99 @@ export class VirusMode implements ArenaMode {
       return fleePoint(racer, threat, this.host.arena);
     }
     return this.roam(racer, now);
+  }
+
+  /** The nearest kart in play infected (or healthy), none: null (nothing allocated) */
+  private nearest(from: Racer, infected: boolean): Racer | null {
+    let best: Racer | null = null;
+    let bestDist = Infinity;
+    for (const racer of this.host.active()) {
+      if (racer === from || this.infected.has(racer) !== infected) {
+        continue;
+      }
+      const dist = Math.hypot(racer.x - from.x, racer.y - from.y);
+      if (dist < bestDist) {
+        best = racer;
+        bestDist = dist;
+      }
+    }
+    return best;
+  }
+
+  /**
+   * The hunt's plan, once a tick: each infected AI's prey (the nearest healthy kart),
+   * its rank among those after the same prey (the nearest first; the karts' order
+   * between equals: the same on every run)
+   */
+  private plan(now: number) {
+    if (now === this.planAt) {
+      return;
+    }
+    this.planAt = now;
+    const hunters = this.hunters;
+    hunters.length = 0;
+    for (const racer of this.host.active()) {
+      if (racer.ai && this.infected.has(racer)) {
+        hunters.push(racer);
+        this.preyOf.set(racer, this.nearest(racer, false));
+      }
+    }
+    // (index loops: nothing allocated a tick)
+    for (let i = 0; i < hunters.length; i++) {
+      const hunter = hunters[i];
+      const prey = this.preyOf.get(hunter);
+      let rank = 0;
+      if (prey) {
+        const dist = Math.hypot(hunter.x - prey.x, hunter.y - prey.y);
+        // eslint-disable-next-line unicorn/no-for-loop
+        for (let j = 0; j < hunters.length; j++) {
+          const other = hunters[j];
+          if (j === i || this.preyOf.get(other) !== prey) {
+            continue;
+          }
+          const d = Math.hypot(other.x - prey.x, other.y - prey.y);
+          if (d < dist || (d === dist && j < i)) {
+            rank++;
+          }
+        }
+      }
+      this.rankOf.set(hunter, rank);
+    }
+  }
+
+  /** Where a hunter of this rank goes after its prey (see LEAD...STRIKE) */
+  private hunt(racer: Racer, prey: Racer, rank: number): Point {
+    const dist = Math.hypot(prey.x - racer.x, prey.y - racer.y);
+    if (rank === 0 || dist < STRIKE) {
+      return ahead(prey, LEAD);
+    }
+    if (rank === 1) {
+      // (where it will be when this one gets there: its way cut)
+      const ticks = Math.min(CUT_MOST, dist / Math.max(0.5, racer.speed));
+      return ahead(prey, ticks);
+    }
+    if (rank === 2) {
+      // (from the middle's side: the prey pushed toward the dome's wall)
+      const { arena } = this.host;
+      const dx = arena.x - prey.x;
+      const dy = arena.y - prey.y;
+      const length = Math.hypot(dx, dy);
+      if (length > HERD) {
+        return {
+          x: prey.x + (dx / length) * HERD,
+          y: prey.y + (dy / length) * HERD,
+        };
+      }
+      return ahead(prey, LEAD);
+    }
+    // (from its sides, the one then the other, a little ahead of it)
+    const side = rank % 2 === 0 ? 1 : -1;
+    const sin = Math.sin(prey.angle);
+    const cos = Math.cos(prey.angle);
+    return {
+      x: prey.x + sin * LEAD + cos * FLANK * side,
+      y: prey.y + cos * LEAD - sin * FLANK * side,
+    };
   }
 
   private roam(racer: Racer, now: number): Point {
@@ -350,6 +461,7 @@ export class VirusMode implements ArenaMode {
 
   shift(_pausedAt: number, waited: number) {
     this.dripAt += waited;
+    this.planAt = -1;
     shiftWander(this.wander, waited);
     this.puffs.shift(waited);
   }
