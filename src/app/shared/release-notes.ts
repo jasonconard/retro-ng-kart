@@ -15,6 +15,18 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.58",
+    date: "2026-12-20",
+    notes: [
+      "Arènes : les sept jeux se jouent sur l'île : Bataille, Survie, Bombe, Épidémie, Zone, Drapeau et le nouveau mode Peinture.",
+      "Peinture : deux équipes de quatre peignent le sol de leur couleur avec leur kart et leurs objets. On roule plus vite sur sa couleur, et l'équipe qui a peint le plus de surface gagne.",
+      "En ligne : on peut jouer à plusieurs à tous les jeux d'arène, et un invité peut proposer une partie à l'hôte.",
+      "Arènes : nouveaux écrans de choix du jeu, de pause et de scores. Les pilotes ont leur nom et leur avatar au-dessus du kart, et un compteur Geiger crépite quand un contaminé approche.",
+      "Survie : un dôme rouge montre la zone qui se resserre, et les météorites visent là où tu vas. Drapeau : tu dois récupérer ton drapeau avant de marquer. Épidémie : les contaminés t'encerclent.",
+      "Nouveaux sons pour les objets, et la glace de la Patinoire glisse aussi en arène.",
+    ],
+  },
+  {
     version: "0.1.57",
     date: "2026-12-19",
     notes: [
