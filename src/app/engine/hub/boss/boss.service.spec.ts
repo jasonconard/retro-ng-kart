@@ -8,25 +8,42 @@ import {
 import { ChallengeService } from "../challenges/challenge.service";
 import { NoticeService } from "../notices/notice.service";
 import { BOSSES_STORAGE_KEY, bossBeaten } from "./boss-catalog";
-import { BossService } from "./boss.service";
+import { BOSS_RULE, BossService } from "./boss.service";
+
+/** The carnet of a zone all found (its places and its animals) */
+const zoneFound = (zone: string) => ({
+  places: Object.fromEntries(
+    CARNET_PLACES.filter((place) => place.region === zone).map((place) => [
+      place.id,
+      { at: 0, clock: "", weather: "" },
+    ])
+  ),
+  species: Object.fromEntries(
+    CARNET_COUNTED_SPECIES.filter(
+      (kind) => faunaRegion(kind.group) === zone
+    ).map((kind) => [kind.id, { at: 0, clock: "", weather: "" }])
+  ),
+});
 
 describe("BossService", () => {
   let award: ReturnType<typeof vi.fn>;
   let places: ReturnType<typeof signal<Record<string, unknown>>>;
   let species: ReturnType<typeof signal<Record<string, unknown>>>;
+  let medals: ReturnType<typeof signal<Record<string, number>>>;
 
   beforeEach(() => {
     localStorage.removeItem(BOSSES_STORAGE_KEY);
     award = vi.fn();
     places = signal<Record<string, unknown>>({});
     species = signal<Record<string, unknown>>({});
+    medals = signal<Record<string, number>>({});
     TestBed.configureTestingModule({
       providers: [
         {
           provide: CarnetService,
           useValue: { places, species },
         },
-        { provide: ChallengeService, useValue: { award } },
+        { provide: ChallengeService, useValue: { award, medals } },
       ],
     });
   });
@@ -64,35 +81,42 @@ describe("BossService", () => {
     expect(bossBeaten("sand-serpent")).toBe(false);
   });
 
-  it("tells a boss opening once, on top of the notices", () => {
+  it("tells a boss opening once (its 3 challenges in bronze), on top of the notices", () => {
     const bosses = TestBed.inject(BossService);
     const notices = TestBed.inject(NoticeService);
     TestBed.tick();
     expect(notices.shown()).toEqual([]);
-    places.set(
-      Object.fromEntries(
-        CARNET_PLACES.filter((place) => place.region === "desert").map(
-          (place) => [place.id, { at: 0, clock: "", weather: "" }]
-        )
-      )
+    // (the zone all found: no longer enough)
+    const found = zoneFound("desert");
+    places.set(found.places);
+    species.set(found.species);
+    TestBed.tick();
+    expect(bosses.unlocked()).toEqual([]);
+    expect(notices.shown()).toEqual([]);
+    // (2 challenges out of 3: still asleep, how many told)
+    medals.set({ "trial-desert": 1, "drift-desert": 3, "carnet-desert": 3 });
+    TestBed.tick();
+    expect(bosses.unlocked()).toEqual([]);
+    expect(bosses.progress()["sand-serpent"]).toEqual({ done: 2, total: 3 });
+    expect(notices.shown()[0]).toEqual(
+      expect.objectContaining({
+        kind: "hint",
+        eyebrow: "Boss endormi · défis 2/3",
+        name: "Réussis les 3 défis en bronze",
+      })
     );
-    species.set(
-      Object.fromEntries(
-        CARNET_COUNTED_SPECIES.filter(
-          (kind) => faunaRegion(kind.group) === "desert"
-        ).map((kind) => [kind.id, { at: 0, clock: "", weather: "" }])
-      )
-    );
+    notices.clear();
+    medals.set({ ...medals(), "jump-desert": 1 });
     TestBed.tick();
     expect(bosses.guide()).toBe("sand-serpent");
     expect(notices.shown()[0]).toEqual(
       expect.objectContaining({
         kind: "boss",
         name: "Un boss vous attend…",
-        eyebrow: "Boss · Désert d'Ocre 80 %",
+        eyebrow: "Boss · Désert d'Ocre · défis 3/3",
       })
     );
-    places.set({ ...places() });
+    medals.set({ ...medals() });
     TestBed.tick();
     expect(
       [...notices.shown(), notices.waiting()].filter(
@@ -100,5 +124,59 @@ describe("BossService", () => {
       )
     ).toHaveLength(1);
     notices.clear();
+  });
+
+  it("keeps open a boss a former player had at 80 % of its zone", () => {
+    const found = zoneFound("desert");
+    places.set(found.places);
+    species.set(found.species);
+    // (a save of the former rule: no `rule`)
+    localStorage.setItem(
+      BOSSES_STORAGE_KEY,
+      JSON.stringify({ beaten: [], best: {}, announced: [] })
+    );
+    const bosses = TestBed.inject(BossService);
+    TestBed.tick();
+    expect(bosses.unlocked()).toEqual(["sand-serpent"]);
+    const saved = JSON.parse(localStorage.getItem(BOSSES_STORAGE_KEY)!);
+    expect(saved).toEqual(
+      expect.objectContaining({ kept: ["sand-serpent"], rule: BOSS_RULE })
+    );
+    // (told once: its opening's notice not again)
+    TestBed.inject(NoticeService).clear();
+  });
+
+  it("keeps open a boss already announced, a boss beaten", () => {
+    localStorage.setItem(
+      BOSSES_STORAGE_KEY,
+      JSON.stringify({ beaten: ["wukong"], announced: ["sand-serpent"] })
+    );
+    const bosses = TestBed.inject(BossService);
+    TestBed.tick();
+    expect(bosses.unlocked()).toEqual(["sand-serpent", "wukong"]);
+    expect(bosses.guide()).toBe("sand-serpent");
+  });
+
+  it("does not open a boss to a new player at 80 % once under the new rule", () => {
+    localStorage.setItem(
+      BOSSES_STORAGE_KEY,
+      JSON.stringify({ beaten: [], announced: [], kept: [], rule: BOSS_RULE })
+    );
+    const found = zoneFound("desert");
+    places.set(found.places);
+    species.set(found.species);
+    const bosses = TestBed.inject(BossService);
+    TestBed.tick();
+    expect(bosses.unlocked()).toEqual([]);
+  });
+
+  it("a beaten boss stays open (whatever its challenges)", () => {
+    const bosses = TestBed.inject(BossService);
+    TestBed.tick();
+    expect(bosses.unlocked()).toEqual([]);
+    bosses.defeated("wukong", 60_000);
+    TestBed.tick();
+    expect(bosses.unlocked()).toEqual(["wukong"]);
+    TestBed.inject(NoticeService).clear();
   });
 });

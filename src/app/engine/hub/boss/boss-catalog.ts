@@ -1,5 +1,10 @@
 import { PowerId } from "../../models/power";
 import type { CarnetRegionId } from "../carnet/carnet-catalog";
+import {
+  CHALLENGES,
+  Challenge,
+  ChallengeKind,
+} from "../challenges/challenge-catalog";
 import type { ZoneProgress } from "../notices/notice.service";
 
 /**
@@ -15,7 +20,7 @@ export type BossId = "sand-serpent" | "wukong";
 export interface BossInfo {
   id: BossId;
   name: string;
-  /** The notebook's zone whose discoveries unlock it (carnet-catalog.ts) */
+  /** The notebook's zone (carnet-catalog.ts) whose challenges unlock it (challenge-catalog.ts) */
   zone: CarnetRegionId;
   /** Coins given at its first defeat */
   coins: number;
@@ -47,8 +52,24 @@ export interface BossInfo {
   powers: readonly { power: PowerId; weight: number }[];
 }
 
-/** A boss's arena unlocks once this share of its zone is found (places + animals) */
-export const BOSS_UNLOCK_SHARE = 0.8;
+/**
+ * A boss's arena unlocks once its zone's challenges all have a medal, bronze at least:
+ * its time trial, its drift, its jump (the notebook's challenge, the discoveries and
+ * the races left out)
+ */
+export const BOSS_CHALLENGE_KINDS: readonly ChallengeKind[] = [
+  "trial",
+  "drift",
+  "jump",
+];
+/** The medal each of them needs: 1 bronze (challenge-catalog.ts medalOf) */
+export const BOSS_CHALLENGE_MEDAL = 1;
+/**
+ * The former rule (up to v0.1.59): the arena open once this share of its zone was
+ * found (places + animals). Only to keep a boss open to whom had it so: BossService's
+ * save, once, at the first start under the new rule
+ */
+export const LEGACY_UNLOCK_SHARE = 0.8;
 
 export const BOSSES: readonly BossInfo[] = [
   {
@@ -111,11 +132,46 @@ export function zoneShare(progress: Pick<ZoneProgress, "places" | "animals">) {
     : 0;
 }
 
-/** The boss of that zone unlocked (its arena on the island, its marker on the map) */
-export function bossUnlocked(
+/** The former rule: the zone found at LEGACY_UNLOCK_SHARE (its places and animals) */
+export function legacyBossUnlocked(
   progress: Pick<ZoneProgress, "places" | "animals">
 ): boolean {
-  return zoneShare(progress) >= BOSS_UNLOCK_SHARE - 1e-9;
+  return zoneShare(progress) >= LEGACY_UNLOCK_SHARE - 1e-9;
+}
+
+/** The challenges that wake a zone's boss (BOSS_CHALLENGE_KINDS) */
+export function bossChallenges(zone: CarnetRegionId): Challenge[] {
+  return CHALLENGES.filter(
+    (challenge) =>
+      challenge.region === zone && BOSS_CHALLENGE_KINDS.includes(challenge.kind)
+  );
+}
+
+/** A zone's boss challenges with their medal (bronze at least) / in all (« 2/3 ») */
+export function bossChallengeProgress(
+  zone: CarnetRegionId,
+  medals: Readonly<Record<string, number>>
+): { done: number; total: number } {
+  const challenges = bossChallenges(zone);
+  return {
+    done: challenges.filter(
+      (challenge) => (medals[challenge.id] ?? 0) >= BOSS_CHALLENGE_MEDAL
+    ).length,
+    total: challenges.length,
+  };
+}
+
+/**
+ * The boss of that zone unlocked by its challenges (its arena on the island, its
+ * marker on the map): all of them with a medal, bronze at least; a zone without
+ * any: never. (A boss kept from the former rule or beaten: BossService.unlocked)
+ */
+export function bossUnlocked(
+  zone: CarnetRegionId,
+  medals: Readonly<Record<string, number>>
+): boolean {
+  const { done, total } = bossChallengeProgress(zone, medals);
+  return total > 0 && done === total;
 }
 
 /** An object from the boss's own boxes (`random`: 0..1) */

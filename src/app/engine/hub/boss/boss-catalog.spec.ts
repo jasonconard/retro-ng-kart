@@ -1,15 +1,19 @@
 import {
   BOSSES,
-  BOSS_UNLOCK_SHARE,
+  BOSS_CHALLENGE_KINDS,
+  LEGACY_UNLOCK_SHARE,
   HEAVY_DAMAGE,
   HIT_DAMAGE,
   PLAYER_MAX_HP,
   PLAYER_MIN_HP,
   bossBeaten,
+  bossChallengeProgress,
+  bossChallenges,
   bossInfo,
   bossUnlocked,
   decodeBossArenas,
   drawBossPower,
+  legacyBossUnlocked,
   playerBossHp,
   zoneShare,
 } from "./boss-catalog";
@@ -20,23 +24,79 @@ const progress = (places: number, animals: number) => ({
 });
 
 describe("boss-catalog", () => {
-  it("unlocks a boss at 80 % of its zone (places and animals together)", () => {
-    expect(BOSS_UNLOCK_SHARE).toBe(0.8);
+  it("unlocks a boss once its zone's 3 challenges have bronze", () => {
+    expect(BOSS_CHALLENGE_KINDS).toEqual(["trial", "drift", "jump"]);
+    expect(bossUnlocked("desert", {})).toBe(false);
+    expect(
+      bossUnlocked("desert", {
+        "trial-desert": 1,
+        "drift-desert": 1,
+        "jump-desert": 1,
+      })
+    ).toBe(true);
+    // (silver, gold: as good)
+    expect(
+      bossUnlocked("desert", {
+        "trial-desert": 3,
+        "drift-desert": 2,
+        "jump-desert": 1,
+      })
+    ).toBe(true);
+    // (another zone's medals: not its own)
+    expect(
+      bossUnlocked("sakura", {
+        "trial-desert": 1,
+        "drift-desert": 1,
+        "jump-desert": 1,
+      })
+    ).toBe(false);
+  });
+
+  it("2 challenges out of 3: no boss, its progress told", () => {
+    const medals = { "trial-desert": 2, "jump-desert": 1, "drift-desert": 0 };
+    expect(bossUnlocked("desert", medals)).toBe(false);
+    expect(bossChallengeProgress("desert", medals)).toEqual({
+      done: 2,
+      total: 3,
+    });
+  });
+
+  it("the notebook's challenge does not count", () => {
+    const medals = { "trial-desert": 1, "drift-desert": 1, "carnet-desert": 3 };
+    expect(bossUnlocked("desert", medals)).toBe(false);
+    expect(bossChallengeProgress("desert", medals).done).toBe(2);
+    expect(
+      bossChallenges("desert").some((challenge) => challenge.kind === "carnet")
+    ).toBe(false);
+  });
+
+  it("each boss's zone has its 3 challenges (a time trial, a drift, a jump)", () => {
+    for (const boss of BOSSES) {
+      expect(
+        bossChallenges(boss.zone)
+          .map((challenge) => challenge.kind)
+          .sort()
+      ).toEqual(["drift", "jump", "trial"]);
+    }
+    expect(BOSSES.map((boss) => [boss.id, boss.zone])).toEqual([
+      ["sand-serpent", "desert"],
+      ["wukong", "sakura"],
+    ]);
+  });
+
+  it("the former rule: 80 % of its zone (places and animals together)", () => {
+    expect(LEGACY_UNLOCK_SHARE).toBe(0.8);
     expect(zoneShare(progress(8, 7))).toBeCloseTo(0.75);
-    expect(bossUnlocked(progress(8, 7))).toBe(false);
-    expect(bossUnlocked(progress(10, 6))).toBe(true);
-    expect(bossUnlocked(progress(6, 10))).toBe(true);
-    expect(bossUnlocked(progress(10, 10))).toBe(true);
+    expect(legacyBossUnlocked(progress(8, 7))).toBe(false);
+    expect(legacyBossUnlocked(progress(10, 6))).toBe(true);
+    expect(legacyBossUnlocked(progress(6, 10))).toBe(true);
     // (an empty zone: never)
     expect(
-      bossUnlocked({
+      legacyBossUnlocked({
         places: { found: 0, total: 0 },
         animals: { found: 0, total: 0 },
       })
     ).toBe(false);
-    expect(BOSSES[0]).toEqual(
-      expect.objectContaining({ id: "sand-serpent", zone: "desert" })
-    );
   });
 
   it("gives the player 3 to 7 hearts by weight, accessory and talent", () => {

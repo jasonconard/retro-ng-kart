@@ -2,8 +2,8 @@
 The bosses' arenas (island.json's "bosses"): a flat, clear disc of the island where a
 boss fight is played under a dome, as the races of the island (hub-boss.ts). The first
 one: the Sand Serpent's (« Serpent des sables »), in the great desert (the notebook's
-« desert » zone: the fight unlocks there once 80 % of its places and animals are found,
-boss-catalog.ts).
+« desert » zone: the fight unlocks there once its time trial, drift and jump challenges
+have a bronze medal at least, boss-catalog.ts).
 
 The disc is chosen among the desert's points (the biome as exported) whose whole disc
 of ARENA_RADIUS + MARGIN px is desert, off the roads, the water, the lava and the

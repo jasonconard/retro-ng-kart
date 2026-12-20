@@ -211,7 +211,7 @@ export class HubMapComponent {
           ]
         : [];
     });
-    // (the bosses' arenas open: their zone found enough)
+    // (the bosses' arenas open: their zone's 3 challenges in bronze)
     const open = this.bosses.unlocked();
     const bosses: MapPoi[] = decodeBossArenas(info.bosses)
       .filter((arena) => open.includes(arena.id as BossId))

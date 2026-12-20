@@ -731,7 +731,7 @@ export class HubPageComponent implements OnDestroy {
       this.hub.setLook(this.state.kartLook());
       untracked(() => this.multi.lookChanged());
     });
-    // The bosses open on the island (their zone found enough), the garage's accessory
+    // The bosses open on the island (their zone's 3 challenges in bronze), the garage's accessory
     // (its defence: the fights' health points)
     effect(() => this.hub.setBosses(this.bosses.unlocked()));
     // The open boss not beaten yet: its arena's guide at the top (« Arène du boss »)

@@ -968,7 +968,7 @@ export class HubService implements HubDebugHost {
   private arenas: HubArena[] = [];
   /**
    * The bosses' arenas (island.json's "bosses", boss/boss-catalog.ts), the ones open
-   * (their zone found enough: the page's BossService), their marks on the ground; the
+   * (their zone's 3 challenges in bronze: the page's BossService), their marks on the ground; the
    * kart driving into one's middle: `bossEntered` (once, until it has left it)
    */
   private bossArenas: BossArena[] = [];
@@ -4575,7 +4575,7 @@ export class HubService implements HubDebugHost {
     this.gadget = gadget;
   }
 
-  /** The bosses open (their zone found enough: BossService.unlocked) */
+  /** The bosses open (their zone's 3 challenges in bronze: BossService.unlocked) */
   setBosses(ids: readonly string[]) {
     this.bossOpen = [...ids];
     this.syncBossMarkers();
