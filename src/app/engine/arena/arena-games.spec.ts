@@ -238,3 +238,62 @@ describe("the arena's games on the Toit Néon's façade", () => {
     expect(marks[0].position.z).toBeLessThan(-50);
   });
 });
+
+describe("SurvivalMode", () => {
+  /** A kart at (0, -100) driving on toward +y at 1 px a step, a shot at it launched */
+  function shotAt(open: (x: number, y: number) => boolean = () => true) {
+    const racer = kart(0, -100, false);
+    racer.angle = 0;
+    racer.speed = 1;
+    racer.h = 0;
+    const h = { ...host([racer]), open };
+    const survival = new SurvivalMode(h, 60_000);
+    // (0.6: a shot at the kart, 95 % of the way, its spread)
+    vi.spyOn(Math, "random").mockReturnValue(0.6);
+    survival.tick(0);
+    survival.tick(1500);
+    vi.restoreAllMocks();
+    const marks = h.scene.children.filter(
+      (c): c is Mesh =>
+        c instanceof Mesh &&
+        (c.geometry as { type?: string }).type === "RingGeometry"
+    );
+    expect(marks.length).toBe(1);
+    // (the scene's y is the map's -y)
+    const at = { x: marks[0].position.x, y: -marks[0].position.y };
+    return { racer, h, survival, at };
+  }
+
+  it("leads a kart: its meteor lands where it will be if it drives on", () => {
+    const { racer, h, survival, at } = shotAt();
+    // (1.7 s at 1 px a step: ~100 px further, give or take its spread)
+    expect(at.y).toBeGreaterThan(-20);
+    expect(at.y).toBeLessThan(10);
+    expect(Math.abs(at.x)).toBeLessThan(10);
+    // Driven on: crushed; the shot counted near it
+    racer.y += 102;
+    vi.spyOn(Math, "random").mockReturnValue(0.99);
+    survival.tick(3200);
+    vi.restoreAllMocks();
+    expect(h.out).toEqual([racer]);
+    expect(survival.shots).toEqual({ fired: 1, hit: 1, near: 1 });
+  });
+
+  it("is dodged by a kart that brakes or turns", () => {
+    const { racer, h, survival } = shotAt();
+    // (stopped half-way)
+    racer.y += 50;
+    vi.spyOn(Math, "random").mockReturnValue(0.99);
+    survival.tick(3200);
+    vi.restoreAllMocks();
+    expect(h.out).toEqual([]);
+    expect(survival.shots.fired).toBe(1);
+    expect(survival.shots.hit).toBe(0);
+  });
+
+  it("stops its lead at a wall on the kart's way", () => {
+    const { at } = shotAt((_x, y) => y < -50);
+    expect(at.y).toBeLessThan(-50 + 10);
+    expect(at.y).toBeGreaterThan(-80);
+  });
+});

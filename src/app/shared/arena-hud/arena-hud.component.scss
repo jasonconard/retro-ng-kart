@@ -40,6 +40,23 @@ $white: #f2f6fa;
   --slot-space: 90px;
 }
 
+// (a wide pill (the Peinture's and the Drapeau's teams, the Bombe's holder): the
+// column never above its foot, its gauge — beside a map top left on a phone in
+// landscape, its top the map's —, the band all the width)
+// (upright on a phone: its own places, below)
+@media not all and #{$portrait} {
+  :host(.game-paint),
+  :host(.game-flag),
+  :host(.game-bomb) {
+    --arena-band-side: 0px;
+    --arena-news-wrap: nowrap;
+    --col-top: max(
+      var(--arena-col-top, 0px),
+      calc(var(--safe-top, 0px) + 66px)
+    );
+  }
+}
+
 // A phone held upright. The page's map top left (a touch screen: hub-page sets
 // --arena-map-bottom, --arena-col-top and --arena-map-left: 1): the band under it,
 // the column under the map and under all that sits in the middle (the band's pill,
@@ -102,8 +119,8 @@ $white: #f2f6fa;
 .band {
   position: absolute;
   top: var(--band-top);
-  left: 0;
-  right: 0;
+  left: var(--arena-band-side, 0px);
+  right: var(--arena-band-side, 0px);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -344,7 +361,8 @@ $white: #f2f6fa;
   font-weight: 900;
   font-style: italic;
   text-transform: uppercase;
-  white-space: nowrap;
+  white-space: var(--arena-news-wrap, nowrap);
+  text-align: center;
   color: $rr-ink;
   animation: news-in 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) both;
 

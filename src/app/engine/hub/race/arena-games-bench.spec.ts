@@ -12,6 +12,7 @@ import { RacerService } from "../../services/racer.service";
 import { PowerHost, Powers } from "../../world/powers";
 import { BombHud } from "../../arena/arena-hud";
 import { PaintMode } from "../../arena/paint";
+import { SurvivalMode } from "../../arena/survival";
 import { TunnelTerrain } from "../hub-tunnels";
 import { Island } from "../island";
 import { HubArena, loadArenas } from "./hub-arena-data";
@@ -146,6 +147,14 @@ interface GameFigures {
    * zero aside, the healthy to the end counted to the end), the healthy at the end */
   healthyLife?: number;
   healthyEnd?: number;
+  /** The Survie: the karts' mean time before crushed (s; the survivors counted to
+   * the end), the survivors at the end; the meteors aimed at a kart landed (those
+   * whose kart was still in play), within its blast, within twice it (%) */
+  life?: number;
+  survivors?: number;
+  shots?: number;
+  shotsHit?: number;
+  shotsNear?: number;
 }
 
 /** Each game's own figure, its name in the report */
@@ -340,6 +349,11 @@ describe.each(ARENAS)("Jeux d'arène sur l'île, %s", (ARENA) => {
     };
     const start = performance.now();
     const run = new HubBattle(arena, rules, racers, host, start);
+    if (game === "survival") {
+      // (the Survie watched to its end: the player's kart, an AI here, crushed
+      // doesn't end it; one kart left or the time up do)
+      run.humans = new Set([{ outAt: -1 } as Racer]);
+    }
     racerService.obstacle = (racer, x, y) => run.blocks(racer, x, y);
     for (const racer of racers) {
       racerService.resetHeight(racer);
@@ -486,6 +500,7 @@ describe.each(ARENAS)("Jeux d'arène sur l'île, %s", (ARENA) => {
     const lives = healthy.map(
       (standing) => standing.facts?.infectedAt ?? length
     );
+    const shots = game === "survival" ? (playing as SurvivalMode).shots : null;
     run.play(null);
     powers?.dispose?.();
     racerService.terrain = null;
@@ -524,6 +539,26 @@ describe.each(ARENAS)("Jeux d'arène sur l'île, %s", (ARENA) => {
             healthyEnd: healthy.filter(
               (standing) => standing.facts?.infectedAt === undefined
             ).length,
+          }
+        : {}),
+      ...(shots
+        ? {
+            life:
+              Math.round(
+                racers.reduce(
+                  (sum, racer) =>
+                    sum + (racer.outAt >= 0 ? racer.outAt : length),
+                  0
+                ) /
+                  racers.length /
+                  100
+              ) / 10,
+            survivors: racers.filter((racer) => racer.outAt < 0).length,
+            shots: shots.fired,
+            shotsHit: Math.round((shots.hit / Math.max(1, shots.fired)) * 100),
+            shotsNear: Math.round(
+              (shots.near / Math.max(1, shots.fired)) * 100
+            ),
           }
         : {}),
     };

@@ -8,6 +8,7 @@ import {
   RingGeometry,
   Vector3,
 } from "three";
+import { normalizeAngle } from "../ai/ai-driver";
 import { Point } from "../models/point";
 import { Racer } from "../models/racer";
 import { LowPolyBuilder } from "../world/lowpoly";
@@ -38,6 +39,21 @@ const MARKER = 14;
 /** Time between two meteors (ms): at the start, at the end */
 const EVERY_START = 650;
 const EVERY_END = 180;
+/**
+ * A shot at a kart lands where it will be (map pixels, a physics step's ms): driving
+ * on as it does (its speed, its heading, part of its turn: TURN_SHARE, TURN_MOST degrees
+ * a step at most), stopped by a wall, over LEAD_LEAST..LEAD_MOST of the fall's time (it
+ * may brake, turn), LEAD_SPREAD round it at most: hit if it drives on, dodged if it
+ * swerves, brakes, turns back
+ */
+const STEP_TIME = 1000 / 60;
+const LEAD_LEAST = 0.8;
+const LEAD_MOST = 1.05;
+const TURN_SHARE = 0.5;
+const TURN_MOST = 4;
+const LEAD_SPREAD = 9;
+/** Its way ahead walked in so many stretches (the walls on it) */
+const LEAD_STRETCHES = 12;
 /** Aimed: near the middle, at a kart, anywhere in the safe zone */
 const AIM_MIDDLE = 0.5;
 const AIM_KART = 0.25;
@@ -57,6 +73,8 @@ const UNSEEN = 0.3;
 const WANDER_TIME = 2500;
 /** A meteor dodged (the scores' stat, read only): landed this close to the player, missed */
 const DODGED = BLAST * 3;
+/** A shot at a kart landed close to it (the bench's figure, read only): this close (map pixels) */
+const SHOT_NEAR = BLAST * 2;
 
 interface Meteor {
   x: number;
@@ -67,12 +85,22 @@ interface Meteor {
   trailAt: number;
   /** 0..1: the AIs below UNSEEN don't see it */
   seen: number;
+  /** The kart it was aimed at, if any (counted only: `shots`) */
+  target: Racer | null;
+}
+
+/** The shots at a kart (counted only, for the bench): landed, within BLAST, within SHOT_NEAR */
+export interface SurvivalShots {
+  fired: number;
+  hit: number;
+  near: number;
 }
 
 /**
  * Survival: meteors fall on the arena, more often on its middle (the karts are pushed
  * to take risks), and the safe zone shrinks (a red dome: safe-dome.ts): outside it, the meteors aim
- * at you. Crushed: out. The last one standing (or all the survivors at the end) wins.
+ * at you. Those aimed at a kart lead it (`ahead`): driving on is no shelter, it has to
+ * swerve, brake, turn back. Crushed: out. The last one standing (or all the survivors at the end) wins.
  * Online, the host draws the meteors and crushes the karts; the guests are told the
  * meteors falling (`snapshot`, `follow`), their blasts shown, the knock-outs the host's.
  */
@@ -84,6 +112,8 @@ export class SurvivalMode implements ArenaMode {
   private next = 0;
   /** The meteors that landed near the player and missed it (counted only) */
   private dodged = 0;
+  /** The meteors aimed at a kart still in play when they landed (counted only) */
+  readonly shots: SurvivalShots = { fired: 0, hit: 0, near: 0 };
   private readonly outsideSince = new Map<Racer, number>();
   private readonly wander = new Map<Racer, { point: Point; until: number }>();
   private radius: number;
@@ -101,7 +131,7 @@ export class SurvivalMode implements ArenaMode {
     this.puffs = new Puffs(host.scene);
     // The safe zone's edge: a red dome in the arena's, shrinking with it (in the
     // scene from the start: compiled with the race's)
-    this.dome = new SafeDome(host.scene);
+    this.dome = new SafeDome(host.scene, (x, y) => host.heightAt(x, y));
   }
 
   /** The safe zone's radius at this time */
@@ -134,7 +164,8 @@ export class SurvivalMode implements ArenaMode {
         ? Math.min(1, this.host.elapsed(now) / this.duration)
         : 0.5;
       this.next = now + EVERY_START + (EVERY_END - EVERY_START) * t;
-      this.launch(now, this.aim(active));
+      const aim = this.aim(active);
+      this.launch(now, aim, Math.random(), aim.target);
     }
     // Out of the safe zone: the meteors come for you
     for (const racer of active) {
@@ -148,7 +179,7 @@ export class SurvivalMode implements ArenaMode {
       this.outsideSince.set(racer, since);
       if (now - since >= OUTSIDE_EVERY) {
         this.outsideSince.set(racer, now);
-        this.launch(now, { x: racer.x, y: racer.y });
+        this.launch(now, this.ahead(racer, FALL), Math.random(), racer);
       }
     }
     this.landAll(now);
@@ -170,7 +201,7 @@ export class SurvivalMode implements ArenaMode {
   }
 
   /** Where the next meteor falls: mostly near the middle */
-  private aim(active: Racer[]): Point {
+  private aim(active: Racer[]): Point & { target: Racer | null } {
     const { arena } = this.host;
     const roll = Math.random();
     if (roll < AIM_MIDDLE) {
@@ -182,14 +213,12 @@ export class SurvivalMode implements ArenaMode {
       return {
         x: arena.x + Math.cos(a) * Math.min(r, this.radius),
         y: arena.y + Math.sin(a) * Math.min(r, this.radius),
+        target: null,
       };
     }
     if (roll < AIM_MIDDLE + AIM_KART && active.length > 0) {
       const racer = active[Math.floor(Math.random() * active.length)];
-      return {
-        x: racer.x + Math.sin(racer.angle) * racer.speed * 25,
-        y: racer.y + Math.cos(racer.angle) * racer.speed * 25,
-      };
+      return { ...this.ahead(racer, FALL), target: racer };
     }
     const walls = this.host.wallSpots ?? [];
     if (roll < AIM_MIDDLE + AIM_KART + AIM_WALL && walls.length > 0) {
@@ -197,9 +226,53 @@ export class SurvivalMode implements ArenaMode {
       return {
         x: spot.x + (Math.random() * 2 - 1) * WALL_SPREAD,
         y: spot.y + (Math.random() * 2 - 1) * WALL_SPREAD,
+        target: null,
       };
     }
-    return randomPoint({ ...arena, radius: this.radius }, 0.95);
+    return {
+      ...randomPoint({ ...arena, radius: this.radius }, 0.95),
+      target: null,
+    };
+  }
+
+  /**
+   * Where a kart will be in `time` ms if it drives on as it does (its speed, its
+   * heading, part of its turn), give or take (LEAD_*): stopped by a wall or the
+   * floor's edge on its way
+   */
+  private ahead(racer: Racer, time: number): Point {
+    const { arena } = this.host;
+    const steps =
+      (time / STEP_TIME) *
+      (LEAD_LEAST + (LEAD_MOST - LEAD_LEAST) * Math.random());
+    const most = TURN_MOST;
+    const turn =
+      ((Math.max(
+        -most,
+        Math.min(most, normalizeAngle(racer.rotation - racer.prevRotation))
+      ) *
+        TURN_SHARE *
+        Math.PI) /
+        180) *
+      (steps / LEAD_STRETCHES);
+    const stretch = (racer.speed * steps) / LEAD_STRETCHES;
+    let { x, y, angle } = racer;
+    for (let i = 0; i < LEAD_STRETCHES; i++) {
+      angle += turn;
+      const nx = x + Math.sin(angle) * stretch;
+      const ny = y + Math.cos(angle) * stretch;
+      if (
+        Math.hypot(nx - arena.x, ny - arena.y) > arena.radius * 0.95 ||
+        !this.host.open(nx, ny)
+      ) {
+        break;
+      }
+      x = nx;
+      y = ny;
+    }
+    const a = Math.random() * Math.PI * 2;
+    const r = Math.sqrt(Math.random()) * LEAD_SPREAD;
+    return { x: x + Math.cos(a) * r, y: y + Math.sin(a) * r };
   }
 
   /** A meteor and its shadow on the ground (its own materials) */
@@ -232,7 +305,12 @@ export class SurvivalMode implements ArenaMode {
     return { mesh, marker };
   }
 
-  private launch(now: number, target: Point, seen = Math.random()) {
+  private launch(
+    now: number,
+    target: Point,
+    seen = Math.random(),
+    aimedAt: Racer | null = null
+  ) {
     const ground = this.host.heightAt(target.x, target.y);
     const { mesh, marker } = this.meteorMeshes();
     // (on an anti-gravity section: on its surface, turned to it)
@@ -250,6 +328,7 @@ export class SurvivalMode implements ArenaMode {
       marker,
       trailAt: 0,
       seen,
+      target: aimedAt,
     });
   }
 
@@ -261,6 +340,13 @@ export class SurvivalMode implements ArenaMode {
       this.puffs.blast(now, p.x, -p.y, p.z, "fire", 1.2);
     } else {
       this.puffs.blast(now, meteor.x, meteor.y, ground, "fire", 1.2);
+    }
+    const aimed = meteor.target;
+    if (aimed && aimed.outAt < 0) {
+      const off = Math.hypot(aimed.x - meteor.x, aimed.y - meteor.y);
+      this.shots.fired++;
+      this.shots.hit += off < BLAST ? 1 : 0;
+      this.shots.near += off < SHOT_NEAR ? 1 : 0;
     }
     // (a guest: the host crushes the karts)
     for (const racer of this.host.follower ? [] : this.host.active()) {
