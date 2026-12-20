@@ -15,6 +15,15 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.59",
+    date: "2026-12-20",
+    notes: [
+      "Survie : hors de la zone, les météorites tombent en rafale et suivent ta trajectoire. On n'y tient que quelques secondes.",
+      "Épidémie : les pilotes changent de tactique en cours de partie : ils tournent dans un sens ou dans l'autre, coupent par le centre ou vont chercher une boîte.",
+      "Épidémie : des boîtes donnent une carotte ou un hamburger aux sains pour fuir, et une potion aux contaminés. Sa flaque verte contamine qui roule dedans.",
+    ],
+  },
+  {
     version: "0.1.58",
     date: "2026-12-20",
     notes: [
