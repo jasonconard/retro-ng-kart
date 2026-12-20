@@ -1,5 +1,8 @@
 import { ComponentFixture, TestBed } from "@angular/core/testing";
-import { HubArenaChoiceComponent } from "./hub-arena-choice.component";
+import {
+  HubArenaChoiceComponent,
+  revealOffset,
+} from "./hub-arena-choice.component";
 import { MenuStateService } from "../../../menu/menu-state.service";
 import { AudioService } from "../../../engine/services/audio.service";
 import { DriverService } from "../../../engine/services/driver.service";
@@ -256,5 +259,22 @@ describe("HubArenaChoiceComponent", () => {
     await fixture.whenStable();
     expect(element.querySelectorAll(".keys .pad-glyph").length).toBe(5);
     expect(element.querySelector(".keys kbd")).toBeNull();
+  });
+});
+
+describe("revealOffset (the selection kept in sight in a short panel)", () => {
+  const box = { top: 100, bottom: 400 };
+
+  it("leaves an item already seen", () => {
+    expect(revealOffset({ top: 150, bottom: 200 }, box)).toBe(0);
+  });
+
+  it("scrolls down to an item under the box, up to one above it", () => {
+    expect(revealOffset({ top: 380, bottom: 440 }, box)).toBe(48);
+    expect(revealOffset({ top: 60, bottom: 120 }, box)).toBe(-48);
+  });
+
+  it("shows the top of an item taller than the box", () => {
+    expect(revealOffset({ top: 150, bottom: 600 }, box)).toBe(42);
   });
 });

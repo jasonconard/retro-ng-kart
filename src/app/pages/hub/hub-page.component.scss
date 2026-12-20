@@ -506,13 +506,22 @@
     top: calc(var(--arena-band-top) + 60px);
   }
 
+  // (the map top left: the band under it, --arena-map-bottom, set below)
   @media (max-width: 760px) and (orientation: portrait) {
-    --arena-band-top: max(124px, calc(var(--safe-top, 0px) + 76px));
+    --arena-band-top: max(
+      124px,
+      calc(var(--safe-top, 0px) + 76px),
+      calc(var(--arena-map-bottom, 0px) + 12px)
+    );
 
     // (the Bombe yours: the pill goes up by the buttons — arena-hud's
     // :host(.game-bomb.target) —, the box follows it)
     &.arena-power-up {
-      --arena-band-top: max(52px, calc(var(--safe-top, 0px) + 8px));
+      --arena-band-top: max(
+        52px,
+        calc(var(--safe-top, 0px) + 8px),
+        calc(var(--arena-map-bottom, 0px) + 12px)
+      );
     }
   }
 }
@@ -789,6 +798,23 @@ $under-bar: calc(#{$top} + var(--bar) - 2px);
       width: 160px;
       height: 52px;
     }
+  }
+}
+
+// An arena game on a touch screen: the arena HUD (shared/arena-hud) off the map, which
+// is top left here (not on the mock-ups' right). Its left column (its pilots, its
+// board) under it; a phone in landscape, too short for that, beside it, under the
+// timer's pill. Upright, the band too (its pill is wider than the room beside the
+// map). The map on the right (buttons on the left) or hidden: their own places.
+.hub.touch:not(.buttons-left):not(.map-off) {
+  --arena-map-left: 1;
+  --arena-map-bottom: calc(#{$under-bar} + var(--map));
+  --arena-col-top: calc(#{$under-bar} + var(--map) + 12px);
+
+  @media (max-height: 520px) and (min-width: 740px) and (orientation: landscape) {
+    // (initial: arena-hud's own top, under the pill)
+    --arena-col-top: initial;
+    --arena-col-left: calc(#{$left} + var(--map) + 12px);
   }
 }
 

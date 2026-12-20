@@ -4,6 +4,7 @@ import {
   ElementRef,
   OnDestroy,
   afterNextRender,
+  afterRenderEffect,
   computed,
   inject,
   input,
@@ -50,6 +51,41 @@ const CHIPS: Record<ArenaGameInfo["id"], [string, string, string]> = {
   flag: ["2 équipes", "Le drapeau", "3 prises"],
   paint: ["2 équipes", "Ta couleur = vitesse", "Le plus peint"],
 };
+
+/**
+ * How far to scroll a box so that an item in it is wholly seen, with a margin
+ * (0: already seen); the item taller than the box: its top
+ */
+export function revealOffset(
+  item: { top: number; bottom: number },
+  box: { top: number; bottom: number },
+  margin = 8,
+): number {
+  const top = box.top + margin;
+  const bottom = box.bottom - margin;
+  if (item.top < top || item.bottom - item.top > bottom - top) {
+    return item.top - top;
+  }
+  return item.bottom > bottom ? item.bottom - bottom : 0;
+}
+
+/** The closest box that scrolls round an element (within the panel) */
+function scroller(element: HTMLElement, root: HTMLElement): HTMLElement | null {
+  for (
+    let box = element.parentElement;
+    box && box !== root;
+    box = box.parentElement
+  ) {
+    const overflow = getComputedStyle(box).overflowY;
+    if (
+      (overflow === "auto" || overflow === "scroll") &&
+      box.scrollHeight > box.clientHeight
+    ) {
+      return box;
+    }
+  }
+  return null;
+}
 
 /** A setting's icon (its badge) */
 const SETTING_ICONS: Record<string, string> = {
@@ -163,10 +199,61 @@ export class HubArenaChoiceComponent implements OnDestroy {
         .querySelector<HTMLElement>(".arena-choice")
         ?.focus({ preventScroll: true }),
     );
+    // (a short screen: the list and the card scroll. The game the keys or the pad
+    // pick is kept in sight in the list, its card shown from its top; the setting
+    // they change kept in sight in the card — the boxes only, never the page. At the
+    // opening: the chosen game only, the card from its top, its title seen)
+    let shown: string | null = null;
+    afterRenderEffect({
+      read: () => {
+        const game = this.game().id;
+        this.reveal(".game.selected");
+        if (shown !== null && shown !== game) {
+          this.toTop();
+        }
+        shown = game;
+      },
+    });
+    let changes = 0;
+    afterRenderEffect({
+      read: () => {
+        this.row();
+        this.values();
+        if (changes++ > 0) {
+          this.reveal(".param.focused");
+        }
+      },
+    });
   }
 
   ngOnDestroy() {
     this.sfx.setOverlay(false);
+  }
+
+  /** The card (or its body, upright) back to its top */
+  private toTop() {
+    for (const box of this.host.nativeElement.querySelectorAll<HTMLElement>(
+      ".card, .body",
+    )) {
+      box.scrollTop = 0;
+    }
+  }
+
+  /** An element of the panel wholly seen in the box that scrolls round it */
+  private reveal(selector: string) {
+    const root = this.host.nativeElement;
+    const item = root.querySelector<HTMLElement>(selector);
+    const box = item && scroller(item, root);
+    if (!item || !box) {
+      return;
+    }
+    const offset = revealOffset(
+      item.getBoundingClientRect(),
+      box.getBoundingClientRect(),
+    );
+    if (offset !== 0) {
+      box.scrollTop += offset;
+    }
   }
 
   /** "01".."06" */
