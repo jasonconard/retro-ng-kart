@@ -24,6 +24,7 @@ import {
   farModelFrom,
   farSplits,
   hasFarModel,
+  openModelCache,
   propCapacity,
   propModel,
   propSlot,
@@ -96,16 +97,26 @@ describe("hub props: the meshes' capacity", () => {
     props.dispose();
   });
 
-  it("shows every mesh to compile, then hides the empty ones again", () => {
+  it("holds the empty meshes hidden until their shaders are ready", () => {
     const parent = new Group();
     const props = new HubProps(fakeIsland(pines(5)), parent, 2600);
     props.update(300, 300, true);
-    let shown = 0;
-    props.compileAll(() => {
-      shown = meshes(parent).filter((mesh) => mesh.visible).length;
-    });
-    expect(shown).toBe(3);
+    const slots = props.holdEmpty();
+    expect(slots.length).toBe(2);
+    expect(props.heldCount).toBe(2);
+    expect(props.allMeshes().length).toBe(3);
+    // (a held mesh with props to draw: still hidden)
+    const held = props.meshAt(slots[0])!;
+    held.count = 3;
+    props.update(300, 300, true);
+    expect(held.visible).toBe(false);
+    // (the one drawn stays drawn)
     expect(meshes(parent).filter((mesh) => mesh.visible).length).toBe(1);
+    // (released: drawn as its props come)
+    for (const slot of slots) {
+      props.release(slot);
+    }
+    expect(props.heldCount).toBe(0);
     props.dispose();
   });
 });
@@ -499,5 +510,51 @@ describe("hub props: the pieces drawn in one mesh each", () => {
     // (the split mesh: the grandstand alone, not the tower, pits and gantry too)
     const all = propModel("tinastand");
     expect(triangles(full)).toBeLessThan(triangles(all));
+  });
+});
+
+describe("hub props: each type's whole model built once", () => {
+  it("cuts the same variants and poorer models from it as when built each time", () => {
+    const types = Object.keys(SPLIT_VARIANTS).slice(0, 6);
+    const made = (cached: boolean) => {
+      const close = cached ? openModelCache() : () => undefined;
+      try {
+        return types.flatMap((type) => [
+          propModel(type),
+          propModel(type, true, undefined, true),
+          ...SPLIT_VARIANTS[type].map((variant) =>
+            propModel(type, false, variant)
+          ),
+        ]);
+      } finally {
+        close();
+      }
+    };
+    const plain = made(false);
+    const cached = made(true);
+    expect(cached.length).toBe(plain.length);
+    cached.forEach((geometry, k) => {
+      const before = plain[k];
+      expect(geometry === null).toBe(before === null);
+      if (geometry && before) {
+        expect(Object.keys(geometry.attributes).sort()).toEqual(
+          Object.keys(before.attributes).sort()
+        );
+        for (const name of Object.keys(before.attributes)) {
+          expect([...geometry.getAttribute(name).array]).toEqual([
+            ...before.getAttribute(name).array,
+          ]);
+        }
+      }
+    });
+    // (each made its own: the mesh's attributes added to one never reach another)
+    const close = openModelCache();
+    const one = propModel(types[0]);
+    const two = propModel(types[0]);
+    close();
+    expect(one).not.toBe(two);
+    expect(one?.getAttribute("position")).not.toBe(
+      two?.getAttribute("position")
+    );
   });
 });

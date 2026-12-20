@@ -18793,12 +18793,70 @@ export function propModel(
   }
 }
 
+/** A type's whole model built (buildWholeModel), before its variants are cut from it */
+interface WholeModel {
+  geometry: BufferGeometry;
+  /** Its parts' marks per vertex (mask, wanted bit, motion; empty: no parts) */
+  marks: number[];
+  parts: boolean;
+}
+
+/**
+ * The whole models built while a layer's props are made (withModelCache): each type's
+ * built once, its variants' own meshes (SPLIT_VARIANTS) and poorer models cut from it,
+ * not built again each (a Mars base, Gorge rouage's works: a dozen times each):
+ * openModelCache
+ */
+let wholeModels: Map<string, WholeModel | null> | null = null;
+
+/**
+ * The types' whole models built once each from now (HubProps' constructor: all its
+ * meshes made at once), until the function returned is called (let go then)
+ */
+export function openModelCache(): () => void {
+  const outer = wholeModels;
+  wholeModels ??= new Map();
+  return () => {
+    wholeModels = outer;
+  };
+}
+
 /** A prop type's model, its own or its hand-made poorer one (`poor`): propModel */
 function buildPropModel(
   type: string,
   poor: (typeof FAR_MODELS)[string] | undefined,
   variant?: number
 ): BufferGeometry | null {
+  const key = `${type}|${poor ? "poor" : ""}|${lighterModels}`;
+  let whole = wholeModels?.get(key);
+  const cached = whole !== undefined;
+  if (!cached) {
+    whole = buildWholeModel(type, poor);
+    wholeModels?.set(key, whole);
+  }
+  if (!whole) {
+    return null;
+  }
+  const { geometry, marks, parts } = whole;
+  if (parts && variant === undefined && LOOSE_VARIANTS[type]) {
+    return withoutVariants(
+      geometry,
+      marks,
+      Object.keys(LOOSE_VARIANTS[type]).map(Number)
+    );
+  }
+  if (parts && variant !== undefined) {
+    return variantModel(geometry, marks, variant);
+  }
+  // (the cache's own kept as it is: the mesh adds its attributes to its copy)
+  return wholeModels ? geometry.clone() : geometry;
+}
+
+/** A type's whole model, its variants' parts all in, their marks beside */
+function buildWholeModel(
+  type: string,
+  poor: (typeof FAR_MODELS)[string] | undefined
+): WholeModel | null {
   const build = poor ? poor.model : MODELS[type];
   const fauna = poor ? undefined : FAUNA[type];
   if (!build && !fauna) {
@@ -18941,16 +18999,7 @@ function buildPropModel(
       new BufferAttribute(new Float32Array(members), 2)
     );
   }
-  if (parts && variant === undefined && LOOSE_VARIANTS[type]) {
-    return withoutVariants(
-      mesh.geometry,
-      marks,
-      Object.keys(LOOSE_VARIANTS[type]).map(Number)
-    );
-  }
-  return parts && variant !== undefined
-    ? variantModel(mesh.geometry, marks, variant)
-    : mesh.geometry;
+  return { geometry: mesh.geometry, marks, parts: !!parts };
 }
 
 /**
@@ -20389,6 +20438,11 @@ export class HubProps {
   private far: HubLandmarks | null = null;
   /** The props out of the camera's sight, not placed (hideWhere) */
   private hider: PropHider | null = null;
+  /**
+   * The slots whose mesh is kept hidden, its shaders not ready yet (holdEmpty: the
+   * types not near the kart at the loading, prepared after its first frame)
+   */
+  private readonly held = new Set<number>();
 
   constructor(
     private readonly island: Island,
@@ -20404,6 +20458,8 @@ export class HubProps {
   ) {
     this.materials = new PropMaterials(lighter);
     const types = island.info.propTypes;
+    // (each type's whole model built once, its variants and poorer models cut from it)
+    const closeCache = openModelCache();
     this.meshes = [false, true].flatMap((far) =>
       types.map((type) => {
         const mesh =
@@ -20453,6 +20509,7 @@ export class HubProps {
         this.meshes[slot] = mesh;
       }
     });
+    closeCache();
     this.ranges2 = island.info.propTypes.map((type, k) => {
       const geometry = this.meshes[k]?.geometry;
       geometry?.computeBoundingBox();
@@ -20742,24 +20799,53 @@ export class HubProps {
     this.meshes.forEach((mesh, type) => {
       if (mesh) {
         PropPlacer.commit(mesh, counts[type]);
+        if (this.held.has(type)) {
+          mesh.visible = false;
+        }
       }
     });
     this.far?.place(x, y, this.hider);
   }
 
   /**
-   * Runs `compile` (the renderer compiling the scene's shaders) with every type's mesh
-   * shown: their programs ready before a type first comes near (no hitch on the way)
+   * The meshes with nothing to draw now (the types not near the kart) kept hidden
+   * until `release`: their shaders prepared after the loading's first frame, never
+   * drawn before. Their slots.
    */
-  compileAll(compile: () => void) {
-    const meshes = this.meshes.filter((mesh) => mesh !== null);
-    for (const mesh of meshes) {
-      mesh.visible = true;
+  holdEmpty(): number[] {
+    const slots: number[] = [];
+    this.meshes.forEach((mesh, slot) => {
+      if (mesh && !mesh.visible) {
+        this.held.add(slot);
+        slots.push(slot);
+      }
+    });
+    return slots;
+  }
+
+  /** The props' meshes, those held hidden too (the loading's first compile leaves these) */
+  allMeshes(): InstancedMesh[] {
+    return this.meshes.filter((mesh) => mesh !== null);
+  }
+
+  /** A slot's mesh now (null: none; a grown one in its place since) */
+  meshAt(slot: number): InstancedMesh | null {
+    return this.meshes[slot] ?? null;
+  }
+
+  /** A held slot's shaders ready: drawn again as its props come */
+  release(slot: number) {
+    if (this.held.delete(slot)) {
+      const mesh = this.meshes[slot];
+      if (mesh) {
+        mesh.visible = mesh.count > 0;
+      }
     }
-    compile();
-    for (const mesh of meshes) {
-      mesh.visible = mesh.count > 0;
-    }
+  }
+
+  /** Slots still held */
+  get heldCount(): number {
+    return this.held.size;
   }
 
   /**

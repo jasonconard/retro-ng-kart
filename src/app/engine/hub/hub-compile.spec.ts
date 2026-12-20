@@ -7,7 +7,12 @@ import {
   RenderTarget,
   Scene,
 } from "three";
-import { WARM_LAYER, compileEverywhere, keepCompiled } from "./hub-compile";
+import {
+  WARM_LAYER,
+  compileEverywhere,
+  hiddenRoots,
+  keepCompiled,
+} from "./hub-compile";
 import type { HubRenderer } from "./hub-node-materials";
 
 /** A renderer noting what compileAsync saw: its target, the objects' state */
@@ -97,6 +102,44 @@ describe("compileEverywhere: the island's warm-up", () => {
     expect(camera.layers.isEnabled(WARM_LAYER)).toBe(false);
     finish();
     await done;
+  });
+
+  it("leaves the hidden ones out at the loading's first compile", async () => {
+    const { scene, far } = island();
+    const { renderer, seen, finish } = fakeRenderer(scene);
+    const done = compileEverywhere(
+      renderer,
+      scene,
+      new PerspectiveCamera(),
+      null,
+      {
+        everywhere: true,
+        keepHidden: true,
+      }
+    );
+    expect(seen[0].shown).not.toContain("hidden");
+    expect(seen[0].shown).not.toContain("waiting");
+    expect(seen[0].culled).toEqual([]);
+    expect(far.frustumCulled).toBe(true);
+    finish();
+    await done;
+  });
+
+  it("finds the hidden objects to prepare later, never a light, nor those skipped", () => {
+    const { scene, hidden, lamps, waiting } = island();
+    const skipped = new Mesh();
+    skipped.visible = false;
+    const inLamps = new Mesh();
+    inLamps.visible = false;
+    lamps.add(inLamps);
+    scene.add(skipped);
+    const found = hiddenRoots(scene, new Set([skipped]));
+    expect(found).toContain(hidden);
+    expect(found).toContain(waiting);
+    expect(found).toContain(inLamps);
+    expect(found).not.toContain(lamps);
+    expect(found).not.toContain(skipped);
+    expect(found.length).toBe(3);
   });
 
   it("compiles for another image, the screen's put back once three is done", async () => {
