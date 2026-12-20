@@ -39,11 +39,10 @@ import {
  * The Bataille: the arena laid into
  * the island, its karts on its starts, its item boxes on its places, under a dome as
  * the races of the island (hub-race.ts, whose karts' physics, falls, magnet and dome
- * it keeps). Its rules are the battle's on its map apart (game.service.ts): each kart
- * has hearts, an object's hit takes one, none left it is knocked out; the player out,
- * one kart left or the time up, it is over (BATTLE_END_DELAY later: the results). Its
- * AIs drive as there (ai/battle-ai.ts): after a box, a kart (the player first), round
- * the walls and the cliffs along the arena's path-finding grid (arenas.json's, made
+ * it keeps). Its rules: each kart has hearts, an object's hit takes one, none left it
+ * is knocked out; the player out, one kart left or the time up, it is over
+ * (BATTLE_END_DELAY later: the results). Its AIs (ai/battle-ai.ts) go after a box,
+ * a kart (the player first), round the walls and the cliffs along the arena's path-finding grid (arenas.json's, made
  * offline: tools/hub/arena_battles.py).
  *
  * A kart taken out of the dome or the water is put back on the arena's ring of respawn
@@ -126,11 +125,6 @@ export class HubBattle extends HubRace {
     { goal: BattleGoal; until: number }[]
   >();
   private readonly paths = new Map<Racer, Point[]>();
-  /**
-   * An AI with nothing in hand goes for a box first, wherever it is (the map apart's,
-   * game.service.ts, follow a kart close by: unarmed, they bumped in a heap)
-   */
-  protected readonly boxFirst: boolean = true;
   /**
    * The arena's game played (survival, bomb, épidémie, zone, flag), null: the
    * Bataille (hearts). Plugged in once, before the start (`play`)
@@ -360,7 +354,7 @@ export class HubBattle extends HubRace {
     return battlePlace(racer.hearts, this.rules.battle?.hearts ?? 3);
   }
 
-  /** The results (the game.service.ts battle's) */
+  /** The Bataille's results */
   private endBattle(now: number) {
     const game = this.game;
     if (game) {
@@ -403,7 +397,7 @@ export class HubBattle extends HubRace {
     };
   }
 
-  /** Another game's results: its ranking, its scores, its title (game.service.ts's) */
+  /** Another game's results: its ranking, its scores, its title */
   private endGame(now: number, outcome: ArenaOutcome) {
     const { ranking } = outcome;
     const player = this.player;
@@ -543,7 +537,7 @@ export class HubBattle extends HubRace {
     return this.battleHudCache;
   }
 
-  // ---- The AIs hunting (game.service.ts aiActions, on the island) ----
+  // ---- The AIs hunting ----
 
   /** An AI's keys: after a box or a kart, round the walls along the grid's ways */
   protected override aiActions(racer: Racer): Actions {
@@ -603,7 +597,7 @@ export class HubBattle extends HubRace {
   }
 
   /**
-   * To a game's goal (game.service.ts driveTo): straight when nothing is in the way,
+   * To a game's goal: straight when nothing is in the way,
    * else along the grid's way, found again when the goal moved or now and then
    */
   private driveTo(
@@ -675,7 +669,7 @@ export class HubBattle extends HubRace {
       );
     const boxes = this.boxes?.(now) ?? [];
     let goal = chooseGoal(racer, this.active, boxes, now, skip);
-    if (this.boxFirst && goal?.kind !== "box" && !armed(racer, now)) {
+    if (goal?.kind !== "box" && !armed(racer, now)) {
       // Nothing in hand: a box first, wherever it is in the arena (unarmed karts
       // chasing one another only bumped in a heap, nobody fighting)
       goal = nearestBox(racer, boxes, skip) ?? goal;

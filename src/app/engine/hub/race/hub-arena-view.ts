@@ -21,7 +21,7 @@ const EDGE_MARGIN = 56;
  * objects drawn every frame, its marks over the karts and the places (the arena HUD's
  * layer: placed every frame, their labels a signal), the Épidémie's Geiger counter
  * (engine/arena/geiger.ts, its clicks at GEIGER_GAIN, the engines lowered when it
- * races), as on the arenas' maps apart (services/game.service.ts).
+ * races).
  */
 export class HubArenaView {
   /** The game's marks (their labels; the HUD lays them out) */
@@ -88,7 +88,7 @@ export class HubArenaView {
   }
 
   /**
-   * The marks over their places (game.service.ts placeArenaMarkers): those kept on
+   * The marks over their places: those kept on
    * the edge (the zone, the base) pinned to it when out of view, an arrow toward them
    */
   private place(

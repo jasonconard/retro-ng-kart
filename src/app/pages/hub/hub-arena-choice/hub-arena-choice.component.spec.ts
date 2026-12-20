@@ -73,7 +73,7 @@ describe("HubArenaChoiceComponent", () => {
 
   afterEach(() => fixture.destroy());
 
-  it("shows the arena, the 6 games, the last one played chosen", async () => {
+  it("shows the arena, the 7 games, the last one played chosen", async () => {
     expect(element.querySelector(".foot .driver")?.textContent).toContain(
       "Loki · kart de l'île",
     );
@@ -83,7 +83,7 @@ describe("HubArenaChoiceComponent", () => {
     expect(element.querySelector(".where")?.textContent).toContain(
       "Ville · 8 pilotes",
     );
-    expect(element.querySelectorAll(".game").length).toBe(6);
+    expect(element.querySelectorAll(".game").length).toBe(7);
     expect(element.querySelector(".game.selected")?.textContent).toContain(
       "Zone",
     );
@@ -127,11 +127,16 @@ describe("HubArenaChoiceComponent", () => {
     expect(state.arenaGame()).toBe("survival");
     key(component, "ArrowUp");
     key(component, "ArrowUp");
-    expect(state.arenaGame()).toBe("flag");
+    expect(state.arenaGame()).toBe("paint");
     await fixture.whenStable();
     expect(element.querySelector(".cta")?.textContent).toContain(
-      "Lancer le Drapeau",
+      "Lancer la Peinture",
     );
+    expect(element.querySelector(".game.selected")?.textContent).toContain(
+      "Peins le sol",
+    );
+    key(component, "ArrowUp");
+    expect(state.arenaGame()).toBe("flag");
   });
 
   it("changes the highlighted setting with ← →, the next one with Tab", async () => {
