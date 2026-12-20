@@ -128,11 +128,11 @@ export interface ArenaMarker {
 /** Over a kart's head (map px over the ground) */
 export const OVER_KART = 9;
 
-export function hudKart(racer: Racer): ArenaHudKart {
+export function hudKart(racer: Racer, player: Racer): ArenaHudKart {
   return {
     name: racer.name,
     driverId: racer.driver.id,
-    isPlayer: !racer.ai,
+    isPlayer: racer === player,
   };
 }
 

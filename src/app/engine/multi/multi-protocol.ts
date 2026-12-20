@@ -1,6 +1,8 @@
 import { MAX_PLAYERS, NAME_MAX } from "./multi-config";
 import { EMOTE_IDS } from "./emotes";
 import { POWER_IDS, PowerId } from "../models/power";
+import { ArenaGame, BattleRules } from "../models/rules";
+import { ArenaFacts } from "../models/raceResult";
 
 /**
  * The online game's messages: JSON, one object per message, its type in `t`. The
@@ -63,9 +65,15 @@ import { POWER_IDS, PowerId } from "../models/power";
  *    sent, the host's given back), the start given on that clock (`go` at, its
  *    lead kept for a guest not synced yet), the players loaded told while waited
  *    for (`readies`: so many of so many).
+ * 11: the arenas' games together: an arena's game invited, started and run as a
+ *    race (its settings' `arena`: the game, its hearts, its time, its objects);
+ *    the host's game told ~10 times a second (`arena`: each kart's hearts and
+ *    knock-out, the game's own state), the Peinture's floor apart (`paint`: the
+ *    cells changed, a band of the grid now and then), its end and its scores
+ *    (`arena-end`: the same for all).
  */
 
-export const PROTOCOL = 10;
+export const PROTOCOL = 11;
 
 /** What a player looks like: the driver and the garage's parts (ids) */
 export interface KartLook {
@@ -134,7 +142,42 @@ export interface RaceSettings {
   laps: number;
   items: boolean;
   ai: boolean;
+  /** An arena's game (its rules), in place of a circuit's race */
+  arena?: BattleRules;
 }
+
+/**
+ * A kart in an arena's game, as the host tells it: its id, its hearts, when it was
+ * knocked out (ms of the game, -1: still in), its hits given, its knock-outs given
+ */
+export type ArenaKart = [
+  id: string,
+  hearts: number,
+  outAt: number,
+  hits: number,
+  kos: number,
+];
+
+/** A line of an arena game's scores, as the host gives them (its ranking's order) */
+export interface ArenaEndRow {
+  id: string;
+  /** Its score's text (another game than the Bataille) */
+  s?: string;
+  /** Its hearts left */
+  h: number;
+  f: ArenaFacts;
+}
+
+/** An arena game's end, the host's: the ranking, the teams' scores, the time up */
+export interface ArenaEnd {
+  rows: ArenaEndRow[];
+  teams?: [number, number];
+  /** Over at the time limit (not by its own end) */
+  timeUp: boolean;
+}
+
+/** A Peinture's cells changed sent at most in one message */
+export const PAINT_CELLS_MAX = 1500;
 
 /** An answer to an invitation */
 export type RaceAnswer = "yes" | "no";
@@ -293,7 +336,16 @@ export type MultiMessage =
       at: number;
       /** Where its bombs fall, one after the other (map px) */
       b: [number, number][];
-    };
+    }
+  /** The host's arena game now: its karts, the game's own state (its mode's) */
+  | { t: "arena"; k: ArenaKart[]; g?: unknown }
+  /**
+   * The Peinture's floor: cells changed (`c`: 4 characters a cell, its index then
+   * its value), or a band of the grid from row `r` (`c`: a character a cell)
+   */
+  | { t: "paint"; c: string; r?: number }
+  /** The arena game over: its scores, the same for all */
+  | { t: "arena-end"; e: ArenaEnd };
 
 /** The races' messages (between the session and the game's race) */
 export type RaceMessage = Extract<
@@ -317,8 +369,17 @@ export type RaceMessage = Extract<
       | "hold"
       | "carry"
       | "erupt"
-      | "resume";
+      | "resume"
+      | "arena"
+      | "paint"
+      | "arena-end";
   }
+>;
+
+/** The arenas' games' messages (hub/race/hub-online-arena.ts) */
+export type ArenaMessage = Extract<
+  MultiMessage,
+  { t: "arena" | "paint" | "arena-end" }
 >;
 
 /** The objects' messages (the race together's objects: hub/race/hub-online-items.ts) */
@@ -459,9 +520,48 @@ const CLASSES = new Set([180, 150, 130, 80]);
 const LAPS_MAX = 9;
 const GRID_MAX = 12;
 
+/** The arenas' games */
+const ARENA_GAMES = new Set<ArenaGame>([
+  "battle",
+  "survival",
+  "bomb",
+  "virus",
+  "zone",
+  "flag",
+  "paint",
+]);
+/** An arena game's time limit at most (ms) */
+const ARENA_DURATION_MAX = 30 * 60_000;
+
+function readArenaRules(value: unknown): BattleRules | null {
+  const a = value as Partial<BattleRules> | null;
+  if (
+    !a ||
+    typeof a !== "object" ||
+    !ARENA_GAMES.has(a.game as ArenaGame) ||
+    !Number.isInteger(a.hearts) ||
+    (a.hearts as number) < 1 ||
+    (a.hearts as number) > 9 ||
+    !isNumber(a.duration) ||
+    a.duration < 0 ||
+    a.duration > ARENA_DURATION_MAX ||
+    typeof a.crazy !== "boolean"
+  ) {
+    return null;
+  }
+  return {
+    game: a.game as ArenaGame,
+    hearts: a.hearts as number,
+    duration: a.duration,
+    crazy: a.crazy,
+  };
+}
+
 function readSettings(value: unknown): RaceSettings | null {
   const s = value as Partial<RaceSettings> | null;
+  const arena = s?.arena === undefined ? undefined : readArenaRules(s.arena);
   if (
+    arena === null ||
     !s ||
     typeof s !== "object" ||
     !CLASSES.has(s.cc as number) ||
@@ -478,6 +578,101 @@ function readSettings(value: unknown): RaceSettings | null {
     laps: s.laps as number,
     items: s.items,
     ai: s.ai,
+    ...(arena ? { arena } : {}),
+  };
+}
+
+/** A Peinture's cell's characters (its value, its index's three) */
+const PAINT_CHARS = /^[A-Za-z0-9+/]*$/;
+
+/** A row of an arena game's karts */
+function readArenaKart(value: unknown): ArenaKart | null {
+  if (
+    !Array.isArray(value) ||
+    value.length !== 5 ||
+    !isId(value[0]) ||
+    !value.slice(1).every(isNumber)
+  ) {
+    return null;
+  }
+  return value as ArenaKart;
+}
+
+const FACT_NUMBERS = [
+  "outAt",
+  "kos",
+  "heldMs",
+  "infectedAt",
+  "infections",
+  "points",
+  "team",
+  "captures",
+  "share",
+  "painted",
+] as const;
+const FACT_FLAGS = ["exploded", "patientZero"] as const;
+
+/** What a kart did (the scores' facts): only the known ones, of their type */
+function readFacts(value: unknown): ArenaFacts | null {
+  const f = value as Record<string, unknown> | null;
+  if (!f || typeof f !== "object" || Array.isArray(f)) {
+    return null;
+  }
+  const facts: ArenaFacts = {};
+  for (const key of FACT_NUMBERS) {
+    if (f[key] !== undefined) {
+      if (!isNumber(f[key])) {
+        return null;
+      }
+      facts[key] = f[key];
+    }
+  }
+  for (const key of FACT_FLAGS) {
+    if (f[key] !== undefined) {
+      if (typeof f[key] !== "boolean") {
+        return null;
+      }
+      facts[key] = f[key];
+    }
+  }
+  return facts;
+}
+
+function readArenaEnd(value: unknown): ArenaEnd | null {
+  const e = value as Partial<ArenaEnd> | null;
+  if (
+    !e ||
+    typeof e !== "object" ||
+    !Array.isArray(e.rows) ||
+    e.rows.length > GRID_MAX ||
+    typeof e.timeUp !== "boolean" ||
+    (e.teams !== undefined && !isNumbers(e.teams, 2))
+  ) {
+    return null;
+  }
+  const rows: ArenaEndRow[] = [];
+  for (const item of e.rows as unknown[]) {
+    const row = item as Partial<ArenaEndRow> | null;
+    const facts = readFacts(row?.f);
+    if (
+      !row ||
+      !isId(row.id) ||
+      !isNumber(row.h) ||
+      !facts ||
+      (row.s !== undefined && !shortText(row.s, 40))
+    ) {
+      return null;
+    }
+    rows.push(
+      row.s === undefined
+        ? { id: row.id, h: row.h, f: facts }
+        : { id: row.id, s: row.s, h: row.h, f: facts }
+    );
+  }
+  return {
+    rows,
+    timeUp: e.timeUp,
+    ...(e.teams ? { teams: e.teams as [number, number] } : {}),
   };
 }
 
@@ -857,6 +1052,39 @@ export function decode(text: unknown): MultiMessage | null {
       return isId(data["id"]) && isNumbers(s, 4) && r
         ? { t: "resume", id: data["id"], s: s as ResumeState, r }
         : null;
+    }
+    case "arena": {
+      const k = data["k"];
+      if (!Array.isArray(k) || k.length > GRID_MAX) {
+        return null;
+      }
+      const karts = k.map(readArenaKart);
+      if (karts.includes(null)) {
+        return null;
+      }
+      const g = data["g"];
+      return g === undefined || g === null || typeof g !== "object"
+        ? { t: "arena", k: karts as ArenaKart[] }
+        : { t: "arena", k: karts as ArenaKart[], g };
+    }
+    case "paint": {
+      const c = data["c"];
+      const r = data["r"];
+      if (typeof c !== "string" || !PAINT_CHARS.test(c)) {
+        return null;
+      }
+      if (r === undefined) {
+        return c.length % 4 === 0 && c.length <= PAINT_CELLS_MAX * 4
+          ? { t: "paint", c }
+          : null;
+      }
+      return Number.isInteger(r) && (r as number) >= 0
+        ? { t: "paint", c, r: r as number }
+        : null;
+    }
+    case "arena-end": {
+      const e = readArenaEnd(data["e"]);
+      return e ? { t: "arena-end", e } : null;
     }
     case "uninvite":
     case "declined":

@@ -6,15 +6,23 @@ export const TEAM_NAMES = ["Bleus", "Rouges"];
 
 /**
  * Two teams of an arena game (the Drapeau; the Peinture next): the karts alternate in
- * their order, the player first, so it is always blue and 8 karts make 4 against 4;
+ * their order, the player first, so it is always blue and 8 karts make 4 against 4
+ * (online: in the grid's order, the players spread over both teams, the AIs filling);
  * each kart's team, its colour, its mates and its rivals, the rings of its colour
  * under the karts. The game's rules are its own; this is only who is with whom.
  */
 export class ArenaTeams {
   private readonly teams = new Map<Racer, number>();
 
-  constructor(readonly racers: readonly Racer[]) {
-    for (const [i, racer] of racers.entries()) {
+  constructor(
+    readonly racers: readonly Racer[],
+    /**
+     * Online: the karts in the grid's order, the same on every side (the host
+     * first: blue, the first guest red...); none: `racers`
+     */
+    order: readonly Racer[] = racers
+  ) {
+    for (const [i, racer] of order.entries()) {
       this.teams.set(racer, i % 2);
     }
   }

@@ -28,6 +28,11 @@ import { ArenaTeams, TEAM_NAMES } from "./teams";
  *
  * The floor is a low grid (paint-grid.ts: counted as painted), drawn by one texture
  * on a sheet over the floor (paint-layer.ts).
+ *
+ * Online, the host paints for everybody (its karts, the guests' where it sees them,
+ * the objects); its grid's cells go to the guests (hub/race/hub-online-arena.ts:
+ * the cells changed, a band now and then), who paint nothing themselves: their own
+ * kart's speed only, read on the floor as the host painted it.
  */
 
 /** The kart's trail: its radius (map px), behind its middle by (map px) */
@@ -200,35 +205,30 @@ export class PaintMode implements ArenaMode {
     y: number,
     owner: Racer | null,
     key: object
-  ) => this.follow(kind, x, y, owner, key);
+  ) => this.track(kind, x, y, owner, key);
 
   constructor(private readonly host: ArenaHost) {
-    this.teams = new ArenaTeams(host.racers);
+    // (online: the grid's order, the same teams and slots on every side)
+    const order = host.order ?? host.racers;
+    this.teams = new ArenaTeams(host.racers, order);
     const slippery = (host.grip ?? 1) < 1;
     this.slippery = slippery;
     this.ownSpeed = slippery ? OWN_SPEED_ICE : OWN_SPEED;
     this.room = slippery ? EDGE_ROOM_ICE : EDGE_ROOM;
-    this.rings = new KartRings(host.scene, host.heightAt, host.surface);
+    this.rings = new KartRings(
+      host.scene,
+      host.heightAt,
+      host.surface,
+      host.player
+    );
     this.teams.paint(this.rings);
-    for (const [i, racer] of host.racers.entries()) {
+    for (const [i, racer] of order.entries()) {
       this.slots.set(racer, i);
+    }
+    for (const racer of host.racers) {
       racer.paint = 1;
       if (racer.ai) {
-        this.ai.set(racer, {
-          goal: null,
-          until: 0,
-          rivalSince: -1,
-          box: false,
-          best: Infinity,
-          bestAt: 0,
-          blocked: 0,
-          handOff: 0,
-          wall: 0,
-          anchorX: racer.x,
-          anchorY: racer.y,
-          anchorAt: 0,
-          cornered: 0,
-        });
+        this.aiState(racer);
       }
     }
     const { x, y, radius } = host.arena;
@@ -249,9 +249,41 @@ export class PaintMode implements ArenaMode {
     return this.teams.teamOf(racer);
   }
 
+  /** An AI's goals (made the first time: a guest's kart an AI drives, online) */
+  private aiState(racer: Racer): AiState {
+    let state = this.ai.get(racer);
+    if (!state) {
+      state = {
+        goal: null,
+        until: 0,
+        rivalSince: -1,
+        box: false,
+        best: Infinity,
+        bestAt: 0,
+        blocked: 0,
+        handOff: 0,
+        wall: 0,
+        anchorX: racer.x,
+        anchorY: racer.y,
+        anchorAt: 0,
+        cornered: 0,
+      };
+      this.ai.set(racer, state);
+    }
+    return state;
+  }
+
   tick(now: number) {
     this.now = now;
     if (this.host.elapsed(now) <= 0) {
+      return;
+    }
+    if (this.host.follower) {
+      // (a guest: the host paints; its own kart's speed read on the floor)
+      const player = this.host.player;
+      if (player.outAt < 0) {
+        this.drive(player, now, false);
+      }
       return;
     }
     for (const racer of this.host.active()) {
@@ -261,14 +293,14 @@ export class PaintMode implements ArenaMode {
     this.followThings();
   }
 
-  /** A kart's trail behind it, the floor ahead of it: its speed */
-  private drive(racer: Racer, now: number) {
+  /** A kart's trail behind it (`paint`), the floor ahead of it: its speed */
+  private drive(racer: Racer, now: number, paint = true) {
     const team = this.teamOf(racer);
     const sin = Math.sin(racer.angle);
     const cos = Math.cos(racer.angle);
     const grounded =
       !racer.airborne && racer.fallStart < 0 && racer.outAt < 0;
-    if (grounded && Math.abs(racer.speed) > PAINT_SPEED) {
+    if (paint && grounded && Math.abs(racer.speed) > PAINT_SPEED) {
       const boosted =
         racer.turboUntil > now ||
         racer.rainbowUntil > now ||
@@ -289,8 +321,9 @@ export class PaintMode implements ArenaMode {
     }
     const was = racer.paint ?? 1;
     racer.paint = was + (target - was) * SPEED_EASE;
-    const state = this.ai.get(racer);
-    if (state) {
+    // (an AI's: online, a guest's kart driven by it a while, or given back)
+    const state = racer.ai ? this.aiState(racer) : undefined;
+    if (state && racer.ai) {
       // (pressed on a wall, bouncing on it: never slow enough for the AI's own
       // backing up; it backs up, another goal)
       state.wall = racer.againstWall ? state.wall + 1 : 0;
@@ -374,7 +407,7 @@ export class PaintMode implements ArenaMode {
     }
   }
 
-  private follow(
+  private track(
     kind: PowerThingKind,
     x: number,
     y: number,
@@ -429,7 +462,7 @@ export class PaintMode implements ArenaMode {
 
   /** Hit by an object: a splash of its striker's colour on it */
   hit(racer: Racer, by: Racer | null) {
-    if (by && by !== racer) {
+    if (by && by !== racer && !this.host.follower) {
       this.splash(racer.x, racer.y, HIT_SPLASH, by);
     }
   }
@@ -448,7 +481,7 @@ export class PaintMode implements ArenaMode {
    * paint too long (off it, the shortest way: a new goal)
    */
   aiTarget(racer: Racer, now: number): Point | null {
-    const state = this.ai.get(racer);
+    const state = racer.ai ? this.aiState(racer) : undefined;
     if (!state) {
       return null;
     }
@@ -662,7 +695,7 @@ export class PaintMode implements ArenaMode {
   board(): ArenaBoardRow[] {
     return this.ranking().map((racer) => ({
       name: racer.name,
-      isPlayer: !racer.ai,
+      isPlayer: racer === this.host.player,
       text: `${this.shareOf(racer)} %`,
       color: TEAM_COLORS[this.teamOf(racer)],
     }));

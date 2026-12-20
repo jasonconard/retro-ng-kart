@@ -16,8 +16,19 @@ import {
   ArenaHost,
   ArenaMode,
   ArenaOutcome,
+  ArenaSyncLink,
   MinimapMarker,
+  startOf,
 } from "./arena-mode";
+import {
+  isNumber,
+  readCounts,
+  readKart,
+  sentCounts,
+  sentKart,
+  sentTime,
+  stateOf,
+} from "./arena-sync";
 import { Puffs } from "./fx";
 
 /** Points to win */
@@ -38,6 +49,7 @@ const WALL_COLUMN = 0.35;
 /**
  * Zone: a zone appears at a random place of the arena; the first kart in it scores a
  * point, then it moves. The first to 5 points wins (or the most at the time limit).
+ * Online, the host places it and gives the points; the guests follow.
  */
 export class ZoneMode implements ArenaMode {
   private zone: Point | null = null;
@@ -89,6 +101,10 @@ export class ZoneMode implements ArenaMode {
   }
 
   tick(now: number) {
+    // (a guest: the host's zone, its points)
+    if (this.host.follower) {
+      return;
+    }
     if (!this.zone) {
       this.place();
     }
@@ -114,6 +130,11 @@ export class ZoneMode implements ArenaMode {
     this.points.set(scorer, (this.points.get(scorer) ?? 0) + 1);
     this.takenAt = now;
     this.takenBy = scorer;
+    this.taken(zone, scorer, now);
+  }
+
+  /** Taken: its burst, a sound */
+  private taken(zone: Point, scorer: Racer, now: number) {
     const ground = this.host.heightAt(zone.x, zone.y);
     // (on an anti-gravity section: on its surface; world y is the map's -y)
     if (this.host.surface?.at(zone.x, zone.y, ground, 0, this.blastAt)) {
@@ -192,9 +213,12 @@ export class ZoneMode implements ArenaMode {
       open,
       distance:
         open && zone ? Math.hypot(zone.x - player.x, zone.y - player.y) : null,
-      takenBy: this.takenAt >= 0 && this.takenBy ? hudKart(this.takenBy) : null,
+      takenBy:
+        this.takenAt >= 0 && this.takenBy
+          ? hudKart(this.takenBy, player)
+          : null,
       scores: this.ranking().map((racer) => ({
-        ...hudKart(racer),
+        ...hudKart(racer, player),
         points: this.points.get(racer) ?? 0,
       })),
     };
@@ -222,7 +246,7 @@ export class ZoneMode implements ArenaMode {
   board(): ArenaBoardRow[] {
     return this.ranking().map((racer) => ({
       name: racer.name,
-      isPlayer: !racer.ai,
+      isPlayer: racer === this.host.player,
       text: `${this.points.get(racer) ?? 0} pt`,
     }));
   }
@@ -260,6 +284,40 @@ export class ZoneMode implements ArenaMode {
       facts,
       stat: this.points.get(this.host.player) ?? 0,
     };
+  }
+
+  snapshot(link: ArenaSyncLink, now: number): unknown {
+    const zone = this.zone;
+    return {
+      z: zone ? [Math.round(zone.x), Math.round(zone.y)] : null,
+      t: this.takenAt >= 0 ? sentTime(this.takenAt, startOf(this.host, now)) : -1,
+      b: sentKart(link, this.takenBy),
+      p: sentCounts(link, this.points),
+    };
+  }
+
+  follow(value: unknown, link: ArenaSyncLink, now: number) {
+    const state = stateOf(value);
+    const points = readCounts(link, state?.["p"]);
+    const z = state?.["z"];
+    if (!state || !points || !isNumber(state["t"])) {
+      return;
+    }
+    this.zone =
+      Array.isArray(z) && z.length === 2 && z.every(isNumber)
+        ? { x: z[0], y: z[1] }
+        : null;
+    const taken = state["t"] >= 0;
+    const by = readKart(link, state["b"]);
+    if (taken && this.takenAt < 0 && this.zone && by) {
+      this.taken(this.zone, by, now);
+    }
+    this.takenAt = taken ? startOf(this.host, now) + state["t"] : -1;
+    this.takenBy = taken ? by : null;
+    this.points.clear();
+    for (const [racer, count] of points) {
+      this.points.set(racer, count);
+    }
   }
 
   shift(_pausedAt: number, waited: number) {

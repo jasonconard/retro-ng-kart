@@ -69,7 +69,31 @@ export interface ArenaHost {
    * Peinture's splashes); none: no objects
    */
   things?(visit: PowerThingVisit): void;
+  /**
+   * Online, a guest's side: the host decides the game (who is hit, passed the
+   * bomb, contaminated, scores...), its state coming with `follow`; this side only
+   * shows it (and drives its own kart: its speed on the paint, the bomb's boost)
+   */
+  readonly follower?: boolean;
+  /**
+   * The karts in an order every side shares (an online game's grid: each side's
+   * racers start with its own player): the teams, the paint's slots. None: racers
+   */
+  readonly order?: Racer[];
 }
+
+/**
+ * An online game's state told across the network (hub/race/hub-online-arena.ts):
+ * each kart by its id on the grid
+ */
+export interface ArenaSyncLink {
+  id(racer: Racer): string | undefined;
+  racer(id: string): Racer | undefined;
+}
+
+/** The game's start on this side's clock (ms): `now` less the time played */
+export const startOf = (host: ArenaHost, now: number) =>
+  now - host.elapsed(now);
 
 /**
  * A game's paint on the mini-map (the Peinture): its grid's cells (0 blank, 1 blue,
@@ -150,6 +174,16 @@ export interface ArenaMode {
    * the geometries may be the game's)
    */
   samples?(): Object3D[];
+  /**
+   * Online, the host: the game's own state for the guests (JSON, short: ~10 times a
+   * second; its times in ms of the game, its karts by their ids)
+   */
+  snapshot?(link: ArenaSyncLink, now: number): unknown;
+  /**
+   * Online, a guest: the host's state taken (checked: a broken one ignored), its
+   * news shown as they come (a blast, a sound)
+   */
+  follow?(state: unknown, link: ArenaSyncLink, now: number): void;
   /** The game is over (its own end; the time limit is the host's) */
   over(now: number): boolean;
   outcome(timeUp: boolean): ArenaOutcome;
@@ -245,7 +279,9 @@ export class KartRings {
   constructor(
     private readonly scene: Scene,
     private readonly heightAt: (x: number, y: number) => number,
-    private readonly surface: SurfacePlacer | null = null
+    private readonly surface: SurfacePlacer | null = null,
+    /** This side's kart (none under it); none given: the karts driven by an AI only */
+    private readonly player: Racer | null = null
   ) {}
 
   /** A ring as the karts get (compiled before the game), not in the scene */
@@ -285,7 +321,11 @@ export class KartRings {
     for (const [racer, ring] of this.rings) {
       const obj = racer.design?.obj;
       // (not under the player's kart: right under the camera, it would fill the view)
-      ring.visible = !!obj?.visible && racer.outAt < 0 && !!racer.ai;
+      // (online: under the other players' karts too)
+      ring.visible =
+        !!obj?.visible &&
+        racer.outAt < 0 &&
+        (this.player ? racer !== this.player : !!racer.ai);
       if (!ring.visible || !obj) {
         continue;
       }
