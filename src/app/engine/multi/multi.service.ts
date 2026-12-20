@@ -1,6 +1,7 @@
 import { Injectable, computed, inject, signal } from "@angular/core";
 import { version } from "../../../../package.json";
 import { HubClockService } from "../hub/hub-clock.service";
+import { ArenaGame } from "../models/rules";
 import { MenuStateService, encodeEffects } from "../../menu/menu-state.service";
 import { KartBuffer } from "./kart-buffer";
 import {
@@ -139,6 +140,8 @@ export interface Proposal {
   name: string;
   driver: string;
   course: string;
+  /** An arena's game proposed (its arena: `course`); none: a race */
+  game?: ArenaGame;
   /** Its answer awaited until then (performance.now, ms) */
   until: number;
 }
@@ -775,12 +778,17 @@ export class MultiService {
     this.invitation.set(yes ? { ...invitation, mine: "yes" } : null);
   }
 
-  /** A guest at a circuit's entrance proposes it to the host (MP07) */
-  propose(course: string, name: string) {
+  /**
+   * A guest at a circuit's entrance proposes it to the host (MP07); at an arena's,
+   * one of its games (chosen in its menu)
+   */
+  propose(course: string, name: string, game?: ArenaGame) {
     if (!this.guest || this.reconnectUntil() !== null) {
       return;
     }
-    this.guest.sendRace({ t: "propose", course });
+    this.guest.sendRace(
+      game ? { t: "propose", course, game } : { t: "propose", course }
+    );
     this.toast(
       `Proposition envoyée à ${this.hostName()} : ${name}`,
       PLAYER_COLORS[0]
@@ -912,7 +920,7 @@ export class MultiService {
         break;
       }
       case "propose": {
-        this.proposed(from, message.course);
+        this.proposed(from, message.course, message.game);
         break;
       }
       case "ready": {
@@ -936,7 +944,7 @@ export class MultiService {
     this.lobbyChanged();
   }
 
-  private proposed(from: string, course: string) {
+  private proposed(from: string, course: string, game?: ArenaGame) {
     const player = this.players().find((p) => p.id === from);
     if (!player || !this.host) {
       return;
@@ -951,6 +959,7 @@ export class MultiService {
       name: player.name,
       driver: player.look.driver,
       course,
+      ...(game ? { game } : {}),
       until: performance.now() + PROPOSAL_WINDOW,
     });
   }

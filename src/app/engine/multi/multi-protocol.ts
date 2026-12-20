@@ -311,7 +311,8 @@ export type MultiMessage =
   | { t: "invite"; offer: RaceOffer }
   | { t: "uninvite" }
   | { t: "answer"; yes: boolean }
-  | { t: "propose"; course: string }
+  /** A guest proposes a circuit to the host, or an arena's game (its arena, its game) */
+  | { t: "propose"; course: string; game?: ArenaGame }
   | { t: "declined" }
   | { t: "race"; setup: RaceSetup }
   | { t: "ready" }
@@ -971,8 +972,15 @@ export function decode(text: unknown): MultiMessage | null {
         : null;
     }
     case "propose": {
-      return isId(data["course"])
-        ? { t: "propose", course: data["course"] }
+      const game = data["game"];
+      if (!isId(data["course"])) {
+        return null;
+      }
+      if (game === undefined) {
+        return { t: "propose", course: data["course"] };
+      }
+      return ARENA_GAMES.has(game as ArenaGame)
+        ? { t: "propose", course: data["course"], game: game as ArenaGame }
         : null;
     }
     case "race": {

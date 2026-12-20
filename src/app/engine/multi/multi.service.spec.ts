@@ -155,6 +155,54 @@ describe("MultiService (on a fake network)", () => {
     });
   });
 
+  describe("a guest proposes an arena's game", () => {
+    it("the host sees which game where; declined, the guest is told", async () => {
+      guest.propose("ring", "Bombe · L'Anneau", "bomb");
+      expect(lastToast(guest)).toBe(
+        "Proposition envoyée à Hote : Bombe · L'Anneau"
+      );
+      await settle();
+      expect(host.proposal()).toMatchObject({
+        name: "Invite",
+        course: "ring",
+        game: "bomb",
+      });
+      host.declineProposal();
+      await settle();
+      expect(host.proposal()).toBeNull();
+      expect(lastToast(guest)).toBe("Hote ne peut pas maintenant");
+    });
+
+    it("taken: the host's arena game invites the guest as usual", async () => {
+      guest.propose("ring", "Peinture · L'Anneau", "paint");
+      await settle();
+      const proposal = host.takeProposal();
+      expect(proposal?.game).toBe("paint");
+      expect(host.proposal()).toBeNull();
+      // (the host's arena menu, then its lobby: the usual start)
+      await together({
+        ...BOMB,
+        arena: { game: "paint", hearts: 3, duration: 120_000, crazy: false },
+      });
+      expect(guest.raceSetup()?.course).toBe("ring");
+    });
+
+    it("a race's proposal has no game", async () => {
+      guest.propose("valhalla", "Valhalla");
+      await settle();
+      expect(host.proposal()?.course).toBe("valhalla");
+      expect(host.proposal()?.game).toBeUndefined();
+    });
+
+    it("the host busy (a game offered): declined at once", async () => {
+      await together(BOMB, false);
+      guest.propose("ring", "Zone · L'Anneau", "zone");
+      await settle();
+      expect(host.proposal()).toBeNull();
+      expect(lastToast(guest)).toBe("Hote ne peut pas maintenant");
+    });
+  });
+
   describe("the host gone in the middle of an arena's game", () => {
     it("closes its party: the guest's game over, back to the island", async () => {
       await together(BOMB);

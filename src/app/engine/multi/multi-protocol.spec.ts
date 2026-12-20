@@ -114,6 +114,7 @@ describe("online protocol", () => {
       { t: "uninvite" },
       { t: "answer", yes: true },
       { t: "propose", course: "valhalla" },
+      { t: "propose", course: "dojo", game: "paint" },
       { t: "declined" },
       {
         t: "race",

@@ -57,7 +57,7 @@
     }
   </section>
 } @else if (proposal(); as offer) {
-  <!-- MP07: a guest proposes a race to the host -->
+  <!-- MP07: a guest proposes a race (or an arena's game) to the host -->
   <section
     class="call proposal"
     role="alertdialog"
@@ -72,7 +72,8 @@
       <span class="eyebrow">Proposition de {{ offer.name }}</span>
       <b id="race-call-title">{{ courseName() }}</b>
       <span class="sub"
-        >{{ offer.name }} est à l'entrée du circuit
+        >{{ offer.name }} est à l'entrée
+        {{ offer.game ? "de l'arène" : "du circuit" }}
         @if (distance()) {
           · {{ distance() }}
         }
@@ -107,8 +108,13 @@
       </button>
     </div>
     <p class="note">
-      Si tu acceptes, chacun reçoit l'invitation et tu règles la course au
-      départ.
+      @if (offer.game) {
+        Si tu acceptes, tu règles la partie d'arène, puis chacun reçoit
+        l'invitation.
+      } @else {
+        Si tu acceptes, chacun reçoit l'invitation et tu règles la course au
+        départ.
+      }
     </p>
   </section>
 }

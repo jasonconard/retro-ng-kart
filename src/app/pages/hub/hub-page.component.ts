@@ -308,21 +308,32 @@ export class HubPageComponent implements OnDestroy {
       this.multi.invitation()?.mine === null ||
       (this.multi.proposal() !== null && !this.multi.invitation())
   );
-  /** The proposal's circuit's name */
+  /** The proposal's circuit's name; an arena's game: « Bombe · Dojo » */
   readonly proposalName = computed(() => {
     const proposal = this.multi.proposal();
-    return proposal ? (this.hub.raceCourse(proposal.course)?.name ?? "") : "";
+    if (!proposal) {
+      return "";
+    }
+    if (proposal.game) {
+      const arena = this.hub.arenaCourse(proposal.course)?.name ?? "";
+      return `${arenaGameName(proposal.game)} · ${arena}`;
+    }
+    return this.hub.raceCourse(proposal.course)?.name ?? "";
   });
   /** How far the kart is from a circuit's entrance (the proposal's card) */
   readonly distanceToSite = (id: string) => this.hub.distanceToSite(id);
-  /** A guest at a circuit raced on the island: it proposes it to the host */
+  /**
+   * A guest at a circuit raced on the island: it proposes it to the host; at an
+   * arena: one of its games (chosen first)
+   */
   readonly proposing = computed(() => {
     const site = this.entrance();
-    return (
-      this.multi.role() === "guest" &&
-      site?.kind === "race" &&
-      this.hub.raceCourse(site.id) !== null
-    );
+    if (this.multi.role() !== "guest" || !site) {
+      return false;
+    }
+    return site.kind === "arena"
+      ? this.hub.arenaCourse(site.id) !== null
+      : site.kind === "race" && this.hub.raceCourse(site.id) !== null;
   });
   /**
    * A race's scores (not a battle's): its circuit, the coins won (paid once, at the
@@ -973,12 +984,26 @@ export class HubPageComponent implements OnDestroy {
     this.hub.setPaused(false);
   }
 
-  /** The arena's game chosen (MenuStateService: its game, its settings): off to it */
+  /**
+   * The arena's game chosen (MenuStateService: its game, its settings): off to it;
+   * an online party's guest: proposed to the host (MP07), the island driven again
+   */
   launchArena() {
     const site = this.arenaChoice();
-    if (site) {
-      this.launch(site);
+    if (!site) {
+      return;
     }
+    if (this.multi.role() === "guest") {
+      const game = this.state.arenaGame();
+      this.multi.propose(
+        site.id,
+        `${arenaGameName(game)} · ${site.name}`,
+        game
+      );
+      this.closeArena();
+      return;
+    }
+    this.launch(site);
   }
 
   /** Off to the race or the arena (the kart comes back here after) */
@@ -1133,10 +1158,29 @@ export class HubPageComponent implements OnDestroy {
     return opened;
   }
 
-  /** « On y va tous »: the guest's proposal taken, as if the host entered there */
+  /**
+   * « On y va tous »: the guest's proposal taken, as if the host entered there; an
+   * arena's game: its menu opened on that game (its settings the host's), then its
+   * lobby as usual
+   */
   takeProposal() {
     const proposal = this.multi.takeProposal();
-    if (proposal && !this.hub.racing() && !this.openLobby(proposal.course)) {
+    if (!proposal || this.hub.racing()) {
+      return;
+    }
+    if (proposal.game) {
+      const site = this.hub
+        .islandInfo()
+        ?.sites.find((s) => s.id === proposal.course && s.kind === "arena");
+      if (site && this.playable(site) && !this.arenaChoice()) {
+        this.state.arenaGame.set(proposal.game);
+        this.openArena(site);
+      } else {
+        this.sfx.play("back");
+      }
+      return;
+    }
+    if (!this.openLobby(proposal.course)) {
       this.sfx.play("back");
     }
   }

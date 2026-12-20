@@ -121,6 +121,18 @@ describe("HubArenaChoiceComponent", () => {
     );
   });
 
+  it("proposes the game to the host, an online party's guest", async () => {
+    state.arenaGame.set("virus");
+    fixture.componentRef.setInput("proposeTo", "Hote");
+    await fixture.whenStable();
+    expect(element.querySelector(".cta-label")?.textContent).toBe(
+      "Proposer l'Épidémie à Hote",
+    );
+    expect(element.querySelector(".cta-short")?.textContent).toContain(
+      "Proposer",
+    );
+  });
+
   it("chooses the game with ↑ ↓ (around the list)", async () => {
     state.arenaGame.set("battle");
     expect(key(component, "ArrowDown").defaultPrevented).toBe(true);
