@@ -58,6 +58,11 @@ export interface DomeUniforms extends Record<string, IUniform> {
   uGlow: IUniform<Color>;
 }
 
+/** engine/arena/safe-dome.ts: the Survie's safe zone, its radius (map px) */
+export interface SafeDomeUniforms extends DomeUniforms {
+  uRadius: IUniform<number>;
+}
+
 export interface ShaftRayUniforms extends Record<string, IUniform> {
   uStrength: IUniform<number>;
   uTime: IUniform<number>;
@@ -286,6 +291,8 @@ export interface HubNodeMaterials {
   lit(material: MeshBasicMaterial, extra?: HubLitExtra): void;
   /** race/hub-dome.ts: the race's translucent wall */
   dome(uniforms: DomeUniforms): HubUniformsMaterial<DomeUniforms>;
+  /** engine/arena/safe-dome.ts: the Survie's safe zone, the dome's look shrinking */
+  safeDome(uniforms: SafeDomeUniforms): HubUniformsMaterial<SafeDomeUniforms>;
   /** hub-shaft-ray.ts: the light down the mine's air shaft */
   shaftRay(
     uniforms: ShaftRayUniforms,

@@ -628,6 +628,20 @@ describe("Arena games together (online)", () => {
     for (const guest of guests) {
       expect(Math.abs(meteors(guest) - meteors(host))).toBeLessThanOrEqual(2);
     }
+    // (the safe zone's red dome, shrinking: the same on every side)
+    const domeOf = (s: Side) => {
+      const game = s.battle.game as unknown as {
+        render(now: number): void;
+        dome: { radius: number };
+      };
+      game.render(time);
+      return game.dome.radius;
+    };
+    const radius = domeOf(host);
+    expect(radius).toBeLessThan(host.battle.arena.arena.radius - 1);
+    for (const guest of guests) {
+      expect(domeOf(guest)).toBeCloseTo(radius, 0);
+    }
     // A guest crushed (the host's word): out on every side
     host.battle.knockOut(host.kart(guests[1].id), time);
     run(10);
