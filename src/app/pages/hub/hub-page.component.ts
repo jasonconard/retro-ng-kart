@@ -208,8 +208,12 @@ export class HubPageComponent implements OnDestroy {
     return fps >= 30 ? "fair" : "poor";
   });
   readonly showMinimap = computed(
-    // (a boss fight: its arena's own radar, boss-hud)
-    () => this.settings().showMinimap && !this.hub.raceHud()?.boss
+    // (a boss fight: its arena's own radar, boss-hud; the scores screen of a
+    // race or an arena game: the map would sit on its title)
+    () =>
+      this.settings().showMinimap &&
+      !this.hub.raceHud()?.boss &&
+      !this.hub.raceResult()
   );
   readonly showSpeedometer = computed(() => this.settings().showSpeedometer);
   /** The kart the speedometer follows */

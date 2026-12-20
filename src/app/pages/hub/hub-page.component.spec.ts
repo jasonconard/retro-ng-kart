@@ -580,6 +580,8 @@ describe("HubPageComponent: the pause menu", () => {
         itemNb: 0,
       });
       await fixture.whenStable();
+      // (no map over the scores' title)
+      expect(element.querySelector("app-hub-minimap")).toBeNull();
       const buttons = [
         ...element.querySelectorAll<HTMLButtonElement>("app-scores button"),
       ];
