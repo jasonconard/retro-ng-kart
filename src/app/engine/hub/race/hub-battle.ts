@@ -294,6 +294,21 @@ export class HubBattle extends HubRace {
     this.battleHost.knockedOut?.(racer, now);
   }
 
+  /**
+   * An AI its game saw cornered (the Peinture's: hardly moving for long): carried
+   * back onto the arena's ring, as a kart wedged
+   */
+  rescue(racer: Racer, now: number) {
+    if (
+      racer.ai &&
+      racer.outAt < 0 &&
+      !this.carries.has(racer) &&
+      racer.fallStart < 0
+    ) {
+      this.startCarry(racer, now, "offroad");
+    }
+  }
+
   /** The knocked out leave the game; the end (the player out, one left, the time up) */
   private updateBattle(now: number) {
     for (let i = this.active.length - 1; i >= 0; i--) {

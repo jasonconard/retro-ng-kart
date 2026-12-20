@@ -59,8 +59,10 @@ export class DriverService {
       (MAX_SPEED_BASE + MAX_SPEED_PER_STAT * racer.driver.stats.speed) *
       (racer.ground || 1) *
       (racer.ai?.stretch ?? 1) *
-      // (a belt's slow lane: its top speed held down, reached smoothly)
-      Math.min(1, racer.belt ?? 1)
+      // (a belt's slow lane, the rivals' paint: its top speed held down, reached
+      // smoothly)
+      Math.min(1, racer.belt ?? 1) *
+      Math.min(1, racer.paint ?? 1)
     );
   }
 
@@ -125,8 +127,8 @@ export class DriverService {
   }
 
   public getCarCurrentSpeed(racer: Racer) {
-    // (a belt's fast lane: the kart carried faster)
-    const carried = Math.max(1, racer.belt ?? 1);
+    // (a belt's fast lane, its team's paint: the kart carried faster)
+    const carried = Math.max(1, racer.belt ?? 1) * Math.max(1, racer.paint ?? 1);
     if (racer.bonus > 1 && racer.ground !== 0) {
       return racer.accelerationLevel * racer.bonus * carried;
     }

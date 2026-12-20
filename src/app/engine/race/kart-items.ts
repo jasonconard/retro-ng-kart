@@ -160,12 +160,16 @@ export function rankShare(ranking: readonly Racer[], racer: Racer): number {
   return index < 0 || count < 2 ? 0.5 : index / (count - 1);
 }
 
-/** Speed of a kart at full throttle on the road (its pace for an AI) */
+/**
+ * Speed of a kart at full throttle on the road (its pace for an AI; the Peinture's
+ * floor: faster on its team's colour, slower on the rivals')
+ */
 export function topSpeed(racer: Racer): number {
   return (
     ((MAX_SPEED_BASE + MAX_SPEED_PER_STAT * racer.driver.stats.speed) *
       (racer.ai?.pace ?? 1) *
-      (racer.ai?.stretch ?? 1)) /
+      (racer.ai?.stretch ?? 1) *
+      (racer.paint ?? 1)) /
     racer.difficulty
   );
 }

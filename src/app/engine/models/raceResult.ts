@@ -33,9 +33,15 @@ export interface ArenaFacts {
   infections?: number;
   /** Zone: its points */
   points?: number;
-  /** Flag: its team (0 blues, 1 reds), the flags it brought home */
+  /** Flag, Peinture: its team (0 blues, 1 reds); Flag: the flags it brought home */
   team?: number;
   captures?: number;
+  /**
+   * Peinture: its share (%) of its team's surface at the end, the paint it laid in
+   * all (m², what was painted over again counted)
+   */
+  share?: number;
+  painted?: number;
 }
 
 export interface RaceResult {
@@ -72,7 +78,7 @@ export interface RaceResult {
      * flags returned); absent: not counted
      */
     stat?: number;
-    /** Flag: the blues' and the reds' captures */
+    /** Flag: the blues' and the reds' captures; Peinture: their shares (%) of the paint */
     teams?: [number, number];
   };
 }

@@ -11,6 +11,7 @@ import { AudioService } from "../../services/audio.service";
 import { RacerService } from "../../services/racer.service";
 import { PowerHost, Powers } from "../../world/powers";
 import { BombHud } from "../../arena/arena-hud";
+import { PaintMode } from "../../arena/paint";
 import { TunnelTerrain } from "../hub-tunnels";
 import { Island } from "../island";
 import { HubArena, loadArenas } from "./hub-arena-data";
@@ -19,7 +20,7 @@ import { playIslandGame } from "./hub-arena-game";
 import { COUNTDOWN_DURATION, HubRaceHost, LEVELS_APART } from "./hub-race";
 
 /**
- * The arenas' games (Survie, Bombe, Épidémie, Zone, Drapeau) benched on the island
+ * The arenas' games (Survie, Bombe, Épidémie, Zone, Drapeau, Peinture) benched on the island
  * without a screen, each in each of the four arenas as exported (the island's relief
  * and props' solids: TunnelTerrain; arenas.json's floor, dome, places, bases and
  * path-finding grid), as the hub plays them (hub-arena-game.ts plugging engine/arena's
@@ -30,7 +31,9 @@ import { COUNTDOWN_DURATION, HubRaceHost, LEVELS_APART } from "./hub-race";
  * Measured: the game's end (its own or the time's), its winner and scores, the AIs
  * stuck (hardly moved for STUCK_TIME, not carried), the karts out of the dome, the
  * karts carried back by the magnet; and each game's own: the meteors' victims, the
- * bomb's passes, the contaminated, the zones taken, the captures.
+ * bomb's passes, the contaminated, the zones taken, the captures, the floor painted
+ * (the Peinture: its coverage, each team's share, the time each kart spent slowed on
+ * the rivals' paint).
  *
  *   ARENA_GAMES_BENCH=<file> appends every run's figures to that file (a line each);
  *   ARENA_GAMES_ONLY=bomb,flag the games run; ARENA_GAMES_SEEDS=7,21,42 the seeds run (default: 7, one run of each game in
@@ -56,21 +59,24 @@ const SEEDS = (env["ARENA_GAMES_SEEDS"] ?? "7")
 const BASE = "src/assets/hub/island1/";
 const ARENAS = ["crater-arena", "ice-arena", "dojo-arena", "rooftop-arena"];
 const GAMES = (
-  env["ARENA_GAMES_ONLY"] ?? "survival,bomb,virus,zone,flag"
+  env["ARENA_GAMES_ONLY"] ?? "survival,bomb,virus,zone,flag,paint"
 ).split(",") as ArenaGame[];
 const WALL = 0.05;
 const STEP = 1000 / 60;
 const DURATION = 180_000;
+/** The Peinture's default time limit (the menu's) */
+const PAINT_DURATION = 120_000;
 /** The bomb has no time limit: benched this long at most */
 const BOMB_MOST = 120_000;
 const AROUND = 300;
 const STUCK_RADIUS = 24;
 const STUCK_TIME = 10_000;
 const CARRIED_MOST = 10;
+const CARRIED_MOST_PAINT_ICE = 20;
 
 /** The menu's rules of a game (MenuStateService.arenaRules, its defaults) */
 function rulesOf(game: ArenaGame): Rules {
-  const items = game === "zone" || game === "flag";
+  const items = game === "zone" || game === "flag" || game === "paint";
   return {
     mode: GameMode.arena,
     laps: null,
@@ -82,7 +88,8 @@ function rulesOf(game: ArenaGame): Rules {
     battle: {
       game,
       hearts: 3,
-      duration: game === "bomb" ? 0 : DURATION,
+      duration:
+        game === "bomb" ? 0 : game === "paint" ? PAINT_DURATION : DURATION,
       crazy: false,
     },
   };
@@ -129,6 +136,12 @@ interface GameFigures {
   escaped: number;
   carried: number;
   stuck: string[];
+  /** The Peinture: the floor painted (%), the blues' and the reds' shares (%) */
+  coverage?: number;
+  shares?: [number, number];
+  /** ...the karts' time on the rivals' paint, on their own (% of their time) */
+  slowed?: number;
+  faster?: number;
 }
 
 /** Each game's own figure, its name in the report */
@@ -138,6 +151,7 @@ const GAME_FIGURE: Record<string, string> = {
   virus: "contaminés",
   zone: "zones prises",
   flag: "prises",
+  paint: "sol peint (%)",
 };
 
 describe.each(ARENAS)("Jeux d'arène sur l'île, %s", (ARENA) => {
@@ -201,11 +215,22 @@ describe.each(ARENAS)("Jeux d'arène sur l'île, %s", (ARENA) => {
         expect(figures.over, `${game} seed ${seed}`).toBe(true);
         expect(figures.escaped).toBe(0);
         expect(figures.stuck, figures.stuck.join(", ")).toEqual([]);
-        expect(figures.carried).toBeLessThanOrEqual(CARRIED_MOST);
+        // (the Peinture on the rink's ice: its AIs roam all of its floor, up to its
+        // fences, sliding: carried back more often, the game's net, never stuck)
+        const carriedMost =
+          game === "paint" && arena.grip < 1
+            ? CARRIED_MOST_PAINT_ICE
+            : CARRIED_MOST;
+        expect(figures.carried).toBeLessThanOrEqual(carriedMost);
         // (each game played: its own figure moved; the Bombe's first holder may
         // keep it to the end of its 10 s fuse, a game of its own: the seeds' sum)
         if (game !== "bomb") {
           expect(figures.figure, GAME_FIGURE[game]).toBeGreaterThan(0);
+        }
+        if (game === "paint") {
+          // (2 min: much of the floor painted, not all of it)
+          expect(figures.coverage, "sol peint").toBeGreaterThan(30);
+          expect(figures.coverage, "sol peint").toBeLessThan(95);
         }
         moved += figures.figure;
       }
@@ -354,12 +379,21 @@ describe.each(ARENAS)("Jeux d'arène sur l'île, %s", (ARENA) => {
     const last = new Map<Racer, Point & { at: number; hits: number }>();
     const hitsOf = new Map<Racer, number>();
     const stuck = new Set<string>();
-    const limit = game === "bomb" ? BOMB_MOST : DURATION;
+    const limit =
+      game === "bomb"
+        ? BOMB_MOST
+        : game === "paint"
+          ? PAINT_DURATION
+          : DURATION;
     const ticks = (COUNTDOWN_DURATION + limit + BATTLE_END_DELAY) / STEP + 60;
     let overAt = 0;
     let escaped = 0;
     let passes = 0;
     let holder: string | null = null;
+    // (the Peinture: the karts' steps on the rivals' paint, on their own, in all)
+    let slowed = 0;
+    let faster = 0;
+    let steps = 0;
     for (let t = 0; t < ticks && !run.result; t++) {
       vi.advanceTimersByTime(STEP);
       const now = performance.now();
@@ -382,6 +416,12 @@ describe.each(ARENAS)("Jeux d'arène sur l'île, %s", (ARENA) => {
         run.outside(racer.x, racer.y)
       ).length;
       for (const racer of run.active) {
+        steps++;
+        if ((racer.paint ?? 1) < 0.9) {
+          slowed++;
+        } else if ((racer.paint ?? 1) > 1.08) {
+          faster++;
+        }
         const hits = (hitsOf.get(racer) ?? 0) + (racer.spinUntil > now ? 1 : 0);
         hitsOf.set(racer, hits);
         const seen = last.get(racer);
@@ -429,7 +469,12 @@ describe.each(ARENAS)("Jeux d'arène sur l'île, %s", (ARENA) => {
         figure = teams[0] + teams[1];
         break;
       }
+      case "paint": {
+        figure = Math.round((playing as PaintMode).coverage() * 100);
+        break;
+      }
     }
+    const shares = result?.battle?.teams;
     const length = (overAt || performance.now()) - run.startTime;
     run.play(null);
     powers?.dispose?.();
@@ -450,6 +495,14 @@ describe.each(ARENAS)("Jeux d'arène sur l'île, %s", (ARENA) => {
       escaped,
       carried,
       stuck: [...stuck],
+      ...(game === "paint"
+        ? {
+            coverage: figure,
+            shares: shares as [number, number],
+            slowed: Math.round((slowed / Math.max(1, steps)) * 100),
+            faster: Math.round((faster / Math.max(1, steps)) * 100),
+          }
+        : {}),
     };
   }
 });

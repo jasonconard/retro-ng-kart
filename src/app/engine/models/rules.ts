@@ -46,10 +46,17 @@ export interface Rules {
 
 /**
  * The games of the arena: battle (hearts), survival (meteors), bomb (hot potato),
- * virus (tag), zone (king of the hill), flag (capture the flag)
+ * virus (tag), zone (king of the hill), flag (capture the flag), paint (Splatoon's
+ * turf war: two teams paint the floor)
  */
 export type ArenaGame =
-  "battle" | "survival" | "bomb" | "virus" | "zone" | "flag";
+  | "battle"
+  | "survival"
+  | "bomb"
+  | "virus"
+  | "zone"
+  | "flag"
+  | "paint";
 
 /** A game in the arena (the name: the first one, the battle) */
 export interface BattleRules {

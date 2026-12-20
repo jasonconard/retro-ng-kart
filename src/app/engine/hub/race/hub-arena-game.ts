@@ -2,6 +2,7 @@ import { Scene } from "three";
 import { createArenaMode } from "../../arena/arena-games";
 import { ArenaHost, ArenaMode } from "../../arena/arena-mode";
 import { Racer } from "../../models/racer";
+import type { Powers } from "../../world/powers";
 import { HubBattle } from "./hub-battle";
 
 /**
@@ -55,6 +56,14 @@ export function islandArenaHost(
     sound: (kind) => deps.sound(kind),
     boost: (racer, amount, duration) => deps.boost(racer, amount, duration),
     elapsed: (now) => Math.max(0, now - battle.startTime),
+    grip: arena.grip,
+    rescue: (racer, now) => battle.rescue(racer, now),
+    // (the objects set on the battle after its game: read when asked)
+    boxes: (now) => battle.boxes?.(now) ?? [],
+    things: (visit) => {
+      const items = battle.items as Partial<Pick<Powers, "eachThing">> | null;
+      items?.eachThing?.(visit);
+    },
   };
 }
 

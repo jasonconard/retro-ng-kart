@@ -14,6 +14,7 @@ import { SurfacePlacer } from "../world/antigravity-place";
 import { AntiGravityFold } from "../world/antigravity";
 import { ArenaHudState, ArenaMarker } from "./arena-hud";
 import { ArenaFacts } from "../models/raceResult";
+import type { PowerThingVisit } from "../world/powers";
 
 /**
  * Something to find on a mini-map (an arena's game): the separate map's
@@ -61,6 +62,33 @@ export interface ArenaHost {
   boost(racer: Racer, amount: number, duration: number): void;
   /** Time since the start (ms) */
   elapsed(now: number): number;
+  /**
+   * An AI cornered (hardly moving for long, the game saw it): carried back onto the
+   * arena's ring, as a kart wedged
+   */
+  rescue?(racer: Racer, now: number): void;
+  /** The floor's grip (0..1, the rink's ice: slippery; none: 1) */
+  grip?: number;
+  /** The item boxes there now (none: no objects) */
+  boxes?(now: number): Point[];
+  /**
+   * Each object on the ground or in flight now (world/powers.ts eachThing: the
+   * Peinture's splashes); none: no objects
+   */
+  things?(visit: PowerThingVisit): void;
+}
+
+/**
+ * A game's paint on the mini-map (the Peinture): its grid's cells (0 blank, 1 blue,
+ * 2 red, `size` a side from (x0, y0), `cell` map px each), changed when `version` is
+ */
+export interface MinimapPaint {
+  owner: Uint8Array;
+  size: number;
+  x0: number;
+  y0: number;
+  cell: number;
+  version: number;
 }
 
 /** A line of the HUD's board: a kart (or a team) and its score */
@@ -102,6 +130,8 @@ export interface ArenaMode {
   /** The mini-map: a kart's ring color (null: the usual one), what to find */
   minimapColor?(racer: Racer): string | null;
   minimapMarkers?(now: number): MinimapMarker[];
+  /** The paint on the floor (the Peinture), drawn under the marks */
+  minimapPaint?(): MinimapPaint | null;
   /** The HUD: a line for the player, the board */
   status(now: number): string | null;
   board(): ArenaBoardRow[];

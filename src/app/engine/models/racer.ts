@@ -343,6 +343,11 @@ export class Racer {
    * that much faster, under 1 its top speed held down; none: 1
    */
   belt?: number;
+  /**
+   * The Peinture's floor under it (engine/arena/paint.ts), eased: over 1 its team's
+   * colour carrying it faster, under 1 the rivals' holding its top speed down; none: 1
+   */
+  paint?: number;
 
   design: Design;
 

@@ -2,6 +2,7 @@ import { BattleRules } from "../models/rules";
 import { ArenaHost, ArenaMode } from "./arena-mode";
 import { BombMode } from "./bomb";
 import { FlagMode } from "./flag";
+import { PaintMode } from "./paint";
 import { SurvivalMode } from "./survival";
 import { VirusMode } from "./virus";
 import { ZoneMode } from "./zone";
@@ -26,6 +27,9 @@ export function createArenaMode(
     }
     case "flag": {
       return new FlagMode(host);
+    }
+    case "paint": {
+      return new PaintMode(host);
     }
     default: {
       return null;
