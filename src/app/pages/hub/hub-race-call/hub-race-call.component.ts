@@ -8,7 +8,7 @@ import {
   output,
   signal,
 } from "@angular/core";
-import { DIFFICULTIES } from "../../../menu/catalog";
+import { ARENA_GAMES, DIFFICULTIES } from "../../../menu/catalog";
 import { HOST_ID } from "../../../engine/multi/multi-session";
 import {
   INVITE_WINDOW,
@@ -23,8 +23,26 @@ const EVERY = 250;
 /** The ring's circumference (its radius 26) */
 const RING = 2 * Math.PI * 26;
 
-/** A race's settings in a line: « 150cc · 3 tours · objets · IA pour compléter » */
+/**
+ * A race's settings in a line: « 150cc · 3 tours · objets · IA pour compléter »; an
+ * arena's game: « Bombe · sans limite · sans objets · IA pour compléter »
+ */
 export function settingsLine(settings: RaceSettings): string {
+  const arena = settings.arena;
+  if (arena) {
+    const minutes = Math.round(arena.duration / 60_000);
+    return [
+      ARENA_GAMES.find((info) => info.id === arena.game)?.name ?? "Bataille",
+      arena.game === "battle"
+        ? `${arena.hearts} cœur${arena.hearts > 1 ? "s" : ""}`
+        : "",
+      arena.duration > 0 ? `${minutes} min` : "sans limite de temps",
+      settings.items ? (arena.crazy ? "objets fous" : "objets") : "sans objets",
+      settings.ai ? "IA pour compléter" : "sans IA",
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  }
   const cc =
     DIFFICULTIES.find((info) => info.value === settings.cc)?.label ?? "";
   return [
@@ -102,6 +120,13 @@ export class HubRaceCallComponent {
     const px = proposal ? this.distanceOf()(proposal.course) : null;
     return px === null ? "" : `à ${distanceText(px)} de toi`;
   });
+
+  /** « lance une course », « lance une partie d'arène » */
+  readonly launches = computed(() =>
+    this.invitation()?.offer.settings.arena
+      ? "lance une partie d'arène"
+      : "lance une course"
+  );
 
   readonly line = computed(() => {
     const invitation = this.invitation();

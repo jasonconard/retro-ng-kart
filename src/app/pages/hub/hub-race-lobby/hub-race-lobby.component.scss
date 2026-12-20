@@ -141,6 +141,14 @@ h2 {
     font-size: 12px;
     font-weight: 400;
   }
+
+  // (an arena's game: its settings in a line, chosen in the arena's menu)
+  .game {
+    color: $muted;
+    font-size: 15px;
+    font-weight: 600;
+    text-align: right;
+  }
 }
 
 .seg {

@@ -9,6 +9,7 @@ import {
   signal,
 } from "@angular/core";
 import { DIFFICULTIES } from "../../../menu/catalog";
+import { settingsLine } from "../hub-race-call/hub-race-call.component";
 import { INVITE_WINDOW } from "../../../engine/multi/multi-race";
 import { MultiService } from "../../../engine/multi/multi.service";
 import { RaceSettings } from "../../../engine/multi/multi-protocol";
@@ -39,6 +40,11 @@ export class HubRaceLobbyComponent {
   readonly laps = LAPS;
 
   readonly lobby = this.multi.lobby;
+  /** An arena's game (its settings chosen in the arena's menu): their line */
+  readonly arena = computed(() => {
+    const settings = this.lobby()?.settings;
+    return settings?.arena ? settingsLine(settings) : null;
+  });
   readonly left = computed(() => {
     const lobby = this.lobby();
     return lobby
