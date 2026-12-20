@@ -860,6 +860,22 @@ describe("Arena games together (online)", () => {
     expect(guests[1].battle.game?.carries?.(guests[1].kart(guests[0].id))).toBe(
       true
     );
+    // Each team holding the other's flag: neither can score, every HUD says so
+    flag.flags[1].carrier = host.battle.player;
+    run(10);
+    expect(guests[0].battle.hud(time).battle?.game).toMatchObject({
+      carrying: true,
+      stolen: true,
+      blocked: true,
+    });
+    expect(guests[1].battle.hud(time).battle?.game).toMatchObject({
+      carrying: false,
+      blocked: false,
+    });
+    expect(host.battle.hud(time).battle?.game).toMatchObject({
+      blocked: true,
+    });
+    flag.flags[1].carrier = null;
     // A capture by the reds: their third, over
     flag.flags[0].carrier = null;
     flag.scores[1] = 3;

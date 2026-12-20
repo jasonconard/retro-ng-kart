@@ -206,6 +206,11 @@
         <app-icon name="brush" />Tu as peint {{ paint.mine }} % de l'arène
       </div>
     } @else if (flag(); as flag) {
+      @if (flag.blocked) {
+        <div class="box tip-box chase">
+          <app-icon name="flag" />Récupère ton drapeau d'abord
+        </div>
+      }
       @if (flag.chasers > 0) {
         <div class="box tip-box chase">
           <app-icon name="siren" />{{ flag.chasers }} rouge{{

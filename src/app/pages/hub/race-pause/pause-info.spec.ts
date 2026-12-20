@@ -43,6 +43,7 @@ describe("the pause's texts", () => {
         carrying: true,
         stolen: false,
         dropped: false,
+        blocked: false,
         baseDistance: 40,
         chasers: 0,
       },

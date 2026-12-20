@@ -53,6 +53,14 @@ const DROP_COOLDOWN = 1200;
 const GUARD_RANGE = 170;
 /** Enemies this close to the player carrying the flag: chasing it (the HUD's alert) */
 const CHASE_RANGE = 90;
+/**
+ * A carrier whose own flag is away can't score: it circles its base this far out
+ * (map px), a lap in this long (ms), until its flag is back; it goes for its own
+ * flag lying this close to it (its team's touch sends it home)
+ */
+const WAIT_RADIUS = 36;
+const WAIT_LAP = 9000;
+const FETCH_RANGE = 160;
 
 interface Flag {
   team: number;
@@ -68,9 +76,11 @@ interface Flag {
 
 /**
  * Capture the flag: two teams (blue: the player's), a base and a flag each. Take the
- * enemies' flag and bring it to your base; hit by an object or bumped by an enemy, the
- * carrier drops it (back to its base after a while, or at once when one of its team
- * touches it). The first team to 3 captures wins (or the most at the time limit).
+ * enemies' flag and bring it to your base, your own flag there (the classic rule: while
+ * the enemies hold yours, you can't score; the carrier waits by its base); hit by an
+ * object or bumped by an enemy, the carrier drops it (back to its base after a while,
+ * or at once when one of its team touches it: the way out when each team holds the
+ * other's flag). The first team to 3 captures wins (or the most at the time limit).
  * Online, the host moves the flags and counts the captures; the guests follow.
  */
 export class FlagMode implements ArenaMode {
@@ -167,8 +177,11 @@ export class FlagMode implements ArenaMode {
         flag.y = carrier.y;
         const team = this.teamOf(carrier);
         const base = this.host.bases[team];
-        if (Math.hypot(carrier.x - base.x, carrier.y - base.y) < BASE_RADIUS) {
-          // Captured: a point, the flag back to its base
+        if (
+          this.atHome(this.flags[team]) &&
+          Math.hypot(carrier.x - base.x, carrier.y - base.y) < BASE_RADIUS
+        ) {
+          // Captured (its own flag at home): a point, the flag back to its base
           this.scores[team]++;
           this.captures.set(carrier, (this.captures.get(carrier) ?? 0) + 1);
           this.home(flag);
@@ -218,6 +231,11 @@ export class FlagMode implements ArenaMode {
       1.4
     );
     this.host.sound(team === this.teamOf(this.host.player) ? "good" : "bad");
+  }
+
+  /** At its base: neither carried nor lying where it was dropped */
+  private atHome(flag: Flag): boolean {
+    return !flag.carrier && flag.droppedAt < 0;
   }
 
   private carrying(racer: Racer): boolean {
@@ -303,16 +321,26 @@ export class FlagMode implements ArenaMode {
   }
 
   /**
-   * The carrier goes home; the others: chase the enemy carrying their flag, bring
+   * The carrier goes home (its own flag away: it fetches it lying near, else circles
+   * its base, ready to score); the others: chase the enemy carrying their flag, bring
    * theirs back, then half of each team attacks (the enemy flag), half defends
    */
-  aiTarget(racer: Racer): Point {
+  aiTarget(racer: Racer, now: number): Point {
     const team = this.teamOf(racer);
     const own = this.flags[team];
     const enemy = this.flags[1 - team];
     const base = this.host.bases[team];
     if (enemy.carrier === racer) {
-      return base;
+      if (this.atHome(own)) {
+        return base;
+      }
+      if (
+        !own.carrier &&
+        Math.hypot(own.x - racer.x, own.y - racer.y) < FETCH_RANGE
+      ) {
+        return own;
+      }
+      return this.waitSpot(team, racer, now);
     }
     if (own.carrier) {
       return ahead(own.carrier);
@@ -347,6 +375,22 @@ export class FlagMode implements ArenaMode {
     };
   }
 
+  /**
+   * Round its base (WAIT_RADIUS), a little ahead of the carrier on its circle (it
+   * keeps rolling: never parked), each team its own way round
+   */
+  private waitSpot(team: number, racer: Racer, now: number): Point {
+    const base = this.host.bases[team];
+    const turn = team === 0 ? 1 : -1;
+    const at = Math.atan2(racer.y - base.y, racer.x - base.x);
+    const lap = (now / WAIT_LAP) * Math.PI * 2;
+    const angle = at + turn * (0.9 + 0.1 * Math.sin(lap));
+    return {
+      x: base.x + Math.cos(angle) * WAIT_RADIUS,
+      y: base.y + Math.sin(angle) * WAIT_RADIUS,
+    };
+  }
+
   minimapColor(racer: Racer): string | null {
     return TEAM_COLORS[this.teamOf(racer)];
   }
@@ -371,9 +415,12 @@ export class FlagMode implements ArenaMode {
 
   status(): string | null {
     const score = `Bleus ${this.scores[0]} – ${this.scores[1]} Rouges`;
-    return this.carrying(this.host.player)
+    if (!this.carrying(this.host.player)) {
+      return score;
+    }
+    return this.atHome(this.flags[this.teamOf(this.host.player)])
       ? `${score} · ramène le drapeau !`
-      : score;
+      : `${score} · récupère ton drapeau d'abord !`;
   }
 
   hud(): FlagHud {
@@ -398,6 +445,7 @@ export class FlagMode implements ArenaMode {
       carrying,
       stolen: !!own?.carrier,
       dropped: !!own && !own.carrier && own.droppedAt >= 0,
+      blocked: carrying && !!own && !this.atHome(own),
       baseDistance: Math.hypot(base.x - player.x, base.y - player.y),
       chasers,
     };

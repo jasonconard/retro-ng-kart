@@ -134,6 +134,33 @@ describe("FlagMode", () => {
     flag.contact(player, red, 10);
     expect(flag.status()).toBe("Bleus 0 – 0 Rouges");
   });
+
+  it("can't score while the enemies hold its own flag, scores once it is back", () => {
+    // Blue: the player and the third kart; red: the second, on the blues' base
+    const player = kart(150, 0, false);
+    const red = kart(-150, 0);
+    const blue = kart(0, 100);
+    const flag = new FlagMode(host([player, red, blue]));
+    flag.tick(0);
+    expect(flag.hud().carrying).toBe(true);
+    expect(flag.hud().stolen).toBe(true);
+    // Home with the reds' flag, its own away: no point, the HUD says why
+    red.x = 0;
+    player.x = -150;
+    flag.tick(16);
+    expect(flag.status()).toContain("récupère ton drapeau");
+    expect(flag.hud()).toMatchObject({ scores: [0, 0], blocked: true });
+    // (its AI would circle its base, waiting)
+    const wait = flag.aiTarget(player, 16);
+    expect(Math.hypot(wait.x + 150, wait.y)).toBeCloseTo(36);
+    // The red carrier hit: the blues' flag dropped, a blue touches it: home
+    flag.hit(red, null, 20);
+    blue.x = red.x;
+    blue.y = red.y;
+    flag.tick(32);
+    expect(flag.hud().blocked).toBe(false);
+    expect(flag.status()).toBe("Bleus 1 – 0 Rouges");
+  });
 });
 
 describe("the arena's games on the Toit Néon's façade", () => {

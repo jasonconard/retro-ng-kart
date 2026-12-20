@@ -81,10 +81,15 @@ describe("arena announcements", () => {
       carrying: true,
       stolen: false,
       dropped: false,
+      blocked: false,
       baseDistance: 120,
       chasers: 0,
     };
     expect(standing(flag, null)?.short).toBe("Ramène le drapeau");
+    // (its own flag away: it can't score, the line says so)
+    expect(
+      standing({ ...flag, stolen: true, blocked: true }, null)?.short
+    ).toBe("Récupère ton drapeau");
     expect(standing(battle(), null)).toBeNull();
   });
 });
