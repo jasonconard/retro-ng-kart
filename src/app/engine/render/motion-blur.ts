@@ -2,6 +2,7 @@
 import type * as ThreeWebGPU from "three/webgpu";
 import type { Settings } from "../../shared/services/settings.service";
 import { hazeDrawn, hazeUv } from "./heat-haze";
+import { likeScreen } from "./screen-like-target";
 
 /*
  * The motion blur of a boost (the Ultra profile, the setting « Flou de vitesse »):
@@ -69,13 +70,18 @@ export class MotionBlur {
   private readonly size: ThreeWebGPU.Vector2;
   private readonly materials: ThreeWebGPU.MeshBasicNodeMaterial[];
 
-  constructor(webgpu: typeof ThreeWebGPU) {
+  constructor(webgpu: typeof ThreeWebGPU, renderer?: Renderer) {
     const { TSL } = webgpu;
     // (a stencil like the screen's: the trapdoors' pits drawn the same)
     this.target = new webgpu.RenderTarget(1, 1, {
       depthBuffer: true,
       stencilBuffer: true,
     });
+    // (drawn like the screen: the scene's pipelines the screen's own, none made at
+    // the first boost or near the lava; render/screen-like-target.ts)
+    if (renderer) {
+      likeScreen(this.target, renderer);
+    }
     const strength = TSL.uniform(0);
     const aspect = TSL.uniform(1);
     const haze = TSL.uniform(0);

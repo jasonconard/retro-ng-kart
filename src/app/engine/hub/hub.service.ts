@@ -1,6 +1,7 @@
 import { PilotTags, PilotTagsHost } from "../../shared/pilot-tags/pilot-tags";
 import { version } from "../../../../package.json";
 import { capPixelRatio } from "../render/pixel-ratio";
+import { bgraToRgba } from "../render/screen-like-target";
 import { firstValueFrom } from "rxjs";
 import {
   disposeHubDecals,
@@ -244,6 +245,7 @@ import {
   PerfSweepHost,
   SweepConfig,
   SweepOptions,
+  pipelineSummary,
   runPerfSweep,
 } from "./hub-perf-sweep";
 import { placeFocus } from "./hub-place-view";
@@ -2084,6 +2086,10 @@ export class HubService implements HubDebugHost {
 
     if (profile.mirrorEvery > 0) {
       this.mirror = new HubMirror(profile.mirrorEvery);
+      // (its targets drawn like the screen: its pipelines the screen's own)
+      if (this.nodeRenderer) {
+        this.mirror.likeScreen(this.nodeRenderer);
+      }
       this.carnet.mirror.set(true);
     }
   }
@@ -3239,7 +3245,15 @@ export class HubService implements HubDebugHost {
     const started = performance.now();
     void renderer
       .readRenderTargetPixelsAsync(target, 0, 0, width, height)
-      .then((pixels) => encodePhoto(pixels as Uint8Array, width, height))
+      .then((pixels) =>
+        encodePhoto(
+          this.mirror?.photoBgra
+            ? bgraToRgba(pixels as Uint8Array)
+            : (pixels as Uint8Array),
+          width,
+          height
+        )
+      )
       .then((photo) => {
         this.lastPhoto = {
           id,
@@ -4335,7 +4349,9 @@ export class HubService implements HubDebugHost {
     this.nodeRenderer = renderer;
     this.webgpu = webgpu;
     this.motionBlur?.dispose();
-    this.motionBlur = new MotionBlur(webgpu);
+    // (the island's tone, linear, before its targets are made like the screen)
+    renderer.outputColorSpace = LinearSRGBColorSpace;
+    this.motionBlur = new MotionBlur(webgpu, renderer);
     this.nodeFrames = 0;
     console.info(`Île : rendu ${used}`);
   }
@@ -4888,7 +4904,7 @@ export class HubService implements HubDebugHost {
     const pipelines = (
       renderer as unknown as {
         _pipelines?: {
-          caches?: Map<unknown, unknown>;
+          caches?: Map<string, unknown>;
           programs?: {
             vertex?: Map<unknown, unknown>;
             fragment?: Map<unknown, unknown>;
@@ -4914,6 +4930,7 @@ export class HubService implements HubDebugHost {
         `appareil ×${window.devicePixelRatio}) · MSAA ${renderer?.samples ?? 0} · ` +
         `images/s max ${settings.maxFps} · résolution adaptative ${settings.adaptiveResolution}`,
       `Chargement ${load === null ? "?" : (load / 1000).toFixed(1)} s : ${steps}`,
+      `Pipelines : ${pipelineSummary(pipelines?.caches?.keys() ?? [])}`,
       `Matériaux : ${compile?.pipelines ?? "?"} pipelines préparés en ${
         compile ? (compile.ms / 1000).toFixed(1) : "?"
       } s · ${pipelines?.caches?.size ?? "?"} pipelines, ${programs} shaders en tout · ` +

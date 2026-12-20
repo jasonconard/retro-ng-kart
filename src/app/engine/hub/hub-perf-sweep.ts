@@ -157,3 +157,28 @@ export function sweepReport(
 function fixed(ms: number): string {
   return ms.toFixed(1).padStart(5);
 }
+
+/**
+ * The pipelines' summary from three's cache keys (WebGPUBackend.getRenderCacheKey:
+ * the two shaders' ids, the material's 25 states, its face, then the target's
+ * samples, color space, color and depth formats): how many per target, how many
+ * shader pairs (a pair drawn into two targets: two pipelines)
+ */
+export function pipelineSummary(keys: Iterable<string>): string {
+  const targets = new Map<string, number>();
+  const pairs = new Set<string>();
+  let count = 0;
+  for (const key of keys) {
+    const parts = key.split(",");
+    count++;
+    pairs.add(`${parts[0]},${parts[1]}`);
+    const target =
+      parts.length >= 32 ? `${parts[28]}× ${parts[30]}/${parts[31]}` : "autre";
+    targets.set(target, (targets.get(target) ?? 0) + 1);
+  }
+  const byTarget = [...targets]
+    .sort((a, b) => b[1] - a[1])
+    .map(([target, n]) => `${target} : ${n}`)
+    .join(", ");
+  return `${count} pipelines (${pairs.size} paires de shaders) · par cible : ${byTarget}`;
+}
