@@ -162,8 +162,10 @@ export function domeMaterial(
 /**
  * The Survie's safe zone (engine/arena/safe-dome.ts): the dome's look on a ring of
  * radius 1 (its vertices' x, y: their direction from its middle; z: their height),
- * set at `uRadius` (map px) less its lean in the vertex stage, its bricks as long
- * at any radius (`aWall`'s x: the angle round it, times the radius)
+ * set at `uRadius` (map px) less its lean in the vertex stage, on the floor under
+ * each column (`aFloor`: over or under the floor's middle, safe-dome.ts sets it as
+ * the radius goes), its bricks as long at any radius (`aWall`'s x: the angle round
+ * it, times the radius)
  */
 export function safeDomeMaterial(
   uniforms: SafeDomeUniforms
@@ -171,11 +173,13 @@ export function safeDomeMaterial(
   const uShow = uniformOf<F>("uShow", uniforms.uShow);
   const uRadius = uniformOf<F>("uRadius", uniforms.uRadius);
   const aLean = attribute("aLean", "float") as unknown as F;
+  const aFloor = attribute("aFloor", "float") as unknown as F;
   const reach = max(uRadius.sub(aLean), 1);
+  // (standing on the floor under its column, rising out of it)
   const position = vec3(
     positionGeometry.x.mul(reach),
     positionGeometry.y.mul(reach),
-    positionGeometry.z.mul(uShow)
+    aFloor.add(positionGeometry.z.mul(uShow))
   );
   const vertex = cameraProjectionMatrix.mul(
     modelViewMatrix.mul(vec4(position, 1))
