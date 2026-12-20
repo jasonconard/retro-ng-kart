@@ -51,9 +51,18 @@ export const ARENA_RECAPS: Record<ArenaGame, PauseChip[]> = {
     { icon: "timer", text: "Le moins de temps avec la bombe gagne" },
   ],
   virus: [
-    { icon: "biohazard", text: "Un kart est contaminé au départ" },
-    { icon: "users", text: "Touché par un contaminé, tu deviens des leurs" },
-    { icon: "timer", text: "Reste sain jusqu'au bout du chrono" },
+    {
+      icon: "biohazard",
+      text: "Touché par un contaminé, tu deviens des leurs",
+    },
+    {
+      icon: "flask-conical",
+      text: "Sa potion laisse une flaque verte : rouler dedans contamine",
+    },
+    {
+      icon: "carrot",
+      text: "Sain, tes boîtes donnent un boost : reste sain jusqu'au chrono",
+    },
   ],
   zone: [
     { icon: "target", text: "Une zone apparaît, le premier dedans marque" },

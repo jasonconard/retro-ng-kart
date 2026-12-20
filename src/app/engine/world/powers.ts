@@ -227,6 +227,8 @@ const CLASH_RADIUS = 6;
 /** A trap dropped this far behind (map pixels), its owner safe from it a moment */
 const DROP_BEHIND = 9;
 const OWNER_SAFE = 1200;
+/** An AI's object used the game's way (PowerHost.aiAim): its next use not before (ms) */
+const AI_GAME_REUSE = 700;
 /**
  * An AI holds its object behind it when a kart follows this close (px), this long
  * at least (ms) before it uses it
@@ -333,8 +335,19 @@ export interface PowerHost {
     y: number,
     heardBy?: readonly (Racer | null)[]
   ): void;
-  /** Draws the object of a box (default: by the kart's place in the race) */
-  draw?(racer: Racer): PowerId;
+  /** Draws the object of a box (default, or null: by the kart's place in the race) */
+  draw?(racer: Racer): PowerId | null;
+  /**
+   * An AI's use of its object as the game wants it (the Épidémie's: a boost when an
+   * infected kart comes close, the potion lobbed where a healthy kart goes): the aim
+   * to use it with, null to keep it for now, undefined: the usual way
+   */
+  aiAim?(racer: Racer, now: number): PowerAim | null | undefined;
+  /**
+   * A kart in a potion's puddle (not its owner, its first moment): true, the game
+   * took it (the Épidémie: a healthy kart contaminated), not sickened
+   */
+  puddle?(racer: Racer, owner: Racer, now: number): boolean;
   /** A kart was hit (it spins out) */
   onHit?(racer: Racer, now: number, by: Racer | null): void;
   /**
@@ -590,6 +603,39 @@ const SHOT_POWER: Record<Shot["kind"], PowerId> = {
   star: "shootingStar",
   hat: "magicHat",
 };
+
+/**
+ * The aim (models/power.ts PowerAim) a potion is lobbed with to break at `target`
+ * (its kart's own speed carried by it, as Powers.throwStart), null: out of its reach
+ * that way (too far, too close, behind the kart: a potion aimed behind is dropped)
+ */
+export function potionAimAt(
+  racer: Racer,
+  target: { x: number; y: number }
+): PowerAim | null {
+  const f = forward(racer);
+  const ahead = Math.max(0, racer.speed);
+  const dx = (target.x - racer.x) / POTION_FLIGHT - f.x * ahead;
+  const dy = (target.y - racer.y) / POTION_FLIGHT - f.y * ahead;
+  const length = Math.hypot(dx, dy);
+  if (length < 1e-6) {
+    return null;
+  }
+  // (it leaves 6 px out, its way)
+  const own = length - 6 / POTION_FLIGHT;
+  const reach = (own / POTION_SPEED - LOB_MIN_SHARE) / (1 - LOB_MIN_SHARE);
+  if (reach < -0.1 || reach > 1.05) {
+    return null;
+  }
+  const sin = Math.sin(racer.angle);
+  const cos = Math.cos(racer.angle);
+  const aim = {
+    x: (-dx * cos + dy * sin) / length,
+    y: (dx * sin + dy * cos) / length,
+    reach: Math.min(1, Math.max(0, reach)),
+  };
+  return aim.y >= 0 ? aim : null;
+}
 
 /**
  * The reach (0..1) a lob is thrown at to land `dist` ahead of its kart, as a kart
@@ -932,6 +978,15 @@ export class Powers {
   /** The AIs use their objects when it makes sense (or after a while anyway) */
   updateAi(racer: Racer, now: number) {
     if (!racer.ai || !this.ready(racer, now) || now < racer.powerUseAt) {
+      return;
+    }
+    // (the game's own way first: the Épidémie's)
+    const own = this.host.aiAim?.(racer, now);
+    if (own !== undefined) {
+      if (own) {
+        this.use(racer, now, own);
+        racer.powerUseAt = now + AI_GAME_REUSE;
+      }
       return;
     }
     const waited = now - racer.powerUseAt > 6000;
@@ -2743,7 +2798,10 @@ export class Powers {
           PUDDLE_RADIUS,
           thing.level
         )) {
-          if (racer !== thing.owner || age > OWNER_SAFE) {
+          if (
+            (racer !== thing.owner || age > OWNER_SAFE) &&
+            !this.host.puddle?.(racer, thing.owner, now)
+          ) {
             this.sicken(racer, now);
           }
         }

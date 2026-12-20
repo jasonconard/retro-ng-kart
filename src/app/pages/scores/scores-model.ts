@@ -387,7 +387,7 @@ function arenaCells(
       if (facts.patientZero) {
         main = "Patient zéro";
       } else if (!healthy) {
-        main = `Contaminé ${clock(facts.infectedAt ?? 0)}`;
+        main = `${facts.byPotion ? "Potion" : "Contaminé"} ${clock(facts.infectedAt ?? 0)}`;
       }
       return {
         main,
@@ -487,7 +487,14 @@ function arenaHeading(
           ? "Tout le monde est contaminé"
           : victory
             ? `${plural(healthy, "sain")} sur ${standings.length} au bout du chrono`
-            : `Contaminé à ${clock(facts.infectedAt ?? 0)} · ${plural(healthy, "sain")} au bout`;
+            : `${facts.byPotion ? "Contaminé par une potion" : "Contaminé"} à ${clock(facts.infectedAt ?? 0)} · ${plural(healthy, "sain")} au bout`;
+      // (the potions' work: the karts contaminated by a puddle)
+      const potions = standings.filter(
+        (standing) => standing.facts?.byPotion
+      ).length;
+      if (potions > 0) {
+        summary += ` · ${potions} à la potion`;
+      }
       break;
     }
     case "zone": {

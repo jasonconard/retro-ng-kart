@@ -46,7 +46,7 @@ const CHIPS: Record<ArenaGameInfo["id"], [string, string, string]> = {
   battle: ["3 ou 5 cœurs", "1 objet = 1 cœur", "2 à 5 min"],
   survival: ["Météorites", "Zone qui rétrécit", "Dernier en vie"],
   bomb: ["10 s de mèche", "1 choc = passée", "Le moins gagne"],
-  virus: ["1 contaminé", "1 contact", "2 à 5 min"],
+  virus: ["1 contact", "Potion = flaque", "2 à 5 min"],
   zone: ["Zone au hasard", "Premier dedans", "5 points"],
   flag: ["2 équipes", "Le drapeau", "3 prises"],
   paint: ["2 équipes", "Ta couleur = vitesse", "Le plus peint"],

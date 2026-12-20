@@ -134,7 +134,17 @@ export function announce(
         return {
           id: "virus-mine",
           icon: "biohazard",
-          text: "Contaminé !",
+          text: next.byPotion ? "Contaminé par la potion !" : "Contaminé !",
+          short: "Contaminé !",
+          tone: "green",
+        };
+      }
+      if (next.potion && !prev.potion) {
+        return {
+          id: "virus-potion",
+          icon: "flask-conical",
+          text: "Potion : lance-la, sa flaque contamine",
+          short: "Potion : sa flaque contamine",
           tone: "green",
         };
       }

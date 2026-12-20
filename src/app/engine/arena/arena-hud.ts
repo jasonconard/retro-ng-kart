@@ -56,6 +56,9 @@ export interface VirusHud {
   infected: boolean;
   healthy: number;
   total: number;
+  /** The player contaminated by a potion's puddle; holding the potion (infected) */
+  byPotion?: boolean;
+  potion?: boolean;
 }
 
 export interface ZoneHud {
