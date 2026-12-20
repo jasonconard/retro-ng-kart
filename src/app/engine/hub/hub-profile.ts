@@ -333,33 +333,55 @@ const SLOW_SHARE = 50 / 60;
 /** A compromise's frames per second held: a little under them still (42 for 45) */
 const FLOOR_SHARE = 0.93;
 const FAST_SHARE = 57 / 60;
+/** Far under the aim (under 3/4 of the slow line): down after one window, not two */
+const VERY_SLOW_SHARE = 0.75;
+/** Slow windows in a row before going down (4 s: a passing slowdown ignored) */
+const SLOW_WINDOWS = 2;
 /**
  * Fast windows in a row before going back up (10 s: each change of resolution makes
- * the GPU's images again, a hitch, a flash of the page behind on an iPad)
+ * the GPU's images again, a hitch, a flash of the page behind on an iPad); doubled
+ * after each step up that was too much, up to MAX_FAST_WINDOWS (2 min)
  */
 const FAST_WINDOWS = 5;
+const MAX_FAST_WINDOWS = 60;
 const DOWN = 0.85;
 const UP = 1.1;
 /** Windows after a step up in which slow frames undo it */
 const PROBE_WINDOWS = 2;
+/** The slowest share of a window's frames left out (a hitch: not a slow rhythm) */
+const TRIM = 0.1;
+/**
+ * Frames not judged (ms of frames): after the loading (the first seconds slow, the
+ * GPU still making its things), after a pause, a teleport, a hidden tab (`settle`),
+ * after each change of resolution (its own hitch)
+ */
+export const RESOLUTION_START_GRACE = 5000;
+export const RESOLUTION_GRACE = 3000;
+const CHANGE_GRACE = 1500;
 
 /**
- * The resolution following the frame rate: each window of frames, down a step when too
- * slow, up a step after a few fast ones, never below the floor. Up to where it started
- * (the profile's), or beyond up to `top` (the screen's own: the display's option) while
- * the frames keep up: a step up followed by slow frames brings it back down and makes
- * the ratio before it the new top (no going up and down again: each change a hitch)
+ * The resolution following the frame rate: each window of frames (its slowest tenth
+ * left out), down a step after two slow ones (one when far too slow), up a step after
+ * several fast ones, never below the floor. Up to where it started (the profile's), or
+ * beyond up to `top` (the screen's own: the display's option) while the frames keep
+ * up. A step up after which the frames no longer keep up is undone, and the next try waits twice as
+ * long (no going up and down again: each change a hitch). Not judged while the frames
+ * settle (the loading, a pause, a teleport, a hidden tab, its own changes).
  */
 export class AdaptiveResolution {
   ratio: number;
+  /** Frames' time still not judged (ms) */
+  private hold = RESOLUTION_START_GRACE;
+  private readonly window: number[] = [];
   private elapsed = 0;
-  private frames = 0;
+  private slow = 0;
   private fast = 0;
-  /** How high it may go now (lowered when a step up beyond the start was too much) */
-  private top: number;
-  /** The ratio before the last step up beyond the start, and the windows since it */
+  /** Fast windows in a row wanted before the next step up */
+  private fastWanted = FAST_WINDOWS;
+  /** The ratio before the last step up, and the windows judged since it */
   private before: number | null = null;
   private since = 0;
+  private readonly top: number;
 
   private readonly slowFps: number;
   private readonly fastFps: number;
@@ -390,50 +412,110 @@ export class AdaptiveResolution {
     return this.ratio < this.start - 0.01;
   }
 
+  /**
+   * The frames not judged for a while (ms of frames): the loading just over, a pause
+   * left, a teleport, a hidden tab back (their first frames slow, not the resolution's)
+   */
+  settle(ms = RESOLUTION_GRACE) {
+    this.hold = Math.max(this.hold, ms);
+    this.window.length = 0;
+    this.elapsed = 0;
+  }
+
   /** A frame took this long (ms): the new ratio when it changes, else null */
   frame(delta: number): number | null {
-    // (a long pause: a hidden tab, a loading, not a slow frame)
+    // (a long pause: a hidden tab, a loading, not a slow frame; the next ones settle)
     if (delta > 250) {
+      this.settle();
       return null;
     }
+    if (this.top <= this.min) {
+      return null;
+    }
+    if (this.hold > 0) {
+      this.hold -= delta;
+      return null;
+    }
+    this.window.push(delta);
     this.elapsed += delta;
-    this.frames++;
     if (this.elapsed < WINDOW) {
       return null;
     }
-    const fps = (this.frames * 1000) / this.elapsed;
+    const fps = trimmedFps(this.window);
+    this.window.length = 0;
     this.elapsed = 0;
-    this.frames = 0;
+    return this.judge(fps);
+  }
+
+  /** A window's frames per second judged: the new ratio when it changes, else null */
+  private judge(fps: number): number | null {
     let next = this.ratio;
-    if (fps < this.slowFps) {
+    const slow = fps < this.slowFps;
+    if (
+      this.before !== null &&
+      this.since < PROBE_WINDOWS &&
+      fps < this.fastFps
+    ) {
+      // (no longer fast just after a step up: that step was too much, undone; tried
+      // again later, twice as late)
+      next = this.before;
+      this.before = null;
+      this.fastWanted = Math.min(MAX_FAST_WINDOWS, this.fastWanted * 2);
+      this.slow = 0;
       this.fast = 0;
-      // (slow just after a step up: that step was too much, not tried again; no
-      // going down and up again)
-      if (this.before !== null && this.since <= PROBE_WINDOWS) {
-        this.top = this.before;
-        next = this.before;
-      } else {
+    } else if (slow) {
+      this.fast = 0;
+      this.slow++;
+      if (this.slow >= SLOW_WINDOWS || fps < this.slowFps * VERY_SLOW_SHARE) {
+        this.slow = 0;
         next = Math.max(this.min, this.ratio * DOWN);
       }
-      this.before = null;
     } else if (fps >= this.fastFps) {
+      this.slow = 0;
       this.fast++;
-      if (this.fast >= FAST_WINDOWS) {
+      if (this.fast >= this.fastWanted && this.ratio < this.top - 0.01) {
         this.fast = 0;
-        next = Math.min(this.top, this.ratio * UP);
+        let up = this.ratio * UP;
+        // (back to the start exactly, not past it in one step)
+        if (this.ratio < this.start - 0.01 && up > this.start) {
+          up = this.start;
+        }
+        next = Math.min(this.top, up);
         this.before = this.ratio;
-        this.since = 0;
+        this.since = -1;
       }
     } else {
+      this.slow = 0;
       this.fast = 0;
     }
     this.since++;
+    // (a step up held through its probe: the next ones as quick as at first)
+    if (this.before !== null && this.since >= PROBE_WINDOWS) {
+      this.before = null;
+      this.fastWanted = FAST_WINDOWS;
+    }
     if (Math.abs(next - this.ratio) < 0.01) {
       return null;
     }
     this.ratio = next;
+    // (its own hitch not judged)
+    this.settle(CHANGE_GRACE);
     return next;
   }
+}
+
+/** A window's frames per second, its slowest tenth left out (hitches) */
+function trimmedFps(durations: number[]): number {
+  durations.sort((a, b) => a - b);
+  const kept = Math.max(
+    1,
+    durations.length - Math.floor(durations.length * TRIM)
+  );
+  let sum = 0;
+  for (let k = 0; k < kept; k++) {
+    sum += durations[k];
+  }
+  return (kept * 1000) / Math.max(1, sum);
 }
 
 /** The quality's words, lowest first (the frame counter's « Qualité Normale ») */

@@ -1438,6 +1438,8 @@ export class HubService implements HubDebugHost {
     if (!paused) {
       // (no catching up the time spent on the map)
       this.lastFrame = performance.now();
+      // (the first frames after it not judged by the resolution)
+      this.resolution.settle();
       if (this.silent) {
         this.silent = false;
         if (this.running && this.player) {
@@ -1526,6 +1528,8 @@ export class HubService implements HubDebugHost {
     this.props.update(spot.x, spot.y, true);
     this.weather?.snap();
     this.hudAt = 0;
+    // (the new place's first frames, its things made: not judged by the resolution)
+    this.resolution.settle();
     return spot;
   }
 
@@ -2120,8 +2124,9 @@ export class HubService implements HubDebugHost {
       pad.poll(now);
       this.feel(this.player, now);
     }
-    // (the debug's sweep: its resolution held)
-    if (!this.settings.value.retroPixels && !this.sweep) {
+    // (the debug's sweep: its resolution held; paused, the map or a menu over the
+    // island: not judged)
+    if (!this.settings.value.retroPixels && !this.sweep && !this.paused) {
       const before = this.qualityNow();
       const ratio = this.resolution.frame(raw);
       if (ratio !== null) {
