@@ -12,6 +12,7 @@ import {
   Vector3,
 } from "three";
 import type { FaunaFocus } from "./hub-fauna-track";
+import { likeScreen } from "../render/screen-like-target";
 import { PHOTO_HEIGHT, PHOTO_WIDTH } from "./carnet/carnet-photos";
 import {
   HubRenderer,
@@ -323,6 +324,20 @@ export class HubMirror {
   }
 
   /** Its image (the island's materials compiled for it too: its own pipelines) */
+  /**
+   * Its targets drawn like the screen (render/screen-like-target.ts: the screen's
+   * pipelines, none of their own), before they are first drawn; true: the photo's
+   * pixels come in BGRA order
+   */
+  likeScreen(renderer: Parameters<typeof likeScreen>[1]): boolean {
+    likeScreen(this.target, renderer);
+    this.photoBgra = likeScreen(this.photo, renderer);
+    return this.photoBgra;
+  }
+
+  /** The photo's pixels in BGRA order (read back: red and blue swapped) */
+  photoBgra = false;
+
   get renderTarget(): RenderTarget {
     return this.target;
   }

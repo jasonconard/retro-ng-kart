@@ -125,6 +125,8 @@ export class HubCompileWatch {
    */
   started = 0;
   ready = 0;
+  /** TSL builds' time on the main thread during the loading (ms) */
+  loadingNodeMs = 0;
   private playing = false;
   private since = 0;
   private backend: CompileStats["backend"] = "?";
@@ -159,6 +161,7 @@ export class HubCompileWatch {
     if (backend && create) {
       this.started = 0;
       this.ready = 0;
+      this.loadingNodeMs = 0;
       backend.createRenderPipeline = (renderObject, promises) => {
         this.pipeline(renderObject, !promises);
         const before = promises?.length ?? 0;
@@ -182,6 +185,8 @@ export class HubCompileWatch {
         const result = build.apply(nodes, args);
         if (this.playing) {
           this.stats.nodeMs += performance.now() - start;
+        } else {
+          this.loadingNodeMs += performance.now() - start;
         }
         return result;
       };

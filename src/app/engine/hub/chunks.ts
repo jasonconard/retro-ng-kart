@@ -481,6 +481,11 @@ export class Chunks {
   }
 
   /** How far from the kart chunks are drawn or kept (map px): their regions needed */
+  /** The chunks' meshes shown now (the debug's measures: hubDebug.perfSweep) */
+  meshes(): Mesh[] {
+    return [...this.chunks.values()].map((chunk) => chunk.mesh);
+  }
+
   reach(): number {
     return (this.radius + 1) * CHUNK * this.island.info.cell;
   }

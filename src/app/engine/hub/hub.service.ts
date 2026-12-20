@@ -1,5 +1,7 @@
 import { PilotTags, PilotTagsHost } from "../../shared/pilot-tags/pilot-tags";
+import { version } from "../../../../package.json";
 import { capPixelRatio } from "../render/pixel-ratio";
+import { bgraToRgba } from "../render/screen-like-target";
 import { firstValueFrom } from "rxjs";
 import {
   disposeHubDecals,
@@ -239,6 +241,13 @@ import {
   perfLog,
 } from "./hub-compile-watch";
 import { HUB_PERF_KEY, HubPerf, HubPerfResult } from "./hub-perf";
+import {
+  PerfSweepHost,
+  SweepConfig,
+  SweepOptions,
+  pipelineSummary,
+  runPerfSweep,
+} from "./hub-perf-sweep";
 import { placeFocus } from "./hub-place-view";
 import {
   HubTalk,
@@ -661,6 +670,8 @@ export class HubService implements HubDebugHost {
   readonly loadProgress = signal({ value: 0, step: "Préparation du rendu" });
   private loadStep(value: number, step: string) {
     this.loadProgress.set({ value, step });
+    // (the debug's detail of the loading: its steps' lengths, hubDebug.perfSweep)
+    this.perf.step(step.split(" · ")[0] || "Premier dessin");
   }
   /**
    * A race run on the island itself (race/hub-race.ts): its HUD while it is run (null:
@@ -742,6 +753,18 @@ export class HubService implements HubDebugHost {
   private deviceLost = false;
   /** The scene's shaders compiling (the loading screen waits) */
   private compiling: Promise<unknown> | null = null;
+  /**
+   * The debug's sweep (hubDebug.perfSweep): the layers hidden, the pass left out of
+   * the frames now; null: none (the game as always)
+   */
+  private sweep: { hide: readonly string[]; skip: SweepConfig["skip"] } | null =
+    null;
+  /** A sweep running (one at a time) */
+  private sweeping = false;
+  /** The resolution when the sweep began (given back at its end) */
+  private sweepRatio: number | null = null;
+  /** The loading's compile: its pipelines, its length (ms; hubDebug.perfSweep) */
+  private loadCompile: { pipelines: number; ms: number } | null = null;
   /** The renderer's compiles, one after the other (compileNodes) */
   private compileQueue: Promise<unknown> | null = null;
   /** The measures of the debug (hubDebug.perf): the load, the frames' times */
@@ -1041,6 +1064,7 @@ export class HubService implements HubDebugHost {
     this.loadProgress.set({ value: 0, step: "Préparation du rendu" });
     this.error.set(null);
     this.perf.started();
+    this.perf.step("Préparation du rendu");
     try {
       // (the island's renderer: the setting's, or the debug flag's; its TSL materials
       // installed before any of them is built)
@@ -1262,6 +1286,7 @@ export class HubService implements HubDebugHost {
       // every material's environment, all built and compiled again as they show)
       this.kartLights ??= new HubKartLights(this.scene);
       this.driftFx ??= new DriftFx(this.scene, new Vector3(0, 0, 1));
+      this.perf.step("Graines de la faune, pages du sol");
       // (the creatures' seeds read on the GPU: its pass drawn once now, not at the
       // first animal found)
       if (this.mirror) {
@@ -1286,6 +1311,7 @@ export class HubService implements HubDebugHost {
           return;
         }
       }
+      this.perf.step("Miroir des découvertes");
       // (the discoveries' mirror drawn once now: its image and its resources made on
       // the GPU under the loading screen, not at the first discovery)
       this.mirror?.prime(this.renderer, this.scene, this.camera);
@@ -2060,6 +2086,10 @@ export class HubService implements HubDebugHost {
 
     if (profile.mirrorEvery > 0) {
       this.mirror = new HubMirror(profile.mirrorEvery);
+      // (its targets drawn like the screen: its pipelines the screen's own)
+      if (this.nodeRenderer) {
+        this.mirror.likeScreen(this.nodeRenderer);
+      }
       this.carnet.mirror.set(true);
     }
   }
@@ -2080,6 +2110,7 @@ export class HubService implements HubDebugHost {
     const delta = Math.min(now - this.lastFrame, MAX_FRAME_DELTA);
     const raw = now - this.lastFrame;
     this.lastFrame = now;
+    const workStart = performance.now();
     this.compileWatch.frame(raw);
     const stages = this.compileWatch;
     stages.begin();
@@ -2089,7 +2120,8 @@ export class HubService implements HubDebugHost {
       pad.poll(now);
       this.feel(this.player, now);
     }
-    if (!this.settings.value.retroPixels) {
+    // (the debug's sweep: its resolution held)
+    if (!this.settings.value.retroPixels && !this.sweep) {
       const before = this.qualityNow();
       const ratio = this.resolution.frame(raw);
       if (ratio !== null) {
@@ -2113,6 +2145,7 @@ export class HubService implements HubDebugHost {
     stages.lap("physique");
     this.render(this.accumulator / PHYSICS_STEP, delta, now);
     stages.end();
+    this.perf.work(performance.now() - workStart);
     this.animation = requestAnimationFrame(this.frame);
   };
 
@@ -2942,11 +2975,21 @@ export class HubService implements HubDebugHost {
     const counts = renderer.info.render;
     const callsBefore = counts.drawCalls;
     const trianglesBefore = counts.triangles;
+    const sweep = this.sweep;
     const draw = () => {
+      // (the debug's sweep: a layer hidden for this draw only, a pass left out)
+      const hidden = sweep ? this.sweepHide(sweep.hide) : null;
       renderer.clear();
-      renderer.render(this.farScene, farCamera);
+      if (sweep?.skip !== "far" && sweep?.skip !== "all") {
+        renderer.render(this.farScene, farCamera);
+      }
       renderer.clearDepth();
-      renderer.render(this.scene, camera);
+      if (sweep?.skip !== "near" && sweep?.skip !== "all") {
+        renderer.render(this.scene, camera);
+      }
+      for (const object of hidden ?? []) {
+        object.visible = true;
+      }
     };
     if (this.motionBlur) {
       // (a boost on the Ultra profile, the lava's heat: through the target, in one
@@ -3202,7 +3245,15 @@ export class HubService implements HubDebugHost {
     const started = performance.now();
     void renderer
       .readRenderTargetPixelsAsync(target, 0, 0, width, height)
-      .then((pixels) => encodePhoto(pixels as Uint8Array, width, height))
+      .then((pixels) =>
+        encodePhoto(
+          this.mirror?.photoBgra
+            ? bgraToRgba(pixels as Uint8Array)
+            : (pixels as Uint8Array),
+          width,
+          height
+        )
+      )
       .then((photo) => {
         this.lastPhoto = {
           id,
@@ -4298,7 +4349,9 @@ export class HubService implements HubDebugHost {
     this.nodeRenderer = renderer;
     this.webgpu = webgpu;
     this.motionBlur?.dispose();
-    this.motionBlur = new MotionBlur(webgpu);
+    // (the island's tone, linear, before its targets are made like the screen)
+    renderer.outputColorSpace = LinearSRGBColorSpace;
+    this.motionBlur = new MotionBlur(webgpu, renderer);
     this.nodeFrames = 0;
     console.info(`Île : rendu ${used}`);
   }
@@ -4719,6 +4772,174 @@ export class HubService implements HubDebugHost {
   }
 
   /**
+   * The island's cost layer by layer (hubDebug.perfSweep, the FPS panel's button):
+   * the frames measured with each layer cut in turn; a text to copy
+   */
+  debugPerfSweep(
+    options: SweepOptions = {},
+    progress?: (done: number, total: number, step: string) => void
+  ): Promise<string> {
+    if (!this.renderer || !this.running) {
+      return Promise.resolve("Île absente : rien mesuré.");
+    }
+    if (this.sweeping) {
+      return Promise.resolve("Une mesure par couche est déjà en cours.");
+    }
+    this.sweeping = true;
+    return runPerfSweep(this.sweepHost(), { ...options, progress }).finally(
+      () => {
+        this.sweeping = false;
+      }
+    );
+  }
+
+  /** What the sweep drives */
+  private sweepHost(): PerfSweepHost {
+    return {
+      measure: (frames) => this.debugPerf(frames),
+      layers: () =>
+        [...this.sweepLayers()]
+          .filter(([, objects]) => objects.length > 0)
+          .map(([name, objects]) => ({ name, objects: objects.length })),
+      configure: (config) => {
+        if (!config) {
+          this.sweep = null;
+          if (this.sweepRatio !== null) {
+            this.resolution.ratio = this.sweepRatio;
+            this.sweepRatio = null;
+            this.resize();
+          }
+          return;
+        }
+        this.sweepRatio ??= this.resolution.ratio;
+        this.sweep = { hide: config.hide, skip: config.skip };
+        const ratio = config.ratio ?? this.sweepRatio;
+        if (Math.abs(ratio - this.resolution.ratio) > 0.001) {
+          this.resolution.ratio = ratio;
+          this.resize();
+        }
+      },
+      ratio: () => this.renderer?.getPixelRatio() ?? 1,
+      header: () => this.sweepHeader(),
+    };
+  }
+
+  /**
+   * The scene's layers for the sweep: their objects now (the props, the chunks,
+   * built as the kart goes, taken again each frame); « autres »: the near scene's
+   * other objects (the kart, the circuits' pieces, the markers...)
+   */
+  private sweepLayers(): Map<string, Object3D[]> {
+    const layers = new Map<string, Object3D[]>();
+    const props = this.props?.perfMeshes();
+    const add = (name: string, objects: (Object3D | null | undefined)[]) =>
+      layers.set(
+        name,
+        objects.filter((object): object is Object3D => !!object)
+      );
+    add("sol", this.chunks?.meshes() ?? []);
+    add("eau", this.water?.meshes() ?? []);
+    add("décors", props?.near ?? []);
+    add("modèles lointains", props?.far ?? []);
+    add("faune", props?.fauna ?? []);
+    add("herbe et cultures", [
+      this.grass?.mesh,
+      this.crops?.mesh,
+      this.tallCrops?.mesh,
+    ]);
+    add("météo", [
+      this.particles?.group,
+      this.wisps?.group,
+      this.rainImpacts?.mesh,
+    ]);
+    add("repères lointains", this.farLandmarks?.allMeshes() ?? []);
+    add("relief lointain", [this.farTerrain?.mesh]);
+    add("ciel", [this.sky?.group]);
+    const known = new Set([...layers.values()].flat());
+    // (never a light, nor a group holding one: the scene's lights changed, every lit
+    // material would be compiled again)
+    const lit = (object: Object3D) => {
+      let found = false;
+      object.traverse((child) => {
+        found ||= (child as { isLight?: boolean }).isLight === true;
+      });
+      return found;
+    };
+    add(
+      "autres objets proches",
+      (this.scene?.children ?? []).filter(
+        (child) => !known.has(child) && !lit(child)
+      )
+    );
+    return layers;
+  }
+
+  /** The sweep's layers hidden for a draw: the objects hidden (shown again after) */
+  private sweepHide(names: readonly string[]): Object3D[] {
+    if (names.length === 0) {
+      return [];
+    }
+    const layers = this.sweepLayers();
+    const hidden: Object3D[] = [];
+    for (const name of names) {
+      for (const object of layers.get(name) ?? []) {
+        if (object.visible) {
+          object.visible = false;
+          hidden.push(object);
+        }
+      }
+    }
+    return hidden;
+  }
+
+  /** The sweep's header: the device, the settings, the loading, the pipelines */
+  private sweepHeader(): string[] {
+    const renderer = this.renderer;
+    const settings = this.settings.value;
+    const backend = (renderer?.backend as { isWebGPUBackend?: boolean })
+      ?.isWebGPUBackend
+      ? "webgpu"
+      : "webgl2";
+    const canvas = renderer?.domElement;
+    const pipelines = (
+      renderer as unknown as {
+        _pipelines?: {
+          caches?: Map<string, unknown>;
+          programs?: {
+            vertex?: Map<unknown, unknown>;
+            fragment?: Map<unknown, unknown>;
+          };
+        };
+      }
+    )?._pipelines;
+    const programs =
+      (pipelines?.programs?.vertex?.size ?? 0) +
+      (pipelines?.programs?.fragment?.size ?? 0);
+    const watched = this.compileWatch.read();
+    const steps = this.perf
+      .loadSteps()
+      .filter((step) => step.ms >= 50)
+      .map((step) => `${step.step} ${(step.ms / 1000).toFixed(1)}`)
+      .join(" · ");
+    const load = this.perf.loadTime();
+    const compile = this.loadCompile;
+    return [
+      `Roam Riders ${version} · ${backend} · profil ${this.profile.name} · ` +
+        `${navigator.userAgent.match(/(iPad|iPhone|Macintosh|Android|Windows)[^);]*/)?.[0] ?? "?"}`,
+      `Écran ${canvas?.width ?? 0}×${canvas?.height ?? 0} px (×${(renderer?.getPixelRatio() ?? 0).toFixed(2)}, ` +
+        `appareil ×${window.devicePixelRatio}) · MSAA ${renderer?.samples ?? 0} · ` +
+        `images/s max ${settings.maxFps} · résolution adaptative ${settings.adaptiveResolution}`,
+      `Chargement ${load === null ? "?" : (load / 1000).toFixed(1)} s : ${steps}`,
+      `Pipelines : ${pipelineSummary(pipelines?.caches?.keys() ?? [])}`,
+      `Matériaux : ${compile?.pipelines ?? "?"} pipelines préparés en ${
+        compile ? (compile.ms / 1000).toFixed(1) : "?"
+      } s · ${pipelines?.caches?.size ?? "?"} pipelines, ${programs} shaders en tout · ` +
+        `TSL ${(this.compileWatch.loadingNodeMs / 1000).toFixed(1)} s · ` +
+        `en jeu : ${watched.sync} compilations, ${watched.hitches} saccades`,
+    ];
+  }
+
+  /**
    * Every material of the scene compiled now (in the background, the far scene too,
    * the promise kept for the loading screen): every object, seen or not from the
    * spawn (WebGPU makes a pipeline the first time an object is drawn: at once, a
@@ -4754,12 +4975,17 @@ export class HubService implements HubDebugHost {
     };
     show();
     const timer = setInterval(show, 100);
+    const begun = performance.now();
     try {
       await compiling;
     } finally {
       clearInterval(timer);
     }
     counts[key] = watch.started - from.started;
+    this.loadCompile = {
+      pipelines: watch.started - from.started,
+      ms: Math.round(performance.now() - begun),
+    };
     writePipelineCounts(counts);
   }
 

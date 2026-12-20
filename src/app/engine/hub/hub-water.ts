@@ -453,6 +453,11 @@ export class HubWater {
     this.plane.position.y = cameraY;
   }
 
+  /** The near waves and the far plane (the debug's measures: hubDebug.perfSweep) */
+  meshes(): Mesh[] {
+    return [this.waves, this.plane];
+  }
+
   dispose() {
     this.waves.removeFromParent();
     this.plane.removeFromParent();
