@@ -57,6 +57,26 @@ describe("Volcano", () => {
     expect(apart.scene.children.length).toBe(0);
   });
 
+  it("gives one bomb, its marks and a puff of each kind, hidden, to compile with the scene", () => {
+    const { scene, volcano: made } = volcano(() => 0, { lake: false });
+    const samples = made.samples();
+    expect(samples.length).toBe(4);
+    expect(samples.every((sample) => !sample.visible)).toBe(true);
+    expect(made.samples()).toBe(samples);
+    scene.add(...samples);
+    made.dispose();
+    expect(scene.children.length).toBe(0);
+  });
+
+  it("puts what it makes on its scene's layer (hidden with it while it waits for its shaders)", () => {
+    const { scene, volcano: made } = volcano(() => 0, { lake: false });
+    scene.layers.set(31);
+    const [bomb, marker] = made.samples();
+    expect(bomb.layers.mask).toBe((1 << 31) >>> 0);
+    expect(marker.children[0].layers.mask).toBe((1 << 31) >>> 0);
+    made.dispose();
+  });
+
   it("erupts: a bomb lands on its target and spins out the kart next to it, not the far one", () => {
     vi.spyOn(Math, "random").mockReturnValue(0);
     const { volcano: v, hits } = volcano(() => 0, { lake: false });

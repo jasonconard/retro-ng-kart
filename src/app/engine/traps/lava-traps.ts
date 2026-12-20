@@ -775,6 +775,9 @@ class Bombs implements Runner {
       },
       { lake: false, puffs: BOMB_PUFFS, remote: true, bold: true }
     );
+    // (its bombs, marks and puffs compiled with the traps (the island's warm-up),
+    // hidden; let go with the volcano)
+    fx.scene.add(...this.volcano.samples());
   }
 
   tick(now: number, t: number, racers: Racer[], player: Racer) {

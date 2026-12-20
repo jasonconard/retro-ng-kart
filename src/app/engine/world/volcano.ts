@@ -144,6 +144,8 @@ export class Volcano {
   private readonly fireGeometry: BufferGeometry;
   private readonly bombs: Bomb[] = [];
   private readonly puffs: Puff[] = [];
+  /** A bomb, its marks, a puff of each kind, made to be compiled (samples) */
+  private readonly sampleMeshes: Mesh[] = [];
   private nextEruption = -1;
   private lastSmoke = 0;
   private rumbleUntil = -1;
@@ -354,6 +356,12 @@ export class Volcano {
       (this.lava.material as MeshBasicMaterial).dispose();
     }
     this.lavaTexture?.dispose();
+    Volcano.disposeMeshes(this.sampleMeshes, [
+      this.bombGeometry,
+      this.puffGeometry,
+      this.fireGeometry,
+    ]);
+    this.sampleMeshes.length = 0;
     this.bombGeometry.dispose();
     this.puffGeometry.dispose();
     this.fireGeometry.dispose();
@@ -454,27 +462,10 @@ export class Volcano {
 
   private launch(at: number, x: number, y: number) {
     const ground = this.host.heightAt(x, y);
-    const mesh = new Mesh(
-      this.bombGeometry,
-      new MeshBasicMaterial({ vertexColors: true })
-    );
+    const mesh = this.bombMesh();
     mesh.visible = false;
     // (a dark shadow, a red ring around it)
-    const marker = new Mesh(
-      // (a bold mark's ring thicker)
-      new RingGeometry(
-        MARKER_RADIUS * (this.bold ? 0.7 : 0.82),
-        MARKER_RADIUS,
-        20
-      ),
-      new MeshBasicMaterial({
-        color: 0xff_30_10,
-        transparent: true,
-        opacity: 0.6,
-        depthWrite: false,
-        ...this.reliefOffset(),
-      })
-    );
+    const marker = this.markerMesh();
     marker.position.set(x, -y, ground + 1.6);
     if (this.relief) {
       // (tilted to the slope under it; world y is the map's -y)
@@ -489,17 +480,6 @@ export class Volcano {
       marker.position.set(x, -y, ground).addScaledVector(normal, RELIEF_LIFT);
     }
     marker.visible = false;
-    const shadow = new Mesh(
-      new CircleGeometry(MARKER_RADIUS * 0.8, 14),
-      new MeshBasicMaterial({
-        color: 0x00_00_00,
-        transparent: true,
-        opacity: 0.45,
-        depthWrite: false,
-        ...this.reliefOffset(),
-      })
-    );
-    marker.add(shadow);
     this.scene.add(mesh, marker);
     this.bombs.push({
       launch: at,
@@ -588,16 +568,8 @@ export class Volcano {
     if (this.puffs.length > this.maxPuffs) {
       return;
     }
-    const material = new MeshBasicMaterial({
-      vertexColors: true,
-      transparent: true,
-      depthWrite: false,
-      blending: fire ? AdditiveBlending : NormalBlending,
-    });
-    const mesh = new Mesh(
-      fire ? this.fireGeometry : this.puffGeometry,
-      material
-    );
+    const mesh = this.puffMesh(fire);
+    const material = mesh.material as MeshBasicMaterial;
     mesh.position.set(x, y, z);
     mesh.scale.setScalar(size);
     this.scene.add(mesh);
@@ -615,6 +587,108 @@ export class Volcano {
       size,
       grow,
     });
+  }
+
+  /**
+   * One bomb with its marks, one puff of each kind, hidden, not in the scene: to be
+   * compiled with it (the island's traps' warm-up: traps.ts), not at the first
+   * eruption, a hitch. Let go with the volcano.
+   */
+  samples(): Mesh[] {
+    if (this.sampleMeshes.length === 0) {
+      for (const sample of [
+        this.bombMesh(),
+        this.markerMesh(),
+        this.puffMesh(false),
+        this.puffMesh(true),
+      ]) {
+        sample.visible = false;
+        this.sampleMeshes.push(sample);
+      }
+    }
+    return this.sampleMeshes;
+  }
+
+  /**
+   * The scene's layer on a new mesh (and its children): a group still waiting for
+   * its shaders (the island's warm-up: hub.service.ts warm) hides what comes in it too
+   */
+  private layered<T extends Mesh>(mesh: T): T {
+    const mask = this.scene.layers.mask;
+    mesh.traverse((child) => {
+      child.layers.mask = mask;
+    });
+    return mesh;
+  }
+
+  /** A bomb: a dark rock burning through */
+  private bombMesh(): Mesh {
+    return this.layered(
+      new Mesh(this.bombGeometry, new MeshBasicMaterial({ vertexColors: true }))
+    );
+  }
+
+  /** A puff of smoke or fire, its own material (it fades) */
+  private puffMesh(fire: boolean): Mesh {
+    return this.layered(
+      new Mesh(
+        fire ? this.fireGeometry : this.puffGeometry,
+        new MeshBasicMaterial({
+          vertexColors: true,
+          transparent: true,
+          depthWrite: false,
+          blending: fire ? AdditiveBlending : NormalBlending,
+        })
+      )
+    );
+  }
+
+  /** Where a bomb falls: a red ring (a bold mark's thicker), a dark shadow in it */
+  private markerMesh(): Mesh {
+    const marker = new Mesh(
+      new RingGeometry(
+        MARKER_RADIUS * (this.bold ? 0.7 : 0.82),
+        MARKER_RADIUS,
+        20
+      ),
+      new MeshBasicMaterial({
+        color: 0xff_30_10,
+        transparent: true,
+        opacity: 0.6,
+        depthWrite: false,
+        ...this.reliefOffset(),
+      })
+    );
+    const shadow = new Mesh(
+      new CircleGeometry(MARKER_RADIUS * 0.8, 14),
+      new MeshBasicMaterial({
+        color: 0x00_00_00,
+        transparent: true,
+        opacity: 0.45,
+        depthWrite: false,
+        ...this.reliefOffset(),
+      })
+    );
+    marker.add(shadow);
+    return this.layered(marker);
+  }
+
+  /** Meshes and their own materials and geometries let go (their children too) */
+  private static disposeMeshes(
+    meshes: readonly Mesh[],
+    keep: BufferGeometry[]
+  ) {
+    for (const mesh of meshes) {
+      mesh.removeFromParent();
+      mesh.traverse((child) => {
+        if (child instanceof Mesh) {
+          (child.material as MeshBasicMaterial).dispose();
+          if (!keep.includes(child.geometry)) {
+            child.geometry.dispose();
+          }
+        }
+      });
+    }
   }
 
   /** On a relief: the marks drawn over its low-poly faces */

@@ -65,6 +65,9 @@ export class Puffs {
     const [x, y, z] = position;
     mesh.position.set(x, y, z);
     mesh.scale.setScalar(size);
+    // (its group's layer: one still waiting for its shaders (the island's warm-up,
+    // a circuit's traps just built) hides its puffs too, not drawn uncompiled)
+    mesh.layers.mask = this.scene.layers.mask;
     this.scene.add(mesh);
     const [vx, vy, vz] = velocity;
     this.puffs.push({
