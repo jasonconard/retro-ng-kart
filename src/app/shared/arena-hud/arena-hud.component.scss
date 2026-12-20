@@ -3,8 +3,9 @@
 // An arena's HUD: the Pencil mock-up « 13 · Arènes » (« 2 · HUD Bataille » to « 7 · HUD
 // Drapeau », « 8 · Annonces par jeu »): its sizes as drawn on the 844 × 390 landscape
 // phone, the 390 × 844 portrait one's where they differ. Placed by the page through
-// --band-top (the timer's pill), --col-top and --col-left (the left column: under the
-// object's box, which keeps the page's own place).
+// --band-top (the timer's pill), --col-top and --col-left (the left column). The page
+// can move the column off its minimap with --arena-col-top and --arena-col-left (a touch
+// screen: the map top left, hub-page.component.scss).
 
 $portrait: "(max-width: 760px) and (orientation: portrait)";
 $panel: rgba(8, 18, 29, 0.8);
@@ -21,8 +22,8 @@ $white: #f2f6fa;
 
 :host {
   --band-top: calc(var(--safe-top, 0px) + 14px);
-  --col-top: calc(var(--safe-top, 0px) + 66px);
-  --col-left: max(16px, var(--safe-left, 0px));
+  --col-top: var(--arena-col-top, calc(var(--safe-top, 0px) + 66px));
+  --col-left: var(--arena-col-left, max(16px, var(--safe-left, 0px)));
   position: absolute;
   z-index: 18;
   inset: 0;
@@ -39,22 +40,60 @@ $white: #f2f6fa;
   --slot-space: 90px;
 }
 
+// A phone held upright. The page's map top left (a touch screen: hub-page sets
+// --arena-map-bottom, --arena-col-top and --arena-map-left: 1): the band under it,
+// the column under the map and under all that sits in the middle (the band's pill,
+// the object's box, the news: the column is too wide not to reach the middle).
 @media #{$portrait} {
   :host,
   :host(.items) {
-    --band-top: max(124px, calc(var(--safe-top, 0px) + 76px));
-    // (under the map, the object's old place: the hub's bar and map when they are set)
-    --col-top: calc(
-      max(8px, var(--safe-top, 0px)) + var(--bar, 48px) - 2px +
-        var(--map, 140px) + 12px
+    --band-top: max(
+      124px,
+      calc(var(--safe-top, 0px) + 76px),
+      calc(var(--arena-map-bottom, 0px) + 12px)
     );
-    --col-left: max(14px, var(--safe-left, 0px));
+    // (under the map: the hub's bar and map when they are set)
+    --under-map: var(
+      --arena-col-top,
+      calc(
+        max(8px, var(--safe-top, 0px)) + var(--bar, 48px) - 2px +
+          var(--map, 140px) + 12px
+      )
+    );
+    // (the pill 40, its gap 6, the object's box (--slot-space), the news 28, 12)
+    --col-top: max(
+      var(--under-map),
+      calc(var(--band-top) + 86px + var(--slot-space, 0px))
+    );
+    --col-left: var(--arena-col-left, max(14px, var(--safe-left, 0px)));
   }
 
-  // (the bomb is yours: the band up by the buttons, the column under it)
+  // (the Peinture: its gauge under the pill, 14px more)
+  :host(.items.game-paint) {
+    --col-top: max(
+      var(--under-map),
+      calc(var(--band-top) + 100px + var(--slot-space, 0px))
+    );
+  }
+
+  // (the bomb is yours: the band up by the buttons — under the map when it is top
+  // left —, the column under it; its countdown big in the middle (30 %, 125px high),
+  // under the band: beside a column under the map, the column goes under it)
   :host(.game-bomb.target) {
-    --band-top: max(52px, calc(var(--safe-top, 0px) + 8px));
-    --col-top: max(124px, calc(var(--safe-top, 0px) + 76px));
+    --band-top: max(
+      52px,
+      calc(var(--safe-top, 0px) + 8px),
+      calc(var(--arena-map-bottom, 0px) + 12px)
+    );
+    --countdown-top: max(30%, calc(var(--band-top) + 44px));
+    --col-top: max(
+      var(--arena-col-top, max(124px, calc(var(--safe-top, 0px) + 76px))),
+      calc((var(--countdown-top) + 135px) * var(--arena-map-left, 0))
+    );
+
+    .countdown {
+      top: var(--countdown-top);
+    }
   }
 }
 
