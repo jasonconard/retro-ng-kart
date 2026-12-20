@@ -1,6 +1,7 @@
 import { HUB_RENDERER_KEY } from "./hub-node-materials";
 import type { CompileStats } from "./hub-compile-watch";
 import { HUB_PERF_KEY, HubPerfResult } from "./hub-perf";
+import type { SweepOptions } from "./hub-perf-sweep";
 import { HUB_TIME, HUB_WIND } from "./hub-wind";
 import type { PowerId } from "../models/power";
 
@@ -34,7 +35,8 @@ import type { PowerId } from "../models/power";
  * The notebook's photos: `hubDebug.photo("village")` (taken again now, its view).
  * The hint steles: `hubDebug.stele()` (the kart on the road in front of the first one,
  * facing it: its card opens).
- * The measures: `await hubDebug.perf()` (CPU and GPU ms per frame over 300 frames,
+ * The measures: `await hubDebug.perfSweep()` (the cost layer by layer, a text to
+ * copy: hub-perf-sweep.ts), `await hubDebug.perf()` (CPU and GPU ms per frame over 300 frames,
  * the island's load), `hubDebug.perfGpu()` first for WebGPU's timestamp queries.
  * The names: village, mine-night, maize, sunflowers, beach, snow, tharsis (and
  * the others below); the creatures': fauna-pigeons, -salamanders, -snails, -treant, -yaks,
@@ -404,6 +406,8 @@ export interface HubDebugHost {
   debugSeeds(feet: readonly (readonly [number, number])[]): Promise<number[]>;
   /** The next frames' CPU and GPU times, the island's load (hub-perf.ts) */
   debugPerf(frames: number): Promise<HubPerfResult | null>;
+  /** The island's cost layer by layer, as a text to copy (hub-perf-sweep.ts) */
+  debugPerfSweep(options?: SweepOptions): Promise<string>;
   /** What was compiled while playing (hub-compile-watch.ts) */
   debugCompiles(): CompileStats;
   /** A race's object given to the player (none: a heavy hit on its kart) */
@@ -457,6 +461,17 @@ export function installHubDebug(host: HubDebugHost) {
       host.debugSeeds(feet),
     // (the CPU's and the GPU's time per frame, ~300 frames; the island's load)
     perf: (frames = 300) => host.debugPerf(frames),
+    // (the cost layer by layer, ~1 min: `await hubDebug.perfSweep()`, its text
+    // printed and copied where the browser lets it)
+    // (`hubDebug.perfSweep({ only: ["résolution"] })`: some steps only;
+    // `{ frames: 240 }`: longer measures)
+    perfSweep: async (options: SweepOptions = {}) => {
+      const text = await host.debugPerfSweep(options);
+      console.info(text);
+      // (not awaited: a page without the focus keeps it waiting)
+      void navigator.clipboard?.writeText(text).catch(() => undefined);
+      return text;
+    },
     // (the pipelines compiled while playing: each one made at once a hitch's share)
     compiles: () => host.debugCompiles(),
     // (in a race: an object to try, `hubDebug.give("rock")`; null: a heavy hit)

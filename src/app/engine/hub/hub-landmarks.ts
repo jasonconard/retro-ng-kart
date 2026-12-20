@@ -283,6 +283,11 @@ export class HubLandmarks {
     return this.meshes.reduce((sum, mesh) => sum + (mesh?.count ?? 0), 0);
   }
 
+  /** Its meshes (the debug's measures: hubDebug.perfSweep) */
+  allMeshes(): InstancedMesh[] {
+    return this.meshes.filter((mesh) => mesh !== null);
+  }
+
   dispose() {
     for (const mesh of this.meshes) {
       mesh?.geometry.dispose();

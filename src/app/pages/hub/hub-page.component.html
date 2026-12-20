@@ -112,8 +112,20 @@
         <div class="compile-detail" role="dialog" aria-label="Compilations">
           <pre>{{ detail }}</pre>
           <div class="compile-actions">
-            <button type="button" (click)="refreshCompileDetail()">
+            <button
+              type="button"
+              [disabled]="sweeping()"
+              (click)="refreshCompileDetail()"
+            >
               Actualiser
+            </button>
+            <!-- The cost layer by layer (~1 min, the kart still): a text to copy -->
+            <button
+              type="button"
+              [disabled]="sweeping()"
+              (click)="runPerfSweep()"
+            >
+              Mesurer par couche
             </button>
             <button type="button" (click)="copyCompileDetail()">
               {{ compileCopied() ? "Copié" : "Copier" }}

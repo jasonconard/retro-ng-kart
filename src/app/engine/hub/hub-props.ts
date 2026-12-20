@@ -20762,6 +20762,54 @@ export class HubProps {
     }
   }
 
+  /**
+   * Its meshes by kind (the debug's measures: hubDebug.perfSweep): the animals, the
+   * props' own models, their poorer models afar
+   */
+  perfMeshes(): {
+    fauna: InstancedMesh[];
+    near: InstancedMesh[];
+    far: InstancedMesh[];
+  } {
+    const types = this.island.info.propTypes.length;
+    const typeOf: number[] = [];
+    const farSlots = new Set<number>();
+    for (let k = 0; k < types; k++) {
+      typeOf[k] = k;
+      typeOf[types + k] = k;
+      farSlots.add(types + k);
+    }
+    this.variants.forEach((slots, k) => {
+      for (const slot of slots?.values() ?? []) {
+        typeOf[slot] = k;
+      }
+    });
+    this.farVariants.forEach((slots, k) => {
+      for (const slot of slots?.values() ?? []) {
+        typeOf[slot] = k;
+        farSlots.add(slot);
+      }
+    });
+    const result = {
+      fauna: [] as InstancedMesh[],
+      near: [] as InstancedMesh[],
+      far: [] as InstancedMesh[],
+    };
+    this.meshes.forEach((mesh, slot) => {
+      if (!mesh) {
+        return;
+      }
+      if (this.fauna[typeOf[slot] ?? -1]) {
+        result.fauna.push(mesh);
+      } else if (farSlots.has(slot)) {
+        result.far.push(mesh);
+      } else {
+        result.near.push(mesh);
+      }
+    });
+    return result;
+  }
+
   /** Placed again at the next update (new regions loaded) */
   invalidate() {
     this.placedAt = null;

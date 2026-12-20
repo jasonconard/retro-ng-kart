@@ -1484,6 +1484,32 @@ export class HubPageComponent implements OnDestroy {
     this.compileDetail.set(this.hub.compileReport());
   }
 
+  /** The layer-by-layer measure running (its progress in the detail) */
+  readonly sweeping = signal(false);
+
+  /**
+   * The island's cost layer by layer (hubDebug.perfSweep): its progress in the
+   * detail, then its text there, to copy
+   */
+  async runPerfSweep() {
+    if (this.sweeping()) {
+      return;
+    }
+    this.sweeping.set(true);
+    this.compileCopied.set(false);
+    try {
+      const text = await this.hub.debugPerfSweep({}, (done, total, step) =>
+        this.compileDetail.set(
+          `Mesure par couche : ${done} / ${total}${step ? ` · ${step}` : ""}\n` +
+            "Ne pas toucher l'écran, le kart immobile."
+        )
+      );
+      this.compileDetail.set(text);
+    } finally {
+      this.sweeping.set(false);
+    }
+  }
+
   /** The detail copied, to be sent */
   copyCompileDetail() {
     const text = this.compileDetail();

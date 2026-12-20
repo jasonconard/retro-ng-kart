@@ -587,6 +587,11 @@ $top-radius: 12px;
     font: inherit;
     font-size: 13px;
     cursor: pointer;
+
+    &:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
   }
 }
 
