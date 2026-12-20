@@ -306,6 +306,7 @@ import {
   packKart,
 } from "../multi/multi-protocol";
 import { HubOnlineRace } from "./race/hub-online-race";
+import { HubOnlineArena } from "./race/hub-online-arena";
 import { OnlineItemsLink, OnlinePowers } from "./race/hub-online-items";
 import {
   ERUPTION_LEAD,
@@ -1015,6 +1016,8 @@ export class HubService implements HubDebugHost {
   private remotesOf: readonly RemotePlayer[] | null = null;
   /** The race run now together (an online party), null: alone, or none */
   private online: HubOnlineRace | null = null;
+  /** An arena's game run together: its state told (the host), followed (a guest) */
+  private onlineArena: HubOnlineArena | null = null;
   /**
    * The image comparison's view point shown (hub-debug-views.ts: the hub paused,
    * the hour, the weather, the wind held), null: none (the game as always)
@@ -5070,14 +5073,20 @@ export class HubService implements HubDebugHost {
    * The arena's game played where it lies (race/hub-battle.ts; its Bataille, or its
    * Survie, Bombe, Épidémie, Zone, Drapeau: race/hub-arena-game.ts): the AIs on its
    * starts (the player's kart on the last one), its item boxes on its places, its
-   * dome raised, the countdown. Alone only. False when it could not start.
+   * dome raised, the countdown. Together (an online party: `together`, the host's
+   * grid): each kart on its start, the host's game followed by the guests
+   * (race/hub-online-arena.ts). False when it could not start.
    */
-  async startBattle(id: string, rules: Rules): Promise<boolean> {
+  async startBattle(
+    id: string,
+    rules: Rules,
+    together: { setup: RaceSetup; me: string; host: boolean } | null = null
+  ): Promise<boolean> {
     const arena = this.arenaCourse(id);
     if (!arena || !rules.battle) {
       return false;
     }
-    return this.launchRace(arena.course, rules, null, arena);
+    return this.launchRace(arena.course, rules, together, arena);
   }
 
   /**
@@ -5115,6 +5124,10 @@ export class HubService implements HubDebugHost {
       /** Each opponent's 3D look (the AIs': their own, see aiLook) */
       const looks3d = new Map<Racer, Kart3dLook>();
       let place = course.grid[0];
+      /** Its start's place (an arena's: its way too) */
+      let mine = 0;
+      /** A game together: its karts in the grid's order (the same on every side) */
+      const order: Racer[] = [];
       if (together) {
         // A race together: the grid as the host made it, each kart its own place
         online = new HubOnlineRace(
@@ -5128,6 +5141,8 @@ export class HubService implements HubDebugHost {
         grid.forEach((slot, i) => {
           if (slot.id === together.me) {
             place = course.grid[i];
+            mine = i;
+            order.push(player);
             online.ids.set(player, slot.id);
             // (its pseudo on the standings, as the others see it)
             player.name = slot.name;
@@ -5138,7 +5153,8 @@ export class HubService implements HubDebugHost {
             rules.difficulty,
             this.lookDriver(slot.look),
             course.grid[i],
-            course.start.direction,
+            // (an arena: each kart on its start, facing its way)
+            arena?.spawns[i]?.direction ?? course.start.direction,
             {
               name: slot.name,
               tint: null,
@@ -5149,6 +5165,7 @@ export class HubService implements HubDebugHost {
           online.ids.set(racer, slot.id);
           looks3d.set(racer, kart3dLookOf(slot.look));
           opponents.push(racer);
+          order.push(racer);
         });
       } else {
         // (a boss fight: nobody else)
@@ -5175,6 +5192,7 @@ export class HubService implements HubDebugHost {
           )
         );
         place = course.grid[opponents.length];
+        mine = opponents.length;
       }
       const designs = await Promise.all(
         opponents.map((racer) =>
@@ -5230,7 +5248,7 @@ export class HubService implements HubDebugHost {
       player.x = player.prevX = place.x;
       player.y = player.prevY = place.y;
       player.rotation = player.prevRotation =
-        arena?.spawns[opponents.length].direction ?? course.start.direction;
+        arena?.spawns[mine]?.direction ?? course.start.direction;
       player.airborne = false;
       player.vz = 0;
       player.heading = player.rotation;
@@ -5291,6 +5309,15 @@ export class HubService implements HubDebugHost {
           now
         );
         race = battle;
+        if (together && online) {
+          // (a game together: its teams, its paint's slots in the grid's order; the
+          // players' karts (all out: over); a guest's side follows the host's game)
+          battle.order = order;
+          battle.humans = new Set(
+            racers.filter((racer) => racer === player || online.human(racer))
+          );
+          battle.follower = !together.host;
+        }
         // Its game (none: the Bataille), its objects made now: compiled with the
         // race's (their ground: the arena's floor, at its level)
         const level = player.h;
@@ -5313,6 +5340,16 @@ export class HubService implements HubDebugHost {
           spin: (racer, at) =>
             this.powers?.hit(racer, at, ARENA_GAME_SPIN) ?? false,
         });
+        if (online) {
+          this.onlineArena = new HubOnlineArena(
+            battle,
+            {
+              idOf: (racer) => online.ids.get(racer),
+              racerOf: (id) => online.racerOf(id),
+            },
+            online.host
+          );
+        }
         // (the rink's ice slippery within its dome, as on its map apart)
         if (this.island) {
           this.island.zoneGrip =
@@ -5365,7 +5402,8 @@ export class HubService implements HubDebugHost {
         this.powers = online
           ? new OnlinePowers(
               scene,
-              racers,
+              // (a battle: the karts still in play only)
+              race instanceof HubBattle ? race.active : racers,
               this.powerHost(race),
               this.itemsLink(race, online, player),
               options
@@ -5557,13 +5595,16 @@ export class HubService implements HubDebugHost {
     const powers = this.powers;
     const back = (racer: Racer, resume: ResumeMessage) => {
       // (a guest back: its kart where the AI left it, its object as the host
-      // knows it)
+      // knows it; an arena's Peinture: its whole floor)
       this.multi.sendResume(resume);
       if (powers instanceof OnlinePowers) {
         powers.resync(racer, now);
       }
+      if (this.onlineArena) {
+        this.multi.sendArena(this.onlineArena.fullPaint(), [resume.id]);
+      }
     };
-    for (const racer of online.watch(race, back)) {
+    for (const racer of online.watch(race, back, now)) {
       this.dropRacer(racer);
     }
     if (online.host && this.ticks % 4 === 0) {
@@ -5571,6 +5612,14 @@ export class HubService implements HubDebugHost {
         now,
         online.aiKarts(race, (racer) => this.kartState(racer, now))
       );
+    }
+    // (an arena's game: the host's state, its paint, its end told)
+    const arena = this.onlineArena;
+    if (arena?.host) {
+      const news = arena.step(now);
+      if (news.length > 0) {
+        this.multi.sendArena(news);
+      }
     }
   }
 
@@ -5625,6 +5674,11 @@ export class HubService implements HubDebugHost {
       this.dropRacer(racer);
     }
     this.online = null;
+    // (an arena's game: its own rules from now on)
+    this.onlineArena = null;
+    if (race instanceof HubBattle) {
+      race.follower = false;
+    }
     if (race.waiting) {
       race.go(performance.now() + COUNTDOWN_DURATION);
     }
@@ -5676,6 +5730,7 @@ export class HubService implements HubDebugHost {
     const race = this.race;
     this.race = null;
     this.online = null;
+    this.onlineArena = null;
     if (this.island) {
       this.island.zoneGrip = null;
     }
@@ -6279,6 +6334,13 @@ export class HubService implements HubDebugHost {
         if (powers instanceof OnlinePowers) {
           powers.receive(from, message, now);
         }
+      }
+    }
+    // (an arena's game, a guest: the host's state, its paint, its end)
+    const arena = this.onlineArena;
+    if (online && arena && !arena.host) {
+      for (const message of this.multi.takeArena()) {
+        arena.receive(message, now);
       }
     }
     race.tick(now);

@@ -290,7 +290,10 @@ export class ZoneMode implements ArenaMode {
     const zone = this.zone;
     return {
       z: zone ? [Math.round(zone.x), Math.round(zone.y)] : null,
-      t: this.takenAt >= 0 ? sentTime(this.takenAt, startOf(this.host, now)) : -1,
+      t:
+        this.takenAt >= 0
+          ? sentTime(this.takenAt, startOf(this.host, now))
+          : -1,
       b: sentKart(link, this.takenBy),
       p: sentCounts(link, this.points),
     };

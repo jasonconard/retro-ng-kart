@@ -16,6 +16,7 @@ import { topSpeed } from "../../race/kart-items";
 import { ArenaMode, ArenaOutcome } from "../../arena/arena-mode";
 import { isElimination } from "../../arena/arena-games";
 import { ArenaHudState } from "../../arena/arena-hud";
+import { ArenaFacts } from "../../models/raceResult";
 import { HubArena } from "./hub-arena-data";
 import {
   GO_DURATION,
@@ -48,7 +49,25 @@ import {
  * A kart taken out of the dome or the water is put back on the arena's ring of respawn
  * points (its "racing line": no checkpoint, no lap). No drawing here: the hearts over
  * the karts, the bursts are the hub's (HubBattleHost).
+ *
+ * Online (hub-online-arena.ts), the host runs it as alone, the guests' karts where
+ * the network puts them (`remotes`), and it is over when every player is out (not
+ * the host alone), one kart left or the time up. A guest's side follows (`follower`):
+ * its own kart driven, the others where the network puts them, the hearts, the
+ * knock-outs, the game and its end the host's (`finishFrom`).
  */
+
+/** The end of a game, as the scores need it (the host's, sent to the guests) */
+export interface BattleEnd {
+  /** The karts from the best */
+  ranking: Racer[];
+  /** Each one's score (another game than the Bataille), its facts */
+  scores: Map<Racer, string> | null;
+  facts: Map<Racer, ArenaFacts>;
+  teams?: [number, number];
+  /** Over at the time limit (not by its own end) */
+  timeUp: boolean;
+}
 
 /** An arena game's HUD read at most this often (ms; the bomb's fuse ticking) */
 const GAME_HUD_EVERY = 100;
@@ -137,6 +156,20 @@ export class HubBattle extends HubRace {
   private gameHudAt = -Infinity;
   /** When the results come (0: still on) */
   private overAt = 0;
+  /**
+   * Online, a guest's side: the host decides (the hits, the knock-outs, the game,
+   * its end); its karts' state and the game's come from it
+   */
+  follower = false;
+  /**
+   * Online: the karts in the grid's order (the same on every side: the teams, the
+   * paint's slots); null: `racers`
+   */
+  order: Racer[] | null = null;
+  /** Online: the players' karts (all of them out: over); null: the player alone */
+  humans: Set<Racer> | null = null;
+  /** The end as decided (the host's: told to the guests) */
+  ending: BattleEnd | null = null;
   private now = 0;
   private battleHudCache: HubRaceHud | null = null;
   private battleHudKey = "";
@@ -208,6 +241,10 @@ export class HubBattle extends HubRace {
       return;
     }
     for (const racer of this.active) {
+      // (online: driven elsewhere, its state the network's)
+      if (this.remotes.has(racer)) {
+        continue;
+      }
       if (this.carries.has(racer)) {
         this.updateCarry(racer, now);
         continue;
@@ -238,8 +275,11 @@ export class HubBattle extends HubRace {
       (racer, dx, dy) => this.push(racer, dx, dy),
       (a, b) => {
         this.items?.contact(a, b, now);
-        // (the bomb passed on, a kart contaminated, a carrier's flag dropped)
-        this.game?.contact?.(a, b, now);
+        // (the bomb passed on, a kart contaminated, a carrier's flag dropped; a
+        // guest's side: the host's word)
+        if (!this.follower) {
+          this.game?.contact?.(a, b, now);
+        }
       },
       levelsApart
     );
@@ -252,7 +292,12 @@ export class HubBattle extends HubRace {
 
   /** Hit by an object: a heart lost (the last one: knocked out) */
   hit(racer: Racer, by: Racer | null, now: number) {
-    if (racer.outAt >= 0 || this.overAt > 0 || !this.started(now)) {
+    if (
+      racer.outAt >= 0 ||
+      this.overAt > 0 ||
+      !this.started(now) ||
+      this.follower
+    ) {
       return;
     }
     if (by && by !== racer) {
@@ -286,6 +331,41 @@ export class HubBattle extends HubRace {
     racer.powerUses = 0;
     this.carries.delete(racer);
     this.battleHost.knockedOut?.(racer, now);
+  }
+
+  /** A kart out of the game (online: the party over, the others' karts gone) */
+  override drop(racer: Racer) {
+    super.drop(racer);
+    const index = this.active.indexOf(racer);
+    if (index >= 0 && racer !== this.player) {
+      this.active.splice(index, 1);
+    }
+    this.humans?.delete(racer);
+  }
+
+  /**
+   * Online, a guest: a kart as the host has it (its hearts, its knock-out: ms of the
+   * game, -1 still in; its hits and knock-outs given), a heart lost or the kart out
+   * shown as they come
+   */
+  followKart(
+    racer: Racer,
+    hearts: number,
+    outAt: number,
+    hits: number,
+    kos: number,
+    now: number
+  ) {
+    if (hearts < racer.hearts && racer.outAt < 0) {
+      this.battleHost.heartLost?.(racer, now);
+    }
+    racer.hearts = hearts;
+    racer.hitsGiven = hits;
+    racer.knockOutsGiven = kos;
+    if (outAt >= 0) {
+      this.knockOut(racer, now);
+      racer.outAt = outAt;
+    }
   }
 
   /**
@@ -322,12 +402,24 @@ export class HubBattle extends HubRace {
       }
       return;
     }
-    // (the Bataille, the survival: the player out or one kart left, it is over; the
-    // other games: their own end)
+    // (a guest's side: the host's end)
+    if (this.follower) {
+      return;
+    }
+    // (the Bataille, the survival: the player out (online: every player) or one kart
+    // left, it is over; the other games: their own end)
     const battle = this.rules.battle;
+    const humans = this.humans ?? [this.player];
+    let playersOut = true;
+    for (const human of humans) {
+      if (human.outAt < 0) {
+        playersOut = false;
+        break;
+      }
+    }
     const eliminated =
       (!battle || isElimination(battle)) &&
-      (this.player.outAt >= 0 || this.active.length <= 1);
+      (playersOut || this.active.length <= 1);
     if (eliminated || this.timeUp(now) || !!this.game?.over(now)) {
       this.overAt = now + BATTLE_END_DELAY;
     }
@@ -358,13 +450,78 @@ export class HubBattle extends HubRace {
   private endBattle(now: number) {
     const game = this.game;
     if (game) {
-      this.endGame(
-        now,
-        game.outcome(this.timeUp(now - BATTLE_END_DELAY) && !game.over(now))
-      );
+      const timeUp = this.timeUp(now - BATTLE_END_DELAY) && !game.over(now);
+      const outcome = game.outcome(timeUp);
+      this.ending = {
+        ranking: outcome.ranking,
+        scores: outcome.scores,
+        facts: new Map(
+          outcome.ranking.map((racer) => [
+            racer,
+            outcome.facts?.get(racer) ??
+              (racer.outAt >= 0 ? { outAt: racer.outAt } : {}),
+          ])
+        ),
+        timeUp,
+        ...(outcome.teams ? { teams: outcome.teams } : {}),
+      };
+      this.endGame(now, outcome);
       return;
     }
     const ranking = this.battleRanking();
+    this.ending = {
+      ranking,
+      scores: null,
+      facts: new Map(ranking.map((racer) => [racer, this.battleFacts(racer)])),
+      timeUp: this.timeUp(now - BATTLE_END_DELAY),
+    };
+    this.bataille(now, ranking, this.ending.facts);
+  }
+
+  /** What a kart did in the Bataille */
+  private battleFacts(racer: Racer): ArenaFacts {
+    return racer.outAt >= 0
+      ? { outAt: racer.outAt, kos: racer.knockOutsGiven }
+      : { kos: racer.knockOutsGiven };
+  }
+
+  /**
+   * Online, a guest: the host's end (its ranking, its scores), the title and the
+   * player's stat this side's (its own point of view)
+   */
+  finishFrom(end: BattleEnd, now: number) {
+    if (this.result) {
+      return;
+    }
+    // (the karts the host ranked, then any it did not know of)
+    const ranking = [
+      ...end.ranking,
+      ...this.racers.filter((racer) => !end.ranking.includes(racer)),
+    ];
+    this.overAt = now;
+    this.ending = end;
+    const game = this.game;
+    if (!game) {
+      this.bataille(now, ranking, end.facts);
+      return;
+    }
+    const own = game.outcome(end.timeUp);
+    this.endGame(now, {
+      title: own.title,
+      ranking,
+      scores: end.scores ?? own.scores,
+      facts: end.facts,
+      stat: own.stat,
+      ...(end.teams ? { teams: end.teams } : {}),
+    });
+  }
+
+  /** The Bataille's results: its ranking, what each kart did */
+  private bataille(
+    now: number,
+    ranking: Racer[],
+    facts: ReadonlyMap<Racer, ArenaFacts>
+  ) {
     const player = this.player;
     player.power = null;
     player.powerUses = 0;
@@ -380,10 +537,7 @@ export class HubBattle extends HubRace {
         isPlayer: racer === player,
         time: null,
         hearts: racer.hearts,
-        facts:
-          racer.outAt >= 0
-            ? { outAt: racer.outAt, kos: racer.knockOutsGiven }
-            : { kos: racer.knockOutsGiven },
+        facts: facts.get(racer) ?? this.battleFacts(racer),
       })),
       points: 0,
       itemNb: 0,
@@ -464,7 +618,11 @@ export class HubBattle extends HubRace {
       ? Math.max(0, Math.ceil((duration - elapsed) / 1000))
       : null;
     let countdown: number | null = null;
-    if (now < this.startTime) {
+    // (online: the start awaited, once everybody's karts are there)
+    const waiting = this.waiting;
+    if (waiting) {
+      countdown = null;
+    } else if (now < this.startTime) {
       countdown = Math.ceil((this.startTime - now) / 1000);
     } else if (now < this.startTime + GO_DURATION) {
       countdown = 0;
@@ -477,6 +635,7 @@ export class HubBattle extends HubRace {
     const game = this.gameState(now);
     const key = [
       this.gameHudKey,
+      waiting,
       countdown,
       timeLeft,
       Math.floor(elapsed / 1000),
@@ -531,7 +690,7 @@ export class HubBattle extends HubRace {
       powerUses: player.powerUses,
       powerRolling: rolling,
       poisoned,
-      waiting: false,
+      waiting,
       battle,
     };
     return this.battleHudCache;

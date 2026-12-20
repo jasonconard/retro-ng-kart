@@ -18,7 +18,9 @@ import { HubRace } from "./hub-race";
  * host, its AIs' states for the others, the kart of a guest lost driven by an AI
  * until it is back (then let go where it is: the guest's kart put there, its
  * place, its way, its progress told: `resume`); anyone gone back to the island out
- * of the race.
+ * of the race. An arena's game (its settings' `arena`): a player gone back to the
+ * island leaves its kart to the host's AI too (its team, the bomb it holds, the
+ * game go on), on every side.
  */
 
 /** What the online race needs of the party (MultiService) */
@@ -43,6 +45,8 @@ export class HubOnlineRace {
   /** Where each kart driven elsewhere is drawn now */
   private readonly views = new Map<Racer, KartSample>();
   private ticks = 0;
+  /** An arena's game: a player's kart stays when it leaves, an AI drives it */
+  readonly arena: boolean;
 
   constructor(
     readonly setup: RaceSetup,
@@ -51,7 +55,9 @@ export class HubOnlineRace {
     /** This player hosts the party: the AIs are its own */
     readonly host: boolean,
     private readonly party: OnlineParty
-  ) {}
+  ) {
+    this.arena = setup.settings.arena !== undefined;
+  }
 
   /** The kart of an id on the grid (none: gone) */
   racerOf(id: string): Racer | undefined {
@@ -90,6 +96,7 @@ export class HubOnlineRace {
         racer.y = at.y;
         racer.h = at.z;
         racer.rotation = at.rotation;
+        racer.angle = (at.rotation * Math.PI) / 180;
         racer.speed = at.speed;
       }
       const progress = this.party.progressOf(id);
@@ -121,7 +128,9 @@ export class HubOnlineRace {
    */
   watch(
     race: HubRace,
-    back?: (racer: Racer, resume: ResumeMessage) => void
+    back?: (racer: Racer, resume: ResumeMessage) => void,
+    /** The race's clock now (an arena's: a player off the game once it started) */
+    now?: number
   ): Racer[] {
     if (++this.ticks % WATCH_TICKS !== 0) {
       return [];
@@ -134,7 +143,8 @@ export class HubOnlineRace {
         continue;
       }
       const player = players.find((p) => p.id === id);
-      if (player && player.presence !== "race") {
+      const here = !!player && player.presence === "race";
+      if (player && !here && !this.arena) {
         gone.push(racer);
         continue;
       }
@@ -142,11 +152,15 @@ export class HubOnlineRace {
         continue;
       }
       const buffer = this.party.buffer(id);
-      if (!player && race.remotes.has(racer)) {
+      // (an arena's: its player gone back to the island too, once the game is on;
+      // before, it may not be there yet)
+      const on = now === undefined ? !race.waiting : race.started(now);
+      const lost = !player || (this.arena && !here && on);
+      if (lost && race.remotes.has(racer)) {
         // (lost: the host's AI drives its kart, its old states dropped)
         buffer?.clear();
         race.takeOver(racer, createAi(1, 2));
-      } else if (player && racer.ai && !race.remotes.has(racer)) {
+      } else if (here && racer.ai && !race.remotes.has(racer)) {
         const resume = this.resumeOf(race, id, racer);
         // (the states it sent before are not where its kart is now)
         buffer?.clear();

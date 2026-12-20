@@ -298,8 +298,7 @@ export class PaintMode implements ArenaMode {
     const team = this.teamOf(racer);
     const sin = Math.sin(racer.angle);
     const cos = Math.cos(racer.angle);
-    const grounded =
-      !racer.airborne && racer.fallStart < 0 && racer.outAt < 0;
+    const grounded = !racer.airborne && racer.fallStart < 0 && racer.outAt < 0;
     if (paint && grounded && Math.abs(racer.speed) > PAINT_SPEED) {
       const boosted =
         racer.turboUntil > now ||
@@ -314,7 +313,10 @@ export class PaintMode implements ArenaMode {
         this.slots.get(racer) ?? 0
       );
     }
-    const under = this.grid.teamAt(racer.x + sin * PROBE, racer.y + cos * PROBE);
+    const under = this.grid.teamAt(
+      racer.x + sin * PROBE,
+      racer.y + cos * PROBE
+    );
     let target = 1;
     if (grounded && under >= 0) {
       target = under === team ? this.ownSpeed : RIVAL_SPEED;
@@ -516,7 +518,8 @@ export class PaintMode implements ArenaMode {
       // (not a box again after one: it was taken, or it can't be)
       const box = blocked || state.box ? null : this.boxFor(racer, now);
       // (not getting closer: off to a place of the arena first, a box's or a start)
-      const next = box ?? (blocked ? this.escape(racer) : this.paintGoal(racer));
+      const next =
+        box ?? (blocked ? this.escape(racer) : this.paintGoal(racer));
       state.goal = next;
       state.box = !!box;
       state.until = now + GOAL_TIME;
@@ -577,11 +580,7 @@ export class PaintMode implements ArenaMode {
     let bestDist = Infinity;
     for (const spot of this.host.spots) {
       const dist = Math.hypot(spot.x - racer.x, spot.y - racer.y);
-      if (
-        dist > ESCAPE_NEAR &&
-        dist < bestDist &&
-        this.roomy(spot.x, spot.y)
-      ) {
+      if (dist > ESCAPE_NEAR && dist < bestDist && this.roomy(spot.x, spot.y)) {
         best = spot;
         bestDist = dist;
       }

@@ -98,13 +98,7 @@ export interface PaintHud {
 }
 
 export type ArenaHudState =
-  | BattleHud
-  | SurvivalHud
-  | BombHud
-  | VirusHud
-  | ZoneHud
-  | FlagHud
-  | PaintHud;
+  BattleHud | SurvivalHud | BombHud | VirusHud | ZoneHud | FlagHud | PaintHud;
 
 /**
  * A mark in the arena, over a kart or on the ground (map px; `z` over the ground):

@@ -211,6 +211,90 @@ describe("online protocol", () => {
     expect(PROTOCOL).toBeGreaterThanOrEqual(6);
   });
 
+  it("round-trips the arenas' games together (11)", () => {
+    const arena = {
+      game: "flag" as const,
+      hearts: 3,
+      duration: 180_000,
+      crazy: false,
+    };
+    const messages: MultiMessage[] = [
+      {
+        t: "invite",
+        offer: {
+          course: "crater-arena",
+          name: "Cratère",
+          settings: { cc: 150, laps: 1, items: true, ai: true, arena },
+          left: 20_000,
+          answers: {},
+        },
+      },
+      {
+        t: "race",
+        setup: {
+          course: "crater-arena",
+          settings: { cc: 150, laps: 1, items: true, ai: true, arena },
+          grid: [{ id: "h", name: "Test1", look: LOOK, ai: false }],
+        },
+      },
+      {
+        t: "arena",
+        k: [
+          ["h", 3, -1, 2, 0],
+          ["p1", 0, 41_250, 0, 1],
+        ],
+        g: { h: "p1", s: 1200, t: [["h", 4100]], f: null },
+      },
+      { t: "arena", k: [] },
+      { t: "paint", c: "AAAB/+9h" },
+      { t: "paint", r: 16, c: "AAAAgggh" },
+      {
+        t: "arena-end",
+        e: {
+          rows: [
+            { id: "p1", s: "Rouges · 2", h: 3, f: { team: 1, captures: 2 } },
+            { id: "h", h: 0, f: { outAt: 4000, kos: 1, exploded: true } },
+          ],
+          teams: [1, 3],
+          timeUp: false,
+        },
+      },
+    ];
+    for (const message of messages) {
+      expect(decode(encode(message))).toEqual(message);
+    }
+  });
+
+  it("refuses an arena's broken messages", () => {
+    for (const text of [
+      // (an unknown game, too many hearts, a duration too long)
+      '{"t":"race","setup":{"course":"a","settings":{"cc":150,"laps":1,"items":true,"ai":true,"arena":{"game":"golf","hearts":3,"duration":0,"crazy":false}},"grid":[{"id":"h","name":"T","look":{"driver":"a","vehicle":"b","gadget":"c","tyres":"d"},"ai":false}]}}',
+      '{"t":"race","setup":{"course":"a","settings":{"cc":150,"laps":1,"items":true,"ai":true,"arena":{"game":"bomb","hearts":30,"duration":0,"crazy":false}},"grid":[{"id":"h","name":"T","look":{"driver":"a","vehicle":"b","gadget":"c","tyres":"d"},"ai":false}]}}',
+      '{"t":"race","setup":{"course":"a","settings":{"cc":150,"laps":1,"items":true,"ai":true,"arena":{"game":"bomb","hearts":3,"duration":99999999,"crazy":false}},"grid":[{"id":"h","name":"T","look":{"driver":"a","vehicle":"b","gadget":"c","tyres":"d"},"ai":false}]}}',
+      // (a kart's row too short, its id a number)
+      '{"t":"arena","k":[["h",3,-1,0]]}',
+      '{"t":"arena","k":[[1,3,-1,0,0]]}',
+      // (cells: not 4 characters each, a foreign character, a band's row negative)
+      '{"t":"paint","c":"AAA"}',
+      '{"t":"paint","c":"AA*A"}',
+      '{"t":"paint","r":-8,"c":"AAAA"}',
+      // (an end: a fact of a wrong type, no time up)
+      '{"t":"arena-end","e":{"rows":[{"id":"h","h":3,"f":{"team":"blue"}}],"timeUp":true}}',
+      '{"t":"arena-end","e":{"rows":[]}}',
+    ]) {
+      expect(decode(text), text).toBeNull();
+    }
+    // (an unknown fact: left out)
+    expect(
+      decode(
+        '{"t":"arena-end","e":{"rows":[{"id":"h","h":3,"f":{"team":1,"evil":"x"}}],"timeUp":true}}'
+      )
+    ).toEqual({
+      t: "arena-end",
+      e: { rows: [{ id: "h", h: 3, f: { team: 1 } }], timeUp: true },
+    });
+  });
+
   it("keeps an eruption's message small", () => {
     const b = Array.from(
       { length: ERUPT_BOMBS_MAX },

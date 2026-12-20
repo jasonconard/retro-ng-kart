@@ -252,9 +252,7 @@ export class VirusMode implements ArenaMode {
   markers(): ArenaMarker[] {
     return this.host
       .active()
-      .filter(
-        (racer) => racer !== this.host.player && this.infected.has(racer)
-      )
+      .filter((racer) => racer !== this.host.player && this.infected.has(racer))
       .map((racer) => ({
         kind: "virus" as const,
         x: racer.x,

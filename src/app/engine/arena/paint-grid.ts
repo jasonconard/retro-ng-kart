@@ -178,7 +178,8 @@ export class PaintGrid {
     team: number,
     slot: number
   ): number {
-    const seed = (this.seed = (Math.imul(this.seed, 1_103_515_245) + 12_345) | 0);
+    const seed = (this.seed =
+      (Math.imul(this.seed, 1_103_515_245) + 12_345) | 0);
     let changed = this.disc(x, y, radius, team, slot, seed);
     if (radius >= DROPS_FROM) {
       // (drops thrown round it: a few small discs just past its edge)
@@ -186,7 +187,10 @@ export class PaintGrid {
       for (let k = 0; k < drops; k++) {
         const a = hash(k, 7, seed) * Math.PI * 2;
         const d = radius * (1.05 + hash(k, 11, seed) * 0.45);
-        const r = Math.max(this.cell * 0.9, radius * (0.1 + hash(k, 13, seed) * 0.12));
+        const r = Math.max(
+          this.cell * 0.9,
+          radius * (0.1 + hash(k, 13, seed) * 0.12)
+        );
         changed += this.disc(
           x + Math.cos(a) * d,
           y + Math.sin(a) * d,

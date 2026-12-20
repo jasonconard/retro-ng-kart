@@ -583,7 +583,7 @@ function readSettings(value: unknown): RaceSettings | null {
 }
 
 /** A Peinture's cell's characters (its value, its index's three) */
-const PAINT_CHARS = /^[A-Za-z0-9+/]*$/;
+const PAINT_CHARS = /^[\d+/A-Za-z]*$/;
 
 /** A row of an arena game's karts */
 function readArenaKart(value: unknown): ArenaKart | null {
