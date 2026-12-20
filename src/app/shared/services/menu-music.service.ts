@@ -9,8 +9,8 @@ const MENU_MUSIC_VOLUME = 0.5;
 
 /**
  * The menus' music: plays in loop on the title screen and every choice screen
- * (driver, garage, circuit, cups, worlds, challenges, arena games, settings), stops on
- * the screens that play (race, sandbox, a cup's races, a challenge, an arena game),
+ * (driver, garage, circuit, cups, worlds, challenges, settings), stops on the screens
+ * that play (race, sandbox, a cup's races, a challenge, the island and its arenas),
  * except under their pause menu (the island's, a race's: pauseMenu).
  */
 @Injectable({ providedIn: "root" })
@@ -76,9 +76,6 @@ export class MenuMusicService {
     }
     if (first === "defis") {
       return parts.length <= 2 || parts[3] === "pilote";
-    }
-    if (first === "arene") {
-      return parts[1] !== "combat";
     }
     return true;
   }

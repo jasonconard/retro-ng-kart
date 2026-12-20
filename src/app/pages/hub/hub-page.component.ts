@@ -104,7 +104,8 @@ export const TOUCH_ROW = { base: 64 + 12 + 84, item: 64 + 12, emote: 48 + 12 };
  * Enter launches it (back on the island after; a circuit raced on the island itself,
  * HubService.raceCourse: its race where it lies, under its dome, the island's page
  * staying; the others: their map apart), near an arena's it opens the choice of
- * its game (HubArenaChoiceComponent, over the frozen island); driving onto a teleport pad (the alien
+ * its game (HubArenaChoiceComponent, over the frozen island; the game played in the
+ * arena itself, on the island); driving onto a teleport pad (the alien
  * ship's) launches its race after a flash; Escape (or the Pause button) opens the pause
  * menu over the frozen game. [ / ] (or Page down / up) move the island's clock by an
  * hour, N forces the next weather, V changes the view (the pad's left stick
@@ -780,8 +781,12 @@ export class HubPageComponent implements OnDestroy {
   }
 
   private playable(site: IslandSite): boolean {
+    // (an arena: its games played where it lies on the island)
     if (site.kind === "arena") {
-      return ARENAS.some((arena) => arena.id === site.id && arena.available);
+      return (
+        ARENAS.some((arena) => arena.id === site.id && arena.available) &&
+        this.hub.arenaCourse(site.id) !== null
+      );
     }
     // (a race of the island alone, with no map apart nor entry in the menus: Gorge
     // rouage's « Cité rouage »)
@@ -961,28 +966,21 @@ export class HubPageComponent implements OnDestroy {
     if (this.launching) {
       return;
     }
-    const arena = site.kind === "arena";
-    // A circuit raced on the island itself: its race where it lies, this page staying
-    if (!arena && this.hub.raceCourse(site.id)) {
-      this.launchOnIsland(site);
+    // An arena's games: all played on the island itself, where it lies
+    if (site.kind === "arena") {
+      this.battleOnIsland(site);
       return;
     }
-    // An arena's games played on the island itself: there too (an arena not laid on
-    // the island: its map apart)
-    if (arena && this.hub.arenaCourse(site.id)) {
-      this.battleOnIsland(site);
+    // A circuit raced on the island itself: its race where it lies, this page staying
+    if (this.hub.raceCourse(site.id)) {
+      this.launchOnIsland(site);
       return;
     }
     this.launching = true;
     this.hubState.returnTo.set(this.hub.position());
-    if (arena) {
-      this.state.arenaId.set(site.id);
-    } else {
-      this.state.circuitId.set(site.id);
-    }
+    this.state.circuitId.set(site.id);
     this.circuits.selectCircuit(site.id).subscribe({
-      next: () =>
-        this.router.navigate(arena ? ["/arene", "combat"] : ["/course"]),
+      next: () => this.router.navigate(["/course"]),
       error: () => {
         this.launching = false;
         this.hubState.returnTo.set(null);

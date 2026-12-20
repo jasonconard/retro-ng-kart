@@ -23,7 +23,7 @@ export interface PauseInfo {
 
 /**
  * Each arena game's three rules, as the game plays them (engine/arena/*.ts,
- * game.service.ts for the battle; the catalog's texts, menu/catalog.ts)
+ * hub/race/hub-battle.ts for the battle; the catalog's texts, menu/catalog.ts)
  */
 export const ARENA_RECAPS: Record<ArenaGame, PauseChip[]> = {
   battle: [

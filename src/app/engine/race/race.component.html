@@ -16,50 +16,38 @@
   [class.touch]="isTouchScreen"
   [class.buttons-left]="buttonsLeft()"
   [class.speedometer]="showSpeedometer()"
-  [class.arena]="!!race()?.rules.battle"
   [class.over]="over()"
   [style.--touch-scale]="buttonScale()"
 >
   @if (race(); as race) {
     <!-- Over the karts: their pilots' avatar and name (« 13 · Arènes », section 11) -->
     <app-pilot-tags />
-    @if (race.rules.battle; as battle) {
-      <!-- The arena (« 13 · Arènes »): the timer and the game's state, the news, what
-        makes you win, the marks over the karts and the places -->
-      <app-arena-hud
-        [state]="arenaHud()"
-        [timeLeft]="battle.duration ? timeLeft() : null"
-        [markers]="arenaMarkers()"
-        [items]="hasItems()"
-      />
-    } @else {
-      <div class="hud-top">
-        <!-- (a challenge in a zone has no laps) -->
-        @if (!race.rules.challenge?.zone) {
-          <div class="hud-lap">
-            Tour {{ lap() }}
-            @if (race.rules.laps; as laps) {
-              / {{ laps }}
-            }
-          </div>
-        }
-        <div class="hud-time">{{ time() | time }}</div>
+    <div class="hud-top">
+      <!-- (a challenge in a zone has no laps) -->
+      @if (!race.rules.challenge?.zone) {
+        <div class="hud-lap">
+          Tour {{ lap() }}
+          @if (race.rules.laps; as laps) {
+            / {{ laps }}
+          }
+        </div>
+      }
+      <div class="hud-time">{{ time() | time }}</div>
+    </div>
+
+    @if (race.racers.length > 1) {
+      <div class="hud-position">
+        {{ position() }}<sup>{{ position() === 1 ? "er" : "e" }}</sup>
+        <span class="hud-position-count">/ {{ race.racers.length }}</span>
       </div>
 
-      @if (race.racers.length > 1) {
-        <div class="hud-position">
-          {{ position() }}<sup>{{ position() === 1 ? "er" : "e" }}</sup>
-          <span class="hud-position-count">/ {{ race.racers.length }}</span>
-        </div>
-
-        <ol class="hud-standings">
-          @for (standing of standings(); track standing.name) {
-            <li [class.player]="standing.isPlayer">
-              {{ $index + 1 }}. {{ standing.name }}
-            </li>
-          }
-        </ol>
-      }
+      <ol class="hud-standings">
+        @for (standing of standings(); track standing.name) {
+          <li [class.player]="standing.isPlayer">
+            {{ $index + 1 }}. {{ standing.name }}
+          </li>
+        }
+      </ol>
     }
 
     <app-start-gauge [countdown]="countdown()" [gauge]="startGauge()" />

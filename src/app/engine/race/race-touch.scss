@@ -29,8 +29,7 @@ $quit: 128px;
     --list-text: 11px;
   }
 
-  .hud-top,
-  .hud-battle {
+  .hud-top {
     top: $top;
     left: $left;
     justify-content: flex-start;
@@ -39,17 +38,6 @@ $quit: 128px;
     width: auto;
     height: var(--row);
     padding: 0;
-    font-size: var(--hud-text);
-  }
-
-  // (the arena: the time left before the quit button)
-  .hud-battle {
-    right: calc(#{$right} + #{$quit});
-    justify-content: space-between;
-  }
-
-  .hud-time-left,
-  .hud-arena-status {
     font-size: var(--hud-text);
   }
 

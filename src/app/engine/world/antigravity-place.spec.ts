@@ -25,7 +25,6 @@ import {
 import { PowerHost, Powers } from "./powers";
 import { Racer } from "../models/racer";
 import { Driver } from "../models/driver";
-import { arenaBounds } from "./minimap";
 import tina from "../../../assets/json/maps/tina.json";
 import rooftop from "../../../assets/json/maps/rooftop-arena.json";
 
@@ -305,15 +304,5 @@ describe("item boxes and objects on the anti-gravity sections", () => {
     powers.use(racer, 1000);
     const slick = scene.children.find((c) => c instanceof Mesh) as Mesh;
     expect(slick.children.length).toBe(0);
-  });
-});
-
-describe("the arena's mini-map", () => {
-  it("frames the Toit Néon's façade unfolded below its roof", () => {
-    const bounds = arenaBounds(rooftop.arena, [facade]);
-    expect(bounds.y + bounds.height).toBeCloseTo(facade.from[1] + facade.depth);
-    expect(bounds.x).toBeLessThanOrEqual(facade.from[0]);
-    const plain = arenaBounds(rooftop.arena);
-    expect(plain.width).toBeCloseTo(plain.height);
   });
 });

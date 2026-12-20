@@ -60,12 +60,7 @@ import { hubProfile } from "../hub/hub-profile";
 import { Race } from "../models/race";
 import { RaceResult, Standing } from "../models/raceResult";
 import { Checkpoint } from "../models/checkpoint";
-import {
-  CellBlocked,
-  NavGrid,
-  RacingLine,
-  computeRacingLine,
-} from "../ai/racing-line";
+import { CellBlocked, RacingLine, computeRacingLine } from "../ai/racing-line";
 import {
   RespawnPoint,
   Stall,
@@ -75,41 +70,12 @@ import {
 } from "../ai/respawn";
 import {
   Actions,
-  driveTowards,
   getAiActions,
   nearestLineIndex,
   normalizeAngle,
 } from "../ai/ai-driver";
-import {
-  BattleGoal,
-  chooseGoal,
-  clearPath,
-  goalPoint,
-  sameGoal,
-} from "../ai/battle-ai";
-import { HeartBadges } from "../world/hearts";
 import { Minimap } from "../world/minimap";
-import {
-  ArenaBoardRow,
-  ArenaHost,
-  ArenaMode,
-  foldSpots,
-} from "../arena/arena-mode";
-import {
-  ArenaHudState,
-  ArenaMarker,
-  BattleHud,
-  hudKart,
-} from "../arena/arena-hud";
-import { newPin, pinToScreen } from "../../shared/arena-hud/screen-pin";
 import { PilotTags, PilotTagsHost } from "../../shared/pilot-tags/pilot-tags";
-import {
-  GeigerClick,
-  GeigerCounter,
-  geigerDuck,
-  geigerLevel,
-} from "../arena/geiger";
-import { createArenaMode, isElimination } from "../arena/arena-games";
 import { RacerItem } from "../models/racerItem";
 import { CircuitSprite, SpritePosition } from "../models/circuitSprite";
 import { AudioService } from "./audio.service";
@@ -170,7 +136,7 @@ import { playTrapSound } from "../traps/trap-sounds";
 import { CARRY_RELEASE, CarryPath, Magnets, carryPose } from "../world/magnets";
 import { PLAYER_SPRITE_BACK, bumpKarts } from "../race/kart-bumps";
 import { MissedCheckpoints } from "../race/missed-checkpoint";
-import { PowerId, battlePlace, drawCrazy } from "../models/power";
+import { PowerId } from "../models/power";
 import { StartGauge, StartHud, aiStart, applyStart } from "../race/start-gauge";
 import { Point } from "../models/point";
 import {
@@ -275,35 +241,10 @@ const CARRY_CAMERA_UP = 5;
 const CARRY_CAMERA_SMOOTHING = 220;
 /** A lava bomb landing next to a kart: it spins out (ms), then is safe a while */
 const VOLCANO_SPIN = HIT_SPIN;
-/**
- * A battle: the AIs choose what to go after every so many ticks; reached closer than
- * this (map pixels), a box is done; the end is shown this long before the results (ms)
- */
-const BATTLE_GOAL_TICKS = 20;
-const BATTLE_GOAL_REACHED = 8;
-/** Along a way found: the next point aimed at is at least this far (map pixels) */
-const BATTLE_PATH_AHEAD = 14;
-/**
- * A goal is given up on (left aside a while) when the AI gets no closer than this to
- * it for so long (ms); a detour lasts this long
- */
-const BATTLE_PROGRESS = 8;
-const BATTLE_GIVE_UP = 3000;
-const BATTLE_GIVE_UP_TIME = 5000;
-const BATTLE_ROAM_TIME = 1500;
-const BATTLE_END_DELAY = 1500;
-/** The arena's marks pinned on the screen's edge: this far from it (px) */
-const EDGE_MARGIN = 56;
 /** The pilots' tags: samples looked at for a wall between the player and a kart */
 const WALL_SAMPLES = 6;
-/** "Crazy" objects: the boxes come back this soon (ms) */
-const CRAZY_BOX_RESPAWN = 1200;
 /** The mini-map is drawn every so many frames */
 const MINIMAP_FRAMES = 3;
-/** An arena's game spins a kart out this long (ms) */
-const ARENA_SPIN = 1100;
-/** An AI's straight path: not up a slope steeper than this */
-const AI_MAX_CLIMB = 0.8;
 /** Path-finding: steeper than this somewhere in a cell, it is a cliff (a wall) */
 const AI_CLIFF_SLOPE = 1;
 const AI_CLIFF_MARGIN = 3;
@@ -311,13 +252,6 @@ const AI_CLIFF_MARGIN = 3;
 export interface LiveStanding {
   name: string;
   isPlayer: boolean;
-}
-
-/** A battle: a kart's hearts left (0: knocked out) */
-export interface BattleStanding {
-  name: string;
-  isPlayer: boolean;
-  hearts: number;
 }
 
 /**
@@ -383,17 +317,6 @@ export class GameService {
   public readonly poisoned = signal(false);
   /** A power failure (circuits with flickering lights): how dark the screen is, 0..1 */
   public readonly blackout = signal(0);
-  /** A battle: every kart's hearts (the player first), seconds left */
-  public readonly battleStandings = signal<BattleStanding[]>([]);
-  public readonly timeLeft = signal(0);
-  /** An arena's game: its line for the player, its board */
-  public readonly arenaStatus = signal<string | null>(null);
-  public readonly arenaBoard = signal<ArenaBoardRow[]>([]);
-  /** An arena's HUD (« 13 · Arènes »): its state, its marks in the arena (their labels) */
-  public readonly arenaHud = signal<ArenaHudState | null>(null);
-  public readonly arenaMarkers = signal<ArenaMarker[]>([]);
-  /** Where the marks are placed on the screen, every frame (set by the HUD) */
-  public arenaMarkerLayer: HTMLElement | null = null;
   /** The pilots' tags over the karts (shared/pilot-tags), their layer's */
   private pilotTags: PilotTags | null = null;
   set pilotTagLayer(layer: HTMLElement | null) {
@@ -401,12 +324,10 @@ export class GameService {
   }
   /** What a tag shows beside the name: the place, the hearts, the flag, a wall */
   private readonly tagHost: PilotTagsHost = {
-    place: (racer) =>
-      this.race?.rules.battle ? null : this.ranking.indexOf(racer) + 1,
-    hearts: (racer) =>
-      this.race?.rules.battle?.game === "battle" ? racer.hearts : null,
-    carrying: (racer) => this.arenaMode?.carries?.(racer) ?? false,
-    team: (racer) => this.arenaMode?.teamColor?.(racer) ?? null,
+    place: (racer) => this.ranking.indexOf(racer) + 1,
+    hearts: () => null,
+    carrying: () => false,
+    team: () => null,
     hidden: (fromX, fromY, toX, toY) => {
       // (a wall of the map on the way: a few samples between the two karts)
       for (let i = 1; i < WALL_SAMPLES; i++) {
@@ -423,9 +344,6 @@ export class GameService {
       return false;
     },
   };
-  private readonly markerAt = new Vector3();
-  /** A mark's or a tag's place on the HUD (shared/arena-hud/screen-pin.ts) */
-  private readonly pin = newPin();
   /** The race paused (Start, P): the karts, the clock and the engine stopped */
   public readonly paused = signal(false);
   private pausedAt = -1;
@@ -446,7 +364,7 @@ export class GameService {
   /**
    * A checkpoint missed (a kart cut the track across): carried back to the last one
    * it validated (race/missed-checkpoint.ts, the island's races' rule too); null: no
-   * laps to lose (an arena, a challenge's zone, the sandbox)
+   * laps to lose (a challenge's zone, the sandbox)
    */
   private missedRule: MissedCheckpoints | null = null;
 
@@ -509,44 +427,12 @@ export class GameService {
   private shipLights: ShipLights | null = null;
   private traps: Traps | null = null;
   private magnets: Magnets | null = null;
-  /** The karts in play (a battle takes the ones knocked out off it) */
+  /** The karts in play */
   private active: Racer[] = [];
-  /** A battle: what each AI goes after, the hearts over the karts, when it ends */
-  private readonly goals = new Map<Racer, BattleGoal>();
-  private readonly paths = new Map<Racer, Point[]>();
-  /** The point an arena's game sent each AI to (its way found for it) */
-  private readonly customTargets = new Map<Racer, Point>();
-  /** When each AI chose its goal, its closest approach to it (and when) */
-  private readonly goalSince = new Map<Racer, number>();
-  private readonly goalBest = new Map<Racer, number>();
-  private readonly goalBestAt = new Map<Racer, number>();
-  private readonly givenUp = new Map<
-    Racer,
-    { goal: BattleGoal; until: number }[]
-  >();
-  private nav: NavGrid | null = null;
-  private hearts: HeartBadges | null = null;
   /** The mini-map, the drivers' heads drawn on it, frames drawn */
   private minimap: Minimap | null = null;
   private readonly heads = new Map<Racer, HTMLImageElement>();
   private frameCount = 0;
-  /** The arena's game (survival, bomb...; null: a battle or a race) */
-  private arenaMode: ArenaMode | null = null;
-  /** The Épidémie's Geiger counter, its clicks (the effects' volume: none when muted) */
-  private readonly geiger = new GeigerCounter();
-  private readonly geigerClick = (click: GeigerClick) =>
-    this.audioService.playFile(
-      click.url,
-      geigerLevel(
-        click.volume,
-        this.audioService.effectsGain,
-        this.audioService.masterGain
-      ),
-      click.rate,
-      "effects",
-      click.delay
-    );
-  private battleOverAt = 0;
   /** The karts a magnet is carrying back to the road */
   private readonly carries = new Map<
     Racer,
@@ -643,20 +529,15 @@ export class GameService {
       this.gatesPassed = 0;
       this.lastGate = null;
       this.active = [...race.racers];
-      this.goals.clear();
-      this.battleOverAt = 0;
       this.paused.set(false);
       this.pausedAt = -1;
       this.feltSpin = this.feltFall = this.feltRoll = -1;
-      const battle = race.rules.battle;
       for (const racer of race.racers) {
-        racer.hearts = battle?.hearts ?? 0;
+        racer.hearts = 0;
         racer.outAt = -1;
         racer.hitsGiven = 0;
         racer.knockOutsGiven = 0;
       }
-      this.timeLeft.set(battle ? Math.ceil(battle.duration / 1000) : 0);
-      this.updateBattleStandings();
 
       this.camera = new PerspectiveCamera(
         CAMERA_FOV,
@@ -716,25 +597,10 @@ export class GameService {
               this.powerHost(),
               this.line,
               {
-                spots: this.boxSpots(),
-                respawn: race.rules.battle?.crazy
-                  ? CRAZY_BOX_RESPAWN
-                  : undefined,
                 surface: this.surface,
-                battle: !!race.rules.battle,
               }
             );
           }
-          const battle = race.rules.battle;
-          if (battle?.game === "battle") {
-            this.hearts = new HeartBadges(
-              this.scene,
-              race.racers.filter((racer) => racer.ai)
-            );
-          }
-          this.arenaMode = battle
-            ? createArenaMode(battle, this.arenaHost())
-            : null;
 
           // WebGPURenderer (WebGPU, or its WebGL 2 backend: the setting),
           // initialised first (no frame drawn before)
@@ -1016,15 +882,12 @@ export class GameService {
     // (also where the karts fallen into the water are put back)
     const needed = aiRacers.length > 0 || !!circuit.water || !!race.rules.items;
     // (a race's checkpoints driven through are the line's, sealed past their ends)
-    if (needed || !race.rules.battle) {
-      circuit.racingLine ??= computeRacingLine(
-        circuit.mapGrounds,
-        circuit.checkpoints,
-        cliffs
-      );
-    }
+    circuit.racingLine ??= computeRacingLine(
+      circuit.mapGrounds,
+      circuit.checkpoints,
+      cliffs
+    );
     const lapped =
-      !race.rules.battle &&
       !race.rules.challenge?.zone &&
       race.rules.laps !== null &&
       !!circuit.racingLine?.checkpointIndexes?.length;
@@ -1036,9 +899,6 @@ export class GameService {
       return;
     }
     this.line = circuit.racingLine;
-    this.nav = race.rules.battle
-      ? new NavGrid(circuit.mapGrounds, cliffs)
-      : null;
     for (const racer of aiRacers) {
       racer.ai.lineIndex = nearestLineIndex(racer, this.line);
     }
@@ -1138,14 +998,9 @@ export class GameService {
     this.startTime += waited;
     this.gauge.shift(waited);
     this.lapStartTime += waited;
-    if (this.battleOverAt > 0) {
-      this.battleOverAt += waited;
-    }
     for (const racer of race.racers) {
       GameService.shiftClocks(racer, after, waited);
     }
-    // (an arena's game: its fuse, its meteors... as they were at the pause)
-    this.arenaMode?.shift?.(after, waited);
     this.pausedAt = -1;
     this.paused.set(false);
     this.lastFrameTime = now;
@@ -1184,19 +1039,11 @@ export class GameService {
   }
 
   private isGameFinished() {
-    return (
-      this.race.player.finishTime !== null ||
-      this.challengeFailed ||
-      (this.battleOverAt > 0 && performance.now() >= this.battleOverAt)
-    );
+    return this.race.player.finishTime !== null || this.challengeFailed;
   }
 
   private sendResult() {
     const race = this.race;
-    if (race.rules.battle) {
-      this.sendBattleResult();
-      return;
-    }
     this.updateRanking();
     const standings: Standing[] = this.ranking.map((racer, i) => ({
       position: i + 1,
@@ -1250,9 +1097,9 @@ export class GameService {
     );
   }
 
-  /** A start gauge in this race: a countdown, not a battle's */
+  /** A start gauge in this race: a countdown */
   private get gauged(): boolean {
-    return this.race.rules.countdown && !this.race.rules.battle;
+    return this.race.rules.countdown;
   }
 
   /**
@@ -1355,19 +1202,17 @@ export class GameService {
       // Hit: spins out, no control
       const spinning = racer.spinUntil > now;
       // (the comet, the elek ball: the kart rides the middle of the road as on a
-      // rail, its stats aside; a battle has no line, the kart keeps its wheels)
-      const railed =
-        !race.rules.battle &&
-        railStep(racer, this.line, now, (dx, dy) =>
-          this.racerService.push(racer, dx, dy)
-        );
+      // rail, its stats aside)
+      const railed = railStep(racer, this.line, now, (dx, dy) =>
+        this.racerService.push(racer, dx, dy)
+      );
       if (racer.ai) {
         if (!railed) {
           this.applyActions(
             racer,
             spinning
               ? GameService.SPIN_ACTIONS
-              : poisonAi(racer, this.trapAi(racer, now), now)
+              : poisonAi(racer, this.trapAi(racer), now)
           );
         }
         this.powers?.updateAi(racer, now);
@@ -1390,9 +1235,7 @@ export class GameService {
       this.updateHeight(racer, now);
       this.updateFloor(racer, now);
       this.checkWater(racer, now);
-      if (!race.rules.battle) {
-        this.checkOffroad(racer, now, next);
-      }
+      this.checkOffroad(racer, now, next);
     }
 
     this.collideKarts();
@@ -1411,10 +1254,6 @@ export class GameService {
     this.updateSlipstream();
     this.updateItems();
     this.updateChallenge(now);
-    if (race.rules.battle) {
-      this.updateBattle(now);
-      return;
-    }
 
     const player = race.player;
     if (player.turn > this.lastTurn) {
@@ -1437,162 +1276,9 @@ export class GameService {
     }
   }
 
-  // ---- Battles: hearts, knock-outs, the AIs hunting ----
-
-  /** An AI's driving: along the racing line, or after a box or a kart (a battle) */
-  private aiActions(racer: Racer, now: number): Actions {
-    const top = topSpeed(racer);
-    if (!this.race.rules.battle) {
-      return getAiActions(racer, this.line, top);
-    }
-    // (each AI on its own tick: the paths are spread)
-    const turn = this.race.racers.indexOf(racer) * 3;
-    const custom = this.arenaMode?.aiTarget?.(racer, now) ?? null;
-    if (custom) {
-      return this.driveTo(racer, custom, top, turn);
-    }
-    let goal = this.goals.get(racer) ?? null;
-    const since = this.goalSince.get(racer) ?? now;
-    if (goal?.kind === "kart" && goal.racer.outAt >= 0) {
-      goal = null;
-    }
-    const reached =
-      goal &&
-      goal.kind !== "kart" &&
-      Math.hypot(goal.x - racer.x, goal.y - racer.y) < BATTLE_GOAL_REACHED;
-    if (racer.ai.recoverTicks === 1) {
-      // Stuck going there (it backed up): another goal, after a short detour
-      this.giveUp(racer, goal, now);
-      goal = this.setGoal(racer, this.roamGoal(), now);
-    } else if (
-      goal &&
-      goal.kind !== "roam" &&
-      this.noProgress(racer, goal, now)
-    ) {
-      // Not getting any closer (circling, a kart running away): another one
-      this.giveUp(racer, goal, now);
-      goal = this.pickGoal(racer, now);
-    } else if (
-      !goal ||
-      reached ||
-      (goal.kind === "roam" && now - since > BATTLE_ROAM_TIME) ||
-      ((this.ticks + turn) % BATTLE_GOAL_TICKS === 0 && goal.kind !== "roam")
-    ) {
-      goal = this.pickGoal(racer, now);
-    }
-    const target = goalPoint(goal);
-    // Nothing in the way: straight to it, else along the way found
-    if (clearPath(racer, target, (a, b) => this.aiPassable(a, b))) {
-      return driveTowards(racer, target, top, true);
-    }
-    const path = this.paths.get(racer) ?? [];
-    while (
-      path.length > 1 &&
-      Math.hypot(path[0].x - racer.x, path[0].y - racer.y) < BATTLE_PATH_AHEAD
-    ) {
-      path.shift();
-    }
-    return driveTowards(racer, path[0] ?? target, top, true);
-  }
-
-  /**
-   * To a point an arena's game chose: straight if nothing is in the way, else along a
-   * way found again now and then (the point moves)
-   */
-  private driveTo(
-    racer: Racer,
-    target: Point,
-    topSpeed: number,
-    turn: number
-  ): Actions {
-    if (clearPath(racer, target, (a, b) => this.aiPassable(a, b))) {
-      return driveTowards(racer, target, topSpeed, true);
-    }
-    const last = this.customTargets.get(racer);
-    if (
-      !last ||
-      Math.hypot(last.x - target.x, last.y - target.y) > 30 ||
-      (this.ticks + turn) % BATTLE_GOAL_TICKS === 0
-    ) {
-      this.customTargets.set(racer, target);
-      this.paths.set(racer, this.nav?.path(racer, target) ?? []);
-    }
-    const path = this.paths.get(racer) ?? [];
-    while (
-      path.length > 1 &&
-      Math.hypot(path[0].x - racer.x, path[0].y - racer.y) < BATTLE_PATH_AHEAD
-    ) {
-      path.shift();
-    }
-    return driveTowards(racer, path[0] ?? target, topSpeed, true);
-  }
-
-  /** A new goal for the AI (a box, a kart, the player first), and the way there */
-  private pickGoal(racer: Racer, now: number): BattleGoal {
-    const current = this.goals.get(racer) ?? null;
-    const skipped = this.givenUp.get(racer) ?? [];
-    const goal =
-      chooseGoal(
-        racer,
-        this.active,
-        this.powers?.availableBoxes(now) ?? [],
-        now,
-        (candidate) =>
-          skipped.some(
-            (entry) => entry.until > now && sameGoal(entry.goal, candidate)
-          )
-      ) ?? this.roamGoal();
-    // (the same goal: its progress goes on)
-    return sameGoal(goal, current) ? current : this.setGoal(racer, goal, now);
-  }
-
-  private setGoal(racer: Racer, goal: BattleGoal, now: number): BattleGoal {
-    this.goals.set(racer, goal);
-    this.goalSince.set(racer, now);
-    const target = goalPoint(goal);
-    this.goalBest.set(
-      racer,
-      Math.hypot(target.x - racer.x, target.y - racer.y)
-    );
-    this.goalBestAt.set(racer, now);
-    // The way there, round the walls and the cliffs
-    this.paths.set(racer, this.nav?.path(racer, target) ?? []);
-    return goal;
-  }
-
-  /** No closer to the goal for a while */
-  private noProgress(racer: Racer, goal: BattleGoal, now: number): boolean {
-    const target = goalPoint(goal);
-    const dist = Math.hypot(target.x - racer.x, target.y - racer.y);
-    if (dist < (this.goalBest.get(racer) ?? Infinity) - BATTLE_PROGRESS) {
-      this.goalBest.set(racer, dist);
-      this.goalBestAt.set(racer, now);
-      return false;
-    }
-    return now - (this.goalBestAt.get(racer) ?? now) > BATTLE_GIVE_UP;
-  }
-
-  /** Left aside a while (unreachable for now, or it keeps running away) */
-  private giveUp(racer: Racer, goal: BattleGoal, now: number) {
-    if (!goal || goal.kind === "roam") {
-      return;
-    }
-    const kept = (this.givenUp.get(racer) ?? []).filter(
-      (entry) => entry.until > now
-    );
-    kept.push({ goal, until: now + BATTLE_GIVE_UP_TIME });
-    this.givenUp.set(racer, kept);
-  }
-
-  /** Somewhere to go with nothing better to do: a box's place, a start */
-  private roamGoal(): BattleGoal {
-    const circuit = this.race.circuit;
-    const spots = [...(circuit.itemSpots ?? []), ...(circuit.spawns ?? [])];
-    const spot = spots[Math.floor(Math.random() * spots.length)] ?? {
-      x: circuit.startPosition.x,
-      y: circuit.startPosition.y,
-    };
-    return { kind: "roam", x: spot.x, y: spot.y };
+  /** An AI's driving: along the racing line */
+  private aiActions(racer: Racer): Actions {
+    return getAiActions(racer, this.line, topSpeed(racer));
   }
 
   /**
@@ -1633,72 +1319,10 @@ export class GameService {
     };
   }
 
-  /** A step an AI can drive straight: no wall, not up a cliff */
-  private aiPassable(a: Point, b: Point): boolean {
-    if (this.racerService.getGround(b.x, b.y) <= WALL) {
-      return false;
-    }
-    const rise =
-      this.circuitService.heightAt(b.x, b.y) -
-      this.circuitService.heightAt(a.x, a.y);
-    return rise / (Math.hypot(b.x - a.x, b.y - a.y) || 1) < AI_MAX_CLIMB;
-  }
-
-  /**
-   * Hit by an object in the arena: a heart lost in a battle (the last one: knocked
-   * out), the other games decide
-   */
-  private loseHeart(racer: Racer, now: number, by: Racer | null) {
-    const battle = this.race.rules.battle;
-    if (!battle || racer.outAt >= 0 || this.battleOverAt > 0) {
-      return;
-    }
-    if (by) {
-      by.hitsGiven++;
-    }
-    if (battle.game !== "battle") {
-      this.arenaMode?.hit?.(racer, by, now);
-      return;
-    }
-    racer.hearts = Math.max(0, racer.hearts - 1);
-    this.hearts?.lose(racer, now);
-    if (racer.hearts === 0) {
-      if (by && by !== racer) {
-        by.knockOutsGiven++;
-      }
-      this.knockOut(racer, now);
-    }
-    this.updateBattleStandings();
-  }
-
-  /** Out of the game: it explodes (it leaves the arena after the tick) */
-  private knockOut(racer: Racer, now: number) {
-    if (racer.outAt >= 0) {
-      return;
-    }
-    racer.outAt = Math.max(0, now - this.startTime);
-    racer.power = null;
-    racer.powerUses = 0;
-    this.powers?.burst(racer.x, racer.y, now);
-    this.audioService.playSound(SoundKey.superbonus);
-  }
-
-  /** An arena's floor (its middle, its radius), else round the map's middle */
-  private static arenaOf(circuit: Race["circuit"]) {
-    return (
-      circuit.arena ?? {
-        x: circuit.width / 2,
-        y: circuit.height / 2,
-        radius: Math.min(circuit.width, circuit.height) * 0.35,
-      }
-    );
-  }
-
   // ---- The mini-map ----
 
   /**
-   * The mini-map (the settings): a race's track outline, or the whole arena, and the
-   * drivers' heads
+   * The mini-map (the settings): a race's track outline, and the drivers' heads
    */
   private buildMinimap() {
     const race = this.race;
@@ -1707,41 +1331,21 @@ export class GameService {
     }
     const circuit = race.circuit;
     const touch = this.controlsService.isTouchDevice;
-    let background: ReturnType<typeof Minimap.raceBackground> | null = null;
-    // (an arena's façade unfolded beside it: a rounded square, not a disc)
-    const folds = this.surface?.track.folds ?? [];
-    if (race.rules.battle) {
-      const map = circuit.three?.tex?.image as CanvasImageSource | undefined;
-      if (map) {
-        background = Minimap.arenaBackground(
-          map,
-          GameService.arenaOf(circuit),
-          touch,
-          folds,
-          (x, y) => this.racerService.getGround(x, y) > WALL
-        );
-      }
-    } else {
-      // (no AI: the line computed for the mini-map anyway, once per circuit)
-      circuit.racingLine ??= computeRacingLine(
-        circuit.mapGrounds,
-        circuit.checkpoints
-      );
-      background = Minimap.raceBackground(
-        circuit.racingLine.points,
-        circuit.checkpoints.at(-1) ?? null,
-        touch
-      );
-    }
-    if (!background) {
-      return;
-    }
+    // (no AI: the line computed for the mini-map anyway, once per circuit)
+    circuit.racingLine ??= computeRacingLine(
+      circuit.mapGrounds,
+      circuit.checkpoints
+    );
+    const background = Minimap.raceBackground(
+      circuit.racingLine.points,
+      circuit.checkpoints.at(-1) ?? null,
+      touch
+    );
     this.minimap = new Minimap(
       this.container,
       background.image,
       background.bounds,
-      touch,
-      !!race.rules.battle && folds.length === 0
+      touch
     );
     this.heads.clear();
     for (const racer of race.racers) {
@@ -1751,231 +1355,19 @@ export class GameService {
     }
   }
 
-  private drawMinimap(now: number) {
+  private drawMinimap() {
     const minimap = this.minimap;
     if (!minimap || this.frameCount++ % MINIMAP_FRAMES !== 0) {
       return;
     }
-    const mode = this.arenaMode;
-    const karts = this.race.racers
-      .filter((racer) => racer.outAt < 0)
-      .map((racer) => ({
-        x: racer.x,
-        y: racer.y,
-        head: this.heads.get(racer) ?? null,
-        color: racer.ai
-          ? (mode?.minimapColor?.(racer) ?? "#f5f2fa")
-          : Minimap.ACCENT,
-        player: !racer.ai,
-      }));
-    minimap.draw(karts, mode?.minimapMarkers?.(now) ?? [], now);
-  }
-
-  /**
-   * An arena's boxes: its places, and some on its anti-gravity folds (the Toit Néon's
-   * façade: cubes standing on the wall). A race: none (rows across its line).
-   */
-  private boxSpots(): Point[] | undefined {
-    const spots = this.race.circuit.itemSpots;
-    const folds = this.surface?.track.folds ?? [];
-    if (!spots || folds.length === 0) {
-      return spots;
-    }
-    const open = (x: number, y: number) =>
-      this.racerService.getGround(x, y) > WALL;
-    return [...spots, ...foldSpots(folds, open)];
-  }
-
-  /** What an arena's game needs from the game */
-  private arenaHost(): ArenaHost {
-    const race = this.race;
-    const circuit = race.circuit;
-    const arena = GameService.arenaOf(circuit);
-    const bases = circuit.bases ?? [
-      { x: arena.x - arena.radius * 0.8, y: arena.y },
-      { x: arena.x + arena.radius * 0.8, y: arena.y },
-    ];
-    const open = (x: number, y: number) =>
-      this.racerService.getGround(x, y) > WALL;
-    // (the Toit Néon's façade: a zone, meteors can be there too)
-    const wallSpots = foldSpots(this.surface?.track.folds ?? [], open);
-    return {
-      scene: this.scene,
-      racers: race.racers,
-      player: race.player,
-      active: () => this.active,
-      heightAt: (x, y) => this.circuitService.heightAt(x, y),
-      surface: this.surface,
-      open,
-      arena,
-      spots: [
-        ...(circuit.itemSpots ?? []),
-        ...(circuit.spawns ?? []),
-        ...wallSpots,
-      ],
-      wallSpots,
-      bases: [bases[0], bases[1]],
-      knockOut: (racer, now) => this.knockOut(racer, now),
-      spin: (racer, now) => this.powers?.hit(racer, now, ARENA_SPIN) ?? false,
-      sound: (kind) => {
-        const keys = {
-          good: SoundKey.superbonus,
-          bad: SoundKey.bonus,
-          boom: SoundKey.superbonus,
-        };
-        this.audioService.playSound(keys[kind]);
-      },
-      elapsed: (now) => Math.max(0, now - this.startTime),
-      boost: (racer, amount, duration) =>
-        this.racerService.setBonus(racer, amount, duration),
-    };
-  }
-
-  /**
-   * After the tick: the karts knocked out leave the game; the end (the player out, one
-   * kart left, the time up) is shown a moment
-   */
-  private updateBattle(now: number) {
-    const battle = this.race.rules.battle;
-    this.arenaMode?.tick(now);
-    // (the Épidémie's Geiger counter: a contaminated kart near the healthy player)
-    this.geiger.update(
-      now,
-      this.battleOverAt > 0 ? null : (this.arenaMode?.danger?.() ?? null),
-      PHYSICS_STEP,
-      this.geigerClick
-    );
-    this.audioService.setEngineDuck(geigerDuck(this.geiger.rate));
-    for (let i = this.active.length - 1; i >= 0; i--) {
-      const racer = this.active[i];
-      if (racer.outAt >= 0) {
-        this.active.splice(i, 1);
-        this.goals.delete(racer);
-        this.paths.delete(racer);
-        this.offroad.delete(racer);
-        this.wedged.delete(racer);
-      }
-    }
-    const elapsed = now - this.startTime;
-    this.timeLeft.set(
-      battle.duration
-        ? Math.max(0, Math.ceil((battle.duration - elapsed) / 1000))
-        : 0
-    );
-    if (this.ticks % STANDINGS_TICKS === 0) {
-      this.updateArenaHud(now);
-    }
-    if (this.battleOverAt > 0) {
-      return;
-    }
-    const eliminated =
-      isElimination(battle) &&
-      (this.race.player.outAt >= 0 || this.active.length <= 1);
-    if (eliminated || this.timeUp(now) || !!this.arenaMode?.over(now)) {
-      this.battleOverAt = now + BATTLE_END_DELAY;
-      this.updateArenaHud(now);
-    }
-  }
-
-  private timeUp(now: number): boolean {
-    const duration = this.race.rules.battle?.duration ?? 0;
-    return duration > 0 && now - this.startTime >= duration;
-  }
-
-  /** The HUD of an arena's game: its line for the player, its board */
-  private updateArenaHud(now: number) {
-    const mode = this.arenaMode;
-    this.arenaHud.set(mode?.hud?.(now) ?? this.battleHud());
-    const markers = mode?.markers?.(now) ?? [];
-    if (JSON.stringify(markers) !== JSON.stringify(this.arenaMarkers())) {
-      this.arenaMarkers.set(markers);
-    }
-    if (!mode) {
-      return;
-    }
-    this.arenaStatus.set(mode.status(now));
-    const board = mode.board();
-    if (JSON.stringify(board) !== JSON.stringify(this.arenaBoard())) {
-      this.arenaBoard.set(board);
-    }
-  }
-
-  /** A battle's HUD (no game of its own: the hearts) */
-  private battleHud(): BattleHud | null {
-    const race = this.race;
-    const battle = race?.rules.battle;
-    if (!battle || battle.game !== "battle") {
-      return null;
-    }
-    const player = race.player;
-    let lastOut: Racer | null = null;
-    for (const racer of race.racers) {
-      if (racer.outAt >= 0 && (!lastOut || racer.outAt > lastOut.outAt)) {
-        lastOut = racer;
-      }
-    }
-    return {
-      game: "battle",
-      hearts: player.hearts,
-      maxHearts: battle.hearts,
-      left: race.racers.filter((racer) => racer.outAt < 0).length,
-      rivals: race.racers
-        .filter((racer) => racer !== player)
-        .map((racer) => ({ ...hudKart(racer), out: racer.outAt >= 0 })),
-      lastOut: lastOut?.name ?? null,
-      hitsGiven: player.hitsGiven,
-    };
-  }
-
-  /**
-   * The arena's marks over their places, every frame (the HUD's layer: its children in
-   * the marks' order); those kept on the edge (the zone, the base) pinned to it when
-   * out of view, an arrow toward them
-   */
-  private placeArenaMarkers(now: number) {
-    const layer = this.arenaMarkerLayer;
-    const camera = this.camera;
-    const canvas = this.threeCanvas;
-    if (!layer || !camera || !canvas) {
-      return;
-    }
-    const markers = this.arenaMode?.markers?.(now) ?? [];
-    const slots = layer.children;
-    const box = canvas.getBoundingClientRect();
-    const host = layer.getBoundingClientRect();
-    for (let i = 0; i < slots.length; i++) {
-      const slot = slots[i] as HTMLElement;
-      const marker = markers[i];
-      if (!marker) {
-        slot.style.visibility = "hidden";
-        continue;
-      }
-      const at = this.markerAt
-        .set(
-          marker.x,
-          -marker.y,
-          this.circuitService.heightAt(marker.x, marker.y) + marker.z
-        )
-        .project(camera);
-      const pin = pinToScreen(at.x, at.y, at.z, box, host, EDGE_MARGIN, this.pin);
-      const out = pin.out;
-      if (out && !marker.edge) {
-        slot.style.visibility = "hidden";
-        continue;
-      }
-      let px = pin.x;
-      const py = pin.y;
-      if (out) {
-        slot.style.setProperty("--toward", `${Math.round(pin.toward)}deg`);
-      }
-      if (marker.edge && !out) {
-        // (in view near a side: its bubble kept whole on the screen)
-        px = Math.min(box.width - EDGE_MARGIN * 1.5, Math.max(EDGE_MARGIN * 1.5, px));
-      }
-      slot.classList.toggle("off", out);
-      slot.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px)`;
-      slot.style.visibility = "visible";
-    }
+    const karts = this.race.racers.map((racer) => ({
+      x: racer.x,
+      y: racer.y,
+      head: this.heads.get(racer) ?? null,
+      color: racer.ai ? "#f5f2fa" : Minimap.ACCENT,
+      player: !racer.ai,
+    }));
+    minimap.draw(karts);
   }
 
   /** The pilots' tags over the karts, every frame (none under the scores) */
@@ -1997,83 +1389,6 @@ export class GameService {
       this.settings.value.pilotLabels,
       this.tagHost
     );
-  }
-
-  /** The karts in play by hearts left, then the ones out (the last out first) */
-  private battleRanking(): Racer[] {
-    const racers = this.race.racers;
-    const inPlay = racers
-      .filter((racer) => racer.outAt < 0)
-      .sort((a, b) => b.hearts - a.hearts || b.hitsGiven - a.hitsGiven);
-    const out = racers
-      .filter((racer) => racer.outAt >= 0)
-      .sort((a, b) => b.outAt - a.outAt);
-    return [...inPlay, ...out];
-  }
-
-  private updateBattleStandings() {
-    const race = this.race;
-    if (!race?.rules.battle) {
-      this.battleStandings.set([]);
-      return;
-    }
-    this.battleStandings.set(
-      this.battleRanking().map((racer) => ({
-        name: racer.name,
-        isPlayer: !racer.ai,
-        hearts: racer.hearts,
-      }))
-    );
-  }
-
-  private sendBattleResult() {
-    const race = this.race;
-    const now = performance.now();
-    const outcome = this.arenaMode?.outcome(
-      this.timeUp(now - BATTLE_END_DELAY) && !this.arenaMode.over(now)
-    );
-    const ranking = outcome?.ranking ?? this.battleRanking();
-    race.result = {
-      mode: race.rules.mode,
-      position: ranking.indexOf(race.player) + 1,
-      raceTime: Math.max(0, now - this.startTime - BATTLE_END_DELAY),
-      lapTimes: [],
-      standings: ranking.map((racer, i) => ({
-        position: i + 1,
-        name: racer.name,
-        driverId: racer.driver.id,
-        isPlayer: !racer.ai,
-        time: null,
-        hearts: racer.hearts,
-        score: outcome?.scores.get(racer),
-        facts:
-          outcome?.facts?.get(racer) ??
-          (racer.outAt >= 0
-            ? { outAt: racer.outAt, kos: racer.knockOutsGiven }
-            : { kos: racer.knockOutsGiven }),
-      })),
-      points: 0,
-      itemNb: 0,
-      battle: {
-        knockedOut: race.player.outAt >= 0,
-        timeUp: race.player.outAt < 0 && this.active.length > 1,
-        title: outcome?.title,
-        game: race.rules.battle?.game ?? "battle",
-        duration: race.rules.battle?.duration ?? 0,
-        stat: outcome ? outcome.stat : race.player.hitsGiven,
-        teams: outcome?.teams,
-      },
-    };
-    this.audioService.stopSound(SoundKey.drift);
-    this.audioService.stopSound(SoundKey.engine);
-    this.audioService.stopSound(SoundKey.stageMusic);
-    const lost = outcome
-      ? ranking.indexOf(race.player) >= Math.ceil(ranking.length / 2)
-      : race.player.outAt >= 0;
-    this.audioService.playSound(
-      lost ? SoundKey.stageFailed : SoundKey.stageSuccess
-    );
-    this.result.set(race.result);
   }
 
   // ---- Challenges: coins, gates, the player's stats ----
@@ -2561,8 +1876,8 @@ export class GameService {
   };
 
   /** An AI's driving, careful before the traps (waits for a laser to stop...) */
-  private trapAi(racer: Racer, now: number): Actions {
-    const actions = this.aiActions(racer, now);
+  private trapAi(racer: Racer): Actions {
+    const actions = this.aiActions(racer);
     return this.traps ? this.traps.aiActions(racer, actions) : actions;
   }
 
@@ -2609,17 +1924,8 @@ export class GameService {
       setBonus: (racer, amount, duration) =>
         this.racerService.setBonus(racer, amount, duration),
       push: (racer, dx, dy) => this.pushKart(racer, dx, dy),
-      rankOf: (racer) => {
-        const battle = this.race.rules.battle;
-        if (battle) {
-          // (fewer hearts left: better objects)
-          return battlePlace(racer.hearts, battle.hearts);
-        }
-        return rankShare(this.ranking, racer);
-      },
+      rankOf: (racer) => rankShare(this.ranking, racer),
       swap: (a, b) => this.swapKarts(a, b),
-      draw: this.race.rules.battle?.crazy ? () => drawCrazy() : undefined,
-      onHit: (racer, now, by) => this.loseHeart(racer, now, by),
       sound: (kind) => {
         const key = powerSound(kind);
         if (key !== null) {
@@ -2659,7 +1965,6 @@ export class GameService {
       (racer, dx, dy) => this.pushKart(racer, dx, dy),
       (a, b) => {
         this.powers?.contact(a, b, performance.now());
-        this.arenaMode?.contact?.(a, b, performance.now());
       },
       undefined,
       (a, b, impulse) => {
@@ -2737,9 +2042,7 @@ export class GameService {
       }
     }
     // (200cc: the AIs behind the player pulled on, ai/top-class.ts)
-    if (!race.rules.battle) {
-      stretchAis(race.racers, race.player, (racer) => progress.get(racer));
-    }
+    stretchAis(race.racers, race.player, (racer) => progress.get(racer));
 
     const changed = ranking.some((racer, i) => racer !== this.ranking[i]);
     this.ranking = ranking;
@@ -2860,11 +2163,8 @@ export class GameService {
     this.renderBoost(delta);
     this.renderOpponents(alpha, now, cameraRotation);
     this.magnets?.render(now);
-    this.hearts?.render(now, this.camera);
-    this.arenaMode?.render(now, this.camera);
-    this.placeArenaMarkers(now);
     this.placePilotTags();
-    this.drawMinimap(now);
+    this.drawMinimap();
     this.renderItems(alpha, delta);
     this.renderSprites();
     this.challengeObjects?.update(now, this.race.player.design?.obj.position);
@@ -3325,31 +2625,10 @@ export class GameService {
     this.traps?.dispose();
     this.traps = null;
     this.racerService.obstacle = null;
-    this.hearts?.dispose();
-    this.hearts = null;
-    this.arenaMode?.dispose();
-    this.arenaMode = null;
-    this.geiger.reset();
-    this.audioService.setEngineDuck(1);
     this.minimap?.dispose();
     this.minimap = null;
     this.heads.clear();
-    this.arenaStatus.set(null);
-    this.arenaBoard.set([]);
-    this.arenaHud.set(null);
-    this.arenaMarkers.set([]);
     this.active = [];
-    this.goals.clear();
-    this.paths.clear();
-    this.customTargets.clear();
-    this.goalSince.clear();
-    this.goalBest.clear();
-    this.goalBestAt.clear();
-    this.givenUp.clear();
-    this.nav = null;
-    this.battleOverAt = 0;
-    this.battleStandings.set([]);
-    this.timeLeft.set(0);
     this.magnets?.dispose();
     this.magnets = null;
     this.carries.clear();
