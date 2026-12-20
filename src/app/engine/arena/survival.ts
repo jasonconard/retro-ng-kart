@@ -63,8 +63,41 @@ const WALL_SPREAD = 10;
 /** The safe zone shrinks down to this radius at this share of the time */
 const MIN_RADIUS = 70;
 const SHRINK_SHARE = 0.8;
-/** Out of the safe zone: a meteor at the kart this often (ms) */
-const OUTSIDE_EVERY = 1100;
+/**
+ * Out of the safe zone it is unlivable (the player asked: crushed in ~5 s, even
+ * zigzagging): volleys at the kart, OUT_FIRST ms after it left, then every
+ * OUT_EVERY_START ms down to OUT_EVERY_END over OUT_RAMP ms; falling OUT_FALL ms (its
+ * circle on the ground all along); a volley of 1 meteor, one more every OUT_GROW ms
+ * outside, OUT_MOST at most
+ */
+const OUT_FIRST = 1500;
+const OUT_EVERY_START = 1000;
+const OUT_EVERY_END = 300;
+const OUT_RAMP = 4000;
+const OUT_FALL = 1100;
+const OUT_GROW = 2000;
+const OUT_MOST = 4;
+/**
+ * A volley's first meteor where the kart will be if it drives on as it does: its
+ * speed, its heading and its whole turn (its turn a step eased over the last steps:
+ * TURN_EASE; a kart going round in circles goes on round), OUT_LEAD_LEAST..MOST of
+ * the way. The others on its ways out, each in turn, the volleys turning round them:
+ * straight on, full lock left, full lock right (OUT_LOCK radians a step), braked
+ * (OUT_BRAKE of the way). Each round its point: OUT_SPREAD_START at first, closing in
+ * to OUT_SPREAD_END over OUT_AIM_RAMP ms (a warning, then no way out)
+ */
+const TURN_EASE = 0.2;
+const OUT_LEAD_LEAST = 0.95;
+const OUT_LEAD_MOST = 1.05;
+const OUT_SPREAD_START = 80;
+const OUT_SPREAD_END = 5;
+const OUT_AIM_RAMP = 6500;
+const OUT_LOCK = 0.045;
+const OUT_BRAKE = 0.4;
+/** Its ways out (see above): straight on, left, right, braked */
+const EXITS = 4;
+/** A kart's turn this big in a step: a jump (a respawn, a carry), not a turn (radians) */
+const TURN_JUMP = 0.5;
 /** The AIs flee a meteor landing within this time (ms), this close (map pixels) */
 const DODGE_TIME = 1300;
 const DODGE_RANGE = 26;
@@ -80,6 +113,8 @@ interface Meteor {
   x: number;
   y: number;
   launch: number;
+  /** Its fall (ms): FALL, OUT_FALL at a kart out of the safe zone */
+  fall: number;
   mesh: Mesh;
   marker: Mesh;
   trailAt: number;
@@ -87,6 +122,17 @@ interface Meteor {
   seen: number;
   /** The kart it was aimed at, if any (counted only: `shots`) */
   target: Racer | null;
+}
+
+/** A kart's turn as followed (`trackOf`), its time out of the safe zone, its volleys */
+interface Track {
+  angle: number;
+  /** Its turn a step, eased (radians) */
+  turn: number;
+  /** Out of the safe zone since (-1: in it) */
+  since: number;
+  next: number;
+  volleys: number;
 }
 
 /** The shots at a kart (counted only, for the bench): landed, within BLAST, within SHOT_NEAR */
@@ -114,7 +160,11 @@ export class SurvivalMode implements ArenaMode {
   private dodged = 0;
   /** The meteors aimed at a kart still in play when they landed (counted only) */
   readonly shots: SurvivalShots = { fired: 0, hit: 0, near: 0 };
-  private readonly outsideSince = new Map<Racer, number>();
+  private readonly tracks = new Map<Racer, Track>();
+  /** A volley's landing point (reused) */
+  private readonly spot = { x: 0, y: 0 };
+  /** The meteors landed, their meshes kept for the next ones */
+  private readonly spare: Pick<Meteor, "mesh" | "marker">[] = [];
   private readonly wander = new Map<Racer, { point: Point; until: number }>();
   private radius: number;
   private readonly blastAt = new Vector3();
@@ -167,19 +217,28 @@ export class SurvivalMode implements ArenaMode {
       const aim = this.aim(active);
       this.launch(now, aim, Math.random(), aim.target);
     }
-    // Out of the safe zone: the meteors come for you
+    // Out of the safe zone: the meteors come for you, volley after volley
     for (const racer of active) {
+      const track = this.trackOf(racer);
       const out =
         Math.hypot(racer.x - arena.x, racer.y - arena.y) > this.radius;
       if (!out) {
-        this.outsideSince.delete(racer);
+        track.since = -1;
         continue;
       }
-      const since = this.outsideSince.get(racer) ?? now;
-      this.outsideSince.set(racer, since);
-      if (now - since >= OUTSIDE_EVERY) {
-        this.outsideSince.set(racer, now);
-        this.launch(now, this.ahead(racer, FALL), Math.random(), racer);
+      if (track.since < 0) {
+        track.since = now;
+        track.next = now + OUT_FIRST;
+        track.volleys = 0;
+      }
+      if (now >= track.next) {
+        const t = now - track.since;
+        this.volley(racer, track, now, t);
+        track.volleys++;
+        track.next =
+          now +
+          OUT_EVERY_START +
+          (OUT_EVERY_END - OUT_EVERY_START) * Math.min(1, t / OUT_RAMP);
       }
     }
     this.landAll(now);
@@ -189,12 +248,11 @@ export class SurvivalMode implements ArenaMode {
   private landAll(now: number) {
     for (let i = this.meteors.length - 1; i >= 0; i--) {
       const meteor = this.meteors[i];
-      if (now >= meteor.launch + FALL) {
+      if (now >= meteor.launch + meteor.fall) {
         this.land(meteor, now);
         this.host.scene.remove(meteor.mesh, meteor.marker);
-        (meteor.mesh.material as MeshBasicMaterial).dispose();
-        (meteor.marker.material as MeshBasicMaterial).dispose();
-        meteor.marker.geometry.dispose();
+        meteor.mesh.visible = false;
+        this.spare.push(meteor);
         this.meteors.splice(i, 1);
       }
     }
@@ -275,6 +333,77 @@ export class SurvivalMode implements ArenaMode {
     return { x: x + Math.cos(a) * r, y: y + Math.sin(a) * r };
   }
 
+  /** A kart's turn followed step by step (its track made once) */
+  private trackOf(racer: Racer): Track {
+    let track = this.tracks.get(racer);
+    if (!track) {
+      track = { angle: racer.angle, turn: 0, since: -1, next: 0, volleys: 0 };
+      this.tracks.set(racer, track);
+    }
+    let turn = racer.angle - track.angle;
+    turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+    track.angle = racer.angle;
+    track.turn =
+      Math.abs(turn) > TURN_JUMP
+        ? 0
+        : track.turn + (turn - track.turn) * TURN_EASE;
+    return track;
+  }
+
+  /**
+   * A volley at a kart out of the safe zone, `t` ms out: where it will be if it
+   * drives on as it does, then its ways out, in turn (OUT_* above)
+   */
+  private volley(racer: Racer, track: Track, now: number, t: number) {
+    const count = Math.min(OUT_MOST, 1 + Math.floor(t / OUT_GROW));
+    const steps = OUT_FALL / STEP_TIME;
+    const lead =
+      OUT_LEAD_LEAST + (OUT_LEAD_MOST - OUT_LEAD_LEAST) * Math.random();
+    const spread =
+      OUT_SPREAD_START +
+      (OUT_SPREAD_END - OUT_SPREAD_START) * Math.min(1, t / OUT_AIM_RAMP);
+    for (let k = 0; k < count; k++) {
+      if (k === 0) {
+        this.arc(racer, steps * lead, track.turn, 1);
+      } else {
+        const exit = (track.volleys + k) % EXITS;
+        const turn = exit === 1 ? OUT_LOCK : exit === 2 ? -OUT_LOCK : 0;
+        this.arc(racer, steps * lead, turn, exit === 3 ? OUT_BRAKE : 1);
+      }
+      const a = Math.random() * Math.PI * 2;
+      const r = Math.sqrt(Math.random()) * spread;
+      this.spot.x += Math.cos(a) * r;
+      this.spot.y += Math.sin(a) * r;
+      this.launch(now, this.spot, Math.random(), racer, OUT_FALL);
+    }
+  }
+
+  /**
+   * Where a kart will be in `steps` physics steps at its speed (times `pace`), from
+   * its heading, turning `turn` radians a step: in `spot`, stopped by a wall or the
+   * dome on its way
+   */
+  private arc(racer: Racer, steps: number, turn: number, pace: number) {
+    const stretches = LEAD_STRETCHES * 2;
+    const each = steps / stretches;
+    const stretch = racer.speed * pace * each;
+    let { x, y, angle } = racer;
+    for (let i = 0; i < stretches; i++) {
+      // (the middle of the stretch's turn: its chord)
+      angle += (turn * each) / 2;
+      const nx = x + Math.sin(angle) * stretch;
+      const ny = y + Math.cos(angle) * stretch;
+      angle += (turn * each) / 2;
+      if (!this.host.open(nx, ny)) {
+        break;
+      }
+      x = nx;
+      y = ny;
+    }
+    this.spot.x = x;
+    this.spot.y = y;
+  }
+
   /** A meteor and its shadow on the ground (its own materials) */
   private meteorMeshes(): { mesh: Mesh; marker: Mesh } {
     const mesh = new Mesh(
@@ -309,10 +438,13 @@ export class SurvivalMode implements ArenaMode {
     now: number,
     target: Point,
     seen = Math.random(),
-    aimedAt: Racer | null = null
+    aimedAt: Racer | null = null,
+    fall = FALL
   ) {
     const ground = this.host.heightAt(target.x, target.y);
-    const { mesh, marker } = this.meteorMeshes();
+    // (a landed meteor's meshes again, else new ones)
+    const { mesh, marker } = this.spare.pop() ?? this.meteorMeshes();
+    marker.rotation.set(0, 0, 0);
     // (on an anti-gravity section: on its surface, turned to it)
     if (
       !this.host.surface?.place(marker, target.x, target.y, ground, 1.2, true)
@@ -324,6 +456,7 @@ export class SurvivalMode implements ArenaMode {
       x: target.x,
       y: target.y,
       launch: now,
+      fall,
       mesh,
       marker,
       trailAt: 0,
@@ -348,8 +481,13 @@ export class SurvivalMode implements ArenaMode {
       this.shots.hit += off < BLAST ? 1 : 0;
       this.shots.near += off < SHOT_NEAR ? 1 : 0;
     }
-    // (a guest: the host crushes the karts)
-    for (const racer of this.host.follower ? [] : this.host.active()) {
+    // (a guest: the host crushes the karts; the game over, its last kart standing or
+    // the time up, its survivors are spared while it ends)
+    const active = this.host.active();
+    const over =
+      (active.length <= 1 && this.host.racers.length > 1) ||
+      (this.duration > 0 && this.host.elapsed(now) >= this.duration);
+    for (const racer of this.host.follower || over ? [] : active) {
       const close = Math.hypot(racer.x - meteor.x, racer.y - meteor.y) < BLAST;
       const low = racer.h - this.host.heightAt(racer.x, racer.y) < REACH_HEIGHT;
       if (close && low) {
@@ -378,7 +516,7 @@ export class SurvivalMode implements ArenaMode {
       this.host.elapsed(now) / 1000
     );
     for (const meteor of this.meteors) {
-      const t = (now - meteor.launch) / FALL;
+      const t = (now - meteor.launch) / meteor.fall;
       const ground = this.host.heightAt(meteor.x, meteor.y);
       meteor.mesh.visible = true;
       // Down a slanted line, spinning; its shadow grows and blinks faster
@@ -425,7 +563,7 @@ export class SurvivalMode implements ArenaMode {
   aiTarget(racer: Racer, now: number): Point {
     const { arena } = this.host;
     for (const meteor of this.meteors) {
-      const left = meteor.launch + FALL - now;
+      const left = meteor.launch + meteor.fall - now;
       if (
         meteor.seen >= UNSEEN &&
         left < DODGE_TIME &&
@@ -545,16 +683,25 @@ export class SurvivalMode implements ArenaMode {
     return { title, ranking: this.ranking(), scores, facts, stat: this.dodged };
   }
 
-  /** The meteors falling: where, when they left (ms of the game), seen by the AIs */
+  /**
+   * The meteors falling: where, when they left (ms of the game), seen by the AIs,
+   * their fall if not the usual one (ms: those at a kart out of the safe zone)
+   */
   snapshot(_link: unknown, now: number): unknown {
     const start = startOf(this.host, now);
     return {
-      m: this.meteors.map((meteor) => [
-        tenth(meteor.x),
-        tenth(meteor.y),
-        Math.round(meteor.launch - start),
-        Math.round(meteor.seen * 100) / 100,
-      ]),
+      m: this.meteors.map((meteor) => {
+        const entry = [
+          tenth(meteor.x),
+          tenth(meteor.y),
+          Math.round(meteor.launch - start),
+          Math.round(meteor.seen * 100) / 100,
+        ];
+        if (meteor.fall !== FALL) {
+          entry.push(meteor.fall);
+        }
+        return entry;
+      }),
     };
   }
 
@@ -568,12 +715,14 @@ export class SurvivalMode implements ArenaMode {
     for (const entry of list as unknown[]) {
       if (
         !Array.isArray(entry) ||
-        entry.length !== 4 ||
+        entry.length < 4 ||
+        entry.length > 5 ||
         !entry.every(isNumber)
       ) {
         continue;
       }
-      const [x, y, at, seen] = entry as number[];
+      const [x, y, at, seen, told] = entry as number[];
+      const fall = told !== undefined && told > 0 && told <= FALL ? told : FALL;
       const launch = start + at;
       const known = this.meteors.some(
         (meteor) =>
@@ -581,8 +730,8 @@ export class SurvivalMode implements ArenaMode {
           Math.abs(meteor.x - x) < 0.5 &&
           Math.abs(meteor.y - y) < 0.5
       );
-      if (!known && now < launch + FALL) {
-        this.launch(now, { x, y }, seen);
+      if (!known && now < launch + fall) {
+        this.launch(now, { x, y }, seen, null, fall);
         const meteor = this.meteors.at(-1);
         if (meteor) {
           meteor.launch = launch;
@@ -599,8 +748,11 @@ export class SurvivalMode implements ArenaMode {
       meteor.launch += waited;
       meteor.trailAt += waited;
     }
-    for (const [racer, since] of this.outsideSince) {
-      this.outsideSince.set(racer, since + waited);
+    for (const track of this.tracks.values()) {
+      if (track.since >= 0) {
+        track.since += waited;
+        track.next += waited;
+      }
     }
     shiftWander(this.wander, waited);
     this.puffs.shift(waited);
@@ -615,10 +767,20 @@ export class SurvivalMode implements ArenaMode {
   }
 
   dispose() {
-    for (const meteor of this.meteors) {
+    for (const meteor of [...this.meteors, ...this.spare]) {
       this.host.scene.remove(meteor.mesh, meteor.marker);
+      (meteor.mesh.material as MeshBasicMaterial).dispose();
+      const marker = meteor.marker;
+      (marker.material as MeshBasicMaterial).dispose();
+      marker.geometry.dispose();
+      for (const child of marker.children) {
+        const shadow = child as Mesh;
+        (shadow.material as MeshBasicMaterial).dispose();
+        shadow.geometry.dispose();
+      }
     }
     this.meteors.length = 0;
+    this.spare.length = 0;
     this.dome.dispose();
     this.geometry.dispose();
     this.puffs.dispose();
