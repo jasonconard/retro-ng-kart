@@ -652,6 +652,31 @@ function writePipelineCounts(counts: Record<string, number>) {
   }
 }
 
+/** The main thread's work since the last pause (ms) let run this long at most */
+const BREATH_EVERY = 8;
+let breathAt = 0;
+
+/**
+ * A pause for the page (its frames drawn, its events) once the work has run
+ * BREATH_EVERY ms: a task of its own (a message to itself: no timer's least delay),
+ * at once otherwise
+ */
+export function breathe(): Promise<void> {
+  const now = performance.now();
+  if (now - breathAt < BREATH_EVERY || typeof MessageChannel === "undefined") {
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => {
+    const channel = new MessageChannel();
+    channel.port1.onmessage = () => {
+      channel.port1.close();
+      breathAt = performance.now();
+      resolve();
+    };
+    channel.port2.postMessage(0);
+  });
+}
+
 /**
  * What the loading leaves for after its first frame (HubService.holdHidden): the prop
  * types' slots held hidden, the hidden objects of the scene and the far one
@@ -5247,8 +5272,10 @@ export class HubService implements HubDebugHost {
       return started;
     };
     const queued = this.compileQueue;
-    const next = (queued ? queued.then(run) : run()).catch((error: unknown) =>
-      console.warn(error)
+    // (one after the other, the frames let through between them: compiles that
+    // found everything ready end at once, many would run in one task, a hitch)
+    const next = (queued ? queued.then(breathe).then(run) : run()).catch(
+      (error: unknown) => console.warn(error)
     );
     this.compileQueue = next;
     void next.then(() => {
