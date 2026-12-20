@@ -28,6 +28,7 @@ import {
   WorldSync,
   decode,
   encode,
+  inGame,
 } from "./multi-protocol";
 import {
   MultiEndpoint,
@@ -466,7 +467,8 @@ export class HostSession {
       look: hello.look,
       host: false,
       // (back in the middle of a race: still in it until it says otherwise)
-      presence: kept?.info.presence === "race" ? "race" : "island",
+      presence:
+        kept && inGame(kept.info.presence) ? kept.info.presence : "island",
       color: kept?.info.color ?? this.freeColor(),
     };
     this.broadcast(

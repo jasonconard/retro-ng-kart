@@ -68,7 +68,10 @@ const DUCK_FULL = 20;
 
 /** The engines' factor (1: as they are) at `rate` clicks a second */
 export function geigerDuck(rate: number): number {
-  const t = Math.min(1, Math.max(0, (rate - DUCK_FROM) / (DUCK_FULL - DUCK_FROM)));
+  const t = Math.min(
+    1,
+    Math.max(0, (rate - DUCK_FROM) / (DUCK_FULL - DUCK_FROM))
+  );
   return 1 + (GEIGER_DUCK - 1) * t;
 }
 

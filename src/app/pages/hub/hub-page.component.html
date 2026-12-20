@@ -548,8 +548,8 @@
       >
         @if (stillRacing(); as names) {
           <p class="scores-note" role="status">
-            {{ names }} roule encore : « Continuer » termine la bataille pour
-            tout le monde.
+            {{ names }} joue encore : « Continuer » termine la partie d'arène
+            pour tout le monde.
           </p>
         }
       </app-scores>
@@ -562,6 +562,7 @@
     <app-hub-arena-choice
       [arenaId]="arena.id"
       [place]="hub.hud().biome"
+      [proposeTo]="multi.role() === 'guest' ? multi.hostName() : null"
       (launched)="launchArena()"
       (closed)="closeArena()"
     />

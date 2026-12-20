@@ -191,7 +191,10 @@
               ><app-key-cap key="↵"
             /></span>
             <span class="cta-label">{{ launchLabel() }}</span>
-            <span class="cta-short">Jouer · {{ game().name }}</span>
+            <span class="cta-short"
+              >{{ proposeTo() === null ? "Jouer" : "Proposer" }} ·
+              {{ game().name }}</span
+            >
           </button>
         </div>
       </div>

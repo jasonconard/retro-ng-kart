@@ -7,6 +7,7 @@ import {
   RaceProgress,
   RaceSetup,
   ResumeMessage,
+  inGame,
 } from "../../multi/multi-protocol";
 import { RemotePlayer } from "../../multi/multi-session";
 import { HubRace } from "./hub-race";
@@ -143,7 +144,7 @@ export class HubOnlineRace {
         continue;
       }
       const player = players.find((p) => p.id === id);
-      const here = !!player && player.presence === "race";
+      const here = !!player && inGame(player.presence);
       if (player && !here && !this.arena) {
         gone.push(racer);
         continue;

@@ -82,7 +82,7 @@ import { HubEmotesComponent } from "./hub-emotes/hub-emotes.component";
 import { HubHostLostComponent } from "./hub-host-lost/hub-host-lost.component";
 import { HubRaceCallComponent } from "./hub-race-call/hub-race-call.component";
 import { HubRaceLobbyComponent } from "./hub-race-lobby/hub-race-lobby.component";
-import { RaceSetup } from "../../engine/multi/multi-protocol";
+import { Presence, RaceSetup, inGame } from "../../engine/multi/multi-protocol";
 import { GameMode, Rules } from "../../engine/models/rules";
 
 /** A teleport pad's flash (ms) before its race starts */
@@ -308,21 +308,32 @@ export class HubPageComponent implements OnDestroy {
       this.multi.invitation()?.mine === null ||
       (this.multi.proposal() !== null && !this.multi.invitation())
   );
-  /** The proposal's circuit's name */
+  /** The proposal's circuit's name; an arena's game: « Bombe · Dojo » */
   readonly proposalName = computed(() => {
     const proposal = this.multi.proposal();
-    return proposal ? (this.hub.raceCourse(proposal.course)?.name ?? "") : "";
+    if (!proposal) {
+      return "";
+    }
+    if (proposal.game) {
+      const arena = this.hub.arenaCourse(proposal.course)?.name ?? "";
+      return `${arenaGameName(proposal.game)} · ${arena}`;
+    }
+    return this.hub.raceCourse(proposal.course)?.name ?? "";
   });
   /** How far the kart is from a circuit's entrance (the proposal's card) */
   readonly distanceToSite = (id: string) => this.hub.distanceToSite(id);
-  /** A guest at a circuit raced on the island: it proposes it to the host */
+  /**
+   * A guest at a circuit raced on the island: it proposes it to the host; at an
+   * arena: one of its games (chosen first)
+   */
   readonly proposing = computed(() => {
     const site = this.entrance();
-    return (
-      this.multi.role() === "guest" &&
-      site?.kind === "race" &&
-      this.hub.raceCourse(site.id) !== null
-    );
+    if (this.multi.role() !== "guest" || !site) {
+      return false;
+    }
+    return site.kind === "arena"
+      ? this.hub.arenaCourse(site.id) !== null
+      : site.kind === "race" && this.hub.raceCourse(site.id) !== null;
   });
   /**
    * A race's scores (not a battle's): its circuit, the coins won (paid once, at the
@@ -343,11 +354,16 @@ export class HubPageComponent implements OnDestroy {
     const ids = this.multi.racingGuests();
     const names = this.multi
       .others()
-      .filter((p) => ids.includes(p.id) && p.presence === "race")
+      .filter((p) => ids.includes(p.id) && inGame(p.presence))
       .map((p) => p.name);
     return names.length > 0 ? names.join(", ") : null;
   });
   private togetherStarting = false;
+  /** In a race on the island (« race »), an arena's game (« arena »), none: null */
+  private readonly playing = computed<Presence | null>(() => {
+    const race = this.hub.raceHud();
+    return race ? (race.battle ? "arena" : "race") : null;
+  });
 
   /** A long pause: shown away to the others of an online party */
   private presenceTimer = 0;
@@ -410,7 +426,8 @@ export class HubPageComponent implements OnDestroy {
           hitsGiven: battle.hitsGiven ?? 0,
         },
         battle.timeLeft,
-        true
+        true,
+        this.hub.onlineRacing() ? this.multi.role() : "none"
       );
     }
     return racePauseInfo({
@@ -420,11 +437,19 @@ export class HubPageComponent implements OnDestroy {
       position: race.position,
       count: race.count,
       time: race.time,
-      note: this.hub.onlineRacing()
-        ? "La course continue pour les autres."
-        : "Abandonner : retour à l'île, là où la course a été lancée.",
+      note: this.raceGiveUp(),
     });
   });
+  /** Giving up a race: what it does (a race together: the host's ends it for all) */
+  private raceGiveUp(): string {
+    if (!this.hub.onlineRacing()) {
+      return "Abandonner : retour à l'île, là où la course a été lancée.";
+    }
+    return this.multi.role() === "host"
+      ? "Abandonner : la course s'arrête pour tout le monde."
+      : "La course continue pour les autres.";
+  }
+
   /** A challenge's pause: its name, its note */
   readonly challengePause = computed<PauseInfo | null>(() => {
     const run = this.challenges.run();
@@ -645,9 +670,9 @@ export class HubPageComponent implements OnDestroy {
     // An online party: in a race on the island, or a long pause, the others don't
     // see the kart (its presence)
     effect(() => {
-      const racing = !!this.hub.raceHud();
+      const playing = this.playing();
       const paused = this.pauseOpen();
-      untracked(() => this.presence(racing, paused));
+      untracked(() => this.presence(playing, paused));
     });
     // A party's link opened (…/#/rejoindre/CODE): its screen, once the island is there
     effect(() => {
@@ -670,14 +695,16 @@ export class HubPageComponent implements OnDestroy {
       untracked(() => {
         if (setup && !this.hub.onlineRacing()) {
           void this.startTogether(setup);
-        } else if (!setup && this.hub.onlineRacing()) {
-          if (this.multi.active()) {
-            this.hub.endRace();
-            if (this.pauseOpen()) {
-              this.resume();
-            }
-          } else {
-            this.hub.raceSolo();
+        } else if (
+          !setup &&
+          this.hub.onlineRacing() &&
+          // (the party over: a race finished alone; a guest's arena game, its host
+          // gone, over too, back to the island)
+          (this.multi.active() || this.hub.partyOver() === "island")
+        ) {
+          this.hub.endRace();
+          if (this.pauseOpen()) {
+            this.resume();
           }
         }
       });
@@ -957,12 +984,26 @@ export class HubPageComponent implements OnDestroy {
     this.hub.setPaused(false);
   }
 
-  /** The arena's game chosen (MenuStateService: its game, its settings): off to it */
+  /**
+   * The arena's game chosen (MenuStateService: its game, its settings): off to it;
+   * an online party's guest: proposed to the host (MP07), the island driven again
+   */
   launchArena() {
     const site = this.arenaChoice();
-    if (site) {
-      this.launch(site);
+    if (!site) {
+      return;
     }
+    if (this.multi.role() === "guest") {
+      const game = this.state.arenaGame();
+      this.multi.propose(
+        site.id,
+        `${arenaGameName(game)} · ${site.name}`,
+        game
+      );
+      this.closeArena();
+      return;
+    }
+    this.launch(site);
   }
 
   /** Off to the race or the arena (the kart comes back here after) */
@@ -1117,10 +1158,29 @@ export class HubPageComponent implements OnDestroy {
     return opened;
   }
 
-  /** « On y va tous »: the guest's proposal taken, as if the host entered there */
+  /**
+   * « On y va tous »: the guest's proposal taken, as if the host entered there; an
+   * arena's game: its menu opened on that game (its settings the host's), then its
+   * lobby as usual
+   */
   takeProposal() {
     const proposal = this.multi.takeProposal();
-    if (proposal && !this.hub.racing() && !this.openLobby(proposal.course)) {
+    if (!proposal || this.hub.racing()) {
+      return;
+    }
+    if (proposal.game) {
+      const site = this.hub
+        .islandInfo()
+        ?.sites.find((s) => s.id === proposal.course && s.kind === "arena");
+      if (site && this.playable(site) && !this.arenaChoice()) {
+        this.state.arenaGame.set(proposal.game);
+        this.openArena(site);
+      } else {
+        this.sfx.play("back");
+      }
+      return;
+    }
+    if (!this.openLobby(proposal.course)) {
       this.sfx.play("back");
     }
   }
@@ -1179,11 +1239,9 @@ export class HubPageComponent implements OnDestroy {
       this.sfx.play("back");
     } else if (this.multi.raceSetup() === setup) {
       this.multi.raceReady();
-    } else if (this.multi.active()) {
-      // (called off meanwhile)
+    } else if (this.multi.active() || this.hub.partyOver() === "island") {
+      // (called off meanwhile; the party over: a guest's arena game too)
       this.hub.endRace();
-    } else {
-      this.hub.raceSolo();
     }
   }
 
@@ -1234,10 +1292,10 @@ export class HubPageComponent implements OnDestroy {
    * This kart's presence for the others: on the island, in a race on it, away after
    * a long pause
    */
-  private presence(racing: boolean, paused: boolean) {
+  private presence(playing: Presence | null, paused: boolean) {
     clearTimeout(this.presenceTimer);
-    if (racing) {
-      this.multi.setPresence("race");
+    if (playing) {
+      this.multi.setPresence(playing);
       return;
     }
     this.multi.setPresence("island");

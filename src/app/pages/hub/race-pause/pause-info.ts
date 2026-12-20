@@ -162,19 +162,33 @@ function arenaChips(state: ArenaHudState | null): PauseChip[] {
   }
 }
 
+/** Giving up an arena's game: what it does (`together`: an online party's game) */
+const ARENA_GIVE_UP = {
+  island:
+    "Abandonner : le dôme se retire, tu reprends l'île sur place. La partie ne compte pas.",
+  apart: "Abandonner : tu reviens sur l'île. La partie ne compte pas.",
+  host: "Abandonner : la partie d'arène s'arrête pour tout le monde.",
+  guest:
+    "Abandonner : tu reprends l'île sur place, la partie d'arène continue pour les autres.",
+};
+
 /**
  * An arena's pause: its game, its arena, the time left and what counts, the reminder
- * of its rules; `island`: played on the island (its dome goes away on giving up)
+ * of its rules; `island`: played on the island (its dome goes away on giving up);
+ * `together`: an online party's game, the host's or a guest's (giving up: over for
+ * all, or for this player only)
  */
 export function arenaPauseInfo(
   game: ArenaGame,
   arena: string,
   state: ArenaHudState | null,
   timeLeft: number | null,
-  island: boolean
+  island: boolean,
+  together: "none" | "host" | "guest" = "none"
 ): PauseInfo {
   const name = arenaGameName(game);
   const chips = arenaChips(state);
+  const where = island ? "island" : "apart";
   if (timeLeft !== null && timeLeft > 0) {
     chips.unshift({ icon: "timer", text: `${clock(timeLeft)} restantes` });
   }
@@ -183,9 +197,7 @@ export function arenaPauseInfo(
     title: arena,
     chips,
     recap: { title: `Rappel · ${name}`, rules: ARENA_RECAPS[game] },
-    note: island
-      ? "Abandonner : le dôme se retire, tu reprends l'île sur place. La partie ne compte pas."
-      : "Abandonner : tu reviens sur l'île. La partie ne compte pas.",
+    note: ARENA_GIVE_UP[together === "none" ? where : together],
   };
 }
 

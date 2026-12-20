@@ -1,6 +1,7 @@
 import { Injectable, computed, inject, signal } from "@angular/core";
 import { version } from "../../../../package.json";
 import { HubClockService } from "../hub/hub-clock.service";
+import { ArenaGame } from "../models/rules";
 import { MenuStateService, encodeEffects } from "../../menu/menu-state.service";
 import { KartBuffer } from "./kart-buffer";
 import {
@@ -29,6 +30,7 @@ import {
   ResumeMessage,
   WorldSync,
   cleanName,
+  inGame,
   packKart,
 } from "./multi-protocol";
 import {
@@ -54,6 +56,7 @@ import {
   RemotePlayer,
   SessionEnd,
   SessionListener,
+  SessionOptions,
 } from "./multi-session";
 import { MultiTransport } from "./multi-transport";
 import { PeerTransport } from "./peer-transport";
@@ -137,6 +140,8 @@ export interface Proposal {
   name: string;
   driver: string;
   course: string;
+  /** An arena's game proposed (its arena: `course`); none: a race */
+  game?: ArenaGame;
   /** Its answer awaited until then (performance.now, ms) */
   until: number;
 }
@@ -171,6 +176,8 @@ export class MultiService {
   private readonly menu = inject(MenuStateService);
   /** The network (PeerJS; the tests put a fake one) */
   transport: MultiTransport = new PeerTransport();
+  /** The sessions' clock and timers (the tests put theirs) */
+  sessionOptions: SessionOptions = {};
   readonly version = version;
 
   /** The pseudo, kept on the device */
@@ -230,6 +237,8 @@ export class MultiService {
    * (« En attente des joueurs… (2/3) »); null: none awaited
    */
   readonly raceReadies = signal<{ n: number; of: number } | null>(null);
+  /** The game run together now is an arena's (« la partie d'arène », not « la course ») */
+  readonly arenaTogether = computed(() => !!this.raceSetup()?.settings.arena);
 
   private host: HostSession | null = null;
   private guest: GuestSession | null = null;
@@ -392,6 +401,7 @@ export class MultiService {
         { name: this.name(), look: this.look(), version },
         this.listener(),
         {
+          ...this.sessionOptions,
           world: () => ({
             hours: this.clock.total(),
             weather: this.clock.weather(),
@@ -433,7 +443,7 @@ export class MultiService {
         code,
         { name: this.name(), look: this.look(), version, key: this.key },
         this.listener(),
-        {},
+        { ...this.sessionOptions },
         (step) => this.joining.set({ ...state, step })
       );
       this.guest = session;
@@ -560,7 +570,7 @@ export class MultiService {
       return false;
     }
     const invited = this.others()
-      .filter((player) => player.presence !== "race")
+      .filter((player) => !inGame(player.presence))
       .map((player) => player.id);
     if (invited.length === 0) {
       return false;
@@ -768,12 +778,17 @@ export class MultiService {
     this.invitation.set(yes ? { ...invitation, mine: "yes" } : null);
   }
 
-  /** A guest at a circuit's entrance proposes it to the host (MP07) */
-  propose(course: string, name: string) {
+  /**
+   * A guest at a circuit's entrance proposes it to the host (MP07); at an arena's,
+   * one of its games (chosen in its menu)
+   */
+  propose(course: string, name: string, game?: ArenaGame) {
     if (!this.guest || this.reconnectUntil() !== null) {
       return;
     }
-    this.guest.sendRace({ t: "propose", course });
+    this.guest.sendRace(
+      game ? { t: "propose", course, game } : { t: "propose", course }
+    );
     this.toast(
       `Proposition envoyée à ${this.hostName()} : ${name}`,
       PLAYER_COLORS[0]
@@ -802,7 +817,10 @@ export class MultiService {
         const was = this.invitation();
         this.invitation.set(null);
         if (was?.mine === "yes" && !this.raceSetup()) {
-          this.toast(`${this.hostName()} a annulé la course`, BAD);
+          this.toast(
+            `${this.hostName()} a annulé ${was.offer.settings.arena ? "la partie d'arène" : "la course"}`,
+            BAD
+          );
         }
         break;
       }
@@ -843,7 +861,7 @@ export class MultiService {
       case "race-end": {
         if (this.raceSetup()) {
           this.toast(
-            `${this.hostName()} a clos la course · retour sur l'île`,
+            `${this.hostName()} a clos ${this.arenaTogether() ? "la partie d'arène" : "la course"} · retour sur l'île`,
             PLAYER_COLORS[0]
           );
           this.clearRace();
@@ -902,7 +920,7 @@ export class MultiService {
         break;
       }
       case "propose": {
-        this.proposed(from, message.course);
+        this.proposed(from, message.course, message.game);
         break;
       }
       case "ready": {
@@ -926,7 +944,7 @@ export class MultiService {
     this.lobbyChanged();
   }
 
-  private proposed(from: string, course: string) {
+  private proposed(from: string, course: string, game?: ArenaGame) {
     const player = this.players().find((p) => p.id === from);
     if (!player || !this.host) {
       return;
@@ -941,6 +959,7 @@ export class MultiService {
       name: player.name,
       driver: player.look.driver,
       course,
+      ...(game ? { game } : {}),
       until: performance.now() + PROPOSAL_WINDOW,
     });
   }
@@ -1287,6 +1306,12 @@ export class MultiService {
   private ended(end: SessionEnd) {
     const host = this.hostName();
     const waited = this.reconnectUntil() !== null;
+    // (a guest's arena game can't go on without its host: over, back to the island;
+    // a race: finished alone)
+    const arena = this.role() === "guest" && this.arenaTogether();
+    const then = arena
+      ? "fin de la partie d'arène, retour sur l'île"
+      : "tu continues en solo";
     clearInterval(this.timer);
     this.timer = 0;
     document.removeEventListener("visibilitychange", this.onVisible);
@@ -1312,35 +1337,37 @@ export class MultiService {
     const bad = BAD;
     switch (end) {
       case "host-closed": {
-        this.toast(`${host} a fermé la partie · tu continues en solo`, bad);
+        this.toast(`${host} a fermé la partie · ${then}`, bad);
         break;
       }
       case "host-lost": {
         this.toast(
           waited
-            ? `Partie terminée : ${host} n'est pas revenu · tu continues en solo`
-            : `Partie terminée : ${host} ne répond plus · tu continues en solo`,
+            ? `Partie terminée : ${host} n'est pas revenu · ${then}`
+            : `Partie terminée : ${host} ne répond plus · ${then}`,
           bad
         );
         break;
       }
       case "kicked": {
+        this.toast(`${host} t'a retiré de la partie · ${then}`, bad);
+        break;
+      }
+      case "network": {
         this.toast(
-          `${host} t'a retiré de la partie · tu continues en solo`,
+          arena
+            ? `La partie s'est fermée : réseau perdu · ${then}`
+            : "La partie s'est fermée : réseau perdu",
           bad
         );
         break;
       }
-      case "network": {
-        this.toast("La partie s'est fermée : réseau perdu", bad);
-        break;
-      }
       case "closed": {
-        this.toast("Partie fermée · tu continues en solo", PLAYER_COLORS[0]);
+        this.toast(`Partie fermée · ${then}`, PLAYER_COLORS[0]);
         break;
       }
       default: {
-        this.toast("Tu as quitté la partie · tu continues en solo", bad);
+        this.toast(`Tu as quitté la partie · ${then}`, bad);
       }
     }
   }

@@ -86,6 +86,8 @@ export class HubArenaChoiceComponent implements OnDestroy {
   readonly arenaId = input.required<string>();
   /** Where it is ("Île · Désert") */
   readonly place = input("");
+  /** An online party's guest: the game proposed to its host (its name), not played */
+  readonly proposeTo = input<string | null>(null);
   readonly launched = output<void>();
   readonly closed = output<void>();
 
@@ -145,7 +147,9 @@ export class HubArenaChoiceComponent implements OnDestroy {
   );
   readonly launchLabel = computed(() => {
     const game = this.game();
-    return `Lancer ${ARTICLES[game.id] ?? "la "}${game.name}`;
+    const what = `${ARTICLES[game.id] ?? "la "}${game.name}`;
+    const host = this.proposeTo();
+    return host === null ? `Lancer ${what}` : `Proposer ${what} à ${host}`;
   });
   /** The island's driver's portrait */
   readonly portrait = computed(
