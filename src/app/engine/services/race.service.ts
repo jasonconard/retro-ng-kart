@@ -66,33 +66,22 @@ export class RaceService {
           playerDriver,
           rules.opponents
         );
-    // The player starts last, the AIs in front of them; in an arena, all round it
+    // The player starts last, the AIs in front of them
     const grid = gridPlaces(start, drivers.length + 1);
-    const spawns = rules.battle ? circuit.spawns : undefined;
-    const spawnOf = (i: number) => (spawns ? spawns[i % spawns.length] : null);
 
     const looks = opponentLooks(playerDriver, drivers);
-    const opponents = drivers.map((driver, i) => {
-      const spawn = spawnOf(i + 1);
-      return this.createRacer(
-        circuit,
-        rules,
-        driver,
-        spawn ?? grid[i],
-        spawn?.direction ?? start.direction,
-        {
-          ...looks[i],
-          ai: createAi(i, drivers.length, rules.aiSkill),
-        }
-      );
-    });
-    const playerSpawn = spawnOf(0);
+    const opponents = drivers.map((driver, i) =>
+      this.createRacer(circuit, rules, driver, grid[i], start.direction, {
+        ...looks[i],
+        ai: createAi(i, drivers.length, rules.aiSkill),
+      })
+    );
     const player = this.createRacer(
       circuit,
       rules,
       playerDriver,
-      playerSpawn ?? grid.at(-1),
-      playerSpawn?.direction ?? start.direction,
+      grid.at(-1),
+      start.direction,
       {}
     );
 

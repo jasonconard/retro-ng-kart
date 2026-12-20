@@ -10,9 +10,8 @@ import { HubRaceCourse } from "./hub-race-data";
  * bases, a ring of respawn points, its dome's outline, its AIs' path-finding grid,
  * its music. Nothing is computed here but the grid's decoding.
  *
- * An arena's battle is played on the island when it is in the file: its other games,
- * and the other arenas, keep their map apart (the hub's page asks
- * HubService.arenaCourse).
+ * An arena's games are all played on the island, where it lies (the hub's page asks
+ * HubService.arenaCourse); an arena missing from the file can't be played.
  */
 
 export const ARENAS_FORMAT = 1;

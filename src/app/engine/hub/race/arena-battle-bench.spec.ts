@@ -1,9 +1,6 @@
 import { TestBed } from "@angular/core/testing";
 import { Scene } from "three";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { CellBlocked, NavGrid, computeRacingLine } from "../../ai/racing-line";
-import { loadCircuit } from "../../ai/testing/circuit-files";
-import { Circuit } from "../../models/circuit";
 import { Driver } from "../../models/driver";
 import { DriverJson } from "../../models/gameData";
 import { Point } from "../../models/point";
@@ -11,7 +8,6 @@ import { MoveAction, Racer, RotateDirection } from "../../models/racer";
 import { Difficulty, GameMode, Rules } from "../../models/rules";
 import { createAi, gridRacer } from "../../race/starting-grid";
 import { AudioService } from "../../services/audio.service";
-import { CircuitService } from "../../services/circuit.service";
 import { RacerService } from "../../services/racer.service";
 import { TerrainProvider } from "../../terrain/terrain-provider";
 import { PowerHost, Powers, PowersOptions } from "../../world/powers";
@@ -30,9 +26,7 @@ import {
 /**
  * The arenas' Batailles benched without a screen, each on the island as exported (its
  * relief, its props' solids: the hub's terrain, TunnelTerrain; arenas.json's arena,
- * dome and path-finding grid) and, to compare, on its map apart (<id>.json:
- * its grounds, its relief; the same AIs and objects as game.service.ts's battle, the
- * karts' physics the same RacerService). Eight karts, all driven by the AIs (the
+ * dome and path-finding grid; the karts' physics RacerService's). Eight karts, all driven by the AIs (the
  * player's too: the battle ends when it is out, as in the game), the menu's rules
  * (100cc, AIs at 0.92, 3 hearts, 3 minutes); the draws seeded.
  *
@@ -85,9 +79,6 @@ const SEEDS = [7, 21, 42];
  */
 const STUCK_RADIUS = 24;
 const STUCK_TIME = 10_000;
-/** Path-finding on the map apart: game.service.ts's cliffs */
-const AI_CLIFF_SLOPE = 1;
-const AI_CLIFF_MARGIN = 3;
 
 /**
  * The thresholds, on the island (every seed's battle, every arena: ISLAND_FIGURES)
@@ -96,13 +87,6 @@ const HEARTS_A_MINUTE_LEAST = 6;
 const OBJECTS_A_MINUTE_LEAST = 15;
 const FIRST_KO_MOST = 100_000;
 const CARRIED_MOST = 8;
-/** On the map apart: it ends, it fights */
-const MAP_HEARTS_A_MINUTE_LEAST = 4;
-
-/** The battle on its map apart: its AIs as game.service.ts's (a kart close by first) */
-class MapBattle extends HubBattle {
-  protected override readonly boxFirst = false;
-}
 
 /** The services, the sounds left out */
 function testBed() {
@@ -167,14 +151,14 @@ interface BattleFigures {
   over: boolean;
 }
 
-/** The ground the battle is played on: the island's or the map's */
+/** The ground the battle is played on: the island's */
 interface BattleGround extends TerrainProvider {
   /** Before a kart's step (the island's levels: the one it is on) */
   attend?(h: number): void;
   isRoad(x: number, y: number): boolean;
 }
 
-describe.each(ARENAS)("Bataille, %s: eight AIs, island and map", (ARENA) => {
+describe.each(ARENAS)("Bataille, %s: eight AIs on the island", (ARENA) => {
   let fs: NodeFs;
   let drivers: Driver[];
 
@@ -235,41 +219,13 @@ describe.each(ARENAS)("Bataille, %s: eight AIs, island and map", (ARENA) => {
       ).toBe(true);
     }
     const all = SEEDS.map((seed) =>
-      bench(arena, ground, terrain, null, seed, {
+      bench(arena, ground, terrain, seed, {
         relief: true,
         levels: LEVELS_APART,
       })
     );
     print(`${ARENA} island`, all);
     all.forEach(check);
-  }, 60_000);
-
-  it("on its map apart (the measure to compare with)", async () => {
-    if (!fs.existsSync(`src/assets/json/maps/${ARENA}.json`)) {
-      return;
-    }
-    const circuit = await loadCircuit(ARENA);
-    testBed();
-    const circuitService = TestBed.inject(CircuitService);
-    circuitService.currentCircuit = circuit;
-    const ground: BattleGround = {
-      ground: (x, y) => circuitService.getGroundValue(x, y),
-      heightAt: (x, y) => circuitService.heightAt(x, y),
-      isWater: (x, y) => circuitService.isWater(x, y),
-      isRoad: () => false,
-    };
-    const arena = mapArena(circuit, ground);
-    const all = SEEDS.map((seed) =>
-      bench(arena, ground, null, circuit, seed, {})
-    );
-    print(`${ARENA} map`, all);
-    for (const figures of all) {
-      expect(figures.over).toBe(true);
-      expect(figures.length).toBeLessThanOrEqual(DURATION + 100);
-      expect(figures.heartsAMinute).toBeGreaterThanOrEqual(
-        MAP_HEARTS_A_MINUTE_LEAST
-      );
-    }
   }, 60_000);
 
   function print(where: string, all: BattleFigures[]) {
@@ -306,92 +262,11 @@ describe.each(ARENAS)("Bataille, %s: eight AIs, island and map", (ARENA) => {
     ).toBeLessThanOrEqual(CARRIED_MOST);
   }
 
-  /**
-   * The arena on its map apart as the island's are given (hub-arena-data.ts): its
-   * starts, its boxes, its respawn ring the map's racing line, a dome round the whole
-   * map (its own walls are its borders), game.service.ts's path-finding grid
-   */
-  function mapArena(circuit: Circuit, ground: BattleGround): HubArena {
-    const cliffs: CellBlocked = (cx, cy, size) => {
-      const samples = 4;
-      const from = { x: cx - AI_CLIFF_MARGIN, y: cy - AI_CLIFF_MARGIN };
-      const step = (size + 2 * AI_CLIFF_MARGIN) / samples;
-      for (let i = 0; i <= samples; i++) {
-        for (let j = 0; j <= samples; j++) {
-          const x = from.x + i * step;
-          const y = from.y + j * step;
-          const h = ground.heightAt(x, y);
-          if (
-            (i < samples &&
-              Math.abs(ground.heightAt(x + step, y) - h) >
-                step * AI_CLIFF_SLOPE) ||
-            (j < samples &&
-              Math.abs(ground.heightAt(x, y + step) - h) >
-                step * AI_CLIFF_SLOPE)
-          ) {
-            return true;
-          }
-        }
-      }
-      return false;
-    };
-    const line = computeRacingLine(
-      circuit.mapGrounds,
-      circuit.checkpoints,
-      cliffs
-    );
-    const spawns = circuit.spawns ?? [];
-    const w = circuit.width;
-    const h = circuit.height;
-    const dome = [
-      { x: -50, y: -50 },
-      { x: w + 50, y: -50 },
-      { x: w + 50, y: h + 50 },
-      { x: -50, y: h + 50 },
-    ];
-    const middle = circuit.arena ?? { x: w / 2, y: h / 2, radius: w / 3 };
-    return {
-      id: circuit.id,
-      name: circuit.name,
-      arena: { ...middle },
-      // (its map's weather gives its grip: the circuit's, not the island's)
-      grip: 1,
-      spawns,
-      itemSpots: circuit.itemSpots ?? [],
-      bases: [
-        { x: middle.x - middle.radius * 0.8, y: middle.y },
-        { x: middle.x + middle.radius * 0.8, y: middle.y },
-      ],
-      course: {
-        id: circuit.id,
-        name: circuit.name,
-        start: {
-          x: spawns[0].x,
-          y: spawns[0].y,
-          direction: spawns[0].direction,
-        },
-        grid: spawns.map(({ x, y }) => ({ x, y })),
-        checkpoints: [],
-        racingLine: line,
-        boxes: [],
-        music: null,
-        musicVolume: 0.5,
-        dome,
-        box: [-50, -50, w + 50, h + 50],
-        over: [],
-        mapLine: dome,
-      },
-      navOrigin: { x: 0, y: 0 },
-      nav: () => new NavGrid(circuit.mapGrounds, cliffs),
-    };
-  }
-
   /** A battle run to its end: what it gave */
   function bench(
     arena: HubArena,
     ground: BattleGround,
-    terrain: TerrainProvider | null,
-    map: Circuit | null,
+    terrain: TerrainProvider,
     seed: number,
     options: PowersOptions
   ): BattleFigures {
@@ -401,12 +276,7 @@ describe.each(ARENAS)("Bataille, %s: eight AIs, island and map", (ARENA) => {
     });
     testBed();
     const racerService = TestBed.inject(RacerService);
-    if (terrain) {
-      racerService.terrain = terrain;
-    } else if (map) {
-      // (the map apart: CircuitService's own, as in the game)
-      TestBed.inject(CircuitService).currentCircuit = map;
-    }
+    racerService.terrain = terrain;
     const course = arena.course;
     racerService.course = {
       checkpoints: course.checkpoints,
@@ -505,7 +375,7 @@ describe.each(ARENAS)("Bataille, %s: eight AIs, island and map", (ARENA) => {
       },
     };
     const start = performance.now();
-    const run = new (map ? MapBattle : HubBattle)(
+    const run = new HubBattle(
       arena,
       RULES,
       racers,

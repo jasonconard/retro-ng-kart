@@ -29,14 +29,12 @@ import { GamepadService, PAD } from "../services/gamepad.service";
 import { SpeedometerComponent } from "../../shared/speedometer/speedometer.component";
 import { TimePipe } from "../../shared/pipes/time.pipe";
 import { LapTimePipe } from "../../shared/pipes/lap-time.pipe";
-import { ArenaHudComponent } from "../../shared/arena-hud/arena-hud.component";
 import { PowerSlotComponent } from "../../shared/power-slot/power-slot.component";
 import { RaceFxComponent } from "../../shared/race-fx/race-fx.component";
 import { RacePauseComponent } from "../../pages/hub/race-pause/race-pause.component";
 import { PilotTagsComponent } from "../../shared/pilot-tags/pilot-tags.component";
 import {
   PauseInfo,
-  arenaPauseInfo,
   racePauseInfo,
 } from "../../pages/hub/race-pause/pause-info";
 import {
@@ -62,7 +60,6 @@ import {
     SpeedometerComponent,
     PowerSlotComponent,
     RaceFxComponent,
-    ArenaHudComponent,
     RacePauseComponent,
     PilotTagsComponent,
   ],
@@ -86,11 +83,7 @@ export class RaceComponent implements OnInit, OnDestroy {
   public readonly race = this.raceService.race;
   public readonly isLoading = this.raceService.loading;
   /** The race prepared before its countdown: its label, how far (%) */
-  protected readonly prepLabel = computed(() =>
-    this.race()?.rules.battle
-      ? "Préparation de l'arène…"
-      : "Préparation de la course…"
-  );
+  protected readonly prepLabel = computed(() => "Préparation de la course…");
   protected readonly prepPercent = computed(() =>
     Math.round((this.gameService.preparing() ?? 0) * 100)
   );
@@ -121,13 +114,6 @@ export class RaceComponent implements OnInit, OnDestroy {
     return times.length > 0 ? Math.min(...times) : null;
   });
   public readonly receivedItems = this.gameService.receivedItems;
-  /** A battle: everyone's hearts, the time left (s), the player's hearts (full or not) */
-  public readonly battleStandings = this.gameService.battleStandings;
-  public readonly timeLeft = this.gameService.timeLeft;
-  /** An arena's HUD (« 13 · Arènes »): its state, its marks (placed by the game) */
-  public readonly arenaHud = this.gameService.arenaHud;
-  public readonly arenaMarkers = this.gameService.arenaMarkers;
-  private readonly arenaView = viewChild(ArenaHudComponent);
   private readonly tagsView = viewChild(PilotTagsComponent);
   public readonly jumpButtonPushed = this.controlsService.jumpPushed;
   /** FREIN held by the jump's finger slid onto it */
@@ -155,16 +141,6 @@ export class RaceComponent implements OnInit, OnDestroy {
     const race = this.race();
     if (!this.paused() || !race) {
       return null;
-    }
-    const battle = race.rules.battle;
-    if (battle) {
-      return arenaPauseInfo(
-        battle.game,
-        race.circuit.name,
-        this.arenaHud(),
-        battle.duration > 0 ? this.timeLeft() : null,
-        false
-      );
     }
     return racePauseInfo({
       name: race.circuit.name,
@@ -208,11 +184,6 @@ export class RaceComponent implements OnInit, OnDestroy {
     effect(() => {
       this.gameService.pilotTagLayer =
         this.tagsView()?.layer().nativeElement ?? null;
-    });
-    // (the arena's marks: placed every frame by the game, in the HUD's layer)
-    effect(() => {
-      this.gameService.arenaMarkerLayer =
-        this.arenaView()?.marks()?.nativeElement ?? null;
     });
     const presses = this.pad.pressed$.subscribe(({ button }) => {
       if (button === PAD.START) {
@@ -281,7 +252,6 @@ export class RaceComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.controlsService.setRacing(false);
-    this.gameService.arenaMarkerLayer = null;
     this.gameService.pilotTagLayer = null;
     this.raceService.clearRace();
   }

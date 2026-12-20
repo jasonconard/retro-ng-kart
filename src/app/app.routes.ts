@@ -1,9 +1,9 @@
 import { Routes } from "@angular/router";
 
 /**
- * Roam Riders: the title, the garage (first launch), the island. The races and the
- * arenas launched from the island that have their own screen: /course, /arene/combat
- * (back to the island after).
+ * Roam Riders: the title, the garage (first launch), the island. The races launched
+ * from the island that have their own screen: /course (back to the island after); the
+ * arenas' games are all played on the island itself.
  */
 export const routes: Routes = [
   {
@@ -24,13 +24,6 @@ export const routes: Routes = [
     loadComponent: () =>
       import("./pages/race/race-page.component").then(
         (m) => m.RacePageComponent
-      ),
-  },
-  {
-    path: "arene/combat",
-    loadComponent: () =>
-      import("./pages/arena/arena-page.component").then(
-        (m) => m.ArenaPageComponent
       ),
   },
   {
