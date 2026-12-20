@@ -12,10 +12,11 @@ import { NoticeService } from "../notices/notice.service";
 import {
   BOSSES,
   BOSSES_STORAGE_KEY,
-  BOSS_UNLOCK_SHARE,
   BossId,
+  bossChallengeProgress,
   bossInfo,
   bossUnlocked,
+  legacyBossUnlocked,
 } from "./boss-catalog";
 
 export interface BossSave {
@@ -25,7 +26,17 @@ export interface BossSave {
   best?: Partial<Record<BossId, number>>;
   /** The bosses whose opening was told (their notice, once) */
   announced?: BossId[];
+  /**
+   * The bosses kept open from the former rule (their zone found at 80 %, up to
+   * v0.1.59), told once at the first start under the challenges' rule
+   */
+  kept?: BossId[];
+  /** The unlocking rule the save knows: 2 the challenges' (none: the former one) */
+  rule?: number;
 }
+
+/** The unlocking rule now: the zone's 3 challenges in bronze (boss-catalog.ts) */
+export const BOSS_RULE = 2;
 
 /** A victory's rewards: given the first time only (`first`), its time a record or not */
 export interface BossReward {
@@ -41,9 +52,11 @@ export interface BossReward {
 export const BOSS_NOTICE_TIME = 6000;
 
 /**
- * The island's bosses with this save: unlocked by the notebook (their zone found at
- * BOSS_UNLOCK_SHARE: boss-catalog.ts), beaten (kept in the browser), their reward
- * given once (coins and a success card: ChallengeService.award).
+ * The island's bosses with this save: unlocked by their zone's challenges (its time
+ * trial, its drift, its jump in bronze at least: boss-catalog.ts bossUnlocked), or
+ * kept open from the former rule (their zone found at 80 %: `kept`, set once), or
+ * beaten (kept in the browser); their reward given once (coins and a success card:
+ * ChallengeService.award).
  */
 @Injectable({ providedIn: "root" })
 export class BossService {
@@ -52,14 +65,22 @@ export class BossService {
   private readonly notices = inject(NoticeService);
   private readonly save = signal<BossSave>(BossService.load());
 
-  /** The bosses whose arena is open (their zone found enough) */
+  /** Each boss's challenges with a medal (bronze at least) / in all (« 2/3 ») */
+  readonly progress = computed(() => {
+    const medals = this.challenges.medals();
+    return Object.fromEntries(
+      BOSSES.map((boss) => [boss.id, bossChallengeProgress(boss.zone, medals)])
+    ) as Record<BossId, { done: number; total: number }>;
+  });
+  /** The bosses whose arena is open (their challenges done, kept, or beaten) */
   readonly unlocked = computed<BossId[]>(() => {
-    const save = {
-      places: this.carnet.places(),
-      species: this.carnet.species(),
-    };
-    return BOSSES.filter((boss) =>
-      bossUnlocked(zoneProgress(boss.zone, save, null))
+    const medals = this.challenges.medals();
+    const save = this.save();
+    return BOSSES.filter(
+      (boss) =>
+        bossUnlocked(boss.zone, medals) ||
+        (save.kept ?? []).includes(boss.id) ||
+        save.beaten.includes(boss.id)
     ).map((boss) => boss.id);
   });
   readonly beaten = computed(() => this.save().beaten);
@@ -69,6 +90,20 @@ export class BossService {
   );
 
   constructor() {
+    this.keepFormerBosses();
+    // A boss's challenge won in bronze, the boss still asleep: how many are left
+    let before: Record<string, number> | null = null;
+    effect(() => {
+      const progress = this.progress();
+      const done = Object.fromEntries(
+        Object.entries(progress).map(([id, count]) => [id, count.done])
+      );
+      const last = before;
+      before = done;
+      if (last) {
+        untracked(() => this.remind(progress, last));
+      }
+    });
     // A boss opening: told once, on top of the notices' pile
     effect(() => {
       const fresh = this.unlocked().filter(
@@ -125,9 +160,10 @@ export class BossService {
       if (!boss || this.save().beaten.includes(id)) {
         continue;
       }
+      const count = this.progress()[id];
       this.notices.push({
         kind: "boss",
-        eyebrow: `Boss · ${boss.notice?.zone ?? boss.place} ${Math.round(BOSS_UNLOCK_SHARE * 100)} %`,
+        eyebrow: `Boss · ${boss.notice?.zone ?? boss.place}${count.total > 0 && count.done === count.total ? ` · défis ${count.done}/${count.total}` : ""}`,
         name: boss.notice?.title ?? "Un boss vous attend…",
         line: `${boss.name} · repère sur la carte`,
         waiting: `Boss : ${boss.name}`,
@@ -139,6 +175,57 @@ export class BossService {
       ...save,
       announced: [...(save.announced ?? []), ...ids],
     });
+  }
+
+  /**
+   * The first start under the challenges' rule: the bosses open by the former one
+   * (their zone found at 80 %), announced or beaten stay open (`kept`), once
+   */
+  private keepFormerBosses() {
+    const save = this.save();
+    if (save.rule === BOSS_RULE) {
+      return;
+    }
+    const carnet = {
+      places: this.carnet.places(),
+      species: this.carnet.species(),
+    };
+    const kept = BOSSES.filter(
+      (boss) =>
+        legacyBossUnlocked(zoneProgress(boss.zone, carnet, null)) ||
+        (save.announced ?? []).includes(boss.id) ||
+        save.beaten.includes(boss.id)
+    ).map((boss) => boss.id);
+    this.save.set({ ...save, kept, rule: BOSS_RULE });
+  }
+
+  /**
+   * A boss's challenge just won in bronze, the boss still asleep: its notice (« Boss
+   * endormi · défis 2/3 », « Réussis les 3 défis en bronze », « Désert d'Ocre · pour
+   * réveiller le boss »)
+   */
+  private remind(
+    progress: Record<BossId, { done: number; total: number }>,
+    before: Record<string, number>
+  ) {
+    const open = this.unlocked();
+    for (const boss of BOSSES) {
+      const { done, total } = progress[boss.id];
+      if (
+        done <= (before[boss.id] ?? 0) ||
+        done >= total ||
+        open.includes(boss.id)
+      ) {
+        continue;
+      }
+      this.notices.push({
+        kind: "hint",
+        eyebrow: `Boss endormi · défis ${done}/${total}`,
+        name: `Réussis les ${total} défis en bronze`,
+        line: `${boss.notice?.zone ?? boss.place} · pour réveiller le boss`,
+        waiting: `Boss : défis ${done}/${total}`,
+      });
+    }
   }
 
   private static load(): BossSave {
@@ -154,6 +241,10 @@ export class BossService {
         announced: (saved?.announced ?? []).filter((id): id is BossId =>
           BOSSES.some((boss) => boss.id === id)
         ),
+        kept: (saved?.kept ?? []).filter((id): id is BossId =>
+          BOSSES.some((boss) => boss.id === id)
+        ),
+        rule: saved?.rule,
       };
     } catch {
       return { beaten: [], best: {}, announced: [] };
