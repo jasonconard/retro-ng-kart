@@ -48,7 +48,8 @@ export default defineConfig([
             "unicorn/no-instanceof-array": "error",
             "unicorn/no-lonely-if": "error",
             "unicorn/no-negated-condition": "error",
-            "unicorn/no-nested-ternary": "error",
+            // off : prettier retire les parenthèses que cette règle exige, les deux se contredisent
+            "unicorn/no-nested-ternary": "off",
             "unicorn/no-new-array": "error",
             "unicorn/no-useless-length-check": "error",
             "unicorn/no-useless-spread": "error",

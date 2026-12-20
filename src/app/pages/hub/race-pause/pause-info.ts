@@ -137,7 +137,10 @@ function arenaChips(state: ArenaHudState | null): PauseChip[] {
       const rank = state.scores.findIndex((kart) => kart.isPlayer);
       const mine = state.scores[rank]?.points ?? 0;
       return [
-        { icon: "target", text: `${plural(mine, "point")} sur ${state.target}` },
+        {
+          icon: "target",
+          text: `${plural(mine, "point")} sur ${state.target}`,
+        },
         { icon: "trophy", text: `${rank + 1 === 1 ? "1er" : `${rank + 1}e`}` },
       ];
     }
@@ -147,7 +150,9 @@ function arenaChips(state: ArenaHudState | null): PauseChip[] {
           icon: "flag",
           text: `Bleus ${state.scores[0]} – ${state.scores[1]} Rouges`,
         },
-        ...(state.carrying ? [{ icon: "flag", text: "Tu portes le drapeau" }] : []),
+        ...(state.carrying
+          ? [{ icon: "flag", text: "Tu portes le drapeau" }]
+          : []),
       ];
     case "paint":
       return [
