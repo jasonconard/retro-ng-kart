@@ -684,14 +684,16 @@ export class HubPageComponent implements OnDestroy {
       untracked(() => {
         if (setup && !this.hub.onlineRacing()) {
           void this.startTogether(setup);
-        } else if (!setup && this.hub.onlineRacing()) {
-          if (this.multi.active()) {
-            this.hub.endRace();
-            if (this.pauseOpen()) {
-              this.resume();
-            }
-          } else {
-            this.hub.raceSolo();
+        } else if (
+          !setup &&
+          this.hub.onlineRacing() &&
+          // (the party over: a race finished alone; a guest's arena game, its host
+          // gone, over too, back to the island)
+          (this.multi.active() || this.hub.partyOver() === "island")
+        ) {
+          this.hub.endRace();
+          if (this.pauseOpen()) {
+            this.resume();
           }
         }
       });
@@ -1193,11 +1195,9 @@ export class HubPageComponent implements OnDestroy {
       this.sfx.play("back");
     } else if (this.multi.raceSetup() === setup) {
       this.multi.raceReady();
-    } else if (this.multi.active()) {
-      // (called off meanwhile)
+    } else if (this.multi.active() || this.hub.partyOver() === "island") {
+      // (called off meanwhile; the party over: a guest's arena game too)
       this.hub.endRace();
-    } else {
-      this.hub.raceSolo();
     }
   }
 

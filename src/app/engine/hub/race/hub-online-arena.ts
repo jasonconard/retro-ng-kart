@@ -104,6 +104,20 @@ export function applyPaint(
   return true;
 }
 
+/**
+ * The online party over in the middle of a game together (its host gone, closed,
+ * this player left): a race is finished alone; a guest's arena game stops, back to
+ * the island — its game was the host's (the knock-outs, the bomb, the scores), alone
+ * it would end at once, its rivals gone. Over already (its scores shown): kept.
+ */
+export function afterPartyEnd(game: {
+  arena: boolean;
+  host: boolean;
+  over: boolean;
+}): "solo" | "island" {
+  return game.arena && !game.host && !game.over ? "island" : "solo";
+}
+
 export class HubOnlineArena {
   readonly link: ArenaSyncLink;
   private stateAt = -Infinity;

@@ -1297,6 +1297,12 @@ export class MultiService {
   private ended(end: SessionEnd) {
     const host = this.hostName();
     const waited = this.reconnectUntil() !== null;
+    // (a guest's arena game can't go on without its host: over, back to the island;
+    // a race: finished alone)
+    const arena = this.role() === "guest" && this.arenaTogether();
+    const then = arena
+      ? "fin de la partie d'arène, retour sur l'île"
+      : "tu continues en solo";
     clearInterval(this.timer);
     this.timer = 0;
     document.removeEventListener("visibilitychange", this.onVisible);
@@ -1322,35 +1328,37 @@ export class MultiService {
     const bad = BAD;
     switch (end) {
       case "host-closed": {
-        this.toast(`${host} a fermé la partie · tu continues en solo`, bad);
+        this.toast(`${host} a fermé la partie · ${then}`, bad);
         break;
       }
       case "host-lost": {
         this.toast(
           waited
-            ? `Partie terminée : ${host} n'est pas revenu · tu continues en solo`
-            : `Partie terminée : ${host} ne répond plus · tu continues en solo`,
+            ? `Partie terminée : ${host} n'est pas revenu · ${then}`
+            : `Partie terminée : ${host} ne répond plus · ${then}`,
           bad
         );
         break;
       }
       case "kicked": {
+        this.toast(`${host} t'a retiré de la partie · ${then}`, bad);
+        break;
+      }
+      case "network": {
         this.toast(
-          `${host} t'a retiré de la partie · tu continues en solo`,
+          arena
+            ? `La partie s'est fermée : réseau perdu · ${then}`
+            : "La partie s'est fermée : réseau perdu",
           bad
         );
         break;
       }
-      case "network": {
-        this.toast("La partie s'est fermée : réseau perdu", bad);
-        break;
-      }
       case "closed": {
-        this.toast("Partie fermée · tu continues en solo", PLAYER_COLORS[0]);
+        this.toast(`Partie fermée · ${then}`, PLAYER_COLORS[0]);
         break;
       }
       default: {
-        this.toast("Tu as quitté la partie · tu continues en solo", bad);
+        this.toast(`Tu as quitté la partie · ${then}`, bad);
       }
     }
   }

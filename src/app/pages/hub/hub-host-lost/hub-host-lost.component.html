@@ -8,15 +8,24 @@
   </span>
   <div class="titles">
     <b>{{ multi.hostName() }} ne répond plus</b>
-    <span>On attend son retour. Tu peux continuer à rouler.</span>
+    <span>{{
+      multi.arenaTogether()
+        ? "On attend son retour : c'est lui qui mène la partie d'arène."
+        : "On attend son retour. Tu peux continuer à rouler."
+    }}</span>
   </div>
   <span class="count" aria-hidden="true">{{ left() }} s</span>
   <i class="bar" aria-hidden="true"
     ><i [style.transform]="'scaleX(' + share() + ')'"></i
   ></i>
   <p class="note">
-    Sans nouvelles dans {{ left() }} s, la partie se termine : tu restes sur
-    l'île, en solo, avec ton heure et ta météo.
+    @if (multi.arenaTogether()) {
+      Sans nouvelles dans {{ left() }} s, la partie d'arène s'arrête : tu
+      reviens sur l'île, en solo, avec ton heure et ta météo.
+    } @else {
+      Sans nouvelles dans {{ left() }} s, la partie se termine : tu restes sur
+      l'île, en solo, avec ton heure et ta météo.
+    }
   </p>
   <button type="button" data-sfx="back" (click)="multi.quit()">
     Quitter la partie maintenant

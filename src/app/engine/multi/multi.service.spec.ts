@@ -1,7 +1,10 @@
 import { TestBed } from "@angular/core/testing";
+import { HOST_SILENT, RECONNECT_WINDOW } from "./multi-config";
 import { RaceSettings } from "./multi-protocol";
 import { MultiService } from "./multi.service";
 import { MemoryNetwork } from "./testing/memory-transport";
+import type { MemoryEndpoint } from "./testing/memory-transport";
+import { afterPartyEnd } from "../hub/race/hub-online-arena";
 
 /** The time of the sessions (ms) */
 let time = 0;
@@ -18,8 +21,9 @@ const BOMB: RaceSettings = {
 
 /**
  * The online party as the app runs it (MultiService), a host and a guest on the
- * fake network: what they are told, and how, when the game together is an
- * arena's (« la partie d'arène », not « la course »).
+ * fake network: what they are told, and how, when the game together is an arena's
+ * (« la partie d'arène », not « la course »), when the host goes away in the
+ * middle of it (its wait, then its end, back to the island).
  */
 describe("MultiService (on a fake network)", () => {
   let network: MemoryNetwork;
@@ -31,6 +35,15 @@ describe("MultiService (on a fake network)", () => {
     for (let k = 0; k < 6; k++) {
       await Promise.resolve();
       network.flush();
+    }
+  }
+
+  /** Time goes by, the parties' timers ticking (every 250 ms) */
+  async function advance(ms: number) {
+    for (let gone = 0; gone < ms; gone += 250) {
+      time += 250;
+      vi.advanceTimersByTime(250);
+      await settle();
     }
   }
 
@@ -47,6 +60,12 @@ describe("MultiService (on a fake network)", () => {
       tyres: "standard",
     });
     return multi;
+  }
+
+  /** The host's own endpoint, on the fake network (to cut its links) */
+  function hostEndpoint(): MemoryEndpoint {
+    const session = (host as unknown as { host: object }).host;
+    return (session as { endpoint: MemoryEndpoint }).endpoint;
   }
 
   const lastToast = (multi: MultiService) => multi.toasts().at(-1)?.text;
@@ -134,5 +153,65 @@ describe("MultiService (on a fake network)", () => {
       // (in a game: not invited to another)
       expect(host.openLobby("ring", "L'Anneau", BOMB, 8, () => [])).toBe(false);
     });
+  });
+
+  describe("the host gone in the middle of an arena's game", () => {
+    it("closes its party: the guest's game over, back to the island", async () => {
+      await together(BOMB);
+      host.quit();
+      await settle();
+      expect(guest.active()).toBe(false);
+      expect(guest.lastEnd()).toBe("host-closed");
+      expect(guest.raceSetup()).toBeNull();
+      expect(lastToast(guest)).toBe(
+        "Hote a fermé la partie · fin de la partie d'arène, retour sur l'île"
+      );
+    });
+
+    it("lost: awaited ~30 s (its banner), then the guest's game over", async () => {
+      await together(BOMB);
+      hostEndpoint().cutAll();
+      network.down = true;
+      await advance(HOST_SILENT + 500);
+      // (awaited: the game still on meanwhile)
+      expect(guest.reconnectUntil()).not.toBeNull();
+      expect(guest.raceSetup()).not.toBeNull();
+      expect(guest.arenaTogether()).toBe(true);
+      await advance(RECONNECT_WINDOW - 2000);
+      expect(guest.active()).toBe(true);
+      await advance(3000);
+      expect(guest.active()).toBe(false);
+      expect(guest.lastEnd()).toBe("host-lost");
+      expect(guest.raceSetup()).toBeNull();
+      expect(guest.toasts().map((toast) => toast.text)).toContain(
+        "Partie terminée : Hote n'est pas revenu · fin de la partie d'arène, retour sur l'île"
+      );
+    });
+
+    it("a race's guest still finishes it alone", async () => {
+      await together(RACE);
+      host.quit();
+      await settle();
+      expect(lastToast(guest)).toBe(
+        "Hote a fermé la partie · tu continues en solo"
+      );
+    });
+  });
+
+  it("the game after the party's end: a guest's arena game back to the island, else on", () => {
+    expect(afterPartyEnd({ arena: true, host: false, over: false })).toBe(
+      "island"
+    );
+    // (its scores shown already: kept)
+    expect(afterPartyEnd({ arena: true, host: false, over: true })).toBe(
+      "solo"
+    );
+    // (the host's: its AIs go on)
+    expect(afterPartyEnd({ arena: true, host: true, over: false })).toBe(
+      "solo"
+    );
+    expect(afterPartyEnd({ arena: false, host: false, over: false })).toBe(
+      "solo"
+    );
   });
 });

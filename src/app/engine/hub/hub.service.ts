@@ -306,7 +306,7 @@ import {
   packKart,
 } from "../multi/multi-protocol";
 import { HubOnlineRace } from "./race/hub-online-race";
-import { HubOnlineArena } from "./race/hub-online-arena";
+import { HubOnlineArena, afterPartyEnd } from "./race/hub-online-arena";
 import { OnlineItemsLink, OnlinePowers } from "./race/hub-online-items";
 import {
   ERUPTION_LEAD,
@@ -5658,6 +5658,30 @@ export class HubService implements HubDebugHost {
   /** A race run together now */
   onlineRacing(): boolean {
     return this.online !== null;
+  }
+
+  /**
+   * The party over in the middle of a game together (hub-online-arena.ts,
+   * afterPartyEnd): a race finished alone (raceSolo); a guest's arena game stopped,
+   * the kart back on the island ("island")
+   */
+  partyOver(): "solo" | "island" {
+    const race = this.race;
+    const online = this.online;
+    if (!race || !online) {
+      return "solo";
+    }
+    const then = afterPartyEnd({
+      arena: race instanceof HubBattle,
+      host: online.host,
+      over: race.result !== null,
+    });
+    if (then === "island") {
+      this.endRace();
+    } else {
+      this.raceSolo();
+    }
+    return then;
   }
 
   /**
