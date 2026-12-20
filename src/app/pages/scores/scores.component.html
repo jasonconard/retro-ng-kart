@@ -19,8 +19,17 @@
 
 <header class="heading">
   <span class="sc-eyebrow">{{ heading().eyebrow }}</span>
-  @if (heading().victory) {
-    <h2 class="title">{{ heading().title }}</h2>
+  @if (heading().victory || heading().teamScore) {
+    <h2 class="title" [class.lost]="!heading().victory">
+      @if (heading().compact; as compact) {
+        <span class="full">{{ heading().title }}</span>
+        <span class="compact">
+          {{ compact[0] }} <small>{{ compact[1] }}</small>
+        </span>
+      } @else {
+        {{ heading().title }}
+      }
+    </h2>
   } @else {
     <h2 class="place">
       <span class="rank">{{ heading().rank }}</span>

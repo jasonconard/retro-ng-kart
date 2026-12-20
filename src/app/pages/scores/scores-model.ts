@@ -172,6 +172,13 @@ export interface ScoresHeading {
   total: string;
   /** « 2:31.84 · 1,92 s d'avance », « Bien joué · à 3,38 s du podium » */
   summary: string;
+  /**
+   * A team game (Drapeau, Peinture): its score as the title, won or lost (a kart's
+   * place in the standings says nothing of who won)
+   */
+  teamScore?: boolean;
+  /** The title in portrait, its figure big, its word small (Peinture: « 54 % » « Bleus ») */
+  compact?: [string, string];
 }
 
 export function scoresHeading(
@@ -444,6 +451,7 @@ function arenaHeading(
   let title = "VICTOIRE !";
   let lead = victory ? "1ER" : `${position}E`;
   let summary = "";
+  let compact: [string, string] | undefined;
   switch (game) {
     case "survival": {
       victory = facts.outAt === undefined;
@@ -525,6 +533,10 @@ function arenaHeading(
         lead = `VICTOIRE DES ${TEAMS[winner].toUpperCase()}`;
         title = `${TEAMS[winner].toUpperCase()} ${Math.max(blues, reds)} % – ${Math.min(blues, reds)} %`;
       }
+      compact =
+        winner < 0
+          ? [`${blues} %`, "Égalité"]
+          : [`${Math.max(blues, reds)} %`, TEAMS[winner]];
       summary = `Tu as peint ${facts.share ?? 0} % de la surface de ton équipe`;
       break;
     }
@@ -546,6 +558,8 @@ function arenaHeading(
     rank: `${position}e`,
     total: `/ ${standings.length}`,
     summary,
+    teamScore: game === "flag" || game === "paint" ? true : undefined,
+    compact,
   };
 }
 

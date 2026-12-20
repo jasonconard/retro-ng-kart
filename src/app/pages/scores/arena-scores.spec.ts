@@ -199,6 +199,7 @@ describe("an arena game's scores", () => {
     );
     expect(scores?.heading.victory).toBe(true);
     expect(scores?.heading.title).toBe("BLEUS 54 % – 46 %");
+    expect(scores?.heading.compact).toEqual(["54 %", "Bleus"]);
     expect(scores?.heading.eyebrow).toBe("VICTOIRE DES BLEUS · DOJO SAKURA · PEINTURE");
     expect(scores?.heading.summary).toBe(
       "Tu as peint 62 % de la surface de ton équipe"
@@ -233,6 +234,8 @@ describe("an arena game's scores", () => {
     );
     expect(lost?.heading.victory).toBe(false);
     expect(lost?.heading.title).toBe("ROUGES 59 % – 41 %");
+    // (lost, its score still the title: a team game)
+    expect(lost?.heading.teamScore).toBe(true);
     expect(lost?.stat?.stamp).toBeUndefined();
   });
 });
