@@ -142,6 +142,10 @@ interface GameFigures {
   /** ...the karts' time on the rivals' paint, on their own (% of their time) */
   slowed?: number;
   faster?: number;
+  /** The Épidémie: the healthy karts' mean time before contaminated (s; patient
+   * zero aside, the healthy to the end counted to the end), the healthy at the end */
+  healthyLife?: number;
+  healthyEnd?: number;
 }
 
 /** Each game's own figure, its name in the report */
@@ -476,6 +480,12 @@ describe.each(ARENAS)("Jeux d'arène sur l'île, %s", (ARENA) => {
     }
     const shares = result?.battle?.teams;
     const length = (overAt || performance.now()) - run.startTime;
+    const healthy = standings.filter(
+      (standing) => !standing.facts?.patientZero
+    );
+    const lives = healthy.map(
+      (standing) => standing.facts?.infectedAt ?? length
+    );
     run.play(null);
     powers?.dispose?.();
     racerService.terrain = null;
@@ -501,6 +511,19 @@ describe.each(ARENAS)("Jeux d'arène sur l'île, %s", (ARENA) => {
             shares: shares as [number, number],
             slowed: Math.round((slowed / Math.max(1, steps)) * 100),
             faster: Math.round((faster / Math.max(1, steps)) * 100),
+          }
+        : {}),
+      ...(game === "virus"
+        ? {
+            healthyLife:
+              Math.round(
+                lives.reduce((sum, life) => sum + life, 0) /
+                  Math.max(1, lives.length) /
+                  100
+              ) / 10,
+            healthyEnd: healthy.filter(
+              (standing) => standing.facts?.infectedAt === undefined
+            ).length,
           }
         : {}),
     };
