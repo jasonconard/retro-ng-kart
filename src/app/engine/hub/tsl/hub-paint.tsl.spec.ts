@@ -67,7 +67,11 @@ describe("the Peinture's paint in TSL", () => {
 
   describe.each(BACKENDS)("compiled for %s", (backend) => {
     it("one texture read, thresholded (smoothstep), the night's light", () => {
-      const out = compileMaterial(paintMaterial(uniforms()), undefined, backend);
+      const out = compileMaterial(
+        paintMaterial(uniforms()),
+        undefined,
+        backend
+      );
       expect(out.fragment).toMatch(/smoothstep/);
       expect(out.fragment).toMatch(/uNight/);
       expect(out.budget.textures).toBe(1);

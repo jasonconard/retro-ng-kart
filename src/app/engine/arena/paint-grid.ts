@@ -178,8 +178,11 @@ export class PaintGrid {
     team: number,
     slot: number
   ): number {
+    // `| 0` wraps to int32 (the LCG needs it): Math.trunc would not
+    /* eslint-disable unicorn/prefer-math-trunc */
     const seed = (this.seed =
       (Math.imul(this.seed, 1_103_515_245) + 12_345) | 0);
+    /* eslint-enable unicorn/prefer-math-trunc */
     let changed = this.disc(x, y, radius, team, slot, seed);
     if (radius >= DROPS_FROM) {
       // (drops thrown round it: a few small discs just past its edge)

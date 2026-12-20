@@ -326,6 +326,8 @@ export class HubMinimapComponent implements OnDestroy {
       paint.at = now;
       const data = paint.image.data;
       const owner = grid.owner;
+      // index loop on purpose: entries() would allocate per cell, every redraw
+      // eslint-disable-next-line unicorn/no-for-loop
       for (let i = 0; i < owner.length; i++) {
         const color = PAINT_RGB[owner[i]];
         const k = i * 4;

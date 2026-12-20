@@ -87,31 +87,31 @@
       </div>
       <div class="body">
         @for (shown of [game()]; track shown.id) {
-        <div class="card-head">
-          <div class="card-titles">
-            <span class="game-eyebrow"
-              >{{ eyebrow()
-              }}<span class="game-eyebrow-items">
-                · {{ itemsLabel() }}</span
-              ></span
-            >
-            <h3 class="game-title">{{ game().name }}</h3>
-          </div>
-          @if (game().id === "flag" || game().id === "paint") {
-            <!-- (the player's kart is always the blue team's first: teams.ts) -->
-            <span class="team"><i aria-hidden="true"></i>Tu es bleu</span>
-          }
-        </div>
-        <p class="description">{{ game().description }}</p>
-        <div class="rules">
-          @for (rule of game().rules; track rule.value) {
-            <div class="rule">
-              <app-icon class="rule-icon" [name]="rule.icon" />
-              <span class="rule-value">{{ rule.value }}</span>
-              <span class="rule-label">{{ rule.label }}</span>
+          <div class="card-head">
+            <div class="card-titles">
+              <span class="game-eyebrow"
+                >{{ eyebrow()
+                }}<span class="game-eyebrow-items">
+                  · {{ itemsLabel() }}</span
+                ></span
+              >
+              <h3 class="game-title">{{ game().name }}</h3>
             </div>
-          }
-        </div>
+            @if (game().id === "flag" || game().id === "paint") {
+              <!-- (the player's kart is always the blue team's first: teams.ts) -->
+              <span class="team"><i aria-hidden="true"></i>Tu es bleu</span>
+            }
+          </div>
+          <p class="description">{{ game().description }}</p>
+          <div class="rules">
+            @for (rule of game().rules; track rule.value) {
+              <div class="rule">
+                <app-icon class="rule-icon" [name]="rule.icon" />
+                <span class="rule-value">{{ rule.value }}</span>
+                <span class="rule-label">{{ rule.label }}</span>
+              </div>
+            }
+          </div>
         }
         <div class="chips">
           @for (chip of chips(); track chip.text) {
@@ -138,11 +138,10 @@
                 <span class="param-texts">
                   <span class="param-label">{{ setting.label }}</span>
                   <!-- (pops at each change) -->
-                  @for (
-                    value of [values()[setting.id] ?? 0];
-                    track value
-                  ) {
-                    <span class="param-value">{{ setting.options[value] }}</span>
+                  @for (value of [values()[setting.id] ?? 0]; track value) {
+                    <span class="param-value">{{
+                      setting.options[value]
+                    }}</span>
                   }
                 </span>
                 <button

@@ -32,13 +32,13 @@ describe("arena announcements", () => {
 
   it("tells a battle's hit, K.O. and the last one standing", () => {
     expect(announce(battle(), battle({ hearts: 2 }))?.text).toBe(
-      "Touché · −1 cœur",
+      "Touché · −1 cœur"
     );
     expect(announce(battle({ hearts: 1 }), battle({ hearts: 0 }))?.tone).toBe(
-      "white",
+      "white"
     );
     expect(announce(battle({ left: 2 }), battle({ left: 1 }))?.text).toBe(
-      "Dernier debout !",
+      "Dernier debout !"
     );
   });
 
@@ -47,15 +47,15 @@ describe("arena announcements", () => {
       game: "bomb",
       holder,
       fuseLeft: 5000,
-      fuse: 10000,
+      fuse: 10_000,
       exploded: null,
       times: [],
     });
     expect(announce(bomb(kart("Rex")), bomb(kart("Toi", true)))?.text).toBe(
-      "Tu as la bombe",
+      "Tu as la bombe"
     );
     expect(announce(bomb(kart("Toi", true)), bomb(kart("Rex")))?.tone).toBe(
-      "gold",
+      "gold"
     );
   });
 

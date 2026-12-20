@@ -6,13 +6,7 @@ import { ArenaHudState } from "../../engine/arena/arena-hud";
  * you, red danger, green the epidemic, cyan the zone, blue your team, white neutral.
  */
 export type AnnounceTone =
-  | "gold"
-  | "red"
-  | "white"
-  | "green"
-  | "cyan"
-  | "blue"
-  | "paint";
+  "gold" | "red" | "white" | "green" | "cyan" | "blue" | "paint";
 
 export interface Announcement {
   /** What happened (a new one replaces the shown one, the same one doesn't) */
@@ -144,7 +138,11 @@ export function announce(
           tone: "green",
         };
       }
-      if (next.healthy < prev.healthy && next.healthy > 0 && next.healthy <= 3) {
+      if (
+        next.healthy < prev.healthy &&
+        next.healthy > 0 &&
+        next.healthy <= 3
+      ) {
         return {
           id: `virus-left-${next.healthy}`,
           icon: "users",

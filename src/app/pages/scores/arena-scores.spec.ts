@@ -53,7 +53,12 @@ describe("an arena game's scores", () => {
       game(
         "battle",
         NAMES,
-        [{ kos: 2 }, { outAt: 161_000, kos: 1 }, { outAt: 90_500, kos: 0 }, { outAt: 31_000, kos: 0 }],
+        [
+          { kos: 2 },
+          { outAt: 161_000, kos: 1 },
+          { outAt: 90_500, kos: 0 },
+          { outAt: 31_000, kos: 0 },
+        ],
         { timeUp: false, stat: 11 },
         [3, 0, 0, 0]
       ),
@@ -70,17 +75,21 @@ describe("an arena game's scores", () => {
       ["K.O. 0:31", "0 K.O."],
     ]);
     expect(scores?.info).toBe("Bataille · 4 pilotes");
-    expect(scores?.stat).toEqual({ icon: "swords", label: "Coups donnés", value: "11" });
+    expect(scores?.stat).toEqual({
+      icon: "swords",
+      label: "Coups donnés",
+      value: "11",
+    });
   });
 
   it("survival: the time held, behind the best, hit before the end", () => {
     const scores = arenaScores(
-      game("survival", ["Turbo Tina", "Loki", "Punk Fox", "Ninja Drift"], [
-        {},
-        { outAt: 161_000 },
-        { outAt: 120_000 },
-        { outAt: 22_000 },
-      ], { stat: 37 }),
+      game(
+        "survival",
+        ["Turbo Tina", "Loki", "Punk Fox", "Ninja Drift"],
+        [{}, { outAt: 161_000 }, { outAt: 120_000 }, { outAt: 22_000 }],
+        { stat: 37 }
+      ),
       "Patinoire glacier"
     );
     expect(scores?.heading.victory).toBe(false);
@@ -98,15 +107,22 @@ describe("an arena game's scores", () => {
 
   it("bomb: the time with it, BOUM ! for the one it went off on", () => {
     const scores = arenaScores(
-      game("bomb", NAMES, [
-        { heldMs: 4100 },
-        { heldMs: 5800 },
-        { heldMs: 6300 },
-        { heldMs: 10_000, exploded: true },
-      ], { stat: 6 }),
+      game(
+        "bomb",
+        NAMES,
+        [
+          { heldMs: 4100 },
+          { heldMs: 5800 },
+          { heldMs: 6300 },
+          { heldMs: 10_000, exploded: true },
+        ],
+        { stat: 6 }
+      ),
       "Dojo Sakura"
     );
-    expect(scores?.heading.summary).toBe("4,1 s avec la bombe, le moins de tous");
+    expect(scores?.heading.summary).toBe(
+      "4,1 s avec la bombe, le moins de tous"
+    );
     expect(cells(scores)).toEqual([
       ["4,1 s", "—"],
       ["5,8 s", "+1,7"],
@@ -117,12 +133,17 @@ describe("an arena game's scores", () => {
 
   it("épidémie: healthy, contaminated at which minute, patient zero, its own", () => {
     const scores = arenaScores(
-      game("virus", NAMES, [
-        { infections: 0 },
-        { infectedAt: 151_000, infections: 3 },
-        { infectedAt: 40_000, infections: 0 },
-        { infectedAt: 0, patientZero: true, infections: 1 },
-      ], { stat: 14 }),
+      game(
+        "virus",
+        NAMES,
+        [
+          { infections: 0 },
+          { infectedAt: 151_000, infections: 3 },
+          { infectedAt: 40_000, infections: 0 },
+          { infectedAt: 0, patientZero: true, infections: 1 },
+        ],
+        { stat: 14 }
+      ),
       "Toit Néon"
     );
     expect(scores?.heading.victory).toBe(true);
@@ -140,15 +161,17 @@ describe("an arena game's scores", () => {
 
   it("zone: the points, behind the first, who scored the 5th", () => {
     const scores = arenaScores(
-      game("zone", ["Turbo Tina", "Loki", "Punk Fox", "Ninja Drift"], [
-        { points: 5 },
-        { points: 4 },
-        { points: 4 },
-        { points: 0 },
-      ], { stat: 4 }),
+      game(
+        "zone",
+        ["Turbo Tina", "Loki", "Punk Fox", "Ninja Drift"],
+        [{ points: 5 }, { points: 4 }, { points: 4 }, { points: 0 }],
+        { stat: 4 }
+      ),
       "Cratère"
     );
-    expect(scores?.heading.summary).toBe("4 points · Turbo Tina a marqué le 5e");
+    expect(scores?.heading.summary).toBe(
+      "4 points · Turbo Tina a marqué le 5e"
+    );
     expect(cells(scores)).toEqual([
       ["5", "—"],
       ["4", "−1"],
@@ -160,17 +183,24 @@ describe("an arena game's scores", () => {
 
   it("flag: the teams' score as the title, the captures, each one's team", () => {
     const scores = arenaScores(
-      game("flag", NAMES, [
-        { team: 0, captures: 2 },
-        { team: 1, captures: 1 },
-        { team: 0, captures: 1 },
-        { team: 1, captures: 0 },
-      ], { teams: [3, 1], stat: 3 }),
+      game(
+        "flag",
+        NAMES,
+        [
+          { team: 0, captures: 2 },
+          { team: 1, captures: 1 },
+          { team: 0, captures: 1 },
+          { team: 1, captures: 0 },
+        ],
+        { teams: [3, 1], stat: 3 }
+      ),
       "Patinoire"
     );
     expect(scores?.heading.victory).toBe(true);
     expect(scores?.heading.title).toBe("BLEUS 3 – 1");
-    expect(scores?.heading.eyebrow).toBe("VICTOIRE DES BLEUS · PATINOIRE · DRAPEAU");
+    expect(scores?.heading.eyebrow).toBe(
+      "VICTOIRE DES BLEUS · PATINOIRE · DRAPEAU"
+    );
     expect(scores?.heading.summary).toBe("Tu as ramené 2 drapeaux");
     expect(cells(scores)).toEqual([
       ["2 prises", "Bleus"],
@@ -178,7 +208,12 @@ describe("an arena game's scores", () => {
       ["1 prise", "Bleus"],
       ["0", "Rouges"],
     ]);
-    expect(scores?.rows.map((row) => row.team)).toEqual(["blue", "red", "blue", "red"]);
+    expect(scores?.rows.map((row) => row.team)).toEqual([
+      "blue",
+      "red",
+      "blue",
+      "red",
+    ]);
     expect(scores?.info).toBe("Drapeau · 2 contre 2");
   });
 
@@ -200,7 +235,9 @@ describe("an arena game's scores", () => {
     expect(scores?.heading.victory).toBe(true);
     expect(scores?.heading.title).toBe("BLEUS 54 % – 46 %");
     expect(scores?.heading.compact).toEqual(["54 %", "Bleus"]);
-    expect(scores?.heading.eyebrow).toBe("VICTOIRE DES BLEUS · DOJO SAKURA · PEINTURE");
+    expect(scores?.heading.eyebrow).toBe(
+      "VICTOIRE DES BLEUS · DOJO SAKURA · PEINTURE"
+    );
     expect(scores?.heading.summary).toBe(
       "Tu as peint 62 % de la surface de ton équipe"
     );

@@ -173,9 +173,7 @@ describe("hub-arena-data", () => {
       "rooftop-arena",
     ]);
     // (the rink's ice slippery on the island too, as its map's weather: 0.4)
-    expect(
-      arenas.map((arena) => [arena.id, arena.grip]).sort()
-    ).toEqual([
+    expect(arenas.map((arena) => [arena.id, arena.grip]).sort()).toEqual([
       ["crater-arena", 1],
       ["dojo-arena", 1],
       ["ice-arena", 0.4],
@@ -392,7 +390,11 @@ describe("HubBattle", () => {
     run(battle, BATTLE_END_DELAY / STEP + 2);
     const result = battle.result;
     expect(result?.battle).toEqual(
-      expect.objectContaining({ knockedOut: true, timeUp: false, game: "battle" })
+      expect.objectContaining({
+        knockedOut: true,
+        timeUp: false,
+        game: "battle",
+      })
     );
     // (the scores' screen: the KOs given, the player's hits given)
     expect(result?.battle?.stat).toBe(player.hitsGiven);

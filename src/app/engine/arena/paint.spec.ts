@@ -222,7 +222,10 @@ describe("PaintMode", () => {
     expect(outcome.title).toBe("Victoire des Bleus !");
     expect(outcome.teams?.[0]).toBeGreaterThan(outcome.teams?.[1] ?? 100);
     expect(outcome.ranking[0]).toBe(racers[0]);
-    expect(outcome.facts?.get(racers[0])).toMatchObject({ team: 0, share: 100 });
+    expect(outcome.facts?.get(racers[0])).toMatchObject({
+      team: 0,
+      share: 100,
+    });
     expect(outcome.facts?.get(racers[2])).toMatchObject({ team: 0, share: 0 });
     expect(outcome.stat).toBeGreaterThan(0);
     expect(outcome.stat).toBe(outcome.facts?.get(racers[0])?.painted);
@@ -274,7 +277,7 @@ describe("PaintLayer", () => {
     const mesh = layer.mesh;
     expect(h.scene.children).toContain(mesh);
     // (the floor's disc, not its whole box: fewer quads than the full grid's)
-    const full = (Math.ceil(paint.grid.size / 2) ** 2) * 6;
+    const full = Math.ceil(paint.grid.size / 2) ** 2 * 6;
     const count = mesh.geometry.index?.count ?? 0;
     expect(count).toBeGreaterThan(0);
     expect(count).toBeLessThan(full);

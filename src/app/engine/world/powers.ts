@@ -882,14 +882,14 @@ export class Powers {
                 ? SHARP_WAIT + Math.random() * SHARP_WAIT_RANDOM
                 : 600 + Math.random() * 2500);
           }
-          if (!racer.ai) {
+          if (racer.ai) {
+            // (an AI's box: heard by its distance)
+            this.host.itemSound?.("pickup", racer.x, racer.y);
+          } else {
             this.host.sound("pickup");
             if (rolls) {
               this.host.sound("roll");
             }
-          } else {
-            // (an AI's box: heard by its distance)
-            this.host.itemSound?.("pickup", racer.x, racer.y);
           }
           break;
         }
@@ -2066,11 +2066,11 @@ export class Powers {
     racer.flipAt = heavy ? now : -1;
     racer.safeUntil = racer.spinUntil + SAFE_AFTER_HIT;
     racer.accelerationLevel *= HIT_SPEED;
-    if (!racer.ai) {
-      this.host.sound(heavy ? "flip" : "hit");
-    } else {
+    if (racer.ai) {
       // (an AI hit: heard by its distance)
       this.host.itemSound?.(heavy ? "flip" : "spin", racer.x, racer.y);
+    } else {
+      this.host.sound(heavy ? "flip" : "hit");
     }
     this.host.onHit?.(racer, now, by === racer ? null : by);
     return true;

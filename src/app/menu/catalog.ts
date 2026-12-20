@@ -519,7 +519,11 @@ export const ARENA_GAMES: ArenaGameInfo[] = [
     kind: "Équipes",
     rules: [
       { icon: "users", value: "2 équipes", label: "bleus contre rouges" },
-      { icon: "paint-roller", value: "Ta couleur", label: "te fait aller plus vite" },
+      {
+        icon: "paint-roller",
+        value: "Ta couleur",
+        label: "te fait aller plus vite",
+      },
       { icon: "trophy", value: "Le plus peint", label: "gagne au chrono" },
     ],
   },

@@ -144,9 +144,7 @@ export class ScoresComponent {
    * kept for them: nothing shown that the game does not give)
    */
   readonly rewards = computed(() =>
-    this.arena()
-      ? []
-      : scoresRewards(this.coins(), this.records(), this.next())
+    this.arena() ? [] : scoresRewards(this.coins(), this.records(), this.next())
   );
   readonly coinsNow = computed(() => coinsShown(this.elapsed(), this.coins()));
   readonly confetti = CONFETTI;

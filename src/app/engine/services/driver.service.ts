@@ -128,7 +128,8 @@ export class DriverService {
 
   public getCarCurrentSpeed(racer: Racer) {
     // (a belt's fast lane, its team's paint: the kart carried faster)
-    const carried = Math.max(1, racer.belt ?? 1) * Math.max(1, racer.paint ?? 1);
+    const carried =
+      Math.max(1, racer.belt ?? 1) * Math.max(1, racer.paint ?? 1);
     if (racer.bonus > 1 && racer.ground !== 0) {
       return racer.accelerationLevel * racer.bonus * carried;
     }

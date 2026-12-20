@@ -8,10 +8,7 @@ import { AudioService } from "../../../engine/services/audio.service";
 import { DriverService } from "../../../engine/services/driver.service";
 import { Driver } from "../../../engine/models/driver";
 import { DriverStats } from "../../../engine/models/driverStats";
-import {
-  GamepadService,
-  PAD,
-} from "../../../engine/services/gamepad.service";
+import { GamepadService, PAD } from "../../../engine/services/gamepad.service";
 
 const SILENT = {
   setVolumes: () => undefined,
@@ -26,7 +23,7 @@ const SILENT = {
 function key(
   component: HubArenaChoiceComponent,
   name: string,
-  shiftKey = false,
+  shiftKey = false
 ) {
   const event = new KeyboardEvent("keydown", {
     key: name,
@@ -78,26 +75,26 @@ describe("HubArenaChoiceComponent", () => {
 
   it("shows the arena, the 7 games, the last one played chosen", async () => {
     expect(element.querySelector(".foot .driver")?.textContent).toContain(
-      "Loki · kart de l'île",
+      "Loki · kart de l'île"
     );
     state.arenaGame.set("zone");
     await fixture.whenStable();
     expect(element.querySelector(".title")?.textContent).toContain("Toit Néon");
     expect(element.querySelector(".where")?.textContent).toContain(
-      "Ville · 8 pilotes",
+      "Ville · 8 pilotes"
     );
     expect(element.querySelectorAll(".game").length).toBe(7);
     expect(element.querySelector(".game.selected")?.textContent).toContain(
-      "Zone",
+      "Zone"
     );
     expect(element.querySelector(".cta")?.textContent).toContain(
-      "Lancer la Zone",
+      "Lancer la Zone"
     );
     expect(element.querySelector(".game.selected .game-tag")?.textContent).toBe(
-      "Premier dedans",
+      "Premier dedans"
     );
     expect(element.querySelector(".game-eyebrow")?.textContent).toContain(
-      "Jeu 05 · Course au point · Objets",
+      "Jeu 05 · Course au point · Objets"
     );
     // (the player's team: only the flag has teams)
     expect(element.querySelector(".team")).toBeNull();
@@ -116,11 +113,11 @@ describe("HubArenaChoiceComponent", () => {
     state.arenaGame.set("bomb");
     await fixture.whenStable();
     const labels = [...element.querySelectorAll(".param-label")].map((el) =>
-      el.textContent?.trim(),
+      el.textContent?.trim()
     );
     expect(labels).toEqual(["Adversaires"]);
     expect(element.querySelector(".cta")?.textContent).toContain(
-      "Lancer la Bombe",
+      "Lancer la Bombe"
     );
   });
 
@@ -129,10 +126,10 @@ describe("HubArenaChoiceComponent", () => {
     fixture.componentRef.setInput("proposeTo", "Hote");
     await fixture.whenStable();
     expect(element.querySelector(".cta-label")?.textContent).toBe(
-      "Proposer l'Épidémie à Hote",
+      "Proposer l'Épidémie à Hote"
     );
     expect(element.querySelector(".cta-short")?.textContent).toContain(
-      "Proposer",
+      "Proposer"
     );
   });
 
@@ -145,10 +142,10 @@ describe("HubArenaChoiceComponent", () => {
     expect(state.arenaGame()).toBe("paint");
     await fixture.whenStable();
     expect(element.querySelector(".cta")?.textContent).toContain(
-      "Lancer la Peinture",
+      "Lancer la Peinture"
     );
     expect(element.querySelector(".game.selected")?.textContent).toContain(
-      "Peins le sol",
+      "Peins le sol"
     );
     key(component, "ArrowUp");
     expect(state.arenaGame()).toBe("flag");
@@ -170,7 +167,7 @@ describe("HubArenaChoiceComponent", () => {
     expect(state.arenaSettings()["items"]).toBe(1);
     await fixture.whenStable();
     expect(element.querySelector(".param.focused")?.textContent).toContain(
-      "Objets",
+      "Objets"
     );
   });
 
@@ -181,7 +178,7 @@ describe("HubArenaChoiceComponent", () => {
     const rivals = element.querySelectorAll<HTMLElement>(".param")[2];
     expect(rivals.querySelector(".param-pos")?.textContent).toBe("3/3");
     expect(rivals.querySelector<HTMLButtonElement>(".next")?.disabled).toBe(
-      true,
+      true
     );
     rivals.querySelector<HTMLElement>(".prev")?.click();
     await fixture.whenStable();
@@ -220,12 +217,12 @@ describe("HubArenaChoiceComponent", () => {
       pad["press"](PAD.RB, false);
       await fixture.whenStable();
       expect(
-        element.querySelector(".param.focused .param-label")?.textContent,
+        element.querySelector(".param.focused .param-label")?.textContent
       ).toBe(component.settings()[1].label);
       pad["press"](PAD.LB, false);
       await fixture.whenStable();
       expect(
-        element.querySelector(".param.focused .param-label")?.textContent,
+        element.querySelector(".param.focused .param-label")?.textContent
       ).toBe(component.settings()[0].label);
       pad.sendKey("ArrowDown", "ArrowDown");
       await fixture.whenStable();
@@ -250,8 +247,8 @@ describe("HubArenaChoiceComponent", () => {
     state.arenaGame.set("battle");
     await fixture.whenStable();
     const hints = () =>
-      Array.from(element.querySelectorAll(".keys .key-hint")).map((hint) =>
-        hint.textContent?.trim(),
+      [...element.querySelectorAll(".keys .key-hint")].map((hint) =>
+        hint.textContent?.trim()
       );
     expect(hints()).toContain("TabRéglage");
     expect(element.querySelector(".keys kbd")).not.toBeNull();

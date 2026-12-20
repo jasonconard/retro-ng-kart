@@ -205,7 +205,9 @@ describe("the races' objects (kart-items)", () => {
     // (each one a file of its own)
     for (const kind of ["pickup", "roll", "hit", "flip"] as const) {
       const key = powerSound(kind);
-      expect(key && ITEM_SOUNDS[key].url).toMatch(/^assets\/sfx\/items\/.+\.mp3$/);
+      expect(key && ITEM_SOUNDS[key].url).toMatch(
+        /^assets\/sfx\/items\/.+\.mp3$/
+      );
     }
     const racer = kart(0, 0);
     racer.power = "shuriken";

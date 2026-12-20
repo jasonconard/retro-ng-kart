@@ -119,7 +119,11 @@ export class PaintLayer {
   }
 
   /** A floor's cell in the block of STEP + 2 cells from (ix, iy) */
-  private static touchesFloor(grid: PaintGrid, ix: number, iy: number): boolean {
+  private static touchesFloor(
+    grid: PaintGrid,
+    ix: number,
+    iy: number
+  ): boolean {
     for (let y = iy; y < iy + STEP + 2; y++) {
       for (let x = ix; x < ix + STEP + 2; x++) {
         if (

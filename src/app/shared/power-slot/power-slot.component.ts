@@ -75,10 +75,10 @@ export class PowerSlotComponent {
   /** The roulette's icons, the object drawn last (where it stops) */
   readonly reel = computed(() => {
     const passing = this.passing();
-    if (!passing.length) {
+    if (passing.length === 0) {
       return [];
     }
-    const drawn = this.power() ?? passing[passing.length - 1];
+    const drawn = this.power() ?? passing.at(-1);
     return [...passing, drawn].map((id) => POWERS[id].icon);
   });
 }

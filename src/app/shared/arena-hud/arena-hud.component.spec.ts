@@ -56,7 +56,7 @@ describe("ArenaHudComponent", () => {
       ?.nativeElement as HTMLElement;
     expect(arc?.tagName).toBe("APP-HEARTS-ARC");
     const states = [...arc.querySelectorAll(".heart")].map((heart) =>
-      heart.className.replace("heart ", ""),
+      heart.className.replace("heart ", "")
     );
     expect(states).toEqual(["full", "full", "empty", "empty"]);
     await show(battle({ hearts: 1, maxHearts: 4 }));
@@ -95,14 +95,14 @@ describe("ArenaHudComponent", () => {
       game: "bomb",
       holder: { name: "Toi", driverId: "loki", isPlayer: true },
       fuseLeft: 3400,
-      fuse: 10000,
+      fuse: 10_000,
       exploded: null,
       times: [],
     };
     await show(bomb);
     expect(element.querySelector(".edges.red")).not.toBeNull();
     expect(element.querySelector(".countdown .count")?.textContent).toContain(
-      "3,4",
+      "3,4"
     );
     expect(fixture.nativeElement.classList).toContain("target");
   });
@@ -129,7 +129,10 @@ describe("ArenaHudComponent", () => {
   });
 
   it("shows the Peinture's shares round the timer, its gauge, the floor under you, your part", async () => {
-    await show({ game: "paint", shares: [54, 46], ground: "own", mine: 21 }, 72);
+    await show(
+      { game: "paint", shares: [54, 46], ground: "own", mine: 21 },
+      72
+    );
     const teams = element.querySelector(".teams")?.textContent ?? "";
     expect(teams).toContain("54 %");
     expect(teams).toContain("1:12");
@@ -143,7 +146,10 @@ describe("ArenaHudComponent", () => {
       "Tu as peint 21 % de l'arène"
     );
     expect(fixture.nativeElement.classList).toContain("game-paint");
-    await show({ game: "paint", shares: [54, 46], ground: "rival", mine: 21 }, 72);
+    await show(
+      { game: "paint", shares: [54, 46], ground: "rival", mine: 21 },
+      72
+    );
     expect(element.querySelector(".news.red")?.textContent).toContain(
       "vitesse −"
     );

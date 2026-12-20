@@ -59,7 +59,7 @@ const CHIPS: Record<ArenaGameInfo["id"], [string, string, string]> = {
 export function revealOffset(
   item: { top: number; bottom: number },
   box: { top: number; bottom: number },
-  margin = 8,
+  margin = 8
 ): number {
   const top = box.top + margin;
   const bottom = box.bottom - margin;
@@ -132,7 +132,7 @@ export class HubArenaChoiceComponent implements OnDestroy {
   readonly values = this.state.arenaSettings;
   readonly driver = this.state.driver;
   readonly arena = computed<Place>(
-    () => ARENAS.find((arena) => arena.id === this.arenaId()) ?? ARENAS[0],
+    () => ARENAS.find((arena) => arena.id === this.arenaId()) ?? ARENAS[0]
   );
   /** "Cratère · Mesa · Tremplins" (the image's chip) */
   readonly arenaChip = computed(() => {
@@ -155,7 +155,7 @@ export class HubArenaChoiceComponent implements OnDestroy {
     return `Jeu ${this.index(game)} · ${game.kind}`;
   });
   readonly itemsLabel = computed(() =>
-    this.game().items ? "Objets" : "Sans objets",
+    this.game().items ? "Objets" : "Sans objets"
   );
   readonly chips = computed(() => {
     const game = this.game();
@@ -173,13 +173,13 @@ export class HubArenaChoiceComponent implements OnDestroy {
   /** The game's settings only (as the arena menu) */
   readonly settings = computed<Setting[]>(() =>
     ARENA_SETTINGS.filter((setting) =>
-      this.game().settings.includes(setting.id),
-    ),
+      this.game().settings.includes(setting.id)
+    )
   );
   /** The setting ← → change */
   private readonly row = signal(0);
   readonly focusedRow = computed(() =>
-    Math.min(this.row(), this.settings().length - 1),
+    Math.min(this.row(), this.settings().length - 1)
   );
   readonly launchLabel = computed(() => {
     const game = this.game();
@@ -189,7 +189,7 @@ export class HubArenaChoiceComponent implements OnDestroy {
   });
   /** The island's driver's portrait */
   readonly portrait = computed(
-    () => `assets/players/${this.driver().id}/head.png`,
+    () => `assets/players/${this.driver().id}/head.png`
   );
 
   constructor() {
@@ -197,7 +197,7 @@ export class HubArenaChoiceComponent implements OnDestroy {
     afterNextRender(() =>
       this.host.nativeElement
         .querySelector<HTMLElement>(".arena-choice")
-        ?.focus({ preventScroll: true }),
+        ?.focus({ preventScroll: true })
     );
     // (a short screen: the list and the card scroll. The game the keys or the pad
     // pick is kept in sight in the list, its card shown from its top; the setting
@@ -233,7 +233,7 @@ export class HubArenaChoiceComponent implements OnDestroy {
   /** The card (or its body, upright) back to its top */
   private toTop() {
     for (const box of this.host.nativeElement.querySelectorAll<HTMLElement>(
-      ".card, .body",
+      ".card, .body"
     )) {
       box.scrollTop = 0;
     }
@@ -249,7 +249,7 @@ export class HubArenaChoiceComponent implements OnDestroy {
     }
     const offset = revealOffset(
       item.getBoundingClientRect(),
-      box.getBoundingClientRect(),
+      box.getBoundingClientRect()
     );
     if (offset !== 0) {
       box.scrollTop += offset;
@@ -347,7 +347,7 @@ export class HubArenaChoiceComponent implements OnDestroy {
     const value = this.values()[setting.id] ?? 0;
     const next = Math.min(
       setting.options.length - 1,
-      Math.max(0, value + step),
+      Math.max(0, value + step)
     );
     this.setSetting(setting.id, next);
   }

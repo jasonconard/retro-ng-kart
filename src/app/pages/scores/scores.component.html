@@ -97,17 +97,19 @@
     </div>
   }
   @if (rewards().length > 0) {
-  <div class="rewards">
-    @for (reward of rewards(); track reward.kind) {
-      <div class="reward" [class]="reward.kind">
-        <span class="badge"><app-icon [name]="reward.icon" /></span>
-        <span class="reward-texts">
-          <small>{{ reward.label }}</small>
-          <b>{{ reward.kind === "coins" ? "+" + coinsNow() : reward.value }}</b>
-        </span>
-      </div>
-    }
-  </div>
+    <div class="rewards">
+      @for (reward of rewards(); track reward.kind) {
+        <div class="reward" [class]="reward.kind">
+          <span class="badge"><app-icon [name]="reward.icon" /></span>
+          <span class="reward-texts">
+            <small>{{ reward.label }}</small>
+            <b>{{
+              reward.kind === "coins" ? "+" + coinsNow() : reward.value
+            }}</b>
+          </span>
+        </div>
+      }
+    </div>
   }
   <div class="actions">
     <button
