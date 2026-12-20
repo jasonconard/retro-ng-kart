@@ -98,13 +98,7 @@ export interface PaintHud {
 }
 
 export type ArenaHudState =
-  | BattleHud
-  | SurvivalHud
-  | BombHud
-  | VirusHud
-  | ZoneHud
-  | FlagHud
-  | PaintHud;
+  BattleHud | SurvivalHud | BombHud | VirusHud | ZoneHud | FlagHud | PaintHud;
 
 /**
  * A mark in the arena, over a kart or on the ground (map px; `z` over the ground):
@@ -128,11 +122,11 @@ export interface ArenaMarker {
 /** Over a kart's head (map px over the ground) */
 export const OVER_KART = 9;
 
-export function hudKart(racer: Racer): ArenaHudKart {
+export function hudKart(racer: Racer, player: Racer): ArenaHudKart {
   return {
     name: racer.name,
     driverId: racer.driver.id,
-    isPlayer: !racer.ai,
+    isPlayer: racer === player,
   };
 }
 

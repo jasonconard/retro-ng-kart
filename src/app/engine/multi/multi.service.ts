@@ -14,6 +14,7 @@ import { joinLink } from "./multi-code";
 import { KART_KEEP_ALIVE, KART_RATE, NAME_KEY, NAME_MAX } from "./multi-config";
 import {
   AiKart,
+  ArenaMessage,
   EruptMessage,
   ItemMessage,
   KartLook,
@@ -256,6 +257,8 @@ export class MultiService {
   private items: [string, ItemMessage][] = [];
   /** The host's eruptions come (a guest), for the race's next step */
   private eruptions: EruptMessage[] = [];
+  /** The host's arena game's news come (a guest), for the game's next step */
+  private arenaNews: ArenaMessage[] = [];
   private lastRace: RaceProgress | null = null;
   /**
    * A guest back in a race: its kart as the host's AI left it (for the race's next
@@ -695,6 +698,30 @@ export class MultiService {
     }
   }
 
+  /**
+   * The host: its arena game's news (its state, the paint, its end) to the guests
+   * playing (or to `to` only: a guest back, the whole floor)
+   */
+  sendArena(messages: readonly ArenaMessage[], to?: readonly string[]) {
+    const setup = this.raceSetup();
+    const host = this.host;
+    const guests = setup ? this.racingGuests(setup) : [];
+    const targets = to ? guests.filter((id) => to.includes(id)) : guests;
+    if (!host || targets.length === 0) {
+      return;
+    }
+    for (const message of messages) {
+      host.sendRace(message, targets);
+    }
+  }
+
+  /** A guest: the host's arena game's news come since the last call, in order */
+  takeArena(): ArenaMessage[] {
+    const news = this.arenaNews;
+    this.arenaNews = [];
+    return news;
+  }
+
   /** A guest: the host's eruptions come since the last call, in order */
   takeEruptions(): EruptMessage[] {
     const eruptions = this.eruptions;
@@ -851,6 +878,19 @@ export class MultiService {
         } else {
           this.buffers.get(message.id)?.clear();
           this.progress.set(message.id, message.r);
+        }
+        break;
+      }
+      case "arena":
+      case "paint":
+      case "arena-end": {
+        // (the host's only; a game never read: not piled up, its end kept)
+        if (
+          !this.host &&
+          this.raceSetup() &&
+          (this.arenaNews.length < 512 || message.t === "arena-end")
+        ) {
+          this.arenaNews.push(message);
         }
         break;
       }
@@ -1091,6 +1131,7 @@ export class MultiService {
     this.progress.clear();
     this.items = [];
     this.eruptions = [];
+    this.arenaNews = [];
     this.resume = null;
     this.resumeWait = -Infinity;
     this.raceGoAt.set(null);

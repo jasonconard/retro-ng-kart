@@ -8,102 +8,115 @@
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M5 21V4M5 4h11l-2 4 2 4H5" />
             </svg>
-            Course à plusieurs
+            {{ arena() ? "Arène à plusieurs" : "Course à plusieurs" }}
           </span>
           <span class="where">Entrée de {{ lobby.name }}</span>
         </p>
         <h2 id="lobby-title">{{ lobby.name }}</h2>
-        <p class="lead">
-          Tes amis ont reçu l'invitation. Règle la course pendant qu'ils
-          répondent.
-        </p>
+        @if (arena(); as line) {
+          <p class="lead">
+            Tes amis ont reçu l'invitation. Les joueurs sont répartis sur la
+            grille, les IA complètent.
+          </p>
+          <div class="settings">
+            <div class="row">
+              <span>Partie</span>
+              <b class="game">{{ line }}</b>
+            </div>
+          </div>
+        } @else {
+          <p class="lead">
+            Tes amis ont reçu l'invitation. Règle la course pendant qu'ils
+            répondent.
+          </p>
 
-        <div class="settings">
-          <div class="row">
-            <span>Cylindrée</span>
-            <div class="seg" role="group" aria-label="Cylindrée">
-              @for (info of classes; track info.id) {
+          <div class="settings">
+            <div class="row">
+              <span>Cylindrée</span>
+              <div class="seg" role="group" aria-label="Cylindrée">
+                @for (info of classes; track info.id) {
+                  <button
+                    type="button"
+                    data-nav
+                    data-sfx="move"
+                    [class.on]="lobby.settings.cc === info.value"
+                    [attr.aria-pressed]="lobby.settings.cc === info.value"
+                    (click)="set('cc', info.value)"
+                  >
+                    {{ info.label }}
+                  </button>
+                }
+              </div>
+            </div>
+            <div class="row">
+              <span>Tours</span>
+              <div class="seg" role="group" aria-label="Tours">
+                @for (count of laps; track count) {
+                  <button
+                    type="button"
+                    data-nav
+                    data-sfx="move"
+                    [class.on]="lobby.settings.laps === count"
+                    [attr.aria-pressed]="lobby.settings.laps === count"
+                    (click)="set('laps', count)"
+                  >
+                    {{ count }}
+                  </button>
+                }
+              </div>
+            </div>
+            <div class="row">
+              <span>Objets</span>
+              <div class="seg" role="group" aria-label="Objets">
                 <button
                   type="button"
                   data-nav
                   data-sfx="move"
-                  [class.on]="lobby.settings.cc === info.value"
-                  [attr.aria-pressed]="lobby.settings.cc === info.value"
-                  (click)="set('cc', info.value)"
+                  [class.on]="lobby.settings.items"
+                  [attr.aria-pressed]="lobby.settings.items"
+                  (click)="set('items', true)"
                 >
-                  {{ info.label }}
+                  Oui
                 </button>
-              }
-            </div>
-          </div>
-          <div class="row">
-            <span>Tours</span>
-            <div class="seg" role="group" aria-label="Tours">
-              @for (count of laps; track count) {
                 <button
                   type="button"
                   data-nav
                   data-sfx="move"
-                  [class.on]="lobby.settings.laps === count"
-                  [attr.aria-pressed]="lobby.settings.laps === count"
-                  (click)="set('laps', count)"
+                  [class.on]="!lobby.settings.items"
+                  [attr.aria-pressed]="!lobby.settings.items"
+                  (click)="set('items', false)"
                 >
-                  {{ count }}
+                  Non
                 </button>
-              }
+              </div>
+            </div>
+            <div class="row">
+              <span>IA</span>
+              <div class="seg" role="group" aria-label="IA">
+                <button
+                  type="button"
+                  data-nav
+                  data-sfx="move"
+                  [class.on]="lobby.settings.ai"
+                  [attr.aria-pressed]="lobby.settings.ai"
+                  (click)="set('ai', true)"
+                >
+                  Compléter à {{ lobby.places }}
+                </button>
+                <button
+                  type="button"
+                  data-nav
+                  data-sfx="move"
+                  [class.on]="!lobby.settings.ai"
+                  [attr.aria-pressed]="!lobby.settings.ai"
+                  (click)="set('ai', false)"
+                >
+                  Aucune
+                </button>
+              </div>
             </div>
           </div>
-          <div class="row">
-            <span>Objets</span>
-            <div class="seg" role="group" aria-label="Objets">
-              <button
-                type="button"
-                data-nav
-                data-sfx="move"
-                [class.on]="lobby.settings.items"
-                [attr.aria-pressed]="lobby.settings.items"
-                (click)="set('items', true)"
-              >
-                Oui
-              </button>
-              <button
-                type="button"
-                data-nav
-                data-sfx="move"
-                [class.on]="!lobby.settings.items"
-                [attr.aria-pressed]="!lobby.settings.items"
-                (click)="set('items', false)"
-              >
-                Non
-              </button>
-            </div>
-          </div>
-          <div class="row">
-            <span>IA</span>
-            <div class="seg" role="group" aria-label="IA">
-              <button
-                type="button"
-                data-nav
-                data-sfx="move"
-                [class.on]="lobby.settings.ai"
-                [attr.aria-pressed]="lobby.settings.ai"
-                (click)="set('ai', true)"
-              >
-                Compléter à {{ lobby.places }}
-              </button>
-              <button
-                type="button"
-                data-nav
-                data-sfx="move"
-                [class.on]="!lobby.settings.ai"
-                [attr.aria-pressed]="!lobby.settings.ai"
-                (click)="set('ai', false)"
-              >
-                Aucune
-              </button>
-            </div>
-          </div>
-        </div>
+        }
 
         <div class="timer" role="timer">
           <p>
@@ -142,7 +155,7 @@
             data-sfx="back"
             (click)="multi.cancelLobby()"
           >
-            Annuler la course
+            {{ arena() ? "Annuler la partie" : "Annuler la course" }}
           </button>
         </div>
       </section>

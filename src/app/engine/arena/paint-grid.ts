@@ -53,6 +53,12 @@ export class PaintGrid {
   /** Changed since: bumped at each change (the mini-map, the texture) */
   version = 0;
   private seed = 1;
+  /**
+   * Online, the host: the cells changed since `changes()` (each once), null: not
+   * followed (alone)
+   */
+  private dirty: Uint8Array | null = null;
+  private changed: number[] = [];
 
   constructor(
     box: readonly [number, number, number, number],
@@ -172,7 +178,8 @@ export class PaintGrid {
     team: number,
     slot: number
   ): number {
-    const seed = (this.seed = (Math.imul(this.seed, 1_103_515_245) + 12_345) | 0);
+    const seed = (this.seed =
+      (Math.imul(this.seed, 1_103_515_245) + 12_345) | 0);
     let changed = this.disc(x, y, radius, team, slot, seed);
     if (radius >= DROPS_FROM) {
       // (drops thrown round it: a few small discs just past its edge)
@@ -180,7 +187,10 @@ export class PaintGrid {
       for (let k = 0; k < drops; k++) {
         const a = hash(k, 7, seed) * Math.PI * 2;
         const d = radius * (1.05 + hash(k, 11, seed) * 0.45);
-        const r = Math.max(this.cell * 0.9, radius * (0.1 + hash(k, 13, seed) * 0.12));
+        const r = Math.max(
+          this.cell * 0.9,
+          radius * (0.1 + hash(k, 13, seed) * 0.12)
+        );
         changed += this.disc(
           x + Math.cos(a) * d,
           y + Math.sin(a) * d,
@@ -236,6 +246,70 @@ export class PaintGrid {
     return changed;
   }
 
+  /** The cells changed followed from now on (online, the host: told to the guests) */
+  track() {
+    this.dirty ??= new Uint8Array(this.size * this.size);
+  }
+
+  /** The cells changed since the last call (each once), the list emptied */
+  changes(): number[] {
+    const changed = this.changed;
+    this.changed = [];
+    const dirty = this.dirty;
+    if (dirty) {
+      for (const i of changed) {
+        dirty[i] = 0;
+      }
+    }
+    return changed;
+  }
+
+  /** A cell as sent: its owner (BLANK, 1, 2) × 16 + its painter (its slot + 1) */
+  valueAt(i: number): number {
+    return this.owner[i] * 16 + this.painter[i];
+  }
+
+  /**
+   * A cell as the host has it (online, a guest): its owner, who painted it; the
+   * counts follow (nothing laid: the host counts the paint laid). False: nothing
+   * changed (or no such cell)
+   */
+  put(i: number, value: number): boolean {
+    const owner = value >> 4;
+    const by = value & 15;
+    if (
+      i < 0 ||
+      i >= this.owner.length ||
+      owner > 2 ||
+      this.mask[i] === 0 ||
+      (this.owner[i] === owner && this.painter[i] === by)
+    ) {
+      return false;
+    }
+    const was = this.owner[i];
+    if (was !== BLANK) {
+      this.teamCells[was - 1]--;
+      const before = this.painter[i];
+      if (before > 0 && before <= this.held.length) {
+        this.held[before - 1]--;
+      }
+    }
+    this.owner[i] = owner;
+    this.painter[i] = owner === BLANK ? 0 : by;
+    if (owner !== BLANK) {
+      this.teamCells[owner - 1]++;
+      if (by > 0 && by <= this.held.length) {
+        this.held[by - 1]++;
+      }
+    }
+    const t = i * 4;
+    this.texels[t] = owner === 1 ? 255 : 0;
+    this.texels[t + 1] = owner === 2 ? 255 : 0;
+    this.texels[t + 3] = owner === BLANK ? 0 : 255;
+    this.version++;
+    return true;
+  }
+
   /** A cell painted `owner` by the kart `by` (its slot + 1): the counts follow */
   private set(i: number, owner: number, by: number) {
     const was = this.owner[i];
@@ -257,6 +331,11 @@ export class PaintGrid {
     this.texels[t] = owner === 1 ? 255 : 0;
     this.texels[t + 1] = owner === 2 ? 255 : 0;
     this.texels[t + 3] = 255;
+    const dirty = this.dirty;
+    if (dirty && dirty[i] === 0) {
+      dirty[i] = 1;
+      this.changed.push(i);
+    }
   }
 
   /** The painted cells (both teams) */

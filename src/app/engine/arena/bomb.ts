@@ -9,6 +9,7 @@ import {
   ArenaHost,
   ArenaMode,
   ArenaOutcome,
+  ArenaSyncLink,
   KartRings,
   MinimapMarker,
   ahead,
@@ -16,7 +17,17 @@ import {
   nearestOf,
   randomPoint,
   shiftWander,
+  startOf,
 } from "./arena-mode";
+import {
+  readCounts,
+  readKart,
+  readTime,
+  sentCounts,
+  sentKart,
+  sentTime,
+  stateOf,
+} from "./arena-sync";
 import { Puffs } from "./fx";
 
 /** Held this long without passing it (ms), the bomb goes off */
@@ -39,7 +50,8 @@ const BOOST_EVERY = 150;
 /**
  * The bomb: one kart has it, it passes it on by bumping into another one (who can't
  * give it straight back). Held 10 s in a row, it goes off: its holder is out, the game
- * is over; the less time each one held it, the better.
+ * is over; the less time each one held it, the better. Online, the host decides who
+ * has it (`snapshot`), the guests follow (`follow`).
  */
 export class BombMode implements ArenaMode {
   private holder: Racer | null = null;
@@ -82,7 +94,12 @@ export class BombMode implements ArenaMode {
     this.bomb.add(this.spark);
     this.bomb.visible = false;
     host.scene.add(this.bomb);
-    this.rings = new KartRings(host.scene, host.heightAt, host.surface);
+    this.rings = new KartRings(
+      host.scene,
+      host.heightAt,
+      host.surface,
+      host.player
+    );
     this.puffs = new Puffs(host.scene);
   }
 
@@ -93,6 +110,15 @@ export class BombMode implements ArenaMode {
 
   tick(now: number) {
     if (this.exploded) {
+      return;
+    }
+    if (this.host.follower) {
+      // (a guest: the host passes it, sets it off; its own kart holding it: faster)
+      const holder = this.holder;
+      if (holder === this.host.player && now - this.boostAt > BOOST_EVERY) {
+        this.boostAt = now;
+        this.host.boost(holder, HOLDER_BOOST, BOOST_EVERY * 2);
+      }
       return;
     }
     if (!this.holder) {
@@ -109,18 +135,23 @@ export class BombMode implements ArenaMode {
       this.addHeld(holder, now);
       this.exploded = holder;
       this.holder = null;
-      this.rings.set(holder, null);
-      this.puffs.blast(
-        now,
-        holder.x,
-        holder.y,
-        this.host.heightAt(holder.x, holder.y),
-        "fire",
-        2
-      );
+      this.blow(holder, now);
       this.host.knockOut(holder, now);
-      this.host.sound("boom");
     }
+  }
+
+  /** Gone off on its holder: its ring off, the blast */
+  private blow(holder: Racer, now: number) {
+    this.rings.set(holder, null);
+    this.puffs.blast(
+      now,
+      holder.x,
+      holder.y,
+      this.host.heightAt(holder.x, holder.y),
+      "fire",
+      2
+    );
+    this.host.sound("boom");
   }
 
   private give(racer: Racer, now: number) {
@@ -150,7 +181,7 @@ export class BombMode implements ArenaMode {
   /** The holder bumps into a kart: it has the bomb now */
   contact(a: Racer, b: Racer, now: number) {
     const holder = this.holder;
-    if (!holder || (a !== holder && b !== holder)) {
+    if (this.host.follower || !holder || (a !== holder && b !== holder)) {
       return;
     }
     if (now - this.passAt < PASS_IMMUNITY) {
@@ -263,11 +294,15 @@ export class BombMode implements ArenaMode {
       if (racer === holder) {
         ms += this.fuse(now);
       }
-      return { ...hudKart(racer), ms, holds: racer === holder };
+      return {
+        ...hudKart(racer, this.host.player),
+        ms,
+        holds: racer === holder,
+      };
     });
     return {
       game: "bomb",
-      holder: holder ? hudKart(holder) : null,
+      holder: holder ? hudKart(holder, this.host.player) : null,
       fuseLeft: holder ? Math.max(0, FUSE - this.fuse(now)) : 0,
       fuse: FUSE,
       exploded: this.exploded?.name ?? null,
@@ -285,9 +320,9 @@ export class BombMode implements ArenaMode {
             x: holder.x,
             y: holder.y,
             // (the player's own: just over its head, the camera right behind)
-            z: holder.ai ? ABOVE + OVER_KART : ABOVE - 2,
+            z: holder === this.host.player ? ABOVE - 2 : ABOVE + OVER_KART,
             label: seconds(FUSE - this.fuse(now)),
-            mine: !holder.ai,
+            mine: holder === this.host.player,
           },
         ]
       : [];
@@ -296,7 +331,7 @@ export class BombMode implements ArenaMode {
   board(): ArenaBoardRow[] {
     return this.ranking().map((racer) => ({
       name: racer.name,
-      isPlayer: !racer.ai,
+      isPlayer: racer === this.host.player,
       text: racer === this.holder ? "BOMBE" : this.score(racer),
       out: racer === this.exploded,
       color: racer === this.holder ? "#ff5a4a" : undefined,
@@ -347,6 +382,61 @@ export class BombMode implements ArenaMode {
       ])
     );
     return { title, ranking, scores, facts, stat: this.passed };
+  }
+
+  snapshot(link: ArenaSyncLink, now: number): unknown {
+    const start = startOf(this.host, now);
+    return {
+      h: sentKart(link, this.holder),
+      s: sentTime(this.holdStart, start),
+      p: sentTime(this.passAt, start),
+      f: sentKart(link, this.from),
+      x: sentKart(link, this.exploded),
+      t: sentCounts(link, this.held),
+    };
+  }
+
+  follow(value: unknown, link: ArenaSyncLink, now: number) {
+    const state = stateOf(value);
+    const held = readCounts(link, state?.["t"]);
+    if (!state || !held) {
+      return;
+    }
+    const start = startOf(this.host, now);
+    const player = this.host.player;
+    const holder = readKart(link, state["h"]);
+    const was = this.holder;
+    if (holder !== was) {
+      if (was) {
+        this.rings.set(was, null);
+        if (was === player) {
+          this.host.boost(was, 1, 0);
+        }
+      }
+      if (holder) {
+        this.rings.set(holder, "#ff3a2a");
+        this.boostAt = 0;
+      }
+      if (holder === player) {
+        this.host.sound("bad");
+      } else if (was === player && holder) {
+        this.passed++;
+        this.host.sound("good");
+      }
+    }
+    this.holder = holder;
+    this.holdStart = readTime(state["s"], start);
+    this.passAt = readTime(state["p"], start);
+    this.from = readKart(link, state["f"]);
+    const exploded = readKart(link, state["x"]);
+    if (exploded && !this.exploded) {
+      this.blow(exploded, now);
+    }
+    this.exploded = exploded;
+    this.held.clear();
+    for (const [racer, ms] of held) {
+      this.held.set(racer, ms);
+    }
   }
 
   shift(_pausedAt: number, waited: number) {

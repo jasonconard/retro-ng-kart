@@ -64,6 +64,12 @@ export function islandArenaHost(
       const items = battle.items as Partial<Pick<Powers, "eachThing">> | null;
       items?.eachThing?.(visit);
     },
+    // (online: a guest's side follows the host's game, read as it is now: the party
+    // over, it plays on alone)
+    get follower() {
+      return battle.follower;
+    },
+    ...(battle.order ? { order: battle.order } : {}),
   };
 }
 

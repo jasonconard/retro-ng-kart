@@ -17,13 +17,26 @@ import {
   ArenaHost,
   ArenaMode,
   ArenaOutcome,
+  ArenaSyncLink,
   KartRings,
   MinimapMarker,
   TEAM_COLORS,
   ahead,
   hex,
   nearestOf,
+  startOf,
 } from "./arena-mode";
+import {
+  isNumber,
+  readCounts,
+  readKart,
+  readTime,
+  sentCounts,
+  sentKart,
+  sentTime,
+  stateOf,
+  tenth,
+} from "./arena-sync";
 import { Puffs } from "./fx";
 import { ArenaTeams, TEAM_NAMES } from "./teams";
 
@@ -58,6 +71,7 @@ interface Flag {
  * enemies' flag and bring it to your base; hit by an object or bumped by an enemy, the
  * carrier drops it (back to its base after a while, or at once when one of its team
  * touches it). The first team to 3 captures wins (or the most at the time limit).
+ * Online, the host moves the flags and counts the captures; the guests follow.
  */
 export class FlagMode implements ArenaMode {
   /** Blues (the player's) and reds, 4 against 4 (teams.ts: shared with Peinture) */
@@ -72,9 +86,15 @@ export class FlagMode implements ArenaMode {
   private readonly puffs: Puffs;
 
   constructor(private readonly host: ArenaHost) {
-    // The teams alternate in the karts' order (the player first: blue)
-    this.teams = new ArenaTeams(host.racers);
-    this.rings = new KartRings(host.scene, host.heightAt, host.surface);
+    // The teams alternate in the karts' order (the player first: blue; online: the
+    // grid's, the players spread over both)
+    this.teams = new ArenaTeams(host.racers, host.order);
+    this.rings = new KartRings(
+      host.scene,
+      host.heightAt,
+      host.surface,
+      host.player
+    );
     this.teams.paint(this.rings);
     this.puffs = new Puffs(host.scene);
     this.flags = host.bases.map((home, team) => {
@@ -132,6 +152,10 @@ export class FlagMode implements ArenaMode {
   }
 
   tick(now: number) {
+    // (a guest: the host's flags, its captures)
+    if (this.host.follower) {
+      return;
+    }
     for (const flag of this.flags) {
       const carrier = flag.carrier;
       if (carrier) {
@@ -148,17 +172,7 @@ export class FlagMode implements ArenaMode {
           this.scores[team]++;
           this.captures.set(carrier, (this.captures.get(carrier) ?? 0) + 1);
           this.home(flag);
-          this.puffs.blast(
-            now,
-            base.x,
-            base.y,
-            this.host.heightAt(base.x, base.y),
-            "fire",
-            1.4
-          );
-          this.host.sound(
-            team === this.teamOf(this.host.player) ? "good" : "bad"
-          );
+          this.captured(team, now);
         }
         continue;
       }
@@ -190,6 +204,20 @@ export class FlagMode implements ArenaMode {
         }
       }
     }
+  }
+
+  /** A capture: its burst on the base, a sound */
+  private captured(team: number, now: number) {
+    const base = this.host.bases[team];
+    this.puffs.blast(
+      now,
+      base.x,
+      base.y,
+      this.host.heightAt(base.x, base.y),
+      "fire",
+      1.4
+    );
+    this.host.sound(team === this.teamOf(this.host.player) ? "good" : "bad");
   }
 
   private carrying(racer: Racer): boolean {
@@ -231,7 +259,7 @@ export class FlagMode implements ArenaMode {
 
   /** Bumped by an enemy: the carrier drops the flag */
   contact(a: Racer, b: Racer, now: number) {
-    if (this.teamOf(a) === this.teamOf(b)) {
+    if (this.host.follower || this.teamOf(a) === this.teamOf(b)) {
       return;
     }
     for (const flag of this.flags) {
@@ -243,6 +271,9 @@ export class FlagMode implements ArenaMode {
 
   /** Hit by an object: drops it too */
   hit(racer: Racer, _by: Racer | null, now: number) {
+    if (this.host.follower) {
+      return;
+    }
     for (const flag of this.flags) {
       if (flag.carrier === racer) {
         this.drop(flag, now);
@@ -403,7 +434,7 @@ export class FlagMode implements ArenaMode {
   board(): ArenaBoardRow[] {
     return this.ranking().map((racer) => ({
       name: racer.name,
-      isPlayer: !racer.ai,
+      isPlayer: racer === this.host.player,
       text: this.carrying(racer)
         ? "drapeau"
         : `${this.captures.get(racer) ?? 0} prise`,
@@ -455,6 +486,83 @@ export class FlagMode implements ArenaMode {
       stat: this.returned,
       teams: [this.scores[0], this.scores[1]],
     };
+  }
+
+  /** Each flag (its carrier, where it is, dropped when, by whom), the scores */
+  snapshot(link: ArenaSyncLink, now: number): unknown {
+    const start = startOf(this.host, now);
+    return {
+      f: this.flags.map((flag) => [
+        sentKart(link, flag.carrier),
+        tenth(flag.x),
+        tenth(flag.y),
+        flag.droppedAt >= 0 ? sentTime(flag.droppedAt, start) : -1,
+        sentKart(link, flag.droppedBy),
+      ]),
+      s: [...this.scores],
+      c: sentCounts(link, this.captures),
+    };
+  }
+
+  follow(value: unknown, link: ArenaSyncLink, now: number) {
+    const state = stateOf(value);
+    const captures = readCounts(link, state?.["c"]);
+    const flags = state?.["f"];
+    const scores = state?.["s"];
+    if (
+      !state ||
+      !captures ||
+      !Array.isArray(flags) ||
+      flags.length !== this.flags.length ||
+      !Array.isArray(scores) ||
+      scores.length !== 2 ||
+      !scores.every(isNumber)
+    ) {
+      return;
+    }
+    const start = startOf(this.host, now);
+    const player = this.host.player;
+    for (const [i, flag] of this.flags.entries()) {
+      const entry = flags[i] as unknown[];
+      if (!Array.isArray(entry) || entry.length !== 5) {
+        continue;
+      }
+      const [, x, y, dropped] = entry;
+      const carrier = readKart(link, entry[0]);
+      const wasDropped = !flag.carrier && flag.droppedAt >= 0;
+      const was = { x: flag.x, y: flag.y };
+      if (carrier === player && flag.carrier !== player) {
+        this.host.sound("good");
+      } else if (flag.carrier === player && carrier !== player) {
+        this.host.sound("bad");
+      }
+      flag.carrier = carrier;
+      flag.x = isNumber(x) ? x : flag.x;
+      flag.y = isNumber(y) ? y : flag.y;
+      flag.droppedAt =
+        isNumber(dropped) && dropped >= 0 ? readTime(dropped, start) : -1;
+      flag.droppedBy = readKart(link, entry[4]);
+      // (its own flag brought home by the player: counted, as the host would)
+      if (
+        wasDropped &&
+        !carrier &&
+        flag.droppedAt < 0 &&
+        flag.team === this.teamOf(player) &&
+        Math.hypot(player.x - was.x, player.y - was.y) < PICK * 3
+      ) {
+        this.returned++;
+      }
+    }
+    for (const team of [0, 1]) {
+      if (scores[team] > this.scores[team]) {
+        this.captured(team, now);
+      }
+      this.scores[team] = scores[team];
+    }
+    this.captures.clear();
+    for (const [racer, count] of captures) {
+      this.captures.set(racer, count);
+    }
   }
 
   shift(_pausedAt: number, waited: number) {

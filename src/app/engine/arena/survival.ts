@@ -23,7 +23,9 @@ import {
   shiftWander,
   fleePoint,
   randomPoint,
+  startOf,
 } from "./arena-mode";
+import { isNumber, tenth } from "./arena-sync";
 import { Puffs } from "./fx";
 import { formatTime } from "./format";
 
@@ -75,6 +77,8 @@ interface Meteor {
  * Survival: meteors fall on the arena, more often on its middle (the karts are pushed
  * to take risks), and the safe zone shrinks (a red wall): outside it, the meteors aim
  * at you. Crushed: out. The last one standing (or all the survivors at the end) wins.
+ * Online, the host draws the meteors and crushes the karts; the guests are told the
+ * meteors falling (`snapshot`, `follow`), their blasts shown, the knock-outs the host's.
  */
 export class SurvivalMode implements ArenaMode {
   private readonly meteors: Meteor[] = [];
@@ -132,6 +136,11 @@ export class SurvivalMode implements ArenaMode {
     const { arena } = this.host;
     this.radius = this.safeRadius(now);
     const active = this.host.active();
+    if (this.host.follower) {
+      // (a guest: the host's meteors, landing here for the eye)
+      this.landAll(now);
+      return;
+    }
     if (this.next === 0) {
       this.next = now + 1500;
     }
@@ -157,6 +166,11 @@ export class SurvivalMode implements ArenaMode {
         this.launch(now, { x: racer.x, y: racer.y });
       }
     }
+    this.landAll(now);
+  }
+
+  /** The meteors down by now: landed, gone */
+  private landAll(now: number) {
     for (let i = this.meteors.length - 1; i >= 0; i--) {
       const meteor = this.meteors[i];
       if (now >= meteor.launch + FALL) {
@@ -233,7 +247,7 @@ export class SurvivalMode implements ArenaMode {
     return { mesh, marker };
   }
 
-  private launch(now: number, target: Point) {
+  private launch(now: number, target: Point, seen = Math.random()) {
     const ground = this.host.heightAt(target.x, target.y);
     const { mesh, marker } = this.meteorMeshes();
     // (on an anti-gravity section: on its surface, turned to it)
@@ -250,7 +264,7 @@ export class SurvivalMode implements ArenaMode {
       mesh,
       marker,
       trailAt: 0,
-      seen: Math.random(),
+      seen,
     });
   }
 
@@ -263,7 +277,8 @@ export class SurvivalMode implements ArenaMode {
     } else {
       this.puffs.blast(now, meteor.x, meteor.y, ground, "fire", 1.2);
     }
-    for (const racer of this.host.active()) {
+    // (a guest: the host crushes the karts)
+    for (const racer of this.host.follower ? [] : this.host.active()) {
       const close = Math.hypot(racer.x - meteor.x, racer.y - meteor.y) < BLAST;
       const low = racer.h - this.host.heightAt(racer.x, racer.y) < REACH_HEIGHT;
       if (close && low) {
@@ -408,7 +423,10 @@ export class SurvivalMode implements ArenaMode {
       shrinking: this.safeRadius(now) > MIN_RADIUS,
       rivals: this.host.racers
         .filter((racer) => racer !== player)
-        .map((racer) => ({ ...hudKart(racer), out: racer.outAt >= 0 })),
+        .map((racer) => ({
+          ...hudKart(racer, player),
+          out: racer.outAt >= 0,
+        })),
     };
   }
 
@@ -435,7 +453,7 @@ export class SurvivalMode implements ArenaMode {
   board(): ArenaBoardRow[] {
     return this.ranking().map((racer) => ({
       name: racer.name,
-      isPlayer: !racer.ai,
+      isPlayer: racer === this.host.player,
       text: racer.outAt < 0 ? "en vie" : "KO",
       out: racer.outAt >= 0,
     }));
@@ -474,6 +492,52 @@ export class SurvivalMode implements ArenaMode {
       ])
     );
     return { title, ranking: this.ranking(), scores, facts, stat: this.dodged };
+  }
+
+  /** The meteors falling: where, when they left (ms of the game), seen by the AIs */
+  snapshot(_link: unknown, now: number): unknown {
+    const start = startOf(this.host, now);
+    return {
+      m: this.meteors.map((meteor) => [
+        tenth(meteor.x),
+        tenth(meteor.y),
+        Math.round(meteor.launch - start),
+        Math.round(meteor.seen * 100) / 100,
+      ]),
+    };
+  }
+
+  /** The host's meteors: those not falling here yet launched (as they left there) */
+  follow(value: unknown, _link: unknown, now: number) {
+    const list = (value as { m?: unknown } | null)?.m;
+    if (!Array.isArray(list)) {
+      return;
+    }
+    const start = startOf(this.host, now);
+    for (const entry of list as unknown[]) {
+      if (
+        !Array.isArray(entry) ||
+        entry.length !== 4 ||
+        !entry.every(isNumber)
+      ) {
+        continue;
+      }
+      const [x, y, at, seen] = entry as number[];
+      const launch = start + at;
+      const known = this.meteors.some(
+        (meteor) =>
+          Math.abs(meteor.launch - launch) < 1 &&
+          Math.abs(meteor.x - x) < 0.5 &&
+          Math.abs(meteor.y - y) < 0.5
+      );
+      if (!known && now < launch + FALL) {
+        this.launch(now, { x, y }, seen);
+        const meteor = this.meteors.at(-1);
+        if (meteor) {
+          meteor.launch = launch;
+        }
+      }
+    }
   }
 
   shift(_pausedAt: number, waited: number) {

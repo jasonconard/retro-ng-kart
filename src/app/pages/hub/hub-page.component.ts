@@ -87,6 +87,10 @@ import { GameMode, Rules } from "../../engine/models/rules";
 
 /** A teleport pad's flash (ms) before its race starts */
 const TELEPORT_FLASH = 650;
+/** An arena's game together: the karts at most (the players, the AIs filling) */
+const ARENA_KARTS = 8;
+/** ...its AIs' skill (the arena menu's) */
+const ARENA_AI_SKILL = 0.92;
 /** A view's name shown this long once chosen (ms) */
 const VIEW_LABEL_TIME = 1400;
 
@@ -1029,15 +1033,20 @@ export class HubPageComponent implements OnDestroy {
 
   /**
    * The arena's game played on the island (HubService.startBattle: the Bataille, the
-   * Survie, the Bombe, the Épidémie, the Zone, the Drapeau): the arena menu's game and
-   * settings (its hearts, its time, its rivals, its objects), alone
+   * Survie, the Bombe, the Épidémie, the Zone, the Drapeau, the Peinture): the arena
+   * menu's game and settings (its hearts, its time, its rivals, its objects), alone;
+   * an online party's host: its friends invited first (its lobby)
    */
   private battleOnIsland(site: IslandSite) {
-    this.launching = true;
     this.state.arenaId.set(site.id);
     const rules = this.state.arenaRules();
     this.arenaChoice.set(null);
     clearTimeout(this.teleportTimer);
+    if (this.openArenaLobby(site.id, rules)) {
+      this.teleporting.set(false);
+      return;
+    }
+    this.launching = true;
     void this.hub.startBattle(site.id, rules).then((started) => {
       this.launching = false;
       if (this.teleporting()) {
@@ -1079,6 +1088,35 @@ export class HubPageComponent implements OnDestroy {
     return opened;
   }
 
+  /**
+   * The host plays an arena's game (its settings chosen): its friends on the island
+   * invited, its lobby over the frozen island; the AIs fill the arena's starts.
+   * False: nobody to invite (alone)
+   */
+  private openArenaLobby(id: string, rules: Rules): boolean {
+    const arena = this.hub.arenaCourse(id);
+    if (this.multi.role() !== "host" || !arena || !rules.battle) {
+      return false;
+    }
+    const opened = this.multi.openLobby(
+      id,
+      arena.name,
+      {
+        cc: rules.difficulty,
+        laps: 1,
+        items: rules.items,
+        ai: true,
+        arena: { ...rules.battle },
+      },
+      Math.min(ARENA_KARTS, arena.spawns.length),
+      (count, players) => this.hub.pickAis(count, players)
+    );
+    if (opened) {
+      this.hub.setPaused(true, true);
+    }
+    return opened;
+  }
+
   /** « On y va tous »: the guest's proposal taken, as if the host entered there */
   takeProposal() {
     const proposal = this.multi.takeProposal();
@@ -1106,19 +1144,35 @@ export class HubPageComponent implements OnDestroy {
       this.hub.endRace();
     }
     this.hub.setPaused(false);
-    const rules: Rules = {
-      ...RACE_RULES,
-      mode: GameMode.race,
-      difficulty: setup.settings.cc,
-      laps: setup.settings.laps,
-      items: setup.settings.items,
-      opponents: setup.grid.length - 1,
-    };
-    const started = await this.hub.startRace(setup.course, rules, {
+    const together = {
       setup,
       me: this.multi.myId(),
       host: this.multi.role() === "host",
-    });
+    };
+    const arena = setup.settings.arena;
+    // (an arena's game together: its rules the host's, as the arena menu makes them)
+    const rules: Rules = arena
+      ? {
+          mode: GameMode.arena,
+          laps: null,
+          items: setup.settings.items,
+          difficulty: setup.settings.cc,
+          opponents: setup.grid.length - 1,
+          countdown: true,
+          aiSkill: ARENA_AI_SKILL,
+          battle: { ...arena },
+        }
+      : {
+          ...RACE_RULES,
+          mode: GameMode.race,
+          difficulty: setup.settings.cc,
+          laps: setup.settings.laps,
+          items: setup.settings.items,
+          opponents: setup.grid.length - 1,
+        };
+    const started = arena
+      ? await this.hub.startBattle(setup.course, rules, together)
+      : await this.hub.startRace(setup.course, rules, together);
     this.togetherStarting = false;
     if (!started) {
       this.multi.leaveRace();

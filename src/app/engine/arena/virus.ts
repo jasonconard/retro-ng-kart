@@ -7,6 +7,7 @@ import {
   ArenaHost,
   ArenaMode,
   ArenaOutcome,
+  ArenaSyncLink,
   KartRings,
   VIRUS_COLOR,
   ahead,
@@ -15,6 +16,14 @@ import {
   randomPoint,
   shiftWander,
 } from "./arena-mode";
+import {
+  isNumber,
+  readCounts,
+  readKart,
+  sentCounts,
+  sentKart,
+  stateOf,
+} from "./arena-sync";
 import { Puffs } from "./fx";
 import { formatTime } from "./format";
 
@@ -35,7 +44,7 @@ const CLEAR = 30;
 /**
  * Virus: one kart is infected at the start; it infects the karts it touches, who play
  * with it. Everyone infected: the infected win; the time up with karts still healthy:
- * the survivors win.
+ * the survivors win. Online, the host contaminates; the guests follow.
  */
 export class VirusMode implements ArenaMode {
   /** When each kart was infected (ms of the game) */
@@ -53,7 +62,12 @@ export class VirusMode implements ArenaMode {
   private dodged = 0;
 
   constructor(private readonly host: ArenaHost) {
-    this.rings = new KartRings(host.scene, host.heightAt, host.surface);
+    this.rings = new KartRings(
+      host.scene,
+      host.heightAt,
+      host.surface,
+      host.player
+    );
     this.puffs = new Puffs(host.scene);
   }
 
@@ -62,7 +76,7 @@ export class VirusMode implements ArenaMode {
   }
 
   tick(now: number) {
-    if (this.infected.size === 0) {
+    if (this.infected.size === 0 && !this.host.follower) {
       // Patient zero: one of the AIs (the player starts healthy)
       const ais = this.host.racers.filter((racer) => racer.ai);
       const first = ais[Math.floor(Math.random() * ais.length)];
@@ -114,6 +128,11 @@ export class VirusMode implements ArenaMode {
       this.spread.set(by, (this.spread.get(by) ?? 0) + 1);
     }
     this.infected.set(racer, this.host.elapsed(now));
+    this.shown(racer, now);
+  }
+
+  /** Contaminated: its ring, its slime, its pace, a sound */
+  private shown(racer: Racer, now: number) {
     this.rings.set(racer, VIRUS_COLOR);
     if (racer.ai) {
       racer.ai.pace = INFECTED_PACE;
@@ -132,6 +151,9 @@ export class VirusMode implements ArenaMode {
   }
 
   contact(a: Racer, b: Racer, now: number) {
+    if (this.host.follower) {
+      return;
+    }
     const ia = this.infected.has(a);
     const ib = this.infected.has(b);
     if (ia !== ib) {
@@ -230,7 +252,7 @@ export class VirusMode implements ArenaMode {
   markers(): ArenaMarker[] {
     return this.host
       .active()
-      .filter((racer) => racer.ai && this.infected.has(racer))
+      .filter((racer) => racer !== this.host.player && this.infected.has(racer))
       .map((racer) => ({
         kind: "virus" as const,
         x: racer.x,
@@ -243,7 +265,7 @@ export class VirusMode implements ArenaMode {
   board(): ArenaBoardRow[] {
     return this.ranking().map((racer) => ({
       name: racer.name,
-      isPlayer: !racer.ai,
+      isPlayer: racer === this.host.player,
       text: this.infected.has(racer) ? "contaminé" : "sain",
       color: this.infected.has(racer) ? VIRUS_COLOR : undefined,
     }));
@@ -295,6 +317,35 @@ export class VirusMode implements ArenaMode {
       facts,
       stat: this.dodged,
     };
+  }
+
+  /** The contaminated (when: ms of the game), patient zero, each one's contaminations */
+  snapshot(link: ArenaSyncLink): unknown {
+    return {
+      i: sentCounts(link, this.infected),
+      z: sentKart(link, this.first),
+      s: sentCounts(link, this.spread),
+    };
+  }
+
+  follow(value: unknown, link: ArenaSyncLink, now: number) {
+    const state = stateOf(value);
+    const infected = readCounts(link, state?.["i"]);
+    const spread = readCounts(link, state?.["s"]);
+    if (!state || !infected || !spread) {
+      return;
+    }
+    for (const [racer, at] of infected) {
+      if (isNumber(at) && !this.infected.has(racer)) {
+        this.infected.set(racer, at);
+        this.shown(racer, now);
+      }
+    }
+    this.first = readKart(link, state["z"]);
+    this.spread.clear();
+    for (const [racer, count] of spread) {
+      this.spread.set(racer, count);
+    }
   }
 
   shift(_pausedAt: number, waited: number) {
