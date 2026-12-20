@@ -73,9 +73,13 @@ import { ArenaFacts } from "../models/raceResult";
  *    (`arena-end`: the same for all).
  * 12: a player in an arena's game shown apart (presence `arena`: « en arène »,
  *    not « en course »); a guest proposes an arena's game too (`propose` game).
+ * 13: the Épidémie's objects: its boxes on (the healthy draw a boost, the infected
+ *    the potion whose puddle contaminates), the karts contaminated so and each one's
+ *    contaminations so in its state (`p`, `b`) and its scores' facts (`potions`,
+ *    `byPotion`).
  */
 
-export const PROTOCOL = 12;
+export const PROTOCOL = 13;
 
 /** What a player looks like: the driver and the garage's parts (ids) */
 export interface KartLook {
@@ -612,13 +616,14 @@ const FACT_NUMBERS = [
   "heldMs",
   "infectedAt",
   "infections",
+  "potions",
   "points",
   "team",
   "captures",
   "share",
   "painted",
 ] as const;
-const FACT_FLAGS = ["exploded", "patientZero"] as const;
+const FACT_FLAGS = ["exploded", "patientZero", "byPotion"] as const;
 
 /** What a kart did (the scores' facts): only the known ones, of their type */
 function readFacts(value: unknown): ArenaFacts | null {

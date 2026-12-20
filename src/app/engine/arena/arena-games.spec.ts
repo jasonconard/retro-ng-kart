@@ -112,7 +112,10 @@ describe("VirusMode", () => {
     for (const hunter of hunters.slice(1)) {
       virus.contact(hunters[0], hunter, 10);
     }
+    // (each one's way drawn hunting together: the draws high)
+    vi.spyOn(Math, "random").mockReturnValue(0.99);
     const targets = hunters.map((hunter) => virus.aiTarget(hunter, 20));
+    vi.restoreAllMocks();
     // (the nearest: just ahead of it; the next: further along its way; the third:
     // between it and the middle, the prey pushed toward the wall)
     expect(targets[0].y).toBeCloseTo(21);
@@ -124,6 +127,100 @@ describe("VirusMode", () => {
     expect(hunters.map((hunter) => virus.aiTarget(hunter, 20))).toEqual(
       targets
     );
+  });
+
+  it("changes each AI's way every few seconds, not all the same", () => {
+    const racers = [kart(0, 0, false)];
+    for (let i = 0; i < 7; i++) {
+      racers.push(kart(-150 + i * 50, 120));
+    }
+    const virus = new VirusMode(host(racers));
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    virus.tick(0);
+    vi.restoreAllMocks();
+    const healthy = racers.slice(2);
+    const seen = new Set<string>();
+    const before = healthy.map((racer) => {
+      const target = virus.aiTarget(racer, 100);
+      return `${Math.round(target.x)},${Math.round(target.y)}`;
+    });
+    for (let now = 100; now < 30_000; now += 500) {
+      for (const racer of healthy) {
+        const target = virus.aiTarget(racer, now);
+        seen.add(`${Math.round(target.x)},${Math.round(target.y)}`);
+      }
+    }
+    // (many places aimed at; not all the karts round the same way)
+    expect(seen.size).toBeGreaterThan(healthy.length);
+    expect(new Set(before).size).toBeGreaterThan(1);
+  });
+
+  it("gives a boost to the healthy, the potion to the infected; its puddle contaminates", () => {
+    const racers = [kart(0, 0, false), kart(150, 0), kart(-150, 0)];
+    const h = host(racers);
+    const virus = new VirusMode(h);
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    virus.tick(0);
+    vi.restoreAllMocks();
+    const [player, zero, other] = racers;
+    expect(["carrot", "burger"]).toContain(virus.draw(player));
+    expect(virus.draw(zero)).toBe("potion");
+    // An infected's puddle: a healthy kart in it contaminated, not sickened
+    expect(virus.puddle(other, zero, 500)).toBe(true);
+    expect(virus.over()).toBe(false);
+    // ...the infected spared, a healthy kart's puddle (none: a normal one) not taken
+    expect(virus.puddle(zero, zero, 600)).toBe(true);
+    expect(virus.puddle(zero, player, 600)).toBe(false);
+    const facts = virus.outcome(true).facts;
+    expect(facts?.get(other)?.byPotion).toBe(true);
+    expect(facts?.get(zero)?.potions).toBe(1);
+    expect(facts?.get(player)?.byPotion).toBeUndefined();
+  });
+
+  it("an AI boosts off an infected kart close behind, lobs its potion ahead of a healthy one", () => {
+    // A healthy AI heading +y, an infected one close behind it
+    const runner = kart(0, 0);
+    runner.angle = 0;
+    runner.power = "carrot";
+    const chaser = kart(0, -50);
+    chaser.angle = 0;
+    const racers = [kart(150, 150, false), chaser, runner];
+    const virus = new VirusMode(host(racers));
+    vi.spyOn(Math, "random").mockReturnValue(0.4);
+    virus.tick(0);
+    vi.restoreAllMocks();
+    expect(virus.aiItem(chaser, 10)).toBeUndefined();
+    expect(virus.aiItem(runner, 10)).toEqual(expect.objectContaining({ y: 1 }));
+    // Far: kept
+    chaser.y = -150;
+    expect(virus.aiItem(runner, 10)).toBeNull();
+    // The infected one, a healthy kart ahead of it: thrown forward, its way
+    chaser.y = -50;
+    chaser.power = "potion";
+    runner.speed = 1;
+    const aim = virus.aiItem(chaser, 10);
+    expect(aim?.y).toBeGreaterThan(0.9);
+    expect(aim?.reach).toBeGreaterThan(0);
+  });
+
+  it("tells the guests who the potions contaminated", () => {
+    const racers = [kart(0, 0, false), kart(150, 0), kart(-150, 0)];
+    const ids = new Map(racers.map((racer, i) => [racer, `k${i}`]));
+    const link = {
+      id: (racer: Racer) => ids.get(racer),
+      racer: (id: string) => racers.find((racer) => ids.get(racer) === id),
+    };
+    const host1 = host(racers);
+    const virus = new VirusMode(host1);
+    vi.spyOn(Math, "random").mockReturnValue(0.4);
+    virus.tick(0);
+    vi.restoreAllMocks();
+    virus.puddle(racers[2], racers[1], 200);
+    const guest = new VirusMode({ ...host(racers), follower: true });
+    guest.follow(virus.snapshot(link), link, 300);
+    const facts = guest.outcome(true).facts;
+    expect(facts?.get(racers[2])?.byPotion).toBe(true);
+    expect(facts?.get(racers[1])?.potions).toBe(1);
   });
 });
 

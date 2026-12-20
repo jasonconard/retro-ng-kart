@@ -13,11 +13,12 @@ import { PowerHost, Powers } from "../../world/powers";
 import { BombHud } from "../../arena/arena-hud";
 import { PaintMode } from "../../arena/paint";
 import { SurvivalMode } from "../../arena/survival";
+import { VIRUS_BOX_RESPAWN } from "../../arena/virus";
 import { TunnelTerrain } from "../hub-tunnels";
 import { Island } from "../island";
 import { HubArena, loadArenas } from "./hub-arena-data";
 import { BATTLE_END_DELAY, HubBattle } from "./hub-battle";
-import { playIslandGame } from "./hub-arena-game";
+import { islandGamePowers, playIslandGame } from "./hub-arena-game";
 import { COUNTDOWN_DURATION, HubRaceHost, LEVELS_APART } from "./hub-race";
 
 /**
@@ -77,7 +78,8 @@ const CARRIED_MOST_PAINT_ICE = 20;
 
 /** The menu's rules of a game (MenuStateService.arenaRules, its defaults) */
 function rulesOf(game: ArenaGame): Rules {
-  const items = game === "zone" || game === "flag" || game === "paint";
+  const items =
+    game === "zone" || game === "flag" || game === "paint" || game === "virus";
   return {
     mode: GameMode.arena,
     laps: null,
@@ -147,6 +149,8 @@ interface GameFigures {
    * zero aside, the healthy to the end counted to the end), the healthy at the end */
   healthyLife?: number;
   healthyEnd?: number;
+  /** ...the karts contaminated by a potion's puddle */
+  byPotion?: number;
   /** The Survie: the karts' mean time before crushed (s; the survivors counted to
    * the end), the survivors at the end; the meteors aimed at a kart landed (those
    * whose kart was still in play), within its blast, within twice it (%) */
@@ -382,12 +386,15 @@ describe.each(ARENAS)("Jeux d'arène sur l'île, %s", (ARENA) => {
         swap: (a, b) => run.swap(a, b),
         onHit: (racer, at, by) => run.hit(racer, by, at),
         sound: () => undefined,
+        // (the game's objects: the Épidémie's boosts and potion)
+        ...islandGamePowers(run),
       };
       powers = new Powers(new Scene(), run.active, powerHost, null, {
         spots: arena.itemSpots,
         battle: true,
         relief: true,
         levels: LEVELS_APART,
+        ...(game === "virus" ? { respawn: VIRUS_BOX_RESPAWN } : {}),
       });
       run.items = powers;
       const items = powers;
@@ -539,6 +546,8 @@ describe.each(ARENAS)("Jeux d'arène sur l'île, %s", (ARENA) => {
             healthyEnd: healthy.filter(
               (standing) => standing.facts?.infectedAt === undefined
             ).length,
+            byPotion: standings.filter((standing) => standing.facts?.byPotion)
+              .length,
           }
         : {}),
       ...(shots

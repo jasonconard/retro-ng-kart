@@ -2,7 +2,8 @@ import { Scene } from "three";
 import { createArenaMode } from "../../arena/arena-games";
 import { ArenaHost, ArenaMode } from "../../arena/arena-mode";
 import { Racer } from "../../models/racer";
-import type { Powers } from "../../world/powers";
+import type { PowerHost, Powers } from "../../world/powers";
+import type { PowerId } from "../../models/power";
 import { HubBattle } from "./hub-battle";
 
 /**
@@ -87,4 +88,21 @@ export function playIslandGame(
     : null;
   battle.play(game);
   return game;
+}
+
+/**
+ * What the arena's objects ask its game (world/powers.ts PowerHost): a box's object
+ * (the game's, else `fallback`'s, else the usual draw), an AI's use of its own, a
+ * kart in a potion's puddle; the game read when asked (plugged in after the objects)
+ */
+export function islandGamePowers(
+  battle: HubBattle,
+  fallback?: () => PowerId
+): Pick<PowerHost, "draw" | "aiAim" | "puddle"> {
+  return {
+    draw: (racer) => battle.game?.draw?.(racer) ?? fallback?.() ?? null,
+    aiAim: (racer, now) => battle.game?.aiItem?.(racer, now),
+    puddle: (racer, owner, now) =>
+      battle.game?.puddle?.(racer, owner, now) ?? false,
+  };
 }

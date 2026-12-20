@@ -292,7 +292,8 @@ import {
   battleHeartsShown,
 } from "../../shared/hearts-arc/hearts-arc";
 import { CRAZY_BOX_RESPAWN, HubBattle, HubBattleHost } from "./race/hub-battle";
-import { playIslandGame } from "./race/hub-arena-game";
+import { islandGamePowers, playIslandGame } from "./race/hub-arena-game";
+import { VIRUS_BOX_RESPAWN } from "../arena/virus";
 import type { ArenaMode } from "../arena/arena-mode";
 import { HubArenaView } from "./race/hub-arena-view";
 import { HeartBadges } from "../world/hearts";
@@ -4479,7 +4480,7 @@ export class HubService implements HubDebugHost {
     const chosen = (known.includes(game) ? game : "battle") as ArenaGame;
     // (the arena menu's defaults: 3 hearts, 3 minutes (the Peinture: 2), 7 rivals,
     // normal objects)
-    const items = ["battle", "zone", "flag", "paint"].includes(chosen);
+    const items = ["battle", "virus", "zone", "flag", "paint"].includes(chosen);
     return this.startBattle(id, {
       mode: GameMode.arena,
       laps: null,
@@ -5397,6 +5398,10 @@ export class HubService implements HubDebugHost {
               }
             : {}),
           ...(rules.battle?.crazy ? { respawn: CRAZY_BOX_RESPAWN } : {}),
+          // (the Épidémie: its boxes back later, potions now and then)
+          ...(rules.battle?.game === "virus"
+            ? { respawn: VIRUS_BOX_RESPAWN }
+            : {}),
         };
         // (a race together: the host decides, hub/race/hub-online-items.ts)
         this.powers = online
@@ -6279,7 +6284,11 @@ export class HubService implements HubDebugHost {
         ? {
             onHit: (racer: Racer, now: number, by: Racer | null) =>
               race.hit(racer, by, now),
-            ...(race.rules.battle?.crazy ? { draw: () => drawCrazy() } : {}),
+            // (its game's objects first: the Épidémie's boosts and potion)
+            ...islandGamePowers(
+              race,
+              race.rules.battle?.crazy ? () => drawCrazy() : undefined
+            ),
           }
         : {}),
       swap: (a, b) => {

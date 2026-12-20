@@ -14,6 +14,7 @@ import { SurfacePlacer } from "../world/antigravity-place";
 import { ArenaHudState, ArenaMarker } from "./arena-hud";
 import { ArenaFacts } from "../models/raceResult";
 import type { PowerThingVisit } from "../world/powers";
+import type { PowerAim, PowerId } from "../models/power";
 
 /** Something to find on the island's mini-map (an arena's game: hub/race/hub-race-map.ts) */
 export interface MinimapMarker {
@@ -144,6 +145,15 @@ export interface ArenaMode {
   hit?(racer: Racer, by: Racer | null, now: number): void;
   /** Where an AI drives; null: the battle's way (boxes, karts) */
   aiTarget?(racer: Racer, now: number): Point | null;
+  /**
+   * The objects (the arena's boxes on): a box's object for this kart (null: the
+   * usual draw), how an AI uses its own (world/powers.ts PowerHost.aiAim: an aim,
+   * null to keep it, undefined the usual way), a kart in a potion's puddle (true:
+   * the game took it, not sickened). The Épidémie's boosts and potion
+   */
+  draw?(racer: Racer): PowerId | null;
+  aiItem?(racer: Racer, now: number): PowerAim | null | undefined;
+  puddle?(racer: Racer, owner: Racer, now: number): boolean;
   /** The mini-map: a kart's ring color (null: the usual one), what to find */
   minimapColor?(racer: Racer): string | null;
   minimapMarkers?(now: number): MinimapMarker[];

@@ -31,6 +31,9 @@ export interface ArenaFacts {
   infectedAt?: number;
   patientZero?: boolean;
   infections?: number;
+  /** ...its contaminations by its potions' puddles, contaminated by one itself */
+  potions?: number;
+  byPotion?: boolean;
   /** Zone: its points */
   points?: number;
   /** Flag, Peinture: its team (0 blues, 1 reds); Flag: the flags it brought home */

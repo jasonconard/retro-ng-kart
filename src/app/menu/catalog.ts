@@ -465,13 +465,17 @@ export const ARENA_GAMES: ArenaGameInfo[] = [
     icon: "biohazard",
     short: "Évite le vert jusqu'au bout du chrono.",
     description:
-      "Un kart est contaminé, il contamine ceux qu'il touche. Tiens jusqu'au bout du chrono.",
+      "Un kart est contaminé, il contamine ceux qu'il touche. Sains : boîtes à boosts ; contaminés : potion dont la flaque contamine. Tiens jusqu'au bout du chrono.",
     settings: ["duration", "rivals"],
-    items: false,
+    items: true,
     kind: "Chat perché",
     rules: [
-      { icon: "biohazard", value: "1 contaminé", label: "au départ" },
       { icon: "users", value: "Un contact", label: "et tu es des leurs" },
+      {
+        icon: "flask-conical",
+        value: "Sa potion",
+        label: "flaque qui contamine",
+      },
       { icon: "timer", value: "2 à 5 min", label: "à tenir sain" },
     ],
   },
