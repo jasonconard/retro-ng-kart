@@ -132,8 +132,8 @@ class FakeHub {
     return Promise.resolve(true);
   });
   retryRace = vi.fn(() => Promise.resolve(true));
-  /** An arena's battle played on the island itself (HubService.startBattle): none */
-  arenaCourse = vi.fn<(id: string) => object | null>(() => null);
+  /** An arena laid on the island (HubService.arenaCourse): its games played there */
+  arenaCourse = vi.fn<(id: string) => object | null>(() => ({}));
   startBattle = vi.fn<(id: string, rules: Rules) => Promise<boolean>>(() => {
     this.raceHud.set({
       ...raceHud(),
@@ -617,9 +617,6 @@ describe("HubPageComponent: the pause menu", () => {
       navigate = vi
         .spyOn(TestBed.inject(Router), "navigate")
         .mockResolvedValue(true) as never;
-      vi.spyOn(TestBed.inject(CircuitService), "selectCircuit").mockReturnValue(
-        of(null as never)
-      );
       hub.hud.update((hud) => ({
         ...hud,
         site: { id: "crater-arena", kind: "arena", name: "Cratère" } as never,
@@ -649,9 +646,11 @@ describe("HubPageComponent: the pause menu", () => {
       press("ArrowDown"); // Survie
       press("ArrowRight"); // its first setting: Durée, 5 min
       press("Enter");
-      expect(navigate).toHaveBeenCalledWith(["/arene", "combat"]);
+      expect(navigate).not.toHaveBeenCalled();
       expect(state.arenaId()).toBe("crater-arena");
-      const rules = state.arenaRules();
+      expect(hub.startBattle).toHaveBeenCalledTimes(1);
+      const [id, rules] = hub.startBattle.mock.calls[0];
+      expect(id).toBe("crater-arena");
       expect(rules.battle?.game).toBe("survival");
       expect(rules.battle?.duration).toBe(5 * 60_000);
     });
@@ -662,14 +661,12 @@ describe("HubPageComponent: the pause menu", () => {
       press("Enter");
       await fixture.whenStable();
       press("Enter");
-      expect(navigate).toHaveBeenCalledWith(["/arene", "combat"]);
-      expect(state.arenaRules().battle?.game).toBe("zone");
+      expect(navigate).not.toHaveBeenCalled();
+      expect(hub.startBattle).toHaveBeenCalledTimes(1);
+      expect(hub.startBattle.mock.calls[0][1].battle?.game).toBe("zone");
     });
 
-    it("plays the Bataille on the island itself when the arena is laid for it", async () => {
-      hub.arenaCourse.mockImplementation((id) =>
-        id === "crater-arena" ? {} : null
-      );
+    it("plays the Bataille on the island itself, in the arena", async () => {
       const state = TestBed.inject(MenuStateService);
       state.arenaGame.set("battle");
       press("Enter");
@@ -703,7 +700,6 @@ describe("HubPageComponent: the pause menu", () => {
     });
 
     it("plays the other games on the island too (the Zone: its own rules)", async () => {
-      hub.arenaCourse.mockImplementation(() => ({}));
       const state = TestBed.inject(MenuStateService);
       state.arenaGame.set("zone");
       press("Enter");
@@ -713,7 +709,7 @@ describe("HubPageComponent: the pause menu", () => {
       const [id, rules] = hub.startBattle.mock.calls[0];
       expect(id).toBe("crater-arena");
       expect(rules.battle?.game).toBe("zone");
-      expect(navigate).not.toHaveBeenCalledWith(["/arene", "combat"]);
+      expect(navigate).not.toHaveBeenCalled();
     });
   });
 

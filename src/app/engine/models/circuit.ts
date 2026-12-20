@@ -243,12 +243,4 @@ export interface Circuit {
    * flat map), the karts and the camera rolling or pitching with it
    */
   antiGravity?: AntiGravitySection[];
-  /** An arena: where the karts start (the player first) */
-  spawns?: (Point & { direction: number })[];
-  /** An arena: its item boxes (else rows across the racing line) */
-  itemSpots?: Point[];
-  /** An arena: its floor (middle, radius where the karts drive) */
-  arena?: { x: number; y: number; radius: number };
-  /** An arena: two bases far apart (capture the flag) */
-  bases?: Point[];
 }

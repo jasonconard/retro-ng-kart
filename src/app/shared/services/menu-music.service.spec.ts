@@ -13,7 +13,6 @@ describe("MenuMusicService.isMenu", () => {
       "/defis",
       "/defis/city",
       "/defis/city/c1/pilote",
-      "/arene/mode",
       "/parametres",
     ]) {
       expect(MenuMusicService.isMenu(url), url).toBe(true);
@@ -26,7 +25,6 @@ describe("MenuMusicService.isMenu", () => {
       "/sandbox",
       "/coupes/mushroom",
       "/defis/city/c1",
-      "/arene/combat",
       "/hub",
       "/course?x=1",
     ]) {

@@ -553,7 +553,7 @@ const BOSS_LEAVE = 60;
 const DEBUG_ARENA_RADIUS = 200;
 /** Ground under this value is a wall (the races' WALL) */
 const WALL = 0.05;
-/** An arena game's hit (a spin, ms: game.service.ts ARENA_SPIN) */
+/** An arena game's hit (a spin, ms) */
 const ARENA_GAME_SPIN = 1100;
 /** Hit (a trap): spinning, no control (the races' SPIN_ACTIONS) */
 const SPIN_ACTIONS: Actions = {
@@ -5051,7 +5051,7 @@ export class HubService implements HubDebugHost {
     return this.launchRace(this.raceCourse(id), rules, together, null);
   }
 
-  /** The arena whose games are played on the island itself, null: its map apart */
+  /** The arena whose games are played on the island itself, null: not on it (none) */
   arenaCourse(id: string): HubArena | null {
     return this.arenas.find((arena) => arena.id === id) ?? null;
   }
