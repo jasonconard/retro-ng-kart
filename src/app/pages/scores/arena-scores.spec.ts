@@ -181,4 +181,58 @@ describe("an arena game's scores", () => {
     expect(scores?.rows.map((row) => row.team)).toEqual(["blue", "red", "blue", "red"]);
     expect(scores?.info).toBe("Drapeau · 2 contre 2");
   });
+
+  it("peinture: the teams' shares as the title, each one's share, the paint laid, the best painter", () => {
+    const scores = arenaScores(
+      game(
+        "paint",
+        ["Loki", "Punk Fox", "Turbo Tina", "Ninja Drift"],
+        [
+          { team: 0, share: 62, painted: 412 },
+          { team: 1, share: 55, painted: 380 },
+          { team: 0, share: 38, painted: 250 },
+          { team: 1, share: 45, painted: 300 },
+        ],
+        { teams: [54, 46], stat: 412, duration: 120_000 }
+      ),
+      "Dojo Sakura"
+    );
+    expect(scores?.heading.victory).toBe(true);
+    expect(scores?.heading.title).toBe("BLEUS 54 % – 46 %");
+    expect(scores?.heading.eyebrow).toBe("VICTOIRE DES BLEUS · DOJO SAKURA · PEINTURE");
+    expect(scores?.heading.summary).toBe(
+      "Tu as peint 62 % de la surface de ton équipe"
+    );
+    expect(cells(scores)).toEqual([
+      ["62 % de son équipe", "Bleus"],
+      ["55 % de son équipe", "Rouges"],
+      ["38 % de son équipe", "Bleus"],
+      ["45 % de son équipe", "Rouges"],
+    ]);
+    expect(scores?.info).toBe("Peinture · 2 contre 2");
+    expect(scores?.stat).toEqual({
+      icon: "paint-roller",
+      label: "Peinture posée",
+      value: "412 m²",
+      stamp: "MEILLEUR PEINTRE",
+    });
+    // (another laid more: no badge; the reds ahead: lost)
+    const lost = arenaScores(
+      game(
+        "paint",
+        ["Punk Fox", "Ninja Drift", "Loki", "Turbo Tina"],
+        [
+          { team: 1, share: 60, painted: 500 },
+          { team: 1, share: 40, painted: 300 },
+          { team: 0, share: 70, painted: 400 },
+          { team: 0, share: 30, painted: 100 },
+        ],
+        { teams: [41, 59], stat: 400 }
+      ),
+      "Dojo Sakura"
+    );
+    expect(lost?.heading.victory).toBe(false);
+    expect(lost?.heading.title).toBe("ROUGES 59 % – 41 %");
+    expect(lost?.stat?.stamp).toBeUndefined();
+  });
 });

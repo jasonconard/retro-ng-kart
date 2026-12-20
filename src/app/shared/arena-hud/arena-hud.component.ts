@@ -35,6 +35,7 @@ const ICONS: Record<ArenaHudState["game"], string> = {
   virus: "biohazard",
   zone: "target",
   flag: "flag",
+  paint: "paint-roller",
 };
 
 /** The lines of a board shown: the first 3, the player's always among them */
@@ -144,6 +145,10 @@ export class ArenaHudComponent {
   readonly flag = computed(() => {
     const state = this.state();
     return state?.game === "flag" ? state : null;
+  });
+  readonly paint = computed(() => {
+    const state = this.state();
+    return state?.game === "paint" ? state : null;
   });
 
   /** The bomb: who has it, its fuse left (share), its seconds */

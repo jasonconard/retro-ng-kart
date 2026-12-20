@@ -97,8 +97,8 @@
             >
             <h3 class="game-title">{{ game().name }}</h3>
           </div>
-          @if (game().id === "flag") {
-            <!-- (the player's kart is always the blue team's first: flag.ts) -->
+          @if (game().id === "flag" || game().id === "paint") {
+            <!-- (the player's kart is always the blue team's first: teams.ts) -->
             <span class="team"><i aria-hidden="true"></i>Tu es bleu</span>
           }
         </div>

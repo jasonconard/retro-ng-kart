@@ -37,6 +37,7 @@ const TAGS: Record<ArenaGameInfo["id"], string> = {
   virus: "Évite le vert",
   zone: "Premier dedans",
   flag: "2 équipes",
+  paint: "Peins le sol",
 };
 
 /** Its 3 rules as short chips (a phone in landscape) */
@@ -47,12 +48,14 @@ const CHIPS: Record<ArenaGameInfo["id"], [string, string, string]> = {
   virus: ["1 contaminé", "1 contact", "2 à 5 min"],
   zone: ["Zone au hasard", "Premier dedans", "5 points"],
   flag: ["2 équipes", "Le drapeau", "3 prises"],
+  paint: ["2 équipes", "Ta couleur = vitesse", "Le plus peint"],
 };
 
 /** A setting's icon (its badge) */
 const SETTING_ICONS: Record<string, string> = {
   hearts: "heart",
   duration: "timer",
+  paintDuration: "timer",
   rivals: "users",
   items: "package",
 };

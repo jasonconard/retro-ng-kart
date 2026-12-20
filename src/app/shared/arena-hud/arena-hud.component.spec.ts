@@ -127,4 +127,30 @@ describe("ArenaHudComponent", () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.classList).toContain("items");
   });
+
+  it("shows the Peinture's shares round the timer, its gauge, the floor under you, your part", async () => {
+    await show({ game: "paint", shares: [54, 46], ground: "own", mine: 21 }, 72);
+    const teams = element.querySelector(".teams")?.textContent ?? "";
+    expect(teams).toContain("54 %");
+    expect(teams).toContain("1:12");
+    expect(teams).toContain("46 %");
+    const bars = element.querySelectorAll<HTMLElement>(".gauge i");
+    expect([...bars].map((bar) => bar.style.width)).toEqual(["54%", "46%"]);
+    expect(element.querySelector(".news.paint")?.textContent).toContain(
+      "Sur ta peinture · vitesse +"
+    );
+    expect(element.querySelector(".paint-share")?.textContent).toContain(
+      "Tu as peint 21 % de l'arène"
+    );
+    expect(fixture.nativeElement.classList).toContain("game-paint");
+    await show({ game: "paint", shares: [54, 46], ground: "rival", mine: 21 }, 72);
+    expect(element.querySelector(".news.red")?.textContent).toContain(
+      "vitesse −"
+    );
+    // The reds taking the lead: announced
+    await show({ game: "paint", shares: [48, 52], ground: null, mine: 21 }, 71);
+    expect(element.querySelector(".news.red")?.textContent).toContain(
+      "Les rouges passent devant"
+    );
+  });
 });

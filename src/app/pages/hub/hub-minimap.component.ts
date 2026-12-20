@@ -21,7 +21,9 @@ import {
   drawRaceMapMarkers,
   drawRaceMapTrack,
   frameRaceMap,
+  projectRaceMap,
 } from "../../engine/hub/race/hub-race-map";
+import type { MinimapPaint } from "../../engine/arena/arena-mode";
 
 /** The map shown around the kart: this many map px from its center to its edge */
 const VIEW_RADIUS = 3200;
@@ -43,6 +45,15 @@ const SITE_DOTS: Record<IslandSite["kind"], string> = {
  * While a race is run on the island: that race's mini-map instead (its track, a dot
  * per kart).
  */
+/** The Peinture's paint on the mini-map: drawn again at most this often (ms) */
+const PAINT_EVERY = 250;
+/** A cell's colour: blank, the blues', the reds' (RGBA) */
+const PAINT_RGB: readonly (readonly number[])[] = [
+  [0, 0, 0, 0],
+  [46, 111, 224, 220],
+  [217, 52, 69, 220],
+];
+
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: "app-hub-minimap",
@@ -83,6 +94,16 @@ export class HubMinimapComponent implements OnDestroy {
   private readonly raceKarts: HubRaceMapKart[] = [];
   /** The drivers' heads (their id), each loaded once */
   private readonly heads = new Map<string, HTMLImageElement>();
+  /**
+   * The Peinture's paint (its grid's cells, a pixel each), drawn again when painted,
+   * at most every PAINT_EVERY ms
+   */
+  private paint: {
+    canvas: HTMLCanvasElement;
+    image: ImageData;
+    version: number;
+    at: number;
+  } | null = null;
 
   constructor() {
     afterNextRender(() => {
@@ -284,6 +305,43 @@ export class HubMinimapComponent implements OnDestroy {
     ctx.fillText("N", x, y + r * 0.06);
   }
 
+  /** The Peinture's paint over the arena's floor (its grid's cells as pixels) */
+  private drawPaint(
+    ctx: CanvasRenderingContext2D,
+    frame: HubRaceMapFrame,
+    grid: MinimapPaint
+  ) {
+    const { size } = grid;
+    let paint = this.paint;
+    if (paint?.canvas.width !== size) {
+      const canvas = document.createElement("canvas");
+      canvas.width = size;
+      canvas.height = size;
+      const image = new ImageData(size, size);
+      paint = this.paint = { canvas, image, version: -1, at: -Infinity };
+    }
+    const now = performance.now();
+    if (paint.version !== grid.version && now - paint.at >= PAINT_EVERY) {
+      paint.version = grid.version;
+      paint.at = now;
+      const data = paint.image.data;
+      const owner = grid.owner;
+      for (let i = 0; i < owner.length; i++) {
+        const color = PAINT_RGB[owner[i]];
+        const k = i * 4;
+        data[k] = color[0];
+        data[k + 1] = color[1];
+        data[k + 2] = color[2];
+        data[k + 3] = color[3];
+      }
+      paint.canvas.getContext("2d")?.putImageData(paint.image, 0, 0);
+    }
+    const [x0, y0] = projectRaceMap(frame, grid.x0, grid.y0);
+    const side = size * grid.cell * frame.scale;
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(paint.canvas, x0, y0, side, side);
+  }
+
   /** A race on the island: its track (drawn once), its karts where they are */
   private drawRace(
     ctx: CanvasRenderingContext2D,
@@ -317,6 +375,10 @@ export class HubMinimapComponent implements OnDestroy {
       track = this.raceTrack = { id: course.id, image, frame };
     }
     ctx.drawImage(track.image, 0, 0);
+    const paint = race.game?.minimapPaint?.() ?? null;
+    if (paint) {
+      this.drawPaint(ctx, track.frame, paint);
+    }
     // (Lava Works' low lane under the rising lava: red while it is covered)
     const flooded = race.arena ? null : this.hub.raceFlooded();
     if (flooded) {

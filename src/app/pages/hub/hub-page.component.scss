@@ -501,6 +501,11 @@
   --power-name-left: 50%;
   --power-name-shift: -50%;
 
+  // (the Peinture: its gauge under the pill, the box under both)
+  &.arena-power-paint {
+    top: calc(var(--arena-band-top) + 60px);
+  }
+
   @media (max-width: 760px) and (orientation: portrait) {
     --arena-band-top: max(124px, calc(var(--safe-top, 0px) + 76px));
 

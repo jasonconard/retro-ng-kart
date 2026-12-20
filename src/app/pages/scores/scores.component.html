@@ -81,6 +81,10 @@
       <app-icon [name]="stat.icon" />
       <span class="lap-label">{{ stat.label }}</span>
       <b class="lap-time">{{ stat.value }}</b>
+      @if (stat.stamp) {
+        <span class="spacer"></span>
+        <span class="stamp"><app-icon name="sparkles" />{{ stat.stamp }}</span>
+      }
     </div>
   }
   @if (rewards().length > 0) {

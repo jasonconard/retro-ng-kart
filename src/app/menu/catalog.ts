@@ -507,6 +507,22 @@ export const ARENA_GAMES: ArenaGameInfo[] = [
       { icon: "trophy", value: "3 prises", label: "pour gagner" },
     ],
   },
+  {
+    id: "paint",
+    name: "Peinture",
+    icon: "paint-roller",
+    short: "Peins l'arène aux couleurs de ton équipe.",
+    description:
+      "Deux équipes : ton kart et tes objets peignent le sol. Ta couleur te fait aller plus vite. La plus grande surface gagne.",
+    settings: ["paintDuration", "rivals", "items"],
+    items: true,
+    kind: "Équipes",
+    rules: [
+      { icon: "users", value: "2 équipes", label: "bleus contre rouges" },
+      { icon: "paint-roller", value: "Ta couleur", label: "te fait aller plus vite" },
+      { icon: "trophy", value: "Le plus peint", label: "gagne au chrono" },
+    ],
+  },
 ];
 
 /** Arena settings: the values of each option below */
@@ -515,9 +531,16 @@ export const ARENA_SETTINGS: Setting[] = [
   { id: "duration", label: "Durée", options: ["2 min", "3 min", "5 min"] },
   { id: "rivals", label: "Adversaires", options: ["3", "5", "7"] },
   { id: "items", label: "Objets", options: ["Normaux", "Fous"] },
+  // (the Peinture's own: 1 to 5 min, 2 by default)
+  {
+    id: "paintDuration",
+    label: "Durée",
+    options: ["1 min", "2 min", "3 min", "5 min"],
+  },
 ];
 export const ARENA_HEARTS = [3, 5];
 export const ARENA_DURATIONS = [2, 3, 5].map((minutes) => minutes * 60_000);
+export const PAINT_DURATIONS = [1, 2, 3, 5].map((minutes) => minutes * 60_000);
 export const ARENA_RIVALS = [3, 5, 7];
 
 // ---- Challenges ----

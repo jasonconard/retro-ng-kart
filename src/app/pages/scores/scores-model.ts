@@ -307,6 +307,7 @@ const GAME_NAMES: Record<ArenaGame, string> = {
   virus: "Épidémie",
   zone: "Zone",
   flag: "Drapeau",
+  paint: "Peinture",
 };
 const TEAMS = ["Bleus", "Rouges"];
 
@@ -318,7 +319,10 @@ const STATS: Record<ArenaGame, { icon: string; label: string }> = {
   virus: { icon: "shield", label: "Contacts esquivés" },
   zone: { icon: "target", label: "Zones prises" },
   flag: { icon: "flag", label: "Drapeaux rendus" },
+  paint: { icon: "paint-roller", label: "Peinture posée" },
 };
+/** A stat's unit after its value (the Peinture's m²) */
+const STAT_UNITS: Partial<Record<ArenaGame, string>> = { paint: " m²" };
 
 /** An arena's line: its second cell coloured by a team (the flag) */
 export interface ArenaScoresRow extends ScoresRow {
@@ -330,7 +334,8 @@ export interface ArenaScores {
   heading: ScoresHeading & { title: string };
   rows: ArenaScoresRow[];
   info: string;
-  stat: { icon: string; label: string; value: string } | null;
+  /** `stamp`: a badge beside it (the Peinture: « Meilleur peintre ») */
+  stat: { icon: string; label: string; value: string; stamp?: string } | null;
 }
 
 /** The game's two cells for a kart (its standing; `first`: the winner's) */
@@ -397,6 +402,14 @@ function arenaCells(
       const team = facts.team === 1 ? 1 : 0;
       return {
         main: captures > 0 ? plural(captures, "prise") : "0",
+        side: TEAMS[team],
+        team: team === 1 ? "red" : "blue",
+      };
+    }
+    case "paint": {
+      const team = facts.team === 1 ? 1 : 0;
+      return {
+        main: `${facts.share ?? 0} % de son équipe`,
         side: TEAMS[team],
         team: team === 1 ? "red" : "blue",
       };
@@ -500,6 +513,21 @@ function arenaHeading(
           : "Aucun drapeau ramené";
       break;
     }
+    case "paint": {
+      const [blues, reds] = battle?.teams ?? [0, 0];
+      const mine = facts.team === 1 ? 1 : 0;
+      const winner = blues === reds ? -1 : blues > reds ? 0 : 1;
+      victory = winner === mine;
+      if (winner < 0) {
+        lead = "ÉGALITÉ";
+        title = `ÉGALITÉ ${blues} % – ${reds} %`;
+      } else {
+        lead = `VICTOIRE DES ${TEAMS[winner].toUpperCase()}`;
+        title = `${TEAMS[winner].toUpperCase()} ${Math.max(blues, reds)} % – ${Math.min(blues, reds)} %`;
+      }
+      summary = `Tu as peint ${facts.share ?? 0} % de la surface de ton équipe`;
+      break;
+    }
     default: {
       const kos = `${plural(facts.kos ?? 0, "K.O.").replace("K.O.s", "K.O.")} donné${(facts.kos ?? 0) > 1 ? "s" : ""}`;
       if (facts.outAt !== undefined) {
@@ -558,10 +586,16 @@ export function arenaScores(
     info = `${GAME_NAMES[game]} · ${minutes} min`;
   } else if (game === "zone") {
     info = "Zone · premier à 5";
-  } else if (game === "flag") {
+  } else if (game === "flag" || game === "paint") {
     const blues = standings.filter((s) => s.facts?.team !== 1).length;
-    info = `Drapeau · ${blues} contre ${count - blues}`;
+    info = `${GAME_NAMES[game]} · ${blues} contre ${count - blues}`;
   }
+  // (the Peinture: the player laid the most paint of all, a badge)
+  const mine = standings.find((s) => s.isPlayer)?.facts?.painted ?? 0;
+  const bestPainter =
+    game === "paint" &&
+    mine > 0 &&
+    standings.every((s) => s.isPlayer || (s.facts?.painted ?? 0) < mine);
   return {
     heading: arenaHeading(result, game, arena),
     rows,
@@ -569,6 +603,10 @@ export function arenaScores(
     stat:
       battle.stat === undefined
         ? null
-        : { ...STATS[game], value: String(battle.stat) },
+        : {
+            ...STATS[game],
+            value: `${battle.stat}${STAT_UNITS[game] ?? ""}`,
+            ...(bestPainter ? { stamp: "MEILLEUR PEINTRE" } : {}),
+          },
   };
 }

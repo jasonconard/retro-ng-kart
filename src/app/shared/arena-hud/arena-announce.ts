@@ -5,7 +5,14 @@ import { ArenaHudState } from "../../engine/arena/arena-hud";
  * time under the timer, its colour saying what it means for the player: gold good for
  * you, red danger, green the epidemic, cyan the zone, blue your team, white neutral.
  */
-export type AnnounceTone = "gold" | "red" | "white" | "green" | "cyan" | "blue";
+export type AnnounceTone =
+  | "gold"
+  | "red"
+  | "white"
+  | "green"
+  | "cyan"
+  | "blue"
+  | "paint";
 
 export interface Announcement {
   /** What happened (a new one replaces the shown one, the same one doesn't) */
@@ -220,6 +227,33 @@ export function announce(
       }
       return null;
     }
+    case "paint": {
+      if (prev.game !== "paint") {
+        return null;
+      }
+      // (the lead changing hands)
+      const [blues, reds] = next.shares;
+      const [wasBlues, wasReds] = prev.shares;
+      if (blues > reds && wasBlues <= wasReds && wasBlues + wasReds > 0) {
+        return {
+          id: `paint-blues-${blues}`,
+          icon: "trophy",
+          text: `Les bleus passent devant · ${blues} %`,
+          short: "Les bleus devant",
+          tone: "blue",
+        };
+      }
+      if (reds > blues && wasReds <= wasBlues && wasBlues + wasReds > 0) {
+        return {
+          id: `paint-reds-${reds}`,
+          icon: "siren",
+          text: `Les rouges passent devant · ${reds} %`,
+          short: "Les rouges devant",
+          tone: "red",
+        };
+      }
+      return null;
+    }
   }
 }
 
@@ -260,6 +294,25 @@ export function standing(
             icon: "zap",
             text: "Fonce dans la zone !",
             tone: "cyan",
+          }
+        : null;
+    case "paint":
+      if (state.ground === "own") {
+        return {
+          id: "paint-own",
+          icon: "paint-roller",
+          text: "Sur ta peinture · vitesse +",
+          short: "Ta peinture · vitesse +",
+          tone: "paint",
+        };
+      }
+      return state.ground === "rival"
+        ? {
+            id: "paint-rival",
+            icon: "paint-roller",
+            text: "Sur la peinture rouge · vitesse −",
+            short: "Peinture rouge · vitesse −",
+            tone: "red",
           }
         : null;
     case "flag":

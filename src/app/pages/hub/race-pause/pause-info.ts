@@ -65,6 +65,14 @@ export const ARENA_RECAPS: Record<ArenaGame, PauseChip[]> = {
     { icon: "zap", text: "Touché ou percuté par un rouge : tu le lâches" },
     { icon: "trophy", text: "3 prises pour gagner, sinon le plus de prises" },
   ],
+  paint: [
+    { icon: "paint-roller", text: "Ton kart et tes objets peignent le sol" },
+    {
+      icon: "zap",
+      text: "Plus vite sur ta couleur, ralenti sur celle des rouges",
+    },
+    { icon: "trophy", text: "Au chrono, la plus grande surface gagne" },
+  ],
 };
 
 /** The game's name, as the catalog has it (« Bataille ») */
@@ -140,6 +148,14 @@ function arenaChips(state: ArenaHudState | null): PauseChip[] {
           text: `Bleus ${state.scores[0]} – ${state.scores[1]} Rouges`,
         },
         ...(state.carrying ? [{ icon: "flag", text: "Tu portes le drapeau" }] : []),
+      ];
+    case "paint":
+      return [
+        {
+          icon: "paint-roller",
+          text: `Bleus ${state.shares[0]} % – ${state.shares[1]} % Rouges`,
+        },
+        { icon: "brush", text: `Tu as peint ${state.mine} % de l'arène` },
       ];
     default:
       return [];
