@@ -803,17 +803,23 @@ $under-bar: calc(#{$top} + var(--bar) - 2px);
 
 // An arena game on a touch screen: the arena HUD (shared/arena-hud) off the map, which
 // is top left here (not on the mock-ups' right). Its left column (its pilots, its
-// board) under it; a phone in landscape, too short for that, beside it, under the
-// timer's pill. Upright, the band too (its pill is wider than the room beside the
-// map). The map on the right (buttons on the left) or hidden: their own places.
+// board) under it; a phone in landscape, too short for that, beside it, its top on
+// the map's (right under the bar: the timer's pill, in the middle, leaves it room, the
+// news under it kept between the columns; the wider pills (teams, the Bombe's
+// holder) don't: arena-hud keeps those columns under them). Upright, the
+// band too (its pill is wider than the room beside the map). The map on the right
+// (buttons on the left) or hidden: their own places.
 .hub.touch:not(.buttons-left):not(.map-off) {
   --arena-map-left: 1;
   --arena-map-bottom: calc(#{$under-bar} + var(--map));
   --arena-col-top: calc(#{$under-bar} + var(--map) + 12px);
 
   @media (max-height: 520px) and (min-width: 740px) and (orientation: landscape) {
-    // (initial: arena-hud's own top, under the pill)
-    --arena-col-top: initial;
+    --arena-col-top: #{$under-bar};
+    // (the band's news between the columns, on two lines if need be: the pilots'
+    // column 190px wide, 8px off it, on both sides to keep it in the middle)
+    --arena-band-side: calc(#{$left} + var(--map) + 12px + 198px);
+    --arena-news-wrap: normal;
     --arena-col-left: calc(#{$left} + var(--map) + 12px);
   }
 }
