@@ -39,6 +39,11 @@ export interface SweepOptions {
   frames?: number;
   /** Frames drawn and not measured after a step's change (the GPU settling) */
   settle?: number;
+  /**
+   * Frames drawn and not measured before the first step (the panel just opened, the
+   * device's clocks rising: the first reference read 25 ms then 17 ms on iPad)
+   */
+  warmup?: number;
   /** Only the steps whose name holds one of these (« résolution », « sol »...) */
   only?: readonly string[];
   /** Told at each step (the panel's progress) */
@@ -49,6 +54,8 @@ export interface SweepOptions {
 export interface SweepRow {
   step: string;
   result: HubPerfResult;
+  /** The renderer's pixel ratio during the step (its resolution) */
+  ratio?: number;
 }
 
 /** The sweep's steps: the reference, nothing drawn, the passes, each layer, the resolutions */
@@ -84,6 +91,7 @@ export async function runPerfSweep(
 ): Promise<string> {
   const frames = options.frames ?? 120;
   const settle = options.settle ?? 30;
+  const warmup = options.warmup ?? 180;
   const layers = host.layers();
   const only = options.only ?? [];
   const steps = sweepSteps(
@@ -98,12 +106,12 @@ export async function runPerfSweep(
     for (const [k, { step, config }] of steps.entries()) {
       options.progress?.(k, steps.length, step);
       host.configure(config);
-      await host.measure(settle);
+      await host.measure(k === 0 ? Math.max(settle, warmup) : settle);
       const result = await host.measure(frames);
       if (!result) {
         return "Île absente : rien mesuré.";
       }
-      rows.push({ step, result });
+      rows.push({ step, result, ratio: host.ratio() });
     }
   } finally {
     host.configure(null);
@@ -135,9 +143,9 @@ export function sweepReport(
     "",
     "ms entre 2 images : médiane / 95 % / part > 20 ms · fps · rendu CPU · travail JS" +
       (gpu ? " · GPU" : "") +
-      " · dessins"
+      " · dessins · résolution"
   );
-  for (const { step, result } of rows) {
+  for (const { step, result, ratio } of rows) {
     const i = result.interval;
     lines.push(
       `${step.padEnd(28)} ${fixed(i.median)} / ${fixed(i.p95)} / ${Math.round(
@@ -148,7 +156,8 @@ export function sweepReport(
           3
         )} % · ${String(result.fps).padStart(3)} · ${fixed(result.cpu)} · ${fixed(result.work)}` +
         (gpu ? ` · ${result.gpu === null ? "—" : fixed(result.gpu)}` : "") +
-        ` · ${result.drawCalls}`
+        ` · ${result.drawCalls}` +
+        (ratio === undefined ? "" : ` · ×${ratio.toFixed(2)}`)
     );
   }
   return lines.join("\n");
