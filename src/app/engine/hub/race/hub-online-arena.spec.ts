@@ -628,6 +628,20 @@ describe("Arena games together (online)", () => {
     for (const guest of guests) {
       expect(Math.abs(meteors(guest) - meteors(host))).toBeLessThanOrEqual(2);
     }
+    // (the safe zone's red dome, shrinking: the same on every side)
+    const domeOf = (s: Side) => {
+      const game = s.battle.game as unknown as {
+        render(now: number): void;
+        dome: { radius: number };
+      };
+      game.render(time);
+      return game.dome.radius;
+    };
+    const radius = domeOf(host);
+    expect(radius).toBeLessThan(host.battle.arena.arena.radius - 1);
+    for (const guest of guests) {
+      expect(domeOf(guest)).toBeCloseTo(radius, 0);
+    }
     // A guest crushed (the host's word): out on every side
     host.battle.knockOut(host.kart(guests[1].id), time);
     run(10);
@@ -846,6 +860,22 @@ describe("Arena games together (online)", () => {
     expect(guests[1].battle.game?.carries?.(guests[1].kart(guests[0].id))).toBe(
       true
     );
+    // Each team holding the other's flag: neither can score, every HUD says so
+    flag.flags[1].carrier = host.battle.player;
+    run(10);
+    expect(guests[0].battle.hud(time).battle?.game).toMatchObject({
+      carrying: true,
+      stolen: true,
+      blocked: true,
+    });
+    expect(guests[1].battle.hud(time).battle?.game).toMatchObject({
+      carrying: false,
+      blocked: false,
+    });
+    expect(host.battle.hud(time).battle?.game).toMatchObject({
+      blocked: true,
+    });
+    flag.flags[1].carrier = null;
     // A capture by the reds: their third, over
     flag.flags[0].carrier = null;
     flag.scores[1] = 3;

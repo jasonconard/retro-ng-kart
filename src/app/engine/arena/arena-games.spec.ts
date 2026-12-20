@@ -97,6 +97,34 @@ describe("VirusMode", () => {
     expect(virus.over()).toBe(true);
     expect(virus.outcome(false).title).toBe("Victoire des contaminés !");
   });
+
+  it("surrounds a healthy kart: one chases, one cuts its way, one comes from the middle", () => {
+    // The healthy player at (100, 0) heading +y; three infected AIs round it
+    const player = kart(100, 0, false);
+    player.angle = 0;
+    player.speed = 1.5;
+    const hunters = [kart(60, -10), kart(170, -40), kart(40, 60)];
+    const racers = [player, ...hunters];
+    const virus = new VirusMode(host(racers));
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    virus.tick(0);
+    vi.restoreAllMocks();
+    for (const hunter of hunters.slice(1)) {
+      virus.contact(hunters[0], hunter, 10);
+    }
+    const targets = hunters.map((hunter) => virus.aiTarget(hunter, 20));
+    // (the nearest: just ahead of it; the next: further along its way; the third:
+    // between it and the middle, the prey pushed toward the wall)
+    expect(targets[0].y).toBeCloseTo(21);
+    expect(targets[1].y).toBeGreaterThan(40);
+    expect(targets[1].x).toBeCloseTo(100);
+    expect(targets[2].x).toBeLessThan(100);
+    expect(targets[2].x).toBeCloseTo(45);
+    // (the same plan asked again: the same targets)
+    expect(hunters.map((hunter) => virus.aiTarget(hunter, 20))).toEqual(
+      targets
+    );
+  });
 });
 
 describe("ZoneMode", () => {
@@ -133,6 +161,33 @@ describe("FlagMode", () => {
     flag.tick(0);
     flag.contact(player, red, 10);
     expect(flag.status()).toBe("Bleus 0 – 0 Rouges");
+  });
+
+  it("can't score while the enemies hold its own flag, scores once it is back", () => {
+    // Blue: the player and the third kart; red: the second, on the blues' base
+    const player = kart(150, 0, false);
+    const red = kart(-150, 0);
+    const blue = kart(0, 100);
+    const flag = new FlagMode(host([player, red, blue]));
+    flag.tick(0);
+    expect(flag.hud().carrying).toBe(true);
+    expect(flag.hud().stolen).toBe(true);
+    // Home with the reds' flag, its own away: no point, the HUD says why
+    red.x = 0;
+    player.x = -150;
+    flag.tick(16);
+    expect(flag.status()).toContain("récupère ton drapeau");
+    expect(flag.hud()).toMatchObject({ scores: [0, 0], blocked: true });
+    // (its AI would circle its base, waiting)
+    const wait = flag.aiTarget(player, 16);
+    expect(Math.hypot(wait.x + 150, wait.y)).toBeCloseTo(36);
+    // The red carrier hit: the blues' flag dropped, a blue touches it: home
+    flag.hit(red, null, 20);
+    blue.x = red.x;
+    blue.y = red.y;
+    flag.tick(32);
+    expect(flag.hud().blocked).toBe(false);
+    expect(flag.status()).toBe("Bleus 1 – 0 Rouges");
   });
 });
 

@@ -316,6 +316,16 @@ export function standing(
           }
         : null;
     case "flag":
+      if (state.blocked) {
+        // (its own flag away: no capture until it is back home)
+        return {
+          id: "flag-blocked",
+          icon: "flag",
+          text: "Ton drapeau est volé · récupère-le d'abord",
+          short: "Récupère ton drapeau",
+          tone: "red",
+        };
+      }
       return state.carrying
         ? {
             id: "flag-carrying",

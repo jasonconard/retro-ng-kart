@@ -61,7 +61,10 @@ export const ARENA_RECAPS: Record<ArenaGame, PauseChip[]> = {
     { icon: "timer", text: "Au chrono, le plus de points gagne" },
   ],
   flag: [
-    { icon: "flag", text: "Vole le drapeau rouge, ramène-le à ta base" },
+    {
+      icon: "flag",
+      text: "Ramène le drapeau rouge à ta base, le tien à sa place",
+    },
     { icon: "zap", text: "Touché ou percuté par un rouge : tu le lâches" },
     { icon: "trophy", text: "3 prises pour gagner, sinon le plus de prises" },
   ],

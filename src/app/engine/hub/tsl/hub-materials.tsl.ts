@@ -60,6 +60,7 @@ import type {
   HubUniformsMaterial,
   MirrorUniforms,
   PadColumnLook,
+  SafeDomeUniforms,
   ShaftRayShape,
   ShaftRayUniforms,
   WadeUniforms,
@@ -144,10 +145,7 @@ const DRIFT = 0.3;
 export function domeMaterial(
   uniforms: DomeUniforms
 ): HubUniformsMaterial<DomeUniforms> {
-  const uTime = uniformOf<F>("uTime", uniforms.uTime);
   const uShow = uniformOf<F>("uShow", uniforms.uShow);
-  const uColor = uniformOf<V3>("uColor", uniforms.uColor);
-  const uGlow = uniformOf<V3>("uGlow", uniforms.uGlow);
   const aGround = attribute("aGround", "float") as unknown as F;
   // (rising out of the ground, sinking back into it)
   const position = vec3(
@@ -158,8 +156,50 @@ export function domeMaterial(
   const vertex = cameraProjectionMatrix.mul(
     modelViewMatrix.mul(vec4(position, 1))
   );
+  return domeLook(uniforms, uShow, vertex, null, "hub-dome");
+}
+
+/**
+ * The Survie's safe zone (engine/arena/safe-dome.ts): the dome's look on a ring of
+ * radius 1 (its vertices' x, y: their direction from its middle; z: their height),
+ * set at `uRadius` (map px) less its lean in the vertex stage, its bricks as long
+ * at any radius (`aWall`'s x: the angle round it, times the radius)
+ */
+export function safeDomeMaterial(
+  uniforms: SafeDomeUniforms
+): HubUniformsMaterial<SafeDomeUniforms> {
+  const uShow = uniformOf<F>("uShow", uniforms.uShow);
+  const uRadius = uniformOf<F>("uRadius", uniforms.uRadius);
+  const aLean = attribute("aLean", "float") as unknown as F;
+  const reach = max(uRadius.sub(aLean), 1);
+  const position = vec3(
+    positionGeometry.x.mul(reach),
+    positionGeometry.y.mul(reach),
+    positionGeometry.z.mul(uShow)
+  );
+  const vertex = cameraProjectionMatrix.mul(
+    modelViewMatrix.mul(vec4(position, 1))
+  );
+  return domeLook(uniforms, uShow, vertex, uRadius, "hub-safe-dome");
+}
+
+/**
+ * The domes' wall: a lattice of bricks drifting up, a glow at its foot, a slow wave
+ * going up (`span`: its `aWall` x times this, the safe zone's radius)
+ */
+function domeLook<U extends DomeUniforms>(
+  uniforms: U,
+  uShow: F,
+  vertex: Node,
+  span: F | null,
+  name: string
+): HubUniformsMaterial<U> {
+  const uTime = uniformOf<F>("uTime", uniforms.uTime);
+  const uColor = uniformOf<V3>("uColor", uniforms.uColor);
+  const uGlow = uniformOf<V3>("uGlow", uniforms.uGlow);
   const fragment = Fn(() => {
-    const wall = varying(attribute("aWall", "vec2"), "vWall") as unknown as V2;
+    const read = varying(attribute("aWall", "vec2"), "vWall") as unknown as V2;
+    const wall = span ? vec2(read.x.mul(span), read.y) : read;
     const fade = varying(attribute("aFade", "float"), "vFade") as unknown as F;
     // (rows of bricks, every other one shifted by half, drifting up)
     const g = wall.div(vec2(BRICK * 2, BRICK)).toVar();
@@ -187,7 +227,7 @@ export function domeMaterial(
     );
     return vec4(color, min(alpha, 0.92));
   })();
-  const material = bareMaterial(uniforms, vertex, fragment, "hub-dome");
+  const material = bareMaterial(uniforms, vertex, fragment, name);
   material.transparent = true;
   material.depthWrite = false;
   material.side = DoubleSide;
@@ -482,6 +522,7 @@ export function faunaSeedMaterial(foot: IUniform<Vector2>): Material {
 /** The TSL materials, as the island's modules ask for them (hub-node-materials.ts) */
 export const HUB_NODE_MATERIALS: HubNodeMaterials = {
   dome: domeMaterial,
+  safeDome: safeDomeMaterial,
   shaftRay: shaftRayMaterial,
   mirrorQuad: mirrorQuadMaterial,
   padColumn: padColumnMaterial,

@@ -497,7 +497,7 @@ export const ARENA_GAMES: ArenaGameInfo[] = [
     icon: "flag",
     short: "Vole le drapeau, ramène-le à ta base.",
     description:
-      "Deux équipes : vole le drapeau adverse et ramène-le à ta base. 3 prises pour gagner.",
+      "Deux équipes : vole le drapeau adverse et ramène-le à ta base, le tien à sa place. 3 prises pour gagner.",
     settings: ["duration", "rivals", "items"],
     items: true,
     kind: "Équipes",

@@ -81,6 +81,8 @@ export interface FlagHud {
   stolen: boolean;
   /** The blues' flag lying away from its base */
   dropped: boolean;
+  /** The player carries the reds' flag, its own away: it can't score yet */
+  blocked: boolean;
   /** The player's base: its distance (map px) */
   baseDistance: number;
   /** Reds near the player while it carries the flag */

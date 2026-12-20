@@ -17,6 +17,7 @@ import { hubNodes, setHubNodes } from "../hub-node-materials";
 import { shaftRay } from "../hub-shaft-ray";
 import { wadeSprite } from "../hub-wade";
 import { HubDome } from "../race/hub-dome";
+import { SafeDome } from "../../arena/safe-dome";
 import {
   HUB_NODE_MATERIALS,
   domeMaterial,
@@ -24,6 +25,7 @@ import {
   farHoleLit,
   mirrorQuadMaterial,
   padColumnMaterial,
+  safeDomeMaterial,
   shaftRayMaterial,
   wadeNodes,
 } from "./hub-materials.tsl";
@@ -113,6 +115,19 @@ describe("the island's isolated materials in TSL", () => {
     dome.render(2000);
     expect(dome.mesh.material.uniforms.uShow.value).toBeGreaterThan(0.99);
     expect(dome.mesh.material.uniforms.uTime.value).toBeCloseTo(1);
+    // (the Survie's safe zone: its radius, its rise, nothing made a frame)
+    const safe = new SafeDome(parent);
+    const uniforms = safe.mesh.material.uniforms;
+    safe.render(1000, 100, 200, 30, 180, 4);
+    safe.render(3000, 100, 200, 30, 120, 6);
+    expect(uniforms.uRadius.value).toBe(120);
+    expect(uniforms.uShow.value).toBeGreaterThan(0.99);
+    expect(uniforms.uTime.value).toBe(6);
+    expect(safe.mesh.position.toArray()).toEqual([100, -200, 30]);
+    expect(
+      (safe.mesh.material as unknown as { isNodeMaterial: boolean })
+        .isNodeMaterial
+    ).toBe(true);
   });
 
   describe.each(BACKENDS)("compiled for %s", (backend) => {
@@ -128,6 +143,22 @@ describe("the island's isolated materials in TSL", () => {
       const out = compileMaterial(material, geometry, backend);
       expect(out.vertex).toContain("aGround");
       expect(out.fragment).toMatch(/uShow/);
+      expect(out.fragment).toMatch(/smoothstep/);
+    });
+
+    it("the Survie's safe zone (the dome's bricks, set at its radius)", () => {
+      const material = safeDomeMaterial({
+        uTime: { value: 0 },
+        uShow: { value: 0 },
+        uColor: { value: new Color(0xb0_1c_14) },
+        uGlow: { value: new Color(0xff_8a_5a) },
+        uRadius: { value: 200 },
+      });
+      const geometry = new SafeDome(new Object3D()).mesh.geometry;
+      const out = compileMaterial(material, geometry, backend);
+      expect(out.vertex).toContain("aLean");
+      expect(out.vertex).toMatch(/uRadius/);
+      expect(out.fragment).toMatch(/uRadius/);
       expect(out.fragment).toMatch(/smoothstep/);
     });
 

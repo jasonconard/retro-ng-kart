@@ -1,11 +1,8 @@
-import { ArenaMarker, SurvivalHud, hudKart, seconds } from "./arena-hud";
+import { SurvivalHud, hudKart } from "./arena-hud";
 import {
-  AdditiveBlending,
   Object3D,
   BufferGeometry,
   CircleGeometry,
-  CylinderGeometry,
-  DoubleSide,
   Mesh,
   MeshBasicMaterial,
   RingGeometry,
@@ -28,6 +25,7 @@ import {
 import { isNumber, tenth } from "./arena-sync";
 import { Puffs } from "./fx";
 import { formatTime } from "./format";
+import { SafeDome } from "./safe-dome";
 
 /** A meteor's fall (ms), where it comes from (map pixels aside, world units up) */
 const FALL = 1700;
@@ -37,8 +35,6 @@ const FROM_HIGH = 230;
 const BLAST = 15;
 const REACH_HEIGHT = 6;
 const MARKER = 14;
-/** The impacts' countdowns shown, the nearest */
-const IMPACT_MARKS = 4;
 /** Time between two meteors (ms): at the start, at the end */
 const EVERY_START = 650;
 const EVERY_END = 180;
@@ -75,7 +71,7 @@ interface Meteor {
 
 /**
  * Survival: meteors fall on the arena, more often on its middle (the karts are pushed
- * to take risks), and the safe zone shrinks (a red wall): outside it, the meteors aim
+ * to take risks), and the safe zone shrinks (a red dome: safe-dome.ts): outside it, the meteors aim
  * at you. Crushed: out. The last one standing (or all the survivors at the end) wins.
  * Online, the host draws the meteors and crushes the karts; the guests are told the
  * meteors falling (`snapshot`, `follow`), their blasts shown, the knock-outs the host's.
@@ -83,7 +79,7 @@ interface Meteor {
 export class SurvivalMode implements ArenaMode {
   private readonly meteors: Meteor[] = [];
   private readonly geometry: BufferGeometry;
-  private readonly wall: Mesh;
+  private readonly dome: SafeDome;
   private readonly puffs: Puffs;
   private next = 0;
   /** The meteors that landed near the player and missed it (counted only) */
@@ -103,20 +99,9 @@ export class SurvivalMode implements ArenaMode {
     b.blob([1, 0.6, 0.5], 5.2, 5.2, "#ff8a2a", 0.4, true);
     this.geometry = b.mesh()?.geometry ?? new BufferGeometry();
     this.puffs = new Puffs(host.scene);
-    // The safe zone's edge: a red wall of light (radius 1, scaled)
-    this.wall = new Mesh(
-      new CylinderGeometry(1, 1, 14, 64, 1, true),
-      new MeshBasicMaterial({
-        color: 0xff_3a_1a,
-        transparent: true,
-        opacity: 0.32,
-        depthWrite: false,
-        side: DoubleSide,
-        blending: AdditiveBlending,
-      })
-    );
-    this.wall.rotation.x = Math.PI / 2;
-    host.scene.add(this.wall);
+    // The safe zone's edge: a red dome in the arena's, shrinking with it (in the
+    // scene from the start: compiled with the race's)
+    this.dome = new SafeDome(host.scene);
   }
 
   /** The safe zone's radius at this time */
@@ -297,15 +282,15 @@ export class SurvivalMode implements ArenaMode {
 
   render(now: number) {
     const { arena } = this.host;
-    this.wall.scale.set(this.radius, 1, this.radius);
     // (its foot on the floor's middle: the island's arenas lie high)
-    this.wall.position.set(
+    this.dome.render(
+      now,
       arena.x,
-      -arena.y,
-      this.host.heightAt(arena.x, arena.y) + 4
+      arena.y,
+      this.host.heightAt(arena.x, arena.y),
+      this.radius,
+      this.host.elapsed(now) / 1000
     );
-    (this.wall.material as MeshBasicMaterial).opacity =
-      0.13 + 0.06 * Math.sin(now / 200);
     for (const meteor of this.meteors) {
       const t = (now - meteor.launch) / FALL;
       const ground = this.host.heightAt(meteor.x, meteor.y);
@@ -430,26 +415,6 @@ export class SurvivalMode implements ArenaMode {
     };
   }
 
-  /** The impacts to come nearest the player, their time left */
-  markers(now: number): ArenaMarker[] {
-    const player = this.host.player;
-    return [...this.meteors]
-      .sort(
-        (a, b) =>
-          Math.hypot(a.x - player.x, a.y - player.y) -
-          Math.hypot(b.x - player.x, b.y - player.y)
-      )
-      .slice(0, IMPACT_MARKS)
-      .map((meteor) => ({
-        kind: "meteor" as const,
-        x: meteor.x,
-        y: meteor.y,
-        z: 2,
-        label: `${seconds(meteor.launch + FALL - now)} s`,
-        radius: MARKER,
-      }));
-  }
-
   board(): ArenaBoardRow[] {
     return this.ranking().map((racer) => ({
       name: racer.name,
@@ -553,9 +518,10 @@ export class SurvivalMode implements ArenaMode {
     }
     shiftWander(this.wander, waited);
     this.puffs.shift(waited);
+    this.dome.shift(waited);
   }
 
-  /** A meteor, its shadow, the puffs (the wall is in the scene from the start) */
+  /** A meteor, its shadow, the puffs (the dome is in the scene from the start) */
   samples(): Object3D[] {
     const { mesh, marker } = this.meteorMeshes();
     mesh.visible = true;
@@ -567,9 +533,7 @@ export class SurvivalMode implements ArenaMode {
       this.host.scene.remove(meteor.mesh, meteor.marker);
     }
     this.meteors.length = 0;
-    this.host.scene.remove(this.wall);
-    this.wall.geometry.dispose();
-    (this.wall.material as MeshBasicMaterial).dispose();
+    this.dome.dispose();
     this.geometry.dispose();
     this.puffs.dispose();
   }

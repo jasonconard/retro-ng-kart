@@ -416,7 +416,13 @@ describe("Arena games on the island", () => {
     expect(game?.carries?.(player)).toBe(false);
     // Taken again (once its cool-down is over), brought home: a capture
     run(battle, 80);
+    // (the blues' flag at home each time: no capture while the reds hold it)
+    const flags = game as unknown as {
+      flags: unknown[];
+      home(flag: unknown): void;
+    };
     for (let capture = 0; capture < FLAG_CAPTURES && !battle.over; capture++) {
+      flags.home(flags.flags[0]);
       player.spinUntil = -1;
       player.x = player.prevX = redBase.x;
       player.y = player.prevY = redBase.y;
