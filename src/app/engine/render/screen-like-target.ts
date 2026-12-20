@@ -28,6 +28,49 @@ interface RendererLike {
   backend: object;
 }
 
+/** The targets made like the screen (likeScreen) */
+const SCREEN_LIKE = new WeakSet<object>();
+
+/** three's render contexts (internal: looked for, never assumed) */
+interface ContextsInsides {
+  get?: (
+    target: object | null,
+    mrt?: unknown,
+    depth?: number,
+    camera?: unknown
+  ) => { stateKey?: string };
+}
+
+/** The render contexts already sharing the screen's builds */
+const SHARING = new WeakSet<object>();
+
+/**
+ * The materials' TSL builds of a target made like the screen shared with the screen's:
+ * three keys a build by its render context's state (the target's formats, « default »
+ * for the screen), so each material was built again for the mirror, the photo, the
+ * blur (the loading's TSL a good deal longer) for the same shaders, the same pipelines.
+ * Their context's state is the screen's: one build for both.
+ */
+function shareScreenBuilds(renderer: object) {
+  const contexts = (renderer as { _renderContexts?: ContextsInsides })
+    ._renderContexts;
+  const get = contexts?.get;
+  if (!contexts || !get || SHARING.has(contexts)) {
+    return;
+  }
+  SHARING.add(contexts);
+  contexts.get = (target, mrt = null, depth = 0, camera = null) => {
+    const context = get.call(contexts, target, mrt, depth, camera);
+    if (target && SCREEN_LIKE.has(target)) {
+      const screen = get.call(contexts, null, mrt, depth, camera).stateKey;
+      if (typeof screen === "string") {
+        context.stateKey = screen;
+      }
+    }
+    return context;
+  };
+}
+
 interface BackendInsides {
   isWebGPUBackend?: boolean;
   utils?: { getPreferredCanvasFormat?: () => string };
@@ -46,6 +89,8 @@ export function likeScreen(
   target.depthBuffer = true;
   target.stencilBuffer = true;
   target.texture.colorSpace = renderer.outputColorSpace;
+  SCREEN_LIKE.add(target);
+  shareScreenBuilds(renderer);
   // (WebGPU only: the WebGL 2 backend reads `internalFormat` as a GL format)
   const backend = renderer.backend as BackendInsides;
   const format = backend.isWebGPUBackend

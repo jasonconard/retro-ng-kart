@@ -39,6 +39,33 @@ describe("likeScreen", () => {
   });
 });
 
+describe("Les constructions TSL partagées avec l'écran", () => {
+  it("gives a screen-like target's context the screen's state, not another one's", () => {
+    // (three's contexts: a state by target)
+    const made: Record<string, { stateKey: string }> = {};
+    const contexts = {
+      get: (target: { id: string } | null) => {
+        const key = target ? target.id : "default";
+        made[key] ??= { stateKey: key };
+        return made[key];
+      },
+    };
+    const renderer = {
+      samples: 4,
+      outputColorSpace: "srgb",
+      backend: {},
+      _renderContexts: contexts,
+    };
+    const like = { ...target(), id: "like" };
+    const other = { ...target(), id: "other" };
+    likeScreen(like, renderer);
+    likeScreen(like, renderer);
+    expect(contexts.get(like).stateKey).toBe("default");
+    expect(contexts.get(other).stateKey).toBe("other");
+    expect(contexts.get(null).stateKey).toBe("default");
+  });
+});
+
 describe("bgraToRgba", () => {
   it("swaps red and blue", () => {
     expect([...bgraToRgba(new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]))]).toEqual([

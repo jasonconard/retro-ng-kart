@@ -115,7 +115,17 @@ interface Wrappable {
       promises: Promise<unknown>[] | null
     ) => unknown;
   };
-  _nodes?: { getForRender?: (...args: unknown[]) => unknown };
+  _nodes?: {
+    getForRender?: (...args: unknown[]) => unknown;
+    _createNodeBuilderState?: (builder: BuilderLike) => unknown;
+  };
+}
+
+/** A TSL build done (three's NodeBuilder): its shaders' code */
+interface BuilderLike {
+  vertexShader?: string;
+  fragmentShader?: string;
+  material?: { name?: string; type?: string };
 }
 
 export class HubCompileWatch {
@@ -127,6 +137,14 @@ export class HubCompileWatch {
   ready = 0;
   /** TSL builds' time on the main thread during the loading (ms) */
   loadingNodeMs = 0;
+  /**
+   * TSL builds during the loading, and those whose shaders were already built (another
+   * material of the same code: built for nothing), by material
+   */
+  loadingBuilds = 0;
+  loadingSameBuilds = 0;
+  readonly sameBuilds = new Map<string, number>();
+  private readonly codes = new Set<string>();
   private playing = false;
   private since = 0;
   private backend: CompileStats["backend"] = "?";
@@ -189,6 +207,28 @@ export class HubCompileWatch {
           this.loadingNodeMs += performance.now() - start;
         }
         return result;
+      };
+    }
+    const state = nodes?._createNodeBuilderState;
+    if (nodes && state) {
+      this.loadingBuilds = 0;
+      this.loadingSameBuilds = 0;
+      this.sameBuilds.clear();
+      this.codes.clear();
+      nodes._createNodeBuilderState = (builder: BuilderLike) => {
+        if (!this.playing) {
+          this.loadingBuilds++;
+          const code = `${builder.vertexShader ?? ""}\n${builder.fragmentShader ?? ""}`;
+          if (this.codes.has(code)) {
+            this.loadingSameBuilds++;
+            const name =
+              builder.material?.name || builder.material?.type || "?";
+            this.sameBuilds.set(name, (this.sameBuilds.get(name) ?? 0) + 1);
+          } else {
+            this.codes.add(code);
+          }
+        }
+        return state.call(nodes, builder);
       };
     }
   }

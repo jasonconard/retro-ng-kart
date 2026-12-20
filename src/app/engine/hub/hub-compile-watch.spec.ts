@@ -23,6 +23,36 @@ function fakeRenderer() {
 }
 
 describe("HubCompileWatch: what the renderer compiles while playing", () => {
+  it("counts the loading's TSL builds, and those of a code already built", () => {
+    const states: unknown[] = [];
+    const nodes = {
+      getForRender: () => "nodes",
+      _createNodeBuilderState: (builder: unknown) => {
+        states.push(builder);
+        return "state";
+      },
+    };
+    const watch = new HubCompileWatch();
+    watch.attach({ backend: {}, _nodes: nodes } as unknown as HubRenderer);
+    const build = (code: string, name: string) =>
+      nodes._createNodeBuilderState({
+        vertexShader: code,
+        fragmentShader: code,
+        material: { name },
+      });
+    expect(build("a", "rock")).toBe("state");
+    build("b", "tree");
+    build("a", "bush");
+    expect(states.length).toBe(3);
+    expect(watch.loadingBuilds).toBe(3);
+    expect(watch.loadingSameBuilds).toBe(1);
+    expect([...watch.sameBuilds]).toEqual([["bush", 1]]);
+    // (while playing: not counted)
+    watch.loaded();
+    build("a", "rock");
+    expect(watch.loadingBuilds).toBe(3);
+  });
+
   it("counts the pipelines made at once or in the background, from the load's end", () => {
     const { renderer, made } = fakeRenderer();
     const watch = new HubCompileWatch();

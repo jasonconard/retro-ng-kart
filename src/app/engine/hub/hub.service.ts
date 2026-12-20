@@ -4939,8 +4939,16 @@ export class HubService implements HubDebugHost {
       `Matériaux : ${compile?.pipelines ?? "?"} pipelines préparés en ${
         compile ? (compile.ms / 1000).toFixed(1) : "?"
       } s · ${pipelines?.caches?.size ?? "?"} pipelines, ${programs} shaders en tout · ` +
-        `TSL ${(this.compileWatch.loadingNodeMs / 1000).toFixed(1)} s · ` +
+        `TSL ${(this.compileWatch.loadingNodeMs / 1000).toFixed(1)} s ` +
+        `(${this.compileWatch.loadingBuilds} constructions, ${this.compileWatch.loadingSameBuilds} en double) · ` +
         `en jeu : ${watched.sync} compilations, ${watched.hitches} saccades`,
+      ...(this.compileWatch.sameBuilds.size > 0
+        ? [
+            `TSL en double : ${[...this.compileWatch.sameBuilds]
+              .map(([name, count]) => `${name} ${count}`)
+              .join(", ")}`,
+          ]
+        : []),
     ];
   }
 
