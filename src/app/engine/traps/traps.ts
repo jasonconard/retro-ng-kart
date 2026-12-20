@@ -227,6 +227,8 @@ export class Traps implements TrapFx {
   private time = 0;
   /** The traps' meshes (and puffs): their own group, lit together (setLight) */
   readonly scene = new Group();
+  /** One puff of each kind, hidden (compiled with the traps) */
+  private readonly puffSamples: Mesh[] = [];
 
   constructor(
     private readonly parent: Scene,
@@ -260,6 +262,13 @@ export class Traps implements TrapFx {
           );
         }
       }
+    }
+    // (one puff of each kind, hidden: their materials compiled with the traps' (the
+    // island's warm-up, hub-features.ts), not at the first blast, a hitch)
+    for (const sample of this.puffs.samples()) {
+      sample.visible = false;
+      this.puffSamples.push(sample);
+      this.scene.add(sample);
     }
   }
 
@@ -446,6 +455,9 @@ export class Traps implements TrapFx {
     }
     this.squashed.clear();
     this.puffs.dispose();
+    for (const sample of this.puffSamples) {
+      (sample.material as MeshBasicMaterial).dispose();
+    }
     this.parent.remove(this.scene);
   }
 
