@@ -46,5 +46,13 @@ export const routes: Routes = [
         (m) => m.SettingsComponent
       ),
   },
+  {
+    // Page cachée, liée nulle part : les modèles du jeu (un outil de travail)
+    path: "debug/models",
+    loadComponent: () =>
+      import("./pages/debug-models/debug-models.component").then(
+        (m) => m.DebugModelsComponent
+      ),
+  },
   { path: "**", redirectTo: "" },
 ];

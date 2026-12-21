@@ -19729,6 +19729,11 @@ export function faunaReach(type: string): number {
   return FAUNA[type]?.reach ?? 0;
 }
 
+/** Les types de décor qui ont un modèle (MODELS) et la faune (FAUNA) : /debug/models */
+export function propTypeNames(): { models: string[]; fauna: string[] } {
+  return { models: Object.keys(MODELS), fauna: Object.keys(FAUNA) };
+}
+
 /**
  * The mesh slot a prop of `type` is drawn in (HubProps), `d2` its squared distance to
  * the kart: its poorer model's (`types + type`) beyond `farFrom` if it has one
