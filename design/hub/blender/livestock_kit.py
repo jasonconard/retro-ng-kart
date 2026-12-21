@@ -225,7 +225,8 @@ def sheep(x):
     for s in (-1, 1):
         # (the ears out sideways)
         a.tri((s * 0.9, 4.0, 6.2), (s * 0.9, 4.6, 6.0), (s * 2.3, 4.0, 5.7), 2)
-    a.legs((-1.5, 1.5), (-2.8, 2.4), 2.8, 0.45, 2, foot=3)
+    # (their tops well into the wool: no daylight between legs and body)
+    a.legs((-1.4, 1.4), (-2.6, 2.1), 4.2, 0.45, 2, foot=3)
     return a.finish("Livestock_sheep", SHEEP, x)
 
 
@@ -254,7 +255,8 @@ def cow(x, palette, name, patches):
     # (the tail down the rump, its tuft)
     a.quad((-0.15, -5.85, 6.6), (0.15, -5.85, 6.6), (0.12, -6.1, 3.6), (-0.12, -6.1, 3.6), 0)
     a.tri((0, -6.05, 3.9), (-0.45, -6.15, 2.8), (0.45, -6.15, 2.8), 3)
-    a.legs((-1.6, 1.6), (-3.4, 2.6), 4.0, 0.68, 3)
+    # (their tops well into the belly: no daylight between legs and body)
+    a.legs((-1.3, 1.3), (-3.0, 2.1), 5.0, 0.68, 3)
     return a.finish(name, palette, x)
 
 
@@ -280,7 +282,8 @@ def pig(x):
     t = [(0, -4.9, 4.9), (0.6, -5.5, 5.3), (0.0, -5.95, 5.7), (-0.6, -5.5, 6.1), (0.05, -5.2, 6.5)]
     for k in range(len(t) - 2):
         a.tri(t[k], t[k + 1], t[k + 2], 1)
-    a.legs((-1.6, 1.6), (-2.6, 2.3), 2.2, 0.6, 0)
+    # (their tops well into the belly: no daylight between legs and body)
+    a.legs((-1.5, 1.5), (-2.6, 2.0), 4.3, 0.6, 0)
     return a.finish("Livestock_pig", PIG, x)
 
 
