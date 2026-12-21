@@ -381,8 +381,10 @@ describe("hub props: the wildlife", () => {
     // the bamboo grove's red panda and its three cranes, ~410; the tundra's pair of
     // musk oxen and its three ptarmigans, ~520; the basalt coast's three puffins and
     // its seal, ~400; the sandstone pillars' pair of golden monkeys and its goral,
-    // ~400)
-    expect(total).toBeLessThan(8200);
+    // ~400; the small animals made round, 3f (3e passe): ibex, fox, hare, squirrel,
+    // lizard, frog, jerboa, scorpion, turtle, snail, salamander, crocodile and red
+    // panda, ~1 300 more, each still under 250)
+    expect(total).toBeLessThan(9400);
   });
 });
 

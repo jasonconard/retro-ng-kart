@@ -167,7 +167,8 @@ function egg(
   ry: number,
   rz: number,
   color: string,
-  top = color
+  top = color,
+  bright = false
 ) {
   const v = ICO_POINTS.map(([x, y, z]): Vec => [
     c[0] + (x / ICO_N) * rx,
@@ -176,7 +177,7 @@ function egg(
   ]);
   for (const [i, j, k] of ICO_FACES) {
     const up = (ICO_POINTS[i][2] + ICO_POINTS[j][2] + ICO_POINTS[k][2]) / 3;
-    b.tri(v[i], v[j], v[k], up > 0.6 * ICO_N ? top : color);
+    b.tri(v[i], v[j], v[k], up > 0.6 * ICO_N ? top : color, false, bright);
   }
 }
 
@@ -275,13 +276,14 @@ const LIMB_SIDES = 8;
 /**
  * A limb, a neck, a tail: a tube through `path` with no lids (its ends inside the
  * body, the head or the ground: no line round them), its radius at each point; a
- * radius of 0 at its end: a point (a horn, a beak)
+ * radius of 0 at its end: a point (a horn, a beak). `color`: one, or one a section
+ * (a ringed tail, a dark tip: one tube, no crack between its colors)
  */
 function tube(
   b: LowPolyBuilder,
   path: readonly Vec[],
   radii: readonly number[],
-  color: string,
+  colors: string | readonly string[],
   sides = LIMB_SIDES
 ) {
   const rings = path.map((c, i) =>
@@ -294,6 +296,7 @@ function tube(
     )
   );
   for (let i = 0; i + 1 < path.length; i++) {
+    const color = typeof colors === "string" ? colors : colors[i];
     for (let k = 0; k < sides; k++) {
       const j = (k + 1) % sides;
       if (radii[i + 1] === 0) {
@@ -310,22 +313,50 @@ function tube(
 
 /** A squirrel facing +x, its belly on z 0 (the bark): ~4.5 long with its tail */
 function squirrel(b: LowPolyBuilder, part: Part) {
+  // (round for the drawn style, 3f: eggs, its paws' tops in its body)
   part(0, BODY, () => {
-    b.box([0, 0, 0.1], 2.4, 1.1, 1.1, 0, FUR);
-    b.box([1.55, 0, 0.5], 1.1, 0.95, 0.95, 0, FUR);
-    b.box([2.15, 0, 0.6], 0.3, 0.5, 0.45, 0, DARK);
+    bigEgg(b, [0, 0, 0.68], 1.25, 0.56, 0.55, FUR);
+    egg(b, [1.6, 0, 0.98], 0.58, 0.48, 0.47, FUR);
+    tube(
+      b,
+      [
+        [2.02, 0, 0.9],
+        [2.32, 0, 0.84],
+      ],
+      [0.2, 0],
+      DARK,
+      6
+    );
     for (const y of [-0.35, 0.35]) {
-      b.tri([1.2, y, 1.4], [1.7, y, 1.4], [1.4, y * 1.3, 2], FUR_DARK, true);
+      b.tri([1.2, y, 1.3], [1.7, y, 1.3], [1.4, y * 1.3, 2], FUR_DARK, true);
     }
     for (const x of [-0.8, 0.9]) {
-      for (const y of [-0.7, 0.7]) {
-        b.box([x, y, 0], 0.6, 0.4, 0.4, 0, FUR_DARK);
+      for (const y of [-1, 1]) {
+        tube(
+          b,
+          [
+            [x, 0.25 * y, 0.5],
+            [x + 0.1, 0.7 * y, 0.06],
+          ],
+          [0.17, 0.12],
+          FUR_DARK,
+          6
+        );
       }
     }
   });
   part(0, TAIL, () => {
-    b.prism([-1.1, 0, 0.8], [-1.9, 0, 2.2], 0.4, 0.75, 5, FUR);
-    b.prism([-1.9, 0, 2.2], [-1.3, 0, 3.3], 0.75, 0.3, 5, FUR_PALE);
+    tube(
+      b,
+      [
+        [-1.0, 0, 0.75],
+        [-1.9, 0, 2.2],
+        [-1.65, 0, 2.85],
+        [-1.3, 0, 3.3],
+      ],
+      [0.4, 0.75, 0.6, 0],
+      [FUR, FUR_PALE, FUR_PALE]
+    );
   });
 }
 
@@ -536,25 +567,54 @@ const RED_FOX: FoxCoat = {
  * white fox of the shrine's, hub-rare-fox.ts)
  */
 export function fox(b: LowPolyBuilder, part: Part, coat: FoxCoat = RED_FOX) {
+  // (round for the drawn style, 3f: eggs, its legs' tops in its body, its muzzle
+  // and brush tubes to a point, their tips darker or paler)
   part(0, BODY, () => {
-    b.box([0, 0, 1.4], 4.4, 1.5, 1.5, 0, coat.coat);
-    b.box([1.8, 0, 1.25], 1, 1.3, 1.2, 0, coat.pale);
-    b.box([2.9, 0, 2.2], 1.5, 1.5, 1.3, 0, coat.coat);
-    b.prism([3.5, 0, 2.7], [4.8, 0, 2.5], 0.48, 0.15, 4, coat.pale, coat.dark);
-    for (const y of [-0.5, 0.5]) {
-      b.tri([2.5, y, 3.5], [3.1, y, 3.5], [2.8, y * 1.2, 4.5], coat.dark, true);
+    bigEgg(b, [0, 0, 2.15], 2.3, 0.75, 0.75, coat.coat);
+    egg(b, [2.0, 0, 2.1], 0.6, 0.62, 0.75, coat.pale);
+    egg(b, [2.9, 0, 2.85], 0.78, 0.74, 0.66, coat.coat);
+    tube(
+      b,
+      [
+        [3.35, 0, 2.75],
+        [4.3, 0, 2.58],
+        [4.85, 0, 2.5],
+      ],
+      [0.42, 0.2, 0],
+      [coat.pale, coat.dark]
+    );
+    for (const y of [-0.45, 0.45]) {
+      b.tri([2.5, y, 3.4], [3.1, y, 3.4], [2.8, y * 1.2, 4.5], coat.dark, true);
     }
   });
   part(0, LIMB, () => {
-    for (const x of [-1.6, 1.6]) {
-      for (const y of [-0.5, 0.5]) {
-        b.prism([x, y, -0.3], [x, y, 1.5], 0.22, 0.28, 4, coat.dark);
+    for (const x of [-1.5, 1.5]) {
+      for (const y of [-0.36, 0.36]) {
+        tube(
+          b,
+          [
+            [x, y, 1.9],
+            [x, y, -0.3],
+          ],
+          [0.24, 0.19],
+          coat.dark
+        );
       }
     }
   });
   part(0, TAIL, () => {
-    b.prism([-2.1, 0, 2.3], [-4.2, 0, 2.8], 0.45, 0.85, 5, coat.brush);
-    b.prism([-4.2, 0, 2.8], [-5.3, 0, 3], 0.85, 0.2, 5, coat.pale);
+    tube(
+      b,
+      [
+        [-1.9, 0, 2.2],
+        [-3.2, 0, 2.6],
+        [-4.3, 0, 2.8],
+        [-4.9, 0, 2.95],
+        [-5.35, 0, 3],
+      ],
+      [0.35, 0.8, 0.66, 0.42, 0],
+      [coat.brush, coat.brush, coat.pale, coat.pale]
+    );
   });
 }
 
@@ -808,22 +868,48 @@ const lizardDash = (seed: number, t: number) => {
 
 /** An ibex facing +x (~6.5 long, 9 high): its long horns curving back */
 function ibex(b: LowPolyBuilder, part: Part) {
+  // (round for the drawn style, 3f: eggs, its legs' tops in its body)
   part(0, BODY, () => {
-    for (const x of [-1.6, 1.6]) {
-      for (const y of [-0.6, 0.6]) {
-        b.prism([x, y, -1.2], [x, y, 2.6], 0.26, 0.34, 4, FUR_DARK);
+    for (const x of [-1.5, 1.5]) {
+      for (const y of [-0.42, 0.42]) {
+        tube(
+          b,
+          [
+            [x, y, 3.1],
+            [x, y, -1.2],
+          ],
+          [0.32, 0.22],
+          FUR_DARK
+        );
       }
     }
-    b.box([0, 0, 2.4], 4.6, 1.9, 2.1, 0, FUR);
-    b.box([-2.5, 0, 3.8], 0.4, 0.6, 0.7, 0, FUR_DARK);
+    bigEgg(b, [0, 0, 3.45], 2.45, 0.95, 1.05, FUR);
+    egg(b, [-2.4, 0, 4.15], 0.32, 0.3, 0.4, FUR_DARK);
   });
   part(0, HEAD, () => {
-    b.prism([2, 0, 4], [3, 0, 5.8], 0.72, 0.56, 4, FUR);
-    b.box([3.5, 0, 5.5], 1.7, 1, 1, 0, FUR);
-    b.tri([3.7, 0, 5.5], [4.2, 0, 5.5], [3.9, 0, 4.5], FUR_DARK, true);
+    tube(
+      b,
+      [
+        [2, 0, 4],
+        [3, 0, 5.8],
+      ],
+      [0.62, 0.48],
+      FUR
+    );
+    egg(b, [3.5, 0, 6.0], 0.9, 0.5, 0.52, FUR);
+    b.tri([3.7, 0, 5.6], [4.2, 0, 5.6], [3.9, 0, 4.5], FUR_DARK, true);
     for (const y of [-1, 1]) {
-      b.prism([3.2, 0.35 * y, 6.5], [2.4, 0.6 * y, 8.5], 0.24, 0.2, 3, HORN);
-      b.prism([2.4, 0.6 * y, 8.5], [0.9, 0.8 * y, 9], 0.2, 0.05, 3, HORN);
+      tube(
+        b,
+        [
+          [3.2, 0.3 * y, 6.3],
+          [2.4, 0.6 * y, 8.5],
+          [0.9, 0.8 * y, 9],
+        ],
+        [0.24, 0.19, 0],
+        HORN,
+        6
+      );
     }
   });
 }
@@ -841,20 +927,38 @@ const ibexHop = (seed: number, t: number) => {
 
 /** A hare facing +x: ~3.6 long, its ears up */
 function hare(b: LowPolyBuilder, part: Part) {
+  // (round for the drawn style, 3f: eggs, its feet's tops in its body)
   part(0, BODY, () => {
-    b.box([0, 0, 0.5], 2.6, 1.2, 1.2, 0, FEATHER);
-    b.box([-0.7, 0, 0.6], 1.3, 1.4, 1.4, 0, FEATHER);
-    b.box([1.5, 0, 1.2], 1, 0.9, 0.9, 0, FEATHER);
-    b.box([-1.5, 0, 1.1], 0.5, 0.6, 0.6, 0, FUR_PALE);
-    for (const y of [-0.28, 0.28]) {
-      b.box([1.25, y, 2.1], 0.3, 0.25, 1.5, 0, FEATHER);
-      b.box([1.25, y, 3.6], 0.3, 0.25, 0.3, 0, DARK);
+    bigEgg(b, [-0.1, 0, 1.15], 1.4, 0.66, 0.62, FEATHER);
+    egg(b, [-0.7, 0, 1.3], 0.72, 0.72, 0.7, FEATHER);
+    egg(b, [1.5, 0, 1.68], 0.6, 0.47, 0.46, FEATHER);
+    egg(b, [-1.5, 0, 1.4], 0.3, 0.3, 0.3, FUR_PALE);
+    for (const y of [-0.24, 0.24]) {
+      tube(
+        b,
+        [
+          [1.25, y, 1.9],
+          [1.25, y * 1.1, 3.4],
+          [1.25, y * 1.15, 3.95],
+        ],
+        [0.15, 0.15, 0],
+        [FEATHER, DARK],
+        6
+      );
     }
   });
   part(0, LIMB, () => {
-    for (const y of [-0.5, 0.5]) {
-      b.box([-0.8, y, 0], 1.5, 0.4, 0.4, 0, FEATHER_DARK);
-      b.box([1.1, y, 0], 0.4, 0.35, 0.6, 0, FEATHER_DARK);
+    for (const y of [-0.45, 0.45]) {
+      egg(b, [-0.8, y, 0.3], 0.75, 0.22, 0.3, FEATHER_DARK);
+      tube(
+        b,
+        [
+          [1.1, y * 0.8, 1.0],
+          [1.1, y, 0],
+        ],
+        [0.17, 0.14],
+        FEATHER_DARK
+      );
     }
   });
 }
@@ -2285,18 +2389,28 @@ const PANDA_RING = "#8f3b1d";
  * renard (BODY, LIMB, TAIL aux mêmes hauteurs) : il trotte de son pas (FOX_MOTION)
  */
 function redPanda(b: LowPolyBuilder, part: Part) {
+  // (round for the drawn style, 3f: eggs, its legs' tops in its body, its ringed
+  // tail one tube)
   part(0, BODY, () => {
-    b.box([0, 0, 1.5], 3.8, 1.7, 1.5, 0, PANDA_COAT);
-    b.box([0.2, 0, 0.95], 3.2, 1.78, 0.5, 0, PANDA_DARK);
-    b.box([2.5, 0, 2.35], 1.5, 1.9, 1.45, 0, PANDA_COAT);
-    b.box([3.2, 0, 2.05], 0.55, 1.05, 0.65, 0, PANDA_PALE);
-    b.box([3.5, 0, 2.2], 0.16, 0.34, 0.26, 0, PANDA_DARK);
+    bigEgg(b, [0, 0, 2.2], 2.05, 0.85, 0.8, PANDA_COAT);
+    egg(b, [0.2, 0, 1.5], 1.6, 0.86, 0.48, PANDA_DARK);
+    egg(b, [2.3, 0, 2.95], 0.8, 0.95, 0.72, PANDA_COAT);
+    egg(b, [2.95, 0, 2.4], 0.45, 0.62, 0.38, PANDA_PALE);
+    tube(
+      b,
+      [
+        [3.32, 0, 2.38],
+        [3.52, 0, 2.34],
+      ],
+      [0.16, 0],
+      PANDA_DARK,
+      6
+    );
     for (const y of [-1, 1]) {
-      b.box([3.18, y * 0.62, 2.7], 0.24, 0.42, 0.3, 0, PANDA_PALE);
       b.tri(
-        [2.25, y * 0.95, 3.0],
-        [2.85, y * 0.95, 3.0],
-        [2.5, y * 1.12, 3.75],
+        [2.05, y * 0.9, 2.9],
+        [2.65, y * 0.9, 2.9],
+        [2.3, y * 1.12, 3.65],
         PANDA_PALE,
         true
       );
@@ -2304,24 +2418,34 @@ function redPanda(b: LowPolyBuilder, part: Part) {
   });
   part(0, LIMB, () => {
     for (const x of [-1.3, 1.3]) {
-      for (const y of [-0.5, 0.5]) {
-        b.prism([x, y, -0.3], [x, y, 1.5], 0.26, 0.3, 4, PANDA_DARK);
+      for (const y of [-0.38, 0.38]) {
+        tube(
+          b,
+          [
+            [x, y, 1.9],
+            [x, y, -0.3],
+          ],
+          [0.28, 0.22],
+          PANDA_DARK
+        );
       }
     }
   });
   part(0, TAIL, () => {
-    const rings = [-1.9, -2.75, -3.6, -4.45, -5.2];
-    for (let k = 0; k < rings.length - 1; k++) {
-      const z0 = 1.9 + k * 0.16;
-      b.prism(
-        [rings[k], 0, z0],
-        [rings[k + 1], 0, z0 + 0.16],
-        k === 0 ? 0.5 : 0.66,
-        k === rings.length - 2 ? 0.4 : 0.66,
-        5,
-        k % 2 === 0 ? PANDA_COAT : PANDA_RING
-      );
-    }
+    tube(
+      b,
+      [
+        [-1.6, 0, 2.0],
+        [-2.75, 0, 2.06],
+        [-3.6, 0, 2.22],
+        [-4.45, 0, 2.38],
+        [-5.2, 0, 2.5],
+        [-5.6, 0, 2.55],
+      ],
+      [0.5, 0.66, 0.66, 0.62, 0.42, 0],
+      [PANDA_COAT, PANDA_RING, PANDA_COAT, PANDA_RING, PANDA_RING],
+      7
+    );
   });
 }
 
