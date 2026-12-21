@@ -385,6 +385,13 @@ export const ROWS: Record<SectionId, SettingRow[]> = {
       sub: "L'île en aplats, ombres colorées : l'essai du nouveau style",
     },
     {
+      key: "drawOutlines",
+      kind: "toggle",
+      icon: "brush",
+      name: "Contours du style dessiné",
+      sub: "Traits sombres autour des formes ; à couper si l'image ralentit",
+    },
+    {
       key: "menuMotion",
       kind: "toggle",
       icon: "move",

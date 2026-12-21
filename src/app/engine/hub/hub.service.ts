@@ -1,7 +1,7 @@
 import { PilotTags, PilotTagsHost } from "../../shared/pilot-tags/pilot-tags";
 import { version } from "../../../../package.json";
 import { capPixelRatio } from "../render/pixel-ratio";
-import { bgraToRgba } from "../render/screen-like-target";
+import { bgraToRgba, opaquePixels } from "../render/screen-like-target";
 import { firstValueFrom } from "rxjs";
 import {
   disposeHubDecals,
@@ -177,6 +177,7 @@ import {
   prefersReducedMotion,
 } from "../render/motion-blur";
 import { HeatFollower, heatHazeAmount, lavaHeat } from "../render/heat-haze";
+import { outlinesDrawn } from "../render/outline";
 import { HubDecks } from "./hub-decks";
 import { applyHubPalettes, updateHubStyle } from "./hub-style";
 import { setHubGroundCalm } from "./hub-ground";
@@ -2999,8 +3000,16 @@ export class HubService implements HubDebugHost {
       }
     };
     if (this.motionBlur) {
-      // (a boost on the Ultra profile, the lava's heat: through the target, in one
-      // pass, else as is)
+      // (le style dessiné, étape 3e : ses contours tracés par la même passe, l'image
+      // dans sa cible comme l'écran ; des uniformes seulement, rien à compiler)
+      this.motionBlur.setOutline(
+        this.outlinesOn(),
+        camera,
+        this.skyState.night,
+        (this.scene.fog as Fog).far
+      );
+      // (a boost on the Ultra profile, the lava's heat, the outlines: through the
+      // target, in one pass, else as is)
       this.motionBlur.render(
         renderer,
         this.blurAmount,
@@ -3254,9 +3263,11 @@ export class HubService implements HubDebugHost {
       .readRenderTargetPixelsAsync(target, 0, 0, width, height)
       .then((pixels) =>
         encodePhoto(
-          this.mirror?.photoBgra
-            ? bgraToRgba(pixels as Uint8Array)
-            : (pixels as Uint8Array),
+          opaquePixels(
+            this.mirror?.photoBgra
+              ? bgraToRgba(pixels as Uint8Array)
+              : (pixels as Uint8Array)
+          ),
           width,
           height
         )
@@ -4445,6 +4456,39 @@ export class HubService implements HubDebugHost {
    * The heat haze's strength this frame: the lava's heat round the camera (read every
    * few frames), the setting on, not on a phone's profile; forced from the console
    */
+  /**
+   * Les contours du style dessiné (étape 3e) cette image : le réglage, et pas forcés
+   * éteints (hubDebug.outlines)
+   */
+  private outlinesOn(): boolean {
+    const settings = this.settings.value;
+    return outlinesDrawn(
+      settings.drawStyle && settings.drawOutlines,
+      this.outlinesForced
+    );
+  }
+
+  /**
+   * Les contours forcés (hubDebug.outlines) : null le réglage, true / false allumés ou
+   * éteints, "copy" la cible et la passe sans les traits (la mesure de la variante A :
+   * l'image toujours recopiée)
+   */
+  private outlinesForced: boolean | "copy" | null = null;
+
+  /** Les contours forcés (hubDebug.outlines ; null : le réglage) */
+  debugOutlines(mode: boolean | "copy" | null): string {
+    this.outlinesForced = mode;
+    if (this.motionBlur) {
+      this.motionBlur.forceTarget = mode === "copy";
+    }
+    const state = this.motionBlur?.outlineState() ?? "pas de passe";
+    return mode === null
+      ? `contours : ceux du réglage (style dessiné) ; ${state}`
+      : mode === "copy"
+        ? "contours : éteints, l'image recopiée par la passe (variante A)"
+        : `contours forcés : ${mode ? "allumés" : "éteints"}`;
+  }
+
   private hazeAmount(island: Island | null, delta: number): number {
     if (this.hazeForced !== null) {
       return this.hazeForced;
@@ -5061,8 +5105,10 @@ export class HubService implements HubDebugHost {
     const settings = this.settings.value;
     const reduced = prefersReducedMotion();
     const blurOn = settings.motionBlur && !reduced;
-    const hazeOn = settings.heatHaze && !reduced && this.profile.id !== "phone";
-    if (blur && (blurOn || hazeOn)) {
+    // (le quad du flou de chaleur trace aussi les contours du style dessiné : préparé
+    // toujours, avec la scène dans la cible, le style allumé ou non — l'allumer en
+    // jeu ne compile rien)
+    if (blur) {
       jobs.push(
         this.compileNodes(renderer, this.scene, this.camera, null, {
           ...everywhere,
@@ -5075,9 +5121,7 @@ export class HubService implements HubDebugHost {
         ...(blurOn
           ? [this.compileNodes(renderer, blur.blurPass, blur.camera)]
           : []),
-        ...(hazeOn
-          ? [this.compileNodes(renderer, blur.hazePass, blur.camera)]
-          : [])
+        this.compileNodes(renderer, blur.hazePass, blur.camera)
       );
     }
     this.compiling = Promise.all(jobs);

@@ -110,6 +110,7 @@ const EN_ROWS: Partial<Record<SettingRow["key"], string>> = {
   motionBlur: "Motion blur",
   heatHaze: "Heat haze",
   drawStyle: "Drawn style (in progress)",
+  drawOutlines: "Drawn style outlines",
   menuMotion: "Menu animations",
   speedEffect: "Speed effect",
   speedLines: "Speed lines",

@@ -78,6 +78,21 @@ describe("SettingsService", () => {
     expect(SettingsService.clean({ drawStyle: "oui" }).drawStyle).toBe(false);
   });
 
+  it("keeps the drawn style's outlines on by default (under the style), saved, outside the display profiles", () => {
+    const service = TestBed.inject(SettingsService);
+    expect(service.value.drawOutlines).toBe(true);
+    expect(RENDER_KEYS as readonly string[]).not.toContain("drawOutlines");
+    service.update({ drawOutlines: false });
+    TestBed.tick();
+    expect(
+      JSON.parse(localStorage.getItem("retro-ng-kart.settings.v1") ?? "{}")
+    ).toEqual(expect.objectContaining({ drawOutlines: false }));
+    expect(SettingsService.clean({}).drawOutlines).toBe(true);
+    expect(SettingsService.clean({ drawOutlines: "non" }).drawOutlines).toBe(
+      true
+    );
+  });
+
   it("gives an older save without the menus' motion its default", () => {
     localStorage.setItem(
       "retro-ng-kart.settings.v1",

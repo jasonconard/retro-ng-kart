@@ -108,6 +108,18 @@ describe("the island's water, wake and mist in TSL (step 5)", () => {
     expect((wakeMesh(wake()).material as Material).visible).toBe(false);
   });
 
+  it("write the outlines' water alpha (style 3e: no outline on them nor before them)", () => {
+    setHubNodes(HUB_NODE_MATERIALS);
+    const { rivers, sea, plane } = water();
+    for (const material of [rivers, sea, plane]) {
+      expect(
+        (material as unknown as { outputNode: unknown }).outputNode
+      ).toBeTruthy();
+      // (opaque: the alpha a mark, the screen showing none of it)
+      expect(material.transparent).toBe(false);
+    }
+  });
+
   it("have their TSL looks once installed, the old GLSL's flags and uniforms", () => {
     setHubNodes(HUB_NODE_MATERIALS);
     const { rivers, sea, plane } = water();

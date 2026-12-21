@@ -22,6 +22,7 @@ import {
   min,
   mix,
   mod,
+  output,
   modelWorldMatrix,
   modelWorldMatrixInverse,
   normalize,
@@ -60,6 +61,7 @@ import {
   sharedUniform,
 } from "./tsl-bind";
 import { keyByNodes } from "./node-key";
+import { OUTLINE_WATER_ALPHA } from "../../render/outline";
 
 /*
  * The island's water and its wake in TSL (translated line for line from the
@@ -555,6 +557,7 @@ export function waterNodes(
   const slots = material as unknown as {
     colorNode: Node | null;
     positionNode: Node | null;
+    outputNode: Node | null;
   };
   const shown = waterColor(inputs, waved?.crest ?? float(0), options);
   // (the island's mist over it: tsl/hub-mist.tsl.ts)
@@ -563,6 +566,12 @@ export function waterNodes(
     shown.w
   ) as unknown as Node;
   slots.positionNode = waved?.position ?? null;
+  // (son alpha : pas de contours sur l'eau ni devant elle, render/outline.ts ;
+  // l'écran est opaque, l'alpha n'y paraît pas)
+  slots.outputNode = vec4(
+    (output as unknown as V4).xyz,
+    OUTLINE_WATER_ALPHA
+  ) as unknown as Node;
   keyByNodes(material);
   material.needsUpdate = true;
 }

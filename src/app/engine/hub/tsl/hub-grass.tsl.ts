@@ -16,6 +16,7 @@ import {
   min,
   mix,
   normalize,
+  output,
   positionGeometry,
   pow,
   select,
@@ -42,6 +43,7 @@ import {
 } from "./hub-style.tsl";
 import { gatheredArray } from "./tsl-bind";
 import { keyByNodes } from "./node-key";
+import { OUTLINE_SKIP_ALPHA } from "../../render/outline";
 
 /*
  * The island's grass and the farms' crops in TSL (hub-grass.ts, hub-crops.ts: placed
@@ -168,6 +170,7 @@ function setSlots(
   const slots = material as unknown as {
     colorNode: Node | null;
     positionNode: Node | null;
+    outputNode: Node | null;
   };
   slots.positionNode = Fn(() => {
     const graph = make();
@@ -184,6 +187,12 @@ function setSlots(
       positionWorld as unknown as V3
     ),
     1
+  ) as unknown as Node;
+  // (son alpha : pas de contours sur l'herbe ni les cultures, render/outline.ts ;
+  // l'écran est opaque, l'alpha n'y paraît pas)
+  slots.outputNode = vec4(
+    (output as unknown as V4).xyz,
+    OUTLINE_SKIP_ALPHA
   ) as unknown as Node;
   material.vertexColors = false;
   keyByNodes(material);

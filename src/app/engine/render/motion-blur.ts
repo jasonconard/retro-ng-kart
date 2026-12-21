@@ -3,6 +3,14 @@ import type * as ThreeWebGPU from "three/webgpu";
 import type { Settings } from "../../shared/services/settings.service";
 import { hazeDrawn, hazeUv } from "./heat-haze";
 import { likeScreen } from "./screen-like-target";
+import {
+  outlined,
+  outlineFade,
+  outlineStep,
+  outlineTint,
+  OutlineUniforms,
+  outlineUniforms,
+} from "./outline";
 
 /*
  * The motion blur of a boost (the Ultra profile, the setting « Flou de vitesse »):
@@ -13,6 +21,9 @@ import { likeScreen } from "./screen-like-target";
  * The heat haze (render/heat-haze.ts) goes through the same target and the same pass:
  * the blur's quad reads its samples through the haze's offset; the haze alone, its
  * own quad (one sample).
+ * The drawn style's outlines (render/outline.ts) too: both quads trace them from the
+ * target's depth when they are on; on, the frame goes through the target even with no
+ * blur nor haze (the haze's quad, at 0: a copy with the outlines).
  */
 
 /** The samples along the line toward the middle */
@@ -67,15 +78,28 @@ export class MotionBlur {
   private readonly aspect: { value: number };
   private readonly haze: { value: number };
   private readonly time: { value: number };
+  /** The outlines' uniforms (render/outline.ts) */
+  private readonly outline: OutlineUniforms;
+  /** Through the target even with nothing to add (a measure: hubDebug.outlines("copy")) */
+  forceTarget = false;
+  /** The target's depth (read by the outlines) */
+  readonly depth: ThreeWebGPU.DepthTexture;
   private readonly size: ThreeWebGPU.Vector2;
   private readonly materials: ThreeWebGPU.MeshBasicNodeMaterial[];
 
   constructor(webgpu: typeof ThreeWebGPU, renderer?: Renderer) {
     const { TSL } = webgpu;
-    // (a stencil like the screen's: the trapdoors' pits drawn the same)
+    // (a stencil like the screen's: the trapdoors' pits drawn the same; its depth
+    // the screen's format, depth24plus-stencil8, kept in a texture for the outlines:
+    // the same pipelines)
+    const depth = new webgpu.DepthTexture(1, 1);
+    depth.format = webgpu.DepthStencilFormat;
+    depth.type = webgpu.UnsignedInt248Type;
+    this.depth = depth;
     this.target = new webgpu.RenderTarget(1, 1, {
       depthBuffer: true,
       stencilBuffer: true,
+      depthTexture: depth,
     });
     // (drawn like the screen: the scene's pipelines the screen's own, none made at
     // the first boost or near the lava; render/screen-like-target.ts)
@@ -97,6 +121,8 @@ export class MotionBlur {
     const step = TSL.smoothstep(BLUR_INNER, BLUR_OUTER, far)
       .mul(strength)
       .mul(BLUR_LENGTH / (BLUR_SAMPLES - 1));
+    const outline = outlineUniforms(webgpu);
+    this.outline = outline;
     let sum = TSL.texture(map, st) as unknown as ThreeWebGPU.Node<"vec4">;
     for (let i = 1; i < BLUR_SAMPLES; i++) {
       sum = sum.add(TSL.texture(map, st.sub(toMiddle.mul(step.mul(i)))));
@@ -119,8 +145,13 @@ export class MotionBlur {
       material.name = name;
       return material;
     };
-    const blurred = make("motion-blur", sum.div(BLUR_SAMPLES));
-    const hazed = make("heat-haze", TSL.texture(map, st));
+    const line = (color: ThreeWebGPU.Node<"vec4">) =>
+      outlined(TSL, color, st, depth, map, outline);
+    const blurred = make("motion-blur", line(sum.div(BLUR_SAMPLES)));
+    const hazed = make(
+      "heat-haze",
+      line(TSL.texture(map, st) as unknown as ThreeWebGPU.Node<"vec4">)
+    );
     this.materials = [blurred, hazed];
     this.quad = new webgpu.QuadMesh(blurred);
     this.hazeQuad = new webgpu.QuadMesh(hazed);
@@ -137,13 +168,58 @@ export class MotionBlur {
   }
 
   /**
+   * The outlines on or off for the next frames (the drawn style): `camera`'s depth
+   * (its near, far, opening), `night` (0..1) their color, `fogFar` where they fade.
+   * Only uniforms: nothing compiled
+   */
+  setOutline(
+    on: boolean,
+    camera?: { near: number; far: number; fov: number; aspect: number },
+    night = 0,
+    fogFar = Infinity
+  ) {
+    const main = this.outline.main.value;
+    main.x = on ? 1 : 0;
+    if (!on || !camera) {
+      return;
+    }
+    const [start, end] = outlineFade(fogFar);
+    main.z = start;
+    main.w = end;
+    const tanY = Math.tan(((camera.fov / 2) * Math.PI) / 180);
+    this.outline.view.value.set(
+      tanY * camera.aspect,
+      tanY,
+      camera.near,
+      camera.far
+    );
+    outlineTint(night, this.outline.tint.value);
+  }
+
+  /** The outlines' uniforms and the target's size (hubDebug.outlines) */
+  outlineState(): string {
+    const { main, view, tint, size } = this.outline;
+    const v = (u: { value: ThreeWebGPU.Vector4 }) =>
+      u.value
+        .toArray()
+        .map((n) => Math.round(n * 1000) / 1000)
+        .join(" ");
+    return `allumés ${v(main)} · vue ${v(view)} · teinte ${v(tint)} · taille ${v(size)} · cible ${this.target.width}×${this.target.height}`;
+  }
+
+  /** Are the outlines on (the frame drawn through the target) */
+  get outlining(): boolean {
+    return this.outline.main.value.x > 0.5;
+  }
+
+  /**
    * The frame drawn by `draw` (to the current target: set to the screen by the
-   * caller), blurred by `amount` (0..1) and hazed by `haze` (0..1); both under their
-   * minimum, straight to the screen
+   * caller), blurred by `amount` (0..1) and hazed by `haze` (0..1), outlined if they
+   * are on (setOutline); all off, straight to the screen
    */
   render(renderer: Renderer, amount: number, draw: () => void, haze = 0) {
     const blurred = blurDrawn(amount);
-    if (!blurred && !hazeDrawn(haze)) {
+    if (!blurred && !hazeDrawn(haze) && !this.outlining && !this.forceTarget) {
       draw();
       return;
     }
@@ -161,6 +237,10 @@ export class MotionBlur {
     // (seconds, wrapped: the sines' precision kept)
     this.time.value = (performance.now() / 1000) % 600;
     this.aspect.value = size.x / Math.max(1, size.y);
+    if (this.outlining) {
+      this.outline.main.value.y = outlineStep(renderer.getPixelRatio());
+      this.outline.size.value.set(size.x, size.y, 0, 0);
+    }
     // (as a scene, not QuadMesh.render: three draws a QuadMesh to the screen without
     // its multisampling, straight on the canvas, and the next pass drawn to the screen
     // with it (the discovery's mirror, hub-mirror.ts) loads the multisampled buffer
@@ -192,6 +272,7 @@ export class MotionBlur {
 
   dispose() {
     this.target.dispose();
+    this.depth.dispose();
     for (const material of this.materials) {
       material.dispose();
     }

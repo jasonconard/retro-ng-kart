@@ -443,6 +443,8 @@ export interface HubDebugHost {
     ground?: boolean,
     water?: boolean
   ): string;
+  /** Les contours forcés (null : le réglage ; "copy" : la passe sans traits) */
+  debugOutlines(mode: boolean | "copy" | null): string;
   /** The rising lava's phase forced (null: its cycle's again) */
   debugLava(phase: "low" | "warn" | "high" | null): string;
   /** The kart put before a talking character (its id: "brumaire") */
@@ -517,6 +519,12 @@ export function installHubDebug(host: HubDebugHost) {
     // sans l'eau du style — 3a, 3b et 3c — `hubDebug.style(true, true, true, false)`)
     style: (on = true, palette = true, ground = true, water = true) =>
       host.debugStyle(on, palette, ground, water),
+    // (les contours du style dessiné forcés : `hubDebug.outlines(false)` éteints,
+    // `hubDebug.outlines(true)` allumés même le style éteint, `hubDebug.outlines("copy")`
+    // l'image recopiée par la passe sans traits (le coût de la variante A) ; sans
+    // argument : ceux du réglage)
+    outlines: (mode: boolean | "copy" | null = null) =>
+      host.debugOutlines(mode),
     // (Lava Works' rising lava forced, `hubDebug.lava("high")`; no argument: its
     // cycle's again)
     lava: (phase: "low" | "warn" | "high" | null = null) =>

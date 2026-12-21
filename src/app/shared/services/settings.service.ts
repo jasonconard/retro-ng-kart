@@ -124,6 +124,11 @@ export interface Settings {
    * en aplats, ombres colorées ; basculé à chaud, sans rien recompiler
    */
   drawStyle: boolean;
+  /**
+   * Ses contours (étape 3e : render/outline.ts), sous le style dessiné ; à couper sur
+   * un appareil modeste (la passe en plus) : basculés à chaud, sans rien recompiler
+   */
+  drawOutlines: boolean;
   weather: WeatherLevel;
   /** The rain's drops hitting the ground on the island (profile: its default) */
   rainImpacts: "profile" | "on" | "off";
@@ -178,6 +183,7 @@ export const DEFAULT_SETTINGS: Settings = {
   motionBlur: false,
   heatHaze: false,
   drawStyle: false,
+  drawOutlines: true,
   weather: "normal",
   rainImpacts: "profile",
   renderProfile: "auto",

@@ -112,3 +112,15 @@ export function bgraToRgba(pixels: Uint8Array): Uint8Array {
   }
   return pixels;
 }
+
+/**
+ * The pixels made opaque (in place): the grass and the crops write a lower alpha (no
+ * outlines on them, render/outline.ts), unseen on the opaque screen, kept out of an
+ * image read back (the notebook's photos)
+ */
+export function opaquePixels(pixels: Uint8Array): Uint8Array {
+  for (let i = 3; i < pixels.length; i += 4) {
+    pixels[i] = 255;
+  }
+  return pixels;
+}

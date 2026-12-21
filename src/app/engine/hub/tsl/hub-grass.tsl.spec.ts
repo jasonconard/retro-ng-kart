@@ -116,6 +116,10 @@ describe("the grass and the crops in TSL (step 6)", () => {
       }
       expect(out.vertex).toContain("vGrassColor");
       expect(out.fragment).toContain("vGrassColor");
+      // (its alpha the outlines' mark: none on the grass, style 3e)
+      expect(
+        (mesh.material as unknown as { outputNode: unknown }).outputNode
+      ).toBeTruthy();
       // (lit in the vertex stage: no light in the fragment)
       expect(out.fragment).not.toContain("hubGlowAt");
       expect(overBudget(out.budget)).toEqual([]);
