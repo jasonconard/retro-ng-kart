@@ -74,7 +74,22 @@ export function outlinesDrawn(
  * paraît pas ; les traits effacés sous OUTLINE_SKIP_KEEP
  */
 export const OUTLINE_SKIP_ALPHA = 0.5;
-export const OUTLINE_SKIP_KEEP = [0.6, 0.95] as const;
+export const OUTLINE_SKIP_KEEP = [0.55, 0.7] as const;
+/**
+ * L'alpha écrit par les types de décor dessinés en silhouette seule (étape 3f,
+ * hub-props.ts SILHOUETTE_ONLY : des modèles aux facettes vives, des traits sur chaque
+ * arête) : leur silhouette gardée (au-dessus d'OUTLINE_SKIP_KEEP), leurs arêtes
+ * internes effacées sous OUTLINE_CREASE_KEEP
+ */
+export const OUTLINE_SILHOUETTE_ALPHA = 0.8;
+export const OUTLINE_CREASE_KEEP = [0.86, 0.95] as const;
+/**
+ * Ces types-là le disent par le biome de leurs exemplaires (l'attribut `hubBiome`,
+ * un entier sous ~30) : leur biome plus cette valeur, retirée par la lumière des
+ * décors (hub/tsl/hub-lit.tsl.ts) qui écrit alors OUTLINE_SILHOUETTE_ALPHA — un
+ * attribut déjà là, aucun matériau ni pipeline de plus
+ */
+export const OUTLINE_SILHOUETTE_BIOME = 64;
 /**
  * L'alpha écrit par l'eau : pas de traits sur elle (ses vagues), ni sur ce qui se
  * découpe devant elle (le haut d'une plage devant la mer : l'écume y fait le bord, pas
@@ -286,7 +301,17 @@ export function outlined(
           OUTLINE_GLOW_CUT
         )
       );
-      const amount = TSL.max(silhouette.mul(kept), crease.mul(creaseKept))
+      // (les arêtes coupées sur ce qui se dessine en silhouette seule :
+      // OUTLINE_SILHOUETTE_ALPHA)
+      const creaseOwn = TSL.smoothstep(
+        OUTLINE_CREASE_KEEP[0],
+        OUTLINE_CREASE_KEEP[1],
+        color.a
+      );
+      const amount = TSL.max(
+        silhouette.mul(kept),
+        crease.mul(creaseKept).mul(creaseOwn)
+      )
         .mul(TSL.float(1).sub(sky))
         .mul(glow)
         .mul(

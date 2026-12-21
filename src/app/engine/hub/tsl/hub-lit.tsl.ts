@@ -14,8 +14,10 @@ import {
   modelWorldMatrixInverse,
   positionGeometry,
   positionLocal,
+  output,
   positionWorld,
   referenceAttribute,
+  step,
   varying,
   vec3,
   vec4,
@@ -28,6 +30,10 @@ import {
 } from "three/webgpu";
 import type { InstancedMesh, Node, NodeBuilder } from "three/webgpu";
 import { hubMisted } from "./hub-mist.tsl";
+import {
+  OUTLINE_SILHOUETTE_ALPHA,
+  OUTLINE_SILHOUETTE_BIOME,
+} from "../../render/outline";
 import type {
   HubLitAlbedoIn,
   HubLitAlbedoOut,
@@ -257,8 +263,26 @@ export function chainHubLit(
   };
 }
 
+/**
+ * The instance's biome as given (flat: vHubBiome), OUTLINE_SILHOUETTE_BIOME added for
+ * the types drawn in their silhouette only (render/outline.ts)
+ */
+function givenBiome(): F {
+  return flat<F>(
+    Fn((builder: NodeBuilder) =>
+      attributeOr(builder, "hubBiome", "float", float(0))
+    )() as unknown as Node,
+    "vHubBiome"
+  );
+}
+
+/** 1 for the types drawn in their silhouette only, 0 for the others */
+function silhouetteOnly(given: F): F {
+  return step(OUTLINE_SILHOUETTE_BIOME - 0.5, given) as unknown as F;
+}
+
 /** litByHub's fragment color (the light applied: the basic pipeline adds none) */
-function litColor(extra: HubLitExtra | undefined): V4 {
+function litColor(extra: HubLitExtra | undefined, given: F): V4 {
   return Fn((builder: NodeBuilder) => {
     // (its own functions: three caches a layout function's code, its uniforms
     // declared once, by the first material only)
@@ -277,10 +301,10 @@ function litColor(extra: HubLitExtra | undefined): V4 {
       }) ?? window) as never,
       "vHubColor"
     ) as unknown as V3;
-    const biome = flat<F>(
-      attributeOr(builder, "hubBiome", "float", float(0)),
-      "vHubBiome"
-    );
+    // (its biome, without the silhouette's mark)
+    const biome = given.sub(
+      silhouetteOnly(given).mul(OUTLINE_SILHOUETTE_BIOME)
+    ) as unknown as F;
     const facet = flat<V3>(
       modelWorldMatrix.mul(vec4(positionLocal, 1)).xyz,
       "vHubFacet"
@@ -383,8 +407,21 @@ export function hubLitMaterial(
   const slots = material as unknown as {
     colorNode: Node | null;
     positionNode: Node | null;
+    outputNode: Node | null;
   };
-  slots.colorNode = litColor(extra);
+  const given = givenBiome();
+  slots.colorNode = litColor(extra, given);
+  // (its alpha: the silhouette only for some types, render/outline.ts; the screen is
+  // opaque, the alpha does not show)
+  const shown = output as unknown as V4;
+  slots.outputNode = vec4(
+    shown.xyz,
+    shown.w.mul(
+      float(1).sub(
+        silhouetteOnly(given).mul(1 - OUTLINE_SILHOUETTE_ALPHA)
+      ) as unknown as F
+    )
+  ) as unknown as Node;
   slots.positionNode = extra?.vertex ? litPosition(extra.vertex) : null;
   if (extra?.tinted) {
     untintedOutput(material);

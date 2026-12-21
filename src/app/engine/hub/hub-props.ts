@@ -53,6 +53,7 @@ import { SITE_COLORS } from "./hub-markers";
 import { propGround } from "./hub-tunnels";
 import { CAVE_BAT_SCARE } from "./hub-mine-bats";
 import { WILD_SIZES, WILDLIFE } from "./hub-wildlife";
+import { OUTLINE_SILHOUETTE_BIOME } from "../render/outline";
 
 /**
  * The model being built is the lighter profiles' (propModel's `lighter`, near): a few
@@ -20007,6 +20008,50 @@ function faunaMaterial(type: string, motion: string): MeshBasicMaterial {
   );
 }
 
+/**
+ * The prop types drawn in their silhouette only under the drawn style's outlines
+ * (render/outline.ts OUTLINE_SILHOUETTE_ALPHA; the roadmap's step 3f): their models
+ * made of many small sharp pieces, a line on each edge even reworked. Their instances'
+ * biome marked (OUTLINE_SILHOUETTE_BIOME added): no material nor pipeline of their own
+ */
+export const SILHOUETTE_ONLY: ReadonlySet<string> = new Set<string>([
+  // (the farm animals: their legs and ears)
+  "livestock",
+  // (the small things on the ground, near the kart: DETAIL_TINTS)
+  "flowers",
+  "croprow",
+  "deadwood",
+  "pebbles",
+  "bones",
+  "reeds",
+  "reed",
+  "glowreed",
+  // (thin pieces: the harbour's fence, the street lights, torches, gardens)
+  "harbourfence",
+  "lamppost",
+  "trafficlight",
+  "torch",
+  "potager",
+  // (the small creatures: each leg, ear, tail a line)
+  "squirrel",
+  "scorpion",
+  "frog",
+  "lizard",
+  "ibex",
+  "hare",
+  "jerboa",
+  "crabs",
+  "fox",
+  "snail",
+  "turtle",
+  "crocodile",
+  "salamander",
+  "pigeon",
+  "dipper",
+  "falcon",
+  "marsbot",
+]);
+
 /** The prop types whose material reads the pixel-art grain (hub-materials.ts) */
 const GRAINED = new Set(["gorgeworks", "gorgeprop", "gorgehouse", "gorgemine"]);
 
@@ -20184,6 +20229,10 @@ export class PropMaterials {
     const mesh = new InstancedMesh(geometry, material, capacity);
     // (leaning with its road: its hue's slope span, PropPlacer)
     mesh.userData["hubSlope"] = SLOPED_PROPS[type] ?? 0;
+    // (its silhouette only under the drawn style's outlines: SILHOUETTE_ONLY)
+    mesh.userData["hubSilhouette"] = SILHOUETTE_ONLY.has(type)
+      ? OUTLINE_SILHOUETTE_BIOME
+      : 0;
     if (DETAIL_TINTS[type] || PROP_TINTS[type] || FAUNA[type]) {
       mesh.instanceColor = new InstancedBufferAttribute(
         new Float32Array(capacity * 3).fill(1),
@@ -20359,7 +20408,7 @@ export class PropPlacer {
     }
     mesh.setMatrixAt(index, this.matrix);
     (mesh.geometry.getAttribute("hubBiome").array as Float32Array)[index] =
-      biome;
+      biome + Number(mesh.userData["hubSilhouette"] ?? 0);
     const tint = mesh.geometry.getAttribute("hubTint");
     if (tint) {
       const color = GLOW_TINTS[(prop.hue ?? 0) % GLOW_TINTS.length];
