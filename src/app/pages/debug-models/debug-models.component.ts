@@ -20,6 +20,8 @@ import {
   ModelEntry,
   buildInventory,
   matchesSearch,
+  matchingVariant,
+  variantLabel,
 } from "./model-inventory";
 import {
   DisplayOptions,
@@ -204,8 +206,14 @@ export class DebugModelsComponent implements OnDestroy {
 
   select(entry: ModelEntry) {
     this.selected.set(entry);
-    this.setOption("variant", entry.variants[0] ?? 0);
+    // (found by a variant's name: that variant)
+    this.setOption(
+      "variant",
+      matchingVariant(entry, this.search()) ?? entry.variants[0] ?? 0
+    );
   }
+
+  readonly variantLabel = variantLabel;
 
   setOption<K extends keyof DisplayOptions>(key: K, value: DisplayOptions[K]) {
     this.options.update((options) => ({ ...options, [key]: value }));
