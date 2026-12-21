@@ -15,6 +15,17 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.60",
+    date: "2026-12-21",
+    notes: [
+      "Boss : le boss d'une zone apparaît dès que ses 3 défis (contre-la-montre, dérapage, saut) ont au moins le bronze.",
+      "Les boss déjà débloqués le restent.",
+      "L'île charge plus vite, surtout sur tablette.",
+      "Sur iPad, l'image reste nette au lieu de passer toute seule en qualité basse.",
+      "Lava Works : le piège à bombes du belvédère ne fait plus saccader le jeu.",
+    ],
+  },
+  {
     version: "0.1.59",
     date: "2026-12-20",
     notes: [
