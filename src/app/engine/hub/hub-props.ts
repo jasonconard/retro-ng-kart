@@ -5897,14 +5897,32 @@ function lighthouse(b: LowPolyBuilder) {
   column(b, FOOTING_Z, 3, 9.5, 9, 8, STONE_GREY);
   const [z0, z1, r0, r1] = [3, 46, 7.6, 5.4];
   const radius = (z: number) => r0 + ((r1 - r0) * (z - z0)) / (z1 - z0);
+  // (one tube of 10 sides, its faces 36° apart: no line down it under the drawn
+  // style's outlines, 3f; no cap between its bands)
   const bands = 6;
+  const sides = 10;
+  const band = (z: number): Vec[] =>
+    Array.from({ length: sides }, (_, i) => {
+      const a = Math.PI / 2 + ((i + 0.5) / sides) * Math.PI * 2;
+      return [Math.cos(a) * radius(z), Math.sin(a) * radius(z), z];
+    });
   for (let k = 0; k < bands; k++) {
-    const za = z0 + ((z1 - z0) * k) / bands;
-    const zb = z0 + ((z1 - z0) * (k + 1)) / bands;
-    column(b, za, zb, radius(za), radius(zb), 8, k % 2 ? LIGHTHOUSE_RED : TRIM);
+    const lower = band(z0 + ((z1 - z0) * k) / bands);
+    const upper = band(z0 + ((z1 - z0) * (k + 1)) / bands);
+    for (let i = 0; i < sides; i++) {
+      const j = (i + 1) % sides;
+      quad(
+        b,
+        lower[i],
+        lower[j],
+        upper[j],
+        upper[i],
+        k % 2 ? LIGHTHOUSE_RED : TRIM
+      );
+    }
   }
   // The door, two small windows up the tower (in the white bands)
-  const face = (z: number) => radius(z) * Math.cos(Math.PI / 8) + 0.2;
+  const face = (z: number) => radius(z) * Math.cos(Math.PI / sides) + 0.2;
   for (const [w, za, zb, color] of [
     [1.8, 3, 9.5, WOOD_DARK],
     [1, 19, 22.5, WINDOW_DARK],
