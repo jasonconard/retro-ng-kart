@@ -257,7 +257,7 @@
             <select (change)="onVariant($event)">
               @for (v of entry.variants; track v) {
                 <option [value]="v" [selected]="options().variant === v">
-                  {{ v }}
+                  {{ variantLabel(entry, v) }}
                 </option>
               }
             </select>

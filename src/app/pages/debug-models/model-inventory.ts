@@ -21,6 +21,7 @@ import {
   VEHICLES,
 } from "../../menu/catalog";
 import { ISLAND_BIOMES, ISLAND_PROP_INDEX } from "./models-index";
+import { variantNames } from "./variant-names";
 
 /*
  * L'inventaire des modèles du jeu pour la page cachée /debug/models : ce qui existe
@@ -64,6 +65,8 @@ export interface ModelEntry {
   key: string;
   /** Les variantes (le 6e nombre d'un décor : pièces, teinte) ; [0] : une seule */
   variants: readonly number[];
+  /** Les noms connus de ses variantes (variante → nom : cochon, vache...) */
+  variantNames: Readonly<Record<number, string>>;
   /** Chaque variante dans son propre maillage (SPLIT_VARIANTS) */
   split: boolean;
   /** Un modèle lointain fait à la main (FAR_MODELS) */
@@ -178,6 +181,7 @@ function propEntry(type: string, fauna: boolean): ModelEntry {
     category = "pieces";
   }
   const biome = index?.biomes[0] ?? null;
+  const variants = split ? [...split] : hues.length > 0 ? hues : [0];
   return {
     id: `prop:${type}`,
     name: type,
@@ -192,7 +196,8 @@ function propEntry(type: string, fauna: boolean): ModelEntry {
           : NO_PLACE,
     kind: "prop",
     key: type,
-    variants: split ? [...split] : hues.length > 0 ? hues : [0],
+    variants,
+    variantNames: variantNames(type, variants),
     split: !!split,
     far: hasFarModel(type),
     farLighter: !hasFarModel(type) && hasFarModel(type, true),
@@ -217,6 +222,7 @@ function kartEntry(
     kind: "kart",
     key,
     variants: [0],
+    variantNames: {},
     split: false,
     far: false,
     farLighter: false,
@@ -256,6 +262,7 @@ export function buildInventory(): ModelEntry[] {
       kind: "kit",
       key,
       variants: [0],
+      variantNames: {},
       split: false,
       far: false,
       farLighter: false,
@@ -309,6 +316,7 @@ export function buildInventory(): ModelEntry[] {
     kind: "boss",
     key,
     variants: [0],
+    variantNames: {},
     split: false,
     far: false,
     farLighter: false,
@@ -335,18 +343,43 @@ export function buildInventory(): ModelEntry[] {
     .map(({ entry }) => entry);
 }
 
-/** Un texte cherché dans le nom, la clé ou les groupes (sans accents ni casse) */
+/** Sans accents ni casse */
+const plain = (text: string) =>
+  text
+    .normalize("NFD")
+    .replaceAll(/[\u0300-\u036F]/g, "")
+    .toLowerCase();
+
+/** Un texte cherché dans le nom, la clé, les groupes ou le nom d'une variante (sans
+ * accents ni casse) */
 export function matchesSearch(entry: ModelEntry, search: string): boolean {
-  const plain = (text: string) =>
-    text
-      .normalize("NFD")
-      .replaceAll(/[\u0300-\u036F]/g, "")
-      .toLowerCase();
   const wanted = plain(search.trim());
   return (
     !wanted ||
     [entry.name, entry.key, entry.group].some((text) =>
       plain(text).includes(wanted)
-    )
+    ) ||
+    matchingVariant(entry, search) !== null
   );
+}
+
+/** La première variante dont le nom contient le texte cherché, sinon null */
+export function matchingVariant(
+  entry: ModelEntry,
+  search: string
+): number | null {
+  const wanted = plain(search.trim());
+  if (!wanted) {
+    return null;
+  }
+  const found = entry.variants.find((v) =>
+    plain(entry.variantNames[v] ?? "").includes(wanted)
+  );
+  return found ?? null;
+}
+
+/** Une variante dans la liste : son nombre, son nom s'il est connu */
+export function variantLabel(entry: ModelEntry, v: number): string {
+  const name = entry.variantNames[v];
+  return name ? `${v} · ${name}` : `${v}`;
 }
