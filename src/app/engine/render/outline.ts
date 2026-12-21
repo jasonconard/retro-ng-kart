@@ -50,7 +50,9 @@ export const OUTLINE_TINT_NIGHT = [0.45, 0.5, 0.75] as const;
 export const OUTLINE_STRENGTH_DAY = 0.85;
 export const OUTLINE_STRENGTH_NIGHT = 0.6;
 /** Sur ce qui luit (sa composante la plus forte) : atténués entre ces valeurs */
-export const OUTLINE_GLOW = [0.8, 1] as const;
+export const OUTLINE_GLOW = [0.9, 1] as const;
+/** ...de tant au plus (la neige au soleil garde ses traits) */
+export const OUTLINE_GLOW_CUT = 0.5;
 
 /**
  * Les contours tracés cette image : le style dessiné allumé (`style`), sauf forcés
@@ -80,6 +82,8 @@ export const OUTLINE_SKIP_KEEP = [0.6, 0.95] as const;
  */
 export const OUTLINE_WATER_ALPHA = 0;
 export const OUTLINE_WATER_KEEP = [0.12, 0.3] as const;
+/** ...sauf devant une eau bien plus loin (l'écart relatif de 1/z : une falaise) */
+export const OUTLINE_WATER_CLIFF = [0.4, 0.65] as const;
 
 /** Le pas des lectures (px de l'image) : l'épaisseur des traits */
 export function outlineStep(pixelRatio: number, width = OUTLINE_WIDTH): number {
@@ -215,7 +219,11 @@ export function outlined(
         OUTLINE_SILHOUETTE[1],
         nearer
       ).mul(
-        TSL.smoothstep(OUTLINE_WATER_KEEP[0], OUTLINE_WATER_KEEP[1], water)
+        // (sauf un grand écart : une falaise, un rocher devant la mer gardent le leur)
+        TSL.max(
+          TSL.smoothstep(OUTLINE_WATER_KEEP[0], OUTLINE_WATER_KEEP[1], water),
+          TSL.smoothstep(OUTLINE_WATER_CLIFF[0], OUTLINE_WATER_CLIFF[1], nearer)
+        )
       );
       // Les arêtes : les normales des 4 quarts (les points en vue, à z = 1 sur l'axe)
       const k = TSL.vec2(
@@ -262,7 +270,9 @@ export function outlined(
       const sky = TSL.step(far.mul(0.999), zC);
       const lit = TSL.max(color.r, TSL.max(color.g, color.b));
       const glow = TSL.float(1).sub(
-        TSL.smoothstep(OUTLINE_GLOW[0], OUTLINE_GLOW[1], lit).mul(0.7)
+        TSL.smoothstep(OUTLINE_GLOW[0], OUTLINE_GLOW[1], lit).mul(
+          OUTLINE_GLOW_CUT
+        )
       );
       const amount = TSL.max(silhouette.mul(kept), crease.mul(creaseKept))
         .mul(TSL.float(1).sub(sky))
