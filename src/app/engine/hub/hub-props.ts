@@ -53,6 +53,7 @@ import { SITE_COLORS } from "./hub-markers";
 import { propGround } from "./hub-tunnels";
 import { CAVE_BAT_SCARE } from "./hub-mine-bats";
 import { WILD_SIZES, WILDLIFE } from "./hub-wildlife";
+import { DataModel, LIVESTOCK_MODELS } from "./livestock-models";
 import { OUTLINE_SILHOUETTE_BIOME } from "../render/outline";
 
 /**
@@ -395,10 +396,6 @@ const TENT_LIGHT = "#e6d2a8";
 const HAY = "#e2be5c";
 const HAY_LIGHT = "#f0d27a";
 const HAY_DARK = "#b8923e";
-const HIDE = "#f0ece4";
-const HIDE_DARK = "#d6d0c4";
-const HOOF = "#5a4a40";
-const MUZZLE = "#e8b8a8";
 const SOIL = "#7a5636";
 const LEAF = "#5fa040";
 const LEAF_DARK = "#3f7f30";
@@ -529,13 +526,6 @@ const DETAIL_TINTS: Record<string, PropTints> = {
     [1, 1, 1],
     [0.86, 1, 1.02],
     [1.14, 1.08, 0.82],
-  ],
-  // (a sheep, a brown cow, a black cow, a pig: farms.py's variants)
-  livestock: [
-    [1, 1, 0.96],
-    [0.66, 0.44, 0.3],
-    [0.3, 0.28, 0.28],
-    [1.12, 0.78, 0.76],
   ],
   // (cabbages, lettuces, kale, beetroots)
   croprow: [
@@ -1730,29 +1720,11 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
     b.prism([-3.2, 6.5, 2.5], [-3.3, 6.5, 2.5], 2.8, 2.8, 9, HAY_LIGHT);
   },
   /**
-   * A farm animal facing +y (pale: tinted per instance as a sheep, a cow or a pig):
-   * a round body (its back darker), a round head and its muzzle, flat ears, four
-   * legs, a tail — rounded shapes for the drawn style's outlines (3f): no sharp edge
-   * inside its silhouette but its legs'
+   * A farm animal facing +y: a sheep, a brown cow, a black cow or a pig (its variant,
+   * farms.py's), modelled in Blender (design/hub/blender/livestock_kit.py): PARTS,
+   * each drawn in its own mesh (SPLIT_VARIANTS)
    */
-  livestock: (b) => {
-    ovoid(b, [0, -0.5, 5.3], 2.8, 5, 2.6, HIDE, HIDE_DARK);
-    ovoid(b, [0, 5.5, 6.5], 1.8, 1.9, 1.8, HIDE);
-    ovoid(b, [0, 7.3, 5.9], 1.25, 0.75, 0.95, MUZZLE);
-    for (const x of [-1, 1]) {
-      b.tri(
-        [x * 1.1, 5.5, 7.9],
-        [x * 1.3, 4.5, 7.9],
-        [x * 2.4, 5, 8.8],
-        HIDE_DARK,
-        true
-      );
-      for (const y of [-3.8, 2.8]) {
-        tube(b, [x * 1.7, y, 0], 0.45, 4.2, HOOF);
-      }
-    }
-    b.prism([0, -5.2, 7.2], [0, -6, 4.2], 0.45, 0.3, 4, HIDE_DARK);
-  },
+  livestock: () => undefined,
   /** A garden's row along x (16 long): its ridge of soil, five heads of leaves */
   croprow: (b) => {
     b.box([0, 0, -0.4], 16, 3, 1, 0, SOIL);
@@ -8269,6 +8241,46 @@ function palmFrond(
   }
 }
 
+/**
+ * Each farm animal's part (PropPart's mask and wanted bit) for its variant, farms.py's
+ * 0 to 3: the part is shown where floor(variant / mask) is odd (wanted 1) or even
+ * (wanted 0) — masks that are not powers of 2, so that each one picks one variant of
+ * the four: the sheep (0.6, 0: 0, 1, 3, 5 → only 0 even), the brown cow (0.75, 1:
+ * 0, 1, 2, 4 → only 1 odd), the black cow (1.5, 1: 0, 0, 1, 2), the pig (3, 1: 0, 0,
+ * 0, 1). Their order is LIVESTOCK_MODELS'
+ */
+export const LIVESTOCK_PARTS: readonly (readonly [number, number])[] = [
+  [0.6, 0],
+  [0.75, 1],
+  [1.5, 1],
+  [3, 1],
+];
+
+/** The farm animals (MODELS' livestock), one part each (LIVESTOCK_PARTS) */
+function livestockParts(b: LowPolyBuilder, part: PropPart) {
+  LIVESTOCK_MODELS.forEach((model, k) => {
+    const [mask, want] = LIVESTOCK_PARTS[k];
+    part(mask, want, 0, () => dataModel(b, model));
+  });
+}
+
+/**
+ * A model given as data (a Blender export: its triangles' corners, each one's palette
+ * index), its triangles added as the builder's own (their flat light, their colour)
+ */
+export function dataModel(b: LowPolyBuilder, model: DataModel) {
+  const p = model.positions;
+  for (let t = 0; t < model.colors.length; t++) {
+    const k = t * 9;
+    b.tri(
+      [p[k], p[k + 1], p[k + 2]],
+      [p[k + 3], p[k + 4], p[k + 5]],
+      [p[k + 6], p[k + 7], p[k + 8]],
+      model.palette[model.colors[t]]
+    );
+  }
+}
+
 /** The unit icosahedron's points (unnormalised) and faces (LowPolyBuilder.blob's) */
 const ICO_T = (1 + Math.sqrt(5)) / 2;
 const ICO_POINTS: readonly Vec[] = [
@@ -8333,37 +8345,6 @@ function ovoid(
     const up =
       (ICO_POINTS[i][2] + ICO_POINTS[j][2] + ICO_POINTS[k][2]) / (3 * n);
     b.tri(v[i], v[j], v[k], up > 0.6 ? top : color);
-  }
-}
-
-/**
- * A square leg from its foot `o` up `height`, `half` its half width: its four sides
- * only (no cap: its top inside a body, its foot on the ground)
- */
-function tube(
-  b: LowPolyBuilder,
-  o: Vec,
-  half: number,
-  height: number,
-  color: string
-) {
-  const corners: Vec[] = [
-    [-half, -half, 0],
-    [half, -half, 0],
-    [half, half, 0],
-    [-half, half, 0],
-  ];
-  for (let i = 0; i < 4; i++) {
-    const [ax, ay] = corners[i];
-    const [bx, by] = corners[(i + 1) % 4];
-    quad(
-      b,
-      [o[0] + ax, o[1] + ay, o[2]],
-      [o[0] + bx, o[1] + by, o[2]],
-      [o[0] + bx, o[1] + by, o[2] + height],
-      [o[0] + ax, o[1] + ay, o[2] + height],
-      color
-    );
   }
 }
 
@@ -16560,6 +16541,7 @@ function signpostParts(b: LowPolyBuilder, part: PropPart) {
  * prop's own model
  */
 const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
+  livestock: livestockParts,
   chalet: chaletParts,
   cablestation: cableStationParts,
   gardenprop: gardenPropParts,
@@ -20102,6 +20084,8 @@ export const BAMBOO_GROVE = {
  * type's mesh, every part masked as for the others
  */
 export const SPLIT_VARIANTS: Record<string, readonly number[]> = {
+  // (the farms' animals, each its own model: LIVESTOCK_PARTS)
+  livestock: [0, 1, 2, 3],
   dragonbone: Object.values(DRAGON_BONE.bits),
   // (Gorge rouage's airship going round the whole canyon, its own sphere; its tower
   // and its clock, one of it: ~2 200 vertices each only they show, LOOSE_VARIANTS)
@@ -20272,8 +20256,6 @@ function faunaMaterial(type: string, motion: string): MeshBasicMaterial {
  * biome marked (OUTLINE_SILHOUETTE_BIOME added): no material nor pipeline of their own
  */
 export const SILHOUETTE_ONLY: ReadonlySet<string> = new Set<string>([
-  // (the farm animals: their legs and ears)
-  "livestock",
   // (the small things on the ground, near the kart: DETAIL_TINTS)
   "flowers",
   "croprow",

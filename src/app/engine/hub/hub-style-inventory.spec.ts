@@ -178,7 +178,6 @@ describe("l'inventaire des traits internes des décors (STYLE_INVENTORY)", () =>
   it("des modèles repris (3f) plus doux sans triangle de plus", () => {
     // (avant : les triangles et les arêtes tracées de main, tmp/style-inventory)
     for (const [type, triangles, crease] of [
-      ["livestock", 110, 223],
       ["palm", 268, 389],
       ["fence", 40, 201],
       ["rock", 20, 56],
@@ -192,6 +191,22 @@ describe("l'inventaire des traits internes des décors (STYLE_INVENTORY)", () =>
       expect(stats.triangles, type).toBeLessThanOrEqual(triangles);
       expect(stats.crease, type).toBeLessThan(crease);
     }
+  });
+
+  it("des animaux de ferme distincts, sobres et ronds (modèles Blender)", () => {
+    // (mouton, vache brune, vache noire, cochon : farms.py)
+    const sizes = [0, 1, 2, 3].map((variant) => {
+      const geometry = propModel("livestock", false, variant) as BufferGeometry;
+      const stats = creaseStats(geometry);
+      geometry.computeBoundingBox();
+      expect(stats.triangles, `variante ${variant}`).toBeLessThanOrEqual(260);
+      expect(stats.triangles, `variante ${variant}`).toBeGreaterThan(200);
+      return geometry.boundingBox?.max.y ?? 0;
+    });
+    // (chacun sa forme : le museau de la vache plus loin que le groin du cochon)
+    expect(sizes[1]).toBeCloseTo(sizes[2], 3);
+    expect(sizes[3]).not.toBeCloseTo(sizes[1], 1);
+    expect(sizes[0]).not.toBeCloseTo(sizes[3], 1);
   });
 
   it.skipIf(!RUN)(
