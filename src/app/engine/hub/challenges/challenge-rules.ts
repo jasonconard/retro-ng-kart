@@ -126,7 +126,13 @@ export class DriftScorer {
     this.score += points;
     this.drifted += drifted ? 1 : 0;
     this.bestChain = Math.max(this.bestChain, this.chain);
-    const gain = { gate: this.next, points, drifted, turbos, chain: this.chain };
+    const gain = {
+      gate: this.next,
+      points,
+      drifted,
+      turbos,
+      chain: this.chain,
+    };
     this.next++;
     return gain;
   }

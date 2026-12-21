@@ -322,8 +322,7 @@ function regionChallenges(
     const ideal = trial.length / TRIAL_SPEED;
     // (the former rules' time trial: from place to place, as the crow flies)
     const legacy = places.trial
-      ? gap(pointOf(places.trial.from), pointOf(places.trial.to)) /
-        TRIAL_SPEED
+      ? gap(pointOf(places.trial.from), pointOf(places.trial.to)) / TRIAL_SPEED
       : null;
     list.push({
       ...base,

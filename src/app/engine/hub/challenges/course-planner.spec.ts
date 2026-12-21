@@ -163,7 +163,10 @@ describe("les défis de chaque zone, sur les données de l'île", () => {
       for (const kind of ["trial", "drift", "jump"] as const) {
         const course = courses[kind];
         if (course) {
-          expect(courseFaults(ground, kind, course), `${region.id} ${kind}`).toEqual([]);
+          expect(
+            courseFaults(ground, kind, course),
+            `${region.id} ${kind}`
+          ).toEqual([]);
         }
       }
     });

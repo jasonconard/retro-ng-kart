@@ -295,6 +295,8 @@ export class ChallengeService {
   private frame = 0;
   private last = 0;
   private ticks = 0;
+  /** The island draws a run's marks (showChallenge) */
+  private marked = false;
   private drift: DriftScorer | null = null;
   private jump: JumpScorer | null = null;
   private trial: TrialProgress | null = null;
@@ -378,7 +380,7 @@ export class ChallengeService {
     this.storeGhosts();
     this.run.set(null);
     this.result.set(null);
-    this.hub.showChallenge(null);
+    this.unmark();
   }
 
   /** The time trials' ghost shown or not */
@@ -523,9 +525,18 @@ export class ChallengeService {
     this.mark();
   }
 
+  /** The island's marks of a run taken away (none shown: nothing asked of it) */
+  private unmark() {
+    if (this.marked) {
+      this.marked = false;
+      this.hub.showChallenge(null);
+    }
+  }
+
   /** What the island draws of the run: the next gate, the ghost */
   private mark(ghost: GhostPoint | null = null) {
     const run = this.run();
+    this.marked = !!run;
     this.hub.showChallenge(
       run
         ? {
@@ -558,7 +569,7 @@ export class ChallengeService {
     }
     this.run.set(null);
     this.result.set(null);
-    this.hub.showChallenge(null);
+    this.unmark();
   }
 
   // ---- The clock (the hub's page attaches it while the island shows) ----
@@ -580,7 +591,7 @@ export class ChallengeService {
     this.frame = 0;
     this.nearby.set(null);
     this.run.set(null);
-    this.hub.showChallenge(null);
+    this.unmark();
   }
 
   /** One frame: the start looked for, or the run on */
@@ -633,7 +644,7 @@ export class ChallengeService {
     }
     if (this.hub.racing()) {
       this.run.set(null);
-      this.hub.showChallenge(null);
+      this.unmark();
       return;
     }
     if (this.frozen()) {
@@ -666,7 +677,15 @@ export class ChallengeService {
       : null;
     switch (challenge.kind) {
       case "trial":
-        this.tickTrial(run, challenge, elapsed, sample, kart.h ?? 0, kart.rotation ?? 0, gain);
+        this.tickTrial(
+          run,
+          challenge,
+          elapsed,
+          sample,
+          kart.h ?? 0,
+          kart.rotation ?? 0,
+          gain
+        );
         return;
       case "drift":
         this.tickDrift(run, challenge, elapsed, sample, gain);
@@ -772,26 +791,22 @@ export class ChallengeService {
     const step = scorer.step(s);
     if (scorer.done || elapsed >= challenge.window) {
       const total = challenge.drift!.gates.length;
-      this.finish(
-        challenge,
-        scorer.total(challenge.window - elapsed),
-        {
-          drifted: scorer.drifted,
-          gates: total,
-          chain: scorer.bestChain,
-          done: scorer.done,
-        }
-      );
+      this.finish(challenge, scorer.total(challenge.window - elapsed), {
+        drifted: scorer.drifted,
+        gates: total,
+        chain: scorer.bestChain,
+        done: scorer.done,
+      });
       return;
     }
     let line = gain;
     if (step) {
       line = {
-        text: !step.drifted
-          ? "Porte sans dérapage"
-          : step.chain > 1
+        text: step.drifted
+          ? step.chain > 1
             ? `+${step.points} · chaîne ×${step.chain}`
-            : `+${step.points}`,
+            : `+${step.points}`
+          : "Porte sans dérapage",
         points: step.points,
         left: GAIN_TIME,
       };
@@ -920,7 +935,7 @@ export class ChallengeService {
       }
     }
     this.recorder = null;
-    this.hub.showChallenge(null);
+    this.unmark();
     const won = Math.max(medal, medalBefore);
     this.run.set(null);
     this.result.set({

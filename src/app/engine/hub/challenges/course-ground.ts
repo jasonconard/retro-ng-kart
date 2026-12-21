@@ -89,9 +89,12 @@ export class CourseGround implements PlanGround {
   }
 
   inside(x: number, y: number): boolean {
-    return this.island.inside(x, y) && this.island.pointLoaded(
-      Math.floor(x / this.island.info.cell),
-      Math.floor(y / this.island.info.cell)
+    return (
+      this.island.inside(x, y) &&
+      this.island.pointLoaded(
+        Math.floor(x / this.island.info.cell),
+        Math.floor(y / this.island.info.cell)
+      )
     );
   }
 
@@ -127,9 +130,8 @@ export class CourseGround implements PlanGround {
     const j = Math.floor(y / 64);
     for (let dj = -1; dj <= 1; dj++) {
       for (let di = -1; di <= 1; di++) {
-        for (const [px, py, half] of this.decks.get(
-          (j + dj) * 4096 + i + di
-        ) ?? []) {
+        for (const [px, py, half] of this.decks.get((j + dj) * 4096 + i + di) ??
+          []) {
           if ((x - px) ** 2 + (y - py) ** 2 < (half - 2) ** 2) {
             return true;
           }

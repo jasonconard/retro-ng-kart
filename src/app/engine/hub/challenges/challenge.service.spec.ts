@@ -57,17 +57,28 @@ describe("challenge catalog", () => {
 
   it("lays each base challenge on its course: gates, a ramp and targets", () => {
     for (const challenge of CHALLENGES) {
-      if (challenge.kind === "drift") {
-        expect(challenge.drift!.gates.length).toBeGreaterThanOrEqual(6);
-        expect(challenge.medals[0]).toBe(60 * challenge.drift!.gates.length);
-      } else if (challenge.kind === "jump") {
-        expect(challenge.jump!.targets.length).toBe(3);
-        expect(challenge.tries).toBe(5);
-      } else if (challenge.kind === "trial") {
-        expect(challenge.trial!.gates.length).toBeGreaterThanOrEqual(4);
-        expect(challenge.finish).toEqual(
-          jasmineLike(challenge.trial!.finish.x, challenge.trial!.finish.y)
-        );
+      switch (challenge.kind) {
+        case "drift": {
+          expect(challenge.drift!.gates.length).toBeGreaterThanOrEqual(6);
+          expect(challenge.medals[0]).toBe(60 * challenge.drift!.gates.length);
+
+          break;
+        }
+        case "jump": {
+          expect(challenge.jump!.targets.length).toBe(3);
+          expect(challenge.tries).toBe(5);
+
+          break;
+        }
+        case "trial": {
+          expect(challenge.trial!.gates.length).toBeGreaterThanOrEqual(4);
+          expect(challenge.finish).toEqual(
+            jasmineLike(challenge.trial!.finish.x, challenge.trial!.finish.y)
+          );
+
+          break;
+        }
+        // No default
       }
       if (challenge.kind !== "carnet") {
         expect(challenge.legacy).not.toBeNull();
@@ -355,9 +366,9 @@ describe("ChallengeService", () => {
     expect(save.rule).toBe(2);
     service.import(save);
     expect(service.kept()[drift.id]).toBe(2);
-    service.import({ ...save, best: { [drift.id]: 99999 } });
+    service.import({ ...save, best: { [drift.id]: 99_999 } });
     expect(service.medals()[drift.id]).toBe(3);
-    expect(service.best()[drift.id]).toBe(99999);
+    expect(service.best()[drift.id]).toBe(99_999);
   });
 
   it("buys a cosmetic with the coins, its colour for the garage", () => {

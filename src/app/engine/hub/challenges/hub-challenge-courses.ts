@@ -332,7 +332,14 @@ function driftGates(b: LowPolyBuilder, course: DriftCourse, h: HeightAt) {
         );
       });
       // (son pied carré)
-      b.box(v(x, y, ground), CONE.radius * 2.6, CONE.radius * 2.6, 1, 0, ORANGE);
+      b.box(
+        v(x, y, ground),
+        CONE.radius * 2.6,
+        CONE.radius * 2.6,
+        1,
+        0,
+        ORANGE
+      );
     }
     groundLine(b, gate, h, WHITE, 1.4);
   }
@@ -424,13 +431,7 @@ function trialGates(b: LowPolyBuilder, course: TrialCourse, h: HeightAt) {
 }
 
 /** Une traverse plate et haute de `height` px entre deux points (déjà en Vec) */
-function bar(
-  b: LowPolyBuilder,
-  p: Vec,
-  q: Vec,
-  height: number,
-  color: string
-) {
+function bar(b: LowPolyBuilder, p: Vec, q: Vec, height: number, color: string) {
   const lo = (r: Vec): Vec => [r[0], r[1], r[2] - height];
   b.tri(lo(p), lo(q), q, color, true, color === CYAN || color === GOLD);
   b.tri(lo(p), q, p, color, true, color === CYAN || color === GOLD);
@@ -459,8 +460,20 @@ function jumpCourse(b: LowPolyBuilder, course: JumpCourse, h: HeightAt) {
     const z1 = base + (lip[2] - base) * t1;
     const last = k === planks - 1;
     const color = last ? YELLOW : k % 2 ? PLANK : PLANK_DARK;
-    b.tri(corner(p0, -1, z0), corner(p1, -1, z1), corner(p1, 1, z1), color, true);
-    b.tri(corner(p0, -1, z0), corner(p1, 1, z1), corner(p0, 1, z0), color, true);
+    b.tri(
+      corner(p0, -1, z0),
+      corner(p1, -1, z1),
+      corner(p1, 1, z1),
+      color,
+      true
+    );
+    b.tri(
+      corner(p0, -1, z0),
+      corner(p1, 1, z1),
+      corner(p0, 1, z0),
+      color,
+      true
+    );
   }
   // Les flancs (triangles) et le devant vertical au bord, rayé jaune et noir
   for (const side of [-1, 1]) {
@@ -510,9 +523,23 @@ function jumpCourse(b: LowPolyBuilder, course: JumpCourse, h: HeightAt) {
           const y = target.y + Math.sin(t) * r * target.r;
           return v(x, y, z(h, x, y, target.z) + 0.7);
         };
-        b.tri(at(inner, t0), at(outer, t0), at(outer, t1), color, true, color === GOLD);
+        b.tri(
+          at(inner, t0),
+          at(outer, t0),
+          at(outer, t1),
+          color,
+          true,
+          color === GOLD
+        );
         if (inner > 0) {
-          b.tri(at(inner, t0), at(outer, t1), at(inner, t1), color, true, color === GOLD);
+          b.tri(
+            at(inner, t0),
+            at(outer, t1),
+            at(inner, t1),
+            color,
+            true,
+            color === GOLD
+          );
         }
       }
     }

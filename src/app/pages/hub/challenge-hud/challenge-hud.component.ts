@@ -117,7 +117,10 @@ export class ChallengeHudComponent {
   });
 
   /** The drift's chain: its pips (lit: the chain now), its most */
-  readonly chainPips = Array.from({ length: DRIFT_POINTS.chainMax }, (_, i) => i);
+  readonly chainPips = Array.from(
+    { length: DRIFT_POINTS.chainMax },
+    (_, i) => i
+  );
 
   /** Ahead of the ghost or behind it (« 1,2 s d'avance sur le fantôme ») */
   readonly ghostLine = computed(() => {

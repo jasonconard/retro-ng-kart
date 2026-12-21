@@ -241,7 +241,7 @@ export function planDrift(
   y: number,
   plan = DRIFT_PLAN
 ): DriftCourse | null {
-  let budget = 80000;
+  let budget = 80_000;
   for (const [cx, cy] of spiral(x, y, plan.reach, 120)) {
     if (budget <= 0) {
       break;
@@ -254,9 +254,7 @@ export function planDrift(
       const [fx, fy] = forwardOf(heading);
       const bx = cx - fx * plan.runUp;
       const by = cy - fy * plan.runUp;
-      if (
-        !clearBand(ground, bx, by, cx, cy, plan.band * 0.6, plan.grade, 30)
-      ) {
+      if (!clearBand(ground, bx, by, cx, cy, plan.band * 0.6, plan.grade, 30)) {
         continue;
       }
       const line: [number, number, number][] = [[cx, cy, heading]];
@@ -339,7 +337,7 @@ function snake(
   if (line.length > plan.gates) {
     return line;
   }
-  const [x, y, heading] = line[line.length - 1];
+  const [x, y, heading] = line.at(-1);
   for (const turn of TURNS) {
     if (!more()) {
       return null;
@@ -557,13 +555,16 @@ export function planTrial(
   to: [number, number],
   plan = TRIAL_PLAN
 ): TrialCourse | null {
-  const starts = (
-    typeof from[0] === "number" ? [from] : from
-  ) as [number, number][];
+  const starts = (typeof from[0] === "number" ? [from] : from) as [
+    number,
+    number,
+  ][];
   for (const start of starts) {
     const raw = astar(ground, start, to, plan);
     if (!raw) {
-      trialTrouble.push(`pas de chemin depuis (${Math.round(start[0])}, ${Math.round(start[1])})`);
+      trialTrouble.push(
+        `pas de chemin depuis (${Math.round(start[0])}, ${Math.round(start[1])})`
+      );
     }
     const course = raw && raw.length > 8 ? trialAlong(ground, raw, plan) : null;
     if (course) {
@@ -855,7 +856,10 @@ function astar(
     for (let r = 0; r <= 8; r++) {
       for (let dj = -r; dj <= r; dj++) {
         for (let di = -r; di <= r; di++) {
-          if (Math.max(Math.abs(di), Math.abs(dj)) === r && passable(ci + di, cj + dj)) {
+          if (
+            Math.max(Math.abs(di), Math.abs(dj)) === r &&
+            passable(ci + di, cj + dj)
+          ) {
             return [ci + di, cj + dj];
           }
         }
@@ -927,8 +931,8 @@ function astar(
   let end = goal;
   if (!Number.isFinite(cost[goal])) {
     let near = Infinity;
-    for (let k = 0; k < done.length; k++) {
-      if (done[k]) {
+    for (const [k, element] of done.entries()) {
+      if (element) {
         const i = k % cols;
         const d = Math.hypot(i - ti, (k - i) / cols - tj) * cell;
         if (d < near) {

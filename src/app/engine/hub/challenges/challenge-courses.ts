@@ -122,7 +122,7 @@ export function applyOverrides(
 
 /** Le cap (degrés, celui du kart) d'un vecteur de la carte */
 export function rotationOf(dx: number, dy: number): number {
-  return (((Math.atan2(dx, dy) * 180) / Math.PI) % 360 + 360) % 360;
+  return ((((Math.atan2(dx, dy) * 180) / Math.PI) % 360) + 360) % 360;
 }
 
 /** Le sens d'un cap : [dx, dy] unitaire */

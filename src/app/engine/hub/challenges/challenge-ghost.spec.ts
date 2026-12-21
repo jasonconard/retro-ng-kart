@@ -36,9 +36,15 @@ describe("le fantôme du contre-la-montre", () => {
     )!;
     expect(points.length).toBe(recorder.points.length);
     for (let i = 0; i < points.length; i += 37) {
-      expect(Math.abs(points[i].x - recorder.points[i].x)).toBeLessThanOrEqual(1);
-      expect(Math.abs(points[i].y - recorder.points[i].y)).toBeLessThanOrEqual(1);
-      expect(Math.abs(points[i].h - recorder.points[i].h)).toBeLessThanOrEqual(1);
+      expect(Math.abs(points[i].x - recorder.points[i].x)).toBeLessThanOrEqual(
+        1
+      );
+      expect(Math.abs(points[i].y - recorder.points[i].y)).toBeLessThanOrEqual(
+        1
+      );
+      expect(Math.abs(points[i].h - recorder.points[i].h)).toBeLessThanOrEqual(
+        1
+      );
     }
     const mid = ghostAt(points, 30.05)!;
     expect(mid.x).toBeCloseTo(5000 + Math.cos(3.005) * 900, -1);
