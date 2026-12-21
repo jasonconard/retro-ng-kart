@@ -6717,7 +6717,15 @@ function cableStation(b: LowPolyBuilder) {
     [-2, -16.25, 6.5],
     GLASS_DARK
   );
-  b.box([0, -17, 11], 14, 1, 3, 0, LIGHTHOUSE_RED);
+  // (the sign flat on the wall, 3f: no ledge round it)
+  quad(
+    b,
+    [-7, -16.3, 11],
+    [7, -16.3, 11],
+    [7, -16.3, 14],
+    [-7, -16.3, 14],
+    LIGHTHOUSE_RED
+  );
   // The platform, the frame (4 pillars, beams), the canopy
   b.box([0, 9, -3], 24, 14, 4, 0, CONCRETE);
   for (const x of [-10.5, 10.5]) {
@@ -6750,8 +6758,41 @@ function cableStation(b: LowPolyBuilder) {
   );
   // The cables' ends: held on the front beam, running back to their weights
   for (const x of [-rail, rail]) {
-    b.prism([x, 3, anchor], [x, front, anchor], 0.35, 0.35, 4, CABLE_DARK);
+    cableLine(b, [x, 3, anchor], [x, front, anchor], 0.35);
     b.box([x, 3, anchor - 5], 2.4, 2.4, 5, 0, STEEL_DARK);
+  }
+}
+
+/**
+ * A cable (the drawn style, 3f): two ribbons crossed along it, `r` its half width —
+ * a line from any side, no crease down it (a prism of 4 sides: four)
+ */
+function cableLine(b: LowPolyBuilder, a: Vec, c: Vec, r: number) {
+  const dx = c[0] - a[0];
+  const dy = c[1] - a[1];
+  const dz = c[2] - a[2];
+  const length = Math.hypot(dx, dy, dz) || 1;
+  // (across it: horizontal, then the third way)
+  let u: Vec = [-dy, dx, 0];
+  const lu = Math.hypot(u[0], u[1]);
+  u = lu < 1e-6 ? [r, 0, 0] : [(u[0] / lu) * r, (u[1] / lu) * r, 0];
+  const n: Vec = [dx / length, dy / length, dz / length];
+  const w: Vec = [
+    n[1] * u[2] - n[2] * u[1],
+    n[2] * u[0] - n[0] * u[2],
+    n[0] * u[1] - n[1] * u[0],
+  ];
+  for (const d of [u, w]) {
+    quad(
+      b,
+      [a[0] - d[0], a[1] - d[1], a[2] - d[2]],
+      [c[0] - d[0], c[1] - d[1], c[2] - d[2]],
+      [c[0] + d[0], c[1] + d[1], c[2] + d[2]],
+      [a[0] + d[0], a[1] + d[1], a[2] + d[2]],
+      CABLE_DARK,
+      false,
+      true
+    );
   }
 }
 
@@ -6764,30 +6805,50 @@ function cableStationParts(b: LowPolyBuilder, part: PropPart) {
   const { front, anchor, rail, span, slope } = CABLE;
   part(1, 0, 0, () => {
     for (const x of [-rail, rail]) {
-      b.prism(
+      cableLine(
+        b,
         [x, front, anchor],
         [x, front + span, anchor + span * slope],
-        0.35,
-        0.35,
-        4,
-        CABLE_DARK
+        0.35
       );
     }
   });
   [rail, -rail].forEach((x, k) => {
     part(1, 0, k + 1, () => {
       b.box([x, front, anchor - 0.6], 1.4, 3.6, 1.4, 0, CABLE_DARK);
-      b.prism(
-        [x, front, anchor - 0.6],
-        [x, front, 17],
-        0.3,
-        0.3,
-        4,
-        CABLE_DARK
-      );
+      cableLine(b, [x, front, anchor - 0.6], [x, front, 17], 0.3);
       b.box([x, front, 16], 3, 3, 1, 0, STEEL_DARK);
       b.box([x, front, 9], 5.6, 7, 7, 0, LIGHTHOUSE_RED);
-      b.box([x, front, 9], 5.8, 7.2, 0.8, 0, STEEL_DARK);
+      // (its dark skirt painted on, 3f: no ledge round it)
+      const hx = 2.85;
+      const hy = 3.55;
+      for (const [p0, p1] of [
+        [
+          [-hx, -hy],
+          [hx, -hy],
+        ],
+        [
+          [hx, -hy],
+          [hx, hy],
+        ],
+        [
+          [hx, hy],
+          [-hx, hy],
+        ],
+        [
+          [-hx, hy],
+          [-hx, -hy],
+        ],
+      ]) {
+        quad(
+          b,
+          [x + p0[0], front + p0[1], 9],
+          [x + p1[0], front + p1[1], 9],
+          [x + p1[0], front + p1[1], 9.8],
+          [x + p0[0], front + p0[1], 9.8],
+          STEEL_DARK
+        );
+      }
       for (const side of [-1, 1]) {
         const y = front + side * 3.55;
         quad(
