@@ -94,8 +94,10 @@ describe("/debug/models", () => {
   it("writes only the style, its outlines and a changed profile", () => {
     const settings = { ...DEFAULT_SETTINGS, hubProfile: "desktop" as const };
     const options = optionsFromSettings(settings);
+    // (le style dessiné par défaut : la page part allumée)
+    expect(options.drawStyle).toBe(true);
     expect(settingsChange(options, settings)).toEqual({
-      drawStyle: false,
+      drawStyle: true,
       drawOutlines: "profile",
     });
     expect(

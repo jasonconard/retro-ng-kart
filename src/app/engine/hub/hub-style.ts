@@ -7,7 +7,8 @@ import { daylightAt, twilightAt } from "./time-of-day";
  * Le « style dessiné » de l'île (feuille de route graphique, étape 3a) : l'ombrage en
  * aplats et les ombres colorées, vers l'illustration de référence
  * (docs/nuit/style-reference-2026-12-20.png). Les étapes suivantes (palettes, sol,
- * eau, contours) s'y ajouteront ; d'ici là, éteint par défaut (réglage drawStyle).
+ * eau, contours) s'y sont ajoutées ; allumé par défaut depuis le 2026-12-21 (réglage
+ * drawStyle ; coupé : le style classique).
  *
  * Un seul uniforme, lu par la lumière commune (hubLit : décors, sol, faune, ponts)
  * et par celle de l'herbe et des cultures. Les deux rendus sont dans le même shader

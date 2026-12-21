@@ -4,6 +4,7 @@ import {
   DEFAULT_SETTINGS,
   RENDER_KEYS,
   RENDER_PRESETS,
+  SETTINGS_VERSION,
   SettingsService,
   volumeGain,
 } from "./settings.service";
@@ -63,19 +64,75 @@ describe("SettingsService", () => {
     expect(root.classList.contains("no-menu-motion")).toBe(false);
   });
 
-  it("keeps the drawn style off by default, saved, outside the display profiles", () => {
+  it("draws the island in the drawn style by default, saved, outside the display profiles", () => {
     const service = TestBed.inject(SettingsService);
-    expect(service.value.drawStyle).toBe(false);
+    expect(service.value.drawStyle).toBe(true);
+    expect(service.value.version).toBe(SETTINGS_VERSION);
     expect(RENDER_KEYS as readonly string[]).not.toContain("drawStyle");
     const profile = service.value.renderProfile;
-    service.update({ drawStyle: true });
+    service.update({ drawStyle: false });
     TestBed.tick();
     expect(service.value.renderProfile).toBe(profile);
     expect(
       JSON.parse(localStorage.getItem("retro-ng-kart.settings.v1") ?? "{}")
-    ).toEqual(expect.objectContaining({ drawStyle: true }));
-    expect(SettingsService.clean({ drawStyle: true }).drawStyle).toBe(true);
-    expect(SettingsService.clean({ drawStyle: "oui" }).drawStyle).toBe(false);
+    ).toEqual(
+      expect.objectContaining({ drawStyle: false, version: SETTINGS_VERSION })
+    );
+    const current = { version: SETTINGS_VERSION };
+    expect(
+      SettingsService.clean({ ...current, drawStyle: false }).drawStyle
+    ).toBe(false);
+    expect(
+      SettingsService.clean({ ...current, drawStyle: "non" }).drawStyle
+    ).toBe(true);
+  });
+
+  it("turns the drawn style on once in an older save, then keeps the player's choice", () => {
+    // (une sauvegarde d'avant la version 2 : le style y était éteint par défaut)
+    localStorage.setItem(
+      "retro-ng-kart.settings.v1",
+      JSON.stringify({ muted: true, drawStyle: false, drawOutlines: "off" })
+    );
+    const service = TestBed.inject(SettingsService);
+    expect(service.value.drawStyle).toBe(true);
+    expect(service.value.muted).toBe(true);
+    expect(service.value.drawOutlines).toBe("off");
+    expect(service.value.version).toBe(SETTINGS_VERSION);
+    // (réécrite aussitôt à la nouvelle version)
+    expect(
+      JSON.parse(localStorage.getItem("retro-ng-kart.settings.v1") ?? "{}")
+    ).toEqual(
+      expect.objectContaining({ drawStyle: true, version: SETTINGS_VERSION })
+    );
+    // (éteint ensuite par le joueur : il le reste aux chargements suivants)
+    service.update({ drawStyle: false });
+    const saved: unknown = JSON.parse(
+      localStorage.getItem("retro-ng-kart.settings.v1") ?? "null"
+    );
+    expect(SettingsService.clean(saved).drawStyle).toBe(false);
+    expect(SettingsService.clean(saved).version).toBe(SETTINGS_VERSION);
+    // (une sauvegarde importée d'avant : migrée de même ; d'une version future : gardée)
+    expect(SettingsService.clean({ drawStyle: false }).drawStyle).toBe(true);
+    expect(
+      SettingsService.clean({ drawStyle: false, version: SETTINGS_VERSION + 1 })
+    ).toEqual(
+      expect.objectContaining({
+        drawStyle: false,
+        version: SETTINGS_VERSION + 1,
+      })
+    );
+  });
+
+  it("does not rewrite a save already at the current version", () => {
+    const saved = JSON.stringify({
+      muted: true,
+      drawStyle: false,
+      version: SETTINGS_VERSION,
+    });
+    localStorage.setItem("retro-ng-kart.settings.v1", saved);
+    const service = TestBed.inject(SettingsService);
+    expect(service.value.drawStyle).toBe(false);
+    expect(localStorage.getItem("retro-ng-kart.settings.v1")).toBe(saved);
   });
 
   it("leaves the drawn style's outlines to the island's profile by default, saved, outside the display profiles", () => {

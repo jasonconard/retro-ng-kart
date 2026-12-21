@@ -16,6 +16,16 @@ import {
 
 const STORAGE_KEY = "retro-ng-kart.settings.v1";
 
+/**
+ * La version des réglages enregistrés (le champ `version`), pour les migrer une fois
+ * (SettingsService.clean) :
+ * - 1 (pas de champ) : avant le 2026-12-21 ;
+ * - 2 : le style dessiné devient l'affichage par défaut — une sauvegarde plus
+ *   ancienne l'allume une fois (son « éteint » était le défaut, pas forcément un
+ *   choix : on ne peut pas les distinguer), puis le choix du joueur est respecté.
+ */
+export const SETTINGS_VERSION = 2;
+
 export type Quality = "low" | "normal" | "high";
 export type WeatherLevel = "normal" | "light" | "off";
 export type ButtonSize = "small" | "medium" | "large";
@@ -120,8 +130,9 @@ export interface Settings {
    */
   heatHaze: boolean;
   /**
-   * Le style dessiné de l'île (en cours, étape par étape : hub-style.ts) : ombrage
-   * en aplats, ombres colorées ; basculé à chaud, sans rien recompiler
+   * Le style dessiné de l'île (hub-style.ts) : ombrage en aplats, ombres colorées,
+   * palettes, sol, eau ; allumé par défaut (coupé : le style classique) ; basculé à
+   * chaud, sans rien recompiler
    */
   drawStyle: boolean;
   /**
@@ -157,6 +168,8 @@ export interface Settings {
   gamepadRumble: boolean;
   /** A pad's A and B swapped (pads labelled the Nintendo way) */
   gamepadSwapAB: boolean;
+  /** La version des réglages enregistrés (SETTINGS_VERSION : leurs migrations) */
+  version: number;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -184,7 +197,7 @@ export const DEFAULT_SETTINGS: Settings = {
   speedLines: true,
   motionBlur: false,
   heatHaze: false,
-  drawStyle: false,
+  drawStyle: true,
   drawOutlines: "profile",
   weather: "normal",
   rainImpacts: "profile",
@@ -199,6 +212,7 @@ export const DEFAULT_SETTINGS: Settings = {
   stickSensitivity: 6,
   gamepadRumble: true,
   gamepadSwapAB: false,
+  version: SETTINGS_VERSION,
 };
 
 /** The rendering settings a display profile sets */
@@ -467,9 +481,19 @@ export class SettingsService {
 
   private static load(): Settings {
     try {
-      return SettingsService.clean(
-        JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null")
+      const saved: unknown = JSON.parse(
+        localStorage.getItem(STORAGE_KEY) ?? "null"
       );
+      const settings = SettingsService.clean(saved);
+      // (une sauvegarde migrée : réécrite une fois, à la nouvelle version)
+      if (
+        saved &&
+        typeof saved === "object" &&
+        (saved as Record<string, unknown>)["version"] !== settings.version
+      ) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+      }
+      return settings;
     } catch {
       return { ...DEFAULT_SETTINGS };
     }
@@ -573,6 +597,14 @@ export class SettingsService {
     if (!(result.buttonSize in BUTTON_SCALE)) {
       result.buttonSize = DEFAULT_SETTINGS.buttonSize;
     }
+    // (les migrations, d'une version à la suivante ; pas de champ : la 1)
+    const version =
+      typeof values["version"] === "number" ? values["version"] : 1;
+    if (version < 2) {
+      // (le style dessiné par défaut : allumé une fois, même enregistré éteint)
+      result.drawStyle = true;
+    }
+    result.version = Math.max(version, SETTINGS_VERSION);
     return result;
   }
 }

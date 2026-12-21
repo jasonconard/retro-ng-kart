@@ -381,8 +381,8 @@ export const ROWS: Record<SectionId, SettingRow[]> = {
       key: "drawStyle",
       kind: "toggle",
       icon: "palette",
-      name: "Style dessiné (en cours)",
-      sub: "L'île en aplats, ombres colorées : l'essai du nouveau style",
+      name: "Style dessiné",
+      sub: "Aplats, ombres colorées, contours · Coupé : le style classique",
     },
     {
       key: "drawOutlines",
