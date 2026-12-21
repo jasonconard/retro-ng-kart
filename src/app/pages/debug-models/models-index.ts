@@ -89,12 +89,12 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   palm: {
-    count: 823,
+    count: 797,
     biomes: ["jungle", "beach", "meadow"],
     hues: [0],
     tools: [
-      "tools/volcano_jungle_map.py",
       "tools/hub/basalt_biome.py",
+      "tools/volcano_jungle_map.py",
       "tools/hub/island1_map.py",
       "tools/circuit_specs.py",
     ],
@@ -2399,10 +2399,14 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   basaltprop: {
-    count: 1109,
+    count: 1113,
     biomes: ["basalt", "sea"],
     hues: [1, 2, 4, 8, 16, 32],
-    tools: ["tools/hub/basalt_biome.py", "tools/hub/island1_map.py"],
+    tools: [
+      "tools/hub/basalt_biome.py",
+      "tools/hub/check_island.py",
+      "tools/hub/island1_map.py",
+    ],
   },
   puffin: {
     count: 6,

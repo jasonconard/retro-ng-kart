@@ -342,6 +342,7 @@ def dress(props, prop_types, attrs, h, mask, d_sea, roads, cell, seed):
     jungle = {prop_types.index(t) for t in JUNGLE_PLANTS if t in prop_types}
     tree_types = {prop_types.index(t) for t in TREES if t in prop_types}
     gone = {prop_types.index(t) for t in GONE_ANIMALS if t in prop_types}
+    palms = {prop_types.index("palm")}
     plant_types = {prop_types.index(t) for t in PLANTS if t in prop_types}
 
     def at(x, y):
@@ -359,7 +360,8 @@ def dress(props, prop_types, attrs, h, mask, d_sea, roads, cell, seed):
         if c and mask[c] and p[0] in jungle:
             u = local_uniform(seed + 2, p[1], p[2])[0]
             share = depth[c] / EDGE_MIX
-            if share > 0.3 + 0.7 * u:
+            # (les palmiers jamais : la jungle humide, pas la lande salée)
+            if share > 0.3 + 0.7 * u or p[0] in palms:
                 removed += 1
                 continue
             if p[0] in tree_types:
@@ -676,10 +678,10 @@ def places(props, prop_types, h, fin, names, d_sea, cell, seed):
 
 #: Les macareux (par trois) au bord des falaises : une grille (px), la part gardée, px
 #: de la mer au plus, loin des routes (px) ; leurs échelles (%)
-PUFFINS = (260, 0.7, 200, 60, (44, 52))
+PUFFINS = (260, 0.7, 200, 60, (56, 66))
 #: Les phoques sur les rochers bas (px au-dessus de la mer au plus, px de la mer au
 #: plus) : une grille (px), la part gardée ; leurs échelles (%)
-SEALS = (90, 0.8, 26, 170, (46, 56))
+SEALS = (90, 0.8, 26, 170, (70, 84))
 #: Loin des autres animaux (px), du bâti (px), des lieux (px ; les Marches : leur bas)
 ANIMAL_APART = 60
 ANIMAL_BUILT = 26

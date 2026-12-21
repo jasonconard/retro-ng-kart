@@ -15,7 +15,7 @@ of the code. Run it with the project's venv:
 Scale: 28 672 x 20 480 map px, a 1792 x 1280 grid of 16 px cells (`CELL`, the terrain's
 facets), heights up to `HEIGHT_MAX` 900 px for 1.0 (the volcano goes above: 1 484 px
 today). A kart goes ~1.4 px/tick at 100cc (84 px/s), ~1.6 at 150cc: ~5.5 min west to
-east. Today's export: 22 biomes, 50 111 props, 72 % land.
+east. Today's export: 23 biomes, 51 130 props, 72 % land.
 
 ## Generation
 
@@ -3115,6 +3115,62 @@ Today: 11 809 cells, x 12 640–15 808, y 3 472–4 960; 92 taiga plants removed
 trees shrunk; 701 dwarf birches, 61 lichens, 152 cotton grass, 36 rocks, 41 pebbles, 8
 snowy boulders, 4 bones, 4 antlers, 2 cairns; 22 pieces for the discoveries; 5 pairs of
 musk oxen, 9 flocks of ptarmigans.
+
+### The basalt coast's biome (`basalt_biome.py`)
+
+Step 4 of the graphics roadmap, the third new biome: `basalt` (« Côte de basalte »), the
+LAST of `BIOMES` (23 biomes). Where: the jungle's east coast under the volcano (its old
+lava flows cooled into columns), between Roc-Vigie's fishing village (27 107, 7 009)
+and Écumevent's lighthouse (27 976, 14 504): a shore with no road, place, circuit nor
+river (the nearest one meets the sea at y 13 300), only jungle and a strip of sand; not
+the lighthouse's beach nor Neon Harbour. A wobbly ellipse (CENTER (27 500, 10 100),
+RADII (1 500, 2 250)) cut to the land within INLAND (760 ± 160) px of the sea. No seed:
+painted after everything else like the tundra; the island keeps its size, roads and
+places, every other prop where it was (checked: an export before and after differs
+only inside the zone's box: its heights and biome bytes, its props; island.json's biome
+and prop type lists; the water flags, the shore map and the shallows unchanged).
+
+- `zone` (SEED + 9400): the jungle and beach cells as above, SITE_AWAY from the sites
+  and EXTRA_SITES, the circuits' squares avoided; the largest piece, its edges smoothed
+  (the sea counted in, so its shore stays in the zone).
+- `paint`: `basalt`. The engine's: hub-ground.ts LOOKS (grey-green salt heath, dark rock
+  patches, orange lichen specks, black rock on the cliffs, a crust cracked in
+  polygons), hub-style.ts STYLE_PALETTES, hub-grass.ts (short, grey-green, pink sea
+  thrift), ambience.ts (the waves), hub-weather-catalog.ts (« Embruns »: strong wind and
+  salt drizzle, « Grain »: a squall without lightning; sea mist common).
+- `cliffs` (SEED + 9401): the zone's land raised into a plateau rising gently toward
+  the sea, CLIFF (78–124) px high at its rim (a slow noise), dropping straight into the
+  water; faded into the land around over FADE (360) px (one drives up onto it from the
+  jungle and the beaches next to it). Only the zone's land cells move. At the Giant's
+  Steps (CAUSEWAY, 380 px wide, 500 px deep) the cliff opens into steps down to the
+  water, STEP_W (80) px long, STEP_H (21) px high: the kart takes off from each one.
+- `dress` (SEED + 9402, by place): the jungle's plants removed in the core (the palms
+  everywhere), thinned and shrunk at its edge (EDGE_MIX px); the jungle's and the
+  beach's animals gone. On a jittered grid (PLANT_STEP px): `basaltprop` (hub-props.ts
+  BASALT_PROP, one mesh a variant, SPLIT_VARIANTS, far models): organ pipes (1, twelve
+  hexagonal columns in a honeycomb), column stumps (2), causeway paving (4, flush with
+  the ground), sea thrift (8), lichen boulders (16), drying nets (32); the rim (RIM px of
+  the sea) and outcrops (a slow noise) in organs and stumps; black pebbles (`pebbles` 2),
+  rocks; gulls (`birds`) over the cliffs.
+- `places` (SEED + 9403, carnet region « basalte »): « Cabane du Guetteur » (27 560,
+  8 330: a fishing hut, drying nets, crates, barrels, a cairn), « Lande des Macareux »
+  (27 460, 9 840: an open heath, its drift), « Marches du Géant » (27 420, 11 330: the
+  steps paved with columns, columns rising out of the sea, organs on both sides, foam at
+  their foot, a wreck offshore). Challenges: a time trial (cabane → marches), a drift
+  (lande), a jump (marches). No boss.
+- `fauna` (SEED + 9404): puffins (`puffin`, three each, PUFFINS) at the cliffs' rim with
+  the pigeons' motion, seals (`seal`, SEALS) on the low ground with the turtles' (the
+  same motion texts: no shader nor pipeline of their own).
+- place_names.py: `basalt` draws from the coast's roots; the jungle's area counted with
+  the basalt cells (AREA_WITH). check_island.py's WET_VARIANTS: the columns in the sea.
+- `check` (check_island.py, « basalt biome »): one piece of at least ZONE_MIN cells, no
+  road in it, its rim at least RIM_MIN px over the sea on RIM_SHARE of it (away from
+  the steps and the faded ends), no tree in its core, its discoveries, its animals.
+
+Today: 13 419 cells, x 26 752–28 096, y 7 760–12 528; cliffs raised 60 px on average,
+up to 124; 116 organ groups, 172 stumps, 387 thrift, 152 lichen boulders, 145 pebbles,
+35 rocks, 3 gulls; the steps' 276 pavings, 28 columns in the sea, 33 organs on their
+sides, 7 foams, a wreck; 6 flocks of puffins, 5 seals.
 
 ### The hint steles (`hint_steles.py`)
 
