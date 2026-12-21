@@ -1286,8 +1286,31 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
     for (const x of [-8, 8]) {
       b.box([x, 0, 0], 1.4, 1.4, 7, 0, LOWPOLY_WOOD);
     }
+    // (no ends: they are inside the posts, 3f)
     for (const z of [3, 5.6]) {
-      b.box([0, 0, z - 0.45], 16, 0.7, 0.9, 0, LOWPOLY_WOOD_DARK);
+      const [z0, z1] = [z - 0.45, z + 0.45];
+      for (const [p0, p1, p2, p3] of [
+        [
+          [-8, -0.35, z0],
+          [8, -0.35, z0],
+          [8, -0.35, z1],
+          [-8, -0.35, z1],
+        ],
+        [
+          [-8, -0.35, z1],
+          [8, -0.35, z1],
+          [8, 0.35, z1],
+          [-8, 0.35, z1],
+        ],
+        [
+          [8, 0.35, z0],
+          [-8, 0.35, z0],
+          [-8, 0.35, z1],
+          [8, 0.35, z1],
+        ],
+      ] as Vec[][]) {
+        quad(b, p0, p1, p2, p3, LOWPOLY_WOOD_DARK);
+      }
     }
   },
   /** Jungle Volcanique's stone arch: from its foot along x */
@@ -20491,6 +20514,9 @@ export const SILHOUETTE_ONLY: ReadonlySet<string> = new Set<string>([
   "trafficlight",
   "torch",
   "potager",
+  // (the fences: their posts' corners and rails a line each; their silhouettes kept
+  // against the ground and each other)
+  "fence",
   // (the dead trees' bare limbs, the swamp trees' roots: each a line)
   "deadtree",
   "swamptree",
