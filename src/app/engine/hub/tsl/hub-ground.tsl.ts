@@ -117,15 +117,17 @@ export const CALM_LUSH = [0.51, 0.69] as const;
 /** Le grain : seule l'échelle moyenne (~300 px), faible : de grandes taches douces */
 export const CALM_GRAIN = 0.3;
 /**
- * Les taches (fleurs, touffes, feuilles, cendres…) : de petits points francs (~6 px,
+ * Les taches (fleurs, touffes, feuilles, cendres…) : de petits points discrets (~6 px,
  * l'échelle fine du bruit) groupés en massifs (~70 px, l'échelle moyenne : seulement
- * où elle passe CALM_CLUSTER), plus denses dedans (CALM_SPECK_DENSE ×). Loin, les
- * mipmaps les effacent (des aplats)
+ * où elle passe CALM_CLUSTER), aux bords fondus (CALM_SPECK_SOFT, comme les grands
+ * aplats, centrés sur leur seuil), CALM_SPECK_DENSE × la densité du biome dedans
+ * (un gros tiers de moins qu'avant). Loin, les mipmaps les effacent (des aplats)
  */
-export const CALM_CLUSTER = [0.56, 0.62] as const;
-export const CALM_SPECK_DENSE = 1.6;
-/** Leur couleur moins appuyée (celle d'origine : 0,8) */
-export const CALM_SPECK = 0.6;
+export const CALM_CLUSTER = [0.54, 0.66] as const;
+export const CALM_SPECK_DENSE = 0.85;
+export const CALM_SPECK_SOFT = 0.1;
+/** Leur couleur proche de celle du sol (celle d'origine : 0,8) */
+export const CALM_SPECK = 0.36;
 
 /** A GLSL `mat2(a, b, c, d) * p` (column-major: its columns (a, b), (c, d)) */
 function rotate(m: readonly [number, number, number, number], p: V2): V2 {
@@ -356,15 +358,17 @@ function groundAlbedo(mode: HubGroundMode, input: HubLitAlbedoIn) {
   gCol.mulAssign(float(1).add(gGrain.sub(0.12).mul(gPar.y).mul(1.6)));
   if (!far) {
     // Specks (fade out far away: the mipmaps bring the noise to 0.5); calmed:
-    // grouped in clumps (flower beds, leaf litter), denser there
+    // grouped in clumps (flower beds, leaf litter), faint, their edges blended
     const gDense = float(1)
       .sub(gPar.w.mul(CALM_SPECK_DENSE))
       .toVar() as unknown as F;
     const gSpeck = mix(
       smoothstep(float(1).sub(gPar.w), float(1).sub(gPar.w).add(0.05), gF.z),
-      smoothstep(gDense, gDense.add(0.04), gG.y).mul(
-        smoothstep(CALM_CLUSTER[0], CALM_CLUSTER[1], gM.y)
-      ),
+      smoothstep(
+        gDense.sub(CALM_SPECK_SOFT / 2),
+        gDense.add(CALM_SPECK_SOFT / 2),
+        gG.y
+      ).mul(smoothstep(CALM_CLUSTER[0], CALM_CLUSTER[1], gM.y)),
       gCalm
     ).mul(step(0.001, gPar.w));
     gCol.assign(
