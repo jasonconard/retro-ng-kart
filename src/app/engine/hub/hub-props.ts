@@ -647,9 +647,15 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
     b.prism([0, 0, 9], [5, 1, 15], 0.9, 0.5, 4, "#5b5048");
     b.prism([0, 0, 12], [-4, -2, 18], 0.8, 0.4, 4, "#4c433c");
   },
-  bush: (b) => b.add({ type: "bush", x: 0, y: 0 }),
-  rock: (b) => b.add({ type: "rock", x: 0, y: 0, color: "#7d776f" }),
-  boulder: (b) => b.add({ type: "boulder", x: 0, y: 0, color: "#6c665f" }),
+  // (LowPolyBuilder's bush, less rough: rounder for the drawn style's outlines, 3f)
+  bush: (b) => {
+    b.blob([0, 0, 2], 4, 3, "#3fae3a", ROCK_ROUGHNESS);
+    b.blob([3, 1, 1.5], 3, 2.4, "#2a7d2c", ROCK_ROUGHNESS);
+  },
+  // (LowPolyBuilder's rock and boulder, less rough: rounder, their faces under the
+  // drawn style's outline threshold, 3f)
+  rock: (b) => b.blob([0, 0, 2], 6, 4.5, "#7d776f", ROCK_ROUGHNESS),
+  boulder: (b) => b.blob([0, 0, 5], 10, 9, "#6c665f", ROCK_ROUGHNESS),
   reed: (b) => {
     for (const [x, y, h] of [
       [0, 0, 9],
@@ -8181,6 +8187,9 @@ function palmTree(b: LowPolyBuilder) {
     );
   }
 }
+
+/** The rocks' and boulders' roughness (LowPolyBuilder.blob's: 0.28) */
+const ROCK_ROUGHNESS = 0.1;
 
 /** LowPolyBuilder's colors (palmTree, the fence), the fronds' little differences (0..1) */
 const LOWPOLY_WOOD = "#8a5a2b";
