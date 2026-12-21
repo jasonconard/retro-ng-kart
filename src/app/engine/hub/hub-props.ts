@@ -1217,17 +1217,20 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   temple: (b) => b.add({ type: "temple", x: 0, y: 0 }),
   hut: (b) => b.add({ type: "hut", x: 0, y: 0 }),
   torch: (b) => b.add({ type: "torch", x: 0, y: 0 }),
-  /** A fence's section, 16 long along x (the props turned and stretched along it) */
-  fence: (b) =>
-    b.add({
-      type: "fence",
-      x: 0,
-      y: 0,
-      points: [
-        [-8, 0],
-        [8, 0],
-      ],
-    }),
+  /**
+   * A fence's section, 16 long along x (the props turned and stretched along it): a
+   * post at each end, two rails between them (LowPolyBuilder's fence, its rails
+   * square to the eye — flat faces front, top and back, no edge along their middle:
+   * the drawn style's outlines, 3f)
+   */
+  fence: (b) => {
+    for (const x of [-8, 8]) {
+      b.box([x, 0, 0], 1.4, 1.4, 7, 0, LOWPOLY_WOOD);
+    }
+    for (const z of [3, 5.6]) {
+      b.box([0, 0, z - 0.45], 16, 0.7, 0.9, 0, LOWPOLY_WOOD_DARK);
+    }
+  },
   /** Jungle Volcanique's stone arch: from its foot along x */
   rockarch: (b) =>
     b.add({ type: "arch", x: 0, y: 0, points: [[129, 0]], scale: 0.75 }),
