@@ -11,6 +11,7 @@ import { CarnetService } from "../carnet/carnet.service";
 import { NoticeService } from "../notices/notice.service";
 import { CoinGain, addGain } from "../notices/coin-gain";
 import { RacerStatus } from "../../models/racer";
+import { addHubDebug } from "../hub-debug-views";
 import {
   CHALLENGES,
   COSMETICS,
@@ -308,6 +309,26 @@ export class ChallengeService {
   private primed = false;
 
   constructor() {
+    // (the console: `hubDebug.defi("drift-desert")` taken to a challenge and started,
+    // `hubDebug.defis()` their list)
+    addHubDebug("defi", async (id: string) => {
+      const challenge = CHALLENGES.find((c) => c.id === id);
+      if (!challenge?.start) {
+        return `Défis : ${CHALLENGES.filter((c) => c.start)
+          .map((c) => c.id)
+          .join(", ")}`;
+      }
+      if (await this.travel(challenge)) {
+        this.begin(challenge);
+        return `${challenge.name} (${challenge.id})`;
+      }
+      return "Pas possible ici (une course en cours ?)";
+    });
+    addHubDebug("defis", () =>
+      CHALLENGES.filter((c) => c.start)
+        .map((c) => `${c.id} : ${c.name}`)
+        .join("\n")
+    );
     effect(() => {
       localStorage.setItem(CHALLENGES_STORAGE_KEY, JSON.stringify(this.save()));
     });
@@ -912,10 +933,15 @@ export class ChallengeService {
   ) {
     const save = this.save();
     const before = save.best[challenge.id] ?? null;
+    // (points: none scored, no record; a medal kept from the former rules already paid)
     const record =
       value !== null &&
+      (challenge.lower || value > 0) &&
       (before === null || (challenge.lower ? value < before : value > before));
-    const medalBefore = medalOf(challenge, before);
+    const medalBefore = Math.max(
+      medalOf(challenge, before),
+      save.kept[challenge.id] ?? 0
+    );
     const medal = medalOf(challenge, value);
     const coins =
       medal > medalBefore ? MEDAL_COINS[medal] - MEDAL_COINS[medalBefore] : 0;

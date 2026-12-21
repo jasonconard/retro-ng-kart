@@ -19,14 +19,21 @@ import {
   CarnetPlace,
   CarnetRegionId,
 } from "../../src/app/engine/hub/carnet/carnet-catalog";
-import { regionPlaceList, regionPlaces } from "../../src/app/engine/hub/challenges/challenge-catalog";
-import { RegionCourses, TrialCourse } from "../../src/app/engine/hub/challenges/challenge-courses";
+import {
+  regionPlaceList,
+  regionPlaces,
+} from "../../src/app/engine/hub/challenges/challenge-catalog";
+import {
+  RegionCourses,
+  TrialCourse,
+} from "../../src/app/engine/hub/challenges/challenge-courses";
 import { GENERATED_COURSES } from "../../src/app/engine/hub/challenges/challenge-courses.data";
 import { CourseGround } from "../../src/app/engine/hub/challenges/course-ground";
 import {
   courseFaults,
   nearestTrialPoint,
   planDriftAnyhow,
+  JUMP_PLAN,
   planJump,
   planTrial,
   trialStarts,
@@ -79,6 +86,14 @@ function take(course: RegionCourses) {
   if (course.jump) {
     ground.taken.push([course.jump.ramp.a[0], course.jump.ramp.a[1], r]);
   }
+  // (le contre-la-montre : son départ, ses portes, son arrivée ; un drift ou un saut
+  // ne se pose pas sous un de ses mâts)
+  const trial = course.trial;
+  if (trial) {
+    for (const g of [trial.start, ...trial.gates, trial.finish]) {
+      ground.taken.push([g.x, g.y, 160]);
+    }
+  }
 }
 
 // (les zones gardées d'abord : les nouvelles les évitent)
@@ -102,18 +117,29 @@ for (const region of CARNET_REGIONS) {
     if (places.trial) pairs.push([places.trial.from, places.trial.to]);
     for (const a of list) {
       for (const b of list) {
-        const d = Math.hypot(a.points[0].x - b.points[0].x, a.points[0].y - b.points[0].y);
-        if (a !== b && d >= 1400 && d <= 5200 && !pairs.some(([p, q]) => p === a && q === b)) {
+        const d = Math.hypot(
+          a.points[0].x - b.points[0].x,
+          a.points[0].y - b.points[0].y
+        );
+        if (
+          a !== b &&
+          d >= 1400 &&
+          d <= 5200 &&
+          !pairs.some(([p, q]) => p === a && q === b)
+        ) {
           pairs.push([a, b]);
         }
       }
     }
     const crow = ([a, b]: [CarnetPlace, CarnetPlace]) =>
       Math.hypot(a.points[0].x - b.points[0].x, a.points[0].y - b.points[0].y);
-    const rest = pairs.slice(places.trial ? 1 : 0).sort(
-      (p, q) => Math.abs(crow(p) - 2800) - Math.abs(crow(q) - 2800)
+    const rest = pairs
+      .slice(places.trial ? 1 : 0)
+      .sort((p, q) => Math.abs(crow(p) - 2800) - Math.abs(crow(q) - 2800));
+    const ordered = [...pairs.slice(0, places.trial ? 1 : 0), ...rest].slice(
+      0,
+      10
     );
-    const ordered = [...pairs.slice(0, places.trial ? 1 : 0), ...rest].slice(0, 10);
     let best: { ratio: number; trial: TrialCourse } | null = null;
     for (const [a, b] of ordered) {
       trialTrouble.length = 0;
@@ -121,16 +147,18 @@ for (const region of CARNET_REGIONS) {
       const pb = b.points[0];
       const from = trialStarts(ground, pa.x, pa.y);
       const to = nearestTrialPoint(ground, pb.x, pb.y);
-      const trial = from.length && to ? planTrial(ground, from, to) : null;
+      const trial = from.length > 0 && to ? planTrial(ground, from, to) : null;
       if (!trial) continue;
       trial.from = a.name;
       trial.to = b.name;
-      const ratio = trial.length / crow([a, b]);
+      // (un tracé de plus de 5 200 px : en dernier recours)
+      const ratio = trial.length / crow([a, b]) + (trial.length > 5200 ? 1 : 0);
       if (!best || ratio < best.ratio) best = { ratio, trial };
       if (ratio <= 1.45 && trial.length <= 5200) break;
     }
     if (best) {
       course.trial = best.trial;
+      take({ trial: best.trial });
     } else {
       faults.push(`trial absent : ${trialTrouble.join(", ")}`);
     }
@@ -141,11 +169,16 @@ for (const region of CARNET_REGIONS) {
     const p = place.points[0];
     await island.ensureAround(p.x, p.y, 2800);
     const found =
-      kind === "drift" ? planDriftAnyhow(ground, p.x, p.y) : planJump(ground, p.x, p.y);
+      kind === "drift"
+        ? planDriftAnyhow(ground, p.x, p.y)
+        : (planJump(ground, p.x, p.y) ??
+          planJump(ground, p.x, p.y, { ...JUMP_PLAN, reach: 3600 }));
     if (found) {
       if (kind === "drift") course.drift = found as RegionCourses["drift"];
       else course.jump = found as RegionCourses["jump"];
-      faults.push(...courseFaults(ground, kind, found).map((f) => `${kind} ${f}`));
+      faults.push(
+        ...courseFaults(ground, kind, found).map((f) => `${kind} ${f}`)
+      );
       take({ [kind]: found });
     } else {
       faults.push(`${kind} absent`);
@@ -153,14 +186,14 @@ for (const region of CARNET_REGIONS) {
   }
   out[region.id] = course;
   console.log(
-    `${region.id}: contre-la-montre ${course.trial ? `${course.trial.from} → ${course.trial.to} ${course.trial.length} px, ${course.trial.gates.length} portes` : "—"} · drift ${course.drift ? `${course.drift.gates.length} portes à ${Math.round(Math.hypot(course.drift.start.x - places.drift!.points[0].x, course.drift.start.y - places.drift!.points[0].y))} px du lieu` : "—"} · saut ${course.jump ? `à ${Math.round(Math.hypot(course.jump.start.x - places.jump!.points[0].x, course.jump.start.y - places.jump!.points[0].y))} px du lieu` : "—"} (${((Date.now() - t0) / 1000).toFixed(1)} s)${faults.length ? ` DÉFAUTS : ${faults.join(" ; ")}` : ""}`
+    `${region.id}: contre-la-montre ${course.trial ? `${course.trial.from} → ${course.trial.to} ${course.trial.length} px, ${course.trial.gates.length} portes` : "—"} · drift ${course.drift ? `${course.drift.gates.length} portes à ${Math.round(Math.hypot(course.drift.start.x - places.drift!.points[0].x, course.drift.start.y - places.drift!.points[0].y))} px du lieu` : "—"} · saut ${course.jump ? `à ${Math.round(Math.hypot(course.jump.start.x - places.jump!.points[0].x, course.jump.start.y - places.jump!.points[0].y))} px du lieu` : "—"} (${((Date.now() - t0) / 1000).toFixed(1)} s)${faults.length > 0 ? ` DÉFAUTS : ${faults.join(" ; ")}` : ""}`
   );
 }
 
 const body = JSON.stringify(out, null, 0)
-  .replace(/\{"(trial|drift|jump)"/g, '{\n  "$1"')
+  .replace(/{"(trial|drift|jump)"/g, '{\n  "$1"')
   .replace(/,"(drift|jump|trial)":/g, ',\n  "$1":')
-  .replace(/\},"(\w+)":\{/g, '},\n"$1":{');
+  .replace(/},"(\w+)":{/g, '},\n"$1":{');
 writeFileSync(
   OUT,
   `// Généré par tools/challenges/plan-courses.ts : ne pas modifier à la main

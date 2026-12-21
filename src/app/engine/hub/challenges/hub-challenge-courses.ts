@@ -46,7 +46,7 @@ import type { ChallengeMarks } from "./challenge.service";
 
 /** Caché au-delà de (px du kart) */
 const SEEN = 3200;
-const CONE = { height: 10, radius: 3 };
+const CONE = { height: 16, radius: 4.5 };
 const MAST = { height: 34, radius: 1.6 };
 const ORANGE = "#ff7a1f";
 const WHITE = "#f4f1e8";

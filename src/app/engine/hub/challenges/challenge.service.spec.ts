@@ -371,6 +371,38 @@ describe("ChallengeService", () => {
     expect(service.best()[drift.id]).toBe(99_999);
   });
 
+  it("keeps no record of a run without points, pays no kept medal twice", () => {
+    go(jump);
+    for (let i = 0; i < 70; i++) {
+      service.tick(1);
+    }
+    expect(service.result()?.value).toBe(0);
+    expect(service.result()?.record).toBe(false);
+    expect(service.best()[jump.id]).toBeUndefined();
+    service.import({ best: { [jump.id]: 21 }, coins: 0 });
+    expect(service.kept()[jump.id]).toBe(3);
+    service.import({ ...service.snapshot(), best: {} });
+    go(jump);
+    const [bx, by] = jump.jump!.ramp.b;
+    const far = jump.jump!.targets[2];
+    kart.airborne = false;
+    kart.x = bx - 4;
+    kart.y = by;
+    service.tick(0.1);
+    kart.airborne = true;
+    kart.x = bx + 2;
+    service.tick(0.1);
+    kart.airborne = false;
+    kart.x = far.x;
+    kart.y = far.y;
+    service.tick(0.1);
+    for (let i = 0; i < 70 && service.run(); i++) {
+      service.tick(1);
+    }
+    expect(service.result()?.record).toBe(true);
+    expect(service.result()?.coins).toBe(0);
+  });
+
   it("buys a cosmetic with the coins, its colour for the garage", () => {
     service.import({ coins: 400 });
     expect(service.buy(COSMETICS[0].id)).toBe(true);
