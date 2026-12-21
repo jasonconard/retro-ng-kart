@@ -9,10 +9,14 @@ import {
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { disposeHubDecals, setHubDecals } from "../hub-decals";
 import {
+  HUB_GROUND,
   HubGroundMode,
   setHubGroundBiomes,
+  setHubGroundCalm,
   withHubGround,
 } from "../hub-ground";
+import { HUB_STYLE, updateHubStyle } from "../hub-style";
+import { CALM_CLUSTER, CALM_DRY, CALM_LUSH } from "./hub-ground.tsl";
 import { HUB_GLOW, litByHub, setHubBiomeCount } from "../hub-light";
 import { withMaterialGrain } from "../hub-materials";
 import { hubNodes, setHubNodes } from "../hub-node-materials";
@@ -78,6 +82,7 @@ describe("the island's ground in TSL (step 4)", () => {
     setHubDecals("", info.decals, info.decalPages);
   });
   afterEach(() => {
+    setHubGroundCalm(true);
     HUB_GLOW.uGlowIndex.value = index;
     disposeHubDecals();
     setHubNodes(null);
@@ -242,6 +247,71 @@ describe("the island's ground in TSL (step 4)", () => {
         depth +=
           (line.match(/{/g) ?? []).length - (line.match(/}/g) ?? []).length;
       }
+    }
+  });
+
+  describe("le sol calmé du style dessiné (étape 3c)", () => {
+    const calms = () =>
+      info.biomes.map((_, slot) => HUB_GROUND.uGroundQ.value[slot].z);
+
+    it("écrit le calme de chaque biome dans son vecteur (z, jusque-là libre), sans toucher au reste", () => {
+      expect(calms().every((calm) => calm > 0 && calm <= 1)).toBe(true);
+      // (les fissures, les bandes, leur noirceur à leur place)
+      const canyon = info.biomes.findIndex(({ id }) => id === "redcanyon");
+      const crystal = info.biomes.findIndex(({ id }) => id === "crystalwaste");
+      expect(HUB_GROUND.uGroundQ.value[canyon].y).toBe(1);
+      expect(HUB_GROUND.uGroundQ.value[crystal].x).toBe(1);
+      expect(HUB_GROUND.uGroundQ.value[crystal].w).toBeCloseTo(0.7);
+    });
+
+    it("l'ôte pour comparer (hubDebug.style(true, true, false)) puis le rend, rechargement compris", () => {
+      const before = calms();
+      setHubGroundCalm(false);
+      expect(calms().every((calm) => calm === 0)).toBe(true);
+      // (une île rechargée garde le choix)
+      setHubGroundBiomes(info.biomes);
+      expect(calms().every((calm) => calm === 0)).toBe(true);
+      setHubGroundCalm(true);
+      expect(calms()).toEqual(before);
+    });
+
+    it("est éteint avec le style : uStyle.w à 0 (mix(ancien, calmé, 0) : l'ancien sol)", () => {
+      updateHubStyle(12, false);
+      expect(HUB_STYLE.uStyle.value.w).toBe(0);
+      updateHubStyle(12, true);
+      expect(HUB_STYLE.uStyle.value.w).toBe(1);
+      updateHubStyle(12, false);
+    });
+
+    it("garde la couverture des taches (seuils centrés sur les anciens), des bords nets mais pas en escalier", () => {
+      const middle = (pair: readonly [number, number]) =>
+        (pair[0] + pair[1]) / 2;
+      expect(middle(CALM_DRY)).toBeCloseTo((0.42 + 0.72) / 2);
+      expect(middle(CALM_LUSH)).toBeCloseTo((0.45 + 0.75) / 2);
+      for (const pair of [CALM_DRY, CALM_LUSH, CALM_CLUSTER]) {
+        expect(pair[1] - pair[0]).toBeGreaterThanOrEqual(0.04);
+        expect(pair[1] - pair[0]).toBeLessThan(0.3);
+      }
+    });
+
+    for (const backend of BACKENDS) {
+      it(`lit le calme dans le même shader, terrain et lointain (${backend})`, () => {
+        for (const mode of ["terrain", "far"] as const) {
+          const { fragment, budget } = compileMaterial(
+            groundMaterial(mode),
+            chunkBox(),
+            backend
+          );
+          // (les seuils calmés à côté des anciens : les deux rendus compilés ensemble)
+          for (const value of [...CALM_DRY, 0.42, 0.72]) {
+            expect(fragment, `${mode} ${value}`).toContain(String(value));
+          }
+          if (backend === "wgsl") {
+            expect(fragment, mode).toContain("uStyle");
+          }
+          expect(overBudget(budget)).toEqual([]);
+        }
+      });
     }
   });
 });

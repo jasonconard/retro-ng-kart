@@ -86,6 +86,11 @@ interface GroundLook {
   bands: number;
   /** The cracks darker (0..1: the crystal waste's dark rock, black cracks) */
   deep: number;
+  /**
+   * Le sol calmé du style dessiné (étape 3c, 0..1) : sa part quand le style est
+   * allumé (des aplats, de grandes taches, quelques motifs ; hub-ground.tsl.ts)
+   */
+  calm: number;
 }
 
 /**
@@ -113,6 +118,7 @@ const NEUTRAL: GroundLook = {
   cracks: 0,
   bands: 0,
   deep: 0,
+  calm: 1,
 };
 
 /** The looks by biome id (the island's biomes; others: neutral) */
@@ -333,7 +339,10 @@ export const HUB_GROUND = {
   uGroundSpeck: { value: slots(() => new Color(0.5, 0.5, 0.5)) },
   /** Rock (rgb), strata (a) */
   uGroundRock: { value: slots(() => new Vector4(0.5, 0.5, 0.5, 0)) },
-  /** Cracks, bands (under 0: on the rock alone), unused, the cracks' darkness */
+  /**
+   * Cracks, bands (under 0: on the rock alone), le calme du style dessiné (3c), the
+   * cracks' darkness
+   */
   uGroundQ: { value: slots(() => new Vector4(0, 0, 0, 0)) },
   /** The biomes' own colors (linear): a join's other side */
   uGroundBase: { value: slots(() => new Color(1, 1, 1)) },
@@ -344,6 +353,7 @@ export const HUB_GROUND = {
  * shaders' biome slots to them (before the materials compile)
  */
 export function setHubGroundBiomes(biomes: IslandBiome[]) {
+  groundCalm.length = 0;
   setHubBiomeCount(biomes.length);
   // (le style dessiné : les palettes des biomes à leurs emplacements)
   applyHubPalettes(biomes.map(({ id }) => id));
@@ -374,7 +384,29 @@ export function setHubGroundBiomes(biomes: IslandBiome[]) {
     );
     HUB_GROUND.uGroundSpeck.value[slot].setRGB(...look.speck);
     HUB_GROUND.uGroundRock.value[slot].set(...look.rock, look.strata);
-    HUB_GROUND.uGroundQ.value[slot].set(look.cracks, look.bands, 0, look.deep);
+    groundCalm[slot] = look.calm;
+    HUB_GROUND.uGroundQ.value[slot].set(
+      look.cracks,
+      look.bands,
+      calmOff ? 0 : look.calm,
+      look.deep
+    );
+  });
+}
+
+/** Le calme de chaque biome de l'île (par emplacement) ; `calmOff` : tous à 0 */
+const groundCalm: number[] = [];
+let calmOff = false;
+
+/**
+ * Le sol calmé du style dessiné (étape 3c) gardé ou ôté, pour comparer (hubDebug.style
+ * (true, true, false) : les étapes 3a et 3b seules) : un nombre par biome dans le
+ * tampon du sol, rien à recompiler
+ */
+export function setHubGroundCalm(on: boolean) {
+  calmOff = !on;
+  groundCalm.forEach((calm, slot) => {
+    HUB_GROUND.uGroundQ.value[slot].z = calmOff ? 0 : calm;
   });
 }
 

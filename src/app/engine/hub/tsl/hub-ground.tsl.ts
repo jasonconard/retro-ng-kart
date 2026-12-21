@@ -65,6 +65,7 @@ import { FAR_WATER } from "../hub-water";
 import { NO_BIOME } from "../island";
 import { GRAIN_ALONG } from "../../world/lowpoly";
 import { chainHubLit, flat, hubModel } from "./hub-lit.tsl";
+import { hubUniforms } from "./hub-uniforms.tsl";
 import {
   GlslUniform,
   followTexture,
@@ -99,6 +100,29 @@ type I = Node<"int">;
 type V2 = Node<"vec2">;
 type V3 = Node<"vec3">;
 type V4 = Node<"vec4">;
+
+/*
+ * Le sol calmé du style dessiné (étape 3c), vers l'illustration de référence : des
+ * aplats, de grandes taches douces et quelques motifs francs, pas un grain fin. Mêlé
+ * au sol d'origine par `uStyle.w` × le calme du biome (uGroundQ.z, hub-ground.ts) :
+ * le même shader, 0 éteint (l'ancien sol au bit près), rien à recompiler.
+ */
+
+/** Les taches sèches / claires et grasses / sombres : des bords nets mais doux */
+export const CALM_DRY = [0.53, 0.61] as const;
+export const CALM_LUSH = [0.56, 0.64] as const;
+/** Le grain : seule l'échelle moyenne (~300 px), faible : de grandes taches douces */
+export const CALM_GRAIN = 0.3;
+/**
+ * Les taches (fleurs, touffes, feuilles, cendres…) : de petits points francs (~6 px,
+ * l'échelle fine du bruit) groupés en massifs (~70 px, l'échelle moyenne : seulement
+ * où elle passe CALM_CLUSTER), plus denses dedans (CALM_SPECK_DENSE ×). Loin, les
+ * mipmaps les effacent (des aplats)
+ */
+export const CALM_CLUSTER = [0.56, 0.62] as const;
+export const CALM_SPECK_DENSE = 1.6;
+/** Leur couleur moins appuyée (celle d'origine : 0,8) */
+export const CALM_SPECK = 0.6;
 
 /** A GLSL `mat2(a, b, c, d) * p` (column-major: its columns (a, b), (c, d)) */
 function rotate(m: readonly [number, number, number, number], p: V2): V2 {
@@ -214,6 +238,7 @@ function groundAlbedo(mode: HubGroundMode, input: HubLitAlbedoIn) {
     )
     .toVar() as unknown as V4;
   const gOn = float(1).sub(glow).mul(hasBiome(biome)).toVar() as unknown as F;
+  const uStyle = hubUniforms().style.uStyle as unknown as V4;
   if (mode === "road") {
     return {
       albedo: albedo.mul(
@@ -272,7 +297,15 @@ function groundAlbedo(mode: HubGroundMode, input: HubLitAlbedoIn) {
             .sub(0.5)
             .mul(0.36)
             .add(gM.z.sub(0.5).mul(0.26))
-            .add(gF.z.sub(0.5).mul(0.2))
+            // (calmé : sans la petite échelle, un bord moins haché)
+            .add(
+              gF.z
+                .sub(0.5)
+                .mul(0.2)
+                .mul(
+                  float(1).sub(uStyle.w.mul(g.field("uGroundQ", slot(biome)).z))
+                )
+            )
         )
       );
       If(gEdge.greaterThan(0.5), () => {
@@ -285,28 +318,59 @@ function groundAlbedo(mode: HubGroundMode, input: HubLitAlbedoIn) {
   }
   const gB = slot(biomeAt).toVar() as unknown as I;
   const gPar = g.field("uGroundP", gB).toVar() as unknown as V4;
-  // Dry / light and lush / dark patches (large, broken by the mid scale)
-  const gDry = smoothstep(0.42, 0.72, gL.x.mul(0.65).add(gM.x.mul(0.35)));
-  const gLush = smoothstep(0.45, 0.75, gL.w.mul(0.6).add(gL.y.mul(0.4)));
+  const gQ = g.field("uGroundQ", gB).toVar() as unknown as V4;
+  // (le sol calmé du style dessiné : 0 éteint)
+  const gCalm = uStyle.w.mul(gQ.z).toVar() as unknown as F;
+  // Dry / light and lush / dark patches (large, broken by the mid scale); calmed:
+  // their edges crisp (flat patches), the same coverage
+  const gDryV = gL.x.mul(0.65).add(gM.x.mul(0.35)).toVar() as unknown as F;
+  const gLushV = gL.w.mul(0.6).add(gL.y.mul(0.4)).toVar() as unknown as F;
+  const gDry = mix(
+    smoothstep(0.42, 0.72, gDryV),
+    smoothstep(CALM_DRY[0], CALM_DRY[1], gDryV),
+    gCalm
+  );
+  const gLush = mix(
+    smoothstep(0.45, 0.75, gLushV),
+    smoothstep(CALM_LUSH[0], CALM_LUSH[1], gLushV),
+    gCalm
+  );
   const gCol = gBase
     .mul(mix(vec3(1), g.color("uGroundDry", gB), gDry.mul(gPar.x)))
     .toVar() as unknown as V3;
   gCol.mulAssign(mix(vec3(1), g.color("uGroundLush", gB), gLush.mul(gPar.x)));
   // The grain (mid and fine brightness)
-  const gGrain = gM.x
-    .sub(0.5)
-    .mul(0.5)
-    .add(gM.z.sub(0.5).mul(0.6))
-    .add(gF.y.sub(0.5).mul(0.6));
+  // (calmed: the mid scale alone, faint)
+  const gGrain = mix(
+    gM.x
+      .sub(0.5)
+      .mul(0.5)
+      .add(gM.z.sub(0.5).mul(0.6))
+      .add(gF.y.sub(0.5).mul(0.6)),
+    gM.x.sub(0.5).mul(CALM_GRAIN),
+    gCalm
+  );
   gCol.mulAssign(float(1).add(gGrain.sub(0.12).mul(gPar.y).mul(1.6)));
   if (!far) {
-    // Specks (fade out far away: the mipmaps bring the noise to 0.5)
-    const gSpeck = smoothstep(
-      float(1).sub(gPar.w),
-      float(1).sub(gPar.w).add(0.05),
-      gF.z
+    // Specks (fade out far away: the mipmaps bring the noise to 0.5); calmed:
+    // grouped in clumps (flower beds, leaf litter), denser there
+    const gDense = float(1)
+      .sub(gPar.w.mul(CALM_SPECK_DENSE))
+      .toVar() as unknown as F;
+    const gSpeck = mix(
+      smoothstep(float(1).sub(gPar.w), float(1).sub(gPar.w).add(0.05), gF.z),
+      smoothstep(gDense, gDense.add(0.04), gG.y).mul(
+        smoothstep(CALM_CLUSTER[0], CALM_CLUSTER[1], gM.y)
+      ),
+      gCalm
     ).mul(step(0.001, gPar.w));
-    gCol.assign(mix(gCol, g.color("uGroundSpeck", gB), gSpeck.mul(0.8)));
+    gCol.assign(
+      mix(
+        gCol,
+        g.color("uGroundSpeck", gB),
+        gSpeck.mul(mix(float(0.8), CALM_SPECK, gCalm))
+      )
+    );
     // Ripples and dunes on the sands (faded when the pixel is wider than them)
     const gRip = sin(
       dot(gP, vec2(0.085, 0.055)).add(gM.x.mul(9)).add(gL.y.mul(14))
@@ -354,6 +418,8 @@ function groundAlbedo(mode: HubGroundMode, input: HubLitAlbedoIn) {
               max(0, gSpecks.negate())
                 .mul(0.35)
                 .mul(float(1).sub(smoothstep(4, 10, gFoot)))
+                // (calmed: no grain of specks, the ripples alone)
+                .mul(float(1).sub(gCalm))
             )
             .add(gLee.mul(0.07))
         )
@@ -377,11 +443,21 @@ function groundAlbedo(mode: HubGroundMode, input: HubLitAlbedoIn) {
   const gRk = g.field("uGroundRock", gB).toVar() as unknown as V4;
   const gStrata = sin(world.z.mul(0.09).add(gL.y.mul(8)).add(gM.x.mul(3)));
   const gStrataFine = sin(world.z.mul(0.43).add(gM.y.mul(5)).add(gF.x.mul(2)));
+  // (calmed: the thick strata alone, no fine grain, the same brightness)
   const gRock = gRk.xyz
-    .mul(float(1).add(gStrata.mul(gRk.w)).add(gStrataFine.mul(gRk.w).mul(0.5)))
-    .mul(gM.z.mul(0.2).add(0.84).add(gF.y.mul(0.16)));
+    .mul(
+      float(1)
+        .add(gStrata.mul(gRk.w))
+        .add(gStrataFine.mul(gRk.w).mul(0.5).mul(float(1).sub(gCalm)))
+    )
+    .mul(
+      mix(
+        gM.z.mul(0.2).add(0.84).add(gF.y.mul(0.16)),
+        gM.z.mul(0.12).add(0.96),
+        gCalm
+      )
+    );
   gCol.assign(mix(gCol, gRock, gRockAmt));
-  const gQ = g.field("uGroundQ", gB).toVar() as unknown as V4;
   // The red canyon's layers: thin bands by height, crisp, evened out where a pixel
   // spans a band (no shimmer far away)
   const gZb = world.z

@@ -26,6 +26,10 @@ import { daylightAt, twilightAt } from "./time-of-day";
  * pas ce qui luit, ni l'eau), un vecteur par biome rangé après l'humidité dans le
  * tableau par biome (hub-light.ts uHubBiome : le même tampon d'uniformes) et mêlés
  * par uStyle.w : écrits une fois au chargement de l'île, rien à changer en basculant.
+ *
+ * Le sol calmé (étape 3c) : de grands aplats et quelques motifs francs au lieu du
+ * grain fin, mêlé par uStyle.w × le calme du biome (hub-ground.ts, uGroundQ.z ;
+ * hub/tsl/hub-ground.tsl.ts) : aucun uniforme de plus.
  */
 
 /** Les ombres le jour : un bleu froid (la teinte, sa luminance ramenée à 1) */
