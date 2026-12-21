@@ -232,7 +232,6 @@ import {
   CompileOptions,
   WARM_LAYER,
   compileEverywhere,
-  hiddenRoots,
   keepCompiled,
 } from "./hub-compile";
 import {
@@ -652,41 +651,6 @@ function writePipelineCounts(counts: Record<string, number>) {
   }
 }
 
-/** The main thread's work since the last pause (ms) let run this long at most */
-const BREATH_EVERY = 8;
-let breathAt = 0;
-
-/**
- * A pause for the page (its frames drawn, its events) once the work has run
- * BREATH_EVERY ms: a task of its own (a message to itself: no timer's least delay),
- * at once otherwise
- */
-export function breathe(): Promise<void> {
-  const now = performance.now();
-  if (now - breathAt < BREATH_EVERY || typeof MessageChannel === "undefined") {
-    return Promise.resolve();
-  }
-  return new Promise((resolve) => {
-    const channel = new MessageChannel();
-    channel.port1.onmessage = () => {
-      channel.port1.close();
-      breathAt = performance.now();
-      resolve();
-    };
-    channel.port2.postMessage(0);
-  });
-}
-
-/**
- * What the loading leaves for after its first frame (HubService.holdHidden): the prop
- * types' slots held hidden, the hidden objects of the scene and the far one
- */
-interface HiddenLater {
-  slots: number[];
-  near: Object3D[];
-  far: Object3D[];
-}
-
 @Injectable({ providedIn: "root" })
 export class HubService implements HubDebugHost {
   private racerService = inject(RacerService);
@@ -801,8 +765,6 @@ export class HubService implements HubDebugHost {
   private sweepRatio: number | null = null;
   /** The loading's compile: its pipelines, its length (ms; hubDebug.perfSweep) */
   private loadCompile: { pipelines: number; ms: number } | null = null;
-  /** The loading's leftovers prepared after its first frame: how long (ms), null: not yet */
-  private laterMs: number | null = null;
   /** The renderer's compiles, one after the other (compileNodes) */
   private compileQueue: Promise<unknown> | null = null;
   /** The measures of the debug (hubDebug.perf): the load, the frames' times */
@@ -1339,10 +1301,7 @@ export class HubService implements HubDebugHost {
       if (!this.running) {
         return;
       }
-      // (what the first frames draw compiled now; the hidden objects, the prop types
-      // not near, after the first frame: kept hidden until theirs are ready)
-      const later = this.holdHidden();
-      this.compileScene();
+      this.compileScene((compile) => this.props.compileAll(compile));
       // (compiled in the background, the loading screen waiting: its gauge filled
       // pipeline by pipeline)
       if (this.compiling) {
@@ -1367,7 +1326,6 @@ export class HubService implements HubDebugHost {
       this.loading.set(false);
       this.lastFrame = performance.now();
       this.animation = requestAnimationFrame(this.frame);
-      this.prepareLater(later);
       // (the image comparison's commands; a view point asked by the URL)
       installHubDebug(this);
       const view = hubDebugViewFromUrl(
@@ -4983,8 +4941,7 @@ export class HubService implements HubDebugHost {
       } s · ${pipelines?.caches?.size ?? "?"} pipelines, ${programs} shaders en tout · ` +
         `TSL ${(this.compileWatch.loadingNodeMs / 1000).toFixed(1)} s ` +
         `(${this.compileWatch.loadingBuilds} constructions, ${this.compileWatch.loadingSameBuilds} en double) · ` +
-        `en jeu : ${watched.sync} compilations, ${watched.hitches} saccades` +
-        ` · après la 1re image : ${this.laterMs === null ? "en cours" : `${(this.laterMs / 1000).toFixed(1)} s`}`,
+        `en jeu : ${watched.sync} compilations, ${watched.hitches} saccades`,
       ...(this.compileWatch.sameBuilds.size > 0
         ? [
             `TSL en double : ${[...this.compileWatch.sameBuilds]
@@ -5000,7 +4957,8 @@ export class HubService implements HubDebugHost {
    * the promise kept for the loading screen): every object, seen or not from the
    * spawn (WebGPU makes a pipeline the first time an object is drawn: at once, a
    * hitch, unless made here), and again for the discovery's mirror (its image's
-   * format another: pipelines of its own).
+   * format another: pipelines of its own). `reveal` runs a compile with every
+   * prop type's mesh shown (HubProps.compileAll).
    */
   /**
    * The loading's compile waited for, its gauge filled as its pipelines are made (out
@@ -5044,18 +5002,14 @@ export class HubService implements HubDebugHost {
     writePipelineCounts(counts);
   }
 
-  /**
-   * The loading's first compile: what the first frames draw, from anywhere (the
-   * hidden objects and the prop types not near are left: holdHidden, prepareLater)
-   */
-  private compileScene() {
+  private compileScene(reveal: (compile: () => void) => void) {
     const renderer = this.renderer;
     this.adaptForNodes();
-    const everywhere = { everywhere: true, keepHidden: true };
+    const everywhere = { everywhere: true, reveal };
     const jobs = [
       this.compileNodes(renderer, this.scene, this.camera, null, everywhere),
       this.compileNodes(renderer, this.farScene, this.farCamera, null, {
-        ...everywhere,
+        everywhere: true,
       }),
     ];
     const mirror = this.mirror;
@@ -5088,7 +5042,7 @@ export class HubService implements HubDebugHost {
           target: blur.target,
         }),
         this.compileNodes(renderer, this.farScene, this.farCamera, null, {
-          ...everywhere,
+          everywhere: true,
           target: blur.target,
         }),
         ...(blurOn
@@ -5100,69 +5054,6 @@ export class HubService implements HubDebugHost {
       );
     }
     this.compiling = Promise.all(jobs);
-  }
-
-  /**
-   * What the loading leaves for after the first frame, kept hidden meanwhile: the prop
-   * types with nothing near (their meshes held hidden by the props), the hidden objects
-   * of the scene and the far one (on the warm-up's hidden layer)
-   */
-  private holdHidden(): HiddenLater {
-    const props = this.props;
-    const slots = props?.holdEmpty() ?? [];
-    const skip = new Set<Object3D>(props?.allMeshes() ?? []);
-    return {
-      slots,
-      near: this.scene ? hiddenRoots(this.scene, skip) : [],
-      far: this.farScene ? hiddenRoots(this.farScene) : [],
-    };
-  }
-
-  /**
-   * The loading's leftovers prepared in the background, one after the other (each its
-   * own compile: the frames go on between them), the nearest things first: the scene's
-   * hidden objects (the kart's effects...), the prop types, the far scene's. Each shown
-   * once ready, never drawn before.
-   */
-  private prepareLater(later: HiddenLater) {
-    const renderer = this.renderer;
-    const props = this.props;
-    const begun = performance.now();
-    const jobs: Promise<unknown>[] = [];
-    if (later.near.length > 0) {
-      jobs.push(this.warm(later.near));
-    }
-    const mirror = this.mirror;
-    for (const slot of later.slots) {
-      const mesh = props?.meshAt(slot);
-      if (!renderer || !props || !mesh || !this.scene) {
-        props?.release(slot);
-        continue;
-      }
-      const targets = mirror ? [mirror.renderTarget, mirror.photoTarget] : [];
-      const ready = Promise.all([
-        this.compileNodes(renderer, mesh, this.camera, this.scene, {
-          everywhere: true,
-        }),
-        ...targets.map((target) =>
-          this.compileNodes(renderer, mesh, mirror!.camera, this.scene, {
-            everywhere: true,
-            target,
-          })
-        ),
-      ]).then(() => {
-        if (this.props === props) {
-          props.release(slot);
-        }
-      });
-      jobs.push(ready);
-    }
-    if (later.far.length > 0) {
-      jobs.push(this.warm(later.far, this.farScene, this.farCamera, false));
-    }
-    void Promise.all(jobs).then(() => {
-      this.laterMs = Math.round(performance.now() - begun);
-    });
   }
 
   /**
@@ -5194,48 +5085,42 @@ export class HubService implements HubDebugHost {
    * group's programs go with it when it is let go: compiled again each time it comes
    * near.
    */
-  private warm(
-    objects: Object3D[],
-    scene = this.scene,
-    camera: Camera | null = this.camera,
-    /** For the discoveries' mirror too (the near scene's objects) */
-    forMirror = true
-  ): Promise<void> {
+  private warm(objects: Object3D[]): Promise<void> {
     const renderer = this.renderer;
+    const scene = this.scene;
+    const camera = this.camera;
     if (!renderer || !scene || !camera || objects.length === 0) {
       return Promise.resolve();
     }
-    // (each object shown once its own are ready: the first ones not waiting for all)
-    const mirror = forMirror ? this.mirror : null;
+    const masks = new Map<Object3D, number>();
+    for (const object of objects) {
+      object.traverse((child) => {
+        masks.set(child, child.layers.mask);
+        child.layers.set(WARM_LAYER);
+      });
+    }
+    const show = () => {
+      for (const [child, mask] of masks) {
+        child.layers.mask = mask;
+      }
+    };
+    // (only theirs: the scene's other materials are ready; all of theirs, seen or not)
+    const mirror = this.mirror;
     return Promise.all(
-      objects.map((object) => {
-        const masks = new Map<Object3D, number>();
-        object.traverse((child) => {
-          masks.set(child, child.layers.mask);
-          child.layers.set(WARM_LAYER);
-        });
-        const show = () => {
-          for (const [child, mask] of masks) {
-            child.layers.mask = mask;
-          }
-        };
-        // (only theirs: the scene's other materials are ready; all of theirs, seen
-        // or not)
-        return Promise.all([
-          this.compileNodes(renderer, object, camera, scene, {
-            everywhere: true,
-          }),
-          ...(mirror
-            ? [mirror.renderTarget, mirror.photoTarget].map((target) =>
-                this.compileNodes(renderer, object, mirror.camera, scene, {
-                  everywhere: true,
-                  target,
-                })
-              )
-            : []),
-        ]).then(show, show);
-      })
-    ).then(() => undefined);
+      objects.flatMap((object) => [
+        this.compileNodes(renderer, object, camera, scene, {
+          everywhere: true,
+        }),
+        ...(mirror
+          ? [mirror.renderTarget, mirror.photoTarget].map((target) =>
+              this.compileNodes(renderer, object, mirror.camera, scene, {
+                everywhere: true,
+                target,
+              })
+            )
+          : []),
+      ])
+    ).then(show, show);
   }
 
   /** The new objects of a race launched: their programs compiled, drawn once ready */
@@ -5272,10 +5157,8 @@ export class HubService implements HubDebugHost {
       return started;
     };
     const queued = this.compileQueue;
-    // (one after the other, the frames let through between them: compiles that
-    // found everything ready end at once, many would run in one task, a hitch)
-    const next = (queued ? queued.then(breathe).then(run) : run()).catch(
-      (error: unknown) => console.warn(error)
+    const next = (queued ? queued.then(run) : run()).catch((error: unknown) =>
+      console.warn(error)
     );
     this.compileQueue = next;
     void next.then(() => {

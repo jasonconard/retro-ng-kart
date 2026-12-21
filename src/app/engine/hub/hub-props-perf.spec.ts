@@ -97,26 +97,16 @@ describe("hub props: the meshes' capacity", () => {
     props.dispose();
   });
 
-  it("holds the empty meshes hidden until their shaders are ready", () => {
+  it("shows every mesh to compile, then hides the empty ones again", () => {
     const parent = new Group();
     const props = new HubProps(fakeIsland(pines(5)), parent, 2600);
     props.update(300, 300, true);
-    const slots = props.holdEmpty();
-    expect(slots.length).toBe(2);
-    expect(props.heldCount).toBe(2);
-    expect(props.allMeshes().length).toBe(3);
-    // (a held mesh with props to draw: still hidden)
-    const held = props.meshAt(slots[0])!;
-    held.count = 3;
-    props.update(300, 300, true);
-    expect(held.visible).toBe(false);
-    // (the one drawn stays drawn)
+    let shown = 0;
+    props.compileAll(() => {
+      shown = meshes(parent).filter((mesh) => mesh.visible).length;
+    });
+    expect(shown).toBe(3);
     expect(meshes(parent).filter((mesh) => mesh.visible).length).toBe(1);
-    // (released: drawn as its props come)
-    for (const slot of slots) {
-      props.release(slot);
-    }
-    expect(props.heldCount).toBe(0);
     props.dispose();
   });
 });

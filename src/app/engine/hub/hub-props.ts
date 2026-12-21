@@ -20438,11 +20438,6 @@ export class HubProps {
   private far: HubLandmarks | null = null;
   /** The props out of the camera's sight, not placed (hideWhere) */
   private hider: PropHider | null = null;
-  /**
-   * The slots whose mesh is kept hidden, its shaders not ready yet (holdEmpty: the
-   * types not near the kart at the loading, prepared after its first frame)
-   */
-  private readonly held = new Set<number>();
 
   constructor(
     private readonly island: Island,
@@ -20799,53 +20794,24 @@ export class HubProps {
     this.meshes.forEach((mesh, type) => {
       if (mesh) {
         PropPlacer.commit(mesh, counts[type]);
-        if (this.held.has(type)) {
-          mesh.visible = false;
-        }
       }
     });
     this.far?.place(x, y, this.hider);
   }
 
   /**
-   * The meshes with nothing to draw now (the types not near the kart) kept hidden
-   * until `release`: their shaders prepared after the loading's first frame, never
-   * drawn before. Their slots.
+   * Runs `compile` (the renderer compiling the scene's shaders) with every type's mesh
+   * shown: their programs ready before a type first comes near (no hitch on the way)
    */
-  holdEmpty(): number[] {
-    const slots: number[] = [];
-    this.meshes.forEach((mesh, slot) => {
-      if (mesh && !mesh.visible) {
-        this.held.add(slot);
-        slots.push(slot);
-      }
-    });
-    return slots;
-  }
-
-  /** The props' meshes, those held hidden too (the loading's first compile leaves these) */
-  allMeshes(): InstancedMesh[] {
-    return this.meshes.filter((mesh) => mesh !== null);
-  }
-
-  /** A slot's mesh now (null: none; a grown one in its place since) */
-  meshAt(slot: number): InstancedMesh | null {
-    return this.meshes[slot] ?? null;
-  }
-
-  /** A held slot's shaders ready: drawn again as its props come */
-  release(slot: number) {
-    if (this.held.delete(slot)) {
-      const mesh = this.meshes[slot];
-      if (mesh) {
-        mesh.visible = mesh.count > 0;
-      }
+  compileAll(compile: () => void) {
+    const meshes = this.meshes.filter((mesh) => mesh !== null);
+    for (const mesh of meshes) {
+      mesh.visible = true;
     }
-  }
-
-  /** Slots still held */
-  get heldCount(): number {
-    return this.held.size;
+    compile();
+    for (const mesh of meshes) {
+      mesh.visible = mesh.count > 0;
+    }
   }
 
   /**

@@ -21,11 +21,6 @@ export interface CompileOptions {
    * environment: all built again)
    */
   everywhere?: boolean;
-  /**
-   * `everywhere` but the hidden ones left out (the loading's first compile: what the
-   * first frames draw; the hidden ones prepared after it, hiddenRoots)
-   */
-  keepHidden?: boolean;
   /** The image drawn to (null: the screen) */
   target?: RenderTarget | null;
   /** Run round its start (the props' empty types shown meanwhile) */
@@ -53,9 +48,6 @@ export function compileEverywhere(
       if (child.frustumCulled) {
         child.frustumCulled = false;
         culled.push(child);
-      }
-      if (options.keepHidden) {
-        return;
       }
       if (!child.visible && !hasLight(child)) {
         child.visible = true;
@@ -101,45 +93,6 @@ export function compileEverywhere(
       material.visible = false;
     }
   }
-}
-
-/**
- * The objects hidden under `root` (themselves hidden, or their materials), the
- * topmost of each branch, but those of `skip` and any light (moved to a hidden layer,
- * a light would change every material's lights: all built again): what the loading
- * leaves to prepare after the first frame
- */
-export function hiddenRoots(
-  root: Object3D,
-  skip: ReadonlySet<Object3D> = new Set()
-): Object3D[] {
-  const found: Object3D[] = [];
-  const visit = (object: Object3D) => {
-    for (const child of object.children) {
-      if (skip.has(child)) {
-        continue;
-      }
-      if (hasLight(child)) {
-        visit(child);
-      } else if (isHidden(child)) {
-        found.push(child);
-      } else {
-        visit(child);
-      }
-    }
-  };
-  visit(root);
-  return found;
-}
-
-/** Hidden: itself, or all its materials */
-function isHidden(object: Object3D): boolean {
-  if (!object.visible) {
-    return true;
-  }
-  const material = (object as { material?: Material | Material[] }).material;
-  const materials = [material ?? []].flat();
-  return materials.length > 0 && materials.every((one) => !one.visible);
 }
 
 /** A light in this object or under it */
