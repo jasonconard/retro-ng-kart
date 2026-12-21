@@ -339,11 +339,22 @@ describe("hub props: the wildlife", () => {
 
   it("keeps the animals' models light (a few hundred triangles each)", () => {
     let total = 0;
+    // (the big animals made round for the drawn style, 3f: ~250 a beast, as the farm
+    // animals, times the beasts of their herd)
+    const round: Record<string, number> = {
+      yak: 2,
+      wolf: 2,
+      reindeer: 3,
+      macaque: 3,
+      penguin: 3,
+      flamingo: 3,
+      marmot: 2,
+    };
     for (const type of Object.keys(WILDLIFE)) {
       const triangles = propModel(type)!.getAttribute("position").count / 3;
       // (the treant, six karts high: more, still well under 1 500)
       expect(triangles, type).toBeLessThanOrEqual(
-        type === "treant" ? 900 : 420
+        type === "treant" ? 900 : round[type] ? 285 * round[type] : 420
       );
       total += triangles;
     }
@@ -357,9 +368,9 @@ describe("hub props: the wildlife", () => {
     // the north-west heights' macaques, the open lands' ducks and the poorest biomes'
     // pigeons, salamander and snail the last ones, ~170 and ~280 for their three;
     // 3 879 before the last three, ~270 for them: a flock of three pigeons, 111;
-    // then the mushroom forest's treant, 478; 4 636 before the bamboo grove's red
-    // panda, 164, and its three cranes, 246)
-    expect(total).toBeLessThan(5100);
+    // then the mushroom forest's treant, 478; the big animals made round, 3f: +1 700;
+    // the bamboo grove's red panda and its three cranes, ~410)
+    expect(total).toBeLessThan(6900);
   });
 });
 

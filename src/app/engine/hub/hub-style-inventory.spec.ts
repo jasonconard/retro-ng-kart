@@ -68,6 +68,9 @@ export function creaseStats(geometry: BufferGeometry): CreaseStats {
   const normals: number[] = [];
   let area = 0;
   const edges = new Map<string, number[]>();
+  // (a herd's members drawn at the same place in the model, moved by their motion:
+  // each face counted once)
+  const seen = new Set<string>();
   const key = (i: number) =>
     `${Math.round(position.getX(i) * 100)},${Math.round(position.getY(i) * 100)},${Math.round(position.getZ(i) * 100)}`;
   for (let t = 0; t < count; t++) {
@@ -85,13 +88,18 @@ export function creaseStats(geometry: BufferGeometry): CreaseStats {
     const ny = uz * vx - ux * vz;
     const nz = ux * vy - uy * vx;
     const length = Math.hypot(nx, ny, nz);
-    area += length / 2;
+    const face = [key(a), key(a + 1), key(a + 2)].sort().join("|");
+    const again = seen.has(face);
+    seen.add(face);
+    if (!again) {
+      area += length / 2;
+    }
     normals.push(
       length > 0 ? nx / length : 0,
       length > 0 ? ny / length : 0,
       length > 0 ? nz / length : 0
     );
-    if (length < 1e-6) {
+    if (length < 1e-6 || again) {
       continue;
     }
     for (let e = 0; e < 3; e++) {
@@ -184,12 +192,37 @@ describe("l'inventaire des traits internes des décors (STYLE_INVENTORY)", () =>
       ["boulder", 20, 103],
       ["bush", 40, 67],
       ["lighthouse", 430, 682],
+      // (les arbres feuillus, 2e passe : roundTree)
+      ["oak", 73, 353],
+      ["birch", 53, 230],
+      ["jungletree", 76, 450],
+      ["sakura", 86, 360],
+      ["swamptree", 471, 1045],
     ] as const) {
       const geometry = propModel(type);
       expect(geometry, type).not.toBeNull();
       const stats = creaseStats(geometry as BufferGeometry);
       expect(stats.triangles, type).toBeLessThanOrEqual(triangles);
       expect(stats.crease, type).toBeLessThan(crease);
+    }
+  });
+
+  it("une grande faune ronde (3f, 2e passe) : moins de traits, ~250 triangles par bête", () => {
+    // (avant : leurs arêtes tracées, tmp/style-inventory ; les bêtes du troupeau)
+    for (const [type, crease, members] of [
+      ["yak", 180, 2],
+      ["wolf", 105, 2],
+      ["reindeer", 189, 3],
+      ["macaque", 52, 3],
+      ["penguin", 62, 3],
+      ["flamingo", 86, 3],
+      ["marmot", 112, 2],
+    ] as const) {
+      const geometry = propModel(type);
+      expect(geometry, type).not.toBeNull();
+      const stats = creaseStats(geometry as BufferGeometry);
+      expect(stats.crease, type).toBeLessThan(crease);
+      expect(stats.triangles / members, type).toBeLessThanOrEqual(285);
     }
   });
 

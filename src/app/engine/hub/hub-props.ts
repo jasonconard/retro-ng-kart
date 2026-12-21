@@ -613,26 +613,89 @@ const DETAIL_RANGE = 0.45;
 const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   pine: (b, o) => pine(b, o, false),
   snowpine: (b, o) => pine(b, o, true),
-  oak: (b) => b.add({ type: "tree", x: 0, y: 0 }),
-  birch: (b, o) => {
-    b.prism(o, [0, 0, 20], 1.4, 1, 5, "#e8e4da");
-    b.blob([0, 0, 22], 7, 9, "#7fbf4d");
-    b.blob([3, 2, 17], 5, 5, "#6aaa3f");
-  },
+  // (the broadleaves rounder for the drawn style's outlines, 3f: roundTree, their
+  // crowns' balls and trunks where they were; LowPolyBuilder's tree the oak)
+  oak: (b) =>
+    roundTree(
+      b,
+      [
+        {
+          path: [
+            [0, 0, 0],
+            [0, 0, 15],
+          ],
+          radii: [2.4, 1.7],
+          sides: 8,
+          color: OAK_WOOD,
+        },
+      ],
+      [
+        [[0, 0, 21], 12, 8, OAK_LEAF_DARK],
+        [[6, 0, 25], 8, 6, OAK_LEAF],
+        [[-5, -4, 19], 7, 5, "#4cbb44"],
+      ]
+    ),
+  birch: (b) =>
+    roundTree(
+      b,
+      [
+        {
+          path: [
+            [0, 0, 0],
+            [0, 0, 17],
+          ],
+          radii: [1.4, 1.05],
+          sides: 7,
+          color: "#e8e4da",
+        },
+      ],
+      [
+        [[0, 0, 22], 7, 9, "#7fbf4d"],
+        [[3, 2, 17], 5, 5, "#6aaa3f"],
+      ]
+    ),
   palm: (b) => palmTree(b),
-  jungletree: (b, o) => {
-    b.prism(o, [0, 0, 26], 3, 2, 6, BARK_DARK);
-    b.blob([0, 0, 30], 15, 7, "#1f7a3e");
-    b.blob([7, 3, 25], 9, 5, "#2a8f48");
-    b.blob([-6, -4, 27], 9, 5, "#1b6b37");
-  },
-  sakura: (b, o) => {
-    b.prism(o, [0, 0, 12], 2.2, 1.6, 5, "#5a3a33");
-    b.prism([0, 0, 10], [5, 2, 17], 1.2, 0.9, 5, "#5a3a33");
-    b.blob([0, 0, 19], 11, 7, "#f2a7c3");
-    b.blob([6, 3, 18], 7, 5, "#f7c1d5");
-    b.blob([-5, -3, 16], 7, 5, "#e88fb2");
-  },
+  jungletree: (b) =>
+    roundTree(
+      b,
+      [
+        {
+          path: [
+            [0, 0, 0],
+            [0, 0, 25],
+          ],
+          radii: [3, 2.1],
+          sides: 8,
+          color: BARK_DARK,
+        },
+      ],
+      [
+        [[0, 0, 30], 15, 7, "#1f7a3e"],
+        [[7, 3, 25], 9, 5, "#2a8f48"],
+        [[-6, -4, 27], 9, 5, "#1b6b37"],
+      ]
+    ),
+  sakura: (b) =>
+    roundTree(
+      b,
+      [
+        {
+          path: [
+            [0, 0, 0],
+            [0, 0, 9],
+            [3, 1.2, 14],
+          ],
+          radii: [2.2, 1.7, 1.2],
+          sides: 7,
+          color: "#5a3a33",
+        },
+      ],
+      [
+        [[0, 0, 19], 11, 7, "#f2a7c3"],
+        [[6, 3, 18], 7, 5, "#f7c1d5"],
+        [[-5, -3, 16], 7, 5, "#e88fb2"],
+      ]
+    ),
   cactus: (b) => b.add({ type: "cactus", x: 0, y: 0 }),
   deadtree: (b, o) => {
     b.prism(o, [0, 0, 16], 1.8, 1, 5, "#5b5048");
@@ -1225,8 +1288,31 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
     for (const x of [-8, 8]) {
       b.box([x, 0, 0], 1.4, 1.4, 7, 0, LOWPOLY_WOOD);
     }
+    // (no ends: they are inside the posts, 3f)
     for (const z of [3, 5.6]) {
-      b.box([0, 0, z - 0.45], 16, 0.7, 0.9, 0, LOWPOLY_WOOD_DARK);
+      const [z0, z1] = [z - 0.45, z + 0.45];
+      for (const [p0, p1, p2, p3] of [
+        [
+          [-8, -0.35, z0],
+          [8, -0.35, z0],
+          [8, -0.35, z1],
+          [-8, -0.35, z1],
+        ],
+        [
+          [-8, -0.35, z1],
+          [8, -0.35, z1],
+          [8, 0.35, z1],
+          [-8, 0.35, z1],
+        ],
+        [
+          [8, 0.35, z0],
+          [-8, 0.35, z0],
+          [-8, 0.35, z1],
+          [8, 0.35, z1],
+        ],
+      ] as Vec[][]) {
+        quad(b, p0, p1, p2, p3, LOWPOLY_WOOD_DARK);
+      }
     }
   },
   /** Jungle Volcanique's stone arch: from its foot along x */
@@ -1388,6 +1474,9 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
         lean: 0.3,
         roots: 0,
         segments: 7,
+        // (small: two bands of five sides, 3f)
+        stemSteps: 2,
+        stemSides: 5,
       });
     }
   },
@@ -7850,9 +7939,23 @@ function swampTree(b: LowPolyBuilder) {
   ]) {
     b.prism([x, y, -0.5], [x, y, h], 0.8, 0.25, 5, SWAMP_BARK);
   }
-  // The trunk: flared at its foot, leaning a little
-  b.prism([0, 0, 2], [0.3, 0.2, 9], 2.6, 1.7, 7, SWAMP_BARK);
-  b.prism([0.3, 0.2, 9], [1, 0.6, 23], 1.7, 1.05, 6, SWAMP_BARK);
+  // The trunk: flared at its foot, leaning a little, in one tube (3f)
+  roundTree(
+    b,
+    [
+      {
+        path: [
+          [0, 0, 2],
+          [0.3, 0.2, 9],
+          [1, 0.6, 23],
+        ],
+        radii: [2.6, 1.7, 1.05],
+        sides: 7,
+        color: SWAMP_BARK,
+      },
+    ],
+    []
+  );
   // Crooked branches out to the crowns
   const crowns: [Vec, number, number][] = [
     [[1, 0.6, 26], 10, 3.4],
@@ -7871,13 +7974,19 @@ function swampTree(b: LowPolyBuilder) {
     );
   }
   crowns.forEach(([c, r, h], k) => {
-    b.blob(c, r, h, SWAMP_LEAVES[k % 3], 0.22);
-    b.blob(
-      [c[0] + r * 0.3, c[1] - r * 0.2, c[2] + h * 0.5],
-      r * 0.6,
-      h * 0.7,
-      SWAMP_LEAVES[(k + 1) % 3],
-      0.2
+    // (barely rough, a corner on top: rounder for the drawn style's outlines, 3f)
+    roundTree(
+      b,
+      [],
+      [
+        [c, r, h, SWAMP_LEAVES[k % 3]],
+        [
+          [c[0] + r * 0.3, c[1] - r * 0.2, c[2] + h * 0.5],
+          r * 0.6,
+          h * 0.7,
+          SWAMP_LEAVES[(k + 1) % 3],
+        ],
+      ]
     );
   });
   // The Spanish moss: strands hanging from under the crowns
@@ -7994,11 +8103,15 @@ function glowMushroom(
     lean: number;
     roots: number;
     segments: number;
+    /** Its stem's bands and sides (4 and 6) */
+    stemSteps?: number;
+    stemSides?: number;
   }
 ) {
   const x0 = o.x ?? 0;
   const y0 = o.y ?? 0;
-  const steps = 4;
+  const steps = o.stemSteps ?? 4;
+  const sides = o.stemSides ?? 6;
   // (the stem curves a little, sideways toward the lean)
   const stem: Vec[] = [];
   for (let i = 0; i <= steps; i++) {
@@ -8009,16 +8122,26 @@ function glowMushroom(
       -1.5 + (o.height + 1.5) * t,
     ]);
   }
+  // (one tube with no lids, its top under the cap: no line round each band, 3f)
+  const rings = stem.map((c, i) =>
+    Array.from({ length: sides }, (_, k): Vec => {
+      const a = ((k + 0.5) / sides) * Math.PI * 2;
+      const r = o.radius * (1.25 - (0.45 * i) / steps);
+      return [c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r, c[2]];
+    })
+  );
   for (let i = 0; i < steps; i++) {
-    const t = i / steps;
-    b.prism(
-      stem[i],
-      stem[i + 1],
-      o.radius * (1.25 - 0.45 * t),
-      o.radius * (1.25 - 0.45 * (t + 1 / steps)),
-      6,
-      i % 2 ? GLOW_STEM : GLOW_STEM_DARK
-    );
+    for (let k = 0; k < sides; k++) {
+      const j = (k + 1) % sides;
+      quad(
+        b,
+        rings[i][k],
+        rings[i][j],
+        rings[i + 1][j],
+        rings[i + 1][k],
+        i % 2 ? GLOW_STEM : GLOW_STEM_DARK
+      );
+    }
   }
   for (let k = 0; k < o.roots; k++) {
     const a = (k / o.roots) * Math.PI * 2 + 0.7;
@@ -8348,6 +8471,110 @@ function ovoid(
       (ICO_POINTS[i][2] + ICO_POINTS[j][2] + ICO_POINTS[k][2]) / (3 * n);
     b.tri(v[i], v[j], v[k], up > 0.6 ? top : color);
   }
+}
+
+/** A ball of a tree's crown (roundTree): its centre, radius, height and colour */
+type LeafBall = readonly [Vec, number, number, string];
+
+/** A tree's trunk (roundTree): its axis' points from its foot, its radius at each */
+interface TrunkTube {
+  path: readonly Vec[];
+  radii: readonly number[];
+  sides: number;
+  color: string;
+}
+
+/** LowPolyBuilder's tree's colours (the oak) */
+const OAK_WOOD = "#5e3a1c";
+const OAK_LEAF = "#3fae3a";
+const OAK_LEAF_DARK = "#2a7d2c";
+/** The crowns' roughness (LowPolyBuilder.blob's: 0.28; the rocks': ROCK_ROUGHNESS) */
+const CROWN_ROUGHNESS = 0.08;
+/** Inside a ball's this share of its radius and height: inside its faces whatever
+ * their roughness (an icosahedron's inner sphere: 0.79 of its corners') */
+const BALL_INSIDE = 0.7;
+
+/**
+ * A broadleaf tree redrawn for the drawn style's outlines (3f, as the palm): its trunk
+ * in one tube with no lid (its top in the crown; its faces' corners at most 45° apart:
+ * no line down it), its crown in leafy balls barely rough (their faces under the
+ * outlines' threshold, round) — what one hides of another (a ball's faces inside
+ * another, the trunk's top inside the crown) left out: the triangles they cost
+ * nothing to the eye pay for the rounder trunk
+ */
+function roundTree(
+  b: LowPolyBuilder,
+  trunks: readonly TrunkTube[],
+  balls: readonly LeafBall[],
+  roughness = CROWN_ROUGHNESS
+) {
+  const n = Math.hypot(1, ICO_T);
+  const corners = balls.map(([c, radius, height], k) =>
+    ICO_POINTS.map(([x, y, z], i): Vec => {
+      // (a fixed little roughness per corner: the same tree each time)
+      const noise =
+        Math.sin((i + 1) * 12.9898 + (k + 1) * 78.233) * 43_758.5453;
+      const f = 1 + ((noise - Math.floor(noise)) * 2 - 1) * roughness;
+      return [
+        c[0] + (x / n) * radius * f,
+        c[1] + (y / n) * radius * f,
+        c[2] + (z / n) * height * f,
+      ];
+    })
+  );
+  const inside = (p: Vec, skip: number) =>
+    balls.some(([c, radius, height], k) => {
+      if (k === skip) {
+        return false;
+      }
+      const r = radius * BALL_INSIDE;
+      const h = height * BALL_INSIDE;
+      return (
+        ((p[0] - c[0]) / r) ** 2 +
+          ((p[1] - c[1]) / r) ** 2 +
+          ((p[2] - c[2]) / h) ** 2 <
+        1
+      );
+    });
+  const hidden = (skip: number, ...points: Vec[]) =>
+    points.every((p) => inside(p, skip));
+  for (const { path, radii, sides, color } of trunks) {
+    const rings = path.map((c, i) =>
+      Array.from({ length: sides }, (_, k): Vec => {
+        const a = ((k + 0.5) / sides) * Math.PI * 2;
+        return [
+          c[0] + Math.cos(a) * radii[i],
+          c[1] + Math.sin(a) * radii[i],
+          c[2],
+        ];
+      })
+    );
+    for (let i = 0; i + 1 < rings.length; i++) {
+      for (let k = 0; k < sides; k++) {
+        const j = (k + 1) % sides;
+        const [p0, p1, p2, p3] = [
+          rings[i][k],
+          rings[i][j],
+          rings[i + 1][j],
+          rings[i + 1][k],
+        ];
+        if (!hidden(-1, p0, p1, p2)) {
+          b.tri(p0, p1, p2, color);
+        }
+        if (!hidden(-1, p0, p2, p3)) {
+          b.tri(p0, p2, p3, color);
+        }
+      }
+    }
+  }
+  balls.forEach(([, , , color], k) => {
+    const v = corners[k];
+    for (const [i, j, l] of ICO_FACES) {
+      if (!hidden(k, v[i], v[j], v[l])) {
+        b.tri(v[i], v[j], v[l], color);
+      }
+    }
+  });
 }
 
 /**
@@ -9735,18 +9962,46 @@ function woodlandParts(b: LowPolyBuilder, part: PropPart) {
           BIRCH_MARK
         );
       }
-      b.blob([tx, ty, h - 3], 4.2 + h * 0.08, 5.6 + h * 0.12, BIRCH_LEAF);
-      b.blob([tx + 1.6, ty - 1, h - 7], 3.2, 3.6, BIRCH_LEAF_DARK);
+      b.blob(
+        [tx, ty, h - 3],
+        4.2 + h * 0.08,
+        5.6 + h * 0.12,
+        BIRCH_LEAF,
+        CROWN_ROUGHNESS
+      );
+      b.blob(
+        [tx + 1.6, ty - 1, h - 7],
+        3.2,
+        3.6,
+        BIRCH_LEAF_DARK,
+        CROWN_ROUGHNESS
+      );
     }
   });
   part(2, 1, 0, () => {
-    b.prism([0, 0, 0], [0, 0, 15], 2.3, 1.5, 6, BARK_DARK);
-    b.prism([0, 0, 10], [5, 2, 17], 1, 0.6, 5, BARK_DARK);
-    b.prism([0, 0, 12], [-4, -2.5, 18], 0.9, 0.5, 5, BARK_DARK);
-    b.blob([0, 0, 22], 11, 7.5, AUTUMN[0]);
-    b.blob([6, 2.5, 19], 7.5, 5.5, AUTUMN[1]);
-    b.blob([-5, -3, 18], 7, 5, AUTUMN[2]);
-    b.blob([1.5, -4, 26], 5.5, 4, AUTUMN[3]);
+    // (rounder for the drawn style's outlines, 3f: its trunk in one tube bending
+    // into the crown, its branches hidden in it, its balls barely rough)
+    roundTree(
+      b,
+      [
+        {
+          path: [
+            [0, 0, 0],
+            [0, 0, 11],
+            [2.5, 1, 17],
+          ],
+          radii: [2.3, 1.7, 1.1],
+          sides: 8,
+          color: BARK_DARK,
+        },
+      ],
+      [
+        [[0, 0, 22], 11, 7.5, AUTUMN[0]],
+        [[6, 2.5, 19], 7.5, 5.5, AUTUMN[1]],
+        [[-5, -3, 18], 7, 5, AUTUMN[2]],
+        [[1.5, -4, 26], 5.5, 4, AUTUMN[3]],
+      ]
+    );
     // (a few leaves fallen round its foot)
     for (let k = 0; k < 7; k++) {
       const a = k * 2.3 + 0.4;
@@ -20272,12 +20527,34 @@ export const SILHOUETTE_ONLY: ReadonlySet<string> = new Set<string>([
   "reeds",
   "reed",
   "glowreed",
+  // (the glowing mushrooms' clumps, the bamboo's canes, the street's benches, bins,
+  // hydrants and planters: small pieces near the kart, 3f)
+  "glowcluster",
+  "bamboo",
+  "streetprop",
   // (thin pieces: the harbour's fence, the street lights, torches, gardens)
   "harbourfence",
   "lamppost",
   "trafficlight",
   "torch",
   "potager",
+  // (the sets of small pieces of wood and stone, planks, stakes and posts: the
+  // gardens' swings, benches and lines, the gala garden's statues, yews and urns,
+  // Skjaldvik's and Valhalla's palisades, racks and braziers, the woods' trunks and
+  // stumps, the wooden bridges and the piers; a line each, 3f)
+  "gardenprop",
+  "galaprop",
+  "vikingprop",
+  "nordprop",
+  "woodland",
+  "bridgewood",
+  "pier",
+  // (the fences: their posts' corners and rails a line each; their silhouettes kept
+  // against the ground and each other)
+  "fence",
+  // (the dead trees' bare limbs, the swamp trees' roots: each a line)
+  "deadtree",
+  "swamptree",
   // (the small creatures: each leg, ear, tail a line)
   "squirrel",
   "scorpion",

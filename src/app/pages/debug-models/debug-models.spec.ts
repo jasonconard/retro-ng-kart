@@ -1,7 +1,12 @@
 import { routes } from "../../app.routes";
 import { DEFAULT_SETTINGS } from "../../shared/services/settings.service";
 import { SPLIT_VARIANTS, propTypeNames } from "../../engine/hub/hub-props";
-import { CATEGORIES, buildInventory, matchesSearch } from "./model-inventory";
+import {
+  CATEGORIES,
+  buildInventory,
+  matchesSearch,
+  matchingVariant,
+} from "./model-inventory";
 import {
   optionsFromSettings,
   outlinesOn,
@@ -89,6 +94,34 @@ describe("/debug/models", () => {
     expect(outlinesOn({ ...profile, profile: "desktop" }, settings)).toBe(true);
     // (style éteint : jamais de contours)
     expect(outlinesOn({ ...options, drawStyle: false }, settings)).toBe(false);
+  });
+
+  it("finds the named variants (the farm animals, the pieces' bits)", () => {
+    const inventory = buildInventory();
+    const found = (search: string) =>
+      inventory.filter((entry) => matchesSearch(entry, search));
+    const livestock = inventory.find((entry) => entry.key === "livestock");
+    expect(livestock).toBeDefined();
+    for (const [search, variant] of [
+      ["cochon", 3],
+      ["Vache", 1],
+      ["mouton", 0],
+    ] as const) {
+      expect(
+        found(search).map((entry) => entry.key),
+        search
+      ).toContain("livestock");
+      expect(matchingVariant(livestock!, search)).toBe(variant);
+    }
+    expect(found("hermitage").map((entry) => entry.key)).toContain(
+      "alpinesite"
+    );
+    // (every named variant one of its type's)
+    for (const entry of inventory) {
+      for (const v of Object.keys(entry.variantNames).map(Number)) {
+        expect(entry.variants, `${entry.key} ${v}`).toContain(v);
+      }
+    }
   });
 
   it("writes only the style, its outlines and a changed profile", () => {

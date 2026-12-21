@@ -115,6 +115,197 @@ function quad(
   b.tri(p[0], p[2], p[3], color, true, bright);
 }
 
+// ---- Round shapes (the drawn style, 3f): smooth eggs, open tubes, cones ----
+
+const ICO_T = (1 + Math.sqrt(5)) / 2;
+const ICO_N = Math.hypot(1, ICO_T);
+const ICO_POINTS: readonly Vec[] = [
+  [-1, ICO_T, 0],
+  [1, ICO_T, 0],
+  [-1, -ICO_T, 0],
+  [1, -ICO_T, 0],
+  [0, -1, ICO_T],
+  [0, 1, ICO_T],
+  [0, -1, -ICO_T],
+  [0, 1, -ICO_T],
+  [ICO_T, 0, -1],
+  [ICO_T, 0, 1],
+  [-ICO_T, 0, -1],
+  [-ICO_T, 0, 1],
+];
+const ICO_FACES: readonly (readonly [number, number, number])[] = [
+  [0, 11, 5],
+  [0, 5, 1],
+  [0, 1, 7],
+  [0, 7, 10],
+  [0, 10, 11],
+  [1, 5, 9],
+  [5, 11, 4],
+  [11, 10, 2],
+  [10, 7, 6],
+  [7, 1, 8],
+  [3, 9, 4],
+  [3, 4, 2],
+  [3, 2, 6],
+  [3, 6, 8],
+  [3, 8, 9],
+  [4, 9, 5],
+  [2, 4, 11],
+  [6, 2, 10],
+  [8, 6, 7],
+  [9, 8, 1],
+];
+
+/**
+ * A smooth egg of 20 faces (an icosahedron, its faces ~42° apart: under the drawn
+ * style's outlines' threshold), its half sizes along x, y, z; its upper faces `top`
+ */
+function egg(
+  b: LowPolyBuilder,
+  c: Vec,
+  rx: number,
+  ry: number,
+  rz: number,
+  color: string,
+  top = color
+) {
+  const v = ICO_POINTS.map(([x, y, z]): Vec => [
+    c[0] + (x / ICO_N) * rx,
+    c[1] + (y / ICO_N) * ry,
+    c[2] + (z / ICO_N) * rz,
+  ]);
+  for (const [i, j, k] of ICO_FACES) {
+    const up = (ICO_POINTS[i][2] + ICO_POINTS[j][2] + ICO_POINTS[k][2]) / 3;
+    b.tri(v[i], v[j], v[k], up > 0.6 * ICO_N ? top : color);
+  }
+}
+
+/**
+ * A rounder egg for a big body (48 faces: 8 round, 4 from end to end, its faces 45°
+ * apart), its ends along x (lying: a trunk) or z (sitting); its upper faces `top`
+ */
+function bigEgg(
+  b: LowPolyBuilder,
+  c: Vec,
+  rx: number,
+  ry: number,
+  rz: number,
+  color: string,
+  along: "x" | "z" = "x",
+  top = color
+) {
+  const sides = 8;
+  const rows = 4;
+  const at = (i: number, k: number): Vec => {
+    const p = (i / rows) * Math.PI;
+    const t = (k / sides) * TAU;
+    const a = Math.cos(p);
+    const r = Math.sin(p);
+    return along === "x"
+      ? [
+          c[0] + a * rx,
+          c[1] + Math.cos(t) * r * ry,
+          c[2] + Math.sin(t) * r * rz,
+        ]
+      : [
+          c[0] + Math.cos(t) * r * rx,
+          c[1] + Math.sin(t) * r * ry,
+          c[2] + a * rz,
+        ];
+  };
+  // (each face turned outward: convex, its normal away from the centre)
+  const face = (p: Vec, q: Vec, w: Vec) => {
+    const u = [q[0] - p[0], q[1] - p[1], q[2] - p[2]];
+    const v = [w[0] - p[0], w[1] - p[1], w[2] - p[2]];
+    const n = [
+      u[1] * v[2] - u[2] * v[1],
+      u[2] * v[0] - u[0] * v[2],
+      u[0] * v[1] - u[1] * v[0],
+    ];
+    const m = [0, 1, 2].map((d) => (p[d] + q[d] + w[d]) / 3 - c[d]);
+    const color2 = m[2] > rz * 0.55 ? top : color;
+    if (n[0] * m[0] + n[1] * m[1] + n[2] * m[2] >= 0) {
+      b.tri(p, q, w, color2);
+    } else {
+      b.tri(p, w, q, color2);
+    }
+  };
+  for (let k = 0; k < sides; k++) {
+    const j = (k + 1) % sides;
+    face(at(0, 0), at(1, k), at(1, j));
+    face(at(rows, 0), at(rows - 1, j), at(rows - 1, k));
+    for (let i = 1; i + 1 < rows; i++) {
+      face(at(i, k), at(i + 1, k), at(i + 1, j));
+      face(at(i, k), at(i + 1, j), at(i, j));
+    }
+  }
+}
+
+/** A ring of `sides` points round `c`, across the way from `a` to `d` */
+function ring(c: Vec, a: Vec, d: Vec, r: number, sides: number): Vec[] {
+  const ax = d[0] - a[0];
+  const ay = d[1] - a[1];
+  const az = d[2] - a[2];
+  const length = Math.hypot(ax, ay, az) || 1;
+  const n: Vec = [ax / length, ay / length, az / length];
+  // (u across the axis, horizontal when it can be; w the third)
+  let u: Vec = [-n[1], n[0], 0];
+  const lu = Math.hypot(u[0], u[1]);
+  u = lu < 1e-3 ? [1, 0, 0] : [u[0] / lu, u[1] / lu, 0];
+  const w: Vec = [
+    n[1] * u[2] - n[2] * u[1],
+    n[2] * u[0] - n[0] * u[2],
+    n[0] * u[1] - n[1] * u[0],
+  ];
+  return Array.from({ length: sides }, (_, k): Vec => {
+    const t = ((k + 0.5) / sides) * TAU;
+    const cos = Math.cos(t) * r;
+    const sin = Math.sin(t) * r;
+    return [
+      c[0] + u[0] * cos + w[0] * sin,
+      c[1] + u[1] * cos + w[1] * sin,
+      c[2] + u[2] * cos + w[2] * sin,
+    ];
+  });
+}
+
+/** A limb's sides (its faces 45° apart: hardly a line down it) */
+const LIMB_SIDES = 8;
+
+/**
+ * A limb, a neck, a tail: a tube through `path` with no lids (its ends inside the
+ * body, the head or the ground: no line round them), its radius at each point; a
+ * radius of 0 at its end: a point (a horn, a beak)
+ */
+function tube(
+  b: LowPolyBuilder,
+  path: readonly Vec[],
+  radii: readonly number[],
+  color: string,
+  sides = LIMB_SIDES
+) {
+  const rings = path.map((c, i) =>
+    ring(
+      c,
+      path[Math.max(0, i - 1)],
+      path[Math.min(path.length - 1, i + 1)],
+      radii[i],
+      sides
+    )
+  );
+  for (let i = 0; i + 1 < path.length; i++) {
+    for (let k = 0; k < sides; k++) {
+      const j = (k + 1) % sides;
+      if (radii[i + 1] === 0) {
+        b.tri(rings[i][k], rings[i][j], path[i + 1], color);
+        continue;
+      }
+      b.tri(rings[i][k], rings[i][j], rings[i + 1][j], color);
+      b.tri(rings[i][k], rings[i + 1][j], rings[i + 1][k], color);
+    }
+  }
+}
+
 // ---- The squirrel: up and down an oak's trunk ----
 
 /** A squirrel facing +x, its belly on z 0 (the bark): ~4.5 long with its tail */
@@ -256,24 +447,59 @@ const scorpionStep = (seed: number, t: number) =>
 
 /** A reindeer facing +x (~9.5 long, 12 high with its antlers), its hooves in the snow */
 function reindeer(b: LowPolyBuilder, part: Part, k: number) {
+  // (round for the drawn style, 3f: eggs, its legs' tops in its body)
   part(k, BODY, () => {
     for (const x of [-2.2, 2.2]) {
-      for (const y of [-0.8, 0.8]) {
-        b.prism([x, y, -1.3], [x, y, 3.4], 0.32, 0.4, 3, FUR_DARK);
+      for (const y of [-0.7, 0.7]) {
+        tube(
+          b,
+          [
+            [x, y, 4],
+            [x, y, -1.3],
+          ],
+          [0.3, 0.22],
+          FUR_DARK
+        );
       }
     }
-    b.box([0, 0, 3.2], 6.2, 2.4, 2.6, 0, FUR);
-    b.box([2.7, 0, 3], 1.3, 2, 2.3, 0, FUR_PALE);
-    b.box([-3.3, 0, 4.7], 0.5, 0.8, 0.9, 0, FUR_PALE);
+    bigEgg(b, [0, 0, 4.55], 3.3, 1.25, 1.35, FUR);
+    egg(b, [2.6, 0, 4.4], 0.95, 1.05, 1.3, FUR_PALE);
+    egg(b, [-3.25, 0, 5.1], 0.45, 0.45, 0.55, FUR_PALE);
   });
   part(k, HEAD, () => {
-    b.prism([2.8, 0, 5.2], [4.4, 0, 7.6], 0.85, 0.62, 5, FUR_PALE);
-    b.box([5.2, 0, 7.3], 2.2, 1.3, 1.2, 0, FUR);
-    b.box([6.4, 0, 7.35], 0.5, 1, 0.8, 0, DARK);
+    tube(
+      b,
+      [
+        [2.8, 0, 5],
+        [4.4, 0, 7.4],
+      ],
+      [0.85, 0.6],
+      FUR_PALE
+    );
+    egg(b, [5, 0, 7.4], 1.15, 0.65, 0.65, FUR);
+    egg(b, [6.15, 0, 7.3], 0.32, 0.42, 0.36, DARK);
     for (const y of [-1, 1]) {
-      b.prism([4.6, 0.5 * y, 8.4], [4, 1.6 * y, 10.6], 0.18, 0.14, 3, HORN);
-      b.prism([4.2, 1.3 * y, 10], [5.3, 1.8 * y, 11.2], 0.14, 0.06, 3, HORN);
-      b.prism([4, 1.6 * y, 10.6], [3.1, 2.2 * y, 12], 0.14, 0.06, 3, HORN);
+      tube(
+        b,
+        [
+          [4.6, 0.4 * y, 7.8],
+          [4, 1.6 * y, 10.6],
+          [3.1, 2.2 * y, 12],
+        ],
+        [0.2, 0.15, 0],
+        HORN,
+        4
+      );
+      tube(
+        b,
+        [
+          [4.15, 1.4 * y, 9.9],
+          [5.3, 1.8 * y, 11.2],
+        ],
+        [0.13, 0],
+        HORN,
+        4
+      );
     }
   });
 }
@@ -443,20 +669,55 @@ const frogLeap = (seed: number, t: number) =>
 
 /** A flamingo facing +x, the water at z 0 (its legs through it): ~9 high */
 function flamingo(b: LowPolyBuilder, part: Part, k: number) {
+  // (round for the drawn style, 3f: a smooth body, its neck in one tube)
   part(k, BODY, () => {
-    b.prism([0, -0.35, -1.6], [0, -0.35, 3.3], 0.12, 0.14, 3, PINK_DARK);
-    b.blob([-0.2, 0, 4], 1.5, 1, PINK, 0.1);
+    tube(
+      b,
+      [
+        [0, -0.35, 3.9],
+        [0, -0.35, -1.6],
+      ],
+      [0.14, 0.12],
+      PINK_DARK
+    );
+    bigEgg(b, [-0.2, 0, 4], 1.5, 1, 1, PINK);
     b.tri([-1.2, -0.5, 4.4], [-1.2, 0.5, 4.4], [-2.6, 0, 3.6], PINK_DARK, true);
   });
   // (its other leg: one of them folds it up)
   part(k, LIMB, () => {
-    b.prism([0, 0.35, -1.6], [0, 0.35, 3.3], 0.12, 0.14, 3, PINK_DARK);
+    tube(
+      b,
+      [
+        [0, 0.35, 3.9],
+        [0, 0.35, -1.6],
+      ],
+      [0.14, 0.12],
+      PINK_DARK
+    );
   });
   part(k, HEAD, () => {
-    b.prism([1, 0, 4.3], [1.9, 0, 6.6], 0.32, 0.24, 4, PINK);
-    b.prism([1.9, 0, 6.6], [1.6, 0, 8.2], 0.24, 0.22, 4, PINK);
-    b.box([2, 0, 7.9], 1, 0.6, 0.6, 0, PINK);
-    b.prism([2.4, 0, 8.2], [3.2, 0, 7.5], 0.24, 0.08, 3, FUR_PALE, DARK);
+    tube(
+      b,
+      [
+        [0.9, 0, 4.2],
+        [1.9, 0, 6.6],
+        [1.75, 0, 7.9],
+      ],
+      [0.34, 0.24, 0.24],
+      PINK
+    );
+    egg(b, [2, 0, 8.05], 0.55, 0.34, 0.36, PINK);
+    tube(
+      b,
+      [
+        [2.35, 0, 8.15],
+        [2.75, 0, 7.95],
+        [3.2, 0, 7.45],
+      ],
+      [0.22, 0.15, 0],
+      FUR_PALE,
+      4
+    );
   });
 }
 
@@ -875,11 +1136,21 @@ const batPlace = (k: number, seed: number, t: number, out: Vector3) => {
 
 /** A penguin facing +x, standing on the origin: ~4.7 high */
 function penguin(b: LowPolyBuilder, part: Part, k: number) {
+  // (round for the drawn style, 3f: smooth eggs, its head too)
   part(k, BODY, () => {
-    b.blob([0, 0, 1.95], 1.2, 1.9, PENGUIN, 0.06);
-    b.blob([0.4, 0, 1.75], 0.95, 1.5, FUR_PALE, 0.05);
-    b.box([0.05, 0, 3.6], 1.3, 1.2, 1.1, 0, PENGUIN);
-    b.prism([0.6, 0, 4.15], [1.5, 0, 3.95], 0.28, 0.05, 3, BEAK);
+    bigEgg(b, [0, 0, 1.95], 1.2, 1.2, 1.9, PENGUIN, "z");
+    egg(b, [0.4, 0, 1.75], 0.95, 0.95, 1.5, FUR_PALE);
+    egg(b, [0.05, 0, 3.95], 0.72, 0.66, 0.66, PENGUIN);
+    tube(
+      b,
+      [
+        [0.55, 0, 4.05],
+        [1.5, 0, 3.9],
+      ],
+      [0.26, 0],
+      BEAK,
+      4
+    );
     for (const y of [-0.5, 0.5]) {
       b.box([0.45, y, 0], 0.9, 0.5, 0.2, 0, BEAK);
     }
@@ -920,26 +1191,44 @@ const FALCON_PALE = "#f0dcb4";
  * first of the pair stands up on them (pitched up round MARMOT_HIP), the second runs
  */
 function marmot(b: LowPolyBuilder, part: Part, k: number) {
+  // (round for the drawn style, 3f: eggs, its legs' tops in its body)
   part(k, BODY, () => {
-    b.blob([0, 0, 1.2], 1.75, 1.15, MARMOT, 0.12);
-    b.box([0.6, 0, 0.2], 1.6, 1.4, 1.1, 0, MARMOT_PALE);
+    bigEgg(b, [0, 0, 1.2], 1.75, 1.05, 1.1, MARMOT);
+    egg(b, [0.55, 0, 0.75], 1.05, 0.8, 0.65, MARMOT_PALE);
     for (const x of [-1.1, 1.1]) {
-      for (const y of [-0.7, 0.7]) {
-        b.box([x, y, 0], 0.55, 0.45, 0.6, 0, MARMOT_DARK);
+      for (const y of [-0.62, 0.62]) {
+        tube(
+          b,
+          [
+            [x, y, 0.8],
+            [x, y, -0.05],
+          ],
+          [0.3, 0.25],
+          MARMOT_DARK
+        );
       }
     }
   });
   part(k, HEAD, () => {
-    b.blob([2.1, 0, 1.7], 0.85, 0.75, MARMOT, 0.1);
-    b.box([2.85, 0, 1.4], 0.5, 0.7, 0.5, 0, MARMOT_PALE);
-    b.box([3.15, 0, 1.75], 0.2, 0.3, 0.25, 0, DARK);
+    egg(b, [2.1, 0, 1.7], 0.85, 0.75, 0.72, MARMOT);
+    egg(b, [2.8, 0, 1.5], 0.36, 0.4, 0.3, MARMOT_PALE);
+    b.box([3.12, 0, 1.62], 0.16, 0.26, 0.2, 0, DARK);
     for (const y of [-0.45, 0.45]) {
-      b.box([1.9, y, 2.3], 0.3, 0.25, 0.3, 0, MARMOT_DARK);
+      egg(b, [1.95, y, 2.3], 0.16, 0.12, 0.18, MARMOT_DARK);
       b.box([2.55, y * 0.75, 1.95], 0.12, 0.2, 0.2, 0, DARK);
     }
   });
   part(k, TAIL, () => {
-    b.prism([-1.6, 0, 1], [-2.6, 0, 0.5], 0.4, 0.25, 4, MARMOT_DARK);
+    tube(
+      b,
+      [
+        [-1.4, 0, 1.1],
+        [-2.4, 0, 0.6],
+        [-2.75, 0, 0.45],
+      ],
+      [0.38, 0.26, 0],
+      MARMOT_DARK
+    );
   });
 }
 
@@ -1078,26 +1367,54 @@ const EAGLE_GOLD = "#d0a456";
  * hair down its flanks, its hump, its head held low, horns curving out and up
  */
 function yak(b: LowPolyBuilder, part: Part, k: number) {
+  // (round for the drawn style, 3f: eggs, its legs' tops in its fringe)
   part(k, BODY, () => {
-    for (const x of [-2.2, 2.1]) {
-      for (const y of [-0.9, 0.9]) {
-        b.prism([x, y, -1.3], [x, y, 2], 0.42, 0.5, 3, YAK_DARK);
+    for (const x of [-2.1, 2]) {
+      for (const y of [-0.8, 0.8]) {
+        tube(
+          b,
+          [
+            [x, y, 2.6],
+            [x, y, -1.3],
+          ],
+          [0.45, 0.36],
+          YAK_DARK
+        );
       }
     }
-    b.box([0, 0, 2.6], 6.4, 2.9, 3.4, 0, YAK);
-    b.box([0, 0, 1.2], 6, 3.4, 1.8, 0, YAK_DARK);
-    b.box([1.5, 0, 5.6], 2.6, 2.5, 1.4, 0, YAK);
+    bigEgg(b, [0, 0, 4.2], 3.4, 1.55, 1.7, YAK);
+    egg(b, [0, 0, 2.6], 3.1, 1.75, 1.3, YAK_DARK);
+    egg(b, [1.4, 0, 5.8], 1.5, 1.2, 1, YAK);
   });
   part(k, HEAD, () => {
-    b.box([3.9, 0, 3.4], 1.9, 1.7, 1.9, 0, YAK);
-    b.box([4.9, 0, 3.3], 0.9, 1.3, 1.1, 0, YAK_PALE);
+    egg(b, [3.9, 0, 3.6], 1.15, 0.9, 1, YAK);
+    egg(b, [4.85, 0, 3.25], 0.6, 0.65, 0.55, YAK_PALE);
     for (const y of [-1, 1]) {
-      b.prism([3.8, 0.7 * y, 5.1], [3.6, 2 * y, 5.5], 0.26, 0.2, 3, HORN);
-      b.prism([3.6, 2 * y, 5.5], [4, 2.3 * y, 6.6], 0.2, 0.06, 3, HORN);
+      tube(
+        b,
+        [
+          [3.8, 0.5 * y, 4.2],
+          [3.6, 1.8 * y, 4.9],
+          [4, 2.2 * y, 6.2],
+        ],
+        [0.28, 0.2, 0],
+        HORN,
+        4
+      );
     }
   });
   part(k, TAIL, () => {
-    b.prism([-3.2, 0, 4], [-3.8, 0, 1.4], 0.25, 0.55, 4, YAK_DARK);
+    tube(
+      b,
+      [
+        [-3, 0, 4.3],
+        [-3.75, 0, 2.2],
+      ],
+      [0.22, 0.25],
+      YAK_DARK,
+      4
+    );
+    egg(b, [-3.8, 0, 1.8], 0.45, 0.45, 0.75, YAK_DARK);
   });
 }
 
@@ -1112,28 +1429,55 @@ const yakSpot = (k: number, seed: number) => ({
 
 /** A wolf facing +x (~8.5 long with its tail, its back ~3.2 high) */
 function wolf(b: LowPolyBuilder, part: Part, k: number) {
+  // (round for the drawn style, 3f: eggs, its legs' tops in its body)
   part(k, BODY, () => {
-    b.box([0, 0, 1.9], 4.4, 1.5, 1.5, 0, WOLF);
-    b.box([1.8, 0, 1.7], 1.5, 1.7, 2, 0, FUR_PALE);
-    b.box([-0.4, 0, 3.3], 3.2, 1.2, 0.3, 0, WOLF_DARK);
+    bigEgg(b, [0, 0, 2], 2.4, 0.8, 0.85, WOLF);
+    egg(b, [1.7, 0, 1.95], 0.9, 0.85, 1.05, FUR_PALE);
+    egg(b, [-0.4, 0, 2.5], 1.8, 0.62, 0.4, WOLF_DARK);
   });
   part(k, HEAD, () => {
-    b.box([3, 0, 3.1], 1.5, 1.3, 1.3, 0, WOLF);
-    b.prism([3.6, 0, 3.4], [4.9, 0, 3.2], 0.5, 0.22, 4, FUR_PALE, DARK);
+    egg(b, [3, 0, 3.1], 0.85, 0.68, 0.68, WOLF);
+    tube(
+      b,
+      [
+        [3.4, 0, 3.05],
+        [4.55, 0, 2.95],
+        [4.95, 0, 2.9],
+      ],
+      [0.46, 0.24, 0],
+      FUR_PALE
+    );
+    egg(b, [4.75, 0, 3], 0.22, 0.2, 0.17, DARK);
     for (const y of [-0.4, 0.4]) {
-      b.tri([2.6, y, 4.3], [3.2, y, 4.3], [2.8, y * 1.2, 5.3], WOLF_DARK, true);
+      b.tri([2.6, y, 3.6], [3.2, y, 3.6], [2.8, y * 1.2, 4.6], WOLF_DARK, true);
     }
   });
   part(k, LIMB, () => {
     for (const x of [-1.5, 1.6]) {
-      for (const y of [-0.45, 0.45]) {
-        b.prism([x, y, -0.3], [x, y, 1.6], 0.22, 0.28, 3, WOLF_DARK);
+      for (const y of [-0.42, 0.42]) {
+        tube(
+          b,
+          [
+            [x, y, 2],
+            [x, y, -0.3],
+          ],
+          [0.24, 0.18],
+          WOLF_DARK
+        );
       }
     }
   });
   part(k, TAIL, () => {
-    b.prism([-2.1, 0, 2.6], [-4, 0, 1.6], 0.4, 0.62, 4, WOLF);
-    b.prism([-4, 0, 1.6], [-4.7, 0, 1.3], 0.62, 0.15, 4, WOLF_DARK);
+    tube(
+      b,
+      [
+        [-2, 0, 2.4],
+        [-4, 0, 1.6],
+        [-4.8, 0, 1.3],
+      ],
+      [0.35, 0.58, 0],
+      WOLF
+    );
   });
 }
 
@@ -1338,16 +1682,26 @@ const MACAQUE_FACE = "#e98c86";
  * face, its arms (LIMB) hanging to its knees (a few boxes: ~50 triangles)
  */
 function macaque(b: LowPolyBuilder, part: Part, k: number) {
+  // (round for the drawn style, 3f: eggs, its arms' tops in its body)
   part(k, BODY, () => {
-    b.box([0.2, 0, 0.2], 2.4, 2.2, 2.7, 0, MACAQUE);
+    bigEgg(b, [0.2, 0, 1.5], 1.3, 1.15, 1.45, MACAQUE, "z");
   });
   part(k, HEAD, () => {
-    b.box([0.4, 0, 2.8], 1.7, 1.7, 1.5, 0, MACAQUE);
-    b.box([1.2, 0, 2.95], 0.5, 1.1, 1, 0, MACAQUE_FACE);
+    egg(b, [0.45, 0, 3.45], 0.9, 0.88, 0.78, MACAQUE);
+    egg(b, [1.1, 0, 3.4], 0.38, 0.55, 0.5, MACAQUE_FACE);
   });
   part(k, LIMB, () => {
     for (const y of [-1, 1]) {
-      b.prism([0.6, 1.05 * y, 2.4], [1.5, 0.8 * y, 1.1], 0.3, 0.26, 3, MACAQUE);
+      tube(
+        b,
+        [
+          [0.5, 0.95 * y, 2.5],
+          [1.5, 0.85 * y, 1.1],
+          [1.6, 0.8 * y, 0.8],
+        ],
+        [0.32, 0.27, 0],
+        MACAQUE
+      );
     }
   });
 }
