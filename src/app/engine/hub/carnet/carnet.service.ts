@@ -48,6 +48,7 @@ export const REGION_FAUNA: Record<CarnetRegionId, readonly CarnetFaunaGroup[]> =
     ville: ["ville"],
     campagne: ["campagne"],
     sakura: ["prairie"],
+    bambou: ["bambou"],
     nord: ["bois"],
     montagne: ["montagne"],
     volcan: ["jungle"],

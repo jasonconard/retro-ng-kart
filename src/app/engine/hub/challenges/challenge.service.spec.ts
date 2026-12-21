@@ -31,6 +31,27 @@ describe("challenge catalog", () => {
     }
   });
 
+  it("keeps the sakura hills' challenges as they were, gives the bamboo grove its own", () => {
+    const of = (id: string) => CHALLENGES.find((c) => c.id === id)!;
+    // (the clearing, now the bamboo grove's, still the sakura time trial's start:
+    // the records kept are for the same runs)
+    expect(of("trial-sakura").start).toEqual({
+      x: 3344,
+      y: 5328,
+      name: "Clairière des bambous",
+    });
+    expect(of("drift-sakura").start?.name).toBe("Château du Dédale Ninja");
+    expect(of("jump-sakura").start?.name).toBe("Dojo Sakura");
+    // (the bamboo grove's: from its alley to its oratory, a drift at its fountain,
+    // a jump from its oratory; never from Wukong's arena)
+    expect(of("trial-bambou").name).toBe(
+      "Allée des Lanternes → Oratoire du Roi singe"
+    );
+    expect(of("drift-bambou").start?.name).toBe("Fontaine des Moines");
+    expect(of("jump-bambou").start?.name).toBe("Oratoire du Roi singe");
+    expect(of("carnet-bambou").medals).toEqual([1, 3, 4]);
+  });
+
   it("gives the medal of a value", () => {
     const trial = CHALLENGES.find((c) => c.kind === "trial")!;
     const drift = CHALLENGES.find((c) => c.kind === "drift")!;

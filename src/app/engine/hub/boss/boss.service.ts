@@ -13,6 +13,7 @@ import {
   BOSSES,
   BOSSES_STORAGE_KEY,
   BossId,
+  FORMER_BOSS_ZONES,
   bossChallengeProgress,
   bossInfo,
   bossUnlocked,
@@ -31,12 +32,18 @@ export interface BossSave {
    * v0.1.59), told once at the first start under the challenges' rule
    */
   kept?: BossId[];
-  /** The unlocking rule the save knows: 2 the challenges' (none: the former one) */
+  /**
+   * The unlocking rule the save knows: 2 the challenges', 3 the same once Wukong's
+   * zone became the bamboo grove (none: the former one)
+   */
   rule?: number;
 }
 
-/** The unlocking rule now: the zone's 3 challenges in bronze (boss-catalog.ts) */
-export const BOSS_RULE = 2;
+/**
+ * The unlocking rule now: the zone's 3 challenges in bronze (boss-catalog.ts), Wukong
+ * in the bamboo grove's zone (3; 2: still the sakura hills')
+ */
+export const BOSS_RULE = 3;
 
 /** A victory's rewards: given the first time only (`first`), its time a record or not */
 export interface BossReward {
@@ -179,23 +186,42 @@ export class BossService {
 
   /**
    * The first start under the challenges' rule: the bosses open by the former one
-   * (their zone found at 80 %), announced or beaten stay open (`kept`), once
+   * (their zone found at 80 %), announced or beaten stay open (`kept`), once. And the
+   * first start since a boss changed zones (FORMER_BOSS_ZONES: Wukong, from the sakura
+   * hills to the bamboo grove; rule 3): woken by its former zone's challenges,
+   * announced or beaten, it stays open, once
    */
   private keepFormerBosses() {
     const save = this.save();
-    if (save.rule === BOSS_RULE) {
+    const rule = save.rule ?? 0;
+    if (rule >= BOSS_RULE) {
       return;
     }
-    const carnet = {
-      places: this.carnet.places(),
-      species: this.carnet.species(),
-    };
-    const kept = BOSSES.filter(
-      (boss) =>
-        legacyBossUnlocked(zoneProgress(boss.zone, carnet, null)) ||
-        (save.announced ?? []).includes(boss.id) ||
-        save.beaten.includes(boss.id)
-    ).map((boss) => boss.id);
+    const announced = save.announced ?? [];
+    let kept: BossId[] = save.kept ?? [];
+    if (rule < 2) {
+      const carnet = {
+        places: this.carnet.places(),
+        species: this.carnet.species(),
+      };
+      kept = BOSSES.filter(
+        (boss) =>
+          legacyBossUnlocked(zoneProgress(boss.zone, carnet, null)) ||
+          announced.includes(boss.id) ||
+          save.beaten.includes(boss.id)
+      ).map((boss) => boss.id);
+    }
+    const medals = this.challenges.medals();
+    const moved = BOSSES.filter((boss) => {
+      const former = FORMER_BOSS_ZONES[boss.id];
+      return (
+        former !== undefined &&
+        (bossUnlocked(former, medals) ||
+          announced.includes(boss.id) ||
+          save.beaten.includes(boss.id))
+      );
+    }).map((boss) => boss.id);
+    kept = [...kept, ...moved.filter((id) => !kept.includes(id))];
     this.save.set({ ...save, kept, rule: BOSS_RULE });
   }
 

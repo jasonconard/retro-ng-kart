@@ -80,7 +80,7 @@ describe("boss-catalog", () => {
     }
     expect(BOSSES.map((boss) => [boss.id, boss.zone])).toEqual([
       ["sand-serpent", "desert"],
-      ["wukong", "sakura"],
+      ["wukong", "bambou"],
     ]);
   });
 
@@ -186,10 +186,10 @@ describe("boss-catalog", () => {
     expect(decodeBossArenas(undefined)).toEqual([]);
   });
 
-  it("names Wukong: the sakura zone, 4 phases, 5 hearts, 400 coins, no accessory", () => {
+  it("names Wukong: the bamboo grove's zone, 4 phases, 5 hearts, 400 coins, no accessory", () => {
     expect(bossInfo("wukong")).toEqual(
       expect.objectContaining({
-        zone: "sakura",
+        zone: "bambou",
         place: "Clairière des bambous",
         phases: 4,
         playerHp: 5,

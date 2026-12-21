@@ -170,6 +170,51 @@ describe("BossService", () => {
     expect(bosses.unlocked()).toEqual([]);
   });
 
+  it("Wukong now wakes with the bamboo grove's 3 challenges, no longer the sakura hills'", () => {
+    const bosses = TestBed.inject(BossService);
+    TestBed.tick();
+    medals.set({ "trial-sakura": 1, "drift-sakura": 1, "jump-sakura": 1 });
+    TestBed.tick();
+    expect(bosses.unlocked()).toEqual([]);
+    medals.set({ "trial-bambou": 1, "drift-bambou": 1, "jump-bambou": 1 });
+    TestBed.tick();
+    expect(bosses.unlocked()).toEqual(["wukong"]);
+    TestBed.inject(NoticeService).clear();
+  });
+
+  it("keeps Wukong open to whom had woken him with the sakura hills' challenges (rule 2)", () => {
+    medals.set({ "trial-sakura": 1, "drift-sakura": 2, "jump-sakura": 1 });
+    localStorage.setItem(
+      BOSSES_STORAGE_KEY,
+      JSON.stringify({ beaten: [], announced: [], kept: [], rule: 2 })
+    );
+    const bosses = TestBed.inject(BossService);
+    TestBed.tick();
+    expect(bosses.unlocked()).toEqual(["wukong"]);
+    const saved = JSON.parse(localStorage.getItem(BOSSES_STORAGE_KEY)!);
+    expect(saved).toEqual(
+      expect.objectContaining({ kept: ["wukong"], rule: BOSS_RULE })
+    );
+    TestBed.inject(NoticeService).clear();
+  });
+
+  it("keeps a rule 2 save's bosses, and not Wukong without his former challenges", () => {
+    medals.set({ "trial-sakura": 1 });
+    localStorage.setItem(
+      BOSSES_STORAGE_KEY,
+      JSON.stringify({
+        beaten: [],
+        announced: ["sand-serpent"],
+        kept: ["sand-serpent"],
+        rule: 2,
+      })
+    );
+    const bosses = TestBed.inject(BossService);
+    TestBed.tick();
+    expect(bosses.unlocked()).toEqual(["sand-serpent"]);
+    expect(BOSS_RULE).toBe(3);
+  });
+
   it("a beaten boss stays open (whatever its challenges)", () => {
     const bosses = TestBed.inject(BossService);
     TestBed.tick();

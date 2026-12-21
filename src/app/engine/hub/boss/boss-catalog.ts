@@ -70,6 +70,17 @@ export const BOSS_CHALLENGE_MEDAL = 1;
  * save, once, at the first start under the new rule
  */
 export const LEGACY_UNLOCK_SHARE = 0.8;
+/**
+ * La zone d'avant d'un boss qui en a changé : Wukong était celui des collines sakura
+ * jusqu'à ce que la bambouseraie devienne une zone (ses 3 défis l'y réveillent
+ * désormais). Seulement pour le garder ouvert à qui l'avait réveillé par les défis
+ * de son ancienne zone : BossService, une fois (BOSS_RULE 3)
+ */
+export const FORMER_BOSS_ZONES: Readonly<
+  Partial<Record<string, CarnetRegionId>>
+> = {
+  wukong: "sakura",
+};
 
 export const BOSSES: readonly BossInfo[] = [
   {
@@ -96,7 +107,7 @@ export const BOSSES: readonly BossInfo[] = [
   {
     id: "wukong",
     name: "Wukong",
-    zone: "sakura",
+    zone: "bambou",
     coins: 400,
     success: "Dompteur du roi singe",
     accessory: null,
@@ -108,7 +119,7 @@ export const BOSSES: readonly BossInfo[] = [
       "Le roi singe de la bambouseraie. Il vole, frappe… et se multiplie.",
     boxes: "missiles surtout, rochers explosifs",
     weakness: "quand il se pose",
-    notice: { zone: "Zone asiatique", title: "Un singe divin te défie…" },
+    notice: { zone: "Bambouseraie", title: "Un singe divin te défie…" },
     tip: "Il ne craint les objets que posé (bambou, sol) ou juste après son coup de bâton. Phase 4 : un clone touché disparaît 10 s, vise les autres !",
     // (the missiles climb to him on his perch; a rock's blast only reaches him low,
     // after his staff's blow)

@@ -50,11 +50,11 @@ describe("Carnet de l'île", () => {
     vi.useRealTimers();
   });
 
-  it("has 71 places in 9 regions and 40 species (and two curiosities)", () => {
-    expect(carnet.placesTotal).toBe(71);
-    expect(Object.keys(carnet.regionCounts()).length).toBe(9);
-    expect(carnet.speciesTotal).toBe(40);
-    expect(new Set(CARNET_PLACES.map((p) => p.id)).size).toBe(71);
+  it("has 74 places in 10 regions and 42 species (and two curiosities)", () => {
+    expect(carnet.placesTotal).toBe(74);
+    expect(Object.keys(carnet.regionCounts()).length).toBe(10);
+    expect(carnet.speciesTotal).toBe(42);
+    expect(new Set(CARNET_PLACES.map((p) => p.id)).size).toBe(74);
   });
 
   describe("places", () => {
@@ -70,7 +70,7 @@ describe("Carnet de l'île", () => {
       expect(record.clock).toBe("09:00");
       expect(record.weather).toBe("Beau temps");
       expect(carnet.placesFound()).toBe(1);
-      expect(carnet.regionCounts().sakura).toEqual({ found: 1, total: 7 });
+      expect(carnet.regionCounts().sakura).toEqual({ found: 1, total: 6 });
     });
 
     it("tells it once in the pile, the newest above, 4 s each", () => {
@@ -85,7 +85,7 @@ describe("Carnet de l'île", () => {
         "Village du hub",
       ]);
       expect(carnet.toast()?.name).toBe("Circuit Tina");
-      expect(carnet.toast()?.count).toBe("2 / 71");
+      expect(carnet.toast()?.count).toBe("2 / 74");
       expect(PLACE_TOAST_TIME).toBe(NOTICE_TIME);
       vi.advanceTimersByTime(PLACE_TOAST_TIME);
       expect(carnet.toast()).toBeNull();
@@ -123,7 +123,7 @@ describe("Carnet de l'île", () => {
       carnet.observe(temple.x, temple.y, MOMENT);
       const zone = carnet.toast()?.zone;
       expect(zone?.name).toBe("Collines sakura");
-      expect(zone?.places).toEqual({ found: 1, total: 7 });
+      expect(zone?.places).toEqual({ found: 1, total: 6 });
       expect(zone?.animals.found).toBe(0);
       expect(zone?.fresh).toBe("places");
       expect(zone?.complete).toBe(false);
@@ -173,7 +173,7 @@ describe("Carnet de l'île", () => {
       expect(carnet.species()["mouton"].ids).toEqual(["a", "b"]);
       expect(carnet.speciesFound()).toBe(1);
       expect(carnet.toast()?.eyebrow).toBe("Animal découvert");
-      expect(carnet.toast()?.count).toBe("1 / 40");
+      expect(carnet.toast()?.count).toBe("1 / 42");
     });
 
     it("collects a collection's colors (3 / 5 butterflies)", () => {
@@ -441,7 +441,7 @@ describe("Carnet de l'île", () => {
       );
       expect(carnet.species()["renard-blanc"].weather).toBe("Beau temps");
       expect(carnet.speciesFound()).toBe(0);
-      expect(carnet.speciesTotal).toBe(40);
+      expect(carnet.speciesTotal).toBe(42);
       // (once)
       carnet.observe(6950, 2500, MOMENT, [FOX]);
       expect(notices.shown().length + notices.waitingCount()).toBe(2);

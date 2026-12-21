@@ -175,6 +175,18 @@ const PICTOS: Record<CarnetPicto, { lines: string; fill?: string }> = {
       "M24 8c7 0 11 5 11 11s-4 11-11 11s-11-5-11-11s4-11 11-11zM19 15c2-2 8-2 10 0c2 3 1 9-5 10c-6-1-7-7-5-10zM13 19c-2 0-3 1-3 3s1 3 3 3M35 19c2 0 3 1 3 3s-1 3-3 3M15 29c-3 2-5 6-5 9M33 29c3 2 5 6 5 9M6 38c4-2 8 2 12 0s8-2 12 0s8 2 12 0M18 3c0 2-1 3 0 4M24 2c0 2-1 3 0 4M30 3c0 2-1 3 0 4",
     fill: "M21.4 18a1 1 0 1 0 0.1 0zM26.6 18a1 1 0 1 0 0.1 0z",
   },
+  // (la bambouseraie : le panda roux, sa tête ronde masquée et sa queue annelée ; la
+  // grue, debout, sa calotte)
+  redpanda: {
+    lines:
+      "M10 20c0-6 5-10 12-10s12 4 12 10s-5 10-12 10s-12-4-12-10zM11 14l-2-6l7 3M33 14l2-6l-7 3M16 22c2 3 10 3 12 0M30 28c6 2 10 6 12 12M34 33l4-2M37 37l4-1",
+    fill: "M17 18a1.5 1.5 0 1 0 0.1 0zM27 18a1.5 1.5 0 1 0 0.1 0zM20.5 22h3l-1.5 1.6z",
+  },
+  crane: {
+    lines:
+      "M14 26a9 6 0 1 0 18 0a9 6 0 1 0-18 0zM29 22c2-4 2-9 0-13c-1-2 0-4 2-4s3 2 2 4l8 2l-8 1M14 26l-8 4l9 1M22 32v11M26 32v11M20 43h4M24 43h4",
+    fill: "M30 4h3v2h-3z",
+  },
   // (Gorge rouage's airship: its envelope and bands, its fins, its gondola hung under)
   airship: {
     lines:

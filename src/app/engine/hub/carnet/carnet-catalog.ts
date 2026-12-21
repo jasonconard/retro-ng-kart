@@ -20,6 +20,7 @@ export type CarnetRegionId =
   | "ville"
   | "campagne"
   | "sakura"
+  | "bambou"
   | "nord"
   | "montagne"
   | "volcan"
@@ -38,6 +39,7 @@ export const CARNET_REGIONS: readonly CarnetRegion[] = [
   { id: "ville", name: "Retro City et le port", short: "Retro City" },
   { id: "campagne", name: "La campagne", short: "Campagne" },
   { id: "sakura", name: "Collines sakura", short: "Sakura" },
+  { id: "bambou", name: "La bambouseraie", short: "Bambous" },
   { id: "nord", name: "Forêts du nord", short: "Nord" },
   { id: "montagne", name: "Les montagnes", short: "Montagnes" },
   { id: "volcan", name: "Jungle et volcan", short: "Volcan" },
@@ -66,6 +68,7 @@ export const CARNET_BIOMES: Record<string, string> = {
   gorge: "Gorge rouage",
   forgevalley: "Vallée des forges",
   helcrater: "Cratère du Valhalla",
+  bamboo: "Bambouseraie",
   beach: "Plage",
 };
 
@@ -310,17 +313,49 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     points: [p(7728, 3264)],
     radius: S,
   },
+  // ---- La bambouseraie (tools/hub/bamboo_biome.py) ----
   // (Wukong's clearing in its bamboo grove, tools/hub/bamboo_grove.py: island.json's
-  // "bosses", its middle)
+  // "bosses", its middle; its id kept from the sakura hills' days: found as it was)
   {
     id: "bambouseraie",
-    name: "Bambouseraie",
-    region: "sakura",
-    biome: "sakura",
+    name: "Clairière des bambous",
+    region: "bambou",
+    biome: "bamboo",
     description:
       "Des bambous géants si serrés qu'on y voit à peine le ciel. Au milieu, une clairière ronde, un vieux temple mangé par la mousse et quelques bambous très hauts, coupés net, comme si quelqu'un aimait s'y percher.",
     points: [p(3344, 5328)],
     radius: L,
+  },
+  // (its discoveries: bamboo_biome.py PLACES, ALLEY)
+  {
+    id: "bambou-allee",
+    name: "Allée des Lanternes",
+    region: "bambou",
+    biome: "bamboo",
+    description:
+      "Deux rangées de lanternes de pierre sous les bambous, un torii à chaque bout. Personne ne sait où elle menait, mais elle est très bien tenue.",
+    points: [p(2805, 6220)],
+    radius: M,
+  },
+  {
+    id: "bambou-fontaine",
+    name: "Fontaine des Moines",
+    region: "bambou",
+    biome: "bamboo",
+    description:
+      "Un bassin de pierre sous son petit toit, l'eau qui coule d'un bambou, une palissade et deux lanternes. On s'y rince les mains avant d'entrer dans la forêt, et le pare-brise aussi.",
+    points: [p(3950, 6300)],
+    radius: S,
+  },
+  {
+    id: "bambou-oratoire",
+    name: "Oratoire du Roi singe",
+    region: "bambou",
+    biome: "bamboo",
+    description:
+      "Un petit sanctuaire moussu sur la butte, des pierres tombées et un cairn. Les offrandes sont des pêches. Elles disparaissent toujours dans la nuit.",
+    points: [p(4100, 4480)],
+    radius: S,
   },
   // ---- Forêts du nord ----
   {
@@ -937,6 +972,7 @@ export type CarnetFaunaGroup =
   | "montagne"
   | "desert"
   | "gorge"
+  | "bambou"
   // (the rare animals: out at their own hours and weathers only, counted apart)
   | "rare";
 
@@ -953,6 +989,7 @@ export const CARNET_FAUNA_GROUPS: readonly {
   { id: "montagne", name: "Montagnes et neiges" },
   { id: "desert", name: "Désert et volcan" },
   { id: "gorge", name: "Gorge rouage" },
+  { id: "bambou", name: "La bambouseraie" },
   { id: "rare", name: "✦ Animaux rares" },
 ];
 
@@ -998,7 +1035,9 @@ export type CarnetPicto =
   | "pigeon"
   | "salamander"
   | "snail"
-  | "treant";
+  | "treant"
+  | "redpanda"
+  | "crane";
 
 export interface CarnetVariant {
   name: string;
@@ -1542,6 +1581,29 @@ export const CARNET_SPECIES: readonly CarnetSpecies[] = [
     curiosity: true,
     hours: "night",
   },
+  // (la bambouseraie, hub-wildlife.ts, tools/hub/bamboo_biome.py)
+  {
+    id: "panda-roux",
+    name: "Panda roux",
+    group: "bambou",
+    description:
+      "Roux, masqué de blanc, la queue annelée plus longue que lui. Il trottine entre les bambous et s'arrête pour te regarder passer, l'air vaguement vexé.",
+    where: "Le sous-bois de la bambouseraie",
+    picto: "redpanda",
+    tint: "#a8441e",
+    variants: [],
+  },
+  {
+    id: "grue",
+    name: "Grue du Japon",
+    group: "bambou",
+    description:
+      "Blanche, le cou noir et une petite calotte rouge. Elles picorent à trois dans les clairières de la bambouseraie, et l'une d'elles tient toujours sur une patte.",
+    where: "Les clairières de la bambouseraie",
+    picto: "crane",
+    tint: "#3a3a44",
+    variants: [],
+  },
   {
     // (the first rare animal: by its shrine on a misty night only, hub-rare-fox.ts;
     // its places tools/hub/rare_fauna.py; its stele's poem, its hint)
@@ -1624,4 +1686,6 @@ export const CARNET_FAUNA_PROPS: Record<
   salamander: { species: ["salamandre"], variants: 1 },
   snail: { species: ["escargot-geant"], variants: 1 },
   treant: { species: ["treant"], variants: 1 },
+  redpanda: { species: ["panda-roux"], variants: 1 },
+  crane: { species: ["grue"], variants: 1 },
 };

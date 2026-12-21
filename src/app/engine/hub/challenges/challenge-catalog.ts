@@ -72,14 +72,33 @@ const gap = (a: ChallengePoint, b: ChallengePoint) =>
 
 const round = (seconds: number) => Math.round(seconds * 2) / 2;
 
+/**
+ * Les lieux prêtés aux défis d'une autre région, ou retirés des siens : la clairière
+ * de Wukong (« bambouseraie ») reste le départ du contre-la-montre des collines sakura
+ * depuis qu'elle est passée à la bambouseraie (leurs défis inchangés : les records
+ * gardés valent pour les mêmes parcours) ; la bambouseraie ne s'en sert pas (l'arène
+ * de son boss) : ses défis partent de ses autres lieux
+ */
+const CHALLENGE_LENT: Partial<Record<CarnetRegionId, readonly string[]>> = {
+  sakura: ["bambouseraie"],
+};
+const CHALLENGE_LEFT_OUT: Partial<Record<CarnetRegionId, readonly string[]>> = {
+  bambou: ["bambouseraie"],
+};
+
 /** The challenges of a region: a time trial, a drift, a jump, its notebook */
 function regionChallenges(
   region: CarnetRegionId,
   short: string,
   name: string
 ): Challenge[] {
+  const lent = CHALLENGE_LENT[region] ?? [];
+  const leftOut = CHALLENGE_LEFT_OUT[region] ?? [];
   const places = CARNET_PLACES.filter(
-    (place) => place.region === region && !place.stamps
+    (place) =>
+      ((place.region === region && !leftOut.includes(place.id)) ||
+        lent.includes(place.id)) &&
+      !place.stamps
   ).sort((a, b) => a.id.localeCompare(b.id));
   const list: Challenge[] = [];
   const base = {
