@@ -241,9 +241,11 @@ function waterColor(
     const night = L.uNight;
     const vertexShore =
       options.vertexShore && builder.geometry?.hasAttribute("hubShore");
+    // (x : la distance à leur ligne d'eau, y : sa part, z : 1 dans un bassin de port)
     const shoreAttr = (vertexShore
-      ? varying(attribute("hubShore", "vec2"), "vWaterShore")
-      : vec2(0)) as unknown as V2;
+      ? varying(attribute("hubShore", "vec3"), "vWaterShore")
+      : vec3(0)) as unknown as V3;
+    const wPort = shoreAttr.z;
     const crest = (options.waves
       ? varying(crestNode as never, "vWaterCrest")
       : float(0)) as unknown as F;
@@ -281,7 +283,12 @@ function waterColor(
     wCol.assign(
       mix(
         wCol,
-        styleWaterBands(wD.add(wWob.mul(2)), wD.add(wWob.mul(3)), wAa, S),
+        // (un bassin de port : profond jusqu'au pied des quais, sans lagon)
+        mix(
+          styleWaterBands(wD.add(wWob.mul(2)), wD.add(wWob.mul(3)), wAa, S),
+          v3(S.deep),
+          wPort
+        ),
         wStyle
       )
     );
@@ -358,7 +365,8 @@ function waterColor(
       mix(
         float(S.foamInland).add(wLap.mul(S.foamInlandBreath)),
         float(S.foamWidth).add(wLap.mul(S.foamBreath)),
-        wSea
+        // (un quai de port : le liseré fin)
+        wSea.mul(float(1).sub(wPort))
       ),
       wStyle
     ).toVar();

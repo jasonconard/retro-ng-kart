@@ -1,5 +1,5 @@
 import { Group, Mesh } from "three";
-import { CHUNK, Chunks, chunkSpans, flatFacets } from "./chunks";
+import { CHUNK, Chunks, chunkSpans, flatFacets, nearRiver } from "./chunks";
 import { ATTR_WATER } from "./island";
 import type { Island } from "./island";
 
@@ -221,5 +221,20 @@ describe("Chunks", () => {
     expect(chunks.ready(far, far)).toBe(true);
     expect(chunks.ready(x, y)).toBe(false);
     chunks.dispose();
+  });
+});
+
+describe("les bassins de port (style dessiné, étape 3d)", () => {
+  const river: [number, number][] = [
+    [0, 0],
+    [1000, 0],
+  ];
+
+  it("garde l'eau près d'une grande rivière comme rivière, le reste en bassin", () => {
+    expect(nearRiver([river], 500, 100, 240)).toBe(true);
+    expect(nearRiver([river], 1100, 0, 240)).toBe(true);
+    expect(nearRiver([river], 500, 400, 240)).toBe(false);
+    expect(nearRiver([river], -300, 0, 240)).toBe(false);
+    expect(nearRiver([], 0, 0, 240)).toBe(false);
   });
 });

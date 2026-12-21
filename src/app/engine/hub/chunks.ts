@@ -106,6 +106,44 @@ const CHUNK_MARGIN_STEP = 8;
  * steep down to the water, its rock grey concrete
  */
 const BANK_CLIFF = 20;
+/**
+ * Un point d'eau à son rivage (l'attribut `hubShore` des facettes d'eau) : sa distance
+ * à la ligne d'eau (px), 1 si un rivage est à portée, 1 dans un bassin de port
+ */
+type Shore = [number, number, number];
+const SHORE_STRIDE = 3;
+/** Un bassin de port : l'eau de la ville au moins à tant de px d'une grande rivière */
+const PORT_RIVER_CLEAR = 240;
+
+/** Un point (map px) à moins de `clear` px d'une des polylignes des rivières */
+export function nearRiver(
+  rivers: readonly (readonly (readonly [number, number])[])[],
+  x: number,
+  y: number,
+  clear: number
+): boolean {
+  const c2 = clear * clear;
+  for (const river of rivers) {
+    for (let k = 1; k < river.length; k++) {
+      const [ax, ay] = river[k - 1];
+      const [bx, by] = river[k];
+      const dx = bx - ax;
+      const dy = by - ay;
+      const l2 = dx * dx + dy * dy;
+      const t =
+        l2 > 0
+          ? Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / l2))
+          : 0;
+      const ex = ax + dx * t - x;
+      const ey = ay + dy * t - y;
+      if (ex * ex + ey * ey < c2) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 /** The water under a bridge's deck: its level searched this far around (cells) */
 const DECK_REACH = 6;
 /**
@@ -568,6 +606,7 @@ export class Chunks {
       yield;
     }
     const shore = this.shoreDistances(as, es, side, reach, len);
+    this.markPorts(shore, as, side, i0, j0, step);
     this.countBiomes(es, side, reach, step);
     this.lavaGrid = lavaEdge(es, side, reach, ATTR_LAVA);
     // (the lists kept from one chunk to the next: float-list.ts)
@@ -668,7 +707,7 @@ export class Chunks {
       );
       water.setAttribute(
         "hubShore",
-        new BufferAttribute(this.waterShore.copy(), 2)
+        new BufferAttribute(this.waterShore.copy(), SHORE_STRIDE)
       );
       water.computeBoundingSphere();
       mesh.add(new Mesh(water, this.waterMaterial));
@@ -1151,7 +1190,8 @@ export class Chunks {
   /**
    * The water's points (sea, rivers, lakes): their distance to the waterline (px) and
    * 1 when a shore is within reach; 0, 0 otherwise (ice, the open water: the shore map
-   * tells). `es`: the attributes with a margin of `reach` points
+   * tells); then 1 for a port's basin (markPorts), 0 otherwise: SHORE_STRIDE floats a
+   * point. `es`: the attributes with a margin of `reach` points
    */
   private shoreDistances(
     as: Uint16Array,
@@ -1160,7 +1200,7 @@ export class Chunks {
     reach: number,
     len: number
   ): Float32Array {
-    const out = new Float32Array(side * side * 2);
+    const out = new Float32Array(side * side * SHORE_STRIDE);
     const ext = side + 2 * reach;
     for (let b = 0; b < side; b++) {
       for (let a = 0; a < side; a++) {
@@ -1179,12 +1219,47 @@ export class Chunks {
           }
         }
         if (best < Infinity) {
-          out[(b * side + a) * 2] = (Math.sqrt(best) - WATERLINE) * len;
-          out[(b * side + a) * 2 + 1] = 1;
+          out[(b * side + a) * SHORE_STRIDE] =
+            (Math.sqrt(best) - WATERLINE) * len;
+          out[(b * side + a) * SHORE_STRIDE + 1] = 1;
         }
       }
     }
     return out;
+  }
+
+  /**
+   * Les bassins de port (le style dessiné de l'eau, étape 3d : de l'eau profonde
+   * jusqu'au pied des quais, pas de lagon turquoise) : les points d'eau de la ville
+   * loin de toute grande rivière (island.json `rivers` : celle qui traverse la ville
+   * garde son eau de rivière), notés 1 dans la 3e case de leur rivage
+   */
+  private markPorts(
+    shore: Float32Array,
+    as: Uint16Array,
+    side: number,
+    i0: number,
+    j0: number,
+    step: number
+  ) {
+    const cell = this.island.info.cell;
+    for (let b = 0; b < side; b++) {
+      for (let a = 0; a < side; a++) {
+        const t = as[b * side + a];
+        if (
+          !this.liquid(t) ||
+          (t & ATTR_BIOME) !== this.cityBiome ||
+          this.cityBiome < 0
+        ) {
+          continue;
+        }
+        const x = (i0 + a * step) * cell;
+        const y = (j0 + b * step) * cell;
+        if (!nearRiver(this.island.info.rivers ?? [], x, y, PORT_RIVER_CLEAR)) {
+          shore[(b * side + a) * SHORE_STRIDE + 2] = 1;
+        }
+      }
+    }
   }
 
   /**
@@ -1308,7 +1383,8 @@ export class Chunks {
         this.waterPositions.pushXyz(p[1]);
         this.waterPositions.pushXyz(p[2]);
         for (const q of k) {
-          this.waterShore.push(shore[q * 2], shore[q * 2 + 1]);
+          const o = q * SHORE_STRIDE;
+          this.waterShore.push(shore[o], shore[o + 1], shore[o + 2]);
         }
         return;
       }
@@ -1425,9 +1501,13 @@ export class Chunks {
           return;
         }
         for (const v of [a, b, c]) {
-          const q = k[v.from] * 2;
+          const q = k[v.from] * SHORE_STRIDE;
           this.waterPositions.push(v.x, v.y, v.z);
-          this.waterShore.push(v.line ? 0 : shore[q], shore[q + 1]);
+          this.waterShore.push(
+            v.line ? 0 : shore[q],
+            shore[q + 1],
+            shore[q + 2]
+          );
         }
       },
       (a, b, c) =>
@@ -1586,9 +1666,10 @@ export class Chunks {
     for (let k = 0; k < spanY; k++) {
       edges.push([0, k, 0, k + 1], [spanX, k, spanX, k + 1]);
     }
-    const at = (p: number): [number, number] => [
-      shore[p * 2],
-      shore[p * 2 + 1],
+    const at = (p: number): Shore => [
+      shore[p * SHORE_STRIDE],
+      shore[p * SHORE_STRIDE + 1],
+      shore[p * SHORE_STRIDE + 2],
     ];
     for (const [a0, b0, a1, b1] of edges) {
       const p0 = b0 * side + a0;
@@ -1626,10 +1707,11 @@ export class Chunks {
         tw[1] + (tl[1] - tw[1]) * t,
         hs[pw],
       ];
-      this.skirt(positions, colors, cut, tl, as[pl], [0, 0], [0, 0]);
+      this.skirt(positions, colors, cut, tl, as[pl], [0, 0, 0], [0, 0, 0]);
       this.skirt(positions, colors, tw, cut, as[pw], at(pw), [
         0,
-        shore[pw * 2 + 1],
+        shore[pw * SHORE_STRIDE + 1],
+        shore[pw * SHORE_STRIDE + 2],
       ]);
     }
   }
@@ -1641,8 +1723,8 @@ export class Chunks {
     t0: Xyz,
     t1: Xyz,
     attr: number,
-    shore0: [number, number],
-    shore1: [number, number],
+    shore0: Shore,
+    shore1: Shore,
     depth = SKIRT
   ) {
     const quad = [
@@ -1668,7 +1750,7 @@ export class Chunks {
       }
       this.waterPositions.pushAll(quad);
       for (const s of [shore0, shore1, shore1, shore0, shore1, shore0]) {
-        this.waterShore.push(s[0], s[1]);
+        this.waterShore.push(s[0], s[1], s[2]);
       }
       return;
     }

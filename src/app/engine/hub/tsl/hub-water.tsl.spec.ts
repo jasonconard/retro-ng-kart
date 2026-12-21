@@ -81,7 +81,7 @@ function riverGeometry(): BufferGeometry {
   const count = geometry.getAttribute("position").count;
   geometry.setAttribute(
     "hubShore",
-    new Float32BufferAttribute(new Float32Array(count * 2).fill(0.5), 2)
+    new Float32BufferAttribute(new Float32Array(count * 3).fill(0.5), 3)
   );
   return geometry;
 }
