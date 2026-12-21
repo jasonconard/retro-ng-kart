@@ -520,8 +520,9 @@ def places(props, prop_types, h, fin, cell):
 # ---- Ses animaux ----
 
 #: Les bœufs musqués (par deux) : une grille (px), la part gardée, px de la lisière au
-#: moins, loin des routes (px) ; leurs échelles (%)
-MUSKOXEN = (360, 0.75, 140, 70, (46, 54))
+#: moins, loin des routes (px) ; leurs échelles (% : un peu sous le yack, 52-58 % d'un
+#: modèle plus grand : ~4,8 px de long, ~3,5 de haut, vus du kart)
+MUSKOXEN = (360, 0.75, 140, 70, (60, 68))
 #: Les lagopèdes (par trois) : de même
 PTARMIGANS = (300, 0.4, 90, 60, (40, 46))
 #: Loin des autres animaux (px), du bâti (px), des lieux (px)
