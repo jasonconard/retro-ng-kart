@@ -167,7 +167,8 @@ function egg(
   ry: number,
   rz: number,
   color: string,
-  top = color
+  top = color,
+  bright = false
 ) {
   const v = ICO_POINTS.map(([x, y, z]): Vec => [
     c[0] + (x / ICO_N) * rx,
@@ -176,7 +177,7 @@ function egg(
   ]);
   for (const [i, j, k] of ICO_FACES) {
     const up = (ICO_POINTS[i][2] + ICO_POINTS[j][2] + ICO_POINTS[k][2]) / 3;
-    b.tri(v[i], v[j], v[k], up > 0.6 * ICO_N ? top : color);
+    b.tri(v[i], v[j], v[k], up > 0.6 * ICO_N ? top : color, false, bright);
   }
 }
 
@@ -275,13 +276,14 @@ const LIMB_SIDES = 8;
 /**
  * A limb, a neck, a tail: a tube through `path` with no lids (its ends inside the
  * body, the head or the ground: no line round them), its radius at each point; a
- * radius of 0 at its end: a point (a horn, a beak)
+ * radius of 0 at its end: a point (a horn, a beak). `color`: one, or one a section
+ * (a ringed tail, a dark tip: one tube, no crack between its colors)
  */
 function tube(
   b: LowPolyBuilder,
   path: readonly Vec[],
   radii: readonly number[],
-  color: string,
+  colors: string | readonly string[],
   sides = LIMB_SIDES
 ) {
   const rings = path.map((c, i) =>
@@ -294,6 +296,7 @@ function tube(
     )
   );
   for (let i = 0; i + 1 < path.length; i++) {
+    const color = typeof colors === "string" ? colors : colors[i];
     for (let k = 0; k < sides; k++) {
       const j = (k + 1) % sides;
       if (radii[i + 1] === 0) {
@@ -310,22 +313,50 @@ function tube(
 
 /** A squirrel facing +x, its belly on z 0 (the bark): ~4.5 long with its tail */
 function squirrel(b: LowPolyBuilder, part: Part) {
+  // (round for the drawn style, 3f: eggs, its paws' tops in its body)
   part(0, BODY, () => {
-    b.box([0, 0, 0.1], 2.4, 1.1, 1.1, 0, FUR);
-    b.box([1.55, 0, 0.5], 1.1, 0.95, 0.95, 0, FUR);
-    b.box([2.15, 0, 0.6], 0.3, 0.5, 0.45, 0, DARK);
+    bigEgg(b, [0, 0, 0.68], 1.25, 0.56, 0.55, FUR);
+    egg(b, [1.6, 0, 0.98], 0.58, 0.48, 0.47, FUR);
+    tube(
+      b,
+      [
+        [2.02, 0, 0.9],
+        [2.32, 0, 0.84],
+      ],
+      [0.2, 0],
+      DARK,
+      6
+    );
     for (const y of [-0.35, 0.35]) {
-      b.tri([1.2, y, 1.4], [1.7, y, 1.4], [1.4, y * 1.3, 2], FUR_DARK, true);
+      b.tri([1.2, y, 1.3], [1.7, y, 1.3], [1.4, y * 1.3, 2], FUR_DARK, true);
     }
     for (const x of [-0.8, 0.9]) {
-      for (const y of [-0.7, 0.7]) {
-        b.box([x, y, 0], 0.6, 0.4, 0.4, 0, FUR_DARK);
+      for (const y of [-1, 1]) {
+        tube(
+          b,
+          [
+            [x, 0.25 * y, 0.5],
+            [x + 0.1, 0.7 * y, 0.06],
+          ],
+          [0.17, 0.12],
+          FUR_DARK,
+          6
+        );
       }
     }
   });
   part(0, TAIL, () => {
-    b.prism([-1.1, 0, 0.8], [-1.9, 0, 2.2], 0.4, 0.75, 5, FUR);
-    b.prism([-1.9, 0, 2.2], [-1.3, 0, 3.3], 0.75, 0.3, 5, FUR_PALE);
+    tube(
+      b,
+      [
+        [-1.0, 0, 0.75],
+        [-1.9, 0, 2.2],
+        [-1.65, 0, 2.85],
+        [-1.3, 0, 3.3],
+      ],
+      [0.4, 0.75, 0.6, 0],
+      [FUR, FUR_PALE, FUR_PALE]
+    );
   });
 }
 
@@ -379,23 +410,23 @@ const monkeyClimb = (seed: number, t: number) => {
 
 /** A crocodile facing +x, the water at z 0: ~16 long */
 function crocodile(b: LowPolyBuilder, part: Part) {
+  // (round for the drawn style, 3f: a long egg, a darker one along its back for
+  // its scutes, its jaws flat eggs, its tail a tube to a point)
   part(0, BODY, () => {
-    b.box([-1, 0, -0.8], 7, 2.6, 1.5, 0, SCALE);
-    for (const x of [-3.4, -1.8, -0.2, 1.4]) {
-      b.pyramid([x, 0, 0.7], 1.1, 0.55, 0.78, SCALE_DARK);
-    }
+    bigEgg(b, [-1, 0, -0.1], 3.6, 1.3, 0.8, SCALE);
+    egg(b, [-1.1, 0, 0.42], 2.9, 0.62, 0.32, SCALE_DARK);
     // (its lower jaw)
-    b.box([4.2, 0, -0.5], 4.2, 1.8, 0.7, 0, SCALE_PALE);
+    egg(b, [4.2, 0, -0.2], 2.1, 0.9, 0.45, SCALE_PALE);
   });
   part(0, HEAD, () => {
-    b.box([4.4, 0, 0.2], 3.8, 1.7, 0.6, 0, SCALE);
+    egg(b, [4.4, 0, 0.55], 1.95, 0.85, 0.38, SCALE);
     for (const y of [-0.6, 0.6]) {
-      b.box([2.9, y, 0.8], 0.6, 0.5, 0.45, 0, SCALE_DARK);
+      egg(b, [2.9, y, 1.0], 0.32, 0.26, 0.24, SCALE_DARK);
       for (const x of [3.6, 4.6, 5.6]) {
         b.tri(
-          [x, y * 1.4, 0.2],
-          [x + 0.5, y * 1.4, 0.2],
-          [x + 0.25, y * 1.4, -0.25],
+          [x, y * 1.3, 0.25],
+          [x + 0.5, y * 1.3, 0.25],
+          [x + 0.25, y * 1.3, -0.2],
           TOOTH,
           true
         );
@@ -403,7 +434,16 @@ function crocodile(b: LowPolyBuilder, part: Part) {
     }
   });
   part(0, TAIL, () => {
-    b.prism([-4.4, 0, -0.1], [-9.6, 0, -0.2], 1.05, 0.15, 4, SCALE_DARK);
+    tube(
+      b,
+      [
+        [-4.2, 0, -0.1],
+        [-6.8, 0, -0.15],
+        [-9.6, 0, -0.2],
+      ],
+      [1.0, 0.55, 0],
+      SCALE_DARK
+    );
   });
 }
 
@@ -411,32 +451,53 @@ function crocodile(b: LowPolyBuilder, part: Part) {
 
 /** A scorpion facing +x: its claws ahead, six legs, its tail arched over its back */
 function scorpion(b: LowPolyBuilder, part: Part) {
+  // (round for the drawn style, 3f: its body an egg, its legs, arms and tail tubes)
   part(0, BODY, () => {
-    b.box([0, 0, 0.5], 2.8, 1.5, 0.8, 0, SHELL);
+    bigEgg(b, [0, 0, 0.9], 1.45, 0.78, 0.4, SHELL);
     for (const y of [-1, 1]) {
-      b.prism([1.2, 0.6 * y, 0.9], [2.6, 1.5 * y, 0.8], 0.24, 0.22, 4, SHELL);
-      b.box([3.2, 1.6 * y, 0.45], 1.3, 0.75, 0.65, 0.3 * y, SHELL_DARK);
+      tube(
+        b,
+        [
+          [1.1, 0.5 * y, 0.9],
+          [2.7, 1.55 * y, 0.8],
+        ],
+        [0.24, 0.2],
+        SHELL,
+        6
+      );
+      egg(b, [3.2, 1.6 * y, 0.78], 0.72, 0.42, 0.33, SHELL_DARK);
     }
   });
   part(0, LIMB, () => {
     for (const y of [-1, 1]) {
       for (const x of [-0.9, 0, 0.9]) {
-        b.prism(
-          [x, 0.7 * y, 0.9],
-          [x * 1.3, 2.1 * y, 0],
-          0.16,
-          0.12,
-          3,
-          SHELL_DARK
+        tube(
+          b,
+          [
+            [x, 0.55 * y, 0.9],
+            [x * 1.3, 2.1 * y, 0],
+          ],
+          [0.15, 0.1],
+          SHELL_DARK,
+          6
         );
       }
     }
   });
   part(0, HEAD, () => {
-    b.prism([-1.3, 0, 0.9], [-2.6, 0, 1.9], 0.36, 0.32, 4, SHELL);
-    b.prism([-2.6, 0, 1.9], [-2.4, 0, 3.3], 0.32, 0.27, 4, SHELL);
-    b.prism([-2.4, 0, 3.3], [-1.2, 0, 3.8], 0.27, 0.24, 4, SHELL);
-    b.prism([-1.2, 0, 3.8], [-0.5, 0, 3.2], 0.24, 0.03, 4, SHELL_DARK);
+    tube(
+      b,
+      [
+        [-1.2, 0, 0.9],
+        [-2.6, 0, 1.9],
+        [-2.4, 0, 3.3],
+        [-1.2, 0, 3.8],
+        [-0.5, 0, 3.2],
+      ],
+      [0.36, 0.32, 0.27, 0.22, 0],
+      [SHELL, SHELL, SHELL, SHELL_DARK],
+      6
+    );
   });
 }
 
@@ -536,25 +597,54 @@ const RED_FOX: FoxCoat = {
  * white fox of the shrine's, hub-rare-fox.ts)
  */
 export function fox(b: LowPolyBuilder, part: Part, coat: FoxCoat = RED_FOX) {
+  // (round for the drawn style, 3f: eggs, its legs' tops in its body, its muzzle
+  // and brush tubes to a point, their tips darker or paler)
   part(0, BODY, () => {
-    b.box([0, 0, 1.4], 4.4, 1.5, 1.5, 0, coat.coat);
-    b.box([1.8, 0, 1.25], 1, 1.3, 1.2, 0, coat.pale);
-    b.box([2.9, 0, 2.2], 1.5, 1.5, 1.3, 0, coat.coat);
-    b.prism([3.5, 0, 2.7], [4.8, 0, 2.5], 0.48, 0.15, 4, coat.pale, coat.dark);
-    for (const y of [-0.5, 0.5]) {
-      b.tri([2.5, y, 3.5], [3.1, y, 3.5], [2.8, y * 1.2, 4.5], coat.dark, true);
+    bigEgg(b, [0, 0, 2.15], 2.3, 0.75, 0.75, coat.coat);
+    egg(b, [2.0, 0, 2.1], 0.6, 0.62, 0.75, coat.pale);
+    egg(b, [2.9, 0, 2.85], 0.78, 0.74, 0.66, coat.coat);
+    tube(
+      b,
+      [
+        [3.35, 0, 2.75],
+        [4.3, 0, 2.58],
+        [4.85, 0, 2.5],
+      ],
+      [0.42, 0.2, 0],
+      [coat.pale, coat.dark]
+    );
+    for (const y of [-0.45, 0.45]) {
+      b.tri([2.5, y, 3.4], [3.1, y, 3.4], [2.8, y * 1.2, 4.5], coat.dark, true);
     }
   });
   part(0, LIMB, () => {
-    for (const x of [-1.6, 1.6]) {
-      for (const y of [-0.5, 0.5]) {
-        b.prism([x, y, -0.3], [x, y, 1.5], 0.22, 0.28, 4, coat.dark);
+    for (const x of [-1.5, 1.5]) {
+      for (const y of [-0.36, 0.36]) {
+        tube(
+          b,
+          [
+            [x, y, 1.9],
+            [x, y, -0.3],
+          ],
+          [0.24, 0.19],
+          coat.dark
+        );
       }
     }
   });
   part(0, TAIL, () => {
-    b.prism([-2.1, 0, 2.3], [-4.2, 0, 2.8], 0.45, 0.85, 5, coat.brush);
-    b.prism([-4.2, 0, 2.8], [-5.3, 0, 3], 0.85, 0.2, 5, coat.pale);
+    tube(
+      b,
+      [
+        [-1.9, 0, 2.2],
+        [-3.2, 0, 2.6],
+        [-4.3, 0, 2.8],
+        [-4.9, 0, 2.95],
+        [-5.35, 0, 3],
+      ],
+      [0.35, 0.8, 0.66, 0.42, 0],
+      [coat.brush, coat.brush, coat.pale, coat.pale]
+    );
   });
 }
 
@@ -640,22 +730,30 @@ const owlFlight = (seed: number, t: number) => {
 
 /** A frog facing +x, sitting on the origin: ~2.4 long */
 function frog(b: LowPolyBuilder, part: Part) {
+  // (round for the drawn style, 3f: eggs, its legs' tops in its body)
   part(0, BODY, () => {
-    b.blob([0, 0, 0.7], 1.05, 0.7, "#8fc04a", 0.08);
-    b.box([0.85, 0, 0.55], 0.9, 1.25, 0.6, 0, "#8fc04a");
+    egg(b, [0, 0, 0.7], 1.05, 1.0, 0.7, "#8fc04a");
+    egg(b, [0.85, 0, 0.85], 0.55, 0.62, 0.32, "#8fc04a");
     for (const y of [-0.45, 0.45]) {
-      b.box([0.95, y, 1.15], 0.4, 0.4, 0.38, 0, FUR_PALE);
-      b.box([1.1, y, 1.25], 0.14, 0.25, 0.22, 0, DARK);
+      egg(b, [0.95, y, 1.28], 0.21, 0.2, 0.21, FUR_PALE);
+      b.tri(
+        [1.17, y - 0.08, 1.24],
+        [1.17, y + 0.08, 1.24],
+        [1.17, y, 1.4],
+        DARK,
+        true
+      );
     }
   });
   part(0, LIMB, () => {
     for (const y of [-1, 1]) {
-      b.prism(
-        [-0.6, 0.7 * y, 0.6],
-        [0.4, 1.35 * y, 0.05],
-        0.3,
-        0.2,
-        3,
+      tube(
+        b,
+        [
+          [-0.5, 0.6 * y, 0.65],
+          [0.4, 1.35 * y, 0.05],
+        ],
+        [0.3, 0.2],
         "#6f9c38"
       );
     }
@@ -735,25 +833,36 @@ const flamingoSpot = (k: number, seed: number) => {
 
 /** A turtle facing +x: its shell ~4.4 long, its head and flippers out */
 function turtle(b: LowPolyBuilder, part: Part) {
+  // (round for the drawn style, 3f: its shell a big egg over its paler plastron's)
   part(0, BODY, () => {
-    b.box([0, 0, 0.25], 3.6, 3, 0.5, 0, "#d8cfa4");
-    b.blob([0, 0, 0.95], 2.1, 1.15, "#7fa35c", 0.1);
-    b.tri([-1.8, -0.3, 0.5], [-1.8, 0.3, 0.5], [-2.7, 0, 0.3], "#a9b584", true);
+    egg(b, [0, 0, 0.42], 1.95, 1.55, 0.45, "#d8cfa4");
+    bigEgg(b, [0, 0, 0.85], 2.1, 1.7, 0.85, "#7fa35c");
+    tube(
+      b,
+      [
+        [-1.7, 0, 0.45],
+        [-2.7, 0, 0.3],
+      ],
+      [0.25, 0],
+      "#a9b584",
+      6
+    );
   });
   part(0, HEAD, () => {
-    b.box([2.5, 0, 0.55], 1.3, 0.9, 0.8, 0, "#a9b584");
+    egg(b, [2.45, 0, 0.9], 0.72, 0.45, 0.4, "#a9b584");
   });
   part(0, LIMB, () => {
+    // (its flippers flat, seen from both sides: no line across them)
     for (const y of [-1, 1]) {
       b.tri(
-        [1.2, 1.3 * y, 0.5],
+        [1.2, 1.3 * y, 0.45],
         [2.6, 2.9 * y, 0.15],
         [0.9, 2.4 * y, 0.15],
         "#a9b584",
         true
       );
       b.tri(
-        [-1.3, 1.2 * y, 0.5],
+        [-1.3, 1.2 * y, 0.45],
         [-2.4, 2.2 * y, 0.15],
         [-1.6, 0.8 * y, 0.3],
         "#a9b584",
@@ -767,29 +876,39 @@ function turtle(b: LowPolyBuilder, part: Part) {
 
 /** A lizard facing +x: ~6.5 long with its tail */
 function lizard(b: LowPolyBuilder, part: Part) {
+  // (round for the drawn style, 3f: eggs, a dark stripe for its crest, tubes)
   part(0, BODY, () => {
-    b.box([0, 0, 0.25], 2.6, 0.85, 0.6, 0, SHELL);
-    b.box([1.75, 0, 0.35], 1.1, 0.8, 0.55, 0, SHELL);
-    for (const x of [-0.6, 0.2, 1]) {
-      b.pyramid([x, 0, 0.85], 0.5, 0.35, 0.78, SHELL_DARK);
-    }
+    bigEgg(b, [0, 0, 0.55], 1.4, 0.45, 0.3, SHELL);
+    egg(b, [1.75, 0, 0.6], 0.6, 0.38, 0.27, SHELL);
+    egg(b, [-0.1, 0, 0.76], 1.1, 0.2, 0.12, SHELL_DARK);
   });
   part(0, LIMB, () => {
     for (const x of [-0.9, 0.9]) {
       for (const y of [-1, 1]) {
-        b.prism(
-          [x, 0.4 * y, 0.45],
-          [x + 0.3, 1.35 * y, 0],
-          0.15,
-          0.12,
-          3,
-          SHELL_DARK
+        tube(
+          b,
+          [
+            [x, 0.25 * y, 0.5],
+            [x + 0.3, 1.35 * y, 0],
+          ],
+          [0.15, 0.1],
+          SHELL_DARK,
+          6
         );
       }
     }
   });
   part(0, TAIL, () => {
-    b.prism([-1.3, 0, 0.5], [-4.3, 0, 0.2], 0.34, 0.05, 4, SHELL_DARK);
+    tube(
+      b,
+      [
+        [-1.2, 0, 0.55],
+        [-2.6, 0, 0.4],
+        [-4.3, 0, 0.2],
+      ],
+      [0.3, 0.18, 0],
+      SHELL_DARK
+    );
   });
 }
 
@@ -808,22 +927,48 @@ const lizardDash = (seed: number, t: number) => {
 
 /** An ibex facing +x (~6.5 long, 9 high): its long horns curving back */
 function ibex(b: LowPolyBuilder, part: Part) {
+  // (round for the drawn style, 3f: eggs, its legs' tops in its body)
   part(0, BODY, () => {
-    for (const x of [-1.6, 1.6]) {
-      for (const y of [-0.6, 0.6]) {
-        b.prism([x, y, -1.2], [x, y, 2.6], 0.26, 0.34, 4, FUR_DARK);
+    for (const x of [-1.5, 1.5]) {
+      for (const y of [-0.42, 0.42]) {
+        tube(
+          b,
+          [
+            [x, y, 3.1],
+            [x, y, -1.2],
+          ],
+          [0.32, 0.22],
+          FUR_DARK
+        );
       }
     }
-    b.box([0, 0, 2.4], 4.6, 1.9, 2.1, 0, FUR);
-    b.box([-2.5, 0, 3.8], 0.4, 0.6, 0.7, 0, FUR_DARK);
+    bigEgg(b, [0, 0, 3.45], 2.45, 0.95, 1.05, FUR);
+    egg(b, [-2.4, 0, 4.15], 0.32, 0.3, 0.4, FUR_DARK);
   });
   part(0, HEAD, () => {
-    b.prism([2, 0, 4], [3, 0, 5.8], 0.72, 0.56, 4, FUR);
-    b.box([3.5, 0, 5.5], 1.7, 1, 1, 0, FUR);
-    b.tri([3.7, 0, 5.5], [4.2, 0, 5.5], [3.9, 0, 4.5], FUR_DARK, true);
+    tube(
+      b,
+      [
+        [2, 0, 4],
+        [3, 0, 5.8],
+      ],
+      [0.62, 0.48],
+      FUR
+    );
+    egg(b, [3.5, 0, 6.0], 0.9, 0.5, 0.52, FUR);
+    b.tri([3.7, 0, 5.6], [4.2, 0, 5.6], [3.9, 0, 4.5], FUR_DARK, true);
     for (const y of [-1, 1]) {
-      b.prism([3.2, 0.35 * y, 6.5], [2.4, 0.6 * y, 8.5], 0.24, 0.2, 3, HORN);
-      b.prism([2.4, 0.6 * y, 8.5], [0.9, 0.8 * y, 9], 0.2, 0.05, 3, HORN);
+      tube(
+        b,
+        [
+          [3.2, 0.3 * y, 6.3],
+          [2.4, 0.6 * y, 8.5],
+          [0.9, 0.8 * y, 9],
+        ],
+        [0.24, 0.19, 0],
+        HORN,
+        6
+      );
     }
   });
 }
@@ -841,20 +986,38 @@ const ibexHop = (seed: number, t: number) => {
 
 /** A hare facing +x: ~3.6 long, its ears up */
 function hare(b: LowPolyBuilder, part: Part) {
+  // (round for the drawn style, 3f: eggs, its feet's tops in its body)
   part(0, BODY, () => {
-    b.box([0, 0, 0.5], 2.6, 1.2, 1.2, 0, FEATHER);
-    b.box([-0.7, 0, 0.6], 1.3, 1.4, 1.4, 0, FEATHER);
-    b.box([1.5, 0, 1.2], 1, 0.9, 0.9, 0, FEATHER);
-    b.box([-1.5, 0, 1.1], 0.5, 0.6, 0.6, 0, FUR_PALE);
-    for (const y of [-0.28, 0.28]) {
-      b.box([1.25, y, 2.1], 0.3, 0.25, 1.5, 0, FEATHER);
-      b.box([1.25, y, 3.6], 0.3, 0.25, 0.3, 0, DARK);
+    bigEgg(b, [-0.1, 0, 1.15], 1.4, 0.66, 0.62, FEATHER);
+    egg(b, [-0.7, 0, 1.3], 0.72, 0.72, 0.7, FEATHER);
+    egg(b, [1.5, 0, 1.68], 0.6, 0.47, 0.46, FEATHER);
+    egg(b, [-1.5, 0, 1.4], 0.3, 0.3, 0.3, FUR_PALE);
+    for (const y of [-0.24, 0.24]) {
+      tube(
+        b,
+        [
+          [1.25, y, 1.9],
+          [1.25, y * 1.1, 3.4],
+          [1.25, y * 1.15, 3.95],
+        ],
+        [0.15, 0.15, 0],
+        [FEATHER, DARK],
+        6
+      );
     }
   });
   part(0, LIMB, () => {
-    for (const y of [-0.5, 0.5]) {
-      b.box([-0.8, y, 0], 1.5, 0.4, 0.4, 0, FEATHER_DARK);
-      b.box([1.1, y, 0], 0.4, 0.35, 0.6, 0, FEATHER_DARK);
+    for (const y of [-0.45, 0.45]) {
+      egg(b, [-0.8, y, 0.3], 0.75, 0.22, 0.3, FEATHER_DARK);
+      tube(
+        b,
+        [
+          [1.1, y * 0.8, 1.0],
+          [1.1, y, 0],
+        ],
+        [0.17, 0.14],
+        FEATHER_DARK
+      );
     }
   });
 }
@@ -1621,13 +1784,23 @@ const marsbotPlace = (seed: number, t: number) => {
  * long hind legs, its long tail and its tuft
  */
 function jerboa(b: LowPolyBuilder, part: Part) {
+  // (round for the drawn style, 3f: smooth eggs, its legs' tops in its body)
   part(0, BODY, () => {
-    b.blob([0, 0, 1.5], 0.95, 0.85, JERBOA, 0.1);
-    b.box([0.3, 0, 0.8], 0.8, 0.9, 0.5, 0, JERBOA_PALE);
+    egg(b, [0, 0, 1.5], 0.95, 0.95, 0.85, JERBOA);
+    egg(b, [0.35, 0, 1.15], 0.5, 0.55, 0.4, JERBOA_PALE);
   });
   part(0, HEAD, () => {
-    b.blob([1, 0, 2.1], 0.55, 0.5, JERBOA, 0.08);
-    b.box([1.5, 0, 2], 0.2, 0.3, 0.2, 0, JERBOA_DARK);
+    egg(b, [1, 0, 2.1], 0.55, 0.55, 0.5, JERBOA);
+    tube(
+      b,
+      [
+        [1.42, 0, 2.08],
+        [1.66, 0, 2.05],
+      ],
+      [0.16, 0],
+      JERBOA_DARK,
+      6
+    );
     for (const y of [-1, 1]) {
       b.tri(
         [0.85, y * 0.2, 2.45],
@@ -1636,25 +1809,43 @@ function jerboa(b: LowPolyBuilder, part: Part) {
         JERBOA_PALE,
         true
       );
-      b.box([1.3, y * 0.3, 2.25], 0.12, 0.12, 0.14, 0, DARK);
+      b.tri(
+        [1.38, y * 0.33, 2.2],
+        [1.38, y * 0.33, 2.38],
+        [1.42, y * 0.22, 2.3],
+        DARK,
+        true
+      );
     }
   });
   part(0, LIMB, () => {
     for (const y of [-1, 1]) {
-      b.prism(
-        [-0.2, y * 0.45, 1.2],
-        [0.05, y * 0.5, 0.1],
-        0.18,
-        0.1,
-        3,
-        JERBOA
+      tube(
+        b,
+        [
+          [-0.2, y * 0.4, 1.3],
+          [0.05, y * 0.5, 0.1],
+        ],
+        [0.2, 0.1],
+        JERBOA,
+        6
       );
-      b.box([0.3, y * 0.5, 0], 0.8, 0.25, 0.15, 0, JERBOA_DARK);
+      egg(b, [0.3, y * 0.5, 0.08], 0.42, 0.13, 0.09, JERBOA_DARK);
     }
   });
   part(0, TAIL, () => {
-    b.prism([-0.8, 0, 1.3], [-3.4, 0, 1.7], 0.12, 0.06, 3, JERBOA_DARK);
-    b.blob([-3.6, 0, 1.75], 0.35, 0.3, FUR_PALE, 0.1);
+    tube(
+      b,
+      [
+        [-0.7, 0, 1.3],
+        [-2.1, 0, 1.55],
+        [-3.4, 0, 1.7],
+      ],
+      [0.12, 0.08, 0.06],
+      JERBOA_DARK,
+      6
+    );
+    egg(b, [-3.6, 0, 1.75], 0.35, 0.3, 0.3, FUR_PALE);
   });
 }
 
@@ -1897,49 +2088,64 @@ const pigeonPlace = (k: number, seed: number, t: number, out: Vector3) => {
  * cinders, `bright`), its four splayed legs
  */
 function salamander(b: LowPolyBuilder, part: Part) {
+  // (round for the drawn style, 3f: its body and head eggs, its spots laid on them,
+  // its flanks' line a thin glowing egg round it, its legs and tail tubes)
+  const BODY_EGG = { x: 0, z: 0.36, rx: 1.15, ry: 0.42, rz: 0.25 } as const;
+  /** The body's top at (x, y), a hair over it (its spots) */
+  const top = (x: number, y: number) =>
+    BODY_EGG.z +
+    BODY_EGG.rz *
+      Math.sqrt(
+        Math.max(0, 1 - (x / BODY_EGG.rx) ** 2 - (y / BODY_EGG.ry) ** 2)
+      ) +
+    0.02;
   part(0, BODY, () => {
-    b.box([0, 0, 0.15], 2.2, 0.8, 0.45, 0, SALAMANDER);
+    bigEgg(
+      b,
+      [BODY_EGG.x, 0, BODY_EGG.z],
+      BODY_EGG.rx,
+      BODY_EGG.ry,
+      BODY_EGG.rz,
+      SALAMANDER
+    );
+    egg(
+      b,
+      [0, 0, 0.38],
+      1.08,
+      0.44,
+      0.07,
+      SALAMANDER_GLOW,
+      SALAMANDER_GLOW,
+      true
+    );
     for (const [x, y, k] of [
-      [0.7, 0.2, 0],
-      [0.15, -0.18, 1],
-      [-0.55, 0.16, 0],
-      [0.55, -0.22, 0],
-      [-0.1, 0.22, 1],
-      [-0.75, -0.16, 1],
-      [0.95, -0.02, 1],
+      [0.7, 0.16, 0],
+      [0.15, -0.15, 1],
+      [-0.55, 0.13, 0],
+      [0.5, -0.18, 0],
+      [-0.1, 0.18, 1],
+      [-0.75, -0.13, 1],
+      [0.9, -0.02, 1],
       [-0.35, -0.02, 0],
     ]) {
+      const z = top(x, y);
       b.tri(
-        [x - 0.28, y - 0.14, 0.61],
-        [x + 0.28, y - 0.12, 0.61],
-        [x, y + 0.17, 0.61],
+        [x - 0.24, y - 0.11, z],
+        [x + 0.24, y - 0.1, z],
+        [x, y + 0.14, z],
         k ? SALAMANDER_GLOW : SALAMANDER_SPOT,
         true,
         true
       );
     }
-    // (its flanks' line, just off its sides)
-    for (const y of [-0.41, 0.41]) {
-      quad(
-        b,
-        [
-          [-1.05, y, 0.36],
-          [1.05, y, 0.36],
-          [1.05, y, 0.5],
-          [-1.05, y, 0.5],
-        ],
-        SALAMANDER_GLOW,
-        true
-      );
-    }
   });
   part(0, HEAD, () => {
-    b.box([1.45, 0, 0.18], 0.75, 0.7, 0.38, 0, SALAMANDER);
+    egg(b, [1.5, 0, 0.36], 0.48, 0.36, 0.2, SALAMANDER);
     for (const y of [-1, 1]) {
       b.tri(
-        [1.2, y * 0.12, 0.57],
-        [1.5, y * 0.12, 0.57],
-        [1.3, y * 0.33, 0.57],
+        [1.25, y * 0.1, 0.54],
+        [1.5, y * 0.1, 0.55],
+        [1.32, y * 0.27, 0.5],
         SALAMANDER_SPOT,
         true,
         true
@@ -1949,24 +2155,35 @@ function salamander(b: LowPolyBuilder, part: Part) {
   part(0, LIMB, () => {
     for (const x of [-0.65, 0.65]) {
       for (const y of [-1, 1]) {
-        b.prism(
-          [x, 0.35 * y, 0.35],
-          [x + 0.25, 1.05 * y, 0],
-          0.14,
-          0.1,
-          3,
-          SALAMANDER
+        tube(
+          b,
+          [
+            [x, 0.25 * y, 0.35],
+            [x + 0.25, 1.05 * y, 0],
+          ],
+          [0.14, 0.1],
+          SALAMANDER,
+          6
         );
       }
     }
   });
   part(0, TAIL, () => {
-    b.prism([-1.05, 0, 0.38], [-3.2, 0, 0.12], 0.3, 0.05, 4, SALAMANDER);
+    tube(
+      b,
+      [
+        [-1.0, 0, 0.38],
+        [-2.1, 0, 0.27],
+        [-3.2, 0, 0.12],
+      ],
+      [0.27, 0.16, 0],
+      SALAMANDER
+    );
     for (const [x0, x1, z0, z1, color] of [
-      [-1.3, -1.9, 0.62, 0.5, SALAMANDER_SPOT],
-      [-2.15, -2.65, 0.45, 0.33, SALAMANDER_GLOW],
+      [-1.3, -1.9, 0.63, 0.5, SALAMANDER_SPOT],
+      [-2.15, -2.6, 0.44, 0.33, SALAMANDER_GLOW],
     ] as const) {
-      b.tri([x0, -0.13, z0], [x0, 0.13, z0], [x1, 0, z1], color, true, true);
+      b.tri([x0, -0.12, z0], [x0, 0.12, z0], [x1, 0, z1], color, true, true);
     }
   });
 }
@@ -1986,36 +2203,43 @@ const salamanderPlace = (seed: number, t: number) => {
  * dome and its spiral's eyes on both sides, its head and its two eye stalks
  */
 function snail(b: LowPolyBuilder, part: Part) {
+  // (round for the drawn style, 3f: its foot a long egg, its shell a smooth egg,
+  // its spiral's eyes flat eggs, its neck and stalks tubes)
   part(0, BODY, () => {
-    b.prism([-1.9, 0, 0.28], [1.5, 0, 0.32], 0.4, 0.45, 5, SNAIL);
+    bigEgg(b, [-0.2, 0, 0.32], 1.8, 0.48, 0.3, SNAIL);
   });
   part(0, TAIL, () => {
-    b.blob([-0.2, 0, 1.45], 1.25, 1.2, SNAIL_SHELL, 0.06);
+    egg(b, [-0.2, 0, 1.45], 1.25, 1.2, 1.2, SNAIL_SHELL);
     for (const y of [-1, 1]) {
-      b.prism(
-        [-0.25, y * 0.85, 1.5],
-        [-0.25, y * 1.18, 1.5],
-        0.62,
-        0.22,
-        5,
-        SNAIL_SPIRAL
-      );
+      egg(b, [-0.25, y * 0.98, 1.5], 0.62, 0.26, 0.62, SNAIL_SPIRAL);
     }
   });
   part(0, HEAD, () => {
-    b.prism([1.3, 0, 0.4], [1.95, 0, 1], 0.38, 0.3, 5, SNAIL);
+    tube(
+      b,
+      [
+        [1.1, 0, 0.35],
+        [1.6, 0, 0.6],
+        [1.95, 0, 0.98],
+      ],
+      [0.38, 0.36, 0.3],
+      SNAIL
+    );
+    egg(b, [1.95, 0, 1.0], 0.32, 0.32, 0.25, SNAIL);
   });
   part(0, LIMB, () => {
     for (const y of [-1, 1]) {
-      b.prism(
-        [1.9, y * 0.12, 0.95],
-        [2.3, y * 0.45, 1.9],
-        0.08,
-        0.06,
-        3,
-        SNAIL_DARK
+      tube(
+        b,
+        [
+          [1.9, y * 0.12, 0.95],
+          [2.3, y * 0.45, 1.85],
+        ],
+        [0.08, 0.06],
+        SNAIL_DARK,
+        6
       );
-      b.pyramid([2.3, y * 0.45, 1.82], 0.28, 0.3, 0, DARK);
+      egg(b, [2.3, y * 0.45, 1.88], 0.15, 0.15, 0.15, DARK);
     }
   });
 }
@@ -2285,18 +2509,28 @@ const PANDA_RING = "#8f3b1d";
  * renard (BODY, LIMB, TAIL aux mêmes hauteurs) : il trotte de son pas (FOX_MOTION)
  */
 function redPanda(b: LowPolyBuilder, part: Part) {
+  // (round for the drawn style, 3f: eggs, its legs' tops in its body, its ringed
+  // tail one tube)
   part(0, BODY, () => {
-    b.box([0, 0, 1.5], 3.8, 1.7, 1.5, 0, PANDA_COAT);
-    b.box([0.2, 0, 0.95], 3.2, 1.78, 0.5, 0, PANDA_DARK);
-    b.box([2.5, 0, 2.35], 1.5, 1.9, 1.45, 0, PANDA_COAT);
-    b.box([3.2, 0, 2.05], 0.55, 1.05, 0.65, 0, PANDA_PALE);
-    b.box([3.5, 0, 2.2], 0.16, 0.34, 0.26, 0, PANDA_DARK);
+    bigEgg(b, [0, 0, 2.2], 2.05, 0.85, 0.8, PANDA_COAT);
+    egg(b, [0.2, 0, 1.5], 1.6, 0.86, 0.48, PANDA_DARK);
+    egg(b, [2.3, 0, 2.95], 0.8, 0.95, 0.72, PANDA_COAT);
+    egg(b, [2.95, 0, 2.4], 0.45, 0.62, 0.38, PANDA_PALE);
+    tube(
+      b,
+      [
+        [3.32, 0, 2.38],
+        [3.52, 0, 2.34],
+      ],
+      [0.16, 0],
+      PANDA_DARK,
+      6
+    );
     for (const y of [-1, 1]) {
-      b.box([3.18, y * 0.62, 2.7], 0.24, 0.42, 0.3, 0, PANDA_PALE);
       b.tri(
-        [2.25, y * 0.95, 3.0],
-        [2.85, y * 0.95, 3.0],
-        [2.5, y * 1.12, 3.75],
+        [2.05, y * 0.9, 2.9],
+        [2.65, y * 0.9, 2.9],
+        [2.3, y * 1.12, 3.65],
         PANDA_PALE,
         true
       );
@@ -2304,24 +2538,34 @@ function redPanda(b: LowPolyBuilder, part: Part) {
   });
   part(0, LIMB, () => {
     for (const x of [-1.3, 1.3]) {
-      for (const y of [-0.5, 0.5]) {
-        b.prism([x, y, -0.3], [x, y, 1.5], 0.26, 0.3, 4, PANDA_DARK);
+      for (const y of [-0.38, 0.38]) {
+        tube(
+          b,
+          [
+            [x, y, 1.9],
+            [x, y, -0.3],
+          ],
+          [0.28, 0.22],
+          PANDA_DARK
+        );
       }
     }
   });
   part(0, TAIL, () => {
-    const rings = [-1.9, -2.75, -3.6, -4.45, -5.2];
-    for (let k = 0; k < rings.length - 1; k++) {
-      const z0 = 1.9 + k * 0.16;
-      b.prism(
-        [rings[k], 0, z0],
-        [rings[k + 1], 0, z0 + 0.16],
-        k === 0 ? 0.5 : 0.66,
-        k === rings.length - 2 ? 0.4 : 0.66,
-        5,
-        k % 2 === 0 ? PANDA_COAT : PANDA_RING
-      );
-    }
+    tube(
+      b,
+      [
+        [-1.6, 0, 2.0],
+        [-2.75, 0, 2.06],
+        [-3.6, 0, 2.22],
+        [-4.45, 0, 2.38],
+        [-5.2, 0, 2.5],
+        [-5.6, 0, 2.55],
+      ],
+      [0.5, 0.66, 0.66, 0.62, 0.42, 0],
+      [PANDA_COAT, PANDA_RING, PANDA_COAT, PANDA_RING, PANDA_RING],
+      7
+    );
   });
 }
 

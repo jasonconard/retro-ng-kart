@@ -20679,14 +20679,9 @@ export const SILHOUETTE_ONLY: ReadonlySet<string> = new Set<string>([
   // (the small creatures: each leg, ear, tail a line)
   "squirrel",
   "scorpion",
-  "frog",
   "lizard",
-  "ibex",
-  "hare",
   "jerboa",
   "crabs",
-  "fox",
-  "snail",
   "turtle",
   "crocodile",
   "salamander",
@@ -20694,8 +20689,7 @@ export const SILHOUETTE_ONLY: ReadonlySet<string> = new Set<string>([
   "dipper",
   "falcon",
   "marsbot",
-  // (la bambouseraie : le panda roux, les grues)
-  "redpanda",
+  // (la bambouseraie : les grues ; le panda roux refait en rond, 3f : ses traits gardés)
   "crane",
   // (la toundra : ses pièces rondes, ses bœufs musqués, ses lagopèdes)
   "tundraprop",

@@ -163,7 +163,7 @@ describe("the white fox (rare animal)", () => {
       expect(fox.state).toBe("hidden");
     });
 
-    it("is light for the phones: under 400 triangles, 3 draws", () => {
+    it("is light for the phones: under 500 triangles, 3 draws", () => {
       let triangles = 0;
       let draws = 0;
       fox.group.traverse((child) => {
@@ -178,7 +178,8 @@ describe("the white fox (rare animal)", () => {
         }
       });
       expect(draws).toBe(3);
-      expect(triangles).toBeLessThan(400);
+      // (the fox made round for the drawn style, 3f: 108 → 234 triangles of it)
+      expect(triangles).toBeLessThan(500);
     });
   });
 });
