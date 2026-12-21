@@ -207,6 +207,26 @@ describe("l'inventaire des traits internes des décors (STYLE_INVENTORY)", () =>
     }
   });
 
+  it("des grands ensembles simplifiés (3f, 3e passe) sans triangle de plus", () => {
+    // (avant : leurs triangles et leurs arêtes tracées, tmp/style-inventory)
+    for (const [type, triangles, crease] of [
+      ["cablestation", 320, 8104],
+      ["dojowall", 518, 1892],
+      ["gorgeprop", 1484, 4638],
+      ["bamboogrove", 1683, 3185],
+    ] as const) {
+      const geometry = propModel(type);
+      expect(geometry, type).not.toBeNull();
+      const stats = creaseStats(geometry as BufferGeometry);
+      expect(stats.triangles, type).toBeLessThanOrEqual(triangles);
+      expect(stats.crease, type).toBeLessThan(crease * 0.75);
+    }
+    // (the giant clump, the grove's ~1 300: round canes, 1 013 before)
+    const giant = propModel("bamboogrove", false, 1) as BufferGeometry;
+    expect(creaseStats(giant).crease).toBeLessThan(500);
+    expect(creaseStats(giant).triangles).toBeLessThanOrEqual(185);
+  });
+
   it("une grande faune ronde (3f, 2e passe) : moins de traits, ~250 triangles par bête", () => {
     // (avant : leurs arêtes tracées, tmp/style-inventory ; les bêtes du troupeau)
     for (const [type, crease, members] of [

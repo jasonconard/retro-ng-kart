@@ -477,9 +477,35 @@ const torii: PropBuilder = (b, o, s, r) => {
   }
 };
 
-/** The courtyard's wall: a stone base, white plaster, posts, a tiled cap */
+/**
+ * The courtyard's wall: a stone base, white plaster, posts, a tiled cap (the drawn
+ * style, 3f: the plaster and its dark band flush, the posts painted on, the hidden
+ * undersides left out: no small ledge traced round them)
+ */
 const wall: PropBuilder = (b, o, _s, _r, model) => {
   const pts = (model.points ?? []).map(([x, y]): Vec => [x, -y, o[2]]);
+  // (a box with no underside: its foot in the ground or on the piece below)
+  const slab = (
+    a: Vec,
+    f: Flat,
+    s: Flat,
+    [a0, a1]: Flat,
+    [q0, q1]: Flat,
+    [z0, z1]: Flat,
+    color: string,
+    topColor = color
+  ) => {
+    const corners: Vec[] = [];
+    for (const z of [z0, z1]) {
+      corners.push(
+        at(a, f, s, a0, q0, z),
+        at(a, f, s, a1, q0, z),
+        at(a, f, s, a1, q1, z),
+        at(a, f, s, a0, q1, z)
+      );
+    }
+    solid(b, corners, color, topColor);
+  };
   for (let i = 0; i + 1 < pts.length; i++) {
     const a = pts[i];
     const c = pts[i + 1];
@@ -488,23 +514,26 @@ const wall: PropBuilder = (b, o, _s, _r, model) => {
     const s: Flat = [-f[1], f[0]];
     const z = a[2];
     const span: Flat = [-2.5, len + 2.5];
-    block(b, a, f, s, span, [-2, 2], [z - 1, z + 2.5], STONE_DARK, STONE);
-    block(b, a, f, s, span, [-1.5, 1.5], [z + 2.5, z + 11], PLASTER);
-    block(b, a, f, s, span, [-1.7, 1.7], [z + 10.6, z + 12], WOOD_DARK);
-    // (posts)
+    slab(a, f, s, span, [-2, 2], [z - 1, z + 2.5], STONE_DARK, STONE);
+    slab(a, f, s, span, [-1.5, 1.5], [z + 2.5, z + 10.6], PLASTER);
+    slab(a, f, s, span, [-1.5, 1.5], [z + 10.6, z + 12], WOOD_DARK);
+    // (posts: painted on both faces)
     const count = Math.max(1, Math.round(len / 18));
     for (let k = 0; k <= count; k++) {
       const p = (len * k) / count;
-      block(
-        b,
-        a,
-        f,
-        s,
-        [p - 0.7, p + 0.7],
-        [-1.8, 1.8],
-        [z + 2.5, z + 11],
-        WOOD
-      );
+      for (const q of [-1.52, 1.52]) {
+        face(
+          b,
+          [
+            at(a, f, s, p - 0.7, q, z + 2.5),
+            at(a, f, s, p + 0.7, q, z + 2.5),
+            at(a, f, s, p + 0.7, q, z + 11),
+            at(a, f, s, p - 0.7, q, z + 11),
+          ],
+          WOOD,
+          at(a, f, s, p, 0, z + 6)
+        );
+      }
     }
     // The cap: two slopes of tiles, the ridge
     const center: Vec = at(a, f, s, len / 2, 0, z + 11);
@@ -521,39 +550,91 @@ const wall: PropBuilder = (b, o, _s, _r, model) => {
         center
       );
     }
-    beam(
-      b,
-      at(a, f, s, span[0] - 0.8, 0, z + 15.2),
-      at(a, f, s, span[1] + 0.8, 0, z + 15.2),
-      1.6,
-      1,
+    slab(
+      a,
+      f,
+      s,
+      [span[0] - 0.8, span[1] + 0.8],
+      [-0.8, 0.8],
+      [z + 14.7, z + 15.7],
       TILE_DARK
     );
   }
 };
 
-/** A bamboo fence: green poles side by side, two dark ties */
+/**
+ * A bamboo fence: green poles side by side (the drawn style, 3f: one panel, a pole's
+ * front, back and top each, its step up from the shorter one beside it — no crease
+ * down each pole), two dark ties
+ */
 const bamboo: PropBuilder = (b, o, s, _r, model) => {
   const pts = (model.points ?? []).map(([x, y]): Vec => [x, -y, o[2]]);
   for (let i = 0; i + 1 < pts.length; i++) {
     const a = pts[i];
     const c = pts[i + 1];
     const len = Math.hypot(c[0] - a[0], c[1] - a[1]);
+    const f: Flat = [(c[0] - a[0]) / len, (c[1] - a[1]) / len];
+    const side: Flat = [-f[1], f[0]];
     const count = Math.max(1, Math.round(len / 1.7));
-    for (let k = 0; k <= count; k++) {
+    const step = len / count;
+    const half = 0.7 * s;
+    const z0 = a[2] - 1;
+    const heights = Array.from({ length: count + 1 }, (_, k) => {
       const t = k / count;
       const x = a[0] + (c[0] - a[0]) * t;
       const y = a[1] + (c[1] - a[1]) * t;
-      const h = (7 + random(x, y, 1) * 1.4) * s;
-      b.prism(
-        [x, y, a[2] - 1],
-        [x, y, a[2] + h],
-        0.75 * s,
-        0.7 * s,
-        4,
-        k % 2 ? "#8fae48" : "#7a9a3c",
-        "#d8d088"
+      return a[2] + (7 + random(x, y, 1) * 1.4) * s;
+    });
+    const mid = (k: number): Vec => at(a, f, side, k * step, 0, z0 + 3);
+    for (let k = 0; k <= count; k++) {
+      const p0 = k * step - step / 2;
+      const p1 = k * step + step / 2;
+      const h = heights[k];
+      const color = k % 2 ? "#8fae48" : "#7a9a3c";
+      for (const q of [-half, half]) {
+        face(
+          b,
+          [
+            at(a, f, side, p0, q, z0),
+            at(a, f, side, p1, q, z0),
+            at(a, f, side, p1, q, h),
+            at(a, f, side, p0, q, h),
+          ],
+          color,
+          mid(k)
+        );
+      }
+      face(
+        b,
+        [
+          at(a, f, side, p0, -half, h),
+          at(a, f, side, p1, -half, h),
+          at(a, f, side, p1, half, h),
+          at(a, f, side, p0, half, h),
+        ],
+        "#d8d088",
+        at(a, f, side, k * step, 0, h - 1)
       );
+      // (its side above its neighbour's top, or the panel's end)
+      for (const [edge, other] of [
+        [p0, k > 0 ? heights[k - 1] : z0],
+        [p1, k < count ? heights[k + 1] : z0],
+      ]) {
+        if (other >= h) {
+          continue;
+        }
+        face(
+          b,
+          [
+            at(a, f, side, edge, -half, other),
+            at(a, f, side, edge, half, other),
+            at(a, f, side, edge, half, h),
+            at(a, f, side, edge, -half, h),
+          ],
+          color,
+          mid(k)
+        );
+      }
     }
     for (const h of [2.4, 5.4]) {
       beam(

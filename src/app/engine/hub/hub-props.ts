@@ -6717,7 +6717,15 @@ function cableStation(b: LowPolyBuilder) {
     [-2, -16.25, 6.5],
     GLASS_DARK
   );
-  b.box([0, -17, 11], 14, 1, 3, 0, LIGHTHOUSE_RED);
+  // (the sign flat on the wall, 3f: no ledge round it)
+  quad(
+    b,
+    [-7, -16.3, 11],
+    [7, -16.3, 11],
+    [7, -16.3, 14],
+    [-7, -16.3, 14],
+    LIGHTHOUSE_RED
+  );
   // The platform, the frame (4 pillars, beams), the canopy
   b.box([0, 9, -3], 24, 14, 4, 0, CONCRETE);
   for (const x of [-10.5, 10.5]) {
@@ -6750,8 +6758,47 @@ function cableStation(b: LowPolyBuilder) {
   );
   // The cables' ends: held on the front beam, running back to their weights
   for (const x of [-rail, rail]) {
-    b.prism([x, 3, anchor], [x, front, anchor], 0.35, 0.35, 4, CABLE_DARK);
+    cableLine(b, [x, 3, anchor], [x, front, anchor], 0.35);
     b.box([x, 3, anchor - 5], 2.4, 2.4, 5, 0, STEEL_DARK);
+  }
+}
+
+/**
+ * A cable (the drawn style, 3f): two ribbons crossed along it, `r` its half width —
+ * a line from any side, no crease down it (a prism of 4 sides: four)
+ */
+function cableLine(
+  b: LowPolyBuilder,
+  a: Vec,
+  c: Vec,
+  r: number,
+  color = CABLE_DARK
+) {
+  const dx = c[0] - a[0];
+  const dy = c[1] - a[1];
+  const dz = c[2] - a[2];
+  const length = Math.hypot(dx, dy, dz) || 1;
+  // (across it: horizontal, then the third way)
+  let u: Vec = [-dy, dx, 0];
+  const lu = Math.hypot(u[0], u[1]);
+  u = lu < 1e-6 ? [r, 0, 0] : [(u[0] / lu) * r, (u[1] / lu) * r, 0];
+  const n: Vec = [dx / length, dy / length, dz / length];
+  const w: Vec = [
+    n[1] * u[2] - n[2] * u[1],
+    n[2] * u[0] - n[0] * u[2],
+    n[0] * u[1] - n[1] * u[0],
+  ];
+  for (const d of [u, w]) {
+    quad(
+      b,
+      [a[0] - d[0], a[1] - d[1], a[2] - d[2]],
+      [c[0] - d[0], c[1] - d[1], c[2] - d[2]],
+      [c[0] + d[0], c[1] + d[1], c[2] + d[2]],
+      [a[0] + d[0], a[1] + d[1], a[2] + d[2]],
+      color,
+      false,
+      true
+    );
   }
 }
 
@@ -6764,30 +6811,50 @@ function cableStationParts(b: LowPolyBuilder, part: PropPart) {
   const { front, anchor, rail, span, slope } = CABLE;
   part(1, 0, 0, () => {
     for (const x of [-rail, rail]) {
-      b.prism(
+      cableLine(
+        b,
         [x, front, anchor],
         [x, front + span, anchor + span * slope],
-        0.35,
-        0.35,
-        4,
-        CABLE_DARK
+        0.35
       );
     }
   });
   [rail, -rail].forEach((x, k) => {
     part(1, 0, k + 1, () => {
       b.box([x, front, anchor - 0.6], 1.4, 3.6, 1.4, 0, CABLE_DARK);
-      b.prism(
-        [x, front, anchor - 0.6],
-        [x, front, 17],
-        0.3,
-        0.3,
-        4,
-        CABLE_DARK
-      );
+      cableLine(b, [x, front, anchor - 0.6], [x, front, 17], 0.3);
       b.box([x, front, 16], 3, 3, 1, 0, STEEL_DARK);
       b.box([x, front, 9], 5.6, 7, 7, 0, LIGHTHOUSE_RED);
-      b.box([x, front, 9], 5.8, 7.2, 0.8, 0, STEEL_DARK);
+      // (its dark skirt painted on, 3f: no ledge round it)
+      const hx = 2.85;
+      const hy = 3.55;
+      for (const [p0, p1] of [
+        [
+          [-hx, -hy],
+          [hx, -hy],
+        ],
+        [
+          [hx, -hy],
+          [hx, hy],
+        ],
+        [
+          [hx, hy],
+          [-hx, hy],
+        ],
+        [
+          [-hx, hy],
+          [-hx, -hy],
+        ],
+      ]) {
+        quad(
+          b,
+          [x + p0[0], front + p0[1], 9],
+          [x + p1[0], front + p1[1], 9],
+          [x + p1[0], front + p1[1], 9.8],
+          [x + p0[0], front + p0[1], 9.8],
+          STEEL_DARK
+        );
+      }
       for (const side of [-1, 1]) {
         const y = front + side * 3.55;
         quad(
@@ -7279,16 +7346,26 @@ function templeSteps(b: LowPolyBuilder) {
     );
   }
   for (const x of [-1, 1]) {
+    // (its kerb in one sloping block along the ramp, 3f: no step between lengths)
+    const x0 = x * half;
+    const x1 = x * (half + 1.2);
+    const kerb = (xx: number, y: number, dz: number): Vec => [
+      xx,
+      y,
+      ramp(y) + dz,
+    ];
+    const foot = [
+      kerb(x0, length, -1.6),
+      kerb(x1, length, -1.6),
+      kerb(x1, -length, -1.6),
+      kerb(x0, -length, -1.6),
+    ];
+    const top = foot.map(([px, py]) => kerb(px, py, 1.2));
+    const middle = kerb((x0 + x1) / 2, 0, -0.2);
+    outQuad(b, [top[0], top[1], top[2], top[3]], middle, WALL_STONE_DARK);
     for (let k = 0; k < 4; k++) {
-      const y = length - (k + 0.5) * (length / 2);
-      b.box(
-        [x * (half + 0.6), y, ramp(y) - 1.6],
-        1.2,
-        length / 2 + 0.1,
-        2.8,
-        0,
-        WALL_STONE_DARK
-      );
+      const j = (k + 1) % 4;
+      outQuad(b, [foot[k], foot[j], top[j], top[k]], middle, WALL_STONE_DARK);
     }
     b.blob(
       [x * (half + 0.4), length - 1.5, ramp(length - 1.5) + 0.8],
@@ -8251,6 +8328,30 @@ function quad(
 ) {
   b.tri(p0, p1, p2, color, twoSided, bright);
   b.tri(p0, p2, p3, color, twoSided, bright);
+}
+
+/** Two triangles turned to face away from `center` (a convex piece's face) */
+function outQuad(
+  b: LowPolyBuilder,
+  p: readonly [Vec, Vec, Vec, Vec],
+  center: Vec,
+  color: string
+) {
+  const u = [0, 1, 2].map((i) => p[1][i] - p[0][i]);
+  const v = [0, 1, 2].map((i) => p[2][i] - p[0][i]);
+  const n = [
+    u[1] * v[2] - u[2] * v[1],
+    u[2] * v[0] - u[0] * v[2],
+    u[0] * v[1] - u[1] * v[0],
+  ];
+  const m = [0, 1, 2].map(
+    (i) => (p[0][i] + p[1][i] + p[2][i] + p[3][i]) / 4 - center[i]
+  );
+  if (n[0] * m[0] + n[1] * m[1] + n[2] * m[2] >= 0) {
+    quad(b, p[0], p[1], p[2], p[3], color);
+  } else {
+    quad(b, p[3], p[2], p[1], p[0], color);
+  }
 }
 
 /**
@@ -22602,6 +22703,45 @@ function worksBeam(
   b.prism(p, q, r, r, 4, color);
 }
 
+/**
+ * A pipe from a to c of `sides` faces (8: 45° apart, hardly a line down it), open at
+ * its ends (joined to the next length, in the rock or the ground: no lid), the drawn
+ * style's (3f)
+ */
+function gorgeTube(
+  b: LowPolyBuilder,
+  a: Vec,
+  c: Vec,
+  r: number,
+  color: string,
+  sides = 8,
+  phase = 0.5
+) {
+  const axis = new Vector3(c[0] - a[0], c[1] - a[1], c[2] - a[2]).normalize();
+  const helper =
+    Math.abs(axis.z) > 0.9 ? new Vector3(1, 0, 0) : new Vector3(0, 0, 1);
+  const u = new Vector3().crossVectors(axis, helper).normalize();
+  const w = new Vector3().crossVectors(axis, u).normalize();
+  const ring = (o: Vec): Vec[] =>
+    Array.from({ length: sides }, (_, i) => {
+      const angle = ((i + phase) / sides) * Math.PI * 2;
+      const cos = Math.cos(angle) * r;
+      const sin = Math.sin(angle) * r;
+      return [
+        o[0] + u.x * cos + w.x * sin,
+        o[1] + u.y * cos + w.y * sin,
+        o[2] + u.z * cos + w.z * sin,
+      ];
+    });
+  const p = ring(a);
+  const q = ring(c);
+  for (let i = 0; i < sides; i++) {
+    const j = (i + 1) % sides;
+    b.tri(p[i], p[j], q[j], color);
+    b.tri(p[i], q[j], q[i], color);
+  }
+}
+
 /** The paddle wheel: two rims, their spokes, the paddles between them, the hub */
 function worksWheel(b: LowPolyBuilder) {
   const { z, radius, half } = GORGE_WORKS.wheel;
@@ -23438,41 +23578,35 @@ function gorgePropBits(b: LowPolyBuilder, part: PropPart) {
   const { bits, pipe } = GORGE_PROP;
   // A pipe run's section along x: a brass main and a copper line on two iron trestles
   part(bits.pipe, 1, 0, () => {
-    b.prism([-pipe / 2, 0, 8.4], [pipe / 2, 0, 8.4], 1.8, 1.8, 6, GORGE_BRASS);
-    b.prism(
+    // (round and open, 3f: the lengths end to end; the copper line and the
+    // trestles' legs two ribbons crossed, a line from any side)
+    gorgeTube(b, [-pipe / 2, 0, 8.4], [pipe / 2, 0, 8.4], 1.8, GORGE_BRASS);
+    cableLine(
+      b,
       [-pipe / 2, 1.5, 11.4],
       [pipe / 2, 1.5, 11.4],
       0.7,
-      0.7,
-      4,
       WORKS_COPPER
     );
     for (const x of [-pipe / 2 + 0.5, pipe / 2 - 0.5]) {
-      b.prism(
-        [x - 0.5, 0, 8.4],
-        [x + 0.5, 0, 8.4],
-        2.4,
-        2.4,
-        6,
-        GORGE_BRASS_DARK
-      );
+      gorgeTube(b, [x - 0.5, 0, 8.4], [x + 0.5, 0, 8.4], 2.4, GORGE_BRASS_DARK);
     }
     for (const x of [-7, 7]) {
       for (const y of [-2.2, 2.2]) {
-        worksBeam(b, [x, y, -2], [x, 0, 7], 0.45, WORKS_IRON);
+        cableLine(b, [x, y, -2], [x, 0, 7], 0.45, WORKS_IRON);
       }
     }
   });
   // A riser up the rock behind it (-y): its valve's wheel, its elbow into the cliff
   part(bits.riser, 1, 0, () => {
-    b.prism([0, 0, -2], [0, 0, 30], 1.8, 1.8, 6, GORGE_BRASS);
-    b.prism([0, 0, 29.4], [0, -9, 32], 1.8, 1.8, 6, GORGE_BRASS);
+    gorgeTube(b, [0, 0, -2], [0, 0, 30], 1.8, GORGE_BRASS);
+    gorgeTube(b, [0, 0, 29.4], [0, -9, 32], 1.8, GORGE_BRASS);
     for (const z of [0, 14, 28]) {
-      b.prism([0, 0, z], [0, 0, z + 1], 2.4, 2.4, 6, GORGE_BRASS_DARK);
+      gorgeTube(b, [0, 0, z], [0, 0, z + 1], 2.4, GORGE_BRASS_DARK);
     }
-    b.prism([0, 1.8, 9], [0, 3.4, 9], 0.5, 0.5, 4, WORKS_IRON);
+    cableLine(b, [0, 1.8, 9], [0, 3.4, 9], 0.5, WORKS_IRON);
     disc(b, [0, 3.4, 9], 0, 1, 2.6, 8, WORKS_COPPER);
-    worksBeam(b, [0, -1, 20], [0, -8, 20], 0.5, WORKS_IRON);
+    cableLine(b, [0, -1, 20], [0, -8, 20], 0.5, WORKS_IRON);
   });
   // A lantern on its iron post, an arm towards +y
   part(bits.lantern, 1, 0, () => {
@@ -23486,7 +23620,7 @@ function gorgePropBits(b: LowPolyBuilder, part: PropPart) {
   part(bits.tent, 1, 0, () => {
     for (const x of [-9, 9]) {
       for (const y of [-6, 6]) {
-        worksBeam(b, [x, y, -1], [x, y, 8.4], 0.5, WORKS_WOOD_DARK);
+        cableLine(b, [x, y, -1], [x, y, 8.4], 0.5, WORKS_WOOD_DARK);
       }
     }
     const stripes = 6;
@@ -23532,13 +23666,15 @@ function gorgePropBits(b: LowPolyBuilder, part: PropPart) {
         WORKS_WOOD,
         WORKS_WOOD_LIGHT
       );
-      b.prism(
+      // (its hoop painted round it, 3f: no ledge)
+      gorgeTube(
+        b,
         [x, y, tall * 0.5],
         [x, y, tall * 0.5 + 0.5],
-        1.75,
-        1.75,
+        1.63,
+        WORKS_IRON,
         8,
-        WORKS_IRON
+        0
       );
     }
     b.box([3, -0.6, -1], 4.2, 4.2, 4.6, 0.2, WORKS_WOOD_LIGHT);
@@ -23562,7 +23698,7 @@ function gorgePropBits(b: LowPolyBuilder, part: PropPart) {
   part(bits.chevrons, 1, 0, () => {
     const { half, bottom, top } = GORGE_PROP.chevrons;
     for (const x of [-half, half]) {
-      b.prism([x, 0, -2], [x, 0, top + 0.6], 0.5, 0.5, 4, WORKS_IRON);
+      cableLine(b, [x, 0, -2], [x, 0, top + 0.6], 0.5, WORKS_IRON);
     }
     for (const z of [bottom - 0.5, top]) {
       b.box([0, 0, z], half * 2, 0.7, 0.5, 0, GORGE_BRASS);
@@ -23611,7 +23747,7 @@ function gorgePropBits(b: LowPolyBuilder, part: PropPart) {
   // A line of pennants between two poles (along x)
   part(bits.pennants, 1, 0, () => {
     for (const x of [-12, 12]) {
-      b.prism([x, 0, -2], [x, 0, 13], 0.45, 0.3, 5, WORKS_WOOD_DARK);
+      cableLine(b, [x, 0, -2], [x, 0, 13], 0.38, WORKS_WOOD_DARK);
     }
     const count = 8;
     for (let k = 0; k < count; k++) {
@@ -24100,27 +24236,14 @@ function worksGantry(b: LowPolyBuilder, part: PropPart) {
 function worksWallPipe(b: LowPolyBuilder) {
   const { z, length } = GORGE_PROP.wallpipe;
   const half = length / 2;
-  b.prism([-half, 1.6, z], [half, 1.6, z], 1.8, 1.8, 6, GORGE_BRASS);
-  b.prism(
-    [-half, 3.2, z + 2.8],
-    [half, 3.2, z + 2.8],
-    0.7,
-    0.7,
-    4,
-    WORKS_COPPER
-  );
+  // (round and open, the copper line and the brackets ribbons: 3f)
+  gorgeTube(b, [-half, 1.6, z], [half, 1.6, z], 1.8, GORGE_BRASS);
+  cableLine(b, [-half, 3.2, z + 2.8], [half, 3.2, z + 2.8], 0.7, WORKS_COPPER);
   for (const x of [-half / 3, half / 3]) {
-    b.prism(
-      [x - 0.6, 1.6, z],
-      [x + 0.6, 1.6, z],
-      2.4,
-      2.4,
-      6,
-      GORGE_BRASS_DARK
-    );
+    gorgeTube(b, [x - 0.6, 1.6, z], [x + 0.6, 1.6, z], 2.4, GORGE_BRASS_DARK);
   }
   for (const x of [-half + 3, 0, half - 3]) {
-    worksBeam(b, [x, 3.4, z + 2.8], [x, -5, z + 0.5], 0.5, WORKS_IRON);
+    cableLine(b, [x, 3.4, z + 2.8], [x, -5, z + 0.5], 0.5, WORKS_IRON);
   }
 }
 
@@ -24156,11 +24279,11 @@ function worksDrop(b: LowPolyBuilder, part: PropPart) {
   const bit = GORGE_PROP.bits.drop;
   const { top, jet } = GORGE_PROP.drop;
   part(bit, 1, 0, () => {
-    b.prism([0, 1.8, 5], [0, 1.8, top], 1.8, 1.8, 6, GORGE_BRASS);
+    gorgeTube(b, [0, 1.8, 5], [0, 1.8, top], 1.8, GORGE_BRASS);
     for (const z of [30, 60, 90]) {
-      worksBeam(b, [0, 1.8, z], [0, -6, z], 0.6, WORKS_IRON);
+      cableLine(b, [0, 1.8, z], [0, -6, z], 0.6, WORKS_IRON);
     }
-    b.prism([0, 1.8, top - 0.6], [0, -8, top + 2], 1.8, 1.8, 6, GORGE_BRASS);
+    gorgeTube(b, [0, 1.8, top - 0.6], [0, -8, top + 2], 1.8, GORGE_BRASS);
     b.box([0, 2.6, -1], 5, 5, 7, 0, WORKS_IRON);
     disc(b, [0, 5.2, 3.2], 0, 1, 1.9, 8, GORGE_CHEVRON);
     b.prism([0, 3, 5.6], [0, jet[0], jet[1]], 0.5, 0.4, 4, GORGE_BRASS_DARK);
@@ -24173,7 +24296,7 @@ function worksValve(b: LowPolyBuilder, part: PropPart) {
   const bit = GORGE_PROP.bits.gauge;
   const top = GORGE_PROP.gaugeTop;
   part(bit, 1, 0, () => {
-    b.prism([0, 0, -2], [0, 0, 13], 1.2, 1.2, 6, GORGE_BRASS);
+    gorgeTube(b, [0, 0, -2], [0, 0, 13], 1.2, GORGE_BRASS);
     b.prism([-3.4, 0, 8], [3.4, 0, 8], 1, 1, 6, GORGE_BRASS_DARK);
     disc(b, [3.6, 0, 8], 1, 0, 2.2, 8, GORGE_CHEVRON);
     b.prism([0, 0, 13], [0, 0, top], 0.9, 0.5, 6, GORGE_BRASS);
@@ -24195,8 +24318,10 @@ function worksBoiler(b: LowPolyBuilder) {
     WORKS_COPPER,
     WORKS_COPPER_DARK
   );
+  // (its bands painted round it, 3f: no ledge)
   for (const x of [-4, 4]) {
-    b.prism([x, 0, 6.4], [x + 0.6, 0, 6.4], 4.5, 4.5, 8, GORGE_BRASS_DARK);
+    // (on the body's faces: a prism's, phase 0)
+    gorgeTube(b, [x, 0, 6.4], [x + 0.6, 0, 6.4], 4.25, GORGE_BRASS_DARK, 8, 0);
   }
   b.prism([dome[0], 0, 10], [dome[0], 0, 12.6], 1.8, 1.2, 6, GORGE_BRASS);
   b.prism(
@@ -24212,7 +24337,7 @@ function worksBoiler(b: LowPolyBuilder) {
     [stack[0], 0, stack[1]],
     1.1,
     0.9,
-    6,
+    8,
     WORKS_IRON_LIGHT,
     WORKS_SOOT
   );
@@ -24249,8 +24374,8 @@ function worksPiston(b: LowPolyBuilder, part: PropPart) {
 function worksVent(b: LowPolyBuilder) {
   const top = GORGE_PROP.ventTop;
   b.box([0, 0, -2], 4.4, 4.4, 3, 0, TUNNEL_STONE_DARK);
-  b.prism([0, 0, 1], [0, 0, top - 2], 1.5, 1.5, 6, WORKS_IRON_LIGHT);
-  b.prism([0, 0, 4], [0, 0, 5], 1.9, 1.9, 6, GORGE_BRASS);
+  gorgeTube(b, [0, 0, 1], [0, 0, top - 2], 1.5, WORKS_IRON_LIGHT);
+  gorgeTube(b, [0, 0, 4], [0, 0, 5], 1.9, GORGE_BRASS);
   b.prism([0, 0, top - 2], [0, 0, top], 1.5, 2.4, 6, WORKS_IRON, WORKS_SOOT);
 }
 
@@ -30937,7 +31062,6 @@ function hintStele(b: LowPolyBuilder, far: boolean) {
 const GROVE_CANE = "#7ea53c";
 const GROVE_CANE_DARK = "#5f8a2c";
 const GROVE_CANE_OLD = "#9fae4c";
-const GROVE_NODE = "#b7c96a";
 const GROVE_CUT = "#d9d39a";
 const GROVE_LEAF = "#4f9a36";
 const GROVE_LEAF_DARK = "#3a7d2a";
@@ -31073,6 +31197,9 @@ const GROVE_GIANT_CANES: [number, number, number, number, number, number][] = [
   [0.6, -2.4, 31, 0.8, 0.8, -2.6],
 ];
 
+/** The giant clump's canes' bands of colour (GROVE_GIANT_CANES, groveCane) */
+const GROVE_GIANT_BANDS = [3, 2, 2, 1];
+
 /** A leaf: a long thin diamond from `p` along `a` (radians), `l` long, drooping */
 function groveLeaf(
   b: LowPolyBuilder,
@@ -31102,9 +31229,10 @@ function groveLeaf(
 }
 
 /**
- * A bamboo cane from (x, y, 0) to its top (tx, ty, h): `segments` lengths, each a
- * little wider at its foot (the node's ring), the last one cut; `sprays` of three
- * leaves at its upper nodes
+ * A bamboo cane from (x, y, 0) to its top (tx, ty, h): `segments` lengths in bands of
+ * colour, one tube tapering from its flared foot, open at its cut top (the drawn style,
+ * 3f: no ring nor lid at its nodes, no line round them); `sprays` of three leaves at its
+ * upper nodes (placed as for `nodes` lengths)
  */
 function groveCane(
   b: LowPolyBuilder,
@@ -31117,27 +31245,42 @@ function groveCane(
   segments: number,
   sides: number,
   sprays: number,
-  seed: number
+  seed: number,
+  nodes = segments
 ) {
   const at = (t: number): Vec => [x + (tx - x) * t, y + (ty - y) * t, h * t];
+  const axis = new Vector3(tx - x, ty - y, h).normalize();
+  const u = new Vector3().crossVectors(axis, new Vector3(1, 0, 0)).normalize();
+  const w = new Vector3().crossVectors(axis, u).normalize();
+  const ring = (t: number): Vec[] => {
+    const c = at(t);
+    const radius = r * (t === 0 ? 1.25 : 1.12 * (1 - t * 0.25));
+    return Array.from({ length: sides }, (_, i) => {
+      const a = ((i + 0.5) / sides) * Math.PI * 2;
+      const cos = Math.cos(a) * radius;
+      const sin = Math.sin(a) * radius;
+      return [
+        c[0] + u.x * cos + w.x * sin,
+        c[1] + u.y * cos + w.y * sin,
+        c[2] + u.z * cos + w.z * sin,
+      ];
+    });
+  };
+  let below = ring(0);
   for (let k = 0; k < segments; k++) {
-    const t0 = k / segments;
-    const t1 = (k + 1) / segments;
+    const above = ring((k + 1) / segments);
     const color = [GROVE_CANE_DARK, GROVE_CANE, GROVE_CANE_OLD][
       k === 0 ? 0 : 2 - (k % 2)
     ];
-    b.prism(
-      at(t0),
-      at(t1),
-      r * (k === 0 ? 1.25 : 1.12),
-      r * (1 - t1 * 0.25),
-      sides,
-      color,
-      k + 1 === segments ? GROVE_NODE : color
-    );
+    for (let i = 0; i < sides; i++) {
+      const j = (i + 1) % sides;
+      b.tri(below[i], below[j], above[j], color);
+      b.tri(below[i], above[j], above[i], color);
+    }
+    below = above;
   }
   for (let s = 0; s < sprays; s++) {
-    const p = at(1 - (s + 0.5) / (segments + 1.5));
+    const p = at(1 - (s + 0.5) / (nodes + 1.5));
     const a0 = seed + s * 2.3;
     for (let k = 0; k < 3; k++) {
       groveLeaf(
@@ -31218,12 +31361,12 @@ function groveShrine(b: LowPolyBuilder) {
   b.box([-13.4, 9.4, -0.4], 5, 3, 1.2, 0.5, GROVE_TILE_DARK);
   b.box([-15.6, 4, -0.6], 3.4, 3.4, 2.4, 0.3, GROVE_STONE);
   // (moss on its roof, its walls' tops, at its foot)
-  b.blob([-5, 3, e + 3.4], 3.4, 1, GROVE_MOSS, 0.3);
-  b.blob([6.5, -4, e + 4], 3, 0.9, GROVE_MOSS_LIGHT, 0.3);
-  b.blob([10, 6, z + wall - 0.4], 1.6, 0.8, GROVE_MOSS, 0.3);
-  b.blob([-12.5, -6, 0.6], 2.6, 1.3, GROVE_MOSS, 0.3);
-  b.blob([12.8, 7.5, 0.4], 2.2, 1.1, GROVE_MOSS_LIGHT, 0.3);
-  b.blob([4.5, 15, 0.2], 1.8, 0.8, GROVE_MOSS, 0.3);
+  b.blob([-5, 3, e + 3.4], 3.4, 1, GROVE_MOSS, 0.1);
+  b.blob([6.5, -4, e + 4], 3, 0.9, GROVE_MOSS_LIGHT, 0.1);
+  b.blob([10, 6, z + wall - 0.4], 1.6, 0.8, GROVE_MOSS, 0.1);
+  b.blob([-12.5, -6, 0.6], 2.6, 1.3, GROVE_MOSS, 0.1);
+  b.blob([12.8, 7.5, 0.4], 2.2, 1.1, GROVE_MOSS_LIGHT, 0.1);
+  b.blob([4.5, 15, 0.2], 1.8, 0.8, GROVE_MOSS, 0.1);
   // (two paper lanterns hung under its eaves' front corners)
   // (GROVE_SHRINE_LAMPIONS: from z + wall)
   for (const [x, y, top] of GROVE_SHRINE_LAMPIONS) {
@@ -31238,7 +31381,8 @@ function groveShrine(b: LowPolyBuilder) {
 function bambooGroveParts(b: LowPolyBuilder, part: PropPart) {
   const { bits, perchTop } = BAMBOO_GROVE;
   part(bits.giant, 1, 0, () => {
-    // (the youngest cane in two lengths, one spray)
+    // (the youngest cane one spray; round canes of 8 sides, 3f: their bands 3, 2,
+    // 2 and 1 — the same triangles as 11 lengths of 5 with their lids)
     GROVE_GIANT_CANES.forEach(([x, y, h, r, lx, ly], k) => {
       const young = k === GROVE_GIANT_CANES.length - 1;
       groveCane(
@@ -31249,32 +31393,39 @@ function bambooGroveParts(b: LowPolyBuilder, part: PropPart) {
         r,
         x + lx,
         y + ly,
-        young ? 2 : 3,
-        5,
+        GROVE_GIANT_BANDS[k],
+        8,
         young ? 1 : 2,
-        k * 1.7
+        k * 1.7,
+        young ? 2 : 3
       );
     });
   });
   part(bits.perch, 1, 0, () => {
     // (its root mound, its two younger canes)
-    b.blob([0, 0, 0.2], 4, 1.4, GROVE_EARTH, 0.3);
+    b.blob([0, 0, 0.2], 4, 1.4, GROVE_EARTH, 0.1);
     groveCane(b, 2.4, 1.2, 18, 0.8, 3.4, 2, 2, 5, 1, 0.6);
     groveCane(b, -2, 1.8, 13, 0.7, -2.8, 2.6, 2, 5, 1, 2.2);
     // (the perch: a thick cane, straight, cut flat at its top: where Wukong lands)
+    // (one tube of 8 sides in four bands, 3f: no ring at its nodes; its cut top)
+    const perchRing = (z: number, r: number): Vec[] =>
+      Array.from({ length: 8 }, (_, i) => {
+        const a = ((i + 0.5) / 8) * Math.PI * 2;
+        return [Math.cos(a) * r, Math.sin(a) * r, z];
+      });
+    let lower = perchRing(0, 1.9);
     for (let k = 0; k < 4; k++) {
-      const z0 = (perchTop * k) / 4;
-      const z1 = (perchTop * (k + 1)) / 4;
+      const upper = perchRing((perchTop * (k + 1)) / 4, 1.6 - 0.05 * k);
       const color = k % 2 ? GROVE_CANE : GROVE_CANE_OLD;
-      b.prism(
-        [0, 0, z0],
-        [0, 0, z1],
-        k === 0 ? 1.9 : 1.6,
-        1.45,
-        6,
-        color,
-        k === 3 ? GROVE_CUT : color
-      );
+      for (let i = 0; i < 8; i++) {
+        const j = (i + 1) % 8;
+        b.tri(lower[i], lower[j], upper[j], color);
+        b.tri(lower[i], upper[j], upper[i], color);
+      }
+      lower = upper;
+    }
+    for (let i = 1; i + 1 < 8; i++) {
+      b.tri(lower[0], lower[i], lower[i + 1], GROVE_CUT);
     }
     // (a sacred rope round it under its top, its paper strips)
     drum(b, 0, 0, perchTop - 4.2, perchTop - 3.4, 1.62, 1.62, 6, GROVE_ROPE);
@@ -31311,8 +31462,8 @@ function bambooGroveParts(b: LowPolyBuilder, part: PropPart) {
     b.prism([3.4, -1, 1.8], [9.4, 1.6, 1.8], 1.9, 1.9, 6, GROVE_STONE);
     b.box([-4.2, 3, -0.6], 3.6, 3.2, 2.8, 0.4, GROVE_STONE_DARK);
     b.box([-2.6, -4, -0.6], 2.6, 2.4, 1.8, 1.1, GROVE_STONE);
-    b.blob([0, 0, 7.6], 2, 0.8, GROVE_MOSS, 0.3);
-    b.blob([6.4, 0.4, 3.5], 1.8, 0.7, GROVE_MOSS_LIGHT, 0.3);
+    b.blob([0, 0, 7.6], 2, 0.8, GROVE_MOSS, 0.1);
+    b.blob([6.4, 0.4, 3.5], 1.8, 0.7, GROVE_MOSS_LIGHT, 0.1);
   });
   part(bits.shoots, 1, 0, () => {
     // (the two tallest in their green collar)
@@ -31343,12 +31494,11 @@ function bambooGroveParts(b: LowPolyBuilder, part: PropPart) {
     for (let k = 0; k < lengths; k++) {
       const x0 = -span / 2 + (span * k) / lengths;
       const x1 = -span / 2 + (span * (k + 1)) / lengths;
-      b.prism(
+      cableLine(
+        b,
         [x0, 0, garlandAt(x0)],
         [x1, 0, garlandAt(x1)],
         0.2,
-        0.2,
-        3,
         GROVE_CORD
       );
     }
@@ -31390,8 +31540,9 @@ function farLampion(
 function farBambooGroveParts(b: LowPolyBuilder, part: PropPart) {
   const { bits, perchTop } = BAMBOO_GROVE;
   part(bits.giant, 1, 0, () => {
+    // (its canes two ribbons crossed, 3f: a stroke afar, no crease down them)
     GROVE_GIANT_CANES.slice(0, 3).forEach(([x, y, h, r, lx, ly], k) => {
-      b.prism([x, y, 0], [x + lx, y + ly, h], r * 1.2, r * 0.8, 3, GROVE_CANE);
+      cableLine(b, [x, y, 0], [x + lx, y + ly, h], r, GROVE_CANE);
       farCrown(
         b,
         [x + lx * 0.85, y + ly * 0.85, h * 0.82],
