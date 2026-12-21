@@ -445,6 +445,8 @@ export interface HubDebugHost {
   ): string;
   /** Les contours forcés (null : le réglage ; "copy" : la passe sans traits) */
   debugOutlines(mode: boolean | "copy" | null): string;
+  /** Les ombres au sol forcées (null : le réglage) */
+  debugShadows(level: "off" | "contact" | "sun" | null): string;
   /** The rising lava's phase forced (null: its cycle's again) */
   debugLava(phase: "low" | "warn" | "high" | null): string;
   /** The kart put before a talking character (its id: "brumaire") */
@@ -525,6 +527,10 @@ export function installHubDebug(host: HubDebugHost) {
     // argument : ceux du réglage)
     outlines: (mode: boolean | "copy" | null = null) =>
       host.debugOutlines(mode),
+    // (les ombres au sol forcées : `hubDebug.shadows("sun")`, "contact", "off" ; sans
+    // argument : celles du réglage)
+    shadows: (level: "off" | "contact" | "sun" | null = null) =>
+      host.debugShadows(level),
     // (Lava Works' rising lava forced, `hubDebug.lava("high")`; no argument: its
     // cycle's again)
     lava: (phase: "low" | "warn" | "high" | null = null) =>

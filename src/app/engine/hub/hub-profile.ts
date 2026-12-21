@@ -1,3 +1,4 @@
+import type { ShadowLevel } from "./hub-shadows";
 /**
  * The hub's performance profiles: how much of the island is drawn and how finely, by
  * device (phone, tablet, computer, ultra). "Auto" picks the device's one; the player
@@ -47,6 +48,13 @@ export interface HubProfile {
    * sur Mac)
    */
   outlinesOn: boolean;
+  /**
+   * Les ombres au sol des décors par défaut (le réglage « Profil », hub-shadows.ts) :
+   * coupées sur téléphone, au contact sur tablette, au soleil sur ordinateur ; leur
+   * portée (px, effacées sur son dernier quart)
+   */
+  shadows: ShadowLevel;
+  shadowRange: number;
   /** The resolution (pixel ratio, at most the screen's): where it starts, its bounds */
   pixelRatio: number;
   minPixelRatio: number;
@@ -124,6 +132,8 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     rainImpacts: 64,
     rainImpactsOn: false,
     outlinesOn: false,
+    shadows: "off",
+    shadowRange: 600,
     pixelRatio: 1.25,
     minPixelRatio: 0.6,
     maxFps: 60,
@@ -157,6 +167,8 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     rainImpacts: 128,
     rainImpactsOn: true,
     outlinesOn: false,
+    shadows: "contact",
+    shadowRange: 800,
     pixelRatio: 1.5,
     minPixelRatio: 0.75,
     maxFps: 60,
@@ -190,6 +202,8 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     rainImpacts: 192,
     rainImpactsOn: true,
     outlinesOn: true,
+    shadows: "sun",
+    shadowRange: 1200,
     pixelRatio: 1.5,
     minPixelRatio: 0.85,
     maxFps: 0,
@@ -223,6 +237,8 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     rainImpacts: 256,
     rainImpactsOn: true,
     outlinesOn: true,
+    shadows: "sun",
+    shadowRange: 1500,
     pixelRatio: 2,
     minPixelRatio: 1,
     maxFps: 0,

@@ -397,6 +397,19 @@ export const ROWS: Record<SectionId, SettingRow[]> = {
       ],
     },
     {
+      key: "groundShadows",
+      kind: "choice",
+      icon: "sun",
+      name: "Ombres au sol",
+      sub: "Arbres, rochers, bâtiments · Contact : une tache dessous · Soleil : allongées selon l'heure · Profil : coupées sur téléphone, contact sur tablette",
+      options: [
+        { value: "profile", label: "Profil" },
+        { value: "off", label: "Non" },
+        { value: "contact", label: "Contact" },
+        { value: "sun", label: "Soleil" },
+      ],
+    },
+    {
       key: "menuMotion",
       kind: "toggle",
       icon: "move",

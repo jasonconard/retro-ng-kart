@@ -76,6 +76,8 @@ import { wakeMaterial, waterNodes } from "./hub-water.tsl";
 import { HUB_PROP_NODES } from "./hub-props.tsl";
 // (a cycle too: the paint's builder reads uniformOf, called once both are loaded)
 import { paintMaterial } from "./hub-paint.tsl";
+// (un cycle aussi : bareMaterial et uniformOf lus à la construction)
+import { shadowsMaterial } from "./hub-shadows.tsl";
 
 /*
  * The island's isolated materials in TSL: the race's dome (race/hub-dome.ts), the
@@ -547,4 +549,5 @@ export const HUB_NODE_MATERIALS: HubNodeMaterials = {
   water: waterNodes,
   wake: wakeMaterial,
   paint: paintMaterial,
+  shadows: shadowsMaterial,
 };

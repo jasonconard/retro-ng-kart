@@ -111,6 +111,7 @@ const EN_ROWS: Partial<Record<SettingRow["key"], string>> = {
   heatHaze: "Heat haze",
   drawStyle: "Drawn style",
   drawOutlines: "Drawn style outlines",
+  groundShadows: "Ground shadows",
   menuMotion: "Menu animations",
   speedEffect: "Speed effect",
   speedLines: "Speed lines",
@@ -154,6 +155,8 @@ const EN_CHOICES: Record<string, string> = {
   Grands: "Large",
   "Nord en haut": "North up",
   "Tourne avec le kart": "Turns with the kart",
+  Contact: "Contact",
+  Soleil: "Sun",
 };
 
 const byKey = (key: SettingRow["key"]) =>
