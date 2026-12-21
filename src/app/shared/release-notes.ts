@@ -15,6 +15,18 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.61",
+    date: "2026-12-21",
+    notes: [
+      "L'île change de style : aplats de couleur, ombres colorées, sol plus calme, eau en trois tons et contours dessinés. Le réglage « Style dessiné » permet de revenir au style classique.",
+      "Les arbres, les animaux et les décors sont redessinés, plus ronds et plus lisibles, et l'île est plus légère à afficher.",
+      "Quatre nouvelles régions à découvrir : la Bambouseraie, la Toundra aux aurores, la Côte de basalte et les Piliers de grès, chacune avec ses animaux, sa météo, ses lieux et ses trois défis.",
+      "L'île s'agrandit au sud : une nouvelle terre de piliers, de gorges, de cascades et de ponts de corde.",
+      "Wukong est désormais le boss de la Bambouseraie. Si vous l'aviez déjà réveillé ou battu, il le reste.",
+      "Les noms des défis ont le bon article, par exemple « Saut de l'Oratoire du Roi singe ».",
+    ],
+  },
+  {
     version: "0.1.60",
     date: "2026-12-21",
     notes: [
