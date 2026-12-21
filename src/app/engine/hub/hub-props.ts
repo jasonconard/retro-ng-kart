@@ -20536,6 +20536,17 @@ export const SILHOUETTE_ONLY: ReadonlySet<string> = new Set<string>([
   "trafficlight",
   "torch",
   "potager",
+  // (the sets of small pieces of wood and stone, planks, stakes and posts: the
+  // gardens' swings, benches and lines, the gala garden's statues, yews and urns,
+  // Skjaldvik's and Valhalla's palisades, racks and braziers, the woods' trunks and
+  // stumps, the wooden bridges and the piers; a line each, 3f)
+  "gardenprop",
+  "galaprop",
+  "vikingprop",
+  "nordprop",
+  "woodland",
+  "bridgewood",
+  "pier",
   // (the fences: their posts' corners and rails a line each; their silhouettes kept
   // against the ground and each other)
   "fence",
