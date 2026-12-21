@@ -20668,6 +20668,14 @@ export const SILHOUETTE_ONLY: ReadonlySet<string> = new Set<string>([
   // (the dead trees' bare limbs, the swamp trees' roots: each a line)
   "deadtree",
   "swamptree",
+  // (les feuillus : leurs couronnes en boules de 20 faces gardent un trait pâle à
+  // chaque arête (~42°, juste au-dessus du seuil) ; plus de faces coûteraient ~+180
+  // triangles par arbre, des milliers dans une forêt (3f, 3e passe) : la silhouette
+  // seule les efface pour rien, les traits entre deux boules et autour gardés)
+  "oak",
+  "birch",
+  "jungletree",
+  "sakura",
   // (the small creatures: each leg, ear, tail a line)
   "squirrel",
   "scorpion",
