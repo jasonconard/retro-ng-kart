@@ -266,6 +266,12 @@ export interface WaterNodeOptions {
   hole?: { center: Vector2; half: IUniform<number> };
   /** The chunks' facets: their `hubShore` attribute (WATER_VERTEX_SHORE) */
   vertexShore: boolean;
+  /**
+   * Le niveau de la mer (px, monde) : les facettes des morceaux à ce niveau sont la mer
+   * le long des côtes (le liseré du style dessiné de la mer), au-dessus des rivières et
+   * des lacs (le leur, plus fin)
+   */
+  seaLevel?: number;
 }
 
 /** The wake's uniforms (hub-wake.ts WakeRibbon) */

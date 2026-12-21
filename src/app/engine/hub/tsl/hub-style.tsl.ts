@@ -103,3 +103,45 @@ export function stylePalette(color: V3, palette: V4, amount: F): V3 {
   const toned = yellowed.mul(tint.div(dot(tint, luma))).mul(palette.z);
   return mix(color, toned, amount) as unknown as V3;
 }
+
+/** Les aplats de l'eau du style (hub-water.ts WATER_TSL.tones.style) */
+export interface StyleWaterBands {
+  lagoon: readonly number[];
+  open: readonly number[];
+  deep: readonly number[];
+  lagoonBand: number;
+  deepBand: number;
+  soft: number;
+}
+
+/**
+ * L'eau du style dessiné (étape 3d) en trois aplats doux selon la distance au rivage
+ * (`d`, px : + dans l'eau ; `dDeep` : la même, plus ondulée, pour le large) : le lagon
+ * turquoise le long des côtes, le bleu franc du large, le bleu profond loin des terres.
+ * `aa` : l'anticrénelage (px), le fondu jamais plus étroit. L'eau près (hub-water.tsl.ts)
+ * et l'eau lointaine (hub-ground.tsl.ts farWaterLit) : les mêmes couleurs
+ */
+export function styleWaterBands(
+  d: F,
+  dDeep: F,
+  aa: F,
+  bands: StyleWaterBands
+): V3 {
+  const v = (rgb: readonly number[]) => vec3(rgb[0], rgb[1], rgb[2]);
+  const soft = max(aa, float(bands.soft));
+  const open = smoothstep(
+    float(bands.lagoonBand).sub(soft),
+    float(bands.lagoonBand).add(soft),
+    d
+  );
+  const deep = smoothstep(
+    float(bands.deepBand).sub(soft.mul(4)),
+    float(bands.deepBand).add(soft.mul(4)),
+    dDeep
+  );
+  return mix(
+    mix(v(bands.lagoon), v(bands.open), open),
+    v(bands.deep),
+    deep
+  ) as unknown as V3;
+}

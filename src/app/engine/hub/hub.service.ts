@@ -11,7 +11,7 @@ import {
 } from "./hub-decals";
 import { decalSurface, HubAntiGravity } from "./hub-antigravity";
 import { WindInfo, weatherIcon, windInfo, windOnScreen } from "./hub-hud";
-import { HubWater } from "./hub-water";
+import { HubWater, showWaterStyle } from "./hub-water";
 import { setHubHeadlights } from "./hub-headlights";
 import {
   CRATER_FOG,
@@ -3600,21 +3600,26 @@ export class HubService implements HubDebugHost {
     ) {
       // The chase camera behind the kart (the close view: nearer, lower)
       const close = mode === "close";
+      // (une vue de debug « haute » : la caméra levée et reculée de `lift` px)
+      const lift = this.debugView?.lift ?? 0;
       const behind =
-        (close ? CLOSE_BACK : CAMERA_BACK) - (feel ? speedFx.recoil : 0);
+        (close ? CLOSE_BACK : CAMERA_BACK) -
+        (feel ? speedFx.recoil : 0) -
+        lift * 0.8;
       const lower = close ? CAMERA_HEIGHT - CLOSE_HEIGHT : 0;
       camera.position.x = obj.position.x + behind * cos * view;
       camera.position.y = obj.position.y + behind * sin * view;
-      camera.position.z = Math.max(
-        this.cameraGround + player.z - lower,
-        terrain.heightToward(
-          x,
-          y,
-          ground,
-          camera.position.x,
-          -camera.position.y
-        ) + CAMERA_GROUND_CLEARANCE
-      );
+      camera.position.z =
+        Math.max(
+          this.cameraGround + player.z - lower,
+          terrain.heightToward(
+            x,
+            y,
+            ground,
+            camera.position.x,
+            -camera.position.y
+          ) + CAMERA_GROUND_CLEARANCE
+        ) + lift;
       target.set(
         obj.position.x + CAMERA_FOCUS * cos * view,
         obj.position.y + CAMERA_FOCUS * sin * view,
@@ -4468,14 +4473,17 @@ export class HubService implements HubDebugHost {
 
   /** The heat haze forced (0..1; null: the lava's again) */
   /** Le style dessiné allumé ou éteint (le réglage) */
-  debugStyle(on: boolean, palette = true, ground = true): string {
+  debugStyle(on: boolean, palette = true, ground = true, water = true): string {
     this.settings.update({ drawStyle: !!on });
-    // (sans la palette : l'étape 3a seule ; sans le sol calmé : 3a et 3b seules)
+    // (sans la palette : l'étape 3a seule ; sans le sol calmé : 3a et 3b seules ;
+    // sans l'eau : 3a, 3b et 3c)
     applyHubPalettes(undefined, !palette);
     setHubGroundCalm(ground);
+    showWaterStyle(water);
     const without = [
       palette ? "" : "la palette",
       ground ? "" : "le sol calmé",
+      water ? "" : "l'eau",
     ].filter(Boolean);
     return `style dessiné : ${on ? "allumé" : "éteint"}${
       on && without.length > 0 ? ` (sans ${without.join(" ni ")})` : ""

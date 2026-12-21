@@ -1,5 +1,6 @@
 import { MathUtils, Vector4 } from "three";
 import { setHubPalette } from "./hub-light";
+import { setWaterStyle } from "./hub-water";
 import { daylightAt, twilightAt } from "./time-of-day";
 
 /*
@@ -30,6 +31,11 @@ import { daylightAt, twilightAt } from "./time-of-day";
  * Le sol calmé (étape 3c) : de grands aplats et quelques motifs francs au lieu du
  * grain fin, mêlé par uStyle.w × le calme du biome (hub-ground.ts, uGroundQ.z ;
  * hub/tsl/hub-ground.tsl.ts) : aucun uniforme de plus.
+ *
+ * L'eau et l'écume (étape 3d) : aplats selon la profondeur, liseré d'écume, vagues en
+ * traits, reflets en aplats, mêlés par la part de style de l'eau rangée dans
+ * uWaveCalm.w (hub-water.ts setWaterStyle ; hub/tsl/hub-water.tsl.ts) : aucun uniforme
+ * de plus.
  */
 
 /** Les ombres le jour : un bleu froid (la teinte, sa luminance ramenée à 1) */
@@ -75,6 +81,8 @@ const tint = new Vector4();
  */
 export function updateHubStyle(hour: number, on: boolean) {
   const style = HUB_STYLE.uStyle.value;
+  // (l'eau, étape 3d : sa part dans le tampon de l'eau)
+  setWaterStyle(on ? 1 : 0);
   if (!on) {
     style.set(1, 1, 1, 0);
     return;

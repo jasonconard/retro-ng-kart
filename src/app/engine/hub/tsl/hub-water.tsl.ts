@@ -51,6 +51,7 @@ import { WATER_TSL } from "../hub-water";
 import { hubBuildFunctions, hubTsl } from "./hub-functions.tsl";
 import { SHORE_EMPTY } from "./hub-ground.tsl";
 import { hubMisted } from "./hub-mist.tsl";
+import { styleWaterBands } from "./hub-style.tsl";
 import { bareMaterial, uniformOf } from "./hub-materials.tsl";
 import {
   followTexture,
@@ -73,6 +74,9 @@ import { keyByNodes } from "./node-key";
  * - wakeMaterial (hub-wake.ts): the ribbon's V, read at the center of its pixel-art
  *   cell by the derivatives;
  * The water's color under the island's mist (tsl/hub-mist.tsl.ts hubMisted).
+ * Le style dessiné (étape 3d, hub-water.ts) mêlé dans le même shader par uWaveCalm.w :
+ * les aplats selon la profondeur, le liseré d'écume, les vagues en traits, les reflets
+ * en aplats ; à 0, l'eau d'origine.
  *
  * WGSL's uniformity: the implicit texture reads and the derivatives all at the top
  * of the fragment, before any discard (taken last), the branches as selects.
@@ -271,6 +275,16 @@ function waterColor(
     ).toVar();
     const wCol = mix(v3(T.shallow), v3(T.open), wShallow).toVar();
     wCol.assign(mix(wCol, v3(T.deep), wDeep));
+    // (le style dessiné, étape 3d : sa part, 0 éteint ; ses aplats selon la profondeur)
+    const S = T.style;
+    const wStyle = inputs.calm.w.toVar() as unknown as F;
+    wCol.assign(
+      mix(
+        wCol,
+        styleWaterBands(wD.add(wWob.mul(2)), wD.add(wWob.mul(3)), wAa, S),
+        wStyle
+      )
+    );
     // (a lake of another tint: inside its box)
     const wMap = vec2(wP.x, wP.y.negate()).toVar() as unknown as V2;
     const wTintGlow = vec3(0).toVar();
@@ -295,7 +309,12 @@ function waterColor(
     const wFordG = inputs
       .shore(wP.add(vec2(wWob, wWob.negate()).mul(0.35)))
       .y.toVar();
-    const wFord = smoothstep(T.fordIn[0], T.fordIn[1], wFordG);
+    // (le style : leur bord plus fondu, les marches de la carte des rivages effacées)
+    const wFord = smoothstep(
+      mix(float(T.fordIn[0]), float(S.fordIn), wStyle),
+      T.fordIn[1],
+      wFordG
+    );
     const wFordCol = mix(
       v3(T.fordLimit),
       v3(T.fordEdge),
@@ -310,24 +329,63 @@ function waterColor(
     const wLap = float(0.5)
       .add(sin(wT.mul(1.1).add(waterNoise(wP.mul(0.004)).mul(6))).mul(0.5))
       .toVar();
-    const wLine = float(11).add(wLap.mul(16));
+    // (le style : un liseré plus large qui respire avec la vague, au bord en dentelle
+    // — un bruit fin qui dérive, effacé de loin : pas de scintillement)
+    const wLace = waterNoise(
+      wP.mul(0.11).add(vec2(wT.mul(0.21), wT.mul(-0.17)))
+    )
+      .sub(0.5)
+      .mul(S.foamLace * 2)
+      .mul(float(1).sub(smoothstep(1, 3, wAa)))
+      .mul(wStyle);
+    // (les rivières et les lacs : un liseré plus fin que celui de la mer ; les
+    // facettes des morceaux au niveau de la mer la longent : le sien)
+    const wSea = (
+      options.vertexShore
+        ? options.seaLevel === undefined
+          ? float(0)
+          : float(1).sub(
+              smoothstep(
+                options.seaLevel + S.seaAbove[0],
+                options.seaLevel + S.seaAbove[1],
+                world.z
+              )
+            )
+        : float(1)
+    ) as F;
+    const wRim = mix(
+      float(3.5),
+      mix(
+        float(S.foamInland).add(wLap.mul(S.foamInlandBreath)),
+        float(S.foamWidth).add(wLap.mul(S.foamBreath)),
+        wSea
+      ),
+      wStyle
+    ).toVar();
+    const wLine = float(11).add(wLap.mul(16)).add(wRim.sub(3.5));
     const wFoam = float(1).sub(
       smoothstep(
-        float(3.5).sub(wAa),
-        float(3.5).add(wAa),
-        wD.add(wWob.mul(0.15))
+        wRim.sub(wAa),
+        wRim.add(wAa),
+        wD.add(wWob.mul(mix(float(0.15), float(0.22), wStyle))).add(wLace)
       )
     );
+    const wRingHalf = mix(float(1.6), float(2.1), wStyle);
     const wRing = float(1)
       .sub(
         smoothstep(
-          float(1.6).sub(wAa),
-          float(1.6).add(wAa),
+          wRingHalf.sub(wAa),
+          wRingHalf.add(wAa),
           abs(wD.add(wWob.mul(0.2)).sub(wLine))
         )
       )
-      .mul(step(0.35, waterNoise(wP.mul(0.03).add(wT.mul(0.07)))))
-      .mul(float(1).sub(wLap.mul(0.6)));
+      .mul(
+        step(
+          mix(float(0.35), float(0.2), wStyle),
+          waterNoise(wP.mul(0.03).add(wT.mul(0.07)))
+        )
+      )
+      .mul(float(1).sub(wLap.mul(mix(float(0.6), float(0.35), wStyle))));
     // Foam patterns on the open water: cell edges drifting with the wind, broken
     const wQ = wP.mul(0.0085).sub(windDir.mul(wT).mul(0.05)).toVar();
     const wCell = floor(wQ).toVar();
@@ -358,16 +416,62 @@ function waterColor(
       )
       .mul(step(0.55, waterNoise(wP.mul(0.004).add(3))))
       .mul(0.45)
-      .mul(smoothstep(30, 90, wD));
+      .mul(smoothstep(30, 90, wD))
+      // (le style : des traits à leur place)
+      .mul(float(1).sub(wStyle));
+    // Le style : les vagues en traits au large, des arcs couchés en rangées décalées
+    // (une orientation fixe : le vent tourne, les traits ne pivotent pas), qui
+    // naissent, glissent et s'effacent ; effacés de loin (un pixel de l'écran plus
+    // large que leur épaisseur : pas de moiré), sur l'eau ouverte seulement
+    const wPix = length(fwidth(wP)).toVar();
+    const wAlong = wP.y.sub(wT.mul(S.strokeSpeed)).div(S.strokeCell[1]).toVar();
+    const wRow = floor(wAlong);
+    const wAcross = wP.x.div(S.strokeCell[0]).add(wRow.mul(0.5)).toVar();
+    const wId = vec2(floor(wAcross), wRow).toVar() as unknown as V2;
+    const wH1 = waterHash(wId).toVar();
+    const wH2 = waterHash(wId.add(31.7)).toVar();
+    const wLife = fract(wT.div(S.strokeCycle).add(wH2.mul(5.3)));
+    const wGrow = sin(wLife.mul(Math.PI)).toVar();
+    const wDu = fract(wAcross)
+      .sub(0.5)
+      .add(wH2.sub(0.5).mul(0.3))
+      .mul(S.strokeCell[0])
+      .toVar();
+    const wDv = fract(wAlong)
+      .sub(0.5)
+      .add(fract(wH1.mul(13.1)).sub(0.5).mul(0.35))
+      .mul(S.strokeCell[1]);
+    const wStrokeAa = max(wPix, 0.35);
+    const wHalfLen = wGrow.mul(S.strokeHalf);
+    const wStroke = float(1)
+      .sub(
+        smoothstep(
+          float(S.strokeThick).sub(wStrokeAa),
+          float(S.strokeThick).add(wStrokeAa),
+          abs(wDv.add(wDu.mul(wDu).mul(S.strokeBend)))
+        )
+      )
+      .mul(
+        float(1).sub(
+          smoothstep(wHalfLen.sub(wStrokeAa.mul(2)), wHalfLen, abs(wDu))
+        )
+      )
+      .mul(step(float(1).sub(S.strokeShare), wH1))
+      .mul(float(1).sub(smoothstep(S.strokeFar[0], S.strokeFar[1], wPix)))
+      .mul(smoothstep(30, 70, wD))
+      .mul(float(1).sub(night.mul(S.strokeNight)))
+      .mul(wStyle);
     // Foam on the waves' crests
+    // (le style : plus rare, les traits à côté)
+    const wCrestAt = mix(float(0.62), float(S.crest), wStyle);
     const wCrest = smoothstep(
-      0.62,
-      0.66,
+      wCrestAt,
+      mix(float(0.66), float(S.crest + 0.04), wStyle),
       crest.add(waterNoise(wP.mul(0.04)).sub(0.5).mul(0.3))
     );
     const wAll = max(
       max(wFoam, wRing),
-      max(wPattern.mul(float(1).sub(wDeep.mul(0.5))), wCrest)
+      max(wPattern.mul(float(1).sub(wDeep.mul(0.5))), max(wCrest, wStroke))
     ).toVar();
     // Two flat tones: the faces toward the sun lighter, a glint where it reflects
     const wN = normalize(cross(dFdx(world), dFdy(world))).toVar();
@@ -377,15 +481,39 @@ function waterColor(
       smoothstep(-0.03, 0.03, dot(wN.xy, wSunFlat)).mul(0.2)
     );
     const wView = normalize(cameraPosition.sub(world));
-    const wGlint = step(0.985, dot(reflect(sunDir.negate(), wN), wView))
+    const wMirror = dot(reflect(sunDir.negate(), wN), wView).toVar();
+    const wGlint = step(0.985, wMirror)
       .mul(step(0.6, waterNoise(wP.mul(0.08).add(wT.mul(0.6)))))
-      .mul(float(1).sub(night));
+      .mul(float(1).sub(night))
+      // (le style : des reflets en aplats plutôt que des paillettes)
+      .mul(float(1).sub(wStyle.mul(0.7)));
+    // Le style : les reflets en aplats, de larges taches plus claires du côté du
+    // soleil (son lobe, découpé par un bruit lent aux bords nets)
+    const wSheenAa = max(fwidth(wMirror), 0.004);
+    const wSheen = smoothstep(
+      float(S.sheenLobe[0]).sub(wSheenAa),
+      float(S.sheenLobe[1]).add(wSheenAa),
+      wMirror
+    )
+      .mul(
+        smoothstep(
+          0.47,
+          0.53,
+          waterNoise(wP.mul(0.018).add(vec2(wT.mul(0.05), wT.mul(0.03))))
+        )
+      )
+      .mul(float(1).sub(night))
+      .mul(wStyle.mul(S.sheenAmount))
+      .toVar();
     const wLight = (L.uAmbient as V3)
       .add(sunColor.mul(max(sunDir.z, 0)).mul(wTone))
       .add((L.uMoonColor as V3).mul(max((L.uMoonDir as V3).z, 0)))
       .add(fn.hubGlowAt(world, night))
       .toVar();
     const wOut = wCol.mul(wLight).mul(1.15).toVar();
+    wOut.assign(
+      mix(wOut, wOut.mul(S.sheenGain).add(sunColor.mul(0.06)), wSheen)
+    );
     const wFoamCol = vec3(0.95, 0.98, 1).mul(
       max(wLight, vec3(float(0.25).add(night.mul(0.15))))
     );

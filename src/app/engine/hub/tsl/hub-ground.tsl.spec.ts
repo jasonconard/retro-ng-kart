@@ -312,6 +312,16 @@ describe("the island's ground in TSL (step 4)", () => {
           expect(overBudget(budget)).toEqual([]);
         }
       });
+
+      it(`l'eau lointaine lit la part de style de l'eau (étape 3d) dans le même shader (${backend})`, () => {
+        const { fragment, budget } = compileMaterial(
+          groundMaterial("far"),
+          chunkBox(),
+          backend
+        );
+        expect(fragment).toMatch(/uWaveCalm/);
+        expect(overBudget(budget)).toEqual([]);
+      });
     }
   });
 });

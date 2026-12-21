@@ -65,6 +65,7 @@ import { FAR_WATER } from "../hub-water";
 import { NO_BIOME } from "../island";
 import { GRAIN_ALONG } from "../../world/lowpoly";
 import { chainHubLit, flat, hubModel } from "./hub-lit.tsl";
+import { styleWaterBands } from "./hub-style.tsl";
 import { hubUniforms } from "./hub-uniforms.tsl";
 import {
   GlslUniform,
@@ -794,6 +795,13 @@ export function farWaterLit(): HubLitExtra {
       ).toVar() as unknown as V3;
       fCol.assign(
         mix(fCol, v3(T.deep), smoothstep(T.openBand - 40, T.openBand + 40, fD))
+      );
+      // (le style dessiné, étape 3d : les aplats de l'eau près, par la part de style de
+      // l'eau, uWaveCalm.w ; 0 éteint)
+      const fStyle = (sharedUniform("uWaveCalm", U.uWaveCalm) as unknown as V4)
+        .w;
+      fCol.assign(
+        mix(fCol, styleWaterBands(fD, fD, float(0), T.style), fStyle)
       );
       for (let k = 0; k < T.tints; k++) {
         const box = at<V4>(tinted, int(k) as unknown as I);

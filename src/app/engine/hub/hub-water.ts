@@ -77,6 +77,64 @@ const WAVE_HEIGHT = 5.5;
  */
 export const WAVE_CALM: readonly [number, number] = [24, 120];
 
+/*
+ * Le style dessiné (étape 3d : hub-style.ts), l'eau vers l'illustration de référence :
+ * - trois aplats doux selon la distance au rivage : un lagon turquoise le long des
+ *   côtes, le bleu franc du large, le bleu profond loin des terres ;
+ * - un liseré d'écume plus large le long des rivages, au bord en dentelle, qui respire
+ *   doucement avec la vague (sa ligne qui va et vient plus continue) ;
+ * - au large, des vagues en petits traits (des arcs couchés en travers du vent, qui
+ *   naissent, glissent avec lui et s'effacent) au lieu des cellules d'écume ;
+ * - des reflets en aplats : de larges taches plus claires du côté du soleil plutôt que
+ *   des paillettes.
+ * Mêlé par la part de style de l'eau (uWaveCalm.w : 0 éteint, 1 allumé ; setWaterStyle)
+ * dans les mêmes shaders : rien à recompiler en basculant, l'eau d'origine au bit près
+ * éteint. Ni la glace (le sol), ni la lave, ni les cascades (leur propre matériau).
+ */
+/** Les aplats du style (linéaire) : le lagon, le large, le profond */
+const STYLE_LAGOON_RGB = [0.07, 0.62, 0.6] as const;
+const STYLE_OPEN_RGB = [0.022, 0.29, 0.62] as const;
+const STYLE_DEEP_RGB = [0.01, 0.115, 0.38] as const;
+/** Leurs limites (px du rivage), la largeur de leur fondu (px) */
+const STYLE_LAGOON_BAND = 64;
+const STYLE_DEEP_BAND = 300;
+const STYLE_BAND_SOFT = 14;
+/** Le liseré d'écume du style : sa largeur (px), sa dentelle (px), sa respiration */
+const STYLE_FOAM_WIDTH = 9;
+const STYLE_FOAM_LACE = 4;
+const STYLE_FOAM_BREATH = 2.5;
+/** Celui des rivières et des lacs (les facettes d'eau des morceaux), plus fin */
+const STYLE_FOAM_INLAND = 5.5;
+const STYLE_FOAM_INLAND_BREATH = 1.5;
+/** La mer le long des côtes : jusqu'à tant de px au-dessus de son niveau (fondu) */
+const STYLE_SEA_ABOVE = [1.5, 4] as const;
+/**
+ * Les vagues en traits : la cellule de chacun (px, en travers du vent puis le long),
+ * la part des cellules qui en ont un, sa demi-longueur et sa demi-épaisseur (px), sa
+ * courbure, sa vitesse avec le vent (px/s), son cycle (s), leur fondu de loin (la
+ * taille d'un pixel de l'écran en px de carte : plus de moiré), leur part la nuit
+ */
+const STYLE_STROKE_CELL = [86, 46] as const;
+const STYLE_STROKE_SHARE = 0.35;
+const STYLE_STROKE_HALF = 15;
+const STYLE_STROKE_THICK = 1.15;
+const STYLE_STROKE_BEND = 0.014;
+const STYLE_STROKE_SPEED = 7;
+const STYLE_STROKE_CYCLE = 7;
+const STYLE_STROKE_FAR = [0.7, 1.6] as const;
+const STYLE_STROKE_NIGHT = 0.5;
+/**
+ * Le bord des hauts-fonds plus fondu (le début de leur couleur : FORD_IN[0] sans le
+ * style ; jamais avant mi-chemin d'un point profond, là où le kart tombe : 0,29)
+ */
+const STYLE_FORD_IN = 0.3;
+/** L'écume des crêtes plus rare (son seuil : 0,62 sans le style) */
+const STYLE_CREST = 0.7;
+/** Les reflets en aplats : le lobe du soleil (cosinus), leur part, leur éclat */
+const STYLE_SHEEN_LOBE = [0.9, 0.925] as const;
+const STYLE_SHEEN_AMOUNT = 0.55;
+const STYLE_SHEEN_GAIN = 1.3;
+
 export interface HubWaterGridOptions {
   /** The waves' grid: half its side (px), its cell (px) */
   half: number;
@@ -93,7 +151,10 @@ const WATER_UNIFORMS = {
   uShoreUnit: { value: 1 },
   /** Where the waves fade out (px from the camera) */
   uWaveFar: { value: 1500 },
-  /** The waves calmed around the kart: its world xy, how much (0..1), unused */
+  /**
+   * The waves calmed around the kart: its world xy, how much (0..1) ; w : la part du
+   * style dessiné de l'eau (étape 3d, 0 éteint ; setWaterStyle)
+   */
   uWaveCalm: { value: new Vector4(0, 0, 0, 0) },
   /**
    * The waters of another tint (island.json's `waterTints`, the first WATER_TINTS:
@@ -153,6 +214,8 @@ export const FAR_WATER = {
     uShoreUnit: WATER_UNIFORMS.uShoreUnit,
     uWaterTintBox: WATER_UNIFORMS.uWaterTintBox,
     uWaterTint: WATER_UNIFORMS.uWaterTint,
+    /** (w : la part du style dessiné de l'eau, étape 3d) */
+    uWaveCalm: WATER_UNIFORMS.uWaveCalm,
   },
   /** Its numbers (rounded: hub/tsl/hub-ground.tsl.ts farWaterLit) */
   tones: {
@@ -173,6 +236,14 @@ export const FAR_WATER = {
     ],
     pebbles: Number(FAR_PEBBLES.toFixed(3)),
     gain: Number(FAR_GAIN.toFixed(2)),
+    style: {
+      lagoon: STYLE_LAGOON_RGB,
+      open: STYLE_OPEN_RGB,
+      deep: STYLE_DEEP_RGB,
+      lagoonBand: STYLE_LAGOON_BAND,
+      deepBand: STYLE_DEEP_BAND,
+      soft: STYLE_BAND_SOFT,
+    },
   },
 };
 
@@ -196,8 +267,52 @@ export const WATER_TSL = {
     tintGlow: TINT_GLOW,
     waveHeight: WAVE_HEIGHT,
     waveCalm: WAVE_CALM,
+    style: {
+      lagoon: STYLE_LAGOON_RGB,
+      open: STYLE_OPEN_RGB,
+      deep: STYLE_DEEP_RGB,
+      lagoonBand: STYLE_LAGOON_BAND,
+      deepBand: STYLE_DEEP_BAND,
+      soft: STYLE_BAND_SOFT,
+      foamWidth: STYLE_FOAM_WIDTH,
+      foamLace: STYLE_FOAM_LACE,
+      foamBreath: STYLE_FOAM_BREATH,
+      foamInland: STYLE_FOAM_INLAND,
+      foamInlandBreath: STYLE_FOAM_INLAND_BREATH,
+      seaAbove: STYLE_SEA_ABOVE,
+      strokeCell: STYLE_STROKE_CELL,
+      strokeShare: STYLE_STROKE_SHARE,
+      strokeHalf: STYLE_STROKE_HALF,
+      strokeThick: STYLE_STROKE_THICK,
+      strokeBend: STYLE_STROKE_BEND,
+      strokeSpeed: STYLE_STROKE_SPEED,
+      strokeCycle: STYLE_STROKE_CYCLE,
+      strokeFar: STYLE_STROKE_FAR,
+      strokeNight: STYLE_STROKE_NIGHT,
+      sheenLobe: STYLE_SHEEN_LOBE,
+      sheenAmount: STYLE_SHEEN_AMOUNT,
+      sheenGain: STYLE_SHEEN_GAIN,
+      crest: STYLE_CREST,
+      fordIn: STYLE_FORD_IN,
+    },
   },
 };
+
+/** Le style dessiné de l'eau montré ou non (hubDebug.style : comparer sans l'étape 3d) */
+let waterStyleShown = true;
+
+/**
+ * La part du style dessiné de l'eau (étape 3d) : 0 éteint, 1 allumé (hub-style.ts
+ * updateHubStyle, à chaque image) ; un nombre dans un vecteur déjà lu, rien à compiler
+ */
+export function setWaterStyle(amount: number) {
+  WATER_UNIFORMS.uWaveCalm.value.w = waterStyleShown ? amount : 0;
+}
+
+/** L'étape 3d montrée ou ôtée (hubDebug.style(true, true, true, false)) */
+export function showWaterStyle(on: boolean) {
+  waterStyleShown = on;
+}
 
 /**
  * A water material: the waves on (the sea's grid) or off (the plane, rivers, lakes);
@@ -206,7 +321,8 @@ export const WATER_TSL = {
 function waterMaterial(
   waves: boolean,
   hole?: { center: Vector2; half: { value: number } },
-  vertexShore = false
+  vertexShore = false,
+  seaLevel?: number
 ): MeshBasicMaterial {
   // (the chunks' facets wind clockwise seen from above (their y flipped): both sides)
   const material = new MeshBasicMaterial({
@@ -214,7 +330,7 @@ function waterMaterial(
     side: vertexShore ? DoubleSide : FrontSide,
   });
   // (its look in the material's node slots)
-  hubNodes()?.water(material, { waves, hole, vertexShore });
+  hubNodes()?.water(material, { waves, hole, vertexShore, seaLevel });
   return material;
 }
 
@@ -299,7 +415,7 @@ export function seaWaveDrop(
 
 export class HubWater {
   /** For the chunks' river and lake facets (no waves) */
-  readonly material = waterMaterial(false, undefined, true);
+  readonly material: MeshBasicMaterial;
   private readonly seaMaterial: MeshBasicMaterial;
   private readonly planeMaterial: MeshBasicMaterial;
   private readonly waves: Mesh;
@@ -324,6 +440,7 @@ export class HubWater {
     planeSize: number,
     options: HubWaterGridOptions
   ) {
+    this.material = waterMaterial(false, undefined, true, level);
     const stride = info.shoreStride ?? 2;
     const scale = info.shoreScale ?? 4;
     const texture = new TextureLoader().load(shoreUrl, (loaded) =>
@@ -432,7 +549,9 @@ export class HubWater {
    * every frame, out at sea
    */
   calm(x: number, y: number, share: number) {
-    WATER_UNIFORMS.uWaveCalm.value.set(x, -y, share, 0);
+    // (w : la part du style, gardée)
+    const c = WATER_UNIFORMS.uWaveCalm.value;
+    c.set(x, -y, share, c.w);
   }
 
   /** The water's clock set (the debug views: the same waves and foam each capture) */

@@ -11,7 +11,14 @@ import {
 import { afterEach, describe, expect, it } from "vitest";
 import { setHubNodes } from "../hub-node-materials";
 import { WakeRibbon } from "../hub-wake";
-import { HubWater } from "../hub-water";
+import {
+  FAR_WATER,
+  HubWater,
+  WATER_TSL,
+  setWaterStyle,
+  showWaterStyle,
+} from "../hub-water";
+import { updateHubStyle } from "../hub-style";
 import type { IslandInfo } from "../island";
 import { HUB_NODE_MATERIALS } from "./hub-materials.tsl";
 import { overBudget } from "./tsl-budget";
@@ -187,6 +194,93 @@ describe("the island's water, wake and mist in TSL (step 5)", () => {
       expect(out.fragment).toMatch(/uMistDrift/);
       expect(out.fragment).toMatch(/uMistColor/);
       expect(overBudget(out.budget)).toEqual([]);
+    });
+  });
+
+  describe("l'eau du style dessiné (étape 3d)", () => {
+    const calm = WATER_TSL.uniforms.uWaveCalm.value;
+    afterEach(() => {
+      showWaterStyle(true);
+      updateHubStyle(12, false);
+    });
+
+    it("est éteinte avec le style (uWaveCalm.w à 0 : mix(ancienne, stylée, 0), l'eau d'origine)", () => {
+      updateHubStyle(12, true);
+      expect(calm.w).toBe(1);
+      updateHubStyle(12, false);
+      expect(calm.w).toBe(0);
+    });
+
+    it("garde sa part quand les vagues se calment autour du kart (le même vecteur)", () => {
+      const made = new HubWater(
+        {
+          cols: 64,
+          rows: 64,
+          cell: 32,
+          waterTints: [],
+        } as unknown as IslandInfo,
+        "data:,",
+        new Object3D(),
+        new Object3D(),
+        0,
+        4000,
+        { half: 400, cell: 40 }
+      );
+      setWaterStyle(1);
+      made.calm(100, 200, 0.5);
+      expect(calm.toArray()).toEqual([100, -200, 0.5, 1]);
+      made.dispose();
+    });
+
+    it("s'ôte pour comparer (hubDebug.style(true, true, true, false)), le reste du style gardé", () => {
+      showWaterStyle(false);
+      updateHubStyle(12, true);
+      expect(calm.w).toBe(0);
+      showWaterStyle(true);
+      updateHubStyle(12, true);
+      expect(calm.w).toBe(1);
+    });
+
+    it("a ses aplats du turquoise au bleu profond, l'eau lointaine les mêmes", () => {
+      const S = WATER_TSL.tones.style;
+      const luma = (rgb: readonly number[]) =>
+        0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
+      expect(luma(S.lagoon)).toBeGreaterThan(luma(S.open));
+      expect(luma(S.open)).toBeGreaterThan(luma(S.deep));
+      // (turquoise : du vert ; le large et le profond : bleus)
+      expect(S.lagoon[1]).toBeGreaterThan(S.lagoon[2] * 0.85);
+      expect(S.deep[2]).toBeGreaterThan(S.deep[1] * 2);
+      expect(S.lagoonBand).toBeLessThan(S.deepBand);
+      expect(FAR_WATER.tones.style).toMatchObject({
+        lagoon: S.lagoon,
+        open: S.open,
+        deep: S.deep,
+        lagoonBand: S.lagoonBand,
+        deepBand: S.deepBand,
+      });
+    });
+
+    it("garde des traits plus épais que leur fondu de loin (pas de moiré)", () => {
+      const S = WATER_TSL.tones.style;
+      expect(S.strokeFar[0]).toBeLessThan(S.strokeThick);
+      expect(S.strokeHalf * 2).toBeLessThan(S.strokeCell[0]);
+    });
+
+    describe.each(BACKENDS)("compilée pour %s", (backend) => {
+      it("la mer, le large, les rivières lisent sa part dans le même shader, dans le budget", () => {
+        setHubNodes(HUB_NODE_MATERIALS);
+        const { rivers, sea, plane } = water();
+        setHubNodes(null);
+        for (const [material, geometry] of [
+          [sea, new PlaneGeometry(100, 100)],
+          [plane, new PlaneGeometry(100, 100)],
+          [rivers, riverGeometry()],
+        ] as const) {
+          const out = compileMaterial(material, geometry, backend);
+          expect(out.fragment).toMatch(/uWaveCalm/);
+          expect(overBudget(out.budget)).toEqual([]);
+        }
+      });
     });
   });
 });
