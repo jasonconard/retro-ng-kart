@@ -108,9 +108,12 @@ type V4 = Node<"vec4">;
  * le même shader, 0 éteint (l'ancien sol au bit près), rien à recompiler.
  */
 
-/** Les taches sèches / claires et grasses / sombres : des bords nets mais doux */
-export const CALM_DRY = [0.53, 0.61] as const;
-export const CALM_LUSH = [0.56, 0.64] as const;
+/**
+ * Les taches sèches / claires et grasses / sombres : des aplats aux bords fondus (un
+ * passage progressif à hauteur de kart, plus court que le fondu d'origine, 0,30)
+ */
+export const CALM_DRY = [0.48, 0.66] as const;
+export const CALM_LUSH = [0.51, 0.69] as const;
 /** Le grain : seule l'échelle moyenne (~300 px), faible : de grandes taches douces */
 export const CALM_GRAIN = 0.3;
 /**
@@ -322,7 +325,7 @@ function groundAlbedo(mode: HubGroundMode, input: HubLitAlbedoIn) {
   // (le sol calmé du style dessiné : 0 éteint)
   const gCalm = uStyle.w.mul(gQ.z).toVar() as unknown as F;
   // Dry / light and lush / dark patches (large, broken by the mid scale); calmed:
-  // their edges crisp (flat patches), the same coverage
+  // flatter patches, their edges blended, the same coverage
   const gDryV = gL.x.mul(0.65).add(gM.x.mul(0.35)).toVar() as unknown as F;
   const gLushV = gL.w.mul(0.6).add(gL.y.mul(0.4)).toVar() as unknown as F;
   const gDry = mix(
