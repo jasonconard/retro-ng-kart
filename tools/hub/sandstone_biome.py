@@ -120,6 +120,9 @@ CLEFT = [(1488, 1234), (1498, 1245), (1506, 1256)]
 CLEFT_HALF = 2.4
 CLEFT_DEEP = 70.0
 CLEFT_LIP = (9.0, 4.0)
+#: La largeur de ses parois (cellules : presque une marche, chaque facette qui touche
+#: le haut et le bas à plus de 55°, toute en roche)
+CLEFT_WALL = 0.3
 #: Les ruisseaux du plateau qui tombent en cascades : leur ligne (cellules, de la
 #: source à la gorge), le rayon de leur source (cellules), la demi-largeur de leur
 #: eau, de leur lit (cellules), leur eau sous le plateau (px)
@@ -321,7 +324,12 @@ def raise_land(h, fin, names, cell, seed):
     # (son fond remonte au plateau à ses deux bouts : on en ressort en roulant)
     _, _, c_along = _corridor([(x, y, 0) for x, y in CLEFT], X, Y)
     deep = CLEFT_DEEP * np.clip(np.sin(np.pi * c_along) * 1.6, 0, 1)
-    g = np.where(cd < CLEFT_HALF, g - deep * _smoothstep((CLEFT_HALF - cd) / 0.8), g)
+    # (ses parois presque à pic, sans arrondi en haut ni en bas : un arrondi laissait
+    # sous le bord des facettes à 40-55°, mi-herbe mi-roche sous la lumière du sol
+    # (hub-ground : la roche des pentes fondue de 40 à 55°), une bande verte
+    # translucide le long de la paroi)
+    g = np.where(cd < CLEFT_HALF,
+                 g - deep * np.clip((CLEFT_HALF - cd) / CLEFT_WALL, 0, 1), g)
     # (les points seuls d'un bord à pic ramenés près de leurs voisins : pas de colonne)
     from gorge import despike
     g = np.where(new, despike(np.where(land, g, hw), new), g)
