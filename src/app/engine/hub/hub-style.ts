@@ -146,6 +146,8 @@ export const STYLE_PALETTES: Readonly<Record<string, StylePalette>> = {
   crystalwaste: palette(1.2, -0.02),
   forgevalley: palette(1.2, 0.04),
   helcrater: palette(1.15, 0),
+  // (la bambouseraie : un vert de jade franc, à peine jauni, un peu plus sombre)
+  bamboo: palette(1.22, 0.01, 0.98, 0.15),
 };
 
 /** La palette d'un biome par son identifiant (neutre : inconnu) */

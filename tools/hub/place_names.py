@@ -112,7 +112,7 @@ ROOTS = {
 # A biome's roots (island.json's biome ids)
 BIOME_GROUP = {
     "meadow": "campagne", "wasteland": "marais", "forest": "bois", "mushroom": "bois",
-    "sakura": "sakura", "taiga": "nord", "helcrater": "nord", "rock": "montagne", "snow": "montagne",
+    "sakura": "sakura", "bamboo": "sakura", "taiga": "nord", "helcrater": "nord", "rock": "montagne", "snow": "montagne",
     "jungle": "jungle", "volcano": "jungle", "forgevalley": "jungle",
     "desert": "desert", "gorge": "desert", "redcanyon": "desert",
     "crystalwaste": "desert", "swamp": "marais", "beach": "cote", "sea": "cote",
@@ -173,6 +173,11 @@ AREAS = {
 # and on the signposts): no place of their own; their root drawn all the same, their
 # number kept (the other places keep their names and their ids)
 AREA_SITES = ("gorge",)
+# The biomes cut out of an area's biome after the fact, counted in it for its place
+# (its deepest point, its extents; the HUD tells them apart by the kart's own biome):
+# the bamboo grove repainted over the sakura hills (bamboo_biome.py) leaves the sakura
+# hills' area where it was (its id, its name in src/data/lieux.json, its order)
+AREA_WITH = {"sakura": ("bamboo",)}
 # An area this big at least (cells) is named
 AREA_MIN = 9000
 # The named areas' extents, exported for the HUD (the kart in an area: its name, not
@@ -414,7 +419,8 @@ def find_places(info, heights, attrs, biomes, props, landmarks):
     for b, word in list(AREAS.items()) + [("volcano", None)]:
         if b not in names:
             continue
-        lab, count = ndimage.label(biomes == names.index(b))
+        lab, count = ndimage.label(np.isin(biomes, [names.index(b)] + [
+            names.index(w) for w in AREA_WITH.get(b, ()) if w in names]))
         sizes = ndimage.sum(np.ones_like(lab), lab, range(1, count + 1))
         for k in np.argsort(-sizes):
             if sizes[k] < (AREA_MIN if word else 2000):

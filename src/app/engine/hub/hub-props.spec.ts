@@ -347,13 +347,19 @@ describe("hub props: the wildlife", () => {
       );
       total += triangles;
     }
-    expect(Object.keys(WILDLIFE).length).toBe(30);
+    expect(Object.keys(WILDLIFE).length).toBe(32);
+    // (the bamboo grove's red panda, its three cranes: light, legs in the body)
+    const tris = (type: string) =>
+      propModel(type)!.getAttribute("position").count / 3;
+    expect(tris("redpanda")).toBeLessThanOrEqual(250);
+    expect(tris("crane")).toBeLessThanOrEqual(400);
     // (29 species: the Mars creatures, the north mountain's yaks, wolves and eagle,
     // the north-west heights' macaques, the open lands' ducks and the poorest biomes'
     // pigeons, salamander and snail the last ones, ~170 and ~280 for their three;
     // 3 879 before the last three, ~270 for them: a flock of three pigeons, 111;
-    // then the mushroom forest's treant, 478)
-    expect(total).toBeLessThan(4700);
+    // then the mushroom forest's treant, 478; 4 636 before the bamboo grove's red
+    // panda, 164, and its three cranes, 246)
+    expect(total).toBeLessThan(5100);
   });
 });
 

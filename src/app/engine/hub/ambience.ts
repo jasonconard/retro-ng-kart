@@ -55,6 +55,7 @@ export const BIOME_AMBIENCE: Record<
   meadow: { day: "wind", night: true },
   forest: { day: "forest", night: true },
   sakura: { day: "forest", night: true },
+  bamboo: { day: "forest", night: true },
   taiga: { day: "forest", night: false },
   mushroom: { day: "forest", night: true },
   swamp: { day: "jungle", night: false },

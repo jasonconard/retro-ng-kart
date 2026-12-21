@@ -15,7 +15,7 @@ of the code. Run it with the project's venv:
 Scale: 28 672 x 20 480 map px, a 1792 x 1280 grid of 16 px cells (`CELL`, the terrain's
 facets), heights up to `HEIGHT_MAX` 900 px for 1.0 (the volcano goes above: 1 484 px
 today). A kart goes ~1.4 px/tick at 100cc (84 px/s), ~1.6 at 150cc: ~5.5 min west to
-east. Today's export: 20 biomes, 44 448 props, 72 % land.
+east. Today's export: 21 biomes, 49 230 props, 72 % land.
 
 ## Generation
 
@@ -3009,6 +3009,60 @@ shrine at (3 104, 5 281); 856 giant clumps (387 in the wall), 249 `bamboo`, 91 f
 garlands (224 lanterns), 14 posts along the trail, 2 before the shrine. ~500 000
 triangles and 109 draw calls in view by the shrine (PC profile; the lanterns two
 meshes of their own).
+
+### The bamboo grove's biome (`bamboo_biome.py`)
+
+Step 4 of the graphics roadmap (the new biomes, each a whole zone): Wukong's bamboo
+forest becomes a biome of its own, `bamboo` (« Bambouseraie »), the LAST of `BIOMES`
+(the others keep their index; 21 biomes, the phones' limit ~30). No seed: a part of the
+sakura hills repainted round his clearing after everything else (the export, after the
+hint steles, the last of the props): the island keeps its size, its roads, its places,
+and every other prop stays where it was (checked: an export before and after differs
+only inside the zone's box: its biome bytes, its props, the 141 height points of its
+discoveries' platforms; island.json's biome list, the maps).
+
+- `zone` (SEED + 9200): the sakura cells within a wobbly disc round the clearing
+  (ZONE_RADIUS 1 500 px, harmonics 2 to 6 of ZONE_WOBBLE, a slow grain), stopped by the
+  roads (the main road east of the clearing), SITE_AWAY from the sites and SQUARE_AWAY
+  from the circuits' squares; the piece holding the clearing, its holes filled, its
+  edges smoothed (SMOOTH cells).
+- `paint`: those cells get `bamboo` (fin["biome"]: the maps; the exported biomes: the
+  regions). The engine's: hub-ground.ts LOOKS (a dark fresh forest floor, jade, straw
+  specks of fallen leaves), hub-style.ts STYLE_PALETTES (drawn style), hub-grass.ts (a
+  low sparse grass, a clump in six yellowed), ambience.ts (the forest's loop, the
+  crickets at night), hub-weather-catalog.ts (misty mornings, drizzle, fireflies).
+- `dress` (SEED + 9201, drawn by place: local_random.py): the cherry trees, flowers,
+  bushes and grass props removed (kept at its edge, mixing over EDGE_MIX px); a bamboo
+  forest on a jittered grid (PLANT_STEP px) beyond the clearing's own forest
+  (GROVE_FOREST px): giant clumps (`bamboogrove` 1), `bamboo`, ferns, mossy rocks
+  (`rock` hue 7, PROP_TINTS), denser away from the edge (FILL, DEPTH), glades where a
+  slow noise falls under CLEARING; off the roads and trails (ROAD_CLEAR), the water,
+  anything built (BUILT_CLEAR).
+- `places`: the zone's discoveries (carnet-catalog.ts, region « bambou »), at fixed
+  points, each on a platform levelled into the slope (never the water, a road, a
+  circuit), its plants cleared: « Fontaine des Moines » (3 950, 6 300: highsite's
+  fountain, a bamboo fence, stone lanterns, lantern posts), « Oratoire du Roi singe »
+  (4 100, 4 480, on the north knoll: highsite's shrine, stone lanterns, a cairn,
+  rubble), « Allée des Lanternes » (ALLEY, (2 660, 6 140) to (2 950, 6 300): a stone
+  lantern pair every ALLEY_STEP px, fences, a torii at each end). With the clearing
+  (« Clairière des bambous », its id `bambouseraie` kept), the zone's 4 places; its
+  challenges (challenge-catalog.ts) start from the three new ones (the clearing kept
+  as the sakura time trial's start: those challenges unchanged).
+- `fauna` (SEED + 9204): red pandas (`redpanda`, PANDAS: in the undergrowth) and
+  cranes (`crane`, three each, CRANES: in the glades), hub-wildlife.ts: the red panda
+  trots with the fox's motion, the cranes peck with the flamingos' (the same motion
+  text: no shader nor pipeline of their own).
+- place_names.py: `bamboo` draws from the sakura's roots (BIOME_GROUP); the sakura
+  hills' area counted with the bamboo cells for its place (AREA_WITH): its id, its
+  name, its order unchanged (src/data/lieux.json names the areas by id). The HUD reads
+  « Bambouseraie » (its biome's name) on the bamboo cells.
+- `check` (check_island.py, « bamboo biome »): one piece of at least ZONE_MIN cells
+  round the clearing, no cherry tree in its core (CORE px), its discoveries' pieces,
+  the alley's lanterns, its animals in the biome, off the roads and the water.
+
+Today: 20 104 cells, x 2 080–4 672, y 3 840–6 848; 345 sakura plants removed; 359
+giant clumps, 529 `bamboo`, 497 ferns, 58 mossy rocks planted; 41 pieces for the
+discoveries; 8 red pandas, 6 groups of cranes.
 
 ### The hint steles (`hint_steles.py`)
 

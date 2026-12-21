@@ -567,6 +567,8 @@ const PROP_TINTS: typeof DETAIL_TINTS = {
     // (Gorge rouage's brown sandstone, its cliffs' feet: gorge.py; the red 2 was
     // too bright an orange in the sun)
     [1.28, 0.78, 0.57],
+    // (moussu, vert gris : la bambouseraie, bamboo_biome.py)
+    [0.82, 1.08, 0.7],
   ],
   boulder: [
     [1, 1, 1],
@@ -20294,6 +20296,9 @@ export const SILHOUETTE_ONLY: ReadonlySet<string> = new Set<string>([
   "dipper",
   "falcon",
   "marsbot",
+  // (la bambouseraie : le panda roux, les grues)
+  "redpanda",
+  "crane",
 ]);
 
 /** The prop types whose material reads the pixel-art grain (hub-materials.ts) */

@@ -75,6 +75,7 @@ from crystal_trails import lay_crystal_trails
 from crystal_waste import carve_crystal_waste, place_crystal_waste_props
 from desert_sites import place_desert_sites
 from boss_arenas import place_boss_arenas
+import bamboo_biome
 from bamboo_grove import decal as grove_decal, light as grove_light, plan as plan_grove
 from hint_steles import place_hint_steles
 from dino_egg import place_dino_egg
@@ -281,6 +282,10 @@ BIOMES = {
     # (Valhalla's crater: its dark rock, laid with its circuit, valhalla_crater.py, no
     # seed)
     "helcrater": (52, 56, 70),
+    # (the bamboo grove round Wukong's clearing: a part of the sakura hills repainted
+    # after everything else, bamboo_biome.py, no seed; last: the others keep their
+    # index)
+    "bamboo": (92, 138, 86),
 }
 SEEDS = [
     ("city", 0.12, 0.52), ("city", 0.13, 0.63),
@@ -1268,7 +1273,8 @@ GROUND = {"sea": 0, "beach": 0.85, "city": 1.0, "meadow": 0.92, "forest": 0.9,
           "sakura": 0.92, "taiga": 0.9, "rock": 0.9, "snow": 0.82, "jungle": 0.86,
           "volcano": 0.86, "desert": 0.84, "swamp": 0.78, "wasteland": 0.9,
           "mushroom": 0.88, "gorge": 0.9, "redcanyon": 0.86,
-          "crystalwaste": 0.9, "forgevalley": 0.9, "helcrater": 0.9}
+          "crystalwaste": 0.9, "forgevalley": 0.9, "helcrater": 0.9,
+          "bamboo": 0.9}
 BIOME_LABELS = {"sea": "Mer", "beach": "Plage", "city": "Ville", "meadow": "Prairie",
                 "forest": "Forêt", "sakura": "Collines sakura", "taiga": "Taïga",
                 "rock": "Roche", "snow": "Neige", "jungle": "Jungle",
@@ -1277,7 +1283,8 @@ BIOME_LABELS = {"sea": "Mer", "beach": "Plage", "city": "Ville", "meadow": "Prai
                 "gorge": "Gorge rouage", "redcanyon": "Canyon rouge",
                 "crystalwaste": "Désert de cristaux",
                 "forgevalley": "Vallée des forges",
-                "helcrater": "Cratère du Valhalla"}
+                "helcrater": "Cratère du Valhalla",
+                "bamboo": "Bambouseraie"}
 ROAD_COLOR = (118, 110, 104)
 BRIDGE_COLOR = (164, 116, 72)
 LAVA_COLOR = (255, 104, 28)
@@ -1546,7 +1553,9 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               "hintstele",
               # (Wukong's bamboo grove round his clearing: giant bamboo, his perches,
               # the ruined shrine, its rubble, young shoots: variants, bamboo_grove.py)
-              "bamboogrove"]
+              "bamboogrove",
+              # (the bamboo grove's red pandas and cranes, bamboo_biome.py)
+              "redpanda", "crane"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -3951,6 +3960,24 @@ def export(data, out_dir, holes=()):
         props, PROP_TYPES, hq * HEIGHT_UNIT, attrs, biomes, names,
         [resample_px(r) for r in data["roads"]], all_roads, road_halves, listed_sites,
         CELL, SEED + 8600)
+    # The bamboo grove's biome (bamboo_biome.py: a part of the sakura hills round
+    # Wukong's clearing repainted, its cherry trees given way to bamboo; its own
+    # random numbers, by place: last of the props, nothing else moves)
+    if wukong_grove:
+        bamboo_mask = bamboo_biome.zone(
+            fin, names, wukong_grove, [(s["x"], s["y"]) for s in listed_sites],
+            boss_squares, CELL, SEED + 9200)
+        biomes = bamboo_biome.paint(fin, biomes, names, bamboo_mask)
+        props = bamboo_biome.dress(props, PROP_TYPES, attrs, bamboo_mask, wukong_grove,
+                                   all_roads, CELL, SEED + 9201)
+        # (its discoveries on their platforms, the ground levelled under them)
+        bamboo_h = hq * HEIGHT_UNIT
+        props, bamboo_places = bamboo_biome.places(props, PROP_TYPES, bamboo_h, fin,
+                                                   CELL)
+        fin["h"] += bamboo_h - hq * HEIGHT_UNIT
+        hq = np.round(bamboo_h / HEIGHT_UNIT).astype(np.int16)
+        props = bamboo_biome.fauna(props, PROP_TYPES, attrs, bamboo_mask, wukong_grove,
+                                   all_roads, CELL, SEED + 9204)
     rcols, rrows = W // REGION, H // REGION
     for ry in range(rrows):
         for rx in range(rcols):

@@ -1836,6 +1836,140 @@ const treantPlace = (seed: number, t: number) => {
 };
 
 /**
+ * The fox's trot (its motion, shared word for word with the bamboo grove's red panda:
+ * one shader, one pipeline for both): round a long loop along the slope, slowing down
+ * to sniff, off again; its legs swinging, its brush swaying
+ */
+const FOX_MOTION = /* motion */ `
+      float hubDir = hubSeed > 0.5 ? 1.0 : -1.0;
+      float hubU = hubT * 0.28 + hubSeed * 6.2831;
+      float hubA = hubDir * (hubU + 0.85 * sin(hubU));
+      float hubPace = 0.5 + 0.46 * cos(hubU);
+      vec3 hubB = transformed;
+      hubB.x += hubIs(1.0) * sin(hubT * 9.0 + transformed.y * 3.0 + transformed.x)
+        * 0.45 * hubPace * (1.5 - transformed.z);
+      hubB.y += hubIs(3.0) * sin(hubT * 2.2 + hubSeed * 7.0) * 0.22 * (-2.1 - hubB.x);
+      hubB.z += abs(sin(hubT * 9.0)) * 0.14 * hubPace;
+      hubP = hubTurn(hubB, atan(hubDir * 3.0 * cos(hubA), -hubDir * 8.0 * sin(hubA)))
+        + vec3(cos(hubA) * 8.0, sin(hubA) * 3.0, 0.0);`;
+
+/**
+ * The flamingos' wading (shared word for word with the bamboo grove's cranes: one
+ * pipeline for both): each dipping its neck and raising it, in its own time; one of
+ * the three on one leg
+ */
+const FLAMINGO_MOTION = /* motion */ `
+      float hubG = sin(hubT * 0.3 + hubK * 2.3 + hubSeed * 6.2831);
+      float hubDown = smoothstep(0.1, 0.7, hubG);
+      vec3 hubNeck = vec3(1.0, 0.0, 4.3);
+      vec3 hubB = mix(transformed, hubPitch(transformed - hubNeck,
+        -2.3 * hubDown + 0.05 * sin(hubT * 4.0 + hubK) * hubDown) + hubNeck, hubIs(2.0));
+      float hubOne = hubIs(1.0) * (1.0 - step(0.5, abs(hubK - 1.0)));
+      hubB.z = mix(hubB.z, max(hubB.z, 2.9), hubOne);
+      float hubA = hubK * 2.094 + hubSeed * 6.2831;
+      hubP = hubTurn(hubB, hubSeed * 12.0 + hubK * 2.3)
+        + vec3(cos(hubA) * 4.5, sin(hubA) * 4.5, 0.0);`;
+
+// ---- La bambouseraie (tools/hub/bamboo_biome.py) ----
+
+/** Le panda roux : son pelage roux, ses pattes et son ventre bruns, son masque blanc */
+const PANDA_COAT = "#c95a2c";
+const PANDA_DARK = "#43271c";
+const PANDA_PALE = "#f3e9dc";
+const PANDA_RING = "#8f3b1d";
+
+/**
+ * Un panda roux tourné vers +x (~8,5 de long avec sa queue) : un corps trapu, une
+ * tête ronde et large au masque blanc, de grandes oreilles claires, des pattes brunes
+ * (leur haut DANS le corps : pas de jour), une queue épaisse annelée. Les parties du
+ * renard (BODY, LIMB, TAIL aux mêmes hauteurs) : il trotte de son pas (FOX_MOTION)
+ */
+function redPanda(b: LowPolyBuilder, part: Part) {
+  part(0, BODY, () => {
+    b.box([0, 0, 1.5], 3.8, 1.7, 1.5, 0, PANDA_COAT);
+    b.box([0.2, 0, 0.95], 3.2, 1.78, 0.5, 0, PANDA_DARK);
+    b.box([2.5, 0, 2.35], 1.5, 1.9, 1.45, 0, PANDA_COAT);
+    b.box([3.2, 0, 2.05], 0.55, 1.05, 0.65, 0, PANDA_PALE);
+    b.box([3.5, 0, 2.2], 0.16, 0.34, 0.26, 0, PANDA_DARK);
+    for (const y of [-1, 1]) {
+      b.box([3.18, y * 0.62, 2.7], 0.24, 0.42, 0.3, 0, PANDA_PALE);
+      b.tri(
+        [2.25, y * 0.95, 3.0],
+        [2.85, y * 0.95, 3.0],
+        [2.5, y * 1.12, 3.75],
+        PANDA_PALE,
+        true
+      );
+    }
+  });
+  part(0, LIMB, () => {
+    for (const x of [-1.3, 1.3]) {
+      for (const y of [-0.5, 0.5]) {
+        b.prism([x, y, -0.3], [x, y, 1.5], 0.26, 0.3, 4, PANDA_DARK);
+      }
+    }
+  });
+  part(0, TAIL, () => {
+    const rings = [-1.9, -2.75, -3.6, -4.45, -5.2];
+    for (let k = 0; k < rings.length - 1; k++) {
+      const z0 = 1.9 + k * 0.16;
+      b.prism(
+        [rings[k], 0, z0],
+        [rings[k + 1], 0, z0 + 0.16],
+        k === 0 ? 0.5 : 0.66,
+        k === rings.length - 2 ? 0.4 : 0.66,
+        5,
+        k % 2 === 0 ? PANDA_COAT : PANDA_RING
+      );
+    }
+  });
+}
+
+/** La grue du Japon : blanche, son cou et sa traîne noirs, sa calotte rouge */
+const CRANE_WHITE = "#f4f3ee";
+const CRANE_BLACK = "#2b2b30";
+const CRANE_RED = "#d8302c";
+const CRANE_LEG = "#4a4a50";
+const CRANE_BEAK = "#a8a47e";
+
+/**
+ * Une grue tournée vers +x, le sol à z 0 (~9 de haut) : le gabarit du flamant (ses
+ * parties aux mêmes places : elle picore de son geste, FLAMINGO_MOTION), blanche, la
+ * traîne et le cou noirs, la tête blanche à calotte rouge, un long bec pâle
+ */
+function crane(b: LowPolyBuilder, part: Part, k: number) {
+  part(k, BODY, () => {
+    b.prism([0, -0.35, -1.6], [0, -0.35, 3.3], 0.12, 0.14, 3, CRANE_LEG);
+    b.blob([-0.2, 0, 4], 1.5, 1, CRANE_WHITE, 0.1);
+    b.tri(
+      [-1.2, -0.55, 4.5],
+      [-1.2, 0.55, 4.5],
+      [-2.8, 0, 3.5],
+      CRANE_BLACK,
+      true
+    );
+  });
+  part(k, LIMB, () => {
+    b.prism([0, 0.35, -1.6], [0, 0.35, 3.3], 0.12, 0.14, 3, CRANE_LEG);
+  });
+  part(k, HEAD, () => {
+    b.prism([1, 0, 4.3], [1.9, 0, 6.6], 0.3, 0.22, 4, CRANE_BLACK);
+    b.prism([1.9, 0, 6.6], [1.7, 0, 8.1], 0.22, 0.2, 4, CRANE_BLACK);
+    b.box([2.05, 0, 7.95], 0.95, 0.55, 0.6, 0, CRANE_WHITE);
+    b.box([1.95, 0, 8.28], 0.55, 0.4, 0.12, 0, CRANE_RED);
+    b.prism(
+      [2.5, 0, 7.95],
+      [3.5, 0, 7.6],
+      0.14,
+      0.05,
+      3,
+      CRANE_BEAK,
+      CRANE_BLACK
+    );
+  });
+}
+
+/**
  * Its stride at `t` (as its motion's shader works it out): where it is (model units),
  * its legs' phase (a foot down each time it passes π/2 + kπ) and how much it walks
  * (0 still .. 1 striding: slowing down at its lane's ends, turning round)
@@ -2011,18 +2145,7 @@ export const WILDLIFE: Record<string, WildType> = {
   fox: {
     reach: 15,
     build: fox,
-    motion: /* motion */ `
-      float hubDir = hubSeed > 0.5 ? 1.0 : -1.0;
-      float hubU = hubT * 0.28 + hubSeed * 6.2831;
-      float hubA = hubDir * (hubU + 0.85 * sin(hubU));
-      float hubPace = 0.5 + 0.46 * cos(hubU);
-      vec3 hubB = transformed;
-      hubB.x += hubIs(1.0) * sin(hubT * 9.0 + transformed.y * 3.0 + transformed.x)
-        * 0.45 * hubPace * (1.5 - transformed.z);
-      hubB.y += hubIs(3.0) * sin(hubT * 2.2 + hubSeed * 7.0) * 0.22 * (-2.1 - hubB.x);
-      hubB.z += abs(sin(hubT * 9.0)) * 0.14 * hubPace;
-      hubP = hubTurn(hubB, atan(hubDir * 3.0 * cos(hubA), -hubDir * 8.0 * sin(hubA)))
-        + vec3(cos(hubA) * 8.0, sin(hubA) * 3.0, 0.0);`,
+    motion: FOX_MOTION,
     tints: [[1, 1, 1]],
   },
   /**
@@ -2091,22 +2214,36 @@ export const WILDLIFE: Record<string, WildType> = {
         flamingo(b, part, k);
       }
     },
-    motion: /* motion */ `
-      float hubG = sin(hubT * 0.3 + hubK * 2.3 + hubSeed * 6.2831);
-      float hubDown = smoothstep(0.1, 0.7, hubG);
-      vec3 hubNeck = vec3(1.0, 0.0, 4.3);
-      vec3 hubB = mix(transformed, hubPitch(transformed - hubNeck,
-        -2.3 * hubDown + 0.05 * sin(hubT * 4.0 + hubK) * hubDown) + hubNeck, hubIs(2.0));
-      float hubOne = hubIs(1.0) * (1.0 - step(0.5, abs(hubK - 1.0)));
-      hubB.z = mix(hubB.z, max(hubB.z, 2.9), hubOne);
-      float hubA = hubK * 2.094 + hubSeed * 6.2831;
-      hubP = hubTurn(hubB, hubSeed * 12.0 + hubK * 2.3)
-        + vec3(cos(hubA) * 4.5, sin(hubA) * 4.5, 0.0);`,
+    motion: FLAMINGO_MOTION,
     // (pink, a paler one)
     tints: [
       [1, 1, 1],
       [1.05, 1.12, 1.1],
     ],
+  },
+  /**
+   * La bambouseraie : le panda roux dans le sous-bois, trottant du pas du renard (le
+   * même shader), sa queue annelée balancée
+   */
+  redpanda: {
+    reach: 15,
+    build: redPanda,
+    motion: FOX_MOTION,
+    tints: [[1, 1, 1]],
+  },
+  /**
+   * Trois grues dans une clairière de la bambouseraie, picorant du geste des flamants
+   * (le même shader), l'une sur une patte
+   */
+  crane: {
+    reach: 12,
+    build: (b, part) => {
+      for (let k = 0; k < 3; k++) {
+        crane(b, part, k);
+      }
+    },
+    motion: FLAMINGO_MOTION,
+    tints: [[1, 1, 1]],
   },
   /**
    * Crawling slowly round on the sand, its flippers rowing in turn, its head
@@ -2864,6 +3001,28 @@ export const WILD_TRACKS: Record<string, FaunaTrack> = {
     },
   },
   flamingo: {
+    members: 3,
+    radius: 5.2,
+    at: (k, seed, _t, _night, out) => {
+      const spot = flamingoSpot(k, seed);
+      turn(out.set(0.6, 0, 4.6), spot.heading);
+      out.x += spot.x;
+      out.y += spot.y;
+      return true;
+    },
+  },
+  // (la bambouseraie : le panda roux au pas du renard, les grues aux places des
+  // flamants)
+  redpanda: {
+    members: 1,
+    radius: 4.4,
+    at: (_k, seed, t, _night, out) => {
+      const a = foxPlace(seed, t);
+      out.set(Math.cos(a) * 8, Math.sin(a) * 3, 2.3);
+      return true;
+    },
+  },
+  crane: {
     members: 3,
     radius: 5.2,
     at: (k, seed, _t, _night, out) => {

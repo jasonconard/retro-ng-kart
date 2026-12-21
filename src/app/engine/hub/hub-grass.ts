@@ -240,6 +240,17 @@ const GRASS_BIOMES: Record<string, GrassBiome> = {
     tip: "#b4cf74",
     patchy: 0.7,
   },
+  // (la bambouseraie : une herbe basse et clairsemée de sous-bois, une touffe sur six
+  // jaunie comme les feuilles de bambou tombées)
+  bamboo: {
+    density: 0.5,
+    height: 9,
+    foot: "#2d5c36",
+    tip: "#8cc05e",
+    patchy: 0.72,
+    speck: "#d8cc78",
+    speckShare: 0.16,
+  },
   beach: {
     density: 0.06,
     height: 9,

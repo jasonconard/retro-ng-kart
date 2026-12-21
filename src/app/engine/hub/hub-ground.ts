@@ -315,6 +315,17 @@ const LOOKS: Record<string, Partial<GroundLook>> = {
     cracks: 0.8,
     deep: 0.6,
   },
+  // La bambouseraie (bamboo_biome.py) : un sol de sous-bois sombre et frais, vert de
+  // jade, des taches de feuilles de bambou tombées (paille) et de mousse plus sombre
+  bamboo: {
+    dry: [1.16, 1.08, 0.74],
+    lush: [0.7, 0.86, 0.76],
+    patches: 0.9,
+    grain: 0.08,
+    specks: 0.075,
+    speck: [0.86, 0.8, 0.46],
+    rock: [0.42, 0.45, 0.4],
+  },
   wasteland: {
     dry: [1.08, 1.04, 0.9],
     lush: [0.85, 0.92, 0.75],

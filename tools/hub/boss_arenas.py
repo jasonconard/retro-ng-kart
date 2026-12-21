@@ -45,7 +45,9 @@ BOSSES = [
     {"id": "sand-serpent", "name": "Serpent des sables", "biome": "desert",
      "zone": "desert"},
     # (his clearing planned with its trail: bamboo_grove.py)
-    {"id": "wukong", "name": "Wukong", "biome": "sakura", "zone": "sakura"},
+    # (his zone the bamboo grove's since it became a biome, bamboo_biome.py; his
+    # clearing planned in the sakura hills before it was repainted)
+    {"id": "wukong", "name": "Wukong", "biome": "sakura", "zone": "bambou"},
 ]
 
 A_WATER, A_ROAD, A_BRIDGE, A_LAVA = 0x10, 0x20, 0x40, 0x80

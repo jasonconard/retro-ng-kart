@@ -998,6 +998,21 @@ export const BIOME_WEATHERS: Record<
     // (the mist on the cherry trees: the shrine's white fox's nights, hub-rare-fox.ts)
     ["fog", "R"],
   ],
+  // (la bambouseraie : ses matins dans la brume, une pluie fine fréquente, des lucioles
+  // les soirs doux)
+  bamboo: [
+    ["morning-mist", "C"],
+    ["drizzle", "C"],
+    ["neutral", "C"],
+    ["fog", "U"],
+    ["spring-shower", "U"],
+    ["fireflies", "U"],
+    ["sunny", "U"],
+    ["cloudy", "U"],
+    ["starry-night", "U"],
+    ["rainy", "R"],
+    ["storm", "R"],
+  ],
   forest: [
     ["forest", "C"],
     ["cloudy", "U"],

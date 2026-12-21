@@ -52,6 +52,7 @@ from biome_fauna import check as check_biome_fauna
 from treant import check as check_treants
 from hint_steles import check as check_hint_steles
 from bamboo_grove import check as check_bamboo_grove
+from bamboo_biome import check as check_bamboo_biome
 from pirate_cove import check as check_pirate_cove
 from lava_walls import check as check_lava_walls
 from lava_floor import check as check_lava_floor
@@ -1164,6 +1165,11 @@ def main():
     # shrine on it as listed, nothing else standing there, its wall, its trail in
     more, grove_report = check_bamboo_grove(info, h, a, props)
     report.update(grove_report)
+    problems += more
+    # The bamboo grove's biome round it (bamboo_biome.py): one piece round the
+    # clearing, its discoveries, its red pandas and cranes, no cherry tree in its core
+    more, bamboo_report = check_bamboo_biome(info, h, a, biomes, props)
+    report.update(bamboo_report)
     problems += more
     # The pirates' hideout (pirate_cove.py): its site, its canal joined to the open
     # sea, its ship, its cave among the tunnels, its chest, its landing at its floor
