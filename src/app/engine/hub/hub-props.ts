@@ -1472,6 +1472,9 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
         lean: 0.3,
         roots: 0,
         segments: 7,
+        // (small: two bands of five sides, 3f)
+        stemSteps: 2,
+        stemSides: 5,
       });
     }
   },
@@ -8098,11 +8101,15 @@ function glowMushroom(
     lean: number;
     roots: number;
     segments: number;
+    /** Its stem's bands and sides (4 and 6) */
+    stemSteps?: number;
+    stemSides?: number;
   }
 ) {
   const x0 = o.x ?? 0;
   const y0 = o.y ?? 0;
-  const steps = 4;
+  const steps = o.stemSteps ?? 4;
+  const sides = o.stemSides ?? 6;
   // (the stem curves a little, sideways toward the lean)
   const stem: Vec[] = [];
   for (let i = 0; i <= steps; i++) {
@@ -8113,16 +8120,26 @@ function glowMushroom(
       -1.5 + (o.height + 1.5) * t,
     ]);
   }
+  // (one tube with no lids, its top under the cap: no line round each band, 3f)
+  const rings = stem.map((c, i) =>
+    Array.from({ length: sides }, (_, k): Vec => {
+      const a = ((k + 0.5) / sides) * Math.PI * 2;
+      const r = o.radius * (1.25 - (0.45 * i) / steps);
+      return [c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r, c[2]];
+    })
+  );
   for (let i = 0; i < steps; i++) {
-    const t = i / steps;
-    b.prism(
-      stem[i],
-      stem[i + 1],
-      o.radius * (1.25 - 0.45 * t),
-      o.radius * (1.25 - 0.45 * (t + 1 / steps)),
-      6,
-      i % 2 ? GLOW_STEM : GLOW_STEM_DARK
-    );
+    for (let k = 0; k < sides; k++) {
+      const j = (k + 1) % sides;
+      quad(
+        b,
+        rings[i][k],
+        rings[i][j],
+        rings[i + 1][j],
+        rings[i + 1][k],
+        i % 2 ? GLOW_STEM : GLOW_STEM_DARK
+      );
+    }
   }
   for (let k = 0; k < o.roots; k++) {
     const a = (k / o.roots) * Math.PI * 2 + 0.7;
@@ -20508,6 +20525,11 @@ export const SILHOUETTE_ONLY: ReadonlySet<string> = new Set<string>([
   "reeds",
   "reed",
   "glowreed",
+  // (the glowing mushrooms' clumps, the bamboo's canes, the street's benches, bins,
+  // hydrants and planters: small pieces near the kart, 3f)
+  "glowcluster",
+  "bamboo",
+  "streetprop",
   // (thin pieces: the harbour's fence, the street lights, torches, gardens)
   "harbourfence",
   "lamppost",
