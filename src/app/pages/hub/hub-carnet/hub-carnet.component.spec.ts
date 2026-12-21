@@ -61,7 +61,7 @@ describe("HubCarnetComponent", () => {
     expect(temple.querySelector(".new")).not.toBeNull();
     expect(element.querySelector(".tabs")!.textContent).toContain("1/74");
     expect(view.challenge()).toEqual(
-      expect.objectContaining({ found: 1, total: 7 })
+      expect.objectContaining({ found: 1, total: 6 })
     );
   });
 

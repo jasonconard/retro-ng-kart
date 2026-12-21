@@ -473,7 +473,7 @@ def places(props, prop_types, h, fin, cell):
 PANDAS = (300, 0.5, 160, 70, (36, 42))
 #: Les grues : par trois dans les clairières, une grille (px), la part gardée, px de
 #: la lisière, des routes ; leurs échelles (%)
-CRANES = (220, 0.9, 100, 70, (34, 39))
+CRANES = (170, 1.0, 80, 60, (34, 39))
 #: Loin des autres animaux (px), du bâti (px)
 ANIMAL_APART = 60
 ANIMAL_BUILT = 30

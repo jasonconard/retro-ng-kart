@@ -38,7 +38,7 @@ export const ISLAND_BIOMES: readonly (readonly [
   ["crystalwaste", "Désert de cristaux", [97, 88, 109]],
   ["forgevalley", "Vallée des forges", [82, 67, 69]],
   ["helcrater", "Cratère du Valhalla", [63, 67, 82]],
-  ["bamboo", "Bambouseraie", [105, 154, 99]],
+  ["bamboo", "Bambouseraie", [90, 141, 92]],
 ];
 
 export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
@@ -153,7 +153,7 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   rock: {
-    count: 1004,
+    count: 1003,
     biomes: ["rock", "redcanyon", "desert"],
     hues: [0, 2, 3, 4, 5, 6, 7],
     tools: [
@@ -447,7 +447,7 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     landmarks: 1,
   },
   fern: {
-    count: 1863,
+    count: 1857,
     biomes: ["jungle", "bamboo", "forest"],
     hues: [0],
     tools: [
@@ -458,7 +458,7 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   bamboo: {
-    count: 833,
+    count: 824,
     biomes: ["bamboo", "jungle", "volcano"],
     hues: [0],
     tools: [
@@ -2330,7 +2330,7 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     tools: ["tools/hub/hint_steles.py", "tools/hub/island1_map.py"],
   },
   bamboogrove: {
-    count: 1335,
+    count: 1324,
     biomes: ["bamboo", "sakura"],
     hues: [1, 2, 4, 8, 16, 32, 64],
     tools: [
@@ -2340,13 +2340,13 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   redpanda: {
-    count: 8,
+    count: 5,
     biomes: ["bamboo"],
     hues: [0],
     tools: ["tools/hub/bamboo_biome.py", "tools/hub/island1_map.py"],
   },
   crane: {
-    count: 6,
+    count: 5,
     biomes: ["bamboo"],
     hues: [0],
     tools: ["tools/hub/bamboo_biome.py", "tools/hub/island1_map.py"],
