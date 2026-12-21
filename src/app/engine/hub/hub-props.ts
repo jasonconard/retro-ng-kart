@@ -20671,11 +20671,9 @@ export const SILHOUETTE_ONLY: ReadonlySet<string> = new Set<string>([
   // (the small creatures: each leg, ear, tail a line)
   "squirrel",
   "scorpion",
-  "frog",
   "lizard",
   "jerboa",
   "crabs",
-  "snail",
   "turtle",
   "crocodile",
   "salamander",
