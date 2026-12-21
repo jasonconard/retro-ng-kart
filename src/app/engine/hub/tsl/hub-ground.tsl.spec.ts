@@ -84,6 +84,31 @@ describe("the island's ground in TSL (step 4)", () => {
     setHubBiomeCount(15);
   });
 
+  for (const backend of BACKENDS) {
+    it(`keeps the ground of ~30 biomes within a phone's budget, the drawn style's palette in (${backend})`, () => {
+      // (the island's 20 biomes and the ~10 to come: the palette a vector per biome,
+      // in the same uniform buffer as the wetness)
+      const biomes = [
+        ...info.biomes,
+        ...info.biomes.slice(0, 10).map((biome) => ({
+          ...biome,
+          id: `${biome.id}-2`,
+        })),
+      ];
+      setHubGroundBiomes(biomes);
+      const { fragment, budget } = compileMaterial(
+        groundMaterial("terrain"),
+        chunkBox(),
+        backend
+      );
+      expect(fragment).toContain("hubPalette");
+      expect(overBudget(budget)).toEqual([]);
+      // (the uniform vectors of the fragment: Adreno's 256 as a guide)
+      const vectors = budget.uboBytes / 16;
+      console.info(`sol, 30 biomes (${backend}) : ${vectors} vecteurs`);
+    });
+  }
+
   it("leaves the materials plain while the TSL materials are not installed", () => {
     const extra = withHubGround("terrain");
     expect(extra).toBeUndefined();

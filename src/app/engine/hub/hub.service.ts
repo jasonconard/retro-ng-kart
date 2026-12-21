@@ -178,7 +178,7 @@ import {
 } from "../render/motion-blur";
 import { HeatFollower, heatHazeAmount, lavaHeat } from "../render/heat-haze";
 import { HubDecks } from "./hub-decks";
-import { updateHubStyle } from "./hub-style";
+import { applyHubPalettes, updateHubStyle } from "./hub-style";
 import { HubPlatforms } from "./hub-platforms";
 import {
   HubCircuitFeatures,
@@ -4467,9 +4467,13 @@ export class HubService implements HubDebugHost {
 
   /** The heat haze forced (0..1; null: the lava's again) */
   /** Le style dessiné allumé ou éteint (le réglage) */
-  debugStyle(on: boolean): string {
+  debugStyle(on: boolean, palette = true): string {
     this.settings.update({ drawStyle: !!on });
-    return `style dessiné : ${on ? "allumé" : "éteint"}`;
+    // (sans la palette : l'étape 3a seule, pour comparer)
+    applyHubPalettes(undefined, !palette);
+    return `style dessiné : ${on ? "allumé" : "éteint"}${
+      on && !palette ? " (sans la palette)" : ""
+    }`;
   }
 
   debugHaze(amount: number | null): string {

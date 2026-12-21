@@ -435,7 +435,7 @@ export interface HubDebugHost {
   /** The heat haze forced (0..1; null: the lava's again) */
   debugHaze(amount: number | null): string;
   /** Le style dessiné allumé ou éteint (le réglage) */
-  debugStyle(on: boolean): string;
+  debugStyle(on: boolean, palette?: boolean): string;
   /** The rising lava's phase forced (null: its cycle's again) */
   debugLava(phase: "low" | "warn" | "high" | null): string;
   /** The kart put before a talking character (its id: "brumaire") */
@@ -504,8 +504,9 @@ export function installHubDebug(host: HubDebugHost) {
     rare: (id = "renard-blanc") => host.debugRare(id),
     // (the heat haze forced, `hubDebug.haze(1)`; no argument: the lava's again)
     haze: (amount: number | null = null) => host.debugHaze(amount),
-    // (le style dessiné : `hubDebug.style()`, éteint `hubDebug.style(false)`)
-    style: (on = true) => host.debugStyle(on),
+    // (le style dessiné : `hubDebug.style()`, éteint `hubDebug.style(false)`,
+    // sans la palette des biomes — l'étape 3a seule — `hubDebug.style(true, false)`)
+    style: (on = true, palette = true) => host.debugStyle(on, palette),
     // (Lava Works' rising lava forced, `hubDebug.lava("high")`; no argument: its
     // cycle's again)
     lava: (phase: "low" | "warn" | "high" | null = null) =>

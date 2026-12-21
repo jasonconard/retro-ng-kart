@@ -98,13 +98,19 @@ describe("the grass and the crops in TSL (step 6)", () => {
           new HubGrass(fakeIsland(), new Group(), { radius: 400, density: 4 })
       );
       const out = compileObject(mesh, backend);
-      for (const name of [...SHARED, "hubHeadlit", "iPos", "iShape"]) {
+      for (const name of [
+        ...SHARED,
+        "hubHeadlit",
+        "hubPalette",
+        "iPos",
+        "iShape",
+      ]) {
         expect(out.vertex, name).toContain(name);
       }
       expect(out.vertex).toContain("uWindDir");
       // (the uniform arrays, named in WGSL only: the grass's, the kart's trail)
       if (backend === "wgsl") {
-        for (const name of ["uGrass", "uTrample", "uHubCover", "uHubWet"]) {
+        for (const name of ["uGrass", "uTrample", "uHubCover", "uHubBiome"]) {
           expect(out.vertex, name).toContain(name);
         }
       }
@@ -126,7 +132,13 @@ describe("the grass and the crops in TSL (step 6)", () => {
             })
         );
         const out = compileObject(mesh, backend);
-        for (const name of [...SHARED, "uCropSun", "aPart", "aFoot"]) {
+        for (const name of [
+          ...SHARED,
+          "uCropSun",
+          "hubPalette",
+          "aPart",
+          "aFoot",
+        ]) {
           expect(out.vertex, name).toContain(name);
         }
         if (backend === "wgsl") {

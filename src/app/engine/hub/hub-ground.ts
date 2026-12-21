@@ -11,6 +11,7 @@ import {
 import { HubLitExtra, hubNodes } from "./hub-node-materials";
 import { IslandBiome } from "./island";
 import { hubBiomeSlots, setHubBiomeCount } from "./hub-light";
+import { applyHubPalettes } from "./hub-style";
 
 /**
  * The island's natural ground: the biome color of each facet (its vertex color) varied
@@ -344,6 +345,8 @@ export const HUB_GROUND = {
  */
 export function setHubGroundBiomes(biomes: IslandBiome[]) {
   setHubBiomeCount(biomes.length);
+  // (le style dessiné : les palettes des biomes à leurs emplacements)
+  applyHubPalettes(biomes.map(({ id }) => id));
   if (HUB_GROUND.uGroundDry.value.length !== hubBiomeSlots()) {
     HUB_GROUND.uGroundDry.value = slots(() => new Color(1, 1, 1));
     HUB_GROUND.uGroundLush.value = slots(() => new Color(1, 1, 1));

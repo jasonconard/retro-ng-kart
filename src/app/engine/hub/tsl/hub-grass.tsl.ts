@@ -34,7 +34,12 @@ import type { Node, UniformArrayNode } from "three/webgpu";
 import type { CropShader, GrassShader } from "../hub-node-materials";
 import { hubBuildFunctions, hubTsl } from "./hub-functions.tsl";
 import { hubMisted } from "./hub-mist.tsl";
-import { styleAmbient, styleBands, styleSunColor } from "./hub-style.tsl";
+import {
+  styleAmbient,
+  styleBands,
+  stylePaletteAmount,
+  styleSunColor,
+} from "./hub-style.tsl";
 import { gatheredArray } from "./tsl-bind";
 import { keyByNodes } from "./node-key";
 
@@ -106,6 +111,12 @@ function bent(bend: V2, up: F): { xy: V2; z: F } {
   const xy = bend.mul(min(1, most.div(max(len, 0.001)))) as V2;
   const kept = min(len, most) as F;
   return { xy, z: sqrt(max(up.mul(up).sub(kept.mul(kept)), 0)) as F };
+}
+
+/** La part de la palette du style dessiné (hubLit : la même) */
+function paletteAmount(): F {
+  const { style, light } = hubTsl().uniforms;
+  return stylePaletteAmount(style.uStyle as V4, light.uNight as F);
 }
 
 /** The light on the ground's normal (packed xy), the glow (grass, crops) */
@@ -263,6 +274,9 @@ function grassGraph(shader: GrassShader): Graph {
       .mul(step(0.001, speck.w))
       .mul(flex.mul(0.65).add(0.35))
   ) as V3;
+  // (le style dessiné : la palette du biome, celle du sol dessous)
+  const palette = paletteAmount();
+  albedo = fn.hubPalette(albedo, b, palette);
   const wet = fn.hubWetAt(b);
   albedo = albedo.mul(float(1).sub(wet.mul(0.3))) as V3;
   // (the cover on the tips first)
@@ -273,7 +287,9 @@ function grassGraph(shader: GrassShader): Graph {
   ) as V3;
   // (far away, the ground's color: they melt into it)
   const ground = mix(
-    field<V4>("uGrassGround", b).xyz.mul(float(1).sub(wet.mul(0.32))),
+    fn
+      .hubPalette(field<V4>("uGrassGround", b).xyz, b, palette)
+      .mul(float(1).sub(wet.mul(0.32))),
     cover.xyz,
     cover.w.mul(0.6)
   ) as V3;
@@ -465,6 +481,9 @@ function cropsGraph(shader: CropShader): Graph {
   albedo = albedo
     .mul(iShape.z.mul(0.24).add(0.88))
     .mul(aPart.z.mul(0.07).add(1)) as V3;
+  // (le style dessiné : la palette du biome, celle du sol dessous)
+  const palette = paletteAmount();
+  albedo = fn.hubPalette(albedo, b, palette);
   const wet = fn.hubWetAt(b);
   albedo = albedo.mul(float(1).sub(wet.mul(0.3))) as V3;
   albedo = mix(
@@ -474,7 +493,9 @@ function cropsGraph(shader: CropShader): Graph {
   ) as V3;
   // (far away, the field's rows: they melt into them)
   const ground = mix(
-    field<V4>("uCropGround", k).xyz.mul(float(1).sub(wet.mul(0.3))),
+    fn
+      .hubPalette(field<V4>("uCropGround", k).xyz, b, palette)
+      .mul(float(1).sub(wet.mul(0.3))),
     cover.xyz,
     cover.w.mul(0.6)
   ) as V3;

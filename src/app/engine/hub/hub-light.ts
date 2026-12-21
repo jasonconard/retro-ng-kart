@@ -59,12 +59,25 @@ export const LAMP_IDS = 16;
 let biomeSlots = 16;
 
 /**
- * The wetness's values: four slots to a vector (a float array takes a whole uniform
- * vector per slot: the ground's shader went over the 256 vectors of many Android
- * phones' GPUs, and drew nothing)
+ * The vectors per biome slot (uHubBiome), one array (one uniform buffer: 12 at most
+ * a stage): first the wetness, four slots a vector (a float array takes a whole
+ * uniform vector per slot: the ground's shader went over the 256 vectors of many
+ * Android phones' GPUs, and drew nothing); then the drawn style's palette, a vector
+ * per slot (hub-style.ts: saturation, warmth, gain, the greens yellowed)
  */
-function wetValues(slots: number): Float32Array {
-  return new Float32Array(Math.ceil(slots / 4) * 4);
+export function wetVectors(slots: number): number {
+  return Math.ceil(slots / 4);
+}
+
+/** The palette's neutral vector (saturation, warmth, gain, the greens yellowed) */
+export const PALETTE_NEUTRAL_VECTOR = [1, 0, 1, 0] as const;
+
+function biomeValues(slots: number): Float32Array {
+  const values = new Float32Array((wetVectors(slots) + slots) * 4);
+  for (let slot = 0; slot < slots; slot++) {
+    values.set(PALETTE_NEUTRAL_VECTOR, (wetVectors(slots) + slot) * 4);
+  }
+  return values;
 }
 
 /** The biome slots in the shaders now (the island's biomes + 1) */
@@ -87,11 +100,12 @@ export const HUB_LIGHT = {
   uAmbient: { value: new Color(0.55, 0.56, 0.6) },
   /** 0..1: the night (the glowing parts shine brighter) */
   uNight: { value: 0 },
-  /** Per biome: the cover's color (rgb) and amount (a), the wetness */
+  /** Per biome: the cover's color (rgb) and amount (a) */
   uHubCover: {
     value: Array.from({ length: biomeSlots }, () => new Vector4(1, 1, 1, 0)),
   },
-  uHubWet: { value: wetValues(biomeSlots) },
+  /** Per biome (biomeValues): the wetness packed, the drawn style's palette */
+  uHubBiome: { value: biomeValues(biomeSlots) },
   /** The kart's headlights (hub-headlights.ts): the middle of its front (world) */
   uHeadPos: { value: new Vector3() },
   /** Their heading (xy, unit) and strength (z, 0: off) */
@@ -143,7 +157,7 @@ export function setHubBiomeCount(count: number) {
     { length: slots },
     () => new Vector4(1, 1, 1, 0)
   );
-  HUB_LIGHT.uHubWet.value = wetValues(slots);
+  HUB_LIGHT.uHubBiome.value = biomeValues(slots);
 }
 
 /**
@@ -256,8 +270,28 @@ export function setHubGround(
   color: Color
 ) {
   if (biome < biomeSlots - 1) {
-    HUB_LIGHT.uHubWet.value[biome] = wet;
+    HUB_LIGHT.uHubBiome.value[biome] = wet;
     HUB_LIGHT.uHubCover.value[biome].set(color.r, color.g, color.b, cover);
+  }
+}
+
+/**
+ * The drawn style's palette of a biome slot (hub-style.ts): its saturation, its
+ * warmth (over 0 warmer, under 0 cooler), its gain, its greens yellowed; NO_BIOME's
+ * slot (the last) kept neutral
+ */
+export function setHubPalette(
+  biome: number,
+  saturation: number,
+  warmth: number,
+  gain: number,
+  green: number
+) {
+  if (biome < biomeSlots - 1) {
+    HUB_LIGHT.uHubBiome.value.set(
+      [saturation, warmth, gain, green],
+      (wetVectors(biomeSlots) + biome) * 4
+    );
   }
 }
 

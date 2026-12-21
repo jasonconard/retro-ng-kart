@@ -1,4 +1,4 @@
-import { float, mix, smoothstep, vec3 } from "three/tsl";
+import { dot, float, max, mix, smoothstep, vec3 } from "three/tsl";
 import type { Node } from "three/webgpu";
 
 /*
@@ -57,4 +57,49 @@ export function styleSunColor(sun: V3, style: V4): V3 {
 export function styleAmbient(ambient: V3, style: V4, sunBand: F): V3 {
   const shade = float(1).sub(sunBand.div(STYLE_BAND_TOP)).clamp(0, 1);
   return ambient.mul(mix(vec3(1), style.xyz, shade)) as V3;
+}
+
+/**
+ * Les poids de la luminance (couleurs linéaires, Rec. 709) : la saturation tourne
+ * autour d'elle, la teinte chaude ou froide la garde
+ */
+export const STYLE_LUMA = [0.2126, 0.7152, 0.0722] as const;
+/** Le bleu ôté aux verts jaunis (sa part du rouge ajouté) */
+export const STYLE_GREEN_BLUE = 0.5;
+/** La palette moins poussée la nuit (sa part gardée à la nuit noire : 1 - ceci) */
+export const STYLE_PALETTE_NIGHT = 0.5;
+
+/**
+ * La part de la palette du style (étape 3b) : 0 éteint, moins la nuit (les couleurs
+ * vives sous la lune deviendraient criardes)
+ */
+export function stylePaletteAmount(style: V4, night: F): F {
+  return style.w.mul(float(1).sub(night.mul(STYLE_PALETTE_NIGHT))) as F;
+}
+
+/**
+ * La palette d'un biome sur une couleur (son albédo, avant la lumière), `palette` :
+ * - x : la saturation autour de la luminance (1 : inchangée) ;
+ * - y : la chaleur (> 0 : plus de rouge, moins de bleu ; < 0 : plus froide), à
+ *   luminance gardée ;
+ * - z : le gain (1 : inchangé) ;
+ * - w : les verts jaunis (du rouge ajouté à ce qui est plus vert que rouge et bleu,
+ *   un peu de bleu ôté : des verts d'herbe, pas bleutés ; le reste intact).
+ * `amount` 0 : la couleur d'origine au bit près (`mix(a, b, 0)`)
+ */
+export function stylePalette(color: V3, palette: V4, amount: F): V3 {
+  const luma = vec3(...STYLE_LUMA);
+  const grey = dot(color, luma);
+  const saturated = max(mix(vec3(grey), color, palette.x), vec3(0));
+  const green = max(saturated.y.sub(max(saturated.x, saturated.z)), 0).mul(
+    palette.w
+  );
+  const yellowed = max(
+    saturated.add(vec3(green, 0, green.mul(-STYLE_GREEN_BLUE))),
+    vec3(0)
+  );
+  const warmth = palette.y;
+  const tint = vec3(float(1).add(warmth), 1, float(1).sub(warmth));
+  const toned = yellowed.mul(tint.div(dot(tint, luma))).mul(palette.z);
+  return mix(color, toned, amount) as unknown as V3;
 }

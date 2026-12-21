@@ -130,7 +130,7 @@ describe("litByHub in TSL (step 3)", () => {
       }
       // (the uniform arrays: the cover, the wetness, the local lights)
       if (backend === "wgsl") {
-        for (const name of ["uHubCover", "uHubWet", "uLocalLights"]) {
+        for (const name of ["uHubCover", "uHubBiome", "uLocalLights"]) {
           expect(out.fragment, name).toContain(name);
         }
       }

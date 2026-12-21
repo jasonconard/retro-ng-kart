@@ -132,9 +132,12 @@ describe("the island's TSL uniforms", () => {
     // (built first: a uniform array's buffer is made by its material's build)
     compileTsl({ color: litGraph() });
     setHubGround(5, 0.8, 0.3, new Color(1, 0, 0));
-    runUpdate(light.uHubWet);
-    const vectors = light.uHubWet.array as Vector4[];
-    expect(vectors).toHaveLength(Math.ceil(hubBiomeSlots() / 4));
+    runUpdate(light.uHubBiome);
+    const vectors = light.uHubBiome.array as Vector4[];
+    // (the wetness, then the palette a vector per slot: hub-light.ts biomeValues)
+    expect(vectors).toHaveLength(
+      Math.ceil(hubBiomeSlots() / 4) + hubBiomeSlots()
+    );
     expect(vectors[1].y).toBeCloseTo(0.8);
     // (the cover: the same Vector4, set in place)
     expect((light.uHubCover.array as Vector4[])[5].w).toBeCloseTo(0.3);
@@ -188,6 +191,7 @@ describe("the island's TSL functions", () => {
         "hubCrater",
         "hubLocalLight",
         "hubWetAt",
+        "hubPalette",
         "hubBiomeSlot",
         "hubCoverNoise",
         "hubCoverHash",
@@ -223,10 +227,10 @@ describe("the island's TSL functions", () => {
       const slots = hubBiomeSlots();
       const arrays =
         backend === "wgsl"
-          ? ["uHubCover", "uHubWet", "uLocalLights"]
+          ? ["uHubCover", "uHubBiome", "uLocalLights"]
           : [
               `[${slots}]`,
-              `[${Math.ceil(slots / 4)}]`,
+              `[${Math.ceil(slots / 4) + slots}]`,
               `[${HUB_LOCAL_LIGHTS}]`,
             ];
       for (const name of arrays) {

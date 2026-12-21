@@ -1,4 +1,5 @@
 import { MathUtils, Vector4 } from "three";
+import { setHubPalette } from "./hub-light";
 import { daylightAt, twilightAt } from "./time-of-day";
 
 /*
@@ -17,7 +18,14 @@ import { daylightAt, twilightAt } from "./time-of-day";
  * - xyz : la teinte de la lumière ambiante, celle des ombres (multiplie uAmbient ;
  *   1, 1, 1 éteint) — un bleu violet froid le jour, plus violet aux crépuscules,
  *   presque rien la nuit (la nuit déjà bleue, pas assombrie) ;
- * - w : 0 éteint, 1 allumé (le soleil et la lune en paliers : hub-style.tsl.ts).
+ * - w : 0 éteint, 1 allumé (le soleil et la lune en paliers : hub-style.tsl.ts ; la
+ *   palette des biomes, étape 3b).
+ *
+ * La palette (étape 3b) : par biome, une saturation, une chaleur, un gain et des verts
+ * jaunis appliqués à l'albédo avant la lumière (sol, décors, faune, herbe, cultures ;
+ * pas ce qui luit, ni l'eau), un vecteur par biome rangé après l'humidité dans le
+ * tableau par biome (hub-light.ts uHubBiome : le même tampon d'uniformes) et mêlés
+ * par uStyle.w : écrits une fois au chargement de l'île, rien à changer en basculant.
  */
 
 /** Les ombres le jour : un bleu froid (la teinte, sa luminance ramenée à 1) */
@@ -69,4 +77,86 @@ export function updateHubStyle(hour: number, on: boolean) {
   }
   shadowTintAt(hour, tint);
   style.set(tint.x, tint.y, tint.z, 1);
+}
+
+/**
+ * La palette d'un biome (étape 3b) : sa saturation (1 : inchangée), sa chaleur (> 0 :
+ * plus chaude, < 0 : plus froide), son gain (1 : inchangé), ses verts jaunis (0 :
+ * inchangés ; ~0,3 : des verts d'herbe au soleil)
+ */
+export interface StylePalette {
+  saturation: number;
+  warmth: number;
+  gain: number;
+  green: number;
+}
+
+/** La palette neutre (un biome sans palette, le style à moitié : hubDebug) */
+export const PALETTE_NEUTRAL: StylePalette = {
+  saturation: 1,
+  warmth: 0,
+  gain: 1,
+  green: 0,
+};
+
+const palette = (
+  saturation: number,
+  warmth: number,
+  gain = 1,
+  green = 0
+): StylePalette => ({ saturation, warmth, gain, green });
+
+/**
+ * Les palettes des biomes, vers l'illustration de référence : des verts francs et
+ * plus jaunes, le sable et les roches chauds, la neige un peu bleutée, les biomes
+ * sombres ou étranges gardés à peine poussés (leur ambiance d'abord). Par
+ * l'identifiant du biome (island.json) : un biome absent reste neutre
+ */
+export const STYLE_PALETTES: Readonly<Record<string, StylePalette>> = {
+  sea: palette(1.1, 0),
+  beach: palette(1.25, 0.06, 1, 0.3),
+  city: palette(1.12, 0.03, 1, 0.3),
+  meadow: palette(1.25, 0.04, 1.03, 0.3),
+  forest: palette(1.15, 0.04, 1.06, 0.25),
+  sakura: palette(1.2, 0.02, 1, 0.25),
+  taiga: palette(1.2, 0.03, 1.05, 0.3),
+  rock: palette(1.3, 0.07, 1, 0.3),
+  snow: palette(1, -0.05, 1, 0.2),
+  jungle: palette(1.2, 0.05, 1.06, 0.45),
+  volcano: palette(1.25, 0.06),
+  desert: palette(1.25, 0.05),
+  swamp: palette(1.15, 0.02, 1.02, 0.12),
+  wasteland: palette(1.2, 0.05, 1, 0.3),
+  mushroom: palette(1.2, -0.02),
+  gorge: palette(1.25, 0.05, 1.03, 0.3),
+  redcanyon: palette(1.35, 0.06),
+  crystalwaste: palette(1.2, -0.02),
+  forgevalley: palette(1.2, 0.04),
+  helcrater: palette(1.15, 0),
+};
+
+/** La palette d'un biome par son identifiant (neutre : inconnu) */
+export function stylePaletteOf(id: string): StylePalette {
+  return STYLE_PALETTES[id] ?? PALETTE_NEUTRAL;
+}
+
+/** Les biomes de l'île (leurs identifiants, dans l'ordre de leurs emplacements) */
+let paletteBiomes: readonly string[] = [];
+
+/**
+ * Écrit les palettes des biomes de l'île à leurs emplacements (au chargement, après
+ * leur nombre : setHubBiomeCount) ; `neutral` : toutes neutres (l'étape 3a seule,
+ * pour comparer : hubDebug.style(true, false))
+ */
+export function applyHubPalettes(
+  biomes: readonly string[] = paletteBiomes,
+  neutral = false
+) {
+  paletteBiomes = biomes;
+  biomes.forEach((id, slot) => {
+    const { saturation, warmth, gain, green } = neutral
+      ? PALETTE_NEUTRAL
+      : stylePaletteOf(id);
+    setHubPalette(slot, saturation, warmth, gain, green);
+  });
 }

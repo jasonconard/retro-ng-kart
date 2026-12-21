@@ -49,7 +49,13 @@ import {
 } from "../hub-light";
 import { TRAMPLE_INNER, TRAMPLE_MAX, TRAMPLE_OUTER } from "../hub-trample";
 import { HubUniformNodes, hubUniforms } from "./hub-uniforms.tsl";
-import { styleAmbient, styleBands, styleSunColor } from "./hub-style.tsl";
+import {
+  styleAmbient,
+  styleBands,
+  stylePalette,
+  stylePaletteAmount,
+  styleSunColor,
+} from "./hub-style.tsl";
 
 /*
  * The island's shared shader functions in TSL: the windows lit at night, the glow
@@ -256,6 +262,11 @@ export const hubBeam = Fn(([to, dir, normal]: [V3, V2, V3]) => {
 export interface HubFunctions {
   /** hub-light.ts hubWetAt: a biome slot's wetness */
   hubWetAt: (b: I) => F;
+  /**
+   * The drawn style's palette of a biome slot on a color (hub-style.ts, before the
+   * light), by `amount` (stylePaletteAmount; 0: the color as it was)
+   */
+  hubPalette: (color: V3, b: I, amount: F) => V3;
   /** litByHub's slot of a biome index (NO_BIOME and beyond: the last) */
   hubBiomeSlot: (biome: F) => I;
   /** hub-light.ts hubGlowAt: the glow's light at a world point (fragment) */
@@ -321,10 +332,12 @@ export function buildHubFunctions(u: HubUniformNodes): HubFunctions {
   const windDir = W.uWindDir as V2;
   const trampleBox = T.uTrampleBox as V4;
 
+  // (hub-light.ts biomeValues: the wetness four slots a vector, then the palette a
+  // vector per slot)
   const hubWetAt = Fn(([b]: [I]) => {
     const q = b.div(int(4)).toVar();
     // (a vector's component by a dynamic index, as the GLSL's `v[i]`)
-    const packed = L.uHubWet.element(q) as unknown as {
+    const packed = L.uHubBiome.element(q) as unknown as {
       element: (index: I) => F;
     };
     return packed.element(b.sub(q.mul(int(4))));
@@ -332,6 +345,23 @@ export function buildHubFunctions(u: HubUniformNodes): HubFunctions {
     name: "hubWetAt",
     type: "float",
     inputs: [{ name: "b", type: "int" }],
+  });
+
+  const paletteStart = int(Math.ceil(u.slots / 4));
+  const hubPalette = Fn(([color, b, amount]: [V3, I, F]) =>
+    stylePalette(
+      color,
+      L.uHubBiome.element(paletteStart.add(b)) as unknown as V4,
+      amount
+    )
+  ).setLayout({
+    name: "hubPalette",
+    type: "vec3",
+    inputs: [
+      { name: "color", type: "vec3" },
+      { name: "b", type: "int" },
+      { name: "amount", type: "float" },
+    ],
   });
 
   const hubBiomeSlot = Fn(([biome]: [F]) =>
@@ -527,7 +557,12 @@ export function buildHubFunctions(u: HubUniformNodes): HubFunctions {
       ).toVar();
       const b = hubBiomeSlot(biome).toVar();
       const dry = f(1).sub(glow).toVar();
-      const color = albedo
+      // (le style dessiné : la palette du biome, pas sur ce qui luit)
+      const color = hubPalette(
+        albedo,
+        b,
+        stylePaletteAmount(style, night).mul(dry)
+      )
         .mul(f(1).sub(hubWetAt(b).mul(0.32).mul(dry)))
         .toVar();
       const cover = (L.uHubCover.element(b) as unknown as V4).toVar();
@@ -748,6 +783,7 @@ export function buildHubFunctions(u: HubUniformNodes): HubFunctions {
 
   return {
     hubWetAt,
+    hubPalette,
     hubBiomeSlot,
     hubGlowAt,
     hubHeadlight,

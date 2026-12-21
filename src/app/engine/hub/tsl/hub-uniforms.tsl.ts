@@ -33,8 +33,11 @@ export interface HubLightNodes {
   uNight: Node<"float">;
   /** Per biome slot: the cover's color (rgb), its amount (a) */
   uHubCover: UniformArrayNode<"vec4">;
-  /** The wetness, four slots a vector (hubWetAt) */
-  uHubWet: UniformArrayNode<"vec4">;
+  /**
+   * The floats per biome, four slots a vector, in blocks (hub-light.ts
+   * biomeValues): the wetness (hubWetAt), the drawn style's palette (hubPalette)
+   */
+  uHubBiome: UniformArrayNode<"vec4">;
   uHeadPos: Node;
   uHeadDir: Node;
   uHeadSide: Node;
@@ -107,7 +110,7 @@ export function buildHubUniforms(): HubUniformNodes {
       uAmbient: sharedUniform("uAmbient", L.uAmbient),
       uNight: followUniform("uNight", L.uNight),
       uHubCover: sharedArray("uHubCover", L.uHubCover),
-      uHubWet: packedArray("uHubWet", L.uHubWet),
+      uHubBiome: packedArray("uHubBiome", L.uHubBiome),
       uHeadPos: sharedUniform("uHeadPos", L.uHeadPos),
       uHeadDir: sharedUniform("uHeadDir", L.uHeadDir),
       uHeadSide: sharedUniform("uHeadSide", L.uHeadSide),
