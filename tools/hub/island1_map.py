@@ -1271,6 +1271,12 @@ def render(data, out_dir):
 # ---------------------------------------------------------------------------
 
 REGION = 128  # cells per region file
+#: The island grown south (2026-12-21, the sandstone pillars' new land): a row of
+#: regions more under the layout's frame (W x H, which every step above draws in),
+#: open sea added after everything else (`grow_south`): every coordinate of the island
+#: as it was stays valid (saves, challenges, records, places), its regions identical
+EXTRA_ROWS = REGION
+ROWS = H + EXTRA_ROWS
 HEIGHT_UNIT = 0.1  # map px per Int16 unit
 ROAD_HALF = 1.75  # cells from the centerline (3 points across, ~56 px)
 # The ground under the roads' ribbons' edges (their facets: a cell beyond them, cells
@@ -2781,7 +2787,7 @@ def minimap(data, fin, circuit_roads=(), trails=(), approaches=(), tunnels=(),
     img = Image.fromarray(np.clip(color, 0, 255).astype(np.uint8))
     f = scale // CELL
     if f > 1:
-        img = img.resize((W // f, H // f), Image.BOX)
+        img = img.resize((color.shape[1] // f, color.shape[0] // f), Image.BOX)
     draw = ImageDraw.Draw(img)
     # (the lines as wide on the map whatever its scale: twice the pixels at 16)
     k = max(1, 32 // scale)
@@ -3013,6 +3019,24 @@ def site_dressed(fin, sid, kept=True):
     a site moved onto its circuit dressed at its former place (FORMER_SITES)"""
     x, y = FORMER_SITES.get(sid) or next((x, y) for s, _, x, y in SITES if s == sid)
     return dressed_site(fin, sid, np.array(cell((x, y))) * CELL, kept)
+
+
+def grow_south(fin, *grids, rows=None):
+    """The island's points grown south to `rows` (ROWS): every array of `fin` and every
+    grid given that has a point's value ((H, W, ...)) padded with copies of its last
+    row (the open sea all along the frame's south edge: water, the sea's biome, its
+    shore's distance), nothing above changed. Returns `fin` and the grids, in order"""
+    rows = ROWS if rows is None else rows
+
+    def grown(v):
+        if not isinstance(v, np.ndarray) or v.ndim < 2 or v.shape[:2] != (H, W):
+            return v
+        pad = [(0, rows - H)] + [(0, 0)] * (v.ndim - 1)
+        return np.pad(v, pad, mode="edge")
+
+    for key in list(fin):
+        fin[key] = grown(fin[key])
+    return (fin, *(grown(g) for g in grids))
 
 
 def shore_field(fin):
@@ -4029,11 +4053,16 @@ def export(data, out_dir, holes=()):
     hq = np.round(basalt_h / HEIGHT_UNIT).astype(np.int16)
     props = basalt_biome.fauna(props, PROP_TYPES, attrs, basalt_h, basalt_mask, basalt_sea,
                                CELL, SEED + 9404)
-    rcols, rrows = W // REGION, H // REGION
+    # The island grown south (grow_south: EXTRA_ROWS of open sea under the frame, the
+    # sandstone pillars' new land; every point above as it was): from here on, its
+    # points' arrays ROWS x W
+    fin, hq, attrs, biomes, shore = grow_south(fin, hq, attrs, biomes, shore)
+    rows, cols = hq.shape
+    rcols, rrows = cols // REGION, rows // REGION
     for ry in range(rrows):
         for rx in range(rcols):
-            jj = np.minimum(np.arange(ry * REGION, ry * REGION + REGION + 1), H - 1)
-            ii = np.minimum(np.arange(rx * REGION, rx * REGION + REGION + 1), W - 1)
+            jj = np.minimum(np.arange(ry * REGION, ry * REGION + REGION + 1), rows - 1)
+            ii = np.minimum(np.arange(rx * REGION, rx * REGION + REGION + 1), cols - 1)
             with open(os.path.join(out_dir, "r%d-%d.bin" % (rx, ry)), "wb") as f:
                 f.write(hq[np.ix_(jj, ii)].astype("<i2").tobytes())
                 f.write(attrs[np.ix_(jj, ii)].astype(np.uint8).tobytes())
@@ -4058,8 +4087,8 @@ def export(data, out_dir, holes=()):
         if p[0] in landmark_bits and not (len(p) > 5 and p[5] & landmark_bits[p[0]]):
             continue
         if p[0] in landmark_types:
-            j = min(H - 1, int(round(p[2] / CELL)))
-            i = min(W - 1, int(round(p[1] / CELL)))
+            j = min(rows - 1, int(round(p[2] / CELL)))
+            i = min(cols - 1, int(round(p[1] / CELL)))
             ground, biome = round(float(hq[j, i]) * HEIGHT_UNIT, 1), int(biomes[j, i])
             if PROP_TYPES[p[0]] in ("tunnel", "tunnelsection") and tunnels:
                 # (on the floor of the tunnel whose axis is nearest, at its point along
@@ -4119,7 +4148,7 @@ def export(data, out_dir, holes=()):
     island = {
         "format": ISLAND_FORMAT,
         "id": "island1", "name": "Île n°1",
-        "cell": CELL, "cols": W, "rows": H,
+        "cell": CELL, "cols": cols, "rows": rows,
         "region": REGION, "regionCols": rcols, "regionRows": rrows,
         "heightUnit": HEIGHT_UNIT,
         "biomes": [{"id": n, "name": BIOME_LABELS[n], "color": export_color(BIOMES[n]),

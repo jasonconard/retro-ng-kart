@@ -12,8 +12,8 @@ of the code. Run it with the project's venv:
     .venv/bin/python tools/hub/check_island.py           # the checks (see "Checks" at the end)
     .venv/bin/python tools/hub/circuit_races.py          # races.json alone (the export writes it too)
 
-Scale: 28 672 x 20 480 map px, a 1792 x 1280 grid of 16 px cells (`CELL`, the terrain's
-facets), heights up to `HEIGHT_MAX` 900 px for 1.0 (the volcano goes above: 1 484 px
+Scale: 28 672 x 22 528 map px, a 1792 x 1408 grid of 16 px cells (`CELL`, the terrain's
+facets; 14 x 11 regions of 128), heights up to `HEIGHT_MAX` 900 px for 1.0 (the volcano goes above: 1 484 px
 today). A kart goes ~1.4 px/tick at 100cc (84 px/s), ~1.6 at 150cc: ~5.5 min west to
 east. Today's export: 23 biomes, 51 130 props, 72 % land.
 
@@ -119,7 +119,19 @@ placed where it was; most remove the plants under their own pieces.
     (see "Decks along curved lines"). After Gorge rouage's works, places and sky,
     `lay_mars_fauna` (`mars_base.py`): the wasteland's robots, jerboas, scorpions and
     lizards.
-18. The files: the regions, their props, `landmarks.json`, `glow.png`, `minimap.png`,
+18. `grow_south` (2026-12-21): the island grown south by EXTRA_ROWS (a row of regions,
+    128 cells) under the layout's frame. Every step above draws in that frame (W x H,
+    1792 x 1280: the layout's fractions, the noises, the masks); here every point's
+    array (`fin`'s, the heights, flags, biomes, shore) is padded with copies of its last
+    row (the open sea along the whole south edge), so nothing above it changes: the
+    140 old regions' files, landmarks.json, features.json, glow.png identical (checked
+    byte for byte; minimap.png, shore.png identical over the old rows; map.png's 256
+    colours chosen again, ±2 on average), every coordinate as it was (saves,
+    challenges, records, places). The region files, island.json's `rows` and
+    `regionRows`, the maps and far.bin (`far_terrain.py` reads the size) follow;
+    the engine reads the size from island.json (no constant of the size in the game:
+    island.ts, chunks.ts, hub-far.ts, hub-water.ts, hub-map).
+19. The files: the regions, their props, `landmarks.json`, `glow.png`, `minimap.png`,
     `shore.png`, the decals' atlas (`write_atlas`) and `island.json` (see "Runtime data").
 
 ### Local random numbers (`local_random.py`, `check_locality.py`)
