@@ -326,6 +326,19 @@ const LOOKS: Record<string, Partial<GroundLook>> = {
     speck: [0.86, 0.8, 0.46],
     rock: [0.42, 0.45, 0.4],
   },
+  // La toundra (tundra_biome.py) : une plaine rase de lichens et de mousses, des taches
+  // rousses (bouleaux nains, mousses d'automne) et vert olive, des plaques de neige
+  // claires semées (ses taches), des pierres grises
+  tundra: {
+    dry: [1.08, 0.96, 0.84],
+    lush: [0.8, 0.86, 0.76],
+    patches: 1,
+    grain: 0.07,
+    specks: 0.05,
+    speck: [1.45, 1.5, 1.6],
+    rock: [0.5, 0.5, 0.5],
+    strata: 0.06,
+  },
   wasteland: {
     dry: [1.08, 1.04, 0.9],
     lush: [0.85, 0.92, 0.75],

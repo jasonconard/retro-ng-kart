@@ -15,7 +15,7 @@ of the code. Run it with the project's venv:
 Scale: 28 672 x 20 480 map px, a 1792 x 1280 grid of 16 px cells (`CELL`, the terrain's
 facets), heights up to `HEIGHT_MAX` 900 px for 1.0 (the volcano goes above: 1 484 px
 today). A kart goes ~1.4 px/tick at 100cc (84 px/s), ~1.6 at 150cc: ~5.5 min west to
-east. Today's export: 21 biomes, 49 230 props, 72 % land.
+east. Today's export: 22 biomes, 50 111 props, 72 % land.
 
 ## Generation
 
@@ -3063,6 +3063,58 @@ discoveries' platforms; island.json's biome list, the maps).
 Today: 20 104 cells, x 2 080–4 672, y 3 840–6 848; 345 sakura plants removed; 359
 giant clumps, 529 `bamboo`, 497 ferns, 58 mossy rocks planted; 41 pieces for the
 discoveries; 8 red pandas, 6 groups of cranes.
+
+### The tundra's biome (`tundra_biome.py`)
+
+Step 4 of the graphics roadmap, the second new biome: `tundra` (« Toundra »), the LAST
+of `BIOMES` (the others keep their index; 22 biomes, the phones' limit ~30). Where a
+tundra grows: between the forest and the snows, so on the north-east massif's natural
+band, the upper edge of the taiga and the rock under the snowfields, above the
+mushroom forest's lake (CENTER (14 150, 4 230), a wobbly ellipse of RADII (1 650, 720)).
+No seed: painted after everything else like the bamboo grove; the island keeps its
+size, roads and places, every other prop where it was (checked: an export before and
+after differs only inside the zone's box: its biome bytes, 1 218 props, the 234 height
+points of its discoveries' platforms; island.json's biome and prop type lists, the maps).
+
+- `zone` (SEED + 9300): the taiga and rock cells within the ellipse (harmonics of a
+  wobble), SITE_AWAY from the sites (Skjaldvik's village kept taiga, EXTRA_SITES), the
+  circuits' squares avoided, its streams kept inside; the largest piece, its holes
+  filled, its edges smoothed.
+- `paint`: those cells get `tundra`. The engine's: hub-ground.ts LOOKS (ochre and olive
+  lichens, snow patches as specks, grey stones), hub-style.ts STYLE_PALETTES (muted:
+  no lime nor orange push), hub-grass.ts (short, patchy, olive to straw, a few white
+  tufts), ambience.ts (the wind by day, nothing at night), hub-weather-catalog.ts
+  (« Vent de toundra »: wind, fine snow, clear sky; frost and aurora nights common).
+- `dress` (SEED + 9301, drawn by place): the taiga's plants and perched owls removed in
+  the core; at its edge (EDGE_MIX px) the trees thinned and shrunk (the treeline). On a
+  jittered grid (PLANT_STEP px): `tundraprop` (hub-props.ts TUNDRA_PROP, one model a
+  variant, SPLIT_VARIANTS, far models): dwarf birches (1, rusty and orange crowns on
+  twisted stems), lichen cushions (2), caribou antlers (4), the warden's lavvu (8, a
+  canvas tent on six poles, solid), cotton grass (16); grey rocks, pebbles, snowy
+  boulders and bones (existing props); cairns (`alpinesite` 512) on knolls.
+- `places` (carnet region « toundra »): « Camp du Gardien » (13 080, 4 340: the lavvu, a
+  campfire, hides, a woodpile, barrels, antlers), « Cercle des Aurores » (14 420, 4 250:
+  eight runestones round a cairn, the north one's runes glowing, `nordprop` 1),
+  « Combe des Bois de renne » (15 400, 4 370: antlers, bones, a cairn), each on a
+  platform levelled into the slope, its plants cleared. Challenges: a time trial
+  (camp → combe), a drift (cercle) and a jump (combe), challenge-catalog.ts. No boss
+  (boss.service.ts: a zone without one wakes none; its save unchanged).
+- `fauna` (SEED + 9304): musk oxen (`muskox`, pairs, MUSKOXEN) with the yaks' motion,
+  ptarmigans (`ptarmigan`, three each, PTARMIGANS) with the pigeons' (the same motion
+  text: no shader nor pipeline of their own; legs inside the body).
+- The northern lights: hub-sky.ts' aurora (already compiled at the load) shown on clear
+  nights over the tundra (hub-weather.ts BIOME_CLEAR_AURORA: its share fading with the
+  clouds and the snow) and drawn higher and wider over the kart when in the biome
+  (`auroraOverhead`): no new material, no new pipeline.
+- place_names.py: `tundra` draws from the north's roots; the taiga's area counted with
+  the tundra cells (AREA_WITH).
+- `check` (check_island.py, « tundra biome »): one piece of at least ZONE_MIN cells, no
+  tree in its core, its discoveries, its animals in the biome.
+
+Today: 11 809 cells, x 12 640–15 808, y 3 472–4 960; 92 taiga plants removed, 59 edge
+trees shrunk; 701 dwarf birches, 61 lichens, 152 cotton grass, 36 rocks, 41 pebbles, 8
+snowy boulders, 4 bones, 4 antlers, 2 cairns; 22 pieces for the discoveries; 5 pairs of
+musk oxen, 9 flocks of ptarmigans.
 
 ### The hint steles (`hint_steles.py`)
 

@@ -53,6 +53,7 @@ from treant import check as check_treants
 from hint_steles import check as check_hint_steles
 from bamboo_grove import check as check_bamboo_grove
 from bamboo_biome import check as check_bamboo_biome
+from tundra_biome import check as check_tundra_biome
 from pirate_cove import check as check_pirate_cove
 from lava_walls import check as check_lava_walls
 from lava_floor import check as check_lava_floor
@@ -1170,6 +1171,11 @@ def main():
     # clearing, its discoveries, its red pandas and cranes, no cherry tree in its core
     more, bamboo_report = check_bamboo_biome(info, h, a, biomes, props)
     report.update(bamboo_report)
+    problems += more
+    # The tundra (tundra_biome.py): one piece, no tree in its core, its discoveries,
+    # its musk oxen and ptarmigans
+    more, tundra_report = check_tundra_biome(info, h, a, biomes, props)
+    report.update(tundra_report)
     problems += more
     # The pirates' hideout (pirate_cove.py): its site, its canal joined to the open
     # sea, its ship, its cave among the tunnels, its chest, its landing at its floor

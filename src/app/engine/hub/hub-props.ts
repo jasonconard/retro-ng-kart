@@ -2241,6 +2241,10 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
    * perches, the ruined shrine, its rubble, young shoots: PARTS, its variants, one
    * mesh each (bambooGroveParts, SPLIT_VARIANTS) */
   bamboogrove: () => undefined,
+  /** La toundra (tundra_biome.py) : bouleaux nains, rochers à lichens, bois de caribou,
+   * la tente du gardien, linaigrettes : PARTS, ses variantes, un maillage chacune
+   * (tundraParts, SPLIT_VARIANTS) */
+  tundraprop: () => undefined,
   /** The vegetable gardens' own pieces (farms.py POTAGER, gardens.py): tomato stakes,
    * pumpkins, a scarecrow: PARTS, its variants (potagerParts) */
   potager: () => undefined,
@@ -16858,6 +16862,7 @@ const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   opensite: openSiteParts,
   pirateprop: piratePropParts,
   bamboogrove: bambooGroveParts,
+  tundraprop: tundraParts,
   lavaworks: (b, part) => lavaWorksParts(b, part),
   lavaprop: (b, part) => lavaPropParts(b, part),
   potager: potagerParts,
@@ -17230,6 +17235,8 @@ const FAR_MODELS: Record<
   // (Wukong's bamboo grove: its canes in three facets, a diamond of leaves; the
   // shrine in three boxes)
   bamboogrove: { model: () => undefined, parts: farBambooGroveParts },
+  // (la toundra : chaque pièce en une ou deux formes simples)
+  tundraprop: { model: () => undefined, parts: farTundraParts },
 };
 
 /**
@@ -20338,6 +20345,28 @@ export const BAMBOO_GROVE = {
 } as const;
 
 /**
+ * La toundra (`tundraprop`, tools/hub/tundra_biome.py ; unités du modèle, 1,5 px de la
+ * carte chacune à l'échelle 100), une variante par pièce, un maillage chacune
+ * (SPLIT_VARIANTS) : un bouleau nain (`shrub` : une touffe basse et ronde, rousse et
+ * orangée, ~4 de haut, ses tiges claires), un rocher à lichens (`lichen` : gris, ses
+ * plaques jaunes et vert pâle, ~3 de haut), un crâne de caribou et ses bois tombés
+ * (`antlers`, au sol), la tente du gardien (`lavvu` : un cône de toile sur ses perches,
+ * `lavvu.radius` à sa base, `lavvu.high` de haut, sa porte vers +y) et une touffe de
+ * linaigrettes (`cotton` : leurs têtes de coton blanc). Formes rondes (le style
+ * dessiné : peu d'arêtes vives), couleurs claires
+ */
+export const TUNDRA_PROP = {
+  bits: {
+    shrub: 1,
+    lichen: 2,
+    antlers: 4,
+    lavvu: 8,
+    cotton: 16,
+  },
+  lavvu: { radius: 7.5, high: 15 },
+} as const;
+
+/**
  * The prop types drawn in one mesh per variant (their variants' values): each instance
  * runs only its own piece's vertices, not every variant's folded away in the shader
  * (PART_VERTEX). For the types of a few heavy pieces, each a variant of its own: the
@@ -20410,6 +20439,9 @@ export const SPLIT_VARIANTS: Record<string, readonly number[]> = {
   // (Wukong's bamboo grove, bamboo_grove.py: its ~700 giant clumps never running the
   // shrine's triangles; each one's height its own)
   bamboogrove: Object.values(BAMBOO_GROVE.bits),
+  // (la toundra, tundra_biome.py : ses ~1 000 bouleaux nains ne passant jamais par
+  // les triangles de la tente ; la hauteur de chacun la sienne)
+  tundraprop: Object.values(TUNDRA_PROP.bits),
 };
 
 /**
@@ -20576,6 +20608,10 @@ export const SILHOUETTE_ONLY: ReadonlySet<string> = new Set<string>([
   // (la bambouseraie : le panda roux, les grues)
   "redpanda",
   "crane",
+  // (la toundra : ses pièces rondes, ses bœufs musqués, ses lagopèdes)
+  "tundraprop",
+  "muskox",
+  "ptarmigan",
 ]);
 
 /** The prop types whose material reads the pixel-art grain (hub-materials.ts) */
@@ -31313,5 +31349,208 @@ function farBambooGroveParts(b: LowPolyBuilder, part: PropPart) {
     const { height, arm } = BAMBOO_GROVE.post;
     b.prism([0, 0, 0], [0, 0, height], 0.5, 0.4, 3, GROVE_CANE);
     farLampion(b, 0, arm, height - 0.6, GROVE_LAMPIONS[1]);
+  });
+}
+
+// ---- La toundra (tools/hub/tundra_biome.py) ----
+
+const TUNDRA_RUST = "#a8573a";
+const TUNDRA_ORANGE = "#c47f45";
+const TUNDRA_OLIVE = "#7f7c46";
+const TUNDRA_STEM = "#d8cfbf";
+const TUNDRA_STONE = "#9b9893";
+const TUNDRA_STONE_DARK = "#7d7a76";
+const TUNDRA_LICHEN = "#e0c552";
+const TUNDRA_LICHEN_PALE = "#bfd39a";
+const TUNDRA_BONE = "#efe8d8";
+const TUNDRA_ANTLER = "#d9ccb2";
+const TUNDRA_CANVAS = "#d8c7a4";
+const TUNDRA_CANVAS_DARK = "#a58a64";
+const TUNDRA_BAND = "#3f6fa8";
+const TUNDRA_POLE = "#6e4b2e";
+const TUNDRA_DOOR = "#4a3426";
+const TUNDRA_COTTON = "#fbfaf5";
+const TUNDRA_SEDGE = "#9a9a52";
+
+/** Un bois de caribou (le gauche y = -1, le droit y = 1) : sa perche, ses andouillers */
+function caribouAntler(b: LowPolyBuilder, side: number, far: boolean) {
+  const beam: Vec[] = [
+    [1.2, 0.5 * side, 0.9],
+    [0.2, 2 * side, 2],
+    [-1.6, 2.8 * side, 3.2],
+    [-2.6, 2.4 * side, 4.9],
+  ];
+  for (let k = 0; k + 1 < beam.length; k++) {
+    b.prism(beam[k], beam[k + 1], 0.32, 0.26, 3, TUNDRA_ANTLER);
+  }
+  if (far) {
+    return;
+  }
+  // (ses andouillers vers l'avant et le haut ; sa pelle de front)
+  for (const [k, dx, dy, dz] of [
+    [1, 1.2, 0.5, 1.2],
+    [2, 0.8, 0.2, 1.4],
+    [2, -0.4, 0.8, 1.6],
+  ] as const) {
+    const p = beam[k];
+    b.prism(
+      p,
+      [p[0] + dx, p[1] + dy * side, p[2] + dz],
+      0.22,
+      0.08,
+      3,
+      TUNDRA_ANTLER
+    );
+  }
+  b.tri(
+    [1, 0.7 * side, 1.1],
+    [2.4, 0.9 * side, 1.9],
+    [1.6, 0.4 * side, 2.6],
+    TUNDRA_ANTLER,
+    true
+  );
+}
+
+/**
+ * La tente du gardien (`tundraprop` lavvu, voir TUNDRA_PROP) : un cône de toile à
+ * huit pans, une bande bleue, ses perches croisées dépassant au sommet, sa porte
+ * sombre vers +y, quelques pierres qui tiennent sa toile
+ */
+function tundraLavvu(b: LowPolyBuilder, far: boolean) {
+  const { radius, high } = TUNDRA_PROP.lavvu;
+  const sides = far ? 5 : 8;
+  drum(b, 0, 0, -0.6, 0.6, radius, radius * 0.95, sides, TUNDRA_CANVAS_DARK);
+  drum(
+    b,
+    0,
+    0,
+    0.6,
+    high * 0.3,
+    radius * 0.95,
+    radius * 0.68,
+    sides,
+    TUNDRA_CANVAS
+  );
+  if (far) {
+    drum(b, 0, 0, high * 0.3, high, radius * 0.68, 0.3, sides, TUNDRA_CANVAS);
+    return;
+  }
+  drum(
+    b,
+    0,
+    0,
+    high * 0.3,
+    high * 0.36,
+    radius * 0.68,
+    radius * 0.62,
+    sides,
+    TUNDRA_BAND
+  );
+  drum(
+    b,
+    0,
+    0,
+    high * 0.36,
+    high * 0.9,
+    radius * 0.62,
+    radius * 0.08,
+    sides,
+    TUNDRA_CANVAS
+  );
+  // (les perches : six, croisées au sommet, dépassant)
+  for (let k = 0; k < 6; k++) {
+    const a = ((k + 0.5) / 6) * Math.PI * 2;
+    b.prism(
+      [Math.cos(a) * radius * 0.9, Math.sin(a) * radius * 0.9, 0],
+      [-Math.cos(a) * 1.2, -Math.sin(a) * 1.2, high + 2.4],
+      0.2,
+      0.16,
+      3,
+      TUNDRA_POLE
+    );
+  }
+  // (la porte, un pan sombre vers +y)
+  b.tri(
+    [-1.9, radius * 0.97, 0.2],
+    [1.9, radius * 0.97, 0.2],
+    [0, radius * 0.74, 6.6],
+    TUNDRA_DOOR,
+    true
+  );
+  for (const a of [0.9, 2.4, 3.6, 5.2]) {
+    ovoid(
+      b,
+      [Math.cos(a) * (radius + 0.4), Math.sin(a) * (radius + 0.4), 0.2],
+      0.9,
+      0.8,
+      0.6,
+      TUNDRA_STONE
+    );
+  }
+}
+
+/**
+ * La toundra, une pièce chacune (voir TUNDRA_PROP) : le bouleau nain, le rocher à
+ * lichens, le crâne de caribou et ses bois, la tente du gardien, les linaigrettes
+ */
+function tundraParts(b: LowPolyBuilder, part: PropPart) {
+  const { bits } = TUNDRA_PROP;
+  part(bits.shrub, 1, 0, () => {
+    // (trois boules basses de feuilles d'automne, deux tiges claires entre elles)
+    b.prism([0.4, 0.2, -0.3], [0.9, 0.6, 2.4], 0.22, 0.14, 3, TUNDRA_STEM);
+    b.prism([-0.6, -0.4, -0.3], [-1.3, -0.7, 2], 0.2, 0.12, 3, TUNDRA_STEM);
+    ovoid(b, [0, 0, 2.1], 2.6, 2.3, 1.7, TUNDRA_RUST, TUNDRA_ORANGE);
+    ovoid(b, [1.9, 1, 1.4], 1.7, 1.6, 1.3, TUNDRA_ORANGE);
+    ovoid(b, [-1.8, -0.9, 1.2], 1.6, 1.5, 1.1, TUNDRA_OLIVE, TUNDRA_RUST);
+  });
+  part(bits.lichen, 1, 0, () => {
+    // (un rocher rond, à demi enterré, ses plaques de lichens sur le dessus)
+    ovoid(b, [0, 0, 0.9], 3.6, 3, 2.4, TUNDRA_STONE, TUNDRA_STONE_DARK);
+    ovoid(b, [0.9, 0.4, 2.85], 1.5, 1.2, 0.55, TUNDRA_LICHEN);
+    ovoid(b, [-1.3, -0.6, 2.55], 1.1, 1, 0.5, TUNDRA_LICHEN_PALE);
+  });
+  part(bits.antlers, 1, 0, () => {
+    // (le crâne couché, son museau vers +x, ses deux bois dressés en arrière)
+    ovoid(b, [0.4, 0, 0.9], 1.4, 0.9, 0.85, TUNDRA_BONE);
+    ovoid(b, [1.9, 0, 0.6], 0.9, 0.55, 0.5, TUNDRA_BONE);
+    for (const side of [-1, 1]) {
+      caribouAntler(b, side, false);
+    }
+  });
+  part(bits.lavvu, 1, 0, () => tundraLavvu(b, false));
+  part(bits.cotton, 1, 0, () => {
+    // (une touffe de laîches, quatre têtes de coton blanc sur leurs tiges)
+    for (const [x, y, h] of [
+      [0, 0, 3.2],
+      [0.9, 0.5, 2.6],
+      [-0.8, 0.6, 2.9],
+      [0.2, -0.9, 2.4],
+    ] as const) {
+      b.tri([x - 0.12, y, 0], [x + 0.12, y, 0], [x, y, h], TUNDRA_SEDGE, true);
+      b.pyramid([x, y, h - 0.1], 0.9, 0.75, 0.6, TUNDRA_COTTON);
+      b.pyramid([x, y, h - 0.1], 0.9, -0.55, 0.6, TUNDRA_COTTON);
+    }
+    b.tri([-1, -0.3, 0], [1, 0.2, 0], [0.1, 0, 1.4], TUNDRA_SEDGE, true);
+  });
+}
+
+/** La toundra vue de loin (tundraParts en plus simple, mêmes variantes) */
+function farTundraParts(b: LowPolyBuilder, part: PropPart) {
+  const { bits } = TUNDRA_PROP;
+  part(bits.shrub, 1, 0, () => {
+    farCrown(b, [0, 0, 1.6], 2.4, 1.8, TUNDRA_RUST);
+  });
+  part(bits.lichen, 1, 0, () => {
+    farCrown(b, [0, 0, 0.9], 2.6, 2.2, TUNDRA_STONE);
+  });
+  part(bits.antlers, 1, 0, () => {
+    b.box([0.8, 0, 0], 2.6, 1.6, 1.4, 0, TUNDRA_BONE);
+    for (const side of [-1, 1]) {
+      caribouAntler(b, side, true);
+    }
+  });
+  part(bits.lavvu, 1, 0, () => tundraLavvu(b, true));
+  part(bits.cotton, 1, 0, () => {
+    b.tri([-0.8, 0, 0], [0.8, 0, 0], [0, 0, 3], TUNDRA_COTTON, true);
   });
 }

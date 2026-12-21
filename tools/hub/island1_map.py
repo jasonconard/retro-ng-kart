@@ -76,6 +76,7 @@ from crystal_waste import carve_crystal_waste, place_crystal_waste_props
 from desert_sites import place_desert_sites
 from boss_arenas import place_boss_arenas
 import bamboo_biome
+import tundra_biome
 from bamboo_grove import decal as grove_decal, light as grove_light, plan as plan_grove
 from hint_steles import place_hint_steles
 from dino_egg import place_dino_egg
@@ -286,6 +287,10 @@ BIOMES = {
     # after everything else, bamboo_biome.py, no seed; last: the others keep their
     # index)
     "bamboo": (78, 126, 80),
+    # (the tundra between the north-east taiga and the snows: its upper edge and the
+    # rock band under the snows repainted after everything else, tundra_biome.py, no
+    # seed; last: the others keep their index)
+    "tundra": (150, 140, 102),
 }
 SEEDS = [
     ("city", 0.12, 0.52), ("city", 0.13, 0.63),
@@ -1274,7 +1279,7 @@ GROUND = {"sea": 0, "beach": 0.85, "city": 1.0, "meadow": 0.92, "forest": 0.9,
           "volcano": 0.86, "desert": 0.84, "swamp": 0.78, "wasteland": 0.9,
           "mushroom": 0.88, "gorge": 0.9, "redcanyon": 0.86,
           "crystalwaste": 0.9, "forgevalley": 0.9, "helcrater": 0.9,
-          "bamboo": 0.9}
+          "bamboo": 0.9, "tundra": 0.88}
 BIOME_LABELS = {"sea": "Mer", "beach": "Plage", "city": "Ville", "meadow": "Prairie",
                 "forest": "Forêt", "sakura": "Collines sakura", "taiga": "Taïga",
                 "rock": "Roche", "snow": "Neige", "jungle": "Jungle",
@@ -1284,7 +1289,7 @@ BIOME_LABELS = {"sea": "Mer", "beach": "Plage", "city": "Ville", "meadow": "Prai
                 "crystalwaste": "Désert de cristaux",
                 "forgevalley": "Vallée des forges",
                 "helcrater": "Cratère du Valhalla",
-                "bamboo": "Bambouseraie"}
+                "bamboo": "Bambouseraie", "tundra": "Toundra"}
 ROAD_COLOR = (118, 110, 104)
 BRIDGE_COLOR = (164, 116, 72)
 LAVA_COLOR = (255, 104, 28)
@@ -1555,7 +1560,11 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               # the ruined shrine, its rubble, young shoots: variants, bamboo_grove.py)
               "bamboogrove",
               # (the bamboo grove's red pandas and cranes, bamboo_biome.py)
-              "redpanda", "crane"]
+              "redpanda", "crane",
+              # (the tundra's dwarf birches, cotton grass, lichen boulders, caribou
+              # antlers and the warden's tent: variants; its musk oxen and
+              # ptarmigans, tundra_biome.py)
+              "tundraprop", "muskox", "ptarmigan"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -3978,6 +3987,21 @@ def export(data, out_dir, holes=()):
         hq = np.round(bamboo_h / HEIGHT_UNIT).astype(np.int16)
         props = bamboo_biome.fauna(props, PROP_TYPES, attrs, bamboo_mask, wukong_grove,
                                    all_roads, CELL, SEED + 9204)
+    # The tundra (tundra_biome.py: the north-east taiga's upper edge and the rock band
+    # under the snows repainted, its trees given way to a low plain; its own random
+    # numbers, by place: last of the props, nothing else moves)
+    tundra_mask = tundra_biome.zone(
+        fin, names, [(s["x"], s["y"]) for s in listed_sites], boss_squares, CELL,
+        SEED + 9300)
+    biomes = tundra_biome.paint(fin, biomes, names, tundra_mask)
+    props = tundra_biome.dress(props, PROP_TYPES, attrs, hq * HEIGHT_UNIT, tundra_mask,
+                               all_roads, CELL, SEED + 9301)
+    tundra_h = hq * HEIGHT_UNIT
+    props, tundra_places = tundra_biome.places(props, PROP_TYPES, tundra_h, fin, CELL)
+    fin["h"] += tundra_h - hq * HEIGHT_UNIT
+    hq = np.round(tundra_h / HEIGHT_UNIT).astype(np.int16)
+    props = tundra_biome.fauna(props, PROP_TYPES, attrs, tundra_mask, all_roads, CELL,
+                               SEED + 9304)
     rcols, rrows = W // REGION, H // REGION
     for ry in range(rrows):
         for rx in range(rcols):

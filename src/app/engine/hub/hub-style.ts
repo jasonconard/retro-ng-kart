@@ -148,6 +148,9 @@ export const STYLE_PALETTES: Readonly<Record<string, StylePalette>> = {
   helcrater: palette(1.15, 0),
   // (la bambouseraie : un vert de jade franc, à peine jauni, un peu plus sombre)
   bamboo: palette(1.15, 0, 0.95, 0.1),
+  // (la toundra : des ocres et des roux francs, un peu froids, la lumière claire du
+  // nord)
+  tundra: palette(1.05, 0, 1, 0),
 };
 
 /** La palette d'un biome par son identifiant (neutre : inconnu) */

@@ -65,6 +65,24 @@ const BIOME_EMBERS: Record<string, number> = { forgevalley: 0.3 };
  * tools/hub/valhalla_crater.py: its own biome, inside its wall)
  */
 const BIOME_AURORA: Record<string, number> = { helcrater: 1 };
+/**
+ * The aurora over a biome by clear nights (the tundra, tools/hub/tundra_biome.py):
+ * this much under a clear sky, fading out under the clouds (gone at 60 %) and the
+ * falling snow (CLEAR_AURORA_CLOUDS, CLEAR_AURORA_SNOW). Green, whatever the
+ * weather's; seen most in and near the biome (the weather around the kart, blended)
+ */
+export const BIOME_CLEAR_AURORA: Record<string, number> = { tundra: 0.9 };
+const CLEAR_AURORA_CLOUDS = 1.2;
+const CLEAR_AURORA_SNOW = 0.8;
+
+/** A clear night's aurora over a biome: its level, less under clouds and snow */
+export function clearAurora(level: number, clouds: number, snow: number) {
+  return (
+    level *
+    Math.max(0, 1 - clouds * CLEAR_AURORA_CLOUDS) *
+    Math.max(0, 1 - snow * CLEAR_AURORA_SNOW)
+  );
+}
 
 export interface BiomeWeatherNow {
   /** The weather of the slot, the next one, and how far the fade to it is (0..1) */
@@ -178,6 +196,12 @@ export class HubWeatherState {
    * and smoky, its embers rising, whatever the biomes' around
    */
   crater = 0;
+  /**
+   * 0..1: how much of the kart's surroundings is a clear nights' aurora biome (the
+   * tundra: BIOME_CLEAR_AURORA), eased: its aurora drawn high, across the sky
+   * (hub-sky.ts), not only low in the north
+   */
+  auroraOverhead = 0;
   private readonly target = cloneParams(BASE_WEATHER);
   private readonly sum = cloneParams(BASE_WEATHER);
   private started = false;
@@ -186,6 +210,7 @@ export class HubWeatherState {
   private readonly stardust: number[];
   private readonly embers: number[];
   private readonly aurora: number[];
+  private readonly clearAurora: number[];
 
   constructor(biomes: readonly string[], seed = 1) {
     this.drift = biomes.map((id) => BIOME_DRIFT[id] ?? 0);
@@ -193,6 +218,7 @@ export class HubWeatherState {
     this.stardust = biomes.map((id) => BIOME_STARDUST[id] ?? 0);
     this.embers = biomes.map((id) => BIOME_EMBERS[id] ?? 0);
     this.aurora = biomes.map((id) => BIOME_AURORA[id] ?? 0);
+    this.clearAurora = biomes.map((id) => BIOME_CLEAR_AURORA[id] ?? 0);
     this.schedule = new HubWeatherSchedule(biomes, seed);
     this.biomeParams = biomes.map(() => cloneParams(BASE_WEATHER));
     this.biomeNow = biomes.map((_, index) => this.schedule.at(index, 0));
@@ -217,9 +243,13 @@ export class HubWeatherState {
       params.spores = Math.max(params.spores, this.spores[b]);
       params.stardust = Math.max(params.stardust, this.stardust[b]);
       params.embers = Math.max(params.embers, this.embers[b]);
-      if (this.aurora[b] > params.aurora) {
+      const own = Math.max(
+        this.aurora[b],
+        clearAurora(this.clearAurora[b], params.clouds, params.snow)
+      );
+      if (own > params.aurora) {
         // (its own: green, whatever the weather's)
-        params.aurora = this.aurora[b];
+        params.aurora = own;
         params.auroraRed = 0;
       }
     }
@@ -227,11 +257,16 @@ export class HubWeatherState {
     // Around the kart: the nearby biomes' weathers, weighted
     zeroParams(this.sum);
     let total = 0;
+    let overhead = 0;
     const add = (px: number, py: number, weight: number) => {
-      const params = this.biomeParams[source.biomeIndexAt(px, py)];
+      const b = source.biomeIndexAt(px, py);
+      const params = this.biomeParams[b];
       if (params) {
         addParams(this.sum, params, weight);
         total += weight;
+        if (this.clearAurora[b] > 0) {
+          overhead += weight;
+        }
       }
     };
     add(x, y, CENTER_WEIGHT);
@@ -251,6 +286,7 @@ export class HubWeatherState {
       applyCraterWeather(this.target, this.crater);
       const t = this.started ? 1 - Math.exp(-dt / LOCAL_EASE) : 1;
       lerpParams(this.local, this.local, this.target, t);
+      this.auroraOverhead += (overhead / total - this.auroraOverhead) * t;
     }
     this.here = this.biomeNow[source.biomeIndexAt(x, y)] ?? null;
 

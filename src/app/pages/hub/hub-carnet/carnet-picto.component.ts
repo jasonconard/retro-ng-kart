@@ -182,6 +182,18 @@ const PICTOS: Record<CarnetPicto, { lines: string; fill?: string }> = {
       "M10 20c0-6 5-10 12-10s12 4 12 10s-5 10-12 10s-12-4-12-10zM11 14l-2-6l7 3M33 14l2-6l-7 3M16 22c2 3 10 3 12 0M30 28c6 2 10 6 12 12M34 33l4-2M37 37l4-1",
     fill: "M17 18a1.5 1.5 0 1 0 0.1 0zM27 18a1.5 1.5 0 1 0 0.1 0zM20.5 22h3l-1.5 1.6z",
   },
+  // (la toundra : le bœuf musqué de profil, sa toison et ses cornes en crochet ; le
+  // lagopède rond, son sourcil)
+  muskox: {
+    lines:
+      "M8 26c0-8 6-13 15-13s15 4 17 11c1 4-1 7-4 8H12c-3 0-4-3-4-6zM40 22c3 0 5 3 5 6s-2 5-5 5M38 18c-3-3-6-2-6 1s3 5 6 4M13 33v8M20 33v8M30 33v8M36 33v8M10 34c2 2 4 2 6 0M24 34c2 2 4 2 6 0",
+    fill: "M41 25a1 1 0 1 0 0.1 0z",
+  },
+  ptarmigan: {
+    lines:
+      "M10 28c0-8 6-13 14-13s12 5 12 11s-5 10-13 10s-13-3-13-8zM34 17c0-3 2-5 5-5s4 2 4 4l-4 2M10 26l-5-3M18 36v6M26 36v6M15 42h6M23 42h6M37 10c1-1 3-1 4 0",
+    fill: "M38 14a1 1 0 1 0 0.1 0z",
+  },
   crane: {
     lines:
       "M14 26a9 6 0 1 0 18 0a9 6 0 1 0-18 0zM29 22c2-4 2-9 0-13c-1-2 0-4 2-4s3 2 2 4l8 2l-8 1M14 26l-8 4l9 1M22 32v11M26 32v11M20 43h4M24 43h4",

@@ -215,6 +215,21 @@ describe("BossService", () => {
     expect(BOSS_RULE).toBe(3);
   });
 
+  it("a zone without a boss (the tundra) wakes none, its save kept as it is", () => {
+    localStorage.setItem(
+      BOSSES_STORAGE_KEY,
+      JSON.stringify({ beaten: [], announced: [], kept: [], rule: BOSS_RULE })
+    );
+    const bosses = TestBed.inject(BossService);
+    TestBed.tick();
+    medals.set({ "trial-toundra": 3, "drift-toundra": 3, "jump-toundra": 3 });
+    TestBed.tick();
+    expect(bosses.unlocked()).toEqual([]);
+    expect(JSON.parse(localStorage.getItem(BOSSES_STORAGE_KEY)!)).toEqual(
+      expect.objectContaining({ kept: [], rule: BOSS_RULE })
+    );
+  });
+
   it("a beaten boss stays open (whatever its challenges)", () => {
     const bosses = TestBed.inject(BossService);
     TestBed.tick();

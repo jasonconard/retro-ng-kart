@@ -4012,6 +4012,7 @@ export class HubService implements HubDebugHost {
     this.sky.update(sky, camera, dt, {
       aurora: local.aurora * sky.night,
       auroraRed: local.auroraRed,
+      auroraHigh: this.weather.auroraOverhead,
       bloodMoon: local.bloodMoon,
     });
     this.wind.update(dt, local.wind, this.clock.total());

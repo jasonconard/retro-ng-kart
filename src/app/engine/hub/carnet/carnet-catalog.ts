@@ -22,6 +22,7 @@ export type CarnetRegionId =
   | "sakura"
   | "bambou"
   | "nord"
+  | "toundra"
   | "montagne"
   | "volcan"
   | "desert"
@@ -41,6 +42,7 @@ export const CARNET_REGIONS: readonly CarnetRegion[] = [
   { id: "sakura", name: "Collines sakura", short: "Sakura" },
   { id: "bambou", name: "La bambouseraie", short: "Bambous" },
   { id: "nord", name: "Forêts du nord", short: "Nord" },
+  { id: "toundra", name: "La toundra", short: "Toundra" },
   { id: "montagne", name: "Les montagnes", short: "Montagnes" },
   { id: "volcan", name: "Jungle et volcan", short: "Volcan" },
   { id: "desert", name: "Le grand désert", short: "Désert" },
@@ -69,6 +71,7 @@ export const CARNET_BIOMES: Record<string, string> = {
   forgevalley: "Vallée des forges",
   helcrater: "Cratère du Valhalla",
   bamboo: "Bambouseraie",
+  tundra: "Toundra",
   beach: "Plage",
 };
 
@@ -422,6 +425,37 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     description:
       "Une clairière dans la taïga, une scie circulaire sous son hangar, des piles de rondins et la cabane des bûcherons. Ça sent la résine et la sciure.",
     points: [p(10_000, 2450)],
+    radius: M,
+  },
+  // ---- La toundra (tools/hub/tundra_biome.py PLACES) ----
+  {
+    id: "toundra-camp",
+    name: "Camp du Gardien",
+    region: "toundra",
+    biome: "tundra",
+    description:
+      "Une tente de toile sur ses perches, un feu entre deux bancs, une peau qui sèche. Le gardien de la toundra n'est jamais là, mais le feu brûle toujours.",
+    points: [p(13_080, 4340)],
+    radius: M,
+  },
+  {
+    id: "toundra-cercle",
+    name: "Cercle des Aurores",
+    region: "toundra",
+    biome: "tundra",
+    description:
+      "Huit pierres levées en rond sur la bosse, un cairn au milieu. Celle du nord a des runes qui luisent. Par nuit claire, c'est d'ici qu'on voit le mieux les aurores.",
+    points: [p(14_420, 4250)],
+    radius: M,
+  },
+  {
+    id: "toundra-combe",
+    name: "Combe des Bois de renne",
+    region: "toundra",
+    biome: "tundra",
+    description:
+      "Des crânes de caribou et leurs grands bois tombés, éparpillés dans le creux. Les rennes y laissent leurs bois chaque printemps, et personne n'ose les ramasser.",
+    points: [p(15_400, 4370)],
     radius: M,
   },
   // ---- Les montagnes ----
@@ -973,6 +1007,7 @@ export type CarnetFaunaGroup =
   | "desert"
   | "gorge"
   | "bambou"
+  | "toundra"
   // (the rare animals: out at their own hours and weathers only, counted apart)
   | "rare";
 
@@ -990,6 +1025,7 @@ export const CARNET_FAUNA_GROUPS: readonly {
   { id: "desert", name: "Désert et volcan" },
   { id: "gorge", name: "Gorge rouage" },
   { id: "bambou", name: "La bambouseraie" },
+  { id: "toundra", name: "La toundra" },
   { id: "rare", name: "✦ Animaux rares" },
 ];
 
@@ -1037,7 +1073,9 @@ export type CarnetPicto =
   | "snail"
   | "treant"
   | "redpanda"
-  | "crane";
+  | "crane"
+  | "muskox"
+  | "ptarmigan";
 
 export interface CarnetVariant {
   name: string;
@@ -1604,6 +1642,29 @@ export const CARNET_SPECIES: readonly CarnetSpecies[] = [
     tint: "#3a3a44",
     variants: [],
   },
+  // (la toundra, hub-wildlife.ts, tools/hub/tundra_biome.py)
+  {
+    id: "boeuf-musque",
+    name: "Bœuf musqué",
+    group: "toundra",
+    description:
+      "Une montagne de laine qui traîne presque par terre, des cornes en casque. Ils broutent toujours par deux et ne lèvent la tête que pour te regarder de travers.",
+    where: "La plaine de la toundra",
+    picto: "muskox",
+    tint: "#4a3a2e",
+    variants: [],
+  },
+  {
+    id: "lagopede",
+    name: "Lagopède des neiges",
+    group: "toundra",
+    description:
+      "Rond, blanc, un sourcil rouge. Ils picorent à trois entre les bouleaux nains et s'envolent tous ensemble au moindre bruit de moteur, pour se reposer un peu plus loin.",
+    where: "Entre les bouleaux nains de la toundra",
+    picto: "ptarmigan",
+    tint: "#9a7a54",
+    variants: [],
+  },
   {
     // (the first rare animal: by its shrine on a misty night only, hub-rare-fox.ts;
     // its places tools/hub/rare_fauna.py; its stele's poem, its hint)
@@ -1688,4 +1749,6 @@ export const CARNET_FAUNA_PROPS: Record<
   treant: { species: ["treant"], variants: 1 },
   redpanda: { species: ["panda-roux"], variants: 1 },
   crane: { species: ["grue"], variants: 1 },
+  muskox: { species: ["boeuf-musque"], variants: 1 },
+  ptarmigan: { species: ["lagopede"], variants: 1 },
 };

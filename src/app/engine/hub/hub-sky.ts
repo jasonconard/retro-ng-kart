@@ -41,6 +41,12 @@ export interface SkyWeather {
   /** 0..1 aurora (already scaled by the night), 0..1 red */
   aurora: number;
   auroraRed: number;
+  /**
+   * 0..1: the aurora drawn high and wide, its ribbons across the sky (in the tundra,
+   * hub-weather.ts auroraOverhead); 0: its curtains low in the north. Its same strips
+   * moved (no other mesh, no other pipeline)
+   */
+  auroraHigh?: number;
   /** 0..1 the moon turned red */
   bloodMoon: number;
 }
@@ -207,7 +213,7 @@ export class HubSky {
   }
 
   /** The aurora's curtains, waving (level 0..1) */
-  private updateAurora(level: number, red: number) {
+  private updateAurora(level: number, red: number, lift = 0) {
     this.aurora.visible = level > 0.01;
     if (!this.aurora.visible) {
       return;
@@ -222,12 +228,21 @@ export class HubSky {
       for (let k = 0; k < AURORA_COLUMNS; k++) {
         const u = k / (AURORA_COLUMNS - 1);
         // (across the northern sky, waving)
+        // (lifted: wider, each ribbon higher up the sky, the last one nearly overhead)
         const azimuth =
-          (u - 0.5) * 2.2 +
-          (c - 1) * 0.35 +
-          Math.sin(u * 7 + t * 0.35 + c * 2) * 0.12;
-        const bottom = 0.12 + c * 0.05 + Math.sin(u * 11 + t * 0.6 + c) * 0.03;
-        const top = bottom + 0.22 + Math.sin(u * 5 - t * 0.4 + c * 3) * 0.08;
+          (u - 0.5) * 2.2 * (1 + lift * (0.5 + c * 0.25)) +
+          (c - 1) * 0.35 * (1 + lift * 2) +
+          Math.sin(u * 7 + t * 0.35 + c * 2) * 0.12 * (1 + lift);
+        const bottom =
+          0.12 +
+          c * 0.05 +
+          lift * (0.16 + c * 0.24) +
+          Math.sin(u * 11 + t * 0.6 + c) * 0.03 * (1 + lift * 2);
+        const top =
+          bottom +
+          0.22 +
+          lift * 0.08 +
+          Math.sin(u * 5 - t * 0.4 + c * 3) * 0.08;
         const ripple =
           (0.55 + 0.45 * Math.sin(u * 17 - t * 1.3 + c * 5)) *
           Math.sin(Math.PI * u) *
@@ -284,7 +299,11 @@ export class HubSky {
     (this.moon.material as MeshBasicMaterial).color
       .copy(MOON)
       .lerp(BLOOD_MOON, weather?.bloodMoon ?? 0);
-    this.updateAurora(weather?.aurora ?? 0, weather?.auroraRed ?? 0);
+    this.updateAurora(
+      weather?.aurora ?? 0,
+      weather?.auroraRed ?? 0,
+      weather?.auroraHigh ?? 0
+    );
     const stars = this.stars.material as PointsMaterial;
     stars.opacity = sky.stars;
     this.stars.visible = sky.stars > 0.01;

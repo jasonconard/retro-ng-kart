@@ -554,6 +554,26 @@ export const HUB_WEATHERS: Record<string, HubWeather> = {
       nightTemperature: -19,
     }),
   },
+  // (la toundra : un vent froid et sec sous un ciel presque clair, une neige fine
+  // chassée au ras du sol)
+  "tundra-wind": {
+    id: "tundra-wind",
+    name: "Vent de toundra",
+    when: "any",
+    params: weather({
+      sun: 1,
+      ambient: 1.08,
+      tint: new Color(0.92, 0.95, 1),
+      clouds: 0.2,
+      wind: 0.8,
+      snow: 0.22,
+      cover: 0.2,
+      coverColor: new Color(0.9, 0.94, 1),
+      grip: 0.85,
+      temperature: -4,
+      nightTemperature: -11,
+    }),
+  },
   aurora: {
     id: "aurora",
     name: "Aurore",
@@ -1000,6 +1020,20 @@ export const BIOME_WEATHERS: Record<
   ],
   // (la bambouseraie : ses matins dans la brume, une pluie fine fréquente, des lucioles
   // les soirs doux)
+  // (la toundra : le vent qui chasse une neige fine, le gel ; ses nuits souvent
+  // claires, les aurores ; le blizzard rare)
+  tundra: [
+    ["tundra-wind", "C"],
+    ["frost", "C"],
+    ["aurora", "C"],
+    ["sunny", "U"],
+    ["neutral", "U"],
+    ["snow", "U"],
+    ["deep-freeze", "U"],
+    ["cloudy", "R"],
+    ["fog", "R"],
+    ["blizzard", "R"],
+  ],
   bamboo: [
     ["morning-mist", "C"],
     ["drizzle", "C"],

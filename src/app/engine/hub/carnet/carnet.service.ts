@@ -50,6 +50,7 @@ export const REGION_FAUNA: Record<CarnetRegionId, readonly CarnetFaunaGroup[]> =
     sakura: ["prairie"],
     bambou: ["bambou"],
     nord: ["bois"],
+    toundra: ["toundra"],
     montagne: ["montagne"],
     volcan: ["jungle"],
     desert: ["desert"],

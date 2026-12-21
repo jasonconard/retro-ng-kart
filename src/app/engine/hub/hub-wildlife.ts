@@ -2224,6 +2224,52 @@ const FLAMINGO_MOTION = /* motion */ `
       hubP = hubTurn(hubB, hubSeed * 12.0 + hubK * 2.3)
         + vec3(cos(hubA) * 4.5, sin(hubA) * 4.5, 0.0);`;
 
+/**
+ * The yaks' grazing (shared word for word with the tundra's musk oxen: one shader, one
+ * pipeline for both): the pair at their places, each its head down a while, then
+ * raising it and looking round, its tail swishing
+ */
+const YAK_MOTION = /* motion */ `
+      float hubG = sin(hubT * 0.18 + hubK * 2.6 + hubSeed * 6.2831);
+      float hubDown = smoothstep(-0.3, 0.4, hubG);
+      float hubLook = (1.0 - hubDown) * sin(hubT * 0.7 + hubK * 1.9) * 0.45;
+      float hubNod = -0.75 * hubDown + 0.06 * sin(hubT * 2.6 + hubK) * hubDown;
+      vec3 hubNeck = vec3(3.0, 0.0, 4.4);
+      vec3 hubB = mix(transformed,
+        hubTurn(hubPitch(transformed - hubNeck, hubNod), hubLook) + hubNeck, hubIs(2.0));
+      hubB.y += hubIs(3.0) * sin(hubT * 1.7 + hubK * 3.0) * 0.3 * (4.0 - hubB.z);
+      float hubHead = (fract(hubSeed * 5.1 + hubK * 0.43) > 0.5 ? 0.0 : 3.1416)
+        + (fract(hubSeed * 11.3 + hubK * 0.67) - 0.5) * 0.6;
+      hubP = hubTurn(hubB, hubHead) + vec3((hubK - 0.5) * 9.0,
+        mix(-2.2, 2.2, step(0.5, hubK)) + sin(hubSeed * 31.0 + hubK) * 0.5, 0.0);`;
+
+/**
+ * The pigeons' pecking and their round in the air (shared word for word with the
+ * tundra's ptarmigans: one pipeline for both)
+ */
+const PIGEON_MOTION = /* motion */ `
+      float hubC = fract(hubT * ${PIGEON_CYCLE.toFixed(2)} + hubSeed * 3.0);
+      float hubFly = smoothstep(0.0, 0.03, hubC)
+        * (1.0 - smoothstep(${(PIGEON_FLIGHT - 0.04).toFixed(2)}, ${PIGEON_FLIGHT.toFixed(2)}, hubC));
+      float hubDir = hubSeed > 0.5 ? 1.0 : -1.0;
+      float hubLoop = smoothstep(0.0, ${PIGEON_FLIGHT.toFixed(2)}, hubC) * 6.2831;
+      float hubA = hubK * 2.094 + hubSeed * 6.2831 + hubDir * hubLoop;
+      float hubR = mix(${PIGEON_RING.ground.toFixed(1)}, ${PIGEON_RING.air.toFixed(1)}, hubFly);
+      vec2 hubAt = vec2(cos(hubA), sin(hubA)) * hubR + (1.0 - hubFly) * 0.5
+        * vec2(sin(hubT * 0.23 + hubK * 2.0 + hubSeed * 7.0), cos(hubT * 0.19 + hubK * 3.0));
+      float hubHead = mix(hubK * 3.56 + hubSeed * 10.7 + 0.6 * sin(hubT * 0.17 + hubK * 2.3),
+        hubA + hubDir * 1.5708, hubFly);
+      float hubPeck = (1.0 - hubFly)
+        * pow(max(0.0, sin(hubT * 2.6 + hubK * 2.1 + hubSeed * 9.0)), 6.0);
+      vec3 hubB = transformed;
+      vec3 hubNeck = vec3(0.6, 0.0, 1.1);
+      hubB = mix(hubB, hubPitch(hubB - hubNeck, -1.1 * hubPeck) + hubNeck, hubIs(2.0));
+      hubB.y *= mix(1.0, mix(0.28, 1.0, hubFly), hubIs(1.0));
+      hubB = hubFlap(hubB - vec3(0.0, 0.0, 1.2), hubIs(1.0),
+        hubFly * 0.9 * sin(hubT * 22.0 + hubK)) + vec3(0.0, 0.0, 1.2);
+      hubP = hubTurn(hubB, hubHead) + vec3(hubAt,
+        ${SINK.pigeon.toFixed(2)} + hubFly * (${PIGEON_RING.z.toFixed(1)} + sin(hubLoop + hubK)));`;
+
 // ---- La bambouseraie (tools/hub/bamboo_biome.py) ----
 
 /** Le panda roux : son pelage roux, ses pattes et son ventre bruns, son masque blanc */
@@ -2320,6 +2366,114 @@ function crane(b: LowPolyBuilder, part: Part, k: number) {
       CRANE_BEAK,
       CRANE_BLACK
     );
+  });
+}
+
+// ---- La toundra (tools/hub/tundra_biome.py) ----
+
+/** Le bœuf musqué : sa robe brun sombre, sa selle claire, ses bas pâles, ses cornes */
+const MUSKOX = "#4a3a2e";
+const MUSKOX_DARK = "#2f241d";
+const MUSKOX_SADDLE = "#b59e80";
+const MUSKOX_LEG = "#d8cbb4";
+const MUSKOX_HORN = "#e3d6bc";
+
+/**
+ * Un bœuf musqué tourné vers +x (~7,5 de long, son garrot ~5,5 de haut), le gabarit du
+ * yack (ses parties aux mêmes places : il broute de son geste, YAK_MOTION) : un corps
+ * trapu sous sa longue toison qui tombe presque au sol (le haut de ses pattes DEDANS),
+ * une selle claire sur le dos, ses bas pâles, sa tête basse, ses cornes en casque qui
+ * descendent le long des joues et remontent en crochet
+ */
+function muskox(b: LowPolyBuilder, part: Part, k: number) {
+  part(k, BODY, () => {
+    for (const x of [-1.8, 1.7]) {
+      for (const y of [-0.7, 0.7]) {
+        tube(
+          b,
+          [
+            [x, y, 1.6],
+            [x, y, -1.2],
+          ],
+          [0.42, 0.36],
+          MUSKOX_LEG,
+          5
+        );
+      }
+    }
+    egg(b, [0, 0, 3.5], 3.2, 1.6, 1.6, MUSKOX);
+    egg(b, [0, 0, 2.2], 3, 1.75, 1.2, MUSKOX_DARK);
+    egg(b, [0.6, 0, 4.7], 1.7, 1.1, 0.7, MUSKOX_SADDLE);
+  });
+  part(k, HEAD, () => {
+    egg(b, [3.7, 0, 3.2], 1.1, 0.85, 1, MUSKOX);
+    egg(b, [4.6, 0, 2.8], 0.55, 0.6, 0.5, MUSKOX_SADDLE);
+    for (const y of [-1, 1]) {
+      tube(
+        b,
+        [
+          [3.4, 0.2 * y, 4.15],
+          [3.6, 1 * y, 3.6],
+          [3.9, 1.35 * y, 2.8],
+          [4.4, 1.6 * y, 3.4],
+        ],
+        [0.42, 0.34, 0.22, 0],
+        MUSKOX_HORN,
+        4
+      );
+    }
+  });
+  part(k, TAIL, () => {
+    egg(b, [-3.1, 0, 3.6], 0.45, 0.4, 0.6, MUSKOX_DARK);
+  });
+}
+
+/** Le lagopède : blanc, son dos tacheté de brun, son sourcil rouge, ses pattes de plumes */
+const PTARMIGAN = "#f3f1ea";
+const PTARMIGAN_BACK = "#9a7a54";
+const PTARMIGAN_RED = "#d8392e";
+const PTARMIGAN_DARK = "#3a3430";
+
+/**
+ * Un lagopède tourné vers +x, le gabarit du pigeon (ses parties aux mêmes places : il
+ * picore de son geste et s'envole avec les deux autres, PIGEON_MOTION) : rond et
+ * blanc, le dos brun tacheté, un sourcil rouge, la queue sombre, ses ailes blanches
+ */
+function ptarmigan(b: LowPolyBuilder, part: Part, k: number) {
+  part(k, BODY, () => {
+    egg(b, [0, 0, 0.95], 0.95, 0.65, 0.6, PTARMIGAN, PTARMIGAN_BACK);
+    b.tri(
+      [-0.7, -0.25, 1.05],
+      [-0.7, 0.25, 1.05],
+      [-1.4, 0, 1.15],
+      PTARMIGAN_DARK,
+      true
+    );
+    for (const y of [-0.25, 0.25]) {
+      b.tri([0, y, 0.5], [0.3, y, 0.5], [0.15, y, 0], PTARMIGAN, true);
+    }
+  });
+  part(k, HEAD, () => {
+    egg(b, [0.82, 0, 1.38], 0.34, 0.3, 0.32, PTARMIGAN);
+    b.box([0.9, 0, 1.6], 0.22, 0.42, 0.08, 0, PTARMIGAN_RED);
+    b.tri(
+      [1.1, -0.07, 1.36],
+      [1.1, 0.07, 1.36],
+      [1.3, 0, 1.3],
+      PTARMIGAN_DARK,
+      true
+    );
+  });
+  part(k, LIMB, () => {
+    for (const y of [-1, 1]) {
+      b.tri(
+        [0.45, y * 0.3, 1.25],
+        [-0.75, y * 0.3, 1.2],
+        [-0.3, y * 1.5, 1.25],
+        PTARMIGAN,
+        true
+      );
+    }
   });
 }
 
@@ -2597,6 +2751,39 @@ export const WILDLIFE: Record<string, WildType> = {
       }
     },
     motion: FLAMINGO_MOTION,
+    tints: [[1, 1, 1]],
+  },
+  /**
+   * La toundra : deux bœufs musqués broutant dans la plaine, du geste des yacks (le
+   * même shader), leur tête baissée un moment puis relevée
+   */
+  muskox: {
+    reach: 15,
+    build: (b, part) => {
+      for (let k = 0; k < 2; k++) {
+        muskox(b, part, k);
+      }
+    },
+    motion: YAK_MOTION,
+    // (brun sombre, plus roux)
+    tints: [
+      [1, 1, 1],
+      [1.25, 1.1, 0.95],
+    ],
+  },
+  /**
+   * Trois lagopèdes picorant dans la plaine, du geste des pigeons (le même shader) ;
+   * de temps en temps ils s'envolent ensemble, un tour, et se reposent
+   */
+  ptarmigan: {
+    reach: 10,
+    range: 0.35,
+    build: (b, part) => {
+      for (let k = 0; k < 3; k++) {
+        ptarmigan(b, part, k);
+      }
+    },
+    motion: PIGEON_MOTION,
     tints: [[1, 1, 1]],
   },
   /**
@@ -2957,19 +3144,7 @@ export const WILDLIFE: Record<string, WildType> = {
         yak(b, part, k);
       }
     },
-    motion: /* motion */ `
-      float hubG = sin(hubT * 0.18 + hubK * 2.6 + hubSeed * 6.2831);
-      float hubDown = smoothstep(-0.3, 0.4, hubG);
-      float hubLook = (1.0 - hubDown) * sin(hubT * 0.7 + hubK * 1.9) * 0.45;
-      float hubNod = -0.75 * hubDown + 0.06 * sin(hubT * 2.6 + hubK) * hubDown;
-      vec3 hubNeck = vec3(3.0, 0.0, 4.4);
-      vec3 hubB = mix(transformed,
-        hubTurn(hubPitch(transformed - hubNeck, hubNod), hubLook) + hubNeck, hubIs(2.0));
-      hubB.y += hubIs(3.0) * sin(hubT * 1.7 + hubK * 3.0) * 0.3 * (4.0 - hubB.z);
-      float hubHead = (fract(hubSeed * 5.1 + hubK * 0.43) > 0.5 ? 0.0 : 3.1416)
-        + (fract(hubSeed * 11.3 + hubK * 0.67) - 0.5) * 0.6;
-      hubP = hubTurn(hubB, hubHead) + vec3((hubK - 0.5) * 9.0,
-        mix(-2.2, 2.2, step(0.5, hubK)) + sin(hubSeed * 31.0 + hubK) * 0.5, 0.0);`,
+    motion: YAK_MOTION,
     // (dark brown, paler)
     tints: [
       [1, 1, 1],
@@ -3115,28 +3290,7 @@ export const WILDLIFE: Record<string, WildType> = {
         pigeon(b, part, k);
       }
     },
-    motion: /* motion */ `
-      float hubC = fract(hubT * ${PIGEON_CYCLE.toFixed(2)} + hubSeed * 3.0);
-      float hubFly = smoothstep(0.0, 0.03, hubC)
-        * (1.0 - smoothstep(${(PIGEON_FLIGHT - 0.04).toFixed(2)}, ${PIGEON_FLIGHT.toFixed(2)}, hubC));
-      float hubDir = hubSeed > 0.5 ? 1.0 : -1.0;
-      float hubLoop = smoothstep(0.0, ${PIGEON_FLIGHT.toFixed(2)}, hubC) * 6.2831;
-      float hubA = hubK * 2.094 + hubSeed * 6.2831 + hubDir * hubLoop;
-      float hubR = mix(${PIGEON_RING.ground.toFixed(1)}, ${PIGEON_RING.air.toFixed(1)}, hubFly);
-      vec2 hubAt = vec2(cos(hubA), sin(hubA)) * hubR + (1.0 - hubFly) * 0.5
-        * vec2(sin(hubT * 0.23 + hubK * 2.0 + hubSeed * 7.0), cos(hubT * 0.19 + hubK * 3.0));
-      float hubHead = mix(hubK * 3.56 + hubSeed * 10.7 + 0.6 * sin(hubT * 0.17 + hubK * 2.3),
-        hubA + hubDir * 1.5708, hubFly);
-      float hubPeck = (1.0 - hubFly)
-        * pow(max(0.0, sin(hubT * 2.6 + hubK * 2.1 + hubSeed * 9.0)), 6.0);
-      vec3 hubB = transformed;
-      vec3 hubNeck = vec3(0.6, 0.0, 1.1);
-      hubB = mix(hubB, hubPitch(hubB - hubNeck, -1.1 * hubPeck) + hubNeck, hubIs(2.0));
-      hubB.y *= mix(1.0, mix(0.28, 1.0, hubFly), hubIs(1.0));
-      hubB = hubFlap(hubB - vec3(0.0, 0.0, 1.2), hubIs(1.0),
-        hubFly * 0.9 * sin(hubT * 22.0 + hubK)) + vec3(0.0, 0.0, 1.2);
-      hubP = hubTurn(hubB, hubHead) + vec3(hubAt,
-        ${SINK.pigeon.toFixed(2)} + hubFly * (${PIGEON_RING.z.toFixed(1)} + sin(hubLoop + hubK)));`,
+    motion: PIGEON_MOTION,
     // (grey, brown, dark)
     tints: [
       [1, 1, 1],
@@ -3384,6 +3538,27 @@ export const WILD_TRACKS: Record<string, FaunaTrack> = {
       turn(out.set(0.6, 0, 4.6), spot.heading);
       out.x += spot.x;
       out.y += spot.y;
+      return true;
+    },
+  },
+  // (la toundra : les bœufs musqués aux places des yacks, les lagopèdes à celles des
+  // pigeons)
+  muskox: {
+    members: 2,
+    radius: 5.4,
+    at: (k, seed, _t, _night, out) => {
+      const spot = yakSpot(k, seed);
+      turn(out.set(1, 0, 3.4), spot.heading);
+      out.x += spot.x;
+      out.y += spot.y;
+      return true;
+    },
+  },
+  ptarmigan: {
+    members: 3,
+    radius: 1.4,
+    at: (k, seed, t, _night, out) => {
+      pigeonPlace(k, seed, t, out);
       return true;
     },
   },

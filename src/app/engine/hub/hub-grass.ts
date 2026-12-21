@@ -251,6 +251,17 @@ const GRASS_BIOMES: Record<string, GrassBiome> = {
     speck: "#d8cc78",
     speckShare: 0.16,
   },
+  // (la toundra : une herbe rase et clairsemée, rousse et olive, une touffe sur cinq
+  // blanchie comme la linaigrette)
+  tundra: {
+    density: 0.42,
+    height: 6,
+    foot: "#5e5a2e",
+    tip: "#c09a5a",
+    patchy: 0.78,
+    speck: "#f1efe4",
+    speckShare: 0.2,
+  },
   beach: {
     density: 0.06,
     height: 9,
