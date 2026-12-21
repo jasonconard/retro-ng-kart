@@ -78,18 +78,31 @@ describe("SettingsService", () => {
     expect(SettingsService.clean({ drawStyle: "oui" }).drawStyle).toBe(false);
   });
 
-  it("keeps the drawn style's outlines on by default (under the style), saved, outside the display profiles", () => {
+  it("leaves the drawn style's outlines to the island's profile by default, saved, outside the display profiles", () => {
     const service = TestBed.inject(SettingsService);
-    expect(service.value.drawOutlines).toBe(true);
+    expect(service.value.drawOutlines).toBe("profile");
     expect(RENDER_KEYS as readonly string[]).not.toContain("drawOutlines");
-    service.update({ drawOutlines: false });
+    const profile = service.value.renderProfile;
+    // (allumés à la main : le profil d'affichage reste le même, pas « personnalisé »)
+    service.update({ drawOutlines: "on" });
     TestBed.tick();
+    expect(service.value.renderProfile).toBe(profile);
     expect(
       JSON.parse(localStorage.getItem("retro-ng-kart.settings.v1") ?? "{}")
-    ).toEqual(expect.objectContaining({ drawOutlines: false }));
-    expect(SettingsService.clean({}).drawOutlines).toBe(true);
+    ).toEqual(expect.objectContaining({ drawOutlines: "on" }));
+    expect(SettingsService.clean({ drawOutlines: "off" }).drawOutlines).toBe(
+      "off"
+    );
+    expect(SettingsService.clean({}).drawOutlines).toBe("profile");
     expect(SettingsService.clean({ drawOutlines: "non" }).drawOutlines).toBe(
-      true
+      "profile"
+    );
+    // (l'ancien booléen de la branche : éteint reste éteint, allumé suit le profil)
+    expect(SettingsService.clean({ drawOutlines: false }).drawOutlines).toBe(
+      "off"
+    );
+    expect(SettingsService.clean({ drawOutlines: true }).drawOutlines).toBe(
+      "profile"
     );
   });
 

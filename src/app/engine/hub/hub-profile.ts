@@ -41,6 +41,12 @@ export interface HubProfile {
   /** The rain's impacts on the ground: their pool, drawn by default (the setting's « Profil ») */
   rainImpacts: number;
   rainImpactsOn: boolean;
+  /**
+   * Les contours du style dessiné par défaut (le réglage « Profil ») : coupés sur
+   * téléphone et tablette (la passe en plus : l'image par une cible, ~1,5–3 ms GPU
+   * sur Mac)
+   */
+  outlinesOn: boolean;
   /** The resolution (pixel ratio, at most the screen's): where it starts, its bounds */
   pixelRatio: number;
   minPixelRatio: number;
@@ -117,6 +123,7 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     particles: 0.3,
     rainImpacts: 64,
     rainImpactsOn: false,
+    outlinesOn: false,
     pixelRatio: 1.25,
     minPixelRatio: 0.6,
     maxFps: 60,
@@ -149,6 +156,7 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     particles: 0.55,
     rainImpacts: 128,
     rainImpactsOn: true,
+    outlinesOn: false,
     pixelRatio: 1.5,
     minPixelRatio: 0.75,
     maxFps: 60,
@@ -181,6 +189,7 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     particles: 0.8,
     rainImpacts: 192,
     rainImpactsOn: true,
+    outlinesOn: true,
     pixelRatio: 1.5,
     minPixelRatio: 0.85,
     maxFps: 0,
@@ -213,6 +222,7 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     particles: 1,
     rainImpacts: 256,
     rainImpactsOn: true,
+    outlinesOn: true,
     pixelRatio: 2,
     minPixelRatio: 1,
     maxFps: 0,

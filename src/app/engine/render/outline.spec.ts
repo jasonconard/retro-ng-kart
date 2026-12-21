@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { compileObject } from "../hub/tsl/tsl-test-kit";
 import { overBudget } from "../hub/tsl/tsl-budget";
 import { MotionBlur } from "./motion-blur";
+import { HUB_PROFILES } from "../hub/hub-profile";
 import {
   OUTLINE_FADE,
   OUTLINE_STRENGTH_DAY,
@@ -11,6 +12,7 @@ import {
   OUTLINE_TINT_NIGHT,
   outlineFade,
   outlinesDrawn,
+  outlinesSetting,
   outlineStep,
   outlineTint,
 } from "./outline";
@@ -23,6 +25,22 @@ describe("les contours du style dessiné (étape 3e)", () => {
     expect(outlinesDrawn(true, false)).toBe(false);
     // (« copy » : la passe sans les traits, la mesure de la variante A)
     expect(outlinesDrawn(true, "copy")).toBe(false);
+  });
+
+  it("sont coupés par défaut sur téléphone et tablette, allumés ailleurs, et forçables à la main", () => {
+    expect(HUB_PROFILES.phone.outlinesOn).toBe(false);
+    expect(HUB_PROFILES.tablet.outlinesOn).toBe(false);
+    expect(HUB_PROFILES.desktop.outlinesOn).toBe(true);
+    expect(HUB_PROFILES.ultra.outlinesOn).toBe(true);
+    const tablet = HUB_PROFILES.tablet.outlinesOn;
+    expect(outlinesSetting(true, "profile", tablet)).toBe(false);
+    expect(outlinesSetting(true, "on", tablet)).toBe(true);
+    expect(
+      outlinesSetting(true, "profile", HUB_PROFILES.desktop.outlinesOn)
+    ).toBe(true);
+    expect(outlinesSetting(true, "off", true)).toBe(false);
+    // (jamais sans le style dessiné)
+    expect(outlinesSetting(false, "on", true)).toBe(false);
   });
 
   it("ont une épaisseur d'environ 1 px CSS, jamais sous 1 px de l'image", () => {

@@ -125,10 +125,12 @@ export interface Settings {
    */
   drawStyle: boolean;
   /**
-   * Ses contours (étape 3e : render/outline.ts), sous le style dessiné ; à couper sur
-   * un appareil modeste (la passe en plus) : basculés à chaud, sans rien recompiler
+   * Ses contours (étape 3e : render/outline.ts), sous le style dessiné : « profile »
+   * ceux du profil de l'île (coupés sur téléphone et tablette : la passe en plus),
+   * « on » / « off » forcés ; hors des profils d'affichage (le changer ne rend pas le
+   * profil personnalisé) ; basculés à chaud, sans rien recompiler
    */
-  drawOutlines: boolean;
+  drawOutlines: "profile" | "on" | "off";
   weather: WeatherLevel;
   /** The rain's drops hitting the ground on the island (profile: its default) */
   rainImpacts: "profile" | "on" | "off";
@@ -183,7 +185,7 @@ export const DEFAULT_SETTINGS: Settings = {
   motionBlur: false,
   heatHaze: false,
   drawStyle: false,
-  drawOutlines: true,
+  drawOutlines: "profile",
   weather: "normal",
   rainImpacts: "profile",
   renderProfile: "auto",
@@ -524,6 +526,13 @@ export class SettingsService {
     result.renderer = rendererChoiceOf(result.renderer);
     if (!["normal", "light", "off"].includes(result.weather)) {
       result.weather = DEFAULT_SETTINGS.weather;
+    }
+    // (les contours : un booléen sur la branche de l'étape 3e, avant le profil ;
+    // allumé = celui du profil)
+    if ((values["drawOutlines"] as unknown) === false) {
+      result.drawOutlines = "off";
+    } else if (!["profile", "on", "off"].includes(result.drawOutlines)) {
+      result.drawOutlines = DEFAULT_SETTINGS.drawOutlines;
     }
     if (!["profile", "on", "off"].includes(result.rainImpacts)) {
       result.rainImpacts = DEFAULT_SETTINGS.rainImpacts;

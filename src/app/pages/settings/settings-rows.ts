@@ -386,10 +386,15 @@ export const ROWS: Record<SectionId, SettingRow[]> = {
     },
     {
       key: "drawOutlines",
-      kind: "toggle",
+      kind: "choice",
       icon: "brush",
       name: "Contours du style dessiné",
-      sub: "Traits sombres autour des formes ; à couper si l'image ralentit",
+      sub: "Traits sombres autour des formes · Profil : coupés sur téléphone et tablette",
+      options: [
+        { value: "profile", label: "Profil" },
+        { value: "on", label: "Oui" },
+        { value: "off", label: "Non" },
+      ],
     },
     {
       key: "menuMotion",

@@ -85,6 +85,18 @@ export const OUTLINE_WATER_KEEP = [0.12, 0.3] as const;
 /** ...sauf devant une eau bien plus loin (l'écart relatif de 1/z : une falaise) */
 export const OUTLINE_WATER_CLIFF = [0.4, 0.65] as const;
 
+/**
+ * Le réglage des contours (« profile » : ceux du profil de l'île, `profileOn`) sous
+ * le style dessiné (`style`)
+ */
+export function outlinesSetting(
+  style: boolean,
+  setting: "profile" | "on" | "off",
+  profileOn: boolean
+): boolean {
+  return style && (setting === "on" || (setting === "profile" && profileOn));
+}
+
 /** Le pas des lectures (px de l'image) : l'épaisseur des traits */
 export function outlineStep(pixelRatio: number, width = OUTLINE_WIDTH): number {
   return Math.max(1, Math.round(pixelRatio * width));

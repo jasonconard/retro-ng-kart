@@ -177,7 +177,7 @@ import {
   prefersReducedMotion,
 } from "../render/motion-blur";
 import { HeatFollower, heatHazeAmount, lavaHeat } from "../render/heat-haze";
-import { outlinesDrawn } from "../render/outline";
+import { outlinesDrawn, outlinesSetting } from "../render/outline";
 import { HubDecks } from "./hub-decks";
 import { applyHubPalettes, updateHubStyle } from "./hub-style";
 import { setHubGroundCalm } from "./hub-ground";
@@ -4463,7 +4463,11 @@ export class HubService implements HubDebugHost {
   private outlinesOn(): boolean {
     const settings = this.settings.value;
     return outlinesDrawn(
-      settings.drawStyle && settings.drawOutlines,
+      outlinesSetting(
+        settings.drawStyle,
+        settings.drawOutlines,
+        this.profile.outlinesOn
+      ),
       this.outlinesForced
     );
   }
