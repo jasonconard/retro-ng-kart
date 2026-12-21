@@ -88,9 +88,10 @@ STEP_W = 80
 STEP_H = 21
 STEP_FOOT = 3
 #: La lande semée : sa grille (px, décalée de ±40 %), la lisière où la jungle reste,
-#: de plus en plus rare et petite (px dans la zone)
+#: de plus en plus rare et petite (px dans la zone ; large : la jungle s'efface peu à peu,
+#: vue de haut pas de bord net)
 PLANT_STEP = 30
-EDGE_MIX = 240
+EDGE_MIX = 420
 #: Sa densité : la part des points semés (cœur, lisière), les affleurements d'orgues
 #: (bruit lent au-dessus de ce seuil, ~420 px), le bord de la falaise (px de la mer)
 FILL = (0.3, 0.18)
@@ -266,13 +267,40 @@ def zone(fin, names, sites, squares, cell, seed):
     return mask
 
 
-def paint(fin, biomes, names, mask):
+#: La lisière du sol : sur FRAY px vers l'intérieur depuis la terre d'à côté (pas
+#: depuis la mer), des taches de l'ancien biome gardées (un bruit de FRAY_SCALE px sous
+#: un seuil qui monte vers le bord) : le sol passe de la jungle au basalte en
+#: s'effilochant, pas d'une ligne nette vue de haut
+FRAY = 340
+FRAY_SCALE = 110
+
+
+def paint(fin, biomes, names, mask, cell=16, seed=0):
     """Le biome `basalt` sur la zone : fin["biome"] (la mini-carte) et les biomes
-    exportés (les régions)"""
+    exportés (les régions), sa lisière effilochée (FRAY) ; les cellules repeintes
+    (bool), d'un seul tenant"""
     own = names.index("basalt")
-    fin["biome"][mask] = own
-    biomes[mask] = own
-    return biomes
+    painted = mask.copy()
+    if seed:
+        j0, j1, i0, i1 = _window(mask, 4)
+        m = mask[j0:j1, i0:i1]
+        sea = _sea(fin, names)[j0:j1, i0:i1]
+        other = ~m & ~sea
+        d_in = ndimage.distance_transform_edt(~other) * cell
+        noise = _slow_noise(m.shape, cell, FRAY_SCALE, seed, j0, i0)
+        keep_old = m & (noise < 0.75 * (1 - _smoothstep(d_in / FRAY)))
+        sub = m & ~keep_old
+        labels, count = ndimage.label(sub)
+        if count > 1:
+            sizes = ndimage.sum(np.ones_like(labels), labels, range(1, count + 1))
+            sub = labels == (int(np.argmax(sizes)) + 1)
+        painted = np.zeros(mask.shape, bool)
+        painted[j0:j1, i0:i1] = sub
+        print("basalt biome: %d cells of its edge left to the old ground" % (
+            int(mask.sum() - painted.sum())))
+    fin["biome"][painted] = own
+    biomes[painted] = own
+    return biomes, painted
 
 
 def _causeway_weight(shape0, cell, j0, i0, d_sea=None):
@@ -678,14 +706,20 @@ def places(props, prop_types, h, fin, names, d_sea, cell, seed):
 
 #: Les macareux (par trois) au bord des falaises : une grille (px), la part gardée, px
 #: de la mer au plus, loin des routes (px) ; leurs échelles (%)
-PUFFINS = (260, 0.7, 200, 60, (56, 66))
+PUFFINS = (260, 0.7, 200, 60, (80, 94))
 #: Les phoques sur les rochers bas (px au-dessus de la mer au plus, px de la mer au
 #: plus) : une grille (px), la part gardée ; leurs échelles (%)
-SEALS = (90, 0.8, 26, 170, (70, 84))
+SEALS = (90, 0.8, 26, 170, (86, 100))
 #: Loin des autres animaux (px), du bâti (px), des lieux (px ; les Marches : leur bas)
 ANIMAL_APART = 60
 ANIMAL_BUILT = 26
 ANIMAL_PLACE = 90
+#: Près des belvédères (les lieux de la zone, vus du kart) : tant de groupes de
+#: macareux de plus devant chacun (du côté de la mer, entre ces distances du lieu, px :
+#: hors de sa plateforme, à portée du kart qui s'y arrête), entre ces distances de la
+#: mer (px), loin l'un de l'autre (px) ; tant de phoques de plus sur les marches
+NEAR_PUFFINS = (4, (75, 170), (24, 600), 34)
+NEAR_SEALS = 3
 
 
 def fauna(props, prop_types, attrs, h, mask, d_sea, cell, seed):
@@ -745,6 +779,47 @@ def fauna(props, prop_types, attrs, h, mask, d_sea, cell, seed):
                         int(scales[0] + u[3] * (scales[1] - scales[0])),
                         int(u[4] * 360), int(u[3] > 0.6)])
             animals.append((x, y))
+    # (près des lieux : des macareux en groupe au bord de la falaise, des phoques sur
+    # les marches, là où le kart s'arrête regarder)
+    count, (near_lo, near_hi), (sea_lo, sea_hi), apart = NEAR_PUFFINS
+    t_puffin, t_seal = prop_types.index("puffin"), prop_types.index("seal")
+    for k, place in enumerate(PLACES):
+        px0, py0 = place["at"]
+        kind = t_seal if place.get("causeway") else t_puffin
+        want = NEAR_SEALS if kind == t_seal else count
+        scales = (SEALS if kind == t_seal else PUFFINS)[-1]
+        got = 0
+        for n in range(160):
+            if got >= want:
+                break
+            u = local_uniform(seed + 7, k, n, n=5)
+            # (entre le lieu et la mer devant lui, à near_hi px au plus de son axe)
+            fx, fy = place["face"]
+            ln = math.hypot(fx - px0, fy - py0)
+            # (les phoques : sur les dernières marches, au bord de l'eau)
+            lo, hi = (200, 440) if kind == t_seal else (near_lo, near_hi)
+            r = lo + u[0] * (hi - lo)
+            spread = 0.8 if kind == t_seal else 2.2
+            a = math.atan2(fy - py0, fx - px0) + (u[1] - 0.5) * spread
+            x, y = px0 + math.cos(a) * min(r, ln), py0 + math.sin(a) * min(r, ln)
+            j, i = int(round(y / cell)), int(round(x / cell))
+            if not (0 <= j < rows and 0 <= i < cols) or not mask[j, i] or bad[j, i]:
+                continue
+            if kind == t_puffin and not (sea_lo <= d_sea[j, i] <= sea_hi):
+                continue
+            if kind == t_seal and (h[j, i] > SEALS[2] or d_sea[j, i] > SEALS[3]):
+                continue
+            if any(math.hypot(x - ax, y - ay) < apart for ax, ay in animals) or \
+                    any(math.hypot(x - bx_, y - by_) < ANIMAL_BUILT * 0.6
+                        for bx_, by_ in built) or \
+                    any(math.hypot(x - bx_, y - by_) < 14 for bx_, by_ in tall):
+                continue
+            out.append([kind, int(round(x)), int(round(y)),
+                        int(scales[0] + u[3] * (scales[1] - scales[0])),
+                        int(u[2] * 360),
+                        int(u[4] > 0.6) if kind == t_seal else 0])
+            animals.append((x, y))
+            got += 1
     print("basalt biome: %d flocks of puffins, %d seals" % (
         sum(p[0] == prop_types.index("puffin") for p in out),
         sum(p[0] == prop_types.index("seal") for p in out)))

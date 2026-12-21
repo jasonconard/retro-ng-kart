@@ -4056,7 +4056,8 @@ def export(data, out_dir, holes=()):
     basalt_mask = basalt_biome.zone(
         fin, names, [(s["x"], s["y"]) for s in listed_sites], boss_squares, CELL,
         SEED + 9400)
-    biomes = basalt_biome.paint(fin, biomes, names, basalt_mask)
+    biomes, basalt_ground = basalt_biome.paint(fin, biomes, names, basalt_mask, CELL,
+                                               SEED + 9405)
     basalt_h = hq * HEIGHT_UNIT
     basalt_sea = basalt_biome.cliffs(basalt_h, fin, names, basalt_mask, CELL, SEED + 9401)
     props = basalt_biome.dress(props, PROP_TYPES, attrs, basalt_h, basalt_mask, basalt_sea,
@@ -4065,7 +4066,7 @@ def export(data, out_dir, holes=()):
                                                basalt_sea, CELL, SEED + 9403)
     fin["h"] += basalt_h - hq * HEIGHT_UNIT
     hq = np.round(basalt_h / HEIGHT_UNIT).astype(np.int16)
-    props = basalt_biome.fauna(props, PROP_TYPES, attrs, basalt_h, basalt_mask, basalt_sea,
+    props = basalt_biome.fauna(props, PROP_TYPES, attrs, basalt_h, basalt_ground, basalt_sea,
                                CELL, SEED + 9404)
     # The island grown south (grow_south: EXTRA_ROWS of open sea under the frame, the
     # sandstone pillars' new land; every point above as it was): from here on, its

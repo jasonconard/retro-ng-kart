@@ -3274,7 +3274,9 @@ export const WILDLIFE: Record<string, WildType> = {
    */
   puffin: {
     reach: 10,
-    range: 0.35,
+    // (vus de plus loin que les petites bêtes : seuls sur la lande rase, près des
+    // belvédères)
+    range: 0.6,
     build: (b, part) => {
       for (let k = 0; k < 3; k++) {
         puffin(b, part, k);
@@ -3289,7 +3291,9 @@ export const WILDLIFE: Record<string, WildType> = {
    */
   seal: {
     reach: 12,
-    range: 0.35,
+    // (vus de plus loin que les petites bêtes : seuls sur la lande rase, près des
+    // belvédères)
+    range: 0.6,
     build: seal,
     motion: TURTLE_MOTION,
     // (gris, plus brun)
