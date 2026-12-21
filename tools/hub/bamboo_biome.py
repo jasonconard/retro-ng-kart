@@ -327,8 +327,10 @@ PLACES = [
         # lanternes de pierre devant, deux lampions sur perche)
         "id": "bambou-fontaine", "name": "Fontaine des Moines",
         "at": (3950, 6300), "platform": 40, "face": (4600, 6260),
+        # (une clairière autour : de la place pour son défi de dérapage)
+        "clear": 120,
         "pieces": [
-            (FOUNTAIN, 0, 0, 0, 140),
+            (FOUNTAIN, 0, 0, 0, 170),
             (FENCE, -16, -9, 0, 100), (FENCE, 0, -11, 0, 100),
             (FENCE, 16, -9, 0, 100),
             (TORO, -11, 9, 0, 60), (TORO, 11, 9, 0, 60),
@@ -417,7 +419,7 @@ def places(props, prop_types, h, fin, cell):
         for kind, u, v, dturn, scale in place["pieces"]:
             px, py = _to_map(x, y, rot, 100, u, v)
             piece(kind, px, py, scale, rot + dturn)
-        clear.append(("disc", x, y, place["platform"] + PLACE_CLEAR))
+        clear.append(("disc", x, y, place.get("clear", place["platform"] + PLACE_CLEAR)))
         spots.append((place["id"], place["name"], x, y))
     # L'allée des lanternes
     (ax, ay), (bx, by) = ALLEY["from"], ALLEY["to"]
@@ -471,7 +473,7 @@ def places(props, prop_types, h, fin, cell):
 PANDAS = (300, 0.5, 160, 70, (36, 42))
 #: Les grues : par trois dans les clairières, une grille (px), la part gardée, px de
 #: la lisière, des routes ; leurs échelles (%)
-CRANES = (260, 0.8, 100, 70, (34, 39))
+CRANES = (220, 0.9, 100, 70, (34, 39))
 #: Loin des autres animaux (px), du bâti (px)
 ANIMAL_APART = 60
 ANIMAL_BUILT = 30
@@ -511,8 +513,8 @@ def fauna(props, prop_types, attrs, mask, grove, roads, cell, seed):
                     continue
                 if u[2] > keep or depth[j, i] < edge or road_d[j, i] < road:
                     continue
-                # (hors de l'arène de Wukong et de son mur)
-                if math.hypot(x - cx, y - cy) < grove["radius"] + 160:
+                # (hors de l'arène de Wukong et de sa forêt serrée)
+                if math.hypot(x - cx, y - cy) < GROVE_FOREST:
                     continue
                 if (clear[j, i] < CLEARING) != glade:
                     continue

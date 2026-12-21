@@ -285,7 +285,7 @@ BIOMES = {
     # (the bamboo grove round Wukong's clearing: a part of the sakura hills repainted
     # after everything else, bamboo_biome.py, no seed; last: the others keep their
     # index)
-    "bamboo": (92, 138, 86),
+    "bamboo": (78, 126, 80),
 }
 SEEDS = [
     ("city", 0.12, 0.52), ("city", 0.13, 0.63),
