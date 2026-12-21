@@ -7,6 +7,7 @@ import {
   formatTime,
   formatValue,
   medalOf,
+  ofPlace,
 } from "./challenge-catalog";
 import { HubService } from "../hub.service";
 import { CarnetService } from "../carnet/carnet.service";
@@ -50,6 +51,44 @@ describe("challenge catalog", () => {
     expect(of("drift-bambou").start?.name).toBe("Fontaine des Moines");
     expect(of("jump-bambou").start?.name).toBe("Oratoire du Roi singe");
     expect(of("carnet-bambou").medals).toEqual([1, 3, 4]);
+  });
+
+  it("says « de » and a place's name as one says it (elided, contracted)", () => {
+    expect(ofPlace("Oratoire du Roi singe")).toBe("de l'Oratoire du Roi singe");
+    expect(ofPlace("Fontaine des Moines")).toBe("de la Fontaine des Moines");
+    expect(ofPlace("Temple sakura")).toBe("du Temple sakura");
+    expect(ofPlace("Sources chaudes des Macaques")).toBe(
+      "des Sources chaudes des Macaques"
+    );
+    expect(ofPlace("Ermitage des Nuées")).toBe("de l'Ermitage des Nuées");
+    expect(ofPlace("Le marais lumineux")).toBe("du marais lumineux");
+    expect(ofPlace("La cage du dragon")).toBe("de la cage du dragon");
+    expect(ofPlace("Les moulins à vent")).toBe("des moulins à vent");
+    expect(ofPlace("L'œuf du dinosaure")).toBe("de l'œuf du dinosaure");
+    expect(ofPlace("Retro City")).toBe("de Retro City");
+    expect(ofPlace("Frost Peak")).toBe("de Frost Peak");
+    expect(ofPlace("Atlas")).toBe("d'Atlas");
+    expect(ofPlace("Lac gelé")).toBe("du Lac gelé");
+  });
+
+  it("names the challenges with their places elided (no « Saut de Oratoire »)", () => {
+    const of = (id: string) => CHALLENGES.find((c) => c.id === id)!;
+    expect(of("jump-bambou").name).toBe("Saut de l'Oratoire du Roi singe");
+    expect(of("drift-bambou").name).toBe("Drift de la Fontaine des Moines");
+    for (const challenge of CHALLENGES) {
+      expect(challenge.name).not.toMatch(/ de [AEIOUYaeiouyÂÈÉÊÎÔâèéêîô]/);
+      expect(challenge.name).not.toMatch(/ de (Le|La|Les) /);
+    }
+  });
+
+  it("gives the tundra its three challenges from its own places", () => {
+    const of = (id: string) => CHALLENGES.find((c) => c.id === id)!;
+    expect(of("trial-toundra").name).toBe(
+      "Camp du Gardien → Combe des Bois de renne"
+    );
+    expect(of("drift-toundra").name).toBe("Drift du Cercle des Aurores");
+    expect(of("jump-toundra").name).toBe("Saut de la Combe des Bois de renne");
+    expect(of("carnet-toundra").medals).toEqual([1, 2, 3]);
   });
 
   it("gives the medal of a value", () => {

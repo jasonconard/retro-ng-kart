@@ -73,6 +73,131 @@ const gap = (a: ChallengePoint, b: ChallengePoint) =>
 const round = (seconds: number) => Math.round(seconds * 2) / 2;
 
 /**
+ * Les noms communs qui commencent les noms des lieux, leur genre (« m », « f ») ou
+ * leur pluriel (« p ») : « Fontaine des Moines » se dit « de la Fontaine des Moines »,
+ * « Oratoire du Roi singe » « de l'Oratoire… », « Sources chaudes… » « des
+ * Sources… ». Un nom qui n'y est pas est un nom propre (« de Retro City », « d'Atlas »)
+ */
+const PLACE_NOUNS: Readonly<Record<string, "m" | "f" | "p">> = {
+  abri: "m",
+  allée: "f",
+  arche: "f",
+  baie: "f",
+  base: "f",
+  belvédère: "m",
+  bergerie: "f",
+  cabane: "f",
+  camp: "m",
+  canyon: "m",
+  cascade: "f",
+  cercle: "m",
+  château: "m",
+  circuit: "m",
+  clairière: "f",
+  col: "m",
+  colline: "f",
+  collines: "p",
+  combe: "f",
+  cratère: "m",
+  crête: "f",
+  désert: "m",
+  dojo: "m",
+  ermitage: "m",
+  étang: "m",
+  fonderie: "f",
+  fontaine: "f",
+  forêt: "f",
+  gorge: "f",
+  grotte: "f",
+  guinguette: "f",
+  hameaux: "p",
+  île: "f",
+  labo: "m",
+  lac: "m",
+  mine: "f",
+  moulin: "m",
+  moulins: "p",
+  oasis: "f",
+  observatoire: "m",
+  oratoire: "m",
+  palais: "m",
+  patinoire: "f",
+  phare: "m",
+  place: "f",
+  plage: "f",
+  plaine: "f",
+  pont: "m",
+  port: "m",
+  refuge: "m",
+  relais: "m",
+  repaire: "m",
+  rocher: "m",
+  rover: "m",
+  rucher: "m",
+  ruines: "p",
+  sanctuaire: "m",
+  scierie: "f",
+  sémaphore: "m",
+  source: "f",
+  sources: "p",
+  station: "f",
+  téléphérique: "m",
+  temple: "m",
+  toit: "m",
+  tour: "f",
+  tours: "p",
+  usine: "f",
+  vaisseau: "m",
+  vallée: "f",
+  village: "m",
+  villages: "p",
+  visite: "f",
+};
+
+/** A word starting with a vowel or a silent h (« de l'Oratoire », « d'Ys ») */
+const ELIDED = /^[aehiouyàâäæèéêëîïôöûüœ]/i;
+
+/**
+ * « de » et le nom d'un lieu, élidé et contracté comme on le dit : « du Temple
+ * sakura », « de la Fontaine des Moines », « de l'Oratoire du Roi singe », « des
+ * Sources chaudes », « du marais lumineux » (« Le marais lumineux »), « de Retro City »,
+ * « d'Atlas »
+ */
+export function ofPlace(name: string): string {
+  const article = /^(?:(les|le|la)\s+|(l)['’])(.+)$/i.exec(name);
+  if (article) {
+    const rest = article[3];
+    switch ((article[1] ?? article[2]).toLowerCase()) {
+      case "le": {
+        return `du ${rest}`;
+      }
+      case "la": {
+        return `de la ${rest}`;
+      }
+      case "les": {
+        return `des ${rest}`;
+      }
+      default: {
+        return `de l'${rest}`;
+      }
+    }
+  }
+  const noun = PLACE_NOUNS[name.split(/[\s'’-]/)[0].toLowerCase()];
+  const vowel = ELIDED.test(name);
+  if (noun === "p") {
+    return `des ${name}`;
+  }
+  if (noun) {
+    return vowel
+      ? `de l'${name}`
+      : noun === "m"
+        ? `du ${name}`
+        : `de la ${name}`;
+  }
+  return vowel ? `d'${name}` : `de ${name}`;
+}
+
+/**
  * Les lieux prêtés aux défis d'une autre région, ou retirés des siens : la clairière
  * de Wukong (« bambouseraie ») reste le départ du contre-la-montre des collines sakura
  * depuis qu'elle est passée à la bambouseraie (leurs défis inchangés : les records
@@ -150,7 +275,7 @@ function regionChallenges(
       ...base,
       id: `drift-${region}`,
       kind: "drift",
-      name: `Drift de ${drift.name}`,
+      name: `Drift ${ofPlace(drift.name)}`,
       nameEn: `${drift.name} drift`,
       start: pointOf(drift),
       window: DRIFT_WINDOW,
@@ -163,7 +288,7 @@ function regionChallenges(
       ...base,
       id: `jump-${region}`,
       kind: "jump",
-      name: `Saut de ${jump.name}`,
+      name: `Saut ${ofPlace(jump.name)}`,
       nameEn: `${jump.name} jump`,
       start: pointOf(jump),
       window: JUMP_WINDOW,
