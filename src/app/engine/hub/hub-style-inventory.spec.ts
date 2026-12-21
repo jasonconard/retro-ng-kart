@@ -184,6 +184,12 @@ describe("l'inventaire des traits internes des décors (STYLE_INVENTORY)", () =>
       ["boulder", 20, 103],
       ["bush", 40, 67],
       ["lighthouse", 430, 682],
+      // (les arbres feuillus, 2e passe : roundTree)
+      ["oak", 73, 353],
+      ["birch", 53, 230],
+      ["jungletree", 76, 450],
+      ["sakura", 86, 360],
+      ["swamptree", 471, 1045],
     ] as const) {
       const geometry = propModel(type);
       expect(geometry, type).not.toBeNull();
