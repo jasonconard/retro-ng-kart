@@ -215,7 +215,7 @@ describe("BossService", () => {
     expect(BOSS_RULE).toBe(3);
   });
 
-  it("a zone without a boss (the tundra, the basalt coast) wakes none, its save kept as it is", () => {
+  it("a zone without a boss (the tundra, the basalt coast, the sandstone pillars) wakes none, its save kept as it is", () => {
     localStorage.setItem(
       BOSSES_STORAGE_KEY,
       JSON.stringify({ beaten: [], announced: [], kept: [], rule: BOSS_RULE })
@@ -229,6 +229,9 @@ describe("BossService", () => {
       "trial-basalte": 3,
       "drift-basalte": 3,
       "jump-basalte": 3,
+      "trial-gres": 3,
+      "drift-gres": 3,
+      "jump-gres": 3,
     });
     TestBed.tick();
     expect(bosses.unlocked()).toEqual([]);

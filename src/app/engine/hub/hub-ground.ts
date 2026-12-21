@@ -354,6 +354,21 @@ const LOOKS: Record<string, Partial<GroundLook>> = {
     strata: 0.03,
     cracks: 0.25,
   },
+  // Les piliers de grès (sandstone_biome.py) : l'herbe verte et drue des corniches, ses
+  // taches de mousse sombre et ses fleurs claires semées (ses taches) ; le grès ocre en
+  // strates sur les falaises, les gorges et les buttes (ses bandes sur la roche des
+  // pentes raides seulement, comme les falaises de Gorge rouage)
+  sandstone: {
+    dry: [1.12, 1.05, 0.82],
+    lush: [0.78, 0.92, 0.74],
+    patches: 0.9,
+    grain: 0.08,
+    specks: 0.05,
+    speck: [1.5, 1.4, 1.05],
+    rock: [0.8, 0.55, 0.33],
+    strata: 0.2,
+    bands: -1,
+  },
   wasteland: {
     dry: [1.08, 1.04, 0.9],
     lush: [0.85, 0.92, 0.75],

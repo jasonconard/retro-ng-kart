@@ -3184,6 +3184,61 @@ up to 124; 116 organ groups, 172 stumps, 387 thrift, 152 lichen boulders, 145 pe
 35 rocks, 3 gulls; the steps' 276 pavings, 28 columns in the sea, 33 organs on their
 sides, 7 foams, a wreck; 6 flocks of puffins, 5 seals.
 
+### The sandstone pillars' biome (`sandstone_biome.py`)
+
+Step 4 of the graphics roadmap, the fourth and last new biome: `sandstone` (« Piliers de
+grès », Zhangjiajie-like), the LAST of `BIOMES` (24 biomes), on NEW land: the island
+grown south by a row of regions (`grow_south`, 1792 × 1408 cells), the land raised in
+the south-east's sea (WINDOW, cells j 1090–1396, i 1415–1780: a COAST polygon), tied to
+the desert by a sand isthmus south of Station orbitale. Built last of everything in
+`export` (`build`, its own random numbers by place, SEED + 9500): every other prop and
+height stays where it was; only the regions the join touches change (r11-7, r12-7:
+the road's first stretch; r11-8, r12-8, r11-9, r12-9, r13-9: the isthmus, the road,
+the new land; r11-10, r12-10, r13-10: the new row). Its ground green (the biome's
+colour), its rock ochre (hub-ground.ts LOOKS.sandstone `rock`, strata on the steep
+facets).
+
+- `raise_land`: plateaus TOP (224 ± TOP_WOBBLE) px high, cliffs (CLIFFS) over the sea
+  but a beach where the isthmus lands (RAMP); two GORGES cut in them (« Gorge des Mille
+  Piliers » from the north-east to its mouth in the south, its west arm), walls of one
+  step each (WALL_STEP) with grassy ledges (LEDGE_AT, LEDGE_WIDE: the gorals'), their
+  rivers (RIVERS) at the floor joined to the sea; four BUTTES (the rope bridges'
+  pillars), the CLEFT (« Faille du Tigre », CLEFT_DEEP px, its way out at both ends),
+  three FALLS (streams from a spring pond on the plateau to a straight wall: the
+  « Cascade du Dragon », the west and south falls), the RAMP_WAY trench from the gorge
+  floor up to the south plateau. Sea notches filled, lone spikes evened (gorge.py
+  `despike`).
+- `lay_ways`: the road from the desert's road (ROAD_FROM) across the isthmus to the
+  belvedere, round the « Ruines de Kef-Ambar » (only grass, flowers, ferns, bushes and
+  mist taken away under it on the old land: 3 pebbles and a cactus went); TRAILS to the
+  source, the west bridges and the corniche.
+- `dress`: `sandstoneprop` (hub-props.ts SANDSTONE_PROP, one mesh a variant,
+  SPLIT_VARIANTS, far models; LANDMARK_VARIANTS: needles, towers, arches, claws drawn
+  afar): needles (1), towers (2), stumps (4), the arch over the gorge's mouth (8: its two
+  feet in its middle's region, island.ts SOLID_VARIANTS), claws (16), pines on the tops
+  (32), boulders (64), fences (128); grass, flowers, ferns, bushes. The gorges' mist is
+  the weather's (« Brume des gorges »), not props.
+- `falls`: waterfalls.py `lay_fall` (plungefalls of 101, 122 and 148 px, their mist).
+- `places` (carnet region « gres »): « Belvédère des Mille Piliers » (25 472, 19 904),
+  « Corniche des Singes d'or » (27 232, 20 736), « Faille du Tigre » (23 900, 19 700),
+  « Cascade du Dragon » (27 440, 19 700). Challenges (challenge-catalog.ts, from the
+  places): a time trial (belvédère → cascade), a drift (corniche), a jump (faille). No
+  boss yet. place_names.py: the area « Piliers de Roche-Lanterne » (area-12, LATE_BIOMES:
+  last of its kind, the others keep their ids), the `gres` roots (LATE_ROOTS).
+- `fauna`: golden snub-nosed monkeys (`goldmonkey`, a pair, the yaks' motion) on the
+  rims and the butte tops, gorals (`goral`, the ibexes' motion) on the ledges, an eagle.
+- DECKS: six `suspended` rope bridges (decks.py), their ends on flat landings
+  (`landings`: the ground under the deck lower than it), grades ≤ 11.2 %.
+- `unpit`: the window's points a kart could neither leave nor fall from (gorge.py
+  `trapped`) raised to their lowest neighbour.
+- `check` (check_island.py, « sandstone biome »): one piece of at least ZONE_MIN cells,
+  gorges at least GORGE_MIN px deep, its high falls, its places and animals on its dry
+  land, no trapped point.
+
+Today: 42 585 cells; gorges 169 px deep (plateaus 231, floor 62); 82 needles, 20
+towers, 44 stumps, an arch, 4 claws, 486 pines, 157 boulders; 13 golden monkeys, 9
+gorals; 6 rope bridges.
+
 ### The hint steles (`hint_steles.py`)
 
 A carved stone by a road telling, in a short poem, where and when a rare animal shows

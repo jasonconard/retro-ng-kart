@@ -2383,6 +2383,131 @@ const TURTLE_MOTION = /* motion */ `
       hubP = hubTurn(hubB, hubA + hubDir * 1.5708) + vec3(cos(hubA) * 4.0, sin(hubA) * 4.0,
         abs(sin(hubT * 1.5)) * 0.08);`;
 
+/**
+ * The ibex on its rock (shared word for word with the sandstone pillars' gorals: one
+ * shader, one pipeline for both): looking round, lowering its horns; two hops and a
+ * half turn now and then
+ */
+const IBEX_MOTION = /* motion */ `
+      float hubL = hubT * 0.09 + hubSeed * 3.0;
+      float hubS = clamp(fract(hubL) / 0.12, 0.0, 1.0);
+      float hubHop = abs(sin(hubS * 6.2831)) * step(hubS, 0.999);
+      float hubLook = sin(hubT * 0.5 + hubSeed * 8.0);
+      vec3 hubNeck = vec3(2.0, 0.0, 4.2);
+      vec3 hubB = mix(transformed, hubTurn(hubPitch(transformed - hubNeck,
+        -0.6 * smoothstep(0.3, 0.9, hubLook)), 0.5 * sin(hubT * 0.7 + hubSeed * 5.0)) + hubNeck,
+        hubIs(2.0));
+      hubP = hubTurn(hubPitch(hubB, hubHop * 0.18),
+        (floor(hubL) + smoothstep(0.0, 1.0, hubS)) * 3.1416) + vec3(0.0, 0.0, hubHop * 2.2);`;
+
+// ---- Les piliers de grès (tools/hub/sandstone_biome.py) ----
+
+/** Le rhinopithèque doré : sa fourrure dorée orangée, son dos plus brun, son visage bleu */
+const GOLD_MONKEY = "#e39a3a";
+const GOLD_MONKEY_BACK = "#a86a2c";
+const GOLD_MONKEY_FACE = "#9fd3e6";
+const GOLD_MONKEY_DARK = "#3c2a20";
+
+/**
+ * Un rhinopithèque doré à quatre pattes tourné vers +x, le gabarit du yack (ses parties
+ * aux mêmes places : il fouille le sol, tête baissée, puis la relève et regarde
+ * alentour, sa longue queue balancée, YAK_MOTION ; deux par groupe, à 9 l'un de
+ * l'autre) : un corps rond doré au dos brun, ses pattes dans le corps, sa tête ronde
+ * au visage bleu clair et au nez retroussé, sa longue queue qui pend
+ */
+function goldMonkey(b: LowPolyBuilder, part: Part, k: number) {
+  part(k, BODY, () => {
+    for (const x of [-1.3, 1.5]) {
+      for (const y of [-0.6, 0.6]) {
+        tube(
+          b,
+          [
+            [x, y, 2.4],
+            [x + 0.2, y, -0.6],
+          ],
+          [0.42, 0.3],
+          GOLD_MONKEY,
+          5
+        );
+      }
+    }
+    egg(b, [0, 0, 3.1], 2.2, 1.25, 1.3, GOLD_MONKEY, GOLD_MONKEY_BACK);
+  });
+  part(k, HEAD, () => {
+    egg(b, [3.1, 0, 4.4], 1.05, 1.0, 1.0, GOLD_MONKEY);
+    egg(b, [3.85, 0, 4.25], 0.4, 0.62, 0.55, GOLD_MONKEY_FACE);
+    b.box([4.2, 0, 4.45], 0.2, 0.3, 0.18, 0, GOLD_MONKEY_DARK);
+  });
+  part(k, TAIL, () => {
+    tube(
+      b,
+      [
+        [-2, 0, 3.4],
+        [-3.1, 0, 2.6],
+        [-3.5, 0, 1.0],
+        [-3.2, 0, 0.2],
+      ],
+      [0.32, 0.28, 0.22, 0],
+      GOLD_MONKEY_BACK,
+      4
+    );
+  });
+}
+
+/** Le goral : sa robe gris-brun, sa gorge pâle, ses petites cornes noires */
+const GORAL = "#8a7a68";
+const GORAL_DARK = "#5d5246";
+const GORAL_PALE = "#d8cdb8";
+const GORAL_HORN = "#2c2622";
+
+/**
+ * Un goral tourné vers +x, le gabarit du bouquetin (ses parties aux mêmes places : il
+ * regarde alentour, baisse la tête, deux bonds et un demi-tour de temps en temps,
+ * IBEX_MOTION) : plus trapu, ses pattes dans le corps, sa gorge pâle, deux petites
+ * cornes droites qui pointent en arrière
+ */
+function goral(b: LowPolyBuilder, part: Part) {
+  part(0, BODY, () => {
+    for (const x of [-1.5, 1.5]) {
+      for (const y of [-0.6, 0.6]) {
+        tube(
+          b,
+          [
+            [x, y, 2.4],
+            [x, y, -1.2],
+          ],
+          [0.38, 0.3],
+          GORAL_DARK,
+          5
+        );
+      }
+    }
+    egg(b, [0, 0, 3.1], 2.5, 1.15, 1.2, GORAL, GORAL_DARK);
+    egg(b, [-2.4, 0, 3.6], 0.35, 0.3, 0.4, GORAL_DARK);
+  });
+  part(0, HEAD, () => {
+    egg(b, [2.6, 0, 4.6], 0.9, 0.7, 0.95, GORAL);
+    egg(b, [3.4, 0, 4.4], 0.55, 0.45, 0.45, GORAL_PALE);
+    for (const y of [-1, 1]) {
+      b.prism(
+        [2.4, 0.3 * y, 5.4],
+        [1.9, 0.35 * y, 6.6],
+        0.18,
+        0.04,
+        3,
+        GORAL_HORN
+      );
+      b.tri(
+        [2.2, 0.6 * y, 5.3],
+        [2.1, 1.1 * y, 5.6],
+        [2.4, 0.7 * y, 5.6],
+        GORAL_DARK,
+        true
+      );
+    }
+  });
+}
+
 // ---- La côte de basalte (tools/hub/basalt_biome.py) ----
 
 /** Le macareux : son dos noir, son plastron blanc, ses joues grises, son bec orange */
@@ -2930,6 +3055,38 @@ export const WILDLIFE: Record<string, WildType> = {
     ],
   },
   /**
+   * Les piliers de grès : deux rhinopithèques dorés sur une corniche, fouillant le
+   * sol puis levant la tête, du geste des yacks (le même shader), leur queue balancée
+   */
+  goldmonkey: {
+    reach: 15,
+    build: (b, part) => {
+      for (let k = 0; k < 2; k++) {
+        goldMonkey(b, part, k);
+      }
+    },
+    motion: YAK_MOTION,
+    // (doré, plus roux)
+    tints: [
+      [1, 1, 1],
+      [1.06, 0.9, 0.82],
+    ],
+  },
+  /**
+   * Un goral sur une vire de la falaise, du geste des bouquetins (le même shader) :
+   * il regarde alentour, deux bonds et un demi-tour de temps en temps
+   */
+  goral: {
+    reach: 13,
+    build: goral,
+    motion: IBEX_MOTION,
+    // (gris-brun, plus gris)
+    tints: [
+      [1, 1, 1],
+      [0.9, 0.95, 1],
+    ],
+  },
+  /**
    * Crawling slowly round on the sand, its flippers rowing in turn, its head
    * stretching out and back
    */
@@ -2981,17 +3138,7 @@ export const WILDLIFE: Record<string, WildType> = {
   ibex: {
     reach: 13,
     build: ibex,
-    motion: /* motion */ `
-      float hubL = hubT * 0.09 + hubSeed * 3.0;
-      float hubS = clamp(fract(hubL) / 0.12, 0.0, 1.0);
-      float hubHop = abs(sin(hubS * 6.2831)) * step(hubS, 0.999);
-      float hubLook = sin(hubT * 0.5 + hubSeed * 8.0);
-      vec3 hubNeck = vec3(2.0, 0.0, 4.2);
-      vec3 hubB = mix(transformed, hubTurn(hubPitch(transformed - hubNeck,
-        -0.6 * smoothstep(0.3, 0.9, hubLook)), 0.5 * sin(hubT * 0.7 + hubSeed * 5.0)) + hubNeck,
-        hubIs(2.0));
-      hubP = hubTurn(hubPitch(hubB, hubHop * 0.18),
-        (floor(hubL) + smoothstep(0.0, 1.0, hubS)) * 3.1416) + vec3(0.0, 0.0, hubHop * 2.2);`,
+    motion: IBEX_MOTION,
     // (brown, grey)
     tints: [
       [0.74, 0.6, 0.46],
@@ -3714,6 +3861,28 @@ export const WILD_TRACKS: Record<string, FaunaTrack> = {
     at: (_k, seed, t, _night, out) => {
       const a = (seed > 0.5 ? 1 : -1) * t * 0.045 + seed * TAU;
       out.set(Math.cos(a) * 4, Math.sin(a) * 4, 1.2);
+      return true;
+    },
+  },
+  // (les piliers de grès : les rhinopithèques aux places des yacks, les gorals à
+  // celles des bouquetins)
+  goldmonkey: {
+    members: 2,
+    radius: 4.4,
+    at: (k, seed, _t, _night, out) => {
+      const spot = yakSpot(k, seed);
+      turn(out.set(1, 0, 3.4), spot.heading);
+      out.x += spot.x;
+      out.y += spot.y;
+      return true;
+    },
+  },
+  goral: {
+    members: 1,
+    radius: 4.6,
+    at: (_k, seed, t, _night, out) => {
+      const { hop, heading } = ibexHop(seed, t);
+      turn(out.set(0.6, 0, 4.4 + hop * 2.2), heading);
       return true;
     },
   },

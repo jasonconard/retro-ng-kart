@@ -154,6 +154,9 @@ export const STYLE_PALETTES: Readonly<Record<string, StylePalette>> = {
   // (la côte de basalte : des verts de gris salés, sourds, un peu sombres ; les
   // lichens orange gardent leur éclat)
   basalt: palette(1.0, 0, 0.95, 0),
+  // (les piliers de grès : des ocres chauds et des verts francs, la lumière dorée des
+  // gorges)
+  sandstone: palette(1.2, 0.05, 1.02, 0.3),
 };
 
 /** La palette d'un biome par son identifiant (neutre : inconnu) */

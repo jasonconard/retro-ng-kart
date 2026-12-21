@@ -101,6 +101,16 @@ describe("challenge catalog", () => {
     expect(of("carnet-basalte").medals).toEqual([1, 2, 3]);
   });
 
+  it("gives the sandstone pillars their three challenges, the jump over the Tiger's cleft", () => {
+    const of = (id: string) => CHALLENGES.find((c) => c.id === id)!;
+    expect(of("trial-gres").name).toBe(
+      "Belvédère des Mille Piliers → Cascade du Dragon"
+    );
+    expect(of("drift-gres").name).toBe("Drift de la Corniche des Singes d'or");
+    expect(of("jump-gres").name).toBe("Saut de la Faille du Tigre");
+    expect(of("carnet-gres").medals).toEqual([1, 3, 4]);
+  });
+
   it("gives the medal of a value", () => {
     const trial = CHALLENGES.find((c) => c.kind === "trial")!;
     const drift = CHALLENGES.find((c) => c.kind === "drift")!;

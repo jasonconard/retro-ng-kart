@@ -273,6 +273,17 @@ const GRASS_BIOMES: Record<string, GrassBiome> = {
     speck: "#e98db6",
     speckShare: 0.16,
   },
+  // (les piliers de grès : l'herbe verte et drue des corniches, une touffe sur dix
+  // fleurie de blanc et de jaune pâle)
+  sandstone: {
+    density: 0.85,
+    height: 8,
+    foot: "#3f6a2a",
+    tip: "#8fc25a",
+    patchy: 0.35,
+    speck: "#f4ecc4",
+    speckShare: 0.1,
+  },
   beach: {
     density: 0.06,
     height: 9,

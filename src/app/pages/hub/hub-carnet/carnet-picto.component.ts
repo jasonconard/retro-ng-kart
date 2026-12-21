@@ -201,6 +201,18 @@ const PICTOS: Record<CarnetPicto, { lines: string; fill?: string }> = {
       "M16 40c-3-6-3-14 1-20c2-3 4-4 6-4M23 16c5 0 8 4 8 8c0 6-2 12-6 16H16M23 16c0-5 3-8 7-8s6 3 6 6M36 13l7 3l-7 3M19 40l-2 4M25 40l2 4M20 26c2 4 3 9 2 13",
     fill: "M30 12a1.3 1.3 0 1 0 0.1 0zM36 13l7 3l-7 3z",
   },
+  // (les piliers de grès : le rhinopithèque assis, sa tête ronde, son nez retroussé,
+  // sa longue queue ; le goral de profil, ses cornes courtes en arrière)
+  goldmonkey: {
+    lines:
+      "M18 40c-4-3-5-9-3-14c2-4 6-6 10-6s7 3 8 7c1 5 0 10-3 13H18M25 20c-5 0-8-4-8-8s3-7 8-7s8 3 8 7s-3 8-8 8M22 12c2 2 4 2 6 0M15 40c-6 2-9 0-10-4c-1-3 1-6 3-6M20 30l-3 9M30 30l2 9",
+    fill: "M22 9a1.2 1.2 0 1 0 0.1 0zM28 9a1.2 1.2 0 1 0 0.1 0z",
+  },
+  goral: {
+    lines:
+      "M9 24c0-4 4-6 9-6h12c3 0 5-2 6-5l2-4M38 9l-3-4M38 9c2 0 4 2 5 4l-4 2M9 24c0 4 2 6 5 6h16c2 0 4-2 5-4M14 30v12M19 30v12M26 30v12M31 30v12M9 22l-3-2",
+    fill: "M39 12a1 1 0 1 0 0.1 0z",
+  },
   seal: {
     lines:
       "M6 36c4-2 8-3 14-3h12c4 0 7-2 8-6c1-4 0-8-3-9s-6 1-7 5c-1 3-3 5-7 6M6 36l-3-4M6 36l-3 4M20 33c1 3 3 5 6 5M44 20l3-1M44 23l3 1",

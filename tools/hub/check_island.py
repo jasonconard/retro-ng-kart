@@ -55,6 +55,7 @@ from bamboo_grove import check as check_bamboo_grove
 from bamboo_biome import check as check_bamboo_biome
 from tundra_biome import check as check_tundra_biome
 from basalt_biome import check as check_basalt_biome
+from sandstone_biome import check as check_sandstone_biome
 from pirate_cove import check as check_pirate_cove
 from lava_walls import check as check_lava_walls
 from lava_floor import check as check_lava_floor
@@ -1185,6 +1186,11 @@ def main():
     # no tree in its core, its discoveries, its puffins and seals
     more, basalt_report = check_basalt_biome(info, h, a, biomes, props)
     report.update(basalt_report)
+    problems += more
+    # The sandstone pillars (sandstone_biome.py): one piece, its deep gorges, its high
+    # falls, its places, its golden monkeys and gorals, no point with no way out
+    more, sandstone_report = check_sandstone_biome(info, h, a, biomes, props)
+    report.update(sandstone_report)
     problems += more
     # The pirates' hideout (pirate_cove.py): its site, its canal joined to the open
     # sea, its ship, its cave among the tunnels, its chest, its landing at its floor

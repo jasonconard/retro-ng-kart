@@ -78,6 +78,7 @@ from boss_arenas import place_boss_arenas
 import bamboo_biome
 import tundra_biome
 import basalt_biome
+import sandstone_biome
 from bamboo_grove import decal as grove_decal, light as grove_light, plan as plan_grove
 from hint_steles import place_hint_steles
 from dino_egg import place_dino_egg
@@ -296,6 +297,9 @@ BIOMES = {
     # land raised into cliffs and repainted after everything else, basalt_biome.py, no
     # seed; last: the others keep their index)
     "basalt": (92, 104, 84),
+    # (the sandstone pillars on the new land of the south-east, raised in the sea after
+    # everything else, sandstone_biome.py, no seed; last: the others keep their index)
+    "sandstone": (112, 152, 72),
 }
 SEEDS = [
     ("city", 0.12, 0.52), ("city", 0.13, 0.63),
@@ -1290,7 +1294,8 @@ GROUND = {"sea": 0, "beach": 0.85, "city": 1.0, "meadow": 0.92, "forest": 0.9,
           "volcano": 0.86, "desert": 0.84, "swamp": 0.78, "wasteland": 0.9,
           "mushroom": 0.88, "gorge": 0.9, "redcanyon": 0.86,
           "crystalwaste": 0.9, "forgevalley": 0.9, "helcrater": 0.9,
-          "bamboo": 0.9, "tundra": 0.88, "basalt": 0.9}
+          "bamboo": 0.9, "tundra": 0.88, "basalt": 0.9,
+          "sandstone": 0.9}
 BIOME_LABELS = {"sea": "Mer", "beach": "Plage", "city": "Ville", "meadow": "Prairie",
                 "forest": "Forêt", "sakura": "Collines sakura", "taiga": "Taïga",
                 "rock": "Roche", "snow": "Neige", "jungle": "Jungle",
@@ -1301,7 +1306,7 @@ BIOME_LABELS = {"sea": "Mer", "beach": "Plage", "city": "Ville", "meadow": "Prai
                 "forgevalley": "Vallée des forges",
                 "helcrater": "Cratère du Valhalla",
                 "bamboo": "Bambouseraie", "tundra": "Toundra",
-                "basalt": "Côte de basalte"}
+                "basalt": "Côte de basalte", "sandstone": "Piliers de grès"}
 ROAD_COLOR = (118, 110, 104)
 BRIDGE_COLOR = (164, 116, 72)
 LAVA_COLOR = (255, 104, 28)
@@ -1580,7 +1585,11 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               # (the basalt coast's organ pipes, column stumps and paving, sea thrift,
               # lichen boulders, drying nets: variants; its puffins and seals,
               # basalt_biome.py)
-              "basaltprop", "puffin", "seal"]
+              "basaltprop", "puffin", "seal",
+              # (the sandstone pillars' needles, towers and stumps, arch and claws,
+              # Huangshan pines, boulders, fences: variants; its golden monkeys and
+              # gorals, sandstone_biome.py)
+              "sandstoneprop", "goldmonkey", "goral"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -1609,6 +1618,9 @@ LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cables
                   "dragonbone",
                   # (the high falls' veils: Gorge rouage's, seen from the desert)
                   "plungefall",
+                  # (the sandstone pillars' needles, towers, claws and arch, seen from
+                  # the desert and the sea, LANDMARK_VARIANTS: sandstone_biome.py)
+                  "sandstoneprop",
                   # (Gorge rouage's great wheels, propellers, tower and gear block:
                   # the canyon read from its rims and from the desert,
                   # LANDMARK_VARIANTS; its great gears on the cliffs and its stacks,
@@ -1642,7 +1654,9 @@ LANDMARK_VARIANTS = {"orbitpad": 1, "tourplace": 1, "soupprop": 1, "castlekeep":
                      # (mars_base.py DISH, ROCKET, HUB, TOWER)
                      "marsbase": 8 | 64 | 2048 | 4096,
                      # (alpine_north.py HERMITAGE, BELFRY, WATCHTOWER)
-                     "alpinesite": 1 | 2 | 8}
+                     "alpinesite": 1 | 2 | 8,
+                     # (sandstone_biome.py NEEDLE, TOWER, ARCH, CLAW)
+                     "sandstoneprop": 1 | 2 | 8 | 16}
 # The buildings' footprints: half width (model x), half depth (model y), model units
 # (as the engine's SOLID_PROPS); a model's front faces its +y
 FOOTPRINTS = {"tower": (22, 22), "tower2": (20, 20), "block": (26, 18),
@@ -4058,6 +4072,21 @@ def export(data, out_dir, holes=()):
     # points' arrays ROWS x W
     fin, hq, attrs, biomes, shore = grow_south(fin, hq, attrs, biomes, shore)
     rows, cols = hq.shape
+    # The sandstone pillars (sandstone_biome.py: a new land raised in the south-east's
+    # sea, tied to the island by a sand isthmus south of Station orbitale; its gorges,
+    # rivers, falls, buttes, pillars, rope bridges, road and trails; its own random
+    # numbers, by place: last of everything, nothing else moves but the beach the
+    # isthmus meets and the desert under its road)
+    sand = sandstone_biome.build(
+        fin, hq, attrs, biomes, shore, props, PROP_TYPES, names, all_roads, CELL,
+        HEIGHT_UNIT, SEED + 9500, shore_field, wade_levels, wade_bits, ford_level)
+    hq, attrs, biomes, shore, props = (sand[k] for k in ("hq", "attrs", "biomes",
+                                                         "shore", "props"))
+    for pts, half, style in sand["ways"]:
+        all_roads.append(pts)
+        road_halves.append(half)
+        road_styles.append(style)
+    decks = decks + sand["decks"]
     rcols, rrows = cols // REGION, rows // REGION
     for ry in range(rrows):
         for rx in range(rcols):

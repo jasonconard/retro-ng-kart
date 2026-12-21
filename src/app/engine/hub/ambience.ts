@@ -58,6 +58,7 @@ export const BIOME_AMBIENCE: Record<
   bamboo: { day: "forest", night: true },
   tundra: { day: "wind", night: false },
   basalt: { day: "waves", night: false },
+  sandstone: { day: "forest", night: true },
   taiga: { day: "forest", night: false },
   mushroom: { day: "forest", night: true },
   swamp: { day: "jungle", night: false },

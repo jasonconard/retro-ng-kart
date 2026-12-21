@@ -26,6 +26,7 @@ export type CarnetRegionId =
   | "montagne"
   | "volcan"
   | "basalte"
+  | "gres"
   | "desert"
   | "sud"
   | "cote";
@@ -47,6 +48,7 @@ export const CARNET_REGIONS: readonly CarnetRegion[] = [
   { id: "montagne", name: "Les montagnes", short: "Montagnes" },
   { id: "volcan", name: "Jungle et volcan", short: "Volcan" },
   { id: "basalte", name: "La côte de basalte", short: "Basalte" },
+  { id: "gres", name: "Les piliers de grès", short: "Grès" },
   { id: "desert", name: "Le grand désert", short: "Désert" },
   { id: "sud", name: "Marais et friches du sud", short: "Sud" },
   { id: "cote", name: "Le littoral", short: "Littoral" },
@@ -75,6 +77,7 @@ export const CARNET_BIOMES: Record<string, string> = {
   bamboo: "Bambouseraie",
   tundra: "Toundra",
   basalt: "Côte de basalte",
+  sandstone: "Piliers de grès",
   beach: "Plage",
 };
 
@@ -978,6 +981,47 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     points: [p(27_420, 11_330)],
     radius: M,
   },
+  // ---- Les piliers de grès (tools/hub/sandstone_biome.py PLACES) ----
+  {
+    id: "gres-belvedere",
+    name: "Belvédère des Mille Piliers",
+    region: "gres",
+    biome: "sandstone",
+    description:
+      "Au bout de la route de l'isthme, une barrière de bois au bord du vide. En bas, la rivière serpente entre des aiguilles de grès coiffées de pins, et les ponts de corde se balancent d'un sommet à l'autre.",
+    points: [p(25_472, 19_904)],
+    radius: M,
+  },
+  {
+    id: "gres-corniche",
+    name: "Corniche des Singes d'or",
+    region: "gres",
+    biome: "sandstone",
+    description:
+      "Une grande corniche d'herbe drue tout au bord de la gorge, de l'autre côté des ponts de corde. Les rhinopithèques dorés s'y chauffent au soleil et regardent passer les karts d'un air très critique.",
+    points: [p(27_232, 20_736)],
+    radius: M,
+  },
+  {
+    id: "gres-faille",
+    name: "Faille du Tigre",
+    region: "gres",
+    biome: "sandstone",
+    description:
+      "Une fente étroite et profonde ouverte dans le plateau, son bord relevé comme un tremplin. On raconte qu'un tigre l'a franchie d'un seul bond ; les karts essaient tous les jours.",
+    points: [p(23_900, 19_700)],
+    radius: M,
+  },
+  {
+    id: "gres-source",
+    name: "Cascade du Dragon",
+    region: "gres",
+    biome: "sandstone",
+    description:
+      "Un ruisseau tranquille traverse le plateau, puis se jette d'un coup au fond de la grande gorge. Les jours de brume, on ne voit plus que le bruit.",
+    points: [p(27_440, 19_700)],
+    radius: M,
+  },
   // ---- Le littoral ----
   {
     id: "phares",
@@ -1043,6 +1087,7 @@ export type CarnetFaunaGroup =
   | "bambou"
   | "toundra"
   | "basalte"
+  | "gres"
   // (the rare animals: out at their own hours and weathers only, counted apart)
   | "rare";
 
@@ -1062,6 +1107,7 @@ export const CARNET_FAUNA_GROUPS: readonly {
   { id: "bambou", name: "La bambouseraie" },
   { id: "toundra", name: "La toundra" },
   { id: "basalte", name: "La côte de basalte" },
+  { id: "gres", name: "Les piliers de grès" },
   { id: "rare", name: "✦ Animaux rares" },
 ];
 
@@ -1113,7 +1159,9 @@ export type CarnetPicto =
   | "muskox"
   | "ptarmigan"
   | "puffin"
-  | "seal";
+  | "seal"
+  | "goldmonkey"
+  | "goral";
 
 export interface CarnetVariant {
   name: string;
@@ -1726,6 +1774,29 @@ export const CARNET_SPECIES: readonly CarnetSpecies[] = [
     tint: "#7d828a",
     variants: [],
   },
+  // (les piliers de grès, hub-wildlife.ts, tools/hub/sandstone_biome.py)
+  {
+    id: "rhinopitheque",
+    name: "Rhinopithèque doré",
+    group: "gres",
+    description:
+      "Une fourrure d'or, un visage bleu ciel et un nez si retroussé qu'il a l'air vexé en permanence. Ils fouillent la mousse à deux et lèvent la tête, très dignes, quand un kart passe.",
+    where: "Sur les corniches et les sommets des piliers",
+    picto: "goldmonkey",
+    tint: "#e39a3a",
+    variants: [],
+  },
+  {
+    id: "goral",
+    name: "Goral",
+    group: "gres",
+    description:
+      "Une petite chèvre gris-brun aux cornes courtes, qui tient debout là où même la mousse glisse. Elle vous regarde passer d'en haut, puis file en deux bonds sur une vire de rien du tout.",
+    where: "Sur les vires des falaises de grès",
+    picto: "goral",
+    tint: "#8a7a68",
+    variants: [],
+  },
   {
     // (the first rare animal: by its shrine on a misty night only, hub-rare-fox.ts;
     // its places tools/hub/rare_fauna.py; its stele's poem, its hint)
@@ -1814,4 +1885,6 @@ export const CARNET_FAUNA_PROPS: Record<
   ptarmigan: { species: ["lagopede"], variants: 1 },
   puffin: { species: ["macareux"], variants: 1 },
   seal: { species: ["phoque"], variants: 1 },
+  goldmonkey: { species: ["rhinopitheque"], variants: 1 },
+  goral: { species: ["goral"], variants: 1 },
 };

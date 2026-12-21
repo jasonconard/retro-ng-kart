@@ -120,6 +120,28 @@ export const HUB_WEATHERS: Record<string, HubWeather> = {
       nightTemperature: 8,
     }),
   },
+  // (les piliers de grès : une brume laiteuse et tiède qui monte des gorges, les
+  // sommets des piliers qui en sortent ; des nuages bas, gris-blanc, une bruine fine)
+  "gorge-mist": {
+    id: "gorge-mist",
+    name: "Brume des gorges",
+    when: "any",
+    params: weather({
+      sun: 0.9,
+      ambient: 1.08,
+      tint: new Color(1, 0.98, 0.94),
+      clouds: 0.55,
+      cloudColor: new Color(0.86, 0.86, 0.84),
+      fog: 0.62,
+      fogColor: new Color(0.88, 0.87, 0.82),
+      wind: 0.15,
+      drizzle: 0.15,
+      wet: 0.4,
+      grip: 0.9,
+      temperature: 17,
+      nightTemperature: 12,
+    }),
+  },
   "spring-shower": {
     id: "spring-shower",
     name: "Pluie de printemps",
@@ -1034,6 +1056,20 @@ export const BIOME_WEATHERS: Record<
     ["neutral", "U"],
     ["starry-night", "U"],
     ["rainy", "U"],
+    ["fog", "R"],
+    ["storm", "R"],
+  ],
+  // (les piliers de grès : la brume des gorges, le beau temps doré, la brume du
+  // matin ; les nuages bas et la pluie ; l'orage rare)
+  sandstone: [
+    ["gorge-mist", "C"],
+    ["sunny", "C"],
+    ["morning-mist", "C"],
+    ["cloudy", "U"],
+    ["neutral", "U"],
+    ["starry-night", "U"],
+    ["rainy", "U"],
+    ["drizzle", "U"],
     ["fog", "R"],
     ["storm", "R"],
   ],

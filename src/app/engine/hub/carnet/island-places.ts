@@ -582,6 +582,15 @@ export const ISLAND_PLACES: readonly IslandPlace[] = [
     rank: 2,
   },
   {
+    id: "area-12",
+    type: "area",
+    name: "Piliers de Roche-Lanterne",
+    x: 25_680,
+    y: 20_096,
+    biome: "sandstone",
+    rank: 2,
+  },
+  {
     id: "farm-1",
     type: "farm",
     name: "Ferme de Bourdaine",
@@ -936,6 +945,10 @@ export const ISLAND_AREAS: readonly { id: string; runs: string }[] = [
   {
     id: "area-11",
     runs: "52:103-105|53:103-107|54:99-99 101-107|55:98-108|56:96-108|57:96-108|58:96-107|59:97-107|60:97-107|61:98-106|62:100-103",
+  },
+  {
+    id: "area-12",
+    runs: "70:97-100|71:97-100|72:97-101|73:96-107|74:95-107|75:95-108|76:91-109|77:91-109|78:90-108|79:90-108|80:90-108|81:91-107|82:92-107|83:93-105|84:95-101",
   },
 ];
 

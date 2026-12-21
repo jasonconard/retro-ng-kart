@@ -1022,6 +1022,9 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   // (la côte de basalte, basalt_biome.py : ses orgues ; les autres pièces par leur
   // variante)
   basaltprop: 8,
+  // (les piliers de grès, sandstone_biome.py : ses aiguilles ; les autres pièces par
+  // leur variante)
+  sandstoneprop: 14,
 };
 /**
  * The props drawn in variants (a bit of their hue each) whose variants stop the kart
@@ -1630,6 +1633,23 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
   // arrêtent le kart, les filets par leurs perches ; on roule sur les pavés de la
   // chaussée et à travers l'armérie)
   basaltprop: { 1: 8, 2: 5.5, 4: 0, 8: 0, 16: 3, 32: 3 },
+  // (les piliers de grès : les piliers par leur pied, l'arche par ses deux pieds (on
+  // passe dessous), la griffe par le sien, le pin par son tronc, le bloc, la barrière ;
+  // les boîtes de l'arche loin du milieu du décor : sandstone_biome.py garde ses deux
+  // pieds dans la région de son milieu)
+  sandstoneprop: {
+    1: 14,
+    2: 26,
+    4: 11,
+    8: [
+      [-150, 0, 16, 14],
+      [150, 0, 16, 14],
+    ],
+    16: [[0, 0, 18, 16]],
+    32: 1.6,
+    64: 6,
+    128: [8, 0.8],
+  },
 };
 /**
  * The props laid along a sloping road, leaning with it (mountain_roads.py): by type,

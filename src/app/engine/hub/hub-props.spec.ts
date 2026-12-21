@@ -358,7 +358,7 @@ describe("hub props: the wildlife", () => {
       );
       total += triangles;
     }
-    expect(Object.keys(WILDLIFE).length).toBe(36);
+    expect(Object.keys(WILDLIFE).length).toBe(38);
     // (the bamboo grove's red panda, its three cranes: light, legs in the body)
     const tris = (type: string) =>
       propModel(type)!.getAttribute("position").count / 3;
@@ -370,6 +370,9 @@ describe("hub props: the wildlife", () => {
     // (the basalt coast's three puffins and its seal: legs and flippers in the body)
     expect(tris("puffin")).toBeLessThanOrEqual(300);
     expect(tris("seal")).toBeLessThanOrEqual(250);
+    // (les piliers de grès : deux rhinopithèques dorés, un goral : pattes dans le corps)
+    expect(tris("goldmonkey")).toBeLessThanOrEqual(300);
+    expect(tris("goral")).toBeLessThanOrEqual(250);
     // (29 species: the Mars creatures, the north mountain's yaks, wolves and eagle,
     // the north-west heights' macaques, the open lands' ducks and the poorest biomes'
     // pigeons, salamander and snail the last ones, ~170 and ~280 for their three;
@@ -377,8 +380,9 @@ describe("hub props: the wildlife", () => {
     // then the mushroom forest's treant, 478; the big animals made round, 3f: +1 700;
     // the bamboo grove's red panda and its three cranes, ~410; the tundra's pair of
     // musk oxen and its three ptarmigans, ~520; the basalt coast's three puffins and
-    // its seal, ~400)
-    expect(total).toBeLessThan(7800);
+    // its seal, ~400; the sandstone pillars' pair of golden monkeys and its goral,
+    // ~400)
+    expect(total).toBeLessThan(8200);
   });
 });
 

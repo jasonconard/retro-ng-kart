@@ -34,7 +34,7 @@ from scipy import ndimage
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-from island1_map import LAKES, SEED  # noqa: E402
+from island1_map import H, LAKES, SEED, W  # noqa: E402
 
 DEFAULT_DIR = os.path.join(HERE, "..", "..", "src", "assets", "hub", "island1")
 DEFAULT_TS = os.path.join(HERE, "..", "..", "src", "app", "engine", "hub", "carnet",
@@ -109,6 +109,16 @@ ROOTS = {
         "Quai-Pixel", "Saint-Volt", "Rivecuivre", "Faubourg-Arcade", "Vitrolux",
     ],
 }
+# The roots of the lands added after the others (their own pool, drawn after the
+# ships: the names drawn before stay the same): the sandstone pillars' new land
+LATE_ROOTS = {
+    "gres": [
+        "Mille-Aiguilles", "Pic-Doré", "Nuée-Haute", "Roche-Lanterne", "Grès-Fleuri",
+        "Brumepin", "Sept-Griffes", "Ciel-Suspendu", "Haute-Vire", "Pinacle-Vert",
+    ],
+}
+#: The biomes of those lands (their places last of their kind: place_names' ids)
+LATE_BIOMES = ("sandstone",)
 # A biome's roots (island.json's biome ids)
 BIOME_GROUP = {
     "meadow": "campagne", "wasteland": "marais", "forest": "bois", "mushroom": "bois",
@@ -116,7 +126,7 @@ BIOME_GROUP = {
     "jungle": "jungle", "volcano": "jungle", "forgevalley": "jungle",
     "desert": "desert", "gorge": "desert", "redcanyon": "desert",
     "crystalwaste": "desert", "swamp": "marais", "beach": "cote", "basalt": "cote", "sea": "cote",
-    "city": "ville",
+    "city": "ville", "sandstone": "gres",
 }
 # The kinds of places drawing from one group whatever their biome (the lighthouses:
 # the coast's names)
@@ -168,6 +178,8 @@ AREAS = {
     "forest": "Bois", "taiga": "Forêt", "mushroom": "Sous-bois", "jungle": "Jungle",
     "swamp": "Marais", "desert": "Erg", "gorge": "Gorge", "redcanyon": "Canyon",
     "crystalwaste": "Plaine", "sakura": "Collines", "wasteland": "Friches",
+    # (the sandstone pillars' new land, last: the others keep their ids)
+    "sandstone": "Piliers",
 }
 # The areas named by their site, by biome (Gorge rouage: its site's name on the map
 # and on the signposts): no place of their own; their root drawn all the same, their
@@ -415,7 +427,9 @@ def find_places(info, heights, attrs, biomes, props, landmarks):
     # The lakes
     for lake in LAKES:
         cx, cy = lake["center"]
-        add("lake", cx * (cols - 1) * cell, cy * (rows - 1) * cell)
+        # (the layout's fractions: in its frame, W x H, the island grown south under
+        # it since, island1_map.py grow_south)
+        add("lake", cx * (W - 1) * cell, cy * (H - 1) * cell)
 
     # The big areas (their deepest point: the name well inside) and the volcano
     for b, word in list(AREAS.items()) + [("volcano", None)]:
@@ -476,9 +490,11 @@ def find_places(info, heights, attrs, biomes, props, landmarks):
                 for k in kept):
             continue
         kept.append(place)
-    # (stable order: by kind, then west to east, north to south)
+    # (stable order: by kind, then west to east, north to south; the lands added after
+    # the others last of their kind, LATE_BIOMES: the others keep their ids)
     order = list(TYPES)
-    kept.sort(key=lambda p: (order.index(p["type"]), p["x"], p["y"]))
+    kept.sort(key=lambda p: (order.index(p["type"]), p.get("biome") in LATE_BIOMES,
+                             p["x"], p["y"]))
     return kept
 
 
@@ -503,10 +519,12 @@ def name_places(places, seed=SEED + 2100):
     rng = np.random.default_rng(seed)
     pools = {group: list(rng.permutation(roots)) for group, roots in sorted(ROOTS.items())}
     ships = list(rng.permutation(SHIPS))
+    pools.update({group: list(rng.permutation(roots))
+                  for group, roots in sorted(LATE_ROOTS.items())})
     used = set()
     # (spare roots, any biome: once a biome's own list is used up)
     order = ["campagne", "bois", "montagne", "cote", "nord", "marais", "desert", "jungle",
-             "sakura", "ville"]
+             "sakura", "ville", "gres"]
 
     def root_for(kind, biome):
         group = TYPE_GROUP.get(kind) or BIOME_GROUP.get(biome, "campagne")
