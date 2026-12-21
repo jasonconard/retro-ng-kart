@@ -627,7 +627,7 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
     b.blob([0, 0, 22], 7, 9, "#7fbf4d");
     b.blob([3, 2, 17], 5, 5, "#6aaa3f");
   },
-  palm: (b) => b.add({ type: "palm", x: 0, y: 0 }),
+  palm: (b) => palmTree(b),
   jungletree: (b, o) => {
     b.prism(o, [0, 0, 26], 3, 2, 6, BARK_DARK);
     b.blob([0, 0, 30], 15, 7, "#1f7a3e");
@@ -8115,6 +8115,128 @@ function quad(
 ) {
   b.tri(p0, p1, p2, color, twoSided, bright);
   b.tri(p0, p2, p3, color, twoSided, bright);
+}
+
+/**
+ * A palm tree (LowPolyBuilder's palm, redrawn for the drawn style's outlines, 3f): its
+ * trunk bending away along +x in one tube of 8 sides (its faces 45° apart: no line
+ * down it), in bands; seven fronds drooping all around, three coconuts
+ */
+function palmTree(b: LowPolyBuilder) {
+  const lean = 7;
+  const height = 26;
+  const bands = 5;
+  const sides = 8;
+  const rings = Array.from({ length: bands + 1 }, (_, i) => {
+    const t = i / bands;
+    const r = 1.9 - 0.7 * t;
+    const x = lean * t * t;
+    return Array.from({ length: sides }, (_, k): Vec => {
+      const a = ((k + 0.5) / sides) * Math.PI * 2;
+      return [x + Math.cos(a) * r, Math.sin(a) * r, height * t];
+    });
+  });
+  for (let i = 0; i < bands; i++) {
+    for (let k = 0; k < sides; k++) {
+      const j = (k + 1) % sides;
+      quad(
+        b,
+        rings[i][k],
+        rings[i][j],
+        rings[i + 1][j],
+        rings[i + 1][k],
+        i % 2 ? LOWPOLY_WOOD_DARK : LOWPOLY_WOOD
+      );
+    }
+  }
+  const top = rings[bands];
+  for (let k = 1; k + 1 < sides; k++) {
+    b.tri(top[0], top[k], top[k + 1], LOWPOLY_WOOD_DARK);
+  }
+  const crown: Vec = [lean, 0, height];
+  const fronds = 7;
+  for (let i = 0; i < fronds; i++) {
+    const a = (i / fronds) * Math.PI * 2 + PALM_JITTER[i] * 0.4;
+    palmFrond(
+      b,
+      crown,
+      a,
+      13 + PALM_JITTER[(i + 3) % fronds] * 4,
+      4.2,
+      i % 2 ? PALM_LEAF : PALM_LEAF_DARK
+    );
+  }
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI * 2;
+    ovoid(
+      b,
+      [lean + Math.cos(a) * 1.6, Math.sin(a) * 1.6, height - 1.2],
+      1.1,
+      1.1,
+      1.1,
+      "#6b4a24"
+    );
+  }
+}
+
+/** LowPolyBuilder's colors (palmTree, the fence), the fronds' little differences (0..1) */
+const LOWPOLY_WOOD = "#8a5a2b";
+const LOWPOLY_WOOD_DARK = "#5e3a1c";
+const PALM_LEAF = "#3fae3a";
+const PALM_LEAF_DARK = "#2a7d2c";
+const PALM_JITTER = [0.62, 0.11, 0.84, 0.37, 0.95, 0.23, 0.58];
+
+/** A palm's leaf: a strip going out from `top` and falling, wide in its middle */
+function palmFrond(
+  b: LowPolyBuilder,
+  top: Vec,
+  a: number,
+  length: number,
+  width: number,
+  color: string
+) {
+  const steps = 4;
+  const dir: Vec = [Math.cos(a), Math.sin(a), 0];
+  const side: Vec = [-dir[1], dir[0], 0];
+  const points: Vec[] = [];
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const out = length * t;
+    const drop = length * 0.55 * t * t - length * 0.12 * t;
+    points.push([top[0] + dir[0] * out, top[1] + dir[1] * out, top[2] - drop]);
+  }
+  for (let i = 0; i < steps; i++) {
+    const w0 = width * Math.sin((i / steps) * Math.PI) * 0.5 + 0.15;
+    const w1 = width * Math.sin(((i + 1) / steps) * Math.PI) * 0.5 + 0.15;
+    const a0 = points[i];
+    const a1 = points[i + 1];
+    const l0: Vec = [
+      a0[0] + side[0] * w0,
+      a0[1] + side[1] * w0,
+      a0[2] - 0.3 * w0,
+    ];
+    const r0: Vec = [
+      a0[0] - side[0] * w0,
+      a0[1] - side[1] * w0,
+      a0[2] - 0.3 * w0,
+    ];
+    const l1: Vec = [
+      a1[0] + side[0] * w1,
+      a1[1] + side[1] * w1,
+      a1[2] - 0.3 * w1,
+    ];
+    const r1: Vec = [
+      a1[0] - side[0] * w1,
+      a1[1] - side[1] * w1,
+      a1[2] - 0.3 * w1,
+    ];
+    // (a V: the spine above the edges, its fold as open at the tip as in the middle,
+    // under the outlines' threshold)
+    b.tri(a0, l0, l1, color, true);
+    b.tri(a0, l1, a1, color, true);
+    b.tri(a0, a1, r1, color, true);
+    b.tri(a0, r1, r0, color, true);
+  }
 }
 
 /** The unit icosahedron's points (unnormalised) and faces (LowPolyBuilder.blob's) */
