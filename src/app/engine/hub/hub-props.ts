@@ -1722,17 +1722,24 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   },
   /**
    * A farm animal facing +y (pale: tinted per instance as a sheep, a cow or a pig):
-   * its body, its head and muzzle, ears, four legs, a tail
+   * a round body (its back darker), a round head and its muzzle, flat ears, four
+   * legs, a tail — rounded shapes for the drawn style's outlines (3f): no sharp edge
+   * inside its silhouette but its legs'
    */
   livestock: (b) => {
-    b.box([0, -0.5, 3.4], 5.2, 9.4, 4.6, 0, HIDE);
-    b.box([0, -0.5, 7.8], 4.4, 8.2, 0.6, 0, HIDE_DARK);
-    b.box([0, 5.4, 5], 3.2, 3.4, 3.4, 0, HIDE);
-    b.box([0, 7.3, 5.2], 2.6, 1.2, 1.9, 0, MUZZLE);
-    for (const x of [-1.9, 1.9]) {
-      b.box([x * 1.05, 5, 8.2], 1.4, 0.6, 0.9, x > 0 ? -0.4 : 0.4, HIDE_DARK);
+    ovoid(b, [0, -0.5, 5.3], 2.8, 5, 2.6, HIDE, HIDE_DARK);
+    ovoid(b, [0, 5.5, 6.5], 1.8, 1.9, 1.8, HIDE);
+    ovoid(b, [0, 7.3, 5.9], 1.25, 0.75, 0.95, MUZZLE);
+    for (const x of [-1, 1]) {
+      b.tri(
+        [x * 1.1, 5.5, 7.9],
+        [x * 1.3, 4.5, 7.9],
+        [x * 2.4, 5, 8.8],
+        HIDE_DARK,
+        true
+      );
       for (const y of [-3.8, 2.8]) {
-        b.box([x, y, 0], 1.2, 1.2, 3.6, 0, HOOF);
+        tube(b, [x * 1.7, y, 0], 0.45, 4.2, HOOF);
       }
     }
     b.prism([0, -5.2, 7.2], [0, -6, 4.2], 0.45, 0.3, 4, HIDE_DARK);
@@ -8108,6 +8115,104 @@ function quad(
 ) {
   b.tri(p0, p1, p2, color, twoSided, bright);
   b.tri(p0, p2, p3, color, twoSided, bright);
+}
+
+/** The unit icosahedron's points (unnormalised) and faces (LowPolyBuilder.blob's) */
+const ICO_T = (1 + Math.sqrt(5)) / 2;
+const ICO_POINTS: readonly Vec[] = [
+  [-1, ICO_T, 0],
+  [1, ICO_T, 0],
+  [-1, -ICO_T, 0],
+  [1, -ICO_T, 0],
+  [0, -1, ICO_T],
+  [0, 1, ICO_T],
+  [0, -1, -ICO_T],
+  [0, 1, -ICO_T],
+  [ICO_T, 0, -1],
+  [ICO_T, 0, 1],
+  [-ICO_T, 0, -1],
+  [-ICO_T, 0, 1],
+];
+const ICO_FACES: readonly (readonly [number, number, number])[] = [
+  [0, 11, 5],
+  [0, 5, 1],
+  [0, 1, 7],
+  [0, 7, 10],
+  [0, 10, 11],
+  [1, 5, 9],
+  [5, 11, 4],
+  [11, 10, 2],
+  [10, 7, 6],
+  [7, 1, 8],
+  [3, 9, 4],
+  [3, 4, 2],
+  [3, 2, 6],
+  [3, 6, 8],
+  [3, 8, 9],
+  [4, 9, 5],
+  [2, 4, 11],
+  [6, 2, 10],
+  [8, 6, 7],
+  [9, 8, 1],
+];
+
+/**
+ * A smooth egg of 20 faces (an icosahedron, not roughened as LowPolyBuilder.blob),
+ * its radii along x, y and z: its faces ~42° apart, under the drawn style's outline
+ * threshold (render/outline.ts OUTLINE_CREASE: a round shape, no line inside). Its
+ * top faces in `top` (a back, a cap)
+ */
+function ovoid(
+  b: LowPolyBuilder,
+  c: Vec,
+  rx: number,
+  ry: number,
+  rz: number,
+  color: string,
+  top = color
+) {
+  const n = Math.hypot(1, ICO_T);
+  const v = ICO_POINTS.map(([x, y, z]): Vec => [
+    c[0] + (x / n) * rx,
+    c[1] + (y / n) * ry,
+    c[2] + (z / n) * rz,
+  ]);
+  for (const [i, j, k] of ICO_FACES) {
+    const up =
+      (ICO_POINTS[i][2] + ICO_POINTS[j][2] + ICO_POINTS[k][2]) / (3 * n);
+    b.tri(v[i], v[j], v[k], up > 0.6 ? top : color);
+  }
+}
+
+/**
+ * A square leg from its foot `o` up `height`, `half` its half width: its four sides
+ * only (no cap: its top inside a body, its foot on the ground)
+ */
+function tube(
+  b: LowPolyBuilder,
+  o: Vec,
+  half: number,
+  height: number,
+  color: string
+) {
+  const corners: Vec[] = [
+    [-half, -half, 0],
+    [half, -half, 0],
+    [half, half, 0],
+    [-half, half, 0],
+  ];
+  for (let i = 0; i < 4; i++) {
+    const [ax, ay] = corners[i];
+    const [bx, by] = corners[(i + 1) % 4];
+    quad(
+      b,
+      [o[0] + ax, o[1] + ay, o[2]],
+      [o[0] + bx, o[1] + by, o[2]],
+      [o[0] + bx, o[1] + by, o[2] + height],
+      [o[0] + ax, o[1] + ay, o[2] + height],
+      color
+    );
+  }
 }
 
 /**
