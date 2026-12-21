@@ -31984,7 +31984,7 @@ function gresBand(
   path: readonly Vec[],
   widths: readonly number[],
   sides: number,
-  depth = 0.75
+  depth: number | readonly number[] = 0.75
 ) {
   const rings = path.map((c, k) => {
     const prev = path[Math.max(0, k - 1)];
@@ -31999,7 +31999,8 @@ function gresBand(
     return Array.from({ length: sides }, (_, i): Vec => {
       const a = ((i + 0.5) / sides) * Math.PI * 2;
       const u = Math.cos(a) * w;
-      return [c[0] + nx * u, c[1] + Math.sin(a) * w * depth, c[2] + nz * u];
+      const d = typeof depth === "number" ? depth : depth[k];
+      return [c[0] + nx * u, c[1] + Math.sin(a) * w * d, c[2] + nz * u];
     });
   });
   for (let k = 0; k + 1 < rings.length; k++) {
@@ -32051,19 +32052,26 @@ function gresArchPath(n: number): Vec[] {
   });
 }
 
-/** La courbe d'une griffe (SANDSTONE_PROP.claw), du pied à la pointe */
+/**
+ * La courbe d'une griffe (SANDSTONE_PROP.claw), du pied à la pointe : elle monte, se
+ * penche vers +x et se recourbe aussi de côté (vers +y), un croissant vu de haut (droite,
+ * elle passait pour un tronc couché) ; sa pointe qui plonge
+ */
 const GRES_CLAW_PATH: readonly Vec[] = [
   [0, 0, -6],
-  [3, 0, 30],
-  [10, 0, 60],
-  [28, 0, 88],
-  [55, 0, 106],
-  [88, 0, 114],
-  [120, 0, 112],
-  [150, 0, 104],
-  [180, 0, 90],
+  [3, 0.5, 30],
+  [11, 2, 60],
+  [29, 6, 88],
+  [56, 13, 106],
+  [88, 22, 113],
+  [119, 32, 108],
+  [146, 42, 96],
+  [170, 52, 78],
 ];
-const GRES_CLAW_WIDTHS = [21, 18, 16, 14, 12, 10, 7.5, 4.5, 0.6];
+/** Ses demi-largeurs : large au pied, effilée jusqu'à une pointe fine */
+const GRES_CLAW_WIDTHS = [27, 21, 16.5, 13, 10.5, 8, 5.5, 3, 0.4];
+/** Son épaisseur en travers (part de la demi-largeur) : un pied massif, une lame mince */
+const GRES_CLAW_DEPTHS = [1, 0.95, 0.85, 0.75, 0.68, 0.62, 0.58, 0.55, 0.55];
 
 /**
  * Les piliers de grès, une pièce chacune (voir SANDSTONE_PROP) : l'aiguille, le
@@ -32192,15 +32200,16 @@ function sandstoneParts(b: LowPolyBuilder, part: PropPart) {
     gresPine(b, qx, -1, qz + widths[9] * 0.8, 0.4, 2, -0.6);
   });
   part(bits.claw, 1, 0, () => {
-    gresBand(b, GRES_CLAW_PATH, GRES_CLAW_WIDTHS, 6);
-    drum(b, 0, 0, -6, 10, 25, 20, 6, GRES_RUST, GRES_TOP);
+    gresBand(b, GRES_CLAW_PATH, GRES_CLAW_WIDTHS, 6, GRES_CLAW_DEPTHS);
+    // (son pied évasé, plus large que la griffe : elle sort du sol)
+    drum(b, 0, 0, -6, 10, 31, 25, 6, GRES_RUST, GRES_TOP);
     for (const k of [4, 6]) {
-      const [x, , z] = GRES_CLAW_PATH[k];
-      gresDrip(b, x, 0, z - GRES_CLAW_WIDTHS[k] * 0.9, 10 + k);
+      const [x, y, z] = GRES_CLAW_PATH[k];
+      gresDrip(b, x, y, z - GRES_CLAW_WIDTHS[k] * 0.9, 10 + k);
     }
-    const [ex, , ez] = GRES_CLAW_PATH[4];
-    b.blob([ex - 4, 0, ez + GRES_CLAW_WIDTHS[4] * 0.8], 8, 3, GRES_MOSS, 0.2);
-    gresPine(b, ex + 6, 0, ez + GRES_CLAW_WIDTHS[4] * 0.7, 0.5, 2, 0.8);
+    const [ex, ey, ez] = GRES_CLAW_PATH[4];
+    b.blob([ex - 4, ey, ez + GRES_CLAW_WIDTHS[4] * 0.8], 8, 3, GRES_MOSS, 0.2);
+    gresPine(b, ex + 6, ey, ez + GRES_CLAW_WIDTHS[4] * 0.7, 0.5, 2, 0.8);
   });
   part(bits.pine, 1, 0, () => {
     gresPine(b, 0, 0, 0, 1, 3);
@@ -32247,19 +32256,66 @@ function farGresBand(
   }
 }
 
+/** Les strates d'un pilier vu de loin, de bas en haut : claires et sombres alternées */
+const FAR_GRES_STRATA = [GRES_RUST, GRES_CREAM, GRES_DARK, GRES_OCHRE] as const;
+
+/**
+ * Un pilier vu de loin : un seul tube de `sides` pans par ses anneaux [z, rayon, dx]
+ * (aucun couvercle entre les bandes : les strates ocre, crème et rouille gardées de loin,
+ * pas un bloc brun), ouvert en haut (son chapeau de pins le couvre)
+ */
+function farGresColumn(
+  b: LowPolyBuilder,
+  rings: readonly (readonly [number, number, number])[],
+  sides: number
+) {
+  const pts = rings.map(([z, r, dx]) =>
+    Array.from({ length: sides }, (_, i): Vec => {
+      const a = ((i + 0.5) / sides) * Math.PI * 2;
+      return [dx + Math.cos(a) * r, Math.sin(a) * r, z];
+    })
+  );
+  for (let k = 0; k + 1 < pts.length; k++) {
+    const color = FAR_GRES_STRATA[k % FAR_GRES_STRATA.length];
+    for (let i = 0; i < sides; i++) {
+      const j = (i + 1) % sides;
+      quad(b, pts[k][i], pts[k][j], pts[k + 1][j], pts[k + 1][i], color);
+    }
+  }
+}
+
 /** Les piliers de grès vus de loin (sandstoneParts en plus simple, mêmes variantes) */
 function farSandstoneParts(b: LowPolyBuilder, part: PropPart) {
   const { bits } = SANDSTONE_PROP;
   part(bits.needle, 1, 0, () => {
-    b.prism([0, 0, -8], [1.5, 0, 90], 15.5, 12, 5, GRES_RUST);
-    b.prism([1.5, 0, 90], [3, 0, 180], 12, 8.4, 5, GRES_OCHRE, GRES_TOP);
-    farCrown(b, [3, 0, 182], 6, 4, GRES_PINE);
+    // (quatre strates, cinq pans : 40 triangles et le chapeau)
+    farGresColumn(
+      b,
+      [
+        [-8, 15.5, 0],
+        [40, 14, 0.7],
+        [92, 12, 1.4],
+        [140, 10, 2.2],
+        [181, 8.4, 3],
+      ],
+      5
+    );
+    farCrown(b, [3, 0, 183], 7, 4, GRES_PINE);
   });
   part(bits.tower, 1, 0, () => {
     const { radius: r, high } = SANDSTONE_PROP.tower;
-    b.prism([0, 0, -8], [0, 0, 75], r, r * 0.82, 6, GRES_RUST);
-    b.prism([0, 0, 75], [0, 0, high], r * 0.82, r * 0.65, 6, GRES_OCHRE);
-    farCrown(b, [0, 0, high + 2], r * 0.45, 5, GRES_PINE);
+    farGresColumn(
+      b,
+      [
+        [-8, r, 0],
+        [30, r * 0.96, 0],
+        [75, r * 0.84, 0],
+        [118, r * 0.72, 0],
+        [high + 1, r * 0.65, 0],
+      ],
+      6
+    );
+    farCrown(b, [0, 0, high + 2], r * 0.6, 5, GRES_PINE);
   });
   part(bits.stump, 1, 0, () => {
     const { radius: r, high } = SANDSTONE_PROP.stump;
