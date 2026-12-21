@@ -7340,16 +7340,26 @@ function templeSteps(b: LowPolyBuilder) {
     );
   }
   for (const x of [-1, 1]) {
+    // (its kerb in one sloping block along the ramp, 3f: no step between lengths)
+    const x0 = x * half;
+    const x1 = x * (half + 1.2);
+    const kerb = (xx: number, y: number, dz: number): Vec => [
+      xx,
+      y,
+      ramp(y) + dz,
+    ];
+    const foot = [
+      kerb(x0, length, -1.6),
+      kerb(x1, length, -1.6),
+      kerb(x1, -length, -1.6),
+      kerb(x0, -length, -1.6),
+    ];
+    const top = foot.map(([px, py]) => kerb(px, py, 1.2));
+    const middle = kerb((x0 + x1) / 2, 0, -0.2);
+    outQuad(b, [top[0], top[1], top[2], top[3]], middle, WALL_STONE_DARK);
     for (let k = 0; k < 4; k++) {
-      const y = length - (k + 0.5) * (length / 2);
-      b.box(
-        [x * (half + 0.6), y, ramp(y) - 1.6],
-        1.2,
-        length / 2 + 0.1,
-        2.8,
-        0,
-        WALL_STONE_DARK
-      );
+      const j = (k + 1) % 4;
+      outQuad(b, [foot[k], foot[j], top[j], top[k]], middle, WALL_STONE_DARK);
     }
     b.blob(
       [x * (half + 0.4), length - 1.5, ramp(length - 1.5) + 0.8],
@@ -8312,6 +8322,30 @@ function quad(
 ) {
   b.tri(p0, p1, p2, color, twoSided, bright);
   b.tri(p0, p2, p3, color, twoSided, bright);
+}
+
+/** Two triangles turned to face away from `center` (a convex piece's face) */
+function outQuad(
+  b: LowPolyBuilder,
+  p: readonly [Vec, Vec, Vec, Vec],
+  center: Vec,
+  color: string
+) {
+  const u = [0, 1, 2].map((i) => p[1][i] - p[0][i]);
+  const v = [0, 1, 2].map((i) => p[2][i] - p[0][i]);
+  const n = [
+    u[1] * v[2] - u[2] * v[1],
+    u[2] * v[0] - u[0] * v[2],
+    u[0] * v[1] - u[1] * v[0],
+  ];
+  const m = [0, 1, 2].map(
+    (i) => (p[0][i] + p[1][i] + p[2][i] + p[3][i]) / 4 - center[i]
+  );
+  if (n[0] * m[0] + n[1] * m[1] + n[2] * m[2] >= 0) {
+    quad(b, p[0], p[1], p[2], p[3], color);
+  } else {
+    quad(b, p[3], p[2], p[1], p[0], color);
+  }
 }
 
 /**
