@@ -1,0 +1,323 @@
+<div class="debug-models" [class.panel-closed]="!panelOpen()">
+  <aside class="list">
+    <header class="list-head">
+      <a class="back" routerLink="/">← Titre</a>
+      <h1>
+        Modèles <small>({{ inventory.length }})</small>
+      </h1>
+      <input
+        class="search"
+        type="search"
+        placeholder="Chercher un modèle…"
+        [value]="search()"
+        (input)="onSearch($event)"
+      />
+      @if (!search().trim()) {
+        <nav class="categories">
+          @for (cat of categories; track cat.id) {
+            <button
+              type="button"
+              [class.active]="category() === cat.id"
+              (click)="category.set(cat.id)"
+            >
+              {{ cat.name }} <small>{{ counts()[cat.id] ?? 0 }}</small>
+            </button>
+          }
+        </nav>
+      }
+    </header>
+    <div class="entries">
+      @for (group of groups(); track group.name) {
+        <h2>
+          {{ group.name }} <small>{{ group.entries.length }}</small>
+        </h2>
+        @for (entry of group.entries; track entry.id) {
+          <button
+            type="button"
+            class="entry"
+            [class.active]="selected()?.id === entry.id"
+            (click)="select(entry)"
+          >
+            <span class="name">{{ entry.name }}</span>
+            <span class="tags">
+              @if (trianglesOf(entry)) {
+                <span class="tris">{{ trianglesOf(entry) }} ▲</span>
+              }
+              @if (entry.variants.length > 1) {
+                <span class="tag">{{ entry.variants.length }} var.</span>
+              }
+              @if (entry.far) {
+                <span class="tag far">loin</span>
+              } @else if (entry.farLighter) {
+                <span class="tag far-light">loin léger</span>
+              }
+            </span>
+          </button>
+        }
+      } @empty {
+        <p class="none">Aucun modèle.</p>
+      }
+    </div>
+  </aside>
+
+  <main class="stage">
+    <canvas #view class="view"></canvas>
+    <div class="stage-tools">
+      <button type="button" (click)="reframe()">Recadrer</button>
+      <button type="button" (click)="panelOpen.set(!panelOpen())">
+        {{ panelOpen() ? "Masquer les options" : "Options" }}
+      </button>
+    </div>
+    @if (status()) {
+      <p class="status">{{ status() }}</p>
+    }
+    @if (selected(); as entry) {
+      <section class="info">
+        <h3>{{ entry.name }}</h3>
+        <p class="where">
+          {{ entry.group }}
+          @if (entry.kind === "prop") {
+            · <code>{{ entry.key }}</code>
+          }
+        </p>
+        <dl>
+          @if (info(); as view) {
+            <dt>Triangles</dt>
+            <dd>
+              {{ view.triangles.toLocaleString("fr") }}
+              @if (view.objects > 1) {
+                ({{ view.objects }} modèles)
+              }
+            </dd>
+          }
+          @if (triangles()[entry.key]; as counted) {
+            <dt>Proche / lointain</dt>
+            <dd>
+              {{ counted.near.toLocaleString("fr") }} /
+              {{
+                counted.far === null ? "—" : counted.far.toLocaleString("fr")
+              }}
+            </dd>
+          }
+          <dt>Variantes</dt>
+          <dd>
+            {{ entry.variants.length
+            }}{{ entry.split ? " (maillages séparés)" : "" }}
+          </dd>
+          <dt>Modèle lointain</dt>
+          <dd>
+            {{
+              entry.far
+                ? "oui"
+                : entry.farLighter
+                  ? "profils légers seulement"
+                  : "non"
+            }}
+          </dd>
+          @if (entry.count) {
+            <dt>Sur l'île</dt>
+            <dd>{{ entry.count }} · {{ entry.biomes.join(", ") }}</dd>
+          }
+          <dt>Fichiers</dt>
+          <dd class="files">
+            @for (file of entry.tools; track file) {
+              <code>{{ file }}</code>
+            }
+          </dd>
+          @if (info(); as view) {
+            <dt>Matériaux</dt>
+            <dd>préparés en {{ view.compileMs }} ms · {{ backend() }}</dd>
+            @if (view.failed.length) {
+              <dt>Non construits</dt>
+              <dd class="failed">{{ view.failed.join(", ") }}</dd>
+            }
+          }
+        </dl>
+      </section>
+    }
+  </main>
+
+  @if (panelOpen()) {
+    <aside class="options">
+      <h2>Rendu</h2>
+      <label class="row">
+        <input
+          type="checkbox"
+          [checked]="options().drawStyle"
+          (change)="setOption('drawStyle', !options().drawStyle)"
+        />
+        Style dessiné (en cours)
+      </label>
+      <div class="row">
+        <span>Contours</span>
+        <div class="choices">
+          @for (
+            choice of [
+              ["profile", "Profil"],
+              ["on", "Oui"],
+              ["off", "Non"],
+            ];
+            track choice[0]
+          ) {
+            <button
+              type="button"
+              [class.active]="options().drawOutlines === choice[0]"
+              (click)="setOption('drawOutlines', $any(choice[0]))"
+            >
+              {{ choice[1] }}
+            </button>
+          }
+        </div>
+      </div>
+      <p class="hint">
+        Contours {{ outlinesNow() ? "tracés" : "éteints" }}
+        {{ options().drawStyle ? "" : "(style dessiné éteint)" }}
+      </p>
+      <div class="row">
+        <span>Profil</span>
+        <div class="choices">
+          @for (profile of profiles; track profile[0]) {
+            <button
+              type="button"
+              [class.active]="options().profile === profile[0]"
+              (click)="setOption('profile', profile[0])"
+            >
+              {{ profile[1] }}
+            </button>
+          }
+        </div>
+      </div>
+
+      <h2>Lumière</h2>
+      <div class="row">
+        <span>Heure {{ hourLabel(options().hour) }}</span>
+        <input
+          type="range"
+          min="0"
+          max="23.75"
+          step="0.25"
+          [value]="options().hour"
+          (input)="onHour($event)"
+        />
+      </div>
+      <div class="choices">
+        @for (h of hours; track h.hour) {
+          <button
+            type="button"
+            [class.active]="options().hour === h.hour"
+            (click)="setOption('hour', h.hour)"
+          >
+            {{ h.name }}
+          </button>
+        }
+      </div>
+      <div class="row">
+        <span>Biome (palette)</span>
+        <select (change)="onBiome($event)">
+          <option value="" [selected]="!options().biome">
+            Celui du modèle
+          </option>
+          @for (biome of biomes; track biome[0]) {
+            <option
+              [value]="biome[0]"
+              [selected]="options().biome === biome[0]"
+            >
+              {{ biome[1] }}
+            </option>
+          }
+        </select>
+      </div>
+      <div class="row">
+        <span>Sol</span>
+        <div class="choices">
+          @for (
+            choice of [
+              ["neutral", "Neutre"],
+              ["biome", "Du biome"],
+              ["none", "Aucun"],
+            ];
+            track choice[0]
+          ) {
+            <button
+              type="button"
+              [class.active]="options().ground === choice[0]"
+              (click)="setOption('ground', $any(choice[0]))"
+            >
+              {{ choice[1] }}
+            </button>
+          }
+        </div>
+      </div>
+
+      <h2>Modèle</h2>
+      @if (selected(); as entry) {
+        @if (entry.variants.length > 1) {
+          <div class="row">
+            <span>Variante</span>
+            <select (change)="onVariant($event)">
+              @for (v of entry.variants; track v) {
+                <option [value]="v" [selected]="options().variant === v">
+                  {{ v }}
+                </option>
+              }
+            </select>
+          </div>
+          <label class="row">
+            <input
+              type="checkbox"
+              [checked]="options().allVariants"
+              (change)="setOption('allVariants', !options().allVariants)"
+            />
+            Toutes les variantes côte à côte
+          </label>
+        }
+      }
+      <label class="row">
+        <input
+          type="checkbox"
+          [checked]="options().far"
+          (change)="setOption('far', !options().far)"
+        />
+        Modèle lointain {{ lighter() ? "(profil léger)" : "" }}
+      </label>
+      <label class="row">
+        <input
+          type="checkbox"
+          [checked]="options().grid"
+          (change)="setOption('grid', !options().grid)"
+        />
+        Tout le groupe côte à côte
+      </label>
+      <label class="row">
+        <input
+          type="checkbox"
+          [checked]="options().wireframe"
+          (change)="setOption('wireframe', !options().wireframe)"
+        />
+        Fil de fer
+      </label>
+      <label class="row">
+        <input
+          type="checkbox"
+          [checked]="options().animate"
+          (change)="setOption('animate', !options().animate)"
+        />
+        Animations (vent, faune)
+      </label>
+
+      <h2>Réglages</h2>
+      <p class="hint">
+        Les options restent sur cette page ; le bouton écrit le style, ses
+        contours et le profil dans tes réglages.
+      </p>
+      <div class="choices">
+        <button type="button" (click)="resetFromSettings()">
+          Reprendre mes réglages
+        </button>
+        <button type="button" (click)="applyToSettings()">
+          {{ applied() ? "Appliqué ✓" : "Appliquer à mes réglages" }}
+        </button>
+      </div>
+    </aside>
+  }
+</div>

@@ -156,7 +156,7 @@ const METALS = /_(armor_gold|staff_gold|cloud_gold|eye_fierce_gold)$/;
 const CLOUDS = /_cloud(_gold)?$/;
 
 /** A model's materials made toon (one per material of the file, shared) */
-function toonify(model: Object3D, materials: Map<string, Material>) {
+export function toonify(model: Object3D, materials: Map<string, Material>) {
   const r = ramps();
   model.traverse((child) => {
     const mesh = child as Mesh;
