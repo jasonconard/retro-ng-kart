@@ -56,9 +56,8 @@ export class ChallengeResultComponent {
   readonly label = computed<TextKey>(() => {
     switch (this.result().challenge.kind) {
       case "drift":
-        return "ch.drifted";
       case "jump":
-        return "ch.longest";
+        return "ch.points";
       default:
         return "ch.time";
     }
@@ -103,6 +102,24 @@ export class ChallengeResultComponent {
       gap,
       coins: MEDAL_COINS[next.medal] - MEDAL_COINS[won],
     });
+  });
+
+  /** « 8/10 portes en dérapage · chaîne ×3 », « Essais : 120 · 0 · 75 » */
+  readonly detail = computed(() => {
+    const detail = this.result().detail;
+    if (!detail) {
+      return null;
+    }
+    if ("scores" in detail) {
+      return this.i18n.t("ch.detailTries", { list: detail.scores.join(" · ") });
+    }
+    return [
+      this.i18n.t("ch.detailDrift", { n: detail.drifted, total: detail.gates }),
+      detail.chain > 1 ? this.i18n.t("ch.chain", { n: detail.chain }) : "",
+      detail.done ? this.i18n.t("ch.detailDone") : "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
   });
 
   retry() {

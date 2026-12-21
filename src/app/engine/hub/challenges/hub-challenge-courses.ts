@@ -1,0 +1,555 @@
+import {
+  AdditiveBlending,
+  Color,
+  DoubleSide,
+  LinearSRGBColorSpace,
+  Mesh,
+  MeshBasicMaterial,
+  Object3D,
+  Scene,
+} from "three";
+import { LowPolyBuilder, Vec } from "../../world/lowpoly";
+import { litByHub } from "../hub-light";
+import type { IslandStrip } from "../hub-platforms";
+import {
+  COURSES,
+  CourseGate,
+  DriftCourse,
+  JumpCourse,
+  RAMP,
+  TARGET_RINGS,
+  TrialCourse,
+  forwardOf,
+  gatePosts,
+} from "./challenge-courses";
+import type { ChallengeMarks } from "./challenge.service";
+
+/**
+ * Les parcours des défis dessinés sur l'île (challenge-courses.ts), toujours là :
+ *
+ * - drift : chaque porte, deux cônes rayés orange et blanc et un trait au sol ;
+ * - saut : le tremplin de planches (bande jaune et noire au bord) et ses trois cibles
+ *   au sol, anneaux rouge, blanc, rouge, le centre doré ;
+ * - contre-la-montre : chaque porte, deux mâts et une traverse cyan, l'arrivée en
+ *   damier.
+ *
+ * Pendant un défi : une flèche dorée qui flotte au-dessus de la porte à passer, et le
+ * fantôme du meilleur temps (un kart de lumière cyan, translucide).
+ *
+ * Aucun matériau nouveau : les parcours et la flèche prennent celui des arches des
+ * entrées (couleurs par sommet, la lumière de l'île : hub-markers.ts), le fantôme
+ * celui des colonnes de lumière (additif) ; leurs pipelines sont faits au chargement
+ * avec ceux-là. Un maillage par parcours (un appel de dessin, caché au-delà de
+ * SEEN), refait une fois que le sol sous lui est chargé (posé sur le relief : les
+ * cibles épousent le terrain).
+ */
+
+/** Caché au-delà de (px du kart) */
+const SEEN = 3200;
+const CONE = { height: 10, radius: 3 };
+const MAST = { height: 34, radius: 1.6 };
+const ORANGE = "#ff7a1f";
+const WHITE = "#f4f1e8";
+const CYAN = "#2fd3ff";
+const NAVY = "#1d2a44";
+const PLANK = "#9a6a3c";
+const PLANK_DARK = "#6e4a2a";
+const YELLOW = "#ffd23a";
+const BLACK = "#1a1a1a";
+const RED = "#e8402a";
+const GOLD = "#ffcf3a";
+const GHOST = "#5fe6ff";
+
+type HeightAt = (x: number, y: number) => number;
+
+/** Les rampes des sauts, pour le sol du kart (hub-platforms.ts : `launch` à leur bord) */
+export function challengeRamps(): IslandStrip[] {
+  const ramps: IslandStrip[] = [];
+  for (const courses of Object.values(COURSES)) {
+    const ramp = courses?.jump?.ramp;
+    if (ramp) {
+      ramps.push({
+        a: [...ramp.a],
+        b: [...ramp.b],
+        half: ramp.half,
+        launch: RAMP.launch,
+      });
+    }
+  }
+  return ramps;
+}
+
+interface CourseMesh {
+  id: string;
+  x: number;
+  y: number;
+  /** Un point du parcours : son sol chargé, le maillage refait (une fois) */
+  probe: [number, number];
+  draped: boolean;
+  build: (heightAt: HeightAt) => LowPolyBuilder;
+  mesh: Mesh | null;
+}
+
+export class HubChallengeCourses {
+  readonly root = new Object3D();
+  private readonly material: MeshBasicMaterial;
+  private readonly ghostMaterial: MeshBasicMaterial;
+  private readonly courses: CourseMesh[] = [];
+  private readonly arrow: Mesh | null;
+  private readonly ghost: Mesh | null;
+  private frame = 0;
+
+  constructor(
+    scene: Scene,
+    private readonly heightAt: HeightAt,
+    private readonly loaded: (x: number, y: number) => boolean
+  ) {
+    this.material = litByHub(
+      new MeshBasicMaterial({ vertexColors: true, side: DoubleSide })
+    );
+    const color = new Color();
+    color.setStyle(GHOST, LinearSRGBColorSpace);
+    // (les réglages des colonnes de lumière : hub-markers.ts beamMaterial)
+    this.ghostMaterial = new MeshBasicMaterial({
+      color,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.5,
+      blending: AdditiveBlending,
+      depthWrite: false,
+      side: DoubleSide,
+      forceSinglePass: true,
+      fog: false,
+    });
+    for (const [region, courses] of Object.entries(COURSES)) {
+      if (courses?.drift) {
+        this.add(`drift-${region}`, courses.drift.gates, (b, h) =>
+          driftGates(b, courses.drift!, h)
+        );
+      }
+      if (courses?.jump) {
+        const jump = courses.jump;
+        this.add(
+          `jump-${region}`,
+          [jump.ramp.a, jump.ramp.b, ...jump.targets].map((p) => ({
+            x: p instanceof Array ? p[0] : p.x,
+            y: p instanceof Array ? p[1] : p.y,
+          })),
+          (b, h) => jumpCourse(b, jump, h)
+        );
+      }
+      if (courses?.trial) {
+        const trial = courses.trial;
+        this.add(`trial-${region}`, [...trial.gates, trial.finish], (b, h) =>
+          trialGates(b, trial, h)
+        );
+      }
+    }
+    this.arrow = this.single((b) => arrow(b), this.material);
+    this.ghost = this.single((b) => ghostKart(b), this.ghostMaterial);
+    for (const course of this.courses) {
+      this.refresh(course, false);
+    }
+    scene.add(this.root);
+  }
+
+  /** Les objets à préparer avec les autres (tous, l'un de chaque sorte au moins) */
+  get objects(): Object3D[] {
+    return [this.root];
+  }
+
+  private add(
+    id: string,
+    points: readonly { x: number; y: number }[],
+    draw: (b: LowPolyBuilder, h: HeightAt) => void
+  ) {
+    const x = points.reduce((a, p) => a + p.x, 0) / points.length;
+    const y = points.reduce((a, p) => a + p.y, 0) / points.length;
+    this.courses.push({
+      id,
+      x,
+      y,
+      probe: [points[0].x, points[0].y],
+      draped: false,
+      mesh: null,
+      build: (heightAt) => {
+        // (en coordonnées locales autour du milieu : x, -y ; z absolu)
+        const b = new LowPolyBuilder(() => 0, Math.round(x + y));
+        b.albedo = true;
+        draw(b, heightAt);
+        return b;
+      },
+    });
+  }
+
+  private single(
+    draw: (b: LowPolyBuilder) => void,
+    material: MeshBasicMaterial
+  ): Mesh | null {
+    const b = new LowPolyBuilder(() => 0, 7);
+    b.albedo = true;
+    draw(b);
+    const mesh = b.mesh();
+    if (!mesh) {
+      return null;
+    }
+    (mesh.material as MeshBasicMaterial).dispose();
+    mesh.material = material;
+    mesh.visible = false;
+    mesh.frustumCulled = false;
+    this.root.add(mesh);
+    return mesh;
+  }
+
+  /** Le maillage d'un parcours (re)fait : sur le relief chargé, ou sur ses hauteurs */
+  private refresh(course: CourseMesh, draped: boolean) {
+    const local: HeightAt = (x, y) =>
+      draped ? this.heightAt(x, y) : Number.NaN;
+    const builder = course.build(local);
+    const mesh = builder.mesh();
+    if (!mesh) {
+      return;
+    }
+    (mesh.material as MeshBasicMaterial).dispose();
+    mesh.material = this.material;
+    // (ses sommets autour de son milieu : x, -y)
+    const position = mesh.geometry.getAttribute("position");
+    for (let i = 0; i < position.count; i++) {
+      position.setX(i, position.getX(i) - course.x);
+      position.setY(i, position.getY(i) + course.y);
+    }
+    mesh.geometry.computeBoundingSphere();
+    mesh.position.set(course.x, -course.y, 0);
+    if (course.mesh) {
+      mesh.visible = course.mesh.visible;
+      course.mesh.geometry.dispose();
+      course.mesh.removeFromParent();
+    }
+    course.mesh = mesh;
+    course.draped = draped;
+    this.root.add(mesh);
+  }
+
+  /**
+   * Une image : les parcours près du kart montrés (posés sur le relief une fois son
+   * sol chargé), la flèche sur la porte à passer, le fantôme
+   */
+  update(
+    now: number,
+    kartX: number,
+    kartY: number,
+    marks: ChallengeMarks | null
+  ) {
+    const check = this.frame++ % 30 === 0;
+    for (const course of this.courses) {
+      const near =
+        Math.hypot(course.x - kartX, course.y - kartY) < SEEN ||
+        marks?.challenge.id === course.id;
+      if (near && !course.draped && check && this.loaded(...course.probe)) {
+        this.refresh(course, true);
+      }
+      if (course.mesh) {
+        course.mesh.visible = near;
+      }
+    }
+    const arrow = this.arrow;
+    if (arrow) {
+      const gate = marks ? nextGate(marks) : null;
+      arrow.visible = !!gate;
+      if (gate) {
+        const lift = marks!.challenge.kind === "trial" ? MAST.height + 14 : 22;
+        arrow.position.set(
+          gate.x,
+          -gate.y,
+          gate.z + lift + Math.sin(now / 220) * 2
+        );
+        arrow.rotation.z = now / 600;
+      }
+    }
+    const ghost = this.ghost;
+    if (ghost) {
+      const at = marks?.ghost ?? null;
+      ghost.visible = !!at;
+      if (at) {
+        ghost.position.set(at.x, -at.y, at.h + 0.4);
+        ghost.rotation.z = (at.rotation * Math.PI) / 180 + Math.PI;
+      }
+    }
+  }
+
+  dispose() {
+    this.root.removeFromParent();
+    for (const course of this.courses) {
+      course.mesh?.geometry.dispose();
+    }
+    this.arrow?.geometry.dispose();
+    this.ghost?.geometry.dispose();
+    this.material.dispose();
+    this.ghostMaterial.dispose();
+  }
+}
+
+/** La porte à passer d'un défi en cours (null : aucune) */
+function nextGate(marks: ChallengeMarks): CourseGate | null {
+  const challenge = marks.challenge;
+  if (marks.next < 0) {
+    // (un contre-la-montre, ses portes passées : l'arrivée)
+    return challenge.trial?.finish ?? null;
+  }
+  return (
+    challenge.drift?.gates[marks.next] ??
+    challenge.trial?.gates[marks.next] ??
+    null
+  );
+}
+
+/** Une hauteur : le relief s'il est chargé, sinon celle gardée */
+const z = (heightAt: HeightAt, x: number, y: number, kept: number) => {
+  const h = heightAt(x, y);
+  return Number.isNaN(h) ? kept : h;
+};
+
+/** Un point de la carte pour le constructeur (y vers le haut) */
+const v = (x: number, y: number, h: number): Vec => [x, -y, h];
+
+function driftGates(b: LowPolyBuilder, course: DriftCourse, h: HeightAt) {
+  for (const gate of course.gates) {
+    const posts = gatePosts(gate);
+    for (const [x, y] of posts) {
+      const ground = z(h, x, y, gate.z) - 0.5;
+      // (un cône en trois bandes : orange, blanc, orange)
+      const bands = [ORANGE, WHITE, ORANGE];
+      bands.forEach((color, i) => {
+        const t0 = i / bands.length;
+        const t1 = (i + 1) / bands.length;
+        b.prism(
+          v(x, y, ground + CONE.height * t0),
+          v(x, y, ground + CONE.height * t1),
+          CONE.radius * (1 - t0 * 0.8),
+          CONE.radius * (1 - t1 * 0.8),
+          6,
+          color
+        );
+      });
+      // (son pied carré)
+      b.box(v(x, y, ground), CONE.radius * 2.6, CONE.radius * 2.6, 1, 0, ORANGE);
+    }
+    groundLine(b, gate, h, WHITE, 1.4);
+  }
+}
+
+/** Un trait au sol entre les poteaux d'une porte */
+function groundLine(
+  b: LowPolyBuilder,
+  gate: CourseGate,
+  h: HeightAt,
+  color: string,
+  width: number
+) {
+  const [[ax, ay], [bx, by]] = gatePosts(gate);
+  const [fx, fy] = forwardOf(gate.rotation);
+  const steps = 6;
+  for (let i = 0; i < steps; i++) {
+    const t0 = i / steps;
+    const t1 = (i + 1) / steps;
+    const p0x = ax + (bx - ax) * t0;
+    const p0y = ay + (by - ay) * t0;
+    const p1x = ax + (bx - ax) * t1;
+    const p1y = ay + (by - ay) * t1;
+    const z0 = z(h, p0x, p0y, gate.z) + 0.5;
+    const z1 = z(h, p1x, p1y, gate.z) + 0.5;
+    const w = width / 2;
+    b.tri(
+      v(p0x - fx * w, p0y - fy * w, z0),
+      v(p1x - fx * w, p1y - fy * w, z1),
+      v(p1x + fx * w, p1y + fy * w, z1),
+      color,
+      true
+    );
+    b.tri(
+      v(p0x - fx * w, p0y - fy * w, z0),
+      v(p1x + fx * w, p1y + fy * w, z1),
+      v(p0x + fx * w, p0y + fy * w, z0),
+      color,
+      true
+    );
+  }
+}
+
+function trialGates(b: LowPolyBuilder, course: TrialCourse, h: HeightAt) {
+  const all = [...course.gates, course.finish];
+  all.forEach((gate, i) => {
+    const finish = i === all.length - 1;
+    const posts = gatePosts(gate);
+    const tops: Vec[] = [];
+    for (const [x, y] of posts) {
+      const ground = z(h, x, y, gate.z) - 1;
+      b.prism(
+        v(x, y, ground),
+        v(x, y, ground + MAST.height),
+        MAST.radius,
+        MAST.radius,
+        6,
+        finish ? WHITE : NAVY
+      );
+      // (une bande lumineuse en haut de chaque mât)
+      b.prism(
+        v(x, y, ground + MAST.height * 0.7),
+        v(x, y, ground + MAST.height * 0.85),
+        MAST.radius + 0.3,
+        MAST.radius + 0.3,
+        6,
+        finish ? GOLD : CYAN
+      );
+      tops.push(v(x, y, ground + MAST.height));
+    }
+    // (la traverse : cyan, ou en damier pour l'arrivée)
+    const [a, c] = tops;
+    const top = Math.max(a[2], c[2]);
+    const pieces = finish ? 8 : 1;
+    for (let k = 0; k < pieces; k++) {
+      const t0 = k / pieces;
+      const t1 = (k + 1) / pieces;
+      const color = finish ? (k % 2 ? BLACK : WHITE) : CYAN;
+      bar(
+        b,
+        [a[0] + (c[0] - a[0]) * t0, a[1] + (c[1] - a[1]) * t0, top],
+        [a[0] + (c[0] - a[0]) * t1, a[1] + (c[1] - a[1]) * t1, top],
+        4,
+        color
+      );
+    }
+    groundLine(b, gate, h, finish ? WHITE : CYAN, 2);
+  });
+}
+
+/** Une traverse plate et haute de `height` px entre deux points (déjà en Vec) */
+function bar(
+  b: LowPolyBuilder,
+  p: Vec,
+  q: Vec,
+  height: number,
+  color: string
+) {
+  const lo = (r: Vec): Vec => [r[0], r[1], r[2] - height];
+  b.tri(lo(p), lo(q), q, color, true, color === CYAN || color === GOLD);
+  b.tri(lo(p), q, p, color, true, color === CYAN || color === GOLD);
+}
+
+function jumpCourse(b: LowPolyBuilder, course: JumpCourse, h: HeightAt) {
+  const { a, b: lip, half } = course.ramp;
+  const dx = lip[0] - a[0];
+  const dy = lip[1] - a[1];
+  const length = Math.hypot(dx, dy) || 1;
+  // (à droite du sens : (-dy, dx) / longueur, sur la carte)
+  const rx = -dy / length;
+  const ry = dx / length;
+  const corner = (p: number[], side: number, top: number): Vec =>
+    v(p[0] + rx * half * side, p[1] + ry * half * side, top);
+  const base = z(h, a[0], a[1], a[2] + 1) - 1;
+  const lipGround = z(h, lip[0], lip[1], a[2]) - 1;
+  // Le dessus, en planches (bandes sombres et claires)
+  const planks = 8;
+  for (let k = 0; k < planks; k++) {
+    const t0 = k / planks;
+    const t1 = (k + 1) / planks;
+    const p0 = [a[0] + dx * t0, a[1] + dy * t0];
+    const p1 = [a[0] + dx * t1, a[1] + dy * t1];
+    const z0 = base + (lip[2] - base) * t0;
+    const z1 = base + (lip[2] - base) * t1;
+    const last = k === planks - 1;
+    const color = last ? YELLOW : k % 2 ? PLANK : PLANK_DARK;
+    b.tri(corner(p0, -1, z0), corner(p1, -1, z1), corner(p1, 1, z1), color, true);
+    b.tri(corner(p0, -1, z0), corner(p1, 1, z1), corner(p0, 1, z0), color, true);
+  }
+  // Les flancs (triangles) et le devant vertical au bord, rayé jaune et noir
+  for (const side of [-1, 1]) {
+    b.tri(
+      corner(a, side, base),
+      corner(lip, side, lip[2]),
+      corner(lip, side, lipGround),
+      PLANK_DARK,
+      true
+    );
+  }
+  const stripes = 6;
+  for (let k = 0; k < stripes; k++) {
+    const s0 = -1 + (2 * k) / stripes;
+    const s1 = -1 + (2 * (k + 1)) / stripes;
+    const color = k % 2 ? BLACK : YELLOW;
+    b.tri(
+      corner(lip, s0, lipGround),
+      corner(lip, s1, lipGround),
+      corner(lip, s1, lip[2]),
+      color,
+      true
+    );
+    b.tri(
+      corner(lip, s0, lipGround),
+      corner(lip, s1, lip[2]),
+      corner(lip, s0, lip[2]),
+      color,
+      true
+    );
+  }
+  // Les cibles : rouge, blanc, rouge, le centre doré, posées sur le relief
+  for (const target of course.targets) {
+    const rings: [number, number, string][] = [
+      [TARGET_RINGS[1], 1, RED],
+      [TARGET_RINGS[0], TARGET_RINGS[1], WHITE],
+      [TARGET_RINGS[0] * 0.45, TARGET_RINGS[0], RED],
+      [0, TARGET_RINGS[0] * 0.45, GOLD],
+    ];
+    const sides = 20;
+    for (const [inner, outer, color] of rings) {
+      for (let k = 0; k < sides; k++) {
+        const t0 = (k / sides) * Math.PI * 2;
+        const t1 = ((k + 1) / sides) * Math.PI * 2;
+        const at = (r: number, t: number): Vec => {
+          const x = target.x + Math.cos(t) * r * target.r;
+          const y = target.y + Math.sin(t) * r * target.r;
+          return v(x, y, z(h, x, y, target.z) + 0.7);
+        };
+        b.tri(at(inner, t0), at(outer, t0), at(outer, t1), color, true, color === GOLD);
+        if (inner > 0) {
+          b.tri(at(inner, t0), at(outer, t1), at(inner, t1), color, true, color === GOLD);
+        }
+      }
+    }
+  }
+}
+
+/** La flèche au-dessus de la porte à passer : une pointe dorée vers le bas */
+function arrow(b: LowPolyBuilder) {
+  const tip: Vec = [0, 0, 0];
+  const r = 5;
+  const top = 9;
+  const ring: Vec[] = [0, 1, 2, 3].map((k) => {
+    const t = (k / 4) * Math.PI * 2;
+    return [Math.cos(t) * r, Math.sin(t) * r, top];
+  });
+  for (let k = 0; k < 4; k++) {
+    const a = ring[k];
+    const c = ring[(k + 1) % 4];
+    b.tri(tip, a, c, GOLD, true, true);
+    b.tri([0, 0, top + 3], c, a, YELLOW, true, true);
+  }
+}
+
+/**
+ * Le fantôme : un kart simple (caisse, quatre roues, le pilote), tourné vers +y
+ * local ; ~8 px de long comme le kart
+ */
+function ghostKart(b: LowPolyBuilder) {
+  b.box([0, 0, 1.2], 4.6, 7.6, 1.6, 0, WHITE);
+  b.box([0, -0.6, 2.8], 3, 3, 1.6, 0, WHITE);
+  b.blob([0, -0.4, 5.1], 1.4, 1.4, WHITE, 0.05);
+  for (const [x, y] of [
+    [-2.6, 2.4],
+    [2.6, 2.4],
+    [-2.6, -2.4],
+    [2.6, -2.4],
+  ]) {
+    b.box([x, y, 0], 1.2, 2.2, 2.2, 0, WHITE);
+  }
+}

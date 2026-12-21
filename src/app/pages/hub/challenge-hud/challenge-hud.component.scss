@@ -74,6 +74,104 @@
   font-weight: 700;
 }
 
+// (the run's figures under the clock: gate, chain, turbos, tries)
+.chip {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgba(139, 92, 246, 0.22);
+  color: $rr-text;
+  font-variant-numeric: tabular-nums;
+
+  &.turbo {
+    background: rgba(53, 214, 255, 0.2);
+    color: #8fe6ff;
+  }
+}
+
+.chain {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  opacity: 0.55;
+
+  &.on {
+    opacity: 1;
+    color: $rr-gold;
+  }
+}
+
+.pips {
+  display: inline-flex;
+  gap: 3px;
+
+  i {
+    width: 7px;
+    height: 7px;
+    border-radius: 2px;
+    background: rgba(255, 255, 255, 0.18);
+
+    &.lit {
+      background: $rr-gold;
+      box-shadow: 0 0 6px rgba(255, 207, 58, 0.7);
+    }
+  }
+}
+
+.tries {
+  display: inline-flex;
+  gap: 4px;
+
+  i {
+    min-width: 26px;
+    padding: 0 4px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.08);
+    color: $rr-text-2;
+    font-style: normal;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+
+    &.done {
+      background: rgba(255, 207, 58, 0.18);
+      color: $rr-text;
+    }
+  }
+}
+
+.gain {
+  @include rr-display(22px);
+  color: $rr-text;
+  animation: gain-pop 0.25s ease-out;
+
+  &.good {
+    @include rr-gold-text;
+  }
+  &.bad {
+    color: #ff8a7a;
+  }
+}
+
+@keyframes gain-pop {
+  from {
+    transform: scale(1.4);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.ghost {
+  color: #ff8a7a;
+  font-size: 13px;
+  font-weight: 800;
+
+  &.ahead {
+    color: #7dffb0;
+  }
+}
+
 .arrow {
   width: 18px;
   height: 18px;

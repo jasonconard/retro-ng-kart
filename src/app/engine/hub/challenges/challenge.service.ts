@@ -11,14 +11,28 @@ import { CarnetService } from "../carnet/carnet.service";
 import { NoticeService } from "../notices/notice.service";
 import { CoinGain, addGain } from "../notices/coin-gain";
 import { RacerStatus } from "../../models/racer";
-import { METRES_PER_PX } from "../../../shared/speedometer/speedometer";
 import {
   CHALLENGES,
   COSMETICS,
   Challenge,
   MEDAL_COINS,
+  legacyMedalOf,
   medalOf,
 } from "./challenge-catalog";
+import {
+  DriftScorer,
+  JumpScorer,
+  KartSample,
+  TrialProgress,
+} from "./challenge-rules";
+import {
+  GHOSTS_STORAGE_KEY,
+  GhostPoint,
+  GhostRecorder,
+  decodeGhost,
+  encodeGhost,
+  ghostAt,
+} from "./challenge-ghost";
 
 export const CHALLENGES_STORAGE_KEY = "retro-ng-kart.challenges.v1";
 
@@ -34,6 +48,17 @@ const SITE_SHIFT = SITE_RANGE + 160;
 const COUNTDOWN = 3;
 /** A time trial given up past its bronze time this many times */
 const TRIAL_LIMIT = 1.6;
+/** A jump's landing shown this long (s) before the next try, from the run-up */
+const LANDING_PAUSE = 1.2;
+/** A gain's line in the HUD (« +150 · chaîne ×2 ») shown this long (s) */
+const GAIN_TIME = 1.6;
+/**
+ * The challenges' rules the save knows: 2 since v0.1.62 (gates, targets, ghosts);
+ * none, the former ones: their records turned into kept medals (`kept`)
+ */
+export const CHALLENGE_RULE = 2;
+/** The kinds whose rules changed then */
+const NEW_RULES = new Set(["trial", "drift", "jump"]);
 
 export interface ChallengeSave {
   /** Each challenge's record (s or m) */
@@ -45,20 +70,61 @@ export interface ChallengeSave {
   tracked: string | null;
   /** The notebook's challenges' medals already paid in coins */
   paid: Record<string, number>;
+  /**
+   * The medals won under the former rules (up to v0.1.61), kept: a boss woken by them
+   * stays awake, the island's progress keeps them; the records start again
+   */
+  kept: Record<string, number>;
+  /** The rules the save knows (CHALLENGE_RULE) */
+  rule: number;
+  /** The time trials' ghost shown (the pause, Défis) */
+  ghost: boolean;
+}
+
+/** What the island draws of the run (hub.service.ts showChallenge) */
+export interface ChallengeMarks {
+  challenge: Challenge;
+  /** The gate to pass next (its index; drift and time trial), -1: none */
+  next: number;
+  /** The ghost where it is now (a time trial), null: none */
+  ghost: GhostPoint | null;
 }
 
 export interface ChallengeRun {
   challenge: Challenge;
   /** Seconds left before the start (0: running) */
   countdown: number;
-  /** Seconds run */
+  /** Seconds run (a jump: this try's) */
   elapsed: number;
-  /** Drifted (s), the longest jump (m) */
+  /** The points (a drift, a jump) */
   value: number;
-  /** A time trial: the finish's distance (map px), its way on the screen (rad) */
+  /**
+   * The next gate's or the finish's distance (map px), its way on the screen (rad;
+   * a drift, a time trial)
+   */
   distance: number;
   bearing: number | null;
+  /** The gates passed, in all (a drift, a time trial) */
+  gate: number;
+  gates: number;
+  /** A drift's chain (×1 to ×4: 0 none), its mini-turbos waiting for the next gate */
+  chain: number;
+  bank: number;
+  /** A jump: its try (1…), its tries, each one's points */
+  attempt: number;
+  attempts: number;
+  scores: number[];
+  /** A jump landed: the next try in this many seconds (0: flying or rolling) */
+  landed: number;
+  /** The last gain's line (« +150 », « Porte sans dérapage »), its time left (s) */
+  gain: { text: string; points: number; left: number } | null;
+  /** A time trial against its ghost: ahead (< 0) or behind it (s), null: none */
+  ghostGap: number | null;
 }
+
+export type ChallengeDetail =
+  | { drifted: number; gates: number; chain: number; done: boolean }
+  | { scores: number[] };
 
 export interface ChallengeResult {
   challenge: Challenge;
@@ -69,10 +135,21 @@ export interface ChallengeResult {
   coins: number;
   /** The next medal: its goal (null: gold won) */
   next: { medal: number; goal: number } | null;
+  /** How it went (a drift: its gates drifted, its best chain; a jump: its tries) */
+  detail: ChallengeDetail | null;
 }
 
 function emptySave(): ChallengeSave {
-  return { best: {}, coins: 0, owned: [], tracked: null, paid: {} };
+  return {
+    best: {},
+    coins: 0,
+    owned: [],
+    tracked: null,
+    paid: {},
+    kept: {},
+    rule: CHALLENGE_RULE,
+    ghost: true,
+  };
 }
 
 function cleanSave(saved: unknown): ChallengeSave {
@@ -81,11 +158,33 @@ function cleanSave(saved: unknown): ChallengeSave {
     return save;
   }
   const data = saved as Partial<ChallengeSave>;
+  for (const [id, value] of Object.entries(data.kept ?? {})) {
+    if (
+      CHALLENGES.some((c) => c.id === id) &&
+      Number.isInteger(value) &&
+      value >= 1 &&
+      value <= 3
+    ) {
+      save.kept[id] = value;
+    }
+  }
+  // (a save of the former rules: its records' medals kept, the records dropped)
+  const former = data.rule !== CHALLENGE_RULE;
   for (const [id, value] of Object.entries(data.best ?? {})) {
-    if (CHALLENGES.some((c) => c.id === id) && Number.isFinite(value)) {
+    const challenge = CHALLENGES.find((c) => c.id === id);
+    if (!challenge || !Number.isFinite(value)) {
+      continue;
+    }
+    if (former && NEW_RULES.has(challenge.kind)) {
+      const medal = legacyMedalOf(challenge, value);
+      if (medal > (save.kept[id] ?? 0)) {
+        save.kept[id] = medal;
+      }
+    } else {
       save.best[id] = value;
     }
   }
+  save.ghost = data.ghost !== false;
   for (const [id, value] of Object.entries(data.paid ?? {})) {
     if (Number.isInteger(value) && value >= 0 && value <= 3) {
       save.paid[id] = value;
@@ -122,6 +221,8 @@ export class ChallengeService {
     () => CHALLENGES.find((c) => c.id === this.save().tracked) ?? null
   );
   readonly best = computed(() => this.save().best);
+  readonly kept = computed(() => this.save().kept);
+  readonly ghostOn = computed(() => this.save().ghost);
 
   /** The challenge whose start the kart is on (none running) */
   readonly nearby = signal<Challenge | null>(null);
@@ -156,7 +257,10 @@ export class ChallengeService {
       medals[challenge.id] =
         challenge.kind === "carnet"
           ? medalOf(challenge, counts[challenge.region]?.found ?? 0)
-          : medalOf(challenge, best[challenge.id] ?? null);
+          : Math.max(
+              medalOf(challenge, best[challenge.id] ?? null),
+              this.save().kept[challenge.id] ?? 0
+            );
     }
     return medals;
   });
@@ -191,7 +295,13 @@ export class ChallengeService {
   private frame = 0;
   private last = 0;
   private ticks = 0;
-  private air: { x: number; y: number } | null = null;
+  private drift: DriftScorer | null = null;
+  private jump: JumpScorer | null = null;
+  private trial: TrialProgress | null = null;
+  private recorder: GhostRecorder | null = null;
+  /** The time trial's ghost raced (its points), null: none */
+  private ghost: GhostPoint[] | null = null;
+  private ghosts: Record<string, unknown> = ChallengeService.loadGhosts();
   /** The notebook's medals already there at the start: paid without a toast */
   private primed = false;
 
@@ -229,6 +339,19 @@ export class ChallengeService {
     });
   }
 
+  private static loadGhosts(): Record<string, unknown> {
+    try {
+      const saved = JSON.parse(
+        localStorage.getItem(GHOSTS_STORAGE_KEY) ?? "{}"
+      ) as unknown;
+      return saved && typeof saved === "object"
+        ? (saved as Record<string, unknown>)
+        : {};
+    } catch {
+      return {};
+    }
+  }
+
   private static load(): ChallengeSave {
     try {
       return cleanSave(
@@ -251,8 +374,29 @@ export class ChallengeService {
 
   reset() {
     this.save.set(emptySave());
+    this.ghosts = {};
+    this.storeGhosts();
     this.run.set(null);
     this.result.set(null);
+    this.hub.showChallenge(null);
+  }
+
+  /** The time trials' ghost shown or not */
+  setGhost(on: boolean) {
+    this.save.update((s) => ({ ...s, ghost: on }));
+  }
+
+  /** A time trial's ghost kept (null: none) */
+  hasGhost(id: string): boolean {
+    return !!this.ghosts[id];
+  }
+
+  private storeGhosts() {
+    try {
+      localStorage.setItem(GHOSTS_STORAGE_KEY, JSON.stringify(this.ghosts));
+    } catch {
+      // (no storage: kept as long as the page)
+    }
   }
 
   // ---- Following, the cosmetics ----
@@ -329,10 +473,7 @@ export class ChallengeService {
       return false;
     }
     this.run.set(null);
-    const spot = await this.hub.teleport(start.x, start.y);
-    if (spot) {
-      this.starts.set(challenge.id, { x: spot.x, y: spot.y });
-    }
+    const spot = await this.hub.teleport(start.x, start.y, challenge.rotation);
     return !!spot;
   }
 
@@ -343,16 +484,57 @@ export class ChallengeService {
     }
     this.result.set(null);
     this.nearby.set(null);
-    this.air = null;
+    this.drift = challenge.drift ? new DriftScorer(challenge.drift) : null;
+    this.jump = challenge.jump ? new JumpScorer(challenge.jump) : null;
+    this.trial = challenge.trial
+      ? new TrialProgress(challenge.trial, challenge.finishRadius)
+      : null;
+    this.recorder = challenge.trial ? new GhostRecorder() : null;
+    this.ghost =
+      challenge.trial && this.save().ghost
+        ? decodeGhost(this.ghosts[challenge.id])
+        : null;
+    const gates =
+      challenge.drift?.gates.length ?? challenge.trial?.gates.length ?? 0;
     this.run.set({
       challenge,
       countdown: COUNTDOWN,
       elapsed: 0,
       value: 0,
-      distance: this.finishDistance(challenge),
+      distance: 0,
       bearing: null,
+      gate: 0,
+      gates,
+      chain: 0,
+      bank: 0,
+      attempt: challenge.tries > 0 ? 1 : 0,
+      attempts: challenge.tries,
+      scores: [],
+      landed: 0,
+      gain: null,
+      ghostGap: null,
     });
+    // (on its start line, facing its course)
+    const start = this.startOf(challenge);
+    if (start) {
+      void this.hub.teleport(start.x, start.y, challenge.rotation);
+    }
     this.hub.setPaused(true, true);
+    this.mark();
+  }
+
+  /** What the island draws of the run: the next gate, the ghost */
+  private mark(ghost: GhostPoint | null = null) {
+    const run = this.run();
+    this.hub.showChallenge(
+      run
+        ? {
+            challenge: run.challenge,
+            next: run.gates > 0 && run.gate < run.gates ? run.gate : -1,
+            ghost,
+          }
+        : null
+    );
   }
 
   /** Again from its start */
@@ -376,6 +558,7 @@ export class ChallengeService {
     }
     this.run.set(null);
     this.result.set(null);
+    this.hub.showChallenge(null);
   }
 
   // ---- The clock (the hub's page attaches it while the island shows) ----
@@ -397,6 +580,7 @@ export class ChallengeService {
     this.frame = 0;
     this.nearby.set(null);
     this.run.set(null);
+    this.hub.showChallenge(null);
   }
 
   /** One frame: the start looked for, or the run on */
@@ -449,6 +633,7 @@ export class ChallengeService {
     }
     if (this.hub.racing()) {
       this.run.set(null);
+      this.hub.showChallenge(null);
       return;
     }
     if (this.frozen()) {
@@ -463,60 +648,253 @@ export class ChallengeService {
       this.run.set({ ...run, countdown });
       return;
     }
+    const sample: KartSample = {
+      x: kart.x,
+      y: kart.y,
+      drifting: kart.status === RacerStatus.drifting,
+      miniTurbos: kart.miniTurbos ?? 0,
+      bonus: kart.bonus ?? 1,
+      airborne: !!kart.airborne,
+      trick: !!kart.trick,
+      now: performance.now(),
+    };
     const elapsed = run.elapsed + dt;
-    let value = run.value;
+    const gain = run.gain
+      ? run.gain.left > dt
+        ? { ...run.gain, left: run.gain.left - dt }
+        : null
+      : null;
     switch (challenge.kind) {
-      case "trial": {
-        const distance = this.finishDistance(challenge);
-        if (distance <= challenge.finishRadius) {
-          this.finish(challenge, elapsed);
-          return;
-        }
-        if (elapsed > challenge.medals[0] * TRIAL_LIMIT) {
-          this.finish(challenge, null);
-          return;
-        }
-        this.run.set({
-          ...run,
-          elapsed,
-          distance,
-          bearing: this.hub.bearingTo(challenge.finish!.x, challenge.finish!.y),
-        });
+      case "trial":
+        this.tickTrial(run, challenge, elapsed, sample, kart.h ?? 0, kart.rotation ?? 0, gain);
         return;
-      }
       case "drift":
-        if (kart.status === RacerStatus.drifting) {
-          value += dt;
-        }
-        break;
+        this.tickDrift(run, challenge, elapsed, sample, gain);
+        return;
       case "jump":
-        if (kart.airborne && !this.air) {
-          this.air = { x: kart.x, y: kart.y };
-        } else if (!kart.airborne && this.air) {
-          const metres =
-            Math.hypot(kart.x - this.air.x, kart.y - this.air.y) *
-            METRES_PER_PX;
-          value = Math.max(value, Math.round(metres * 10) / 10);
-          this.air = null;
-        }
-        break;
+        this.tickJump(run, challenge, elapsed, dt, sample, gain);
+        return;
     }
-    if (elapsed >= challenge.window) {
-      this.finish(challenge, value);
+  }
+
+  private aimAt(x: number, y: number) {
+    const kart = this.hub.kart();
+    return {
+      distance: kart ? Math.hypot(kart.x - x, kart.y - y) : 0,
+      bearing: this.hub.bearingTo(x, y),
+    };
+  }
+
+  private tickTrial(
+    run: ChallengeRun,
+    challenge: Challenge,
+    elapsed: number,
+    s: KartSample,
+    h: number,
+    rotation: number,
+    gain: ChallengeRun["gain"]
+  ) {
+    const progress = this.trial;
+    if (!progress) {
       return;
     }
-    this.run.set({ ...run, elapsed, value });
+    this.recorder?.record(elapsed, { x: s.x, y: s.y, h, rotation });
+    const step = progress.step(s.x, s.y);
+    if (step === "finish") {
+      this.finish(challenge, elapsed);
+      return;
+    }
+    if (elapsed > challenge.medals[0] * TRIAL_LIMIT) {
+      this.finish(challenge, null);
+      return;
+    }
+    const ghost = this.ghost ? ghostAt(this.ghost, elapsed) : null;
+    const aim = progress.aim;
+    const next = {
+      ...run,
+      elapsed,
+      ...this.aimAt(aim.x, aim.y),
+      gate: progress.next,
+      gain:
+        step === "gate"
+          ? {
+              text:
+                progress.gatesLeft > 0
+                  ? `Porte ${progress.next}/${run.gates}`
+                  : "Vers l'arrivée !",
+              points: 0,
+              left: GAIN_TIME,
+            }
+          : gain,
+      ghostGap: this.ghost ? this.ghostGap(s.x, s.y, elapsed) : null,
+    };
+    this.run.set(next);
+    this.mark(ghost);
   }
 
-  private finishDistance(challenge: Challenge): number {
-    const kart = this.hub.kart();
-    const finish = challenge.finish;
-    return kart && finish
-      ? Math.hypot(kart.x - finish.x, kart.y - finish.y)
-      : 0;
+  /**
+   * Ahead of the ghost or behind it (s): when the ghost was nearest the kart's place,
+   * against the clock (its points near the time now only: the course may cross itself)
+   */
+  private ghostGap(x: number, y: number, elapsed: number): number | null {
+    const points = this.ghost;
+    if (!points) {
+      return null;
+    }
+    const now = Math.round(elapsed / 0.1);
+    let best = -1;
+    let near = Infinity;
+    for (
+      let i = Math.max(0, now - 150);
+      i < Math.min(points.length, now + 150);
+      i++
+    ) {
+      const d = Math.hypot(points[i].x - x, points[i].y - y);
+      if (d < near) {
+        near = d;
+        best = i;
+      }
+    }
+    return best >= 0 && near < 120 ? elapsed - best * 0.1 : null;
   }
 
-  private finish(challenge: Challenge, value: number | null) {
+  private tickDrift(
+    run: ChallengeRun,
+    challenge: Challenge,
+    elapsed: number,
+    s: KartSample,
+    gain: ChallengeRun["gain"]
+  ) {
+    const scorer = this.drift;
+    if (!scorer) {
+      return;
+    }
+    const step = scorer.step(s);
+    if (scorer.done || elapsed >= challenge.window) {
+      const total = challenge.drift!.gates.length;
+      this.finish(
+        challenge,
+        scorer.total(challenge.window - elapsed),
+        {
+          drifted: scorer.drifted,
+          gates: total,
+          chain: scorer.bestChain,
+          done: scorer.done,
+        }
+      );
+      return;
+    }
+    let line = gain;
+    if (step) {
+      line = {
+        text: !step.drifted
+          ? "Porte sans dérapage"
+          : step.chain > 1
+            ? `+${step.points} · chaîne ×${step.chain}`
+            : `+${step.points}`,
+        points: step.points,
+        left: GAIN_TIME,
+      };
+    }
+    const aim = challenge.drift!.gates[scorer.next];
+    this.run.set({
+      ...run,
+      elapsed,
+      value: scorer.score,
+      gate: scorer.next,
+      chain: scorer.chain,
+      bank: scorer.bank.length,
+      ...this.aimAt(aim.x, aim.y),
+      gain: line,
+    });
+    if (step) {
+      this.mark();
+    }
+  }
+
+  private tickJump(
+    run: ChallengeRun,
+    challenge: Challenge,
+    elapsed: number,
+    dt: number,
+    s: KartSample,
+    gain: ChallengeRun["gain"]
+  ) {
+    const scorer = this.jump;
+    if (!scorer) {
+      return;
+    }
+    // (landed: its points shown, then the next try from the run-up)
+    if (run.landed > 0) {
+      const landed = Math.max(0, run.landed - dt);
+      if (landed > 0) {
+        this.run.set({ ...run, landed, gain });
+        return;
+      }
+      this.nextTry(run, challenge, gain);
+      return;
+    }
+    const landing = scorer.step(s);
+    if (landing) {
+      const scores = [...run.scores, landing.points];
+      this.run.set({
+        ...run,
+        elapsed,
+        value: run.value + landing.points,
+        scores,
+        landed: LANDING_PAUSE,
+        gain: {
+          text:
+            landing.points > 0
+              ? `+${landing.points}${landing.trick ? " · figure ×1,5" : ""}`
+              : "Raté !",
+          points: landing.points,
+          left: LANDING_PAUSE + 0.4,
+        },
+      });
+      return;
+    }
+    // (no take-off in its time: the try lost)
+    if (elapsed >= challenge.window && !scorer.flying) {
+      this.run.set({
+        ...run,
+        scores: [...run.scores, 0],
+        landed: 0.01,
+        gain: { text: "Temps écoulé", points: 0, left: GAIN_TIME },
+      });
+      return;
+    }
+    this.run.set({ ...run, elapsed, gain });
+  }
+
+  private nextTry(
+    run: ChallengeRun,
+    challenge: Challenge,
+    gain: ChallengeRun["gain"]
+  ) {
+    if (run.scores.length >= run.attempts) {
+      this.finish(challenge, run.value, { scores: run.scores });
+      return;
+    }
+    this.jump?.reset();
+    const start = this.startOf(challenge);
+    if (start) {
+      void this.hub.teleport(start.x, start.y, challenge.rotation);
+    }
+    this.run.set({
+      ...run,
+      elapsed: 0,
+      landed: 0,
+      attempt: run.scores.length + 1,
+      gain,
+    });
+  }
+
+  private finish(
+    challenge: Challenge,
+    value: number | null,
+    detail: ChallengeDetail | null = null
+  ) {
     const save = this.save();
     const before = save.best[challenge.id] ?? null;
     const record =
@@ -533,6 +911,16 @@ export class ChallengeService {
         coins: save.coins + coins,
       });
     }
+    // (a time trial's record: its ghost kept)
+    if (record && this.recorder && challenge.kind === "trial") {
+      const ghost = encodeGhost(this.recorder.points);
+      if (ghost) {
+        this.ghosts = { ...this.ghosts, [challenge.id]: ghost };
+        this.storeGhosts();
+      }
+    }
+    this.recorder = null;
+    this.hub.showChallenge(null);
     const won = Math.max(medal, medalBefore);
     this.run.set(null);
     this.result.set({
@@ -542,6 +930,7 @@ export class ChallengeService {
       record,
       coins,
       next: won < 3 ? { medal: won + 1, goal: challenge.medals[won] } : null,
+      detail,
     });
   }
 

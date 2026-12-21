@@ -19,10 +19,68 @@
         >
           <path d="M0 -8 L6 6 L0 3 L-6 6 Z" />
         </svg>
-        {{ "ch.toFinish" | t: { d: distance(run.distance) } }}
+        @if (run.gate < run.gates) {
+          {{
+            "ch.toGate"
+              | t
+                : {
+                    n: run.gate + 1,
+                    total: run.gates,
+                    d: distance(run.distance),
+                  }
+          }}
+        } @else {
+          {{ "ch.toFinish" | t: { d: distance(run.distance) } }}
+        }
       </span>
-    } @else if (timeLeft() !== null) {
-      <span class="sub">{{ "ch.timeLeft" | t: { s: timeLeft() } }}</span>
+      @if (ghostLine(); as g) {
+        <span class="ghost" [class.ahead]="g.ahead">{{ g.text }}</span>
+      }
+    } @else if (run.challenge.kind === "drift") {
+      <span class="sub">
+        <span class="chip">{{
+          "ch.gate" | t: { n: run.gate + 1, total: run.gates }
+        }}</span>
+        <span class="chain" [class.on]="run.chain > 0">
+          {{ "ch.chain" | t: { n: run.chain || 1 } }}
+          <span class="pips" aria-hidden="true">
+            @for (pip of chainPips; track pip) {
+              <i [class.lit]="pip < run.chain"></i>
+            }
+          </span>
+        </span>
+        @if (run.bank > 0) {
+          <span class="chip turbo">{{ "ch.turbos" | t: { n: run.bank } }}</span>
+        }
+        @if (timeLeft() !== null) {
+          <span>{{ "ch.timeLeft" | t: { s: timeLeft() } }}</span>
+        }
+      </span>
+    } @else {
+      <span class="sub">
+        <span class="chip">{{
+          "ch.try" | t: { n: run.attempt, total: run.attempts }
+        }}</span>
+        <span class="tries" aria-hidden="true">
+          @for (n of tryPips(run.attempts); track n) {
+            <i [class.done]="n < run.scores.length">{{
+              n < run.scores.length ? run.scores[n] : "·"
+            }}</i>
+          }
+        </span>
+        @if (timeLeft() !== null) {
+          <span>{{ "ch.timeLeft" | t: { s: timeLeft() } }}</span>
+        }
+      </span>
+    }
+    @if (run.gain; as gain) {
+      <span
+        class="gain"
+        [class.good]="gain.points > 0"
+        [class.bad]="gain.points === 0"
+        aria-live="polite"
+        >{{ gain.text }}</span
+      >
     }
   </section>
   @if (run.countdown > 0) {
