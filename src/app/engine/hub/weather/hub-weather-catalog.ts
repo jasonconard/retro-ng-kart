@@ -76,6 +76,50 @@ export const HUB_WEATHERS: Record<string, HubWeather> = {
       nightTemperature: 11,
     }),
   },
+  // (la côte de basalte : un vent fort de la mer qui porte les embruns, une bruine
+  // salée sous un ciel clair et pressé)
+  "sea-spray": {
+    id: "sea-spray",
+    name: "Embruns",
+    when: "any",
+    params: weather({
+      sun: 0.95,
+      ambient: 1.06,
+      tint: new Color(0.9, 0.95, 1),
+      clouds: 0.4,
+      cloudColor: new Color(0.7, 0.74, 0.8),
+      fog: 0.22,
+      fogColor: new Color(0.62, 0.7, 0.78),
+      wind: 1,
+      drizzle: 0.5,
+      wet: 0.35,
+      grip: 0.85,
+      temperature: 12,
+      nightTemperature: 9,
+    }),
+  },
+  // (un grain qui arrive de la mer : ciel noir, vent en rafales, une averse drue qui
+  // passe ; sans orage)
+  squall: {
+    id: "squall",
+    name: "Grain",
+    when: "any",
+    params: weather({
+      sun: 0.62,
+      ambient: 0.82,
+      tint: new Color(0.8, 0.86, 1),
+      clouds: 0.85,
+      cloudColor: new Color(0.38, 0.42, 0.5),
+      fog: 0.2,
+      fogColor: new Color(0.45, 0.52, 0.6),
+      wind: 1,
+      rain: 0.85,
+      wet: 0.9,
+      grip: 0.55,
+      temperature: 11,
+      nightTemperature: 8,
+    }),
+  },
   "spring-shower": {
     id: "spring-shower",
     name: "Pluie de printemps",
@@ -977,6 +1021,20 @@ export const BIOME_WEATHERS: Record<
     ["starry-night", "U"],
     ["light-tide", "U"],
     ["rainy", "R"],
+    ["storm", "R"],
+  ],
+  // (la côte de basalte : le vent et les embruns, la brume de mer ; les grains qui
+  // passent ; l'orage rare)
+  basalt: [
+    ["sea-spray", "C"],
+    ["sea-mist", "C"],
+    ["cloudy", "C"],
+    ["squall", "U"],
+    ["sunny", "U"],
+    ["neutral", "U"],
+    ["starry-night", "U"],
+    ["rainy", "U"],
+    ["fog", "R"],
     ["storm", "R"],
   ],
   beach: [

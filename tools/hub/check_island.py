@@ -54,6 +54,7 @@ from hint_steles import check as check_hint_steles
 from bamboo_grove import check as check_bamboo_grove
 from bamboo_biome import check as check_bamboo_biome
 from tundra_biome import check as check_tundra_biome
+from basalt_biome import check as check_basalt_biome
 from pirate_cove import check as check_pirate_cove
 from lava_walls import check as check_lava_walls
 from lava_floor import check as check_lava_floor
@@ -217,7 +218,10 @@ SHIPS = {"harbourship": ((-260 * 3, 262 * 3), 144),
 #: (128, valhalla_detour.py)
 WET_VARIANTS = {"valhallaprop": 64 | 128 | 256,
                 # (Gorge rouage's paddle wheels, in its river: gorge_works.py)
-                "gorgeworks": 1 | 32}
+                "gorgeworks": 1 | 32,
+                # (the basalt coast's columns rising out of the sea at the foot of the
+                # Giant's Steps: basalt_biome.py)
+                "basaltprop": 1 | 2 | 4}
 #: (`valhallaprop` 1, 2, 4, 8, 16: Valhalla's crater's low walls, braziers, dragon
 #: posts and banners at its track's edge, valhalla_decor.py; 128: its bridges' spans)
 ON_ROAD_VARIANTS = {"potageprop": 8 | 16 | 32,
@@ -1176,6 +1180,11 @@ def main():
     # its musk oxen and ptarmigans
     more, tundra_report = check_tundra_biome(info, h, a, biomes, props)
     report.update(tundra_report)
+    problems += more
+    # The basalt coast (basalt_biome.py): one piece, its cliffs over the sea, no road,
+    # no tree in its core, its discoveries, its puffins and seals
+    more, basalt_report = check_basalt_biome(info, h, a, biomes, props)
+    report.update(basalt_report)
     problems += more
     # The pirates' hideout (pirate_cove.py): its site, its canal joined to the open
     # sea, its ship, its cave among the tunnels, its chest, its landing at its floor

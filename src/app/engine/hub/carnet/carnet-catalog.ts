@@ -25,6 +25,7 @@ export type CarnetRegionId =
   | "toundra"
   | "montagne"
   | "volcan"
+  | "basalte"
   | "desert"
   | "sud"
   | "cote";
@@ -45,6 +46,7 @@ export const CARNET_REGIONS: readonly CarnetRegion[] = [
   { id: "toundra", name: "La toundra", short: "Toundra" },
   { id: "montagne", name: "Les montagnes", short: "Montagnes" },
   { id: "volcan", name: "Jungle et volcan", short: "Volcan" },
+  { id: "basalte", name: "La côte de basalte", short: "Basalte" },
   { id: "desert", name: "Le grand désert", short: "Désert" },
   { id: "sud", name: "Marais et friches du sud", short: "Sud" },
   { id: "cote", name: "Le littoral", short: "Littoral" },
@@ -72,6 +74,7 @@ export const CARNET_BIOMES: Record<string, string> = {
   helcrater: "Cratère du Valhalla",
   bamboo: "Bambouseraie",
   tundra: "Toundra",
+  basalt: "Côte de basalte",
   beach: "Plage",
 };
 
@@ -944,6 +947,37 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     points: [p(4700, 17_650)],
     radius: S,
   },
+  // ---- La côte de basalte (tools/hub/basalt_biome.py PLACES) ----
+  {
+    id: "basalte-cabane",
+    name: "Cabane du Guetteur",
+    region: "basalte",
+    biome: "basalt",
+    description:
+      "Une cabane de planches tout au bord de la falaise, des filets qui sèchent au vent, des bouées et des casiers. D'ici, le guetteur voit arriver les grains bien avant tout le monde.",
+    points: [p(27_560, 8330)],
+    radius: M,
+  },
+  {
+    id: "basalte-lande",
+    name: "Lande des Macareux",
+    region: "basalte",
+    biome: "basalt",
+    description:
+      "Une grande lande rase en haut des falaises, couchée par le vent. Les macareux y font la queue au bord du vide avant de plonger, et l'armérie fleurit rose entre les pierres.",
+    points: [p(27_460, 9840)],
+    radius: M,
+  },
+  {
+    id: "basalte-marches",
+    name: "Marches du Géant",
+    region: "basalte",
+    biome: "basalt",
+    description:
+      "La falaise s'ouvre en grandes marches de colonnes hexagonales qui descendent jusque dans la mer. On dit qu'un géant les a posées pour aller à pied jusqu'à l'île d'en face.",
+    points: [p(27_420, 11_330)],
+    radius: M,
+  },
   // ---- Le littoral ----
   {
     id: "phares",
@@ -1008,6 +1042,7 @@ export type CarnetFaunaGroup =
   | "gorge"
   | "bambou"
   | "toundra"
+  | "basalte"
   // (the rare animals: out at their own hours and weathers only, counted apart)
   | "rare";
 
@@ -1026,6 +1061,7 @@ export const CARNET_FAUNA_GROUPS: readonly {
   { id: "gorge", name: "Gorge rouage" },
   { id: "bambou", name: "La bambouseraie" },
   { id: "toundra", name: "La toundra" },
+  { id: "basalte", name: "La côte de basalte" },
   { id: "rare", name: "✦ Animaux rares" },
 ];
 
@@ -1075,7 +1111,9 @@ export type CarnetPicto =
   | "redpanda"
   | "crane"
   | "muskox"
-  | "ptarmigan";
+  | "ptarmigan"
+  | "puffin"
+  | "seal";
 
 export interface CarnetVariant {
   name: string;
@@ -1665,6 +1703,29 @@ export const CARNET_SPECIES: readonly CarnetSpecies[] = [
     tint: "#9a7a54",
     variants: [],
   },
+  // (la côte de basalte, hub-wildlife.ts, tools/hub/basalt_biome.py)
+  {
+    id: "macareux",
+    name: "Macareux",
+    group: "basalte",
+    description:
+      "Un petit plongeur en frac noir et plastron blanc, un gros bec orange comme un clown. Ils se tiennent à trois au bord des falaises et s'envolent ensemble quand le kart approche.",
+    where: "Au bord des falaises de basalte",
+    picto: "puffin",
+    tint: "#26242a",
+    variants: [],
+  },
+  {
+    id: "phoque",
+    name: "Phoque",
+    group: "basalte",
+    description:
+      "Gris, tacheté, tout en rondeur. Il se hisse sur les marches basses du Géant pour sécher au soleil et rampe en rond, l'air vexé, dès qu'on le dérange.",
+    where: "Sur les rochers bas des Marches du Géant",
+    picto: "seal",
+    tint: "#7d828a",
+    variants: [],
+  },
   {
     // (the first rare animal: by its shrine on a misty night only, hub-rare-fox.ts;
     // its places tools/hub/rare_fauna.py; its stele's poem, its hint)
@@ -1751,4 +1812,6 @@ export const CARNET_FAUNA_PROPS: Record<
   crane: { species: ["grue"], variants: 1 },
   muskox: { species: ["boeuf-musque"], variants: 1 },
   ptarmigan: { species: ["lagopede"], variants: 1 },
+  puffin: { species: ["macareux"], variants: 1 },
+  seal: { species: ["phoque"], variants: 1 },
 };

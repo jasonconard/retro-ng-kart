@@ -339,6 +339,21 @@ const LOOKS: Record<string, Partial<GroundLook>> = {
     rock: [0.5, 0.5, 0.5],
     strata: 0.06,
   },
+  // La côte de basalte (basalt_biome.py) : une lande rase et salée, vert de gris, ses
+  // taches sombres de roche affleurante, ses lichens orange semés (ses taches), la
+  // roche noire du basalte sur ses falaises, sa croûte fendue en polygones (les dessus
+  // des colonnes)
+  basalt: {
+    dry: [1.06, 1.04, 0.96],
+    lush: [0.62, 0.62, 0.66],
+    patches: 1,
+    grain: 0.07,
+    specks: 0.05,
+    speck: [2.2, 1.15, 0.42],
+    rock: [0.4, 0.38, 0.42],
+    strata: 0.03,
+    cracks: 0.25,
+  },
   wasteland: {
     dry: [1.08, 1.04, 0.9],
     lush: [0.85, 0.92, 0.75],

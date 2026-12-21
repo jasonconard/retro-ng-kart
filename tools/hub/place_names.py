@@ -115,7 +115,7 @@ BIOME_GROUP = {
     "sakura": "sakura", "bamboo": "sakura", "taiga": "nord", "tundra": "nord", "helcrater": "nord", "rock": "montagne", "snow": "montagne",
     "jungle": "jungle", "volcano": "jungle", "forgevalley": "jungle",
     "desert": "desert", "gorge": "desert", "redcanyon": "desert",
-    "crystalwaste": "desert", "swamp": "marais", "beach": "cote", "sea": "cote",
+    "crystalwaste": "desert", "swamp": "marais", "beach": "cote", "basalt": "cote", "sea": "cote",
     "city": "ville",
 }
 # The kinds of places drawing from one group whatever their biome (the lighthouses:
@@ -177,8 +177,9 @@ AREA_SITES = ("gorge",)
 # (its deepest point, its extents; the HUD tells them apart by the kart's own biome):
 # the bamboo grove repainted over the sakura hills (bamboo_biome.py) leaves the sakura
 # hills' area where it was (its id, its name in src/data/lieux.json, its order); the
-# tundra repainted over the taiga's upper edge (tundra_biome.py) the taiga's forest
-AREA_WITH = {"sakura": ("bamboo",), "taiga": ("tundra",)}
+# tundra repainted over the taiga's upper edge (tundra_biome.py) the taiga's forest;
+# the basalt coast raised over the jungle's east shore (basalt_biome.py) the jungle's
+AREA_WITH = {"sakura": ("bamboo",), "taiga": ("tundra",), "jungle": ("basalt",)}
 # An area this big at least (cells) is named
 AREA_MIN = 9000
 # The named areas' extents, exported for the HUD (the kart in an area: its name, not

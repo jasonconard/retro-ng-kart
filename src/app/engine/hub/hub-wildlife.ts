@@ -2369,6 +2369,119 @@ function crane(b: LowPolyBuilder, part: Part, k: number) {
   });
 }
 
+/**
+ * The turtle's slow crawl round on the sand (shared word for word with the basalt
+ * coast's seals: one shader, one pipeline for both): its flippers rowing in turn, its
+ * head stretching out and back
+ */
+const TURTLE_MOTION = /* motion */ `
+      float hubDir = hubSeed > 0.5 ? 1.0 : -1.0;
+      float hubA = hubDir * hubT * 0.045 + hubSeed * 6.2831;
+      vec3 hubB = transformed;
+      hubB.x += hubIs(1.0) * sin(hubT * 1.5 + sign(hubB.y) * 1.5708 + hubB.x) * 0.4
+        + hubIs(2.0) * 0.35 * sin(hubT * 0.4 + hubSeed * 4.0);
+      hubP = hubTurn(hubB, hubA + hubDir * 1.5708) + vec3(cos(hubA) * 4.0, sin(hubA) * 4.0,
+        abs(sin(hubT * 1.5)) * 0.08);`;
+
+// ---- La côte de basalte (tools/hub/basalt_biome.py) ----
+
+/** Le macareux : son dos noir, son plastron blanc, ses joues grises, son bec orange */
+const PUFFIN = "#26242a";
+const PUFFIN_WHITE = "#f3f1ea";
+const PUFFIN_CHEEK = "#d9d6d0";
+const PUFFIN_BEAK = "#ec6a2a";
+const PUFFIN_BEAK_TIP = "#f2c23a";
+
+/**
+ * Un macareux tourné vers +x, le gabarit du pigeon (ses parties aux mêmes places : il
+ * picore de son geste et s'envole avec les deux autres, PIGEON_MOTION) : dressé, le dos
+ * et la queue noirs, le plastron blanc, une grosse tête aux joues pâles, son bec
+ * triangulaire orange et jaune, ses pattes orange dans le corps
+ */
+function puffin(b: LowPolyBuilder, part: Part, k: number) {
+  part(k, BODY, () => {
+    egg(b, [0, 0, 0.95], 0.8, 0.6, 0.62, PUFFIN_WHITE, PUFFIN);
+    egg(b, [-0.25, 0, 1.05], 0.75, 0.5, 0.5, PUFFIN);
+    b.tri([-0.7, -0.2, 1.05], [-0.7, 0.2, 1.05], [-1.3, 0, 1.0], PUFFIN, true);
+    for (const y of [-0.22, 0.22]) {
+      b.tri([0, y, 0.5], [0.35, y, 0.5], [0.15, y, 0], PUFFIN_BEAK, true);
+    }
+  });
+  part(k, HEAD, () => {
+    egg(b, [0.72, 0, 1.45], 0.36, 0.32, 0.34, PUFFIN, PUFFIN);
+    egg(b, [0.86, 0, 1.4], 0.24, 0.34, 0.22, PUFFIN_CHEEK);
+    b.tri(
+      [1.02, -0.1, 1.56],
+      [1.02, 0.1, 1.56],
+      [1.42, 0, 1.36],
+      PUFFIN_BEAK,
+      true
+    );
+    b.tri(
+      [1.02, -0.1, 1.24],
+      [1.02, 0.1, 1.24],
+      [1.42, 0, 1.36],
+      PUFFIN_BEAK_TIP,
+      true
+    );
+  });
+  part(k, LIMB, () => {
+    for (const y of [-1, 1]) {
+      b.tri(
+        [0.4, y * 0.3, 1.25],
+        [-0.7, y * 0.3, 1.2],
+        [-0.3, y * 1.4, 1.25],
+        PUFFIN,
+        true
+      );
+    }
+  });
+}
+
+/** Le phoque : gris tacheté, son ventre clair, ses nageoires sombres */
+const SEAL = "#7d828a";
+const SEAL_BACK = "#5f646c";
+const SEAL_BELLY = "#b9b8b0";
+const SEAL_DARK = "#3d4046";
+
+/**
+ * Un phoque couché tourné vers +x, le gabarit de la tortue (ses parties aux mêmes
+ * places : il rampe en rond de son geste, TURTLE_MOTION) : un long corps en fuseau, le
+ * dos plus sombre, le ventre clair, sa tête ronde au museau court, ses nageoires de
+ * devant (qui rament) et sa queue en deux palettes (dans le corps)
+ */
+function seal(b: LowPolyBuilder, part: Part) {
+  part(0, BODY, () => {
+    egg(b, [-0.2, 0, 0.95], 2.9, 1.15, 0.95, SEAL_BELLY, SEAL_BACK);
+    egg(b, [-0.4, 0, 1.25], 2.4, 0.95, 0.7, SEAL, SEAL_BACK);
+    for (const y of [-1, 1]) {
+      b.tri(
+        [-2.8, 0.15 * y, 0.7],
+        [-4.1, 0.9 * y, 0.35],
+        [-3.9, 0.1 * y, 0.25],
+        SEAL_DARK,
+        true
+      );
+    }
+  });
+  part(0, HEAD, () => {
+    egg(b, [2.7, 0, 1.55], 0.85, 0.75, 0.72, SEAL, SEAL_BACK);
+    egg(b, [3.45, 0, 1.4], 0.4, 0.4, 0.32, SEAL_BELLY);
+    b.box([3.8, 0, 1.38], 0.16, 0.22, 0.16, 0, SEAL_DARK);
+  });
+  part(0, LIMB, () => {
+    for (const y of [-1, 1]) {
+      b.tri(
+        [1.2, 0.9 * y, 0.7],
+        [1.0, 2.0 * y, 0.15],
+        [0.2, 1.4 * y, 0.2],
+        SEAL_DARK,
+        true
+      );
+    }
+  });
+}
+
 // ---- La toundra (tools/hub/tundra_biome.py) ----
 
 /** Le bœuf musqué : sa robe brun sombre, sa selle claire, ses bas pâles, ses cornes */
@@ -2787,6 +2900,36 @@ export const WILDLIFE: Record<string, WildType> = {
     tints: [[1, 1, 1]],
   },
   /**
+   * La côte de basalte : trois macareux au bord de la falaise, du geste des pigeons (le
+   * même shader) ; de temps en temps ils s'envolent ensemble, un tour, et se reposent
+   */
+  puffin: {
+    reach: 10,
+    range: 0.35,
+    build: (b, part) => {
+      for (let k = 0; k < 3; k++) {
+        puffin(b, part, k);
+      }
+    },
+    motion: PIGEON_MOTION,
+    tints: [[1, 1, 1]],
+  },
+  /**
+   * Un phoque sur les rochers bas, rampant lentement en rond, du geste des tortues (le
+   * même shader)
+   */
+  seal: {
+    reach: 12,
+    range: 0.35,
+    build: seal,
+    motion: TURTLE_MOTION,
+    // (gris, plus brun)
+    tints: [
+      [1, 1, 1],
+      [1.12, 1, 0.86],
+    ],
+  },
+  /**
    * Crawling slowly round on the sand, its flippers rowing in turn, its head
    * stretching out and back
    */
@@ -2794,14 +2937,7 @@ export const WILDLIFE: Record<string, WildType> = {
     reach: 9,
     range: 0.35,
     build: turtle,
-    motion: /* motion */ `
-      float hubDir = hubSeed > 0.5 ? 1.0 : -1.0;
-      float hubA = hubDir * hubT * 0.045 + hubSeed * 6.2831;
-      vec3 hubB = transformed;
-      hubB.x += hubIs(1.0) * sin(hubT * 1.5 + sign(hubB.y) * 1.5708 + hubB.x) * 0.4
-        + hubIs(2.0) * 0.35 * sin(hubT * 0.4 + hubSeed * 4.0);
-      hubP = hubTurn(hubB, hubA + hubDir * 1.5708) + vec3(cos(hubA) * 4.0, sin(hubA) * 4.0,
-        abs(sin(hubT * 1.5)) * 0.08);`,
+    motion: TURTLE_MOTION,
     // (green, a brown shell)
     tints: [
       [1, 1, 1],
@@ -3559,6 +3695,25 @@ export const WILD_TRACKS: Record<string, FaunaTrack> = {
     radius: 1.4,
     at: (k, seed, t, _night, out) => {
       pigeonPlace(k, seed, t, out);
+      return true;
+    },
+  },
+  // (la côte de basalte : les macareux aux places des pigeons, les phoques à celles des
+  // tortues)
+  puffin: {
+    members: 3,
+    radius: 1.4,
+    at: (k, seed, t, _night, out) => {
+      pigeonPlace(k, seed, t, out);
+      return true;
+    },
+  },
+  seal: {
+    members: 1,
+    radius: 4.4,
+    at: (_k, seed, t, _night, out) => {
+      const a = (seed > 0.5 ? 1 : -1) * t * 0.045 + seed * TAU;
+      out.set(Math.cos(a) * 4, Math.sin(a) * 4, 1.2);
       return true;
     },
   },

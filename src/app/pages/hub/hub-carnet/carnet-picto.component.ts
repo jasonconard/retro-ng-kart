@@ -194,6 +194,18 @@ const PICTOS: Record<CarnetPicto, { lines: string; fill?: string }> = {
       "M10 28c0-8 6-13 14-13s12 5 12 11s-5 10-13 10s-13-3-13-8zM34 17c0-3 2-5 5-5s4 2 4 4l-4 2M10 26l-5-3M18 36v6M26 36v6M15 42h6M23 42h6M37 10c1-1 3-1 4 0",
     fill: "M38 14a1 1 0 1 0 0.1 0z",
   },
+  // (la côte de basalte : le macareux dressé, sa grosse tête et son bec en triangle ;
+  // le phoque couché, la tête levée, sa queue en palettes)
+  puffin: {
+    lines:
+      "M16 40c-3-6-3-14 1-20c2-3 4-4 6-4M23 16c5 0 8 4 8 8c0 6-2 12-6 16H16M23 16c0-5 3-8 7-8s6 3 6 6M36 13l7 3l-7 3M19 40l-2 4M25 40l2 4M20 26c2 4 3 9 2 13",
+    fill: "M30 12a1.3 1.3 0 1 0 0.1 0zM36 13l7 3l-7 3z",
+  },
+  seal: {
+    lines:
+      "M6 36c4-2 8-3 14-3h12c4 0 7-2 8-6c1-4 0-8-3-9s-6 1-7 5c-1 3-3 5-7 6M6 36l-3-4M6 36l-3 4M20 33c1 3 3 5 6 5M44 20l3-1M44 23l3 1",
+    fill: "M38 21a1.2 1.2 0 1 0 0.1 0z",
+  },
   crane: {
     lines:
       "M14 26a9 6 0 1 0 18 0a9 6 0 1 0-18 0zM29 22c2-4 2-9 0-13c-1-2 0-4 2-4s3 2 2 4l8 2l-8 1M14 26l-8 4l9 1M22 32v11M26 32v11M20 43h4M24 43h4",

@@ -53,6 +53,7 @@ export const REGION_FAUNA: Record<CarnetRegionId, readonly CarnetFaunaGroup[]> =
     toundra: ["toundra"],
     montagne: ["montagne"],
     volcan: ["jungle"],
+    basalte: ["basalte"],
     desert: ["desert"],
     sud: ["gorge"],
     cote: ["cote"],

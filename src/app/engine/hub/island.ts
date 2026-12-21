@@ -1019,6 +1019,9 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   bamboogrove: [14, 12.5],
   // (la toundra, tundra_biome.py : sa tente ; les autres pièces par leur variante)
   tundraprop: 7.5,
+  // (la côte de basalte, basalt_biome.py : ses orgues ; les autres pièces par leur
+  // variante)
+  basaltprop: 8,
 };
 /**
  * The props drawn in variants (a bit of their hue each) whose variants stop the kart
@@ -1623,6 +1626,10 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
   // (la toundra : on traverse les bouleaux nains, les bois et les linaigrettes ; le
   // rocher à lichens et la tente arrêtent le kart)
   tundraprop: { 1: 0, 2: 3.2, 4: 0, 8: 7.5, 16: 0 },
+  // (la côte de basalte : les orgues, les souches de colonnes et les blocs à lichens
+  // arrêtent le kart, les filets par leurs perches ; on roule sur les pavés de la
+  // chaussée et à travers l'armérie)
+  basaltprop: { 1: 8, 2: 5.5, 4: 0, 8: 0, 16: 3, 32: 3 },
 };
 /**
  * The props laid along a sloping road, leaning with it (mountain_roads.py): by type,

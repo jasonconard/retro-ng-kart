@@ -91,6 +91,16 @@ describe("challenge catalog", () => {
     expect(of("carnet-toundra").medals).toEqual([1, 2, 3]);
   });
 
+  it("gives the basalt coast its three challenges, the jump down the Giant's Steps", () => {
+    const of = (id: string) => CHALLENGES.find((c) => c.id === id)!;
+    expect(of("trial-basalte").name).toBe(
+      "Cabane du Guetteur → Marches du Géant"
+    );
+    expect(of("drift-basalte").name).toBe("Drift de la Lande des Macareux");
+    expect(of("jump-basalte").name).toBe("Saut des Marches du Géant");
+    expect(of("carnet-basalte").medals).toEqual([1, 2, 3]);
+  });
+
   it("gives the medal of a value", () => {
     const trial = CHALLENGES.find((c) => c.kind === "trial")!;
     const drift = CHALLENGES.find((c) => c.kind === "drift")!;

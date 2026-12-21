@@ -77,6 +77,7 @@ from desert_sites import place_desert_sites
 from boss_arenas import place_boss_arenas
 import bamboo_biome
 import tundra_biome
+import basalt_biome
 from bamboo_grove import decal as grove_decal, light as grove_light, plan as plan_grove
 from hint_steles import place_hint_steles
 from dino_egg import place_dino_egg
@@ -291,6 +292,10 @@ BIOMES = {
     # rock band under the snows repainted after everything else, tundra_biome.py, no
     # seed; last: the others keep their index)
     "tundra": (150, 140, 102),
+    # (the basalt coast on the east coast, the jungle's shore under the volcano: its
+    # land raised into cliffs and repainted after everything else, basalt_biome.py, no
+    # seed; last: the others keep their index)
+    "basalt": (92, 104, 84),
 }
 SEEDS = [
     ("city", 0.12, 0.52), ("city", 0.13, 0.63),
@@ -1279,7 +1284,7 @@ GROUND = {"sea": 0, "beach": 0.85, "city": 1.0, "meadow": 0.92, "forest": 0.9,
           "volcano": 0.86, "desert": 0.84, "swamp": 0.78, "wasteland": 0.9,
           "mushroom": 0.88, "gorge": 0.9, "redcanyon": 0.86,
           "crystalwaste": 0.9, "forgevalley": 0.9, "helcrater": 0.9,
-          "bamboo": 0.9, "tundra": 0.88}
+          "bamboo": 0.9, "tundra": 0.88, "basalt": 0.9}
 BIOME_LABELS = {"sea": "Mer", "beach": "Plage", "city": "Ville", "meadow": "Prairie",
                 "forest": "Forêt", "sakura": "Collines sakura", "taiga": "Taïga",
                 "rock": "Roche", "snow": "Neige", "jungle": "Jungle",
@@ -1289,7 +1294,8 @@ BIOME_LABELS = {"sea": "Mer", "beach": "Plage", "city": "Ville", "meadow": "Prai
                 "crystalwaste": "Désert de cristaux",
                 "forgevalley": "Vallée des forges",
                 "helcrater": "Cratère du Valhalla",
-                "bamboo": "Bambouseraie", "tundra": "Toundra"}
+                "bamboo": "Bambouseraie", "tundra": "Toundra",
+                "basalt": "Côte de basalte"}
 ROAD_COLOR = (118, 110, 104)
 BRIDGE_COLOR = (164, 116, 72)
 LAVA_COLOR = (255, 104, 28)
@@ -1564,7 +1570,11 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               # (the tundra's dwarf birches, cotton grass, lichen boulders, caribou
               # antlers and the warden's tent: variants; its musk oxen and
               # ptarmigans, tundra_biome.py)
-              "tundraprop", "muskox", "ptarmigan"]
+              "tundraprop", "muskox", "ptarmigan",
+              # (the basalt coast's organ pipes, column stumps and paving, sea thrift,
+              # lichen boulders, drying nets: variants; its puffins and seals,
+              # basalt_biome.py)
+              "basaltprop", "puffin", "seal"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -4002,6 +4012,23 @@ def export(data, out_dir, holes=()):
     hq = np.round(tundra_h / HEIGHT_UNIT).astype(np.int16)
     props = tundra_biome.fauna(props, PROP_TYPES, attrs, tundra_mask, all_roads, CELL,
                                SEED + 9304)
+    # The basalt coast (basalt_biome.py: the jungle's east shore under the volcano
+    # raised into cliffs of basalt organ pipes, its trees given way to a salt heath;
+    # its own random numbers, by place: last of the props, nothing else moves)
+    basalt_mask = basalt_biome.zone(
+        fin, names, [(s["x"], s["y"]) for s in listed_sites], boss_squares, CELL,
+        SEED + 9400)
+    biomes = basalt_biome.paint(fin, biomes, names, basalt_mask)
+    basalt_h = hq * HEIGHT_UNIT
+    basalt_sea = basalt_biome.cliffs(basalt_h, fin, names, basalt_mask, CELL, SEED + 9401)
+    props = basalt_biome.dress(props, PROP_TYPES, attrs, basalt_h, basalt_mask, basalt_sea,
+                               all_roads, CELL, SEED + 9402)
+    props, basalt_places = basalt_biome.places(props, PROP_TYPES, basalt_h, fin, names,
+                                               basalt_sea, CELL, SEED + 9403)
+    fin["h"] += basalt_h - hq * HEIGHT_UNIT
+    hq = np.round(basalt_h / HEIGHT_UNIT).astype(np.int16)
+    props = basalt_biome.fauna(props, PROP_TYPES, attrs, basalt_h, basalt_mask, basalt_sea,
+                               CELL, SEED + 9404)
     rcols, rrows = W // REGION, H // REGION
     for ry in range(rrows):
         for rx in range(rcols):

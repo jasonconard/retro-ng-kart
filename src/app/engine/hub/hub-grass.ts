@@ -262,6 +262,17 @@ const GRASS_BIOMES: Record<string, GrassBiome> = {
     speck: "#f1efe4",
     speckShare: 0.2,
   },
+  // (la côte de basalte : une herbe rase et salée, couchée par le vent, vert de gris,
+  // une touffe sur six d'armérie rose)
+  basalt: {
+    density: 0.5,
+    height: 5,
+    foot: "#4f5a3c",
+    tip: "#9aa676",
+    patchy: 0.6,
+    speck: "#e98db6",
+    speckShare: 0.16,
+  },
   beach: {
     density: 0.06,
     height: 9,

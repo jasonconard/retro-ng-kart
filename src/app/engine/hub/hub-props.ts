@@ -2245,6 +2245,10 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
    * la tente du gardien, linaigrettes : PARTS, ses variantes, un maillage chacune
    * (tundraParts, SPLIT_VARIANTS) */
   tundraprop: () => undefined,
+  /** La côte de basalte (basalt_biome.py) : orgues, souches et pavés de colonnes,
+   * armérie, blocs à lichens, filets qui sèchent : PARTS, ses variantes, un maillage
+   * chacune (basaltParts, SPLIT_VARIANTS) */
+  basaltprop: () => undefined,
   /** The vegetable gardens' own pieces (farms.py POTAGER, gardens.py): tomato stakes,
    * pumpkins, a scarecrow: PARTS, its variants (potagerParts) */
   potager: () => undefined,
@@ -16863,6 +16867,7 @@ const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   pirateprop: piratePropParts,
   bamboogrove: bambooGroveParts,
   tundraprop: tundraParts,
+  basaltprop: basaltParts,
   lavaworks: (b, part) => lavaWorksParts(b, part),
   lavaprop: (b, part) => lavaPropParts(b, part),
   potager: potagerParts,
@@ -17237,6 +17242,9 @@ const FAR_MODELS: Record<
   bamboogrove: { model: () => undefined, parts: farBambooGroveParts },
   // (la toundra : chaque pièce en une ou deux formes simples)
   tundraprop: { model: () => undefined, parts: farTundraParts },
+  // (la côte de basalte : un ou deux prismes par groupe de colonnes, une forme simple
+  // pour le reste)
+  basaltprop: { model: () => undefined, parts: farBasaltParts },
 };
 
 /**
@@ -20367,6 +20375,30 @@ export const TUNDRA_PROP = {
 } as const;
 
 /**
+ * La côte de basalte (`basaltprop`, tools/hub/basalt_biome.py ; unités du modèle, 1,5 px
+ * de la carte chacune à l'échelle 100), une variante par pièce, un maillage chacune
+ * (SPLIT_VARIANTS) : un groupe d'orgues (`organ` : douze colonnes hexagonales serrées
+ * en nid d'abeilles, la plus haute ~`column.high` au milieu), des souches de colonnes
+ * (`stumps` : sept, basses), un pavé de la chaussée (`pave` : sept dessus de colonnes à
+ * fleur du sol, ce qu'on roule dessus), une touffe d'armérie (`tuft` : un coussin vert
+ * et ses pompons roses), un bloc à lichens orange (`lichen`) et des filets qui sèchent
+ * (`nets` : deux perches, le filet, ses flotteurs, un casier). Les colonnes : un prisme
+ * à six pans chacune (`column.radius`), un trait par arête sous le style dessiné (des
+ * orgues), leurs dessus plus clairs qui dessinent le nid d'abeilles
+ */
+export const BASALT_PROP = {
+  bits: {
+    organ: 1,
+    stumps: 2,
+    pave: 4,
+    tuft: 8,
+    lichen: 16,
+    nets: 32,
+  },
+  column: { radius: 2.4, high: 26 },
+} as const;
+
+/**
  * The prop types drawn in one mesh per variant (their variants' values): each instance
  * runs only its own piece's vertices, not every variant's folded away in the shader
  * (PART_VERTEX). For the types of a few heavy pieces, each a variant of its own: the
@@ -20442,6 +20474,9 @@ export const SPLIT_VARIANTS: Record<string, readonly number[]> = {
   // (la toundra, tundra_biome.py : ses ~1 000 bouleaux nains ne passant jamais par
   // les triangles de la tente ; la hauteur de chacun la sienne)
   tundraprop: Object.values(TUNDRA_PROP.bits),
+  // (la côte de basalte, basalt_biome.py : ses ~400 touffes d'armérie et ses ~300 pavés
+  // ne passant jamais par les colonnes des orgues)
+  basaltprop: Object.values(BASALT_PROP.bits),
 };
 
 /**
@@ -20612,6 +20647,10 @@ export const SILHOUETTE_ONLY: ReadonlySet<string> = new Set<string>([
   "tundraprop",
   "muskox",
   "ptarmigan",
+  // (la côte de basalte : ses macareux, ses phoques ; ses colonnes gardent leurs traits,
+  // des orgues)
+  "puffin",
+  "seal",
 ]);
 
 /** The prop types whose material reads the pixel-art grain (hub-materials.ts) */
@@ -31553,4 +31592,199 @@ function farTundraParts(b: LowPolyBuilder, part: PropPart) {
   part(bits.cotton, 1, 0, () => {
     b.tri([-0.8, 0, 0], [0.8, 0, 0], [0, 0, 3], TUNDRA_COTTON, true);
   });
+}
+
+// ---- La côte de basalte (tools/hub/basalt_biome.py) ----
+
+const BASALT_SIDE = "#47454e";
+const BASALT_SIDE_DARK = "#3a3840";
+const BASALT_TOP = "#6e6b76";
+const BASALT_TOP_PALE = "#7d7a84";
+const THRIFT_CUSHION = "#6f8a4a";
+const THRIFT_CUSHION_DARK = "#5c7640";
+const THRIFT_PINK = "#e98db6";
+const THRIFT_PINK_PALE = "#f4b3cf";
+const LICHEN_STONE = "#4d4b53";
+const LICHEN_STONE_DARK = "#3e3c44";
+const LICHEN_ORANGE = "#e3862c";
+const LICHEN_YELLOW = "#efb444";
+const NET_POLE = "#6e4b2e";
+const NET_MESH = "#55685a";
+const NET_ROPE = "#c9b98f";
+const NET_FLOAT = "#e8642c";
+const NET_FLOAT_PALE = "#f1efe4";
+const NET_POT = "#8a6a42";
+
+/**
+ * Les places des colonnes en nid d'abeilles (unités de `BASALT_PROP.column.radius`) :
+ * la première au milieu, ses six voisines, puis la couronne suivante. Le prisme de
+ * `drum` a un sommet vers +x : ses faces plates regardent à 30°, 90°, 150°… ; ses
+ * voisines y sont, à √3 rayons
+ */
+const HONEYCOMB: readonly (readonly [number, number])[] = (() => {
+  const out: [number, number][] = [[0, 0]];
+  const dir = (k: number): [number, number] => {
+    const a = ((30 + 60 * k) * Math.PI) / 180;
+    return [Math.cos(a) * Math.sqrt(3), Math.sin(a) * Math.sqrt(3)];
+  };
+  for (let k = 0; k < 6; k++) {
+    out.push(dir(k));
+  }
+  for (let k = 0; k < 6; k++) {
+    const [ax, ay] = dir(k);
+    const [bx, by] = dir(k + 1);
+    out.push([ax * 2, ay * 2], [ax + bx, ay + by]);
+  }
+  return out;
+})();
+
+/**
+ * Des colonnes de basalte serrées en nid d'abeilles (HONEYCOMB), une hauteur chacune
+ * (`heights`, la première au milieu), leur pied enterré à `foot` ; un peu plus fines que
+ * leur place (un joint entre elles : leur trait sous le style dessiné)
+ */
+function basaltColumns(
+  b: LowPolyBuilder,
+  heights: readonly number[],
+  foot: number,
+  radius = BASALT_PROP.column.radius
+) {
+  heights.forEach((high, k) => {
+    const [u, v] = HONEYCOMB[k];
+    drum(
+      b,
+      u * radius,
+      v * radius,
+      foot,
+      high,
+      radius * 0.95,
+      radius * 0.95,
+      6,
+      k % 3 === 1 ? BASALT_SIDE_DARK : BASALT_SIDE,
+      k % 2 ? BASALT_TOP : BASALT_TOP_PALE
+    );
+  });
+}
+
+/** Les hauteurs des colonnes d'un groupe d'orgues (le milieu le plus haut) */
+const ORGAN_HEIGHTS = [
+  26, 22, 19, 24, 16, 20, 23, 12, 17, 9, 14, 11, 15,
+] as const;
+
+/**
+ * Des filets qui sèchent (`basaltprop` nets, voir BASALT_PROP) : deux perches le long
+ * de x, le filet tendu entre elles qui pend un peu, une corde dessus, des flotteurs, un
+ * casier au pied
+ */
+function basaltNets(b: LowPolyBuilder, far: boolean) {
+  for (const x of [-6, 6]) {
+    b.prism([x, 0, -0.5], [x, 0, 9], 0.35, 0.3, far ? 3 : 4, NET_POLE);
+  }
+  quad(
+    b,
+    [-6, 0, 8.4],
+    [6, 0, 8.4],
+    [5.2, 0.2, 2.2],
+    [-5.2, 0.2, 2.6],
+    NET_MESH,
+    false,
+    true
+  );
+  if (far) {
+    return;
+  }
+  b.prism([-6, 0, 8.6], [6, 0, 8.6], 0.14, 0.14, 3, NET_ROPE);
+  for (const [x, z, color] of [
+    [-3.5, 7.6, NET_FLOAT],
+    [0, 7.5, NET_FLOAT_PALE],
+    [3.5, 7.6, NET_FLOAT],
+  ] as const) {
+    ovoid(b, [x, 0.3, z], 0.6, 0.6, 0.6, color);
+  }
+  b.box([2.5, 2.6, 0], 3, 2.2, 2, 0.3, NET_POT);
+  ovoid(b, [-3, 2.4, 0.5], 0.9, 0.9, 0.9, NET_FLOAT);
+}
+
+/**
+ * La côte de basalte, une pièce chacune (voir BASALT_PROP) : les orgues, les souches,
+ * le pavé de la chaussée, l'armérie, le bloc à lichens, les filets
+ */
+function basaltParts(b: LowPolyBuilder, part: PropPart) {
+  const { bits } = BASALT_PROP;
+  part(bits.organ, 1, 0, () => {
+    basaltColumns(b, ORGAN_HEIGHTS, -4);
+  });
+  part(bits.stumps, 1, 0, () => {
+    basaltColumns(b, [4.5, 3, 2, 3.8, 1.4, 2.6, 3.4], -3);
+  });
+  part(bits.pave, 1, 0, () => {
+    // (à fleur du sol : leurs dessus d'un demi à un peu plus d'une unité)
+    basaltColumns(b, [0.9, 0.5, 1.2, 0.6, 1, 0.4, 0.8], -2.5);
+  });
+  part(bits.tuft, 1, 0, () => {
+    // (un coussin rond, quatre pompons roses sur leurs tiges)
+    ovoid(b, [0, 0, 0.7], 1.9, 1.7, 1.1, THRIFT_CUSHION, THRIFT_CUSHION_DARK);
+    for (const [x, y, z, color] of [
+      [0.5, 0.3, 3.1, THRIFT_PINK],
+      [-0.8, 0.5, 2.6, THRIFT_PINK_PALE],
+      [0.2, -0.9, 2.8, THRIFT_PINK],
+      [1.2, -0.2, 2.3, THRIFT_PINK_PALE],
+    ] as const) {
+      b.tri([x - 0.1, y, 1], [x + 0.1, y, 1], [x, y, z], THRIFT_CUSHION, true);
+      ovoid(b, [x, y, z], 0.55, 0.55, 0.5, color);
+    }
+  });
+  part(bits.lichen, 1, 0, () => {
+    // (un bloc rond de basalte, ses plaques de lichens orange et jaune)
+    ovoid(b, [0, 0, 0.9], 3.4, 2.8, 2.2, LICHEN_STONE, LICHEN_STONE_DARK);
+    ovoid(b, [0.8, 0.5, 2.6], 1.4, 1.1, 0.5, LICHEN_ORANGE);
+    ovoid(b, [-1.2, -0.7, 2.35], 1, 0.9, 0.45, LICHEN_YELLOW);
+  });
+  part(bits.nets, 1, 0, () => basaltNets(b, false));
+}
+
+/** La côte de basalte vue de loin (basaltParts en plus simple, mêmes variantes) */
+function farBasaltParts(b: LowPolyBuilder, part: PropPart) {
+  const { bits } = BASALT_PROP;
+  const { radius } = BASALT_PROP.column;
+  part(bits.organ, 1, 0, () => {
+    // (le groupe en deux prismes : le haut milieu, le pourtour plus bas)
+    drum(b, 0, 0, 12, 24, radius * 2, radius * 1.6, 6, BASALT_SIDE, BASALT_TOP);
+    drum(b, 0, 0, -4, 12, radius * 3.6, radius * 3, 6, BASALT_SIDE, BASALT_TOP);
+  });
+  part(bits.stumps, 1, 0, () => {
+    drum(
+      b,
+      0,
+      0,
+      -3,
+      3.2,
+      radius * 2.6,
+      radius * 2.4,
+      6,
+      BASALT_SIDE,
+      BASALT_TOP
+    );
+  });
+  part(bits.pave, 1, 0, () => {
+    drum(
+      b,
+      0,
+      0,
+      -2.5,
+      0.8,
+      radius * 2.6,
+      radius * 2.6,
+      6,
+      BASALT_SIDE,
+      BASALT_TOP
+    );
+  });
+  part(bits.tuft, 1, 0, () => {
+    farCrown(b, [0, 0, 0.8], 1.6, 1.4, THRIFT_CUSHION);
+  });
+  part(bits.lichen, 1, 0, () => {
+    farCrown(b, [0, 0, 0.9], 2.6, 2.1, LICHEN_STONE);
+  });
+  part(bits.nets, 1, 0, () => basaltNets(b, true));
 }

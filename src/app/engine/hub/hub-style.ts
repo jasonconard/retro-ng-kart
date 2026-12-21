@@ -151,6 +151,9 @@ export const STYLE_PALETTES: Readonly<Record<string, StylePalette>> = {
   // (la toundra : des ocres et des roux francs, un peu froids, la lumière claire du
   // nord)
   tundra: palette(1.05, 0, 1, 0),
+  // (la côte de basalte : des verts de gris salés, sourds, un peu sombres ; les
+  // lichens orange gardent leur éclat)
+  basalt: palette(1.0, 0, 0.95, 0),
 };
 
 /** La palette d'un biome par son identifiant (neutre : inconnu) */
