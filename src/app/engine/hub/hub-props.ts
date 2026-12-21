@@ -31060,7 +31060,6 @@ function hintStele(b: LowPolyBuilder, far: boolean) {
 const GROVE_CANE = "#7ea53c";
 const GROVE_CANE_DARK = "#5f8a2c";
 const GROVE_CANE_OLD = "#9fae4c";
-const GROVE_NODE = "#b7c96a";
 const GROVE_CUT = "#d9d39a";
 const GROVE_LEAF = "#4f9a36";
 const GROVE_LEAF_DARK = "#3a7d2a";
@@ -31196,6 +31195,9 @@ const GROVE_GIANT_CANES: [number, number, number, number, number, number][] = [
   [0.6, -2.4, 31, 0.8, 0.8, -2.6],
 ];
 
+/** The giant clump's canes' bands of colour (GROVE_GIANT_CANES, groveCane) */
+const GROVE_GIANT_BANDS = [3, 2, 2, 1];
+
 /** A leaf: a long thin diamond from `p` along `a` (radians), `l` long, drooping */
 function groveLeaf(
   b: LowPolyBuilder,
@@ -31225,9 +31227,10 @@ function groveLeaf(
 }
 
 /**
- * A bamboo cane from (x, y, 0) to its top (tx, ty, h): `segments` lengths, each a
- * little wider at its foot (the node's ring), the last one cut; `sprays` of three
- * leaves at its upper nodes
+ * A bamboo cane from (x, y, 0) to its top (tx, ty, h): `segments` lengths in bands of
+ * colour, one tube tapering from its flared foot, open at its cut top (the drawn style,
+ * 3f: no ring nor lid at its nodes, no line round them); `sprays` of three leaves at its
+ * upper nodes (placed as for `nodes` lengths)
  */
 function groveCane(
   b: LowPolyBuilder,
@@ -31240,27 +31243,42 @@ function groveCane(
   segments: number,
   sides: number,
   sprays: number,
-  seed: number
+  seed: number,
+  nodes = segments
 ) {
   const at = (t: number): Vec => [x + (tx - x) * t, y + (ty - y) * t, h * t];
+  const axis = new Vector3(tx - x, ty - y, h).normalize();
+  const u = new Vector3().crossVectors(axis, new Vector3(1, 0, 0)).normalize();
+  const w = new Vector3().crossVectors(axis, u).normalize();
+  const ring = (t: number): Vec[] => {
+    const c = at(t);
+    const radius = r * (t === 0 ? 1.25 : 1.12 * (1 - t * 0.25));
+    return Array.from({ length: sides }, (_, i) => {
+      const a = ((i + 0.5) / sides) * Math.PI * 2;
+      const cos = Math.cos(a) * radius;
+      const sin = Math.sin(a) * radius;
+      return [
+        c[0] + u.x * cos + w.x * sin,
+        c[1] + u.y * cos + w.y * sin,
+        c[2] + u.z * cos + w.z * sin,
+      ];
+    });
+  };
+  let below = ring(0);
   for (let k = 0; k < segments; k++) {
-    const t0 = k / segments;
-    const t1 = (k + 1) / segments;
+    const above = ring((k + 1) / segments);
     const color = [GROVE_CANE_DARK, GROVE_CANE, GROVE_CANE_OLD][
       k === 0 ? 0 : 2 - (k % 2)
     ];
-    b.prism(
-      at(t0),
-      at(t1),
-      r * (k === 0 ? 1.25 : 1.12),
-      r * (1 - t1 * 0.25),
-      sides,
-      color,
-      k + 1 === segments ? GROVE_NODE : color
-    );
+    for (let i = 0; i < sides; i++) {
+      const j = (i + 1) % sides;
+      b.tri(below[i], below[j], above[j], color);
+      b.tri(below[i], above[j], above[i], color);
+    }
+    below = above;
   }
   for (let s = 0; s < sprays; s++) {
-    const p = at(1 - (s + 0.5) / (segments + 1.5));
+    const p = at(1 - (s + 0.5) / (nodes + 1.5));
     const a0 = seed + s * 2.3;
     for (let k = 0; k < 3; k++) {
       groveLeaf(
@@ -31341,12 +31359,12 @@ function groveShrine(b: LowPolyBuilder) {
   b.box([-13.4, 9.4, -0.4], 5, 3, 1.2, 0.5, GROVE_TILE_DARK);
   b.box([-15.6, 4, -0.6], 3.4, 3.4, 2.4, 0.3, GROVE_STONE);
   // (moss on its roof, its walls' tops, at its foot)
-  b.blob([-5, 3, e + 3.4], 3.4, 1, GROVE_MOSS, 0.3);
-  b.blob([6.5, -4, e + 4], 3, 0.9, GROVE_MOSS_LIGHT, 0.3);
-  b.blob([10, 6, z + wall - 0.4], 1.6, 0.8, GROVE_MOSS, 0.3);
-  b.blob([-12.5, -6, 0.6], 2.6, 1.3, GROVE_MOSS, 0.3);
-  b.blob([12.8, 7.5, 0.4], 2.2, 1.1, GROVE_MOSS_LIGHT, 0.3);
-  b.blob([4.5, 15, 0.2], 1.8, 0.8, GROVE_MOSS, 0.3);
+  b.blob([-5, 3, e + 3.4], 3.4, 1, GROVE_MOSS, 0.1);
+  b.blob([6.5, -4, e + 4], 3, 0.9, GROVE_MOSS_LIGHT, 0.1);
+  b.blob([10, 6, z + wall - 0.4], 1.6, 0.8, GROVE_MOSS, 0.1);
+  b.blob([-12.5, -6, 0.6], 2.6, 1.3, GROVE_MOSS, 0.1);
+  b.blob([12.8, 7.5, 0.4], 2.2, 1.1, GROVE_MOSS_LIGHT, 0.1);
+  b.blob([4.5, 15, 0.2], 1.8, 0.8, GROVE_MOSS, 0.1);
   // (two paper lanterns hung under its eaves' front corners)
   // (GROVE_SHRINE_LAMPIONS: from z + wall)
   for (const [x, y, top] of GROVE_SHRINE_LAMPIONS) {
@@ -31361,7 +31379,8 @@ function groveShrine(b: LowPolyBuilder) {
 function bambooGroveParts(b: LowPolyBuilder, part: PropPart) {
   const { bits, perchTop } = BAMBOO_GROVE;
   part(bits.giant, 1, 0, () => {
-    // (the youngest cane in two lengths, one spray)
+    // (the youngest cane one spray; round canes of 8 sides, 3f: their bands 3, 2,
+    // 2 and 1 — the same triangles as 11 lengths of 5 with their lids)
     GROVE_GIANT_CANES.forEach(([x, y, h, r, lx, ly], k) => {
       const young = k === GROVE_GIANT_CANES.length - 1;
       groveCane(
@@ -31372,32 +31391,39 @@ function bambooGroveParts(b: LowPolyBuilder, part: PropPart) {
         r,
         x + lx,
         y + ly,
-        young ? 2 : 3,
-        5,
+        GROVE_GIANT_BANDS[k],
+        8,
         young ? 1 : 2,
-        k * 1.7
+        k * 1.7,
+        young ? 2 : 3
       );
     });
   });
   part(bits.perch, 1, 0, () => {
     // (its root mound, its two younger canes)
-    b.blob([0, 0, 0.2], 4, 1.4, GROVE_EARTH, 0.3);
+    b.blob([0, 0, 0.2], 4, 1.4, GROVE_EARTH, 0.1);
     groveCane(b, 2.4, 1.2, 18, 0.8, 3.4, 2, 2, 5, 1, 0.6);
     groveCane(b, -2, 1.8, 13, 0.7, -2.8, 2.6, 2, 5, 1, 2.2);
     // (the perch: a thick cane, straight, cut flat at its top: where Wukong lands)
+    // (one tube of 8 sides in four bands, 3f: no ring at its nodes; its cut top)
+    const perchRing = (z: number, r: number): Vec[] =>
+      Array.from({ length: 8 }, (_, i) => {
+        const a = ((i + 0.5) / 8) * Math.PI * 2;
+        return [Math.cos(a) * r, Math.sin(a) * r, z];
+      });
+    let lower = perchRing(0, 1.9);
     for (let k = 0; k < 4; k++) {
-      const z0 = (perchTop * k) / 4;
-      const z1 = (perchTop * (k + 1)) / 4;
+      const upper = perchRing((perchTop * (k + 1)) / 4, 1.6 - 0.05 * k);
       const color = k % 2 ? GROVE_CANE : GROVE_CANE_OLD;
-      b.prism(
-        [0, 0, z0],
-        [0, 0, z1],
-        k === 0 ? 1.9 : 1.6,
-        1.45,
-        6,
-        color,
-        k === 3 ? GROVE_CUT : color
-      );
+      for (let i = 0; i < 8; i++) {
+        const j = (i + 1) % 8;
+        b.tri(lower[i], lower[j], upper[j], color);
+        b.tri(lower[i], upper[j], upper[i], color);
+      }
+      lower = upper;
+    }
+    for (let i = 1; i + 1 < 8; i++) {
+      b.tri(lower[0], lower[i], lower[i + 1], GROVE_CUT);
     }
     // (a sacred rope round it under its top, its paper strips)
     drum(b, 0, 0, perchTop - 4.2, perchTop - 3.4, 1.62, 1.62, 6, GROVE_ROPE);
@@ -31434,8 +31460,8 @@ function bambooGroveParts(b: LowPolyBuilder, part: PropPart) {
     b.prism([3.4, -1, 1.8], [9.4, 1.6, 1.8], 1.9, 1.9, 6, GROVE_STONE);
     b.box([-4.2, 3, -0.6], 3.6, 3.2, 2.8, 0.4, GROVE_STONE_DARK);
     b.box([-2.6, -4, -0.6], 2.6, 2.4, 1.8, 1.1, GROVE_STONE);
-    b.blob([0, 0, 7.6], 2, 0.8, GROVE_MOSS, 0.3);
-    b.blob([6.4, 0.4, 3.5], 1.8, 0.7, GROVE_MOSS_LIGHT, 0.3);
+    b.blob([0, 0, 7.6], 2, 0.8, GROVE_MOSS, 0.1);
+    b.blob([6.4, 0.4, 3.5], 1.8, 0.7, GROVE_MOSS_LIGHT, 0.1);
   });
   part(bits.shoots, 1, 0, () => {
     // (the two tallest in their green collar)
@@ -31466,12 +31492,11 @@ function bambooGroveParts(b: LowPolyBuilder, part: PropPart) {
     for (let k = 0; k < lengths; k++) {
       const x0 = -span / 2 + (span * k) / lengths;
       const x1 = -span / 2 + (span * (k + 1)) / lengths;
-      b.prism(
+      cableLine(
+        b,
         [x0, 0, garlandAt(x0)],
         [x1, 0, garlandAt(x1)],
         0.2,
-        0.2,
-        3,
         GROVE_CORD
       );
     }
@@ -31513,8 +31538,9 @@ function farLampion(
 function farBambooGroveParts(b: LowPolyBuilder, part: PropPart) {
   const { bits, perchTop } = BAMBOO_GROVE;
   part(bits.giant, 1, 0, () => {
+    // (its canes two ribbons crossed, 3f: a stroke afar, no crease down them)
     GROVE_GIANT_CANES.slice(0, 3).forEach(([x, y, h, r, lx, ly], k) => {
-      b.prism([x, y, 0], [x + lx, y + ly, h], r * 1.2, r * 0.8, 3, GROVE_CANE);
+      cableLine(b, [x, y, 0], [x + lx, y + ly, h], r, GROVE_CANE);
       farCrown(
         b,
         [x + lx * 0.85, y + ly * 0.85, h * 0.82],
