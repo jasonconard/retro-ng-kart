@@ -34,6 +34,7 @@ import type { Node, UniformArrayNode } from "three/webgpu";
 import type { CropShader, GrassShader } from "../hub-node-materials";
 import { hubBuildFunctions, hubTsl } from "./hub-functions.tsl";
 import { hubMisted } from "./hub-mist.tsl";
+import { styleAmbient, styleBands, styleSunColor } from "./hub-style.tsl";
 import { gatheredArray } from "./tsl-bind";
 import { keyByNodes } from "./node-key";
 
@@ -120,9 +121,16 @@ function groundLight(
     normalXY,
     sqrt(max(float(1).sub(dot(normalXY, normalXY)), 0))
   ) as V3;
-  const light = (L.uAmbient as V3)
-    .add(sunColor.mul(max(dot(normal, sunDir), 0)))
-    .add((L.uMoonColor as V3).mul(max(dot(normal, L.uMoonDir as V3), 0)))
+  // (le style dessiné, comme hubLit : les ombres teintées, la lumière en paliers)
+  const style = hubTsl().uniforms.style.uStyle as V4;
+  const sunBand = styleBands(max(dot(normal, sunDir), 0) as F, style);
+  const light = styleAmbient(L.uAmbient as V3, style, sunBand)
+    .add(styleSunColor(sunColor, style).mul(sunBand))
+    .add(
+      (L.uMoonColor as V3).mul(
+        styleBands(max(dot(normal, L.uMoonDir as V3), 0) as F, style)
+      )
+    )
     .add(fn.hubGlowAt(world, L.uNight)) as V3;
   const view = normalize(world.sub(cameraPosition as unknown as V3)) as V3;
   const through = pow(max(dot(view, sunDir), 0), 3).mul(step(0, sunDir.z)) as F;

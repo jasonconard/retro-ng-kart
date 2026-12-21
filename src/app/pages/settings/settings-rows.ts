@@ -378,6 +378,13 @@ export const ROWS: Record<SectionId, SettingRow[]> = {
       sub: "L'image ondule au-dessus de la lave (profils Qualité et Ultra)",
     },
     {
+      key: "drawStyle",
+      kind: "toggle",
+      icon: "palette",
+      name: "Style dessiné (en cours)",
+      sub: "L'île en aplats, ombres colorées : l'essai du nouveau style",
+    },
+    {
       key: "menuMotion",
       kind: "toggle",
       icon: "move",

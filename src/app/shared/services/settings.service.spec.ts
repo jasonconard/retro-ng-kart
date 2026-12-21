@@ -63,6 +63,21 @@ describe("SettingsService", () => {
     expect(root.classList.contains("no-menu-motion")).toBe(false);
   });
 
+  it("keeps the drawn style off by default, saved, outside the display profiles", () => {
+    const service = TestBed.inject(SettingsService);
+    expect(service.value.drawStyle).toBe(false);
+    expect(RENDER_KEYS as readonly string[]).not.toContain("drawStyle");
+    const profile = service.value.renderProfile;
+    service.update({ drawStyle: true });
+    TestBed.tick();
+    expect(service.value.renderProfile).toBe(profile);
+    expect(
+      JSON.parse(localStorage.getItem("retro-ng-kart.settings.v1") ?? "{}")
+    ).toEqual(expect.objectContaining({ drawStyle: true }));
+    expect(SettingsService.clean({ drawStyle: true }).drawStyle).toBe(true);
+    expect(SettingsService.clean({ drawStyle: "oui" }).drawStyle).toBe(false);
+  });
+
   it("gives an older save without the menus' motion its default", () => {
     localStorage.setItem(
       "retro-ng-kart.settings.v1",

@@ -49,6 +49,7 @@ import {
 } from "../hub-light";
 import { TRAMPLE_INNER, TRAMPLE_MAX, TRAMPLE_OUTER } from "../hub-trample";
 import { HubUniformNodes, hubUniforms } from "./hub-uniforms.tsl";
+import { styleAmbient, styleBands, styleSunColor } from "./hub-style.tsl";
 
 /*
  * The island's shared shader functions in TSL: the windows lit at night, the glow
@@ -302,7 +303,9 @@ export function buildHubFunctions(u: HubUniformNodes): HubFunctions {
   const sunColor = L.uSunColor as V3;
   const moonDir = L.uMoonDir as V3;
   const moonColor = L.uMoonColor as V3;
-  const ambient = L.uAmbient as V3;
+  // (le style dessiné, hub-style.ts : la teinte des ombres, les paliers ; éteint,
+  // la lumière d'avant au bit près)
+  const style = u.style.uStyle as V4;
   const night = L.uNight as F;
   const headPos = L.uHeadPos as V3;
   const headDir = L.uHeadDir as V3;
@@ -546,9 +549,18 @@ export function buildHubFunctions(u: HubUniformNodes): HubFunctions {
           covered.mul(up).mul(dry).mul(f(1).sub(swept))
         )
       );
-      const sky = sunColor
-        .mul(max(dot(normal, sunDir), 0))
-        .add(moonColor.mul(max(dot(normal, moonDir), 0)))
+      // (le style dessiné : le soleil et la lune en paliers, le soleil plus chaud,
+      // l'ambiante teintée du côté de l'ombre)
+      const sunBand = styleBands(
+        max(dot(normal, sunDir), 0) as F,
+        style
+      ).toVar();
+      const ambient = styleAmbient(L.uAmbient as V3, style, sunBand).toVar();
+      const sky = styleSunColor(sunColor, style)
+        .mul(sunBand)
+        .add(
+          moonColor.mul(styleBands(max(dot(normal, moonDir), 0) as F, style))
+        )
         .toVar();
       // (Lava Works' crater: its smoke, the lava's light from below, its neons)
       const crater = float(0).toVar();

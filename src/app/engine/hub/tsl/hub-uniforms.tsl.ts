@@ -1,6 +1,7 @@
 import type { Node, TextureNode, UniformArrayNode } from "three/webgpu";
 import { HUB_GLOW, HUB_LIGHT, hubBiomeSlots } from "../hub-light";
 import { HUB_MIST } from "../hub-mist";
+import { HUB_STYLE } from "../hub-style";
 import { HUB_TRAMPLE } from "../hub-trample";
 import { HUB_TIME, HUB_WIND } from "../hub-wind";
 import {
@@ -89,6 +90,8 @@ export interface HubUniformNodes {
   time: HubTimeNodes;
   trample: HubTrampleNodes;
   mist: HubMistNodes;
+  /** Le style dessiné (hub-style.ts : la teinte des ombres, allumé ou non) */
+  style: { uStyle: Node<"vec4"> };
 }
 
 /** The nodes of the shared uniforms, for the biome slots now (no cache) */
@@ -141,6 +144,9 @@ export function buildHubUniforms(): HubUniformNodes {
       uMist: sharedUniform("uMist", HUB_MIST.uMist),
       uMistColor: sharedUniform("uMistColor", HUB_MIST.uMistColor),
       uMistDrift: sharedUniform("uMistDrift", HUB_MIST.uMistDrift),
+    },
+    style: {
+      uStyle: sharedUniform("uStyle", HUB_STYLE.uStyle) as Node<"vec4">,
     },
   };
 }

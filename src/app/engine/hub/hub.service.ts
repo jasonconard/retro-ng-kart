@@ -178,6 +178,7 @@ import {
 } from "../render/motion-blur";
 import { HeatFollower, heatHazeAmount, lavaHeat } from "../render/heat-haze";
 import { HubDecks } from "./hub-decks";
+import { updateHubStyle } from "./hub-style";
 import { HubPlatforms } from "./hub-platforms";
 import {
   HubCircuitFeatures,
@@ -3965,6 +3966,8 @@ export class HubService implements HubDebugHost {
     applyWeather(sky, local, day, this.events.flash);
     applyCraterSky(sky, smoke, day);
     setHubLight(sky);
+    // (le style dessiné, un réglage : la teinte des ombres de l'heure, à chaud)
+    updateHubStyle(hour, this.settings.value.drawStyle);
     for (let b = 0; b < weather.biomeParams.length; b++) {
       setHubGround(
         b,
@@ -4463,6 +4466,12 @@ export class HubService implements HubDebugHost {
   }
 
   /** The heat haze forced (0..1; null: the lava's again) */
+  /** Le style dessiné allumé ou éteint (le réglage) */
+  debugStyle(on: boolean): string {
+    this.settings.update({ drawStyle: !!on });
+    return `style dessiné : ${on ? "allumé" : "éteint"}`;
+  }
+
   debugHaze(amount: number | null): string {
     this.hazeForced =
       amount === null ? null : Math.max(0, Math.min(1, Number(amount) || 0));

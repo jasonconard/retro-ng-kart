@@ -119,6 +119,11 @@ export interface Settings {
    * a phone's profile and when the system asks for reduced motion: render/heat-haze.ts)
    */
   heatHaze: boolean;
+  /**
+   * Le style dessiné de l'île (en cours, étape par étape : hub-style.ts) : ombrage
+   * en aplats, ombres colorées ; basculé à chaud, sans rien recompiler
+   */
+  drawStyle: boolean;
   weather: WeatherLevel;
   /** The rain's drops hitting the ground on the island (profile: its default) */
   rainImpacts: "profile" | "on" | "off";
@@ -172,6 +177,7 @@ export const DEFAULT_SETTINGS: Settings = {
   speedLines: true,
   motionBlur: false,
   heatHaze: false,
+  drawStyle: false,
   weather: "normal",
   rainImpacts: "profile",
   renderProfile: "auto",

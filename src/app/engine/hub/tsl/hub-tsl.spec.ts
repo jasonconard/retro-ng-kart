@@ -211,6 +211,7 @@ describe("the island's TSL functions", () => {
         "uCraterBox",
         "uCraterZ",
         "uCraterLight",
+        "uStyle",
         "uGlowGrid",
         "uGlowAtlas",
         "uGlowMap",
