@@ -6767,7 +6767,13 @@ function cableStation(b: LowPolyBuilder) {
  * A cable (the drawn style, 3f): two ribbons crossed along it, `r` its half width —
  * a line from any side, no crease down it (a prism of 4 sides: four)
  */
-function cableLine(b: LowPolyBuilder, a: Vec, c: Vec, r: number) {
+function cableLine(
+  b: LowPolyBuilder,
+  a: Vec,
+  c: Vec,
+  r: number,
+  color = CABLE_DARK
+) {
   const dx = c[0] - a[0];
   const dy = c[1] - a[1];
   const dz = c[2] - a[2];
@@ -6789,7 +6795,7 @@ function cableLine(b: LowPolyBuilder, a: Vec, c: Vec, r: number) {
       [c[0] - d[0], c[1] - d[1], c[2] - d[2]],
       [c[0] + d[0], c[1] + d[1], c[2] + d[2]],
       [a[0] + d[0], a[1] + d[1], a[2] + d[2]],
-      CABLE_DARK,
+      color,
       false,
       true
     );
@@ -22695,6 +22701,45 @@ function worksBeam(
   b.prism(p, q, r, r, 4, color);
 }
 
+/**
+ * A pipe from a to c of `sides` faces (8: 45° apart, hardly a line down it), open at
+ * its ends (joined to the next length, in the rock or the ground: no lid), the drawn
+ * style's (3f)
+ */
+function gorgeTube(
+  b: LowPolyBuilder,
+  a: Vec,
+  c: Vec,
+  r: number,
+  color: string,
+  sides = 8,
+  phase = 0.5
+) {
+  const axis = new Vector3(c[0] - a[0], c[1] - a[1], c[2] - a[2]).normalize();
+  const helper =
+    Math.abs(axis.z) > 0.9 ? new Vector3(1, 0, 0) : new Vector3(0, 0, 1);
+  const u = new Vector3().crossVectors(axis, helper).normalize();
+  const w = new Vector3().crossVectors(axis, u).normalize();
+  const ring = (o: Vec): Vec[] =>
+    Array.from({ length: sides }, (_, i) => {
+      const angle = ((i + phase) / sides) * Math.PI * 2;
+      const cos = Math.cos(angle) * r;
+      const sin = Math.sin(angle) * r;
+      return [
+        o[0] + u.x * cos + w.x * sin,
+        o[1] + u.y * cos + w.y * sin,
+        o[2] + u.z * cos + w.z * sin,
+      ];
+    });
+  const p = ring(a);
+  const q = ring(c);
+  for (let i = 0; i < sides; i++) {
+    const j = (i + 1) % sides;
+    b.tri(p[i], p[j], q[j], color);
+    b.tri(p[i], q[j], q[i], color);
+  }
+}
+
 /** The paddle wheel: two rims, their spokes, the paddles between them, the hub */
 function worksWheel(b: LowPolyBuilder) {
   const { z, radius, half } = GORGE_WORKS.wheel;
@@ -23531,41 +23576,35 @@ function gorgePropBits(b: LowPolyBuilder, part: PropPart) {
   const { bits, pipe } = GORGE_PROP;
   // A pipe run's section along x: a brass main and a copper line on two iron trestles
   part(bits.pipe, 1, 0, () => {
-    b.prism([-pipe / 2, 0, 8.4], [pipe / 2, 0, 8.4], 1.8, 1.8, 6, GORGE_BRASS);
-    b.prism(
+    // (round and open, 3f: the lengths end to end; the copper line and the
+    // trestles' legs two ribbons crossed, a line from any side)
+    gorgeTube(b, [-pipe / 2, 0, 8.4], [pipe / 2, 0, 8.4], 1.8, GORGE_BRASS);
+    cableLine(
+      b,
       [-pipe / 2, 1.5, 11.4],
       [pipe / 2, 1.5, 11.4],
       0.7,
-      0.7,
-      4,
       WORKS_COPPER
     );
     for (const x of [-pipe / 2 + 0.5, pipe / 2 - 0.5]) {
-      b.prism(
-        [x - 0.5, 0, 8.4],
-        [x + 0.5, 0, 8.4],
-        2.4,
-        2.4,
-        6,
-        GORGE_BRASS_DARK
-      );
+      gorgeTube(b, [x - 0.5, 0, 8.4], [x + 0.5, 0, 8.4], 2.4, GORGE_BRASS_DARK);
     }
     for (const x of [-7, 7]) {
       for (const y of [-2.2, 2.2]) {
-        worksBeam(b, [x, y, -2], [x, 0, 7], 0.45, WORKS_IRON);
+        cableLine(b, [x, y, -2], [x, 0, 7], 0.45, WORKS_IRON);
       }
     }
   });
   // A riser up the rock behind it (-y): its valve's wheel, its elbow into the cliff
   part(bits.riser, 1, 0, () => {
-    b.prism([0, 0, -2], [0, 0, 30], 1.8, 1.8, 6, GORGE_BRASS);
-    b.prism([0, 0, 29.4], [0, -9, 32], 1.8, 1.8, 6, GORGE_BRASS);
+    gorgeTube(b, [0, 0, -2], [0, 0, 30], 1.8, GORGE_BRASS);
+    gorgeTube(b, [0, 0, 29.4], [0, -9, 32], 1.8, GORGE_BRASS);
     for (const z of [0, 14, 28]) {
-      b.prism([0, 0, z], [0, 0, z + 1], 2.4, 2.4, 6, GORGE_BRASS_DARK);
+      gorgeTube(b, [0, 0, z], [0, 0, z + 1], 2.4, GORGE_BRASS_DARK);
     }
-    b.prism([0, 1.8, 9], [0, 3.4, 9], 0.5, 0.5, 4, WORKS_IRON);
+    cableLine(b, [0, 1.8, 9], [0, 3.4, 9], 0.5, WORKS_IRON);
     disc(b, [0, 3.4, 9], 0, 1, 2.6, 8, WORKS_COPPER);
-    worksBeam(b, [0, -1, 20], [0, -8, 20], 0.5, WORKS_IRON);
+    cableLine(b, [0, -1, 20], [0, -8, 20], 0.5, WORKS_IRON);
   });
   // A lantern on its iron post, an arm towards +y
   part(bits.lantern, 1, 0, () => {
@@ -23579,7 +23618,7 @@ function gorgePropBits(b: LowPolyBuilder, part: PropPart) {
   part(bits.tent, 1, 0, () => {
     for (const x of [-9, 9]) {
       for (const y of [-6, 6]) {
-        worksBeam(b, [x, y, -1], [x, y, 8.4], 0.5, WORKS_WOOD_DARK);
+        cableLine(b, [x, y, -1], [x, y, 8.4], 0.5, WORKS_WOOD_DARK);
       }
     }
     const stripes = 6;
@@ -23625,13 +23664,15 @@ function gorgePropBits(b: LowPolyBuilder, part: PropPart) {
         WORKS_WOOD,
         WORKS_WOOD_LIGHT
       );
-      b.prism(
+      // (its hoop painted round it, 3f: no ledge)
+      gorgeTube(
+        b,
         [x, y, tall * 0.5],
         [x, y, tall * 0.5 + 0.5],
-        1.75,
-        1.75,
+        1.63,
+        WORKS_IRON,
         8,
-        WORKS_IRON
+        0
       );
     }
     b.box([3, -0.6, -1], 4.2, 4.2, 4.6, 0.2, WORKS_WOOD_LIGHT);
@@ -23655,7 +23696,7 @@ function gorgePropBits(b: LowPolyBuilder, part: PropPart) {
   part(bits.chevrons, 1, 0, () => {
     const { half, bottom, top } = GORGE_PROP.chevrons;
     for (const x of [-half, half]) {
-      b.prism([x, 0, -2], [x, 0, top + 0.6], 0.5, 0.5, 4, WORKS_IRON);
+      cableLine(b, [x, 0, -2], [x, 0, top + 0.6], 0.5, WORKS_IRON);
     }
     for (const z of [bottom - 0.5, top]) {
       b.box([0, 0, z], half * 2, 0.7, 0.5, 0, GORGE_BRASS);
@@ -23704,7 +23745,7 @@ function gorgePropBits(b: LowPolyBuilder, part: PropPart) {
   // A line of pennants between two poles (along x)
   part(bits.pennants, 1, 0, () => {
     for (const x of [-12, 12]) {
-      b.prism([x, 0, -2], [x, 0, 13], 0.45, 0.3, 5, WORKS_WOOD_DARK);
+      cableLine(b, [x, 0, -2], [x, 0, 13], 0.38, WORKS_WOOD_DARK);
     }
     const count = 8;
     for (let k = 0; k < count; k++) {
@@ -24193,27 +24234,14 @@ function worksGantry(b: LowPolyBuilder, part: PropPart) {
 function worksWallPipe(b: LowPolyBuilder) {
   const { z, length } = GORGE_PROP.wallpipe;
   const half = length / 2;
-  b.prism([-half, 1.6, z], [half, 1.6, z], 1.8, 1.8, 6, GORGE_BRASS);
-  b.prism(
-    [-half, 3.2, z + 2.8],
-    [half, 3.2, z + 2.8],
-    0.7,
-    0.7,
-    4,
-    WORKS_COPPER
-  );
+  // (round and open, the copper line and the brackets ribbons: 3f)
+  gorgeTube(b, [-half, 1.6, z], [half, 1.6, z], 1.8, GORGE_BRASS);
+  cableLine(b, [-half, 3.2, z + 2.8], [half, 3.2, z + 2.8], 0.7, WORKS_COPPER);
   for (const x of [-half / 3, half / 3]) {
-    b.prism(
-      [x - 0.6, 1.6, z],
-      [x + 0.6, 1.6, z],
-      2.4,
-      2.4,
-      6,
-      GORGE_BRASS_DARK
-    );
+    gorgeTube(b, [x - 0.6, 1.6, z], [x + 0.6, 1.6, z], 2.4, GORGE_BRASS_DARK);
   }
   for (const x of [-half + 3, 0, half - 3]) {
-    worksBeam(b, [x, 3.4, z + 2.8], [x, -5, z + 0.5], 0.5, WORKS_IRON);
+    cableLine(b, [x, 3.4, z + 2.8], [x, -5, z + 0.5], 0.5, WORKS_IRON);
   }
 }
 
@@ -24249,11 +24277,11 @@ function worksDrop(b: LowPolyBuilder, part: PropPart) {
   const bit = GORGE_PROP.bits.drop;
   const { top, jet } = GORGE_PROP.drop;
   part(bit, 1, 0, () => {
-    b.prism([0, 1.8, 5], [0, 1.8, top], 1.8, 1.8, 6, GORGE_BRASS);
+    gorgeTube(b, [0, 1.8, 5], [0, 1.8, top], 1.8, GORGE_BRASS);
     for (const z of [30, 60, 90]) {
-      worksBeam(b, [0, 1.8, z], [0, -6, z], 0.6, WORKS_IRON);
+      cableLine(b, [0, 1.8, z], [0, -6, z], 0.6, WORKS_IRON);
     }
-    b.prism([0, 1.8, top - 0.6], [0, -8, top + 2], 1.8, 1.8, 6, GORGE_BRASS);
+    gorgeTube(b, [0, 1.8, top - 0.6], [0, -8, top + 2], 1.8, GORGE_BRASS);
     b.box([0, 2.6, -1], 5, 5, 7, 0, WORKS_IRON);
     disc(b, [0, 5.2, 3.2], 0, 1, 1.9, 8, GORGE_CHEVRON);
     b.prism([0, 3, 5.6], [0, jet[0], jet[1]], 0.5, 0.4, 4, GORGE_BRASS_DARK);
@@ -24266,7 +24294,7 @@ function worksValve(b: LowPolyBuilder, part: PropPart) {
   const bit = GORGE_PROP.bits.gauge;
   const top = GORGE_PROP.gaugeTop;
   part(bit, 1, 0, () => {
-    b.prism([0, 0, -2], [0, 0, 13], 1.2, 1.2, 6, GORGE_BRASS);
+    gorgeTube(b, [0, 0, -2], [0, 0, 13], 1.2, GORGE_BRASS);
     b.prism([-3.4, 0, 8], [3.4, 0, 8], 1, 1, 6, GORGE_BRASS_DARK);
     disc(b, [3.6, 0, 8], 1, 0, 2.2, 8, GORGE_CHEVRON);
     b.prism([0, 0, 13], [0, 0, top], 0.9, 0.5, 6, GORGE_BRASS);
@@ -24288,8 +24316,10 @@ function worksBoiler(b: LowPolyBuilder) {
     WORKS_COPPER,
     WORKS_COPPER_DARK
   );
+  // (its bands painted round it, 3f: no ledge)
   for (const x of [-4, 4]) {
-    b.prism([x, 0, 6.4], [x + 0.6, 0, 6.4], 4.5, 4.5, 8, GORGE_BRASS_DARK);
+    // (on the body's faces: a prism's, phase 0)
+    gorgeTube(b, [x, 0, 6.4], [x + 0.6, 0, 6.4], 4.25, GORGE_BRASS_DARK, 8, 0);
   }
   b.prism([dome[0], 0, 10], [dome[0], 0, 12.6], 1.8, 1.2, 6, GORGE_BRASS);
   b.prism(
@@ -24305,7 +24335,7 @@ function worksBoiler(b: LowPolyBuilder) {
     [stack[0], 0, stack[1]],
     1.1,
     0.9,
-    6,
+    8,
     WORKS_IRON_LIGHT,
     WORKS_SOOT
   );
@@ -24342,8 +24372,8 @@ function worksPiston(b: LowPolyBuilder, part: PropPart) {
 function worksVent(b: LowPolyBuilder) {
   const top = GORGE_PROP.ventTop;
   b.box([0, 0, -2], 4.4, 4.4, 3, 0, TUNNEL_STONE_DARK);
-  b.prism([0, 0, 1], [0, 0, top - 2], 1.5, 1.5, 6, WORKS_IRON_LIGHT);
-  b.prism([0, 0, 4], [0, 0, 5], 1.9, 1.9, 6, GORGE_BRASS);
+  gorgeTube(b, [0, 0, 1], [0, 0, top - 2], 1.5, WORKS_IRON_LIGHT);
+  gorgeTube(b, [0, 0, 4], [0, 0, 5], 1.9, GORGE_BRASS);
   b.prism([0, 0, top - 2], [0, 0, top], 1.5, 2.4, 6, WORKS_IRON, WORKS_SOOT);
 }
 
