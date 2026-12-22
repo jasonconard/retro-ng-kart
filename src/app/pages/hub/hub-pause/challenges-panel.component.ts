@@ -136,6 +136,7 @@ export class ChallengesPanelComponent {
 
   readonly regions = CARNET_REGIONS;
   readonly cosmetics = COSMETICS;
+  readonly english = computed(() => this.i18n.language() === "en");
   readonly coinsOf = MEDAL_COINS;
   readonly medalKeys: TextKey[] = ["ch.medal.1", "ch.medal.2", "ch.medal.3"];
   readonly icons = KIND_ICONS;

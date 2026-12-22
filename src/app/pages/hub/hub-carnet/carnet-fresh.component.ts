@@ -5,6 +5,7 @@ import {
   input,
 } from "@angular/core";
 import { CarnetService } from "../../../engine/hub/carnet/carnet.service";
+import { TranslatePipe } from "../../../shared/i18n/i18n.service";
 
 /**
  * « 2 nouveaux »: the notebook's pages found and not opened yet (the pause's line).
@@ -14,7 +15,13 @@ import { CarnetService } from "../../../engine/hub/carnet/carnet.service";
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: "app-carnet-fresh",
-  template: `{{ count() }}<span> nouveau{{ count() > 1 ? "x" : "" }}</span>`,
+  imports: [TranslatePipe],
+  template: `{{ count()
+    }}<span>
+      {{
+        (count() > 1 ? "island.carnet.freshMany" : "island.carnet.freshOne") | t
+      }}</span
+    >`,
   styles: `
     :host {
       flex: none;

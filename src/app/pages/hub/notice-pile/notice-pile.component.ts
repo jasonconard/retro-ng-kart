@@ -13,6 +13,8 @@ import {
   ZoneCount,
 } from "../../../engine/hub/notices/notice.service";
 import { IconComponent } from "../../../menu/ui/icon.component";
+import { I18nService, TranslatePipe } from "../../../shared/i18n/i18n.service";
+import { noticeEn } from "./notice-en";
 
 /**
  * The notifications' pile (design « 2 · Pile »): at the left, under the place's name (a
@@ -24,7 +26,7 @@ import { IconComponent } from "../../../menu/ui/icon.component";
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: "app-notice-pile",
-  imports: [IconComponent],
+  imports: [IconComponent, TranslatePipe],
   templateUrl: "./notice-pile.component.html",
   styleUrls: ["./notice-pile.component.scss"],
   host: { "[class.paused]": "notices.paused()" },
@@ -32,6 +34,7 @@ import { IconComponent } from "../../../menu/ui/icon.component";
 export class NoticePileComponent {
   readonly notices = inject(NoticeService);
   private readonly carnet = inject(CarnetService);
+  private readonly i18n = inject(I18nService);
   private readonly glass = viewChild<ElementRef<HTMLElement>>("glass");
 
   constructor() {
@@ -93,6 +96,11 @@ export class NoticePileComponent {
       default:
         return "paw-print";
     }
+  }
+
+  /** A notice's text in the chosen language (written in French by its service) */
+  say(text: string): string {
+    return this.i18n.language() === "en" ? noticeEn(text) : text;
   }
 
   /** A bar's share (%) */

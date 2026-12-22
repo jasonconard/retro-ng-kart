@@ -6,23 +6,25 @@
       aria-labelledby="update-title"
       (click)="$event.stopPropagation()"
     >
-      <h3 id="update-title">Mise à jour prête</h3>
+      <h3 id="update-title">{{ "island.update.title" | t }}</h3>
       <p>
         @if (update.next()) {
-          La version <b>{{ update.next() }}</b> du jeu est téléchargée (tu as la
-          {{ update.current }}).
+          <span
+            [innerHTML]="
+              'island.update.version'
+                | t: { next: update.next()!, current: update.current }
+            "
+          ></span>
         } @else {
-          Une nouvelle version du jeu est téléchargée (tu as la
-          {{ update.current }}).
+          {{ "island.update.versionUnknown" | t: { current: update.current } }}
         }
       </p>
       <p class="hint">
-        Le jeu redémarre pour l'utiliser. Plus tard : elle sera là au prochain
-        lancement, ou depuis les paramètres.
+        {{ "island.update.hint" | t }}
       </p>
       <div class="actions">
         <button class="later" type="button" data-sfx="back" (click)="later()">
-          Plus tard
+          {{ "island.update.later" | t }}
         </button>
         <button
           class="restart"
@@ -30,7 +32,7 @@
           data-sfx="confirm"
           (click)="restart()"
         >
-          Redémarrer
+          {{ "island.update.restart" | t }}
         </button>
       </div>
     </div>

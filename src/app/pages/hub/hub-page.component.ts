@@ -1,4 +1,10 @@
 import {
+  I18nService,
+  TextKey,
+  TranslatePipe,
+} from "../../shared/i18n/i18n.service";
+import { weatherNameIn } from "../../engine/hub/weather/hub-weather-catalog";
+import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
@@ -126,10 +132,24 @@ export const TOUCH_ROW = { base: 64 + 12 + 84, item: 64 + 12, emote: 48 + 12 };
  * FREIN); its host lost, a guest's banner counts down.
  */
 /** A site's kind, over its name (« Village », « Arène »…) */
-const SITE_KINDS: Record<string, string> = {
-  arena: "Arène",
-  village: "Village",
-  place: "Lieu",
+const SITE_KINDS: Record<string, TextKey> = {
+  arena: "island.map.kind.arena",
+  village: "island.map.kind.town",
+  place: "island.map.kind.place",
+};
+
+/** The island engine's French texts shown here (hub.service.ts), their keys */
+const ENGINE_TEXTS: Record<string, TextKey> = {
+  "Préparation du rendu": "island.load.render",
+  "Lecture de l'île": "island.load.reading",
+  "Relief, lieux et circuits": "island.load.relief",
+  "Le sol autour du kart": "island.load.ground",
+  "Construction du décor": "island.load.scenery",
+  "Arrivée du kart": "island.load.kart",
+  "Les environs": "island.load.around",
+  "Textures du sol": "island.load.textures",
+  "L'île n'a pas pu être chargée.": "island.load.error",
+  "Rendu WebGPU perdu : l'île repasse en WebGL 2": "island.load.webgpuLost",
 };
 
 @Component({
@@ -162,6 +182,7 @@ const SITE_KINDS: Record<string, string> = {
     HubHostLostComponent,
     HubRaceCallComponent,
     HubRaceLobbyComponent,
+    TranslatePipe,
   ],
   host: {
     "(document:keydown)": "onKey($event)",
@@ -170,6 +191,7 @@ const SITE_KINDS: Record<string, string> = {
 })
 export class HubPageComponent implements OnDestroy {
   readonly hub = inject(HubService);
+  private readonly i18n = inject(I18nService);
   private router = inject(Router);
   private menuMusic = inject(MenuMusicService);
   private drivers = inject(DriverService);
@@ -408,10 +430,10 @@ export class HubPageComponent implements OnDestroy {
     // (a touch screen has no site's pill: the place's kind over its name, top left)
     const kind =
       hud.site && this.showTouch() && !this.hub.raceHud()
-        ? (SITE_KINDS[hud.site.kind] ?? "Circuit")
+        ? this.i18n.t(SITE_KINDS[hud.site.kind] ?? "island.map.kind.circuit")
         : null;
     return {
-      eyebrow: kind ?? (hud.site ? hud.biome : "Île n°1"),
+      eyebrow: kind ?? (hud.site ? hud.biome : this.i18n.t("island.islandOne")),
       name: hud.site?.name ?? hud.biome,
     };
   });
@@ -422,9 +444,15 @@ export class HubPageComponent implements OnDestroy {
       return `${arenaGameName(race.battle.gameId ?? "battle")} · ${race.name}`;
     }
     if (race) {
-      return `Course · ${race.name} · Tour ${race.lap} / ${race.laps}`;
+      return this.i18n.t("island.pause.racePlace", {
+        name: race.name,
+        lap: race.lap,
+        laps: race.laps,
+      });
     }
-    return ["Île n°1", hud.biome, hud.clock].filter(Boolean).join(" · ");
+    return [this.i18n.t("island.islandOne"), hud.biome, hud.clock]
+      .filter(Boolean)
+      .join(" · ");
   });
   /** A race's or a battle's pause (« Pause · en course », « 9 · Pause en arène ») */
   readonly racePause = computed<PauseInfo | null>(() => {
@@ -464,11 +492,11 @@ export class HubPageComponent implements OnDestroy {
   /** Giving up a race: what it does (a race together: the host's ends it for all) */
   private raceGiveUp(): string {
     if (!this.hub.onlineRacing()) {
-      return "Abandonner : retour à l'île, là où la course a été lancée.";
+      return this.i18n.t("island.pause.giveUpSolo");
     }
     return this.multi.role() === "host"
-      ? "Abandonner : la course s'arrête pour tout le monde."
-      : "La course continue pour les autres.";
+      ? this.i18n.t("island.pause.giveUpHost")
+      : this.i18n.t("race.together");
   }
 
   /** A challenge's pause: its name, its note */
@@ -476,11 +504,11 @@ export class HubPageComponent implements OnDestroy {
     const run = this.challenges.run();
     return run
       ? {
-          eyebrow: "Défi en pause",
+          eyebrow: this.i18n.t("ch.pause"),
           title: run.challenge.name,
           chips: [],
           recap: null,
-          note: "Le défi s'arrête, tu restes où tu es.",
+          note: this.i18n.t("ch.giveUpSub"),
         }
       : null;
   });
@@ -492,15 +520,36 @@ export class HubPageComponent implements OnDestroy {
       return {
         eyebrow: race.battle
           ? arenaGameName(race.battle.gameId ?? "battle")
-          : `Tour ${race.lap} / ${race.laps}`,
+          : this.i18n.t("island.pause.lap", { lap: race.lap, laps: race.laps }),
         name: race.name,
       };
     }
     return {
       eyebrow: [hud.biome, hud.clock].filter(Boolean).join(" · "),
-      name: hud.site?.name ?? "Île n°1",
+      name: hud.site?.name ?? this.i18n.t("island.islandOne"),
     };
   });
+
+  /**
+   * A text of the island's engine (the loading's steps, its error, the renderer's
+   * notice: hub.service.ts writes them in French) in the language shown
+   */
+  engineText(text: string): string {
+    if (this.i18n.language() !== "en") {
+      return text;
+    }
+    const materials = /^Préparation des matériaux · (.+)$/.exec(text);
+    if (materials) {
+      return this.i18n.t("island.load.materials", { n: materials[1] });
+    }
+    const key = ENGINE_TEXTS[text];
+    return key ? this.i18n.t(key) : text;
+  }
+
+  /** A weather's (or the wind's) name in the language shown */
+  weatherWord(name: string): string {
+    return weatherNameIn(name, this.i18n.language());
+  }
 
   /** The loading bar's share, as a whole percentage */
   percent(value: number) {
@@ -924,7 +973,10 @@ export class HubPageComponent implements OnDestroy {
     if (this.hub.loading() || this.hub.error()) {
       return;
     }
-    this.viewLabel.set(this.hub.cycleView());
+    this.hub.cycleView();
+    this.viewLabel.set(
+      this.i18n.t(`island.view.${this.hub.view()}` as TextKey)
+    );
     clearTimeout(this.viewLabelTimer);
     this.viewLabelTimer = window.setTimeout(
       () => this.viewLabel.set(null),

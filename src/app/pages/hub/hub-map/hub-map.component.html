@@ -3,7 +3,7 @@
     #frame
     class="frame"
     tabindex="0"
-    aria-label="Carte : glisser pour déplacer, pincer ou molette pour zoomer, toucher pour viser"
+    [attr.aria-label]="'island.map.frameLabel' | t"
     (pointerdown)="down($event)"
     (pointermove)="move($event)"
     (pointerup)="up($event)"
@@ -140,7 +140,7 @@
       <div
         class="cluster-list ctl"
         role="menu"
-        aria-label="Repères à cet endroit"
+        [attr.aria-label]="'island.map.clusterLabel' | t"
         [style.left.px]="cp[0]"
         [style.top.px]="cp[1]"
       >
@@ -176,12 +176,12 @@
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5" />
             </svg>
-            <span>Filtres</span>
+            <span>{{ "island.map.filters" | t }}</span>
           </span>
           <button
             class="legend-close"
             type="button"
-            aria-label="Fermer les filtres"
+            [attr.aria-label]="'island.map.closeFilters' | t"
             [attr.aria-expanded]="true"
             (click)="legendOpen.set(false)"
           >
@@ -190,7 +190,7 @@
             </svg>
           </button>
         </div>
-        @for (k of kinds; track k.kind) {
+        @for (k of kinds(); track k.kind) {
           <label class="filter" [class.off]="hidden().has(k.kind)">
             <input
               type="checkbox"
@@ -217,14 +217,14 @@
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5" />
         </svg>
-        <span>Filtres</span>
+        <span>{{ "island.map.filters" | t }}</span>
       </button>
     }
 
     <!-- An online party: the players, « Y aller » near one of them -->
     @if (players().length > 0) {
-      <aside class="players ctl" aria-label="Joueurs">
-        <span class="eyebrow">Joueurs</span>
+      <aside class="players ctl" [attr.aria-label]="'island.map.players' | t">
+        <span class="eyebrow">{{ "island.map.players" | t }}</span>
         @for (spot of players(); track spot.id) {
           <div class="who">
             <i [style.background]="spot.color"></i>
@@ -233,17 +233,17 @@
               type="button"
               data-sfx="confirm"
               [disabled]="busy()"
-              [attr.aria-label]="'Aller près de ' + spot.name"
+              [attr.aria-label]="'island.side.goNear' | t: { name: spot.name }"
               (click)="goTo(spot)"
             >
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M3 11l18-8-8 18-2-8z" />
               </svg>
-              Y aller
+              {{ "island.side.go" | t }}
             </button>
           </div>
         }
-        <span class="note">« Y aller » te téléporte près de lui.</span>
+        <span class="note">{{ "island.map.goNote" | t }}</span>
       </aside>
     }
 
@@ -258,7 +258,7 @@
         <button
           type="button"
           class="copy"
-          aria-label="Copier les coordonnées du kart"
+          [attr.aria-label]="'island.map.copyLabel' | t"
           (click)="copyKart()"
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -267,7 +267,9 @@
               d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"
             />
           </svg>
-          <span class="copy-word">{{ copied() ? "Copié" : "Copier" }}</span>
+          <span class="copy-word">{{
+            (copied() ? "island.map.copied" : "island.map.copy") | t
+          }}</span>
         </button>
       </div>
     }
@@ -278,18 +280,26 @@
 
     <div class="zoom ctl">
       <span class="level">{{ zoomLabel() }}</span>
-      <button type="button" aria-label="Zoomer" (click)="zoomBy(1.6)">
+      <button
+        type="button"
+        [attr.aria-label]="'island.map.zoomIn' | t"
+        (click)="zoomBy(1.6)"
+      >
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M12 5v14M5 12h14" />
         </svg>
       </button>
-      <button type="button" aria-label="Dézoomer" (click)="zoomBy(1 / 1.6)">
+      <button
+        type="button"
+        [attr.aria-label]="'island.map.zoomOut' | t"
+        (click)="zoomBy(1 / 1.6)"
+      >
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /></svg>
       </button>
       <button
         class="recentre"
         type="button"
-        aria-label="Recentrer sur le kart"
+        [attr.aria-label]="'island.map.recentre' | t"
         (click)="recentre()"
       >
         <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -307,7 +317,9 @@
         [style.left.px]="tb.left"
         [style.top.px]="tb.top"
       >
-        <span class="eyebrow">Défi suivi · {{ tb.region }}</span>
+        <span class="eyebrow"
+          >{{ "island.side.tracked" | t }} · {{ tb.region }}</span
+        >
         <b>{{ tb.challenge.name }}</b>
         <span class="detail">{{ tb.detail }}</span>
         <button
@@ -320,7 +332,7 @@
           @if (padActive()) {
             <app-pad-button glyph="A" />
           }
-          Voyage rapide
+          {{ "ch.travel" | t }}
           @if (tb.distance) {
             · {{ tb.distance }}
           }
@@ -347,7 +359,10 @@
           </span>
         } @else {
           <span class="eyebrow">{{
-            targetState() === "water" ? "De l'eau ici" : "Destination"
+            (targetState() === "water"
+              ? "island.map.water"
+              : "island.map.destination"
+            ) | t
           }}</span>
         }
         @if (t.poi; as poi) {
@@ -368,7 +383,9 @@
             }
           </div>
           <span class="coords">{{
-            c.record ? "Ton record : " + c.record : "Pas encore tenté"
+            c.record
+              ? ("island.map.yourRecord" | t: { value: c.record })
+              : ("ch.noRecord" | t)
           }}</span>
         } @else {
           <span class="coords">x {{ coord(t.x) }} · y {{ coord(t.y) }}</span>
@@ -376,15 +393,14 @@
         @if (targetState() === "water" && !aimedChallenge()) {
           <p class="note">
             @if (prelude.active()) {
-              Termine le prélude pour quitter la cuvette.
+              {{ "island.map.preludeNote" | t }}
             } @else {
-              Le kart ne peut pas aller là (eau ou hors de l'île).
+              {{ "island.map.waterNote" | t }}
             }
             @if (nearest(); as n) {
-              Point terrestre le plus proche : x {{ coord(n.x) }} · y
-              {{ coord(n.y) }} (point jaune).
+              {{ "island.map.nearest" | t: { x: coord(n.x), y: coord(n.y) } }}
             } @else {
-              Recherche du point terrestre le plus proche…
+              {{ "island.map.searching" | t }}
             }
           </p>
         }
@@ -405,11 +421,12 @@
               <app-pad-button glyph="A" />
             }
             {{
-              aimedChallenge()
-                ? "Voyage rapide"
+              (aimedChallenge()
+                ? "ch.travel"
                 : targetState() === "water"
-                  ? "Aller au plus proche"
-                  : "Se téléporter ici"
+                  ? "island.map.goNearest"
+                  : "island.map.teleport"
+              ) | t
             }}
           </button>
           @if (aimedChallenge(); as c) {
@@ -419,14 +436,14 @@
               [attr.aria-pressed]="c.tracked"
               (click)="toggleTrack(c.challenge)"
             >
-              {{ c.tracked ? "Ne plus suivre" : "Suivre" }}
+              {{ (c.tracked ? "island.map.unfollow" : "ch.follow") | t }}
             </button>
           }
           <button class="cancel" type="button" (click)="cancelAim()">
             @if (padActive()) {
               <app-pad-button glyph="B" />
             }
-            Annuler
+            {{ "options.cancel" | t }}
           </button>
         </div>
       </section>
