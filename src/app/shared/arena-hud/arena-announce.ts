@@ -1,4 +1,5 @@
 import { ArenaHudState } from "../../engine/arena/arena-hud";
+import { HudTr, hudFr } from "../i18n/areas/hud-text";
 
 /**
  * The arena's announcements (the Pencil board « 8 · Annonces par jeu »): one at a
@@ -23,10 +24,14 @@ export interface Announcement {
 /** An announcement stays this long (ms) */
 export const ANNOUNCE_TIME = 3000;
 
-/** What has just happened between two states of the HUD (null: nothing to say) */
+/**
+ * What has just happened between two states of the HUD (null: nothing to say), told
+ * in the player's language (`t`: French by default)
+ */
 export function announce(
   prev: ArenaHudState | null,
-  next: ArenaHudState
+  next: ArenaHudState,
+  t: HudTr = hudFr
 ): Announcement | null {
   if (!prev || prev.game !== next.game) {
     return null;
@@ -41,13 +46,13 @@ export function announce(
           ? {
               id: "battle-ko",
               icon: "eye",
-              text: "K.O. · tu regardes la fin",
+              text: t("hud.news.koWatch"),
               tone: "white",
             }
           : {
               id: `battle-hit-${next.hearts}`,
               icon: "heart-crack",
-              text: "Touché · −1 cœur",
+              text: t("hud.news.hit"),
               tone: "red",
             };
       }
@@ -55,7 +60,7 @@ export function announce(
         return {
           id: "battle-last",
           icon: "crown",
-          text: "Dernier debout !",
+          text: t("hud.news.lastStanding"),
           tone: "gold",
         };
       }
@@ -64,7 +69,9 @@ export function announce(
         return {
           id: `battle-out-${next.lastOut}`,
           icon: "skull",
-          text: `${next.lastOut} K.O.${byYou ? " · par toi" : ""}`,
+          text: t(byYou ? "hud.news.outByYou" : "hud.news.out", {
+            name: next.lastOut,
+          }),
           tone: byYou ? "gold" : "white",
         };
       }
@@ -78,7 +85,7 @@ export function announce(
         return {
           id: "survival-out",
           icon: "flame",
-          text: "Météorite · éliminé",
+          text: t("hud.news.meteor"),
           tone: "red",
         };
       }
@@ -86,7 +93,7 @@ export function announce(
         return {
           id: `survival-left-${next.left}`,
           icon: "users",
-          text: `Plus que ${next.left} en lice`,
+          text: t("hud.news.left", { n: next.left }),
           tone: "white",
         };
       }
@@ -100,7 +107,7 @@ export function announce(
         return {
           id: "bomb-boom",
           icon: "flame",
-          text: `Boum ! ${next.exploded} perd`,
+          text: t("hud.news.boom", { name: next.exploded }),
           tone: "white",
         };
       }
@@ -111,7 +118,7 @@ export function announce(
           return {
             id: "bomb-mine",
             icon: "bomb",
-            text: "Tu as la bombe",
+            text: t("hud.news.bombMine"),
             tone: "red",
           };
         }
@@ -119,7 +126,7 @@ export function announce(
           return {
             id: `bomb-passed-${has.name}`,
             icon: "zap",
-            text: `Bombe passée à ${has.name}`,
+            text: t("hud.news.bombPassed", { name: has.name }),
             tone: "gold",
           };
         }
@@ -134,8 +141,10 @@ export function announce(
         return {
           id: "virus-mine",
           icon: "biohazard",
-          text: next.byPotion ? "Contaminé par la potion !" : "Contaminé !",
-          short: "Contaminé !",
+          text: next.byPotion
+            ? t("hud.news.infectedPotion")
+            : t("hud.news.infected"),
+          short: t("hud.news.infected"),
           tone: "green",
         };
       }
@@ -143,8 +152,8 @@ export function announce(
         return {
           id: "virus-potion",
           icon: "flask-conical",
-          text: "Potion : lance-la, sa flaque contamine",
-          short: "Potion : sa flaque contamine",
+          text: t("hud.news.potion"),
+          short: t("hud.news.potionShort"),
           tone: "green",
         };
       }
@@ -156,7 +165,12 @@ export function announce(
         return {
           id: `virus-left-${next.healthy}`,
           icon: "users",
-          text: `Plus que ${next.healthy} sain${next.healthy > 1 ? "s" : ""}`,
+          text: t(
+            next.healthy > 1
+              ? "hud.news.healthyLeft.many"
+              : "hud.news.healthyLeft.one",
+            { n: next.healthy }
+          ),
           tone: "green",
         };
       }
@@ -175,14 +189,14 @@ export function announce(
           ? {
               id: `zone-mine-${points}`,
               icon: "plus",
-              text: `Tu marques · ${score}`,
+              text: t("hud.news.youScore", { score }),
               tone: "gold",
-              big: { eyebrow: "Zone prise", value: "+1" },
+              big: { eyebrow: t("hud.news.zoneTaken"), value: "+1" },
             }
           : {
               id: `zone-${by.name}-${points}`,
               icon: "plus",
-              text: `${by.name} marque · ${score}`,
+              text: t("hud.news.scores", { name: by.name, score }),
               tone: "white",
             };
       }
@@ -197,7 +211,7 @@ export function announce(
         return {
           id: `flag-blues-${blues}`,
           icon: "trophy",
-          text: `Prise ! Bleus ${blues} – ${reds}`,
+          text: t("hud.news.bluesCapture", { blues, reds }),
           tone: "blue",
         };
       }
@@ -205,7 +219,7 @@ export function announce(
         return {
           id: `flag-reds-${reds}`,
           icon: "trophy",
-          text: `Prise des rouges · ${blues} – ${reds}`,
+          text: t("hud.news.redsCapture", { blues, reds }),
           tone: "red",
         };
       }
@@ -213,7 +227,7 @@ export function announce(
         return {
           id: "flag-mine",
           icon: "flag",
-          text: "Tu as le drapeau",
+          text: t("hud.news.flagMine"),
           tone: "gold",
         };
       }
@@ -221,7 +235,7 @@ export function announce(
         return {
           id: "flag-stolen",
           icon: "siren",
-          text: "Ton drapeau est volé !",
+          text: t("hud.news.flagStolen"),
           tone: "red",
         };
       }
@@ -229,7 +243,7 @@ export function announce(
         return {
           id: "flag-home",
           icon: "undo-2",
-          text: "Drapeau rendu à sa base",
+          text: t("hud.news.flagHome"),
           tone: "white",
         };
       }
@@ -246,8 +260,8 @@ export function announce(
         return {
           id: `paint-blues-${blues}`,
           icon: "trophy",
-          text: `Les bleus passent devant · ${blues} %`,
-          short: "Les bleus devant",
+          text: t("hud.news.bluesLead", { n: blues }),
+          short: t("hud.news.bluesLeadShort"),
           tone: "blue",
         };
       }
@@ -255,8 +269,8 @@ export function announce(
         return {
           id: `paint-reds-${reds}`,
           icon: "siren",
-          text: `Les rouges passent devant · ${reds} %`,
-          short: "Les rouges devant",
+          text: t("hud.news.redsLead", { n: reds }),
+          short: t("hud.news.redsLeadShort"),
           tone: "red",
         };
       }
@@ -268,7 +282,8 @@ export function announce(
 /** The game's lasting state under the timer, when nothing is announced */
 export function standing(
   state: ArenaHudState,
-  timeLeft: string | null
+  timeLeft: string | null,
+  t: HudTr = hudFr
 ): Announcement | null {
   switch (state.game) {
     case "survival":
@@ -276,8 +291,8 @@ export function standing(
         ? {
             id: "survival-outside",
             icon: "shrink",
-            text: "Hors de la zone : les météorites te visent",
-            short: "Hors de la zone !",
+            text: t("hud.news.outside"),
+            short: t("hud.news.outsideShort"),
             tone: "red",
           }
         : null;
@@ -286,13 +301,15 @@ export function standing(
         ? {
             id: "virus-infected",
             icon: "biohazard",
-            text: "Contaminé !",
+            text: t("hud.news.infected"),
             tone: "green",
           }
         : {
             id: "virus-healthy",
             icon: "shield",
-            text: timeLeft ? `Tu es sain · tiens ${timeLeft}` : "Tu es sain",
+            text: timeLeft
+              ? t("hud.news.healthyHold", { time: timeLeft })
+              : t("hud.news.healthy"),
             tone: "white",
           };
     case "zone":
@@ -300,7 +317,7 @@ export function standing(
         ? {
             id: "zone-open",
             icon: "zap",
-            text: "Fonce dans la zone !",
+            text: t("hud.news.zoneOpen"),
             tone: "cyan",
           }
         : null;
@@ -309,8 +326,8 @@ export function standing(
         return {
           id: "paint-own",
           icon: "paint-roller",
-          text: "Sur ta peinture · vitesse +",
-          short: "Ta peinture · vitesse +",
+          text: t("hud.news.ownPaint"),
+          short: t("hud.news.ownPaintShort"),
           tone: "paint",
         };
       }
@@ -318,8 +335,8 @@ export function standing(
         ? {
             id: "paint-rival",
             icon: "paint-roller",
-            text: "Sur la peinture rouge · vitesse −",
-            short: "Peinture rouge · vitesse −",
+            text: t("hud.news.rivalPaint"),
+            short: t("hud.news.rivalPaintShort"),
             tone: "red",
           }
         : null;
@@ -329,8 +346,8 @@ export function standing(
         return {
           id: "flag-blocked",
           icon: "flag",
-          text: "Ton drapeau est volé · récupère-le d'abord",
-          short: "Récupère ton drapeau",
+          text: t("hud.news.flagBlocked"),
+          short: t("hud.news.flagBlockedShort"),
           tone: "red",
         };
       }
@@ -338,8 +355,8 @@ export function standing(
         ? {
             id: "flag-carrying",
             icon: "flag",
-            text: "Tu as le drapeau · ramène-le à ta base",
-            short: "Ramène le drapeau",
+            text: t("hud.news.flagCarrying"),
+            short: t("hud.news.flagCarryingShort"),
             tone: "gold",
           }
         : null;

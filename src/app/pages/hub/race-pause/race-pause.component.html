@@ -19,22 +19,28 @@
 } @else {
   <section class="card" [class.arena]="!!info().recap">
     <div class="info">
-      <span class="eyebrow">{{ info().eyebrow }}</span>
+      <span class="eyebrow">{{ say(info().eyebrow, info().eyebrowSaid) }}</span>
       <h2>{{ info().title }}</h2>
       @if (info().chips.length > 0) {
         <ul class="chips">
           @for (chip of info().chips; track $index) {
             <li class="chip">
-              <app-icon [name]="chip.icon" /><span>{{ chip.text }}</span>
+              <app-icon [name]="chip.icon" /><span>{{
+                say(chip.text, chip.said)
+              }}</span>
             </li>
           }
         </ul>
       }
       @if (info().recap; as recap) {
         <div class="recap">
-          <span class="recap-title">{{ recap.title }}</span>
+          <span class="recap-title">{{
+            say(recap.title, recap.titleSaid)
+          }}</span>
           @for (rule of recap.rules; track $index) {
-            <p class="rule"><app-icon [name]="rule.icon" />{{ rule.text }}</p>
+            <p class="rule">
+              <app-icon [name]="rule.icon" />{{ say(rule.text, rule.said) }}
+            </p>
           }
         </div>
       }
@@ -57,7 +63,7 @@
       }
     </div>
     @if (info().note; as note) {
-      <p class="note">{{ note }}</p>
+      <p class="note">{{ say(note, info().noteSaid) }}</p>
     }
   </section>
 }

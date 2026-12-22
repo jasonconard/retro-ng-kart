@@ -22,52 +22,38 @@ import { StartGaugeComponent } from "../../../shared/start-gauge/start-gauge.com
 import { IconComponent } from "../../../menu/ui/icon.component";
 import { heartsShown } from "../../../shared/hearts-arc/hearts-arc";
 import { HeartsArcComponent } from "../../../shared/hearts-arc/hearts-arc.component";
+import { fightTexts } from "../../../engine/hub/boss/boss-catalog-en";
+import { BUBBLES } from "../../../engine/hub/boss/wukong";
+import { I18nService, TranslatePipe } from "../../../shared/i18n/i18n.service";
+import type { HudKey } from "../../../shared/i18n/areas/hud-text";
 
 export { HEART_BURST_TIME } from "../../../shared/hearts-arc/hearts-arc";
 
-const NOTICES: Record<NonNullable<HubRaceHud["notice"]>, string> = {
-  missed: "Retour dans l'arène",
-  offroad: "Coincé : retour dans l'arène",
-  dome: "Hors du dôme : retour dans l'arène",
-  water: "À l'eau : retour dans l'arène",
-  fall: "Chute : retour dans l'arène",
+const NOTICES: Record<NonNullable<HubRaceHud["notice"]>, HudKey> = {
+  missed: "hud.arenaNotice.missed",
+  offroad: "hud.arenaNotice.offroad",
+  dome: "hud.arenaNotice.dome",
+  water: "hud.arenaNotice.water",
+  fall: "hud.arenaNotice.fall",
 };
 
-/** Each boss's phases' banners as they begin (the first: none) */
-const PHASE_BANNERS: Readonly<
-  Record<string, readonly { title: string; text: string }[]>
-> = {
-  "sand-serpent": [
-    { title: "", text: "" },
-    {
-      title: "PHASE 2 !",
-      text: "Alerte au sol plus courte · plus de rochers",
-    },
-    {
-      title: "PHASE 3 !",
-      text: "Enragé : alerte éclair · sauts en série · pluie de rochers",
-    },
-  ],
-  wukong: [
-    { title: "", text: "" },
-    {
-      title: "PHASE 2 !",
-      text: "Bâton levé = coup en arc · 3 éclairs à la fois",
-    },
-    {
-      title: "PHASE 3 !",
-      text: "Regard féroce : braises · pics de roche · il se pose au sol",
-    },
-    {
-      title: "PHASE 4 !",
-      text: "3 Wukong, un seul vrai · rochers explosifs · plus rapides",
-    },
-  ],
+/** Wukong's help bubbles (wukong.ts BUBBLES), their keys by their French text */
+const BUBBLE_KEYS = new Map<string, HudKey>(
+  Object.entries(BUBBLES).map(([id, text]) => [
+    text,
+    `hud.boss.bubble.${id}` as HudKey,
+  ])
+);
+
+/** Each boss's phases' banners' texts as they begin (the first: none) */
+const PHASE_BANNERS: Readonly<Record<string, readonly (HudKey | null)[]>> = {
+  "sand-serpent": [null, "hud.boss.serpent.2", "hud.boss.serpent.3"],
+  wukong: [null, "hud.boss.wukong.2", "hud.boss.wukong.3", "hud.boss.wukong.4"],
 };
 
 /** Each boss's phases' tags on its gauge (none: « ENRAGÉ » on the last) */
-const PHASE_TAGS: Readonly<Record<string, readonly string[]>> = {
-  wukong: ["", "", "FÉROCE", "CLONES"],
+const PHASE_TAGS: Readonly<Record<string, readonly (HudKey | null)[]>> = {
+  wukong: [null, null, "hud.boss.fierce", "hud.boss.clones"],
 };
 
 /** The « Touchable » sights at most (Wukong and his two clones) */
@@ -113,6 +99,7 @@ export function bossTime(ms: number): string {
     IconComponent,
     NgTemplateOutlet,
     HeartsArcComponent,
+    TranslatePipe,
   ],
   host: {
     "[class.enraged]": "enraged() && !boss().outcome",
@@ -121,6 +108,7 @@ export function bossTime(ms: number): string {
 })
 export class BossHudComponent {
   private readonly hub = inject(HubService);
+  private readonly i18n = inject(I18nService);
 
   readonly hud = input.required<HubRaceHud>();
   /** The victory's rewards (null: not told yet) */
@@ -145,6 +133,11 @@ export class BossHudComponent {
 
   readonly boss = computed(() => this.hud().boss!);
   readonly info = computed(() => bossInfo(this.boss().id));
+  /** Its card's and its defeat's texts in the player's language */
+  readonly texts = computed(() => {
+    const info = this.info();
+    return info ? fightTexts(info, this.i18n.language()) : null;
+  });
   /** The card: shown while counting down */
   readonly showIntro = computed(() => {
     const countdown = this.hud().countdown;
@@ -161,12 +154,14 @@ export class BossHudComponent {
   readonly phases = computed(() => this.boss().phases);
   readonly enraged = computed(() => this.phase() >= this.phases() - 1);
   readonly phaseLabel = computed(() => {
+    const own = PHASE_TAGS[this.boss().id]?.[this.phase()];
     const tag =
-      PHASE_TAGS[this.boss().id]?.[this.phase()] ??
-      (this.enraged() ? "ENRAGÉ" : "");
-    return (
-      `PHASE ${this.phase() + 1}/${this.phases()}` + (tag ? ` · ${tag}` : "")
-    );
+      own === undefined ? (this.enraged() ? "hud.boss.enraged" : null) : own;
+    const label = this.i18n.t("hud.boss.phase", {
+      n: this.phase() + 1,
+      total: this.phases(),
+    });
+    return tag ? `${label} · ${this.i18n.t(tag)}` : label;
   });
   /** The phases' notches (% of the gauge), crossed or not */
   readonly notches = computed(() =>
@@ -176,9 +171,11 @@ export class BossHudComponent {
     }))
   );
   /** Its help bubble over its head (placed by the hub), null: none */
-  readonly bubble = computed(() =>
-    this.boss().outcome ? null : this.boss().bubble
-  );
+  readonly bubble = computed(() => {
+    const text = this.boss().outcome ? null : this.boss().bubble;
+    const key = text ? BUBBLE_KEYS.get(text) : undefined;
+    return key ? this.i18n.t(key) : text;
+  });
   /** Its card's picture (assets/img/boss/<id>.jpg) */
   readonly picture = computed(
     () => `url("/assets/img/boss/${this.boss().id}.jpg")`
@@ -189,11 +186,9 @@ export class BossHudComponent {
   );
   readonly notice = computed(() => {
     const notice = this.hud().notice;
-    return notice ? NOTICES[notice] : null;
+    return notice ? this.i18n.t(NOTICES[notice]) : null;
   });
   readonly radar = computed(() => this.boss().radar);
-  /** Its clone's tag's text (placed by the hub: « CLONE · disparaît 10 s ») */
-  readonly tagText = "CLONE · disparaît 10 s";
   /** The banner of the phase that just began (null: none now) */
   readonly banner = signal<{
     phase: number;
@@ -243,12 +238,12 @@ export class BossHudComponent {
           return;
         }
         shown = phase;
-        const banners = PHASE_BANNERS[this.boss().id] ?? [];
-        const text = banners[phase] ?? {
-          title: `PHASE ${phase + 1} !`,
-          text: "",
-        };
-        this.banner.set({ phase, ...text });
+        const key = PHASE_BANNERS[this.boss().id]?.[phase] ?? null;
+        this.banner.set({
+          phase,
+          title: this.i18n.t("hud.boss.phaseBanner", { n: phase + 1 }),
+          text: key ? this.i18n.t(key) : "",
+        });
         if (timer) {
           clearTimeout(timer);
         }

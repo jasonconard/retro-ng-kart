@@ -25,10 +25,10 @@
     <button
       class="retro-btn"
       type="button"
-      title="Échap"
+      [title]="'key.esc' | t"
       (click)="backToMenu()"
     >
-      Menu
+      {{ "hud.result.menu" | t }}
     </button>
   </div>
 }

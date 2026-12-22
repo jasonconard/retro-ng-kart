@@ -14,6 +14,7 @@ import { ControlsService } from "../../engine/services/controls.service";
 import { RaceService } from "../../engine/services/race.service";
 import { RaceResultComponent } from "./race-result/race-result.component";
 import { ScoresComponent } from "../scores/scores.component";
+import { TranslatePipe } from "../../shared/i18n/i18n.service";
 import { CircuitService } from "../../engine/services/circuit.service";
 import { RaceRecords, recordRace } from "../../engine/hub/race/race-rewards";
 
@@ -23,7 +24,7 @@ import { RaceRecords, recordRace } from "../../engine/hub/race/race-rewards";
   selector: "app-race-page",
   templateUrl: "./race-page.component.html",
   styleUrls: ["./race-page.component.scss"],
-  imports: [RaceComponent, RaceResultComponent, ScoresComponent],
+  imports: [RaceComponent, RaceResultComponent, ScoresComponent, TranslatePipe],
   host: {
     "[class.touch]": "isTouch",
     "(document:keydown.escape)": "backToMenu()",

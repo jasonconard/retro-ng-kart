@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from "@angular/core/testing";
+import { SettingsService } from "../../../shared/services/settings.service";
 import {
   HubArenaChoiceComponent,
   revealOffset,
@@ -62,6 +63,7 @@ describe("HubArenaChoiceComponent", () => {
         }),
       }),
     ]);
+    TestBed.inject(SettingsService).update({ language: "fr" });
     state = TestBed.inject(MenuStateService);
     fixture = TestBed.createComponent(HubArenaChoiceComponent);
     fixture.componentRef.setInput("arenaId", "rooftop-arena");

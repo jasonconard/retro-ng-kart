@@ -23,33 +23,14 @@ import { MenuStateService } from "../../../menu/menu-state.service";
 import { IconComponent } from "../../../menu/ui/icon.component";
 import { KeyCapComponent } from "../../../shared/pad-key/pad-key.component";
 import { MenuSfxService } from "../../../shared/services/menu-sfx.service";
+import { I18nService, TranslatePipe } from "../../../shared/i18n/i18n.service";
+import type { HudKey } from "../../../shared/i18n/areas/hud-text";
+import { arenaGameTexts, arenaSettingTexts } from "./arena-games-en";
 
-/** "la Bataille", "l'Épidémie", "le Drapeau" */
+/** "la Bataille", "l'Épidémie", "le Drapeau" (in French) */
 const ARTICLES: Partial<Record<ArenaGameInfo["id"], string>> = {
   virus: "l'",
   flag: "le ",
-};
-
-/** A game's rule in two words: its tile on a phone (the mock-up « 13 · Arènes ») */
-const TAGS: Record<ArenaGameInfo["id"], string> = {
-  battle: "1 objet = 1 cœur",
-  survival: "Météorites",
-  bomb: "Patate chaude",
-  virus: "Évite le vert",
-  zone: "Premier dedans",
-  flag: "2 équipes",
-  paint: "Peins le sol",
-};
-
-/** Its 3 rules as short chips (a phone in landscape) */
-const CHIPS: Record<ArenaGameInfo["id"], [string, string, string]> = {
-  battle: ["3 ou 5 cœurs", "1 objet = 1 cœur", "2 à 5 min"],
-  survival: ["Météorites", "Zone qui rétrécit", "Dernier en vie"],
-  bomb: ["10 s de mèche", "1 choc = passée", "Le moins gagne"],
-  virus: ["1 contact", "Potion = flaque", "2 à 5 min"],
-  zone: ["Zone au hasard", "Premier dedans", "5 points"],
-  flag: ["2 équipes", "Le drapeau", "3 prises"],
-  paint: ["2 équipes", "Ta couleur = vitesse", "Le plus peint"],
 };
 
 /**
@@ -111,12 +92,13 @@ const SETTING_ICONS: Record<string, string> = {
   selector: "app-hub-arena-choice",
   templateUrl: "./hub-arena-choice.component.html",
   styleUrls: ["./hub-arena-choice.component.scss"],
-  imports: [IconComponent, KeyCapComponent],
+  imports: [IconComponent, KeyCapComponent, TranslatePipe],
 })
 export class HubArenaChoiceComponent implements OnDestroy {
   private state = inject(MenuStateService);
   private sfx = inject(MenuSfxService);
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly i18n = inject(I18nService);
 
   /** The arena's id (ARENAS) */
   readonly arenaId = input.required<string>();
@@ -127,8 +109,14 @@ export class HubArenaChoiceComponent implements OnDestroy {
   readonly launched = output<void>();
   readonly closed = output<void>();
 
-  readonly games = ARENA_GAMES;
-  readonly game = this.state.arenaGameInfo;
+  /** The games, their texts in the player's language */
+  readonly shownGames = computed(() =>
+    ARENA_GAMES.map((game) => arenaGameTexts(game, this.i18n.language()))
+  );
+  /** The game chosen, its texts in the player's language */
+  readonly game = computed(() =>
+    arenaGameTexts(this.state.arenaGameInfo(), this.i18n.language())
+  );
   readonly values = this.state.arenaSettings;
   readonly driver = this.state.driver;
   readonly arena = computed<Place>(
@@ -147,21 +135,26 @@ export class HubArenaChoiceComponent implements OnDestroy {
     const rivals = ARENA_SETTINGS.find((setting) => setting.id === "rivals");
     const at = this.values()["rivals"] ?? (rivals?.options.length ?? 1) - 1;
     const count = Number(rivals?.options[at] ?? 7) + 1;
-    return [this.place(), `${count} pilotes`].filter(Boolean).join(" · ");
+    return [this.place(), this.i18n.t("hud.choice.drivers", { n: count })]
+      .filter(Boolean)
+      .join(" · ");
   });
   /** "Jeu 01 · Élimination" (and its objects, on a wide screen) */
   readonly eyebrow = computed(() => {
     const game = this.game();
-    return `Jeu ${this.index(game)} · ${game.kind}`;
+    return this.i18n.t("hud.choice.eyebrow", {
+      n: this.index(game),
+      kind: game.kind,
+    });
   });
   readonly itemsLabel = computed(() =>
-    this.game().items ? "Objets" : "Sans objets"
+    this.i18n.t(this.game().items ? "hud.choice.items" : "hud.choice.noItems")
   );
   readonly chips = computed(() => {
     const game = this.game();
     return game.rules.map((rule, i) => ({
       icon: rule.icon,
-      text: CHIPS[game.id][i],
+      text: this.i18n.t(`hud.chip.${game.id}.${i + 1}` as HudKey),
     }));
   });
   /** The settings' columns: 2 at most (a phone held upright: 3, or 2 × 2) */
@@ -174,7 +167,7 @@ export class HubArenaChoiceComponent implements OnDestroy {
   readonly settings = computed<Setting[]>(() =>
     ARENA_SETTINGS.filter((setting) =>
       this.game().settings.includes(setting.id)
-    )
+    ).map((setting) => arenaSettingTexts(setting, this.i18n.language()))
   );
   /** The setting ← → change */
   private readonly row = signal(0);
@@ -183,9 +176,14 @@ export class HubArenaChoiceComponent implements OnDestroy {
   );
   readonly launchLabel = computed(() => {
     const game = this.game();
-    const what = `${ARTICLES[game.id] ?? "la "}${game.name}`;
+    const what =
+      this.i18n.language() === "fr"
+        ? `${ARTICLES[game.id] ?? "la "}${game.name}`
+        : game.name;
     const host = this.proposeTo();
-    return host === null ? `Lancer ${what}` : `Proposer ${what} à ${host}`;
+    return host === null
+      ? this.i18n.t("hud.choice.launch", { what })
+      : this.i18n.t("hud.choice.proposeTo", { what, host });
   });
   /** The island's driver's portrait */
   readonly portrait = computed(
@@ -258,11 +256,13 @@ export class HubArenaChoiceComponent implements OnDestroy {
 
   /** "01".."06" */
   index(game: ArenaGameInfo): string {
-    return String(ARENA_GAMES.indexOf(game) + 1).padStart(2, "0");
+    const at = ARENA_GAMES.findIndex((info) => info.id === game.id);
+    return String(at + 1).padStart(2, "0");
   }
 
+  /** A game's rule in two words: its tile on a phone (the mock-up « 13 · Arènes ») */
   tag(game: ArenaGameInfo): string {
-    return TAGS[game.id];
+    return this.i18n.t(`hud.tag.${game.id}` as HudKey);
   }
 
   settingIcon(setting: Setting): string {
@@ -310,9 +310,9 @@ export class HubArenaChoiceComponent implements OnDestroy {
       case "ArrowDown": {
         event.preventDefault();
         const step = event.key === "ArrowDown" ? 1 : -1;
-        const count = this.games.length;
-        const at = this.games.indexOf(this.game());
-        this.select(this.games[(at + step + count) % count]);
+        const count = ARENA_GAMES.length;
+        const at = ARENA_GAMES.findIndex((game) => game.id === this.game().id);
+        this.select(ARENA_GAMES[(at + step + count) % count]);
         return;
       }
       case "ArrowLeft":

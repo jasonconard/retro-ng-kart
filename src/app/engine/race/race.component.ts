@@ -33,6 +33,8 @@ import { PowerSlotComponent } from "../../shared/power-slot/power-slot.component
 import { RaceFxComponent } from "../../shared/race-fx/race-fx.component";
 import { RacePauseComponent } from "../../pages/hub/race-pause/race-pause.component";
 import { PilotTagsComponent } from "../../shared/pilot-tags/pilot-tags.component";
+import { I18nService, TranslatePipe } from "../../shared/i18n/i18n.service";
+import { hudFr } from "../../shared/i18n/areas/hud-text";
 import {
   PauseInfo,
   racePauseInfo,
@@ -62,6 +64,7 @@ import {
     RaceFxComponent,
     RacePauseComponent,
     PilotTagsComponent,
+    TranslatePipe,
   ],
 })
 export class RaceComponent implements OnInit, OnDestroy {
@@ -83,7 +86,10 @@ export class RaceComponent implements OnInit, OnDestroy {
   public readonly race = this.raceService.race;
   public readonly isLoading = this.raceService.loading;
   /** The race prepared before its countdown: its label, how far (%) */
-  protected readonly prepLabel = computed(() => "Préparation de la course…");
+  private readonly i18n = inject(I18nService);
+  protected readonly prepLabel = computed(() =>
+    this.i18n.t("hud.race.preparing")
+  );
   protected readonly prepPercent = computed(() =>
     Math.round((this.gameService.preparing() ?? 0) * 100)
   );
@@ -149,7 +155,8 @@ export class RaceComponent implements OnInit, OnDestroy {
       position: this.position(),
       count: race.racers.length,
       time: this.time(),
-      note: "Abandonner : retour au menu, la course ne compte pas.",
+      note: hudFr("hud.race.giveUpMenu"),
+      noteSaid: { key: "hud.race.giveUpMenu" },
     });
   });
   public readonly padActive = this.pad.active;

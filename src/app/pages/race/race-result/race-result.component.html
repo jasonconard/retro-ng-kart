@@ -1,13 +1,16 @@
 <div class="result" animate.enter="result-enter">
   <h2 class="result-title">{{ title() }}</h2>
   <p class="result-position">
-    {{ result().position }}<sup>{{ result().position === 1 ? "er" : "e" }}</sup>
+    {{ result().position
+    }}<sup>{{ (result().position === 1 ? "hud.sup.1" : "hud.sup.n") | t }}</sup>
     @if (!battle()) {
       <span class="result-time">{{ result().raceTime | lapTime }}</span>
     }
   </p>
   @if (bestLap(); as bestLap) {
-    <p class="result-best">Meilleur tour : {{ bestLap | lapTime }}</p>
+    <p class="result-best">
+      {{ "hud.result.bestLap" | t: { time: bestLap | lapTime } }}
+    </p>
   }
 
   <ol class="result-standings">
@@ -21,9 +24,12 @@
               {{ standing.score }}
             } @else if (standing.hearts) {
               {{ standing.hearts }}
-              <img src="assets/img/ui/heart.png" alt="cœurs" />
+              <img
+                src="assets/img/ui/heart.png"
+                [attr.alt]="'hud.result.hearts' | t"
+              />
             } @else {
-              KO
+              {{ "hud.result.out" | t }}
             }
           </span>
         } @else {
@@ -37,16 +43,16 @@
 
   <div class="result-actions">
     <button class="retro-btn" type="button" (click)="menu.emit()">
-      {{ island() ? "Retour à l'île" : "Menu" }}
+      {{ (island() ? "hud.result.island" : "hud.result.menu") | t }}
     </button>
     @if (!island()) {
       <button class="retro-btn" type="button" (click)="changeDriver.emit()">
-        Pilote
+        {{ "hud.result.driver" | t }}
       </button>
     }
     @if (retryable()) {
       <button class="retro-btn primary" type="button" (click)="retry.emit()">
-        Rejouer
+        {{ "hud.result.retry" | t }}
       </button>
     }
   </div>

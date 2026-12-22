@@ -1,0 +1,63 @@
+import type { FightInfo } from "./boss-catalog";
+
+/** A fight's texts shown to the player (its card, its defeat, its notice) */
+type FightTexts = Pick<
+  FightInfo,
+  "tagline" | "boxes" | "weakness" | "defeat" | "tip"
+> & { noticeTitle?: string };
+
+/**
+ * The fights' texts in English, by id (boss-catalog.ts has them in French; the names,
+ * the places, the successes and the accessories stay as they are)
+ */
+const FIGHTS_EN: Readonly<Record<string, FightTexts>> = {
+  "sand-serpent": {
+    defeat: "THE SERPENT GOT YOU",
+    tagline:
+      "Guardian of the red dunes. It dives, bursts out… and spits rocks.",
+    boxes: "missiles, exploding rocks",
+    tip: "Purple zone = it will dive back there: wait for it with a missile, it has to come through.",
+  },
+  wukong: {
+    defeat: "THE MONKEY KING GOT YOU",
+    tagline:
+      "The monkey king of the bamboo grove. He flies, strikes… and multiplies.",
+    boxes: "mostly missiles, exploding rocks",
+    weakness: "when he lands",
+    noticeTitle: "A divine monkey challenges you…",
+    tip: "Items only hurt him when he's landed (bamboo, ground) or right after his staff strike. Phase 4: a clone you hit vanishes for 10 s, aim at the others!",
+  },
+  "prelude-range": {
+    defeat: "THE CANNON GOT YOU",
+    tagline:
+      "Lesson 3: shoot the targets, then shield yourself from the cannonballs.",
+    boxes: "missiles, then shields",
+    weakness: "the standing targets",
+    noticeTitle: "The shooting range is open",
+    tip: "A missile flies to the target on its own. Under a cannonball, turn on your shield just before it lands.",
+  },
+  gardien: {
+    defeat: "THE GUARDIAN GOT YOU",
+    tagline:
+      "A sandstone golem guards the tunnel. It charges, strikes… and throws rocks.",
+    boxes: "mostly missiles, exploding rocks",
+    weakness: "when it staggers",
+    noticeTitle: "The Guardian of the hollow awakens…",
+    tip: "Let it charge, drift aside: it smashes into the wall and staggers. Then items, or jump on it from a big ramp! Its fists raised: rush onto a small ramp to jump over the wave.",
+  },
+};
+
+/** A fight's texts in the player's language (French: the catalog's own) */
+export function fightTexts(info: FightInfo, language: "fr" | "en"): FightTexts {
+  const en = language === "en" ? FIGHTS_EN[info.id] : undefined;
+  return en
+    ? { ...en, weakness: info.weakness && (en.weakness ?? info.weakness) }
+    : {
+        tagline: info.tagline,
+        boxes: info.boxes,
+        weakness: info.weakness,
+        defeat: info.defeat,
+        tip: info.tip,
+        noticeTitle: info.notice?.title,
+      };
+}
