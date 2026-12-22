@@ -33,9 +33,10 @@ export interface CourseGroundExtras {
 /**
  * Les circuits courus sur l'île dans un domaine bâti et fermé (la halle de l'usine, le
  * palais et le jardin de la Soirée de Gala, la Forêt des Champignons, le bunker et le
- * souterrain du Labo Toxique, la caverne de la Mine de cristaux) : aucun défi dedans.
- * Les autres boîtes de races.json sont larges (le circuit ouvert et ses abords) et
- * n'en sont pas.
+ * souterrain du Labo Toxique, la caverne de la Mine de cristaux, le vaisseau mère du
+ * Vaisseau alien) : aucun défi dedans. Les autres boîtes de races.json sont larges (le
+ * circuit ouvert et ses abords) et n'en sont pas. Un circuit en l'air ne ferme au sol
+ * que sa boîte au sol (`groundBox` : le cercle du rayon tracteur sous le vaisseau).
  */
 const CLOSED_RACES = new Set([
   "robot-factory",
@@ -43,15 +44,21 @@ const CLOSED_RACES = new Set([
   "mushroom-forest",
   "toxic-lab",
   "crystal-mine",
+  "alien-ship",
 ]);
 
 /** Les boîtes (x0, y0, x1, y1) des circuits fermés de races.json */
 export function closedRaceBoxes(races: {
-  circuits: { id: string; box?: [number, number, number, number] }[];
+  circuits: {
+    id: string;
+    box?: [number, number, number, number];
+    groundBox?: [number, number, number, number];
+  }[];
 }): [number, number, number, number][] {
-  return races.circuits.flatMap((c) =>
-    c.box && CLOSED_RACES.has(c.id) ? [c.box] : []
-  );
+  return races.circuits.flatMap((c) => {
+    const box = c.groundBox ?? c.box;
+    return box && CLOSED_RACES.has(c.id) ? [box] : [];
+  });
 }
 
 export class CourseGround implements PlanGround {

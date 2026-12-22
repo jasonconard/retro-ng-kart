@@ -394,7 +394,6 @@ function race(
 const RACES: [string, number[]][] = [
   ["city", [1, 2, 3, 4, 5, 6]],
   ["harbour", [1, 2, 3, 4, 5, 61]],
-  ["alien-ship", [1, 2, 3, 4, 5, 6]],
   ["frost-peak", [1, 2, 3, 4, 5, 6]],
   ["lava-works", [1, 2, 3, 4, 5, 6]],
   ["tina", [1, 2, 3, 4, 5, 6]],

@@ -19,7 +19,7 @@ import {
 import { TunnelTerrain } from "../hub-tunnels";
 import { Island } from "../island";
 import { HubRace, HubRaceHost, HubRaceNotice } from "./hub-race";
-import { HubRaceCourse, loadRaces } from "./hub-race-data";
+import { HubRaceCourse, lineLevel, loadRaces } from "./hub-race-data";
 
 /**
  * The circuits raced on the island, driven on the island as exported (its regions,
@@ -116,6 +116,10 @@ const BENCHED: readonly [string, number, number][] = [
   // saut ; aujourd'hui 5 804 et 4 171 pas, personne ramené, 6 614 à 100cc ;
   // tools/hub/crystal_mine.py)
   ["crystal-mine", 7000, 5000],
+  // (le Vaisseau alien : son tour ~4 550 px dans le vaisseau mère en l'air, son hangar
+  // et son tablier bordé de murets ; tools/hub/alien_mothership.py ; aujourd'hui 6 893
+  // et 5 000 pas, personne ramené)
+  ["alien-ship", 7800, 5800],
 ];
 
 /** A volcano's luck, the same at every run: a seeded draw in [0, 1) */
@@ -309,7 +313,12 @@ describe("The races on the island: seven opponents round two laps", () => {
     let now = 10_000;
     hubFeatures.tick(now, player, racers);
     terrain.overlay = hubFeatures.antiGravity()?.overlay ?? null;
+    // (at the start's height: a start in the air, the Vaisseau alien's hangar)
+    const startLevel = lineLevel(course, 0);
     for (const racer of racers) {
+      if (startLevel !== undefined) {
+        terrain.attend(startLevel);
+      }
       racerService.resetHeight(racer);
     }
     const carried: [Racer, HubRaceNotice][] = [];

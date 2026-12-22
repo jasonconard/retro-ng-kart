@@ -57,6 +57,13 @@ const PAD_RADIUS = 62;
 export const PAD_TRIGGER = 46;
 const PAD_COLUMN = 150;
 const PAD_COLOR = "#5cffd2";
+/**
+ * The sign over the Vaisseau alien's teleporter (off: the Station orbitale, soon): its
+ * text, its colour, its height over the socle (px)
+ */
+const TELEPORTER_SIGN = "Station orbitale · bientôt";
+const TELEPORTER_COLOR = "#b98cff";
+const TELEPORTER_SIGN_Z = 46;
 
 interface Marker {
   site: IslandSite;
@@ -74,6 +81,11 @@ export class HubMarkers {
   /** The pads' time (s): their waves, their columns' bands */
   private readonly padTime = { value: 0 };
   private readonly padColumns: Material[] = [];
+  /**
+   * The tall columns of light (le Vaisseau alien's tractor beam, from the crater up
+   * to the ship): their twin in the far pass, drawn there beyond the near range
+   */
+  private readonly tall: { x: number; y: number; near: Mesh; far: Mesh }[] = [];
 
   constructor(
     private readonly island: Island,
@@ -122,6 +134,22 @@ export class HubMarkers {
         this.arch(site);
       }
     }
+    // Le Vaisseau alien (tools/hub/alien_mothership.py): its tractor beam, a pad in
+    // the crater whose column of light reaches the ship's underside; its way down, a
+    // pad in the hangar's floor; the sign over the teleporter's socle (off: soon)
+    const ship = island.info.mothership;
+    if (ship) {
+      const [bx, by, bz, under] = ship.beam;
+      this.pad({ x: bx, y: by, h: bz }, under - bz);
+      const [ix, iy, iz] = ship.iris;
+      this.pad({ x: ix, y: iy, h: iz }, PAD_COLUMN * 0.6);
+      const [tx, ty, tz] = ship.teleporter;
+      const sign = this.sign(TELEPORTER_SIGN, TELEPORTER_COLOR, 26);
+      if (sign) {
+        sign.position.set(tx, -ty, tz + TELEPORTER_SIGN_Z);
+        this.arches.add(sign);
+      }
+    }
     nearScene.add(this.arches);
   }
 
@@ -159,6 +187,11 @@ export class HubMarkers {
     direction: [number, number];
     half: number;
   } {
+    // (its own way: a start in the air, no road there)
+    if (site.archWay) {
+      const [dx, dy, half] = site.archWay;
+      return { direction: [dx, dy], half: half - 18 };
+    }
     let best = Number.POSITIVE_INFINITY;
     let direction: [number, number] = [1, 0];
     let half = ROAD_HALF;
@@ -268,7 +301,10 @@ export class HubMarkers {
    * out from its centre, in the shader), three emitters leaning over it, a column of
    * light pulsing up from it (bands rising)
    */
-  private pad(site: IslandSite) {
+  private pad(
+    site: Pick<IslandSite, "x" | "y" | "h">,
+    columnHeight = PAD_COLUMN
+  ) {
     const builder = new LowPolyBuilder(() => 0, site.x + site.y);
     builder.albedo = true;
     const sides = 24;
@@ -338,17 +374,20 @@ export class HubMarkers {
     const column = new CylinderGeometry(
       PAD_RADIUS * 0.8,
       PAD_RADIUS * 0.8,
-      PAD_COLUMN,
+      columnHeight,
       sides,
       1,
       true
     );
     column.rotateX(Math.PI / 2);
-    column.translate(0, 0, PAD_COLUMN / 2);
+    column.translate(0, 0, columnHeight / 2);
     const positions = column.getAttribute("position");
     const shades: number[] = [];
+    // (a tall one, a tractor beam: bright all the way up, fading at its top only)
+    const tall = columnHeight > PAD_COLUMN;
     for (let k = 0; k < positions.count; k++) {
-      const t = 1 - positions.getZ(k) / PAD_COLUMN;
+      const up = positions.getZ(k) / columnHeight;
+      const t = tall ? 0.75 + 0.25 * (1 - up) : 1 - up;
       shades.push(t, t, t);
     }
     column.setAttribute("color", new Float32BufferAttribute(shades, 3));
@@ -365,6 +404,15 @@ export class HubMarkers {
     // (its exported height: its region may not be loaded yet)
     group.position.set(site.x, -site.y, site.h);
     this.arches.add(group);
+    if (tall) {
+      // (seen from afar too: its twin in the far pass)
+      const far = new Mesh(column, light);
+      far.renderOrder = 5;
+      far.position.set(site.x, -site.y, site.h);
+      far.visible = false;
+      this.farScene.add(far);
+      this.tall.push({ x: site.x, y: site.y, near: beam, far });
+    }
   }
 
   /**
@@ -463,12 +511,21 @@ export class HubMarkers {
       marker.near.visible = near && distance > BEAM_CLEAR;
       marker.far.visible = !near;
     }
+    for (const column of this.tall) {
+      const near =
+        Math.hypot(column.x - cameraX, column.y + cameraY) < nearRange;
+      column.near.visible = near;
+      column.far.visible = !near;
+    }
   }
 
   dispose() {
     for (const marker of this.markers) {
       marker.near.removeFromParent();
       marker.far.removeFromParent();
+    }
+    for (const column of this.tall) {
+      column.far.removeFromParent();
     }
     this.arches.removeFromParent();
     for (const item of this.disposables) {

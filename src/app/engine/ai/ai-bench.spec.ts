@@ -57,7 +57,6 @@ const CIRCUITS = [
   "valhalla",
   "volcano-jungle",
   "urban-tour",
-  "alien-ship",
   "lava-works",
   "illusions",
   "orbital-station",
@@ -265,17 +264,14 @@ describe("the AIs' bench", () => {
   );
 
   it.skipIf(FULL)(
-    "with their traps the AIs wait for them, then go: hardly slower (Ninja Maze, Alien Ship)",
+    "with their traps the AIs wait for them, then go: hardly slower (Ninja Maze)",
     async () => {
       // (before they reckoned on a speed of 1.4 whatever theirs: on Ninja Maze, its
       // three blades, 77 s and 44 s slower than without the traps in 150cc and 200cc,
-      // 32 and 23 touches, 12 and 5 carried back; Alien Ship, its lasers and crushers,
-      // 21 s and 10 s slower. Today 8 s and 10 s, 3 and 7 touches, none carried back;
-      // Alien Ship 3 s and 9 s)
-      for (const [id, slower] of [
-        ["ninja-maze", 20_000],
-        ["alien-ship", 15_000],
-      ] as const) {
+      // 32 and 23 touches, 12 and 5 carried back. Today 8 s and 10 s, 3 and 7 touches,
+      // none carried back; Alien Ship, raced on the island since: tools/hub/
+      // alien_mothership.py)
+      for (const [id, slower] of [["ninja-maze", 20_000]] as const) {
         for (const difficulty of [Difficulty.cc150, Difficulty.cc200]) {
           const circuit = await loadCircuit(id);
           const trapped = benchRace(

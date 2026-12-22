@@ -128,4 +128,54 @@ describe("bouncers (guided bounces)", () => {
     bounces.cancel(a);
     expect(bounces.flying(a)).toBe(false);
   });
+
+  it("a tractor beam takes a kart whatever its way and speed, stopped, up a straight line", () => {
+    const beam: Bouncer[] = [
+      {
+        x: 0,
+        y: 0,
+        z: 10,
+        r: 40,
+        ground: true,
+        to: [0, -100, 1500],
+        peak: 0,
+        time: 3800,
+        next: -1,
+        steer: 0,
+        beam: true,
+      },
+    ];
+    expect(padUnder(beam, kart({ h: 10, heading: 0, speed: 0 }))).toBe(0);
+    expect(padUnder(beam, kart({ h: 10, heading: 90, speed: 3 }))).toBe(0);
+    // (none in a race)
+    expect(padUnder(beam, kart({ h: 10 }), false)).toBe(-1);
+    const bounces = new Bounces(beam);
+    const a = {
+      ...kart({ h: 10, heading: 90, speed: 3 }),
+      accelerationLevel: 5,
+    };
+    let down = false;
+    let highest = 0;
+    for (let i = 0; i < 400 && !down; i++) {
+      bounces.tick(
+        [a],
+        () => 1,
+        () => (down = true)
+      );
+      if (bounces.flying(a)) {
+        expect(bounces.beaming(a)).toBe(true);
+        expect(a.speed).toBe(0);
+        expect(a.accelerationLevel).toBe(0);
+        // (never above its end: no arc)
+        expect(a.h).toBeLessThanOrEqual(1500 + 1e-6);
+        expect(a.h).toBeGreaterThanOrEqual(highest - 1e-6);
+        highest = a.h;
+      }
+    }
+    expect(down).toBe(true);
+    expect(a.x).toBeCloseTo(0, 6);
+    expect(a.y).toBeCloseTo(-100, 6);
+    expect(a.h).toBeCloseTo(1500, 6);
+    expect(a.heading).toBe(90);
+  });
 });

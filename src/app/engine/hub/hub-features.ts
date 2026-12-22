@@ -293,7 +293,9 @@ export class HubFeatures {
         ),
         (racer) => this.host.steer?.(racer) ?? 0,
         (racer) => this.host.landed?.(racer),
-        (racer) => this.host.thrown?.(racer)
+        (racer) => this.host.thrown?.(racer),
+        // (a tractor beam, le Vaisseau alien's: out of the races only)
+        clock === null
       );
       for (const racer of racers) {
         if (racer.airborne || racer.fallStart >= 0) {
@@ -326,6 +328,11 @@ export class HubFeatures {
   /** The kart is in the air on a guided bounce's arc (driven by it, not its keys) */
   flying(racer: Racer): boolean {
     return this.groups.some((g) => g.bounces?.flying(racer) ?? false);
+  }
+
+  /** The kart is carried by a tractor beam (le Vaisseau alien's), not bounced */
+  beaming(racer: Racer): boolean {
+    return this.groups.some((g) => g.bounces?.beaming(racer) ?? false);
   }
 
   /** A kart put elsewhere (a respawn, a race's start or end): out of the air */

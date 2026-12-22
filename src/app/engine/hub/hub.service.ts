@@ -182,6 +182,7 @@ import {
 import { HeatFollower, heatHazeAmount, lavaHeat } from "../render/heat-haze";
 import { outlinesDrawn, outlinesSetting } from "../render/outline";
 import { HubDecks } from "./hub-decks";
+import { HubMothership } from "./hub-mothership";
 import { applyHubPalettes, updateHubStyle } from "./hub-style";
 import { HubShadows, shadowLevel } from "./hub-shadows";
 import { HUB_SHADOW_MAP } from "./hub-shadow-map";
@@ -284,7 +285,12 @@ import {
   opponentLooks,
   pickOpponents,
 } from "../race/starting-grid";
-import { HubRaceCourse, HubRaceVolcano, loadRaces } from "./race/hub-race-data";
+import {
+  HubRaceCourse,
+  HubRaceVolcano,
+  lineLevel,
+  loadRaces,
+} from "./race/hub-race-data";
 import { HubArena, loadArenas } from "./race/hub-arena-data";
 import {
   BossArena,
@@ -418,6 +424,11 @@ const degToRad = MathUtils.degToRad;
 const PHYSICS_STEP = 1000 / 60;
 const MAX_FRAME_DELTA = 250;
 const ISLAND = "assets/hub/island1/";
+/**
+ * A race whose start is this high over the island's ground (px) is raced in the air
+ * (le Vaisseau alien's, in its ship): no dome raised on the ground under it
+ */
+const AIR_RACE = 300;
 /** Wukong's grove's lanterns' warm light on the karts reaches this far past its floor (px) */
 const LANTERN_GLOW_PAST = 220;
 
@@ -970,6 +981,8 @@ export class HubService implements HubDebugHost {
   private platforms: HubPlatforms | null = null;
   /** The decks along curved lines: their roadway, rails and piers (hub-decks.ts) */
   private decks: HubDecks | null = null;
+  /** Le vaisseau mère du Vaisseau alien, dans le ciel (hub-mothership.ts) */
+  private mothership: HubMothership | null = null;
   private featureList: HubCircuitFeatures[] = [];
   /** When the pause began (a spin-out waits with it) */
   private pausedAt = -1;
@@ -1378,6 +1391,14 @@ export class HubService implements HubDebugHost {
         (x, y) => island.biomeIndexAt(x, y),
         (mesh) => cull?.levelOfMesh(mesh) ?? 0
       );
+      this.mothership = island.info.mothership
+        ? new HubMothership(
+            this.scene,
+            this.farScene,
+            island.info.mothership,
+            this.decks.look
+          )
+        : null;
       const rings = (island.info.decks ?? []).flatMap(
         (deck) => deck.rings ?? []
       );
@@ -1955,6 +1976,8 @@ export class HubService implements HubDebugHost {
     this.boostPads = null;
     this.platforms?.dispose();
     this.platforms = null;
+    this.mothership?.dispose();
+    this.mothership = null;
     this.decks?.dispose();
     this.rings?.dispose();
     this.rings = null;
@@ -2678,6 +2701,12 @@ export class HubService implements HubDebugHost {
   }
 
   /** Under a great hall's roof (island.json `halls`: the robot factory's) */
+  /** In the Vaisseau alien's ship, in the air (the kart at its height) */
+  private inShip(x: number, y: number): boolean {
+    const player = this.player;
+    return !!player && (this.mothership?.inside(x, y, player.h) ?? false);
+  }
+
   private underRoof(x: number, y: number): boolean {
     for (const [x0, y0, x1, y1] of this.island?.info.halls ?? []) {
       if (x >= x0 && x <= x1 && y >= y0 && y <= y1) {
@@ -2902,6 +2931,50 @@ export class HubService implements HubDebugHost {
       lookY: stele.y,
     } as HubDebugView);
     return `stèle d'indice ${stele.id} (${stele.x}, ${stele.y})`;
+  }
+
+  /** The player on the highest ground under the height h (a deck in the air) */
+  private liftTo(h: number) {
+    const player = this.player;
+    if (!player || !this.terrain) {
+      return;
+    }
+    this.terrain.attend(h);
+    this.racerService.resetHeight(player);
+    this.cameraGround = player.h;
+  }
+
+  async debugShip(where: string): Promise<string> {
+    const ship = this.island?.info.mothership;
+    if (!ship) {
+      return "pas de vaisseau mère sur cette île";
+    }
+    const site = this.island?.info.sites.find((s) => s.archWay);
+    const [bx, by] = ship.beam;
+    const spots: Record<string, [number, number, number | null, number]> = {
+      rayon: [bx, by + 140, null, 180],
+      hangar: [ship.iris[0] + 60, ship.iris[1] - 90, ship.z, 180],
+      depart: [(site?.x ?? bx) - 60, site?.y ?? by, ship.z, 90],
+    };
+    const spot = spots[where];
+    if (!spot) {
+      return `endroits : ${Object.keys(spots).join(", ")}`;
+    }
+    const [x, y, h, rotation] = spot;
+    const placed = await this.teleport(x, y, rotation, true);
+    if (!placed) {
+      return "vaisseau : téléportation refusée";
+    }
+    if (h !== null) {
+      // (the teleport's spot: on the ground; the ship's floor right over it)
+      const player = this.player;
+      if (player) {
+        player.x = player.prevX = x;
+        player.y = player.prevY = y;
+      }
+      this.liftTo(h);
+    }
+    return `vaisseau : ${where} (${Math.round(x)}, ${Math.round(y)}, ${Math.round(this.player?.h ?? 0)})`;
   }
 
   debugLava(phase: LavaPhase | null): string {
@@ -3356,7 +3429,7 @@ export class HubService implements HubDebugHost {
       this.hudAt = now;
       const watched = this.compileWatch.read();
       this.hud.set({
-        site: island.siteNear(x, y, SITE_RANGE),
+        site: island.siteNear(x, y, SITE_RANGE, this.player?.h),
         biome: this.zoneName(island, x, y),
         fps: Math.round(this.fps),
         compiles: watched.sync,
@@ -4427,11 +4500,12 @@ export class HubService implements HubDebugHost {
       lush > 0 && sky.night > 0 ? this.fireflyLights(x, y) : NO_LIGHTS
     );
     this.lampionHalos?.update(dt, x, y, sky.night);
-    // (no rain nor snow in a tunnel, nor under a great hall's roof)
+    // (no rain nor snow in a tunnel, nor under a great hall's roof, nor in the ship)
     this.particles.group.visible =
       this.terrain.inside < 0 &&
       !this.terrain.sheltered(x, y) &&
-      !this.underRoof(x, y);
+      !this.underRoof(x, y) &&
+      !this.inShip(x, y);
     if (this.wisps) {
       this.wisps.update(
         dt,
@@ -4478,6 +4552,13 @@ export class HubService implements HubDebugHost {
       undefined,
       this.profile.landmarkRange,
       (level) => this.bowlHides(level)
+    );
+    this.mothership?.update(
+      camera.x,
+      camera.y,
+      camera.z,
+      this.hole,
+      this.profile.landmarkRange
     );
     this.rings?.render(
       performance.now(),
@@ -4585,6 +4666,11 @@ export class HubService implements HubDebugHost {
       return false;
     }
     player.rotation = player.prevRotation = hubDebugRotation(view);
+    if (view.h !== undefined) {
+      player.x = player.prevX = view.x;
+      player.y = player.prevY = view.y;
+      this.liftTo(view.h);
+    }
     this.clock.force(hour ?? view.hour);
     this.clock.weather.set(
       weather && weather in HUB_WEATHERS ? weather : view.weather
@@ -4763,6 +4849,10 @@ export class HubService implements HubDebugHost {
    * island's « Plaine de Tharsis »...), else its biome's name
    */
   private zoneName(island: Island, x: number, y: number): string {
+    // (in the ship in the air: its race's name)
+    if (this.inShip(x, y)) {
+      return island.info.sites.find((s) => s.archWay)?.name ?? "Vaisseau alien";
+    }
     const roofed = this.roofedPlaces(island).find(
       ([x0, y0, x1, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1
     );
@@ -4977,7 +5067,8 @@ export class HubService implements HubDebugHost {
     const terrain = this.terrain;
     if (
       (terrain && (terrain.inside >= 0 || terrain.sheltered(x, y))) ||
-      this.underRoof(x, y)
+      this.underRoof(x, y) ||
+      this.inShip(x, y)
     ) {
       return 1;
     }
@@ -5990,11 +6081,17 @@ export class HubService implements HubDebugHost {
           return;
         }
         this.terrain?.place(racer.x, racer.y, undefined);
+        // (on the ground at its arc's end: a tractor beam's, the hangar of the ship in
+        // the air or the crater under it)
+        this.terrain?.attend(racer.h);
         this.racerService.resetHeight(racer);
       },
       thrown: (racer) => {
         if (!this.silent && racer === this.player) {
-          this.audio.synth((ctx, out) => playTrapSound(ctx, out, "boing", 0.8));
+          const beam = this.features?.beaming(racer) ?? false;
+          this.audio.synth((ctx, out) =>
+            playTrapSound(ctx, out, beam ? "charge" : "boing", 0.8)
+          );
         }
       },
     };
@@ -6229,7 +6326,10 @@ export class HubService implements HubDebugHost {
         }
         return false;
       }
-      const back = this.position();
+      // (its height too: back on the deck it was on, the Vaisseau alien's hangar in
+      // the air, not on the ground under it)
+      const where = this.position();
+      const back = where ? { ...where, h: player.h } : null;
       for (const design of designs) {
         scene.add(design.obj);
       }
@@ -6269,7 +6369,13 @@ export class HubService implements HubDebugHost {
         racingLine: course.racingLine,
       };
       const racers = [player, ...opponents];
+      // (on the ground at the start's height: a start on a deck in the air, the
+      // Vaisseau alien's hangar, not the crater under it)
+      const startLevel = lineLevel(course, 0);
       for (const racer of racers) {
+        if (startLevel !== undefined) {
+          this.terrain?.attend(startLevel);
+        }
         this.racerService.resetHeight(racer);
       }
       this.cameraGround = player.h;
@@ -6475,12 +6581,14 @@ export class HubService implements HubDebugHost {
       this.startRaceMusic(course);
       this.oldDome?.dispose();
       this.oldDome = null;
-      this.dome = new HubDome(
-        scene,
-        course.dome,
-        (x, y) => island.heightAt(x, y),
-        now
-      );
+      // (a race in the air, the Vaisseau alien's in its ship: walled by its own rails
+      // and hull, no dome on the ground far under it — seen through the portholes)
+      const inAir =
+        startLevel !== undefined &&
+        startLevel - island.heightAt(course.start.x, course.start.y) > AIR_RACE;
+      this.dome = inAir
+        ? null
+        : new HubDome(scene, course.dome, (x, y) => island.heightAt(x, y), now);
       this.magnets = new Magnets(scene);
       void this.warm(this.raceAdded(scene, before));
       // (the items' effects made as the race goes, one of each: compiled now, hidden,
@@ -6557,6 +6665,9 @@ export class HubService implements HubDebugHost {
       player.rotation = player.prevRotation = back.rotation;
       player.heading = back.rotation;
       this.terrain?.place(back.x, back.y, back.tunnel);
+      if (back.h !== undefined) {
+        this.terrain?.attend(back.h);
+      }
       this.racerService.resetHeight(player);
       this.cameraGround = player.h;
       this.safe = { ...back };
