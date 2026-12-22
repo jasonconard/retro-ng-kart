@@ -209,12 +209,17 @@ export const CIRCUITS: CircuitInfo[] = [
       { icon: "circle-off", label: "Vide" },
     ]
   ),
+  // (in the great hall north of the Mars base, raced where it lies: its records and
+  // its cup kept under its id; tools/hub/robot_factory.py)
   circuit(
     "robot-factory",
     "Usine de robots",
-    "Tapis roulants · 3 tours",
+    "Bras robotisés · Tapis · 3 tours",
     "Coupe Galaxie · Circuit 1",
-    [{ icon: "wrench", label: "Tapis" }]
+    [
+      { icon: "wrench", label: "Bras" },
+      { icon: "zap", label: "Soudure" },
+    ]
   ),
   circuit(
     "toxic-lab",

@@ -1108,6 +1108,10 @@ def main():
     # half a turn down the spiral), item boxes, dome
     from lava_race import check as check_lava_race
     report["lava race"] = check_lava_race(base)[1]
+    # L'usine de robots (robot_factory.py, ses problèmes avec ceux des courses :
+    # circuit_races.py check) : sa ligne, ses points de passage, ses boîtes, son dôme
+    from robot_factory import check as check_factory_race
+    report["factory race"] = check_factory_race(base)[1]
     # Gorge rouage's machinery, stands and shortcut (gorge_works.py): its pieces on
     # dry ground off the track (the wheels in the water), its planks level with the
     # lacets, carried by their wheel
