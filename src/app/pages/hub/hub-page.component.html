@@ -10,6 +10,14 @@
   [class.stele-open]="!!steles.card()"
 >
   <div class="hub-screen" #screen></div>
+  @if (hub.veil() > 0) {
+    <!-- Un téléporteur (la Station orbitale) : le voile blanc de son fondu -->
+    <div
+      class="teleport-veil"
+      aria-hidden="true"
+      [style.opacity]="hub.veil()"
+    ></div>
+  }
   @if (letterbox()) {
     <!-- The cinema view: black bars above and below -->
     <div class="letterbox" aria-hidden="true"><i></i><i></i></div>

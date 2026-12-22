@@ -1110,7 +1110,8 @@ def main():
     # grade and radius, the ground never through them, their piers on the ground, off
     # the roads and the deep water, the room under them, nothing standing through them
     decks = info.get("decks", [])
-    deck_wrong = deck_faults(decks, h, a, props, types, cell, info.get("tunnels", []))
+    deck_wrong = deck_faults(decks, h, a, props, types, cell, info.get("tunnels", []),
+                             info.get("platforms", []))
     report["decks"] = "%d decks, %d px, %d piers (%d wrong)" % (
         len(decks), sum(sum(math.hypot(q[0] - p[0], q[1] - p[1])
                             for p, q in zip(d["line"], d["line"][1:])) for d in decks),

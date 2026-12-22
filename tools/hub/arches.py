@@ -62,7 +62,11 @@ FLOOR_OK = {"bridgestone", "bridgewood", "bridgedeck", "birds", ("tourplace", 16
 def road_at(site, roads, halves, index=False):
     """The road at a site (hub-markers.ts roadAt, without its fallback): (its unit
     direction (x, y px), its half width), or None with no road within ROAD_REACH; with
-    `index`, (its direction, its half width, its index in roads)"""
+    `index`, (its direction, its half width, its index in roads); None for an arch
+    given its own way (`archWay`: in the air, the Vaisseau alien's start, no road nor
+    ground of the island under it)"""
+    if site.get("archWay"):
+        return None
     best, found = math.inf, None
     for r, road in enumerate(roads):
         if len(road) < 2:

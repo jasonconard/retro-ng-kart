@@ -739,9 +739,33 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     region: "desert",
     biome: "desert",
     description:
-      "Une soucoupe plantée dans son cratère, un aileron cassé. Le pad de téléportation, lui, marche encore.",
+      "Une soucoupe plantée dans son cratère, un aileron cassé. Tout là-haut, le vaisseau mère est venu la chercher.",
     points: [p(19_210, 14_540), p(19_178, 15_476)],
     radius: L,
+  },
+  // (le Vaisseau alien : le cercle de son rayon tracteur au fond du cratère du crash, son
+  // hangar en l'air ; tools/hub/alien_mothership.py)
+  {
+    id: "vaisseau-mere",
+    name: "Le vaisseau mère",
+    region: "desert",
+    biome: "desert",
+    description:
+      "Un cercle de lumière au fond du cratère, et tout là-haut une soucoupe géante. Roule dans le rayon : il t'aspire jusqu'au hangar, où t'attend un circuit entre les étoiles.",
+    points: [p(18_960, 14_760)],
+    radius: M,
+  },
+  // (la Station orbitale : son volume d'espace caché, atteint par le téléporteur du
+  // hangar du vaisseau mère ; tools/hub/orbital_station.py)
+  {
+    id: "station-etoiles",
+    name: "La station dans les étoiles",
+    region: "desert",
+    biome: "desert",
+    description:
+      "Le socle du hangar s'allume, un éclair blanc… et te voilà là-haut. Des modules, une grande roue, une planète immense, et une route qui se tord et fait des loopings dans le vide.",
+    points: [p(2840, 22_900)],
+    radius: M,
   },
   {
     id: "crater",

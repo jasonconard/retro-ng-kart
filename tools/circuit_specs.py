@@ -135,16 +135,7 @@ SPECS = [
     # tools/hub/robot_factory.py ; sa carte à part supprimée)
     # (« Labo Toxique » : couru dans le souterrain de son bunker sur l'île depuis
     # 2026-12-22, tools/hub/toxic_lab.py ; sa carte à part supprimée)
-    {
-        "id": "orbital-station", "name": "Station orbitale", "theme": "orbital", "kind": "open",
-        "off": "void", "half": 50, "sky": "#02030a",
-        "centerline": [(5, 8), (15, 4), (30, 6), (36, 16), (28, 22), (34, 32), (22, 36),
-                       (14, 28), (6, 32), (4, 20)],
-        "void": {"colors": [(2, 3, 10), (6, 8, 22), (230, 230, 255)], "stars": True},
-        "edge": [(60, 160, 255)],
-        "lamp": lamp("light", spacing=160),
-        "boxes": [{"count": 14, "sizes": [64, 96, 128], "heights": [60, 100, 140],
-                   "facade": "wall", "floating": True, "clearance": 60}],
-        "lighting": night(0.7, "#8090c0", "#7ad0ff", sky=0.9),
-    },
+    # (« Station orbitale » : courue dans son volume d'espace caché au-dessus de la mer
+    # depuis 2026-12-22, par le téléporteur du Vaisseau alien, tools/hub/orbital_station.py ;
+    # sa carte à part supprimée)
 ]

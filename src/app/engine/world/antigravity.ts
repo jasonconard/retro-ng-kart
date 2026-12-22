@@ -100,8 +100,50 @@ export interface AntiGravityFold {
  */
 export const FOLD_UNDER_LEVEL = 24;
 
-/** An anti-gravity section of either kind */
-export type AntiGravitySection = AntiGravityZone | AntiGravityFold;
+/**
+ * The shape a ribbon's road is bent into (its strip's flat centreline unchanged):
+ * - `loop`: a vertical loop of `radius` px over the strip, from its first point to
+ *   its last, in the vertical plane of its way at its start (the kart upside down at
+ *   its top); the strip's own sideways drift (its points' S,
+ *   tools/hub/orbital_station.py) keeps its two ends apart where the loop crosses
+ *   itself;
+ * - `roll`: the road turned round its way (round an axis `axis` px over it) by the
+ *   angles of `angles` ([share of the ribbon's length 0..1, degrees: positive raises
+ *   the road's left edge], eased between them): a road that twists (90°: a wall,
+ *   180°: upside down, 360°: a barrel roll).
+ */
+export type RibbonShape =
+  | { type: "loop"; radius: number }
+  | { type: "roll"; axis: number; angles: [number, number][] };
+
+/**
+ * A ribbon (`kind: "ribbon"`, la Station orbitale's loops and twisted roads): the
+ * physics stays on its flat strip (a deck, its points' heights), the drawing bends
+ * the strip into its `shape` — the road, the karts laid on it (a full rotation, not
+ * only a normal: upside down too), the camera turned with the kart's (rigid: its up
+ * the road's normal). The decks over the strip are drawn bent the same way
+ * (hub-decks.ts `warpDeckMesh`).
+ */
+export interface AntiGravityRibbon {
+  kind: "ribbon";
+  /** Its strip's flat centreline (map px) and its height at each point (px) */
+  points: [number, number, number][];
+  /** Half its driven width (px), its curbs' beyond */
+  half: number;
+  curb?: number;
+  shape: RibbonShape;
+}
+
+/** An anti-gravity section of any kind */
+export type AntiGravitySection =
+  AntiGravityZone | AntiGravityFold | AntiGravityRibbon;
+
+/** The section is a ribbon */
+export function isRibbon(
+  section: AntiGravitySection
+): section is AntiGravityRibbon {
+  return (section as AntiGravityRibbon).kind === "ribbon";
+}
 
 /** The section is a fold (else a banked road) */
 export function isFold(
@@ -133,6 +175,16 @@ export interface SurfacePose {
    * rising side (map px; negative on the road): the island stops the kart there
    */
   over: number;
+  /**
+   * A ribbon's (rigid): the whole rotation from the flat world to the surface's
+   * frame (world axes, a quaternion), not only the normal's; the camera follows it
+   * at once (AntiGravityRig)
+   */
+  rigid?: boolean;
+  qx?: number;
+  qy?: number;
+  qz?: number;
+  qw?: number;
 }
 
 /** Map px past the road's (and its curbs') half where a point is still on the zone */
@@ -280,10 +332,18 @@ export class AntiGravity {
   /** The banked sections, the folds */
   readonly zones: AntiGravityZone[];
   readonly folds: AntiGravityFold[];
+  readonly ribbons: AntiGravityRibbon[];
+  private readonly ribbonTracks: RibbonTrack[];
 
   constructor(sections: AntiGravitySection[]) {
-    this.zones = sections.filter((s): s is AntiGravityZone => !isFold(s));
+    this.zones = sections.filter(
+      (s): s is AntiGravityZone => !isFold(s) && !isRibbon(s)
+    );
     this.folds = sections.filter(isFold);
+    this.ribbons = sections.filter(isRibbon);
+    this.ribbonTracks = this.ribbons
+      .filter((ribbon) => ribbon.points.length >= 2)
+      .map((ribbon) => prepareRibbon(ribbon));
     this.tracks = this.zones
       .filter((zone) => zone.points.length >= 2)
       .map((zone) => AntiGravity.prepare(zone));
@@ -370,6 +430,11 @@ export class AntiGravity {
    * none given, as in the races: any kart there).
    */
   pose(x: number, y: number, out: SurfacePose, level?: number): boolean {
+    for (const track of this.ribbonTracks) {
+      if (poseOnRibbon(track, x, y, out, level)) {
+        return true;
+      }
+    }
     for (const track of this.foldTracks) {
       const { fold } = track;
       if (
@@ -468,6 +533,7 @@ export class AntiGravity {
     out.tx = tx;
     out.ty = ty;
     out.over = u - zone.half - (zone.curb ?? 0);
+    out.rigid = false;
     return true;
   }
 
@@ -511,7 +577,13 @@ export class AntiGravity {
     out.strength = theta > 0 ? p.phi / theta : 0;
     out.tx = nx;
     out.ty = ny;
+    out.rigid = false;
     return true;
+  }
+
+  /** The ribbons' samples (their bent frames: hub-decks.ts bends its decks) */
+  ribbonSamples(): readonly RibbonTrack[] {
+    return this.ribbonTracks;
   }
 
   /** The folds' frames (their sheets' meshes) */
@@ -533,6 +605,11 @@ export class AntiGravity {
       tx: 1,
       ty: 0,
       over: -Infinity,
+      rigid: false,
+      qx: 0,
+      qy: 0,
+      qz: 0,
+      qw: 1,
     };
   }
 
@@ -548,4 +625,487 @@ export class AntiGravity {
   }[] {
     return this.tracks;
   }
+}
+
+// ---- Ribbons (la Station orbitale : loops and twisted roads) ----
+
+/** A kart (a deck's vertex) is on a ribbon within this of its strip's height (px) */
+export const RIBBON_LEVEL = 48;
+/** A loop's samples (its arc's length, its ease), its speed's evening share */
+const LOOP_SAMPLES = 720;
+const LOOP_EVEN = 0.85;
+
+/** A ribbon's samples: its strip (map px), its bent frames (world) */
+export interface RibbonTrack {
+  ribbon: AntiGravityRibbon;
+  xs: Float64Array;
+  ys: Float64Array;
+  zs: Float64Array;
+  arc: Float64Array;
+  length: number;
+  reach: number;
+  box: [number, number, number, number];
+  /** Each point's way on the flat strip and its left (world x, y: unit, level) */
+  way: Float64Array;
+  left: Float64Array;
+  /** Each point drawn there (world x, y, z), its turn from the flat (quaternion) */
+  drawn: Float64Array;
+  turn: Float64Array;
+}
+
+type Quat = [number, number, number, number];
+type V3 = [number, number, number];
+
+/** A vector turned by a unit quaternion */
+export function quatRotate(q: ArrayLike<number>, v: ArrayLike<number>): V3 {
+  const [qx, qy, qz, qw] = [q[0], q[1], q[2], q[3]];
+  const [vx, vy, vz] = [v[0], v[1], v[2]];
+  // (t = 2 q × v; v' = v + w t + q × t)
+  const tx = 2 * (qy * vz - qz * vy);
+  const ty = 2 * (qz * vx - qx * vz);
+  const tz = 2 * (qx * vy - qy * vx);
+  return [
+    vx + qw * tx + (qy * tz - qz * ty),
+    vy + qw * ty + (qz * tx - qx * tz),
+    vz + qw * tz + (qx * ty - qy * tx),
+  ];
+}
+
+/** The quaternion of a rotation matrix (its rows m00..m22) */
+function quatOfMatrix(m: number[]): Quat {
+  const [m00, m01, m02, m10, m11, m12, m20, m21, m22] = m;
+  const trace = m00 + m11 + m22;
+  if (trace > 0) {
+    const s = 0.5 / Math.sqrt(trace + 1);
+    return [(m21 - m12) * s, (m02 - m20) * s, (m10 - m01) * s, 0.25 / s];
+  }
+  if (m00 > m11 && m00 > m22) {
+    const s = 2 * Math.sqrt(1 + m00 - m11 - m22);
+    return [0.25 * s, (m01 + m10) / s, (m02 + m20) / s, (m21 - m12) / s];
+  }
+  if (m11 > m22) {
+    const s = 2 * Math.sqrt(1 + m11 - m00 - m22);
+    return [(m01 + m10) / s, 0.25 * s, (m12 + m21) / s, (m02 - m20) / s];
+  }
+  const s = 2 * Math.sqrt(1 + m22 - m00 - m11);
+  return [(m02 + m20) / s, (m12 + m21) / s, 0.25 * s, (m10 - m01) / s];
+}
+
+/**
+ * The rotation taking the flat frame (way, left, up) to the bent one (t, b, n):
+ * R = [t b n] [way left up]ᵀ
+ */
+function turnBetween(way: V3, left: V3, t: V3, b: V3, n: V3): Quat {
+  const up: V3 = [0, 0, 1];
+  const m: number[] = [];
+  for (let r = 0; r < 3; r++) {
+    for (let c = 0; c < 3; c++) {
+      m.push(t[r] * way[c] + b[r] * left[c] + n[r] * up[c]);
+    }
+  }
+  const q = quatOfMatrix(m);
+  const l = Math.hypot(...q) || 1;
+  return [q[0] / l, q[1] / l, q[2] / l, q[3] / l];
+}
+
+function unit3(v: V3): V3 {
+  const l = Math.hypot(v[0], v[1], v[2]) || 1;
+  return [v[0] / l, v[1] / l, v[2] / l];
+}
+
+function cross3(a: V3, b: V3): V3 {
+  return [
+    a[1] * b[2] - a[2] * b[1],
+    a[2] * b[0] - a[0] * b[2],
+    a[0] * b[1] - a[1] * b[0],
+  ];
+}
+
+/** Interpolated in a sorted table (clamped) */
+function interp(x: number, xs: ArrayLike<number>, ys: ArrayLike<number>) {
+  const n = xs.length;
+  if (x <= xs[0]) {
+    return ys[0];
+  }
+  if (x >= xs[n - 1]) {
+    return ys[n - 1];
+  }
+  let lo = 0;
+  let hi = n - 1;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (xs[mid] <= x) {
+      lo = mid;
+    } else {
+      hi = mid;
+    }
+  }
+  const t = (x - xs[lo]) / (xs[hi] - xs[lo] || 1);
+  return ys[lo] + (ys[hi] - ys[lo]) * t;
+}
+
+/** A roll's angle (radians) at a share of its ribbon, eased between its keys */
+export function rollAngle(angles: readonly [number, number][], share: number) {
+  if (angles.length === 0) {
+    return 0;
+  }
+  if (share <= angles[0][0]) {
+    return (angles[0][1] * Math.PI) / 180;
+  }
+  for (let k = 0; k + 1 < angles.length; k++) {
+    const [s0, a0] = angles[k];
+    const [s1, a1] = angles[k + 1];
+    if (share <= s1) {
+      const e = smoothstep((share - s0) / (s1 - s0 || 1));
+      return ((a0 + (a1 - a0) * e) * Math.PI) / 180;
+    }
+  }
+  return (angles.at(-1)![1] * Math.PI) / 180;
+}
+
+/**
+ * A loop's angle (radians, 0..2π) at each share of its strip: its drawn speed
+ * nearly even (LOOP_EVEN of the way from the strip's even angle to the even arc)
+ */
+function loopAngles(
+  track: Pick<RibbonTrack, "xs" | "ys" | "zs" | "arc" | "length">,
+  radius: number,
+  way: V3
+): (share: number) => number {
+  const thetas = new Float64Array(LOOP_SAMPLES + 1);
+  const shares = new Float64Array(LOOP_SAMPLES + 1);
+  for (let j = 0; j <= LOOP_SAMPLES; j++) {
+    thetas[j] = (j / LOOP_SAMPLES) * Math.PI * 2;
+    shares[j] = j / LOOP_SAMPLES;
+  }
+  const arcs = new Float64Array(LOOP_SAMPLES + 1);
+  // (a few rounds: the arc measured with the angles it gives)
+  for (let round = 0; round < 3; round++) {
+    let prev: V3 | null = null;
+    for (let j = 0; j <= LOOP_SAMPLES; j++) {
+      const s = shares[j] * track.length;
+      const x = interp(s, track.arc, track.xs);
+      const y = -interp(s, track.arc, track.ys);
+      const z = interp(s, track.arc, track.zs);
+      const th = thetas[j];
+      const p: V3 = [
+        x + radius * Math.sin(th) * way[0],
+        y + radius * Math.sin(th) * way[1],
+        z + radius * (1 - Math.cos(th)),
+      ];
+      arcs[j] = prev
+        ? arcs[j - 1] +
+          Math.hypot(p[0] - prev[0], p[1] - prev[1], p[2] - prev[2])
+        : 0;
+      prev = p;
+    }
+    const total = arcs[LOOP_SAMPLES] || 1;
+    for (let j = 0; j <= LOOP_SAMPLES; j++) {
+      shares[j] =
+        (1 - LOOP_EVEN) * (j / LOOP_SAMPLES) + LOOP_EVEN * (arcs[j] / total);
+    }
+  }
+  return (share) => interp(share, shares, thetas);
+}
+
+/** A ribbon's samples (its frames bent once) */
+export function prepareRibbon(ribbon: AntiGravityRibbon): RibbonTrack {
+  const n = ribbon.points.length;
+  const xs = new Float64Array(n);
+  const ys = new Float64Array(n);
+  const zs = new Float64Array(n);
+  const arc = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    [xs[i], ys[i], zs[i]] = ribbon.points[i];
+    if (i > 0) {
+      arc[i] = arc[i - 1] + Math.hypot(xs[i] - xs[i - 1], ys[i] - ys[i - 1]);
+    }
+  }
+  const length = arc[n - 1];
+  const way = new Float64Array(n * 2);
+  const left = new Float64Array(n * 2);
+  for (let i = 0; i < n; i++) {
+    const a = Math.max(0, i - 1);
+    const b = Math.min(n - 1, i + 1);
+    const dx = xs[b] - xs[a];
+    const dy = -(ys[b] - ys[a]);
+    const d = Math.hypot(dx, dy) || 1;
+    way[i * 2] = dx / d;
+    way[i * 2 + 1] = dy / d;
+    left[i * 2] = -dy / d;
+    left[i * 2 + 1] = dx / d;
+  }
+  const drawn = new Float64Array(n * 3);
+  const turn = new Float64Array(n * 4);
+  const shape = ribbon.shape;
+  if (shape.type === "loop") {
+    // (the loop in the vertical plane of the strip's way at its start: the strip's
+    // sideways drift keeps its two ends apart where it crosses itself)
+    const chord: V3 = [way[0], way[1], 0];
+    const angleAt = loopAngles(
+      { xs, ys, zs, arc, length },
+      shape.radius,
+      chord
+    );
+    for (let i = 0; i < n; i++) {
+      const th = angleAt(arc[i] / (length || 1));
+      drawn[i * 3] = xs[i] + shape.radius * Math.sin(th) * chord[0];
+      drawn[i * 3 + 1] = -ys[i] + shape.radius * Math.sin(th) * chord[1];
+      drawn[i * 3 + 2] = zs[i] + shape.radius * (1 - Math.cos(th));
+    }
+    for (let i = 0; i < n; i++) {
+      const a = Math.max(0, i - 1);
+      const b = Math.min(n - 1, i + 1);
+      const t = unit3([
+        drawn[b * 3] - drawn[a * 3],
+        drawn[b * 3 + 1] - drawn[a * 3 + 1],
+        drawn[b * 3 + 2] - drawn[a * 3 + 2],
+      ]);
+      const l: V3 = [left[i * 2], left[i * 2 + 1], 0];
+      const along = l[0] * t[0] + l[1] * t[1] + l[2] * t[2];
+      const side = unit3([
+        l[0] - along * t[0],
+        l[1] - along * t[1],
+        l[2] - along * t[2],
+      ]);
+      const normal = cross3(t, side);
+      const q = turnBetween(
+        [way[i * 2], way[i * 2 + 1], 0],
+        l,
+        t,
+        side,
+        normal
+      );
+      turn.set(q, i * 4);
+    }
+  } else {
+    for (let i = 0; i < n; i++) {
+      const phi = rollAngle(shape.angles, arc[i] / (length || 1));
+      const s = Math.sin(phi / 2);
+      const q: Quat = [
+        way[i * 2] * s,
+        way[i * 2 + 1] * s,
+        0,
+        Math.cos(phi / 2),
+      ];
+      turn.set(q, i * 4);
+      const up = quatRotate(q, [0, 0, shape.axis]);
+      drawn[i * 3] = xs[i] - up[0];
+      drawn[i * 3 + 1] = -ys[i] - up[1];
+      drawn[i * 3 + 2] = zs[i] + shape.axis - up[2];
+    }
+  }
+  // (the turns kept on one side of the sphere: their blends never flip)
+  for (let i = 1; i < n; i++) {
+    let dot = 0;
+    for (let k = 0; k < 4; k++) {
+      dot += turn[i * 4 + k] * turn[(i - 1) * 4 + k];
+    }
+    if (dot < 0) {
+      for (let k = 0; k < 4; k++) {
+        turn[i * 4 + k] = -turn[i * 4 + k];
+      }
+    }
+  }
+  const reach = ribbon.half + (ribbon.curb ?? 0) + MARGIN;
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (let i = 0; i < n; i++) {
+    minX = Math.min(minX, xs[i]);
+    minY = Math.min(minY, ys[i]);
+    maxX = Math.max(maxX, xs[i]);
+    maxY = Math.max(maxY, ys[i]);
+  }
+  return {
+    ribbon,
+    xs,
+    ys,
+    zs,
+    arc,
+    length,
+    reach,
+    box: [minX - reach, minY - reach, maxX + reach, maxY + reach],
+    way,
+    left,
+    drawn,
+    turn,
+  };
+}
+
+/** Where on a ribbon's strip a map point is: its segment, its share, its height */
+interface RibbonSpot {
+  i: number;
+  t: number;
+  z: number;
+}
+
+const SPOT: RibbonSpot = { i: 0, t: 0, z: 0 };
+
+/** The strip's segment under (x, y), null off it (past its ends, too far aside) */
+function ribbonSpot(
+  track: RibbonTrack,
+  x: number,
+  y: number,
+  level?: number
+): RibbonSpot | null {
+  const [x0, y0, x1, y1] = track.box;
+  if (x < x0 || x > x1 || y < y0 || y > y1) {
+    return null;
+  }
+  const { xs, ys, zs } = track;
+  let best = -1;
+  let bestDist = Infinity;
+  let bestT = 0;
+  let bestRaw = 0;
+  for (let i = 0; i < xs.length - 1; i++) {
+    const dx = xs[i + 1] - xs[i];
+    const dy = ys[i + 1] - ys[i];
+    const len2 = dx * dx + dy * dy || 1;
+    const raw = ((x - xs[i]) * dx + (y - ys[i]) * dy) / len2;
+    const t = Math.min(1, Math.max(0, raw));
+    const px = xs[i] + dx * t - x;
+    const py = ys[i] + dy * t - y;
+    const dist = px * px + py * py;
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = i;
+      bestT = t;
+      bestRaw = raw;
+    }
+  }
+  // (past either end: off it)
+  if (
+    best < 0 ||
+    bestDist > track.reach * track.reach ||
+    (best === 0 && bestRaw < 0) ||
+    (best === xs.length - 2 && bestRaw > 1)
+  ) {
+    return null;
+  }
+  const z = zs[best] + (zs[best + 1] - zs[best]) * bestT;
+  if (level !== undefined && Math.abs(level - z) > RIBBON_LEVEL) {
+    return null;
+  }
+  SPOT.i = best;
+  SPOT.t = bestT;
+  SPOT.z = z;
+  return SPOT;
+}
+
+const blendTurn: Quat = [0, 0, 0, 1];
+
+/** The turn at a spot (the two points' blended, normalized) */
+function turnAt(track: RibbonTrack, spot: RibbonSpot): Quat {
+  const { turn } = track;
+  const a = spot.i * 4;
+  const b = a + 4;
+  let l = 0;
+  for (let k = 0; k < 4; k++) {
+    blendTurn[k] = turn[a + k] + (turn[b + k] - turn[a + k]) * spot.t;
+    l += blendTurn[k] * blendTurn[k];
+  }
+  l = Math.sqrt(l) || 1;
+  for (let k = 0; k < 4; k++) {
+    blendTurn[k] /= l;
+  }
+  return blendTurn;
+}
+
+/**
+ * The shift from the flat point (x, y) on the strip's height to where it is drawn
+ * (world x, y, z) and the turn there; false off the ribbon
+ */
+function ribbonShift(
+  track: RibbonTrack,
+  x: number,
+  y: number,
+  level: number | undefined,
+  shift: number[]
+): RibbonSpot | null {
+  const spot = ribbonSpot(track, x, y, level);
+  if (!spot) {
+    return null;
+  }
+  const { i, t } = spot;
+  const j = i + 1;
+  const { xs, ys, left, drawn } = track;
+  const cx = xs[i] + (xs[j] - xs[i]) * t;
+  const cy = -(ys[i] + (ys[j] - ys[i]) * t);
+  let lx = left[i * 2] + (left[j * 2] - left[i * 2]) * t;
+  let ly = left[i * 2 + 1] + (left[j * 2 + 1] - left[i * 2 + 1]) * t;
+  const ll = Math.hypot(lx, ly) || 1;
+  lx /= ll;
+  ly /= ll;
+  const u = (x - cx) * lx + (-y - cy) * ly;
+  const q = turnAt(track, spot);
+  const side = quatRotate(q, [lx * u, ly * u, 0]);
+  shift[0] =
+    drawn[i * 3] + (drawn[j * 3] - drawn[i * 3]) * t + side[0] - (cx + lx * u);
+  shift[1] =
+    drawn[i * 3 + 1] +
+    (drawn[j * 3 + 1] - drawn[i * 3 + 1]) * t +
+    side[1] -
+    (cy + ly * u);
+  shift[2] =
+    drawn[i * 3 + 2] +
+    (drawn[j * 3 + 2] - drawn[i * 3 + 2]) * t +
+    side[2] -
+    spot.z;
+  return spot;
+}
+
+const RIBBON_SHIFT = [0, 0, 0];
+
+/** The pose of a map point on a ribbon (false off it) */
+function poseOnRibbon(
+  track: RibbonTrack,
+  x: number,
+  y: number,
+  out: SurfacePose,
+  level?: number
+): boolean {
+  const spot = ribbonShift(track, x, y, level, RIBBON_SHIFT);
+  if (!spot) {
+    return false;
+  }
+  const q = turnAt(track, spot);
+  const n = quatRotate(q, [0, 0, 1]);
+  out.shiftX = RIBBON_SHIFT[0];
+  out.shiftY = -RIBBON_SHIFT[1];
+  out.lift = RIBBON_SHIFT[2];
+  out.nx = n[0];
+  out.ny = n[1];
+  out.nz = n[2];
+  out.angle = Math.acos(Math.max(-1, Math.min(1, n[2])));
+  out.strength = 1;
+  const { i, t } = spot;
+  const wx = track.way[i * 2] + (track.way[i * 2 + 2] - track.way[i * 2]) * t;
+  const wy =
+    track.way[i * 2 + 1] + (track.way[i * 2 + 3] - track.way[i * 2 + 1]) * t;
+  const wl = Math.hypot(wx, wy) || 1;
+  out.tx = wx / wl;
+  out.ty = -wy / wl;
+  out.over = -Infinity;
+  out.rigid = true;
+  [out.qx, out.qy, out.qz, out.qw] = q;
+  return true;
+}
+
+/**
+ * A world point (a deck's vertex: x, y, z) on a ribbon's strip moved to where it is
+ * drawn (in place); false off it (left where it is)
+ */
+export function bendOnRibbon(track: RibbonTrack, point: number[]): boolean {
+  const spot = ribbonShift(track, point[0], -point[1], point[2], RIBBON_SHIFT);
+  if (!spot) {
+    return false;
+  }
+  const q = turnAt(track, spot);
+  const up = quatRotate(q, [0, 0, point[2] - spot.z]);
+  point[0] += RIBBON_SHIFT[0] + up[0];
+  point[1] += RIBBON_SHIFT[1] + up[1];
+  point[2] = spot.z + RIBBON_SHIFT[2] + up[2];
+  return true;
 }

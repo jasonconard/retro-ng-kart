@@ -324,9 +324,9 @@ def _flag(attrs, cell, x, y):
     return int(attrs[j, i])
 
 
-def centre_line(control):
+def centre_line(control, step=STEP):
     """A control polygon's line, its inner corners rounded by their radius: its points
-    every STEP px or a little less (the ends kept), [(x, y)]"""
+    every `step` px (STEP) or a little less (the ends kept), [(x, y)]"""
     pts = [np.array(p[:2], float) for p in control]
     dense = [pts[0]]
     for k in range(1, len(pts) - 1):
@@ -352,7 +352,7 @@ def centre_line(control):
         keep = np.r_[True, seg > 0]
         dense, seg = dense[keep], seg[seg > 0]
     at = np.r_[0, np.cumsum(seg)]
-    n = max(1, int(math.ceil(at[-1] / STEP)))
+    n = max(1, int(math.ceil(at[-1] / step)))
     s = np.linspace(0, at[-1], n + 1)
     return np.stack([np.interp(s, at, dense[:, 0]), np.interp(s, at, dense[:, 1])], 1)
 
@@ -369,8 +369,10 @@ def helix_line(helix):
 
 
 def line_of(deck):
-    """A deck's centre line as described: [(x, y)] every STEP px or a little less"""
-    return helix_line(deck["helix"]) if "helix" in deck else centre_line(deck["line"])
+    """A deck's centre line as described: [(x, y)] every STEP px (its own `step`: la
+    Station orbitale's, its loops bent from it) or a little less"""
+    return helix_line(deck["helix"]) if "helix" in deck else \
+        centre_line(deck["line"], deck.get("step", STEP))
 
 
 def _along(xy):
@@ -801,7 +803,7 @@ def lay_decks(props, prop_types, h, attrs, cell, seed, decks=None):
         if np.abs(bank).max() > 0:
             laid["bank"] = [round(float(b), 3) for b in bank]
         laid["rails"] = _rails(deck, s)
-        for key in ("lip", "land", "catch", "bare", "poison"):
+        for key in ("lip", "land", "catch", "bare", "poison", "apart"):
             if key in deck:
                 laid[key] = deck[key]
         if deck.get("rings"):
@@ -975,9 +977,31 @@ def gauge_faults(decks):
     return faults
 
 
-def deck_faults(decks, h, attrs, props, prop_types, cell, tunnels=()):
+def _on_strip(platforms, x, y):
+    """The heights of island.json's strips (`platforms` with `a`, `b`) under (x, y):
+    their driven band only (a deck's end on a strip in the air: le hangar du Vaisseau
+    alien, alien_mothership.py)"""
+    out = []
+    for p in platforms:
+        if "a" not in p:
+            continue
+        a, b = np.asarray(p["a"], float), np.asarray(p["b"], float)
+        d = b[:2] - a[:2]
+        length = float(np.hypot(*d))
+        u = d / (length or 1.0)
+        o = np.array([x, y]) - a[:2]
+        t = float(o @ u)
+        if -1.0 <= t <= length + 1.0 and abs(float(o[0] * u[1] - o[1] * u[0])) <= \
+                p["half"]:
+            out.append(float(a[2] + (b[2] - a[2]) * min(max(t, 0), length) /
+                             (length or 1.0)))
+    return out
+
+
+def deck_faults(decks, h, attrs, props, prop_types, cell, tunnels=(), platforms=()):
     """The exported decks' faults: [why] (see the module; `tunnels`: island.json's,
-    a deck's end at a tunnel's mouth)"""
+    a deck's end at a tunnel's mouth; `platforms`: island.json's, a deck's end on a
+    strip)"""
     faults = []
     mouths = [t[e] for t in tunnels for e in ("a", "b")]
     for deck in decks:
@@ -1014,6 +1038,13 @@ def deck_faults(decks, h, attrs, props, prop_types, cell, tunnels=()):
                     faults.append("%s: its end at (%d, %d) is %.1f px off the deck it "
                                   "lies on" % (name, xy[k, 0], xy[k, 1],
                                                min((z[k] - at[0] for at in on), key=abs)))
+                continue
+            # (on a strip level with it: the Vaisseau alien's hangar in the air)
+            strips = _on_strip(platforms, *xy[k])
+            if strips:
+                if min(abs(v - z[k]) for v in strips) > END_STEP:
+                    faults.append("%s: its end at (%d, %d) is off the strip it lies on"
+                                  % (name, xy[k, 0], xy[k, 1]))
                 continue
             # (the ground just beyond its end, across its width)
             beyond = xy[k] + out * 4.0

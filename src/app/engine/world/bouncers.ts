@@ -30,9 +30,24 @@ export interface Bouncer {
   next: number;
   /** The player's shift across the arc at most (px) */
   steer: number;
+  /**
+   * A tractor beam (le Vaisseau alien : tools/hub/alien_mothership.py), not a bounce:
+   * entered whatever the kart's way and speed, the kart stopped and carried along a
+   * straight line (eased at both ends, no arc) to its end; only out of the races
+   */
+  beam?: boolean;
+  /**
+   * A teleporter (la Station orbitale's : tools/hub/orbital_station.py), a beam that
+   * does not carry: the kart held where it entered, lifted a little in its light,
+   * then put at once at its end on the last step (the screen veiled meanwhile:
+   * `teleportVeil`), turned to `face` (degrees, as a kart's heading) if given
+   */
+  teleport?: boolean;
+  face?: number;
 }
 
-/** What a flight needs of a kart */
+/** A teleporter's kart lifted this much in its light (world units) */
+const TELEPORT_LIFT = 6;
 export interface BounceKart {
   x: number;
   y: number;
@@ -48,6 +63,8 @@ export interface BounceKart {
   vz?: number;
   /** Its height the step before (a Racer's: drawn between the two) */
   prevH?: number;
+  /** Its speed level (a Racer's: none kept in a beam) */
+  accelerationLevel?: number;
 }
 
 /** A kart in the air from a bouncer */
@@ -96,19 +113,40 @@ export function arcSteps(b: Bouncer): number {
 
 /**
  * The pad (on the ground) a kart is thrown from now, -1: on it (within its radius,
- * at most PAD_REACH over its top), on the ground, driving its arc's way
+ * at most PAD_REACH over its top), on the ground, driving its arc's way (a beam's:
+ * whatever its way and speed; none when `beams` is false: a race)
  */
-export function padUnder(bouncers: readonly Bouncer[], kart: BounceKart) {
-  if (kart.airborne || kart.speed < PAD_SPEED) {
+export function padUnder(
+  bouncers: readonly Bouncer[],
+  kart: BounceKart,
+  beams = true
+) {
+  if (kart.airborne) {
     return -1;
   }
   return bouncers.findIndex(
     (b) =>
       b.ground &&
+      (b.beam ? beams : kart.speed >= PAD_SPEED) &&
       Math.hypot(kart.x - b.x, kart.y - b.y) <= b.r &&
       Math.abs(kart.h - b.z) <= PAD_REACH &&
-      Math.abs(turnOf(kart.heading, arcHeading(b, [b.x, b.y]))) <= PAD_ANGLE
+      (b.beam ||
+        Math.abs(turnOf(kart.heading, arcHeading(b, [b.x, b.y]))) <= PAD_ANGLE)
   );
+}
+
+/** A kart in a beam: stopped, held in the air (from its first step) */
+function beamHold(kart: BounceKart) {
+  kart.speed = 0;
+  if (kart.accelerationLevel !== undefined) {
+    kart.accelerationLevel = 0;
+  }
+  kart.airborne = true;
+}
+
+/** A beam's ease: slow away, slow in (0..1) */
+function beamEase(u: number): number {
+  return u * u * (3 - 2 * u);
 }
 
 /**
@@ -123,6 +161,33 @@ export function flightPose(
 ): { x: number; y: number; z: number; heading: number } {
   const u = Math.min(1, step / arcSteps(b));
   const [x0, y0, z0] = flight.from;
+  if (b.teleport) {
+    // (a teleporter: held in its light, then at its end on the last step)
+    if (u >= 1) {
+      return {
+        x: b.to[0],
+        y: b.to[1],
+        z: b.to[2],
+        heading: b.face ?? flight.heading,
+      };
+    }
+    return {
+      x: x0,
+      y: y0,
+      z: z0 + TELEPORT_LIFT * beamEase(u),
+      heading: flight.heading,
+    };
+  }
+  if (b.beam) {
+    // (a beam: a straight line, eased, its heading kept)
+    const e = beamEase(u);
+    return {
+      x: x0 + (b.to[0] - x0) * e,
+      y: y0 + (b.to[1] - y0) * e,
+      z: z0 + (b.to[2] - z0) * e,
+      heading: flight.heading,
+    };
+  }
   const way = arcHeading(b, flight.from);
   const rad = (way * Math.PI) / 180;
   // (the way a right turn takes the kart: d(sin h, cos h) / dh)
@@ -139,6 +204,12 @@ export function flightPose(
     z: z0 + (z1 - z0) * u + 4 * rise * u * (1 - u),
     heading: (flight.heading + turnOf(flight.heading, way) * turn + 360) % 360,
   };
+}
+
+/** The screen's veil in a teleporter's light (0..1: whole at its end) */
+export function teleportVeil(b: Bouncer, flight: Flight): number {
+  const u = Math.min(1, flight.step / arcSteps(b));
+  return u * u;
 }
 
 /** A flight starting from a bouncer, where the kart is */
@@ -193,6 +264,9 @@ export function stepFlight(
   if (kart.vz !== undefined) {
     kart.vz = 0;
   }
+  if (b.beam) {
+    beamHold(kart);
+  }
   kart.airborne = true;
   if (flight.step < arcSteps(b)) {
     return flight;
@@ -213,6 +287,22 @@ export class Bounces {
     return this.flights.has(kart);
   }
 
+  /** In a beam (le Vaisseau alien's tractor beam), not on a bounce's arc */
+  beaming(kart: BounceKart): boolean {
+    const flight = this.flights.get(kart);
+    return flight !== undefined && !!this.bouncers[flight.index]?.beam;
+  }
+
+  /**
+   * A kart in a teleporter's light: how veiled the screen is (0..1, whole on its
+   * last step), 0 elsewhere
+   */
+  veil(kart: BounceKart): number {
+    const flight = this.flights.get(kart);
+    const b = flight ? this.bouncers[flight.index] : undefined;
+    return flight && b?.teleport ? teleportVeil(b, flight) : 0;
+  }
+
   /** The flights, as they are (a race together's state, a debug view) */
   flight(kart: BounceKart): Flight | undefined {
     return this.flights.get(kart);
@@ -220,13 +310,15 @@ export class Bounces {
 
   /**
    * A physics step: the karts in the air moved on their arcs (`landed` once down),
-   * the karts on a pad thrown (`thrown`); `steerOf`: a kart's steering
+   * the karts on a pad thrown (`thrown`); `steerOf`: a kart's steering; `beams`:
+   * the beams take karts (not in a race)
    */
   tick<K extends BounceKart>(
     karts: readonly K[],
     steerOf: (kart: K) => number,
     landed: (kart: K) => void,
-    thrown?: (kart: K) => void
+    thrown?: (kart: K) => void,
+    beams = true
   ) {
     for (const kart of karts) {
       const flight = this.flights.get(kart);
@@ -240,9 +332,12 @@ export class Bounces {
         }
         continue;
       }
-      const pad = padUnder(this.bouncers, kart);
+      const pad = padUnder(this.bouncers, kart, beams);
       if (pad >= 0) {
         this.flights.set(kart, startFlight(this.bouncers, pad, kart));
+        if (this.bouncers[pad].beam) {
+          beamHold(kart);
+        }
         thrown?.(kart);
       }
     }

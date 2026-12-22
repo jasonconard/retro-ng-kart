@@ -44,7 +44,7 @@ export class AntiGravityRig {
     }
     const pose = this.pose;
     this.normal.set(pose.nx, pose.ny, pose.nz);
-    this.turn.setFromUnitVectors(Z, this.normal);
+    AntiGravityRig.turnOf(pose, this.normal, this.turn);
     this.shift.set(pose.shiftX, -pose.shiftY, pose.lift);
     this.pivot.set(x, -y, ground);
     this.move(obj.position, this.turn, this.shift);
@@ -73,6 +73,19 @@ export class AntiGravityRig {
     follow = false
   ) {
     const step = 1 - Math.exp(-delta / CAMERA_ROLL_SMOOTHING);
+    if (pose?.rigid) {
+      // (a ribbon: the camera turned with the kart's whole frame at once, upside
+      // down through a loop; its up the road's normal)
+      this.normal.set(pose.nx, pose.ny, pose.nz);
+      this.cameraNormal.copy(this.normal);
+      this.cameraShift.set(pose.shiftX, -pose.shiftY, pose.lift);
+      AntiGravityRig.turnOf(pose, this.normal, this.cameraTurn);
+      this.pivot.set(x, -y, ground);
+      this.move(camera.position, this.cameraTurn, this.cameraShift);
+      this.move(target, this.cameraTurn, this.cameraShift);
+      camera.up.copy(this.cameraNormal);
+      return;
+    }
     if (pose) {
       this.normal.set(pose.nx, pose.ny, pose.nz);
       this.shift.set(pose.shiftX, -pose.shiftY, pose.lift);
@@ -114,6 +127,16 @@ export class AntiGravityRig {
   /** The camera's roll now (radians from upright: 0 off the sections) */
   get cameraRoll(): number {
     return Math.acos(Math.min(1, this.cameraNormal.z));
+  }
+
+  /** A pose's turn: a ribbon's whole rotation, else from up to its normal */
+  static turnOf(pose: SurfacePose, normal: Vector3, out: Quaternion) {
+    if (pose.rigid) {
+      out.set(pose.qx ?? 0, pose.qy ?? 0, pose.qz ?? 0, pose.qw ?? 1);
+    } else {
+      out.setFromUnitVectors(Z, normal);
+    }
+    return out;
   }
 
   /** A point turned round the pivot and moved by the shift */
