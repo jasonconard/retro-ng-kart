@@ -3,6 +3,7 @@ import { cutShare, shoreAt } from "./hub-shore";
 import { PLATFORM_STEP, PlatformSet } from "./hub-platforms";
 import type { IslandDeck, IslandPlatform } from "./hub-platforms";
 import { StreetSet } from "./hub-streets";
+import { TrafficNet } from "./traffic/traffic-net";
 import type { IslandTunnel } from "./hub-tunnels";
 import { CITY_SOLIDS } from "./props/city-shops";
 
@@ -2311,12 +2312,14 @@ export class Island implements TerrainProvider {
     if (!response.ok) {
       throw new Error(`Island not found: ${base}`);
     }
-    const [info, streets] = await Promise.all([
+    const [info, streets, traffic] = await Promise.all([
       response.json(),
       StreetSet.load(base),
+      TrafficNet.load(base),
     ]);
     const island = new Island(info, base);
     island.streets = streets;
+    island.traffic = traffic;
     return island;
   }
 
@@ -2576,6 +2579,8 @@ export class Island implements TerrainProvider {
 
   /** The city's raised sidewalks (streets.json); null: none on this island */
   streets: StreetSet | null = null;
+  /** The city's lanes for its cars (traffic.json); null: no traffic */
+  traffic: TrafficNet | null = null;
 
   /**
    * The height of what stands at a point: the ground's (groundHeight), a city's

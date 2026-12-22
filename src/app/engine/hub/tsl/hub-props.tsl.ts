@@ -836,6 +836,61 @@ function buildPropNodes(): HubPropNodes {
         },
       };
     },
+    // (les marques des couleurs : traffic/traffic-models.ts MARK)
+    traffic: () => {
+      const paint = () => attribute("trafficPaint", "vec4") as unknown as V4;
+      return {
+        // (l'enseigne du taxi, rentrée dans la cabine des autres berlines)
+        vertex: ({ position }) => ({
+          offset: vec3(
+            0,
+            0,
+            step(3.45 * 1.5, position.z)
+              .mul(paint().w)
+              .mul(-1.5)
+          ) as unknown as V3,
+        }),
+        color: ({ color }) => {
+          const night = smoothstep(
+            0.05,
+            0.4,
+            hubTsl().uniforms.light.uNight
+          ) as unknown as F;
+          const brake = attribute("trafficBrake", "float") as unknown as F;
+          const mark = floor(color.y.add(0.01).div(4)).toVar();
+          const painted = step(3.5, color.z);
+          const plain = mix(
+            vec3(color.x, color.y.sub(mark.mul(4)), color.z),
+            paint().xyz,
+            painted
+          );
+          const is = (n: number) =>
+            step(n - 0.5, mark).mul(step(mark, n + 0.5)) as unknown as F;
+          // (allumés : la lueur, rouge + 2 ; les feux arrière plus vifs au freinage)
+          const tail = max(brake, night.mul(0.55));
+          const on = max(
+            is(2).mul(tail),
+            step(0.5, mark)
+              .mul(float(1).sub(is(2)))
+              .mul(night)
+          );
+          const glow = vec3(1, 0.93, 0.72)
+            .mul(is(1))
+            .add(
+              vec3(1, 0.13, 0.1)
+                .mul(is(2))
+                .mul(mix(0.55, 1, brake))
+            )
+            .add(vec3(0.95, 0.72, 0.38).mul(is(3)))
+            .add(vec3(1, 0.86, 0.45).mul(is(4)));
+          return select(
+            on.greaterThan(0.3),
+            glow.add(vec3(2, 0, 0)),
+            plain
+          ) as unknown as V3;
+        },
+      };
+    },
     works: () => ({
       ...partsLit(N(), (p, model, foot) => worksMove(N(), p, model, foot)),
       color: ({ color }) => worksColor(N(), color),

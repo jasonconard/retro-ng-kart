@@ -1005,6 +1005,24 @@ que des aplats (la chaussée, le dessus des trottoirs), ce qu'on voit au-delà d
   d'une route ou d'une course ni dans l'eau, aucun mobilier à cheval sur une bordure.
 - Vues : `rues`, `rues-nuit`, `rues-haut`, `rues-quai` (hubDebug).
 
+### La circulation (`city_traffic.py`, `hub/traffic/`)
+
+- `city_sidewalks.build` finit par `city_traffic.build` : le réseau des voies
+  (`traffic.json`, ~64 Ko) tiré des rues définitives : carrefours et leurs feux, tronçons,
+  arrêts. On roule à droite. Les ruelles et les impasses n'en ont pas, sauf les voies
+  assez larges pour un demi-tour ; un tronçon encombré par un meuble est retiré.
+- Le moteur : `traffic-net.ts` (voies, courbes, conflits, `green` : le feu tel que le
+  shader le montre), `traffic-sim.ts` (la conduite, sans dessin, testée à part),
+  `traffic-models.ts` (les voitures garées et le bus, leurs couleurs marquées),
+  `hub-traffic.ts` (quatre lots instanciés, un matériau).
+- Les voitures n'existent qu'autour du kart (`hub-profile.ts` `traffic`,
+  `trafficRange`), naissent loin ou dans son dos. Aucune pendant une course, un défi, une
+  arène ou un combat. En ligne, chacun a les siennes et elles ne touchent personne.
+- `check_traffic.py` (appelé par `check_island.py`) : voies hors des trottoirs et de
+  l'eau, libres de voitures garées et de meubles, feux dessinés.
+- Vues : `trafic`, `trafic-nuit` (elle roule dans toute vue dont le nom commence par
+  `trafic`) ; `hubDebug.traffic()` : chaque véhicule et ce qui le retient.
+
 ## City, village and farms
 
 ### Buildings and small plants (`place_buildings`, `GROUND_COVER`)

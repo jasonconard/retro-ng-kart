@@ -910,6 +910,11 @@ def main():
     walks, wrong = check_sidewalks(base, load)
     report.update(walks)
     problems += wrong
+    # (the lanes of the city's cars: check_traffic.py)
+    from check_traffic import check as check_traffic
+    lanes, wrong = check_traffic(base, load)
+    report.update(lanes)
+    problems += wrong
     # (the big solids' feet: footings.py)
     known = [p for p in props if 0 <= p[0] < len(types)]
     afloat = floating(h, known, types, cell, {**FOOTPRINTS, **RUIN_FOOTPRINTS},
