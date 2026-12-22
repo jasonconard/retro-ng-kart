@@ -2,6 +2,9 @@ import type { MeshBasicMaterial } from "three";
 import {
   Fn,
   attribute,
+  int,
+  length,
+  uniform,
   buffer,
   float,
   instanceColor,
@@ -46,6 +49,7 @@ import type {
 import {
   hubFacetNormal,
   hubBuildFunctions,
+  hubShadowAt,
   hubGlowDecode,
   hubTsl,
   hubWindowColor,
@@ -208,7 +212,13 @@ export function chainHubLit(
   const albedos = list.flatMap((extra) => (extra.albedo ? [extra.albedo] : []));
   const colors = list.flatMap((extra) => (extra.color ? [extra.color] : []));
   const lights = list.flatMap((extra) => (extra.light ? [extra.light] : []));
+  // (la lecture des ombres : la dernière donnée)
+  const shadow = list.reduce<HubLitExtra["shadow"]>(
+    (found, extra) => extra.shadow ?? found,
+    undefined
+  );
   return {
+    shadow,
     tinted: list.some((extra) => extra.tinted) || undefined,
     vertex:
       vertices.length > 0
@@ -281,6 +291,59 @@ function silhouetteOnly(given: F): F {
   return step(OUTLINE_SILHOUETTE_BIOME - 0.5, given) as unknown as F;
 }
 
+/**
+ * La hauteur d'un objet au-dessus de son pied (px, à l'échelle de son modèle : la
+ * boîte de sa géométrie), gardée sur lui
+ */
+function shadowTopOf(object: {
+  geometry?: {
+    boundingBox: { max: { z: number } } | null;
+    computeBoundingBox?: () => void;
+  };
+  userData: Record<string, unknown>;
+}): number {
+  const known = object.userData["hubShadowTop"];
+  if (typeof known === "number") {
+    return known;
+  }
+  const geometry = object.geometry;
+  if (geometry && !geometry.boundingBox) {
+    geometry.computeBoundingBox?.();
+  }
+  const top = Math.max(0, geometry?.boundingBox?.max.z ?? 0);
+  object.userData["hubShadowTop"] = top;
+  return top;
+}
+
+/** Au-dessus du sommet d'un objet, la lecture à son pied (px) : pas sa propre ombre */
+const SHADOW_ABOVE = 3;
+
+/**
+ * Les ombres au sol sur ce matériau (hub-shadow-map.ts) : au pixel, une fois par sommet
+ * au pied de l'objet au-dessus de son sommet, ou pas du tout
+ */
+function litShade(mode: "pixel" | "foot" | "none", world: V3, foot: V3): F {
+  if (mode === "none") {
+    return float(0) as unknown as F;
+  }
+  if (mode === "pixel") {
+    return hubShadowAt(world);
+  }
+  const top = uniform(0)
+    .setName("uShadowTop")
+    .onObjectUpdate(({ object }) =>
+      shadowTopOf(object as unknown as Parameters<typeof shadowTopOf>[0])
+    ) as unknown as F;
+  // (la taille de l'exemplaire : son axe z, la matrice de son instance comprise)
+  const model = hubModel() as unknown as { element(index: Node): V4 };
+  const scale = length(model.element(int(2) as unknown as Node).xyz);
+  const at = vec3(foot.xy, foot.z.add(top.mul(scale)).add(SHADOW_ABOVE));
+  return varying(
+    hubShadowAt(at as unknown as V3) as never,
+    "vHubShade"
+  ) as unknown as F;
+}
+
 /** litByHub's fragment color (the light applied: the basic pipeline adds none) */
 function litColor(extra: HubLitExtra | undefined, given: F): V4 {
   return Fn((builder: NodeBuilder) => {
@@ -341,7 +404,8 @@ function litColor(extra: HubLitExtra | undefined, given: F): V4 {
       out.biome ?? biome,
       out.soft ?? float(0),
       out.swept ?? float(0),
-      out.detail ?? float(1)
+      out.detail ?? float(1),
+      litShade(extra?.shadow ?? "foot", world, foot)
     ) as V3;
     // (the extension's light after the light)
     const shown =

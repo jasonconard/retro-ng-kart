@@ -1,4 +1,4 @@
-import { BoxGeometry, BufferAttribute, Object3D, Vector4 } from "three";
+import { BoxGeometry, BufferAttribute, Vector4 } from "three";
 import { describe, expect, it } from "vitest";
 import {
   CONTACT_ALPHA,
@@ -9,7 +9,14 @@ import {
   shadowBox,
   shadowLevel,
   shadowLight,
+  shadowShape,
+  shadowSlice,
 } from "./hub-shadows";
+import {
+  HUB_SHADOW_MAP,
+  shadowMapStale,
+  snapShadowBox,
+} from "./hub-shadow-map";
 import { HUB_PROFILES } from "./hub-profile";
 import type { Island } from "./island";
 
@@ -95,44 +102,116 @@ describe("hub-shadows", () => {
     expect(shadowBox(geometry, 1)!.cx).toBeCloseTo(50);
   });
 
+  it("ne donne pas d'ombre à ce qui pend (rien près du sol : une suspente, un plafond)", () => {
+    const hanging = box(10, 10, 6);
+    hanging.translate(0, 0, 50);
+    expect(shadowBox(hanging, 0)).toBeNull();
+  });
+
   it("allonge l'ombre à l'opposé du soleil, plus le soleil est bas, bornée", () => {
     const out = new Vector4();
     const moon = { x: 0, y: 0, z: -1 };
-    shadowLight("sun", { x: 0.5, y: 0, z: 0.5 }, moon, 1, out);
+    shadowLight("sun", { x: 0.5, y: 0, z: 0.5 }, moon, out);
     expect(out.x).toBeCloseTo(-1);
     expect(out.y).toBeCloseTo(0);
     expect(out.z).toBeCloseTo(1);
     expect(out.w).toBeCloseTo(SUN_ALPHA);
-    shadowLight("sun", { x: 0, y: 1, z: 0.05 }, moon, 1, out);
+    shadowLight("sun", { x: 0, y: 1, z: 0.05 }, moon, out);
     expect(out.z).toBe(MAX_STRETCH);
     expect(out.w).toBeLessThan(SUN_ALPHA);
   });
 
-  it("pâlit l'ombre sous un ciel couvert et la donne à la lune la nuit", () => {
+  it("donne l'ombre à la lune la nuit", () => {
     const out = new Vector4();
-    const sun = { x: 0.3, y: 0, z: 0.9 };
-    shadowLight("sun", sun, { x: 0, y: 0, z: -1 }, 0.4, out);
-    expect(out.w).toBeCloseTo(SUN_ALPHA * 0.4);
-    shadowLight("sun", { x: 0, y: 0, z: -1 }, { x: 0, y: 0.5, z: 0.8 }, 1, out);
+    shadowLight("sun", { x: 0, y: 0, z: -1 }, { x: 0, y: 0.5, z: 0.8 }, out);
     expect(out.y).toBeCloseTo(-1);
     expect(out.w).toBeGreaterThan(0);
-    expect(out.w).toBeLessThan(SUN_ALPHA * 0.5);
   });
 
-  it("garde la tache de contact sans allongement, plus pâle la nuit", () => {
+  it("garde la tache de contact sans allongement ; rien quand c'est coupé", () => {
     const out = new Vector4();
     const moon = { x: 0, y: 0, z: -1 };
-    shadowLight("contact", { x: 0.5, y: 0, z: 0.8 }, moon, 1, out);
+    shadowLight("contact", { x: 0.5, y: 0, z: 0.8 }, moon, out);
     expect(out.z).toBe(0);
     expect(out.w).toBeCloseTo(CONTACT_ALPHA);
-    shadowLight("contact", { x: 0, y: 0, z: -1 }, moon, 1, out);
-    expect(out.w).toBeGreaterThan(0);
-    expect(out.w).toBeLessThan(CONTACT_ALPHA);
-    shadowLight("off", { x: 0.5, y: 0, z: 0.8 }, moon, 1, out);
+    shadowLight("off", { x: 0.5, y: 0, z: 0.8 }, moon, out);
     expect(out.w).toBe(0);
   });
 
-  it("place une ombre par décor proche qui en a une, rien quand c'est coupé", () => {
+  describe("la forme des taches (shadowShape, comme le masque)", () => {
+    const round = { ax: 10, ay: 0, bx: 0, by: 10 };
+    const contact = new Vector4(1, 0, 0, CONTACT_ALPHA);
+
+    it("est pleine au cœur, douce au bord, nulle dehors", () => {
+      expect(shadowShape(0, 0, 0, round, 5, 20, 0, contact)).toBeCloseTo(
+        CONTACT_ALPHA
+      );
+      const edge = shadowShape(8, 0, 0, round, 5, 20, 0, contact);
+      expect(edge).toBeGreaterThan(0);
+      expect(edge).toBeLessThan(CONTACT_ALPHA);
+      expect(shadowShape(12, 0, 0, round, 5, 20, 0, contact)).toBe(0);
+      // (ronde : le coin du carré dehors ; un bâtiment : dedans)
+      expect(shadowShape(8, 8, 0, round, 5, 20, 0, contact)).toBe(0);
+      expect(shadowShape(8, 8, 0, round, 5, 20, 1, contact)).toBeGreaterThan(0);
+    });
+
+    it("ne tombe pas au pied d'une falaise ni au-dessus de l'objet (sa tranche)", () => {
+      // (30 px plus bas que le pied, au bord : hors de la pente permise)
+      expect(shadowShape(2, 0, -30, round, 5, 20, 0, contact)).toBe(0);
+      // (un peu plus bas : une pente, ombrée)
+      expect(shadowShape(2, 0, -5, round, 5, 20, 0, contact)).toBeGreaterThan(
+        0
+      );
+      // (au-dessus du sommet : un décor qui lit le masque au-dessus de lui n'a pas sa
+      // propre ombre)
+      expect(shadowShape(0, 0, 20 + 3, round, 5, 20, 0, contact)).toBe(0);
+      // (sous le sommet : un kart sous l'arbre, ombré)
+      expect(shadowShape(0, 0, 6, round, 5, 20, 0, contact)).toBeGreaterThan(0);
+    });
+
+    it("s'allonge à l'opposé du soleil, et remonte moins haut en s'éloignant", () => {
+      // (le soleil à l'ouest, l'ombre vers +x, allongée de 1 px par px de hauteur)
+      const sun = new Vector4(1, 0, 1, SUN_ALPHA);
+      expect(shadowShape(20, 0, 0, round, 5, 20, 0, sun)).toBeGreaterThan(0);
+      expect(shadowShape(-20, 0, 0, round, 5, 20, 0, sun)).toBe(0);
+      const slice = shadowSlice(15, 0, 20, sun);
+      expect(slice.hi).toBeCloseTo(20 - 15 + 15 * 0.7);
+      // (au bout, une pente qui monte fort n'a plus d'ombre)
+      expect(shadowShape(24, 0, 30, round, 5, 20, 0, sun)).toBe(0);
+    });
+  });
+
+  describe("le masque (recentrage, calage sur les texels, redessin)", () => {
+    it("cale le coin du carré sur la grille des texels", () => {
+      const a = snapShadowBox(1000.3, -523.7, 1920, 1024);
+      const texel = 1920 / 1024;
+      expect(a.x0 / texel).toBeCloseTo(Math.round(a.x0 / texel));
+      expect(a.y0 / texel).toBeCloseTo(Math.round(a.y0 / texel));
+      // (le kart dans le carré, à moins d'un texel du centre)
+      expect(Math.abs(a.x0 + 960 - 1000.3)).toBeLessThanOrEqual(texel);
+      expect(Math.abs(a.y0 + 960 + 523.7)).toBeLessThanOrEqual(texel);
+      // (recentré ailleurs : la même grille, des coins multiples du texel)
+      const b = snapShadowBox(1333.9, -100.2, 1920, 1024);
+      expect(((b.x0 - a.x0) / texel) % 1).toBeCloseTo(0);
+    });
+
+    it("redessine quand le kart s'éloigne ou que la lumière change, pas sinon", () => {
+      const sun = new Vector4(1, 0, 1, 0.9);
+      const drawn = { cx: 0, cy: 0, sun: sun.clone() };
+      expect(shadowMapStale(null, 0, 0, sun, 160)).toBe(true);
+      expect(shadowMapStale(drawn, 50, 50, sun, 160)).toBe(false);
+      expect(shadowMapStale(drawn, 170, 0, sun, 160)).toBe(true);
+      const turned = new Vector4(Math.cos(0.05), Math.sin(0.05), 1, 0.9);
+      expect(shadowMapStale(drawn, 0, 0, turned, 160)).toBe(true);
+      const barely = new Vector4(Math.cos(0.002), Math.sin(0.002), 1, 0.9);
+      expect(shadowMapStale(drawn, 0, 0, barely, 160)).toBe(false);
+      expect(shadowMapStale(drawn, 0, 0, new Vector4(1, 0, 1, 0.5), 160)).toBe(
+        true
+      );
+    });
+  });
+
+  it("place une ombre par décor proche qui en a une, le masque coupé quand c'est coupé", () => {
     const house = box(20, 16, 18);
     const flat = box(30, 30, 1);
     const props = [
@@ -156,39 +235,65 @@ describe("hub-shadows", () => {
         sloped: false,
       }),
     };
-    const shadows = new HubShadows(island, new Object3D(), source, 500);
+    const shadows = new HubShadows(island, source, 500, 256);
     const sun = { x: 0.4, y: 0.2, z: 0.8 };
     const moon = { x: 0, y: 0, z: -1 };
-    shadows.tick("sun", 100, 100, sun, moon, 1, null);
+    shadows.tick("contact", 100, 100, sun, moon, null);
     expect(shadows.count).toBe(1);
     expect(shadows.mesh.visible).toBe(true);
-    shadows.tick("off", 100, 100, sun, moon, 1, null);
-    expect(shadows.mesh.visible).toBe(false);
+    expect(HUB_SHADOW_MAP.uShadowMapLight.value.z).toBe(1);
+    expect(HUB_SHADOW_MAP.uShadowMap.value).toBe(shadows.target.texture);
+    // (le coin du masque : le kart au milieu, y monde = -y carte)
+    const box0 = HUB_SHADOW_MAP.uShadowMapBox.value;
+    expect(box0.x + shadows.side / 2).toBeCloseTo(100, -1);
+    expect(box0.y + shadows.side / 2).toBeCloseTo(-100, -1);
+    expect(box0.w).toBe(10);
+    // (le kart sous la maison : ombré ; loin : rien)
+    expect(shadows.shadeAt(100, 100, 13)).toBeGreaterThan(0.5);
+    expect(shadows.shadeAt(300, 100, 13)).toBe(0);
+    shadows.tick("off", 100, 100, sun, moon, null);
+    expect(HUB_SHADOW_MAP.uShadowMapLight.value.z).toBe(0);
+    expect(shadows.shadeAt(100, 100, 13)).toBe(0);
     shadows.dispose();
+    expect(HUB_SHADOW_MAP.uShadowMap.value).not.toBe(shadows.target.texture);
   });
 
-  it("donne aussi une ombre aux objets fixes hors des décors (donneurs, relais, guérite)", () => {
+  it("ne donne pas d'ombre aux pièces du plafond du labo", () => {
+    const piece = box(20, 16, 18);
+    const props = [
+      { type: 0, x: 100, y: 100, scale: 1, rotation: 0, hue: 2 },
+      { type: 0, x: 140, y: 100, scale: 1, rotation: 0, hue: 8 },
+    ];
     const island = {
-      info: { region: 128, cell: 16, propTypes: [] },
+      info: { region: 128, cell: 16, propTypes: ["laboprop"] },
       width: 4096,
       height: 4096,
-      region: () => ({ props: [] }),
+      region: () => ({ props }),
       ensureRegion: () => Promise.resolve(null),
-      heightAt: () => 10,
+      heightAt: () => 0,
     } as unknown as Island;
-    const source: ShadowSource = { shadowSource: () => null };
-    const shadows = new HubShadows(island, new Object3D(), source, 500);
-    const sun = { x: 0.4, y: 0.2, z: 0.8 };
-    const moon = { x: 0, y: 0, z: -1 };
-    shadows.setFixed([
-      { geometry: box(5, 4, 10), x: 100, y: 100, rotation: 0.5, scale: 1.4 },
-      { geometry: box(5, 4, 10), x: 3000, y: 3000, rotation: 0, scale: 1 },
-      { geometry: box(30, 30, 1), x: 120, y: 100, rotation: 0, scale: 1 },
-    ]);
-    shadows.tick("contact", 100, 100, sun, moon, 1, null);
-    // (le proche seul : le lointain hors de portée, la dalle plate sans ombre)
+    const shadows = new HubShadows(
+      island,
+      {
+        shadowSource: () => ({
+          geometry: piece,
+          range2: Infinity,
+          moving: false,
+          sloped: false,
+        }),
+      },
+      500,
+      256
+    );
+    shadows.tick(
+      "contact",
+      100,
+      100,
+      { x: 0, y: 0, z: 1 },
+      { x: 0, y: 0, z: -1 },
+      null
+    );
     expect(shadows.count).toBe(1);
-    expect(shadows.describe()).toContain("1re : 100, -100");
     shadows.dispose();
   });
 });

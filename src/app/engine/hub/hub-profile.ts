@@ -55,6 +55,8 @@ export interface HubProfile {
    */
   shadows: ShadowLevel;
   shadowRange: number;
+  /** Le masque des ombres au sol : sa taille (texels de côté, hub-shadow-map.ts) */
+  shadowMapSize: number;
   /** The resolution (pixel ratio, at most the screen's): where it starts, its bounds */
   pixelRatio: number;
   minPixelRatio: number;
@@ -134,6 +136,7 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     outlinesOn: false,
     shadows: "off",
     shadowRange: 600,
+    shadowMapSize: 512,
     pixelRatio: 1.25,
     minPixelRatio: 0.6,
     maxFps: 60,
@@ -169,6 +172,7 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     outlinesOn: false,
     shadows: "contact",
     shadowRange: 800,
+    shadowMapSize: 1024,
     pixelRatio: 1.5,
     minPixelRatio: 0.75,
     maxFps: 60,
@@ -204,6 +208,7 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     outlinesOn: true,
     shadows: "sun",
     shadowRange: 1200,
+    shadowMapSize: 1024,
     pixelRatio: 1.5,
     minPixelRatio: 0.85,
     maxFps: 0,
@@ -239,6 +244,7 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     outlinesOn: true,
     shadows: "sun",
     shadowRange: 1500,
+    shadowMapSize: 2048,
     pixelRatio: 2,
     minPixelRatio: 1,
     maxFps: 0,

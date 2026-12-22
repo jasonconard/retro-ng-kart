@@ -1233,8 +1233,10 @@ export function swayOf(deck: IslandDeck, position: ArrayLike<number>): Sway {
 
 /** The island's decks in the scene: a mesh each, and its twin in the far pass */
 export class HubDecks {
+  // (les tabliers lisent les ombres au sol à chaque pixel, comme le sol)
   private readonly material = litByHub(
-    new MeshBasicMaterial({ vertexColors: true, side: DoubleSide })
+    new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
+    { shadow: "pixel" }
   );
   private readonly drawn: Drawn[] = [];
   /** The triangles of all of them (the cost, for the measures) */

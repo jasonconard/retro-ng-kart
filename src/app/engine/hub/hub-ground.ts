@@ -473,7 +473,10 @@ export function withHubGround(
   extra?: HubLitExtra
 ): HubLitExtra | undefined {
   const nodes = hubNodes();
-  return nodes ? nodes.chain(nodes.ground(mode), extra) : undefined;
+  // (le sol et les routes lisent les ombres au sol à chaque pixel)
+  return nodes
+    ? nodes.chain(nodes.ground(mode), { shadow: "pixel" }, extra)
+    : undefined;
 }
 
 /**

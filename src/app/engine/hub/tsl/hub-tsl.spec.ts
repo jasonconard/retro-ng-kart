@@ -58,7 +58,8 @@ function litGraph(): Node {
       attribute("hubBiome", "float") as Node<"float">,
       float(0),
       float(0),
-      float(1)
+      float(1),
+      float(0)
     ),
     1
   ) as Node;

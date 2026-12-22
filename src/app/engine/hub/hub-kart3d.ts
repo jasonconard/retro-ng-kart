@@ -1,3 +1,4 @@
+import { SHADOW_AMBIENT, SHADOW_DIRECT } from "./hub-shadow-map";
 import {
   AmbientLight,
   Box3,
@@ -247,8 +248,13 @@ export class HubKartLights {
     scene.add(this.group);
   }
 
-  /** The hour's light (the island's, hub-light.ts), around `at` (scene) */
-  update(at: Vector3) {
+  /**
+   * The hour's light (the island's, hub-light.ts), around `at` (scene) ; `shade` :
+   * l'ombre au sol sur le kart du joueur (0..1, hub-shadows.ts shadeAt : la lumière
+   * directe ôtée, un peu d'ambiante — les karts proches de lui aussi, ces lumières
+   * sont communes)
+   */
+  update(at: Vector3, shade = 0) {
     const L = HUB_LIGHT;
     this.group.position.copy(at);
     // (in Lava Works' crater: the smoke's cast, the lava's light from below)
@@ -260,14 +266,14 @@ export class HubKartLights {
       this.ambient.color.g += LANTERN_WARM[1] * warm;
       this.ambient.color.b += LANTERN_WARM[2] * warm;
     }
-    this.ambient.intensity = AMBIENT_GAIN;
+    this.ambient.intensity = AMBIENT_GAIN * (1 - shade * SHADOW_AMBIENT);
     this.sun.color
       .copy(L.uSunColor.value)
       .multiplyScalar(1 - craterAt(at.x, at.y, at.z) * (1 - CRATER_SUN));
-    this.sun.intensity = SUN_GAIN;
+    this.sun.intensity = SUN_GAIN * (1 - shade * SHADOW_DIRECT);
     this.sun.position.copy(L.uSunDir.value).multiplyScalar(LIGHT_REACH);
     this.moon.color.copy(L.uMoonColor.value);
-    this.moon.intensity = MOON_GAIN;
+    this.moon.intensity = MOON_GAIN * (1 - shade * SHADOW_DIRECT);
     this.moon.position.copy(L.uMoonDir.value).multiplyScalar(LIGHT_REACH);
   }
 

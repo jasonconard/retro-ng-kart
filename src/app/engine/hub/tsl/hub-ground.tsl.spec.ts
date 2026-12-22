@@ -60,7 +60,7 @@ function groundMaterial(mode: HubGroundMode): MeshBasicMaterial {
   const material = litByHub(
     new MeshBasicMaterial({ vertexColors: true }),
     mode === "far" && nodes
-      ? nodes.chain(nodes.farWater(), nodes.ground("far"))
+      ? nodes.chain(nodes.farWater(), nodes.ground("far"), { shadow: "none" })
       : withHubGround(mode)
   );
   setHubNodes(null);
@@ -167,11 +167,10 @@ describe("the island's ground in TSL (step 4)", () => {
           }
         }
         expect(overBudget(budget)).toEqual([]);
-        // (the glow's two, the noise, the decals' page(s); the far: the shore)
+        // (the glow's two, the noise, the decals' page(s); the far: the shore; the
+        // near ones: the ground shadows' mask, hub-shadow-map.ts)
         expect(budget.textures).toBeLessThanOrEqual(MAX_STAGE_TEXTURES);
-        expect(budget.textures).toBe(
-          3 + info.decalPages.length + (mode === "far" ? 1 : 0)
-        );
+        expect(budget.textures).toBe(3 + info.decalPages.length + 1);
       });
     }
 

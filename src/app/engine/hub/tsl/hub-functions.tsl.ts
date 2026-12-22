@@ -4,6 +4,8 @@ import {
   If,
   Loop,
   abs,
+  clamp,
+  ivec2,
   cos,
   cross,
   dFdx,
@@ -47,6 +49,7 @@ import {
   UNDER_AMBIENT,
   UNDER_SUN,
 } from "../hub-light";
+import { SHADOW_MAP_SOFT } from "../hub-shadow-map";
 import { TRAMPLE_INNER, TRAMPLE_MAX, TRAMPLE_OUTER } from "../hub-trample";
 import { HubUniformNodes, hubUniforms } from "./hub-uniforms.tsl";
 import {
@@ -294,7 +297,8 @@ export interface HubFunctions {
     biome: F,
     soft: F,
     swept: F,
-    detail: F
+    detail: F,
+    shade: F
   ) => V3;
   /** hub-wind.ts hubWindGust: 0..1, the gust over a point now */
   hubWindGust: (xy: V2) => F;
@@ -542,11 +546,12 @@ export function buildHubFunctions(u: HubUniformNodes): HubFunctions {
   });
 
   const hubLit = Fn(
-    ([albedo, glow, world, facet, biome, soft, swept, detail]: [
+    ([albedo, glow, world, facet, biome, soft, swept, detail, shade]: [
       V3,
       F,
       V3,
       V3,
+      F,
       F,
       F,
       F,
@@ -586,15 +591,22 @@ export function buildHubFunctions(u: HubUniformNodes): HubFunctions {
       );
       // (le style dessiné : le soleil et la lune en paliers, le soleil plus chaud,
       // l'ambiante teintée du côté de l'ombre)
-      const sunBand = styleBands(
-        max(dot(normal, sunDir), 0) as F,
-        style
-      ).toVar();
-      const ambient = styleAmbient(L.uAmbient as V3, style, sunBand).toVar();
+      // (les ombres au sol, hub-shadows.ts : la lumière directe ôtée dans la tache —
+      // une face à l'ombre, sa teinte d'ombre du style comprise —, un peu d'ambiante)
+      const shadowLight = u.shadow.uShadowMapLight as V4;
+      const direct = f(1).sub(shade.mul(shadowLight.x)).toVar();
+      const sunBand = styleBands(max(dot(normal, sunDir), 0) as F, style)
+        .mul(direct)
+        .toVar();
+      const ambient = styleAmbient(L.uAmbient as V3, style, sunBand)
+        .mul(f(1).sub(shade.mul(shadowLight.y)))
+        .toVar();
       const sky = styleSunColor(sunColor, style)
         .mul(sunBand)
         .add(
-          moonColor.mul(styleBands(max(dot(normal, moonDir), 0) as F, style))
+          moonColor.mul(
+            styleBands(max(dot(normal, moonDir), 0) as F, style).mul(direct)
+          )
         )
         .toVar();
       // (Lava Works' crater: its smoke, the lava's light from below, its neons)
@@ -658,6 +670,7 @@ export function buildHubFunctions(u: HubUniformNodes): HubFunctions {
       { name: "soft", type: "float" },
       { name: "swept", type: "float" },
       { name: "detail", type: "float" },
+      { name: "shade", type: "float" },
     ],
   });
 
@@ -796,6 +809,55 @@ export function buildHubFunctions(u: HubUniformNodes): HubFunctions {
     hubWindOffset,
     hubTrample,
   } as unknown as HubFunctions;
+}
+
+/**
+ * La force des ombres au sol en un point (monde) : le masque (hub-shadow-map.ts) lu à
+ * sa place (x, y), sa tranche de hauteur (le point dedans), le fondu autour du kart ;
+ * 0 coupé. Lu au niveau 0 (au sommet comme au pixel, hors du flot uniforme), en ligne
+ * (pas une fonction à part : la même au sommet et au pixel d'un matériau)
+ */
+export function hubShadowAt(world: V3): F {
+  const S = hubTsl().uniforms.shadow;
+  const box = S.uShadowMapBox as V4;
+  const fade = S.uShadowMapFade as V4;
+  const light = S.uShadowMapLight as V4;
+  // (le filtre fait à la main : les quatre texels voisins lus tels quels, la tranche
+  // de chacun testée, puis leurs forces mêlées — filtrer les tranches elles-mêmes
+  // mêlerait celle d'une tache et le fond vide : des marches au bord des taches)
+  const size = light.w;
+  // (les rangées de la cible de haut en bas : la 1re au bord nord du carré)
+  const uv = world.xy.sub(box.xy).mul(box.z);
+  const p = vec2(uv.x, f(1).sub(uv.y)).mul(size).sub(0.5).toVar();
+  const cell = floor(p).toVar();
+  const t = p.sub(cell).toVar();
+  const z = world.z.sub(box.w).toVar();
+  const top = size.sub(1);
+  const at = (dx: number, dy: number): F => {
+    const texel = (
+      S.uShadowMap(
+        ivec2(
+          clamp(cell.add(vec2(dx, dy)), vec2(0), vec2(top)) as unknown as V2
+        ) as unknown as Node,
+        { level: int(0) as unknown as Node, load: true }
+      ) as unknown as V4
+    ).toVar();
+    const lo = texel.z.negate();
+    return texel.x.mul(
+      smoothstep(lo.sub(SHADOW_MAP_SOFT), lo, z).mul(
+        f(1).sub(smoothstep(texel.y, texel.y.add(SHADOW_MAP_SOFT), z))
+      )
+    ) as unknown as F;
+  };
+  const shade = mix(
+    mix(at(0, 0), at(1, 0), t.x),
+    mix(at(0, 1), at(1, 1), t.x),
+    t.y
+  );
+  const far = length(world.xy.sub(fade.xy));
+  return shade
+    .mul(f(1).sub(smoothstep(fade.z, fade.w, far)))
+    .mul(light.z) as unknown as F;
 }
 
 export interface HubTsl {
