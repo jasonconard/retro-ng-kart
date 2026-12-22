@@ -755,6 +755,18 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     points: [p(18_960, 14_760)],
     radius: M,
   },
+  // (la Station orbitale : son volume d'espace caché, atteint par le téléporteur du
+  // hangar du vaisseau mère ; tools/hub/orbital_station.py)
+  {
+    id: "station-etoiles",
+    name: "La station dans les étoiles",
+    region: "desert",
+    biome: "desert",
+    description:
+      "Le socle du hangar s'allume, un éclair blanc… et te voilà là-haut. Des modules, une grande roue, une planète immense, et une route qui se tord et fait des loopings dans le vide.",
+    points: [p(2840, 22_900)],
+    radius: M,
+  },
   {
     id: "crater",
     name: "Cratère",

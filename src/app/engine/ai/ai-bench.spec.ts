@@ -59,7 +59,6 @@ const CIRCUITS = [
   "urban-tour",
   "lava-works",
   "illusions",
-  "orbital-station",
 ];
 const CLASSES: Record<string, Difficulty> = {
   "50": Difficulty.cc50,

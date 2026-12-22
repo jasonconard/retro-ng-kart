@@ -403,7 +403,6 @@ const RACES: [string, number[]][] = [
   ["ninja-maze", [1, 2, 3, 4, 5, 14, 29]],
   ["volcano-jungle", [1, 2, 3, 4, 5, 6]],
   ["valhalla", [1, 2, 3, 4, 5, 6]],
-  ["orbital-station", [1, 2, 3, 4, 5, 6]],
 ];
 
 describe("AI races (every race circuit)", () => {

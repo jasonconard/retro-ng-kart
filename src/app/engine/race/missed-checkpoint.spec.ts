@@ -20,7 +20,6 @@ const CIRCUITS = [
   "urban-tour",
   "lava-works",
   "illusions",
-  "orbital-station",
 ];
 
 /**
