@@ -72,6 +72,12 @@ let lighterModels = false;
 const DEFAULT_RANGE = 2600;
 /** The instances are placed again when the kart has moved this far (map px) */
 const REPLACE_DISTANCE = 300;
+/**
+ * px round an underground place (island.json's `pits`): the kart this close, its props
+ * in their full model (HubProps.closed: as it comes to its entrance, the toxic lab's
+ * ramp 156 px out of its bunker, all of it is there before it goes in)
+ */
+export const CLOSE_MARGIN = 320;
 /** At most this many props of one type drawn */
 export const MAX_PER_TYPE = 12_000;
 /**
@@ -23419,6 +23425,14 @@ export class HubProps {
   private readonly materials: PropMaterials;
   private readonly placer = new PropPlacer();
   private placedAt: [number, number] | null = null;
+  /**
+   * The underground places (island.json's `pits`: the toxic lab's bunker), widened by
+   * CLOSE_MARGIN: the kart in one, its props in their full model wherever they are in
+   * it (no poorer model beyond FAR_MODEL_FROM, its tanks and machines drawn as it comes
+   * in, not 420 px ahead of it); the one it was in at the last placement (-1: none)
+   */
+  private readonly closed: [number, number, number, number][];
+  private placedIn = -1;
   /** The landmarks drawn here beyond the range up to `landmarkReach`, `far` beyond */
   private landmarks: readonly Landmark[] = [];
   private landmarkReach = 0;
@@ -23523,6 +23537,7 @@ export class HubProps {
       this.meshes[types.length + k] ? farModelFrom(type, lighter) * farScale : 0
     );
     this.tints = island.info.propTypes.map((type) => propTints(type));
+    this.closed = island.info.pits ?? [];
     this.fauna = island.info.propTypes.map(
       (type) => !!FAUNA[type] || type === "tunnelsection"
     );
@@ -23673,14 +23688,24 @@ export class HubProps {
 
   /** Places the props around the kart again when it has moved far enough */
   update(x: number, y: number, force = false) {
+    const inside = this.closed.findIndex(
+      ([x0, y0, x1, y1]) =>
+        x >= x0 - CLOSE_MARGIN &&
+        x <= x1 + CLOSE_MARGIN &&
+        y >= y0 - CLOSE_MARGIN &&
+        y <= y1 + CLOSE_MARGIN
+    );
     if (
       !force &&
+      inside === this.placedIn &&
       this.placedAt &&
       Math.hypot(x - this.placedAt[0], y - this.placedAt[1]) < REPLACE_DISTANCE
     ) {
       return;
     }
     this.placedAt = [x, y];
+    this.placedIn = inside;
+    const close = inside >= 0 ? this.closed[inside] : null;
     const island = this.island;
     const size = island.info.region * island.info.cell;
     const counts = this.meshes.map(() => 0);
@@ -23711,13 +23736,20 @@ export class HubProps {
           }
           // (afar: in its poorer model, if it has one; near, in its variant's own if
           // it has one)
+          // (in the underground place the kart is in: in its full model)
+          const within =
+            close !== null &&
+            prop.x >= close[0] &&
+            prop.x <= close[2] &&
+            prop.y >= close[1] &&
+            prop.y <= close[3];
           const slot = this.slotOf(
             prop,
             names[prop.type],
-            propSlot(prop.type, types, d2, this.farFrom[prop.type])
+            propSlot(prop.type, types, within ? 0 : d2, this.farFrom[prop.type])
           );
           if (
-            d2 > (this.variantRanges2[slot] ?? Infinity) ||
+            (!within && d2 > (this.variantRanges2[slot] ?? Infinity)) ||
             this.hides(prop, slot)
           ) {
             continue;
