@@ -96,6 +96,7 @@ import {
   frameInterval,
   SettingsService,
 } from "../../shared/services/settings.service";
+import { I18nService } from "../../shared/i18n/i18n.service";
 import {
   ATTR_BRIDGE,
   ATTR_LAVA,
@@ -752,6 +753,7 @@ export class HubService implements HubDebugHost {
   private controls = inject(ControlsService);
   private audio = inject(AudioService);
   private settings = inject(SettingsService);
+  private readonly i18n = inject(I18nService);
   readonly clock = inject(HubClockService);
   /** The kart's abilities: lent for a race that needs one, taken back after it */
   private readonly abilities = inject(AbilityService);
@@ -2411,7 +2413,12 @@ export class HubService implements HubDebugHost {
       density: profile.cropDensity,
       tall: true,
     });
-    this.markers = new HubMarkers(island, scene, farScene);
+    this.markers = new HubMarkers(
+      island,
+      scene,
+      farScene,
+      this.i18n.t("island.teleporter")
+    );
 
     // The water: toon-shaded, the sea's waves around the camera, a plane beyond
     this.water = new HubWater(

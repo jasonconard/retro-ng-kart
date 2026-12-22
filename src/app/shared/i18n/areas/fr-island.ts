@@ -188,4 +188,6 @@ export const FR_ISLAND = {
     "Abandonner : retour à l'île, là où la course a été lancée.",
   "island.pause.giveUpHost":
     "Abandonner : la course s'arrête pour tout le monde.",
+  // Les enseignes des téléporteurs (vaisseau, station) : le mot, puis le nom propre
+  "island.teleporter": "Téléporteur",
 } as const;

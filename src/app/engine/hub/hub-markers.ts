@@ -58,13 +58,14 @@ export const PAD_TRIGGER = 46;
 const PAD_COLUMN = 150;
 const PAD_COLOR = "#5cffd2";
 /**
- * The sign over the Vaisseau alien's teleporter (to the Station orbitale): its text,
+ * The sign over the Vaisseau alien's teleporter (to the Station orbitale): its text
+ * (the word « Téléporteur » in the chosen language, then the place's proper name),
  * its colour, its height over the socle (px)
  */
-const TELEPORTER_SIGN = "Téléporteur · Station orbitale";
+const TELEPORTER_SIGN = "Station orbitale";
 const TELEPORTER_COLOR = "#b98cff";
 /** The sign over la Station orbitale's teleporter back to the ship */
-const STATION_SIGN = "Téléporteur · Vaisseau alien";
+const STATION_SIGN = "Vaisseau alien";
 const TELEPORTER_SIGN_Z = 46;
 
 interface Marker {
@@ -97,7 +98,9 @@ export class HubMarkers {
   constructor(
     private readonly island: Island,
     nearScene: Scene,
-    private readonly farScene: Scene
+    private readonly farScene: Scene,
+    /** « Téléporteur » in the chosen language (the teleporters' signs) */
+    teleporterWord = "Téléporteur"
   ) {
     const beam = new CylinderGeometry(
       BEAM_RADIUS,
@@ -151,7 +154,11 @@ export class HubMarkers {
       const [ix, iy, iz] = ship.iris;
       this.pad({ x: ix, y: iy, h: iz }, PAD_COLUMN * 0.6);
       const [tx, ty, tz] = ship.teleporter;
-      const sign = this.sign(TELEPORTER_SIGN, TELEPORTER_COLOR, 26);
+      const sign = this.sign(
+        `${teleporterWord} · ${TELEPORTER_SIGN}`,
+        TELEPORTER_COLOR,
+        26
+      );
       if (sign) {
         sign.position.set(tx, -ty, tz + TELEPORTER_SIGN_Z);
         this.arches.add(sign);
@@ -163,7 +170,11 @@ export class HubMarkers {
     if (station) {
       const [sx, sy, sz] = station.teleporter;
       this.pad({ x: sx, y: sy, h: sz }, PAD_COLUMN * 0.6);
-      const sign = this.sign(STATION_SIGN, TELEPORTER_COLOR, 26);
+      const sign = this.sign(
+        `${teleporterWord} · ${STATION_SIGN}`,
+        TELEPORTER_COLOR,
+        26
+      );
       if (sign) {
         sign.position.set(sx, -sy, sz + TELEPORTER_SIGN_Z);
         this.apart.add(sign);

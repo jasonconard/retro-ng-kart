@@ -186,4 +186,5 @@ export const EN_ISLAND: Record<keyof typeof FR_ISLAND, string> = {
   "island.pause.giveUpSolo":
     "Give up: back to the island, where the race started.",
   "island.pause.giveUpHost": "Give up: the race stops for everyone.",
+  "island.teleporter": "Teleporter",
 };
