@@ -32,6 +32,7 @@ import { KeyCapComponent } from "../../../shared/pad-key/pad-key.component";
 import { DriverCellComponent } from "../../../menu/ui/driver-cell/driver-cell.component";
 import { MultiIconComponent } from "./multi-icon.component";
 import { StaggerDirective } from "../../../shared/motion/stagger.directive";
+import { I18nService, TranslatePipe } from "../../../shared/i18n/i18n.service";
 
 export type MultiView = "choice" | "host" | "join";
 
@@ -44,12 +45,12 @@ interface PlayerLine {
   sub: string;
 }
 
-/** What a joining step says */
+/** What a joining step says (its text's key) */
 const STEPS = [
-  { id: "server", text: "Serveur de rencontre" },
-  { id: "host", text: "Recherche de la partie" },
-  { id: "welcome", text: "Connexion à l'hôte" },
-  { id: "done", text: "Arrivée sur l'île, là où tu es" },
+  { id: "server", text: "online.step.server" },
+  { id: "host", text: "online.step.host" },
+  { id: "welcome", text: "online.step.welcome" },
+  { id: "done", text: "online.step.done" },
 ] as const;
 
 /** A version's number as numbers (to tell the newer one) */
@@ -86,6 +87,7 @@ function newer(a: string, b: string): boolean {
     KeyCapComponent,
     DriverCellComponent,
     StaggerDirective,
+    TranslatePipe,
   ],
   host: { "[class.embedded]": "embedded()" },
 })
@@ -95,6 +97,7 @@ export class HubMultiComponent implements OnDestroy {
   private readonly hub = inject(HubService);
   private readonly update = inject(AppUpdateService);
   private readonly sfx = inject(MenuSfxService);
+  private readonly i18n = inject(I18nService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
 
@@ -281,7 +284,9 @@ export class HubMultiComponent implements OnDestroy {
     try {
       await navigator.share({
         title: "Roam Riders",
-        text: `Rejoins ma partie sur l'île : code ${this.multi.code()}`,
+        text: this.i18n.t("online.host.shareText", {
+          code: this.multi.code(),
+        }),
         url: this.multi.link(),
       });
     } catch {
@@ -519,13 +524,13 @@ export class HubMultiComponent implements OnDestroy {
     }
     switch (player.presence) {
       case "race": {
-        return `${driver.name} · en course`;
+        return this.i18n.t("online.sub.race", { driver: driver.name });
       }
       case "arena": {
-        return `${driver.name} · en arène`;
+        return this.i18n.t("online.sub.arena", { driver: driver.name });
       }
       case "away": {
-        return `${driver.name} · en pause`;
+        return this.i18n.t("online.sub.away", { driver: driver.name });
       }
       default: {
         const at = this.multi.buffer(player.id);

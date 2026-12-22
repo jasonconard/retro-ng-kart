@@ -8,6 +8,7 @@ import {
 } from "@angular/core";
 import { RECONNECT_WINDOW } from "../../../engine/multi/multi-config";
 import { MultiService } from "../../../engine/multi/multi.service";
+import { TranslatePipe } from "../../../shared/i18n/i18n.service";
 
 /** The countdown's refresh (ms) */
 const EVERY = 250;
@@ -22,6 +23,7 @@ const EVERY = 250;
   selector: "app-hub-host-lost",
   templateUrl: "./hub-host-lost.component.html",
   styleUrl: "./hub-host-lost.component.scss",
+  imports: [TranslatePipe],
 })
 export class HubHostLostComponent {
   readonly multi = inject(MultiService);

@@ -7,7 +7,7 @@
       alt=""
     />
     <div class="titles">
-      <span class="eyebrow">{{ multi.hostName() }} {{ launches() }}</span>
+      <span class="eyebrow">{{ launches() }}</span>
       <b id="race-call-title">{{ invite.offer.name }}</b>
       <span class="sub">{{ line() }}</span>
     </div>
@@ -32,8 +32,12 @@
     </ul>
     @if (invite.mine === "yes") {
       <p class="noted" role="status">
-        C'est noté : départ dans {{ left() }} s, on te téléporte
-        {{ invite.offer.settings.arena ? "dans l'arène" : "sur la grille" }}.
+        {{
+          (invite.offer.settings.arena
+            ? "online.call.notedArena"
+            : "online.call.notedRace"
+          ) | t: { n: left() }
+        }}
       </p>
     } @else {
       <div class="actions">
@@ -41,19 +45,16 @@
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M5 21V4M5 4h11l-2 4 2 4H5" />
           </svg>
-          Je viens
+          {{ "online.call.yes" | t }}
           @if (keys()) {
-            <kbd>Entrée</kbd>
+            <kbd>{{ "online.call.enter" | t }}</kbd>
           }
         </button>
         <button class="no" type="button" data-sfx="back" (click)="no()">
-          Rester sur l'île
+          {{ "online.call.stay" | t }}
         </button>
       </div>
-      <p class="note">
-        Sans réponse, tu restes sur l'île. On te téléporte au départ si tu
-        viens.
-      </p>
+      <p class="note">{{ "online.call.note" | t }}</p>
     }
   </section>
 } @else if (proposal(); as offer) {
@@ -69,11 +70,15 @@
       alt=""
     />
     <div class="titles">
-      <span class="eyebrow">Proposition de {{ offer.name }}</span>
+      <span class="eyebrow">{{
+        "online.proposal.from" | t: { name: offer.name }
+      }}</span>
       <b id="race-call-title">{{ courseName() }}</b>
       <span class="sub"
-        >{{ offer.name }} est à l'entrée
-        {{ offer.game ? "de l'arène" : "du circuit" }}
+        >{{
+          (offer.game ? "online.proposal.atArena" : "online.proposal.atCircuit")
+            | t: { name: offer.name }
+        }}
         @if (distance()) {
           · {{ distance() }}
         }
@@ -98,22 +103,20 @@
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M5 12.5l4.5 4.5L19 7.5" />
         </svg>
-        On y va tous
+        {{ "online.proposal.yes" | t }}
         @if (keys()) {
-          <kbd>Entrée</kbd>
+          <kbd>{{ "online.call.enter" | t }}</kbd>
         }
       </button>
       <button class="no" type="button" data-sfx="back" (click)="no()">
-        Pas maintenant
+        {{ "online.proposal.no" | t }}
       </button>
     </div>
     <p class="note">
       @if (offer.game) {
-        Si tu acceptes, tu règles la partie d'arène, puis chacun reçoit
-        l'invitation.
+        {{ "online.proposal.noteArena" | t }}
       } @else {
-        Si tu acceptes, chacun reçoit l'invitation et tu règles la course au
-        départ.
+        {{ "online.proposal.noteRace" | t }}
       }
     </p>
   </section>

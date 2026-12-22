@@ -13,6 +13,7 @@ import { settingsLine } from "../hub-race-call/hub-race-call.component";
 import { INVITE_WINDOW } from "../../../engine/multi/multi-race";
 import { MultiService } from "../../../engine/multi/multi.service";
 import { RaceSettings } from "../../../engine/multi/multi-protocol";
+import { I18nService, TranslatePipe } from "../../../shared/i18n/i18n.service";
 
 /** The countdown's refresh (ms) */
 const EVERY = 250;
@@ -31,9 +32,11 @@ const LAPS = [1, 3, 5];
   selector: "app-hub-race-lobby",
   templateUrl: "./hub-race-lobby.component.html",
   styleUrl: "./hub-race-lobby.component.scss",
+  imports: [TranslatePipe],
 })
 export class HubRaceLobbyComponent {
   readonly multi = inject(MultiService);
+  private readonly i18n = inject(I18nService);
   private readonly element: ElementRef<HTMLElement> = inject(ElementRef);
   private readonly now = signal(performance.now());
   readonly classes = DIFFICULTIES;
@@ -43,7 +46,7 @@ export class HubRaceLobbyComponent {
   /** An arena's game (its settings chosen in the arena's menu): their line */
   readonly arena = computed(() => {
     const settings = this.lobby()?.settings;
-    return settings?.arena ? settingsLine(settings) : null;
+    return settings?.arena ? settingsLine(settings, this.i18n) : null;
   });
   readonly left = computed(() => {
     const lobby = this.lobby();
@@ -88,14 +91,15 @@ export class HubRaceLobbyComponent {
 
   /** What a player's line says under its name */
   sub(status: string): string {
-    return (
+    const key = (
       {
-        host: "Toi · hôte",
-        yes: "A accepté",
-        no: "Reste sur l'île",
-        wait: "Répond…",
-      }[status] ?? ""
-    );
+        host: "online.lobby.subHost",
+        yes: "online.lobby.subYes",
+        no: "online.lobby.subNo",
+        wait: "online.lobby.subWait",
+      } as const
+    )[status as "host" | "yes" | "no" | "wait"];
+    return key ? this.i18n.t(key) : "";
   }
 
   onKey(event: KeyboardEvent) {

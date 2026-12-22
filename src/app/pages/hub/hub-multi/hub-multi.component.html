@@ -14,11 +14,13 @@
       <section class="choice">
         <header class="choice-head">
           <div class="choice-titles">
-            <span class="eyebrow">Pas encore en ligne</span>
-            <h2 id="multi-title" class="title">Jouer à plusieurs</h2>
+            <span class="eyebrow">{{ "online.choice.eyebrow" | t }}</span>
+            <h2 id="multi-title" class="title">
+              {{ "online.choice.title" | t }}
+            </h2>
           </div>
           <label class="name-field" [class.wanted]="nameWanted()">
-            <span class="label">Ton pseudo</span>
+            <span class="label">{{ "online.name.label" | t }}</span>
             <span class="name-box">
               <input
                 class="name-input"
@@ -27,7 +29,7 @@
                 autocomplete="nickname"
                 enterkeyhint="done"
                 spellcheck="false"
-                placeholder="Ton pseudo"
+                [placeholder]="'online.name.label' | t"
                 [attr.maxlength]="nameMax"
                 [value]="multi.name()"
                 (input)="setName($any($event.target).value)"
@@ -37,10 +39,7 @@
               >
             </span>
             @if (nameWanted()) {
-              <span class="hint"
-                >Choisis d'abord un pseudo : il s'affiche au-dessus de ton
-                kart.</span
-              >
+              <span class="hint">{{ "online.name.wanted" | t }}</span>
             }
           </label>
         </header>
@@ -50,11 +49,8 @@
         <div class="cards">
           <div class="card create">
             <span class="card-icon"><app-multi-icon name="house-plus" /></span>
-            <b>Créer une partie</b>
-            <span class="card-text"
-              >Tu es l'hôte : ton île, ton heure, ta météo. Tu reçois un code et
-              un QR code à partager.</span
-            >
+            <b>{{ "online.create.title" | t }}</b>
+            <span class="card-text">{{ "online.create.text" | t }}</span>
             <button
               class="cta"
               type="button"
@@ -65,17 +61,17 @@
               (click)="create()"
             >
               <app-multi-icon name="play" />{{
-                multi.creating() ? "Ouverture…" : "Ouvrir ma partie"
+                (multi.creating()
+                  ? "online.create.opening"
+                  : "online.create.open"
+                ) | t
               }}
             </button>
           </div>
           <div class="card join">
             <span class="card-icon dark"><app-multi-icon name="log-in" /></span>
-            <b>Rejoindre une partie</b>
-            <span class="card-text"
-              >Tape le code que ton ami voit sur son écran, ou scanne son QR
-              code avec l'appareil photo.</span
-            >
+            <b>{{ "online.join.title" | t }}</b>
+            <span class="card-text">{{ "online.join.cardText" | t }}</span>
             <div
               class="code-boxes"
               [class.ok]="connecting()"
@@ -95,7 +91,7 @@
                 class="code-input"
                 type="text"
                 data-nav
-                aria-label="Code de la partie (6 caractères)"
+                [attr.aria-label]="'online.code.aria' | t"
                 autocomplete="off"
                 autocapitalize="characters"
                 spellcheck="false"
@@ -122,19 +118,16 @@
                     </span>
                     {{
                       step.id === "welcome" && multi.hostName()
-                        ? "Connexion à " + multi.hostName() + ", l'hôte"
-                        : step.text
+                        ? ("online.step.welcomeHost"
+                          | t: { name: multi.hostName() })
+                        : (step.text | t)
                     }}
                   </li>
                 }
               </ol>
             }
             @if (qrHelp()) {
-              <p class="qr-help">
-                Scanne le QR code de ton ami avec l'appareil photo de ton
-                téléphone ou de ta tablette : le lien ouvre le jeu et rejoint sa
-                partie. Un lien copié se colle aussi dans les cases.
-              </p>
+              <p class="qr-help">{{ "online.qrHelpPaste" | t }}</p>
             }
             <div class="join-actions">
               <button
@@ -146,16 +139,18 @@
                 (click)="connect()"
               >
                 @if (connecting()) {
-                  <app-multi-icon class="spin" name="loader" />Connexion…
+                  <app-multi-icon class="spin" name="loader" />{{
+                    "online.connecting" | t
+                  }}
                 } @else {
-                  <app-multi-icon name="log-in" />Rejoindre
+                  <app-multi-icon name="log-in" />{{ "online.join.go" | t }}
                 }
               </button>
               <button
                 class="cta dark icon"
                 type="button"
                 data-nav
-                aria-label="Rejoindre avec un QR code"
+                [attr.aria-label]="'online.join.qrAria' | t"
                 [attr.aria-expanded]="qrHelp()"
                 (click)="qrHelp.set(!qrHelp())"
               >
@@ -165,22 +160,21 @@
           </div>
         </div>
         <ul class="perks">
-          <li><app-multi-icon name="users" />Jusqu'à 4 joueurs</li>
           <li>
-            <app-multi-icon name="wifi" />Connexion directe entre appareils
+            <app-multi-icon name="users" />{{ "online.perk.players" | t }}
           </li>
-          <li><app-multi-icon name="shield" />Pas de compte à créer</li>
+          <li><app-multi-icon name="wifi" />{{ "online.perk.direct" | t }}</li>
+          <li>
+            <app-multi-icon name="shield" />{{ "online.perk.account" | t }}
+          </li>
         </ul>
       </section>
       @if (createFailed()) {
         <div class="error-layer">
           <div class="error-card bad" role="alertdialog" aria-labelledby="err">
             <span class="err-icon"><app-multi-icon name="unlink" /></span>
-            <h3 id="err">Connexion impossible</h3>
-            <p>
-              Le serveur de rencontre ne répond pas. Vérifie ta connexion à
-              Internet, puis réessaie.
-            </p>
+            <h3 id="err">{{ "online.error.title" | t }}</h3>
+            <p>{{ "online.error.serverRetry" | t }}</p>
             <div class="err-actions">
               <button
                 class="btn primary"
@@ -188,7 +182,7 @@
                 data-nav
                 (click)="create()"
               >
-                Réessayer
+                {{ "online.retry" | t }}
               </button>
               <button
                 class="btn"
@@ -196,7 +190,7 @@
                 data-nav
                 (click)="createFailed.set(false)"
               >
-                Retour
+                {{ "online.back" | t }}
               </button>
             </div>
           </div>
@@ -209,21 +203,23 @@
       <section class="party">
         <div class="party-main">
           <div class="eyebrow-row">
-            <span class="online-pill"><i></i>En ligne</span>
-            <span class="where"
-              >Tu es l'hôte · Île n°1 · {{ hud().biome }} ·
-              {{ hud().clock }}</span
-            >
+            <span class="online-pill"><i></i>{{ "online.pill" | t }}</span>
+            <span class="where">{{
+              "online.host.where"
+                | t: { biome: hud().biome, clock: hud().clock }
+            }}</span>
           </div>
-          <h2 id="multi-title" class="title">Ta partie est ouverte</h2>
-          <p class="lead wide">
-            Donne ce code à tes amis. Ils arrivent sur ton île là où ils
-            étaient, avec ton heure et ta météo.
-          </p>
+          <h2 id="multi-title" class="title">
+            {{ "online.host.title" | t }}
+          </h2>
+          <p class="lead wide">{{ "online.host.lead" | t }}</p>
           <div class="code-card">
             <div class="code-side">
-              <span class="label">Code de la partie</span>
-              <div class="code-boxes host" aria-label="Code de la partie">
+              <span class="label">{{ "online.code.label" | t }}</span>
+              <div
+                class="code-boxes host"
+                [attr.aria-label]="'online.code.label' | t"
+              >
                 @for (k of boxes; track k) {
                   <span class="box">{{ multi.code()[k] }}</span>
                 }
@@ -240,7 +236,7 @@
                   (click)="copyLink()"
                 >
                   <app-multi-icon [name]="copied() ? 'check' : 'copy'" />{{
-                    copied() ? "Lien copié" : "Copier le lien"
+                    (copied() ? "online.host.copied" : "online.host.copy") | t
                   }}
                 </button>
                 @if (canShare) {
@@ -250,7 +246,7 @@
                     data-nav
                     (click)="share()"
                   >
-                    <app-multi-icon name="share" />Partager
+                    <app-multi-icon name="share" />{{ "online.host.share" | t }}
                   </button>
                 }
               </div>
@@ -261,42 +257,35 @@
                   [attr.viewBox]="'0 0 ' + code.size + ' ' + code.size"
                   shape-rendering="crispEdges"
                   role="img"
-                  aria-label="QR code du lien de la partie"
+                  [attr.aria-label]="'online.host.qrAria' | t"
                 >
                   <rect [attr.width]="code.size" [attr.height]="code.size" />
                   <path [attr.d]="code.path" />
                 </svg>
-                <figcaption>Scanne pour rejoindre</figcaption>
+                <figcaption>{{ "online.host.scan" | t }}</figcaption>
               </figure>
             }
           </div>
           <div class="info-card">
             <div class="info-row">
               <app-multi-icon name="sun" />
-              <b>Heure et météo</b>
+              <b>{{ "online.clockWeather" | t }}</b>
               <span class="spacer"></span>
               <span
-                >Les tiennes · {{ hud().clock }}
+                >{{ "online.host.yours" | t: { clock: hud().clock } }}
                 @if (hud().weather) {
                   · {{ hud().weather }}
                 }
               </span>
             </div>
-            <p class="info-note">
-              Courses et jeux d'arène à plusieurs : l'hôte entre sur un circuit
-              ou dans une arène, les autres sont invités. Un invité peut le lui
-              proposer.
-            </p>
-            <p class="info-note">
-              Émoticônes : T puis 1 à 6 au clavier, clic du stick droit à la
-              manette, bouton près de FREIN au tactile.
-            </p>
+            <p class="info-note">{{ "online.host.noteGames" | t }}</p>
+            <p class="info-note">{{ "online.host.noteEmotes" | t }}</p>
           </div>
         </div>
 
         <div class="party-side">
           <div class="players-head">
-            <h3>Joueurs</h3>
+            <h3>{{ "online.players" | t }}</h3>
             <span class="tally"
               >{{ multi.players().length }} / {{ maxPlayers }}</span
             >
@@ -314,14 +303,16 @@
                     ><i class="dot" [style.background]="line.color"></i
                     >{{ line.player.name }}
                     @if (line.player.host) {
-                      <span class="host-badge">Hôte</span>
+                      <span class="host-badge">{{
+                        "online.hostBadge" | t
+                      }}</span>
                     }
                   </b>
                   <span class="sub">{{ line.sub }}</span>
                 </span>
                 <span class="spacer"></span>
                 @if (line.player.me) {
-                  <span class="state">C'est toi</span>
+                  <span class="state">{{ "online.itsYou" | t }}</span>
                 } @else {
                   <span
                     class="state"
@@ -336,7 +327,9 @@
                     type="button"
                     data-nav
                     data-sfx="back"
-                    [attr.aria-label]="'Retirer ' + line.player.name"
+                    [attr.aria-label]="
+                      'online.kick' | t: { name: line.player.name }
+                    "
                     (click)="kick(line.player.id)"
                   >
                     <app-multi-icon name="x" />
@@ -349,13 +342,12 @@
                 <span class="avatar empty"
                   ><app-multi-icon name="user-plus"
                 /></span>
-                <span class="sub">Place libre · en attente d'un ami</span>
+                <span class="sub">{{ "online.freeSlot" | t }}</span>
               </li>
             }
           </ul>
           <p class="side-note">
-            <app-multi-icon name="info" />La partie reste ouverte pendant que tu
-            roules. Le × retire un joueur.
+            <app-multi-icon name="info" />{{ "online.host.sideNote" | t }}
           </p>
         </div>
 
@@ -369,7 +361,7 @@
               data-sfx="confirm"
               (click)="ride.emit()"
             >
-              <app-multi-icon name="play" />Rouler sur l'île
+              <app-multi-icon name="play" />{{ "online.ride" | t }}
             </button>
           }
           <button
@@ -379,12 +371,12 @@
             data-sfx="back"
             (click)="closeParty()"
           >
-            <app-multi-icon name="power" />Fermer la partie
+            <app-multi-icon name="power" />{{ "online.closeParty" | t }}
           </button>
           <span class="spacer"></span>
           <span class="keys" aria-hidden="true">
             <span class="key-hint"
-              ><app-key-cap key="Échap" />Retour à la pause</span
+              ><app-key-cap key="Échap" />{{ "online.backToPause" | t }}</span
             >
           </span>
         </div>
@@ -397,26 +389,27 @@
         <div class="party-main">
           <div class="eyebrow-row">
             <span class="guest-pill"
-              ><app-multi-icon name="log-in" />Invité</span
+              ><app-multi-icon name="log-in" />{{ "online.guest" | t }}</span
             >
             <span class="where"
-              >{{ multi.name() || "Sans pseudo" }} · {{ me().name }} ·
+              >{{ multi.name() || ("online.noName" | t) }} · {{ me().name }} ·
               {{ hud().biome }}</span
             >
           </div>
           <h2 id="multi-title" class="title">
             {{
-              multi.role() === "guest"
-                ? "Tu es dans la partie"
-                : "Rejoindre une partie"
+              (multi.role() === "guest"
+                ? "online.join.inside"
+                : "online.join.title"
+              ) | t
             }}
           </h2>
           @if (multi.role() === "none") {
-            <p class="lead">Tape le code que ton ami voit sur son écran.</p>
+            <p class="lead">{{ "online.join.lead" | t }}</p>
           }
           @if (nameWanted() || (!multi.name() && multi.role() === "none")) {
             <label class="name-field inline" [class.wanted]="nameWanted()">
-              <span class="label">Ton pseudo</span>
+              <span class="label">{{ "online.name.label" | t }}</span>
               <span class="name-box">
                 <input
                   class="name-input"
@@ -425,7 +418,7 @@
                   autocomplete="nickname"
                   enterkeyhint="done"
                   spellcheck="false"
-                  placeholder="Ton pseudo"
+                  [placeholder]="'online.name.label' | t"
                   [attr.maxlength]="nameMax"
                   [value]="multi.name()"
                   (input)="setName($any($event.target).value)"
@@ -439,7 +432,7 @@
           }
           <div class="code-card entry">
             <div class="code-side">
-              <span class="label">Code de la partie</span>
+              <span class="label">{{ "online.code.label" | t }}</span>
               <div
                 class="code-boxes"
                 [class.ok]="multi.role() === 'guest' || connecting()"
@@ -459,7 +452,7 @@
                   type="text"
                   data-nav
                   data-first
-                  aria-label="Code de la partie (6 caractères)"
+                  [attr.aria-label]="'online.code.aria' | t"
                   autocomplete="off"
                   autocapitalize="characters"
                   spellcheck="false"
@@ -472,7 +465,7 @@
               </div>
               @if (multi.role() === "none") {
                 <div class="code-actions">
-                  <span class="or">ou</span>
+                  <span class="or">{{ "online.or" | t }}</span>
                   <button
                     class="pill-btn dark"
                     type="button"
@@ -480,7 +473,7 @@
                     [disabled]="connecting()"
                     (click)="pasteLink()"
                   >
-                    <app-multi-icon name="paste" />Coller un lien
+                    <app-multi-icon name="paste" />{{ "online.paste" | t }}
                   </button>
                   <button
                     class="pill-btn dark"
@@ -489,15 +482,11 @@
                     [attr.aria-expanded]="qrHelp()"
                     (click)="qrHelp.set(!qrHelp())"
                   >
-                    <app-multi-icon name="camera" />Un QR code ?
+                    <app-multi-icon name="camera" />{{ "online.qrAsk" | t }}
                   </button>
                 </div>
                 @if (qrHelp()) {
-                  <p class="qr-help">
-                    Scanne le QR code de ton ami avec l'appareil photo de ton
-                    téléphone ou de ta tablette : le lien ouvre le jeu et
-                    rejoint sa partie.
-                  </p>
+                  <p class="qr-help">{{ "online.qrHelp" | t }}</p>
                 }
               }
             </div>
@@ -518,8 +507,9 @@
                   </span>
                   {{
                     step.id === "welcome" && multi.hostName()
-                      ? "Connexion à " + multi.hostName() + ", l'hôte"
-                      : step.text
+                      ? ("online.step.welcomeHost"
+                        | t: { name: multi.hostName() })
+                      : (step.text | t)
                   }}
                 </li>
               }
@@ -528,18 +518,20 @@
         </div>
 
         <aside class="party-side preview">
-          <span class="label">La partie</span>
+          <span class="label">{{ "online.preview.label" | t }}</span>
           @if (multi.role() === "guest") {
             @for (line of lines(); track line.player.id) {
               @if (line.player.host) {
                 <div class="preview-head">
                   <app-driver-cell class="avatar big" [driver]="line.driver" />
                   <span class="who">
-                    <b>Partie de {{ line.player.name }}</b>
-                    <span class="sub"
-                      >{{ multi.players().length }} joueurs sur
-                      {{ maxPlayers }}</span
-                    >
+                    <b>{{
+                      "online.preview.partyOf" | t: { name: line.player.name }
+                    }}</b>
+                    <span class="sub">{{
+                      "online.preview.count"
+                        | t: { n: multi.players().length, max: maxPlayers }
+                    }}</span>
                   </span>
                 </div>
               }
@@ -554,37 +546,36 @@
                   <i class="dot" [style.background]="line.color"></i>
                   <b>{{ line.player.name }}</b>
                   @if (line.player.host) {
-                    <span class="host-badge">Hôte</span>
+                    <span class="host-badge">{{ "online.hostBadge" | t }}</span>
                   }
                   <span class="spacer"></span>
                   <span class="sub">{{
-                    line.player.me ? "C'est toi" : line.sub
+                    line.player.me ? ("online.itsYou" | t) : line.sub
                   }}</span>
                 </li>
               }
             </ul>
             <div class="info-row">
-              <app-multi-icon name="sun" /><b>Heure et météo</b
+              <app-multi-icon name="sun" /><b>{{ "online.clockWeather" | t }}</b
               ><span class="spacer"></span
-              ><span>{{ hud().clock }}, celles de {{ multi.hostName() }}</span>
+              ><span>{{
+                "online.preview.clock"
+                  | t: { clock: hud().clock, host: multi.hostName() }
+              }}</span>
             </div>
             <div class="info-row">
-              <app-multi-icon name="check" /><b>Version</b
+              <app-multi-icon name="check" /><b>{{ "online.version" | t }}</b
               ><span class="spacer"></span
-              ><span>{{ multi.version }}, comme toi</span>
+              ><span>{{
+                "online.preview.version" | t: { version: multi.version }
+              }}</span>
             </div>
             <p class="note">
-              Ton heure et ta météo sont celles de {{ multi.hostName() }}. Les
-              tiennes reviennent quand tu quittes la partie.
+              {{ "online.preview.note" | t: { host: multi.hostName() } }}
             </p>
           } @else {
-            <p class="placeholder">
-              Le code a 6 caractères, lettres et chiffres, sans O, 0, I ni 1.
-            </p>
-            <p class="note">
-              En arrivant, ton heure et ta météo deviennent celles de l'hôte.
-              Les tiennes reviennent quand tu quittes la partie.
-            </p>
+            <p class="placeholder">{{ "online.preview.codeRule" | t }}</p>
+            <p class="note">{{ "online.preview.arrive" | t }}</p>
           }
         </aside>
 
@@ -599,7 +590,7 @@
                 data-sfx="confirm"
                 (click)="ride.emit()"
               >
-                <app-multi-icon name="play" />Rouler sur l'île
+                <app-multi-icon name="play" />{{ "online.ride" | t }}
               </button>
             }
             <button
@@ -609,7 +600,7 @@
               data-sfx="back"
               (click)="leaveParty()"
             >
-              <app-multi-icon name="log-out" />Quitter la partie
+              <app-multi-icon name="log-out" />{{ "online.leave" | t }}
             </button>
           } @else {
             <button
@@ -621,9 +612,11 @@
               (click)="connect()"
             >
               @if (connecting()) {
-                <app-multi-icon class="spin" name="loader" />Connexion…
+                <app-multi-icon class="spin" name="loader" />{{
+                  "online.connecting" | t
+                }}
               } @else {
-                <app-multi-icon name="log-in" />Rejoindre
+                <app-multi-icon name="log-in" />{{ "online.join.go" | t }}
               }
             </button>
             <button
@@ -633,12 +626,14 @@
               data-sfx="back"
               (click)="back()"
             >
-              {{ connecting() ? "Annuler" : "Retour" }}
+              {{ (connecting() ? "online.cancel" : "online.back") | t }}
             </button>
           }
           <span class="spacer"></span>
           <span class="keys" aria-hidden="true">
-            <span class="key-hint"><app-key-cap key="Échap" />Retour</span>
+            <span class="key-hint"
+              ><app-key-cap key="Échap" />{{ "online.back" | t }}</span
+            >
           </span>
         </div>
       </section>
@@ -658,11 +653,8 @@
               aria-labelledby="err"
             >
               <span class="err-icon"><app-multi-icon name="circle-x" /></span>
-              <h3 id="err">Code introuvable</h3>
-              <p>
-                Aucune partie ouverte avec ce code. Vérifie les lettres, ou
-                demande à ton ami si sa partie est toujours ouverte.
-              </p>
+              <h3 id="err">{{ "online.error.unavailable" | t }}</h3>
+              <p>{{ "online.error.unavailableText" | t }}</p>
               <div class="code-boxes small bad">
                 @for (k of boxes; track k) {
                   <span class="box">{{ typed()[k] }}</span>
@@ -675,7 +667,7 @@
                   data-nav
                   (click)="fixCode()"
                 >
-                  Corriger le code
+                  {{ "online.error.fixCode" | t }}
                 </button>
               </div>
             </div>
@@ -687,11 +679,16 @@
               aria-labelledby="err"
             >
               <span class="err-icon"><app-multi-icon name="users" /></span>
-              <h3 id="err">Partie complète</h3>
+              <h3 id="err">{{ "online.error.full" | t }}</h3>
               <p>
-                La partie de {{ join()?.hostName || "ton ami" }} a déjà
-                {{ maxPlayers }} joueurs. Une place se libère quand quelqu'un
-                part.
+                {{
+                  "online.error.fullText"
+                    | t
+                      : {
+                          host: join()?.hostName || ("online.friend" | t),
+                          max: maxPlayers,
+                        }
+                }}
               </p>
               <div class="full-row">
                 @for (k of [0, 1, 2, 3]; track k) {
@@ -706,7 +703,7 @@
                   data-nav
                   (click)="retry()"
                 >
-                  Réessayer
+                  {{ "online.retry" | t }}
                 </button>
                 <button
                   class="btn"
@@ -714,7 +711,7 @@
                   data-nav
                   (click)="dismissError()"
                 >
-                  Retour
+                  {{ "online.back" | t }}
                 </button>
               </div>
             </div>
@@ -726,29 +723,33 @@
               aria-labelledby="err"
             >
               <span class="err-icon"><app-multi-icon name="refresh" /></span>
-              <h3 id="err">Mets le jeu à jour</h3>
+              <h3 id="err">{{ "online.error.version" | t }}</h3>
               <p>
-                {{ join()?.hostName || "Ton ami" }} joue avec une version plus
-                {{ hostNewer() ? "récente" : "ancienne" }}. Les deux jeux
-                doivent avoir la même version pour rouler ensemble.
+                {{
+                  (hostNewer()
+                    ? "online.error.versionNewer"
+                    : "online.error.versionOlder"
+                  ) | t: { host: join()?.hostName || ("online.Friend" | t) }
+                }}
               </p>
               <div class="versions">
                 <span class="ver"
-                  >Toi <b>{{ multi.version }}</b></span
+                  >{{ "online.you" | t }} <b>{{ multi.version }}</b></span
                 >
                 <span aria-hidden="true">{{ hostNewer() ? "←" : "→" }}</span>
                 <span class="ver"
-                  >{{ join()?.hostName || "Hôte" }}
+                  >{{ join()?.hostName || ("online.hostBadge" | t) }}
                   <b>{{ join()?.hostVersion }}</b></span
                 >
               </div>
               <p class="small">
                 @if (hostNewer()) {
-                  Si la mise à jour ne vient pas tout de suite, ferme et rouvre
-                  le jeu.
+                  {{ "online.error.versionRestart" | t }}
                 } @else {
-                  C'est toi le plus récent : c'est
-                  {{ join()?.hostName || "ton ami" }} qui doit mettre à jour.
+                  {{
+                    "online.error.versionTheirs"
+                      | t: { host: join()?.hostName || ("online.friend" | t) }
+                  }}
                 }
               </p>
               <div class="err-actions">
@@ -759,7 +760,7 @@
                     data-nav
                     (click)="updateGame()"
                   >
-                    Mettre à jour et redémarrer
+                    {{ "online.error.update" | t }}
                   </button>
                 }
                 <button
@@ -768,7 +769,7 @@
                   data-nav
                   (click)="dismissError()"
                 >
-                  Plus tard
+                  {{ "online.later" | t }}
                 </button>
               </div>
             </div>
@@ -780,22 +781,22 @@
               aria-labelledby="err"
             >
               <span class="err-icon"><app-multi-icon name="unlink" /></span>
-              <h3 id="err">Connexion impossible</h3>
+              <h3 id="err">{{ "online.error.title" | t }}</h3>
               <p>
                 @if (failure === "network") {
-                  Le serveur de rencontre ne répond pas. Vérifie ta connexion à
-                  Internet.
+                  {{ "online.error.network" | t }}
                 } @else {
-                  Le réseau bloque la connexion entre vos appareils. Essaie en
-                  Wi-Fi, ou demande à ton ami de relancer sa partie.
+                  {{ "online.error.blocked" | t }}
                 }
               </p>
               <div class="link-row" aria-hidden="true">
-                <span class="device"><app-multi-icon name="phone" />Toi</span>
+                <span class="device"
+                  ><app-multi-icon name="phone" />{{ "online.you" | t }}</span
+                >
                 <i></i><app-multi-icon class="broken" name="unlink" /><i></i>
                 <span class="device"
                   ><app-multi-icon name="phone" />{{
-                    join()?.hostName || "Hôte"
+                    join()?.hostName || ("online.hostBadge" | t)
                   }}</span
                 >
               </div>
@@ -806,7 +807,7 @@
                   data-nav
                   (click)="retry()"
                 >
-                  Réessayer
+                  {{ "online.retry" | t }}
                 </button>
                 <button
                   class="btn"
@@ -814,7 +815,7 @@
                   data-nav
                   (click)="dismissError()"
                 >
-                  Retour
+                  {{ "online.back" | t }}
                 </button>
               </div>
             </div>
