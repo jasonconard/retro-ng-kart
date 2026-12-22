@@ -30,6 +30,22 @@ export interface CourseGroundExtras {
   spots?: readonly (readonly [number, number, number])[];
 }
 
+/**
+ * Les circuits courus sur l'île dans un domaine bâti et fermé (la halle de l'usine, le
+ * palais et le jardin de la Soirée de Gala) : aucun défi dedans. Les autres boîtes de
+ * races.json sont larges (le circuit ouvert et ses abords) et n'en sont pas.
+ */
+const CLOSED_RACES = new Set(["robot-factory", "gala"]);
+
+/** Les boîtes (x0, y0, x1, y1) des circuits fermés de races.json */
+export function closedRaceBoxes(races: {
+  circuits: { id: string; box?: [number, number, number, number] }[];
+}): [number, number, number, number][] {
+  return races.circuits.flatMap((c) =>
+    c.box && CLOSED_RACES.has(c.id) ? [c.box] : []
+  );
+}
+
 export class CourseGround implements PlanGround {
   /** Les cercles réservés (x, y, rayon), les boîtes (x0, y0, x1, y1) */
   private readonly circles: number[][] = [];

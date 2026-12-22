@@ -28,7 +28,10 @@ import {
   TrialCourse,
 } from "../../src/app/engine/hub/challenges/challenge-courses";
 import { GENERATED_COURSES } from "../../src/app/engine/hub/challenges/challenge-courses.data";
-import { CourseGround } from "../../src/app/engine/hub/challenges/course-ground";
+import {
+  CourseGround,
+  closedRaceBoxes,
+} from "../../src/app/engine/hub/challenges/course-ground";
 import {
   courseFaults,
   nearestTrialPoint,
@@ -61,8 +64,13 @@ for (let ry = 0; ry < island.info.regionRows; ry++) {
 const features = JSON.parse(readFileSync(`${DIR}features.json`, "utf8")) as {
   circuits: { box: [number, number, number, number] }[];
 };
+// (les circuits courus sur l'île dans un domaine fermé, races.json `box` — le
+// Gala, sans pièges, n'est pas dans features.json)
+const races = JSON.parse(readFileSync(`${DIR}races.json`, "utf8")) as {
+  circuits: { id: string; box?: [number, number, number, number] }[];
+};
 const ground = new CourseGround(island, {
-  circuits: features.circuits.map((c) => c.box),
+  circuits: [...features.circuits.map((c) => c.box), ...closedRaceBoxes(races)],
   bosses: decodeBossArenas(island.info.bosses),
   spots: ((island.info.hintSteles ?? []) as { x: number; y: number }[]).map(
     (s) => [s.x, s.y, 90] as const

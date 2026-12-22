@@ -21,6 +21,7 @@ import {
   CarnetRegionId,
 } from "../../src/app/engine/hub/carnet/carnet-catalog";
 import { regionPlaceList } from "../../src/app/engine/hub/challenges/challenge-catalog";
+import { zoneBiomes } from "../../src/app/engine/hub/challenges/zone-biomes";
 import type {
   DriftCourse,
   JumpCourse,
@@ -54,6 +55,10 @@ interface Job {
    * finit loin des lieux de la zone (« * » : le lieu du carnet le plus proche) */
   maxLength?: number;
   finishName?: string;
+  /** Un contre-la-montre entre deux points donnés (leurs noms : from, finishName),
+   * cherché sur toute l'île (pas seulement dans les biomes de la zone) */
+  fromAt?: [number, number, string];
+  toAt?: [number, number];
 }
 
 const JOBS: Job[] = [
@@ -91,6 +96,25 @@ const JOBS: Job[] = [
     maxLength: 4200,
     // (le tracé monte de la toundra vers un col sans nom sur la carte)
     finishName: "Col des Aurores",
+  },
+  {
+    // (l'ancien drift passait dans le jardin du palais de la Soirée de Gala,
+    // agrandi le 2026-12-22 : x 8 900..10 100, y 13 960..15 280)
+    id: "campagne-drift",
+    region: "campagne",
+    kind: "drift",
+    biomes: zoneBiomes("campagne"),
+  },
+  {
+    // (son arrivée au début de l'allée du palais de la Soirée de Gala, qui part de la
+    // route au sud du domaine : l'entrée du palais agrandi, 2026-12-22)
+    id: "sud-trial",
+    region: "sud",
+    kind: "trial",
+    biomes: zoneBiomes("sud"),
+    fromAt: [5326, 16_820, "Base Tharsis"],
+    toAt: [9312, 15_567],
+    finishName: "Palais de la Soirée de Gala",
   },
   {
     id: "cote-trial",
@@ -141,6 +165,24 @@ for (const job of jobs) {
       tx: number;
       ty: number;
     }[] = [];
+    if (job.fromAt && job.toAt) {
+      const [fx, fy] = job.fromAt;
+      const from = trialStarts(ground, fx, fy, 1, 200);
+      const to = nearestTrialPoint(ground, job.toAt[0], job.toAt[1], 200);
+      const trial = from.length > 0 && to ? planTrial(ground, from, to) : null;
+      if (trial) {
+        trial.from = job.fromAt[2];
+        trial.to = job.finishName ?? trial.to;
+        overrides[job.region] = { ...overrides[job.region], trial };
+        takeCourse(ground, { trial });
+      }
+      console.log(
+        trial
+          ? `${job.id}: ${trial.from} → ${trial.to}, ${trial.length} px, ${trial.gates.length} portes, arrivée (${Math.round(trial.finish.x)}, ${Math.round(trial.finish.y)}) (${((Date.now() - t0) / 1000).toFixed(1)} s)`
+          : `${job.id}: AUCUN tracé`
+      );
+      continue;
+    }
     for (const a of list) {
       for (const b of list) {
         const d = crow(

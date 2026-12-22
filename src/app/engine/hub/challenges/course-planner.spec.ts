@@ -11,7 +11,7 @@ import {
   TrialCourse,
   applyOverrides,
 } from "./challenge-courses";
-import { CourseGround } from "./course-ground";
+import { CourseGround, closedRaceBoxes } from "./course-ground";
 import { THEME_COURSES } from "./theme-courses";
 import { THEME_TABLE } from "./theme-table";
 import { themeFaults } from "./theme-planner";
@@ -117,8 +117,15 @@ async function realIsland(): Promise<{
   const features = JSON.parse(
     fs.readFileSync(`${dir}features.json`, "utf8") as string
   ) as { circuits: { box: [number, number, number, number] }[] };
+  // (les circuits courus sur l'île dans un domaine fermé, races.json `box`)
+  const races = JSON.parse(
+    fs.readFileSync(`${dir}races.json`, "utf8") as string
+  ) as { circuits: { id: string; box?: [number, number, number, number] }[] };
   const ground = new CourseGround(island, {
-    circuits: features.circuits.map((c) => c.box),
+    circuits: [
+      ...features.circuits.map((c) => c.box),
+      ...closedRaceBoxes(races),
+    ],
     bosses: decodeBossArenas(island.info.bosses),
     spots: ((island.info.hintSteles ?? []) as { x: number; y: number }[]).map(
       (s) => [s.x, s.y, 90] as const
