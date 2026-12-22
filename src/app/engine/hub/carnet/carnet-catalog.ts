@@ -877,7 +877,7 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     description:
       "Une usine qui ne dort jamais. Les robots y fabriquent… d'autres robots, sur une piste qui passe au-dessus d'elle-même.",
     // (its great hall's door and its middle: tools/hub/robot_factory.py)
-    points: [p(6160, 16_340), p(6940, 16_010)],
+    points: [p(6160, 15_800), p(6940, 15_470)],
     radius: M,
   },
   {

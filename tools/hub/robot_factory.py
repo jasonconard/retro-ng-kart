@@ -58,7 +58,9 @@ UNIT = 1.5
 
 #: La halle (px de carte : x0, y0, x1, y1), son sol, l'anneau où le terrain rejoint
 #: le sol (px), la marge autour où les décors de l'île sont retirés (px)
-HALL = (6160.0, 15560.0, 7720.0, 16460.0)
+#: (au nord du contre-la-montre du sud, Base Tharsis -> Palais de la Soirée de Gala,
+#: challenge-courses.data.ts : son tracé passe à 130 px au sud de la halle)
+HALL = (6160.0, 15020.0, 7720.0, 15920.0)
 X0, Y0, X1, Y1 = HALL
 FLOOR_H = 76.0
 RING = 112.0
