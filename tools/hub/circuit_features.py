@@ -327,7 +327,10 @@ def check(base, water, cell, heights=None, props=None, prop_types=None):
                 j = min(rows - 1, max(0, round(y / cell)))
                 if water[j, i]:
                     problems.append("feature %s: in the water" % where)
-        zones = [z for z in group.get("antiGravity", []) if "points" in z]
+        # (a ribbon, la Station orbitale's loops and twisted roads, lies on its deck in
+        # the air: checked with its track, orbital_station.py)
+        zones = [z for z in group.get("antiGravity", []) if "points" in z and
+                 z.get("kind") != "ribbon"]
         # (Toit Néon's climbing lanes; Gorge rouage's wall and Lava Works' tower's,
         # folds with a `lane`, are checked with their tracks: gorge_wall.py,
         # lava_tower.py)

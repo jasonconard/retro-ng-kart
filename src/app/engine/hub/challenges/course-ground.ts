@@ -45,6 +45,7 @@ const CLOSED_RACES = new Set([
   "toxic-lab",
   "crystal-mine",
   "alien-ship",
+  "orbital-station",
 ]);
 
 /** Les boîtes (x0, y0, x1, y1) des circuits fermés de races.json */
@@ -79,6 +80,8 @@ export class CourseGround implements PlanGround {
       if (
         deck.lip ||
         deck.catch ||
+        // (la Station orbitale, cachée : aucun défi n'y va)
+        deck.apart ||
         deck.style === "helix" ||
         deck.style === "minehelix"
       ) {

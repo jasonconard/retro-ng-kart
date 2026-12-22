@@ -96,7 +96,15 @@ export interface IslandDeck {
     | "minehelix"
     // (le Vaisseau alien : des plaques sombres, des murets aux bandes violettes et
     // leur néon cyan, tout en l'air, tools/hub/alien_mothership.py)
-    | "alien";
+    | "alien"
+    // (la Station orbitale : une route grise claire, des murets blancs et leur néon
+    // bleu, accrochée aux modules, tout en l'air, tools/hub/orbital_station.py)
+    | "orbital";
+  /**
+   * Drawn only while the camera is in its volume apart (la Station orbitale, hidden
+   * from the island: hub-decks.ts `apartShown`)
+   */
+  apart?: boolean;
   /** Half its driven width (px), its guard rails' width beyond it */
   half: number;
   rim: number;

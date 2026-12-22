@@ -100,6 +100,31 @@ export interface IslandMothership {
 }
 
 /**
+ * La Station orbitale (tools/hub/orbital_station.py `station`), un volume d'espace caché
+ * très haut au-dessus de la mer : px de carte, hauteurs absolues
+ */
+export interface IslandStation {
+  /** Son carré (x0, y0, x1, y1), son niveau 0 ; le volume (de, à : hauteurs) */
+  box: [number, number, number, number];
+  z: number;
+  volume: [number, number];
+  /** La plate-forme de départ : x0, y0, x1, y1 */
+  plaza: [number, number, number, number];
+  /** Le téléporteur de retour (x, y, z, rayon), l'arrivée depuis le vaisseau */
+  teleporter: [number, number, number, number];
+  arrival: [number, number, number];
+  /** Le module en tube : son entrée (x, y), sa sortie (x, y) */
+  tube: [number, number, number, number];
+  /** La tour de la spirale (x, y, rayon), la grande roue (x, y, rayon) */
+  tower: [number, number, number];
+  wheel: [number, number, number];
+  /** Le looping : son entrée (x, y), sa sortie (x, y), son rayon */
+  loop: [number, number, number, number, number];
+  /** Les anneaux de boost (hub-rings.ts) */
+  rings: [number, number, number, number, number, string][];
+}
+
+/**
  * A door of a site (map px): the kart driving within reach of (x, y) is taken to
  * (toX, toY), heading `rotation` (the karts' degrees)
  */
@@ -287,6 +312,8 @@ export interface IslandInfo {
    * du téléporteur (hub-mothership.ts)
    */
   mothership?: IslandMothership;
+  /** La Station orbitale, cachée (orbital_station.py, hub-station.ts) */
+  station?: IslandStation;
   /** The boost pads on the long roads (hub-boost.ts, tools/hub/boost_pads.py) */
   boostPads?: [number, number, number, number, number][];
   /**

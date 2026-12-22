@@ -324,9 +324,9 @@ def _flag(attrs, cell, x, y):
     return int(attrs[j, i])
 
 
-def centre_line(control):
+def centre_line(control, step=STEP):
     """A control polygon's line, its inner corners rounded by their radius: its points
-    every STEP px or a little less (the ends kept), [(x, y)]"""
+    every `step` px (STEP) or a little less (the ends kept), [(x, y)]"""
     pts = [np.array(p[:2], float) for p in control]
     dense = [pts[0]]
     for k in range(1, len(pts) - 1):
@@ -352,7 +352,7 @@ def centre_line(control):
         keep = np.r_[True, seg > 0]
         dense, seg = dense[keep], seg[seg > 0]
     at = np.r_[0, np.cumsum(seg)]
-    n = max(1, int(math.ceil(at[-1] / STEP)))
+    n = max(1, int(math.ceil(at[-1] / step)))
     s = np.linspace(0, at[-1], n + 1)
     return np.stack([np.interp(s, at, dense[:, 0]), np.interp(s, at, dense[:, 1])], 1)
 
@@ -369,8 +369,10 @@ def helix_line(helix):
 
 
 def line_of(deck):
-    """A deck's centre line as described: [(x, y)] every STEP px or a little less"""
-    return helix_line(deck["helix"]) if "helix" in deck else centre_line(deck["line"])
+    """A deck's centre line as described: [(x, y)] every STEP px (its own `step`: la
+    Station orbitale's, its loops bent from it) or a little less"""
+    return helix_line(deck["helix"]) if "helix" in deck else \
+        centre_line(deck["line"], deck.get("step", STEP))
 
 
 def _along(xy):
@@ -801,7 +803,7 @@ def lay_decks(props, prop_types, h, attrs, cell, seed, decks=None):
         if np.abs(bank).max() > 0:
             laid["bank"] = [round(float(b), 3) for b in bank]
         laid["rails"] = _rails(deck, s)
-        for key in ("lip", "land", "catch", "bare", "poison"):
+        for key in ("lip", "land", "catch", "bare", "poison", "apart"):
             if key in deck:
                 laid[key] = deck[key]
         if deck.get("rings"):

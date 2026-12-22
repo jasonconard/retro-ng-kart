@@ -75,6 +75,7 @@ class FakeHub {
   rendererNotice = signal<string | null>(null);
   error = signal<string | null>(null);
   windArrow = signal(0);
+  veil = signal(0);
   /** A talking character's bubble (HubService.talk): none by default */
   talk = signal<HubTalkShown | null>(null);
   talkSlot: HTMLElement | null = null;

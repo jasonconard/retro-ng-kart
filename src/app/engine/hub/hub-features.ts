@@ -335,6 +335,15 @@ export class HubFeatures {
     return this.groups.some((g) => g.bounces?.beaming(racer) ?? false);
   }
 
+  /** A kart in a teleporter's light: the screen's veil (0..1), 0 elsewhere */
+  veil(racer: Racer): number {
+    let veil = 0;
+    for (const group of this.groups) {
+      veil = Math.max(veil, group.bounces?.veil(racer) ?? 0);
+    }
+    return veil;
+  }
+
   /** A kart put elsewhere (a respawn, a race's start or end): out of the air */
   land(racer: Racer) {
     for (const group of this.groups) {

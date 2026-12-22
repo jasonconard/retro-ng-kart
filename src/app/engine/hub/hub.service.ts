@@ -10,6 +10,8 @@ import {
   setHubDecals,
 } from "./hub-decals";
 import { decalSurface, HubAntiGravity } from "./hub-antigravity";
+import { applySpaceSky, HubStation } from "./hub-station";
+import { isRibbon, prepareRibbon } from "../world/antigravity";
 import { WindInfo, weatherIcon, windInfo, windOnScreen } from "./hub-hud";
 import { HubWater, showWaterStyle } from "./hub-water";
 import { setHubHeadlights } from "./hub-headlights";
@@ -505,6 +507,15 @@ const LIGHTS_REACH = 960;
 const LIGHTS_STEP = 160;
 const LIGHTS_EVERY = 2;
 const NO_LIGHTS: readonly number[] = [];
+/**
+ * La Station orbitale : le kart sur son sol jusqu'à ça sous son niveau 0 (px), son
+ * point sûr gardé tous les tant de pas ; tombé à ça sous son niveau 0 : la chute
+ * dans le vide (px) ; le voile d'un téléporteur s'efface en tant (ms)
+ */
+const STATION_FLOOR = 8;
+const STATION_SAFE_EVERY = 30;
+const STATION_VOID = 160;
+const VEIL_FADE = 450;
 /** A teleport next to a tree or a building looks this far for a free place (px) */
 const TELEPORT_SEARCH = 240;
 /** ...and this far from any of them all round (the kart, its camera behind it: px) */
@@ -983,6 +994,21 @@ export class HubService implements HubDebugHost {
   private decks: HubDecks | null = null;
   /** Le vaisseau mère du Vaisseau alien, dans le ciel (hub-mothership.ts) */
   private mothership: HubMothership | null = null;
+  /** La Station orbitale cachée, son décor (hub-station.ts) et ses anneaux de boost */
+  private station: HubStation | null = null;
+  private stationRings: HubRings | null = null;
+  /** Son dernier point sûr (le kart sur son sol : la chute dans le vide y ramène) */
+  private stationSafe: {
+    x: number;
+    y: number;
+    rotation: number;
+    h: number;
+  } | null = null;
+  /** Le voile d'un téléporteur : sa dernière valeur, la fin de son fondu (ms) */
+  private veilShown = 0;
+  private veilFadeFrom = -Infinity;
+  /** Le voile blanc d'un téléporteur sur l'écran (0..1 : hub-page) */
+  readonly veil = signal(0);
   private featureList: HubCircuitFeatures[] = [];
   /** When the pause began (a spin-out waits with it) */
   private pausedAt = -1;
@@ -1384,13 +1410,31 @@ export class HubService implements HubDebugHost {
         island.info.platforms ?? []
       );
       const cull = this.craterCull;
+      // (les rubans des circuits : les tabliers dessinés courbés dessus, les loopings
+      // et les routes tordues de la Station orbitale)
+      const ribbons = this.featureList
+        .flatMap((group) => (group.antiGravity ?? []).filter(isRibbon))
+        .filter((ribbon) => ribbon.points.length >= 2)
+        .map((ribbon) => prepareRibbon(ribbon));
       this.decks = new HubDecks(
         this.scene,
         this.farScene,
         island.info.decks ?? [],
         (x, y) => island.biomeIndexAt(x, y),
-        (mesh) => cull?.levelOfMesh(mesh) ?? 0
+        (mesh) => cull?.levelOfMesh(mesh) ?? 0,
+        ribbons
       );
+      this.station = island.info.station
+        ? new HubStation(
+            this.scene,
+            this.farScene,
+            island.info.station,
+            this.decks.look
+          )
+        : null;
+      this.stationRings = island.info.station
+        ? new HubRings(this.scene, island.info.station.rings)
+        : null;
       this.mothership = island.info.mothership
         ? new HubMothership(
             this.scene,
@@ -1978,6 +2022,11 @@ export class HubService implements HubDebugHost {
     this.platforms = null;
     this.mothership?.dispose();
     this.mothership = null;
+    this.station?.dispose();
+    this.station = null;
+    this.stationRings?.dispose();
+    this.stationRings = null;
+    this.stationSafe = null;
     this.decks?.dispose();
     this.rings?.dispose();
     this.rings = null;
@@ -2539,6 +2588,7 @@ export class HubService implements HubDebugHost {
     terrain.follow(player.x, player.y, player.h, player.airborne);
     this.updateHeight(player, now);
     this.onPlatform(player, platform);
+    this.stationVoid(player, now);
     // (an online party: the other karts push it away softly)
     this.remotes?.push(player, player.h, (dx, dy) => {
       if (!this.racerService.blocked(player, player.x + dx, player.y + dy)) {
@@ -2705,6 +2755,73 @@ export class HubService implements HubDebugHost {
   private inShip(x: number, y: number): boolean {
     const player = this.player;
     return !!player && (this.mothership?.inside(x, y, player.h) ?? false);
+  }
+
+  /**
+   * Le voile blanc d'un téléporteur : il monte dans sa lumière, s'efface en
+   * VEIL_FADE ms une fois le kart posé (hub-page.component : son opacité)
+   */
+  private updateVeil() {
+    const now = performance.now();
+    const player = this.player;
+    const light = player ? (this.features?.veil(player) ?? 0) : 0;
+    if (light > 0) {
+      this.veilFadeFrom = now;
+    }
+    const veil =
+      light > 0
+        ? light
+        : Math.max(0, 1 - (now - this.veilFadeFrom) / VEIL_FADE);
+    if (
+      Math.abs(veil - this.veilShown) > 0.02 ||
+      (veil === 0) !== (this.veilShown === 0)
+    ) {
+      this.veilShown = veil;
+      this.veil.set(Math.round(veil * 100) / 100);
+    }
+  }
+
+  /** Dans le volume caché de la Station orbitale (le kart à sa hauteur) */
+  private inStation(x: number, y: number): boolean {
+    const player = this.player;
+    return !!player && (this.station?.inside(x, y, player.h) ?? false);
+  }
+
+  /**
+   * La Station orbitale, chaque pas du kart libre : son dernier point sûr gardé (sur
+   * son sol), la chute dans le vide qui y ramène (la chute et le repêchage de
+   * toujours). Vrai quand il tombe
+   */
+  private stationVoid(player: Racer, now: number): boolean {
+    const station = this.station;
+    if (!station || !station.inside(player.x, player.y, player.h + 600)) {
+      return false;
+    }
+    const z = station.info.z;
+    if (!player.airborne && player.h >= z - STATION_FLOOR) {
+      if (this.ticks % STATION_SAFE_EVERY === 0) {
+        this.stationSafe = {
+          x: player.x,
+          y: player.y,
+          rotation: player.rotation,
+          h: player.h,
+        };
+      }
+      return false;
+    }
+    if (player.h > z - STATION_VOID || player.fallStart >= 0) {
+      return false;
+    }
+    const [ax, ay, az] = station.info.arrival;
+    const safe = this.stationSafe ?? { x: ax, y: ay, rotation: 90, h: az };
+    this.safe = { ...safe, tunnel: undefined };
+    player.fallStart = now;
+    player.respawned = false;
+    player.falls++;
+    player.accelerationLevel = 0;
+    player.speed = 0;
+    this.racerService.cancelDrift(player);
+    return true;
   }
 
   private underRoof(x: number, y: number): boolean {
@@ -2944,12 +3061,103 @@ export class HubService implements HubDebugHost {
     this.cameraGround = player.h;
   }
 
+  /**
+   * Le kart posé sur un sol en l'air au-dessus de la mer (la Station orbitale : sa
+   * plate-forme, son tablier), là où `teleport` le refuse ; null en course
+   */
+  private async placeApart(
+    x: number,
+    y: number,
+    h: number,
+    rotation: number
+  ): Promise<{ x: number; y: number } | null> {
+    const island = this.island;
+    const player = this.player;
+    if (!island || !player || this.race || !island.inside(x, y)) {
+      return null;
+    }
+    if (!this.driveMove) {
+      this.onTravel?.();
+    }
+    await island.ensureAround(x, y, 1200);
+    if (!this.running || this.player !== player) {
+      return null;
+    }
+    player.x = player.prevX = x;
+    player.y = player.prevY = y;
+    player.rotation = player.prevRotation = player.heading = rotation;
+    player.angle = MathUtils.degToRad(rotation);
+    player.speed = 0;
+    player.accelerationLevel = 0;
+    player.fallStart = -1;
+    this.shoreCarry = null;
+    if (this.terrain) {
+      this.terrain.inside = -1;
+      this.terrain.place(x, y, undefined);
+    }
+    this.liftTo(h);
+    this.safe = { x, y, rotation, h };
+    this.stationSafe = this.station?.inside(x, y, h)
+      ? { x, y, rotation, h }
+      : this.stationSafe;
+    for (let k = 0; k < 40 && !this.chunks.ready(x, y); k++) {
+      this.chunks.update(x, y, LOAD_BUILD_BUDGET);
+    }
+    this.props.update(x, y, true);
+    this.weather?.snap();
+    this.hudAt = 0;
+    this.resolution.settle();
+    return { x, y };
+  }
+
+  /**
+   * La Station orbitale (`hubDebug.station()`) : posé sur la plate-forme (« depart »),
+   * devant le téléporteur de retour, avant la spirale, avant le looping, avant la
+   * route tordue ; « vaisseau » : devant le socle du téléporteur, dans le hangar
+   */
+  async debugStation(where: string): Promise<string> {
+    const st = this.island?.info.station;
+    const ship = this.island?.info.mothership;
+    if (!st) {
+      return "pas de Station orbitale sur cette île";
+    }
+    const site = this.island?.info.sites.find(
+      (s) => s.id === "orbital-station"
+    );
+    const [ax, ay, az] = st.arrival;
+    const [tx, ty] = st.teleporter;
+    const [, , bx, by] = st.tube;
+    const [lx, ly, ox, oy] = st.loop;
+    const spots: Record<string, [number, number, number, number]> = {
+      depart: [(site?.x ?? ax) - 60, site?.y ?? ay, az, 90],
+      arrivee: [ax, ay, az, 90],
+      teleporteur: [tx + 70, ty, az, 270],
+      spirale: [bx - 60, by, az, 90],
+      looping: [lx + 90, ly, az + 120, 270],
+      tordue: [ox + 10, oy, az + 120, 270],
+    };
+    if (ship) {
+      const [sx, sy, sz] = ship.teleporter;
+      spots["vaisseau"] = [sx + 90, sy, sz, 270];
+    }
+    const spot = spots[where];
+    if (!spot) {
+      return `endroits : ${Object.keys(spots).join(", ")}`;
+    }
+    const [x, y, h, rotation] = spot;
+    const placed = await this.placeApart(x, y, h, rotation);
+    if (!placed) {
+      return "station : téléportation refusée";
+    }
+    return `station : ${where} (${Math.round(x)}, ${Math.round(y)}, ${Math.round(this.player?.h ?? 0)})`;
+  }
+
   async debugShip(where: string): Promise<string> {
     const ship = this.island?.info.mothership;
     if (!ship) {
       return "pas de vaisseau mère sur cette île";
     }
-    const site = this.island?.info.sites.find((s) => s.archWay);
+    const site = this.island?.info.sites.find((s) => s.id === "alien-ship");
     const [bx, by] = ship.beam;
     const spots: Record<string, [number, number, number | null, number]> = {
       rayon: [bx, by + 140, null, 180],
@@ -3129,7 +3337,10 @@ export class HubService implements HubDebugHost {
    * effects as a turbo's
    */
   private throughRings(racer: Racer, now: number) {
-    const count = this.rings?.tick(racer, now) ?? 0;
+    const count = Math.max(
+      this.rings?.tick(racer, now) ?? 0,
+      this.stationRings?.tick(racer, now) ?? 0
+    );
     if (count === 0) {
       return;
     }
@@ -4448,6 +4659,8 @@ export class HubService implements HubDebugHost {
     this.ambienceSound(Math.min(0.1, delta / 1000) || 1 / 60, x, y, local);
     applyWeather(sky, local, day, this.events.flash);
     applyCraterSky(sky, smoke, day);
+    // (la Station orbitale : le ciel noir étoilé de l'espace)
+    applySpaceSky(sky, this.station?.shown ? 1 : 0);
     setHubLight(sky);
     // (le style dessiné, un réglage : la teinte des ombres de l'heure, à chaud)
     updateHubStyle(hour, this.settings.value.drawStyle);
@@ -4505,7 +4718,8 @@ export class HubService implements HubDebugHost {
       this.terrain.inside < 0 &&
       !this.terrain.sheltered(x, y) &&
       !this.underRoof(x, y) &&
-      !this.inShip(x, y);
+      !this.inShip(x, y) &&
+      !(this.station?.shown ?? false);
     if (this.wisps) {
       this.wisps.update(
         dt,
@@ -4545,6 +4759,22 @@ export class HubService implements HubDebugHost {
         this.challengeMarks !== null || this.race !== null
       );
     }
+    // (la Station orbitale : tout dessiné la caméra dans son volume, rien sinon)
+    this.station?.update(
+      camera.x,
+      camera.y,
+      camera.z,
+      performance.now() / 1000
+    );
+    const apart = this.station?.shown ?? false;
+    if (this.decks) {
+      this.decks.apartShown = apart;
+    }
+    if (this.markers) {
+      this.markers.apartShown = apart;
+    }
+    this.stationRings?.render(performance.now(), camera.x, camera.y, !apart);
+    this.updateVeil();
     this.decks?.update(
       camera.x,
       camera.y,
@@ -4660,7 +4890,17 @@ export class HubService implements HubDebugHost {
       return false;
     }
     this.setPaused(false);
-    const spot = await this.teleport(view.x, view.y);
+    // (en l'air au-dessus de la mer, la Station orbitale : posé sur son sol)
+    const spot =
+      (await this.teleport(view.x, view.y)) ??
+      (view.h === undefined
+        ? null
+        : await this.placeApart(
+            view.x,
+            view.y,
+            view.h,
+            hubDebugRotation(view)
+          ));
     const player = this.player;
     if (!spot || !player) {
       return false;
@@ -4851,7 +5091,16 @@ export class HubService implements HubDebugHost {
   private zoneName(island: Island, x: number, y: number): string {
     // (in the ship in the air: its race's name)
     if (this.inShip(x, y)) {
-      return island.info.sites.find((s) => s.archWay)?.name ?? "Vaisseau alien";
+      return (
+        island.info.sites.find((s) => s.id === "alien-ship")?.name ??
+        "Vaisseau alien"
+      );
+    }
+    if (this.inStation(x, y)) {
+      return (
+        island.info.sites.find((s) => s.id === "orbital-station")?.name ??
+        "Station orbitale"
+      );
     }
     const roofed = this.roofedPlaces(island).find(
       ([x0, y0, x1, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1

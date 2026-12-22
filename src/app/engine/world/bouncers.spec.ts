@@ -6,6 +6,7 @@ import {
   flightPose,
   padUnder,
   startFlight,
+  teleportVeil,
 } from "./bouncers";
 
 /** A pad at (0, 0) throwing north to a cap at (0, -150), which puts down at (0, -300) */
@@ -177,5 +178,38 @@ describe("bouncers (guided bounces)", () => {
     expect(a.y).toBeCloseTo(-100, 6);
     expect(a.h).toBeCloseTo(1500, 6);
     expect(a.heading).toBe(90);
+  });
+
+  it("un téléporteur : le kart tenu dans sa lumière, puis posé à son bout, tourné", () => {
+    const pad: Bouncer = {
+      x: 0,
+      y: 0,
+      z: 50,
+      r: 30,
+      ground: true,
+      to: [5000, 9000, 2600],
+      peak: 0,
+      time: 1200,
+      next: -1,
+      steer: 0,
+      teleport: true,
+      face: 90,
+    };
+    const flight = startFlight([pad], 0, kart({ y: 0, h: 50 }));
+    const steps = arcSteps(pad);
+    // (à mi-chemin : sur place, un peu soulevé, le voile qui monte)
+    const middle = flightPose(pad, flight, steps / 2);
+    expect(middle.x).toBe(0);
+    expect(middle.y).toBe(0);
+    expect(middle.z).toBeGreaterThan(50);
+    expect(middle.z).toBeLessThan(60);
+    flight.step = steps / 2;
+    expect(teleportVeil(pad, flight)).toBeCloseTo(0.25, 6);
+    // (au dernier pas : à l'arrivée, tourné vers son cap)
+    const end = flightPose(pad, flight, steps);
+    expect([end.x, end.y, end.z]).toEqual([5000, 9000, 2600]);
+    expect(end.heading).toBe(90);
+    flight.step = steps;
+    expect(teleportVeil(pad, flight)).toBe(1);
   });
 });

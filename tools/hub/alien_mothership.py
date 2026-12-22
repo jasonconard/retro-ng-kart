@@ -317,8 +317,18 @@ def group(heights, cell):
     from check_island import height_at
     gb = float(height_at(heights, cell, *BEAM))
     go = float(height_at(heights, cell, *GROUND_OUT))
+    # (le téléporteur du hangar vers la Station orbitale : orbital_station.py)
+    from orbital_station import teleports
+    go_up, _ = teleports(mothership(gb, go)["teleporter"], teleporter_back())
     return {"id": ID, "name": NAME, "box": ground_box(), "traps": [], "conveyors": [],
-            "bouncers": bouncers(gb, go)}
+            "bouncers": bouncers(gb, go) + [go_up]}
+
+
+def teleporter_back():
+    """Le retour de la Station orbitale dans le hangar : à côté du socle, vers l'est
+    (x, y, z, cap en degrés)"""
+    tx, ty = P(TELEPORTER[0] + 80.0, TELEPORTER[1] + 45.0)
+    return [round(tx, 1), round(ty, 1), Z0, 90]
 
 
 # ---- L'export ----
@@ -643,7 +653,8 @@ def check(base):
     mine = next((g for g in groups if g.get("id") == ID), None)
     # (the beam and the way down, each in two stretches: two from the ground)
     if not mine or len([b for b in mine.get("bouncers", [])
-                        if b.get("beam") and b.get("ground")]) != 2:
+                        if b.get("beam") and b.get("ground") and
+                        not b.get("teleport")]) != 2:
         problems.append("%s: its beam and its way down not in features.json" % ID)
     off, length_px, total = _CACHE["offsets"]
     report = "%s: %d line points (%.0f px, the axis %.0f; up to %.0f px off it), %d " \

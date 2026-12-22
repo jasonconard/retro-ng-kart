@@ -36,9 +36,18 @@ export interface Bouncer {
    * straight line (eased at both ends, no arc) to its end; only out of the races
    */
   beam?: boolean;
+  /**
+   * A teleporter (la Station orbitale's : tools/hub/orbital_station.py), a beam that
+   * does not carry: the kart held where it entered, lifted a little in its light,
+   * then put at once at its end on the last step (the screen veiled meanwhile:
+   * `teleportVeil`), turned to `face` (degrees, as a kart's heading) if given
+   */
+  teleport?: boolean;
+  face?: number;
 }
 
-/** What a flight needs of a kart */
+/** A teleporter's kart lifted this much in its light (world units) */
+const TELEPORT_LIFT = 6;
 export interface BounceKart {
   x: number;
   y: number;
@@ -152,6 +161,23 @@ export function flightPose(
 ): { x: number; y: number; z: number; heading: number } {
   const u = Math.min(1, step / arcSteps(b));
   const [x0, y0, z0] = flight.from;
+  if (b.teleport) {
+    // (a teleporter: held in its light, then at its end on the last step)
+    if (u >= 1) {
+      return {
+        x: b.to[0],
+        y: b.to[1],
+        z: b.to[2],
+        heading: b.face ?? flight.heading,
+      };
+    }
+    return {
+      x: x0,
+      y: y0,
+      z: z0 + TELEPORT_LIFT * beamEase(u),
+      heading: flight.heading,
+    };
+  }
   if (b.beam) {
     // (a beam: a straight line, eased, its heading kept)
     const e = beamEase(u);
@@ -178,6 +204,12 @@ export function flightPose(
     z: z0 + (z1 - z0) * u + 4 * rise * u * (1 - u),
     heading: (flight.heading + turnOf(flight.heading, way) * turn + 360) % 360,
   };
+}
+
+/** The screen's veil in a teleporter's light (0..1: whole at its end) */
+export function teleportVeil(b: Bouncer, flight: Flight): number {
+  const u = Math.min(1, flight.step / arcSteps(b));
+  return u * u;
 }
 
 /** A flight starting from a bouncer, where the kart is */
@@ -259,6 +291,16 @@ export class Bounces {
   beaming(kart: BounceKart): boolean {
     const flight = this.flights.get(kart);
     return flight !== undefined && !!this.bouncers[flight.index]?.beam;
+  }
+
+  /**
+   * A kart in a teleporter's light: how veiled the screen is (0..1, whole on its
+   * last step), 0 elsewhere
+   */
+  veil(kart: BounceKart): number {
+    const flight = this.flights.get(kart);
+    const b = flight ? this.bouncers[flight.index] : undefined;
+    return flight && b?.teleport ? teleportVeil(b, flight) : 0;
   }
 
   /** The flights, as they are (a race together's state, a debug view) */

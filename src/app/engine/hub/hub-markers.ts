@@ -58,11 +58,13 @@ export const PAD_TRIGGER = 46;
 const PAD_COLUMN = 150;
 const PAD_COLOR = "#5cffd2";
 /**
- * The sign over the Vaisseau alien's teleporter (off: the Station orbitale, soon): its
- * text, its colour, its height over the socle (px)
+ * The sign over the Vaisseau alien's teleporter (to the Station orbitale): its text,
+ * its colour, its height over the socle (px)
  */
-const TELEPORTER_SIGN = "Station orbitale · bientôt";
+const TELEPORTER_SIGN = "Téléporteur · Station orbitale";
 const TELEPORTER_COLOR = "#b98cff";
+/** The sign over la Station orbitale's teleporter back to the ship */
+const STATION_SIGN = "Téléporteur · Vaisseau alien";
 const TELEPORTER_SIGN_Z = 46;
 
 interface Marker {
@@ -76,6 +78,11 @@ export class HubMarkers {
   private readonly beamMaterials = new Map<string, MeshBasicMaterial>();
   /** The arches and the pads */
   private readonly arches = new Group();
+  /**
+   * Those in a volume apart (la Station orbitale's, hidden from the island: its
+   * start's arch, its teleporter): drawn only while `apartShown`
+   */
+  private readonly apart = new Group();
   private readonly disposables: { dispose(): void }[] = [];
   private time = 0;
   /** The pads' time (s): their waves, their columns' bands */
@@ -150,7 +157,37 @@ export class HubMarkers {
         this.arches.add(sign);
       }
     }
-    nearScene.add(this.arches);
+    // La Station orbitale (tools/hub/orbital_station.py): its teleporter back to the
+    // ship's hangar, a pad and its sign, hidden with the station
+    const station = island.info.station;
+    if (station) {
+      const [sx, sy, sz] = station.teleporter;
+      this.pad({ x: sx, y: sy, h: sz }, PAD_COLUMN * 0.6);
+      const sign = this.sign(STATION_SIGN, TELEPORTER_COLOR, 26);
+      if (sign) {
+        sign.position.set(sx, -sy, sz + TELEPORTER_SIGN_Z);
+        this.apart.add(sign);
+      }
+    }
+    this.apart.visible = false;
+    nearScene.add(this.arches, this.apart);
+  }
+
+  /** The markers in a volume apart drawn (the camera in la Station orbitale) */
+  set apartShown(shown: boolean) {
+    this.apart.visible = shown;
+  }
+
+  /** Where a marker at (x, y, h) goes: the station's apart, else with the arches */
+  private holder(x: number, y: number, h = 0): Group {
+    const station = this.island.info.station;
+    if (station) {
+      const [x0, y0, x1, y1] = station.box;
+      if (x >= x0 && x <= x1 && y >= y0 && y <= y1 && h >= station.volume[0]) {
+        return this.apart;
+      }
+    }
+    return this.arches;
   }
 
   private beamMaterial(kind: IslandSite["kind"]): MeshBasicMaterial {
@@ -293,7 +330,7 @@ export class HubMarkers {
     group.rotation.z = Math.atan2(-dx, -dy);
     // (its exported height: its region may not be loaded yet)
     group.position.set(site.x, -site.y, site.h);
-    this.arches.add(group);
+    this.holder(site.x, site.y, site.h).add(group);
   }
 
   /**
@@ -403,7 +440,7 @@ export class HubMarkers {
     group.add(mesh, beam);
     // (its exported height: its region may not be loaded yet)
     group.position.set(site.x, -site.y, site.h);
-    this.arches.add(group);
+    this.holder(site.x, site.y, site.h).add(group);
     if (tall) {
       // (seen from afar too: its twin in the far pass)
       const far = new Mesh(column, light);
@@ -528,6 +565,7 @@ export class HubMarkers {
       column.far.removeFromParent();
     }
     this.arches.removeFromParent();
+    this.apart.removeFromParent();
     for (const item of this.disposables) {
       item.dispose();
     }

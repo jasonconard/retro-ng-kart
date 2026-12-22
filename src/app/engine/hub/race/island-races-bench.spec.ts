@@ -120,6 +120,11 @@ const BENCHED: readonly [string, number, number][] = [
   // et son tablier bordé de murets ; tools/hub/alien_mothership.py ; aujourd'hui 6 893
   // et 5 000 pas, personne ramené)
   ["alien-ship", 7800, 5800],
+  // (la Station orbitale : son tour ~4 850 px sur ses tabliers en l'air, sa spirale,
+  // son looping et sa route tordue (des rubans : la physique reste à plat, le dessin
+  // s'enroule) ; tools/hub/orbital_station.py ; aujourd'hui 8 184 et 5 547 pas,
+  // personne ramené)
+  ["orbital-station", 9500, 6800],
 ];
 
 /** A volcano's luck, the same at every run: a seeded draw in [0, 1) */

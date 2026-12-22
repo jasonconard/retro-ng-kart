@@ -40,9 +40,9 @@ const RIBS = 16;
 const PODS = 12;
 const POD = { radius: 13, height: 58 };
 
-type Rgb = readonly [number, number, number];
+export type Rgb = readonly [number, number, number];
 
-function rgb(hex: string): Rgb {
+export function rgb(hex: string): Rgb {
   const value = Number.parseInt(hex.slice(1), 16);
   return [
     ((value >> 16) & 255) / 255,
@@ -52,7 +52,7 @@ function rgb(hex: string): Rgb {
 }
 
 /** Une couleur qui luit (jamais assombrie, plus vive la nuit : hub-light.ts GLOW) */
-function glowing(hex: string): Rgb {
+export function glowing(hex: string): Rgb {
   const [r, g, b] = rgb(hex);
   return [r + GLOW, g, b];
 }
@@ -77,19 +77,20 @@ const LOOK = {
   console: rgb("#2b3142"),
   screen: glowing("#58b8ff"),
   socle: rgb("#30354a"),
-  socleOff: rgb("#463d66"),
+  // (allumé : le téléporteur vers la Station orbitale, orbital_station.py)
+  socleOff: glowing("#7ef9ff"),
   belt: glowing("#7ef9ff"),
 } as const;
 
 /** Les triangles d'un maillage : positions (monde : x, -y, z) et couleurs */
-interface ShipMesh {
+export interface ShipMesh {
   position: number[];
   color: number[];
 }
 
 type Vec3 = readonly [number, number, number];
 
-class ShipBuilder {
+export class ShipBuilder {
   readonly mesh: ShipMesh = { position: [], color: [] };
 
   /** Un point de carte (x, y, z) dans le monde */
@@ -758,8 +759,8 @@ function decor(b: ShipBuilder, ship: IslandMothership) {
     const cy = y + Math.sin(a) * r;
     b.box(cx, cy, floorZ, 8, 22, 26, LOOK.console, a, LOOK.screen);
   }
-  // (le socle du téléporteur vers la Station orbitale : un hexagone sombre, ses trois
-  // pylônes éteints ; son enseigne « bientôt » : hub-markers.ts)
+  // (le socle du téléporteur vers la Station orbitale : un hexagone sombre, son
+  // disque et ses trois pylônes allumés ; son enseigne : hub-markers.ts)
   const [tx, ty, tz] = ship.teleporter;
   b.cylinder(tx, ty, tz, tz + 6, 36, 32, 6, LOOK.socle, { top: LOOK.socleOff });
   b.cylinder(tx, ty, tz + 6, tz + 6.4, 0, 18, 6, LOOK.socle);

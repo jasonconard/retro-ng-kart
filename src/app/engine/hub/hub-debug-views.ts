@@ -943,6 +943,7 @@ export interface HubDebugHost {
    * le hangar à son arrivée ("hangar"), ou sur la ligne de départ ("depart")
    */
   debugShip(where: string): Promise<string>;
+  debugStation(where: string): Promise<string>;
   /** A place's discovery photo taken again now (none: the nearest place found) */
   debugPhoto(id: string | null): string;
 }
@@ -1048,6 +1049,10 @@ export function installHubDebug(host: HubDebugHost) {
     // (le Vaisseau alien : `hubDebug.vaisseau()` dans le hangar, `hubDebug.vaisseau("rayon")`
     // au bord du rayon tracteur au sol, `hubDebug.vaisseau("depart")` sur la ligne)
     vaisseau: (where = "hangar") => host.debugShip(where),
+    // (la Station orbitale : `hubDebug.station()` sur la plate-forme ; "teleporteur",
+    // "spirale", "looping", "tordue", "arrivee" ; "vaisseau" : devant le socle du
+    // téléporteur dans le hangar)
+    station: (where = "depart") => host.debugStation(where),
     // (a place's notebook photo taken again now, its view: `hubDebug.photo("village")`;
     // no argument: the nearest place found; a species': at its next sighting)
     photo: (id: string | null = null) => host.debugPhoto(id),
