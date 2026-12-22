@@ -222,8 +222,8 @@ describe("The races on the island: seven opponents round two laps", () => {
           // (its bombs fell on some: today 5 and 1 karts spun out, their seed's)
           expect(result.spins).toBeGreaterThan(0);
         }
-        if (id === "alien-ship") {
-          // (ses planches de vitesse : prises par des adversaires aussi)
+        if (id === "alien-ship" || id === "orbital-station") {
+          // (leurs planches de vitesse : prises par des adversaires aussi)
           expect(result.padsTaken).toBeGreaterThan(0);
         }
         if (TRAPPED.has(id)) {
@@ -282,7 +282,9 @@ describe("The races on the island: seven opponents round two laps", () => {
     let padsTaken = 0;
     const pads = new HubBoostPads(
       scene,
-      (course.id === "alien-ship" && island.info.mothership?.boosts) || [],
+      (course.id === "alien-ship" && island.info.mothership?.boosts) ||
+        (course.id === "orbital-station" && island.info.station?.boosts) ||
+        [],
       true
     );
     const hubFeatures = new HubFeatures(

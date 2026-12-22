@@ -84,6 +84,8 @@ export class HubMarkers {
    * start's arch, its teleporter): drawn only while `apartShown`
    */
   private readonly apart = new Group();
+  /** Le plot posé sur l'iris du Vaisseau alien (irisShown) */
+  private iris: Object3D | null = null;
   private readonly disposables: { dispose(): void }[] = [];
   private time = 0;
   /** The pads' time (s): their waves, their columns' bands */
@@ -156,7 +158,7 @@ export class HubMarkers {
       const [bx, by, bz, under] = ship.beam;
       this.pad({ x: bx, y: by, h: bz }, under - bz);
       const [ix, iy, iz] = ship.iris;
-      this.pad({ x: ix, y: iy, h: iz }, PAD_COLUMN * 0.6);
+      this.iris = this.pad({ x: ix, y: iy, h: iz }, PAD_COLUMN * 0.6);
       const [tx, ty, tz] = ship.teleporter;
       const sign = this.sign(
         `${teleporterWord} · ${TELEPORTER_SIGN}`,
@@ -186,6 +188,16 @@ export class HubMarkers {
     }
     this.apart.visible = false;
     nearScene.add(this.arches, this.apart);
+  }
+
+  /**
+   * Le plot de l'iris du vaisseau dessiné : caché tant qu'un rayon porte le kart (il
+   * passerait à travers), le trou du sol ouvert sous lui
+   */
+  set irisShown(shown: boolean) {
+    if (this.iris) {
+      this.iris.visible = shown;
+    }
   }
 
   /** The markers in a volume apart drawn (the camera in la Station orbitale) */
@@ -356,7 +368,7 @@ export class HubMarkers {
   private pad(
     site: Pick<IslandSite, "x" | "y" | "h">,
     columnHeight = PAD_COLUMN
-  ) {
+  ): Object3D | null {
     const builder = new LowPolyBuilder(() => 0, site.x + site.y);
     builder.albedo = true;
     const sides = 24;
@@ -411,7 +423,7 @@ export class HubMarkers {
     }
     const mesh = builder.mesh();
     if (!mesh) {
-      return;
+      return null;
     }
     (mesh.material as MeshBasicMaterial).dispose();
     const padTime = this.padTime;
@@ -465,6 +477,7 @@ export class HubMarkers {
       this.farScene.add(far);
       this.tall.push({ x: site.x, y: site.y, near: beam, far });
     }
+    return group;
   }
 
   /**

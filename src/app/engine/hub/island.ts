@@ -138,6 +138,8 @@ export interface IslandStation {
   loop: [number, number, number, number, number];
   /** Les anneaux de boost (hub-rings.ts) */
   rings: [number, number, number, number, number, string][];
+  /** Les planches de vitesse (x, y, sens, hauteurs derrière et devant : hub-boost.ts) */
+  boosts?: [number, number, number, number, number][];
 }
 
 /**

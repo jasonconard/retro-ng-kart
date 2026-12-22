@@ -983,6 +983,8 @@ export class HubService implements HubDebugHost {
   private boostPads: HubBoostPads | null = null;
   /** The Vaisseau alien's, on its decks: every kart's, in a race too */
   private shipPads: HubBoostPads | null = null;
+  /** Celles de la Station orbitale (dessinées avec elle) */
+  private stationPads: HubBoostPads | null = null;
   /** A jump's glowing rings (Lava Works' over its ravine): a boost through each */
   private rings: HubRings | null = null;
   /**
@@ -1457,6 +1459,11 @@ export class HubService implements HubDebugHost {
       this.shipPads = new HubBoostPads(
         this.scene,
         island.info.mothership?.boosts ?? [],
+        true
+      );
+      this.stationPads = new HubBoostPads(
+        this.scene,
+        island.info.station?.boosts ?? [],
         true
       );
       const rings = (island.info.decks ?? []).flatMap(
@@ -2036,6 +2043,8 @@ export class HubService implements HubDebugHost {
     this.boostPads = null;
     this.shipPads?.dispose();
     this.shipPads = null;
+    this.stationPads?.dispose();
+    this.stationPads = null;
     this.platforms?.dispose();
     this.platforms = null;
     this.mothership?.dispose();
@@ -3348,7 +3357,7 @@ export class HubService implements HubDebugHost {
       racer.trick = false;
     }
     this.throughRings(racer, now);
-    if (this.shipPads?.tick(racer)) {
+    if (this.shipPads?.tick(racer) || this.stationPads?.tick(racer)) {
       this.padBoost(racer);
     }
   }
@@ -3591,6 +3600,7 @@ export class HubService implements HubDebugHost {
     );
     this.boostPads?.render(now, beltLight);
     this.shipPads?.render(now);
+    this.stationPads?.render(now);
     this.lanes?.render(
       this.lanesClock(now),
       beltLight,
@@ -4809,6 +4819,13 @@ export class HubService implements HubDebugHost {
     }
     if (this.markers) {
       this.markers.apartShown = apart;
+      // (dans le rayon du vaisseau : l'iris s'ouvre, le kart passe par le trou)
+      this.markers.irisShown = !(
+        this.player && this.features?.beaming(this.player)
+      );
+    }
+    if (this.stationPads) {
+      this.stationPads.shown = apart;
     }
     this.stationRings?.render(performance.now(), camera.x, camera.y, !apart);
     this.updateVeil();
