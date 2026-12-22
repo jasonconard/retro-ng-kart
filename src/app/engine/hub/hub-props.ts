@@ -52,6 +52,15 @@ import {
 import { SITE_COLORS } from "./hub-markers";
 import { propGround } from "./hub-tunnels";
 import { CAVE_BAT_SCARE } from "./hub-mine-bats";
+import {
+  MASSIF_CELLS,
+  MASSIF_CRYSTALS,
+  MASSIF_LOW,
+  MASSIF_STONES,
+  MASSIF_TOP,
+  MASSIF_X,
+  MASSIF_Y,
+} from "./hub-mine-massif.data";
 import { WILD_SIZES, WILDLIFE } from "./hub-wildlife";
 import { DataModel, LIVESTOCK_MODELS } from "./livestock-models";
 import { OUTLINE_SILHOUETTE_BIOME } from "../render/outline";
@@ -2260,7 +2269,7 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
    * les bouches de vapeur : PARTS, ses variantes, un maillage chacune (laboPropParts,
    * SPLIT_VARIANTS) */
   laboprop: () => undefined,
-  /** La Mine de cristaux (crystal_mine.py) : les dalles du plafond de la caverne,
+  /** La Mine de cristaux (crystal_mine.py) : la montagne et la voûte de la caverne,
    * le portique de l'entrée, l'arche de départ, les grues, les lanternes, les
    * stalagmites, le cadre de la bouche : PARTS, ses variantes, un maillage chacune
    * (minePropParts, SPLIT_VARIANTS) */
@@ -17349,11 +17358,13 @@ const FAR_MODELS: Record<
     model: () => undefined,
     parts: (b, part) => laboPropParts(b, part, true),
   },
-  // (la Mine de cristaux : les dalles du plafond à plat, le portique, l'arche et les
-  // grues plus simples ; le reste pas dessiné de loin)
+  // (la Mine de cristaux : la montagne, le portique, l'arche et les grues plus simples ;
+  // le reste pas dessiné de loin ; plus loin que toute la caverne, sa voûte posée en
+  // son milieu)
   mineprop: {
     model: () => undefined,
     parts: (b, part) => minePropParts(b, part, true),
+    from: LANDMARK_FAR_FROM,
   },
   // (Retro City : les tours plus simples, une bande de fenêtres sur deux ; le reste
   // pas dessiné de loin)
@@ -22326,10 +22337,16 @@ function laboPropParts(b: LowPolyBuilder, part: PropPart, far = false) {
 const MN_ROCK = "#3b3445";
 const MN_ROCK_DARK = "#2a2532";
 const MN_ROCK_LIGHT = "#4c4458";
-// (le dessus des dalles du plafond : la roche du désert de cristaux, la couleur de
-// son biome, island.json, comme le flanc de la butte autour)
-const MN_SAND = "#61586d";
-const MN_SAND_LIGHT = "#655c71";
+// (la montagne au-dessus : la roche du désert de cristaux, la couleur de son biome,
+// island.json, comme ses flancs dans le terrain ; ses falaises plus sombres)
+const MN_LEDGES = ["#61586d", "#655c71", "#5a5166"];
+const MN_CLIFFS = ["#48414f", "#403947", "#524a5b"];
+// (les cristaux de la voûte, leurs facettes : rouge, vert, bleu comme ceux du sol)
+const MN_GEMS = [
+  ["#ff4646", "#c22a34", "#e83a40", "#ff8a80"],
+  ["#39ff7a", "#1fae58", "#2fdc6c", "#9affba"],
+  ["#4a86ff", "#2c52c4", "#3c70ea", "#9cc0ff"],
+];
 const MN_WOOD = "#7a5434";
 const MN_WOOD_DARK = "#523822";
 const MN_WOOD_LIGHT = "#9a6c44";
@@ -22341,130 +22358,209 @@ const MN_SIGN_INK = "#3a2616";
 
 /**
  * La Mine de cristaux's pieces (`mineprop`, model units, a map px each 1.5 at scale
- * 100), one mesh each (SPLIT_VARIANTS), their front +y: the variants' bits; a slab
- * of the cave's ceiling (a 128 px square at scale 100, ± `lid.half` a little over, its top `lid.top` over its foot on the
- * cave's floor, `lid.low` over the mesa's top: tools/hub/crystal_mine.py LID_UNITS,
- * LID_LOW_UNITS; `lidStal` the same with its stalactites), the entrance's wooden
+ * 100), one mesh each (SPLIT_VARIANTS), their front +y: the variants' bits; the rocky
+ * mountain's top over the cave (`summit`) and the cave's ceiling (`vault`: its rubble,
+ * its crystals), a single piece each standing in the cave's middle, on its `floor`
+ * (px: tools/hub/mine_massif.py), the entrance's wooden
  * portal over the way (its posts at ± `portal.half`), the start's arch (± `arch.half`,
  * its beam's top), a wooden crane, a lantern on its post, stalagmites, the cave
  * mouth's timber frame (± `mouth.half`)
  */
 export const MINE = {
   bits: {
-    lid: 1,
-    lidMesa: 2,
+    summit: 1,
     portal: 4,
     arch: 8,
     crane: 16,
     lantern: 32,
     stalag: 64,
     mouth: 128,
-    lidStal: 256,
+    vault: 256,
   },
-  lid: { half: 43.2, top: 160, low: 93.33, thick: 7 },
+  massif: { floor: 8, unit: 1.5, door: -400, doorHalf: 80 },
   portal: { half: 25, top: 44 },
   arch: { half: 36, top: 44 },
   mouth: { half: 29, top: 40 },
   lantern: { height: 13 },
 } as const;
 
+/** The massif's points (hub-mine-massif.data.ts) in model units, rows from the north */
+function massifPoints(heights: readonly string[]): Vec[][] {
+  const { floor, unit } = MINE.massif;
+  const numbers = (rows: readonly string[]) =>
+    rows.map((row) => row.split(" ").map(Number));
+  const x = numbers(MASSIF_X);
+  const y = numbers(MASSIF_Y);
+  return numbers(heights).map((row, j) =>
+    row.map((z, i): Vec => [x[j][i] / unit, y[j][i] / unit, (z - floor) / unit])
+  );
+}
+
+/** The upward part (0..1) of a triangle's normal: 1 level, 0 a sheer cliff */
+function levelness(a: Vec, b: Vec, c: Vec): number {
+  const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+  const v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+  const n = [
+    u[1] * v[2] - u[2] * v[1],
+    u[2] * v[0] - u[0] * v[2],
+    u[0] * v[1] - u[1] * v[0],
+  ];
+  return Math.abs(n[2]) / (Math.hypot(n[0], n[1], n[2]) || 1);
+}
+
 /**
- * A slab of the cave's ceiling over its foot: its top (the butte's dark rock, a few
- * bumps inside its edges so that the slabs tile without a seam) at `top`, its
- * underside (dark rock) `thick` lower, its sides; `stalactites` hanging under it; far:
- * its top alone, flat
+ * A massif's surface: two triangles a cell, cut along the diagonal that folds the
+ * least (the ridges kept sharp), each its colour by its slope
  */
-function crystalMineLid(
+function massifSurface(
   b: LowPolyBuilder,
-  top: number,
-  stalactites: boolean,
-  far: boolean
+  points: readonly Vec[][],
+  up: boolean,
+  color: (level: number, i: number, j: number, z: number) => string
 ) {
-  const { half, thick } = MINE.lid;
-  if (far) {
-    quad(
-      b,
-      [-half, -half, top],
-      [half, -half, top],
-      [half, half, top],
-      [-half, half, top],
-      MN_SAND,
-      false,
-      true
-    );
-    return;
+  for (let j = 0; j < MASSIF_CELLS; j++) {
+    for (let i = 0; i < MASSIF_CELLS; i++) {
+      const nw = points[j][i];
+      const ne = points[j][i + 1];
+      const sw = points[j + 1][i];
+      const se = points[j + 1][i + 1];
+      const faces: [Vec, Vec, Vec][] =
+        Math.abs(nw[2] - se[2]) < Math.abs(ne[2] - sw[2])
+          ? [
+              [nw, sw, se],
+              [nw, se, ne],
+            ]
+          : [
+              [nw, sw, ne],
+              [ne, sw, se],
+            ];
+      for (const [p, q, t] of faces) {
+        const paint = color(levelness(p, q, t), i, j, (p[2] + q[2] + t[2]) / 3);
+        b.tri(p, up ? q : t, up ? t : q, paint, true);
+      }
+    }
   }
-  // (the top: a 3 × 3 grid, its inner points raised a little)
-  const n = 3;
-  const at = (i: number, j: number): Vec => {
-    const x = -half + (2 * half * i) / n;
-    const y = -half + (2 * half * j) / n;
-    const inner = i > 0 && i < n && j > 0 && j < n;
-    return [x, y, top + (inner ? 0.6 + ((i * 5 + j * 3) % 3) * 0.4 : 0)];
+}
+
+/** The rocky mountain over the cave: its peaks, its ledges, its darker cliffs */
+function crystalMineSummit(b: LowPolyBuilder) {
+  const top = massifPoints(MASSIF_TOP);
+  massifSurface(b, top, true, (level, i, j) =>
+    level > 0.72
+      ? MN_LEDGES[(i * 7 + j * 5) % 3]
+      : MN_CLIFFS[(i * 5 + j * 3) % 3]
+  );
+  // (over the entrance's trench, its southern edge in the open: the cliff's face down
+  // to the cave's mouth)
+  const low = massifPoints(MASSIF_LOW);
+  const { door, doorHalf, unit } = MINE.massif;
+  const upper = top[MASSIF_CELLS];
+  const lower = low[MASSIF_CELLS];
+  const steps = 5;
+  const at = (i: number, k: number): Vec => {
+    const t = k / steps;
+    const bulge = k > 0 && k < steps ? ((i * 5 + k * 7) % 4) * 3 : 0;
+    return [
+      upper[i][0],
+      upper[i][1] - bulge,
+      upper[i][2] + (lower[i][2] - upper[i][2]) * t,
+    ];
   };
-  for (let j = 0; j < n; j++) {
-    for (let i = 0; i < n; i++) {
-      const shade = (i + j) % 2 === 0 ? MN_SAND : MN_SAND_LIGHT;
+  for (let i = 0; i < MASSIF_CELLS; i++) {
+    const x = ((upper[i][0] + upper[i + 1][0]) / 2) * unit;
+    if (Math.abs(x - door) > doorHalf) {
+      continue;
+    }
+    for (let k = 0; k < steps; k++) {
       quad(
         b,
-        at(i, j),
-        at(i + 1, j),
-        at(i + 1, j + 1),
-        at(i, j + 1),
-        shade,
+        at(i, k),
+        at(i, k + 1),
+        at(i + 1, k + 1),
+        at(i + 1, k),
+        MN_CLIFFS[(i + k * 2) % 3],
         false,
         true
       );
     }
   }
-  const low = top - thick;
-  quad(
-    b,
-    [-half, -half, low],
-    [half, -half, low],
-    [half, half, low],
-    [-half, half, low],
-    MN_ROCK_DARK,
-    false,
-    true
-  );
-  for (const [ax, ay, bx, by] of [
-    [-half, -half, half, -half],
-    [half, -half, half, half],
-    [half, half, -half, half],
-    [-half, half, -half, -half],
-  ]) {
-    quad(
-      b,
-      [ax, ay, low],
-      [bx, by, low],
-      [bx, by, top],
-      [ax, ay, top],
-      MN_ROCK,
-      false,
-      true
+}
+
+/**
+ * The cave's ceiling: its rock (paler where it hangs low), the boulders wedged in it,
+ * the clusters of glowing crystals hanging from it
+ */
+function crystalMineVault(b: LowPolyBuilder) {
+  const { floor, unit } = MINE.massif;
+  massifSurface(b, massifPoints(MASSIF_LOW), false, (level, i, j, z) => {
+    if (level < 0.55) {
+      return MN_ROCK_DARK;
+    }
+    return z * unit < 190 || (i * 7 + j * 3) % 5 === 0
+      ? MN_ROCK_LIGHT
+      : MN_ROCK;
+  });
+  MASSIF_STONES.forEach(([x, y, z, size], k) => {
+    const r = size / unit;
+    b.blob(
+      [x / unit, y / unit, (z - floor) / unit - r * 0.25],
+      r,
+      r * (0.7 + (k % 3) * 0.15),
+      [MN_ROCK_LIGHT, MN_ROCK, MN_ROCK_DARK][k % 3],
+      0.4
     );
-  }
-  if (!stalactites) {
-    return;
-  }
-  for (const [x, y, length, radius] of [
-    [-24, -18, 22, 4.2],
-    [-10, 8, 14, 3],
-    [6, -26, 26, 4.8],
-    [20, 14, 18, 3.6],
-    [30, -6, 11, 2.6],
-    [-30, 26, 16, 3.4],
-    [2, 30, 9, 2.2],
-  ]) {
-    b.prism(
-      [x, y, low + 0.5],
-      [x + 0.6, y - 0.4, low - length],
-      radius,
-      0.25,
-      5,
-      MN_ROCK_LIGHT
-    );
+  });
+  MASSIF_CRYSTALS.forEach(([x, y, z, size, hue], k) => {
+    const length = size / unit;
+    const foot: Vec = [x / unit, y / unit, (z - floor) / unit + 3];
+    b.blob([foot[0], foot[1], foot[2] - 2], length * 0.3, 5, MN_ROCK_DARK, 0.4);
+    // (a long shaft, shorter ones leaning out around it)
+    const shafts = 4 + (k % 2);
+    for (let n = 0; n < shafts; n++) {
+      const a = k * 1.7 + (n * 2 * Math.PI) / (shafts - 1);
+      const lean = n === 0 ? 0.08 : 0.45 + ((k + n) % 3) * 0.18;
+      const long =
+        n === 0 ? length : length * (0.42 + ((k * 2 + n) % 4) * 0.09);
+      hangingCrystal(
+        b,
+        foot,
+        [Math.cos(a) * lean, Math.sin(a) * lean],
+        long,
+        long * 0.13,
+        MN_GEMS[hue]
+      );
+    }
+  });
+}
+
+/** A crystal hanging from `foot`, leaning out by `lean` per unit down: a pointed shaft */
+function hangingCrystal(
+  b: LowPolyBuilder,
+  foot: Vec,
+  lean: [number, number],
+  length: number,
+  radius: number,
+  colors: readonly string[]
+) {
+  const n = Math.hypot(lean[0], lean[1], 1);
+  const along = (t: number, x = 0, y = 0): Vec => [
+    foot[0] + (lean[0] / n) * length * t + x,
+    foot[1] + (lean[1] / n) * length * t + y,
+    foot[2] - (length * t) / n,
+  ];
+  const sides = 5;
+  const ring = (t: number, r: number) =>
+    Array.from({ length: sides }, (_, i) => {
+      const a = (i / sides) * Math.PI * 2 + length;
+      return along(t, Math.cos(a) * r, Math.sin(a) * r);
+    });
+  const upper = ring(0, radius * 0.85);
+  const lower = ring(0.72, radius);
+  const tip = along(1);
+  for (let i = 0; i < sides; i++) {
+    const j = (i + 1) % sides;
+    quad(b, upper[i], lower[i], lower[j], upper[j], colors[i % 3], true);
+    b.tri(lower[i], tip, lower[j], colors[i % 2 ? 3 : 0], false, true);
   }
 }
 
@@ -22656,20 +22752,19 @@ function crystalMineStalagmites(b: LowPolyBuilder) {
 }
 
 /**
- * La Mine de cristaux's pieces by their bits (`far`: the ceiling's slabs flat, the
+ * La Mine de cristaux's pieces by their bits (`far`: the mountain as it is, the
  * portal, the arch and the cranes plainer; the rest not drawn from afar)
  */
 function minePropParts(b: LowPolyBuilder, part: PropPart, far = false) {
   const bits = MINE.bits;
-  part(bits.lid, 1, 0, () => crystalMineLid(b, MINE.lid.top, false, far));
-  part(bits.lidStal, 1, 0, () => crystalMineLid(b, MINE.lid.top, true, far));
-  part(bits.lidMesa, 1, 0, () => crystalMineLid(b, MINE.lid.low, false, far));
+  part(bits.summit, 1, 0, () => crystalMineSummit(b));
   part(bits.portal, 1, 0, () => crystalMinePortal(b, far));
   part(bits.arch, 1, 0, () => crystalMineArch(b, far));
   part(bits.crane, 1, 0, () => crystalMineCrane(b, far));
   if (far) {
     return;
   }
+  part(bits.vault, 1, 0, () => crystalMineVault(b));
   part(bits.lantern, 1, 0, () => crystalMineLantern(b));
   part(bits.stalag, 1, 0, () => crystalMineStalagmites(b));
   part(bits.mouth, 1, 0, () => crystalMineMouth(b));
@@ -24450,7 +24545,7 @@ export const SPLIT_VARIANTS: Record<string, readonly number[]> = {
   // (le Labo Toxique : chaque pièce sa hauteur, ses quelques centaines de triangles)
   laboprop: Object.values(LABO.bits),
   // (la Mine de cristaux : chaque pièce sa hauteur, ses quelques centaines de
-  // triangles ; le plafond, une dalle de 128 px chacune)
+  // triangles ; la montagne et la voûte d'un seul tenant, quelques milliers)
   mineprop: Object.values(MINE.bits),
   // (Retro City, la Visite Urbaine : chaque pièce sa hauteur)
   villeprop: Object.values(VILLE.bits),

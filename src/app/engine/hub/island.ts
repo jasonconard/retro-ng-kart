@@ -1876,13 +1876,12 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
     512: 0,
     1024: 0,
   },
-  // (la Mine de cristaux, hub-props.ts MINE : les dalles du plafond (au-dessus de
+  // (la Mine de cristaux, hub-props.ts MINE : la montagne et la voûte (au-dessus de
   // tout, rien), les deux poteaux du portique, de l'arche et du cadre de la bouche
   // (on passe dessous), le pied d'une grue, le poteau d'une lanterne, des
   // stalagmites)
   mineprop: {
     1: 0,
-    2: 0,
     256: 0,
     4: [
       [-25, 0, 2.5, 2.5],

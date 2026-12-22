@@ -2947,16 +2947,22 @@ joueur (backlog 4.5) et son illustration (docs/nuit/circuits-references/mine-cri
   endroit des cases de 16 px, x0 ≡ 4 et y0 ≡ 2 modulo 16, le sol, les tabliers et la
   course identiques au point près), l'ancien site rendu au sable. La carte des hauteurs
   n'a qu'une hauteur par point (aucun surplomb) : la caverne est un CREUX au sol plat
-  (FLOOR 8 px, au-dessus de la mer), des parois presque droites (WALL 32 px) jusqu'au
-  haut de la butte (LID 248 px), un rebord plat (RIM 64 px) et le flanc qui rejoint le
-  désert (SLOPE 176 px). Le PLAFOND est fait de modèles : 10 × 10 dalles `mineprop`
-  (bits 1 et 256 : le dessous sombre, des stalactites une fois sur trois ; bit 2 : plus
-  basse, posée sur la mesa) de 128 px, qui débordent sur les parois (LID_PAST) et dont
-  le dessus, la roche sombre de la butte (la couleur du biome crystalwaste), est au
-  niveau du rebord ; vues de loin (landmarks). La butte entière (parois, rebord, flanc)
-  est du biome crystalwaste ; les lueurs du désert de cristaux déjà posées dessous
-  (ses cristaux retirés) éteintes dans la caverne et sur le rebord, adoucies sur le
-  flanc (`dim_glow`) : la lumière de la caverne y prend sa place.
+  (FLOOR 8 px, au-dessus de la mer) et des parois presque droites (WALL 32 px). Autour
+  et au-dessus, une MONTAGNE ROCHEUSE (`mine_massif.py`, 2026-12-22, à la demande du
+  joueur ; avant, une butte carrée au dessus plat et un plafond de 100 dalles) :
+  - ses FLANCS dans le terrain (`flank`, `feet`, `ledge`) : une crête en dents (326 px
+    au moins), des falaises en pans de roche décalés, des contreforts, le pied entre 178
+    et 330 px de la caverne (226 devant le portique) ;
+  - son SOMMET (`mineprop` 1) et la VOÛTE de la caverne (`mineprop` 256), deux modèles
+    d'un seul tenant posés au milieu de la caverne, sur la même grille de 44 x 44 cases
+    aux points décalés : neuf pics jusqu'à ~680 px, des gradins ; dessous des blocs
+    coincés, des masses qui pendent, 60 rochers et 34 cristaux accrochés. La voûte
+    laisse ROOM (78 px) au-dessus de la piste. Leurs points sont écrits par l'export
+    dans src/app/engine/hub/hub-mine-massif.data.ts. L'ombre de la caverne
+    (island.json `caves`) s'arrête à DARK (306 px), entre la voûte et la crête.
+  Des blocs tombés et des cristaux au pied et sur les replats (`outcrops`), des éboulis
+  sur le sol de la caverne. Les lueurs du désert de cristaux déjà posées dessous
+  s'éteignent dans la caverne (`dim_glow`).
   Dedans : une MESA de 100 px au nord-est (falaises), six PILIERS de roche du sol au
   plafond, la RIVIÈRE turquoise (de l'eau peu profonde 3 px sous le sol, sa teinte à
   elle : island.json `waterTints`, la quatrième, hub-water.ts WATER_TINTS).
@@ -2982,8 +2988,8 @@ joueur (backlog 4.5) et son illustration (docs/nuit/circuits-references/mine-cri
   planches (hub-decks.ts `mineRails`), une lanterne lumineuse sur le garde-corps tous
   les quelques points (`mineLanterns`).
 - **Les pièces** (`mineprop`, hub-props.ts `MINE`, une variante chacune, un maillage
-  chacune, des modèles de loin pour les dalles, le portique, l'arche et les grues ;
-  couleurs fixes, aucun matériau nouveau) : dalles (1, 2, 256), portique (4), arche de
+  chacune, des modèles de loin pour le portique, l'arche et les grues ;
+  couleurs fixes, aucun matériau nouveau) : sommet (1), voûte (256), portique (4), arche de
   départ (8, son sommet à 66 px, sous l'enseigne), grue (16), lanterne (32),
   stalagmites (64), cadre de la bouche (128). Le décor : cristaux géants et moyens
   (`crystal`) rouges, verts et bleus (GLOW_TINTS 7 et 8 ajoutés : rouge, bleu),
@@ -3003,8 +3009,7 @@ joueur (backlog 4.5) et son illustration (docs/nuit/circuits-references/mine-cri
 
 Fait en dernier de l'export, après la Forêt des Champignons : seules changent les
 régions r12-6, r12-7, r12-8, r13-6 et r13-7 (la butte, l'allée, un poteau au bout du
-sentier). Le site de la course est AJOUTÉ (`ownArch`, `unsigned`). La butte (~160 px
-au-dessus du plateau) est voulue : le plafond-couvercle l'impose. L'île n'a pas eu à
+sentier). Le site de la course est AJOUTÉ (`ownArch`, `unsigned`). L'île n'a pas eu à
 grandir vers l'est : le désert de cristaux avait la place.
 `check_island.py` : « mine race » ; les parois de la butte hors des pics de hauteur
 (CAVE_BUTTE).
