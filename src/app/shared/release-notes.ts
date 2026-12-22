@@ -15,6 +15,16 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.63",
+    date: "2026-12-22",
+    notes: [
+      "La Mine de cristaux se cache sous une vraie montagne rocheuse, avec une voûte naturelle pleine de cristaux. Dès l'entrée, on voit le départ de la course.",
+      "Vaisseau alien : une ligne de départ, des pièges électriques à esquiver, des planches de vitesse et un intérieur plus décoré.",
+      "Station orbitale : le kart suit bien la route dans les spirales et les loopings.",
+      "Des passants se promènent dans les rues de Retro City et de la Visite Urbaine.",
+    ],
+  },
+  {
     version: "0.1.62",
     date: "2026-12-22",
     notes: [
