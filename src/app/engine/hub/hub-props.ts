@@ -20446,7 +20446,10 @@ const PL_PANEL = "#f3e9d2";
 const PL_PANEL_DARK = "#c9b48c";
 const PL_MIRROR = "#d6ecf4";
 const PL_CEILING = "#f6efdc";
-const PL_GLASS = "#a8d8ee";
+// (la verrière : un bleu plus franc, 2026-12-22 : pâle, elle virait au gris-bleu sombre
+// la nuit ; un bleu nuit maintenant, ses étoiles PL_STAR)
+const PL_GLASS = "#5f9fe2";
+const PL_STAR = "#fff4cc";
 const PL_IRON = "#2c2e36";
 const PL_CLOTH = "#fbfaf4";
 const PL_VELVET = "#a8202e";
@@ -20738,6 +20741,25 @@ function palaisGlass(b: LowPolyBuilder, far: boolean) {
   }
   if (far) {
     return;
+  }
+  // (des étoiles sous ses vitres : de petits éclats qui brillent, vus d'en bas la nuit
+  // (des reflets le jour) ; toujours les mêmes)
+  for (let k = 0; k < 28; k++) {
+    const side = k % 2 ? 1 : -1;
+    const fx = (((k * 7919) % 97) / 97) * 2 - 1;
+    const fy = 0.15 + (((k * 104_729) % 89) / 89) * 0.75;
+    const px = fx * (hx - 2);
+    const py = side * fy * hy;
+    const pz = z + (ridge - z) * (1 - fy) - 0.35;
+    const r = 0.35 + (k % 3) * 0.15;
+    b.tri(
+      [px - r, py, pz],
+      [px + r, py, pz],
+      [px, py + r * 1.6, pz],
+      PL_STAR,
+      true,
+      true
+    );
   }
   for (let x = -hx; x <= hx + 0.01; x += 10) {
     for (const s of [-1, 1]) {
