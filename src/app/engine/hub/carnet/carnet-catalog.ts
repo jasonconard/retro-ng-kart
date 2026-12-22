@@ -739,9 +739,21 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     region: "desert",
     biome: "desert",
     description:
-      "Une soucoupe plantée dans son cratère, un aileron cassé. Le pad de téléportation, lui, marche encore.",
+      "Une soucoupe plantée dans son cratère, un aileron cassé. Tout là-haut, le vaisseau mère est venu la chercher.",
     points: [p(19_210, 14_540), p(19_178, 15_476)],
     radius: L,
+  },
+  // (le Vaisseau alien : le cercle de son rayon tracteur au fond du cratère du crash, son
+  // hangar en l'air ; tools/hub/alien_mothership.py)
+  {
+    id: "vaisseau-mere",
+    name: "Le vaisseau mère",
+    region: "desert",
+    biome: "desert",
+    description:
+      "Un cercle de lumière au fond du cratère, et tout là-haut une soucoupe géante. Roule dans le rayon : il t'aspire jusqu'au hangar, où t'attend un circuit entre les étoiles.",
+    points: [p(18_960, 14_760)],
+    radius: M,
   },
   {
     id: "crater",
