@@ -177,6 +177,19 @@ export const CIRCUITS: CircuitInfo[] = [
       { icon: "moon", label: "Nuit" },
     ]
   ),
+  // (la Forêt des Champignons : un circuit nouveau, couru dans l'île au sud-est de la
+  // forêt de champignons lumineux ; pas encore dans une coupe (les quatre sont
+  // pleines) ; tools/hub/mushroom_forest.py)
+  circuit(
+    "mushroom-forest",
+    "Forêt des Champignons",
+    "Troncs creux · Rebonds · Toboggan · 3 tours",
+    "Hors coupe",
+    [
+      { icon: "sparkles", label: "Lucioles" },
+      { icon: "waves", label: "Toboggan" },
+    ]
+  ),
   circuit(
     "soup-forest",
     "Forêt Potage",

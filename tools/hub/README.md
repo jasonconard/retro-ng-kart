@@ -2790,6 +2790,80 @@ SITE_KEEP du nouveau site. `check_island.py` : « gala race ».
 `.venv/bin/python tools/hub/gala_palace.py [--view out.png]` : le contrôle de la course
 et, avec `--view`, le tracé, sa ligne, ses points de passage et ses boîtes.
 
+### La Forêt des Champignons : son circuit intégré (`mushroom_forest.py`)
+
+Le troisième circuit intégré (méthode de l'usine et du gala), un circuit NOUVEAU (id
+`mushroom-forest`, « Forêt des Champignons » ; au catalogue, hors coupe : les quatre
+coupes sont pleines). Fait d'après le cadrage du joueur (backlog 4.3) et son
+illustration (docs/nuit/circuits-references/foret-champignons.png).
+
+- **Le domaine** (`BOX`, x 14 600..15 800, y 7 540..8 740 : 1 200 × 1 200 px) au
+  sud-est de la forêt de champignons lumineux, entre le chemin de la forêt et les
+  pentes de Frost Peak : la forêt à BASE (la médiane du terrain dessous, 68 px), un
+  PLATEAU au nord (BASE + 22 à l'ouest, BASE + 44 à l'est) bordé d'une falaise de
+  14 px (un mur), la mare au pied de la cascade, le ruisseau vers l'ouest sous le
+  pont, son bassin ; un anneau de 96 px raccorde le terrain (ni sur l'eau, ni à moins
+  de 48 px d'une route) ; une allée de la route la plus proche à l'entrée de l'ouest
+  (dehors le dôme).
+- **Le tracé** (`TRACK`) : 3 348 px d'axe, demi-largeur 40 px, une boucle dans le sens
+  inverse des aiguilles d'une montre sur l'écran. Départ plein est sur la ligne
+  droite du sud, sous l'ARCHE DE BRANCHES entre deux tribunes ; le premier TRONC
+  CREUX (150 px, sol libre 34 px de chaque côté de l'axe) ; le virage du sud-est ; les
+  REBONDS GUIDÉS vers le nord ; le TOBOGGAN sur le plateau vers l'ouest, en lacets ;
+  la RAMPE du nord-ouest ; le second tronc creux ; le PONT DE BOIS sur le ruisseau ; le
+  virage du sud-ouest. Marqué A_ROAD (`flag_track`, pas sous les rebonds) sans ruban ;
+  la ligne droite du départ est une route large cachée (l'enseigne la prend pour sa
+  route).
+- **Les rebonds guidés** (features.json `bouncers`, moteur : world/bouncers.ts,
+  hub-features.ts) : le tremplin au sol (rayon 46 px, toute la piste) lance le kart
+  sur un ARC fixe (900 ms, 34 px au-dessus de son plus haut bout) vers le premier
+  grand chapeau, qui le renvoie vers le second (880 ms), qui le pose sur le plateau
+  (940 ms) : 2,7 s en l'air, la même trajectoire pour tous, compté en pas de physique
+  (déterministe) ; une petite correction en l'air au joueur (18 px de chaque côté au
+  plus, vers le bout de l'arc), aucune pour les IA. Le kart garde sa vitesse ; à
+  l'atterrissage la course lui retrouve sa ligne (`HubRace.landed`). Aucun point de
+  passage sous les arcs. Il faut arriver sur le tremplin dans son sens (à 100° près)
+  et rouler.
+- **Le toboggan** (features.json `conveyors` : 103 cases de 24 px sur l'eau, chacune
+  poussant le long du courant, `boost` 0,32 de la vitesse de pointe du kart ;
+  world/belts.ts, le même mécanisme que les tapis de l'usine) : le joueur garde la
+  main. Aucun point de passage dans le courant (la poussée des tapis ne passe pas les
+  points de passage : hub.service.ts featuresHost `push`).
+- **Les pièces** (`champiprop`, hub-props.ts `CHAMPI`, une variante chacune, un
+  maillage chacune, des modèles de loin plus simples pour les troncs, les chapeaux,
+  l'arche et les arbres ; couleurs fixes, aucun matériau nouveau) : tronc creux (bit
+  1, ses deux parois solides), tremplin (2), grand chapeau (4, son pied solide), arche
+  (8, ses deux troncs solides), racines lumineuses (16, sections de 60 px le long des
+  bords intérieurs : elles ferment les raccourcis et le bord de la falaise), pont (32,
+  ses garde-corps solides), lanterne (64), champignons-étagères (128), arbre géant
+  (256), cascade (512), lucioles (1024), souche (2048). Le décor : tribunes, drapeaux,
+  champignons lumineux teintés de l'île (`glowgiant`, `glowtall`, `glowshroom`,
+  `glowcluster`), roseaux lumineux autour de la mare, rochers.
+- **La course** (races.json, `circuit_races.island_only`) : ligne K1999 de 3 261 px,
+  8 points de passage, 20 boîtes (5 rangées), le dôme : le domaine moins 6 px ; écrite
+  sans hauteurs (`FLAT_KEYS`). Banc (island-races-bench.spec.ts) : 4 111 pas à 150cc
+  et 2 754 à 200cc pour deux tours, personne ramené. Dans Chrome à 100cc : les IA en
+  1 min 45 à 1 min 56 pour trois tours (35 à 39 s le tour).
+- **Le sol** : un décalque de 512 texels (2,5 px le texel) : sol de mousse bleutée,
+  veines de racines lumineuses, terre battue de la piste et son bord, bois dans les
+  troncs et sur le pont, eau lumineuse du toboggan et sa chute, mare, ruisseau, ligne
+  et grille.
+- **La nuit** : la lumière des champignons retirés ôtée de la carte de lueur de la
+  forêt (`unlight`), une couche de lueur du domaine en plus (`light` : l'eau, les
+  lanternes, les champignons tremplins, les lucioles, la cascade, les champignons
+  lumineux).
+
+Fait en dernier de l'export, après la Soirée de Gala : seules changent les régions
+r7-3 et r7-4. Le site de la course est AJOUTÉ à island.json (`ownArch` : hub-markers.ts
+ne dessine que l'enseigne, au-dessus de l'arche ; `unsigned` : pas une destination des
+panneaux, comme Cité rouage). `check_island.py` : « mushroom race » (la course, ses
+rebonds et son courant de features.json à jour, chaque arc finissant où le suivant
+commence).
+
+`.venv/bin/python tools/hub/mushroom_forest.py [--view out.png]` : le contrôle de la
+course et, avec `--view`, le tracé, sa ligne, ses points de passage, ses boîtes, ses
+rebonds et son courant.
+
 ### Lava Works' rising lava over the twisted ribbons (`lava_track.py` `lava_rise`)
 
 Step 3 of the new Lava Works (the dangers), section 7: the crater's lava by the

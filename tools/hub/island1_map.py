@@ -82,6 +82,7 @@ import sandstone_biome
 import prelude_island
 import robot_factory
 import gala_palace
+import mushroom_forest
 from bamboo_grove import decal as grove_decal, light as grove_light, plan as plan_grove
 from hint_steles import place_hint_steles
 from dino_egg import place_dino_egg
@@ -1601,7 +1602,12 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               # verrière, les lustres, les tables, les garde-corps, l'escalier, les
               # gloriettes, la colonnade, les guirlandes, les bassins, les danseurs,
               # les serveurs : variantes, gala_palace.py)
-              "palaisprop"]
+              "palaisprop",
+              # (la Forêt des Champignons : les troncs creux, le tremplin et les grands
+              # chapeaux, l'arche de branches, les racines, le pont, les lanternes, les
+              # champignons-étagères, les arbres géants, la cascade, les lucioles, les
+              # souches : variantes, mushroom_forest.py)
+              "champiprop"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -4208,6 +4214,33 @@ def export(data, out_dir, holes=()):
         fin["glow_layers"][fin["gala_glow"]] = gala_palace.light(
             props, PROP_TYPES, CELL, GLOW_EXPOSURE, GLOW_MAX)
         fin["glow_map"], fin["glow_boxes"] = glow_atlas(fin["glow_layers"])
+    # La Forêt des Champignons (mushroom_forest.py : le domaine au sud-est de la forêt
+    # de champignons lumineux, son circuit intégré (troncs creux, rebonds guidés,
+    # toboggan, cascade, pont de bois), son décor ; en dernier, rien d'autre ne bouge
+    # que le domaine et son allée ; la lumière des champignons retirés ôtée de celle
+    # de la forêt) ; le site de sa course AJOUTÉ (il n'y en avait pas) ; la lumière de
+    # son eau, de ses lanternes, de ses champignons
+    champi = mushroom_forest.build(fin, hq, attrs, biomes, props, PROP_TYPES, names,
+                                   all_roads, CELL, HEIGHT_UNIT, SEED + 9900)
+    hq, attrs, biomes, props = (champi[k] for k in ("hq", "attrs", "biomes", "props"))
+    for pts, half, style in champi["ways"]:
+        all_roads.append(pts)
+        road_halves.append(half)
+        road_styles.append(style)
+    # (la ligne droite du départ : une route large sans ruban, l'enseigne de la course
+    # la prend pour sa route : hub-markers.ts)
+    for pts in champi["hidden"]:
+        fin["road_town"][len(all_roads)] = [[0, mushroom_forest.length(pts)]]
+        fin["road_town_paths"][len(all_roads)] = pts
+        all_roads.append(pts)
+        road_halves.append(int(mushroom_forest.HALF))
+        road_styles.append("road")
+    circuit_roads = circuit_roads + champi["map"]
+    approaches = approaches + [champi["door"]]
+    listed_sites = listed_sites + [champi["site"]]
+    fin["glow_layers"].append(mushroom_forest.light(props, PROP_TYPES, CELL,
+                                                    GLOW_EXPOSURE, GLOW_MAX))
+    fin["glow_map"], fin["glow_boxes"] = glow_atlas(fin["glow_layers"])
     rcols, rrows = cols // REGION, rows // REGION
     for ry in range(rrows):
         for rx in range(rcols):
@@ -4279,6 +4312,8 @@ def export(data, out_dir, holes=()):
         [robot_factory.decal()] +
         # (la Soirée de Gala : le sol de son domaine, gala_palace.py)
         gala_palace.decals() +
+        # (la Forêt des Champignons : le sol de son domaine, mushroom_forest.py)
+        mushroom_forest.decals() +
         # (Wukong's bamboo grove's moss and forest floor, bamboo_grove.py: last)
         ([grove_decal(wukong_grove, SEED + 9102, TRAIL_HALF, TRAIL_COLOR)] if wukong_grove else []), out_dir)
     # The boost pads on the long empty roads' straights (last: nothing else moves;
@@ -4371,7 +4406,8 @@ def export(data, out_dir, holes=()):
         "decks": decks,
         # (les grandes halles sous un toit : pas de pluie, pas de caméra de cinéma ;
         # robot_factory.py)
-        "halls": [[int(v) for v in robot_factory.HALL]] + gala["halls"],
+        "halls": [[int(v) for v in robot_factory.HALL]] + gala["halls"] +
+        champi["halls"],
         # The raised arenas' towers (Toit Néon's): their middle, their deck's reach
         # (px, a square) and the ground round them (px), left out of the coarse relief
         # (chunks.ts: a coarse facet would carry the deck's walls far out, hiding the
@@ -4416,7 +4452,10 @@ def export(data, out_dir, holes=()):
     # ladles, the spouts, the chimney's bombs: lava_hazards.py, another group)
     write_features(out_dir, heights=fin["h"], cell=CELL, roads=feature_roads,
                    more=[gorge_group, lava_tower_group(hq * HEIGHT_UNIT, CELL),
-                         lava_hazards_group(), robot_factory.group()])
+                         lava_hazards_group(), robot_factory.group(),
+                         # (la Forêt des Champignons : le courant du toboggan, les
+                         # rebonds guidés ; mushroom_forest.py)
+                         mushroom_forest.group_from(hq * HEIGHT_UNIT, CELL)])
     # (the circuits raced on the island itself, under a dome: their race in the
     # island's frame, races.json, circuit_races.py)
     write_races(out_dir)

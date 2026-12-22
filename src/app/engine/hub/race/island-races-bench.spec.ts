@@ -105,6 +105,10 @@ const BENCHED: readonly [string, number, number][] = [
   // (la Soirée de Gala : son palais et son jardin, son tour ~3 900 px ;
   // tools/hub/gala_palace.py)
   ["gala", 9000, 6500],
+  // (la Forêt des Champignons : son tour ~3 350 px, ses rebonds guidés et le courant
+  // de son toboggan ; aujourd'hui 4 111 et 2 754 pas, personne ramené ;
+  // tools/hub/mushroom_forest.py)
+  ["mushroom-forest", 6500, 4500],
 ];
 
 /** A volcano's luck, the same at every run: a seeded draw in [0, 1) */
@@ -268,6 +272,8 @@ describe("The races on the island: seven opponents round two laps", () => {
             racer.y += dy;
           }
         },
+        // (the guided bounces: down on the line, HubService.featuresHost)
+        landed: (racer: Racer) => race?.landed(racer),
       } as unknown as HubFeaturesHost,
       2000
     );
@@ -409,6 +415,7 @@ describe("The races on the island: seven opponents round two laps", () => {
         return true;
       },
       carried: (racer, _now, why) => carried.push([racer, why]),
+      flying: (racer) => hubFeatures.flying(racer),
       // (its AIs careful before its traps, as in the game)
       aiActions: (racer, actions) => hubFeatures.aiActions(racer, actions),
     };

@@ -32,6 +32,11 @@ export interface IslandSite {
    */
   unsigned?: boolean;
   /**
+   * Its arch drawn by its circuit (la Forêt des Champignons : l'arche de branches,
+   * tools/hub/mushroom_forest.py) : hub-markers.ts n'en dessine que l'enseigne
+   */
+  ownArch?: boolean;
+  /**
    * No column of light over it: a place found by driving round (Gorge rouage's
    * hamlet, spring, lookout, foundry and mill, tools/hub/gorge_places.py)
    */
@@ -1022,6 +1027,8 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   usineprop: [20, 4],
   // (la Soirée de Gala : ses pièces, SOLID_VARIANTS, un mur ici)
   palaisprop: [20, 3],
+  // (la Forêt des Champignons : ses pièces, SOLID_VARIANTS, une racine ici)
+  champiprop: [20, 2.5],
   // (the hint steles by the roads: their plinth, hub-props.ts HINT_STELE)
   hintstele: [5.5, 2.5],
   // (Wukong's bamboo grove: its variants' own, SOLID_VARIANTS, the ruined shrine here)
@@ -1674,6 +1681,34 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
     8192: [20, 1.5],
     16_384: 1.2,
     32_768: 2,
+  },
+  // (la Forêt des Champignons, hub-props.ts CHAMPI : un tronc creux, ses deux parois
+  // (la piste passe dedans), le tremplin à plat (rien), le pied d'un grand chapeau,
+  // les deux troncs de l'arche (on passe dessous), une section de racines, les deux
+  // garde-corps du pont, le poteau d'une lanterne, les champignons-étagères, la
+  // cascade et les lucioles (rien), un arbre géant, une souche)
+  champiprop: {
+    1: [
+      [0, -26.2, 50, 2],
+      [0, 26.2, 50, 2],
+    ],
+    2: 0,
+    4: 7,
+    8: [
+      [-33, 0, 4.5, 4.5],
+      [33, 0, 4.5, 4.5],
+    ],
+    16: [20, 2.5],
+    32: [
+      [0, -28, 35, 1],
+      [0, 28, 35, 1],
+    ],
+    64: 1,
+    128: 0,
+    256: 15,
+    512: 0,
+    1024: 0,
+    2048: 6.5,
   },
   // (Wukong's bamboo grove, hub-props.ts BAMBOO_GROVE: a giant clump's canes, a
   // perch's cane (its root mound brushed by), the ruined shrine's plinth and steps, its

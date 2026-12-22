@@ -633,10 +633,12 @@ def island_only(base):
     from lava_race import race_data as lava_race
     from robot_factory import race_data as factory_race
     from gala_palace import race_data as gala_race
+    from mushroom_forest import race_data as mushroom_race
     out = []
     for name, make in (("Cité rouage", gorge_race), ("Lava Works", lava_race),
                        ("Usine de robots", factory_race),
-                       ("Soirée de Gala", gala_race)):
+                       ("Soirée de Gala", gala_race),
+                       ("Forêt des Champignons", mushroom_race)):
         try:
             out.append(make(base))
         except (AssertionError, OSError) as error:
@@ -704,12 +706,14 @@ def check(base, road, water, cell, circuits=CIRCUITS):
     from lava_race import ID as LAVA_RACE, check as check_lava_race
     from robot_factory import ID as FACTORY_RACE, check as check_factory_race
     from gala_palace import ID as GALA_RACE, check as check_gala_race
+    from mushroom_forest import ID as MUSHROOM_RACE, check as check_mushroom_race
     for check_made in (check_gorge_race, check_lava_race, check_factory_race,
-                       check_gala_race):
+                       check_gala_race, check_mushroom_race):
         more, _ = check_made(base) if circuits is CIRCUITS else ([], "")
         problems += more
     extra = sorted(set(groups) - {spec["id"] for spec in wanted} -
-                   {GORGE_RACE, LAVA_RACE, FACTORY_RACE, GALA_RACE})
+                   {GORGE_RACE, LAVA_RACE, FACTORY_RACE, GALA_RACE,
+                    MUSHROOM_RACE})
     if extra:
         problems.append("races.json: %s not raced on the island" % ", ".join(extra))
     return "%d (%s)" % (len(groups), ", ".join(
