@@ -3617,14 +3617,18 @@ def export(data, out_dir, holes=()):
     # way_line, une route de plus ; ses flèches vers la porte et non plus vers l'ancien
     # site au bout de la route, ~750 px au sud ; SITES garde l'ancien point pour le
     # reste)
+    # (la Soirée de Gala de même : l'allée de la route à la cour du palais agrandi,
+    # gala_palace.py way_line, une route de plus ; ses flèches vers la cour)
     sign_roads_px = [resample_px(r) for r in data["roads"]]
     factory_way = [tuple(p) for p in robot_factory.way_line(sign_roads_px)]
     factory_door = factory_way[-1]
+    gala_way = [tuple(p) for p in gala_palace.way_line(sign_roads_px)]
+    entrances = {robot_factory.ID: factory_door, gala_palace.ID: gala_way[-1]}
     props = place_signposts(
         fin, names, props, PROP_TYPES, CELL,
         sign_roads_px + [sum(approaches, []), back_approaches[0], back_route,
-                         forge_route, factory_way],
-        [(s, np.asarray(factory_door, float) if s == robot_factory.ID
+                         forge_route, factory_way, gala_way],
+        [(s, np.asarray(entrances[s], float) if s in entrances
           else np.array(cell((x, y))) * CELL) for s, _, x, y in SITES], trails,
         FOOTPRINTS, HUB_PROP_SCALE, SEED + 2049,
         road_places=[([s for s, _, _, _ in SITES].index("gorge"), back_head),

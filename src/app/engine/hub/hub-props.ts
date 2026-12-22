@@ -20653,15 +20653,12 @@ function palaisRoof(b: LowPolyBuilder, far: boolean) {
   if (far) {
     return;
   }
-  quad(
-    b,
-    [-hx, hy, z],
-    [hx, hy, z],
-    [hx, -hy, z],
-    [-hx, -hy, z],
-    PL_CEILING,
-    true
-  );
+  // (the ceiling lit by the hour, not glowing: dark at night under the chandeliers;
+  // pale by day as a white wall turned from the sun, LowPolyBuilder.gain)
+  const gain = b.gain;
+  b.gain = 1.4;
+  quad(b, [-hx, hy, z], [hx, hy, z], [hx, -hy, z], [-hx, -hy, z], PL_CEILING);
+  b.gain = gain;
   for (const [x, y, sx, sy] of [
     [0, -hy + 6, hx * 2 - 12, 0.8],
     [0, hy - 6, hx * 2 - 12, 0.8],
@@ -20675,7 +20672,8 @@ function palaisRoof(b: LowPolyBuilder, far: boolean) {
 
 /**
  * A bay of the ballroom's glass roof (± PALAIS.roof.half): a ridge along x, its glass
- * panes (lit at night by the chandeliers under them), their iron ribs, glass gables
+ * panes (lit by the hour: sky blue by day, dark at night), their iron ribs, glass
+ * gables
  */
 function palaisGlass(b: LowPolyBuilder, far: boolean) {
   const [hx, hy] = PALAIS.roof.half;
@@ -20689,12 +20687,12 @@ function palaisGlass(b: LowPolyBuilder, far: boolean) {
       [hx, 0, ridge],
       [-hx, 0, ridge],
       PL_GLASS,
-      true,
+      false,
       true
     );
   }
   for (const x of [-hx, hx]) {
-    b.tri([x, -hy, z], [x, hy, z], [x, 0, ridge], PL_GLASS, true, true);
+    b.tri([x, -hy, z], [x, hy, z], [x, 0, ridge], PL_GLASS, true);
   }
   if (far) {
     return;
