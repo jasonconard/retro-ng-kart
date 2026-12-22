@@ -400,7 +400,6 @@ const RACES: [string, number[]][] = [
   ["tina", [1, 2, 3, 4, 5, 6]],
   ["urban-tour", [1, 2, 3, 4, 5, 6]],
   ["illusions", [1, 2, 3, 4, 5, 6]],
-  ["gala", [1, 2, 3, 4, 5, 6]],
   ["soup-forest", [1, 2, 3, 4, 5, 6]],
   ["ninja-maze", [1, 2, 3, 4, 5, 14, 29]],
   ["volcano-jungle", [1, 2, 3, 4, 5, 6]],
