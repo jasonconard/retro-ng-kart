@@ -27,8 +27,10 @@ import {
   PreludeLesson,
   PreludeSave,
   PreludeStep,
+  decodePrelude,
   finishedPrelude,
   freshPrelude,
+  insidePrelude,
   lessonOf,
   mentorLines,
   migratePrelude,
@@ -225,6 +227,37 @@ export class PreludeService {
       waiting: this.i18n.t("prelude.adventure"),
       time: 6000,
     });
+  }
+
+  // ---- La sauvegarde (Options › Données) ----
+
+  snapshot(): PreludeSave {
+    return structuredClone(this.save());
+  }
+
+  /**
+   * Le prélude d'un fichier de sauvegarde ; un fichier sans lui (d'avant le prélude)
+   * vient d'un joueur qui a déjà joué : fini, rejouable (comme migratePrelude). Pas
+   * fini : le kart ramené dans la cuvette (s'il roule sur l'île)
+   */
+  import(raw: unknown) {
+    this.save.set(decodePrelude(raw) ?? finishedPrelude(true));
+    this.toBasin();
+  }
+
+  /** Toute la progression effacée : une partie neuve, le kart dans la cuvette */
+  reset() {
+    this.save.set(freshPrelude());
+    this.toBasin();
+  }
+
+  /** Le prélude pas fini et le kart hors de la cuvette : ramené à son départ */
+  private toBasin() {
+    const kart = this.hub.kart();
+    if (this.active() && kart && !insidePrelude(kart.x, kart.y)) {
+      const spawn = PRELUDE_PLACES.spawn;
+      void this.hub.teleport(spawn.x, spawn.y, spawn.direction, true);
+    }
   }
 
   /** La console : le prélude à cette étape, le kart à sa place */

@@ -143,7 +143,7 @@ export const FR = {
   "options.resetConfirm": "Effacer {what} ? C'est impossible à annuler.",
   "options.resetDone": "Progression réinitialisée.",
   "options.resetWhat.challenges": "les étoiles et les temps",
-  "options.resetWhat.all": "toute la progression",
+  "options.resetWhat.all": "toute la progression (le prélude recommence)",
   "options.erase": "Effacer",
   "options.about": "À propos",
   "options.version": "Roam Riders · version {version}",

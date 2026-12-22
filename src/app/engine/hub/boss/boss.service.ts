@@ -254,16 +254,50 @@ export class BossService {
     }
   }
 
+  // ---- The save (Options › Données) ----
+
+  snapshot(): BossSave {
+    return structuredClone(this.save());
+  }
+
+  import(saved: unknown) {
+    this.save.set(BossService.clean(saved));
+    // (a file of a former rule: its bosses kept open as at a start)
+    this.keepFormerBosses();
+  }
+
+  /** All erased: no boss beaten, none kept open (the rule of now) */
+  reset() {
+    this.save.set({
+      beaten: [],
+      best: {},
+      announced: [],
+      kept: [],
+      rule: BOSS_RULE,
+    });
+  }
+
   private static load(): BossSave {
     try {
-      const saved = JSON.parse(
-        localStorage.getItem(BOSSES_STORAGE_KEY) ?? "null"
+      return BossService.clean(
+        JSON.parse(localStorage.getItem(BOSSES_STORAGE_KEY) ?? "null")
+      );
+    } catch {
+      return { beaten: [], best: {}, announced: [] };
+    }
+  }
+
+  /** A save read (the browser's, a file's): its known bosses only */
+  private static clean(raw: unknown): BossSave {
+    try {
+      const saved = (
+        raw && typeof raw === "object" ? raw : null
       ) as Partial<BossSave> | null;
       return {
         beaten: (saved?.beaten ?? []).filter((id): id is BossId =>
           BOSSES.some((boss) => boss.id === id)
         ),
-        best: saved?.best ?? {},
+        best: saved?.best && typeof saved.best === "object" ? saved.best : {},
         announced: (saved?.announced ?? []).filter((id): id is BossId =>
           BOSSES.some((boss) => boss.id === id)
         ),

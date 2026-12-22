@@ -142,7 +142,7 @@ export const EN: Record<TextKey, string> = {
   "options.resetConfirm": "Erase {what}? It cannot be undone.",
   "options.resetDone": "Progress reset.",
   "options.resetWhat.challenges": "the stars and times",
-  "options.resetWhat.all": "all the progress",
+  "options.resetWhat.all": "all the progress (the prelude starts again)",
   "options.erase": "Erase",
   "options.about": "About",
   "options.version": "Roam Riders · version {version}",

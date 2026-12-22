@@ -8,6 +8,8 @@ import { ProgressionService } from "../../engine/hub/progression/progression.ser
 import { AbilityService } from "../../engine/hub/progression/ability.service";
 import type { AbilityId } from "../../engine/hub/progression/abilities";
 import { WeaponSchoolService } from "../../engine/hub/school/weapon-school.service";
+import { BossService } from "../../engine/hub/boss/boss.service";
+import { PreludeService } from "../../engine/hub/prelude/prelude.service";
 
 /** The save file's mark (kept: the files exported before Roam Riders still load) */
 const SAVE_APP = "retro-ng-kart";
@@ -31,10 +33,12 @@ export class SaveService {
   private readonly progression = inject(ProgressionService);
   private readonly abilities = inject(AbilityService);
   private readonly school = inject(WeaponSchoolService);
+  private readonly bosses = inject(BossService);
+  private readonly prelude = inject(PreludeService);
 
-  /** The save downloaded as a file */
-  exportSave() {
-    const save = {
+  /** The save as its file has it */
+  snapshot() {
+    return {
       app: SAVE_APP,
       version: SAVE_VERSION,
       at: new Date().toISOString(),
@@ -42,6 +46,12 @@ export class SaveService {
       cups: this.cups.snapshot(),
       carnet: this.carnet.snapshot(),
       challenges: this.challenges.snapshot(),
+      // (the time trials' ghosts: their records' runs)
+      ghosts: this.challenges.ghostsSnapshot(),
+      // (the bosses beaten: their seals, their best times)
+      bosses: this.bosses.snapshot(),
+      // (the prelude: where the player is in it, its permit)
+      prelude: this.prelude.snapshot(),
       // (étape 2 des défis : les échanges de sceaux, les capacités gagnées)
       progression: this.progression.snapshot(),
       abilities: this.abilities.owned(),
@@ -50,6 +60,11 @@ export class SaveService {
       school: this.school.snapshot(),
       settings: this.settings.value,
     };
+  }
+
+  /** The save downloaded as a file */
+  exportSave() {
+    const save = this.snapshot();
     const blob = new Blob([JSON.stringify(save, null, 2)], {
       type: "application/json",
     });
@@ -64,31 +79,50 @@ export class SaveService {
   /** A save file loaded: true when it was one */
   async importSave(file: File): Promise<boolean> {
     try {
-      const save = JSON.parse(await file.text());
-      if (save?.app !== SAVE_APP) {
+      return this.importData(JSON.parse(await file.text()));
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * A save file's content loaded: true when it was one. A part the file has
+   * replaces the browser's; a part it has not (a file of an older version) stays
+   * as it is — but the prelude (a file without it: a player who had played, the
+   * prelude finished) and the ghosts (they go with the records loaded)
+   */
+  importData(save: Record<string, unknown> | null): boolean {
+    try {
+      if (save?.["app"] !== SAVE_APP) {
         return false;
       }
-      this.progress.import(save.progress);
-      this.cups.import(save.cups);
-      if (save.carnet) {
-        this.carnet.import(save.carnet);
+      this.progress.import(save["progress"]);
+      this.cups.import(save["cups"]);
+      if (save["carnet"]) {
+        this.carnet.import(save["carnet"]);
       }
-      if (save.challenges) {
-        this.challenges.import(save.challenges);
+      if (save["challenges"]) {
+        this.challenges.import(save["challenges"], save["ghosts"]);
       }
-      if (save.progression) {
-        this.progression.import(save.progression);
+      if (save["bosses"]) {
+        this.bosses.import(save["bosses"]);
       }
-      if (Array.isArray(save.abilities)) {
-        for (const id of save.abilities as AbilityId[]) {
+      if (save["progression"]) {
+        this.progression.import(save["progression"]);
+      }
+      if (Array.isArray(save["abilities"])) {
+        // (the file's abilities, none more)
+        this.abilities.reset();
+        for (const id of save["abilities"] as AbilityId[]) {
           this.abilities.grant(id);
         }
       }
-      if (save.school) {
-        this.school.import(save.school);
+      if (save["school"]) {
+        this.school.import(save["school"]);
       }
-      if (save.settings) {
-        this.settings.import(save.settings);
+      this.prelude.import(save["prelude"]);
+      if (save["settings"]) {
+        this.settings.import(save["settings"]);
       }
       return true;
     } catch {
@@ -109,6 +143,9 @@ export class SaveService {
       this.carnet.reset();
       this.abilities.reset();
       this.school.reset();
+      this.bosses.reset();
+      // (a new game: the prelude again, the kart in its basin)
+      this.prelude.reset();
     }
   }
 }

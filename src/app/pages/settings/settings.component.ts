@@ -320,7 +320,7 @@ export class SettingsComponent implements OnDestroy {
   readonly resetLabels: Record<ResetTarget, string> = {
     challenges: "les étoiles et les temps des défis",
     cups: "les résultats des coupes",
-    all: "toute la progression (défis, coupes et carnet de l'île)",
+    all: "toute la progression (défis, coupes, carnet de l'île, boss, permis ; le prélude recommence)",
   };
 
   // ---- Navigation ----

@@ -522,8 +522,22 @@ export class ChallengeService {
     return structuredClone(this.save());
   }
 
-  import(saved: unknown) {
+  /**
+   * The save loaded back (Options › Données): its time trials' ghosts with it —
+   * a file without them (before v0.1.62) none kept, the records being its own
+   */
+  import(saved: unknown, ghosts?: unknown) {
     this.save.set(cleanSave(saved));
+    this.ghosts =
+      ghosts && typeof ghosts === "object" && !Array.isArray(ghosts)
+        ? { ...(ghosts as Record<string, unknown>) }
+        : {};
+    this.storeGhosts();
+  }
+
+  /** The time trials' ghosts as kept (the save file) */
+  ghostsSnapshot(): Record<string, unknown> {
+    return structuredClone(this.ghosts);
   }
 
   reset() {

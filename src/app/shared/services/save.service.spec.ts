@@ -1,0 +1,124 @@
+import { TestBed } from "@angular/core/testing";
+import { SaveService } from "./save.service";
+import { AudioService } from "../../engine/services/audio.service";
+import { HubService } from "../../engine/hub/hub.service";
+import { ChallengeService } from "../../engine/hub/challenges/challenge.service";
+import { PreludeService } from "../../engine/hub/prelude/prelude.service";
+import { WeaponSchoolService } from "../../engine/hub/school/weapon-school.service";
+import { BossService } from "../../engine/hub/boss/boss.service";
+import { ProgressionService } from "../../engine/hub/progression/progression.service";
+import { AbilityService } from "../../engine/hub/progression/ability.service";
+import {
+  PRELUDE_PLACES,
+  PRELUDE_STORAGE_KEY,
+  finishedPrelude,
+} from "../../engine/hub/prelude/prelude-catalog";
+import { BOSSES } from "../../engine/hub/boss/boss-catalog";
+import { ABILITIES } from "../../engine/hub/progression/abilities";
+
+describe("SaveService (Options › Données)", () => {
+  /** The hub: anything asked of it answered by a spy; the kart on the big island */
+  const kart = { x: 10_900, y: 12_300 };
+  let hub: Record<string | symbol, unknown>;
+  let saves: SaveService;
+
+  beforeEach(() => {
+    localStorage.clear();
+    hub = new Proxy(
+      { kart: () => kart, teleport: vi.fn(async () => null) },
+      {
+        get: (target: Record<string | symbol, unknown>, key) =>
+          key in target ? target[key] : (target[key] = vi.fn()),
+      }
+    );
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: HubService, useValue: hub },
+        { provide: AudioService, useValue: { setVolumes: () => undefined } },
+      ],
+    });
+    saves = TestBed.inject(SaveService);
+    TestBed.tick();
+  });
+
+  it("exporte le prélude, l'école, les boss, les fantômes, les échanges et les capacités", () => {
+    const prelude = TestBed.inject(PreludeService);
+    TestBed.inject(WeaponSchoolService).grant("rock", 2);
+    const save = saves.snapshot();
+    expect(save.prelude).toEqual(prelude.snapshot());
+    expect(save.school.grants.rock).toBe(2);
+    expect(save.bosses.beaten).toEqual([]);
+    expect(save.ghosts).toEqual({});
+    expect(save.progression).toEqual({ exchanged: [] });
+    expect(save.abilities).toEqual([]);
+    // (relu tel quel : JSON)
+    expect(JSON.parse(JSON.stringify(save)).prelude.version).toBe(1);
+  });
+
+  it("recharge un fichier : prélude, permis, boss, fantômes et capacités remplacés", () => {
+    const boss = BOSSES[0].id;
+    const ability = ABILITIES[0].id;
+    const file = {
+      ...saves.snapshot(),
+      prelude: finishedPrelude(),
+      school: { version: 1, grants: { shuriken: 3 } },
+      bosses: { beaten: [boss], best: { [boss]: 61_000 }, announced: [boss] },
+      ghosts: { "trial-ville": "abc" },
+      abilities: [ability, "inconnue"],
+    };
+    expect(saves.importData(JSON.parse(JSON.stringify(file)))).toBe(true);
+    TestBed.tick();
+    const prelude = TestBed.inject(PreludeService);
+    expect(prelude.active()).toBe(false);
+    expect(JSON.parse(localStorage.getItem(PRELUDE_STORAGE_KEY)!).done).toBe(
+      true
+    );
+    // (le permis missile du prélude donné à l'école, le shuriken du fichier gardé)
+    const school = TestBed.inject(WeaponSchoolService).grants();
+    expect(school.shuriken).toBe(3);
+    expect(school.missile).toBe(1);
+    expect(TestBed.inject(BossService).beaten()).toEqual([boss]);
+    expect(TestBed.inject(ChallengeService).hasGhost("trial-ville")).toBe(true);
+    expect(TestBed.inject(AbilityService).owned()).toEqual([ability]);
+    // (la sortie de la cuvette : pas de retour forcé, le prélude est fini)
+    expect(hub["teleport"]).not.toHaveBeenCalled();
+  });
+
+  it("un fichier d'avant le prélude : le prélude compté fini ; les fantômes repartent de zéro", () => {
+    TestBed.inject(ChallengeService).import({}, { "trial-ville": "abc" });
+    const old = { app: "retro-ng-kart", version: 1, challenges: {} };
+    expect(saves.importData(old)).toBe(true);
+    expect(TestBed.inject(PreludeService).active()).toBe(false);
+    expect(TestBed.inject(PreludeService).legacy()).toBe(true);
+    expect(TestBed.inject(ChallengeService).hasGhost("trial-ville")).toBe(
+      false
+    );
+    expect(saves.importData({ app: "autre" })).toBe(false);
+  });
+
+  it("tout remettre à zéro : prélude neuf (le kart ramené dans la cuvette), école, boss, échanges", () => {
+    const prelude = TestBed.inject(PreludeService);
+    saves.importData({ ...saves.snapshot(), prelude: finishedPrelude() });
+    TestBed.inject(WeaponSchoolService).grant("oil", 2);
+    expect(prelude.active()).toBe(false);
+    saves.reset("challenges");
+    // (les défis seulement : le prélude et l'école gardés)
+    expect(prelude.active()).toBe(false);
+    expect(TestBed.inject(WeaponSchoolService).grants().oil).toBe(2);
+    saves.reset("all");
+    TestBed.tick();
+    expect(prelude.active()).toBe(true);
+    expect(TestBed.inject(WeaponSchoolService).grants()).toEqual({});
+    expect(TestBed.inject(BossService).beaten()).toEqual([]);
+    expect(TestBed.inject(ProgressionService).snapshot()).toEqual({
+      exchanged: [],
+    });
+    const spawn = PRELUDE_PLACES.spawn;
+    expect(hub["teleport"]).toHaveBeenCalledWith(
+      spawn.x,
+      spawn.y,
+      spawn.direction,
+      true
+    );
+  });
+});
