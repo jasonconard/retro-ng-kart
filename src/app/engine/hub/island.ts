@@ -222,6 +222,12 @@ export interface IslandInfo {
    */
   pits?: [number, number, number, number][];
   /**
+   * Les abords d'un site de course où le HUD affiche son nom plutôt que celui du biome
+   * (la rampe de l'entrée du Labo Toxique : tools/hub/toxic_lab.py entrance_box) : x0,
+   * y0, x1, y1 (px de carte), l'id du site (hub.service.ts zoneName)
+   */
+  siteBoxes?: [number, number, number, number, string][];
+  /**
    * La mer pas dessinée au-dessus de cette boîte (x0, y0, x1, y1, px de carte ; la
    * fosse du labo et la rampe de son entrée, tools/hub/toxic_lab.py dry_box) ; à défaut
    * le premier des `pits` (hub-water.ts)

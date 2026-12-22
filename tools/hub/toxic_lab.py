@@ -703,6 +703,19 @@ def light(props, prop_types, tracks, cell, exposure, strongest):
     return np.where(inside[..., None], lit, 0.0), box
 
 
+#: Les abords de l'entrée où le HUD affiche le nom du labo (px du bunker : du mur est à
+#: la porte et un peu au-delà, sur la largeur de la halle de l'entrée)
+ENTRANCE_NAMED = (W, ENTRANCE_AT[1], RAMP_TOP_U + 60.0, ENTRANCE_AT[1] + 2 * ENTRANCE_OFF)
+
+
+def entrance_box():
+    """island.json's `siteBoxes` entry: the entrance's hall and its ramp, where the HUD
+    names the lab (« Labo Toxique », not the biome under it, « Ville ») : x0, y0, x1,
+    y1 (map px), the site's id"""
+    u0, v0, u1, v1 = ENTRANCE_NAMED
+    return [int(X0 + u0), int(Y0 + v0), int(X0 + u1), int(Y0 + v1), ID]
+
+
 def dry_box():
     """island.json's `dryBox` : la mer pas dessinée au-dessus de la fosse ni de la rampe
     de l'entrée (hub-water.ts) : la boîte du bunker prolongée à l'est jusqu'où la rampe
@@ -1368,4 +1381,7 @@ def check_wall(info, heights, props, groups):
         problems.append("%s: its poison's tint not in island.json" % ID)
     if pit() not in info.get("pits", []):
         problems.append("%s: its pit not in island.json's pits" % ID)
+    if entrance_box() not in info.get("siteBoxes", []):
+        problems.append("%s: its entrance's ramp not in island.json's siteBoxes (the "
+                        "HUD would name it after the biome)" % ID)
     return problems, "; ".join(report.values())

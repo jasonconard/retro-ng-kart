@@ -4515,6 +4515,10 @@ def export(data, out_dir, holes=()):
         # (la mer pas dessinée au-dessus de la fosse du labo et de sa rampe, hub-water.ts ;
         # ni au-dessus du tunnel du prélude, la caméra dedans)
         "dryBox": toxic_lab.dry_box(),
+        # (les abords d'un site de course où le HUD affiche son nom plutôt que celui du
+        # biome : la rampe de l'entrée du labo, « Labo Toxique » et pas « Ville » ;
+        # hub.service.ts zoneName)
+        "siteBoxes": [toxic_lab.entrance_box()],
         "seaPassages": [pre["passage"]],
         "lavaTints": [toxic_lab.lava_tint()],
         # (les cavernes sous terre : le soleil n'y entre pas, leurs lanternes les

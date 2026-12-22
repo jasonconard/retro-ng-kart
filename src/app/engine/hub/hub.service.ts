@@ -4736,8 +4736,9 @@ export class HubService implements HubDebugHost {
 
   /**
    * The great halls under a roof holding a race's site (island.json `halls`: the toxic
-   * lab's bunker and its underground, the robot factory's hall): their box and the
-   * site's name, the HUD's zone name inside (not the biome's under the roof, « Ville »)
+   * lab's bunker and its underground, the robot factory's hall), and the approaches
+   * named after a site (island.json `siteBoxes`: the lab's entrance ramp): their box
+   * and the site's name, the HUD's zone name inside (not the biome's, « Ville »)
    */
   private roofedPlaces(
     island: Island
@@ -4753,6 +4754,13 @@ export class HubService implements HubDebugHost {
             s.y >= y0 &&
             s.y <= y1
         );
+        if (site) {
+          places.push([x0, y0, x1, y1, site.name]);
+        }
+      }
+      // (les abords nommés d'un site : la rampe de l'entrée du labo)
+      for (const [x0, y0, x1, y1, id] of island.info.siteBoxes ?? []) {
+        const site = island.info.sites.find((s) => s.id === id);
         if (site) {
           places.push([x0, y0, x1, y1, site.name]);
         }
