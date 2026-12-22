@@ -1101,8 +1101,11 @@ export class ChallengeService {
           ? {
               text:
                 progress.gatesLeft > 0
-                  ? `Porte ${progress.next}/${run.gates}`
-                  : "Vers l'arrivée !",
+                  ? this.i18n.t("ch.gate", {
+                      n: progress.next,
+                      total: run.gates,
+                    })
+                  : this.i18n.t("hud.ch.toFinish"),
               points: 0,
               left: GAIN_TIME,
             }
@@ -1166,9 +1169,12 @@ export class ChallengeService {
       line = {
         text: step.drifted
           ? step.chain > 1
-            ? `+${step.points} · chaîne ×${step.chain}`
+            ? this.i18n.t("hud.ch.driftChain", {
+                points: step.points,
+                chain: step.chain,
+              })
             : `+${step.points}`
-          : "Porte sans dérapage",
+          : this.i18n.t("hud.ch.noDrift"),
         points: step.points,
         left: GAIN_TIME,
       };
@@ -1223,8 +1229,10 @@ export class ChallengeService {
         gain: {
           text:
             landing.points > 0
-              ? `+${landing.points}${landing.trick ? " · figure ×1,5" : ""}`
-              : "Raté !",
+              ? landing.trick
+                ? this.i18n.t("hud.ch.trick", { points: landing.points })
+                : `+${landing.points}`
+              : this.i18n.t("hud.ch.missed"),
           points: landing.points,
           left: LANDING_PAUSE + 0.4,
         },
@@ -1237,7 +1245,11 @@ export class ChallengeService {
         ...run,
         scores: [...run.scores, 0],
         landed: 0.01,
-        gain: { text: "Temps écoulé", points: 0, left: GAIN_TIME },
+        gain: {
+          text: this.i18n.t("ch.timeUp"),
+          points: 0,
+          left: GAIN_TIME,
+        },
       });
       return;
     }
@@ -1355,9 +1367,9 @@ export class ChallengeService {
   private toast(name: string, coins: number) {
     this.notices.push({
       kind: "success",
-      eyebrow: "Succès débloqué",
+      eyebrow: this.i18n.t("hud.ch.successEyebrow"),
       name,
-      waiting: `Succès : ${name}`,
+      waiting: this.i18n.t("hud.ch.successWaiting", { name }),
       gain: coins,
     });
     this.coinGain.set(

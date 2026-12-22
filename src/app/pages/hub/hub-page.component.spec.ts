@@ -220,7 +220,10 @@ describe("HubPageComponent: the pause menu", () => {
       ],
     }).compileComponents();
     TestBed.inject(DriverService).drivers.set(testDrivers());
-    TestBed.inject(SettingsService).update({ showMinimap: false });
+    TestBed.inject(SettingsService).update({
+      showMinimap: false,
+      language: "fr",
+    });
     fixture = TestBed.createComponent(HubPageComponent);
     element = fixture.nativeElement;
     await fixture.whenStable();
@@ -812,7 +815,10 @@ describe("HubPageComponent: a game pad", () => {
       ],
     }).compileComponents();
     TestBed.inject(DriverService).drivers.set(testDrivers());
-    TestBed.inject(SettingsService).update({ showMinimap: false });
+    TestBed.inject(SettingsService).update({
+      showMinimap: false,
+      language: "fr",
+    });
     // (a touch screen: its stick and buttons on screen; the island driven)
     const controls = TestBed.inject(ControlsService);
     controls.isTouchDevice = true;

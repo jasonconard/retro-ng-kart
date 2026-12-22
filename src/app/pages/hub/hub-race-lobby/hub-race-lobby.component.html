@@ -8,32 +8,32 @@
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M5 21V4M5 4h11l-2 4 2 4H5" />
             </svg>
-            {{ arena() ? "Arène à plusieurs" : "Course à plusieurs" }}
+            {{ (arena() ? "online.lobby.arena" : "online.lobby.race") | t }}
           </span>
-          <span class="where">Entrée de {{ lobby.name }}</span>
+          <span class="where">{{
+            "online.lobby.where" | t: { name: lobby.name }
+          }}</span>
         </p>
         <h2 id="lobby-title">{{ lobby.name }}</h2>
         @if (arena(); as line) {
-          <p class="lead">
-            Tes amis ont reçu l'invitation. Les joueurs sont répartis sur la
-            grille, les IA complètent.
-          </p>
+          <p class="lead">{{ "online.lobby.leadArena" | t }}</p>
           <div class="settings">
             <div class="row">
-              <span>Partie</span>
+              <span>{{ "online.lobby.game" | t }}</span>
               <b class="game">{{ line }}</b>
             </div>
           </div>
         } @else {
-          <p class="lead">
-            Tes amis ont reçu l'invitation. Règle la course pendant qu'ils
-            répondent.
-          </p>
+          <p class="lead">{{ "online.lobby.leadRace" | t }}</p>
 
           <div class="settings">
             <div class="row">
-              <span>Cylindrée</span>
-              <div class="seg" role="group" aria-label="Cylindrée">
+              <span>{{ "online.lobby.cc" | t }}</span>
+              <div
+                class="seg"
+                role="group"
+                [attr.aria-label]="'online.lobby.cc' | t"
+              >
                 @for (info of classes; track info.id) {
                   <button
                     type="button"
@@ -49,8 +49,12 @@
               </div>
             </div>
             <div class="row">
-              <span>Tours</span>
-              <div class="seg" role="group" aria-label="Tours">
+              <span>{{ "online.lobby.laps" | t }}</span>
+              <div
+                class="seg"
+                role="group"
+                [attr.aria-label]="'online.lobby.laps' | t"
+              >
                 @for (count of laps; track count) {
                   <button
                     type="button"
@@ -66,8 +70,12 @@
               </div>
             </div>
             <div class="row">
-              <span>Objets</span>
-              <div class="seg" role="group" aria-label="Objets">
+              <span>{{ "online.lobby.items" | t }}</span>
+              <div
+                class="seg"
+                role="group"
+                [attr.aria-label]="'online.lobby.items' | t"
+              >
                 <button
                   type="button"
                   data-nav
@@ -76,7 +84,7 @@
                   [attr.aria-pressed]="lobby.settings.items"
                   (click)="set('items', true)"
                 >
-                  Oui
+                  {{ "online.lobby.yes" | t }}
                 </button>
                 <button
                   type="button"
@@ -86,13 +94,17 @@
                   [attr.aria-pressed]="!lobby.settings.items"
                   (click)="set('items', false)"
                 >
-                  Non
+                  {{ "online.lobby.no" | t }}
                 </button>
               </div>
             </div>
             <div class="row">
-              <span>IA</span>
-              <div class="seg" role="group" aria-label="IA">
+              <span>{{ "online.lobby.ai" | t }}</span>
+              <div
+                class="seg"
+                role="group"
+                [attr.aria-label]="'online.lobby.ai' | t"
+              >
                 <button
                   type="button"
                   data-nav
@@ -101,7 +113,7 @@
                   [attr.aria-pressed]="lobby.settings.ai"
                   (click)="set('ai', true)"
                 >
-                  Compléter à {{ lobby.places }}
+                  {{ "online.lobby.fill" | t: { n: lobby.places } }}
                 </button>
                 <button
                   type="button"
@@ -111,7 +123,7 @@
                   [attr.aria-pressed]="!lobby.settings.ai"
                   (click)="set('ai', false)"
                 >
-                  Aucune
+                  {{ "online.lobby.none" | t }}
                 </button>
               </div>
             </div>
@@ -124,15 +136,12 @@
               <circle cx="12" cy="13" r="8" />
               <path d="M12 9v4l2.5 2M9 2h6" />
             </svg>
-            Départ dans <b>{{ left() }} s</b>
+            {{ "online.lobby.startIn" | t }} <b>{{ left() }} s</b>
           </p>
           <i class="bar"
             ><i [style.transform]="'scaleX(' + share() + ')'"></i
           ></i>
-          <small
-            >Si tout le monde répond avant, le départ est donné tout de
-            suite.</small
-          >
+          <small>{{ "online.lobby.early" | t }}</small>
         </div>
 
         <div class="actions">
@@ -146,7 +155,7 @@
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M5 21V4M5 4h11l-2 4 2 4H5" />
             </svg>
-            Partir maintenant
+            {{ "online.lobby.go" | t }}
           </button>
           <button
             class="cancel"
@@ -155,15 +164,18 @@
             data-sfx="back"
             (click)="multi.cancelLobby()"
           >
-            {{ arena() ? "Annuler la partie" : "Annuler la course" }}
+            {{
+              (arena() ? "online.lobby.cancelArena" : "online.lobby.cancelRace")
+                | t
+            }}
           </button>
         </div>
       </section>
 
       <section class="grid" aria-labelledby="grid-title">
         <p class="grid-top">
-          <b id="grid-title">Grille de départ</b>
-          <span>{{ lobby.places }} places</span>
+          <b id="grid-title">{{ "online.lobby.grid" | t }}</b>
+          <span>{{ "online.lobby.places" | t: { n: lobby.places } }}</span>
         </p>
         <ol>
           @for (row of lobby.rows; track row.id) {
@@ -189,13 +201,13 @@
                 ></i>
                 @switch (row.status) {
                   @case ("host") {
-                    Prêt
+                    {{ "online.lobby.ready" | t }}
                   }
                   @case ("yes") {
-                    Prêt·e
+                    {{ "online.lobby.readyAny" | t }}
                   }
                   @case ("no") {
-                    Non
+                    {{ "online.lobby.no" | t }}
                   }
                   @default {
                     {{ left() }} s
@@ -211,14 +223,13 @@
                 <rect x="4" y="8" width="16" height="12" rx="3" />
                 <path d="M12 4v4M9 14h.01M15 14h.01" />
               </svg>
-              <span class="who">{{ ais() }} IA, calculées sur ta console</span>
+              <span class="who">{{
+                "online.lobby.ais" | t: { n: ais() }
+              }}</span>
             </li>
           }
         </ol>
-        <p class="foot">
-          Départ automatique dans {{ left() }} s. Ceux qui ne répondent pas
-          restent sur l'île.
-        </p>
+        <p class="foot">{{ "online.lobby.foot" | t: { n: left() } }}</p>
       </section>
     </div>
   </div>

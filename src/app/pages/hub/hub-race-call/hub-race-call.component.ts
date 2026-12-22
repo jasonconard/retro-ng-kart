@@ -8,7 +8,8 @@ import {
   output,
   signal,
 } from "@angular/core";
-import { ARENA_GAMES, DIFFICULTIES } from "../../../menu/catalog";
+import { DIFFICULTIES } from "../../../menu/catalog";
+import { ArenaGame } from "../../../engine/models/rules";
 import { HOST_ID } from "../../../engine/multi/multi-session";
 import {
   INVITE_WINDOW,
@@ -17,28 +18,56 @@ import {
 import { MultiService } from "../../../engine/multi/multi.service";
 import { RaceSettings } from "../../../engine/multi/multi-protocol";
 import { distanceText } from "../../../shared/speedometer/speedometer";
+import {
+  I18nService,
+  TextKey,
+  TranslatePipe,
+} from "../../../shared/i18n/i18n.service";
 
 /** The countdown's refresh (ms) */
 const EVERY = 250;
 /** The ring's circumference (its radius 26) */
 const RING = 2 * Math.PI * 26;
 
+/** An arena's game, its name's key */
+const GAME_NAMES: Record<ArenaGame, TextKey> = {
+  battle: "online.game.battle",
+  survival: "online.game.survival",
+  bomb: "online.game.bomb",
+  virus: "online.game.virus",
+  zone: "online.game.zone",
+  flag: "online.game.flag",
+  paint: "online.game.paint",
+};
+
 /**
  * A race's settings in a line: « 150cc · 3 tours · objets · IA pour compléter »; an
- * arena's game: « Bombe · sans limite · sans objets · IA pour compléter »
+ * arena's game: « Bombe · sans limite · sans objets · IA pour compléter » (in the
+ * game's language)
  */
-export function settingsLine(settings: RaceSettings): string {
+export function settingsLine(
+  settings: RaceSettings,
+  i18n: I18nService
+): string {
+  const t = (key: TextKey, params?: Record<string, number>) =>
+    i18n.t(key, params);
   const arena = settings.arena;
   if (arena) {
     const minutes = Math.round(arena.duration / 60_000);
     return [
-      ARENA_GAMES.find((info) => info.id === arena.game)?.name ?? "Bataille",
+      t(GAME_NAMES[arena.game] ?? "online.game.battle"),
       arena.game === "battle"
-        ? `${arena.hearts} cœur${arena.hearts > 1 ? "s" : ""}`
+        ? t(arena.hearts > 1 ? "online.line.hearts" : "online.line.heart", {
+            n: arena.hearts,
+          })
         : "",
-      arena.duration > 0 ? `${minutes} min` : "sans limite de temps",
-      settings.items ? (arena.crazy ? "objets fous" : "objets") : "sans objets",
-      settings.ai ? "IA pour compléter" : "sans IA",
+      arena.duration > 0
+        ? t("online.line.minutes", { n: minutes })
+        : t("online.line.noLimit"),
+      settings.items
+        ? t(arena.crazy ? "online.line.crazy" : "online.line.items")
+        : t("online.line.noItems"),
+      t(settings.ai ? "online.line.ai" : "online.line.noAi"),
     ]
       .filter(Boolean)
       .join(" · ");
@@ -47,9 +76,11 @@ export function settingsLine(settings: RaceSettings): string {
     DIFFICULTIES.find((info) => info.value === settings.cc)?.label ?? "";
   return [
     cc,
-    `${settings.laps} ${settings.laps > 1 ? "tours" : "tour"}`,
-    settings.items ? "objets" : "sans objets",
-    settings.ai ? "IA pour compléter" : "sans IA",
+    t(settings.laps > 1 ? "online.line.laps" : "online.line.lap", {
+      n: settings.laps,
+    }),
+    t(settings.items ? "online.line.items" : "online.line.noItems"),
+    t(settings.ai ? "online.line.ai" : "online.line.noAi"),
   ]
     .filter(Boolean)
     .join(" · ");
@@ -73,9 +104,11 @@ interface Chip {
   selector: "app-hub-race-call",
   templateUrl: "./hub-race-call.component.html",
   styleUrl: "./hub-race-call.component.scss",
+  imports: [TranslatePipe],
 })
 export class HubRaceCallComponent {
   readonly multi = inject(MultiService);
+  private readonly i18n = inject(I18nService);
   /** The proposal's circuit's name (the host's island knows it) */
   readonly courseName = input("");
   /**
@@ -118,19 +151,24 @@ export class HubRaceCallComponent {
     const proposal = this.proposal();
     this.now();
     const px = proposal ? this.distanceOf()(proposal.course) : null;
-    return px === null ? "" : `à ${distanceText(px)} de toi`;
+    return px === null
+      ? ""
+      : this.i18n.t("online.proposal.distance", { distance: distanceText(px) });
   });
 
-  /** « lance une course », « lance une partie d'arène » */
+  /** « Hôte lance une course », « Hôte lance une partie d'arène » */
   readonly launches = computed(() =>
-    this.invitation()?.offer.settings.arena
-      ? "lance une partie d'arène"
-      : "lance une course"
+    this.i18n.t(
+      this.invitation()?.offer.settings.arena
+        ? "online.call.launchesArena"
+        : "online.call.launchesRace",
+      { host: this.multi.hostName() }
+    )
   );
 
   readonly line = computed(() => {
     const invitation = this.invitation();
-    return invitation ? settingsLine(invitation.offer.settings) : "";
+    return invitation ? settingsLine(invitation.offer.settings, this.i18n) : "";
   });
 
   /** Who comes: the host leaves, the others as they answered (this player: « Toi ») */
@@ -142,19 +180,24 @@ export class HubRaceCallComponent {
     return this.multi.players().map((player) => {
       const color = this.multi.colorOf(player.id);
       if (player.id === HOST_ID) {
-        return { id: player.id, text: `${player.name} · part`, color };
+        const text = this.i18n.t("online.call.leaves", { name: player.name });
+        return { id: player.id, text, color };
       }
       const answer = player.me
         ? invitation.mine
         : (invitation.offer.answers[player.id] ?? null);
-      const name = player.me ? "Toi" : player.name;
-      const text = {
-        yes: player.me ? "je viens" : "a accepté",
-        no: "reste sur l'île",
-      }[answer ?? ""];
+      const name = player.me ? this.i18n.t("online.you") : player.name;
+      const key: TextKey =
+        answer === "yes"
+          ? player.me
+            ? "online.call.comes"
+            : "online.call.accepted"
+          : answer === "no"
+            ? "online.call.stays"
+            : "online.call.unknown";
       return {
         id: player.id,
-        text: `${name} · ${text ?? "?"}`,
+        text: this.i18n.t(key, { name }),
         color: answer === "yes" ? "#4be38b" : "#8a8696",
       };
     });

@@ -9,7 +9,7 @@
     <button
       class="round-btn"
       type="button"
-      aria-label="Retour au carnet"
+      [attr.aria-label]="'pause.hint.backToCarnet' | t"
       data-sfx="back"
       (click)="back.emit()"
     >
@@ -21,11 +21,13 @@
         [animate.enter]="turn() > 0 ? 'from-right' : 'from-left'"
       >
         <span class="eyebrow"
-          >Carnet ·
+          >{{ "pause.tab.carnet" | t }} ·
           @if (x.kind === "place") {
-            Lieu {{ number() }} / {{ placesTotal }}
+            {{
+              "island.carnet.placeNo" | t: { n: number(), total: placesTotal }
+            }}
           } @else {
-            Faune {{ number() }}
+            {{ "island.carnet.faunaNo" | t: { n: number() } }}
           }
           @if (biome()) {
             · {{ biome() }}
@@ -38,20 +40,24 @@
     <button
       class="nav-btn"
       type="button"
-      aria-label="Fiche précédente"
+      [attr.aria-label]="'island.carnet.prevLabel' | t"
       data-nav
       (click)="step.emit(-1)"
     >
-      <app-icon name="chevron-left" /><span class="label">Précédente</span>
+      <app-icon name="chevron-left" /><span class="label">{{
+        "island.carnet.prev" | t
+      }}</span>
     </button>
     <button
       class="nav-btn"
       type="button"
-      aria-label="Fiche suivante"
+      [attr.aria-label]="'island.carnet.nextLabel' | t"
       data-nav
       (click)="step.emit(1)"
     >
-      <span class="label">Suivante</span><app-icon name="chevron-right" />
+      <span class="label">{{ "island.carnet.next" | t }}</span><app-icon
+        name="chevron-right"
+      />
     </button>
     <span class="index">{{ index() }} / {{ siblings().length }}</span>
   </header>
@@ -66,7 +72,9 @@
               <span class="stamp"><app-icon name="camera" />{{ badge }}</span>
             } @else {
               <span class="stamp"
-                ><app-icon name="stamp" />Découvert {{ when() }}</span
+                ><app-icon name="stamp" />{{
+                  "island.carnet.foundWhen" | t: { when: when() }
+                }}</span
               >
             }
             <ng-container *ngTemplateOutlet="photoButton" />
@@ -79,10 +87,15 @@
                   <b>{{ e.where }}</b>
                   @if (r.done) {
                     <span class="complete"
-                      ><app-icon name="circle-check" />Région complète</span
+                      ><app-icon name="circle-check" />{{
+                        "island.carnet.regionDone" | t
+                      }}</span
                     >
                   } @else {
-                    <span>{{ r.found }} / {{ r.total }} lieux</span>
+                    <span>{{
+                      "island.carnet.regionCount"
+                        | t: { found: r.found, total: r.total }
+                    }}</span>
                   }
                 </div>
                 <i class="region-progress"
@@ -90,7 +103,9 @@
                 ></i>
               </div>
             </div>
-            <span class="strip-title">Dans la même région</span>
+            <span class="strip-title">{{
+              "island.carnet.sameRegion" | t
+            }}</span>
             <div class="strip">
               @for (n of r.neighbours; track n.id) {
                 <button
@@ -99,7 +114,9 @@
                   [class.current]="n.current"
                   [class.unknown]="!n.found"
                   [disabled]="!n.found"
-                  [attr.aria-label]="n.found ? n.name : 'Lieu inconnu'"
+                  [attr.aria-label]="
+                    n.found ? n.name : ('island.carnet.unknownPlace' | t)
+                  "
                   (click)="neighbour(n.id, n.found)"
                 >
                   @if (n.found) {
@@ -126,7 +143,10 @@
             } @else {
               <span class="stamp"
                 ><app-icon name="paw-print" />{{
-                  e.curiosity ? "Curiosité" : "Vu"
+                  (e.curiosity
+                    ? "island.carnet.curiosity"
+                    : "island.carnet.seen"
+                  ) | t
                 }}</span
               >
             }
@@ -139,7 +159,7 @@
               [class.done]="colorsSeen() === e.variants.length"
             >
               <app-icon name="sparkles" />
-              <b>Couleurs vues</b>
+              <b>{{ "island.carnet.colorsSeen" | t }}</b>
               <span class="spacer"></span>
               <span>{{ colorsSeen() }} / {{ e.variants.length }}</span>
             </div>
@@ -164,7 +184,9 @@
           >
           @if (biome()) {
             <span class="chip muted"
-              ><app-icon name="mountain" />Biome : {{ biome() }}</span
+              ><app-icon name="mountain" />{{
+                "island.carnet.biome" | t: { biome: biome() }
+              }}</span
             >
           }
         </div>
@@ -176,19 +198,29 @@
         @if (record(); as rec) {
           <p class="line">
             <app-icon class="gold" name="calendar" />{{
-              e.kind === "place" ? "Découvert" : "Première rencontre"
+              (e.kind === "place"
+                ? "island.carnet.foundWhen"
+                : "island.carnet.metWhen"
+              ) | t: { when: when() }
             }}
-            {{ when() }}
           </p>
           <p class="line">
-            <app-icon class="gold" name="sun" />Météo :
-            {{ rec.weather || "—" }}, {{ rec.clock }} sur l'île
+            <app-icon class="gold" name="sun" />{{
+              "island.carnet.weather"
+                | t
+                  : {
+                      weather: weatherWord(rec.weather) || "—",
+                      clock: rec.clock,
+                    }
+            }}
           </p>
         }
         @if (e.kind === "species") {
           <p class="line">
-            <app-icon class="gold" name="paw-print" />{{ e.count }}
-            {{ e.count > 1 ? "différents croisés" : "croisé" }} sur l'île
+            <app-icon class="gold" name="paw-print" />{{
+              (e.count > 1 ? "island.carnet.metMany" : "island.carnet.metOne")
+                | t: { n: e.count }
+            }}
           </p>
         }
 
@@ -235,7 +267,7 @@
               @if (padActive()) {
                 <app-pad-button glyph="A" />
               }
-              <app-icon name="map" />Voir sur la carte
+              <app-icon name="map" />{{ "pause.hint.showOnMap" | t }}
             </button>
             <button
               class="cta dark"
@@ -245,7 +277,7 @@
               [disabled]="busy()"
               (click)="travel()"
             >
-              <app-icon name="map-pin" />Voyage rapide
+              <app-icon name="map-pin" />{{ "ch.travel" | t }}
               @if (distance(); as d) {
                 · {{ d }}
               }
@@ -260,7 +292,7 @@
             data-sfx="back"
             (click)="back.emit()"
           >
-            <app-icon name="arrow-left" />Retour au carnet
+            <app-icon name="arrow-left" />{{ "pause.hint.backToCarnet" | t }}
           </button>
         }
       </div>
@@ -277,7 +309,7 @@
         data-sfx="back"
         (click)="keepPhoto()"
       >
-        <app-icon name="undo-2" />Garder celle-ci
+        <app-icon name="undo-2" />{{ "island.carnet.keepPhoto" | t }}
       </button>
     } @else {
       <button
@@ -288,7 +320,8 @@
         (click)="retakePhoto()"
       >
         <app-icon name="refresh-cw" />{{
-          e.photo ? "Reprendre la photo" : "Prendre une photo"
+          (e.photo ? "island.carnet.retakePhoto" : "island.carnet.takePhoto")
+            | t
         }}
       </button>
     }
@@ -297,17 +330,25 @@
   <footer class="keys" aria-hidden="true">
     @if (!touch || padActive()) {
       @if (e.kind === "place") {
-        <span class="key-hint"><app-key-cap key="↵" />Voir sur la carte</span>
+        <span class="key-hint"
+          ><app-key-cap key="↵" />{{ "pause.hint.showOnMap" | t }}</span
+        >
       }
       <span class="key-hint"
-        ><app-key-cap key="← →" />Fiche précédente / suivante</span
+        ><app-key-cap key="← →" />{{ "pause.hint.prevNext" | t }}</span
       >
-      <span class="key-hint"><app-key-cap key="Échap" />Retour au carnet</span>
+      <span class="key-hint"
+        ><app-key-cap [key]="'key.esc' | t" />{{
+          "pause.hint.backToCarnet" | t
+        }}</span
+      >
       @if (e.kind === "place") {
-        <span class="key-hint"><app-key-cap key="V" />Voyage rapide</span>
+        <span class="key-hint"
+          ><app-key-cap key="V" />{{ "ch.travel" | t }}</span
+        >
       }
     }
     <span class="spacer"></span>
-    <span class="touch-hint">Glissez pour changer de fiche</span>
+    <span class="touch-hint">{{ "island.carnet.swipe" | t }}</span>
   </footer>
 </section>

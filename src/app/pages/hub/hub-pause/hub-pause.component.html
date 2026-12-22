@@ -50,14 +50,16 @@
           <i
             class="badge"
             role="img"
-            [attr.aria-label]="carnet.freshCount() + ' nouveautés'"
+            [attr.aria-label]="
+              'pause.freshBadge' | t: { n: carnet.freshCount() }
+            "
           ></i>
         }
         @if (item.id === "online" && partySize() > 0) {
           <i
             class="badge cyan"
             role="img"
-            [attr.aria-label]="partySize() + ' joueurs'"
+            [attr.aria-label]="'pause.playersBadge' | t: { n: partySize() }"
           ></i>
         }
       </button>
@@ -77,7 +79,7 @@
   <button type="button" class="resume" data-sfx="back" (click)="resume()">
     <app-icon name="play" />
     <span>{{ "pause.resume" | t }}</span>
-    <kbd>Échap</kbd>
+    <kbd>{{ i18n.language() === "en" ? "Esc" : "Échap" }}</kbd>
   </button>
 </header>
 
@@ -171,7 +173,7 @@
   @if (tab() !== "options") {
     <button type="button" class="to-title" (click)="select('options')">
       <app-icon name="log-out" />
-      Retour au titre (Options)
+      {{ "pause.toTitle" | t }}
     </button>
   }
 </footer>

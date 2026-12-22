@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { HubCarnetComponent } from "./hub-carnet.component";
+import { SettingsService } from "../../../shared/services/settings.service";
 import { AudioService } from "../../../engine/services/audio.service";
 import { CarnetService } from "../../../engine/hub/carnet/carnet.service";
 import { CARNET_PLACES } from "../../../engine/hub/carnet/carnet-catalog";
@@ -36,6 +37,7 @@ describe("HubCarnetComponent", () => {
       weather: "Beau temps",
     });
     carnet.clearToasts();
+    TestBed.inject(SettingsService).update({ language: "fr" });
     fixture = TestBed.createComponent(HubCarnetComponent);
     view = fixture.componentInstance;
     element = fixture.nativeElement;
@@ -146,6 +148,7 @@ describe("HubCarnetComponent, the rare animals", () => {
     carnet = TestBed.inject(CarnetService);
     carnet.tab.set("fauna");
     carnet.openId.set(null);
+    TestBed.inject(SettingsService).update({ language: "fr" });
     fixture = TestBed.createComponent(HubCarnetComponent);
     view = fixture.componentInstance;
     element = fixture.nativeElement;

@@ -43,6 +43,11 @@ import {
   PadButtonComponent,
 } from "../../../shared/pad-key/pad-key.component";
 import { CarnetPictoComponent } from "./carnet-picto.component";
+import {
+  I18nService,
+  TextKey,
+  TranslatePipe,
+} from "../../../shared/i18n/i18n.service";
 import { CarnetRareFoxComponent } from "./carnet-rare-fox.component";
 import { CarnetPageComponent, CarnetMapTarget } from "./carnet-page.component";
 import {
@@ -87,7 +92,11 @@ interface SideFilter {
  * Enter opens, Escape goes back, Tab or F (X) changes tab (Lieux / Animaux).
  */
 /** The medal to win next (« médaille d'argent ») */
-const MEDAL_NAMES = ["de bronze", "d'argent", "d'or"] as const;
+const MEDAL_NAMES: readonly TextKey[] = [
+  "island.carnet.medal.1",
+  "island.carnet.medal.2",
+  "island.carnet.medal.3",
+];
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -102,6 +111,7 @@ const MEDAL_NAMES = ["de bronze", "d'argent", "d'or"] as const;
     CarnetPageComponent,
     CarnetRareFoxComponent,
     DiagonalStaggerDirective,
+    TranslatePipe,
   ],
   host: {
     "[style.--minimap]": "minimap",
@@ -110,6 +120,7 @@ const MEDAL_NAMES = ["de bronze", "d'argent", "d'or"] as const;
 })
 export class HubCarnetComponent implements OnDestroy {
   readonly carnet = inject(CarnetService);
+  private readonly i18n = inject(I18nService);
   private sfx = inject(MenuSfxService);
   private pad = inject(GamepadService);
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -152,8 +163,12 @@ export class HubCarnetComponent implements OnDestroy {
     placeEntries(this.save(), Date.now(), (id) => this.carnet.photo(id))
   );
   private readonly species = computed(() =>
-    speciesEntries(this.save(), Date.now(), this.carnet.hintsRead(), (id) =>
-      this.carnet.photo(id)
+    speciesEntries(
+      this.save(),
+      Date.now(),
+      this.carnet.hintsRead(),
+      (id) => this.carnet.photo(id),
+      this.i18n.language()
     )
   );
 
@@ -233,7 +248,7 @@ export class HubCarnetComponent implements OnDestroy {
       next:
         medal < 3
           ? {
-              medal: MEDAL_NAMES[medal],
+              medal: this.i18n.t(MEDAL_NAMES[medal]),
               goal: challenge.medals[medal],
               coins: MEDAL_COINS[medal + 1],
             }
@@ -357,14 +372,22 @@ export class HubCarnetComponent implements OnDestroy {
     if (entry.rare && !entry.found) {
       return entry.rare.hintRead
         ? entry.rare.poem
-        : `Indice non trouvé : une stèle se cache dans les ${entry.rare.region}.`;
+        : this.i18n.t("island.carnet.steleHidden", {
+            region: entry.rare.region,
+          });
     }
     if (entry.kind === "place") {
       return entry.found
         ? (entry.place?.description.split(/[!.:;?]/)[0] ?? "")
-        : `Indice : ${(CARNET_BIOMES[entry.biome ?? ""] ?? entry.where).toLowerCase()}`;
+        : this.i18n.t("island.carnet.hint", {
+            hint: (
+              CARNET_BIOMES[entry.biome ?? ""] ?? entry.where
+            ).toLowerCase(),
+          });
     }
-    return entry.found ? entry.where : `Indice : ${entry.where}`;
+    return entry.found
+      ? entry.where
+      : this.i18n.t("island.carnet.hint", { hint: entry.where });
   }
 
   // ---- Actions ----

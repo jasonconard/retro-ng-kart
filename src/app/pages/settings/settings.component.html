@@ -1,8 +1,8 @@
 <app-menu-screen
-  eyebrow="Menu"
-  title="Paramètres"
+  [eyebrow]="'set.eyebrow' | t"
+  [title]="'set.title' | t"
   [keys]="keys()"
-  primaryLabel="Terminé"
+  [primaryLabel]="'set.done' | t"
   primaryIcon="check"
   (back)="back()"
   (primary)="back()"
@@ -12,20 +12,22 @@
       foot-secondary
       class="defaults-btn"
       type="button"
-      title="Valeurs par défaut"
+      [title]="'set.defaults' | t"
       (click)="defaults()"
     >
       <app-icon name="rotate-ccw" />
-      <span>Valeurs par défaut</span>
+      <span>{{ "set.defaults" | t }}</span>
     </button>
   }
 
   <div class="settings-page">
     <!-- The sections: a starting grid on a computer, tabs on a phone -->
-    <nav class="sections" aria-label="Rubriques">
+    <nav class="sections" [attr.aria-label]="'set.sections' | t">
       <div class="sections-head">
-        <span class="eyebrow">{{ sections().length }} rubriques</span>
-        <h2 class="sections-title">Rubriques</h2>
+        <span class="eyebrow">{{
+          "set.sectionsCount" | t: { n: sections().length }
+        }}</span>
+        <h2 class="sections-title">{{ "set.sections" | t }}</h2>
       </div>
       @for (item of sections(); track item.id; let i = $index) {
         <button
@@ -58,15 +60,13 @@
             <p class="panel-sub">
               @switch (current) {
                 @case ("data") {
-                  Ta progression vit dans ce navigateur : sauvegarde-la pour ne
-                  pas la perdre.
+                  {{ "set.subData" | t }}
                 }
                 @case ("controls") {
-                  Le clavier sur ordinateur, les boutons à l'écran sur
-                  téléphone, ou une manette Bluetooth.
+                  {{ "set.subControls" | t }}
                 }
                 @default {
-                  Appliqué tout de suite, gardé dans ce navigateur.
+                  {{ "set.subDefault" | t }}
                 }
               }
             </p>
@@ -75,39 +75,14 @@
 
         @if (current === "data") {
           <div class="progress-cards">
-            @for (
-              stat of [
-                {
-                  icon: "star",
-                  name: "Défis",
-                  unit: "étoiles",
-                  gold: true,
-                  data: stars(),
-                },
-                {
-                  icon: "trophy",
-                  name: "Coupes",
-                  unit: "victoires",
-                  gold: false,
-                  data: cupWins(),
-                },
-                {
-                  icon: "wrench",
-                  name: "Garage",
-                  unit: "pièces débloquées",
-                  gold: false,
-                  data: parts(),
-                },
-              ];
-              track stat.name
-            ) {
+            @for (stat of statCards(); track stat.name) {
               <div class="stat" [class.gold]="stat.gold">
                 <span class="stat-head">
-                  <app-icon [name]="stat.icon" />{{ stat.name }}
+                  <app-icon [name]="stat.icon" />{{ stat.name | t }}
                 </span>
                 <span class="stat-value">
                   <b>{{ stat.data.value }}</b>
-                  <span>/ {{ stat.data.total }} {{ stat.unit }}</span>
+                  <span>/ {{ stat.data.total }} {{ stat.unit | t }}</span>
                 </span>
                 <span class="stat-bar">
                   <i
@@ -125,17 +100,15 @@
               ><app-icon name="hard-drive-download"
             /></span>
             <span class="row-label">
-              <b>Sauvegarde</b>
-              <span>
-                Un fichier .json : à garder, ou à charger sur un autre appareil
-              </span>
+              <b>{{ "set.save" | t }}</b>
+              <span>{{ "set.saveSub" | t }}</span>
             </span>
             <span class="row-buttons">
               <button class="pill" type="button" (click)="exportSave()">
-                <app-icon name="download" />Exporter
+                <app-icon name="download" />{{ "set.export" | t }}
               </button>
               <button class="pill" type="button" (click)="fileInput.click()">
-                <app-icon name="upload" />Importer
+                <app-icon name="upload" />{{ "set.import" | t }}
               </button>
               <input
                 #fileInput
@@ -150,8 +123,8 @@
           <div class="row data-row danger">
             <span class="row-icon"><app-icon name="trash-2" /></span>
             <span class="row-label">
-              <b>Réinitialiser la progression</b>
-              <span>Une confirmation est demandée : impossible à annuler</span>
+              <b>{{ "set.reset" | t }}</b>
+              <span>{{ "set.resetSub" | t }}</span>
             </span>
             <span class="row-buttons">
               <button
@@ -159,21 +132,21 @@
                 type="button"
                 (click)="confirming.set('challenges')"
               >
-                <app-icon name="star" />Défis
+                <app-icon name="star" />{{ "set.resetChallenges" | t }}
               </button>
               <button
                 class="pill danger"
                 type="button"
                 (click)="confirming.set('cups')"
               >
-                <app-icon name="trophy" />Coupes
+                <app-icon name="trophy" />{{ "set.resetCups" | t }}
               </button>
               <button
                 class="pill danger"
                 type="button"
                 (click)="confirming.set('all')"
               >
-                <app-icon name="rotate-ccw" />Tout
+                <app-icon name="rotate-ccw" />{{ "set.resetAll" | t }}
               </button>
             </span>
           </div>
@@ -185,18 +158,16 @@
           }
 
           <footer class="about">
-            <span class="eyebrow">À propos</span>
-            <p>
-              Roam Riders · Angular et Three.js. Musiques « Pixel Speedster » et
-              « Lap of Leisure » générées avec Suno. Pilotes, objets et décors
-              en pixel art : PixelLab.
-            </p>
+            <span class="eyebrow">{{ "set.about" | t }}</span>
+            <p>{{ "set.credits" | t }}</p>
             <div class="version-line">
-              <p class="version">Version {{ version }}</p>
+              <p class="version">{{ "set.version" | t: { version } }}</p>
               @if (update.enabled) {
                 @switch (update.state()) {
                   @case ("downloading") {
-                    <span class="update-status">Téléchargement…</span>
+                    <span class="update-status">{{
+                      "set.downloading" | t
+                    }}</span>
                   }
                   @case ("ready") {
                     <button
@@ -205,25 +176,24 @@
                       data-sfx="confirm"
                       (click)="update.restart()"
                     >
-                      <app-icon name="rotate-ccw" />Redémarrer pour passer à
-                      {{
+                      <app-icon name="rotate-ccw" />{{
                         update.next()
-                          ? "la v" + update.next()
-                          : "la nouvelle version"
+                          ? ("set.restartTo" | t: { version: update.next()! })
+                          : ("set.restartToNew" | t)
                       }}
                     </button>
                   }
                   @case ("failed") {
-                    <span class="update-status bad">
-                      Échec du téléchargement
-                    </span>
+                    <span class="update-status bad">{{
+                      "set.downloadFailed" | t
+                    }}</span>
                   }
                   @default {
                     <span class="update-status ok">
                       @if (checkedNothing()) {
-                        À jour : pas de nouvelle version
+                        {{ "set.upToDateNothing" | t }}
                       } @else {
-                        À jour
+                        {{ "set.upToDate" | t }}
                       }
                     </span>
                   }
@@ -236,9 +206,7 @@
                     (click)="checkUpdate()"
                   >
                     <app-icon name="download" />{{
-                      update.checking()
-                        ? "Recherche…"
-                        : "Rechercher une mise à jour"
+                      (update.checking() ? "set.checking" : "set.check") | t
                     }}
                   </button>
                 }
@@ -274,9 +242,9 @@
                       <span>{{ row.sub }}</span>
                     }
                     @if (row.key === "renderer" && engineUsed()) {
-                      <span class="engine-used"
-                        >Dernier utilisé : {{ engineUsed() }}</span
-                      >
+                      <span class="engine-used">{{
+                        "set.lastUsed" | t: { name: engineUsed()! }
+                      }}</span>
                     }
                   </span>
 
@@ -303,7 +271,9 @@
                       >
                         <app-icon
                           [name]="expanded() ? 'chevron-left' : 'settings'"
-                        />{{ expanded() ? "Replier" : "Personnaliser" }}
+                        />{{
+                          (expanded() ? "set.collapse" : "set.customize") | t
+                        }}
                       </button>
                     }
                     @case ("choice") {
@@ -331,7 +301,7 @@
                         <button
                           class="round-btn small"
                           type="button"
-                          [attr.aria-label]="row.name + ' moins'"
+                          [attr.aria-label]="'set.less' | t: { name: row.name }"
                           (click)="adjust(row, -1)"
                         >
                           <app-icon name="minus" />
@@ -355,7 +325,7 @@
                         <button
                           class="round-btn small"
                           type="button"
-                          [attr.aria-label]="row.name + ' plus'"
+                          [attr.aria-label]="'set.more' | t: { name: row.name }"
                           (click)="adjust(row, 1)"
                         >
                           <app-icon name="plus" />
@@ -379,9 +349,9 @@
                 <div class="listen-card">
                   <span class="listen-art"><app-icon name="music" /></span>
                   <span class="listen-text">
-                    <span class="eyebrow">En écoute</span>
+                    <span class="eyebrow">{{ "set.nowPlaying" | t }}</span>
                     <b>Pixel Speedster</b>
-                    <span>Générée avec Suno</span>
+                    <span>{{ "set.madeWithSuno" | t }}</span>
                   </span>
                   <button
                     class="pill"
@@ -390,15 +360,15 @@
                     (click)="toggleMusic()"
                   >
                     <app-icon [name]="musicPlaying() ? 'pause' : 'play'" />
-                    {{ musicPlaying() ? "Pause" : "Écouter" }}
+                    {{ (musicPlaying() ? "set.pause" : "set.listen") | t }}
                   </button>
                 </div>
                 <div class="listen-card">
                   <span class="listen-art"><app-icon name="zap" /></span>
                   <span class="listen-text">
-                    <span class="eyebrow">Essai</span>
-                    <b>Tester les effets</b>
-                    <span>Un dérapage</span>
+                    <span class="eyebrow">{{ "set.trial" | t }}</span>
+                    <b>{{ "set.testEffects" | t }}</b>
+                    <span>{{ "set.aDrift" | t }}</span>
                   </span>
                   <button
                     class="pill"
@@ -406,21 +376,22 @@
                     data-sfx="none"
                     (click)="testEffects()"
                   >
-                    <app-icon name="play" />Écouter
+                    <app-icon name="play" />{{ "set.listen" | t }}
                   </button>
                 </div>
               </div>
               <p class="hint">
-                <app-icon name="info" />La musique et les effets suivent le
-                volume général.
+                <app-icon name="info" />{{ "set.volumeHint" | t }}
               </p>
             }
 
             @if (current === "controls") {
               <!-- The keyboard's keys (on a computer) -->
               <div class="key-map">
-                <span class="eyebrow"><app-icon name="keyboard" />Clavier</span>
-                @for (line of keyMap; track line.action) {
+                <span class="eyebrow"
+                  ><app-icon name="keyboard" />{{ "set.keyboard" | t }}</span
+                >
+                @for (line of keyMap(); track line.action) {
                   <div class="key-line">
                     <span>{{ line.action }}</span>
                     <span class="caps">
@@ -438,7 +409,7 @@
               <!-- A game pad: connected or not, its buttons -->
               <div class="key-map pad-help">
                 <span class="eyebrow"
-                  ><app-icon name="gamepad-2" />Manette</span
+                  ><app-icon name="gamepad-2" />{{ "set.gamepad" | t }}</span
                 >
                 <app-pad-help />
               </div>
@@ -459,11 +430,10 @@
       >
         <app-icon class="confirm-icon" name="triangle-alert" />
         <h3 id="confirm-title">
-          {{ target === "all" ? "Tout effacer ?" : "Effacer ?" }}
+          {{ (target === "all" ? "set.eraseAllQ" : "set.eraseQ") | t }}
         </h3>
         <p>
-          Effacer {{ resetLabels[target] }} ? C'est impossible à annuler (pense
-          à exporter ta sauvegarde avant).
+          {{ "set.eraseConfirm" | t: { what: resetLabels[target] | t } }}
         </p>
         <div class="confirm-actions">
           <button
@@ -472,7 +442,7 @@
             data-sfx="back"
             (click)="confirming.set(null)"
           >
-            Annuler
+            {{ "set.cancel" | t }}
           </button>
           <button
             class="pill danger solid"
@@ -480,7 +450,7 @@
             data-sfx="confirm"
             (click)="confirmReset()"
           >
-            <app-icon name="trash-2" />Effacer
+            <app-icon name="trash-2" />{{ "set.erase" | t }}
           </button>
         </div>
       </div>

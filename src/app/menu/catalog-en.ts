@@ -1,0 +1,127 @@
+import type { EffectId } from "./catalog";
+
+/**
+ * The garage's catalogue in English, by id (catalog.ts holds the French): the parts'
+ * names and descriptions, the effects, the pilots' talents and nicknames, the cylinder
+ * classes' names. The proper names (Kart, Drakkar, Carotte, Riff…) stay as they are.
+ */
+
+/** The parts (vehicles, wheels, accessories), by id */
+export const PARTS_EN: Record<string, { name: string; description: string }> = {
+  kart: {
+    name: "Kart",
+    description: "Tube frame, side pods in the pilot's colours",
+  },
+  drakkar: {
+    name: "Drakkar",
+    description: "Dragon's head, shields along the sides",
+  },
+  carotte: {
+    name: "Carotte",
+    description: "A carrot on wheels, leaves in the wind",
+  },
+  none: { name: "None", description: "The kart as it leaves the factory" },
+  wing: { name: "Spoiler", description: "Holds better when drifting" },
+  echappement: { name: "Exhaust", description: "Picks up speed faster" },
+  "pare-choc": {
+    name: "Bumper",
+    description: "Pushes the others, turns a bit less",
+  },
+  antenne: { name: "Antenna", description: "More luck with the boxes" },
+  jet: { name: "Jet engine", description: "Longer mini-turbos" },
+  anchor: { name: "Anchor", description: "Can't be pushed around" },
+  umbrella: { name: "Umbrella", description: "No sliding in the rain" },
+  "dune-crest": {
+    name: "Dune crest",
+    description: "Grips the sand, one more heart against the bosses",
+  },
+  bumper: {
+    name: "Bumpers",
+    description: "Bounces back the karts that hit you",
+  },
+  magnet: { name: "Magnet", description: "Pulls in nearby items" },
+  smoke: { name: "Smoke bomb", description: "A cloud that hides your trail" },
+  decoy: { name: "Decoy", description: "A fake kart that draws the fire" },
+  standard: { name: "Classic", description: "All-round, no surprises" },
+  slicks: { name: "Slick", description: "Fast on dry ground" },
+  rain: { name: "Rain", description: "Grip on wet ground" },
+  offroad: { name: "Off-road", description: "At ease off the track" },
+};
+
+/** The vehicle's effects, by id */
+export const EFFECTS_EN: Record<
+  EffectId,
+  { name: string; description: string }
+> = {
+  flame: {
+    name: "Exhaust flame",
+    description: "When boosting and speeding up",
+  },
+  neon: { name: "Underglow neon", description: "A glow under the frame" },
+  trail: { name: "Boost trails", description: "Behind the rear wheels" },
+};
+
+/** Each pilot's talent, by driver id */
+export const TALENTS_EN: Record<string, { name: string; description: string }> =
+  {
+    "dark-bald": {
+      name: "Dark side",
+      description: "Slows down the karts close by a little.",
+    },
+    loki: { name: "Viking heart", description: "Takes hits better." },
+    tooney: {
+      name: "Toon bounce",
+      description: "Gets going faster after falling in the water.",
+    },
+    "hat-trick": {
+      name: "Sleight of hand",
+      description: "Keeps a spare item in his hat.",
+    },
+    "turbo-tina": {
+      name: "Cannon start",
+      description: "Better start on the green light.",
+    },
+    "captain-bolt": {
+      name: "Lightning rod",
+      description: "Unharmed by lightning.",
+    },
+    "nonna-nitro": {
+      name: "Secret recipe",
+      description: "Healing items last longer.",
+    },
+    "rex-rumble": { name: "Roar", description: "Pushes light karts aside." },
+    "ninja-drift": { name: "Shadow", description: "Faster mini-turbos." },
+    "chef-pepper": {
+      name: "Chili",
+      description: "Longer boost after an item.",
+    },
+    "luna-star": { name: "Shooting star", description: "Faster at night." },
+    "punk-fox": {
+      name: "Riff",
+      description: "Recovers faster after a spin.",
+    },
+  };
+
+/** The pilots' nicknames (the common words translated, the names kept), by driver id */
+export const NICKNAMES_EN: Record<string, string> = {
+  loki: "The Viking",
+  "punk-fox": "Riff",
+  "turbo-tina": "Green Light",
+  "captain-bolt": "Ampère",
+  tooney: "Toon",
+  "ninja-drift": "Shadow",
+  "hat-trick": "The Magician",
+  "luna-star": "Comet",
+  "nonna-nitro": "Granny Turbo",
+  "rex-rumble": "T-Rex",
+  "chef-pepper": "Chili",
+  "dark-bald": "The Bald Shadow",
+};
+
+/** The cylinder classes' names, by id */
+export const DIFFICULTY_NAMES_EN: Record<string, string> = {
+  cc50: "Cruise",
+  cc100: "City",
+  cc150: "Turbo",
+  cc200: "Nitro",
+};

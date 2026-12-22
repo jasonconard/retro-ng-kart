@@ -162,3 +162,22 @@ export const EN_SECTIONS: Record<SectionId, { name: string; sub: string }> = {
   controls: { name: "Controls", sub: "Keyboard, touch, gamepad" },
   data: { name: "Data", sub: "Progress, save" },
 };
+
+/** The keyboard's and the pad's actions in English (by their French name), the keys too */
+export const EN_KEY_ACTIONS: Record<string, string> = {
+  Avancer: "Drive",
+  Accélérer: "Accelerate",
+  "Freiner, reculer": "Brake, reverse",
+  Tourner: "Steer",
+  "Sauter, déraper": "Hop, drift",
+  "Utiliser l'objet": "Use the item",
+  "Poser derrière": "Drop behind",
+  "Regarder derrière": "Look behind",
+  "Pause (course)": "Pause (race)",
+  "Pause, retour": "Pause, back",
+  Pause: "Pause",
+  "Carte de l'île": "Island map",
+  "Menus : choisir, valider, retour": "Menus: choose, confirm, back",
+  Espace: "Space",
+  Échap: "Esc",
+};

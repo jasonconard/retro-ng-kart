@@ -9,6 +9,8 @@ import {
 import { CarnetService, zoneProgress } from "../carnet/carnet.service";
 import { ChallengeService } from "../challenges/challenge.service";
 import { NoticeService } from "../notices/notice.service";
+import { I18nService } from "../../../shared/i18n/i18n.service";
+import { fightTexts } from "./boss-catalog-en";
 import {
   BOSSES,
   BOSSES_STORAGE_KEY,
@@ -70,6 +72,7 @@ export class BossService {
   private readonly carnet = inject(CarnetService);
   private readonly challenges = inject(ChallengeService);
   private readonly notices = inject(NoticeService);
+  private readonly i18n = inject(I18nService);
   private readonly save = signal<BossSave>(BossService.load());
 
   /** Each boss's challenges with a medal (bronze at least) / in all (« 2/3 ») */
@@ -168,12 +171,19 @@ export class BossService {
         continue;
       }
       const count = this.progress()[id];
+      const t = this.i18n.t.bind(this.i18n);
+      const zone = boss.notice?.zone ?? boss.place;
       this.notices.push({
         kind: "boss",
-        eyebrow: `Boss · ${boss.notice?.zone ?? boss.place}${count.total > 0 && count.done === count.total ? ` · défis ${count.done}/${count.total}` : ""}`,
-        name: boss.notice?.title ?? "Un boss vous attend…",
-        line: `${boss.name} · repère sur la carte`,
-        waiting: `Boss : ${boss.name}`,
+        eyebrow:
+          count.total > 0 && count.done === count.total
+            ? t("hud.boss.notice.eyebrowDone", { zone, ...count })
+            : t("hud.boss.notice.eyebrow", { zone }),
+        name:
+          fightTexts(boss, this.i18n.language()).noticeTitle ??
+          t("hud.boss.notice.waits"),
+        line: t("hud.boss.notice.line", { name: boss.name }),
+        waiting: t("hud.boss.notice.waiting", { name: boss.name }),
         time: BOSS_NOTICE_TIME,
       });
     }
@@ -244,12 +254,15 @@ export class BossService {
       ) {
         continue;
       }
+      const t = this.i18n.t.bind(this.i18n);
       this.notices.push({
         kind: "hint",
-        eyebrow: `Boss endormi · défis ${done}/${total}`,
-        name: `Réussis les ${total} défis en bronze`,
-        line: `${boss.notice?.zone ?? boss.place} · pour réveiller le boss`,
-        waiting: `Boss : défis ${done}/${total}`,
+        eyebrow: t("hud.boss.asleep.eyebrow", { done, total }),
+        name: t("hud.boss.asleep.name", { total }),
+        line: t("hud.boss.asleep.line", {
+          zone: boss.notice?.zone ?? boss.place,
+        }),
+        waiting: t("hud.boss.asleep.waiting", { done, total }),
       });
     }
   }

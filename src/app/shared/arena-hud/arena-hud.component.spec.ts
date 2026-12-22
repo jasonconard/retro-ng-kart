@@ -1,4 +1,6 @@
 import { ComponentFixture, TestBed } from "@angular/core/testing";
+import { AudioService } from "../../engine/services/audio.service";
+import { SettingsService } from "../services/settings.service";
 import { ArenaHudComponent } from "./arena-hud.component";
 import { BattleHud, BombHud, VirusHud } from "../../engine/arena/arena-hud";
 
@@ -24,7 +26,9 @@ describe("ArenaHudComponent", () => {
     vi.useFakeTimers();
     await TestBed.configureTestingModule({
       imports: [ArenaHudComponent],
+      providers: [{ provide: AudioService, useValue: { setVolumes: vi.fn() } }],
     }).compileComponents();
+    TestBed.inject(SettingsService).update({ language: "fr" });
     fixture = TestBed.createComponent(ArenaHudComponent);
     element = fixture.nativeElement;
   });

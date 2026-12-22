@@ -27,7 +27,7 @@
   }
   @if (hub.rendererNotice(); as notice) {
     <!-- WebGPU lost: the island back on WebGL, said quietly -->
-    <div class="renderer-notice" role="status">{{ notice }}</div>
+    <div class="renderer-notice" role="status">{{ engineText(notice) }}</div>
   }
 
   <div class="hud">
@@ -44,29 +44,27 @@
           </div>
         }
         <span class="status">
-          <span
-            class="clock"
-            title="[ / ] ou Page préc. / suiv. : une heure de moins / de plus"
-            >{{ hub.hud().clock }}</span
-          >
+          <span class="clock" [title]="'island.hud.clockTitle' | t">{{
+            hub.hud().clock
+          }}</span>
           @if (hub.hud().weather) {
-            <span
-              class="weather"
-              title="N / Maj+N : météo suivante / précédente (test)"
+            <span class="weather" [title]="'island.hud.weatherTitle' | t"
               ><span class="weather-icon" aria-hidden="true">{{
                 hub.hud().weatherIcon
               }}</span
-              ><span class="weather-word">{{ hub.hud().weather }} · </span
+              ><span class="weather-word"
+                >{{ weatherWord(hub.hud().weather) }} · </span
               >{{ hub.hud().temperature }}°</span
             >
             <span
               class="wind"
               [title]="
-                'Vent : ' +
-                hub.hud().wind.word +
-                ', ' +
-                hub.hud().wind.kmh +
-                ' km/h'
+                'island.hud.windTitle'
+                  | t
+                    : {
+                        word: weatherWord(hub.hud().wind.word),
+                        kmh: hub.hud().wind.kmh,
+                      }
               "
             >
               <svg
@@ -86,7 +84,7 @@
               </span>
             </span>
           }
-          <span class="explored" title="Île explorée (carnet)"
+          <span class="explored" [title]="'island.hud.exploredTitle' | t"
             >{{ explored() }} %</span
           >
         </span>
@@ -151,7 +149,7 @@
         class="view-btn"
         type="button"
         data-sfx="none"
-        aria-label="Changer de vue"
+        [attr.aria-label]="'island.hud.changeView' | t"
         (click)="cycleView()"
       >
         <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -165,16 +163,16 @@
       type="button"
       data-sfx="none"
       aria-haspopup="dialog"
-      [attr.aria-label]="isTouchScreen ? 'Pause' : null"
+      [attr.aria-label]="isTouchScreen ? ('pause.title' | t) : null"
       [attr.aria-expanded]="pauseOpen()"
       (click)="openPause()"
     >
       <span class="pause-bars" aria-hidden="true"><i></i><i></i></span>
       @if (carnet.freshCount() > 0) {
-        <i class="fresh-dot" title="Du nouveau dans le carnet"></i>
+        <i class="fresh-dot" [title]="'island.hud.freshTitle' | t"></i>
       }
       <span class="pause-label">{{
-        isTouchScreen || padActive() ? "Pause" : "Échap"
+        (isTouchScreen || padActive() ? "pause.title" : "key.esc") | t
       }}</span>
       @if (padActive()) {
         <app-pad-button glyph="Start" />
@@ -227,7 +225,7 @@
   @if (showMinimap()) {
     <app-hub-minimap
       class="minimap"
-      title="Carte de l'île (M)"
+      [title]="'island.hud.mapTitle' | t"
       (click)="openMapTab()"
     />
     @if (isTouchScreen) {
@@ -288,10 +286,8 @@
       data-sfx="confirm"
       [class.offline]="multi.reconnectUntil() !== null"
       [attr.aria-label]="
-        'Partie en ligne, ' +
-        multi.players().length +
-        ' joueurs, code ' +
-        multi.code()
+        'island.hud.partyLabel'
+          | t: { n: multi.players().length, code: multi.code() }
       "
       (click)="showParty()"
     >
@@ -301,10 +297,15 @@
         }
       </span>
       @if (multi.reconnectUntil() !== null) {
-        Hors ligne ·
+        {{ "pause.onlineNone" | t }} ·
       } @else {
-        {{ multi.players().length }}
-        {{ multi.players().length > 1 ? "joueurs" : "joueur" }} ·
+        {{
+          (multi.players().length > 1
+            ? "island.hud.players"
+            : "island.hud.player"
+          ) | t: { n: multi.players().length }
+        }}
+        ·
       }
       <b>{{ multi.code() }}</b>
     </button>
@@ -346,16 +347,16 @@
         <span class="eyebrow">
           @switch (site.kind) {
             @case ("arena") {
-              Arène
+              {{ "island.map.kind.arena" | t }}
             }
             @case ("village") {
-              Village
+              {{ "island.map.kind.town" | t }}
             }
             @case ("place") {
-              Lieu
+              {{ "island.map.kind.place" | t }}
             }
             @default {
-              Circuit
+              {{ "island.map.kind.circuit" | t }}
             }
           }
         </span>
@@ -365,9 +366,14 @@
         <button class="go" type="button" data-sfx="confirm" (click)="enter()">
           @if (padActive()) {
             <app-pad-button glyph="A" />
-            {{ proposing() ? "proposer" : "jouer" }}
+            {{ (proposing() ? "island.site.propose" : "island.site.play") | t }}
           } @else {
-            Entrée : {{ proposing() ? "proposer à l'hôte" : "jouer" }}
+            {{
+              (proposing()
+                ? "island.site.enterPropose"
+                : "island.site.enterPlay"
+              ) | t
+            }}
           }
         </button>
       }
@@ -379,14 +385,17 @@
         type="button"
         data-sfx="confirm"
         [attr.aria-label]="
-          (proposing() ? 'Proposer : ' : 'Jouer : ') + site.name
+          (proposing() ? 'island.site.proposeLabel' : 'island.site.playLabel')
+            | t: { name: site.name }
         "
         (click)="enter()"
       >
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M7 4l13 8-13 8z" />
         </svg>
-        {{ proposing() ? "Proposer" : "Jouer" }}
+        {{
+          (proposing() ? "island.site.proposeBtn" : "island.site.playBtn") | t
+        }}
       </button>
     }
   }
@@ -412,12 +421,12 @@
     @let load = hub.loadProgress();
     <div class="loading" role="status">
       <div class="load-box">
-        <span class="load-eyebrow">Île n°1</span>
-        <b class="load-title">Chargement de l'île</b>
+        <span class="load-eyebrow">{{ "island.islandOne" | t }}</span>
+        <b class="load-title">{{ "island.load.title" | t }}</b>
         <div
           class="load-bar"
           role="progressbar"
-          aria-label="Chargement de l'île"
+          [attr.aria-label]="'island.load.title' | t"
           aria-valuemin="0"
           aria-valuemax="100"
           [attr.aria-valuenow]="percent(load.value)"
@@ -425,14 +434,14 @@
           <i [style.width.%]="load.value * 100"></i>
         </div>
         <div class="load-step">
-          <span>{{ load.step }}…</span>
+          <span>{{ engineText(load.step) }}…</span>
           <b>{{ percent(load.value) }} %</b>
         </div>
       </div>
     </div>
   }
   @if (hub.error(); as error) {
-    <div class="loading">{{ error }}</div>
+    <div class="loading">{{ engineText(error) }}</div>
   }
 
   @if (showTouch() && !hub.raceResult()) {
@@ -443,7 +452,7 @@
         <button
           class="touch-btn item"
           type="button"
-          aria-label="Objet"
+          [attr.aria-label]="'island.touch.item' | t"
           (touchstart)="itemTouch($event, 'start')"
           (touchmove)="itemTouch($event, 'move')"
           (touchend)="itemTouch($event, 'end')"
@@ -470,7 +479,7 @@
           class="touch-btn emote-btn"
           type="button"
           data-sfx="none"
-          aria-label="Émoticônes"
+          [attr.aria-label]="'island.touch.emotes' | t"
           (pointerdown)="emotes($event, 'press')"
           (pointermove)="emotes($event, 'drag')"
           (pointerup)="emotes($event, 'release')"
@@ -485,24 +494,24 @@
       <button
         class="touch-btn brake"
         type="button"
-        aria-label="Frein"
+        [attr.aria-label]="'island.touch.brakeLabel' | t"
         [class.pushed]="brakeSlid()"
         (touchstart)="touch($event, keys.arrow_down, true)"
         (touchend)="touch($event, keys.arrow_down, false)"
         (touchcancel)="touch($event, keys.arrow_down, false)"
       >
-        FREIN
+        {{ "island.touch.brake" | t }}
       </button>
       <button
         class="touch-btn jump"
         type="button"
-        aria-label="Saut et dérapage"
+        [attr.aria-label]="'island.touch.jumpLabel' | t"
         (touchstart)="touch($event, keys.jump, true)"
         (touchmove)="jumpSlid($event)"
         (touchend)="touch($event, keys.jump, false)"
         (touchcancel)="touch($event, keys.jump, false)"
       >
-        SAUT
+        {{ "island.touch.jump" | t }}
       </button>
     </div>
   }
@@ -553,8 +562,7 @@
       >
         @if (stillRacing(); as names) {
           <p class="scores-note" role="status">
-            {{ names }} roule encore : « Continuer » termine la course pour tout
-            le monde.
+            {{ "island.scores.stillRacing" | t: { names: names } }}
           </p>
         }
       </app-scores>
@@ -569,8 +577,7 @@
       >
         @if (stillRacing(); as names) {
           <p class="scores-note" role="status">
-            {{ names }} joue encore : « Continuer » termine la partie d'arène
-            pour tout le monde.
+            {{ "island.scores.stillPlaying" | t: { names: names } }}
           </p>
         }
       </app-scores>

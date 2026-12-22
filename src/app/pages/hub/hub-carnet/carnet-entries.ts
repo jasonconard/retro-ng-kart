@@ -1,3 +1,4 @@
+import { weatherNameIn } from "../../../engine/hub/weather/hub-weather-catalog";
 import {
   CARNET_BIOMES,
   CARNET_FAUNA_GROUPS,
@@ -72,38 +73,80 @@ export interface CarnetEntry {
 
 const DAY = 86_400_000;
 
-/** « Aujourd'hui », « Hier », « 3 déc. » */
-export function shortDate(at: number, now = Date.now()): string {
-  if (!at) {
-    return "";
-  }
+/** The notebook's dates: in French (the reference) or in English */
+export type CarnetLanguage = "fr" | "en";
+
+/** Days between `at` and `now`, by the calendar (0: today, 1: yesterday) */
+function daysAgo(at: number, now: number): number {
   const day = (t: number) => {
     const d = new Date(t);
     return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
   };
-  const days = Math.round((day(now) - day(at)) / DAY);
-  if (days <= 0) {
-    return "Aujourd'hui";
-  }
-  if (days === 1) {
-    return "Hier";
-  }
-  return new Date(at)
-    .toLocaleDateString("fr-FR", { day: "numeric", month: "short" })
-    .replace(/\.$/, ".");
+  return Math.round((day(now) - day(at)) / DAY);
 }
 
-/** « aujourd'hui à 18:42 », « le 3 déc. à 18:42 » */
-export function longDate(at: number, now = Date.now()): string {
-  const time = new Date(at).toLocaleTimeString("fr-FR", {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-  const date = shortDate(at, now);
-  if (date === "Aujourd'hui") {
-    return `aujourd'hui à ${time}`;
+/** « 3 déc. », « 3 Dec » */
+function dayMonth(at: number, language: CarnetLanguage): string {
+  return new Date(at).toLocaleDateString(
+    language === "en" ? "en-GB" : "fr-FR",
+    { day: "numeric", month: "short" }
+  );
+}
+
+/** « 18:42 » */
+function hourMinute(at: number, language: CarnetLanguage): string {
+  return new Date(at).toLocaleTimeString(
+    language === "en" ? "en-GB" : "fr-FR",
+    {
+      hour: "2-digit",
+      minute: "2-digit",
+    }
+  );
+}
+
+/** « Aujourd'hui », « Hier », « 3 déc. » (« Today », « Yesterday », « 3 Dec ») */
+export function shortDate(
+  at: number,
+  now = Date.now(),
+  language: CarnetLanguage = "fr"
+): string {
+  if (!at) {
+    return "";
   }
-  return date === "Hier" ? `hier à ${time}` : `le ${date} à ${time}`;
+  const days = daysAgo(at, now);
+  if (days <= 0) {
+    return language === "en" ? "Today" : "Aujourd'hui";
+  }
+  if (days === 1) {
+    return language === "en" ? "Yesterday" : "Hier";
+  }
+  return dayMonth(at, language);
+}
+
+/** « aujourd'hui à 18:42 », « le 3 déc. à 18:42 » (« today at 18:42 », « on 3 Dec at 18:42 ») */
+export function longDate(
+  at: number,
+  now = Date.now(),
+  language: CarnetLanguage = "fr"
+): string {
+  const time = hourMinute(at, language);
+  const days = daysAgo(at, now);
+  if (language === "en") {
+    const day =
+      days <= 0
+        ? "today"
+        : days === 1
+          ? "yesterday"
+          : `on ${dayMonth(at, language)}`;
+    return `${day} at ${time}`;
+  }
+  const day =
+    days <= 0
+      ? "aujourd'hui"
+      : days === 1
+        ? "hier"
+        : `le ${dayMonth(at, language)}`;
+  return `${day} à ${time}`;
 }
 
 const REGION_NAMES = new Map(CARNET_REGIONS.map((r) => [r.id, r.name]));
@@ -157,15 +200,28 @@ export function placeEntries(
 /** « Vu le 19 déc. à 23:40 · brume féérique » (the island's clock, its weather) */
 export function seenLine(
   record: { at: number; clock: string; weather: string },
-  now = Date.now()
+  now = Date.now(),
+  language: CarnetLanguage = "fr"
 ): string {
-  const date = shortDate(record.at, now);
-  const words: Record<string, string> = {
-    "Aujourd'hui": "aujourd'hui",
-    Hier: "hier",
-  };
-  const day = words[date] ?? `le ${date}`;
-  const weather = record.weather ? ` · ${record.weather.toLowerCase()}` : "";
+  const days = daysAgo(record.at, now);
+  const weather = record.weather
+    ? ` · ${weatherNameIn(record.weather, language).toLowerCase()}`
+    : "";
+  if (language === "en") {
+    const day =
+      days <= 0
+        ? "today"
+        : days === 1
+          ? "yesterday"
+          : `on ${dayMonth(record.at, language)}`;
+    return `Seen ${day} at ${record.clock}${weather}`;
+  }
+  const day =
+    days <= 0
+      ? "aujourd'hui"
+      : days === 1
+        ? "hier"
+        : `le ${dayMonth(record.at, language)}`;
   return `Vu ${day} à ${record.clock}${weather}`;
 }
 
@@ -179,7 +235,8 @@ export function speciesEntries(
   save: Pick<CarnetSave, "places" | "species">,
   now = Date.now(),
   hints: ReadonlySet<string> = new Set(),
-  photoOf: CarnetPhotoOf = () => null
+  photoOf: CarnetPhotoOf = () => null,
+  language: CarnetLanguage = "fr"
 ): CarnetEntry[] {
   return CARNET_SPECIES.map((species) => {
     const record = save.species[species.id];
@@ -192,7 +249,7 @@ export function speciesEntries(
               : "",
             poem: firstSentence(species.hint ?? ""),
             conditions: species.conditions ?? [],
-            seen: record ? seenLine(record, now) : "",
+            seen: record ? seenLine(record, now, language) : "",
           }
         : undefined;
     return {

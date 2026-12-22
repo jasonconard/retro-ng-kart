@@ -6,6 +6,7 @@ import {
   MenuScreenComponent,
 } from "../../menu/ui/menu-screen.component";
 import { GamepadService } from "../../engine/services/gamepad.service";
+import { AudioService } from "../../engine/services/audio.service";
 import { GameService } from "../../engine/services/game.service";
 import { Racer } from "../../engine/models/racer";
 import { Driver } from "../../engine/models/driver";
@@ -36,7 +37,11 @@ describe("the pad's hints", () => {
   });
 
   it("shows the pad's buttons in the menus' bar while a pad is played with", async () => {
-    TestBed.configureTestingModule({ imports: [HostComponent] });
+    TestBed.configureTestingModule({
+      imports: [HostComponent],
+      // (the keys' names read in the game's language: the settings, without sound)
+      providers: [{ provide: AudioService, useValue: { setVolumes: vi.fn() } }],
+    });
     const fixture = TestBed.createComponent(HostComponent);
     await fixture.whenStable();
     const element: HTMLElement = fixture.nativeElement;

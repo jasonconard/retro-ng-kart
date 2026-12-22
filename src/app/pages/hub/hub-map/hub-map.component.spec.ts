@@ -6,6 +6,7 @@ import {
 } from "../../../engine/hub/prelude/prelude-catalog";
 import { AudioService } from "../../../engine/services/audio.service";
 import { HubMapComponent } from "./hub-map.component";
+import { SettingsService } from "../../../shared/services/settings.service";
 import { HubMapService } from "./hub-map.service";
 
 type Spot = { x: number; y: number } | null;
@@ -53,6 +54,7 @@ describe("HubMapComponent: the island's big map", () => {
   let closed: boolean[];
 
   const create = async () => {
+    TestBed.inject(SettingsService).update({ language: "fr" });
     fixture = TestBed.createComponent(HubMapComponent);
     map = fixture.componentInstance;
     element = fixture.nativeElement;

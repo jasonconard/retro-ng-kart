@@ -21,6 +21,8 @@ import { ControlsService } from "../../../engine/services/controls.service";
 import { HubService } from "../../../engine/hub/hub.service";
 import { photoDate } from "../../../engine/hub/carnet/carnet-photos";
 import { IconComponent } from "../../../menu/ui/icon.component";
+import { weatherNameIn } from "../../../engine/hub/weather/hub-weather-catalog";
+import { I18nService, TranslatePipe } from "../../../shared/i18n/i18n.service";
 import { distanceText } from "../../../shared/speedometer/speedometer";
 import {
   KeyCapComponent,
@@ -58,11 +60,13 @@ export interface CarnetMapTarget {
     PadButtonComponent,
     CarnetPictoComponent,
     NgTemplateOutlet,
+    TranslatePipe,
   ],
 })
 export class CarnetPageComponent {
   private carnet = inject(CarnetService);
   private hub = inject(HubService);
+  private readonly i18n = inject(I18nService);
   readonly padActive = inject(GamepadService).active;
   readonly touch = inject(ControlsService).isTouchDevice;
 
@@ -99,7 +103,7 @@ export class CarnetPageComponent {
   });
   readonly when = computed(() => {
     const record = this.record();
-    return record ? longDate(record.at) : "";
+    return record ? longDate(record.at, Date.now(), this.i18n.language()) : "";
   });
   /**
    * The photo's badge: « Photo du 19 déc. à 23:56 », « Nouvelle photo à ta prochaine
@@ -108,10 +112,28 @@ export class CarnetPageComponent {
   readonly photoBadge = computed(() => {
     const entry = this.entry();
     if (entry.retake) {
-      return "Nouvelle photo à ta prochaine visite";
+      return this.i18n.t("island.carnet.photoNext");
     }
-    return entry.photo && entry.photoAt ? photoDate(entry.photoAt) : "";
+    if (!entry.photo || !entry.photoAt) {
+      return "";
+    }
+    if (this.i18n.language() !== "en") {
+      return photoDate(entry.photoAt);
+    }
+    const at = new Date(entry.photoAt);
+    return this.i18n.t("island.carnet.photoOf", {
+      day: at.toLocaleDateString("en-GB", { day: "numeric", month: "short" }),
+      time: at.toLocaleTimeString("en-GB", {
+        hour: "2-digit",
+        minute: "2-digit",
+      }),
+    });
   });
+
+  /** A weather's name in the language shown */
+  weatherWord(name: string): string {
+    return weatherNameIn(name, this.i18n.language());
+  }
 
   /** « Reprendre la photo »: a new one at the next visit, the old one kept meanwhile */
   retakePhoto() {

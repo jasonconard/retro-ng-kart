@@ -49,7 +49,9 @@ import { GarageBoardComponent } from "./garage-board.component";
         aria-hidden="true">
         @for (hint of garage.hints(); track hint.label) {
           <span
-            ><kbd>{{ hint.key }}</kbd
+            ><kbd>{{
+              hint.key === "Échap" ? ("garage2.key.esc" | t) : hint.key
+            }}</kbd
             >{{ hint.label }}</span
           >
         }

@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject } from "@angular/core";
 import { HintSteleService } from "../../../engine/hub/carnet/hint-steles";
 import { IconComponent } from "../../../menu/ui/icon.component";
+import { TranslatePipe } from "../../../shared/i18n/i18n.service";
 
 /**
  * A hint stele's card (design « 11 · Faune rare, stèles, PNJ », frame « 2 · Stèle
@@ -13,7 +14,7 @@ import { IconComponent } from "../../../menu/ui/icon.component";
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: "app-stele-card",
-  imports: [IconComponent],
+  imports: [IconComponent, TranslatePipe],
   template: `
     @if (steles.card(); as card) {
       <div
@@ -24,7 +25,7 @@ import { IconComponent } from "../../../menu/ui/icon.component";
         animate.leave="stele-out">
         <div class="head">
           <span class="dot"><app-icon name="scroll-text" /></span>
-          <span class="kicker">Stèle d'indice · Animal rare</span>
+          <span class="kicker">{{ "island.stele.kicker" | t }}</span>
         </div>
         <p class="poem">
           @for (line of card.poem.lines; track $index) {
@@ -34,9 +35,9 @@ import { IconComponent } from "../../../menu/ui/icon.component";
         <div class="foot">
           <app-icon name="book-open" />
           @if (card.fresh) {
-            Indice ajouté au carnet · {{ card.poem.name }}
+            {{ "island.stele.added" | t: { name: card.poem.name } }}
           } @else {
-            Indice déjà dans le carnet
+            {{ "island.stele.already" | t }}
           }
         </div>
       </div>

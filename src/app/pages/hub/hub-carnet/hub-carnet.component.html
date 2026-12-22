@@ -27,17 +27,21 @@
         <button
           class="round-btn"
           type="button"
-          aria-label="Retour au menu pause"
+          [attr.aria-label]="'island.carnet.backToPause' | t"
           data-sfx="back"
           (click)="back()"
         >
           <app-icon name="arrow-left" />
         </button>
         <div class="titles">
-          <span class="eyebrow">Carnet de l'île n°1</span>
+          <span class="eyebrow">{{ "island.carnet.eyebrow" | t }}</span>
           <h2 id="carnet-title">{{ sideName() }}</h2>
         </div>
-        <div class="tabs" role="tablist" aria-label="Carnet">
+        <div
+          class="tabs"
+          role="tablist"
+          [attr.aria-label]="'pause.tab.carnet' | t"
+        >
           @if (padActive()) {
             <app-pad-button class="shoulder" glyph="LB" />
           }
@@ -49,9 +53,8 @@
             [attr.aria-selected]="tab() === 'places'"
             (click)="selectTab('places')"
           >
-            Lieux<small
-              >{{ carnet.placesFound() }}/{{ carnet.placesTotal }}</small
-            >
+            {{ "island.carnet.places" | t
+            }}<small>{{ carnet.placesFound() }}/{{ carnet.placesTotal }}</small>
           </button>
           <button
             type="button"
@@ -61,7 +64,8 @@
             [attr.aria-selected]="tab() === 'fauna'"
             (click)="selectTab('fauna')"
           >
-            Animaux<small
+            {{ "island.carnet.animals" | t
+            }}<small
               >{{ carnet.speciesFound() }}/{{ carnet.speciesTotal }}</small
             >
           </button>
@@ -73,7 +77,9 @@
 
       <nav
         class="regions"
-        [attr.aria-label]="tab() === 'places' ? 'Régions' : 'Animaux'"
+        [attr.aria-label]="
+          (tab() === 'places' ? 'ch.regions' : 'island.carnet.animals') | t
+        "
       >
         @for (item of sides(); track item.id) {
           <button
@@ -189,7 +195,7 @@
                 </span>
               }
               @if (entry.fresh) {
-                <span class="new">Nouveau</span>
+                <span class="new">{{ "island.side.new" | t }}</span>
               }
               <span class="card-body">
                 <b class="card-name">{{ entry.found ? entry.name : "???" }}</b>
@@ -206,16 +212,16 @@
               </span>
             </button>
           } @empty {
-            <p class="empty">Rien ici pour l'instant : continue d'explorer.</p>
+            <p class="empty">{{ "island.carnet.empty" | t }}</p>
           }
         </div>
 
         @if (challenge(); as ch) {
           <aside class="challenge">
-            <span class="ch-eyebrow">Défi du carnet</span>
+            <span class="ch-eyebrow">{{ "ch.kind.carnet" | t }}</span>
             <b class="ch-name">{{ ch.name }}</b>
             <p class="ch-text">
-              Découvre les {{ ch.total }} lieux de la région.
+              {{ "island.carnet.challengeText" | t: { n: ch.total } }}
             </p>
             <span class="ch-bar"
               ><i [style.width.%]="(ch.found / ch.total) * 100"></i
@@ -223,10 +229,17 @@
             <span class="ch-reward">
               {{ ch.found }} / {{ ch.total }} ·
               @if (ch.next; as next) {
-                prochaine récompense : médaille {{ next.medal }} à
-                {{ next.goal }} lieux et {{ next.coins }} pièces
+                {{
+                  "island.carnet.nextReward"
+                    | t
+                      : {
+                          medal: next.medal,
+                          goal: next.goal,
+                          coins: next.coins,
+                        }
+                }}
               } @else {
-                médaille d'or gagnée
+                {{ "island.carnet.goldWon" | t }}
               }
             </span>
           </aside>
@@ -235,9 +248,17 @@
 
       <footer class="keys" aria-hidden="true">
         @if (!touch || padActive()) {
-          <span class="key-hint"><app-key-cap key="↵" />Ouvrir</span>
-          <span class="key-hint"><app-key-cap key="Tab" />Lieux / animaux</span>
-          <span class="key-hint"><app-key-cap key="Échap" />Retour</span>
+          <span class="key-hint"
+            ><app-key-cap key="↵" />{{ "pause.hint.open" | t }}</span
+          >
+          <span class="key-hint"
+            ><app-key-cap key="Tab" />{{ "pause.hint.placesAnimals" | t }}</span
+          >
+          <span class="key-hint"
+            ><app-key-cap [key]="'key.esc' | t" />{{
+              "pause.hint.back" | t
+            }}</span
+          >
         }
       </footer>
     </section>

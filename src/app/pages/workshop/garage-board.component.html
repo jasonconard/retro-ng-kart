@@ -28,7 +28,8 @@
       <!-- (on the vehicle: Escape comes back here, said where it shows) -->
       @if (row() !== "pilot") {
         <span class="up-hint" aria-hidden="true"
-          ><kbd>Échap</kbd>{{ "garage.hint.back" | t }}</span
+          ><kbd>{{ "key.esc" | t }}</kbd
+          >{{ "garage.hint.back" | t }}</span
         >
       }
     </h3>
@@ -51,7 +52,10 @@
       <div class="card-name">
         <b>{{ driver().name }}</b>
         @if (card.nickname) {
-          <span>« {{ card.nickname }} » · {{ card.gabarit }}</span>
+          <span
+            >{{ "garage2.nickname" | t: { name: card.nickname } }} ·
+            {{ card.gabarit }}</span
+          >
         }
       </div>
       @if (card.role) {

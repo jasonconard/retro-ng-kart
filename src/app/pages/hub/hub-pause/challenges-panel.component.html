@@ -136,7 +136,7 @@
           >
             <i [style.background]="item.color"></i>
             <span>
-              <b>{{ item.name }}</b>
+              <b>{{ english() ? item.nameEn : item.name }}</b>
               <small>{{
                 challenges.owned().includes(item.id)
                   ? ("ch.owned" | t)

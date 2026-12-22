@@ -1,11 +1,14 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   inject,
   input,
 } from "@angular/core";
 import { GamepadService } from "../../engine/services/gamepad.service";
 import { PAD_MAP } from "../../pages/settings/settings-rows";
+import { EN_KEY_ACTIONS } from "../../pages/settings/settings-rows-en";
+import { I18nService, TranslatePipe } from "../i18n/i18n.service";
 import { PadButtonComponent } from "./pad-key.component";
 
 /**
@@ -15,7 +18,7 @@ import { PadButtonComponent } from "./pad-key.component";
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: "app-pad-help",
-  imports: [PadButtonComponent],
+  imports: [PadButtonComponent, TranslatePipe],
   template: `
     <p
       class="pad-status"
@@ -24,13 +27,11 @@ import { PadButtonComponent } from "./pad-key.component";
       <i aria-hidden="true"></i>
       @if (pad.padId(); as id) {
         <span
-          >Manette : <b>{{ id }}</b> connectée</span
+          >{{ "pad.connected" | t }} <b>{{ id }}</b>
+          {{ "pad.connectedEnd" | t }}</span
         >
       } @else {
-        <span
-          >Aucune manette : connecte-la en Bluetooth, puis appuie sur un
-          bouton</span
-        >
+        <span>{{ "pad.none" | t }}</span>
       }
     </p>
     <div class="pad-map">
@@ -147,7 +148,7 @@ import { PadButtonComponent } from "./pad-key.component";
         </svg>
       }
       <ul class="pad-lines">
-        @for (line of lines; track line.action) {
+        @for (line of lines(); track line.action) {
           <li>
             <span class="pad-buttons">
               @for (glyph of line.buttons; track glyph) {
@@ -256,5 +257,14 @@ export class PadHelpComponent {
   readonly pad = inject(GamepadService);
   /** Without the drawing (the pause menu) */
   readonly compact = input(false);
-  readonly lines = PAD_MAP;
+  private readonly i18n = inject(I18nService);
+  /** The buttons' actions, in the game's language */
+  readonly lines = computed(() =>
+    this.i18n.language() === "en"
+      ? PAD_MAP.map((line) => ({
+          ...line,
+          action: EN_KEY_ACTIONS[line.action] ?? line.action,
+        }))
+      : PAD_MAP
+  );
 }

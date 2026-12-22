@@ -1,90 +1,82 @@
 import { ArenaHudState } from "../../../engine/arena/arena-hud";
 import { ArenaGame } from "../../../engine/models/rules";
 import { ARENA_GAMES } from "../../../menu/catalog";
+import {
+  HudKey,
+  HudParams,
+  HudSaid,
+  hudFr,
+  ordKey,
+} from "../../../shared/i18n/areas/hud-text";
+
+/**
+ * A text of the pause: in French (`text`), and how to say it in the player's language
+ * (`said`, none: the text as it is, a name). `game`: the {game} value, the arena
+ * game's name in the player's language
+ */
+export interface PauseText {
+  text: string;
+  said?: HudSaid & { game?: ArenaGame };
+}
 
 /** A pill of the pause (« 2:14 restantes »), a rule of its reminder: an icon, a text */
-export interface PauseChip {
+export interface PauseChip extends PauseText {
   icon: string;
-  text: string;
 }
 
 /**
  * What the pause shows (the Pencil mock-ups « Pause · en course » and « 9 · Pause en
  * arène »): an eyebrow (« ARÈNE EN PAUSE · BATAILLE »), the place's name, its pills,
- * an arena's reminder of its rules, the note under the buttons
+ * an arena's reminder of its rules, the note under the buttons (their French texts;
+ * `*Said`: how to say them in the player's language, race-pause.component.ts)
  */
 export interface PauseInfo {
   eyebrow: string;
+  eyebrowSaid?: PauseText["said"];
   title: string;
   chips: PauseChip[];
-  recap: { title: string; rules: PauseChip[] } | null;
+  recap: {
+    title: string;
+    titleSaid?: PauseText["said"];
+    rules: PauseChip[];
+  } | null;
   note: string | null;
+  noteSaid?: PauseText["said"];
 }
+
+/** A text of the « hud » part: its French text, its key and values */
+function say(
+  key: HudKey,
+  params?: HudParams,
+  game?: ArenaGame
+): Required<PauseText> {
+  return {
+    text: hudFr(key, game ? { ...params, game: arenaGameName(game) } : params),
+    said: { key, params, ...(game ? { game } : {}) },
+  };
+}
+
+const chip = (icon: string, key: HudKey, params?: HudParams): PauseChip => ({
+  icon,
+  ...say(key, params),
+});
+
+/** A game's three rules (« hud.recap.<game>.1..3 »), their icons */
+const recap = (game: ArenaGame, icons: [string, string, string]) =>
+  icons.map((icon, i) => chip(icon, `hud.recap.${game}.${i + 1}` as HudKey));
 
 /**
  * Each arena game's three rules, as the game plays them (engine/arena/*.ts,
  * hub/race/hub-battle.ts for the battle; the catalog's texts, menu/catalog.ts)
  */
 export const ARENA_RECAPS: Record<ArenaGame, PauseChip[]> = {
-  battle: [
-    { icon: "heart", text: "Chaque objet reçu coûte un cœur" },
-    { icon: "skull", text: "À 0 cœur, K.O. : la partie est finie pour toi" },
-    {
-      icon: "crown",
-      text: "Le dernier en lice gagne, sinon le plus de cœurs",
-    },
-  ],
-  survival: [
-    { icon: "flame", text: "Touché par une météorite : éliminé" },
-    {
-      icon: "target",
-      text: "La zone sûre rétrécit, dehors les météorites te visent",
-    },
-    {
-      icon: "crown",
-      text: "Le dernier en vie gagne, ou les survivants au chrono",
-    },
-  ],
-  bomb: [
-    { icon: "bomb", text: "Gardée 10 s d'affilée, elle explose : fini" },
-    { icon: "zap", text: "Percute un kart pour lui passer la bombe" },
-    { icon: "timer", text: "Le moins de temps avec la bombe gagne" },
-  ],
-  virus: [
-    {
-      icon: "biohazard",
-      text: "Touché par un contaminé, tu deviens des leurs",
-    },
-    {
-      icon: "flask-conical",
-      text: "Sa potion laisse une flaque verte : rouler dedans contamine",
-    },
-    {
-      icon: "carrot",
-      text: "Sain, tes boîtes donnent un boost : reste sain jusqu'au chrono",
-    },
-  ],
-  zone: [
-    { icon: "target", text: "Une zone apparaît, le premier dedans marque" },
-    { icon: "trophy", text: "5 points pour gagner" },
-    { icon: "timer", text: "Au chrono, le plus de points gagne" },
-  ],
-  flag: [
-    {
-      icon: "flag",
-      text: "Ramène le drapeau rouge à ta base, le tien à sa place",
-    },
-    { icon: "zap", text: "Touché ou percuté par un rouge : tu le lâches" },
-    { icon: "trophy", text: "3 prises pour gagner, sinon le plus de prises" },
-  ],
-  paint: [
-    { icon: "paint-roller", text: "Ton kart et tes objets peignent le sol" },
-    {
-      icon: "zap",
-      text: "Plus vite sur ta couleur, ralenti sur celle des rouges",
-    },
-    { icon: "trophy", text: "Au chrono, la plus grande surface gagne" },
-  ],
+  battle: recap("battle", ["heart", "skull", "crown"]),
+  survival: recap("survival", ["flame", "target", "crown"]),
+  bomb: recap("bomb", ["bomb", "zap", "timer"]),
+  virus: recap("virus", ["biohazard", "flask-conical", "carrot"]),
+  zone: recap("zone", ["target", "trophy", "timer"]),
+  flag: recap("flag", ["flag", "zap", "trophy"]),
+  paint: recap("paint", ["paint-roller", "zap", "trophy"]),
 };
 
 /** The game's name, as the catalog has it (« Bataille ») */
@@ -98,81 +90,84 @@ function clock(seconds: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
-const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? "s" : ""}`;
+/** « 1 cœur », « 3 cœurs »: its key's « .one » or « .many » */
+const counted = (n: number, key: string) =>
+  `${key}.${n > 1 ? "many" : "one"}` as HudKey;
+
+/** « 4e sur 8 » */
+const placeKey = (n: number) => `hud.pause.place.${n <= 3 ? n : "n"}` as HudKey;
 
 /** What counts in the game, as pills (its HUD's state: nothing computed apart) */
 function arenaChips(state: ArenaHudState | null): PauseChip[] {
   switch (state?.game) {
     case "battle":
       return [
-        { icon: "users", text: `${state.left} en lice` },
-        { icon: "heart", text: plural(state.hearts, "cœur") },
+        chip("users", "hud.pause.inPlay", { n: state.left }),
+        chip("heart", counted(state.hearts, "hud.pause.hearts"), {
+          n: state.hearts,
+        }),
       ];
     case "survival":
       return [
-        { icon: "users", text: `${state.left} en lice` },
-        {
-          icon: "target",
-          text: state.outside ? "Hors de la zone !" : "Dans la zone",
-        },
+        chip("users", "hud.pause.inPlay", { n: state.left }),
+        chip(
+          "target",
+          state.outside ? "hud.pause.outside" : "hud.pause.inside"
+        ),
       ];
     case "bomb": {
       const mine = state.times.find((kart) => kart.isPlayer)?.ms ?? 0;
       const holder = state.holder;
       return [
-        {
-          icon: "bomb",
-          text: holder
-            ? holder.isPlayer
-              ? "Tu as la bombe !"
-              : `Bombe : ${holder.name.split(" ")[0]}`
-            : "Bombe pas encore donnée",
-        },
-        {
-          icon: "timer",
-          text: `${(mine / 1000).toFixed(1).replace(".", ",")} s avec`,
-        },
+        holder
+          ? holder.isPlayer
+            ? chip("bomb", "hud.pause.bombMine")
+            : chip("bomb", "hud.pause.bombAt", {
+                name: holder.name.split(" ")[0],
+              })
+          : chip("bomb", "hud.pause.bombNotYet"),
+        chip("timer", "hud.pause.bombTime", {
+          s: (mine / 1000).toFixed(1).replace(".", ","),
+        }),
       ];
     }
     case "virus":
       return [
-        {
-          icon: "users",
-          text: `${state.healthy} sain${state.healthy > 1 ? "s" : ""} sur ${state.total}`,
-        },
-        {
-          icon: "biohazard",
-          text: state.infected ? "Contaminé" : "Tu es sain",
-        },
+        chip("users", counted(state.healthy, "hud.pause.healthy"), {
+          n: state.healthy,
+          total: state.total,
+        }),
+        chip(
+          "biohazard",
+          state.infected ? "hud.pause.infected" : "hud.pause.healthyMe"
+        ),
       ];
     case "zone": {
       const rank = state.scores.findIndex((kart) => kart.isPlayer);
       const mine = state.scores[rank]?.points ?? 0;
       return [
-        {
-          icon: "target",
-          text: `${plural(mine, "point")} sur ${state.target}`,
-        },
-        { icon: "trophy", text: `${rank + 1 === 1 ? "1er" : `${rank + 1}e`}` },
+        chip("target", counted(mine, "hud.pause.points"), {
+          n: mine,
+          target: state.target,
+        }),
+        chip("trophy", ordKey(rank + 1), { n: rank + 1 }),
       ];
     }
     case "flag":
       return [
-        {
-          icon: "flag",
-          text: `Bleus ${state.scores[0]} – ${state.scores[1]} Rouges`,
-        },
-        ...(state.carrying
-          ? [{ icon: "flag", text: "Tu portes le drapeau" }]
-          : []),
+        chip("flag", "hud.pause.flagScore", {
+          blues: state.scores[0],
+          reds: state.scores[1],
+        }),
+        ...(state.carrying ? [chip("flag", "hud.pause.flagCarry")] : []),
       ];
     case "paint":
       return [
-        {
-          icon: "paint-roller",
-          text: `Bleus ${state.shares[0]} % – ${state.shares[1]} % Rouges`,
-        },
-        { icon: "brush", text: `Tu as peint ${state.mine} % de l'arène` },
+        chip("paint-roller", "hud.pause.paintScore", {
+          blues: state.shares[0],
+          reds: state.shares[1],
+        }),
+        chip("brush", "hud.pause.paintMine", { n: state.mine }),
       ];
     default:
       return [];
@@ -180,13 +175,11 @@ function arenaChips(state: ArenaHudState | null): PauseChip[] {
 }
 
 /** Giving up an arena's game: what it does (`together`: an online party's game) */
-const ARENA_GIVE_UP = {
-  island:
-    "Abandonner : le dôme se retire, tu reprends l'île sur place. La partie ne compte pas.",
-  apart: "Abandonner : tu reviens sur l'île. La partie ne compte pas.",
-  host: "Abandonner : la partie d'arène s'arrête pour tout le monde.",
-  guest:
-    "Abandonner : tu reprends l'île sur place, la partie d'arène continue pour les autres.",
+const ARENA_GIVE_UP: Record<"island" | "apart" | "host" | "guest", HudKey> = {
+  island: "hud.pause.giveUp.island",
+  apart: "hud.pause.giveUp.apart",
+  host: "hud.pause.giveUp.host",
+  guest: "hud.pause.giveUp.guest",
 };
 
 /**
@@ -203,18 +196,28 @@ export function arenaPauseInfo(
   island: boolean,
   together: "none" | "host" | "guest" = "none"
 ): PauseInfo {
-  const name = arenaGameName(game);
   const chips = arenaChips(state);
   const where = island ? "island" : "apart";
   if (timeLeft !== null && timeLeft > 0) {
-    chips.unshift({ icon: "timer", text: `${clock(timeLeft)} restantes` });
+    chips.unshift(
+      chip("timer", "hud.pause.timeLeft", { time: clock(timeLeft) })
+    );
   }
+  const eyebrow = say("hud.pause.arenaEyebrow", {}, game);
+  const recapTitle = say("hud.pause.recap", {}, game);
+  const note = say(ARENA_GIVE_UP[together === "none" ? where : together]);
   return {
-    eyebrow: `Arène en pause · ${name}`,
+    eyebrow: eyebrow.text,
+    eyebrowSaid: eyebrow.said,
     title: arena,
     chips,
-    recap: { title: `Rappel · ${name}`, rules: ARENA_RECAPS[game] },
-    note: ARENA_GIVE_UP[together === "none" ? where : together],
+    recap: {
+      title: recapTitle.text,
+      titleSaid: recapTitle.said,
+      rules: ARENA_RECAPS[game],
+    },
+    note: note.text,
+    noteSaid: note.said,
   };
 }
 
@@ -228,25 +231,32 @@ export function racePauseInfo(race: {
   /** The race's time (s), null: not shown */
   time: number | null;
   note: string | null;
+  /** The note in the player's language (none: the note as it is) */
+  noteSaid?: HudSaid;
 }): PauseInfo {
   const chips: PauseChip[] = [
-    { icon: "flag", text: `Tour ${race.lap}/${race.laps}` },
+    chip("flag", "hud.pause.lap", { lap: race.lap, laps: race.laps }),
   ];
   if (race.count > 1) {
-    chips.push({
-      icon: "trophy",
-      text: `${race.position === 1 ? "1er" : `${race.position}e`} sur ${race.count}`,
-    });
+    chips.push(
+      chip("trophy", placeKey(race.position), {
+        n: race.position,
+        count: race.count,
+      })
+    );
   }
   if (race.time !== null) {
     chips.push({ icon: "timer", text: raceTime(race.time) });
   }
+  const eyebrow = say("hud.pause.raceEyebrow");
   return {
-    eyebrow: "Course en pause",
+    eyebrow: eyebrow.text,
+    eyebrowSaid: eyebrow.said,
     title: race.name,
     chips,
     recap: null,
     note: race.note,
+    ...(race.noteSaid ? { noteSaid: race.noteSaid } : {}),
   };
 }
 

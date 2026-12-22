@@ -1,3 +1,6 @@
+import type { Language } from "../services/settings.service";
+import { EN_HELP_TIPS } from "./help-tips-en";
+
 /*
  * The help screen's game tips (Options → Aide → Astuces de jeu). A new tip: add an
  * entry to HELP_TIPS (its place in the list is its place on screen); `isNew` puts
@@ -129,3 +132,48 @@ export const HELP_TIPS: HelpTip[] = [
     ],
   },
 ];
+
+/** The tips' levels in English */
+export const HELP_TIP_LEVELS_EN: Record<HelpTipLevel, string> = {
+  beginner: "Beginner",
+  advanced: "Advanced",
+};
+
+/** The tips in English: each French tip with its English texts (help-tips-en.ts) */
+export const HELP_TIPS_EN: HelpTip[] = HELP_TIPS.map((tip) => {
+  const en = EN_HELP_TIPS[tip.id];
+  return {
+    ...tip,
+    title: en?.title ?? tip.title,
+    summary: en?.summary ?? tip.summary,
+    steps: en?.steps ?? tip.steps,
+    tips: en?.tips ?? tip.tips,
+    legend:
+      tip.legend && en?.legend
+        ? {
+            ...tip.legend,
+            title: en.legend.title,
+            entries: tip.legend.entries.map((entry, i) => ({
+              ...entry,
+              ...en.legend!.entries[i],
+            })),
+          }
+        : tip.legend,
+    illustration:
+      tip.illustration && en?.caption
+        ? { ...tip.illustration, caption: en.caption }
+        : tip.illustration,
+  };
+});
+
+/** The tips in the game's language */
+export function helpTips(language: Language): HelpTip[] {
+  return language === "en" ? HELP_TIPS_EN : HELP_TIPS;
+}
+
+/** The tips' levels in the game's language */
+export function helpTipLevels(
+  language: Language
+): Record<HelpTipLevel, string> {
+  return language === "en" ? HELP_TIP_LEVELS_EN : HELP_TIP_LEVELS;
+}

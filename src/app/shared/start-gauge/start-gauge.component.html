@@ -8,10 +8,10 @@
     >
       @if (countdown() !== null) {
         <span class="pop" [kartReplayAnimation]="countdown()">
-          {{ countdown() === 0 ? "GO !" : countdown() }}
+          {{ countdown() === 0 ? ("hud.start.go" | t) : countdown() }}
         </span>
       } @else {
-        <span aria-hidden="true">GO !</span>
+        <span aria-hidden="true">{{ "hud.start.go" | t }}</span>
       }
     </div>
     @if (gauge(); as g) {
@@ -19,13 +19,13 @@
         <div
           class="gauge"
           role="meter"
-          aria-label="Jauge de départ"
+          [attr.aria-label]="'hud.start.gauge' | t"
           [attr.aria-valuenow]="g.level"
           aria-valuemin="0"
           aria-valuemax="1"
         >
-          <span class="hint long">Maintiens l'accélération</span>
-          <span class="hint short">Accélère !</span>
+          <span class="hint long">{{ "hud.start.holdLong" | t }}</span>
+          <span class="hint short">{{ "hud.start.holdShort" | t }}</span>
           <div class="track">
             @for (z of zones; track z.zone) {
               <i
@@ -44,7 +44,7 @@
             ><svg viewBox="0 0 24 24">
               <path [attr.d]="icons[r === 'normal' ? 'good' : r]" /></svg
           ></span>
-          <span class="label">{{ labels[r] }}</span>
+          <span class="label">{{ labels[r] | t }}</span>
         </div>
       }
     }

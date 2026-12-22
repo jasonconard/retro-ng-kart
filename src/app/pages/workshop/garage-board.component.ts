@@ -19,6 +19,7 @@ import {
   EFFECTS,
   EFFECT_COLORS,
   EffectId,
+  EffectInfo,
   GaragePart,
   PILOT_BIOS,
   STATS,
@@ -26,6 +27,13 @@ import {
   TYRES,
   VEHICLES,
 } from "../../menu/catalog";
+import {
+  DIFFICULTY_NAMES_EN,
+  EFFECTS_EN,
+  NICKNAMES_EN,
+  PARTS_EN,
+  TALENTS_EN,
+} from "../../menu/catalog-en";
 import { MenuStateService, STAT_LIMIT } from "../../menu/menu-state.service";
 import { IconComponent } from "../../menu/ui/icon.component";
 import { KartShowroomComponent } from "../../menu/ui/kart-showroom.component";
@@ -141,7 +149,17 @@ export class GarageBoardComponent {
 
   readonly drivers = inject(DriverService).drivers;
   readonly driver = this.state.driver;
-  readonly effects = EFFECTS;
+  /** The game in English: the catalogue's texts from catalog-en.ts */
+  private readonly english = computed(() => this.i18n.language() === "en");
+  /** The effects, their name and description in the game's language */
+  private readonly shownEffects = computed<EffectInfo[]>(() =>
+    this.english()
+      ? EFFECTS.map((fx) => ({ ...fx, ...EFFECTS_EN[fx.id] }))
+      : EFFECTS
+  );
+  get effects(): EffectInfo[] {
+    return this.shownEffects();
+  }
   /** The effects' colours: the garage's, then the cosmetics bought with the coins */
   readonly colors = computed(() => [
     ...EFFECT_COLORS,
@@ -205,10 +223,11 @@ export class GarageBoardComponent {
     const bio = PILOT_BIOS[id];
     const gabarit = pilotLook(id).gabarit;
     return {
-      nickname: bio?.nickname ?? "",
+      nickname:
+        (this.english() ? NICKNAMES_EN[id] : null) ?? bio?.nickname ?? "",
       role: bio ? (this.i18n.language() === "en" ? bio.roleEn : bio.role) : "",
       gabarit: this.i18n.t(`garage.gabarit.${gabarit}` as TextKey),
-      talent: TALENTS[id] ?? null,
+      talent: (this.english() ? TALENTS_EN[id] : null) ?? TALENTS[id] ?? null,
     };
   });
 
@@ -235,7 +254,8 @@ export class GarageBoardComponent {
         row,
         label,
         icon: current.icon,
-        name: current.name,
+        name:
+          (this.english() ? PARTS_EN[current.id]?.name : null) ?? current.name,
         position: `${index + 1}/${list.length}`,
       };
     };
@@ -243,6 +263,9 @@ export class GarageBoardComponent {
       0,
       DIFFICULTIES.findIndex((d) => d.id === this.state.difficultyId())
     );
+    const ccName =
+      (this.english() ? DIFFICULTY_NAMES_EN[DIFFICULTIES[cc].id] : null) ??
+      DIFFICULTIES[cc].name;
     return [
       line("vehicle", "garage.vehicle", VEHICLES, this.state.vehicle()),
       line("tyres", "garage.tyres", TYRES, this.state.tyres()),
@@ -257,7 +280,7 @@ export class GarageBoardComponent {
         row: "cc",
         label: "garage.ccRow",
         icon: "gauge",
-        name: `${DIFFICULTIES[cc].label} · ${DIFFICULTIES[cc].name}`,
+        name: `${DIFFICULTIES[cc].label} · ${ccName}`,
         position: `${cc + 1}/${DIFFICULTIES.length}`,
       },
     ];

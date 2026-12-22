@@ -20,6 +20,8 @@ import {
 } from "../../engine/arena/arena-hud";
 import { IconComponent } from "../../menu/ui/icon.component";
 import { HeartsArcComponent } from "../hearts-arc/hearts-arc.component";
+import { I18nService, TranslatePipe } from "../i18n/i18n.service";
+import type { HudTr } from "../i18n/areas/hud-text";
 import {
   ANNOUNCE_TIME,
   Announcement,
@@ -65,7 +67,7 @@ function podium<T extends ArenaHudKart>(rows: T[]): (T & { rank: number })[] {
   selector: "app-arena-hud",
   templateUrl: "./arena-hud.component.html",
   styleUrls: ["./arena-hud.component.scss"],
-  imports: [IconComponent, HeartsArcComponent],
+  imports: [IconComponent, HeartsArcComponent, TranslatePipe],
   host: {
     "[class]": "'game-' + (state()?.game ?? 'none')",
     "[class.items]": "items()",
@@ -73,6 +75,10 @@ function podium<T extends ArenaHudKart>(rows: T[]): (T & { rank: number })[] {
   },
 })
 export class ArenaHudComponent {
+  private readonly i18n = inject(I18nService);
+  /** The announcements' texts in the player's language */
+  private readonly tr: HudTr = (key, params) => this.i18n.t(key, params);
+
   readonly state = input<ArenaHudState | null>(null);
   /** Seconds left (null: no time limit) */
   readonly timeLeft = input<number | null>(null);
@@ -102,7 +108,9 @@ export class ArenaHudComponent {
   /** Under the timer: the news, else the game's lasting state */
   readonly line = computed(() => {
     const state = this.state();
-    return this.news() ?? (state ? standing(state, this.time()) : null);
+    return (
+      this.news() ?? (state ? standing(state, this.time(), this.tr) : null)
+    );
   });
   readonly lines = computed(() => {
     const line = this.line();
@@ -209,7 +217,9 @@ export class ArenaHudComponent {
 
   /** A kart's short name on a board (« Toi », « Rex ») */
   short(kart: ArenaHudKart): string {
-    return kart.isPlayer ? "Toi" : kart.name.split(" ")[0];
+    return kart.isPlayer
+      ? this.i18n.t("hud.arena.you")
+      : kart.name.split(" ")[0];
   }
 
   markIcon(mark: ArenaMarker): string {
@@ -225,6 +235,24 @@ export class ArenaHudComponent {
     }
   }
 
+  /**
+   * A mark's label (« Ta base · 12 m »: its base's words in the player's language;
+   * flag.ts writes them in French)
+   */
+  markLabel(mark: ArenaMarker): string {
+    if (mark.kind !== "base") {
+      return mark.label;
+    }
+    const [, distance] = mark.label.split(" · ");
+    const base = this.i18n.t("hud.arena.yourBase");
+    return distance ? `${base} · ${distance}` : base;
+  }
+
+  /** The distance of a base's mark (« 12 m ») */
+  markDistance(mark: ArenaMarker): string {
+    return mark.label.split(" · ")[1] ?? "";
+  }
+
   ms(ms: number): string {
     return `${seconds(ms)} s`;
   }
@@ -237,7 +265,7 @@ export class ArenaHudComponent {
       this.news.set(null);
       return;
     }
-    const news = announce(prev, state);
+    const news = announce(prev, state, this.tr);
     if (!news || news.id === this.news()?.id) {
       return;
     }

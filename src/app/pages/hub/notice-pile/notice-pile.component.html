@@ -8,15 +8,15 @@
     <div class="body">
       <span class="dot"><app-icon [name]="icon(notice)" /></span>
       <span class="texts">
-        <span class="kicker">{{ notice.eyebrow }}</span>
+        <span class="kicker">{{ say(notice.eyebrow) }}</span>
         <span class="name-row">
-          <b class="name">{{ notice.name }}</b>
+          <b class="name">{{ say(notice.name) }}</b>
           @if (notice.gain) {
             <span class="gain">+{{ notice.gain }}</span>
           }
         </span>
         @if (notice.line; as line) {
-          <span class="line"><app-icon name="map-pin" />{{ line }}</span>
+          <span class="line"><app-icon name="map-pin" />{{ say(line) }}</span>
         }
         @if (notice.zone; as zone) {
           <span class="zone">
@@ -28,12 +28,12 @@
               @for (
                 count of [
                   {
-                    label: "Lieux",
+                    label: ("island.notice.places" | t),
                     value: zone.places,
                     fresh: zone.fresh === "places",
                   },
                   {
-                    label: "Animaux",
+                    label: ("island.notice.animals" | t),
                     value: zone.animals,
                     fresh: zone.fresh === "animals",
                   },
@@ -78,9 +78,11 @@
     <div class="body">
       <span class="dot"><app-icon [name]="icon(next)" /></span>
       <span class="texts">
-        <span class="kicker">En attente · {{ notices.waitingCount() }}</span>
+        <span class="kicker">{{
+          "island.notice.waiting" | t: { n: notices.waitingCount() }
+        }}</span>
         <span class="name-row">
-          <b class="name">{{ next.waiting }}</b>
+          <b class="name">{{ say(next.waiting) }}</b>
         </span>
       </span>
     </div>

@@ -7,12 +7,25 @@ import {
 import { ReplayAnimationDirective } from "../directives/replay-animation.directive";
 import {
   START_GOOD_FROM,
-  START_LABELS,
   START_STALL_FROM,
   START_TURBO_FROM,
   StartHud,
+  StartResult,
   startZone,
 } from "../../engine/race/start-gauge";
+import { TranslatePipe } from "../i18n/i18n.service";
+import type { HudKey } from "../i18n/areas/hud-text";
+
+/**
+ * The label shown at GO (start-gauge.ts START_LABELS), in the player's language (a
+ * plain start: none shown)
+ */
+const LABELS: Record<StartResult, HudKey> = {
+  normal: "hud.start.good",
+  good: "hud.start.good",
+  turbo: "hud.start.turbo",
+  stall: "hud.start.stall",
+};
 
 /** The gauge's zones, left to right: their class, where they start and end (0..1) */
 const ZONES = [
@@ -39,7 +52,7 @@ const ICONS = {
 @Component({
   selector: "app-start-gauge",
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReplayAnimationDirective],
+  imports: [ReplayAnimationDirective, TranslatePipe],
   templateUrl: "./start-gauge.component.html",
   styleUrl: "./start-gauge.component.scss",
 })
@@ -50,7 +63,7 @@ export class StartGaugeComponent {
 
   readonly zones = ZONES;
   readonly icons = ICONS;
-  readonly labels = START_LABELS;
+  readonly labels = LABELS;
   /** The zone under the cursor (lit, the others dimmed) */
   readonly zone = computed(() => {
     const level = this.gauge()?.level;
