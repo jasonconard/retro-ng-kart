@@ -227,6 +227,10 @@ WET_VARIANTS = {"valhallaprop": 64 | 128 | 256,
 #: (`valhallaprop` 1, 2, 4, 8, 16: Valhalla's crater's low walls, braziers, dragon
 #: posts and banners at its track's edge, valhalla_decor.py; 128: its bridges' spans)
 ON_ROAD_VARIANTS = {"potageprop": 8 | 16 | 32,
+                    # (le palais de la Soirée de Gala : ses portes, son toit, ses
+                    # verrières, ses lustres et ses guirlandes au-dessus de la piste,
+                    # gala_palace.py)
+                    "palaisprop": 2 | 8 | 16 | 32 | 2048,
                     # (Gorge rouage's pipes' gantries over its track, their valve's
                     # steam: gorge_machines.py GANTRY, S_GANTRY)
                     "gorgeworks": 4096, "gorgesteam": 128,
@@ -1112,6 +1116,10 @@ def main():
     # circuit_races.py check) : sa ligne, ses points de passage, ses boîtes, son dôme
     from robot_factory import check as check_factory_race
     report["factory race"] = check_factory_race(base)[1]
+    # La Soirée de Gala (gala_palace.py, ses problèmes avec ceux des courses) : sa
+    # ligne, ses points de passage, ses boîtes, son dôme
+    from gala_palace import check as check_gala_race
+    report["gala race"] = check_gala_race(base)[1]
     # Gorge rouage's machinery, stands and shortcut (gorge_works.py): its pieces on
     # dry ground off the track (the wheels in the water), its planks level with the
     # lacets, carried by their wheel

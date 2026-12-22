@@ -83,17 +83,8 @@ SPECS = [
                    "floating": True, "clearance": 70}],
         "lighting": night(0.75, "#b090d0", "#ff7ad8", sky=0.8, head=14),
     },
-    {
-        "id": "gala", "name": "Soirée de Gala", "theme": "gala", "kind": "walls",
-        "half": 46, "sky": "#0a0a24",
-        "centerline": [(5, 5), (16, 5), (16, 14), (28, 14), (28, 5), (35, 5), (35, 35),
-                       (24, 35), (24, 24), (14, 24), (14, 35), (5, 35)],
-        "track_crop": (0.35, 0, 0.65, 1),
-        "regions": [{"rect": (21 * T, 0, 40 * T, 40 * T), "track": "track2", "facade": "wall2"}],
-        "heights": [56, 64],
-        "lamp": lamp("lantern"),
-        "lighting": night(0.5, "#6a6aa8", "#ffd47a", sky=0.6),
-    },
+    # (« Soirée de Gala » : courue dans son palais et son jardin sur l'île depuis
+    # 2026-12-22, tools/hub/gala_palace.py ; sa carte à part supprimée)
     {
         "id": "soup-forest", "name": "Forêt Potage", "theme": "forest", "kind": "open",
         "half": 46, "sky": "#7fc6a4",

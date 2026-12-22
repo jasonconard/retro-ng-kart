@@ -2234,6 +2234,12 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
    * travées du toit en sheds, le pont roulant, le portique de scan, la chaîne de
    * montage : PARTS, ses variantes, un maillage chacune (usinePropParts, SPLIT_VARIANTS) */
   usineprop: () => undefined,
+  /** La Soirée de Gala (gala_palace.py) : les murs, les portes, les pavillons, les
+   * toits, la verrière, les lustres, les tables, les garde-corps, l'escalier, les
+   * gloriettes, la colonnade, les guirlandes, les bassins, la cloison, les serveurs,
+   * les danseurs : PARTS, ses variantes, un maillage chacune (palaisPropParts,
+   * SPLIT_VARIANTS) */
+  palaisprop: () => undefined,
   // ---- The talking characters (tools/hub/npcs.py, hub-talk.ts) ----
   /** Vieux Brumaire, the sakura hills' old villager: straw hat, white beard, blue
    * tunic, his staff (~9.6 high): villager() */
@@ -16981,6 +16987,7 @@ const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   lavaworks: (b, part) => lavaWorksParts(b, part),
   lavaprop: (b, part) => lavaPropParts(b, part),
   usineprop: (b, part) => usinePropParts(b, part),
+  palaisprop: (b, part) => palaisPropParts(b, part),
   potager: potagerParts,
 };
 
@@ -17284,6 +17291,12 @@ const FAR_MODELS: Record<
   usineprop: {
     model: () => undefined,
     parts: (b, part) => usinePropParts(b, part, true),
+  },
+  // (le palais de la Soirée de Gala : ses murs, ses portes, ses pavillons, ses toits
+  // et sa verrière seuls, sans moulures ; le reste pas dessiné de loin)
+  palaisprop: {
+    model: () => undefined,
+    parts: (b, part) => palaisPropParts(b, part, true),
   },
   castlekeep: {
     model: () => undefined,
@@ -20380,6 +20393,594 @@ export const USINE = {
   line: { half: 20, width: 5, top: 7 },
 } as const;
 
+// ---- La Soirée de Gala : le palais, son jardin et leurs pièces (tools/hub/gala_palace.py) ----
+
+const PL_STONE = "#efe3c8";
+const PL_STONE_SHADE = "#d9c9a6";
+const PL_TRIM = "#fbf6ea";
+const PL_SLATE = "#4f5d78";
+const PL_SLATE_DARK = "#3e4a62";
+const PL_GOLD = "#e0b44a";
+const PL_GOLD_DARK = "#b48a2c";
+const PL_PANEL = "#f3e9d2";
+const PL_PANEL_DARK = "#c9b48c";
+const PL_MIRROR = "#d6ecf4";
+const PL_CEILING = "#f6efdc";
+const PL_GLASS = "#a8d8ee";
+const PL_IRON = "#2c2e36";
+const PL_CLOTH = "#fbfaf4";
+const PL_VELVET = "#a8202e";
+const PL_CARPET = "#b21e28";
+const PL_CRYSTAL = "#e8f6ff";
+const PL_SUIT = "#23232b";
+const PL_SHIRT = "#f4f2ec";
+const PL_SKIN = "#e8b894";
+const PL_GOWNS = ["#c8264a", "#3a6ad0", "#e0b44a", "#7a3aa8"];
+const PL_BULBS = ["#ffd27a", "#ff9a5a", "#fff0b8", "#ff7aa0"];
+
+/**
+ * The gala's palace and garden pieces (`palaisprop`, model units, a map px each 1.5 at
+ * scale 100, laid at 100), one mesh each (SPLIT_VARIANTS), their front +y: the
+ * variants' bits; a wall's section (its half length along x, its façade's height, its
+ * mansard's top, its half thickness), a door's opening (its height), a corner
+ * pavilion's half side and height, a roof bay's half extents (its ceiling at the
+ * mansard's top), a garden's colonnade section (half its length)
+ */
+export const PALAIS = {
+  bits: {
+    wall: 1,
+    door: 2,
+    corner: 4,
+    roof: 8,
+    glass: 16,
+    chandelier: 32,
+    table: 64,
+    rail: 128,
+    stair: 256,
+    gloriette: 512,
+    colonnade: 1024,
+    garland: 2048,
+    basin: 4096,
+    partition: 8192,
+    waiter: 16_384,
+    dancers: 32_768,
+  },
+  wall: { half: 20, height: 40, top: 50, thick: 1.5 },
+  door: { height: 26 },
+  corner: { half: 8, height: 54 },
+  roof: { half: [40, 35] },
+  colonnade: { half: 23 },
+} as const;
+
+/**
+ * A section of a wing's wall along x (± PALAIS.wall.half), its outside +y: cream
+ * stone over a plinth, tall arched windows on the ground floor and windows above (lit
+ * at night), pilasters, a cornice, the slate mansard leaning in with its dormer;
+ * inside, cream panelling in gilded frames, a mirror between them, the cove up to
+ * the ceiling. A door (`door`): the same over a monumental opening (the track goes
+ * through), its gilded arch
+ */
+function palaisWall(b: LowPolyBuilder, far: boolean, door: boolean) {
+  const { half, height, top, thick } = PALAIS.wall;
+  const open = door ? PALAIS.door.height : 0;
+  b.box([0, 0, open], half * 2, thick * 2, height - open, 0, PL_STONE);
+  // (the mansard: leaning in from the cornice to the ceiling's height)
+  quad(
+    b,
+    [-half, thick + 0.6, height],
+    [half, thick + 0.6, height],
+    [half, -thick - 9, top],
+    [-half, -thick - 9, top],
+    PL_SLATE,
+    false,
+    true
+  );
+  if (!far) {
+    // (inside: the cove under it, cream, up to the ceiling)
+    quad(
+      b,
+      [half, -thick - 0.1, height - 0.6],
+      [-half, -thick - 0.1, height - 0.6],
+      [-half, -thick - 9.2, top - 0.5],
+      [half, -thick - 9.2, top - 0.5],
+      PL_CEILING,
+      true
+    );
+  }
+  if (door) {
+    // (the opening's gilded arch, on both faces)
+    for (const y of [thick + 0.1, -thick - 0.1]) {
+      quad(
+        b,
+        [-half, y, open],
+        [half, y, open],
+        [half, y, open + 2],
+        [-half, y, open + 2],
+        PL_GOLD
+      );
+    }
+  } else {
+    b.box([0, 0, 0], half * 2 + 0.2, thick * 2 + 1, 3, 0, PL_STONE_SHADE);
+  }
+  // (the windows: the ground floor's tall ones, the first floor's; lit at night)
+  for (const x of [-10, 10]) {
+    if (!door) {
+      quad(
+        b,
+        [x - 3.6, thick + 0.08, 6],
+        [x + 3.6, thick + 0.08, 6],
+        [x + 3.6, thick + 0.08, 20],
+        [x - 3.6, thick + 0.08, 20],
+        LIT_WARM,
+        true
+      );
+      b.tri(
+        [x - 3.6, thick + 0.08, 20],
+        [x + 3.6, thick + 0.08, 20],
+        [x, thick + 0.08, 23],
+        LIT_WARM,
+        false,
+        true
+      );
+    }
+    quad(
+      b,
+      [x - 3, thick + 0.08, 28],
+      [x + 3, thick + 0.08, 28],
+      [x + 3, thick + 0.08, 36],
+      [x - 3, thick + 0.08, 36],
+      LIT_WARM,
+      true
+    );
+  }
+  if (far) {
+    return;
+  }
+  // (the outside: pilasters, the band between the floors, the cornice, the dormer)
+  for (const x of [-half + 0.8, 0, half - 0.8]) {
+    b.box(
+      [x, thick + 0.4, door ? open + 2 : 3],
+      1.8,
+      0.8,
+      height - 4 - (door ? open : 0),
+      0,
+      PL_TRIM
+    );
+  }
+  b.box([0, thick + 0.4, 24.5], half * 2, 1, 1.4, 0, PL_TRIM);
+  b.box(
+    [0, 0.5, height - 1.5],
+    half * 2 + 0.2,
+    thick * 2 + 2.6,
+    1.6,
+    0,
+    PL_TRIM
+  );
+  for (const x of [-10, 10]) {
+    b.box([x, thick + 0.5, 37], 7.4, 1, 1.2, 0, PL_TRIM);
+    b.box([x, thick + 0.5, 5], 8, 1, 1, 0, PL_TRIM);
+  }
+  b.box([0, thick - 3.5, height], 7, 4, 6, 0, PL_SLATE_DARK);
+  quad(
+    b,
+    [-2.4, thick - 1.45, height + 0.8],
+    [2.4, thick - 1.45, height + 0.8],
+    [2.4, thick - 1.45, height + 4.8],
+    [-2.4, thick - 1.45, height + 4.8],
+    LIT_WARM,
+    true
+  );
+  b.pyramid([0, thick - 3.5, height + 6], 7, 2.5, 0, PL_SLATE);
+  // (inside: the dado, the panels in their gilded frames, a mirror; the cornice)
+  const y = -thick - 0.06;
+  quad(
+    b,
+    [half, y, 0],
+    [-half, y, 0],
+    [-half, y, 7],
+    [half, y, 7],
+    PL_PANEL_DARK
+  );
+  b.box([0, -thick - 0.3, 7], half * 2, 0.6, 0.6, 0, PL_GOLD);
+  for (const x of door ? [-14, 14] : [-14, 0, 14]) {
+    const w = x === 0 ? 4 : 4.5;
+    const z0 = door ? open + 4 : 10;
+    quad(
+      b,
+      [x + w, y - 0.02, z0],
+      [x - w, y - 0.02, z0],
+      [x - w, y - 0.02, 34],
+      [x + w, y - 0.02, 34],
+      x === 0 ? PL_MIRROR : PL_PANEL,
+      x === 0
+    );
+    for (const [a, c] of [
+      [
+        [x - w, z0],
+        [x + w, z0],
+      ],
+      [
+        [x - w, 34],
+        [x + w, 34],
+      ],
+    ] as [number, number][][]) {
+      b.box(
+        [(a[0] + c[0]) / 2, y - 0.1, a[1] - 0.3],
+        c[0] - a[0],
+        0.3,
+        0.6,
+        0,
+        PL_GOLD
+      );
+    }
+  }
+  b.box([0, -thick - 0.6, height - 2], half * 2, 1.2, 2, 0, PL_GOLD_DARK);
+}
+
+/** A corner pavilion (± PALAIS.corner.half), a little taller, its slate roof, finial */
+function palaisCorner(b: LowPolyBuilder, far: boolean) {
+  const { half, height } = PALAIS.corner;
+  b.box([0, 0, 0], half * 2, half * 2, height, 0, PL_STONE);
+  b.box([0, 0, height - 2], half * 2 + 1.4, half * 2 + 1.4, 2, 0, PL_TRIM);
+  b.pyramid([0, 0, height], half * 2 + 1, 14, 0, PL_SLATE);
+  if (far) {
+    return;
+  }
+  b.box([0, 0, 0], half * 2 + 0.6, half * 2 + 0.6, 3, 0, PL_STONE_SHADE);
+  b.prism([0, 0, height + 13], [0, 0, height + 19], 0.4, 0.2, 4, PL_GOLD);
+  for (const side of SIDES) {
+    for (const z of [8, 28, 42]) {
+      panel(b, half, half, side, 0, 4, z, z + 7, LIT_WARM, true, 0.1);
+    }
+  }
+}
+
+/**
+ * A bay of the wings' roof (± PALAIS.roof.half) at the mansard's top: its slate top,
+ * its painted ceiling under it (cream, a gilded frame and rosette)
+ */
+function palaisRoof(b: LowPolyBuilder, far: boolean) {
+  const [hx, hy] = PALAIS.roof.half;
+  const z = PALAIS.wall.top;
+  quad(
+    b,
+    [-hx, -hy, z + 0.4],
+    [hx, -hy, z + 0.4],
+    [hx, hy, z + 0.4],
+    [-hx, hy, z + 0.4],
+    PL_SLATE_DARK
+  );
+  if (far) {
+    return;
+  }
+  quad(
+    b,
+    [-hx, hy, z],
+    [hx, hy, z],
+    [hx, -hy, z],
+    [-hx, -hy, z],
+    PL_CEILING,
+    true
+  );
+  for (const [x, y, sx, sy] of [
+    [0, -hy + 6, hx * 2 - 12, 0.8],
+    [0, hy - 6, hx * 2 - 12, 0.8],
+    [-hx + 6, 0, 0.8, hy * 2 - 12],
+    [hx - 6, 0, 0.8, hy * 2 - 12],
+  ]) {
+    b.box([x, y, z - 0.5], sx, sy, 0.45, 0, PL_GOLD);
+  }
+  drum(b, 0, 0, z - 0.7, z - 0.05, 4, 4, 8, PL_GOLD, PL_GOLD);
+}
+
+/**
+ * A bay of the ballroom's glass roof (± PALAIS.roof.half): a ridge along x, its glass
+ * panes (lit at night by the chandeliers under them), their iron ribs, glass gables
+ */
+function palaisGlass(b: LowPolyBuilder, far: boolean) {
+  const [hx, hy] = PALAIS.roof.half;
+  const z = PALAIS.wall.top;
+  const ridge = z + 12;
+  for (const s of [-1, 1]) {
+    quad(
+      b,
+      [-hx, s * hy, z],
+      [hx, s * hy, z],
+      [hx, 0, ridge],
+      [-hx, 0, ridge],
+      PL_GLASS,
+      true,
+      true
+    );
+  }
+  for (const x of [-hx, hx]) {
+    b.tri([x, -hy, z], [x, hy, z], [x, 0, ridge], PL_GLASS, true, true);
+  }
+  if (far) {
+    return;
+  }
+  for (let x = -hx; x <= hx + 0.01; x += 10) {
+    for (const s of [-1, 1]) {
+      b.prism([x, s * hy, z], [x, 0, ridge], 0.3, 0.3, 3, PL_IRON);
+    }
+  }
+  b.prism([-hx, 0, ridge], [hx, 0, ridge], 0.5, 0.5, 4, PL_IRON);
+}
+
+/**
+ * A crystal chandelier hung from the ceiling (its chain from PALAIS.wall.top): its
+ * gilded rings, its candles and crystal drops (lit at night)
+ */
+function palaisChandelier(b: LowPolyBuilder) {
+  const z = PALAIS.wall.top;
+  b.prism([0, 0, z], [0, 0, z - 10], 0.2, 0.2, 3, PL_GOLD_DARK);
+  drum(b, 0, 0, z - 13, z - 10, 1.2, 0.5, 6, PL_GOLD);
+  drum(b, 0, 0, z - 14.5, z - 13.5, 6, 6, 10, PL_GOLD, PL_GOLD);
+  drum(b, 0, 0, z - 11.5, z - 11, 3.6, 3.6, 8, PL_GOLD, PL_GOLD);
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * Math.PI * 2;
+    const [c, s] = [Math.cos(a), Math.sin(a)];
+    glowBox(b, [c * 5.6, s * 5.6, z - 13.5], 0.6, 0.6, 1.6, LAMP_WARM);
+    b.blob([c * 5.8, s * 5.8, z - 15.8], 0.6, 0.9, PL_CRYSTAL, 0.1, true);
+    if (k % 2 === 0) {
+      glowBox(b, [c * 3.4, s * 3.4, z - 11], 0.5, 0.5, 1.3, LAMP_WARM);
+    }
+  }
+  b.blob([0, 0, z - 17], 1.4, 2.2, PL_CRYSTAL, 0.1, true);
+}
+
+/**
+ * A banquet table along x (36 by 7): its white cloth, its gilded candelabras (lit),
+ * the plates and glasses, the red chairs either side
+ */
+function palaisTable(b: LowPolyBuilder) {
+  b.box([0, 0, 0], 36, 7, 4, 0, PL_CLOTH);
+  b.box([0, 0, 3.9], 37, 8, 0.3, 0, PL_CLOTH);
+  for (const x of [-10, 10]) {
+    b.prism([x, 0, 4.2], [x, 0, 7.4], 0.25, 0.2, 4, PL_GOLD);
+    b.box([x, 0, 7.2], 3, 0.4, 0.3, 0, PL_GOLD);
+    for (const dx of [-1.4, 0, 1.4]) {
+      glowBox(b, [x + dx, 0, 7.5], 0.35, 0.35, 0.9, LAMP_WARM);
+    }
+  }
+  for (let x = -15; x <= 15; x += 6) {
+    for (const s of [-1, 1]) {
+      b.box([x, s * 2.4, 4.2], 1.8, 1.8, 0.15, 0, PL_SHIRT);
+      b.box([x, s * 5.6, 0], 2.4, 2.2, 2.4, 0, PL_VELVET);
+      b.box([x, s * 6.6, 2.4], 2.4, 0.5, 3.2, 0, PL_GOLD_DARK);
+    }
+  }
+}
+
+/** A gilded balustrade along x (± PALAIS.wall.half): its posts, its handrail */
+function palaisRail(b: LowPolyBuilder) {
+  const half = PALAIS.wall.half;
+  for (let x = -half + 2.5; x < half; x += 5) {
+    b.box([x, 0, 0], 0.7, 0.7, 4.4, 0, PL_GOLD_DARK);
+  }
+  b.box([0, 0, 4.4], half * 2, 1, 0.8, 0, PL_GOLD);
+  b.box([0, 0, 1.2], half * 2, 0.6, 0.5, 0, PL_GOLD);
+  for (const x of [-half + 0.6, half - 0.6]) {
+    b.box([x, 0, 0], 1.6, 1.6, 6, 0, PL_TRIM);
+    b.blob([x, 0, 6.6], 0.7, 0.7, PL_GOLD, 0.05);
+  }
+}
+
+/**
+ * The ballroom's grand staircase against a wall (its back -y): two flights climbing
+ * from the front (+y) to a landing, a red carpet down their middle, gilded
+ * balustrades along their sides
+ */
+function palaisStair(b: LowPolyBuilder) {
+  const steps = 8;
+  for (const s of [-1, 1]) {
+    for (let k = 0; k < steps; k++) {
+      const y = 12 - k * 2.6;
+      const z = k * 2;
+      b.box([s * 22, y, 0], 30, 2.8, z + 2, 0, PL_TRIM);
+      b.box([s * 22, y, z + 2], 10, 2.8, 0.15, 0, PL_CARPET);
+    }
+    for (const x of [s * 7, s * 37]) {
+      b.prism([x, 13, 3], [x, -8, 19], 0.4, 0.4, 4, PL_GOLD);
+    }
+  }
+  b.box([0, -11, 0], 80, 8, 17, 0, PL_TRIM);
+  b.box([0, -11, 17], 80, 8, 0.2, 0, PL_CARPET);
+  b.box([0, -7, 17], 80, 0.6, 4, 0, PL_GOLD);
+}
+
+/**
+ * A garden's gloriette (radius 12): its round floor, eight white columns, its dome
+ * and gilded finial, garlands of bulbs round its eaves (lit at night)
+ */
+function palaisGloriette(b: LowPolyBuilder) {
+  drum(b, 0, 0, -0.5, 1.5, 12, 12, 12, GALA_STONE_DARK, GALA_STONE);
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * Math.PI * 2;
+    b.prism(
+      [Math.cos(a) * 10.5, Math.sin(a) * 10.5, 1.5],
+      [Math.cos(a) * 10.5, Math.sin(a) * 10.5, 16],
+      0.8,
+      0.7,
+      6,
+      PL_TRIM
+    );
+  }
+  drum(b, 0, 0, 16, 18, 12, 12, 12, PL_TRIM);
+  dome(b, 0, 0, 18, 11.5, 3, PL_TRIM);
+  b.prism([0, 0, 29], [0, 0, 33], 0.4, 0.2, 4, PL_GOLD);
+  for (let k = 0; k < 16; k++) {
+    const a = (k / 16) * Math.PI * 2;
+    b.blob(
+      [Math.cos(a) * 12.6, Math.sin(a) * 12.6, 15.4 + (k % 2) * 0.6],
+      0.45,
+      0.45,
+      PL_BULBS[k % PL_BULBS.length],
+      0.05,
+      true
+    );
+  }
+  // (a round table and its two chairs inside)
+  drum(b, 0, 0, 0, 4, 2.4, 2.4, 8, PL_CLOTH);
+}
+
+/**
+ * A section of the garden's colonnade along x (± PALAIS.colonnade.half, sections end
+ * to end): two columns on their bases, the entablature over them
+ */
+function palaisColonnade(b: LowPolyBuilder) {
+  const half = PALAIS.colonnade.half;
+  for (const x of [-half / 2, half / 2]) {
+    b.box([x, 0, 0], 4, 4, 1.5, 0, GALA_STONE_DARK);
+    b.prism([x, 0, 1.5], [x, 0, 21], 1.5, 1.3, 8, PL_TRIM);
+    b.box([x, 0, 21], 4, 4, 1, 0, PL_STONE);
+  }
+  b.box([0, 0, 22], half * 2, 5, 3, 0, PL_TRIM);
+  b.box([0, 0, 25], half * 2 + 0.4, 6, 1, 0, PL_STONE_SHADE);
+  for (let x = -half + 3; x < half; x += 6) {
+    b.blob([x, 0, 26.6], 0.9, 0.9, GALA_STONE, 0.05);
+  }
+}
+
+/** A garland of bulbs along x (between its two posts at ±20): lit at night */
+function palaisGarland(b: LowPolyBuilder) {
+  const half = 20;
+  for (const x of [-half, half]) {
+    b.prism([x, 0, 0], [x, 0, 17], 0.4, 0.3, 5, PL_IRON);
+    b.blob([x, 0, 17.4], 0.6, 0.6, PL_GOLD, 0.05);
+  }
+  const n = 9;
+  let last: Vec = [-half, 0, 16.5];
+  for (let k = 1; k <= n + 1; k++) {
+    const t = k / (n + 1);
+    const p: Vec = [-half + t * 2 * half, 0, 16.5 - Math.sin(t * Math.PI) * 4];
+    b.prism(last, p, 0.08, 0.08, 3, PL_IRON);
+    if (k <= n) {
+      b.blob(
+        [p[0], 0, p[2] - 0.6],
+        0.5,
+        0.6,
+        PL_BULBS[k % PL_BULBS.length],
+        0.05,
+        true
+      );
+    }
+    last = p;
+  }
+}
+
+/** A basin (± 30 by 12): its stone rim, the water, water lilies, three small jets */
+function palaisBasin(b: LowPolyBuilder) {
+  b.box([0, 0, -0.5], 60, 24, 2.4, 0, GALA_STONE_DARK);
+  b.box([0, 0, 1.9], 60, 24, 0.4, 0, GALA_STONE);
+  quad(
+    b,
+    [-28.5, -10.5, 2.35],
+    [28.5, -10.5, 2.35],
+    [28.5, 10.5, 2.35],
+    [-28.5, 10.5, 2.35],
+    TOUR_WATER
+  );
+  for (const [x, y] of [
+    [-20, 4],
+    [-14, -5],
+    [9, 6],
+    [18, -3],
+    [24, 5],
+  ]) {
+    drum(b, x, y, 2.36, 2.45, 1.6, 1.6, 6, GALA_YEW_LIGHT);
+  }
+  for (const x of [-15, 0, 15]) {
+    b.prism([x, 0, 2.4], [x, 0, 7], 0.25, 0.1, 4, TOUR_SPRAY);
+    b.blob([x, 0, 7], 0.6, 0.5, TOUR_SPRAY, 0.2);
+  }
+}
+
+/**
+ * A partition inside a wing along x (± PALAIS.wall.half, to the ceiling): panelled on
+ * both faces, the gallery's mirrors on its +y face
+ */
+function palaisPartition(b: LowPolyBuilder) {
+  const { half, top } = PALAIS.wall;
+  b.box([0, 0, 0], half * 2, 2, top, 0, PL_PANEL);
+  for (const s of [-1, 1]) {
+    const y = s * 1.05;
+    b.box([0, y, 0], half * 2, 0.2, 7, 0, PL_PANEL_DARK);
+    b.box([0, y, top - 3], half * 2, 0.3, 1.6, 0, PL_GOLD_DARK);
+    for (const x of [-10, 10]) {
+      const z0 = 9;
+      const z1 = 36;
+      const p0: Vec = [x - 6, y + s * 0.02, z0];
+      const p1: Vec = [x + 6, y + s * 0.02, z0];
+      const p2: Vec = [x + 6, y + s * 0.02, z1];
+      const p3: Vec = [x - 6, y + s * 0.02, z1];
+      quad(b, p0, p1, p2, p3, s > 0 ? PL_MIRROR : PL_PANEL, s > 0, true);
+      b.box([x, y, z0 - 0.6], 12.6, 0.3, 0.6, 0, PL_GOLD);
+      b.box([x, y, z1], 12.6, 0.3, 0.6, 0, PL_GOLD);
+    }
+  }
+}
+
+/** A waiter (~7 high, facing +y): his tail coat, his silver tray up on one hand */
+function palaisWaiter(b: LowPolyBuilder) {
+  for (const x of [-0.5, 0.5]) {
+    b.prism([x, 0, 0], [x, 0, 3.2], 0.4, 0.4, 4, PL_SUIT);
+  }
+  b.prism([0, 0, 3], [0, 0, 5.6], 1, 0.9, 6, PL_SUIT);
+  b.box([0, 0.7, 4.2], 0.9, 0.3, 1.3, 0, PL_SHIRT);
+  b.blob([0, 0, 6.3], 0.6, 0.7, PL_SKIN, 0.05);
+  b.prism([-0.9, 0, 5.3], [-1.2, 0.4, 3.6], 0.25, 0.25, 4, PL_SUIT);
+  b.prism([0.9, 0, 5.3], [1.6, 0.6, 6.6], 0.25, 0.25, 4, PL_SUIT);
+  drum(b, 1.6, 0.6, 6.7, 6.9, 1.6, 1.6, 8, "#d8dde2");
+  for (const [x, y] of [
+    [1, 0.4],
+    [2.2, 0.8],
+    [1.6, 1.4],
+  ]) {
+    b.prism([x, y, 6.9], [x, y, 7.9], 0.2, 0.3, 4, "#f0e6a8");
+  }
+}
+
+/** A dancing couple (~7 high): his black suit, her long gown, face to face */
+function palaisDancers(b: LowPolyBuilder, gown: string) {
+  for (const x of [-0.4, 0.4]) {
+    b.prism([x, -1, 0], [x, -1, 3.2], 0.4, 0.4, 4, PL_SUIT);
+  }
+  b.prism([0, -1, 3], [0, -1, 5.6], 0.95, 0.9, 6, PL_SUIT);
+  b.box([0, -0.25, 4.4], 0.8, 0.3, 1.1, 0, PL_SHIRT);
+  b.blob([0, -1, 6.3], 0.6, 0.7, PL_SKIN, 0.05);
+  b.prism([0, 1, 0], [0, 1, 4.6], 1.8, 0.7, 8, gown);
+  b.prism([0, 1, 4.4], [0, 1, 5.4], 0.7, 0.6, 6, gown);
+  b.blob([0, 1, 6], 0.55, 0.65, PL_SKIN, 0.05);
+  b.blob([0, 1.2, 6.4], 0.6, 0.5, "#4a2a1a", 0.1);
+  b.prism([0.8, -1, 5.2], [0.4, 0.8, 5.1], 0.22, 0.22, 4, PL_SUIT);
+  b.prism([-0.7, 1, 5.1], [-0.6, -0.6, 5.6], 0.2, 0.2, 4, PL_SKIN);
+}
+
+/** The gala's pieces (PALAIS.bits; `far`: their poorer models, FAR_MODELS) */
+function palaisPropParts(b: LowPolyBuilder, part: PropPart, far = false) {
+  const bits = PALAIS.bits;
+  part(bits.wall, 1, 0, () => palaisWall(b, far, false));
+  part(bits.door, 1, 0, () => palaisWall(b, far, true));
+  part(bits.corner, 1, 0, () => palaisCorner(b, far));
+  part(bits.roof, 1, 0, () => palaisRoof(b, far));
+  part(bits.glass, 1, 0, () => palaisGlass(b, far));
+  if (far) {
+    return;
+  }
+  part(bits.chandelier, 1, 0, () => palaisChandelier(b));
+  part(bits.table, 1, 0, () => palaisTable(b));
+  part(bits.rail, 1, 0, () => palaisRail(b));
+  part(bits.stair, 1, 0, () => palaisStair(b));
+  part(bits.gloriette, 1, 0, () => palaisGloriette(b));
+  part(bits.colonnade, 1, 0, () => palaisColonnade(b));
+  part(bits.garland, 1, 0, () => palaisGarland(b));
+  part(bits.basin, 1, 0, () => palaisBasin(b));
+  part(bits.partition, 1, 0, () => palaisPartition(b));
+  part(bits.waiter, 1, 0, () => palaisWaiter(b));
+  part(bits.dancers, 1, 0, () => palaisDancers(b, PL_GOWNS[0]));
+}
+
 /**
  * Lava Works' big factory pieces (`lavaworks`, model units, a map px each 1.5 at scale
  * 100), one mesh each (SPLIT_VARIANTS), their front +y: the variants' bits; the tall
@@ -20615,6 +21216,8 @@ export const SPLIT_VARIANTS: Record<string, readonly number[]> = {
   lavaprop: Object.values(LAVA_PROP.bits),
   // (l'usine de robots : chaque pièce sa hauteur, ses quelques centaines de triangles)
   usineprop: Object.values(USINE.bits),
+  // (la Soirée de Gala : chaque pièce sa hauteur, ses quelques centaines de triangles)
+  palaisprop: Object.values(PALAIS.bits),
   // (the hot springs' steam, highlands_west.py: its own meshes, not run by each of
   // Gorge rouage's plumes; LOOSE_VARIANTS)
   gorgesteam: [

@@ -165,12 +165,17 @@ export const CIRCUITS: CircuitInfo[] = [
       { icon: "circle-off", label: "Vide" },
     ]
   ),
+  // (dans le palais agrandi et son jardin à la française, couru là où il est : ses
+  // records et sa coupe gardés sous son id ; tools/hub/gala_palace.py)
   circuit(
     "gala",
     "Soirée de Gala",
-    "Jardins · Manoir · 3 tours",
+    "Salle de bal · Banquet · Jardin · 3 tours",
     "Coupe Prestige · Circuit 4",
-    [{ icon: "moon", label: "Nuit" }]
+    [
+      { icon: "sparkles", label: "Lustres" },
+      { icon: "moon", label: "Nuit" },
+    ]
   ),
   circuit(
     "soup-forest",

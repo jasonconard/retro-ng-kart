@@ -2741,6 +2741,55 @@ nombres au hasard : `SEED + 9700`. `check_island.py` : « factory race ».
 `.venv/bin/python tools/hub/robot_factory.py [--view out.png]` : le contrôle de la course
 et, avec `--view`, le tracé, sa ligne, ses points de passage, ses boîtes et ses pièges.
 
+### La Soirée de Gala : son palais, son jardin et son circuit (`gala_palace.py`)
+
+Le deuxième circuit intégré (méthode de l'usine). Il remplace la carte à part du même
+id (`gala` : records et coupes gardés ; sa carte, ses images, sa façade, sa lanterne et
+son entrée de gamedata.json supprimées).
+
+- **Le domaine** (`BOX`, x 8 900..10 100, y 13 960..15 280 : 1 200 × 1 320 px) au
+  nord-est de la route du pré, à la place de l'ancien palais (`galapalace`, retiré
+  après race_buildings.py pour que le hasard ne bouge pas ailleurs) et de son jardin
+  (gala_gardens.py, ses `galaprop` retirés) : sol aplani à 67 px (un anneau de 96 px
+  le raccorde, sans toucher l'eau ni les routes), le sol de la ville dessous.
+- **Le palais** (`palaisprop`, hub-props.ts `PALAIS`) : deux ailes de 480 × 420 px au
+  sud, une cour d'honneur de 240 px entre elles. Aile ouest : la salle de bal (damier,
+  verrière, lustres, couples qui dansent, garde-corps doré). Aile est : la salle de
+  banquet (parquet, tables dressées, serveurs) puis, derrière la cloison, la galerie.
+  Murs en sections de 60 px (bit 1) : 60 px jusqu'à la corniche (deux niveaux de
+  fenêtres), 75 px avec la mansarde ; portes de 120 px de large et 39 px de haut
+  (deux sections bit 2) pour la piste, 52 px pour l'allée ; toit en travées de
+  120 × 105 px (bit 8, verrières bit 16 au-dessus de la salle de bal).
+  Échelle : un adulte ≈ 1,3 kart, une porte de passage ≈ 2 karts (les portes de la
+  piste plus larges, 120 px, pour qu'on y double : choix assumé), un étage ≈ 2,5 karts.
+- **Le jardin à la française** (900 px de profondeur au nord) : allées de sable,
+  parterres de broderie, bassins, le grand bassin, la fontaine d'Apollon, une
+  colonnade, deux gloriettes, un labyrinthe de haies (`MAZE`), ifs, orangers, statues,
+  lanternes, guirlandes.
+- **Le tracé** (`TRACK`) : 3 878 px d'axe, demi-largeur 40 px, au sol partout : départ
+  sur le tapis rouge de la cour entre deux tribunes, l'aile est (banquet, galerie),
+  le jardin (sa chicane autour de la fontaine d'Apollon), l'aile ouest (la salle de
+  bal), retour dans la cour. Marqué A_ROAD (`flag_track`) sans ruban de route.
+  La ligne droite du tapis rouge est une route large cachée (`carpet`, roadTown sur
+  toute sa longueur) : l'arche de la course l'enjambe (hub-markers.ts).
+- **Les obstacles d'ambiance** (solides, aucun piège) : tables du banquet, serveurs
+  immobiles, couples de danseurs, bassins et fontaine à contourner, gloriettes.
+- **La course** (races.json, `circuit_races.island_only`) : ligne K1999 de 3 691 px,
+  9 points de passage, 16 boîtes, le dôme : le domaine moins 6 px (l'allée dehors) ;
+  écrite sans hauteurs (un seul niveau, `FLAT_KEYS`).
+- **Le sol** : décalques 2 × 2 de 256 texels (2,625 px le texel) : damier, parquet,
+  piste de marbre bordée d'or, tapis rouge, sable, gravier, broderies, ligne et grille.
+- **La nuit** : fenêtres et verrières allumées (faces `bright`), lustres, guirlandes,
+  lanternes et gloriettes dans la carte de lueur (`light`).
+
+Fait en dernier de l'export, après l'usine : seules changent les régions r4-6 et r4-7.
+Le site de la course est mis sur sa ligne de départ dans island.json seulement. Une
+plaque de boost de la route du pré (9 493, 15 795) disparaît : elle est à moins de
+SITE_KEEP du nouveau site. `check_island.py` : « gala race ».
+
+`.venv/bin/python tools/hub/gala_palace.py [--view out.png]` : le contrôle de la course
+et, avec `--view`, le tracé, sa ligne, ses points de passage et ses boîtes.
+
 ### Lava Works' rising lava over the twisted ribbons (`lava_track.py` `lava_rise`)
 
 Step 3 of the new Lava Works (the dangers), section 7: the crater's lava by the
@@ -5185,6 +5234,10 @@ Today: the squares (4 425, 13 425) clock tower, (4 425, 13 575) fountain, (4 425
 6 café tables, 4 strings of lights), 7 benches; 8 plants removed.
 
 ### Soirée de Gala's French garden (`gala_gardens.py`)
+
+> Depuis le circuit intégré (`gala_palace.py`, ci-dessus), ce jardin et le palais
+> `galapalace` sont retirés à l'export ; le domaine les remplace. Gardé pour mémoire
+> (le hasard des autres décors en dépend toujours).
 
 Soirée de Gala is an indoor race; its site (8 888, 15 360) is on the meadow road
 south-east of Circuit Tina, its building the palace (`galapalace`,
