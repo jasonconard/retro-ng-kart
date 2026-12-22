@@ -65,7 +65,7 @@ export interface GuardianBoulder {
 }
 
 /** Sa vie, ses phases (les crans : la 2e à 2/3, la 3e à 1/3) */
-export const GUARDIAN_HP = 9;
+export const GUARDIAN_HP = 8;
 export const GUARDIAN_NOTCHES = [2 / 3, 1 / 3] as const;
 /** Son corps : rayon, hauteur (px) */
 export const BODY_RADIUS = 26;
@@ -81,15 +81,15 @@ const CHARGE_SPEED = 430;
 const CHARGE_REACH = 0.9;
 /** Fracassé : il titube jusqu'au milieu (px/s), puis reste sonné (ms) */
 const STAGGER_SPEED = 150;
-const STUN_TIME = 3200;
+const STUN_TIME = 4000;
 /**
  * La frappe : il lève les poings (ms : son anneau d'alerte au sol, à la portée de
- * l'onde, le dit tout ce temps), l'onde s'élargit jusqu'à (px) en (ms) : ~105 px/s, à
+ * l'onde, le dit tout ce temps), l'onde s'élargit jusqu'à (px) en (ms) : ~100 px/s, à
  * peine plus vite qu'un kart en 100cc (84 px/s) ; un petit tremplin la fait sauter
  */
 export const SLAM_WINDUP = 1600;
-export const SHOCK_REACH = 210;
-export const SHOCK_TIME = 2000;
+export const SHOCK_REACH = 175;
+export const SHOCK_TIME = 1750;
 /** L'onde touche un kart au sol à moins de (px) de son front */
 export const SHOCK_BAND = 16;
 /** Les rochers : leur nombre (par phase), leur ombre avant qu'ils tombent (ms), leur rayon */

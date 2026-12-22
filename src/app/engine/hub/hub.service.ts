@@ -5189,6 +5189,10 @@ export class HubService implements HubDebugHost {
         ` · rochers ${foe.boulders.length} · éclairs ${foe.bolts.length}`
       );
     }
+    if (foe instanceof Guardian) {
+      // (the prelude's guardian: its move, where it is, both healths)
+      return `${foe.state} · ${Math.round(foe.x)}, ${Math.round(foe.y)} · ${foe.hp} PV · joueur ${this.bossFight()?.playerHp ?? 0}`;
+    }
     return foe instanceof SandSerpent ? foe.state : "pas de boss";
   }
 

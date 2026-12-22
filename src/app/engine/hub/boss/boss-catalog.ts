@@ -174,7 +174,7 @@ export const PRELUDE_FIGHTS: readonly FightInfo[] = [
     accessory: null,
     place: "Cuvette du Gardien",
     phases: 3,
-    playerHp: 6,
+    playerHp: 8,
     defeat: "LE GARDIEN T'A EU",
     tagline:
       "Un golem de grès garde le tunnel. Il charge, frappe… et lance des rochers.",
