@@ -3601,12 +3601,19 @@ def export(data, out_dir, holes=()):
     # was; the plants under their posts removed)
     # (Gorge rouage's back way: its tunnel and approaches one road more, its head on
     # the plateau leading to the gorge's site: an arrow « Gorge rouage » up it)
+    # (l'usine de robots : le bout de route de la porte de sa halle, robot_factory.py
+    # way_line, une route de plus ; ses flèches vers la porte et non plus vers l'ancien
+    # site au bout de la route, ~750 px au sud ; SITES garde l'ancien point pour le
+    # reste)
+    sign_roads_px = [resample_px(r) for r in data["roads"]]
+    factory_way = [tuple(p) for p in robot_factory.way_line(sign_roads_px)]
+    factory_door = factory_way[-1]
     props = place_signposts(
         fin, names, props, PROP_TYPES, CELL,
-        [resample_px(r) for r in data["roads"]] + [sum(approaches, []),
-                                                    back_approaches[0], back_route,
-                                                    forge_route],
-        [(s, np.array(cell((x, y))) * CELL) for s, _, x, y in SITES], trails,
+        sign_roads_px + [sum(approaches, []), back_approaches[0], back_route,
+                         forge_route, factory_way],
+        [(s, np.asarray(factory_door, float) if s == robot_factory.ID
+          else np.array(cell((x, y))) * CELL) for s, _, x, y in SITES], trails,
         FOOTPRINTS, HUB_PROP_SCALE, SEED + 2049,
         road_places=[([s for s, _, _, _ in SITES].index("gorge"), back_head),
                      (lava_site, forge_route[-1]),
