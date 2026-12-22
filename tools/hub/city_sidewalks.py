@@ -27,6 +27,8 @@ et les karts se posent dessus.
 
 Les rues de la grille qui mouraient dans un quartier (leurs bouts entre la dernière rue
 qui l'entoure et lui) sont retirées, leur place pavée : `trim_streets`.
+
+Le réseau des voitures est tiré des mêmes rues, à la fin : city_traffic.py, traffic.json.
 """
 
 import json
@@ -39,6 +41,7 @@ from scipy import ndimage
 from scipy.spatial import cKDTree
 
 import city_quarters as cq
+import city_traffic
 import retro_city
 import street_kit as kit
 import visite_urbaine
@@ -522,6 +525,9 @@ def build(fin, props, prop_types, buildings, roads, halves, styles, halls, cell)
     }
     lawns = [bool(c.get("g")) for c in laid]
     finish_decal(fin, F, A, P, alley, blocks, courts, lawns, style_at)
+    # (le réseau des voitures, d'après les mêmes rues : city_traffic.py, traffic.json)
+    data["traffic"] = city_traffic.build(F, A, plan, runs, lines, ways, modules, props,
+                                         prop_types)
     print("trottoirs: %d blocs (%d bâtis d'un seul tenant), %d cours, %d points, %d "
           "bateaux, %d lignes ; %d bouts de rue retirés" % (
               len(data["blocks"]), paved_lots, len(data["courts"]),
@@ -851,6 +857,7 @@ def finish_decal(fin, F, A, P, alley, blocks, courts, lawns, style_at):
 
 
 def write(data, out_dir):
+    city_traffic.write(data.pop("traffic"), out_dir)
     path = os.path.join(out_dir, "streets.json")
     with open(path, "w") as f:
         json.dump(data, f, separators=(",", ":"))

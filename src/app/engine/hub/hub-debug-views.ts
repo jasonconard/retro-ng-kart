@@ -66,6 +66,28 @@ export interface HubDebugView {
 }
 
 export const HUB_DEBUG_VIEWS: readonly HubDebugView[] = [
+  // La circulation (tools/hub/city_traffic.py, traffic/) : elle roule pendant ces vues ;
+  // un carrefour à feux de la grille, le jour et la nuit
+  {
+    name: "trafic",
+    label: "Un carrefour à feux de la ville et ses voitures, à hauteur de kart",
+    x: 4470,
+    y: 12_034,
+    lookX: 4502,
+    lookY: 11_998,
+    hour: 11,
+    weather: "sunny",
+  },
+  {
+    name: "trafic-nuit",
+    label: "Le même carrefour la nuit : les phares, les feux arrière",
+    x: 4650,
+    y: 12_002,
+    lookX: 4560,
+    lookY: 11_995,
+    hour: 22,
+    weather: "sunny",
+  },
   // Le Vaisseau alien (tools/hub/alien_mothership.py) : le vaisseau mère vu du désert,
   // le jour et la nuit, son rayon tracteur, son hangar et le téléporteur éteint, le
   // circuit dedans
@@ -1188,6 +1210,8 @@ export interface HubDebugHost {
   debugPerfSweep(options?: SweepOptions): Promise<string>;
   /** What was compiled while playing (hub-compile-watch.ts) */
   debugCompiles(): CompileStats;
+  /** Les véhicules de la ville et ce qu'ils font (traffic/hub-traffic.ts) */
+  debugTraffic(): string;
   /** A race's object given to the player (none: a heavy hit on its kart) */
   debugGive(power: PowerId | null): string;
   /** A circuit's race of the island launched at once (its id: "tina") */
@@ -1328,6 +1352,8 @@ export function installHubDebug(host: HubDebugHost) {
     // argument : celles du réglage)
     shadows: (level: "off" | "contact" | "sun" | null = null) =>
       host.debugShadows(level),
+    // (la circulation de la ville : chaque véhicule, sa vitesse, ce qui le retient)
+    traffic: () => host.debugTraffic(),
     // (Lava Works' rising lava forced, `hubDebug.lava("high")`; no argument: its
     // cycle's again)
     lava: (phase: "low" | "warn" | "high" | null = null) =>

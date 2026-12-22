@@ -56,6 +56,11 @@ export interface HubPropNodes {
   dustDevil(): HubLitExtra;
   /** signalMaterial: the traffic lights' lamps, red then green */
   signal(off: Color): HubLitExtra;
+  /**
+   * La circulation (traffic/hub-traffic.ts) : la peinture de chaque exemplaire
+   * (`trafficPaint`), ses phares, ses feux arrière (`trafficBrake`), l'enseigne du taxi
+   */
+  traffic(): HubLitExtra;
   /** worksMaterial: the parts, the machinery turning, rocking, sliding; the clocks */
   works(): HubLitExtra;
   /** mineMaterial: the parts, the mine's life (wagon, lift, drops, puddles) */

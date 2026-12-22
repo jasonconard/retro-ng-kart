@@ -19909,7 +19909,7 @@ function dustDevilMaterial(): MeshBasicMaterial {
 }
 
 /** A traffic light's heads show red, then green, this long each (s) */
-const SIGNAL_HALF = 6;
+export const SIGNAL_HALF = 6;
 
 /**
  * The traffic lights' material: their lit lamps (trafficLight: red on top, z 14.6,

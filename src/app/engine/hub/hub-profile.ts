@@ -114,6 +114,12 @@ export interface HubProfile {
    * the props seen poorer sooner (the settings' « Modèles simplifiés »)
    */
   farScale: number;
+  /**
+   * La circulation de la ville (traffic/) : ses véhicules au plus, leur portée autour
+   * du kart (px)
+   */
+  traffic: number;
+  trafficRange: number;
 }
 
 export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
@@ -153,6 +159,8 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     materialGrain: true,
     mistDetail: false,
     farScale: 1,
+    traffic: 16,
+    trafficRange: 480,
   },
   tablet: {
     id: "tablet",
@@ -191,6 +199,8 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     materialGrain: true,
     mistDetail: true,
     farScale: 1,
+    traffic: 30,
+    trafficRange: 600,
   },
   desktop: {
     id: "desktop",
@@ -228,6 +238,8 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     materialGrain: true,
     mistDetail: true,
     farScale: 1,
+    traffic: 44,
+    trafficRange: 750,
   },
   ultra: {
     id: "ultra",
@@ -265,6 +277,8 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     materialGrain: true,
     mistDetail: true,
     farScale: 1,
+    traffic: 56,
+    trafficRange: 900,
   },
 };
 
