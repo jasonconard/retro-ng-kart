@@ -4,6 +4,7 @@ import { ChallengesPanelComponent } from "./challenges-panel.component";
 import { PreludeService } from "../../../engine/hub/prelude/prelude.service";
 import { LESSON_CHALLENGES } from "../../../engine/hub/prelude/prelude-catalog";
 import { AudioService } from "../../../engine/services/audio.service";
+import { I18nService } from "../../../shared/i18n/i18n.service";
 
 describe("ChallengesPanelComponent", () => {
   const active = signal(true);
@@ -29,6 +30,9 @@ describe("ChallengesPanelComponent", () => {
         },
       ],
     });
+    // (la langue des tests : l'anglais, même si un test d'avant a laissé le français
+    // dans les réglages enregistrés)
+    TestBed.inject(I18nService).setLanguage("en");
     const fixture = TestBed.createComponent(ChallengesPanelComponent);
     element = fixture.nativeElement;
     panel = fixture.componentInstance;
