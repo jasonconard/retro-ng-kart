@@ -452,6 +452,14 @@ class WallFold:
         rivet = ((np.abs(u - 5) < 1.0) | (np.abs(u - plate[0] + 4) < 1.0)) & \
             ((np.abs(v - 5) < 1.0) | (np.abs(v - plate[1] + 4) < 1.0))
         img[rivet] = look["rivet"]
+        # (its foot, optional: the plates fade into the low ground's colour up the
+        # quarter pipe, `foot` (colour, px past the edge), the floor and the sheet one
+        # surface: the toxic lab's dark pit)
+        if look.get("foot"):
+            colour, reach = look["foot"]
+            k = np.clip(d / reach, 0, 1)
+            k = k * k * (3 - 2 * k)
+            img = np.array(colour, float) * (1 - k[..., None]) + img * k[..., None]
 
         # The lane: a steel deck in strips across its way, its neon borders, its chevrons
         on = dist <= half

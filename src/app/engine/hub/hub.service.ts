@@ -373,7 +373,7 @@ import {
   celebration,
   scoresMood,
 } from "./race/scores-show";
-import { HubDome } from "./race/hub-dome";
+import { DOME_LOOK, DOME_PIT_LOOK, HubDome } from "./race/hub-dome";
 import {
   HubKart3d,
   HubKartLights,
@@ -3237,6 +3237,8 @@ export class HubService implements HubDebugHost {
       camera.position.x,
       camera.position.y
     );
+    // (in the prelude's tunnel under the sea: no sea drawn over it)
+    this.water.follow(camera.position.x, -camera.position.y, camera.position.z);
     // (a view point: the waves and the foam held too, the captures compared)
     if (this.debugView) {
       this.water.setTime(FROZEN_WIND.time);
@@ -4732,8 +4734,9 @@ export class HubService implements HubDebugHost {
 
   /**
    * The great halls under a roof holding a race's site (island.json `halls`: the toxic
-   * lab's bunker and its underground, the robot factory's hall): their box and the
-   * site's name, the HUD's zone name inside (not the biome's under the roof, « Ville »)
+   * lab's bunker and its underground, the robot factory's hall), and the approaches
+   * named after a site (island.json `siteBoxes`: the lab's entrance ramp): their box
+   * and the site's name, the HUD's zone name inside (not the biome's, « Ville »)
    */
   private roofedPlaces(
     island: Island
@@ -4749,6 +4752,13 @@ export class HubService implements HubDebugHost {
             s.y >= y0 &&
             s.y <= y1
         );
+        if (site) {
+          places.push([x0, y0, x1, y1, site.name]);
+        }
+      }
+      // (les abords nommés d'un site : la rampe de l'entrée du labo)
+      for (const [x0, y0, x1, y1, id] of island.info.siteBoxes ?? []) {
+        const site = island.info.sites.find((s) => s.id === id);
         if (site) {
           places.push([x0, y0, x1, y1, site.name]);
         }
@@ -6475,11 +6485,17 @@ export class HubService implements HubDebugHost {
       this.startRaceMusic(course);
       this.oldDome?.dispose();
       this.oldDome = null;
+      // (dark under ground: a race in a pit, the toxic lab's)
+      const [bx0, by0, bx1, by1] = course.box;
+      const pit = (island.info.pits ?? []).some(
+        ([x0, y0, x1, y1]) => bx0 >= x0 && by0 >= y0 && bx1 <= x1 && by1 <= y1
+      );
       this.dome = new HubDome(
         scene,
         course.dome,
         (x, y) => island.heightAt(x, y),
-        now
+        now,
+        pit ? DOME_PIT_LOOK : DOME_LOOK
       );
       this.magnets = new Magnets(scene);
       void this.warm(this.raceAdded(scene, before));

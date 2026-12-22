@@ -140,12 +140,14 @@ export class HubLamps {
       { length: Math.max(0, Math.min(HUB_LOCAL_LIGHTS, count)) },
       () => ({ key: "", x: 0, y: 0, z: 0, w: 0, day: false })
     );
-    // (the mine's galleries only: another roofed tunnel far away, the pirates'
-    // cave, would stretch the box over the island and shade all under it)
-    const galleries = mineGalleries(
+    // (each group of galleries joined end to end its own underground: Gorge rouage's
+    // mine, the prelude's tunnel under the sea — 2026-12-22 : the largest group alone
+    // was the prelude's, the mine had lost its lanterns ; a lone roofed tunnel far
+    // away, the pirates' cave, left out: one box over both would shade the island)
+    const groups = galleryGroups(
       (island.info.tunnels ?? []).filter((t) => t.roof !== undefined)
-    );
-    if (galleries.length > 0 && this.type >= 0) {
+    ).filter((group, k) => k === 0 || group.length >= GROUP_MIN);
+    for (const galleries of this.type >= 0 ? groups : []) {
       this.unders.push({
         box: underBox(galleries),
         floor: Math.min(...galleries.map((t) => Math.min(t.a[2], t.b[2]))),
@@ -552,6 +554,23 @@ function soft(inside: number): number {
  */
 /** Two galleries this close (map px, end to end) are one mine's */
 const GALLERY_LINK = 400;
+/** A group of galleries an underground of its own from this many, but the largest (HubLamps) */
+const GROUP_MIN = 2;
+
+/**
+ * The roofed tunnels in groups of galleries joined end to end (GALLERY_LINK), the
+ * largest first
+ */
+export function galleryGroups(tunnels: IslandTunnel[]): IslandTunnel[][] {
+  const out: IslandTunnel[][] = [];
+  let left = tunnels;
+  while (left.length > 0) {
+    const group = mineGalleries(left);
+    out.push(group);
+    left = left.filter((t) => !group.includes(t));
+  }
+  return out;
+}
 
 /**
  * The mine's galleries among the roofed tunnels: the largest group of galleries

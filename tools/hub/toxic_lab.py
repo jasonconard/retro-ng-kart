@@ -93,6 +93,9 @@ POISON = -136.0
 CEIL = 52.0
 #: La teinte du poison (la lave de l'île dans le bunker : island.json lavaTints)
 POISON_COLOR = (96, 255, 72)
+#: La mer pas dessinée jusqu'où la rampe de l'entrée est à tant de px au-dessus d'elle
+#: (dry_box)
+DRY_ABOVE = 6.0
 #: Une section de mur, une bande de plafond (px)
 SECTION = 96.0
 
@@ -136,15 +139,19 @@ APPROACH = [(376.0, STRAIGHT_V), (SPIRAL[0], STRAIGHT_V)]
 EXIT_V = SPIRAL[1] + SPIRAL_R
 #: La passerelle en S au-dessus du poison, sa fin en tremplin (LIP : sa montée sur
 #: les derniers px) ; la trouée ; la passerelle du laser (sa réception) jusqu'au pied
-#: de la paroi. La trouée courte (20 px) et la réception 10 px sous le tremplin : le
+#: de la paroi. La trouée de 30 px (GAP) et la réception 10 px sous le tremplin : le
 #: pilote automatique et les IA en 100cc y arrivent vers 1 px par tick (70 km/h), bien
 #: sous la pleine vitesse de decks.py LIP_FULL ; à 50 px de trouée, tous tombaient
-#: dans le poison à chaque tour (essais Chrome)
+#: dans le poison à chaque tour (essais Chrome) ; à 20 px (avant le 2026-12-22) le saut
+#: se voyait à peine. À 30 px, un vol de ~36 ticks : la réception atteinte dès ~0,7 px
+#: par tick (lip_landing ; les bords des tabliers la rapprochent)
+GAP = 30.0
+GAP_MID = 832.0
 S_DECK = [(372.0, EXIT_V), (562.0, EXIT_V, 130.0), (682.0, 630.0, 130.0),
-          (822.0, 630.0)]
+          (GAP_MID - GAP / 2, 630.0)]
 LIP_RISE = 14.0
 LIP_RUN = 130.0
-LASER_DECK = [(842.0, 630.0), (1282.0, 630.0, 110.0), (1282.0, 496.0)]
+LASER_DECK = [(GAP_MID + GAP / 2, 630.0), (1282.0, 630.0, 110.0), (1282.0, 496.0)]
 CATCH_DROP = 10.0
 #: La paroi anti-gravité : l'arête de son pli (v), de l'est à l'ouest (la paroi au
 #: nord, sur sa droite), sa voie droite vers le nord à LANE_U ; son départ à plat
@@ -176,6 +183,9 @@ LOOK = {
     "edge": (92, 255, 122),
     "edge_core": (220, 255, 226),
     "chevron": (150, 255, 160),
+    # (au pied, les plaques fondues dans le sol de la fosse, chunks.ts PIT_FLOOR, sur le
+    # quart de tube et un peu au-dessus : plus de sol clair au pied de la paroi)
+    "foot": ((38, 46, 41), 36.0),
 }
 
 
@@ -644,6 +654,80 @@ def lava_tint():
 def pit():
     """island.json's `pits` entry: no sea drawn over the bunker (its floor under it)"""
     return [int(X0), int(Y0), int(X1), int(Y1)]
+
+
+#: La lumière du bunker la nuit (la carte des lueurs de l'île, splash_light : couleur
+#: sRGB, force avant l'exposition, étalement en cellules) : les néons du plafond le long
+#: de la piste et des passerelles (tous les LIGHT_STEP px), les cuves, le poison (une
+#: grille de LIGHT_STEP px), les écrans des machines ; la marge de sa boîte (cellules).
+#: Rien hors du bunker et de son entrée (la carte garde la première lumière qui brille)
+TRACK_LIGHT = ((200, 255, 214), 1.15, 2.6)
+TANK_LIGHT = ((98, 255, 90), 1.6, 3.2)
+POISON_LIGHT = ((96, 255, 72), 0.55, 3.0)
+SCREEN_LIGHT = ((106, 240, 255), 0.8, 2.0)
+LIGHT_STEP = 48.0
+LIGHT_PAD = 6
+
+
+def light(props, prop_types, tracks, cell, exposure, strongest):
+    """La lumière du bunker la nuit (voir TRACK_LIGHT) et sa boîte (cellules), nulle
+    hors du bunker et de la rampe de l'entrée (2026-12-22 : la nuit, on ne voyait plus
+    la piste ni le bord des passerelles)"""
+    from neon_rooftop import splash_light
+    spots = []
+    colour, power, spread = TRACK_LIGHT
+    for line in tracks:
+        xy = np.asarray(line, float)[:, :2]
+        a = _along(xy)
+        for at in np.arange(0.0, a[-1] + 1e-6, LIGHT_STEP):
+            x = float(np.interp(at, a, xy[:, 0]))
+            y = float(np.interp(at, a, xy[:, 1]))
+            if _distance_to_box(np.array(x), np.array(y)) <= 0:
+                spots.append((x, y, colour, power, spread))
+    t = prop_types.index("laboprop")
+    for p in props:
+        if p[0] != t or len(p) < 6:
+            continue
+        if p[5] & TANK:
+            spots.append((p[1], p[2]) + TANK_LIGHT)
+        elif p[5] & MACHINE:
+            spots.append((p[1], p[2]) + SCREEN_LIGHT)
+    for v in np.arange(LIGHT_STEP / 2, D, LIGHT_STEP):
+        for u in np.arange(LIGHT_STEP / 2, W, LIGHT_STEP):
+            if levels(np.array([u]), np.array([v]))[1][0]:
+                spots.append((X0 + u, Y0 + v) + POISON_LIGHT)
+    lit, box = splash_light(spots, cell, exposure, strongest, LIGHT_PAD)
+    if lit is None:
+        return lit, box
+    # (nulle hors du bunker et de la rampe : les lumières d'à côté gardées)
+    i0, j0, w, h = box
+    yy, xx = np.mgrid[j0:j0 + h, i0:i0 + w] * float(cell)
+    inside = (xx >= X0) & (xx <= X0 + RAMP_TOP_U) & (yy >= Y0) & (yy <= Y1) & \
+        ((xx <= X1) | ((yy >= Y0 + RAMP_V[0]) & (yy <= Y0 + RAMP_V[1])))
+    return np.where(inside[..., None], lit, 0.0), box
+
+
+#: Les abords de l'entrée où le HUD affiche le nom du labo (px du bunker : du mur est à
+#: la porte et un peu au-delà, sur la largeur de la halle de l'entrée)
+ENTRANCE_NAMED = (W, ENTRANCE_AT[1], RAMP_TOP_U + 60.0, ENTRANCE_AT[1] + 2 * ENTRANCE_OFF)
+
+
+def entrance_box():
+    """island.json's `siteBoxes` entry: the entrance's hall and its ramp, where the HUD
+    names the lab (« Labo Toxique », not the biome under it, « Ville ») : x0, y0, x1,
+    y1 (map px), the site's id"""
+    u0, v0, u1, v1 = ENTRANCE_NAMED
+    return [int(X0 + u0), int(Y0 + v0), int(X0 + u1), int(Y0 + v1), ID]
+
+
+def dry_box():
+    """island.json's `dryBox` : la mer pas dessinée au-dessus de la fosse ni de la rampe
+    de l'entrée (hub-water.ts) : la boîte du bunker prolongée à l'est jusqu'où la rampe
+    remonte à DRY_ABOVE px au-dessus de la mer (sous le niveau de la mer, la surface de
+    la mer coupait la rampe : le « drap blanc ») ; au bord, la grille des vagues plonge
+    sous le sol de l'entrée"""
+    u = RAMP_U + (RAMP_TOP_U - RAMP_U) * (DRY_ABOVE - UP) / (SURF - UP)
+    return [int(X0), int(Y0), int(math.ceil(X0 + u)), int(Y1)]
 
 
 # ---- L'export ----
@@ -1301,4 +1385,7 @@ def check_wall(info, heights, props, groups):
         problems.append("%s: its poison's tint not in island.json" % ID)
     if pit() not in info.get("pits", []):
         problems.append("%s: its pit not in island.json's pits" % ID)
+    if entrance_box() not in info.get("siteBoxes", []):
+        problems.append("%s: its entrance's ramp not in island.json's siteBoxes (the "
+                        "HUD would name it after the biome)" % ID)
     return problems, "; ".join(report.values())

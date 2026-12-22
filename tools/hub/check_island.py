@@ -270,9 +270,10 @@ VALLEY_RADII = {"forge": 22, "crucible": 10, "lamppost": 4, "minecart": 5, "rock
 #: base's, the north mountain's, the open lands' three (open_lands.py), the pirates'
 #: hideout's (pirate_cove.py), Lava Works' crater's lava (volcano_crater.py), Wukong's
 #: bamboo grove's paper lanterns (bamboo_grove.py light), la Mine de cristaux
-#: (crystal_mine.py light)...); its index's slots: a
+#: (crystal_mine.py light), le Labo Toxique (toxic_lab.py light, en tête)...); its
+#: index's slots: a
 #: texel's 2 bytes (hub-light.ts)
-GLOW_LIGHTS = 32
+GLOW_LIGHTS = 33
 GLOW_SLOTS = 256
 #: A point's biome byte: no biome (format 2)
 NO_BIOME = 255

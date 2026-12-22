@@ -72,6 +72,12 @@ let lighterModels = false;
 const DEFAULT_RANGE = 2600;
 /** The instances are placed again when the kart has moved this far (map px) */
 const REPLACE_DISTANCE = 300;
+/**
+ * px round an underground place (island.json's `pits`): the kart this close, its props
+ * in their full model (HubProps.closed: as it comes to its entrance, the toxic lab's
+ * ramp 156 px out of its bunker, all of it is there before it goes in)
+ */
+export const CLOSE_MARGIN = 320;
 /** At most this many props of one type drawn */
 export const MAX_PER_TYPE = 12_000;
 /**
@@ -21713,7 +21719,16 @@ export const LABO = {
 const LB_CONCRETE = "#7e847c";
 const LB_CONCRETE_DARK = "#5c625b";
 const LB_CONCRETE_DEEP = "#3d423d";
-const LB_PANEL = "#4a524d";
+/**
+ * The inside of the bunker's walls: the pit's floor's dark green-grey (chunks.ts
+ * PIT_FLOOR, a little lighter), the damp at their foot, the drips, the stains, the seams
+ */
+const LB_PANEL = "#2c342f";
+const LB_PANEL_DAMP = "#222924";
+const LB_DRIP = "#1a201c";
+const LB_TOXIC_STAIN = "#33472b";
+const LB_RUST = "#3b3227";
+const LB_SEAM = "#30383b";
 const LB_STEEL = "#6f7a80";
 const LB_STEEL_DARK = "#4b555b";
 const LB_LIQUID = "#62ff5a";
@@ -21775,19 +21790,72 @@ function laboWall(b: LowPolyBuilder, far: boolean) {
     // (a vent's grille under it)
     b.box([x, thick + 0.15, 7], 6, 0.4, 4, 0, LB_STEEL_DARK);
   }
-  // (inside: the dark panels, their seams)
-  quad(
-    b,
-    [-half, -thick - 0.05, 0],
-    [half, -thick - 0.05, 0],
-    [half, -thick - 0.05, LABO.ceiling.z],
-    [-half, -thick - 0.05, LABO.ceiling.z],
-    LB_PANEL,
-    false,
-    true
-  );
+  // (inside: the dark panels, their seams, their stains)
+  laboWallInside(b, half, -thick - 0.05, LABO.ceiling.z);
+}
+
+/**
+ * The inside of a wall's section over the shaft (the face y, ± half along x, from the
+ * rim up to z): dark green-grey concrete panels as the pit's floor (chunks.ts
+ * PIT_FLOOR), even by day a survival horror's, their steel seams, black drips from
+ * the ceiling, green toxic stains and rust at their foot (two-sided)
+ */
+function laboWallInside(b: LowPolyBuilder, half: number, y: number, z: number) {
+  const face = (
+    x0: number,
+    x1: number,
+    z0: number,
+    z1: number,
+    c: string,
+    at = y
+  ) =>
+    quad(
+      b,
+      [x0, at, z0],
+      [x1, at, z0],
+      [x1, at, z1],
+      [x0, at, z1],
+      c,
+      false,
+      true
+    );
+  face(-half, half, 0, z, LB_PANEL);
+  // (a darker band at the foot, where the damp rises)
+  const out = y - 0.2;
+  const stain = (x0: number, x1: number, z0: number, z1: number, c: string) =>
+    quad(
+      b,
+      [x0, out, z0],
+      [x1, out, z0],
+      [x1, out, z1],
+      [x0, out, z1],
+      c,
+      false,
+      true
+    );
+  face(-half, half, 0, 4, LB_PANEL_DAMP, y - 0.1);
+  // (black drips from the ceiling, their lengths uneven)
+  for (const [x, w, len] of [
+    [-27, 1.6, 9],
+    [-19, 1, 14],
+    [-8, 2.2, 7],
+    [3, 1.2, 12],
+    [12, 1.8, 17],
+    [24, 1, 8],
+  ]) {
+    stain(x, x + w, z - len, z, LB_DRIP);
+  }
+  // (green toxic stains and rust at the foot)
+  for (const [x, w, h, c] of [
+    [-24, 7, 6, LB_TOXIC_STAIN],
+    [-4, 5, 4, LB_RUST],
+    [9, 9, 7, LB_TOXIC_STAIN],
+    [21, 4, 5, LB_RUST],
+  ] as const) {
+    stain(x, x + w, 1, 1 + h, c);
+  }
   for (const x of [-half, -half / 3, half / 3]) {
-    b.box([x + 0.5, -thick - 0.3, 0], 1, 0.5, LABO.ceiling.z, 0, LB_STEEL_DARK);
+    b.box([x + 0.5, y - 0.25, 0], 1, 0.5, z, 0, LB_SEAM);
   }
 }
 
@@ -22105,38 +22173,56 @@ function laboVent(b: LowPolyBuilder) {
 
 /**
  * The access walkway's pillar (from the spiral room's floor, its front +y along the
- * walkway): a steel column, its foot on a concrete block, its crossbeam across the
- * walkway (± LABO.pillar.span along x) under its deck, two braces, hazard bands
+ * walkway): read at a glance among the spiral's grey columns (2026-12-22, the
+ * player's), a thick column in yellow and black hazard bands on a concrete block, its
+ * yellow crossbeam across the walkway (± LABO.pillar.span along x) under its deck,
+ * two braces, a red warning lamp on each side of its head
  */
 function laboPillar(b: LowPolyBuilder) {
   const { height, span } = LABO.pillar;
-  b.box([0, 0, 0], 8, 8, 4, 0, LB_CONCRETE_DARK);
-  b.box([0, 0, 4], 4, 4, height - 8, 0, LB_STEEL_DARK);
-  b.box([0, 0, height - 4], span * 2, 5, 4, 0, LB_STEEL);
-  for (const s of [-1, 1]) {
-    b.prism(
-      [0, 0, height - 22],
-      [s * (span - 4), 0, height - 4],
-      0.8,
-      0.8,
-      4,
-      LB_STEEL
+  const w = 7;
+  b.box([0, 0, 0], 13, 13, 5, 0, LB_CONCRETE_DARK);
+  b.box([0, 0, 5], 10, 10, 1, 0, HAZARD_BLACK);
+  const top = height - 6;
+  const band = 5;
+  for (let z = 6, k = 0; z < top - 0.01; z += band, k++) {
+    b.box(
+      [0, 0, z],
+      w,
+      w,
+      Math.min(band, top - z),
+      0,
+      k % 2 ? HAZARD_BLACK : HAZARD_YELLOW
     );
   }
-  laboStripes(b, -2, 2, 2.05, 10, 14, 2);
-  laboStripes(b, -span, span, 2.55, height - 4, height - 2, 6);
+  b.box([0, 0, height - 6], span * 2, 6, 6, 0, HAZARD_YELLOW);
+  laboStripes(b, -span, span, 3.05, height - 6, height - 4, 6);
+  laboStripes(b, -span, span, -3.05, height - 6, height - 4, 6);
+  for (const s of [-1, 1]) {
+    b.prism(
+      [s * 3, 0, height - 26],
+      [s * (span - 4), 0, height - 6],
+      1.4,
+      1.4,
+      4,
+      HAZARD_YELLOW
+    );
+    glowBox(b, [s * (w / 2 + 0.4), 0, height - 12], 0.8, 2.4, 2.4, LB_RED);
+  }
 }
 
 /**
  * The walkway's hangers from the ceiling (± LABO.hanger.span along x, across it): two
- * rods from under its deck to the ceiling, the bar under the deck, their plates
+ * thick yellow rods from under its deck to the ceiling (seen from the spiral), the bar
+ * under the deck, their plates
  */
 function laboHanger(b: LowPolyBuilder) {
   const { foot, top, span } = LABO.hanger;
-  b.box([0, 0, foot - 2], span * 2 + 2, 3, 2, 0, LB_STEEL_DARK);
+  b.box([0, 0, foot - 3], span * 2 + 3, 4, 3, 0, HAZARD_YELLOW);
+  laboStripes(b, -span, span, 2.05, foot - 3, foot - 1.5, 6);
   for (const s of [-1, 1]) {
-    b.box([s * span, 0, foot - 2], 1, 1, top - foot + 2, 0, LB_STEEL);
-    b.box([s * span, 0, top - 1], 4, 4, 1, 0, LB_STEEL_DARK);
+    b.box([s * span, 0, foot - 3], 2.4, 2.4, top - foot + 3, 0, HAZARD_YELLOW);
+    b.box([s * span, 0, top - 1.5], 5, 5, 1.5, 0, LB_STEEL_DARK);
   }
 }
 
@@ -23421,6 +23507,14 @@ export class HubProps {
   private readonly materials: PropMaterials;
   private readonly placer = new PropPlacer();
   private placedAt: [number, number] | null = null;
+  /**
+   * The underground places (island.json's `pits`: the toxic lab's bunker), widened by
+   * CLOSE_MARGIN: the kart in one, its props in their full model wherever they are in
+   * it (no poorer model beyond FAR_MODEL_FROM, its tanks and machines drawn as it comes
+   * in, not 420 px ahead of it); the one it was in at the last placement (-1: none)
+   */
+  private readonly closed: [number, number, number, number][];
+  private placedIn = -1;
   /** The landmarks drawn here beyond the range up to `landmarkReach`, `far` beyond */
   private landmarks: readonly Landmark[] = [];
   private landmarkReach = 0;
@@ -23525,6 +23619,7 @@ export class HubProps {
       this.meshes[types.length + k] ? farModelFrom(type, lighter) * farScale : 0
     );
     this.tints = island.info.propTypes.map((type) => propTints(type));
+    this.closed = island.info.pits ?? [];
     this.fauna = island.info.propTypes.map(
       (type) => !!FAUNA[type] || type === "tunnelsection"
     );
@@ -23675,14 +23770,24 @@ export class HubProps {
 
   /** Places the props around the kart again when it has moved far enough */
   update(x: number, y: number, force = false) {
+    const inside = this.closed.findIndex(
+      ([x0, y0, x1, y1]) =>
+        x >= x0 - CLOSE_MARGIN &&
+        x <= x1 + CLOSE_MARGIN &&
+        y >= y0 - CLOSE_MARGIN &&
+        y <= y1 + CLOSE_MARGIN
+    );
     if (
       !force &&
+      inside === this.placedIn &&
       this.placedAt &&
       Math.hypot(x - this.placedAt[0], y - this.placedAt[1]) < REPLACE_DISTANCE
     ) {
       return;
     }
     this.placedAt = [x, y];
+    this.placedIn = inside;
+    const close = inside >= 0 ? this.closed[inside] : null;
     const island = this.island;
     const size = island.info.region * island.info.cell;
     const counts = this.meshes.map(() => 0);
@@ -23713,13 +23818,20 @@ export class HubProps {
           }
           // (afar: in its poorer model, if it has one; near, in its variant's own if
           // it has one)
+          // (in the underground place the kart is in: in its full model)
+          const within =
+            close !== null &&
+            prop.x >= close[0] &&
+            prop.x <= close[2] &&
+            prop.y >= close[1] &&
+            prop.y <= close[3];
           const slot = this.slotOf(
             prop,
             names[prop.type],
-            propSlot(prop.type, types, d2, this.farFrom[prop.type])
+            propSlot(prop.type, types, within ? 0 : d2, this.farFrom[prop.type])
           );
           if (
-            d2 > (this.variantRanges2[slot] ?? Infinity) ||
+            (!within && d2 > (this.variantRanges2[slot] ?? Infinity)) ||
             this.hides(prop, slot)
           ) {
             continue;

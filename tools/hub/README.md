@@ -2877,9 +2877,21 @@ dans le marais ; l'ancien bâtiment `toxiclab` posé par race_buildings.py puis 
   sous le bunker, ses murs posés sur un pourtour de 16 px (SURF) et son plafond en
   bandes ancrées sur le mur nord (la hauteur d'un décor est celle du sol à son point).
   Le niveau haut à −30 px (UP), le fond à −120 (LOW), le poison à −136 (POISON).
-- **La mer** sous le niveau 0 : island.json `pits` ; la grille des vagues s'enfonce
-  au-dessus de la fosse (sommets abaissés, pas de discard) et le plan au-delà la
-  rejette (il en avait déjà un) — hub-water.tsl.ts, uWaterDry.
+- **La mer** sous le niveau 0 : island.json `dryBox` (la fosse et la rampe de l'entrée
+  jusqu'où elle remonte à DRY_ABOVE px au-dessus de la mer : `dry_box` ; avant le
+  2026-12-22, la boîte s'arrêtait au mur est et la mer coupait le bas de la rampe, le
+  « drap blanc ») ; la grille des vagues s'enfonce au-dessus (sommets abaissés, pas de
+  discard) et le plan au-delà la rejette (il en avait déjà un) — hub-water.tsl.ts,
+  uWaterDry (une seule boîte à la fois : celle du tunnel du prélude, `seaPassages`,
+  la caméra dedans).
+- **La nuit** : sa lumière sur la carte des lueurs (`light`, en tête des couches, nulle
+  hors du bunker et de sa rampe) : des néons au-dessus de la piste et des passerelles
+  tous les LIGHT_STEP px, les cuves, le poison, les écrans ; ambiance sombre mais la
+  piste et le bord des passerelles se voient.
+- **Le décor tout présent dès l'entrée** : le kart dans le bunker ou à CLOSE_MARGIN px
+  de lui (island.json `pits`, hub-props.ts HubProps.closed), ses décors dans leur
+  modèle complet partout dedans (plus de modèle de loin au-delà de 420 px : les cuves
+  et machines n'apparaissent plus en retard).
 - **Le poison** : le drapeau lave (chute immédiate, retour au dernier point de
   passage) teint en vert par island.json `lavaTints` (chunks.ts, hub-far.ts). Pas de
   quai sec où un kart tombé resterait coincé : seuls la salle de la spirale et le pied
@@ -2889,8 +2901,9 @@ dans le marais ; l'ancien bâtiment `toxiclab` posé par race_buildings.py puis 
   ne lui pose pas de pilier, il tomberait dans les tours de la spirale : un pilier en T
   `laboprop` 512 au sol de la salle de la spirale, hors de ses tours, et deux paires de
   suspentes au plafond `laboprop` 1024), spirale de 1,5 tour autour de la cage d'ascenseur (decks.py helix), sortie
-  au fond, passerelle en S sur le poison et son tremplin, trouée de 20 px (réception
-  10 px plus bas : le pilote automatique en 100cc va ~1 px par tick), passerelle du
+  au fond, passerelle en S sur le poison et son tremplin, trouée de 30 px (`GAP`,
+  20 px avant le 2026-12-22 ; réception 10 px plus bas : le pilote automatique en
+  100cc va ~1 px par tick, la réception atteinte dès ~0,6 px par tick), passerelle du
   portique laser, paroi anti-gravité de 90 px (wall_fold.py, ligne dépliée à la
   couture), virage vers la ligne droite. Les passerelles ont l'option decks.py
   `poison` (pieds dans la lave).
@@ -2903,7 +2916,12 @@ dans le marais ; l'ancien bâtiment `toxiclab` posé par race_buildings.py puis 
   couleur des sommets, comme la route éclaircie des halles mais dans l'autre sens ;
   aucun matériau nouveau) ; pas d'herbe sous un toit (hub-grass.ts : les `halls`) ; le
   nom de lieu du HUD celui de la course dont le site est sous le toit (hub.service.ts
-  roofedPlaces : « Labo Toxique », « Usine de robots », pas « Ville »). La lumière
+  roofedPlaces : « Labo Toxique », « Usine de robots », pas « Ville » ; dès la rampe de
+  l'entrée : island.json `siteBoxes`, toxic_lab.py `entrance_box`). Les murs du
+  bunker, dedans, du même vert-gris sombre (hub-props.ts laboWallInside : humidité au
+  pied, coulures, taches toxiques, rouille) ; au pied de la paroi, les plaques de son
+  image fondues dans la couleur du sol (wall_fold.py, option `foot` de l'allure). Le
+  pilier et les suspentes de la passerelle d'accès en jaune et noir. La lumière
   ambiante elle-même n'est pas baissée (le mécanisme du souterrain, uUnderBox, sert à la
   mine).
 - **Décor** `laboprop` (hub-props.ts LABO, une variante par maillage, modèles de
@@ -3542,15 +3560,23 @@ r4-10, r5-10, r6-10, r4-11, r5-11).
   arenas), its walls straight up to RIM px (over 70°: walls for the kart, inside and
   out), a pond fed by a high fall from a stream cut in the rim.
 - `lay_tunnel`: `open` galleries with a `roof` (hub-tunnels.ts galleryGround) end to
-  end along x = TUNNEL_X (21 today): a level stub at the basin's door (`lock:
-  "prelude"`; the engine's bars stop the kart themselves, prelude-gate.ts), down ~12 %
-  under the rim, level at TUBE_FLOOR under the sea, up RISE_GRADE (19 %) under the
-  mound to EXIT_Y, a level stub at the exit — high on the mound (69 px today); every
-  change of slope rounded over CURVE px in CURVE_STEPS short galleries (`_rounded`:
-  no step on the floor, no gap between the walls' sections, which are 1 % longer than
-  their share and overlap); a `tunnel` portal at each end, `tunnelsection`s every
-  SECTION px (sloped ones: slope_hue), A_TUNNEL / A_PORTAL bits; the ground over the
-  tube COVER px at least, its sides on the mound's side RIDGE_SIDE px a px.
+  end along x = TUNNEL_X (13 today), made of whole SECTION px sections (41 today, the
+  model's at scale 100: one profile from end to end, laid end to end without overlap
+  nor gap — 2026-12-22, the player saw through the shrunk sections of the old rounded
+  curves), each on a whole per cent grade (exact in slope_hue: the sheared sections'
+  cuts meet to the pixel), the slopes eased section by section (EASE: 6, 12 % …): a
+  level stub at the basin's door (`lock: "prelude"`; the engine's bars stop the kart
+  themselves, prelude-gate.ts; the door brought north to a whole number of sections
+  from EXIT_Y, the rim notched in front of it, its sides sheer), down 15 % under the
+  rim, level under the sea (−59 px), up 21 % under the mound (RISE_EARLY section
+  before the coast, within RISE_SLACK px of RISE_GRADE's floor) to EXIT_Y, one level
+  section at the exit — high on the mound (69 px today); a `tunnel` portal at each
+  end, A_TUNNEL / A_PORTAL bits; the ground over the tube COVER px at least, its sides
+  on the mound's side RIDGE_SIDE px a px. `sea_passage`: island.json `seaPassages`
+  (a box per section and the height under which the camera is in the tube, one in
+  front of each portal): the camera in one, the sea (its waves, its plane) not drawn
+  over the whole tunnel (hub-water.ts HubWater.follow; its level cut the tube where
+  it goes under it: a white sheet across).
 - `raise_mound`: the Belvedere's mound on the swamp's coast (swamp ground, its area
   where it was), the ledge before the exit (TERRACE_LEN x TERRACE_HALF at the exit's
   floor, a sheer drop on its north edge, fenced), the road leaving it by its east edge

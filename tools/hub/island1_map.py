@@ -4295,6 +4295,11 @@ def export(data, out_dir, holes=()):
     approaches = approaches + [labo["door"]]
     listed_sites = [labo["site"] if s["id"] == toxic_lab.ID else s
                     for s in listed_sites]
+    # (sa lumière la nuit : les néons au-dessus de la piste, les cuves, le poison ; en
+    # tête de la carte des lueurs, la seule dans le bunker — nulle hors de lui ; la
+    # carte refaite après la mine)
+    fin["glow_layers"].insert(0, toxic_lab.light(props, PROP_TYPES, labo["map"], CELL,
+                                                 GLOW_EXPOSURE, GLOW_MAX))
     # La Mine de cristaux (crystal_mine.py : la butte de grès dans le désert, sa
     # caverne sous un plafond de dalles (aucun surplomb dans la carte de hauteurs),
     # son circuit intégré en montagnes russes sur tréteaux, sa rivière turquoise, ses
@@ -4507,6 +4512,14 @@ def export(data, out_dir, holes=()):
         # (les fosses sous le niveau de la mer : la mer n'y est pas dessinée ; la lave
         # d'une autre teinte : le poison du Labo Toxique, toxic_lab.py)
         "pits": [toxic_lab.pit()],
+        # (la mer pas dessinée au-dessus de la fosse du labo et de sa rampe, hub-water.ts ;
+        # ni au-dessus du tunnel du prélude, la caméra dedans)
+        "dryBox": toxic_lab.dry_box(),
+        # (les abords d'un site de course où le HUD affiche son nom plutôt que celui du
+        # biome : la rampe de l'entrée du labo, « Labo Toxique » et pas « Ville » ;
+        # hub.service.ts zoneName)
+        "siteBoxes": [toxic_lab.entrance_box()],
+        "seaPassages": [pre["passage"]],
         "lavaTints": [toxic_lab.lava_tint()],
         # (les cavernes sous terre : le soleil n'y entre pas, leurs lanternes les
         # éclairent ; crystal_mine.py, hub-lamps.ts)
