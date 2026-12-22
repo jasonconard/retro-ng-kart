@@ -91,6 +91,30 @@ describe("l'examen : le missile", () => {
     expect(rules.lock(C.x, C.y, { x: -1, y: 0 })).not.toBeNull();
   });
 
+  it("au majeur, un kart-cible esquive un missile tiré de loin (décroché, raté) ; tiré de près, il tombe", () => {
+    const lock = examSpec("missile", 2).lock!;
+    expect(lock.dodge).toBeDefined();
+    // (un kart-cible qui file en travers à `d` px devant le kart)
+    const crossing = (d: number) =>
+      new ExamRules(
+        spec({
+          lock: { ...lock, range: 400 },
+          movers: [
+            { cx: C.x + d - 1000, cy: C.y, r: 1000, speed: 70, phase: 0 },
+          ],
+        })
+      );
+    const far = crossing(180);
+    const t = tap(far, 0, at());
+    run(far, t, 2, () => at());
+    expect(far.state.count).toEqual([0, 1]);
+    expect(far.dodgeCount).toBe(1);
+    const near = crossing(80);
+    run(near, tap(near, 0, at()), 2, () => at());
+    expect(near.state.count).toEqual([1, 1]);
+    expect(near.dodgeCount).toBe(0);
+  });
+
   it("le permis le rend plus rapide (×1,25 au débutant)", () => {
     const base = new ExamRules(spec({}));
     const boosted = new ExamRules(

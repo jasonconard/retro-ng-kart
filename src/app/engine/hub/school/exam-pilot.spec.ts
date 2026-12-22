@@ -18,7 +18,9 @@ import type { ExamLevel } from "./weapon-school";
  *   de tirer, ne cherche pas à prendre deux cibles d'un rocher (un joueur moyen).
  *
  * Le précis doit avoir l'or, mais pas en quelques secondes ; l'approximatif au moins
- * le bronze (le permis), jamais l'or.
+ * le bronze (le permis), jamais l'or. Le missile majeur (retour joueur 2026-12-22 : l'or
+ * en 12 s au clavier) : ses karts-cibles esquivent un missile tiré de loin, le précis
+ * va donc les chercher de près (CLOSE) avant de tirer, et l'or veut les six en ~10 s.
  */
 
 const C = SCHOOL_SITE;
@@ -102,13 +104,18 @@ function pilotExam(
   let fireLock: object | null = null;
   let throwAt: { x: number; y: number } | null = null;
   const landings: { x: number; y: number; at: number }[] = [];
+  const dodge = spec.lock?.dodge;
+  // (assez près pour qu'il n'ait pas le temps d'esquiver)
+  const CLOSE = dodge ? rules.missileSpeed * dodge.react * 0.95 : 0;
+  const isPost = (lock: object | null) =>
+    (lock as { kind?: string } | null)?.kind === "post";
   const claimedNear = (q: { x: number; y: number }) =>
     landings.some((l) => Math.hypot(l.x - q.x, l.y - q.y) < blast);
   while (!done && t < spec.window + 1) {
     t += DT;
     const fwd = { x: Math.sin(p.angle), y: Math.cos(p.angle) };
     const right = { x: -Math.cos(p.angle), y: Math.sin(p.angle) };
-    const targets = futureTargets(rules, t);
+    const targets = futureTargets(rules, t, t - DT);
     // (où aller : la cible la plus proche, revenir au milieu près du bord)
     let goal = { x: C.x, y: C.y };
     let fireAim: typeof aim | null = null;
@@ -128,7 +135,7 @@ function pilotExam(
         weapon === "rock"
           ? (flight + 2 * DT) * (precise ? 1 : 1 + gauss() * 0.25)
           : 0.3;
-      const future = futureTargets(rules, t + lead).filter(
+      const future = futureTargets(rules, t + lead, t - DT).filter(
         (q) => weapon === "missile" || !claimedNear(q)
       );
       if (weapon === "missile") {
@@ -152,10 +159,17 @@ function pilotExam(
             y: fwd.y * way.y + right.y * way.x,
           };
           const lock = way.y > 0 ? rules.lock(p.x, p.y, mapWay) : null;
-          if (lock && !claimed.has(lock)) {
+          // (des karts-cibles qui esquivent : le précis va les chercher de près
+          // avant de tirer, l'approximatif tire dès que ça verrouille)
+          const near = !dodge || !precise || d < CLOSE || isPost(lock);
+          if (lock && !claimed.has(lock) && near) {
             goal = q;
             fireAim = { x: way.x, y: way.y, reach: 1 };
             fireLock = lock;
+            break;
+          }
+          if (lock && !claimed.has(lock)) {
+            goal = q;
             break;
           }
           if (goal.x === C.x && goal.y === C.y && !claimedNear(q)) {
@@ -268,7 +282,10 @@ function pilotExam(
         aim = fireAim;
         stick = aim;
         if (fireLock) {
-          claimed.set(fireLock, t + EXAM_WEAPONS.missile.life);
+          claimed.set(
+            fireLock,
+            t + (spec.lock?.life ?? EXAM_WEAPONS.missile.life)
+          );
         }
         if (fireLand) {
           landings.push({ ...fireLand, at: t + flight + 0.1 });
@@ -316,17 +333,12 @@ function pilotExam(
 }
 
 /** Les cibles debout à un instant à venir (les mobiles sur leur cercle) */
-function futureTargets(rules: ExamRules, at: number) {
-  const spec = rules.spec;
+function futureTargets(rules: ExamRules, at: number, now: number) {
   const view = rules.state.exam!;
   const posts = view.posts.filter((q) => !q.down).map(({ x, y }) => ({ x, y }));
   const movers = view.movers.flatMap((q, i) => {
-    if (q.down) {
-      return [];
-    }
-    const m = spec.movers[i];
-    const a = m.phase + (m.speed / m.r) * at;
-    return [{ x: m.cx + Math.cos(a) * m.r, y: m.cy + Math.sin(a) * m.r }];
+    const ahead = rules.moverAhead(i, at - now);
+    return q.down || !ahead ? [] : [ahead];
   });
   return [...posts, ...movers];
 }
@@ -351,6 +363,17 @@ describe("l'école des armes : le pilote automatique (missile, rocher)", () => {
       });
     }
   }
+
+  it("le missile majeur : l'approximatif (au clavier, ~10 s) n'a pas l'or, le précis l'a (~8 s)", () => {
+    const best = pilotExam("missile", 2, "précis");
+    expect(best.medal).toBe(3);
+    expect(best.time).toBeLessThan(10);
+    for (const seed of SEEDS) {
+      const rough = pilotExam("missile", 2, "approximatif", seed);
+      expect(rough.medal).toBeGreaterThanOrEqual(1);
+      expect(rough.medal).toBeLessThan(3);
+    }
+  });
 
   it("le rocher majeur : sans poser un rocher pile entre deux cibles, pas d'argent ni d'or", () => {
     for (const seed of SEEDS) {

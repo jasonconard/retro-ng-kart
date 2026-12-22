@@ -135,6 +135,8 @@ export interface ExamSpec {
    * courts aux permis majeur et maître (absent : ceux de l'arme, exam-rules.ts)
    */
   lock?: ExamLock;
+  /** La part du temps à garder en réserve pour l'or (absent : EXAM_GOLD_SHARE) */
+  gold?: number;
 }
 
 /**
@@ -145,6 +147,16 @@ export interface ExamLock {
   range: number;
   cone: number;
   turn: number;
+  /** Sa durée de vol (s ; absent : celle de l'arme) : il explose au bout, raté */
+  life?: number;
+  /**
+   * L'ESQUIVE des karts-cibles (absent : aucune) : un missile verrouillé sur l'un d'eux
+   * qui vole depuis `react` s et arrive à moins de `radius` px le voit venir ; le
+   * kart-cible fait demi-tour sur son cercle en accélérant (`boost` × sa vitesse
+   * pendant `burst` s). Tiré de loin, le missile (peu agile) le manque ; tiré de près
+   * (moins de ~vitesse × react + radius), il touche avant qu'il ne réagisse.
+   */
+  dodge?: { radius: number; react: number; burst: number; boost: number };
 }
 
 type Offset = [number, number];
@@ -160,6 +172,7 @@ interface ExamLayout {
   turrets?: Offset[];
   bolts?: { count: number; first: number; every: number; speed: number };
   lock?: ExamLock;
+  gold?: number;
 }
 
 const TAU = Math.PI * 2;
@@ -193,9 +206,20 @@ const LAYOUTS: Readonly<Record<WeaponId, Record<ExamLevel, ExamLayout>>> = {
     },
     2: {
       rule: "moving",
-      window: 30,
+      // (l'or : les six en ~10 s sur 25 ; l'argent, le bronze : tout le temps)
+      window: 25,
+      gold: 0.66,
       ammo: 7,
-      lock: { range: 200, cone: 0.8, turn: 2.2 },
+      // (2026-12-22, retour joueur : l'or en 12 s au clavier, le missile touchait
+      // presque toujours) : les karts-cibles esquivent un missile tiré de loin, le
+      // missile vole moins longtemps ; l'or demande d'aller les chercher de près
+      lock: {
+        range: 200,
+        cone: 0.8,
+        turn: 2.2,
+        life: 1.3,
+        dodge: { radius: 70, react: 0.35, burst: 0.8, boost: 2 },
+      },
       posts: [
         [-90, 200],
         [230, -150],
@@ -395,6 +419,7 @@ export function examSpec(weapon: WeaponId, level: ExamLevel): ExamSpec {
     turrets: (layout.turrets ?? []).map(at),
     bolts: layout.bolts ?? null,
     ...(layout.lock ? { lock: layout.lock } : {}),
+    ...(layout.gold ? { gold: layout.gold } : {}),
   };
 }
 
@@ -420,7 +445,7 @@ export function examMedals(spec: ExamSpec): [number, number, number] {
   return [
     100 * Math.ceil(n * 0.6),
     100 * n,
-    100 * n + 10 * Math.round(spec.window * EXAM_GOLD_SHARE),
+    100 * n + 10 * Math.round(spec.window * (spec.gold ?? EXAM_GOLD_SHARE)),
   ];
 }
 
