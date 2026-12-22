@@ -24,6 +24,9 @@
       <b class="coins">+{{ result().coins }}</b>
     </div>
   </div>
+  @if (detail(); as detail) {
+    <p class="detail">{{ detail }}</p>
+  }
   <p class="next">
     <i [class]="'m' + (result().next?.medal ?? 3)"></i>{{ next() }}
   </p>

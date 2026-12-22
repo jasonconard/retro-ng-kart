@@ -136,6 +136,17 @@
                 | t
             }}
           </button>
+          @if (c.kind === "trial") {
+            <button
+              type="button"
+              class="btn"
+              [class.on]="challenges.ghostOn()"
+              (click)="challenges.setGhost(!challenges.ghostOn())"
+            >
+              <app-icon name="ghost" />
+              {{ (challenges.ghostOn() ? "ch.ghostOn" : "ch.ghostOff") | t }}
+            </button>
+          }
         }
       </div>
     </section>

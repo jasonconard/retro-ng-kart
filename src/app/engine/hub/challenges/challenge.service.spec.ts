@@ -6,12 +6,19 @@ import {
   COSMETICS,
   formatTime,
   formatValue,
+  legacyMedalOf,
   medalOf,
   ofPlace,
 } from "./challenge-catalog";
+import { DRIFT_POINTS } from "./challenge-rules";
+import { CourseGate, forwardOf } from "./challenge-courses";
 import { HubService } from "../hub.service";
 import { CarnetService } from "../carnet/carnet.service";
 import { RacerStatus } from "../../models/racer";
+
+/** A point's x, y (the name aside) */
+const jasmineLike = (x: number, y: number) =>
+  expect.objectContaining({ x, y }) as unknown;
 
 describe("challenge catalog", () => {
   it("has a time trial, a drift, a jump and a notebook challenge per region", () => {
@@ -32,15 +39,10 @@ describe("challenge catalog", () => {
     }
   });
 
-  it("keeps the sakura hills' challenges as they were, gives the bamboo grove its own", () => {
+  it("names the sakura hills' and the bamboo grove's challenges after their places", () => {
     const of = (id: string) => CHALLENGES.find((c) => c.id === id)!;
-    // (the clearing, now the bamboo grove's, still the sakura time trial's start:
-    // the records kept are for the same runs)
-    expect(of("trial-sakura").start).toEqual({
-      x: 3344,
-      y: 5328,
-      name: "Clairière des bambous",
-    });
+    // (the clearing, now the bamboo grove's, still the sakura time trial's start)
+    expect(of("trial-sakura").start?.name).toBe("Clairière des bambous");
     expect(of("drift-sakura").start?.name).toBe("Château du Dédale Ninja");
     expect(of("jump-sakura").start?.name).toBe("Dojo Sakura");
     // (the bamboo grove's: from its alley to its oratory, a drift at its fountain,
@@ -51,6 +53,37 @@ describe("challenge catalog", () => {
     expect(of("drift-bambou").start?.name).toBe("Fontaine des Moines");
     expect(of("jump-bambou").start?.name).toBe("Oratoire du Roi singe");
     expect(of("carnet-bambou").medals).toEqual([1, 3, 4]);
+  });
+
+  it("lays each base challenge on its course: gates, a ramp and targets", () => {
+    for (const challenge of CHALLENGES) {
+      switch (challenge.kind) {
+        case "drift": {
+          expect(challenge.drift!.gates.length).toBeGreaterThanOrEqual(6);
+          expect(challenge.medals[0]).toBe(60 * challenge.drift!.gates.length);
+
+          break;
+        }
+        case "jump": {
+          expect(challenge.jump!.targets.length).toBe(3);
+          expect(challenge.tries).toBe(5);
+
+          break;
+        }
+        case "trial": {
+          expect(challenge.trial!.gates.length).toBeGreaterThanOrEqual(4);
+          expect(challenge.finish).toEqual(
+            jasmineLike(challenge.trial!.finish.x, challenge.trial!.finish.y)
+          );
+
+          break;
+        }
+        // No default
+      }
+      if (challenge.kind !== "carnet") {
+        expect(challenge.legacy).not.toBeNull();
+      }
+    }
   });
 
   it("says « de » and a place's name as one says it (elided, contracted)", () => {
@@ -84,7 +117,7 @@ describe("challenge catalog", () => {
   it("gives the tundra its three challenges from its own places", () => {
     const of = (id: string) => CHALLENGES.find((c) => c.id === id)!;
     expect(of("trial-toundra").name).toBe(
-      "Camp du Gardien → Combe des Bois de renne"
+      "Combe des Bois de renne → Camp du Gardien"
     );
     expect(of("drift-toundra").name).toBe("Drift du Cercle des Aurores");
     expect(of("jump-toundra").name).toBe("Saut de la Combe des Bois de renne");
@@ -104,7 +137,7 @@ describe("challenge catalog", () => {
   it("gives the sandstone pillars their three challenges, the jump over the Tiger's cleft", () => {
     const of = (id: string) => CHALLENGES.find((c) => c.id === id)!;
     expect(of("trial-gres").name).toBe(
-      "Belvédère des Mille Piliers → Cascade du Dragon"
+      "Corniche des Singes d'or → Faille du Tigre"
     );
     expect(of("drift-gres").name).toBe("Drift de la Corniche des Singes d'or");
     expect(of("jump-gres").name).toBe("Saut de la Faille du Tigre");
@@ -122,12 +155,21 @@ describe("challenge catalog", () => {
     expect(medalOf(drift, drift.medals[2])).toBe(3);
   });
 
-  it("writes times, drifts and jumps", () => {
+  it("writes times and points", () => {
     expect(formatTime(48.24)).toBe("0:48.2");
     expect(formatTime(65)).toBe("1:05.0");
     const drift = CHALLENGES.find((c) => c.kind === "drift")!;
-    expect(formatValue(drift, 12.34)).toBe("12,3 s");
-    expect(formatValue(drift, 12.34, "en")).toBe("12.3 s");
+    expect(formatValue(drift, 1250)).toMatch(/^1\s250 pts$/u);
+    expect(formatValue(drift, 1250, "en")).toBe("1,250 pts");
+    expect(formatValue(drift, 90)).toBe("90 pts");
+  });
+
+  it("keeps the former rules' medals: 13 s drifted was silver, 21 m jumped gold", () => {
+    const drift = CHALLENGES.find((c) => c.kind === "drift")!;
+    const jump = CHALLENGES.find((c) => c.kind === "jump")!;
+    expect(legacyMedalOf(drift, 13)).toBe(2);
+    expect(legacyMedalOf(jump, 21)).toBe(3);
+    expect(legacyMedalOf(jump, 3)).toBe(0);
   });
 });
 
@@ -135,8 +177,13 @@ describe("ChallengeService", () => {
   const kart = {
     x: 0,
     y: 0,
+    h: 0,
+    rotation: 0,
     status: RacerStatus.normal,
     airborne: false,
+    trick: false,
+    miniTurbos: 0,
+    bonus: 1,
   };
   const hub = {
     kart: () => kart,
@@ -147,11 +194,15 @@ describe("ChallengeService", () => {
     setPaused: vi.fn(),
     teleport: vi.fn(async (x: number, y: number) => ({ x, y })),
     bearingTo: () => 0,
+    showChallenge: vi.fn(),
   };
   let service: ChallengeService;
 
   beforeEach(() => {
     localStorage.clear();
+    kart.status = RacerStatus.normal;
+    kart.airborne = false;
+    kart.miniTurbos = 0;
     TestBed.configureTestingModule({
       providers: [{ provide: HubService, useValue: hub }, CarnetService],
     });
@@ -161,6 +212,25 @@ describe("ChallengeService", () => {
 
   const trial = CHALLENGES.find((c) => c.kind === "trial")!;
   const drift = CHALLENGES.find((c) => c.kind === "drift")!;
+  const jump = CHALLENGES.find((c) => c.kind === "jump")!;
+
+  /** The countdown over */
+  function go(challenge: (typeof CHALLENGES)[number]) {
+    service.begin(challenge);
+    for (let i = 0; i < 31; i++) {
+      service.tick(0.1);
+    }
+  }
+
+  /** The kart through a gate, in its way: 3 ticks */
+  function through(gate: CourseGate, dt = 0.1) {
+    const [fx, fy] = forwardOf(gate.rotation);
+    for (const d of [-12, -4, 6]) {
+      kart.x = gate.x + fx * d;
+      kart.y = gate.y + fy * d;
+      service.tick(dt);
+    }
+  }
 
   it("finds the start the kart is on", () => {
     kart.x = trial.start!.x;
@@ -176,7 +246,7 @@ describe("ChallengeService", () => {
     );
   });
 
-  it("runs a time trial: countdown, clock, finish, medal and coins", () => {
+  it("runs a time trial through its gates only: a finish reached early doesn't count", () => {
     kart.x = trial.start!.x;
     kart.y = trial.start!.y;
     service.begin(trial);
@@ -186,44 +256,151 @@ describe("ChallengeService", () => {
     }
     expect(service.run()?.countdown).toBe(0);
     expect(hub.setPaused).toHaveBeenLastCalledWith(false);
-    for (let i = 0; i < 100; i++) {
-      service.tick(0.1);
-    }
+    // (straight to the finish: the gates skipped, nothing)
     kart.x = trial.finish!.x;
     kart.y = trial.finish!.y;
     service.tick(0.1);
+    expect(service.result()).toBeNull();
+    for (const gate of trial.trial!.gates) {
+      through(gate, 1);
+    }
+    expect(service.run()?.gate).toBe(trial.trial!.gates.length);
+    through(trial.trial!.finish, 0.1);
     const result = service.result()!;
-    expect(result.value).toBeCloseTo(10.2, 1);
+    expect(result.value).toBeGreaterThan(0);
     expect(result.medal).toBe(3);
     expect(result.coins).toBe(80);
-    expect(service.coins()).toBe(80);
     expect(service.medals()[trial.id]).toBe(3);
     TestBed.tick();
     expect(
       JSON.parse(localStorage.getItem(CHALLENGES_STORAGE_KEY)!).best[trial.id]
-    ).toBeCloseTo(10.2, 1);
+    ).toBeCloseTo(result.value!, 1);
+    // (its ghost kept, raced next time)
+    expect(service.hasGhost(trial.id)).toBe(true);
+    go(trial);
+    kart.x = trial.start!.x;
+    kart.y = trial.start!.y;
+    service.tick(0.5);
+    expect(hub.showChallenge).toHaveBeenLastCalledWith(
+      expect.objectContaining({ ghost: expect.anything() })
+    );
   });
 
-  it("counts the drift, pays only a better medal, freezes under the pause", () => {
-    service.begin(drift);
-    for (let i = 0; i < 30; i++) {
-      service.tick(0.1);
-    }
+  it("scores a drift through its gates only, nothing for circling", () => {
+    go(drift);
     kart.status = RacerStatus.drifting;
-    service.frozen.set(true);
-    service.tick(5);
+    const first = drift.drift!.gates[0];
+    for (let k = 0; k < 400; k++) {
+      const a = k / 10;
+      kart.x = first.x - 200 + Math.cos(a) * 50;
+      kart.y = first.y - 200 + Math.sin(a) * 50;
+      service.tick(0.02);
+    }
     expect(service.run()?.value).toBe(0);
-    service.frozen.set(false);
-    for (let i = 0; i < 70; i++) {
+    for (const gate of drift.drift!.gates) {
+      through(gate, 0.05);
+    }
+    const result = service.result()!;
+    // (all its gates drifted, no mini-turbo: 100 each, the finish and its time)
+    const gates = drift.drift!.gates.length;
+    expect(result.value).toBeGreaterThan(gates * DRIFT_POINTS.gate);
+    expect(result.detail).toEqual({
+      drifted: gates,
+      gates,
+      chain: 0,
+      done: true,
+    });
+  });
+
+  it("freezes the drift under the pause", () => {
+    go(drift);
+    const before = service.run()!.elapsed;
+    service.frozen.set(true);
+    service.tick(500);
+    expect(service.run()?.elapsed).toBe(before);
+  });
+
+  it("gives a jump five tries from the ramp, landing on its targets", () => {
+    go(jump);
+    const [bx, by] = jump.jump!.ramp.b;
+    const far = jump.jump!.targets[2];
+    for (let attempt = 0; attempt < 5; attempt++) {
+      kart.airborne = false;
+      kart.x = bx - 4;
+      kart.y = by;
       service.tick(0.1);
+      kart.airborne = true;
+      kart.x = bx + 2;
+      service.tick(0.1);
+      kart.airborne = false;
+      kart.x = far.x;
+      kart.y = far.y;
+      service.tick(0.1);
+      // (its points shown, then back to the run-up)
+      for (let i = 0; i < 14 && service.run(); i++) {
+        service.tick(0.1);
+      }
     }
-    kart.status = RacerStatus.normal;
-    while (service.run()) {
-      service.tick(0.5);
+    const result = service.result()!;
+    expect(result.value).toBe(5 * 200);
+    expect(result.medal).toBe(3);
+    expect(result.detail).toEqual({ scores: [200, 200, 200, 200, 200] });
+  });
+
+  it("keeps the medals of a former save, drops its records (the bosses stay awake)", () => {
+    service.import({
+      best: { [drift.id]: 13, [jump.id]: 21, [trial.id]: 1 },
+      coins: 50,
+    });
+    expect(service.best()).toEqual({});
+    expect(service.kept()).toEqual({
+      [drift.id]: 2,
+      [jump.id]: 3,
+      [trial.id]: 3,
+    });
+    expect(service.medals()[drift.id]).toBe(2);
+    expect(service.medals()[trial.id]).toBe(3);
+    expect(service.coins()).toBe(50);
+    // (a new record under the new rules: its medal if better, no coins for the kept)
+    const save = service.snapshot();
+    expect(save.rule).toBe(2);
+    service.import(save);
+    expect(service.kept()[drift.id]).toBe(2);
+    service.import({ ...save, best: { [drift.id]: 99_999 } });
+    expect(service.medals()[drift.id]).toBe(3);
+    expect(service.best()[drift.id]).toBe(99_999);
+  });
+
+  it("keeps no record of a run without points, pays no kept medal twice", () => {
+    go(jump);
+    for (let i = 0; i < 70; i++) {
+      service.tick(1);
     }
-    expect(service.result()?.value).toBeCloseTo(7, 1);
-    expect(service.result()?.medal).toBe(1);
-    expect(service.coins()).toBe(20);
+    expect(service.result()?.value).toBe(0);
+    expect(service.result()?.record).toBe(false);
+    expect(service.best()[jump.id]).toBeUndefined();
+    service.import({ best: { [jump.id]: 21 }, coins: 0 });
+    expect(service.kept()[jump.id]).toBe(3);
+    service.import({ ...service.snapshot(), best: {} });
+    go(jump);
+    const [bx, by] = jump.jump!.ramp.b;
+    const far = jump.jump!.targets[2];
+    kart.airborne = false;
+    kart.x = bx - 4;
+    kart.y = by;
+    service.tick(0.1);
+    kart.airborne = true;
+    kart.x = bx + 2;
+    service.tick(0.1);
+    kart.airborne = false;
+    kart.x = far.x;
+    kart.y = far.y;
+    service.tick(0.1);
+    for (let i = 0; i < 70 && service.run(); i++) {
+      service.tick(1);
+    }
+    expect(service.result()?.record).toBe(true);
+    expect(service.result()?.coins).toBe(0);
   });
 
   it("buys a cosmetic with the coins, its colour for the garage", () => {
@@ -238,7 +415,7 @@ describe("ChallengeService", () => {
     service.track(trial);
     expect(service.tracked()?.id).toBe(trial.id);
     const before = service.islandPercent();
-    service.import({ best: { [trial.id]: 1 } });
+    service.import({ best: { [trial.id]: 1 }, rule: 2 });
     expect(service.islandPercent()).toBeGreaterThanOrEqual(before);
     expect(service.medalCounts().gold).toBe(1);
   });

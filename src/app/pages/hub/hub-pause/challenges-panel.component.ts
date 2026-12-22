@@ -108,6 +108,9 @@ export class ChallengesPanelComponent {
     return this.i18n.t(`ch.desc.${challenge.kind}` as TextKey, {
       to: challenge.finish?.name ?? "",
       window: challenge.window,
+      gates:
+        challenge.drift?.gates.length ?? challenge.trial?.gates.length ?? 0,
+      tries: challenge.tries,
     });
   }
 
@@ -128,6 +131,9 @@ export class ChallengesPanelComponent {
       });
     }
     const best = this.challenges.best()[challenge.id];
+    if (best === undefined && this.challenges.kept()[challenge.id]) {
+      return this.i18n.t("ch.kept");
+    }
     return best === undefined
       ? this.i18n.t("ch.noRecord")
       : this.i18n.t("ch.record", {

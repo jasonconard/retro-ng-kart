@@ -11,6 +11,7 @@ import {
   formatValue,
   medalOf,
 } from "../../../engine/hub/challenges/challenge-catalog";
+import { DRIFT_POINTS } from "../../../engine/hub/challenges/challenge-rules";
 import {
   I18nService,
   TextKey,
@@ -98,6 +99,11 @@ export class ChallengeHudComponent {
     };
   });
 
+  /** A jump's tries: one pip each */
+  tryPips(count: number): number[] {
+    return Array.from({ length: count }, (_, i) => i);
+  }
+
   /** 3, 2, 1 */
   readonly count = computed(() =>
     Math.ceil(this.challenges.run()?.countdown ?? 0)
@@ -105,9 +111,31 @@ export class ChallengeHudComponent {
 
   readonly timeLeft = computed(() => {
     const run = this.challenges.run();
-    return run && run.challenge.kind !== "trial"
+    return run && run.challenge.kind !== "trial" && run.landed === 0
       ? Math.max(0, Math.ceil(run.challenge.window - run.elapsed))
       : null;
+  });
+
+  /** The drift's chain: its pips (lit: the chain now), its most */
+  readonly chainPips = Array.from(
+    { length: DRIFT_POINTS.chainMax },
+    (_, i) => i
+  );
+
+  /** Ahead of the ghost or behind it (« 1,2 s d'avance sur le fantôme ») */
+  readonly ghostLine = computed(() => {
+    const gap = this.challenges.run()?.ghostGap ?? null;
+    if (gap === null || Math.abs(gap) < 0.05) {
+      return null;
+    }
+    const language = this.i18n.language();
+    const s = Math.abs(gap).toFixed(1);
+    return {
+      ahead: gap < 0,
+      text: this.i18n.t(gap < 0 ? "ch.ghostAhead" : "ch.ghostBehind", {
+        s: language === "fr" ? s.replace(".", ",") : s,
+      }),
+    };
   });
 
   readonly trackedName = computed(() => {

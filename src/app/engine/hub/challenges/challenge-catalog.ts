@@ -4,15 +4,29 @@ import {
   CarnetPlace,
   CarnetRegionId,
 } from "../carnet/carnet-catalog";
+import {
+  COURSES,
+  DriftCourse,
+  JumpCourse,
+  TrialCourse,
+} from "./challenge-courses";
 
 /**
- * The island's challenges (Roam Riders): set at its places, each with a bronze, a
- * silver and a gold medal.
+ * The island's challenges (Roam Riders): set in each zone (the notebook's regions),
+ * each with a bronze, a silver and a gold medal. The three of the zone's base (« le
+ * socle », their boss wakes when all three have the bronze: boss-catalog.ts), on
+ * their courses (challenge-courses.ts, laid from the map):
  *
- * - trial: a time trial from a place to another, the way of one's choosing
- * - drift: as much drifting as can be done in its time
- * - jump: the longest jump in its time
- * - carnet: the region's places found in the notebook (no run: kept up to date)
+ * - trial: a time trial through its gates, in their order, to its finish (its ghost:
+ *   the best run, challenge-ghost.ts);
+ * - drift: its gates of cones passed in order while drifting, the mini-turbos fired
+ *   between them chained (points: challenge-rules.ts);
+ * - jump: tries from its ramp, landing on its targets (points by ring, tricks);
+ * - carnet: the region's places found in the notebook (no run: kept up to date).
+ *
+ * Their rules changed in v0.1.62 (before: a drift counted the seconds drifted, a jump
+ * the longest one, a trial went the way of one's choosing): the medals won then are
+ * kept (`legacy`, challenge.service.ts), the records start again.
  */
 export type ChallengeKind = "trial" | "drift" | "jump" | "carnet";
 
@@ -28,35 +42,57 @@ export interface Challenge {
   region: CarnetRegionId;
   name: string;
   nameEn: string;
-  /** Where it starts (none for the notebook's) */
+  /** Where it starts (none for the notebook's), the kart's heading there (degrees) */
   start: ChallengePoint | null;
-  /** A time trial's finish, reached within `finishRadius` */
+  rotation: number;
+  /** A time trial's finish (its finish gate's middle), reached within `finishRadius` */
   finish: ChallengePoint | null;
   finishRadius: number;
-  /** A drift's or a jump's time (s) */
+  /** A drift's time (s); a jump: each try's (s) */
   window: number;
+  /** A jump's tries (0: none) */
+  tries: number;
   /**
    * The medals: bronze, silver, gold. A time trial: times (s), lower is better; a
-   * drift: seconds drifted; a jump: metres; the notebook: places found
+   * drift, a jump: points; the notebook: places found
    */
   medals: readonly [number, number, number];
   /** Lower is better (a time trial) */
   lower: boolean;
+  /**
+   * The former rules' medals (up to v0.1.61: seconds drifted, metres jumped, the time
+   * from place to place): a record of then still gives its medal (none: no such run)
+   */
+  legacy: readonly [number, number, number] | null;
+  /** Its course on the island (challenge-courses.ts) */
+  trial?: TrialCourse;
+  drift?: DriftCourse;
+  jump?: JumpCourse;
 }
 
-/** The kart's average speed off a road, for a time trial's medals (map px per s) */
+/** The kart's average speed on a time trial's way, for its medals (map px per s) */
 const TRIAL_SPEED = 80;
-/** A time trial's medals: the ideal time this many times */
-const TRIAL_MEDALS = [2.2, 1.75, 1.45] as const;
+/** A time trial's medals: its way's length at TRIAL_SPEED, this many times */
+const TRIAL_MEDALS = [1.9, 1.5, 1.25] as const;
+/** The former rules (legacy): the place-to-place time trial's, drift's, jump's medals */
+const LEGACY_TRIAL_MEDALS = [2.2, 1.75, 1.45] as const;
+const LEGACY_DRIFT_MEDALS = [6, 12, 18] as const;
+const LEGACY_JUMP_MEDALS = [6, 12, 20] as const;
 /** A time trial's two places this far apart (map px), about */
 const TRIAL_DISTANCE = 3000;
 const TRIAL_MIN = 1400;
 const TRIAL_MAX = 5200;
-/** A drift's and a jump's time (s), their medals (s drifted, m flown) */
-const DRIFT_WINDOW = 40;
-const DRIFT_MEDALS = [6, 12, 18] as const;
-const JUMP_WINDOW = 60;
-const JUMP_MEDALS = [6, 12, 20] as const;
+/**
+ * A drift: its time (s, by its gates), its medals (points by gate: about half its
+ * gates drifted for the bronze, all of them and some mini-turbos for the silver, red
+ * ones chained for the gold)
+ */
+export const DRIFT_TIME = { base: 20, gate: 4 };
+export const DRIFT_MEDALS = [60, 150, 260] as const;
+/** A jump: its tries, each one's time (s), its medals (points) */
+export const JUMP_TRIES = 5;
+export const JUMP_TRY_TIME = 12;
+export const JUMP_MEDALS = [200, 500, 900] as const;
 
 /** A medal's coins (all of them: bronze, then silver, then gold) */
 export const MEDAL_COINS = [0, 20, 40, 80] as const;
@@ -215,29 +251,32 @@ const CHALLENGE_LEFT_OUT: Partial<Record<CarnetRegionId, readonly string[]>> = {
   bambou: ["bambouseraie"],
 };
 
-/** The challenges of a region: a time trial, a drift, a jump, its notebook */
-function regionChallenges(
-  region: CarnetRegionId,
-  short: string,
-  name: string
-): Challenge[] {
+/** A region's places its challenges may start from (by id) */
+export function regionPlaceList(region: CarnetRegionId): CarnetPlace[] {
   const lent = CHALLENGE_LENT[region] ?? [];
   const leftOut = CHALLENGE_LEFT_OUT[region] ?? [];
-  const places = CARNET_PLACES.filter(
+  return CARNET_PLACES.filter(
     (place) =>
       ((place.region === region && !leftOut.includes(place.id)) ||
         lent.includes(place.id)) &&
       !place.stamps
   ).sort((a, b) => a.id.localeCompare(b.id));
-  const list: Challenge[] = [];
-  const base = {
-    region,
-    finish: null,
-    finishRadius: 0,
-    window: 0,
-    lower: false,
-  };
-  // The time trial: from its first place to the one nearest the right distance
+}
+
+/** The places a region's challenges are named after (and laid near) */
+export interface RegionPlaces {
+  trial: { from: CarnetPlace; to: CarnetPlace } | null;
+  drift: CarnetPlace | null;
+  jump: CarnetPlace | null;
+}
+
+/**
+ * A region's challenges' places: the time trial from its first place to the one
+ * nearest the right distance, the drift at its second, the jump at its third (as up
+ * to v0.1.61: their names kept)
+ */
+export function regionPlaces(region: CarnetRegionId): RegionPlaces {
+  const places = regionPlaceList(region);
   const from = places[0];
   const to = from
     ? places
@@ -252,51 +291,102 @@ function regionChallenges(
             Math.abs(gap(pointOf(from), pointOf(b)) - TRIAL_DISTANCE)
         )[0]
     : undefined;
-  if (from && to) {
-    const start = pointOf(from);
-    const finish = pointOf(to);
-    const ideal = gap(start, finish) / TRIAL_SPEED;
+  return {
+    trial: from && to ? { from, to } : null,
+    drift: places[1] ?? places[0] ?? null,
+    jump: places[2] ?? places.at(-1) ?? null,
+  };
+}
+
+/** The challenges of a region: a time trial, a drift, a jump, its notebook */
+function regionChallenges(
+  region: CarnetRegionId,
+  short: string,
+  name: string
+): Challenge[] {
+  const places = regionPlaces(region);
+  const courses = COURSES[region] ?? {};
+  const list: Challenge[] = [];
+  const base = {
+    region,
+    finish: null,
+    finishRadius: 0,
+    window: 0,
+    tries: 0,
+    rotation: 0,
+    lower: false,
+    legacy: null,
+  };
+  const trial = courses.trial;
+  if (trial) {
+    const ideal = trial.length / TRIAL_SPEED;
+    // (the former rules' time trial: from place to place, as the crow flies)
+    const legacy = places.trial
+      ? gap(pointOf(places.trial.from), pointOf(places.trial.to)) / TRIAL_SPEED
+      : null;
     list.push({
       ...base,
       id: `trial-${region}`,
       kind: "trial",
-      name: `${from.name} → ${to.name}`,
-      nameEn: `${from.name} → ${to.name}`,
-      start,
-      finish,
-      finishRadius: Math.max(140, to.radius * 0.8),
+      name: `${trial.from} → ${trial.to}`,
+      nameEn: `${trial.from} → ${trial.to}`,
+      start: { x: trial.start.x, y: trial.start.y, name: trial.from },
+      rotation: trial.start.rotation,
+      finish: { x: trial.finish.x, y: trial.finish.y, name: trial.to },
+      finishRadius: trial.finish.half + 30,
       medals: [
         round(ideal * TRIAL_MEDALS[0]),
         round(ideal * TRIAL_MEDALS[1]),
         round(ideal * TRIAL_MEDALS[2]),
       ],
+      legacy:
+        legacy === null
+          ? null
+          : [
+              round(legacy * LEGACY_TRIAL_MEDALS[0]),
+              round(legacy * LEGACY_TRIAL_MEDALS[1]),
+              round(legacy * LEGACY_TRIAL_MEDALS[2]),
+            ],
       lower: true,
+      trial,
     });
   }
-  const drift = places[1] ?? places[0];
-  if (drift) {
+  const drift = courses.drift;
+  if (places.drift && drift) {
+    const gates = drift.gates.length;
     list.push({
       ...base,
       id: `drift-${region}`,
       kind: "drift",
-      name: `Drift ${ofPlace(drift.name)}`,
-      nameEn: `${drift.name} drift`,
-      start: pointOf(drift),
-      window: DRIFT_WINDOW,
-      medals: DRIFT_MEDALS,
+      name: `Drift ${ofPlace(places.drift.name)}`,
+      nameEn: `${places.drift.name} drift`,
+      start: { x: drift.start.x, y: drift.start.y, name: places.drift.name },
+      rotation: drift.start.rotation,
+      window: DRIFT_TIME.base + DRIFT_TIME.gate * gates,
+      medals: [
+        DRIFT_MEDALS[0] * gates,
+        DRIFT_MEDALS[1] * gates,
+        DRIFT_MEDALS[2] * gates,
+      ],
+      legacy: LEGACY_DRIFT_MEDALS,
+      drift,
     });
   }
-  const jump = places[2] ?? places.at(-1);
-  if (jump) {
+  const jump = courses.jump;
+  if (places.jump && jump) {
     list.push({
       ...base,
       id: `jump-${region}`,
       kind: "jump",
-      name: `Saut ${ofPlace(jump.name)}`,
-      nameEn: `${jump.name} jump`,
-      start: pointOf(jump),
-      window: JUMP_WINDOW,
+      name: `Saut ${ofPlace(places.jump.name)}`,
+      nameEn: `${places.jump.name} jump`,
+      start: { x: jump.start.x, y: jump.start.y, name: places.jump.name },
+      rotation: jump.start.rotation,
+      window: JUMP_TRY_TIME,
+      tries: JUMP_TRIES,
       medals: JUMP_MEDALS,
+      legacy: LEGACY_JUMP_MEDALS,
+      jump,
     });
   }
   const total = CARNET_PLACES.filter((place) => place.region === region).length;
@@ -324,12 +414,27 @@ export const CHALLENGES: readonly Challenge[] = CARNET_REGIONS.flatMap(
 
 /** The medal won with this value: 0 none, 1 bronze, 2 silver, 3 gold */
 export function medalOf(challenge: Challenge, value: number | null): number {
-  if (value === null) {
+  return medalFor(challenge.medals, challenge.lower, value);
+}
+
+/** The medal a record of the former rules gave (up to v0.1.61) */
+export function legacyMedalOf(challenge: Challenge, value: number | null) {
+  return challenge.legacy
+    ? medalFor(challenge.legacy, challenge.lower, value)
+    : 0;
+}
+
+function medalFor(
+  medals: readonly number[],
+  lower: boolean,
+  value: number | null
+): number {
+  if (value === null || !Number.isFinite(value)) {
     return 0;
   }
   let medal = 0;
-  challenge.medals.forEach((goal, i) => {
-    if (challenge.lower ? value <= goal : value >= goal) {
+  medals.forEach((goal, i) => {
+    if (lower ? value <= goal : value >= goal) {
       medal = i + 1;
     }
   });
@@ -384,21 +489,24 @@ export function formatTime(seconds: number): string {
   return `${minutes}:${rest < 10 ? "0" : ""}${rest.toFixed(1)}`;
 }
 
-/** A challenge's value as read: a time, seconds drifted, metres, places found */
+/** « 1 250 » : points, thousands apart (a narrow space in French) */
+export function formatPoints(points: number, language: "fr" | "en" = "fr") {
+  const whole = Math.round(points).toString();
+  return whole.replace(/\B(?=(\d{3})+(?!\d))/g, language === "fr" ? " " : ",");
+}
+
+/** A challenge's value as read: a time, points, places found */
 export function formatValue(
   challenge: Challenge,
   value: number,
   language: "fr" | "en" = "fr"
 ): string {
-  const decimal = (n: number) =>
-    language === "fr" ? n.toFixed(1).replace(".", ",") : n.toFixed(1);
   switch (challenge.kind) {
     case "trial":
       return formatTime(value);
     case "drift":
-      return `${decimal(value)} s`;
     case "jump":
-      return `${decimal(value)} m`;
+      return `${formatPoints(value, language)} pts`;
     default:
       return `${value}/${challenge.medals[2]}`;
   }

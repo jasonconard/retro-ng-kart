@@ -298,6 +298,11 @@ import { WukongView } from "./boss/wukong-view";
 import { SerpentSoundKind, playSerpentSound } from "./boss/serpent-sounds";
 import { BossMarkers } from "./boss/boss-markers";
 import {
+  HubChallengeCourses,
+  challengeRamps,
+} from "./challenges/hub-challenge-courses";
+import type { ChallengeMarks } from "./challenges/challenge.service";
+import {
   HEARTS_OVER_HEAD,
   HEARTS_SPRITE_TOP,
   HeartsArcPlacer,
@@ -1000,6 +1005,10 @@ export class HubService implements HubDebugHost {
   private bossArenas: BossArena[] = [];
   private bossOpen: string[] = [];
   private bossMarkers: BossMarkers | null = null;
+  /** The challenges' courses on the island (gates, ramps, targets, the ghost) */
+  private challengeCourses: HubChallengeCourses | null = null;
+  /** The challenge run: its next gate, its ghost (ChallengeService) */
+  private challengeMarks: ChallengeMarks | null = null;
   private bossArmed = false;
   readonly bossEntered = signal<string | null>(null);
   /** The garage's accessory (the boss fights' health points) */
@@ -1153,6 +1162,12 @@ export class HubService implements HubDebugHost {
       if (!this.running) {
         return;
       }
+      // (the challenges' jumps' ramps: grounds the kart drives up, launched off
+      // their lip, as the island's own platforms)
+      island.info.platforms = [
+        ...(island.info.platforms ?? []),
+        ...challengeRamps(),
+      ];
       this.terrain = new TunnelTerrain(island);
       // (back from a race in a tunnel: on its floor, not on the mountain over it)
       this.terrain.place(spawn.x, spawn.y, at?.tunnel);
@@ -1179,6 +1194,15 @@ export class HubService implements HubDebugHost {
       this.padEntered.set(null);
       this.buildScene(container);
       this.syncBossMarkers();
+      this.challengeCourses = new HubChallengeCourses(
+        this.scene,
+        (x, y) => island.heightAt(x, y),
+        (x, y) =>
+          island.pointLoaded(
+            Math.floor(x / island.info.cell),
+            Math.floor(y / island.info.cell)
+          )
+      );
       // (the circuits' traps and belts: the races' code, on the island)
       const features = new HubFeatures(
         this.scene,
@@ -1490,7 +1514,8 @@ export class HubService implements HubDebugHost {
    */
   async teleport(
     x: number,
-    y: number
+    y: number,
+    rotation?: number
   ): Promise<{ x: number; y: number } | null> {
     const island = this.island;
     const player = this.player;
@@ -1508,6 +1533,11 @@ export class HubService implements HubDebugHost {
     }
     player.x = player.prevX = spot.x;
     player.y = player.prevY = spot.y;
+    // (turned as asked: a challenge's start, facing its course)
+    if (rotation !== undefined) {
+      player.rotation = player.heading = rotation;
+      player.angle = MathUtils.degToRad(rotation);
+    }
     player.speed = 0;
     player.accelerationLevel = 0;
     player.fallStart = -1;
@@ -1534,6 +1564,11 @@ export class HubService implements HubDebugHost {
     // (the new place's first frames, its things made: not judged by the resolution)
     this.resolution.settle();
     return spot;
+  }
+
+  /** A challenge's run as the island draws it (its next gate, its ghost), null: none */
+  showChallenge(marks: ChallengeMarks | null) {
+    this.challengeMarks = marks;
   }
 
   /**
@@ -1698,6 +1733,9 @@ export class HubService implements HubDebugHost {
     this.decks?.dispose();
     this.rings?.dispose();
     this.rings = null;
+    this.challengeCourses?.dispose();
+    this.challengeCourses = null;
+    this.challengeMarks = null;
     this.lavaView?.dispose();
     this.lavaView = null;
     this.lavaRise = null;
@@ -4078,6 +4116,14 @@ export class HubService implements HubDebugHost {
       camera.y,
       this.bowlHides(this.ringsInBowl)
     );
+    if (this.player) {
+      this.challengeCourses?.update(
+        performance.now(),
+        this.player.x,
+        this.player.y,
+        this.challengeMarks
+      );
+    }
     const lava = this.lavaView ? this.lavaNow(performance.now()) : null;
     if (lava) {
       this.lavaView?.render(

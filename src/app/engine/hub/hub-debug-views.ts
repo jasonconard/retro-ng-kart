@@ -455,12 +455,27 @@ export interface HubDebugHost {
   debugPhoto(id: string | null): string;
 }
 
+/**
+ * Commands of the hub's other services (the challenges': `hubDebug.defi("drift-desert")`),
+ * added to window.hubDebug now and at each install
+ */
+const HUB_DEBUG_EXTRAS: Record<string, unknown> = {};
+
+export function addHubDebug(name: string, command: unknown) {
+  HUB_DEBUG_EXTRAS[name] = command;
+  const debug = (globalThis as { hubDebug?: Record<string, unknown> }).hubDebug;
+  if (debug) {
+    debug[name] = command;
+  }
+}
+
 /** The console's commands (window.hubDebug), for this hub */
 export function installHubDebug(host: HubDebugHost) {
   if (typeof window === "undefined") {
     return;
   }
   (window as unknown as { hubDebug: unknown }).hubDebug = {
+    ...HUB_DEBUG_EXTRAS,
     list: () =>
       HUB_DEBUG_VIEWS.map((view) => `${view.name}: ${view.label}`).join("\n"),
     go: (name: string, weather?: string, hour?: number) =>

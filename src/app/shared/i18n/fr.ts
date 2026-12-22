@@ -160,9 +160,11 @@ export const FR = {
   "ch.kind.jump": "Saut",
   "ch.kind.carnet": "Défi du carnet",
   "ch.desc.trial":
-    "Rejoins {to} le plus vite possible, par le chemin de ton choix.",
-  "ch.desc.drift": "Dérape le plus longtemps possible en {window} s.",
-  "ch.desc.jump": "Fais le plus long saut possible en {window} s.",
+    "Passe ses {gates} portes dans l'ordre jusqu'à {to}, le plus vite possible : une porte ratée, il faut y revenir.",
+  "ch.desc.drift":
+    "Passe ses {gates} portes de cônes dans l'ordre, en dérapage : +100 chacune. Les mini-turbos lancés entre deux portes rapportent plus (bleu +50, rouge +100), et plus encore enchaînés (×2, ×3, ×4). {window} s.",
+  "ch.desc.jump":
+    "{tries} essais depuis le tremplin : atterris au centre des cibles (la plus loin vaut double). Une figure au décollage : ×1,5.",
   "ch.desc.carnet": "Découvre les lieux de la région dans le carnet.",
   "ch.medal.1": "Bronze",
   "ch.medal.2": "Argent",
@@ -209,6 +211,23 @@ export const FR = {
   "ch.continue": "Continuer la balade",
   "ch.pause": "Défi en pause",
   "ch.giveUpSub": "Le défi s'arrête, tu restes où tu es.",
+  "ch.points": "Points",
+  "ch.gate": "Porte {n}/{total}",
+  "ch.toGate": "Porte {n}/{total} à {d}",
+  "ch.chain": "Chaîne ×{n}",
+  "ch.turbos": "Turbos {n}",
+  "ch.try": "Essai {n}/{total}",
+  "ch.tries": "Essais",
+  "ch.gates": "Portes",
+  "ch.ghost": "Fantôme",
+  "ch.ghostOn": "Fantôme : oui",
+  "ch.ghostOff": "Fantôme : non",
+  "ch.ghostAhead": "{s} s d'avance sur le fantôme",
+  "ch.ghostBehind": "{s} s de retard sur le fantôme",
+  "ch.kept": "Médaille gardée des anciennes règles · pas encore de record",
+  "ch.detailDrift": "{n}/{total} portes en dérapage",
+  "ch.detailDone": "parcours fini",
+  "ch.detailTries": "Essais : {list}",
   "ch.reward": "{name} : +{n} pièces",
 } as const;
 
