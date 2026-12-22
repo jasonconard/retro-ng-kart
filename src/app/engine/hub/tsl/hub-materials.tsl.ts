@@ -66,6 +66,7 @@ import type {
   WadeUniforms,
 } from "../hub-node-materials";
 import { faunaLit } from "./hub-fauna.tsl";
+import { shadedLightColor } from "./hub-kart-lights.tsl";
 import { hubMisted } from "./hub-mist.tsl";
 import { hubWindHash } from "./hub-functions.tsl";
 import { cropsMaterial, grassMaterial } from "./hub-grass.tsl";
@@ -550,4 +551,5 @@ export const HUB_NODE_MATERIALS: HubNodeMaterials = {
   wake: wakeMaterial,
   paint: paintMaterial,
   shadows: shadowsMaterial,
+  shadedLight: shadedLightColor,
 };

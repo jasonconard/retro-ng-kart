@@ -514,8 +514,6 @@ const LAVA_BOWL_LIFT = 60;
 
 /** The kart's sprite's middle over its foot (px: the mine's lanterns light it there) */
 const KART_MIDDLE = 3.5;
-/** L'ombre au sol sur le kart : la part du chemin faite chaque image (adoucie) */
-const KART_SHADE_EASE = 0.2;
 /** The kart's sprite is never darker than this (night) */
 const MIN_KART_LIGHT = 0.32;
 
@@ -3845,7 +3843,7 @@ export class HubService implements HubDebugHost {
           )
         : null;
     this.kartLights ??= new HubKartLights(this.scene);
-    this.kartLights.update(obj.position, this.kartShade);
+    this.kartLights.update(obj.position);
     this.driftFx ??= new DriftFx(this.scene, new Vector3(0, 0, 1));
     const dt = Math.min(0.1, delta / 1000);
     this.frameDt = dt;
@@ -4961,12 +4959,14 @@ export class HubService implements HubDebugHost {
       this.renderer ?? null,
       this.shadowCover(x, y)
     );
-    // (le kart et son pilote, éclairés par les lumières de three : l'ombre à leur
-    // place, adoucie d'une image à l'autre)
-    const at = this.player?.design?.obj?.position;
-    const target = at ? shadows.shadeAt(x, y, at.z + KART_MIDDLE) : 0;
-    this.kartShade += (target - this.kartShade) * KART_SHADE_EASE;
+    // (les karts et leurs pilotes, éclairés par les lumières de three : chacun l'ombre
+    // à sa place, lue par HubKartLights à chaque kart dessiné)
+    this.kartLights?.setShadeSource(this.kartShadeAt);
   }
+
+  /** L'ombre au sol en un point (carte), pour les karts (HubKartLights) */
+  private readonly kartShadeAt = (x: number, y: number, z: number) =>
+    this.shadows?.shadeAt(x, y, z) ?? 0;
 
   /**
    * 0..1 : le kart sous un plafond, où le soleil n'entre pas (le tube d'un tunnel ou
@@ -4985,13 +4985,10 @@ export class HubService implements HubDebugHost {
     return Math.min(1, Math.max(0, craterAt(x, -y, z)));
   }
 
-  /** L'ombre au sol sur le kart du joueur (0..1, adoucie : HubKartLights) */
-  private kartShade = 0;
-
   /** Les ombres au sol forcées (hubDebug.shadows ; null : le réglage) */
   debugShadows(level: "off" | "contact" | "sun" | null): string {
     this.shadowsForced = level;
-    return `ombres : ${level ?? "celles du réglage"} ; ${this.shadows?.describe() ?? "aucune"}`;
+    return `ombres : ${level ?? "celles du réglage"} ; ${this.shadows?.describe() ?? "aucune"} ; ${this.kartLights?.describe() ?? ""}`;
   }
 
   /** Les contours forcés (hubDebug.outlines ; null : le réglage) */

@@ -4,6 +4,8 @@ import {
   CONTACT_ALPHA,
   HubShadows,
   MAX_STRETCH,
+  REPLACE,
+  SHADOW_QUAD_MARGIN,
   SUN_ALPHA,
   ShadowSource,
   shadowBox,
@@ -14,7 +16,10 @@ import {
 } from "./hub-shadows";
 import {
   HUB_SHADOW_MAP,
+  SHADOW_TOP_BIAS,
+  shadowAboveShare,
   shadowMapStale,
+  shadowTopCode,
   snapShadowBox,
 } from "./hub-shadow-map";
 import { HUB_PROFILES } from "./hub-profile";
@@ -178,6 +183,38 @@ describe("hub-shadows", () => {
       expect(slice.hi).toBeCloseTo(20 - 15 + 15 * 0.7);
       // (au bout, une pente qui monte fort n'a plus d'ombre)
       expect(shadowShape(24, 0, 30, round, 5, 20, 0, sun)).toBe(0);
+    });
+  });
+
+  it("agrandit le quad des taches de plus de deux texels du masque sur tous les profils", () => {
+    for (const profile of Object.values(HUB_PROFILES)) {
+      const texel =
+        (2 * (profile.shadowRange + REPLACE)) / profile.shadowMapSize;
+      expect(SHADOW_QUAD_MARGIN).toBeGreaterThan(2 * texel);
+    }
+  });
+
+  describe("les grands décors (le canal a : le sommet du plus haut objet)", () => {
+    it("ne lisent jamais leur propre ombre, au cœur comme au bord de leur tache", () => {
+      for (const cover of [0, 0.3, 1]) {
+        expect(shadowAboveShare(shadowTopCode(40, cover), 40)).toBe(0);
+      }
+    });
+
+    it("lisent celle d'un objet nettement plus haut, effacée vers le bord de sa tache", () => {
+      // (une maison de 40 px sous un arbre de 120 px)
+      expect(shadowAboveShare(shadowTopCode(120, 1), 40)).toBe(1);
+      expect(shadowAboveShare(shadowTopCode(120, 0.1), 40)).toBe(0);
+      const mid = shadowAboveShare(shadowTopCode(120, 0.55), 40);
+      expect(mid).toBeGreaterThan(0);
+      expect(mid).toBeLessThan(1);
+      // (à peine plus haut : rien)
+      expect(shadowAboveShare(shadowTopCode(41, 1), 40)).toBe(0);
+    });
+
+    it("ne lisent rien sur le fond de la cible (effacé à 1)", () => {
+      expect(shadowAboveShare(1, -500)).toBe(0);
+      expect(SHADOW_TOP_BIAS).toBeGreaterThan(600);
     });
   });
 

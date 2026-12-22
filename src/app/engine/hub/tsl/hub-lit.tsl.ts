@@ -1,6 +1,7 @@
 import type { MeshBasicMaterial } from "three";
 import {
   Fn,
+  If,
   attribute,
   int,
   length,
@@ -320,24 +321,48 @@ function shadowTopOf(object: {
 const SHADOW_ABOVE = 3;
 /**
  * Les objets qui lisent les ombres au sol à leur pied : les petits (un buisson, une
- * fleur, un animal, un rocher : jusqu'à SHADOW_SMALL px de haut), pas les grands (un
- * arbre, un bâtiment, un pilier : fondu jusqu'à SHADOW_BIG) — fait de plusieurs pièces,
- * un grand décor s'assombrirait de sa propre ombre ; sous un arbre plus grand, il
- * reste clair
+ * fleur, un rocher : jusqu'à SHADOW_SMALL px de haut). Les grands (un arbre, un
+ * bâtiment, un pilier : fondu jusqu'à SHADOW_BIG), faits de plusieurs pièces,
+ * s'assombriraient de leur propre ombre : ils la lisent au pixel, mais seulement celle
+ * d'un objet nettement plus haut que leur sommet (le canal a du masque, hubShadowAt) —
+ * le toit d'une maison sous un grand arbre, un petit arbre sous un plus grand
  */
 const SHADOW_SMALL = 16;
 const SHADOW_BIG = 32;
 
 /**
- * Les ombres au sol sur ce matériau (hub-shadow-map.ts) : au pixel, une fois par sommet
- * au pied de l'objet au-dessus de son sommet, ou pas du tout
+ * Un animal lit l'ombre à chaque sommet, à sa place du moment : un peu au-dessus (px),
+ * qu'un sommet posé au sol soit dans la tranche ombrée
  */
-function litShade(mode: "pixel" | "foot" | "none", world: V3, foot: V3): F {
+const SHADOW_MOVED_LIFT = 1;
+
+/**
+ * Les ombres au sol sur ce matériau (hub-shadow-map.ts) : au pixel, une fois par sommet
+ * au pied de l'objet au-dessus de son sommet, une fois par sommet là où il est (un
+ * animal, déplacé par son vertex shader : il ne jette pas d'ombre dans le masque), ou
+ * pas du tout
+ */
+function litShade(
+  mode: "pixel" | "foot" | "moved" | "none",
+  world: V3,
+  foot: V3
+): F {
   if (mode === "none") {
     return float(0) as unknown as F;
   }
   if (mode === "pixel") {
     return hubShadowAt(world);
+  }
+  if (mode === "moved") {
+    // (au sommet : sa position dans le monde, le mouvement de l'animal compris — le
+    // positionNode appliqué ; sa vraie hauteur, un oiseau en vol au-dessus de la
+    // tranche n'est pas assombri)
+    const moved = positionWorld as unknown as V3;
+    const at = vec3(moved.xy, moved.z.add(SHADOW_MOVED_LIFT));
+    return varying(
+      hubShadowAt(at as unknown as V3) as never,
+      "vHubShade"
+    ) as unknown as F;
   }
   const top = uniform(0)
     .setName("uShadowTop")
@@ -350,10 +375,24 @@ function litShade(mode: "pixel" | "foot" | "none", world: V3, foot: V3): F {
   const height = top.mul(scale);
   const at = vec3(foot.xy, foot.z.add(height).add(SHADOW_ABOVE));
   const small = float(1).sub(smoothstep(SHADOW_SMALL, SHADOW_BIG, height));
-  return varying(
+  const footShade = varying(
     hubShadowAt(at as unknown as V3).mul(small) as never,
     "vHubShade"
   ) as unknown as F;
+  // (un grand décor : au pixel, l'ombre d'un plus haut que lui seulement ; lu
+  // seulement s'il est grand et les ombres allumées — rien sur Téléphone et Tablette,
+  // coupées par défaut)
+  const big = varying(float(1).sub(small) as never, "vHubBig") as unknown as F;
+  const summit = varying(
+    foot.z.add(height) as never,
+    "vHubSummit"
+  ) as unknown as F;
+  const on = (hubTsl().uniforms.shadow.uShadowMapLight as V4).z;
+  const above = float(0).toVar();
+  If(big.greaterThan(0.001).and(on.greaterThan(0.001)), () => {
+    above.assign(hubShadowAt(world, summit).mul(big));
+  });
+  return footShade.add(above) as unknown as F;
 }
 
 /** litByHub's fragment color (the light applied: the basic pipeline adds none) */

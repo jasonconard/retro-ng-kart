@@ -348,6 +348,12 @@ export interface ShadowRenderer {
 
 /** Le centre plein de la tache (sa part du rayon), puis le fondu jusqu'au bord */
 export const SHADOW_CORE = 0.45;
+/**
+ * Le quad de chaque tache dessiné plus grand que la tache de tant (px, monde : plus de
+ * deux texels du masque sur tous les profils, 3 px par texel au plus) : la lecture
+ * filtrée ne mêle jamais le fond et le bord d'une petite tache (son escalier)
+ */
+export const SHADOW_QUAD_MARGIN = 7;
 /** Les coins d'un bâtiment : l'arrondi (part de la demi-largeur) */
 export const SHADOW_ROUND = 0.4;
 

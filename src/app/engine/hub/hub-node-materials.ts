@@ -1,8 +1,10 @@
 import {
   Color,
   IUniform,
+  Light,
   Material,
   MeshBasicMaterial,
+  Object3D,
   Texture,
   Vector2,
   Vector3,
@@ -236,10 +238,11 @@ export interface HubLitExtra {
    * Comment il lit les ombres au sol (hub-shadow-map.ts) : « pixel » à chaque pixel
    * (le sol, les routes, les tabliers), « foot » une fois par sommet au pied de
    * l'objet, au-dessus de son sommet (les décors, les animaux : l'arbre pas assombri
-   * par sa propre ombre, le buisson sous un arbre si), « none » pas du tout (le relief
-   * lointain) ; par défaut « foot »
+   * par sa propre ombre, le buisson sous un arbre si), « moved » une fois par sommet là
+   * où il est (les animaux, déplacés par leur vertex shader : l'ombre suivie pendant
+   * qu'ils bougent), « none » pas du tout (le relief lointain) ; par défaut « foot »
    */
-  shadow?: "pixel" | "foot" | "none";
+  shadow?: "pixel" | "foot" | "moved" | "none";
   vertex?: (vertex: HubLitVertexIn) => HubLitVertexOut;
   /** The vertex color changed (vertex stage: passed on smooth, as vColor) */
   color?: (color: HubLitColorIn) => Node<"vec3">;
@@ -373,6 +376,15 @@ export interface HubNodeMaterials {
   paint(uniforms: PaintUniforms): HubUniformsMaterial<PaintUniforms>;
   /** hub-shadows.ts : les ombres au sol des décors (des taches douces instanciées) */
   shadows(uniforms: ShadowUniforms): HubUniformsMaterial<ShadowUniforms>;
+  /**
+   * hub-kart3d.ts HubKartLights : la couleur d'une lumière de three lue par objet
+   * (son colorNode) — moins la part `share` de l'ombre au sol sur le kart dessiné
+   */
+  shadedLight(
+    light: Light,
+    shade: (object: Object3D) => number,
+    share: number
+  ): Node;
 }
 
 let installed: HubNodeMaterials | null = null;
