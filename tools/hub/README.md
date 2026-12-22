@@ -2790,6 +2790,43 @@ SITE_KEEP du nouveau site. `check_island.py` : « gala race ».
 `.venv/bin/python tools/hub/gala_palace.py [--view out.png]` : le contrôle de la course
 et, avec `--view`, le tracé, sa ligne, ses points de passage et ses boîtes.
 
+### Le Labo Toxique : son bunker, son souterrain et son circuit (`toxic_lab.py`)
+
+Le quatrième circuit couru sur l'île (2026-12-22), appelé en dernier de l'export
+après le Gala. Un bunker de 1 536 × 768 px (BOX) au sud-ouest du carrefour du labo,
+dans le marais ; l'ancien bâtiment `toxiclab` posé par race_buildings.py puis retiré.
+
+- **Pas de surplomb dans la carte de hauteurs** : le souterrain est une fosse creusée
+  sous le bunker, ses murs posés sur un pourtour de 16 px (SURF) et son plafond en
+  bandes ancrées sur le mur nord (la hauteur d'un décor est celle du sol à son point).
+  Le niveau haut à −30 px (UP), le fond à −120 (LOW), le poison à −136 (POISON).
+- **La mer** sous le niveau 0 : island.json `pits` ; la grille des vagues s'enfonce
+  au-dessus de la fosse (sommets abaissés, pas de discard) et le plan au-delà la
+  rejette (il en avait déjà un) — hub-water.tsl.ts, uWaterDry.
+- **Le poison** : le drapeau lave (chute immédiate, retour au dernier point de
+  passage) teint en vert par island.json `lavaTints` (chunks.ts, hub-far.ts). Pas de
+  quai sec où un kart tombé resterait coincé : seuls la salle de la spirale et le pied
+  de la paroi sont secs.
+- **Le tracé** (~3 550 px, sens inverse des aiguilles d'une montre sur la carte) :
+  ligne droite des tribunes vers l'ouest au niveau haut, passerelle d'accès (sans
+  pilier), spirale de 1,5 tour autour de la cage d'ascenseur (decks.py helix), sortie
+  au fond, passerelle en S sur le poison et son tremplin, trouée de 20 px (réception
+  10 px plus bas : le pilote automatique en 100cc va ~1 px par tick), passerelle du
+  portique laser, paroi anti-gravité de 90 px (wall_fold.py, ligne dépliée à la
+  couture), virage vers la ligne droite. Les passerelles ont l'option decks.py
+  `poison` (pieds dans la lave).
+- **L'entrée** : un bloc agrandi à cheval sur le mur est, une rampe de 300 px
+  (~10 %) dans une tranchée ; le bout de route (`door_way`) mène les panneaux à la
+  porte. Domaine fermé aux défis (course-ground.ts CLOSED_RACES) ; island.json `halls`
+  (pas de pluie ni de caméra cinéma ; check_streets.py ne compte pas sa rampe).
+- **Décor** `laboprop` (hub-props.ts LABO, une variante par maillage, modèles de
+  loin pour les murs, le plafond et l'entrée) ; pièges : les bouches de vapeur de la
+  ligne droite et les deux faisceaux du portique laser (`arc` + `slow`).
+
+`check_island.py` : « lab race », « lab wall ». `.venv/bin/python
+tools/hub/toxic_lab.py [--view out.png] [--texture]` : le contrôle de la course, le
+tracé, et la texture de la paroi (src/assets/img/maps/toxic-lab-wall.png).
+
 ### Lava Works' rising lava over the twisted ribbons (`lava_track.py` `lava_rise`)
 
 Step 3 of the new Lava Works (the dangers), section 7: the crater's lava by the

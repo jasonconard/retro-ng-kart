@@ -117,11 +117,11 @@ RAMP_TOP_U = 1692.0
 RAMP_V = (180.0, 292.0)
 WAY_HALF = 26
 #: Les aires sèches du fond (au niveau bas) : la salle de la spirale à l'ouest (et sa
-#: sortie), le pied de la paroi, les quais du sud et de l'est ; le reste du fond est
-#: noyé de poison
+#: sortie), le pied de la paroi ; le reste du fond est noyé de poison (pas de quai où
+#: un kart tombé des passerelles resterait coincé sans chemin vers la piste : essais
+#: au pilote automatique, un kart et une IA tournaient sur le quai du sud)
 DRY = [(16.0, 16.0, 372.0, 752.0), (16.0, 380.0, 396.0, 500.0),
-       (1162.0, 368.0, 1412.0, 572.0), (16.0, 704.0, 1520.0, 752.0),
-       (1452.0, 368.0, 1520.0, 752.0)]
+       (1162.0, 368.0, 1412.0, 572.0)]
 #: La ligne droite des tribunes (niveau haut, vers l'ouest) ; la ligne de départ
 STRAIGHT_V = 236.0
 START_U = 1032.0
@@ -136,13 +136,16 @@ APPROACH = [(376.0, STRAIGHT_V), (SPIRAL[0], STRAIGHT_V)]
 EXIT_V = SPIRAL[1] + SPIRAL_R
 #: La passerelle en S au-dessus du poison, sa fin en tremplin (LIP : sa montée sur
 #: les derniers px) ; la trouée ; la passerelle du laser (sa réception) jusqu'au pied
-#: de la paroi
+#: de la paroi. La trouée courte (20 px) et la réception 10 px sous le tremplin : le
+#: pilote automatique et les IA en 100cc y arrivent vers 1 px par tick (70 km/h), bien
+#: sous la pleine vitesse de decks.py LIP_FULL ; à 50 px de trouée, tous tombaient
+#: dans le poison à chaque tour (essais Chrome)
 S_DECK = [(372.0, EXIT_V), (562.0, EXIT_V, 130.0), (682.0, 630.0, 130.0),
           (822.0, 630.0)]
 LIP_RISE = 14.0
 LIP_RUN = 130.0
-LASER_DECK = [(872.0, 630.0), (1282.0, 630.0, 110.0), (1282.0, 496.0)]
-CATCH_DROP = 4.0
+LASER_DECK = [(842.0, 630.0), (1282.0, 630.0, 110.0), (1282.0, 496.0)]
+CATCH_DROP = 10.0
 #: La paroi anti-gravité : l'arête de son pli (v), de l'est à l'ouest (la paroi au
 #: nord, sur sa droite), sa voie droite vers le nord à LANE_U ; son départ à plat
 #: (px avant l'arête)
@@ -492,7 +495,7 @@ MACHINES = [(720.0, 40.0, 180), (980.0, 40.0, 180), (1180.0, 100.0, 180),
             (40.0, 200.0, 90)]
 #: Les panneaux de danger (u, v, rotation : leur face vers la piste)
 SIGNS = [(400.0, 284.0, 0), (560.0, 284.0, 0), (1150.0, 330.0, 0), (1300.0, 40.0, 180),
-         (60.0, 470.0, 90), (1180.0, 470.0, 90), (1476.0, 600.0, 270)]
+         (60.0, 470.0, 90), (1180.0, 470.0, 90), (1404.0, 556.0, 270)]
 #: Les bouches de vapeur toxique sur la ligne droite (px le long de la ligne droite
 #: depuis la ligne de départ vers l'ouest, px de son axe vers le nord)
 VENTS = [(300.0, -16.0, 0), (520.0, 16.0, 1700)]
