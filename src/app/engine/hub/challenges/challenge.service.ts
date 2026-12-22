@@ -25,6 +25,20 @@ import { I18nService, TextKey } from "../../../shared/i18n/i18n.service";
 import { ThemeRules, ThemeState, ThemeText } from "./theme-rules";
 import { closedReason, themeRules } from "./theme-run";
 import {
+  EXAM_CHALLENGES,
+  WEAPON_NAMES,
+  LEVEL_NAMES,
+} from "../school/exam-specs";
+import {
+  ExamLevel,
+  WEAPONS,
+  examLocked,
+  nextExam,
+  permitLevels,
+  weaponBoost,
+} from "../school/weapon-school";
+import { WeaponSchoolService } from "../school/weapon-school.service";
+import {
   DriftScorer,
   JumpScorer,
   KartSample,
@@ -40,6 +54,17 @@ import {
 } from "./challenge-ghost";
 
 export const CHALLENGES_STORAGE_KEY = "retro-ng-kart.challenges.v1";
+
+/**
+ * Every challenge the save knows: the zones' (CHALLENGES) and the weapons' school's
+ * exams (étape 3: school/exam-specs.ts, their medals kept here as the others')
+ */
+export const ALL_CHALLENGES: readonly Challenge[] = [
+  ...CHALLENGES,
+  ...EXAM_CHALLENGES,
+];
+/** An exam's start (its weapon's pad on the range): the kart this close to it (px) */
+export const EXAM_RADIUS = 20;
 
 /** A challenge's start: the kart within this distance of it (map px) */
 export const START_RADIUS = 130;
@@ -182,7 +207,7 @@ function cleanSave(saved: unknown): ChallengeSave {
   const data = saved as Partial<ChallengeSave>;
   for (const [id, value] of Object.entries(data.kept ?? {})) {
     if (
-      CHALLENGES.some((c) => c.id === id) &&
+      ALL_CHALLENGES.some((c) => c.id === id) &&
       Number.isInteger(value) &&
       value >= 1 &&
       value <= 3
@@ -193,7 +218,7 @@ function cleanSave(saved: unknown): ChallengeSave {
   // (a save of the former rules: its records' medals kept, the records dropped)
   const former = data.rule !== CHALLENGE_RULE;
   for (const [id, value] of Object.entries(data.best ?? {})) {
-    const challenge = CHALLENGES.find((c) => c.id === id);
+    const challenge = ALL_CHALLENGES.find((c) => c.id === id);
     if (!challenge || !Number.isFinite(value)) {
       continue;
     }
@@ -219,7 +244,7 @@ function cleanSave(saved: unknown): ChallengeSave {
   save.owned = (data.owned ?? []).filter((id) =>
     COSMETICS.some((c) => c.id === id)
   );
-  save.tracked = CHALLENGES.some((c) => c.id === data.tracked)
+  save.tracked = ALL_CHALLENGES.some((c) => c.id === data.tracked)
     ? data.tracked!
     : null;
   return save;
@@ -242,7 +267,7 @@ export class ChallengeService {
   readonly coins = computed(() => this.save().coins);
   readonly owned = computed(() => this.save().owned);
   readonly tracked = computed(
-    () => CHALLENGES.find((c) => c.id === this.save().tracked) ?? null
+    () => ALL_CHALLENGES.find((c) => c.id === this.save().tracked) ?? null
   );
   readonly best = computed(() => this.save().best);
   readonly kept = computed(() => this.save().kept);
@@ -253,7 +278,7 @@ export class ChallengeService {
   /** Why the challenge the kart is on does not open now (« Revenez la nuit »), null */
   readonly closed = computed(() => {
     const nearby = this.nearby();
-    const reason = nearby ? closedReason(nearby, this.clock.hour()) : null;
+    const reason = nearby ? this.closedWhy(nearby) : null;
     return reason ? this.i18n.t(reason) : null;
   });
   readonly run = signal<ChallengeRun | null>(null);
@@ -283,7 +308,7 @@ export class ChallengeService {
     const best = this.save().best;
     const counts = this.carnet.regionCounts();
     const medals: Record<string, number> = {};
-    for (const challenge of CHALLENGES) {
+    for (const challenge of ALL_CHALLENGES) {
       medals[challenge.id] =
         challenge.kind === "carnet"
           ? medalOf(challenge, counts[challenge.region]?.found ?? 0)
@@ -302,17 +327,27 @@ export class ChallengeService {
     }
     return { gold: counts[3], silver: counts[2], bronze: counts[1] };
   });
-  /** Challenges with a medal / in all */
+  /** The zones' challenges with a medal / in all (the school's exams apart) */
   readonly done = computed(
-    () => Object.values(this.medals()).filter((m) => m > 0).length
+    () => CHALLENGES.filter((c) => this.medals()[c.id] > 0).length
   );
   readonly total = CHALLENGES.length;
+
+  private readonly school = inject(WeaponSchoolService);
+  /**
+   * The weapons' permits (étape 3): those given elsewhere (the prelude), then each
+   * exam won with a bronze, in order (school/weapon-school.ts)
+   */
+  readonly permits = computed(() =>
+    permitLevels(this.medals(), this.school.grants())
+  );
   /**
    * The island's progress (%): the notebook's places and animals found and the
    * challenges' medals (three each)
    */
   readonly islandPercent = computed(() => {
-    const medals = Object.values(this.medals()).reduce((a, b) => a + b, 0);
+    const won = this.medals();
+    const medals = CHALLENGES.reduce((sum, c) => sum + (won[c.id] ?? 0), 0);
     const found = this.carnet.placesFound() + this.carnet.speciesFound();
     const all =
       this.carnet.placesTotal + this.carnet.speciesTotal + 3 * this.total;
@@ -379,6 +414,34 @@ export class ChallengeService {
       }
       return "Pas possible ici (une course en cours ?)";
     });
+    // (l'école des armes : `hubDebug.examen("missile", 2)` y emmène et lance
+    // l'examen, `hubDebug.permis()` les permis, `hubDebug.permis("rock", 3)` en donne)
+    addHubDebug("examen", async (weapon?: string, level?: number) => {
+      const challenge = EXAM_CHALLENGES.find(
+        (c) => c.exam?.weapon === weapon && c.exam.level === (level ?? 1)
+      );
+      if (!challenge) {
+        return `Armes : ${WEAPONS.join(", ")} ; niveaux 1 (débutant), 2 (majeur), 3 (maître)`;
+      }
+      if (await this.travel(challenge)) {
+        this.begin(challenge, true);
+        return `${challenge.name} (${challenge.id})`;
+      }
+      return "Pas possible ici (une course en cours ?)";
+    });
+    addHubDebug("permis", (weapon?: string, level?: number) => {
+      if (weapon && WEAPONS.includes(weapon as never) && level) {
+        this.school.grant(
+          weapon as (typeof WEAPONS)[number],
+          level as ExamLevel
+        );
+      }
+      const permits = this.permits();
+      return WEAPONS.map(
+        (w) =>
+          `${WEAPON_NAMES[w][0]} : ${permits[w] ? LEVEL_NAMES[permits[w] as ExamLevel][0] : "aucun"}`
+      ).join("\n");
+    });
     addHubDebug("defis", () =>
       CHALLENGES.filter((c) => c.start)
         .map((c) => `${c.id} : ${c.name}`)
@@ -386,6 +449,10 @@ export class ChallengeService {
     );
     effect(() => {
       localStorage.setItem(CHALLENGES_STORAGE_KEY, JSON.stringify(this.save()));
+    });
+    // (the permits' upgrades: the races of the island read them, world/powers.ts)
+    effect(() => {
+      this.hub.setPermits(this.permits());
     });
     // The notebook's challenges: their coins as their medals come
     effect(() => {
@@ -555,17 +622,41 @@ export class ChallengeService {
     return !!spot;
   }
 
-  /** The challenge started: its countdown, the kart waiting */
-  begin(challenge: Challenge) {
+  /**
+   * Why a challenge does not open now (a key: « Revenez la nuit », an exam whose
+   * former permit is missing), null: open
+   */
+  closedWhy(challenge: Challenge): TextKey | null {
+    const exam = challenge.exam;
+    if (exam) {
+      return examLocked(exam.weapon, exam.level, this.permits());
+    }
+    return closedReason(challenge, this.clock.hour());
+  }
+
+  /** The exam offered at a weapon's pad: its next permit (the master's once all won) */
+  examAt(weapon: (typeof WEAPONS)[number]): Challenge {
+    const level = nextExam(weapon, this.permits());
+    return EXAM_CHALLENGES.find(
+      (c) => c.exam?.weapon === weapon && c.exam.level === level
+    )!;
+  }
+
+  /**
+   * The challenge started: its countdown, the kart waiting (`force`: an exam whose
+   * former permit is missing, all the same: the console's)
+   */
+  begin(challenge: Challenge, force = false) {
     if (
       !challenge.start ||
       challenge.kind === "carnet" ||
       this.hub.racing() ||
-      closedReason(challenge, this.clock.hour())
+      (!force && this.closedWhy(challenge))
     ) {
       return;
     }
-    this.themeRun = themeRules(challenge);
+    // (an exam: the weapon as the permits already won make it)
+    this.themeRun = themeRules(challenge, weaponBoost(this.permits()));
     // (a fog's course: its giver calls the fog, unless a weather is forced already)
     this.unfog();
     if (
@@ -745,7 +836,7 @@ export class ChallengeService {
                   !!start &&
                   Math.hypot(kart.x - start.x, kart.y - start.y) < START_RADIUS
                 );
-              }) ?? null)
+              }) ?? this.padNear(kart.x, kart.y))
         );
       }
       return;
@@ -807,6 +898,19 @@ export class ChallengeService {
     }
   }
 
+  /** The exam of the weapon's pad the kart is on (the school's range), null: none */
+  private padNear(x: number, y: number): Challenge | null {
+    for (const weapon of WEAPONS) {
+      const start = EXAM_CHALLENGES.find(
+        (c) => c.exam?.weapon === weapon
+      )?.start;
+      if (start && Math.hypot(x - start.x, y - start.y) < EXAM_RADIUS) {
+        return this.examAt(weapon);
+      }
+    }
+    return null;
+  }
+
   /** A theme's text in the player's language (its hazard, its loot as values) */
   private say(challenge: Challenge, text: ThemeText): string {
     const entry = challenge.theme?.entry;
@@ -849,10 +953,17 @@ export class ChallengeService {
         airborne: s.airborne,
         vz: kart.vz ?? 0,
         wallHits: kart.wallHits ?? 0,
+        // (an exam: the kart's way, its drift, the object key and its aim)
+        angle: kart.angle ?? 0,
+        drifting: s.drifting,
+        ...(challenge.exam ? this.hub.objectKey() : {}),
       },
       elapsed,
       dt
     );
+    if (step.hit) {
+      this.hub.spinPlayer();
+    }
     if (step.done) {
       this.finish(challenge, step.done.value, {
         lines: step.done.detail.map((text) => this.say(challenge, text)),
@@ -1107,6 +1218,22 @@ export class ChallengeService {
       save.kept[challenge.id] ?? 0
     );
     const medal = medalOf(challenge, value);
+    // (an exam's first bronze: its permit, said on the result)
+    const exam = challenge.exam;
+    if (
+      exam &&
+      medal >= 1 &&
+      medalBefore === 0 &&
+      detail &&
+      "lines" in detail
+    ) {
+      const english = this.i18n.language() === "en";
+      detail.lines.unshift(
+        this.i18n.t("ex.permitWon", {
+          name: english ? challenge.nameEn : challenge.name,
+        })
+      );
+    }
     const coins =
       medal > medalBefore ? MEDAL_COINS[medal] - MEDAL_COINS[medalBefore] : 0;
     if (record || coins > 0) {

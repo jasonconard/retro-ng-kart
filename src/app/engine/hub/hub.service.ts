@@ -69,7 +69,8 @@ import {
   viewPic,
 } from "../models/racer";
 import { flipPose, flipping, spinTurn } from "../models/flip";
-import { POWERS, PowerId, drawCrazy } from "../models/power";
+import { POWERS, PowerAim, PowerId, drawCrazy } from "../models/power";
+import { NO_PERMITS, PermitLevels, boostFor } from "./school/weapon-school";
 import {
   ArenaGame,
   Difficulty,
@@ -673,6 +674,13 @@ export class HubService implements HubDebugHost {
   private readonly abilities = inject(AbilityService);
   /** The zones whose relay is open (progression.service.ts): their crystal lit */
   private openRelays: ReadonlySet<string> = new Set();
+  /**
+   * The weapons' permits won (étape 3, challenge.service.ts): the player's objects
+   * upgraded in the island's races played alone (school/weapon-school.ts boostFor)
+   */
+  private permits: PermitLevels = NO_PERMITS;
+  /** The player's keys driving the island freely (an exam reads its object key) */
+  private roamActions: Actions = {};
   private carnet = inject(CarnetService);
   private readonly steles = inject(HintSteleService);
   private readonly notices = inject(NoticeService);
@@ -1574,6 +1582,32 @@ export class HubService implements HubDebugHost {
     return spot;
   }
 
+  /** The weapons' permits won (challenge.service.ts): the races' objects upgraded */
+  setPermits(levels: PermitLevels) {
+    this.permits = levels;
+  }
+
+  /**
+   * The object key driving the island (a school's exam: school/exam-rules.ts): held,
+   * Down held (aimed behind), the aim of a slide on the object button or the stick
+   */
+  objectKey(): { fire: boolean; back: boolean; aim: PowerAim | null } {
+    const actions = this.paused ? {} : this.roamActions;
+    return {
+      fire: !!actions[MoveAction.object],
+      back: !!actions[MoveAction.go_backward],
+      aim: this.paused ? null : this.controls.aimPointer(),
+    };
+  }
+
+  /** The kart hit off a race (an exam's shot, a pursuer): it spins out */
+  spinPlayer() {
+    const player = this.player;
+    if (player && !this.race) {
+      spinKart(player, performance.now());
+    }
+  }
+
   /** A challenge's run as the island draws it (its next gate, its ghost), null: none */
   showChallenge(marks: ChallengeMarks | null) {
     this.challengeMarks = marks;
@@ -2269,6 +2303,7 @@ export class HubService implements HubDebugHost {
     // (hit by a trap: spinning, no control)
     const actions =
       player.spinUntil > now ? SPIN_ACTIONS : this.controls.getAction();
+    this.roamActions = actions;
     // (Toit Néon's climbing lanes near: their corridors' ground, hub-climb.ts)
     const walls = this.features?.antiGravity() ?? null;
     const terrain = this.terrain;
@@ -5782,6 +5817,12 @@ export class HubService implements HubDebugHost {
               }
             : {}),
           ...(rules.battle?.crazy ? { respawn: CRAZY_BOX_RESPAWN } : {}),
+          // (the weapons' permits: the player's objects upgraded, alone on the
+          // island only; a game together: everyone's the same, school/weapon-school.ts)
+          upgrades: (racer: Racer) =>
+            racer === player
+              ? boostFor(online ? "online" : "island", this.permits)
+              : null,
           // (the Épidémie: its boxes back later, potions now and then)
           ...(rules.battle?.game === "virus"
             ? { respawn: VIRUS_BOX_RESPAWN }

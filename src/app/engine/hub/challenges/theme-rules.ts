@@ -1,6 +1,8 @@
 import { TrialCourse, forwardOf, rotationOf } from "./challenge-courses";
 import { TrialProgress } from "./challenge-rules";
 import type { ThemeItem, ThemePad, ThemeRing } from "./theme-courses";
+import type { PowerAim } from "../../models/power";
+import type { ExamView } from "../school/exam-rules";
 
 /**
  * Les règles des défis THÉMATIQUES (theme-courses.ts), sans le jeu autour : le
@@ -25,6 +27,16 @@ export interface ThemeSample {
   vz: number;
   /** Ses chocs contre un mur, un arbre, un rocher depuis le départ (Racer.wallHits) */
   wallHits: number;
+  /**
+   * L'école des armes (étape 3) : le sens du kart (rad : il va vers (sin, cos)), en
+   * dérapage, la touche d'objet tenue, Bas tenu, la visée d'un doigt glissé sur le
+   * bouton d'objet ou du stick droit (null : aucune, les touches visent)
+   */
+  angle?: number;
+  drifting?: boolean;
+  fire?: boolean;
+  back?: boolean;
+  aim?: PowerAim | null;
 }
 
 /** Un kart (le rival, le fuyard) où il est : x, y, son cap (degrés du kart) */
@@ -59,11 +71,15 @@ export interface ThemeState {
   taken: readonly number[];
   /** La cible ou l'anneau à faire maintenant (-1 : aucun) */
   next: number;
+  /** Un examen de l'école des armes : ses cibles, ses tirs (le dessin), absent : aucun */
+  exam?: ExamView;
 }
 
 /** Une image : un gain à montrer, ou la fin (sa valeur : null raté ; son détail) */
 export interface ThemeStep {
   gain?: ThemeText & { points: number };
+  /** Le kart touché (un tir de tourelle, un poursuivant) : il part en tête-à-queue */
+  hit?: boolean;
   done?: { value: number | null; detail: ThemeText[] };
 }
 

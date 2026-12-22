@@ -10,9 +10,21 @@ import {
   RingsRules,
   ThemeRules,
 } from "./theme-rules";
+import { ExamRules } from "../school/exam-rules";
+import type { WeaponBoost } from "../school/weapon-school";
 
-/** Les règles d'un défi thématique (theme-rules.ts) pour une partie ; null : aucun */
-export function themeRules(challenge: Challenge): ThemeRules | null {
+/**
+ * Les règles d'un défi thématique (theme-rules.ts) ou d'un examen de l'école des armes
+ * (school/exam-rules.ts : avec les armes améliorées par les permis, `boost`) pour une
+ * partie ; null : aucun
+ */
+export function themeRules(
+  challenge: Challenge,
+  boost?: WeaponBoost
+): ThemeRules | null {
+  if (challenge.exam) {
+    return new ExamRules(challenge.exam, boost);
+  }
   const theme = challenge.theme;
   if (!theme) {
     return null;

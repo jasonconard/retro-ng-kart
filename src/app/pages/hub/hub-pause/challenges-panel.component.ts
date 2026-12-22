@@ -45,6 +45,7 @@ const KIND_ICONS: Record<Challenge["kind"], string> = {
   precision: "crosshair",
   collect: "gem",
   night: "moon",
+  exam: "target",
 };
 
 /**

@@ -47,6 +47,7 @@ import { LOB_MIN_SHARE, aimFor, aimWay, lobShare } from "./power-aim";
 import { Point } from "../models/point";
 import { HEAVY_SPIN } from "../models/flip";
 import { SurfacePlacer } from "./antigravity-place";
+import type { WeaponBoost } from "../hub/school/weapon-school";
 import {
   HomingThing,
   ItemLoopKind,
@@ -55,6 +56,15 @@ import {
 } from "./item-sounds";
 
 const IMG = "assets/img/powers/";
+
+/** The objects as they are (no permit: school/weapon-school.ts) */
+const BASE_BOOST: Readonly<WeaponBoost> = {
+  missileSpeed: 1,
+  rockBlast: 1,
+  shurikenSpeed: 1,
+  shieldTime: 1,
+  oilSize: 1,
+};
 
 /** The player's sounds of the objects (PowerHost.sound) */
 export type PowerSoundKind = "pickup" | "roll" | "use" | "hit" | "flip";
@@ -454,6 +464,13 @@ export interface PowersOptions {
    * map, one ground everywhere.
    */
   levels?: number;
+  /**
+   * The weapons' permits (the island's weapons school: school/weapon-school.ts): a
+   * kart's objects upgraded (the missile faster, the rock's blast wider, the shield
+   * longer…), null or none: as they are. The hub gives the player's, alone on the
+   * island only (never online, never in the races apart)
+   */
+  upgrades?: ((racer: Racer) => WeaponBoost | null) | null;
 }
 
 interface Box {
@@ -475,6 +492,8 @@ type Thing =
       owner: Racer;
       at: number;
       mesh: Mesh;
+      /** Where it makes a kart slip (px: OIL_RADIUS, wider with a permit) */
+      radius: number;
     }
   | {
       /** The potion broken: a green puddle */
@@ -715,6 +734,7 @@ export class Powers {
   private readonly line: RacingLine | null;
   private readonly battle: boolean;
   private readonly foe: PowersFoe | null;
+  private readonly upgrades: ((racer: Racer) => WeaponBoost | null) | null;
   /** The missile's, the UFO's, the glows' shapes, made with the first one */
   private shapes: {
     body: BufferGeometry;
@@ -759,6 +779,7 @@ export class Powers {
     this.levels = options.levels ?? null;
     this.battle = options.battle ?? false;
     this.foe = options.foe ?? null;
+    this.upgrades = options.upgrades ?? null;
     this.line = options.line ?? line;
     if (options.spots) {
       const material = this.spriteMaterial(IMG + "item-box.png");
@@ -768,6 +789,11 @@ export class Powers {
     } else if (line) {
       this.placeBoxes(line);
     }
+  }
+
+  /** A kart's objects as its permits make them (none: as they are) */
+  boostOf(racer: Racer | null): Readonly<WeaponBoost> {
+    return (racer && this.upgrades?.(racer)) ?? BASE_BOOST;
   }
 
   /**
@@ -1224,7 +1250,7 @@ export class Powers {
         break;
       }
       case "shield": {
-        racer.shieldUntil = now + SHIELD_TIME;
+        racer.shieldUntil = now + SHIELD_TIME * this.boostOf(racer).shieldTime;
         this.addShield(racer);
         break;
       }
@@ -1258,12 +1284,13 @@ export class Powers {
       case "shuriken": {
         const ahead = Math.max(0, racer.speed);
         const sprite = this.sprite(IMG + "shuriken.png", 5, 5);
+        const speed = SHURIKEN_SPEED * this.boostOf(racer).shurikenSpeed;
         this.things.push({
           kind: "shuriken",
           x: racer.x + way.x * 6,
           y: racer.y + way.y * 6,
-          vx: f.x * ahead + way.x * SHURIKEN_SPEED,
-          vy: f.y * ahead + way.y * SHURIKEN_SPEED,
+          vx: f.x * ahead + way.x * speed,
+          vy: f.y * ahead + way.y * speed,
           level,
           owner: racer,
           ticks: 0,
@@ -1488,7 +1515,10 @@ export class Powers {
     const f = forward(racer);
     const x = racer.x + f.x * 6;
     const y = racer.y + f.y * 6;
-    const speed = Math.max(MISSILE.speed, racer.speed + 1);
+    const speed = Math.max(
+      MISSILE.speed * this.boostOf(racer).missileSpeed,
+      racer.speed + 1
+    );
     const model = this.missileModel();
     const target = this.missileTarget(racer);
     this.things.push({
@@ -1537,7 +1567,12 @@ export class Powers {
       );
       return false;
     }
-    const speed = Math.max(MISSILE.speed, (target?.speed ?? 0) + 2.5);
+    // (a permit: faster, and faster than its target by as much more)
+    const boost = this.boostOf(thing.owner).missileSpeed;
+    const speed = Math.max(
+      MISSILE.speed * boost,
+      (target?.speed ?? 0) + 2.5 * boost
+    );
     const dist = target
       ? Math.hypot(target.x - thing.x, target.y - thing.y)
       : Infinity;
@@ -1632,7 +1667,7 @@ export class Powers {
       this.flash(now, IMG + "explosion.png", thing.x, thing.y, 10, 10, 350);
       return false;
     }
-    const speed = MISSILE.speed + 1;
+    const speed = MISSILE.speed * this.boostOf(thing.owner).missileSpeed + 1;
     let rise = (MISSILE.z - z) * 0.2;
     if (spot) {
       const dist = Math.hypot(spot.x - thing.x, spot.y - thing.y);
@@ -2515,7 +2550,9 @@ export class Powers {
         const spot = {
           x: end.x,
           y: end.y,
-          radius: rock ? ROCK_BLAST : PUDDLE_RADIUS,
+          radius: rock
+            ? ROCK_BLAST * this.boostOf(racer).rockBlast
+            : PUDDLE_RADIUS,
         };
         return { kind, points, spot, target: null };
       }
@@ -2712,13 +2749,25 @@ export class Powers {
     const material = this.planeMaterial(IMG + "oil-slick.png");
     const mesh = new Mesh(new PlaneGeometry(OIL_SIZE, OIL_SIZE), material);
     mesh.rotation.z = Math.random() * Math.PI * 2;
+    // (a permit: a wider slick, drawn as wide)
+    const size = this.boostOf(racer).oilSize;
+    mesh.scale.setScalar(size);
     const level = this.levelOf(racer);
     this.put(mesh, x, y, 0.08, true, mesh.rotation.z, level);
     if (this.surface?.poseAt(x, y, this.surfaceLevel(level))) {
       this.addSheen(mesh);
     }
     this.scene.add(mesh);
-    this.things.push({ kind: "oil", x, y, level, owner: racer, at: now, mesh });
+    this.things.push({
+      kind: "oil",
+      x,
+      y,
+      level,
+      owner: racer,
+      at: now,
+      mesh,
+      radius: OIL_RADIUS * size,
+    });
   }
 
   /**
@@ -2773,7 +2822,7 @@ export class Powers {
         for (const racer of this.touching(
           thing.x,
           thing.y,
-          OIL_RADIUS,
+          thing.radius,
           thing.level
         )) {
           if (racer !== thing.owner || now - thing.at > OWNER_SAFE) {
@@ -3090,22 +3139,25 @@ export class Powers {
     level: number,
     z = 0
   ) {
-    this.flash(now, IMG + "explosion.png", x, y, 36, 36, 550, level, z);
+    // (a permit: a wider blast, its flash as wide)
+    const blast = ROCK_BLAST * this.boostOf(owner).rockBlast;
+    const flash = (36 * blast) / ROCK_BLAST;
+    this.flash(now, IMG + "explosion.png", x, y, flash, flash, 550, level, z);
     // (what flies through the blast and breaks: gone)
     for (const thing of this.things) {
       if (
         isShot(thing) &&
         POWERS[SHOT_POWER[thing.kind]].breakable &&
-        Math.hypot(thing.x - x, thing.y - y) < ROCK_BLAST
+        Math.hypot(thing.x - x, thing.y - y) < blast
       ) {
         thing.gone = true;
       }
     }
     // (a foe out of reach under the sand: nothing)
-    if (this.foe?.reached(x, y, ROCK_BLAST)) {
+    if (this.foe?.reached(x, y, blast)) {
       this.foe.hit("rock", owner, now);
     }
-    for (const racer of this.touching(x, y, ROCK_BLAST, level)) {
+    for (const racer of this.touching(x, y, blast, level)) {
       if (
         this.hit(racer, now, SPIN_HIT, owner, { from: { x, y }, heavy: true })
       ) {

@@ -14,6 +14,7 @@ import { COURSE_PLACES } from "./challenge-overrides";
 import { THEME_COURSES, ThemeCourse, ThemeFamily } from "./theme-courses";
 import { THEME_TABLE, ThemeEntry } from "./theme-table";
 import { ChaseRules, DuelRules, EscapeRules } from "./theme-rules";
+import type { ExamSpec } from "../school/exam-specs";
 
 /**
  * The island's challenges (Roam Riders): set in each zone (the notebook's regions),
@@ -37,7 +38,13 @@ import { ChaseRules, DuelRules, EscapeRules } from "./theme-rules";
  * the longest one, a trial went the way of one's choosing): the medals won then are
  * kept (`legacy`, challenge.service.ts), the records start again.
  */
-export type ChallengeKind = "trial" | "drift" | "jump" | "carnet" | ThemeFamily;
+export type ChallengeKind =
+  | "trial"
+  | "drift"
+  | "jump"
+  | "carnet"
+  | "exam"
+  | ThemeFamily;
 
 /** The base's kinds (« le socle »), the notebook's; the others: a zone's themes */
 export const BASE_KINDS: readonly ChallengeKind[] = ["trial", "drift", "jump"];
@@ -86,6 +93,12 @@ export interface Challenge {
    * hazard, its loot…)
    */
   theme?: { course: ThemeCourse; entry: ThemeEntry };
+  /**
+   * An exam of the weapons' school (étape 3: school/exam-specs.ts): its weapon, its
+   * level, its targets on the shooting range. Not in CHALLENGES (the zones'): in
+   * EXAM_CHALLENGES
+   */
+  exam?: ExamSpec;
 }
 
 /** The kart's average speed on a time trial's way, for its medals (map px per s) */
@@ -685,6 +698,7 @@ export function formatValue(
     case "rings":
     case "precision":
     case "collect":
+    case "exam":
       return `${formatPoints(value, language)} pts`;
     default:
       return `${value}/${challenge.medals[2]}`;
