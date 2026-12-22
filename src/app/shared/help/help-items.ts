@@ -1,3 +1,5 @@
+import type { Language } from "../services/settings.service";
+import { EN_HELP_ITEMS } from "./help-items-en";
 import {
   CHANCE_KARTS,
   POWERS,
@@ -270,7 +272,129 @@ export interface HelpItem {
 /** Height of the tallest bar of « Reçu surtout », px */
 const BAR_MAX = 18;
 
+/** The controls of an object: the box's title and a line per device */
+export interface HelpControlTexts {
+  title: string;
+  /** Touch, pad, keys */
+  lines: [string, string, string];
+}
+
+/**
+ * The written words of the cards in one language: the French below (HELP_FR), the
+ * English in help-items-en.ts (a test checks every object has its English).
+ */
+export interface HelpItemsLocale {
+  /** The kinds' names */
+  genres: Record<PowerKind, string>;
+  /** The objects' names (none: POWERS' French names) */
+  names?: Record<PowerId, string>;
+  texts: Record<PowerId, HelpTexts>;
+  targets: Record<PowerInfo["aim"], string>;
+  /** « 1 utilisation », « 3 utilisations » */
+  uses: (uses: number) => string;
+  /** « Surtout 1er et 2e », « Du 3e au 6e » from the main places */
+  received: (places: number[]) => string;
+  controls: (power: PowerInfo) => HelpControlTexts;
+  devices: Record<HelpControl["device"], string>;
+  yes: string;
+  no: string;
+  /** The facts' default notes */
+  notes: {
+    front: string;
+    frontBack: string;
+    none: string;
+    holdYes: string;
+    holdNo: string;
+    breakYes: string;
+    breakNo: string;
+  };
+}
+
 const placeName = (place: number) => `${place}${place === 1 ? "er" : "e"}`;
+
+/** The French words of the cards (the reference) */
+export const HELP_FR: HelpItemsLocale = {
+  genres: Object.fromEntries(
+    HELP_GENRES.map((genre) => [genre.kind, genre.name])
+  ) as Record<PowerKind, string>,
+  texts: HELP_TEXTS,
+  targets: {
+    none: "Sans visée",
+    line: "Tout droit",
+    lob: "En cloche",
+    lock: "Verrouillage auto",
+  },
+  uses: (uses) => `${uses} utilisation${uses > 1 ? "s" : ""}`,
+  received: (places) => {
+    const names = places.map(placeName);
+    const contiguous = places.every(
+      (p, i) => i === 0 || p === places[i - 1] + 1
+    );
+    if (places.length >= 3 && contiguous) {
+      return `Du ${names[0]} au ${names.at(-1)}`;
+    }
+    if (names.length === 1) {
+      return `Surtout ${names[0]}`;
+    }
+    return `Surtout ${names.slice(0, -1).join(", ")} et ${names.at(-1)}`;
+  },
+  controls: (power) => {
+    switch (power.aim) {
+      case "lob":
+        return {
+          title: "Viser et lancer",
+          lines: [
+            "Glisse le doigt sur le bouton objet : la longueur règle la portée.",
+            "Maintiens LB et vise au stick droit, puis relâche.",
+            "Maintiens F : plus tu tiens, plus il va loin.",
+          ],
+        };
+      case "line":
+        return {
+          title: "Viser et lancer",
+          lines: [
+            power.back
+              ? "Glisse le doigt sur le bouton objet (bas : derrière), puis relâche."
+              : "Glisse le doigt sur le bouton objet vers où viser, puis relâche.",
+            "Maintiens LB et vise au stick droit, puis relâche.",
+            power.back
+              ? "Appuie sur F (avec ↓ : derrière toi)."
+              : "Appuie sur F : il part droit devant.",
+          ],
+        };
+      case "lock":
+        return {
+          title: "Lancer",
+          lines: [
+            "Touche le bouton objet : la cible s'affiche, il part tout seul.",
+            "Appuie sur LB.",
+            "Appuie sur F.",
+          ],
+        };
+      default:
+        return {
+          title: "Utiliser",
+          lines: [
+            "Touche le bouton objet : il agit tout de suite.",
+            "Appuie sur LB.",
+            "Appuie sur F.",
+          ],
+        };
+    }
+  },
+  devices: { touch: "Tactile", pad: "Manette", keys: "Clavier" },
+  yes: "Oui",
+  no: "Non",
+  notes: {
+    front: "Devant ou de côté",
+    frontBack: "Devant ou derrière",
+    none: "Il agit dès l'appui",
+    holdYes: "Bloque ce qui vient derrière",
+    holdNo: "Il part dès l'appui",
+    breakYes: "Un objet le fait exploser",
+    breakNo: "Rien ne l'arrête",
+  },
+};
 
 /**
  * « Reçu surtout »: its chance at each place of a race of 8 karts, from the real
@@ -278,7 +402,10 @@ const placeName = (place: number) => `${place}${place === 1 ? "er" : "e"}`;
  * places at 75 % of the best or more are the main ones (a lone one takes the next
  * at 50 % or more with it).
  */
-export function receivedChart(id: PowerId): { label: string; bars: HelpBar[] } {
+export function receivedChart(
+  id: PowerId,
+  locale: HelpItemsLocale = HELP_FR
+): { label: string; bars: HelpBar[] } {
   const chances = chanceTable(CHANCE_KARTS).map((row) => row[id]);
   const best = Math.max(...chances);
   const ratios = chances.map((chance) => (best > 0 ? chance / best : 0));
@@ -302,131 +429,67 @@ export function receivedChart(id: PowerId): { label: string; bars: HelpBar[] } {
       ? { place, height: Math.round(BAR_MAX * ratio), level: "some" }
       : { place, height: 2, level: "rare" };
   });
-  return { label: receivedLabel(main), bars };
+  return { label: locale.received(main), bars };
 }
 
-function receivedLabel(places: number[]): string {
-  const names = places.map(placeName);
-  const contiguous = places.every((p, i) => i === 0 || p === places[i - 1] + 1);
-  if (places.length >= 3 && contiguous) {
-    return `Du ${names[0]} au ${names.at(-1)}`;
-  }
-  if (names.length === 1) {
-    return `Surtout ${names[0]}`;
-  }
-  return `Surtout ${names.slice(0, -1).join(", ")} et ${names.at(-1)}`;
-}
+const DEVICES: Omit<HelpControl, "text" | "label">[] = [
+  { device: "touch", icon: "smartphone" },
+  { device: "pad", icon: "gamepad-2" },
+  { device: "keys", icon: "keyboard" },
+];
 
-const TARGETS: Record<PowerInfo["aim"], string> = {
-  none: "Sans visée",
-  line: "Tout droit",
-  lob: "En cloche",
-  lock: "Verrouillage auto",
-};
-
-function controlsOf(power: PowerInfo): {
-  title: string;
-  lines: [string, string, string];
-} {
-  switch (power.aim) {
-    case "lob":
-      return {
-        title: "Viser et lancer",
-        lines: [
-          "Glisse le doigt sur le bouton objet : la longueur règle la portée.",
-          "Maintiens LB et vise au stick droit, puis relâche.",
-          "Maintiens F : plus tu tiens, plus il va loin.",
-        ],
-      };
-    case "line":
-      return {
-        title: "Viser et lancer",
-        lines: [
-          power.back
-            ? "Glisse le doigt sur le bouton objet (bas : derrière), puis relâche."
-            : "Glisse le doigt sur le bouton objet vers où viser, puis relâche.",
-          "Maintiens LB et vise au stick droit, puis relâche.",
-          power.back
-            ? "Appuie sur F (avec ↓ : derrière toi)."
-            : "Appuie sur F : il part droit devant.",
-        ],
-      };
-    case "lock":
-      return {
-        title: "Lancer",
-        lines: [
-          "Touche le bouton objet : la cible s'affiche, il part tout seul.",
-          "Appuie sur LB.",
-          "Appuie sur F.",
-        ],
-      };
-    default:
-      return {
-        title: "Utiliser",
-        lines: [
-          "Touche le bouton objet : il agit tout de suite.",
-          "Appuie sur LB.",
-          "Appuie sur F.",
-        ],
-      };
-  }
-}
-
-function itemOf(id: PowerId): HelpItem {
+function itemOf(id: PowerId, locale: HelpItemsLocale): HelpItem {
   const power = POWERS[id];
-  const texts = HELP_TEXTS[id];
-  const genre = HELP_GENRES.find((g) => g.kind === power.kind)!;
-  const chart = receivedChart(id);
-  const controls = controlsOf(power);
-  const sides = power.back ? "Devant ou derrière" : "Devant ou de côté";
+  const texts = locale.texts[id];
+  const notes = locale.notes;
+  const kind = HELP_GENRES.find((g) => g.kind === power.kind)!;
+  const genre = { ...kind, name: locale.genres[kind.kind] };
+  const chart = receivedChart(id, locale);
+  const controls = locale.controls(power);
+  const sides = power.back ? notes.frontBack : notes.front;
   return {
     id,
-    name: power.name,
+    name: locale.names?.[id] ?? power.name,
     icon: power.icon,
     genre,
     uses: power.uses,
-    usesLabel: `${power.uses} utilisation${power.uses > 1 ? "s" : ""}`,
+    usesLabel: locale.uses(power.uses),
     genreLabel: power.uses > 1 ? `${genre.name} · ×${power.uses}` : genre.name,
     effect: texts.effect,
     tips: texts.tips,
     target: {
-      value: TARGETS[power.aim],
-      note:
-        texts.targetNote ??
-        (power.aim === "none" ? "Il agit dès l'appui" : sides),
+      value: locale.targets[power.aim],
+      note: texts.targetNote ?? (power.aim === "none" ? notes.none : sides),
       tone: "plain",
     },
     held: power.hold
       ? {
-          value: "Oui",
-          note: texts.heldNote ?? "Bloque ce qui vient derrière",
+          value: locale.yes,
+          note: texts.heldNote ?? notes.holdYes,
           tone: "yes",
         }
       : {
-          value: "Non",
-          note: texts.heldNote ?? "Il part dès l'appui",
+          value: locale.no,
+          note: texts.heldNote ?? notes.holdNo,
           tone: "no",
         },
     breakable: power.breakable
       ? {
-          value: "Oui",
-          note: texts.breakableNote ?? "Un objet le fait exploser",
+          value: locale.yes,
+          note: texts.breakableNote ?? notes.breakYes,
           tone: "yes",
         }
       : {
-          value: "Non",
-          note: texts.breakableNote ?? "Rien ne l'arrête",
+          value: locale.no,
+          note: texts.breakableNote ?? notes.breakNo,
           tone: "no",
         },
     received: chart.label,
     bars: chart.bars,
     controlsTitle: controls.title,
-    controls: [
-      { device: "touch", label: "Tactile", icon: "smartphone" },
-      { device: "pad", label: "Manette", icon: "gamepad-2" },
-      { device: "keys", label: "Clavier", icon: "keyboard" },
-    ].map((line, i) => ({
-      ...(line as Omit<HelpControl, "text">),
+    controls: DEVICES.map((line, i) => ({
+      ...line,
+      label: locale.devices[line.device],
       text: controls.lines[i],
     })),
   };
@@ -435,11 +498,31 @@ function itemOf(id: PowerId): HelpItem {
 const KIND_ORDER = HELP_GENRES.map((g) => g.kind);
 const TEXT_ORDER = Object.keys(HELP_TEXTS) as PowerId[];
 
-/** The objects' cards, sorted by kind (HELP_GENRES), then as in HELP_TEXTS */
-export const HELP_ITEMS: HelpItem[] = TEXT_ORDER.filter((id) => id in POWERS)
-  .sort(
-    (a, b) =>
-      KIND_ORDER.indexOf(POWERS[a].kind) - KIND_ORDER.indexOf(POWERS[b].kind) ||
-      TEXT_ORDER.indexOf(a) - TEXT_ORDER.indexOf(b)
-  )
-  .map((id) => itemOf(id));
+/** The objects' cards in a language, sorted by kind (HELP_GENRES), then as in HELP_TEXTS */
+function itemsOf(locale: HelpItemsLocale): HelpItem[] {
+  return TEXT_ORDER.filter((id) => id in POWERS)
+    .sort(
+      (a, b) =>
+        KIND_ORDER.indexOf(POWERS[a].kind) -
+          KIND_ORDER.indexOf(POWERS[b].kind) ||
+        TEXT_ORDER.indexOf(a) - TEXT_ORDER.indexOf(b)
+    )
+    .map((id) => itemOf(id, locale));
+}
+
+/** The objects' cards, in French */
+export const HELP_ITEMS: HelpItem[] = itemsOf(HELP_FR);
+/** The objects' cards, in English */
+export const HELP_ITEMS_EN: HelpItem[] = itemsOf(EN_HELP_ITEMS);
+
+/** The objects' cards in the game's language */
+export function helpItems(language: Language): HelpItem[] {
+  return language === "en" ? HELP_ITEMS_EN : HELP_ITEMS;
+}
+
+/** The kinds in a language (their names) */
+export function helpGenres(language: Language): HelpGenre[] {
+  return language === "en"
+    ? HELP_GENRES.map((g) => ({ ...g, name: EN_HELP_ITEMS.genres[g.kind] }))
+    : HELP_GENRES;
+}

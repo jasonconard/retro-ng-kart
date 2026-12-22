@@ -4,14 +4,14 @@
       <button
         type="button"
         class="square"
-        aria-label="Retour à la liste"
+        [attr.aria-label]="'help.back' | t"
         (click)="close()"
       >
         <app-icon name="arrow-left" />
       </button>
       <span class="titles">
         <small
-          >Objet {{ openIndex()! + 1 }} / {{ count() }} ·
+          >{{ "help.itemCounter" | t: { i: openIndex()! + 1, n: count() } }} ·
           {{ item.genre.name }}</small
         >
         <h3>{{ item.name }}</h3>
@@ -19,7 +19,7 @@
       <button
         type="button"
         class="square"
-        aria-label="Objet précédent"
+        [attr.aria-label]="'help.prevItem' | t"
         (click)="step(-1)"
       >
         <app-icon name="chevron-left" />
@@ -27,7 +27,7 @@
       <button
         type="button"
         class="square"
-        aria-label="Objet suivant"
+        [attr.aria-label]="'help.nextItem' | t"
         (click)="step(1)"
       >
         <app-icon name="chevron-right" />
@@ -49,16 +49,20 @@
       </div>
       <div class="details">
         <div class="box effect">
-          <h4>Ce qu'il fait</h4>
+          <h4>{{ "help.effect" | t }}</h4>
           <p>{{ item.effect }}</p>
         </div>
         <div class="facts">
           @for (
             fact of [
-              { label: "Ciblage", icon: "crosshair", fact: item.target },
-              { label: "Tenu derrière", icon: "shield", fact: item.held },
               {
-                label: "Destructible",
+                label: ("help.target" | t),
+                icon: "crosshair",
+                fact: item.target,
+              },
+              { label: ("help.held" | t), icon: "shield", fact: item.held },
+              {
+                label: ("help.breakable" | t),
                 icon: "octagon-x",
                 fact: item.breakable,
               },
@@ -77,12 +81,14 @@
           <div class="box fact">
             <span class="badge"><app-icon name="trophy" /></span>
             <span class="fact-text">
-              <small>Reçu surtout</small>
+              <small>{{ "help.received" | t }}</small>
               <b>{{ item.received }}</b>
               <span
                 class="chart"
                 role="img"
-                [attr.aria-label]="'Reçu surtout : ' + item.received"
+                [attr.aria-label]="
+                  'help.receivedAria' | t: { places: item.received }
+                "
               >
                 @for (bar of item.bars; track bar.place) {
                   <span class="bar" [class]="bar.level">
@@ -95,7 +101,7 @@
           </div>
         </div>
         <div class="box gold">
-          <h4><app-icon name="lightbulb" />Astuces</h4>
+          <h4><app-icon name="lightbulb" />{{ "help.tips" | t }}</h4>
           @for (tip of item.tips; track tip) {
             <p class="tip"><b>›</b>{{ tip }}</p>
           }
@@ -116,22 +122,22 @@
       <button
         type="button"
         class="square"
-        aria-label="Retour à la liste"
+        [attr.aria-label]="'help.back' | t"
         (click)="close()"
       >
         <app-icon name="arrow-left" />
       </button>
       <span class="titles">
         <small
-          >Astuce {{ openIndex()! + 1 }} / {{ count() }} ·
-          {{ levels[tip.level] }}</small
+          >{{ "help.tipCounter" | t: { i: openIndex()! + 1, n: count() } }} ·
+          {{ levels()[tip.level] }}</small
         >
         <h3>{{ tip.title }}</h3>
       </span>
       <button
         type="button"
         class="square"
-        aria-label="Astuce précédente"
+        [attr.aria-label]="'help.prevTip' | t"
         (click)="step(-1)"
       >
         <app-icon name="chevron-left" />
@@ -139,7 +145,7 @@
       <button
         type="button"
         class="square"
-        aria-label="Astuce suivante"
+        [attr.aria-label]="'help.nextTip' | t"
         (click)="step(1)"
       >
         <app-icon name="chevron-right" />
@@ -156,7 +162,7 @@
             @if (art.overlay === "start-gauge") {
               <span class="countdown">2</span>
               <span class="gauge">
-                <small>Maintiens l'accélération</small>
+                <small>{{ "help.holdAccel" | t }}</small>
                 <span class="track">
                   <i class="grey"></i><i class="yellow"></i><i class="green"></i
                   ><i class="red"></i><b class="cursor"></b>
@@ -173,7 +179,7 @@
       </div>
       <div class="details">
         <div class="box">
-          <h4><app-icon name="list-ordered" />Comment faire</h4>
+          <h4><app-icon name="list-ordered" />{{ "help.how" | t }}</h4>
           @for (
             text of tip.steps;
             track text;
@@ -202,7 +208,7 @@
         <div class="box gold">
           <h4>
             <app-icon name="lightbulb" />{{
-              tip.tips.length > 1 ? "Astuces" : "Astuce"
+              (tip.tips.length > 1 ? "help.tips" : "help.tip") | t
             }}
           </h4>
           @for (text of tip.tips; track text) {
@@ -219,22 +225,20 @@
           [class.on]="tab() === 'items'"
           (click)="selectTab('items')"
         >
-          <app-icon name="package" />Objets<small>{{ itemCount }}</small>
+          <app-icon name="package" />{{ "help.tabItems" | t
+          }}<small>{{ itemCount() }}</small>
         </button>
         <button
           type="button"
           [class.on]="tab() === 'tips'"
           (click)="selectTab('tips')"
         >
-          <app-icon name="lightbulb" />Astuces de jeu<small>{{
-            tips.length
-          }}</small>
+          <app-icon name="lightbulb" />{{ "help.tabTips" | t
+          }}<small>{{ tips().length }}</small>
         </button>
       </div>
       <span class="lead">{{
-        tab() === "items"
-          ? "Choisis un objet pour voir sa fiche"
-          : "De nouvelles astuces arrivent avec les mises à jour"
+        (tab() === "items" ? "help.leadItems" : "help.leadTips") | t
       }}</span>
     </div>
     @if (tab() === "items") {
@@ -278,7 +282,7 @@
       </div>
     } @else {
       <div class="tip-list">
-        @for (tip of tips; track tip.id; let i = $index) {
+        @for (tip of tips(); track tip.id; let i = $index) {
           <button
             type="button"
             class="tip-row"
@@ -291,13 +295,13 @@
               <span class="name"
                 ><b>{{ tip.title }}</b>
                 @if (tip.isNew) {
-                  <em>Nouveau</em>
+                  <em>{{ "help.new" | t }}</em>
                 }
               </span>
               <small>{{ tip.summary }}</small>
             </span>
             <span class="level" [class]="tip.level">{{
-              levels[tip.level]
+              levels()[tip.level]
             }}</span>
             <app-icon class="chevron" name="chevron-right" />
           </button>
@@ -305,11 +309,10 @@
         <div class="tip-row soon">
           <span class="badge"><app-icon name="plus" /></span>
           <span class="tip-text">
-            <span class="name"><b>Plus d'astuces à venir</b></span>
-            <small
-              >Virages serrés, raccourcis, objets en défense… elles s'ajouteront
-              ici.</small
+            <span class="name"
+              ><b>{{ "help.soonTitle" | t }}</b></span
             >
+            <small>{{ "help.soonText" | t }}</small>
           </span>
         </div>
       </div>
