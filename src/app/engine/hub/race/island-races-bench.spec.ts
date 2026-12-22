@@ -170,7 +170,7 @@ describe("The races on the island: seven opponents round two laps", () => {
       fs.readFileSync("src/assets/json/gamedata.json", "utf8") as string
     ) as { drivers: DriverJson[] };
     drivers = data.drivers.map((driver) => Driver.fromJson(driver));
-  });
+  }, 60_000);
 
   afterEach(() => {
     vi.useRealTimers();

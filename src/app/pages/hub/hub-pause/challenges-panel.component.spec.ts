@@ -4,6 +4,7 @@ import { ChallengesPanelComponent } from "./challenges-panel.component";
 import { PreludeService } from "../../../engine/hub/prelude/prelude.service";
 import { LESSON_CHALLENGES } from "../../../engine/hub/prelude/prelude-catalog";
 import { AudioService } from "../../../engine/services/audio.service";
+import { SettingsService } from "../../../shared/services/settings.service";
 
 describe("ChallengesPanelComponent", () => {
   const active = signal(true);
@@ -29,6 +30,10 @@ describe("ChallengesPanelComponent", () => {
         },
       ],
     });
+    // (la langue posée ici : un autre fichier de tests du même processus peut avoir
+    // laissé « fr » dans le localStorage partagé, selon l'ordre — test instable sous charge)
+    localStorage.clear();
+    TestBed.inject(SettingsService).update({ language: "en" });
     const fixture = TestBed.createComponent(ChallengesPanelComponent);
     element = fixture.nativeElement;
     panel = fixture.componentInstance;
