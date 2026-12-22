@@ -1,7 +1,15 @@
 import type { TextKey } from "./fr";
+import { EN_HELP } from "./areas/en-help";
+import { EN_HUD } from "./areas/en-hud";
+import { EN_ISLAND } from "./areas/en-island";
+import { EN_ONLINE } from "./areas/en-online";
 
 /** The English texts of the Roam Riders interface (every key of fr.ts) */
 export const EN: Record<TextKey, string> = {
+  ...EN_HELP,
+  ...EN_ONLINE,
+  ...EN_ISLAND,
+  ...EN_HUD,
   "game.name": "Roam Riders",
   "game.slogan": "Race Your Own Way",
 

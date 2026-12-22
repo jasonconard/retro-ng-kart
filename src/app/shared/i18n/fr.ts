@@ -1,8 +1,17 @@
+import { FR_HELP } from "./areas/fr-help";
+import { FR_HUD } from "./areas/fr-hud";
+import { FR_ISLAND } from "./areas/fr-island";
+import { FR_ONLINE } from "./areas/fr-online";
+
 /**
  * The French texts of the Roam Riders interface (the reference: every key is here,
  * en.ts translates them). "Roam Riders" and "Race Your Own Way" stay in English.
  */
 export const FR = {
+  ...FR_HELP,
+  ...FR_ONLINE,
+  ...FR_ISLAND,
+  ...FR_HUD,
   "game.name": "Roam Riders",
   "game.slogan": "Race Your Own Way",
 
