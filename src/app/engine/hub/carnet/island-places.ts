@@ -231,6 +231,15 @@ export const ISLAND_PLACES: readonly IslandPlace[] = [
     rank: 2,
   },
   {
+    id: "hamlet-6",
+    type: "hamlet",
+    name: "Le Bout-du-Tunnel",
+    x: 12_045,
+    y: 18_385,
+    biome: "swamp",
+    rank: 2,
+  },
+  {
     id: "district-1",
     type: "district",
     name: "Quartier de Bitumeraie",

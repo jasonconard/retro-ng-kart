@@ -1,5 +1,6 @@
 import { PerspectiveCamera, Vector3 } from "three";
 import {
+  TALK_SWITCH,
   HubTalk,
   TALK_FAR,
   TALK_NEAR,
@@ -90,6 +91,23 @@ describe("hub-talk: the talking characters' bubble", () => {
     expect(talk.update(1000, 1100, false, seen)?.line).toBe(BRUMAIRE.lines[1]);
     // (elsewhere: the other character)
     expect(talk.update(5050, 1000, false, seen)?.npc.id).toBe("boulon");
+  });
+
+  it("gives the bubble to a neighbour much nearer than the one speaking (the hamlet)", () => {
+    const greeter = { ...BRUMAIRE, id: "greeter", x: 1000, y: 1000 };
+    const fisher = { ...BOULON, id: "fisher", x: 1170, y: 1000 };
+    const talk = new HubTalk([greeter, fisher]);
+    const seen = () => true;
+    expect(talk.update(1000, 1050, false, seen)?.npc.id).toBe("greeter");
+    // (half way: still the greeter, no flicker between the two)
+    expect(talk.update(1085, 1050, false, seen)?.npc.id).toBe("greeter");
+    // (by the fisher, the greeter still within TALK_FAR: the fisher speaks)
+    expect(talk.update(1160, 1020, false, seen)?.npc.id).toBe("fisher");
+    expect(TALK_SWITCH).toBeGreaterThan(0);
+    // (the fisher out of sight, the greeter in it: the greeter speaks again)
+    const out = talk.update(1120, 1020, false, (npc) => npc.id === "greeter");
+    expect(out?.npc.id).toBe("greeter");
+    expect(out?.on).toBe(true);
   });
 
   it("stays off while the head is out of the screen or out of sight", () => {

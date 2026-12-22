@@ -14,6 +14,8 @@ import type { IslandNpc } from "./island";
 export const TALK_NEAR = 220;
 /** ...and fades out beyond this one (the gap: no flicker on its edge) */
 export const TALK_FAR = 260;
+/** Another character this much nearer than the one speaking takes the bubble (px) */
+export const TALK_SWITCH = 40;
 /** The bubble's anchor this far over the head's top (px, world) */
 export const TALK_OVER = 1;
 /** The head this far inside the screen's edge at least (share of its half size) */
@@ -93,7 +95,8 @@ export function talkInSight(
 }
 
 /**
- * Who speaks: the character nearest the kart within TALK_NEAR (kept until TALK_FAR),
+ * Who speaks: the character nearest the kart within TALK_NEAR (kept until TALK_FAR, or
+ * until another one in sight is TALK_SWITCH px nearer, or in sight when it is not),
  * its bubble on while its head is on the screen and seen; a line each time the kart
  * comes near, in turn. Hidden (a race, the pause, the cinema view): nobody near.
  */
@@ -129,12 +132,24 @@ export class HubTalk {
     let near = this.near;
     if (hidden) {
       near = null;
-    } else if (!near || Math.hypot(near.x - x, near.y - y) > TALK_FAR) {
-      near = null;
+    } else {
+      // (the one near kept until TALK_FAR, unless another one in sight is TALK_SWITCH
+      // px nearer, or the one near is out of sight and another one in it: the
+      // hamlet's folk stand closer to one another than that, its child runs round)
+      const kept = near ? Math.hypot(near.x - x, near.y - y) : Infinity;
+      if (kept > TALK_FAR) {
+        near = null;
+      }
+      const current = near;
       let best = TALK_NEAR;
+      if (current) {
+        best = seen(current)
+          ? Math.min(TALK_NEAR, kept - TALK_SWITCH)
+          : TALK_NEAR;
+      }
       for (const npc of this.npcs) {
         const d = Math.hypot(npc.x - x, npc.y - y);
-        if (d <= best) {
+        if (npc !== current && d <= best && (!current || seen(npc))) {
           best = d;
           near = npc;
         }

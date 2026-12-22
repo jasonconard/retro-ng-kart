@@ -3547,6 +3547,18 @@ r4-10, r5-10, r6-10, r4-11, r5-11).
   pit and hall, a margin) is never touched: its heights put back at the end.
 - `dress`: needles, pines and boulders of `sandstoneprop` on the rim and in the
   basin (none on the lessons), grass; the mentor (`villager`, npcs.py VILLAGERS).
+- `hamlet` (2026-12-22): « Le Bout-du-Tunnel », a hamlet at the ledge's foot on the
+  swamp's flat east of the road down (HAMLET_SQUARE (12 045, 18 385), r5-8 and r5-9
+  only, x < 12 288): a well on its square, a lane (`trail`, HAMLET_LANE) from the road,
+  five of the start village's houses (HAMLET_HOUSES: `house`, `house2`, `cottage` at
+  132-140 %, the same models and far models) facing the well, the ground flattened
+  under them, each a fenced or hedged garden behind it (croprows, tomato stakes, a
+  scarecrow, a fruit tree, a bench, swing or clothesline: `gardenprop`, `potager`), a
+  `lamppost` on the square, a signpost at the lane's corner (`signpost` 1 and an arrow
+  to the village, 12 km by the road: HAMLET_VILLAGE_KM); the swamp's plants under it
+  removed. place_names.py names it (HAMLET_NAME, `hamlet`, last of the hamlets: the
+  other places keep their names and ids); its folk are the engine's
+  (src/app/engine/hub/village/hamlet-folk.ts), the ledge's shot ends on it.
 - `lessons` / `write_courses`: the lessons' courses (a loop of drift gates, a ramp
   and its targets) and the prelude's places for the engine,
   src/app/engine/hub/prelude/prelude-courses.data.ts; island.json `prelude` (box,
@@ -3558,9 +3570,10 @@ r4-10, r5-10, r6-10, r4-11, r5-11).
 
 Today: 30 908 cells; floor 16 px, rim ~235 px; tunnel 1 984 px from (11 600, 20 674) to
 (11 600, 18 690), 21 galleries, 50 sections, its exit at 69 px on the Belvedere's
-ledge; 1 226 props (463 pines); a 207 px fall. The engine plays a short shot from
-the ledge when the kart reaches it (hub.service.ts playPanorama, ~5 s, no flight over
-the island).
+ledge; 1 226 props (463 pines); a 207 px fall; the hamlet: 5 houses, 5 gardens, 91
+props. The engine plays a short shot from the ledge when the kart reaches it
+(hub.service.ts playPanorama, ~5 s, no flight over the island): north toward the
+village, the marsh, then down on the hamlet.
 
 ### The hint steles (`hint_steles.py`)
 

@@ -936,6 +936,18 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     points: [at("area", 10_856, 17_229), at("area", 9133, 15_691)],
     radius: L,
   },
+  // (le hameau au pied de la corniche du tunnel du prélude : tools/hub/
+  // prelude_island.py HAMLET_*, ses habitants village/hamlet-folk.ts)
+  {
+    id: "bout-du-tunnel",
+    name: nameAt("hamlet", 12_045, 18_385, "Le Bout-du-Tunnel"),
+    region: "sud",
+    biome: "swamp",
+    description:
+      "Cinq maisons autour d'un puits, au pied de la corniche où débouche le tunnel sous la mer. Mère Honorine y accueille chaque pilote qui sort du noir, et la petite Lili fait le tour du puits en courant.",
+    points: [p(12_045, 18_385)],
+    radius: S,
+  },
   // (the Mars of the south-west's wasteland, tools/hub/mars_base.py: their sites in
   // island.json, on its red ground: the red canyon's biome, mars_ground.py)
   {

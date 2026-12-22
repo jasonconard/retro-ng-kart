@@ -262,7 +262,8 @@ export const FR = {
   "prelude.gateOpen": "Le tunnel est ouvert !",
   "prelude.permit": "Permis missile débutant",
   "prelude.adventure": "L'aventure commence !",
-  "prelude.adventureSub": "La grande île · toute la carte est dévoilée",
+  "prelude.adventureSub":
+    "La grande île · toute la carte est dévoilée · un hameau t'attend en bas",
   "prelude.belvedere": "Belvédère",
   "prelude.onlineFight":
     "Combat du prélude : hors d'une partie en ligne seulement",
