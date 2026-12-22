@@ -559,7 +559,7 @@ export const HUB_DEBUG_VIEWS: readonly HubDebugView[] = [
     lookY: 14_150,
     hour: 11,
     weather: "sunny",
-    lift: 120,
+    lift: 40,
   },
   {
     name: "mine-depart",
@@ -619,8 +619,8 @@ export const HUB_DEBUG_VIEWS: readonly HubDebugView[] = [
   {
     name: "mine-spirale",
     label: "Mine de cristaux : la spirale de bois",
-    x: 18_000,
-    y: 14_170,
+    x: 17_880,
+    y: 14_210,
     lookX: 17_680,
     lookY: 14_030,
     hour: 11,

@@ -37,8 +37,12 @@ import { IslandInfo } from "./island";
  * the `hubShore` attribute, so the foam follows the drawn shore).
  */
 
-/** How many tinted waters' boxes the shaders read (a loop of that many) */
-export const WATER_TINTS = 3;
+/**
+ * How many tinted waters' boxes the shaders read (a loop of that many: Valhalla's
+ * crater's lake, Gorge rouage's torrent's two boxes, la rivière turquoise de la Mine
+ * de cristaux)
+ */
+export const WATER_TINTS = 4;
 
 /** Toon colors (linear): deep sea, open water, shallows, foam */
 const DEEP_RGB = [0.015, 0.13, 0.36] as const;

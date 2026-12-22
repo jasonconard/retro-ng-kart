@@ -21663,8 +21663,7 @@ const MN_ROCK = "#3b3445";
 const MN_ROCK_DARK = "#2a2532";
 const MN_ROCK_LIGHT = "#4c4458";
 const MN_SAND = "#b8775f";
-const MN_SAND_LIGHT = "#c98c6c";
-const MN_SAND_DARK = "#9c6450";
+const MN_SAND_LIGHT = "#bd7c63";
 const MN_WOOD = "#7a5434";
 const MN_WOOD_DARK = "#523822";
 const MN_WOOD_LIGHT = "#9a6c44";
@@ -21677,7 +21676,7 @@ const MN_SIGN_INK = "#3a2616";
 /**
  * La Mine de cristaux's pieces (`mineprop`, model units, a map px each 1.5 at scale
  * 100), one mesh each (SPLIT_VARIANTS), their front +y: the variants' bits; a slab
- * of the cave's ceiling (a 120 px square at scale 100, ± `lid.half` a little over, its top `lid.top` over its foot on the
+ * of the cave's ceiling (a 128 px square at scale 100, ± `lid.half` a little over, its top `lid.top` over its foot on the
  * cave's floor, `lid.low` over the mesa's top: tools/hub/crystal_mine.py LID_UNITS,
  * LID_LOW_UNITS; `lidStal` the same with its stalactites), the entrance's wooden
  * portal over the way (its posts at ± `portal.half`), the start's arch (± `arch.half`,
@@ -21696,7 +21695,7 @@ export const MINE = {
     mouth: 128,
     lidStal: 256,
   },
-  lid: { half: 41, top: 160, low: 93.33, thick: 7 },
+  lid: { half: 43.2, top: 160, low: 93.33, thick: 7 },
   portal: { half: 25, top: 44 },
   arch: { half: 36, top: 44 },
   mouth: { half: 29, top: 40 },
@@ -21735,11 +21734,11 @@ function crystalMineLid(
     const x = -half + (2 * half * i) / n;
     const y = -half + (2 * half * j) / n;
     const inner = i > 0 && i < n && j > 0 && j < n;
-    return [x, y, top + (inner ? 1.2 + ((i * 5 + j * 3) % 3) * 0.9 : 0)];
+    return [x, y, top + (inner ? 0.6 + ((i * 5 + j * 3) % 3) * 0.4 : 0)];
   };
   for (let j = 0; j < n; j++) {
     for (let i = 0; i < n; i++) {
-      const shade = [MN_SAND, MN_SAND_LIGHT, MN_SAND_DARK][(i * 2 + j) % 3];
+      const shade = (i + j) % 2 === 0 ? MN_SAND : MN_SAND_LIGHT;
       quad(
         b,
         at(i, j),

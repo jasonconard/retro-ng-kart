@@ -388,6 +388,7 @@ def lay_ground(h, attrs, biomes, cell, names, roads):
     # d'eau étroit n'est jamais profond)
     av[wet] |= np.uint8(A_WATER | WADE_RIVER)
     attrs[jj, ii] = av
+    # (la pierre de la caverne jusqu'en haut des parois, sous les dalles du plafond)
     cave = inside | wall
     biomes[jj[cave], ii[cave]] = names.index("crystalwaste")
     butte = ~cave & (d <= WALL + RIM + SLOPE * 0.7)
@@ -461,7 +462,9 @@ LID_ROCK, LID_MESA, PORTAL, ARCH, CRANE, LANTERN, STALAG, MOUTH = \
 STALACTITES = 256
 #: Une dalle du plafond : son côté (px), son haut au-dessus de son pied (unités de
 #: modèle : hub-props.ts MINE.lid.top ; celle au-dessus de la mesa, MINE.lid.low)
-LID_SIDE = 120.0
+LID_COUNT = 10
+LID_PAST = WALL + 8.0
+LID_SIDE = (X1 - X0 + 2 * LID_PAST) / LID_COUNT
 LID_UNITS = (LID - FLOOR) / UNIT
 LID_LOW_UNITS = (LID - FLOOR - MESA_TOP) / UNIT
 #: Les couleurs des cristaux (hub-props.ts GLOW_TINTS : rouge, vert, bleu)
@@ -475,10 +478,11 @@ def lid_pieces(prop_types):
     ou sur la mesa (LID_MESA) ; une sur deux avec ses stalactites"""
     mine = prop_types.index("mineprop")
     out = []
-    n = int(round((X1 - X0) / LID_SIDE))
+    n = LID_COUNT
     for j in range(n):
         for i in range(n):
-            u, v = (i + 0.5) * LID_SIDE, (j + 0.5) * LID_SIDE
+            # (par-dessus les parois aussi : le plafond rejoint le haut de la butte)
+            u, v = (i + 0.5) * LID_SIDE - LID_PAST, (j + 0.5) * LID_SIDE - LID_PAST
             ground = float(floor_at(np.array(u), np.array(v)))
             if np.min(_polyline_distance(RIVER, np.array([u]), np.array([v]))) <= RIVER_HALF:
                 ground = FLOOR - RIVER_LOW
@@ -693,7 +697,14 @@ def caves():
     """La caverne sous terre (island.json `caves` : hub-lamps.ts l'assombrit, le soleil
     n'y entre pas, ses lanternes l'éclairent) : sa boîte, son sol, le dessous de son
     plafond (px)"""
-    return [[int(X0), int(Y0), int(X1), int(Y1), FLOOR, LID - 4]]
+    # (ses parois aussi, sous les dalles du plafond : la boîte élargie de WALL px et du
+    # bord doux de l'ombre, hub-lamps.ts UNDER_SOFT ; le rebord au soleil, plus haut)
+    m = WALL + CAVE_SOFT
+    return [[int(X0 - m), int(Y0 - m), int(X1 + m), int(Y1 + m), FLOOR, LID - 4]]
+
+
+#: px : le bord doux de l'ombre d'une caverne (hub-lamps.ts UNDER_SOFT)
+CAVE_SOFT = 24
 
 
 #: La teinte de la rivière (island.json `waterTints` : turquoise, lumineuse)
@@ -712,9 +723,9 @@ TEXELS = 512
 TEXEL = 2.5
 #: Les couleurs : la roche sombre du sol, ses veines de cristal, les planches (la
 #: plateforme du départ, le haut de la mesa), les rails, la ligne et la grille
-FLOOR_ROCK = (58, 52, 70)
-FLOOR_DARK = (40, 36, 50)
-FLOOR_LIGHT = (78, 70, 88)
+FLOOR_ROCK = (104, 94, 120)
+FLOOR_DARK = (80, 72, 96)
+FLOOR_LIGHT = (132, 120, 148)
 VEINS = [(230, 70, 80), (70, 220, 120), (70, 140, 255)]
 PLANK = (122, 86, 54)
 PLANK_DARK = (92, 62, 38)
@@ -816,6 +827,10 @@ CRYSTAL_LIGHT = (1.1, 4.0)
 LANTERN_LIGHT = ((255, 196, 110), 1.0, 2.0)
 WATER_LIGHT = ((70, 230, 220), 0.5, 1.7)
 WATER_STEP = 32.0
+#: Une lueur douce partout dans la caverne (sous la roche la carte des lueurs éclaire
+#: de jour comme de nuit : hub-lamps.ts, uUnderZ.w) : une tache tous les FILL_STEP px
+FILL_LIGHT = ((170, 150, 215), 0.3, 5.0)
+FILL_STEP = 128.0
 GLOW_PAD = 4
 
 
@@ -837,6 +852,10 @@ def light(props, prop_types, cell, exposure, strongest):
         elif p[0] == mine and p[5] & LANTERN:
             colour, power, spread = LANTERN_LIGHT
             spots.append((p[1], p[2], colour, power, spread))
+    colour, power, spread = FILL_LIGHT
+    for u in np.arange(FILL_STEP / 2, X1 - X0, FILL_STEP):
+        for v in np.arange(FILL_STEP / 2, Y1 - Y0, FILL_STEP):
+            spots.append((X0 + u, Y0 + v, colour, power, spread))
     river = np.asarray(RIVER, float)
     a = _along(river)
     colour, power, spread = WATER_LIGHT
