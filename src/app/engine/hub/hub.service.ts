@@ -373,7 +373,7 @@ import {
   celebration,
   scoresMood,
 } from "./race/scores-show";
-import { HubDome } from "./race/hub-dome";
+import { DOME_LOOK, DOME_PIT_LOOK, HubDome } from "./race/hub-dome";
 import {
   HubKart3d,
   HubKartLights,
@@ -6488,11 +6488,17 @@ export class HubService implements HubDebugHost {
       this.startRaceMusic(course);
       this.oldDome?.dispose();
       this.oldDome = null;
+      // (dark under ground: a race in a pit, the toxic lab's)
+      const [bx0, by0, bx1, by1] = course.box;
+      const pit = (island.info.pits ?? []).some(
+        ([x0, y0, x1, y1]) => bx0 >= x0 && by0 >= y0 && bx1 <= x1 && by1 <= y1
+      );
       this.dome = new HubDome(
         scene,
         course.dome,
         (x, y) => island.heightAt(x, y),
-        now
+        now,
+        pit ? DOME_PIT_LOOK : DOME_LOOK
       );
       this.magnets = new Magnets(scene);
       void this.warm(this.raceAdded(scene, before));

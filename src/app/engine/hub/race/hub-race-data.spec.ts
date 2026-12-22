@@ -1,11 +1,14 @@
-import { BufferAttribute } from "three";
+import { BufferAttribute, Color, Object3D } from "three";
 import { Racer } from "../../models/racer";
 import { Driver } from "../../models/driver";
 import { bumpKarts } from "../../race/kart-bumps";
 import { gridPlaces } from "../../race/starting-grid";
 import {
+  DOME_LOOK,
+  DOME_PIT_LOOK,
   DOME_PROFILE,
   DOME_STEP,
+  HubDome,
   domeGeometry,
   domeRing,
   domeShown,
@@ -278,6 +281,24 @@ describe("the dome (hub-dome)", () => {
     { x: 400, y: 400 },
     { x: 0, y: 400 },
   ];
+
+  it("is dark under ground (a pit's race, the toxic lab's), blue elsewhere", () => {
+    const parent = new Object3D();
+    const flat = () => 0;
+    const blue = new HubDome(parent, square, flat, 0);
+    const dark = new HubDome(parent, square, flat, 0, DOME_PIT_LOOK);
+    const colour = (dome: HubDome, key: "uColor" | "uGlow") =>
+      (dome.mesh.material.uniforms[key].value as Color).getHex();
+    expect(colour(blue, "uColor")).toBe(DOME_LOOK.color);
+    expect(colour(dark, "uColor")).toBe(DOME_PIT_LOOK.color);
+    expect(colour(dark, "uGlow")).toBe(DOME_PIT_LOOK.glow);
+    // (its glow far darker than the storm's light)
+    const light = (hex: number) =>
+      new Color(hex).getHSL({ h: 0, s: 0, l: 0 }).l;
+    expect(light(DOME_PIT_LOOK.glow)).toBeLessThan(light(DOME_LOOK.glow));
+    blue.dispose();
+    dark.dispose();
+  });
 
   it("cuts its outline's long sides: the wall follows the relief", () => {
     const ring = domeRing(square);

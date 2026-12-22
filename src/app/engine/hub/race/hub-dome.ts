@@ -34,6 +34,15 @@ export const DOME_PROFILE: readonly (readonly [number, number, number])[] = [
   [235, 46, 0.7],
   [310, 150, 0],
 ];
+/**
+ * Its colours (the lattice's, its lines' and foot's glow): the storm's blue and its
+ * light; under ground, in a pit (island.json `pits`: the toxic lab's), a dark
+ * green-grey and a dim toxic green over the bunker's dark walls, not a bright blue wall
+ * (2026-12-22, the player's: survival horror even by day); its uniforms only, the same
+ * material
+ */
+export const DOME_LOOK = { color: 0x44_40_f0, glow: 0xa8_ec_ff } as const;
+export const DOME_PIT_LOOK = { color: 0x1a_22_1d, glow: 0x3c_8a_46 } as const;
 /** It rises over this long (ms), sinks back over that long */
 const DOME_RISE = 900;
 const DOME_SINK = 650;
@@ -133,15 +142,16 @@ export class HubDome {
     parent: Object3D,
     outline: readonly Point[],
     heightAt: (x: number, y: number) => number,
-    now: number
+    now: number,
+    look: { color: number; glow: number } = DOME_LOOK
   ) {
     this.since = now;
     this.born = now;
     const uniforms: DomeUniforms = {
       uTime: { value: 0 },
       uShow: { value: 0 },
-      uColor: { value: new Color(0x44_40_f0) },
-      uGlow: { value: new Color(0xa8_ec_ff) },
+      uColor: { value: new Color(look.color) },
+      uGlow: { value: new Color(look.glow) },
     };
     const material = hubNodes()?.dome(uniforms) ?? untranslated(uniforms);
     this.mesh = new Mesh(domeGeometry(domeRing(outline), heightAt), material);
