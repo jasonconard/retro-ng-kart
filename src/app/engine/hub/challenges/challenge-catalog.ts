@@ -10,6 +10,7 @@ import {
   JumpCourse,
   TrialCourse,
 } from "./challenge-courses";
+import { COURSE_PLACES } from "./challenge-overrides";
 
 /**
  * The island's challenges (Roam Riders): set in each zone (the notebook's regions),
@@ -273,7 +274,7 @@ export interface RegionPlaces {
 /**
  * A region's challenges' places: the time trial from its first place to the one
  * nearest the right distance, the drift at its second, the jump at its third (as up
- * to v0.1.61: their names kept)
+ * to v0.1.61: their names kept), unless laid again near another (COURSE_PLACES)
  */
 export function regionPlaces(region: CarnetRegionId): RegionPlaces {
   const places = regionPlaceList(region);
@@ -291,10 +292,14 @@ export function regionPlaces(region: CarnetRegionId): RegionPlaces {
             Math.abs(gap(pointOf(from), pointOf(b)) - TRIAL_DISTANCE)
         )[0]
     : undefined;
+  // (un drift ou un saut reposé près d'un autre lieu : son nom, challenge-overrides.ts)
+  const moved = COURSE_PLACES[region] ?? {};
+  const named = (id: string | undefined) =>
+    id ? (places.find((place) => place.id === id) ?? null) : null;
   return {
     trial: from && to ? { from, to } : null,
-    drift: places[1] ?? places[0] ?? null,
-    jump: places[2] ?? places.at(-1) ?? null,
+    drift: named(moved.drift) ?? places[1] ?? places[0] ?? null,
+    jump: named(moved.jump) ?? places[2] ?? places.at(-1) ?? null,
   };
 }
 

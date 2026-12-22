@@ -1,4 +1,8 @@
-import { CARNET_REGIONS, CarnetRegionId } from "../carnet/carnet-catalog";
+import {
+  CARNET_PLACES,
+  CARNET_REGIONS,
+  CarnetRegionId,
+} from "../carnet/carnet-catalog";
 import { Island } from "../island";
 import { decodeBossArenas } from "../boss/boss-catalog";
 import {
@@ -85,6 +89,28 @@ describe("le placement des défis (sur un pré de test)", () => {
   });
 });
 
+/**
+ * Les biomes d'une zone : ceux de ses lieux, et ceux qu'on y tolère (un parc en
+ * ville ; la toundra, ses bois de taïga et ses neiges)
+ */
+export function zoneBiomes(region: CarnetRegionId): string[] {
+  const extra: Partial<Record<CarnetRegionId, string[]>> = {
+    ville: ["meadow", "beach"],
+    sakura: ["bamboo"],
+    toundra: ["taiga", "snow"],
+    nord: ["tundra"],
+    cote: ["meadow", "sakura"],
+    gres: ["beach"],
+    sud: ["desert"],
+  };
+  return [
+    ...new Set([
+      ...CARNET_PLACES.filter((p) => p.region === region).map((p) => p.biome),
+      ...(extra[region] ?? []),
+    ]),
+  ];
+}
+
 /** The island's data read from the disk (the test runs in Node) */
 async function realIsland(): Promise<{
   island: Island;
@@ -140,20 +166,34 @@ function pointsOf(kind: CourseKind, course: RegionCourses[CourseKind]) {
 
 describe("les défis de chaque zone, sur les données de l'île", () => {
   let ground: CourseGround;
+  let island: Island;
 
   beforeAll(async () => {
-    ({ ground } = await realIsland());
+    ({ ground, island } = await realIsland());
   }, 120_000);
 
-  it("donne un drift et un saut à chaque zone, un contre-la-montre à toutes celles qui en avaient un", () => {
+  it("donne un drift, un saut et un contre-la-montre à chaque zone", () => {
     for (const region of CARNET_REGIONS) {
       const courses = COURSES[region.id];
       expect(courses?.drift, region.id).toBeTruthy();
       expect(courses?.jump, region.id).toBeTruthy();
-      // (le littoral : ses lieux sont trop loin les uns des autres, comme avant)
-      if (region.id !== "cote") {
-        expect(courses?.trial, region.id).toBeTruthy();
+      // (le littoral aussi depuis l'étape 2 : vers la Pointe aux Mouettes)
+      expect(courses?.trial, region.id).toBeTruthy();
+    }
+  });
+
+  it("pose drifts et sauts dans un biome de leur zone, contre-la-montre de moins de 5 200 px", () => {
+    for (const region of CARNET_REGIONS) {
+      const biomes = zoneBiomes(region.id);
+      const courses = COURSES[region.id] ?? {};
+      for (const kind of ["drift", "jump"] as const) {
+        const start = courses[kind]?.start;
+        if (start) {
+          const biome = island.biomeAt(start.x, start.y)?.id ?? "";
+          expect(biomes, `${region.id} ${kind} : ${biome}`).toContain(biome);
+        }
       }
+      expect(courses.trial?.length ?? 0, region.id).toBeLessThanOrEqual(5200);
     }
   });
 

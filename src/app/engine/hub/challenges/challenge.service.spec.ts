@@ -51,7 +51,7 @@ describe("challenge catalog", () => {
       "Allée des Lanternes → Oratoire du Roi singe"
     );
     expect(of("drift-bambou").start?.name).toBe("Fontaine des Moines");
-    expect(of("jump-bambou").start?.name).toBe("Oratoire du Roi singe");
+    expect(of("jump-bambou").start?.name).toBe("Allée des Lanternes");
     expect(of("carnet-bambou").medals).toEqual([1, 3, 4]);
   });
 
@@ -80,7 +80,8 @@ describe("challenge catalog", () => {
         }
         // No default
       }
-      if (challenge.kind !== "carnet") {
+      // (le littoral n'avait pas de contre-la-montre avant l'étape 2)
+      if (challenge.kind !== "carnet" && challenge.id !== "trial-cote") {
         expect(challenge.legacy).not.toBeNull();
       }
     }
@@ -106,7 +107,8 @@ describe("challenge catalog", () => {
 
   it("names the challenges with their places elided (no « Saut de Oratoire »)", () => {
     const of = (id: string) => CHALLENGES.find((c) => c.id === id)!;
-    expect(of("jump-bambou").name).toBe("Saut de l'Oratoire du Roi singe");
+    // (reposé dans la bambouseraie, près de l'Allée des Lanternes : étape 2)
+    expect(of("jump-bambou").name).toBe("Saut de l'Allée des Lanternes");
     expect(of("drift-bambou").name).toBe("Drift de la Fontaine des Moines");
     for (const challenge of CHALLENGES) {
       expect(challenge.name).not.toMatch(/ de [AEIOUYaeiouyÂÈÉÊÎÔâèéêîô]/);
@@ -116,10 +118,9 @@ describe("challenge catalog", () => {
 
   it("gives the tundra its three challenges from its own places", () => {
     const of = (id: string) => CHALLENGES.find((c) => c.id === id)!;
-    expect(of("trial-toundra").name).toBe(
-      "Combe des Bois de renne → Camp du Gardien"
-    );
-    expect(of("drift-toundra").name).toBe("Drift du Cercle des Aurores");
+    // (étape 2 : un contre-la-montre plus court, drift et saut plus près des lieux)
+    expect(of("trial-toundra").name).toBe("Camp du Gardien → Col des Aurores");
+    expect(of("drift-toundra").name).toBe("Drift du Camp du Gardien");
     expect(of("jump-toundra").name).toBe("Saut de la Combe des Bois de renne");
     expect(of("carnet-toundra").medals).toEqual([1, 2, 3]);
   });
