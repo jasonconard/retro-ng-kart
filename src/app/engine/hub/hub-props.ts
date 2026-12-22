@@ -21137,7 +21137,9 @@ export const CHAMPI = {
   arch: { half: 33, top: 44 },
   roots: { half: 20 },
   bridge: { half: 35, width: 28 },
-  lantern: { height: 17 },
+  // (à l'échelle réaliste, 2026-12-22 : le haut de sa crosse ~13 px, un adulte ;
+  // 17 avant, ~3 karts de haut)
+  lantern: { height: 7.5 },
 } as const;
 
 /**
