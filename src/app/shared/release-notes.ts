@@ -15,6 +15,18 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.62",
+    date: "2026-12-22",
+    notes: [
+      "Une nouvelle aventure commence sur l'île du prélude : un mentor, trois leçons, le Gardien de la cuvette et un tunnel sous la mer jusqu'au hameau du Bout-du-Tunnel. Les parties déjà commencées peuvent la rejouer.",
+      "Les défis sont refaits : drift en portes, saut sur cibles avec figures, contre-la-montre à portes avec fantôme, et de nouveaux défis propres à chaque zone qui rapportent des sceaux.",
+      "L'école des armes ouvre au village de départ, qui s'anime avec ses habitants : passez vos permis, de débutant à maître, pour améliorer chaque arme.",
+      "Tous les circuits se courent maintenant sur l'île : Usine de robots, Soirée de Gala, Forêt des Champignons, Labo Toxique, Mine de cristaux, Retro City et Visite Urbaine. On y roule librement, et une arche lance la course.",
+      "Le Vaisseau alien plane au-dessus du crash : un rayon tracteur vous y emmène, et son téléporteur mène à la Station orbitale, avec ses loopings et ses routes qui se tordent.",
+      "Les décors projettent des ombres qui suivent le relief (réglage « Ombres au sol », coupé par défaut sur tablette et téléphone), et le jeu est entièrement traduit en anglais.",
+    ],
+  },
+  {
     version: "0.1.61",
     date: "2026-12-21",
     notes: [
