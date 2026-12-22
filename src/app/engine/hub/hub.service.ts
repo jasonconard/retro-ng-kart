@@ -180,7 +180,8 @@ import {
 import { HeatFollower, heatHazeAmount, lavaHeat } from "../render/heat-haze";
 import { outlinesDrawn, outlinesSetting } from "../render/outline";
 import { HubDecks } from "./hub-decks";
-import { applyHubPalettes, updateHubStyle } from "./hub-style";
+import { HUB_STYLE, applyHubPalettes, updateHubStyle } from "./hub-style";
+import { HubShadows, shadowLevel } from "./hub-shadows";
 import { setHubGroundCalm } from "./hub-ground";
 import { HubPlatforms } from "./hub-platforms";
 import {
@@ -834,6 +835,8 @@ export class HubService implements HubDebugHost {
   private camera: PerspectiveCamera | null = null;
   private chunks: Chunks | null = null;
   private props: HubProps | null = null;
+  /** Les ombres au sol des décors (hub-shadows.ts) */
+  private shadows: HubShadows | null = null;
   /** The grass around the kart, moving with the wind */
   private grass: HubGrass | null = null;
   /** The farms' crops in relief around the kart (hub-crops.ts) */
@@ -1407,7 +1410,11 @@ export class HubService implements HubDebugHost {
       if (!this.running) {
         return;
       }
-      this.compileScene((compile) => this.props.compileAll(compile));
+      this.compileScene((compile) =>
+        this.props.compileAll(() =>
+          this.shadows ? this.shadows.compileWith(compile) : compile()
+        )
+      );
       // (compiled in the background, the loading screen waiting: its gauge filled
       // pipeline by pipeline)
       if (this.compiling) {
@@ -1870,6 +1877,8 @@ export class HubService implements HubDebugHost {
     this.decks = null;
     this.chunks?.dispose();
     this.props?.dispose();
+    this.shadows?.dispose();
+    this.shadows = null;
     this.farLandmarks?.dispose();
     this.farLandmarks = null;
     this.grass?.dispose();
@@ -2187,6 +2196,12 @@ export class HubService implements HubDebugHost {
       profile.lowRange,
       profile.lighterFar,
       profile.farScale
+    );
+    this.shadows = new HubShadows(
+      island,
+      scene,
+      this.props,
+      profile.shadowRange
     );
     // The landmarks beyond the props: in the near pass up to its camera's reach (a
     // little short: whole), in the far one from the props' range to the profile's
@@ -3060,6 +3075,7 @@ export class HubService implements HubDebugHost {
       this.props.hideWhere(cull.hider);
     }
     this.props.update(x, y);
+    this.tickShadows(x, y);
     stages.lap("décors");
     // (the grass mostly ahead: rotation 0 faces +y, 90 +x)
     const facing = degToRad(player.rotation);
@@ -4682,6 +4698,40 @@ export class HubService implements HubDebugHost {
    */
   private outlinesForced: boolean | "copy" | null = null;
 
+  /** Le niveau d'ombres au sol forcé (hubDebug.shadows ; null : le réglage) */
+  private shadowsForced: "off" | "contact" | "sun" | null = null;
+
+  /** Les ombres au sol cette image : le niveau (réglage ou profil), la lumière, le style */
+  private tickShadows(x: number, y: number) {
+    const shadows = this.shadows;
+    if (!shadows) {
+      return;
+    }
+    const settings = this.settings.value;
+    const level =
+      this.shadowsForced ??
+      shadowLevel(settings.groundShadows, this.profile.shadows);
+    const L = HUB_LIGHT;
+    const sun = L.uSunColor.value;
+    // (la force du soleil : sa couleur rapportée au plein jour clair, ~0,6)
+    const light = Math.min(1, Math.max(sun.r, sun.g, sun.b) / 0.55);
+    shadows.tick(
+      level,
+      x,
+      y,
+      L.uSunDir.value,
+      L.uMoonDir.value,
+      light,
+      settings.drawStyle ? HUB_STYLE.uStyle.value : null
+    );
+  }
+
+  /** Les ombres au sol forcées (hubDebug.shadows ; null : le réglage) */
+  debugShadows(level: "off" | "contact" | "sun" | null): string {
+    this.shadowsForced = level;
+    return `ombres : ${level ?? "celles du réglage"} ; ${this.shadows?.describe() ?? "aucune"}`;
+  }
+
   /** Les contours forcés (hubDebug.outlines ; null : le réglage) */
   debugOutlines(mode: boolean | "copy" | null): string {
     this.outlinesForced = mode;
@@ -5253,6 +5303,7 @@ export class HubService implements HubDebugHost {
     add("repères lointains", this.farLandmarks?.allMeshes() ?? []);
     add("relief lointain", [this.farTerrain?.mesh]);
     add("ciel", [this.sky?.group]);
+    add("ombres au sol", [this.shadows?.mesh]);
     const known = new Set([...layers.values()].flat());
     // (never a light, nor a group holding one: the scene's lights changed, every lit
     // material would be compiled again)

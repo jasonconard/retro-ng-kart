@@ -142,6 +142,13 @@ export interface Settings {
    * profil personnalisé) ; basculés à chaud, sans rien recompiler
    */
   drawOutlines: "profile" | "on" | "off";
+  /**
+   * Les ombres au sol des décors (hub-shadows.ts) : « profile » celles du profil de
+   * l'île (coupées sur téléphone, au contact sur tablette, au soleil sur ordinateur),
+   * sinon forcées : aucune, une tache sous chaque objet, ou allongées selon le soleil ;
+   * hors des profils d'affichage ; basculées à chaud, sans rien recompiler
+   */
+  groundShadows: "profile" | "off" | "contact" | "sun";
   weather: WeatherLevel;
   /** The rain's drops hitting the ground on the island (profile: its default) */
   rainImpacts: "profile" | "on" | "off";
@@ -199,6 +206,7 @@ export const DEFAULT_SETTINGS: Settings = {
   heatHaze: false,
   drawStyle: true,
   drawOutlines: "profile",
+  groundShadows: "profile",
   weather: "normal",
   rainImpacts: "profile",
   renderProfile: "auto",
@@ -557,6 +565,9 @@ export class SettingsService {
       result.drawOutlines = "off";
     } else if (!["profile", "on", "off"].includes(result.drawOutlines)) {
       result.drawOutlines = DEFAULT_SETTINGS.drawOutlines;
+    }
+    if (!["profile", "off", "contact", "sun"].includes(result.groundShadows)) {
+      result.groundShadows = DEFAULT_SETTINGS.groundShadows;
     }
     if (!["profile", "on", "off"].includes(result.rainImpacts)) {
       result.rainImpacts = DEFAULT_SETTINGS.rainImpacts;

@@ -13,6 +13,7 @@ import type { Node, WebGPURenderer } from "three/webgpu";
 import type { RendererChoice } from "../render/renderer-choice";
 import type { HubGroundMode } from "./hub-ground";
 import type { HubPropNodes } from "./hub-prop-nodes";
+import type { ShadowUniforms } from "./hub-shadows";
 
 /*
  * The island's materials in TSL (three's node materials: the island always runs on
@@ -362,6 +363,8 @@ export interface HubNodeMaterials {
    * grid's texture thresholded: round blobs, ragged edges, a gloss)
    */
   paint(uniforms: PaintUniforms): HubUniformsMaterial<PaintUniforms>;
+  /** hub-shadows.ts : les ombres au sol des décors (des taches douces instanciées) */
+  shadows(uniforms: ShadowUniforms): HubUniformsMaterial<ShadowUniforms>;
 }
 
 let installed: HubNodeMaterials | null = null;

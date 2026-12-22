@@ -21407,6 +21407,29 @@ export class HubProps {
   }
 
   /**
+   * Les ombres au sol (hub-shadows.ts ShadowSource) : le modèle proche d'un décor (sa
+   * variante, SPLIT_VARIANTS), sa portée (au carré, px), s'il bouge dans son shader
+   * (un animal) ou suit une route (en pente) ; null : pas de modèle
+   */
+  shadowSource(type: number, hue: number) {
+    const name = this.island.info.propTypes[type];
+    const slot = variantSlot(this.variants, { type, hue }, name, type);
+    const mesh = this.meshes[slot];
+    if (!mesh) {
+      return null;
+    }
+    return {
+      geometry: mesh.geometry,
+      range2: Math.min(
+        this.ranges2[type] ?? Infinity,
+        this.variantRanges2[slot] ?? Infinity
+      ),
+      moving: this.fauna[type] || !!SPINNING[name],
+      sloped: Number(mesh.userData["hubSlope"] ?? 0) !== 0,
+    };
+  }
+
+  /**
    * The landmarks seen from afar (hub-landmarks.ts): drawn here too beyond the props'
    * range up to `reach` (within the near camera's), the far layer drawing them beyond
    */
