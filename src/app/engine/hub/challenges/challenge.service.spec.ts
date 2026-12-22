@@ -201,6 +201,8 @@ describe("ChallengeService", () => {
     islandInfo: () => ({ sites: [] }),
     setPaused: vi.fn(),
     teleport: vi.fn(async (x: number, y: number) => ({ x, y })),
+    moveWithin: vi.fn(async (x: number, y: number) => ({ x, y })),
+    onTravel: null as (() => void) | null,
     bearingTo: () => 0,
     showChallenge: vi.fn(),
     setPermits: vi.fn(),
@@ -342,6 +344,28 @@ describe("ChallengeService", () => {
     expect(clock.weather()).toBe("fog");
     service.cancel();
     expect(clock.weather()).toBeNull();
+  });
+
+  it("un voyage pendant un défi (relais, carte, console) l'abandonne comme « Abandonner »", () => {
+    const fog = CHALLENGES.find((c) => c.theme?.entry.mood === "fog")!;
+    kart.x = fog.start!.x;
+    kart.y = fog.start!.y;
+    service.begin(fog);
+    // (son départ : un pas du défi, pas un voyage)
+    expect(hub.moveWithin).toHaveBeenCalled();
+    expect(service.run()).not.toBeNull();
+    expect(clock.weather()).toBe("fog");
+    hub.setPaused.mockClear();
+    hub.onTravel?.();
+    expect(service.run()).toBeNull();
+    expect(hub.showChallenge).toHaveBeenLastCalledWith(null);
+    expect(clock.weather()).toBeNull();
+    // (le compte à rebours : le hub relâché)
+    expect(hub.setPaused).toHaveBeenCalledWith(false);
+    // (sans défi : rien)
+    hub.showChallenge.mockClear();
+    hub.onTravel?.();
+    expect(hub.showChallenge).not.toHaveBeenCalled();
   });
 
   it("scores a drift through its gates only, nothing for circling", () => {

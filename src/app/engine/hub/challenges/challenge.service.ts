@@ -454,6 +454,8 @@ export class ChallengeService {
         .map((c) => `${c.id} : ${c.name}`)
         .join("\n")
     );
+    // (any travel during a run gives it up: HubService.teleport)
+    this.hub.onTravel = () => this.leave();
     effect(() => {
       localStorage.setItem(CHALLENGES_STORAGE_KEY, JSON.stringify(this.save()));
     });
@@ -624,7 +626,7 @@ export class ChallengeService {
     if (!start || this.hub.racing()) {
       return false;
     }
-    this.run.set(null);
+    // (the run on given up: hub.onTravel, as any travel)
     const spot = await this.hub.teleport(start.x, start.y, challenge.rotation);
     return !!spot;
   }
@@ -711,7 +713,7 @@ export class ChallengeService {
     // (on its start line, facing its course)
     const start = this.startOf(challenge);
     if (start) {
-      void this.hub.teleport(start.x, start.y, challenge.rotation);
+      void this.hub.moveWithin(start.x, start.y, challenge.rotation);
     }
     this.hub.setPaused(true, true);
     this.mark();
@@ -765,6 +767,27 @@ export class ChallengeService {
     this.unmark();
     this.unfog();
     this.themeRun = null;
+  }
+
+  /**
+   * The kart taken elsewhere during a run (a relay, the map, the console:
+   * HubService.onTravel): given up as with « Abandonner » — its HUD, its course's
+   * marks, its ghost, its fog, its countdown's pause. A result shown stays
+   */
+  leave() {
+    if (!this.run()) {
+      return;
+    }
+    if (this.run()?.countdown) {
+      this.hub.setPaused(false);
+    }
+    this.run.set(null);
+    this.unmark();
+    this.unfog();
+    this.themeRun = null;
+    this.drift = this.jump = this.trial = null;
+    this.recorder = null;
+    this.ghost = null;
   }
 
   /** The fog a run called taken away (the island's weather again) */
@@ -1197,7 +1220,7 @@ export class ChallengeService {
     this.jump?.reset();
     const start = this.startOf(challenge);
     if (start) {
-      void this.hub.teleport(start.x, start.y, challenge.rotation);
+      void this.hub.moveWithin(start.x, start.y, challenge.rotation);
     }
     this.run.set({
       ...run,

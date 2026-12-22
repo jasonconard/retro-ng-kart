@@ -1074,6 +1074,28 @@ export class HubService implements HubDebugHost {
   private rangeView: RangeView | null = null;
   /** The prelude as prelude.service.ts tells it (none: no prelude, the old rules) */
   private prelude: HubPrelude | null = null;
+  /**
+   * Told when the kart is taken elsewhere (a relay, the map, the notebook, the
+   * console...): the challenge on is given up (challenge.service.ts). Not for the
+   * challenge's own moves (its start line), nor a door's stairs (a step of a drive)
+   */
+  onTravel: (() => void) | null = null;
+  /** The teleport asked now is part of a drive (a door, a challenge's own move) */
+  private driveMove = false;
+
+  /** A teleport that is not a travel (onTravel not told): a door, a challenge's start */
+  moveWithin(
+    x: number,
+    y: number,
+    rotation?: number
+  ): Promise<{ x: number; y: number } | null> {
+    this.driveMove = true;
+    try {
+      return this.teleport(x, y, rotation);
+    } finally {
+      this.driveMove = false;
+    }
+  }
   /** The prelude's door's bars (prelude/prelude-gate.ts) */
   private preludeGate: PreludeGate | null = null;
   /** The belvedere's flyover going on: its start, where, its end told */
@@ -1619,6 +1641,10 @@ export class HubService implements HubDebugHost {
       (!free && this.preludeShut(x, y))
     ) {
       return null;
+    }
+    // (a travel: the challenge on given up, before anything waits)
+    if (!this.driveMove) {
+      this.onTravel?.();
     }
     await island.ensureAround(x, y, 2200);
     if (!this.running || this.player !== player) {
@@ -2501,7 +2527,7 @@ export class HubService implements HubDebugHost {
       // Through a door (Toit Néon's tower): where it leads, at once
       const door = this.doors?.entered(player.x, player.y);
       if (door) {
-        void this.teleport(door.toX, door.toY).then((spot) => {
+        void this.moveWithin(door.toX, door.toY).then((spot) => {
           if (spot && this.player === player) {
             player.rotation = player.prevRotation = door.rotation;
           }
