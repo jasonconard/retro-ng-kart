@@ -147,6 +147,8 @@ const LASER_FLASH = 90;
 const ARC_BOLTS = 7;
 const ARC_BOLT_POINTS = 6;
 const ARC_REFRESH = 55;
+/** The welding sparks: a spray every this many ms while they fire */
+const ARC_SPRAY = 45;
 /** Above the plate this high, a kart is not shocked */
 const ARC_CLEAR = 2.5;
 
@@ -1341,6 +1343,9 @@ class Arc implements Runner {
       this.glowMaterial.opacity = 0.35 + Math.random() * 0.25;
       this.ringMaterial.color.copy(this.color);
       this.refreshBolts(now, 1, 6);
+      if (this.trap.slow !== undefined) {
+        this.spray(now, 3);
+      }
     } else if (state.warning > 0) {
       // (crackles now and then, more as it comes)
       const blink = Math.sin(now / (30 + 70 * (1 - state.warning))) > 0;
@@ -1374,6 +1379,35 @@ class Arc implements Runner {
     const { period, on, phase } = this.trap;
     return firingState(t, period, on, phase ?? 0, ARC_WARN);
   }
+
+  /**
+   * The welding sparks spraying out of the plate (the traps' prepared glowing puffs,
+   * "fire": no material of their own), `count` every ARC_SPRAY ms: the 1-px bolts
+   * alone were hardly seen (2026-12-22)
+   */
+  private spray(now: number, count: number) {
+    if (now - this.sprayedAt < ARC_SPRAY) {
+      return;
+    }
+    this.sprayedAt = now;
+    const { x, y, radius } = this.trap;
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = Math.random() * radius * 0.35;
+      const s = 0.015 + Math.random() * 0.04;
+      this.fx.puffs.puff(
+        now,
+        "fire",
+        [x + Math.cos(a) * r, -y + Math.sin(a) * r, this.floor + 1.5],
+        [Math.cos(a) * s, Math.sin(a) * s, 0.03 + Math.random() * 0.05],
+        0.35 + Math.random() * 0.4,
+        -0.0003,
+        420 + Math.random() * 260
+      );
+    }
+  }
+
+  private sprayedAt = -Infinity;
 
   /** New zigzag bolts now and then (a share of them shown), up to `height` */
   private refreshBolts(now: number, share: number, height: number) {
