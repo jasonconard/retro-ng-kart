@@ -1389,7 +1389,8 @@ export class HubService implements HubDebugHost {
       // (a race on the island: its dome's wall too)
       this.racerService.obstacle = (racer, x, y) =>
         features.blocks(racer, x, y) ||
-        (this.race?.blocks(racer, x, y) ?? false);
+        (this.race?.blocks(racer, x, y) ?? false) ||
+        (this.preludeGate?.blocks(x, y) ?? false);
       this.loadStep(0.72, "Arrivée du kart");
       // (its 3D model awaited before the materials are compiled: else built after,
       // its own materials compiled at once in the first frames)
@@ -5162,8 +5163,10 @@ export class HubService implements HubDebugHost {
   /** The prelude's door: its gallery locked and its bars shown, or open */
   private syncPreludeGate() {
     const open = this.prelude?.gateOpen ?? true;
+    // (la grille arrête le kart elle-même, PreludeGate.blocks : plus de galerie
+    // fermée derrière elle, un mur invisible)
     if (this.terrain) {
-      this.terrain.locks = open ? new Set() : new Set([PRELUDE_LOCK]);
+      this.terrain.locks = new Set();
     }
     if (this.preludeGate) {
       this.preludeGate.shut = !open;

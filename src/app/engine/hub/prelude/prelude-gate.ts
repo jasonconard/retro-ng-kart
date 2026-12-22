@@ -4,10 +4,12 @@ import { litByHub } from "../hub-light";
 
 /**
  * La grille de la porte du tunnel dans la cuvette, tant que le Gardien n'est pas
- * battu (la galerie fermée : hub-tunnels.ts `lock`) : des barreaux de bois et deux
- * traverses cloutées en travers de la bouche du portail. Un maillage, un appel de
- * dessin ; le matériau des parcours des défis (couleurs par sommet, la lumière de
- * l'île : hub-challenge-courses.ts), son pipeline déjà fait. Cachée, jamais retirée.
+ * battu : des barreaux de bois et deux traverses cloutées en travers de la bouche du
+ * portail. Elle arrête le kart elle-même (`blocks` : une bande de BLOCK px de part et
+ * d'autre des barreaux, sur toute la bouche), pas un mur invisible plus loin dans la
+ * galerie. Un maillage, un appel de dessin ; le matériau des parcours des défis
+ * (couleurs par sommet, la lumière de l'île : hub-challenge-courses.ts), son pipeline
+ * déjà fait. Cachée, jamais retirée.
  */
 
 /** La bouche : sa demi-largeur, sa hauteur (px : tunnels.py DRIVE_HALF, la voûte) */
@@ -17,6 +19,12 @@ const HEIGHT = 40;
 const BARS = 7;
 const BAR = 2.2;
 const AHEAD = 10;
+/**
+ * Le milieu du kart arrêté à si peu des barreaux (px : la moitié de sa longueur, un
+ * peu de marge), sur toute la bouche et un peu au-delà de ses bords
+ */
+const BLOCK = 9;
+const BLOCK_SIDE = 8;
 const WOOD = "#7a5232";
 const WOOD_DARK = "#4e331f";
 const IRON = "#3b3f47";
@@ -25,12 +33,17 @@ const v = (x: number, y: number, h: number): Vec => [x, -y, h];
 
 export class PreludeGate {
   readonly mesh: Mesh | null;
+  private readonly x: number;
+  private readonly front: number;
+  private closed = true;
 
   /** La porte à (x, y), son sol à `floor` px, sa bouche vers +y de la carte */
   constructor(scene: Scene, x: number, y: number, floor: number) {
     const b = new LowPolyBuilder(() => 0, 11);
     b.albedo = true;
     const front = y + AHEAD;
+    this.x = x;
+    this.front = front;
     const box = (
       x0: number,
       x1: number,
@@ -87,9 +100,19 @@ export class PreludeGate {
 
   /** Fermée (montrée) ou ouverte (cachée) */
   set shut(shut: boolean) {
+    this.closed = shut;
     if (this.mesh) {
       this.mesh.visible = shut;
     }
+  }
+
+  /** Fermée, ses barreaux à (x, y) de la carte : le kart s'y arrête */
+  blocks(x: number, y: number): boolean {
+    return (
+      this.closed &&
+      Math.abs(y - this.front) <= BAR + BLOCK &&
+      Math.abs(x - this.x) <= HALF + BLOCK_SIDE
+    );
   }
 
   dispose() {
