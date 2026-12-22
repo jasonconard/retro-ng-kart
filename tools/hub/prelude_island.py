@@ -121,10 +121,25 @@ RISE_GRADE = 0.19
 EXIT_Y = 18690.0
 SEA_MARGIN = 60.0
 LAND_MARGIN = 12.0
-#: Les changements de pente arrondis (px de long, en tant de galeries courtes) : ni
-#: marche au sol ni coin ouvert entre les sections des parois
-CURVE = 96.0
-CURVE_STEPS = 4
+#: Les changements de pente adoucis : les pentes (pour cent) des sections de part et
+#: d'autre d'une rampe (une marche de 7 % au plus d'une section à la suivante : ni
+#: bosse au sol ni caméra dans la voûte)
+EASE = [6, 12]
+#: La montée commence tant de sections avant m2 (sa première pente douce encore sous la
+#: mer : le plancher y reste à 50 px sous son fond), le palier de sortie (sections ; le
+#: portail couvre le bout du tube) ; l'écart (px) permis au plancher de la sortie
+RISE_EARLY = 1
+RISE_SLACK = 1.0
+EXIT_STUB = 1
+#: La mer pas dessinée au-dessus du tunnel tant que la caméra y est (island.json
+#: `seaPassages`, sea_passage) : la demi-largeur de ses boîtes (px : au-delà de la coque
+#: du tube, 45 px, d'une maille des vagues au moins), la caméra dans le tube sous tant de
+#: px au-dessus du plancher (sa coque) ; devant les portails : sur tant de px, sous tant
+#: de px au-dessus du plancher
+PASSAGE_HALF = 96
+PASSAGE_TOP = 48
+PASSAGE_APPROACH = 200
+PASSAGE_APPROACH_TOP = 110
 DRIVE_HALF, TUBE_HALF, ROOF = 30.0, 48.0, 40.0
 #: La couverture au-dessus du tube (px) au moins, le portail (tunnels.py STRIP, HEAD,
 #: HEAD_HALF, SIDE, SECTION)
@@ -426,15 +441,25 @@ def _axis_points(fin, cell, y0, y1, step=8.0):
 def tunnel_plan(h, fin, cell):
     """Les galeries du tunnel (px) le long de TUNNEL_X : [(a, b)] chacune ((x, y,
     plancher)), du palier de la porte de la cuvette au palier de sortie ; la porte, la
-    sortie. Le plancher sous la mer dès SEA_MARGIN px avant la mer (sous toute la bande
-    du tube), jusqu'à LAND_MARGIN px dans la terre du marais"""
+    sortie. Le tunnel est fait de SECTION px pleines (une section du modèle à l'échelle
+    100, toutes pareilles : 2026-12-22, plus de section rétrécie ni de jour entre deux),
+    chacune d'une pente en pour cent entier (sa pente exacte dans la teinte des
+    accessoires penchés : bout à bout, leurs coupes se raccordent au pixel) ; les
+    changements de pente adoucis section par section (EASE). Le plancher au fond dès
+    SEA_MARGIN px avant la mer (sous toute la bande du tube), jusqu'à LAND_MARGIN px dans
+    la terre du marais"""
     x = TUNNEL_X
-    # La porte : le bord du fond de la cuvette sur l'axe (le premier point du fond en
-    # montant vers le nord depuis le milieu de l'arène du gardien)
+    # La sortie, sur la corniche (EXIT_Y) ; la porte : le bord du fond de la cuvette
+    # sur l'axe (le premier point du fond en montant vers le nord depuis le milieu de
+    # l'arène du gardien), ramenée vers le nord jusqu'à un nombre entier de sections
+    # depuis la sortie (sa paroi entaillée devant elle : lay_tunnel)
     ys = np.arange(GUARDIAN[1], GUARDIAN[1] - 1200, -4.0)
     g = _bilinear(h, cell, np.full(len(ys), x), ys)
     k = int(np.argmax(g > FLOOR_H + 6))
-    gate_y = float(ys[k] + 6)
+    edge_y = float(ys[k] + 6)
+    exit_y = EXIT_Y
+    count = int((edge_y - exit_y) // SECTION)
+    gate_y = exit_y + count * SECTION
     # La mer : sur toute la bande du tube, la première rangée d'eau de mer au nord
     sea = fin["sea"] | (fin["water"] & (fin["biome"] == 0))
 
@@ -453,44 +478,67 @@ def tunnel_plan(h, fin, cell):
         y -= 8
     land_y = y
     m2 = land_y - LAND_MARGIN
-    # (la sortie en hauteur : la montée jusqu'au palier de sortie, EXIT_Y, son plancher
-    # ce que RISE_GRADE donne)
-    exit_y = EXIT_Y
-    p_stub = exit_y + STUB
-    exit_floor = TUBE_FLOOR + RISE_GRADE * (m2 - p_stub)
-    drop_len = (gate_y - STUB) - m1
-    profile = [(gate_y, FLOOR_H), (gate_y - STUB, FLOOR_H), (m1, TUBE_FLOOR),
-               (m2, TUBE_FLOOR), (p_stub, exit_floor), (exit_y, exit_floor)]
-    points = _rounded(profile, CURVE, CURVE_STEPS)
-    galleries = [((x, ay, az), (x, by, bz))
-                 for (ay, az), (by, bz) in zip(points[:-1], points[1:])]
-    grade = (FLOOR_H - TUBE_FLOOR) / drop_len
-    return {"galleries": galleries, "gate": (x, gate_y), "exit": (x, exit_y),
-            "drop_grade": grade, "coast": land_y, "exit_floor": exit_floor}
-
-
-def _rounded(profile, length, steps):
-    """Le profil du tunnel ([(y, plancher)] le long de l'axe) ses coins arrondis : de
-    part et d'autre de chaque changement de pente, sur `length` px, une courbe (une
-    parabole, `steps` segments) à la place du coin"""
-    out = [profile[0]]
-    for k in range(1, len(profile) - 1):
-        (y0, z0), (y1, z1), (y2, z2) = profile[k - 1], profile[k], profile[k + 1]
-        g0 = (z1 - z0) / (y0 - y1)
-        g1 = (z2 - z1) / (y1 - y2)
-        half = min(length / 2, abs(y0 - y1) / 2, abs(y1 - y2) / 2)
-        if abs(g1 - g0) < 1e-6 or half < 4:
-            out.append((y1, z1))
+    stub = int(round(STUB / SECTION))
+    run = SECTION / 100.0
+    # La descente : la pente la plus douce qui atteint TUBE_FLOOR avant m1
+    room = int((gate_y - m1) // SECTION) - stub
+    down = None
+    for grade in range(6, 40):
+        ease = [e for e in EASE if e < grade]
+        need = FLOOR_H - TUBE_FLOOR - 2 * run * sum(ease)
+        n = max(0, int(math.ceil(need / (run * grade) - 1e-9)))
+        if 2 * len(ease) + n <= room:
+            down = ease + [grade] * n + ease[::-1]
+            break
+    if down is None:
+        raise ValueError("prelude: no room for the tunnel's descent")
+    bottom = FLOOR_H - run * sum(down)
+    # La montée : jusqu'au palier de sortie, depuis la première section après m2 ; sa
+    # pente (pour cent entier) au plus près de RISE_GRADE sur toute la longueur
+    first_rise = int(math.ceil((gate_y - m2) / SECTION - 1e-9)) - RISE_EARLY
+    rise_room = count - EXIT_STUB - first_rise
+    target = bottom + RISE_GRADE * (rise_room - RISE_EARLY) * SECTION
+    up = None
+    best = math.inf
+    for grade in range(10, 30):
+        ease = [e for e in EASE if e < grade]
+        n = int(round((target - bottom - 2 * run * sum(ease)) / (run * grade)))
+        seq = ease + [grade] * max(0, n) + ease[::-1]
+        if len(seq) > rise_room:
             continue
-        a = (y1 + half, z1 - g0 * half)
-        b = (y1 - half, z1 + g1 * half)
-        for i in range(steps + 1):
-            t = i / steps
-            yy = (1 - t) ** 2 * a[0] + 2 * t * (1 - t) * y1 + t * t * b[0]
-            zz = (1 - t) ** 2 * a[1] + 2 * t * (1 - t) * z1 + t * t * b[1]
-            out.append((yy, zz))
-    out.append(profile[-1])
-    return out
+        # (la plus douce qui tombe à RISE_SLACK px du plancher voulu de la sortie)
+        err = abs(bottom + run * sum(seq) - target)
+        if err <= RISE_SLACK:
+            up = seq
+            break
+        if err < best - 1e-6:
+            best, up = err, seq
+    if up is None:
+        raise ValueError("prelude: no room for the tunnel's rise (%d sections, from "
+                         "%.1f to %.1f)" % (rise_room, bottom, target))
+    flat = count - stub - EXIT_STUB - len(down) - len(up)
+    grades = [0] * stub + [-g_ for g_ in down] + [0] * flat + up + [0] * EXIT_STUB
+    # Les galeries : les sections de même pente bout à bout
+    galleries = []
+    z = FLOOR_H
+    yy = gate_y
+    k = 0
+    while k < len(grades):
+        j = k
+        while j < len(grades) and grades[j] == grades[k]:
+            j += 1
+        n = j - k
+        zb = z + run * grades[k] * n
+        yb = yy - n * SECTION
+        galleries.append(((x, yy, z), (x, yb, zb)))
+        z, yy, k = zb, yb, j
+    exit_floor = z
+    print("prelude: tunnel sections %d (gate %d, edge %d), grades %s, exit floor %.1f "
+          "(target %.1f)" % (count, gate_y, edge_y, grades, exit_floor, target))
+    grade = (FLOOR_H - bottom) / (len(down) * SECTION)
+    return {"galleries": galleries, "gate": (x, gate_y), "exit": (x, exit_y),
+            "drop_grade": grade, "coast": land_y, "exit_floor": exit_floor,
+            "edge": edge_y, "sections": count, "grades": grades}
 
 
 def _floor_at(galleries, y):
@@ -500,6 +548,32 @@ def _floor_at(galleries, y):
         if lo <= y <= hi:
             return az + (bz - az) * (ay - y) / (ay - by)
     return float("nan")
+
+
+def sea_passage(plan):
+    """island.json's `seaPassages` entry (hub-water.ts) : le tunnel sous la mer, une
+    boîte par section (px : x0, y0, x1, y1) et la hauteur sous laquelle la caméra y est
+    dans le tube (le haut de sa coque, PASSAGE_TOP au-dessus du plus haut de son
+    plancher), plus une devant chaque portail (la caméra qui regarde dedans) : tant
+    qu'elle est dans l'une, la mer (ses vagues, son plan) n'est pas dessinée au-dessus
+    du tunnel (au niveau de la mer, elle coupait le tube : le « drap blanc »)"""
+    x = TUNNEL_X
+    half = PASSAGE_HALF
+    parts = []
+    for (ax, ay, az), (bx, by, bz) in plan["galleries"]:
+        count = int(round(abs(ay - by) / SECTION))
+        for k in range(count):
+            y0 = ay + (by - ay) * k / count
+            y1 = ay + (by - ay) * (k + 1) / count
+            top = max(az + (bz - az) * k / count, az + (bz - az) * (k + 1) / count)
+            parts.append([int(x - half), int(min(y0, y1)), int(x + half),
+                          int(max(y0, y1)), int(math.ceil(top + PASSAGE_TOP))])
+    gy, ey = plan["gate"][1], plan["exit"][1]
+    for y0, y1, z in ((gy, gy + PASSAGE_APPROACH, FLOOR_H),
+                      (ey - PASSAGE_APPROACH, ey, plan["exit_floor"])):
+        parts.append([int(x - half), int(y0), int(x + half), int(y1),
+                      int(math.ceil(z + PASSAGE_APPROACH_TOP))])
+    return parts
 
 
 def lay_tunnel(h, fin, attrs, cell, props, prop_types, plan, seed):
@@ -537,10 +611,12 @@ def lay_tunnel(h, fin, attrs, cell, props, prop_types, plan, seed):
     # cuvette) ; au-dessus, le mur de tête
     before, after, half = STRIP
     strips = np.zeros(sub.shape, bool)
-    # (la porte de la cuvette : sa paroi reste à pic autour du mur de tête, rien n'est
-    # taillé devant elle — le fond y est déjà ; la sortie : une tranchée dans la butte)
+    # (la porte de la cuvette : sa paroi reste à pic autour du mur de tête, entaillée
+    # devant elle jusqu'au bord du fond (la porte ramenée à un nombre entier de
+    # sections : tunnel_plan), ses côtés à pic ; la sortie : une tranchée dans la butte)
     for (px, py), out, z, side, reach, cut in (
-            (plan["gate"], 1.0, FLOOR_H, GATE_SIDE, 0.0, CUT_HALF),
+            (plan["gate"], 1.0, FLOOR_H, GATE_SIDE,
+             plan["edge"] - plan["gate"][1] + cell, CUT_HALF),
             (plan["exit"], -1.0, plan["exit_floor"], SIDE, TERRACE_LEN, TERRACE_HALF)):
         t_out = (Y - py) * out
         inward = -t_out
@@ -551,7 +627,7 @@ def lay_tunnel(h, fin, attrs, cell, props, prop_types, plan, seed):
         # (devant : le plancher sur CUT_HALF px de part et d'autre, ses côtés à SIDE px
         # par px ; jusqu'où le sol rejoint le plancher)
         front = (t_out >= 0) & (t_out <= reach) & ~sea
-        lim = np.maximum(0.0, np.abs(s) - cut) * SIDE
+        lim = np.maximum(0.0, np.abs(s) - cut) * side
         moved = np.clip(sub - z, -lim, lim) + z
         sub[:] = np.where(front, moved, sub)
         strips |= (np.abs(s) <= half) & (t_out <= before) & (t_out >= -after)
@@ -579,8 +655,9 @@ def lay_tunnel(h, fin, attrs, cell, props, prop_types, plan, seed):
     count_all = 0
     for (ax, ay, az), (bx, by, bz) in gal:
         length = math.hypot(bx - ax, by - ay)
-        count = max(1, int(math.ceil(length / SECTION)))
-        step = length / count
+        # (des sections pleines, toutes de SECTION px à l'échelle 100 : le même profil
+        # d'un bout à l'autre, bout à bout sans chevauchement ni jour)
+        count = int(round(length / SECTION))
         grade = (bz - az) / length
         rot = int(round(facing(bx - ax, by - ay))) % 360
         for k in range(count):
@@ -588,9 +665,7 @@ def lay_tunnel(h, fin, attrs, cell, props, prop_types, plan, seed):
             variant = LAMP if (count_all + k) % 2 == lamp else 0
             hue = slope_hue(variant, grade) if abs(grade) > 1e-6 else variant
             new.append([t_section, int(round(ax + (bx - ax) * f)),
-                        int(round(ay + (by - ay) * f)),
-                        # (un peu plus longue : bout à bout, jamais de jour entre deux)
-                        int(math.ceil(100 * step / SECTION)) + 1, rot, hue])
+                        int(round(ay + (by - ay) * f)), 100, rot, hue])
         count_all += count
     tunnels = []
     for k, ((ax, ay, az), (bx, by, bz)) in enumerate(gal):
@@ -602,11 +677,11 @@ def lay_tunnel(h, fin, attrs, cell, props, prop_types, plan, seed):
             entry["lock"] = "prelude"
         tunnels.append(entry)
     print("prelude: tunnel %d galleries (%d, %d) to (%d, %d), %d px, %.1f %% down, "
-          "%.1f %% up, floor %.0f px under the sea; %d points raised over it, %d "
+          "%d %% up, floor %.0f px under the sea; %d points raised over it, %d "
           "sections, %d props removed" % (
               len(gal), plan["gate"][0], plan["gate"][1], plan["exit"][0],
               plan["exit"][1], plan["gate"][1] - plan["exit"][1],
-              plan["drop_grade"] * 100, RISE_GRADE * 100, TUBE_FLOOR, raised,
+              plan["drop_grade"] * 100, max(plan["grades"]), TUBE_FLOOR, raised,
               count_all, removed))
     return kept + new, tunnels
 
@@ -1172,6 +1247,7 @@ def build(fin, hq, attrs, biomes, shore, props, prop_types, names, roads, cell,
               box, FLOOR_H, RIM, gx, gy, ex, ey, plan["exit_floor"], len(tunnels), moved))
     return {"hq": hq, "attrs": attrs, "biomes": biomes, "shore": shore, "props": props,
             "ways": ways, "tunnels": tunnels, "arenas": arenas, "npc": npc,
+            "passage": sea_passage(plan),
             "prelude": places, "zone": z, "mound": mound, "falls": laid_falls}
 
 
