@@ -26,7 +26,8 @@ import { NO_BOOST, WEAPON_POWER, WeaponBoost } from "./weapon-school";
  * - rocher : lancé en cloche (la portée : le temps tenu ou le doigt glissé, de 40 à
  *   100 % de 144 px, plus l'élan du kart), il explose à l'atterrissage (34 px) ;
  * - shuriken : droit devant (ou derrière), 270 px/s plus la vitesse du kart, 1,33 s ;
- *   il s'arrête sur la première cible touchée ;
+ *   il s'arrête sur la première cible touchée ; une cible à moins de ~7° du tir le
+ *   prend droit sur elle (SHURIKEN_ASSIST) ;
  * - huile : une flaque posée 14 px derrière le kart (rayon 8 px), 20 s ;
  * - bouclier : un bouclier d'ENTRAÎNEMENT, 2,5 s (le quart du vrai : sinon un seul
  *   suffirait à tout l'examen), allongé par le permis comme le vrai ; il pare un tir.
@@ -55,6 +56,13 @@ export const EXAM_POINTS = { target: 100, second: 10, ammo: 25 };
 const BLAST_TIME = 0.5;
 /** Le missile verrouille une cible dans ce cône devant (cos) */
 const LOCK_CONE = 0.3;
+/**
+ * Le shuriken visé : une cible (son point de rencontre, une cible mobile menée) à moins
+ * de cet angle du tir (rad, ~7°) le prend pour cible, droit sur elle. Essai Chrome du
+ * maître (en dérapage, le kart tourne de ~100°/s) : sans cette aide, il fallait viser à
+ * ±2,5° près à l'image près, aucun tir ne passait
+ */
+export const SHURIKEN_ASSIST = 0.12;
 
 export type ExamShotKind = "missile" | "rock" | "shuriken" | "bolt";
 
@@ -413,13 +421,17 @@ export class ExamRules implements ThemeRules {
         break;
       }
       case "shuriken": {
-        const speed = this.shurikenSpeed;
+        // (sa vitesse : la sienne et l'élan du kart dans son sens ; droit sur une
+        // cible proche de ce sens : `assist`)
+        const speed =
+          this.shurikenSpeed + kart.speed * (way.x * kart.fx + way.y * kart.fy);
+        const fly = this.assist(s.x, s.y, way, speed) ?? way;
         this.shots.push({
           kind: "shuriken",
-          x: s.x + way.x * 6,
-          y: s.y + way.y * 6,
-          vx: kart.fx * kart.speed + way.x * speed,
-          vy: kart.fy * kart.speed + way.y * speed,
+          x: s.x + fly.x * 6,
+          y: s.y + fly.y * 6,
+          vx: fly.x * speed,
+          vy: fly.y * speed,
           age: 0,
           life: EXAM_WEAPONS.shuriken.life,
           target: null,
@@ -441,6 +453,65 @@ export class ExamRules implements ThemeRules {
         break;
       }
     }
+  }
+
+  /**
+   * Le sens d'un shuriken tiré de (x, y) vers `way` à `speed` px/s, une cible proche
+   * de ce sens (SHURIKEN_ASSIST : là où on la voit, ou menée) dans sa portée : droit sur son point de rencontre
+   * (une cible mobile menée le long de son cercle) ; null : aucune, le tir tel quel
+   */
+  assist(
+    x: number,
+    y: number,
+    way: { x: number; y: number },
+    speed: number
+  ): { x: number; y: number } | null {
+    const reach = speed * EXAM_WEAPONS.shuriken.life;
+    let best: { x: number; y: number } | null = null;
+    let bestOff = SHURIKEN_ASSIST;
+    for (const target of this.alive()) {
+      if (target.kind !== "post" && target.kind !== "mover") {
+        continue;
+      }
+      // (le point de rencontre : deux passes sur le temps de vol)
+      let px = target.x;
+      let py = target.y;
+      if (target.kind === "mover") {
+        const m = this.spec.movers[target.index];
+        const a0 = Math.atan2(target.y - m.cy, target.x - m.cx);
+        for (let k = 0; k < 2; k++) {
+          const time = Math.hypot(px - x, py - y) / speed;
+          const a = a0 + (m.speed / m.r) * time;
+          px = m.cx + Math.cos(a) * m.r;
+          py = m.cy + Math.sin(a) * m.r;
+        }
+      }
+      const dx = px - x;
+      const dy = py - y;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 1 || dist > reach) {
+        continue;
+      }
+      // (visée là où on la voit, ou déjà menée)
+      const seen = Math.hypot(target.x - x, target.y - y) || 1;
+      const off = Math.min(
+        Math.acos(Math.max(-1, Math.min(1, (dx * way.x + dy * way.y) / dist))),
+        Math.acos(
+          Math.max(
+            -1,
+            Math.min(
+              1,
+              ((target.x - x) * way.x + (target.y - y) * way.y) / seen
+            )
+          )
+        )
+      );
+      if (off < bestOff) {
+        bestOff = off;
+        best = { x: dx / dist, y: dy / dist };
+      }
+    }
+    return best;
   }
 
   /** La cible du missile : la plus proche devant, dans sa portée (null : aucune) */

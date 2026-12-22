@@ -300,3 +300,36 @@ describe("l'examen : la fin", () => {
     }
   });
 });
+
+describe("l'examen : l'aide de visée du shuriken", () => {
+  it("un tir à ~5° d'une cible fixe la prend droit ; à 15°, il passe à côté", () => {
+    // (le kart face à l'est ; la cible 200 px devant, 17 px à droite : ~4,9°)
+    const near = new ExamRules(
+      spec({ weapon: "shuriken", posts: [{ x: C.x + 200, y: C.y + 17 }] })
+    );
+    tap(near, 0, at());
+    run(near, 0.05, 1.5, () => at());
+    expect(near.state.count).toEqual([1, 1]);
+    const far = new ExamRules(
+      spec({ weapon: "shuriken", posts: [{ x: C.x + 200, y: C.y + 54 }] })
+    );
+    tap(far, 0, at());
+    run(far, 0.05, 1.5, () => at());
+    expect(far.state.count).toEqual([0, 1]);
+  });
+
+  it("mène une cible mobile le long de son cercle (le maître, en dérapage)", () => {
+    // (une cible sur un cercle de 100 px à 50 px/s ; le kart vise là où elle est)
+    const rules = new ExamRules(
+      spec({
+        weapon: "shuriken",
+        rule: "drift",
+        movers: [{ cx: C.x + 200, cy: C.y, r: 100, speed: 50, phase: Math.PI }],
+      })
+    );
+    const s = () => at(C.x, C.y, { drifting: true });
+    tap(rules, 0, s());
+    run(rules, 0.05, 1.5, s);
+    expect(rules.state.count).toEqual([1, 1]);
+  });
+});
