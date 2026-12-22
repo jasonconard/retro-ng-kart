@@ -327,6 +327,74 @@ def way_line(roads):
     return centre_line([tuple(start), outside + (80.0,), inside])
 
 
+#: L'eau VRAIE de la mare, du ruisseau et du bassin de l'ouest (2026-12-22 : un
+#: faux pont sur un sol plat, le ruisseau peint seulement) : sa surface WATER_DROP px
+#: sous BASE, ses berges creusées par `terrain` ; sous le pont de bois, les points de
+#: la piste sur le ruisseau gardent la hauteur de la piste avec les bits eau + pont
+#: (bridges.py : le kart roule sur le tablier, le moteur dessine l'eau dessous au
+#: niveau de celle d'à côté)
+WATER_DROP = 3.0
+DECK_WIDEN = 16.0
+
+
+def dist_track(x, y):
+    """La distance (px) à l'axe du tracé de points de carte (hors des rebonds)"""
+    from scipy.spatial import cKDTree
+    line = track_line()
+    s = _along(line)
+    f0, f1 = flight_span()
+    keep = (s < f0 - 10) | (s > f1 + 10)
+    dense = np.vstack([np.linspace(a, b, 9)[:-1]
+                       for a, b, ka, kb in zip(line[:-1], line[1:], keep[:-1], keep[1:])
+                       if ka and kb])
+    return cKDTree(dense).query(np.stack([np.ravel(x), np.ravel(y)], 1))[0]
+
+
+def lay_water(h, attrs, cell, x, y, track_d, inside):
+    """La mare, le ruisseau et le bassin en eau ; le pont de bois au-dessus (eau +
+    pont sous la piste)"""
+    U, V = x[inside] - X0, y[inside] - Y0
+    pu, pv, pr, _ = POND
+    cd, _ = _polyline_distance(CREEK, U, V)
+    qu, qv, qr = POOL
+    wet = (np.hypot(U - pu, V - pv) <= pr - 10) | (cd <= CREEK_HALF) | \
+        (np.hypot(U - qu, V - qv) <= qr - 6)
+    near = track_d <= HALF + DECK_WIDEN
+    # (le pont : le ruisseau seulement ; ni la mare ni le bassin sous la piste)
+    deck = near & (cd <= CREEK_HALF)
+    assert not (wet & near & ~deck).any(), "de l'eau sous la piste hors du pont"
+    water = wet & ~deck
+    hv, av = h[inside], attrs[inside]
+    hv[water] = BASE - WATER_DROP
+    av[water] |= np.uint8(A_WATER)
+    av[deck] |= np.uint8(A_WATER | A_BRIDGE)
+    h[inside], attrs[inside] = hv, av
+
+
+def register_water(fin, attrs, h, names, cell):
+    """L'eau du domaine dans les masques de l'export (fin : water, bridge, deck) et ses
+    hauts-fonds (shallows.py : le kart y patauge, le ruisseau d'un bout à l'autre) ;
+    renvoie ses masques (l'eau, les points du pont) : island1_map.py refait la ligne
+    du rivage autour (shore_field)"""
+    from shallows import wade_bits, wade_levels
+    box = _box_mask(h.shape, cell)
+    water = box & ((attrs & A_WATER) > 0) & ((attrs & A_BRIDGE) == 0)
+    deck = box & ((attrs & A_BRIDGE) > 0)
+    fin["water"] = (fin["water"] & ~box) | water
+    fin["bridge"] = (fin["bridge"] & ~box) | deck
+    fin["deck"] = (fin["deck"] & ~box) | deck if "deck" in fin else deck
+    ys, xs = np.nonzero(box)
+    sub = (slice(ys.min(), ys.max() + 1), slice(xs.min(), xs.max() + 1))
+    wade = wade_levels(attrs[sub] & ~np.uint8(0x0C), h[sub], fin["biome"][sub], names,
+                       None, A_WATER, A_BRIDGE, A_LAVA)
+    attrs[sub] = (attrs[sub] & ~np.uint8(0x0C)) | wade_bits(wade)
+    if fin.get("wade") is not None:
+        fin["wade"][sub] = wade
+    print("champignons: eau %d points (%d à gué), pont %d points" % (
+        water.sum(), (wade > 0).sum(), deck.sum()))
+    return water, deck
+
+
 def lay_ground(h, attrs, biomes, cell, names, roads):
     """Le domaine sur le terrain : la forêt à BASE, le plateau, la mare et le ruisseau
     (`terrain`), la piste à sa hauteur (`profile`) bordée sur 28 px, l'anneau qui
@@ -371,6 +439,7 @@ def lay_ground(h, attrs, biomes, cell, names, roads):
     h[box] = hv
     biomes[inside] = names.index("mushroom")
     attrs[inside] &= ~np.uint8(A_WATER | A_LAVA | A_BRIDGE | A_ROAD)
+    lay_water(h, attrs, cell, x, y, dist_track(x[inside], y[inside]), inside)
     # L'allée : de la route à l'entrée, sa pente adoucie
     way = way_line(roads)
     s = _along(way)
@@ -679,6 +748,15 @@ def build(fin, hq, attrs, biomes, props, prop_types, names, roads, cell, height_
     inside = _box_mask(h.shape, cell) & (biomes == names.index("mushroom"))
     fin["biome"] = np.where(inside, biomes, fin["biome"]).astype(fin["biome"].dtype)
     fin["attrs"] = attrs
+    water, deck = register_water(fin, attrs, h, names, cell)
+    # (rien dans l'eau que la cascade et les lucioles)
+    champ = prop_types.index("champiprop")
+    wet = np.zeros(len(props), bool)
+    for n, p in enumerate(props):
+        j, i = int(round(p[2] / cell)), int(round(p[1] / cell))
+        if 0 <= j < water.shape[0] and 0 <= i < water.shape[1] and water[j, i]:
+            wet[n] = not (p[0] == champ and len(p) > 5 and p[5] & (FALL | FIREFLIES))
+    props = [p for n, p in enumerate(props) if not wet[n]]
     hq = np.round(h / height_unit).astype(np.int16)
     line = track_line()
     ways = [([[round(float(a), 1), round(float(b), 1)] for a, b in way], WAY_HALF,
@@ -690,7 +768,8 @@ def build(fin, hq, attrs, biomes, props, prop_types, names, roads, cell, height_
     return {"hq": hq, "attrs": attrs, "biomes": biomes, "props": props, "ways": ways,
             "map": [[[round(float(a), 1), round(float(b), 1)] for a, b in line]],
             "door": ways[0][0], "site": site(), "changed": changed,
-            "halls": halls(), "hidden": [start_straight()]}
+            "halls": halls(), "hidden": [start_straight()],
+            "water": water, "deck": deck}
 
 
 def start_straight():

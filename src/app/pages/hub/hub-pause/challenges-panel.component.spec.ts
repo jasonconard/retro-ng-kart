@@ -5,6 +5,7 @@ import { PreludeService } from "../../../engine/hub/prelude/prelude.service";
 import { LESSON_CHALLENGES } from "../../../engine/hub/prelude/prelude-catalog";
 import { AudioService } from "../../../engine/services/audio.service";
 import { I18nService } from "../../../shared/i18n/i18n.service";
+import { SettingsService } from "../../../shared/services/settings.service";
 
 describe("ChallengesPanelComponent", () => {
   const active = signal(true);
@@ -30,8 +31,10 @@ describe("ChallengesPanelComponent", () => {
         },
       ],
     });
-    // (la langue des tests : l'anglais, même si un test d'avant a laissé le français
-    // dans les réglages enregistrés)
+    // (la langue des tests : l'anglais — un autre fichier de tests du même processus peut
+    // avoir laissé « fr » dans le localStorage partagé, selon l'ordre)
+    localStorage.clear();
+    TestBed.inject(SettingsService).update({ language: "en" });
     TestBed.inject(I18nService).setLanguage("en");
     const fixture = TestBed.createComponent(ChallengesPanelComponent);
     element = fixture.nativeElement;

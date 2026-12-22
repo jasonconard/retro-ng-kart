@@ -24,10 +24,10 @@
     <!-- The sections: a starting grid on a computer, tabs on a phone -->
     <nav class="sections" aria-label="Rubriques">
       <div class="sections-head">
-        <span class="eyebrow">{{ sections.length }} rubriques</span>
+        <span class="eyebrow">{{ sections().length }} rubriques</span>
         <h2 class="sections-title">Rubriques</h2>
       </div>
-      @for (item of sections; track item.id; let i = $index) {
+      @for (item of sections(); track item.id; let i = $index) {
         <button
           class="section"
           type="button"

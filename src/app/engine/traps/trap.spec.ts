@@ -22,6 +22,8 @@ import {
   segmentDistance,
   segmentsCross,
   touchesBeam,
+  walkerState,
+  WalkerTrap,
 } from "./trap";
 
 describe("trap timing", () => {
@@ -185,5 +187,28 @@ describe("trap geometry", () => {
     expect(dangerDuring(on, 0, 400)).toBe(false);
     expect(dangerDuring(on, 450, 700)).toBe(true);
     expect(dangerDuring(on, 0, 550)).toBe(true);
+  });
+});
+
+describe("a walker (the gala's waiters)", () => {
+  const trap: WalkerTrap = {
+    type: "walker",
+    a: [0, 0],
+    b: [0, 100],
+    period: 10_000,
+    pause: 1000,
+  };
+
+  it("walks from a to b, rests, walks back, rests: the race clock's, the same for all", () => {
+    expect(walkerState(trap, 0)).toMatchObject({ x: 0, y: 0, moving: true });
+    const half = walkerState(trap, 2000);
+    expect(half.y).toBeCloseTo(50);
+    expect(half.dy).toBe(1);
+    expect(walkerState(trap, 4500)).toMatchObject({ y: 100, moving: false });
+    const back = walkerState(trap, 7000);
+    expect(back.y).toBeCloseTo(50);
+    expect(back.dy).toBe(-1);
+    expect(walkerState(trap, 9500)).toMatchObject({ y: 0, moving: false });
+    expect(walkerState(trap, 12_000)).toEqual(walkerState(trap, 2000));
   });
 });

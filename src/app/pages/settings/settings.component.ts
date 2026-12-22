@@ -45,6 +45,28 @@ import {
   SectionId,
   SettingRow,
 } from "./settings-rows";
+import {
+  EN_CHOICES,
+  EN_GROUPS,
+  EN_ROWS,
+  EN_SECTIONS,
+  EN_SUBS,
+} from "./settings-rows-en";
+import { I18nService } from "../../shared/i18n/i18n.service";
+
+/** A settings' line in English (its name, subtitle, group, choices) */
+function englishRow(row: SettingRow): SettingRow {
+  return {
+    ...row,
+    name: EN_ROWS[row.key] ?? row.name,
+    sub: EN_SUBS[row.key] ?? row.sub,
+    group: row.group && (EN_GROUPS[row.group] ?? row.group),
+    options: row.options?.map((option) => ({
+      ...option,
+      label: EN_CHOICES[option.label] ?? option.label,
+    })),
+  };
+}
 
 const MUSIC_PREVIEW = "assets/m4a/pixel-speedster.m4a";
 /** The effects' test: the drift's sound, this long (ms) */
@@ -84,19 +106,30 @@ export class SettingsComponent implements OnDestroy {
   readonly update = inject(AppUpdateService);
   /** A check asked here found nothing new */
   readonly checkedNothing = signal(false);
-  readonly sections = SECTIONS;
+  private readonly i18n = inject(I18nService);
+  private readonly english = computed(() => this.i18n.language() === "en");
+  /** The sections, in the game's language */
+  readonly sections = computed(() =>
+    this.english()
+      ? SECTIONS.map((s) => ({ ...s, ...EN_SECTIONS[s.id] }))
+      : SECTIONS
+  );
   readonly keyMap = KEY_MAP;
   readonly notches = Array.from({ length: 10 }, (_, i) => i);
   readonly settings = this.settingsService.settings;
   readonly section = signal<SectionId>("sound");
   readonly sectionInfo = computed(
-    () => SECTIONS.find((s) => s.id === this.section()) ?? SECTIONS[0]
+    () =>
+      this.sections().find((s) => s.id === this.section()) ?? this.sections()[0]
   );
   /** The detailed rendering settings shown (« Personnaliser ») */
   readonly expanded = signal(false);
-  readonly rows = computed(() =>
-    ROWS[this.section()].filter((row) => !row.detail || this.expanded())
-  );
+  readonly rows = computed(() => {
+    const rows = ROWS[this.section()].filter(
+      (row) => !row.detail || this.expanded()
+    );
+    return this.english() ? rows.map(englishRow) : rows;
+  });
   /** The renderer really drawing the last race or showroom (WebGPU may fall back) */
   readonly engineUsed = computed(() => {
     const used = rendererUsed();

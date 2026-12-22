@@ -90,6 +90,11 @@ import { GameMode, Rules } from "../../engine/models/rules";
 
 /** A teleport pad's flash (ms) before its race starts */
 const TELEPORT_FLASH = 650;
+/**
+ * The app hidden less than this (ms) then shown again: its pause closed again (a
+ * flicker; shownAgain)
+ */
+const HIDDEN_FLICKER = 700;
 /** An arena's game together: the karts at most (the players, the AIs filling) */
 const ARENA_KARTS = 8;
 /** ...its AIs' skill (the arena menu's) */
@@ -668,6 +673,8 @@ export class HubPageComponent implements OnDestroy {
     const hides = this.visibility.hidden$.subscribe((hidden) => {
       if (hidden) {
         this.pauseHidden();
+      } else {
+        this.shownAgain();
       }
     });
     // (hidden while the island loaded: paused once it is there)
@@ -1356,7 +1363,31 @@ export class HubPageComponent implements OnDestroy {
       return;
     }
     this.openPause(false);
+    this.hiddenPauseAt = this.pauseOpen() ? Date.now() : -1;
   }
+
+  /**
+   * Shown again: a pause opened by a hide that hardly lasted (a flicker: a reload's
+   * first instants, another tab or window caught the focus for an instant, the
+   * console's `hubDebug.go` right after a reload) closed again, nothing touched in it;
+   * a real stay in the background (Date.now: counted even while the page was
+   * frozen) keeps it open
+   */
+  private shownAgain() {
+    const at = this.hiddenPauseAt;
+    this.hiddenPauseAt = -1;
+    if (
+      at >= 0 &&
+      Date.now() - at < HIDDEN_FLICKER &&
+      this.pauseOpen() &&
+      this.pauseTab() === "map"
+    ) {
+      this.resume();
+    }
+  }
+
+  /** The pause opened by the app hidden: when (Date.now; -1: none, or touched since) */
+  private hiddenPauseAt = -1;
 
   /** The pause menu over the game: the kart, the clock, the physics and the engine stop */
   openPause(sound = true, tab: PauseTabId = "map") {
@@ -1401,6 +1432,7 @@ export class HubPageComponent implements OnDestroy {
     if (!this.pauseOpen()) {
       return;
     }
+    this.hiddenPauseAt = -1;
     this.pauseOpen.set(false);
     this.multiCode.set(null);
     const before = this.beforePause;

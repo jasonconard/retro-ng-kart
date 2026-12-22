@@ -210,9 +210,10 @@ export class ChallengesPanelComponent {
         window: exam.window,
         ammo: exam.ammo,
         rule:
-          exam.rule === "any"
+          (exam.rule === "any"
             ? ""
-            : this.i18n.t(`ex.rule.${exam.rule}` as TextKey),
+            : this.i18n.t(`ex.rule.${exam.rule}` as TextKey)) +
+          (exam.lock?.dodge ? this.i18n.t("ex.rule.dodge") : ""),
       });
     }
     const theme = challenge.theme;

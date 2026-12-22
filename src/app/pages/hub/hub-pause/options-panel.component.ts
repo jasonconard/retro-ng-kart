@@ -17,6 +17,7 @@ import { CarnetService } from "../../../engine/hub/carnet/carnet.service";
 import { IconComponent } from "../../../menu/ui/icon.component";
 import { HelpPanelComponent } from "./help-panel.component";
 import { ROWS, SettingRow } from "../../settings/settings-rows";
+import { EN_CHOICES, EN_ROWS, EN_SUBS } from "../../settings/settings-rows-en";
 import {
   I18nService,
   TextKey,
@@ -80,84 +81,6 @@ export const OPTIONS_SECTIONS: {
     sub: "options.helpSub",
   },
 ];
-
-/** The settings' lines in English (their name, their choices) */
-const EN_ROWS: Partial<Record<SettingRow["key"], string>> = {
-  language: "Language",
-  fullscreen: "Full screen",
-  masterVolume: "Master volume",
-  musicVolume: "Music",
-  effectsVolume: "Sound effects",
-  ambienceVolume: "Ambience",
-  muted: "Mute",
-  quality: "Render quality",
-  renderer: "Renderer",
-  antialias: "Antialiasing",
-  maxSharpness: "Max sharpness",
-  adaptiveResolution: "Adaptive resolution",
-  maxFps: "Max frame rate",
-  renderProfile: "Performance profile",
-  hubProfile: "Island details",
-  viewDistance: "View distance",
-  farModels: "Simplified models",
-  retroPixels: "Retro pixels",
-  fpsDisplay: "FPS display",
-  showMinimap: "Minimap",
-  minimapTurn: "Minimap orientation",
-  showSpeedometer: "Speedometer",
-  pilotLabels: "Pilot names",
-  cameraShake: "Camera shake",
-  motionBlur: "Motion blur",
-  heatHaze: "Heat haze",
-  drawStyle: "Drawn style",
-  drawOutlines: "Drawn style outlines",
-  groundShadows: "Ground shadows",
-  menuMotion: "Menu animations",
-  speedEffect: "Speed effect",
-  speedLines: "Speed lines",
-  weather: "Weather",
-  rainImpacts: "Rain impacts",
-  stickSide: "Stick side",
-  autoAccelerate: "Auto accelerate",
-  buttonSize: "Buttons",
-  stickSensitivity: "Sensitivity",
-  gamepadRumble: "Gamepad rumble",
-  gamepadSwapAB: "Swap A and B",
-};
-const EN_CHOICES: Record<string, string> = {
-  Tous: "All",
-  "Loin seulement": "Far only",
-  Basse: "Low",
-  Normale: "Normal",
-  Haute: "High",
-  Aucun: "None",
-  "+ Qualité": "+ Quality",
-  "WebGL 2 (secours)": "WebGL 2 (fallback)",
-  Mobile: "Phone",
-  Tablette: "Tablet",
-  Légère: "Light",
-  Coupée: "Off",
-  Économie: "Saver",
-  Équilibré: "Balanced",
-  Qualité: "Quality",
-  Personnalisé: "Custom",
-  Profil: "Profile",
-  Courte: "Short",
-  Moyenne: "Medium",
-  Longue: "Long",
-  Maximale: "Max",
-  Tôt: "Early",
-  Loin: "Far",
-  "À gauche": "Left",
-  "À droite": "Right",
-  Petits: "Small",
-  Moyens: "Medium",
-  Grands: "Large",
-  "Nord en haut": "North up",
-  "Tourne avec le kart": "Turns with the kart",
-  Contact: "Contact",
-  Soleil: "Sun",
-};
 
 const byKey = (key: SettingRow["key"]) =>
   Object.values(ROWS)
@@ -261,6 +184,12 @@ export class OptionsPanelComponent {
     return this.i18n.language() === "en"
       ? (EN_ROWS[row.key] ?? row.name)
       : row.name.replace(" · Language", "");
+  }
+
+  rowSub(row: SettingRow): string | undefined {
+    return this.i18n.language() === "en"
+      ? (EN_SUBS[row.key] ?? row.sub)
+      : row.sub;
   }
 
   choiceLabel(label: string): string {

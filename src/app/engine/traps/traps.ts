@@ -6,6 +6,7 @@ import {
   CanvasTexture,
   CircleGeometry,
   Color,
+  DoubleSide,
   DynamicDrawUsage,
   Group,
   InstancedMesh,
@@ -68,6 +69,11 @@ import {
   SNOWBALL_MAX_ACTIVE,
   SQUASH_HEIGHT,
   touchesBeam,
+  walkerState,
+  WalkerTrap,
+  WALKER_RADIUS,
+  WALKER_SLOW,
+  WALKER_STAGGER,
 } from "./trap";
 import { TrapSound } from "./trap-sounds";
 import { castleRunner } from "./castle-traps";
@@ -97,10 +103,17 @@ export interface TrapHost {
    * lavaLadlePieces, its portal and its pot round its tilt axis); none: not drawn
    */
   ladle?(): { portal: BufferGeometry; pot: BufferGeometry } | null;
+  /**
+   * A walker's figure (the island's model of it, its vertex colours, facing +y, its
+   * scale in map pixels per model unit: the gala's waiter); none: not drawn
+   */
+  figure?(kind: string): { geometry: BufferGeometry; scale: number } | null;
 }
 
 /** A kart's half size against the crushers (map pixels) */
 const KART_MARGIN = 4;
+/** ...against a walker (map pixels) */
+const KART_HALF = 5;
 /** Sounds are heard this close to the player (map pixels) */
 const HEAR_RANGE = 300;
 /** A slam shakes the view this close (map pixels), this long (ms) */
@@ -134,6 +147,8 @@ const LASER_FLASH = 90;
 const ARC_BOLTS = 7;
 const ARC_BOLT_POINTS = 6;
 const ARC_REFRESH = 55;
+/** The welding sparks: a spray every this many ms while they fire */
+const ARC_SPRAY = 45;
 /** Above the plate this high, a kart is not shocked */
 const ARC_CLEAR = 2.5;
 
@@ -254,6 +269,10 @@ export class Traps implements TrapFx {
         }
         case "snowball": {
           this.runners.push(new Snowballs(trap, this));
+          break;
+        }
+        case "walker": {
+          this.runners.push(new Walker(trap, this));
           break;
         }
         default: {
@@ -1324,6 +1343,9 @@ class Arc implements Runner {
       this.glowMaterial.opacity = 0.35 + Math.random() * 0.25;
       this.ringMaterial.color.copy(this.color);
       this.refreshBolts(now, 1, 6);
+      if (this.trap.slow !== undefined) {
+        this.spray(now, 3);
+      }
     } else if (state.warning > 0) {
       // (crackles now and then, more as it comes)
       const blink = Math.sin(now / (30 + 70 * (1 - state.warning))) > 0;
@@ -1357,6 +1379,35 @@ class Arc implements Runner {
     const { period, on, phase } = this.trap;
     return firingState(t, period, on, phase ?? 0, ARC_WARN);
   }
+
+  /**
+   * The welding sparks spraying out of the plate (the traps' prepared glowing puffs,
+   * "fire": no material of their own), `count` every ARC_SPRAY ms: the 1-px bolts
+   * alone were hardly seen (2026-12-22)
+   */
+  private spray(now: number, count: number) {
+    if (now - this.sprayedAt < ARC_SPRAY) {
+      return;
+    }
+    this.sprayedAt = now;
+    const { x, y, radius } = this.trap;
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = Math.random() * radius * 0.35;
+      const s = 0.015 + Math.random() * 0.04;
+      this.fx.puffs.puff(
+        now,
+        "fire",
+        [x + Math.cos(a) * r, -y + Math.sin(a) * r, this.floor + 1.5],
+        [Math.cos(a) * s, Math.sin(a) * s, 0.03 + Math.random() * 0.05],
+        0.35 + Math.random() * 0.4,
+        -0.0003,
+        420 + Math.random() * 260
+      );
+    }
+  }
+
+  private sprayedAt = -Infinity;
 
   /** New zigzag bolts now and then (a share of them shown), up to `height` */
   private refreshBolts(now: number, share: number, height: number) {
@@ -1403,6 +1454,95 @@ class Arc implements Runner {
     }
     this.bolts.geometry.getAttribute("position").needsUpdate = true;
     this.bolts.visible = shown > 0;
+  }
+}
+
+// ---- A walker ----
+
+/**
+ * A figure walking to and fro (trap.ts walkerState: the gala's waiters), drawn with the
+ * island's model of it (TrapHost.figure) in the traps' vertex-coloured material (the
+ * ladle's: no pipeline of its own); a soft obstacle: a kart bumping into it loses a
+ * little speed (once per bump), the figure staggers aside, leaning away from it
+ */
+class Walker implements Runner {
+  private readonly root = new Group();
+  private readonly body: Mesh | null = null;
+  private readonly radius: number;
+  /** The karts against it now (bumped once each time they come) */
+  private readonly touching = new Set<Racer>();
+  /** Its last stagger: when (ms, `now`), away from where (unit, map) */
+  private staggerAt = -Infinity;
+  private away: [number, number] = [0, 1];
+
+  constructor(
+    private readonly trap: WalkerTrap,
+    private readonly fx: TrapFx
+  ) {
+    this.radius = trap.radius ?? WALKER_RADIUS;
+    const figure = fx.host.figure?.(trap.figure ?? "waiter");
+    if (figure) {
+      this.body = new Mesh(
+        figure.geometry,
+        new MeshBasicMaterial({ vertexColors: true, side: DoubleSide })
+      );
+      this.body.scale.setScalar(figure.scale);
+      this.root.add(this.body);
+    }
+    fx.scene.add(this.root);
+  }
+
+  tick(now: number, t: number, racers: Racer[], player: Racer) {
+    const state = walkerState(this.trap, t);
+    const host = this.fx.host;
+    for (const racer of racers) {
+      const dx = racer.x - state.x;
+      const dy = racer.y - state.y;
+      const d = Math.hypot(dx, dy);
+      if (d >= this.radius + KART_HALF || !host.active(racer)) {
+        this.touching.delete(racer);
+        continue;
+      }
+      if (this.touching.has(racer) || liftOf(racer, host, now) >= KART_TOP) {
+        continue;
+      }
+      // (bumped: a little slower, the figure staggers away from the kart)
+      this.touching.add(racer);
+      racer.speed *= WALKER_SLOW;
+      this.staggerAt = now;
+      this.away = d > 0.01 ? [-dx / d, -dy / d] : [state.dx, state.dy];
+      this.fx.soundAt("boing", state.x, state.y, player);
+    }
+  }
+
+  render(now: number, t: number) {
+    const state = walkerState(this.trap, t);
+    const since = now - this.staggerAt;
+    // (a stagger: pushed aside, leaning, back upright)
+    const p = since < WALKER_STAGGER ? 1 - since / WALKER_STAGGER : 0;
+    const push = Math.sin(p * Math.PI) * 5;
+    const x = state.x + this.away[0] * push;
+    const y = state.y + this.away[1] * push;
+    this.root.position.set(x, -y, this.fx.host.heightAt(x, y));
+    // (its front +y toward its way; world y the map's -y)
+    this.root.rotation.set(0, 0, Math.atan2(state.dx, state.dy) + Math.PI);
+    const lean = Math.sin(p * Math.PI * 3) * p * 0.5;
+    if (this.body) {
+      this.body.rotation.set(lean, 0, 0);
+      // (a step: a little bob while it walks)
+      this.body.position.z = state.moving
+        ? Math.abs(Math.sin(t / 140)) * 0.6
+        : 0;
+    }
+  }
+
+  threat(): TrapCrossing | null {
+    // (a soft obstacle: the AIs go on, a bump costs them little)
+    return null;
+  }
+
+  dispose() {
+    disposeTree(this.fx.scene, this.root);
   }
 }
 

@@ -9,7 +9,7 @@ import {
   ThemeStep,
   ThemeText,
 } from "../challenges/theme-rules";
-import { ExamSpec, SCHOOL_SITE, examTargets } from "./exam-specs";
+import { ExamLock, ExamSpec, SCHOOL_SITE, examTargets } from "./exam-specs";
 import { NO_BOOST, WEAPON_POWER, WeaponBoost } from "./weapon-school";
 
 /**
@@ -104,6 +104,10 @@ interface Target {
   down: boolean;
   /** Un poursuivant qui t'a rattrapé : raté */
   failed: boolean;
+  /** Un kart-cible : son angle sur le cercle (rad), son sens (±1), sa fuite (s) */
+  angle?: number;
+  dir?: number;
+  burst?: number;
 }
 
 interface Shot {
@@ -150,6 +154,10 @@ export class ExamRules implements ThemeRules {
   private taken = 0;
   /** Le temps de l'examen (s) à cette image (la charge des tourelles) */
   private clock = 0;
+  /** Les karts-cibles avancés jusqu'à cet instant (s) */
+  private moversAt = 0;
+  /** Les esquives des karts-cibles (les tests) */
+  dodgeCount = 0;
 
   constructor(
     readonly spec: ExamSpec,
@@ -174,6 +182,9 @@ export class ExamRules implements ThemeRules {
         y: m.cy + Math.sin(m.phase) * m.r,
         down: false,
         failed: false,
+        angle: m.phase,
+        dir: 1,
+        burst: 0,
       })
     );
     spec.crosses.forEach((c, i) =>
@@ -245,7 +256,9 @@ export class ExamRules implements ThemeRules {
       gained += points;
       this.points += points;
     };
-    this.moveMovers(elapsed);
+    if (this.moveMovers(elapsed)) {
+      gains.push({ key: "ex.gain.dodge" });
+    }
     // (la touche d'objet : un tir, ou rien)
     const shot = this.press(s, elapsed);
     if (shot === "refused") {
@@ -306,17 +319,71 @@ export class ExamRules implements ThemeRules {
     return step;
   }
 
-  /** Les karts-cibles sur leur cercle */
-  private moveMovers(elapsed: number) {
+  /** Les karts-cibles sur leur cercle (une esquive : demi-tour, plus vite un moment) */
+  private moveMovers(elapsed: number): boolean {
+    let dodged = false;
+    const dt = Math.max(0, elapsed - this.moversAt);
+    this.moversAt = elapsed;
+    const dodge = this.spec.lock?.dodge;
     for (const target of this.targets) {
       if (target.kind !== "mover" || target.down) {
         continue;
       }
       const m = this.spec.movers[target.index];
-      const a = m.phase + (m.speed / m.r) * elapsed;
-      target.x = m.cx + Math.cos(a) * m.r;
-      target.y = m.cy + Math.sin(a) * m.r;
+      if (dodge && target.burst! <= 0 && this.threatened(target, dodge)) {
+        target.dir = -target.dir!;
+        target.burst = dodge.burst;
+        this.dodgeCount++;
+        dodged = true;
+        // (décroché : le missile file tout droit et explose au bout de son vol)
+        for (const shot of this.shots) {
+          if (shot.target === target) {
+            shot.target = null;
+          }
+        }
+      }
+      const boost = dodge && target.burst! > 0 ? dodge.boost : 1;
+      target.burst = Math.max(0, target.burst! - dt);
+      target.angle! += ((target.dir! * m.speed * boost) / m.r) * dt;
+      target.x = m.cx + Math.cos(target.angle!) * m.r;
+      target.y = m.cy + Math.sin(target.angle!) * m.r;
     }
+    return dodged;
+  }
+
+  /** Un missile verrouillé sur ce kart-cible le voit venir (assez vieux, assez près) */
+  private threatened(
+    target: Target,
+    dodge: NonNullable<ExamLock["dodge"]>
+  ): boolean {
+    return this.shots.some(
+      (shot) =>
+        shot.kind === "missile" &&
+        shot.target === target &&
+        shot.age >= dodge.react &&
+        shot.age < shot.life &&
+        Math.hypot(shot.x - target.x, shot.y - target.y) < dodge.radius
+    );
+  }
+
+  /**
+   * Où sera un kart-cible dans `ahead` s s'il garde son cap (null : tombé) : le pilote
+   * automatique des tests, la visée menée
+   */
+  moverAhead(index: number, ahead: number): { x: number; y: number } | null {
+    const target = this.targets.find(
+      (t) => t.kind === "mover" && t.index === index
+    );
+    if (!target || target.down) {
+      return null;
+    }
+    const m = this.spec.movers[target.index];
+    const boost =
+      this.spec.lock?.dodge && target.burst! > 0
+        ? this.spec.lock.dodge.boost
+        : 1;
+    const a = target.angle! + ((target.dir! * m.speed * boost) / m.r) * ahead;
+    return { x: m.cx + Math.cos(a) * m.r, y: m.cy + Math.sin(a) * m.r };
   }
 
   /**
@@ -393,7 +460,7 @@ export class ExamRules implements ThemeRules {
           vx: way.x * speed,
           vy: way.y * speed,
           age: 0,
-          life: EXAM_WEAPONS.missile.life,
+          life: this.spec.lock?.life ?? EXAM_WEAPONS.missile.life,
           target: this.lock(s.x, s.y, way),
         });
         break;
@@ -481,7 +548,7 @@ export class ExamRules implements ThemeRules {
         const a0 = Math.atan2(target.y - m.cy, target.x - m.cx);
         for (let k = 0; k < 2; k++) {
           const time = Math.hypot(px - x, py - y) / speed;
-          const a = a0 + (m.speed / m.r) * time;
+          const a = a0 + ((target.dir! * m.speed) / m.r) * time;
           px = m.cx + Math.cos(a) * m.r;
           py = m.cy + Math.sin(a) * m.r;
         }
@@ -869,7 +936,7 @@ export class ExamRules implements ThemeRules {
         const m = spec.movers[t.index];
         // (le cap : le long du cercle, dans son sens)
         const a = Math.atan2(t.y - m.cy, t.x - m.cx);
-        const sign = Math.sign(m.speed) || 1;
+        const sign = (Math.sign(m.speed) || 1) * t.dir!;
         return {
           x: t.x,
           y: t.y,

@@ -81,6 +81,8 @@ const TRAIL_COLOR: Rgb = [150, 112, 74];
  * skylights (the colour of its ribbons' vertices: no material of its own)
  */
 const HALL_ROAD_LIFT = 1.3;
+/** ...and its floor off the track (its biome's colour, linear: about the same lift) */
+const HALL_FLOOR_LIFT = 1.15;
 /**
  * The ground of a pit dug under a roof (island.json `pits`: the toxic lab's underground,
  * tools/hub/toxic_lab.py), the other way round: a dark green-grey concrete for its
@@ -393,6 +395,29 @@ export class Chunks {
       }
     }
     return false;
+  }
+
+  /**
+   * The floor off the track under a great hall's roof: its biome's colour lifted as
+   * its road (HALL_ROAD_LIFT), painted plain (no weather's wet ground under a roof:
+   * it stayed dark seen low, the factory's, 2026-12-22)
+   */
+  private hallFloor(biome: number): Rgb {
+    return (this.hallFloors[biome] ??= this.colors[biome].map((c) =>
+      Math.min(1, c * HALL_FLOOR_LIFT)
+    ) as Rgb);
+  }
+
+  private readonly hallFloors: Rgb[] = [];
+
+  /** Under a hall's roof, not in a cave (the mine's: its rock floor kept dark) */
+  private hallFloorAt(x: number, y: number): boolean {
+    return (
+      this.underHall(x, y) &&
+      !(this.island.info.caves ?? []).some(
+        ([x0, y0, x1, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1
+      )
+    );
   }
 
   private underHall(x: number, y: number): boolean {
@@ -1514,6 +1539,10 @@ export class Chunks {
         this.paintRoads && count(ATTR_ROAD) >= 2 ? this.pitRoad : this.pitFloor;
     } else if (this.paintRoads && count(ATTR_ROAD) >= 2) {
       rgb = this.road;
+    } else if (
+      this.hallFloorAt(i * this.island.info.cell, j * this.island.info.cell)
+    ) {
+      rgb = this.hallFloor(biome);
     } else {
       rgb = this.colors[biome];
       plain = 0;
@@ -1590,6 +1619,10 @@ export class Chunks {
       rgb = this.paintRoads && every(ATTR_ROAD) ? this.pitRoad : this.pitFloor;
     } else if (this.paintRoads && every(ATTR_ROAD)) {
       rgb = this.road;
+    } else if (
+      this.hallFloorAt(i * this.island.info.cell, j * this.island.info.cell)
+    ) {
+      rgb = this.hallFloor(biome);
     } else {
       rgb = this.colors[biome];
       plain = 0;
@@ -1689,6 +1722,10 @@ export class Chunks {
       rgb = this.paintRoads && every(ATTR_ROAD) ? this.pitRoad : this.pitFloor;
     } else if (this.paintRoads && every(ATTR_ROAD)) {
       rgb = this.road;
+    } else if (
+      this.hallFloorAt(i * this.island.info.cell, j * this.island.info.cell)
+    ) {
+      rgb = this.hallFloor(biome);
     } else {
       rgb = this.colors[biome];
       plain = 0;

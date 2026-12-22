@@ -4260,6 +4260,18 @@ def export(data, out_dir, holes=()):
     champi = mushroom_forest.build(fin, hq, attrs, biomes, props, PROP_TYPES, names,
                                    all_roads, CELL, HEIGHT_UNIT, SEED + 9900)
     hq, attrs, biomes, props = (champi[k] for k in ("hq", "attrs", "biomes", "props"))
+    # (sa mare, son ruisseau et son bassin en eau, le pont de bois au-dessus : la ligne
+    # du rivage refaite autour)
+    if champi["water"].any():
+        ys, xs = np.nonzero(champi["water"] | champi["deck"])
+        pad = 12
+        sub = (slice(ys.min() - pad, ys.max() + pad + 1),
+               slice(xs.min() - pad, xs.max() + pad + 1))
+        local = {k: v[sub] for k, v in fin.items()
+                 if k in ("water", "deck", "quay", "bridge", "frozen") and
+                 isinstance(v, np.ndarray) and v.shape[:2] == hq.shape}
+        shore = shore.copy()
+        shore[sub] = shore_field(local)
     for pts, half, style in champi["ways"]:
         all_roads.append(pts)
         road_halves.append(half)
@@ -4569,6 +4581,8 @@ def export(data, out_dir, holes=()):
     write_features(out_dir, heights=fin["h"], cell=CELL, roads=feature_roads,
                    more=[gorge_group, lava_tower_group(hq * HEIGHT_UNIT, CELL),
                          lava_hazards_group(), robot_factory.group(),
+                         # (la Soirée de Gala : ses serveurs qui circulent)
+                         gala_palace.group(),
                          # (la Forêt des Champignons : le courant du toboggan, les
                          # rebonds guidés ; mushroom_forest.py)
                          mushroom_forest.group_from(hq * HEIGHT_UNIT, CELL),
