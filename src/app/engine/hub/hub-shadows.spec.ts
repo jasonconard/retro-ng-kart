@@ -4,6 +4,8 @@ import {
   CONTACT_ALPHA,
   HubShadows,
   MAX_STRETCH,
+  REPLACE,
+  SHADOW_QUAD_MARGIN,
   SUN_ALPHA,
   ShadowSource,
   shadowBox,
@@ -182,6 +184,14 @@ describe("hub-shadows", () => {
       // (au bout, une pente qui monte fort n'a plus d'ombre)
       expect(shadowShape(24, 0, 30, round, 5, 20, 0, sun)).toBe(0);
     });
+  });
+
+  it("agrandit le quad des taches de plus de deux texels du masque sur tous les profils", () => {
+    for (const profile of Object.values(HUB_PROFILES)) {
+      const texel =
+        (2 * (profile.shadowRange + REPLACE)) / profile.shadowMapSize;
+      expect(SHADOW_QUAD_MARGIN).toBeGreaterThan(2 * texel);
+    }
   });
 
   describe("les grands décors (le canal a : le sommet du plus haut objet)", () => {

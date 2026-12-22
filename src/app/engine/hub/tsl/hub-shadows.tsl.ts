@@ -26,7 +26,12 @@ import {
 import type { Node } from "three/webgpu";
 import type { HubUniformsMaterial } from "../hub-node-materials";
 import { SHADOW_TOP_BIAS, SHADOW_TOP_FALL } from "../hub-shadow-map";
-import { SHADOW_CORE, SHADOW_ROUND, type ShadowUniforms } from "../hub-shadows";
+import {
+  SHADOW_CORE,
+  SHADOW_QUAD_MARGIN,
+  SHADOW_ROUND,
+  type ShadowUniforms,
+} from "../hub-shadows";
 import { bareMaterial, uniformOf } from "./hub-materials.tsl";
 
 /*
@@ -54,7 +59,17 @@ export function shadowsMaterial(
   const foot = attribute("shadowFoot", "vec4") as unknown as V4;
   const axes = attribute("shadowAxes", "vec4") as unknown as V4;
   const shape = attribute("shadowShape", "vec4") as unknown as V4;
-  const quad = (positionGeometry as unknown as V3).xy;
+  // (le quad agrandi de SHADOW_QUAD_MARGIN px de chaque côté, la tache à sa taille :
+  // la lecture filtrée des matériaux ne mêle jamais le fond — sa tranche vide — et le
+  // bord d'une petite tache (un lampadaire, une jardinière : deux ou trois texels de
+  // large), qui sinon se coupait en escalier le long des texels)
+  const corner = (positionGeometry as unknown as V3).xy;
+  const quad = corner.mul(
+    vec2(
+      float(1).add(float(SHADOW_QUAD_MARGIN).div(max(length(axes.xy), 0.001))),
+      float(1).add(float(SHADOW_QUAD_MARGIN).div(max(length(axes.zw), 0.001)))
+    )
+  ) as unknown as V2;
 
   /** Le quad étiré (relatif au centre de la tache, monde) */
   const stretched = Fn(() => {
