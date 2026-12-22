@@ -812,9 +812,16 @@ export class Powers {
       this.meshMaterial(0xff_ff_ff, 0.8)
     );
     const sprite = new Sprite(this.spriteMaterial(IMG + "item-box.png"));
+    // (the sprites of other states: a trail's dot — the rainbow's, a missile's smoke —
+    // added light without image, the sight's dots and its lock drawn over everything)
+    const trail = new Sprite(this.trailMaterial(0xff_ff_ff));
+    const sight = new Sprite(this.sightMaterial());
+    const lockMaterial = this.spriteMaterial(IMG + "aim-lock.svg");
+    lockMaterial.depthTest = false;
+    const lock = new Sprite(lockMaterial);
     // (the missile's, the UFO's solid colours)
     const solid = new Mesh(new BoxGeometry(1, 1, 1), this.solid(0xff_ff_ff));
-    const things = [oil, ring, sprite, solid];
+    const things = [oil, ring, sprite, trail, sight, lock, solid];
     for (const thing of things) {
       thing.position.set(x, -y, 0);
     }
@@ -2010,14 +2017,7 @@ export class Powers {
     size: number,
     z: number
   ) {
-    const material = new SpriteMaterial({
-      color,
-      transparent: true,
-      depthWrite: false,
-      blending: AdditiveBlending,
-    });
-    this.materials.push(material);
-    const dot = new Sprite(material);
+    const dot = new Sprite(this.trailMaterial(color));
     dot.scale.set(size, size, 1);
     this.place(dot, x, y, z, level);
     this.scene.add(dot);
@@ -2620,13 +2620,7 @@ export class Powers {
 
   /** The sight's parts, made the first time it shows (hidden) */
   private makeSight() {
-    const material = new SpriteMaterial({
-      color: 0xff_ff_ff,
-      transparent: true,
-      opacity: 0.9,
-      depthTest: false,
-    });
-    this.materials.push(material);
+    const material = this.sightMaterial();
     const dots = Array.from({ length: SIGHT_DOTS }, () => {
       const dot = new Sprite(material);
       dot.scale.set(SIGHT_DOT, SIGHT_DOT, 1);
@@ -3513,6 +3507,30 @@ export class Powers {
       this.textures.set(url, texture);
     }
     return texture;
+  }
+
+  /** A trail's dot (the rainbow's, a missile's smoke): added light, no image */
+  private trailMaterial(color: number): SpriteMaterial {
+    const material = new SpriteMaterial({
+      color,
+      transparent: true,
+      depthWrite: false,
+      blending: AdditiveBlending,
+    });
+    this.materials.push(material);
+    return material;
+  }
+
+  /** The sight's dots: drawn over everything, no image */
+  private sightMaterial(): SpriteMaterial {
+    const material = new SpriteMaterial({
+      color: 0xff_ff_ff,
+      transparent: true,
+      opacity: 0.9,
+      depthTest: false,
+    });
+    this.materials.push(material);
+    return material;
   }
 
   private spriteMaterial(url: string): SpriteMaterial {
