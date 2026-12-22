@@ -25,7 +25,7 @@ import {
   preludeGateOpen,
   preludeStep,
 } from "./prelude-catalog";
-import { GUARDIAN_RAMPS } from "./prelude-ramps";
+import { GUARDIAN_HOPS, GUARDIAN_RAMPS } from "./prelude-ramps";
 
 const reader =
   (keys: Record<string, string>) =>
@@ -184,6 +184,49 @@ describe("prelude-catalog: its places on the island", () => {
       expect(foot).toBeLessThan(radius);
       expect(lip).toBeLessThan(foot);
       expect(ramp.b[2]).toBeGreaterThan(ramp.a[2]);
+    }
+  });
+
+  it("rings the guardian's arena with small ramps, never far from one", () => {
+    const { x, y, radius } = PRELUDE_PLACES.guardian;
+    expect(GUARDIAN_HOPS.length).toBeGreaterThanOrEqual(8);
+    const all = [
+      ...GUARDIAN_HOPS,
+      ...Object.values(GUARDIAN_RAMPS).map((c) => c.jump!.ramp),
+    ];
+    for (const ramp of GUARDIAN_HOPS) {
+      // (low: stepped onto from behind, PLATFORM_STEP; inside the arena)
+      expect(ramp.b[2] - ramp.a[2]).toBeLessThanOrEqual(6);
+      expect(Math.hypot(ramp.b[0] - x, ramp.b[1] - y)).toBeLessThan(
+        radius - 40
+      );
+    }
+    // (no two ramps overlapping)
+    const mid = (r: (typeof all)[number]) => [
+      (r.a[0] + r.b[0]) / 2,
+      (r.a[1] + r.b[1]) / 2,
+    ];
+    for (let i = 0; i < all.length; i++) {
+      for (let j = i + 1; j < all.length; j++) {
+        const [ax, ay] = mid(all[i]);
+        const [bx, by] = mid(all[j]);
+        expect(Math.hypot(ax - bx, ay - by)).toBeGreaterThan(50);
+      }
+    }
+    // (anywhere on the arena's ring where the kart drives, a ramp within ~110 px)
+    for (let k = 0; k < 36; k++) {
+      const a = (k / 36) * Math.PI * 2;
+      for (const r of [60, 140, 200]) {
+        const px = x + Math.cos(a) * r;
+        const py = y + Math.sin(a) * r;
+        const near = Math.min(
+          ...all.map((ramp) => {
+            const [mx, my] = mid(ramp);
+            return Math.hypot(mx - px, my - py);
+          })
+        );
+        expect(near).toBeLessThan(115);
+      }
     }
   });
 

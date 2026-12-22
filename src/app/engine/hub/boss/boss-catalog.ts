@@ -181,7 +181,7 @@ export const PRELUDE_FIGHTS: readonly FightInfo[] = [
     boxes: "missiles surtout, rochers explosifs",
     weakness: "quand il titube",
     notice: { zone: "Prélude", title: "Le Gardien de la cuvette s'éveille…" },
-    tip: "Laisse-le charger, dérape de côté : il se fracasse au mur et titube. Alors objets, ou saute-lui dessus depuis un tremplin !",
+    tip: "Laisse-le charger, dérape de côté : il se fracasse au mur et titube. Alors objets, ou saute-lui dessus depuis un grand tremplin ! Ses poings levés : file sur un petit tremplin pour sauter l'onde.",
     powers: [
       { power: "missile", weight: 55 },
       { power: "tripleMissile", weight: 20 },

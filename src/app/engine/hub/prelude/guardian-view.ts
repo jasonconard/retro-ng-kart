@@ -22,6 +22,8 @@ import {
   BOULDER_WARN,
   Guardian,
   SHOCK_BAND,
+  SHOCK_REACH,
+  SLAM_WINDUP,
 } from "./guardian";
 
 /**
@@ -29,7 +31,8 @@ import {
  * low poly dans le style toon de l'île (deux paliers de lumière, comme le Serpent des
  * sables), des cristaux turquoise sur le dos et les épaules (ses points faibles, qui
  * brillent quand il titube), deux yeux. Au sol : la bande rouge de sa charge, l'onde
- * de sa frappe (un anneau qui s'élargit), les ombres orange de ses rochers et les
+ * de sa frappe (un anneau qui clignote à sa portée tant qu'il lève les poings, puis
+ * l'onde : un anneau qui s'élargit), les ombres orange de ses rochers et les
  * rochers qui tombent.
  *
  * Tout est fait au début du combat (compilé avec les objets de la course :
@@ -90,6 +93,8 @@ export class GuardianView {
   private readonly arms: Group[] = [];
   private readonly band: Mesh;
   private readonly shock: Mesh;
+  /** L'alerte de la frappe : un anneau qui clignote à la portée de l'onde */
+  private readonly warn: Mesh;
   private readonly shadows: Mesh[] = [];
   private readonly rocks: Mesh[] = [];
   private readonly materials: { dispose(): void }[] = [];
@@ -186,6 +191,14 @@ export class GuardianView {
     this.shock.renderOrder = 2;
     this.shock.visible = false;
     scene.add(this.shock);
+    const warnMaterial = this.keep(flat(DANGER, 2));
+    this.warn = new Mesh(
+      this.geom(new RingGeometry(0.93, 1, 56)),
+      warnMaterial
+    );
+    this.warn.renderOrder = 2;
+    this.warn.visible = false;
+    scene.add(this.warn);
     const shadowMaterial = this.keep(flat(SHADOW, 2));
     const disc = this.geom(new CircleGeometry(BOULDER_RADIUS, 20));
     for (let k = 0; k < BOULDERS; k++) {
@@ -274,6 +287,19 @@ export class GuardianView {
     } else {
       this.band.visible = false;
     }
+    // L'alerte de la frappe : tant qu'il lève les poings, l'anneau de la portée de
+    // l'onde clignote autour de lui, de plus en plus vite
+    const lifting =
+      foe.state === "slam" && foe.hp > 0 && now - foe.since < SLAM_WINDUP;
+    this.warn.visible = lifting;
+    if (lifting) {
+      const age = (now - foe.since) / SLAM_WINDUP;
+      this.warn.position.set(foe.x, -foe.y, ground + 1.3);
+      const outer = SHOCK_REACH + SHOCK_BAND;
+      this.warn.scale.set(outer, outer, 1);
+      const blink = 0.5 + 0.5 * Math.sin(now / (130 - 70 * age));
+      (this.warn.material as MeshBasicMaterial).opacity = 0.25 + 0.5 * blink;
+    }
     // L'onde de la frappe
     const r = foe.shockRadius(now);
     this.shock.visible = r > 0;
@@ -313,6 +339,7 @@ export class GuardianView {
     this.root.removeFromParent();
     this.band.removeFromParent();
     this.shock.removeFromParent();
+    this.warn.removeFromParent();
     for (const mesh of [...this.shadows, ...this.rocks]) {
       mesh.removeFromParent();
     }

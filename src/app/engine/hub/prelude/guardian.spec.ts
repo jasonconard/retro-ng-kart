@@ -5,6 +5,7 @@ import {
   Guardian,
   SHOCK_REACH,
   SHOCK_TIME,
+  SLAM_WINDUP,
   SPRING_DAMAGE,
 } from "./guardian";
 
@@ -43,17 +44,24 @@ describe("guardian: the Basin Guardian", () => {
   it("hits a kart on its way, misses one that drifted aside", () => {
     const hitter = new Guardian(ARENA, 0, () => 0.5);
     const hit = run(hitter, 0, 6000, () => prey(1000, 1150));
-    expect(hit.some((e) => e.heavy || e.rock)).toBe(true);
+    // (one heart only, no somersault: a plain blow, the kart thrown aside)
+    const blow = hit.find((e) => e.rock);
+    expect(blow).toBeDefined();
+    expect(hit.some((e) => e.heavy)).toBe(false);
+    expect(Math.hypot(blow!.knock!.x, blow!.knock!.y)).toBeGreaterThan(5);
     // (the kart moves aside as soon as the windup starts)
     const dodger = new Guardian(ARENA, 0, () => 0.5);
     let aside = false;
+    let charged = false;
     const missed = run(dodger, 0, 5200, (t) => {
       if (dodger.state === "charge") {
         aside = true;
+        charged = true;
       }
       return aside ? prey(1140, 1150 + (t % 2)) : prey(1000, 1150);
-    });
-    expect(missed.some((e) => e.heavy)).toBe(false);
+    }).filter((e) => e.t < 4000);
+    expect(charged).toBe(true);
+    expect(missed.some((e) => e.heavy || e.rock)).toBe(false);
   });
 
   it("crashes into the wall, staggers to the middle, stunned: then it can be hurt", () => {
@@ -104,12 +112,30 @@ describe("guardian: the Basin Guardian", () => {
     };
     const at = ARENA.x + SHOCK_REACH * 0.5;
     const ground = make();
-    const hits = run(ground, 0, 850 + SHOCK_TIME, () => prey(at, ARENA.y));
+    const hits = run(ground, 0, SLAM_WINDUP + SHOCK_TIME, () =>
+      prey(at, ARENA.y)
+    );
     expect(hits.filter((e) => e.rock).length).toBe(1);
     expect(hits.some((e) => e.slammed)).toBe(true);
     const air = make();
-    const none = run(air, 0, 850 + SHOCK_TIME, () => prey(at, ARENA.y, true));
+    const none = run(air, 0, SLAM_WINDUP + SHOCK_TIME, () =>
+      prey(at, ARENA.y, true)
+    );
     expect(none.some((e) => e.rock)).toBe(false);
+  });
+
+  it("warns long before its slam, its shockwave slow enough to jump", () => {
+    // (a clear sign: over a second and a half of fists up; the wave under 2 px a tick:
+    // a small ramp's jump, ~38 ticks in the air, clears its band)
+    expect(SLAM_WINDUP).toBeGreaterThanOrEqual(1500);
+    const perTick = SHOCK_REACH / SHOCK_TIME / 0.06;
+    expect(perTick).toBeLessThan(2);
+    const foe = new Guardian(ARENA, 0);
+    foe.state = "slam";
+    foe.since = 0;
+    expect(foe.shockRadius(SLAM_WINDUP - 10)).toBe(0);
+    expect(foe.windupShare(SLAM_WINDUP / 2)).toBeCloseTo(0.5);
+    expect(foe.bubble(100)).toContain("tremplin");
   });
 
   it("throws rocks from its second phase, their shadows first", () => {

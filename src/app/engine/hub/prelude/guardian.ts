@@ -15,12 +15,15 @@ import {
  * leçons :
  *
  * - la CHARGE : il se ramasse (une bande d'alerte au sol, du golem au mur derrière le
- *   kart), puis fonce tout droit ; un drift de côté l'esquive. Au mur, il s'y fracasse
+ *   kart), puis fonce tout droit ; un drift de côté l'esquive (touché : un cœur, le
+ *   kart rejeté de côté). Au mur, il s'y fracasse
  *   et TITUBE jusqu'au milieu, sonné : c'est là qu'il craint les objets, et qu'un saut
- *   (les deux tremplins de l'arène, prelude-catalog.ts GUARDIAN_RAMPS) qui lui retombe
+ *   (les deux grands tremplins de l'arène, prelude-ramps.ts GUARDIAN_RAMPS) qui lui retombe
  *   dessus frappe ses cristaux (SPRING_DAMAGE) ;
- * - la FRAPPE : il abat ses poings, une onde de choc s'élargit au sol ; on la saute
- *   (un tremplin) ou on s'en tient loin ;
+ * - la FRAPPE : il lève les poings longtemps (un anneau rouge clignote au sol, à la
+ *   portée de l'onde), les abat, une onde de choc s'élargit lentement ; on la saute
+ *   (les petits tremplins tout autour de l'arène : prelude-ramps.ts) ou on s'en tient
+ *   loin ;
  * - les ROCHERS (phase 2 et 3) : il en lance sur le kart, leurs ombres d'abord.
  *
  * Pur (guardian.spec.ts) ; dessiné par guardian-view.ts. Distances en px de la carte,
@@ -73,16 +76,20 @@ const WAKE_TIME = 1600;
 const STALK_SPEED = 46;
 const STALK_TIME = [1700, 1300, 1000] as const;
 /** Il se ramasse (ms, par phase), fonce (px/s) jusqu'à cette part du rayon */
-const WINDUP_TIME = [1000, 820, 680] as const;
+const WINDUP_TIME = [1100, 950, 820] as const;
 const CHARGE_SPEED = 430;
 const CHARGE_REACH = 0.9;
 /** Fracassé : il titube jusqu'au milieu (px/s), puis reste sonné (ms) */
 const STAGGER_SPEED = 150;
 const STUN_TIME = 3200;
-/** La frappe : il lève les poings (ms), l'onde s'élargit jusqu'à (px) en (ms) */
-const SLAM_WINDUP = 850;
+/**
+ * La frappe : il lève les poings (ms : son anneau d'alerte au sol, à la portée de
+ * l'onde, le dit tout ce temps), l'onde s'élargit jusqu'à (px) en (ms) : ~105 px/s, à
+ * peine plus vite qu'un kart en 100cc (84 px/s) ; un petit tremplin la fait sauter
+ */
+export const SLAM_WINDUP = 1600;
 export const SHOCK_REACH = 210;
-export const SHOCK_TIME = 950;
+export const SHOCK_TIME = 2000;
 /** L'onde touche un kart au sol à moins de (px) de son front */
 export const SHOCK_BAND = 16;
 /** Les rochers : leur nombre (par phase), leur ombre avant qu'ils tombent (ms), leur rayon */
@@ -99,8 +106,9 @@ const CONTACT = BODY_RADIUS + 10;
 const CONTACT_COOLDOWN = 1200;
 /** La bulle d'un objet qui rebondit sur lui (ms) */
 const BOUNCE_TIME = 1400;
-/** Le recul d'un coup de corps (px) */
+/** Le recul d'un coup de corps (px), de la charge */
 const KNOCK = 9;
+const CHARGE_KNOCK = 10;
 
 export class Guardian implements BossFoe {
   hp = GUARDIAN_HP;
@@ -216,13 +224,20 @@ export class Guardian implements BossFoe {
           this.x += this.dir.x * step;
           this.y += this.dir.y * step;
         }
+        // (un cœur, pas deux : le prélude apprend, il ne punit pas ; le kart repoussé
+        // de côté, hors de sa course)
         if (
           !prey.airborne &&
           dist < CONTACT &&
           now - this.hitAt > CONTACT_COOLDOWN
         ) {
           this.hitAt = now;
-          events.heavy = true;
+          events.rock = true;
+          const side = dx * this.dir.y - dy * this.dir.x >= 0 ? 1 : -1;
+          events.knock = {
+            x: (this.dir.x + this.dir.y * side) * CHARGE_KNOCK,
+            y: (this.dir.y - this.dir.x * side) * CHARGE_KNOCK,
+          };
         }
         break;
       }
@@ -515,9 +530,11 @@ export class Guardian implements BossFoe {
       case "stunned":
         return "Sonné ! Objets, ou saute-lui dessus depuis un tremplin !";
       case "slam":
-        return now - this.since < SLAM_WINDUP + SHOCK_TIME * 0.5
-          ? "Onde de choc : éloigne-toi ou saute !"
-          : null;
+        return now - this.since < SLAM_WINDUP
+          ? "Il va frapper le sol : file vers un petit tremplin, ou loin du cercle !"
+          : now - this.since < SLAM_WINDUP + SHOCK_TIME * 0.6
+            ? "Onde de choc : saute-la sur un tremplin !"
+            : null;
       case "throw":
         return "Des rochers : quitte les ombres !";
       default:

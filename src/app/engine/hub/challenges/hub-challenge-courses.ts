@@ -28,6 +28,7 @@ import { RING_RAMP, allThemes } from "./theme-courses";
 import { HubThemeCourses, drawTheme, themePoints } from "./hub-theme-courses";
 import { HubSchool, drawSchool, schoolPoints } from "../school/hub-school";
 import { HubVillage } from "../village/hub-village";
+import { GUARDIAN_HOPS, HOP_LAUNCH } from "../prelude/prelude-ramps";
 
 /**
  * Les parcours des défis dessinés sur l'île (challenge-courses.ts), toujours là :
@@ -93,6 +94,15 @@ export function challengeRamps(): IslandStrip[] {
         launch: RAMP.launch,
       });
     }
+  }
+  // (les petits tremplins de l'arène du Gardien : un petit saut)
+  for (const ramp of GUARDIAN_HOPS) {
+    ramps.push({
+      a: [...ramp.a],
+      b: [...ramp.b],
+      half: ramp.half,
+      launch: HOP_LAUNCH,
+    });
   }
   return ramps;
 }
@@ -171,6 +181,19 @@ export class HubChallengeCourses {
         );
       }
     }
+    // Les petits tremplins de l'arène du Gardien (prelude-ramps.ts) : un maillage
+    this.add(
+      "guardian-hops",
+      GUARDIAN_HOPS.flatMap((ramp) => [
+        { x: ramp.a[0], y: ramp.a[1] },
+        { x: ramp.b[0], y: ramp.b[1] },
+      ]),
+      (b, h) => {
+        for (const ramp of GUARDIAN_HOPS) {
+          drawRamp(b, ramp, h);
+        }
+      }
+    );
     // Les défis thématiques : leurs portes, lanternes, tremplins, anneaux, cibles
     for (const theme of allThemes()) {
       this.add(theme.id, themePoints(theme), (b, h) => drawTheme(b, theme, h));
