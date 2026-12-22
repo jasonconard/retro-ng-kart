@@ -1184,3 +1184,87 @@ def sign_forks_and_gorge(fin, names, props, prop_types, cell, roads, trails, sit
     print("forks' and Gorge rouage's signs: %s; %d plants removed" % (
         "; ".join(report), len(removed)))
     return [p for n, p in enumerate(props) if n not in removed] + out
+
+
+#: Les lieux ajoutés après tous les panneaux (les circuits intégrés faits en dernier de
+#: l'export : la Mine de cristaux, crystal_mine.py) : leur nom après ceux de
+#: GORGE_PLACES dans island.json `signNames` ; NEW_REACH px le long de la route au
+#: plus jusqu'aux poteaux debout de chaque côté de leur allée qui reçoivent une
+#: flèche de plus (sur un niveau libre), NEW_ROAD px au plus de la route
+NEW_REACH = 2600.0
+NEW_ROAD = 90.0
+
+
+def sign_new_places(fin, names, props, prop_types, cell, roads, trails, sites,
+                    footprints, scale_k, first, places, seed):
+    """Les lieux faits après tous les panneaux (`places` : [(nom, allée : px de la
+    route au lieu)]) nommés comme les lieux tardifs : une flèche sur le poteau debout
+    à LATE_JOIN px du départ de leur allée, sinon un poteau à elle dans le coin le
+    plus large ; et une flèche le long de la route sur le premier poteau debout de
+    chaque côté (NEW_REACH px au plus, un niveau libre). `first` : l'index de leur
+    premier nom dans l'atlas des noms (les sites signés, SIGN_PLACES, LATE_PLACES,
+    GORGE_PLACES). Renvoie les props (les plantes sous les nouveaux poteaux retirées,
+    les poteaux et les flèches ajoutés)"""
+    kind = prop_types.index("signpost")
+    dense = [_densify(r) for r in roads if len(r) > 1]
+    all_road = np.concatenate([p for p, _ in dense])
+    # (leurs allées : gardées libres de poteau, mais pas la route le long de laquelle
+    # leur départ est nommé)
+    ways = np.concatenate([_densify(way)[0] for _, way in places])
+    trail_dense = [_densify(t) for t in trails if len(t) > 1]
+    trail_all = np.concatenate([p for p, _ in trail_dense])
+    plants = {prop_types.index(t) for t in PLANTS if t in prop_types}
+    xy = np.array([[p[1], p[2]] for p in props], float)
+    posts = _standing_posts(props, kind)
+    starts, report = [], []
+    out, removed = [], set()
+    for k, (name, way) in enumerate(places):
+        way = np.asarray(way, float)
+        q = way[0]
+        pts, s = _densify(way)
+        v = pts[min(len(pts) - 1, 6)] - q
+        v = v / max(np.hypot(*v), 1e-9)
+        along = _road_along(all_road, q)
+        starts.append({"p": q, "arrows": [(first + k, float(s[-1]), v)],
+                       "what": "%s's way" % name, "angles": [along, along + math.pi]})
+        # (le long de la route : le premier poteau debout de chaque côté)
+        road, at = None, None
+        for pts_r, s_r in dense:
+            d = np.hypot(pts_r[:, 0] - q[0], pts_r[:, 1] - q[1])
+            if d.min() < NEW_ROAD and (road is None or d.min() < at[0]):
+                road, at = (pts_r, s_r), (float(d.min()), int(d.argmin()))
+        if road is None:
+            continue
+        pts_r, s_r = road
+        best = {}
+        for (x, y), post in posts.items():
+            d = np.hypot(pts_r[:, 0] - x, pts_r[:, 1] - y)
+            j = int(d.argmin())
+            run = float(s_r[j] - s_r[at[1]])
+            if d[j] > NEW_ROAD or abs(run) > NEW_REACH or abs(run) < LATE_JOIN or \
+                    all(level in post["levels"] for level in LEVELS):
+                continue
+            side = run > 0
+            if side not in best or abs(run) < abs(best[side][0]):
+                best[side] = (run, (x, y), j)
+        for run, (x, y), j in best.values():
+            step = -1 if run > 0 else 1
+            a, b = pts_r[j], pts_r[min(len(pts_r) - 1, max(0, j + 4 * step))]
+            w = (b - a) / max(np.hypot(*(b - a)), 1e-9)
+            post = posts[(x, y)]
+            level = next(lv for lv in LEVELS if lv not in post["levels"])
+            rot = int(round(math.degrees(math.atan2(-w[0], -w[1])))) % 360
+            d_all = abs(run) + float(s[-1])
+            km = int(round(d_all / KM)) if d_all > KM_FROM else 0
+            out.append([kind, x, y, post["scale"], rot,
+                        level + SITE_SHIFT * (first + k) +
+                        KM_SHIFT * (km if km <= KM_MAX else 0)])
+            post["levels"][level] = rot
+            report.append("the post %d, %d: %s %.0f px" % (x, y, name, d_all))
+    spot_free = _spot_checker(fin, names, props, prop_types, cell,
+                              np.concatenate([all_road, ways]), trail_all,
+                              np.asarray(sites, float), footprints, scale_k, plants, xy)
+    report += _sign_starts(starts, posts, out, removed, props, xy, plants, kind, spot_free,
+                           seed, lambda s: places[s - first][0])
+    print("new places' signs: %s; %d plants removed" % ("; ".join(report), len(removed)))
+    return [p for n, p in enumerate(props) if n not in removed] + out

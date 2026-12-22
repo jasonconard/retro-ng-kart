@@ -232,6 +232,12 @@ export interface IslandInfo {
     height: number;
     color: [number, number, number];
   }[];
+  /**
+   * Les cavernes sous terre (la Mine de cristaux : tools/hub/crystal_mine.py) : leur
+   * boîte (x0, y0, x1, y1), leur sol, le dessous de leur plafond (px) ; hub-lamps.ts :
+   * le soleil n'y entre pas, leurs lanternes et leurs tabliers les éclairent
+   */
+  caves?: [number, number, number, number, number, number][];
   /** The boost pads on the long roads (hub-boost.ts, tools/hub/boost_pads.py) */
   boostPads?: [number, number, number, number, number][];
   /**
@@ -1050,6 +1056,8 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   champiprop: [20, 2.5],
   // (le Labo Toxique : ses pièces, SOLID_VARIANTS ; rien par défaut)
   laboprop: 0,
+  // (la Mine de cristaux : ses pièces, SOLID_VARIANTS, une lanterne ici)
+  mineprop: 1,
   // (the hint steles by the roads: their plinth, hub-props.ts HINT_STELE)
   hintstele: [5.5, 2.5],
   // (Wukong's bamboo grove: its variants' own, SOLID_VARIANTS, the ruined shrine here)
@@ -1752,6 +1760,30 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
     // sous la passerelle et hors de la spirale, rien)
     512: 0,
     1024: 0,
+  },
+  // (la Mine de cristaux, hub-props.ts MINE : les dalles du plafond (au-dessus de
+  // tout, rien), les deux poteaux du portique, de l'arche et du cadre de la bouche
+  // (on passe dessous), le pied d'une grue, le poteau d'une lanterne, des
+  // stalagmites)
+  mineprop: {
+    1: 0,
+    2: 0,
+    256: 0,
+    4: [
+      [-25, 0, 2.5, 2.5],
+      [25, 0, 2.5, 2.5],
+    ],
+    8: [
+      [-37, 0, 3, 4],
+      [37, 0, 3, 4],
+    ],
+    128: [
+      [-29, 0, 3, 3],
+      [29, 0, 3, 3],
+    ],
+    16: 7,
+    32: 1,
+    64: 5,
   },
   // (Wukong's bamboo grove, hub-props.ts BAMBOO_GROVE: a giant clump's canes, a
   // perch's cane (its root mound brushed by), the ruined shrine's plinth and steps, its

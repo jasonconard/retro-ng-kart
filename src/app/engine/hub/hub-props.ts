@@ -278,6 +278,9 @@ const GLOW_TINTS = [
   "#ff4fd8",
   "#ff8a2a",
   "#ffe14a",
+  // (la Mine de cristaux : ses cristaux rouges et bleus, crystal_mine.py)
+  "#ff4646",
+  "#4a86ff",
 ].map((hex) => new Color(hex));
 /** The props whose glowing parts take their instance's tint */
 const TINTED = new Set([
@@ -285,7 +288,8 @@ const TINTED = new Set([
   "glowtall",
   "glowshroom",
   "glowcluster",
-  // (the crystal waste's clusters: amethyst, cyan, pink)
+  // (the crystal waste's clusters: amethyst, cyan, pink; la Mine de cristaux : rouge,
+  // vert, bleu)
   "crystal",
   // (the swamp's glowing reeds: green, cyan)
   "glowreed",
@@ -2250,6 +2254,11 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
    * les bouches de vapeur : PARTS, ses variantes, un maillage chacune (laboPropParts,
    * SPLIT_VARIANTS) */
   laboprop: () => undefined,
+  /** La Mine de cristaux (crystal_mine.py) : les dalles du plafond de la caverne,
+   * le portique de l'entrée, l'arche de départ, les grues, les lanternes, les
+   * stalagmites, le cadre de la bouche : PARTS, ses variantes, un maillage chacune
+   * (minePropParts, SPLIT_VARIANTS) */
+  mineprop: () => undefined,
   // ---- The talking characters (tools/hub/npcs.py, hub-talk.ts) ----
   /** Vieux Brumaire, the sakura hills' old villager: straw hat, white beard, blue
    * tunic, his staff (~9.6 high): villager() */
@@ -17000,6 +17009,7 @@ const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   palaisprop: (b, part) => palaisPropParts(b, part),
   champiprop: (b, part) => champiPropParts(b, part),
   laboprop: (b, part) => laboPropParts(b, part),
+  mineprop: (b, part) => minePropParts(b, part),
   potager: potagerParts,
 };
 
@@ -17321,6 +17331,12 @@ const FAR_MODELS: Record<
   laboprop: {
     model: () => undefined,
     parts: (b, part) => laboPropParts(b, part, true),
+  },
+  // (la Mine de cristaux : les dalles du plafond à plat, le portique, l'arche et les
+  // grues plus simples ; le reste pas dessiné de loin)
+  mineprop: {
+    model: () => undefined,
+    parts: (b, part) => minePropParts(b, part, true),
   },
   castlekeep: {
     model: () => undefined,
@@ -22144,6 +22160,358 @@ function laboPropParts(b: LowPolyBuilder, part: PropPart, far = false) {
   laboBlinks(b, part);
 }
 
+// ---- La Mine de cristaux (tools/hub/crystal_mine.py) ----
+
+const MN_ROCK = "#3b3445";
+const MN_ROCK_DARK = "#2a2532";
+const MN_ROCK_LIGHT = "#4c4458";
+const MN_SAND = "#b8775f";
+const MN_SAND_LIGHT = "#bd7c63";
+const MN_WOOD = "#7a5434";
+const MN_WOOD_DARK = "#523822";
+const MN_WOOD_LIGHT = "#9a6c44";
+const MN_IRON = "#3c3a3f";
+const MN_ROPE = "#c8b088";
+const MN_LAMP = "#ffc46a";
+const MN_SIGN = "#d9b47a";
+const MN_SIGN_INK = "#3a2616";
+
+/**
+ * La Mine de cristaux's pieces (`mineprop`, model units, a map px each 1.5 at scale
+ * 100), one mesh each (SPLIT_VARIANTS), their front +y: the variants' bits; a slab
+ * of the cave's ceiling (a 128 px square at scale 100, ± `lid.half` a little over, its top `lid.top` over its foot on the
+ * cave's floor, `lid.low` over the mesa's top: tools/hub/crystal_mine.py LID_UNITS,
+ * LID_LOW_UNITS; `lidStal` the same with its stalactites), the entrance's wooden
+ * portal over the way (its posts at ± `portal.half`), the start's arch (± `arch.half`,
+ * its beam's top), a wooden crane, a lantern on its post, stalagmites, the cave
+ * mouth's timber frame (± `mouth.half`)
+ */
+export const MINE = {
+  bits: {
+    lid: 1,
+    lidMesa: 2,
+    portal: 4,
+    arch: 8,
+    crane: 16,
+    lantern: 32,
+    stalag: 64,
+    mouth: 128,
+    lidStal: 256,
+  },
+  lid: { half: 43.2, top: 160, low: 93.33, thick: 7 },
+  portal: { half: 25, top: 44 },
+  arch: { half: 36, top: 44 },
+  mouth: { half: 29, top: 40 },
+  lantern: { height: 13 },
+} as const;
+
+/**
+ * A slab of the cave's ceiling over its foot: its top (the butte's sandstone, a few
+ * bumps inside its edges so that the slabs tile without a seam) at `top`, its
+ * underside (dark rock) `thick` lower, its sides; `stalactites` hanging under it; far:
+ * its top alone, flat
+ */
+function crystalMineLid(
+  b: LowPolyBuilder,
+  top: number,
+  stalactites: boolean,
+  far: boolean
+) {
+  const { half, thick } = MINE.lid;
+  if (far) {
+    quad(
+      b,
+      [-half, -half, top],
+      [half, -half, top],
+      [half, half, top],
+      [-half, half, top],
+      MN_SAND,
+      false,
+      true
+    );
+    return;
+  }
+  // (the top: a 3 × 3 grid, its inner points raised a little)
+  const n = 3;
+  const at = (i: number, j: number): Vec => {
+    const x = -half + (2 * half * i) / n;
+    const y = -half + (2 * half * j) / n;
+    const inner = i > 0 && i < n && j > 0 && j < n;
+    return [x, y, top + (inner ? 0.6 + ((i * 5 + j * 3) % 3) * 0.4 : 0)];
+  };
+  for (let j = 0; j < n; j++) {
+    for (let i = 0; i < n; i++) {
+      const shade = (i + j) % 2 === 0 ? MN_SAND : MN_SAND_LIGHT;
+      quad(
+        b,
+        at(i, j),
+        at(i + 1, j),
+        at(i + 1, j + 1),
+        at(i, j + 1),
+        shade,
+        false,
+        true
+      );
+    }
+  }
+  const low = top - thick;
+  quad(
+    b,
+    [-half, -half, low],
+    [half, -half, low],
+    [half, half, low],
+    [-half, half, low],
+    MN_ROCK_DARK,
+    false,
+    true
+  );
+  for (const [ax, ay, bx, by] of [
+    [-half, -half, half, -half],
+    [half, -half, half, half],
+    [half, half, -half, half],
+    [-half, half, -half, -half],
+  ]) {
+    quad(
+      b,
+      [ax, ay, low],
+      [bx, by, low],
+      [bx, by, top],
+      [ax, ay, top],
+      MN_ROCK,
+      false,
+      true
+    );
+  }
+  if (!stalactites) {
+    return;
+  }
+  for (const [x, y, length, radius] of [
+    [-24, -18, 22, 4.2],
+    [-10, 8, 14, 3],
+    [6, -26, 26, 4.8],
+    [20, 14, 18, 3.6],
+    [30, -6, 11, 2.6],
+    [-30, 26, 16, 3.4],
+    [2, 30, 9, 2.2],
+  ]) {
+    b.prism(
+      [x, y, low + 0.5],
+      [x + 0.6, y - 0.4, low - length],
+      radius,
+      0.25,
+      5,
+      MN_ROCK_LIGHT
+    );
+  }
+}
+
+/**
+ * The entrance's wooden portal over the way (along y): two posts at ± `half` and
+ * their struts, the lintel and its roof, a board « MINE » hung under it, two lanterns
+ */
+function crystalMinePortal(b: LowPolyBuilder, far: boolean) {
+  const { half, top } = MINE.portal;
+  for (const side of [-1, 1]) {
+    const x = side * half;
+    b.box([x, 0, -1], 4, 4, top + 1, 0, MN_WOOD);
+    if (!far) {
+      b.prism(
+        [x, 0, top * 0.62],
+        [x - side * 7, 0, top - 2],
+        1.1,
+        1.1,
+        4,
+        MN_WOOD_DARK
+      );
+      b.box([x, 0, -1], 6, 6, 3, 0, MN_WOOD_DARK);
+      // (its lantern, lit)
+      b.prism(
+        [x - side * 2, 2, top - 8],
+        [x - side * 2, 5, top - 8],
+        0.4,
+        0.4,
+        3,
+        MN_IRON
+      );
+      glowBox(b, [x - side * 2, 5.6, top - 11], 1.8, 1.8, 2.6, MN_LAMP);
+    }
+  }
+  b.box([0, 0, top], 2 * half + 12, 6, 4, 0, MN_WOOD_DARK);
+  if (far) {
+    return;
+  }
+  // (its small roof)
+  quad(
+    b,
+    [-half - 8, -5, top + 4],
+    [half + 8, -5, top + 4],
+    [half + 8, 0, top + 8],
+    [-half - 8, 0, top + 8],
+    MN_WOOD_LIGHT
+  );
+  quad(
+    b,
+    [-half - 8, 0, top + 8],
+    [half + 8, 0, top + 8],
+    [half + 8, 5, top + 4],
+    [-half - 8, 5, top + 4],
+    MN_WOOD_LIGHT
+  );
+  // (the board, its letters' dark strokes, on both faces)
+  b.box([0, 0, top - 9], 30, 1.4, 8, 0, MN_SIGN);
+  for (let k = 0; k < 4; k++) {
+    const x = -10.5 + k * 7;
+    for (const face of [-0.8, 0.8]) {
+      b.box([x, face, top - 7.5], 4.4, 0.2, 5, 0, MN_SIGN_INK);
+    }
+  }
+  for (const x of [-11, 11]) {
+    b.prism([x, 0, top - 1], [x, 0, top], 0.25, 0.25, 3, MN_ROPE);
+  }
+}
+
+/**
+ * The cave mouth's timber frame in the wall (the way along y): two props, a cap
+ * beam, lagging planks over it
+ */
+function crystalMineMouth(b: LowPolyBuilder) {
+  const { half, top } = MINE.mouth;
+  for (const side of [-1, 1]) {
+    const x = side * half;
+    b.prism([x, 0, -1], [x * 0.94, 0, top], 2.6, 2.3, 6, MN_WOOD);
+  }
+  b.prism(
+    [-half - 6, 0, top + 1.5],
+    [half + 6, 0, top + 1.5],
+    2.8,
+    2.8,
+    6,
+    MN_WOOD_DARK
+  );
+  for (let k = -3; k <= 3; k++) {
+    b.box([k * 8, 0, top + 4], 7, 9, 1.4, 0, k % 2 ? MN_WOOD_LIGHT : MN_WOOD);
+  }
+  glowBox(b, [0, 4, top - 5], 2.2, 2.2, 3, MN_LAMP);
+  b.prism([0, 2, top - 1.5], [0, 4, top - 2], 0.3, 0.3, 3, MN_IRON);
+}
+
+/**
+ * The start's wooden arch over the track (along y): two trestle legs at ± `half`,
+ * the beam and its board, two lanterns
+ */
+function crystalMineArch(b: LowPolyBuilder, far: boolean) {
+  const { half, top } = MINE.arch;
+  for (const side of [-1, 1]) {
+    const x = side * half;
+    for (const y of [-3, 3]) {
+      b.prism([x + side * 3, y * 1.4, -1], [x, y, top], 1.6, 1.4, 5, MN_WOOD);
+    }
+    if (!far) {
+      for (let z = 8; z < top - 4; z += 12) {
+        b.prism(
+          [x + side * 2, -4, z],
+          [x + side * 1, 4, z + 9],
+          0.8,
+          0.8,
+          4,
+          MN_WOOD_DARK
+        );
+      }
+      glowBox(b, [x - side * 3, 0, top - 9], 2, 2, 2.8, MN_LAMP);
+    }
+  }
+  b.box([0, 0, top], 2 * half + 10, 7, 4, 0, MN_WOOD_DARK);
+  if (far) {
+    return;
+  }
+  b.box([0, 0, top - 7], 40, 1.6, 7, 0, MN_SIGN);
+  // (a chequer under the beam, the start's)
+  for (let k = 0; k < 10; k++) {
+    for (const face of [-0.9, 0.9]) {
+      b.box(
+        [-18 + k * 4, face, top - 1.6],
+        2,
+        0.2,
+        1.6,
+        0,
+        k % 2 ? "#f2eee6" : "#1d1b1e"
+      );
+    }
+  }
+}
+
+/**
+ * A wooden crane (a derrick): its mast on a cross base, its boom leaning out over +y,
+ * its rope and a hook with a bucket of glowing ore
+ */
+function crystalMineCrane(b: LowPolyBuilder, far: boolean) {
+  b.box([0, 0, -1], 14, 14, 3, 0, MN_WOOD_DARK);
+  b.prism([0, 0, 1], [0, 0, 52], 2.2, 1.8, 6, MN_WOOD);
+  b.prism([0, 0, 18], [0, 30, 46], 1.4, 1.1, 5, MN_WOOD_LIGHT);
+  b.prism([0, 0, 52], [0, 30, 46], 0.3, 0.3, 3, MN_ROPE);
+  if (far) {
+    return;
+  }
+  for (const [x, y] of [
+    [6, 6],
+    [-6, 6],
+    [6, -6],
+    [-6, -6],
+  ]) {
+    b.prism([x, y, 1], [0, 0, 26], 0.9, 0.9, 4, MN_WOOD_DARK);
+  }
+  drum(b, 0, -3, 6, 10, 2.6, 2.6, 8, MN_IRON);
+  b.prism([0, 30, 46], [0, 30, 22], 0.25, 0.25, 3, MN_ROPE);
+  b.prism([0, 30, 22], [0, 31.5, 20], 0.5, 0.3, 4, MN_IRON);
+  drum(b, 0, 30, 13, 19, 3.2, 3.8, 7, MN_IRON);
+  b.blob([0, 30, 19.5], 3, 1.4, "#ff6a6a", 0.3, true);
+}
+
+/** A lantern on its post (+y its arm): its glass lit, always (under the rock) */
+function crystalMineLantern(b: LowPolyBuilder) {
+  const h = MINE.lantern.height;
+  b.prism([0, 0, -1], [0, 0, h + 1], 0.9, 0.7, 5, MN_WOOD);
+  b.prism([0, 0, h], [0, 3.5, h], 0.4, 0.4, 4, MN_WOOD_DARK);
+  b.prism([0, 3.5, h], [0, 3.5, h - 1.2], 0.12, 0.12, 3, MN_IRON);
+  b.box([0, 3.5, h - 4.4], 2, 2, 3.2, 0, MN_IRON);
+  glowBox(b, [0, 3.5, h - 4.1], 1.7, 1.7, 2.6, MN_LAMP);
+  b.pyramid([0, 3.5, h - 1.2], 2.4, 1.1, 0, MN_IRON);
+}
+
+/** Stalagmites: a cluster of dark rock cones, a pale tip or two */
+function crystalMineStalagmites(b: LowPolyBuilder) {
+  for (const [x, y, h, r] of [
+    [0, 0, 16, 4.4],
+    [4.6, 2.4, 9, 2.8],
+    [-3.8, 3.2, 7, 2.4],
+    [1.6, -4.2, 11, 3],
+    [-4.4, -2.6, 5, 2],
+  ]) {
+    b.prism([x, y, -1], [x * 1.05, y * 1.05, h], r, 0.3, 6, MN_ROCK_LIGHT);
+  }
+  b.blob([0, 0, 0], 6.5, 1.6, MN_ROCK, 0.3);
+}
+
+/**
+ * La Mine de cristaux's pieces by their bits (`far`: the ceiling's slabs flat, the
+ * portal, the arch and the cranes plainer; the rest not drawn from afar)
+ */
+function minePropParts(b: LowPolyBuilder, part: PropPart, far = false) {
+  const bits = MINE.bits;
+  part(bits.lid, 1, 0, () => crystalMineLid(b, MINE.lid.top, false, far));
+  part(bits.lidStal, 1, 0, () => crystalMineLid(b, MINE.lid.top, true, far));
+  part(bits.lidMesa, 1, 0, () => crystalMineLid(b, MINE.lid.low, false, far));
+  part(bits.portal, 1, 0, () => crystalMinePortal(b, far));
+  part(bits.arch, 1, 0, () => crystalMineArch(b, far));
+  part(bits.crane, 1, 0, () => crystalMineCrane(b, far));
+  if (far) {
+    return;
+  }
+  part(bits.lantern, 1, 0, () => crystalMineLantern(b));
+  part(bits.stalag, 1, 0, () => crystalMineStalagmites(b));
+  part(bits.mouth, 1, 0, () => crystalMineMouth(b));
+}
+
 /**
  * Lava Works' big factory pieces (`lavaworks`, model units, a map px each 1.5 at scale
  * 100), one mesh each (SPLIT_VARIANTS), their front +y: the variants' bits; the tall
@@ -22386,6 +22754,9 @@ export const SPLIT_VARIANTS: Record<string, readonly number[]> = {
   champiprop: Object.values(CHAMPI.bits),
   // (le Labo Toxique : chaque pièce sa hauteur, ses quelques centaines de triangles)
   laboprop: Object.values(LABO.bits),
+  // (la Mine de cristaux : chaque pièce sa hauteur, ses quelques centaines de
+  // triangles ; le plafond, une dalle de 128 px chacune)
+  mineprop: Object.values(MINE.bits),
   // (the hot springs' steam, highlands_west.py: its own meshes, not run by each of
   // Gorge rouage's plumes; LOOSE_VARIANTS)
   gorgesteam: [

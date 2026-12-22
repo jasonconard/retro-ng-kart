@@ -2914,6 +2914,74 @@ dans le marais ; l'ancien bâtiment `toxiclab` posé par race_buildings.py puis 
 tools/hub/toxic_lab.py [--view out.png] [--texture]` : le contrôle de la course, le
 tracé, et la texture de la paroi (src/assets/img/maps/toxic-lab-wall.png).
 
+### La Mine de cristaux : sa caverne et son circuit intégré (`crystal_mine.py`)
+
+Le cinquième circuit intégré (méthode de l'usine, du gala et des champignons), un
+circuit NOUVEAU (id `crystal-mine`, « Mine de cristaux » ; au catalogue, hors coupe :
+les quatre coupes sont pleines), le premier SOUS TERRE. Fait d'après le cadrage du
+joueur (backlog 4.5) et son illustration (docs/nuit/circuits-references/mine-cristaux.png).
+
+- **La butte et sa caverne** (`BOX`, x 17 380..18 580, y 13 650..14 850 : 1 200 × 1 200
+  px) dans le désert, au nord de sa route, loin du Labo toxique. La carte des hauteurs
+  n'a qu'une hauteur par point (aucun surplomb) : la caverne est un CREUX au sol plat
+  (FLOOR 8 px, au-dessus de la mer), des parois presque droites (WALL 32 px) jusqu'au
+  haut de la butte (LID 248 px), un rebord plat (RIM 64 px) et le flanc qui rejoint le
+  désert (SLOPE 176 px). Le PLAFOND est fait de modèles : 10 × 10 dalles `mineprop`
+  (bits 1 et 256 : le dessous sombre, des stalactites une fois sur trois ; bit 2 : plus
+  basse, posée sur la mesa) de 128 px, qui débordent sur les parois (LID_PAST) et dont
+  le dessus, le grès de la butte, est au niveau du rebord ; vues de loin (landmarks).
+  Dedans : une MESA de 100 px au nord-est (falaises), six PILIERS de roche du sol au
+  plafond, la RIVIÈRE turquoise (de l'eau peu profonde 3 px sous le sol, sa teinte à
+  elle : island.json `waterTints`, la quatrième, hub-water.ts WATER_TINTS).
+- **L'entrée** : l'allée droite depuis la route du désert (route de 26 px), un
+  PORTIQUE DE BOIS au pied de la butte, la tranchée qui coupe le flanc et la paroi, le
+  cadre de bois de la bouche ; une seule pente de la route au sol de la caverne (`ramp`
+  : 23 % au plus, adoucie aux deux bouts). Libre hors course ; pendant la course le
+  dôme (la caverne) ferme la tranchée. Panneaux : un poteau au départ de l'allée et
+  une flèche sur le premier poteau de chaque côté de la route (signposts.py
+  `sign_new_places`, le nom après ceux de Gorge rouage dans `signNames`).
+- **Le tracé** (`LAP`) : ~4 190 px d'axe (ligne de course 3 958 px), demi-largeur 44
+  px (88 px de tablier). La ligne droite du départ au sud (planches peintes, arche de
+  bois, tribunes, drapeaux), le grand tablier des MONTAGNES RUSSES sur tréteaux
+  (decks.py style `mine` : 1 285 px, de 8 à 108 px, au-dessus de la rivière, deux
+  VIRAGES RELEVÉS, des bosses où le kart décolle un peu) jusqu'à la mesa, la mesa au
+  sol, la RAMPE DE SAUT (110 px, envol contrôlé) au-dessus du gouffre, la réception, la
+  SPIRALE de bois (style `minehelix`, 1,25 tour, rayon 150 px, de 108 px au sol), le
+  tablier de l'ouest (une bosse, un virage relevé) et retour. Les tabliers « mine » :
+  les formes des tréteaux en bois sombre, deux voies de rails décoratives sur les
+  planches (hub-decks.ts `mineRails`), une lanterne lumineuse sur le garde-corps tous
+  les quelques points (`mineLanterns`).
+- **Les pièces** (`mineprop`, hub-props.ts `MINE`, une variante chacune, un maillage
+  chacune, des modèles de loin pour les dalles, le portique, l'arche et les grues ;
+  couleurs fixes, aucun matériau nouveau) : dalles (1, 2, 256), portique (4), arche de
+  départ (8, son sommet à 66 px, sous l'enseigne), grue (16), lanterne (32),
+  stalagmites (64), cadre de la bouche (128). Le décor : cristaux géants et moyens
+  (`crystal`) rouges, verts et bleus (GLOW_TINTS 7 et 8 ajoutés : rouge, bleu),
+  wagonnets (`minecart`), tribunes et drapeaux (`tinastand`, `tinaprop`), rochers.
+- **La lumière** : sous le plafond (island.json `caves` : la caverne et ses parois),
+  hub-lamps.ts garde le soleil dehors comme dans la mine de Gorge rouage et prend les
+  lanternes proches (pièces et tabliers) pour ses lumières locales ; la carte des
+  lueurs y éclaire de jour comme de nuit (uUnderZ.w) : une couche de plus (`light` :
+  les cristaux, les lanternes, la rivière et une lueur douce partout).
+- **La course** (races.json, `circuit_races.island_only`) : ligne K1999, 8 points de
+  passage (aucun dans le saut), 16 boîtes, le dôme : la caverne ; une chute = retour au
+  dernier point sûr (`falls`). Banc : 5 804 pas à 150cc et 4 171 à 200cc pour deux
+  tours (6 614 à 100cc), personne ramené. La réception est à 35 px du bord
+  (CATCH_U) : un kart lancé à 0,7 px par pas l'atteint encore (le pilote
+  automatique du jeu roule à 70 % de sa vitesse, ~1 px par pas à 100cc ; à 50 px il
+  tombait).
+
+Fait en dernier de l'export, après la Forêt des Champignons : seules changent les
+régions r8-6, r8-7, r9-6 et r9-7 (la butte, l'allée, deux poteaux, le tremplin du
+désert déplacé à l'est du vaisseau : sa place était sous la butte, platforms.py
+LAUNCH_RAMPS). Le site de la course est AJOUTÉ (`ownArch`, `unsigned`). La butte
+(150 px au-dessus du désert) est voulue : le plafond-couvercle l'impose.
+`check_island.py` : « mine race » ; les parois de la butte hors des pics de hauteur
+(CAVE_BUTTE).
+
+`.venv/bin/python tools/hub/crystal_mine.py [--view out.png]` : le contrôle de la
+course et, avec `--view`, le tracé.
+
 ### Lava Works' rising lava over the twisted ribbons (`lava_track.py` `lava_rise`)
 
 Step 3 of the new Lava Works (the dangers), section 7: the crater's lava by the

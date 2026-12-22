@@ -33,14 +33,16 @@ export interface CourseGroundExtras {
 /**
  * Les circuits courus sur l'île dans un domaine bâti et fermé (la halle de l'usine, le
  * palais et le jardin de la Soirée de Gala, la Forêt des Champignons, le bunker et le
- * souterrain du Labo Toxique) : aucun défi dedans. Les autres boîtes de races.json sont
- * larges (le circuit ouvert et ses abords) et n'en sont pas.
+ * souterrain du Labo Toxique, la caverne de la Mine de cristaux) : aucun défi dedans.
+ * Les autres boîtes de races.json sont larges (le circuit ouvert et ses abords) et
+ * n'en sont pas.
  */
 const CLOSED_RACES = new Set([
   "robot-factory",
   "gala",
   "mushroom-forest",
   "toxic-lab",
+  "crystal-mine",
 ]);
 
 /** Les boîtes (x0, y0, x1, y1) des circuits fermés de races.json */
@@ -67,7 +69,12 @@ export class CourseGround implements PlanGround {
   ) {
     const info = island.info;
     for (const deck of info.decks ?? []) {
-      if (deck.lip || deck.catch || deck.style === "helix") {
+      if (
+        deck.lip ||
+        deck.catch ||
+        deck.style === "helix" ||
+        deck.style === "minehelix"
+      ) {
         continue;
       }
       for (const [x, y] of deck.line) {

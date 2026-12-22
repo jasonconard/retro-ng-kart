@@ -112,6 +112,10 @@ const BENCHED: readonly [string, number, number][] = [
   // (le Labo Toxique : son souterrain, sa spirale, ses passerelles sur le poison, sa
   // paroi anti-gravité, son tour ~3 600 px ; tools/hub/toxic_lab.py)
   ["toxic-lab", 9000, 6500],
+  // (la Mine de cristaux : son tour ~4 000 px sur ses tabliers, sa spirale et son
+  // saut ; aujourd'hui 5 804 et 4 171 pas, personne ramené, 6 614 à 100cc ;
+  // tools/hub/crystal_mine.py)
+  ["crystal-mine", 7000, 5000],
 ];
 
 /** A volcano's luck, the same at every run: a seeded draw in [0, 1) */
