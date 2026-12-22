@@ -1,8 +1,10 @@
 import {
   Color,
   IUniform,
+  Light,
   Material,
   MeshBasicMaterial,
+  Object3D,
   Texture,
   Vector2,
   Vector3,
@@ -373,6 +375,15 @@ export interface HubNodeMaterials {
   paint(uniforms: PaintUniforms): HubUniformsMaterial<PaintUniforms>;
   /** hub-shadows.ts : les ombres au sol des décors (des taches douces instanciées) */
   shadows(uniforms: ShadowUniforms): HubUniformsMaterial<ShadowUniforms>;
+  /**
+   * hub-kart3d.ts HubKartLights : la couleur d'une lumière de three lue par objet
+   * (son colorNode) — moins la part `share` de l'ombre au sol sur le kart dessiné
+   */
+  shadedLight(
+    light: Light,
+    shade: (object: Object3D) => number,
+    share: number
+  ): Node;
 }
 
 let installed: HubNodeMaterials | null = null;

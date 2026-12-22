@@ -10,6 +10,7 @@ import {
 } from "three";
 import { CRATER_SUN, craterAt, craterTint } from "./hub-crater";
 import { HUB_LIGHT } from "./hub-light";
+import { hubNodes } from "./hub-node-materials";
 import { Kart3d, Kart3dLook } from "../kart3d/kart3d";
 import { DriftFx } from "../kart3d/drift-fx";
 import { Racer } from "../models/racer";
@@ -70,6 +71,23 @@ const SIZE = 1.1;
 /** The kart's sprite is drawn this far behind its foot (map px, as the hub draws it) */
 export const SPRITE_BACK = 2;
 
+/** Le milieu du kart au-dessus de sa racine (px) : là où son ombre au sol est lue */
+const KART_MIDDLE = 3.5;
+/** L'ombre d'un kart adoucie d'une image à l'autre (la part de l'écart rattrapée) */
+const KART_SHADE_EASE = 0.2;
+/** La marque d'un kart en 3D (sa racine) : son ombre au sol, adoucie */
+const KART_SHADE = "hubKartShade";
+interface KartShade {
+  frame: number;
+  value: number;
+}
+
+/**
+ * La force des ombres au sol en un point (carte : x, y ; z : sa hauteur), 0..1
+ * (hub-shadows.ts HubShadows.shadeAt)
+ */
+export type KartShadeSource = (x: number, y: number, z: number) => number;
+
 /** Game ticks per second: the racer's speed is per tick */
 const TICKS_PER_SECOND = 60;
 
@@ -95,6 +113,11 @@ export class HubKart3d {
   constructor() {
     this.upright.rotation.x = Math.PI / 2;
     this.root.add(this.upright);
+    // (son ombre au sol à lui : HubKartLights.shadeOf)
+    this.root.userData[KART_SHADE] = {
+      frame: -1,
+      value: 0,
+    } satisfies KartShade;
   }
 
   /** Builds the look for this racer (a newer call wins); false: kept the sprite */
@@ -235,27 +258,75 @@ export class HubKart3d {
  * following the hour's sun, moon and ambient (and the lanterns' warm light where
  * they light a place at night: setLanternGlows). Kept over the player's kart (the
  * directional lights aim at it; the others near it get the same directions).
+ *
+ * L'ombre au sol (retouches des ombres v2) : chaque kart la sienne. La couleur des
+ * lumières est lue par objet (hub/tsl/hub-kart-lights.tsl.ts) : un objet sous la
+ * racine d'un kart (HubKart3d, marquée) a la lumière directe ôtée et un peu
+ * d'ambiante selon l'ombre à SA place (lue une fois par image et par kart, adoucie) ;
+ * les autres (les boss) la lumière entière. Aucune lumière ni variante de plus.
  */
 export class HubKartLights {
   private readonly group = new Group();
   private readonly ambient = new AmbientLight("#ffffff", 0);
   private readonly sun = new DirectionalLight("#ffffff", 0);
   private readonly moon = new DirectionalLight("#ffffff", 0);
+  /** L'image (update) : l'ombre de chaque kart lue une fois par image */
+  private frame = 0;
+  private shadeSource: KartShadeSource | null = null;
 
   constructor(scene: Scene) {
+    const nodes = hubNodes();
+    if (nodes) {
+      const shade = (object: Object3D) => this.shadeOf(object);
+      const lit = this.ambient as unknown as { colorNode: unknown };
+      lit.colorNode = nodes.shadedLight(this.ambient, shade, SHADOW_AMBIENT);
+      for (const light of [this.sun, this.moon]) {
+        (light as unknown as { colorNode: unknown }).colorNode =
+          nodes.shadedLight(light, shade, SHADOW_DIRECT);
+      }
+    }
     this.group.add(this.ambient, this.sun, this.moon);
     this.group.add(this.sun.target, this.moon.target);
     scene.add(this.group);
   }
 
+  /** D'où lire les ombres au sol (null : aucune) */
+  setShadeSource(source: KartShadeSource | null) {
+    this.shadeSource = source;
+  }
+
   /**
-   * The hour's light (the island's, hub-light.ts), around `at` (scene) ; `shade` :
-   * l'ombre au sol sur le kart du joueur (0..1, hub-shadows.ts shadeAt : la lumière
-   * directe ôtée, un peu d'ambiante — les karts proches de lui aussi, ces lumières
-   * sont communes)
+   * L'ombre au sol sur l'objet dessiné (0..1) : celle du kart dont il fait partie (sa
+   * racine marquée, HubKart3d), lue à sa place une fois par image et adoucie ; 0 hors
+   * d'un kart
    */
-  update(at: Vector3, shade = 0) {
+  shadeOf(object: Object3D): number {
+    let root: Object3D | null = object;
+    while (root && !root.userData[KART_SHADE]) {
+      root = root.parent;
+    }
+    if (!root) {
+      return 0;
+    }
+    const state = root.userData[KART_SHADE] as KartShade;
+    if (state.frame !== this.frame) {
+      state.frame = this.frame;
+      const m = root.matrixWorld.elements;
+      const target = this.shadeSource
+        ? this.shadeSource(m[12], -m[13], m[14] + KART_MIDDLE)
+        : 0;
+      state.value += (target - state.value) * KART_SHADE_EASE;
+    }
+    return state.value;
+  }
+
+  /**
+   * The hour's light (the island's, hub-light.ts), around `at` (scene) ; l'ombre au
+   * sol de chaque kart vient ensuite, objet par objet (shadeOf)
+   */
+  update(at: Vector3) {
     const L = HUB_LIGHT;
+    this.frame++;
     this.group.position.copy(at);
     // (in Lava Works' crater: the smoke's cast, the lava's light from below)
     craterTint(this.ambient.color.copy(L.uAmbient.value), at.x, at.y, at.z);
@@ -266,14 +337,14 @@ export class HubKartLights {
       this.ambient.color.g += LANTERN_WARM[1] * warm;
       this.ambient.color.b += LANTERN_WARM[2] * warm;
     }
-    this.ambient.intensity = AMBIENT_GAIN * (1 - shade * SHADOW_AMBIENT);
+    this.ambient.intensity = AMBIENT_GAIN;
     this.sun.color
       .copy(L.uSunColor.value)
       .multiplyScalar(1 - craterAt(at.x, at.y, at.z) * (1 - CRATER_SUN));
-    this.sun.intensity = SUN_GAIN * (1 - shade * SHADOW_DIRECT);
+    this.sun.intensity = SUN_GAIN;
     this.sun.position.copy(L.uSunDir.value).multiplyScalar(LIGHT_REACH);
     this.moon.color.copy(L.uMoonColor.value);
-    this.moon.intensity = MOON_GAIN * (1 - shade * SHADOW_DIRECT);
+    this.moon.intensity = MOON_GAIN;
     this.moon.position.copy(L.uMoonDir.value).multiplyScalar(LIGHT_REACH);
   }
 
