@@ -1285,6 +1285,8 @@ export class HubService implements HubDebugHost {
           )
       );
       this.challengeCourses.openRelays = this.openRelays;
+      // (the givers, the relays, the school's booth: their contact shadows too)
+      this.shadows?.setFixed(this.challengeCourses.shadowCasters());
       // (the circuits' traps and belts: the races' code, on the island)
       const features = new HubFeatures(
         this.scene,

@@ -166,4 +166,29 @@ describe("hub-shadows", () => {
     expect(shadows.mesh.visible).toBe(false);
     shadows.dispose();
   });
+
+  it("donne aussi une ombre aux objets fixes hors des décors (donneurs, relais, guérite)", () => {
+    const island = {
+      info: { region: 128, cell: 16, propTypes: [] },
+      width: 4096,
+      height: 4096,
+      region: () => ({ props: [] }),
+      ensureRegion: () => Promise.resolve(null),
+      heightAt: () => 10,
+    } as unknown as Island;
+    const source: ShadowSource = { shadowSource: () => null };
+    const shadows = new HubShadows(island, new Object3D(), source, 500);
+    const sun = { x: 0.4, y: 0.2, z: 0.8 };
+    const moon = { x: 0, y: 0, z: -1 };
+    shadows.setFixed([
+      { geometry: box(5, 4, 10), x: 100, y: 100, rotation: 0.5, scale: 1.4 },
+      { geometry: box(5, 4, 10), x: 3000, y: 3000, rotation: 0, scale: 1 },
+      { geometry: box(30, 30, 1), x: 120, y: 100, rotation: 0, scale: 1 },
+    ]);
+    shadows.tick("contact", 100, 100, sun, moon, 1, null);
+    // (le proche seul : le lointain hors de portée, la dalle plate sans ombre)
+    expect(shadows.count).toBe(1);
+    expect(shadows.describe()).toContain("1re : 100, -100");
+    shadows.dispose();
+  });
 });

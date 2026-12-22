@@ -13,6 +13,7 @@ import { ChallengeService } from "../challenges/challenge.service";
 import { addHubDebug } from "../hub-debug-views";
 import { HubService } from "../hub.service";
 import { NoticeService } from "../notices/notice.service";
+import { WeaponSchoolService } from "../school/weapon-school.service";
 import {
   EXIT_REACH,
   LESSON_CHALLENGES,
@@ -54,6 +55,7 @@ export class PreludeService {
   private readonly challenges = inject(ChallengeService);
   private readonly notices = inject(NoticeService);
   private readonly i18n = inject(I18nService);
+  private readonly school = inject(WeaponSchoolService);
   private readonly save = signal<PreludeSave>(PreludeService.load());
 
   /** Où en est le joueur */
@@ -95,6 +97,19 @@ export class PreludeService {
           watchExit: active && gateOpen && !this.save().panorama,
         })
       );
+    });
+    // Le permis missile débutant du prélude : celui de l'école des armes (le seul qui
+    // compte pour les armes : ChallengeService.permits). Gagné au stand de tir du
+    // prélude, ou compté gagné pour une partie d'avant le prélude (finishedPrelude :
+    // `legacy`, ses permis compris) — elle le reçoit donc aussi, comme le prélude le
+    // dit. Jamais repris (WeaponSchoolService.grant ne baisse pas un permis).
+    effect(() => {
+      if (
+        this.permits().includes(MISSILE_PERMIT) &&
+        (untracked(() => this.school.grants()).missile ?? 0) < 1
+      ) {
+        untracked(() => this.school.grant("missile", 1));
+      }
     });
     // Les leçons 1 et 2 : leurs départs cherchés comme ceux des défis
     effect(() => {

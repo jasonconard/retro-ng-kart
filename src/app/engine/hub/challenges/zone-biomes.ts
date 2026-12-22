@@ -12,6 +12,9 @@ const EXTRA_BIOMES: Partial<Record<CarnetRegionId, string[]>> = {
   // (les Villages de pêcheurs, au bord des collines sakura)
   cote: ["meadow", "sakura"],
   gres: ["beach"],
+  // (la jungle derrière la côte de basalte, sa lisière retouchée : la côte est trop
+  // étroite et pentue pour un drift, celui du socle passe dans la jungle voisine)
+  basalte: ["jungle"],
   sud: ["desert"],
 };
 

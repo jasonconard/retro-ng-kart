@@ -43,6 +43,11 @@ import { propGround } from "./hub-tunnels";
  * suivrait pas), les pièces en pente (routes, ponts), les choses plates (hauteur sous
  * FLAT de leur largeur), trop basses (MIN_HEIGHT px), trop grandes (MAX_FOOT px), et
  * celles de NO_SHADOW (eau, brume, tunnels, rampes...).
+ *
+ * Les objets fixes posés hors des décors de l'île (les donneurs des défis, les relais,
+ * la guérite et l'instructrice de l'école des armes : setFixed) ont la même tache,
+ * d'après la boîte de leur maillage. Pas d'ombre aux choses qui bougent (le Gardien du
+ * prélude, les boss, les cibles des stands, les karts) : elle ne les suivrait pas.
  */
 
 /** Les niveaux du réglage (le « Profil » choisi par le profil de l'île) */
@@ -260,6 +265,18 @@ export interface ShadowUniforms extends Record<string, IUniform> {
  */
 const STRIDE = 13;
 
+/**
+ * Un objet fixe hors des décors (setFixed) : son maillage (unités du modèle, pied en
+ * 0, devant tourné de `rotation` autour de z), son pied (px de la carte), sa taille
+ */
+export interface FixedCaster {
+  geometry: BufferGeometry;
+  x: number;
+  y: number;
+  rotation: number;
+  scale: number;
+}
+
 /** Les ombres d'un carreau, calculées une fois */
 interface ShadowTile {
   data: Float32Array;
@@ -336,6 +353,9 @@ export class HubShadows {
   private readonly buckets = new WeakMap<object, Map<number, number[]>>();
   private readonly tiles = new Map<number, ShadowTile>();
   private placedAt: [number, number] | null = null;
+  /** Les objets fixes hors des décors, leur ombre (calculée une fois son sol chargé) */
+  private fixed: readonly FixedCaster[] = [];
+  private readonly fixedShadows = new Map<number, Float32Array | null>();
   /** Le niveau (off : rien de dessiné, rien de placé) */
   private level: ShadowLevel = "off";
   /** Ombres placées (le dernier placement) */
@@ -471,25 +491,35 @@ export class HubShadows {
             this.update(x, y, true);
             return;
           }
-          const f = this.foot.array as Float32Array;
-          const a = this.axes.array as Float32Array;
-          const s = this.shape.array as Float32Array;
-          const i = count * 4;
-          f[i] = data[o];
-          f[i + 1] = data[o + 1];
-          f[i + 2] = data[o + 2];
-          f[i + 3] = data[o + 3];
-          a[i] = data[o + 4];
-          a[i + 1] = data[o + 5];
-          a[i + 2] = data[o + 6];
-          a[i + 3] = data[o + 7];
-          s[i] = data[o + 8];
-          s[i + 1] = data[o + 9];
-          s[i + 2] = data[o + 10];
-          s[i + 3] = data[o + 11];
+          this.copy(data, o, count);
           count++;
         }
       }
+    }
+    // (les objets fixes hors des décors : leur ombre une fois leur sol chargé)
+    for (let k = 0; k < this.fixed.length; k++) {
+      const caster = this.fixed[k];
+      const dx = caster.x - x;
+      const dy = caster.y - y;
+      if (dx * dx + dy * dy > reach2) {
+        continue;
+      }
+      const data = this.fixedShadow(k);
+      if (data === undefined) {
+        complete = false;
+        continue;
+      }
+      if (!data) {
+        continue;
+      }
+      if (count >= this.capacity) {
+        this.allocate(this.capacity * 2);
+        this.placedAt = null;
+        this.update(x, y, true);
+        return;
+      }
+      this.copy(data, 0, count);
+      count++;
     }
     this.count = count;
     this.geometry.instanceCount = count;
@@ -500,6 +530,75 @@ export class HubShadows {
     }
     // (une région pas encore chargée : replacées dès la prochaine image)
     this.placedAt = complete ? [x, y] : null;
+  }
+
+  /** Une ombre (13 nombres à `o` dans `data`) copiée dans le tampon, à l'instance `n` */
+  private copy(data: Float32Array, o: number, n: number) {
+    const f = this.foot.array as Float32Array;
+    const a = this.axes.array as Float32Array;
+    const s = this.shape.array as Float32Array;
+    const i = n * 4;
+    f[i] = data[o];
+    f[i + 1] = data[o + 1];
+    f[i + 2] = data[o + 2];
+    f[i + 3] = data[o + 3];
+    a[i] = data[o + 4];
+    a[i + 1] = data[o + 5];
+    a[i + 2] = data[o + 6];
+    a[i + 3] = data[o + 7];
+    s[i] = data[o + 8];
+    s[i + 1] = data[o + 9];
+    s[i + 2] = data[o + 10];
+    s[i + 3] = data[o + 11];
+  }
+
+  /**
+   * Les objets fixes hors des décors (les donneurs, les relais, la guérite de l'école :
+   * hub-challenge-courses.ts) : leur ombre comme celle d'un décor
+   */
+  setFixed(casters: readonly FixedCaster[]) {
+    this.fixed = casters;
+    this.fixedShadows.clear();
+    this.placedAt = null;
+  }
+
+  /**
+   * L'ombre du k-ième objet fixe (calculée une fois) ; null : il n'en a pas ;
+   * undefined : son sol pas encore chargé
+   */
+  private fixedShadow(k: number): Float32Array | null | undefined {
+    if (this.fixedShadows.has(k)) {
+      return this.fixedShadows.get(k);
+    }
+    const caster = this.fixed[k];
+    const island = this.island;
+    const size = island.info.region * island.info.cell;
+    const rx = Math.floor(caster.x / size);
+    const ry = Math.floor(caster.y / size);
+    if (!island.region(rx, ry)) {
+      void island.ensureRegion(rx, ry);
+      return undefined;
+    }
+    const box = shadowBox(caster.geometry, 0);
+    let data: Float32Array | null = new Float32Array(STRIDE);
+    if (
+      !box ||
+      !this.writeBox(
+        box,
+        this.range * this.range,
+        caster.x,
+        caster.y,
+        caster.rotation,
+        caster.scale,
+        island.heightAt(caster.x, caster.y),
+        data,
+        0
+      )
+    ) {
+      data = null;
+    }
+    this.fixedShadows.set(k, data);
+    return data;
   }
 
   /** Les ombres d'un carreau (calculées la 1re fois) ; null : sa région pas chargée */
@@ -579,8 +678,34 @@ export class HubShadows {
     if (!found) {
       return false;
     }
-    const { box, range2 } = found;
-    const scale = prop.scale;
+    return this.writeBox(
+      found.box,
+      found.range2,
+      prop.x,
+      prop.y,
+      prop.rotation,
+      prop.scale,
+      propGround(this.island, prop),
+      data,
+      o
+    );
+  }
+
+  /**
+   * L'ombre d'une boîte posée en (px, py) (carte), tournée de `rotation`, à la taille
+   * `scale`, son pied à la hauteur `foot`, écrite à `o` dans `data` ; false : aucune
+   */
+  private writeBox(
+    box: ShadowBox,
+    range2: number,
+    px: number,
+    py: number,
+    rotation: number,
+    scale: number,
+    foot: number,
+    data: Float32Array,
+    o: number
+  ): boolean {
     if (
       box.mt * scale < MIN_HEIGHT ||
       2 * Math.max(box.hx, box.hy) * scale > MAX_FOOT
@@ -588,10 +713,10 @@ export class HubShadows {
       return false;
     }
     // (monde : x, -y carte ; tourné de prop.rotation autour de z, comme PropPlacer)
-    const cos = Math.cos(prop.rotation);
-    const sin = Math.sin(prop.rotation);
-    const cx = prop.x + (box.cx * cos - box.cy * sin) * scale;
-    const cyWorld = -prop.y + (box.cx * sin + box.cy * cos) * scale;
+    const cos = Math.cos(rotation);
+    const sin = Math.sin(rotation);
+    const cx = px + (box.cx * cos - box.cy * sin) * scale;
+    const cyWorld = -py + (box.cx * sin + box.cy * cos) * scale;
     // (une petite chose : sa marge à sa taille, pas une tache deux fois plus large)
     const margin = Math.min(
       box.corner ? MARGIN_BOX : MARGIN,
@@ -605,14 +730,13 @@ export class HubShadows {
     const by = cos * hy;
     const island = this.island;
     const height = (wx: number, wy: number) => island.heightAt(wx, -wy);
-    const foot = propGround(island, prop);
     const z = height(cx, cyWorld);
     let gx = 0;
     let gy = 0;
     // (sous un tunnel, une grotte : le sol du décor, à plat)
     if (
-      Math.abs(z - island.heightAt(prop.x, prop.y)) < 4 &&
-      Math.abs(foot - island.heightAt(prop.x, prop.y)) < 1
+      Math.abs(z - island.heightAt(px, py)) < 4 &&
+      Math.abs(foot - island.heightAt(px, py)) < 1
     ) {
       const da =
         (height(cx + ax, cyWorld + ay) - height(cx - ax, cyWorld - ay)) / 2;
@@ -670,6 +794,7 @@ export class HubShadows {
   /** Recalculées (de nouvelles régions, une île changée) */
   invalidate() {
     this.tiles.clear();
+    this.fixedShadows.clear();
     this.placedAt = null;
   }
 

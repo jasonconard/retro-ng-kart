@@ -1,4 +1,5 @@
 import { BufferAttribute, Mesh, MeshBasicMaterial, Object3D } from "three";
+import type { FixedCaster } from "../hub-shadows";
 import { LowPolyBuilder, Vec } from "../../world/lowpoly";
 import { VILLAGER, villagerModel } from "../hub-props";
 import type { CarnetRegionId } from "../carnet/carnet-catalog";
@@ -425,6 +426,20 @@ export class HubThemeCourses {
   /** Les objets à préparer avec les autres */
   get objects(): Object3D[] {
     return [this.root];
+  }
+
+  /** Leurs ombres au sol (hub-shadows.ts : setFixed) : les donneurs et la pierre des relais */
+  shadowCasters(): FixedCaster[] {
+    return [
+      ...this.npcs.values(),
+      ...[...this.relays.values()].map((relay) => relay.stone),
+    ].map(({ mesh, x, y }) => ({
+      geometry: mesh.geometry,
+      x,
+      y,
+      rotation: mesh.rotation.z,
+      scale: mesh.scale.x,
+    }));
   }
 
   /** Un modèle (en unités du modèle, devant +y) posé sur l'île : son maillage */

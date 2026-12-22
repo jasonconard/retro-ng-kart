@@ -1,4 +1,5 @@
 import { Mesh, MeshBasicMaterial, Object3D } from "three";
+import type { FixedCaster } from "../hub-shadows";
 import { LowPolyBuilder, Vec } from "../../world/lowpoly";
 import { VILLAGER, villagerModel } from "../hub-props";
 import type { IslandNpc } from "../island";
@@ -528,6 +529,17 @@ export class HubSchool {
     this.blasts = pool(POOLS.blasts, blast);
     this.shield = this.mesh(shieldRing);
     parent.add(this.root);
+  }
+
+  /** Leurs ombres au sol (hub-shadows.ts : setFixed) : la guérite et l'instructrice */
+  shadowCasters(): FixedCaster[] {
+    return [this.booth, this.instructor].map(({ mesh, x, y }) => ({
+      geometry: mesh.geometry,
+      x,
+      y,
+      rotation: mesh.rotation.z,
+      scale: mesh.scale.x,
+    }));
   }
 
   /** Un modèle fixe de l'île (devant +y local), posé sur le relief une fois chargé */

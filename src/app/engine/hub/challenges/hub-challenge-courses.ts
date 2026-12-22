@@ -11,6 +11,7 @@ import {
 import { LowPolyBuilder, Vec } from "../../world/lowpoly";
 import { litByHub } from "../hub-light";
 import type { IslandStrip } from "../hub-platforms";
+import type { FixedCaster } from "../hub-shadows";
 import {
   DRAWN_COURSES,
   CourseGate,
@@ -186,6 +187,14 @@ export class HubChallengeCourses {
       this.refresh(course, false);
     }
     scene.add(this.root);
+  }
+
+  /**
+   * Les objets fixes posés hors des décors (donneurs, relais, guérite et instructrice
+   * de l'école) : leurs ombres au sol (hub-shadows.ts)
+   */
+  shadowCasters(): FixedCaster[] {
+    return [...this.themes.shadowCasters(), ...this.school.shadowCasters()];
   }
 
   /** Les objets à préparer avec les autres (tous, l'un de chaque sorte au moins) */
