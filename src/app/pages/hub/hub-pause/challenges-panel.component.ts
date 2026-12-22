@@ -169,6 +169,11 @@ export class ChallengesPanelComponent {
       done[region] =
         `${list.filter((c) => medals[c.id] > 0).length}/${list.length}`;
     }
+    // (the prelude not done: « Toutes », its lessons)
+    if (this.preludeLocked()) {
+      done["all"] =
+        `${LESSON_CHALLENGES.filter((c) => medals[c.id] > 0).length}/${LESSON_CHALLENGES.length}`;
+    }
     // (the school: its permits won / all of them)
     done["ecole"] =
       `${EXAM_CHALLENGES.filter((c) => medals[c.id] > 0).length}/${EXAM_CHALLENGES.length}`;

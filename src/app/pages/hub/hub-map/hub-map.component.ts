@@ -372,7 +372,12 @@ export class HubMapComponent {
   readonly hidden = signal(loadHiddenKinds());
   readonly counts = computed(() => {
     const counts: Partial<Record<PoiKind, number>> = {};
+    // (the prelude not done: its island's points only, as shown)
+    const veiled = this.prelude.active();
     for (const poi of this.pois()) {
+      if (veiled && !insidePrelude(poi.x, poi.y)) {
+        continue;
+      }
       counts[poi.kind] = (counts[poi.kind] ?? 0) + 1;
     }
     counts.friend = this.players().length;
