@@ -140,21 +140,8 @@ SPECS = [
         ],
         "lighting": night(0.5, "#5a7ab0", "#8ad0ff", sky=0.7, head=10),
     },
-    {
-        "id": "robot-factory", "name": "Usine de robots", "theme": "factory", "kind": "walls",
-        "half": 52, "sky": "#202024",
-        "centerline": [(5, 5), (35, 5), (35, 20), (20, 20), (20, 35), (5, 35)],
-        "conveyors": [
-            # Down the east corridor: one lane forward, one backward
-            (33 * T, 8 * T, 35 * T, 18 * T, 0, 0.7),
-            (35 * T, 8 * T, 37 * T, 18 * T, 0, -0.7),
-            # Along the south corridor (going west)
-            (7 * T, 33 * T, 18 * T, 35 * T, -0.7, 0),
-            (7 * T, 35 * T, 18 * T, 37 * T, 0.7, 0),
-        ],
-        "lamp": lamp("light"),
-        "lighting": night(0.6, "#9090a0", "#ffa040", sky=0.6),
-    },
+    # (« Usine de robots » : courue dans sa halle sur l'île depuis 2026-12-22,
+    # tools/hub/robot_factory.py ; sa carte à part supprimée)
     {
         "id": "toxic-lab", "name": "Labo Toxique", "theme": "lab", "kind": "walls",
         "half": 48, "sky": "#0a1a10",

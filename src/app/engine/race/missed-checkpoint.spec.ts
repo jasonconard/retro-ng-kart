@@ -22,7 +22,6 @@ const CIRCUITS = [
   "lava-works",
   "illusions",
   "gala",
-  "robot-factory",
   "toxic-lab",
   "orbital-station",
 ];
