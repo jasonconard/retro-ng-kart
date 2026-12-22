@@ -238,10 +238,11 @@ export interface HubLitExtra {
    * Comment il lit les ombres au sol (hub-shadow-map.ts) : « pixel » à chaque pixel
    * (le sol, les routes, les tabliers), « foot » une fois par sommet au pied de
    * l'objet, au-dessus de son sommet (les décors, les animaux : l'arbre pas assombri
-   * par sa propre ombre, le buisson sous un arbre si), « none » pas du tout (le relief
-   * lointain) ; par défaut « foot »
+   * par sa propre ombre, le buisson sous un arbre si), « moved » une fois par sommet là
+   * où il est (les animaux, déplacés par leur vertex shader : l'ombre suivie pendant
+   * qu'ils bougent), « none » pas du tout (le relief lointain) ; par défaut « foot »
    */
-  shadow?: "pixel" | "foot" | "none";
+  shadow?: "pixel" | "foot" | "moved" | "none";
   vertex?: (vertex: HubLitVertexIn) => HubLitVertexOut;
   /** The vertex color changed (vertex stage: passed on smooth, as vColor) */
   color?: (color: HubLitColorIn) => Node<"vec3">;

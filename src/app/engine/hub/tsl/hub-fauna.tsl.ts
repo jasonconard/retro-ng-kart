@@ -288,6 +288,8 @@ export function faunaLit(shader: FaunaShader): HubLitExtra {
   const caveBats = sharedArray("uCaveBats", U.uCaveBats);
   return {
     tinted: true,
+    // (l'ombre au sol lue là où il est, pas à son point d'apparition)
+    shadow: "moved",
     vertex: ({ world, position, foot }: HubLitVertexIn): HubLitVertexOut => {
       // (its own functions: the wind's read uniforms, see hubBuildFunctions)
       const { uniforms } = hubTsl();
