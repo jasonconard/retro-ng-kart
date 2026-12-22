@@ -52,11 +52,9 @@ const CIRCUITS = [
   "ninja-maze",
   "tina",
   "harbour",
-  "city",
   "soup-forest",
   "valhalla",
   "volcano-jungle",
-  "urban-tour",
   "alien-ship",
   "lava-works",
   "illusions",
@@ -356,10 +354,13 @@ describe("the AIs' bench", () => {
     "the island's races: the AIs lap them in 200cc, none carried back",
     async () => {
       const races = await runIsland(Difficulty.cc200, 2);
-      for (const reports of Object.values(races)) {
+      for (const [id, reports] of Object.entries(races)) {
         const row = benchRow(reports, 2);
-        expect(reports.every((report) => report.finished)).toBe(true);
-        expect(row.carries).toBe(0);
+        expect(
+          reports.every((report) => report.finished),
+          id
+        ).toBe(true);
+        expect(row.carries, id).toBe(0);
         // (they slow down for the corners: the brake, or braking as they turn, on
         // Circuit Tina's wide road)
         expect(row.brakeShare + row.bothShare).toBeGreaterThan(0.01);

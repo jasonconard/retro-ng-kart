@@ -116,6 +116,12 @@ const BENCHED: readonly [string, number, number][] = [
   // saut ; aujourd'hui 5 804 et 4 171 pas, personne ramené, 6 614 à 100cc ;
   // tools/hub/crystal_mine.py)
   ["crystal-mine", 7000, 5000],
+  // (Retro City : ses avenues autour du parc, sa déviation, son tour ~3 400 px ;
+  // tools/hub/retro_city.py)
+  ["city", 9000, 6500],
+  // (la Visite Urbaine : ses boulevards, sa galerie, son restaurant, son tour
+  // ~3 300 px ; tools/hub/visite_urbaine.py)
+  ["urban-tour", 9000, 6500],
 ];
 
 /** A volcano's luck, the same at every run: a seeded draw in [0, 1) */

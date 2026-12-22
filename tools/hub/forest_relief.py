@@ -27,7 +27,7 @@ its track rolls over the forest floor, a gentle relief drawn here from a few num
   potage_forest.py), set over the forest's ground, eased down to it from its top's
   edge to its foot (which stays off the track's band: an assert);
 - `dig`: the track dug this many px under its verges all round the lap, as the park's
-  sand under its grass in Retro City's race (tools/city_heights.py): its road and
+  sand under its grass in Retro City's old race (its tools/city_heights.py, gone): its road and
   DIG_SHOULDER px beyond its edge (the facets under its ribbon's edges, level across:
   no camber, no kink) lowered by it, the ground back up over DIG_BANK px beyond (a
   cell: a bank, the grass over the road, driven over; its earth flank and the

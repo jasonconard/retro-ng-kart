@@ -2259,6 +2259,15 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
    * stalagmites, le cadre de la bouche : PARTS, ses variantes, un maillage chacune
    * (minePropParts, SPLIT_VARIANTS) */
   mineprop: () => undefined,
+  /** Retro City (retro_city.py) : les tours, la grille du parc, les plots, les
+   * barrières de chantier, les séparateurs, le métro, les enseignes, les taxis, les
+   * lampadaires, les kiosques : PARTS, ses variantes, un maillage chacune
+   * (villePropParts, SPLIT_VARIANTS) */
+  villeprop: () => undefined,
+  /** La Visite Urbaine (visite_urbaine.py) : les façades haussmanniennes, les
+   * rotondes, les platanes, le mobilier, la galerie marchande, le restaurant : PARTS,
+   * ses variantes, un maillage chacune (parisPropParts, SPLIT_VARIANTS) */
+  parisprop: () => undefined,
   // ---- The talking characters (tools/hub/npcs.py, hub-talk.ts) ----
   /** Vieux Brumaire, the sakura hills' old villager: straw hat, white beard, blue
    * tunic, his staff (~9.6 high): villager() */
@@ -17010,6 +17019,8 @@ const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   champiprop: (b, part) => champiPropParts(b, part),
   laboprop: (b, part) => laboPropParts(b, part),
   mineprop: (b, part) => minePropParts(b, part),
+  villeprop: (b, part) => villePropParts(b, part),
+  parisprop: (b, part) => parisPropParts(b, part),
   potager: potagerParts,
 };
 
@@ -17337,6 +17348,18 @@ const FAR_MODELS: Record<
   mineprop: {
     model: () => undefined,
     parts: (b, part) => minePropParts(b, part, true),
+  },
+  // (Retro City : les tours plus simples, une bande de fenêtres sur deux ; le reste
+  // pas dessiné de loin)
+  villeprop: {
+    model: () => undefined,
+    parts: (b, part) => villePropParts(b, part, true),
+  },
+  // (la Visite Urbaine : les façades, les rotondes, les toits de la galerie et du
+  // restaurant plus simples ; le reste pas dessiné de loin)
+  parisprop: {
+    model: () => undefined,
+    parts: (b, part) => parisPropParts(b, part, true),
   },
   castlekeep: {
     model: () => undefined,
@@ -22514,6 +22537,1538 @@ function minePropParts(b: LowPolyBuilder, part: PropPart, far = false) {
   part(bits.mouth, 1, 0, () => crystalMineMouth(b));
 }
 
+// ---- Retro City : le quartier à la New York (tools/hub/retro_city.py) ----
+
+const VL_LIMESTONE = "#d9cdb2";
+const VL_LIMESTONE_DARK = "#bfb196";
+const VL_DECO_TRIM = "#ece2c8";
+const VL_GOLD = "#d8b048";
+const VL_GLASS = "#4f86a8";
+const VL_GLASS_LIGHT = "#8cb8d0";
+const VL_GLASS_DARK = "#2c4e66";
+const VL_BRICK = "#93503c";
+const VL_BRICK_DARK = "#6e3a2c";
+const VL_BROWN = "#7a5444";
+const VL_BROWN_DARK = "#5c3e32";
+const VL_FRAME = "#e8e2d4";
+const VL_WINDOW = "#2e3a46";
+const VL_IRON = "#2b2d33";
+const VL_STEEL = "#8a949e";
+const VL_WOOD_TANK = "#8a6a48";
+const VL_CONCRETE = "#c8c2b6";
+const VL_ORANGE = "#ee7a2a";
+const VL_WHITE = "#f2f0ea";
+const VL_RED = "#d23a32";
+const VL_GREEN = "#2f7a4a";
+const VL_GLOBE = "#9cffb0";
+const VL_TAXI = "#f2c018";
+const VL_TYRE = "#222226";
+const VL_NEON = ["#ff4fd8", "#4ff0ff", "#ffe04a", "#ff6a3a"];
+const VL_LAMP = "#ffe6a8";
+const VL_STONE_WALL = "#9a968c";
+
+/**
+ * Retro City's pieces (`villeprop`, model units, a map px each 1.5 at scale 100, laid
+ * at 100), one mesh each (SPLIT_VARIANTS), their front +y (the façade toward the
+ * avenue): the variants' bits; the towers' half extents (x, y) and their top (the
+ * Art déco tower's spire, the glass tower's roof, the brick block's water tower, the
+ * limestone tower's pyramid, the brownstones' cornice), a floor's height (2.5 karts,
+ * ~9 px: 5.8 units), the park's railing (a section's half length), a works barrier's,
+ * a concrete divider's (retro_city.py RAIL_PX, WORKS_PX, JERSEY_PX)
+ */
+export const VILLE = {
+  bits: {
+    deco: 1,
+    glass: 2,
+    brick: 4,
+    lime: 8,
+    brown: 16,
+    rail: 32,
+    bollards: 64,
+    works: 128,
+    jersey: 256,
+    subway: 512,
+    billboard: 1024,
+    taxi: 2048,
+    lamp: 4096,
+    kiosk: 8192,
+  },
+  deco: { half: [34, 34], top: 186 },
+  glass: { half: [34, 26], top: 150 },
+  brick: { half: [34, 34], top: 82 },
+  lime: { half: [30, 30], top: 128 },
+  brown: { half: [34, 22], top: 31 },
+  floor: 5.8,
+  rail: { half: 10 },
+  works: { half: 7 },
+  jersey: { half: 8 },
+} as const;
+
+/**
+ * A tower's shaft from z0 to z1 (half extents hx, hy): its walls, a dark band of
+ * windows on each floor, `piers` vertical piers across them on each face, `lit` of
+ * its windows lit at night (their ids from `id`); `far`: the walls and a band every
+ * other floor only
+ */
+function villeShaft(
+  b: LowPolyBuilder,
+  hx: number,
+  hy: number,
+  z0: number,
+  z1: number,
+  wall: string,
+  windows: string,
+  piers: number,
+  far: boolean,
+  id: number,
+  lit = 10
+) {
+  b.box([0, 0, z0], hx * 2, hy * 2, z1 - z0, 0, wall);
+  const floor = VILLE.floor;
+  const floors = Math.max(1, Math.floor((z1 - z0 - 2) / floor));
+  for (let f = 0; f < floors; f++) {
+    if (far && f % 2) {
+      continue;
+    }
+    const z = z0 + 1.6 + f * floor;
+    band(b, hx, hy, z, z + floor * 0.55, windows, 0.12);
+  }
+  if (far) {
+    return;
+  }
+  for (const side of SIDES) {
+    const span = side === "front" || side === "back" ? hx : hy;
+    for (let k = 1; k < piers; k++) {
+      const u = -span + (2 * span * k) / piers;
+      panel(b, hx, hy, side, u, 1.2, z0 + 1.2, z1 - 1, wall, false, 0.2);
+    }
+  }
+  // (windows lit at night: spread over the floors and the faces)
+  for (let k = 0; k < lit; k++) {
+    const side = SIDES[(k * 3 + id) % 4];
+    const span = side === "front" || side === "back" ? hx : hy;
+    const f = (k * 7 + id * 3) % floors;
+    const z = z0 + 1.6 + f * floor;
+    const u = -span + 4 + (((k * 11 + id * 5) % 9) / 8) * (span * 2 - 8);
+    lampPanel(
+      b,
+      id * 17 + k,
+      hx,
+      hy,
+      side,
+      u,
+      3,
+      z,
+      z + floor * 0.55,
+      windows,
+      0.16
+    );
+  }
+}
+
+/** The Art déco tower: three setbacks of limestone, its crown and its spire */
+function villeDeco(b: LowPolyBuilder, far: boolean) {
+  const [hx, hy] = VILLE.deco.half;
+  villeShaft(b, hx, hy, -3, 70, VL_LIMESTONE, VL_WINDOW, 8, far, 1, 12);
+  b.box([0, 0, 70], hx * 2 + 1.4, hy * 2 + 1.4, 1.6, 0, VL_DECO_TRIM);
+  villeShaft(b, 25, 25, 71.6, 122, VL_LIMESTONE, VL_WINDOW, 6, far, 2, 8);
+  b.box([0, 0, 122], 51.4, 51.4, 1.4, 0, VL_DECO_TRIM);
+  villeShaft(b, 17, 17, 123.4, 152, VL_LIMESTONE_DARK, VL_WINDOW, 4, far, 3, 5);
+  b.box([0, 0, 152], 28, 28, 6, 0, VL_DECO_TRIM);
+  b.box([0, 0, 158], 16, 16, 8, 0, VL_LIMESTONE);
+  // (the crown's lit band, the spire)
+  band(b, 8, 8, 160, 164, VL_LAMP, 0.15);
+  b.prism([0, 0, 166], [0, 0, VILLE.deco.top], 2.2, 0.3, 6, VL_STEEL);
+  if (!far) {
+    b.box([0, 0, VILLE.deco.top - 1], 1, 1, 1, 0, LAMP_RED);
+    // (the lobby: its doors and canopy on the avenue)
+    panel(b, hx, hy, "front", 0, 16, -1, 8, "#3a3226");
+    panel(b, hx, hy, "front", 0, 12, 0, 7, LIT_WARM, true, 0.3);
+    b.box([0, hy + 2.5, 8], 18, 5, 0.8, 0, VL_GOLD);
+  }
+}
+
+/** The glass tower: a slab of blue glass, its light mullions, a crown of machines */
+function villeGlass(b: LowPolyBuilder, far: boolean) {
+  const [hx, hy] = VILLE.glass.half;
+  const top = VILLE.glass.top;
+  b.box([0, 0, -3], hx * 2 + 2, hy * 2 + 2, 12, 0, "#3a4650");
+  villeShaft(b, hx, hy, 9, top - 6, VL_GLASS, VL_GLASS_DARK, 10, far, 4, 14);
+  b.box([0, 0, top - 6], hx * 2, hy * 2, 2, 0, VL_GLASS_LIGHT);
+  b.box([0, 0, top - 4], hx * 1.2, hy * 1.2, 8, 0, VL_STEEL);
+  if (!far) {
+    panel(b, hx + 1, hy + 1, "front", 0, 30, 0, 8, LIT_WARM, true, 0.2);
+    for (const x of [-14, 0, 14]) {
+      b.box([x, 0, top + 4], 6, 6, 2.5, 0, ROOF_BOX);
+    }
+    b.box([hx - 6, hy - 6, top + 4], 1, 1, 14, 0, VL_STEEL);
+    b.box([hx - 6, hy - 6, top + 17.5], 1.2, 1.2, 1.2, 0, LAMP_RED);
+  }
+}
+
+/** The brick block: its white window frames, its fire escapes, its water tower */
+function villeBrick(b: LowPolyBuilder, far: boolean) {
+  const [hx, hy] = VILLE.brick.half;
+  const roof = 68;
+  villeShaft(b, hx, hy, -3, roof, VL_BRICK, VL_WINDOW, 9, far, 5, 16);
+  b.box([0, 0, roof], hx * 2 + 1.2, hy * 2 + 1.2, 2.2, 0, VL_BRICK_DARK);
+  if (far) {
+    b.prism([10, -10, roof + 2], [10, -10, roof + 12], 5, 5, 6, VL_WOOD_TANK);
+    return;
+  }
+  // (the windows' white frames: a thin band over and under each floor's band)
+  for (let f = 0; f < 11; f++) {
+    const z = -1.4 + f * VILLE.floor;
+    band(
+      b,
+      hx,
+      hy,
+      z + 1.6 + VILLE.floor * 0.55,
+      z + 2.2 + VILLE.floor * 0.55,
+      VL_FRAME,
+      0.18
+    );
+  }
+  // (two fire escapes on the front: their landings and ladders)
+  for (const x of [-18, 18]) {
+    for (let f = 1; f < 11; f++) {
+      const z = -1.4 + f * VILLE.floor;
+      b.box([x, hy + 1.6, z], 12, 3.2, 0.4, 0, VL_IRON);
+      quad(
+        b,
+        [x - 6, hy + 3.2, z],
+        [x + 6, hy + 3.2, z],
+        [x + 6, hy + 3.2, z + 1.6],
+        [x - 6, hy + 3.2, z + 1.6],
+        VL_IRON,
+        false,
+        true
+      );
+      const dir = f % 2 ? 1 : -1;
+      diagonal(
+        b,
+        [x - 5 * dir, hy + 2.6, z],
+        [x + 5 * dir, hy + 2.6, z + VILLE.floor],
+        0.6,
+        VL_IRON
+      );
+    }
+  }
+  // (the water tower on its legs, its conical hat)
+  for (const [dx, dy] of [
+    [-4, -4],
+    [4, -4],
+    [4, 4],
+    [-4, 4],
+  ] as const) {
+    b.box([10 + dx, -10 + dy, roof + 2], 0.8, 0.8, 5, 0, VL_IRON);
+  }
+  b.prism([10, -10, roof + 7], [10, -10, roof + 15], 5.4, 5.4, 8, VL_WOOD_TANK);
+  b.prism([10, -10, roof + 15], [10, -10, roof + 19], 5.8, 0.4, 8, VL_IRON);
+  // (the shops at its foot: lit windows, an awning)
+  panel(b, hx, hy, "front", -14, 18, 0, 6, SHOP_GLASS, true, 0.3);
+  awning(b, -24, -4, hy, 7.5, 3, 6, 6, AWNING_RED, "#f6f1e6");
+  panel(b, hx, hy, "front", 12, 6, -1, 7, "#3a2a1e");
+}
+
+/** The limestone tower: a shaft of piers, a setback, its gilded pyramid */
+function villeLime(b: LowPolyBuilder, far: boolean) {
+  const [hx, hy] = VILLE.lime.half;
+  villeShaft(b, hx, hy, -3, 90, VL_LIMESTONE_DARK, VL_WINDOW, 10, far, 6, 12);
+  b.box([0, 0, 90], hx * 2 + 1.4, hy * 2 + 1.4, 1.6, 0, VL_DECO_TRIM);
+  villeShaft(b, 22, 22, 91.6, 112, VL_LIMESTONE, VL_WINDOW, 6, far, 7, 6);
+  b.box([0, 0, 112], 46, 46, 2, 0, VL_DECO_TRIM);
+  b.pyramid([0, 0, 114], 40, VILLE.lime.top - 114, 0, VL_GOLD);
+  if (!far) {
+    panel(b, hx, hy, "front", 0, 14, -1, 9, "#3a3226");
+    panel(b, hx, hy, "front", 0, 10, 0, 8, LIT_WARM, true, 0.3);
+  }
+}
+
+/** A row of brownstones: four houses, their stoops, bay windows, cornice */
+function villeBrown(b: LowPolyBuilder, far: boolean) {
+  const [hx, hy] = VILLE.brown.half;
+  const top = VILLE.brown.top - 2;
+  b.box([0, 0, -3], hx * 2, hy * 2, top + 3, 0, VL_BROWN);
+  b.box([0, 0, top], hx * 2 + 1.6, hy * 2 + 1.6, 2, 0, VL_BROWN_DARK);
+  for (let f = 0; f < 4; f++) {
+    const z = 3 + f * VILLE.floor;
+    for (let k = 0; k < 8; k++) {
+      const x = -hx + 4.25 + k * 8.5;
+      if (far && k % 2) {
+        continue;
+      }
+      if (f === 0 && k % 2 === 0) {
+        continue;
+      }
+      lampPanel(
+        b,
+        f * 8 + k + 40,
+        hx,
+        hy,
+        "front",
+        x,
+        2.6,
+        z,
+        z + 3.4,
+        VL_WINDOW,
+        0.2
+      );
+    }
+  }
+  if (far) {
+    return;
+  }
+  // (the stoops: steps up to each door, their iron railings)
+  for (let k = 0; k < 4; k++) {
+    const x = -hx + 4.25 + k * 17;
+    for (let s = 0; s < 4; s++) {
+      b.box([x, hy + 4 - s * 1, s * 0.9], 4.4, 1.2, 0.9, 0, VL_BROWN_DARK);
+    }
+    panel(b, hx, hy, "front", x, 3, 3.6, 8.4, "#3a2618", false, 0.3);
+    quad(
+      b,
+      [x - 2.4, hy + 4.6, 0],
+      [x - 2.4, hy + 0.2, 3.6],
+      [x - 2.4, hy + 0.2, 5.6],
+      [x - 2.4, hy + 4.6, 2],
+      VL_IRON,
+      false,
+      true
+    );
+  }
+}
+
+/** The park's railing: a low stone wall, iron bars and two rails along x (± half) */
+function villeRail(b: LowPolyBuilder) {
+  const half = VILLE.rail.half;
+  b.box([0, 0, 0], half * 2, 1.4, 1.6, 0, VL_STONE_WALL);
+  for (const z of [2.6, 4.6]) {
+    b.box([0, 0, z], half * 2, 0.4, 0.35, 0, VL_IRON);
+  }
+  for (let k = 0; k < 6; k++) {
+    const x = -half + (k + 0.5) * ((2 * half) / 6);
+    b.box([x, 0, 1.6], 0.35, 0.35, 3.8, 0, VL_IRON);
+  }
+}
+
+/** Three steel bollards along x */
+function villeBollards(b: LowPolyBuilder) {
+  for (const x of [-6, 0, 6]) {
+    b.prism([x, 0, 0], [x, 0, 2.2], 0.6, 0.55, 6, VL_STEEL, "#b4bcc4");
+    b.prism([x, 0, 1.5], [x, 0, 1.8], 0.62, 0.62, 6, "#e8c43a");
+  }
+}
+
+/** Two striped works barriers on their feet, a flashing lamp on each (± half) */
+function villeWorks(b: LowPolyBuilder) {
+  for (const x of [-3.5, 3.5]) {
+    for (const z of [1.6, 2.8]) {
+      for (let k = 0; k < 4; k++) {
+        const a = x - 3.2 + k * 1.6;
+        quad(
+          b,
+          [a, 0, z],
+          [a + 1.6, 0, z],
+          [a + 1.6, 0, z + 0.9],
+          [a, 0, z + 0.9],
+          k % 2 ? VL_WHITE : VL_RED,
+          false,
+          true
+        );
+      }
+    }
+    for (const dx of [-3, 3]) {
+      diagonal(b, [x + dx, -1, 0], [x + dx, 0, 3.8], 0.4, VL_IRON);
+      diagonal(b, [x + dx, 1, 0], [x + dx, 0, 3.8], 0.4, VL_IRON);
+    }
+    b.box([x, 0, 3.8], 0.7, 0.7, 0.7, 0, VL_ORANGE);
+    b.tri(
+      [x - 0.4, 0.4, 4.5],
+      [x + 0.4, 0.4, 4.5],
+      [x, 0.4, 5.1],
+      VL_ORANGE,
+      true,
+      true
+    );
+  }
+}
+
+/** A concrete divider along x (± half), its red and white reflector band */
+function villeJersey(b: LowPolyBuilder) {
+  const half = VILLE.jersey.half;
+  const prof: [number, number][] = [
+    [-1.4, 0],
+    [-1.1, 0.6],
+    [-0.5, 2.2],
+    [0.5, 2.2],
+    [1.1, 0.6],
+    [1.4, 0],
+  ];
+  for (let i = 0; i + 1 < prof.length; i++) {
+    const [y0, z0] = prof[i];
+    const [y1, z1] = prof[i + 1];
+    quad(
+      b,
+      [-half, y0, z0],
+      [-half, y1, z1],
+      [half, y1, z1],
+      [half, y0, z0],
+      VL_CONCRETE
+    );
+  }
+  for (const x of [-half, half]) {
+    for (let i = 1; i + 1 < prof.length; i++) {
+      b.tri(
+        [x, prof[0][0], prof[0][1]],
+        [x, prof[i][0], prof[i][1]],
+        [x, prof[i + 1][0], prof[i + 1][1]],
+        VL_CONCRETE,
+        true
+      );
+    }
+  }
+  for (let k = 0; k < 4; k++) {
+    const a = -half + k * (half / 2);
+    for (const y of [-0.82, 0.82]) {
+      quad(
+        b,
+        [a, y * 1.02, 1.3],
+        [a + half / 2, y * 1.02, 1.3],
+        [a + half / 2, y * 1.02, 1.7],
+        [a, y * 1.02, 1.7],
+        k % 2 ? VL_WHITE : VL_RED,
+        false,
+        true
+      );
+    }
+  }
+}
+
+/** A subway entrance: green railings round the stairs, two lit globes, its sign */
+function villeSubway(b: LowPolyBuilder) {
+  for (const x of [-3, 3]) {
+    b.box([x, 0, 0], 0.3, 10, 2.6, 0, VL_GREEN);
+  }
+  b.box([0, -5, 0], 6.3, 0.3, 2.6, 0, VL_GREEN);
+  // (the stairs going down, dark)
+  quad(
+    b,
+    [-2.8, 4.8, 0.05],
+    [2.8, 4.8, 0.05],
+    [2.8, -4.8, 0.05],
+    [-2.8, -4.8, 0.05],
+    "#24262a"
+  );
+  for (const x of [-3, 3]) {
+    b.box([x, 4.6, 0], 0.4, 0.4, 5, 0, VL_GREEN);
+    b.blob([x, 4.6, 5.6], 0.8, 0.8, VL_GLOBE, 0.05, true);
+  }
+  b.box([0, -5.2, 2.6], 6, 0.3, 1.4, 0, "#1f2226");
+  quad(
+    b,
+    [-2.4, -5.4, 2.9],
+    [2.4, -5.4, 2.9],
+    [2.4, -5.4, 3.7],
+    [-2.4, -5.4, 3.7],
+    VL_WHITE,
+    true
+  );
+}
+
+/** A big lit sign on a façade (its back on the wall, y 0), framed */
+function villeBillboard(b: LowPolyBuilder) {
+  b.box([0, 0.5, 9], 26, 1, 15, 0, "#1c1c22");
+  const colors = VL_NEON;
+  for (let k = 0; k < 4; k++) {
+    const x0 = -12 + k * 6;
+    quad(
+      b,
+      [x0, 1.1, 10],
+      [x0 + 6, 1.1, 10],
+      [x0 + 6, 1.1, 23],
+      [x0, 1.1, 23],
+      colors[k],
+      true
+    );
+  }
+  for (const z of [13, 17, 21]) {
+    quad(
+      b,
+      [-12, 1.2, z],
+      [12, 1.2, z],
+      [12, 1.2, z + 0.6],
+      [-12, 1.2, z + 0.6],
+      VL_WHITE,
+      true
+    );
+  }
+}
+
+/** A yellow cab parked along x, its roof light */
+function villeTaxi(b: LowPolyBuilder) {
+  b.box([0, 0, 0.6], 10.4, 4.2, 1.8, 0, VL_TAXI);
+  b.box([-0.6, 0, 2.4], 5.6, 3.8, 1.3, 0, VL_TAXI);
+  for (const s of [-1, 1]) {
+    quad(
+      b,
+      [-3.2, s * 1.92, 2.5],
+      [2.2, s * 1.92, 2.5],
+      [1.8, s * 1.92, 3.5],
+      [-2.8, s * 1.92, 3.5],
+      VL_WINDOW,
+      false,
+      true
+    );
+  }
+  quad(
+    b,
+    [2.2, -1.8, 2.45],
+    [2.2, 1.8, 2.45],
+    [2.7, 1.6, 3.6],
+    [2.7, -1.6, 3.6],
+    VL_WINDOW,
+    false,
+    true
+  );
+  quad(
+    b,
+    [-5.21, -1.7, 0.8],
+    [-5.21, 1.7, 0.8],
+    [-5.21, 1.7, 2.2],
+    [-5.21, -1.7, 2.2],
+    "#9a2a2a"
+  );
+  b.box([-0.6, 0, 3.7], 1.6, 0.7, 0.6, 0, VL_LAMP);
+  for (const x of [-3.4, 3.4]) {
+    for (const y of [-2, 2]) {
+      b.prism([x, y - 0.4, 0.8], [x, y + 0.4, 0.8], 0.8, 0.8, 6, VL_TYRE);
+    }
+  }
+  // (the chequered band on its flank)
+  for (let k = 0; k < 6; k++) {
+    for (const y of [-2.12, 2.12]) {
+      quad(
+        b,
+        [-3 + k, y, 1.5],
+        [-2 + k, y, 1.5],
+        [-2 + k, y, 1.9],
+        [-3 + k, y, 1.9],
+        k % 2 ? VL_WHITE : VL_IRON,
+        false,
+        true
+      );
+    }
+  }
+}
+
+/** A street lamp: its pole, its arm over the street (+y), its lit head */
+function villeLamp(b: LowPolyBuilder) {
+  b.prism([0, 0, 0], [0, 0, 18], 0.55, 0.35, 6, VL_IRON);
+  b.prism([0, 0, 17.5], [0, 4.5, 18.6], 0.3, 0.3, 4, VL_IRON);
+  b.box([0, 5, 18.1], 1.6, 2.4, 0.8, 0, VL_IRON);
+  quad(
+    b,
+    [-0.7, 3.9, 18.05],
+    [0.7, 3.9, 18.05],
+    [0.7, 6.1, 18.05],
+    [-0.7, 6.1, 18.05],
+    VL_LAMP,
+    true,
+    true
+  );
+}
+
+/** A newsstand: its green box, its awning, magazines in its window */
+function villeKiosk(b: LowPolyBuilder) {
+  b.box([0, 0, 0], 9, 5, 5.6, 0, VL_GREEN);
+  b.box([0, 0, 5.6], 10, 6, 0.6, 0, "#24583a");
+  panel(b, 4.5, 2.5, "front", 0, 7, 1.4, 4.6, LIT_WARM, true, 0.15);
+  for (let k = 0; k < 5; k++) {
+    panel(
+      b,
+      4.5,
+      2.5,
+      "front",
+      -3 + k * 1.5,
+      1.1,
+      2,
+      3.6,
+      VL_NEON[k % 4],
+      false,
+      0.3
+    );
+  }
+}
+
+/** Retro City's pieces by their bits (`far`: the towers plainer, the rest not drawn) */
+function villePropParts(b: LowPolyBuilder, part: PropPart, far = false) {
+  const bits = VILLE.bits;
+  part(bits.deco, 1, 0, () => villeDeco(b, far));
+  part(bits.glass, 1, 0, () => villeGlass(b, far));
+  part(bits.brick, 1, 0, () => villeBrick(b, far));
+  part(bits.lime, 1, 0, () => villeLime(b, far));
+  part(bits.brown, 1, 0, () => villeBrown(b, far));
+  if (far) {
+    return;
+  }
+  part(bits.rail, 1, 0, () => villeRail(b));
+  part(bits.bollards, 1, 0, () => villeBollards(b));
+  part(bits.works, 1, 0, () => villeWorks(b));
+  part(bits.jersey, 1, 0, () => villeJersey(b));
+  part(bits.subway, 1, 0, () => villeSubway(b));
+  part(bits.billboard, 1, 0, () => villeBillboard(b));
+  part(bits.taxi, 1, 0, () => villeTaxi(b));
+  part(bits.lamp, 1, 0, () => villeLamp(b));
+  part(bits.kiosk, 1, 0, () => villeKiosk(b));
+}
+
+// ---- La Visite Urbaine : le quartier haussmannien (tools/hub/visite_urbaine.py) ----
+
+const PA_STONE = "#e6d9bf";
+const PA_STONE_SHADE = "#cfc0a2";
+const PA_STONE_BACK = "#c8baa0";
+const PA_ZINC = "#7d8a96";
+const PA_ZINC_DARK = "#66727e";
+const PA_IRON = "#2a2e2c";
+const PA_WINDOW = "#3a4452";
+const PA_SHUTTER = "#e9e4d8";
+const PA_GREEN = "#2f5a44";
+const PA_GREEN_DARK = "#24463a";
+const PA_CHIMNEY = "#b0583e";
+const PA_BARK = "#a49a82";
+const PA_BARK_PATCH = "#d8d0b6";
+const PA_LEAF = "#5c8e3e";
+const PA_LEAF_DARK = "#4a7a34";
+const PA_LEAF_LIGHT = "#74a24c";
+const PA_AWNINGS = ["#b2322c", "#2f6a4a", "#2a4a8a", "#8a2a5a"];
+const PA_GLOBE = "#ffbe6a";
+const PA_GLASS = "#cfe6ee";
+const PA_SHOP_WOOD = "#3a2a20";
+const PA_WOOD = "#7a4c2a";
+const PA_WOOD_DARK = "#5a361e";
+const PA_MIRROR = "#a8c0c8";
+const PA_TILE = "#f0eee6";
+const PA_CLOTH = "#d8312a";
+const PA_ZINC_BAR = "#b8c0c4";
+const PA_STEEL = "#c4ccd2";
+const PA_BLACK = "#24262a";
+const PA_FLAME = "#ffb03a";
+const PA_FLAME_BLUE = "#6ab8ff";
+const PA_CHEF = "#f6f6f2";
+const PA_SKIN = "#e8b894";
+const PA_POSTERS = ["#d83a2a", "#f0c040", "#3a6ad8", "#f2ede0"];
+
+/**
+ * The Haussmann quarter's pieces (`parisprop`, model units, a map px each 1.5 at scale
+ * 100, laid at 100), one mesh each (SPLIT_VARIANTS), their front +y (toward the
+ * street): the variants' bits; a façade section's half length and half depth, its
+ * floors (the ground floor's top, a storey's height, the cornice, the zinc roof's
+ * ridge), a corner rotunda's radius, the gallery's passage (its half width, its glass
+ * vault's springing and top), the restaurant (a wall's half length, its height, its
+ * open bay's half width and height)
+ */
+export const PARIS = {
+  bits: {
+    hauss: 1,
+    cafe: 2,
+    shop: 4,
+    corner: 8,
+    plane: 16,
+    kiosk: 32,
+    morris: 64,
+    lamp: 128,
+    metro: 256,
+    galWall: 512,
+    galRoof: 1024,
+    galPortal: 2048,
+    rWall: 4096,
+    rFront: 8192,
+    rRoof: 16_384,
+    table: 32_768,
+    bar: 65_536,
+    stove: 131_072,
+    chef: 262_144,
+    counter: 524_288,
+    rPass: 1_048_576,
+    ilot: 2_097_152,
+  },
+  section: {
+    half: 20,
+    depth: 12,
+    ground: 9.4,
+    storey: 7.2,
+    cornice: 46,
+    ridge: 55,
+  },
+  corner: { radius: 18 },
+  gallery: { half: 29.3, spring: 24, top: 33, length: 20 },
+  resto: { half: 10, height: 24, bay: 27, bayTop: 17, wide: 50, deep: 50.7 },
+} as const;
+
+/**
+ * A Haussmann façade section along x (± half), its front +y: the ground floor (a
+ * carriage door, a café under its awning or shops), five storeys of tall windows
+ * with their shutters (lit at night), the wrought-iron balconies running along the
+ * second and the fifth, the cornice, the zinc mansard and its dormers, two chimneys;
+ * its back on the courtyard plain. `far`: the walls, the roof and a few windows
+ */
+function parisSection(
+  b: LowPolyBuilder,
+  ground: "door" | "cafe" | "shop",
+  far: boolean
+) {
+  const { half, depth, ground: g, storey, cornice, ridge } = PARIS.section;
+  b.box([0, 0, -3], half * 2, depth * 2, cornice + 3, 0, PA_STONE);
+  // (the mansard: zinc leaning in from the cornice, its flat top, its back)
+  quad(
+    b,
+    [-half, depth + 0.4, cornice],
+    [half, depth + 0.4, cornice],
+    [half, depth - 6, ridge],
+    [-half, depth - 6, ridge],
+    PA_ZINC,
+    false,
+    true
+  );
+  quad(
+    b,
+    [-half, depth - 6, ridge],
+    [half, depth - 6, ridge],
+    [half, -depth + 4, ridge],
+    [-half, -depth + 4, ridge],
+    PA_ZINC_DARK
+  );
+  quad(
+    b,
+    [half, -depth - 0.2, cornice],
+    [-half, -depth - 0.2, cornice],
+    [-half, -depth + 4, ridge],
+    [half, -depth + 4, ridge],
+    PA_ZINC,
+    false,
+    true
+  );
+  for (const x of [-half, half]) {
+    b.tri(
+      [x, depth + 0.4, cornice],
+      [x, depth - 6, ridge],
+      [x, -depth + 4, ridge],
+      PA_ZINC_DARK,
+      true
+    );
+    b.tri(
+      [x, depth + 0.4, cornice],
+      [x, -depth + 4, ridge],
+      [x, -depth - 0.2, cornice],
+      PA_ZINC_DARK,
+      true
+    );
+  }
+  // (the windows: five a storey, the second's and the fifth's behind a balcony)
+  const xs = [-16, -8, 0, 8, 16];
+  for (let f = 0; f < 5; f++) {
+    const z = g + 1.4 + f * storey;
+    xs.forEach((x, k) => {
+      if (far && (k % 2 || f % 2)) {
+        return;
+      }
+      lampPanel(
+        b,
+        f * 5 + k + 60,
+        half,
+        depth,
+        "front",
+        x,
+        2.6,
+        z,
+        z + storey * 0.66,
+        PA_WINDOW,
+        0.15
+      );
+      if (!far) {
+        for (const s of [-1, 1]) {
+          panel(
+            b,
+            half,
+            depth,
+            "front",
+            x + s * 2.1,
+            1.1,
+            z,
+            z + storey * 0.66,
+            PA_SHUTTER,
+            false,
+            0.1
+          );
+        }
+      }
+    });
+  }
+  if (far) {
+    return;
+  }
+  // (the stone bands: over the ground floor, under the cornice)
+  b.box([0, depth + 0.4, g], half * 2, 1.2, 1, 0, PA_STONE_SHADE);
+  b.box([0, depth + 0.6, cornice - 1.4], half * 2, 1.6, 1.4, 0, PA_STONE_SHADE);
+  // (the balconies running along the second and the fifth storeys)
+  for (const f of [1, 4]) {
+    const z = g + 1.4 + f * storey - 0.6;
+    b.box([0, depth + 1.2, z], half * 2, 2.4, 0.5, 0, PA_STONE_SHADE);
+    quad(
+      b,
+      [-half, depth + 2.4, z + 0.5],
+      [half, depth + 2.4, z + 0.5],
+      [half, depth + 2.4, z + 2.4],
+      [-half, depth + 2.4, z + 2.4],
+      PA_IRON,
+      false,
+      true
+    );
+  }
+  // (the dormers in the zinc, lit at night; two chimneys)
+  for (const x of [-12, 0, 12]) {
+    b.box([x, depth - 2.6, cornice + 1], 3.6, 3, 4.4, 0, PA_ZINC_DARK);
+    lamp(b, x + 90, () =>
+      quad(
+        b,
+        [x - 1.1, depth - 1.0, cornice + 1.6],
+        [x + 1.1, depth - 1.0, cornice + 1.6],
+        [x + 1.1, depth - 1.0, cornice + 4.4],
+        [x - 1.1, depth - 1.0, cornice + 4.4],
+        PA_WINDOW
+      )
+    );
+  }
+  for (const x of [-half + 2, half - 2]) {
+    b.box([x, -2, ridge - 0.5], 3, 6, 4, 0, PA_CHIMNEY);
+  }
+  // (the back on the courtyard: a few windows)
+  for (let f = 0; f < 5; f++) {
+    panel(
+      b,
+      half,
+      depth,
+      "back",
+      0,
+      30,
+      g + 1.4 + f * storey,
+      g + 4.6 + f * storey,
+      PA_WINDOW,
+      false,
+      0.15
+    );
+  }
+  // (the ground floor)
+  if (ground === "door") {
+    panel(b, half, depth, "front", 0, 6, -1, 7.6, PA_GREEN_DARK, false, 0.2);
+    for (const x of [-12, 12]) {
+      lampPanel(b, x + 120, half, depth, "front", x, 6, 1.5, 7, PA_WINDOW, 0.2);
+    }
+  } else {
+    const color = ground === "cafe" ? PA_AWNINGS[0] : PA_AWNINGS[1];
+    panel(
+      b,
+      half,
+      depth,
+      "front",
+      0,
+      half * 2 - 2,
+      -1,
+      7.8,
+      PA_SHOP_WOOD,
+      false,
+      0.15
+    );
+    panel(b, half, depth, "front", -8, 14, 0.5, 6.8, SHOP_GLASS, true, 0.25);
+    panel(b, half, depth, "front", 9, 12, 0.5, 6.8, SHOP_GLASS, true, 0.25);
+    awning(b, -half + 1, half - 1, depth, 8.6, 4.5, 6.4, 8, color, "#f3eee2");
+    if (ground === "cafe") {
+      panel(b, half, depth, "front", 0, 16, 8.7, 9.4, LIT_WARM, true, 0.5);
+    }
+  }
+}
+
+/**
+ * A corner rotunda: an eight-sided tower of the same storeys, its windows, its
+ * balconies, its zinc dome and lantern
+ */
+function parisCorner(b: LowPolyBuilder, far: boolean) {
+  const r = PARIS.corner.radius;
+  const { ground: g, storey, cornice } = PARIS.section;
+  column(b, -3, cornice, r, r, 8, PA_STONE, PA_STONE);
+  const ring = (z: number, rr: number) =>
+    Array.from({ length: 8 }, (_, i): Vec => {
+      const a = Math.PI / 2 + ((i + 0.5) / 8) * Math.PI * 2;
+      return [Math.cos(a) * rr, Math.sin(a) * rr, z];
+    });
+  // (its dome: zinc rings up to a lantern)
+  const rings = [
+    ring(cornice, r + 0.4),
+    ring(cornice + 6, r * 0.75),
+    ring(cornice + 10, r * 0.4),
+  ];
+  for (let k = 0; k + 1 < rings.length; k++) {
+    for (let i = 0; i < 8; i++) {
+      const j = (i + 1) % 8;
+      quad(
+        b,
+        rings[k][i],
+        rings[k][j],
+        rings[k + 1][j],
+        rings[k + 1][i],
+        k ? PA_ZINC_DARK : PA_ZINC
+      );
+    }
+  }
+  b.prism([0, 0, cornice + 10], [0, 0, cornice + 14], 2, 1.6, 6, PA_ZINC_DARK);
+  b.prism([0, 0, cornice + 14], [0, 0, cornice + 17], 0.4, 0.1, 4, VL_GOLD);
+  // (the windows on its five front faces, lit at night)
+  for (let f = 0; f < (far ? 5 : 6); f += far ? 2 : 1) {
+    const z0 = f === 0 ? 1 : g + 1.4 + (f - 1) * storey;
+    const z1 = f === 0 ? 7 : z0 + storey * 0.66;
+    for (let i = 2; i < 7; i++) {
+      const a0 = Math.PI / 2 + ((i + 0.5) / 8) * Math.PI * 2;
+      const a1 = a0 + (Math.PI * 2) / 8;
+      const m = (a0 + a1) / 2;
+      const w = 0.22;
+      const p0: Vec = [
+        Math.cos(m - w) * (r + 0.15),
+        Math.sin(m - w) * (r + 0.15),
+        z0,
+      ];
+      const p1: Vec = [
+        Math.cos(m + w) * (r + 0.15),
+        Math.sin(m + w) * (r + 0.15),
+        z0,
+      ];
+      lamp(b, f * 8 + i + 200, () =>
+        quad(
+          b,
+          p1,
+          p0,
+          [p0[0], p0[1], z1],
+          [p1[0], p1[1], z1],
+          f === 0 ? SHOP_GLASS : PA_WINDOW
+        )
+      );
+    }
+  }
+  if (!far) {
+    for (const f of [1, 4]) {
+      const z = g + 1.4 + f * storey - 0.6;
+      column(b, z, z + 0.5, r + 2, r + 2, 8, PA_STONE_SHADE);
+      const top = ring(z + 2.4, r + 2);
+      const low = ring(z + 0.5, r + 2);
+      for (let i = 0; i < 8; i++) {
+        const j = (i + 1) % 8;
+        quad(b, low[i], low[j], top[j], top[i], PA_IRON, false, true);
+      }
+    }
+  }
+}
+
+/** A plane tree: its mottled trunk, its broad crown of a few clumps */
+function parisPlane(b: LowPolyBuilder) {
+  column(b, 0, 16, 1.1, 0.8, 6, PA_BARK);
+  for (const [z, a] of [
+    [3, 0],
+    [7, 2],
+    [11, 4],
+  ] as const) {
+    const x = Math.cos(a) * 1.0;
+    const y = Math.sin(a) * 1.0;
+    b.blob([x, y, z], 0.5, 1.2, PA_BARK_PATCH, 0.1);
+  }
+  b.prism([0, 0, 14], [3.5, 1, 22], 0.6, 0.4, 5, PA_BARK);
+  b.prism([0, 0, 14], [-3, -1.5, 21], 0.6, 0.4, 5, PA_BARK);
+  b.blob([0, 0, 27], 11, 8, PA_LEAF, 0.18);
+  b.blob([5, 2, 24], 7, 5.5, PA_LEAF_DARK, 0.2);
+  b.blob([-5, -2, 25], 7.5, 5.5, PA_LEAF_LIGHT, 0.2);
+  b.blob([1, -4, 31], 6, 4.5, PA_LEAF_LIGHT, 0.2);
+}
+
+/** A newspaper kiosk: its green panels, its dome roof and finial, its papers */
+function parisKiosk(b: LowPolyBuilder) {
+  b.box([0, 0, 0], 6, 4, 5.4, 0, PA_GREEN);
+  b.box([0, 0, 5.4], 7, 5, 0.5, 0, PA_GREEN_DARK);
+  b.pyramid([0, 0, 5.9], 6.2, 2.2, 0, PA_GREEN_DARK);
+  b.prism([0, 0, 8], [0, 0, 9.4], 0.3, 0.1, 4, VL_GOLD);
+  panel(b, 3, 2, "front", 0, 4.6, 1.2, 4.4, LIT_WARM, true, 0.15);
+  for (let k = 0; k < 4; k++) {
+    panel(
+      b,
+      3,
+      2,
+      "front",
+      -1.8 + k * 1.2,
+      0.9,
+      2,
+      3.6,
+      PA_POSTERS[k],
+      false,
+      0.3
+    );
+  }
+}
+
+/** A Morris column: its posters round it, its green dome cap */
+function parisMorris(b: LowPolyBuilder) {
+  column(b, 0, 1, 2.6, 2.6, 8, PA_GREEN_DARK);
+  column(b, 1, 8, 2.2, 2.2, 8, PA_POSTERS[3]);
+  for (let k = 0; k < 4; k++) {
+    const a = (k / 4) * Math.PI * 2 + 0.4;
+    const x = Math.cos(a) * 2.25;
+    const y = Math.sin(a) * 2.25;
+    const tx = -Math.sin(a) * 0.9;
+    const ty = Math.cos(a) * 0.9;
+    quad(
+      b,
+      [x - tx, y - ty, 2.2],
+      [x + tx, y + ty, 2.2],
+      [x + tx, y + ty, 6.6],
+      [x - tx, y - ty, 6.6],
+      PA_POSTERS[k],
+      false,
+      true
+    );
+  }
+  column(b, 8, 8.6, 2.7, 2.7, 8, PA_GREEN);
+  column(b, 8.6, 10.4, 2.4, 0.4, 8, PA_GREEN);
+}
+
+/** A Paris street lamp: its fluted green pole, its lantern lit at night */
+function parisLamp(b: LowPolyBuilder) {
+  b.prism([0, 0, 0], [0, 0, 1.4], 0.9, 0.7, 6, PA_GREEN_DARK);
+  b.prism([0, 0, 1.4], [0, 0, 12], 0.4, 0.25, 6, PA_GREEN_DARK);
+  b.prism([0, 0, 12], [0, 0, 14.2], 0.9, 1.3, 6, PA_GLOBE);
+  b.pyramid([0, 0, 14.2], 2.8, 1.2, 0, PA_GREEN_DARK);
+  b.blob([0, 0, 13.1], 1.0, 1.0, PA_GLOBE, 0.05, true);
+}
+
+/** A Guimard metro entrance: its green railings, its two stems and orange globes */
+function parisMetro(b: LowPolyBuilder) {
+  for (const x of [-3, 3]) {
+    b.box([x, 0, 0], 0.3, 10, 2.2, 0, PA_GREEN);
+  }
+  b.box([0, -5, 0], 6.3, 0.3, 2.2, 0, PA_GREEN);
+  quad(
+    b,
+    [-2.8, 4.8, 0.05],
+    [2.8, 4.8, 0.05],
+    [2.8, -4.8, 0.05],
+    [-2.8, -4.8, 0.05],
+    PA_BLACK
+  );
+  for (const x of [-3, 3]) {
+    b.prism([x, 4.6, 0], [x * 0.9, 4.6, 6.5], 0.3, 0.25, 5, PA_GREEN);
+    b.prism([x * 0.9, 4.6, 6.5], [x * 0.6, 4.6, 7.6], 0.25, 0.2, 5, PA_GREEN);
+    b.blob([x * 0.6, 4.9, 7.3], 0.6, 0.8, "#ff7a2a", 0.05, true);
+  }
+  b.box([0, 4.6, 6.2], 5.4, 0.3, 1.2, 0, PA_GREEN);
+  quad(
+    b,
+    [-2.4, 4.8, 6.4],
+    [2.4, 4.8, 6.4],
+    [2.4, 4.8, 7.2],
+    [-2.4, 4.8, 7.2],
+    "#f2d68a",
+    true
+  );
+}
+
+/**
+ * A shopfront of the gallery along x (± 10), its front +y into the passage: the
+ * lit shop window in its wooden frame, its sign band, the arcade of the floor above,
+ * the cornice under the glass vault
+ */
+function parisGalleryWall(b: LowPolyBuilder) {
+  // (its back fills up to the storeys above, 16 units behind)
+  b.box([0, -8, 0], 20, 16, PARIS.gallery.spring + 2, 0, PA_STONE);
+  panel(b, 10, 0, "front", 0, 19, 0, 11, PA_SHOP_WOOD, false, 0.05);
+  panel(b, 10, 0, "front", -1.5, 13, 1, 9.4, SHOP_GLASS, true, 0.1);
+  panel(b, 10, 0, "front", 7, 3.2, 0, 8.8, PA_WOOD_DARK, false, 0.1);
+  panel(b, 10, 0, "front", 0, 18, 9.8, 11, VL_GOLD, false, 0.12);
+  for (const x of [-5, 5]) {
+    panel(b, 10, 0, "front", x, 5.6, 13, 20, PA_WINDOW, false, 0.06);
+    lampPanel(b, x + 300, 10, 0, "front", x, 4.4, 13.6, 19.2, PA_WINDOW, 0.1);
+  }
+  b.box([0, 0.6, PARIS.gallery.spring], 20, 1.4, 1.2, 0, PA_STONE_SHADE);
+  for (const x of [-10, 10]) {
+    b.box([x, 0.4, 0], 1.2, 0.8, PARIS.gallery.spring, 0, PA_STONE_SHADE);
+  }
+}
+
+/**
+ * A bay of the gallery's glass vault, across the passage (x ± half) and along it (y ±
+ * length): its arched glass, its iron ribs, the walls' tops it rests on
+ */
+function parisGalleryRoof(b: LowPolyBuilder, far: boolean) {
+  const { half, spring, top, length } = PARIS.gallery;
+  const n = 6;
+  const arc = Array.from({ length: n + 1 }, (_, i): [number, number] => {
+    const t = (i / n) * Math.PI;
+    return [-Math.cos(t) * half, spring + Math.sin(t) * (top - spring)];
+  });
+  for (let i = 0; i < n; i++) {
+    const [x0, z0] = arc[i];
+    const [x1, z1] = arc[i + 1];
+    quad(
+      b,
+      [x0, -length, z0],
+      [x1, -length, z1],
+      [x1, length, z1],
+      [x0, length, z0],
+      PA_GLASS,
+      false,
+      true
+    );
+  }
+  if (far) {
+    return;
+  }
+  for (const y of [-length + 0.5, 0, length - 0.5]) {
+    for (let i = 0; i < n; i++) {
+      const [x0, z0] = arc[i];
+      const [x1, z1] = arc[i + 1];
+      quad(
+        b,
+        [x0, y - 0.3, z0 - 0.4],
+        [x1, y - 0.3, z1 - 0.4],
+        [x1, y - 0.3, z1 + 0.2],
+        [x0, y - 0.3, z0 + 0.2],
+        PA_IRON,
+        false,
+        true
+      );
+    }
+  }
+  b.box([0, 0, top - 0.2], 1, length * 2, 0.6, 0, PA_IRON);
+  // (a hanging lantern in the middle, lit)
+  b.prism([0, 0, top - 4], [0, 0, top], 0.1, 0.1, 3, PA_IRON);
+  b.blob([0, 0, top - 4.8], 1.0, 1.2, PA_GLOBE, 0.05, true);
+}
+
+/**
+ * A portal of the gallery across its passage (x along the façade, ± 69 with its two
+ * wings), its front +y outward: the arch over the passage (± half, the track goes
+ * through), the gilded sign, the pediment, the wings' storeys and the zinc roof
+ */
+function parisGalleryPortal(b: LowPolyBuilder, far: boolean) {
+  const { half } = PARIS.gallery;
+  const wide = 69;
+  const { cornice, ridge, storey } = PARIS.section;
+  const open = 24;
+  // (the two wings' façades, from the ground; the band over the arch)
+  for (const s of [-1, 1]) {
+    const x0 = s * (half + 0.5);
+    const xc = (x0 + s * wide) / 2;
+    b.box([xc, 0, -3], Math.abs(s * wide - x0), 3, cornice + 3, 0, PA_STONE);
+  }
+  b.box([0, 0, open], half * 2 + 1, 3, cornice - open, 0, PA_STONE);
+  quad(
+    b,
+    [-wide, 1.6, cornice],
+    [wide, 1.6, cornice],
+    [wide, -6, ridge],
+    [-wide, -6, ridge],
+    PA_ZINC,
+    false,
+    true
+  );
+  if (far) {
+    return;
+  }
+  // (the arch: its moulding round the opening, its keystone, the gilded sign)
+  for (const y of [1.6, -1.6]) {
+    quad(
+      b,
+      [-half, y, open],
+      [half, y, open],
+      [half, y, open + 1.6],
+      [-half, y, open + 1.6],
+      PA_STONE_SHADE,
+      false,
+      true
+    );
+  }
+  quad(
+    b,
+    [-16, 1.7, open + 3],
+    [16, 1.7, open + 3],
+    [16, 1.7, open + 7],
+    [-16, 1.7, open + 7],
+    "#1e2a24"
+  );
+  quad(
+    b,
+    [-14, 1.8, open + 3.8],
+    [14, 1.8, open + 3.8],
+    [14, 1.8, open + 6.2],
+    [-14, 1.8, open + 6.2],
+    VL_GOLD,
+    true
+  );
+  for (const s of [-1, 1]) {
+    b.box([s * (half + 1.6), 1.6, 0], 3.2, 1.6, open + 2, 0, PA_STONE_SHADE);
+    // (the wings' windows, lit at night; their shops below)
+    for (let f = 0; f < 5; f++) {
+      const z = PARIS.section.ground + 1.4 + f * storey;
+      for (const k of [0, 1, 2, 3]) {
+        const x = s * (half + 6 + k * 9);
+        lampPanel(
+          b,
+          f * 8 + k + (s > 0 ? 340 : 360),
+          wide,
+          1.5,
+          "front",
+          x,
+          2.6,
+          z,
+          z + storey * 0.66,
+          PA_WINDOW,
+          0.1
+        );
+      }
+    }
+    panel(
+      b,
+      wide,
+      1.5,
+      "front",
+      s * (half + 20),
+      26,
+      0.5,
+      7,
+      SHOP_GLASS,
+      true,
+      0.15
+    );
+  }
+  // (the pediment over the arch)
+  b.tri(
+    [-half - 2, 1.7, cornice - 2],
+    [half + 2, 1.7, cornice - 2],
+    [0, 1.7, cornice + 6],
+    PA_STONE_SHADE,
+    true
+  );
+}
+
+/**
+ * A wall of the restaurant along x (± 10), its front +y outside: cream stone and a
+ * tall lit window outside; inside, wood panelling and a mirror
+ */
+function parisRestoWall(b: LowPolyBuilder) {
+  const { half, height } = PARIS.resto;
+  b.box([0, 0, -3], half * 2, 3, height + 3, 0, PA_STONE);
+  b.box([0, 0, height], half * 2 + 0.6, 3.6, 1.2, 0, PA_STONE_SHADE);
+  lampPanel(b, 400, half, 1.5, "front", 0, 8, 3, 17, PA_WINDOW, 0.1);
+  panel(b, half, 1.5, "back", 0, half * 2, 0, 7, PA_WOOD, false, 0.08);
+  panel(b, half, 1.5, "back", 0, 12, 8, 17, PA_MIRROR, false, 0.1);
+  panel(b, half, 1.5, "back", 0, half * 2, 7, 8, PA_WOOD_DARK, false, 0.12);
+}
+
+/**
+ * The restaurant's front (or its back door) along x (± wide), its front +y outside:
+ * the open bay in the middle (± bay, the track goes through), its red awning and the
+ * lit sign « Chez Pepper » above, the tall windows each side. `pass`: the partition
+ * between the room and the kitchen instead (white tiles, the pass and its plates)
+ */
+function parisRestoFront(b: LowPolyBuilder, pass: boolean) {
+  const { height, bay, bayTop, wide } = PARIS.resto;
+  for (const s of [-1, 1]) {
+    const x0 = s * bay;
+    b.box(
+      [(x0 + s * wide) / 2, 0, -3],
+      wide - bay,
+      3,
+      height + 3,
+      0,
+      pass ? PA_TILE : PA_STONE
+    );
+  }
+  b.box(
+    [0, 0, bayTop],
+    bay * 2,
+    3,
+    height - bayTop,
+    0,
+    pass ? PA_TILE : PA_STONE
+  );
+  if (pass) {
+    // (the pass over the bay: a shelf, the plates, the heat lamps)
+    b.box([0, 0, bayTop - 0.8], bay * 2, 4, 0.8, 0, PA_STEEL);
+    for (let k = 0; k < 8; k++) {
+      b.prism(
+        [-14 + k * 4, 0, bayTop],
+        [-14 + k * 4, 0, bayTop + 0.3],
+        0.9,
+        0.9,
+        6,
+        PA_TILE
+      );
+    }
+    for (const x of [-12, 0, 12]) {
+      b.box([x, 0, bayTop + 3], 3, 1, 0.6, 0, PA_FLAME);
+    }
+    // (the wood wainscot each side of the bay, never across it: the track goes through)
+    for (const s of [-1, 1]) {
+      const u = (s * (bay + wide)) / 2;
+      panel(b, wide, 1.5, "back", u, wide - bay, 0, 8, PA_WOOD, false, 0.08);
+    }
+    return;
+  }
+  // (the stone pillars of the bay, the awning, the sign)
+  for (const s of [-1, 1]) {
+    b.box([s * (bay + 1), 1.6, 0], 2.4, 1.6, bayTop, 0, PA_STONE_SHADE);
+    for (const x of [bay + 7, bay + 16]) {
+      lampPanel(
+        b,
+        x + s * 50 + 420,
+        wide,
+        1.5,
+        "front",
+        s * x,
+        5.4,
+        2,
+        15,
+        PA_WINDOW,
+        0.1
+      );
+    }
+  }
+  awning(
+    b,
+    -bay,
+    bay,
+    1.5,
+    bayTop + 0.2,
+    6,
+    bayTop - 2.6,
+    10,
+    PA_CLOTH,
+    "#f3eee2"
+  );
+  quad(
+    b,
+    [-15, 1.8, bayTop + 2],
+    [15, 1.8, bayTop + 2],
+    [15, 1.8, bayTop + 5.2],
+    [-15, 1.8, bayTop + 5.2],
+    "#1e1a16"
+  );
+  quad(
+    b,
+    [-13, 1.9, bayTop + 2.6],
+    [13, 1.9, bayTop + 2.6],
+    [13, 1.9, bayTop + 4.6],
+    [-13, 1.9, bayTop + 4.6],
+    LIT_WARM,
+    true
+  );
+  // (the room's wood wainscot each side of the bay, never across it)
+  for (const s of [-1, 1]) {
+    const u = (s * (bay + wide)) / 2;
+    panel(b, wide, 1.5, "back", u, wide - bay, 0, 7, PA_WOOD, false, 0.08);
+  }
+}
+
+/**
+ * A bay of the restaurant's roof across it (y ± deep), along x (± 20): the coffered
+ * ceiling seen from inside with its globes lit, the skylight's strip, the zinc above
+ */
+function parisRestoRoof(b: LowPolyBuilder, far: boolean) {
+  const { height, deep } = PARIS.resto;
+  const hx = 20;
+  quad(
+    b,
+    [-hx, -deep, height + 1.2],
+    [hx, -deep, height + 1.2],
+    [hx, -8, height + 5],
+    [-hx, -8, height + 5],
+    PA_ZINC,
+    false,
+    true
+  );
+  quad(
+    b,
+    [-hx, deep, height + 1.2],
+    [-hx, 8, height + 5],
+    [hx, 8, height + 5],
+    [hx, deep, height + 1.2],
+    PA_ZINC,
+    false,
+    true
+  );
+  quad(
+    b,
+    [-hx, -8, height + 5],
+    [hx, -8, height + 5],
+    [hx, 8, height + 5],
+    [-hx, 8, height + 5],
+    PA_GLASS,
+    false,
+    true
+  );
+  if (far) {
+    return;
+  }
+  // (the ceiling under it, dark wood, seen from below)
+  quad(
+    b,
+    [hx, -deep, height],
+    [-hx, -deep, height],
+    [-hx, -8, height],
+    [hx, -8, height],
+    PA_WOOD_DARK
+  );
+  quad(
+    b,
+    [hx, 8, height],
+    [-hx, 8, height],
+    [-hx, deep, height],
+    [hx, deep, height],
+    PA_WOOD_DARK
+  );
+  for (const y of [-30, 30]) {
+    for (const x of [-10, 10]) {
+      b.prism([x, y, height - 3], [x, y, height], 0.1, 0.1, 3, PA_IRON);
+      b.blob([x, y, height - 3.6], 1.0, 1.0, PA_GLOBE, 0.05, true);
+    }
+  }
+}
+
+/** A bistro table, its red and white cloth, two bentwood chairs */
+function parisTable(b: LowPolyBuilder) {
+  b.prism([0, 0, 0], [0, 0, 1.7], 0.15, 0.15, 4, PA_IRON);
+  column(b, 1.7, 1.85, 1.3, 1.3, 8, PA_CLOTH, "#f2ece0");
+  for (const s of [-1, 1]) {
+    b.box([s * 2.1, 0, 1.1], 1.2, 1.2, 0.2, 0, PA_WOOD);
+    b.box([s * 2.6, 0, 1.1], 0.2, 1.2, 1.8, 0, PA_WOOD);
+    for (const y of [-0.5, 0.5]) {
+      b.box([s * 2.1, y, 0], 0.15, 0.15, 1.1, 0, PA_WOOD_DARK);
+    }
+  }
+  b.prism([0.4, 0.2, 1.85], [0.4, 0.2, 2.5], 0.25, 0.2, 5, "#7a1a2a");
+}
+
+/** The zinc counter along x (± 14), the bottles and the mirror behind it (-y) */
+function parisBar(b: LowPolyBuilder) {
+  b.box([0, 0, 0], 28, 3, 2.4, 0, PA_WOOD_DARK);
+  b.box([0, 0, 2.4], 29, 3.6, 0.3, 0, PA_ZINC_BAR);
+  b.box([0, -2.4, 0], 28, 0.6, 9, 0, PA_WOOD);
+  quad(
+    b,
+    [-12, -2.05, 4],
+    [12, -2.05, 4],
+    [12, -2.05, 8.4],
+    [-12, -2.05, 8.4],
+    PA_MIRROR
+  );
+  for (let k = 0; k < 10; k++) {
+    b.prism(
+      [-11 + k * 2.4, -1.8, 3.6],
+      [-11 + k * 2.4, -1.8, 4.8],
+      0.3,
+      0.2,
+      4,
+      ["#3a7a3a", "#a83a2a", "#d8b848"][k % 3]
+    );
+  }
+}
+
+/** A cooking range (± 6 along x): its black body, four burners lit, pots, its hood */
+function parisStove(b: LowPolyBuilder) {
+  b.box([0, 0, 0], 12, 7, 2.1, 0, PA_BLACK);
+  b.box([0, 0, 2.1], 12.4, 7.4, 0.2, 0, PA_STEEL);
+  for (const [x, y] of [
+    [-3, -1.6],
+    [3, -1.6],
+    [-3, 1.6],
+    [3, 1.6],
+  ] as const) {
+    b.prism(
+      [x, y, 2.3],
+      [x, y, 2.45],
+      1.0,
+      1.0,
+      6,
+      PA_FLAME_BLUE,
+      PA_FLAME_BLUE
+    );
+  }
+  b.prism([-3, -1.6, 2.45], [-3, -1.6, 3.8], 1.2, 1.2, 8, PA_STEEL);
+  b.prism([3, 1.6, 2.45], [3, 1.6, 3.2], 1.4, 1.4, 8, "#c87a3a");
+  b.blob([3, -1.6, 3.0], 0.9, 0.9, PA_FLAME, 0.2, true);
+  // (the hood, on the wall behind)
+  b.box([0, -2.6, 6], 13, 4, 1.4, 0, PA_STEEL);
+  b.box([0, -3.6, 7.4], 6, 2, 8, 0, PA_STEEL);
+}
+
+/** A cook in his white jacket and his toque, a ladle in his hand */
+function parisChef(b: LowPolyBuilder) {
+  for (const x of [-0.35, 0.35]) {
+    b.prism([x, 0, 0], [x, 0, 1.3], 0.22, 0.2, 5, "#2a2a30");
+  }
+  b.prism([0, 0, 1.2], [0, 0, 2.5], 0.62, 0.5, 6, PA_CHEF);
+  b.prism([0, 0.25, 1.2], [0, 0.3, 2.2], 0.5, 0.4, 5, "#f0f0f0");
+  b.blob([0, 0, 2.85], 0.38, 0.42, PA_SKIN, 0.05);
+  b.prism([0, 0, 3.15], [0, 0, 3.75], 0.36, 0.48, 8, PA_CHEF);
+  b.prism([0.55, 0.2, 2.3], [0.8, 0.7, 1.8], 0.15, 0.13, 4, PA_CHEF);
+  b.prism([0.8, 0.7, 1.8], [0.9, 1.0, 2.6], 0.06, 0.06, 3, PA_STEEL);
+  b.prism([-0.55, 0.1, 2.3], [-0.7, 0.3, 1.6], 0.15, 0.13, 4, PA_CHEF);
+}
+
+/** A steel worktop (± 8 along x): its chopping boards, vegetables, a stack of plates */
+function parisCounter(b: LowPolyBuilder) {
+  b.box([0, 0, 0], 16, 6, 2.1, 0, PA_STEEL);
+  b.box([-4, 0, 2.1], 4, 2.6, 0.2, 0, "#c89a62");
+  b.blob([-3.4, 0.4, 2.6], 0.5, 0.4, "#d83a2a", 0.2);
+  b.blob([-4.6, -0.4, 2.6], 0.5, 0.4, "#5aa03a", 0.2);
+  b.prism([4, 0, 2.1], [4, 0, 3.4], 1.1, 1.1, 8, PA_TILE);
+  b.blob([1, 1.4, 2.6], 0.7, 0.5, "#f0a030", 0.2);
+}
+
+/** An island's roofs (± 21): its walls, its zinc hips, a chimney (seen from above) */
+function parisIlot(b: LowPolyBuilder) {
+  const h = 21;
+  const { cornice, ridge } = PARIS.section;
+  b.box([0, 0, -3], h * 2, h * 2, cornice + 3, 0, PA_STONE_BACK);
+  b.pyramid([0, 0, cornice], h * 2, ridge - cornice, 0, PA_ZINC);
+  b.box([6, -4, cornice + 2], 2.4, 5, ridge - cornice, 0, PA_CHIMNEY);
+}
+
+/** The Haussmann quarter's pieces by their bits (`far`: plainer, the small not drawn) */
+function parisPropParts(b: LowPolyBuilder, part: PropPart, far = false) {
+  const bits = PARIS.bits;
+  part(bits.hauss, 1, 0, () => parisSection(b, "door", far));
+  part(bits.cafe, 1, 0, () => parisSection(b, "cafe", far));
+  part(bits.shop, 1, 0, () => parisSection(b, "shop", far));
+  part(bits.corner, 1, 0, () => parisCorner(b, far));
+  part(bits.galRoof, 1, 0, () => parisGalleryRoof(b, far));
+  part(bits.galPortal, 1, 0, () => parisGalleryPortal(b, far));
+  part(bits.rRoof, 1, 0, () => parisRestoRoof(b, far));
+  part(bits.ilot, 1, 0, () => parisIlot(b));
+  if (far) {
+    return;
+  }
+  part(bits.plane, 1, 0, () => parisPlane(b));
+  part(bits.kiosk, 1, 0, () => parisKiosk(b));
+  part(bits.morris, 1, 0, () => parisMorris(b));
+  part(bits.lamp, 1, 0, () => parisLamp(b));
+  part(bits.metro, 1, 0, () => parisMetro(b));
+  part(bits.galWall, 1, 0, () => parisGalleryWall(b));
+  part(bits.rWall, 1, 0, () => parisRestoWall(b));
+  part(bits.rFront, 1, 0, () => parisRestoFront(b, false));
+  part(bits.rPass, 1, 0, () => parisRestoFront(b, true));
+  part(bits.table, 1, 0, () => parisTable(b));
+  part(bits.bar, 1, 0, () => parisBar(b));
+  part(bits.stove, 1, 0, () => parisStove(b));
+  part(bits.chef, 1, 0, () => parisChef(b));
+  part(bits.counter, 1, 0, () => parisCounter(b));
+}
+
 /**
  * Lava Works' big factory pieces (`lavaworks`, model units, a map px each 1.5 at scale
  * 100), one mesh each (SPLIT_VARIANTS), their front +y: the variants' bits; the tall
@@ -22759,6 +24314,9 @@ export const SPLIT_VARIANTS: Record<string, readonly number[]> = {
   // (la Mine de cristaux : chaque pièce sa hauteur, ses quelques centaines de
   // triangles ; le plafond, une dalle de 128 px chacune)
   mineprop: Object.values(MINE.bits),
+  // (Retro City, la Visite Urbaine : chaque pièce sa hauteur)
+  villeprop: Object.values(VILLE.bits),
+  parisprop: Object.values(PARIS.bits),
   // (the hot springs' steam, highlands_west.py: its own meshes, not run by each of
   // Gorge rouage's plumes; LOOSE_VARIANTS)
   gorgesteam: [

@@ -43,6 +43,8 @@ const CLOSED_RACES = new Set([
   "mushroom-forest",
   "toxic-lab",
   "crystal-mine",
+  "city",
+  "urban-tour",
 ]);
 
 /** Les boîtes (x0, y0, x1, y1) des circuits fermés de races.json */

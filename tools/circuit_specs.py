@@ -59,17 +59,8 @@ SPECS = [
         "id": "tina", "name": "Circuit Tina", "theme": "tina", "kind": "open",
         "built_by": "tools/tina_map.py",
     },
-    {
-        "id": "urban-tour", "name": "Visite Urbaine", "theme": "urban", "kind": "walls",
-        "half": 50, "sky": "#e08a4a",
-        "centerline": [(5, 5), (25, 5), (25, 13), (35, 13), (35, 35), (20, 35), (20, 22),
-                       (5, 22)],
-        "track_crop": (0.3, 0.75, 0.7, 1),
-        "regions": [{"rect": (17 * T, 18 * T, 40 * T, 40 * T), "track": "track2",
-                     "facade": "wall2"}],
-        "lamp": lamp("lamp"),
-        "lighting": night(0.7, "#d0a080", "#ffd08a", sky=0.8),
-    },
+    # (« Visite Urbaine » : courue dans son quartier haussmannien sur l'île depuis
+    # 2026-12-22, tools/hub/visite_urbaine.py ; sa carte à part supprimée)
     {
         "id": "illusions", "name": "Route des illusions", "theme": "illusions", "kind": "open",
         "off": "void", "half": 48, "sky": "#1a0a2a",

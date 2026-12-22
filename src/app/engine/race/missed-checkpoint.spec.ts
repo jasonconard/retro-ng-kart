@@ -13,11 +13,9 @@ const CIRCUITS = [
   "ninja-maze",
   "tina",
   "harbour",
-  "city",
   "soup-forest",
   "valhalla",
   "volcano-jungle",
-  "urban-tour",
   "alien-ship",
   "lava-works",
   "illusions",
@@ -469,12 +467,9 @@ describe("a missed checkpoint: the races' rule", () => {
     expect(problems).toEqual([]);
   }, 120_000);
 
-  it("Frost Peak's hairpins (checkpoints 4 and 6) and Retro City's corner (checkpoint 1): driven in order anywhere across the road, their lines over one stretch only", async () => {
+  it("Frost Peak's hairpins (checkpoints 4 and 6): driven in order anywhere across the road, their lines over one stretch only", async () => {
     const problems: string[] = [];
-    for (const [id, gates] of [
-      ["frost-peak", [4, 6]],
-      ["city", [1]],
-    ] as const) {
+    for (const [id, gates] of [["frost-peak", [4, 6]]] as const) {
       const circuit = await loadCircuit(id);
       const line = computeRacingLine(circuit.mapGrounds, circuit.checkpoints);
       // (up to the inside edge of the hairpin, of the corner: round the old lines' end)

@@ -85,6 +85,8 @@ import gala_palace
 import mushroom_forest
 import toxic_lab
 import crystal_mine
+import retro_city
+import visite_urbaine
 from bamboo_grove import decal as grove_decal, light as grove_light, plan as plan_grove
 from hint_steles import place_hint_steles
 from dino_egg import place_dino_egg
@@ -1617,7 +1619,13 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               # (la Mine de cristaux : les dalles du plafond de la caverne, le portique,
               # l'arche, les grues, les lanternes, les stalagmites, le cadre de la
               # bouche : variantes, crystal_mine.py)
-              "mineprop"]
+              "mineprop",
+              # (Retro City : les tours, la grille du parc, les plots, les barrières,
+              # le métro, les enseignes, les taxis : variantes, retro_city.py)
+              "villeprop",
+              # (la Visite Urbaine : les façades haussmanniennes, les platanes, le
+              # mobilier, la galerie, le restaurant : variantes, visite_urbaine.py)
+              "parisprop"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -1676,7 +1684,10 @@ LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cables
                   "laboprop",
                   # (la butte de la Mine de cristaux : les dalles de son plafond, vues
                   # du désert ; crystal_mine.py)
-                  "mineprop"]
+                  "mineprop",
+                  # (les tours de Retro City, les façades et les toits de la Visite
+                  # Urbaine, LANDMARK_VARIANTS)
+                  "villeprop", "parisprop"]
 # (of those drawn in variants, the ones of which only some variants stand out: those
 # variants' bits (of their hue), the others left to the props' range)
 LANDMARK_VARIANTS = {"orbitpad": 1, "tourplace": 1, "soupprop": 1, "castlekeep": 1,
@@ -1708,7 +1719,12 @@ LANDMARK_VARIANTS = {"orbitpad": 1, "tourplace": 1, "soupprop": 1, "castlekeep":
                      "laboprop": 1 | 2 | 4,
                      # (crystal_mine.py : les dalles du plafond, le portique ;
                      # hub-props.ts MINE)
-                     "mineprop": 1 | 2 | 4 | 256}
+                     "mineprop": 1 | 2 | 4 | 256,
+                     # (retro_city.py : les cinq sortes de tours ; hub-props.ts VILLE)
+                     "villeprop": 1 | 2 | 4 | 8 | 16,
+                     # (visite_urbaine.py : les façades, les rotondes, la verrière, les
+                     # portails, le toit du restaurant, les îlots ; hub-props.ts PARIS)
+                     "parisprop": 1 | 2 | 4 | 8 | 1024 | 2048 | 16384 | 2097152}
 # The buildings' footprints: half width (model x), half depth (model y), model units
 # (as the engine's SOLID_PROPS); a model's front faces its +y
 FOOTPRINTS = {"tower": (22, 22), "tower2": (20, 20), "block": (26, 18),
@@ -4329,6 +4345,41 @@ def export(data, out_dir, holes=()):
     fin["glow_layers"].append(crystal_mine.light(props, PROP_TYPES, CELL, GLOW_EXPOSURE,
                                                  GLOW_MAX))
     fin["glow_map"], fin["glow_boxes"] = glow_atlas(fin["glow_layers"])
+    # Retro City puis la Visite Urbaine (retro_city.py, visite_urbaine.py : les deux
+    # quartiers de la ville, leurs circuits intégrés dans leurs rues ; en dernier, rien
+    # d'autre ne bouge que leurs domaines et leurs allées) ; les sites de leurs courses
+    # sur leurs lignes de départ (island.json seulement) ; leurs panneaux ; la lumière
+    # de leurs fenêtres, néons et lampadaires
+    quarters = []
+    for k, quarter in enumerate((retro_city, visite_urbaine)):
+        q = quarter.build(fin, hq, attrs, biomes, props, PROP_TYPES, names, all_roads,
+                          CELL, HEIGHT_UNIT, SEED + 10200 + 100 * k)
+        hq, attrs, biomes, props = (q[k] for k in ("hq", "attrs", "biomes", "props"))
+        for pts, half, style in q["ways"]:
+            all_roads.append(pts)
+            road_halves.append(half)
+            road_styles.append(style)
+        for pts in q["hidden"]:
+            fin["road_town"][len(all_roads)] = [[0, crystal_mine.length(pts)]]
+            fin["road_town_paths"][len(all_roads)] = pts
+            all_roads.append(pts)
+            road_halves.append(int(quarter.HALF))
+            road_styles.append("road")
+        circuit_roads = circuit_roads + q["map"]
+        approaches = approaches + [q["door"]]
+        listed_sites = [q["site"] if s["id"] == quarter.ID else s for s in listed_sites]
+        quarters.append(q)
+    props = sign_new_places(
+        fin, names, props, PROP_TYPES, CELL, sign_roads,
+        trails + late_paths, [np.array(cell((x, y))) * CELL for _, _, x, y in SITES],
+        FOOTPRINTS, HUB_PROP_SCALE,
+        len(SITES) + len(SIGN_PLACES) + len(LATE_PLACES) + len(GORGE_PLACES) + 1,
+        [(retro_city.NAME, quarters[0]["door"]),
+         (visite_urbaine.NAME, quarters[1]["door"])], SEED + 10400)
+    for quarter in (retro_city, visite_urbaine):
+        fin["glow_layers"].append(quarter.light(props, PROP_TYPES, CELL, GLOW_EXPOSURE,
+                                                GLOW_MAX))
+    fin["glow_map"], fin["glow_boxes"] = glow_atlas(fin["glow_layers"])
     rcols, rrows = cols // REGION, rows // REGION
     for ry in range(rrows):
         for rx in range(rcols):
@@ -4407,7 +4458,10 @@ def export(data, out_dir, holes=()):
         # (la Mine de cristaux : le sol de sa caverne, ses planches, crystal_mine.py)
         crystal_mine.decals() +
         # (Wukong's bamboo grove's moss and forest floor, bamboo_grove.py: last)
-        ([grove_decal(wukong_grove, SEED + 9102, TRAIL_HALF, TRAIL_COLOR)] if wukong_grove else []), out_dir)
+        ([grove_decal(wukong_grove, SEED + 9102, TRAIL_HALF, TRAIL_COLOR)] if wukong_grove else []) +
+        # (le sol peint de Retro City et de la Visite Urbaine : retro_city.py,
+        # visite_urbaine.py)
+        retro_city.decals() + visite_urbaine.decals(), out_dir)
     # The boost pads on the long empty roads' straights (last: nothing else moves;
     # their ground's height the exported one, boost_pads.py)
     pad_boxes = []
@@ -4447,7 +4501,9 @@ def export(data, out_dir, holes=()):
         # sign_forks_and_gorge)
         "signNames": [name for _, name, _ in SIGN_PLACES + LATE_PLACES + GORGE_PLACES] +
         # (la Mine de cristaux, faite en dernier : crystal_mine.py, sign_new_places)
-        [crystal_mine.NAME],
+        [crystal_mine.NAME] +
+        # (Retro City, la Visite Urbaine : leurs allées, sign_new_places)
+        [retro_city.NAME, visite_urbaine.NAME],
         "spawn": {"x": village["x"], "y": village["y"], "direction": round(direction)},
         "roads": all_roads,
         # The circuits' own ground (their maps, turned)
@@ -4503,7 +4559,8 @@ def export(data, out_dir, holes=()):
         # (les grandes halles sous un toit : pas de pluie, pas de caméra de cinéma ;
         # robot_factory.py)
         "halls": [[int(v) for v in robot_factory.HALL]] + gala["halls"] +
-        champi["halls"] + [toxic_lab.pit()] + mine["halls"],
+        champi["halls"] + [toxic_lab.pit()] + mine["halls"] +
+        quarters[1]["halls"],
         # (les fosses sous le niveau de la mer : la mer n'y est pas dessinée ; la lave
         # d'une autre teinte : le poison du Labo Toxique, toxic_lab.py)
         "pits": [toxic_lab.pit()],

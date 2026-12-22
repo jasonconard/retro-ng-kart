@@ -636,13 +636,16 @@ def island_only(base):
     from mushroom_forest import race_data as mushroom_race
     from toxic_lab import race_data as lab_race
     from crystal_mine import race_data as mine_race
+    from retro_city import race_data as city_race
+    from visite_urbaine import race_data as urban_race
     out = []
     for name, make in (("Cité rouage", gorge_race), ("Lava Works", lava_race),
                        ("Usine de robots", factory_race),
                        ("Soirée de Gala", gala_race),
                        ("Forêt des Champignons", mushroom_race),
                        ("Labo Toxique", lab_race),
-                       ("Mine de cristaux", mine_race)):
+                       ("Mine de cristaux", mine_race),
+                       ("Retro City", city_race), ("Visite Urbaine", urban_race)):
         try:
             out.append(make(base))
         except (AssertionError, OSError) as error:
@@ -713,14 +716,16 @@ def check(base, road, water, cell, circuits=CIRCUITS):
     from mushroom_forest import ID as MUSHROOM_RACE, check as check_mushroom_race
     from toxic_lab import ID as LAB_RACE, check as check_lab_race
     from crystal_mine import ID as MINE_RACE, check as check_mine_race
+    from retro_city import ID as CITY_RACE, check as check_city_race
+    from visite_urbaine import ID as URBAN_RACE, check as check_urban_race
     for check_made in (check_gorge_race, check_lava_race, check_factory_race,
                        check_gala_race, check_mushroom_race, check_lab_race,
-                       check_mine_race):
+                       check_mine_race, check_city_race, check_urban_race):
         more, _ = check_made(base) if circuits is CIRCUITS else ([], "")
         problems += more
     extra = sorted(set(groups) - {spec["id"] for spec in wanted} -
                    {GORGE_RACE, LAVA_RACE, FACTORY_RACE, GALA_RACE,
-                    MUSHROOM_RACE, LAB_RACE, MINE_RACE})
+                    MUSHROOM_RACE, LAB_RACE, MINE_RACE, CITY_RACE, URBAN_RACE})
     if extra:
         problems.append("races.json: %s not raced on the island" % ", ".join(extra))
     return "%d (%s)" % (len(groups), ", ".join(
