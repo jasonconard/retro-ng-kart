@@ -21719,7 +21719,16 @@ export const LABO = {
 const LB_CONCRETE = "#7e847c";
 const LB_CONCRETE_DARK = "#5c625b";
 const LB_CONCRETE_DEEP = "#3d423d";
-const LB_PANEL = "#4a524d";
+/**
+ * The inside of the bunker's walls: the pit's floor's dark green-grey (chunks.ts
+ * PIT_FLOOR, a little lighter), the damp at their foot, the drips, the stains, the seams
+ */
+const LB_PANEL = "#2c342f";
+const LB_PANEL_DAMP = "#222924";
+const LB_DRIP = "#1a201c";
+const LB_TOXIC_STAIN = "#33472b";
+const LB_RUST = "#3b3227";
+const LB_SEAM = "#30383b";
 const LB_STEEL = "#6f7a80";
 const LB_STEEL_DARK = "#4b555b";
 const LB_LIQUID = "#62ff5a";
@@ -21781,19 +21790,72 @@ function laboWall(b: LowPolyBuilder, far: boolean) {
     // (a vent's grille under it)
     b.box([x, thick + 0.15, 7], 6, 0.4, 4, 0, LB_STEEL_DARK);
   }
-  // (inside: the dark panels, their seams)
-  quad(
-    b,
-    [-half, -thick - 0.05, 0],
-    [half, -thick - 0.05, 0],
-    [half, -thick - 0.05, LABO.ceiling.z],
-    [-half, -thick - 0.05, LABO.ceiling.z],
-    LB_PANEL,
-    false,
-    true
-  );
+  // (inside: the dark panels, their seams, their stains)
+  laboWallInside(b, half, -thick - 0.05, LABO.ceiling.z);
+}
+
+/**
+ * The inside of a wall's section over the shaft (the face y, ± half along x, from the
+ * rim up to z): dark green-grey concrete panels as the pit's floor (chunks.ts
+ * PIT_FLOOR), even by day a survival horror's, their steel seams, black drips from
+ * the ceiling, green toxic stains and rust at their foot (two-sided)
+ */
+function laboWallInside(b: LowPolyBuilder, half: number, y: number, z: number) {
+  const face = (
+    x0: number,
+    x1: number,
+    z0: number,
+    z1: number,
+    c: string,
+    at = y
+  ) =>
+    quad(
+      b,
+      [x0, at, z0],
+      [x1, at, z0],
+      [x1, at, z1],
+      [x0, at, z1],
+      c,
+      false,
+      true
+    );
+  face(-half, half, 0, z, LB_PANEL);
+  // (a darker band at the foot, where the damp rises)
+  const out = y - 0.2;
+  const stain = (x0: number, x1: number, z0: number, z1: number, c: string) =>
+    quad(
+      b,
+      [x0, out, z0],
+      [x1, out, z0],
+      [x1, out, z1],
+      [x0, out, z1],
+      c,
+      false,
+      true
+    );
+  face(-half, half, 0, 4, LB_PANEL_DAMP, y - 0.1);
+  // (black drips from the ceiling, their lengths uneven)
+  for (const [x, w, len] of [
+    [-27, 1.6, 9],
+    [-19, 1, 14],
+    [-8, 2.2, 7],
+    [3, 1.2, 12],
+    [12, 1.8, 17],
+    [24, 1, 8],
+  ]) {
+    stain(x, x + w, z - len, z, LB_DRIP);
+  }
+  // (green toxic stains and rust at the foot)
+  for (const [x, w, h, c] of [
+    [-24, 7, 6, LB_TOXIC_STAIN],
+    [-4, 5, 4, LB_RUST],
+    [9, 9, 7, LB_TOXIC_STAIN],
+    [21, 4, 5, LB_RUST],
+  ] as const) {
+    stain(x, x + w, 1, 1 + h, c);
+  }
   for (const x of [-half, -half / 3, half / 3]) {
-    b.box([x + 0.5, -thick - 0.3, 0], 1, 0.5, LABO.ceiling.z, 0, LB_STEEL_DARK);
+    b.box([x + 0.5, y - 0.25, 0], 1, 0.5, z, 0, LB_SEAM);
   }
 }
 
