@@ -118,6 +118,7 @@ from neon_harbour import QUAY as HARBOUR_QUAY, REACH as HARBOUR_REACH, dress_har
 from neon_rooftop import dress_rooftop, spire_light, tower_light
 from ninja_village import dress_ninja_village
 from npcs import place_npcs
+import world_scale
 from quays import lay_quays, quay_shore
 from promenade import lay_promenade
 from orbital_base import dress_orbital
@@ -4425,6 +4426,9 @@ def export(data, out_dir, holes=()):
     platforms = platforms + orbit["platforms"]
     listed_sites = [orbit["site"] if s["id"] == orbital_station.ID else s
                     for s in listed_sites]
+    # La mise à l'échelle (world_scale.py, sa table world_scale.json : les personnages,
+    # les bêtes et le mobilier trop grands ramenés à leur taille ; rien ne bouge)
+    props = world_scale.apply(props, PROP_TYPES)
     rcols, rrows = cols // REGION, rows // REGION
     for ry in range(rrows):
         for rx in range(rcols):

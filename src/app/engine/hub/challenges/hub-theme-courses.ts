@@ -4,6 +4,7 @@ import { LowPolyBuilder, Vec } from "../../world/lowpoly";
 import { VILLAGER, villagerModel } from "../hub-props";
 import type { CarnetRegionId } from "../carnet/carnet-catalog";
 import type { IslandNpc } from "../island";
+import { ADULT } from "../village/village-folk";
 import { CourseGate, forwardOf, gatePosts } from "./challenge-courses";
 import {
   bar,
@@ -44,10 +45,10 @@ type HeightAt = (x: number, y: number) => number;
 /** Caché au-delà de (px du kart) */
 const SEEN = 2600;
 /**
- * Le donneur : son échelle (px par unité du modèle de Brumaire ; lui : 0,525, ~5 px de
- * haut, caché dans les blés à l'essai Chrome : un donneur plus grand, ~9 px)
+ * Le donneur : son échelle (px par unité du modèle de Brumaire), un adulte comme les
+ * habitants des villages (~7 px, chapeau compris)
  */
-const NPC_SCALE = 0.95;
+const NPC_SCALE = ADULT;
 const WHITE = "#f4f1e8";
 const RED = "#e8402a";
 const GOLD = "#ffcf3a";

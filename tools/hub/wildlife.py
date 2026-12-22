@@ -31,7 +31,8 @@ is drawn about 3.5 px high, a seated adult, so 3.5 px a metre; a prop's scale of
 draws a model unit as 1.5 px. A reindeer's withers 1.3 karts high, an ibex's 0.9, a
 flamingo 1.3, a penguin 0.8, a fox's back half a kart, a crocodile 3.5 m long, a
 turtle's shell 0.9 m; the small ones bigger than life to be seen (a hare 1.3 px high,
-a lizard 4 px long, a scorpion 1.3 px).
+a lizard ~3 px long, a scorpion ~1 px high). The scales of the older kinds are brought
+to it at the end of the export (world_scale.py).
 """
 
 import numpy as np
