@@ -30,6 +30,7 @@ import { HubGrass } from "./hub-grass";
 import { TrampleTrail } from "./hub-trample";
 import { advanceHubTime, HUB_WIND, HubWind } from "./hub-wind";
 import {
+  addHubDebug,
   FROZEN_WIND,
   freezeHubUniforms,
   HubDebugHost,
@@ -2632,6 +2633,16 @@ export class HubService implements HubDebugHost {
    * At the bottom of a circuit's gulf (features.json's `pit`); not in a tunnel's
    * tube (its floor is the kart's ground, whatever lies over or under it)
    */
+  /** Under a great hall's roof (island.json `halls`: the robot factory's) */
+  private underRoof(x: number, y: number): boolean {
+    for (const [x0, y0, x1, y1] of this.island?.info.halls ?? []) {
+      if (x >= x0 && x <= x1 && y >= y0 && y <= y1) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   private inPit(x: number, y: number): boolean {
     return (
       (this.features?.pitAt(x, y) ?? false) &&
@@ -4016,6 +4027,7 @@ export class HubService implements HubDebugHost {
       back ||
       terrain.inside >= 0 ||
       terrain.sheltered(x, y) ||
+      this.underRoof(x, y) ||
       (walls &&
         (walls.rig.cameraRoll > 0.01 ||
           walls.onWall(x, y, player.h) ||
@@ -4137,7 +4149,11 @@ export class HubService implements HubDebugHost {
     }
     const x = sx;
     const y = -sy;
-    if (terrain.sheltered(x, y) || terrain.solidTop(x, y) > -Infinity) {
+    if (
+      terrain.sheltered(x, y) ||
+      this.underRoof(x, y) ||
+      terrain.solidTop(x, y) > -Infinity
+    ) {
       return SPOT_NONE;
     }
     out[0] = terrain.heightAt(x, y);
@@ -4351,9 +4367,11 @@ export class HubService implements HubDebugHost {
       lush > 0 && sky.night > 0 ? this.fireflyLights(x, y) : NO_LIGHTS
     );
     this.lampionHalos?.update(dt, x, y, sky.night);
-    // (no rain nor snow in a tunnel)
+    // (no rain nor snow in a tunnel, nor under a great hall's roof)
     this.particles.group.visible =
-      this.terrain.inside < 0 && !this.terrain.sheltered(x, y);
+      this.terrain.inside < 0 &&
+      !this.terrain.sheltered(x, y) &&
+      !this.underRoof(x, y);
     if (this.wisps) {
       this.wisps.update(
         dt,
@@ -5287,6 +5305,20 @@ export class HubService implements HubDebugHost {
   }
 
   /** The race over at once, the player at `place` (hubDebug.finish) */
+  /**
+   * The player's kart driven by the autopilot in the island's races (the console's
+   * `hubDebug.autopilot(true)`: a race watched to its end, the tests in the browser)
+   */
+  private debugAutopilot = false;
+
+  private readonly installAutopilot = addHubDebug("autopilot", (on = true) => {
+    this.debugAutopilot = on;
+    if (this.race) {
+      this.race.selfDriven = on;
+    }
+    return on ? "pilote automatique" : "pilote : le joueur";
+  });
+
   debugFinish(place: number): string {
     if (!this.race || this.race.result) {
       return "pas de course";
@@ -6154,6 +6186,7 @@ export class HubService implements HubDebugHost {
         race = new HubRace(course, rules, racers, this.raceHost(), now);
       }
       this.bossTold = false;
+      race.selfDriven = this.debugAutopilot;
       this.race = race;
       this.raceReturn = back;
       // (the abilities its course needs lent to all: the rule of the races together,

@@ -1245,8 +1245,11 @@ describe("HubRace", () => {
         ).toBeLessThan(0.2);
       });
       // (a race on levels, its line through a seam, Gorge rouage's: raced on its
-      // own bench, with its wall and its heights: gorge-bench.spec.ts)
-      if (course.racingLine.seams?.length) {
+      // own bench, with its wall and its heights: gorge-bench.spec.ts; a race whose
+      // falls cost, its line on levels (the robot factory's deck over its floor):
+      // on flat ground every kart fallen, raced on the island's heights,
+      // island-races-bench.spec.ts)
+      if (course.racingLine.seams?.length || course.fallsToCheckpoint) {
         continue;
       }
       // 8 karts race 2 laps of it on flat ground: none misses a checkpoint

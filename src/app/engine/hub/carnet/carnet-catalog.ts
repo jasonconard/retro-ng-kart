@@ -875,8 +875,9 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     region: "sud",
     biome: "wasteland",
     description:
-      "Une usine qui ne dort jamais. Les robots y fabriquent… d'autres robots.",
-    points: [p(6021, 16_589), p(6063, 16_729)],
+      "Une usine qui ne dort jamais. Les robots y fabriquent… d'autres robots, sur une piste qui passe au-dessus d'elle-même.",
+    // (its great hall's door and its middle: tools/hub/robot_factory.py)
+    points: [p(6160, 15_800), p(6940, 15_470)],
     radius: M,
   },
   {

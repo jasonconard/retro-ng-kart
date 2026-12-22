@@ -48,6 +48,12 @@ export interface CrusherTrap {
   down?: number;
   /** Its metal, default #4a525c */
   color?: string;
+  /**
+   * Drawn as a robot arm (the robot factory's): its column standing beside the road,
+   * `reach` px from the middle toward (dx, dy) (a unit vector), its arm sliding down
+   * it with the hammer head; none: the press hanging from above
+   */
+  arm?: { dx: number; dy: number; reach: number };
 }
 
 /** An electric floor plate sparking now and then */
@@ -61,6 +67,12 @@ export interface ArcTrap {
   phase?: number;
   /** Default cyan #6ad8ff */
   color?: string;
+  /**
+   * Welding sparks (the robot factory's): a kart in them while they fire is slowed
+   * down (its speed times this factor every step, ARC_SLOW_FLOOR of its top speed
+   * at least), not spun out; none: the electric plate's hit
+   */
+  slow?: number;
 }
 
 export type CircuitTrap =
@@ -69,6 +81,8 @@ export type CircuitTrap =
 /** The emitters / the plate warn this long before firing (ms) */
 export const LASER_WARN = 600;
 export const ARC_WARN = 700;
+/** Welding sparks slow a kart down to this share of its speed at most */
+export const ARC_SLOW_FLOOR = 0.45;
 /** A crusher's warning, its fall and its rise (ms) */
 export const CRUSHER_WARN = 700;
 export const CRUSHER_FALL = 140;

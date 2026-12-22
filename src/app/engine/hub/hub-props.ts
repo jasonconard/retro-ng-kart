@@ -2230,6 +2230,10 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   lavaprop: () => undefined,
   /** A lava fall down the crater's wall, glowing, its streaks running down: lavaFall */
   lavafall: (b) => lavaFall(b),
+  /** L'usine de robots (robot_factory.py) : les murs, la porte, les colonnes, les
+   * travées du toit en sheds, le pont roulant, le portique de scan, la chaîne de
+   * montage : PARTS, ses variantes, un maillage chacune (usinePropParts, SPLIT_VARIANTS) */
+  usineprop: () => undefined,
   // ---- The talking characters (tools/hub/npcs.py, hub-talk.ts) ----
   /** Vieux Brumaire, the sakura hills' old villager: straw hat, white beard, blue
    * tunic, his staff (~9.6 high): villager() */
@@ -16976,6 +16980,7 @@ const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   sandstoneprop: sandstoneParts,
   lavaworks: (b, part) => lavaWorksParts(b, part),
   lavaprop: (b, part) => lavaPropParts(b, part),
+  usineprop: (b, part) => usinePropParts(b, part),
   potager: potagerParts,
 };
 
@@ -17273,6 +17278,12 @@ const FAR_MODELS: Record<
   lavaprop: {
     model: () => undefined,
     parts: (b, part) => lavaPropParts(b, part, true),
+  },
+  // (l'usine de robots : ses murs, sa porte et son toit seuls, sans nervures ni
+  // fermes ; le reste pas dessiné de loin)
+  usineprop: {
+    model: () => undefined,
+    parts: (b, part) => usinePropParts(b, part, true),
   },
   castlekeep: {
     model: () => undefined,
@@ -20343,6 +20354,33 @@ export const PIRATE_PROP = {
 } as const;
 
 /**
+ * The robot factory's great hall and its circuit's pieces (`usineprop`, model units, a
+ * map px each 1.5 at scale 100, laid at 100), one mesh each (SPLIT_VARIANTS), their
+ * front +y: the variants' bits; a wall's section (its half length along x, its height,
+ * its half thickness), the door's opening (its height), a roof bay (its half extents,
+ * the sawtooth's ridge over the walls' top), the crane's girder (its half span along x,
+ * its height), the scan portal's legs (x) and its beam's underside, an assembly line's
+ * section (its half length, its half width, its table's top)
+ */
+export const USINE = {
+  bits: {
+    wall: 1,
+    door: 2,
+    column: 4,
+    roof: 8,
+    crane: 16,
+    portal: 32,
+    line: 64,
+  },
+  wall: { half: 20, height: 86, thick: 1 },
+  door: { height: 36 },
+  roof: { half: [40, 50], rise: 14 },
+  crane: { half: 297, z: 72 },
+  portal: { legs: 38, beam: 60, top: 70 },
+  line: { half: 20, width: 5, top: 7 },
+} as const;
+
+/**
  * Lava Works' big factory pieces (`lavaworks`, model units, a map px each 1.5 at scale
  * 100), one mesh each (SPLIT_VARIANTS), their front +y: the variants' bits; the tall
  * brick stack's mouth (its smoke: gorgesteam `lavastack`); the twin steel stacks'
@@ -20575,6 +20613,8 @@ export const SPLIT_VARIANTS: Record<string, readonly number[]> = {
   // (Lava Works' pieces, each its own height and its own few hundred triangles)
   lavaworks: Object.values(LAVA_WORKS.bits),
   lavaprop: Object.values(LAVA_PROP.bits),
+  // (l'usine de robots : chaque pièce sa hauteur, ses quelques centaines de triangles)
+  usineprop: Object.values(USINE.bits),
   // (the hot springs' steam, highlands_west.py: its own meshes, not run by each of
   // Gorge rouage's plumes; LOOSE_VARIANTS)
   gorgesteam: [
@@ -30796,6 +30836,293 @@ function lavaPropParts(b: LowPolyBuilder, part: PropPart, far = false) {
   lavaWelder(b, part, far);
   lavaForeman(b, part, far);
   part(bits.worker, 1, 0, () => lavaWorker(b, far));
+}
+
+// ---- L'usine de robots : la grande halle et son circuit (tools/hub/robot_factory.py) ----
+
+const US_STEEL = "#7d8a96";
+const US_STEEL_DARK = "#5a6672";
+const US_STEEL_DEEP = "#3c454e";
+const US_PAINT = "#c9c2b4";
+const US_ROOF = "#59616b";
+const US_GLASS = "#8fd0e8";
+const US_GLASS_NIGHT = "#ffc46a";
+const US_YELLOW = "#f2c230";
+const US_BLACK = "#24262b";
+const US_ORANGE = "#f08a24";
+const US_BLUE = "#4fd8ff";
+const US_RED = "#ff4a3a";
+const US_GREEN = "#5aff8a";
+const US_BELT = "#2c2e33";
+const US_ROBOT = "#d9dde2";
+const US_ROBOT_DARK = "#8e959e";
+
+/** Yellow and black bands along x from x0 to x1 (a strip at y, from z0 to z1) */
+function usineStripes(
+  b: LowPolyBuilder,
+  x0: number,
+  x1: number,
+  y: number,
+  z0: number,
+  z1: number,
+  step = 4
+) {
+  for (let x = x0, k = 0; x < x1 - 0.01; x += step, k++) {
+    quad(
+      b,
+      [x, y, z0],
+      [Math.min(x1, x + step), y, z0],
+      [Math.min(x1, x + step), y, z1],
+      [x, y, z1],
+      k % 2 ? US_BLACK : US_YELLOW,
+      false,
+      true
+    );
+  }
+}
+
+/**
+ * A section of the hall's wall along x (± USINE.wall.half), its outside +y: ribbed
+ * steel over a dark plinth, a row of high windows (lit at night), the cornice; inside,
+ * a painted dado banded yellow and black, the crane's runway ledge near the top
+ */
+function usineWall(b: LowPolyBuilder, far: boolean, door: boolean) {
+  const { half, height, thick } = USINE.wall;
+  const open = door ? USINE.door.height : 0;
+  b.box([0, 0, open], half * 2, thick * 2, height - open, 0, US_STEEL);
+  if (door) {
+    // (the rolled-up shutter under the lintel, its hazard edge)
+    b.box([0, -0.4, open - 3], half * 2, 2.4, 3, 0, US_STEEL_DEEP);
+    usineStripes(b, -half, half, thick + 0.05, open, open + 2.5);
+    usineStripes(b, -half, half, -thick - 0.05, open, open + 2.5);
+  } else {
+    b.box([0, 0, 0], half * 2 + 0.2, thick * 2 + 0.6, 6, 0, US_STEEL_DEEP);
+  }
+  // (the windows, a band high on both faces, lit at night)
+  for (const y of [thick + 0.06, -thick - 0.06]) {
+    for (const x of [-10, 10]) {
+      quad(
+        b,
+        [x - 8, y, 60],
+        [x + 8, y, 60],
+        [x + 8, y, 72],
+        [x - 8, y, 72],
+        far ? US_GLASS_NIGHT : US_GLASS_NIGHT,
+        true,
+        true
+      );
+    }
+  }
+  if (far) {
+    return;
+  }
+  // (the outside's ribs, the cornice)
+  for (const x of [-half + 0.6, -6.6, 6.6, half - 0.6]) {
+    b.box(
+      [x, thick + 0.3, open + (door ? 3 : 6)],
+      1.2,
+      0.6,
+      52 - (door ? open - 3 : 0),
+      0,
+      US_STEEL_DARK
+    );
+  }
+  b.box([0, 0.3, height - 3], half * 2, thick * 2 + 1.6, 3, 0, US_STEEL_DEEP);
+  if (!door) {
+    // (inside: the painted dado, its hazard band at the foot)
+    quad(
+      b,
+      [-half, -thick - 0.05, 3],
+      [half, -thick - 0.05, 3],
+      [half, -thick - 0.05, 22],
+      [-half, -thick - 0.05, 22],
+      US_PAINT,
+      false,
+      true
+    );
+    usineStripes(b, -half, half, -thick - 0.08, 0, 3);
+  }
+  // (the crane's runway ledge along the inside)
+  b.box([0, -thick - 1.5, USINE.crane.z - 3], half * 2, 3, 3, 0, US_YELLOW);
+}
+
+/** A steel column against the wall's inside (+y the wall): its knee brace, its lamp */
+function usineColumn(b: LowPolyBuilder) {
+  const { height } = USINE.wall;
+  b.box([0, -1.5, 0], 4, 3, height - 2, 0, US_STEEL_DARK);
+  b.box([0, -1.5, 0], 5, 4, 1, 0, US_STEEL_DEEP);
+  b.prism(
+    [0, -3, height - 22],
+    [0, -14, height - 4],
+    0.8,
+    0.8,
+    4,
+    US_STEEL_DARK
+  );
+  usineStripes(b, -2, 2, -3.05, 0.5, 8, 2);
+  glowBox(b, [0, -4.2, 58], 3, 1.6, 1.4, US_GLASS_NIGHT);
+}
+
+/**
+ * A bay of the sawtooth roof (± USINE.roof.half): its steel slope rising to +y, its
+ * glazed face upright at +y (lit at night), its ends closed; under it, the truss along
+ * its lower edge, two purlins, a hanging lamp (lit)
+ */
+function usineRoof(b: LowPolyBuilder, far: boolean) {
+  const [hx, hy] = USINE.roof.half;
+  const z0 = USINE.wall.height;
+  const z1 = z0 + USINE.roof.rise;
+  quad(
+    b,
+    [-hx, -hy, z0],
+    [hx, -hy, z0],
+    [hx, hy - 6, z1],
+    [-hx, hy - 6, z1],
+    US_ROOF,
+    false,
+    true
+  );
+  quad(
+    b,
+    [-hx, hy - 6, z1],
+    [hx, hy - 6, z1],
+    [hx, hy, z0],
+    [-hx, hy, z0],
+    US_GLASS,
+    true,
+    true
+  );
+  for (const x of [-hx, hx]) {
+    b.tri([x, -hy, z0], [x, hy, z0], [x, hy - 6, z1], US_STEEL_DEEP, true);
+  }
+  if (far) {
+    return;
+  }
+  // (the truss under its low edge: two chords and their webs; the purlins)
+  b.box([0, -hy + 1, z0 - 1.2], hx * 2, 1.2, 1.2, 0, US_STEEL_DEEP);
+  b.box([0, -hy + 1, z0 - 9], hx * 2, 1.2, 1.2, 0, US_STEEL_DEEP);
+  for (let x = -hx; x < hx; x += 10) {
+    b.prism(
+      [x, -hy + 1, z0 - 8],
+      [x + 10, -hy + 1, z0 - 1],
+      0.5,
+      0.5,
+      4,
+      US_STEEL_DARK
+    );
+  }
+  for (const y of [-12, 22]) {
+    const z = z0 + ((y + hy) / (hy * 2 - 6)) * USINE.roof.rise - 1;
+    b.box([0, y, z - 1], hx * 2, 1, 1, 0, US_STEEL_DARK);
+  }
+  // (the lamp hanging from the truss, lit)
+  b.prism([0, -hy + 1, z0 - 9], [0, -hy + 1, z0 - 15], 0.2, 0.2, 3, US_BLACK);
+  b.prism(
+    [0, -hy + 1, z0 - 15],
+    [0, -hy + 1, z0 - 18],
+    0.6,
+    2.4,
+    6,
+    US_STEEL_DEEP
+  );
+  glowBox(b, [0, -hy + 1, z0 - 18.4], 3.6, 3.6, 0.4, US_GLASS_NIGHT);
+}
+
+/**
+ * The overhead crane along x (± USINE.crane.half) on the walls' runways: its box
+ * girder, its end trucks, its trolley and hook block (a robot's shell in its slings)
+ */
+function usineCrane(b: LowPolyBuilder) {
+  const { half, z } = USINE.crane;
+  b.box([0, 0, z], half * 2, 5, 6, 0, US_YELLOW);
+  b.box([0, 0, z + 6], half * 2, 6, 0.8, 0, US_YELLOW);
+  for (const x of [-half + 3, half - 3]) {
+    b.box([x, 0, z - 1], 6, 14, 4, 0, US_STEEL_DEEP);
+    usineStripes(b, x - 3, x + 3, 7.05, z - 1, z + 3, 1.5);
+  }
+  // (the trolley, a third of the way, its cables and hook block, a robot's shell)
+  const tx = -half / 3;
+  b.box([tx, 0, z + 6.8], 12, 10, 5, 0, US_ORANGE);
+  for (const y of [-1.4, 1.4]) {
+    b.prism([tx, y, z], [tx, y, 34], 0.25, 0.25, 3, US_BLACK);
+  }
+  b.box([tx, 0, 30], 4, 4, 4, 0, US_YELLOW);
+  b.box([tx, 0, 19], 7, 5, 9, 0, US_ROBOT);
+  b.box([tx, 0, 28], 4, 4, 3, 0, US_ROBOT_DARK);
+  glowBox(b, [tx, 2.05, 29], 3, 0.1, 0.8, US_BLUE);
+}
+
+/**
+ * The scan portal across the raised track (its legs at ± USINE.portal.legs on the
+ * floor, its beam over the deck): blue scanning strips down the legs' inner faces and
+ * under the beam (lit), the red and green lamps, its screen
+ */
+function usinePortal(b: LowPolyBuilder, far: boolean) {
+  const { legs, beam, top } = USINE.portal;
+  for (const side of [-1, 1]) {
+    b.box([side * (legs + 2), 0, 0], 4, 6, top, 0, US_STEEL_DEEP);
+    glowBox(b, [side * legs - side * 0.05, 0, 33], 0.1, 3, beam - 34, US_BLUE);
+  }
+  b.box([0, 0, beam], (legs + 4) * 2, 6, top - beam, 0, US_STEEL_DARK);
+  glowBox(b, [0, 0, beam - 0.2], legs * 2, 1.6, 0.2, US_BLUE);
+  if (far) {
+    return;
+  }
+  usineStripes(b, -legs - 4, legs + 4, 3.05, beam, beam + 3, 4);
+  usineStripes(b, -legs - 4, legs + 4, -3.05, beam, beam + 3, 4);
+  glowBox(b, [-10, 3.1, top - 7], 3, 0.2, 3, US_RED);
+  glowBox(b, [10, 3.1, top - 7], 3, 0.2, 3, US_GREEN);
+  b.box([0, 3.4, top - 9], 12, 0.8, 7, 0, US_BLACK);
+  glowBox(b, [0, 3.85, top - 8], 10, 0.1, 5, US_BLUE);
+}
+
+/**
+ * An assembly line's section along x (± USINE.line.half): the conveyor on its legs,
+ * its dark belt and rollers, yellow guard rails; a robot's shell on it, its eye lit
+ */
+function usineLine(b: LowPolyBuilder, far: boolean) {
+  const { half, width, top } = USINE.line;
+  b.box([0, 0, top - 2], half * 2, width * 2, 2, 0, US_STEEL_DARK);
+  b.box([0, 0, top], half * 2, width * 2 - 2, 0.3, 0, US_BELT);
+  for (const x of [-half + 2, half - 2]) {
+    for (const y of [-width + 1, width - 1]) {
+      b.box([x, y, 0], 1.2, 1.2, top - 2, 0, US_STEEL_DEEP);
+    }
+  }
+  for (const y of [-width, width]) {
+    b.box([0, y, top + 1.5], half * 2, 0.4, 0.4, 0, US_YELLOW);
+  }
+  // (the robot's shell: its body, its head, its eye)
+  b.box([4, 0, top + 0.3], 5, 4, 6, 0, US_ROBOT);
+  b.box([4, 0, top + 6.3], 3.4, 3, 2.6, 0, US_ROBOT_DARK);
+  glowBox(b, [4, 1.55, top + 7.3], 2.4, 0.1, 0.7, US_BLUE);
+  if (far) {
+    return;
+  }
+  for (let x = -half + 2; x < half; x += 4) {
+    b.box([x, 0, top + 0.31], 0.4, width * 2 - 2.4, 0.05, 0, US_STEEL_DEEP);
+  }
+  b.box([-9, 0, top + 0.3], 4, 3, 2, 0, US_ROBOT_DARK);
+  for (const y of [-width, width]) {
+    for (const x of [-half + 1, 0, half - 1]) {
+      b.box([x, y, top - 1], 0.6, 0.6, 3, 0, US_YELLOW);
+    }
+  }
+}
+
+/** The robot factory's pieces (USINE.bits; `far`: their poorer models, FAR_MODELS) */
+function usinePropParts(b: LowPolyBuilder, part: PropPart, far = false) {
+  const bits = USINE.bits;
+  part(bits.wall, 1, 0, () => usineWall(b, far, false));
+  part(bits.door, 1, 0, () => usineWall(b, far, true));
+  part(bits.roof, 1, 0, () => usineRoof(b, far));
+  if (far) {
+    return;
+  }
+  part(bits.column, 1, 0, () => usineColumn(b));
+  part(bits.crane, 1, 0, () => usineCrane(b));
+  part(bits.portal, 1, 0, () => usinePortal(b, far));
+  part(bits.line, 1, 0, () => usineLine(b, far));
 }
 
 /**

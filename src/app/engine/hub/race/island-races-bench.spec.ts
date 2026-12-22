@@ -63,7 +63,7 @@ const DIFFICULTIES: readonly (readonly [string, Difficulty])[] = [
 /** Carried back by the magnet this many times at most, over a race */
 const CARRIED_MOST = 2;
 /** The circuits benched with their traps (the others' left out) */
-const TRAPPED: ReadonlySet<string> = new Set(["ninja-maze"]);
+const TRAPPED: ReadonlySet<string> = new Set(["ninja-maze", "robot-factory"]);
 /**
  * Touched by its traps (spun out, fallen through a trapdoor) this many times at most,
  * over a race, every kart together (today: Dédale Ninja's, 6 at 150cc and 10 at 200cc)
@@ -99,6 +99,9 @@ const BENCHED: readonly [string, number, number][] = [
   ["volcano-jungle", 8200, 5400],
   ["harbour", 7200, 5000],
   ["lava-works", 14_000, 9500],
+  // (the robot factory's hall: its lap ~3 700 px, its arms and its welding sparks
+  // live, tools/hub/robot_factory.py)
+  ["robot-factory", 9000, 6500],
 ];
 
 /** A volcano's luck, the same at every run: a seeded draw in [0, 1) */

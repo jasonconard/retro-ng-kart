@@ -333,6 +333,62 @@ export const HUB_DEBUG_VIEWS: readonly HubDebugView[] = [
     hour: 17,
     weather: "sunny",
   },
+  // L'usine de robots (tools/hub/robot_factory.py) : sa halle de dehors, sa ligne de
+  // départ entre les tribunes, sa boucle sur pilotis vue d'en haut, ses pièges, la nuit
+  {
+    name: "usine",
+    label: "L'usine de robots de dehors, sa grande porte",
+    x: 5900,
+    y: 15_790,
+    lookX: 6600,
+    lookY: 15_560,
+    hour: 11,
+    weather: "sunny",
+    lift: 60,
+  },
+  {
+    name: "usine-depart",
+    label: "Usine de robots : la ligne de départ entre les deux tribunes",
+    x: 6600,
+    y: 15_722,
+    lookX: 6900,
+    lookY: 15_710,
+    hour: 11,
+    weather: "sunny",
+  },
+  {
+    name: "usine-boucle",
+    label:
+      "Usine de robots : le tablier sur pilotis et le croisement, d'en haut",
+    x: 6650,
+    y: 15_610,
+    lookX: 7150,
+    lookY: 15_360,
+    hour: 11,
+    weather: "sunny",
+    lift: 90,
+  },
+  {
+    name: "usine-pieges",
+    label: "Usine de robots : les bras robotisés et la soudure",
+    x: 6930,
+    y: 15_685,
+    lookX: 7160,
+    lookY: 15_450,
+    hour: 11,
+    weather: "sunny",
+  },
+  {
+    name: "usine-nuit",
+    label: "Usine de robots, la nuit (ses fenêtres et ses lampes)",
+    x: 5900,
+    y: 15_790,
+    lookX: 6600,
+    lookY: 15_560,
+    hour: 22,
+    weather: "sunny",
+    lift: 60,
+  },
 ];
 
 /** The URL's parameter naming a view */

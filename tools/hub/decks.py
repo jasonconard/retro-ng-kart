@@ -222,7 +222,11 @@ IGNORED = ("grass", "flowers", "pebbles", "deadwood", "fern", "bones", "reeds",
            "penguin", "yak", "wolf", "eagle", "macaque", "waterfall", "foam", "mist",
            "plungefall", "rapids",
            # (a tunnel's portals and sections: a deck ends at its mouth, Lava Works' 3)
-           "tunnel", "tunnelsection")
+           "tunnel", "tunnelsection",
+           # (la halle de l'usine de robots : son toit et ses ponts roulants au-dessus
+           # du tablier, son portique de scan dessus ; ses pièces posées en sachant
+           # où il passe, robot_factory.py)
+           "usineprop")
 #: The island's flags (island1_map.py A_*; bits 2..3: the shallows' level, 0: deep)
 A_WATER, A_ROAD, A_BRIDGE, A_LAVA = 0x10, 0x20, 0x40, 0x80
 A_WADE = 0x0c

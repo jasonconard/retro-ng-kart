@@ -61,7 +61,6 @@ const CIRCUITS = [
   "lava-works",
   "illusions",
   "gala",
-  "robot-factory",
   "toxic-lab",
   "orbital-station",
 ];
@@ -213,9 +212,16 @@ describe("the AIs' bench", () => {
     // (but a race on levels, its line through a seam: Gorge rouage's, driven on
     // its own bench with its wall, hub/race/gorge-bench.spec.ts; this one's ground
     // is flat)
-    return file.circuits
-      .map((entry) => decodeRace(entry))
-      .filter((course) => !course.racingLine.seams?.length);
+    return (
+      file.circuits
+        .map((entry) => decodeRace(entry))
+        // (a race on levels whose falls cost, the robot factory's deck over its
+        // floor: on flat ground every kart fallen; island-races-bench.spec.ts)
+        .filter(
+          (course) =>
+            !course.racingLine.seams?.length && !course.fallsToCheckpoint
+        )
+    );
   };
 
   const runIsland = async (difficulty: Difficulty, laps: number) => {

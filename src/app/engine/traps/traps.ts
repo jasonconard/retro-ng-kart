@@ -37,6 +37,7 @@ import { Puffs } from "../arena/fx";
 import { LowPolyBuilder } from "../world/lowpoly";
 import {
   ArcTrap,
+  ARC_SLOW_FLOOR,
   ARC_WARN,
   BLOCK_HEIGHT,
   CircuitTrap,
@@ -876,6 +877,10 @@ class Laser implements Runner {
  * A press dropping from the ceiling: its marking on the floor (hazard stripes) and
  * its lights flash red before it slams; down, the karts bump off it; then it rises
  */
+/** The robot arms' orange, their joints' */
+const ARM_ORANGE = "#e8771e";
+const ARM_ORANGE_DARK = "#a84f12";
+
 class Crusher implements Runner {
   private readonly root = new Group();
   private readonly head = new Group();
@@ -901,7 +906,11 @@ class Crusher implements Runner {
     builder.box([0, 0, 1.6], width, depth, thickness, 0, metal);
     const shaft = Math.min(width, depth) * 0.32;
     builder.box([0, 0, thickness + 1.6], shaft + 4, shaft + 4, 2, 0, "#30363d");
-    builder.box([0, 0, thickness + 3.6], shaft, shaft, 46, 0, "#2a2f35");
+    if (trap.arm) {
+      Crusher.armPieces(builder, trap.arm, shaft, thickness);
+    } else {
+      builder.box([0, 0, thickness + 3.6], shaft, shaft, 46, 0, "#2a2f35");
+    }
     const stripe = 4;
     const band = (
       from: [number, number],
@@ -967,6 +976,16 @@ class Crusher implements Runner {
       this.markingMaterial
     );
     this.marking.position.set(x, -y, this.floor + 0.25);
+    // A robot arm's column beside the road (standing: its arm slides down it)
+    if (trap.arm) {
+      const column = new LowPolyBuilder(() => 0, 29);
+      Crusher.columnPieces(column, trap.arm, trap.top ?? CRUSHER_TOP);
+      const columnMesh = column.mesh();
+      if (columnMesh) {
+        columnMesh.position.set(x, -y, this.floor);
+        this.root.add(columnMesh);
+      }
+    }
     this.shadowMaterial = new MeshBasicMaterial({
       color: 0x00_00_00,
       transparent: true,
@@ -1075,6 +1094,52 @@ class Crusher implements Runner {
     disposeTree(this.fx.scene, this.root);
   }
 
+  /**
+   * The robot arm's moving part (with the head): its beam from the head's shaft to
+   * the column, a joint at each end, orange with a dark wrist (builder's frame: the
+   * head's middle, y up the map's -y)
+   */
+  private static armPieces(
+    builder: LowPolyBuilder,
+    arm: NonNullable<CrusherTrap["arm"]>,
+    shaft: number,
+    thickness: number
+  ) {
+    const cx = arm.dx * arm.reach;
+    const cy = -arm.dy * arm.reach;
+    const angle = Math.atan2(cy, cx);
+    const z = thickness + 3.6;
+    // (the wrist over the head, the beam, its joint on the column)
+    builder.box([0, 0, z], shaft + 2, shaft + 2, 5, 0, "#2a2f35");
+    const length = Math.hypot(cx, cy);
+    builder.box([cx / 2, cy / 2, z + 5], length, 5, 4.5, angle, ARM_ORANGE);
+    builder.box(
+      [cx / 2, cy / 2, z + 9.5],
+      length * 0.7,
+      1.4,
+      1,
+      angle,
+      "#1a1a1a"
+    );
+    builder.box([0, 0, z + 4], 7, 7, 7, angle, ARM_ORANGE_DARK);
+    builder.box([cx, cy, z + 3], 8, 8, 9, angle, ARM_ORANGE_DARK);
+  }
+
+  /** The robot arm's column and its foot (standing, the head's floor at z 0) */
+  private static columnPieces(
+    builder: LowPolyBuilder,
+    arm: NonNullable<CrusherTrap["arm"]>,
+    top: number
+  ) {
+    const cx = arm.dx * arm.reach;
+    const cy = -arm.dy * arm.reach;
+    const angle = Math.atan2(cy, cx);
+    builder.box([cx, cy, 0], 14, 14, 3, angle, "#30363d");
+    builder.box([cx, cy, 3], 10, 10, 2, angle, "#e8c020");
+    builder.box([cx, cy, 5], 6, 6, top + 18, angle, ARM_ORANGE);
+    builder.box([cx, cy, top + 23], 8, 8, 4, angle, ARM_ORANGE_DARK);
+  }
+
   private slam(now: number, player: Racer) {
     const { x, y, width, depth } = this.trap;
     this.fx.impact(now, x, y, SHAKE_POWER);
@@ -1162,6 +1227,8 @@ class Arc implements Runner {
   private readonly color: Color;
   private readonly floor: number;
   private refreshedAt = 0;
+  /** The karts in the welding sparks now: their speed as they came in */
+  private readonly slowedFrom = new Map<Racer, number>();
 
   constructor(
     private readonly trap: ArcTrap,
@@ -1212,19 +1279,42 @@ class Arc implements Runner {
   }
 
   tick(now: number, t: number, racers: Racer[], player: Racer) {
+    // (a kart out of the sparks: slowed afresh next time)
+    for (const racer of this.slowedFrom.keys()) {
+      if (
+        Math.hypot(racer.x - this.trap.x, racer.y - this.trap.y) >=
+        this.trap.radius + 2
+      ) {
+        this.slowedFrom.delete(racer);
+      }
+    }
     if (!this.state(t).firing) {
       return;
     }
     const host = this.fx.host;
+    const slow = this.trap.slow;
     for (const racer of racers) {
       if (
-        Math.hypot(racer.x - this.trap.x, racer.y - this.trap.y) <
-          this.trap.radius - 1 &&
-        liftOf(racer, host, now) < ARC_CLEAR &&
-        host.hit(racer, now)
+        Math.hypot(racer.x - this.trap.x, racer.y - this.trap.y) >=
+          this.trap.radius - 1 ||
+        liftOf(racer, host, now) >= ARC_CLEAR
       ) {
+        continue;
+      }
+      if (slow === undefined) {
+        if (host.hit(racer, now)) {
+          this.fx.soundAt("zap", racer.x, racer.y, player);
+        }
+        continue;
+      }
+      // (the welding sparks: slowed down, its own speed's floor kept)
+      const floor =
+        (this.slowedFrom.get(racer) ?? racer.speed) * ARC_SLOW_FLOOR;
+      if (!this.slowedFrom.has(racer)) {
+        this.slowedFrom.set(racer, racer.speed);
         this.fx.soundAt("zap", racer.x, racer.y, player);
       }
+      racer.speed = Math.max(Math.min(racer.speed, floor), racer.speed * slow);
     }
   }
 

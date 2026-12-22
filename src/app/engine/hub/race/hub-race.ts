@@ -314,6 +314,8 @@ export class HubRace {
   result: RaceResult | null = null;
   /** The karts in the result's order (their times filled in as they finish) */
   private resultRacers: Racer[] = [];
+  /** The player driven by the autopilot from the start (hubDebug.autopilot) */
+  selfDriven = false;
   /** The player's AI state once its race is over (autopilotActions) */
   private autopilot: AiState | null = null;
   startTime: number;
@@ -810,8 +812,8 @@ export class HubRace {
       return;
     }
     // (its race over: the kart drives on by itself along the AIs' line, calmer,
-    // under the results' cinema camera)
-    if (this.result) {
+    // under the results' cinema camera; or all along, the debug's autopilot)
+    if (this.result || this.selfDriven) {
       this.host.applyActions(
         racer,
         spinning ? SPIN_ACTIONS : this.autopilotActions(racer, now)

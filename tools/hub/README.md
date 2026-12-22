@@ -2706,6 +2706,41 @@ drawn: all computed).
   entry's numbers and problems (the view: the line, white where it is over another,
   the checkpoints, the boxes, the dome).
 
+### L'usine de robots : sa halle et son circuit (`robot_factory.py`)
+
+Le premier circuit intégré dans un bâtiment (cadrage du joueur : docs/nuit/backlog.md
+section 4, son illustration docs/nuit/circuits-references/usine-robots.png). Il
+remplace la carte à part du même id (`robot-factory` : records et coupe Galaxie gardés ;
+sa carte, ses images et son entrée de gamedata.json supprimées).
+
+- **La halle** (`HALL`, x 6 160..7 720, y 15 020..15 920 : 1 560 × 900 px) dans le pré
+  au nord de la base Tharsis (au nord du contre-la-montre du sud, qui passe à 130 px) : son sol aplani à 76 px (un anneau de 112 px le raccorde
+  au terrain), le sol de la ville dessous ; ses murs (`usineprop` 1 : des sections de
+  60 px, 129 px de haut, une rangée de hautes fenêtres allumées la nuit), sa grande
+  porte à l'ouest (2 sections ouvertes sur 54 px de haut) et un bout de route depuis
+  la route de la Visite Urbaine ; ses colonnes, son toit en sheds vitrés (travées de
+  120 × 150 px), deux ponts roulants. island.json `halls` : pas de pluie ni de caméra
+  de cinéma dessous (hub.service `underRoof`).
+- **Le tracé** : un huit de 3 697 px, demi-largeur 40 px ; au sol (1 359 px : la ligne
+  droite des tribunes, la diagonale de la chaîne de montage, le virage nord-est) puis
+  le tablier en fer `usine-tablier` (2 338 px, decks.py : la rampe le long du mur est,
+  52 px au-dessus du sol au croisement, le portique de scan, la ligne droite haute et
+  ses tapis roulants, la descente le long du mur ouest).
+- **Les pièges** (features.json, groupe `robot-factory`) : deux bras robotisés
+  (`crusher` + `arm`) sur la moitié gauche de la diagonale, deux postes de soudure
+  (`arc` + `slow`, ils freinent) sur sa moitié droite.
+- **La course** (races.json, `circuit_races.island_only`) : la ligne K1999 (à droite
+  des bras), 8 points de passage, 16 boîtes, le dôme : la halle (sa porte dehors).
+- **La ligne de départ et la grille** : un décalque de 256 px.
+
+Fait en dernier de l'export (après l'île du prélude) : seules changent les régions
+r2-7, r2-8, r3-7, r3-8. Le site de la course est mis sur sa ligne de départ dans
+island.json seulement (SITES garde l'ancien point : routes, panneaux, plateaux). Ses
+nombres au hasard : `SEED + 9700`. `check_island.py` : « factory race ».
+
+`.venv/bin/python tools/hub/robot_factory.py [--view out.png]` : le contrôle de la course
+et, avec `--view`, le tracé, sa ligne, ses points de passage, ses boîtes et ses pièges.
+
 ### Lava Works' rising lava over the twisted ribbons (`lava_track.py` `lava_rise`)
 
 Step 3 of the new Lava Works (the dangers), section 7: the crater's lava by the
@@ -4046,7 +4081,7 @@ dressed: its site dressed by a module of its own; building: `race_buildings.py`.
 | rooftop-arena (Toit Néon) | arena | laid late (`roof`) east of its neon block (`neon_rooftop.py`) |
 | tina (Circuit Tina) | outdoor | laid (`built`, drawn by tools/tina_map.py; its anti-gravity sections curled as in the race, `features.json`), its venue (`tina_ring.py`) |
 | gala (Soirée de Gala) | indoor | building (`galapalace`) and its garden (`gala_gardens.py`) |
-| robot-factory (Usine de robots) | indoor | building (`factory`) |
+| robot-factory (Usine de robots) | indoor | raced in its great hall on the island (`robot_factory.py`); its map apart deleted |
 | soup-forest (Forêt Potage) | outdoor | laid (`built`), its kitchen (`soup_forest.py`) |
 | dojo-arena (Dojo Sakura) | arena | laid |
 | ninja-maze (Dédale Ninja) | outdoor | laid (`castle`: its castle in relief, its moat, walls, galleries, keep), its village (`ninja_village.py`) |
@@ -4271,7 +4306,8 @@ a taken cell); the ground is flattened under it (median), two rings blending in.
   pediment, a red carpet out to the road, two searchlights sweeping the sky at night
   (SPINNING).
 
-Today: robot-factory (6 063, 16 729), toxic-lab (11 725, 17 953), orbital-station
+Today: robot-factory (6 063, 16 729: still laid, then taken away by `robot_factory.py`,
+so that the props drawn at random round it stay where they were), toxic-lab (11 725, 17 953), orbital-station
 (25 348, 16 620), gala (8 962, 15 245).
 
 ### The sites' arches kept clear (`arches.py`)
