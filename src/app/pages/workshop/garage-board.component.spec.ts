@@ -6,7 +6,23 @@ import { GameMode } from "../../engine/models/rules";
 import { AudioService } from "../../engine/services/audio.service";
 import { KartShowroomComponent } from "../../menu/ui/kart-showroom.component";
 import { SettingsService } from "../../shared/services/settings.service";
-import { TYRES } from "../../menu/catalog";
+import {
+  COMBAT_GADGETS,
+  DIFFICULTIES,
+  EFFECTS,
+  KART_GADGETS,
+  PILOT_BIOS,
+  TALENTS,
+  TYRES,
+  VEHICLES,
+} from "../../menu/catalog";
+import {
+  DIFFICULTY_NAMES_EN,
+  EFFECTS_EN,
+  NICKNAMES_EN,
+  PARTS_EN,
+  TALENTS_EN,
+} from "../../menu/catalog-en";
 import { DriverService } from "../../engine/services/driver.service";
 import { DriverJson } from "../../engine/models/gameData";
 import { node } from "../../engine/ai/testing/circuit-files";
@@ -27,7 +43,7 @@ class FakeShowroom {
 }
 
 describe("GarageBoardComponent", () => {
-  async function create() {
+  async function create(language: "fr" | "en" = "fr") {
     localStorage.clear();
     await TestBed.configureTestingModule({
       imports: [GarageBoardComponent],
@@ -38,7 +54,7 @@ describe("GarageBoardComponent", () => {
         add: { imports: [FakeShowroom] },
       })
       .compileComponents();
-    TestBed.inject(SettingsService).update({ language: "fr" });
+    TestBed.inject(SettingsService).update({ language });
     TestBed.inject(DriverService).loadDrivers(await drivers());
     const state = TestBed.inject(MenuStateService);
     state.mode.set(GameMode.hub);
@@ -164,5 +180,86 @@ describe("GarageBoardComponent", () => {
     expect(state.difficultyId()).toBe("cc150");
     await fixture.whenStable();
     expect(fixture.nativeElement.textContent).toContain("150cc · Turbo");
+  });
+
+  it("has an English text for each of the garage's catalogue texts", () => {
+    for (const part of [
+      ...VEHICLES,
+      ...TYRES,
+      ...KART_GADGETS,
+      ...COMBAT_GADGETS,
+    ]) {
+      expect(PARTS_EN[part.id]?.name, part.id).toBeTruthy();
+      expect(PARTS_EN[part.id]?.description, part.id).toBeTruthy();
+    }
+    for (const fx of EFFECTS) {
+      expect(EFFECTS_EN[fx.id].name, fx.id).toBeTruthy();
+    }
+    for (const id of Object.keys(TALENTS)) {
+      expect(TALENTS_EN[id]?.description, id).toBeTruthy();
+    }
+    for (const id of Object.keys(PILOT_BIOS)) {
+      expect(NICKNAMES_EN[id], id).toBeTruthy();
+    }
+    for (const d of DIFFICULTIES) {
+      expect(DIFFICULTY_NAMES_EN[d.id], d.id).toBeTruthy();
+    }
+  });
+
+  it("in English, the garage no longer shows the catalogue's French texts", async () => {
+    const { fixture, state, board } = await create("en");
+    const el: HTMLElement = fixture.nativeElement;
+    const text = async () => {
+      await fixture.whenStable();
+      return el.textContent ?? "";
+    };
+    // (each pilot: its talent and its nickname)
+    for (const driver of board.drivers()) {
+      board.selectDriver(driver);
+      const shown = await text();
+      const talent = TALENTS[driver.id];
+      if (talent) {
+        expect(shown).not.toContain(talent.description);
+        expect(shown).toContain(TALENTS_EN[driver.id].name);
+      }
+      const nickname = PILOT_BIOS[driver.id]?.nickname;
+      if (nickname && nickname !== NICKNAMES_EN[driver.id]) {
+        expect(shown).not.toContain(`« ${nickname} »`);
+      }
+    }
+    // (each part on its line, each cylinder class)
+    const lines = [
+      ["vehicle", VEHICLES],
+      ["tyres", TYRES],
+      ["gadget", state.gadgets()],
+    ] as const;
+    for (const [row, list] of lines) {
+      for (let i = 0; i < list.length; i++) {
+        board.step(row, 1);
+        const shown = await text();
+        const part = list.find((p) => shown.includes(PARTS_EN[p.id].name));
+        expect(part, row).toBeTruthy();
+        for (const p of list) {
+          if (p.name !== PARTS_EN[p.id].name) {
+            expect(shown).not.toContain(p.name);
+          }
+        }
+      }
+    }
+    for (const d of DIFFICULTIES) {
+      state.difficultyId.set(d.id);
+      expect(await text()).toContain(
+        `${d.label} · ${DIFFICULTY_NAMES_EN[d.id]}`
+      );
+    }
+    // (the effects' window)
+    board.openEffects();
+    const shown = await text();
+    for (const fx of EFFECTS) {
+      expect(shown).not.toContain(fx.name);
+      expect(shown).not.toContain(fx.description);
+      expect(shown).toContain(EFFECTS_EN[fx.id].name);
+    }
+    expect(shown).not.toContain("Échap");
   });
 });
