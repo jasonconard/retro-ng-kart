@@ -181,8 +181,11 @@ RIVER = [(1240, 640), (1000, 640), (780, 600), (680, 720), (760, 880), (800, 100
 RIVER_HALF = 30.0
 RIVER_LOW = 3.0
 #: Les piliers de roche du sol au plafond (u, v, rayon en haut, en bas px)
+#: (loin des pieds des dalles du plafond, PILLAR_CLEAR px au-delà de leur pied : une
+#: dalle posée sur le pied évasé d'un pilier, la carte des hauteurs l'y levait)
 PILLARS = [(480, 720, 22, 40), (600, 480, 20, 36), (360, 840, 20, 34),
-           (1140, 1140, 24, 46), (60, 60, 24, 46), (1140, 60, 22, 40)]
+           (1110, 1110, 24, 46), (90, 90, 24, 46), (1110, 90, 22, 40)]
+PILLAR_CLEAR = 32.0
 #: L'entrée : la tranchée (u du milieu ; de v hors de la butte jusqu'à v dans la
 #: caverne), sa demi-largeur au sol (px) ; le portique au pied de la butte (v)
 DOOR_U = 200.0
@@ -490,6 +493,8 @@ def lid_pieces(prop_types):
             if np.min(_polyline_distance(RIVER, np.array([u]), np.array([v]))) <= RIVER_HALF:
                 ground = FLOOR - RIVER_LOW
             on_mesa = ground > FLOOR + MESA_TOP / 2
+            assert all(np.hypot(u - pu, v - pv) > foot + PILLAR_CLEAR
+                       for pu, pv, _, foot in PILLARS), (u, v)
             # (jamais sur la falaise de la mesa : MESA)
             assert ground < FLOOR + 2 or ground > FLOOR + MESA_TOP - 2 or \
                 ground > LID - 20, (u, v, ground)
