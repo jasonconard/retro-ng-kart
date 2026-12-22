@@ -85,6 +85,7 @@ import gala_palace
 import mushroom_forest
 import toxic_lab
 import crystal_mine
+import alien_mothership
 from bamboo_grove import decal as grove_decal, light as grove_light, plan as plan_grove
 from hint_steles import place_hint_steles
 from dino_egg import place_dino_egg
@@ -4329,6 +4330,20 @@ def export(data, out_dir, holes=()):
     fin["glow_layers"].append(crystal_mine.light(props, PROP_TYPES, CELL, GLOW_EXPOSURE,
                                                  GLOW_MAX))
     fin["glow_map"], fin["glow_boxes"] = glow_atlas(fin["glow_layers"])
+    # Le Vaisseau alien (alien_mothership.py : le vaisseau mère dans le ciel au-dessus
+    # du site du crash, son hangar, son circuit sur un tablier en l'air, le rayon
+    # tracteur depuis le cratère ; en dernier, rien d'autre ne bouge au sol que les
+    # débris autour du cercle du rayon) ; le site de sa course sur sa ligne de départ,
+    # en l'air (island.json seulement : SITES garde l'ancien point, ses routes et ses
+    # panneaux ; plus de plot de téléportation)
+    ship = alien_mothership.build(fin, hq, attrs, props, PROP_TYPES, CELL, HEIGHT_UNIT,
+                                  SEED + 10200)
+    props = ship["props"]
+    decks = decks + ship["decks"]
+    platforms = platforms + ship["platforms"]
+    circuit_roads = circuit_roads + ship["map"]
+    listed_sites = [ship["site"] if s["id"] == alien_mothership.ID else s
+                    for s in listed_sites]
     rcols, rrows = cols // REGION, rows // REGION
     for ry in range(rrows):
         for rx in range(rcols):
@@ -4511,6 +4526,10 @@ def export(data, out_dir, holes=()):
         # (les cavernes sous terre : le soleil n'y entre pas, leurs lanternes les
         # éclairent ; crystal_mine.py, hub-lamps.ts)
         "caves": crystal_mine.caves(),
+        # (le vaisseau mère dans le ciel au-dessus du crash : sa coque, son hangar, son
+        # rayon tracteur, le socle du téléporteur ; alien_mothership.py,
+        # hub-mothership.ts)
+        "mothership": ship["mothership"],
         # The raised arenas' towers (Toit Néon's): their middle, their deck's reach
         # (px, a square) and the ground round them (px), left out of the coarse relief
         # (chunks.ts: a coarse facet would carry the deck's walls far out, hiding the
@@ -4559,7 +4578,9 @@ def export(data, out_dir, holes=()):
                          # (la Forêt des Champignons : le courant du toboggan, les
                          # rebonds guidés ; mushroom_forest.py)
                          mushroom_forest.group_from(hq * HEIGHT_UNIT, CELL),
-                         toxic_lab.group(hq * HEIGHT_UNIT, CELL)])
+                         toxic_lab.group(hq * HEIGHT_UNIT, CELL),
+                         # (le Vaisseau alien : son rayon tracteur et sa descente)
+                         alien_mothership.group(hq * HEIGHT_UNIT, CELL)])
     # (the circuits raced on the island itself, under a dome: their race in the
     # island's frame, races.json, circuit_races.py)
     write_races(out_dir)
