@@ -22173,38 +22173,56 @@ function laboVent(b: LowPolyBuilder) {
 
 /**
  * The access walkway's pillar (from the spiral room's floor, its front +y along the
- * walkway): a steel column, its foot on a concrete block, its crossbeam across the
- * walkway (± LABO.pillar.span along x) under its deck, two braces, hazard bands
+ * walkway): read at a glance among the spiral's grey columns (2026-12-22, the
+ * player's), a thick column in yellow and black hazard bands on a concrete block, its
+ * yellow crossbeam across the walkway (± LABO.pillar.span along x) under its deck,
+ * two braces, a red warning lamp on each side of its head
  */
 function laboPillar(b: LowPolyBuilder) {
   const { height, span } = LABO.pillar;
-  b.box([0, 0, 0], 8, 8, 4, 0, LB_CONCRETE_DARK);
-  b.box([0, 0, 4], 4, 4, height - 8, 0, LB_STEEL_DARK);
-  b.box([0, 0, height - 4], span * 2, 5, 4, 0, LB_STEEL);
-  for (const s of [-1, 1]) {
-    b.prism(
-      [0, 0, height - 22],
-      [s * (span - 4), 0, height - 4],
-      0.8,
-      0.8,
-      4,
-      LB_STEEL
+  const w = 7;
+  b.box([0, 0, 0], 13, 13, 5, 0, LB_CONCRETE_DARK);
+  b.box([0, 0, 5], 10, 10, 1, 0, HAZARD_BLACK);
+  const top = height - 6;
+  const band = 5;
+  for (let z = 6, k = 0; z < top - 0.01; z += band, k++) {
+    b.box(
+      [0, 0, z],
+      w,
+      w,
+      Math.min(band, top - z),
+      0,
+      k % 2 ? HAZARD_BLACK : HAZARD_YELLOW
     );
   }
-  laboStripes(b, -2, 2, 2.05, 10, 14, 2);
-  laboStripes(b, -span, span, 2.55, height - 4, height - 2, 6);
+  b.box([0, 0, height - 6], span * 2, 6, 6, 0, HAZARD_YELLOW);
+  laboStripes(b, -span, span, 3.05, height - 6, height - 4, 6);
+  laboStripes(b, -span, span, -3.05, height - 6, height - 4, 6);
+  for (const s of [-1, 1]) {
+    b.prism(
+      [s * 3, 0, height - 26],
+      [s * (span - 4), 0, height - 6],
+      1.4,
+      1.4,
+      4,
+      HAZARD_YELLOW
+    );
+    glowBox(b, [s * (w / 2 + 0.4), 0, height - 12], 0.8, 2.4, 2.4, LB_RED);
+  }
 }
 
 /**
  * The walkway's hangers from the ceiling (± LABO.hanger.span along x, across it): two
- * rods from under its deck to the ceiling, the bar under the deck, their plates
+ * thick yellow rods from under its deck to the ceiling (seen from the spiral), the bar
+ * under the deck, their plates
  */
 function laboHanger(b: LowPolyBuilder) {
   const { foot, top, span } = LABO.hanger;
-  b.box([0, 0, foot - 2], span * 2 + 2, 3, 2, 0, LB_STEEL_DARK);
+  b.box([0, 0, foot - 3], span * 2 + 3, 4, 3, 0, HAZARD_YELLOW);
+  laboStripes(b, -span, span, 2.05, foot - 3, foot - 1.5, 6);
   for (const s of [-1, 1]) {
-    b.box([s * span, 0, foot - 2], 1, 1, top - foot + 2, 0, LB_STEEL);
-    b.box([s * span, 0, top - 1], 4, 4, 1, 0, LB_STEEL_DARK);
+    b.box([s * span, 0, foot - 3], 2.4, 2.4, top - foot + 3, 0, HAZARD_YELLOW);
+    b.box([s * span, 0, top - 1.5], 5, 5, 1.5, 0, LB_STEEL_DARK);
   }
 }
 
