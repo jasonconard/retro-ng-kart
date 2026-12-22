@@ -25,6 +25,7 @@ import {
 } from "three/webgpu";
 import type { Node } from "three/webgpu";
 import type { HubUniformsMaterial } from "../hub-node-materials";
+import { SHADOW_TOP_BIAS, SHADOW_TOP_FALL } from "../hub-shadow-map";
 import { SHADOW_CORE, SHADOW_ROUND, type ShadowUniforms } from "../hub-shadows";
 import { bareMaterial, uniformOf } from "./hub-materials.tsl";
 
@@ -33,7 +34,8 @@ import { bareMaterial, uniformOf } from "./hub-materials.tsl";
  * quad par ombre, allongé à l'opposé de l'astre selon la hauteur de la masse de
  * l'objet (uShadowSun.z : 0 au niveau « contact »), une tache douce, ronde ou en
  * rectangle arrondi. Chaque texel : la force (r), le haut de la tranche ombrée (g) et
- * son bas en négatif (b), par rapport à la hauteur de référence (uShadowRef.x) ;
+ * son bas en négatif (b), par rapport à la hauteur de référence (uShadowRef.x), le
+ * sommet de l'objet abaissé vers le bord de sa tache (a : shadowTopCode) ;
  * mélangés par MAX (la tache la plus forte, l'union des tranches). Tout ce qui change
  * (le niveau, l'heure) est un uniforme : un seul pipeline, pour la cible du masque.
  * La même forme que shadowShape / shadowSlice (hub-shadows.ts, testées).
@@ -87,10 +89,10 @@ export function shadowsMaterial(
     // (un bâtiment : un rectangle aux coins arrondis ; le reste : une ellipse)
     const box = length(max(p.sub(1 - SHADOW_ROUND), vec2(0))).div(SHADOW_ROUND);
     const radius = mix(length(p), box, vCorner);
-    const alpha = float(1)
+    const cover = float(1)
       .sub(smoothstep(SHADOW_CORE, 1, radius))
-      .mul(uSun.w)
       .toVar();
+    const alpha = cover.mul(uSun.w);
     // (pas de rejet au bord : la tranche écrite sur tout le quad, même où la tache
     // est nulle — la lecture filtrée des matériaux n'y voit jamais le fond)
     // (la tranche ombrée : jusqu'au sommet, moins ce que le rayon descend en
@@ -104,7 +106,13 @@ export function shadowsMaterial(
     );
     const hi = vFoot.add(vTop).sub(drop).add(uRef.y.mul(r));
     const lo = vFoot.sub(uRef.w).sub(uRef.z.mul(r)).sub(drop);
-    return vec4(alpha, hi, lo.negate(), 1);
+    // (le sommet de l'objet, abaissé vers le bord de sa tache : shadowTopCode — la
+    // lecture des grands décors, hubShadowAt)
+    const top = vFoot
+      .add(vTop)
+      .add(SHADOW_TOP_BIAS)
+      .sub(float(1).sub(cover).mul(SHADOW_TOP_FALL));
+    return vec4(alpha, hi, lo.negate(), top);
   })();
 
   const material = bareMaterial(uniforms, null, fragment, "hub-shadows");

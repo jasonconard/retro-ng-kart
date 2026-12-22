@@ -14,6 +14,10 @@ import type { Texture } from "three";
  *   s'éloignant) ;
  * - b : le bas, en négatif (au-dessous, rien : le sol au pied d'une falaise n'a pas
  *   l'ombre des arbres du plateau, ni le souterrain celle des arbres au-dessus).
+ * - a : le sommet de l'objet qui jette l'ombre la plus haute ici (px, par rapport à
+ *   uShadowMapBox.w, plus SHADOW_TOP_BIAS), abaissé de SHADOW_TOP_FALL vers le bord de
+ *   sa tache (shadowTopCode) : un grand décor (un arbre, une maison) ne lit l'ombre que
+ *   d'un objet nettement plus haut que lui — jamais la sienne.
  * Plusieurs taches sur un texel : le plus fort et l'union des tranches (mélange MAX).
  *
  * Toujours lié, neutre quand c'est coupé (uShadowMapLight.z à 0) : aucune variante de
@@ -61,6 +65,47 @@ export function resetHubShadowMap() {
 
 /** La tranche ombrée lue au-dessous et au-dessus de ses bords (px : un fondu court) */
 export const SHADOW_MAP_SOFT = 2;
+
+/**
+ * Le canal a du masque : le sommet du plus haut objet qui jette son ombre sur le texel
+ * (px, par rapport à la référence), décalé de SHADOW_TOP_BIAS (le fond de la cible,
+ * effacé à 1 par three, en dessous de tout sommet possible ; un demi-flottant y garde
+ * le px près), abaissé de SHADOW_TOP_FALL à mesure que la tache s'efface (son bord :
+ * le sommet lu y baisse, la lecture d'un grand décor s'y efface en douceur)
+ */
+export const SHADOW_TOP_BIAS = 1024;
+export const SHADOW_TOP_FALL = 160;
+/**
+ * Un grand décor lit l'ombre d'un objet plus haut que son sommet d'au moins
+ * SHADOW_TOP_MARGIN px, pleinement à SHADOW_TOP_MARGIN + SHADOW_TOP_SOFT
+ */
+export const SHADOW_TOP_MARGIN = 2;
+export const SHADOW_TOP_SOFT = 12;
+
+/**
+ * Le canal a d'une tache (pure : le même calcul que le matériau du masque) : `top` le
+ * sommet de l'objet (px, par rapport à la référence), `cover` 0..1 sa tache en ce
+ * point (sa forme, sans l'opacité)
+ */
+export function shadowTopCode(top: number, cover: number): number {
+  return SHADOW_TOP_BIAS + top - SHADOW_TOP_FALL * (1 - cover);
+}
+
+/**
+ * La part de l'ombre lue par un grand décor (pure, testée ; la même que
+ * hubShadowAt) : le canal a lu (`code`), le sommet du décor (px, par rapport à la
+ * référence) ; 0 si le plus haut objet n'est pas nettement plus haut que lui
+ */
+export function shadowAboveShare(code: number, top: number): number {
+  const t = Math.min(
+    1,
+    Math.max(
+      0,
+      (code - SHADOW_TOP_BIAS - top - SHADOW_TOP_MARGIN) / SHADOW_TOP_SOFT
+    )
+  );
+  return t * t * (3 - 2 * t);
+}
 
 /**
  * Le carré du masque recentré sur (x, y) (monde) : son coin bas-gauche calé sur la

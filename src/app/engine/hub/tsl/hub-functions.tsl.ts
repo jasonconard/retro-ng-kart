@@ -47,7 +47,12 @@ import {
   UNDER_AMBIENT,
   UNDER_SUN,
 } from "../hub-light";
-import { SHADOW_MAP_SOFT } from "../hub-shadow-map";
+import {
+  SHADOW_MAP_SOFT,
+  SHADOW_TOP_BIAS,
+  SHADOW_TOP_MARGIN,
+  SHADOW_TOP_SOFT,
+} from "../hub-shadow-map";
 import { TRAMPLE_INNER, TRAMPLE_MAX, TRAMPLE_OUTER } from "../hub-trample";
 import { HubUniformNodes, hubUniforms } from "./hub-uniforms.tsl";
 import {
@@ -828,10 +833,11 @@ export function buildHubFunctions(u: HubUniformNodes): HubFunctions {
 /**
  * La force des ombres au sol en un point (monde) : le masque (hub-shadow-map.ts) lu à
  * sa place (x, y), sa tranche de hauteur (le point dedans), le fondu autour du kart ;
- * 0 coupé. Lu au niveau 0 (au sommet comme au pixel, hors du flot uniforme), en ligne
+ * 0 coupé. `above` (un grand décor : son sommet, monde) : seulement l'ombre d'un objet
+ * nettement plus haut que lui (le canal a). Lu au niveau 0 (au sommet comme au pixel, hors du flot uniforme), en ligne
  * (pas une fonction à part : la même au sommet et au pixel d'un matériau)
  */
-export function hubShadowAt(world: V3): F {
+export function hubShadowAt(world: V3, above?: F): F {
   const S = hubTsl().uniforms.shadow;
   const box = S.uShadowMapBox as V4;
   const fade = S.uShadowMapFade as V4;
@@ -853,10 +859,19 @@ export function hubShadowAt(world: V3): F {
     f(1).sub(smoothstep(texel.y, texel.y.add(SHADOW_MAP_SOFT), z))
   );
   const far = length(world.xy.sub(fade.xy));
-  return texel.x
+  const shade = texel.x
     .mul(inside)
     .mul(f(1).sub(smoothstep(fade.z, fade.w, far)))
-    .mul(light.z) as unknown as F;
+    .mul(light.z);
+  if (!above) {
+    return shade as unknown as F;
+  }
+  // (un grand décor : l'ombre d'un objet nettement plus haut que son sommet `above`
+  // (monde) seulement — jamais la sienne : shadowAboveShare)
+  const top = above.sub(box.w).add(SHADOW_TOP_BIAS + SHADOW_TOP_MARGIN);
+  return shade.mul(
+    smoothstep(top, top.add(SHADOW_TOP_SOFT), texel.w)
+  ) as unknown as F;
 }
 
 export interface HubTsl {

@@ -1,6 +1,7 @@
 import type { MeshBasicMaterial } from "three";
 import {
   Fn,
+  If,
   attribute,
   int,
   length,
@@ -320,10 +321,11 @@ function shadowTopOf(object: {
 const SHADOW_ABOVE = 3;
 /**
  * Les objets qui lisent les ombres au sol à leur pied : les petits (un buisson, une
- * fleur, un animal, un rocher : jusqu'à SHADOW_SMALL px de haut), pas les grands (un
- * arbre, un bâtiment, un pilier : fondu jusqu'à SHADOW_BIG) — fait de plusieurs pièces,
- * un grand décor s'assombrirait de sa propre ombre ; sous un arbre plus grand, il
- * reste clair
+ * fleur, un rocher : jusqu'à SHADOW_SMALL px de haut). Les grands (un arbre, un
+ * bâtiment, un pilier : fondu jusqu'à SHADOW_BIG), faits de plusieurs pièces,
+ * s'assombriraient de leur propre ombre : ils la lisent au pixel, mais seulement celle
+ * d'un objet nettement plus haut que leur sommet (le canal a du masque, hubShadowAt) —
+ * le toit d'une maison sous un grand arbre, un petit arbre sous un plus grand
  */
 const SHADOW_SMALL = 16;
 const SHADOW_BIG = 32;
@@ -373,10 +375,24 @@ function litShade(
   const height = top.mul(scale);
   const at = vec3(foot.xy, foot.z.add(height).add(SHADOW_ABOVE));
   const small = float(1).sub(smoothstep(SHADOW_SMALL, SHADOW_BIG, height));
-  return varying(
+  const footShade = varying(
     hubShadowAt(at as unknown as V3).mul(small) as never,
     "vHubShade"
   ) as unknown as F;
+  // (un grand décor : au pixel, l'ombre d'un plus haut que lui seulement ; lu
+  // seulement s'il est grand et les ombres allumées — rien sur Téléphone et Tablette,
+  // coupées par défaut)
+  const big = varying(float(1).sub(small) as never, "vHubBig") as unknown as F;
+  const summit = varying(
+    foot.z.add(height) as never,
+    "vHubSummit"
+  ) as unknown as F;
+  const on = (hubTsl().uniforms.shadow.uShadowMapLight as V4).z;
+  const above = float(0).toVar();
+  If(big.greaterThan(0.001).and(on.greaterThan(0.001)), () => {
+    above.assign(hubShadowAt(world, summit).mul(big));
+  });
+  return footShade.add(above) as unknown as F;
 }
 
 /** litByHub's fragment color (the light applied: the basic pipeline adds none) */
