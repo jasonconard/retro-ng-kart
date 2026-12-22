@@ -4260,6 +4260,18 @@ def export(data, out_dir, holes=()):
     champi = mushroom_forest.build(fin, hq, attrs, biomes, props, PROP_TYPES, names,
                                    all_roads, CELL, HEIGHT_UNIT, SEED + 9900)
     hq, attrs, biomes, props = (champi[k] for k in ("hq", "attrs", "biomes", "props"))
+    # (sa mare, son ruisseau et son bassin en eau, le pont de bois au-dessus : la ligne
+    # du rivage refaite autour)
+    if champi["water"].any():
+        ys, xs = np.nonzero(champi["water"] | champi["deck"])
+        pad = 12
+        sub = (slice(ys.min() - pad, ys.max() + pad + 1),
+               slice(xs.min() - pad, xs.max() + pad + 1))
+        local = {k: v[sub] for k, v in fin.items()
+                 if k in ("water", "deck", "quay", "bridge", "frozen") and
+                 isinstance(v, np.ndarray) and v.shape[:2] == hq.shape}
+        shore = shore.copy()
+        shore[sub] = shore_field(local)
     for pts, half, style in champi["ways"]:
         all_roads.append(pts)
         road_halves.append(half)

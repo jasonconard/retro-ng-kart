@@ -229,7 +229,10 @@ WET_VARIANTS = {"valhallaprop": 64 | 128 | 256,
                 "basaltprop": 1 | 2 | 4,
                 # (le portique laser et les cuves du Labo Toxique, leurs pieds dans
                 # le poison : toxic_lab.py)
-                "laboprop": 8 | 32}
+                "laboprop": 8 | 32,
+                # (la cascade de la Forêt des Champignons, son pied dans la mare ; ses
+                # lucioles au-dessus de l'eau : mushroom_forest.py)
+                "champiprop": 512 | 1024}
 #: (`valhallaprop` 1, 2, 4, 8, 16: Valhalla's crater's low walls, braziers, dragon
 #: posts and banners at its track's edge, valhalla_decor.py; 128: its bridges' spans)
 ON_ROAD_VARIANTS = {"potageprop": 8 | 16 | 32,
