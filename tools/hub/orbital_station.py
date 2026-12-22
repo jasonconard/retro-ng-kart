@@ -47,6 +47,8 @@ sys.path.insert(0, HERE)
 
 ID = "orbital-station"
 NAME = "Station orbitale"
+#: Le nom sur les flèches des panneaux qui mènent au site du désert : son centre spatial
+SIGN_NAME = "Centre spatial"
 
 #: Le carré de la station (px de carte : la mer du sud-ouest, loin de toute côte) et
 #: son niveau 0 (px au-dessus de la mer : bien au-dessus de tout relief)
@@ -270,10 +272,14 @@ def grid_places():
 
 
 def site():
-    """L'entrée island.json de la course : sur sa ligne de départ, EN L'AIR"""
+    """L'entrée island.json de la course : sur sa ligne de départ, EN L'AIR. Les
+    panneaux et les sentiers de cristaux mènent toujours au centre spatial du désert
+    (la place du site dans SITES, island1_map.py) : leurs flèches y écrivent SIGN_NAME,
+    pas le nom de la course (on la rejoint par le téléporteur du vaisseau mère)"""
     x, y = start_line()
     return {"id": ID, "name": NAME, "kind": "race", "x": int(x), "y": int(y),
-            "h": Z0, "archWay": [1, 0, PLAZA_HALF + 10], "quiet": True}
+            "h": Z0, "archWay": [1, 0, PLAZA_HALF + 10], "quiet": True,
+            "signName": SIGN_NAME}
 
 
 def station():

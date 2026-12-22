@@ -1050,7 +1050,7 @@ export function installHubDebug(host: HubDebugHost) {
     // au bord du rayon tracteur au sol, `hubDebug.vaisseau("depart")` sur la ligne)
     vaisseau: (where = "hangar") => host.debugShip(where),
     // (la Station orbitale : `hubDebug.station()` sur la plate-forme ; "teleporteur",
-    // "spirale", "looping", "tordue", "arrivee" ; "vaisseau" : devant le socle du
+    // "spirale", "looping", "tordue", "arrivee", "tube" ; "vaisseau" : devant le socle du
     // téléporteur dans le hangar)
     station: (where = "depart") => host.debugStation(where),
     // (a place's notebook photo taken again now, its view: `hubDebug.photo("village")`;

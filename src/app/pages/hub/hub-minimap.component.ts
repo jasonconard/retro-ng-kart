@@ -13,6 +13,7 @@ import { ChallengeService } from "../../engine/hub/challenges/challenge.service"
 import { IslandSite } from "../../engine/hub/island";
 import { ProgressionService } from "../../engine/hub/progression/progression.service";
 import { SCHOOL_SITE } from "../../engine/hub/school/exam-specs";
+import { siteMapSpot } from "./hub-map/map-poi";
 import { SettingsService } from "../../shared/services/settings.service";
 import {
   HubRaceMapFrame,
@@ -195,7 +196,8 @@ export class HubMinimapComponent implements OnDestroy {
       ctx.stroke();
     };
     for (const site of info.sites) {
-      dot(site.x, site.y, SITE_DOTS[site.kind]);
+      const spot = siteMapSpot(info, site);
+      dot(spot.x, spot.y, SITE_DOTS[site.kind]);
     }
     // (the weapons school's range, the zones' relays open)
     dot(SCHOOL_SITE.x, SCHOOL_SITE.y, SCHOOL_DOT);

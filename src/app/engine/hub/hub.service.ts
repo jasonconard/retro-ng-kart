@@ -1288,7 +1288,12 @@ export class HubService implements HubDebugHost {
       // (but a site no signpost points to, Gorge rouage's race: not one of the
       // generator's SITES, whose order the arrows' names follow)
       setSignpostSites([
-        ...island.info.sites.filter((site) => !site.unsigned),
+        ...island.info.sites
+          .filter((site) => !site.unsigned)
+          .map((site) => ({
+            name: site.signName ?? site.name,
+            kind: site.kind,
+          })),
         ...(island.info.signNames ?? []).map((name) => ({
           name,
           kind: "village" as const,
@@ -3128,12 +3133,13 @@ export class HubService implements HubDebugHost {
     );
     const [ax, ay, az] = st.arrival;
     const [tx, ty] = st.teleporter;
-    const [, , bx, by] = st.tube;
+    const [ix, iy, bx, by] = st.tube;
     const [lx, ly, ox, oy] = st.loop;
     const spots: Record<string, [number, number, number, number]> = {
       depart: [(site?.x ?? ax) - 60, site?.y ?? ay, az, 90],
       arrivee: [ax, ay, az, 90],
       teleporteur: [tx + 70, ty, az, 270],
+      tube: [(ix + bx) / 2 - 40, (iy + by) / 2, az, 90],
       spirale: [bx - 60, by, az, 90],
       looping: [lx + 90, ly, az + 120, 270],
       tordue: [ox + 10, oy, az + 120, 270],

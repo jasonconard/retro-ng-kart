@@ -874,8 +874,10 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     radius: L,
   },
   {
+    // (le centre spatial du désert, sa base de lancement : son id gardé pour les
+    // sauvegardes ; la course, « La station dans les étoiles », par le vaisseau mère)
     id: "station-orbitale",
-    name: "Station orbitale",
+    name: "Centre spatial",
     region: "desert",
     biome: "desert",
     description: "Un centre spatial, ses paraboles et sa fusée prête à partir.",

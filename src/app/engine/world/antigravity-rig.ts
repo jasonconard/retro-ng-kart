@@ -15,6 +15,8 @@ const Z = new Vector3(0, 0, 1);
 export class AntiGravityRig {
   /** The last pose read (placeKart's) */
   readonly pose: SurfacePose = AntiGravity.blank();
+  /** The road's pose under the camera (a ribbon: placeCamera) */
+  private readonly cameraPose: SurfacePose = AntiGravity.blank();
   private readonly turn = new Quaternion();
   private readonly cameraTurn = new Quaternion();
   private readonly normal = new Vector3();
@@ -74,15 +76,30 @@ export class AntiGravityRig {
   ) {
     const step = 1 - Math.exp(-delta / CAMERA_ROLL_SMOOTHING);
     if (pose?.rigid) {
-      // (a ribbon: the camera turned with the kart's whole frame at once, upside
-      // down through a loop; its up the road's normal)
-      this.normal.set(pose.nx, pose.ny, pose.nz);
-      this.cameraNormal.copy(this.normal);
+      // (a ribbon: the camera turned at once, upside down through a loop; its up the
+      // road's normal. The target with the kart's frame, the camera with the road's
+      // frame where it stands behind the kart: turned with the kart's, a banked turn
+      // rolling in (the road behind less rolled) rose between them and hid the kart
+      // — la Station orbitale's west turn, 0 to −100° over ~75 px)
       this.cameraShift.set(pose.shiftX, -pose.shiftY, pose.lift);
       AntiGravityRig.turnOf(pose, this.normal, this.cameraTurn);
       this.pivot.set(x, -y, ground);
-      this.move(camera.position, this.cameraTurn, this.cameraShift);
       this.move(target, this.cameraTurn, this.cameraShift);
+      const cx = camera.position.x;
+      const cy = -camera.position.y;
+      const own =
+        this.track.pose(cx, cy, this.cameraPose, ground) &&
+        this.cameraPose.rigid
+          ? this.cameraPose
+          : pose;
+      this.normal.set(own.nx, own.ny, own.nz);
+      this.cameraNormal.copy(this.normal);
+      if (own !== pose) {
+        this.cameraShift.set(own.shiftX, -own.shiftY, own.lift);
+        AntiGravityRig.turnOf(own, this.normal, this.cameraTurn);
+        this.pivot.set(cx, -cy, ground);
+      }
+      this.move(camera.position, this.cameraTurn, this.cameraShift);
       camera.up.copy(this.cameraNormal);
       return;
     }

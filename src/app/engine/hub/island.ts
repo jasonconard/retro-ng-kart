@@ -32,6 +32,12 @@ export interface IslandSite {
    */
   unsigned?: boolean;
   /**
+   * The name on the signposts' arrows when not its own: la Station orbitale's (its
+   * race hidden high over the sea, reached by the Vaisseau alien's teleporter), whose
+   * signposts and crystal trails lead to the desert's space centre, « Centre spatial »
+   */
+  signName?: string;
+  /**
    * Its arch drawn by its circuit (la Forêt des Champignons : l'arche de branches,
    * tools/hub/mushroom_forest.py) : hub-markers.ts n'en dessine que l'enseigne
    */

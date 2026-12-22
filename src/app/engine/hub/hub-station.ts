@@ -335,22 +335,27 @@ export function stationMesh(st: IslandStation): ShipMesh {
   const a: Vec3 = [ax + wx * 30, ay + wy * 30, z0 + 26];
   const c: Vec3 = [cx - wx * 20, cy - wy * 20, z0 + 26];
   tube(b, a, c, 70, 16, (k) => (k % 4 === 1 ? LOOK.band : LOOK.hull[k % 2]));
+  // (ses anneaux aux deux bouts : leur face intérieure 2 px hors de la paroi — à
+  // 70 px, pile sur elle, les deux faces se disputaient la profondeur : la paroi
+  // scintillait)
   for (const end of [a, c]) {
-    torus(b, end, [wx, wy, 0], 74, 4, 16, (k) =>
+    torus(b, end, [wx, wy, 0], 76, 4, 16, (k) =>
       k % 2 ? LOOK.neon : LOOK.trim
     );
   }
-  // (une rangée de hublots sur son dos)
+  // (une rangée de hublots sur son dos, posés au-dessus de son faîte (z0 + 96) :
+  // enfoncés de 2 à 4 px, leur dessous se voyait du dedans, presque dans le plan du
+  // plafond, et scintillait)
   for (let k = 1; k < 8; k++) {
     const t = k / 8;
     slab(
       b,
       a[0] + (c[0] - a[0]) * t - 6,
       a[1] - 4,
-      z0 + 92,
+      z0 + 96.5,
       a[0] + (c[0] - a[0]) * t + 6,
       a[1] + 4,
-      z0 + 98,
+      z0 + 101,
       LOOK.window
     );
   }

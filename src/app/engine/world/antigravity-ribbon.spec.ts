@@ -1,3 +1,4 @@
+import { PerspectiveCamera, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 import {
   AntiGravity,
@@ -7,6 +8,7 @@ import {
   quatRotate,
   rollAngle,
 } from "./antigravity";
+import { AntiGravityRig } from "./antigravity-rig";
 
 /**
  * Les rubans (la Station orbitale) : la physique reste sur la bande plate, le dessin
@@ -121,5 +123,42 @@ describe("Les rubans de l'anti-gravité (loopings, routes tordues)", () => {
     expect(v[0]).toBeCloseTo(0);
     expect(v[1]).toBeCloseTo(-1);
     expect(v[2]).toBeCloseTo(0);
+  });
+
+  it("tourne la caméra avec la route sous elle, pas avec le kart (un virage qui se relève)", () => {
+    // (0 à −100° en 120 px : la route derrière le kart bien moins relevée que sous lui)
+    const rig = new AntiGravityRig(
+      new AntiGravity([
+        roll([
+          [0, 0],
+          [0.3, -100],
+          [1, -100],
+        ]),
+      ])
+    );
+    const camera = new PerspectiveCamera();
+    const target = new Vector3();
+    const x = 1110;
+    // (la caméra 40 px derrière le kart et 12 au-dessus, la cible 80 devant)
+    camera.position.set(x - 40, -500, 112);
+    target.set(x + 80, -500, 100);
+    const kart = AntiGravity.blank();
+    const behind = AntiGravity.blank();
+    expect(rig.track.pose(x, 500, kart, 100)).toBe(true);
+    expect(rig.track.pose(x - 40, 500, behind, 100)).toBe(true);
+    rig.placeCamera(camera, target, x, 500, 100, kart, 16);
+    // (son haut : la normale de la route sous elle, au-dessus de cette route)
+    expect(camera.up.z).toBeCloseTo(behind.nz, 5);
+    expect(camera.up.z).toBeGreaterThan(kart.nz + 0.3);
+    const road = new Vector3(
+      x - 40 + behind.shiftX,
+      -500 - behind.shiftY,
+      100 + behind.lift
+    );
+    const off = camera.position.clone().sub(road);
+    expect(off.dot(new Vector3(behind.nx, behind.ny, behind.nz))).toBeCloseTo(
+      12,
+      0
+    );
   });
 });

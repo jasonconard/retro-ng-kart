@@ -114,6 +114,26 @@ export function placesOf(info: IslandInfo): readonly IslandPlace[] {
   return info.id === "island1" ? ISLAND_PLACES : [];
 }
 
+/**
+ * Where a site is drawn on the maps (pause map, minimap): where it is, but a site in
+ * a volume apart (la Station orbitale, hidden high over the sea) at its way in, the
+ * teleporter in the Vaisseau alien's hangar (not a dot in the sea)
+ */
+export function siteMapSpot(
+  info: IslandInfo,
+  site: { x: number; y: number }
+): { x: number; y: number } {
+  const station = info.station;
+  const teleporter = info.mothership?.teleporter;
+  if (station && teleporter) {
+    const [x0, y0, x1, y1] = station.box;
+    if (site.x >= x0 && site.x <= x1 && site.y >= y0 && site.y <= y1) {
+      return { x: teleporter[0], y: teleporter[1] };
+    }
+  }
+  return { x: site.x, y: site.y };
+}
+
 /** The island's points of interest: its sites, then its named places */
 export function islandPois(
   info: IslandInfo,
@@ -123,8 +143,7 @@ export function islandPois(
     id: `site-${site.id}`,
     kind: SITE_KINDS[site.kind],
     name: site.name,
-    x: site.x,
-    y: site.y,
+    ...siteMapSpot(info, site),
     rank: 1,
   }));
   for (const place of places) {

@@ -10,6 +10,7 @@ import {
   islandPois,
   loadHiddenKinds,
   saveHiddenKinds,
+  siteMapSpot,
 } from "./map-poi";
 
 const INFO = {
@@ -166,5 +167,35 @@ describe("map-poi: the map's points of interest", () => {
         rank: 1,
       },
     ]);
+  });
+
+  it("draws la Station orbitale (hidden over the sea) at the ship's teleporter", () => {
+    const info = {
+      ...INFO,
+      sites: [
+        ...INFO.sites,
+        {
+          id: "orbital-station",
+          name: "Station orbitale",
+          kind: "race",
+          x: 2900,
+          y: 22_900,
+          h: 2600,
+        },
+      ],
+      station: { box: [2200, 21_400, 4000, 23_200] },
+      mothership: { teleporter: [18_900, 14_590, 1500] },
+    } as unknown as IslandInfo;
+    const station = islandPois(info, []).find(
+      (p) => p.id === "site-orbital-station"
+    );
+    expect(station).toEqual(
+      expect.objectContaining({ kind: "circuit", x: 18_900, y: 14_590 })
+    );
+    // (the others where they are)
+    expect(siteMapSpot(info, { x: 1000, y: 1000 })).toEqual({
+      x: 1000,
+      y: 1000,
+    });
   });
 });
