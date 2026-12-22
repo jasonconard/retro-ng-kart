@@ -6488,6 +6488,9 @@ export class HubService implements HubDebugHost {
       // (the items' effects made as the race goes, one of each: compiled now, hidden,
       // then removed)
       const samples = this.powers?.samples(player.x, player.y) ?? [];
+      // (l'aimant qui repêche un kart : créé au premier, compilé là en pleine course)
+      const magnet = this.magnets.sample();
+      samples.push(magnet);
       for (const sample of samples) {
         scene.add(sample);
       }

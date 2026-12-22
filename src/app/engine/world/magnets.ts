@@ -105,6 +105,14 @@ export class Magnets {
     this.sparkGeometry = spark.mesh()?.geometry ?? new BufferGeometry();
   }
 
+  /**
+   * Un aimant à préparer au départ d'une course (son matériau compilé avant le premier
+   * kart repêché, pas en pleine course) : sa géométrie à part, jetable
+   */
+  sample(): Mesh {
+    return new Mesh(this.geometry.clone(), this.material);
+  }
+
   start(kart: Object3D, now: number) {
     const magnet = new Mesh(this.geometry, this.material);
     const spark = new Mesh(this.sparkGeometry, this.material);
