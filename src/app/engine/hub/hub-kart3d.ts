@@ -273,6 +273,8 @@ export class HubKartLights {
   /** L'image (update) : l'ombre de chaque kart lue une fois par image */
   private frame = 0;
   private shadeSource: KartShadeSource | null = null;
+  /** Les karts dessinés (leur ombre : hubDebug.shadows) */
+  private readonly seen = new Set<KartShade>();
 
   constructor(scene: Scene) {
     const nodes = hubNodes();
@@ -288,6 +290,19 @@ export class HubKartLights {
     this.group.add(this.ambient, this.sun, this.moon);
     this.group.add(this.sun.target, this.moon.target);
     scene.add(this.group);
+  }
+
+  /** L'ombre de chaque kart dessiné à l'image d'avant (hubDebug.shadows) */
+  describe(): string {
+    const shades: string[] = [];
+    for (const state of this.seen) {
+      if (state.frame < this.frame - 1) {
+        this.seen.delete(state);
+      } else {
+        shades.push(state.value.toFixed(2));
+      }
+    }
+    return `karts : ${shades.join(", ") || "aucun"}`;
   }
 
   /** D'où lire les ombres au sol (null : aucune) */
@@ -311,6 +326,7 @@ export class HubKartLights {
     const state = root.userData[KART_SHADE] as KartShade;
     if (state.frame !== this.frame) {
       state.frame = this.frame;
+      this.seen.add(state);
       const m = root.matrixWorld.elements;
       const target = this.shadeSource
         ? this.shadeSource(m[12], -m[13], m[14] + KART_MIDDLE)

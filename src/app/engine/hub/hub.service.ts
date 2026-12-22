@@ -4988,7 +4988,7 @@ export class HubService implements HubDebugHost {
   /** Les ombres au sol forcées (hubDebug.shadows ; null : le réglage) */
   debugShadows(level: "off" | "contact" | "sun" | null): string {
     this.shadowsForced = level;
-    return `ombres : ${level ?? "celles du réglage"} ; ${this.shadows?.describe() ?? "aucune"}`;
+    return `ombres : ${level ?? "celles du réglage"} ; ${this.shadows?.describe() ?? "aucune"} ; ${this.kartLights?.describe() ?? ""}`;
   }
 
   /** Les contours forcés (hubDebug.outlines ; null : le réglage) */
