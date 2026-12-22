@@ -3,6 +3,7 @@ import {
   HubLamps,
   LAMP_REACH,
   SHAFT_MOON,
+  galleryGroups,
   mineGalleries,
   underBox,
 } from "./hub-lamps";
@@ -81,6 +82,42 @@ describe("hub lamps: the mine's lanterns' real lights", () => {
     expect(mine).toEqual([TRUNK, branch]);
     const [, y0] = underBox(mine);
     expect(y0).toBeGreaterThan(0);
+  });
+
+  it("groups the galleries joined end to end, the largest first (the prelude's tunnel, the mine)", () => {
+    const branch: IslandTunnel = {
+      ...TRUNK,
+      a: [1300, 500, TRUNK.a[2]],
+      b: [1300, 700, TRUNK.a[2]],
+    };
+    const tube = (y: number): IslandTunnel => ({
+      ...TRUNK,
+      a: [9000, y, 0],
+      b: [9000, y + 48, 0],
+    });
+    const tunnel = [tube(0), tube(48), tube(96)];
+    const groups = galleryGroups([TRUNK, ...tunnel, branch]);
+    expect(groups).toEqual([tunnel, [TRUNK, branch]]);
+  });
+
+  it("lights the mine's lanterns besides a longer tunnel of galleries far away", () => {
+    const tube = (y: number): IslandTunnel => ({
+      ...TRUNK,
+      a: [9000, y, 0],
+      b: [9000, y + 48, 0],
+      shut: [true, true],
+    });
+    const island = mineIsland();
+    const second: IslandTunnel = {
+      ...TRUNK,
+      a: [1300, 500, TRUNK.a[2]],
+      b: [1300, 700, TRUNK.a[2]],
+    };
+    island.info.tunnels = [TRUNK, second, tube(0), tube(48), tube(96)];
+    const lamps = new HubLamps(island, 4);
+    run(lamps, 1300, 500, 100);
+    expect(lamps.level).toBe(1);
+    expect(lamps.lights().length).toBe(4);
   });
 
   it("lights the lanterns nearest the kart in the mine, a fixed count in the shaders", () => {
