@@ -269,10 +269,12 @@ def zone(fin, names, sites, squares, cell, seed):
 
 #: La lisière du sol : sur FRAY px vers l'intérieur depuis la terre d'à côté (pas
 #: depuis la mer), des taches de l'ancien biome gardées (un bruit de FRAY_SCALE px sous
-#: un seuil qui monte vers le bord) : le sol passe de la jungle au basalte en
-#: s'effilochant, pas d'une ligne nette vue de haut
+#: un seuil qui monte vers le bord, jusqu'à FRAY_EDGE) : le sol passe de la jungle au
+#: basalte en s'effilochant, des taches de 3 cellules de plus en plus rares, pas d'une
+#: ligne nette vue de haut
 FRAY = 340
-FRAY_SCALE = 110
+FRAY_SCALE = 48
+FRAY_EDGE = 0.9
 
 
 def paint(fin, biomes, names, mask, cell=16, seed=0):
@@ -288,7 +290,7 @@ def paint(fin, biomes, names, mask, cell=16, seed=0):
         other = ~m & ~sea
         d_in = ndimage.distance_transform_edt(~other) * cell
         noise = _slow_noise(m.shape, cell, FRAY_SCALE, seed, j0, i0)
-        keep_old = m & (noise < 0.75 * (1 - _smoothstep(d_in / FRAY)))
+        keep_old = m & (noise < FRAY_EDGE * (1 - _smoothstep(d_in / FRAY)))
         sub = m & ~keep_old
         labels, count = ndimage.label(sub)
         if count > 1:
