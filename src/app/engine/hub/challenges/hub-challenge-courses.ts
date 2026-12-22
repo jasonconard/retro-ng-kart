@@ -23,6 +23,8 @@ import {
   gatePosts,
 } from "./challenge-courses";
 import type { ChallengeMarks } from "./challenge.service";
+import { RING_RAMP, allThemes } from "./theme-courses";
+import { HubThemeCourses, drawTheme, themePoints } from "./hub-theme-courses";
 
 /**
  * Les parcours des défis dessinés sur l'île (challenge-courses.ts), toujours là :
@@ -62,9 +64,22 @@ const GHOST = "#5fe6ff";
 
 type HeightAt = (x: number, y: number) => number;
 
-/** Les rampes des sauts, pour le sol du kart (hub-platforms.ts : `launch` à leur bord) */
+/**
+ * Les rampes des sauts et des défis d'anneaux, pour le sol du kart (hub-platforms.ts :
+ * `launch` à leur bord)
+ */
 export function challengeRamps(): IslandStrip[] {
   const ramps: IslandStrip[] = [];
+  for (const theme of allThemes()) {
+    for (const ramp of theme.ramps ?? []) {
+      ramps.push({
+        a: [...ramp.a],
+        b: [...ramp.b],
+        half: ramp.half,
+        launch: RING_RAMP.launch,
+      });
+    }
+  }
   for (const courses of Object.values(COURSES)) {
     const ramp = courses?.jump?.ramp;
     if (ramp) {
@@ -97,6 +112,10 @@ export class HubChallengeCourses {
   private readonly courses: CourseMesh[] = [];
   private readonly arrow: Mesh | null;
   private readonly ghost: Mesh | null;
+  /** Les donneurs, les relais, le rival, le front, les objets (étape 2) */
+  readonly themes: HubThemeCourses;
+  /** Les relais ouverts (leurs zones : progression.ts) */
+  openRelays: ReadonlySet<string> = new Set();
   private frame = 0;
 
   constructor(
@@ -145,6 +164,16 @@ export class HubChallengeCourses {
         );
       }
     }
+    // Les défis thématiques : leurs portes, lanternes, tremplins, anneaux, cibles
+    for (const theme of allThemes()) {
+      this.add(theme.id, themePoints(theme), (b, h) => drawTheme(b, theme, h));
+    }
+    this.themes = new HubThemeCourses(
+      this.root,
+      this.material,
+      heightAt,
+      loaded
+    );
     this.arrow = this.single((b) => arrow(b), this.material);
     this.ghost = this.single((b) => ghostKart(b), this.ghostMaterial);
     for (const course of this.courses) {
@@ -252,12 +281,26 @@ export class HubChallengeCourses {
         course.mesh.visible = near;
       }
     }
+    this.themes.update(now, kartX, kartY, marks, this.openRelays);
     const arrow = this.arrow;
     if (arrow) {
-      const gate = marks ? nextGate(marks) : null;
+      // (un défi thématique : là où aller, au-dessus du sol ou de l'anneau)
+      const aim = marks?.theme?.aim ?? null;
+      const gate = marks
+        ? aim
+          ? { ...aim, z: this.heightAt(aim.x, aim.y) }
+          : nextGate(marks)
+        : null;
       arrow.visible = !!gate;
       if (gate) {
-        const lift = marks!.challenge.kind === "trial" ? MAST.height + 14 : 22;
+        const lift =
+          marks!.challenge.kind === "trial" ||
+          marks!.challenge.kind === "duel" ||
+          marks!.challenge.kind === "night"
+            ? MAST.height + 14
+            : marks!.challenge.kind === "rings"
+              ? 44
+              : 22;
         arrow.position.set(
           gate.x,
           -gate.y,
@@ -278,6 +321,7 @@ export class HubChallengeCourses {
   }
 
   dispose() {
+    this.themes.dispose();
     this.root.removeFromParent();
     for (const course of this.courses) {
       course.mesh?.geometry.dispose();
@@ -304,13 +348,13 @@ function nextGate(marks: ChallengeMarks): CourseGate | null {
 }
 
 /** Une hauteur : le relief s'il est chargé, sinon celle gardée */
-const z = (heightAt: HeightAt, x: number, y: number, kept: number) => {
+export const z = (heightAt: HeightAt, x: number, y: number, kept: number) => {
   const h = heightAt(x, y);
   return Number.isNaN(h) ? kept : h;
 };
 
 /** Un point de la carte pour le constructeur (y vers le haut) */
-const v = (x: number, y: number, h: number): Vec => [x, -y, h];
+export const v = (x: number, y: number, h: number): Vec => [x, -y, h];
 
 function driftGates(b: LowPolyBuilder, course: DriftCourse, h: HeightAt) {
   for (const gate of course.gates) {
@@ -346,7 +390,7 @@ function driftGates(b: LowPolyBuilder, course: DriftCourse, h: HeightAt) {
 }
 
 /** Un trait au sol entre les poteaux d'une porte */
-function groundLine(
+export function groundLine(
   b: LowPolyBuilder,
   gate: CourseGate,
   h: HeightAt,
@@ -431,14 +475,30 @@ function trialGates(b: LowPolyBuilder, course: TrialCourse, h: HeightAt) {
 }
 
 /** Une traverse plate et haute de `height` px entre deux points (déjà en Vec) */
-function bar(b: LowPolyBuilder, p: Vec, q: Vec, height: number, color: string) {
+export function bar(
+  b: LowPolyBuilder,
+  p: Vec,
+  q: Vec,
+  height: number,
+  color: string
+) {
   const lo = (r: Vec): Vec => [r[0], r[1], r[2] - height];
   b.tri(lo(p), lo(q), q, color, true, color === CYAN || color === GOLD);
   b.tri(lo(p), q, p, color, true, color === CYAN || color === GOLD);
 }
 
 function jumpCourse(b: LowPolyBuilder, course: JumpCourse, h: HeightAt) {
-  const { a, b: lip, half } = course.ramp;
+  drawRamp(b, course.ramp, h);
+  drawTargets(b, course.targets, h);
+}
+
+/** Un tremplin de planches, son bord rayé jaune et noir */
+export function drawRamp(
+  b: LowPolyBuilder,
+  ramp: JumpCourse["ramp"],
+  h: HeightAt
+) {
+  const { a, b: lip, half } = ramp;
   const dx = lip[0] - a[0];
   const dy = lip[1] - a[1];
   const length = Math.hypot(dx, dy) || 1;
@@ -505,12 +565,24 @@ function jumpCourse(b: LowPolyBuilder, course: JumpCourse, h: HeightAt) {
       true
     );
   }
-  // Les cibles : rouge, blanc, rouge, le centre doré, posées sur le relief
-  for (const target of course.targets) {
+}
+
+/**
+ * Des cibles au sol, posées sur le relief : rouge, blanc, rouge, le centre doré (ou
+ * les couleurs données : bord, milieu)
+ */
+export function drawTargets(
+  b: LowPolyBuilder,
+  targets: readonly { x: number; y: number; z: number; r: number }[],
+  h: HeightAt,
+  outer = RED,
+  middle = WHITE
+) {
+  for (const target of targets) {
     const rings: [number, number, string][] = [
-      [TARGET_RINGS[1], 1, RED],
-      [TARGET_RINGS[0], TARGET_RINGS[1], WHITE],
-      [TARGET_RINGS[0] * 0.45, TARGET_RINGS[0], RED],
+      [TARGET_RINGS[1], 1, outer],
+      [TARGET_RINGS[0], TARGET_RINGS[1], middle],
+      [TARGET_RINGS[0] * 0.45, TARGET_RINGS[0], outer],
       [0, TARGET_RINGS[0] * 0.45, GOLD],
     ];
     const sides = 20;

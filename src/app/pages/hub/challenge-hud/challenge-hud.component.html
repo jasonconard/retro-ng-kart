@@ -9,7 +9,30 @@
         </span>
       }
     </div>
-    @if (run.challenge.kind === "trial") {
+    @if (run.theme; as th) {
+      <!-- A theme (étape 2): the way, its line, its count, its danger -->
+      <span class="sub">
+        @if (run.bearing !== null) {
+          <svg
+            class="arrow"
+            viewBox="-10 -10 20 20"
+            aria-hidden="true"
+            [style.transform]="'rotate(' + (run.bearing ?? 0) + 'rad)'"
+          >
+            <path d="M0 -8 L6 6 L0 3 L-6 6 Z" />
+          </svg>
+        }
+        <span>{{ th.line }}</span>
+        @if (timeLeft() !== null) {
+          <span>{{ "ch.timeLeft" | t: { s: timeLeft() } }}</span>
+        }
+      </span>
+      @if (th.danger > 0) {
+        <span class="danger" aria-hidden="true"
+          ><i [style.width.%]="th.danger * 100"></i
+        ></span>
+      }
+    } @else if (run.challenge.kind === "trial") {
       <span class="sub">
         <svg
           class="arrow"
@@ -90,7 +113,15 @@
   }
 } @else {
   @if (challenges.nearby(); as challenge) {
-    @if (!quiet()) {
+    @if (!quiet() && challenges.closed(); as closed) {
+      <div class="prompt">
+        <span class="label">
+          <span class="eyebrow">{{ "ch.prompt" | t }}</span>
+          <b>{{ name() }}</b>
+        </span>
+        <span class="go closed">{{ closed }}</span>
+      </div>
+    } @else if (!quiet()) {
       @if (touch() && !pad()) {
         <button
           type="button"
@@ -146,4 +177,13 @@
       Arène du boss · {{ distance(aim.distance) }}
     </div>
   }
+}
+
+@if (sealShown(); as seal) {
+  <!-- Seals won (étape 2): a discreet line, a few seconds -->
+  <div class="seal-gain" role="status">
+    <app-icon name="stamp" />
+    <b>{{ "ch.sealGain" | t: { n: seal.n } }}</b>
+    <small>{{ "ch.sealTotal" | t: { n: seal.total } }}</small>
+  </div>
 }

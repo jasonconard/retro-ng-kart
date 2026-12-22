@@ -2,6 +2,7 @@ import { TestBed } from "@angular/core/testing";
 import { signal } from "@angular/core";
 import { CHALLENGES_STORAGE_KEY, ChallengeService } from "./challenge.service";
 import {
+  BASE_KINDS,
   CHALLENGES,
   COSMETICS,
   formatTime,
@@ -14,6 +15,8 @@ import { DRIFT_POINTS } from "./challenge-rules";
 import { CourseGate, forwardOf } from "./challenge-courses";
 import { HubService } from "../hub.service";
 import { CarnetService } from "../carnet/carnet.service";
+import { HubClockService } from "../hub-clock.service";
+import { AudioService } from "../../services/audio.service";
 import { RacerStatus } from "../../models/racer";
 
 /** A point's x, y (the name aside) */
@@ -81,7 +84,10 @@ describe("challenge catalog", () => {
         // No default
       }
       // (le littoral n'avait pas de contre-la-montre avant l'étape 2)
-      if (challenge.kind !== "carnet" && challenge.id !== "trial-cote") {
+      if (
+        BASE_KINDS.includes(challenge.kind) &&
+        challenge.id !== "trial-cote"
+      ) {
         expect(challenge.legacy).not.toBeNull();
       }
     }
@@ -198,6 +204,7 @@ describe("ChallengeService", () => {
     showChallenge: vi.fn(),
   };
   let service: ChallengeService;
+  const clock = { hour: () => 12, weather: signal<string | null>(null) };
 
   beforeEach(() => {
     localStorage.clear();
@@ -205,7 +212,14 @@ describe("ChallengeService", () => {
     kart.airborne = false;
     kart.miniTurbos = 0;
     TestBed.configureTestingModule({
-      providers: [{ provide: HubService, useValue: hub }, CarnetService],
+      providers: [
+        { provide: HubService, useValue: hub },
+        // (the island's clock: noon, no weather forced — a night course closed)
+        { provide: HubClockService, useValue: clock },
+        // (the texts' language read from the settings: no sound needed)
+        { provide: AudioService, useValue: { setVolumes: () => undefined } },
+        CarnetService,
+      ],
     });
     service = TestBed.inject(ChallengeService);
     TestBed.tick();
@@ -285,6 +299,45 @@ describe("ChallengeService", () => {
     expect(hub.showChallenge).toHaveBeenLastCalledWith(
       expect.objectContaining({ ghost: expect.anything() })
     );
+  });
+
+  it("runs a theme's collect: items taken as the kart drives over them, its medal", () => {
+    const collect = CHALLENGES.find((c) => c.kind === "collect")!;
+    const items = collect.theme!.course.items!;
+    kart.x = collect.start!.x;
+    kart.y = collect.start!.y;
+    service.begin(collect);
+    for (let i = 0; i < 31; i++) {
+      service.tick(0.1);
+    }
+    expect(service.run()?.countdown).toBe(0);
+    for (const item of items) {
+      kart.x = item.x;
+      kart.y = item.y;
+      kart.h = item.z;
+      service.tick(0.1);
+    }
+    const result = service.result()!;
+    expect(result.value).toBeGreaterThanOrEqual(items.length * 100);
+    expect(result.medal).toBe(3);
+    expect(service.medals()[collect.id]).toBe(3);
+  });
+
+  it("keeps a night course closed by day, and the bosses asleep for the themes", () => {
+    const night = CHALLENGES.find((c) => c.theme?.entry.mood === "night")!;
+    service.begin(night);
+    expect(service.run()).toBeNull();
+    expect(BASE_KINDS).not.toContain(night.kind);
+  });
+
+  it("calls the fog for a fog course, gives the weather back after it", () => {
+    const fog = CHALLENGES.find((c) => c.theme?.entry.mood === "fog")!;
+    kart.x = fog.start!.x;
+    kart.y = fog.start!.y;
+    service.begin(fog);
+    expect(clock.weather()).toBe("fog");
+    service.cancel();
+    expect(clock.weather()).toBeNull();
   });
 
   it("scores a drift through its gates only, nothing for circling", () => {

@@ -248,6 +248,7 @@ describe("HubPageComponent: the pause menu", () => {
         lines: ["Je crois que ça va être brumeux cette nuit…"],
       },
       line: "Je crois que ça va être brumeux cette nuit…",
+      lineEn: "Je crois que ça va être brumeux cette nuit…",
       on: true,
     });
     await fixture.whenStable();

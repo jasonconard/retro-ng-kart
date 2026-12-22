@@ -88,3 +88,31 @@ export function biomeGround(
 export function dataBody(value: unknown): string {
   return JSON.stringify(value, null, 0).replace(/},"(\w+)":{/g, '},\n"$1":{');
 }
+
+/**
+ * Le sol à chaque point d'un tracé (island.ground, la moyenne d'un petit disque, les
+ * murs et l'eau profonde comptés comme le sol voisin) : 2 décimales
+ */
+export function routeGrip(
+  island: Island,
+  path: readonly (readonly [number, number])[]
+): number[] {
+  return path.map(([x, y]) => {
+    let sum = 0;
+    let n = 0;
+    for (const [dx, dy] of [
+      [0, 0],
+      [10, 0],
+      [-10, 0],
+      [0, 10],
+      [0, -10],
+    ]) {
+      const g = island.ground(x + dx, y + dy);
+      if (g > 0.3) {
+        sum += Math.min(1, g);
+        n++;
+      }
+    }
+    return n > 0 ? Math.round((sum / n) * 100) / 100 : 1;
+  });
+}

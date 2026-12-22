@@ -68,6 +68,7 @@ import { HubArenaChoiceComponent } from "./hub-arena-choice/hub-arena-choice.com
 import { HubRaceHudComponent } from "./hub-race-hud/hub-race-hud.component";
 import { BossHudComponent } from "./boss-hud/boss-hud.component";
 import { BossReward, BossService } from "../../engine/hub/boss/boss.service";
+import { ProgressionService } from "../../engine/hub/progression/progression.service";
 import { decodeBossArenas } from "../../engine/hub/boss/boss-catalog";
 import { ScoresComponent } from "../scores/scores.component";
 import {
@@ -256,6 +257,8 @@ export class HubPageComponent implements OnDestroy {
   readonly windBars = [1, 2, 3, 4, 5];
   readonly challenges = inject(ChallengeService);
   private readonly bosses = inject(BossService);
+  /** The seals and the relays (étape 2): their counts kept up to date */
+  readonly progression = inject(ProgressionService);
   /** A boss beaten: its victory's rewards (given the first time), null: none yet */
   readonly bossReward = signal<BossReward | null>(null);
   private readonly notices = inject(NoticeService);

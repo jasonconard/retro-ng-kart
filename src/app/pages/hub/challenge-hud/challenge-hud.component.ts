@@ -1,15 +1,23 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   computed,
+  effect,
   inject,
   input,
   output,
+  signal,
+  untracked,
 } from "@angular/core";
+
+/** Seals just won shown this long (ms) */
+const SEAL_SHOWN = 3500;
 import { ChallengeService } from "../../../engine/hub/challenges/challenge.service";
 import {
   formatValue,
   medalOf,
+  timed,
 } from "../../../engine/hub/challenges/challenge-catalog";
 import { DRIFT_POINTS } from "../../../engine/hub/challenges/challenge-rules";
 import {
@@ -20,6 +28,7 @@ import {
 import { IconComponent } from "../../../menu/ui/icon.component";
 import { distanceText } from "../../../shared/speedometer/speedometer";
 import { PadButtonComponent } from "../../../shared/pad-key/pad-key.component";
+import { ProgressionService } from "../../../engine/hub/progression/progression.service";
 
 /**
  * A challenge on the island (design « 6 · Défi en cours »): its run's panel at the top
@@ -38,6 +47,11 @@ import { PadButtonComponent } from "../../../shared/pad-key/pad-key.component";
 export class ChallengeHudComponent {
   readonly challenges = inject(ChallengeService);
   private readonly i18n = inject(I18nService);
+  private readonly progression = inject(ProgressionService);
+
+  /** Seals just won (« +3 sceaux · 42 »), shown a few seconds, null: none */
+  readonly sealShown = signal<{ n: number; total: number } | null>(null);
+  private sealTimer = 0;
 
   readonly touch = input(false);
   readonly pad = input(false);
@@ -63,9 +77,13 @@ export class ChallengeHudComponent {
       return "";
     }
     const challenge = run.challenge;
+    // (a duel: its clock; its value, the gap, comes at the finish)
+    if (challenge.kind === "duel") {
+      return formatValue({ ...challenge, kind: "trial" }, run.elapsed);
+    }
     return formatValue(
       challenge,
-      challenge.kind === "trial" ? run.elapsed : run.value,
+      timed(challenge) ? run.elapsed : run.value,
       this.i18n.language()
     );
   });
@@ -77,13 +95,17 @@ export class ChallengeHudComponent {
       return null;
     }
     const challenge = run.challenge;
-    const now = challenge.kind === "trial" ? null : run.value;
-    const won = challenge.kind === "trial" ? 0 : medalOf(challenge, now);
+    // (a duel: against the champion, its line says how it goes)
+    if (challenge.kind === "duel") {
+      return null;
+    }
+    const clock = timed(challenge);
+    const now = clock ? null : run.value;
+    const won = clock ? 0 : medalOf(challenge, now);
     // (a time trial: the best medal its clock still allows)
-    const medal =
-      challenge.kind === "trial"
-        ? ([3, 2, 1].find((m) => run.elapsed <= challenge.medals[m - 1]) ?? 0)
-        : Math.min(3, won + 1);
+    const medal = clock
+      ? ([3, 2, 1].find((m) => run.elapsed <= challenge.medals[m - 1]) ?? 0)
+      : Math.min(3, won + 1);
     if (medal === 0) {
       return null;
     }
@@ -95,7 +117,7 @@ export class ChallengeHudComponent {
         challenge.medals[medal - 1],
         this.i18n.language()
       ),
-      done: challenge.kind !== "trial" && won >= 3,
+      done: !clock && won >= 3,
     };
   });
 
@@ -111,7 +133,7 @@ export class ChallengeHudComponent {
 
   readonly timeLeft = computed(() => {
     const run = this.challenges.run();
-    return run && run.challenge.kind !== "trial" && run.landed === 0
+    return run && !timed(run.challenge) && run.landed === 0
       ? Math.max(0, Math.ceil(run.challenge.window - run.elapsed))
       : null;
   });
@@ -145,6 +167,23 @@ export class ChallengeHudComponent {
     }
     return this.i18n.language() === "en" ? tracked.nameEn : tracked.name;
   });
+
+  constructor() {
+    effect(() => {
+      const gain = this.progression.sealGain();
+      if (gain) {
+        untracked(() => {
+          this.sealShown.set({ n: gain.n, total: gain.total });
+          clearTimeout(this.sealTimer);
+          this.sealTimer = window.setTimeout(
+            () => this.sealShown.set(null),
+            SEAL_SHOWN
+          );
+        });
+      }
+    });
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.sealTimer));
+  }
 
   start() {
     const challenge = this.challenges.nearby();

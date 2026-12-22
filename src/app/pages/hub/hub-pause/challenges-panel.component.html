@@ -25,9 +25,35 @@
       <span><i class="m2"></i>{{ challenges.medalCounts().silver }}</span>
       <span><i class="m1"></i>{{ challenges.medalCounts().bronze }}</span>
     </div>
+    <!-- The seals (étape 2): earned in all, the next tier, the balance -->
+    <h3 class="eyebrow">{{ "ch.seals" | t }}</h3>
+    <div class="seals">
+      <app-icon name="stamp" />
+      <b>{{ progression.seals() }}</b>
+    </div>
+    <small class="seals-next">{{ sealsLine() }}</small>
   </nav>
 
   <section class="list" [appDiagonalStagger]="list()">
+    @if (relay(); as r) {
+      <div class="relay" [class.open]="r.open">
+        <app-icon name="radio-tower" />
+        <span class="item-text">
+          <small>{{ "ch.relay" | t }}</small>
+          <b>{{ r.text }}</b>
+        </span>
+        @if (r.open) {
+          <button
+            type="button"
+            class="btn gold"
+            [disabled]="busy()"
+            (click)="travelRelay()"
+          >
+            <app-icon name="map-pin" />{{ "ch.travel" | t }}
+          </button>
+        }
+      </div>
+    }
     @for (c of list(); track c.id) {
       <button
         type="button"

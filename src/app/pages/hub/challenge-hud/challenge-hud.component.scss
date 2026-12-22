@@ -162,6 +162,23 @@
   }
 }
 
+// (a theme's danger: the front coming, the runaway getting away, the cargo's bumps)
+.danger {
+  display: block;
+  width: 100%;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+
+  i {
+    display: block;
+    height: 100%;
+    background: linear-gradient(90deg, #ffd23a, #ff5a3a);
+    transition: width 0.2s linear;
+  }
+}
+
 .ghost {
   color: #ff8a7a;
   font-size: 13px;
@@ -239,6 +256,16 @@
     font-size: 12px;
     line-height: 1;
     pointer-events: auto;
+
+    // (a course that does not open now: « Revenez la nuit »)
+    &.closed {
+      display: inline-flex;
+      align-items: center;
+      background: rgba(255, 255, 255, 0.12);
+      border-color: rgba(255, 255, 255, 0.2);
+      color: $rr-text;
+      pointer-events: none;
+    }
   }
 }
 
@@ -357,5 +384,44 @@ button.prompt {
   }
   .countdown span {
     font-size: 100px;
+  }
+}
+
+// (seals won: a small pill at the bottom middle, a few seconds)
+.seal-gain {
+  position: absolute;
+  left: 50%;
+  bottom: 120px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border: 1px solid rgba(255, 207, 58, 0.5);
+  border-radius: 999px;
+  background: rgba(10, 10, 18, 0.78);
+  color: $rr-gold;
+  transform: translateX(-50%);
+  animation: seal-in 0.3s ease-out;
+  pointer-events: none;
+
+  app-icon {
+    width: 18px;
+    height: 18px;
+  }
+  b {
+    font-size: 15px;
+    font-weight: 800;
+  }
+  small {
+    color: $rr-text-2;
+    font-size: 12px;
+    font-weight: 700;
+  }
+}
+
+@keyframes seal-in {
+  from {
+    transform: translate(-50%, 12px);
+    opacity: 0;
   }
 }

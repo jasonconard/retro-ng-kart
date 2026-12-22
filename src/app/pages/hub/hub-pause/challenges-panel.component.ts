@@ -29,12 +29,22 @@ import {
 import { distanceText } from "../../../shared/speedometer/speedometer";
 import { HubService } from "../../../engine/hub/hub.service";
 import { StaggerDirective } from "../../../shared/motion/stagger.directive";
+import { ProgressionService } from "../../../engine/hub/progression/progression.service";
+import { bossChallengeProgress } from "../../../engine/hub/boss/boss-catalog";
 
 const KIND_ICONS: Record<Challenge["kind"], string> = {
   trial: "timer",
   drift: "wind",
   jump: "mountain",
   carnet: "book-open",
+  duel: "swords",
+  chase: "siren",
+  escape: "triangle-alert",
+  delivery: "package",
+  rings: "circle-dot",
+  precision: "crosshair",
+  collect: "gem",
+  night: "moon",
 };
 
 /**
@@ -60,6 +70,41 @@ export class ChallengesPanelComponent {
   private readonly carnet = inject(CarnetService);
   private readonly hub = inject(HubService);
   private readonly i18n = inject(I18nService);
+  readonly progression = inject(ProgressionService);
+
+  /** The next tier of seals, the balance to exchange */
+  readonly sealsLine = computed(() => {
+    const next = this.progression.next();
+    const english = this.i18n.language() === "en";
+    const tier = next
+      ? this.i18n.t("ch.sealsNext", {
+          name: english ? next.nameEn : next.name,
+          n: next.seals,
+        })
+      : this.i18n.t("ch.sealsAll");
+    return `${tier} · ${this.i18n.t("ch.sealsToSpend", {
+      n: this.progression.balance(),
+    })}`;
+  });
+
+  /** The region's relay: open (fast travel) or what opens it */
+  readonly relay = computed(() => {
+    const region = this.region();
+    if (region === "all" || !this.progression.relayOf(region)) {
+      return null;
+    }
+    const open = this.progression.openRelays().has(region);
+    const { done, total } = bossChallengeProgress(
+      region,
+      this.challenges.medals()
+    );
+    return {
+      open,
+      text: open
+        ? this.i18n.t("ch.relayOpen")
+        : this.i18n.t("ch.relayClosed", { done, total }),
+    };
+  });
 
   /** Taken to a challenge's start: the pause to close */
   readonly travelled = output<void>();
@@ -105,13 +150,41 @@ export class ChallengesPanelComponent {
   }
 
   description(challenge: Challenge): string {
-    return this.i18n.t(`ch.desc.${challenge.kind}` as TextKey, {
+    const theme = challenge.theme;
+    const english = this.i18n.language() === "en";
+    const course = theme?.course;
+    const kind =
+      theme?.entry.mood === "fog" ? "fog" : (challenge.kind as string);
+    const text = this.i18n.t(`ch.desc.${kind}` as TextKey, {
       to: challenge.finish?.name ?? "",
       window: challenge.window,
       gates:
-        challenge.drift?.gates.length ?? challenge.trial?.gates.length ?? 0,
+        challenge.drift?.gates.length ??
+        challenge.trial?.gates.length ??
+        course?.route?.gates.length ??
+        0,
       tries: challenge.tries,
+      giver: theme
+        ? english
+          ? theme.entry.giver.nameEn
+          : theme.entry.giver.name
+        : "",
+      hazard: theme?.entry.hazard
+        ? this.i18n.t(`th.hazard.${theme.entry.hazard}` as TextKey)
+        : "",
+      cargo: (english ? theme?.entry.cargoEn : theme?.entry.cargo) ?? "",
+      n:
+        course?.rings?.length ??
+        course?.pads?.length ??
+        course?.items?.length ??
+        0,
     });
+    // (a theme: who offers it)
+    return theme
+      ? `${text} ${this.i18n.t("ch.giver", {
+          name: english ? theme.entry.giver.nameEn : theme.entry.giver.name,
+        })}.`
+      : text;
   }
 
   goal(challenge: Challenge, medal: number): string {
@@ -161,6 +234,20 @@ export class ChallengesPanelComponent {
     }
     this.busy.set(true);
     const there = await this.challenges.travel(challenge);
+    this.busy.set(false);
+    if (there) {
+      this.travelled.emit();
+    }
+  }
+
+  /** « Voyage rapide » to the region's relay: the kart there, the pause closed */
+  async travelRelay() {
+    const region = this.region();
+    if (region === "all" || this.busy()) {
+      return;
+    }
+    this.busy.set(true);
+    const there = await this.progression.travelRelay(region);
     this.busy.set(false);
     if (there) {
       this.travelled.emit();

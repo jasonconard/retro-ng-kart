@@ -1,0 +1,129 @@
+import type { HubReturn } from "../hub-state.service";
+
+/**
+ * Les CAPACITÉS du kart (étape 2 des défis : le système seulement, aucune capacité
+ * construite). Le joueur, 2026-12-21/22 :
+ * - pas une capacité par biome ; la première : le KART AMPHIBIE (flotter, rouler sur
+ *   l'eau), gagné en battant le boss d'une région d'EAU (côte de basalte, marais ou
+ *   port) ; il ouvre lacs, bras de mer et îlots secrets ;
+ * - un boss rapporte UNE capacité, OU un véhicule, OU un personnage ;
+ * - quelques VERROUS sur la grande île demandent une capacité (PASSAGE_LOCKS) ;
+ * - MULTIJOUEUR : un invité dans une course ou une arène hors de sa portée (capacité
+ *   manquante, prélude pas fini…) revient en sortie À L'ENDROIT OÙ IL ÉTAIT avant
+ *   (la course ne lui débloque rien) ; si le tracé demande une capacité, TOUS les
+ *   participants (joueurs et IA) l'ont, prêtée le temps de la course (RaceLoan).
+ */
+export type AbilityId = "amphibie";
+
+export interface KartAbility {
+  id: AbilityId;
+  name: string;
+  nameEn: string;
+  /** Ce qu'elle permet (le carnet le dira) */
+  text: string;
+  textEn: string;
+  /** D'où elle vient : le boss d'une région (son id une fois créé) */
+  from: { kind: "boss"; region: string; boss: string | null };
+}
+
+export const ABILITIES: readonly KartAbility[] = [
+  {
+    id: "amphibie",
+    name: "Kart amphibie",
+    nameEn: "Amphibious kart",
+    text: "Flotte et roule sur l'eau : lacs, bras de mer, îlots secrets.",
+    textEn: "Floats and drives on water: lakes, sea straits, secret islets.",
+    from: {
+      kind: "boss",
+      region: "une région d'eau (côte de basalte, marais ou port)",
+      boss: null,
+    },
+  },
+];
+
+/**
+ * Un verrou de passage : un endroit qu'on ne franchit qu'avec une capacité (un
+ * cercle de la carte, px). Aucun encore : les premiers viendront avec le kart amphibie
+ */
+export interface PassageLock {
+  id: string;
+  name: string;
+  ability: AbilityId;
+  x: number;
+  y: number;
+  radius: number;
+}
+
+export const PASSAGE_LOCKS: readonly PassageLock[] = [];
+
+/** Le verrou sous un point, s'il demande une capacité qu'on n'a pas (null : libre) */
+export function lockedAt(
+  x: number,
+  y: number,
+  has: (id: AbilityId) => boolean,
+  locks: readonly PassageLock[] = PASSAGE_LOCKS
+): PassageLock | null {
+  return (
+    locks.find(
+      (lock) =>
+        !has(lock.ability) && Math.hypot(x - lock.x, y - lock.y) <= lock.radius
+    ) ?? null
+  );
+}
+
+/**
+ * Les capacités qu'un tracé de course ou d'arène demande (son id : celui du circuit
+ * ou de l'arène). Aucun encore (ex. un planeur pour un circuit dans les airs)
+ */
+export const COURSE_NEEDS: Readonly<Record<string, readonly AbilityId[]>> = {};
+
+/** Les capacités du kart : celles gagnées, celles prêtées le temps d'une course */
+export class AbilitySet {
+  readonly owned = new Set<AbilityId>();
+  readonly lent = new Set<AbilityId>();
+
+  constructor(owned: Iterable<AbilityId> = []) {
+    for (const id of owned) {
+      this.owned.add(id);
+    }
+  }
+
+  has(id: AbilityId): boolean {
+    return this.owned.has(id) || this.lent.has(id);
+  }
+}
+
+/**
+ * Une course (ou une arène) sur l'île, vue des capacités et du retour : à son départ,
+ * l'endroit d'où le kart part (son retour) et les capacités que le tracé demande,
+ * prêtées s'il ne les a pas ; à sa fin, le retour à cet endroit et le prêt repris.
+ * Le même pour l'hôte, un invité et une course seul.
+ */
+export class RaceLoan {
+  private back: HubReturn | null = null;
+
+  constructor(private readonly abilities: AbilitySet) {}
+
+  /** La course part d'ici (`back` : où le kart était avant), elle demande `needs` */
+  start(back: HubReturn | null, needs: readonly AbilityId[] = []) {
+    this.back = back;
+    for (const id of needs) {
+      if (!this.abilities.owned.has(id)) {
+        this.abilities.lent.add(id);
+      }
+    }
+  }
+
+  /** La course finie (ou quittée) : où remettre le kart ; le prêt repris */
+  finish(): HubReturn | null {
+    const back = this.back;
+    this.back = null;
+    this.abilities.lent.clear();
+    return back;
+  }
+
+  /** Un prêt en cours */
+  get active(): boolean {
+    return this.back !== null || this.abilities.lent.size > 0;
+  }
+}

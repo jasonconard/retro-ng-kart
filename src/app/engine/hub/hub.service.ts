@@ -301,6 +301,9 @@ import {
   HubChallengeCourses,
   challengeRamps,
 } from "./challenges/hub-challenge-courses";
+import { themeNpcs } from "./challenges/hub-theme-courses";
+import { AbilityService } from "./progression/ability.service";
+import { COURSE_NEEDS } from "./progression/abilities";
 import type { ChallengeMarks } from "./challenges/challenge.service";
 import {
   HEARTS_OVER_HEAD,
@@ -666,6 +669,10 @@ export class HubService implements HubDebugHost {
   private audio = inject(AudioService);
   private settings = inject(SettingsService);
   readonly clock = inject(HubClockService);
+  /** The kart's abilities: lent for a race that needs one, taken back after it */
+  private readonly abilities = inject(AbilityService);
+  /** The zones whose relay is open (progression.service.ts): their crystal lit */
+  private openRelays: ReadonlySet<string> = new Set();
   private carnet = inject(CarnetService);
   private readonly steles = inject(HintSteleService);
   private readonly notices = inject(NoticeService);
@@ -1203,6 +1210,7 @@ export class HubService implements HubDebugHost {
             Math.floor(y / island.info.cell)
           )
       );
+      this.challengeCourses.openRelays = this.openRelays;
       // (the circuits' traps and belts: the races' code, on the island)
       const features = new HubFeatures(
         this.scene,
@@ -1569,6 +1577,14 @@ export class HubService implements HubDebugHost {
   /** A challenge's run as the island draws it (its next gate, its ghost), null: none */
   showChallenge(marks: ChallengeMarks | null) {
     this.challengeMarks = marks;
+  }
+
+  /** The zones whose relay is open (progression.service.ts) */
+  setOpenRelays(open: ReadonlySet<string>) {
+    this.openRelays = open;
+    if (this.challengeCourses) {
+      this.challengeCourses.openRelays = open;
+    }
   }
 
   /**
@@ -3384,7 +3400,8 @@ export class HubService implements HubDebugHost {
     }
     if (this.talkerIsland !== island) {
       this.talkerIsland = island;
-      this.talker = new HubTalk(island.info.npcs ?? []);
+      // (the island's characters, and the challenges' givers: theme-table.ts)
+      this.talker = new HubTalk([...(island.info.npcs ?? []), ...themeNpcs()]);
     }
     const talker = this.talker;
     if (!talker || talker.npcs.length === 0) {
@@ -5723,6 +5740,12 @@ export class HubService implements HubDebugHost {
       this.bossTold = false;
       this.race = race;
       this.raceReturn = back;
+      // (the abilities its course needs lent to all: the rule of the races together,
+      // abilities.ts; the kart back where it was after it, whoever launched it)
+      this.abilities.loan.start(
+        back,
+        COURSE_NEEDS[arena?.id ?? course?.id ?? ""] ?? []
+      );
       this.online = online;
       if (online) {
         // (the karts driven elsewhere: their states the network's; the start: the
@@ -6139,6 +6162,7 @@ export class HubService implements HubDebugHost {
     this.dome = null;
     this.raceInput = null;
     this.raceReturn = null;
+    this.abilities.loan.finish();
     this.raceHud.set(null);
     this.raceResult.set(null);
     this.raceSlipstream.set(0);

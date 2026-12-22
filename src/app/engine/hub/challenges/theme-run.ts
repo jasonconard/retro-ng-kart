@@ -1,0 +1,55 @@
+import type { Challenge } from "./challenge-catalog";
+import {
+  ChaseRules,
+  CollectRules,
+  DeliveryRules,
+  DuelRules,
+  EscapeRules,
+  NightRules,
+  PrecisionRules,
+  RingsRules,
+  ThemeRules,
+} from "./theme-rules";
+
+/** Les règles d'un défi thématique (theme-rules.ts) pour une partie ; null : aucun */
+export function themeRules(challenge: Challenge): ThemeRules | null {
+  const theme = challenge.theme;
+  if (!theme) {
+    return null;
+  }
+  const { course, entry } = theme;
+  const route = course.route;
+  switch (course.family) {
+    case "duel":
+      return route ? new DuelRules(route, entry.pace ?? 1, course.grip) : null;
+    case "chase":
+      return route ? new ChaseRules(route, entry.pace ?? 1, course.grip) : null;
+    case "escape":
+      return route ? new EscapeRules(route, course.grip) : null;
+    case "delivery":
+      return route ? new DeliveryRules(route, challenge.window) : null;
+    case "night":
+      return route ? new NightRules(route, challenge.window) : null;
+    case "rings":
+      return new RingsRules(course.rings ?? [], challenge.window);
+    case "precision":
+      return new PrecisionRules(course.pads ?? [], challenge.window);
+    case "collect":
+      return new CollectRules(course.items ?? [], challenge.window);
+  }
+}
+
+/** La nuit sur l'île : de 20 h à 6 h (un parcours de nuit ne s'ouvre qu'alors) */
+export function isNight(hour: number): boolean {
+  return hour >= 20 || hour < 6;
+}
+
+/** Un défi qui ne s'ouvre pas maintenant : sa raison (une clé i18n), null : ouvert */
+export function closedReason(
+  challenge: Challenge,
+  hour: number
+): "th.night.closed" | null {
+  return challenge.theme?.entry.mood === "night" && !isNight(hour)
+    ? "th.night.closed"
+    : null;
+}

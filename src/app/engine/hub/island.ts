@@ -255,6 +255,9 @@ export interface IslandNpc {
   head: number;
   view: [number, number];
   lines: string[];
+  /** Its lines in English (the challenges' givers: theme-table.ts), absent: French */
+  linesEn?: string[];
+  nameEn?: string;
 }
 
 /**

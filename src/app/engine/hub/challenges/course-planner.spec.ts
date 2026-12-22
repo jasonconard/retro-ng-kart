@@ -1,8 +1,5 @@
-import {
-  CARNET_PLACES,
-  CARNET_REGIONS,
-  CarnetRegionId,
-} from "../carnet/carnet-catalog";
+import { CARNET_REGIONS, CarnetRegionId } from "../carnet/carnet-catalog";
+import { zoneBiomes } from "./zone-biomes";
 import { Island } from "../island";
 import { decodeBossArenas } from "../boss/boss-catalog";
 import {
@@ -15,6 +12,9 @@ import {
   applyOverrides,
 } from "./challenge-courses";
 import { CourseGround } from "./course-ground";
+import { THEME_COURSES } from "./theme-courses";
+import { THEME_TABLE } from "./theme-table";
+import { themeFaults } from "./theme-planner";
 import {
   PlanGround,
   courseFaults,
@@ -88,28 +88,6 @@ describe("le placement des défis (sur un pré de test)", () => {
     expect(merged.campagne!.jump).toBe(generated.jump);
   });
 });
-
-/**
- * Les biomes d'une zone : ceux de ses lieux, et ceux qu'on y tolère (un parc en
- * ville ; la toundra, ses bois de taïga et ses neiges)
- */
-export function zoneBiomes(region: CarnetRegionId): string[] {
-  const extra: Partial<Record<CarnetRegionId, string[]>> = {
-    ville: ["meadow", "beach"],
-    sakura: ["bamboo"],
-    toundra: ["taiga", "snow"],
-    nord: ["tundra"],
-    cote: ["meadow", "sakura"],
-    gres: ["beach"],
-    sud: ["desert"],
-  };
-  return [
-    ...new Set([
-      ...CARNET_PLACES.filter((p) => p.region === region).map((p) => p.biome),
-      ...(extra[region] ?? []),
-    ]),
-  ];
-}
 
 /** The island's data read from the disk (the test runs in Node) */
 async function realIsland(): Promise<{
@@ -234,4 +212,55 @@ describe("les défis de chaque zone, sur les données de l'île", () => {
       }
     }
   });
+});
+
+describe("les défis thématiques de chaque zone, sur les données de l'île", () => {
+  let ground: CourseGround;
+  let island: Island;
+
+  beforeAll(async () => {
+    ({ ground, island } = await realIsland());
+  }, 120_000);
+
+  it("pose chaque défi du tableau des zones, un relais dans chaque zone", () => {
+    for (const region of CARNET_REGIONS) {
+      const zone = THEME_COURSES[region.id];
+      expect(zone?.relay, `${region.id} relais`).toBeTruthy();
+      for (const entry of THEME_TABLE[region.id] ?? []) {
+        expect(
+          zone?.themes.find((t) => t.family === entry.family),
+          `${region.id} ${entry.family}`
+        ).toBeTruthy();
+      }
+    }
+  });
+
+  for (const region of CARNET_REGIONS) {
+    it(`pose les défis thématiques de « ${region.name} » sur un terrain praticable`, () => {
+      const zone = THEME_COURSES[region.id];
+      const biomes = zoneBiomes(region.id);
+      for (const theme of zone?.themes ?? []) {
+        expect(themeFaults(ground, theme), theme.id).toEqual([]);
+        // (son départ dans un biome de la zone, ou près d'un de ses lieux)
+        const biome = island.biomeAt(theme.start.x, theme.start.y)?.id ?? "";
+        expect(biomes, `${theme.id} : ${biome}`).toContain(biome);
+        if (theme.route) {
+          expect(theme.route.length, theme.id).toBeLessThanOrEqual(4300);
+          expect(theme.route.length, theme.id).toBeGreaterThanOrEqual(1200);
+        }
+        // (le donneur près du départ)
+        expect(
+          Math.hypot(theme.npc.x - theme.start.x, theme.npc.y - theme.start.y),
+          theme.id
+        ).toBeLessThan(160);
+      }
+      const relay = zone?.relay;
+      if (relay) {
+        expect(ground.blocked(relay.x, relay.y), `${region.id} relais`).toBe(
+          false
+        );
+        expect(ground.wet(relay.x, relay.y), `${region.id} relais`).toBe(false);
+      }
+    });
+  }
 });

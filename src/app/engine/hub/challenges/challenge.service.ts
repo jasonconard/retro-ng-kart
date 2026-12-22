@@ -20,6 +20,10 @@ import {
   legacyMedalOf,
   medalOf,
 } from "./challenge-catalog";
+import { HubClockService } from "../hub-clock.service";
+import { I18nService, TextKey } from "../../../shared/i18n/i18n.service";
+import { ThemeRules, ThemeState, ThemeText } from "./theme-rules";
+import { closedReason, themeRules } from "./theme-run";
 import {
   DriftScorer,
   JumpScorer,
@@ -89,6 +93,16 @@ export interface ChallengeMarks {
   next: number;
   /** The ghost where it is now (a time trial), null: none */
   ghost: GhostPoint | null;
+  /** A theme's state (its rival, its front, the items taken…), null: none */
+  theme: ThemeState | null;
+}
+
+/** What the HUD shows of a theme's run (its line translated) */
+export interface ThemeHud {
+  line: string;
+  count: [number, number] | null;
+  /** 0 safe … 1 caught (the front, the runaway getting away, the cargo's bumps) */
+  danger: number;
 }
 
 export interface ChallengeRun {
@@ -121,11 +135,18 @@ export interface ChallengeRun {
   gain: { text: string; points: number; left: number } | null;
   /** A time trial against its ghost: ahead (< 0) or behind it (s), null: none */
   ghostGap: number | null;
+  /** A theme's HUD (étape 2), null: a base challenge */
+  theme: ThemeHud | null;
 }
 
 export type ChallengeDetail =
   | { drifted: number; gates: number; chain: number; done: boolean }
-  | { scores: number[] };
+  | { scores: number[] }
+  | {
+      lines: string[];
+      /** A theme's failure (its title: « Rattrapé ! », « Colis cassé ! »), its key */
+      fail?: string;
+    };
 
 export interface ChallengeResult {
   challenge: Challenge;
@@ -214,6 +235,8 @@ function cleanSave(saved: unknown): ChallengeSave {
 export class ChallengeService {
   private readonly hub = inject(HubService);
   private readonly carnet = inject(CarnetService);
+  private readonly clock = inject(HubClockService);
+  private readonly i18n = inject(I18nService);
 
   private readonly save = signal<ChallengeSave>(ChallengeService.load());
   readonly coins = computed(() => this.save().coins);
@@ -227,6 +250,12 @@ export class ChallengeService {
 
   /** The challenge whose start the kart is on (none running) */
   readonly nearby = signal<Challenge | null>(null);
+  /** Why the challenge the kart is on does not open now (« Revenez la nuit »), null */
+  readonly closed = computed(() => {
+    const nearby = this.nearby();
+    const reason = nearby ? closedReason(nearby, this.clock.hour()) : null;
+    return reason ? this.i18n.t(reason) : null;
+  });
   readonly run = signal<ChallengeRun | null>(null);
   readonly result = signal<ChallengeResult | null>(null);
   /** The challenge followed: its start's distance (map px), its way on the screen */
@@ -305,6 +334,10 @@ export class ChallengeService {
   /** The time trial's ghost raced (its points), null: none */
   private ghost: GhostPoint[] | null = null;
   private ghosts: Record<string, unknown> = ChallengeService.loadGhosts();
+  /** A theme's rules (theme-rules.ts), null: a base challenge */
+  private themeRun: ThemeRules | null = null;
+  /** The fog this run called (a fog's course): taken away at its end */
+  private fogged = false;
   /** The notebook's medals already there at the start: paid without a toast */
   private primed = false;
 
@@ -502,8 +535,23 @@ export class ChallengeService {
 
   /** The challenge started: its countdown, the kart waiting */
   begin(challenge: Challenge) {
-    if (!challenge.start || challenge.kind === "carnet" || this.hub.racing()) {
+    if (
+      !challenge.start ||
+      challenge.kind === "carnet" ||
+      this.hub.racing() ||
+      closedReason(challenge, this.clock.hour())
+    ) {
       return;
+    }
+    this.themeRun = themeRules(challenge);
+    // (a fog's course: its giver calls the fog, unless a weather is forced already)
+    this.unfog();
+    if (
+      challenge.theme?.entry.mood === "fog" &&
+      this.clock.weather() === null
+    ) {
+      this.clock.weather.set("fog");
+      this.fogged = true;
     }
     this.result.set(null);
     this.nearby.set(null);
@@ -536,6 +584,9 @@ export class ChallengeService {
       landed: 0,
       gain: null,
       ghostGap: null,
+      theme: this.themeRun
+        ? this.themeHud(challenge, this.themeRun.state)
+        : null,
     });
     // (on its start line, facing its course)
     const start = this.startOf(challenge);
@@ -564,6 +615,7 @@ export class ChallengeService {
             challenge: run.challenge,
             next: run.gates > 0 && run.gate < run.gates ? run.gate : -1,
             ghost,
+            theme: this.themeRun?.state ?? null,
           }
         : null
     );
@@ -591,6 +643,18 @@ export class ChallengeService {
     this.run.set(null);
     this.result.set(null);
     this.unmark();
+    this.unfog();
+    this.themeRun = null;
+  }
+
+  /** The fog a run called taken away (the island's weather again) */
+  private unfog() {
+    if (this.fogged) {
+      this.fogged = false;
+      if (this.clock.weather() === "fog") {
+        this.clock.weather.set(null);
+      }
+    }
   }
 
   // ---- The clock (the hub's page attaches it while the island shows) ----
@@ -613,6 +677,7 @@ export class ChallengeService {
     this.nearby.set(null);
     this.run.set(null);
     this.unmark();
+    this.unfog();
   }
 
   /** One frame: the start looked for, or the run on */
@@ -666,6 +731,7 @@ export class ChallengeService {
     if (this.hub.racing()) {
       this.run.set(null);
       this.unmark();
+      this.unfog();
       return;
     }
     if (this.frozen()) {
@@ -714,7 +780,83 @@ export class ChallengeService {
       case "jump":
         this.tickJump(run, challenge, elapsed, dt, sample, gain);
         return;
+      default:
+        this.tickTheme(run, challenge, elapsed, dt, sample, kart, gain);
     }
+  }
+
+  /** A theme's text in the player's language (its hazard, its loot as values) */
+  private say(challenge: Challenge, text: ThemeText): string {
+    const entry = challenge.theme?.entry;
+    return this.i18n.t(text.key as TextKey, {
+      hazard: entry?.hazard
+        ? this.i18n.t(`th.hazard.${entry.hazard}` as TextKey)
+        : "",
+      loot: entry?.loot ? this.i18n.t(`th.loot.${entry.loot}` as TextKey) : "",
+      ...text.params,
+    });
+  }
+
+  private themeHud(challenge: Challenge, state: ThemeState): ThemeHud {
+    return {
+      line: state.line ? this.say(challenge, state.line) : "",
+      count: state.count,
+      danger: state.danger,
+    };
+  }
+
+  private tickTheme(
+    run: ChallengeRun,
+    challenge: Challenge,
+    elapsed: number,
+    dt: number,
+    s: KartSample,
+    kart: NonNullable<ReturnType<HubService["kart"]>>,
+    gain: ChallengeRun["gain"]
+  ) {
+    const rules = this.themeRun;
+    if (!rules) {
+      return;
+    }
+    const step = rules.step(
+      {
+        x: s.x,
+        y: s.y,
+        h: kart.h ?? 0,
+        speed: Math.abs(kart.speed ?? 0),
+        airborne: s.airborne,
+        vz: kart.vz ?? 0,
+        wallHits: kart.wallHits ?? 0,
+      },
+      elapsed,
+      dt
+    );
+    if (step.done) {
+      this.finish(challenge, step.done.value, {
+        lines: step.done.detail.map((text) => this.say(challenge, text)),
+        fail: step.done.value === null ? step.done.detail[0]?.key : undefined,
+      });
+      return;
+    }
+    const state = rules.state;
+    const aim = state.aim;
+    this.run.set({
+      ...run,
+      elapsed,
+      value: state.points ?? 0,
+      ...(aim ? this.aimAt(aim.x, aim.y) : { distance: 0, bearing: null }),
+      gate: state.count?.[0] ?? 0,
+      gates: state.count?.[1] ?? 0,
+      gain: step.gain
+        ? {
+            text: this.say(challenge, step.gain),
+            points: step.gain.points,
+            left: GAIN_TIME,
+          }
+        : gain,
+      theme: this.themeHud(challenge, state),
+    });
+    this.mark();
   }
 
   private aimAt(x: number, y: number) {
@@ -962,6 +1104,8 @@ export class ChallengeService {
     }
     this.recorder = null;
     this.unmark();
+    this.unfog();
+    this.themeRun = null;
     const won = Math.max(medal, medalBefore);
     this.run.set(null);
     this.result.set({
