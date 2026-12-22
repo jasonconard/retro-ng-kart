@@ -721,16 +721,16 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     ],
     radius: M,
   },
-  // (la Mine de cristaux : le portique de son entrée dans le désert, sa ligne de
-  // départ dans la caverne ; tools/hub/crystal_mine.py)
+  // (la Mine de cristaux : le portique de son entrée dans le désert de cristaux, sa
+  // ligne de départ dans la caverne ; tools/hub/crystal_mine.py)
   {
     id: "mine-cristaux",
     name: "La Mine de cristaux",
     region: "desert",
     biome: "crystalwaste",
     description:
-      "Un portique de bois, une tranchée qui plonge sous la butte, puis une caverne pleine de cristaux. Les montagnes russes sur tréteaux t'attendent : accroche-toi dans la spirale.",
-    points: [p(17_580, 15_090), p(17_880, 14_710)],
+      "Au milieu des cristaux géants, un portique de bois et une tranchée qui plonge sous la butte de roche sombre, puis une caverne pleine de cristaux. Les montagnes russes sur tréteaux t'attendent : accroche-toi dans la spirale.",
+    points: [p(26_204, 15_234), p(26_504, 14_854)],
     radius: M,
   },
   {

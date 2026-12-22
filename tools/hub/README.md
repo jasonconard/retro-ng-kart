@@ -2921,22 +2921,34 @@ circuit NOUVEAU (id `crystal-mine`, « Mine de cristaux » ; au catalogue, hors 
 les quatre coupes sont pleines), le premier SOUS TERRE. Fait d'après le cadrage du
 joueur (backlog 4.5) et son illustration (docs/nuit/circuits-references/mine-cristaux.png).
 
-- **La butte et sa caverne** (`BOX`, x 17 380..18 580, y 13 650..14 850 : 1 200 × 1 200
-  px) dans le désert, au nord de sa route, loin du Labo toxique. La carte des hauteurs
+- **La butte et sa caverne** (`BOX`, x 26 004..27 204, y 13 794..14 994 : 1 200 × 1 200
+  px) dans le DÉSERT DE CRISTAUX (crystal_waste.py), sa partie nord-est : au nord-est du
+  Colosse d'Oum-Dhiba, la jungle au nord, la côte est à ~370 px. D'abord creusée sous le
+  désert de sable (x 17 380..18 580, y 13 650..14 850), déplacée le 2026-12-22 à la
+  demande du joueur : le circuit TRANSLATÉ tel quel (+8 624, +144 px : ses coins au même
+  endroit des cases de 16 px, x0 ≡ 4 et y0 ≡ 2 modulo 16, le sol, les tabliers et la
+  course identiques au point près), l'ancien site rendu au sable. La carte des hauteurs
   n'a qu'une hauteur par point (aucun surplomb) : la caverne est un CREUX au sol plat
   (FLOOR 8 px, au-dessus de la mer), des parois presque droites (WALL 32 px) jusqu'au
   haut de la butte (LID 248 px), un rebord plat (RIM 64 px) et le flanc qui rejoint le
   désert (SLOPE 176 px). Le PLAFOND est fait de modèles : 10 × 10 dalles `mineprop`
   (bits 1 et 256 : le dessous sombre, des stalactites une fois sur trois ; bit 2 : plus
   basse, posée sur la mesa) de 128 px, qui débordent sur les parois (LID_PAST) et dont
-  le dessus, le grès de la butte, est au niveau du rebord ; vues de loin (landmarks).
+  le dessus, la roche sombre de la butte (la couleur du biome crystalwaste), est au
+  niveau du rebord ; vues de loin (landmarks). La butte entière (parois, rebord, flanc)
+  est du biome crystalwaste ; les lueurs du désert de cristaux déjà posées dessous
+  (ses cristaux retirés) éteintes dans la caverne et sur le rebord, adoucies sur le
+  flanc (`dim_glow`) : la lumière de la caverne y prend sa place.
   Dedans : une MESA de 100 px au nord-est (falaises), six PILIERS de roche du sol au
   plafond, la RIVIÈRE turquoise (de l'eau peu profonde 3 px sous le sol, sa teinte à
   elle : island.json `waterTints`, la quatrième, hub-water.ts WATER_TINTS).
-- **L'entrée** : l'allée droite depuis la route du désert (route de 26 px), un
-  PORTIQUE DE BOIS au pied de la butte, la tranchée qui coupe le flanc et la paroi, le
-  cadre de bois de la bouche ; une seule pente de la route au sol de la caverne (`ramp`
-  : 23 % au plus, adoucie aux deux bouts). Libre hors course ; pendant la course le
+- **L'entrée** : l'allée (route de 26 px, `WAY_FROM`) depuis le bout du sentier de la
+  Station orbitale (26 064, 16 368), dans le sable, prolongé vers l'est puis plein nord
+  à travers le plateau de roche sombre et ses cristaux, à ~145 px à l'est du Colosse
+  d'Oum-Dhiba ; un PORTIQUE DE BOIS au pied de la butte, la tranchée qui coupe le flanc
+  et la paroi, le cadre de bois de la bouche. L'allée suit le sol (lissé) puis descend
+  sur ses DIVE (680) derniers px jusqu'au sol de la caverne (`ramp`, adoucie aux deux
+  bouts). Libre hors course ; pendant la course le
   dôme (la caverne) ferme la tranchée. Panneaux : un poteau au départ de l'allée et
   une flèche sur le premier poteau de chaque côté de la route (signposts.py
   `sign_new_places`, le nom après ceux de Gorge rouage dans `signNames`).
@@ -2972,10 +2984,10 @@ joueur (backlog 4.5) et son illustration (docs/nuit/circuits-references/mine-cri
   tombait).
 
 Fait en dernier de l'export, après la Forêt des Champignons : seules changent les
-régions r8-6, r8-7, r9-6 et r9-7 (la butte, l'allée, deux poteaux, le tremplin du
-désert déplacé à l'est du vaisseau : sa place était sous la butte, platforms.py
-LAUNCH_RAMPS). Le site de la course est AJOUTÉ (`ownArch`, `unsigned`). La butte
-(150 px au-dessus du désert) est voulue : le plafond-couvercle l'impose.
+régions r12-6, r12-7, r12-8, r13-6 et r13-7 (la butte, l'allée, un poteau au bout du
+sentier). Le site de la course est AJOUTÉ (`ownArch`, `unsigned`). La butte (~160 px
+au-dessus du plateau) est voulue : le plafond-couvercle l'impose. L'île n'a pas eu à
+grandir vers l'est : le désert de cristaux avait la place.
 `check_island.py` : « mine race » ; les parois de la butte hors des pics de hauteur
 (CAVE_BUTTE).
 

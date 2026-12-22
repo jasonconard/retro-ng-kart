@@ -4,8 +4,11 @@ INTÉGRÉ À L'ÎLE, le premier SOUS TERRE (cadrage du joueur, docs/nuit/backlog
 section 4.5 ; son illustration docs/nuit/circuits-references/mine-cristaux.png). Un
 NOUVEAU circuit : il n'y avait pas de carte à part de ce nom.
 
-- **La caverne** (`BOX`, 1 200 x 1 200 px) sous une BUTTE de grès au milieu du désert,
-  au nord de la route du désert : la carte des hauteurs n'a qu'une hauteur par point
+- **La caverne** (`BOX`, 1 200 x 1 200 px) sous une BUTTE de roche sombre dans le
+  DÉSERT DE CRISTAUX (crystal_waste.py, sa partie nord-est, au nord-est du Colosse
+  d'Oum-Dhiba ; d'abord creusée sous le désert de sable, x 17 380..18 580, y 13 650..
+  14 850, déplacée le 2026-12-22 : le circuit translaté tel quel, l'ancien site rendu
+  au sable) : la carte des hauteurs n'a qu'une hauteur par point
   (pas de surplomb), la caverne est donc un CREUX au sol plat à FLOOR px, bordé de
   parois presque droites (WALL px de large) qui montent jusqu'au haut de la butte (LID
   px), un rebord plat (RIM) puis le flanc de la butte qui rejoint le désert (SLOPE) ;
@@ -63,8 +66,12 @@ WADE_RIVER = 0x08
 #: Un px de carte par unité de modèle à l'échelle 100 (island1_map.py HUB_PROP_SCALE)
 UNIT = 1.5
 
-#: La caverne (px de carte : x0, y0, x1, y1)
-BOX = (17380.0, 13650.0, 18580.0, 14850.0)
+#: La caverne (px de carte : x0, y0, x1, y1) : dans le désert de cristaux, entre le
+#: Colosse d'Oum-Dhiba (au sud-ouest de l'entrée, ~390 px du bord de la caverne), la
+#: jungle au nord et la côte est (~370 px de la mer au plus près) ; ses coins au même
+#: endroit des cases de 16 px qu'à sa première place (x0 = 4, y0 = 2 modulo 16) : le
+#: sol, les tabliers et la course tombent sur les cases comme avant, au point près
+BOX = (26004.0, 13794.0, 27204.0, 14994.0)
 X0, Y0, X1, Y1 = BOX
 #: Son sol (px : au-dessus de la mer, 0), le haut de la butte (le dessous du plafond
 #: un peu plus bas : ses dalles), la largeur des parois, du rebord plat, du flanc
@@ -193,6 +200,16 @@ TRENCH_HALF = 40.0
 TRENCH_V = (1440.0, 1130.0)
 PORTAL_V = 1420.0
 WAY_HALF = 26
+#: L'allée avant la tranchée (px de carte, rayon d'arrondi) : du bout du sentier de la
+#: Station orbitale (au sud, dans le sable), prolongé vers l'est, puis plein nord
+#: jusqu'au portique (aucune route droit au sud du portique) ; None : de la route la
+#: plus proche, tout droit
+WAY_FROM = [(26064.0, 16368.0), (X0 + DOOR_U, 16368.0, 110.0)]
+#: Le long de l'allée : le sol suivi (lissé sur WAY_SMOOTH points de 16 px) jusqu'à
+#: DIVE px avant le bas de la tranchée, puis la descente (`ramp`) jusqu'au sol de la
+#: caverne
+WAY_SMOOTH = 8.0
+DIVE = 680.0
 #: La grille (race.service.ts getGrid : 8 places, deux colonnes, la pole au nord)
 GRID_FIRST = 16.0
 GRID_ROW = 20.0
@@ -302,6 +319,8 @@ def way_line(roads):
     la tranchée jusqu'au sol de la caverne (px de carte, un point tous les 16 px au
     plus)"""
     door = P(DOOR_U, TRENCH_V[0])
+    if WAY_FROM:
+        return centre_line(list(WAY_FROM) + [P(DOOR_U, TRENCH_V[1])])
     best = None
     for pts in roads:
         p = np.asarray(pts, float)
@@ -340,8 +359,7 @@ def lay_ground(h, attrs, biomes, cell, names, roads):
     """La butte et sa caverne sur le terrain : le creux au sol plat (`floor_at`), ses
     parois, le rebord au haut de la butte, son flanc qui rejoint le désert ; la
     rivière (de l'eau RIVER_LOW px sous le sol) ; la tranchée de l'entrée et son allée
-    depuis la route ; les biomes (la caverne : le désert de cristaux ; la butte : le
-    canyon rouge). Renvoie l'allée (route -> sol de la caverne) et les points changés"""
+    depuis la route ; les biomes (la caverne et la butte : le désert de cristaux). Renvoie l'allée (route -> sol de la caverne) et les points changés"""
     from scipy import ndimage
     from scipy.spatial import cKDTree
     rows, cols = h.shape
@@ -366,14 +384,26 @@ def lay_ground(h, attrs, biomes, cell, names, roads):
     # (un seul profil de la route au sol de la caverne : `ramp`)
     way = way_line(roads)
     ws = _along(way)
-    z_road = float(before[int(round(way[0][1] / cell)), int(round(way[0][0] / cell))])
-    way_z = z_road + (FLOOR - z_road) * ramp(ws / ws[-1])
-    # (l'allée est droite : la hauteur d'un point, celle de sa projection sur elle)
-    w_dir = (way[-1] - way[0]) / max(1e-9, float(ws[-1]))
+    wj = np.clip(np.round(way[:, 1] / cell).astype(int), 0, rows - 1)
+    wi = np.clip(np.round(way[:, 0] / cell).astype(int), 0, cols - 1)
+    ground = before[wj, wi]
+    if WAY_FROM:
+        # (le sol suivi, lissé, jusqu'au début de la descente ; puis la descente)
+        ground = ndimage.gaussian_filter1d(ground, WAY_SMOOTH, mode="nearest")
+        ground[0] = before[wj[0], wi[0]]
+        s_dive = max(0.0, float(ws[-1]) - DIVE)
+        z_dive = float(np.interp(s_dive, ws, ground))
+        t = np.clip((ws - s_dive) / max(1e-9, ws[-1] - s_dive), 0, 1)
+        way_z = np.where(ws < s_dive, ground, z_dive + (FLOOR - z_dive) * ramp(t))
+    else:
+        z_road = float(ground[0])
+        way_z = z_road + (FLOOR - z_road) * ramp(ws / ws[-1])
+    way_tree = cKDTree(way)
 
     def way_height(px, py):
-        at = np.clip((px - way[0][0]) * w_dir[0] + (py - way[0][1]) * w_dir[1], 0, ws[-1])
-        return np.interp(at, ws, way_z)
+        # (la hauteur d'un point : celle de l'allée au point le plus proche)
+        _, at = way_tree.query(np.stack([np.ravel(px), np.ravel(py)], 1))
+        return way_z[at].reshape(np.shape(px))
     tline = trench_line()
     dist, k = cKDTree(tline).query(np.stack([x, y], 1))
     prof_cells = way_height(x, y)
@@ -397,8 +427,9 @@ def lay_ground(h, attrs, biomes, cell, names, roads):
     # (la pierre de la caverne jusqu'en haut des parois, sous les dalles du plafond)
     cave = inside | wall
     biomes[jj[cave], ii[cave]] = names.index("crystalwaste")
-    butte = ~cave & (d <= WALL + RIM + SLOPE * 0.7)
-    biomes[jj[butte], ii[butte]] = names.index("redcanyon")
+    # (la butte : la roche sombre du désert de cristaux, tout son flanc)
+    butte = ~cave & (d <= OUTER)
+    biomes[jj[butte], ii[butte]] = names.index("crystalwaste")
     # L'allée : de la route au portique sur le même profil que la tranchée (déjà
     # creusée) ; le drapeau de route dessous
     portal = np.array(P(DOOR_U, TRENCH_V[0]))
@@ -634,6 +665,23 @@ def decor(prop_types, rng, decks):
     return out
 
 
+def dim_glow(layers, cell):
+    """Les lumières de l'île déjà posées sur la butte (les cristaux du désert de
+    cristaux retirés dessous) éteintes dans la caverne et sur le rebord, adoucies sur
+    le flanc : la lumière de la caverne (`light`, posée après) y prend sa place
+    (glow_atlas : la première lumière posée l'emporte là où elle brille)"""
+    for n, (glow, box) in enumerate(layers):
+        if glow is None:
+            continue
+        i0, j0, w, hgt = box
+        jj, ii = np.mgrid[j0:j0 + hgt, i0:i0 + w]
+        d = _distance_to_box(ii * float(cell), jj * float(cell))
+        keep = smooth((d - WALL - RIM) / (OUTER + CLEAR - WALL - RIM))
+        if keep.min() >= 1:
+            continue
+        layers[n] = (glow * keep[..., None], box)
+
+
 def build(fin, hq, attrs, biomes, props, prop_types, names, roads, cell, height_unit,
           seed=SEED):
     """La butte, sa caverne, son tracé, ses tabliers et son décor sur l'île exportée
@@ -648,6 +696,7 @@ def build(fin, hq, attrs, biomes, props, prop_types, names, roads, cell, height_
     biomes = biomes.copy()
     way, changed = lay_ground(h, attrs, biomes, cell, names, roads)
     flag_track(attrs, cell)
+    dim_glow(fin.get("glow_layers", []), cell)
     tree = cKDTree(way)
     kept, gone = [], []
     for p in props:

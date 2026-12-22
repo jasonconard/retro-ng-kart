@@ -191,7 +191,7 @@ export const CIRCUITS: CircuitInfo[] = [
     ]
   ),
   // (la Mine de cristaux : un circuit nouveau, couru dans l'île, dans une caverne sous
-  // une butte du désert ; pas dans une coupe (les quatre sont pleines) ;
+  // une butte du désert de cristaux ; pas dans une coupe (les quatre sont pleines) ;
   // tools/hub/crystal_mine.py)
   circuit(
     "crystal-mine",

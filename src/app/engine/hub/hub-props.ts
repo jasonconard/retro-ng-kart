@@ -22165,8 +22165,10 @@ function laboPropParts(b: LowPolyBuilder, part: PropPart, far = false) {
 const MN_ROCK = "#3b3445";
 const MN_ROCK_DARK = "#2a2532";
 const MN_ROCK_LIGHT = "#4c4458";
-const MN_SAND = "#b8775f";
-const MN_SAND_LIGHT = "#bd7c63";
+// (le dessus des dalles du plafond : la roche du désert de cristaux, la couleur de
+// son biome, island.json, comme le flanc de la butte autour)
+const MN_SAND = "#61586d";
+const MN_SAND_LIGHT = "#655c71";
 const MN_WOOD = "#7a5434";
 const MN_WOOD_DARK = "#523822";
 const MN_WOOD_LIGHT = "#9a6c44";
@@ -22206,7 +22208,7 @@ export const MINE = {
 } as const;
 
 /**
- * A slab of the cave's ceiling over its foot: its top (the butte's sandstone, a few
+ * A slab of the cave's ceiling over its foot: its top (the butte's dark rock, a few
  * bumps inside its edges so that the slabs tile without a seam) at `top`, its
  * underside (dark rock) `thick` lower, its sides; `stalactites` hanging under it; far:
  * its top alone, flat
