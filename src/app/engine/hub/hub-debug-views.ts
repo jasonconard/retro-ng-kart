@@ -564,6 +564,18 @@ export const HUB_DEBUG_VIEWS: readonly HubDebugView[] = [
     lift: 4,
   },
   {
+    name: "labo-pilier",
+    label:
+      "Labo Toxique : la passerelle d'accès, son pilier et ses suspentes, du fond",
+    x: 10_250,
+    y: 18_240,
+    lookX: 10_330,
+    lookY: 17_980,
+    hour: 11,
+    weather: "sunny",
+    lift: 40,
+  },
+  {
     name: "labo-passerelles",
     label: "Labo Toxique : les passerelles sur le poison, le portique laser",
     x: 10_300,

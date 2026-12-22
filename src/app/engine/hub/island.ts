@@ -1748,6 +1748,10 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
     64: [15, 4],
     128: 0.8,
     256: 0,
+    // (le pilier de la passerelle d'accès dans la salle de la spirale, ses suspentes :
+    // sous la passerelle et hors de la spirale, rien)
+    512: 0,
+    1024: 0,
   },
   // (Wukong's bamboo grove, hub-props.ts BAMBOO_GROVE: a giant clump's canes, a
   // perch's cane (its root mound brushed by), the ruined shrine's plinth and steps, its

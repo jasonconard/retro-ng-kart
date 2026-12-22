@@ -734,6 +734,15 @@ export class HubGrass {
     out.clear();
     const blocked =
       ATTR_WATER | ATTR_LAVA | ATTR_ROAD | ATTR_BRIDGE | ATTR_PORTAL;
+    // (no grass under a roof: the halls of island.json touching the tile, the toxic
+    // lab's bunker and its underground, the factory's hall...)
+    const roofs = (island.info.halls ?? []).filter(
+      ([hx0, hy0, hx1, hy1]) =>
+        hx1 >= x0 &&
+        hx0 <= x0 + GRASS_TILE &&
+        hy1 >= y0 &&
+        hy0 <= y0 + GRASS_TILE
+    );
     for (let gy = 0; gy < side; gy++) {
       for (let gx = 0; gx < side; gx++) {
         // (always as many draws: the same clumps whatever is rejected)
@@ -746,7 +755,7 @@ export class HubGrass {
         const tint = random();
 
         const attr = island.attrAt(x, y);
-        if (attr & blocked) {
+        if (attr & blocked || (roofs.length > 0 && underRoof(roofs, x, y))) {
           continue;
         }
         let biome = attr & ATTR_BIOME;
@@ -1047,4 +1056,15 @@ export class HubGrass {
     this.buffer.needsUpdate = true;
     this.mesh.visible = total > 0;
   }
+}
+
+/** Inside one of the boxes (x0, y0, x1, y1: island.json `halls`, map px) */
+function underRoof(
+  boxes: readonly (readonly number[])[],
+  x: number,
+  y: number
+): boolean {
+  return boxes.some(
+    ([x0, y0, x1, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1
+  );
 }

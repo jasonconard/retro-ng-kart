@@ -426,8 +426,8 @@ def facing(dx, dy):
 
 
 #: Les variantes de `laboprop` (hub-props.ts LABO.bits)
-WALL, CEILING, ENTRANCE, TANK, CAGE, LASER, MACHINE, SIGN, VENT = \
-    1, 2, 4, 8, 16, 32, 64, 128, 256
+WALL, CEILING, ENTRANCE, TANK, CAGE, LASER, MACHINE, SIGN, VENT, PILLAR, HANGER = \
+    1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024
 #: L'entrée : son point d'ancrage au nord de la tranchée (sur le pourtour : le modèle
 #: s'étend au sud de lui, son avant vers l'est), le milieu de la tranchée à ENTRANCE_OFF
 #: px au sud
@@ -482,6 +482,14 @@ DECOR = [
     ("laboprop", CAGE, SPIRAL[0], SPIRAL[1], 100, 0),
     # Le portique laser sur la passerelle du laser
     ("laboprop", LASER, 1100, 630, 100, 90),
+    # La passerelle d'accès (son tablier decks.py sans pilier : il tomberait dans les
+    # tours de la spirale) : un pilier en T près du bord du niveau haut, au sol de la
+    # salle de la spirale hors de ses tours, puis deux paires de suspentes au plafond
+    # au-dessus des tours (hub-props.ts LABO.pillar, LABO.hanger ; leur traverse en
+    # travers de la passerelle)
+    ("laboprop", PILLAR, 348, STRAIGHT_V, 100, 90),
+    ("laboprop", HANGER, 300, STRAIGHT_V, 100, 90),
+    ("laboprop", HANGER, 252, STRAIGHT_V, 100, 90),
 ]
 #: Les cuves (px du bunker) : le quai du sud, le quai de l'est, le nord de la salle des
 #: tribunes, la salle de la spirale

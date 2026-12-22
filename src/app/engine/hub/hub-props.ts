@@ -21665,7 +21665,9 @@ function champiPropParts(b: LowPolyBuilder, part: PropPart, far = false) {
  * drive-through's half width, its height); a tank (its radius, its height); the lift's
  * cage (its half side, its height: from the shaft's floor to the ceiling); the laser
  * portal (its legs at ± x, its height); a machine bank (its half length, its half
- * depth, its height)
+ * depth, its height); the access walkway's pillar (from the spiral room's floor to the
+ * walkway's underside, its crossbeam's half span across it) and its hangers from the
+ * ceiling (their foot under the walkway, their top under the ceiling, ± x across)
  */
 export const LABO = {
   bits: {
@@ -21678,6 +21680,8 @@ export const LABO = {
     machine: 64,
     sign: 128,
     vent: 256,
+    pillar: 512,
+    hanger: 1024,
   },
   wall: { half: 32, height: 28, thick: 2 },
   ceiling: { half: 32, length: 515, z: 24, thick: 3 },
@@ -21686,6 +21690,8 @@ export const LABO = {
   cage: { half: 20, height: 115 },
   laser: { legs: 36, height: 46 },
   machine: { half: 15, depth: 4, height: 16 },
+  pillar: { height: 57, span: 28 },
+  hanger: { foot: 57, top: 114, span: 28 },
 } as const;
 
 const LB_CONCRETE = "#7e847c";
@@ -22081,6 +22087,43 @@ function laboVent(b: LowPolyBuilder) {
   laboStripes(b, -7, 7, 7.05, 0, 0.6, 2);
 }
 
+/**
+ * The access walkway's pillar (from the spiral room's floor, its front +y along the
+ * walkway): a steel column, its foot on a concrete block, its crossbeam across the
+ * walkway (± LABO.pillar.span along x) under its deck, two braces, hazard bands
+ */
+function laboPillar(b: LowPolyBuilder) {
+  const { height, span } = LABO.pillar;
+  b.box([0, 0, 0], 8, 8, 4, 0, LB_CONCRETE_DARK);
+  b.box([0, 0, 4], 4, 4, height - 8, 0, LB_STEEL_DARK);
+  b.box([0, 0, height - 4], span * 2, 5, 4, 0, LB_STEEL);
+  for (const s of [-1, 1]) {
+    b.prism(
+      [0, 0, height - 22],
+      [s * (span - 4), 0, height - 4],
+      0.8,
+      0.8,
+      4,
+      LB_STEEL
+    );
+  }
+  laboStripes(b, -2, 2, 2.05, 10, 14, 2);
+  laboStripes(b, -span, span, 2.55, height - 4, height - 2, 6);
+}
+
+/**
+ * The walkway's hangers from the ceiling (± LABO.hanger.span along x, across it): two
+ * rods from under its deck to the ceiling, the bar under the deck, their plates
+ */
+function laboHanger(b: LowPolyBuilder) {
+  const { foot, top, span } = LABO.hanger;
+  b.box([0, 0, foot - 2], span * 2 + 2, 3, 2, 0, LB_STEEL_DARK);
+  for (const s of [-1, 1]) {
+    b.box([s * span, 0, foot - 2], 1, 1, top - foot + 2, 0, LB_STEEL);
+    b.box([s * span, 0, top - 1], 4, 4, 1, 0, LB_STEEL_DARK);
+  }
+}
+
 /** The toxic lab's pieces (LABO.bits; `far`: their poorer models, FAR_MODELS) */
 function laboPropParts(b: LowPolyBuilder, part: PropPart, far = false) {
   const bits = LABO.bits;
@@ -22096,6 +22139,8 @@ function laboPropParts(b: LowPolyBuilder, part: PropPart, far = false) {
   part(bits.machine, 1, 0, () => laboMachine(b));
   part(bits.sign, 1, 0, () => laboSign(b));
   part(bits.vent, 1, 0, () => laboVent(b));
+  part(bits.pillar, 1, 0, () => laboPillar(b));
+  part(bits.hanger, 1, 0, () => laboHanger(b));
   laboBlinks(b, part);
 }
 

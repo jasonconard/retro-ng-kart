@@ -2885,8 +2885,10 @@ dans le marais ; l'ancien bâtiment `toxiclab` posé par race_buildings.py puis 
   quai sec où un kart tombé resterait coincé : seuls la salle de la spirale et le pied
   de la paroi sont secs.
 - **Le tracé** (~3 550 px, sens inverse des aiguilles d'une montre sur la carte) :
-  ligne droite des tribunes vers l'ouest au niveau haut, passerelle d'accès (sans
-  pilier), spirale de 1,5 tour autour de la cage d'ascenseur (decks.py helix), sortie
+  ligne droite des tribunes vers l'ouest au niveau haut, passerelle d'accès (decks.py
+  ne lui pose pas de pilier, il tomberait dans les tours de la spirale : un pilier en T
+  `laboprop` 512 au sol de la salle de la spirale, hors de ses tours, et deux paires de
+  suspentes au plafond `laboprop` 1024), spirale de 1,5 tour autour de la cage d'ascenseur (decks.py helix), sortie
   au fond, passerelle en S sur le poison et son tremplin, trouée de 20 px (réception
   10 px plus bas : le pilote automatique en 100cc va ~1 px par tick), passerelle du
   portique laser, paroi anti-gravité de 90 px (wall_fold.py, ligne dépliée à la
@@ -2896,6 +2898,14 @@ dans le marais ; l'ancien bâtiment `toxiclab` posé par race_buildings.py puis 
   (~10 %) dans une tranchée ; le bout de route (`door_way`) mène les panneaux à la
   porte. Domaine fermé aux défis (course-ground.ts CLOSED_RACES) ; island.json `halls`
   (pas de pluie ni de caméra cinéma ; check_streets.py ne compte pas sa rampe).
+- **Le jour, sous le plafond** : le sol de la fosse (island.json `pits`) d'un béton
+  vert-gris sombre et sa piste à peine plus claire (chunks.ts PIT_FLOOR, PIT_ROAD : la
+  couleur des sommets, comme la route éclaircie des halles mais dans l'autre sens ;
+  aucun matériau nouveau) ; pas d'herbe sous un toit (hub-grass.ts : les `halls`) ; le
+  nom de lieu du HUD celui de la course dont le site est sous le toit (hub.service.ts
+  roofedPlaces : « Labo Toxique », « Usine de robots », pas « Ville »). La lumière
+  ambiante elle-même n'est pas baissée (le mécanisme du souterrain, uUnderBox, sert à la
+  mine).
 - **Décor** `laboprop` (hub-props.ts LABO, une variante par maillage, modèles de
   loin pour les murs, le plafond et l'entrée) ; pièges : les bouches de vapeur de la
   ligne droite et les deux faisceaux du portique laser (`arc` + `slow`).

@@ -4666,11 +4666,51 @@ export class HubService implements HubDebugHost {
     return island.inside(at.x, at.y) ? this.zoneName(island, at.x, at.y) : "";
   }
 
+  /** The roofed places of the island (their box, their name), read once per island */
+  private roofed: {
+    island: Island;
+    places: [number, number, number, number, string][];
+  } | null = null;
+
+  /**
+   * The great halls under a roof holding a race's site (island.json `halls`: the toxic
+   * lab's bunker and its underground, the robot factory's hall): their box and the
+   * site's name, the HUD's zone name inside (not the biome's under the roof, « Ville »)
+   */
+  private roofedPlaces(
+    island: Island
+  ): [number, number, number, number, string][] {
+    if (this.roofed?.island !== island) {
+      const places: [number, number, number, number, string][] = [];
+      for (const [x0, y0, x1, y1] of island.info.halls ?? []) {
+        const site = island.info.sites.find(
+          (s) =>
+            s.kind === "race" &&
+            s.x >= x0 &&
+            s.x <= x1 &&
+            s.y >= y0 &&
+            s.y <= y1
+        );
+        if (site) {
+          places.push([x0, y0, x1, y1, site.name]);
+        }
+      }
+      this.roofed = { island, places };
+    }
+    return this.roofed.places;
+  }
+
   /**
    * A point's zone name, as the HUD shows it: the map's named area there (the first
    * island's « Plaine de Tharsis »...), else its biome's name
    */
   private zoneName(island: Island, x: number, y: number): string {
+    const roofed = this.roofedPlaces(island).find(
+      ([x0, y0, x1, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1
+    );
+    if (roofed) {
+      return roofed[4];
+    }
     const biome = island.biomeAt(x, y);
     return island.info.id === "island1"
       ? islandAreaNames().at(x, y, biome)

@@ -82,6 +82,14 @@ const TRAIL_COLOR: Rgb = [150, 112, 74];
  */
 const HALL_ROAD_LIFT = 1.3;
 /**
+ * The ground of a pit dug under a roof (island.json `pits`: the toxic lab's underground,
+ * tools/hub/toxic_lab.py), the other way round: a dark green-grey concrete for its
+ * floor, a little lighter for its track (sRGB; its vertices' colour: no material of
+ * its own), even by day the underground of a survival horror
+ */
+const PIT_FLOOR: Rgb = [38, 46, 41];
+const PIT_ROAD: Rgb = [54, 60, 57];
+/**
  * A junction's disc (hub-junctions.ts): this much above the ribbons (px), its rings'
  * segments, its rings (shares of its radius: about a cell apart, on the ground)
  */
@@ -262,6 +270,8 @@ export class Chunks {
   private mixCounts = new Uint8Array(0);
   private readonly road: Rgb;
   private readonly hallRoad: Rgb;
+  private readonly pitFloor: Rgb;
+  private readonly pitRoad: Rgb;
   private readonly trail: Rgb;
   private readonly bridge: Rgb;
   private readonly lava: Rgb;
@@ -313,6 +323,8 @@ export class Chunks {
     this.hallRoad = this.linear(
       info.roadColor.map((c) => Math.min(255, c * HALL_ROAD_LIFT)) as Rgb
     );
+    this.pitFloor = this.linear(PIT_FLOOR);
+    this.pitRoad = this.linear(PIT_ROAD);
     this.trail = this.linear(info.trailColor ?? TRAIL_COLOR);
     this.bridge = this.linear(info.bridgeColor);
     this.lava = this.linear(info.lavaColor);
@@ -372,6 +384,16 @@ export class Chunks {
   }
 
   private readonly lavaTints: Rgb[] = [];
+
+  /** In a pit dug under a roof (island.json `pits`: the toxic lab's underground) */
+  private inPit(x: number, y: number): boolean {
+    for (const [x0, y0, x1, y1] of this.island.info.pits ?? []) {
+      if (x >= x0 && x <= x1 && y >= y0 && y <= y1) {
+        return true;
+      }
+    }
+    return false;
+  }
 
   private underHall(x: number, y: number): boolean {
     for (const [x0, y0, x1, y1] of this.island.info.halls ?? []) {
@@ -1035,9 +1057,11 @@ export class Chunks {
           let core =
             bridge || previousBridge
               ? this.bridge
-              : this.underHall(cx, cy)
-                ? this.hallRoad
-                : this.road;
+              : this.inPit(cx, cy)
+                ? this.pitRoad
+                : this.underHall(cx, cy)
+                  ? this.hallRoad
+                  : this.road;
           let side = edge;
           if (road.trail) {
             core = this.trail;
@@ -1482,6 +1506,12 @@ export class Chunks {
       rgb = frozen ? this.ice : this.water;
       biome = frozen ? biome : NO_BIOME;
       plain = frozen ? ICE_PLAIN : 1;
+    } else if (
+      this.inPit(i * this.island.info.cell, j * this.island.info.cell)
+    ) {
+      // (the toxic lab's underground: its dark floor, its track a little lighter)
+      rgb =
+        this.paintRoads && count(ATTR_ROAD) >= 2 ? this.pitRoad : this.pitFloor;
     } else if (this.paintRoads && count(ATTR_ROAD) >= 2) {
       rgb = this.road;
     } else {
@@ -1554,6 +1584,10 @@ export class Chunks {
       rgb = this.lavaAt(i, j);
       glow = GLOW;
       biome = NO_BIOME;
+    } else if (
+      this.inPit(i * this.island.info.cell, j * this.island.info.cell)
+    ) {
+      rgb = this.paintRoads && every(ATTR_ROAD) ? this.pitRoad : this.pitFloor;
     } else if (this.paintRoads && every(ATTR_ROAD)) {
       rgb = this.road;
     } else {
@@ -1649,6 +1683,10 @@ export class Chunks {
     let plain = 1;
     if (every(ATTR_BRIDGE)) {
       rgb = this.bridge;
+    } else if (
+      this.inPit(i * this.island.info.cell, j * this.island.info.cell)
+    ) {
+      rgb = this.paintRoads && every(ATTR_ROAD) ? this.pitRoad : this.pitFloor;
     } else if (this.paintRoads && every(ATTR_ROAD)) {
       rgb = this.road;
     } else {
