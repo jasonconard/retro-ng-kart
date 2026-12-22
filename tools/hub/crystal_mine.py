@@ -105,7 +105,7 @@ G3 = [P(WEST_U, 380.0), P(WEST_U + 42, 620.0)]
 #: Le saut : la rampe (de la mesa au bord, son haut au-dessus du sol), le gouffre (u
 #: du bord, u de la réception), la réception (jusqu'au haut de la spirale)
 LIP_U = 540.0
-CATCH_U = 490.0
+CATCH_U = 505.0
 LIP_TOP = MESA_TOP + 12.0
 CATCH_TOP = MESA_TOP + 2.0
 #: La spirale (son centre, son rayon, ses tours ; elle descend du haut de la mesa au

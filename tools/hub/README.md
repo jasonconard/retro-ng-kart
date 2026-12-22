@@ -2918,8 +2918,11 @@ joueur (backlog 4.5) et son illustration (docs/nuit/circuits-references/mine-cri
   les cristaux, les lanternes, la rivière et une lueur douce partout).
 - **La course** (races.json, `circuit_races.island_only`) : ligne K1999, 8 points de
   passage (aucun dans le saut), 16 boîtes, le dôme : la caverne ; une chute = retour au
-  dernier point sûr (`falls`). Banc : 5 758 pas à 150cc et 4 000 à 200cc pour deux
-  tours, personne ramené.
+  dernier point sûr (`falls`). Banc : 5 804 pas à 150cc et 4 171 à 200cc pour deux
+  tours (6 614 à 100cc), personne ramené. La réception est à 35 px du bord
+  (CATCH_U) : un kart lancé à 0,7 px par pas l'atteint encore (le pilote
+  automatique du jeu roule à 70 % de sa vitesse, ~1 px par pas à 100cc ; à 50 px il
+  tombait).
 
 Fait en dernier de l'export, après la Forêt des Champignons : seules changent les
 régions r8-6, r8-7, r9-6 et r9-7 (la butte, l'allée, deux poteaux, le tremplin du
