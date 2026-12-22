@@ -1,2 +1,29 @@
 /** Les textes français de l'interface : partie « help » (fusionnés dans fr.ts) */
-export const FR_HELP = {} as const;
+export const FR_HELP = {
+  "help.back": "Retour à la liste",
+  "help.itemCounter": "Objet {i} / {n}",
+  "help.prevItem": "Objet précédent",
+  "help.nextItem": "Objet suivant",
+  "help.effect": "Ce qu'il fait",
+  "help.target": "Ciblage",
+  "help.held": "Tenu derrière",
+  "help.breakable": "Destructible",
+  "help.received": "Reçu surtout",
+  "help.receivedAria": "Reçu surtout : {places}",
+  "help.tips": "Astuces",
+  "help.tip": "Astuce",
+  "help.tipCounter": "Astuce {i} / {n}",
+  "help.prevTip": "Astuce précédente",
+  "help.nextTip": "Astuce suivante",
+  "help.holdAccel": "Maintiens l'accélération",
+  "help.how": "Comment faire",
+  "help.tabItems": "Objets",
+  "help.tabTips": "Astuces de jeu",
+  "help.leadItems": "Choisis un objet pour voir sa fiche",
+  "help.leadTips": "De nouvelles astuces arrivent avec les mises à jour",
+  "help.all": "Tous",
+  "help.new": "Nouveau",
+  "help.soonTitle": "Plus d'astuces à venir",
+  "help.soonText":
+    "Virages serrés, raccourcis, objets en défense… elles s'ajouteront ici.",
+} as const;

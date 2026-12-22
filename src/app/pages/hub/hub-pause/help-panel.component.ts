@@ -13,15 +13,16 @@ import {
 import { PowerKind } from "../../../engine/models/power";
 import { IconComponent } from "../../../menu/ui/icon.component";
 import {
-  HELP_GENRES,
-  HELP_ITEMS,
   HelpItem,
+  helpGenres,
+  helpItems,
 } from "../../../shared/help/help-items";
 import {
-  HELP_TIPS,
-  HELP_TIP_LEVELS,
   HelpTip,
+  helpTipLevels,
+  helpTips,
 } from "../../../shared/help/help-tips";
+import { I18nService, TranslatePipe } from "../../../shared/i18n/i18n.service";
 import { StaggerDirective } from "../../../shared/motion/stagger.directive";
 
 export type HelpTab = "items" | "tips";
@@ -40,16 +41,18 @@ type HelpRow = "tabs" | "filters" | "list";
   selector: "app-help-panel",
   templateUrl: "./help-panel.component.html",
   styleUrls: ["./help-panel.component.scss"],
-  imports: [IconComponent, StaggerDirective],
+  imports: [IconComponent, StaggerDirective, TranslatePipe],
 })
 export class HelpPanelComponent {
   /** The keys are here (else on the options' column) */
   readonly active = input(false);
 
-  readonly genres = HELP_GENRES;
-  readonly levels = HELP_TIP_LEVELS;
-  readonly tips = HELP_TIPS;
-  readonly itemCount = HELP_ITEMS.length;
+  private readonly i18n = inject(I18nService);
+  /** The cards in the game's language (French or English) */
+  private readonly allItems = computed(() => helpItems(this.i18n.language()));
+  readonly levels = computed(() => helpTipLevels(this.i18n.language()));
+  readonly tips = computed(() => helpTips(this.i18n.language()));
+  readonly itemCount = computed(() => this.allItems().length);
 
   readonly tab = signal<HelpTab>("items");
   readonly filter = signal<PowerKind | "all">("all");
@@ -61,9 +64,10 @@ export class HelpPanelComponent {
 
   readonly items = computed(() => {
     const filter = this.filter();
+    const items = this.allItems();
     return filter === "all"
-      ? HELP_ITEMS
-      : HELP_ITEMS.filter((item) => item.genre.kind === filter);
+      ? items
+      : items.filter((item) => item.genre.kind === filter);
   });
   readonly openItem = computed<HelpItem | null>(() => {
     const index = this.openIndex();
@@ -74,21 +78,27 @@ export class HelpPanelComponent {
   readonly openTip = computed<HelpTip | null>(() => {
     const index = this.openIndex();
     return this.tab() === "tips" && index !== null
-      ? (this.tips[index] ?? null)
+      ? (this.tips()[index] ?? null)
       : null;
   });
   /** The number of cards in the list shown */
   readonly count = computed(() =>
-    this.tab() === "items" ? this.items().length : this.tips.length
+    this.tab() === "items" ? this.items().length : this.tips().length
   );
   /** The filters: « Tous » then each kind with its number of objects */
   readonly filters = computed(() => [
-    { kind: "all" as const, name: "Tous", color: "", count: this.itemCount },
-    ...HELP_GENRES.map((genre) => ({
+    {
+      kind: "all" as const,
+      name: this.i18n.t("help.all"),
+      color: "",
+      count: this.itemCount(),
+    },
+    ...helpGenres(this.i18n.language()).map((genre) => ({
       kind: genre.kind,
       name: genre.name,
       color: genre.color,
-      count: HELP_ITEMS.filter((item) => item.genre.kind === genre.kind).length,
+      count: this.allItems().filter((item) => item.genre.kind === genre.kind)
+        .length,
     })),
   ]);
   readonly bars = [1, 2, 3, 4, 5, 6, 7, 8];
