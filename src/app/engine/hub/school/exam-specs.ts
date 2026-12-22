@@ -130,6 +130,21 @@ export interface ExamSpec {
   turrets: ExamTurret[];
   /** Le bouclier : les tirs des tourelles, leur rythme (s), leur vitesse (px/s) */
   bolts: { count: number; first: number; every: number; speed: number } | null;
+  /**
+   * Le missile : sa portée de verrouillage (px), son cône (cos) et son virage, plus
+   * courts aux permis majeur et maître (absent : ceux de l'arme, exam-rules.ts)
+   */
+  lock?: ExamLock;
+}
+
+/**
+ * Le verrouillage du missile : sa portée (px), son cône devant (cos), son virage
+ * (rad/s : moins agile, il peut manquer une cible qui file en travers)
+ */
+export interface ExamLock {
+  range: number;
+  cone: number;
+  turn: number;
 }
 
 type Offset = [number, number];
@@ -144,17 +159,23 @@ interface ExamLayout {
   pursuers?: ExamPursuer[];
   turrets?: Offset[];
   bolts?: { count: number; first: number; every: number; speed: number };
+  lock?: ExamLock;
 }
 
 const TAU = Math.PI * 2;
 const thirds = (from: number) => [from, from + TAU / 3, from + (2 * TAU) / 3];
 const quarters = [0, TAU / 4, TAU / 2, (3 * TAU) / 4];
-const sixths = [0, 1, 2, 3, 4, 5].map((k) => (k * TAU) / 6);
 
 /**
  * Les examens, en px autour du milieu du stand dans le repère des plots (x devant,
  * y à droite ; les plots à x = −250 ; les poursuivants : leur angle dans ce repère) : débutant (cibles fixes), majeur (cibles mobiles, en roulant),
  * maître (en dérapage, plus vite)
+ *
+ * Le missile et le rocher durcis au majeur et au maître (2026-12-22 : un pilote
+ * automatique les avait en or en 3 à 11 s, exam-pilot.spec.ts) : le missile verrouille
+ * moins loin et moins large, ses cibles tournent plus vite sur deux cercles ; le rocher
+ * a ses cibles par paires écartées (un rocher n'en prend deux que posé pile entre
+ * elles) puis mobiles sur deux cercles ; moins de tirs, moins de temps.
  */
 const LAYOUTS: Readonly<Record<WeaponId, Record<ExamLevel, ExamLayout>>> = {
   missile: {
@@ -172,24 +193,26 @@ const LAYOUTS: Readonly<Record<WeaponId, Record<ExamLevel, ExamLayout>>> = {
     },
     2: {
       rule: "moving",
-      window: 70,
-      ammo: 9,
+      window: 35,
+      ammo: 7,
+      lock: { range: 200, cone: 0.8, turn: 2.2 },
       posts: [
-        [-60, 150],
-        [210, -120],
+        [-90, 200],
+        [230, -150],
       ],
       movers: [
-        { c: [60, 0], r: 120, speed: 45, phases: [quarters[0], quarters[2]] },
-        { c: [60, 0], r: 120, speed: -45, phases: [quarters[1], quarters[3]] },
+        { c: [40, 0], r: 90, speed: 70, phases: [quarters[0], quarters[2]] },
+        { c: [40, 0], r: 190, speed: -65, phases: [quarters[1], quarters[3]] },
       ],
     },
     3: {
       rule: "drift",
-      window: 75,
-      ammo: 8,
+      window: 40,
+      ammo: 6,
+      lock: { range: 140, cone: 0.9, turn: 1.6 },
       movers: [
-        { c: [40, 0], r: 90, speed: 60, phases: thirds(0) },
-        { c: [40, 0], r: 190, speed: -55, phases: thirds(TAU / 6) },
+        { c: [40, 0], r: 90, speed: 85, phases: thirds(0) },
+        { c: [40, 0], r: 200, speed: -80, phases: thirds(TAU / 6) },
       ],
     },
   },
@@ -208,25 +231,29 @@ const LAYOUTS: Readonly<Record<WeaponId, Record<ExamLevel, ExamLayout>>> = {
     },
     2: {
       rule: "moving",
-      window: 70,
+      window: 50,
       ammo: 6,
-      // (trois grappes : un rocher bien lancé en prend plusieurs)
+      // (quatre paires écartées de 76 px : un rocher n'en prend deux que posé pile
+      // entre elles, à ~6 px près ; six rochers pour huit cibles)
       posts: [
-        [-60, -90],
-        [-40, -78],
-        [-66, -66],
-        [60, 40],
-        [80, 52],
-        [52, 62],
-        [160, -60],
-        [178, -46],
+        [-110, -130],
+        [-110, -54],
+        [10, 120],
+        [64, 174],
+        [90, -150],
+        [150, -103],
+        [200, 30],
+        [200, 106],
       ],
     },
     3: {
       rule: "moving",
-      window: 75,
-      ammo: 8,
-      movers: [{ c: [40, 0], r: 130, speed: 40, phases: sixths }],
+      window: 55,
+      ammo: 7,
+      movers: [
+        { c: [40, 0], r: 100, speed: 70, phases: thirds(0) },
+        { c: [40, 0], r: 200, speed: -65, phases: thirds(TAU / 6) },
+      ],
     },
   },
   shuriken: {
@@ -367,6 +394,7 @@ export function examSpec(weapon: WeaponId, level: ExamLevel): ExamSpec {
     })),
     turrets: (layout.turrets ?? []).map(at),
     bolts: layout.bolts ?? null,
+    ...(layout.lock ? { lock: layout.lock } : {}),
   };
 }
 

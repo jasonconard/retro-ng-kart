@@ -517,7 +517,8 @@ export class ExamRules implements ThemeRules {
   /** La cible du missile : la plus proche devant, dans sa portée (null : aucune) */
   lock(x: number, y: number, way: { x: number; y: number }): Target | null {
     let best: Target | null = null;
-    let bestDist = EXAM_WEAPONS.missile.lock;
+    const cone = this.spec.lock?.cone ?? LOCK_CONE;
+    let bestDist = this.spec.lock?.range ?? EXAM_WEAPONS.missile.lock;
     for (const target of this.targets) {
       if (target.down || target.kind === "cross" || target.kind === "pursuer") {
         continue;
@@ -525,10 +526,7 @@ export class ExamRules implements ThemeRules {
       const dx = target.x - x;
       const dy = target.y - y;
       const dist = Math.hypot(dx, dy);
-      if (
-        dist < bestDist &&
-        (dx * way.x + dy * way.y) / (dist || 1) >= LOCK_CONE
-      ) {
+      if (dist < bestDist && (dx * way.x + dy * way.y) / (dist || 1) >= cone) {
         best = target;
         bestDist = dist;
       }
@@ -571,7 +569,7 @@ export class ExamRules implements ThemeRules {
             const now = Math.atan2(shot.vy, shot.vx);
             let turn = want - now;
             turn = Math.atan2(Math.sin(turn), Math.cos(turn));
-            const max = w.turn * dt;
+            const max = (this.spec.lock?.turn ?? w.turn) * dt;
             const a = now + Math.max(-max, Math.min(max, turn));
             shot.vx = Math.cos(a) * speed;
             shot.vy = Math.sin(a) * speed;
