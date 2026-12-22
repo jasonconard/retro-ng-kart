@@ -125,6 +125,10 @@ export class HubMarkers {
     for (const site of island.info.sites) {
       // (a quiet place: no column, found by driving round)
       if (site.quiet) {
+        // (a start in the air, le Vaisseau alien's, la Station orbitale's: its arch)
+        if (site.archWay) {
+          this.arch(site);
+        }
         continue;
       }
       const material = this.beamMaterial(site.kind);

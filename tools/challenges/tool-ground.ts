@@ -9,6 +9,7 @@ import { decodeBossArenas } from "../../src/app/engine/hub/boss/boss-catalog";
 import {
   CourseGround,
   closedRaceBoxes,
+  featureBoxes,
 } from "../../src/app/engine/hub/challenges/course-ground";
 import type { PlanGround } from "../../src/app/engine/hub/challenges/course-planner";
 import type { RegionCourses } from "../../src/app/engine/hub/challenges/challenge-courses";
@@ -43,10 +44,7 @@ export async function loadGround(): Promise<{
     circuits: { id: string; box?: [number, number, number, number] }[];
   };
   const ground = new CourseGround(island, {
-    circuits: [
-      ...features.circuits.map((c) => c.box),
-      ...closedRaceBoxes(races),
-    ],
+    circuits: [...featureBoxes(features), ...closedRaceBoxes(races)],
     bosses: decodeBossArenas(island.info.bosses),
     spots: ((island.info.hintSteles ?? []) as { x: number; y: number }[]).map(
       (s) => [s.x, s.y, 90] as const

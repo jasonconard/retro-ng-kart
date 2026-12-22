@@ -85,6 +85,8 @@ const SEEN_UP = 0.75;
 const SEEN_LEAN = 1.1;
 /** A kart carried off a wall by the race's magnet starts this far out of its face (px) */
 const CARRY_OUT = 8;
+/** A longer move in a tick (map px): put elsewhere, not driven there */
+const CARRY_STEP = 40;
 /** Map px past a section's curbs still on it (world/antigravity.ts's MARGIN) */
 const WALL_MARGIN = 6;
 
@@ -502,6 +504,7 @@ export class HubAntiGravity {
    * the climbing lanes' façade: no top there). True when it moved.
    */
   settle(racer: Racer, free: (x: number, y: number) => boolean): boolean {
+    this.carry(racer);
     const pose = this.probe;
     if (this.climbs.any && this.guideAlong(racer, free)) {
       return true;
@@ -556,6 +559,31 @@ export class HubAntiGravity {
     racer.x = x;
     racer.y = y;
     return true;
+  }
+
+  /**
+   * On a ribbon (la Station orbitale: the spiral, the loop, the banked turn), the kart
+   * turned with its road: the physics is on the flat strip, where a kart going straight
+   * on would drift out of the turn that carries it on the screen
+   */
+  private carry(racer: Racer) {
+    if (
+      racer.airborne ||
+      Math.hypot(racer.x - racer.prevX, racer.y - racer.prevY) > CARRY_STEP
+    ) {
+      return;
+    }
+    const turn = this.rig.track.carry(
+      racer.prevX,
+      racer.prevY,
+      racer.x,
+      racer.y,
+      racer.h
+    );
+    if (turn !== 0) {
+      racer.rotation = (racer.rotation + turn + 360) % 360;
+      racer.heading = (racer.heading + turn + 360) % 360;
+    }
   }
 
   /**

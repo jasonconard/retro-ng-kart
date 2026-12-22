@@ -27,6 +27,7 @@ import type { ChallengeMarks } from "./challenge.service";
 import { RING_RAMP, allThemes } from "./theme-courses";
 import { HubThemeCourses, drawTheme, themePoints } from "./hub-theme-courses";
 import { HubSchool, drawSchool, schoolPoints } from "../school/hub-school";
+import { HubPassers } from "../village/hub-passers";
 import { HubVillage } from "../village/hub-village";
 import { GUARDIAN_HOPS, HOP_LAUNCH } from "../prelude/prelude-ramps";
 
@@ -131,6 +132,8 @@ export class HubChallengeCourses {
   readonly school: HubSchool;
   /** Les habitants du village de départ (village-folk.ts) */
   readonly village: HubVillage;
+  /** Les passants de la ville */
+  readonly passers: HubPassers;
   /** Les relais ouverts (leurs zones : progression.ts) */
   openRelays: ReadonlySet<string> = new Set();
   private frame = 0;
@@ -209,6 +212,7 @@ export class HubChallengeCourses {
     this.school = new HubSchool(this.root, this.material, heightAt, loaded);
     // Les habitants du village de départ (le crieur, la garagiste, les promeneurs…)
     this.village = new HubVillage(this.root, this.material, heightAt, loaded);
+    this.passers = new HubPassers(this.root, this.material, heightAt, loaded);
     this.arrow = this.single((b) => arrow(b), this.material);
     this.ghost = this.single((b) => ghostKart(b), this.ghostMaterial);
     for (const course of this.courses) {
@@ -331,6 +335,7 @@ export class HubChallengeCourses {
     this.themes.update(now, kartX, kartY, marks, this.openRelays);
     this.school.update(now, kartX, kartY, marks?.theme?.exam ?? null);
     this.village.update(now, kartX, kartY);
+    this.passers.update(now, kartX, kartY);
     const arrow = this.arrow;
     if (arrow) {
       // (un défi thématique : là où aller, au-dessus du sol ou de l'anneau)
@@ -373,6 +378,7 @@ export class HubChallengeCourses {
     this.themes.dispose();
     this.school.dispose();
     this.village.dispose();
+    this.passers.dispose();
     this.root.removeFromParent();
     for (const course of this.courses) {
       course.mesh?.geometry.dispose();

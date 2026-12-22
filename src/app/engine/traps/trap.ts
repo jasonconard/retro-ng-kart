@@ -73,7 +73,15 @@ export interface ArcTrap {
    * at least), not spun out; none: the electric plate's hit
    */
   slow?: number;
+  /**
+   * The height (px) of the roadway it lies on (a deck in the air, le Vaisseau alien's):
+   * the karts on another level aren't on it; none: the ground's there
+   */
+  level?: number;
 }
+
+/** An arc's `level`: a kart within this of it is on its roadway (px) */
+export const ARC_LEVEL = 14;
 
 /**
  * A figure walking to and fro on a fixed line (the gala's waiters crossing the banquet

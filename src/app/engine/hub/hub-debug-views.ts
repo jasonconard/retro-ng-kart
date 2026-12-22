@@ -657,6 +657,16 @@ export const HUB_DEBUG_VIEWS: readonly HubDebugView[] = [
     weather: "sunny",
   },
   {
+    name: "mine-descente",
+    label: "Mine de cristaux : au bas de la descente, l'arche du départ devant",
+    x: 26_290,
+    y: 15_034,
+    lookX: 26_504,
+    lookY: 14_854,
+    hour: 11,
+    weather: "sunny",
+  },
+  {
     name: "mine-entree",
     label: "Mine de cristaux : le portique de l'entrée et sa descente",
     x: 26_204,

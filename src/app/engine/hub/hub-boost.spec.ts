@@ -17,12 +17,24 @@ describe("hub boost pads", () => {
     const scene = new Scene();
     const pads = new HubBoostPads(scene, [pad]);
     expect(scene.children.length).toBe(1);
-    expect(pads.tick({ x: 900, y: 2000, airborne: false })).toBeNull();
+    const kart = { x: 900, y: 2000, airborne: false };
+    const at = (x: number, y: number, airborne = false) =>
+      pads.tick(Object.assign(kart, { x, y, airborne }));
+    expect(at(900, 2000)).toBeNull();
+    expect(at(1000, 2000)).toBe(pad);
+    expect(at(1005, 2005)).toBeNull();
+    // (another kart on the same pad: boosted too)
     expect(pads.tick({ x: 1000, y: 2000, airborne: false })).toBe(pad);
-    expect(pads.tick({ x: 1005, y: 2005, airborne: false })).toBeNull();
-    expect(pads.tick({ x: 900, y: 2000, airborne: false })).toBeNull();
-    expect(pads.tick({ x: 1000, y: 2000, airborne: true })).toBeNull();
+    expect(at(900, 2000)).toBeNull();
+    expect(at(1000, 2000, true)).toBeNull();
     pads.dispose();
     expect(scene.children.length).toBe(0);
+  });
+
+  it("on a deck in the air, only boosts the karts at its height", () => {
+    const pads = new HubBoostPads(new Scene(), [[0, 0, 0, 1500, 1500]], true);
+    expect(pads.tick({ x: 0, y: 0, airborne: false, h: 40 })).toBeNull();
+    expect(pads.tick({ x: 0, y: 0, airborne: false, h: 1500 })).not.toBeNull();
+    pads.dispose();
   });
 });

@@ -31,6 +31,7 @@ import { GENERATED_COURSES } from "../../src/app/engine/hub/challenges/challenge
 import {
   CourseGround,
   closedRaceBoxes,
+  featureBoxes,
 } from "../../src/app/engine/hub/challenges/course-ground";
 import {
   courseFaults,
@@ -70,7 +71,7 @@ const races = JSON.parse(readFileSync(`${DIR}races.json`, "utf8")) as {
   circuits: { id: string; box?: [number, number, number, number] }[];
 };
 const ground = new CourseGround(island, {
-  circuits: [...features.circuits.map((c) => c.box), ...closedRaceBoxes(races)],
+  circuits: [...featureBoxes(features), ...closedRaceBoxes(races)],
   bosses: decodeBossArenas(island.info.bosses),
   spots: ((island.info.hintSteles ?? []) as { x: number; y: number }[]).map(
     (s) => [s.x, s.y, 90] as const

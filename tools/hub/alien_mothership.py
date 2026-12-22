@@ -209,6 +209,9 @@ def start_line():
     return P(START_U, V_HANGAR)
 
 
+#: La demi-largeur de l'arche du départ : ses piliers DANS le hangar, hors de la piste
+#: marquée (à HANGAR_HALF + 10, ils étaient dans les murs : pas de départ visible)
+ARCH_HALF = 88.0
 #: La grille (race.service.ts getGrid : 8 places, deux colonnes, la pole au nord)
 GRID_FIRST = 16.0
 GRID_ROW = 20.0
@@ -228,7 +231,100 @@ def site():
     l'arche le long du hangar (`archWay` : son sens, sa demi-largeur)"""
     x, y = start_line()
     return {"id": ID, "name": NAME, "kind": "race", "x": int(x), "y": int(y),
-            "h": Z0, "archWay": [1, 0, HANGAR_HALF + 10], "quiet": True}
+            "h": Z0, "archWay": [1, 0, ARCH_HALF], "quiet": True}
+
+
+# ---- Les dangers, les planches de vitesse, le décor (retour du joueur, 2026-12-22) ----
+
+#: Les portes électriques : (u, v, le sens de la route (degrés), niveau) ; deux plaques
+#: côte à côte (ARC_SIDE px de l'axe) qui s'allument TOUR À TOUR : une moitié de la
+#: route est toujours libre (jamais les deux, l'avertissement compris)
+ARCS = [(520.0, 744.0, 180.0, 1), (790.0, 470.0, 0.0, 2), (530.0, 300.0, 180.0, 0)]
+ARC_SIDE, ARC_R = 22.0, 15.0
+ARC_PERIOD, ARC_ON, ARC_WARN = 4200, 1200, 700
+ARC_SLOW = 0.9
+ARC_COLOR = "#b56bff"
+#: Les planches de vitesse, sur les lignes droites : (u, v, sens, niveau) ; 40 px de
+#: long, 28 px de large (hub-boost.ts) : le tiers de la route, à côté de l'axe
+BOOSTS = [(400.0, V_HANGAR - 20.0, 0.0, 0), (850.0, 744.0 + 18.0, 180.0, 1),
+          (440.0, 470.0 - 18.0, 0.0, 2)]
+#: Le décor : la place gardée autour du tablier (px du bord de ses murets)
+DECOR_ROOM = 8.0
+
+
+def traps():
+    """features.json : les plaques électriques (`arc`, `level` : la hauteur du tablier,
+    un kart sous le vaisseau ou à un autre étage n'y est pas)"""
+    assert ARC_ON + ARC_WARN < ARC_PERIOD / 2
+    out = []
+    for n, (u, v, way, level) in enumerate(ARCS):
+        a = math.radians(way)
+        for k, side in enumerate((-1, 1)):
+            x, y = P(u - math.sin(a) * ARC_SIDE * side, v + math.cos(a) * ARC_SIDE * side)
+            out.append({"type": "arc", "x": round(x, 1), "y": round(y, 1),
+                        "radius": ARC_R, "period": ARC_PERIOD, "on": ARC_ON,
+                        "phase": (n * 700 + k * ARC_PERIOD // 2) % ARC_PERIOD,
+                        "color": ARC_COLOR, "slow": ARC_SLOW,
+                        "level": Z0 + LEVELS[level]})
+    return out
+
+
+def boosts():
+    """island.json `mothership.boosts` : [x, y, sens (degrés), hauteur derrière, devant]"""
+    return [[*(round(c, 1) for c in P(u, v)), way, Z0 + LEVELS[k], Z0 + LEVELS[k]]
+            for u, v, way, k in BOOSTS]
+
+
+def dangers():
+    """features.json's group du circuit en l'air (le groupe `ID` n'a que le rayon : sa
+    boîte est au sol)"""
+    return {"id": ID + "-dangers", "name": NAME,
+            "box": [int(X0), int(Y0), int(math.ceil(X1)), int(math.ceil(Y1))],
+            "groundBox": ground_box(), "traps": traps(), "conveyors": []}
+
+
+def decor():
+    """island.json `mothership.decor` : [genre, x, y, cap (degrés), taille] ; posé sur le
+    sol de l'intérieur, jamais sur le tablier ni le puits ni le hangar"""
+    from scipy.spatial import cKDTree
+    track = cKDTree(deck_line())
+    rng = np.random.default_rng(SEED + 40)
+    out, taken = [], []
+    hx0, hx1 = HANGAR_U[0] - 30, HANGAR_U[1] + 30
+    hv0, hv1 = V_HANGAR - HANGAR_HALF - 30, V_HANGAR + HANGAR_HALF + 30
+
+    def put(kind, u, v, rot, size, r):
+        x, y = P(u, v)
+        if track.query((x, y))[0] < HALF + RIM + DECOR_ROOM + r or \
+                math.hypot(x - CENTRE[0], y - CENTRE[1]) > FLOOR_R - 70 - r or \
+                math.hypot(u - GENERATOR[0], v - GENERATOR[1]) < WELL_R + 14 + r or \
+                (hx0 - r < u < hx1 + r and hv0 - r < v < hv1 + r) or \
+                any(math.hypot(u - a, v - b) < r + q + 6 for a, b, q in taken):
+            return False
+        taken.append((u, v, r))
+        out.append([kind, round(x, 1), round(y, 1), int(rot) % 360, size])
+        return True
+
+    # (une bobine de chaque côté de chaque porte électrique : on la voit de loin)
+    for u, v, way, _ in ARCS:
+        a = math.radians(way)
+        for side in (-1, 1):
+            for off in (66.0, 74.0, 84.0):
+                if put("coil", u - math.sin(a) * off * side, v + math.cos(a) * off * side,
+                       0, 1.0, 9.0):
+                    break
+    # (des cuves à spécimens, des caisses, des soucoupes au repos, des cristaux
+    # d'énergie, en grappes)
+    for kind, count, r in (("saucer", 5, 34.0), ("tank", 26, 13.0), ("crystal", 14, 14.0),
+                           ("crate", 26, 14.0)):
+        done = 0
+        for _ in range(4000):
+            if done >= count:
+                break
+            u, v = rng.uniform(-150, 1300), rng.uniform(-60, 1400)
+            size = round(float(rng.uniform(0.85, 1.25)), 2)
+            done += put(kind, u, v, rng.integers(0, 360), size, r)
+    return out
 
 
 def hull_under(r):
@@ -265,6 +361,11 @@ def mothership(ground_beam, ground_out):
         # suivant y branche son départ)
         "teleporter": [round(tx, 1), round(ty, 1), Z0],
         "generator": [round(gx, 1), round(gy, 1), WELL_R],
+        # (la ligne de départ peinte : x, y, sa demi-largeur ; la grille)
+        "start": [*(round(c, 1) for c in start_line()), 60.0],
+        "grid": [[round(x, 1), round(y, 1)] for x, y in grid_places()],
+        "boosts": boosts(),
+        "decor": decor(),
     }
 
 

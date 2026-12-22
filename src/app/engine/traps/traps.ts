@@ -38,6 +38,7 @@ import { Puffs } from "../arena/fx";
 import { LowPolyBuilder } from "../world/lowpoly";
 import {
   ArcTrap,
+  ARC_LEVEL,
   ARC_SLOW_FLOOR,
   ARC_WARN,
   BLOCK_HEIGHT,
@@ -1254,7 +1255,7 @@ class Arc implements Runner {
     private readonly fx: TrapFx
   ) {
     const { x, y, radius } = trap;
-    this.floor = fx.host.heightAt(x, y);
+    this.floor = trap.level ?? fx.host.heightAt(x, y);
     this.color = new Color(trap.color ?? "#6ad8ff");
     const plate = new Mesh(
       new CircleGeometry(radius, 8),
@@ -1297,6 +1298,23 @@ class Arc implements Runner {
     fx.scene.add(this.root);
   }
 
+  /** The kart's height over it: over its own roadway's level, else the ground's there */
+  private lift(racer: Racer, now: number): number {
+    const { level } = this.trap;
+    const { host } = this.fx;
+    return level === undefined || Number.isNaN(racer.h)
+      ? liftOf(racer, host, now)
+      : Math.max(0, racer.h - level) + host.hopHeight(racer, now);
+  }
+
+  /** A kart at this height is on its roadway (any, without a level of its own) */
+  private levelWith(h?: number): boolean {
+    const { level } = this.trap;
+    return (
+      level === undefined || h === undefined || Math.abs(h - level) <= ARC_LEVEL
+    );
+  }
+
   tick(now: number, t: number, racers: Racer[], player: Racer) {
     // (a kart out of the sparks: slowed afresh next time)
     for (const racer of this.slowedFrom.keys()) {
@@ -1316,7 +1334,8 @@ class Arc implements Runner {
       if (
         Math.hypot(racer.x - this.trap.x, racer.y - this.trap.y) >=
           this.trap.radius - 1 ||
-        liftOf(racer, host, now) >= ARC_CLEAR
+        !this.levelWith(racer.h) ||
+        this.lift(racer, now) >= ARC_CLEAR
       ) {
         continue;
       }
@@ -1359,7 +1378,16 @@ class Arc implements Runner {
     }
   }
 
-  threat(o: Point2, d: Point2, eta: Eta, t: number): TrapCrossing | null {
+  threat(
+    o: Point2,
+    d: Point2,
+    eta: Eta,
+    t: number,
+    h?: number
+  ): TrapCrossing | null {
+    if (!this.levelWith(h)) {
+      return null;
+    }
     const span = rayCircle(
       o,
       d,

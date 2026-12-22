@@ -30,6 +30,8 @@ export const PAD_WIDTH = 28;
 export const PAD_BOOST = { boost: 1.5, time: 700 };
 /** Over the ground (world units): over the road's ribbon */
 const LIFT = 2;
+/** A perched pad: a kart within this of its height is on its roadway (px) */
+const PAD_LEVEL = 14;
 /** Drawn after the ground and the roads (their order), never hidden by them */
 const RENDER_ORDER = 3;
 /** Its pulse (a second's turns) and its depth (a share of its brightness) */
@@ -61,18 +63,22 @@ export interface BoostKart {
   x: number;
   y: number;
   airborne: boolean;
+  /** Its height (px) */
+  h?: number;
 }
 
 export class HubBoostPads {
   private readonly texture: CanvasTexture;
   private readonly material: MeshBasicMaterial;
   private readonly mesh: InstancedMesh | null = null;
-  /** The pad the kart is on (boosted once as it drives onto it), -1: none */
-  private on = -1;
+  /** The pad each kart is on (boosted once as it drives onto it), -1: none */
+  private readonly on = new WeakMap<BoostKart, number>();
 
   constructor(
     private readonly scene: Scene,
-    private readonly pads: BoostPad[]
+    private readonly pads: BoostPad[],
+    /** Pads on roadways in the air (le Vaisseau alien): only the karts at their height */
+    private readonly perched = false
   ) {
     this.texture = HubBoostPads.padTexture();
     this.material = new MeshBasicMaterial({
@@ -114,9 +120,13 @@ export class HubBoostPads {
     if (kart.airborne) {
       return null;
     }
-    const n = this.pads.findIndex((pad) => onBoostPad(pad, kart.x, kart.y));
-    const entered = n >= 0 && n !== this.on;
-    this.on = n;
+    const n = this.pads.findIndex(
+      (pad) =>
+        onBoostPad(pad, kart.x, kart.y) &&
+        (!this.perched || Math.abs((kart.h ?? 0) - pad[3]) <= PAD_LEVEL)
+    );
+    const entered = n >= 0 && n !== (this.on.get(kart) ?? -1);
+    this.on.set(kart, n);
     return entered ? this.pads[n] : null;
   }
 

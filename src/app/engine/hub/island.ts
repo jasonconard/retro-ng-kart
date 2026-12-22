@@ -67,6 +67,9 @@ export interface IslandSite {
   doors?: IslandDoor[];
 }
 
+/** Les pièces du décor du vaisseau (hub-mothership.ts) */
+export type ShipDecor = "coil" | "tank" | "saucer" | "crate" | "crystal";
+
 /**
  * Le vaisseau mère (tools/hub/alien_mothership.py `mothership`) : px de carte, hauteurs
  * absolues (px au-dessus de la mer)
@@ -103,6 +106,13 @@ export interface IslandMothership {
   teleporter: [number, number, number];
   /** Le générateur : x, y, le rayon de son puits */
   generator: [number, number, number];
+  /** La ligne de départ peinte (x, y, sa demi-largeur), les places de la grille */
+  start?: [number, number, number];
+  grid?: [number, number][];
+  /** Les planches de vitesse (hub-boost.ts : x, y, sens, hauteur derrière, devant) */
+  boosts?: [number, number, number, number, number][];
+  /** Le décor de l'intérieur : genre, x, y, cap (degrés), taille (alien_mothership.py) */
+  decor?: [ShipDecor, number, number, number, number][];
 }
 
 /**
