@@ -39,6 +39,8 @@ import {
   PermitLevel,
   upgradeFactor,
 } from "../../../engine/hub/school/weapon-school";
+import { PreludeService } from "../../../engine/hub/prelude/prelude.service";
+import { LESSON_CHALLENGES } from "../../../engine/hub/prelude/prelude-catalog";
 
 /** The pause's lists: all, a region's, the weapons school's exams */
 type PanelRegion = CarnetRegionId | "all" | "ecole";
@@ -83,6 +85,12 @@ export class ChallengesPanelComponent {
   private readonly hub = inject(HubService);
   private readonly i18n = inject(I18nService);
   readonly progression = inject(ProgressionService);
+  /**
+   * The prelude not done: the big island's challenges, relays and the school
+   * locked (« Après le prélude »), the list its lessons only (travel refused out
+   * of the basin anyway; the map veils them too)
+   */
+  readonly preludeLocked = inject(PreludeService).active;
 
   /** The next tier of seals, the balance to exchange */
   readonly sealsLine = computed(() => {
@@ -103,6 +111,7 @@ export class ChallengesPanelComponent {
   readonly relay = computed(() => {
     const region = this.region();
     if (
+      this.preludeLocked() ||
       region === "all" ||
       region === "ecole" ||
       !this.progression.relayOf(region)
@@ -134,7 +143,10 @@ export class ChallengesPanelComponent {
   readonly selectedId = signal<string | null>(null);
   readonly busy = signal(false);
 
-  readonly list = computed(() => {
+  readonly list = computed<readonly Challenge[]>(() => {
+    if (this.preludeLocked()) {
+      return LESSON_CHALLENGES;
+    }
     const region = this.region();
     if (region === "ecole") {
       return EXAM_CHALLENGES;
@@ -310,6 +322,9 @@ export class ChallengesPanelComponent {
   }
 
   selectRegion(id: PanelRegion) {
+    if (this.preludeLocked() && id !== "all") {
+      return;
+    }
     this.region.set(id);
     this.selectedId.set(null);
   }
@@ -362,6 +377,9 @@ export class ChallengesPanelComponent {
       }
       case "ArrowLeft":
       case "ArrowRight": {
+        if (this.preludeLocked()) {
+          return true;
+        }
         const ids: PanelRegion[] = [
           "all",
           ...CARNET_REGIONS.map((r) => r.id),

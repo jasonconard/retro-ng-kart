@@ -54,6 +54,11 @@ button {
     border: 2px solid $rr-cyan;
     background: #155a7a;
   }
+  // (the prelude not done: the big island's regions shown, locked)
+  &.locked {
+    opacity: 0.55;
+    cursor: default;
+  }
 }
 
 .medal-counts {

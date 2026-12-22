@@ -293,6 +293,9 @@ export const EN: Record<TextKey, string> = {
   "ch.sealsAll": "Every tier open",
   "ch.sealsToSpend": "{n} to exchange at the garage",
   "ch.relay": "Zone relay",
+  "ch.afterPrelude": "After the prelude",
+  "ch.preludeLocked":
+    "The big island's challenges, its relays and the weapons school open once the prelude is over.",
   "ch.relayOpen": "Open: fast travel",
   "ch.relayClosed":
     "Opens with bronze on the 3 base challenges ({done}/{total})",

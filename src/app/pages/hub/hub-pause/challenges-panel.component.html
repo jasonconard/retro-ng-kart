@@ -14,9 +14,13 @@
         type="button"
         class="region"
         [class.on]="region() === r.id"
+        [class.locked]="preludeLocked()"
+        [disabled]="preludeLocked()"
         (click)="selectRegion(r.id)"
       >
-        <span>{{ r.name }}</span><small>{{ regionDone()[r.id] }}</small>
+        <span>{{ r.name }}</span><small>{{
+          preludeLocked() ? ("ch.afterPrelude" | t) : regionDone()[r.id]
+        }}</small>
       </button>
     }
     <!-- The weapons school (étape 3): its fifteen exams, a permit each -->
@@ -24,10 +28,12 @@
       type="button"
       class="region school"
       [class.on]="region() === 'ecole'"
+      [class.locked]="preludeLocked()"
+      [disabled]="preludeLocked()"
       (click)="selectRegion('ecole')"
     >
       <span>{{ "ch.school" | t }}</span><small>{{
-        regionDone()["ecole"]
+        preludeLocked() ? ("ch.afterPrelude" | t) : regionDone()["ecole"]
       }}</small>
     </button>
     <h3 class="eyebrow">{{ "ch.medals" | t }}</h3>
@@ -46,6 +52,16 @@
   </nav>
 
   <section class="list" [appDiagonalStagger]="list()">
+    @if (preludeLocked()) {
+      <!-- The prelude not done: its lessons only, the big island's after it -->
+      <div class="relay prelude-lock">
+        <app-icon name="lock" />
+        <span class="item-text">
+          <small>{{ "ch.afterPrelude" | t }}</small>
+          <b>{{ "ch.preludeLocked" | t }}</b>
+        </span>
+      </div>
+    }
     @if (relay(); as r) {
       <div class="relay" [class.open]="r.open">
         <app-icon name="radio-tower" />

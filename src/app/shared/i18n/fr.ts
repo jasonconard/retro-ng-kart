@@ -297,6 +297,9 @@ export const FR = {
   "ch.sealsAll": "Tous les paliers ouverts",
   "ch.sealsToSpend": "{n} à échanger au garage",
   "ch.relay": "Relais de la zone",
+  "ch.afterPrelude": "Après le prélude",
+  "ch.preludeLocked":
+    "Les défis de la grande île, ses relais et l'école des armes s'ouvrent à la fin du prélude.",
   "ch.relayOpen": "Ouvert : voyage rapide",
   "ch.relayClosed":
     "S'ouvre avec le bronze aux 3 défis du socle ({done}/{total})",
