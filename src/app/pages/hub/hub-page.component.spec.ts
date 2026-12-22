@@ -111,6 +111,9 @@ class FakeHub {
   position = vi.fn(() => ({ x: 10, y: 20, rotation: 90 }));
   height = vi.fn(() => 50);
   islandInfo = () => null;
+  setPermits = () => undefined;
+  objectKey = () => ({ fire: false, back: false, aim: null });
+  spinPlayer = () => undefined;
   islandAsset = (name: string) => name;
   setDifficulty = vi.fn();
   setLook = vi.fn();
@@ -251,6 +254,7 @@ describe("HubPageComponent: the pause menu", () => {
         lines: ["Je crois que ça va être brumeux cette nuit…"],
       },
       line: "Je crois que ça va être brumeux cette nuit…",
+      lineEn: "Je crois que ça va être brumeux cette nuit…",
       on: true,
     });
     await fixture.whenStable();

@@ -29,6 +29,7 @@ class FakeHub {
     minimapScale: 32,
   };
   islandInfo = () => this.info;
+  setPermits = () => undefined;
   islandAsset = (name: string) => name;
   position = vi.fn(() => ({ x: 14_000, y: 10_000, rotation: 0 }));
   height = vi.fn(() => 120);

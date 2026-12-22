@@ -10,6 +10,11 @@ import {
   JumpCourse,
   TrialCourse,
 } from "./challenge-courses";
+import { COURSE_PLACES } from "./challenge-overrides";
+import { THEME_COURSES, ThemeCourse, ThemeFamily } from "./theme-courses";
+import { THEME_TABLE, ThemeEntry } from "./theme-table";
+import { ChaseRules, DuelRules, EscapeRules } from "./theme-rules";
+import type { ExamSpec } from "../school/exam-specs";
 
 /**
  * The island's challenges (Roam Riders): set in each zone (the notebook's regions),
@@ -24,11 +29,20 @@ import {
  * - jump: tries from its ramp, landing on its targets (points by ring, tricks);
  * - carnet: the region's places found in the notebook (no run: kept up to date).
  *
+ * And one or two THEMES of the zone (étape 2, 2026-12-22: theme-table.ts), each given
+ * by a character (PNJ) by its start, never waking the boss: a duel against the zone's
+ * champion, a chase, an escape, a delivery, rings, precision, a collect, a course by
+ * night or in the fog (their rules: theme-rules.ts; their medals: themeChallenge).
+ *
  * Their rules changed in v0.1.62 (before: a drift counted the seconds drifted, a jump
  * the longest one, a trial went the way of one's choosing): the medals won then are
  * kept (`legacy`, challenge.service.ts), the records start again.
  */
-export type ChallengeKind = "trial" | "drift" | "jump" | "carnet";
+export type ChallengeKind =
+  "trial" | "drift" | "jump" | "carnet" | "exam" | ThemeFamily;
+
+/** The base's kinds (« le socle »), the notebook's; the others: a zone's themes */
+export const BASE_KINDS: readonly ChallengeKind[] = ["trial", "drift", "jump"];
 
 export interface ChallengePoint {
   x: number;
@@ -68,6 +82,18 @@ export interface Challenge {
   trial?: TrialCourse;
   drift?: DriftCourse;
   jump?: JumpCourse;
+  /**
+   * A theme's (étape 2: duel, chase, escape, delivery, rings, precision, collect,
+   * night): its course (theme-courses.ts), its entry (theme-table.ts: its giver, its
+   * hazard, its loot…)
+   */
+  theme?: { course: ThemeCourse; entry: ThemeEntry };
+  /**
+   * An exam of the weapons' school (étape 3: school/exam-specs.ts): its weapon, its
+   * level, its targets on the shooting range. Not in CHALLENGES (the zones'): in
+   * EXAM_CHALLENGES
+   */
+  exam?: ExamSpec;
 }
 
 /** The kart's average speed on a time trial's way, for its medals (map px per s) */
@@ -273,7 +299,7 @@ export interface RegionPlaces {
 /**
  * A region's challenges' places: the time trial from its first place to the one
  * nearest the right distance, the drift at its second, the jump at its third (as up
- * to v0.1.61: their names kept)
+ * to v0.1.61: their names kept), unless laid again near another (COURSE_PLACES)
  */
 export function regionPlaces(region: CarnetRegionId): RegionPlaces {
   const places = regionPlaceList(region);
@@ -291,10 +317,14 @@ export function regionPlaces(region: CarnetRegionId): RegionPlaces {
             Math.abs(gap(pointOf(from), pointOf(b)) - TRIAL_DISTANCE)
         )[0]
     : undefined;
+  // (un drift ou un saut reposé près d'un autre lieu : son nom, challenge-overrides.ts)
+  const moved = COURSE_PLACES[region] ?? {};
+  const named = (id: string | undefined) =>
+    id ? (places.find((place) => place.id === id) ?? null) : null;
   return {
     trial: from && to ? { from, to } : null,
-    drift: places[1] ?? places[0] ?? null,
-    jump: places[2] ?? places.at(-1) ?? null,
+    drift: named(moved.drift) ?? places[1] ?? places[0] ?? null,
+    jump: named(moved.jump) ?? places[2] ?? places.at(-1) ?? null,
   };
 }
 
@@ -408,8 +438,149 @@ function regionChallenges(
   return list;
 }
 
+/**
+ * The themes' medals (étape 2), by family:
+ * - duel: your time less the champion's (s): +3 bronze (close), 0 silver (won), −3 gold;
+ * - chase: the time to catch the runaway: before it gets away (bronze), in 75 % then
+ *   62 % of its time (Chrome, 2026-12-22: a perfect line caught it at 73 %);
+ * - escape: the time to the shelter: before the front gets there (bronze), then a time
+ *   trial's silver and gold on its way;
+ * - delivery: the time with 5 s a bump, 2, 1.6, 1.3 times the way's at TRIAL_SPEED;
+ * - night (or fog): a time trial's on its way (the fog's a little more lenient);
+ * - rings: points, 100 a ring: half of them, all, all with 30 % of the time left;
+ * - precision: points, 100 a target's centre: 40, 65, 88 a target;
+ * - collect: points, 100 an item: 60 %, all, all with 20 s left.
+ */
+export const THEME_MEDALS = {
+  duel: [3, 0, -3] as const,
+  chase: [1, 0.75, 0.62] as const,
+  delivery: [2, 1.6, 1.3] as const,
+  fog: [2.1, 1.65, 1.35] as const,
+  ringsTime: { base: 10, ring: 9, gold: 0.3 },
+  precision: { base: 8, pad: 14, medals: [40, 65, 88] as const },
+  collect: { window: 90, bronze: 0.6, goldSeconds: 20 },
+};
+
+function themeChallenge(
+  region: CarnetRegionId,
+  course: ThemeCourse,
+  entry: ThemeEntry
+): Challenge {
+  const route = course.route;
+  const ideal = route ? route.length / TRIAL_SPEED : 0;
+  const times = (k: readonly number[]) =>
+    [round(ideal * k[0]), round(ideal * k[1]), round(ideal * k[2])] as const;
+  let medals: readonly [number, number, number] = [0, 0, 0];
+  let window = 0;
+  let lower = true;
+  switch (course.family) {
+    case "duel": {
+      const duel = new DuelRules(route!, entry.pace ?? 1, course.grip);
+      medals = THEME_MEDALS.duel;
+      window = round(duel.rivalTime);
+      break;
+    }
+    case "chase": {
+      const chase = new ChaseRules(route!, entry.pace ?? 1, course.grip);
+      const t = chase.escapeTime;
+      const k = THEME_MEDALS.chase;
+      medals = [round(t * k[0]), round(t * k[1]), round(t * k[2])];
+      window = round(t);
+      break;
+    }
+    case "escape": {
+      const escape = new EscapeRules(route!, course.grip);
+      const trial = times(TRIAL_MEDALS);
+      const bronze = round(escape.frontTime);
+      medals = [
+        bronze,
+        Math.min(trial[1], round(bronze * 0.85)),
+        Math.min(trial[2], round(bronze * 0.72)),
+      ];
+      window = bronze;
+      break;
+    }
+    case "delivery": {
+      medals = times(THEME_MEDALS.delivery);
+      window = round(medals[0] * TRIAL_LIMIT_THEME);
+      break;
+    }
+    case "night": {
+      medals = times(entry.mood === "fog" ? THEME_MEDALS.fog : TRIAL_MEDALS);
+      window = round(medals[0] * TRIAL_LIMIT_THEME);
+      break;
+    }
+    case "rings": {
+      const n = course.rings?.length ?? 0;
+      const t = THEME_MEDALS.ringsTime;
+      window = t.base + t.ring * n;
+      medals = [
+        100 * Math.ceil(n / 2),
+        100 * n,
+        100 * n + 10 * Math.round(window * t.gold),
+      ];
+      lower = false;
+      break;
+    }
+    case "precision": {
+      const n = course.pads?.length ?? 0;
+      const p = THEME_MEDALS.precision;
+      window = p.base + p.pad * n;
+      medals = [p.medals[0] * n, p.medals[1] * n, p.medals[2] * n];
+      lower = false;
+      break;
+    }
+    case "collect": {
+      const n = course.items?.length ?? 0;
+      const c = THEME_MEDALS.collect;
+      window = c.window;
+      medals = [
+        100 * Math.ceil(n * c.bronze),
+        100 * n,
+        100 * n + 10 * c.goldSeconds,
+      ];
+      lower = false;
+      break;
+    }
+  }
+  return {
+    id: course.id,
+    kind: course.family,
+    region,
+    name: entry.name,
+    nameEn: entry.nameEn,
+    start: { x: course.start.x, y: course.start.y, name: entry.giver.name },
+    rotation: course.start.rotation,
+    finish: route
+      ? { x: route.finish.x, y: route.finish.y, name: route.to }
+      : null,
+    finishRadius: route ? route.finish.half + 30 : 0,
+    window,
+    tries: 0,
+    medals,
+    lower,
+    legacy: null,
+    theme: { course, entry },
+  };
+}
+
+/** A time-based theme given up past its bronze time this many times */
+export const TRIAL_LIMIT_THEME = 1.6;
+
+/** A zone's themes (étape 2), as laid on the island (theme-courses.ts) */
+function themeChallenges(region: CarnetRegionId): Challenge[] {
+  const entries = THEME_TABLE[region] ?? [];
+  return (THEME_COURSES[region]?.themes ?? []).flatMap((course) => {
+    const entry = entries.find((e) => e.family === course.family);
+    return entry ? [themeChallenge(region, course, entry)] : [];
+  });
+}
+
 export const CHALLENGES: readonly Challenge[] = CARNET_REGIONS.flatMap(
-  (region) => regionChallenges(region.id, region.short, region.name)
+  (region) => [
+    ...regionChallenges(region.id, region.short, region.name),
+    ...themeChallenges(region.id),
+  ]
 );
 
 /** The medal won with this value: 0 none, 1 bronze, 2 silver, 3 gold */
@@ -495,7 +666,14 @@ export function formatPoints(points: number, language: "fr" | "en" = "fr") {
   return whole.replace(/\B(?=(\d{3})+(?!\d))/g, language === "fr" ? " " : ",");
 }
 
-/** A challenge's value as read: a time, points, places found */
+/** « +1,2 s », « −0,8 s » : a duel's gap with the champion */
+export function formatGap(seconds: number, language: "fr" | "en" = "fr") {
+  const text = Math.abs(seconds).toFixed(1);
+  const sign = seconds > 0 ? "+" : seconds < 0 ? "−" : "±";
+  return `${sign}${language === "fr" ? text.replace(".", ",") : text} s`;
+}
+
+/** A challenge's value as read: a time, points, places found, a duel's gap */
 export function formatValue(
   challenge: Challenge,
   value: number,
@@ -503,11 +681,28 @@ export function formatValue(
 ): string {
   switch (challenge.kind) {
     case "trial":
+    case "chase":
+    case "escape":
+    case "delivery":
+    case "night":
       return formatTime(value);
+    case "duel":
+      return formatGap(value, language);
     case "drift":
     case "jump":
+    case "rings":
+    case "precision":
+    case "collect":
+    case "exam":
       return `${formatPoints(value, language)} pts`;
     default:
       return `${value}/${challenge.medals[2]}`;
   }
+}
+
+/** The value is a time (lower is better, the clock shown during the run) */
+export function timed(challenge: Challenge): boolean {
+  return ["trial", "chase", "escape", "delivery", "night", "duel"].includes(
+    challenge.kind
+  );
 }

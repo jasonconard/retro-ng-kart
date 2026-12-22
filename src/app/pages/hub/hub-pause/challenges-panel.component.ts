@@ -29,12 +29,34 @@ import {
 import { distanceText } from "../../../shared/speedometer/speedometer";
 import { HubService } from "../../../engine/hub/hub.service";
 import { StaggerDirective } from "../../../shared/motion/stagger.directive";
+import { ProgressionService } from "../../../engine/hub/progression/progression.service";
+import { bossChallengeProgress } from "../../../engine/hub/boss/boss-catalog";
+import {
+  EXAM_CHALLENGES,
+  examTargets,
+} from "../../../engine/hub/school/exam-specs";
+import {
+  PermitLevel,
+  upgradeFactor,
+} from "../../../engine/hub/school/weapon-school";
+
+/** The pause's lists: all, a region's, the weapons school's exams */
+type PanelRegion = CarnetRegionId | "all" | "ecole";
 
 const KIND_ICONS: Record<Challenge["kind"], string> = {
   trial: "timer",
   drift: "wind",
   jump: "mountain",
   carnet: "book-open",
+  duel: "swords",
+  chase: "siren",
+  escape: "triangle-alert",
+  delivery: "package",
+  rings: "circle-dot",
+  precision: "crosshair",
+  collect: "gem",
+  night: "moon",
+  exam: "target",
 };
 
 /**
@@ -60,6 +82,45 @@ export class ChallengesPanelComponent {
   private readonly carnet = inject(CarnetService);
   private readonly hub = inject(HubService);
   private readonly i18n = inject(I18nService);
+  readonly progression = inject(ProgressionService);
+
+  /** The next tier of seals, the balance to exchange */
+  readonly sealsLine = computed(() => {
+    const next = this.progression.next();
+    const english = this.i18n.language() === "en";
+    const tier = next
+      ? this.i18n.t("ch.sealsNext", {
+          name: english ? next.nameEn : next.name,
+          n: next.seals,
+        })
+      : this.i18n.t("ch.sealsAll");
+    return `${tier} · ${this.i18n.t("ch.sealsToSpend", {
+      n: this.progression.balance(),
+    })}`;
+  });
+
+  /** The region's relay: open (fast travel) or what opens it */
+  readonly relay = computed(() => {
+    const region = this.region();
+    if (
+      region === "all" ||
+      region === "ecole" ||
+      !this.progression.relayOf(region)
+    ) {
+      return null;
+    }
+    const open = this.progression.openRelays().has(region);
+    const { done, total } = bossChallengeProgress(
+      region,
+      this.challenges.medals()
+    );
+    return {
+      open,
+      text: open
+        ? this.i18n.t("ch.relayOpen")
+        : this.i18n.t("ch.relayClosed", { done, total }),
+    };
+  });
 
   /** Taken to a challenge's start: the pause to close */
   readonly travelled = output<void>();
@@ -69,12 +130,15 @@ export class ChallengesPanelComponent {
   readonly coinsOf = MEDAL_COINS;
   readonly medalKeys: TextKey[] = ["ch.medal.1", "ch.medal.2", "ch.medal.3"];
   readonly icons = KIND_ICONS;
-  readonly region = signal<CarnetRegionId | "all">("all");
+  readonly region = signal<PanelRegion>("all");
   readonly selectedId = signal<string | null>(null);
   readonly busy = signal(false);
 
   readonly list = computed(() => {
     const region = this.region();
+    if (region === "ecole") {
+      return EXAM_CHALLENGES;
+    }
     return CHALLENGES.filter((c) => region === "all" || c.region === region);
   });
 
@@ -93,6 +157,9 @@ export class ChallengesPanelComponent {
       done[region] =
         `${list.filter((c) => medals[c.id] > 0).length}/${list.length}`;
     }
+    // (the school: its permits won / all of them)
+    done["ecole"] =
+      `${EXAM_CHALLENGES.filter((c) => medals[c.id] > 0).length}/${EXAM_CHALLENGES.length}`;
     return done;
   });
 
@@ -105,13 +172,105 @@ export class ChallengesPanelComponent {
   }
 
   description(challenge: Challenge): string {
-    return this.i18n.t(`ch.desc.${challenge.kind}` as TextKey, {
+    const exam = challenge.exam;
+    if (exam) {
+      const parts: string[] = [];
+      const add = (key: TextKey, n: number) => {
+        if (n > 0) {
+          parts.push(this.i18n.t(key, { n }));
+        }
+      };
+      if (exam.bolts) {
+        add("ex.what.bolts", examTargets(exam));
+      } else {
+        add("ex.what.posts", exam.posts.length);
+        add("ex.what.movers", exam.movers.length);
+        add("ex.what.crosses", exam.crosses.length);
+        add("ex.what.pursuers", exam.pursuers.length);
+      }
+      return this.i18n.t("ch.desc.exam", {
+        what: parts.join(this.i18n.t("ex.what.and")),
+        window: exam.window,
+        ammo: exam.ammo,
+        rule:
+          exam.rule === "any"
+            ? ""
+            : this.i18n.t(`ex.rule.${exam.rule}` as TextKey),
+      });
+    }
+    const theme = challenge.theme;
+    const english = this.i18n.language() === "en";
+    const course = theme?.course;
+    const kind =
+      theme?.entry.mood === "fog" ? "fog" : (challenge.kind as string);
+    const text = this.i18n.t(`ch.desc.${kind}` as TextKey, {
       to: challenge.finish?.name ?? "",
       window: challenge.window,
       gates:
-        challenge.drift?.gates.length ?? challenge.trial?.gates.length ?? 0,
+        challenge.drift?.gates.length ??
+        challenge.trial?.gates.length ??
+        course?.route?.gates.length ??
+        0,
       tries: challenge.tries,
+      giver: theme
+        ? english
+          ? theme.entry.giver.nameEn
+          : theme.entry.giver.name
+        : "",
+      hazard: theme?.entry.hazard
+        ? this.i18n.t(`th.hazard.${theme.entry.hazard}` as TextKey)
+        : "",
+      cargo: (english ? theme?.entry.cargoEn : theme?.entry.cargo) ?? "",
+      n:
+        course?.rings?.length ??
+        course?.pads?.length ??
+        course?.items?.length ??
+        0,
     });
+    // (a theme: who offers it)
+    return theme
+      ? `${text} ${this.i18n.t("ch.giver", {
+          name: english ? theme.entry.giver.nameEn : theme.entry.giver.name,
+        })}.`
+      : text;
+  }
+
+  /**
+   * An exam's weapon (the school): its permit now, what the weapon is with it, what
+   * this exam's permit makes it, its lock (the former permit missing)
+   */
+  examInfo(challenge: Challenge): {
+    permit: string;
+    now: string;
+    next: string;
+    locked: string | null;
+  } | null {
+    const exam = challenge.exam;
+    if (!exam) {
+      return null;
+    }
+    const level = this.challenges.permits()[exam.weapon];
+    const upgrade = (at: PermitLevel) =>
+      at === 0
+        ? this.i18n.t("ex.upgrade.none")
+        : this.i18n.t(`ex.upgrade.${exam.weapon}` as TextKey, {
+            f: this.factor(upgradeFactor(exam.weapon, at)),
+          });
+    const locked = this.challenges.closedWhy(challenge);
+    return {
+      permit: this.i18n.t("ex.permit", {
+        level: this.i18n.t(`ex.level.${level}` as TextKey),
+      }),
+      now: this.i18n.t("ex.upgradeNow", { up: upgrade(level) }),
+      next: this.i18n.t("ex.upgradeNext", { up: upgrade(exam.level) }),
+      locked: locked ? this.i18n.t(locked) : null,
+    };
+  }
+
+  /** « 1,25 » (French), « 1.25 » */
+  private factor(value: number): string {
+    const text = String(Math.round(value * 100) / 100);
+    return this.i18n.language() === "fr" ? text.replace(".", ",") : text;
   }
 
   goal(challenge: Challenge, medal: number): string {
@@ -150,7 +309,7 @@ export class ChallengesPanelComponent {
       : "";
   }
 
-  selectRegion(id: CarnetRegionId | "all") {
+  selectRegion(id: PanelRegion) {
     this.region.set(id);
     this.selectedId.set(null);
   }
@@ -161,6 +320,20 @@ export class ChallengesPanelComponent {
     }
     this.busy.set(true);
     const there = await this.challenges.travel(challenge);
+    this.busy.set(false);
+    if (there) {
+      this.travelled.emit();
+    }
+  }
+
+  /** « Voyage rapide » to the region's relay: the kart there, the pause closed */
+  async travelRelay() {
+    const region = this.region();
+    if (region === "all" || region === "ecole" || this.busy()) {
+      return;
+    }
+    this.busy.set(true);
+    const there = await this.progression.travelRelay(region);
     this.busy.set(false);
     if (there) {
       this.travelled.emit();
@@ -189,9 +362,10 @@ export class ChallengesPanelComponent {
       }
       case "ArrowLeft":
       case "ArrowRight": {
-        const ids: (CarnetRegionId | "all")[] = [
+        const ids: PanelRegion[] = [
           "all",
           ...CARNET_REGIONS.map((r) => r.id),
+          "ecole",
         ];
         const at = ids.indexOf(this.region());
         const step = event.key === "ArrowRight" ? 1 : -1;

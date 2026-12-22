@@ -30830,13 +30830,32 @@ function lavaFall(b: LowPolyBuilder) {
  * design/roam-riders.pen page 11)
  */
 export const VILLAGER = { top: 9.6 } as const;
-const VILLAGER_TUNIC = "#5b7fb8";
-const VILLAGER_TUNIC_DARK = "#4a6a9e";
 const VILLAGER_CLOTH = "#3a3050";
 const VILLAGER_SKIN = "#f1c9a5";
 const VILLAGER_BEARD = "#ededed";
-const VILLAGER_HAT = "#c9a23a";
-const VILLAGER_HAT_DARK = "#a8832a";
+
+/** A villager's colours: his tunic (and its hem), his hat (and its brim) */
+export interface VillagerLook {
+  tunic: string;
+  tunicDark: string;
+  hat: string;
+  hatDark: string;
+}
+
+const BRUMAIRE_LOOK: VillagerLook = {
+  tunic: "#5b7fb8",
+  tunicDark: "#4a6a9e",
+  hat: "#c9a23a",
+  hatDark: "#a8832a",
+};
+
+/**
+ * A villager in other colours (the challenges' givers, theme-table.ts: Brumaire's
+ * model, hub-challenge-courses.ts), his front +y, in model units (VILLAGER.top high)
+ */
+export function villagerModel(b: LowPolyBuilder, look: VillagerLook) {
+  villager(b, false, look);
+}
 const VILLAGER_STAFF = "#7a5230";
 const VILLAGER_EYE = "#2a2030";
 
@@ -30845,7 +30864,11 @@ const VILLAGER_EYE = "#2a2030";
  * his blue tunic belted, his conical straw hat wide over his white beard, his hands
  * on his staff at his right (about 9.6 high, 5 wide with the hat's brim)
  */
-function villager(b: LowPolyBuilder, far: boolean) {
+function villager(
+  b: LowPolyBuilder,
+  far: boolean,
+  look: VillagerLook = BRUMAIRE_LOOK
+) {
   const sides = far ? 4 : 7;
   if (!far) {
     // (his sandals, his legs under the tunic)
@@ -30855,16 +30878,16 @@ function villager(b: LowPolyBuilder, far: boolean) {
     }
   }
   // (the tunic: wider at its hem, a darker hem, its belt)
-  drum(b, 0, 0, far ? 0.2 : 1.6, 4.4, 1.75, 1.35, sides, VILLAGER_TUNIC);
+  drum(b, 0, 0, far ? 0.2 : 1.6, 4.4, 1.75, 1.35, sides, look.tunic);
   if (!far) {
-    drum(b, 0, 0, 1.5, 1.9, 1.8, 1.78, sides, VILLAGER_TUNIC_DARK);
+    drum(b, 0, 0, 1.5, 1.9, 1.8, 1.78, sides, look.tunicDark);
     drum(b, 0, 0, 4, 4.45, 1.42, 1.38, sides, VILLAGER_CLOTH);
   }
   // (the chest, bent a little forward)
-  b.prism([0, 0, 4.3], [0, 0.35, 6.3], 1.38, 1.05, sides, VILLAGER_TUNIC);
+  b.prism([0, 0, 4.3], [0, 0.35, 6.3], 1.38, 1.05, sides, look.tunic);
   // (the arms down to his hands on the staff, at his right; his left by his side)
-  b.prism([1.15, 0.3, 6], [1.85, 0.95, 4.6], 0.38, 0.32, 4, VILLAGER_TUNIC);
-  b.prism([-1.15, 0.3, 6], [-1.45, 0.45, 4], 0.38, 0.32, 4, VILLAGER_TUNIC);
+  b.prism([1.15, 0.3, 6], [1.85, 0.95, 4.6], 0.38, 0.32, 4, look.tunic);
+  b.prism([-1.15, 0.3, 6], [-1.45, 0.45, 4], 0.38, 0.32, 4, look.tunic);
   if (!far) {
     b.blob([1.95, 1.05, 4.5], 0.36, 0.36, VILLAGER_SKIN, 0.1);
     b.blob([-1.5, 0.5, 3.85], 0.34, 0.34, VILLAGER_SKIN, 0.1);
@@ -30889,28 +30912,17 @@ function villager(b: LowPolyBuilder, far: boolean) {
     b.box([0, 1.12, 7.48], 1, 0.14, 0.14, 0, VILLAGER_BEARD);
   }
   // (the conical straw hat: its wide brim, its band, its tip)
-  drum(
-    b,
-    0,
-    0.45,
-    7.55,
-    7.8,
-    2.6,
-    2.45,
-    far ? 6 : 10,
-    VILLAGER_HAT_DARK,
-    VILLAGER_HAT
-  );
+  drum(b, 0, 0.45, 7.55, 7.8, 2.6, 2.45, far ? 6 : 10, look.hatDark, look.hat);
   b.prism(
     [0, 0.45, 7.8],
     [0, 0.4, VILLAGER.top],
     2.3,
     0.05,
     far ? 6 : 10,
-    VILLAGER_HAT
+    look.hat
   );
   if (!far) {
-    drum(b, 0, 0.45, 7.8, 8.15, 1.75, 1.6, 10, VILLAGER_HAT_DARK);
+    drum(b, 0, 0.45, 7.8, 8.15, 1.75, 1.6, 10, look.hatDark);
   }
   // (the staff, taller than him, its knob)
   b.prism([2.05, 1.2, 0], [1.95, 1.05, 8.4], 0.2, 0.16, 4, VILLAGER_STAFF);

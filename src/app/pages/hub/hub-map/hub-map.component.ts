@@ -140,6 +140,14 @@ const CHALLENGE_KINDS: Record<string, string> = {
   drift: "Drift",
   jump: "Saut",
   carnet: "Défi du carnet",
+  duel: "Duel",
+  chase: "Poursuite",
+  escape: "Fuite",
+  delivery: "Livraison",
+  rings: "Anneaux",
+  precision: "Précision",
+  collect: "Collecte",
+  night: "Nuit et brouillard",
 };
 const MEDAL_LABELS = ["Bronze", "Argent", "Or"] as const;
 

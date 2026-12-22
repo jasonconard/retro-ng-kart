@@ -43,6 +43,7 @@ import {
 import { ChallengeHudComponent } from "./challenge-hud/challenge-hud.component";
 import { ChallengeResultComponent } from "./challenge-result/challenge-result.component";
 import { ChallengeService } from "../../engine/hub/challenges/challenge.service";
+import { WEAPON_POWER } from "../../engine/hub/school/weapon-school";
 import { MenuSfxService } from "../../shared/services/menu-sfx.service";
 import { MenuMusicService } from "../../shared/services/menu-music.service";
 import { Driver } from "../../engine/models/driver";
@@ -69,6 +70,7 @@ import { HubRaceHudComponent } from "./hub-race-hud/hub-race-hud.component";
 import { BossHudComponent } from "./boss-hud/boss-hud.component";
 import { BossReward, BossService } from "../../engine/hub/boss/boss.service";
 import { PreludeService } from "../../engine/hub/prelude/prelude.service";
+import { ProgressionService } from "../../engine/hub/progression/progression.service";
 import { decodeBossArenas } from "../../engine/hub/boss/boss-catalog";
 import { ScoresComponent } from "../scores/scores.component";
 import {
@@ -196,6 +198,11 @@ export class HubPageComponent implements OnDestroy {
     const hud = this.hub.raceHud();
     return hud?.power && !hud.powerRolling ? POWERS[hud.power] : null;
   });
+  /** A weapons school's exam running: its weapon (the object button shows it) */
+  readonly examPower = computed(() => {
+    const exam = this.challenges.run()?.challenge.exam;
+    return exam ? POWERS[WEAPON_POWER[exam.weapon]] : null;
+  });
   /** The frame counter's level: 0 none, 1 the frames, 2 + the quality, 3 + the perf */
   readonly fpsLevel = computed(() =>
     FPS_DISPLAYS.indexOf(this.settings().fpsDisplay)
@@ -259,6 +266,8 @@ export class HubPageComponent implements OnDestroy {
   private readonly bosses = inject(BossService);
   /** The prelude (its basin, its lessons, its fights: engine/hub/prelude) */
   readonly prelude = inject(PreludeService);
+  /** The seals and the relays (étape 2): their counts kept up to date */
+  readonly progression = inject(ProgressionService);
   /** A boss beaten: its victory's rewards (given the first time), null: none yet */
   readonly bossReward = signal<BossReward | null>(null);
   private readonly notices = inject(NoticeService);

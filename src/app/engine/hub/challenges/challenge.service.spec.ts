@@ -1,7 +1,9 @@
 import { TestBed } from "@angular/core/testing";
 import { signal } from "@angular/core";
+import { EXAM_CHALLENGES } from "../school/exam-specs";
 import { CHALLENGES_STORAGE_KEY, ChallengeService } from "./challenge.service";
 import {
+  BASE_KINDS,
   CHALLENGES,
   COSMETICS,
   formatTime,
@@ -14,6 +16,8 @@ import { DRIFT_POINTS } from "./challenge-rules";
 import { CourseGate, forwardOf } from "./challenge-courses";
 import { HubService } from "../hub.service";
 import { CarnetService } from "../carnet/carnet.service";
+import { HubClockService } from "../hub-clock.service";
+import { AudioService } from "../../services/audio.service";
 import { RacerStatus } from "../../models/racer";
 
 /** A point's x, y (the name aside) */
@@ -51,7 +55,7 @@ describe("challenge catalog", () => {
       "Allée des Lanternes → Oratoire du Roi singe"
     );
     expect(of("drift-bambou").start?.name).toBe("Fontaine des Moines");
-    expect(of("jump-bambou").start?.name).toBe("Oratoire du Roi singe");
+    expect(of("jump-bambou").start?.name).toBe("Allée des Lanternes");
     expect(of("carnet-bambou").medals).toEqual([1, 3, 4]);
   });
 
@@ -80,7 +84,11 @@ describe("challenge catalog", () => {
         }
         // No default
       }
-      if (challenge.kind !== "carnet") {
+      // (le littoral n'avait pas de contre-la-montre avant l'étape 2)
+      if (
+        BASE_KINDS.includes(challenge.kind) &&
+        challenge.id !== "trial-cote"
+      ) {
         expect(challenge.legacy).not.toBeNull();
       }
     }
@@ -106,7 +114,8 @@ describe("challenge catalog", () => {
 
   it("names the challenges with their places elided (no « Saut de Oratoire »)", () => {
     const of = (id: string) => CHALLENGES.find((c) => c.id === id)!;
-    expect(of("jump-bambou").name).toBe("Saut de l'Oratoire du Roi singe");
+    // (reposé dans la bambouseraie, près de l'Allée des Lanternes : étape 2)
+    expect(of("jump-bambou").name).toBe("Saut de l'Allée des Lanternes");
     expect(of("drift-bambou").name).toBe("Drift de la Fontaine des Moines");
     for (const challenge of CHALLENGES) {
       expect(challenge.name).not.toMatch(/ de [AEIOUYaeiouyÂÈÉÊÎÔâèéêîô]/);
@@ -116,10 +125,9 @@ describe("challenge catalog", () => {
 
   it("gives the tundra its three challenges from its own places", () => {
     const of = (id: string) => CHALLENGES.find((c) => c.id === id)!;
-    expect(of("trial-toundra").name).toBe(
-      "Combe des Bois de renne → Camp du Gardien"
-    );
-    expect(of("drift-toundra").name).toBe("Drift du Cercle des Aurores");
+    // (étape 2 : un contre-la-montre plus court, drift et saut plus près des lieux)
+    expect(of("trial-toundra").name).toBe("Camp du Gardien → Col des Aurores");
+    expect(of("drift-toundra").name).toBe("Drift du Camp du Gardien");
     expect(of("jump-toundra").name).toBe("Saut de la Combe des Bois de renne");
     expect(of("carnet-toundra").medals).toEqual([1, 2, 3]);
   });
@@ -195,8 +203,12 @@ describe("ChallengeService", () => {
     teleport: vi.fn(async (x: number, y: number) => ({ x, y })),
     bearingTo: () => 0,
     showChallenge: vi.fn(),
+    setPermits: vi.fn(),
+    objectKey: () => ({ fire: false, back: false, aim: null }),
+    spinPlayer: vi.fn(),
   };
   let service: ChallengeService;
+  const clock = { hour: () => 12, weather: signal<string | null>(null) };
 
   beforeEach(() => {
     localStorage.clear();
@@ -204,7 +216,14 @@ describe("ChallengeService", () => {
     kart.airborne = false;
     kart.miniTurbos = 0;
     TestBed.configureTestingModule({
-      providers: [{ provide: HubService, useValue: hub }, CarnetService],
+      providers: [
+        { provide: HubService, useValue: hub },
+        // (the island's clock: noon, no weather forced — a night course closed)
+        { provide: HubClockService, useValue: clock },
+        // (the texts' language read from the settings: no sound needed)
+        { provide: AudioService, useValue: { setVolumes: () => undefined } },
+        CarnetService,
+      ],
     });
     service = TestBed.inject(ChallengeService);
     TestBed.tick();
@@ -284,6 +303,45 @@ describe("ChallengeService", () => {
     expect(hub.showChallenge).toHaveBeenLastCalledWith(
       expect.objectContaining({ ghost: expect.anything() })
     );
+  });
+
+  it("runs a theme's collect: items taken as the kart drives over them, its medal", () => {
+    const collect = CHALLENGES.find((c) => c.kind === "collect")!;
+    const items = collect.theme!.course.items!;
+    kart.x = collect.start!.x;
+    kart.y = collect.start!.y;
+    service.begin(collect);
+    for (let i = 0; i < 31; i++) {
+      service.tick(0.1);
+    }
+    expect(service.run()?.countdown).toBe(0);
+    for (const item of items) {
+      kart.x = item.x;
+      kart.y = item.y;
+      kart.h = item.z;
+      service.tick(0.1);
+    }
+    const result = service.result()!;
+    expect(result.value).toBeGreaterThanOrEqual(items.length * 100);
+    expect(result.medal).toBe(3);
+    expect(service.medals()[collect.id]).toBe(3);
+  });
+
+  it("keeps a night course closed by day, and the bosses asleep for the themes", () => {
+    const night = CHALLENGES.find((c) => c.theme?.entry.mood === "night")!;
+    service.begin(night);
+    expect(service.run()).toBeNull();
+    expect(BASE_KINDS).not.toContain(night.kind);
+  });
+
+  it("calls the fog for a fog course, gives the weather back after it", () => {
+    const fog = CHALLENGES.find((c) => c.theme?.entry.mood === "fog")!;
+    kart.x = fog.start!.x;
+    kart.y = fog.start!.y;
+    service.begin(fog);
+    expect(clock.weather()).toBe("fog");
+    service.cancel();
+    expect(clock.weather()).toBeNull();
   });
 
   it("scores a drift through its gates only, nothing for circling", () => {
@@ -418,5 +476,61 @@ describe("ChallengeService", () => {
     service.import({ best: { [trial.id]: 1 }, rule: 2 });
     expect(service.islandPercent()).toBeGreaterThanOrEqual(before);
     expect(service.medalCounts().gold).toBe(1);
+  });
+
+  it("l'école des armes : le plot propose le prochain permis, le bronze le donne", () => {
+    const pad = EXAM_CHALLENGES.find((c) => c.id === "exam-missile-1")!.start!;
+    kart.x = pad.x;
+    kart.y = pad.y;
+    for (let i = 0; i < 6; i++) {
+      service.tick(0.016);
+    }
+    expect(service.nearby()?.id).toBe("exam-missile-1");
+    expect(service.permits().missile).toBe(0);
+    // (le majeur fermé tant que le débutant manque)
+    const major = EXAM_CHALLENGES.find((c) => c.id === "exam-missile-2")!;
+    expect(service.closedWhy(major)).toBe("ex.locked");
+    service.begin(major);
+    expect(service.run()).toBeNull();
+    // (le débutant : toutes les cibles au missile)
+    const beginner = EXAM_CHALLENGES.find((c) => c.id === "exam-missile-1")!;
+    service.begin(beginner);
+    for (let i = 0; i < 31; i++) {
+      service.tick(0.1);
+    }
+    const kartAt = kart as typeof kart & { angle: number; speed: number };
+    kartAt.angle = 0;
+    kartAt.speed = 0;
+    let fire = false;
+    hub.objectKey = () => ({ fire, back: false, aim: null });
+    for (let k = 0; k < 900 && !service.result(); k++) {
+      // (un tir toutes les 40 images, le kart tourné vers la cible la plus proche)
+      const aim = service.run()?.theme ? (beginnerAim() ?? null) : null;
+      if (aim) {
+        kartAt.angle = Math.atan2(aim.x - kart.x, aim.y - kart.y);
+      }
+      fire = k % 40 < 20;
+      service.tick(1 / 30);
+    }
+    const result = service.result()!;
+    expect(result.medal).toBeGreaterThanOrEqual(1);
+    expect(service.permits().missile).toBe(1);
+    expect((result.detail as { lines: string[] }).lines[0]).toMatch(
+      /Permis obtenu|Licence earned/
+    );
+    // (le plot propose maintenant le majeur)
+    service.cancel();
+    for (let i = 0; i < 6; i++) {
+      service.tick(0.016);
+    }
+    expect(service.nearby()?.id).toBe("exam-missile-2");
+    hub.objectKey = () => ({ fire: false, back: false, aim: null });
+
+    function beginnerAim() {
+      const marks = hub.showChallenge.mock.calls.at(-1)?.[0] as {
+        theme: { aim: { x: number; y: number } | null } | null;
+      } | null;
+      return marks?.theme?.aim ?? null;
+    }
   });
 });

@@ -430,8 +430,8 @@
   @if (showTouch() && !hub.raceResult()) {
     <kart-stick></kart-stick>
     <div class="touch-buttons" [class.left]="buttonsLeft()">
-      @if (hub.raceHud()?.items) {
-        <!-- A race with objects: the races' object button -->
+      @if (hub.raceHud()?.items || examPower()) {
+        <!-- A race with objects (a school's exam: its weapon): the object button -->
         <button
           class="touch-btn item"
           type="button"
@@ -449,7 +449,7 @@
               "
             ></span>
           }
-          @if (racePower(); as item) {
+          @if (racePower() ?? examPower(); as item) {
             <img [src]="item.icon" alt="" />
           } @else {
             ?

@@ -2,11 +2,13 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  computed,
   effect,
   inject,
   viewChild,
 } from "@angular/core";
 import { HubService } from "../../../engine/hub/hub.service";
+import { I18nService } from "../../../shared/i18n/i18n.service";
 
 /**
  * A talking character's speech bubble (engine/hub/hub-talk.ts): its name in gold, its
@@ -27,8 +29,10 @@ import { HubService } from "../../../engine/hub/hub.service";
           class="bubble"
           [class.on]="talk.on"
           [attr.aria-hidden]="!talk.on">
-          <b class="name">{{ talk.npc.name }}</b>
-          <p class="line">{{ talk.line }}</p>
+          <b class="name">{{
+            english() ? (talk.npc.nameEn ?? talk.npc.name) : talk.npc.name
+          }}</b>
+          <p class="line">{{ english() ? talk.lineEn : talk.line }}</p>
           <svg
             class="tip"
             viewBox="0 0 16 12"
@@ -43,6 +47,8 @@ import { HubService } from "../../../engine/hub/hub.service";
 })
 export class HubTalkComponent {
   readonly hub = inject(HubService);
+  private readonly i18n = inject(I18nService);
+  readonly english = computed(() => this.i18n.language() === "en");
   private readonly slot = viewChild<ElementRef<HTMLElement>>("slot");
 
   constructor() {

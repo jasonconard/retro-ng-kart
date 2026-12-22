@@ -27,6 +27,8 @@ export const TALK_SIGHT_TOLERANCE = 1.5;
 export interface HubTalkShown {
   npc: IslandNpc;
   line: string;
+  /** The line in English (the French one when it has none) */
+  lineEn: string;
   on: boolean;
 }
 
@@ -141,14 +143,20 @@ export class HubTalk {
     if (near !== this.near) {
       this.near = near;
       if (near) {
-        const lines = this.linesOf(near) ?? near.lines;
+        // (the lines now: already in the language chosen; else island.json's)
+        const override = this.linesOf(near);
+        const lines = override ?? near.lines;
         // (new lines: from their first one)
         const key = `${near.id}|${lines[0] ?? ""}`;
         const turn = this.turns.get(key) ?? 0;
         this.turns.set(key, turn + 1);
+        const line = lines[turn % Math.max(1, lines.length)] ?? "";
         this.shown = {
           npc: near,
-          line: lines[turn % Math.max(1, lines.length)] ?? "",
+          line,
+          lineEn: override
+            ? line
+            : (near.linesEn?.[turn % near.linesEn.length] ?? line),
           on: false,
         };
       }

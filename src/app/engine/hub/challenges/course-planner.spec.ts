@@ -1,4 +1,5 @@
 import { CARNET_REGIONS, CarnetRegionId } from "../carnet/carnet-catalog";
+import { zoneBiomes } from "./zone-biomes";
 import { Island } from "../island";
 import { decodeBossArenas } from "../boss/boss-catalog";
 import {
@@ -11,6 +12,9 @@ import {
   applyOverrides,
 } from "./challenge-courses";
 import { CourseGround } from "./course-ground";
+import { THEME_COURSES } from "./theme-courses";
+import { THEME_TABLE } from "./theme-table";
+import { themeFaults } from "./theme-planner";
 import {
   PlanGround,
   courseFaults,
@@ -140,20 +144,34 @@ function pointsOf(kind: CourseKind, course: RegionCourses[CourseKind]) {
 
 describe("les défis de chaque zone, sur les données de l'île", () => {
   let ground: CourseGround;
+  let island: Island;
 
   beforeAll(async () => {
-    ({ ground } = await realIsland());
+    ({ ground, island } = await realIsland());
   }, 120_000);
 
-  it("donne un drift et un saut à chaque zone, un contre-la-montre à toutes celles qui en avaient un", () => {
+  it("donne un drift, un saut et un contre-la-montre à chaque zone", () => {
     for (const region of CARNET_REGIONS) {
       const courses = COURSES[region.id];
       expect(courses?.drift, region.id).toBeTruthy();
       expect(courses?.jump, region.id).toBeTruthy();
-      // (le littoral : ses lieux sont trop loin les uns des autres, comme avant)
-      if (region.id !== "cote") {
-        expect(courses?.trial, region.id).toBeTruthy();
+      // (le littoral aussi depuis l'étape 2 : vers la Pointe aux Mouettes)
+      expect(courses?.trial, region.id).toBeTruthy();
+    }
+  });
+
+  it("pose drifts et sauts dans un biome de leur zone, contre-la-montre de moins de 5 200 px", () => {
+    for (const region of CARNET_REGIONS) {
+      const biomes = zoneBiomes(region.id);
+      const courses = COURSES[region.id] ?? {};
+      for (const kind of ["drift", "jump"] as const) {
+        const start = courses[kind]?.start;
+        if (start) {
+          const biome = island.biomeAt(start.x, start.y)?.id ?? "";
+          expect(biomes, `${region.id} ${kind} : ${biome}`).toContain(biome);
+        }
       }
+      expect(courses.trial?.length ?? 0, region.id).toBeLessThanOrEqual(5200);
     }
   });
 
@@ -194,4 +212,55 @@ describe("les défis de chaque zone, sur les données de l'île", () => {
       }
     }
   });
+});
+
+describe("les défis thématiques de chaque zone, sur les données de l'île", () => {
+  let ground: CourseGround;
+  let island: Island;
+
+  beforeAll(async () => {
+    ({ ground, island } = await realIsland());
+  }, 120_000);
+
+  it("pose chaque défi du tableau des zones, un relais dans chaque zone", () => {
+    for (const region of CARNET_REGIONS) {
+      const zone = THEME_COURSES[region.id];
+      expect(zone?.relay, `${region.id} relais`).toBeTruthy();
+      for (const entry of THEME_TABLE[region.id] ?? []) {
+        expect(
+          zone?.themes.find((t) => t.family === entry.family),
+          `${region.id} ${entry.family}`
+        ).toBeTruthy();
+      }
+    }
+  });
+
+  for (const region of CARNET_REGIONS) {
+    it(`pose les défis thématiques de « ${region.name} » sur un terrain praticable`, () => {
+      const zone = THEME_COURSES[region.id];
+      const biomes = zoneBiomes(region.id);
+      for (const theme of zone?.themes ?? []) {
+        expect(themeFaults(ground, theme), theme.id).toEqual([]);
+        // (son départ dans un biome de la zone, ou près d'un de ses lieux)
+        const biome = island.biomeAt(theme.start.x, theme.start.y)?.id ?? "";
+        expect(biomes, `${theme.id} : ${biome}`).toContain(biome);
+        if (theme.route) {
+          expect(theme.route.length, theme.id).toBeLessThanOrEqual(4300);
+          expect(theme.route.length, theme.id).toBeGreaterThanOrEqual(1200);
+        }
+        // (le donneur près du départ)
+        expect(
+          Math.hypot(theme.npc.x - theme.start.x, theme.npc.y - theme.start.y),
+          theme.id
+        ).toBeLessThan(160);
+      }
+      const relay = zone?.relay;
+      if (relay) {
+        expect(ground.blocked(relay.x, relay.y), `${region.id} relais`).toBe(
+          false
+        );
+        expect(ground.wet(relay.x, relay.y), `${region.id} relais`).toBe(false);
+      }
+    });
+  }
 });

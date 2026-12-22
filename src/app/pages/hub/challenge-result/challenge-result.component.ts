@@ -12,6 +12,7 @@ import {
 import {
   MEDAL_COINS,
   formatValue,
+  timed,
 } from "../../../engine/hub/challenges/challenge-catalog";
 import { IconComponent } from "../../../menu/ui/icon.component";
 import {
@@ -25,6 +26,14 @@ import {
  * the coins, what the next medal asks; « Retenter » (Enter) or « Continuer la
  * balade » (Escape), the keys from the hub's page.
  */
+/** A theme's failure (its rules' detail key) → the result's title */
+const FAIL_TITLES: Record<string, TextKey> = {
+  "th.duel.tooLate": "th.fail.duel",
+  "th.chase.escaped": "th.fail.chase",
+  "th.escape.caught": "th.fail.escape",
+  "th.delivery.broken": "th.fail.delivery",
+};
+
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: "app-challenge-result",
@@ -48,7 +57,10 @@ export class ChallengeResultComponent {
   readonly title = computed<TextKey>(() => {
     const result = this.result();
     if (result.value === null) {
-      return "ch.timeUp";
+      // (a theme's own failure: caught, got away, broken, too late)
+      const detail = result.detail;
+      const fail = detail && "lines" in detail ? detail.fail : undefined;
+      return (fail && FAIL_TITLES[fail]) || "ch.timeUp";
     }
     return `ch.medalWon.${result.medal}` as TextKey;
   });
@@ -57,7 +69,13 @@ export class ChallengeResultComponent {
     switch (this.result().challenge.kind) {
       case "drift":
       case "jump":
+      case "rings":
+      case "precision":
+      case "collect":
+      case "exam":
         return "ch.points";
+      case "duel":
+        return "th.gapLabel";
       default:
         return "ch.time";
     }
@@ -91,10 +109,9 @@ export class ChallengeResultComponent {
     let gap = "—";
     if (result.value !== null) {
       const left = Math.abs(next.goal - result.value);
-      gap =
-        challenge.kind === "trial"
-          ? `${left.toFixed(1)} s`
-          : formatValue(challenge, left, language);
+      gap = timed(challenge)
+        ? `${left.toFixed(1)} s`
+        : formatValue(challenge, left, language);
     }
     return this.i18n.t("ch.next", {
       medal: this.i18n.t(`ch.medal.${next.medal}` as TextKey),
@@ -112,6 +129,10 @@ export class ChallengeResultComponent {
     }
     if ("scores" in detail) {
       return this.i18n.t("ch.detailTries", { list: detail.scores.join(" · ") });
+    }
+    // (a theme: its lines, already in the player's language)
+    if ("lines" in detail) {
+      return detail.lines.filter(Boolean).join(" · ") || null;
     }
     return [
       this.i18n.t("ch.detailDrift", { n: detail.drifted, total: detail.gates }),
