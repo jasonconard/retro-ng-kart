@@ -102,6 +102,9 @@ const BENCHED: readonly [string, number, number][] = [
   // (the robot factory's hall: its lap ~3 700 px, its arms and its welding sparks
   // live, tools/hub/robot_factory.py)
   ["robot-factory", 9000, 6500],
+  // (la Soirée de Gala : son palais et son jardin, son tour ~3 900 px ;
+  // tools/hub/gala_palace.py)
+  ["gala", 9000, 6500],
 ];
 
 /** A volcano's luck, the same at every run: a seeded draw in [0, 1) */

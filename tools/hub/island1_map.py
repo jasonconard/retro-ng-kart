@@ -81,6 +81,7 @@ import basalt_biome
 import sandstone_biome
 import prelude_island
 import robot_factory
+import gala_palace
 from bamboo_grove import decal as grove_decal, light as grove_light, plan as plan_grove
 from hint_steles import place_hint_steles
 from dino_egg import place_dino_egg
@@ -1595,7 +1596,12 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               # (l'usine de robots : les murs, la porte, les colonnes, les travées du
               # toit, les ponts roulants, le portique de scan, la chaîne de montage :
               # variantes, robot_factory.py)
-              "usineprop"]
+              "usineprop",
+              # (la Soirée de Gala : les murs, les portes, les pavillons, les toits, la
+              # verrière, les lustres, les tables, les garde-corps, l'escalier, les
+              # gloriettes, la colonnade, les guirlandes, les bassins, les danseurs,
+              # les serveurs : variantes, gala_palace.py)
+              "palaisprop"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -1645,7 +1651,10 @@ LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cables
                   "lavaworks",
                   # (la halle de l'usine de robots : ses murs, sa porte et son toit,
                   # LANDMARK_VARIANTS ; robot_factory.py)
-                  "usineprop"]
+                  "usineprop",
+                  # (le palais de la Soirée de Gala : ses murs, ses portes, ses
+                  # pavillons, ses toits, sa verrière ; gala_palace.py)
+                  "palaisprop"]
 # (of those drawn in variants, the ones of which only some variants stand out: those
 # variants' bits (of their hue), the others left to the props' range)
 LANDMARK_VARIANTS = {"orbitpad": 1, "tourplace": 1, "soupprop": 1, "castlekeep": 1,
@@ -1668,7 +1677,10 @@ LANDMARK_VARIANTS = {"orbitpad": 1, "tourplace": 1, "soupprop": 1, "castlekeep":
                      "sandstoneprop": 1 | 2 | 8 | 16,
                      # (robot_factory.py : les murs, la porte, le toit ; hub-props.ts
                      # USINE)
-                     "usineprop": 1 | 2 | 8}
+                     "usineprop": 1 | 2 | 8,
+                     # (gala_palace.py : les murs, les portes, les pavillons, les toits,
+                     # la verrière ; hub-props.ts PALAIS)
+                     "palaisprop": 1 | 2 | 4 | 8 | 16}
 # The buildings' footprints: half width (model x), half depth (model y), model units
 # (as the engine's SOLID_PROPS); a model's front faces its +y
 FOOTPRINTS = {"tower": (22, 22), "tower2": (20, 20), "block": (26, 18),
@@ -3714,6 +3726,8 @@ def export(data, out_dir, holes=()):
     # glow map, below the others; the map made now)
     fin["glow_layers"].append(gala_light(props, PROP_TYPES, CELL, GLOW_EXPOSURE,
                                          GLOW_MAX))
+    # (sa place : remplacée par la lumière du nouveau domaine, gala_palace.py)
+    fin["gala_glow"] = len(fin["glow_layers"]) - 1
     # Retro City's park, pond and course round its site, in the city's empty lots and
     # along its streets (last of the dressed sites, after the streams and the steps'
     # rounding: every other site, road, trail, stream and prop stays where it was; the
@@ -4166,6 +4180,34 @@ def export(data, out_dir, holes=()):
     approaches = approaches + [usine["door"]]
     listed_sites = [usine["site"] if s["id"] == robot_factory.ID else s
                     for s in listed_sites]
+    # La Soirée de Gala (gala_palace.py : le palais agrandi et son jardin à la
+    # française au nord-est de la route, son circuit intégré, son décor ; l'ancien
+    # palais et l'ancien jardin retirés ; en dernier, rien d'autre ne bouge) ; le
+    # site de sa course sur sa ligne de départ (island.json seulement) ; la lumière
+    # de ses lanternes, guirlandes et lustres à la place de celle de l'ancien jardin
+    gala = gala_palace.build(fin, hq, attrs, biomes, props, PROP_TYPES, names,
+                             all_roads, CELL, HEIGHT_UNIT, SEED + 9800)
+    hq, attrs, biomes, props = (gala[k] for k in ("hq", "attrs", "biomes", "props"))
+    for pts, half, style in gala["ways"]:
+        all_roads.append(pts)
+        road_halves.append(half)
+        road_styles.append(style)
+    # (la ligne droite du tapis rouge : une route large sans ruban, que l'arche de la
+    # course enjambe : hub-markers.ts choisit la route large la plus proche)
+    for pts in gala["hidden"]:
+        fin["road_town"][len(all_roads)] = [[0, gala_palace.length(pts)]]
+        fin["road_town_paths"][len(all_roads)] = pts
+        all_roads.append(pts)
+        road_halves.append(int(gala_palace.HALF))
+        road_styles.append("road")
+    circuit_roads = circuit_roads + gala["map"]
+    approaches = approaches + [gala["door"]]
+    listed_sites = [gala["site"] if s["id"] == gala_palace.ID else s
+                    for s in listed_sites]
+    if "gala_glow" in fin:
+        fin["glow_layers"][fin["gala_glow"]] = gala_palace.light(
+            props, PROP_TYPES, CELL, GLOW_EXPOSURE, GLOW_MAX)
+        fin["glow_map"], fin["glow_boxes"] = glow_atlas(fin["glow_layers"])
     rcols, rrows = cols // REGION, rows // REGION
     for ry in range(rrows):
         for rx in range(rcols):
@@ -4235,6 +4277,8 @@ def export(data, out_dir, holes=()):
         farm_decals(fin) +
         # (l'usine de robots : sa ligne de départ et sa grille, robot_factory.py)
         [robot_factory.decal()] +
+        # (la Soirée de Gala : le sol de son domaine, gala_palace.py)
+        gala_palace.decals() +
         # (Wukong's bamboo grove's moss and forest floor, bamboo_grove.py: last)
         ([grove_decal(wukong_grove, SEED + 9102, TRAIL_HALF, TRAIL_COLOR)] if wukong_grove else []), out_dir)
     # The boost pads on the long empty roads' straights (last: nothing else moves;
@@ -4327,7 +4371,7 @@ def export(data, out_dir, holes=()):
         "decks": decks,
         # (les grandes halles sous un toit : pas de pluie, pas de caméra de cinéma ;
         # robot_factory.py)
-        "halls": [[int(v) for v in robot_factory.HALL]],
+        "halls": [[int(v) for v in robot_factory.HALL]] + gala["halls"],
         # The raised arenas' towers (Toit Néon's): their middle, their deck's reach
         # (px, a square) and the ground round them (px), left out of the coarse relief
         # (chunks.ts: a coarse facet would carry the deck's walls far out, hiding the

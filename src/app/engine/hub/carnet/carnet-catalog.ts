@@ -886,8 +886,9 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     region: "sud",
     biome: "meadow",
     description:
-      "Un palais et son jardin à la française. Tenue de soirée exigée, casque toléré.",
-    points: [p(8888, 15_360), p(8962, 15_245)],
+      "Un palais et son jardin à la française, où l'on court de la salle de bal aux bassins. Tenue de soirée exigée, casque toléré.",
+    // (sa cour d'honneur et son jardin : tools/hub/gala_palace.py)
+    points: [p(9500, 15_200), p(9440, 14_520)],
     radius: M,
   },
   {

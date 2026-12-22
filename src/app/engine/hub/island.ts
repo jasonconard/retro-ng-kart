@@ -1020,6 +1020,8 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   lavaprop: [15.5, 9.5],
   // (l'usine de robots : ses pièces, SOLID_VARIANTS, un mur ici)
   usineprop: [20, 4],
+  // (la Soirée de Gala : ses pièces, SOLID_VARIANTS, un mur ici)
+  palaisprop: [20, 3],
   // (the hint steles by the roads: their plinth, hub-props.ts HINT_STELE)
   hintstele: [5.5, 2.5],
   // (Wukong's bamboo grove: its variants' own, SOLID_VARIANTS, the ruined shrine here)
@@ -1643,6 +1645,35 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
       [40, 0, 2.5, 3.5],
     ],
     64: [20, 5],
+  },
+  // (la Soirée de Gala, hub-props.ts PALAIS : un mur (épaissi : un kart lancé ne le
+  // traverse pas), la porte ouverte (on passe dessous), un pavillon, le toit, la
+  // verrière et les lustres au-dessus (rien), une table et ses chaises, un garde-corps,
+  // l'escalier, une gloriette, les deux colonnes d'une section de la colonnade, les
+  // deux poteaux d'une guirlande, un bassin, la cloison, un serveur, des danseurs)
+  palaisprop: {
+    1: [20, 3],
+    2: 0,
+    4: [8.5, 8.5],
+    8: 0,
+    16: 0,
+    32: 0,
+    64: [19, 7],
+    128: [20, 1],
+    256: [[0, 0, 40, 15]],
+    512: 12,
+    1024: [
+      [-11.5, 0, 2, 2],
+      [11.5, 0, 2, 2],
+    ],
+    2048: [
+      [-20, 0, 0.6, 0.6],
+      [20, 0, 0.6, 0.6],
+    ],
+    4096: [30, 12],
+    8192: [20, 1.5],
+    16_384: 1.2,
+    32_768: 2,
   },
   // (Wukong's bamboo grove, hub-props.ts BAMBOO_GROVE: a giant clump's canes, a
   // perch's cane (its root mound brushed by), the ruined shrine's plinth and steps, its
