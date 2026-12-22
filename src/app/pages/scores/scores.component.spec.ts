@@ -1,3 +1,4 @@
+import { AudioService } from "../../engine/services/audio.service";
 import { TestBed } from "@angular/core/testing";
 import { signal } from "@angular/core";
 import { Subject } from "rxjs";
@@ -28,6 +29,7 @@ describe("ScoresComponent", () => {
     await TestBed.configureTestingModule({
       imports: [ScoresComponent],
       providers: [
+        { provide: AudioService, useValue: { setVolumes: vi.fn() } },
         { provide: ControlsService, useValue: { isTouchDevice: false } },
         {
           provide: GamepadService,

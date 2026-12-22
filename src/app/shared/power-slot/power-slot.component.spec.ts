@@ -1,4 +1,5 @@
 import { TestBed } from "@angular/core/testing";
+import { AudioService } from "../../engine/services/audio.service";
 import { POWERS, ROLL_TIME } from "../../engine/models/power";
 import {
   PowerSlotComponent,
@@ -19,6 +20,10 @@ describe("the object's roulette", () => {
   });
 
   it("turns while drawn (its length the engine's), then shows the object and its name", async () => {
+    // (the key's name read in the game's language: the settings, without sound)
+    TestBed.configureTestingModule({
+      providers: [{ provide: AudioService, useValue: { setVolumes: vi.fn() } }],
+    });
     const fixture = TestBed.createComponent(PowerSlotComponent);
     fixture.componentRef.setInput("power", "carrot");
     fixture.componentRef.setInput("uses", 1);
