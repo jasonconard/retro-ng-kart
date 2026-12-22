@@ -8,6 +8,7 @@ import {
 } from "../../shared/services/app-update.service";
 import { AudioService } from "../../engine/services/audio.service";
 import { MenuMusicService } from "../../shared/services/menu-music.service";
+import { SettingsService } from "../../shared/services/settings.service";
 
 describe("SettingsComponent", () => {
   it("tells where the update stands, next to the release notes", async () => {
@@ -33,6 +34,8 @@ describe("SettingsComponent", () => {
         { provide: MenuMusicService, useValue: { pause: vi.fn() } },
       ],
     }).compileComponents();
+    // (the texts checked in French: the browser's language is the default)
+    TestBed.inject(SettingsService).update({ language: "fr" });
     const fixture = TestBed.createComponent(SettingsComponent);
     fixture.componentInstance.selectSection("data");
     await fixture.whenStable();
