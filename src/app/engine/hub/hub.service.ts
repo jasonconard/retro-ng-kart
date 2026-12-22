@@ -3239,6 +3239,8 @@ export class HubService implements HubDebugHost {
       camera.position.x,
       camera.position.y
     );
+    // (in the prelude's tunnel under the sea: no sea drawn over it)
+    this.water.follow(camera.position.x, -camera.position.y, camera.position.z);
     // (a view point: the waves and the foam held too, the captures compared)
     if (this.debugView) {
       this.water.setTime(FROZEN_WIND.time);

@@ -173,9 +173,10 @@ const WATER_UNIFORMS = {
     value: Array.from({ length: WATER_TINTS }, () => new Vector4(0, 0, 0, 0)),
   },
   /**
-   * The pit dug below the sea's level (island.json's first `pits`: the toxic lab's,
-   * tools/hub/toxic_lab.py): its box (map px: x0, y0, x1, y1; all 0: none); no water
-   * drawn over it (the sea's waves and plane at the sea's level would cover its floor)
+   * The box no sea is drawn over (map px: x0, y0, x1, y1; all 0: none): the toxic
+   * lab's pit and its ramp (island.json `dryBox`, else its first `pits`), or the
+   * prelude's tunnel while the camera is in it (`seaPassages`, HubWater.follow); the
+   * sea's waves and plane at the sea's level would cut through them
    */
   uWaterDry: { value: new Vector4(0, 0, 0, 0) },
 };
@@ -423,6 +424,18 @@ export function seaWaveDrop(
   return (1 - w) * amp;
 }
 
+/** A passage's boxes' union (map px: x0, y0, x1, y1) */
+export function passageBox(
+  parts: readonly (readonly number[])[]
+): [number, number, number, number] {
+  return [
+    Math.min(...parts.map((p) => p[0])),
+    Math.min(...parts.map((p) => p[1])),
+    Math.max(...parts.map((p) => p[2])),
+    Math.max(...parts.map((p) => p[3])),
+  ];
+}
+
 export class HubWater {
   /** For the chunks' river and lake facets (no waves) */
   readonly material: MeshBasicMaterial;
@@ -437,6 +450,15 @@ export class HubWater {
   private shoreRed: Uint8Array | null = null;
   private shoreWidth = 0;
   private shoreHeight = 0;
+  /** The box the sea is not drawn over by default (the lab's pit and its ramp) */
+  private readonly dryBox: readonly number[] | null;
+  /** The passages under the sea (their boxes, their union) */
+  private readonly passages: {
+    parts: readonly (readonly number[])[];
+    box: readonly number[];
+  }[];
+  /** The box the uniform holds now */
+  private dry: readonly number[] | null = null;
 
   constructor(
     info: IslandInfo,
@@ -472,12 +494,12 @@ export class HubWater {
     WATER_UNIFORMS.uShoreUnit.value = info.cell / scale;
     WATER_UNIFORMS.uWaveFar.value = options.half * 0.95;
     setWaterTints(info.waterTints ?? []);
-    const pit = info.pits?.[0];
-    if (pit) {
-      WATER_UNIFORMS.uWaterDry.value.set(pit[0], pit[1], pit[2], pit[3]);
-    } else {
-      WATER_UNIFORMS.uWaterDry.value.set(0, 0, 0, 0);
-    }
+    this.dryBox = info.dryBox ?? info.pits?.[0] ?? null;
+    this.passages = (info.seaPassages ?? []).map((parts) => ({
+      parts,
+      box: passageBox(parts),
+    }));
+    this.setDry(this.dryBox);
 
     this.cell = options.cell;
     const cells = Math.ceil((options.half * 2) / options.cell);
@@ -568,6 +590,41 @@ export class HubWater {
     // (w : la part du style, gardée)
     const c = WATER_UNIFORMS.uWaveCalm.value;
     c.set(x, -y, share, c.w);
+  }
+
+  /**
+   * Each frame, the camera at map (x, y), height z: in a passage under the sea (one
+   * of its boxes, under its height: in the tube or looking into it from a portal),
+   * the sea not drawn over the whole passage — its level cut through the tube where it
+   * goes down under it (a white sheet across); elsewhere over the default box. Only a
+   * uniform changed: no shader compiled
+   */
+  follow(x: number, y: number, z: number) {
+    const passage = this.passages.find((p) =>
+      p.parts.some(
+        ([x0, y0, x1, y1, top]) =>
+          x >= x0 && x <= x1 && y >= y0 && y <= y1 && z < top
+      )
+    );
+    this.setDry(passage ? passage.box : this.dryBox);
+  }
+
+  /** The box the sea is not drawn over now (map px), null: none */
+  dryNow(): readonly number[] | null {
+    return this.dry;
+  }
+
+  private setDry(box: readonly number[] | null) {
+    if (box === this.dry) {
+      return;
+    }
+    this.dry = box;
+    WATER_UNIFORMS.uWaterDry.value.set(
+      box?.[0] ?? 0,
+      box?.[1] ?? 0,
+      box?.[2] ?? 0,
+      box?.[3] ?? 0
+    );
   }
 
   /** The water's clock set (the debug views: the same waves and foam each capture) */

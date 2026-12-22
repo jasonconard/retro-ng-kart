@@ -1,9 +1,13 @@
+import { Object3D } from "three";
 import {
   FAR_WATER,
+  HubWater,
   WATER_TINTS,
+  passageBox,
   seaWaveDrop,
   setWaterTints,
 } from "./hub-water";
+import type { IslandInfo } from "./island";
 
 describe("hub water: the tinted waters", () => {
   const boxes = FAR_WATER.uniforms.uWaterTintBox.value;
@@ -73,5 +77,57 @@ describe("hub water: the sea's surface under the kart", () => {
       seaWaveDrop(100, 200, 400, 3, 1, 0, 1) / 2,
       5
     );
+  });
+});
+
+describe("hub water: no sea over the pits and the passages under it", () => {
+  /** A small island's water, its lab's box and a tunnel's two parts */
+  function water(info: Partial<IslandInfo>): HubWater {
+    return new HubWater(
+      { cols: 64, rows: 64, cell: 32, waterTints: [], ...info } as IslandInfo,
+      "data:,",
+      new Object3D(),
+      new Object3D(),
+      0,
+      4000,
+      { half: 400, cell: 40 }
+    );
+  }
+  const tunnel: [number, number, number, number, number][] = [
+    [500, 1000, 600, 1100, -10],
+    [500, 1100, 600, 1200, 100],
+  ];
+
+  it("joins a passage's boxes", () => {
+    expect(passageBox(tunnel)).toEqual([500, 1000, 600, 1200]);
+  });
+
+  it("keeps the lab's box (dryBox, else the first pit) away from the passages", () => {
+    const made = water({
+      pits: [[10, 20, 30, 40]],
+      dryBox: [10, 20, 50, 40],
+      seaPassages: [tunnel],
+    });
+    expect(made.dryNow()).toEqual([10, 20, 50, 40]);
+    made.follow(2000, 2000, 0);
+    expect(made.dryNow()).toEqual([10, 20, 50, 40]);
+    made.dispose();
+    const old = water({ pits: [[10, 20, 30, 40]] });
+    expect(old.dryNow()).toEqual([10, 20, 30, 40]);
+    old.dispose();
+  });
+
+  it("dries the whole passage while the camera is in one of its boxes, under its height", () => {
+    const made = water({ dryBox: [10, 20, 50, 40], seaPassages: [tunnel] });
+    // (in the tube under the sea)
+    made.follow(550, 1050, -30);
+    expect(made.dryNow()).toEqual([500, 1000, 600, 1200]);
+    // (over the sea above it: its surface drawn)
+    made.follow(550, 1050, 20);
+    expect(made.dryNow()).toEqual([10, 20, 50, 40]);
+    // (looking into its portal)
+    made.follow(550, 1150, 60);
+    expect(made.dryNow()).toEqual([500, 1000, 600, 1200]);
+    made.dispose();
   });
 });

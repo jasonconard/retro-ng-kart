@@ -222,6 +222,20 @@ export interface IslandInfo {
    */
   pits?: [number, number, number, number][];
   /**
+   * La mer pas dessinée au-dessus de cette boîte (x0, y0, x1, y1, px de carte ; la
+   * fosse du labo et la rampe de son entrée, tools/hub/toxic_lab.py dry_box) ; à défaut
+   * le premier des `pits` (hub-water.ts)
+   */
+  dryBox?: [number, number, number, number];
+  /**
+   * Les souterrains sous le niveau de la mer (le tunnel du prélude :
+   * tools/hub/prelude_island.py sea_passage) : chacun ses boîtes (x0, y0, x1, y1, px
+   * de carte) et la hauteur (px) sous laquelle la caméra y est. Tant qu'elle est dans
+   * l'une, la mer n'est pas dessinée au-dessus de leur réunion (hub-water.ts
+   * HubWater.follow) à la place de `dryBox`
+   */
+  seaPassages?: [number, number, number, number, number][][];
+  /**
    * The lava of another tint (the toxic lab's poison: chunks.ts, hub-far.ts): its box
    * (map px), its colour (sRGB 0..255)
    */
