@@ -278,14 +278,31 @@ describe("HubPageComponent: the pause menu", () => {
   });
 
   it("opens when the app goes to the background, stays open when back", async () => {
+    const now = vi.spyOn(Date, "now").mockReturnValue(1_000_000);
     setVisibility("hidden");
     await fixture.whenStable();
     expect(menu()).not.toBeNull();
     expect(hub.setPaused).toHaveBeenLastCalledWith(true, true);
+    // (5 s in the background)
+    now.mockReturnValue(1_005_000);
     setVisibility("visible");
     await fixture.whenStable();
     expect(menu()).not.toBeNull();
     expect(fixture.componentInstance.pauseOpen()).toBe(true);
+    now.mockRestore();
+  });
+
+  it("hidden for an instant only (a reload's flicker, a click elsewhere): the pause closed again", async () => {
+    const now = vi.spyOn(Date, "now").mockReturnValue(1_000_000);
+    setVisibility("hidden");
+    await fixture.whenStable();
+    expect(fixture.componentInstance.pauseOpen()).toBe(true);
+    now.mockReturnValue(1_000_200);
+    setVisibility("visible");
+    await fixture.whenStable();
+    expect(fixture.componentInstance.pauseOpen()).toBe(false);
+    expect(menu()).toBeNull();
+    now.mockRestore();
   });
 
   it("leaves the notebook open over the pause when hidden", async () => {
