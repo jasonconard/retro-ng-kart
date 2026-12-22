@@ -3090,6 +3090,33 @@ le sol, l'allée, le drapeau de route sous le tracé, le nettoyage, le passage d
 la ligne de course, le dôme et le contrôle (`check`, appelé par check_island.py et
 circuit_races.py).
 
+### La ville vivante : commerces, immeubles, lieux (`city_life.py`)
+
+Demande du joueur du 2026-12-22 (« rendre la ville cohérente et homogène, rajouter des
+commerces, de la diversité »). Dernière étape de l'export, sur les décors seulement : les
+bâtiments génériques de la ville (`GENERIC`) partent, remplacés par des îlots à l'échelle
+des deux quartiers (3,5 px le mètre). Le sol, les rues, leur mobilier
+ne changent pas. Au hasard par lot : SEED + 12100.
+
+- Un îlot (un lot de 150 px, 94 px entre ses trottoirs) : quatre modules de 34 × 22 unités
+  en moulinet (`SLOTS`), une façade et un pignon chacun sur les rues. Un module trop près
+  d'une route (ROAD_CLEAR), d'un défi (COURSE_CLEAR), d'une chose gardée ou sur une pente
+  (SLOPE) n'est pas posé (un arbre à la place s'il tient).
+- Les quartiers (`district`, `MIX`) : `midtown`, `paris`, `port`, `faubourg`, `centre`.
+- Les types (hub-props : `props/city-shops.ts`) : `shopprop` (16 commerces ; deux mêmes à
+  SHOP_APART px au moins), `homeprop` (immeubles, voitures garées, camionnettes, vélos),
+  `cityprop` (école, caserne, marché, terrain de basket, chantier) ; placettes et parkings
+  avec les pièces existantes (`SPECIALS`).
+- Les voitures garées (`park_cars`) : dans les rues seulement (la chaussée lue sur le
+  décalque des rues, `street_reader` : sombre et opaque), loin des carrefours, des routes
+  de l'île et des défis.
+- De loin (240 px : `from`), un modèle pauvre par commerce (six familles de murs) et par
+  immeuble, un maillage chacun (FAR_SPLIT_ALWAYS) ; les voitures et les vélos ne sont pas dessinés.
+- La lumière des vitrines sur le trottoir (`light`) : une couche de la carte des lueurs
+  (check_island.py GLOW_LIGHTS 36). Contrôle : `check`, dans check_island.py.
+- Essai rapide sans export : `python tools/hub/city_life.py` sur une île exportée où elle
+  n'est pas encore posée (décors seulement).
+
 ### Lava Works' rising lava over the twisted ribbons (`lava_track.py` `lava_rise`)
 
 Step 3 of the new Lava Works (the dangers), section 7: the crater's lava by the

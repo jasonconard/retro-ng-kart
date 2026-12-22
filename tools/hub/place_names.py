@@ -259,9 +259,10 @@ BUILDINGS = [
 #: sites before (island1_map.py SITES; their arches since on their start lines,
 #: island.json), the places beside them left out as before; the Visite Urbaine's a
 #: district of its own where the city's houses made one before (its middle, map px),
-#: after the houses' districts: the other places' names kept
+#: after the houses' districts: the other places' names kept. Les deux premiers : les
+#: quartiers que faisaient les maisons de la ville avant ses îlots (city_life.py)
 OLD_SITES = [(3662, 11908), (4652, 13482)]
-QUARTER_DISTRICTS = [(4000, 14430)]
+QUARTER_DISTRICTS = [(2696, 14774), (3929, 8773), (4000, 14430)]
 
 
 # (a lighthouse stays even beside a site: La jetée's at Neon Harbour)

@@ -86,6 +86,7 @@ import mushroom_forest
 import toxic_lab
 import crystal_mine
 import alien_mothership
+import city_life
 import orbital_station
 import retro_city
 import visite_urbaine
@@ -1628,7 +1629,10 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               "villeprop",
               # (la Visite Urbaine : les façades haussmanniennes, les platanes, le
               # mobilier, la galerie, le restaurant : variantes, visite_urbaine.py)
-              "parisprop"]
+              "parisprop",
+              # (la ville vivante : les commerces, les immeubles et les voitures garées,
+              # les lieux : variantes, city_life.py)
+              "shopprop", "homeprop", "cityprop"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -4426,6 +4430,19 @@ def export(data, out_dir, holes=()):
     platforms = platforms + orbit["platforms"]
     listed_sites = [orbit["site"] if s["id"] == orbital_station.ID else s
                     for s in listed_sites]
+    # La ville vivante (city_life.py : ses commerces, ses immeubles et ses lieux à la
+    # place des bâtiments génériques, hors des deux quartiers ; en dernier, seuls les
+    # décors de la ville changent)
+    city_boxes = []
+    for spec in CIRCUITS:
+        cr, cc = square_cells(spec, CELL)
+        city_boxes.append((cc.start * CELL, cr.start * CELL, cc.stop * CELL,
+                           cr.stop * CELL))
+    props = city_life.build(fin, hq, attrs, biomes, props, PROP_TYPES, names, all_roads,
+                            CELL, HEIGHT_UNIT, city_boxes)
+    fin["glow_layers"].append(city_life.light(props, PROP_TYPES, CELL, GLOW_EXPOSURE,
+                                              GLOW_MAX))
+    fin["glow_map"], fin["glow_boxes"] = glow_atlas(fin["glow_layers"])
     # La mise à l'échelle (world_scale.py, sa table world_scale.json : les personnages,
     # les bêtes et le mobilier trop grands ramenés à leur taille ; rien ne bouge)
     props = world_scale.apply(props, PROP_TYPES)

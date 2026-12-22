@@ -38,6 +38,13 @@ import { withoutSmallPieces } from "./hub-far-pieces";
 import { LAMP, LAMP_IDS, litByHub } from "./hub-light";
 import { hubNodes } from "./hub-node-materials";
 import {
+  CITY,
+  CityKit,
+  cityPropParts,
+  homePropParts,
+  shopPropParts,
+} from "./props/city-shops";
+import {
   GRAIN_ALONG_MATERIALS,
   MATERIAL,
   withMaterialGrain,
@@ -2287,6 +2294,12 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
    * rotondes, les platanes, le mobilier, la galerie marchande, le restaurant : PARTS,
    * ses variantes, un maillage chacune (parisPropParts, SPLIT_VARIANTS) */
   parisprop: () => undefined,
+  /** La ville vivante (city_life.py, props/city-shops.ts) : les commerces, les immeubles
+   * et les voitures garées, les lieux (école, caserne, marché, terrain de basket,
+   * chantier) : PARTS, leurs variantes, un maillage chacune (SPLIT_VARIANTS) */
+  shopprop: () => undefined,
+  homeprop: () => undefined,
+  cityprop: () => undefined,
   // ---- The talking characters (tools/hub/npcs.py, hub-talk.ts) ----
   /** Vieux Brumaire, the sakura hills' old villager: straw hat, white beard, blue
    * tunic, his staff (~9.6 high): villager() */
@@ -9109,6 +9122,9 @@ function glowBox(
   quad(b, [x0, y0, z0], [x0, y1, z0], [x0, y1, z1], [x0, y0, z1], color, true);
   quad(b, [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1], color, true);
 }
+
+/** The city's models' tools (props/city-shops.ts) */
+const CITY_KIT: CityKit = { quad, panel, lampPanel, awning, glowBox };
 
 /** An upright drum at (x, y): its radius from r0 (z0) to r1 (z1), its top closed */
 function drum(
@@ -17040,6 +17056,9 @@ const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   mineprop: (b, part) => minePropParts(b, part),
   villeprop: (b, part) => villePropParts(b, part),
   parisprop: (b, part) => parisPropParts(b, part),
+  shopprop: (b, part) => shopPropParts(b, part, CITY_KIT),
+  homeprop: (b, part) => homePropParts(b, part, CITY_KIT),
+  cityprop: (b, part) => cityPropParts(b, part, CITY_KIT),
   potager: potagerParts,
 };
 
@@ -17381,6 +17400,24 @@ const FAR_MODELS: Record<
   parisprop: {
     model: () => undefined,
     parts: (b, part) => parisPropParts(b, part, true),
+  },
+  // (la ville : les commerces, le modèle de leur famille de murs ; les
+  // immeubles, une bande de fenêtres par étage ; les lieux ; les voitures pas dessinées ;
+  // plus tôt que les autres : ils sont des centaines)
+  shopprop: {
+    model: () => undefined,
+    parts: (b, part) => shopPropParts(b, part, CITY_KIT, true),
+    from: 240,
+  },
+  homeprop: {
+    model: () => undefined,
+    parts: (b, part) => homePropParts(b, part, CITY_KIT, true),
+    from: 240,
+  },
+  cityprop: {
+    model: () => undefined,
+    parts: (b, part) => cityPropParts(b, part, CITY_KIT, true),
+    from: 300,
   },
   castlekeep: {
     model: () => undefined,
@@ -19460,12 +19497,20 @@ const AUTO_FAR: Record<string, number> = {
  * stay in one mesh, a draw call each
  */
 const FAR_SPLIT_FROM = 400;
+/**
+ * ...or whatever its poorer model's weight, the types with hundreds of instances (the
+ * city's shops and homes: ~1 800 of them, 250 to 300 triangles in all, ~25 to 45 each)
+ */
+const FAR_SPLIT_ALWAYS = new Set(["shopprop", "homeprop"]);
 const farSplitCache = new Map<string, boolean>();
 
 /** A type's poorer model drawn afar in one mesh per variant (FAR_SPLIT_FROM) */
 export function farSplits(type: string, lighter = false): boolean {
   if (!SPLIT_VARIANTS[type] || !hasFarModel(type, lighter)) {
     return false;
+  }
+  if (FAR_SPLIT_ALWAYS.has(type)) {
+    return true;
   }
   const key = `${type}:${lighter}`;
   let splits = farSplitCache.get(key);
@@ -24561,6 +24606,10 @@ export const SPLIT_VARIANTS: Record<string, readonly number[]> = {
   // (Retro City, la Visite Urbaine : chaque pièce sa hauteur)
   villeprop: Object.values(VILLE.bits),
   parisprop: Object.values(PARIS.bits),
+  // (la ville : chaque commerce, chaque immeuble, chaque lieu sa hauteur)
+  shopprop: Object.values(CITY.shops),
+  homeprop: Object.values(CITY.homes),
+  cityprop: Object.values(CITY.places),
   // (the hot springs' steam, highlands_west.py: its own meshes, not run by each of
   // Gorge rouage's plumes; LOOSE_VARIANTS)
   gorgesteam: [
