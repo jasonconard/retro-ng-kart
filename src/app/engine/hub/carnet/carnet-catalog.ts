@@ -387,6 +387,18 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     points: [at("area", 14_681, 7342)],
     radius: L,
   },
+  // (son circuit, au sud-est de la forêt : l'arche du départ, le premier grand chapeau
+  // des rebonds ; tools/hub/mushroom_forest.py)
+  {
+    id: "circuit-champignons",
+    name: "Le circuit des Champignons",
+    region: "nord",
+    biome: "mushroom",
+    description:
+      "Une arche de branches, deux troncs creux, des chapeaux qui renvoient le kart de l'un à l'autre, puis un toboggan d'eau lumineuse qui file tout seul. Garde les mains sur le volant.",
+    points: [p(15_120, 8580), p(15_605, 8150)],
+    radius: M,
+  },
   {
     id: "chateau-ruine",
     name: nameAt("castle", 11_840, 5984, "Château en ruine"),

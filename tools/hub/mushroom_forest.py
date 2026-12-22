@@ -1381,6 +1381,8 @@ LIGHTS = {("champiprop", LANTERN): ((255, 206, 120), 1.1, 1.8),
           ("champiprop", FALL): ((90, 240, 240), 1.4, 3.0),
           ("champiprop", ARCH): ((255, 200, 130), 1.2, 2.4)}
 WATER_LIGHT = ((70, 230, 230), 0.55, 1.6)
+#: Le toboggan un peu plus vif que la mare et le ruisseau (son eau lumineuse)
+SLIDE_LIGHT = ((80, 240, 240), 0.75, 1.8)
 WATER_STEP = 32.0
 GLOW_PAD = 4
 
@@ -1406,10 +1408,11 @@ def light(props, prop_types, cell, exposure, strongest):
     xy = track_line()
     s = _along(xy)
     t0, t1 = slide_span()
-    colour, power, spread = WATER_LIGHT
+    colour, power, spread = SLIDE_LIGHT
     for at in np.arange(t0, t1, WATER_STEP):
         k = int(np.searchsorted(s, at))
         spots.append((xy[k][0], xy[k][1], colour, power, spread))
+    colour, power, spread = WATER_LIGHT
     creek = np.asarray(CREEK, float)
     a = _along(creek)
     for at in np.arange(0, a[-1], WATER_STEP):
@@ -1419,3 +1422,33 @@ def light(props, prop_types, cell, exposure, strongest):
     pu, pv, pr, _ = POND
     spots.append((X0 + pu, Y0 + pv, colour, power * 2, pr / cell))
     return splash_light(spots, cell, exposure, strongest, GLOW_PAD)
+
+
+def lay_light(fin, layer):
+    """La lumière du domaine (`light`) posée sur la carte des lueurs : la carte de l'île
+    garde, là où deux lumières se recouvrent, la PREMIÈRE qui brille (island1_map.py
+    glow_atlas) ; celle de la forêt (fin["glow_layers"][0]) recouvre le nord du
+    domaine, même affaiblie par `unlight` : l'eau, les lanternes et les tremplins n'y
+    éclairaient pas (le toboggan terne la nuit). Là où le domaine éclaire, sa lumière
+    est ajoutée à celle de la forêt (les sommes avant l'exposition), puis la couche du
+    domaine ajoutée pour le reste"""
+    layers = fin["glow_layers"]
+    light, (i0, j0, w, h) = layer
+    if light is None:
+        return
+    if layers and layers[0][0] is not None:
+        base, (a0, b0, aw, ah) = layers[0]
+        x0, x1 = max(i0, a0), min(i0 + w, a0 + aw)
+        y0, y1 = max(j0, b0), min(j0 + h, b0 + ah)
+        if x0 < x1 and y0 < y1:
+            mine = light[y0 - j0:y1 - j0, x0 - i0:x1 - i0]
+            theirs = base[y0 - b0:y1 - b0, x0 - a0:x1 - a0]
+
+            def total(part):
+                return -np.log(np.clip(1 - part / GLOW_MAX, 1e-9, 1)) / GLOW_EXPOSURE
+            both = GLOW_MAX * (1 - np.exp(-(total(mine) + total(theirs)) * GLOW_EXPOSURE))
+            lit = mine.any(axis=2)
+            base = base.copy()
+            base[y0 - b0:y1 - b0, x0 - a0:x1 - a0] = np.where(lit[..., None], both, theirs)
+            layers[0] = (base, layers[0][1])
+    layers.append(layer)

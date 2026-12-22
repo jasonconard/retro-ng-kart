@@ -59,7 +59,7 @@ describe("HubCarnetComponent", () => {
     const temple = element.querySelector('[data-card="temple-sakura"]')!;
     expect(temple.textContent).toContain("Temple sakura");
     expect(temple.querySelector(".new")).not.toBeNull();
-    expect(element.querySelector(".tabs")!.textContent).toContain("1/84");
+    expect(element.querySelector(".tabs")!.textContent).toContain("1/85");
     expect(view.challenge()).toEqual(
       expect.objectContaining({ found: 1, total: 6 })
     );

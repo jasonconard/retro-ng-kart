@@ -3824,9 +3824,14 @@ export class HubService implements HubDebugHost {
       }
     );
 
-    this.cameraGround +=
-      (ground - this.cameraGround) *
-      (1 - Math.exp(-delta / CAMERA_GROUND_SMOOTHING));
+    // (on a guided bounce's arc, la Forêt des Champignons : the arc is smooth, the
+    // camera rides it with no lag — lagging under the kart thrown up off a big cap, it
+    // went through the cap's underside)
+    this.cameraGround = this.features?.flying(player)
+      ? ground
+      : this.cameraGround +
+        (ground - this.cameraGround) *
+          (1 - Math.exp(-delta / CAMERA_GROUND_SMOOTHING));
     // (the ground ahead as the kart will come to it: up a deck's slope too, not the
     // island under it, hub-tunnels.ts heightToward; up to a brink only, a jump's
     // lip over the void read as the road's end, not as a dive to the lava)

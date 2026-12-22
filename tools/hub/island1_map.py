@@ -4249,8 +4249,9 @@ def export(data, out_dir, holes=()):
     circuit_roads = circuit_roads + champi["map"]
     approaches = approaches + [champi["door"]]
     listed_sites = listed_sites + [champi["site"]]
-    fin["glow_layers"].append(mushroom_forest.light(props, PROP_TYPES, CELL,
-                                                    GLOW_EXPOSURE, GLOW_MAX))
+    # (ajoutée à celle de la forêt là où elles se recouvrent : mushroom_forest.lay_light)
+    mushroom_forest.lay_light(fin, mushroom_forest.light(props, PROP_TYPES, CELL,
+                                                         GLOW_EXPOSURE, GLOW_MAX))
     fin["glow_map"], fin["glow_boxes"] = glow_atlas(fin["glow_layers"])
     rcols, rrows = cols // REGION, rows // REGION
     for ry in range(rrows):
