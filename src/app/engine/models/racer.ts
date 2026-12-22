@@ -375,6 +375,8 @@ export class Racer {
    */
   h: number;
   prevH: number;
+  /** Its part of `h` from a city's sidewalk (px): climbed step by step */
+  curb: number;
   vz: number;
   airborne: boolean;
   /** Ticks in the air (this flight) */
@@ -492,6 +494,7 @@ export class Racer {
     this.draftTicks = 0;
     this.h = o.h ?? Number.NaN;
     this.prevH = this.h;
+    this.curb = 0;
     this.vz = 0;
     this.airborne = false;
     this.airTicks = 0;

@@ -149,6 +149,7 @@ import {
   WadeWake,
   wadeSprite,
 } from "./hub-wade";
+import { HubStreets } from "./hub-streets";
 import { TunnelTerrain, mouthPull, tunnelFloorAt } from "./hub-tunnels";
 import { Notice, NoticeService } from "./notices/notice.service";
 import { noticeSound } from "./notices/notice-sounds";
@@ -998,6 +999,8 @@ export class HubService implements HubDebugHost {
   private platforms: HubPlatforms | null = null;
   /** The decks along curved lines: their roadway, rails and piers (hub-decks.ts) */
   private decks: HubDecks | null = null;
+  /** The city's sidewalks and lines (streets.json) */
+  private streets: HubStreets | null = null;
   /** Le vaisseau mère du Vaisseau alien, dans le ciel (hub-mothership.ts) */
   private mothership: HubMothership | null = null;
   /** La Station orbitale cachée, son décor (hub-station.ts) et ses anneaux de boost */
@@ -1443,6 +1446,25 @@ export class HubService implements HubDebugHost {
             this.decks.look
           )
         : null;
+      // (the city's sidewalks and lines, in the decks' material)
+      this.streets = island.streets
+        ? new HubStreets(
+            this.scene,
+            island.streets,
+            {
+              height: (x, y) => island.groundHeight(x, y),
+              loaded: (x, y) =>
+                island.pointLoaded(
+                  Math.floor(x / island.info.cell),
+                  Math.floor(y / island.info.cell)
+                ),
+              biome: (x, y) => island.biomeIndexAt(x, y),
+            },
+            this.decks.look,
+            this.profile.streetRange,
+            this.profile.buildBudget / 3
+          )
+        : null;
       this.stationRings = island.info.station
         ? new HubRings(this.scene, island.info.station.rings)
         : null;
@@ -1535,6 +1557,7 @@ export class HubService implements HubDebugHost {
       for (let k = 0; k < 40 && !this.chunks.ready(spawn.x, spawn.y); k++) {
         this.chunks.update(spawn.x, spawn.y, LOAD_BUILD_BUDGET);
       }
+      this.streets?.update(spawn.x, spawn.y, LOAD_BUILD_BUDGET);
       this.props.update(spawn.x, spawn.y, true);
       // Every prop type's shader compiled now, not when it first comes near
       this.loadStep(0.88, "Textures du sol");
@@ -1821,6 +1844,7 @@ export class HubService implements HubDebugHost {
     for (let k = 0; k < 40 && !this.chunks.ready(spot.x, spot.y); k++) {
       this.chunks.update(spot.x, spot.y, LOAD_BUILD_BUDGET);
     }
+    this.streets?.update(spot.x, spot.y, LOAD_BUILD_BUDGET);
     this.props.update(spot.x, spot.y, true);
     this.weather?.snap();
     this.hudAt = 0;
@@ -2046,6 +2070,8 @@ export class HubService implements HubDebugHost {
     this.stationRings = null;
     this.stationSafe = null;
     this.decks?.dispose();
+    this.streets?.dispose();
+    this.streets = null;
     this.rings?.dispose();
     this.rings = null;
     this.challengeCourses?.dispose();
@@ -3121,6 +3147,7 @@ export class HubService implements HubDebugHost {
     for (let k = 0; k < 40 && !this.chunks.ready(x, y); k++) {
       this.chunks.update(x, y, LOAD_BUILD_BUDGET);
     }
+    this.streets?.update(x, y, LOAD_BUILD_BUDGET);
     this.props.update(x, y, true);
     this.weather?.snap();
     this.hudAt = 0;
@@ -3497,6 +3524,7 @@ export class HubService implements HubDebugHost {
     const stages = this.compileWatch;
 
     this.chunks.update(x, y);
+    this.streets?.update(x, y);
     stages.lap("terrain");
     // (Lava Works' bowl out of sight from outside, under its crest: its props not
     // placed, its decks, rings, belts and lava not drawn; the camera's last frame)
@@ -4213,7 +4241,12 @@ export class HubService implements HubDebugHost {
       y - CAMERA_SLOPE_PROBE * sin * view,
       CAMERA_EDGE_DROP
     );
-    const pitch = cameraSlopePitch(ground, ahead, player.airborne);
+    // (the slope of the road: a kerb climbed does not nod the camera)
+    const pitch = cameraSlopePitch(
+      ground - player.curb,
+      ahead,
+      player.airborne
+    );
     this.cameraPitch +=
       (pitch - this.cameraPitch) *
       (1 - Math.exp(-delta / CAMERA_SLOPE_SMOOTHING));

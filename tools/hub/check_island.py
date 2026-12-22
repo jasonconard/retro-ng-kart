@@ -105,10 +105,8 @@ DECK_STEP = 0.3
 #: Props in water / on a road allowed (a few rounding cases at the very edge)
 PROPS_WET_ALLOWED = 20
 PROPS_ROAD_ALLOWED = 40
-#: The city's streets' ends stopping short of a road allowed (check_streets.py: the 3
-#: at Retro City's crossroads, its crossings on the road itself, their paved corners
-#: between the carriageway and the road read as a gap)
-STREETS_SHORT_ALLOWED = 3
+#: The city's streets' ends stopping short of a road allowed (check_streets.py)
+STREETS_SHORT_ALLOWED = 0
 #: Big solid props whose feet still float (the ground under their footprint falling
 #: more than footings.py's TOLERANCE below their centre, beyond their base) allowed
 PROPS_FLOATING_ALLOWED = 0
@@ -905,6 +903,11 @@ def main():
             streets.get("near_misses", 0) > STREETS_SHORT_ALLOWED:
         problems.append("city streets: %s (check_streets.py --png for where)" %
                         report["streets"])
+    # (the city's raised sidewalks: check_sidewalks.py)
+    from check_sidewalks import check as check_sidewalks
+    walks, wrong = check_sidewalks(base, load)
+    report.update(walks)
+    problems += wrong
     # (the big solids' feet: footings.py)
     known = [p for p in props if 0 <= p[0] < len(types)]
     afloat = floating(h, known, types, cell, {**FOOTPRINTS, **RUIN_FOOTPRINTS},

@@ -164,6 +164,8 @@ const SINK_TOP_LEVEL = 200;
 export const JUMP_SUNK_MAX = 1;
 /** A prop's top the kart stands on: up to this much over it (map px, its bumps) */
 const SOLID_STEP = 1;
+/** A kart up or down a sidewalk's kerb: this much a tick (px) */
+export const CURB_STEP = 0.3;
 /** In the air: a steep face higher than the kart (plus this) stops it too */
 const CLIFF_AIR = 0.5;
 /**
@@ -236,10 +238,17 @@ export class RacerService {
       : this.circuitService.isWater(x, y);
   }
 
+  /** The ground the karts drive on (the city's sidewalks: `curbAt`, over it) */
   public heightAt(x: number, y: number): number {
-    return this.terrain
-      ? this.terrain.heightAt(x, y)
+    const terrain = this.terrain;
+    return terrain
+      ? (terrain.rideAt?.(x, y) ?? terrain.heightAt(x, y))
       : this.circuitService.heightAt(x, y);
+  }
+
+  /** The city's sidewalk under a kart (px over the carriageway's level; 0: none) */
+  public curbAt(x: number, y: number): number {
+    return this.terrain?.curbAt?.(x, y) ?? 0;
   }
 
   /**
@@ -587,8 +596,20 @@ export class RacerService {
    * the ground falls away faster than a free fall. Returns what happened.
    */
   public updateHeight(racer: Racer): "takeOff" | "landing" | null {
-    const ground = this.floorAt(racer);
-    racer.prevH = Number.isNaN(racer.h) ? ground : racer.h;
+    const floor = this.floorAt(racer);
+    // (a sidewalk: its height added to the kart's step by step, CURB_STEP a tick: up a
+    // kerb and down it, never a slope, a wall nor a take-off)
+    const curb = floor.top ? 0 : this.curbAt(racer.x, racer.y);
+    const before = racer.h;
+    if (racer.airborne || Number.isNaN(racer.h)) {
+      racer.curb = curb;
+    } else {
+      const was = racer.curb;
+      racer.curb += Math.max(-CURB_STEP, Math.min(CURB_STEP, curb - was));
+      racer.h += racer.curb - was;
+    }
+    const ground = floor.h + racer.curb;
+    racer.prevH = Number.isNaN(before) ? ground : before;
     if (Number.isNaN(racer.h)) {
       racer.h = ground;
     }
@@ -624,23 +645,24 @@ export class RacerService {
    * The ground under the kart: the relief, or a prop's top it came down onto (a low
    * wall jumped onto: it stands on it, drives along it, falls off its edge)
    */
-  private floorAt(racer: Racer): number {
+  private floorAt(racer: Racer): { h: number; top: boolean } {
     const ground = this.heightAt(racer.x, racer.y);
     const top = this.terrain?.solidTop?.(racer.x, racer.y) ?? -Infinity;
     if (
       top > ground &&
       top !== Infinity &&
       !Number.isNaN(racer.h) &&
-      top <= racer.h + SOLID_STEP
+      top <= racer.h - racer.curb + SOLID_STEP
     ) {
-      return top;
+      return { h: top, top: true };
     }
-    return ground;
+    return { h: ground, top: false };
   }
 
   /** Back on the ground at once (put back on the road, fished out...) */
   public resetHeight(racer: Racer) {
-    racer.h = this.heightAt(racer.x, racer.y);
+    racer.curb = this.curbAt(racer.x, racer.y);
+    racer.h = this.heightAt(racer.x, racer.y) + racer.curb;
     racer.prevH = racer.h;
     racer.vz = 0;
     racer.airborne = false;

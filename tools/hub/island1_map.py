@@ -87,6 +87,7 @@ import toxic_lab
 import crystal_mine
 import alien_mothership
 import orbital_station
+import city_sidewalks
 import retro_city
 import visite_urbaine
 from bamboo_grove import decal as grove_decal, light as grove_light, plan as plan_grove
@@ -4425,6 +4426,18 @@ def export(data, out_dir, holes=()):
     platforms = platforms + orbit["platforms"]
     listed_sites = [orbit["site"] if s["id"] == orbital_station.ID else s
                     for s in listed_sites]
+    # La ville entière : ses trottoirs en relief, ses lignes nettes, son décalque réduit
+    # aux aplats (city_sidewalks.py ; en dernier, avant d'écrire les
+    # décors : rien d'autre ne bouge ; les allées des
+    # deux quartiers y deviennent des boulevards, sans ruban : fin["road_town"])
+    for quarter in quarters:
+        for pts, _, _ in quarter["ways"]:
+            n = all_roads.index(pts)
+            fin["road_town"][n] = [[0, crystal_mine.length(pts)]]
+            fin["road_town_paths"][n] = pts
+    city_sidewalks.write(city_sidewalks.build(
+        fin, props, PROP_TYPES, FOOTPRINTS, all_roads, road_halves, road_styles,
+        [toxic_lab.pit()], CELL), out_dir)
     rcols, rrows = cols // REGION, rows // REGION
     for ry in range(rrows):
         for rx in range(rcols):

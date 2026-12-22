@@ -9,6 +9,13 @@ export interface TerrainProvider {
   isWater(x: number, y: number): boolean;
   /** The ground's height (map pixels) */
   heightAt(x: number, y: number): number;
+  /**
+   * The ground's height as the karts drive it (their slopes, cliffs, take-offs), the
+   * city's sidewalks left out: a kerb is no cliff (none: heightAt)
+   */
+  rideAt?(x: number, y: number): number;
+  /** The city's sidewalk over `rideAt` at (x, y) (px): the kart climbs it gently */
+  curbAt?(x: number, y: number): number;
   /** Cliffs going up block the karts */
   readonly ledges?: boolean;
   /**

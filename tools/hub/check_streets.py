@@ -169,6 +169,10 @@ def check(base):
         for k in range(3, ahead + 1):
             road_ahead |= shifted(road_t, -k * dx, -k * dy)
         miss |= end & road_ahead
+    # (an end whose street touches the road right beside it is a crossing's corner, its
+    # pavement between two joined carriageways)
+    corner = int((2 * CARRIAGE + NEAR_MISS / 2) / texel)
+    miss &= ~ndimage.binary_dilation(touching, iterations=corner)
     near_misses = places(miss, X, Y)
     # Steps across the junctions: the ground's difference from cell to cell there
     junction = touching | ndimage.binary_dilation(road_t, iterations=2) & \

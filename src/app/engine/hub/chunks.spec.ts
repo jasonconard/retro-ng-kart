@@ -33,6 +33,7 @@ function fakeIsland(cols = CHUNK * 3 + 1, rows = cols): Island {
     pointShore: () => 0,
     pointLoaded: () => true,
     heightAt: () => 20,
+    groundHeight: () => 20,
     attrAt: () => 0,
   } as unknown as Island;
 }

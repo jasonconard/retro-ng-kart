@@ -71,6 +71,7 @@ function fakeIsland(
     grip: 1,
     info: { platforms, propTypes: [], roadGround: 1 },
     heightAt: () => 100,
+    groundHeight: () => 100,
     // (a rock under the roof at x 1100, the hull's belly, a pond under the jump's
     // lip)
     ground: (x: number) =>

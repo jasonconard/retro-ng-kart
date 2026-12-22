@@ -136,6 +136,7 @@ function fakeIsland(
     grip: 1,
     info: { platforms, decks, propTypes: [], roadGround: 1 },
     heightAt: ground,
+    groundHeight: ground,
     ground: () => 0.7,
     // (a river under the hairpin's east side)
     isWater: (x: number) => x > 5100 && x < 5140,
@@ -1040,6 +1041,7 @@ describe("hub decks: a rope bridge hung from its cables (suspended)", () => {
       grip: 1,
       info: { platforms: [], decks: [BRIDGE], propTypes: [], roadGround: 1 },
       heightAt: (x: number) => (x < 3000 || x > 3288 ? 200 : 150),
+      groundHeight: (x: number) => (x < 3000 || x > 3288 ? 200 : 150),
       ground: () => 0.7,
       isWater: () => false,
       gripAt: () => 0.5,
