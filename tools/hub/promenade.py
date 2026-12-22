@@ -101,6 +101,8 @@ def lay_promenade(fin, props, prop_types, cell, footprints, scale_k, seed):
     paved_cells = prom.copy()
     reach_cells = fin.get("promenade_reach", prom)
     decals = []
+    # (sa pierre, texel par texel : city_sidewalks.py la relève en trottoir)
+    fin["promenade_paint"] = []
     for img, x0, y0, size in fin.get("street_decals", []):
         rgba = np.array(img.convert("RGBA"))
         res_y, res_x = rgba.shape[:2]
@@ -160,6 +162,9 @@ def lay_promenade(fin, props, prop_types, cell, footprints, scale_k, seed):
         pi = np.clip(np.round(gi[on]).astype(int), 0, cols - 1)
         paved_cells[pj, pi] = True
         painted += int(on.sum())
+        paint = np.zeros((res_y, res_x), bool)
+        paint[r0:r1, c0:c1] = on
+        fin["promenade_paint"].append((paint, x0, y0, size))
         decals.append((Image.fromarray(rgba), x0, y0, size))
         texel_px = texel
     fin["street_decals"] = decals

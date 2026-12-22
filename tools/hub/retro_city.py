@@ -48,6 +48,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 import city_quarters as cq  # noqa: E402
+import street_kit as kit  # noqa: E402
 
 SEED = 1987 + 10200
 ID = "city"
@@ -73,6 +74,19 @@ PARK = (CPW_U + HALF + SIDEWALK, N_V + HALF + SIDEWALK, FIFTH_U - HALF - SIDEWAL
 DETOUR_V0, DETOUR_V1, DETOUR_U = 430.0, 820.0, 560.0
 #: Le lac (le Reservoir : u, v du milieu, demi-axes), sa grille
 LAKE = (760.0, 470.0, 130.0, 150.0)
+
+#: Les rues : (sens, axe, de, à) (px du domaine), HALF de part et d'autre
+STREETS = [("h", N_V, CPW_U, W), ("v", CPW_U, N_V, CPS_V), ("h", CPS_V, CPW_U, MADISON_U),
+           ("v", FIFTH_U, N_V, CPS_V), ("v", MADISON_U, N_V, CPS_V),
+           ("h", CROSS_V, FIFTH_U, MADISON_U)]
+#: Sans trottoir en relief (city_sidewalks.py) : le parc
+BARE = [PARK]
+
+
+def closed(u, v):
+    """Les travaux de Central Park West : aucune ligne peinte"""
+    return abs(u - CPW_U) <= HALF + 20 and DETOUR_V0 - 60 < v < DETOUR_V1 + 60
+
 
 QUARTER = cq.Quarter(
     ID, NAME, BOX,
@@ -257,7 +271,7 @@ def pieces(prop_types, rng):
         bu, bv = FOUNTAIN[0] + math.cos(a) * 46, FOUNTAIN[1] + math.sin(a) * 46
         p.add("streetprop", 1, bu, bv, 110, (FOUNTAIN[0] - bu, FOUNTAIN[1] - bv))
     for u, v in LAMPS_PARK:
-        p.add("villeprop", LAMP, u, v, 100, 0)
+        p.add("villeprop", LAMP, u, v, 64, 0)
     # --- Les tribunes au bord du parc, face à la ligne de départ ; les drapeaux
     sx = Q.start[0]
     p.add("tinastand", 1, sx - 40, PARK[1] + 30, 100, 180)
@@ -405,13 +419,9 @@ def way_line(roads):
 
 TEXELS = 768
 TEXEL = 1.875
-ASPHALT = (62, 64, 70)
-ASPHALT_DARK = (50, 52, 58)
-LANE = (226, 226, 218)
-YELLOW = (232, 196, 60)
-CONCRETE = (176, 174, 166)
-CONCRETE_JOINT = (150, 148, 140)
-CURB = (120, 118, 112)
+ASPHALT = kit.ASPHALT
+LANE = kit.LINE
+CONCRETE = kit.STYLES["newyork"]["slabs"][0]
 LAWN = (86, 142, 62)
 LAWN_STRIPE = (96, 152, 68)
 PATH = (196, 188, 168)
@@ -420,7 +430,7 @@ WATER = (52, 104, 150)
 WATER_LIGHT = (84, 138, 180)
 WATER_EDGE = (120, 116, 104)
 WORKS_ORANGE = (226, 110, 40)
-DETOUR = (70, 70, 74)
+DETOUR = kit.ASPHALT
 KERB_RED = (196, 40, 44)
 
 
@@ -429,58 +439,19 @@ def decals():
     from PIL import Image
     from scipy.spatial import cKDTree
     X, Y, U, V, res, x0, y0 = cq.texel_grid(Q, TEXELS, 0, 1, TEXEL)
-    rng = np.random.default_rng(SEED + 7)
-    noise = cq.grain(rng, res)
 
     def col(c):
         return np.array(c, np.float32)
 
     inside = (U >= 0) & (U <= W) & (V >= 0) & (V <= H)
-    # (les trottoirs partout : le béton et ses joints)
-    joint = (np.mod(U, 12) < TEXEL * 0.6) | (np.mod(V, 12) < TEXEL * 0.6)
-    rgb = np.where(joint[..., None], col(CONCRETE_JOINT), col(CONCRETE))
-    rgb = np.broadcast_to(rgb, (res, res, 3)).copy()
-    # (les avenues : la chaussée, ses voies, ses passages piétons)
-    streets = [("h", N_V, CPW_U, W), ("v", CPW_U, N_V, CPS_V), ("h", CPS_V, CPW_U, MADISON_U),
-               ("v", FIFTH_U, N_V, CPS_V), ("v", MADISON_U, N_V, CPS_V),
-               ("h", CROSS_V, FIFTH_U, MADISON_U)]
+    # (les aplats : le béton et la chaussée ; les trottoirs en relief, leurs dalles, les
+    # lignes et les passages piétons : city_sidewalks.py)
+    rgb = np.broadcast_to(col(CONCRETE), (res, res, 3)).copy()
     road = np.zeros((res, res), bool)
-    curb = np.zeros((res, res), bool)
-    lane = np.zeros((res, res), bool)
-    for kind, c, a, b in streets:
-        if kind == "h":
-            across, s = V - c, U
-        else:
-            across, s = U - c, V
-        on = (np.abs(across) <= HALF) & (s >= a - HALF) & (s <= b + HALF)
-        road |= on
-        curb |= (np.abs(across) > HALF) & (np.abs(across) <= HALF + 1.6) & \
-            (s >= a - HALF) & (s <= b + HALF)
-        dash = np.mod(s, 24) < 12
-        lane |= on & (np.abs(np.abs(across) - 13.3) < 0.9) & dash
-    # (pas de voie peinte dans les carrefours)
-    cross = np.zeros((res, res), bool)
-    for kind, c, a, b in streets:
-        for kind2, c2, a2, b2 in streets:
-            if kind == "h" and kind2 == "v" and a - 1 <= c2 <= b + 1 and a2 - 1 <= c <= b2 + 1:
-                cross |= (np.abs(U - c2) <= HALF) & (np.abs(V - c) <= HALF)
-    rgb = np.where(curb[..., None], col(CURB), rgb)
-    rgb = np.where(road[..., None], col(ASPHALT) * (1 + 0.05 * noise[..., None]), rgb)
-    rgb = np.where((lane & ~cross)[..., None], col(LANE), rgb)
-    # (les passages piétons : des bandes blanches à l'entrée des carrefours)
-    for kind, c, a, b in streets:
-        for kind2, c2, a2, b2 in streets:
-            if kind == "h" and kind2 == "v" and a - 1 <= c2 <= b + 1 and a2 - 1 <= c <= b2 + 1:
-                for side in (-1, 1):
-                    # (le long de l'avenue horizontale, de part et d'autre du carrefour)
-                    zu = c2 + side * (HALF + 8)
-                    m = (np.abs(U - zu) <= 5) & (np.abs(V - c) <= HALF - 3) & \
-                        (np.mod(V - c, 8) < 4)
-                    rgb = np.where(m[..., None], col(LANE), rgb)
-                    zv = c + side * (HALF + 8)
-                    m = (np.abs(V - zv) <= 5) & (np.abs(U - c2) <= HALF - 3) & \
-                        (np.mod(U - c2, 8) < 4)
-                    rgb = np.where((m & road)[..., None], col(LANE), rgb)
+    for kind, c, a, b in STREETS:
+        across, s = (V - c, U) if kind == "h" else (U - c, V)
+        road |= (np.abs(across) <= HALF + 2) & (s >= a - HALF - 2) & (s <= b + HALF + 2)
+    rgb = np.where(road[..., None], col(ASPHALT), rgb)
     # (le parc : la pelouse rayée, les allées, le lac)
     u0, v0, u1, v1 = PARK
     park = (U >= u0) & (U <= u1) & (V >= v0) & (V <= v1)
@@ -513,7 +484,7 @@ def decals():
         dd, _ = cKDTree(cq.densify(seg, 6) - [Q.x0, Q.y0]).query(pts)
         dd = dd.reshape(res, res)
         det = (dd <= HALF) & ~road
-        rgb = np.where(det[..., None], col(DETOUR) * (1 + 0.04 * noise[..., None]), rgb)
+        rgb = np.where(det[..., None], col(DETOUR), rgb)
         kerb = (dd > HALF - 4) & (dd <= HALF) & det
         red = np.mod(U + V, 16) < 8
         rgb = np.where(kerb[..., None], np.where(red[..., None], col(KERB_RED),
@@ -521,9 +492,6 @@ def decals():
     works = (np.abs(U - CPW_U) <= HALF) & (V > DETOUR_V0 + 20) & (V < DETOUR_V1 - 20)
     hatch = np.mod(U + V, 20) < 6
     rgb = np.where((works & hatch)[..., None], col(WORKS_ORANGE), rgb)
-    # (la ligne de départ et la grille)
-    rgb = cq.start_paint(Q, rgb, X, Y)
-    rgb = rgb * (1 + 0.03 * noise)[..., None]
     img = np.dstack([np.clip(np.round(rgb), 0, 255),
                      np.where(inside, 255, 0)]).astype(np.uint8)
     return [(Image.fromarray(img), {

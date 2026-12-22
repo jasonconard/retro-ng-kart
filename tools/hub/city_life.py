@@ -47,6 +47,7 @@ sys.path.insert(0, HERE)
 
 import retro_city  # noqa: E402
 import visite_urbaine  # noqa: E402
+from city_streets import line_kind  # noqa: E402
 from local_random import local_rng  # noqa: E402
 
 SEED = 1987 + 12100
@@ -514,6 +515,10 @@ def park_cars(city, by_at, add, counts, props, types, seed):
             if draw[0] > CAR_SHARE:
                 continue
             fx, fy = front
+            # (une ruelle est trop étroite : city_streets.py line_kind)
+            line = lot["y"] + fy * LOT / 2 if fy else lot["x"] + fx * LOT / 2
+            if line_kind(bool(fy), int(round(line / LOT))) == "alley":
+                continue
             along = (draw[1] * 2 - 1) * CAR_ALONG
             off = LOT / 2 - CAR_OFF
             x = lot["x"] + fx * off - fy * along

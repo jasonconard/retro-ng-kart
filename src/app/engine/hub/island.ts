@@ -2,6 +2,7 @@ import { TerrainProvider } from "../terrain/terrain-provider";
 import { cutShare, shoreAt } from "./hub-shore";
 import { PLATFORM_STEP, PlatformSet } from "./hub-platforms";
 import type { IslandDeck, IslandPlatform } from "./hub-platforms";
+import { StreetSet } from "./hub-streets";
 import type { IslandTunnel } from "./hub-tunnels";
 import { CITY_SOLIDS } from "./props/city-shops";
 
@@ -2310,7 +2311,13 @@ export class Island implements TerrainProvider {
     if (!response.ok) {
       throw new Error(`Island not found: ${base}`);
     }
-    return new Island(await response.json(), base);
+    const [info, streets] = await Promise.all([
+      response.json(),
+      StreetSet.load(base),
+    ]);
+    const island = new Island(info, base);
+    island.streets = streets;
+    return island;
   }
 
   // ---- Regions ----
@@ -2567,11 +2574,23 @@ export class Island implements TerrainProvider {
     return x >= 0 && y >= 0 && x <= this.width && y <= this.height;
   }
 
+  /** The city's raised sidewalks (streets.json); null: none on this island */
+  streets: StreetSet | null = null;
+
   /**
-   * The ground's height, on the facets the mesh draws (each cell cut along its
-   * diagonal from (i, j) to (i + 1, j + 1), a shore's facet along its waterline)
+   * The height of what stands at a point: the ground's (groundHeight), a city's
+   * sidewalk over it (the props, the passers-by, the objects stand on it)
    */
   heightAt(x: number, y: number): number {
+    return this.facetAt(x, y).z + (this.streets?.lift(x, y) ?? 0);
+  }
+
+  /**
+   * The ground's height, on the facets the mesh draws (each cell cut along its
+   * diagonal from (i, j) to (i + 1, j + 1), a shore's facet along its waterline),
+   * without the sidewalks: the roads' ribbons, the karts' physics
+   */
+  groundHeight(x: number, y: number): number {
     return this.facetAt(x, y).z;
   }
 

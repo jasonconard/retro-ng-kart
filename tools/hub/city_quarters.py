@@ -379,15 +379,6 @@ class Pieces:
 
 # ---- Le sol peint (décalques) ----
 
-def grain(rng, res, block=3, levels=3):
-    """Le grain du sol peint (-1..1) : par carrés de `block` texels et sur `levels`
-    niveaux, assez pour casser l'aplat, assez peu pour que l'image se compresse (un
-    bruit par texel doublait le poids du décalque)"""
-    n = -(-res // block)
-    coarse = np.round(rng.uniform(-1, 1, (n, n)) * (levels - 1) / 2) / ((levels - 1) / 2)
-    return np.kron(coarse, np.ones((block, block)))[:res, :res].astype(np.float32)
-
-
 def texel_grid(q, texels, overlap, count, texel):
     """La grille des texels du décalque du domaine : (X, Y, U, V, res, x0, y0)"""
     step = texels - overlap
@@ -416,27 +407,6 @@ def tiles(img, x0, y0, texels, overlap, count, texel):
                     "size": int(round(tile_px)), "fade": 2, "bare": True,
                     "smooth": True, "crisp": True}))
     return out
-
-
-def start_paint(q, rgb, X, Y, chequer=4.0, paint=(240, 236, 226),
-                grid_box=(11.0, 10.0, 10.0, 2.0)):
-    """La ligne de départ à damier et les cases de la grille peintes"""
-    lx, ly = start_line(q)
-    d, n = q.heading, left(q)
-    a = (X - lx) * d[0] + (Y - ly) * d[1]
-    c = (X - lx) * n[0] + (Y - ly) * n[1]
-    line = (np.abs(a) <= chequer) & (np.abs(c) <= q.half - 2)
-    cheq = ((np.floor((a + chequer) / chequer) + np.floor((c + 400) / chequer)) % 2) > 0
-    rgb = np.where(line[..., None], np.where(cheq[..., None], 236.0, 28.0), rgb)
-    half, ahead, back, wide = grid_box
-    for bx, by in grid_places(q):
-        a = (X - bx) * d[0] + (Y - by) * d[1]
-        c = (X - bx) * n[0] + (Y - by) * n[1]
-        m = np.abs(c) <= half
-        front = m & (a <= ahead) & (a > ahead - wide)
-        sides = m & (np.abs(c) > half - wide) & (a <= ahead) & (a > ahead - back)
-        rgb = np.where((front | sides)[..., None], np.array(paint, np.float32), rgb)
-    return rgb
 
 
 # ---- La course (races.json) ----

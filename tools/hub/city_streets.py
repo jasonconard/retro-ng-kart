@@ -18,8 +18,6 @@ them on the lines between the lots; lay_city_streets makes them streets:
   4 streets; a sidewalk along the island's roads through the city too (the lampposts
   stand on it), the roads themselves untouched (transparent over them, the paint
   tucked ROAD_UNDER px under their ribbon's edge: no ground seen at a junction);
-- a paved footpath from the door of some buildings (their front: the model's +y) to
-  the sidewalk in front;
 - the street furniture on the sidewalks, never on the carriageway: benches facing the
   street, bins, fire hydrants, trees in planters (`streetprop`: one model, its variant
   the prop's 6th number, a bit each: STREET_PROPS; the tree an existing birch), traffic
@@ -46,10 +44,12 @@ from PIL import Image
 from scipy import ndimage
 from scipy.spatial import cKDTree
 
+import street_kit as kit
+
 #: px: the carriageway's half width, the sidewalk's outer edge (from the line between
 #: two lots), the furniture's line on the sidewalk
-CARRIAGE = 16
-SIDEWALK = 28
+CARRIAGE = kit.STREET_HALF
+SIDEWALK = kit.STREET_WALK
 FURNITURE = 22
 #: px: the sidewalk along the island's roads (from the road's centreline: its edge,
 #: the sidewalk's outer edge) and the road's half width (island1_map.ROAD_HALF; no
@@ -94,26 +94,10 @@ ZEBRA_LEN = 14
 ZEBRA_PERIOD = 8
 ZEBRA_WHITE = 4
 ZEBRA_SHARE = 0.35
-#: The centre line's dashes: length, period (px)
-DASH = (14, 32)
-#: The sidewalk's slabs (px a side)
-SLAB = 16
-#: The colours: asphalt, its gutter, the centre line, the zebra's white, the sidewalk,
-#: its curb, the slabs' joints, the footpaths' pavers and their edges
-ASPHALT = (74, 76, 84)
-GUTTER = (60, 61, 68)
-DASH_PAINT = (214, 210, 186)
-ZEBRA = (236, 236, 230)
-PAVEMENT = (178, 176, 170)
-CURB = (214, 212, 204)
-JOINT = (158, 156, 150)
-PAVER = (190, 150, 118)
-PAVER_EDGE = (160, 124, 96)
-#: The footpaths: their width (px), the longest (px), the share of buildings given one
-PATH_WIDTH = 12
-PATH_MAX = 90
-PATH_SHARE = {"shop": 0.6, "block": 0.4, "block2": 0.4, "tower": 0.35, "tower2": 0.35,
-              "house2": 0.5}
+#: The colours: asphalt, the sidewalk (street_kit.py: the whole city's). The lines, the
+#: curbs and the slabs are no paint any more: city_sidewalks.py makes them geometry
+ASPHALT = kit.ASPHALT
+PAVEMENT = kit.PAVEMENT
 #: `streetprop`'s variants (its 6th number: a bit per model, as its parts in
 #: hub-props.ts), their weights (the share of a sidewalk's stretches given one) and
 #: radii (px, as drawn: kept clear around them)
@@ -145,6 +129,15 @@ BAND_STEP = 8
 #: beside a road before reaching it at most (px: across the road, not along it)
 LINK_REACH = 3
 LINK_ALONG = 120
+
+
+def line_kind(horizontal, line):
+    """What a line of the grid is (its number, x or y / lot): "alley" (a narrower paved
+    lane, no lines painted: one line in 6 north-south, never one with the traffic
+    lights, one in 4 east-west) or a "street"."""
+    if horizontal:
+        return "alley" if line % 4 == 2 else "street"
+    return "alley" if line % 6 == 4 else "street"
 
 
 def lay_city_streets(fin, names, buildings, parks, props, roads, prop_types, cell, lot,
@@ -576,29 +569,6 @@ def lay_city_streets(fin, names, buildings, parks, props, roads, prop_types, cel
         mine_pts.append((kx, ky, SHELTER_R))
         counts["kiosk"] += 1
 
-    # --- The footpaths: from a door straight out to the street in front
-    paths = []
-    for kind, x, y, scale, rot in buildings:
-        if rng.uniform() > PATH_SHARE.get(kind, 0):
-            continue
-        hy = footprints[kind][1] * prop_scale * scale / 100
-        r = math.radians(rot)
-        fx, fy = -math.sin(r), -math.cos(r)
-        dx0, dy0 = x + fx * hy, y + fy * hy
-        end = None
-        for t in np.arange(0, PATH_MAX, 2.0):
-            px, py = dx0 + fx * t, dy0 + fy * t
-            on_line = on_street(px, py)
-            j, i = cells(px, py)
-            rd = road_d[j, i] * cell
-            if on_line or rd < ROAD_SIDEWALK:
-                end = t
-                break
-            if t > 4 and in_building(px, py, 2):
-                break
-        if end is not None and end > 4:
-            paths.append(((dx0, dy0), (dx0 + fx * (end + 2), dy0 + fy * (end + 2))))
-
     # --- The island's roads in town: the city's avenues (their ribbons left out there)
     town = town_roads(ribbons, ground, wet, cell)
     fin["road_town"] = {k: road["stretches"] for k, road in town.items()
@@ -606,6 +576,12 @@ def lay_city_streets(fin, names, buildings, parks, props, roads, prop_types, cel
     print("city avenues: %d stretches on %d roads, %d px" % (
         sum(len(v) for v in fin["road_town"].values()), len(fin["road_town"]),
         sum(b - a for v in fin["road_town"].values() for a, b in v)))
+
+    # (what city_sidewalks.py needs, at the end of the export, for the raised sidewalks,
+    # the lines and the decal's last paint)
+    fin["street_plan"] = {"lot": lot, "cell": cell, "k0": k0, "m0": m0, "hseg": hseg,
+                          "vseg": vseg, "hlim": hlim, "vlim": vlim, "zebras": zebras,
+                          "town": town, "dry": dry}
 
     # --- The decal
     decals = []
@@ -622,7 +598,7 @@ def lay_city_streets(fin, names, buildings, parks, props, roads, prop_types, cel
         side_px = res * texel
         x0, y0 = lo + ((hi - lo) - side_px) / 2
         img = paint(x0, y0, res, texel, lot, k0, m0, hseg, vseg, hlim, vlim, arms, zebras,
-                    paths, road_f, ground, dry, cell, rng, town)
+                    road_f, ground, dry, cell, town)
         alpha = img[..., 3] > 0
         # (the cells painted: a cell's texels any)
         jj, ii = np.nonzero(alpha)
@@ -634,8 +610,8 @@ def lay_city_streets(fin, names, buildings, parks, props, roads, prop_types, cel
         print("city streets' decal: (%d, %d), %d px a side, %d texels (%.1f px a texel)" % (
             x0, y0, side_px, res, texel))
     print("city streets: %d stretches (%d links to the roads, %d unjoined removed), %d "
-          "zebra crossings, %d footpaths (%s)" % (
-        int(hseg.sum() + vseg.sum()), links, removed, len(zebras), len(paths),
+          "zebra crossings (%s)" % (
+        int(hseg.sum() + vseg.sum()), links, removed, len(zebras),
         ", ".join("%s %d" % kv for kv in counts.items())))
     return out, decals, mine
 
@@ -764,8 +740,8 @@ def avenues(town, X, Y, near):
 ROAD_SAMPLE_PX = 12
 
 
-def paint(x0, y0, res, texel, lot, k0, m0, hseg, vseg, hlim, vlim, arms, zebras, paths,
-          road_f, ground, dry, cell, rng, town=None):
+def paint(x0, y0, res, texel, lot, k0, m0, hseg, vseg, hlim, vlim, arms, zebras,
+          road_f, ground, dry, cell, town=None):
     """The streets' image (RGBA, res a side, from map px x0, y0, texel px a texel; the
     streets on the dry ground, the sidewalks along the roads on the city's)"""
     H, W = ground.shape
@@ -876,64 +852,12 @@ def paint(x0, y0, res, texel, lot, k0, m0, hseg, vseg, hlim, vlim, arms, zebras,
         asphalt |= islands
     painted = asphalt | walk
 
-    noise = rng.uniform(-1, 1, X.shape).astype(np.float32)
     rgb = np.zeros(X.shape + (3,), np.float32)
     rgb[asphalt] = ASPHALT
     rgb[walk] = PAVEMENT
-    joint = (np.mod(X, SLAB) < texel) | (np.mod(Y, SLAB) < texel)
-    rgb[walk & joint] = JOINT
-    near_asphalt = ndimage.binary_dilation(asphalt) | ((exact < AVENUE + texel) & ~in_town)
-    rgb[walk & near_asphalt] = CURB
-    rgb[asphalt & ndimage.binary_dilation(walk)] = GUTTER
-    # The centre lines' dashes, away from the crossings
-    far_x = np.abs(dx) >= SIDEWALK + ZEBRA_LEN + 4
-    far_y = np.abs(dy) >= SIDEWALK + ZEBRA_LEN + 4
-    dash_v = on_v & ~node & (np.abs(dx) < texel / 2) & far_y & \
-        (np.mod(Y, DASH[1]) < DASH[0])
-    dash_h = on_h & ~node & (np.abs(dy) < texel / 2) & far_x & \
-        (np.mod(X, DASH[1]) < DASH[0])
-    rgb[grid & (dash_v | dash_h)] = DASH_PAINT
     # (the avenue's asphalt the ribbon's colour where a ribbon ends, turning to the
     # streets' over TOWN_BLEND px)
     share = np.where(carriage, ribbon, 0)[..., None]
     rgb = rgb * (1 - share) + np.array(RIBBON_COLOR, np.float32) * share
-    # The zebra crossings: on each arm of the crossings chosen, past its corner
-    zk = np.zeros((nk + 2, nm + 2), bool)
-    for k, m in zebras:
-        zk[k, m] = True
-    z_at = np.zeros(X.shape, bool)
-    z_at[okc] = zk[ck[okc], cm[okc]]
-    band_y = (np.abs(dy) >= SIDEWALK + 1) & (np.abs(dy) < SIDEWALK + 1 + ZEBRA_LEN)
-    band_x = (np.abs(dx) >= SIDEWALK + 1) & (np.abs(dx) < SIDEWALK + 1 + ZEBRA_LEN)
-    stripes_v = np.mod(dx + CARRIAGE, ZEBRA_PERIOD) < ZEBRA_WHITE
-    stripes_h = np.mod(dy + CARRIAGE, ZEBRA_PERIOD) < ZEBRA_WHITE
-    zebra_v = z_at & band_y & (np.abs(dx) < CARRIAGE - 2) & stripes_v & \
-        np.where(dy < 0, north, south)
-    zebra_h = z_at & band_x & (np.abs(dy) < CARRIAGE - 2) & stripes_h & \
-        np.where(dx < 0, west, east)
-    rgb[grid & (zebra_v | zebra_h)] = ZEBRA
-    rgb *= (1 + 0.05 * noise)[..., None]
-    # The footpaths: pavers from the door to the sidewalk
-    for (ax, ay), (bx, by) in paths:
-        c0 = max(0, int((min(ax, bx) - PATH_WIDTH - x0) / texel))
-        c1 = min(res, int((max(ax, bx) + PATH_WIDTH - x0) / texel) + 2)
-        r0 = max(0, int((min(ay, by) - PATH_WIDTH - y0) / texel))
-        r1 = min(res, int((max(ay, by) + PATH_WIDTH - y0) / texel) + 2)
-        if c0 >= c1 or r0 >= r1:
-            continue
-        sx, sy = X[r0:r1, c0:c1], Y[r0:r1, c0:c1]
-        ddx, ddy = bx - ax, by - ay
-        seg = math.hypot(ddx, ddy) or 1.0
-        t = np.clip(((sx - ax) * ddx + (sy - ay) * ddy) / seg ** 2, 0, 1)
-        d = np.hypot(sx - (ax + ddx * t), sy - (ay + ddy * t))
-        inside = (d < PATH_WIDTH / 2) & ~asphalt[r0:r1, c0:c1] & \
-            (rd[r0:r1, c0:c1] >= ROAD_EDGE)
-        edge = (d > PATH_WIDTH / 2 - texel) | (np.mod(t * seg, 8) < texel)
-        colour = np.where(edge[..., None], np.array(PAVER_EDGE, np.float32),
-                          np.array(PAVER, np.float32))
-        colour *= (1 + 0.05 * noise[r0:r1, c0:c1])[..., None]
-        block = rgb[r0:r1, c0:c1]
-        block[inside] = colour[inside]
-        painted[r0:r1, c0:c1] |= inside
     return np.dstack([np.clip(np.round(rgb), 0, 255),
                       np.where(painted, 255, 0)]).astype(np.uint8)

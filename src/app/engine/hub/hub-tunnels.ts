@@ -228,7 +228,7 @@ export class TunnelTerrain implements TerrainProvider {
    */
   private perched(x: number, y: number): PlatformFloor | null {
     const floor = this.platforms?.floor(x, y, this.level) ?? null;
-    return floor && floor.h >= this.island.heightAt(x, y) ? floor : null;
+    return floor && floor.h >= this.island.groundHeight(x, y) ? floor : null;
   }
 
   /** On the overlay's ground at (x, y), at the height attended (a climbing lane's) */
@@ -328,7 +328,7 @@ export class TunnelTerrain implements TerrainProvider {
       let level = h;
       for (let k = 1; k <= steps; k++) {
         this.level = level;
-        const next = this.heightAt(
+        const next = this.rideAt(
           x + ((tx - x) * k) / steps,
           y + ((ty - y) * k) / steps
         );
@@ -653,7 +653,7 @@ export class TunnelTerrain implements TerrainProvider {
     if (platforms.pier(x, y, this.level)) {
       return 0;
     }
-    const height = this.island.heightAt(x, y);
+    const height = this.island.groundHeight(x, y);
     const over = platforms.over(x, y, this.level);
     if (
       over !== Infinity &&
@@ -696,7 +696,7 @@ export class TunnelTerrain implements TerrainProvider {
     return this.floored(x, y) ? 0 : this.island.waterDepth(x, y);
   }
 
-  heightAt(x: number, y: number): number {
+  rideAt(x: number, y: number): number {
     const over = this.overlay?.(x, y, this.level) ?? Number.NaN;
     if (!Number.isNaN(over)) {
       return over;
@@ -705,9 +705,25 @@ export class TunnelTerrain implements TerrainProvider {
     if (at) {
       return tunnelFloor(at[0], at[1].t, at[1].length);
     }
-    const ground = this.island.heightAt(x, y);
+    const ground = this.island.groundHeight(x, y);
     const floor = this.platforms?.floor(x, y, this.level);
     return floor && floor.h >= ground ? floor.h : ground;
+  }
+
+  /** The city's sidewalk under a kart (not in a tunnel, nor on a platform over it) */
+  curbAt(x: number, y: number): number {
+    const lift = this.island.streets?.lift(x, y) ?? 0;
+    return lift > 0 &&
+      !this.overlaid(x, y) &&
+      !this.within(x, y) &&
+      !this.perched(x, y)
+      ? lift
+      : 0;
+  }
+
+  /** The ground as seen: a sidewalk's top in the city (what is put down on it) */
+  heightAt(x: number, y: number): number {
+    return this.rideAt(x, y) + this.curbAt(x, y);
   }
 }
 

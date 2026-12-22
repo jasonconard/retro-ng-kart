@@ -938,8 +938,6 @@ px) become streets wherever a lot beside is built or a park:
   `valhalla_slabs.py`). Today: 6 stretches on 4 roads,
   8 643 px (the south road to Visite Urbaine from the central crossroads, the north-east
   one to Toit Néon, the east one from Circuit Tina, the north one);
-- a paved footpath from the door of PATH_SHARE of the buildings to the street in
-  front, PATH_MAX px at most;
 - furniture on the sidewalks (FURNITURE px from the line, off the buildings, sites and
   props): `streetprop` (bits: 1 bench, 2 bin, 4 fire hydrant, 8 planter with a birch)
   on FURNISHED of the stretches; the bench (shared with `gardenprop` 2 and the bus
@@ -973,12 +971,39 @@ The network stays coherent with the water and the roads:
   its ribbon (ROAD_RIBBON 26 px, `chunks.ts`); the city's ground and dry ground read
   between their cells (no cell stairs at the city's edges).
 
-Today: 1 380 stretches (10 links, 5 removed), 227 zebra crossings, 207 footpaths;
+Today: 1 380 stretches (10 links, 5 removed), 227 zebra crossings;
 283 benches, 275 bins, 189 hydrants, 309 planters, 125 traffic lights, 43 shelters,
-17 kiosks. `check_streets.py` measures it (see "Checking the export"): 0 wet, 0
-orphans, 0 roads unjoined, 0 steps, 2 near misses at Retro City's crossroads (~3 576 to
-3 708, 11 912 to 11 986: crossings on the road itself, their paved corners read as a
-gap), 2 networks.
+17 kiosks (before `city_sidewalks.py` trims the ends dying in the two quarters).
+`check_streets.py` measures it (see "Checking the export"): 0 wet, 0 orphans, 0 roads
+unjoined, 0 steps, 0 near misses, 2 networks.
+
+### Les trottoirs en relief et les lignes nettes (`city_sidewalks.py`, `street_kit.py`)
+
+En fin d'export, une fois les deux quartiers bâtis, `city_sidewalks.build` refait toute
+la voirie de la ville en géométrie et écrit `streets.json` ; le décalque des rues ne garde
+que des aplats (la chaussée, le dessus des trottoirs), ce qu'on voit au-delà de
+`HubProfile.streetRange`.
+
+- **Le vocabulaire** est dans `street_kit.py`, commun à `city_streets.py`,
+  `retro_city.py` et `visite_urbaine.py` : couleurs, largeurs, tirets, passages
+  piétons, hauteur (`SIDEWALK_HEIGHT` 1,2 px, `DROPPED_HEIGHT` 0,2 px aux bateaux), taille
+  des réverbères et des feux. Trois styles : la ville, New York, Paris. Trois rangs :
+  boulevard (route de l'île), rue, ruelle (une ligne sur 6 et sur 4, `line_kind`).
+- **Un point est-il sur un trottoir, à quelle hauteur ?** `street_kit.sidewalk_height(x, y)`
+  sur l'île exportée (0 : non) ; dans le moteur `Island.streets.lift(x, y)`.
+- **La forme** : deux champs de distance (STEP 2 px), la chaussée (toutes les routes et
+  pistes, unions arrondies aux carrefours) et le pavé (bandes des rues, blocs bâtis d'un
+  seul tenant, squares des blocs vides, quartiers, promenade des quais) ; leur
+  différence en polygones (`contours.py`). Aucun trottoir sur une route, une piste, l'eau,
+  la galerie, le restaurant, un parc.
+- **Le moteur** (`hub-streets.ts`) dessine par carreaux de 512 px, dans le matériau des
+  tabliers (aucun pipeline de plus). `Island.heightAt` compte le trottoir (décors,
+  passants, objets s'y posent) ; `Island.groundHeight` non (rubans, terrain). La physique
+  lit `TunnelTerrain.rideAt`, sans trottoir : pentes, falaises, décollages et courses
+  inchangés ; le kart monte la bordure de `CURB_STEP` px par tick (`Racer.curb`).
+- `check_sidewalks.py` (appelé par `check_island.py`) : hauteur, aucun trottoir en travers
+  d'une route ou d'une course ni dans l'eau, aucun mobilier à cheval sur une bordure.
+- Vues : `rues`, `rues-nuit`, `rues-haut`, `rues-quai` (hubDebug).
 
 ## City, village and farms
 

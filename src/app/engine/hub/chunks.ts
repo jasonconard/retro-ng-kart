@@ -980,7 +980,7 @@ export class Chunks {
     const height = (x: number, y: number, fallback: number) =>
       inside(x, y) ||
       island.pointLoaded(Math.round(x / cell), Math.round(y / cell))
-        ? island.heightAt(x, y)
+        ? island.groundHeight(x, y)
         : fallback;
     const edge: Rgb = [
       this.road[0] * 0.55,

@@ -1063,6 +1063,52 @@ export const HUB_DEBUG_VIEWS: readonly HubDebugView[] = [
     weather: "sunny",
     lift: 90,
   },
+  // Les rues de la ville (tools/hub/city_sidewalks.py, hub-streets.ts) : un carrefour à
+  // hauteur de kart, la nuit, les blocs de haut, la promenade des quais
+  {
+    name: "rues",
+    label: "Les rues : un carrefour à hauteur de kart",
+    x: 4500,
+    y: 12_080,
+    lookX: 4500,
+    lookY: 11_700,
+    hour: 11,
+    weather: "sunny",
+    lift: 0,
+  },
+  {
+    name: "rues-nuit",
+    label: "Les rues la nuit",
+    x: 4500,
+    y: 12_080,
+    lookX: 4500,
+    lookY: 11_700,
+    hour: 22,
+    weather: "sunny",
+    lift: 0,
+  },
+  {
+    name: "rues-haut",
+    label: "Les rues de haut : trottoirs, squares, boulevards",
+    x: 4110,
+    y: 13_000,
+    lookX: 4200,
+    lookY: 12_500,
+    hour: 15,
+    weather: "sunny",
+    lift: 200,
+  },
+  {
+    name: "rues-quai",
+    label: "La promenade des quais",
+    x: 1800,
+    y: 12_700,
+    lookX: 1900,
+    lookY: 12_400,
+    hour: 11,
+    weather: "sunny",
+    lift: 20,
+  },
 ];
 
 /** The URL's parameter naming a view */
