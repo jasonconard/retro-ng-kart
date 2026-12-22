@@ -2851,7 +2851,10 @@ illustration (docs/nuit/circuits-references/foret-champignons.png).
 - **La nuit** : la lumière des champignons retirés ôtée de la carte de lueur de la
   forêt (`unlight`), une couche de lueur du domaine en plus (`light` : l'eau, les
   lanternes, les champignons tremplins, les lucioles, la cascade, les champignons
-  lumineux).
+  lumineux), posée par `lay_light` : la carte garde la première lumière là où deux se
+  recouvrent, celle de la forêt couvre le nord du domaine ; la lumière du domaine y
+  est donc ajoutée (les sommes avant l'exposition), sinon l'eau du toboggan restait
+  terne la nuit.
 
 Fait en dernier de l'export, après la Soirée de Gala : seules changent les régions
 r7-3 et r7-4. Le site de la course est AJOUTÉ à island.json (`ownArch` : hub-markers.ts
