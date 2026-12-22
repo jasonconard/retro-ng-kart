@@ -1,5 +1,6 @@
 import { PowerId } from "../../models/power";
 import type { CarnetRegionId } from "../carnet/carnet-catalog";
+import type { PreludeFightId } from "../prelude/prelude-catalog";
 import {
   CHALLENGES,
   Challenge,
@@ -131,7 +132,75 @@ export const BOSSES: readonly BossInfo[] = [
   },
 ];
 
-export function bossInfo(id: string): BossInfo | null {
+/** A fight of the island: a boss's, or one of the prelude's (its range, its guardian) */
+export type FightId = BossId | PreludeFightId;
+
+/** A fight's card and rules: a boss's (BossInfo), or the prelude's own (zone "prelude") */
+export interface FightInfo extends Omit<BossInfo, "id" | "zone"> {
+  id: FightId;
+  zone: CarnetRegionId | "prelude";
+}
+
+/**
+ * The prelude's fights (prelude/: the third lesson's shooting range, the Basin
+ * Guardian before the tunnel): not the island's bosses (BossService knows them not:
+ * prelude.service.ts keeps them), their arenas in island.json's "bosses" all the same
+ */
+export const PRELUDE_FIGHTS: readonly FightInfo[] = [
+  {
+    id: "prelude-range",
+    name: "Stand de tir",
+    zone: "prelude",
+    coins: 0,
+    success: "Permis missile débutant",
+    accessory: null,
+    place: "Cuvette du prélude",
+    phases: 2,
+    playerHp: 5,
+    defeat: "LE CANON T'A EU",
+    tagline: "Leçon 3 : tirer sur les cibles, puis se protéger des boulets.",
+    boxes: "missiles, puis boucliers",
+    weakness: "les cibles debout",
+    notice: { zone: "Prélude", title: "Le stand de tir est ouvert" },
+    tip: "Un missile file tout seul vers la cible. Sous un boulet, active ton bouclier juste avant qu'il tombe.",
+    powers: [{ power: "missile", weight: 1 }],
+  },
+  {
+    id: "gardien",
+    name: "Gardien de la cuvette",
+    zone: "prelude",
+    coins: 150,
+    success: "Briseur de golem",
+    accessory: null,
+    place: "Cuvette du Gardien",
+    phases: 3,
+    playerHp: 6,
+    defeat: "LE GARDIEN T'A EU",
+    tagline:
+      "Un golem de grès garde le tunnel. Il charge, frappe… et lance des rochers.",
+    boxes: "missiles surtout, rochers explosifs",
+    weakness: "quand il titube",
+    notice: { zone: "Prélude", title: "Le Gardien de la cuvette s'éveille…" },
+    tip: "Laisse-le charger, dérape de côté : il se fracasse au mur et titube. Alors objets, ou saute-lui dessus depuis un tremplin !",
+    powers: [
+      { power: "missile", weight: 55 },
+      { power: "tripleMissile", weight: 20 },
+      { power: "rock", weight: 25 },
+    ],
+  },
+];
+
+/** A fight's card and rules (a boss's or the prelude's), null: none */
+export function bossInfo(id: string): FightInfo | null {
+  return (
+    BOSSES.find((boss) => boss.id === id) ??
+    PRELUDE_FIGHTS.find((fight) => fight.id === id) ??
+    null
+  );
+}
+
+/** One of the island's bosses (BossService's: not the prelude's fights), null: none */
+export function islandBoss(id: string): BossInfo | null {
   return BOSSES.find((boss) => boss.id === id) ?? null;
 }
 
@@ -185,20 +254,25 @@ export function bossUnlocked(
   return total > 0 && done === total;
 }
 
-/** An object from the boss's own boxes (`random`: 0..1) */
+/**
+ * An object from the boss's own boxes (`random`: 0..1; `table`: the fight's own now,
+ * the prelude's range's, else its card's)
+ */
 export function drawBossPower(
-  boss: BossInfo,
-  random: () => number = Math.random
+  boss: Pick<FightInfo, "powers">,
+  random: () => number = Math.random,
+  table: readonly { power: PowerId; weight: number }[] | null = null
 ): PowerId {
-  const total = boss.powers.reduce((sum, entry) => sum + entry.weight, 0);
+  const powers = table && table.length > 0 ? table : boss.powers;
+  const total = powers.reduce((sum, entry) => sum + entry.weight, 0);
   let pick = random() * total;
-  for (const entry of boss.powers) {
+  for (const entry of powers) {
     pick -= entry.weight;
     if (pick < 0) {
       return entry.power;
     }
   }
-  return boss.powers.at(-1)!.power;
+  return powers.at(-1)!.power;
 }
 
 // ---- The player's health points in a boss fight: hearts ----

@@ -68,6 +68,7 @@ import { HubArenaChoiceComponent } from "./hub-arena-choice/hub-arena-choice.com
 import { HubRaceHudComponent } from "./hub-race-hud/hub-race-hud.component";
 import { BossHudComponent } from "./boss-hud/boss-hud.component";
 import { BossReward, BossService } from "../../engine/hub/boss/boss.service";
+import { PreludeService } from "../../engine/hub/prelude/prelude.service";
 import { decodeBossArenas } from "../../engine/hub/boss/boss-catalog";
 import { ScoresComponent } from "../scores/scores.component";
 import {
@@ -256,6 +257,8 @@ export class HubPageComponent implements OnDestroy {
   readonly windBars = [1, 2, 3, 4, 5];
   readonly challenges = inject(ChallengeService);
   private readonly bosses = inject(BossService);
+  /** The prelude (its basin, its lessons, its fights: engine/hub/prelude) */
+  readonly prelude = inject(PreludeService);
   /** A boss beaten: its victory's rewards (given the first time), null: none yet */
   readonly bossReward = signal<BossReward | null>(null);
   private readonly notices = inject(NoticeService);
@@ -733,10 +736,19 @@ export class HubPageComponent implements OnDestroy {
     });
     // The bosses open on the island (their zone's 3 challenges in bronze), the garage's accessory
     // (its defence: the fights' health points)
-    effect(() => this.hub.setBosses(this.bosses.unlocked()));
+    // (and the prelude's fights open: its range, its guardian)
+    effect(() =>
+      this.hub.setBosses([...this.bosses.unlocked(), ...this.prelude.fights()])
+    );
     // The open boss not beaten yet: its arena's guide at the top (« Arène du boss »)
     effect(() => {
-      const id = this.bosses.guide();
+      // (in the prelude: its guardian's, once its lessons are done; no other)
+      const step = this.prelude.step();
+      const id = this.prelude.active()
+        ? step === "guardian"
+          ? "gardien"
+          : null
+        : this.bosses.guide();
       // (the island's description: read once it is loaded)
       const arena =
         id && !this.hub.loading()
@@ -761,7 +773,10 @@ export class HubPageComponent implements OnDestroy {
         if (!boss?.outcome) {
           this.bossReward.set(null);
         } else if (boss.outcome === "won" && this.bossReward() === null) {
-          this.bossReward.set(this.bosses.defeated(boss.id, boss.time));
+          this.bossReward.set(
+            this.prelude.defeated(boss.id) ??
+              this.bosses.defeated(boss.id, boss.time)
+          );
         }
       });
     });

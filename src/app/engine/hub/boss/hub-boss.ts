@@ -10,10 +10,12 @@ import {
   SPIN_ACTIONS,
 } from "../race/hub-race";
 import { PowersFoe } from "../../world/powers";
+import { Guardian } from "../prelude/guardian";
+import { TargetRange } from "../prelude/target-range";
 import {
   BossArena,
-  BossId,
-  BossInfo,
+  FightId,
+  FightInfo,
   HEAVY_DAMAGE,
   HIT_DAMAGE,
 } from "./boss-catalog";
@@ -104,12 +106,18 @@ export interface HubBossHost extends HubRaceHost {
 
 /** The boss of that id in its arena, its moves from `start` */
 export function makeBossFoe(
-  id: BossId,
+  id: FightId,
   arena: BossArena,
   start: number,
   random: () => number = Math.random
 ): BossFoe {
   switch (id) {
+    case "gardien": {
+      return new Guardian(arena, start, random);
+    }
+    case "prelude-range": {
+      return new TargetRange(arena, start);
+    }
     case "wukong": {
       return new Wukong(arena, start, random);
     }
@@ -214,7 +222,7 @@ export class HubBossFight extends HubRace {
 
   constructor(
     readonly arena: BossArena,
-    readonly boss: BossInfo,
+    readonly boss: FightInfo,
     rules: Rules,
     player: Racer,
     private readonly bossHost: HubBossHost,
@@ -323,6 +331,10 @@ export class HubBossFight extends HubRace {
         struck = this.strike(now, true);
       } else if (events.rock) {
         struck = this.strike(now, false);
+        // (a shield took it: the prelude's range counts it)
+        if (!struck) {
+          this.foe.parried?.(now);
+        }
       }
       // (the staff's blow throws it back, over a few ticks)
       if (struck && events.knock) {

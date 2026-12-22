@@ -456,3 +456,20 @@ describe("hub tunnels: a mine's galleries under driven rock", () => {
     expect(propGround(mineIsland(), prop)).toBe(100);
   });
 });
+
+describe("hub tunnels: a locked gallery (the prelude's door)", () => {
+  it("walls its lane while its lock is on, drives it once open", () => {
+    const locked: IslandTunnel[] = [{ ...GALLERIES[0], lock: "prelude" }];
+    const island = mineIsland();
+    island.info.tunnels = locked;
+    const terrain = new TunnelTerrain(island);
+    terrain.attend(100);
+    expect(terrain.ground(1100, 500)).toBe(1);
+    terrain.locks = new Set(["prelude"]);
+    // (its lane a wall; out of its mouth, the bank still driven)
+    expect(terrain.ground(1100, 500)).toBe(0);
+    expect(terrain.ground(980, 500)).toBe(0.7);
+    terrain.locks = new Set();
+    expect(terrain.ground(1100, 500)).toBe(1);
+  });
+});

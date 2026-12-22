@@ -1,5 +1,9 @@
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { HubService } from "../../../engine/hub/hub.service";
+import {
+  PRELUDE_STORAGE_KEY,
+  finishedPrelude,
+} from "../../../engine/hub/prelude/prelude-catalog";
 import { AudioService } from "../../../engine/services/audio.service";
 import { HubMapComponent } from "./hub-map.component";
 import { HubMapService } from "./hub-map.service";
@@ -8,6 +12,9 @@ type Spot = { x: number; y: number } | null;
 
 /** The hub without three.js: the island's description, the kart, its teleport */
 class FakeHub {
+  /** The prelude (prelude.service.ts) */
+  setPrelude = vi.fn();
+  playPanorama = vi.fn(() => Promise.resolve());
   info = {
     name: "Île n°1",
     cell: 16,
@@ -79,8 +86,16 @@ describe("HubMapComponent: the island's big map", () => {
     return fixture.whenStable();
   };
 
+  /** The prelude done (else only its island's points: one test below) */
+  const preludeDone = () =>
+    localStorage.setItem(
+      PRELUDE_STORAGE_KEY,
+      JSON.stringify(finishedPrelude(false))
+    );
+
   beforeEach(async () => {
     localStorage.clear();
+    preludeDone();
     // (the challenges' starts hidden: the island's own points under test)
     localStorage.setItem(
       "retro-ng-kart.hub-map.hidden.v1",
@@ -182,11 +197,19 @@ describe("HubMapComponent: the island's big map", () => {
 
   it("shows the challenges' starts as a kind of their own", async () => {
     localStorage.clear();
+    preludeDone();
     await create();
     expect(map.counts().todo).toBeGreaterThan(0);
     expect(
       element.querySelectorAll(".poi.k-todo, .cluster .witness.k-todo").length
     ).toBeGreaterThan(0);
+  });
+
+  it("shows only the prelude's island's points while it is not done", async () => {
+    localStorage.clear();
+    await create();
+    expect(map.shown().length).toBe(0);
+    expect(element.querySelector(".poi.k-todo")).toBeNull();
   });
 
   it("hides a kind from the legend, and remembers it", async () => {

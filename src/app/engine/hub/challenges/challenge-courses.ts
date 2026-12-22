@@ -1,6 +1,8 @@
 import type { CarnetRegionId } from "../carnet/carnet-catalog";
 import { GENERATED_COURSES } from "./challenge-courses.data";
 import { COURSE_OVERRIDES } from "./challenge-overrides";
+import { PRELUDE_COURSES } from "../prelude/prelude-courses.data";
+import { GUARDIAN_RAMPS } from "../prelude/prelude-ramps";
 
 /**
  * Les parcours des défis du socle, posés sur l'île (docs : JEU.md « Défis ») :
@@ -104,6 +106,15 @@ export const TARGET_RINGS = [0.3, 0.62] as const;
 /** Les parcours de toutes les zones : ceux générés, ceux repris à la main par-dessus */
 export const COURSES: Readonly<Partial<Record<CarnetRegionId, RegionCourses>>> =
   applyOverrides(GENERATED_COURSES, COURSE_OVERRIDES);
+
+/**
+ * Les parcours dessinés sur l'île : ceux des zones, plus ceux des leçons du prélude
+ * (prelude/prelude-courses.data.ts, écrits par tools/hub/prelude_island.py) et les
+ * deux tremplins de l'arène du Gardien (prelude/prelude-ramps.ts)
+ */
+export const DRAWN_COURSES: Readonly<
+  Record<string, RegionCourses | undefined>
+> = { ...COURSES, prelude: PRELUDE_COURSES, ...GUARDIAN_RAMPS };
 
 export function applyOverrides(
   generated: Partial<Record<CarnetRegionId, RegionCourses>>,

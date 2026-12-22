@@ -37,6 +37,11 @@ import {
   zoomAt,
 } from "./map-view";
 import { ShownPoi, declutter } from "./map-declutter";
+import { PreludeService } from "../../../engine/hub/prelude/prelude.service";
+import {
+  PRELUDE_PLACES,
+  insidePrelude,
+} from "../../../engine/hub/prelude/prelude-catalog";
 import { BossService } from "../../../engine/hub/boss/boss.service";
 import {
   BossId,
@@ -189,6 +194,8 @@ export class HubMapComponent {
   });
   private readonly challenges = inject(ChallengeService);
   private readonly bosses = inject(BossService);
+  /** The prelude not done: the big island veiled, its basin only (prelude.service.ts) */
+  readonly prelude = inject(PreludeService);
   /** The island's points, and the challenges' starts (to do, or won: a medal) */
   readonly pois = computed(() => {
     const info = this.hub.islandInfo();
@@ -422,7 +429,10 @@ export class HubMapComponent {
   });
   /** The same, the point under the mouse named too */
   readonly shown = computed(() => {
-    const layout = this.layout();
+    // (the prelude not done: only its island's points, the big island veiled)
+    const layout = this.prelude.active()
+      ? this.layout().filter((p) => insidePrelude(p.poi.x, p.poi.y))
+      : this.layout();
     const cursor = this.cursor();
     const hover = cursor
       ? this.shownNear(...toScreen(this.view(), this.size(), ...cursor))
@@ -996,5 +1006,22 @@ export class HubMapComponent {
       image.naturalWidth * perPixel * scale,
       image.naturalHeight * perPixel * scale
     );
+    // (the prelude not done: a veil over all but its island, lifted at the
+    // belvedere's flyover)
+    if (this.prelude.active()) {
+      const [bx0, by0, bx1, by1] = PRELUDE_PLACES.box;
+      const [sx0, sy0] = toScreen(view, this.size(), bx0, by0);
+      const [sx1, sy1] = toScreen(view, this.size(), bx1, by1);
+      ctx.fillStyle = "rgba(12, 20, 38, 0.86)";
+      ctx.beginPath();
+      ctx.rect(0, 0, canvas.width, canvas.height);
+      ctx.rect(
+        sx0 * ratio,
+        sy0 * ratio,
+        (sx1 - sx0) * ratio,
+        (sy1 - sy0) * ratio
+      );
+      ctx.fill("evenodd");
+    }
   }
 }

@@ -65,6 +65,11 @@ export interface IslandTunnel {
   roof?: number;
   /** (a gallery) Its ends [a, b] shut by the rock (a wall), else open (its mouth) */
   shut?: [boolean, boolean];
+  /**
+   * (a gallery) Shut while this lock is on (TunnelTerrain.locks: the prelude's door,
+   * until its guardian is beaten): its lane a wall, its mouth's bank driven
+   */
+  lock?: string;
 }
 
 /** The tunnels' props, stood on the floor (a mine's pieces on its galleries') */
@@ -201,6 +206,8 @@ export class TunnelTerrain implements TerrainProvider {
   readonly platforms: PlatformSet | null;
   /** The platform the kart stands on (its index, `follow` each tick), -1: none */
   platform = -1;
+  /** The locks on (a gallery's `lock`: its lane a wall) */
+  locks: ReadonlySet<string> = new Set();
 
   constructor(private readonly island: Island) {
     this.open = (island.info.tunnels ?? []).filter((tunnel) => tunnel.open);
@@ -566,7 +573,10 @@ export class TunnelTerrain implements TerrainProvider {
   ): number {
     const floor = tunnelFloor(tunnel, p.t, p.length);
     for (const gallery of this.open) {
-      if (gallery.roof === undefined) {
+      if (
+        gallery.roof === undefined ||
+        (gallery.lock !== undefined && this.locks.has(gallery.lock))
+      ) {
         continue;
       }
       const q = tunnelPoint(gallery, x, y);

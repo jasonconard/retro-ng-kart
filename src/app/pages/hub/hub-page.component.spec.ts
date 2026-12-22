@@ -116,6 +116,9 @@ class FakeHub {
   setLook = vi.fn();
   /** The bosses (HubService.setBosses, setGadget, bossEntered, startBoss) */
   setBosses = vi.fn();
+  /** The prelude (HubService.setPrelude, playPanorama: prelude.service.ts) */
+  setPrelude = vi.fn();
+  playPanorama = vi.fn(() => Promise.resolve());
   setGadget = vi.fn();
   bossEntered = signal<string | null>(null);
   startBoss = vi.fn(() => Promise.resolve(true));

@@ -375,7 +375,11 @@
         }
         @if (targetState() === "water" && !aimedChallenge()) {
           <p class="note">
-            Le kart ne peut pas aller là (eau ou hors de l'île).
+            @if (prelude.active()) {
+              Termine le prélude pour quitter la cuvette.
+            } @else {
+              Le kart ne peut pas aller là (eau ou hors de l'île).
+            }
             @if (nearest(); as n) {
               Point terrestre le plus proche : x {{ coord(n.x) }} · y
               {{ coord(n.y) }} (point jaune).

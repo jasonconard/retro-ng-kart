@@ -227,6 +227,11 @@ export class ChallengeService {
 
   /** The challenge whose start the kart is on (none running) */
   readonly nearby = signal<Challenge | null>(null);
+  /**
+   * Challenges of no zone, their starts looked for as the others' (the prelude's
+   * lessons: prelude.service.ts); not in the medals nor the counts
+   */
+  readonly extras = signal<readonly Challenge[]>([]);
   readonly run = signal<ChallengeRun | null>(null);
   readonly result = signal<ChallengeResult | null>(null);
   /** The challenge followed: its start's distance (map px), its way on the screen */
@@ -652,7 +657,7 @@ export class ChallengeService {
         this.nearby.set(
           this.hub.racing() || this.result()
             ? null
-            : (CHALLENGES.find((c) => {
+            : ([...CHALLENGES, ...this.extras()].find((c) => {
                 const start = this.startOf(c);
                 return (
                   !!start &&

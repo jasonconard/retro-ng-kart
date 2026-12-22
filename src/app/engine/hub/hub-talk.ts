@@ -102,7 +102,16 @@ export class HubTalk {
   /** Each character's next line (its index) */
   private readonly turns = new Map<string, number>();
 
-  constructor(readonly npcs: readonly IslandNpc[]) {}
+  /**
+   * `linesOf`: a character's lines now, if they change (the prelude's mentor: by the
+   * step, in the language chosen); null: its own (island.json's)
+   */
+  constructor(
+    readonly npcs: readonly IslandNpc[],
+    private readonly linesOf: (
+      npc: IslandNpc
+    ) => readonly string[] | null = () => null
+  ) {}
 
   /**
    * The frame's: the kart at (x, y) (map px); `hidden`: no bubble at all; `seen`: the
@@ -132,11 +141,14 @@ export class HubTalk {
     if (near !== this.near) {
       this.near = near;
       if (near) {
-        const turn = this.turns.get(near.id) ?? 0;
-        this.turns.set(near.id, turn + 1);
+        const lines = this.linesOf(near) ?? near.lines;
+        // (new lines: from their first one)
+        const key = `${near.id}|${lines[0] ?? ""}`;
+        const turn = this.turns.get(key) ?? 0;
+        this.turns.set(key, turn + 1);
         this.shown = {
           npc: near,
-          line: near.lines[turn % near.lines.length] ?? "",
+          line: lines[turn % Math.max(1, lines.length)] ?? "",
           on: false,
         };
       }

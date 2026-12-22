@@ -126,3 +126,21 @@ describe("hub-talk: the talking characters' bubble", () => {
     expect(SOLID_PROPS["villager"]).toBeGreaterThan(1);
   });
 });
+
+describe("hub-talk: lines that change (the prelude's mentor)", () => {
+  it("says the lines given for a character, from their first one when they change", () => {
+    let lines = ["un", "deux"];
+    const talk = new HubTalk([BRUMAIRE], (npc) =>
+      npc.id === BRUMAIRE.id ? lines : null
+    );
+    const say = () => {
+      const shown = talk.update(BRUMAIRE.x, BRUMAIRE.y, false, () => true);
+      talk.update(BRUMAIRE.x + 5000, BRUMAIRE.y, false, () => true);
+      return shown?.line;
+    };
+    expect(say()).toBe("un");
+    expect(say()).toBe("deux");
+    lines = ["trois", "quatre"];
+    expect(say()).toBe("trois");
+  });
+});

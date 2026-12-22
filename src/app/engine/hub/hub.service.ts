@@ -283,7 +283,7 @@ import { HubRaceCourse, HubRaceVolcano, loadRaces } from "./race/hub-race-data";
 import { HubArena, loadArenas } from "./race/hub-arena-data";
 import {
   BossArena,
-  BossInfo,
+  FightInfo,
   bossInfo,
   decodeBossArenas,
   drawBossPower,
@@ -297,6 +297,16 @@ import { Wukong, WukongEvents } from "./boss/wukong";
 import { WukongView } from "./boss/wukong-view";
 import { SerpentSoundKind, playSerpentSound } from "./boss/serpent-sounds";
 import { BossMarkers } from "./boss/boss-markers";
+import { Guardian, GuardianEvents } from "./prelude/guardian";
+import { GuardianView } from "./prelude/guardian-view";
+import { TargetRange, RangeEvents } from "./prelude/target-range";
+import { RangeView } from "./prelude/range-view";
+import { PreludeGate } from "./prelude/prelude-gate";
+import {
+  PRELUDE_LOCK,
+  PRELUDE_PLACES,
+  insidePrelude,
+} from "./prelude/prelude-catalog";
 import {
   HubChallengeCourses,
   challengeRamps,
@@ -570,6 +580,31 @@ export const SITE_RANGE = 420;
 const BOSS_LEAVE = 60;
 /** A boss's arena made for the debug where the kart is (px: its radius) */
 const DEBUG_ARENA_RADIUS = 200;
+/**
+ * The belvedere's flyover (the prelude done, HubService.playPanorama): its time (ms),
+ * the camera's round over the big island (px from its middle, its height)
+ */
+const PANORAMA_TIME = 9000;
+const PANORAMA_RADIUS = 6200;
+const PANORAMA_HEIGHT = 2300;
+
+/** What the hub needs of the prelude (prelude/prelude.service.ts) */
+export interface HubPrelude {
+  /** Its basin shut: no teleport out of it */
+  confined: boolean;
+  /** Its tunnel's door open */
+  gateOpen: boolean;
+  /** Where a new start puts the kart (its basin), null: the island's spawn */
+  spawn: { x: number; y: number; direction: number } | null;
+  /** A character's lines now (its mentor's), null: its own */
+  lines: (npc: string) => readonly string[] | null;
+  /** Its tunnel's exit on the big island, reached within `exitReach` px */
+  exit: { x: number; y: number };
+  exitReach: number;
+  /** The exit watched (the flyover not seen yet), told when reached */
+  watchExit: boolean;
+  exitReached: () => void;
+}
 /** Ground under this value is a wall (the races' WALL) */
 const WALL = 0.05;
 /** An arena game's hit (a spin, ms) */
@@ -1015,6 +1050,19 @@ export class HubService implements HubDebugHost {
   private gadget = "";
   /** A boss fight's boss drawn: the serpent, Wukong */
   private serpentView: SerpentView | null = null;
+  /** The prelude's fights drawn (prelude/guardian-view.ts, range-view.ts) */
+  private guardianView: GuardianView | null = null;
+  private rangeView: RangeView | null = null;
+  /** The prelude as prelude.service.ts tells it (none: no prelude, the old rules) */
+  private prelude: HubPrelude | null = null;
+  /** The prelude's door's bars (prelude/prelude-gate.ts) */
+  private preludeGate: PreludeGate | null = null;
+  /** The belvedere's flyover going on: its start, where, its end told */
+  private panoramaShot: {
+    start: number;
+    at: { x: number; y: number };
+    resolve: () => void;
+  } | null = null;
   private wukongView: WukongView | null = null;
   private bossTold = false;
   private hearts: HeartBadges | null = null;
@@ -1148,9 +1196,10 @@ export class HubService implements HubDebugHost {
         loadRaces(`${ISLAND}races.json`),
         loadArenas(`${ISLAND}arenas.json`),
       ]);
+      // (a new player: in the prelude's basin, prelude/prelude.service.ts)
       const spawn = at
         ? { x: at.x, y: at.y, direction: at.rotation }
-        : island.info.spawn;
+        : (this.prelude?.spawn ?? island.info.spawn);
       this.loadStep(0.45, "Le sol autour du kart");
       await island.ensureAround(spawn.x, spawn.y, 2200);
       if (!this.running) {
@@ -1169,6 +1218,8 @@ export class HubService implements HubDebugHost {
         ...challengeRamps(),
       ];
       this.terrain = new TunnelTerrain(island);
+      // (the prelude's door shut until its guardian is beaten)
+      this.syncPreludeGate();
       // (back from a race in a tunnel: on its floor, not on the mountain over it)
       this.terrain.place(spawn.x, spawn.y, at?.tunnel);
       this.racerService.terrain = this.terrain;
@@ -1194,6 +1245,17 @@ export class HubService implements HubDebugHost {
       this.padEntered.set(null);
       this.buildScene(container);
       this.syncBossMarkers();
+      // (the prelude's door's bars, while it is shut)
+      if ((island.info.tunnels ?? []).some((t) => t.lock === PRELUDE_LOCK)) {
+        const gate = PRELUDE_PLACES.gate;
+        this.preludeGate = new PreludeGate(
+          this.scene,
+          gate.x,
+          gate.y,
+          island.heightAt(gate.x, gate.y + 24)
+        );
+        this.syncPreludeGate();
+      }
       this.challengeCourses = new HubChallengeCourses(
         this.scene,
         (x, y) => island.heightAt(x, y),
@@ -1510,17 +1572,26 @@ export class HubService implements HubDebugHost {
   /**
    * The kart taken to a point of the island (map px), if it can drive there: never
    * in the water or the lava (it would be stuck); next to a tree or a building, the
-   * nearest free place. The place it went to, or null when refused.
+   * nearest free place. The place it went to, or null when refused (out of the
+   * prelude's basin while it is shut, but `free`: the console's).
    */
   async teleport(
     x: number,
     y: number,
-    rotation?: number
+    rotation?: number,
+    free = false
   ): Promise<{ x: number; y: number } | null> {
     const island = this.island;
     const player = this.player;
-    // (a race on the island: nobody leaves its dome)
-    if (!island || !player || !island.inside(x, y) || this.race) {
+    // (a race on the island: nobody leaves its dome; the prelude's basin: nobody
+    // leaves it before its guardian is beaten)
+    if (
+      !island ||
+      !player ||
+      !island.inside(x, y) ||
+      this.race ||
+      (!free && this.preludeShut(x, y))
+    ) {
       return null;
     }
     await island.ensureAround(x, y, 2200);
@@ -1577,7 +1648,7 @@ export class HubService implements HubDebugHost {
    */
   async landAt(x: number, y: number): Promise<{ x: number; y: number } | null> {
     const island = this.island;
-    if (!island || !island.inside(x, y)) {
+    if (!island || !island.inside(x, y) || this.preludeShut(x, y)) {
       return null;
     }
     await island.ensureAround(x, y, 600);
@@ -1735,6 +1806,10 @@ export class HubService implements HubDebugHost {
     this.rings = null;
     this.challengeCourses?.dispose();
     this.challengeCourses = null;
+    this.preludeGate?.dispose();
+    this.preludeGate = null;
+    this.panoramaShot?.resolve();
+    this.panoramaShot = null;
     this.challengeMarks = null;
     this.lavaView?.dispose();
     this.lavaView = null;
@@ -2251,8 +2326,13 @@ export class HubService implements HubDebugHost {
     }
 
     // (hit by a trap: spinning, no control)
+    // (the prelude's panorama: the kart waits on the belvedere)
     const actions =
-      player.spinUntil > now ? SPIN_ACTIONS : this.controls.getAction();
+      player.spinUntil > now
+        ? SPIN_ACTIONS
+        : this.panoramaShot
+          ? NO_ACTIONS
+          : this.controls.getAction();
     // (Toit Néon's climbing lanes near: their corridors' ground, hub-climb.ts)
     const walls = this.features?.antiGravity() ?? null;
     const terrain = this.terrain;
@@ -2338,6 +2418,17 @@ export class HubService implements HubDebugHost {
       }
       // Into an open boss's arena (its middle): its fight
       this.bossTrigger(player);
+      // Out of the prelude's tunnel on the big island: its flyover
+      const prelude = this.prelude;
+      if (
+        prelude?.watchExit &&
+        !this.panoramaShot &&
+        !this.race &&
+        Math.hypot(player.x - prelude.exit.x, player.y - prelude.exit.y) <
+          prelude.exitReach
+      ) {
+        prelude.exitReached();
+      }
       // Through a door (Toit Néon's tower): where it leads, at once
       const door = this.doors?.entered(player.x, player.y);
       if (door) {
@@ -3384,7 +3475,11 @@ export class HubService implements HubDebugHost {
     }
     if (this.talkerIsland !== island) {
       this.talkerIsland = island;
-      this.talker = new HubTalk(island.info.npcs ?? []);
+      // (the prelude's mentor: her lines by the step, prelude.service.ts)
+      this.talker = new HubTalk(
+        island.info.npcs ?? [],
+        (npc) => this.prelude?.lines(npc.id) ?? null
+      );
     }
     const talker = this.talker;
     if (!talker || talker.npcs.length === 0) {
@@ -3601,6 +3696,10 @@ export class HubService implements HubDebugHost {
     this.cameraPitch +=
       (pitch - this.cameraPitch) *
       (1 - Math.exp(-delta / CAMERA_SLOPE_SMOOTHING));
+    // (the belvedere's flyover: its own shot, nothing else)
+    if (this.panoramaCamera(now)) {
+      return;
+    }
     const camera = this.camera;
     const target = this.lookTarget;
     const walls = this.features?.antiGravity() ?? null;
@@ -4135,8 +4234,11 @@ export class HubService implements HubDebugHost {
       );
     }
     // (the scene's fog the far haze only, the banks the rest: hub-mist.ts)
+    // (the prelude's panorama: the clearest air, the whole island seen)
     const [near, far] = fogRange(
-      Math.max(local.fog * MIST.sceneShare, CRATER_FOG * smoke)
+      this.panoramaShot
+        ? 0
+        : Math.max(local.fog * MIST.sceneShare, CRATER_FOG * smoke)
     );
     for (const fog of [this.scene.fog as Fog, this.farScene.fog as Fog]) {
       fog.color.copy(sky.skyHorizon);
@@ -4150,7 +4252,8 @@ export class HubService implements HubDebugHost {
       hour,
       local,
       sky,
-      HUB_LIGHT.uLocalOn.value.w > 0.5,
+      // (the prelude's panorama: no bank under the camera either)
+      HUB_LIGHT.uLocalOn.value.w > 0.5 || this.panoramaShot !== null,
       this.cameraGround
     );
     // The kart (a sprite): as bright as a facet facing the sky
@@ -4717,7 +4820,12 @@ export class HubService implements HubDebugHost {
   /** The boss fought put at the start of its phase `phase` (1..: hubDebug.bossPhase) */
   debugBossPhase(phase: number): string {
     const foe = this.bossFight()?.foe;
-    if (!(foe instanceof Wukong || foe instanceof SandSerpent)) {
+    if (!(
+      foe instanceof Wukong ||
+      foe instanceof SandSerpent ||
+      foe instanceof Guardian ||
+      foe instanceof TargetRange
+    )) {
       return "pas de boss";
     }
     const share =
@@ -4753,6 +4861,116 @@ export class HubService implements HubDebugHost {
   /** The garage's accessory (its defence: the boss fights' health points) */
   setGadget(gadget: string) {
     this.gadget = gadget;
+  }
+
+  // ---- The prelude (prelude/: its basin, its door, its mentor, its flyover) ----
+
+  /** The prelude as prelude.service.ts has it now (its basin shut, its door, ...) */
+  setPrelude(prelude: HubPrelude) {
+    this.prelude = prelude;
+    this.syncPreludeGate();
+  }
+
+  /** The prelude's basin shut and (x, y) out of it: no teleport there */
+  private preludeShut(x: number, y: number): boolean {
+    return !!this.prelude?.confined && !insidePrelude(x, y);
+  }
+
+  /** The prelude's door: its gallery locked and its bars shown, or open */
+  private syncPreludeGate() {
+    const open = this.prelude?.gateOpen ?? true;
+    if (this.terrain) {
+      this.terrain.locks = open ? new Set() : new Set([PRELUDE_LOCK]);
+    }
+    if (this.preludeGate) {
+      this.preludeGate.shut = !open;
+    }
+  }
+
+  /**
+   * The belvedere's flyover (the prelude done): the kart stopped, the camera up over
+   * the big island round its middle and back behind the kart, PANORAMA_TIME ms. Done
+   * when it is over (or the island left)
+   */
+  playPanorama(at: { x: number; y: number }): Promise<void> {
+    if (!this.player || !this.island || this.race || this.panoramaShot) {
+      return Promise.resolve();
+    }
+    this.setPaused(true, true);
+    return new Promise<void>((resolve) => {
+      this.panoramaShot = {
+        start: performance.now(),
+        at,
+        resolve: () => {
+          this.panoramaShot = null;
+          this.setPaused(false);
+          resolve();
+        },
+      };
+    });
+  }
+
+  /** The flyover's shot this frame on the camera; false: none (or just over) */
+  private panoramaCamera(now: number): boolean {
+    const shot = this.panoramaShot;
+    const island = this.island;
+    const player = this.player;
+    if (!shot || !island || !player) {
+      return false;
+    }
+    const t = (now - shot.start) / PANORAMA_TIME;
+    if (t >= 1) {
+      shot.resolve();
+      return false;
+    }
+    const camera = this.camera;
+    const info = island.info;
+    // (the big island's middle: the map's, a little north of it)
+    const cx = (info.cols * info.cell) / 2;
+    const cy = info.rows * info.cell * 0.42;
+    const smooth = (u: number) => u * u * (3 - 2 * u);
+    const orbit = (u: number) => {
+      // (from the south, round by the east to the north-west)
+      const a = Math.PI / 2 - u * Math.PI * 1.25;
+      return {
+        x: cx + Math.cos(a) * PANORAMA_RADIUS,
+        y: cy + Math.sin(a) * PANORAMA_RADIUS,
+        z: PANORAMA_HEIGHT,
+      };
+    };
+    const ground = island.heightAt(shot.at.x, shot.at.y);
+    const near = { x: shot.at.x, y: shot.at.y + 260, z: ground + 140 };
+    const kart = { x: player.x, y: player.y, z: player.h ?? ground };
+    let eye: { x: number; y: number; z: number };
+    let look: { x: number; y: number; z: number };
+    const mix = (
+      a: { x: number; y: number; z: number },
+      b: { x: number; y: number; z: number },
+      u: number
+    ) => ({
+      x: a.x + (b.x - a.x) * u,
+      y: a.y + (b.y - a.y) * u,
+      z: a.z + (b.z - a.z) * u,
+    });
+    const middle = { x: cx, y: cy, z: 0 };
+    if (t < 0.22) {
+      const u = smooth(t / 0.22);
+      eye = mix(near, orbit(0), u);
+      look = mix({ ...shot.at, z: ground + 80 }, middle, u);
+    } else if (t < 0.8) {
+      eye = orbit((t - 0.22) / 0.58);
+      look = middle;
+    } else {
+      const u = smooth((t - 0.8) / 0.2);
+      eye = mix(orbit(1), { x: kart.x, y: kart.y + 120, z: kart.z + 60 }, u);
+      look = mix(middle, kart, u);
+    }
+    camera.position.set(eye.x, -eye.y, eye.z);
+    this.lookTarget.set(look.x, -look.y, look.z);
+    camera.up.set(0, 0, 1);
+    camera.lookAt(this.lookTarget);
+    this.cameraFov("cinema");
+    return true;
   }
 
   /** The bosses open (their zone's 3 challenges in bronze: BossService.unlocked) */
@@ -5460,7 +5678,7 @@ export class HubService implements HubDebugHost {
     rules: Rules,
     together: { setup: RaceSetup; me: string; host: boolean } | null,
     arena: HubArena | null,
-    boss: { arena: BossArena; info: BossInfo; hp: number } | null = null
+    boss: { arena: BossArena; info: FightInfo; hp: number } | null = null
   ): Promise<boolean> {
     if (boss) {
       course = bossCourse(boss.arena);
@@ -5797,6 +6015,14 @@ export class HubService implements HubDebugHost {
         const wukong = race.wukong;
         if (race.foe instanceof SandSerpent) {
           this.serpentView = new SerpentView(scene, race.foe, (x, y) =>
+            island.heightAt(x, y)
+          );
+        } else if (race.foe instanceof Guardian) {
+          this.guardianView = new GuardianView(scene, race.foe, (x, y) =>
+            island.heightAt(x, y)
+          );
+        } else if (race.foe instanceof TargetRange) {
+          this.rangeView = new RangeView(scene, race.foe, (x, y) =>
             island.heightAt(x, y)
           );
         } else if (wukong && wukongModels) {
@@ -6152,6 +6378,10 @@ export class HubService implements HubDebugHost {
     this.hearts = null;
     this.serpentView?.dispose();
     this.serpentView = null;
+    this.guardianView?.dispose();
+    this.guardianView = null;
+    this.rangeView?.dispose();
+    this.rangeView = null;
     this.wukongView?.dispose();
     this.wukongView = null;
     const player = this.player;
@@ -6394,6 +6624,11 @@ export class HubService implements HubDebugHost {
         if (this.race instanceof HubBossFight) {
           if (this.race.foe instanceof SandSerpent) {
             this.serpentSounds(events as SerpentEvents);
+          } else if (
+            this.race.foe instanceof Guardian ||
+            this.race.foe instanceof TargetRange
+          ) {
+            this.preludeSounds(events as GuardianEvents & RangeEvents);
           } else if (this.race.wukong) {
             this.wukongMoves(events as WukongEvents);
           }
@@ -6422,6 +6657,51 @@ export class HubService implements HubDebugHost {
     //   (a magic pop)
     // - events.rock (the kart hit) and a parry (WukongBody.parriedAt): their own later
     void events;
+  }
+
+  /**
+   * The prelude's fights heard (the serpent's sounds, serpent-sounds.ts: no new ones):
+   * the Guardian's rumble as it gathers, its fists' blast, its rocks, its charge's
+   * blow; the range's cannon, its balls landing
+   */
+  private preludeSounds(events: GuardianEvents & RangeEvents) {
+    const race = this.race;
+    if (!(race instanceof HubBossFight) || this.silent) {
+      return;
+    }
+    const player = race.player;
+    const foe = race.foe;
+    const heard = (kind: SerpentSoundKind, at: { x: number; y: number }) => {
+      const volume = Math.max(
+        0.35,
+        itemVolume(at.x - player.x, at.y - player.y)
+      );
+      this.audio.synth((ctx, out) => playSerpentSound(kind, ctx, out, volume));
+    };
+    if (foe instanceof Guardian) {
+      if (events.windup || events.phaseUp) {
+        heard("rumble", foe);
+      }
+      if (events.slammed || events.crashed) {
+        heard("emerge", foe);
+      }
+      if (events.thrown || events.landed) {
+        heard("rocks", foe);
+      }
+      if (events.stomped) {
+        heard("dive", foe);
+      }
+      if (events.heavy) {
+        heard("bite", player);
+      }
+    } else if (foe instanceof TargetRange) {
+      if (events.fired) {
+        heard("rocks", foe.cannon);
+      }
+      if (events.landed) {
+        heard("dive", player);
+      }
+    }
   }
 
   /**
@@ -6637,7 +6917,13 @@ export class HubService implements HubDebugHost {
         ? {
             onHit: (racer: Racer, now: number) =>
               race.playerHit(now, racer.flipAt === now),
-            draw: () => drawBossPower(race.boss),
+            // (the fight's own now: the prelude's range, missiles then shields)
+            draw: () =>
+              drawBossPower(
+                race.boss,
+                Math.random,
+                race.foe.powers?.() ?? null
+              ),
           }
         : {}),
       // (a battle: a hit takes a heart; "crazy" objects: attacks only)
@@ -6858,6 +7144,8 @@ export class HubService implements HubDebugHost {
     this.powers?.render(now);
     this.volcano?.render(now);
     this.serpentView?.render(now);
+    this.guardianView?.render(now);
+    this.rangeView?.render(now);
     this.wukongView?.render(now, this.camera?.position ?? null);
     const player = this.player;
     const walls = this.features?.antiGravity() ?? null;

@@ -12,7 +12,7 @@ import { LowPolyBuilder, Vec } from "../../world/lowpoly";
 import { litByHub } from "../hub-light";
 import type { IslandStrip } from "../hub-platforms";
 import {
-  COURSES,
+  DRAWN_COURSES,
   CourseGate,
   DriftCourse,
   JumpCourse,
@@ -65,7 +65,7 @@ type HeightAt = (x: number, y: number) => number;
 /** Les rampes des sauts, pour le sol du kart (hub-platforms.ts : `launch` à leur bord) */
 export function challengeRamps(): IslandStrip[] {
   const ramps: IslandStrip[] = [];
-  for (const courses of Object.values(COURSES)) {
+  for (const courses of Object.values(DRAWN_COURSES)) {
     const ramp = courses?.jump?.ramp;
     if (ramp) {
       ramps.push({
@@ -121,7 +121,7 @@ export class HubChallengeCourses {
       forceSinglePass: true,
       fog: false,
     });
-    for (const [region, courses] of Object.entries(COURSES)) {
+    for (const [region, courses] of Object.entries(DRAWN_COURSES)) {
       if (courses?.drift) {
         this.add(`drift-${region}`, courses.drift.gates, (b, h) =>
           driftGates(b, courses.drift!, h)

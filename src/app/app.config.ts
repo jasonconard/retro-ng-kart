@@ -15,6 +15,7 @@ import {
 import { firstValueFrom } from "rxjs";
 import { routes } from "./app.routes";
 import { InitService } from "./engine/services/init.service";
+import { initPrelude } from "./engine/hub/prelude/prelude-catalog";
 
 // Zoneless (Angular's default): change detection runs on signal changes and template
 // events only, never because of the game loop's requestAnimationFrame or timers.
@@ -28,6 +29,9 @@ export const appConfig: ApplicationConfig = {
       withViewTransitions({ skipInitialTransition: true })
     ),
     provideHttpClient(),
+    // The prelude's save made before any other is written (a new player told from
+    // one of before the prelude by the saves already there: prelude-catalog.ts)
+    provideAppInitializer(() => initPrelude()),
     // Drivers and circuit loaded before the first page
     provideAppInitializer(() => firstValueFrom(inject(InitService).initData())),
     // Installable and playable offline (PWA): the service worker, built for

@@ -15,7 +15,7 @@ import {
   BossId,
   FORMER_BOSS_ZONES,
   bossChallengeProgress,
-  bossInfo,
+  islandBoss,
   bossUnlocked,
   legacyBossUnlocked,
 } from "./boss-catalog";
@@ -135,7 +135,7 @@ export class BossService {
    * time kept. Null: no such boss
    */
   defeated(id: string, time: number): BossReward | null {
-    const boss = bossInfo(id);
+    const boss = islandBoss(id);
     if (!boss) {
       return null;
     }
@@ -163,7 +163,7 @@ export class BossService {
   /** Bosses just opened: their notice (« Un boss vous attend… »), kept as told */
   private announce(ids: BossId[]) {
     for (const id of ids) {
-      const boss = bossInfo(id);
+      const boss = islandBoss(id);
       if (!boss || this.save().beaten.includes(id)) {
         continue;
       }

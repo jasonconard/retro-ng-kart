@@ -229,6 +229,43 @@ export const FR = {
   "ch.detailDone": "parcours fini",
   "ch.detailTries": "Essais : {list}",
   "ch.reward": "{name} : +{n} pièces",
+
+  // ---- The prelude's island (engine/hub/prelude: the mentor, the lessons) ----
+  "prelude.mentor": "Tante Rustine",
+  "prelude.drive.1":
+    "Bienvenue dans la cuvette ! Moi c'est Rustine, je répare les karts… et les pilotes.",
+  "prelude.drive.2":
+    "Le tunnel vers la grande île est fermé. Le Gardien n'ouvre qu'aux vrais pilotes !",
+  "prelude.drive.3":
+    "Première leçon : les cônes à l'est. Freine avant le virage, dérape dedans !",
+  "prelude.jump.1":
+    "Joli drift ! Les étincelles bleues puis rouges, c'est ton mini-turbo.",
+  "prelude.jump.2":
+    "Deuxième leçon : le tremplin au sud. Une figure au décollage, vise les cibles !",
+  "prelude.items.1":
+    "Tu voles comme une mouette ! Reste les objets : le stand de tir au nord.",
+  "prelude.items.2":
+    "Casse une boîte, lance tes missiles sur les cibles, garde un bouclier pour les boulets.",
+  "prelude.guardian.1":
+    "Voilà ton permis missile débutant ! L'école d'armes t'attend au premier village.",
+  "prelude.guardian.2":
+    "Le Gardien dort devant le tunnel, au nord-est. Dérape pour l'esquiver, frappe quand il titube !",
+  "prelude.tunnel.1":
+    "Tu as battu le Gardien ! Le tunnel est ouvert : file sous la mer, la grande île t'attend.",
+  "prelude.done.1":
+    "Reviens quand tu veux ! Les cônes, le tremplin et le stand restent là.",
+  "prelude.lesson.drift": "Leçon 1 · Conduite et drift",
+  "prelude.lesson.jump": "Leçon 2 · Saut et figures",
+  "prelude.lockedMap": "Termine le prélude pour quitter la cuvette",
+  "prelude.gateShut":
+    "Le tunnel est fermé : le Gardien de la cuvette le garde.",
+  "prelude.gateOpen": "Le tunnel est ouvert !",
+  "prelude.permit": "Permis missile débutant",
+  "prelude.adventure": "L'aventure commence !",
+  "prelude.adventureSub": "La grande île · toute la carte est dévoilée",
+  "prelude.belvedere": "Belvédère",
+  "prelude.onlineFight":
+    "Combat du prélude : hors d'une partie en ligne seulement",
 } as const;
 
 export type TextKey = keyof typeof FR;

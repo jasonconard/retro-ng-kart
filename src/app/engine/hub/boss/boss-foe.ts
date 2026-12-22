@@ -1,4 +1,5 @@
 import { Point } from "../../models/point";
+import type { PowerId } from "../../models/power";
 
 /**
  * What every boss of the island is to its fight (hub-boss.ts) and to the objects
@@ -103,6 +104,16 @@ export interface BossFoe {
   bubble(now: number): string | null;
   /** Its marks on the radar now */
   radarMarks(now: number): BossRadarMarks;
+  /**
+   * What its boxes give now, each with its weight (the prelude's range: missiles,
+   * then shields); none or null: its BossInfo's
+   */
+  powers?(): readonly { power: PowerId; weight: number }[] | null;
+  /**
+   * Its blow (`rock`) did not hurt the kart (a shield took it: the prelude's range
+   * counts it). True: counted
+   */
+  parried?(now: number): boolean;
 }
 
 /** The phase (0..) of a boss's health share, its notches (the second phase's first) */

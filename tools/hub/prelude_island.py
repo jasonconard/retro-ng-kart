@@ -742,7 +742,8 @@ def lessons(h, cell):
         gates.append({"x": round(x), "y": round(y), "z": z(x, y),
                       "rotation": round(_rot(tx, ty)), "half": DRIFT_HALF})
     a0 = -math.pi / 2
-    sx, sy = cx + rx * math.cos(a0) - 150, cy + ry * math.sin(a0)
+    # (le départ : le haut de la boucle, entre la dernière porte et la première)
+    sx, sy = cx + rx * math.cos(a0), cy + ry * math.sin(a0)
     drift = {"start": {"x": round(sx), "y": round(sy), "rotation": 90}, "gates": gates}
     fx, fy = JUMP_FOOT
     bx = fx + RAMP_LENGTH

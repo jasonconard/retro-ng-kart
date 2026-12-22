@@ -228,4 +228,38 @@ export const EN: Record<TextKey, string> = {
   "ch.detailDone": "course finished",
   "ch.detailTries": "Tries: {list}",
   "ch.reward": "{name}: +{n} coins",
+
+  "prelude.mentor": "Aunt Patch",
+  "prelude.drive.1":
+    "Welcome to the basin! I'm Patch, I fix karts… and drivers.",
+  "prelude.drive.2":
+    "The tunnel to the big island is shut. The Guardian only opens it for real drivers!",
+  "prelude.drive.3":
+    "First lesson: the cones to the east. Brake before the turn, drift through it!",
+  "prelude.jump.1":
+    "Nice drift! Blue sparks then red ones: that's your mini-turbo.",
+  "prelude.jump.2":
+    "Second lesson: the ramp to the south. A trick at takeoff, aim for the targets!",
+  "prelude.items.1":
+    "You fly like a seagull! Items are left: the shooting range to the north.",
+  "prelude.items.2":
+    "Break a box, fire your missiles at the targets, keep a shield for the cannonballs.",
+  "prelude.guardian.1":
+    "Here's your beginner missile permit! The weapons school waits in the first village.",
+  "prelude.guardian.2":
+    "The Guardian sleeps by the tunnel, to the north-east. Drift to dodge it, strike when it staggers!",
+  "prelude.tunnel.1":
+    "You beat the Guardian! The tunnel is open: dash under the sea, the big island awaits.",
+  "prelude.done.1":
+    "Come back any time! The cones, the ramp and the range stay here.",
+  "prelude.lesson.drift": "Lesson 1 · Driving and drifting",
+  "prelude.lesson.jump": "Lesson 2 · Jumps and tricks",
+  "prelude.lockedMap": "Finish the prelude to leave the basin",
+  "prelude.gateShut": "The tunnel is shut: the Basin Guardian keeps it.",
+  "prelude.gateOpen": "The tunnel is open!",
+  "prelude.permit": "Beginner missile permit",
+  "prelude.adventure": "The adventure begins!",
+  "prelude.adventureSub": "The big island · the whole map revealed",
+  "prelude.belvedere": "Belvedere",
+  "prelude.onlineFight": "Prelude fight: only outside an online game",
 };
