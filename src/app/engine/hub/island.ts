@@ -206,6 +206,11 @@ export interface IslandInfo {
   platforms?: IslandPlatform[];
   /** The decks along curved lines (hub-platforms.ts, hub-decks.ts, tools/hub/decks.py) */
   decks?: IslandDeck[];
+  /**
+   * The great halls under a roof (the robot factory's: tools/hub/robot_factory.py):
+   * x0, y0, x1, y1 (map px); no rain nor snow in them, no cinema camera
+   */
+  halls?: [number, number, number, number][];
   /** The boost pads on the long roads (hub-boost.ts, tools/hub/boost_pads.py) */
   boostPads?: [number, number, number, number, number][];
   /**
@@ -1013,6 +1018,8 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   // the blast furnace's plinth here)
   lavaworks: 20,
   lavaprop: [15.5, 9.5],
+  // (l'usine de robots : ses pièces, SOLID_VARIANTS, un mur ici)
+  usineprop: [20, 4],
   // (the hint steles by the roads: their plinth, hub-props.ts HINT_STELE)
   hintstele: [5.5, 2.5],
   // (Wukong's bamboo grove: its variants' own, SOLID_VARIANTS, the ruined shrine here)
@@ -1620,6 +1627,22 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
     ],
     16: 3.4,
     32: 1.2,
+  },
+  // (l'usine de robots, hub-props.ts USINE : un mur (épaissi : un kart lancé ne le
+  // traverse pas), la porte ouverte (on passe dessous), une colonne, le toit et le pont
+  // roulant loin au-dessus (rien), les deux pieds du portique de scan (le tablier passe
+  // entre eux), une section de la chaîne de montage)
+  usineprop: {
+    1: [20, 4],
+    2: 0,
+    4: [[0, -1.5, 2.5, 2]],
+    8: 0,
+    16: 0,
+    32: [
+      [-40, 0, 2.5, 3.5],
+      [40, 0, 2.5, 3.5],
+    ],
+    64: [20, 5],
   },
   // (Wukong's bamboo grove, hub-props.ts BAMBOO_GROVE: a giant clump's canes, a
   // perch's cane (its root mound brushed by), the ruined shrine's plinth and steps, its

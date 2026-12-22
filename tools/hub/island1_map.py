@@ -80,6 +80,7 @@ import tundra_biome
 import basalt_biome
 import sandstone_biome
 import prelude_island
+import robot_factory
 from bamboo_grove import decal as grove_decal, light as grove_light, plan as plan_grove
 from hint_steles import place_hint_steles
 from dino_egg import place_dino_egg
@@ -1590,7 +1591,11 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               # (the sandstone pillars' needles, towers and stumps, arch and claws,
               # Huangshan pines, boulders, fences: variants; its golden monkeys and
               # gorals, sandstone_biome.py)
-              "sandstoneprop", "goldmonkey", "goral"]
+              "sandstoneprop", "goldmonkey", "goral",
+              # (l'usine de robots : les murs, la porte, les colonnes, les travées du
+              # toit, les ponts roulants, le portique de scan, la chaîne de montage :
+              # variantes, robot_factory.py)
+              "usineprop"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -1637,7 +1642,10 @@ LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cables
                   "alpinesite",
                   # (Lava Works' stacks, blast furnace and gantry crane over the
                   # crater's rim, LANDMARK_VARIANTS)
-                  "lavaworks"]
+                  "lavaworks",
+                  # (la halle de l'usine de robots : ses murs, sa porte et son toit,
+                  # LANDMARK_VARIANTS ; robot_factory.py)
+                  "usineprop"]
 # (of those drawn in variants, the ones of which only some variants stand out: those
 # variants' bits (of their hue), the others left to the props' range)
 LANDMARK_VARIANTS = {"orbitpad": 1, "tourplace": 1, "soupprop": 1, "castlekeep": 1,
@@ -1657,7 +1665,10 @@ LANDMARK_VARIANTS = {"orbitpad": 1, "tourplace": 1, "soupprop": 1, "castlekeep":
                      # (alpine_north.py HERMITAGE, BELFRY, WATCHTOWER)
                      "alpinesite": 1 | 2 | 8,
                      # (sandstone_biome.py NEEDLE, TOWER, ARCH, CLAW)
-                     "sandstoneprop": 1 | 2 | 8 | 16}
+                     "sandstoneprop": 1 | 2 | 8 | 16,
+                     # (robot_factory.py : les murs, la porte, le toit ; hub-props.ts
+                     # USINE)
+                     "usineprop": 1 | 2 | 8}
 # The buildings' footprints: half width (model x), half depth (model y), model units
 # (as the engine's SOLID_PROPS); a model's front faces its +y
 FOOTPRINTS = {"tower": (22, 22), "tower2": (20, 20), "block": (26, 18),
@@ -4138,6 +4149,23 @@ def export(data, out_dir, holes=()):
     tunnels = tunnels + pre["tunnels"]
     boss_arenas = boss_arenas + pre["arenas"]
     npcs = npcs + [pre["npc"]]
+    # L'usine de robots (robot_factory.py : la grande halle au nord de la base
+    # Tharsis, son circuit intégré en huit, son tablier sur pilotis, son décor ; en
+    # dernier, rien d'autre ne bouge que la halle, sa porte et son bout de route) ; le
+    # site de sa course sur sa ligne de départ (island.json seulement : SITES garde
+    # l'ancien point, ses routes et ses panneaux)
+    usine = robot_factory.build(fin, hq, attrs, biomes, props, PROP_TYPES, names,
+                                all_roads, CELL, HEIGHT_UNIT, SEED + 9700)
+    hq, attrs, biomes, props = (usine[k] for k in ("hq", "attrs", "biomes", "props"))
+    for pts, half, style in usine["ways"]:
+        all_roads.append(pts)
+        road_halves.append(half)
+        road_styles.append(style)
+    decks = decks + usine["decks"]
+    circuit_roads = circuit_roads + usine["map"]
+    approaches = approaches + [usine["door"]]
+    listed_sites = [usine["site"] if s["id"] == robot_factory.ID else s
+                    for s in listed_sites]
     rcols, rrows = cols // REGION, rows // REGION
     for ry in range(rrows):
         for rx in range(rcols):
@@ -4205,6 +4233,8 @@ def export(data, out_dir, holes=()):
          for c in CIRCUITS] + [gorge_decal(SEED + 3200)] + lava_decals(SEED + 8000) +
         [lava_arch_decal(SEED + 8200), lava_tower_decal(SEED + 8300)] +
         farm_decals(fin) +
+        # (l'usine de robots : sa ligne de départ et sa grille, robot_factory.py)
+        [robot_factory.decal()] +
         # (Wukong's bamboo grove's moss and forest floor, bamboo_grove.py: last)
         ([grove_decal(wukong_grove, SEED + 9102, TRAIL_HALF, TRAIL_COLOR)] if wukong_grove else []), out_dir)
     # The boost pads on the long empty roads' straights (last: nothing else moves;
@@ -4295,6 +4325,9 @@ def export(data, out_dir, holes=()):
         # half their width, their rails' stretches, their piers' feet (decks.py,
         # hub-platforms.ts, hub-decks.ts)
         "decks": decks,
+        # (les grandes halles sous un toit : pas de pluie, pas de caméra de cinéma ;
+        # robot_factory.py)
+        "halls": [[int(v) for v in robot_factory.HALL]],
         # The raised arenas' towers (Toit Néon's): their middle, their deck's reach
         # (px, a square) and the ground round them (px), left out of the coarse relief
         # (chunks.ts: a coarse facet would carry the deck's walls far out, hiding the
@@ -4339,7 +4372,7 @@ def export(data, out_dir, holes=()):
     # ladles, the spouts, the chimney's bombs: lava_hazards.py, another group)
     write_features(out_dir, heights=fin["h"], cell=CELL, roads=feature_roads,
                    more=[gorge_group, lava_tower_group(hq * HEIGHT_UNIT, CELL),
-                         lava_hazards_group()])
+                         lava_hazards_group(), robot_factory.group()])
     # (the circuits raced on the island itself, under a dome: their race in the
     # island's frame, races.json, circuit_races.py)
     write_races(out_dir)

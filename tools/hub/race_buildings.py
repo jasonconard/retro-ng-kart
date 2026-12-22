@@ -32,6 +32,10 @@ import numpy as np
 
 #: The races held indoors: their building's prop type, its scale (%)
 BUILDINGS = {
+    # (l'ancien bâtiment de l'usine : toujours posé ici, son sol aplani et ses
+    # cellules prises comme avant (les décors de la base Tharsis tirés au hasard en
+    # dépendent : rien ne bouge ailleurs), puis retiré par robot_factory.py, qui
+    # bâtit la grande halle au nord-est)
     "robot-factory": ("factory", 160),
     "toxic-lab": ("toxiclab", 165),
     "orbital-station": ("launchbase", 155),
