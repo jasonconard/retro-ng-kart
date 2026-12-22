@@ -466,6 +466,177 @@ def places(props, prop_types, h, fin, cell):
     return kept + new, spots
 
 
+
+# ---- Le jardin de l'Oratoire : un chemin de dalles, un bassin aux carpes, un pont ----
+
+#: Les dalles (`bamboogrove` 128 : trois pierres plates) : le chemin du sentier de la
+#: clairière (trails.py, son point le plus proche) à l'Oratoire du Roi singe, par un
+#: point de passage (px) ; une pièce tous les GARDEN_STEP px, son échelle (%), pas à
+#: moins de GARDEN_END px du bord de la plateforme de l'Oratoire
+SLABS = 128
+GARDEN_FROM = (3954, 4738)
+GARDEN_VIA = (4040, 4640)
+GARDEN_STEP = 15
+GARDEN_SLAB_SCALE = 100
+GARDEN_END = 10
+#: Le bassin aux carpes sur le chemin : où il est (part du chemin), ses demi-axes (px :
+#: en travers du chemin, le long), son eau sous le sol le plus bas (px), ses rives
+#: (cellules de fondu) ; le petit pont de bois qui l'enjambe (échelle %, travées) ; ses
+#: nénuphars, ses carpes
+POND_AT = 0.42
+POND_HALF = (78, 23)
+POND_DROP = 2.5
+POND_BANK = 2
+POND_BRIDGE = ("bridgewood", 75, 3)
+#: Son tablier : tant de px au-dessus de l'eau (le sol d'avant, à peu près) ; ses
+#: abords rendus au sol d'avant sur tant de px ; sa demi-largeur (px)
+POND_DECK = 2.5
+POND_RAMP = 40
+BRIDGE_HALF_WIDTH = 20
+POND_LILIES = 3
+POND_FISH = 2
+#: Les plantes enlevées le long du chemin et autour du bassin (px)
+GARDEN_CLEAR = 16
+
+
+def _garden_line(place_at, platform):
+    """Le chemin de dalles : ses points (px), tous les ~4 px, du sentier au bord de la
+    plateforme de l'Oratoire"""
+    (ax, ay), (mx, my) = GARDEN_FROM, GARDEN_VIA
+    ox, oy = place_at
+    d = math.hypot(ox - mx, oy - my)
+    ex, ey = ox - (ox - mx) / d * (platform + GARDEN_END), \
+        oy - (oy - my) / d * (platform + GARDEN_END)
+    pts = []
+    for t in np.linspace(0, 1, 160):
+        # (une courbe de Bézier par le point de passage : le chemin serpente un peu)
+        x = (1 - t) ** 2 * ax + 2 * (1 - t) * t * mx + t * t * ex
+        y = (1 - t) ** 2 * ay + 2 * (1 - t) * t * my + t * t * ey
+        pts.append((x, y))
+    return pts
+
+
+def garden(props, prop_types, h, fin, cell):
+    """Le jardin de l'Oratoire posé : le bassin creusé (son eau dans `h` à sa surface,
+    `h` changé sur place), le pont, les dalles, les nénuphars et les carpes. Les
+    décors, les cellules du bassin (bool), celles sous le tablier du pont (bool) et la
+    surface du bassin (px)"""
+    place = next(p for p in PLACES if p["id"] == "bambou-oratoire")
+    line = _garden_line(place["at"], place["platform"])
+    lengths = np.concatenate([[0], np.cumsum([math.hypot(x1 - x0, y1 - y0) for (x0, y0),
+                                              (x1, y1) in zip(line, line[1:])])])
+    total = lengths[-1]
+
+    def at_s(s):
+        k = int(np.clip(np.searchsorted(lengths, s), 1, len(line) - 1))
+        (x0, y0), (x1, y1) = line[k - 1], line[k]
+        f = (s - lengths[k - 1]) / max(1e-6, lengths[k] - lengths[k - 1])
+        return x0 + (x1 - x0) * f, y0 + (y1 - y0) * f, (x1 - x0), (y1 - y0)
+
+    # Le bassin : une ellipse en travers du chemin, à POND_AT de sa longueur
+    cx, cy, tx, ty = at_s(total * POND_AT)
+    n = math.hypot(tx, ty)
+    ux, uy = tx / n, ty / n
+    across, along = POND_HALF
+    rows, cols = h.shape
+    reach = int((across + POND_BANK * cell) / cell) + 3
+    j0, j1 = int(cy / cell) - reach, int(cy / cell) + reach + 1
+    i0, i1 = int(cx / cell) - reach, int(cx / cell) + reach + 1
+    jj, ii = np.mgrid[j0:j1, i0:i1]
+    dx, dy = ii * cell - cx, jj * cell - cy
+    u = dx * ux + dy * uy
+    v = -dx * uy + dy * ux
+    # (son bord un peu ondulé : un haricot, pas une ellipse parfaite)
+    ang = np.arctan2(u / along, v / across)
+    rr = np.hypot(u / along, v / across) / (1 + 0.12 * np.cos(2 * ang + 0.7))
+    wet = rr <= 1.0
+    sub = h[j0:j1, i0:i1]
+    level = float(sub[wet].min()) - POND_DROP
+    # (ses rives : le sol descend jusqu'à l'eau sur POND_BANK cellules ; la terre seule)
+    edge = np.clip((rr - 1.0) * min(across, along) / (POND_BANK * cell), 0, 1)
+    bank = ~wet & (edge < 1)
+    w = 1 - edge * edge * (3 - 2 * edge)
+    sub[bank] = sub[bank] + w[bank] * (level + 2.0 - sub[bank]).clip(max=0)
+    # (le pont posé à plat, POND_DECK au-dessus de l'eau : son tablier, les points du
+    # bassin sous lui, à sa hauteur (bridges.lay_walkway, l'eau dessinée dessous) ;
+    # sous ses bouts le sol à sa hauteur, puis rendu peu à peu au sol d'avant, sur sa
+    # largeur)
+    _, b_scale, b_spans = POND_BRIDGE
+    b_half = 24 * b_scale / 100 * b_spans / 2
+    deck_h = level + POND_DECK
+    across_deck = np.abs(v) < BRIDGE_HALF_WIDTH
+    out = np.clip((np.abs(u) - b_half - 8) / POND_RAMP, 0, 1)
+    out = out * out * (3 - 2 * out)
+    under = ~wet & across_deck & (out < 1)
+    sub[under] = deck_h + (sub[under] - deck_h) * out[under]
+    deck_sub = wet & across_deck & (np.abs(u) <= b_half + 8)
+    sub[wet] = level
+    sub[deck_sub] = deck_h
+    pond = np.zeros(h.shape, bool)
+    pond[j0:j1, i0:i1] = wet
+    deck = np.zeros(h.shape, bool)
+    deck[j0:j1, i0:i1] = deck_sub
+    new = []
+
+    def piece(name, variant, x, y, scale, rot):
+        p = [prop_types.index(name), int(round(x)), int(round(y)), int(scale),
+             int(round(rot)) % 360]
+        if variant:
+            p.append(variant)
+        new.append(p)
+
+    # Le pont : le long du chemin, au milieu du bassin, en travées bout à bout (le
+    # pont de bois long de 24 px à l'échelle 100, sa longueur selon son y : le tour
+    # de bridges.py)
+    name, scale, spans = POND_BRIDGE
+    span = 24 * scale / 100
+    for k in range(spans):
+        o = (k - (spans - 1) / 2) * span
+        piece(name, 0, cx + ux * o, cy + uy * o, scale,
+              math.degrees(math.atan2(-ux, -uy)))
+    # Les dalles : tout le long, hors du bassin et de ses rives
+    s = GARDEN_STEP * 0.5
+    slabs = 0
+    while s < total:
+        x, y, tx, ty = at_s(s)
+        j, i = int(round(y / cell)), int(round(x / cell))
+        uu = (x - cx) * ux + (y - cy) * uy
+        if abs(uu) > along + 14:
+            piece("bamboogrove", SLABS, x, y, GARDEN_SLAB_SCALE,
+                  math.degrees(math.atan2(-ty, tx)) + (slabs % 3) * 23)
+            slabs += 1
+        s += GARDEN_STEP
+    # Les nénuphars et les carpes : dans le bassin, de part et d'autre du pont
+    for k in range(POND_LILIES):
+        side = 1 if k % 2 == 0 else -1
+        vv = side * across * (0.45 + 0.2 * (k // 2))
+        piece("lilypads", 0, cx - uy * vv + ux * (k - 1) * 5,
+              cy + ux * vv + uy * (k - 1) * 5, 70 + 10 * k, 40 * k)
+    for k in range(POND_FISH):
+        side = -1 if k % 2 == 0 else 1
+        vv = side * across * 0.55
+        piece("fish", 0, cx - uy * vv, cy + ux * vv, 80, 90 * k)
+
+    # Les plantes enlevées le long du chemin et autour du bassin
+    plants = {prop_types.index(t) for t in PLANTS if t in prop_types}
+    path = np.array(line)
+
+    def cleared(p):
+        if p[0] not in plants:
+            return False
+        if np.min(np.hypot(path[:, 0] - p[1], path[:, 1] - p[2])) < GARDEN_CLEAR:
+            return True
+        ddx, ddy = p[1] - cx, p[2] - cy
+        uu, vv = ddx * ux + ddy * uy, -ddx * uy + ddy * ux
+        return math.hypot(uu / (along + GARDEN_CLEAR), vv / (across + GARDEN_CLEAR)) < 1.15
+
+    kept = [p for p in props if not cleared(p)]
+    print("bamboo biome: the Oratoire's garden: %d slabs along %.0f px, its carp pond "
+          "%d cells at %.1f px (%d, %d), a bridge; %d plants cleared" % (
+              slabs, total, int(wet.sum()), level, cx, cy, len(props) - len(kept)))
+    return kept + new, pond, deck, level
+
+
 # ---- Ses animaux ----
 
 #: Les pandas roux : une grille (px), la part gardée, dans le sous-bois (px de la

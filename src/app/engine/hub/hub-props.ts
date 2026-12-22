@@ -205,7 +205,7 @@ const SWAY: Record<string, Sway> = {
     bend: 5,
     leaves: 1,
     height: 50,
-    still: 2 | 4 | 8 | 16 | 32 | 64,
+    still: 2 | 4 | 8 | 16 | 32 | 64 | 128,
   },
 };
 
@@ -20444,7 +20444,8 @@ export const MARS_BASE = {
  * of the clearing's wall, sagging `garland.sag`, `garland.count` lanterns hung from it;
  * bamboo_grove.py stretches it to fit by its scale) and a lantern post (`post`: a
  * bamboo pole, its arm toward +y, a lantern hung from it: by the trail, before the
- * shrine). A lantern (`lampion`) ~3.6 wide, ~7 high with its string and tassel (~5 x
+ * shrine); des dalles (`slabs` : trois pierres plates à fleur du sol, ~8 de long, le
+ * chemin de l'Oratoire du Roi singe, bamboo_biome.py garden). A lantern (`lampion`) ~3.6 wide, ~7 high with its string and tassel (~5 x
  * 10 px: a festival lantern read from the kart's camera), its middle `lampion.glow`
  * under the point it hangs from (its halo at night: hub-lampion-halos.ts); their light
  * on the ground at night the island's glow map
@@ -20458,6 +20459,7 @@ export const BAMBOO_GROVE = {
     shoots: 16,
     garland: 32,
     post: 64,
+    slabs: 128,
   },
   giantTop: 50,
   perchTop: 32,
@@ -31521,6 +31523,63 @@ function bambooGroveParts(b: LowPolyBuilder, part: PropPart) {
     );
     groveLampion(b, 0, arm, height - 0.6, GROVE_LAMPIONS[1]);
   });
+  part(bits.slabs, 1, 0, () => {
+    for (const [x, y, r, a, color] of GROVE_SLABS) {
+      groveSlab(b, x, y, r, a, color, false);
+    }
+  });
+}
+
+/** Les dalles d'un chemin (BAMBOO_GROVE slabs) : x, y, rayon, tour, couleur */
+const GROVE_SLABS: readonly (readonly [
+  number,
+  number,
+  number,
+  number,
+  string,
+])[] = [
+  [-4.6, 0.4, 2.7, 0.3, GROVE_STONE],
+  [0.2, -0.5, 3.1, 1.4, GROVE_STONE_DARK],
+  [4.8, 0.6, 2.5, 2.6, GROVE_STONE],
+];
+
+/**
+ * Une dalle de pierre plate : un pentagone irrégulier à 0,35 au-dessus du sol, ses
+ * bords descendus dans le sol (pas de couvercle dessous ; de loin, `far` : son dessus
+ * seul)
+ */
+function groveSlab(
+  b: LowPolyBuilder,
+  x: number,
+  y: number,
+  r: number,
+  a: number,
+  color: string,
+  far: boolean
+) {
+  const top = 0.35;
+  const pts = [1, 0.82, 0.95, 0.78, 0.9].map((k, i): Vec => {
+    const t = a + (i / 5) * Math.PI * 2;
+    return [x + Math.cos(t) * r * k, y + Math.sin(t) * r * k * 0.8, top];
+  });
+  for (let i = 1; i + 1 < pts.length; i++) {
+    b.tri(pts[0], pts[i], pts[i + 1], color);
+  }
+  if (far) {
+    return;
+  }
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i];
+    const q = pts[(i + 1) % pts.length];
+    quad(
+      b,
+      p,
+      q,
+      [x + (q[0] - x) * 1.08, y + (q[1] - y) * 1.08, -0.6],
+      [x + (p[0] - x) * 1.08, y + (p[1] - y) * 1.08, -0.6],
+      GROVE_STONE_DARK
+    );
+  }
 }
 
 /** A paper lantern seen afar (see groveLampion): its glowing paper, a box */
@@ -31591,6 +31650,11 @@ function farBambooGroveParts(b: LowPolyBuilder, part: PropPart) {
     const { height, arm } = BAMBOO_GROVE.post;
     b.prism([0, 0, 0], [0, 0, height], 0.5, 0.4, 3, GROVE_CANE);
     farLampion(b, 0, arm, height - 0.6, GROVE_LAMPIONS[1]);
+  });
+  part(bits.slabs, 1, 0, () => {
+    for (const [x, y, r, a, color] of GROVE_SLABS) {
+      groveSlab(b, x, y, r, a, color, true);
+    }
   });
 }
 

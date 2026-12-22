@@ -60,7 +60,7 @@ from lava_track import (decals as lava_decals, lay_bed as lay_lava_bed,
 from lava_tower import (decal as lava_tower_decal, dress as dress_lava_tower,
                         group as lava_tower_group, lay as lay_lava_tower,
                         ribbons as lava_tower_ribbons)
-from bridges import BRIDGE_TYPES, lay_bridges, level_deck
+from bridges import BRIDGE_TYPES, lay_bridges, lay_walkway, level_deck
 from circuits import (CIRCUITS, decal_image, map_size, night_glow, raised_towers,
                       rune_spots, square_cells, start_px, stamp_circuits, track_px)
 from circuit_features import circuit_features, flatten_zones, write_features
@@ -4031,8 +4031,37 @@ def export(data, out_dir, holes=()):
         bamboo_h = hq * HEIGHT_UNIT
         props, bamboo_places = bamboo_biome.places(props, PROP_TYPES, bamboo_h, fin,
                                                    CELL)
+        # (the Oratoire's garden: a path of stepping stones, a carp pond dug across it,
+        # a footbridge; the pond's water, shore and shallows set in its window alone)
+        props, pond, pond_deck, _ = bamboo_biome.garden(props, PROP_TYPES, bamboo_h,
+                                                         fin, CELL)
         fin["h"] += bamboo_h - hq * HEIGHT_UNIT
         hq = np.round(bamboo_h / HEIGHT_UNIT).astype(np.int16)
+        if pond.any():
+            fin["water"] |= pond
+            ys, xs = np.nonzero(pond)
+            pad = 12
+            sub = (slice(ys.min() - pad, ys.max() + pad + 1),
+                   slice(xs.min() - pad, xs.max() + pad + 1))
+            local = {k: v[sub] for k, v in fin.items()
+                     if k in ("water", "deck", "quay", "bridge", "frozen") and
+                     isinstance(v, np.ndarray) and v.shape[:2] == hq.shape}
+            shore = shore.copy()
+            shore[sub] = shore_field(local)
+            a_sub = (attrs[sub] | np.where(pond[sub], A_WATER, 0)).astype(np.uint8)
+            wade = wade_levels(a_sub & ~np.uint8(0x0c), hq[sub] * HEIGHT_UNIT,
+                               fin["biome"][sub], names, None, A_WATER, A_BRIDGE,
+                               A_LAVA)
+            near_pond = ndimage.binary_dilation(pond[sub], iterations=pad // 2)
+            a_sub = np.where(near_pond, (a_sub & ~np.uint8(0x0c)) | wade_bits(wade),
+                             a_sub).astype(np.uint8)
+            attrs = attrs.copy()
+            attrs[sub] = a_sub
+            fin["attrs"][sub] |= np.where(pond[sub], A_WATER, 0).astype(np.uint8)
+            fin["wade"][sub] = np.where(near_pond, wade, fin["wade"][sub])
+            # (the footbridge's deck: water under a deck, as the bridges')
+            lay_walkway(fin, (A_WATER, A_BRIDGE), pond_deck, bamboo_h)
+            attrs[pond_deck] |= A_WATER | A_BRIDGE
         props = bamboo_biome.fauna(props, PROP_TYPES, attrs, bamboo_mask, wukong_grove,
                                    all_roads, CELL, SEED + 9204)
     # The tundra (tundra_biome.py: the north-east taiga's upper edge and the rock band

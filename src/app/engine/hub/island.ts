@@ -1624,8 +1624,17 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
   // (Wukong's bamboo grove, hub-props.ts BAMBOO_GROVE: a giant clump's canes, a
   // perch's cane (its root mound brushed by), the ruined shrine's plinth and steps, its
   // rubble's stump and drum; the young shoots and the garlands nothing (overhead), a
-  // lantern post its pole)
-  bamboogrove: { 1: 2.6, 2: 2.4, 4: [14, 12.5], 8: 3.4, 16: 0, 32: 0, 64: 0.6 },
+  // lantern post its pole; on roule sur les dalles du chemin de l'Oratoire)
+  bamboogrove: {
+    1: 2.6,
+    2: 2.4,
+    4: [14, 12.5],
+    8: 3.4,
+    16: 0,
+    32: 0,
+    64: 0.6,
+    128: 0,
+  },
   // (la toundra : on traverse les bouleaux nains, les bois et les linaigrettes ; le
   // rocher à lichens et la tente arrêtent le kart)
   tundraprop: { 1: 0, 2: 3.2, 4: 0, 8: 7.5, 16: 0 },
