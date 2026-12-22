@@ -24,7 +24,7 @@ import {
 } from "../../models/racer";
 import { ArenaGame, Rules } from "../../models/rules";
 import type { ArenaHudState } from "../../arena/arena-hud";
-import { bumpKarts } from "../../race/kart-bumps";
+import { ISLAND_KART_SIZE, bumpKarts } from "../../race/kart-bumps";
 import { Honker } from "../../race/honk-sound";
 import {
   PowerKey,
@@ -667,7 +667,8 @@ export class HubRace {
         if (this.honker.bumped(this.player, a, b, impulse, now)) {
           this.host.honk?.();
         }
-      }
+      },
+      ISLAND_KART_SIZE
     );
     this.items?.update(now);
     this.updateSlipstream(now);

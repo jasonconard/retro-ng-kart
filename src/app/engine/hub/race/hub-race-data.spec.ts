@@ -1,7 +1,7 @@
 import { BufferAttribute, Color, Object3D } from "three";
 import { Racer } from "../../models/racer";
 import { Driver } from "../../models/driver";
-import { bumpKarts } from "../../race/kart-bumps";
+import { ISLAND_KART_SIZE, bumpKarts } from "../../race/kart-bumps";
 import { gridPlaces } from "../../race/starting-grid";
 import {
   DOME_LOOK,
@@ -382,6 +382,24 @@ describe("bumpKarts", () => {
     expect(moves.get(light)).toBeLessThan(0);
     expect(moves.get(heavy)).toBeGreaterThan(0);
     expect(Math.abs(moves.get(light))).toBeGreaterThan(moves.get(heavy));
+  });
+
+  it("bumps the island's bigger karts from further away", () => {
+    const touching = (size?: number) => {
+      let touched = 0;
+      bumpKarts(
+        [kart(100, 100, 3), kart(104.5, 100, 3)],
+        () => false,
+        () => undefined,
+        () => touched++,
+        undefined,
+        undefined,
+        size
+      );
+      return touched;
+    };
+    expect(touching()).toBe(0);
+    expect(touching(ISLAND_KART_SIZE)).toBe(1);
   });
 
   it("leaves a kart carried by the magnet alone", () => {

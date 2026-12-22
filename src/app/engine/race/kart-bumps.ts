@@ -8,6 +8,12 @@ import { Racer } from "../models/racer";
 
 /** The player's sprite is drawn this far behind its position (map pixels) */
 export const PLAYER_SPRITE_BACK = 2;
+/**
+ * The 3D karts of the island over their sprites' size: at the island's scale (3.5 px
+ * a metre, an adult ~6 px), an adult stands ~1.8 kart, not 2.5 to 3. Their model
+ * (hub-kart3d.ts) and their bumps (bumpKarts' `size`) both follow it.
+ */
+export const ISLAND_KART_SIZE = 1.45;
 /** Bumps: mass per point of the weight stat, bounciness, push strength, its fading */
 const MASS_BASE = 1;
 const MASS_PER_WEIGHT = 0.3;
@@ -56,7 +62,8 @@ export function kartMass(racer: Racer): number {
  * of it (carried, falling); `push` moves a kart (never into a wall); `contact`: two
  * karts touching (the objects, the arena games); `apart`: two karts that can't touch
  * (the island's races: one over the other, on two levels of a track); `hit`: two
- * karts coming into each other, with the impulse (the player's honk).
+ * karts coming into each other, with the impulse (the player's honk); `size`: the
+ * karts drawn this much bigger than their sprites (the island's: ISLAND_KART_SIZE).
  */
 export function bumpKarts(
   racers: readonly Racer[],
@@ -64,7 +71,8 @@ export function bumpKarts(
   push: (racer: Racer, dx: number, dy: number) => void,
   contact?: (a: Racer, b: Racer) => void,
   apart?: (a: Racer, b: Racer) => boolean,
-  hit?: (a: Racer, b: Racer, impulse: number) => void
+  hit?: (a: Racer, b: Racer, impulse: number) => void,
+  size = 1
 ) {
   for (let i = 0; i < racers.length; i++) {
     for (let j = i + 1; j < racers.length; j++) {
@@ -91,7 +99,8 @@ export function bumpKarts(
         continue;
       }
       // The two hitboxes (ellipses) touch: the sum of their radii that way
-      const reach = hitRadius(a, dx, dy, dist) + hitRadius(b, dx, dy, dist);
+      const reach =
+        size * (hitRadius(a, dx, dy, dist) + hitRadius(b, dx, dy, dist));
       if (dist >= reach) {
         continue;
       }

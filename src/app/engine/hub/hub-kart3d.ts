@@ -14,6 +14,7 @@ import { hubNodes } from "./hub-node-materials";
 import { Kart3d, Kart3dLook } from "../kart3d/kart3d";
 import { DriftFx } from "../kart3d/drift-fx";
 import { Racer } from "../models/racer";
+import { ISLAND_KART_SIZE } from "../race/kart-bumps";
 
 /** The karts' lights: factors of the island's light (three's light units) */
 const AMBIENT_GAIN = 2.2;
@@ -65,8 +66,8 @@ export function lanternGlowAt(x: number, y: number): number {
  * road as drawn
  */
 const WHEEL_LINE = 0.3;
-/** A touch larger than the hitbox: as big on screen as the sprite was */
-const SIZE = 1.1;
+/** A touch larger than the hitbox, at the island's scale (kart-bumps.ts) */
+const SIZE = 1.1 * ISLAND_KART_SIZE;
 
 /** The kart's sprite is drawn this far behind its foot (map px, as the hub draws it) */
 export const SPRITE_BACK = 2;
