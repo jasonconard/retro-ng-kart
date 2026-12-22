@@ -179,6 +179,9 @@ LOOK = {
     "edge": (92, 255, 122),
     "edge_core": (220, 255, 226),
     "chevron": (150, 255, 160),
+    # (au pied, les plaques fondues dans le sol de la fosse, chunks.ts PIT_FLOOR, sur le
+    # quart de tube et un peu au-dessus : plus de sol clair au pied de la paroi)
+    "foot": ((38, 46, 41), 36.0),
 }
 
 
