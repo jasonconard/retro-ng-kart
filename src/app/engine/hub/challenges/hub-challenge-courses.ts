@@ -27,6 +27,7 @@ import type { ChallengeMarks } from "./challenge.service";
 import { RING_RAMP, allThemes } from "./theme-courses";
 import { HubThemeCourses, drawTheme, themePoints } from "./hub-theme-courses";
 import { HubSchool, drawSchool, schoolPoints } from "../school/hub-school";
+import { HubVillage } from "../village/hub-village";
 
 /**
  * Les parcours des défis dessinés sur l'île (challenge-courses.ts), toujours là :
@@ -118,6 +119,8 @@ export class HubChallengeCourses {
   readonly themes: HubThemeCourses;
   /** L'école des armes : sa guérite, et pendant un examen ses cibles et ses tirs */
   readonly school: HubSchool;
+  /** Les habitants du village de départ (village-folk.ts) */
+  readonly village: HubVillage;
   /** Les relais ouverts (leurs zones : progression.ts) */
   openRelays: ReadonlySet<string> = new Set();
   private frame = 0;
@@ -181,6 +184,8 @@ export class HubChallengeCourses {
     // L'école des armes : le décor du stand (clôture, plots, panneaux), la guérite
     this.add("school", schoolPoints(), (b, h) => drawSchool(b, h));
     this.school = new HubSchool(this.root, this.material, heightAt, loaded);
+    // Les habitants du village de départ (le crieur, la garagiste, les promeneurs…)
+    this.village = new HubVillage(this.root, this.material, heightAt, loaded);
     this.arrow = this.single((b) => arrow(b), this.material);
     this.ghost = this.single((b) => ghostKart(b), this.ghostMaterial);
     for (const course of this.courses) {
@@ -191,10 +196,14 @@ export class HubChallengeCourses {
 
   /**
    * Les objets fixes posés hors des décors (donneurs, relais, guérite et instructrice
-   * de l'école) : leurs ombres au sol (hub-shadows.ts)
+   * de l'école, habitants fixes du village) : leurs ombres au sol (hub-shadows.ts)
    */
   shadowCasters(): FixedCaster[] {
-    return [...this.themes.shadowCasters(), ...this.school.shadowCasters()];
+    return [
+      ...this.themes.shadowCasters(),
+      ...this.school.shadowCasters(),
+      ...this.village.shadowCasters(),
+    ];
   }
 
   /** Les objets à préparer avec les autres (tous, l'un de chaque sorte au moins) */
@@ -298,6 +307,7 @@ export class HubChallengeCourses {
     }
     this.themes.update(now, kartX, kartY, marks, this.openRelays);
     this.school.update(now, kartX, kartY, marks?.theme?.exam ?? null);
+    this.village.update(now, kartX, kartY);
     const arrow = this.arrow;
     if (arrow) {
       // (un défi thématique : là où aller, au-dessus du sol ou de l'anneau)
@@ -339,6 +349,7 @@ export class HubChallengeCourses {
   dispose() {
     this.themes.dispose();
     this.school.dispose();
+    this.village.dispose();
     this.root.removeFromParent();
     for (const course of this.courses) {
       course.mesh?.geometry.dispose();

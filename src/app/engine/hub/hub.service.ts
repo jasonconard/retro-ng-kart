@@ -315,6 +315,7 @@ import {
 } from "./challenges/hub-challenge-courses";
 import { themeNpcs } from "./challenges/hub-theme-courses";
 import { schoolNpcs } from "./school/hub-school";
+import { villageNpcs } from "./village/hub-village";
 import { AbilityService } from "./progression/ability.service";
 import { COURSE_NEEDS } from "./progression/abilities";
 import type { ChallengeMarks } from "./challenges/challenge.service";
@@ -3591,7 +3592,12 @@ export class HubService implements HubDebugHost {
       // (the island's characters, and the challenges' givers: theme-table.ts; the
       // prelude's mentor: her lines by the step, prelude.service.ts)
       this.talker = new HubTalk(
-        [...(island.info.npcs ?? []), ...themeNpcs(), ...schoolNpcs()],
+        [
+          ...(island.info.npcs ?? []),
+          ...themeNpcs(),
+          ...schoolNpcs(),
+          ...villageNpcs(),
+        ],
         (npc) => this.prelude?.lines(npc.id) ?? null
       );
     }
