@@ -76,6 +76,12 @@ const TRAIL_EDGE = 3;
 const TRAIL_LIFT = 0.9;
 const TRAIL_COLOR: Rgb = [150, 112, 74];
 /**
+ * The road under a great hall's roof (island.json `halls`: the robot factory's track,
+ * seen all along its race): lighter than the island's, the hall lit only by its
+ * skylights (the colour of its ribbons' vertices: no material of its own)
+ */
+const HALL_ROAD_LIFT = 1.3;
+/**
  * A junction's disc (hub-junctions.ts): this much above the ribbons (px), its rings'
  * segments, its rings (shares of its radius: about a cell apart, on the ground)
  */
@@ -255,6 +261,7 @@ export class Chunks {
    */
   private mixCounts = new Uint8Array(0);
   private readonly road: Rgb;
+  private readonly hallRoad: Rgb;
   private readonly trail: Rgb;
   private readonly bridge: Rgb;
   private readonly lava: Rgb;
@@ -303,6 +310,9 @@ export class Chunks {
     // (the island's colors as the textures: written as they are)
     this.colors = info.biomes.map((biome) => this.linear(biome.color));
     this.road = this.linear(info.roadColor);
+    this.hallRoad = this.linear(
+      info.roadColor.map((c) => Math.min(255, c * HALL_ROAD_LIFT)) as Rgb
+    );
     this.trail = this.linear(info.trailColor ?? TRAIL_COLOR);
     this.bridge = this.linear(info.bridgeColor);
     this.lava = this.linear(info.lavaColor);
@@ -335,6 +345,16 @@ export class Chunks {
         }
       }
     }
+  }
+
+  /** Under a great hall's roof (island.json `halls`) */
+  private underHall(x: number, y: number): boolean {
+    for (const [x0, y0, x1, y1] of this.island.info.halls ?? []) {
+      if (x >= x0 && x <= x1 && y >= y0 && y <= y1) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private linear(rgb: Rgb): Rgb {
@@ -987,7 +1007,12 @@ export class Chunks {
         }
         // (through the town: the city's avenue painted on the streets' decal there)
         if (previous && !(road.town[k - 1] && road.town[k])) {
-          let core = bridge || previousBridge ? this.bridge : this.road;
+          let core =
+            bridge || previousBridge
+              ? this.bridge
+              : this.underHall(cx, cy)
+                ? this.hallRoad
+                : this.road;
           let side = edge;
           if (road.trail) {
             core = this.trail;

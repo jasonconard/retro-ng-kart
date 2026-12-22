@@ -2629,10 +2629,6 @@ export class HubService implements HubDebugHost {
     }
   }
 
-  /**
-   * At the bottom of a circuit's gulf (features.json's `pit`); not in a tunnel's
-   * tube (its floor is the kart's ground, whatever lies over or under it)
-   */
   /** Under a great hall's roof (island.json `halls`: the robot factory's) */
   private underRoof(x: number, y: number): boolean {
     for (const [x0, y0, x1, y1] of this.island?.info.halls ?? []) {
@@ -2643,6 +2639,10 @@ export class HubService implements HubDebugHost {
     return false;
   }
 
+  /**
+   * At the bottom of a circuit's gulf (features.json's `pit`); not in a tunnel's
+   * tube (its floor is the kart's ground, whatever lies over or under it)
+   */
   private inPit(x: number, y: number): boolean {
     return (
       (this.features?.pitAt(x, y) ?? false) &&

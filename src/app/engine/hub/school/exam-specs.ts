@@ -193,7 +193,7 @@ const LAYOUTS: Readonly<Record<WeaponId, Record<ExamLevel, ExamLayout>>> = {
     },
     2: {
       rule: "moving",
-      window: 35,
+      window: 30,
       ammo: 7,
       lock: { range: 200, cone: 0.8, turn: 2.2 },
       posts: [
@@ -208,8 +208,8 @@ const LAYOUTS: Readonly<Record<WeaponId, Record<ExamLevel, ExamLayout>>> = {
     3: {
       rule: "drift",
       window: 40,
-      ammo: 6,
-      lock: { range: 140, cone: 0.9, turn: 1.6 },
+      ammo: 7,
+      lock: { range: 160, cone: 0.9, turn: 4 },
       movers: [
         { c: [40, 0], r: 90, speed: 85, phases: thirds(0) },
         { c: [40, 0], r: 200, speed: -80, phases: thirds(TAU / 6) },

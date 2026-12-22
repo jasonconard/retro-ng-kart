@@ -436,6 +436,9 @@ export class ChallengeService {
     });
     // (les essais : le kart du joueur, pour le viser depuis la console)
     addHubDebug("kart", () => this.hub.kart());
+    // (les essais : l'examen en cours, ses cibles et ses tirs, pour un pilote
+    // automatique écrit dans la console)
+    addHubDebug("examenEtat", () => this.themeRun?.state ?? null);
     addHubDebug("permis", (weapon?: string, level?: number) => {
       if (weapon && WEAPONS.includes(weapon as never) && level) {
         this.school.grant(
