@@ -232,6 +232,14 @@ export interface HubLitLightIn {
  * `{}`: the plain light. Chain several with `chainHubLit` (hub/tsl/hub-lit.tsl.ts)
  */
 export interface HubLitExtra {
+  /**
+   * Comment il lit les ombres au sol (hub-shadow-map.ts) : « pixel » à chaque pixel
+   * (le sol, les routes, les tabliers), « foot » une fois par sommet au pied de
+   * l'objet, au-dessus de son sommet (les décors, les animaux : l'arbre pas assombri
+   * par sa propre ombre, le buisson sous un arbre si), « none » pas du tout (le relief
+   * lointain) ; par défaut « foot »
+   */
+  shadow?: "pixel" | "foot" | "none";
   vertex?: (vertex: HubLitVertexIn) => HubLitVertexOut;
   /** The vertex color changed (vertex stage: passed on smooth, as vColor) */
   color?: (color: HubLitColorIn) => Node<"vec3">;

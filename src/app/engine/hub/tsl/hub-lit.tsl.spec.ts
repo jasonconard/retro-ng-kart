@@ -147,7 +147,8 @@ describe("litByHub in TSL (step 3)", () => {
       // (the headlights' hot spot squared, no pow of a negative base)
       expect(out.fragment).not.toMatch(/\bpow\s*\(/);
       expect(overBudget(out.budget)).toEqual([]);
-      expect(out.budget.textures).toBe(2);
+      // (the glow's two, the ground shadows' mask: hub-shadow-map.ts)
+      expect(out.budget.textures).toBe(3);
     });
 
     it(`compiles to ${backend} on an instanced mesh (the windows' foot)`, () => {
@@ -158,10 +159,10 @@ describe("litByHub in TSL (step 3)", () => {
       );
       const mesh = new InstancedMesh(geometry, nodeLit(), 4);
       const out = compileObject(mesh, backend);
-      // (the instance's origin: its matrix times (0, 0, 0, 1), in the world)
-      expect(out.vertex).toMatch(
-        /mat4[^(]*\( nodeAt{2}ribute\d+, [^)]*\) \* vec4[^(]*\((?: 0\.0,){3} 1\.0 \)/
-      );
+      // (the instance's origin: its matrix times (0, 0, 0, 1), in the world — the
+      // matrix in a constant, read twice: the foot, the size for the ground shadows)
+      expect(out.vertex).toMatch(/mat4[^(]*\( nodeAt{2}ribute\d+, /);
+      expect(out.vertex).toMatch(/\* vec4[^(]*\((?: 0\.0,){3} 1\.0 \)/);
       expect(out.vertex).toContain("hubWindowColor");
       expect(overBudget(out.budget)).toEqual([]);
     });

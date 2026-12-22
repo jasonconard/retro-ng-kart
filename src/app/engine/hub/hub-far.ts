@@ -197,7 +197,9 @@ export class FarTerrain {
       nodes?.chain(
         nodes.farWater(),
         nodes.ground("far"),
-        nodes.farHole(this.uniforms)
+        nodes.farHole(this.uniforms),
+        // (au-delà de la portée des ombres au sol : rien à lire)
+        { shadow: "none" }
       )
     );
     this.mesh = new Mesh(geometry, material);

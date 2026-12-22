@@ -143,10 +143,16 @@ export function packedArray(
   return node;
 }
 
-/** How a followed texture is read: by gradients (textureGrad), in a layer (an array) */
+/**
+ * How a followed texture is read: by gradients (textureGrad), in a layer (an array),
+ * at a mip level (textureLevel: in the vertex stage, or out of uniform control flow)
+ */
 export interface TextureRead {
   grad?: readonly [Node, Node];
   layer?: Node;
+  level?: Node;
+  /** Read texel by texel (textureLoad: `uv` in whole texels, no filter) */
+  load?: boolean;
 }
 
 /**
@@ -164,12 +170,19 @@ export function followTexture(
     const slots = node as unknown as {
       gradNode: readonly Node[] | null;
       depthNode: Node | null;
+      levelNode: Node | null;
     };
     if (read?.grad) {
       slots.gradNode = read.grad;
     }
     if (read?.layer) {
       slots.depthNode = read.layer;
+    }
+    if (read?.level) {
+      slots.levelNode = read.level;
+    }
+    if (read?.load) {
+      node.setSampler(false);
     }
     node.setName(name);
     node.onRenderUpdate(() => source.value);

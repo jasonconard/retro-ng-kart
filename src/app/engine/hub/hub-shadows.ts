@@ -2,53 +2,76 @@ import {
   BufferAttribute,
   BufferGeometry,
   Color,
+  HalfFloatType,
   InstancedBufferAttribute,
   IUniform,
   InstancedBufferGeometry,
+  LinearFilter,
   Mesh,
   MeshBasicMaterial,
-  Object3D,
+  OrthographicCamera,
+  RGBAFormat,
+  RenderTarget,
+  Scene,
   Vector4,
 } from "three";
+import type { Camera } from "three";
 import type { Island, IslandProp } from "./island";
 import { hubNodes } from "./hub-node-materials";
 import type { HubUniformsMaterial } from "./hub-node-materials";
 import { propGround } from "./hub-tunnels";
+import {
+  HUB_SHADOW_MAP,
+  SHADOW_AMBIENT,
+  SHADOW_DIRECT,
+  SHADOW_MAP_SOFT,
+  resetHubShadowMap,
+  shadowMapStale,
+  snapShadowBox,
+} from "./hub-shadow-map";
 
 /*
- * Les ombres au sol des décors (chantier « ombres », 2026-12-21 ; étude :
- * docs/nuit/ombres/etude.md). Une tache sombre et douce sous chaque arbre, rocher,
- * bâtiment proche, sa taille et sa forme d'après la boîte de son modèle (sa variante :
- * les pièces que l'exemplaire montre, hubPart), posée à plat sur le relief (le plan
- * du sol sous elle) :
- * - « contact » : sous l'objet, ronde (un arbre, un rocher) ou en rectangle aux coins
- *   arrondis (un bâtiment) ;
+ * Les ombres au sol des décors, version 2 (chantier « ombres v2 », 2026-12-22 ;
+ * étude : docs/nuit/ombres/etude.md). La v1 posait un quad plat par ombre sur le
+ * relief : il flottait ou s'enfonçait dès que le sol n'était pas plan, et l'herbe
+ * restait claire dessus. La v2 dessine les mêmes taches dans un MASQUE vu de dessus
+ * (hub-shadow-map.ts), que les matériaux de l'île lisent par leur position :
+ * - « contact » : une tache sous l'objet, ronde (un arbre, un rocher) ou en rectangle
+ *   aux coins arrondis (un bâtiment) ;
  * - « soleil » : la même, allongée à l'opposé du soleil selon la hauteur de l'objet
  *   (sa masse, du bas de son feuillage à son sommet) et l'élévation du soleil, la lune
- *   la nuit, plus pâle ; s'efface sous un ciel couvert.
+ *   la nuit ; pâlie sous un ciel couvert par la lumière elle-même (l'ombre ôte la
+ *   lumière directe : moins de soleil, moins d'ombre).
  *
- * Un seul maillage, un seul dessin : un quad par ombre (deux triangles), instancié
- * (InstancedBufferGeometry : trois vec4 par ombre), un seul matériau transparent
- * (hub/tsl/hub-shadows.tsl.ts) dont la forme, l'allongement, l'opacité, la teinte et
- * l'effacement au loin sont des uniformes : changer de niveau, d'heure, de style ne
- * compile rien. Le maillage est préparé avec la scène au chargement, même coupé
- * (compileWith) : l'allumer en jeu ne compile rien non plus.
+ * Le masque : une cible de rendu carrée (son côté : 2 × (portée + pas), sa taille en
+ * texels selon le profil) autour du kart, calée sur la grille de ses texels, redessinée
+ * quand le kart s'est éloigné de REPLACE px de son centre, quand la lumière des ombres a
+ * changé (le soleil tourne, l'heure, le niveau), ou quand une région est arrivée. Un
+ * seul maillage instancié (un quad par ombre, trois vec4), un seul matériau
+ * (hub/tsl/hub-shadows.tsl.ts), un seul dessin dans une passe à part (pas dans la vue :
+ * la scène du masque et sa caméra orthographique) ; préparé au chargement, même coupé.
+ *
+ * Chaque texel garde aussi la tranche de hauteur ombrée (hub-shadow-map.ts) : le sol
+ * au pied d'une falaise n'a pas l'ombre des arbres du plateau, un toit pas celle d'un
+ * buisson, le souterrain pas celle des arbres au-dessus ; un décor qui lit le masque
+ * au-dessus de son sommet n'a pas sa propre ombre.
  *
  * Les ombres sont calculées par carreau de TILE px (les décors d'une région rangés
  * une fois par carreau), une fois, à la première fois qu'un carreau entre dans la
- * portée ; replacées quand le kart a bougé de REPLACE px (une copie des carreaux
- * proches dans le tampon, filtrée par la distance).
+ * portée.
  *
- * Pas d'ombre : les animaux (déplacés par leur vertex shader : leur ombre ne les
- * suivrait pas), les pièces en pente (routes, ponts), les choses plates (hauteur sous
- * FLAT de leur largeur), trop basses (MIN_HEIGHT px), trop grandes (MAX_FOOT px), et
- * celles de NO_SHADOW (eau, brume, tunnels, rampes...).
+ * Pas d'ombre : les animaux (déplacés par leur vertex shader), les pièces en pente
+ * (routes, ponts), les choses plates (hauteur sous FLAT de leur largeur), trop basses
+ * (MIN_HEIGHT px), trop grandes (MAX_FOOT px), qui flottent (rien près du sol : une
+ * suspente, un plafond), celles de NO_SHADOW (eau, brume, tunnels, rampes, pièces
+ * souterraines...) et les pièces de NO_SHADOW_PARTS (le plafond du labo...).
  *
  * Les objets fixes posés hors des décors de l'île (les donneurs des défis, les relais,
  * la guérite et l'instructrice de l'école des armes : setFixed) ont la même tache,
- * d'après la boîte de leur maillage. Pas d'ombre aux choses qui bougent (le Gardien du
- * prélude, les boss, les cibles des stands, les karts) : elle ne les suivrait pas.
+ * d'après la boîte de leur maillage.
  */
+
+export { SHADOW_AMBIENT, SHADOW_DIRECT };
 
 /** Les niveaux du réglage (le « Profil » choisi par le profil de l'île) */
 export type ShadowLevel = "off" | "contact" | "sun";
@@ -110,16 +133,31 @@ export const NO_SHADOW: ReadonlySet<string> = new Set([
   "frostpeak",
   "signpost",
   "hintstele",
-  // (la Mine de cristaux : les dalles de son plafond, hautes de toute la caverne,
-  // allongeaient au soleil une tache dans le ciel au-dessus de la butte ; sous terre,
-  // pas de soleil)
+  // (sous terre, sous un plafond : pas de soleil — la mine de cristaux, le cratère de
+  // Lava Works)
   "mineprop",
+  "lavaworks",
+]);
+
+/**
+ * Les pièces sans ombre d'un type (les bits de leur variante) : au plafond ou qui y
+ * montent (le labo : son plafond, la cage de l'ascenseur, les suspentes de la
+ * passerelle)
+ */
+export const NO_SHADOW_PARTS: ReadonlyMap<string, number> = new Map([
+  ["laboprop", 2 | 16 | 1024],
 ]);
 
 /** Une ombre plus basse que ceci (px, à l'échelle) : aucune */
 export const MIN_HEIGHT = 2;
 /** Plate : sa hauteur sous cette part de sa plus grande largeur */
 export const FLAT = 0.2;
+/**
+ * Flotte : son point le plus bas au-dessus de FLOAT_LOW (unités du modèle) et de
+ * cette part de sa hauteur (une suspente, un plafond, une lanterne pendue)
+ */
+export const FLOAT_LOW = 4;
+export const FLOAT_SHARE = 0.35;
 /** Plus large que ceci (px, à l'échelle) : aucune (une tache sous un village entier) */
 export const MAX_FOOT = 240;
 /**
@@ -133,23 +171,27 @@ export const MARGIN_BOX = 5;
 export const MASS_REACH = 0.6;
 /** Un bâtiment (des sommets dans les coins de sa boîte, bas) : un rectangle arrondi */
 export const CORNER_REACH = 0.85;
-/** px : la tache levée sur le sol (au-dessus des routes, qui s'en lèvent de ~1,7) */
-export const LIFT = 0.6;
-/** Pente du plan sous une tache, au plus */
-export const MAX_SLOPE = 1.5;
 /** Les carreaux (px) des décors rangés, des ombres calculées une fois chacun */
 export const TILE = 256;
-/** Les ombres replacées quand le kart a bougé de tant (px) ; posées tant au-delà */
+/** Le masque redessiné quand le kart s'est éloigné de tant (px) de son centre */
 export const REPLACE = 160;
 /** Allongement au soleil (px par px de hauteur), au plus (soleil bas) */
 export const MAX_STRETCH = 2.4;
-/** Opacité des taches : contact, soleil ; la part gardée la nuit (lune) */
+/** Opacité des taches : contact, soleil */
 export const CONTACT_ALPHA = 0.85;
 export const SUN_ALPHA = 0.9;
-export const MOON_SHARE = 0.35;
-export const CONTACT_NIGHT_SHARE = 0.55;
+/**
+ * La tranche ombrée (px) : sous le pied (DOWN, plus SLOPE_DOWN par px du centre de la
+ * tache : une pente qui descend), au-dessus du sommet de l'objet (SLOPE_UP par px du
+ * centre : une pente qui monte)
+ */
+export const SHADOW_DOWN = 4;
+export const SHADOW_SLOPE_DOWN = 1.5;
+export const SHADOW_SLOPE_UP = 0.7;
 /** Instances au départ (le tampon grandit par 2, sans rien compiler) */
 const FIRST_CAPACITY = 2048;
+/** Le fond du masque : aucune tranche (sous toute hauteur relative possible) */
+export const SHADOW_MAP_EMPTY = -4096;
 
 /**
  * La boîte d'ombre d'un modèle (unités du modèle, pied en 0) : son centre (cx, cy),
@@ -168,7 +210,7 @@ export interface ShadowBox {
 
 /**
  * La boîte d'ombre de la variante `hue` d'un modèle : ses sommets montrés (hubPart :
- * masque, bit voulu — comme PART_VERTEX), null s'il est plat ou vide
+ * masque, bit voulu — comme PART_VERTEX), null s'il est plat, vide ou s'il flotte
  */
 export function shadowBox(
   geometry: BufferGeometry,
@@ -193,19 +235,26 @@ export function shadowBox(
   let x1 = -Infinity;
   let y1 = -Infinity;
   let top = -Infinity;
+  let bottom = Infinity;
   for (let i = 0; i < position.count; i++) {
     if (!shown(i)) {
       continue;
     }
     const x = position.getX(i);
     const y = position.getY(i);
+    const z = position.getZ(i);
     x0 = Math.min(x0, x);
     x1 = Math.max(x1, x);
     y0 = Math.min(y0, y);
     y1 = Math.max(y1, y);
-    top = Math.max(top, position.getZ(i));
+    top = Math.max(top, z);
+    bottom = Math.min(bottom, z);
   }
   if (!(top > 0) || x1 <= x0 || y1 <= y0) {
+    return null;
+  }
+  // (pendu, au plafond : rien ne touche le sol)
+  if (bottom > Math.max(FLOAT_LOW, FLOAT_SHARE * top)) {
     return null;
   }
   const hx = (x1 - x0) / 2;
@@ -253,19 +302,20 @@ export interface ShadowSource {
   } | null;
 }
 
-/** Les uniformes du matériau des ombres (hub/tsl/hub-shadows.tsl.ts) */
+/** Les uniformes du matériau du masque (hub/tsl/hub-shadows.tsl.ts) */
 export interface ShadowUniforms extends Record<string, IUniform> {
   /** x, y : la direction de l'ombre (monde, unitaire) ; z : l'allongement ; w : l'opacité */
   uShadowSun: { value: Vector4 };
-  /** La couleur des taches (rgb) */
-  uShadowColor: { value: Color };
-  /** x, y : le kart (monde) ; z, w : l'effacement de z à w px */
-  uShadowFade: { value: Vector4 };
+  /**
+   * x : la hauteur de référence du masque (ses tranches écrites par rapport à elle) ;
+   * y : SHADOW_SLOPE_UP ; z : SHADOW_SLOPE_DOWN ; w : SHADOW_DOWN
+   */
+  uShadowRef: { value: Vector4 };
 }
 
 /**
- * Nombres par ombre : pied (x, y, z ; ses coins : 0 ronde, 1 un bâtiment), axes (ax,
- * ay, bx, by), forme (mb, mt, pente x, pente y), la portée de son type (px, au carré)
+ * Nombres par ombre : pied (x, y monde, z ; ses coins : 0 ronde, 1 un bâtiment), axes
+ * (ax, ay, bx, by), forme (mb, mt, 0, 0), la portée de son type (px, au carré)
  */
 const STRIDE = 13;
 
@@ -287,49 +337,45 @@ interface ShadowTile {
   count: number;
 }
 
-/**
- * La teinte d'ombre (le sol multiplié par elle au cœur de la tache) : sans style, un
- * gris à peine bleu ; avec, la teinte des ombres du style (uStyle.xyz) assombrie
- */
-const SHADOW_PLAIN = new Color(0.2, 0.21, 0.25);
-const SHADOW_STYLED = 0.22;
+/** Ce que HubShadows demande au moteur de rendu : dessiner le masque dans sa cible */
+export interface ShadowRenderer {
+  getRenderTarget(): RenderTarget | null;
+  setRenderTarget(target: RenderTarget | null): void;
+  render(scene: Scene, camera: Camera): unknown;
+}
+
+/** Le centre plein de la tache (sa part du rayon), puis le fondu jusqu'au bord */
+export const SHADOW_CORE = 0.45;
+/** Les coins d'un bâtiment : l'arrondi (part de la demi-largeur) */
+export const SHADOW_ROUND = 0.4;
 
 /**
  * La lumière des ombres cette image (pure, testée) : la direction de l'ombre (à
  * l'opposé de l'astre), l'allongement, l'opacité. `sun` / `moon` : les directions
- * vers les astres (monde, z en haut), `sunLight` : la force du soleil (0..1, sa
- * couleur rapportée au plein jour : un ciel couvert la baisse)
+ * vers les astres (monde, z en haut). Le ciel couvert n'y est pas : l'ombre ôte la
+ * lumière directe, plus faible sous les nuages (hubLit)
  */
 export function shadowLight(
   level: ShadowLevel,
   sun: { x: number; y: number; z: number },
   moon: { x: number; y: number; z: number },
-  sunLight: number,
   out: Vector4
 ): Vector4 {
   if (level === "off") {
     return out.set(1, 0, 0, 0);
   }
-  const day = smooth(-0.02, 0.18, sun.z);
-  const light = Math.max(0, Math.min(1, sunLight));
   if (level === "contact") {
-    return out.set(
-      1,
-      0,
-      0,
-      CONTACT_ALPHA *
-        (CONTACT_NIGHT_SHARE + (1 - CONTACT_NIGHT_SHARE) * day * light)
-    );
+    return out.set(1, 0, 0, CONTACT_ALPHA);
   }
   const astre = sun.z > 0.02 || moon.z <= 0.02 ? sun : moon;
   const share =
-    astre === sun ? day * light : MOON_SHARE * smooth(0.02, 0.2, moon.z);
+    astre === sun ? smooth(-0.02, 0.18, sun.z) : smooth(0.02, 0.2, moon.z);
   const flat = Math.hypot(astre.x, astre.y);
   const up = Math.max(astre.z, 1e-3);
   const stretch = Math.min(MAX_STRETCH, flat / up);
   const dx = flat > 1e-4 ? -astre.x / flat : 1;
   const dy = flat > 1e-4 ? -astre.y / flat : 0;
-  // (le soleil au ras de l'horizon : la tache longue s'efface, pas d'ombre sans fin)
+  // (l'astre au ras de l'horizon : la tache longue s'efface, pas d'ombre sans fin)
   return out.set(dx, dy, stretch, SUN_ALPHA * share);
 }
 
@@ -338,10 +384,91 @@ function smooth(a: number, b: number, v: number): number {
   return t * t * (3 - 2 * t);
 }
 
-/** Les ombres au sol des décors proches du kart */
+/**
+ * La force d'une tache en un point (pure, testée ; la même que le matériau du masque
+ * et la lecture des matériaux) : `p` relatif au centre de la tache (monde), ses axes,
+ * sa forme, la lumière des ombres (shadowLight) ; la tranche de hauteur comprise
+ * (`z` relatif au pied). 0 hors de la tache ou de sa tranche
+ */
+export function shadowShape(
+  px: number,
+  py: number,
+  z: number,
+  axes: { ax: number; ay: number; bx: number; by: number },
+  mb: number,
+  mt: number,
+  corner: number,
+  sun: Vector4
+): number {
+  const { ax, ay, bx, by } = axes;
+  const dx = sun.x;
+  const dy = sun.y;
+  const s = sun.z;
+  // (le quad étiré le long de l'ombre : de mb·s - r à mt·s + r ; son inverse)
+  const da = ax * dx + ay * dy;
+  const db = bx * dx + by * dy;
+  const r = Math.max(Math.hypot(da, db), 0.001);
+  const mid = (mb + mt) * s * 0.5;
+  const half = r + (mt - mb) * s * 0.5;
+  const along = px * dx + py * dy;
+  const t = (along - mid) / half;
+  const back = t * r - along;
+  const qx = px + dx * back;
+  const qy = py + dy * back;
+  const u = (qx * ax + qy * ay) / (ax * ax + ay * ay);
+  const v = (qx * bx + qy * by) / (bx * bx + by * by);
+  const au = Math.abs(u);
+  const av = Math.abs(v);
+  const round = Math.hypot(au, av);
+  const box =
+    Math.hypot(
+      Math.max(au - (1 - SHADOW_ROUND), 0),
+      Math.max(av - (1 - SHADOW_ROUND), 0)
+    ) / SHADOW_ROUND;
+  const radius = corner ? box : round;
+  if (Math.max(au, av) > 1) {
+    return 0;
+  }
+  const alpha = (1 - smooth(SHADOW_CORE, 1, radius)) * sun.w;
+  const { lo, hi } = shadowSlice(px, py, mt, sun);
+  const inside =
+    smooth(lo - SHADOW_MAP_SOFT, lo, z) *
+    (1 - smooth(hi, hi + SHADOW_MAP_SOFT, z));
+  return alpha * inside;
+}
+
+/**
+ * La tranche ombrée en un point de la tache (`p` relatif à son centre, monde), par
+ * rapport au pied : jusqu'au sommet de l'objet, moins ce que le rayon du soleil
+ * descend en s'éloignant (l'allongement : px par px de hauteur), plus la pente
+ * permise ; au-dessous du pied, la pente qui descend permise
+ */
+export function shadowSlice(
+  px: number,
+  py: number,
+  mt: number,
+  sun: Vector4
+): { lo: number; hi: number } {
+  const r = Math.hypot(px, py);
+  const along = Math.max(0, px * sun.x + py * sun.y);
+  const drop = sun.z > 0.01 ? Math.min(mt, along / sun.z) : 0;
+  return {
+    lo: -SHADOW_DOWN - SHADOW_SLOPE_DOWN * r - drop,
+    hi: mt - drop + SHADOW_SLOPE_UP * r,
+  };
+}
+
+/** Les ombres au sol des décors proches du kart : leur masque vu de dessus */
 export class HubShadows {
+  /** Le maillage des taches (dans la scène du masque, pas dans la vue) */
   readonly mesh: Mesh;
   readonly uniforms: ShadowUniforms;
+  /** La passe du masque : sa scène, sa caméra (de dessus), sa cible */
+  readonly scene = new Scene();
+  readonly camera: OrthographicCamera;
+  readonly target: RenderTarget;
+  /** Le côté du carré du masque (px) */
+  readonly side: number;
   private readonly geometry: InstancedBufferGeometry;
   private capacity = FIRST_CAPACITY;
   private foot!: InstancedBufferAttribute;
@@ -356,21 +483,27 @@ export class HubShadows {
   /** Les décors des régions rangés par carreau (indices dans region.props) */
   private readonly buckets = new WeakMap<object, Map<number, number[]>>();
   private readonly tiles = new Map<number, ShadowTile>();
-  private placedAt: [number, number] | null = null;
+  /** Le dernier masque dessiné : son centre (le kart, monde), sa lumière ; null : à refaire */
+  private drawn: { cx: number; cy: number; sun: Vector4 } | null = null;
+  /** Les ombres placées sont complètes (toutes les régions proches chargées) */
+  private complete = false;
   /** Les objets fixes hors des décors, leur ombre (calculée une fois son sol chargé) */
   private fixed: readonly FixedCaster[] = [];
   private readonly fixedShadows = new Map<number, Float32Array | null>();
   /** Le niveau (off : rien de dessiné, rien de placé) */
   private level: ShadowLevel = "off";
-  /** Ombres placées (le dernier placement) */
+  /** Ombres placées (le dernier masque) */
   count = 0;
+  /** Masques dessinés depuis le début (la mesure : hubDebug.shadows) */
+  draws = 0;
 
   constructor(
     private readonly island: Island,
-    parent: Object3D,
     private readonly source: ShadowSource,
     /** Les ombres dans cette distance du kart (px), effacées sur la fin */
-    readonly range = 700
+    readonly range = 700,
+    /** La taille du masque (texels de côté) */
+    readonly size = 1024
   ) {
     const quad = new InstancedBufferGeometry();
     quad.setAttribute(
@@ -386,8 +519,9 @@ export class HubShadows {
     quad.instanceCount = 0;
     this.uniforms = {
       uShadowSun: { value: new Vector4(1, 0, 0, 0) },
-      uShadowColor: { value: SHADOW_PLAIN.clone() },
-      uShadowFade: { value: new Vector4(0, 0, range * 0.75, range) },
+      uShadowRef: {
+        value: new Vector4(0, SHADOW_SLOPE_UP, SHADOW_SLOPE_DOWN, SHADOW_DOWN),
+      },
     };
     const material =
       hubNodes()?.shadows(this.uniforms) ??
@@ -397,10 +531,33 @@ export class HubShadows {
     this.mesh = new Mesh(quad, material);
     this.mesh.name = "hub-shadows";
     this.mesh.frustumCulled = false;
-    // (après le sol et les routes, avant l'eau et les autres calques transparents)
-    this.mesh.renderOrder = 5;
     this.mesh.visible = false;
-    parent.add(this.mesh);
+    this.scene.add(this.mesh);
+    // (le fond : aucune ombre, aucune tranche — le mélange MAX n'y prend que les taches)
+    this.scene.background = new Color(0, SHADOW_MAP_EMPTY, SHADOW_MAP_EMPTY);
+    this.side = 2 * (range + REPLACE);
+    const half = this.side / 2;
+    this.camera = new OrthographicCamera(-half, half, half, -half, 1, 4000);
+    this.camera.position.set(0, 0, 2000);
+    this.target = new RenderTarget(size, size, {
+      type: HalfFloatType,
+      format: RGBAFormat,
+      minFilter: LinearFilter,
+      magFilter: LinearFilter,
+      generateMipmaps: false,
+      // (une profondeur, inutile au dessin : la préparation de three (compileAsync)
+      // compte toujours sur celle du moteur — sans elle, la pipeline préparée ne serait
+      // pas celle du dessin, compilée à la 1re image)
+      depthBuffer: true,
+    });
+    this.target.texture.name = "hub-shadow-map";
+    HUB_SHADOW_MAP.uShadowMap.value = this.target.texture;
+    HUB_SHADOW_MAP.uShadowMapLight.value.set(
+      SHADOW_DIRECT,
+      SHADOW_AMBIENT,
+      0,
+      size
+    );
   }
 
   private allocate(capacity: number) {
@@ -418,8 +575,8 @@ export class HubShadows {
 
   /**
    * Chaque image : le niveau, le kart (carte), la lumière de l'heure (directions vers
-   * le soleil et la lune, la force du soleil 0..1), la teinte des ombres du style
-   * (null : sans style)
+   * le soleil et la lune) ; le masque redessiné s'il le faut (`renderer` : null, les
+   * ombres placées sans dessin — les tests)
    */
   tick(
     level: ShadowLevel,
@@ -427,43 +584,55 @@ export class HubShadows {
     y: number,
     sun: { x: number; y: number; z: number },
     moon: { x: number; y: number; z: number },
-    sunLight: number,
-    styleTint: { x: number; y: number; z: number } | null
+    renderer: ShadowRenderer | null
   ) {
     if (level !== this.level) {
       this.level = level;
-      // (coupé : plus rien de tenu à jour ; rallumé : replacées)
-      this.placedAt = null;
+      this.drawn = null;
     }
     const u = this.uniforms;
-    shadowLight(level, sun, moon, sunLight, u.uShadowSun.value);
-    if (styleTint) {
-      u.uShadowColor.value.setRGB(
-        styleTint.x * SHADOW_STYLED,
-        styleTint.y * SHADOW_STYLED,
-        styleTint.z * SHADOW_STYLED
-      );
-    } else {
-      u.uShadowColor.value.copy(SHADOW_PLAIN);
-    }
-    u.uShadowFade.value.set(x, -y, this.range * 0.75, this.range);
-    if (level === "off" || u.uShadowSun.value.w <= 0.001) {
+    const light = shadowLight(level, sun, moon, u.uShadowSun.value);
+    const map = HUB_SHADOW_MAP;
+    // (le fondu autour du kart : jamais au-delà du carré, son centre à REPLACE au plus)
+    map.uShadowMapFade.value.set(x, -y, this.range * 0.75, this.range);
+    const on = level !== "off" && light.w > 0.001;
+    map.uShadowMapLight.value.z = on ? 1 : 0;
+    if (!on) {
       this.mesh.visible = false;
       return;
     }
-    this.update(x, y);
-    this.mesh.visible = this.count > 0;
-  }
-
-  /** Les ombres replacées autour du kart s'il a assez bougé (ou `force`) */
-  update(x: number, y: number, force = false) {
-    if (
-      !force &&
-      this.placedAt &&
-      Math.hypot(x - this.placedAt[0], y - this.placedAt[1]) < REPLACE
-    ) {
+    if (this.complete && !shadowMapStale(this.drawn, x, -y, light, REPLACE)) {
       return;
     }
+    this.place(x, y);
+    this.mesh.visible = this.count > 0;
+    this.drawn = { cx: x, cy: -y, sun: light.clone() };
+    if (renderer) {
+      this.render(renderer);
+    }
+  }
+
+  /** Le masque dessiné dans sa cible (sa passe à part : un dessin) */
+  private render(renderer: ShadowRenderer) {
+    const before = renderer.getRenderTarget();
+    renderer.setRenderTarget(this.target);
+    renderer.render(this.scene, this.camera);
+    renderer.setRenderTarget(before);
+    this.draws++;
+  }
+
+  /**
+   * Les ombres placées autour du kart (carte), le carré du masque recentré sur lui
+   * (calé sur ses texels), sa hauteur de référence prise à son pied
+   */
+  place(x: number, y: number) {
+    const { x0, y0 } = snapShadowBox(x, -y, this.side, this.size);
+    const half = this.side / 2;
+    this.camera.position.set(x0 + half, y0 + half, 2000);
+    this.camera.updateMatrixWorld();
+    const zRef = this.island.heightAt(x, y);
+    this.uniforms.uShadowRef.value.x = zRef;
+    HUB_SHADOW_MAP.uShadowMapBox.value.set(x0, y0, 1 / this.side, zRef);
     const reach = this.range + REPLACE;
     const reach2 = reach * reach;
     let complete = true;
@@ -491,8 +660,7 @@ export class HubShadows {
           }
           if (count >= this.capacity) {
             this.allocate(this.capacity * 2);
-            this.placedAt = null;
-            this.update(x, y, true);
+            this.place(x, y);
             return;
           }
           this.copy(data, o, count);
@@ -518,8 +686,7 @@ export class HubShadows {
       }
       if (count >= this.capacity) {
         this.allocate(this.capacity * 2);
-        this.placedAt = null;
-        this.update(x, y, true);
+        this.place(x, y);
         return;
       }
       this.copy(data, 0, count);
@@ -532,8 +699,8 @@ export class HubShadows {
       attribute.addUpdateRange(0, Math.max(1, count) * 4);
       attribute.needsUpdate = true;
     }
-    // (une région pas encore chargée : replacées dès la prochaine image)
-    this.placedAt = complete ? [x, y] : null;
+    // (une région pas encore chargée : refait dès la prochaine image)
+    this.complete = complete;
   }
 
   /** Une ombre (13 nombres à `o` dans `data`) copiée dans le tampon, à l'instance `n` */
@@ -557,13 +724,58 @@ export class HubShadows {
   }
 
   /**
+   * La force des ombres placées en un point (carte ; `z` : sa hauteur), comme le
+   * masque la donne (shadowShape, la plus forte) : pour ce que les matériaux de l'île
+   * n'éclairent pas eux-mêmes (les karts, leurs pilotes : les lumières de three).
+   * 0 coupé ou hors de la portée
+   */
+  shadeAt(x: number, y: number, z: number): number {
+    if (!this.mesh.visible || this.count === 0) {
+      return 0;
+    }
+    const sun = this.uniforms.uShadowSun.value;
+    const wy = -y;
+    const f = this.foot.array as Float32Array;
+    const a = this.axes.array as Float32Array;
+    const s = this.shape.array as Float32Array;
+    let most = 0;
+    const axes = { ax: 0, ay: 0, bx: 0, by: 0 };
+    for (let n = 0; n < this.count; n++) {
+      const i = n * 4;
+      const px = x - f[i];
+      const py = wy - f[i + 1];
+      const reach =
+        Math.abs(a[i]) +
+        Math.abs(a[i + 1]) +
+        Math.abs(a[i + 2]) +
+        Math.abs(a[i + 3]) +
+        s[i + 1] * sun.z;
+      if (Math.abs(px) > reach || Math.abs(py) > reach) {
+        continue;
+      }
+      axes.ax = a[i];
+      axes.ay = a[i + 1];
+      axes.bx = a[i + 2];
+      axes.by = a[i + 3];
+      most = Math.max(
+        most,
+        shadowShape(px, py, z - f[i + 2], axes, s[i], s[i + 1], f[i + 3], sun)
+      );
+    }
+    const fade = HUB_SHADOW_MAP.uShadowMapFade.value;
+    const far = Math.hypot(x - fade.x, wy - fade.y);
+    return most * (1 - smooth(fade.z, fade.w, far));
+  }
+
+  /**
    * Les objets fixes hors des décors (les donneurs, les relais, la guérite de l'école :
    * hub-challenge-courses.ts) : leur ombre comme celle d'un décor
    */
   setFixed(casters: readonly FixedCaster[]) {
     this.fixed = casters;
     this.fixedShadows.clear();
-    this.placedAt = null;
+    this.drawn = null;
+    this.complete = false;
   }
 
   /**
@@ -663,9 +875,11 @@ export class HubShadows {
     let source = this.sources.get(key);
     if (source === undefined) {
       const name = this.island.info.propTypes[prop.type];
-      source = NO_SHADOW.has(name)
-        ? null
-        : this.source.shadowSource(prop.type, hue);
+      const parts = NO_SHADOW_PARTS.get(name) ?? 0;
+      source =
+        NO_SHADOW.has(name) || (hue & parts) !== 0
+          ? null
+          : this.source.shadowSource(prop.type, hue);
       if (source && (source.moving || source.sloped)) {
         source = null;
       }
@@ -728,44 +942,19 @@ export class HubShadows {
     );
     const hx = box.hx * scale * SPREAD + margin;
     const hy = box.hy * scale * SPREAD + margin;
-    const ax = cos * hx;
-    const ay = sin * hx;
-    const bx = -sin * hy;
-    const by = cos * hy;
-    const island = this.island;
-    const height = (wx: number, wy: number) => island.heightAt(wx, -wy);
-    const z = height(cx, cyWorld);
-    let gx = 0;
-    let gy = 0;
-    // (sous un tunnel, une grotte : le sol du décor, à plat)
-    if (
-      Math.abs(z - island.heightAt(px, py)) < 4 &&
-      Math.abs(foot - island.heightAt(px, py)) < 1
-    ) {
-      const da =
-        (height(cx + ax, cyWorld + ay) - height(cx - ax, cyWorld - ay)) / 2;
-      const db =
-        (height(cx + bx, cyWorld + by) - height(cx - bx, cyWorld - by)) / 2;
-      gx = (da * ax) / (hx * hx) + (db * bx) / (hy * hy);
-      gy = (da * ay) / (hx * hx) + (db * by) / (hy * hy);
-      const g = Math.hypot(gx, gy);
-      if (g > MAX_SLOPE) {
-        gx *= MAX_SLOPE / g;
-        gy *= MAX_SLOPE / g;
-      }
-    }
     data[o] = cx;
     data[o + 1] = cyWorld;
-    data[o + 2] = (Math.abs(foot - z) < 4 ? z : foot) + LIFT;
+    // (la hauteur du pied : celle du décor — le sol, le plancher d'un tunnel)
+    data[o + 2] = foot;
     data[o + 3] = box.corner;
-    data[o + 4] = ax;
-    data[o + 5] = ay;
-    data[o + 6] = bx;
-    data[o + 7] = by;
+    data[o + 4] = cos * hx;
+    data[o + 5] = sin * hx;
+    data[o + 6] = -sin * hy;
+    data[o + 7] = cos * hy;
     data[o + 8] = box.mb * scale;
     data[o + 9] = box.mt * scale;
-    data[o + 10] = gx;
-    data[o + 11] = gy;
+    data[o + 10] = 0;
+    data[o + 11] = 0;
     data[o + 12] = range2;
     return true;
   }
@@ -773,39 +962,59 @@ export class HubShadows {
   /** L'état des ombres (hubDebug.shadows) : placées, dessinées, la lumière */
   describe(): string {
     const sun = this.uniforms.uShadowSun.value;
-    const f = this.foot.array;
+    const box = HUB_SHADOW_MAP.uShadowMapBox.value;
     return (
-      `${this.count} placées, ${this.mesh.visible ? "dessinées" : "cachées"} ; ` +
+      `${this.count} placées, masque ${this.size}² sur ${this.side} px ` +
+      `(${(this.side / this.size).toFixed(2)} px par texel), ${this.draws} dessins ; ` +
+      `${HUB_SHADOW_MAP.uShadowMapLight.value.z ? "allumé" : "coupé"} ; ` +
       `direction ${sun.x.toFixed(2)}, ${sun.y.toFixed(2)}, allongement ` +
-      `${sun.z.toFixed(2)}, opacité ${sun.w.toFixed(2)} ; 1re : ` +
-      `${f[0]?.toFixed(0)}, ${f[1]?.toFixed(0)}, ${f[2]?.toFixed(1)} ; ` +
-      `matériau ${(this.mesh.material as { name?: string }).name || "?"}, ` +
-      `parent ${this.mesh.parent?.type ?? "aucun"}, instances ${this.geometry.instanceCount}`
+      `${sun.z.toFixed(2)}, opacité ${sun.w.toFixed(2)} ; coin ${box.x.toFixed(0)}, ` +
+      `${box.y.toFixed(0)}, référence ${box.w.toFixed(1)} ; ` +
+      `matériau ${(this.mesh.material as { name?: string }).name || "?"}`
     );
   }
 
-  /** Les ombres préparées avec la scène (même coupées : rien à compiler en jeu) */
-  compileWith(compile: () => void) {
+  /**
+   * Le masque préparé au chargement (même coupé : rien à compiler en jeu) : son
+   * matériau pour sa cible, avec au moins une instance
+   */
+  compileWith(
+    compile: (
+      scene: Scene,
+      camera: Camera,
+      target: RenderTarget
+    ) => Promise<unknown>
+  ) {
     const visible = this.mesh.visible;
     const count = this.geometry.instanceCount;
     this.mesh.visible = true;
     this.geometry.instanceCount = Math.max(1, count);
-    compile();
-    this.mesh.visible = visible;
-    this.geometry.instanceCount = count;
+    const done = compile(this.scene, this.camera, this.target);
+    // (compileAsync prend ses objets à son départ)
+    const restore = () => {
+      this.mesh.visible = visible && this.count > 0;
+      this.geometry.instanceCount = this.count;
+    };
+    void done.then(restore, restore);
+    return done;
   }
 
   /** Recalculées (de nouvelles régions, une île changée) */
   invalidate() {
     this.tiles.clear();
     this.fixedShadows.clear();
-    this.placedAt = null;
+    this.drawn = null;
+    this.complete = false;
   }
 
   dispose() {
     this.mesh.removeFromParent();
     this.geometry.dispose();
     (this.mesh.material as MeshBasicMaterial).dispose();
+    this.target.dispose();
     this.tiles.clear();
+    if (HUB_SHADOW_MAP.uShadowMap.value === this.target.texture) {
+      resetHubShadowMap();
+    }
   }
 }

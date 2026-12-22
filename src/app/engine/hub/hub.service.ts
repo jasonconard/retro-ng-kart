@@ -181,8 +181,9 @@ import {
 import { HeatFollower, heatHazeAmount, lavaHeat } from "../render/heat-haze";
 import { outlinesDrawn, outlinesSetting } from "../render/outline";
 import { HubDecks } from "./hub-decks";
-import { HUB_STYLE, applyHubPalettes, updateHubStyle } from "./hub-style";
+import { applyHubPalettes, updateHubStyle } from "./hub-style";
 import { HubShadows, shadowLevel } from "./hub-shadows";
+import { HUB_SHADOW_MAP } from "./hub-shadow-map";
 import { setHubGroundCalm } from "./hub-ground";
 import { HubPlatforms } from "./hub-platforms";
 import {
@@ -512,6 +513,8 @@ const LAVA_BOWL_LIFT = 60;
 
 /** The kart's sprite's middle over its foot (px: the mine's lanterns light it there) */
 const KART_MIDDLE = 3.5;
+/** L'ombre au sol sur le kart : la part du chemin faite chaque image (adoucie) */
+const KART_SHADE_EASE = 0.2;
 /** The kart's sprite is never darker than this (night) */
 const MIN_KART_LIGHT = 0.32;
 
@@ -1488,11 +1491,7 @@ export class HubService implements HubDebugHost {
       for (const sample of groundSamples) {
         this.scene.add(sample);
       }
-      this.compileScene((compile) =>
-        this.props.compileAll(() =>
-          this.shadows ? this.shadows.compileWith(compile) : compile()
-        )
-      );
+      this.compileScene((compile) => this.props.compileAll(compile));
       // (compiled in the background, the loading screen waiting: its gauge filled
       // pipeline by pipeline)
       try {
@@ -2299,9 +2298,9 @@ export class HubService implements HubDebugHost {
     );
     this.shadows = new HubShadows(
       island,
-      scene,
       this.props,
-      profile.shadowRange
+      profile.shadowRange,
+      profile.shadowMapSize
     );
     // The landmarks beyond the props: in the near pass up to its camera's reach (a
     // little short: whole), in the far one from the props' range to the profile's
@@ -3300,6 +3299,12 @@ export class HubService implements HubDebugHost {
     const draw = () => {
       // (the debug's sweep: a layer hidden for this draw only, a pass left out)
       const hidden = sweep ? this.sweepHide(sweep.hide) : null;
+      // (les ombres au sol « cachées » : le masque coupé pour ce dessin)
+      const shadowLight = HUB_SHADOW_MAP.uShadowMapLight.value;
+      const shadowOn = shadowLight.z;
+      if (sweep?.hide.includes("ombres au sol")) {
+        shadowLight.z = 0;
+      }
       renderer.clear();
       if (sweep?.skip !== "far" && sweep?.skip !== "all") {
         renderer.render(this.farScene, farCamera);
@@ -3311,6 +3316,7 @@ export class HubService implements HubDebugHost {
       for (const object of hidden ?? []) {
         object.visible = true;
       }
+      shadowLight.z = shadowOn;
     };
     if (this.motionBlur) {
       // (le style dessiné, étape 3e : ses contours tracés par la même passe, l'image
@@ -3838,7 +3844,7 @@ export class HubService implements HubDebugHost {
           )
         : null;
     this.kartLights ??= new HubKartLights(this.scene);
-    this.kartLights.update(obj.position);
+    this.kartLights.update(obj.position, this.kartShade);
     this.driftFx ??= new DriftFx(this.scene, new Vector3(0, 0, 1));
     const dt = Math.min(0.1, delta / 1000);
     this.frameDt = dt;
@@ -4945,19 +4951,23 @@ export class HubService implements HubDebugHost {
       this.shadowsForced ??
       shadowLevel(settings.groundShadows, this.profile.shadows);
     const L = HUB_LIGHT;
-    const sun = L.uSunColor.value;
-    // (la force du soleil : sa couleur rapportée au plein jour clair, ~0,6)
-    const light = Math.min(1, Math.max(sun.r, sun.g, sun.b) / 0.55);
     shadows.tick(
       level,
       x,
       y,
       L.uSunDir.value,
       L.uMoonDir.value,
-      light,
-      settings.drawStyle ? HUB_STYLE.uStyle.value : null
+      this.renderer ?? null
     );
+    // (le kart et son pilote, éclairés par les lumières de three : l'ombre à leur
+    // place, adoucie d'une image à l'autre)
+    const at = this.player?.design?.obj?.position;
+    const target = at ? shadows.shadeAt(x, y, at.z + KART_MIDDLE) : 0;
+    this.kartShade += (target - this.kartShade) * KART_SHADE_EASE;
   }
+
+  /** L'ombre au sol sur le kart du joueur (0..1, adoucie : HubKartLights) */
+  private kartShade = 0;
 
   /** Les ombres au sol forcées (hubDebug.shadows ; null : le réglage) */
   debugShadows(level: "off" | "contact" | "sun" | null): string {
@@ -5708,6 +5718,18 @@ export class HubService implements HubDebugHost {
         everywhere: true,
       }),
     ];
+    // (le masque des ombres au sol : son matériau pour sa cible, préparé même coupé)
+    const shadows = this.shadows;
+    if (shadows) {
+      jobs.push(
+        shadows.compileWith((scene, camera, target) =>
+          this.compileNodes(renderer, scene, camera, null, {
+            everywhere: true,
+            target,
+          })
+        )
+      );
+    }
     const mirror = this.mirror;
     if (mirror) {
       const frame = mirror.framePass;

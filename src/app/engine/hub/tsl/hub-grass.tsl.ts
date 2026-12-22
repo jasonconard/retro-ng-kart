@@ -1,6 +1,7 @@
 import type { MeshBasicMaterial } from "three";
 import {
   Fn,
+  If,
   attribute,
   cameraPosition,
   clamp,
@@ -33,7 +34,7 @@ import {
 } from "three/tsl";
 import type { Node, UniformArrayNode } from "three/webgpu";
 import type { CropShader, GrassShader } from "../hub-node-materials";
-import { hubBuildFunctions, hubTsl } from "./hub-functions.tsl";
+import { hubBuildFunctions, hubShadowAt, hubTsl } from "./hub-functions.tsl";
 import { hubMisted } from "./hub-mist.tsl";
 import {
   styleAmbient,
@@ -125,7 +126,8 @@ function paletteAmount(): F {
 function groundLight(
   normalXY: V2,
   world: V3,
-  fn: ReturnType<typeof hubBuildFunctions>
+  fn: ReturnType<typeof hubBuildFunctions>,
+  shade: F
 ) {
   const L = hubTsl().uniforms.light;
   const sunDir = L.uSunDir as V3;
@@ -136,18 +138,51 @@ function groundLight(
   ) as V3;
   // (le style dessiné, comme hubLit : les ombres teintées, la lumière en paliers)
   const style = hubTsl().uniforms.style.uStyle as V4;
-  const sunBand = styleBands(max(dot(normal, sunDir), 0) as F, style);
+  // (les ombres au sol, comme hubLit : la lumière directe ôtée, un peu d'ambiante)
+  const shadowLight = hubTsl().uniforms.shadow.uShadowMapLight as V4;
+  const direct = float(1).sub(shade.mul(shadowLight.x)) as F;
+  const sunBand = styleBands(max(dot(normal, sunDir), 0) as F, style).mul(
+    direct
+  ) as F;
   const light = styleAmbient(L.uAmbient as V3, style, sunBand)
+    .mul(float(1).sub(shade.mul(shadowLight.y)))
     .add(styleSunColor(sunColor, style).mul(sunBand))
     .add(
       (L.uMoonColor as V3).mul(
-        styleBands(max(dot(normal, L.uMoonDir as V3), 0) as F, style)
+        styleBands(max(dot(normal, L.uMoonDir as V3), 0) as F, style).mul(
+          direct
+        )
       )
     )
     .add(fn.hubGlowAt(world, L.uNight)) as V3;
   const view = normalize(world.sub(cameraPosition as unknown as V3)) as V3;
-  const through = pow(max(dot(view, sunDir), 0), 3).mul(step(0, sunDir.z)) as F;
+  // (le soleil à travers les brins : pas dans l'ombre)
+  const through = pow(max(dot(view, sunDir), 0), 3)
+    .mul(step(0, sunDir.z))
+    .mul(direct) as F;
   return { normal, light, through, sunColor };
+}
+
+/** Au-dessus du pied d'une touffe, la lecture des ombres (px) */
+const GRASS_SHADE_UP = 2;
+
+/**
+ * Les ombres au sol au pied d'une touffe (monde) ; `near` > 0 : lues seulement dans
+ * cette distance de la caméra (px : le profil Tablette, si l'herbe coûtait trop)
+ */
+function grassShade(iPos: V4, near: number): F {
+  const at = vec3(iPos.xy, iPos.z.add(GRASS_SHADE_UP)) as V3;
+  if (near <= 0) {
+    return hubShadowAt(at);
+  }
+  const shade = float(0).toVar();
+  If(
+    length(iPos.xy.sub((cameraPosition as unknown as V3).xy)).lessThan(near),
+    () => {
+      shade.assign(hubShadowAt(at));
+    }
+  );
+  return shade as unknown as F;
 }
 
 interface Graph {
@@ -304,7 +339,8 @@ function grassGraph(shader: GrassShader): Graph {
   ) as V3;
   albedo = mix(albedo, ground, smoothstep(0.5, 1, t).mul(0.55)) as V3;
   // Lit like the ground below, the sun shining through when facing it, the headlights
-  const lit = groundLight(iNormal, world, fn);
+  // (les ombres au sol lues au pied de la touffe, juste au-dessus du sol)
+  const lit = groundLight(iNormal, world, fn, grassShade(iPos, 0));
   const color = albedo
     .mul(lit.light.add(lit.sunColor.mul(lit.through.mul(flex)).mul(0.45)))
     .add(fn.hubHeadlit(albedo, world, lit.normal))
@@ -509,7 +545,7 @@ function cropsGraph(shader: CropShader): Graph {
     cover.w.mul(0.6)
   ) as V3;
   albedo = mix(albedo, ground, smoothstep(0.55, 1, t).mul(0.5)) as V3;
-  const lit = groundLight(iNormal.xy, world, fn);
+  const lit = groundLight(iNormal.xy, world, fn, grassShade(iPos, 0));
   const color = albedo
     .mul(lit.light.add(lit.sunColor.mul(lit.through.mul(up)).mul(0.4)))
     .mul(up.mul(0.2).add(0.8)) as V3;

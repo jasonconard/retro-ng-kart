@@ -1,10 +1,12 @@
 import type { Node, TextureNode, UniformArrayNode } from "three/webgpu";
 import { HUB_GLOW, HUB_LIGHT, hubBiomeSlots } from "../hub-light";
 import { HUB_MIST } from "../hub-mist";
+import { HUB_SHADOW_MAP } from "../hub-shadow-map";
 import { HUB_STYLE } from "../hub-style";
 import { HUB_TRAMPLE } from "../hub-trample";
 import { HUB_TIME, HUB_WIND } from "../hub-wind";
 import {
+  type TextureRead,
   followTexture,
   followUniform,
   packedArray,
@@ -84,6 +86,15 @@ export interface HubMistNodes {
   uMistDrift: Node;
 }
 
+/** Le masque des ombres au sol (hub-shadow-map.ts HUB_SHADOW_MAP) */
+export interface HubShadowNodes {
+  /** L'image lue en uv (niveau 0 : au sommet comme au pixel) */
+  uShadowMap: (uv: Node, read?: TextureRead) => TextureNode;
+  uShadowMapBox: Node;
+  uShadowMapFade: Node;
+  uShadowMapLight: Node;
+}
+
 export interface HubUniformNodes {
   /** The biome slots these were built for (the island's biomes + 1) */
   slots: number;
@@ -95,6 +106,8 @@ export interface HubUniformNodes {
   mist: HubMistNodes;
   /** Le style dessiné (hub-style.ts : la teinte des ombres, allumé ou non) */
   style: { uStyle: Node<"vec4"> };
+  /** Les ombres au sol (hub-shadow-map.ts) */
+  shadow: HubShadowNodes;
 }
 
 /** The nodes of the shared uniforms, for the biome slots now (no cache) */
@@ -150,6 +163,21 @@ export function buildHubUniforms(): HubUniformNodes {
     },
     style: {
       uStyle: sharedUniform("uStyle", HUB_STYLE.uStyle) as Node<"vec4">,
+    },
+    shadow: {
+      uShadowMap: followTexture("uShadowMap", HUB_SHADOW_MAP.uShadowMap),
+      uShadowMapBox: sharedUniform(
+        "uShadowMapBox",
+        HUB_SHADOW_MAP.uShadowMapBox
+      ),
+      uShadowMapFade: sharedUniform(
+        "uShadowMapFade",
+        HUB_SHADOW_MAP.uShadowMapFade
+      ),
+      uShadowMapLight: sharedUniform(
+        "uShadowMapLight",
+        HUB_SHADOW_MAP.uShadowMapLight
+      ),
     },
   };
 }
