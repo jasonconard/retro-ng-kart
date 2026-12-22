@@ -401,7 +401,7 @@ export const ROWS: Record<SectionId, SettingRow[]> = {
       kind: "choice",
       icon: "sun",
       name: "Ombres au sol",
-      sub: "Arbres, rochers, bâtiments · Contact : une tache dessous · Soleil : allongées selon l'heure · Profil : coupées sur téléphone, contact sur tablette",
+      sub: "Arbres, rochers, bâtiments · Contact : une tache dessous · Soleil : allongées selon l'heure · Profil : coupées sur téléphone et tablette",
       options: [
         { value: "profile", label: "Profil" },
         { value: "off", label: "Non" },

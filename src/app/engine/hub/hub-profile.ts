@@ -50,7 +50,7 @@ export interface HubProfile {
   outlinesOn: boolean;
   /**
    * Les ombres au sol des décors par défaut (le réglage « Profil », hub-shadows.ts) :
-   * coupées sur téléphone, au contact sur tablette, au soleil sur ordinateur ; leur
+   * coupées sur téléphone et tablette, au soleil sur ordinateur et ultra ; leur
    * portée (px, effacées sur son dernier quart)
    */
   shadows: ShadowLevel;
@@ -170,7 +170,8 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     rainImpacts: 128,
     rainImpactsOn: true,
     outlinesOn: false,
-    shadows: "contact",
+    // (coupées par défaut sur tablette, demande du joueur : à rallumer dans « Ombres au sol »)
+    shadows: "off",
     shadowRange: 800,
     shadowMapSize: 1024,
     pixelRatio: 1.5,

@@ -20,6 +20,7 @@ import {
   CRATER_WEATHER,
   HubCrater,
   applyCraterSky,
+  craterAt,
   craterTint,
 } from "./hub-crater";
 import { HubLamps } from "./hub-lamps";
@@ -4957,13 +4958,27 @@ export class HubService implements HubDebugHost {
       y,
       L.uSunDir.value,
       L.uMoonDir.value,
-      this.renderer ?? null
+      this.renderer ?? null,
+      this.shadowCover(x, y)
     );
     // (le kart et son pilote, éclairés par les lumières de three : l'ombre à leur
     // place, adoucie d'une image à l'autre)
     const at = this.player?.design?.obj?.position;
     const target = at ? shadows.shadeAt(x, y, at.z + KART_MIDDLE) : 0;
     this.kartShade += (target - this.kartShade) * KART_SHADE_EASE;
+  }
+
+  /**
+   * 0..1 : le kart sous un plafond, où le soleil n'entre pas (le tube d'un tunnel —
+   * celui du prélude —, une halle : le bunker du labo, la caverne de la mine, l'usine ;
+   * le cratère de Lava Works) : les ombres du soleil s'y effacent (hub-shadows.ts)
+   */
+  private shadowCover(x: number, y: number): number {
+    if ((this.terrain?.inside ?? -1) >= 0 || this.underRoof(x, y)) {
+      return 1;
+    }
+    const z = this.player?.design?.obj?.position.z ?? 0;
+    return Math.min(1, Math.max(0, craterAt(x, -y, z)));
   }
 
   /** L'ombre au sol sur le kart du joueur (0..1, adoucie : HubKartLights) */

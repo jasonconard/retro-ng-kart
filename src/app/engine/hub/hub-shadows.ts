@@ -179,6 +179,8 @@ export const REPLACE = 160;
 export const MAX_STRETCH = 2.4;
 /** Opacité des taches : contact, soleil */
 export const CONTACT_ALPHA = 0.85;
+/** Sous un plafond : la part de l'écart rattrapée à chaque image (≈ 0,5 s à 60 i/s) */
+export const COVER_EASE = 0.08;
 export const SUN_ALPHA = 0.9;
 /**
  * La tranche ombrée (px) : sous le pied (DOWN, plus SLOPE_DOWN par px du centre de la
@@ -492,6 +494,12 @@ export class HubShadows {
   private readonly fixedShadows = new Map<number, Float32Array | null>();
   /** Le niveau (off : rien de dessiné, rien de placé) */
   private level: ShadowLevel = "off";
+  /**
+   * 0..1 : le kart sous un plafond (un tunnel, une halle, la caverne de la mine, le
+   * cratère de Lava Works), adouci d'une image à l'autre : les ombres du soleil s'y
+   * effacent (null : pas encore de première image)
+   */
+  private cover: number | null = null;
   /** Ombres placées (le dernier masque) */
   count = 0;
   /** Masques dessinés depuis le début (la mesure : hubDebug.shadows) */
@@ -584,21 +592,34 @@ export class HubShadows {
     y: number,
     sun: { x: number; y: number; z: number },
     moon: { x: number; y: number; z: number },
-    renderer: ShadowRenderer | null
+    renderer: ShadowRenderer | null,
+    covered = 0
   ) {
     if (level !== this.level) {
       this.level = level;
       this.drawn = null;
     }
+    // (sous un plafond : pas de soleil, les ombres s'effacent en douceur — le masque
+    // neutre, plus rien de dessiné une fois effacées)
+    this.cover =
+      this.cover === null
+        ? covered
+        : this.cover + (covered - this.cover) * COVER_EASE;
+    if (Math.abs(this.cover - covered) < 0.002) {
+      this.cover = covered;
+    }
+    const open = 1 - this.cover;
     const u = this.uniforms;
     const light = shadowLight(level, sun, moon, u.uShadowSun.value);
     const map = HUB_SHADOW_MAP;
     // (le fondu autour du kart : jamais au-delà du carré, son centre à REPLACE au plus)
     map.uShadowMapFade.value.set(x, -y, this.range * 0.75, this.range);
-    const on = level !== "off" && light.w > 0.001;
-    map.uShadowMapLight.value.z = on ? 1 : 0;
+    const on = level !== "off" && light.w > 0.001 && open > 0.001;
+    map.uShadowMapLight.value.z = on ? open : 0;
     if (!on) {
+      // (rallumé plus tard : redessiné — le masque a pu changer pendant ce temps)
       this.mesh.visible = false;
+      this.drawn = null;
       return;
     }
     if (this.complete && !shadowMapStale(this.drawn, x, -y, light, REPLACE)) {
@@ -730,7 +751,8 @@ export class HubShadows {
    * 0 coupé ou hors de la portée
    */
   shadeAt(x: number, y: number, z: number): number {
-    if (!this.mesh.visible || this.count === 0) {
+    const open = HUB_SHADOW_MAP.uShadowMapLight.value.z;
+    if (!this.mesh.visible || this.count === 0 || open <= 0) {
       return 0;
     }
     const sun = this.uniforms.uShadowSun.value;
@@ -764,7 +786,7 @@ export class HubShadows {
     }
     const fade = HUB_SHADOW_MAP.uShadowMapFade.value;
     const far = Math.hypot(x - fade.x, wy - fade.y);
-    return most * (1 - smooth(fade.z, fade.w, far));
+    return most * (1 - smooth(fade.z, fade.w, far)) * open;
   }
 
   /**

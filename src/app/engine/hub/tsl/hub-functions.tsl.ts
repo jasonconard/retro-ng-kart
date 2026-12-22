@@ -591,22 +591,6 @@ export function buildHubFunctions(u: HubUniformNodes): HubFunctions {
       // l'ambiante teintée du côté de l'ombre)
       // (les ombres au sol, hub-shadows.ts : la lumière directe ôtée dans la tache —
       // une face à l'ombre, sa teinte d'ombre du style comprise —, un peu d'ambiante)
-      const shadowLight = u.shadow.uShadowMapLight as V4;
-      const direct = f(1).sub(shade.mul(shadowLight.x)).toVar();
-      const sunBand = styleBands(max(dot(normal, sunDir), 0) as F, style)
-        .mul(direct)
-        .toVar();
-      const ambient = styleAmbient(L.uAmbient as V3, style, sunBand)
-        .mul(f(1).sub(shade.mul(shadowLight.y)))
-        .toVar();
-      const sky = styleSunColor(sunColor, style)
-        .mul(sunBand)
-        .add(
-          moonColor.mul(
-            styleBands(max(dot(normal, moonDir), 0) as F, style).mul(direct)
-          )
-        )
-        .toVar();
       // (Lava Works' crater: its smoke, the lava's light from below, its neons)
       const crater = float(0).toVar();
       If(craterZ.w.greaterThan(0), () => {
@@ -618,6 +602,28 @@ export function buildHubFunctions(u: HubUniformNodes): HubFunctions {
       If(localOn.w.greaterThan(0), () => {
         under.assign(hubUnder(world));
       });
+      // (sous le plafond d'une caverne, d'une galerie de mine ou du cratère de Lava
+      // Works : pas de soleil, donc pas d'ombre du soleil — ni la directe ni l'ambiante)
+      const shadowLight = u.shadow.uShadowMapLight as V4;
+      const shadeOpen = shade
+        .mul(f(1).sub(under))
+        .mul(f(1).sub(crater))
+        .toVar();
+      const direct = f(1).sub(shadeOpen.mul(shadowLight.x)).toVar();
+      const sunBand = styleBands(max(dot(normal, sunDir), 0) as F, style)
+        .mul(direct)
+        .toVar();
+      const ambient = styleAmbient(L.uAmbient as V3, style, sunBand)
+        .mul(f(1).sub(shadeOpen.mul(shadowLight.y)))
+        .toVar();
+      const sky = styleSunColor(sunColor, style)
+        .mul(sunBand)
+        .add(
+          moonColor.mul(
+            styleBands(max(dot(normal, moonDir), 0) as F, style).mul(direct)
+          )
+        )
+        .toVar();
       const light = ambient
         .add(sky)
         .add(

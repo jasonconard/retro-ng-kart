@@ -144,7 +144,7 @@ export interface Settings {
   drawOutlines: "profile" | "on" | "off";
   /**
    * Les ombres au sol des décors (hub-shadows.ts) : « profile » celles du profil de
-   * l'île (coupées sur téléphone, au contact sur tablette, au soleil sur ordinateur),
+   * l'île (coupées sur téléphone et tablette, au soleil sur ordinateur),
    * sinon forcées : aucune, une tache sous chaque objet, ou allongées selon le soleil ;
    * hors des profils d'affichage ; basculées à chaud, sans rien recompiler
    */

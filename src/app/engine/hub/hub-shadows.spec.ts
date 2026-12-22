@@ -34,9 +34,9 @@ describe("hub-shadows", () => {
     expect(shadowLevel("off", "sun")).toBe("off");
   });
 
-  it("coupe les ombres sur téléphone, les donne au contact sur tablette, au soleil au-delà", () => {
+  it("coupe les ombres sur téléphone et tablette, les donne au soleil au-delà", () => {
     expect(HUB_PROFILES.phone.shadows).toBe("off");
-    expect(HUB_PROFILES.tablet.shadows).toBe("contact");
+    expect(HUB_PROFILES.tablet.shadows).toBe("off");
     expect(HUB_PROFILES.desktop.shadows).toBe("sun");
     expect(HUB_PROFILES.ultra.shadows).toBe("sun");
   });
@@ -251,8 +251,25 @@ describe("hub-shadows", () => {
     // (le kart sous la maison : ombré ; loin : rien)
     expect(shadows.shadeAt(100, 100, 13)).toBeGreaterThan(0.5);
     expect(shadows.shadeAt(300, 100, 13)).toBe(0);
+    // (sous un plafond : les ombres s'effacent en douceur, puis plus rien de dessiné)
+    shadows.tick("contact", 100, 100, sun, moon, null, 1);
+    const fading = HUB_SHADOW_MAP.uShadowMapLight.value.z;
+    expect(fading).toBeGreaterThan(0);
+    expect(fading).toBeLessThan(1);
+    for (let i = 0; i < 200; i++) {
+      shadows.tick("contact", 100, 100, sun, moon, null, 1);
+    }
+    expect(HUB_SHADOW_MAP.uShadowMapLight.value.z).toBe(0);
+    expect(shadows.mesh.visible).toBe(false);
+    expect(shadows.shadeAt(100, 100, 13)).toBe(0);
+    for (let i = 0; i < 200; i++) {
+      shadows.tick("contact", 100, 100, sun, moon, null, 0);
+    }
+    expect(HUB_SHADOW_MAP.uShadowMapLight.value.z).toBe(1);
+    expect(shadows.shadeAt(100, 100, 13)).toBeGreaterThan(0.5);
     shadows.tick("off", 100, 100, sun, moon, null);
     expect(HUB_SHADOW_MAP.uShadowMapLight.value.z).toBe(0);
+    expect(shadows.mesh.visible).toBe(false);
     expect(shadows.shadeAt(100, 100, 13)).toBe(0);
     shadows.dispose();
     expect(HUB_SHADOW_MAP.uShadowMap.value).not.toBe(shadows.target.texture);
