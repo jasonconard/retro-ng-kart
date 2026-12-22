@@ -139,15 +139,19 @@ APPROACH = [(376.0, STRAIGHT_V), (SPIRAL[0], STRAIGHT_V)]
 EXIT_V = SPIRAL[1] + SPIRAL_R
 #: La passerelle en S au-dessus du poison, sa fin en tremplin (LIP : sa montée sur
 #: les derniers px) ; la trouée ; la passerelle du laser (sa réception) jusqu'au pied
-#: de la paroi. La trouée courte (20 px) et la réception 10 px sous le tremplin : le
+#: de la paroi. La trouée de 30 px (GAP) et la réception 10 px sous le tremplin : le
 #: pilote automatique et les IA en 100cc y arrivent vers 1 px par tick (70 km/h), bien
 #: sous la pleine vitesse de decks.py LIP_FULL ; à 50 px de trouée, tous tombaient
-#: dans le poison à chaque tour (essais Chrome)
+#: dans le poison à chaque tour (essais Chrome) ; à 20 px (avant le 2026-12-22) le saut
+#: se voyait à peine. À 30 px, un vol de ~36 ticks : la réception atteinte dès ~0,7 px
+#: par tick (lip_landing ; les bords des tabliers la rapprochent)
+GAP = 30.0
+GAP_MID = 832.0
 S_DECK = [(372.0, EXIT_V), (562.0, EXIT_V, 130.0), (682.0, 630.0, 130.0),
-          (822.0, 630.0)]
+          (GAP_MID - GAP / 2, 630.0)]
 LIP_RISE = 14.0
 LIP_RUN = 130.0
-LASER_DECK = [(842.0, 630.0), (1282.0, 630.0, 110.0), (1282.0, 496.0)]
+LASER_DECK = [(GAP_MID + GAP / 2, 630.0), (1282.0, 630.0, 110.0), (1282.0, 496.0)]
 CATCH_DROP = 10.0
 #: La paroi anti-gravité : l'arête de son pli (v), de l'est à l'ouest (la paroi au
 #: nord, sur sa droite), sa voie droite vers le nord à LANE_U ; son départ à plat

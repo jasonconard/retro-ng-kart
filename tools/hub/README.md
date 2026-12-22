@@ -2901,8 +2901,9 @@ dans le marais ; l'ancien bâtiment `toxiclab` posé par race_buildings.py puis 
   ne lui pose pas de pilier, il tomberait dans les tours de la spirale : un pilier en T
   `laboprop` 512 au sol de la salle de la spirale, hors de ses tours, et deux paires de
   suspentes au plafond `laboprop` 1024), spirale de 1,5 tour autour de la cage d'ascenseur (decks.py helix), sortie
-  au fond, passerelle en S sur le poison et son tremplin, trouée de 20 px (réception
-  10 px plus bas : le pilote automatique en 100cc va ~1 px par tick), passerelle du
+  au fond, passerelle en S sur le poison et son tremplin, trouée de 30 px (`GAP`,
+  20 px avant le 2026-12-22 ; réception 10 px plus bas : le pilote automatique en
+  100cc va ~1 px par tick, la réception atteinte dès ~0,6 px par tick), passerelle du
   portique laser, paroi anti-gravité de 90 px (wall_fold.py, ligne dépliée à la
   couture), virage vers la ligne droite. Les passerelles ont l'option decks.py
   `poison` (pieds dans la lave).
