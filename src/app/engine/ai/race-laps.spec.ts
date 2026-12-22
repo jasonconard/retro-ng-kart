@@ -392,12 +392,10 @@ function race(
  * since the court's lanterns, hit no more, carry none back in the first ones)
  */
 const RACES: [string, number[]][] = [
-  ["city", [1, 2, 3, 4, 5, 6]],
   ["harbour", [1, 2, 3, 4, 5, 61]],
   ["frost-peak", [1, 2, 3, 4, 5, 6]],
   ["lava-works", [1, 2, 3, 4, 5, 6]],
   ["tina", [1, 2, 3, 4, 5, 6]],
-  ["urban-tour", [1, 2, 3, 4, 5, 6]],
   ["illusions", [1, 2, 3, 4, 5, 6]],
   ["soup-forest", [1, 2, 3, 4, 5, 6]],
   ["ninja-maze", [1, 2, 3, 4, 5, 14, 29]],

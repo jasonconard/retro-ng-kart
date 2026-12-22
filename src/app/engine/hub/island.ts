@@ -1166,6 +1166,9 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   laboprop: 0,
   // (la Mine de cristaux : ses pièces, SOLID_VARIANTS, une lanterne ici)
   mineprop: 1,
+  // (Retro City, la Visite Urbaine : leurs pièces, SOLID_VARIANTS ; rien par défaut)
+  villeprop: 0,
+  parisprop: 0,
   // (the hint steles by the roads: their plinth, hub-props.ts HINT_STELE)
   hintstele: [5.5, 2.5],
   // (Wukong's bamboo grove: its variants' own, SOLID_VARIANTS, the ruined shrine here)
@@ -1896,6 +1899,67 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
     16: 7,
     32: 1,
     64: 5,
+  },
+  // (Retro City, hub-props.ts VILLE : l'empreinte des tours, la grille du parc, les
+  // plots, les barrières, les séparateurs, la bouche du métro, un taxi, un
+  // lampadaire, un kiosque ; l'enseigne sur un mur, rien)
+  villeprop: {
+    1: [34, 34],
+    2: [35, 27],
+    4: [34, 34],
+    8: [30, 30],
+    16: [34, 22],
+    32: [10, 0.8],
+    64: [
+      [-6, 0, 0.6, 0.6],
+      [0, 0, 0.6, 0.6],
+      [6, 0, 0.6, 0.6],
+    ],
+    128: [7, 1.2],
+    256: [8, 1.4],
+    512: [3.2, 5.2],
+    1024: 0,
+    2048: [5.2, 2.2],
+    4096: 0.6,
+    8192: [4.5, 2.5],
+  },
+  // (la Visite Urbaine, hub-props.ts PARIS : les façades, les rotondes, les arbres et
+  // le mobilier ; les boutiques de la galerie, les ailes de ses portails (on passe
+  // sous l'arche) ; les murs du restaurant, les deux piliers de sa baie et du passe
+  // (on passe entre), ses tables, son comptoir, ses fourneaux ; les verrières et le
+  // toit au-dessus de tout, rien)
+  parisprop: {
+    1: [20, 12],
+    2: [20, 12],
+    4: [20, 12],
+    8: 18,
+    16: 1.1,
+    32: [3, 2],
+    64: 2.6,
+    128: 0.9,
+    256: [3.2, 5.2],
+    512: [[0, -8, 10, 8]],
+    1024: 0,
+    2048: [
+      [-49.4, 0, 19.7, 1.5],
+      [49.4, 0, 19.7, 1.5],
+    ],
+    4096: [10, 1.5],
+    8192: [
+      [-38.5, 0, 11.5, 1.5],
+      [38.5, 0, 11.5, 1.5],
+    ],
+    16_384: 0,
+    32_768: 1.3,
+    65_536: [[0, -0.6, 14.5, 2.4]],
+    131_072: [[0, -0.6, 6.2, 4.2]],
+    262_144: 0.6,
+    524_288: [8, 3],
+    1_048_576: [
+      [-38.5, 0, 11.5, 1.5],
+      [38.5, 0, 11.5, 1.5],
+    ],
+    2_097_152: [21, 21],
   },
   // (Wukong's bamboo grove, hub-props.ts BAMBOO_GROVE: a giant clump's canes, a
   // perch's cane (its root mound brushed by), the ruined shrine's plinth and steps, its

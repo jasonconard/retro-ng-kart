@@ -81,6 +81,9 @@ STREET_ALPHA = 8
 #: The colours: the circuit's barrier pink, the paint's white, its park's grass (and a
 #: darker grass at the island's edge), sand, the chequers' black
 PINK = (203, 36, 104)
+#: The old course's kerbs once it is no more raced (COURSE): the city's own (city_streets.py
+#: CURB)
+PLAIN_KERB = (214, 212, 204)
 WHITE = (236, 236, 230)
 GRASS = (62, 116, 44)
 GRASS_DARK = (50, 98, 38)
@@ -105,6 +108,12 @@ BENCH_SCALE = 110
 PIER_SCALE = 90
 #: The city's bench (streetprop's variant)
 BENCH = 1
+
+
+#: The old course round the park painted and barred (curbs, arrows, start line,
+#: barriers): no more since Retro City's integrated circuit (retro_city.py), the
+#: park and its pond kept
+COURSE = False
 
 
 def _facing(dx, dy):
@@ -274,29 +283,33 @@ def dress_city_park(fin, props, prop_types, cell, site, lot, buildings, roads, t
             gy = np.abs((Y / lot) - np.round(Y / lot)) * lot
             band &= ~((gx < SIDEWALK) & (gy < SIDEWALK))
             pink = (np.floor(s / CURB_STRIPE).astype(int) % 2) == 0
-            paint(band & pink, PINK)
-            paint(band & ~pink, WHITE)
-        # The turn arrows: on the carriageway before each corner, turning the loop's
-        # way (u: ahead, v: toward the turn)
-        for c, din, dout in turns:
-            din, dout = np.array(din, float), np.array(dout, float)
-            mid = c - din * ARROW_BEFORE
-            u = (X - mid[0]) * din[0] + (Y - mid[1]) * din[1]
-            v = (X - mid[0]) * dout[0] + (Y - mid[1]) * dout[1]
-            stem = (np.abs(v) <= 3.5) & (u >= -18) & (u <= 3.5)
-            bar = (u >= -3.5) & (u <= 3.5) & (v >= 0) & (v <= 6)
-            head = (v >= 5) & (v <= 15) & (np.abs(u) <= (15 - v) * 0.85)
-            paint((stem | bar | head) & ~on_road, WHITE)
-        # The start line: chequers across the arch's passage (its axis: along)
-        w = np.array([-axis[1], axis[0]])
-        u = (X - site[0]) * axis[0] + (Y - site[1]) * axis[1]
-        v = (X - site[0]) * w[0] + (Y - site[1]) * w[1]
-        line = (np.abs(u) <= START_HALF[1]) & (np.abs(v) <= START_HALF[0])
-        cu = np.floor((u + START_HALF[1]) / START_SQUARE).astype(int)
-        cv = np.floor((v + START_HALF[0]) / START_SQUARE).astype(int)
-        dark = (cu + cv) % 2 == 1
-        paint(line & dark, BLACK)
-        paint(line & ~dark, WHITE)
+            # (pink and white while the course was raced; a plain kerb since:
+            # COURSE, the streets' carriageways the same width as before)
+            paint(band & pink, PINK if COURSE else PLAIN_KERB)
+            paint(band & ~pink, WHITE if COURSE else PLAIN_KERB)
+        # (the old course's paint: only while it was raced, COURSE)
+        if COURSE:
+            # The turn arrows: on the carriageway before each corner, turning the loop's
+            # way (u: ahead, v: toward the turn)
+            for c, din, dout in turns:
+                din, dout = np.array(din, float), np.array(dout, float)
+                mid = c - din * ARROW_BEFORE
+                u = (X - mid[0]) * din[0] + (Y - mid[1]) * din[1]
+                v = (X - mid[0]) * dout[0] + (Y - mid[1]) * dout[1]
+                stem = (np.abs(v) <= 3.5) & (u >= -18) & (u <= 3.5)
+                bar = (u >= -3.5) & (u <= 3.5) & (v >= 0) & (v <= 6)
+                head = (v >= 5) & (v <= 15) & (np.abs(u) <= (15 - v) * 0.85)
+                paint((stem | bar | head) & ~on_road, WHITE)
+            # The start line: chequers across the arch's passage (its axis: along)
+            w = np.array([-axis[1], axis[0]])
+            u = (X - site[0]) * axis[0] + (Y - site[1]) * axis[1]
+            v = (X - site[0]) * w[0] + (Y - site[1]) * w[1]
+            line = (np.abs(u) <= START_HALF[1]) & (np.abs(v) <= START_HALF[0])
+            cu = np.floor((u + START_HALF[1]) / START_SQUARE).astype(int)
+            cv = np.floor((v + START_HALF[0]) / START_SQUARE).astype(int)
+            dark = (cu + cv) % 2 == 1
+            paint(line & dark, BLACK)
+            paint(line & ~dark, WHITE)
         arr[v0:v1, u0:u1] = out
         fin["street_decals"][k] = (Image.fromarray(arr), dx0, dy0, size)
 
@@ -402,7 +415,7 @@ def dress_city_park(fin, props, prop_types, cell, site, lot, buildings, roads, t
         add("roofprop", p[0], p[1], BARRIER_SCALE, _along(*direction), BARRIER)
         return True
 
-    for c, din, dout in turns + [(corners[0], (0, -1), (-1, 0))]:
+    for c, din, dout in (turns + [(corners[0], (0, -1), (-1, 0))]) if COURSE else []:
         din, dout = np.array(din, float), np.array(dout, float)
         if c is corners[0]:
             # (the arch's corner: cut through the arch, no apex nor walls there but

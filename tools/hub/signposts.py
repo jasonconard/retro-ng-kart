@@ -867,6 +867,22 @@ def _standing_posts(props, kind):
     return posts
 
 
+def _city_posts(props, kind):
+    """The city's metal posts standing: {(x, y): {"scale", "levels": {plate: turn}}}"""
+    posts = {}
+    for p in props:
+        if p[0] != kind:
+            continue
+        variant = p[5] if len(p) > 5 else 0
+        level = variant % SITE_SHIFT
+        if level != CITY_POST and level not in CITY_LEVELS:
+            continue
+        post = posts.setdefault((p[1], p[2]), {"scale": p[3], "levels": {}})
+        if level != CITY_POST:
+            post["levels"][level] = p[4]
+    return posts
+
+
 def _road_along(all_road, q):
     """The road's direction at its sample nearest `q` (radians)"""
     d = np.hypot(all_road[:, 0] - q[0], all_road[:, 1] - q[1])
@@ -1216,6 +1232,7 @@ def sign_new_places(fin, names, props, prop_types, cell, roads, trails, sites,
     plants = {prop_types.index(t) for t in PLANTS if t in prop_types}
     xy = np.array([[p[1], p[2]] for p in props], float)
     posts = _standing_posts(props, kind)
+    city_posts = _city_posts(props, kind)
     starts, report = [], []
     out, removed = [], set()
     for k, (name, way) in enumerate(places):
@@ -1237,22 +1254,26 @@ def sign_new_places(fin, names, props, prop_types, cell, roads, trails, sites,
             continue
         pts_r, s_r = road
         best = {}
-        for (x, y), post in posts.items():
-            d = np.hypot(pts_r[:, 0] - x, pts_r[:, 1] - y)
-            j = int(d.argmin())
-            run = float(s_r[j] - s_r[at[1]])
-            if d[j] > NEW_ROAD or abs(run) > NEW_REACH or abs(run) < LATE_JOIN or \
-                    all(level in post["levels"] for level in LEVELS):
-                continue
-            side = run > 0
-            if side not in best or abs(run) < abs(best[side][0]):
-                best[side] = (run, (x, y), j)
-        for run, (x, y), j in best.values():
+        # (les poteaux de bois, et ceux de la ville (leurs plaques) : les anciens sites
+        # de Retro City et de la Visite Urbaine, au bout de la route, montrent ainsi
+        # l'allée de leur nouveau quartier)
+        for group, levels in ((posts, LEVELS), (city_posts, CITY_LEVELS)):
+            for (x, y), post in group.items():
+                d = np.hypot(pts_r[:, 0] - x, pts_r[:, 1] - y)
+                j = int(d.argmin())
+                run = float(s_r[j] - s_r[at[1]])
+                if d[j] > NEW_ROAD or abs(run) > NEW_REACH or abs(run) < LATE_JOIN or \
+                        all(level in post["levels"] for level in levels):
+                    continue
+                side = run > 0
+                if side not in best or abs(run) < abs(best[side][0]):
+                    best[side] = (run, (x, y), j, group, levels)
+        for run, (x, y), j, group, levels in best.values():
             step = -1 if run > 0 else 1
             a, b = pts_r[j], pts_r[min(len(pts_r) - 1, max(0, j + 4 * step))]
             w = (b - a) / max(np.hypot(*(b - a)), 1e-9)
-            post = posts[(x, y)]
-            level = next(lv for lv in LEVELS if lv not in post["levels"])
+            post = group[(x, y)]
+            level = next(lv for lv in levels if lv not in post["levels"])
             rot = int(round(math.degrees(math.atan2(-w[0], -w[1])))) % 360
             d_all = abs(run) + float(s[-1])
             km = int(round(d_all / KM)) if d_all > KM_FROM else 0
@@ -1264,7 +1285,29 @@ def sign_new_places(fin, names, props, prop_types, cell, roads, trails, sites,
     spot_free = _spot_checker(fin, names, props, prop_types, cell,
                               np.concatenate([all_road, ways]), trail_all,
                               np.asarray(sites, float), footprints, scale_k, plants, xy)
-    report += _sign_starts(starts, posts, out, removed, props, xy, plants, kind, spot_free,
+    # (un départ d'allée dans la ville : sur les plaques libres du poteau de métal
+    # debout à LATE_JOIN px au plus, s'il y en a un)
+    left = []
+    for start in starts:
+        q = start["p"]
+        near = sorted((math.hypot(x - q[0], y - q[1]), (x, y)) for x, y in city_posts)
+        free = []
+        if near and near[0][0] < LATE_JOIN:
+            post = city_posts[near[0][1]]
+            free = [lv for lv in CITY_LEVELS if lv not in post["levels"]]
+        if not free:
+            left.append(start)
+            continue
+        x, y = near[0][1]
+        for level, (site, d, v) in zip(free, sorted(start["arrows"], key=lambda a: a[1])):
+            rot = int(round(math.degrees(math.atan2(-v[0], -v[1])))) % 360
+            km = int(round(d / KM)) if d > KM_FROM else 0
+            out.append([kind, x, y, post["scale"], rot,
+                        level + SITE_SHIFT * site + KM_SHIFT * (km if km <= KM_MAX else 0)])
+            post["levels"][level] = rot
+            report.append("the city post %d, %d (%s): %s %.0f px" % (
+                x, y, start["what"], places[site - first][0], d))
+    report += _sign_starts(left, posts, out, removed, props, xy, plants, kind, spot_free,
                            seed, lambda s: places[s - first][0])
     print("new places' signs: %s; %d plants removed" % ("; ".join(report), len(removed)))
     return [p for n, p in enumerate(props) if n not in removed] + out

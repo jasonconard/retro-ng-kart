@@ -638,6 +638,8 @@ def island_only(base):
     from crystal_mine import race_data as mine_race
     from alien_mothership import race_data as ship_race
     from orbital_station import race_data as station_race
+    from retro_city import race_data as city_race
+    from visite_urbaine import race_data as urban_race
     out = []
     for name, make in (("Cité rouage", gorge_race), ("Lava Works", lava_race),
                        ("Usine de robots", factory_race),
@@ -646,7 +648,8 @@ def island_only(base):
                        ("Labo Toxique", lab_race),
                        ("Mine de cristaux", mine_race),
                        ("Vaisseau alien", ship_race),
-                       ("Station orbitale", station_race)):
+                       ("Station orbitale", station_race),
+                       ("Retro City", city_race), ("Visite Urbaine", urban_race)):
         try:
             out.append(make(base))
         except (AssertionError, OSError) as error:
@@ -719,14 +722,18 @@ def check(base, road, water, cell, circuits=CIRCUITS):
     from crystal_mine import ID as MINE_RACE, check as check_mine_race
     from alien_mothership import ID as SHIP_RACE, check as check_ship_race
     from orbital_station import ID as STATION_RACE, check as check_station_race
+    from retro_city import ID as CITY_RACE, check as check_city_race
+    from visite_urbaine import ID as URBAN_RACE, check as check_urban_race
     for check_made in (check_gorge_race, check_lava_race, check_factory_race,
                        check_gala_race, check_mushroom_race, check_lab_race,
-                       check_mine_race, check_ship_race, check_station_race):
+                       check_mine_race, check_ship_race, check_station_race,
+                       check_city_race, check_urban_race):
         more, _ = check_made(base) if circuits is CIRCUITS else ([], "")
         problems += more
     extra = sorted(set(groups) - {spec["id"] for spec in wanted} -
                    {GORGE_RACE, LAVA_RACE, FACTORY_RACE, GALA_RACE,
-                    MUSHROOM_RACE, LAB_RACE, MINE_RACE, SHIP_RACE, STATION_RACE})
+                    MUSHROOM_RACE, LAB_RACE, MINE_RACE, SHIP_RACE, STATION_RACE,
+                    CITY_RACE, URBAN_RACE})
     if extra:
         problems.append("races.json: %s not raced on the island" % ", ".join(extra))
     return "%d (%s)" % (len(groups), ", ".join(

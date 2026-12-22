@@ -46,6 +46,8 @@ const CLOSED_RACES = new Set([
   "crystal-mine",
   "alien-ship",
   "orbital-station",
+  "city",
+  "urban-tour",
 ]);
 
 /** Les boîtes (x0, y0, x1, y1) des circuits fermés de races.json */

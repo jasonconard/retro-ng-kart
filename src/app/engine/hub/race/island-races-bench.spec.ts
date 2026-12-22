@@ -130,6 +130,12 @@ const BENCHED: readonly [string, number, number][] = [
   // s'enroule) ; tools/hub/orbital_station.py ; aujourd'hui 8 184 et 5 547 pas,
   // personne ramené)
   ["orbital-station", 9500, 6800],
+  // (Retro City : ses avenues autour du parc, sa déviation, son tour ~3 400 px ;
+  // tools/hub/retro_city.py)
+  ["city", 9000, 6500],
+  // (la Visite Urbaine : ses boulevards, sa galerie, son restaurant, son tour
+  // ~3 300 px ; tools/hub/visite_urbaine.py)
+  ["urban-tour", 9000, 6500],
 ];
 
 /** A volcano's luck, the same at every run: a seeded draw in [0, 1) */

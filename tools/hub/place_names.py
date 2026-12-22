@@ -255,6 +255,15 @@ BUILDINGS = [
     # (Skjaldvik: its houses, hall, gate, pier and drakkar)
     (("vikingvillage",), "vikingvillage", 1200, 3),
 ]
+#: The city's two quarters remade (retro_city.py, visite_urbaine.py): their races'
+#: sites before (island1_map.py SITES; their arches since on their start lines,
+#: island.json), the places beside them left out as before; the Visite Urbaine's a
+#: district of its own where the city's houses made one before (its middle, map px),
+#: after the houses' districts: the other places' names kept
+OLD_SITES = [(3662, 11908), (4652, 13482)]
+QUARTER_DISTRICTS = [(4000, 14430)]
+
+
 # (a lighthouse stays even beside a site: La jetée's at Neon Harbour)
 KEEP_NEAR_SITE = {"lighthouse"}
 # A village's houses this close to a farm's barn are the farm's
@@ -355,7 +364,8 @@ def find_places(info, heights, attrs, biomes, props, landmarks):
         return names[b] if b < len(names) else "sea"
 
     def near_site(x, y, reach=NEAR_SITE):
-        return any(math.hypot(s["x"] - x, s["y"] - y) < reach for s in sites)
+        return any(math.hypot(s["x"] - x, s["y"] - y) < reach for s in sites) or \
+            any(math.hypot(sx - x, sy - y) < reach for sx, sy in OLD_SITES)
 
     places = []
 
@@ -422,6 +432,11 @@ def find_places(info, heights, attrs, biomes, props, landmarks):
                 if biome_at(x, y) == "city":
                     kind = "district"
             add(kind, x, y)
+        # (the Visite Urbaine's quarter: the district its houses were before,
+        # QUARTER_DISTRICTS)
+        if "house" in kinds:
+            for x, y in QUARTER_DISTRICTS:
+                add("district", x, y)
 
     # The oases: the desert's ponds
     desert = [names.index(b) for b in OASIS_BIOMES if b in names]

@@ -137,8 +137,9 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     region: "ville",
     biome: "city",
     description:
-      "Des tours, des néons, des feux rouges que tout le monde grille. Et au sud, un parc avec un étang : le seul coin calme de la ville.",
-    points: [p(3727, 11_878), p(3600, 12_600)],
+      "Des avenues en damier, des gratte-ciel Art déco, des taxis jaunes et un grand parc au milieu, avec son lac. Le circuit longe le parc et coupe par la déviation des travaux. La nuit, tout clignote sous la pluie.",
+    // (la ligne de départ dans la rue du nord, le lac du parc : tools/hub/retro_city.py)
+    points: [p(3230, 12_440), p(3210, 12_820)],
     radius: L,
   },
   {
@@ -156,8 +157,10 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     region: "ville",
     biome: "city",
     description:
-      "Le quartier des touristes : une place pavée, des vitrines, et des karts partout.",
-    points: [p(4652, 13_482), p(4425, 13_425)],
+      "Des immeubles haussmanniens à balcons, des platanes, des kiosques et des terrasses de café. Le circuit traverse une galerie marchande sous sa verrière, puis entre au restaurant : entre les tables, puis droit dans la cuisine du chef.",
+    // (la ligne de départ sur le boulevard du nord, la galerie, le restaurant :
+    // tools/hub/visite_urbaine.py)
+    points: [p(4160, 14_010), p(3998, 14_610), p(4315, 14_390)],
     radius: M,
   },
   {

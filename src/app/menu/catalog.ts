@@ -75,17 +75,17 @@ export const CIRCUITS: CircuitInfo[] = [
   {
     id: "city",
     name: "Retro City",
-    meta: "Nuit · Pluie · 3 tours",
+    meta: "Avenues · Central Park · Néons · 3 tours",
     image: IMG + "track-city.jpg",
     available: true,
     cup: "Coupe Néon · Circuit 1",
     tags: [
       { icon: "moon", label: "Nuit" },
       { icon: "rain", label: "Pluie" },
-      { icon: "waves", label: "Eau" },
+      { icon: "map", label: "Parc" },
     ],
     laps: 3,
-    length: "2,4 km",
+    length: "—",
   },
   {
     id: "harbour",
@@ -151,9 +151,12 @@ export const CIRCUITS: CircuitInfo[] = [
   circuit(
     "urban-tour",
     "Visite Urbaine",
-    "Rues pavées · Restaurant · 3 tours",
+    "Boulevards · Galerie · Restaurant · 3 tours",
     "Coupe Prestige · Circuit 2",
-    [{ icon: "map", label: "Ville" }]
+    [
+      { icon: "map", label: "Ville" },
+      { icon: "flame", label: "Cuisine" },
+    ]
   ),
   circuit(
     "illusions",
