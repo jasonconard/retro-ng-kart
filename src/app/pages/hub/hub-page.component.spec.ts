@@ -112,6 +112,7 @@ class FakeHub {
   height = vi.fn(() => 50);
   islandInfo = () => null;
   setPermits = () => undefined;
+  setChallengeStarts = () => undefined;
   objectKey = () => ({ fire: false, back: false, aim: null });
   spinPlayer = () => undefined;
   islandAsset = (name: string) => name;

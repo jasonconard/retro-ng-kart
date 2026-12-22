@@ -466,6 +466,11 @@ export class ChallengeService {
     effect(() => {
       this.hub.setPermits(this.permits());
     });
+    // (the starts on the island, coloured by their medal: hub-challenge-starts.ts)
+    effect(() => {
+      const medals = this.medals();
+      untracked(() => this.markStarts(medals));
+    });
     // The notebook's challenges: their coins as their medals come
     effect(() => {
       const medals = this.medals();
@@ -633,6 +638,20 @@ export class ChallengeService {
       }
     }
     this.startsReady = true;
+    this.markStarts(this.medals());
+  }
+
+  /** The zones' challenges' starts marked on the island, their medals */
+  private markStarts(medals: Record<string, number>) {
+    this.hub.setChallengeStarts(
+      "zones",
+      CHALLENGES.flatMap((challenge) => {
+        const start = this.startOf(challenge);
+        return start
+          ? [{ x: start.x, y: start.y, medal: medals[challenge.id] ?? 0 }]
+          : [];
+      })
+    );
   }
 
   // ---- A run ----

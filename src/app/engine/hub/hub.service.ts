@@ -321,6 +321,10 @@ import { AbilityService } from "./progression/ability.service";
 import { COURSE_NEEDS } from "./progression/abilities";
 import type { ChallengeMarks } from "./challenges/challenge.service";
 import {
+  ChallengeStartMark,
+  HubChallengeStarts,
+} from "./challenges/hub-challenge-starts";
+import {
   HEARTS_OVER_HEAD,
   HEARTS_SPRITE_TOP,
   HeartsArcPlacer,
@@ -1072,6 +1076,12 @@ export class HubService implements HubDebugHost {
   private bossMarkers: BossMarkers | null = null;
   /** The challenges' courses on the island (gates, ramps, targets, the ghost) */
   private challengeCourses: HubChallengeCourses | null = null;
+  /** The challenges' starts on the ground, the prelude's columns (by source) */
+  private challengeStarts: HubChallengeStarts | null = null;
+  private readonly startLists = new Map<
+    string,
+    readonly ChallengeStartMark[]
+  >();
   /** The challenge run: its next gate, its ghost (ChallengeService) */
   private challengeMarks: ChallengeMarks | null = null;
   private bossArmed = false;
@@ -1318,6 +1328,21 @@ export class HubService implements HubDebugHost {
           )
       );
       this.challengeCourses.openRelays = this.openRelays;
+      // (the challenges' starts: their circles, the prelude's columns; compiled with
+      // the rest, a witness triangle in each scene)
+      this.challengeStarts = new HubChallengeStarts(
+        this.scene,
+        this.farScene,
+        (x, y) => island.heightAt(x, y),
+        (x, y) =>
+          island.pointLoaded(
+            Math.floor(x / island.info.cell),
+            Math.floor(y / island.info.cell)
+          )
+      );
+      for (const [source, marks] of this.startLists) {
+        this.challengeStarts.set(source, marks);
+      }
       // (the givers, the relays, the school's booth: their contact shadows too)
       this.shadows?.setFixed(this.challengeCourses.shadowCasters());
       // (the circuits' traps and belts: the races' code, on the island)
@@ -1749,6 +1774,15 @@ export class HubService implements HubDebugHost {
     this.challengeMarks = marks;
   }
 
+  /**
+   * The challenges' starts marked on the island from a source (the zones', the
+   * prelude's lessons: hub-challenge-starts.ts), its medals: replaced
+   */
+  setChallengeStarts(source: string, marks: readonly ChallengeStartMark[]) {
+    this.startLists.set(source, marks);
+    this.challengeStarts?.set(source, marks);
+  }
+
   /** The zones whose relay is open (progression.service.ts) */
   setOpenRelays(open: ReadonlySet<string>) {
     this.openRelays = open;
@@ -1921,6 +1955,8 @@ export class HubService implements HubDebugHost {
     this.rings = null;
     this.challengeCourses?.dispose();
     this.challengeCourses = null;
+    this.challengeStarts?.dispose();
+    this.challengeStarts = null;
     this.preludeGate?.dispose();
     this.preludeGate = null;
     this.panoramaShot?.resolve();
@@ -4411,6 +4447,18 @@ export class HubService implements HubDebugHost {
       );
     }
     this.markers.update(dt, camera.x, camera.y, this.hole, sky.night);
+    if (this.player) {
+      this.challengeStarts?.update(
+        dt,
+        this.player.x,
+        this.player.y,
+        camera.x,
+        -camera.y,
+        this.hole,
+        sky.night,
+        this.challengeMarks !== null || this.race !== null
+      );
+    }
     this.decks?.update(
       camera.x,
       camera.y,

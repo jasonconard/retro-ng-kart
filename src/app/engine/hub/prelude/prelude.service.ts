@@ -9,6 +9,7 @@ import {
 import { I18nService } from "../../../shared/i18n/i18n.service";
 import type { BossReward } from "../boss/boss.service";
 import { bossInfo } from "../boss/boss-catalog";
+import { medalOf } from "../challenges/challenge-catalog";
 import { ChallengeService } from "../challenges/challenge.service";
 import { addHubDebug } from "../hub-debug-views";
 import { HubService } from "../hub.service";
@@ -117,6 +118,36 @@ export class PreludeService {
     effect(() => {
       // (toujours là : rejouables une fois le prélude fini)
       this.challenges.extras.set(LESSON_CHALLENGES);
+    });
+    // Les trois défis du prélude repérés de loin : une colonne de lumière au-dessus
+    // de leur départ, colorée par la médaille (le stand de tir : fait ou non, dès
+    // qu'il est ouvert) ; hub-challenge-starts.ts
+    effect(() => {
+      const best = this.challenges.best();
+      const save = this.save();
+      const fights = this.fights();
+      const marks = LESSON_CHALLENGES.flatMap((lesson) =>
+        lesson.start
+          ? [
+              {
+                x: lesson.start.x,
+                y: lesson.start.y,
+                medal: medalOf(lesson, best[lesson.id] ?? null),
+                beacon: true,
+              },
+            ]
+          : []
+      );
+      if (save.lessons.items || fights.includes(PRELUDE_RANGE)) {
+        const range = PRELUDE_PLACES.range;
+        marks.push({
+          x: range.x,
+          y: range.y,
+          medal: save.lessons.items ? 3 : 0,
+          beacon: true,
+        });
+      }
+      untracked(() => this.hub.setChallengeStarts("prelude", marks));
     });
     // Une leçon gagnée (une médaille, bronze au moins)
     effect(() => {

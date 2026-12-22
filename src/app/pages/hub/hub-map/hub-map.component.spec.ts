@@ -30,6 +30,7 @@ class FakeHub {
   };
   islandInfo = () => this.info;
   setPermits = () => undefined;
+  setChallengeStarts = () => undefined;
   islandAsset = (name: string) => name;
   position = vi.fn(() => ({ x: 14_000, y: 10_000, rotation: 0 }));
   height = vi.fn(() => 120);

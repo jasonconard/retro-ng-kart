@@ -206,6 +206,7 @@ describe("ChallengeService", () => {
     bearingTo: () => 0,
     showChallenge: vi.fn(),
     setPermits: vi.fn(),
+    setChallengeStarts: vi.fn(),
     objectKey: () => ({ fire: false, back: false, aim: null }),
     spinPlayer: vi.fn(),
   };
