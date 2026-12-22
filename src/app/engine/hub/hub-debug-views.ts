@@ -62,6 +62,17 @@ export interface HubDebugView {
 
 export const HUB_DEBUG_VIEWS: readonly HubDebugView[] = [
   {
+    name: "hameau-corniche",
+    label:
+      "Le Bout-du-Tunnel, le hameau au pied de la corniche (route, panneau, puits)",
+    x: 11_905,
+    y: 18_440,
+    lookX: 12_045,
+    lookY: 18_385,
+    hour: 11,
+    weather: "sunny",
+  },
+  {
     name: "village",
     label: "Village du hub, le matin",
     x: 10_895,

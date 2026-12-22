@@ -35,6 +35,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 from island1_map import H, LAKES, SEED, W  # noqa: E402
+from prelude_island import HAMLET_NAME, HAMLET_SQUARE  # noqa: E402
 
 DEFAULT_DIR = os.path.join(HERE, "..", "..", "src", "assets", "hub", "island1")
 DEFAULT_TS = os.path.join(HERE, "..", "..", "src", "app", "engine", "hub", "carnet",
@@ -268,6 +269,10 @@ PASS_HEIGHT = 380
 PASS_BIOMES = ("rock", "snow")
 # Two places of the same kind this close are one (px)
 SAME_PLACE = 1200
+# The hamlet at the foot of the prelude's ledge (prelude_island.py): its square, its
+# houses within this reach of it (px), its name
+HAMLET = HAMLET_SQUARE[:2]
+HAMLET_REACH = 260
 
 
 def load(base):
@@ -401,7 +406,9 @@ def find_places(info, heights, attrs, biomes, props, landmarks):
     farms = []
     for kinds, place, reach, least in BUILDINGS:
         ids = {types.index(k) for k in kinds if k in types}
-        points = [(p[1], p[2]) for p in props if p[0] in ids]
+        # (the hamlet at the foot of the prelude's ledge: a place of its own, below)
+        points = [(p[1], p[2]) for p in props if p[0] in ids and
+                  math.hypot(p[1] - HAMLET[0], p[2] - HAMLET[1]) > HAMLET_REACH]
         for x, y, n in cluster(points, reach):
             if n < least or (place != "wreck" and near_site(x, y, 800)):
                 continue
@@ -469,6 +476,12 @@ def find_places(info, heights, attrs, biomes, props, landmarks):
     for area in prelude[:1]:
         add("area", area["x"], area["y"], biome=area["biome"], area="",
             fixed=PRELUDE_AREA, prelude=True, runs=area["runs"])
+    # (the hamlet at the foot of the prelude's ledge, prelude_island.py HAMLET_*: its
+    # own name, last of the hamlets, if its houses are there)
+    house_ids = {types.index(k) for k in ("house", "house2", "cottage") if k in types}
+    if any(p[0] in house_ids and math.hypot(p[1] - HAMLET[0], p[2] - HAMLET[1]) <
+           HAMLET_REACH for p in props):
+        add("hamlet", HAMLET[0], HAMLET[1], fixed=HAMLET_NAME, prelude=True)
 
     # The passes: the mountain roads' highest points
     styles = info.get("roadStyles", [])

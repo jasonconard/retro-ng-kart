@@ -1,5 +1,6 @@
 /**
- * Contrôle les HABITANTS du village de départ (src/app/engine/hub/village/village-folk.ts)
+ * Contrôle les HABITANTS du village de départ et du hameau de la corniche
+ * (src/app/engine/hub/village/village-folk.ts, hamlet-folk.ts)
  * sur les données de l'île : chacun au sec, hors des bâtiments, des tunnels et des
  * ponts, sur un sol presque plat, hors de la cuvette du prélude ; les boucles des
  * promeneurs dégagées tout du long (un point tous les 4 px, avec 3 px de marge).
@@ -11,7 +12,7 @@
  *     && node /tmp/plan-village.mjs
  */
 import { gradeAt } from "../../src/app/engine/hub/challenges/course-planner";
-import { VILLAGE_FOLK } from "../../src/app/engine/hub/village/village-folk";
+import { ISLAND_FOLK } from "../../src/app/engine/hub/village/hub-village";
 import { loadGround } from "./tool-ground";
 
 const { island, ground } = await loadGround();
@@ -44,7 +45,7 @@ const clear = (x: number, y: number): string | null => {
   if (gradeAt(ground, x, y) > 0.35) return "pente trop forte";
   return null;
 };
-for (const folk of VILLAGE_FOLK) {
+for (const folk of ISLAND_FOLK) {
   const fault = clear(folk.x, folk.y);
   if (fault) faults.push(`${folk.name} (${folk.x}, ${folk.y}) : ${fault}`);
   if (island.isRoad(folk.x, folk.y)) notes.push(`${folk.name} : sur une route`);
@@ -70,6 +71,6 @@ console.log(notes.join("\n"));
 console.log(
   faults.length > 0
     ? faults.join("\n")
-    : `${VILLAGE_FOLK.length} habitants : tout est praticable`
+    : `${ISLAND_FOLK.length} habitants : tout est praticable`
 );
 process.exit(faults.length > 0 ? 1 : 0);

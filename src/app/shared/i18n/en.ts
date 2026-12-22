@@ -259,7 +259,8 @@ export const EN: Record<TextKey, string> = {
   "prelude.gateOpen": "The tunnel is open!",
   "prelude.permit": "Beginner missile permit",
   "prelude.adventure": "The adventure begins!",
-  "prelude.adventureSub": "The big island · the whole map revealed",
+  "prelude.adventureSub":
+    "The big island · the whole map revealed · a hamlet awaits below",
   "prelude.belvedere": "Belvedere",
   "prelude.onlineFight": "Prelude fight: only outside an online game",
   "ch.kind.duel": "Duel",

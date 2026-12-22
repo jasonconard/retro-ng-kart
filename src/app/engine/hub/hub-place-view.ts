@@ -72,6 +72,8 @@ export const PLACE_VIEWS: Record<string, PlaceViewTune> = {
   "belvedere-lacets": { radius: 55, lift: 10, side: "n" },
   // (its houses round its well: seen low, not from the sky)
   village: { radius: 120, lift: 6, rise: 0.3 },
+  // (the hamlet at the ledge's foot: its five houses round its well, seen low)
+  "bout-du-tunnel": { radius: 105, lift: 6, rise: 0.32 },
   // (its way in, from the south: the gorge opening behind it)
   "gorge-rouage": { radius: 105, lift: 20, side: "s" },
   // (the crater's grandstands seen from the track, the crowd and the lava behind)

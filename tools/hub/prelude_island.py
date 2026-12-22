@@ -173,6 +173,38 @@ BELVEDERE_AHEAD = 96.0
 #: La fenêtre de la butte (cellules : lignes j0, j1, colonnes i0, i1)
 MOUND_WINDOW = (1100, 1230, 690, 760)
 
+#: Le hameau au pied de la corniche (« Le Bout-du-Tunnel », 2026-12-22) : sur le replat
+#: du marais à l'est de la route qui descend de la corniche, vu d'en haut. Sa place (px :
+#: le puits au milieu, son rayon aplani), la ruelle de la route à la place (px), sa
+#: demi-largeur ; tout dans r5-8 et r5-9 (x < 12 288)
+HAMLET_NAME = "Le Bout-du-Tunnel"
+HAMLET_SQUARE = (12045.0, 18385.0, 46.0)
+HAMLET_LANE = [(11912.0, 18386.0), (11960.0, 18386.0), (12000.0, 18385.0)]
+HAMLET_LANE_HALF = 15.0
+#: Les maisons (type, px, échelle % : celles du village de départ, island1_map.py
+#: place_buildings), tournées vers le puits ; leur jardin derrière (px : profondeur,
+#: demi-largeur de plus que la maison, clôture ou haie)
+HAMLET_HOUSES = [("house", 12008.0, 18280.0, 136), ("house2", 12130.0, 18306.0, 132),
+                 ("cottage", 12160.0, 18404.0, 140), ("house", 12112.0, 18494.0, 134),
+                 ("cottage", 12012.0, 18492.0, 138)]
+HAMLET_GARDEN = (52.0, 6.0)
+#: Les empreintes des maisons (unités de modèle, island1_map.py FOOTPRINTS), l'échelle
+#: des décors (HUB_PROP_SCALE)
+HAMLET_FOOTPRINTS = {"house": (15, 12), "house2": (15, 12), "cottage": (12, 10)}
+PROP_K = 1.5
+#: Les plantes et petites choses enlevées dans le hameau (px du puits), le long de la
+#: ruelle (px de son axe)
+HAMLET_CLEAR = 215.0
+LANE_CLEAR = 30.0
+#: Le panneau « vers le village » au coin de la ruelle (px), sa flèche vers le nord le
+#: long de la route (signposts.py : POST, LEVELS, SITE_SHIFT, KM_SHIFT ; le village :
+#: le 1er site), sa distance (km, par la route) ; la lanterne de la place (px, échelle)
+HAMLET_SIGN = (11946.0, 18352.0)
+SIGN_POST, SIGN_LEVEL, SIGN_SITE, SIGN_KM = 1, 2, 1024, 1024 * 64
+#: (11,5 km par la route : au nord jusqu'au carrefour, puis à l'ouest par Circuit Tina)
+HAMLET_VILLAGE_KM = 12
+HAMLET_LAMP = (12080.0, 18366.0, 42)
+
 #: Les pièces de grès (sandstone_biome.py : variantes de `sandstoneprop`)
 NEEDLE, TOWER, STUMP, PINE, BOULDER, FENCE = 1, 2, 4, 32, 64, 128
 #: Les aiguilles de la cuvette (px, échelle %), loin des leçons
@@ -798,6 +830,180 @@ def dress(props, prop_types, h, attrs, z, mound, under, cell, seed):
     return props + new, npc
 
 
+# ---------------------------------------------------------------------------
+# Le hameau au pied de la corniche (« Le Bout-du-Tunnel »)
+# ---------------------------------------------------------------------------
+
+#: Les décors gardés dans le hameau (le reste, plantes et petites choses, enlevé)
+HAMLET_KEEP = {"tunnel", "tunnelsection", "sandstoneprop", "laboprop", "villager"}
+
+
+class _Frame:
+    """Le repère d'une maison (gardens.py Frame) : px de la carte depuis (u, v), u le
+    long de sa façade, v derrière elle"""
+
+    def __init__(self, x, y, rot):
+        r = math.radians(rot)
+        self.x, self.y, self.rot = x, y, rot
+        self.back = (math.sin(r), math.cos(r))
+        self.side = (math.cos(r), -math.sin(r))
+
+    def at(self, u, v):
+        return (self.x + u * self.side[0] + v * self.back[0],
+                self.y + u * self.side[1] + v * self.back[1])
+
+    def cells(self, u0, u1, v0, v1, cell, shape):
+        """Les points (j, i) du rectangle (u, v), et ceux de son pourtour à `ring` près"""
+        corners = [self.at(u, v) for u in (u0, u1) for v in (v0, v1)]
+        xs, ys = [c[0] for c in corners], [c[1] for c in corners]
+        j0, j1 = int(min(ys) // cell) - 1, int(max(ys) // cell) + 2
+        i0, i1 = int(min(xs) // cell) - 1, int(max(xs) // cell) + 2
+        jj, ii = np.mgrid[max(0, j0):min(shape[0], j1), max(0, i0):min(shape[1], i1)]
+        dx, dy = ii * cell - self.x, jj * cell - self.y
+        u = dx * self.side[0] + dy * self.side[1]
+        v = dx * self.back[0] + dy * self.back[1]
+        inside = (u >= u0) & (u <= u1) & (v >= v0) & (v <= v1)
+        return jj[inside], ii[inside]
+
+
+def hamlet(h, fin, attrs, cell, props, prop_types, seed):
+    """Le hameau au pied de la corniche (HAMLET_*) : sa place et son puits, sa ruelle
+    depuis la route de la corniche, cinq maisons du village tournées vers le puits (le
+    sol aplani dessous), leur jardin clos derrière (potager, arbre fruitier, banc,
+    corde à linge...), une lanterne sur la place, un panneau « vers le village » au coin
+    de la ruelle. Les plantes du marais enlevées dessous. Renvoie (les décors, le chemin
+    [(points px, demi-largeur, style)], les points changés)"""
+    from sandstone_biome import _dense, _lay
+    from scipy.spatial import cKDTree
+    sx, sy, sr = HAMLET_SQUARE
+    t = {n: prop_types.index(n) for n in (
+        "house", "house2", "cottage", "well", "fence", "hedge", "croprow", "potager",
+        "gardenprop", "lamppost", "signpost")}
+    keep = {prop_types.index(n) for n in HAMLET_KEEP if n in prop_types}
+    lane, _ = _dense(HAMLET_LANE, 4.0)
+    tree = cKDTree(lane)
+    kept, removed = [], 0
+    for p in props:
+        if p[0] not in keep and (math.hypot(p[1] - sx, p[2] - sy) < HAMLET_CLEAR or
+                                 tree.query([p[1], p[2]])[0] < LANE_CLEAR):
+            removed += 1
+            continue
+        kept.append(p)
+    props = kept
+    wet = (attrs & (A_WATER | A_BRIDGE | A_LAVA)) > 0
+    before = h.copy()
+    # La ruelle, de la route à la place (un chemin de terre, sur le relief lissé)
+    _, pts = _lay(h, attrs, cell, HAMLET_LANE, HAMLET_LANE_HALF, 0.2, 3.0, False)
+    # La place : aplanie à son milieu, fondue sur trois cellules
+    j0, j1 = int((sy - sr) // cell) - 4, int((sy + sr) // cell) + 5
+    i0, i1 = int((sx - sr) // cell) - 4, int((sx + sr) // cell) + 5
+    jj, ii = np.mgrid[j0:j1, i0:i1]
+    d = np.hypot(ii * cell - sx, jj * cell - sy)
+    level = float(np.median(h[j0:j1, i0:i1][d <= sr]))
+    k = _smoothstep((d - sr) / (3 * cell))
+    sub = h[j0:j1, i0:i1]
+    sub[:] = np.where(wet[j0:j1, i0:i1], sub, level + (sub - level) * k)
+    new = []
+
+    def put(kind, x, y, scale, rot, variant=None):
+        p = [t[kind], int(round(x)), int(round(y)), int(round(scale)), int(round(rot)) % 360]
+        if variant is not None:
+            p.append(int(variant))
+        new.append(p)
+
+    def along(ax, ay, bx, by):
+        """La rotation qui pose l'axe x d'une section de a vers b (gardens.py along)"""
+        return math.degrees(math.atan2(-(by - ay), bx - ax))
+
+    gardens = 0
+    for n, (kind, x, y, scale) in enumerate(HAMLET_HOUSES):
+        rot = facing(sx - x, sy - y)
+        f = _Frame(x, y, rot)
+        hx, hy = (v * PROP_K * scale / 100 for v in HAMLET_FOOTPRINTS[kind])
+        # (le sol sous la maison aplani à sa médiane, son pourtour fondu à moitié)
+        cj, ci = f.cells(-hx - cell, hx + cell, -hy - cell, hy + cell, cell, h.shape)
+        target = float(np.median(h[cj, ci]))
+        rj, ri = f.cells(-hx - 3 * cell, hx + 3 * cell, -hy - 3 * cell, hy + 3 * cell,
+                         cell, h.shape)
+        dry = ~wet[rj, ri]
+        h[rj[dry], ri[dry]] = h[rj[dry], ri[dry]] * 0.5 + target * 0.5
+        h[cj, ci] = target
+        put(kind, x, y, scale, rot)
+        # Son jardin derrière : clos (une haie, une clôture, l'une après l'autre), le mur
+        # de la maison sur son devant ; raccourci tant qu'il touche l'eau
+        depth, more = HAMLET_GARDEN
+        u0, u1, v0 = -hx - more, hx + more, hy + 4
+        while depth >= 30:
+            gj, gi = f.cells(u0 - 4, u1 + 4, v0, v0 + depth + 4, cell, h.shape)
+            if not wet[gj, gi].any():
+                break
+            depth -= 6
+        if depth < 30:
+            continue
+        gardens += 1
+        v1 = v0 + depth
+        fence = "hedge" if n % 2 == 0 else "fence"
+        corners = [(u0, v0), (u1, v0), (u1, v1), (u0, v1)]
+        for side in range(4):
+            (au, av), (bu, bv) = corners[side], corners[(side + 1) % 4]
+            ax, ay = f.at(au, av)
+            bx, by = f.at(bu, bv)
+            length = math.hypot(bx - ax, by - ay)
+            m = max(1, round(length / 18))
+            for q in range(m):
+                s = (q + 0.5) / m
+                u = au + (bu - au) * s
+                # (le mur de la maison ferme le côté qui le longe)
+                if side == 0 and abs(u) < hx + 2:
+                    continue
+                put(fence, ax + (bx - ax) * s, ay + (by - ay) * s,
+                    100 / PROP_K * (length / m) / 16, along(ax, ay, bx, by))
+        # (le potager sur une moitié : ses rangs le long de la façade ; l'arbre fruitier
+        # et un banc, une balançoire ou une corde à linge sur l'autre)
+        u = local_uniform(seed, int(x), int(y), n=4)
+        left = u[0] < 0.5
+        pu0, pu1 = (u0 + 7, -2) if left else (2, u1 - 7)
+        row_rot = math.degrees(math.atan2(-f.side[1], f.side[0]))
+        rows = 0
+        vv = v0 + 10
+        while vv < v1 - 6:
+            a = pu0 + 9
+            while a < pu1 - 8:
+                cx, cy = f.at(a, vv)
+                if rows == 1 and u[1] < 0.5:
+                    put("potager", cx, cy, 64, row_rot, 1)
+                else:
+                    put("croprow", cx, cy, 64, row_rot, (n + rows) % 4)
+                a += 17
+            vv += 11
+            rows += 1
+        ou0, ou1 = (2, u1 - 7) if left else (u0 + 7, -2)
+        tx, ty = f.at(ou0 + (ou1 - ou0) * 0.5, v0 + depth * 0.62)
+        put("gardenprop", tx, ty, 96, u[2] * 360, 8)
+        bx, by = f.at(ou0 + (ou1 - ou0) * 0.5, v0 + 10)
+        put("gardenprop", bx, by, 92, rot + 90, (1, 2, 4)[n % 3])
+        if u[3] < 0.5 and depth >= 44:
+            cx, cy = f.at((pu0 + pu1) / 2, v0 + depth * 0.5)
+            put("potager", cx, cy, 80, rot + 180, 4)
+    # La place : le puits, la lanterne, un banc ; le panneau au coin de la ruelle (sa
+    # flèche vers le nord, le long de la route de la corniche)
+    put("well", sx, sy, 110, 0)
+    lx, ly, ls = HAMLET_LAMP
+    put("lamppost", lx, ly, ls, 200)
+    bx, by = sx - 4, sy + sr - 6
+    put("gardenprop", bx, by, 96, 180, 2)
+    gx, gy = HAMLET_SIGN
+    put("signpost", gx, gy, 104, 8, SIGN_POST)
+    put("signpost", gx, gy, 104, facing(0, -1),
+        SIGN_LEVEL + 0 * SIGN_SITE + HAMLET_VILLAGE_KM * SIGN_KM)
+    changed = np.abs(h - before) > 0.01
+    print("prelude: hamlet « %s » at (%d, %d), %d houses, %d gardens, %d props (%d "
+          "removed), %d points changed" % (
+              HAMLET_NAME, sx, sy, len(HAMLET_HOUSES), gardens, len(new), removed,
+              int(changed.sum())))
+    return props + new, [(pts, HAMLET_LANE_HALF, "trail")], changed
+
+
 def falls(props, prop_types, h, attrs, z, cell, seed):
     """La cascade de l'anneau dans l'étang (waterfalls.py lay_fall)"""
     from waterfalls import lay_fall
@@ -897,6 +1103,8 @@ def build(fin, hq, attrs, biomes, shore, props, prop_types, names, roads, cell,
     props, npc = dress(props, prop_types, h, attrs, z, mound, under, cell, seed + 20)
     props, tunnels = lay_tunnel(h, fin, attrs, cell, props, prop_types, plan, seed + 10)
     props, laid_falls = falls(props, prop_types, h, attrs, z, cell, seed + 30)
+    props, lane, _ = hamlet(h, fin, attrs, cell, props, prop_types, seed + 40)
+    ways = ways + lane
     even_roads(h, attrs, cell, [w[0] for w in ways], [w[1] for w in ways],
                [w[2] for w in ways], props, prop_types)
     _despike(h, z["zone"] & ~z["water"] & ~fin["keep"], sea=fin["sea"])

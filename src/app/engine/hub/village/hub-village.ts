@@ -5,9 +5,17 @@ import { VILLAGER, villagerModel } from "../hub-props";
 import type { IslandNpc } from "../island";
 import { forwardOf } from "../challenges/challenge-courses";
 import { VILLAGE_FOLK, VillageFolk, alongLoop } from "./village-folk";
+import { HAMLET_FOLK } from "./hamlet-folk";
+
+/** Tous les habitants : ceux du village de départ, puis ceux du hameau de la corniche */
+export const ISLAND_FOLK: readonly VillageFolk[] = [
+  ...VILLAGE_FOLK,
+  ...HAMLET_FOLK,
+];
 
 /**
- * Les habitants du village de départ dessinés sur l'île (village-folk.ts) : le modèle
+ * Les habitants du village de départ et du hameau de la corniche dessinés sur l'île
+ * (village-folk.ts, hamlet-folk.ts) : le modèle
  * de Vieux Brumaire à leurs couleurs, avec le matériau des parcours des défis (aucun
  * matériau nouveau, aucun pipeline nouveau : faits au chargement avec le reste,
  * cachés, montrés près du kart). Les fixes : posés sur le relief une fois chargé,
@@ -44,7 +52,7 @@ let npcs: IslandNpc[] | null = null;
  * image à l'autre (un promeneur : sa position suivie par `HubVillage.update`)
  */
 export function villageNpcs(): IslandNpc[] {
-  npcs ??= VILLAGE_FOLK.map((folk) => {
+  npcs ??= ISLAND_FOLK.map((folk) => {
     const [fx, fy] = forwardOf(folk.rotation);
     return {
       id: folk.id,
@@ -74,7 +82,7 @@ export class HubVillage {
     private readonly loaded: (x: number, y: number) => boolean
   ) {
     const talkers = villageNpcs();
-    this.folks = VILLAGE_FOLK.map((folk, i) => {
+    this.folks = ISLAND_FOLK.map((folk, i) => {
       const mesh = this.mesh((b) => villagerModel(b, folk.look));
       const turn = turnOf(folk.rotation);
       mesh.scale.setScalar(folk.scale);

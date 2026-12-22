@@ -1,5 +1,6 @@
 import { VILLAGE_FOLK, alongLoop, loopLength } from "./village-folk";
-import { villageNpcs } from "./hub-village";
+import { ISLAND_FOLK, villageNpcs } from "./hub-village";
+import { HAMLET_FOLK, HAMLET_WELL } from "./hamlet-folk";
 import { SCHOOL_SITE } from "../school/exam-specs";
 
 describe("village-folk (les habitants du village de départ)", () => {
@@ -66,8 +67,41 @@ describe("village-folk (les habitants du village de départ)", () => {
 
   it("donne ses bulles à hub-talk : les mêmes objets d'une fois à l'autre", () => {
     const npcs = villageNpcs();
-    expect(npcs.length).toBe(VILLAGE_FOLK.length);
+    expect(npcs.length).toBe(VILLAGE_FOLK.length + HAMLET_FOLK.length);
     expect(villageNpcs()[0]).toBe(npcs[0]);
     expect(npcs.every((n) => n.linesEn?.length === n.lines.length)).toBe(true);
+  });
+});
+
+describe("hamlet-folk (les habitants du hameau de la corniche)", () => {
+  it("a des identifiants uniques parmi tous les habitants, autant de répliques en anglais", () => {
+    expect(new Set(ISLAND_FOLK.map((f) => f.id)).size).toBe(ISLAND_FOLK.length);
+    expect(HAMLET_FOLK.length).toBeGreaterThanOrEqual(2);
+    for (const folk of HAMLET_FOLK) {
+      expect(folk.linesEn.length).toBe(folk.lines.length);
+    }
+  });
+
+  it("accueille le joueur, lui montre le village et l'école des armes, parle des relais et des sceaux", () => {
+    const greeter = HAMLET_FOLK.find((f) => f.id === "hamlet-greeter")!;
+    expect(greeter.lines[0]).toContain("tunnel");
+    expect(greeter.lines.join(" ")).toContain("village");
+    expect(greeter.lines.join(" ")).toContain("école des armes");
+    const all = HAMLET_FOLK.flatMap((f) => f.lines).join(" ");
+    expect(all).toContain("relais");
+    expect(all).toContain("sceaux");
+  });
+
+  it("reste dans le hameau, hors de la cuvette du prélude, à l'échelle du village", () => {
+    for (const folk of HAMLET_FOLK) {
+      const points = [[folk.x, folk.y], ...(folk.walk?.path ?? [])];
+      for (const [x, y] of points) {
+        expect(Math.hypot(x - HAMLET_WELL.x, y - HAMLET_WELL.y)).toBeLessThan(
+          200
+        );
+        expect(y).toBeLessThan(19_000);
+      }
+      expect([0.74, 0.5]).toContain(folk.scale);
+    }
   });
 });

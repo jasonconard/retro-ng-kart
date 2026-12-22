@@ -606,16 +606,16 @@ const DEBUG_ARENA_RADIUS = 200;
 /**
  * The belvedere's shot (the prelude done, HubService.playPanorama): its time (ms); the
  * camera over the ledge (px behind its middle, over its floor), the points it looks
- * at in turn (px from the ledge: the village to the north, the marsh, the river to the
- * east, its mouth on the coast), so far under the ledge
+ * at in turn (px from the ledge: the village far to the north, the marsh, then down on
+ * the hamlet at the ledge's foot, « Le Bout-du-Tunnel », its well: tools/hub/
+ * prelude_island.py HAMLET_SQUARE), each so far under the ledge's floor (px)
  */
 const BELVEDERE_TIME = 5200;
-const BELVEDERE_EYE = { back: 30, up: 78, drop: 30 };
-const BELVEDERE_VIEWS: readonly (readonly [number, number])[] = [
-  [-300, -1300],
-  [400, -1250],
-  [1200, -550],
-  [1450, 250],
+const BELVEDERE_EYE = { back: 30, up: 78 };
+const BELVEDERE_VIEWS: readonly (readonly [number, number, number])[] = [
+  [-300, -1300, 30],
+  [400, -1250, 30],
+  [445, -209, 50],
 ];
 
 /** What the hub needs of the prelude (prelude/prelude.service.ts) */
@@ -5261,7 +5261,8 @@ export class HubService implements HubDebugHost {
   /**
    * The belvedere's shot (out of the prelude's tunnel, high on its ledge): the kart
    * stopped, the camera up over the ledge a moment, looking north toward the village
-   * then round to the coast and the sea, back behind the kart, BELVEDERE_TIME ms; no
+   * then round and down on the hamlet at the ledge's foot, back behind the kart,
+   * BELVEDERE_TIME ms; no
    * flight over the island. Done when it is over (or the island left)
    */
   playPanorama(at: { x: number; y: number; z?: number }): Promise<void> {
@@ -5312,10 +5313,10 @@ export class HubService implements HubDebugHost {
       z: ground + BELVEDERE_EYE.up,
     };
     const ahead: P = { x: kart.x, y: kart.y - 200, z: kart.z + 8 };
-    const views: P[] = BELVEDERE_VIEWS.map(([dx, dy]) => ({
+    const views: P[] = BELVEDERE_VIEWS.map(([dx, dy, drop]) => ({
       x: shot.at.x + dx,
       y: shot.at.y + dy,
-      z: Math.max(0, ground - BELVEDERE_EYE.drop),
+      z: Math.max(0, ground - drop),
     }));
     let eye: P;
     let look: P;
@@ -5324,7 +5325,7 @@ export class HubService implements HubDebugHost {
       eye = mix(behind, over, u);
       look = mix(ahead, views[0], u);
     } else if (t < 0.76) {
-      // (a slow turn: the village to the north, the river, the coast and the sea)
+      // (a slow turn: the village to the north, the marsh, down on the hamlet)
       const u = smooth((t - 0.28) / 0.48) * (views.length - 1);
       const k = Math.min(views.length - 2, Math.floor(u));
       eye = over;
