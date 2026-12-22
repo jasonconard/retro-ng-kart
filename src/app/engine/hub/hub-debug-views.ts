@@ -553,13 +553,15 @@ export const HUB_DEBUG_VIEWS: readonly HubDebugView[] = [
   {
     name: "mine-caverne",
     label: "Mine de cristaux : la caverne, ses tabliers et ses cristaux",
+    // (le kart assez loin de la paroi sud pour que la caméra, derrière lui, reste
+    // sous le plafond : à 14 810 et levée de 40 px, elle était dans les dalles)
     x: 17_940,
-    y: 14_810,
+    y: 14_690,
     lookX: 18_080,
     lookY: 14_150,
     hour: 11,
     weather: "sunny",
-    lift: 40,
+    lift: 12,
   },
   {
     name: "mine-depart",
