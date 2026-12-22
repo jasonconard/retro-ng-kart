@@ -20,6 +20,8 @@ export type PoiKind =
   | "circuit"
   | "arena"
   | "boss"
+  | "school"
+  | "relay"
   | "place"
   | "town"
   | "port"
@@ -51,6 +53,9 @@ export const POI_KINDS: readonly { kind: PoiKind; label: string }[] = [
   { kind: "arena", label: "Arènes" },
   // (the bosses' arenas open: their zone's 3 challenges in bronze, boss-catalog.ts)
   { kind: "boss", label: "Boss" },
+  // (the weapons school's range, the zones' relays open: challenges' étapes 2 and 3)
+  { kind: "school", label: "École des armes" },
+  { kind: "relay", label: "Relais" },
   { kind: "place", label: "Lieux" },
   { kind: "town", label: "Villages" },
   { kind: "port", label: "Ports" },
@@ -159,6 +164,34 @@ export function saveHiddenKinds(hidden: ReadonlySet<PoiKind>) {
   } catch {
     // (no storage: the filters last as long as the page)
   }
+}
+
+/**
+ * The challenges' places drawn as points: the weapons school's range, and the
+ * zones' relays open (their fast travel: the Défis tab)
+ */
+export function challengePois(
+  school: { x: number; y: number; name: string },
+  relays: readonly { zone: string; name: string; x: number; y: number }[]
+): MapPoi[] {
+  return [
+    {
+      id: "school",
+      kind: "school",
+      name: school.name,
+      x: school.x,
+      y: school.y,
+      rank: 1,
+    },
+    ...relays.map((relay): MapPoi => ({
+      id: `relay-${relay.zone}`,
+      kind: "relay",
+      name: relay.name,
+      x: relay.x,
+      y: relay.y,
+      rank: 1,
+    })),
+  ];
 }
 
 /** A map coordinate as shown: an integer, its thousands spaced (12 340) */

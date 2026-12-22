@@ -11,6 +11,8 @@ import { HubService } from "../../engine/hub/hub.service";
 import { MultiService } from "../../engine/multi/multi.service";
 import { ChallengeService } from "../../engine/hub/challenges/challenge.service";
 import { IslandSite } from "../../engine/hub/island";
+import { ProgressionService } from "../../engine/hub/progression/progression.service";
+import { SCHOOL_SITE } from "../../engine/hub/school/exam-specs";
 import { SettingsService } from "../../shared/services/settings.service";
 import {
   HubRaceMapFrame,
@@ -36,6 +38,9 @@ const SITE_DOTS: Record<IslandSite["kind"], string> = {
   village: "#ffd640",
   place: "#9be07a",
 };
+/** The weapons school's dot, the open relays' (the big map's colours) */
+const SCHOOL_DOT = "#e8732c";
+const RELAY_DOT = "#7a6cff";
 
 /**
  * The island's map around the kart, scrolling with it, north up or turning with the
@@ -80,6 +85,7 @@ export class HubMinimapComponent implements OnDestroy {
   private hub = inject(HubService);
   private multi = inject(MultiService);
   private readonly challenges = inject(ChallengeService);
+  private readonly progression = inject(ProgressionService);
   private settings = inject(SettingsService).settings;
   private readonly canvas =
     viewChild.required<ElementRef<HTMLCanvasElement>>("canvas");
@@ -175,18 +181,29 @@ export class HubMinimapComponent implements OnDestroy {
       (x - at.x + VIEW_RADIUS) * scale,
       (y - at.y + VIEW_RADIUS) * scale,
     ];
-    for (const site of info.sites) {
-      const [sx, sy] = toCanvas(site.x, site.y);
+    const dot = (x: number, y: number, color: string) => {
+      const [sx, sy] = toCanvas(x, y);
       if (Math.hypot(sx - c, sy - c) > c + 10) {
-        continue;
+        return;
       }
       ctx.beginPath();
       ctx.arc(sx, sy, w * 0.035, 0, Math.PI * 2);
-      ctx.fillStyle = SITE_DOTS[site.kind];
+      ctx.fillStyle = color;
       ctx.fill();
       ctx.lineWidth = w * 0.012;
       ctx.strokeStyle = "#140c1e";
       ctx.stroke();
+    };
+    for (const site of info.sites) {
+      dot(site.x, site.y, SITE_DOTS[site.kind]);
+    }
+    // (the weapons school's range, the zones' relays open)
+    dot(SCHOOL_SITE.x, SCHOOL_SITE.y, SCHOOL_DOT);
+    for (const zone of this.progression.openRelays()) {
+      const relay = this.progression.relayOf(zone);
+      if (relay) {
+        dot(relay.x, relay.y, RELAY_DOT);
+      }
     }
     // An online party's players: their colour's dot (farther: on the rim, smaller)
     if (this.multi.active()) {

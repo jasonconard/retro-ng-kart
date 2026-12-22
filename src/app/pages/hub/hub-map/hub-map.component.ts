@@ -38,6 +38,11 @@ import {
 } from "./map-view";
 import { ShownPoi, declutter } from "./map-declutter";
 import { PreludeService } from "../../../engine/hub/prelude/prelude.service";
+import { ProgressionService } from "../../../engine/hub/progression/progression.service";
+import {
+  SCHOOL_NAME,
+  SCHOOL_SITE,
+} from "../../../engine/hub/school/exam-specs";
 import {
   PRELUDE_PLACES,
   insidePrelude,
@@ -52,6 +57,7 @@ import {
   POI_KINDS,
   PoiKind,
   formatCoord,
+  challengePois,
   islandPois,
   loadHiddenKinds,
   saveHiddenKinds,
@@ -65,6 +71,10 @@ const ICONS: Record<PoiKind, string> = {
     "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8",
   circuit: "M6 21V4M6 4h11l-2.5 4L17 12H6",
   arena: "M4 4l11 11M20 4L9 15M6 16l-2 4M18 16l2 4M5 13l6 6M19 13l-6 6",
+  school:
+    "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8M12 12h.01",
+  relay:
+    "M12 12v9M9 21h6M8.5 15.5l7-7M15.5 15.5l-7-7M12 12a1 1 0 1 0 0-2 1 1 0 0 0 0 2M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14",
   boss: "M12 3a7 7 0 0 0-7 7c0 2.6 1.4 4.3 3 5.3V19h8v-3.7c1.6-1 3-2.7 3-5.3a7 7 0 0 0-7-7M9 11h.01M15 11h.01M10 19v2M14 19v2",
   place: "M3 21h18M5 21v-9M10 21v-9M14 21v-9M19 21v-9M2 10l10-6 10 6z",
   town: "M3 11l9-7 9 7M5 10v11h14V10M10 21v-6h4v6",
@@ -88,6 +98,8 @@ const KIND_NAMES: Record<PoiKind, string> = {
   circuit: "Circuit",
   arena: "Arène",
   boss: "Boss",
+  school: "École des armes",
+  relay: "Relais",
   place: "Lieu",
   town: "Village",
   port: "Port",
@@ -202,6 +214,7 @@ export class HubMapComponent {
   });
   private readonly challenges = inject(ChallengeService);
   private readonly bosses = inject(BossService);
+  private readonly progression = inject(ProgressionService);
   /** The prelude not done: the big island veiled, its basin only (prelude.service.ts) */
   readonly prelude = inject(PreludeService);
   /** The island's points, and the challenges' starts (to do, or won: a medal) */
@@ -227,9 +240,9 @@ export class HubMapComponent {
         : [];
     });
     // (the bosses' arenas open: their zone's 3 challenges in bronze)
-    const open = this.bosses.unlocked();
+    const unlocked = this.bosses.unlocked();
     const bosses: MapPoi[] = decodeBossArenas(info.bosses)
-      .filter((arena) => open.includes(arena.id as BossId))
+      .filter((arena) => unlocked.includes(arena.id as BossId))
       .map((arena) => ({
         id: `boss-${arena.id}`,
         kind: "boss",
@@ -238,7 +251,21 @@ export class HubMapComponent {
         y: arena.y,
         rank: 1,
       }));
-    return [...islandPois(info), ...bosses, ...starts];
+    // (the weapons school, the relays open: étapes 2 and 3 of the challenges)
+    const open = this.progression.openRelays();
+    const relays = CARNET_REGIONS.flatMap((region) => {
+      const at = open.has(region.id)
+        ? this.progression.relayOf(region.id)
+        : null;
+      return at
+        ? [{ zone: region.id, name: `Relais · ${region.name}`, ...at }]
+        : [];
+    });
+    const places = challengePois(
+      { x: SCHOOL_SITE.x, y: SCHOOL_SITE.y, name: SCHOOL_NAME },
+      relays
+    );
+    return [...islandPois(info), ...bosses, ...places, ...starts];
   });
   /** The challenge followed: its start's id among the points */
   readonly trackedId = computed(() => {

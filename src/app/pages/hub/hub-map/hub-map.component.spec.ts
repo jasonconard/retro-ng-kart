@@ -97,10 +97,11 @@ describe("HubMapComponent: the island's big map", () => {
   beforeEach(async () => {
     localStorage.clear();
     preludeDone();
-    // (the challenges' starts hidden: the island's own points under test)
+    // (the challenges' starts, the school and the relays hidden: the island's own
+    // points under test)
     localStorage.setItem(
       "retro-ng-kart.hub-map.hidden.v1",
-      JSON.stringify(["todo", "won"])
+      JSON.stringify(["todo", "won", "school", "relay"])
     );
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
     vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("offline"));
@@ -211,6 +212,15 @@ describe("HubMapComponent: the island's big map", () => {
     await create();
     expect(map.shown().length).toBe(0);
     expect(element.querySelector(".poi.k-todo")).toBeNull();
+  });
+
+  it("montre l'école des armes une fois le prélude fini", async () => {
+    localStorage.setItem("retro-ng-kart.hub-map.hidden.v1", "[]");
+    await create();
+    expect(map.pois().find((p) => p.kind === "school")?.name).toBe(
+      "École des armes"
+    );
+    expect(element.querySelector(".legend")?.textContent).toContain("Relais");
   });
 
   it("hides a kind from the legend, and remembers it", async () => {

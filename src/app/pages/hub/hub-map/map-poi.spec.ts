@@ -5,6 +5,7 @@ import {
 } from "../../../engine/hub/carnet/island-places";
 import { IslandInfo } from "../../../engine/hub/island";
 import {
+  challengePois,
   formatCoord,
   islandPois,
   loadHiddenKinds,
@@ -141,5 +142,29 @@ describe("map-poi: the map's points of interest", () => {
   it("shows the coordinates as integers, their thousands spaced", () => {
     expect(formatCoord(12_345.6)).toBe("12 346");
     expect(formatCoord(980)).toBe("980");
+  });
+
+  it("place l'école des armes et les relais ouverts, toujours visibles", () => {
+    const pois = challengePois({ x: 10, y: 20, name: "École des armes" }, [
+      { zone: "campagne", name: "Relais · Campagne", x: 30, y: 40 },
+    ]);
+    expect(pois).toEqual([
+      {
+        id: "school",
+        kind: "school",
+        name: "École des armes",
+        x: 10,
+        y: 20,
+        rank: 1,
+      },
+      {
+        id: "relay-campagne",
+        kind: "relay",
+        name: "Relais · Campagne",
+        x: 30,
+        y: 40,
+        rank: 1,
+      },
+    ]);
   });
 });
