@@ -6,7 +6,7 @@ import {
   InstancedBufferAttribute,
   IUniform,
   InstancedBufferGeometry,
-  NearestFilter,
+  LinearFilter,
   Mesh,
   MeshBasicMaterial,
   OrthographicCamera,
@@ -542,8 +542,8 @@ export class HubShadows {
     this.target = new RenderTarget(size, size, {
       type: HalfFloatType,
       format: RGBAFormat,
-      minFilter: NearestFilter,
-      magFilter: NearestFilter,
+      minFilter: LinearFilter,
+      magFilter: LinearFilter,
       generateMipmaps: false,
       // (une profondeur, inutile au dessin : la préparation de three (compileAsync)
       // compte toujours sur celle du moteur — sans elle, la pipeline préparée ne serait

@@ -1,7 +1,5 @@
 import {
   Fn,
-  If,
-  Discard,
   abs,
   attribute,
   dot,
@@ -93,9 +91,8 @@ export function shadowsMaterial(
       .sub(smoothstep(SHADOW_CORE, 1, radius))
       .mul(uSun.w)
       .toVar();
-    If(alpha.lessThan(0.004), () => {
-      Discard();
-    });
+    // (pas de rejet au bord : la tranche écrite sur tout le quad, même où la tache
+    // est nulle — la lecture filtrée des matériaux n'y voit jamais le fond)
     // (la tranche ombrée : jusqu'au sommet, moins ce que le rayon descend en
     // s'éloignant, plus la pente permise ; sous le pied, la pente qui descend)
     const r = length(vMoved);

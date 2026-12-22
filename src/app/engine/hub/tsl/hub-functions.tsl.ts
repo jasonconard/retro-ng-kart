@@ -4,8 +4,6 @@ import {
   If,
   Loop,
   abs,
-  clamp,
-  ivec2,
   cos,
   cross,
   dFdx,
@@ -822,40 +820,25 @@ export function hubShadowAt(world: V3): F {
   const box = S.uShadowMapBox as V4;
   const fade = S.uShadowMapFade as V4;
   const light = S.uShadowMapLight as V4;
-  // (le filtre fait à la main : les quatre texels voisins lus tels quels, la tranche
-  // de chacun testée, puis leurs forces mêlées — filtrer les tranches elles-mêmes
-  // mêlerait celle d'une tache et le fond vide : des marches au bord des taches)
-  const size = light.w;
-  // (les rangées de la cible de haut en bas : la 1re au bord nord du carré)
-  const uv = world.xy.sub(box.xy).mul(box.z);
-  const p = vec2(uv.x, f(1).sub(uv.y)).mul(size).sub(0.5).toVar();
-  const cell = floor(p).toVar();
-  const t = p.sub(cell).toVar();
+  // (une lecture filtrée : les tranches sont écrites sur tout le quad de chaque tache,
+  // au-delà de son bord doux — le filtre ne mêle jamais une tache et le fond vide là
+  // où elle se voit)
+  // (lignes retournées : la ligne 0 du masque est son bord nord)
+  const at = world.xy.sub(box.xy).mul(box.z);
+  const uv = vec2(at.x, f(1).sub(at.y));
+  const texel = (
+    S.uShadowMap(uv as unknown as Node, {
+      level: float(0) as unknown as Node,
+    }) as unknown as V4
+  ).toVar();
   const z = world.z.sub(box.w).toVar();
-  const top = size.sub(1);
-  const at = (dx: number, dy: number): F => {
-    const texel = (
-      S.uShadowMap(
-        ivec2(
-          clamp(cell.add(vec2(dx, dy)), vec2(0), vec2(top)) as unknown as V2
-        ) as unknown as Node,
-        { level: int(0) as unknown as Node, load: true }
-      ) as unknown as V4
-    ).toVar();
-    const lo = texel.z.negate();
-    return texel.x.mul(
-      smoothstep(lo.sub(SHADOW_MAP_SOFT), lo, z).mul(
-        f(1).sub(smoothstep(texel.y, texel.y.add(SHADOW_MAP_SOFT), z))
-      )
-    ) as unknown as F;
-  };
-  const shade = mix(
-    mix(at(0, 0), at(1, 0), t.x),
-    mix(at(0, 1), at(1, 1), t.x),
-    t.y
+  const lo = texel.z.negate();
+  const inside = smoothstep(lo.sub(SHADOW_MAP_SOFT), lo, z).mul(
+    f(1).sub(smoothstep(texel.y, texel.y.add(SHADOW_MAP_SOFT), z))
   );
   const far = length(world.xy.sub(fade.xy));
-  return shade
+  return texel.x
+    .mul(inside)
     .mul(f(1).sub(smoothstep(fade.z, fade.w, far)))
     .mul(light.z) as unknown as F;
 }

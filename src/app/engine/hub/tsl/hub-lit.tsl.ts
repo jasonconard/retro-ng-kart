@@ -4,6 +4,7 @@ import {
   attribute,
   int,
   length,
+  smoothstep,
   uniform,
   buffer,
   float,
@@ -317,6 +318,15 @@ function shadowTopOf(object: {
 
 /** Au-dessus du sommet d'un objet, la lecture à son pied (px) : pas sa propre ombre */
 const SHADOW_ABOVE = 3;
+/**
+ * Les objets qui lisent les ombres au sol à leur pied : les petits (un buisson, une
+ * fleur, un animal, un rocher : jusqu'à SHADOW_SMALL px de haut), pas les grands (un
+ * arbre, un bâtiment, un pilier : fondu jusqu'à SHADOW_BIG) — fait de plusieurs pièces,
+ * un grand décor s'assombrirait de sa propre ombre ; sous un arbre plus grand, il
+ * reste clair
+ */
+const SHADOW_SMALL = 16;
+const SHADOW_BIG = 32;
 
 /**
  * Les ombres au sol sur ce matériau (hub-shadow-map.ts) : au pixel, une fois par sommet
@@ -337,9 +347,11 @@ function litShade(mode: "pixel" | "foot" | "none", world: V3, foot: V3): F {
   // (la taille de l'exemplaire : son axe z, la matrice de son instance comprise)
   const model = hubModel() as unknown as { element(index: Node): V4 };
   const scale = length(model.element(int(2) as unknown as Node).xyz);
-  const at = vec3(foot.xy, foot.z.add(top.mul(scale)).add(SHADOW_ABOVE));
+  const height = top.mul(scale);
+  const at = vec3(foot.xy, foot.z.add(height).add(SHADOW_ABOVE));
+  const small = float(1).sub(smoothstep(SHADOW_SMALL, SHADOW_BIG, height));
   return varying(
-    hubShadowAt(at as unknown as V3) as never,
+    hubShadowAt(at as unknown as V3).mul(small) as never,
     "vHubShade"
   ) as unknown as F;
 }
