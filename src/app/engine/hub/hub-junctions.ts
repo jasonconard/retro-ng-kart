@@ -6,7 +6,8 @@
  * above the ribbons: no notch in its corners, one height for every road meeting
  * there). Found once from the roads' samples (no island data of its own: the roads
  * are where they were); the dirt trails neither cover nor make junctions (drawn
- * under the roads).
+ * under the roads); a trail joining a wider one, or one listed before it, ends under
+ * it (`onTrail`: the houses' paths, tools/hub/house_paths.py).
  */
 
 /** A road sampled along its centreline (chunks.ts RoadSamples) */
@@ -51,22 +52,22 @@ const COVER_MARGIN = 2;
 export class RoadJunctions {
   /** The roads' samples by bucket: road, sample, road, sample... */
   private readonly grid = new Map<number, number[]>();
+  /** The trails' samples, likewise */
+  private readonly trailGrid = new Map<number, number[]>();
   readonly junctions: Junction[];
 
   constructor(private readonly roads: JunctionRoad[]) {
     roads.forEach((road, r) => {
-      if (road.trail) {
-        return;
-      }
+      const grid = road.trail ? this.trailGrid : this.grid;
       for (let k = 0; k < road.x.length; k++) {
         const key = RoadJunctions.key(
           Math.floor(road.x[k] / BUCKET),
           Math.floor(road.y[k] / BUCKET)
         );
-        let list = this.grid.get(key);
+        let list = grid.get(key);
         if (!list) {
           list = [];
-          this.grid.set(key, list);
+          grid.set(key, list);
         }
         list.push(r, k);
       }
@@ -85,13 +86,14 @@ export class RoadJunctions {
   private around(
     x: number,
     y: number,
-    visit: (road: number, sample: number, d: number) => boolean
+    visit: (road: number, sample: number, d: number) => boolean,
+    grid = this.grid
   ): boolean {
     const bx = Math.floor(x / BUCKET);
     const by = Math.floor(y / BUCKET);
     for (let j = by - 1; j <= by + 1; j++) {
       for (let i = bx - 1; i <= bx + 1; i++) {
-        const list = this.grid.get(RoadJunctions.key(i, j));
+        const list = grid.get(RoadJunctions.key(i, j));
         if (!list) {
           continue;
         }
@@ -117,6 +119,27 @@ export class RoadJunctions {
       x,
       y,
       (r, _k, d) => r !== self && d < this.roads[r].half - COVER_MARGIN
+    );
+  }
+
+  /**
+   * Is (x, y), a point of the trail `self`, on a trail drawn over it: a wider one, or
+   * as wide and listed before it (two trails crossing: only one of them drawn there)
+   */
+  onTrail(x: number, y: number, self: number): boolean {
+    const half = this.roads[self].half;
+    return this.around(
+      x,
+      y,
+      (r, _k, d) => {
+        const other = this.roads[r].half;
+        return (
+          r !== self &&
+          (other > half || (other === half && r < self)) &&
+          d < other - Math.min(COVER_MARGIN, other * 0.2)
+        );
+      },
+      this.trailGrid
     );
   }
 

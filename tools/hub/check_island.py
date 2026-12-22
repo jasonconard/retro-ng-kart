@@ -32,6 +32,7 @@ import sys
 import numpy as np
 from scipy import ndimage
 
+import house_paths
 from arches import arch_faults, in_arches
 from boost_pads import pad_faults
 from platforms import platform_faults
@@ -1022,6 +1023,14 @@ def main():
             len(failing), ROAD_KINK, ", ".join(
                 "road %d (%d, %d) %.0f°" % (k, x, y, c)
                 for c, k, x, y, _, _ in failing[:6])))
+
+    # Les maisons : chaque porte habitée hors de la ville au bord d'un chemin
+    # (house_paths.py, ses exceptions justifiées)
+    alone = house_paths.check(info, biomes, props)
+    report["houses_without_path"] = "%d" % len(alone)
+    if alone:
+        problems.append("%d maisons habitées sans chemin, d'abord : %s" % (
+            len(alone), ", ".join("%s (%d, %d) à %d px" % w for w in alone[:6])))
 
     # The rivers: no river cut (dry along its line) nor stopping short of its mouth
     cut = cut_rivers(water | bridge, info.get("rivers", []), cell)

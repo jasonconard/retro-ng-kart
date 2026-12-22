@@ -993,7 +993,10 @@ export class Chunks {
       this.trail[2] * 0.75,
     ];
     for (const [r, road] of this.roadSamples.entries()) {
-      const rim = road.trail ? TRAIL_EDGE : ROAD_EDGE;
+      // (a footpath's rim: narrower, road_surface.py _offsets)
+      const rim = road.trail
+        ? Math.min(TRAIL_EDGE, road.half * 0.3)
+        : ROAD_EDGE;
       const lift = road.trail ? TRAIL_LIFT : ROAD_LIFT;
       const wide = [
         -road.half,
@@ -1020,7 +1023,9 @@ export class Chunks {
       // trail tucked under the road's edge; drawn to the road's centreline, its square
       // end, laid on the slope across the trail, came out over the road's surface)
       const under = (k: number) =>
-        road.trail && this.junctions.covered(road.x[k], road.y[k], r);
+        road.trail &&
+        (this.junctions.covered(road.x[k], road.y[k], r) ||
+          this.junctions.onTrail(road.x[k], road.y[k], r));
       for (let k = 0; k < n; k++) {
         const cx = road.x[k];
         const cy = road.y[k];

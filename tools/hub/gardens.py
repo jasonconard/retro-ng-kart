@@ -12,13 +12,14 @@ FOOTPRINTS, their front at the model's +y); place_gardens then gives each one:
   fruit tree, sometimes a swing, a bench or a
   clothesline (`gardenprop`: one model, its variant the prop's 6th number, a bit each:
   GARDEN_PROPS);
-- a footpath from its door to the road's edge (straight out of the door, then to the
-  nearest point of the road): flagstones or gravel painted on the ground.
+- the cells of a footpath from its door to the road's edge kept free (straight out of
+  the door, then to the nearest point of the road): the paths themselves are no longer
+  painted here, house_paths.py lays them as ribbons.
 
-The paths and the patches are painted by one ground decal (hub-decals.ts, as the farms'
+The patches are painted by one ground decal (hub-decals.ts, as the farms'
 fields): one image over all the village's and the hamlet's houses (DECAL_TEXELS a side
 at most, ~2-4 map px a texel), transparent elsewhere, `bare` (no wild grass on them).
-No decal left: the paths and the patches are not painted (the gardens stay).
+No decal left: the patches are not painted (the gardens stay).
 
 Its own random numbers (the other props stay where they were). Called once the farms
 are placed: the cells the gardens and the paths take are returned as a mask, marked in
@@ -64,15 +65,10 @@ SCARECROW_PATCH = 1400
 SOIL = (126, 94, 66)
 FURROW = (106, 78, 54)
 #: The footpath: its width (px), the longest (px), how far it goes straight out of the
-#: door (px); its kinds: flagstones (grey stones, grass between), gravel (beige)
+#: door (px)
 PATH_WIDTH = 13
 PATH_MAX = 320
 PATH_OUT = 26
-STONE = (176, 170, 158)
-STONE_DARK = (150, 144, 134)
-STONE_PX = (11, 15)  # a flagstone's length along the path, its period
-GRAVEL = (196, 182, 150)
-GRAVEL_DARK = (170, 156, 126)
 #: The road's half width (px, as island1_map.ROAD_HALF): no paint on the road
 ROAD_EDGE = 28
 #: The decal: its image's side at most (texels), its fade at the edges, the margin
@@ -402,36 +398,8 @@ def place_gardens(houses, square, fin, names, taken, blocked, mask, prop_types, 
             colour *= (1 + 0.05 * noise[sl])[..., None]
             rgb[sl][inside] = colour[inside]
             alpha[sl] |= inside
-        for line, path_kind in paths:
-            sl, X, Y = window(line, PATH_WIDTH)
-            rd = ndimage.map_coordinates(road_f, [Y / cell, X / cell], order=1) * cell
-            best = np.full(X.shape, 1e9, np.float32)
-            s_at = np.zeros(X.shape, np.float32)
-            s0 = 0.0
-            for (ax, ay), (bx, by) in zip(line, line[1:]):
-                dx, dy = bx - ax, by - ay
-                seg = math.hypot(dx, dy) or 1.0
-                t = np.clip(((X - ax) * dx + (Y - ay) * dy) / seg ** 2, 0, 1)
-                d = np.hypot(X - (ax + dx * t), Y - (ay + dy * t))
-                closer = d < best
-                best = np.where(closer, d, best)
-                s_at = np.where(closer, s0 + t * seg, s_at)
-                s0 += seg
-            inside = (best < PATH_WIDTH / 2) & (rd > ROAD_EDGE)
-            if path_kind == 0:
-                # (flagstones: a stone across the path every period, grass between)
-                stone = np.mod(s_at, STONE_PX[1]) < STONE_PX[0]
-                inside &= stone & (best < PATH_WIDTH / 2 - 1)
-                edge = (np.mod(s_at, STONE_PX[1]) < 1.5) | (best > PATH_WIDTH / 2 - 3)
-                colour = np.where(edge[..., None], np.array(STONE_DARK, np.float32),
-                                  np.array(STONE, np.float32))
-            else:
-                edge = best > PATH_WIDTH / 2 - 2
-                colour = np.where(edge[..., None], np.array(GRAVEL_DARK, np.float32),
-                                  np.array(GRAVEL, np.float32))
-            colour *= (1 + 0.07 * noise[sl])[..., None]
-            rgb[sl][inside] = colour[inside]
-            alpha[sl] |= inside
+        # (les chemins ne sont plus peints : house_paths.py les trace en rubans ; leurs
+        # cases restent réservées, rien d'autre ne bouge)
         img = np.dstack([np.clip(np.round(rgb), 0, 255),
                          np.where(alpha, 255, 0)]).astype(np.uint8)
         decals.append((Image.fromarray(img), int(round(x0)), int(round(y0)),

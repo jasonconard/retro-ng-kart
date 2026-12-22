@@ -87,6 +87,7 @@ import toxic_lab
 import crystal_mine
 import alien_mothership
 import city_life
+import house_paths
 import orbital_station
 import city_sidewalks
 import retro_city
@@ -4456,6 +4457,19 @@ def export(data, out_dir, holes=()):
     fin["glow_layers"].append(city_life.light(props, PROP_TYPES, CELL, GLOW_EXPOSURE,
                                               GLOW_MAX))
     fin["glow_map"], fin["glow_boxes"] = glow_atlas(fin["glow_layers"])
+    # Les chemins des maisons (house_paths.py : de chaque porte habitée hors de la ville
+    # à la rue de son village ou à la route ; en dernier, rien d'autre ne bouge que les
+    # plantes et les clôtures qu'ils traversent) : des routes de plus, les dernières
+    lanes = house_paths.build(fin, hq, attrs, biomes, props, PROP_TYPES, names, all_roads,
+                              road_halves, road_styles, CELL, HEIGHT_UNIT, SEED + 2262)
+    props, hq = lanes["props"], lanes["hq"]
+    # (sur la carte : les ruelles et les pistes, pas les sentiers de pas)
+    house_ways = [pts for pts, half, _ in lanes["ways"]
+                               if half > house_paths.FOOT_HALF]
+    for pts, half, _ in lanes["ways"]:
+        all_roads.append(pts)
+        road_halves.append(half)
+        road_styles.append("trail")
     # La mise à l'échelle (world_scale.py, sa table world_scale.json : les personnages,
     # les bêtes et le mobilier trop grands ramenés à leur taille ; rien ne bouge)
     props = world_scale.apply(props, PROP_TYPES)
@@ -4503,9 +4517,10 @@ def export(data, out_dir, holes=()):
 
     if fin["glow_map"] is not None:
         fin["glow_map"].save(os.path.join(out_dir, "glow.png"))
-    minimap(data, fin, circuit_roads, trails + late_paths, approaches, tunnels).save(os.path.join(out_dir, "minimap.png"))
+    minimap(data, fin, circuit_roads, trails + late_paths + house_ways, approaches,
+            tunnels).save(os.path.join(out_dir, "minimap.png"))
     # The big map's (M) sharper image: a pixel per cell, 256 colours (~1 MB)
-    minimap(data, fin, circuit_roads, trails + late_paths, approaches, tunnels,
+    minimap(data, fin, circuit_roads, trails + late_paths + house_ways, approaches, tunnels,
             scale=MAP_IMAGE_SCALE).quantize(
         colors=256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE
     ).save(os.path.join(out_dir, "map.png"), optimize=True)

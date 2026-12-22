@@ -99,4 +99,19 @@ describe("RoadJunctions", () => {
     expect(fork.length).toBe(1);
     expect(fork[0].r).toBeGreaterThan(26 * 2);
   });
+
+  it("ends a path under the wider one, or the first of two as wide", () => {
+    const roads = new RoadJunctions([
+      road(0, 1000, 2000, 1000, 9, true),
+      road(1000, 1000, 1000, 2000, 5, true),
+      road(500, 0, 500, 2000, 9, true),
+    ]);
+    expect(roads.onTrail(1000, 1003, 1)).toBe(true);
+    expect(roads.onTrail(1000, 1012, 1)).toBe(false);
+    // (le plus large reste entier, le premier de deux aussi)
+    expect(roads.onTrail(1000, 1000, 0)).toBe(false);
+    expect(roads.onTrail(500, 1000, 2)).toBe(true);
+    expect(roads.onTrail(500, 1000, 0)).toBe(false);
+    expect(roads.junctions.length).toBe(0);
+  });
 });

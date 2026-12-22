@@ -3115,6 +3115,20 @@ le sol, l'allée, le drapeau de route sous le tracé, le nettoyage, le passage d
 la ligne de course, le dôme et le contrôle (`check`, appelé par check_island.py et
 circuit_races.py).
 
+### Les chemins des maisons (`house_paths.py`)
+
+Chaque maison habitée hors de la ville (`HOMES` : sa porte dans le modèle) a un chemin,
+de sa porte à la rue du village, au chemin d'un voisin ou à la route. D'abord les rues
+tracées (`STREETS` : les deux rues rondes du village), puis les maisons une à une, la
+plus proche du réseau d'abord : un plus court chemin (Dijkstra, cases de 8 px) qui
+contourne bâtiments, jardins, cultures, eau et pistes de course, suit la pente douce et
+ouvre une clôture s'il le faut. La largeur vient du nombre de portes servies : sentier
+de pas (10 px), ruelle (18 px), piste vers un hameau à l'écart (22 px). En dernier dans
+l'export : seules les plantes et les clôtures sur leur passage partent, le sol est à
+peine lissé. `check_island.py` (`houses_without_path`) refuse une maison sans chemin,
+sauf `EXCEPTIONS` (huttes et chalets posés au bord d'une piste de course, deux tourelles
+perchées de Gorge rouage). Vue : `chemin-village`.
+
 ### La ville vivante : commerces, immeubles, lieux (`city_life.py`)
 
 Demande du joueur du 2026-12-22 (« rendre la ville cohérente et homogène, rajouter des

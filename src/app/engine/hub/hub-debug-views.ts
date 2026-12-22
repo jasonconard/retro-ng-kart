@@ -1109,6 +1109,18 @@ export const HUB_DEBUG_VIEWS: readonly HubDebugView[] = [
     weather: "sunny",
     lift: 20,
   },
+  // Les chemins des maisons (tools/hub/house_paths.py)
+  {
+    name: "chemin-village",
+    label: "Le village : la ruelle devant les portes de son premier rang",
+    x: 10_895,
+    y: 11_877,
+    lookX: 10_600,
+    lookY: 11_760,
+    hour: 11,
+    weather: "sunny",
+    lift: 0,
+  },
 ];
 
 /** The URL's parameter naming a view */
