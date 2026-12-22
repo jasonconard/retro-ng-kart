@@ -84,7 +84,7 @@ import {
 } from "../models/rules";
 import { Driver } from "../models/driver";
 import { SoundKey } from "../models/sound";
-import { CAMERA_BACK, CAMERA_FOCUS, CAMERA_HEIGHT } from "../kart.constants";
+import { CAMERA_FOCUS, CAMERA_HEIGHT } from "../kart.constants";
 import { DROWN_SHARE, RacerService } from "../services/racer.service";
 import { ControlsService } from "../services/controls.service";
 import { ControlsType } from "../enums/controls";
@@ -395,6 +395,7 @@ import {
 import {
   CAMERA_EDGE_DROP,
   CAMERA_SLOPE_PROBE,
+  CHASE_BACK,
   CLOSE_BACK,
   CLOSE_HEIGHT,
   EYE_AHEAD,
@@ -4315,7 +4316,7 @@ export class HubService implements HubDebugHost {
       // (une vue de debug « haute » : la caméra levée et reculée de `lift` px)
       const lift = this.debugView?.lift ?? 0;
       const behind =
-        (close ? CLOSE_BACK : CAMERA_BACK) -
+        (close ? CLOSE_BACK : CHASE_BACK) -
         (feel ? speedFx.recoil : 0) -
         lift * 0.8;
       const lower = close ? CAMERA_HEIGHT - CLOSE_HEIGHT : 0;

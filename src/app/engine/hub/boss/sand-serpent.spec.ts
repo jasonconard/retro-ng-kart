@@ -1,5 +1,6 @@
 import { PerspectiveCamera, Vector3 } from "three";
-import { CAMERA_BACK, CAMERA_FOCUS, CAMERA_HEIGHT } from "../../kart.constants";
+import { CAMERA_FOCUS, CAMERA_HEIGHT } from "../../kart.constants";
+import { CHASE_BACK } from "../hub-camera";
 import { HUB_VIEW_FOV } from "../hub-camera";
 import {
   AIM_NEAR,
@@ -315,7 +316,7 @@ describe("SandSerpent", () => {
 
   /**
    * The hub's chase camera behind a kart at (x, y) heading `a` on flat ground (as
-   * hub.service.ts places it: CAMERA_BACK behind, CAMERA_HEIGHT up, its aim
+   * hub.service.ts places it: CHASE_BACK behind, CAMERA_HEIGHT up, its aim
    * CAMERA_FOCUS ahead on the ground), the share of the exit zone's disc on screen
    */
   function onScreen(
@@ -329,8 +330,8 @@ describe("SandSerpent", () => {
     const fy = Math.cos(a);
     // (world: x, -y, z up)
     camera.position.set(
-      x + CAMERA_BACK * fx,
-      -(y + CAMERA_BACK * fy),
+      x + CHASE_BACK * fx,
+      -(y + CHASE_BACK * fy),
       CAMERA_HEIGHT
     );
     camera.up.set(0, 0, 1);

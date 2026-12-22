@@ -60,16 +60,21 @@ export function hubViewFov(view: HubView, aspect: number): number {
   return Math.max(fov, (Math.atan(across) * 360) / Math.PI);
 }
 
-/** The close view: the chase camera's distance behind the kart and height (px) */
-export const CLOSE_BACK = -4.5;
-export const CLOSE_HEIGHT = 5;
+/**
+ * The chase camera's distance behind the kart (px): further than the races' on their
+ * maps (CAMERA_BACK), the island's karts being bigger (kart-bumps.ts ISLAND_KART_SIZE)
+ */
+export const CHASE_BACK = -10;
+/** The close view: the camera's distance behind the kart and height (px) */
+export const CLOSE_BACK = -7;
+export const CLOSE_HEIGHT = 6.5;
 /**
  * The pilot's view: its eyes this far up the kart's model (share of its height:
  * the helmet's visor) and this far ahead of the kart's foot (px); the road seen
  * this far down (px, at the chase camera's focus distance)
  */
 export const EYE_SHARE = 0.78;
-export const EYE_AHEAD = 0.4;
+export const EYE_AHEAD = 0.6;
 export const EYE_LOOK_DOWN = 3.5;
 
 // ---- The chase camera's pitch ----
