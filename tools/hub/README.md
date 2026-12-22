@@ -2916,7 +2916,12 @@ dans le marais ; l'ancien bâtiment `toxiclab` posé par race_buildings.py puis 
   couleur des sommets, comme la route éclaircie des halles mais dans l'autre sens ;
   aucun matériau nouveau) ; pas d'herbe sous un toit (hub-grass.ts : les `halls`) ; le
   nom de lieu du HUD celui de la course dont le site est sous le toit (hub.service.ts
-  roofedPlaces : « Labo Toxique », « Usine de robots », pas « Ville »). La lumière
+  roofedPlaces : « Labo Toxique », « Usine de robots », pas « Ville » ; dès la rampe de
+  l'entrée : island.json `siteBoxes`, toxic_lab.py `entrance_box`). Les murs du
+  bunker, dedans, du même vert-gris sombre (hub-props.ts laboWallInside : humidité au
+  pied, coulures, taches toxiques, rouille) ; au pied de la paroi, les plaques de son
+  image fondues dans la couleur du sol (wall_fold.py, option `foot` de l'allure). Le
+  pilier et les suspentes de la passerelle d'accès en jaune et noir. La lumière
   ambiante elle-même n'est pas baissée (le mécanisme du souterrain, uUnderBox, sert à la
   mine).
 - **Décor** `laboprop` (hub-props.ts LABO, une variante par maillage, modèles de
