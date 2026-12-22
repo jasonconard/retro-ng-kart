@@ -58,9 +58,94 @@ export interface HubDebugView {
   weather: string;
   /** La caméra levée et reculée de tant de px (une vue d'en haut ; 0 : la normale) */
   lift?: number;
+  /**
+   * Le kart à cette hauteur (px), sur le sol le plus haut sous elle (un tablier, une
+   * plate-forme : le vaisseau mère du Vaisseau alien, en l'air) ; aucune : le sol
+   */
+  h?: number;
 }
 
 export const HUB_DEBUG_VIEWS: readonly HubDebugView[] = [
+  // Le Vaisseau alien (tools/hub/alien_mothership.py) : le vaisseau mère vu du désert,
+  // le jour et la nuit, son rayon tracteur, son hangar et le téléporteur éteint, le
+  // circuit dedans
+  {
+    name: "vaisseau-desert",
+    label: "Le vaisseau mère au-dessus du site du crash, vu du désert",
+    x: 18_960,
+    y: 16_700,
+    lookX: 19_055,
+    lookY: 14_345,
+    hour: 11,
+    weather: "sunny",
+  },
+  {
+    name: "vaisseau-nuit",
+    label: "Le vaisseau mère la nuit, ses feux et son rayon, vu du désert",
+    x: 18_960,
+    y: 16_700,
+    lookX: 19_055,
+    lookY: 14_345,
+    hour: 22,
+    weather: "sunny",
+  },
+  {
+    name: "vaisseau-rayon",
+    label: "Le cercle du rayon tracteur au fond du cratère du crash",
+    x: 18_960,
+    y: 14_980,
+    lookX: 18_960,
+    lookY: 14_760,
+    hour: 18,
+    weather: "sunny",
+    lift: 60,
+  },
+  {
+    name: "vaisseau-hangar",
+    label: "Le hangar du vaisseau mère, l'iris et le téléporteur éteint",
+    x: 19_060,
+    y: 14_700,
+    lookX: 18_900,
+    lookY: 14_590,
+    hour: 11,
+    weather: "sunny",
+    h: 1500,
+  },
+  {
+    name: "vaisseau-depart",
+    label: "La ligne de départ dans le hangar du vaisseau mère",
+    x: 18_990,
+    y: 14_675,
+    lookX: 19_300,
+    lookY: 14_675,
+    hour: 11,
+    weather: "sunny",
+    h: 1500,
+  },
+  {
+    name: "vaisseau-circuit",
+    label:
+      "Le circuit dans le vaisseau : les tabliers, le générateur, les hublots",
+    x: 18_590,
+    y: 14_520,
+    lookX: 18_700,
+    lookY: 13_900,
+    hour: 11,
+    weather: "sunny",
+    h: 1500,
+    lift: 30,
+  },
+  {
+    name: "vaisseau-baie",
+    label: "La grande baie du cockpit, l'île en contrebas",
+    x: 18_900,
+    y: 14_150,
+    lookX: 18_300,
+    lookY: 14_000,
+    hour: 11,
+    weather: "sunny",
+    h: 1552,
+  },
   {
     name: "hameau-corniche",
     label:
@@ -853,6 +938,11 @@ export interface HubDebugHost {
   debugNpc(id: string): Promise<string>;
   /** The kart taken in front of a hint stele (its index), its card opening */
   debugStele(index: number): Promise<string>;
+  /**
+   * Le Vaisseau alien : le kart posé au bord du rayon tracteur, au sol ("rayon"), dans
+   * le hangar à son arrivée ("hangar"), ou sur la ligne de départ ("depart")
+   */
+  debugShip(where: string): Promise<string>;
   /** A place's discovery photo taken again now (none: the nearest place found) */
   debugPhoto(id: string | null): string;
 }
@@ -955,6 +1045,9 @@ export function installHubDebug(host: HubDebugHost) {
     npc: (id = "brumaire") => host.debugNpc(id),
     // (in front of the white fox's hint stele, its card opening: `hubDebug.stele()`)
     stele: (index = 0) => host.debugStele(index),
+    // (le Vaisseau alien : `hubDebug.vaisseau()` dans le hangar, `hubDebug.vaisseau("rayon")`
+    // au bord du rayon tracteur au sol, `hubDebug.vaisseau("depart")` sur la ligne)
+    vaisseau: (where = "hangar") => host.debugShip(where),
     // (a place's notebook photo taken again now, its view: `hubDebug.photo("village")`;
     // no argument: the nearest place found; a species': at its next sighting)
     photo: (id: string | null = null) => host.debugPhoto(id),

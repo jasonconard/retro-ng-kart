@@ -10,6 +10,7 @@ import { GLOW, litByHub } from "./hub-light";
 import { DECK_PIER, PLATFORM_HEADROOM } from "./hub-platforms";
 import type { IslandDeck } from "./hub-platforms";
 import type { BowlLevel } from "./hub-crater-cull";
+import { NO_BIOME } from "./island";
 
 /**
  * The decks' drawing (tools/hub/decks.py, island.json's `decks`; their ground:
@@ -223,6 +224,23 @@ const MINE_HELIX: typeof STEEL_LOOK = {
   bracket: rgb("#4a321c"),
   mast: rgb("#4a321c"),
   beacon: glowing("#ffc46a"),
+};
+/**
+ * Le Vaisseau alien's deck (`alien`: a helix's shapes, in the air, no column): dark
+ * plates, its low walls banded violet and dark toward the way, their neon strip cyan
+ * (tools/hub/alien_mothership.py)
+ */
+const ALIEN_LOOK: typeof STEEL_LOOK = {
+  plates: [rgb("#3a3f52"), rgb("#33384a")],
+  under: rgb("#1c1f2a"),
+  edge: rgb("#2a2e3c"),
+  wall: rgb("#2c3042"),
+  hazard: [rgb("#6a4bd8"), rgb("#22253a")],
+  neon: glowing("#4ff3ff"),
+  column: rgb("#2c3042"),
+  bracket: rgb("#22253a"),
+  mast: rgb("#22253a"),
+  beacon: glowing("#4ff3ff"),
 };
 /**
  * The mine's rails on its planks: two tracks this far off the axis (px), their
@@ -1300,6 +1318,11 @@ export function deckMesh(deck: IslandDeck): DeckMesh {
 
       break;
     }
+    case "alien": {
+      helix(deck, builder, ALIEN_LOOK);
+
+      break;
+    }
     case "mine": {
       trestle(deck, builder, MINE_WOOD);
       mineRails(deck, builder);
@@ -1325,6 +1348,11 @@ interface Drawn {
   sway: Sway | null;
   /** How far out of sight with Lava Works' bowl (hub-crater-cull.ts BowlLevel) */
   bowl: BowlLevel;
+  /**
+   * Shut in (le Vaisseau alien's, in its hull: hub-mothership.ts): never drawn in the
+   * far pass, the hull's far model hiding it
+   */
+  enclosed: boolean;
 }
 
 /** A suspended deck's sway: its vertices at rest, how much each sways, which way */
@@ -1373,6 +1401,13 @@ export class HubDecks {
     { shadow: "pixel" }
   );
   private readonly drawn: Drawn[] = [];
+  /**
+   * Their material, lent to the ship in the air (hub-mothership.ts: the same, no
+   * other to compile)
+   */
+  get look(): MeshBasicMaterial {
+    return this.material;
+  }
   /** The triangles of all of them (the cost, for the measures) */
   readonly triangles: number;
 
@@ -1399,7 +1434,8 @@ export class HubDecks {
         "hubBiome",
         new Float32BufferAttribute(
           new Float32Array(position.length / 3).fill(
-            biomeAt(middle[0], middle[1])
+            // (in the air, in the ship: no weather on it)
+            deck.style === "alien" ? NO_BIOME : biomeAt(middle[0], middle[1])
           ),
           1
         )
@@ -1419,6 +1455,7 @@ export class HubDecks {
         radius: sphere.radius,
         sway: deck.style === "suspended" ? swayOf(deck, position) : null,
         bowl: inBowl(near),
+        enclosed: deck.style === "alien",
       });
       triangles += position.length / 9;
     }
@@ -1446,6 +1483,7 @@ export class HubDecks {
       deck.near.visible = shown && distance - deck.radius < nearRange;
       deck.far.visible =
         shown &&
+        !deck.enclosed &&
         distance + deck.radius > nearRange &&
         distance - deck.radius < farRange;
       if (deck.sway && deck.near.visible) {

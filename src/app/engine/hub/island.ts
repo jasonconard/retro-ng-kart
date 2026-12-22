@@ -50,10 +50,53 @@ export interface IslandSite {
    */
   entry?: "pad";
   /**
+   * Its arch's way and half width (the arch over a circuit's start in the air, le
+   * hangar du Vaisseau alien : no road there): dx, dy (map), px
+   */
+  archWay?: [number, number, number];
+  /**
    * Doors taking the kart elsewhere at once (Toit Néon's tower: its main door up onto
    * its deck, its stairwell's door back down: hub-doors.ts)
    */
   doors?: IslandDoor[];
+}
+
+/**
+ * Le vaisseau mère (tools/hub/alien_mothership.py `mothership`) : px de carte, hauteurs
+ * absolues (px au-dessus de la mer)
+ */
+export interface IslandMothership {
+  /** Le milieu de sa coque, le niveau 0 de son circuit (le sol du hangar) */
+  x: number;
+  y: number;
+  z: number;
+  /** Le carré de son circuit : x0, y0, x1, y1 */
+  box: [number, number, number, number];
+  /** Le rayon du sol de l'intérieur, sa hauteur sous z ; le rayon de la coque */
+  floor: number;
+  drop: number;
+  hull: number;
+  /** Le profil de la coque (rayon, hauteur au-dessus de z), du dessous au sommet */
+  profile: [number, number][];
+  /** Ses secteurs (le tour) ; un hublot tous les n secteurs, entre deux hauteurs */
+  sectors: number;
+  portholes: [number, number, number];
+  /** La baie du cockpit : son milieu, sa demi-ouverture (degrés), ses hauteurs */
+  window: [number, number, number, number];
+  /** Le hangar : x0, y0, x1, y1 (ses murs compris), la demi-largeur de ses portes */
+  hangar: [number, number, number, number];
+  doors: number;
+  /** Le rayon : son cercle au sol (x, y, le sol), le dessous de la coque au-dessus */
+  beam: [number, number, number, number];
+  /** L'iris de la descente dans le sol du hangar (x, y, z), la sortie au sol */
+  iris: [number, number, number];
+  out: [number, number, number];
+  /**
+   * Le socle du téléporteur (éteint : la Station orbitale, chantier suivant) : x, y, z
+   */
+  teleporter: [number, number, number];
+  /** Le générateur : x, y, le rayon de son puits */
+  generator: [number, number, number];
 }
 
 /**
@@ -238,6 +281,12 @@ export interface IslandInfo {
    * le soleil n'y entre pas, leurs lanternes et leurs tabliers les éclairent
    */
   caves?: [number, number, number, number, number, number][];
+  /**
+   * Le vaisseau mère dans le ciel au-dessus du site du crash (le Vaisseau alien :
+   * tools/hub/alien_mothership.py) : sa coque, son hangar, son rayon tracteur, le socle
+   * du téléporteur (hub-mothership.ts)
+   */
+  mothership?: IslandMothership;
   /** The boost pads on the long roads (hub-boost.ts, tools/hub/boost_pads.py) */
   boostPads?: [number, number, number, number, number][];
   /**
@@ -302,6 +351,12 @@ export interface IslandNpc {
  * far.bin follows it (format 2: a biome byte per point after the flags).
  */
 export const ISLAND_FORMAT = 2;
+/**
+ * px: a site this far over or under the kart is not near it, when either is this high
+ * (the Vaisseau alien's start in the ship, over the crash site: siteNear)
+ */
+const SITE_LEVELS = 300;
+const SITE_AIR = 900;
 /** A point's biome byte: no biome */
 export const NO_BIOME = 255;
 
@@ -2799,10 +2854,24 @@ export class Island implements TerrainProvider {
   }
 
   /** The nearest site within `radius` map px */
-  siteNear(x: number, y: number, radius: number): IslandSite | null {
+  siteNear(
+    x: number,
+    y: number,
+    radius: number,
+    h?: number
+  ): IslandSite | null {
     let best: IslandSite | null = null;
     let bestDist = radius;
     for (const site of this.info.sites) {
+      // (a site in the air, le Vaisseau alien's start: from its height only; the
+      // others whatever the kart's)
+      if (
+        h !== undefined &&
+        Math.abs(site.h - h) > SITE_LEVELS &&
+        Math.max(site.h, h) > SITE_AIR
+      ) {
+        continue;
+      }
       const d = Math.hypot(site.x - x, site.y - y);
       if (d < bestDist) {
         best = site;
