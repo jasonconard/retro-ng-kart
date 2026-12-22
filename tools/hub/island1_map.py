@@ -79,6 +79,7 @@ import bamboo_biome
 import tundra_biome
 import basalt_biome
 import sandstone_biome
+import prelude_island
 from bamboo_grove import decal as grove_decal, light as grove_light, plan as plan_grove
 from hint_steles import place_hint_steles
 from dino_egg import place_dino_egg
@@ -4117,6 +4118,26 @@ def export(data, out_dir, holes=()):
         road_halves.append(half)
         road_styles.append(style)
     decks = decks + sand["decks"]
+    # The prelude's island (prelude_island.py: the small island where the game begins,
+    # in the sea the second row opened south of the swamp, its basin ringed by
+    # sandstone cliffs, its lessons, its guardian's arena, the tunnel under the sea to
+    # the Belvedere's mound on the swamp's coast; its own random numbers, by place:
+    # last of everything, nothing else moves but the coast under the mound and its road)
+    pre = prelude_island.build(
+        fin, hq, attrs, biomes, shore, props, PROP_TYPES, names, all_roads, CELL,
+        HEIGHT_UNIT, SEED + 9600, shore_field, wade_levels, wade_bits, ford_level,
+        write=os.path.realpath(out_dir) == os.path.realpath(os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), "..", "..", "src", "assets",
+            "hub", "island1")))
+    hq, attrs, biomes, shore, props = (pre[k] for k in ("hq", "attrs", "biomes",
+                                                        "shore", "props"))
+    for pts, half, style in pre["ways"]:
+        all_roads.append(pts)
+        road_halves.append(half)
+        road_styles.append(style)
+    tunnels = tunnels + pre["tunnels"]
+    boss_arenas = boss_arenas + pre["arenas"]
+    npcs = npcs + [pre["npc"]]
     rcols, rrows = cols // REGION, rows // REGION
     for ry in range(rrows):
         for rx in range(rcols):
@@ -4291,6 +4312,9 @@ def export(data, out_dir, holes=()):
         # The talking characters: their foot, their head's height, the kart's view
         # point, their name and lines (npcs.py, hub-talk.ts)
         "npcs": npcs,
+        # The prelude's island: its box, its start, its mentor, its arenas, its tunnel's
+        # gate and exit, its belvedere (prelude_island.py, hub/prelude/)
+        "prelude": pre["prelude"],
         "minimap": "minimap.png", "minimapScale": 32,
         "mapImage": "map.png", "mapImageScale": MAP_IMAGE_SCALE,
         "shore": "shore.png", "shoreStride": SHORE_STRIDE,

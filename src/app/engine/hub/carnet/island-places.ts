@@ -591,6 +591,15 @@ export const ISLAND_PLACES: readonly IslandPlace[] = [
     rank: 2,
   },
   {
+    id: "area-13",
+    type: "area",
+    name: "Île du Prélude",
+    x: 11_344,
+    y: 21_312,
+    biome: "sandstone",
+    rank: 2,
+  },
+  {
     id: "farm-1",
     type: "farm",
     name: "Ferme de Bourdaine",
@@ -949,6 +958,10 @@ export const ISLAND_AREAS: readonly { id: string; runs: string }[] = [
   {
     id: "area-12",
     runs: "70:97-100|71:97-100|72:97-101|73:96-107|74:95-107|75:95-108|76:91-109|77:91-109|78:90-108|79:90-108|80:90-108|81:91-107|82:92-107|83:93-105|84:95-101",
+  },
+  {
+    id: "area-13",
+    runs: "77:43-45|78:39-47|79:37-49|80:36-49|81:36-50|82:35-50|83:35-50|84:35-50|85:36-49|86:36-49|87:38-48|88:40-47",
   },
 ];
 

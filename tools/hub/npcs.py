@@ -67,6 +67,9 @@ UNIT = 1.5
 #: The characters and their lines (the engine shows them in turn)
 BRUMAIRE = {"id": "brumaire", "name": "Vieux Brumaire",
             "lines": ["Je crois que ça va être brumeux cette nuit…"]}
+#: Les personnages posés en `villager` (les autres : Boulon, un `lavaprop`) : Brumaire,
+#: le mentor du prélude (prelude_island.py)
+VILLAGERS = ("brumaire", "mentor")
 BOULON = {"id": "boulon", "name": "Boulon",
           "lines": ["Attention, la lave monte toutes les vingt secondes !"]}
 
@@ -209,7 +212,7 @@ def check(info, h, attrs, props):
             problems.append("npcs: %s's line too long for its bubble" % n["id"])
         if not 3 <= n.get("head", 0) <= 60:
             problems.append("npcs: %s's head at %s px" % (n["id"], n.get("head")))
-        kind = "villager" if n["id"] == BRUMAIRE["id"] else "lavaprop"
+        kind = "villager" if n["id"] in VILLAGERS else "lavaprop"
         here = [p for p in props if types[p[0]] == kind and
                 math.hypot(p[1] - x, p[2] - y) < 2]
         if not here:
@@ -222,7 +225,8 @@ def check(info, h, attrs, props):
         if int(_window(attrs, cell, vx, vy, 4).max()) & 0x90:
             problems.append("npcs: %s's view point in the water or the lava" % n["id"])
     villagers = sum(1 for p in props if types[p[0]] == "villager")
-    if villagers != 1:
-        problems.append("npcs: %d villagers laid (1 wanted)" % villagers)
+    wanted = sum(1 for n in npcs if n["id"] in VILLAGERS)
+    if villagers != wanted:
+        problems.append("npcs: %d villagers laid (%d wanted)" % (villagers, wanted))
     report["npcs"] = ", ".join("%s (%d, %d)" % (n["id"], n["x"], n["y"]) for n in npcs)
     return problems, report

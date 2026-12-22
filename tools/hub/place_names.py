@@ -205,6 +205,9 @@ AREA_GRID = 256
 # wasteland: « Plaine de Tharsis », a root drawn from the wasteland's list in the
 # former wasteland area's turn, about where it stood: the others keep their names)
 OWN_AREAS = [("redcanyon", (2000, 9400, 14600, 19400), "Plaine de Tharsis", "wasteland")]
+# The prelude's island (prelude_island.py, its box in island.json): its area's name,
+# none drawn, last of the areas (the others keep their names and ids)
+PRELUDE_AREA = "Île du Prélude"
 # The two ends of a line (a cable car's stations): one root for both, each end its word
 # ("Gare basse de …", "Gare du sommet de …"), the lower one first
 ENDS = {"cablecar": ("basse", "du sommet")}
@@ -432,6 +435,7 @@ def find_places(info, heights, attrs, biomes, props, landmarks):
         add("lake", cx * (W - 1) * cell, cy * (H - 1) * cell)
 
     # The big areas (their deepest point: the name well inside) and the volcano
+    prelude = []
     for b, word in list(AREAS.items()) + [("volcano", None)]:
         if b not in names:
             continue
@@ -443,6 +447,12 @@ def find_places(info, heights, attrs, biomes, props, landmarks):
                 break
             inside = ndimage.distance_transform_edt(lab == k + 1)
             j, i = np.unravel_index(np.argmax(inside), inside.shape)
+            # (the prelude's island, PRELUDE_AREA: its own name, last of the areas)
+            box = (info.get("prelude") or {}).get("box")
+            if box and box[0] <= i * cell <= box[2] and box[1] <= j * cell <= box[3]:
+                prelude.append(dict(x=i * cell, y=j * cell, biome=b,
+                                    runs=area_runs(lab == k + 1, cell)))
+                continue
             own = next((o for o in OWN_AREAS if o[0] == b and
                         o[1][0] <= i * cell < o[1][1] and o[1][2] <= j * cell < o[1][3]),
                        None)
@@ -455,6 +465,10 @@ def find_places(info, heights, attrs, biomes, props, landmarks):
             else:
                 add("volcano", i * cell, j * cell, biome=b)
                 break
+
+    for area in prelude[:1]:
+        add("area", area["x"], area["y"], biome=area["biome"], area="",
+            fixed=PRELUDE_AREA, prelude=True, runs=area["runs"])
 
     # The passes: the mountain roads' highest points
     styles = info.get("roadStyles", [])
@@ -493,8 +507,8 @@ def find_places(info, heights, attrs, biomes, props, landmarks):
     # (stable order: by kind, then west to east, north to south; the lands added after
     # the others last of their kind, LATE_BIOMES: the others keep their ids)
     order = list(TYPES)
-    kept.sort(key=lambda p: (order.index(p["type"]), p.get("biome") in LATE_BIOMES,
-                             p["x"], p["y"]))
+    kept.sort(key=lambda p: (order.index(p["type"]), p.get("prelude", False),
+                             p.get("biome") in LATE_BIOMES, p["x"], p["y"]))
     return kept
 
 
@@ -544,6 +558,9 @@ def name_places(places, seed=SEED + 2100):
         template, rank = TYPES[kind]
         if kind in FIXED:
             name = FIXED[kind]
+        elif place.get("fixed"):
+            # (a name given, no root drawn: the others keep theirs)
+            name = place["fixed"]
         elif kind == "wreck":
             name = template.replace("{ship}", de(str(ships.pop(0))))
         else:

@@ -3239,6 +3239,43 @@ Today: 42 585 cells; gorges 169 px deep (plateaus 231, floor 62); 82 needles, 20
 towers, 44 stumps, an arch, 4 claws, 486 pines, 157 boulders; 13 golden monkeys, 9
 gorals; 6 rope bridges.
 
+### The prelude's island (`prelude_island.py`)
+
+Where the game begins (2026-12-22, step 4 of zones/challenges/progression): a small
+island of its own in the sea the second row of regions opened south of the swamp
+(EXTRA_ROWS), a basin ringed by sheer `sandstone` cliffs (no new biome), its lessons,
+its guardian's arena before the tunnel's door. Built last of all by the export, its
+random numbers by place (SEED + 9600): nothing else moves but the swamp's coast under
+the Belvedere's mound and its road (regions r4-9, r5-8, r5-9, r6-9; the island itself
+r4-10, r5-10, r6-10, r4-11, r5-11).
+
+- `raise_island`: the land (a noisy ellipse, COAST, with a promontory, BULGE, over the
+  tunnel's descent), the basin's floor at FLOOR_H px (flat under the lessons and the
+  arenas), its walls straight up to RIM px (over 70°: walls for the kart, inside and
+  out), a pond fed by a high fall from a stream cut in the rim.
+- `lay_tunnel`: five `open` galleries with a `roof` (hub-tunnels.ts galleryGround)
+  end to end along x = TUNNEL_X: a level stub at the basin's door (`lock: "prelude"`,
+  shut by the engine until the prelude is done), down ~11 % under the rim, level at
+  TUBE_FLOOR under the sea, up 13 % under the mound, a level stub at the exit; a
+  `tunnel` portal at each end, `tunnelsection`s every SECTION px (sloped ones:
+  slope_hue), A_TUNNEL / A_PORTAL bits; the ground over the tube COVER px at least.
+- `raise_mound`: the Belvedere's mound on the swamp's coast (swamp ground, its area
+  where it was), the exit's terrace, the road to the swamp's road (the ponds under it
+  filled), a trail to the top.
+- `dress`: needles, pines and boulders of `sandstoneprop` on the rim and in the
+  basin (none on the lessons), grass; the mentor (`villager`, npcs.py VILLAGERS).
+- `lessons` / `write_courses`: the lessons' courses (a loop of drift gates, a ramp
+  and its targets) and the prelude's places for the engine,
+  src/app/engine/hub/prelude/prelude-courses.data.ts; island.json `prelude` (box,
+  spawn, mentor, range, guardian, gate, exit, belvedere), the range and the guardian
+  in `bosses` (zone `prelude`), the mentor in `npcs`.
+- `check` (check_island.py, « prelude island »): one piece, the basin walled (no slope
+  under 68° from its floor to its rim), its arenas flat, the tunnel covered everywhere
+  (94 points under the sea), its two portals, its mentor.
+
+Today: 30 908 cells; floor 16 px, rim ~235 px; tunnel 1 928 px from (11 600, 20 674) to
+(11 600, 18 745), 43 sections; 1 217 props (463 pines); a 207 px fall.
+
 ### The hint steles (`hint_steles.py`)
 
 A carved stone by a road telling, in a short poem, where and when a rare animal shows

@@ -1103,7 +1103,11 @@ def check(info, h, attrs, biomes, props):
     cell = info["cell"]
     if "sandstone" not in ids:
         return ["sandstone biome: no `sandstone` biome"], report
-    own = biomes == ids.index("sandstone")
+    # (dans sa fenêtre : l'île du prélude et la butte du Belvédère, prelude_island.py,
+    # sont aussi en grès)
+    own = np.zeros(biomes.shape, bool)
+    j0, j1, i0, i1 = WINDOW
+    own[j0:j1, i0:i1] = biomes[j0:j1, i0:i1] == ids.index("sandstone")
     _, count = ndimage.label(own)
     cells = int(own.sum())
     if cells < ZONE_MIN:

@@ -56,6 +56,7 @@ from bamboo_biome import check as check_bamboo_biome
 from tundra_biome import check as check_tundra_biome
 from basalt_biome import check as check_basalt_biome
 from sandstone_biome import check as check_sandstone_biome
+from prelude_island import check as check_prelude_island
 from pirate_cove import check as check_pirate_cove
 from lava_walls import check as check_lava_walls
 from lava_floor import check as check_lava_floor
@@ -766,6 +767,10 @@ def main():
         if types[p[0]] in WET_OK or \
                 (len(p) > 5 and p[5] & WET_VARIANTS.get(types[p[0]], 0)):
             continue
+        # (a tunnel's sections under the sea, in its tube: the prelude's tunnel,
+        # prelude_island.py)
+        if types[p[0]] == "tunnelsection" and a[j, i] & 1:
+            continue
         if water[j, i] or lava[j, i]:
             wet += 1
         elif (road[j, i] or bridge[j, i]) and types[p[0]] not in ON_ROAD_OK and \
@@ -912,8 +917,9 @@ def main():
                                 "its floor (%.0f px)" % (px, py, off, pz))
         # (a portal at each open end: a mine's mouth is its own piece, gorge_mine.py)
         # (the pirates' cave's mouth too, pirate_cove.py)
-        portal = ("gorgemine", "pirateprop") if tunnel.get("roof") is not None else \
-            ("tunnel",)
+        # (the prelude's tunnel's galleries, prelude_island.py: the tunnels' portals)
+        portal = ("gorgemine", "pirateprop", "tunnel") if tunnel.get("roof") is not None \
+            else ("tunnel",)
         ends = [e for e, closed in zip(((ax, ay), (bx, by)), shut) if not closed]
         if sum(1 for p in props if 0 <= p[0] < len(types) and types[p[0]] in portal and
                min((np.hypot(p[1] - x, p[2] - y) for x, y in ends), default=9) < 2) != \
@@ -1191,6 +1197,11 @@ def main():
     # falls, its places, its golden monkeys and gorals, no point with no way out
     more, sandstone_report = check_sandstone_biome(info, h, a, biomes, props)
     report.update(sandstone_report)
+    problems += more
+    # The prelude's island (prelude_island.py): one piece, its basin walled, its flat
+    # arenas, its tunnel under the sea covered everywhere, its two portals, its mentor
+    more, prelude_report = check_prelude_island(info, h, a, biomes, props)
+    report.update(prelude_report)
     problems += more
     # The pirates' hideout (pirate_cove.py): its site, its canal joined to the open
     # sea, its ship, its cave among the tunnels, its chest, its landing at its floor
