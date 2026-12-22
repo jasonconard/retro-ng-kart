@@ -2994,6 +2994,79 @@ grandir vers l'est : le désert de cristaux avait la place.
 `.venv/bin/python tools/hub/crystal_mine.py [--view out.png]` : le contrôle de la
 course et, avec `--view`, le tracé.
 
+### Retro City et la Visite Urbaine : les deux quartiers de la ville (`retro_city.py`, `visite_urbaine.py`)
+
+Le chantier 4.8 du backlog (cadrage du joueur du 2026-12-22) : la zone de la ville
+retravaillée en DEUX QUARTIERS, chacun avec son circuit intégré qui remplace la carte à
+part du même nom (ids `city` et `urban-tour` gardés : records, coupes). Échelle
+RÉALISTE (le kart ~3,5 px de haut, 3,5 px le mètre : un adulte ≈ 1,3 kart, une porte ≈
+2, un étage ≈ 2,5 karts, soit ~9 px ; à l'échelle 100 une unité de modèle fait 1,5 px).
+
+**Relevé de l'existant (avant le chantier).** La ville (biome `city`) couvre la baie à
+l'ouest de x ~1 900 à ~5 000, de y ~9 800 (le port, Neon Harbour) à ~15 500. Ses lots
+tous les CITY_LOT (150) px portent les bâtiments génériques (`tower`, `tower2`,
+`block`, `block2`, `shop`, `warehouse`, `house2` : place_buildings), ses rues
+(city_streets.py : un seul décalque, 1 380 tronçons, mobilier, feux, abribus), le parc
+et l'étang de Retro City avec le tracé peint de l'ancien circuit (curbs roses, flèches,
+barrières `roofprop` 8 : city_park.py), la place de la Visite Urbaine (tour de
+l'horloge, fontaine, kiosque à musique, bus : urban_tour.py), Toit Néon (l'arène sur
+sa tour, neon_rooftop.py : `rooftower`, `roofprop`) et Neon Harbour (circuit tardif).
+Trois routes de l'île s'y croisent au carrefour (3 727, 11 878) : la route du port au
+nord, celle de Toit Néon au nord-est, celle de Circuit Tina à l'est, celle de l'usine
+de robots au sud-sud-est (route 2, jusqu'à (5 187, 14 371)). Les courses Retro City
+et Visite Urbaine se couraient encore sur leurs cartes à part (maps/city.json,
+maps/urban-tour.json) ; sur l'île, seuls leurs sites (3 662, 11 908) et (4 652,
+13 482). Les défis de la zone « ville » (contre-la-montre Toit Néon → Visite Urbaine,
+drift, saut, livraison) suivent les routes : aucun ne passe à l'ouest de la route 2.
+
+**Le plan.** Deux domaines fermés pendant la course, posés EN DERNIER de l'export
+(comme le palais du Gala : rien d'autre ne bouge que le domaine, son allée et ce qui
+le touchait), dans la ville à l'ouest de la route 2, là où il n'y a ni eau, ni route,
+ni défi :
+
+- **Retro City** (`retro_city.py`, BOX x 2 450..3 850, y 12 250..13 450, 1 400 × 1 200
+  px), quartier à la NEW YORK : un GRAND PARC CENTRAL (572 × 712 px : pelouses, allées,
+  le lac, arbres, kiosque, fontaine) bordé d'avenues larges (80 px de chaussée, trottoirs
+  de 14 px) en grille, de GRANDS IMMEUBLES (tours Art déco à retraits, tours de verre,
+  immeubles de brique et leurs châteaux d'eau, pierre calcaire ; 100 à 260 px de haut),
+  des barrières réalistes (grilles du parc, plots, barrières de chantier, séparateurs
+  de béton). Le tracé : la rue du nord vers l'ouest (départ, tribunes au bord du parc),
+  Central Park West vers le sud avec sa DÉVIATION par le parc (travaux), la rue du sud
+  le long du parc, Madison Avenue, une rue transversale, la 5e Avenue le long du parc.
+  Nuit : fenêtres, néons, enseignes et panneaux lumineux ; pluie la nuit (la météo de
+  la ville). L'allée part de la route 2 vers l'ouest le long d'une rue de la ville et entre par
+  l'est dans la rue du nord.
+- **Visite Urbaine** (`visite_urbaine.py`, BOX x 3 400..4 600, y 13 830..15 030,
+  1 200 × 1 200 px), quartier PARISIEN HAUSSMANNIEN : immeubles de six niveaux (~70 px)
+  à balcons filants et toits de zinc, rotondes aux angles, boulevards et avenues aux
+  platanes d'alignement, kiosques, colonnes Morris, bancs, terrasses de café ; une
+  GALERIE MARCHANDE couverte (un passage vitré bordé de boutiques que la piste
+  traverse) et un RESTAURANT OÙ L'ON ENTRE (le circuit du cuisinier : on traverse la
+  salle entre les tables puis la cuisine, ses fourneaux et le cuisinier, et on sort par
+  la porte de derrière). L'allée part de la route 2 le long de deux rues de la ville et
+  entre par l'est dans le boulevard du nord.
+
+Chaque domaine : sol en PLAN incliné ajusté au terrain (moins de déblais qu'un sol plat
+sur la pente de la ville), son décalque peint (chaussées, trottoirs, passages piétons,
+pelouses, ligne de départ, grille), son type de pièces (`villeprop`, `parisprop` :
+variantes séparées, modèles de loin, les grands immeubles vus de loin comme repères,
+solides exacts, couleurs fixes, aucun matériau nouveau), sa course (races.json :
+ligne K1999, points de passage, boîtes, dôme = le domaine), son arche de départ sur la
+ligne (site mis sur la ligne de départ dans island.json seulement), ses panneaux, sa
+fiche du carnet (photo prise dans le jeu), son banc (`island-races-bench`), son domaine
+dans `CLOSED_RACES` (aucun défi, relais, PNJ ni stand dedans). Les anciennes cartes à
+part supprimées ensuite. L'ancien tracé peint de city_park.py (flèches, ligne,
+barrières) n'a plus de course : retiré, ses bordures roses et blanches devenues des
+bordures grises (COURSE ; le parc et l'étang restent). Dans chaque domaine les rues de
+la ville (city_streets.py) sont effacées et ses bâtiments retirés jusqu'au bout de
+l'anneau raccordé (city_quarters.py BIG) ; les noms des lieux gardés (place_names.py
+OLD_SITES, QUARTER_DISTRICTS). Le reste de la ville ne change pas.
+
+Le module commun `city_quarters.py` (classe `Quarter`) porte ce que les deux partagent :
+le sol, l'allée, le drapeau de route sous le tracé, le nettoyage, le passage de l'arche,
+la ligne de course, le dôme et le contrôle (`check`, appelé par check_island.py et
+circuit_races.py).
+
 ### Lava Works' rising lava over the twisted ribbons (`lava_track.py` `lava_rise`)
 
 Step 3 of the new Lava Works (the dangers), section 7: the crater's lava by the
