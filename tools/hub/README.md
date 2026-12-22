@@ -6470,6 +6470,16 @@ three lines a cell apart (no deep point, a bank the kart drives out by);
 (within 12 px, 3°), the crossing re-simulated on the exported heights: it must pass at
 100cc's full speed and fall in slow.
 
+### The world's scale (`world_scale.py`, `world_scale.json`)
+
+One rule: 3.5 px a metre (an adult ~6 px, ~7 with a hat, a door 7 to 10 px, a storey ~9).
+`apply` is the export's last step on the props: each kind (or variant) of
+`world_scale.json` gets min(its scale, clamp(scale x `k`, `lo`, `hi`)), nothing moves and
+no random number is drawn. `check` (check_island.py) refuses a prop over its `hi`.
+`hub-scale.spec.ts` holds the sizes DRAWN (model x scale) per family; a new animal or
+figure must be given its band there. Kept giant on purpose: treant, great snail, spirits,
+bosses, colossi. The 3D kart itself is only ~2.4 px high with its driver.
+
 ### Tremplins over the deep rivers (`river_jumps.py`)
 
 `SEED + 2710`. The deep water (not the shallows) stops the kart; a few pairs of ramps

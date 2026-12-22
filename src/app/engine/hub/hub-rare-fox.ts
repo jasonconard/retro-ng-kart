@@ -57,8 +57,11 @@ export const RARE_FOX_SEEN_REACH = 250;
 export const RARE_FOX_FLEE_REACH = 60;
 /** ... and is back this long later (s), if still night and misty */
 export const RARE_FOX_AWAY = 120;
-/** Its scale (model units to px: a spirit fox ~22 px long, its ears ~11 px up: bigger than life, seen from a kart) */
-export const RARE_FOX_SCALE = 2.4;
+/**
+ * Its scale (model units to px): ~9 px long, its ears ~4.5 px up, half again the
+ * forest fox (a spirit), no more: its halo and its disc of light (px) show it afar
+ */
+export const RARE_FOX_SCALE = 1;
 /** On screen: its centre within this share of the screen's half (NDC) */
 const SEEN_FRAME = 0.92;
 /** Its body's centre over its foot (model units), its size round it */

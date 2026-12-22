@@ -649,7 +649,7 @@ export function snowballHits(
 
 /** A walker's default rest at each end (ms), bump radius (map pixels) */
 export const WALKER_PAUSE = 1200;
-export const WALKER_RADIUS = 6;
+export const WALKER_RADIUS = 4;
 /** A kart bumping into a walker keeps this share of its speed (once per bump) */
 export const WALKER_SLOW = 0.7;
 /** A bumped walker staggers this long (ms) */

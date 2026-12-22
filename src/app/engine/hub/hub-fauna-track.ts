@@ -120,10 +120,10 @@ export const FAUNA_TRACKS: Record<string, FaunaTrack> = {
       return true;
     },
   },
-  /** A bird of the flock (a wingspan of 10.4) */
+  /** A bird of the flock (a wingspan of 5.2: BIRD_SIZE) */
   birds: {
     members: 5,
-    radius: 4.9,
+    radius: 2.6,
     at: (k, seed, t, night, out) => {
       const count = 3 + Math.floor(fract(seed * 5.31) * 2.99);
       const dir = seed > 0.5 ? 1 : -1;

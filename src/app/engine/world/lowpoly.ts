@@ -271,6 +271,13 @@ export class LowPolyBuilder {
     }
   }
 
+  /** Scales the vertices added since `from` (a vertexCount) about the foot by `k` */
+  resize(from: number, k: number) {
+    for (let i = from * 3; i < this.positions.length; i++) {
+      this.positions[i] *= k;
+    }
+  }
+
   /** Moves the vertices added since `from` (a vertexCount) by (dx, dy) */
   shift(from: number, dx: number, dy: number) {
     for (let i = from * 3; i < this.positions.length; i += 3) {
