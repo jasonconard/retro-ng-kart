@@ -508,7 +508,29 @@ export class TunnelTerrain implements TerrainProvider {
   /** Under a tunnel's vault at (x, y): in its tube (no rain there, a road) */
   sheltered(x: number, y: number): boolean {
     const at = this.within(x, y);
-    return at !== null && at[1].t >= 0 && at[1].t <= at[1].length;
+    if (!at) {
+      return false;
+    }
+    if (at[1].t >= 0 && at[1].t <= at[1].length) {
+      return true;
+    }
+    // (galleries end to end, the prelude's: the apron of one, on the same floor,
+    // over the tube of the next)
+    return this.open.some((tunnel) => {
+      if (tunnel === at[0]) {
+        return false;
+      }
+      const p = tunnelPoint(tunnel, x, y);
+      if (Math.abs(p.s) > tunnel.width || p.t < 0 || p.t > p.length) {
+        return false;
+      }
+      const floor = tunnelFloor(tunnel, p.t, p.length);
+      return (
+        Number.isNaN(this.level) ||
+        (this.level >= floor - TUNNEL_LEVEL &&
+          this.level <= floor + (tunnel.roof ?? Infinity))
+      );
+    });
   }
 
   /**
@@ -668,4 +690,43 @@ export class TunnelTerrain implements TerrainProvider {
     const floor = this.platforms?.floor(x, y, this.level);
     return floor && floor.h >= ground ? floor.h : ground;
   }
+}
+
+/**
+ * The chase camera behind a kart gone into a tube whose mouth is cut in a cliff (the
+ * prelude's tunnel under the sea): its face rises a few px before the portal, over
+ * the floor read on its apron, and the camera trailing outside would be in the rock,
+ * the ground seen from under it for an image. How far (px) to pull the camera at
+ * (cx, cy), `cz` high, toward the kart at (kx, ky) along their line, until its point
+ * is in the tube (`inTube`) or the island's ground there (`groundAt`) is `clear` px
+ * under it: 0 where it already is (anywhere out of such a mouth). The kart itself
+ * still under the cliff's face (on the portal): on past it, `beyond` px at most (the
+ * camera a step ahead of it for an image or two); none found: the kart's point
+ */
+export function mouthPull(
+  inTube: (x: number, y: number) => boolean,
+  groundAt: (x: number, y: number) => number,
+  kx: number,
+  ky: number,
+  cx: number,
+  cy: number,
+  cz: number,
+  clear: number,
+  beyond = 6
+): number {
+  const length = Math.hypot(kx - cx, ky - cy);
+  if (length < 0.001) {
+    return 0;
+  }
+  const steps = Math.ceil(length + beyond);
+  for (let k = 0; k <= steps; k++) {
+    const d = Math.min(length + beyond, k);
+    const t = d / length;
+    const x = cx + (kx - cx) * t;
+    const y = cy + (ky - cy) * t;
+    if (inTube(x, y) || groundAt(x, y) <= cz - clear) {
+      return d;
+    }
+  }
+  return length;
 }

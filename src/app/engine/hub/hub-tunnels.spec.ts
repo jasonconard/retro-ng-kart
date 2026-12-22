@@ -3,6 +3,7 @@ import {
   IslandTunnel,
   TUNNEL_EXIT,
   TunnelTerrain,
+  mouthPull,
   propGround,
   tunnelFloorAt,
 } from "./hub-tunnels";
@@ -471,5 +472,76 @@ describe("hub tunnels: a locked gallery (the prelude's door)", () => {
     expect(terrain.ground(980, 500)).toBe(0.7);
     terrain.locks = new Set();
     expect(terrain.ground(1100, 500)).toBe(1);
+  });
+});
+
+/**
+ * The prelude's tunnel: galleries end to end along y (a level one, then one going
+ * down), under a cliff whose face rises 12 px before the first portal (y 1000)
+ */
+const CHAINED: IslandTunnel[] = [
+  {
+    a: [500, 1000, 16],
+    b: [500, 936, 16],
+    half: 30,
+    width: 48,
+    open: true,
+    roof: 40,
+    shut: [false, true],
+  },
+  {
+    a: [500, 936, 16],
+    b: [500, 292, -56],
+    half: 30,
+    width: 48,
+    open: true,
+    roof: 40,
+    shut: [true, true],
+  },
+];
+
+function cliffIsland(): Island {
+  const cliff = (y: number) =>
+    y >= 1012 ? 16 : y <= 996 ? 240 : 16 + ((1012 - y) / 16) * 224;
+  return {
+    ledges: false,
+    grip: 0.8,
+    info: { tunnels: CHAINED, propTypes: ["pine"], roadGround: 1 },
+    heightAt: (_x: number, y: number) => cliff(y),
+    ground: () => 0.7,
+    isWater: () => false,
+    gripAt: () => 1,
+    wadeAt: () => 0,
+  } as unknown as Island;
+}
+
+describe("hub tunnels: the prelude's tunnel through a cliff", () => {
+  it("shelters the tube of the next gallery on the apron of the first, on its floor", () => {
+    const terrain = new TunnelTerrain(cliffIsland());
+    terrain.attend(16);
+    // (in the second one, 10 px in: the first one's apron over it, same floor)
+    expect(terrain.sheltered(500, 926)).toBe(true);
+    expect(terrain.sheltered(500, 990)).toBe(true);
+    // (out of the first portal: the cuvette, open to the sky)
+    expect(terrain.sheltered(500, 1010)).toBe(false);
+  });
+
+  it("pulls the chase camera out of the cliff's face into the tube, no further", () => {
+    const island = cliffIsland();
+    const terrain = new TunnelTerrain(island);
+    terrain.attend(16);
+    const inTube = (x: number, y: number) => terrain.sheltered(x, y);
+    const groundAt = (x: number, y: number) => island.heightAt(x, y);
+    // (the kart 2 px in, the camera 10 px behind it at 24 px: in the face)
+    const pull = mouthPull(inTube, groundAt, 500, 998, 500, 1008, 24, 1);
+    expect(pull).toBeGreaterThan(7);
+    expect(pull).toBeLessThanOrEqual(8);
+    // (the kart still on the portal, under the face: a step past it, into the tube)
+    const past = mouthPull(inTube, groundAt, 500, 1000.5, 500, 1010.5, 24, 1);
+    expect(past).toBeGreaterThan(10);
+    expect(past).toBeLessThan(12);
+    // (the camera in clear air, or already in the tube: nothing)
+    expect(mouthPull(inTube, groundAt, 500, 1010, 500, 1020, 24, 1)).toBe(0);
+    expect(mouthPull(inTube, groundAt, 500, 950, 500, 960, 24, 1)).toBe(0);
   });
 });

@@ -142,7 +142,7 @@ import {
   WadeWake,
   wadeSprite,
 } from "./hub-wade";
-import { TunnelTerrain, tunnelFloorAt } from "./hub-tunnels";
+import { TunnelTerrain, mouthPull, tunnelFloorAt } from "./hub-tunnels";
 import { Notice, NoticeService } from "./notices/notice.service";
 import { noticeSound } from "./notices/notice-sounds";
 import {
@@ -551,6 +551,13 @@ function aiLook(driver: string): Kart3dLook {
 const CAMERA_GROUND_SMOOTHING = 90;
 const CAMERA_SLOPE_SMOOTHING = 180;
 const CAMERA_GROUND_CLEARANCE = 3;
+/**
+ * The chase camera pulled toward the kart at a tunnel's mouth in a cliff (hub-tunnels.ts
+ * mouthPull): the ground this far under it at least (px), and the pull let go of
+ * over this long (ms) once the camera is in the tube
+ */
+const CAMERA_MOUTH_CLEAR = 1;
+const CAMERA_MOUTH_RELEASE = 140;
 /** The cinema camera this far over the water's level (its waves: px) */
 const CINEMA_WATER = 5;
 const LEAN_ANGLE = 45;
@@ -979,6 +986,8 @@ export class HubService implements HubDebugHost {
   private viewTurn = 0;
   private cameraGround = 0;
   private cameraPitch = 0;
+  /** The chase camera's pull toward the kart at a tunnel's mouth (px, 0: none) */
+  private cameraPull = 0;
   /** The cinema view's shots */
   private readonly cinema = new HubCinema();
   /** The scores' camera (race/scores-show.ts) and when they began (performance.now) */
@@ -3893,6 +3902,9 @@ export class HubService implements HubDebugHost {
         obj.position.y + CAMERA_FOCUS * sin * view,
         this.cameraGround + player.z - CAMERA_HEIGHT - lower + this.cameraPitch
       );
+      this.pullAtMouth(x, y, ground, delta);
+    } else {
+      this.cameraPull = 0;
     }
     // (the cinema with no shot framed: the chase camera's field)
     const lens =
@@ -3932,6 +3944,54 @@ export class HubService implements HubDebugHost {
     camera.lookAt(target);
     if (player.status === RacerStatus.drifting && this.ticks % 10 > 5) {
       obj.position.x += 0.1;
+    }
+  }
+
+  /**
+   * The chase camera behind a kart gone into a tube through a cliff (the prelude's
+   * tunnel): out of the tube, under the cliff's face rising before the portal, it is
+   * pulled toward the kart (into the tube), then let go of smoothly
+   */
+  private pullAtMouth(x: number, y: number, ground: number, delta: number) {
+    const terrain = this.terrain;
+    const island = this.island;
+    const camera = this.camera.position;
+    const inTube = (px: number, py: number) =>
+      terrain.at(ground, () => terrain.sheltered(px, py));
+    // (the kart in a tube, or on its apron under the island's ground: a mouth)
+    const under =
+      !!island &&
+      (inTube(x, y) || ground < island.heightAt(x, y) - CAMERA_MOUTH_CLEAR);
+    const need = under
+      ? mouthPull(
+          inTube,
+          (px, py) => island.heightAt(px, py),
+          x,
+          y,
+          camera.x,
+          -camera.y,
+          camera.z,
+          CAMERA_MOUTH_CLEAR
+        )
+      : 0;
+    this.cameraPull =
+      need >= this.cameraPull
+        ? need
+        : need +
+          (this.cameraPull - need) * Math.exp(-delta / CAMERA_MOUTH_RELEASE);
+    if (this.cameraPull < 0.05) {
+      this.cameraPull = 0;
+      return;
+    }
+    // (toward the kart's foot: the scene's x, -y)
+    const dx = x - camera.x;
+    const dy = -y - camera.y;
+    const length = Math.hypot(dx, dy);
+    if (length > 0.001) {
+      // (past the kart's foot too, a step: mouthPull's `beyond`)
+      const t = this.cameraPull / length;
+      camera.x += dx * t;
+      camera.y += dy * t;
     }
   }
 
