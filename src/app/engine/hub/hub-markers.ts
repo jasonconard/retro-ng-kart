@@ -46,6 +46,9 @@ const ARCH_HALF = 44;
 /** The island's roads' half width (chunks.ts) */
 const ROAD_HALF = 26;
 const ARCH_HEIGHT = 58;
+/** The sign's height over a circuit's own arch (px : la Forêt des Champignons, ses
+ * branches à 66 px, hub-props.ts CHAMPI.arch.top x 1,5) */
+const OWN_ARCH_SIGN = 80;
 /**
  * A teleport pad: its disc's radius; the kart on it within this distance of its centre
  * (map px: the race starts, hub.service.ts); its column of light's height, its color
@@ -202,7 +205,10 @@ export class HubMarkers {
     };
   }
 
-  /** An arch over the road at a site, its name on the sign */
+  /**
+   * An arch over the road at a site, its name on the sign (`ownArch` : l'arche dessinée
+   * par le circuit, la Forêt des Champignons : l'enseigne seule, au-dessus)
+   */
   private arch(site: IslandSite) {
     const road = this.roadAt(site);
     // (the pillars beside the road, as wide as it is)
@@ -211,7 +217,7 @@ export class HubMarkers {
     builder.albedo = true;
     const color = SITE_COLORS[site.kind];
     const stone = "#3b3550";
-    for (const side of [-1, 1]) {
+    for (const side of site.ownArch ? [] : [-1, 1]) {
       const x = side * archHalf;
       builder.box([x, 0, 0], 9, 9, ARCH_HEIGHT, 0, stone);
       builder.box([x, 0, ARCH_HEIGHT], 12, 12, 4, 0, stone);
@@ -225,24 +231,28 @@ export class HubMarkers {
         color
       );
     }
-    builder.box([0, 0, ARCH_HEIGHT - 2], archHalf * 2 + 14, 8, 6, 0, stone);
-    const mesh = builder.mesh();
-    if (!mesh) {
+    if (!site.ownArch) {
+      builder.box([0, 0, ARCH_HEIGHT - 2], archHalf * 2 + 14, 8, 6, 0, stone);
+    }
+    const group = new Object3D();
+    const mesh = site.ownArch ? null : builder.mesh();
+    if (!site.ownArch && !mesh) {
       return;
     }
-    (mesh.material as MeshBasicMaterial).dispose();
-    const material = litByHub(
-      new MeshBasicMaterial({ vertexColors: true, side: DoubleSide })
-    );
-    mesh.material = material;
-    this.disposables.push(mesh.geometry, material);
-
-    const group = new Object3D();
-    group.add(mesh);
-    // The sign: the name, readable both ways
+    if (mesh) {
+      (mesh.material as MeshBasicMaterial).dispose();
+      const material = litByHub(
+        new MeshBasicMaterial({ vertexColors: true, side: DoubleSide })
+      );
+      mesh.material = material;
+      this.disposables.push(mesh.geometry, material);
+      group.add(mesh);
+    }
+    // The sign: the name, readable both ways (au-dessus des branches de l'arche du
+    // circuit : OWN_ARCH_SIGN)
     const sign = this.sign(site.name, color, archHalf);
     if (sign) {
-      sign.position.set(0, 0, ARCH_HEIGHT + 12);
+      sign.position.set(0, 0, site.ownArch ? OWN_ARCH_SIGN : ARCH_HEIGHT + 12);
       group.add(sign);
     }
     const [dx, dy] = road.direction;

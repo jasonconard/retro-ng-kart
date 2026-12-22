@@ -2240,6 +2240,11 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
    * les danseurs : PARTS, ses variantes, un maillage chacune (palaisPropParts,
    * SPLIT_VARIANTS) */
   palaisprop: () => undefined,
+  /** La Forêt des Champignons (mushroom_forest.py) : les troncs creux, le tremplin et
+   * les grands chapeaux, l'arche de branches, les racines, le pont, les lanternes, les
+   * champignons-étagères, les arbres géants, la cascade, les lucioles, les souches :
+   * PARTS, ses variantes, un maillage chacune (champiPropParts, SPLIT_VARIANTS) */
+  champiprop: () => undefined,
   // ---- The talking characters (tools/hub/npcs.py, hub-talk.ts) ----
   /** Vieux Brumaire, the sakura hills' old villager: straw hat, white beard, blue
    * tunic, his staff (~9.6 high): villager() */
@@ -16988,6 +16993,7 @@ const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   lavaprop: (b, part) => lavaPropParts(b, part),
   usineprop: (b, part) => usinePropParts(b, part),
   palaisprop: (b, part) => palaisPropParts(b, part),
+  champiprop: (b, part) => champiPropParts(b, part),
   potager: potagerParts,
 };
 
@@ -17297,6 +17303,12 @@ const FAR_MODELS: Record<
   palaisprop: {
     model: () => undefined,
     parts: (b, part) => palaisPropParts(b, part, true),
+  },
+  // (la Forêt des Champignons : ses troncs, ses grands chapeaux, son arche et ses
+  // arbres géants, plus simples ; le reste pas dessiné de loin)
+  champiprop: {
+    model: () => undefined,
+    parts: (b, part) => champiPropParts(b, part, true),
   },
   castlekeep: {
     model: () => undefined,
@@ -20979,6 +20991,656 @@ function palaisPropParts(b: LowPolyBuilder, part: PropPart, far = false) {
   part(bits.dancers, 1, 0, () => palaisDancers(b, PL_GOWNS[0]));
 }
 
+// ---- La Forêt des Champignons : ses pièces (tools/hub/mushroom_forest.py) ----
+
+const CH_BARK = "#6e4b33";
+const CH_BARK_DARK = "#523625";
+const CH_WOOD = "#b07a4a";
+const CH_RING = "#d7a46a";
+const CH_MOSS = "#4e8f45";
+const CH_MOSS_LIGHT = "#6fb35a";
+const CH_GLOW_CYAN = "#7af0ff";
+const CH_GLOW_PINK = "#ff7ae0";
+const CH_PAD = "#c23ea8";
+const CH_PAD_RING = "#ff5fd2";
+const CH_CAP = "#8a4fe0";
+const CH_CAP_RIM = "#d28cff";
+const CH_CAP_SPOT = "#ffe0ff";
+const CH_GILL = "#f0c6ff";
+const CH_STEM = "#e8dccb";
+const CH_STEM_SHADE = "#cbbca8";
+const CH_ROOT = "#4a3526";
+const CH_VEIN = "#6ff0ff";
+const CH_PLANK = "#9a6a3e";
+const CH_PLANK_DARK = "#7a5030";
+const CH_RAIL = "#6b4528";
+const CH_LANTERN = "#ffcf70";
+const CH_IRON = "#3a2a1e";
+const CH_SHELF = ["#e8a040", "#d98a2c", "#f0b85a"];
+const CH_SHELF_RIM = "#ffe08a";
+const CH_SHELF_UNDER = "#f6d6a0";
+const CH_LEAF = "#2f5a4e";
+const CH_LEAF_LIGHT = "#3a6e5a";
+const CH_WATER = "#6fe8ee";
+const CH_WATER_LIGHT = "#bff8f8";
+const CH_FOAM = "#f2fffd";
+const CH_ROCK = "#5a6470";
+const CH_ROCK_DARK = "#454d58";
+const CH_FLY = "#e6ff8a";
+
+/**
+ * The mushroom forest circuit's pieces (`champiprop`, model units, a map px each 1.5 at
+ * scale 100, laid at 100), one mesh each (SPLIT_VARIANTS), their front +y: the
+ * variants' bits; a hollow log along x (its half length, its shell's inner and outer
+ * radius, its axis' height: the floor's chord ± `room`, tools/hub/mushroom_forest.py
+ * LOG_HALF, LOG_ROOM), the bounce pad's radius, a giant bounce cap's stem top, top and
+ * radius (mushroom_forest.py CAP_TOP, CAP_R), the arch's pillars (± x) and the top of
+ * its branches, a root barrier's half length, the bridge's half length and half
+ * width (its rails), a lantern's post
+ */
+export const CHAMPI = {
+  bits: {
+    log: 1,
+    pad: 2,
+    cap: 4,
+    arch: 8,
+    roots: 16,
+    bridge: 32,
+    lantern: 64,
+    shelf: 128,
+    tree: 256,
+    fall: 512,
+    fireflies: 1024,
+    stump: 2048,
+  },
+  log: { half: 50, inner: 24.5, outer: 28, axis: 7.8 },
+  pad: { radius: 30 },
+  cap: { stem: 34, top: 40, radius: 27 },
+  arch: { half: 33, top: 44 },
+  roots: { half: 20 },
+  bridge: { half: 35, width: 28 },
+  lantern: { height: 17 },
+} as const;
+
+/**
+ * A hollow log lying along x (± CHAMPI.log.half): its bark outside, its pale wood
+ * inside (seen from the track in it: its own faces turned in), its two broken ends'
+ * rings, moss on its back, glowing little mushrooms along its top, a shelf fungus on
+ * its side; under the ground its lower part not drawn (the floor the ground's)
+ */
+function champiLog(b: LowPolyBuilder, far: boolean) {
+  const { half, inner, outer, axis } = CHAMPI.log;
+  const sides = far ? 10 : 16;
+  // (the angles round the axis drawn: above the ground, z = axis + r sin a > -1)
+  const ring = (r: number, x: number, k: number): Vec => {
+    const a = (k / sides) * Math.PI * 2;
+    return [x, Math.cos(a) * r, axis + Math.sin(a) * r];
+  };
+  const above = (k: number) =>
+    axis + Math.sin((k / sides) * Math.PI * 2) * outer > -2 ||
+    axis + Math.sin(((k + 1) / sides) * Math.PI * 2) * outer > -2;
+  for (let k = 0; k < sides; k++) {
+    if (!above(k)) {
+      continue;
+    }
+    // (the ends a little ragged: each band its own length)
+    const x0 = -half - (k % 3) * 0.8;
+    const x1 = half + ((k + 1) % 3) * 0.8;
+    const o: Vec[] = [
+      ring(outer, x0, k),
+      ring(outer, x1, k),
+      ring(outer, x1, k + 1),
+      ring(outer, x0, k + 1),
+    ];
+    // (outside: the bark, turned out; its top bands mossy)
+    const top = Math.sin(((k + 0.5) / sides) * Math.PI * 2) > 0.55;
+    quad(
+      b,
+      o[3],
+      o[2],
+      o[1],
+      o[0],
+      top && !far ? CH_MOSS : k % 2 ? CH_BARK : CH_BARK_DARK
+    );
+    const i: Vec[] = [
+      ring(inner, x0, k),
+      ring(inner, x1, k),
+      ring(inner, x1, k + 1),
+      ring(inner, x0, k + 1),
+    ];
+    // (inside: the pale wood, turned in)
+    quad(b, i[0], i[1], i[2], i[3], k % 2 ? CH_WOOD : CH_RING);
+    // (the two ends' rings)
+    quad(b, o[0], i[0], i[3], o[3], CH_RING);
+    quad(b, i[1], o[1], o[2], i[2], CH_RING);
+  }
+  if (far) {
+    return;
+  }
+  // (moss along its back, little glowing mushrooms on it, a shelf fungus on its side)
+  for (const x of [-34, -12, 10, 30]) {
+    b.blob([x, 3, axis + outer + 0.4], 7, 1.6, CH_MOSS_LIGHT, 0.25);
+  }
+  for (const [x, y, h] of [
+    [-40, -4, 3],
+    [-22, 6, 4],
+    [-6, -2, 2.6],
+    [18, 5, 3.4],
+    [38, -6, 2.8],
+  ]) {
+    const z = axis + Math.sqrt(Math.max(0, outer * outer - y * y));
+    b.prism([x, y, z - 0.5], [x, y, z + h], 0.5, 0.4, 4, CH_STEM);
+    drum(
+      b,
+      x,
+      y,
+      z + h - 0.3,
+      z + h + 1.2,
+      2.2,
+      0.6,
+      6,
+      CH_GLOW_CYAN,
+      CH_GLOW_CYAN,
+      true
+    );
+  }
+  champiShelf(b, [20, outer - 1, axis + 6], 0.55, false);
+}
+
+/**
+ * The bounce pad (± CHAMPI.pad.radius): a squat glowing mushroom's cap flush with the
+ * ground (its top 1.3 units up), its rings and spots lit
+ */
+function champiPad(b: LowPolyBuilder) {
+  const r = CHAMPI.pad.radius;
+  const n = 20;
+  const pt = (rad: number, k: number, z: number): Vec => {
+    const a = (k / n) * Math.PI * 2;
+    return [Math.cos(a) * rad, Math.sin(a) * rad, z];
+  };
+  for (let k = 0; k < n; k++) {
+    const j = k + 1;
+    // (the rim, the outer band, the glowing ring, the middle)
+    quad(
+      b,
+      pt(r, k, 0.2),
+      pt(r, j, 0.2),
+      pt(r * 0.8, j, 0.9),
+      pt(r * 0.8, k, 0.9),
+      CH_PAD
+    );
+    quad(
+      b,
+      pt(r * 0.8, k, 0.9),
+      pt(r * 0.8, j, 0.9),
+      pt(r * 0.66, j, 1.1),
+      pt(r * 0.66, k, 1.1),
+      CH_PAD_RING,
+      true
+    );
+    quad(
+      b,
+      pt(r * 0.66, k, 1.1),
+      pt(r * 0.66, j, 1.1),
+      pt(r * 0.3, j, 1.3),
+      pt(r * 0.3, k, 1.3),
+      CH_PAD
+    );
+    b.tri(
+      pt(r * 0.3, k, 1.3),
+      pt(r * 0.3, j, 1.3),
+      [0, 0, 1.4],
+      CH_CAP_SPOT,
+      false,
+      true
+    );
+  }
+  for (let k = 0; k < 6; k++) {
+    const a = k * 1.05 + 0.3;
+    b.blob(
+      [Math.cos(a) * r * 0.48, Math.sin(a) * r * 0.48, 1.2],
+      2.2,
+      0.4,
+      CH_CAP_SPOT,
+      0.1,
+      true
+    );
+  }
+}
+
+/**
+ * A giant bounce mushroom: its pale stem up to CHAMPI.cap.stem, its wide violet cap
+ * (radius CHAMPI.cap.radius, its flattened top at CHAMPI.cap.top: the kart's arc
+ * touches it there), its glowing rim, spots and gills
+ */
+function champiCap(b: LowPolyBuilder, far: boolean) {
+  const { stem, top, radius } = CHAMPI.cap;
+  const sides = far ? 8 : 10;
+  drum(b, 0, 0, -1, stem * 0.5, 7, 5.2, sides, CH_STEM_SHADE);
+  drum(b, 0, 0, stem * 0.5, stem + 0.5, 5.2, 4.6, sides, CH_STEM);
+  const n = far ? 12 : 20;
+  const ring = (r: number, z: number): Vec[] =>
+    Array.from({ length: n }, (_, k) => {
+      const a = (k / n) * Math.PI * 2;
+      const wave = 1 + 0.04 * Math.sin(a * 3);
+      return [Math.cos(a) * r * wave, Math.sin(a) * r * wave, z];
+    });
+  const rim = ring(radius, stem + 0.5);
+  const shoulder = ring(radius * 0.82, top - 1.6);
+  const crown = ring(radius * 0.45, top - 0.2);
+  const peak: Vec = [0, 0, top];
+  const under: Vec = [0, 0, stem - 0.5];
+  for (let k = 0; k < n; k++) {
+    const j = (k + 1) % n;
+    quad(b, rim[k], rim[j], shoulder[j], shoulder[k], CH_CAP_RIM, true);
+    quad(b, shoulder[k], shoulder[j], crown[j], crown[k], CH_CAP);
+    b.tri(crown[k], crown[j], peak, CH_CAP);
+    b.tri(under, rim[j], rim[k], k % 2 ? CH_GILL : CH_CAP_RIM, false, true);
+  }
+  if (far) {
+    return;
+  }
+  for (let k = 0; k < 9; k++) {
+    const a = k * 2.3 + 0.4;
+    const d = radius * (0.25 + 0.07 * (k % 7));
+    b.blob(
+      [Math.cos(a) * d, Math.sin(a) * d, top - 1.2 * (d / radius) - 0.1],
+      2.6,
+      0.6,
+      CH_CAP_SPOT,
+      0.12,
+      true
+    );
+  }
+}
+
+/**
+ * The start's arch of branches: two gnarled trunks at ± CHAMPI.arch.half, their
+ * branches arching over the track and twisting together at CHAMPI.arch.top, moss and
+ * vines, glowing mushrooms on top, two lanterns hanging (the race's sign under them:
+ * hub-markers.ts, `ownArch`)
+ */
+function champiArch(b: LowPolyBuilder, far: boolean) {
+  const { half, top } = CHAMPI.arch;
+  for (const side of [-1, 1]) {
+    const x = side * half;
+    // (the trunk, leaning in, its roots)
+    b.prism(
+      [x, 0, -1],
+      [x * 0.92, 0, top * 0.55],
+      5,
+      3.4,
+      far ? 6 : 8,
+      CH_BARK
+    );
+    if (!far) {
+      for (const a of [0.4, 2.1, 3.9, 5.3]) {
+        b.prism(
+          [x + Math.cos(a) * 2, Math.sin(a) * 2, 4],
+          [x + Math.cos(a) * 8, Math.sin(a) * 8, -1],
+          1.6,
+          0.6,
+          4,
+          CH_BARK_DARK
+        );
+      }
+    }
+    // (its branch arching over: three bends up to the middle)
+    const pts: Vec[] = [
+      [x * 0.92, 0, top * 0.55],
+      [x * 0.8, 0, top * 0.82],
+      [x * 0.5, side * 1.2, top * 0.98],
+      [x * 0.12, -side * 0.8, top],
+    ];
+    for (let k = 0; k + 1 < pts.length; k++) {
+      b.prism(
+        pts[k],
+        pts[k + 1],
+        3.2 - k * 0.7,
+        2.6 - k * 0.7,
+        far ? 5 : 6,
+        CH_BARK
+      );
+    }
+    if (far) {
+      continue;
+    }
+    // (a twig, moss, a glowing mushroom on the bend)
+    b.prism(
+      [x * 0.8, 0, top * 0.82],
+      [x * 1.1, 3, top * 1.05],
+      1.2,
+      0.4,
+      4,
+      CH_BARK_DARK
+    );
+    b.blob([x * 0.66, 0, top * 0.93], 4.5, 2, CH_MOSS_LIGHT, 0.3);
+    b.prism([x * 0.6, 0, top + 1], [x * 0.6, 0, top + 4], 0.6, 0.5, 4, CH_STEM);
+    drum(
+      b,
+      x * 0.6,
+      0,
+      top + 3.6,
+      top + 5.4,
+      3,
+      0.8,
+      6,
+      CH_GLOW_PINK,
+      CH_GLOW_PINK,
+      true
+    );
+    // (a lantern hanging from the branch)
+    const lx = x * 0.4;
+    b.prism([lx, 0, top - 1], [lx, 0, top - 6], 0.15, 0.15, 3, CH_IRON);
+    b.box([lx, 0, top - 10], 2.6, 2.6, 4, 0, CH_IRON);
+    b.box([lx, 0, top - 9.6], 2.2, 2.2, 3.2, 0, CH_LANTERN);
+    lampMarksPush(b, () =>
+      b.box([lx, 0, top - 9.5], 2.3, 2.3, 3, 0, CH_LANTERN)
+    );
+  }
+  if (far) {
+    return;
+  }
+  // (the knot where they twist together, vines hanging)
+  b.blob([0, 0, top + 0.5], 4.2, 3, CH_BARK_DARK, 0.3);
+  b.blob([0, 0, top + 3], 5, 2.2, CH_MOSS, 0.3);
+  for (const x of [-20, -8, 8, 20]) {
+    b.prism(
+      [x, 0.5, top - 1],
+      [x + 1, 0.5, top - 9 - Math.abs(x) * 0.1],
+      0.35,
+      0.2,
+      3,
+      CH_MOSS
+    );
+  }
+}
+
+/** The lantern's glass lit at night (as the windows: lampMarks) */
+function lampMarksPush(b: LowPolyBuilder, draw: () => void) {
+  const from = b.vertexCount;
+  draw();
+  lampMarks.push([from, b.vertexCount, 0]);
+}
+
+/**
+ * A section of the glowing roots along the track's inner edge (± CHAMPI.roots.half
+ * along x): three gnarled roots arching out of the ground, glowing veins along them
+ */
+function champiRoots(b: LowPolyBuilder) {
+  const half = CHAMPI.roots.half;
+  for (const [x0, x1, h, y] of [
+    [-half - 2, -4, 5.5, 0.4],
+    [-9, 10, 6.5, -0.5],
+    [5, half + 2, 5, 0.6],
+  ]) {
+    const pts: Vec[] = [
+      [x0, y, -1],
+      [x0 + (x1 - x0) * 0.3, y + 0.6, h * 0.85],
+      [x0 + (x1 - x0) * 0.65, y - 0.5, h],
+      [x1, y, -1],
+    ];
+    for (let k = 0; k + 1 < pts.length; k++) {
+      b.prism(pts[k], pts[k + 1], 1.9, 1.6, 5, k % 2 ? CH_ROOT : CH_BARK_DARK);
+      const a = pts[k];
+      const c = pts[k + 1];
+      b.prism(
+        [a[0], a[1] + 1.5, a[2] + 0.6],
+        [c[0], c[1] + 1.5, c[2] + 0.6],
+        0.35,
+        0.35,
+        3,
+        CH_VEIN
+      );
+    }
+  }
+  // (the veins lit: their faces bright)
+  b.blob([-12, 1, 1], 1.4, 0.6, CH_VEIN, 0.1, true);
+  b.blob([12, -1, 1], 1.2, 0.5, CH_VEIN, 0.1, true);
+}
+
+/**
+ * The wooden bridge over the creek along x (± CHAMPI.bridge.half): its planks a hair
+ * over the ground (the track's ground under them), its stringers down to the creek's
+ * bed, its posts and hand rails at ± CHAMPI.bridge.width
+ */
+function champiBridge(b: LowPolyBuilder) {
+  const { half, width } = CHAMPI.bridge;
+  for (let x = -half; x < half - 0.1; x += 3) {
+    b.box(
+      [x + 1.5, 0, 0.1],
+      2.8,
+      width * 2 - 1,
+      0.6,
+      (((x * 7) % 5) - 2) * 0.004,
+      Math.round(x / 3) % 2 ? CH_PLANK : CH_PLANK_DARK
+    );
+  }
+  for (const side of [-1, 1]) {
+    const y = side * width;
+    b.box([0, y - side * 3, -5], half * 2, 1.4, 5, 0, CH_RAIL);
+    for (let x = -half; x <= half + 0.1; x += 10) {
+      b.box([x, y, -5], 1.4, 1.4, 11.5, 0, CH_RAIL);
+    }
+    b.box([0, y, 5.4], half * 2 + 1.4, 1.2, 1.2, 0, CH_RAIL);
+    b.box([0, y, 2.8], half * 2, 0.8, 0.8, 0, CH_PLANK_DARK);
+  }
+}
+
+/**
+ * A lantern on a crooked wooden post (CHAMPI.lantern.height), hanging over its front
+ * (+y) side; its glass lit at night
+ */
+function champiLantern(b: LowPolyBuilder) {
+  const h = CHAMPI.lantern.height;
+  b.prism([0, 0, -1], [0, 0.6, h], 0.9, 0.6, 5, CH_BARK);
+  b.prism([0, 0.6, h], [0, 4, h + 1.4], 0.6, 0.45, 4, CH_BARK);
+  b.prism([0, 4, h + 1.4], [0, 4, h - 1.4], 0.12, 0.12, 3, CH_IRON);
+  b.box([0, 4, h - 4.6], 2.2, 2.2, 3.2, 0, CH_IRON);
+  lampMarksPush(b, () => b.box([0, 4, h - 4.4], 1.9, 1.9, 2.8, 0, CH_LANTERN));
+  b.pyramid([0, 4, h - 1.4], 2.6, 1.2, 0, CH_IRON);
+}
+
+/**
+ * Shelf fungi (bracket mushrooms) on a face behind them (-y): stacked half discs
+ * jutting out toward +y, their glowing rim; `scale` of their size
+ */
+function champiShelf(b: LowPolyBuilder, at: Vec, scale: number, many = true) {
+  const plates = many
+    ? [
+        [0, 0, 7],
+        [-5, 6, 5.5],
+        [4.5, 10, 6],
+        [-2, 15, 4.2],
+      ]
+    : [
+        [0, 0, 7],
+        [-4, 5, 5],
+      ];
+  plates.forEach(([dx, dz, r], k) => {
+    const rr = r * scale;
+    const n = 8;
+    const z = at[2] + dz * scale;
+    const c: Vec = [at[0] + dx * scale, at[1], z];
+    const top: Vec[] = [];
+    const rim: Vec[] = [];
+    for (let i = 0; i <= n; i++) {
+      const a = (i / n) * Math.PI;
+      top.push([
+        c[0] + Math.cos(a) * rr * 0.55,
+        c[1] + Math.sin(a) * rr * 0.55,
+        z + 0.9 * scale,
+      ]);
+      rim.push([c[0] + Math.cos(a) * rr, c[1] + Math.sin(a) * rr, z]);
+    }
+    for (let i = 0; i < n; i++) {
+      b.tri(c, top[i], top[i + 1], CH_SHELF[k % CH_SHELF.length]);
+      quad(b, top[i], rim[i], rim[i + 1], top[i + 1], CH_SHELF_RIM, true);
+      b.tri([c[0], c[1], z - 0.6 * scale], rim[i + 1], rim[i], CH_SHELF_UNDER);
+    }
+  });
+}
+
+/**
+ * A giant mossy tree of the forest's edge: its buttressed trunk, a hollow at its foot,
+ * shelf fungi up it, its dark crown of blobs, moss hanging, a lantern on a branch
+ */
+function champiTree(b: LowPolyBuilder, far: boolean) {
+  const sides = far ? 7 : 9;
+  drum(b, 0, 0, -2, 30, 15, 11, sides, CH_BARK_DARK);
+  drum(b, 0, 0, 30, 70, 11, 8, sides, CH_BARK);
+  const crown: [number, number, number, number][] = [
+    [0, 0, 84, 30],
+    [-18, 8, 76, 20],
+    [16, -10, 78, 22],
+    [6, 16, 92, 18],
+  ];
+  (far ? crown.slice(0, 2) : crown).forEach(([x, y, z, r], k) => {
+    b.blob([x, y, z], r, r * 0.55, k % 2 ? CH_LEAF : CH_LEAF_LIGHT, 0.25);
+  });
+  if (far) {
+    return;
+  }
+  for (const a of [0.3, 1.6, 2.8, 4.1, 5.3]) {
+    b.prism(
+      [Math.cos(a) * 9, Math.sin(a) * 9, 14],
+      [Math.cos(a) * 24, Math.sin(a) * 24, -1],
+      4,
+      1.2,
+      4,
+      CH_BARK_DARK
+    );
+  }
+  // (branches out to the crown)
+  b.prism([0, 0, 60], [-20, 6, 74], 4, 2, 5, CH_BARK);
+  b.prism([0, 0, 62], [18, -8, 76], 4, 2, 5, CH_BARK);
+  champiShelf(b, [0, 11.5, 22], 1.1);
+  champiShelf(b, [4, 9.5, 46], 0.8, false);
+  for (const [x, y, z] of [
+    [-12, 4, 70],
+    [10, -6, 72],
+    [2, 12, 78],
+  ]) {
+    b.prism([x, y, z], [x, y, z - 14], 0.6, 0.2, 3, CH_MOSS);
+  }
+  b.prism([-20, 6, 74], [-20, 6, 66], 0.15, 0.15, 3, CH_IRON);
+  b.box([-20, 6, 62], 2.4, 2.4, 3.6, 0, CH_IRON);
+  lampMarksPush(b, () => b.box([-20, 6, 62.2], 2.1, 2.1, 3.2, 0, CH_LANTERN));
+  for (const [x, y] of [
+    [10, 12],
+    [-13, 9],
+  ]) {
+    drum(b, x, y, -1, 3, 0.6, 0.5, 4, CH_STEM);
+    drum(b, x, y, 2.6, 4, 2.4, 0.6, 6, CH_GLOW_CYAN, CH_GLOW_CYAN, true);
+  }
+}
+
+/**
+ * The cascade off the plateau's edge into the pond, toward +y: its glowing sheet of
+ * water falling from its lip (z 1) to the pond (z -19), its foam and its mist at the
+ * foot, a boulder each side of the lip
+ */
+function champiFall(b: LowPolyBuilder) {
+  const w = 12;
+  const pts: [number, number][] = [
+    [0, 1],
+    [3, 0],
+    [6, -6],
+    [8, -13],
+    [9, -19],
+  ];
+  for (let k = 0; k + 1 < pts.length; k++) {
+    const [y0, z0] = pts[k];
+    const [y1, z1] = pts[k + 1];
+    quad(
+      b,
+      [-w, y0, z0],
+      [w, y0, z0],
+      [w, y1, z1],
+      [-w, y1, z1],
+      k % 2 ? CH_WATER : CH_WATER_LIGHT,
+      true,
+      true
+    );
+  }
+  for (const x of [-8, -2, 5]) {
+    quad(
+      b,
+      [x, 0.2, 1.1],
+      [x + 1.6, 0.2, 1.1],
+      [x + 2, 9.1, -18.8],
+      [x + 0.4, 9.1, -18.8],
+      CH_FOAM,
+      true,
+      true
+    );
+  }
+  for (const [x, r] of [
+    [-10, 4],
+    [-2, 5],
+    [7, 4.5],
+  ]) {
+    b.blob([x, 11, -18.5], r, 2.2, CH_FOAM, 0.3, true);
+  }
+  for (const side of [-1, 1]) {
+    b.blob([side * (w + 3), 0, 0], 5, 4, CH_ROCK, 0.3);
+    b.blob([side * (w + 4), 5, -10], 4.5, 7, CH_ROCK_DARK, 0.3);
+  }
+}
+
+/** Fireflies: a dozen glowing specks hanging over the ground (their light bright) */
+function champiFireflies(b: LowPolyBuilder) {
+  for (let k = 0; k < 12; k++) {
+    const a = k * 2.4;
+    const d = 4 + ((k * 7) % 11) * 1.4;
+    b.blob(
+      [Math.cos(a) * d, Math.sin(a) * d, 4 + ((k * 5) % 9) * 1.3],
+      0.45,
+      0.45,
+      CH_FLY,
+      0.05,
+      true
+    );
+  }
+}
+
+/** A mossy stump, its rings on top, shelf fungi and glowing little mushrooms */
+function champiStump(b: LowPolyBuilder) {
+  drum(b, 0, 0, -1, 8, 6.5, 5.6, 9, CH_BARK, CH_RING);
+  b.blob([2, 1, 8.2], 3.5, 0.8, CH_MOSS_LIGHT, 0.3);
+  champiShelf(b, [0, 5.4, 2.5], 0.45, false);
+  for (const [x, y] of [
+    [-4, -5],
+    [5, -4],
+  ]) {
+    drum(b, x, y, -1, 2, 0.4, 0.3, 4, CH_STEM);
+    drum(b, x, y, 1.7, 2.8, 1.8, 0.5, 6, CH_GLOW_PINK, CH_GLOW_PINK, true);
+  }
+}
+
+/**
+ * The mushroom forest's pieces by their bits (`far`: the logs, the giant caps, the
+ * arch and the trees alone, plainer; the rest not drawn from afar)
+ */
+function champiPropParts(b: LowPolyBuilder, part: PropPart, far = false) {
+  const bits = CHAMPI.bits;
+  part(bits.log, 1, 0, () => champiLog(b, far));
+  part(bits.cap, 1, 0, () => champiCap(b, far));
+  part(bits.arch, 1, 0, () => champiArch(b, far));
+  part(bits.tree, 1, 0, () => champiTree(b, far));
+  if (far) {
+    return;
+  }
+  part(bits.pad, 1, 0, () => champiPad(b));
+  part(bits.roots, 1, 0, () => champiRoots(b));
+  part(bits.bridge, 1, 0, () => champiBridge(b));
+  part(bits.lantern, 1, 0, () => champiLantern(b));
+  part(bits.shelf, 1, 0, () => champiShelf(b, [0, 0, 2], 1.4));
+  part(bits.fall, 1, 0, () => champiFall(b));
+  part(bits.fireflies, 1, 0, () => champiFireflies(b));
+  part(bits.stump, 1, 0, () => champiStump(b));
+}
+
 /**
  * Lava Works' big factory pieces (`lavaworks`, model units, a map px each 1.5 at scale
  * 100), one mesh each (SPLIT_VARIANTS), their front +y: the variants' bits; the tall
@@ -21216,6 +21878,9 @@ export const SPLIT_VARIANTS: Record<string, readonly number[]> = {
   usineprop: Object.values(USINE.bits),
   // (la Soirée de Gala : chaque pièce sa hauteur, ses quelques centaines de triangles)
   palaisprop: Object.values(PALAIS.bits),
+  // (la Forêt des Champignons : chaque pièce sa hauteur, ses quelques centaines de
+  // triangles)
+  champiprop: Object.values(CHAMPI.bits),
   // (the hot springs' steam, highlands_west.py: its own meshes, not run by each of
   // Gorge rouage's plumes; LOOSE_VARIANTS)
   gorgesteam: [

@@ -2447,6 +2447,12 @@ export class HubService implements HubDebugHost {
       return;
     }
 
+    // (on a guided bounce's arc, la Forêt des Champignons : moved by it, not driven;
+    // put down at its end, hub-features.ts)
+    if (this.features?.flying(player)) {
+      this.features.tick(now, player);
+      return;
+    }
     // (hit by a trap: spinning, no control)
     // (the prelude's panorama: the kart waits on the belvedere)
     const actions =
@@ -5829,6 +5835,33 @@ export class HubService implements HubDebugHost {
           racer.y = y;
         }
       },
+      // (the guided bounces, la Forêt des Champignons : the player's steering in
+      // the air, its keys of this tick; the AIs fly straight)
+      steer: (racer) => {
+        if (racer !== this.player || this.paused) {
+          return 0;
+        }
+        const actions = this.race
+          ? (this.raceInput ?? NO_ACTIONS)
+          : this.controls.getAction();
+        return (
+          (actions[MoveAction.turn_right] ? 1 : 0) -
+          (actions[MoveAction.turn_left] ? 1 : 0)
+        );
+      },
+      landed: (racer) => {
+        if (this.race) {
+          this.race.landed(racer);
+          return;
+        }
+        this.terrain?.place(racer.x, racer.y, undefined);
+        this.racerService.resetHeight(racer);
+      },
+      thrown: (racer) => {
+        if (!this.silent && racer === this.player) {
+          this.audio.synth((ctx, out) => playTrapSound(ctx, out, "boing", 0.8));
+        }
+      },
     };
   }
 
@@ -6187,6 +6220,10 @@ export class HubService implements HubDebugHost {
       }
       this.bossTold = false;
       race.selfDriven = this.debugAutopilot;
+      // (out of a guided bounce's arc: the race puts the karts on its grid)
+      for (const racer of racers) {
+        this.features?.land(racer);
+      }
       this.race = race;
       this.raceReturn = back;
       // (the abilities its course needs lent to all: the rule of the races together,
@@ -6605,6 +6642,9 @@ export class HubService implements HubDebugHost {
   private clearRace() {
     const race = this.race;
     this.race = null;
+    for (const racer of race?.racers ?? []) {
+      this.features?.land(racer);
+    }
     this.online = null;
     this.onlineArena = null;
     if (this.island) {
@@ -7025,6 +7065,7 @@ export class HubService implements HubDebugHost {
         this.racerService.resetHeight(racer);
       },
       seam: (racer) => this.raceSeam(racer),
+      flying: (racer) => this.features?.flying(racer) ?? false,
       cancelDrift: (racer) => this.racerService.cancelDrift(racer),
       honk: () => this.audio.synth((ctx, out) => playHonkSound(ctx, out)),
       push: (racer, dx, dy) => {

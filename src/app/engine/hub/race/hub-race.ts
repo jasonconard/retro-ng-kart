@@ -180,6 +180,11 @@ export interface HubRaceHost {
    * its height. The magnet carries it from there. Null: where it is
    */
   drawn?(racer: Racer): { x: number; y: number; z: number } | null;
+  /**
+   * The kart is in the air on a guided bounce's arc (la Forêt des Champignons :
+   * hub-features.ts, world/bouncers.ts): moved by it, not driven
+   */
+  flying?(racer: Racer): boolean;
   cancelDrift(racer: Racer): void;
   /** Another kart bumped the player hard: a short honk (not too often: Honker) */
   honk?(): void;
@@ -555,6 +560,20 @@ export class HubRace {
     return now >= this.startTime;
   }
 
+  /**
+   * A kart down at the end of its guided bounces (la Forêt des Champignons): on its
+   * ground, its line found again further on (no checkpoint under the arcs)
+   */
+  landed(racer: Racer) {
+    racer.lastDryX = racer.x;
+    racer.lastDryY = racer.y;
+    this.replaced(racer);
+    // (the player's autopilot: its own line's point, hubDebug.autopilot)
+    if (!racer.ai && this.autopilot) {
+      this.autopilot.lineIndex = this.nearestIndex(racer);
+    }
+  }
+
   /** Is the kart in the magnet's hold */
   carrying(racer: Racer): boolean {
     return this.carries.has(racer);
@@ -621,6 +640,10 @@ export class HubRace {
       }
       if (racer.fallStart >= 0) {
         this.updateFall(racer, now);
+        continue;
+      }
+      // (on a guided bounce's arc: moved by it, hub-features.ts; `landed` after)
+      if (this.host.flying?.(racer)) {
         continue;
       }
       const next = this.nextIndex(racer);

@@ -1,7 +1,7 @@
 import { CastleSound, isCastleSound, playCastleSound } from "./castle-sounds";
 
 /** The traps' sounds, synthesized (no file): a zap, a slam, a charging blip */
-export type TrapSound = "zap" | "slam" | "charge" | CastleSound;
+export type TrapSound = "zap" | "slam" | "charge" | "boing" | CastleSound;
 
 /** Plays a trap's sound on `out` (volume 0..1) */
 export function playTrapSound(
@@ -78,6 +78,26 @@ export function playTrapSound(
       blip.connect(gain);
       blip.start(now);
       blip.stop(now + 0.1);
+      break;
+    }
+    case "boing": {
+      // A bounce mushroom (la Forêt des Champignons) : a soft rising wobble
+      const tone = ctx.createOscillator();
+      tone.type = "sine";
+      tone.frequency.setValueAtTime(160, now);
+      tone.frequency.exponentialRampToValueAtTime(520, now + 0.22);
+      const wobble = ctx.createOscillator();
+      wobble.frequency.value = 18;
+      const depth = ctx.createGain();
+      depth.gain.value = 40;
+      wobble.connect(depth).connect(tone.frequency);
+      gain.gain.setValueAtTime(0.3 * volume, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+      tone.connect(gain);
+      tone.start(now);
+      wobble.start(now);
+      tone.stop(now + 0.32);
+      wobble.stop(now + 0.32);
       break;
     }
   }

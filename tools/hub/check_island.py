@@ -231,6 +231,9 @@ ON_ROAD_VARIANTS = {"potageprop": 8 | 16 | 32,
                     # verrières, ses lustres et ses guirlandes au-dessus de la piste,
                     # gala_palace.py)
                     "palaisprop": 2 | 8 | 16 | 32 | 2048,
+                    # (la Forêt des Champignons : ses troncs creux, son tremplin, son
+                    # arche, son pont de bois sur la piste, mushroom_forest.py)
+                    "champiprop": 1 | 2 | 8 | 32,
                     # (Gorge rouage's pipes' gantries over its track, their valve's
                     # steam: gorge_machines.py GANTRY, S_GANTRY)
                     "gorgeworks": 4096, "gorgesteam": 128,
@@ -258,7 +261,7 @@ VALLEY_RADII = {"forge": 22, "crucible": 10, "lamppost": 4, "minecart": 5, "rock
 #: hideout's (pirate_cove.py), Lava Works' crater's lava (volcano_crater.py), Wukong's
 #: bamboo grove's paper lanterns (bamboo_grove.py light)...); its index's slots: a
 #: texel's 2 bytes (hub-light.ts)
-GLOW_LIGHTS = 30
+GLOW_LIGHTS = 31
 GLOW_SLOTS = 256
 #: A point's biome byte: no biome (format 2)
 NO_BIOME = 255
@@ -1120,6 +1123,11 @@ def main():
     # ligne, ses points de passage, ses boîtes, son dôme
     from gala_palace import check as check_gala_race
     report["gala race"] = check_gala_race(base)[1]
+    # La Forêt des Champignons (mushroom_forest.py, ses problèmes avec ceux des
+    # courses) : sa ligne, ses points de passage, ses boîtes, son dôme, ses rebonds et
+    # son courant (features.json)
+    from mushroom_forest import check as check_mushroom_race
+    report["mushroom race"] = check_mushroom_race(base)[1]
     # Gorge rouage's machinery, stands and shortcut (gorge_works.py): its pieces on
     # dry ground off the track (the wheels in the water), its planks level with the
     # lacets, carried by their wheel
