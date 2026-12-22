@@ -181,6 +181,11 @@ export interface SurfacePose {
    * at once (AntiGravityRig)
    */
   rigid?: boolean;
+  /**
+   * A ribbon rolled round its way (a banked turn, a twisted road: not a loop): the
+   * camera turned with the road where it stands (AntiGravityRig)
+   */
+  rolled?: boolean;
   qx?: number;
   qy?: number;
   qz?: number;
@@ -1089,6 +1094,7 @@ function poseOnRibbon(
   out.ty = -wy / wl;
   out.over = -Infinity;
   out.rigid = true;
+  out.rolled = track.ribbon.shape.type === "roll";
   [out.qx, out.qy, out.qz, out.qw] = q;
   return true;
 }

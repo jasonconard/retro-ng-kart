@@ -77,19 +77,21 @@ export class AntiGravityRig {
     const step = 1 - Math.exp(-delta / CAMERA_ROLL_SMOOTHING);
     if (pose?.rigid) {
       // (a ribbon: the camera turned at once, upside down through a loop; its up the
-      // road's normal. The target with the kart's frame, the camera with the road's
-      // frame where it stands behind the kart: turned with the kart's, a banked turn
-      // rolling in (the road behind less rolled) rose between them and hid the kart
-      // — la Station orbitale's west turn, 0 to −100° over ~75 px)
+      // road's normal. The target turned with the kart's frame; the camera with the
+      // kart's in a loop, but on a rolled ribbon with the road's frame where it
+      // stands behind the kart: turned with the kart's, a banked turn rolling in
+      // (the road behind less rolled) rose between them and hid the kart — la
+      // Station orbitale's west turn, 0 to −100° over ~75 px of a tight curve)
+      const cx = camera.position.x;
+      const cy = -camera.position.y;
       this.cameraShift.set(pose.shiftX, -pose.shiftY, pose.lift);
       AntiGravityRig.turnOf(pose, this.normal, this.cameraTurn);
       this.pivot.set(x, -y, ground);
       this.move(target, this.cameraTurn, this.cameraShift);
-      const cx = camera.position.x;
-      const cy = -camera.position.y;
       const own =
+        pose.rolled &&
         this.track.pose(cx, cy, this.cameraPose, ground) &&
-        this.cameraPose.rigid
+        this.cameraPose.rolled
           ? this.cameraPose
           : pose;
       this.normal.set(own.nx, own.ny, own.nz);
