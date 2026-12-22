@@ -278,6 +278,7 @@ export const EN: Record<TextKey, string> = {
   "th.loot.bottle": "Bottles",
   "th.loot.crystal": "Shards",
   "th.gapLabel": "Gap",
+  "th.night.passed": "Lantern {n}/{total}!",
   "th.gate": "Gate {n}/{total}",
   "th.timeUp": "Time's up",
   "th.duel.ahead": "Champion {s} s ahead",

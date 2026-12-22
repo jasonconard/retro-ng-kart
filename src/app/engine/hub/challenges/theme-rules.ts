@@ -625,7 +625,7 @@ export class NightRules implements ThemeRules {
     if (passed === "gate") {
       return {
         gain: {
-          key: "th.gate",
+          key: "th.night.passed",
           params: { n: this.trial.next, total: this.route.gates.length },
           points: 0,
         },

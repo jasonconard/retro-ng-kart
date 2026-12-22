@@ -279,6 +279,7 @@ export const FR = {
   "th.loot.bottle": "Bouteilles",
   "th.loot.crystal": "Éclats",
   "th.gapLabel": "Écart",
+  "th.night.passed": "Lanterne {n}/{total} !",
   "th.gate": "Porte {n}/{total}",
   "th.timeUp": "Temps écoulé",
   "th.duel.ahead": "Le champion : {s} s devant",

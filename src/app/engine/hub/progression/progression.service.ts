@@ -121,8 +121,8 @@ export class ProgressionService {
     if (!relay || (!any && !this.openRelays().has(zone)) || this.hub.racing()) {
       return false;
     }
-    // (à côté du pilier, pas dedans)
-    return !!(await this.hub.teleport(relay.x, relay.y + 28, 0));
+    // (devant le pilier, tourné vers lui)
+    return !!(await this.hub.teleport(relay.x, relay.y + 55, 180));
   }
 
   /** Un échange du garage contre des sceaux : true s'il a pu se faire */

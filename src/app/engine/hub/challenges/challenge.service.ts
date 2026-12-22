@@ -357,6 +357,28 @@ export class ChallengeService {
       }
       return "Pas possible ici (une course en cours ?)";
     });
+    // (`hubDebug.theme("escape")`, `hubDebug.theme("night", "ville")` : un défi
+    // thématique d'une famille, la nuit mise s'il en demande une)
+    addHubDebug("theme", async (family?: string, zone?: string) => {
+      const challenge = CHALLENGES.find(
+        (c) => c.theme && c.kind === family && (!zone || c.region === zone)
+      );
+      if (!challenge) {
+        return `Familles : duel, chase, escape, delivery, rings, precision, collect, night — ${CHALLENGES.filter(
+          (c) => c.theme
+        )
+          .map((c) => c.id)
+          .join(", ")}`;
+      }
+      if (closedReason(challenge, this.clock.hour())) {
+        this.hub.debugHour(22);
+      }
+      if (await this.travel(challenge)) {
+        this.begin(challenge);
+        return `${challenge.name} (${challenge.id})`;
+      }
+      return "Pas possible ici (une course en cours ?)";
+    });
     addHubDebug("defis", () =>
       CHALLENGES.filter((c) => c.start)
         .map((c) => `${c.id} : ${c.name}`)
