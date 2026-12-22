@@ -4556,6 +4556,8 @@ def export(data, out_dir, holes=()):
     write_features(out_dir, heights=fin["h"], cell=CELL, roads=feature_roads,
                    more=[gorge_group, lava_tower_group(hq * HEIGHT_UNIT, CELL),
                          lava_hazards_group(), robot_factory.group(),
+                         # (la Soirée de Gala : ses serveurs qui circulent)
+                         gala_palace.group(),
                          # (la Forêt des Champignons : le courant du toboggan, les
                          # rebonds guidés ; mushroom_forest.py)
                          mushroom_forest.group_from(hq * HEIGHT_UNIT, CELL),

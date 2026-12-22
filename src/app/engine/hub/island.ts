@@ -1683,13 +1683,17 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
     64: [20, 5],
   },
   // (la Soirée de Gala, hub-props.ts PALAIS : un mur (épaissi : un kart lancé ne le
-  // traverse pas), la porte ouverte (on passe dessous), un pavillon, le toit, la
+  // traverse pas), la porte (deux sections, ses deux jambages ; on passe entre), un pavillon, le toit, la
   // verrière et les lustres au-dessus (rien), une table et ses chaises, un garde-corps,
   // l'escalier, une gloriette, les deux colonnes d'une section de la colonnade, les
   // deux poteaux d'une guirlande, un bassin, la cloison, un serveur, des danseurs)
   palaisprop: {
     1: [20, 3],
-    2: 0,
+    // (a door two sections wide: its two jambs, the opening between them free)
+    2: [
+      [-28.5, 0, 11.5, 3],
+      [28.5, 0, 11.5, 3],
+    ],
     4: [8.5, 8.5],
     8: 0,
     16: 0,

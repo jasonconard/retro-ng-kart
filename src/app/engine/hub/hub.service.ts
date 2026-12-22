@@ -97,6 +97,7 @@ import {
 import {
   ATTR_BRIDGE,
   ATTR_LAVA,
+  HUB_PROP_SCALE,
   Island,
   IslandSite,
   nearestFree,
@@ -107,6 +108,7 @@ import {
   disposeSignpostSites,
   HubProps,
   lavaLadlePieces,
+  trapFigure,
   setSignpostSites,
 } from "./hub-props";
 import { FarTerrain } from "./hub-far";
@@ -5935,6 +5937,11 @@ export class HubService implements HubDebugHost {
       solidFloor: true,
       // (Lava Works' pouring ladles: the factory's model, traps/lava-traps.ts)
       ladle: () => lavaLadlePieces(),
+      // (the gala's waiters crossing the banquet hall: their model, traps.ts Walker)
+      figure: (kind) => {
+        const geometry = trapFigure(kind);
+        return geometry ? { geometry, scale: HUB_PROP_SCALE } : null;
+      },
       sound: (kind, volume) => {
         if (!this.silent) {
           this.audio.synth((ctx, out) => playTrapSound(ctx, out, kind, volume));

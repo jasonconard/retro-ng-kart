@@ -20486,7 +20486,9 @@ export const PALAIS = {
     dancers: 32_768,
   },
   wall: { half: 20, height: 40, top: 50, thick: 1.5 },
-  door: { height: 26 },
+  // (a door: two sections wide, its opening `half` each way in the middle, 51 px:
+  // ~6 karts, the track's line and passing kept; 120 px before, 2026-12-22)
+  door: { height: 26, half: 17 },
   corner: { half: 8, height: 54 },
   roof: { half: [40, 35] },
   colonnade: { half: 23 },
@@ -20959,6 +20961,32 @@ function palaisPartition(b: LowPolyBuilder) {
   }
 }
 
+/**
+ * A door of the palace (the track goes through): two wall sections wide (x ± 2 ×
+ * PALAIS.wall.half), their monumental opening narrowed by two stone jambs to
+ * PALAIS.door.half each way of the middle, gilded on their edges
+ */
+function palaisDoor(b: LowPolyBuilder, far: boolean) {
+  const { half, thick } = PALAIS.wall;
+  const { height: open, half: gap } = PALAIS.door;
+  for (const side of [-1, 1]) {
+    const from = b.vertexCount;
+    palaisWall(b, far, true);
+    b.shift(from, side * half, 0);
+    const wide = 2 * half - gap;
+    const x = side * (gap + wide / 2);
+    b.box([x, 0, 0], wide, thick * 2, open, 0, PL_STONE);
+    b.box([x, 0, 0], wide + 0.2, thick * 2 + 1, 3, 0, PL_STONE_SHADE);
+    if (!far) {
+      // (the opening's edges: gilded, on both faces; the dado inside)
+      for (const y of [thick + 0.4, -thick - 0.4]) {
+        b.box([side * (gap + 0.6), y, 0], 1.2, 0.8, open, 0, PL_GOLD);
+      }
+      b.box([x, -thick - 0.2, 0], wide, 0.4, 7, 0, PL_PANEL_DARK);
+    }
+  }
+}
+
 /** A waiter (~7 high, facing +y): his tail coat, his silver tray up on one hand */
 function palaisWaiter(b: LowPolyBuilder) {
   for (const x of [-0.5, 0.5]) {
@@ -20999,7 +21027,7 @@ function palaisDancers(b: LowPolyBuilder, gown: string) {
 function palaisPropParts(b: LowPolyBuilder, part: PropPart, far = false) {
   const bits = PALAIS.bits;
   part(bits.wall, 1, 0, () => palaisWall(b, far, false));
-  part(bits.door, 1, 0, () => palaisWall(b, far, true));
+  part(bits.door, 1, 0, () => palaisDoor(b, far));
   part(bits.corner, 1, 0, () => palaisCorner(b, far));
   part(bits.roof, 1, 0, () => palaisRoof(b, far));
   part(bits.glass, 1, 0, () => palaisGlass(b, far));
@@ -32633,6 +32661,19 @@ export function lavaLadlePieces(): {
   };
   whole?.dispose();
   return pieces;
+}
+
+/**
+ * A walker's figure for the traps (traps.ts Walker, TrapHost.figure): the island's model
+ * of it, its vertex colours, facing +y (the gala's waiter); null: none of that kind
+ */
+export function trapFigure(kind: string): BufferGeometry | null {
+  if (kind !== "waiter") {
+    return null;
+  }
+  const b = new LowPolyBuilder(() => 0, 43);
+  palaisWaiter(b);
+  return b.mesh()?.geometry ?? null;
 }
 
 /** Lava Works' big pieces (LAVA_WORKS.bits; `far`: their poorer models, FAR_MODELS) */

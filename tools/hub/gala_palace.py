@@ -112,6 +112,10 @@ TRACK = [P(600, CARPET_V),
 #: de l'aile ouest, le mur est de l'aile ouest
 DOORS = {"east-west": CARPET_V, "east-north": 840.0, "west-north": 240.0,
          "west-east": CARPET_V}
+#: L'ouverture d'une porte (px, entre ses jambages ; hub-props.ts PALAIS.door.half :
+#: 2 x 17 unités x 1,5) : ~6 karts, la ligne de course (à HALF - EDGE de l'axe au plus)
+#: y passe avec sa marge ; 120 px avant le 2026-12-22 (deux sections ouvertes)
+DOOR_OPEN = 51.0
 #: La ligne de départ (u), la grille (race.service.ts getGrid : 8 places, deux
 #: colonnes, la pole au nord)
 START_U = 650.0
@@ -294,7 +298,9 @@ FOUNTAIN = 2
 
 def _walls(pal, wing, doors):
     """Les murs d'une aile (u0, v0, u1, v1 du domaine), leurs portes : {côté: milieu
-    de la porte (deux sections ouvertes)} ; les pavillons de ses coins"""
+    de la porte} ; une porte prend la place de deux sections (sa pièce, deux sections
+    de large, son ouverture resserrée par ses jambages : DOOR_OPEN px) ; les pavillons
+    de ses coins"""
     u0, v0, u1, v1 = wing
     out = []
     nx = int(round((u1 - u0) / SECTION))
@@ -306,16 +312,20 @@ def _walls(pal, wing, doors):
 
     for k in range(nx):
         u = u0 + SECTION * (k + 0.5)
-        out.append([pal, X0 + u, Y0 + v0, 100, 0,
-                    DOORWAY if open_at("north", u) else WALL])
-        out.append([pal, X0 + u, Y0 + v1, 100, 180,
-                    DOORWAY if open_at("south", u) else WALL])
+        if not open_at("north", u):
+            out.append([pal, X0 + u, Y0 + v0, 100, 0, WALL])
+        if not open_at("south", u):
+            out.append([pal, X0 + u, Y0 + v1, 100, 180, WALL])
     for k in range(ny):
         v = v0 + SECTION * (k + 0.5)
-        out.append([pal, X0 + u0, Y0 + v, 100, 90,
-                    DOORWAY if open_at("west", v) else WALL])
-        out.append([pal, X0 + u1, Y0 + v, 100, 270,
-                    DOORWAY if open_at("east", v) else WALL])
+        if not open_at("west", v):
+            out.append([pal, X0 + u0, Y0 + v, 100, 90, WALL])
+        if not open_at("east", v):
+            out.append([pal, X0 + u1, Y0 + v, 100, 270, WALL])
+    for side, m in doors.items():
+        u, v, rot = {"north": (m, v0, 0), "south": (m, v1, 180),
+                     "west": (u0, m, 90), "east": (u1, m, 270)}[side]
+        out.append([pal, X0 + u, Y0 + v, 100, rot, DOORWAY])
     for u, v in ((u0, v0), (u1, v0), (u1, v1), (u0, v1)):
         out.append([pal, X0 + u, Y0 + v, 100, 0, CORNER])
     # (le toit : ses travées, la verrière au-dessus de la salle de bal)
@@ -530,8 +540,12 @@ def decor(prop_types, rng):
         add("palaisprop", CHANDELIER, u, v, 100, 0)
     for u in (760, 900, 1020):
         add("galaprop", ORANGE, u, PALACE_V + 22, 115, 0)
+    # (ceux de la salle de banquet : des serveurs qui la traversent, `walkers` ; le
+    # tirage gardé, les autres décors du domaine ne bougent pas)
     for u, v in ((850, 1250), (960, 1252), (1170, 1290), (1170, 960), (740, 1060)):
-        add("palaisprop", WAITER, u, v, 100, int(rng.integers(0, 360)))
+        rot = int(rng.integers(0, 360))
+        if (u, v) not in ((850, 1250), (960, 1252)):
+            add("palaisprop", WAITER, u, v, 100, rot)
     # --- Le jardin : la terrasse et ses deux bassins, le grand bassin et ses
     # parterres, la fontaine d'Apollon devant la colonnade
     for u in (390, 690):
@@ -632,6 +646,29 @@ def build(fin, hq, attrs, biomes, props, prop_types, names, roads, cell, height_
             "map": [[[round(float(a), 1), round(float(b), 1)] for a, b in line]],
             "door": ways[0][0], "site": site(), "changed": changed,
             "halls": halls(), "hidden": [carpet()]}
+
+
+#: Les serveurs qui traversent la salle de banquet et la galerie (traps.ts `walker`,
+#: obstacles doux) : (u, de v, à v, décalage (ms)) ; un aller-retour en WALK_PERIOD ms,
+#: WALK_PAUSE ms à chaque bout (près des tables) ; ~22 px/s
+WALKERS = [(845.0, 1145.0, 1262.0, 0), (955.0, 1262.0, 1148.0, 4400),
+           (990.0, 948.0, 1056.0, 8800)]
+WALK_PERIOD = 13400
+WALK_PAUSE = 1500
+
+
+def walkers():
+    """Les serveurs qui traversent la piste sur leur trajet fixe (traps.ts `walker`)"""
+    return [{"type": "walker", "a": [X0 + u, Y0 + va], "b": [X0 + u, Y0 + vb],
+             "period": WALK_PERIOD, "pause": WALK_PAUSE, "phase": phase,
+             "figure": "waiter"} for u, va, vb, phase in WALKERS]
+
+
+def group():
+    """features.json's group of the gala (circuit_features.write_features `more`) : ses
+    serveurs qui circulent"""
+    return {"id": ID, "name": NAME, "box": [int(X0), int(Y0), int(X1), int(Y1)],
+            "traps": walkers(), "conveyors": []}
 
 
 def carpet():

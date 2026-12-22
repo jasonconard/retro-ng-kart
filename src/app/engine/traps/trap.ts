@@ -75,8 +75,35 @@ export interface ArcTrap {
   slow?: number;
 }
 
+/**
+ * A figure walking to and fro on a fixed line (the gala's waiters crossing the banquet
+ * hall): from `a` to `b` and back in `period` ms, `pause` ms at each end; a soft
+ * obstacle: a kart bumping into it is slowed down a little (WALKER_SLOW, once per
+ * bump, no spin-out) and the figure staggers aside. Its place is the race clock's
+ * (the same for everyone, the AIs' included)
+ */
+export interface WalkerTrap {
+  type: "walker";
+  a: [number, number];
+  b: [number, number];
+  period: number;
+  /** Its rest at each end (ms, default 1 200) */
+  pause?: number;
+  phase?: number;
+  /** Its bump radius (map pixels, default 6) */
+  radius?: number;
+  /** Its figure (TrapHost.figure: the island's model), default "waiter" */
+  figure?: string;
+}
+
 export type CircuitTrap =
-  LaserTrap | CrusherTrap | ArcTrap | SnowballTrap | CastleTrap | LavaTrap;
+  | LaserTrap
+  | CrusherTrap
+  | ArcTrap
+  | SnowballTrap
+  | CastleTrap
+  | LavaTrap
+  | WalkerTrap;
 
 /** The emitters / the plate warn this long before firing (ms) */
 export const LASER_WARN = 600;
@@ -608,4 +635,63 @@ export function snowballHits(
     Math.hypot(ball.x - x, ball.y - y) <= ball.radius + SNOWBALL_KART &&
     lift < ball.radius * 1.6
   );
+}
+
+// ---- A walker ----
+
+/** A walker's default rest at each end (ms), bump radius (map pixels) */
+export const WALKER_PAUSE = 1200;
+export const WALKER_RADIUS = 6;
+/** A kart bumping into a walker keeps this share of its speed (once per bump) */
+export const WALKER_SLOW = 0.7;
+/** A bumped walker staggers this long (ms) */
+export const WALKER_STAGGER = 900;
+
+export interface WalkerState {
+  x: number;
+  y: number;
+  /** Its heading (the map's (dx, dy) it walks along, unit) */
+  dx: number;
+  dy: number;
+  /** Walking (false: resting at an end, turning round) */
+  moving: boolean;
+}
+
+/** Where a walker is at the race time t (ms): out to b, rest, back to a, rest */
+export function walkerState(trap: WalkerTrap, t: number): WalkerState {
+  const period = Math.max(1, trap.period);
+  const pause = Math.min(trap.pause ?? WALKER_PAUSE, period * 0.4);
+  const walk = (period - 2 * pause) / 2;
+  const c = cycleTime(t, period, trap.phase ?? 0);
+  const [ax, ay] = trap.a;
+  const [bx, by] = trap.b;
+  const length = Math.hypot(bx - ax, by - ay) || 1;
+  const ux = (bx - ax) / length;
+  const uy = (by - ay) / length;
+  // (eased at both ends: it sets off and slows down)
+  const ease = (p: number) => p * p * (3 - 2 * p);
+  if (c < walk) {
+    const p = ease(c / walk);
+    return {
+      x: ax + (bx - ax) * p,
+      y: ay + (by - ay) * p,
+      dx: ux,
+      dy: uy,
+      moving: true,
+    };
+  }
+  if (c < walk + pause) {
+    return { x: bx, y: by, dx: -ux, dy: -uy, moving: false };
+  }
+  if (c < 2 * walk + pause) {
+    const p = ease((c - walk - pause) / walk);
+    return {
+      x: bx + (ax - bx) * p,
+      y: by + (ay - by) * p,
+      dx: -ux,
+      dy: -uy,
+      moving: true,
+    };
+  }
+  return { x: ax, y: ay, dx: ux, dy: uy, moving: false };
 }

@@ -271,6 +271,14 @@ export class LowPolyBuilder {
     }
   }
 
+  /** Moves the vertices added since `from` (a vertexCount) by (dx, dy) */
+  shift(from: number, dx: number, dy: number) {
+    for (let i = from * 3; i < this.positions.length; i += 3) {
+      this.positions[i] += dx;
+      this.positions[i + 1] += dy;
+    }
+  }
+
   mesh(): Mesh | null {
     if (this.positions.length === 0) {
       return null;
