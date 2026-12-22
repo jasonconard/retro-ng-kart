@@ -18,6 +18,7 @@ import { CARRY_RELEASE } from "../../world/magnets";
 import { PowerHost, Powers } from "../../world/powers";
 import { DRAFT_BOOST, DRAFT_TICKS } from "../../race/slipstream";
 import { Scene } from "three";
+import { HubFeatures, HubFeaturesHost } from "../hub-features";
 import {
   COUNTDOWN_DURATION,
   HubRace,
@@ -703,6 +704,66 @@ describe("HubRace", () => {
     expect(race.result.position).toBe(1);
     expect(race.result.lapTimes.length).toBe(1);
     expect(race.hud(now).finished).toBe(true);
+  });
+
+  it("validates a checkpoint a belt carries the kart through (HubService.featuresHost: RacerService.push)", () => {
+    const race = start(ringCourse(), { ...RULES, opponents: 0, laps: 1 });
+    run(race, COUNTDOWN_DURATION / STEP + 2);
+    const player = race.player;
+    const gates = race.course.checkpoints;
+    const gate = player.checkpoint;
+    const crossed = player.nbCheckpoint;
+    // (the gate's middle, the way across it: clockwise on the ring)
+    const mx = (gate.a.x + gate.b.x) / 2;
+    const my = (gate.a.y + gate.b.y) / 2;
+    const len = Math.hypot(gate.b.x - gate.a.x, gate.b.y - gate.a.y);
+    const tx = -(gate.b.y - gate.a.y) / len;
+    const ty = (gate.b.x - gate.a.x) / len;
+    // (a belt over the gate, the kart standing 10 px before it)
+    const belt = {
+      x: mx - 60,
+      y: my - 60,
+      width: 120,
+      height: 120,
+      dx: tx,
+      dy: ty,
+      boost: 0.32,
+      arrows: false,
+    };
+    player.x = player.prevX = mx - tx * 10;
+    player.y = player.prevY = my - ty * 10;
+    player.speed = 0;
+    const features = new HubFeatures(
+      new Scene(),
+      [
+        {
+          id: "belt",
+          name: "Belt",
+          box: [mx - 60, my - 60, mx + 60, my + 60],
+          traps: [],
+          conveyors: [belt],
+        },
+      ],
+      {
+        heightAt: () => 0,
+        isWall: () => false,
+        hit: () => false,
+        hopHeight: () => 0,
+        active: () => true,
+        sound: () => undefined,
+        ready: () => true,
+        push: (racer, dx, dy) => racerService.push(racer, dx, dy),
+      } as HubFeaturesHost,
+      600
+    );
+    for (let k = 0; k < 90; k++) {
+      features.tick(now, player, [player]);
+      now += STEP;
+    }
+    // (carried over the line: validated, its next one the following)
+    expect(player.x * tx + player.y * ty).toBeGreaterThan(mx * tx + my * ty);
+    expect(player.nbCheckpoint).toBe(crossed + 1);
+    expect(player.checkpoint).toBe(gates[(crossed + 1) % gates.length]);
   });
 
   it("the race over: the poison's veil and the slipstream's wind end with it", () => {

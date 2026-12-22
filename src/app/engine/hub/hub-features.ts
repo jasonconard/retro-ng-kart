@@ -139,7 +139,10 @@ export interface HubFeaturesFile {
 export interface HubFeaturesHost extends TrapHost {
   /** The island's ground is loaded over this box (its heights known) */
   ready(box: HubCircuitFeatures["box"]): boolean;
-  /** A belt pushes the kart (map px), if it can go there */
+  /**
+   * A belt pushes the kart (map px), if it can go there; in a race the checkpoints it
+   * is pushed through count (RacerService.push)
+   */
   push(racer: Racer, dx: number, dy: number): void;
   /**
    * A kart's steering in the air (-1 left .. 1 right: the player's keys, 0 an AI),

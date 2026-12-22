@@ -5824,17 +5824,10 @@ export class HubService implements HubDebugHost {
               : null;
           }
         ),
-      push: (racer, dx, dy) => {
-        const x = racer.x + dx;
-        const y = racer.y + dy;
-        if (
-          this.racerService.getGround(x, y) > WALL &&
-          !this.racerService.isCliff(racer, x, y)
-        ) {
-          racer.x = x;
-          racer.y = y;
-        }
-      },
+      // (a belt: never into a wall or up a cliff; in a race, the checkpoints it
+      // carries the kart through count — the slide of la Forêt des Champignons, the
+      // factory's deck)
+      push: (racer, dx, dy) => this.racerService.push(racer, dx, dy),
       // (the guided bounces, la Forêt des Champignons : the player's steering in
       // the air, its keys of this tick; the AIs fly straight)
       steer: (racer) => {

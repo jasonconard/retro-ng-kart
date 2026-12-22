@@ -266,12 +266,9 @@ describe("The races on the island: seven opponents round two laps", () => {
         solidFloor: true,
         sound: () => undefined,
         ready: () => true,
-        push: (racer: Racer, dx: number, dy: number) => {
-          if (racerService.getGround(racer.x + dx, racer.y + dy) > WALL) {
-            racer.x += dx;
-            racer.y += dy;
-          }
-        },
+        // (as the game: the checkpoints a belt carries the kart through count)
+        push: (racer: Racer, dx: number, dy: number) =>
+          racerService.push(racer, dx, dy),
         // (the guided bounces: down on the line, HubService.featuresHost)
         landed: (racer: Racer) => race?.landed(racer),
       } as unknown as HubFeaturesHost,
