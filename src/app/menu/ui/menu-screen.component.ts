@@ -12,6 +12,7 @@ import {
   padGlyph,
 } from "../../shared/pad-key/pad-key.component";
 import { GamepadService } from "../../engine/services/gamepad.service";
+import { TranslatePipe } from "../../shared/i18n/i18n.service";
 
 export interface KeyHint {
   key: string;
@@ -25,14 +26,14 @@ export interface KeyHint {
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: "app-menu-screen",
-  imports: [IconComponent, KeyCapComponent],
+  imports: [IconComponent, KeyCapComponent, TranslatePipe],
   template: `
     <div class="screen">
       <header class="screen-top">
         <button
           class="round-btn"
           type="button"
-          [title]="pad.active() ? 'Retour (B)' : 'Retour (Échap)'"
+          [title]="(pad.active() ? 'menu.backPad' : 'menu.backKey') | t"
           data-sfx="back"
           (click)="back.emit()">
           <app-icon name="arrow-left" />
@@ -44,7 +45,7 @@ export interface KeyHint {
         @if (steps().length) {
           <ol
             class="steps"
-            [attr.aria-label]="'Étape ' + (current() + 1)">
+            [attr.aria-label]="'menu.step' | t: { n: current() + 1 }">
             @for (step of stepItems(); track $index) {
               <li
                 class="step"

@@ -23,7 +23,11 @@ import {
 } from "../../../shared/pad-key/pad-key.component";
 import { GamepadService } from "../../../engine/services/gamepad.service";
 import { ControlsService } from "../../../engine/services/controls.service";
-import { TextKey, TranslatePipe } from "../../../shared/i18n/i18n.service";
+import {
+  I18nService,
+  TextKey,
+  TranslatePipe,
+} from "../../../shared/i18n/i18n.service";
 import { MenuSfxService } from "../../../shared/services/menu-sfx.service";
 import { GarageBoardComponent } from "../../workshop/garage-board.component";
 import { HubMapComponent } from "../hub-map/hub-map.component";
@@ -53,65 +57,80 @@ export const PAUSE_TABS: { id: PauseTabId; icon: string; label: TextKey }[] = [
 interface PauseHint {
   key: string;
   pad: PadGlyph[];
-  label: string;
+  label: TextKey;
 }
 
-const RESUME: PauseHint = { key: "Échap", pad: ["B"], label: "Reprendre" };
+/** A hint shown: its text in the game's language */
+type ShownHint = Omit<PauseHint, "label"> & { label: string };
+
+const RESUME: PauseHint = {
+  key: "Échap",
+  pad: ["B"],
+  label: "pause.hint.resume",
+};
 const TABS_HINT: PauseHint = {
   key: "Tab",
   pad: ["LB", "RB"],
-  label: "Onglets",
+  label: "pause.hint.tabs",
 };
 
 /** Each tab's keys (design/roam-riders.pen, the « Aides » under each screen) */
 const PAUSE_HINTS: Record<PauseTabId, PauseHint[]> = {
   map: [
-    { key: "↵", pad: ["A"], label: "Voyage rapide" },
-    { key: "C", pad: ["Y"], label: "Centrer sur moi" },
+    { key: "↵", pad: ["A"], label: "pause.hint.travel" },
+    { key: "C", pad: ["Y"], label: "pause.hint.center" },
     RESUME,
   ],
   challenges: [
-    { key: "↵", pad: ["A"], label: "Voyage rapide" },
-    { key: "C", pad: ["Y"], label: "Suivre ce défi" },
-    { key: "← →", pad: [], label: "Région" },
+    { key: "↵", pad: ["A"], label: "pause.hint.travel" },
+    { key: "C", pad: ["Y"], label: "pause.hint.follow" },
+    { key: "← →", pad: [], label: "pause.hint.region" },
     RESUME,
   ],
   carnet: [
-    { key: "↵", pad: ["A"], label: "Ouvrir" },
-    { key: "F", pad: ["X"], label: "Lieux / animaux" },
+    { key: "↵", pad: ["A"], label: "pause.hint.open" },
+    { key: "F", pad: ["X"], label: "pause.hint.placesAnimals" },
     RESUME,
   ],
   garage: [
     TABS_HINT,
-    { key: "C", pad: ["Y"], label: "Aléatoire" },
-    { key: "Q E", pad: [], label: "Tourner" },
+    { key: "C", pad: ["Y"], label: "pause.hint.random" },
+    { key: "Q E", pad: [], label: "pause.hint.turn" },
     RESUME,
   ],
-  online: [{ key: "↵", pad: ["A"], label: "Choisir" }, TABS_HINT, RESUME],
-  options: [{ key: "↵", pad: ["A"], label: "Changer" }, TABS_HINT, RESUME],
+  online: [
+    { key: "↵", pad: ["A"], label: "pause.hint.choose" },
+    TABS_HINT,
+    RESUME,
+  ],
+  options: [
+    { key: "↵", pad: ["A"], label: "pause.hint.change" },
+    TABS_HINT,
+    RESUME,
+  ],
 };
 
 /** Options → Aide: its list, a card open (design/roam-riders.pen, « 8 · Aide ») */
 const HELP_HINTS: Record<"list" | "card", PauseHint[]> = {
   list: [
-    { key: "↵", pad: ["A"], label: "Ouvrir" },
-    { key: "F", pad: ["X"], label: "Objets / astuces" },
+    { key: "↵", pad: ["A"], label: "pause.hint.open" },
+    { key: "F", pad: ["X"], label: "pause.hint.itemsTips" },
     TABS_HINT,
     RESUME,
   ],
   card: [
-    { key: "↵", pad: ["A"], label: "Suivant" },
+    { key: "↵", pad: ["A"], label: "pause.hint.next" },
     TABS_HINT,
-    { key: "Échap", pad: ["B"], label: "Retour" },
+    { key: "Échap", pad: ["B"], label: "pause.hint.back" },
   ],
 };
 
 /** A notebook's page open */
 const CARNET_PAGE_HINTS: PauseHint[] = [
-  { key: "Échap", pad: ["B"], label: "Retour au carnet" },
-  { key: "← →", pad: [], label: "Fiche précédente / suivante" },
-  { key: "↵", pad: ["A"], label: "Voir sur la carte" },
-  { key: "V", pad: [], label: "Voyage rapide" },
+  { key: "Échap", pad: ["B"], label: "pause.hint.backToCarnet" },
+  { key: "← →", pad: [], label: "pause.hint.prevNext" },
+  { key: "↵", pad: ["A"], label: "pause.hint.showOnMap" },
+  { key: "V", pad: [], label: "pause.hint.travel" },
 ];
 
 /**
@@ -139,10 +158,15 @@ const CARNET_PAGE_HINTS: PauseHint[] = [
     ChallengesPanelComponent,
     MapSideComponent,
   ],
-  host: { role: "dialog", "aria-modal": "true", "aria-label": "Pause" },
+  host: {
+    role: "dialog",
+    "aria-modal": "true",
+    "[attr.aria-label]": "i18n.t('pause.title')",
+  },
 })
 export class HubPauseComponent implements OnDestroy {
   private readonly sfx = inject(MenuSfxService);
+  protected readonly i18n = inject(I18nService);
   private readonly maps = inject(HubMapService);
   readonly carnet = inject(CarnetService);
   readonly multi = inject(MultiService);
@@ -203,7 +227,9 @@ export class HubPauseComponent implements OnDestroy {
   });
 
   /** The tab's keys: the garage's from its board (its effects' window: theirs alone) */
-  private tabHints(): PauseHint[] {
+  private tabHints(): ShownHint[] {
+    const shown = (list: PauseHint[]): ShownHint[] =>
+      list.map((hint) => ({ ...hint, label: this.i18n.t(hint.label) }));
     const garage = this.tab() === "garage" ? this.garage() : undefined;
     if (garage) {
       if (garage.effectsOpen()) {
@@ -211,23 +237,31 @@ export class HubPauseComponent implements OnDestroy {
       }
       // (the pilot: Escape resumes; the vehicle: Escape back to the pilot, Enter resumes)
       return garage.row() === "pilot"
-        ? [...garage.hints(), TABS_HINT, RESUME]
+        ? [...garage.hints(), ...shown([TABS_HINT, RESUME])]
         : [
             ...garage.hints(),
-            ...(garage.row() === "custom"
-              ? []
-              : [{ key: "↵", pad: ["A"], label: "Reprendre" } as PauseHint]),
-            TABS_HINT,
+            ...shown([
+              ...(garage.row() === "custom"
+                ? []
+                : [
+                    {
+                      key: "↵",
+                      pad: ["A"],
+                      label: "pause.hint.resume",
+                    } as PauseHint,
+                  ]),
+              TABS_HINT,
+            ]),
           ];
     }
     if (this.tab() === "carnet" && this.carnet.openId()) {
-      return CARNET_PAGE_HINTS;
+      return shown(CARNET_PAGE_HINTS);
     }
     const help = this.tab() === "options" ? this.options()?.help() : undefined;
     if (help) {
-      return HELP_HINTS[help.hints()];
+      return shown(HELP_HINTS[help.hints()]);
     }
-    return PAUSE_HINTS[this.tab()];
+    return shown(PAUSE_HINTS[this.tab()]);
   }
 
   /** The online tab's badge: the party's size */

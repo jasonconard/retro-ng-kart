@@ -6,6 +6,15 @@ import {
   input,
 } from "@angular/core";
 import { GamepadService } from "../../engine/services/gamepad.service";
+import { I18nService } from "../i18n/i18n.service";
+
+/** The keys named in French, their English name (« Échap » → « Esc ») */
+const EN_KEYS: Record<string, string> = {
+  Échap: "Esc",
+  Entrée: "Enter",
+  Espace: "Space",
+  Maj: "Shift",
+};
 
 /** A pad's button, drawn: the face buttons, the shoulders, Start, Select, the cross */
 export type PadGlyph =
@@ -116,10 +125,13 @@ export function padGlyph(key: string): PadGlyph | null {
   },
 })
 export class PadButtonComponent {
+  private readonly i18n = inject(I18nService);
   readonly glyph = input.required<PadGlyph>();
   readonly label = computed(() => {
     const glyph = this.glyph();
-    return glyph === "cross" ? "Croix directionnelle" : `Bouton ${glyph}`;
+    return glyph === "cross"
+      ? this.i18n.t("pad.cross")
+      : this.i18n.t("pad.button", { glyph });
   });
 }
 
@@ -135,14 +147,21 @@ export class PadButtonComponent {
     @if (pad(); as glyph) {
       <app-pad-button [glyph]="glyph" />
     } @else {
-      <kbd>{{ key() }}</kbd>
+      <kbd>{{ shown() }}</kbd>
     }
   `,
   host: { style: "display: contents" },
 })
 export class KeyCapComponent {
   private gamepad = inject(GamepadService);
+  private readonly i18n = inject(I18nService);
   readonly key = input.required<string>();
+  /** The key's name in the game's language */
+  readonly shown = computed(() =>
+    this.i18n.language() === "en"
+      ? (EN_KEYS[this.key()] ?? this.key())
+      : this.key()
+  );
   readonly pad = computed(() =>
     this.gamepad.active() ? padGlyph(this.key()) : null
   );

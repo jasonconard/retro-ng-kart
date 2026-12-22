@@ -48,11 +48,16 @@ import {
 import {
   EN_CHOICES,
   EN_GROUPS,
+  EN_KEY_ACTIONS,
   EN_ROWS,
   EN_SECTIONS,
   EN_SUBS,
 } from "./settings-rows-en";
-import { I18nService } from "../../shared/i18n/i18n.service";
+import {
+  I18nService,
+  TextKey,
+  TranslatePipe,
+} from "../../shared/i18n/i18n.service";
 
 /** A settings' line in English (its name, subtitle, group, choices) */
 function englishRow(row: SettingRow): SettingRow {
@@ -83,7 +88,12 @@ const STARS_PER_WORLD = 27;
   selector: "app-settings",
   templateUrl: "./settings.component.html",
   styleUrls: ["./settings.component.scss"],
-  imports: [MenuScreenComponent, IconComponent, PadHelpComponent],
+  imports: [
+    MenuScreenComponent,
+    IconComponent,
+    PadHelpComponent,
+    TranslatePipe,
+  ],
   host: {
     "(document:keydown)": "onKeydown($event)",
   },
@@ -114,7 +124,15 @@ export class SettingsComponent implements OnDestroy {
       ? SECTIONS.map((s) => ({ ...s, ...EN_SECTIONS[s.id] }))
       : SECTIONS
   );
-  readonly keyMap = KEY_MAP;
+  /** The keyboard's keys, in the game's language */
+  readonly keyMap = computed(() =>
+    this.english()
+      ? KEY_MAP.map((line) => ({
+          action: EN_KEY_ACTIONS[line.action] ?? line.action,
+          keys: line.keys.map((key) => EN_KEY_ACTIONS[key] ?? key),
+        }))
+      : KEY_MAP
+  );
   readonly notches = Array.from({ length: 10 }, (_, i) => i);
   readonly settings = this.settingsService.settings;
   readonly section = signal<SectionId>("sound");
@@ -166,20 +184,47 @@ export class SettingsComponent implements OnDestroy {
     };
   });
 
-  readonly keys = computed(() =>
-    this.section() === "data"
+  /** The three progress cards (Données) */
+  readonly statCards = computed(() => [
+    {
+      icon: "star",
+      name: "set.statChallenges" as TextKey,
+      unit: "set.statStars" as TextKey,
+      gold: true,
+      data: this.stars(),
+    },
+    {
+      icon: "trophy",
+      name: "set.statCups" as TextKey,
+      unit: "set.statWins" as TextKey,
+      gold: false,
+      data: this.cupWins(),
+    },
+    {
+      icon: "wrench",
+      name: "set.statGarage" as TextKey,
+      unit: "set.statParts" as TextKey,
+      gold: false,
+      data: this.parts(),
+    },
+  ]);
+
+  readonly keys = computed(() => {
+    const t = (key: TextKey) => this.i18n.t(key);
+    // (the key « Échap » keeps its name: the key cap draws it, « Esc » in English)
+    return this.section() === "data"
       ? [
-          { key: "Tab", label: "Rubrique" },
-          { key: "Échap", label: "Retour" },
+          { key: "Tab", label: t("set.hint.section") },
+          { key: "Échap", label: t("set.hint.back") },
         ]
       : [
-          { key: "↑ ↓", label: "Choisir" },
-          { key: "← →", label: "Régler" },
-          { key: "Tab", label: "Rubrique" },
-          { key: "M", label: "Couper le son" },
-          { key: "Échap", label: "Retour" },
-        ]
-  );
+          { key: "↑ ↓", label: t("set.hint.choose") },
+          { key: "← →", label: t("set.hint.adjust") },
+          { key: "Tab", label: t("set.hint.section") },
+          { key: "M", label: t("set.hint.mute") },
+          { key: "Échap", label: t("set.hint.back") },
+        ];
+  });
 
   ngOnDestroy(): void {
     this.stopMusic();
@@ -317,7 +362,7 @@ export class SettingsComponent implements OnDestroy {
   /** The progress and the settings in a file */
   exportSave() {
     this.saves.exportSave();
-    this.notice.set("Sauvegarde exportée.");
+    this.notice.set(this.i18n.t("set.exported"));
   }
 
   /** A save file chosen: the progress and the settings replaced */
@@ -329,8 +374,8 @@ export class SettingsComponent implements OnDestroy {
     }
     this.notice.set(
       (await this.saves.importSave(file))
-        ? "Sauvegarde chargée."
-        : "Ce fichier n'est pas une sauvegarde Roam Riders."
+        ? this.i18n.t("set.imported")
+        : this.i18n.t("set.notASave")
     );
   }
 
@@ -347,13 +392,13 @@ export class SettingsComponent implements OnDestroy {
       this.saves.reset(target);
     }
     this.confirming.set(null);
-    this.notice.set("Progression réinitialisée.");
+    this.notice.set(this.i18n.t("set.resetDone"));
   }
 
-  readonly resetLabels: Record<ResetTarget, string> = {
-    challenges: "les étoiles et les temps des défis",
-    cups: "les résultats des coupes",
-    all: "toute la progression (défis, coupes, carnet de l'île, boss, permis ; le prélude recommence)",
+  readonly resetLabels: Record<ResetTarget, TextKey> = {
+    challenges: "set.resetWhat.challenges",
+    cups: "set.resetWhat.cups",
+    all: "set.resetWhat.all",
   };
 
   // ---- Navigation ----
