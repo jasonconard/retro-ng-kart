@@ -38,6 +38,13 @@ import { withoutSmallPieces } from "./hub-far-pieces";
 import { LAMP, LAMP_IDS, litByHub } from "./hub-light";
 import { hubNodes } from "./hub-node-materials";
 import {
+  CITY,
+  CityKit,
+  cityPropParts,
+  homePropParts,
+  shopPropParts,
+} from "./props/city-shops";
+import {
   GRAIN_ALONG_MATERIALS,
   MATERIAL,
   withMaterialGrain,
@@ -1060,20 +1067,23 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
     b.tri([-ex, -ey, eave], [-ex, ey, eave], [-rx, 0, top], THATCH_DARK);
     b.prism([-rx, 0, top], [rx, 0, top], 0.9, 0.9, 4, THATCH_DARK);
     // The door, the windows, a flower box
-    panel(b, 12, 10, "front", 1, 4, -1, 7.5, "#6e4a2c");
-    lampPanel(b, 0, 12, 10, "front", -7, 3.6, 3.5, 7, WINDOW_BLUE);
-    lampPanel(b, 1, 12, 10, "front", 7.5, 3.6, 3.5, 7, WINDOW_BLUE);
-    lampPanel(b, 2, 12, 10, "back", 0, 4, 3.5, 7, WINDOW_BLUE);
-    b.box([-7, 10.7, 2.2], 5, 1.4, 1.3, 0, "#7a4a2a");
+    // (à l'échelle : une porte ~8 px, de petites fenêtres sous le chaume)
+    panel(b, 12, 10, "front", 1, 2.2, -1, 4.1, "#6e4a2c");
+    lampPanel(b, 0, 12, 10, "front", -7, 2.2, 1.8, 4.3, WINDOW_BLUE);
+    lampPanel(b, 1, 12, 10, "front", 7.5, 2.2, 1.8, 4.3, WINDOW_BLUE);
+    lampPanel(b, 2, 12, 10, "back", 0, 2.2, 1.8, 4.3, WINDOW_BLUE);
+    lampPanel(b, 3, 12, 10, "front", -3, 1.8, 6.2, 7.9, WINDOW_BLUE);
+    lampPanel(b, 4, 12, 10, "front", 5, 1.8, 6.2, 7.9, WINDOW_BLUE);
+    b.box([-7, 10.4, 0.9], 3, 0.8, 0.8, 0, "#7a4a2a");
     for (const [x, color] of [
-      [-8.6, "#e8437a"],
+      [-7.9, "#e8437a"],
       [-7, "#ffd23f"],
-      [-5.4, "#b06ae0"],
+      [-6.1, "#b06ae0"],
     ] as [number, string][]) {
       b.tri(
-        [x - 0.8, 10.7, 3.4],
-        [x + 0.8, 10.7, 3.4],
-        [x, 11.2, 4.6],
+        [x - 0.45, 10.4, 1.6],
+        [x + 0.45, 10.4, 1.6],
+        [x, 10.7, 2.3],
         color,
         true
       );
@@ -1114,11 +1124,12 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
       panel(b, 18, 13, "front", u, 1.2, -1, 14, TRIM);
     }
     panel(b, 18, 13, "front", 0, 36, 13.4, 14.4, TRIM);
-    panel(b, 18, 13, "front", 0, 16, -1, 12, TRIM);
-    panel(b, 18, 13, "front", 0, 14, -1, 11, "#8f2a22", false, 0.35);
-    for (const x0 of [-7, 0]) {
-      diagonal(b, [x0, 13.45, -0.5], [x0 + 7, 13.45, 10.5], 0.6, TRIM);
-      diagonal(b, [x0 + 7, 13.45, -0.5], [x0, 13.45, 10.5], 0.6, TRIM);
+    // (une porte de grange ~15 px : une charrette de foin)
+    panel(b, 18, 13, "front", 0, 11.4, -1, 8.2, TRIM);
+    panel(b, 18, 13, "front", 0, 10, -1, 7.5, "#8f2a22", false, 0.35);
+    for (const x0 of [-5, 0]) {
+      diagonal(b, [x0, 13.45, -0.3], [x0 + 5, 13.45, 7.1], 0.5, TRIM);
+      diagonal(b, [x0 + 5, 13.45, -0.3], [x0, 13.45, 7.1], 0.5, TRIM);
     }
     panel(b, 18, 13, "front", 0, 6, 16, 21, TRIM);
     panel(b, 18, 13, "front", 0, 4.4, 16.6, 20.4, "#5a1c16", false, 0.35);
@@ -1218,10 +1229,10 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
     const front = Math.cos(Math.PI / 8);
     quad(
       b,
-      [-1.8, 9 * front + 0.2, -1],
-      [1.8, 9 * front + 0.2, -1],
-      [1.8, 9 * front + 0.2, 5.5],
-      [-1.8, 9 * front + 0.2, 5.5],
+      [-1.2, 9 * front + 0.2, -1],
+      [1.2, 9 * front + 0.2, -1],
+      [1.2, 9 * front + 0.2, 4],
+      [-1.2, 9 * front + 0.2, 4],
       WOOD_DARK
     );
     for (const [z0, z1] of [
@@ -1305,11 +1316,11 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
    */
   fence: (b) => {
     for (const x of [-8, 8]) {
-      b.box([x, 0, 0], 1.4, 1.4, 7, 0, LOWPOLY_WOOD);
+      b.box([x, 0, 0], 1.1, 1.1, 4.9, 0, LOWPOLY_WOOD);
     }
     // (no ends: they are inside the posts, 3f)
-    for (const z of [3, 5.6]) {
-      const [z0, z1] = [z - 0.45, z + 0.45];
+    for (const z of [2.1, 3.9]) {
+      const [z0, z1] = [z - 0.35, z + 0.35];
       for (const [p0, p1, p2, p3] of [
         [
           [-8, -0.35, z0],
@@ -2283,6 +2294,12 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
    * rotondes, les platanes, le mobilier, la galerie marchande, le restaurant : PARTS,
    * ses variantes, un maillage chacune (parisPropParts, SPLIT_VARIANTS) */
   parisprop: () => undefined,
+  /** La ville vivante (city_life.py, props/city-shops.ts) : les commerces, les immeubles
+   * et les voitures garées, les lieux (école, caserne, marché, terrain de basket,
+   * chantier) : PARTS, leurs variantes, un maillage chacune (SPLIT_VARIANTS) */
+  shopprop: () => undefined,
+  homeprop: () => undefined,
+  cityprop: () => undefined,
   // ---- The talking characters (tools/hub/npcs.py, hub-talk.ts) ----
   /** Vieux Brumaire, the sakura hills' old villager: straw hat, white beard, blue
    * tunic, his staff (~9.6 high): villager() */
@@ -6052,7 +6069,7 @@ function lighthouse(b: LowPolyBuilder) {
   // The door, two small windows up the tower (in the white bands)
   const face = (z: number) => radius(z) * Math.cos(Math.PI / sides) + 0.2;
   for (const [w, za, zb, color] of [
-    [1.8, 3, 9.5, WOOD_DARK],
+    [1.3, 3, 8, WOOD_DARK],
     [1, 19, 22.5, WINDOW_DARK],
     [1, 33, 36.5, WINDOW_DARK],
   ] as [number, number, number, string][]) {
@@ -6546,7 +6563,7 @@ function chalet(b: LowPolyBuilder) {
   panel(b, hx, hy, "front", 0, 3.4, 13, 18.5, LIT_WARM, true);
   panel(b, hx, hy, "front", 0, 4.4, 18.5, 19.2, WOOD_DARK);
   // The ground floor: the door, windows with shutters and flower boxes
-  panel(b, hx, hy, "front", 5, 3.6, -1, 6.8, WOOD_DARK, false, 0.3);
+  panel(b, hx, hy, "front", 5, 2.4, -1, 4.9, WOOD_DARK, false, 0.3);
   const windows: [Side, number][] = [
     ["front", -4.5],
     ["back", -3.5],
@@ -6557,17 +6574,19 @@ function chalet(b: LowPolyBuilder) {
     ["right", 3],
   ];
   windows.forEach(([side, u], k) => {
-    lampPanel(b, k, hx, hy, side, u, 3, 3.6, 7.4, WINDOW_BLUE, 0.3);
-    for (const v of [-2.3, 2.3]) {
-      panel(b, hx, hy, side, u + v, 1.5, 3.4, 7.6, CHALET_SHUTTER, false, 0.4);
+    // (à l'échelle : deux étages de petites fenêtres sous le balcon)
+    lampPanel(b, k, hx, hy, side, u, 2, 2.4, 5, WINDOW_BLUE, 0.3);
+    for (const v of [-1.5, 1.5]) {
+      panel(b, hx, hy, side, u + v, 0.9, 2.3, 5.1, CHALET_SHUTTER, false, 0.4);
     }
+    lampPanel(b, k + 7, hx, hy, side, u, 2, 8.6, 10.8, WINDOW_BLUE, 0.3);
   });
-  b.box([-4.5, hy + 0.9, 2.3], 3.6, 1.3, 1.1, 0, WOOD_DARK);
-  for (const x of [-5.6, -4.5, -3.4]) {
+  b.box([-4.5, hy + 0.7, 1.6], 2.4, 0.9, 0.7, 0, WOOD_DARK);
+  for (const x of [-5.2, -4.5, -3.8]) {
     b.tri(
-      [x - 0.7, hy + 0.9, 3.3],
-      [x + 0.7, hy + 0.9, 3.3],
-      [x, hy + 1.3, 4.4],
+      [x - 0.4, hy + 0.7, 2.2],
+      [x + 0.4, hy + 0.7, 2.2],
+      [x, hy + 1, 2.9],
       GERANIUM,
       true
     );
@@ -9023,40 +9042,38 @@ function house(
   b.prism([-hx - 1.2, 0, top], [hx + 1.2, 0, top], 0.7, 0.7, 4, colors.ridge);
   b.box([8, -5, 15], 3, 3, 12, 0, "#9a5a46");
   // The door, its step; the windows, their shutters
-  panel(b, hx, hy, "front", 0, 4.4, -1, 8.5, colors.door);
-  b.box([0, 12.9, -3], 6, 1.8, 3.6, 0, "#a5a093");
-  for (const u of [-8.5, 8.5]) {
-    lampPanel(b, u < 0 ? 0 : 1, hx, hy, "front", u, 4, 4.5, 9.5, WINDOW_BLUE);
-    panel(
-      b,
-      hx,
-      hy,
-      "front",
-      u - 3,
-      1.6,
-      4.5,
-      9.5,
-      colors.shutters,
-      false,
-      0.3
-    );
-    panel(
-      b,
-      hx,
-      hy,
-      "front",
-      u + 3,
-      1.6,
-      4.5,
-      9.5,
-      colors.shutters,
-      false,
-      0.3
-    );
-    lampPanel(b, u < 0 ? 2 : 3, hx, hy, "back", u, 4, 4.5, 9.5, WINDOW_BLUE);
+  // (à l'échelle : une porte ~8,5 px, deux étages de fenêtres dans ses murs)
+  panel(b, hx, hy, "front", 0, 2.4, -1, 4.2, colors.door);
+  b.box([0, 12.7, -3], 3.6, 1.4, 3.3, 0, "#a5a093");
+  let id = 0;
+  for (const [z0, z1, across] of [
+    [1.6, 4.4, [-8, 8]],
+    [7.4, 10.2, [-8, 0, 8]],
+  ] as [number, number, number[]][]) {
+    for (const u of across) {
+      lampPanel(b, id++, hx, hy, "front", u, 2.4, z0, z1, WINDOW_BLUE);
+      for (const v of [-1.75, 1.75]) {
+        panel(
+          b,
+          hx,
+          hy,
+          "front",
+          u + v,
+          0.9,
+          z0,
+          z1,
+          colors.shutters,
+          false,
+          0.3
+        );
+      }
+    }
+    for (const u of [-8, 8]) {
+      lampPanel(b, id++, hx, hy, "back", u, 2.4, z0, z1, WINDOW_BLUE);
+    }
+    lampPanel(b, id++, hx, hy, "left", 0, 2.4, z0, z1, WINDOW_BLUE);
+    lampPanel(b, id++, hx, hy, "right", 0, 2.4, z0, z1, WINDOW_BLUE);
   }
-  lampPanel(b, 4, hx, hy, "left", 0, 4, 4.5, 9.5, WINDOW_BLUE);
-  lampPanel(b, 5, hx, hy, "right", 0, 4, 4.5, 9.5, WINDOW_BLUE);
 }
 
 // ---- The indoor races' buildings at their sites (race_buildings.py) ----
@@ -9105,6 +9122,9 @@ function glowBox(
   quad(b, [x0, y0, z0], [x0, y1, z0], [x0, y1, z1], [x0, y0, z1], color, true);
   quad(b, [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1], color, true);
 }
+
+/** The city's models' tools (props/city-shops.ts) */
+const CITY_KIT: CityKit = { quad, panel, lampPanel, awning, glowBox };
 
 /** An upright drum at (x, y): its radius from r0 (z0) to r1 (z1), its top closed */
 function drum(
@@ -10368,8 +10388,8 @@ function watermill(b: LowPolyBuilder) {
     );
   }
   lampPanel(b, 4, hx, hy, "back", 6, 2.4, 3, 5.6, WINDOW_DARK);
-  panel(b, hx, hy, "left", -2, 4, -1, 6.5, WOOD_DARK);
-  panel(b, hx, hy, "left", -2, 4.8, 6.5, 7.1, MILL_STONE_DARK, false, 0.4);
+  panel(b, hx, hy, "left", -2, 2.8, -1, 5.2, WOOD_DARK);
+  panel(b, hx, hy, "left", -2, 3.4, 5.2, 5.8, MILL_STONE_DARK, false, 0.4);
   // (the roof: its ridge along x, the gables plastered, a chimney)
   roof(
     b,
@@ -17036,6 +17056,9 @@ const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   mineprop: (b, part) => minePropParts(b, part),
   villeprop: (b, part) => villePropParts(b, part),
   parisprop: (b, part) => parisPropParts(b, part),
+  shopprop: (b, part) => shopPropParts(b, part, CITY_KIT),
+  homeprop: (b, part) => homePropParts(b, part, CITY_KIT),
+  cityprop: (b, part) => cityPropParts(b, part, CITY_KIT),
   potager: potagerParts,
 };
 
@@ -17377,6 +17400,24 @@ const FAR_MODELS: Record<
   parisprop: {
     model: () => undefined,
     parts: (b, part) => parisPropParts(b, part, true),
+  },
+  // (la ville : les commerces, le modèle de leur famille de murs ; les
+  // immeubles, une bande de fenêtres par étage ; les lieux ; les voitures pas dessinées ;
+  // plus tôt que les autres : ils sont des centaines)
+  shopprop: {
+    model: () => undefined,
+    parts: (b, part) => shopPropParts(b, part, CITY_KIT, true),
+    from: 240,
+  },
+  homeprop: {
+    model: () => undefined,
+    parts: (b, part) => homePropParts(b, part, CITY_KIT, true),
+    from: 240,
+  },
+  cityprop: {
+    model: () => undefined,
+    parts: (b, part) => cityPropParts(b, part, CITY_KIT, true),
+    from: 300,
   },
   castlekeep: {
     model: () => undefined,
@@ -18551,7 +18592,7 @@ function farChalet(b: LowPolyBuilder) {
   b.box([0, hy + 1.7, 12.2], 18, 3.4, 0.8, 0, WOOD_DARK);
   b.box([0, hy + 3.2, 13], 18, 0.7, 3.4, 0, WOOD_LIGHT);
   panel(b, hx, hy, "front", 0, 3.4, 13, 18.5, LIT_WARM, true);
-  panel(b, hx, hy, "front", 5, 3.6, -1, 6.8, WOOD_DARK, false, 0.3);
+  panel(b, hx, hy, "front", 5, 2.4, -1, 4.9, WOOD_DARK, false, 0.3);
   const windows: [Side, number][] = [
     ["front", -4.5],
     ["back", -3.5],
@@ -18562,8 +18603,9 @@ function farChalet(b: LowPolyBuilder) {
     ["right", 3],
   ];
   windows.forEach(([side, u], k) => {
-    panel(b, hx, hy, side, u, 6.1, 3.4, 7.6, CHALET_SHUTTER, false, 0.3);
-    lampPanel(b, k, hx, hy, side, u, 3, 3.6, 7.4, WINDOW_BLUE, 0.4);
+    panel(b, hx, hy, side, u, 3.9, 2.3, 5.1, CHALET_SHUTTER, false, 0.3);
+    lampPanel(b, k, hx, hy, side, u, 2, 2.4, 5, WINDOW_BLUE, 0.4);
+    lampPanel(b, k + 7, hx, hy, side, u, 2, 8.6, 10.8, WINDOW_BLUE, 0.3);
   });
   b.box([-5, -3.5, 17], 2.8, 2.8, 14.8, 0, STONE_GREY);
   b.box([hx + 1.2, -3, -1], 2, 9, 6, 0, WOOD_CUT);
@@ -19455,12 +19497,20 @@ const AUTO_FAR: Record<string, number> = {
  * stay in one mesh, a draw call each
  */
 const FAR_SPLIT_FROM = 400;
+/**
+ * ...or whatever its poorer model's weight, the types with hundreds of instances (the
+ * city's shops and homes: ~1 800 of them, 250 to 300 triangles in all, ~25 to 45 each)
+ */
+const FAR_SPLIT_ALWAYS = new Set(["shopprop", "homeprop"]);
 const farSplitCache = new Map<string, boolean>();
 
 /** A type's poorer model drawn afar in one mesh per variant (FAR_SPLIT_FROM) */
 export function farSplits(type: string, lighter = false): boolean {
   if (!SPLIT_VARIANTS[type] || !hasFarModel(type, lighter)) {
     return false;
+  }
+  if (FAR_SPLIT_ALWAYS.has(type)) {
+    return true;
   }
   const key = `${type}:${lighter}`;
   let splits = farSplitCache.get(key);
@@ -19934,6 +19984,9 @@ function bird(b: LowPolyBuilder, part: FaunaPart, k: number) {
   });
 }
 
+/** La taille des oiseaux du vol (leur modèle réduit, pas leur ronde) */
+const BIRD_SIZE = 0.5;
+
 /** A butterfly facing +x: its thin body, its fore- and hind wings */
 function butterfly(b: LowPolyBuilder, part: FaunaPart, k: number) {
   // (small: a wingspan of about 3 model units)
@@ -20068,9 +20121,12 @@ const FAUNA: Record<
   birds: {
     reach: 150,
     build: (b, part) => {
+      const from = b.vertexCount;
       for (let k = 0; k < 5; k++) {
         bird(b, part, k);
       }
+      // (à l'échelle, leur vol inchangé : une envergure ~8 px, ~2 m)
+      b.resize(from, BIRD_SIZE);
     },
     motion: /* motion */ `
       float hubCount = 3.0 + floor(fract(hubSeed * 5.31) * 2.99);
@@ -24550,6 +24606,10 @@ export const SPLIT_VARIANTS: Record<string, readonly number[]> = {
   // (Retro City, la Visite Urbaine : chaque pièce sa hauteur)
   villeprop: Object.values(VILLE.bits),
   parisprop: Object.values(PARIS.bits),
+  // (la ville : chaque commerce, chaque immeuble, chaque lieu sa hauteur)
+  shopprop: Object.values(CITY.shops),
+  homeprop: Object.values(CITY.homes),
+  cityprop: Object.values(CITY.places),
   // (the hot springs' steam, highlands_west.py: its own meshes, not run by each of
   // Gorge rouage's plumes; LOOSE_VARIANTS)
   gorgesteam: [
@@ -26959,13 +27019,13 @@ function worksTower(b: LowPolyBuilder) {
   const face = 9.4 * Math.cos(Math.PI / 8) - 0.3;
   quad(
     b,
-    [-2.2, face, -1],
-    [2.2, face, -1],
-    [2.2, face - 0.3, 7.5],
-    [-2.2, face - 0.3, 7.5],
+    [-1.4, face, -1],
+    [1.4, face, -1],
+    [1.4, face - 0.2, 4.8],
+    [-1.4, face - 0.2, 4.8],
     WORKS_WOOD_DARK
   );
-  worksGlow(b, [0, face + 0.4, 8.6], 1.5, 1.5, 1.7);
+  worksGlow(b, [0, face + 0.4, 5.8], 1.1, 1.1, 1.3);
   const tank = 7.4 * Math.cos(Math.PI / 8) + 0.2;
   for (const [k, z] of [
     [0, 27],
@@ -28623,7 +28683,7 @@ function houseTower(b: LowPolyBuilder) {
   const half = 6.2;
   b.box([0, 0, -2], 11, 11, base + 2, 0, HOUSE_STONE);
   b.box([0, 0, base - 0.8], 11.8, 11.8, 0.8, 0, HOUSE_STONE_DARK);
-  panel(b, 5.5, 5.5, "front", -2, 3, -1, 6, HOUSE_TIMBER, false, 0.3);
+  panel(b, 5.5, 5.5, "front", -2, 2.4, -1, 5, HOUSE_TIMBER, false, 0.3);
   lampPanel(b, 0, 5.5, 5.5, "front", 2.4, 1.8, 6, 9, HOUSE_GLASS, 0.3);
   b.box([0, 0, base], half * 2, half * 2, top - base, 0, HOUSE_PLASTER);
   for (const [x, y] of [
@@ -34464,6 +34524,8 @@ export function trapFigure(kind: string): BufferGeometry | null {
   }
   const b = new LowPolyBuilder(() => 0, 43);
   palaisWaiter(b);
+  // (à la taille des autres serveurs, posés à 62 % : world_scale.json)
+  b.resize(0, 0.62);
   return b.mesh()?.geometry ?? null;
 }
 

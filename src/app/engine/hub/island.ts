@@ -4,6 +4,7 @@ import { PLATFORM_STEP, PlatformSet } from "./hub-platforms";
 import type { IslandDeck, IslandPlatform } from "./hub-platforms";
 import { StreetSet } from "./hub-streets";
 import type { IslandTunnel } from "./hub-tunnels";
+import { CITY_SOLIDS } from "./props/city-shops";
 
 /**
  * An island of the hub, as tools/hub/island1_map.py exports it: a grid of points every
@@ -139,6 +140,8 @@ export interface IslandStation {
   loop: [number, number, number, number, number];
   /** Les anneaux de boost (hub-rings.ts) */
   rings: [number, number, number, number, number, string][];
+  /** Les planches de vitesse (x, y, sens, hauteurs derrière et devant : hub-boost.ts) */
+  boosts?: [number, number, number, number, number][];
 }
 
 /**
@@ -1180,6 +1183,10 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   // (Retro City, la Visite Urbaine : leurs pièces, SOLID_VARIANTS ; rien par défaut)
   villeprop: 0,
   parisprop: 0,
+  // (la ville, props/city-shops.ts CITY_SOLIDS : leurs pièces, SOLID_VARIANTS)
+  shopprop: [17, 11],
+  homeprop: [17, 11],
+  cityprop: [28, 12],
   // (the hint steles by the roads: their plinth, hub-props.ts HINT_STELE)
   hintstele: [5.5, 2.5],
   // (Wukong's bamboo grove: its variants' own, SOLID_VARIANTS, the ruined shrine here)
@@ -1971,6 +1978,8 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
     ],
     2_097_152: [21, 21],
   },
+  // (la ville : ses commerces, ses immeubles, ses lieux)
+  ...CITY_SOLIDS,
   // (Wukong's bamboo grove, hub-props.ts BAMBOO_GROVE: a giant clump's canes, a
   // perch's cane (its root mound brushed by), the ruined shrine's plinth and steps, its
   // rubble's stump and drum; the young shoots and the garlands nothing (overhead), a

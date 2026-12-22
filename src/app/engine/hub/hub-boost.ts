@@ -115,6 +115,13 @@ export class HubBoostPads {
     scene.add(mesh);
   }
 
+  /** Drawn or not (la Station orbitale's: only with the station) */
+  set shown(shown: boolean) {
+    if (this.mesh) {
+      this.mesh.visible = shown;
+    }
+  }
+
   /** A physics step: the pad the kart drives onto (null: none, or still the same one) */
   tick(kart: BoostKart): BoostPad | null {
     if (kart.airborne) {

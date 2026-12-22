@@ -282,7 +282,7 @@ def site():
             "signName": SIGN_NAME}
 
 
-def station():
+def station(line):
     """island.json `station` : ce que hub-station.ts dessine et ce dont le jeu a besoin
     (px de carte, hauteurs absolues)"""
     tx, ty = P(*TELEPORTER)
@@ -308,6 +308,7 @@ def station():
         "loop": [*at("loop_in"), *at("loop_out"), LOOP_R],
         # (les anneaux de boost : hub-rings.ts, x, y, z du milieu, rayon, sens, couleur)
         "rings": rings(),
+        "boosts": boosts(line),
     }
 
 
@@ -317,6 +318,35 @@ RINGS = [(1550.0, 1060.0, RISE, -90.0), (1550.0, 960.0, RISE, -90.0),
          (1550.0, 860.0, RISE, -90.0), (1200.0, PLAZA_V, 0.0, 0.0)]
 RING_R = 34.0
 RING_UP = 20.0
+
+
+#: Les planches de vitesse (u, v, sens en degrés), sur les lignes droites, à côté de
+#: l'axe : 40 px de long, 28 px de large (hub-boost.ts), le tiers du tablier au plus ;
+#: la plate-forme après le départ, la ligne droite nord après les anneaux, la descente
+#: ouest
+BOOSTS = [(960.0, PLAZA_V - 26.0, 0.0), (1550.0 - 18.0, 690.0, -90.0),
+          (70.0 + 18.0, 1130.0, 90.0)]
+BOOST_LENGTH = 40.0
+
+
+def boosts(line):
+    """island.json `station.boosts` : [x, y, sens, hauteur derrière, devant], posées sur
+    le tablier (`line` : x, y, hauteur) ou la plate-forme"""
+    line = np.asarray(line, float)
+    out = []
+    for u, v, way in BOOSTS:
+        x, y = P(u, v)
+        a = math.radians(way)
+        ends = []
+        for d in (-BOOST_LENGTH / 2, BOOST_LENGTH / 2):
+            off = np.hypot(line[:, 0] - x - math.cos(a) * d,
+                           line[:, 1] - y - math.sin(a) * d)
+            k = int(np.argmin(off))
+            on_plaza = PLAZA_U[0] < u < PLAZA_U[1] and abs(v - PLAZA_V) < PLAZA_HALF
+            assert on_plaza or off[k] < HALF, "une planche hors du tablier"
+            ends.append(round(Z0 if on_plaza else float(line[k, 2]), 1))
+        out.append([round(x, 1), round(y, 1), way, *ends])
+    return out
 
 
 def rings():
@@ -373,7 +403,7 @@ def build(props, prop_types, hq, attrs, cell, height_unit, seed):
     print("station: (%d, %d)-(%d, %d) à %.0f px, tracé %.0f px, %d rubans" % (
         X0, Y0, X1, Y1, Z0, total, len(ribbon_ranges())))
     return {"props": props, "decks": decks, "platforms": platforms(), "site": site(),
-            "station": station()}
+            "station": station(decks[0]["line"])}
 
 
 # ---- La course (races.json) ----

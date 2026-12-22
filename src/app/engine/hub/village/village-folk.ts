@@ -45,7 +45,7 @@ export interface VillageFolk {
   linesEn: readonly string[];
 }
 
-/** Un adulte : ~7 px de haut (le kart et son pilote ≈ 5,5 px), un enfant */
+/** Un adulte : ~7 px de haut (3,5 px le mètre : tools/hub/world_scale.py), un enfant */
 export const ADULT = 0.74;
 export const CHILD = 0.5;
 
