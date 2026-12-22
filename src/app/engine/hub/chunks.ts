@@ -557,6 +557,47 @@ export class Chunks {
     this.ribbonMaterial.dispose();
   }
 
+  /**
+   * One small triangle of each of the ground's meshes (the terrain, a road's ribbon,
+   * the water), at (x, y) (map px), their geometries' attributes those of the chunks:
+   * added to the scene for the loading's compile, then taken away — a start where
+   * no chunk near has a road (the prelude's basin) has the ribbons' pipelines ready
+   * all the same, none made at once when the first road comes near (the iPad rule)
+   */
+  samples(x: number, y: number, h: number): Mesh[] {
+    const tri = (attributes: Record<string, number>) => {
+      const geometry = new BufferGeometry();
+      geometry.setAttribute(
+        "position",
+        new BufferAttribute(
+          new Float32Array([x, -y, h, x + 1, -y, h, x, -y - 1, h]),
+          3
+        )
+      );
+      for (const [name, size] of Object.entries(attributes)) {
+        geometry.setAttribute(
+          name,
+          new BufferAttribute(new Float32Array(3 * size), size)
+        );
+      }
+      geometry.computeBoundingSphere();
+      return geometry;
+    };
+    const meshes: Mesh[] = [
+      new Mesh(
+        tri({ color: 3, hubBiome: 1, hubPlain: 1, hubBank: 1, hubMix: 1 }),
+        this.material
+      ),
+      new Mesh(tri({ color: 3, hubBiome: 1 }), this.ribbonMaterial),
+    ];
+    if (this.waterMaterial) {
+      meshes.push(
+        new Mesh(tri({ hubShore: SHORE_STRIDE }), this.waterMaterial)
+      );
+    }
+    return meshes;
+  }
+
   // ---- Building a chunk ----
 
   /**

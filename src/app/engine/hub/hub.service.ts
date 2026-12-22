@@ -1434,6 +1434,16 @@ export class HubService implements HubDebugHost {
       if (!this.running) {
         return;
       }
+      // (one triangle of each of the ground's meshes, a road's ribbon among them,
+      // compiled with the rest even where none is near: the prelude's basin)
+      const groundSamples = this.chunks.samples(
+        spawn.x,
+        spawn.y,
+        island.heightAt(spawn.x, spawn.y)
+      );
+      for (const sample of groundSamples) {
+        this.scene.add(sample);
+      }
       this.compileScene((compile) =>
         this.props.compileAll(() =>
           this.shadows ? this.shadows.compileWith(compile) : compile()
@@ -1441,12 +1451,19 @@ export class HubService implements HubDebugHost {
       );
       // (compiled in the background, the loading screen waiting: its gauge filled
       // pipeline by pipeline)
-      if (this.compiling) {
-        await this.followCompile(this.compiling);
-        this.compiling = null;
-        if (!this.running) {
-          return;
+      try {
+        if (this.compiling) {
+          await this.followCompile(this.compiling);
+          this.compiling = null;
         }
+      } finally {
+        for (const sample of groundSamples) {
+          sample.removeFromParent();
+          sample.geometry.dispose();
+        }
+      }
+      if (!this.running) {
+        return;
       }
       this.perf.step("Miroir des découvertes");
       // (the discoveries' mirror drawn once now: its image and its resources made on
