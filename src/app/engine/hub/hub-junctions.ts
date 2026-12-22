@@ -143,6 +143,21 @@ export class RoadJunctions {
     );
   }
 
+  /** Le point de route (route, relevé) le plus proche, à un seau près ; null sinon */
+  nearest(x: number, y: number): [number, number] | null {
+    let best = Infinity;
+    let found: [number, number] | null = null;
+    this.around(x, y, (r, k, d) => {
+      const gap = d - this.roads[r].half;
+      if (gap < best) {
+        best = gap;
+        found = [r, k];
+      }
+      return false;
+    });
+    return found;
+  }
+
   /** The junctions whose centre is in a square (map px: its corner and size) */
   within(x0: number, y0: number, size: number): Junction[] {
     return this.junctions.filter(

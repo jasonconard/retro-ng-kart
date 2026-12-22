@@ -65,6 +65,7 @@ import { FAR_WATER } from "../hub-water";
 import { NO_BIOME } from "../island";
 import { GRAIN_ALONG } from "../../world/lowpoly";
 import { chainHubLit, flat, hubModel } from "./hub-lit.tsl";
+import { roadLook } from "./hub-road.tsl";
 import { styleWaterBands } from "./hub-style.tsl";
 import { hubUniforms } from "./hub-uniforms.tsl";
 import {
@@ -246,12 +247,24 @@ function groundAlbedo(mode: HubGroundMode, input: HubLitAlbedoIn) {
   const gOn = float(1).sub(glow).mul(hasBiome(biome)).toVar() as unknown as F;
   const uStyle = hubUniforms().style.uStyle as unknown as V4;
   if (mode === "road") {
+    const plain = albedo.mul(
+      float(1).add(gOn.mul(gM.x.sub(0.5).mul(0.1).add(gM.z.sub(0.5).mul(0.1))))
+    ) as unknown as V3;
+    // (le revêtement des routes de l'île : hub-road.tsl.ts)
+    const fine = g
+      .noise(rotate([0.6, -0.8, 0.8, 0.6], gP).mul(1 / 190))
+      .toVar() as unknown as V4;
+    const small = g.noise(gP.mul(1 / 83)).toVar() as unknown as V4;
     return {
-      albedo: albedo.mul(
-        float(1).add(
-          gOn.mul(gM.x.sub(0.5).mul(0.1).add(gM.z.sub(0.5).mul(0.1)))
-        )
-      ) as unknown as V3,
+      albedo: roadLook(
+        plain,
+        albedo,
+        g.color("uGroundBase", slot(biome)),
+        world,
+        fine,
+        gM,
+        small
+      ),
     };
   }
   const far = mode === "far";
