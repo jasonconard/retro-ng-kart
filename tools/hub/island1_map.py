@@ -4615,7 +4615,7 @@ def export(data, out_dir, holes=()):
         # (les abords d'un site de course où le HUD affiche son nom plutôt que celui du
         # biome : la rampe de l'entrée du labo, « Labo Toxique » et pas « Ville » ;
         # hub.service.ts zoneName)
-        "siteBoxes": [toxic_lab.entrance_box()],
+        "siteBoxes": [toxic_lab.entrance_box(), crystal_mine.entrance_box()],
         "seaPassages": [pre["passage"]],
         "lavaTints": [toxic_lab.lava_tint()],
         # (les cavernes sous terre : le soleil n'y entre pas, leurs lanternes les
@@ -4681,6 +4681,7 @@ def export(data, out_dir, holes=()):
                          toxic_lab.group(hq * HEIGHT_UNIT, CELL),
                          # (le Vaisseau alien : son rayon tracteur et sa descente)
                          alien_mothership.group(hq * HEIGHT_UNIT, CELL),
+                         alien_mothership.dangers(),
                          # (la Station orbitale : son téléporteur de retour, ses
                          # rubans)
                          orbital_station.group(alien_mothership.teleporter_back())])

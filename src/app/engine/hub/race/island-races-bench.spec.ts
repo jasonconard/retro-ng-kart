@@ -7,9 +7,11 @@ import { MoveAction, Racer, RotateDirection } from "../../models/racer";
 import { Difficulty, GameMode, Rules } from "../../models/rules";
 import { createAi, gridRacer } from "../../race/starting-grid";
 import { AudioService } from "../../services/audio.service";
+import { DriverService } from "../../services/driver.service";
 import { RacerService } from "../../services/racer.service";
 import { spinKart } from "../../traps/trap";
 import { Volcano } from "../../world/volcano";
+import { HubBoostPads, PAD_BOOST } from "../hub-boost";
 import {
   HubCircuitFeatures,
   HubFeatures,
@@ -68,6 +70,8 @@ const TRAPPED: ReadonlySet<string> = new Set([
   "robot-factory",
   // (les serveurs de la Soirée de Gala : traversent la salle du banquet)
   "gala",
+  // (le Vaisseau alien : ses plaques électriques, dans leur groupe à elles)
+  "alien-ship",
 ]);
 /**
  * Touched by its traps (spun out, fallen through a trapdoor) this many times at most,
@@ -218,6 +222,10 @@ describe("The races on the island: seven opponents round two laps", () => {
           // (its bombs fell on some: today 5 and 1 karts spun out, their seed's)
           expect(result.spins).toBeGreaterThan(0);
         }
+        if (id === "alien-ship") {
+          // (ses planches de vitesse : prises par des adversaires aussi)
+          expect(result.padsTaken).toBeGreaterThan(0);
+        }
         if (TRAPPED.has(id)) {
           // (its traps live: a few touches, never a race of them)
           expect(result.trapHits).toBeLessThanOrEqual(TRAP_HITS_MOST);
@@ -262,6 +270,7 @@ describe("The races on the island: seven opponents round two laps", () => {
       ],
     });
     const racerService = TestBed.inject(RacerService);
+    const driverService = TestBed.inject(DriverService);
     const terrain = new TunnelTerrain(island);
     racerService.terrain = terrain;
     const scene = new Scene();
@@ -270,10 +279,18 @@ describe("The races on the island: seven opponents round two laps", () => {
     const trapped = TRAPPED.has(course.id);
     let race: HubRace | null = null;
     let trapHits = 0;
+    let padsTaken = 0;
+    const pads = new HubBoostPads(
+      scene,
+      (course.id === "alien-ship" && island.info.mothership?.boosts) || [],
+      true
+    );
     const hubFeatures = new HubFeatures(
       scene,
       features.map((f) =>
-        trapped && f.id === course.id ? f : { ...f, traps: [] }
+        trapped && [course.id, `${course.id}-dangers`].includes(f.id)
+          ? f
+          : { ...f, traps: [] }
       ),
       {
         heightAt: (x: number, y: number) => terrain.heightAt(x, y),
@@ -378,6 +395,17 @@ describe("The races on the island: seven opponents round two laps", () => {
       updateHeight: (racer) => {
         terrain.attend(racer.h);
         racerService.updateHeight(racer);
+        // (le Vaisseau alien : ses planches de vitesse, HubService.padBoost)
+        if (pads.tick(racer)) {
+          racer.accelerationLevel = Math.max(
+            racer.accelerationLevel,
+            driverService.getCarMaxSpeed(racer)
+          );
+          racerService.setBonus(racer, PAD_BOOST.boost, PAD_BOOST.time);
+          if (racer.ai) {
+            padsTaken++;
+          }
+        }
       },
       resetHeight: (racer, level) => {
         if (level === undefined) {
@@ -498,6 +526,6 @@ describe("The races on the island: seven opponents round two laps", () => {
     racerService.course = null;
     hubFeatures.dispose();
     const home = opponents.filter((r) => r.finishTime !== null).length;
-    return { ticks, home, carried, spins, trapHits };
+    return { ticks, home, carried, spins, trapHits, padsTaken };
   }
 });

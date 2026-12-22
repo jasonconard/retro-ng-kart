@@ -99,6 +99,8 @@ export interface HubCircuitFeatures {
   name: string;
   /** Its square on the island: x0, y0, x1, y1 */
   box: [number, number, number, number];
+  /** A circuit in the air: the ground it takes under it (challenges/course-ground.ts) */
+  groundBox?: [number, number, number, number];
   traps: CircuitTrap[];
   conveyors: CircuitConveyor[];
   /**

@@ -981,6 +981,8 @@ export class HubService implements HubDebugHost {
   private features: HubFeatures | null = null;
   /** The boost pads on the long roads (hub-boost.ts) */
   private boostPads: HubBoostPads | null = null;
+  /** The Vaisseau alien's, on its decks: every kart's, in a race too */
+  private shipPads: HubBoostPads | null = null;
   /** A jump's glowing rings (Lava Works' over its ravine): a boost through each */
   private rings: HubRings | null = null;
   /**
@@ -1452,6 +1454,11 @@ export class HubService implements HubDebugHost {
             this.decks.look
           )
         : null;
+      this.shipPads = new HubBoostPads(
+        this.scene,
+        island.info.mothership?.boosts ?? [],
+        true
+      );
       const rings = (island.info.decks ?? []).flatMap(
         (deck) => deck.rings ?? []
       );
@@ -2027,6 +2034,8 @@ export class HubService implements HubDebugHost {
     this.features = null;
     this.boostPads?.dispose();
     this.boostPads = null;
+    this.shipPads?.dispose();
+    this.shipPads = null;
     this.platforms?.dispose();
     this.platforms = null;
     this.mothership?.dispose();
@@ -2706,12 +2715,7 @@ export class HubService implements HubDebugHost {
     // A boost pad driven onto: at once its top speed, boosted (x1.5), then the
     // boost's own end
     if (this.boostPads?.tick(player)) {
-      player.accelerationLevel = Math.max(
-        player.accelerationLevel,
-        this.drivers.getCarMaxSpeed(player)
-      );
-      this.racerService.setBonus(player, PAD_BOOST.boost, PAD_BOOST.time);
-      this.audio.playSound(SoundKey.superbonus);
+      this.padBoost(player);
     }
     // A conveyor belt's lane under it: carried faster, or held back
     this.lanes?.tick([player], this.lanesClock(now));
@@ -3344,6 +3348,21 @@ export class HubService implements HubDebugHost {
       racer.trick = false;
     }
     this.throughRings(racer, now);
+    if (this.shipPads?.tick(racer)) {
+      this.padBoost(racer);
+    }
+  }
+
+  /** A boost pad driven onto: at once its top speed, boosted (x1.5) */
+  private padBoost(racer: Racer) {
+    racer.accelerationLevel = Math.max(
+      racer.accelerationLevel,
+      this.drivers.getCarMaxSpeed(racer)
+    );
+    this.racerService.setBonus(racer, PAD_BOOST.boost, PAD_BOOST.time);
+    if (racer === this.player) {
+      this.audio.playSound(SoundKey.superbonus);
+    }
   }
 
   /**
@@ -3571,6 +3590,7 @@ export class HubService implements HubDebugHost {
       this.race?.racers ?? [player]
     );
     this.boostPads?.render(now, beltLight);
+    this.shipPads?.render(now);
     this.lanes?.render(
       this.lanesClock(now),
       beltLight,

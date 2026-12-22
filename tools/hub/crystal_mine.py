@@ -198,7 +198,14 @@ PILLAR_CLEAR = 32.0
 #: caverne), sa demi-largeur au sol (px) ; le portique au pied de la butte (v)
 DOOR_U = 200.0
 TRENCH_HALF = 40.0
-TRENCH_V = (1440.0, 1130.0)
+TRENCH_V = (1440.0, 1118.0)
+#: Le coude de la tranchée sous la falaise : plein nord du portique jusqu'à TURN_V, puis
+#: en biais vers le nord-est, jusqu'à END_U sur la ligne droite, juste derrière la grille :
+#: l'arche du départ (START_U, SOUTH_V) est droit devant le kart dès la descente (retour
+#: du joueur, 2026-12-22 : on arrivait sous le tablier de l'ouest, le départ hors de vue)
+TURN_V, TURN_R, END_U = 1330.0, 190.0, 392.0
+#: Le cadre de la bouche dans la paroi (v)
+MOUTH_V = 1196.0
 PORTAL_V = 1420.0
 WAY_HALF = 26
 #: L'allée avant la tranchée (px de carte, rayon d'arrondi) : du bout du sentier de la
@@ -312,7 +319,27 @@ def floor_at(U, V):
 def trench_line():
     """L'axe de la tranchée et de l'allée dedans (px de carte, du portique au sol de la
     caverne)"""
-    return centre_line([P(DOOR_U, TRENCH_V[0]), P(DOOR_U, TRENCH_V[1])])
+    return centre_line([P(DOOR_U, TRENCH_V[0])] + trench_end())
+
+
+def trench_end():
+    """La tranchée après le portique : son coude, son bout dans la caverne"""
+    return [P(DOOR_U, TURN_V, TURN_R), P(END_U, TRENCH_V[1])]
+
+
+def entrance_box():
+    """L'entrée de island.json `siteBoxes` : la tranchée, du portique à la bouche, où le
+    HUD dit « Mine de cristaux » (et non la plaine autour, « Plaine de Toumriat »)"""
+    x, y = P(DOOR_U, TRENCH_V[0])
+    x1, y0 = P(END_U, Y1 - Y0)
+    return [int(x - 100), int(y0 - 20), int(x1), int(y + 60), "crystal-mine"]
+
+
+def mouth():
+    """Là où l'axe de la tranchée passe la paroi sud (u, v = MOUTH_V) et son sens"""
+    dx, dy = END_U - DOOR_U, TRENCH_V[1] - TURN_V
+    n = math.hypot(dx, dy)
+    return DOOR_U + dx * (MOUTH_V - TURN_V) / dy, MOUTH_V, (dx / n, dy / n)
 
 
 def way_line(roads):
@@ -321,7 +348,7 @@ def way_line(roads):
     plus)"""
     door = P(DOOR_U, TRENCH_V[0])
     if WAY_FROM:
-        return centre_line(list(WAY_FROM) + [P(DOOR_U, TRENCH_V[1])])
+        return centre_line(list(WAY_FROM) + trench_end())
     best = None
     for pts in roads:
         p = np.asarray(pts, float)
@@ -532,8 +559,9 @@ def pieces(prop_types):
     out = []
     px, py = P(DOOR_U, PORTAL_V)
     out.append([mine, int(px), int(py), 100, 0, PORTAL])
-    mx, my = P(DOOR_U, 1196.0)
-    out.append([mine, int(mx), int(my), 100, 0, MOUTH])
+    mu, mv, heading = mouth()
+    mx, my = P(mu, mv)
+    out.append([mine, int(mx), int(my), 100, int(round(facing(*heading))) % 360, MOUTH])
     lx, ly = start_line()
     out.append([mine, int(lx), int(ly), 100, int(round(along(0, 1))), ARCH])
     return out
@@ -574,11 +602,12 @@ def decor(prop_types, rng, decks):
 
     # --- Le départ : les tribunes de part et d'autre de la ligne droite, les drapeaux
     add("tinastand", 1, START_U + 20, SOUTH_V - 104, 100, 0)
-    add("tinastand", 4, START_U - 40, SOUTH_V + 92, 80, 180)
-    add("tinastand", 4, START_U + 90, SOUTH_V + 92, 80, 180)
+    # (au sud, à l'est de la ligne : l'entrée débouche juste derrière la grille)
+    add("tinastand", 4, START_U + 50, SOUTH_V + 92, 80, 180)
+    add("tinastand", 4, START_U + 180, SOUTH_V + 92, 80, 180)
     add("tinaprop", 4, START_U - 120, SOUTH_V - 58, 100, 0)
-    add("tinaprop", 4, START_U - 120, SOUTH_V + 58, 100, 0)
-    taken += [(START_U + 20, SOUTH_V - 104, 70), (START_U + 25, SOUTH_V + 92, 90)]
+    add("tinaprop", 4, START_U - 40, SOUTH_V + 58, 100, 0)
+    taken += [(START_U + 20, SOUTH_V - 104, 70), (START_U + 115, SOUTH_V + 92, 90)]
     # --- Les cristaux géants : contre les parois, au pied de la mesa, au milieu de la
     # boucle ; leurs couleurs en alternance
     giants = [(60, 300), (60, 640), (70, 960), (300, 1150), (640, 1160), (1000, 1160),
@@ -610,9 +639,8 @@ def decor(prop_types, rng, decks):
     for u, v in ((620, 168), (880, 300), (620, 300), (760, 162)):
         add("crystal", None, u, v, 110, int(rng.integers(0, 360)))
         out[-1].append(HUES[int(u) % 3])
-    # --- Les wagonnets : une voie au sol le long de la rivière, de la tranchée au
-    # milieu de la caverne (des rails, des wagons chargés de minerai lumineux)
-    rail = [(330, 1150), (520, 1150)]
+    # --- Les wagonnets : une voie au sol contre la paroi sud, à l'ouest de l'entrée (des rails, des wagons chargés de minerai lumineux)
+    rail = [(50, 1160), (170, 1160)]
     for (a, b), (c, d) in zip(rail[:-1], rail[1:]):
         n = int(math.hypot(c - a, d - b) // 36)
         for m in range(n):
@@ -883,9 +911,10 @@ def decals():
     rails = on & (np.abs(np.abs(Y - Y0 - SOUTH_V) - TRACKS) < 1.4) & (V > 900)
     rails |= on & (np.abs(np.abs(Y - Y0 - MESA_V) - TRACKS) < 1.4) & (V < 400)
     rgb = np.where(on[..., None], np.where(rails[..., None], col(RAIL), plank), rgb)
-    tdist = _polyline_distance([(DOOR_U, 1260), (DOOR_U, TRENCH_V[1] - 30)], U, V)
+    way = trench_line() - [X0, Y0]
+    tdist = _polyline_distance(way[way[:, 1] <= 1300], U, V)
     trail = tdist < TRENCH_HALF - 6
-    trail_rails = trail & (np.abs(np.abs(U - DOOR_U) - 7) < 1.3)
+    trail_rails = trail & (np.abs(tdist - 7) < 1.3)
     rgb = np.where(trail[..., None], np.where(trail_rails[..., None], col(RAIL),
                                               col((96, 80, 68))), rgb)
     # (la ligne de départ et la grille)

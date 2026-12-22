@@ -80,6 +80,20 @@ const LOOK = {
   // (allumé : le téléporteur vers la Station orbitale, orbital_station.py)
   socleOff: glowing("#7ef9ff"),
   belt: glowing("#7ef9ff"),
+  // (la ligne de départ et sa grille)
+  white: glowing("#f4f7ff"),
+  black: rgb("#14171f"),
+  // (le décor : bobines, cuves à spécimens, soucoupes, caisses, cristaux d'énergie)
+  coil: rgb("#565f78"),
+  coilRing: rgb("#8a93ad"),
+  spark: glowing("#b56bff"),
+  specimen: rgb("#2f6b3c"),
+  eye: glowing("#101418"),
+  saucer: rgb("#8e97ad"),
+  saucerDark: rgb("#5d667e"),
+  cockpit: glowing("#ff7ad9"),
+  crate: [rgb("#6a5a86"), rgb("#4f6a86")],
+  crystal: [glowing("#ff5ad8"), glowing("#7dff8a")],
 } as const;
 
 /** Les triangles d'un maillage : positions (monde : x, -y, z) et couleurs */
@@ -498,8 +512,12 @@ function inside(b: ShipBuilder, ship: IslandMothership) {
     b.cylinder(ix, iy, h, h + 4, BEAM_TUBE - 1, BEAM_TUBE - 1, 24, LOOK.stripe);
   }
   hangar(b, ship, hx0, hy0, hx1, hy1);
+  startLine(b, ship);
   ceiling(b, ship);
   decor(b, ship);
+  for (const piece of ship.decor ?? []) {
+    furnish(b, piece, z - ship.drop);
+  }
 }
 
 /** Le hangar : son sol posé (z), ses flancs, ses murs, ses portes, son marquage */
@@ -619,6 +637,178 @@ function hangar(
   for (let k = 1; k <= 3; k++) {
     const yy = iy - 34 - k * 12;
     b.box(ix, yy, z, 6, 2, 0.6, LOOK.lights);
+  }
+}
+
+/** Un carreau de la ligne de départ (px) */
+const CHEQUER = 5;
+
+/** La ligne de départ (trois rangs de damier) et les places de la grille, peintes */
+function startLine(b: ShipBuilder, ship: IslandMothership) {
+  if (!ship.start) {
+    return;
+  }
+  const [sx, sy, half] = ship.start;
+  const z = ship.z + 0.5;
+  const P = ShipBuilder.at;
+  const tile = (x0: number, y0: number, x1: number, y1: number, color: Rgb) => {
+    b.quad(P(x0, y0, z), P(x1, y0, z), P(x1, y1, z), P(x0, y1, z), color);
+  };
+  const across = Math.round((2 * half) / CHEQUER);
+  for (let j = 0; j < across; j++) {
+    for (let i = 0; i < 3; i++) {
+      const x = sx + (i - 1.5) * CHEQUER;
+      const y = sy - half + j * CHEQUER;
+      const color = (i + j) & 1 ? LOOK.black : LOOK.white;
+      tile(x, y, x + CHEQUER, y + CHEQUER, color);
+    }
+  }
+  // (une place : une barre devant le kart, deux retours ; la course part plein est)
+  for (const [x, y] of ship.grid ?? []) {
+    tile(x + 8, y - 8, x + 10, y + 8, LOOK.white);
+    tile(x - 1, y - 8, x + 8, y - 6.5, LOOK.white);
+    tile(x - 1, y + 6.5, x + 8, y + 8, LOOK.white);
+  }
+}
+
+/** Une pièce du décor (alien_mothership.py decor), posée sur le sol de l'intérieur */
+function furnish(
+  b: ShipBuilder,
+  [kind, x, y, turn, size]: NonNullable<IslandMothership["decor"]>[number],
+  floor: number
+) {
+  const a = (turn * Math.PI) / 180;
+  const drum = (
+    z0: number,
+    z1: number,
+    r0: number,
+    r1: number,
+    sides: number,
+    color: Rgb,
+    top?: Rgb,
+    dx = 0,
+    dy = 0
+  ) =>
+    b.cylinder(
+      x + dx * size,
+      y + dy * size,
+      floor + z0 * size,
+      floor + z1 * size,
+      r0 * size,
+      r1 * size,
+      sides,
+      color,
+      top ? { top } : {}
+    );
+  switch (kind) {
+    case "coil":
+      // (une bobine : son pied, ses anneaux, sa boule qui luit au-dessus de la route)
+      drum(0, 10, 9, 7, 8, LOOK.coil, LOOK.coil);
+      drum(10, 74, 3, 2.5, 6, LOOK.coil);
+      for (const h of [24, 38, 52]) {
+        drum(h, h + 4, 7, 7, 8, LOOK.coilRing, LOOK.coilRing);
+      }
+      drum(74, 80, 3, 8, 8, LOOK.spark);
+      drum(80, 86, 8, 3, 8, LOOK.spark, LOOK.spark);
+      break;
+    case "tank": {
+      // (une cuve : son spécimen à deux yeux, visible entre ses montants)
+      drum(0, 8, 13, 11, 8, LOOK.pod, LOOK.podLiquid);
+      drum(12, 34, 3, 5, 6, LOOK.specimen);
+      drum(34, 46, 5, 8, 6, LOOK.specimen);
+      drum(46, 54, 8, 2, 6, LOOK.specimen, LOOK.specimen);
+      const c = Math.cos(a);
+      const s = Math.sin(a);
+      for (const side of [-1, 1]) {
+        b.box(
+          x + (c * 7 - s * side * 3) * size,
+          y + (s * 7 + c * side * 3) * size,
+          floor + 42 * size,
+          1 * size,
+          1.6 * size,
+          4 * size,
+          LOOK.eye,
+          a
+        );
+      }
+      for (let k = 0; k < 4; k++) {
+        const t = a + (k + 0.5) * (Math.PI / 2);
+        drum(
+          8,
+          60,
+          1.2,
+          1.2,
+          4,
+          LOOK.podLiquid,
+          undefined,
+          Math.cos(t) * 11,
+          Math.sin(t) * 11
+        );
+      }
+      drum(60, 68, 13, 9, 8, LOOK.pod, LOOK.pod);
+      break;
+    }
+    case "saucer":
+      // (une petite soucoupe au repos sur ses trois pieds)
+      for (let k = 0; k < 3; k++) {
+        const t = a + (k / 3) * Math.PI * 2;
+        drum(
+          0,
+          14,
+          2,
+          2,
+          4,
+          LOOK.saucerDark,
+          undefined,
+          Math.cos(t) * 14,
+          Math.sin(t) * 14
+        );
+      }
+      drum(12, 20, 12, 32, 14, LOOK.saucerDark);
+      drum(20, 22, 32, 32, 14, LOOK.stripe);
+      drum(22, 30, 32, 13, 14, LOOK.saucer);
+      drum(30, 40, 13, 6, 10, LOOK.cockpit, LOOK.cockpit);
+      break;
+    case "crate": {
+      const color = LOOK.crate[turn & 1];
+      b.box(x, y, floor, 11 * size, 11 * size, 20 * size, color, a);
+      b.box(
+        x,
+        y,
+        floor + 9 * size,
+        11.4 * size,
+        11.4 * size,
+        2 * size,
+        LOOK.lights,
+        a
+      );
+      if (turn % 3 === 0) {
+        b.box(
+          x,
+          y,
+          floor + 20 * size,
+          7 * size,
+          7 * size,
+          13 * size,
+          LOOK.crate[(turn + 1) & 1],
+          a + 0.4
+        );
+      }
+      break;
+    }
+    case "crystal": {
+      const color = LOOK.crystal[turn & 1];
+      drum(0, 6, 13, 10, 8, LOOK.pod, LOOK.pod);
+      for (const [dx, dy, h] of [
+        [0, 0, 46],
+        [6, 2, 28],
+        [-4, 5, 24],
+      ]) {
+        drum(6, h * 0.7, 2.5, 4, 5, color, undefined, dx, dy);
+        drum(h * 0.7, h, 4, 0, 5, color, undefined, dx, dy);
+      }
+      break;
+    }
   }
 }
 

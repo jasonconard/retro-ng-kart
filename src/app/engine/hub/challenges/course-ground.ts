@@ -64,6 +64,19 @@ export function closedRaceBoxes(races: {
   });
 }
 
+/**
+ * Les boîtes des circuits de features.json, au sol (`groundBox` d'abord : les pièges du
+ * vaisseau, 1 500 px au-dessus du désert, ne ferment pas le terrain sous lui)
+ */
+export function featureBoxes(features: {
+  circuits: {
+    box: [number, number, number, number];
+    groundBox?: [number, number, number, number];
+  }[];
+}): [number, number, number, number][] {
+  return features.circuits.map((c) => c.groundBox ?? c.box);
+}
+
 export class CourseGround implements PlanGround {
   /** Les cercles réservés (x, y, rayon), les boîtes (x0, y0, x1, y1) */
   private readonly circles: number[][] = [];

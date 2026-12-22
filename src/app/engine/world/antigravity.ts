@@ -465,6 +465,28 @@ export class AntiGravity {
     return false;
   }
 
+  /**
+   * What a ribbon's road turned under a kart gone from (x0, y0) to (x, y) (degrees,
+   * the kart's rotation: 0 toward the map's +y, 90 toward its +x); 0 off the ribbons.
+   * The banked turn, the loop carry the kart round: seen from it the road goes
+   * straight on, steering only moves it across.
+   */
+  carry(x0: number, y0: number, x: number, y: number, level?: number): number {
+    for (const track of this.ribbonTracks) {
+      const to = wayAt(track, x, y, level);
+      if (to === null) {
+        continue;
+      }
+      const from = wayAt(track, x0, y0, level);
+      if (from === null) {
+        return 0;
+      }
+      const gap = to - from;
+      return Math.atan2(Math.sin(gap), Math.cos(gap)) * (180 / Math.PI);
+    }
+    return 0;
+  }
+
   private poseOn(
     track: ZoneTrack,
     x: number,
@@ -997,6 +1019,25 @@ function ribbonSpot(
   SPOT.t = bestT;
   SPOT.z = z;
   return SPOT;
+}
+
+/** The strip's way under (x, y) (radians, as a kart's rotation), null off it */
+function wayAt(
+  track: RibbonTrack,
+  x: number,
+  y: number,
+  level?: number
+): number | null {
+  const spot = ribbonSpot(track, x, y, level);
+  if (!spot) {
+    return null;
+  }
+  const { i, t } = spot;
+  const { way } = track;
+  const wx = way[i * 2] + (way[i * 2 + 2] - way[i * 2]) * t;
+  const wy = way[i * 2 + 1] + (way[i * 2 + 3] - way[i * 2 + 1]) * t;
+  // (`way`: the world's, y up)
+  return Math.atan2(wx, -wy);
 }
 
 const blendTurn: Quat = [0, 0, 0, 1];
