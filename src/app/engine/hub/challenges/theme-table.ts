@@ -8,7 +8,7 @@ import type { ThemeFamily } from "./theme-courses";
  *
  * | Zone            | Défis thématiques                                     |
  * | --------------- | ----------------------------------------------------- |
- * | Retro City      | livraison (colis du port), nuit (néons de minuit)     |
+ * | Retro City      | livraison (colis de Retro City), nuit (néons de minuit)|
  * | Campagne        | collecte (œufs échappés), précision (créneau au moulin)|
  * | Sakura          | duel (Kaede, la championne ninja)                     |
  * | Bambous         | poursuite (le voleur de lanternes), collecte (pousses)|
@@ -69,20 +69,22 @@ export const THEME_TABLE: Readonly<
   ville: [
     {
       family: "delivery",
-      name: "Colis fragile du port",
-      nameEn: "Fragile parcel from the harbour",
+      // (2026-12-22, étape 3 : « du port » partait de Retro City, à 3,1 km de Neon
+      // Harbour ; le tracé reste, le défi est celui de la ville)
+      name: "Colis fragile de Retro City",
+      nameEn: "Fragile parcel from Retro City",
       near: "neon-harbour",
       cargo: "des néons en verre",
       cargoEn: "glass neon tubes",
       giver: {
-        name: "Lucette du port",
-        nameEn: "Lucette of the harbour",
+        name: "Lucette la coursière",
+        nameEn: "Lucette the courier",
         lines: [
-          "Ces néons en verre doivent arriver entiers. Pas un choc, hein !",
+          "Ces néons en verre doivent arriver entiers à la Visite Urbaine. Pas un choc, hein !",
           "Trois chocs et c'est la casse… Roule en douceur !",
         ],
         linesEn: [
-          "These glass neons must arrive in one piece. Not one bump!",
+          "These glass neons must reach Visite Urbaine in one piece. Not one bump!",
           "Three bumps and they break… Drive gently!",
         ],
         colors: ["#e0517a", "#b83c60", "#2b2b3a"],

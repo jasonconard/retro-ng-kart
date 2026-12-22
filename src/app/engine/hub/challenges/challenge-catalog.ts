@@ -39,12 +39,7 @@ import type { ExamSpec } from "../school/exam-specs";
  * kept (`legacy`, challenge.service.ts), the records start again.
  */
 export type ChallengeKind =
-  | "trial"
-  | "drift"
-  | "jump"
-  | "carnet"
-  | "exam"
-  | ThemeFamily;
+  "trial" | "drift" | "jump" | "carnet" | "exam" | ThemeFamily;
 
 /** The base's kinds (« le socle »), the notebook's; the others: a zone's themes */
 export const BASE_KINDS: readonly ChallengeKind[] = ["trial", "drift", "jump"];

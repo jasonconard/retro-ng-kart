@@ -1,5 +1,9 @@
 import type { Challenge } from "../challenges/challenge-catalog";
-import type { CourseStart } from "../challenges/challenge-courses";
+import {
+  CourseStart,
+  forwardOf,
+  rotationOf,
+} from "../challenges/challenge-courses";
 import {
   EXAM_LEVELS,
   ExamLevel,
@@ -13,10 +17,12 @@ import {
  * passés sur le STAND DE TIR à côté du village de départ (SCHOOL_SITE : un pré plat et
  * libre, contrôlé par tools/challenges/plan-school.ts sur les données de l'île).
  *
- * Le stand : un terrain rond (SCHOOL_SITE.radius), les cinq PLOTS de départ côte à côte
- * sur son bord ouest (un par arme, face à l'est), la guérite de l'instructeur au nord
- * des plots. Chaque examen pose ses cibles dans le terrain (en px autour de son
- * milieu) :
+ * Le stand : un terrain rond (SCHOOL_SITE.radius), au sud du village (1 000 px : le
+ * premier pré entièrement libre et plat, sans arbre ni rocher dans son rond), les cinq
+ * PLOTS de départ côte à côte sur son bord nord (un par arme, face au sud : vers le
+ * terrain, dos au village), la guérite de l'instructeur à côté des plots. Chaque
+ * examen pose ses cibles dans le terrain, en px dans le repère des plots (x : devant,
+ * vers le terrain ; y : à droite) :
  * - `posts` : des cibles fixes (un disque sur un poteau) ;
  * - `movers` : des karts-cibles qui tournent en rond (cibles mobiles) ;
  * - `crosses` : des croix au sol où poser une flaque (l'huile) ;
@@ -32,17 +38,31 @@ import {
  * 100 points par tir évité (paré ou esquivé) ; bronze 60 %, argent 85 %, or tous.
  */
 
-/** Le stand de tir : son milieu (px de la carte), son rayon, le village à côté */
+/** Le stand de tir : son milieu (px de la carte), son rayon, le cap des plots */
 export const SCHOOL_SITE = {
-  x: 11_595,
-  y: 11_469,
+  x: 10_895,
+  y: 12_469,
   radius: 300,
+  /** Le cap des karts sur les plots (degrés : 0, vers le sud) */
+  rotation: 0,
   /** Sorti au-delà de ce rayon : « reviens sur le stand » ; plus loin encore : fini */
   warn: 340,
   out: 430,
 };
 
-/** Les plots de départ : sur le bord ouest, face à l'est (cap 90), espacés */
+/** Le repère des plots : devant (vers le terrain), à droite */
+const [FX, FY] = forwardOf(SCHOOL_SITE.rotation);
+const [RX, RY] = [-FY, FX];
+
+/** Un point du stand dans le repère des plots (x devant, y à droite) sur la carte */
+export function siteAt(dx: number, dy: number): { x: number; y: number } {
+  return {
+    x: SCHOOL_SITE.x + FX * dx + RX * dy,
+    y: SCHOOL_SITE.y + FY * dx + RY * dy,
+  };
+}
+
+/** Les plots de départ : sur le bord du terrain côté village, espacés */
 export const PAD_GAP = 46;
 const PAD_X = -250;
 
@@ -50,18 +70,20 @@ const PAD_X = -250;
 export function padOf(weapon: WeaponId): CourseStart {
   const i = WEAPONS.indexOf(weapon);
   return {
-    x: SCHOOL_SITE.x + PAD_X,
-    y: SCHOOL_SITE.y + (i - (WEAPONS.length - 1) / 2) * PAD_GAP,
-    rotation: 90,
+    ...siteAt(PAD_X, (i - (WEAPONS.length - 1) / 2) * PAD_GAP),
+    rotation: SCHOOL_SITE.rotation,
   };
 }
 
-/** La guérite de l'instructeur : au nord des plots, son comptoir face au sud-est */
+/** La guérite de l'instructeur : à gauche des plots, tournée vers eux */
+const INSTRUCTOR_AT = siteAt(PAD_X - 18, -150);
 export const INSTRUCTOR = {
-  x: SCHOOL_SITE.x - 268,
-  y: SCHOOL_SITE.y - 150,
-  /** Son cap (degrés du kart : il regarde par là) */
-  rotation: 160,
+  ...INSTRUCTOR_AT,
+  /** Son cap (degrés du kart : il regarde par là, vers le milieu des plots) */
+  rotation: rotationOf(
+    siteAt(PAD_X, 0).x - INSTRUCTOR_AT.x,
+    siteAt(PAD_X, 0).y - INSTRUCTOR_AT.y
+  ),
 };
 
 /** Une cible mobile : un kart-cible sur un cercle (son milieu, rayon, vitesse px/s) */
@@ -79,7 +101,7 @@ export interface ExamMover {
 export interface ExamPursuer {
   delay: number;
   pace: number;
-  /** D'où il part : l'angle autour du milieu du stand (rad, 0 : l'est) */
+  /** D'où il part : l'angle autour du milieu du stand (rad sur la carte, 0 : l'est) */
   from: number;
 }
 
@@ -130,8 +152,8 @@ const quarters = [0, TAU / 4, TAU / 2, (3 * TAU) / 4];
 const sixths = [0, 1, 2, 3, 4, 5].map((k) => (k * TAU) / 6);
 
 /**
- * Les examens, en px autour du milieu du stand (x vers l'est, y vers le sud ; les
- * plots à x = −250) : débutant (cibles fixes), majeur (cibles mobiles, en roulant),
+ * Les examens, en px autour du milieu du stand dans le repère des plots (x devant,
+ * y à droite ; les plots à x = −250 ; les poursuivants : leur angle dans ce repère) : débutant (cibles fixes), majeur (cibles mobiles, en roulant),
  * maître (en dérapage, plus vite)
  */
 const LAYOUTS: Readonly<Record<WeaponId, Record<ExamLevel, ExamLayout>>> = {
@@ -316,10 +338,9 @@ const LAYOUTS: Readonly<Record<WeaponId, Record<ExamLevel, ExamLayout>>> = {
   },
 };
 
-const at = ([dx, dy]: Offset) => ({
-  x: SCHOOL_SITE.x + dx,
-  y: SCHOOL_SITE.y + dy,
-});
+const at = ([dx, dy]: Offset) => siteAt(dx, dy);
+/** Le sens « devant » des plots sur la carte (rad) : les angles du repère tournés */
+const TURN = Math.atan2(FY, FX);
 
 /** L'examen d'une arme à un niveau, posé sur le stand */
 export function examSpec(weapon: WeaponId, level: ExamLevel): ExamSpec {
@@ -335,15 +356,15 @@ export function examSpec(weapon: WeaponId, level: ExamLevel): ExamSpec {
     posts: (layout.posts ?? []).map(at),
     crosses: (layout.crosses ?? []).map(at),
     movers: (layout.movers ?? []).flatMap((ring) =>
-      ring.phases.map((phase) => ({
-        cx: SCHOOL_SITE.x + ring.c[0],
-        cy: SCHOOL_SITE.y + ring.c[1],
-        r: ring.r,
-        speed: ring.speed,
-        phase,
-      }))
+      ring.phases.map((phase) => {
+        const c = at(ring.c);
+        return { cx: c.x, cy: c.y, r: ring.r, speed: ring.speed, phase };
+      })
     ),
-    pursuers: layout.pursuers ?? [],
+    pursuers: (layout.pursuers ?? []).map((p) => ({
+      ...p,
+      from: p.from + TURN,
+    })),
     turrets: (layout.turrets ?? []).map(at),
     bolts: layout.bolts ?? null,
   };

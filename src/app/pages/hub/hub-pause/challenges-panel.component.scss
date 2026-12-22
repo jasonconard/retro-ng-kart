@@ -498,3 +498,19 @@ i.m3 {
     }
   }
 }
+
+/* The weapons school (étape 3): its entry under the regions, its permits' lines */
+.region.school {
+  margin-top: 6px;
+}
+.exam-info {
+  margin: 4px 0 0;
+  font-size: 0.86em;
+  line-height: 1.45;
+  b {
+    color: var(--gold, #ffcf3a);
+  }
+  .locked {
+    opacity: 0.8;
+  }
+}

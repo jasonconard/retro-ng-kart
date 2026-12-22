@@ -60,14 +60,37 @@ const STONE_DARK = "#64646e";
 const CRYSTAL = "#7af0ff";
 const MAST = { height: 30, radius: 1.5 };
 
-/** Les couleurs d'un front : son corps, sa crête (la brillante pour la lave) */
-const FRONT_COLORS: Record<ThemeHazard, [string, string, boolean]> = {
-  avalanche: ["#e8eef8", "#ffffff", false],
-  lava: ["#ff5a1a", "#ffb02a", true],
-  tide: ["#2a7ac8", "#e8f4ff", false],
+/**
+ * Les couleurs d'un front : son pied (l'ombre, la croûte, le fond de l'eau), son corps
+ * en deux tons alternés (des colonnes qui se lisent), sa crête ; le corps brille-t-il
+ * (la lave). Essai Chrome 2026-12-22 : l'avalanche, toute blanche et plate, se lisait
+ * comme un mur ; chaque danger a maintenant sa forme (placeFront) et ses ombres
+ */
+const FRONT_COLORS: Record<
+  ThemeHazard,
+  { foot: string; body: [string, string]; crest: string; bright: boolean }
+> = {
+  avalanche: {
+    foot: "#8fa6c8",
+    body: ["#e4ecf8", "#c8d6ec"],
+    crest: "#ffffff",
+    bright: false,
+  },
+  lava: {
+    foot: "#4a160c",
+    body: ["#ff5a1a", "#d83410"],
+    crest: "#ffd040",
+    bright: true,
+  },
+  tide: {
+    foot: "#143e78",
+    body: ["#2a7ac8", "#1f64aa"],
+    crest: "#f4fbff",
+    bright: false,
+  },
 };
 /** Le front : sa largeur de part et d'autre du tracé (px), sa hauteur, ses colonnes */
-const FRONT = { half: 150, height: 22, columns: 14 };
+const FRONT = { half: 150, height: 22, columns: 18 };
 
 const LOOT_COLORS: Record<ThemeLoot, [string, string]> = {
   egg: ["#fff6e0", "#f0dcb0"],
@@ -448,23 +471,29 @@ export class HubThemeCourses {
   }
 
   /**
-   * Le mur d'un front : FRONT.columns colonnes côte à côte, leur face avant et leur
-   * dessus (ses sommets refaits à chaque image : `placeFront`)
+   * Le mur d'un front : FRONT.columns colonnes côte à côte, leur face avant en deux
+   * étages (le pied sombre, le corps en deux tons alternés) et leur dessus (la crête) ;
+   * ses sommets refaits à chaque image (`placeFront`)
    */
   private frontMesh(hazard: ThemeHazard): Mesh | null {
-    const [body, crest, bright] = FRONT_COLORS[hazard];
+    const { foot, body, crest, bright } = FRONT_COLORS[hazard];
     const b = new LowPolyBuilder(() => 0, 5);
     b.albedo = true;
     for (let k = 0; k < FRONT.columns - 1; k++) {
-      // (la face avant, puis le dessus : 4 triangles, les mêmes chaque image)
+      // (le pied, le corps, le dessus : 6 triangles, les mêmes chaque image)
       const p: Vec = [k, 0, 0];
       const q: Vec = [k + 1, 0, 0];
+      const pm: Vec = [k, 0, 0.5];
+      const qm: Vec = [k + 1, 0, 0.5];
       const pt: Vec = [k, 0, 1];
       const qt: Vec = [k + 1, 0, 1];
       const pb: Vec = [k, -1, 1];
       const qb: Vec = [k + 1, -1, 1];
-      b.tri(p, q, qt, body, true, bright);
-      b.tri(p, qt, pt, body, true, bright);
+      const tone = body[k % 2];
+      b.tri(p, q, qm, foot, true, false);
+      b.tri(p, qm, pm, foot, true, false);
+      b.tri(pm, qm, qt, tone, true, bright);
+      b.tri(pm, qt, pt, tone, true, bright);
       b.tri(pt, qt, qb, crest, true, bright);
       b.tri(pt, qb, pb, crest, true, bright);
     }
@@ -480,8 +509,19 @@ export class HubThemeCourses {
     return mesh;
   }
 
-  /** Le front à `s` px le long du tracé : son mur en travers, sur le relief */
-  private placeFront(mesh: Mesh, path: RoutePath, s: number, now: number) {
+  /**
+   * Le front à `s` px le long du tracé : son mur en travers, sur le relief, à la forme
+   * de son danger — l'avalanche en bourrelets qui roulent (le milieu bombé en avant),
+   * la coulée en crêtes déchiquetées qui palpitent, la marée en vague dont la crête
+   * se recourbe vers l'avant
+   */
+  private placeFront(
+    mesh: Mesh,
+    path: RoutePath,
+    s: number,
+    now: number,
+    hazard: ThemeHazard
+  ) {
     const at = path.at(s);
     const [fx, fy] = forwardOf(at.rotation);
     const rx = -fy;
@@ -489,15 +529,43 @@ export class HubThemeCourses {
     const position = mesh.geometry.getAttribute("position") as BufferAttribute;
     const array = position.array as Float32Array;
     const columns = FRONT.columns;
-    // (chaque colonne : son point, sa hauteur au sol, sa crête qui ondule)
-    const point = (k: number, top: boolean, back: boolean): Vec => {
+    // (chaque colonne : son point, sa hauteur au sol, sa forme ; `level` : 0 le pied,
+    // 0,5 le milieu, 1 la crête ; `back` : l'arrière du dessus)
+    const point = (k: number, level: number, back: boolean): Vec => {
       const offset = (k / (columns - 1) - 0.5) * 2 * FRONT.half;
-      const wave = Math.sin(now / 260 + k * 1.7) * 2.5;
-      const ahead = Math.sin(k * 2.3) * 10 + (back ? -14 : 0);
+      let height = FRONT.height;
+      let ahead = Math.sin(k * 2.3) * 10 + (back ? -14 : 0);
+      switch (hazard) {
+        case "avalanche": {
+          // (des bourrelets de neige qui roulent, le milieu bombé)
+          height *= 0.8 + 0.35 * Math.abs(Math.sin(k * 1.3 + now / 380));
+          if (level === 0.5) {
+            ahead += 6;
+          }
+          break;
+        }
+        case "lava": {
+          // (des crêtes déchiquetées, qui palpitent)
+          height *=
+            0.55 +
+            0.45 * Math.abs(Math.sin(k * 2.7)) +
+            0.08 * Math.sin(now / 140 + k);
+          break;
+        }
+        case "tide": {
+          // (une vague : sa crête recourbée vers l'avant, l'écume derrière)
+          height *= 1 + 0.12 * Math.sin(now / 300 + k * 0.9);
+          if (level === 1) {
+            ahead += back ? -4 : 9;
+          }
+          break;
+        }
+      }
       const x = at.x + rx * offset + fx * ahead;
       const y = at.y + ry * offset + fy * ahead;
       const ground = this.heightAt(x, y);
-      return v(x, y, ground - 2 + (top ? FRONT.height + wave : 0));
+      const wave = level === 1 ? Math.sin(now / 260 + k * 1.7) * 2.5 : 0;
+      return v(x, y, ground - 2 + level * height + wave);
     };
     let i = 0;
     const put = (p: Vec) => {
@@ -506,24 +574,20 @@ export class HubThemeCourses {
       array[i++] = p[2];
     };
     for (let k = 0; k < columns - 1; k++) {
-      const p = point(k, false, false);
-      const q = point(k + 1, false, false);
-      const pt = point(k, true, false);
-      const qt = point(k + 1, true, false);
-      const pb = point(k, true, true);
-      const qb = point(k + 1, true, true);
-      put(p);
-      put(q);
-      put(qt);
-      put(p);
-      put(qt);
-      put(pt);
-      put(pt);
-      put(qt);
-      put(qb);
-      put(pt);
-      put(qb);
-      put(pb);
+      const p = point(k, 0, false);
+      const q = point(k + 1, 0, false);
+      const pm = point(k, 0.5, false);
+      const qm = point(k + 1, 0.5, false);
+      const pt = point(k, 1, false);
+      const qt = point(k + 1, 1, false);
+      const pb = point(k, 1, true);
+      const qb = point(k + 1, 1, true);
+      for (const corner of [p, q, qm, p, qm, pm, pm, qm, qt, pm, qt, pt]) {
+        put(corner);
+      }
+      for (const corner of [pt, qt, qb, pt, qb, pb]) {
+        put(corner);
+      }
     }
     position.needsUpdate = true;
   }
@@ -618,7 +682,7 @@ export class HubThemeCourses {
       if (on) {
         const path = this.paths.get(running!);
         if (path) {
-          this.placeFront(mesh, path, Math.max(0, theme!.front!), now);
+          this.placeFront(mesh, path, Math.max(0, theme!.front!), now, hazard);
         }
       }
     }

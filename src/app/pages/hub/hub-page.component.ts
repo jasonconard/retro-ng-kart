@@ -43,6 +43,7 @@ import {
 import { ChallengeHudComponent } from "./challenge-hud/challenge-hud.component";
 import { ChallengeResultComponent } from "./challenge-result/challenge-result.component";
 import { ChallengeService } from "../../engine/hub/challenges/challenge.service";
+import { WEAPON_POWER } from "../../engine/hub/school/weapon-school";
 import { MenuSfxService } from "../../shared/services/menu-sfx.service";
 import { MenuMusicService } from "../../shared/services/menu-music.service";
 import { Driver } from "../../engine/models/driver";
@@ -195,6 +196,11 @@ export class HubPageComponent implements OnDestroy {
   readonly racePower = computed(() => {
     const hud = this.hub.raceHud();
     return hud?.power && !hud.powerRolling ? POWERS[hud.power] : null;
+  });
+  /** A weapons school's exam running: its weapon (the object button shows it) */
+  readonly examPower = computed(() => {
+    const exam = this.challenges.run()?.challenge.exam;
+    return exam ? POWERS[WEAPON_POWER[exam.weapon]] : null;
   });
   /** The frame counter's level: 0 none, 1 the frames, 2 + the quality, 3 + the perf */
   readonly fpsLevel = computed(() =>

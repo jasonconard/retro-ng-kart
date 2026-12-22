@@ -25,6 +25,7 @@ import {
 import type { ChallengeMarks } from "./challenge.service";
 import { RING_RAMP, allThemes } from "./theme-courses";
 import { HubThemeCourses, drawTheme, themePoints } from "./hub-theme-courses";
+import { HubSchool, drawSchool, schoolPoints } from "../school/hub-school";
 
 /**
  * Les parcours des défis dessinés sur l'île (challenge-courses.ts), toujours là :
@@ -114,6 +115,8 @@ export class HubChallengeCourses {
   private readonly ghost: Mesh | null;
   /** Les donneurs, les relais, le rival, le front, les objets (étape 2) */
   readonly themes: HubThemeCourses;
+  /** L'école des armes : sa guérite, et pendant un examen ses cibles et ses tirs */
+  readonly school: HubSchool;
   /** Les relais ouverts (leurs zones : progression.ts) */
   openRelays: ReadonlySet<string> = new Set();
   private frame = 0;
@@ -174,6 +177,9 @@ export class HubChallengeCourses {
       heightAt,
       loaded
     );
+    // L'école des armes : le décor du stand (clôture, plots, panneaux), la guérite
+    this.add("school", schoolPoints(), (b, h) => drawSchool(b, h));
+    this.school = new HubSchool(this.root, this.material, heightAt, loaded);
     this.arrow = this.single((b) => arrow(b), this.material);
     this.ghost = this.single((b) => ghostKart(b), this.ghostMaterial);
     for (const course of this.courses) {
@@ -282,6 +288,7 @@ export class HubChallengeCourses {
       }
     }
     this.themes.update(now, kartX, kartY, marks, this.openRelays);
+    this.school.update(now, kartX, kartY, marks?.theme?.exam ?? null);
     const arrow = this.arrow;
     if (arrow) {
       // (un défi thématique : là où aller, au-dessus du sol ou de l'anneau)
@@ -322,6 +329,7 @@ export class HubChallengeCourses {
 
   dispose() {
     this.themes.dispose();
+    this.school.dispose();
     this.root.removeFromParent();
     for (const course of this.courses) {
       course.mesh?.geometry.dispose();

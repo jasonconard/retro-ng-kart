@@ -303,6 +303,7 @@ import {
   challengeRamps,
 } from "./challenges/hub-challenge-courses";
 import { themeNpcs } from "./challenges/hub-theme-courses";
+import { schoolNpcs } from "./school/hub-school";
 import { AbilityService } from "./progression/ability.service";
 import { COURSE_NEEDS } from "./progression/abilities";
 import type { ChallengeMarks } from "./challenges/challenge.service";
@@ -3436,7 +3437,11 @@ export class HubService implements HubDebugHost {
     if (this.talkerIsland !== island) {
       this.talkerIsland = island;
       // (the island's characters, and the challenges' givers: theme-table.ts)
-      this.talker = new HubTalk([...(island.info.npcs ?? []), ...themeNpcs()]);
+      this.talker = new HubTalk([
+        ...(island.info.npcs ?? []),
+        ...themeNpcs(),
+        ...schoolNpcs(),
+      ]);
     }
     const talker = this.talker;
     if (!talker || talker.npcs.length === 0) {

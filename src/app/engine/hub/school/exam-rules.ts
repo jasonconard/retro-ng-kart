@@ -21,7 +21,7 @@ import { NO_BOOST, WEAPON_POWER, WeaponBoost } from "./weapon-school";
  * aux mêmes valeurs (vitesses, portées, souffles ; px/s = px par pas × 60) et aux
  * améliorations des permis déjà obtenus (`boost` : l'examen majeur se passe avec le
  * missile du débutant) :
- * - missile : verrouillé sur la cible la plus proche devant (portée 380 px), il la
+ * - missile : verrouillé sur la cible la plus proche devant (portée 460 px : tout le stand depuis les plots), il la
  *   suit en tournant (5 rad/s au plus) et explose sur elle (souffle de 24 px) ;
  * - rocher : lancé en cloche (la portée : le temps tenu ou le doigt glissé, de 40 à
  *   100 % de 144 px, plus l'élan du kart), il explose à l'atterrissage (34 px) ;
@@ -37,7 +37,7 @@ import { NO_BOOST, WEAPON_POWER, WeaponBoost } from "./weapon-school";
 
 /** Les armes de l'examen (px, px/s, s) */
 export const EXAM_WEAPONS = {
-  missile: { speed: 300, turn: 5, life: 4, hit: 6, blast: 24, lock: 380 },
+  missile: { speed: 300, turn: 5, life: 4, hit: 6, blast: 24, lock: 460 },
   rock: { reach: 144, flight: 0.5, blast: 34 },
   shuriken: { speed: 270, life: 1.33, radius: 5 },
   oil: { behind: 14, radius: 8, life: 20, touch: 3 },
@@ -745,8 +745,14 @@ export class ExamRules implements ThemeRules {
       away > SCHOOL_SITE.warn
         ? { key: "ex.line.out" }
         : spec.bolts
-          ? { key: "ex.line.shield", params: { n: this.ammo } }
-          : { key: `ex.line.${spec.rule}`, params: { n: this.ammo } };
+          ? {
+              key: "ex.line.shield",
+              params: { n: this.ammo, d: down, t: this.total },
+            }
+          : {
+              key: `ex.line.${spec.rule}`,
+              params: { n: this.ammo, d: down, t: this.total },
+            };
     // (la flèche : la cible vivante la plus proche ; le bouclier : aucune)
     let aim: { x: number; y: number } | null = null;
     if (s && !spec.bolts) {

@@ -1,5 +1,6 @@
 import { TestBed } from "@angular/core/testing";
 import { signal } from "@angular/core";
+import { EXAM_CHALLENGES } from "../school/exam-specs";
 import { CHALLENGES_STORAGE_KEY, ChallengeService } from "./challenge.service";
 import {
   BASE_KINDS,
@@ -202,6 +203,9 @@ describe("ChallengeService", () => {
     teleport: vi.fn(async (x: number, y: number) => ({ x, y })),
     bearingTo: () => 0,
     showChallenge: vi.fn(),
+    setPermits: vi.fn(),
+    objectKey: () => ({ fire: false, back: false, aim: null }),
+    spinPlayer: vi.fn(),
   };
   let service: ChallengeService;
   const clock = { hour: () => 12, weather: signal<string | null>(null) };
@@ -472,5 +476,61 @@ describe("ChallengeService", () => {
     service.import({ best: { [trial.id]: 1 }, rule: 2 });
     expect(service.islandPercent()).toBeGreaterThanOrEqual(before);
     expect(service.medalCounts().gold).toBe(1);
+  });
+
+  it("l'école des armes : le plot propose le prochain permis, le bronze le donne", () => {
+    const pad = EXAM_CHALLENGES.find((c) => c.id === "exam-missile-1")!.start!;
+    kart.x = pad.x;
+    kart.y = pad.y;
+    for (let i = 0; i < 6; i++) {
+      service.tick(0.016);
+    }
+    expect(service.nearby()?.id).toBe("exam-missile-1");
+    expect(service.permits().missile).toBe(0);
+    // (le majeur fermé tant que le débutant manque)
+    const major = EXAM_CHALLENGES.find((c) => c.id === "exam-missile-2")!;
+    expect(service.closedWhy(major)).toBe("ex.locked");
+    service.begin(major);
+    expect(service.run()).toBeNull();
+    // (le débutant : toutes les cibles au missile)
+    const beginner = EXAM_CHALLENGES.find((c) => c.id === "exam-missile-1")!;
+    service.begin(beginner);
+    for (let i = 0; i < 31; i++) {
+      service.tick(0.1);
+    }
+    const kartAt = kart as typeof kart & { angle: number; speed: number };
+    kartAt.angle = 0;
+    kartAt.speed = 0;
+    let fire = false;
+    hub.objectKey = () => ({ fire, back: false, aim: null });
+    for (let k = 0; k < 900 && !service.result(); k++) {
+      // (un tir toutes les 40 images, le kart tourné vers la cible la plus proche)
+      const aim = service.run()?.theme ? (beginnerAim() ?? null) : null;
+      if (aim) {
+        kartAt.angle = Math.atan2(aim.x - kart.x, aim.y - kart.y);
+      }
+      fire = k % 40 < 20;
+      service.tick(1 / 30);
+    }
+    const result = service.result()!;
+    expect(result.medal).toBeGreaterThanOrEqual(1);
+    expect(service.permits().missile).toBe(1);
+    expect((result.detail as { lines: string[] }).lines[0]).toMatch(
+      /Permis obtenu|Licence earned/
+    );
+    // (le plot propose maintenant le majeur)
+    service.cancel();
+    for (let i = 0; i < 6; i++) {
+      service.tick(0.016);
+    }
+    expect(service.nearby()?.id).toBe("exam-missile-2");
+    hub.objectKey = () => ({ fire: false, back: false, aim: null });
+
+    function beginnerAim() {
+      const marks = hub.showChallenge.mock.calls.at(-1)?.[0] as {
+        theme: { aim: { x: number; y: number } | null } | null;
+      } | null;
+      return marks?.theme?.aim ?? null;
+    }
   });
 });

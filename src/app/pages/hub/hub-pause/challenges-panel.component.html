@@ -19,6 +19,17 @@
         <span>{{ r.name }}</span><small>{{ regionDone()[r.id] }}</small>
       </button>
     }
+    <!-- The weapons school (étape 3): its fifteen exams, a permit each -->
+    <button
+      type="button"
+      class="region school"
+      [class.on]="region() === 'ecole'"
+      (click)="selectRegion('ecole')"
+    >
+      <span>{{ "ch.school" | t }}</span><small>{{
+        regionDone()["ecole"]
+      }}</small>
+    </button>
     <h3 class="eyebrow">{{ "ch.medals" | t }}</h3>
     <div class="medal-counts">
       <span><i class="m3"></i>{{ challenges.medalCounts().gold }}</span>
@@ -52,6 +63,15 @@
             <app-icon name="map-pin" />{{ "ch.travel" | t }}
           </button>
         }
+      </div>
+    }
+    @if (region() === "ecole") {
+      <div class="relay open school-head">
+        <app-icon name="target" />
+        <span class="item-text">
+          <small>{{ "ch.schoolSub" | t }}</small>
+          <b>{{ "ch.schoolWhere" | t }}</b>
+        </span>
       </div>
     }
     @for (c of list(); track c.id) {
@@ -118,6 +138,15 @@
       <span class="eyebrow">{{ kindLabel(c) | t }}</span>
       <h2>{{ name(c) }}</h2>
       <p>{{ description(c) }}</p>
+      @if (examInfo(c); as info) {
+        <!-- An exam: the weapon's permit, its upgrade now and with this permit -->
+        <p class="exam-info">
+          <b>{{ info.permit }}</b> · {{ info.now }}<br />{{ info.next }}
+          @if (info.locked) {
+            <br /><em class="locked">{{ info.locked }}</em>
+          }
+        </p>
+      }
       <div class="medals">
         @for (m of [0, 1, 2]; track (selected()?.id ?? "") + m) {
           <div
