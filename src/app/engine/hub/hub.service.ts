@@ -4969,12 +4969,16 @@ export class HubService implements HubDebugHost {
   }
 
   /**
-   * 0..1 : le kart sous un plafond, où le soleil n'entre pas (le tube d'un tunnel —
-   * celui du prélude —, une halle : le bunker du labo, la caverne de la mine, l'usine ;
+   * 0..1 : le kart sous un plafond, où le soleil n'entre pas (le tube d'un tunnel ou
+   * d'une galerie — celles du prélude —, une halle : le bunker du labo, la caverne de la mine, l'usine ;
    * le cratère de Lava Works) : les ombres du soleil s'y effacent (hub-shadows.ts)
    */
   private shadowCover(x: number, y: number): number {
-    if ((this.terrain?.inside ?? -1) >= 0 || this.underRoof(x, y)) {
+    const terrain = this.terrain;
+    if (
+      (terrain && (terrain.inside >= 0 || terrain.sheltered(x, y))) ||
+      this.underRoof(x, y)
+    ) {
       return 1;
     }
     const z = this.player?.design?.obj?.position.z ?? 0;
