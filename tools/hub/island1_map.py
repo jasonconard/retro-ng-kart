@@ -83,6 +83,7 @@ import prelude_island
 import robot_factory
 import gala_palace
 import mushroom_forest
+import crystal_mine
 from bamboo_grove import decal as grove_decal, light as grove_light, plan as plan_grove
 from hint_steles import place_hint_steles
 from dino_egg import place_dino_egg
@@ -153,7 +154,7 @@ from north_relief import soften as soften_north
 from race_buildings import place_race_buildings
 from road_surface import embank_roads, even_roads
 from signposts import (GORGE_PLACES, LATE_PLACES, SIGN_PLACES, place_signposts,
-                       sign_forks_and_gorge, sign_late_places)
+                       sign_forks_and_gorge, sign_late_places, sign_new_places)
 from shallows import wade_bits, wade_levels
 from river_jumps import lay_river_jumps
 from fords import lay_fords, place_ford_marks
@@ -1607,7 +1608,11 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               # chapeaux, l'arche de branches, les racines, le pont, les lanternes, les
               # champignons-étagères, les arbres géants, la cascade, les lucioles, les
               # souches : variantes, mushroom_forest.py)
-              "champiprop"]
+              "champiprop",
+              # (la Mine de cristaux : les dalles du plafond de la caverne, le portique,
+              # l'arche, les grues, les lanternes, les stalagmites, le cadre de la
+              # bouche : variantes, crystal_mine.py)
+              "mineprop"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -1660,7 +1665,10 @@ LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cables
                   "usineprop",
                   # (le palais de la Soirée de Gala : ses murs, ses portes, ses
                   # pavillons, ses toits, sa verrière ; gala_palace.py)
-                  "palaisprop"]
+                  "palaisprop",
+                  # (la butte de la Mine de cristaux : les dalles de son plafond, vues
+                  # du désert ; crystal_mine.py)
+                  "mineprop"]
 # (of those drawn in variants, the ones of which only some variants stand out: those
 # variants' bits (of their hue), the others left to the props' range)
 LANDMARK_VARIANTS = {"orbitpad": 1, "tourplace": 1, "soupprop": 1, "castlekeep": 1,
@@ -1686,7 +1694,10 @@ LANDMARK_VARIANTS = {"orbitpad": 1, "tourplace": 1, "soupprop": 1, "castlekeep":
                      "usineprop": 1 | 2 | 8,
                      # (gala_palace.py : les murs, les portes, les pavillons, les toits,
                      # la verrière ; hub-props.ts PALAIS)
-                     "palaisprop": 1 | 2 | 4 | 8 | 16}
+                     "palaisprop": 1 | 2 | 4 | 8 | 16,
+                     # (crystal_mine.py : les dalles du plafond, le portique ;
+                     # hub-props.ts MINE)
+                     "mineprop": 1 | 2 | 4 | 256}
 # The buildings' footprints: half width (model x), half depth (model y), model units
 # (as the engine's SOLID_PROPS); a model's front faces its +y
 FOOTPRINTS = {"tower": (22, 22), "tower2": (20, 20), "block": (26, 18),
@@ -4253,6 +4264,40 @@ def export(data, out_dir, holes=()):
     mushroom_forest.lay_light(fin, mushroom_forest.light(props, PROP_TYPES, CELL,
                                                          GLOW_EXPOSURE, GLOW_MAX))
     fin["glow_map"], fin["glow_boxes"] = glow_atlas(fin["glow_layers"])
+    # La Mine de cristaux (crystal_mine.py : la butte de grès dans le désert, sa
+    # caverne sous un plafond de dalles (aucun surplomb dans la carte de hauteurs),
+    # son circuit intégré en montagnes russes sur tréteaux, sa rivière turquoise, ses
+    # cristaux géants ; en dernier, rien d'autre ne bouge que la butte et son allée) ;
+    # le site de sa course AJOUTÉ ; la lumière de ses cristaux, lanternes et rivière
+    mine = crystal_mine.build(fin, hq, attrs, biomes, props, PROP_TYPES, names,
+                              all_roads, CELL, HEIGHT_UNIT, SEED + 10000)
+    hq, attrs, biomes, props = (mine[k] for k in ("hq", "attrs", "biomes", "props"))
+    for pts, half, style in mine["ways"]:
+        all_roads.append(pts)
+        road_halves.append(half)
+        road_styles.append(style)
+    for pts in mine["hidden"]:
+        fin["road_town"][len(all_roads)] = [[0, crystal_mine.length(pts)]]
+        fin["road_town_paths"][len(all_roads)] = pts
+        all_roads.append(pts)
+        road_halves.append(int(crystal_mine.HALF))
+        road_styles.append("road")
+    decks = decks + mine["decks"]
+    circuit_roads = circuit_roads + mine["map"]
+    approaches = approaches + [mine["door"]]
+    listed_sites = listed_sites + [mine["site"]]
+    # (ses panneaux : une flèche au départ de son allée et sur le premier poteau de
+    # chaque côté de la route ; son nom après ceux de Gorge rouage dans signNames,
+    # signposts.py sign_new_places)
+    props = sign_new_places(
+        fin, names, props, PROP_TYPES, CELL, sign_roads,
+        trails + late_paths, [np.array(cell((x, y))) * CELL for _, _, x, y in SITES],
+        FOOTPRINTS, HUB_PROP_SCALE,
+        len(SITES) + len(SIGN_PLACES) + len(LATE_PLACES) + len(GORGE_PLACES),
+        [(crystal_mine.NAME, mine["door"])], SEED + 10100)
+    fin["glow_layers"].append(crystal_mine.light(props, PROP_TYPES, CELL, GLOW_EXPOSURE,
+                                                 GLOW_MAX))
+    fin["glow_map"], fin["glow_boxes"] = glow_atlas(fin["glow_layers"])
     rcols, rrows = cols // REGION, rows // REGION
     for ry in range(rrows):
         for rx in range(rcols):
@@ -4326,6 +4371,8 @@ def export(data, out_dir, holes=()):
         gala_palace.decals() +
         # (la Forêt des Champignons : le sol de son domaine, mushroom_forest.py)
         mushroom_forest.decals() +
+        # (la Mine de cristaux : le sol de sa caverne, ses planches, crystal_mine.py)
+        crystal_mine.decals() +
         # (Wukong's bamboo grove's moss and forest floor, bamboo_grove.py: last)
         ([grove_decal(wukong_grove, SEED + 9102, TRAIL_HALF, TRAIL_COLOR)] if wukong_grove else []), out_dir)
     # The boost pads on the long empty roads' straights (last: nothing else moves;
@@ -4365,7 +4412,9 @@ def export(data, out_dir, holes=()):
         # (the places named on the signposts that are not sites: after the sites; the
         # late places' after them, sign_late_places; Gorge rouage's last,
         # sign_forks_and_gorge)
-        "signNames": [name for _, name, _ in SIGN_PLACES + LATE_PLACES + GORGE_PLACES],
+        "signNames": [name for _, name, _ in SIGN_PLACES + LATE_PLACES + GORGE_PLACES] +
+        # (la Mine de cristaux, faite en dernier : crystal_mine.py, sign_new_places)
+        [crystal_mine.NAME],
         "spawn": {"x": village["x"], "y": village["y"], "direction": round(direction)},
         "roads": all_roads,
         # The circuits' own ground (their maps, turned)
@@ -4398,7 +4447,9 @@ def export(data, out_dir, holes=()):
                         "height": map_size(c), "color": list(c["crater"]["lake_tint"]),
                         "glow": True}
                        for c in CIRCUITS if "lake_tint" in c.get("crater", {})] +
-        gorge_tints(fin),
+        gorge_tints(fin) +
+        # (la rivière souterraine de la Mine de cristaux, turquoise : crystal_mine.py)
+        [mine["tint"]],
         # The boost pads: [x, y, their way (degrees, map px), the ground's height at
         # their back and front ends] (boost_pads.py, hub-boost.ts)
         "boostPads": boost_pads,
@@ -4419,7 +4470,10 @@ def export(data, out_dir, holes=()):
         # (les grandes halles sous un toit : pas de pluie, pas de caméra de cinéma ;
         # robot_factory.py)
         "halls": [[int(v) for v in robot_factory.HALL]] + gala["halls"] +
-        champi["halls"],
+        champi["halls"] + mine["halls"],
+        # (les cavernes sous terre : le soleil n'y entre pas, leurs lanternes les
+        # éclairent ; crystal_mine.py, hub-lamps.ts)
+        "caves": crystal_mine.caves(),
         # The raised arenas' towers (Toit Néon's): their middle, their deck's reach
         # (px, a square) and the ground round them (px), left out of the coarse relief
         # (chunks.ts: a coarse facet would carry the deck's walls far out, hiding the

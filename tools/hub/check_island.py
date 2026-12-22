@@ -91,6 +91,9 @@ from check_frost_walls import island as frost_walls  # noqa: E402
 SPIKE = 60.0
 #: Known spikes (none: the sea cliffs' lone columns and notches are smoothed at the source)
 SPIKES_ALLOWED = 0
+#: px round a cave's box (island.json `caves`) where its butte's walls and trench may
+#: be as steep as they are (crystal_mine.py OUTER)
+CAVE_BUTTE = 272
 #: A bridge's deck at most this high above the lowest water beside it (px)
 DECK_MAX = 60.0
 #: A bridge's spans (each drawn level) all at one height, give or take this (px: a
@@ -234,6 +237,10 @@ ON_ROAD_VARIANTS = {"potageprop": 8 | 16 | 32,
                     # (la Forêt des Champignons : ses troncs creux, son tremplin, son
                     # arche, son pont de bois sur la piste, mushroom_forest.py)
                     "champiprop": 1 | 2 | 8 | 32,
+                    # (la Mine de cristaux : les dalles de son plafond, son portique,
+                    # son arche et le cadre de sa bouche au-dessus de la piste et de
+                    # l'allée, crystal_mine.py)
+                    "mineprop": 1 | 2 | 4 | 8 | 128 | 256,
                     # (Gorge rouage's pipes' gantries over its track, their valve's
                     # steam: gorge_machines.py GANTRY, S_GANTRY)
                     "gorgeworks": 4096, "gorgesteam": 128,
@@ -259,9 +266,10 @@ VALLEY_RADII = {"forge": 22, "crucible": 10, "lamppost": 4, "minecart": 5, "rock
 #: Visite Urbaine, the gala's garden, Skjaldvik's campfire and braziers, the Mars
 #: base's, the north mountain's, the open lands' three (open_lands.py), the pirates'
 #: hideout's (pirate_cove.py), Lava Works' crater's lava (volcano_crater.py), Wukong's
-#: bamboo grove's paper lanterns (bamboo_grove.py light)...); its index's slots: a
+#: bamboo grove's paper lanterns (bamboo_grove.py light), la Mine de cristaux
+#: (crystal_mine.py light)...); its index's slots: a
 #: texel's 2 bytes (hub-light.ts)
-GLOW_LIGHTS = 31
+GLOW_LIGHTS = 32
 GLOW_SLOTS = 256
 #: A point's biome byte: no biome (format 2)
 NO_BIOME = 255
@@ -712,7 +720,14 @@ def main():
                      spec["x0"] // cell:(spec["x0"] + size) // cell + 1] = True
     trestles &= bridge
     by_trestle = water & ndimage.binary_dilation(trestles, np.ones((3, 3), bool))
-    spikes = np.argwhere((np.abs(h - med) > SPIKE) & ~near_lava & ~towers & ~by_trestle)
+    # (ni la butte d'une caverne : ses parois droites, ses piliers du sol au plafond,
+    # sa tranchée, voulus ; crystal_mine.py, island.json `caves`, CAVE_BUTTE px autour)
+    butte = np.zeros(h.shape, bool)
+    for x0, y0, x1, y1, _, _ in info.get("caves", []):
+        butte[max(0, int((y0 - CAVE_BUTTE) // cell)):int((y1 + CAVE_BUTTE) // cell) + 1,
+              max(0, int((x0 - CAVE_BUTTE) // cell)):int((x1 + CAVE_BUTTE) // cell) + 1] = True
+    spikes = np.argwhere((np.abs(h - med) > SPIKE) & ~near_lava & ~towers & ~by_trestle &
+                         ~butte)
     report["spikes"] = len(spikes)
     if len(spikes) > SPIKES_ALLOWED:
         problems.append("%d height spikes (allowed %d), first: %s" % (
@@ -1128,6 +1143,10 @@ def main():
     # son courant (features.json)
     from mushroom_forest import check as check_mushroom_race
     report["mushroom race"] = check_mushroom_race(base)[1]
+    # La Mine de cristaux (crystal_mine.py) : sa ligne, ses points de passage, ses
+    # boîtes, son dôme
+    from crystal_mine import check as check_mine_race
+    report["mine race"] = check_mine_race(base)[1]
     # Gorge rouage's machinery, stands and shortcut (gorge_works.py): its pieces on
     # dry ground off the track (the wheels in the water), its planks level with the
     # lacets, carried by their wheel

@@ -145,12 +145,12 @@ PIER_MIN = 10.0
 PIER_SLIDE = 32.0
 MAX_SPAN = 150.0
 #: The styles on leaning bents (the others: upright piers)
-BENTS = ("trestle", "iron")
+BENTS = ("trestle", "iron", "mine")
 #: The spiral ramps (see the module): their columns' stations round them, a column's
 #: side (px), its gap to the rim (px); the mast's side, its top over the highest floor
 #: (px); their bank toward the centre (tan), eased in over HELIX_BANK_IN px from each
 #: end (hub-decks.ts and hub-platforms.ts DECK_PIER: the same sizes)
-HELIX = ("helix",)
+HELIX = ("helix", "minehelix")
 HELIX_STATIONS = 12
 COLUMN = 8.0
 COLUMN_GAP = 3.0
@@ -226,7 +226,11 @@ IGNORED = ("grass", "flowers", "pebbles", "deadwood", "fern", "bones", "reeds",
            # (la halle de l'usine de robots : son toit et ses ponts roulants au-dessus
            # du tablier, son portique de scan dessus ; ses pièces posées en sachant
            # où il passe, robot_factory.py)
-           "usineprop")
+           "usineprop",
+           # (la Mine de cristaux : les dalles du plafond de la caverne au-dessus des
+           # tabliers ; ses lanternes, grues et stalagmites posées hors du tracé,
+           # crystal_mine.py)
+           "mineprop")
 #: The island's flags (island1_map.py A_*; bits 2..3: the shallows' level, 0: deep)
 A_WATER, A_ROAD, A_BRIDGE, A_LAVA = 0x10, 0x20, 0x40, 0x80
 A_WADE = 0x0c

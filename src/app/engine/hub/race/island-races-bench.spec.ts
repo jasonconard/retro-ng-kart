@@ -109,6 +109,9 @@ const BENCHED: readonly [string, number, number][] = [
   // de son toboggan ; aujourd'hui 4 111 et 2 754 pas, personne ramené ;
   // tools/hub/mushroom_forest.py)
   ["mushroom-forest", 6500, 4500],
+  // (la Mine de cristaux : son tour ~4 000 px sur ses tabliers, sa spirale et son
+  // saut ; aujourd'hui 5 758 et 4 000 pas, personne ramené ; tools/hub/crystal_mine.py)
+  ["crystal-mine", 8000, 5800],
 ];
 
 /** A volcano's luck, the same at every run: a seeded draw in [0, 1) */

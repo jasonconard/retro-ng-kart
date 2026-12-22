@@ -108,7 +108,10 @@ RING_LIFT = 0.1
 RING_TIME = 90
 
 #: The jumps of their own: where (px; the player's spot), what they jump toward (px)
-LAUNCH_RAMPS = [{"at": (18152, 14388), "toward": (19210, 14540)}]
+#: (le tremplin du désert vers le vaisseau, d'abord en (18152, 14388), déplacé à
+#: l'est du vaisseau, vers lui : la butte de la Mine de cristaux couvre son ancienne place ;
+#: crystal_mine.py)
+LAUNCH_RAMPS = [{"at": (20300, 14420), "toward": (19210, 14540)}]
 LAUNCH_TYPE = "launchramp"
 #: Their place moved this far at most (px, every RAMP_NUDGE_STEP), their footprint
 #: (px along their way before and beyond their middle, across) off the roads and water

@@ -190,6 +190,19 @@ export const CIRCUITS: CircuitInfo[] = [
       { icon: "waves", label: "Toboggan" },
     ]
   ),
+  // (la Mine de cristaux : un circuit nouveau, couru dans l'île, dans une caverne sous
+  // une butte du désert ; pas dans une coupe (les quatre sont pleines) ;
+  // tools/hub/crystal_mine.py)
+  circuit(
+    "crystal-mine",
+    "Mine de cristaux",
+    "Montagnes russes · Spirale · Saut · 3 tours",
+    "Hors coupe",
+    [
+      { icon: "gem", label: "Cristaux" },
+      { icon: "mountain", label: "Sous terre" },
+    ]
+  ),
   circuit(
     "soup-forest",
     "Forêt Potage",

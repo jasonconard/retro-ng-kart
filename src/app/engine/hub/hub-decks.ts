@@ -186,7 +186,7 @@ const HELIX = {
   band: 14,
   beacon: 6,
 };
-const STEEL = {
+const STEEL_LOOK = {
   plates: [rgb("#5d6168"), rgb("#545860")],
   under: rgb("#2f3135"),
   edge: rgb("#3c3f44"),
@@ -198,6 +198,47 @@ const STEEL = {
   mast: rgb("#6a3a2c"),
   beacon: glowing("#ff3b2a"),
 };
+/**
+ * La Mine de cristaux's decks (`mine`: a trestle's shapes in old dark wood, two mine
+ * tracks of rails on its planks, a lantern on its rail every few points, glowing;
+ * `minehelix`: its spiral, a helix's shapes in wood, its walls' top strip a lantern's
+ * amber): tools/hub/crystal_mine.py
+ */
+const MINE_WOOD: typeof WOOD = {
+  planks: [rgb("#8a6440"), rgb("#74522f"), rgb("#9a7048")],
+  under: rgb("#3e2a18"),
+  rail: rgb("#5e4026"),
+  post: rgb("#4a321c"),
+  beam: rgb("#553a22"),
+  brace: rgb("#62452a"),
+};
+const MINE_HELIX: typeof STEEL_LOOK = {
+  plates: [rgb("#8a6440"), rgb("#7a5634")],
+  under: rgb("#3e2a18"),
+  edge: rgb("#553a22"),
+  wall: rgb("#62452a"),
+  hazard: [rgb("#7a5634"), rgb("#4a321c")],
+  neon: glowing("#ffb44a"),
+  column: rgb("#5a3e24"),
+  bracket: rgb("#4a321c"),
+  mast: rgb("#4a321c"),
+  beacon: glowing("#ffc46a"),
+};
+/**
+ * The mine's rails on its planks: two tracks this far off the axis (px), their
+ * gauge's half, a rail's width and lift, a sleeper every other point; its lanterns
+ * (on its rails' posts, a side in turn: their post over the hand rail, their glass)
+ */
+const MINE_RAILS = {
+  tracks: 16,
+  gauge: 5,
+  width: 1.3,
+  lift: 0.5,
+  iron: rgb("#4a4a50"),
+  shine: rgb("#7c7c84"),
+  sleeper: rgb("#4a321c"),
+};
+const MINE_LANTERN = { post: 6, glass: 3.2, lamp: glowing("#ffc46a") };
 /** A lip's bands across its roadway: how many, their length along it (px), lift */
 const LIP_BANDS = { count: 6, length: 10, lift: 0.4 };
 
@@ -985,7 +1026,7 @@ export function helixPasses(
 }
 
 /** A spiral ramp of steel on its columns and its mast */
-function helix(deck: IslandDeck, b: DeckBuilder) {
+function helix(deck: IslandDeck, b: DeckBuilder, look: typeof STEEL_LOOK) {
   const wide = deck.half + deck.rim;
   const thick = HELIX.thick;
   const segments = deck.line.length - 1;
@@ -996,14 +1037,14 @@ function helix(deck: IslandDeck, b: DeckBuilder) {
       b.at(k + 1, wide, 0),
       b.at(k + 1, -wide, 0),
       b.at(k, -wide, 0),
-      STEEL.plates[(k >> 1) % 2]
+      look.plates[(k >> 1) % 2]
     );
     b.quad(
       b.at(k, wide, -thick),
       b.at(k + 1, wide, -thick),
       b.at(k + 1, -wide, -thick),
       b.at(k, -wide, -thick),
-      STEEL.under
+      look.under
     );
     for (const side of [1, -1]) {
       if ((rails[k] & (side > 0 ? 1 : 2)) === 0) {
@@ -1012,7 +1053,7 @@ function helix(deck: IslandDeck, b: DeckBuilder) {
           b.at(k + 1, side * wide, 0),
           b.at(k + 1, side * wide, -thick),
           b.at(k, side * wide, -thick),
-          STEEL.edge
+          look.edge
         );
         continue;
       }
@@ -1027,21 +1068,21 @@ function helix(deck: IslandDeck, b: DeckBuilder) {
         b.at(k + 1, inner, 0),
         b.at(k + 1, inner, HELIX.wall),
         b.at(k, inner, HELIX.wall),
-        STEEL.hazard[k % 2]
+        look.hazard[k % 2]
       );
       b.quad(
         b.at(k, inner, HELIX.wall),
         b.at(k + 1, inner, HELIX.wall),
         b.at(k + 1, lit, HELIX.wall),
         b.at(k, lit, HELIX.wall),
-        STEEL.neon
+        look.neon
       );
       b.quad(
         b.at(k, lit, HELIX.wall),
         b.at(k + 1, lit, HELIX.wall),
         b.at(k + 1, side * wide, -thick),
         b.at(k, side * wide, -thick),
-        k % 4 < 2 ? STEEL.hazard[k % 2] : STEEL.wall
+        k % 4 < 2 ? look.hazard[k % 2] : look.wall
       );
     }
   }
@@ -1051,7 +1092,7 @@ function helix(deck: IslandDeck, b: DeckBuilder) {
       b.at(k, -wide, 0),
       b.at(k, -wide, -thick),
       b.at(k, wide, -thick),
-      STEEL.edge
+      look.edge
     );
   }
   if (!deck.mast) {
@@ -1075,7 +1116,7 @@ function helix(deck: IslandDeck, b: DeckBuilder) {
         [fx, -fy, band],
         HELIX.column,
         HELIX.column,
-        STEEL.hazard[0],
+        look.hazard[0],
         radial
       );
       b.beam(
@@ -1083,7 +1124,7 @@ function helix(deck: IslandDeck, b: DeckBuilder) {
         [fx, -fy, pier[2] + HELIX.cap],
         HELIX.column,
         HELIX.column,
-        STEEL.column,
+        look.column,
         radial
       );
       for (const { k: at, t } of helixPasses(deck, angle)) {
@@ -1093,7 +1134,7 @@ function helix(deck: IslandDeck, b: DeckBuilder) {
           edge,
           HELIX.bracket,
           HELIX.bracket,
-          STEEL.bracket
+          look.bracket
         );
       }
     }
@@ -1103,7 +1144,7 @@ function helix(deck: IslandDeck, b: DeckBuilder) {
     [cx, -cy, mastGround + HELIX.band],
     mastSide,
     mastSide,
-    STEEL.hazard[0],
+    look.hazard[0],
     [1, 0, 0]
   );
   b.beam(
@@ -1111,7 +1152,7 @@ function helix(deck: IslandDeck, b: DeckBuilder) {
     [cx, -cy, mastTop],
     mastSide,
     mastSide,
-    STEEL.mast,
+    look.mast,
     [1, 0, 0]
   );
   b.beam(
@@ -1119,9 +1160,91 @@ function helix(deck: IslandDeck, b: DeckBuilder) {
     [cx, -cy, mastTop + HELIX.beacon],
     HELIX.beacon,
     HELIX.beacon,
-    STEEL.beacon,
+    look.beacon,
     [1, 0, 0]
   );
+}
+
+/**
+ * The lanterns of a mine's deck (`mine`): their glass' middle (world x, y, z), on its
+ * rails' posts at lanternPoints, a side in turn (the left first), where railed
+ * (hub-lamps.ts hangs its lights there)
+ */
+export function mineLanterns(deck: IslandDeck): Vec3[] {
+  const b = new DeckBuilder(deck);
+  const segments = deck.line.length - 1;
+  const rails = b.railed();
+  const out: Vec3[] = [];
+  lanternPoints(segments).forEach((k, i) => {
+    const side = i % 2 === 0 ? 1 : -1;
+    if ((rails[Math.min(k, segments - 1)] & (side > 0 ? 1 : 2)) === 0) {
+      return;
+    }
+    const off = side * (deck.half + deck.rim / 2);
+    out.push(
+      b.at(k, off, RAIL_HEIGHT + MINE_LANTERN.post + MINE_LANTERN.glass / 2)
+    );
+  });
+  return out;
+}
+
+/**
+ * A mine's deck's dress (`mine`): its two tracks of rails on its planks (flat iron
+ * strips, a sleeper every other point), its lanterns on its rails' posts
+ */
+function mineRails(deck: IslandDeck, b: DeckBuilder) {
+  const segments = deck.line.length - 1;
+  const { tracks, gauge, width, lift } = MINE_RAILS;
+  for (let k = 0; k < segments; k++) {
+    for (const track of [-tracks, tracks]) {
+      for (const rail of [-gauge, gauge]) {
+        const off = track + rail;
+        b.quad(
+          b.at(k, off - width / 2, lift),
+          b.at(k + 1, off - width / 2, lift),
+          b.at(k + 1, off + width / 2, lift),
+          b.at(k, off + width / 2, lift),
+          (k + (rail > 0 ? 1 : 0)) % 3 === 0
+            ? MINE_RAILS.shine
+            : MINE_RAILS.iron
+        );
+      }
+      if (k % 2 === 0) {
+        const t0 = 0.35;
+        const t1 = 0.65;
+        b.quad(
+          b.at(k, track - gauge - 2.5, lift / 2, t0),
+          b.at(k, track - gauge - 2.5, lift / 2, t1),
+          b.at(k, track + gauge + 2.5, lift / 2, t1),
+          b.at(k, track + gauge + 2.5, lift / 2, t0),
+          MINE_RAILS.sleeper
+        );
+      }
+    }
+  }
+  const rails = b.railed();
+  lanternPoints(segments).forEach((k, i) => {
+    const side = i % 2 === 0 ? 1 : -1;
+    if ((rails[Math.min(k, segments - 1)] & (side > 0 ? 1 : 2)) === 0) {
+      return;
+    }
+    const off = side * (deck.half + deck.rim / 2);
+    const top = RAIL_HEIGHT + MINE_LANTERN.post;
+    b.beam(
+      b.at(k, off, RAIL_HEIGHT),
+      b.at(k, off, top),
+      1.1,
+      1.1,
+      MINE_WOOD.post
+    );
+    b.beam(
+      b.at(k, off, top),
+      b.at(k, off, top + MINE_LANTERN.glass),
+      2.6,
+      2.6,
+      MINE_LANTERN.lamp
+    );
+  });
 }
 
 /**
@@ -1147,7 +1270,7 @@ function lipBands(deck: IslandDeck, b: DeckBuilder) {
         b.at(k, o0, LIP_BANDS.lift, t1),
         b.at(k, o1, LIP_BANDS.lift, t1),
         b.at(k, o1, LIP_BANDS.lift, t0),
-        STEEL.hazard[n % 2]
+        STEEL_LOOK.hazard[n % 2]
       );
     }
   }
@@ -1168,7 +1291,18 @@ export function deckMesh(deck: IslandDeck): DeckMesh {
       break;
     }
     case "helix": {
-      helix(deck, builder);
+      helix(deck, builder, STEEL_LOOK);
+
+      break;
+    }
+    case "minehelix": {
+      helix(deck, builder, MINE_HELIX);
+
+      break;
+    }
+    case "mine": {
+      trestle(deck, builder, MINE_WOOD);
+      mineRails(deck, builder);
 
       break;
     }

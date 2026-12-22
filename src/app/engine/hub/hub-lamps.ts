@@ -8,7 +8,8 @@ import {
   LOCAL_LIGHT_FALL,
   UNDER_AMBIENT,
 } from "./hub-light";
-import { GORGE_MINE } from "./hub-props";
+import { mineLanterns } from "./hub-decks";
+import { GORGE_MINE, MINE } from "./hub-props";
 import { HubUniformsMaterial, ShaftRayUniforms } from "./hub-node-materials";
 import { shaftRay } from "./hub-shaft-ray";
 import { IslandTunnel, propGround } from "./hub-tunnels";
@@ -16,6 +17,25 @@ import type { Island } from "./island";
 
 /** The lanterns' type (Gorge rouage's mine, tools/hub/gorge_mine.py) */
 const LAMP_TYPE = "gorgemine";
+/**
+ * La Mine de cristaux (tools/hub/crystal_mine.py, island.json `caves`) : le type de
+ * ses pièces, celles qui portent une lanterne (MINE : la lanterne sur son poteau, le
+ * portique, l'arche, le cadre de la bouche) et la place de leur verre (unités de
+ * modèle, +y devant) ; le style de ses tabliers (leurs lanternes : mineLanterns) ;
+ * la lueur de la carte des lueurs sous la roche (uUnderZ.w : ses cristaux luisent de
+ * jour comme de nuit)
+ */
+const CAVE_TYPE = "mineprop";
+const CAVE_LANTERNS: readonly [number, number, number, number][] = [
+  [MINE.bits.lantern, 0, 3.5, MINE.lantern.height - 2.8],
+  [MINE.bits.portal, -MINE.portal.half + 2, 5.6, MINE.portal.top - 9.7],
+  [MINE.bits.portal, MINE.portal.half - 2, 5.6, MINE.portal.top - 9.7],
+  [MINE.bits.arch, -MINE.arch.half + 3, 0, MINE.arch.top - 7.6],
+  [MINE.bits.arch, MINE.arch.half - 3, 0, MINE.arch.top - 7.6],
+  [MINE.bits.mouth, 0, 4, MINE.mouth.top - 3.5],
+];
+const CAVE_DECK = "mine";
+const CAVE_GLOW = 1;
 /** A light's reach (px): nothing lit beyond */
 export const LAMP_REACH = 140;
 /** A light's strength (its color times this at the lantern) */
@@ -50,6 +70,20 @@ export const SHAFT_STRENGTH = 1.8;
 const FULL_SUN = 0.55;
 export const SHAFT_MOON = 0.06;
 
+/**
+ * An underground (the gorge's mine's galleries, a cave): its box (map px), its floor
+ * and the height over which the rock is, the glow map's light under it (0..1, by
+ * day), a cave's lanterns on its decks (world)
+ */
+interface Underground {
+  box: [number, number, number, number];
+  floor: number;
+  top: number;
+  glow: number;
+  cave: boolean;
+  decks: [number, number, number][];
+}
+
 interface LampSlot {
   /** The lantern's key (its world place, rounded), "" free */
   key: string;
@@ -75,10 +109,15 @@ interface LampSlot {
 export class HubLamps {
   private readonly slots: LampSlot[];
   private readonly type: number;
-  /** The galleries' box (map px), their floor; null: no mine */
-  private readonly box: [number, number, number, number] | null = null;
-  private readonly floor: number = 0;
-  private readonly top: number = 0;
+  private readonly caveType: number;
+  /** The undergrounds: the gorge's mine's galleries, the caves */
+  private readonly unders: Underground[] = [];
+  /** The one the kart is by (its uniforms set), null: none yet */
+  private under: Underground | null = null;
+  /** Its box (map px), its floor, its top; null: no underground */
+  private box: [number, number, number, number] | null = null;
+  private floor = 0;
+  private top = 0;
   private lamps: Lamp[] = [];
   /** The daylight's ray down the shaft (hub.service adds it to the scene) */
   readonly ray: Mesh<BufferGeometry, HubUniformsMaterial<ShaftRayUniforms>> =
@@ -96,6 +135,7 @@ export class HubLamps {
     count: number
   ) {
     this.type = island.info.propTypes.indexOf(LAMP_TYPE);
+    this.caveType = island.info.propTypes.indexOf(CAVE_TYPE);
     this.slots = Array.from(
       { length: Math.max(0, Math.min(HUB_LOCAL_LIGHTS, count)) },
       () => ({ key: "", x: 0, y: 0, z: 0, w: 0, day: false })
@@ -106,18 +146,57 @@ export class HubLamps {
       (island.info.tunnels ?? []).filter((t) => t.roof !== undefined)
     );
     if (galleries.length > 0 && this.type >= 0) {
-      this.box = underBox(galleries);
-      this.floor = Math.min(...galleries.map((t) => Math.min(t.a[2], t.b[2])));
-      this.top =
-        Math.max(
-          ...galleries.map((t) => Math.max(t.a[2], t.b[2]) + (t.roof ?? 0))
-        ) + UNDER_HIGH;
-      const [x0, y0, x1, y1] = this.box;
-      // (world: y = -map y)
-      HUB_LIGHT.uUnderBox.value.set(x0, -y1, x1, -y0);
-      HUB_LIGHT.uUnderZ.value.set(this.floor + UNDER_LOW, this.top, UNDER_SOFT);
+      this.unders.push({
+        box: underBox(galleries),
+        floor: Math.min(...galleries.map((t) => Math.min(t.a[2], t.b[2]))),
+        top:
+          Math.max(
+            ...galleries.map((t) => Math.max(t.a[2], t.b[2]) + (t.roof ?? 0))
+          ) + UNDER_HIGH,
+        glow: 0,
+        cave: false,
+        decks: [],
+      });
     }
+    // (les cavernes : leur boîte, sous leur plafond ; les lanternes de leurs tabliers)
+    for (const [x0, y0, x1, y1, floor, top] of island.info.caves ?? []) {
+      const decks = (island.info.decks ?? [])
+        .filter(
+          (deck) =>
+            deck.style === CAVE_DECK &&
+            deck.line.some(([x, y]) => x >= x0 && x <= x1 && y >= y0 && y <= y1)
+        )
+        .flatMap((deck) => mineLanterns(deck));
+      this.unders.push({
+        box: [x0, y0, x1, y1],
+        floor,
+        top,
+        glow: CAVE_GLOW,
+        cave: true,
+        decks,
+      });
+    }
+    this.use(this.unders[0] ?? null);
     HUB_LIGHT.uLocalOn.value.set(0, LAMP_REACH, this.top, 0);
+  }
+
+  /** The underground the kart is by: its uniforms (world: y = -map y) */
+  private use(under: Underground | null) {
+    if (under === this.under || !under) {
+      return;
+    }
+    this.under = under;
+    this.box = under.box;
+    this.floor = under.floor;
+    this.top = under.top;
+    const [x0, y0, x1, y1] = under.box;
+    HUB_LIGHT.uUnderBox.value.set(x0, -y1, x1, -y0);
+    HUB_LIGHT.uUnderZ.value.set(
+      this.floor + UNDER_LOW,
+      this.top,
+      UNDER_SOFT,
+      under.glow
+    );
   }
 
   /** The lights in use (the profile's count) */
@@ -145,6 +224,19 @@ export class HubLamps {
 
   /** Each frame: the kart at map (x, y), its ground `h`; dt in s */
   update(dt: number, x: number, y: number, h: number) {
+    // (the underground the kart is by, while the lights are out: another's far away)
+    if (this.on <= 0 && this.unders.length > 1) {
+      const by = this.unders.find(
+        (u) =>
+          x >= u.box[0] - NEAR &&
+          x <= u.box[2] + NEAR &&
+          y >= u.box[1] - NEAR &&
+          y <= u.box[3] + NEAR
+      );
+      if (by) {
+        this.use(by);
+      }
+    }
     const box = this.box;
     const uniforms = HUB_LIGHT;
     if (!box || this.slots.length === 0) {
@@ -292,7 +384,7 @@ export class HubLamps {
   /** Off (the hub left) */
   dispose() {
     HUB_LIGHT.uLocalOn.value.set(0, 1, 0, 0);
-    HUB_LIGHT.uUnderZ.value.set(0, 0, 0);
+    HUB_LIGHT.uUnderZ.value.set(0, 0, 0, 0);
     for (const value of HUB_LIGHT.uLocalLights.value) {
       value.set(0, 0, 0, 0);
     }
@@ -303,6 +395,9 @@ export class HubLamps {
 
   /** The lanterns of the regions loaded near map (x, y): their lights' world places */
   private lanterns(x: number, y: number) {
+    if (this.under?.cave) {
+      return this.caveLanterns(x, y, this.under);
+    }
     const island = this.island;
     const shaftBit = GORGE_MINE.bits.shaft;
     const bits = GORGE_MINE.lanterns.reduce(
@@ -350,6 +445,58 @@ export class HubLamps {
         const wx = prop.x + s * (lx * cos - ly * sin);
         const wy = -prop.y + s * (lx * sin + ly * cos);
         const wz = ground + s * mz;
+        out.push({
+          key: `${Math.round(wx)},${Math.round(wy)},${Math.round(wz)}`,
+          x: wx,
+          y: wy,
+          z: wz,
+          day: false,
+        });
+      }
+    }
+    return out;
+  }
+
+  /**
+   * A cave's lanterns near map (x, y): those of its pieces (CAVE_LANTERNS) in the
+   * regions loaded, those of its decks
+   */
+  private caveLanterns(x: number, y: number, under: Underground): Lamp[] {
+    const out: Lamp[] = [];
+    this.shaft = false;
+    if (this.caveType >= 0) {
+      const bits = CAVE_LANTERNS.reduce((all, [bit]) => all | bit, 0);
+      for (const prop of this.island.propsNear(
+        this.caveType,
+        bits,
+        x,
+        y,
+        LOOK_REACH
+      )) {
+        const variant = prop.hue ?? 0;
+        const cos = Math.cos(prop.rotation);
+        const sin = Math.sin(prop.rotation);
+        const ground = propGround(this.island, prop) - 0.5;
+        const s = prop.scale;
+        for (const [bit, mx, my, mz] of CAVE_LANTERNS) {
+          if ((variant & bit) === 0) {
+            continue;
+          }
+          const wx = prop.x + s * (mx * cos - my * sin);
+          const wy = -prop.y + s * (mx * sin + my * cos);
+          const wz = ground + s * mz;
+          out.push({
+            key: `${Math.round(wx)},${Math.round(wy)},${Math.round(wz)}`,
+            x: wx,
+            y: wy,
+            z: wz,
+            day: false,
+          });
+        }
+      }
+    }
+    for (const [wx, wy, wz] of under.decks) {
+      if (Math.hypot(wx - x, -wy - y) < LOOK_REACH) {
         out.push({
           key: `${Math.round(wx)},${Math.round(wy)},${Math.round(wz)}`,
           x: wx,

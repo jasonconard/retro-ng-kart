@@ -323,7 +323,7 @@ export function buildHubFunctions(u: HubUniformNodes): HubFunctions {
   const headSide = L.uHeadSide as V3;
   const localOn = L.uLocalOn as V4;
   const underBox = L.uUnderBox as V4;
-  const underZ = L.uUnderZ as V3;
+  const underZ = L.uUnderZ as V4;
   const craterBox = L.uCraterBox as V4;
   const craterZ = L.uCraterZ as V4;
   const craterLight = L.uCraterLight as V4;
@@ -602,9 +602,20 @@ export function buildHubFunctions(u: HubUniformNodes): HubFunctions {
       If(craterZ.w.greaterThan(0), () => {
         crater.assign(hubCrater(world));
       });
+      // (the underground: out of the sun; a cave's glow map as bright by day as at
+      // night, uUnderZ.w)
+      const under = float(0).toVar();
+      If(localOn.w.greaterThan(0), () => {
+        under.assign(hubUnder(world));
+      });
       const light = ambient
         .add(sky)
-        .add(hubGlowAt(world, max(night, crater.mul(CRATER_GLOW_NIGHT))))
+        .add(
+          hubGlowAt(
+            world,
+            max(max(night, crater.mul(CRATER_GLOW_NIGHT)), under.mul(underZ.w))
+          )
+        )
         .toVar();
       If(crater.greaterThan(0), () => {
         // (the floor's facets looking down the most lit, the ones up the rim less)
@@ -624,7 +635,6 @@ export function buildHubFunctions(u: HubUniformNodes): HubFunctions {
       });
       // (the mine's lanterns near the kart, its underground out of the sun)
       If(localOn.w.greaterThan(0), () => {
-        const under = hubUnder(world).toVar();
         light.subAssign(
           under.mul(ambient.mul(1 - UNDER_AMBIENT).add(sky.mul(1 - UNDER_SUN)))
         );

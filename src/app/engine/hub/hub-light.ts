@@ -130,8 +130,11 @@ export const HUB_LIGHT = {
    * sun's and the moon's light kept out of it (by uLocalOn.w), its soft edge inward
    */
   uUnderBox: { value: new Vector4() },
-  /** Its floor's and top's heights, its soft edge (px) */
-  uUnderZ: { value: new Vector3() },
+  /**
+   * Its floor's and top's heights, its soft edge (px), w: the glow map's light under
+   * it by day (0..1 : 0 the gorge's mine, 1 a cave's crystals, crystal_mine.py)
+   */
+  uUnderZ: { value: new Vector4() },
   /**
    * Lava Works' crater (hub-crater.ts, world): its middle (xy), the radius where its
    * light is whole (z) and the one where none is left (w)

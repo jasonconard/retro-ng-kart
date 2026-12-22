@@ -84,7 +84,16 @@ export interface IslandDeck {
    * of steel (a helix: its floors one over the other, its piers straight columns
    * beside its roadway, never under it, and a mast at its centre)
    */
-  style: "trestle" | "iron" | "stone" | "suspended" | "helix";
+  style:
+    | "trestle"
+    | "iron"
+    | "stone"
+    | "suspended"
+    | "helix"
+    // (la Mine de cristaux : des planches, des rails, des lanternes ; sa spirale en
+    // bois, tools/hub/crystal_mine.py)
+    | "mine"
+    | "minehelix";
   /** Half its driven width (px), its guard rails' width beyond it */
   half: number;
   rim: number;
@@ -516,7 +525,9 @@ export class PlatformSet {
         this.ready.push(ready);
       }
       const post = postReach(
-        deck.style === "helix" ? DECK_PIER.column : DECK_PIER.leg
+        deck.style === "helix" || deck.style === "minehelix"
+          ? DECK_PIER.column
+          : DECK_PIER.leg
       );
       for (const pier of deck.piers) {
         if (deck.style === "stone") {
