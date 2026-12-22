@@ -28,6 +28,8 @@ A deck is described here (DECKS), off line:
 - `bare`: the stretches without a pier, (from, to) px along it (no MAX_SPAN over
   them): over what a bent would stand through (a helix's lower floors under the
   deck joining its top end);
+- `poison`: its piers' feet may stand in the lava (the toxic lab's walkways over its
+  poison, their legs in it: toxic_lab.py);
 - `open`: the stretches without a guard rail, (from, to, side: "left", "right" of its
   way, or "both"); railed everywhere else (the kart falls off an open side onto what
   lies under it);
@@ -226,7 +228,11 @@ IGNORED = ("grass", "flowers", "pebbles", "deadwood", "fern", "bones", "reeds",
            # (la halle de l'usine de robots : son toit et ses ponts roulants au-dessus
            # du tablier, son portique de scan dessus ; ses pièces posées en sachant
            # où il passe, robot_factory.py)
-           "usineprop")
+           "usineprop",
+           # (le bunker du Labo Toxique : son plafond au-dessus des passerelles, son
+           # portique laser sur l'une d'elles ; ses pièces posées en sachant où elles
+           # passent, toxic_lab.py)
+           "laboprop")
 #: The island's flags (island1_map.py A_*; bits 2..3: the shallows' level, 0: deep)
 A_WATER, A_ROAD, A_BRIDGE, A_LAVA = 0x10, 0x20, 0x40, 0x80
 A_WADE = 0x0c
@@ -526,10 +532,13 @@ def ground_under(xy, half, h, cell):
     return g.max(axis=1), g.min(axis=1), g[:, across.shape[1] // 2]
 
 
-def _foot_cost(x, y, ground, top, attrs, cell, lower):
+def _foot_cost(x, y, ground, top, attrs, cell, lower, poison=False):
     """What a pier's foot at (x, y) costs: 1000 where it may not stand (a road, deep
-    water, lava, through a deck under it), 6 in the shallow water, else 0"""
+    water, lava (but a deck's `poison`: the toxic lab's walkways, their legs in it),
+    through a deck under it), 6 in the shallow water, else 0"""
     flag = _flag(attrs, cell, x, y)
+    if poison:
+        flag &= ~A_LAVA
     if flag & (A_ROAD | A_BRIDGE | A_LAVA) or (flag & A_WATER and not flag & A_WADE) \
             or top - ground < 4:
         return 1000.0
@@ -558,7 +567,8 @@ def _feet(deck, p, normal, top, h, attrs, cell, lower):
         for move in FOOT_MOVES if deck["style"] in BENTS else (0.0,):
             q = p + normal * side * (reach + move)
             g = height_at(h, cell, q[0], q[1])
-            cost = _foot_cost(q[0], q[1], g, top, attrs, cell, lower) + abs(move) / 16
+            cost = _foot_cost(q[0], q[1], g, top, attrs, cell, lower,
+                              deck.get("poison", False)) + abs(move) / 16
             if best is None or cost < best[0]:
                 best = (cost, q, g)
         total += best[0]
@@ -787,7 +797,7 @@ def lay_decks(props, prop_types, h, attrs, cell, seed, decks=None):
         if np.abs(bank).max() > 0:
             laid["bank"] = [round(float(b), 3) for b in bank]
         laid["rails"] = _rails(deck, s)
-        for key in ("lip", "land", "catch", "bare"):
+        for key in ("lip", "land", "catch", "bare", "poison"):
             if key in deck:
                 laid[key] = deck[key]
         if deck.get("rings"):
@@ -1045,7 +1055,8 @@ def deck_faults(decks, h, attrs, props, prop_types, cell, tunnels=()):
                         name, fx, fy))
                 if flag & (A_ROAD | A_BRIDGE):
                     faults.append("%s: a pier on a road at (%d, %d)" % (name, fx, fy))
-                if flag & A_LAVA or (flag & A_WATER and not flag & A_WADE):
+                if (flag & A_LAVA and not deck.get("poison")) or \
+                        (flag & A_WATER and not flag & A_WADE):
                     faults.append("%s: a pier in deep water at (%d, %d)" % (name, fx, fy))
                 for other in decks:
                     under = None if other is deck else deck_at(other, fx, fy)

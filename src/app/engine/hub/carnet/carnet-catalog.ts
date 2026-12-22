@@ -908,8 +908,10 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     name: "Labo Toxique",
     region: "sud",
     biome: "swamp",
-    description: "Ça brille, ça bouillonne, ça sent bizarre. Ne touche à rien.",
-    points: [p(11_756, 17_818), p(11_725, 17_953)],
+    description:
+      "Un bunker au bord du marais, et dessous un puits plein de poison vert. On y court sur des passerelles, et même sur un mur. Ne touche à rien.",
+    // (l'entrée du bunker et le fond du puits : tools/hub/toxic_lab.py)
+    points: [p(11_716, 17_980), p(10_700, 18_300)],
     radius: M,
   },
   {

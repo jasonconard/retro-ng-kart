@@ -168,6 +168,12 @@ const WATER_UNIFORMS = {
   uWaterTint: {
     value: Array.from({ length: WATER_TINTS }, () => new Vector4(0, 0, 0, 0)),
   },
+  /**
+   * The pit dug below the sea's level (island.json's first `pits`: the toxic lab's,
+   * tools/hub/toxic_lab.py): its box (map px: x0, y0, x1, y1; all 0: none); no water
+   * drawn over it (the sea's waves and plane at the sea's level would cover its floor)
+   */
+  uWaterDry: { value: new Vector4(0, 0, 0, 0) },
 };
 /** The tinted waters' boxes and colours for the shaders (island.json's waterTints) */
 export function setWaterTints(tints: NonNullable<IslandInfo["waterTints"]>) {
@@ -462,6 +468,12 @@ export class HubWater {
     WATER_UNIFORMS.uShoreUnit.value = info.cell / scale;
     WATER_UNIFORMS.uWaveFar.value = options.half * 0.95;
     setWaterTints(info.waterTints ?? []);
+    const pit = info.pits?.[0];
+    if (pit) {
+      WATER_UNIFORMS.uWaterDry.value.set(pit[0], pit[1], pit[2], pit[3]);
+    } else {
+      WATER_UNIFORMS.uWaterDry.value.set(0, 0, 0, 0);
+    }
 
     this.cell = options.cell;
     const cells = Math.ceil((options.half * 2) / options.cell);

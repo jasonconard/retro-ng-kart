@@ -109,6 +109,9 @@ const BENCHED: readonly [string, number, number][] = [
   // de son toboggan ; aujourd'hui 4 111 et 2 754 pas, personne ramené ;
   // tools/hub/mushroom_forest.py)
   ["mushroom-forest", 6500, 4500],
+  // (le Labo Toxique : son souterrain, sa spirale, ses passerelles sur le poison, sa
+  // paroi anti-gravité, son tour ~3 600 px ; tools/hub/toxic_lab.py)
+  ["toxic-lab", 9000, 6500],
 ];
 
 /** A volcano's luck, the same at every run: a seeded draw in [0, 1) */

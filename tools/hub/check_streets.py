@@ -199,6 +199,11 @@ def check(base):
         pi = np.clip((pts[:, 0] / cell).round().astype(int), 0, cols - 1)
         pj = np.clip((pts[:, 1] / cell).round().astype(int), 0, rows - 1)
         inside = in_city[pj, pi]
+        # (not under a hall's roof: the toxic lab's ramp down into its bunker, its
+        # concrete floor no street, toxic_lab.py)
+        for hx0, hy0, hx1, hy1 in info.get("halls", []):
+            inside &= ~((pts[:, 0] >= hx0) & (pts[:, 0] <= hx1) &
+                        (pts[:, 1] >= hy0) & (pts[:, 1] <= hy1))
         length = float(np.sum(seg[inside[:-1] & inside[1:]]))
         if length < ROAD_IN_CITY:
             continue

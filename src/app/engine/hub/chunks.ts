@@ -348,6 +348,31 @@ export class Chunks {
   }
 
   /** Under a great hall's roof (island.json `halls`) */
+  /**
+   * The lava's colour at the cell (i, j): its tint where a box of island.json's
+   * lavaTints holds it (the toxic lab's poison: tools/hub/toxic_lab.py), the lava's
+   * otherwise
+   */
+  private lavaAt(i: number, j: number): Rgb {
+    const cell = this.island.info.cell;
+    const x = i * cell;
+    const y = j * cell;
+    for (const [k, tint] of (this.island.info.lavaTints ?? []).entries()) {
+      if (
+        x >= tint.x &&
+        x <= tint.x + tint.width &&
+        y >= tint.y &&
+        y <= tint.y + tint.height
+      ) {
+        this.lavaTints[k] ??= this.linear(tint.color);
+        return this.lavaTints[k];
+      }
+    }
+    return this.lava;
+  }
+
+  private readonly lavaTints: Rgb[] = [];
+
   private underHall(x: number, y: number): boolean {
     for (const [x0, y0, x1, y1] of this.island.info.halls ?? []) {
       if (x >= x0 && x <= x1 && y >= y0 && y <= y1) {
@@ -1439,7 +1464,7 @@ export class Chunks {
     if (count(ATTR_BRIDGE) >= 2) {
       rgb = this.bridge;
     } else if (count(ATTR_LAVA) >= 2) {
-      rgb = this.lava;
+      rgb = this.lavaAt(i, j);
       glow = GLOW;
       biome = NO_BIOME;
     } else if (count(ATTR_WATER) >= 2) {
@@ -1526,7 +1551,7 @@ export class Chunks {
     if (every(ATTR_BRIDGE)) {
       rgb = this.bridge;
     } else if (every(ATTR_LAVA)) {
-      rgb = this.lava;
+      rgb = this.lavaAt(i, j);
       glow = GLOW;
       biome = NO_BIOME;
     } else if (this.paintRoads && every(ATTR_ROAD)) {
@@ -1643,7 +1668,7 @@ export class Chunks {
           xyz(a),
           xyz(b),
           xyz(c),
-          this.lava,
+          this.lavaAt(i, j),
           NO_BIOME,
           1,
           0,
