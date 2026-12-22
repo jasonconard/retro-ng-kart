@@ -12,8 +12,8 @@ of the code. Run it with the project's venv:
     .venv/bin/python tools/hub/check_island.py           # the checks (see "Checks" at the end)
     .venv/bin/python tools/hub/circuit_races.py          # races.json alone (the export writes it too)
 
-Scale: 28 672 x 22 528 map px, a 1792 x 1408 grid of 16 px cells (`CELL`, the terrain's
-facets; 14 x 11 regions of 128), heights up to `HEIGHT_MAX` 900 px for 1.0 (the volcano goes above: 1 484 px
+Scale: 28 672 x 24 576 map px, a 1792 x 1536 grid of 16 px cells (`CELL`, the terrain's
+facets; 14 x 12 regions of 128), heights up to `HEIGHT_MAX` 900 px for 1.0 (the volcano goes above: 1 484 px
 today). A kart goes ~1.4 px/tick at 100cc (84 px/s), ~1.6 at 150cc: ~5.5 min west to
 east. Today's export: 23 biomes, 51 130 props, 72 % land.
 
@@ -119,8 +119,8 @@ placed where it was; most remove the plants under their own pieces.
     (see "Decks along curved lines"). After Gorge rouage's works, places and sky,
     `lay_mars_fauna` (`mars_base.py`): the wasteland's robots, jerboas, scorpions and
     lizards.
-18. `grow_south` (2026-12-21): the island grown south by EXTRA_ROWS (a row of regions,
-    128 cells) under the layout's frame. Every step above draws in that frame (W x H,
+18. `grow_south` (2026-12-21, again 2026-12-22 for the prelude's island): the island
+    grown south by EXTRA_ROWS (two rows of regions, 256 cells) under the layout's frame. Every step above draws in that frame (W x H,
     1792 x 1280: the layout's fractions, the noises, the masks); here every point's
     array (`fin`'s, the heights, flags, biomes, shore) is padded with copies of its last
     row (the open sea along the whole south edge), so nothing above it changes: the

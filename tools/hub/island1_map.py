@@ -1275,11 +1275,11 @@ def render(data, out_dir):
 # ---------------------------------------------------------------------------
 
 REGION = 128  # cells per region file
-#: The island grown south (2026-12-21, the sandstone pillars' new land): a row of
-#: regions more under the layout's frame (W x H, which every step above draws in),
+#: The island grown south (2026-12-21, the sandstone pillars' new land; 2026-12-22 a
+#: second row, the prelude's island: prelude_island.py): two rows of regions more under the layout's frame (W x H, which every step above draws in),
 #: open sea added after everything else (`grow_south`): every coordinate of the island
 #: as it was stays valid (saves, challenges, records, places), its regions identical
-EXTRA_ROWS = REGION
+EXTRA_ROWS = 2 * REGION
 ROWS = H + EXTRA_ROWS
 HEIGHT_UNIT = 0.1  # map px per Int16 unit
 ROAD_HALF = 1.75  # cells from the centerline (3 points across, ~56 px)
