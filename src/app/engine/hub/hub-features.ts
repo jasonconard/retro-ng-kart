@@ -6,6 +6,7 @@ import { CircuitTrap } from "../traps/trap";
 import { TrapHost, Traps } from "../traps/traps";
 import { AntiGravitySection } from "../world/antigravity";
 import { beltPush, Belts } from "../world/belts";
+import { Bouncer, Bounces } from "../world/bouncers";
 import { HubAntiGravity, HubSurface } from "./hub-antigravity";
 import type { LavaRiseData } from "./hub-lava-rise";
 
@@ -122,6 +123,11 @@ export interface HubCircuitFeatures {
    * the water (`pitAt`). Never the track, its bridges, its tunnels' bands
    */
   pit?: HubWalls;
+  /**
+   * Its guided bounces (la Forêt des Champignons : a pad throwing the kart from
+   * mushroom to mushroom onto the plateau, world/bouncers.ts), if it has any
+   */
+  bouncers?: Bouncer[];
 }
 
 export interface HubFeaturesFile {
@@ -135,6 +141,15 @@ export interface HubFeaturesHost extends TrapHost {
   ready(box: HubCircuitFeatures["box"]): boolean;
   /** A belt pushes the kart (map px), if it can go there */
   push(racer: Racer, dx: number, dy: number): void;
+  /**
+   * A kart's steering in the air (-1 left .. 1 right: the player's keys, 0 an AI),
+   * on a guided bounce's arc
+   */
+  steer?(racer: Racer): number;
+  /** A kart down at the end of its guided bounces (put on its ground, its line) */
+  landed?(racer: Racer): void;
+  /** A kart thrown by a bounce pad (its sound) */
+  thrown?(racer: Racer): void;
   /** The texture of a circuit's square (its decal), for its anti-gravity walls */
   surface?(box: HubCircuitFeatures["box"]): HubSurface | null;
   /**
@@ -190,6 +205,8 @@ interface Group {
   banks: HubWallMask | null;
   /** Its gulf (unpacked while it is live) */
   pit: HubWallMask | null;
+  /** Its guided bounces' karts in the air (while it is live) */
+  bounces: Bounces | null;
   live: boolean;
   /** Physics ticks since it was built (its clock) */
   ticks: number;
@@ -212,6 +229,7 @@ export class HubFeatures {
       walls: null,
       banks: null,
       pit: null,
+      bounces: null,
       live: false,
       ticks: 0,
     }));
@@ -264,6 +282,16 @@ export class HubFeatures {
         racers as Racer[],
         player
       );
+      // (the guided bounces: the karts in the air on their arcs, those on a pad
+      // thrown; before the belts, an arc's kart not pushed)
+      group.bounces?.tick(
+        racers.filter(
+          (racer) => racer.fallStart < 0 && this.host.active(racer)
+        ),
+        (racer) => this.host.steer?.(racer) ?? 0,
+        (racer) => this.host.landed?.(racer),
+        (racer) => this.host.thrown?.(racer)
+      );
       for (const racer of racers) {
         if (racer.airborne || racer.fallStart >= 0) {
           continue;
@@ -290,6 +318,18 @@ export class HubFeatures {
       }
     }
     return out;
+  }
+
+  /** The kart is in the air on a guided bounce's arc (driven by it, not its keys) */
+  flying(racer: Racer): boolean {
+    return this.groups.some((g) => g.bounces?.flying(racer) ?? false);
+  }
+
+  /** A kart put elsewhere (a respawn, a race's start or end): out of the air */
+  land(racer: Racer) {
+    for (const group of this.groups) {
+      group.bounces?.cancel(racer);
+    }
   }
 
   /**
@@ -378,6 +418,9 @@ export class HubFeatures {
       ? unpackWalls(group.features.walls)
       : null;
     group.pit = group.features.pit ? unpackWalls(group.features.pit) : null;
+    group.bounces = group.features.bouncers?.length
+      ? new Bounces(group.features.bouncers)
+      : null;
     group.ticks = 0;
     group.live = true;
     const added = this.scene.children.filter((child) => !before.has(child));
@@ -395,6 +438,7 @@ export class HubFeatures {
     group.walls = null;
     group.banks = null;
     group.pit = null;
+    group.bounces = null;
     group.live = false;
   }
 }
