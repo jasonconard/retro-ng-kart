@@ -110,6 +110,10 @@ export const NO_SHADOW: ReadonlySet<string> = new Set([
   "frostpeak",
   "signpost",
   "hintstele",
+  // (la Mine de cristaux : les dalles de son plafond, hautes de toute la caverne,
+  // allongeaient au soleil une tache dans le ciel au-dessus de la butte ; sous terre,
+  // pas de soleil)
+  "mineprop",
 ]);
 
 /** Une ombre plus basse que ceci (px, à l'échelle) : aucune */

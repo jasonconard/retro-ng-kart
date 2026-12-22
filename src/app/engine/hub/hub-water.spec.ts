@@ -46,7 +46,7 @@ describe("hub water: the tinted waters", () => {
         color: [255, 255, 255] as [number, number, number],
       }))
     );
-    expect(boxes.map((b) => b.x)).toEqual([0, 1, 2]);
+    expect(boxes.map((b) => b.x)).toEqual([0, 1, 2, 3]);
     setWaterTints([]);
     expect(boxes.every((b) => b.lengthSq() === 0)).toBe(true);
   });

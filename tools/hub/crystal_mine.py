@@ -93,7 +93,10 @@ G1 = [P(320, SOUTH_V), P(720, SOUTH_V)]
 #: La mesa du nord-est (plateforme entre falaises) : son contour (u, v), son haut
 #: au-dessus du sol (px), la largeur de sa falaise (px) ; la partie au sol du tracé
 #: dessus
-MESA = [(600, 150), (900, 150), (900, 315), (600, 315)]
+#: (son bord nord à 10 px des pieds de la 2e rangée de dalles du plafond, v 152 : une
+#: dalle posée sur la falaise prenait sa hauteur à mi-pente, et le jeu la posait au
+#: pied, un trou dans le plafond)
+MESA = [(600, 162), (900, 162), (900, 315), (600, 315)]
 MESA_TOP = 100.0
 MESA_CLIFF = 10.0
 MESA_V = 230.0
@@ -487,6 +490,9 @@ def lid_pieces(prop_types):
             if np.min(_polyline_distance(RIVER, np.array([u]), np.array([v]))) <= RIVER_HALF:
                 ground = FLOOR - RIVER_LOW
             on_mesa = ground > FLOOR + MESA_TOP / 2
+            # (jamais sur la falaise de la mesa : MESA)
+            assert ground < FLOOR + 2 or ground > FLOOR + MESA_TOP - 2 or \
+                ground > LID - 20, (u, v, ground)
             if ground > LID - 20:
                 continue
             units = LID_LOW_UNITS if on_mesa else LID_UNITS
