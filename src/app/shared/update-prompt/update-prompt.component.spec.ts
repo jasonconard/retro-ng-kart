@@ -5,6 +5,8 @@ import { SwUpdate, VersionEvent } from "@angular/service-worker";
 import { Subject } from "rxjs";
 import { UpdatePromptComponent } from "./update-prompt.component";
 import { AppUpdateService } from "../services/app-update.service";
+import { SettingsService } from "../services/settings.service";
+import { AudioService } from "../../engine/services/audio.service";
 import packageJson from "../../../../package.json";
 import ngswConfig from "../../../../ngsw-config.json";
 
@@ -26,6 +28,8 @@ describe("UpdatePromptComponent", () => {
           { path: "course", component: EmptyComponent },
           { path: "parametres", component: EmptyComponent },
         ]),
+        // (the texts' language read in the settings: their sounds not played here)
+        { provide: AudioService, useValue: { setVolumes: () => undefined } },
         {
           provide: SwUpdate,
           useValue: {
@@ -37,6 +41,7 @@ describe("UpdatePromptComponent", () => {
         },
       ],
     }).compileComponents();
+    TestBed.inject(SettingsService).update({ language: "fr" });
     const router = TestBed.inject(Router);
     await router.navigateByUrl("/course");
     const fixture = TestBed.createComponent(UpdatePromptComponent);

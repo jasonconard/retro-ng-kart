@@ -1320,3 +1320,80 @@ export const RARITY_WEIGHT: Record<WeatherRarity, number> = {
   U: 3,
   R: 1,
 };
+
+/**
+ * The weathers' names in English, by their French name (the HUD, the pause and the
+ * notebook show `name`, kept in French in the saves): the crater's smoke and the
+ * wind's words (hub-hud.ts) too
+ */
+const WEATHER_NAMES_EN: Record<string, string> = {
+  Ensoleillé: "Sunny",
+  Neutre: "Mild",
+  Nuageux: "Cloudy",
+  "Nuit étoilée": "Starry night",
+  "Brume marine": "Sea mist",
+  Embruns: "Sea spray",
+  Grain: "Squall",
+  "Brume des gorges": "Gorge mist",
+  "Pluie de printemps": "Spring rain",
+  "Marée de lumière": "Glowing tide",
+  Pluvieux: "Rainy",
+  Orage: "Thunderstorm",
+  Bruine: "Drizzle",
+  "Brume matinale": "Morning mist",
+  Lucioles: "Fireflies",
+  "Vent de pétales": "Petal wind",
+  Grêle: "Hail",
+  Forêt: "Forest",
+  "Bruine d'automne": "Autumn drizzle",
+  Feuilles: "Falling leaves",
+  Brouillard: "Fog",
+  Spores: "Spores",
+  Jungle: "Jungle",
+  Mousson: "Monsoon",
+  "Pluie de tonnerre": "Thunder rain",
+  "Brume féérique": "Fairy mist",
+  Canicule: "Heatwave",
+  Mirage: "Mirage",
+  "Tempête de sable": "Sandstorm",
+  Séisme: "Earthquake",
+  Neige: "Snow",
+  Gel: "Frost",
+  "Brume de cristal": "Crystal mist",
+  Blizzard: "Blizzard",
+  "Vent de toundra": "Tundra wind",
+  Aurore: "Aurora",
+  "Pluie verglaçante": "Freezing rain",
+  "Neige magique": "Magic snow",
+  "Aurore glacée": "Icy aurora",
+  Volcanique: "Volcanic",
+  "Neige de cendres": "Ash snow",
+  Geysers: "Geysers",
+  Smog: "Smog",
+  "Éruption imminente": "Eruption ahead",
+  "Lune de sang": "Blood moon",
+  "Brouillard rôdeur": "Prowling fog",
+  "Feux du marais": "Marsh lights",
+  "Climat empoisonné": "Toxic air",
+  "Champ électrique": "Electric field",
+  "Pluie acide": "Acid rain",
+  "Feu d'artifice": "Fireworks",
+  "Vent de Mars": "Martian wind",
+  "Poussière d'étoiles": "Stardust",
+  "Énergie montante": "Rising energy",
+  "Tempête solaire": "Solar storm",
+  // (Lava Works' crater, hub-crater.ts)
+  Enfumé: "Smoky",
+  // (the wind's words, hub-hud.ts)
+  Calme: "Calm",
+  "Brise légère": "Light breeze",
+  Brise: "Breeze",
+  "Vent fort": "Strong wind",
+  "Coup de vent": "Gale",
+  Tempête: "Storm",
+};
+
+/** A weather's (or the wind's) name in the language shown: the French one kept else */
+export function weatherNameIn(name: string, language: "fr" | "en"): string {
+  return language === "en" ? (WEATHER_NAMES_EN[name] ?? name) : name;
+}

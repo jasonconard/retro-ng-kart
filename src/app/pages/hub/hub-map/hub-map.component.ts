@@ -25,6 +25,11 @@ import {
 import { CARNET_REGIONS } from "../../../engine/hub/carnet/carnet-catalog";
 import { distanceText } from "../../../shared/speedometer/speedometer";
 import { HubMapService } from "./hub-map.service";
+import {
+  I18nService,
+  TextKey,
+  TranslatePipe,
+} from "../../../shared/i18n/i18n.service";
 import { MultiService, PlayerSpot } from "../../../engine/multi/multi.service";
 import {
   MAX_ZOOM,
@@ -91,20 +96,20 @@ const ZOOM_STEP = 1.6;
 /** From this share of the deepest zoom, the points too close are fanned out */
 const FAN_ZOOM = 0.98;
 /** A kind as a group's list names it (a challenge's start: its gold's goal) */
-const KIND_NAMES: Record<PoiKind, string> = {
-  todo: "Défi",
-  won: "Défi réussi",
-  friend: "Ami",
-  circuit: "Circuit",
-  arena: "Arène",
-  boss: "Boss",
-  school: "École des armes",
-  relay: "Relais",
-  place: "Lieu",
-  town: "Village",
-  port: "Port",
-  bridge: "Pont ou tunnel",
-  nature: "Nature",
+const KIND_NAMES: Record<PoiKind, TextKey> = {
+  todo: "island.map.kind.todo",
+  won: "island.map.kind.won",
+  friend: "island.map.kind.friend",
+  circuit: "island.map.kind.circuit",
+  arena: "island.map.kind.arena",
+  boss: "island.map.kind.boss",
+  school: "island.map.kind.school",
+  relay: "island.map.kind.relay",
+  place: "island.map.kind.place",
+  town: "island.map.kind.town",
+  port: "island.map.kind.port",
+  bridge: "island.map.kind.bridge",
+  nature: "island.map.kind.nature",
 };
 const PAN_STEP = 0.15;
 /** The pad: its stick's pan (frames per second at full tilt), its triggers' zoom (×/s) */
@@ -146,31 +151,21 @@ export type TargetState = "checking" | "land" | "water";
  * online party: the other players (their head, their colour, their pseudo), and
  * their list, « Y aller » taking the kart near one of them (MP11).
  */
-/** A challenge's kind, as its window names it */
-const CHALLENGE_KINDS: Record<string, string> = {
-  trial: "Contre-la-montre",
-  drift: "Drift",
-  jump: "Saut",
-  carnet: "Défi du carnet",
-  duel: "Duel",
-  chase: "Poursuite",
-  escape: "Fuite",
-  delivery: "Livraison",
-  rings: "Anneaux",
-  precision: "Précision",
-  collect: "Collecte",
-  night: "Nuit et brouillard",
-};
-const MEDAL_LABELS = ["Bronze", "Argent", "Or"] as const;
+/** The medals' names in a challenge's window */
+const MEDAL_LABELS: readonly TextKey[] = [
+  "ch.medal.1",
+  "ch.medal.2",
+  "ch.medal.3",
+];
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: "app-hub-map",
   templateUrl: "./hub-map.component.html",
   styleUrls: ["./hub-map.component.scss", "./map-cluster.scss"],
-  imports: [PadButtonComponent],
+  imports: [PadButtonComponent, TranslatePipe],
   host: {
-    "aria-label": "Carte de l'île",
+    "[attr.aria-label]": "i18n.t('island.map.label')",
     "[class.pad]": "padActive()",
     "[class.touch]": "touch",
     // (always inside the pause's Carte tab)
@@ -180,6 +175,7 @@ const MEDAL_LABELS = ["Bronze", "Argent", "Or"] as const;
 export class HubMapComponent {
   readonly hub = inject(HubService);
   readonly multi = inject(MultiService);
+  readonly i18n = inject(I18nService);
   private readonly maps = inject(HubMapService);
   private readonly pad = inject(GamepadService);
   readonly touch = inject(ControlsService).isTouchDevice;
@@ -191,7 +187,13 @@ export class HubMapComponent {
   private readonly canvas =
     viewChild.required<ElementRef<HTMLCanvasElement>>("canvas");
 
-  readonly kinds = POI_KINDS;
+  /** The legend's kinds, their names in the chosen language */
+  readonly kinds = computed(() =>
+    POI_KINDS.map(({ kind }) => ({
+      kind,
+      label: this.i18n.t(`island.map.filter.${kind}` as TextKey),
+    }))
+  );
   readonly icons = ICONS;
   readonly coord = formatCoord;
 
@@ -258,11 +260,24 @@ export class HubMapComponent {
         ? this.progression.relayOf(region.id)
         : null;
       return at
-        ? [{ zone: region.id, name: `Relais · ${region.name}`, ...at }]
+        ? [
+            {
+              zone: region.id,
+              name: this.i18n.t("island.map.relayName", { name: region.name }),
+              ...at,
+            },
+          ]
         : [];
     });
     const places = challengePois(
-      { x: SCHOOL_SITE.x, y: SCHOOL_SITE.y, name: SCHOOL_NAME },
+      {
+        x: SCHOOL_SITE.x,
+        y: SCHOOL_SITE.y,
+        name:
+          this.i18n.language() === "en"
+            ? this.i18n.t("island.map.kind.school")
+            : SCHOOL_NAME,
+      },
       relays
     );
     return [...islandPois(info), ...bosses, ...places, ...starts];
@@ -302,8 +317,20 @@ export class HubMapComponent {
       challenge,
       region: CARNET_REGIONS.find((r) => r.id === challenge.region)?.name ?? "",
       detail: [
-        `Or : ${formatValue(challenge, challenge.medals[2])}`,
-        ...(best == null ? [] : [`ton record ${formatValue(challenge, best)}`]),
+        this.i18n.t("island.side.gold", {
+          value: formatValue(
+            challenge,
+            challenge.medals[2],
+            this.i18n.language()
+          ),
+        }),
+        ...(best == null
+          ? []
+          : [
+              this.i18n.t("island.side.record", {
+                value: formatValue(challenge, best, this.i18n.language()),
+              }),
+            ]),
       ].join(" · "),
       distance: kart
         ? distanceText(Math.hypot(kart.x - start.x, kart.y - start.y))
@@ -334,18 +361,25 @@ export class HubMapComponent {
     const won = this.challenges.medals()[challenge.id] ?? 0;
     return {
       challenge,
-      kind: CHALLENGE_KINDS[challenge.kind] ?? "Défi",
+      kind: this.i18n.t(`ch.kind.${challenge.kind}` as TextKey),
       region: CARNET_REGIONS.find((r) => r.id === challenge.region)?.name ?? "",
       distance:
         kart && start
           ? distanceText(Math.hypot(kart.x - start.x, kart.y - start.y))
           : "",
       medals: MEDAL_LABELS.map((label, i) => ({
-        label,
-        value: formatValue(challenge, challenge.medals[i]),
+        label: this.i18n.t(label),
+        value: formatValue(
+          challenge,
+          challenge.medals[i],
+          this.i18n.language()
+        ),
         won: won > i,
       })),
-      record: best == null ? null : formatValue(challenge, best),
+      record:
+        best == null
+          ? null
+          : formatValue(challenge, best, this.i18n.language()),
       tracked: this.challenges.tracked()?.id === challenge.id,
     };
   });
@@ -497,14 +531,22 @@ export class HubMapComponent {
   readonly readout = computed(() => {
     const target = this.target();
     if (target) {
-      return { label: "Visé", x: target.x, y: target.y };
+      return {
+        label: this.i18n.t("island.map.aimed"),
+        x: target.x,
+        y: target.y,
+      };
     }
     const cursor = this.cursor();
     if (cursor) {
-      return { label: "Curseur", x: cursor[0], y: cursor[1] };
+      return {
+        label: this.i18n.t("island.map.cursor"),
+        x: cursor[0],
+        y: cursor[1],
+      };
     }
     const view = this.view();
-    return { label: "Centre", x: view.cx, y: view.cy };
+    return { label: this.i18n.t("island.map.centre"), x: view.cx, y: view.cy };
   });
   /**
    * A wide map: the aimed point's panel a bubble beside it, on its right (on its left
@@ -780,8 +822,15 @@ export class HubMapComponent {
       ? CHALLENGES.find((c) => `challenge-${c.id}` === poi.id)
       : undefined;
     return challenge
-      ? `${KIND_NAMES[poi.kind]} · or ${formatValue(challenge, challenge.medals[2])}`
-      : KIND_NAMES[poi.kind];
+      ? this.i18n.t("island.map.kindGold", {
+          kind: this.i18n.t(KIND_NAMES[poi.kind]),
+          value: formatValue(
+            challenge,
+            challenge.medals[2],
+            this.i18n.language()
+          ),
+        })
+      : this.i18n.t(KIND_NAMES[poi.kind]);
   };
 
   /** A line of a group's list taken: the point aimed at, as a tap on it */

@@ -16,15 +16,26 @@ import {
   formatValue,
 } from "../../../engine/hub/challenges/challenge-catalog";
 import { MultiService } from "../../../engine/multi/multi.service";
+import { weatherNameIn } from "../../../engine/hub/weather/hub-weather-catalog";
 import { MAX_PLAYERS } from "../../../engine/multi/multi-config";
 import { MenuStateService } from "../../../menu/menu-state.service";
 import { DIFFICULTIES } from "../../../menu/catalog";
 import { IconComponent } from "../../../menu/ui/icon.component";
 import { distanceText } from "../../../shared/speedometer/speedometer";
 import { StaggerDirective } from "../../../shared/motion/stagger.directive";
+import {
+  I18nService,
+  TextKey,
+  TranslatePipe,
+} from "../../../shared/i18n/i18n.service";
 
 /** A challenge's medal as a word (none yet: « Nouveau ») */
-const MEDAL_WORDS = ["Nouveau", "Bronze", "Argent", "Or"] as const;
+const MEDAL_WORDS = [
+  "island.side.new",
+  "ch.medal.1",
+  "ch.medal.2",
+  "ch.medal.3",
+] as const satisfies readonly TextKey[];
 const KIND_ICONS: Record<string, string> = {
   trial: "timer",
   drift: "wind",
@@ -44,7 +55,7 @@ const KIND_ICONS: Record<string, string> = {
   selector: "app-map-side",
   templateUrl: "./map-side.component.html",
   styleUrl: "./map-side.component.scss",
-  imports: [IconComponent, StaggerDirective],
+  imports: [IconComponent, StaggerDirective, TranslatePipe],
 })
 export class MapSideComponent {
   readonly hub = inject(HubService);
@@ -52,6 +63,7 @@ export class MapSideComponent {
   readonly challenges = inject(ChallengeService);
   readonly multi = inject(MultiService);
   private readonly state = inject(MenuStateService);
+  private readonly i18n = inject(I18nService);
 
   /** « Voyage rapide » done: the pause to close */
   readonly travelled = output<void>();
@@ -67,8 +79,16 @@ export class MapSideComponent {
   );
   readonly place = computed(() => {
     const hud = this.hub.hud();
-    return { area: hud.biome, name: hud.site?.name ?? "Île n°1" };
+    return {
+      area: hud.biome,
+      name: hud.site?.name ?? this.i18n.t("island.islandOne"),
+    };
   });
+
+  /** A weather's name in the language shown */
+  weatherWord(name: string): string {
+    return weatherNameIn(name, this.i18n.language());
+  }
 
   /** The challenge followed: its region, the gold to beat, the record, how far */
   readonly tracked = computed(() => {
@@ -81,8 +101,20 @@ export class MapSideComponent {
       challenge,
       region: CARNET_REGIONS.find((r) => r.id === challenge.region)?.name ?? "",
       detail: [
-        `Or : ${formatValue(challenge, challenge.medals[2])}`,
-        ...(best == null ? [] : [`ton record ${formatValue(challenge, best)}`]),
+        this.i18n.t("island.side.gold", {
+          value: formatValue(
+            challenge,
+            challenge.medals[2],
+            this.i18n.language()
+          ),
+        }),
+        ...(best == null
+          ? []
+          : [
+              this.i18n.t("island.side.record", {
+                value: formatValue(challenge, best, this.i18n.language()),
+              }),
+            ]),
       ].join(" · "),
       distance: this.distance(challenge),
     };

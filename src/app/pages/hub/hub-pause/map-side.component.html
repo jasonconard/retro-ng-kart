@@ -9,7 +9,7 @@
         ><span class="weather-icon" aria-hidden="true">{{
           hub.hud().weatherIcon
         }}</span
-        >{{ hub.hud().weather }}</span
+        >{{ weatherWord(hub.hud().weather) }}</span
       >
     }
     @if (cc()) {
@@ -21,7 +21,7 @@
 <!-- The island's progress -->
 <section [appStagger]="1" class="card progress">
   <div class="row">
-    <span class="eyebrow">Île n°1 · explorée</span>
+    <span class="eyebrow">{{ "pause.progress" | t }}</span>
     <b class="percent">{{ challenges.islandPercent() }} %</b>
   </div>
   <span class="bar"><i [style.width.%]="challenges.islandPercent()"></i></span>
@@ -36,39 +36,39 @@
         ><app-icon name="map-pin" />{{ carnet.placesFound() }}/{{
           carnet.placesTotal
         }}</b
-      ><small>Lieux</small></span
+      ><small>{{ "island.side.places" | t }}</small></span
     >
     <span
       ><b
         ><app-icon name="paw-print" />{{ carnet.speciesFound() }}/{{
           carnet.speciesTotal
         }}</b
-      ><small>Animaux</small></span
+      ><small>{{ "island.side.animals" | t }}</small></span
     >
     <span
       ><b
         ><app-icon name="flag" />{{ challenges.done() }}/{{
           challenges.total
         }}</b
-      ><small>Défis</small></span
+      ><small>{{ "island.side.challenges" | t }}</small></span
     >
     <span
       ><b><app-icon name="coins" />{{ challenges.coins() }}</b
-      ><small>Pièces</small></span
+      ><small>{{ "island.side.coins" | t }}</small></span
     >
   </div>
   <!-- (a phone on its side: one line) -->
-  <span class="short"
-    >Île explorée à {{ challenges.islandPercent() }} % ·
-    {{ challenges.coins() }} pièces</span
-  >
+  <span class="short">{{
+    "island.side.short"
+      | t: { pct: challenges.islandPercent(), coins: challenges.coins() }
+  }}</span>
 </section>
 
 <!-- The challenge followed (the map's bubble on a wide screen) -->
 @if (tracked(); as t) {
   <section [appStagger]="2" class="card tracked">
     <span class="eyebrow gold"
-      >Défi suivi · {{ t.region }}
+      >{{ "island.side.tracked" | t }} · {{ t.region }}
       @if (t.distance) {
         · {{ t.distance }}
       }
@@ -82,7 +82,7 @@
       [disabled]="busy()"
       (click)="travel(t.challenge)"
     >
-      <app-icon name="navigation" />Voyage rapide
+      <app-icon name="navigation" />{{ "ch.travel" | t }}
     </button>
   </section>
 }
@@ -92,9 +92,13 @@
   <section [appStagger]="3" class="card online">
     <div class="row">
       <span class="eyebrow green"
-        >En ligne · {{ multi.players().length }}/{{ maxPlayers }}</span
+        >{{ "pause.online" | t }} · {{ multi.players().length }}/{{
+          maxPlayers
+        }}</span
       >
-      <span class="code">Code {{ multi.code() }}</span>
+      <span class="code">{{
+        "island.side.code" | t: { code: multi.code() }
+      }}</span>
     </div>
     <div class="players">
       @for (p of multi.players(); track p.id) {
@@ -105,17 +109,19 @@
             draggable="false"
           />
           <span class="who"
-            ><b>{{ p.me ? "Toi" : p.name }}</b
-            ><small>{{ p.host ? "Hôte" : "Invité" }}</small></span
+            ><b>{{ p.me ? ("island.side.me" | t) : p.name }}</b
+            ><small>{{
+              (p.host ? "island.side.host" : "island.side.guest") | t
+            }}</small></span
           >
           @if (!p.me) {
             <button
               type="button"
               class="go"
-              [attr.aria-label]="'Aller près de ' + p.name"
+              [attr.aria-label]="'island.side.goNear' | t: { name: p.name }"
               (click)="goToPlayer.emit(p.id)"
             >
-              <app-icon name="navigation" />Y aller
+              <app-icon name="navigation" />{{ "island.side.go" | t }}
             </button>
           }
         </span>
@@ -127,7 +133,7 @@
 <!-- The challenges nearby -->
 @if (nearby().length) {
   <section [appStagger]="4" class="card nearby">
-    <span class="eyebrow violet">Défis à proximité</span>
+    <span class="eyebrow violet">{{ "island.side.nearby" | t }}</span>
     @for (n of nearby(); track n.challenge.id) {
       <button
         type="button"
@@ -143,7 +149,7 @@
         >
         <span class="state"
           ><small>{{ n.distance }}</small
-          ><em [class]="'m' + n.medal">{{ n.word }}</em></span
+          ><em [class]="'m' + n.medal">{{ n.word | t }}</em></span
         >
       </button>
     }

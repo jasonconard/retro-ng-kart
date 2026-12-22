@@ -8,6 +8,7 @@ import { toSignal } from "@angular/core/rxjs-interop";
 import { NavigationEnd, Router } from "@angular/router";
 import { filter, map } from "rxjs";
 import { AppUpdateService } from "../services/app-update.service";
+import { TranslatePipe } from "../i18n/i18n.service";
 
 /** The screens where the offer waits (a race, a fight, the island: never mid-drive) */
 const BUSY = /^\/(|course|sandbox|hub|coupes\/[^/]+|defis(?:\/[^/]+){2})$/;
@@ -20,6 +21,7 @@ const BUSY = /^\/(|course|sandbox|hub|coupes\/[^/]+|defis(?:\/[^/]+){2})$/;
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: "app-update-prompt",
+  imports: [TranslatePipe],
   templateUrl: "./update-prompt.component.html",
   styleUrls: ["./update-prompt.component.scss"],
 })
