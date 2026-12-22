@@ -74,6 +74,19 @@ export class FarTerrain {
     const ice = linear(info.iceColor);
     const snow = info.biomes.findIndex((biome) => biome.id === "snow");
     const lava = linear(info.lavaColor);
+    // (the lava of another tint: the toxic lab's poison, island.json lavaTints)
+    const lavaTints = (info.lavaTints ?? []).map((tint) => ({
+      ...tint,
+      rgb: linear(tint.color),
+    }));
+    const lavaAt = (v: number[][]) => {
+      const x = v[0][0];
+      const y = -v[0][1];
+      const tint = lavaTints.find(
+        (t) => x >= t.x && x <= t.x + t.width && y >= t.y && y <= t.y + t.height
+      );
+      return tint ? tint.rgb : lava;
+    };
 
     const positions: number[] = [];
     const colors: number[] = [];
@@ -137,7 +150,8 @@ export class FarTerrain {
         clipShore(
           v,
           hotFlags,
-          (a, b, c) => facet([xyz(a), xyz(b), xyz(c)], lava, NO_BIOME, GLOW),
+          (a, b, c) =>
+            facet([xyz(a), xyz(b), xyz(c)], lavaAt(v), NO_BIOME, GLOW),
           (a, b, c) =>
             facet([xyz(a), xyz(b), xyz(c)], biomes[landBiome], landBiome, 0)
         );
@@ -148,7 +162,7 @@ export class FarTerrain {
       const b1 = as[1] & ATTR_BIOME;
       let biome = b1 === (as[2] & ATTR_BIOME) ? b1 : as[0] & ATTR_BIOME;
       if (as.filter((t) => t & ATTR_LAVA).length >= 2) {
-        rgb = lava;
+        rgb = lavaAt(v);
         glow = GLOW;
         biome = NO_BIOME;
       } else if (wet === 3) {

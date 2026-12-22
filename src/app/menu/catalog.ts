@@ -226,14 +226,16 @@ export const CIRCUITS: CircuitInfo[] = [
       { icon: "zap", label: "Soudure" },
     ]
   ),
+  // (dans le souterrain du labo, sous son bunker, couru là où il est : ses records et
+  // sa coupe gardés sous son id ; tools/hub/toxic_lab.py)
   circuit(
     "toxic-lab",
     "Labo Toxique",
-    "Flaques toxiques · 3 tours",
+    "Puits · Poison · Paroi anti-gravité · 3 tours",
     "Coupe Galaxie · Circuit 2",
     [
-      { icon: "cloud", label: "Toxique" },
-      { icon: "zap", label: "Pannes" },
+      { icon: "cloud", label: "Poison" },
+      { icon: "moon", label: "Souterrain" },
     ]
   ),
   circuit(

@@ -105,6 +105,9 @@ const BENCHED: readonly [string, number, number][] = [
   // (la Soirée de Gala : son palais et son jardin, son tour ~3 900 px ;
   // tools/hub/gala_palace.py)
   ["gala", 9000, 6500],
+  // (le Labo Toxique : son souterrain, sa spirale, ses passerelles sur le poison, sa
+  // paroi anti-gravité, son tour ~3 600 px ; tools/hub/toxic_lab.py)
+  ["toxic-lab", 9000, 6500],
 ];
 
 /** A volcano's luck, the same at every run: a seeded draw in [0, 1) */

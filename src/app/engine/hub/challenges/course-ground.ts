@@ -35,7 +35,7 @@ export interface CourseGroundExtras {
  * palais et le jardin de la Soirée de Gala) : aucun défi dedans. Les autres boîtes de
  * races.json sont larges (le circuit ouvert et ses abords) et n'en sont pas.
  */
-const CLOSED_RACES = new Set(["robot-factory", "gala"]);
+const CLOSED_RACES = new Set(["robot-factory", "gala", "toxic-lab"]);
 
 /** Les boîtes (x0, y0, x1, y1) des circuits fermés de races.json */
 export function closedRaceBoxes(races: {

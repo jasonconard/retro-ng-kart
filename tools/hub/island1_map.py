@@ -82,6 +82,7 @@ import sandstone_biome
 import prelude_island
 import robot_factory
 import gala_palace
+import toxic_lab
 from bamboo_grove import decal as grove_decal, light as grove_light, plan as plan_grove
 from hint_steles import place_hint_steles
 from dino_egg import place_dino_egg
@@ -1601,7 +1602,11 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               # verrière, les lustres, les tables, les garde-corps, l'escalier, les
               # gloriettes, la colonnade, les guirlandes, les bassins, les danseurs,
               # les serveurs : variantes, gala_palace.py)
-              "palaisprop"]
+              "palaisprop",
+              # (le Labo Toxique : les murs du bunker, son plafond, son entrée, les
+              # cuves, la cage d'ascenseur, le portique laser, les machines, les
+              # panneaux, les bouches de vapeur : variantes, toxic_lab.py)
+              "laboprop"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
@@ -1654,7 +1659,10 @@ LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cables
                   "usineprop",
                   # (le palais de la Soirée de Gala : ses murs, ses portes, ses
                   # pavillons, ses toits, sa verrière ; gala_palace.py)
-                  "palaisprop"]
+                  "palaisprop",
+                  # (le bunker du Labo Toxique : ses murs, son plafond, son entrée,
+                  # LANDMARK_VARIANTS ; toxic_lab.py)
+                  "laboprop"]
 # (of those drawn in variants, the ones of which only some variants stand out: those
 # variants' bits (of their hue), the others left to the props' range)
 LANDMARK_VARIANTS = {"orbitpad": 1, "tourplace": 1, "soupprop": 1, "castlekeep": 1,
@@ -1680,7 +1688,10 @@ LANDMARK_VARIANTS = {"orbitpad": 1, "tourplace": 1, "soupprop": 1, "castlekeep":
                      "usineprop": 1 | 2 | 8,
                      # (gala_palace.py : les murs, les portes, les pavillons, les toits,
                      # la verrière ; hub-props.ts PALAIS)
-                     "palaisprop": 1 | 2 | 4 | 8 | 16}
+                     "palaisprop": 1 | 2 | 4 | 8 | 16,
+                     # (toxic_lab.py : les murs, le plafond, l'entrée ; hub-props.ts
+                     # LABO)
+                     "laboprop": 1 | 2 | 4}
 # The buildings' footprints: half width (model x), half depth (model y), model units
 # (as the engine's SOLID_PROPS); a model's front faces its +y
 FOOTPRINTS = {"tower": (22, 22), "tower2": (20, 20), "block": (26, 18),
@@ -3623,11 +3634,15 @@ def export(data, out_dir, holes=()):
     factory_way = [tuple(p) for p in robot_factory.way_line(sign_roads_px)]
     factory_door = factory_way[-1]
     gala_way = [tuple(p) for p in gala_palace.way_line(sign_roads_px)]
-    entrances = {robot_factory.ID: factory_door, gala_palace.ID: gala_way[-1]}
+    # (le Labo Toxique de même : le bout de route de la route du prélude à la porte de
+    # son entrée, toxic_lab.py door_way ; ses flèches vers la porte)
+    lab_way = [tuple(p) for p in toxic_lab.door_way(sign_roads_px)]
+    entrances = {robot_factory.ID: factory_door, gala_palace.ID: gala_way[-1],
+                 toxic_lab.ID: lab_way[-1]}
     props = place_signposts(
         fin, names, props, PROP_TYPES, CELL,
         sign_roads_px + [sum(approaches, []), back_approaches[0], back_route,
-                         forge_route, factory_way, gala_way],
+                         forge_route, factory_way, gala_way, lab_way],
         [(s, np.asarray(entrances[s], float) if s in entrances
           else np.array(cell((x, y))) * CELL) for s, _, x, y in SITES], trails,
         FOOTPRINTS, HUB_PROP_SCALE, SEED + 2049,
@@ -4215,6 +4230,22 @@ def export(data, out_dir, holes=()):
     approaches = approaches + [gala["door"]]
     listed_sites = [gala["site"] if s["id"] == gala_palace.ID else s
                     for s in listed_sites]
+    # Le Labo Toxique (toxic_lab.py : la fosse sous un bunker au sud-ouest du
+    # carrefour du labo, ses deux niveaux, son poison, sa spirale, ses passerelles, sa
+    # paroi anti-gravité, son entrée ; l'ancien bâtiment retiré ; en dernier, rien
+    # d'autre ne bouge) ; le site de sa course sur sa ligne de départ (island.json)
+    labo = toxic_lab.build(fin, hq, attrs, biomes, props, PROP_TYPES, names,
+                           all_roads, CELL, HEIGHT_UNIT, SEED + 9900)
+    hq, attrs, biomes, props = (labo[k] for k in ("hq", "attrs", "biomes", "props"))
+    for pts, half, style in labo["ways"]:
+        all_roads.append(pts)
+        road_halves.append(half)
+        road_styles.append(style)
+    decks = decks + labo["decks"]
+    circuit_roads = circuit_roads + labo["map"]
+    approaches = approaches + [labo["door"]]
+    listed_sites = [labo["site"] if s["id"] == toxic_lab.ID else s
+                    for s in listed_sites]
     if "gala_glow" in fin:
         fin["glow_layers"][fin["gala_glow"]] = gala_palace.light(
             props, PROP_TYPES, CELL, GLOW_EXPOSURE, GLOW_MAX)
@@ -4290,6 +4321,8 @@ def export(data, out_dir, holes=()):
         [robot_factory.decal()] +
         # (la Soirée de Gala : le sol de son domaine, gala_palace.py)
         gala_palace.decals() +
+        # (le Labo Toxique : sa ligne de départ et sa grille, toxic_lab.py)
+        [toxic_lab.decal()] +
         # (Wukong's bamboo grove's moss and forest floor, bamboo_grove.py: last)
         ([grove_decal(wukong_grove, SEED + 9102, TRAIL_HALF, TRAIL_COLOR)] if wukong_grove else []), out_dir)
     # The boost pads on the long empty roads' straights (last: nothing else moves;
@@ -4382,7 +4415,12 @@ def export(data, out_dir, holes=()):
         "decks": decks,
         # (les grandes halles sous un toit : pas de pluie, pas de caméra de cinéma ;
         # robot_factory.py)
-        "halls": [[int(v) for v in robot_factory.HALL]] + gala["halls"],
+        "halls": [[int(v) for v in robot_factory.HALL]] + gala["halls"] +
+        [toxic_lab.pit()],
+        # (les fosses sous le niveau de la mer : la mer n'y est pas dessinée ; la lave
+        # d'une autre teinte : le poison du Labo Toxique, toxic_lab.py)
+        "pits": [toxic_lab.pit()],
+        "lavaTints": [toxic_lab.lava_tint()],
         # The raised arenas' towers (Toit Néon's): their middle, their deck's reach
         # (px, a square) and the ground round them (px), left out of the coarse relief
         # (chunks.ts: a coarse facet would carry the deck's walls far out, hiding the
@@ -4427,7 +4465,8 @@ def export(data, out_dir, holes=()):
     # ladles, the spouts, the chimney's bombs: lava_hazards.py, another group)
     write_features(out_dir, heights=fin["h"], cell=CELL, roads=feature_roads,
                    more=[gorge_group, lava_tower_group(hq * HEIGHT_UNIT, CELL),
-                         lava_hazards_group(), robot_factory.group()])
+                         lava_hazards_group(), robot_factory.group(),
+                         toxic_lab.group(hq * HEIGHT_UNIT, CELL)])
     # (the circuits raced on the island itself, under a dome: their race in the
     # island's frame, races.json, circuit_races.py)
     write_races(out_dir)

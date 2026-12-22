@@ -2240,6 +2240,11 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
    * les danseurs : PARTS, ses variantes, un maillage chacune (palaisPropParts,
    * SPLIT_VARIANTS) */
   palaisprop: () => undefined,
+  /** Le Labo Toxique (toxic_lab.py) : les murs du bunker, son plafond, son entrée,
+   * les cuves, la cage d'ascenseur, le portique laser, les machines, les panneaux,
+   * les bouches de vapeur : PARTS, ses variantes, un maillage chacune (laboPropParts,
+   * SPLIT_VARIANTS) */
+  laboprop: () => undefined,
   // ---- The talking characters (tools/hub/npcs.py, hub-talk.ts) ----
   /** Vieux Brumaire, the sakura hills' old villager: straw hat, white beard, blue
    * tunic, his staff (~9.6 high): villager() */
@@ -16988,6 +16993,7 @@ const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   lavaprop: (b, part) => lavaPropParts(b, part),
   usineprop: (b, part) => usinePropParts(b, part),
   palaisprop: (b, part) => palaisPropParts(b, part),
+  laboprop: (b, part) => laboPropParts(b, part),
   potager: potagerParts,
 };
 
@@ -17297,6 +17303,12 @@ const FAR_MODELS: Record<
   palaisprop: {
     model: () => undefined,
     parts: (b, part) => palaisPropParts(b, part, true),
+  },
+  // (le bunker du Labo Toxique : ses murs, son plafond et son entrée seuls, sans
+  // détails ; le reste pas dessiné de loin)
+  laboprop: {
+    model: () => undefined,
+    parts: (b, part) => laboPropParts(b, part, true),
   },
   castlekeep: {
     model: () => undefined,
@@ -20979,6 +20991,452 @@ function palaisPropParts(b: LowPolyBuilder, part: PropPart, far = false) {
   part(bits.dancers, 1, 0, () => palaisDancers(b, PL_GOWNS[0]));
 }
 
+// ---- Le Labo Toxique : le bunker, sa fosse et son circuit (tools/hub/toxic_lab.py) ----
+
+/**
+ * The toxic lab's bunker and its circuit's pieces (`laboprop`, model units, a map px
+ * each 1.5 at scale 100, laid at 100), one mesh each (SPLIT_VARIANTS), their front +y:
+ * the variants' bits; a wall's section (its half length along x, its height over the
+ * bunker's rim, its half thickness); a ceiling's strip (its half width along x, its
+ * length toward -y from its anchor on the north wall, its underside over the rim, its
+ * thickness); the entrance (its middle's x from its anchor, its half extents, the
+ * drive-through's half width, its height); a tank (its radius, its height); the lift's
+ * cage (its half side, its height: from the shaft's floor to the ceiling); the laser
+ * portal (its legs at ± x, its height); a machine bank (its half length, its half
+ * depth, its height)
+ */
+export const LABO = {
+  bits: {
+    wall: 1,
+    ceiling: 2,
+    entrance: 4,
+    tank: 8,
+    cage: 16,
+    laser: 32,
+    machine: 64,
+    sign: 128,
+    vent: 256,
+  },
+  wall: { half: 32, height: 28, thick: 2 },
+  ceiling: { half: 32, length: 515, z: 24, thick: 3 },
+  entrance: { x: 64, half: [56, 57], way: 32, height: 40 },
+  tank: { radius: 10, height: 40 },
+  cage: { half: 20, height: 115 },
+  laser: { legs: 36, height: 46 },
+  machine: { half: 15, depth: 4, height: 16 },
+} as const;
+
+const LB_CONCRETE = "#7e847c";
+const LB_CONCRETE_DARK = "#5c625b";
+const LB_CONCRETE_DEEP = "#3d423d";
+const LB_PANEL = "#4a524d";
+const LB_STEEL = "#6f7a80";
+const LB_STEEL_DARK = "#4b555b";
+const LB_LIQUID = "#62ff5a";
+const LB_LIQUID_DEEP = "#2fbf3c";
+const LB_FLESH = "#33402c";
+const LB_FLESH_DARK = "#1f281c";
+const LB_EYE = "#f4f2c4";
+const LB_RED = "#ff3a4a";
+const LB_LAMP = "#d8ffd0";
+const LB_SCREEN = "#6af0ff";
+
+/** Yellow and black bands along x from x0 to x1 (a strip on the face y, z0 to z1) */
+function laboStripes(
+  b: LowPolyBuilder,
+  x0: number,
+  x1: number,
+  y: number,
+  z0: number,
+  z1: number,
+  step = 3
+) {
+  for (let x = x0, k = 0; x < x1 - 0.01; x += step, k++) {
+    quad(
+      b,
+      [x, y, z0],
+      [Math.min(x1, x + step), y, z0],
+      [Math.min(x1, x + step), y, z1],
+      [x, y, z1],
+      k % 2 ? HAZARD_BLACK : HAZARD_YELLOW,
+      false,
+      true
+    );
+  }
+}
+
+/**
+ * A section of the bunker's wall along x (± LABO.wall.half) on its rim, its outside
+ * +y: grey concrete over a dark plinth, a hazard band, two green lit slits, the
+ * parapet over the roof; inside, dark panels over the shaft
+ */
+function laboWall(b: LowPolyBuilder, far: boolean) {
+  const { half, height, thick } = LABO.wall;
+  b.box([0, 0, 0], half * 2, thick * 2, height, 0, LB_CONCRETE);
+  if (far) {
+    return;
+  }
+  b.box([0, 0.2, 0], half * 2 + 0.2, thick * 2 + 0.8, 3, 0, LB_CONCRETE_DEEP);
+  b.box(
+    [0, 0, height],
+    half * 2 + 0.2,
+    thick * 2 + 0.6,
+    1,
+    0,
+    LB_CONCRETE_DARK
+  );
+  laboStripes(b, -half, half, thick + 0.45, 3, 5);
+  for (const x of [-half / 2, half / 2]) {
+    glowBox(b, [x, thick + 0.1, 14], 9, 0.3, 1.4, LAB_GREEN);
+    // (a vent's grille under it)
+    b.box([x, thick + 0.15, 7], 6, 0.4, 4, 0, LB_STEEL_DARK);
+  }
+  // (inside: the dark panels, their seams)
+  quad(
+    b,
+    [-half, -thick - 0.05, 0],
+    [half, -thick - 0.05, 0],
+    [half, -thick - 0.05, LABO.ceiling.z],
+    [-half, -thick - 0.05, LABO.ceiling.z],
+    LB_PANEL,
+    false,
+    true
+  );
+  for (const x of [-half, -half / 3, half / 3]) {
+    b.box([x + 0.5, -thick - 0.3, 0], 1, 0.5, LABO.ceiling.z, 0, LB_STEEL_DARK);
+  }
+}
+
+/**
+ * A strip of the bunker's ceiling from its anchor on the north wall toward -y (its
+ * length), ± half along x: a concrete slab, its underside LABO.ceiling.z over the rim;
+ * under it two pipes along it and caged lamps (lit); on its top, vents
+ */
+function laboCeiling(b: LowPolyBuilder, far: boolean) {
+  const { half, length, z, thick } = LABO.ceiling;
+  const mid = -length / 2 + 1.3;
+  b.box([0, mid, z], half * 2, length, thick, 0, LB_CONCRETE_DARK);
+  if (far) {
+    return;
+  }
+  // (its underside's dark coat, seen from the shaft: two-sided)
+  quad(
+    b,
+    [-half, 1.3, z - 0.05],
+    [half, 1.3, z - 0.05],
+    [half, 1.3 - length, z - 0.05],
+    [-half, 1.3 - length, z - 0.05],
+    LB_CONCRETE_DEEP,
+    false,
+    true
+  );
+  // (the beams across, the pipes along, the lamps)
+  for (let y = -32; y > -length; y -= 64) {
+    b.box([0, y, z - 2], half * 2, 2, 2, 0, LB_STEEL_DARK);
+  }
+  for (const x of [-half + 6, half - 9]) {
+    b.prism([x, 0, z - 2.5], [x, -length + 2, z - 2.5], 1.2, 1.2, 6, LB_STEEL);
+  }
+  b.prism(
+    [-half + 10, 0, z - 4],
+    [-half + 10, -length + 2, z - 4],
+    0.7,
+    0.7,
+    5,
+    HAZARD_YELLOW
+  );
+  for (let y = -64; y > -length + 20; y -= 64) {
+    b.box([0, y, z - 2.6], 7, 4, 0.6, 0, LB_STEEL_DARK);
+    glowBox(b, [0, y, z - 3.4], 6, 3, 0.8, LB_LAMP);
+  }
+  // (on its top: vents and a hatch)
+  for (const y of [-length * 0.3, -length * 0.7]) {
+    b.box([8, y, z + thick], 7, 7, 3, 0, LB_CONCRETE);
+    b.box([8, y, z + thick + 3], 8, 8, 0.8, 0, LB_STEEL_DARK);
+  }
+  b.box([-12, -length * 0.5, z + thick], 10, 6, 0.8, 0, LB_STEEL);
+}
+
+/**
+ * The entrance (the lab's building grown into the bunker's door), its middle
+ * LABO.entrance.x along +x from its anchor, its front +y: two concrete blocks either
+ * side of the drive-through, its roof over it, the open blast door at the front, the
+ * hazard frame, the green sign; on its roof two tanks of glowing green liquid, vents,
+ * the stack and its beacon (blinking); inside, green lamps along the walls
+ */
+function laboEntrance(b: LowPolyBuilder, far: boolean) {
+  const { x: cx, half, way, height } = LABO.entrance;
+  const [hx, hy] = half;
+  const side = (hx - way) / 2;
+  for (const s of [-1, 1]) {
+    const bx = cx + s * (way + side);
+    b.box([bx, 0, -20], side * 2, hy * 2, height + 20, 0, LAB_CONCRETE);
+  }
+  // (the roof over the drive-through, the lintel at each end)
+  b.box([cx, 0, height - 6], way * 2, hy * 2, 6, 0, LAB_CONCRETE_DARK);
+  b.box([cx, 0, height], hx * 2 + 1, hy * 2 + 1, 1.2, 0, LB_CONCRETE_DEEP);
+  // (the sign over the door: a green band, lit)
+  glowBox(b, [cx, hy + 0.4, height - 11], way * 1.4, 0.4, 3.4, LAB_GREEN);
+  if (far) {
+    return;
+  }
+  // The door's hazard frame, the open shutter rolled up under the lintel
+  for (const y of [hy + 0.3, -hy - 0.3]) {
+    laboStripes(b, cx - way, cx + way, y, height - 7, height - 5.5, 4);
+  }
+  for (const s of [-1, 1]) {
+    b.box([cx + s * way, hy, -20], 1.6, 1.2, height - 6 + 20, 0, HAZARD_YELLOW);
+    for (let z = -18; z < height - 8; z += 4) {
+      b.box([cx + s * way, hy + 0.1, z], 1.7, 1.3, 1.6, 0, HAZARD_BLACK);
+    }
+  }
+  b.box([cx, hy - 2, height - 9], way * 2, 3, 3, 0, LB_STEEL_DARK);
+  // The bands of green slits along the blocks' faces, danger signs by the door
+  for (const s of [-1, 1]) {
+    const bx = cx + s * (way + side);
+    for (let y = -hy + 6; y < hy - 4; y += 9) {
+      const xo = bx + s * side + s * 0.25;
+      quad(
+        b,
+        [xo, y - 2, 24],
+        [xo, y + 2, 24],
+        [xo, y + 2, 26],
+        [xo, y - 2, 26],
+        LAB_GREEN,
+        true,
+        true
+      );
+    }
+    dangerSign(b, bx, hy, 16, 3.2);
+  }
+  // Inside: green lamps along the walls of the drive-through
+  for (let y = -hy + 8; y < hy; y += 16) {
+    for (const s of [-1, 1]) {
+      glowBox(b, [cx + s * (way - 0.4), y, 18], 0.4, 4, 1.2, LAB_GREEN);
+    }
+  }
+  // On the roof: two tanks of glowing liquid, their caps, a pipe into the roof
+  for (const s of [-1, 1]) {
+    const tx = cx + s * (way + side);
+    const ty = -hy + 16;
+    drum(b, tx, ty, height + 1, height + 3, 9, 9, 12, LB_STEEL_DARK);
+    drum(
+      b,
+      tx,
+      ty,
+      height + 3,
+      height + 19,
+      8,
+      8,
+      12,
+      LAB_LIQUID,
+      LAB_LIQUID,
+      true
+    );
+    drum(b, tx, ty, height + 10, height + 11, 8.4, 8.4, 12, LB_STEEL);
+    drum(b, tx, ty, height + 19, height + 21, 8.6, 8.6, 12, LB_STEEL);
+    dome(b, tx, ty, height + 21, 7.6, 3, LB_STEEL_DARK);
+    b.prism(
+      [tx, ty + 8, height + 14],
+      [tx, ty + 20, height + 1],
+      1,
+      1,
+      6,
+      LB_STEEL
+    );
+  }
+  for (const y of [6, 22]) {
+    b.box([cx, y, height + 1.2], 8, 8, 3, 0, LAB_CONCRETE_DARK);
+    b.box([cx, y, height + 4.2], 9, 9, 0.8, 0, STEEL_DARK);
+  }
+  b.prism(
+    [cx, hy - 10, height + 1],
+    [cx, hy - 10, height + 22],
+    2.4,
+    2,
+    8,
+    STEEL
+  );
+}
+
+/**
+ * A tank of a horrible experiment (± LABO.tank.radius): its steel foot and cap, a
+ * column of glowing green liquid, a creature pressed against the glass (its dark
+ * limbs, its great pale eye), bubbles; a pipe up into the ceiling
+ */
+function laboTank(b: LowPolyBuilder) {
+  const { radius: r, height } = LABO.tank;
+  drum(b, 0, 0, 0, 4, r + 1, r + 1, 12, LB_STEEL_DARK);
+  drum(b, 0, 0, 4, height - 6, r - 1, r - 1, 12, LB_LIQUID, LB_LIQUID, true);
+  for (const z of [4, 18, height - 6]) {
+    drum(b, 0, 0, z, z + 1.4, r - 0.6, r - 0.6, 12, LB_STEEL);
+  }
+  drum(b, 0, 0, height - 6, height - 2, r + 0.5, r + 0.5, 12, LB_STEEL_DARK);
+  dome(b, 0, 0, height - 2, r - 1, 2, LB_STEEL);
+  // The creature: its body against the front of the glass, its limbs, its eye
+  b.blob([0, r - 2.6, 20], 4.2, 7, LB_FLESH, 0.1);
+  for (const [x, z0, x1, z1] of [
+    [-2, 16, -6.5, 8],
+    [2, 16, 6.5, 9],
+    [-2.5, 25, -7.4, 31],
+    [2.5, 25, 7, 32],
+  ]) {
+    const y0 = Math.sqrt(Math.max(0, (r - 1) ** 2 - x * x)) - 1;
+    const y1 = Math.sqrt(Math.max(0, (r - 1) ** 2 - x1 * x1)) - 0.6;
+    b.prism([x, y0, z0], [x1, y1, z1], 1.2, 1.2, 4, LB_FLESH_DARK);
+  }
+  b.blob([0.4, r - 1.2, 22.5], 1.9, 1.9, LB_EYE, 0.05, true);
+  b.blob([0.6, r - 0.2, 22.6], 0.8, 0.8, LB_FLESH_DARK, 0.05);
+  // (bubbles over its head; the pipe from its cap)
+  for (const [x, z] of [
+    [-3, 30],
+    [2.5, 33],
+    [-1, 35.5],
+  ]) {
+    b.blob([x, r - 1.4, z], 0.7, 0.7, LB_LAMP, 0.05, true);
+  }
+  b.prism([0, 0, height], [0, 0, height + 14], 1.2, 1.2, 6, LB_STEEL_DARK);
+  b.box([0, r + 0.9, 1], 4, 0.4, 2, 0, HAZARD_YELLOW);
+}
+
+/**
+ * The lift's cage round the spiral's mast (± LABO.cage.half): four steel posts from
+ * the shaft's floor up to the ceiling, their braces, the car halfway up (its lit
+ * window), the winding gear on top, its warning light (blinking)
+ */
+function laboCage(b: LowPolyBuilder) {
+  const { half: h, height } = LABO.cage;
+  for (const [x, y] of [
+    [-h, -h],
+    [h, -h],
+    [h, h],
+    [-h, h],
+  ]) {
+    b.box([x, y, 0], 2.4, 2.4, height, 0, LB_STEEL_DARK);
+  }
+  for (let z = 12; z < height; z += 16) {
+    for (const [a, c] of [
+      [
+        [-h, -h],
+        [h, -h],
+      ],
+      [
+        [h, -h],
+        [h, h],
+      ],
+      [
+        [h, h],
+        [-h, h],
+      ],
+      [
+        [-h, h],
+        [-h, -h],
+      ],
+    ]) {
+      b.prism([a[0], a[1], z], [c[0], c[1], z], 0.6, 0.6, 4, LB_STEEL);
+      b.prism([a[0], a[1], z - 12], [c[0], c[1], z], 0.4, 0.4, 3, LB_STEEL);
+    }
+  }
+  // (the car halfway, its window and its hazard band)
+  b.box([0, 0, 52], h * 1.5, h * 1.5, 18, 0, LB_STEEL);
+  glowBox(b, [0, h * 0.75, 60], h * 1.1, 0.4, 6, LB_LAMP);
+  laboStripes(b, -h * 0.75, h * 0.75, h * 0.75 + 0.1, 52, 54, 3);
+  b.box([0, 0, height - 8], h * 2 + 4, h * 2 + 4, 8, 0, LB_STEEL_DARK);
+  drum(b, 0, 0, height - 13, height - 8, 6, 6, 10, HAZARD_YELLOW);
+}
+
+/**
+ * The laser portal across the walkway (its legs at ± LABO.laser.legs, rising out of
+ * the poison): the emitters' boxes on the legs' inner faces (red, lit), the beam over
+ * the walkway, its hazard stripes, the red lamps (blinking)
+ */
+function laboLaser(b: LowPolyBuilder) {
+  const { legs, height } = LABO.laser;
+  for (const s of [-1, 1]) {
+    b.box([s * (legs + 2), 0, 0], 4, 6, height, 0, LB_STEEL_DARK);
+    for (const z of [13, 17, 21]) {
+      glowBox(b, [s * legs, 0, z], 1, 3, 1.2, LB_RED);
+    }
+  }
+  b.box([0, 0, height - 5], (legs + 4) * 2, 6, 5, 0, LB_STEEL);
+  laboStripes(b, -legs - 4, legs + 4, 3.05, height - 5, height - 3, 4);
+  laboStripes(b, -legs - 4, legs + 4, -3.05, height - 5, height - 3, 4);
+}
+
+/**
+ * A bank of machines along x (± LABO.machine.half), its front +y: grey cabinets, their
+ * screens (lit), their dials and switches; lamps blinking on top
+ */
+function laboMachine(b: LowPolyBuilder) {
+  const { half, depth, height } = LABO.machine;
+  b.box([0, 0, 0], half * 2, depth * 2, height, 0, LB_STEEL);
+  b.box([0, 0, height], half * 2 + 0.4, depth * 2 + 0.4, 0.6, 0, LB_STEEL_DARK);
+  for (const x of [-half + 5, 0, half - 5]) {
+    glowBox(b, [x, depth + 0.05, 8], 7, 0.2, 5, LB_SCREEN);
+    b.box([x, depth + 0.1, 3], 7, 0.4, 3, 0, LB_STEEL_DARK);
+  }
+  b.box([-half + 2, depth + 0.4, 14], 2, 0.6, 1, 0, HAZARD_YELLOW);
+}
+
+/** The pieces' lights blinking at night (BLINK): the entrance's beacon, the cage's
+ * warning light, the laser portal's lamps, the machines' lamps */
+function laboBlinks(b: LowPolyBuilder, part: PropPart) {
+  const { x: cx, half, height } = LABO.entrance;
+  part(LABO.bits.entrance, 1, BLINK, () =>
+    glowBox(b, [cx, half[1] - 10, height + 22], 3, 3, 2, LB_RED)
+  );
+  const cage = LABO.cage;
+  part(LABO.bits.cage, 1, BLINK, () =>
+    glowBox(b, [cage.half, cage.half, cage.height - 14], 3, 3, 2, LB_RED)
+  );
+  part(LABO.bits.laser, 1, BLINK, () => {
+    for (const x of [-12, 12]) {
+      glowBox(b, [x, 0, LABO.laser.height - 6.2], 3, 6.4, 1, LB_RED);
+    }
+  });
+  const machine = LABO.machine;
+  part(LABO.bits.machine, 1, BLINK, () => {
+    for (const x of [-machine.half + 3, machine.half - 3]) {
+      glowBox(b, [x, 0, machine.height + 0.6], 1.6, 1.6, 1.2, LAB_GREEN);
+    }
+  });
+}
+
+/** A danger sign on its post, its face +y: the yellow diamond, its black mark */
+function laboSign(b: LowPolyBuilder) {
+  b.box([0, -0.4, 0], 0.8, 0.8, 12, 0, LB_STEEL_DARK);
+  dangerSign(b, 0, 0.2, 14, 4);
+  b.box([0, 0.1, 9], 7, 0.3, 2, 0, HAZARD_BLACK);
+  glowBox(b, [0, 0.3, 9.4], 5, 0.1, 1.2, LAB_GREEN);
+}
+
+/** A toxic vent's grate on the floor: its frame, its glowing slits */
+function laboVent(b: LowPolyBuilder) {
+  b.box([0, 0, 0], 14, 14, 0.6, 0, LB_STEEL_DARK);
+  for (let x = -5; x <= 5; x += 2.5) {
+    glowBox(b, [x, 0, 0.6], 1, 11, 0.1, LB_LIQUID_DEEP);
+  }
+  laboStripes(b, -7, 7, 7.05, 0, 0.6, 2);
+}
+
+/** The toxic lab's pieces (LABO.bits; `far`: their poorer models, FAR_MODELS) */
+function laboPropParts(b: LowPolyBuilder, part: PropPart, far = false) {
+  const bits = LABO.bits;
+  part(bits.wall, 1, 0, () => laboWall(b, far));
+  part(bits.ceiling, 1, 0, () => laboCeiling(b, far));
+  part(bits.entrance, 1, 0, () => laboEntrance(b, far));
+  if (far) {
+    return;
+  }
+  part(bits.tank, 1, 0, () => laboTank(b));
+  part(bits.cage, 1, 0, () => laboCage(b));
+  part(bits.laser, 1, 0, () => laboLaser(b));
+  part(bits.machine, 1, 0, () => laboMachine(b));
+  part(bits.sign, 1, 0, () => laboSign(b));
+  part(bits.vent, 1, 0, () => laboVent(b));
+  laboBlinks(b, part);
+}
+
 /**
  * Lava Works' big factory pieces (`lavaworks`, model units, a map px each 1.5 at scale
  * 100), one mesh each (SPLIT_VARIANTS), their front +y: the variants' bits; the tall
@@ -21216,6 +21674,8 @@ export const SPLIT_VARIANTS: Record<string, readonly number[]> = {
   usineprop: Object.values(USINE.bits),
   // (la Soirée de Gala : chaque pièce sa hauteur, ses quelques centaines de triangles)
   palaisprop: Object.values(PALAIS.bits),
+  // (le Labo Toxique : chaque pièce sa hauteur, ses quelques centaines de triangles)
+  laboprop: Object.values(LABO.bits),
   // (the hot springs' steam, highlands_west.py: its own meshes, not run by each of
   // Gorge rouage's plumes; LOOSE_VARIANTS)
   gorgesteam: [

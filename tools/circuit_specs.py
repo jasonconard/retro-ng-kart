@@ -133,16 +133,8 @@ SPECS = [
     },
     # (« Usine de robots » : courue dans sa halle sur l'île depuis 2026-12-22,
     # tools/hub/robot_factory.py ; sa carte à part supprimée)
-    {
-        "id": "toxic-lab", "name": "Labo Toxique", "theme": "lab", "kind": "walls",
-        "half": 48, "sky": "#0a1a10",
-        "centerline": [(5, 5), (22, 5), (22, 15), (35, 15), (35, 35), (15, 35), (15, 25),
-                       (5, 25)],
-        "poison": [(14 * T, 5 * T, 20), (35 * T, 24 * T, 22), (25 * T, 35 * T, 20),
-                   (5 * T, 15 * T, 22)],
-        "lamp": lamp("pylon", source="../../alien-ship/textures/pylon"),
-        "lighting": night(0.55, "#70a080", "#6dff9a", sky=0.6, flicker=True),
-    },
+    # (« Labo Toxique » : couru dans le souterrain de son bunker sur l'île depuis
+    # 2026-12-22, tools/hub/toxic_lab.py ; sa carte à part supprimée)
     {
         "id": "orbital-station", "name": "Station orbitale", "theme": "orbital", "kind": "open",
         "off": "void", "half": 50, "sky": "#02030a",

@@ -128,6 +128,8 @@ interface WaterInputs {
   calm: V4;
   /** The tinted waters' boxes, then their colours (one uniform buffer) */
   tints: UniformArrayNode<"vec4">;
+  /** The pit's box, no water over it (map px: x0, y0, x1, y1) */
+  dry: V4;
 }
 
 function waterInputs(): WaterInputs {
@@ -148,11 +150,25 @@ function waterInputs(): WaterInputs {
     unit: followUniform("uShoreUnit", U.uShoreUnit),
     far: followUniform("uWaveFar", U.uWaveFar),
     calm: sharedUniform("uWaveCalm", U.uWaveCalm) as V4,
+    dry: sharedUniform("uWaterDry", U.uWaterDry) as V4,
     tints: gatheredArray("uWaterTints", () => [
       ...U.uWaterTintBox.value,
       ...U.uWaterTint.value,
     ]),
   };
+}
+
+/** How far the waves' grid sinks over a pit (px: far under its floor) */
+const DRY_SINK = 5000;
+
+/** Is the world point in the pit's box (map px: x0, y0, x1, y1; the map's y down) */
+function inDryBox(dry: V4, world: V2) {
+  const y = world.y.negate();
+  return world.x
+    .greaterThan(dry.x)
+    .and(world.x.lessThan(dry.z))
+    .and(y.greaterThan(dry.y))
+    .and(y.lessThan(dry.w));
 }
 
 /** waterShore: the distance to the shore (px: + in the water) */
@@ -212,8 +228,13 @@ function waterWaved(inputs: WaterInputs): { position: V3; crest: F } {
     .mul(calm)
     .toVar();
   const h = waterWaves(world.xy, inputs.time, windDir).toVar();
-  // (only under the sea's level: never through a lake or a river near sea level)
-  const drop = h.sub(1).mul(amp);
+  // (only under the sea's level: never through a lake or a river near sea level;
+  // sunk far below over the pit dug below it, the toxic lab's: its triangles down
+  // there under its floor, those across its side steep under its rim, no discard)
+  const drop = h
+    .sub(1)
+    .mul(amp)
+    .sub(select(inDryBox(inputs.dry, world.xy), float(DRY_SINK), float(0)));
   const position = positionLocal.add(
     modelWorldMatrixInverse.mul(vec4(0, 0, drop, 0)).xyz
   ) as unknown as V3;
@@ -537,6 +558,11 @@ function waterColor(
     if (holeCenter && holeHalf) {
       const wHole = abs(world.xy.sub(holeCenter));
       If(max(wHole.x, wHole.y).lessThan(holeHalf), () => {
+        Discard();
+      });
+      // (nor over the pit dug below the sea's level, the toxic lab's: the plane's
+      // only, which discards already; the waves' grid sunk there, waterWaved)
+      If(inDryBox(inputs.dry, world.xy), () => {
         Discard();
       });
     }

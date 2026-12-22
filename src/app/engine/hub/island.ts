@@ -211,6 +211,22 @@ export interface IslandInfo {
    * x0, y0, x1, y1 (map px); no rain nor snow in them, no cinema camera
    */
   halls?: [number, number, number, number][];
+  /**
+   * The pits dug below the sea's level (the toxic lab's: tools/hub/toxic_lab.py): x0,
+   * y0, x1, y1 (map px); the sea not drawn over them (hub-water.ts)
+   */
+  pits?: [number, number, number, number][];
+  /**
+   * The lava of another tint (the toxic lab's poison: chunks.ts, hub-far.ts): its box
+   * (map px), its colour (sRGB 0..255)
+   */
+  lavaTints?: {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    color: [number, number, number];
+  }[];
   /** The boost pads on the long roads (hub-boost.ts, tools/hub/boost_pads.py) */
   boostPads?: [number, number, number, number, number][];
   /**
@@ -1025,6 +1041,8 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   usineprop: [20, 4],
   // (la Soirée de Gala : ses pièces, SOLID_VARIANTS, un mur ici)
   palaisprop: [20, 3],
+  // (le Labo Toxique : ses pièces, SOLID_VARIANTS ; rien par défaut)
+  laboprop: 0,
   // (the hint steles by the roads: their plinth, hub-props.ts HINT_STELE)
   hintstele: [5.5, 2.5],
   // (Wukong's bamboo grove: its variants' own, SOLID_VARIANTS, the ruined shrine here)
@@ -1677,6 +1695,24 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
     8192: [20, 1.5],
     16_384: 1.2,
     32_768: 2,
+  },
+  // (le Labo Toxique, hub-props.ts LABO : un mur du bunker (épaissi), le plafond loin
+  // au-dessus (rien), les deux blocs de l'entrée de part et d'autre de la rampe, une
+  // cuve, la cage d'ascenseur (au milieu de la spirale), le portique laser (ses pieds
+  // dans le poison : rien), une baie de machines, un panneau, une bouche (rien))
+  laboprop: {
+    1: [32, 3],
+    2: 0,
+    4: [
+      [20, 0, 12, 57],
+      [108, 0, 12, 57],
+    ],
+    8: 10,
+    16: [20, 20],
+    32: 0,
+    64: [15, 4],
+    128: 0.8,
+    256: 0,
   },
   // (Wukong's bamboo grove, hub-props.ts BAMBOO_GROVE: a giant clump's canes, a
   // perch's cane (its root mound brushed by), the ruined shrine's plinth and steps, its

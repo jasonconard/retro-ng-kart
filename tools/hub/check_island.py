@@ -223,7 +223,10 @@ WET_VARIANTS = {"valhallaprop": 64 | 128 | 256,
                 "gorgeworks": 1 | 32,
                 # (the basalt coast's columns rising out of the sea at the foot of the
                 # Giant's Steps: basalt_biome.py)
-                "basaltprop": 1 | 2 | 4}
+                "basaltprop": 1 | 2 | 4,
+                # (le portique laser du Labo Toxique, ses pieds dans le poison :
+                # toxic_lab.py)
+                "laboprop": 32}
 #: (`valhallaprop` 1, 2, 4, 8, 16: Valhalla's crater's low walls, braziers, dragon
 #: posts and banners at its track's edge, valhalla_decor.py; 128: its bridges' spans)
 ON_ROAD_VARIANTS = {"potageprop": 8 | 16 | 32,
@@ -709,7 +712,12 @@ def main():
                      spec["x0"] // cell:(spec["x0"] + size) // cell + 1] = True
     trestles &= bridge
     by_trestle = water & ndimage.binary_dilation(trestles, np.ones((3, 3), bool))
-    spikes = np.argwhere((np.abs(h - med) > SPIKE) & ~near_lava & ~towers & ~by_trestle)
+    # (nor a pit's walls, sheer by design: the toxic lab's shaft, toxic_lab.py)
+    pits = np.zeros(h.shape, bool)
+    for x0, y0, x1, y1 in info.get("pits", []):
+        pits[int(y0 // cell):int(y1 // cell) + 1, int(x0 // cell):int(x1 // cell) + 1] = True
+    spikes = np.argwhere((np.abs(h - med) > SPIKE) & ~near_lava & ~towers & ~by_trestle &
+                         ~pits)
     report["spikes"] = len(spikes)
     if len(spikes) > SPIKES_ALLOWED:
         problems.append("%d height spikes (allowed %d), first: %s" % (
@@ -1120,6 +1128,14 @@ def main():
     # ligne, ses points de passage, ses boîtes, son dôme
     from gala_palace import check as check_gala_race
     report["gala race"] = check_gala_race(base)[1]
+    # Le Labo Toxique (toxic_lab.py, ses problèmes avec ceux des courses) : sa ligne
+    # dépliée à la couture de la paroi, ses points de passage, ses boîtes, son dôme ;
+    # sa paroi (wall_fold.py check)
+    from toxic_lab import check as check_lab_race, check_wall as check_lab_wall
+    report["lab race"] = check_lab_race(base)[1]
+    lab_problems, lab_report = check_lab_wall(info, h, props, _features(base))
+    problems += lab_problems
+    report["lab wall"] = lab_report
     # Gorge rouage's machinery, stands and shortcut (gorge_works.py): its pieces on
     # dry ground off the track (the wheels in the water), its planks level with the
     # lacets, carried by their wheel

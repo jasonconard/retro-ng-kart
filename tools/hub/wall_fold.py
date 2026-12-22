@@ -402,6 +402,8 @@ class WallFold:
                 problems.append("%s: a prop (%s) at (%.0f, %.0f) in its way" % (
                     name, prop_types[props[k][0]] if prop_types else props[k][0],
                     *pxy[k]))
+        # (a straight lane, the toxic lab's: no bend, its radius counted as 99 999 px)
+        bends = min(bends, 99999.0)
         report["wall"] = "a lane of %d px (%d wide, bends of %d px, %d at their inner " \
             "edge) up %d px from %.1f, its sheet %d x %d px unfolded under %s, " \
             "the seam %.1f px; joints %.1f px at most" % (
