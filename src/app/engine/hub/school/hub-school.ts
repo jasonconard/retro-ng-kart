@@ -313,17 +313,22 @@ function postTarget(b: LowPolyBuilder) {
   }
 }
 
-/** Une croix au sol (l'huile) */
+/**
+ * Une croix au sol (l'huile), un peu levée au-dessus de l'herbe, et son fanion (essai
+ * Chrome : à plat, l'herbe haute du pré la cachait)
+ */
 function cross(b: LowPolyBuilder) {
+  b.prism([0, 0, 0], [0, 0, 9], 0.35, 0.35, 5, WOOD_DARK);
+  b.tri([0, 0, 9], [0, 0, 6.4], [3.6, 0, 7.7], GOLD, true, true);
   for (const t of [Math.PI / 4, -Math.PI / 4]) {
     const c = Math.cos(t);
     const s = Math.sin(t);
-    const l = 5.5;
-    const w = 1.1;
+    const l = 6.5;
+    const w = 1.3;
     const p = (u: number, q: number): Vec => [
       u * c - q * s,
       u * s + q * c,
-      0.5,
+      1.4,
     ];
     b.tri(p(-l, -w), p(l, -w), p(l, w), GOLD, true);
     b.tri(p(-l, -w), p(l, w), p(-l, w), GOLD, true);

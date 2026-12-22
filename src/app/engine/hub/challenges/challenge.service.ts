@@ -429,6 +429,8 @@ export class ChallengeService {
       }
       return "Pas possible ici (une course en cours ?)";
     });
+    // (les essais : le kart du joueur, pour le viser depuis la console)
+    addHubDebug("kart", () => this.hub.kart());
     addHubDebug("permis", (weapon?: string, level?: number) => {
       if (weapon && WEAPONS.includes(weapon as never) && level) {
         this.school.grant(
