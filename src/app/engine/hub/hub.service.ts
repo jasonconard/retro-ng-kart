@@ -600,12 +600,19 @@ const BOSS_LEAVE = 60;
 /** A boss's arena made for the debug where the kart is (px: its radius) */
 const DEBUG_ARENA_RADIUS = 200;
 /**
- * The belvedere's flyover (the prelude done, HubService.playPanorama): its time (ms),
- * the camera's round over the big island (px from its middle, its height)
+ * The belvedere's shot (the prelude done, HubService.playPanorama): its time (ms); the
+ * camera over the ledge (px behind its middle, over its floor), the points it looks
+ * at in turn (px from the ledge: the village to the north, the marsh, the river to the
+ * east, its mouth on the coast), so far under the ledge
  */
-const PANORAMA_TIME = 9000;
-const PANORAMA_RADIUS = 6200;
-const PANORAMA_HEIGHT = 2300;
+const BELVEDERE_TIME = 5200;
+const BELVEDERE_EYE = { back: 30, up: 78, drop: 30 };
+const BELVEDERE_VIEWS: readonly (readonly [number, number])[] = [
+  [-300, -1300],
+  [400, -1250],
+  [1200, -550],
+  [1450, 250],
+];
 
 /** What the hub needs of the prelude (prelude/prelude.service.ts) */
 export interface HubPrelude {
@@ -1122,7 +1129,7 @@ export class HubService implements HubDebugHost {
   /** The belvedere's flyover going on: its start, where, its end told */
   private panoramaShot: {
     start: number;
-    at: { x: number; y: number };
+    at: { x: number; y: number; z?: number };
     resolve: () => void;
   } | null = null;
   private wukongView: WukongView | null = null;
@@ -2491,7 +2498,7 @@ export class HubService implements HubDebugHost {
       return;
     }
     // (hit by a trap: spinning, no control)
-    // (the prelude's panorama: the kart waits on the belvedere)
+    // (the prelude's belvedere shot: the kart waits on the ledge)
     const actions =
       player.spinUntil > now
         ? SPIN_ACTIONS
@@ -4492,11 +4499,8 @@ export class HubService implements HubDebugHost {
       );
     }
     // (the scene's fog the far haze only, the banks the rest: hub-mist.ts)
-    // (the prelude's panorama: the clearest air, the whole island seen)
     const [near, far] = fogRange(
-      this.panoramaShot
-        ? 0
-        : Math.max(local.fog * MIST.sceneShare, CRATER_FOG * smoke)
+      Math.max(local.fog * MIST.sceneShare, CRATER_FOG * smoke)
     );
     for (const fog of [this.scene.fog as Fog, this.farScene.fog as Fog]) {
       fog.color.copy(sky.skyHorizon);
@@ -5222,11 +5226,12 @@ export class HubService implements HubDebugHost {
   }
 
   /**
-   * The belvedere's flyover (the prelude done): the kart stopped, the camera up over
-   * the big island round its middle and back behind the kart, PANORAMA_TIME ms. Done
-   * when it is over (or the island left)
+   * The belvedere's shot (out of the prelude's tunnel, high on its ledge): the kart
+   * stopped, the camera up over the ledge a moment, looking north toward the village
+   * then round to the coast and the sea, back behind the kart, BELVEDERE_TIME ms; no
+   * flight over the island. Done when it is over (or the island left)
    */
-  playPanorama(at: { x: number; y: number }): Promise<void> {
+  playPanorama(at: { x: number; y: number; z?: number }): Promise<void> {
     if (!this.player || !this.island || this.race || this.panoramaShot) {
       return Promise.resolve();
     }
@@ -5244,7 +5249,7 @@ export class HubService implements HubDebugHost {
     });
   }
 
-  /** The flyover's shot this frame on the camera; false: none (or just over) */
+  /** The belvedere's shot this frame on the camera; false: none (or just over) */
   private panoramaCamera(now: number): boolean {
     const shot = this.panoramaShot;
     const island = this.island;
@@ -5252,53 +5257,51 @@ export class HubService implements HubDebugHost {
     if (!shot || !island || !player) {
       return false;
     }
-    const t = (now - shot.start) / PANORAMA_TIME;
+    const t = (now - shot.start) / BELVEDERE_TIME;
     if (t >= 1) {
       shot.resolve();
       return false;
     }
-    const camera = this.camera;
-    const info = island.info;
-    // (the big island's middle: the map's, a little north of it)
-    const cx = (info.cols * info.cell) / 2;
-    const cy = info.rows * info.cell * 0.42;
+    type P = { x: number; y: number; z: number };
     const smooth = (u: number) => u * u * (3 - 2 * u);
-    const orbit = (u: number) => {
-      // (from the south, round by the east to the north-west)
-      const a = Math.PI / 2 - u * Math.PI * 1.25;
-      return {
-        x: cx + Math.cos(a) * PANORAMA_RADIUS,
-        y: cy + Math.sin(a) * PANORAMA_RADIUS,
-        z: PANORAMA_HEIGHT,
-      };
-    };
-    const ground = island.heightAt(shot.at.x, shot.at.y);
-    const near = { x: shot.at.x, y: shot.at.y + 260, z: ground + 140 };
-    const kart = { x: player.x, y: player.y, z: player.h ?? ground };
-    let eye: { x: number; y: number; z: number };
-    let look: { x: number; y: number; z: number };
-    const mix = (
-      a: { x: number; y: number; z: number },
-      b: { x: number; y: number; z: number },
-      u: number
-    ) => ({
+    const mix = (a: P, b: P, u: number): P => ({
       x: a.x + (b.x - a.x) * u,
       y: a.y + (b.y - a.y) * u,
       z: a.z + (b.z - a.z) * u,
     });
-    const middle = { x: cx, y: cy, z: 0 };
-    if (t < 0.22) {
-      const u = smooth(t / 0.22);
-      eye = mix(near, orbit(0), u);
-      look = mix({ ...shot.at, z: ground + 80 }, middle, u);
-    } else if (t < 0.8) {
-      eye = orbit((t - 0.22) / 0.58);
-      look = middle;
+    const ground = shot.at.z ?? island.heightAt(shot.at.x, shot.at.y);
+    const kart: P = { x: player.x, y: player.y, z: player.h ?? ground };
+    // (behind the kart, as the chase camera; over the ledge's edge; where it looks)
+    const behind: P = { x: kart.x, y: kart.y + 45, z: kart.z + 26 };
+    const over: P = {
+      x: shot.at.x,
+      y: shot.at.y + BELVEDERE_EYE.back,
+      z: ground + BELVEDERE_EYE.up,
+    };
+    const ahead: P = { x: kart.x, y: kart.y - 200, z: kart.z + 8 };
+    const views: P[] = BELVEDERE_VIEWS.map(([dx, dy]) => ({
+      x: shot.at.x + dx,
+      y: shot.at.y + dy,
+      z: Math.max(0, ground - BELVEDERE_EYE.drop),
+    }));
+    let eye: P;
+    let look: P;
+    if (t < 0.28) {
+      const u = smooth(t / 0.28);
+      eye = mix(behind, over, u);
+      look = mix(ahead, views[0], u);
+    } else if (t < 0.76) {
+      // (a slow turn: the village to the north, the river, the coast and the sea)
+      const u = smooth((t - 0.28) / 0.48) * (views.length - 1);
+      const k = Math.min(views.length - 2, Math.floor(u));
+      eye = over;
+      look = mix(views[k], views[k + 1], u - k);
     } else {
-      const u = smooth((t - 0.8) / 0.2);
-      eye = mix(orbit(1), { x: kart.x, y: kart.y + 120, z: kart.z + 60 }, u);
-      look = mix(middle, kart, u);
+      const u = smooth((t - 0.76) / 0.24);
+      eye = mix(over, behind, u);
+      look = mix(views.at(-1), ahead, u);
     }
+    const camera = this.camera;
     camera.position.set(eye.x, -eye.y, eye.z);
     this.lookTarget.set(look.x, -look.y, look.z);
     camera.up.set(0, 0, 1);

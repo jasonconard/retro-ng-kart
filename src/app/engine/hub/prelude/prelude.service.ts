@@ -44,7 +44,7 @@ import {
  * Le prélude d'une partie (prelude-catalog.ts) : sa sauvegarde (la migration des
  * parties d'avant lui : finies, rejouables), où en est le joueur, ce que le hub en
  * fait (le départ dans la cuvette, la cuvette fermée aux téléportations, la porte du
- * tunnel, les répliques du mentor, le survol à la sortie), les leçons gagnées (les
+ * tunnel, les répliques du mentor, le court plan du belvédère à la sortie), les leçons gagnées (les
  * défis du prélude : ChallengeService), les combats du stand et du Gardien gagnés
  * (la page du hub : `defeated`).
  *
@@ -72,7 +72,7 @@ export class PreludeService {
   );
   readonly permits = computed(() => this.save().permits);
   readonly legacy = computed(() => this.save().legacy === true);
-  /** Le survol du belvédère en cours (la page cache ses panneaux) */
+  /** Le plan du belvédère en cours (la page cache ses panneaux) */
   readonly panorama = signal(false);
 
   constructor() {
@@ -95,7 +95,7 @@ export class PreludeService {
           spawn: active ? PRELUDE_PLACES.spawn : null,
           lines: (id) => (id === "mentor" ? this.mentorLines() : null),
           exitReached: () => this.exitReached(),
-          exit: PRELUDE_PLACES.exit,
+          exit: PRELUDE_PLACES.belvedere,
           exitReach: EXIT_REACH,
           watchExit: active && gateOpen && !this.save().panorama,
         })
@@ -223,7 +223,7 @@ export class PreludeService {
     };
   }
 
-  /** La sortie du tunnel atteinte : le survol, puis le prélude fini */
+  /** La sortie du tunnel atteinte : le plan du belvédère, puis le prélude fini */
   private async exitReached() {
     if (this.save().panorama || this.panorama()) {
       return;
@@ -345,7 +345,11 @@ export class PreludeService {
           guardian: true,
           permits: [MISSILE_PERMIT],
         });
-        await at(places.exit.x, places.exit.y - 40, places.exit.direction);
+        await at(
+          places.belvedere.x,
+          places.belvedere.y + 20,
+          places.exit.direction
+        );
         break;
       case "done":
         this.save.set(finishedPrelude());

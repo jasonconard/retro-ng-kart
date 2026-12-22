@@ -526,6 +526,22 @@ describe("hub tunnels: the prelude's tunnel through a cliff", () => {
     expect(terrain.sheltered(500, 1010)).toBe(false);
   });
 
+  it("follows the next gallery's floor past a shut end: no step where the slope changes", () => {
+    const terrain = new TunnelTerrain(cliffIsland());
+    // (the kart still at the first one's level, 16 px into the second, going down)
+    terrain.attend(16);
+    const down = 16 - (72 * 16) / 644;
+    expect(terrain.heightAt(500, 920)).toBeCloseTo(down, 1);
+    // (the floor along the axis: no jump from one point to the next)
+    let last = terrain.heightAt(500, 1000);
+    for (let y = 999; y > 300; y--) {
+      terrain.attend(last);
+      const h = terrain.heightAt(500, y);
+      expect(Math.abs(h - last)).toBeLessThan(0.2);
+      last = h;
+    }
+  });
+
   it("pulls the chase camera out of the cliff's face into the tube, no further", () => {
     const island = cliffIsland();
     const terrain = new TunnelTerrain(island);

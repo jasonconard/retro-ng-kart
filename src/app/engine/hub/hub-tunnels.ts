@@ -88,6 +88,8 @@ export const TUNNEL_ENTRY = 96;
 export const TUNNEL_EXIT = 112;
 /** px out of a portal: the floor still read there (its face's slope under it) */
 export const TUNNEL_APRON = 40;
+/** A gallery seen past one of its shut ends: chosen only with none other there (px) */
+const PAST_SHUT = 1000;
 /** px: the kart enters only this close to the floor's height (not jumping over it) */
 export const TUNNEL_LEVEL = 14;
 /**
@@ -412,7 +414,12 @@ export class TunnelTerrain implements TerrainProvider {
     const tunnel = this.inside >= 0 ? this.tunnels[this.inside] : undefined;
     if (tunnel) {
       const p = tunnelPoint(tunnel, x, y);
-      if (TunnelTerrain.inBand(tunnel, p)) {
+      // (past a shut end, a gallery's floor is the next gallery's, end to end: not
+      // its own drawn on — the prelude's, a step or a jump where the slope changes)
+      if (
+        TunnelTerrain.inBand(tunnel, p) &&
+        !TunnelTerrain.pastShutEnd(tunnel, p)
+      ) {
         return [tunnel, p];
       }
     }
@@ -430,13 +437,25 @@ export class TunnelTerrain implements TerrainProvider {
       if (open.roof !== undefined && this.level > floor + open.roof) {
         continue;
       }
-      const off = Number.isNaN(this.level) ? 0 : Math.abs(floor - this.level);
+      const off =
+        (Number.isNaN(this.level) ? 0 : Math.abs(floor - this.level)) +
+        (TunnelTerrain.pastShutEnd(open, p) ? PAST_SHUT : 0);
       if (!found || off < apart) {
         found = [open, p];
         apart = off;
       }
     }
     return found;
+  }
+
+  /** On a gallery's apron beyond one of its shut ends (its rock: the next one's) */
+  private static pastShutEnd(tunnel: IslandTunnel, p: TunnelPoint): boolean {
+    const shut = tunnel.shut;
+    return (
+      !!shut &&
+      tunnel.roof !== undefined &&
+      ((p.t < 0 && shut[0]) || (p.t > p.length && shut[1]))
+    );
   }
 
   private static inBand(tunnel: IslandTunnel, p: TunnelPoint): boolean {

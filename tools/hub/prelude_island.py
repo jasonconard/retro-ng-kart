@@ -113,18 +113,37 @@ FLAT_PAD = 60.0
 #: (px de long), le plancher sous la mer, les pentes (part), la marge sous la mer et
 #: sous la côte du marais (px au-delà de la dernière terre), le palier de sortie
 TUNNEL_X = 11600.0
-STUB = 64.0
+STUB = 96.0
 TUBE_FLOOR = -56.0
-TUBE_GRADE = 0.13
+#: La montée (part) sous la butte, jusqu'au portail de sortie à EXIT_Y (px) : la sortie
+#: en hauteur, sur la corniche du belvédère (son plancher : ce que la montée donne)
+RISE_GRADE = 0.19
+EXIT_Y = 18690.0
 SEA_MARGIN = 60.0
-LAND_MARGIN = 110.0
-EXIT_FLOOR = 14.0
+LAND_MARGIN = 12.0
+#: Les changements de pente arrondis (px de long, en tant de galeries courtes) : ni
+#: marche au sol ni coin ouvert entre les sections des parois
+CURVE = 96.0
+CURVE_STEPS = 4
 DRIVE_HALF, TUBE_HALF, ROOF = 30.0, 48.0, 40.0
 #: La couverture au-dessus du tube (px) au moins, le portail (tunnels.py STRIP, HEAD,
 #: HEAD_HALF, SIDE, SECTION)
 COVER = 56.0
 STRIP = (24.0, 26.0, 56.0)
 HEAD, HEAD_HALF, SIDE = 64.0, 75.0, 1.3
+#: La corniche devant la sortie : sa longueur (px, au plancher de la sortie), sa
+#: demi-largeur à plat ; la route qui en descend (part), son remblai (px par px)
+TERRACE_LEN = 150.0
+TERRACE_HALF = 72.0
+DESCENT_GRADE = 0.12
+EMBANK_SIDE = 1.1
+#: Le dos relevé au-dessus de la montée, sur ses côtés (px par px)
+RIDGE_SIDE = 0.9
+#: La route de la corniche au marais : ses coudes (px du portail de sortie), puis la
+#: route du marais
+ROAD_BENDS = [(50, -75), (110, -86), (220, -110), (300, -250), (300, -440)]
+#: Le labo toxique (sa fosse, sa halle : island.json pits) et sa marge : jamais touché
+LAB_BOX = (9984.0, 17744.0, 11520.0, 18512.0, 24.0)
 #: La paroi autour de la porte de la cuvette (px par px : à pic, plus de 70°)
 GATE_SIDE = 5.0
 #: Un point de falaise au plus si loin de la médiane de ses voisins (px :
@@ -142,15 +161,15 @@ SLOPE_ZERO, SLOPE_CODES, LIFT_ZERO = 64, 128, 32
 #: terrasse devant la sortie (px : longueur, demi-largeur), la route jusqu'à la route
 #: du marais (son bout : le point de route le plus proche de ROAD_TO), le sentier
 #: jusqu'au sommet
-MOUND = (11600.0, 18960.0, 300.0, 400.0, 104.0)
-MOUND_TOP = 96.0
-TERRACE = (150.0, 70.0)
+MOUND = (11600.0, 18940.0, 330.0, 420.0, 156.0)
+MOUND_TOP = 146.0
 ROAD_TO = (11760.0, 17790.0)
 ROAD_HALF = 26.0
 TRAIL_HALF = 13.0
 TRAIL = [(11660.0, 18640.0), (11800.0, 18700.0), (11880.0, 18860.0),
          (11860.0, 19040.0), (11740.0, 19140.0), (11630.0, 19110.0)]
-BELVEDERE = (11610.0, 19080.0)
+#: Le belvédère : la corniche devant la sortie (son milieu, px du portail)
+BELVEDERE_AHEAD = 96.0
 #: La fenêtre de la butte (cellules : lignes j0, j1, colonnes i0, i1)
 MOUND_WINDOW = (1100, 1230, 690, 760)
 
@@ -402,20 +421,44 @@ def tunnel_plan(h, fin, cell):
         y -= 8
     land_y = y
     m2 = land_y - LAND_MARGIN
-    rise = (EXIT_FLOOR - TUBE_FLOOR) / TUBE_GRADE
-    p_stub = m2 - rise
-    exit_y = p_stub - STUB
+    # (la sortie en hauteur : la montée jusqu'au palier de sortie, EXIT_Y, son plancher
+    # ce que RISE_GRADE donne)
+    exit_y = EXIT_Y
+    p_stub = exit_y + STUB
+    exit_floor = TUBE_FLOOR + RISE_GRADE * (m2 - p_stub)
     drop_len = (gate_y - STUB) - m1
-    galleries = [
-        ((x, gate_y, FLOOR_H), (x, gate_y - STUB, FLOOR_H)),
-        ((x, gate_y - STUB, FLOOR_H), (x, m1, TUBE_FLOOR)),
-        ((x, m1, TUBE_FLOOR), (x, m2, TUBE_FLOOR)),
-        ((x, m2, TUBE_FLOOR), (x, p_stub, EXIT_FLOOR)),
-        ((x, p_stub, EXIT_FLOOR), (x, exit_y, EXIT_FLOOR)),
-    ]
+    profile = [(gate_y, FLOOR_H), (gate_y - STUB, FLOOR_H), (m1, TUBE_FLOOR),
+               (m2, TUBE_FLOOR), (p_stub, exit_floor), (exit_y, exit_floor)]
+    points = _rounded(profile, CURVE, CURVE_STEPS)
+    galleries = [((x, ay, az), (x, by, bz))
+                 for (ay, az), (by, bz) in zip(points[:-1], points[1:])]
     grade = (FLOOR_H - TUBE_FLOOR) / drop_len
     return {"galleries": galleries, "gate": (x, gate_y), "exit": (x, exit_y),
-            "drop_grade": grade, "coast": land_y}
+            "drop_grade": grade, "coast": land_y, "exit_floor": exit_floor}
+
+
+def _rounded(profile, length, steps):
+    """Le profil du tunnel ([(y, plancher)] le long de l'axe) ses coins arrondis : de
+    part et d'autre de chaque changement de pente, sur `length` px, une courbe (une
+    parabole, `steps` segments) à la place du coin"""
+    out = [profile[0]]
+    for k in range(1, len(profile) - 1):
+        (y0, z0), (y1, z1), (y2, z2) = profile[k - 1], profile[k], profile[k + 1]
+        g0 = (z1 - z0) / (y0 - y1)
+        g1 = (z2 - z1) / (y1 - y2)
+        half = min(length / 2, abs(y0 - y1) / 2, abs(y1 - y2) / 2)
+        if abs(g1 - g0) < 1e-6 or half < 4:
+            out.append((y1, z1))
+            continue
+        a = (y1 + half, z1 - g0 * half)
+        b = (y1 - half, z1 + g1 * half)
+        for i in range(steps + 1):
+            t = i / steps
+            yy = (1 - t) ** 2 * a[0] + 2 * t * (1 - t) * y1 + t * t * b[0]
+            zz = (1 - t) ** 2 * a[1] + 2 * t * (1 - t) * z1 + t * t * b[1]
+            out.append((yy, zz))
+    out.append(profile[-1])
+    return out
 
 
 def _floor_at(galleries, y):
@@ -452,6 +495,11 @@ def lay_tunnel(h, fin, attrs, cell, props, prop_types, plan, seed):
     low = tube & ~sea & np.isfinite(floor) & (sub < floor + COVER)
     raised = int(low.sum())
     sub[:] = np.where(low, floor + COVER, sub)
+    # (sous la butte, côté marais : ce dos relevé fondu sur les côtés, RIDGE_SIDE px
+    # par px, pas un mur au bord de la bande)
+    ridge = (Y < plan["coast"]) & (Y >= y_top) & ~sea & ~tube
+    need = floor + COVER - (np.abs(s) - TUBE_HALF) * RIDGE_SIDE
+    sub[:] = np.where(ridge & np.isfinite(need) & (sub < need), need, sub)
     # Les faces des portails : la porte (vers le sud, son sens de sortie +y), la sortie
     # (vers le nord, -y) ; devant, le sol au plancher (la terrasse, le fond de la
     # cuvette) ; au-dessus, le mur de tête
@@ -459,8 +507,9 @@ def lay_tunnel(h, fin, attrs, cell, props, prop_types, plan, seed):
     strips = np.zeros(sub.shape, bool)
     # (la porte de la cuvette : sa paroi reste à pic autour du mur de tête, rien n'est
     # taillé devant elle — le fond y est déjà ; la sortie : une tranchée dans la butte)
-    for (px, py), out, z, side, reach in ((plan["gate"], 1.0, FLOOR_H, GATE_SIDE, 0.0),
-                                          (plan["exit"], -1.0, EXIT_FLOOR, SIDE, 220.0)):
+    for (px, py), out, z, side, reach, cut in (
+            (plan["gate"], 1.0, FLOOR_H, GATE_SIDE, 0.0, CUT_HALF),
+            (plan["exit"], -1.0, plan["exit_floor"], SIDE, TERRACE_LEN, TERRACE_HALF)):
         t_out = (Y - py) * out
         inward = -t_out
         cap = z + HEAD + (np.maximum(0, inward - after) +
@@ -470,7 +519,7 @@ def lay_tunnel(h, fin, attrs, cell, props, prop_types, plan, seed):
         # (devant : le plancher sur CUT_HALF px de part et d'autre, ses côtés à SIDE px
         # par px ; jusqu'où le sol rejoint le plancher)
         front = (t_out >= 0) & (t_out <= reach) & ~sea
-        lim = np.maximum(0.0, np.abs(s) - CUT_HALF) * SIDE
+        lim = np.maximum(0.0, np.abs(s) - cut) * SIDE
         moved = np.clip(sub - z, -lim, lim) + z
         sub[:] = np.where(front, moved, sub)
         strips |= (np.abs(s) <= half) & (t_out <= before) & (t_out >= -after)
@@ -507,8 +556,9 @@ def lay_tunnel(h, fin, attrs, cell, props, prop_types, plan, seed):
             variant = LAMP if (count_all + k) % 2 == lamp else 0
             hue = slope_hue(variant, grade) if abs(grade) > 1e-6 else variant
             new.append([t_section, int(round(ax + (bx - ax) * f)),
-                        int(round(ay + (by - ay) * f)), int(round(100 * step / SECTION)),
-                        rot, hue])
+                        int(round(ay + (by - ay) * f)),
+                        # (un peu plus longue : bout à bout, jamais de jour entre deux)
+                        int(math.ceil(100 * step / SECTION)) + 1, rot, hue])
         count_all += count
     tunnels = []
     for k, ((ax, ay, az), (bx, by, bz)) in enumerate(gal):
@@ -524,7 +574,7 @@ def lay_tunnel(h, fin, attrs, cell, props, prop_types, plan, seed):
           "sections, %d props removed" % (
               len(gal), plan["gate"][0], plan["gate"][1], plan["exit"][0],
               plan["exit"][1], plan["gate"][1] - plan["exit"][1],
-              plan["drop_grade"] * 100, TUBE_GRADE * 100, TUBE_FLOOR, raised,
+              plan["drop_grade"] * 100, RISE_GRADE * 100, TUBE_FLOOR, raised,
               count_all, removed))
     return kept + new, tunnels
 
@@ -532,6 +582,38 @@ def lay_tunnel(h, fin, attrs, cell, props, prop_types, plan, seed):
 # ---------------------------------------------------------------------------
 # La butte du Belvédère, sa route, son sentier
 # ---------------------------------------------------------------------------
+
+def _embank(h, fin, attrs, cell, line, z0, grade, half, flat=0.0):
+    """Un remblai le long de `line` (px) : de z0 à son départ, descendant de `grade`
+    jusqu'au sol ; plat sur `half` px de part et d'autre, ses côtés à EMBANK_SIDE px
+    par px ; jamais sur la mer ; le sol seulement relevé"""
+    from sandstone_biome import _dense
+    from scipy.spatial import cKDTree
+    path, s = _dense(line, 4.0)
+    prof = z0 - grade * np.maximum(0.0, s - flat)
+    keep = prof > 0
+    path, prof = path[keep], prof[keep]
+    if len(path) == 0:
+        return np.zeros(h.shape, bool)
+    reach = half + z0 / EMBANK_SIDE + 2 * cell
+    j0, j1 = int((path[:, 1].min() - reach) // cell), int((path[:, 1].max() + reach) // cell) + 1
+    i0, i1 = int((path[:, 0].min() - reach) // cell), int((path[:, 0].max() + reach) // cell) + 1
+    yy, xx = np.mgrid[j0:j1, i0:i1] * float(cell)
+    d, k = cKDTree(path).query(np.c_[xx.ravel(), yy.ravel()])
+    d, k = d.reshape(xx.shape), k.reshape(xx.shape)
+    need = prof[k] - np.maximum(0.0, d - half) * EMBANK_SIDE
+    sub = h[j0:j1, i0:i1]
+    sea = fin["sea"][j0:j1, i0:i1]
+    up = ~sea & (need > sub)
+    sub[:] = np.where(up, need, sub)
+    # (plus de mare du marais sous lui)
+    fin["water"][j0:j1, i0:i1] &= ~up
+    a = attrs[j0:j1, i0:i1]
+    attrs[j0:j1, i0:i1] = np.where(up, a & ~np.uint8(A_WATER | 0x0c), a)
+    out = np.zeros(h.shape, bool)
+    out[j0:j1, i0:i1] = up
+    return out
+
 
 def raise_mound(h, fin, attrs, biomes_fin, names, cell, roads, plan):
     """La butte sur la côte du marais (voir le module) : son relief (au moins COVER px
@@ -569,9 +651,14 @@ def raise_mound(h, fin, attrs, biomes_fin, names, cell, roads, plan):
             dd = math.hypot(p[0] - ROAD_TO[0], p[1] - ROAD_TO[1])
             if best is None or dd < best[0]:
                 best = (dd, (float(p[0]), float(p[1])))
-    start = (ex, ey - TERRACE[0])
-    line = [start, (ex + 20, ey - TERRACE[0] - 260), (ex + 120, ey - TERRACE[0] - 560),
-            best[1]]
+    # (la route quitte la corniche par son bord est, loin du labo, et descend vers le
+    # nord : son remblai, du plancher de la sortie au marais à DESCENT_GRADE, levé
+    # avant qu'elle soit posée ; plat sur la corniche)
+    start = (ex, ey - 40)
+    line = [start] + [(ex + dx, ey + dy) for dx, dy in ROAD_BENDS] + [best[1]]
+    on_terrace = TERRACE_HALF + 38
+    zone |= _embank(h, fin, attrs, cell, line, plan["exit_floor"], DESCENT_GRADE,
+                    ROAD_HALF + 10, flat=on_terrace)
     ways, under = [], np.zeros(h.shape, bool)
     # (les mares du marais sous la route et à ses abords comblées : la route sur la
     # terre ferme, pas de ruban sur l'eau)
@@ -596,7 +683,7 @@ def raise_mound(h, fin, attrs, biomes_fin, names, cell, roads, plan):
           "filled" % (start[0], start[1], best[1][0], best[1][1], filled))
     u, pts = _lay(h, attrs, cell, line, ROAD_HALF, 0.2, 5.0, True)
     under |= u
-    ways.append(([[int(round(ex)), int(round(ey - 30))]] + pts, ROAD_HALF, "road"))
+    ways.append((pts, ROAD_HALF, "road"))
     u, pts = _lay(h, attrs, cell, TRAIL, TRAIL_HALF, 0.32, 1.5, False)
     under |= u
     ways.append((pts, TRAIL_HALF, "trail"))
@@ -686,11 +773,18 @@ def dress(props, prop_types, h, attrs, z, mound, under, cell, seed):
                                   (-40, 300), (60, -280))):
         new.append([t["sandstoneprop"], int(mx + dx), int(my + dy), 110 + 8 * k,
                     (k * 67) % 360, PINE])
-    bx, by = BELVEDERE
-    for k, dx in enumerate((-39, -13, 13, 39)):
-        new.append([t["sandstoneprop"], int(bx + dx), int(by + 44 - (6 if k in (0, 3)
-                                                                         else 0)),
-                    100, 0 if k in (1, 2) else (20 if k == 0 else 340), FENCE])
+    # (la corniche du belvédère devant la sortie : une barrière sur son bord ouest, son
+    # bord nord au-dessus du vide, son bord est hors du passage de la route)
+    edge = TERRACE_HALF + 6
+    north = EXIT_Y - TERRACE_LEN + 8
+    for k in range(5):
+        new.append([t["sandstoneprop"], int(TUNNEL_X - edge), int(EXIT_Y - 34 - 26 * k),
+                    100, 90, FENCE])
+    for k in range(6):
+        new.append([t["sandstoneprop"], int(TUNNEL_X - 65 + 26 * k), int(north), 100, 0,
+                    FENCE])
+    for y in (EXIT_Y - 34, north + 14):
+        new.append([t["sandstoneprop"], int(TUNNEL_X + edge), int(y), 100, 90, FENCE])
     # Le mentor, tourné vers le départ
     mx, my = MENTOR["at"]
     rot = int(round(facing(SPAWN[0] - mx, SPAWN[1] - my))) % 360
@@ -790,6 +884,11 @@ def build(fin, hq, attrs, biomes, shore, props, prop_types, names, roads, cell,
     from road_surface import even_roads
     from sandstone_biome import _grown
     h = hq * height_unit
+    # (le labo toxique et sa marge : jamais touchés, remis à la fin)
+    lx0, ly0, lx1, ly1, lm = LAB_BOX
+    lab = (slice(int((ly0 - lm) // cell), int((ly1 + lm) // cell) + 1),
+           slice(int((lx0 - lm) // cell), int((lx1 + lm) // cell) + 1))
+    lab_h = h[lab].copy()
     z = raise_island(h, fin, names, cell, seed)
     attrs = np.where(z["zone"], fin["attrs"], attrs).astype(np.uint8)
     plan = tunnel_plan(h, fin, cell)
@@ -801,6 +900,8 @@ def build(fin, hq, attrs, biomes, shore, props, prop_types, names, roads, cell,
     even_roads(h, attrs, cell, [w[0] for w in ways], [w[1] for w in ways],
                [w[2] for w in ways], props, prop_types)
     _despike(h, z["zone"] & ~z["water"] & ~fin["keep"], sea=fin["sea"])
+    moved = int((np.abs(h[lab] - lab_h) > 0.01).sum())
+    h[lab] = lab_h
     courses = lessons(h, cell)
     fin["h"] = np.where(np.isfinite(h), fin["h"] + (h - hq * height_unit), fin["h"])
     hq = np.round(h / height_unit).astype(np.int16)
@@ -852,13 +953,15 @@ def build(fin, hq, attrs, biomes, shore, props, prop_types, names, roads, cell,
                      "radius": int(GUARDIAN[2])},
         "gate": {"x": int(gx), "y": int(gy), "tunnel": 0},
         "exit": {"x": int(ex), "y": int(ey), "direction": 180},
-        "belvedere": {"x": int(BELVEDERE[0]), "y": int(BELVEDERE[1])},
+        "belvedere": {"x": int(ex), "y": int(ey - BELVEDERE_AHEAD),
+                      "z": round(float(plan["exit_floor"]), 1)},
         "length": int(gy - ey),
     }
     if write:
         write_courses(courses, places)
-    print("prelude: island %s, floor %.0f px, rim ~%.0f px, gate (%d, %d), exit (%d, %d)"
-          % (box, FLOOR_H, RIM, gx, gy, ex, ey))
+    print("prelude: island %s, floor %.0f px, rim ~%.0f px, gate (%d, %d), exit (%d, %d) "
+          "at %.0f px, %d galleries; %d points kept under the lab" % (
+              box, FLOOR_H, RIM, gx, gy, ex, ey, plan["exit_floor"], len(tunnels), moved))
     return {"hq": hq, "attrs": attrs, "biomes": biomes, "shore": shore, "props": props,
             "ways": ways, "tunnels": tunnels, "arenas": arenas, "npc": npc,
             "prelude": places, "zone": z, "mound": mound, "falls": laid_falls}
@@ -927,7 +1030,7 @@ def check(info, h, attrs, biomes, props):
     tunnels = [t for t in info.get("tunnels", []) if t.get("lock") == "prelude"]
     gal = [t for t in info.get("tunnels", []) if abs(t["a"][0] - TUNNEL_X) < 2 and
            t.get("roof") is not None and abs(t["b"][0] - TUNNEL_X) < 2]
-    if len(tunnels) != 1 or len(gal) != 5:
+    if len(tunnels) != 1 or len(gal) < 5:
         problems.append("prelude island: %d locked galleries, %d galleries" % (
             len(tunnels), len(gal)))
     cover_min = math.inf

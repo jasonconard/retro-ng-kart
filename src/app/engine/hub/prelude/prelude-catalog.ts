@@ -13,7 +13,7 @@ import { PRELUDE_COURSES, PRELUDE_PLACES } from "./prelude-courses.data";
  * fermée de falaises au sud de la grande île (tools/hub/prelude_island.py), le
  * mentor (Tante Rustine), trois leçons (conduite et drift, saut et figures, objets
  * au stand de tir), le Gardien de la cuvette devant le tunnel sous la mer ; battu, le
- * tunnel s'ouvre jusqu'au belvédère de la grande île (un survol, la carte dévoilée).
+ * tunnel s'ouvre jusqu'au belvédère de la grande île (une corniche en hauteur, un court plan sur le panorama proche, la carte dévoilée).
  *
  * Données et règles pures (prelude-catalog.spec.ts) ; le service : prelude.service.ts.
  */
@@ -30,7 +30,8 @@ export interface PreludePlaces {
   gate: { x: number; y: number; tunnel: number };
   /** La sortie sur la grande île, le cap du kart qui en sort */
   exit: { x: number; y: number; direction: number };
-  belvedere: { x: number; y: number };
+  /** La corniche devant la sortie, son sol (px) */
+  belvedere: { x: number; y: number; z?: number };
   /** Le tunnel de bout en bout (px) */
   length: number;
 }
@@ -67,7 +68,7 @@ export interface PreludeSave {
   lessons: Record<PreludeLesson, boolean>;
   /** Le Gardien battu : le tunnel ouvert */
   guardian: boolean;
-  /** Le survol du belvédère vu */
+  /** Le plan du belvédère vu */
   panorama: boolean;
   /** Les permis gagnés (MISSILE_PERMIT) */
   permits: string[];
@@ -220,8 +221,11 @@ export function insidePrelude(
   return x >= x0 - m && x <= x1 + m && y >= y0 - m && y <= y1 + m;
 }
 
-/** La sortie du tunnel atteinte (px) : le survol du belvédère */
-export const EXIT_REACH = 140;
+/**
+ * La corniche atteinte (px de son milieu : le kart sorti du portail, sur elle) : le
+ * plan du belvédère
+ */
+export const EXIT_REACH = 34;
 
 /** Les répliques du mentor à cette étape (des clés de fr.ts, dans l'ordre) */
 export function mentorLines(step: PreludeStep): TextKey[] {

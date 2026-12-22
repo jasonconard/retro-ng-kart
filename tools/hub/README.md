@@ -3461,15 +3461,22 @@ r4-10, r5-10, r6-10, r4-11, r5-11).
   tunnel's descent), the basin's floor at FLOOR_H px (flat under the lessons and the
   arenas), its walls straight up to RIM px (over 70°: walls for the kart, inside and
   out), a pond fed by a high fall from a stream cut in the rim.
-- `lay_tunnel`: five `open` galleries with a `roof` (hub-tunnels.ts galleryGround)
-  end to end along x = TUNNEL_X: a level stub at the basin's door (`lock: "prelude"`,
-  shut by the engine until the prelude is done), down ~11 % under the rim, level at
-  TUBE_FLOOR under the sea, up 13 % under the mound, a level stub at the exit; a
-  `tunnel` portal at each end, `tunnelsection`s every SECTION px (sloped ones:
-  slope_hue), A_TUNNEL / A_PORTAL bits; the ground over the tube COVER px at least.
+- `lay_tunnel`: `open` galleries with a `roof` (hub-tunnels.ts galleryGround) end to
+  end along x = TUNNEL_X (21 today): a level stub at the basin's door (`lock:
+  "prelude"`; the engine's bars stop the kart themselves, prelude-gate.ts), down ~12 %
+  under the rim, level at TUBE_FLOOR under the sea, up RISE_GRADE (19 %) under the
+  mound to EXIT_Y, a level stub at the exit — high on the mound (69 px today); every
+  change of slope rounded over CURVE px in CURVE_STEPS short galleries (`_rounded`:
+  no step on the floor, no gap between the walls' sections, which are 1 % longer than
+  their share and overlap); a `tunnel` portal at each end, `tunnelsection`s every
+  SECTION px (sloped ones: slope_hue), A_TUNNEL / A_PORTAL bits; the ground over the
+  tube COVER px at least, its sides on the mound's side RIDGE_SIDE px a px.
 - `raise_mound`: the Belvedere's mound on the swamp's coast (swamp ground, its area
-  where it was), the exit's terrace, the road to the swamp's road (the ponds under it
-  filled), a trail to the top.
+  where it was), the ledge before the exit (TERRACE_LEN x TERRACE_HALF at the exit's
+  floor, a sheer drop on its north edge, fenced), the road leaving it by its east edge
+  (ROAD_BENDS) down to the swamp's road on an embankment (`_embank`, DESCENT_GRADE
+  12 %, the ponds under it filled), a trail to the top. The Toxic lab (LAB_BOX, its
+  pit and hall, a margin) is never touched: its heights put back at the end.
 - `dress`: needles, pines and boulders of `sandstoneprop` on the rim and in the
   basin (none on the lessons), grass; the mentor (`villager`, npcs.py VILLAGERS).
 - `lessons` / `write_courses`: the lessons' courses (a loop of drift gates, a ramp
@@ -3481,8 +3488,11 @@ r4-10, r5-10, r6-10, r4-11, r5-11).
   under 68° from its floor to its rim), its arenas flat, the tunnel covered everywhere
   (94 points under the sea), its two portals, its mentor.
 
-Today: 30 908 cells; floor 16 px, rim ~235 px; tunnel 1 928 px from (11 600, 20 674) to
-(11 600, 18 745), 43 sections; 1 217 props (463 pines); a 207 px fall.
+Today: 30 908 cells; floor 16 px, rim ~235 px; tunnel 1 984 px from (11 600, 20 674) to
+(11 600, 18 690), 21 galleries, 50 sections, its exit at 69 px on the Belvedere's
+ledge; 1 226 props (463 pines); a 207 px fall. The engine plays a short shot from
+the ledge when the kart reaches it (hub.service.ts playPanorama, ~5 s, no flight over
+the island).
 
 ### The hint steles (`hint_steles.py`)
 
