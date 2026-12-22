@@ -11,6 +11,7 @@ import {
   DuelRules,
   ESCAPE,
   EscapeRules,
+  ESCAPE_LOOK,
   NightRules,
   PRECISION,
   PrecisionRules,
@@ -126,6 +127,30 @@ describe("theme rules", () => {
     expect(safe.step.done?.value).toBeGreaterThan(0);
     expect(escape.state.front).not.toBeNull();
     expect(drive(new EscapeRules(route), 30).step.done?.value).toBeNull();
+  });
+
+  it("escape: its arrow follows the route ahead of the kart, the shelter at the end", () => {
+    // (un tracé en L : vers +y puis vers +x ; l'abri au bout)
+    const path: [number, number][] = [];
+    for (let s = 0; s <= 1000; s += 50) path.push([0, s]);
+    for (let s = 50; s <= 1000; s += 50) path.push([s, 1000]);
+    const route = {
+      ...straight(1000),
+      path,
+      length: 2000,
+      finish: { x: 1000, y: 1000, z: 0, rotation: 90, half: 40 },
+    };
+    const escape = new EscapeRules(route);
+    escape.step(sample(0, 100), 0.1, 1 / 60);
+    // (200 px devant sur le tracé, pas l'abri en diagonale)
+    expect(escape.state.aim).toEqual({ x: 0, y: 100 + ESCAPE_LOOK });
+    // (roulé le long du tracé jusqu'à 50 px de l'abri : la flèche sur lui)
+    let t = 0.1;
+    for (const [x, y] of path.filter(([x, y]) => y > 100 && x < 960)) {
+      t += 0.05;
+      escape.step(sample(x, y), t, 1 / 60);
+    }
+    expect(escape.state.aim).toEqual({ x: 1000, y: 1000 });
   });
 
   it("delivery: each knock counts (once per cooldown), the cargo breaks at the limit", () => {

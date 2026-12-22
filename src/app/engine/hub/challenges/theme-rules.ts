@@ -444,6 +444,8 @@ export class ChaseRules implements ThemeRules {
  * `ramp` s)
  */
 export const ESCAPE = { behind: 240, top: 0.6, rise: 0.18, ramp: 20 };
+/** La flèche d'une fuite : le point du tracé à cette distance devant le kart (px) */
+export const ESCAPE_LOOK = 200;
 
 /**
  * La fuite : un danger (avalanche, coulée, marée) avance derrière toi le long du
@@ -484,7 +486,16 @@ export class EscapeRules implements ThemeRules {
     this.kartS = this.path.progress(s.x, s.y, this.kartS);
     const state = this.state;
     state.front = this.front;
-    state.aim = { x: this.route.finish.x, y: this.route.finish.y };
+    // (la flèche : le tracé un peu devant toi, pas l'abri en ligne droite — essai
+    // Chrome de la coulée : le tracé fait un grand détour, le front est compté sur lui,
+    // et droit vers l'abri on se faisait rattraper sans avoir rien vu venir)
+    const ahead = this.path.at(
+      Math.min(this.path.length, this.kartS + ESCAPE_LOOK)
+    );
+    state.aim =
+      this.path.length - this.kartS < ESCAPE_LOOK
+        ? { x: this.route.finish.x, y: this.route.finish.y }
+        : { x: ahead.x, y: ahead.y };
     const gap = this.kartS - this.front;
     state.line = {
       key: "th.escape.gap",
