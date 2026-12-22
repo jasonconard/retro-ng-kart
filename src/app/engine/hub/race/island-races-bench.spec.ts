@@ -63,7 +63,12 @@ const DIFFICULTIES: readonly (readonly [string, Difficulty])[] = [
 /** Carried back by the magnet this many times at most, over a race */
 const CARRIED_MOST = 2;
 /** The circuits benched with their traps (the others' left out) */
-const TRAPPED: ReadonlySet<string> = new Set(["ninja-maze", "robot-factory"]);
+const TRAPPED: ReadonlySet<string> = new Set([
+  "ninja-maze",
+  "robot-factory",
+  // (les serveurs de la Soirée de Gala : traversent la salle du banquet)
+  "gala",
+]);
 /**
  * Touched by its traps (spun out, fallen through a trapdoor) this many times at most,
  * over a race, every kart together (today: Dédale Ninja's, 6 at 150cc and 10 at 200cc)
@@ -202,7 +207,8 @@ describe("The races on the island: seven opponents round two laps", () => {
           // (its traps live: a few touches, never a race of them)
           expect(result.trapHits).toBeLessThanOrEqual(TRAP_HITS_MOST);
         }
-      }, 20_000);
+        // (60 s : 24 s pour Lava Works sous charge, la suite et eslint en même temps)
+      }, 60_000);
     }
   }
 
