@@ -279,6 +279,22 @@ export class LowPolyBuilder {
     }
   }
 
+  /**
+   * Turns the vertices added since `from` (a vertexCount) by `angle` (radians) round
+   * the vertical axis through `c`, and grows them `factor` times from it
+   */
+  turn(from: number, c: Vec, angle: number, factor = 1) {
+    const cos = Math.cos(angle) * factor;
+    const sin = Math.sin(angle) * factor;
+    for (let i = from * 3; i < this.positions.length; i += 3) {
+      const x = this.positions[i] - c[0];
+      const y = this.positions[i + 1] - c[1];
+      this.positions[i] = c[0] + x * cos - y * sin;
+      this.positions[i + 1] = c[1] + x * sin + y * cos;
+      this.positions[i + 2] = c[2] + (this.positions[i + 2] - c[2]) * factor;
+    }
+  }
+
   mesh(): Mesh | null {
     if (this.positions.length === 0) {
       return null;

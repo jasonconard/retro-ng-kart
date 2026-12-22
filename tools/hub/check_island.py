@@ -281,10 +281,11 @@ VALLEY_RADII = {"forge": 22, "crucible": 10, "lamppost": 4, "minecart": 5, "rock
 #: hideout's (pirate_cove.py), Lava Works' crater's lava (volcano_crater.py), Wukong's
 #: bamboo grove's paper lanterns (bamboo_grove.py light), la Mine de cristaux
 #: (crystal_mine.py light), le Labo Toxique (toxic_lab.py light, en tête), Retro City
-#: et la Visite Urbaine refaites (retro_city.py, visite_urbaine.py light)...); its
+#: et la Visite Urbaine refaites (retro_city.py, visite_urbaine.py light), les commerces
+#: de la ville (city_life.py light)...); its
 #: index's slots: a
 #: texel's 2 bytes (hub-light.ts)
-GLOW_LIGHTS = 35
+GLOW_LIGHTS = 36
 GLOW_SLOTS = 256
 #: A point's biome byte: no biome (format 2)
 NO_BIOME = 255
@@ -1181,6 +1182,10 @@ def main():
     from visite_urbaine import check as check_urban_race
     report["city race"] = check_city_race(base)[1]
     report["urban-tour race"] = check_urban_race(base)[1]
+    # La ville vivante (city_life.py) : ses seize commerces, rien sur une route ni un défi
+    from city_life import check as check_city_life
+    more, report["city life"] = check_city_life(info, props)
+    problems += more
     # Gorge rouage's machinery, stands and shortcut (gorge_works.py): its pieces on
     # dry ground off the track (the wheels in the water), its planks level with the
     # lacets, carried by their wheel
