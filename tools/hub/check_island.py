@@ -92,8 +92,8 @@ SPIKE = 60.0
 #: Known spikes (none: the sea cliffs' lone columns and notches are smoothed at the source)
 SPIKES_ALLOWED = 0
 #: px round a cave's box (island.json `caves`) where its butte's walls and trench may
-#: be as steep as they are (crystal_mine.py OUTER)
-CAVE_BUTTE = 272
+#: be as steep as they are (mine_massif.py FOOT)
+CAVE_BUTTE = 330
 #: A bridge's deck at most this high above the lowest water beside it (px)
 DECK_MAX = 60.0
 #: A bridge's spans (each drawn level) all at one height, give or take this (px: a
@@ -243,10 +243,10 @@ ON_ROAD_VARIANTS = {"potageprop": 8 | 16 | 32,
                     # (la Forêt des Champignons : ses troncs creux, son tremplin, son
                     # arche, son pont de bois sur la piste, mushroom_forest.py)
                     "champiprop": 1 | 2 | 8 | 32,
-                    # (la Mine de cristaux : les dalles de son plafond, son portique,
+                    # (la Mine de cristaux : la montagne et la voûte, son portique,
                     # son arche et le cadre de sa bouche au-dessus de la piste et de
                     # l'allée, crystal_mine.py)
-                    "mineprop": 1 | 2 | 4 | 8 | 128 | 256,
+                    "mineprop": 1 | 4 | 8 | 128 | 256,
                     # (la Visite Urbaine : la verrière et les portails de sa galerie,
                     # la façade, le passe et le toit de son restaurant au-dessus de la
                     # piste, visite_urbaine.py)

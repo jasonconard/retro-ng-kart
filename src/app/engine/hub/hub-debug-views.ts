@@ -626,7 +626,7 @@ export const HUB_DEBUG_VIEWS: readonly HubDebugView[] = [
   // tréteaux, le virage relevé, la rivière, le saut, la spirale, les cristaux
   {
     name: "mine-butte",
-    label: "La butte de la Mine de cristaux dans le désert",
+    label: "La montagne de la Mine de cristaux dans le désert",
     x: 26_604,
     y: 16_044,
     lookX: 26_604,
@@ -634,6 +634,27 @@ export const HUB_DEBUG_VIEWS: readonly HubDebugView[] = [
     hour: 11,
     weather: "sunny",
     lift: 300,
+  },
+  {
+    name: "mine-montagne",
+    label: "La montagne de la Mine de cristaux vue du nord-ouest",
+    x: 25_300,
+    y: 13_500,
+    lookX: 26_604,
+    lookY: 14_394,
+    hour: 16,
+    weather: "sunny",
+    lift: 60,
+  },
+  {
+    name: "mine-bouche",
+    label: "Mine de cristaux : la bouche de la caverne sous la falaise",
+    x: 26_204,
+    y: 15_190,
+    lookX: 26_204,
+    lookY: 14_894,
+    hour: 11,
+    weather: "sunny",
   },
   {
     name: "mine-entree",

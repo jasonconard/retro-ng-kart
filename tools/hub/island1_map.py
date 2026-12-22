@@ -1719,9 +1719,9 @@ LANDMARK_VARIANTS = {"orbitpad": 1, "tourplace": 1, "soupprop": 1, "castlekeep":
                      # (toxic_lab.py : les murs, le plafond, l'entrée ; hub-props.ts
                      # LABO)
                      "laboprop": 1 | 2 | 4,
-                     # (crystal_mine.py : les dalles du plafond, le portique ;
+                     # (crystal_mine.py : la montagne au-dessus, le portique ;
                      # hub-props.ts MINE)
-                     "mineprop": 1 | 2 | 4 | 256,
+                     "mineprop": 1 | 4,
                      # (retro_city.py : les cinq sortes de tours ; hub-props.ts VILLE)
                      "villeprop": 1 | 2 | 4 | 8 | 16,
                      # (visite_urbaine.py : les façades, les rotondes, la verrière, les

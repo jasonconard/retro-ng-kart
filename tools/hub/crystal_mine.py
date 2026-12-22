@@ -4,17 +4,16 @@ INTÉGRÉ À L'ÎLE, le premier SOUS TERRE (cadrage du joueur, docs/nuit/backlog
 section 4.5 ; son illustration docs/nuit/circuits-references/mine-cristaux.png). Un
 NOUVEAU circuit : il n'y avait pas de carte à part de ce nom.
 
-- **La caverne** (`BOX`, 1 200 x 1 200 px) sous une BUTTE de roche sombre dans le
+- **La caverne** (`BOX`, 1 200 x 1 200 px) sous une MONTAGNE de roche sombre dans le
   DÉSERT DE CRISTAUX (crystal_waste.py, sa partie nord-est, au nord-est du Colosse
   d'Oum-Dhiba ; d'abord creusée sous le désert de sable, x 17 380..18 580, y 13 650..
   14 850, déplacée le 2026-12-22 : le circuit translaté tel quel, l'ancien site rendu
   au sable) : la carte des hauteurs n'a qu'une hauteur par point
   (pas de surplomb), la caverne est donc un CREUX au sol plat à FLOOR px, bordé de
-  parois presque droites (WALL px de large) qui montent jusqu'au haut de la butte (LID
-  px), un rebord plat (RIM) puis le flanc de la butte qui rejoint le désert (SLOPE) ;
-  le PLAFOND est fait de modèles (`mineprop` LID : des dalles de roche posées
-  au-dessus du creux (120 px de côté), le dessous sombre et ses stalactites, le dessus du grès de la
-  butte), comme les toits de l'usine et du Gala. Dedans : une MESA (plateforme entre
+  parois presque droites (WALL px de large) ; autour et au-dessus, une MONTAGNE
+  ROCHEUSE (mine_massif.py) : ses flancs en falaises et contreforts dans le terrain,
+  son SOMMET et la VOÛTE de la caverne (éboulis, cristaux), deux modèles `mineprop`
+  d'un seul tenant. Dedans : une MESA (plateforme entre
   falaises, FLOOR + MESA_TOP px) au nord-est, des PILIERS de roche du sol au plafond,
   une RIVIÈRE souterraine turquoise (de l'eau : son lit sous le sol, sa teinte à elle,
   island.json `waterTints`).
@@ -55,6 +54,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 from decks import centre_line, helix_line  # noqa: E402
+import mine_massif  # noqa: E402
 
 SEED = 1987 + 10000
 ID = "crystal-mine"
@@ -73,16 +73,17 @@ UNIT = 1.5
 #: sol, les tabliers et la course tombent sur les cases comme avant, au point près
 BOX = (26004.0, 13794.0, 27204.0, 14994.0)
 X0, Y0, X1, Y1 = BOX
-#: Son sol (px : au-dessus de la mer, 0), le haut de la butte (le dessous du plafond
-#: un peu plus bas : ses dalles), la largeur des parois, du rebord plat, du flanc
-#: (px) ; la marge autour de la butte où les décors de l'île sont retirés (px)
+SIDE_U, SIDE_V = X1 - X0, Y1 - Y0
+#: Son sol (px : au-dessus de la mer, 0), le haut des piliers (dans la voûte), la
+#: largeur des parois (px) ; la montagne au plus loin de la caverne (mine_massif.py) ;
+#: la marge autour d'elle où les décors de l'île sont retirés (px)
 FLOOR = 8.0
-LID = FLOOR + 240.0
-WALL = 32.0
-RIM = 64.0
-SLOPE = 176.0
-OUTER = WALL + RIM + SLOPE
+LID = mine_massif.DARK + 6.0
+WALL = mine_massif.WALL
+OUTER = mine_massif.FOOT[1]
 CLEAR = 24.0
+#: Les lueurs de l'île s'éteignent de GLOW_NEAR à GLOW_FAR px de la caverne
+GLOW_NEAR, GLOW_FAR = 96.0, 296.0
 
 
 def P(u, v, r=None):
@@ -370,15 +371,12 @@ def lay_ground(h, attrs, biomes, cell, names, roads):
     d = _distance_to_box(x, y)
     U, V = x - X0, y - Y0
     inside = d <= 0
-    # (la caverne ; les parois ; le rebord ; le flanc jusqu'au désert)
+    # (la caverne ; les parois ; la corniche et les falaises jusqu'au désert)
+    massif = d < mine_massif.feet(U, V)[1]
     z = np.where(inside, floor_at(U, V), 0.0)
     wall = (d > 0) & (d <= WALL)
-    z = np.where(wall, FLOOR + (LID - FLOOR) * smooth(d / WALL), z)
-    rim = (d > WALL) & (d <= WALL + RIM)
-    z = np.where(rim, LID, z)
-    side = d > WALL + RIM
-    t = smooth((d - WALL - RIM) / SLOPE)
-    z = np.where(side, LID + (h[jj, ii] - LID) * t, z)
+    z = np.where(wall, FLOOR + (mine_massif.ledge(U, V) - FLOOR) * smooth(d / WALL), z)
+    z = np.where(d > WALL, mine_massif.flank(U, V, h[jj, ii]), z)
     # (l'entrée : la tranchée qui coupe le flanc, le rebord et la paroi, de la hauteur
     # du désert au portique jusqu'au sol de la caverne)
     # (un seul profil de la route au sol de la caverne : `ramp`)
@@ -419,7 +417,7 @@ def lay_ground(h, attrs, biomes, cell, names, roads):
     wet = inside & (rd <= RIVER_HALF) & (floor_at(U, V) <= FLOOR + 0.01)
     h[jj[wet], ii[wet]] = FLOOR - RIVER_LOW
     av = attrs[jj, ii]
-    av &= ~np.uint8(A_WATER | A_LAVA | A_BRIDGE | A_ROAD | A_WADE)
+    av[massif] &= ~np.uint8(A_WATER | A_LAVA | A_BRIDGE | A_ROAD | A_WADE)
     # (peu profonde : un kart tombé du tablier y roule, check_island.py : un cours
     # d'eau étroit n'est jamais profond)
     av[wet] |= np.uint8(A_WATER | WADE_RIVER)
@@ -428,7 +426,7 @@ def lay_ground(h, attrs, biomes, cell, names, roads):
     cave = inside | wall
     biomes[jj[cave], ii[cave]] = names.index("crystalwaste")
     # (la butte : la roche sombre du désert de cristaux, tout son flanc)
-    butte = ~cave & (d <= OUTER)
+    butte = ~cave & massif
     biomes[jj[butte], ii[butte]] = names.index("crystalwaste")
     # L'allée : de la route au portique sur le même profil que la tranchée (déjà
     # creusée) ; le drapeau de route dessous
@@ -446,7 +444,7 @@ def lay_ground(h, attrs, biomes, cell, names, roads):
     before_portal = k < k_portal
     flat = (dist < TRENCH_HALF) & before_portal & out_box
     blend = (dist >= TRENCH_HALF) & (dist < TRENCH_HALF + 38) & before_portal & out_box & \
-        (_distance_to_box(gx, gy) > OUTER)
+        (_distance_to_box(gx, gy) > TRENCH_V[0] - (Y1 - Y0))
     hv = h[gj.ravel(), gi.ravel()]
     hv[flat] = approach(gx[flat], gy[flat])
     wb = smooth((dist[blend] - TRENCH_HALF) / 38.0)
@@ -461,6 +459,23 @@ def lay_ground(h, attrs, biomes, cell, names, roads):
     del ndimage
     changed = np.abs(h - before) > 0.05
     return way, changed
+
+
+def under_massif(x, y, margin=0.0):
+    """Un point (px de carte) dans la caverne ou sous la montagne, à `margin` px près"""
+    d = float(_distance_to_box(np.array(x), np.array(y)))
+    return d < OUTER + margin and \
+        d < float(mine_massif.feet(np.array(x - X0), np.array(y - Y0))[1]) + margin
+
+
+def track_points(decks):
+    """La piste en points serrés (u, v, hauteur du tablier ou du sol, px) : la voûte
+    reste au-dessus (mine_massif.py)"""
+    out = [np.asarray(d["line"], float) - (X0, Y0, 0) for d in decks]
+    for line in (centre_line(G1), centre_line(G2), centre_line(G3), trench_line()):
+        u, v = line[:, 0] - X0, line[:, 1] - Y0
+        out.append(np.c_[u, v, floor_at(u, v)])
+    return np.vstack(out)
 
 
 def flag_track(attrs, cell):
@@ -493,51 +508,21 @@ def along(dx, dy):
     return math.degrees(math.atan2(-dy, dx)) % 360
 
 
-#: Les pièces de la mine (`mineprop`, hub-props.ts MINE : une variante chacune)
-LID_ROCK, LID_MESA, PORTAL, ARCH, CRANE, LANTERN, STALAG, MOUTH = \
-    1, 2, 4, 8, 16, 32, 64, 128
-STALACTITES = 256
-#: Une dalle du plafond : son côté (px), son haut au-dessus de son pied (unités de
-#: modèle : hub-props.ts MINE.lid.top ; celle au-dessus de la mesa, MINE.lid.low)
-LID_COUNT = 10
-LID_PAST = WALL + 8.0
-LID_SIDE = (X1 - X0 + 2 * LID_PAST) / LID_COUNT
-LID_UNITS = (LID - FLOOR) / UNIT
-LID_LOW_UNITS = (LID - FLOOR - MESA_TOP) / UNIT
+#: Les pièces de la mine (`mineprop`, hub-props.ts MINE : une variante chacune) ;
+#: SUMMIT, VAULT : la montagne et la voûte de la caverne (mine_massif.py)
+SUMMIT, PORTAL, ARCH, CRANE, LANTERN, STALAG, MOUTH, VAULT = \
+    1, 4, 8, 16, 32, 64, 128, 256
 #: Les couleurs des cristaux (hub-props.ts GLOW_TINTS : rouge, vert, bleu)
 TINT_RED, TINT_GREEN, TINT_BLUE = 7, 1, 8
 HUES = (TINT_RED, TINT_GREEN, TINT_BLUE)
 
 
-def lid_pieces(prop_types):
-    """Le plafond : une dalle tous les LID_SIDE px au-dessus du creux, son pied au sol
-    de la caverne (son haut à LID : son échelle rattrape les quelques px de la rivière)
-    ou sur la mesa (LID_MESA) ; une sur deux avec ses stalactites"""
+def massif_pieces(prop_types):
+    """La montagne et la voûte : une pièce chacune au milieu de la caverne, au sol"""
     mine = prop_types.index("mineprop")
-    out = []
-    n = LID_COUNT
-    for j in range(n):
-        for i in range(n):
-            # (par-dessus les parois aussi : le plafond rejoint le haut de la butte)
-            u, v = (i + 0.5) * LID_SIDE - LID_PAST, (j + 0.5) * LID_SIDE - LID_PAST
-            ground = float(floor_at(np.array(u), np.array(v)))
-            if np.min(_polyline_distance(RIVER, np.array([u]), np.array([v]))) <= RIVER_HALF:
-                ground = FLOOR - RIVER_LOW
-            on_mesa = ground > FLOOR + MESA_TOP / 2
-            assert all(np.hypot(u - pu, v - pv) > foot + PILLAR_CLEAR
-                       for pu, pv, _, foot in PILLARS), (u, v)
-            # (jamais sur la falaise de la mesa : MESA)
-            assert ground < FLOOR + 2 or ground > FLOOR + MESA_TOP - 2 or \
-                ground > LID - 20, (u, v, ground)
-            if ground > LID - 20:
-                continue
-            units = LID_LOW_UNITS if on_mesa else LID_UNITS
-            scale = int(round(100 * (LID - ground) / UNIT / units))
-            bit = (LID_MESA if on_mesa else LID_ROCK) | \
-                (STALACTITES if (i * 7 + j * 3) % 3 != 0 else 0)
-            out.append([mine, int(round(X0 + u)), int(round(Y0 + v)), scale,
-                        90 * ((i * 5 + j * 11) % 4), bit])
-    return out
+    u, v = SIDE_U / 2, SIDE_V / 2
+    assert abs(float(floor_at(np.array(u), np.array(v))) - FLOOR) < 0.01
+    return [[mine, int(X0 + u), int(Y0 + v), 100, 0, bit] for bit in (SUMMIT, VAULT)]
 
 
 def pieces(prop_types):
@@ -662,6 +647,51 @@ def decor(prop_types, rng, decks):
         if clear(u, v, 10):
             add("rock", None, u, v, int(rng.integers(80, 150)), int(rng.integers(0, 360)))
             taken.append((u, v, 12))
+    # --- Les éboulis tombés de la voûte : un gros bloc, des rochers autour
+    heaps = 0
+    for _ in range(600):
+        u, v = rng.uniform(40, 1160), rng.uniform(40, 1160)
+        if heaps >= 12:
+            break
+        if not clear(u, v, 30):
+            continue
+        add("boulder", None, u, v, int(rng.integers(110, 200)), int(rng.integers(0, 360)))
+        for k in range(4):
+            a = 2 * math.pi * k / 4 + rng.uniform(0, 1.2)
+            add("rock", None, u + 24 * math.cos(a), v + 24 * math.sin(a),
+                int(rng.integers(60, 130)), int(rng.integers(0, 360)))
+        taken.append((u, v, 36))
+        heaps += 1
+    return out
+
+
+def outcrops(prop_types, rng, way, h, cell):
+    """Au pied de la montagne et sur ses replats : des blocs tombés des falaises, des
+    cristaux, hors de l'allée, jamais accrochés à une paroi"""
+    from scipy.spatial import cKDTree
+    lane = cKDTree(way)
+    out, taken, tries = [], [], 0
+    while len(out) < 60 and tries < 20000:
+        tries += 1
+        u, v = rng.uniform(-OUTER, SIDE_U + OUTER, 2)
+        d = float(mine_massif.outside(np.array(u), np.array(v)))
+        rim, foot = (float(k) for k in mine_massif.feet(np.array(u), np.array(v)))
+        x, y = X0 + u, Y0 + v
+        if not (rim + 10 < d < foot + 16) or lane.query((x, y))[0] < 90 or \
+                any(math.hypot(u - a, v - b) < 46 for a, b in taken):
+            continue
+        # (sur un replat : le sol à peu près plat sous toute la pièce)
+        j, i = int(round(y / cell)), int(round(x / cell))
+        if np.ptp(h[j - 1:j + 2, i - 1:i + 2]) > 22:
+            continue
+        taken.append((u, v))
+        place = [int(round(x)), int(round(y))]
+        if len(out) % 3 == 2:
+            out.append([prop_types.index("crystal"), *place, int(rng.integers(120, 260)),
+                        int(rng.integers(0, 360)), HUES[int(rng.integers(0, 3))]])
+        else:
+            out.append([prop_types.index("boulder"), *place, int(rng.integers(110, 260)),
+                        int(rng.integers(0, 360))])
     return out
 
 
@@ -676,7 +706,7 @@ def dim_glow(layers, cell):
         i0, j0, w, hgt = box
         jj, ii = np.mgrid[j0:j0 + hgt, i0:i0 + w]
         d = _distance_to_box(ii * float(cell), jj * float(cell))
-        keep = smooth((d - WALL - RIM) / (OUTER + CLEAR - WALL - RIM))
+        keep = smooth((d - GLOW_NEAR) / (GLOW_FAR - GLOW_NEAR))
         if keep.min() >= 1:
             continue
         layers[n] = (glow * keep[..., None], box)
@@ -701,7 +731,7 @@ def build(fin, hq, attrs, biomes, props, prop_types, names, roads, cell, height_
     kept, gone = [], []
     for p in props:
         x, y = p[1], p[2]
-        if _distance_to_box(np.array(x), np.array(y)) < OUTER + CLEAR or \
+        if under_massif(x, y, CLEAR) or \
                 tree.query((x, y))[0] < WAY_HALF + 16:
             gone.append(p)
             continue
@@ -709,8 +739,12 @@ def build(fin, hq, attrs, biomes, props, prop_types, names, roads, cell, height_
     props = kept
     props, decks = lay_decks(props, prop_types, h, attrs, cell, seed, decks=deck_specs())
     rng = np.random.default_rng(seed + 1)
-    props = props + lid_pieces(prop_types) + pieces(prop_types) + \
-        decor(prop_types, rng, decks)
+    props = props + massif_pieces(prop_types) + pieces(prop_types) + \
+        decor(prop_types, rng, decks) + outcrops(prop_types, rng, way, h, cell)
+    # (la montagne et la voûte au-dessus de la piste, écrites pour le moteur)
+    shell = mine_massif.massif(track_points(decks), PILLARS)
+    mine_massif.write(shell)
+    _CACHE["vault"] = shell["crystals"]
     fin["h"] = np.where(np.isfinite(h), fin["h"] + (h - hq * height_unit), fin["h"]) \
         if fin["h"].shape == h.shape else fin["h"]
     mask = _box_mask(h.shape, cell, OUTER)
@@ -760,7 +794,8 @@ def caves():
     # (ses parois aussi, sous les dalles du plafond : la boîte élargie de WALL px et du
     # bord doux de l'ombre, hub-lamps.ts UNDER_SOFT ; le rebord au soleil, plus haut)
     m = WALL + CAVE_SOFT
-    return [[int(X0 - m), int(Y0 - m), int(X1 + m), int(Y1 + m), FLOOR, LID - 4]]
+    return [[int(X0 - m), int(Y0 - m), int(X1 + m), int(Y1 + m), FLOOR,
+             mine_massif.DARK]]
 
 
 #: px : le bord doux de l'ombre d'une caverne (hub-lamps.ts UNDER_SOFT)
@@ -884,6 +919,7 @@ def decals():
 GLOW_TINTS = {TINT_RED: (255, 70, 70), TINT_GREEN: (57, 255, 122),
               TINT_BLUE: (70, 130, 255)}
 CRYSTAL_LIGHT = (1.1, 4.0)
+VAULT_GLOW = 0.55
 LANTERN_LIGHT = ((255, 196, 110), 1.0, 2.0)
 WATER_LIGHT = ((70, 230, 220), 0.5, 1.7)
 WATER_STEP = 32.0
@@ -912,6 +948,9 @@ def light(props, prop_types, cell, exposure, strongest):
         elif p[0] == mine and p[5] & LANTERN:
             colour, power, spread = LANTERN_LIGHT
             spots.append((p[1], p[2], colour, power, spread))
+    # (les cristaux de la voûte : une lueur plus douce au sol, dessous)
+    for u, v, _, size, hue in _CACHE.get("vault", []):
+        spots.append((X0 + u, Y0 + v, GLOW_TINTS[HUES[hue]], VAULT_GLOW * size / 60, 4.0))
     colour, power, spread = FILL_LIGHT
     for u in np.arange(FILL_STEP / 2, X1 - X0, FILL_STEP):
         for v in np.arange(FILL_STEP / 2, Y1 - Y0, FILL_STEP):
