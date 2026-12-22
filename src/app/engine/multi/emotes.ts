@@ -1,3 +1,5 @@
+import type { TextKey } from "../../shared/i18n/i18n.service";
+
 /**
  * The quick emotes of an online party (no chat): a small fixed set, the system's
  * emoji, sent to everybody, shown a moment over the sender's kart. Their order is
@@ -7,16 +9,17 @@
 export interface Emote {
   id: string;
   icon: string;
-  label: string;
+  /** Its name's key (« Salut », « GG »…, in the game's language) */
+  text: TextKey;
 }
 
 export const EMOTES: readonly Emote[] = [
-  { id: "hi", icon: "👋", label: "Salut" },
-  { id: "gg", icon: "👍", label: "GG" },
-  { id: "lol", icon: "😂", label: "Mdr" },
-  { id: "wow", icon: "😮", label: "Waouh" },
-  { id: "fire", icon: "🔥", label: "En feu" },
-  { id: "race", icon: "🏁", label: "Course ?" },
+  { id: "hi", icon: "👋", text: "online.emote.hi" },
+  { id: "gg", icon: "👍", text: "online.emote.gg" },
+  { id: "lol", icon: "😂", text: "online.emote.lol" },
+  { id: "wow", icon: "😮", text: "online.emote.wow" },
+  { id: "fire", icon: "🔥", text: "online.emote.fire" },
+  { id: "race", icon: "🏁", text: "online.emote.race" },
 ];
 
 export const EMOTE_IDS: ReadonlySet<string> = new Set(EMOTES.map((e) => e.id));

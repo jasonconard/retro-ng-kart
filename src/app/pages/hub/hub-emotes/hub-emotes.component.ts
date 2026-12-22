@@ -12,6 +12,7 @@ import {
 import { EMOTES, EMOTE_COOLDOWN } from "../../../engine/multi/emotes";
 import { MultiService } from "../../../engine/multi/multi.service";
 import { GamepadService } from "../../../engine/services/gamepad.service";
+import { TranslatePipe } from "../../../shared/i18n/i18n.service";
 
 /** The wheel's radius (CSS px: its emotes' centres), its margin to the screen's edges */
 const RADIUS = 84;
@@ -45,6 +46,7 @@ interface At {
   selector: "app-hub-emotes",
   templateUrl: "./hub-emotes.component.html",
   styleUrl: "./hub-emotes.component.scss",
+  imports: [TranslatePipe],
 })
 export class HubEmotesComponent {
   private readonly multi = inject(MultiService);

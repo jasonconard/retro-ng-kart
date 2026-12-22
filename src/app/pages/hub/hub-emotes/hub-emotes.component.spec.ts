@@ -2,6 +2,8 @@ import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { HubEmotesComponent } from "./hub-emotes.component";
 import { MultiService } from "../../../engine/multi/multi.service";
 import { EMOTES } from "../../../engine/multi/emotes";
+import { SettingsService } from "../../../shared/services/settings.service";
+import { AudioService } from "../../../engine/services/audio.service";
 
 function key(code: string, key = code): KeyboardEvent {
   return new KeyboardEvent("keydown", { code, key, cancelable: true });
@@ -17,6 +19,7 @@ describe("HubEmotesComponent", () => {
     sent = [];
     TestBed.configureTestingModule({
       providers: [
+        { provide: AudioService, useValue: { setVolumes: vi.fn() } },
         {
           provide: MultiService,
           useValue: {
@@ -28,6 +31,8 @@ describe("HubEmotesComponent", () => {
         },
       ],
     });
+    // (the emotes' names checked in French)
+    TestBed.inject(SettingsService).update({ language: "fr" });
     fixture = TestBed.createComponent(HubEmotesComponent);
     fixture.componentRef.setInput("keys", true);
     wheel = fixture.componentInstance;

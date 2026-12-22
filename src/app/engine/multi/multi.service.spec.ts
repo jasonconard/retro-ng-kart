@@ -5,6 +5,8 @@ import { MultiService } from "./multi.service";
 import { MemoryNetwork } from "./testing/memory-transport";
 import type { MemoryEndpoint } from "./testing/memory-transport";
 import { afterPartyEnd } from "../hub/race/hub-online-arena";
+import { SettingsService } from "../../shared/services/settings.service";
+import { AudioService } from "../services/audio.service";
 
 /** The time of the sessions (ms) */
 let time = 0;
@@ -72,6 +74,11 @@ describe("MultiService (on a fake network)", () => {
 
   beforeEach(async () => {
     vi.useFakeTimers();
+    // (the messages checked in French; no sound in the tests)
+    TestBed.configureTestingModule({
+      providers: [{ provide: AudioService, useValue: { setVolumes: vi.fn() } }],
+    });
+    TestBed.inject(SettingsService).update({ language: "fr" });
     time = 1000;
     network = new MemoryNetwork();
     host = service("Hote");

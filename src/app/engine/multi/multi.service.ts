@@ -59,6 +59,7 @@ import {
   SessionOptions,
 } from "./multi-session";
 import { MultiTransport } from "./multi-transport";
+import { I18nService } from "../../shared/i18n/i18n.service";
 import { PeerTransport } from "./peer-transport";
 
 /** A short message of the party (under the minimap, 4 s) */
@@ -174,6 +175,8 @@ const CLOCK_SNAP = 0.02;
 export class MultiService {
   private readonly clock = inject(HubClockService);
   private readonly menu = inject(MenuStateService);
+  /** The messages' texts, in the game's language */
+  private readonly i18n = inject(I18nService);
   /** The network (PeerJS; the tests put a fake one) */
   transport: MultiTransport = new PeerTransport();
   /** The sessions' clock and timers (the tests put theirs) */
@@ -790,7 +793,7 @@ export class MultiService {
       game ? { t: "propose", course, game } : { t: "propose", course }
     );
     this.toast(
-      `Proposition envoyée à ${this.hostName()} : ${name}`,
+      this.i18n.t("online.toast.proposed", { host: this.hostName(), name }),
       PLAYER_COLORS[0]
     );
   }
@@ -818,14 +821,22 @@ export class MultiService {
         this.invitation.set(null);
         if (was?.mine === "yes" && !this.raceSetup()) {
           this.toast(
-            `${this.hostName()} a annulé ${was.offer.settings.arena ? "la partie d'arène" : "la course"}`,
+            this.i18n.t(
+              was.offer.settings.arena
+                ? "online.toast.cancelledArena"
+                : "online.toast.cancelledRace",
+              { host: this.hostName() }
+            ),
             BAD
           );
         }
         break;
       }
       case "declined": {
-        this.toast(`${this.hostName()} ne peut pas maintenant`, BAD);
+        this.toast(
+          this.i18n.t("online.toast.declined", { host: this.hostName() }),
+          BAD
+        );
         break;
       }
       case "race": {
@@ -861,7 +872,12 @@ export class MultiService {
       case "race-end": {
         if (this.raceSetup()) {
           this.toast(
-            `${this.hostName()} a clos ${this.arenaTogether() ? "la partie d'arène" : "la course"} · retour sur l'île`,
+            this.i18n.t(
+              this.arenaTogether()
+                ? "online.toast.endedArena"
+                : "online.toast.endedRace",
+              { host: this.hostName() }
+            ),
             PLAYER_COLORS[0]
           );
           this.clearRace();
@@ -938,7 +954,10 @@ export class MultiService {
     if (!yes) {
       const player = this.players().find((p) => p.id === from);
       if (player) {
-        this.toast(`${player.name} reste sur l'île`, "#8a8696");
+        this.toast(
+          this.i18n.t("online.toast.stays", { name: player.name }),
+          "#8a8696"
+        );
       }
     }
     this.lobbyChanged();
@@ -1244,7 +1263,11 @@ export class MultiService {
     }
     this.emotes.set(id, { emote, at: performance.now() });
     this.toast(
-      `${player.name} : ${emote.icon} ${emote.label}`,
+      this.i18n.t("online.toast.emote", {
+        name: player.name,
+        icon: emote.icon,
+        label: this.i18n.t(emote.text),
+      }),
       this.colorOf(id)
     );
   }
@@ -1264,7 +1287,10 @@ export class MultiService {
         this.resume = null;
         this.resumeWait = performance.now() + RESUME_WAIT;
       }
-      this.toast(`${this.hostName()} est de retour · la partie reprend`, GOOD);
+      this.toast(
+        this.i18n.t("online.toast.hostBack", { host: this.hostName() }),
+        GOOD
+      );
     }
   }
 
@@ -1275,32 +1301,33 @@ export class MultiService {
     const racing = this.raceSetup()?.grid.some(
       (slot) => !slot.ai && slot.name === notice.name
     );
+    const name = { name: notice.name };
     if (notice.kind === "joined") {
-      this.toast(`${notice.name} a rejoint la partie`, color);
+      this.toast(this.i18n.t("online.toast.joined", name), color);
       return;
     }
     if (notice.kind === "back") {
       this.toast(
-        racing
-          ? `${notice.name} est revenu : il reprend son kart`
-          : `${notice.name} est revenu : il reprend sa place`,
+        this.i18n.t(
+          racing ? "online.toast.backKart" : "online.toast.backPlace",
+          name
+        ),
         racing ? GOOD : color
       );
       return;
     }
     if (notice.reason === "lost" && racing) {
-      this.toast(
-        `${notice.name} ne répond plus : une IA conduit son kart`,
-        BAD
-      );
+      this.toast(this.i18n.t("online.toast.lostAi", name), BAD);
       return;
     }
-    const text = {
-      left: `${notice.name} a quitté la partie`,
-      kicked: `${notice.name} a été retiré de la partie`,
-      lost: `${notice.name} a perdu la connexion`,
-    }[notice.reason];
-    this.toast(text, color);
+    const key = (
+      {
+        left: "online.toast.left",
+        kicked: "online.toast.kicked",
+        lost: "online.toast.lost",
+      } as const
+    )[notice.reason];
+    this.toast(this.i18n.t(key, name), color);
   }
 
   private ended(end: SessionEnd) {
@@ -1309,9 +1336,10 @@ export class MultiService {
     // (a guest's arena game can't go on without its host: over, back to the island;
     // a race: finished alone)
     const arena = this.role() === "guest" && this.arenaTogether();
-    const then = arena
-      ? "fin de la partie d'arène, retour sur l'île"
-      : "tu continues en solo";
+    const then = this.i18n.t(
+      arena ? "online.toast.thenArena" : "online.toast.thenSolo"
+    );
+    const said = { host, then };
     clearInterval(this.timer);
     this.timer = 0;
     document.removeEventListener("visibilitychange", this.onVisible);
@@ -1337,37 +1365,39 @@ export class MultiService {
     const bad = BAD;
     switch (end) {
       case "host-closed": {
-        this.toast(`${host} a fermé la partie · ${then}`, bad);
+        this.toast(this.i18n.t("online.toast.hostClosed", said), bad);
         break;
       }
       case "host-lost": {
         this.toast(
-          waited
-            ? `Partie terminée : ${host} n'est pas revenu · ${then}`
-            : `Partie terminée : ${host} ne répond plus · ${then}`,
+          this.i18n.t(
+            waited ? "online.toast.hostGone" : "online.toast.hostSilent",
+            said
+          ),
           bad
         );
         break;
       }
       case "kicked": {
-        this.toast(`${host} t'a retiré de la partie · ${then}`, bad);
+        this.toast(this.i18n.t("online.toast.kickedMe", said), bad);
         break;
       }
       case "network": {
         this.toast(
-          arena
-            ? `La partie s'est fermée : réseau perdu · ${then}`
-            : "La partie s'est fermée : réseau perdu",
+          this.i18n.t(
+            arena ? "online.toast.networkThen" : "online.toast.network",
+            said
+          ),
           bad
         );
         break;
       }
       case "closed": {
-        this.toast(`Partie fermée · ${then}`, PLAYER_COLORS[0]);
+        this.toast(this.i18n.t("online.toast.closed", said), PLAYER_COLORS[0]);
         break;
       }
       default: {
-        this.toast(`Tu as quitté la partie · ${then}`, bad);
+        this.toast(this.i18n.t("online.toast.leftMe", said), bad);
       }
     }
   }
