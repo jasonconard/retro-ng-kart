@@ -174,7 +174,7 @@
           [style.transform]="'rotate(' + (aim.bearing ?? 0) + 'rad)'"
         />
       </span>
-      Arène du boss · {{ distance(aim.distance) }}
+      {{ "hud.boss.guide" | t: { d: distance(aim.distance) } }}
     </div>
   }
 }

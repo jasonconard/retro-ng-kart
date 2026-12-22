@@ -2,11 +2,17 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  inject,
   input,
   output,
 } from "@angular/core";
 import { RaceResult } from "../../../engine/models/raceResult";
 import { LapTimePipe } from "../../../shared/pipes/lap-time.pipe";
+import {
+  I18nService,
+  TextKey,
+  TranslatePipe,
+} from "../../../shared/i18n/i18n.service";
 
 /** End of a race: the player's position and the standings. */
 @Component({
@@ -14,12 +20,13 @@ import { LapTimePipe } from "../../../shared/pipes/lap-time.pipe";
   selector: "app-race-result",
   templateUrl: "./race-result.component.html",
   styleUrls: ["./race-result.component.scss"],
-  imports: [LapTimePipe],
+  imports: [LapTimePipe, TranslatePipe],
   host: {
     "(document:keydown.enter)": "enter()",
   },
 })
 export class RaceResultComponent {
+  private readonly i18n = inject(I18nService);
   readonly result = input.required<RaceResult>();
   /**
    * A race run on the island (hub-race.ts): « Retour à l'île » instead of the menu, no
@@ -55,15 +62,18 @@ export class RaceResultComponent {
     if (battle?.title) {
       return battle.title;
     }
+    const t = (key: TextKey) => this.i18n.t(key);
     if (battle) {
       if (position === 1) {
-        return battle.timeUp ? "Victoire aux cœurs !" : "Dernier debout !";
+        return battle.timeUp
+          ? t("hud.result.heartsWin")
+          : t("hud.result.lastStanding");
       }
-      return battle.knockedOut ? "K.O. !" : "Temps écoulé";
+      return battle.knockedOut ? t("hud.result.ko") : t("hud.result.timeUp");
     }
     if (position === 1) {
-      return "Victoire !";
+      return t("hud.result.win");
     }
-    return position <= 3 ? "Sur le podium !" : "Course terminée";
+    return position <= 3 ? t("hud.result.podium") : t("hud.result.over");
   });
 }

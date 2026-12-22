@@ -1,4 +1,5 @@
 import { TestBed } from "@angular/core/testing";
+import { SettingsService } from "../../../shared/services/settings.service";
 import { RacePauseComponent } from "./race-pause.component";
 import { AudioService } from "../../../engine/services/audio.service";
 import { MenuSfxService } from "../../../shared/services/menu-sfx.service";
@@ -20,6 +21,7 @@ describe("RacePauseComponent", () => {
   });
 
   const create = async (together: boolean) => {
+    TestBed.inject(SettingsService).update({ language: "fr" });
     const fixture = TestBed.createComponent(RacePauseComponent);
     fixture.componentRef.setInput("together", together);
     fixture.componentRef.setInput(

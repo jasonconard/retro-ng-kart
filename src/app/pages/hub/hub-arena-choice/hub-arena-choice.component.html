@@ -18,22 +18,29 @@
           class="back"
           type="button"
           data-sfx="back"
-          aria-label="Retour à l'île"
+          [attr.aria-label]="'hud.choice.back' | t"
           (click)="close()"
         >
           <app-icon name="chevron-left" />
         </button>
-        <span class="pill"><app-icon name="swords" />Arène</span>
+        <span class="pill"
+          ><app-icon name="swords" />{{ "hud.choice.pill" | t }}</span
+        >
         <span class="where"
-          ><span class="where-island">Île · </span
-          ><span class="where-arena">Arène · </span>{{ where() }}</span
+          ><span class="where-island">{{ "hud.choice.island" | t }}</span
+          ><span class="where-arena">{{ "hud.choice.arena" | t }}</span
+          >{{ where() }}</span
         >
         <h2 id="arena-title" class="title">{{ arena().name }}</h2>
-        <p class="sub">Choisis ton jeu : le dôme se lève dès que tu lances.</p>
+        <p class="sub">{{ "hud.choice.sub" | t }}</p>
       </div>
 
-      <div class="games" role="radiogroup" aria-label="Jeu">
-        @for (item of games; track item.id) {
+      <div
+        class="games"
+        role="radiogroup"
+        [attr.aria-label]="'hud.choice.games' | t"
+      >
+        @for (item of shownGames(); track item.id) {
           <button
             class="game"
             [style.--i]="$index"
@@ -57,16 +64,24 @@
       </div>
 
       <div class="keys" aria-hidden="true">
-        <span class="key-hint"><app-key-cap key="↑ ↓" />Choisir</span>
+        <span class="key-hint"
+          ><app-key-cap key="↑ ↓" />{{ "hud.choice.keyChoose" | t }}</span
+        >
         @if (settings().length) {
-          <span class="key-hint"><app-key-cap key="← →" />Régler</span>
+          <span class="key-hint"
+            ><app-key-cap key="← →" />{{ "hud.choice.keyAdjust" | t }}</span
+          >
         }
         @if (settings().length > 1) {
-          <span class="key-hint"><app-key-cap key="Tab" />Réglage</span>
+          <span class="key-hint"
+            ><app-key-cap key="Tab" />{{ "hud.choice.keySetting" | t }}</span
+          >
         }
-        <span class="key-hint"><app-key-cap key="↵" />Lancer</span>
+        <span class="key-hint"
+          ><app-key-cap key="↵" />{{ "hud.choice.keyLaunch" | t }}</span
+        >
         <button class="key-hint" type="button" tabindex="-1" (click)="close()">
-          <app-key-cap key="Échap" />Retour
+          <app-key-cap key="Échap" />{{ "hud.choice.keyBack" | t }}
         </button>
       </div>
     </div>
@@ -99,7 +114,9 @@
             </div>
             @if (game().id === "flag" || game().id === "paint") {
               <!-- (the player's kart is always the blue team's first: teams.ts) -->
-              <span class="team"><i aria-hidden="true"></i>Tu es bleu</span>
+              <span class="team"
+                ><i aria-hidden="true"></i>{{ "hud.choice.youBlue" | t }}</span
+              >
             }
           </div>
           <p class="description">{{ game().description }}</p>
@@ -121,7 +138,7 @@
           }
         </div>
         @if (settings().length) {
-          <span class="params-title">Réglages</span>
+          <span class="params-title">{{ "hud.choice.settings" | t }}</span>
           <div class="params">
             @for (setting of settings(); track setting.id; let i = $index) {
               <div
@@ -148,7 +165,9 @@
                   class="param-step prev"
                   type="button"
                   tabindex="-1"
-                  [attr.aria-label]="setting.label + ' : moins'"
+                  [attr.aria-label]="
+                    'hud.choice.less' | t: { label: setting.label }
+                  "
                   [disabled]="(values()[setting.id] ?? 0) === 0"
                   (click)="$event.stopPropagation(); stepSetting(i, -1)"
                 >
@@ -159,7 +178,9 @@
                   class="param-step next"
                   type="button"
                   tabindex="-1"
-                  [attr.aria-label]="setting.label + ' : plus'"
+                  [attr.aria-label]="
+                    'hud.choice.more' | t: { label: setting.label }
+                  "
                   [disabled]="
                     (values()[setting.id] ?? 0) === setting.options.length - 1
                   "
@@ -178,7 +199,7 @@
               [src]="portrait()"
               alt=""
               [style.outline-color]="driver().mainColor"
-            />{{ driver().name }} · kart de l'île
+            />{{ "hud.choice.islandKart" | t: { name: driver().name } }}
           </span>
           <button
             class="cta"
@@ -191,8 +212,13 @@
             /></span>
             <span class="cta-label">{{ launchLabel() }}</span>
             <span class="cta-short"
-              >{{ proposeTo() === null ? "Jouer" : "Proposer" }} ·
-              {{ game().name }}</span
+              >{{
+                (proposeTo() === null
+                  ? "hud.choice.play"
+                  : "hud.choice.propose"
+                ) | t
+              }}
+              · {{ game().name }}</span
             >
           </button>
         </div>

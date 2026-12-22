@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  inject,
   input,
   viewChild,
 } from "@angular/core";
@@ -11,21 +12,25 @@ import { LapTimePipe } from "../../../shared/pipes/lap-time.pipe";
 import { TimePipe } from "../../../shared/pipes/time.pipe";
 import { ArenaHudComponent } from "../../../shared/arena-hud/arena-hud.component";
 import { ArenaHudState, ArenaMarker } from "../../../engine/arena/arena-hud";
+import { I18nService, TranslatePipe } from "../../../shared/i18n/i18n.service";
+import type { HudKey } from "../../../shared/i18n/areas/hud-text";
 
-const NOTICES: Record<NonNullable<HubRaceHud["notice"]>, string> = {
-  missed: "Checkpoint manqué !",
-  offroad: "Hors-piste : retour sur la piste",
-  dome: "Hors du dôme : retour sur la piste",
-  water: "À l'eau : retour sur la piste",
-  fall: "Chute : retour au checkpoint",
+type Notice = NonNullable<HubRaceHud["notice"]>;
+
+const NOTICES: Record<Notice, HudKey> = {
+  missed: "hud.notice.missed",
+  offroad: "hud.notice.offroad",
+  dome: "hud.notice.dome",
+  water: "hud.notice.water",
+  fall: "hud.notice.fall",
 };
 
-const BATTLE_NOTICES: Record<NonNullable<HubRaceHud["notice"]>, string> = {
-  missed: "Retour dans l'arène",
-  offroad: "Coincé : retour dans l'arène",
-  dome: "Hors du dôme : retour dans l'arène",
-  water: "À l'eau : retour dans l'arène",
-  fall: "Chute : retour dans l'arène",
+const BATTLE_NOTICES: Record<Notice, HudKey> = {
+  missed: "hud.arenaNotice.missed",
+  offroad: "hud.arenaNotice.offroad",
+  dome: "hud.arenaNotice.dome",
+  water: "hud.arenaNotice.water",
+  fall: "hud.arenaNotice.fall",
 };
 
 /**
@@ -39,10 +44,17 @@ const BATTLE_NOTICES: Record<NonNullable<HubRaceHud["notice"]>, string> = {
   selector: "app-hub-race-hud",
   templateUrl: "./hub-race-hud.component.html",
   styleUrls: ["./hub-race-hud.component.scss"],
-  imports: [StartGaugeComponent, LapTimePipe, TimePipe, ArenaHudComponent],
+  imports: [
+    StartGaugeComponent,
+    LapTimePipe,
+    TimePipe,
+    ArenaHudComponent,
+    TranslatePipe,
+  ],
   host: { "[class.touch]": "touch()" },
 })
 export class HubRaceHudComponent {
+  private readonly i18n = inject(I18nService);
   readonly hud = input.required<HubRaceHud>();
   /** A touch screen: the standings beside the minimap, under the bar */
   readonly touch = input(false);
@@ -61,9 +73,9 @@ export class HubRaceHudComponent {
     const notice = hud.notice;
     // (a battle: back into the arena, not onto a track)
     if (notice && hud.battle) {
-      return BATTLE_NOTICES[notice];
+      return this.i18n.t(BATTLE_NOTICES[notice]);
     }
-    return notice ? NOTICES[notice] : null;
+    return notice ? this.i18n.t(NOTICES[notice]) : null;
   });
   /**
    * A battle: the arena's HUD's state (its rivals, its hearts); another arena game:

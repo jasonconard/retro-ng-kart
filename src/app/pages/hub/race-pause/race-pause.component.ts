@@ -10,10 +10,15 @@ import {
   viewChild,
 } from "@angular/core";
 import { IconComponent } from "../../../menu/ui/icon.component";
-import { TextKey, TranslatePipe } from "../../../shared/i18n/i18n.service";
+import {
+  I18nService,
+  TextKey,
+  TranslatePipe,
+} from "../../../shared/i18n/i18n.service";
 import { MenuSfxService } from "../../../shared/services/menu-sfx.service";
 import { OptionsPanelComponent } from "../hub-pause/options-panel.component";
-import { PauseInfo } from "./pause-info";
+import { PauseInfo, PauseText } from "./pause-info";
+import { arenaGameLabel } from "../hub-arena-choice/arena-games-en";
 
 type RaceAction = "resume" | "restart" | "giveUp" | "options";
 
@@ -36,6 +41,7 @@ type RaceAction = "resume" | "restart" | "giveUp" | "options";
 })
 export class RacePauseComponent implements OnDestroy {
   private readonly sfx = inject(MenuSfxService);
+  private readonly i18n = inject(I18nService);
 
   /** What it shows (pause-info.ts) */
   readonly info = input.required<PauseInfo>();
@@ -66,6 +72,17 @@ export class RacePauseComponent implements OnDestroy {
 
   constructor() {
     this.sfx.setOverlay(true);
+  }
+
+  /** A text of the pause in the player's language (pause-info.ts) */
+  say(text: string, said: PauseText["said"] | undefined): string {
+    if (!said) {
+      return text;
+    }
+    const game = said.game
+      ? { game: arenaGameLabel(said.game, this.i18n.language()) }
+      : {};
+    return this.i18n.t(said.key, { ...said.params, ...game });
   }
 
   ngOnDestroy() {

@@ -11,21 +11,23 @@
   <!-- Top centre: the lap and the time -->
   <div class="lap">
     <span class="race-name">{{ hud().name }}</span>
-    <b>Tour {{ hud().lap }}/{{ hud().laps }}</b>
+    <b>{{ "hud.race.lap" | t: { lap: hud().lap, laps: hud().laps } }}</b>
     <span class="time">{{ hud().time | time }}</span>
   </div>
 
   <!-- Right: the position, big -->
   @if (hud().count > 1) {
-    <div class="rank" aria-label="Position">
+    <div class="rank" [attr.aria-label]="'hud.race.position' | t">
       <b
         >{{ hud().position
-        }}<sup>{{ hud().position === 1 ? "er" : "e" }}</sup></b
+        }}<sup>{{
+          (hud().position === 1 ? "hud.sup.1" : "hud.sup.n") | t
+        }}</sup></b
       >
-      <span>sur {{ hud().count }}</span>
+      <span>{{ "hud.race.of" | t: { count: hud().count } }}</span>
     </div>
 
-    <ol class="standings" aria-label="Classement">
+    <ol class="standings" [attr.aria-label]="'hud.race.standings' | t">
       @for (standing of hud().standings; track standing.name) {
         <li [class.player]="standing.isPlayer">
           <i>{{ $index + 1 }}</i>{{ standing.name }}
@@ -36,10 +38,10 @@
 }
 
 @if (hud().lapTimes.length > 0) {
-  <ol class="lap-times" aria-label="Temps au tour">
+  <ol class="lap-times" [attr.aria-label]="'hud.race.lapTimes' | t">
     @for (lapTime of hud().lapTimes; track $index) {
       <li [class.best]="lapTime === bestLap()">
-        T{{ $index + 1 }} {{ lapTime | lapTime }}
+        {{ "hud.race.lapShort" | t: { n: $index + 1 } }} {{ lapTime | lapTime }}
       </li>
     }
   </ol>
@@ -51,7 +53,7 @@
 
 @if (hud().waiting) {
   <div class="waiting" role="status">
-    En attente des joueurs…
+    {{ "hud.race.waiting" | t }}
     @if (readies(); as readies) {
       ({{ readies.n }}/{{ readies.of }})
     }

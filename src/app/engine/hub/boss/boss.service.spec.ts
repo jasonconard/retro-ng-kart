@@ -1,4 +1,6 @@
 import { signal } from "@angular/core";
+import { AudioService } from "../../services/audio.service";
+import { SettingsService } from "../../../shared/services/settings.service";
 import { TestBed } from "@angular/core/testing";
 import { CarnetService, faunaRegion } from "../carnet/carnet.service";
 import {
@@ -44,8 +46,10 @@ describe("BossService", () => {
           useValue: { places, species },
         },
         { provide: ChallengeService, useValue: { award, medals } },
+        { provide: AudioService, useValue: { setVolumes: vi.fn() } },
       ],
     });
+    TestBed.inject(SettingsService).update({ language: "fr" });
   });
 
   afterEach(() => localStorage.removeItem(BOSSES_STORAGE_KEY));
