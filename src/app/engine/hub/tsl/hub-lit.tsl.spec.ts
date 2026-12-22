@@ -147,8 +147,10 @@ describe("litByHub in TSL (step 3)", () => {
       // (the headlights' hot spot squared, no pow of a negative base)
       expect(out.fragment).not.toMatch(/\bpow\s*\(/);
       expect(overBudget(out.budget)).toEqual([]);
-      // (the glow's two, the ground shadows' mask: hub-shadow-map.ts)
-      expect(out.budget.textures).toBe(3);
+      // (the glow's two, the ground shadows' mask: hub-shadow-map.ts — read in the
+      // vertex at the foot, and in the fragment for a tall prop, the shadow of one
+      // taller than it: two bindings of the one mask)
+      expect(out.budget.textures).toBe(4);
     });
 
     it(`compiles to ${backend} on an instanced mesh (the windows' foot)`, () => {
