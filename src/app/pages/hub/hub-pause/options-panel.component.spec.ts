@@ -38,6 +38,26 @@ describe("OptionsPanelComponent", () => {
     expect(element.querySelector(".title")?.textContent).toContain("General");
   });
 
+  it("in English: the settings' subtitles too (Ground shadows included), every line", () => {
+    settings.update({ language: "en" });
+    panel.selectSection("display");
+    TestBed.tick();
+    const text = element.textContent ?? "";
+    expect(text).toContain("Ground shadows");
+    expect(text).toContain("Trees, rocks, buildings");
+    expect(text).not.toContain("Arbres, rochers");
+    // (every line of every section has its English name and subtitle)
+    for (const section of ["sound", "display", "controls"] as const) {
+      panel.selectSection(section);
+      for (const row of panel.rows()) {
+        expect(panel.rowName(row)).not.toBe(row.name);
+        if (row.sub) {
+          expect(panel.rowSub(row)).not.toBe(row.sub);
+        }
+      }
+    }
+  });
+
   it("moves through the sections and changes a volume", () => {
     panel.selectSection("sound");
     const before = settings.settings().masterVolume;

@@ -111,7 +111,7 @@
             <span class="row-text">
               <b>{{ rowName(row) }}</b>
               @if (row.sub && current !== "general") {
-                <small>{{ row.sub }}</small>
+                <small>{{ rowSub(row) }}</small>
               }
             </span>
             @switch (row.kind) {
