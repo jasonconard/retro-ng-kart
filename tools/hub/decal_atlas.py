@@ -17,7 +17,7 @@ shader reads one sampler per page whatever the number of decals.
 - Packing: the biggest first, each at the lowest place along the page's skyline (then
   the leftmost), on the ATLAS_ALIGN grid; a new page when none is left.
 
-MAX_DECALS (40) and MAX_DECAL_PAGES (4) are hub-decals.ts' limits (check_island.py
+MAX_DECALS (32) and MAX_DECAL_PAGES (4) are hub-decals.ts' limits (check_island.py
 checks them): the ground's fragment shader reads its noise, the glow map and its index
 (3 texture units) and the pages (4 at most): 7 of the 16 units every WebGL 2 device
 has (iPhone and iPad included).
@@ -34,7 +34,7 @@ ATLAS_MAX = 4096
 #: The images' place and size on the page: a multiple of this (texels)
 ATLAS_ALIGN = 64
 #: hub-decals.ts: the decals at most, the pages at most (a sampler each)
-MAX_DECALS = 40
+MAX_DECALS = 32
 MAX_DECAL_PAGES = 4
 #: The images the decals were written as before the atlas (removed on export)
 OLD_DECAL_IMAGES = ("circuit-*.png", "fields-*.png", "paths-*.png", "streets-*.png")
