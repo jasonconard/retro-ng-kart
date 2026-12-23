@@ -90,6 +90,7 @@ import alien_mothership
 import city_life
 import bare_slopes
 import house_paths
+import mountain_trails
 import night_marks
 import road_lights
 import street_kit
@@ -4542,6 +4543,18 @@ def export(data, out_dir, holes=()):
         all_roads.append(pts)
         road_halves.append(half)
         road_styles.append("trail")
+    # La traversée des Cimes (mountain_trails.py : trois étapes entre les lieux de la haute
+    # montagne) : des sentiers de plus, après ceux des maisons
+    summits = mountain_trails.build(fin, hq, attrs, biomes, props, PROP_TYPES, names,
+                                    listed_sites, all_roads, road_halves, road_styles,
+                                    CELL, HEIGHT_UNIT, SEED + 2300)
+    props, hq = summits["props"], summits["hq"]
+    for pts, half, surface in summits["ways"]:
+        own_surfaces[len(all_roads)] = surface
+        all_roads.append(pts)
+        road_halves.append(half)
+        road_styles.append("trail")
+        house_ways.append(pts)
     # (les pierres et les névés des pentes nues, hors des chemins posés depuis)
     props = bare_slopes.off_roads(props, stones, all_roads, road_halves)
     # Le revêtement de chaque route selon le milieu (road_surfaces.py : terre, empierrée,

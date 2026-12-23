@@ -156,7 +156,7 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   rock: {
-    count: 2116,
+    count: 2115,
     biomes: ["rock", "redcanyon", "desert"],
     hues: [0, 2, 3, 4, 5, 6, 7],
     tools: [
@@ -630,7 +630,7 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   log: {
-    count: 253,
+    count: 252,
     biomes: ["forest", "jungle", "taiga"],
     hues: [0, 1],
     tools: [
@@ -1012,7 +1012,7 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   gardenprop: {
-    count: 204,
+    count: 206,
     biomes: ["meadow", "jungle", "swamp"],
     hues: [1, 2, 4, 8, 16, 32],
     tools: [
@@ -2147,8 +2147,8 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   alpinesite: {
-    count: 48,
-    biomes: ["rock", "snow", "tundra"],
+    count: 56,
+    biomes: ["snow", "rock", "tundra"],
     hues: [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048],
     tools: [
       "tools/hub/island1_map.py",
@@ -2589,7 +2589,7 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     tools: ["tools/hub/city_life.py", "tools/hub/island1_map.py"],
   },
   roadlight: {
-    count: 1068,
+    count: 1104,
     biomes: ["desert", "meadow", "sakura"],
     hues: [1, 2, 4, 8, 16],
     tools: [
