@@ -3160,6 +3160,35 @@ biome, le profil des rubans : ornières, bordure), `tsl/hub-road.tsl.ts` (les mo
 pixel, dans le matériau des rubans, sans pipeline de plus). Vues : `chemin-foret`,
 `chemin-desert`, `chemin-neige`, `route-banlieue`.
 
+### L'éclairage des routes (`road_lights.py`)
+
+En dernier dans l'export, sans rien déplacer (SEED + 2263) : environ 1 200 luminaires au
+bord des routes et des chemins (les larges d'abord), et leur flaque sur la chaussée dans
+la carte des lueurs (`light`, une couche de plus : check_island.py GLOW_LIGHTS 37 ; aucune
+lumière dynamique). Les réverbères déjà là au bord d'une route reçoivent aussi leur flaque.
+
+- `KINDS` : les luminaires de chaque biome ; `LAMP` : leur type, leur variante, leur
+  échelle, leur couleur. Les nouveaux sont `roadlight` (`props/road-lights.ts` : lanterne,
+  lanterne de papier, torche, balise à neige, lampe de chantier), les autres existaient
+  (réverbères réduits sur l'asphalte, champignons luisants, cristaux).
+- Un pas de 165 px tout droit, 105 px en virage et aux carrefours (`STEP`, `TRAIL_STEP`
+  sur les chemins), en quinconce, décalés au hasard ; `DARK` : les biomes sombres plus
+  forts. Jamais sur une route, un pont, l'eau, un circuit, un défi ni devant une porte
+  (`Ground.free`, revérifié par `check`).
+- Entre deux lampes, le moteur : un liseré clair au bord des routes la nuit, sombre sur
+  la neige (`tsl/hub-road.tsl.ts` NIGHT), les lignes de l'asphalte plus vives, des phares
+  qui portent plus loin (`hub-light.ts` HEADLIGHT_REACH). Vues : `nuit-foret`,
+  `nuit-desert`, `nuit-neige`, `nuit-marais`, `nuit-village`, `nuit-banlieue`.
+
+### Les repères de nuit des circuits, les faisceaux des phares (`night_marks.py`)
+
+`raceedge` (`props/race-edges.ts`, rien n'arrête un kart, le tracé ne change pas) : à Neon
+Harbour, un liseré de néon au bord de la piste (cyan à droite, rose à gauche) et des
+panneaux de flèches au dehors des virages ; à Frost Peak, des piquets orange à
+réflecteur, et des plots ambrés sous les galeries. `lightbeam` : le faisceau translucide
+de chaque phare de la côte, posé à son pied, à son échelle et dans son angle, après
+`world_scale.apply`. Vues : `nuit-neon-harbour`, `nuit-frost-peak`, `nuit-phare`.
+
 ### La ville vivante : commerces, immeubles, lieux (`city_life.py`)
 
 Demande du joueur du 2026-12-22 (« rendre la ville cohérente et homogène, rajouter des

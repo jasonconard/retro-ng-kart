@@ -263,7 +263,8 @@ function groundAlbedo(mode: HubGroundMode, input: HubLitAlbedoIn) {
         world,
         fine,
         gM,
-        small
+        small,
+        hubUniforms().light.uNight
       ),
     };
   }

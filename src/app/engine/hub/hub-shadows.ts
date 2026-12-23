@@ -96,6 +96,8 @@ export const NO_SHADOW: ReadonlySet<string> = new Set([
   "mist",
   "helmist",
   "dustdevil",
+  "lightbeam",
+  "raceedge",
   "wisps",
   "birds",
   "butterflies",

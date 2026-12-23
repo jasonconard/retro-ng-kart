@@ -560,6 +560,46 @@ const NAMES_EMPTY = (() => {
   return texture;
 })();
 
+/** La pièce tournante d'un objet (spinMaterial, beamMaterial) */
+function spinLit(uniforms: SpinUniforms, upright: boolean) {
+  return {
+    vertex: (input: Parameters<NonNullable<HubLitExtra["vertex"]>>[0]) => {
+      const u = hubTsl().uniforms;
+      const model = hubModel();
+      const p = input.position;
+      const spin = attr<F>("hubSpin", "float");
+      const height = own("uSpinHeight", uniforms.uSpinHeight);
+      const angle = spin.mul(
+        mix(
+          u.wind.uWindPhase,
+          u.time.uHubTime,
+          own("uSpinCurrent", uniforms.uSpinCurrent)
+        )
+          .mul(own("uSpinSpeed", uniforms.uSpinSpeed))
+          .add(hubWindHash(floor(input.foot.xy)).mul(TAU))
+      ) as unknown as F;
+      if (upright) {
+        // (about z, reaching out with the night: folded into the axis by day)
+        const arm = p.xy.mul(
+          mix(
+            float(1),
+            max(u.light.uNight, own("uSpinDay", uniforms.uSpinDay)),
+            spin
+          )
+        ) as unknown as V2;
+        const xy = turn2(arm, angle);
+        return moved(input, placed(model, vec3(xy, p.z) as unknown as V3));
+      }
+      const arm = vec2(p.x, p.z.sub(height)) as unknown as V2;
+      const xz = turn2(arm, angle);
+      return moved(
+        input,
+        placed(model, vec3(xz.x, p.y, xz.y.add(height)) as unknown as V3)
+      );
+    },
+  };
+}
+
 /** The signposts' names on their arrows (signpostMaterial's HUB_ALBEDO) */
 function signpostLit(N: PropShaderNumbers, names: SignpostNames): HubLitExtra {
   const S = N.sign;
@@ -645,40 +685,24 @@ function buildPropNodes(): HubPropNodes {
         offset: vec3(swayOffset(input, uniforms, trample), 0) as unknown as V3,
       }),
     }),
-    spin: (uniforms: SpinUniforms, upright: boolean) => ({
+    spin: spinLit,
+    // (les faisceaux : tournés de même, éteints vers leur bout)
+    beam: (uniforms: SpinUniforms, reach: number) => ({
       vertex: (input) => {
-        const u = hubTsl().uniforms;
-        const model = hubModel();
-        const p = input.position;
-        const spin = attr<F>("hubSpin", "float");
-        const height = own("uSpinHeight", uniforms.uSpinHeight);
-        const angle = spin.mul(
-          mix(
-            u.wind.uWindPhase,
-            u.time.uHubTime,
-            own("uSpinCurrent", uniforms.uSpinCurrent)
-          )
-            .mul(own("uSpinSpeed", uniforms.uSpinSpeed))
-            .add(hubWindHash(floor(input.foot.xy)).mul(TAU))
-        ) as unknown as F;
-        if (upright) {
-          // (about z, reaching out with the night: folded into the axis by day)
-          const arm = p.xy.mul(
-            mix(
-              float(1),
-              max(u.light.uNight, own("uSpinDay", uniforms.uSpinDay)),
-              spin
-            )
-          ) as unknown as V2;
-          const xy = turn2(arm, angle);
-          return moved(input, placed(model, vec3(xy, p.z) as unknown as V3));
-        }
-        const arm = vec2(p.x, p.z.sub(height)) as unknown as V2;
-        const xz = turn2(arm, angle);
-        return moved(
-          input,
-          placed(model, vec3(xz.x, p.y, xz.y.add(height)) as unknown as V3)
+        varyingProperty("float", "vBeam").assign(
+          length(input.position.xy).div(fixed(reach, 4)) as never
         );
+        return spinLit(uniforms, true).vertex(input);
+      },
+      albedo: () => {
+        const out = float(1).sub(
+          clamp(varyingProperty("float", "vBeam") as unknown as F, 0, 1)
+        );
+        return {
+          alpha: out.mul(out) as unknown as F,
+          soft: float(1) as unknown as F,
+          swept: float(1) as unknown as F,
+        };
       },
     }),
     tint: () => ({

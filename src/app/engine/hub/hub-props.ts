@@ -44,6 +44,8 @@ import {
   homePropParts,
   shopPropParts,
 } from "./props/city-shops";
+import { RACE_EDGE, lightCone, raceEdgeParts } from "./props/race-edges";
+import { ROAD_LIGHT, roadLightParts } from "./props/road-lights";
 import {
   GRAIN_ALONG_MATERIALS,
   MATERIAL,
@@ -2300,6 +2302,13 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   shopprop: () => undefined,
   homeprop: () => undefined,
   cityprop: () => undefined,
+  /** Les luminaires des routes (road_lights.py, props/road-lights.ts) : PARTS, leurs
+   * variantes, un maillage chacune (SPLIT_VARIANTS) */
+  roadlight: () => undefined,
+  /** Les bords de piste de nuit (night_marks.py, props/race-edges.ts) : de même */
+  raceedge: () => undefined,
+  /** Les faisceaux des phares : SPINNING */
+  lightbeam: () => undefined,
   // ---- The talking characters (tools/hub/npcs.py, hub-talk.ts) ----
   /** Vieux Brumaire, the sakura hills' old villager: straw hat, white beard, blue
    * tunic, his staff (~9.6 high): villager() */
@@ -9998,6 +10007,8 @@ const SPINNING: Record<
     current?: boolean;
     turn?: number;
     day?: boolean;
+    /** A beam of light, translucent, faded out at this distance of its axis (model units) */
+    reach?: number;
     build: (b: LowPolyBuilder) => void;
   }
 > = {
@@ -10043,15 +10054,16 @@ const SPINNING: Record<
       }
     },
   },
-  lighthouse: {
+  // (les phares : leurs faisceaux translucides, posés à leur pied par
+  // tools/hub/night_marks.py)
+  lightbeam: {
     height: 51,
     upright: true,
-    /** Two beams from the lantern, opposite, widening (a cross of thin wedges) */
+    reach: 110,
+    /** Two beams from the lantern, opposite, widening */
     build: (b) => {
       for (const side of [1, -1]) {
-        const tip = side * 72;
-        b.tri([0, 0, 51], [tip, -7, 51], [tip, 7, 51], BEAM, true, true);
-        b.tri([0, 0, 51], [tip, 0, 45], [tip, 0, 57], BEAM, true, true);
+        lightCone(b, 51, side, 110, 8, -0.03, BEAM);
       }
     },
   },
@@ -17059,6 +17071,8 @@ const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   shopprop: (b, part) => shopPropParts(b, part, CITY_KIT),
   homeprop: (b, part) => homePropParts(b, part, CITY_KIT),
   cityprop: (b, part) => cityPropParts(b, part, CITY_KIT),
+  roadlight: roadLightParts,
+  raceedge: raceEdgeParts,
   potager: potagerParts,
 };
 
@@ -17263,6 +17277,36 @@ function spinMaterial(
   return litByHub(
     new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
     hubNodes()?.props.spin(uniforms, upright)
+  );
+}
+
+/** Un faisceau à sa naissance (deux faces l'une sur l'autre : le double au milieu) */
+const BEAM_OPACITY = 0.26;
+
+/**
+ * Les faisceaux des phares : tournés comme spinMaterial (debout,
+ * repliés le jour), translucides (comme la brume : sans profondeur écrite, en une
+ * passe), éteints peu à peu jusqu'à `reach` de leur axe
+ */
+function beamMaterial(height: number, reach: number): MeshBasicMaterial {
+  return litByHub(
+    new MeshBasicMaterial({
+      vertexColors: true,
+      side: DoubleSide,
+      forceSinglePass: true,
+      transparent: true,
+      opacity: BEAM_OPACITY,
+      depthWrite: false,
+    }),
+    hubNodes()?.props.beam(
+      {
+        uSpinHeight: { value: height },
+        uSpinSpeed: { value: SPIN_SPEED },
+        uSpinCurrent: { value: 0 },
+        uSpinDay: { value: 0 },
+      },
+      reach
+    )
   );
 }
 
@@ -24610,6 +24654,9 @@ export const SPLIT_VARIANTS: Record<string, readonly number[]> = {
   shopprop: Object.values(CITY.shops),
   homeprop: Object.values(CITY.homes),
   cityprop: Object.values(CITY.places),
+  // (les luminaires des routes : un milieu, un modèle)
+  roadlight: Object.values(ROAD_LIGHT.bits),
+  raceedge: Object.values(RACE_EDGE.bits),
   // (the hot springs' steam, highlands_west.py: its own meshes, not run by each of
   // Gorge rouage's plumes; LOOSE_VARIANTS)
   gorgesteam: [
@@ -24786,6 +24833,8 @@ export const SILHOUETTE_ONLY: ReadonlySet<string> = new Set<string>([
   // (thin pieces: the harbour's fence, the street lights, torches, gardens)
   "harbourfence",
   "lamppost",
+  "roadlight",
+  "raceedge",
   "trafficlight",
   "torch",
   "potager",
@@ -24970,8 +25019,10 @@ export class PropMaterials {
           }
       }
     } else if (SPINNING[type]) {
-      const { height, upright, current, turn, day } = SPINNING[type];
-      material = spinMaterial(height, upright, current, turn, day);
+      const { height, upright, current, turn, day, reach } = SPINNING[type];
+      material = reach
+        ? beamMaterial(height, reach)
+        : spinMaterial(height, upright, current, turn, day);
       this.own.push(material);
     } else
       switch (type) {
