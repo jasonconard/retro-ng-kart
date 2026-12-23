@@ -76,6 +76,110 @@ export const STELE_POEMS: Record<string, StelePoem> = {
       "Roule doucement : ce sera peut-être toi.",
     ],
   },
+  "pigeon-dore": {
+    name: "Pigeon doré",
+    lines: [
+      "Ils sont tous gris autour du banc,",
+      "tous, sauf celui qui compte.",
+      "Ralentis, ou tu n'en verras que les ailes.",
+    ],
+  },
+  "dragon-bambou": {
+    name: "Dragon de bambou",
+    lines: [
+      "Il pleut, et toutes les tiges se balancent.",
+      "Toutes, sauf une, qui respire.",
+      "Celle-là a des moustaches.",
+    ],
+  },
+  "cerf-spores": {
+    name: "Cerf aux mille spores",
+    lines: [
+      "La nuit, la forêt change de place :",
+      "suis les lumières qui poussent une à une,",
+      "au bout du chemin marche une couronne.",
+    ],
+  },
+  "ours-moussu": {
+    name: "Ours moussu",
+    lines: [
+      "Cette colline n'est sur aucune carte.",
+      "Elle ronfle quand la brume se lève.",
+      "Ne plante rien dessus.",
+    ],
+  },
+  "mammouth-fantome": {
+    name: "Mammouth fantôme",
+    lines: [
+      "Le sol tremble, et pourtant rien n'est passé.",
+      "Le blizzard se souvient d'un ami immense.",
+      "Cherche ses pas : il n'y en a pas.",
+    ],
+  },
+  "phenix-cendre": {
+    name: "Phénix de cendre",
+    lines: [
+      "Il neige gris sur la montagne qui gronde.",
+      "Ne balaie pas ce tas de cendres au bord du vide :",
+      "il attend seulement qu'on le regarde.",
+    ],
+  },
+  "dragon-cascade": {
+    name: "Dragon de cascade",
+    lines: [
+      "La cascade ne porte pas son nom pour rien.",
+      "Quand la pluie la gonfle, regarde bien :",
+      "une partie de l'eau monte.",
+    ],
+  },
+  "singe-musicien": {
+    name: "Singe d'or musicien",
+    lines: [
+      "Le jour finit, et la corniche fait silence.",
+      "Un air monte entre les mille piliers.",
+      "Coupe ton moteur : c'est impoli.",
+    ],
+  },
+  "axolotl-lanterne": {
+    name: "Axolotl lanterne",
+    lines: [
+      "Les feux du marais ne se perdent pas :",
+      "ils rentrent tous au même endroit.",
+      "Suis-les jusqu'au sourire sous l'eau.",
+    ],
+  },
+  "baleine-etoiles": {
+    name: "Baleine aux étoiles",
+    lines: [
+      "Le phare ne guide pas que les bateaux.",
+      "Quand la marée s'allume, compte les étoiles :",
+      "il y en a une poignée sous l'eau.",
+    ],
+  },
+  "bernard-kart": {
+    name: "Bernard-l'ermite au kart",
+    lines: [
+      "Une épave a changé de place depuis hier.",
+      "Le pilote est parti, un autre s'est installé.",
+      "Il conduit de côté.",
+    ],
+  },
+  "tortue-ile": {
+    name: "Tortue-île",
+    lines: [
+      "Un îlot manque à l'appel certains matins.",
+      "Le palmier, lui, est toujours à l'heure.",
+      "Demande-lui la route : il la connaît.",
+    ],
+  },
+  "perroquet-fantome": {
+    name: "Perroquet fantôme",
+    lines: [
+      "Le navire a coulé, pas les potins.",
+      "Sur le mât, quelqu'un répète tout,",
+      "même le bruit de ton moteur.",
+    ],
+  },
 };
 
 /** The steles read from island.json (none: an older island); their poem known */

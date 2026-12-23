@@ -3,7 +3,10 @@ import { HubCarnetComponent } from "./hub-carnet.component";
 import { SettingsService } from "../../../shared/services/settings.service";
 import { AudioService } from "../../../engine/services/audio.service";
 import { CarnetService } from "../../../engine/hub/carnet/carnet.service";
-import { CARNET_PLACES } from "../../../engine/hub/carnet/carnet-catalog";
+import {
+  CARNET_PLACES,
+  CARNET_RARE_SPECIES,
+} from "../../../engine/hub/carnet/carnet-catalog";
 
 const SILENT = {
   setVolumes: () => undefined,
@@ -160,7 +163,7 @@ describe("HubCarnetComponent, the rare animals", () => {
     const chips = [...element.querySelectorAll(".regions .chip")];
     const last = chips.at(-1)!;
     expect(last.textContent).toContain("✦ Animaux rares");
-    expect(last.textContent).toContain("0/5");
+    expect(last.textContent).toContain(`0/${CARNET_RARE_SPECIES.length}`);
     expect(last.classList).toContain("rare");
     expect(element.querySelector(".tabs")!.textContent).toContain(
       `0/${carnet.speciesTotal}`
@@ -215,6 +218,8 @@ describe("HubCarnetComponent, the rare animals", () => {
     expect(element.querySelector(".tabs")!.textContent).toContain(
       `0/${carnet.speciesTotal}`
     );
-    expect(element.querySelector(".chip.rare")!.textContent).toContain("1/5");
+    expect(element.querySelector(".chip.rare")!.textContent).toContain(
+      `1/${CARNET_RARE_SPECIES.length}`
+    );
   });
 });

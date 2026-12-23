@@ -7,7 +7,10 @@ import { bigEgg, egg, tube } from "../hub-wildlife";
  * z = 0, en px du jeu. Low-poly, une couleur par facette, éclairés par l'île ; ce qui
  * bouge est à part, son pivot à l'origine.
  */
-function build(draw: (b: LowPolyBuilder) => void, seed = 3): BufferGeometry {
+export function build(
+  draw: (b: LowPolyBuilder) => void,
+  seed = 3
+): BufferGeometry {
   const b = new LowPolyBuilder(() => 0, seed);
   b.albedo = true;
   draw(b);
@@ -16,7 +19,7 @@ function build(draw: (b: LowPolyBuilder) => void, seed = 3): BufferGeometry {
   return mesh.geometry;
 }
 
-const INK = "#1d1f2b";
+export const INK = "#1d1f2b";
 
 // ---- Le mouton nuage : son nuage autour de l'origine (il flotte) ----
 

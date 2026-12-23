@@ -1,7 +1,7 @@
 import { BufferGeometry, Camera, Group, Material, Mesh, Vector3 } from "three";
 import type { FaunaSighting } from "../carnet/carnet-detect";
 import type { Island } from "../island";
-import { RareKind, inHours, spotOfDay } from "./rare-table";
+import { RareKind, inHours, inWeather, spotOfDay } from "./rare-table";
 
 /** Une place (island.json `rareFauna` : px de carte, le tour d'un décor en degrés) */
 export type RareSpot = readonly [x: number, y: number, turn: number];
@@ -17,6 +17,9 @@ export type RareState = "hidden" | "appearing" | "out" | "fading" | "flash";
 
 /** À l'écran : son milieu dans cette part de la demi-image */
 const SEEN_FRAME = 0.92;
+
+/** Au-delà, on ne le verrait plus (px) */
+const FAR = 1500;
 
 /** Ce qu'il fait entendre, ce qu'il laisse */
 export interface RareEvents {
@@ -100,10 +103,7 @@ export abstract class RareAnimal {
     this.since += dt;
     this.kartX = kartX;
     this.kartY = kartY;
-    const out =
-      inHours(this.kind.hours, hour) &&
-      !!weather &&
-      this.kind.weathers.includes(weather);
+    const out = inHours(this.kind.hours, hour) && inWeather(this.kind, weather);
     const state = this.stateNow;
     if (state === "hidden") {
       const index = spotOfDay(this.kind.hours, this.spots.length, totalHours);
@@ -128,7 +128,11 @@ export abstract class RareAnimal {
     ) {
       this.leave();
     }
-    this.group.visible = this.stateNow !== "hidden";
+    // (trop loin pour être vu : ni dessiné, ni animé)
+    this.group.visible =
+      this.stateNow !== "hidden" &&
+      !!at &&
+      Math.hypot(kartX - at.x, kartY - at.y) < FAR;
     if (this.group.visible) {
       this.live(dt, camera);
     }
@@ -145,9 +149,9 @@ export abstract class RareAnimal {
     ) {
       return null;
     }
-    const ndc = this.ndc
-      .set(at.x, -at.y, at.h + this.kind.middle)
-      .project(camera);
+    const ndc = this.ndc;
+    this.middleNow(ndc);
+    ndc.project(camera);
     if (
       ndc.z > 1 ||
       Math.abs(ndc.x) > SEEN_FRAME ||
@@ -165,6 +169,7 @@ export abstract class RareAnimal {
         prop: this.kind.prop,
         scale: this.sightScale,
         rotation: ((this.spot?.[2] ?? 0) * Math.PI) / 180,
+        live: this.middleNow,
       },
     };
   }
@@ -206,6 +211,18 @@ export abstract class RareAnimal {
       ? { x: spot[0], y: spot[1], h: this.ground }
       : null;
   }
+
+  /** Le milieu de son corps en ce moment (monde) : le miroir et la photo le suivent */
+  protected readonly middleNow = (out: Vector3): void => {
+    const at = this.at;
+    if (at) {
+      out.set(at.x, -at.y, at.h + this.kind.middle);
+      this.bodyMiddle?.(out);
+    }
+  };
+
+  /** Un corps qui n'est pas au-dessus de sa place : son vrai milieu */
+  protected bodyMiddle?(out: Vector3): void;
 
   /** Il s'en va, il reviendra plus tard */
   protected leave() {

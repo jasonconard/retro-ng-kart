@@ -251,6 +251,15 @@ export class GarageBoardComponent {
       })),
     ];
   });
+  /** La livrée légendaire : gagnée quand tous les animaux rares sont rencontrés */
+  readonly raresSeen = computed(
+    () => CARNET_RARE_SPECIES.filter((s) => this.carnet.species()[s.id]).length
+  );
+  readonly raresTotal = CARNET_RARE_SPECIES.length;
+  readonly legendWon = computed(() => this.raresSeen() >= this.raresTotal);
+  readonly legend = computed(
+    () => this.legendWon() && !!this.state.loadout().legend
+  );
   readonly sticker = computed(() => this.state.loadout().sticker ?? null);
 
   /** The effects' line: how many are on */
@@ -433,8 +442,8 @@ export class GarageBoardComponent {
 
   /** The effects' window's keys: ↑ ↓ a line, ← → its colour, Enter on / off */
   private effectsKey(event: KeyboardEvent): boolean {
-    // (les effets, l'autocollant, « Terminé »)
-    const last = EFFECTS.length + 1;
+    // (les effets, l'autocollant, la livrée légendaire, « Terminé »)
+    const last = EFFECTS.length + 2;
     const index = this.fxIndex();
     const fx = EFFECTS[index];
     switch (event.key) {
@@ -453,6 +462,10 @@ export class GarageBoardComponent {
           this.stick(list[(now + step + list.length) % list.length].id);
           return true;
         }
+        if (index === EFFECTS.length + 1) {
+          this.toggleLegend();
+          return true;
+        }
         if (!fx) {
           return true;
         }
@@ -468,6 +481,8 @@ export class GarageBoardComponent {
       case " ":
         if (fx) {
           this.toggleEffect(fx.id);
+        } else if (index === EFFECTS.length + 1) {
+          this.toggleLegend();
         } else if (index === last) {
           this.effectsOpen.set(false);
         }
@@ -486,6 +501,12 @@ export class GarageBoardComponent {
   /** Un autocollant posé (null : l'emblème du pilote) */
   stick(id: string | null) {
     this.state.setLoadout({ sticker: id ?? undefined });
+  }
+
+  toggleLegend() {
+    if (this.legendWon()) {
+      this.state.setLoadout({ legend: !this.legend() || undefined });
+    }
   }
 
   colorEffect(id: EffectId, color: string) {

@@ -1274,6 +1274,13 @@ export type CarnetPicto =
   | "goldmonkey"
   | "goral"
   | "yeti"
+  | "bear"
+  | "mammoth"
+  | "phoenix"
+  | "axolotl"
+  | "whale"
+  | "bamboodragon"
+  | "waterdragon"
   | "dino";
 
 export interface CarnetVariant {
@@ -2005,6 +2012,251 @@ export const CARNET_SPECIES: readonly CarnetSpecies[] = [
       { icon: "moon", label: "La nuit" },
       { icon: "sparkles", label: "Nuit étoilée" },
       { icon: "egg", label: "L'œuf du dinosaure" },
+    ],
+  },
+  {
+    id: "pigeon-dore",
+    name: "Pigeon doré",
+    group: "rare",
+    description:
+      "Tout en or, et persuadé que personne ne l'a remarqué. Il picore parmi les gris et s'envole le dernier, vexé.",
+    where: "Au milieu d'une volée de pigeons, le jour",
+    picto: "pigeon",
+    tint: "#a87a1e",
+    variants: [],
+    hours: "day",
+    hint: "Ils sont tous gris autour du banc, tous, sauf celui qui compte. Ralentis, ou tu n'en verras que les ailes.",
+    hintRegion: "ville",
+    conditions: [
+      { icon: "sun", label: "Le jour" },
+      { icon: "circle-dot", label: "Par tous les temps" },
+      { icon: "landmark", label: "Les bancs de Retro City" },
+    ],
+  },
+  {
+    id: "dragon-bambou",
+    name: "Dragon de bambou",
+    group: "rare",
+    description:
+      "Long, vert, annelé comme une tige, deux feuilles pour moustaches. Au moindre bruit il se redresse : quoi, un dragon ? Un bambou.",
+    where: "L'Allée des Lanternes, sous la pluie",
+    picto: "bamboodragon",
+    tint: "#4a7a35",
+    variants: [],
+    hours: "day",
+    hint: "Il pleut, et toutes les tiges se balancent. Toutes, sauf une, qui respire. Celle-là a des moustaches.",
+    hintRegion: "bambou",
+    conditions: [
+      { icon: "sun", label: "Le jour" },
+      { icon: "cloud-rain", label: "Pluie ou bruine" },
+      { icon: "landmark", label: "Allée des Lanternes" },
+    ],
+  },
+  {
+    id: "cerf-spores",
+    name: "Cerf aux mille spores",
+    group: "rare",
+    description:
+      "Des champignons s'allument sous ses pas et s'éteignent derrière lui. Trop près, il n'en reste qu'un nuage de spores.",
+    where: "Forêt des champignons, les nuits de spores",
+    picto: "reindeer",
+    tint: "#4a3f7a",
+    variants: [],
+    hours: "night",
+    hint: "La nuit, la forêt change de place : suis les lumières qui poussent une à une, au bout du chemin marche une couronne.",
+    hintRegion: "nord",
+    conditions: [
+      { icon: "moon", label: "La nuit" },
+      { icon: "sparkles", label: "Spores" },
+      { icon: "landmark", label: "Forêt des champignons" },
+    ],
+  },
+  {
+    id: "ours-moussu",
+    name: "Ours moussu",
+    group: "rare",
+    description:
+      "Une butte de mousse, un arbuste, trois fleurs. La butte se lève, s'étire, bâille, et se recouche. Dix heures, c'est bien trop tôt.",
+    where: "Lisière de la Forêt Potage, à l'aube, dans la brume",
+    picto: "bear",
+    tint: "#5b7a35",
+    variants: [],
+    hours: "day",
+    hint: "Cette colline n'est sur aucune carte. Elle ronfle quand la brume se lève. Ne plante rien dessus.",
+    hintRegion: "nord",
+    conditions: [
+      { icon: "sun", label: "À l'aube" },
+      { icon: "cloud-fog", label: "Brume matinale" },
+      { icon: "landmark", label: "Forêt Potage" },
+    ],
+  },
+  {
+    id: "mammouth-fantome",
+    name: "Mammouth fantôme",
+    group: "rare",
+    description:
+      "Géant, pâle, transparent. Il traverse la combe d'un pas lent, sans laisser de traces, et la neige passe à travers lui.",
+    where: "Combe des Bois de renne, dans le blizzard",
+    picto: "mammoth",
+    tint: "#3f6f9a",
+    variants: [],
+    hint: "Le sol tremble, et pourtant rien n'est passé. Le blizzard se souvient d'un ami immense. Cherche ses pas : il n'y en a pas.",
+    hintRegion: "toundra",
+    conditions: [
+      { icon: "clock", label: "Jour et nuit" },
+      { icon: "snowflake", label: "Blizzard" },
+      { icon: "landmark", label: "Combe des Bois de renne" },
+    ],
+  },
+  {
+    id: "phenix-cendre",
+    name: "Phénix de cendre",
+    group: "rare",
+    description:
+      "De loin, un tas de cendres que personne ne balaie. Regarde-le quelques secondes : il s'embrase, déploie ses ailes et retombe.",
+    where: "Observatoire du Volcan, au crépuscule, sous les cendres",
+    picto: "phoenix",
+    tint: "#8a4426",
+    variants: [],
+    hours: "day",
+    hint: "Il neige gris sur la montagne qui gronde. Ne balaie pas ce tas de cendres au bord du vide : il attend seulement qu'on le regarde.",
+    hintRegion: "volcan",
+    conditions: [
+      { icon: "sun", label: "Au crépuscule" },
+      { icon: "flame", label: "Cendres ou éruption" },
+      { icon: "landmark", label: "Observatoire du Volcan" },
+    ],
+  },
+  {
+    id: "dragon-cascade",
+    name: "Dragon de cascade",
+    group: "rare",
+    description:
+      "Un long dragon d'eau, à peine plus clair que la chute. Il la remonte à contre-courant, fait une boucle dans l'écume et recommence.",
+    where: "Cascade du Dragon, sous la pluie",
+    picto: "waterdragon",
+    tint: "#2f7f9a",
+    variants: [],
+    hint: "La cascade ne porte pas son nom pour rien. Quand la pluie la gonfle, regarde bien : une partie de l'eau monte.",
+    hintRegion: "gres",
+    conditions: [
+      { icon: "clock", label: "Jour et nuit" },
+      { icon: "cloud-rain", label: "Pluie" },
+      { icon: "landmark", label: "Cascade du Dragon" },
+    ],
+  },
+  {
+    id: "singe-musicien",
+    name: "Singe d'or musicien",
+    group: "rare",
+    description:
+      "Une flûte de bambou, un air tout simple et deux élèves attentifs. Dérangé, il finit sa phrase, salue et saute dans la brume.",
+    where: "Corniche des Singes d'or, au coucher du soleil",
+    picto: "goldmonkey",
+    tint: "#b0701e",
+    variants: [],
+    hours: "day",
+    hint: "Le jour finit, et la corniche fait silence. Un air monte entre les mille piliers. Coupe ton moteur : c'est impoli.",
+    hintRegion: "gres",
+    conditions: [
+      { icon: "sun", label: "Au coucher du soleil" },
+      { icon: "music", label: "Ensoleillé" },
+      { icon: "landmark", label: "Corniche des Singes d'or" },
+    ],
+  },
+  {
+    id: "axolotl-lanterne",
+    name: "Axolotl lanterne",
+    group: "rare",
+    description:
+      "Rose, géant, les branchies en plumets de lumière. Les feux follets lui tournent autour. Il sourit, souffle une bulle et coule dedans.",
+    where: "Les mares du marais lumineux, par feux du marais",
+    picto: "axolotl",
+    tint: "#a8406e",
+    variants: [],
+    hours: "night",
+    hint: "Les feux du marais ne se perdent pas : ils rentrent tous au même endroit. Suis-les jusqu'au sourire sous l'eau.",
+    hintRegion: "sud",
+    conditions: [
+      { icon: "moon", label: "La nuit" },
+      { icon: "sparkles", label: "Feux du marais" },
+      { icon: "landmark", label: "Le marais lumineux" },
+    ],
+  },
+  {
+    id: "baleine-etoiles",
+    name: "Baleine aux étoiles",
+    group: "rare",
+    description:
+      "Bleu nuit, une constellation sur le dos. Elle souffle, saute une fois, très lentement, et replonge. Il faut flotter pour la voir de près.",
+    where: "Au large d'un phare, par marée de lumière",
+    picto: "whale",
+    tint: "#34408a",
+    variants: [],
+    hours: "night",
+    hint: "Le phare ne guide pas que les bateaux. Quand la marée s'allume, compte les étoiles : il y en a une poignée sous l'eau.",
+    hintRegion: "cote",
+    conditions: [
+      { icon: "moon", label: "La nuit" },
+      { icon: "waves", label: "Marée de lumière" },
+      { icon: "landmark", label: "Au large des phares" },
+    ],
+  },
+  {
+    id: "bernard-kart",
+    name: "Bernard-l'ermite au kart",
+    group: "rare",
+    description:
+      "Il habite une vieille coque de kart rouillée, le volant encore en place. Il marche de côté et rentre chez lui au moindre bruit.",
+    where: "Les plages des villages de pêcheurs, au soleil",
+    picto: "crab",
+    tint: "#b0522c",
+    variants: [],
+    hours: "day",
+    hint: "Une épave a changé de place depuis hier. Le pilote est parti, un autre s'est installé. Il conduit de côté.",
+    hintRegion: "cote",
+    conditions: [
+      { icon: "sun", label: "Le jour" },
+      { icon: "umbrella", label: "Ensoleillé" },
+      { icon: "landmark", label: "Villages de pêcheurs" },
+    ],
+  },
+  {
+    id: "tortue-ile",
+    name: "Tortue-île",
+    group: "rare",
+    description:
+      "Un palmier, un peu de sable : un îlot, donc. Puis l'îlot ouvre un œil et s'éloigne sans se presser. Une petite de la géante du sud ?",
+    where: "Au large, là où la carte ne marque rien",
+    picto: "turtle",
+    tint: "#3f8a6a",
+    variants: [],
+    hours: "day",
+    hint: "Un îlot manque à l'appel certains matins. Le palmier, lui, est toujours à l'heure. Demande-lui la route : il la connaît.",
+    hintRegion: "cote",
+    conditions: [
+      { icon: "sun", label: "Le jour" },
+      { icon: "umbrella", label: "Ensoleillé ou neutre" },
+      { icon: "waves", label: "Au large" },
+    ],
+  },
+  {
+    id: "perroquet-fantome",
+    name: "Perroquet fantôme",
+    group: "rare",
+    description:
+      "Translucide, une patte de bois. Il répète le moteur des karts qui passent, un peu en retard, un peu plus aigu. Il se trouve très drôle.",
+    where: "Le mât des épaves, dans la brume marine",
+    picto: "parrot",
+    tint: "#2f8a8a",
+    variants: [],
+    hours: "night",
+    hint: "Le navire a coulé, pas les potins. Sur le mât, quelqu'un répète tout, même le bruit de ton moteur.",
+    hintRegion: "cote",
+    conditions: [
+      { icon: "moon", label: "La nuit" },
+      { icon: "cloud-fog", label: "Brume marine" },
+      { icon: "anchor", label: "Le mât d'une épave" },
     ],
   },
 ];

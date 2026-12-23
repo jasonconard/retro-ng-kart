@@ -8,6 +8,19 @@ export const STICKERS = [
   "yeti-timide",
   "macareux-pirate",
   "bebe-dinosaure",
+  "pigeon-dore",
+  "dragon-bambou",
+  "cerf-spores",
+  "ours-moussu",
+  "mammouth-fantome",
+  "phenix-cendre",
+  "dragon-cascade",
+  "singe-musicien",
+  "axolotl-lanterne",
+  "baleine-etoiles",
+  "bernard-kart",
+  "tortue-ile",
+  "perroquet-fantome",
 ] as const;
 
 export type StickerId = (typeof STICKERS)[number];

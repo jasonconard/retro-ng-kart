@@ -1,12 +1,5 @@
-import {
-  BufferGeometry,
-  DoubleSide,
-  Group,
-  Mesh,
-  MeshBasicMaterial,
-} from "three";
+import { Group, Mesh } from "three";
 import type { FaunaTrack } from "../hub-fauna-track";
-import { litByHub } from "../hub-light";
 import type { Island } from "../island";
 import { RareAnimal, RareSpot } from "./rare-animal";
 import {
@@ -21,85 +14,22 @@ import {
   yetiArm,
   yetiBody,
 } from "./rare-models";
+import {
+  FisherHermit,
+  IslandTurtle,
+  PhantomParrot,
+  StarWhale,
+} from "./rare-coast";
+import { RareCreature, turnTo } from "./rare-creature";
+import {
+  AshPhoenix,
+  WaterfallDragon,
+  GhostMammoth,
+  LanternAxolotl,
+  MusicianMonkey,
+} from "./rare-heights";
 import { RARE_KINDS, RareId, RareKind } from "./rare-table";
-
-const TAU = Math.PI * 2;
-/** Un angle ramené entre -π et π */
-const turnTo = (from: number, to: number) => {
-  const d = (((to - from) % TAU) + TAU) % TAU;
-  return d > Math.PI ? d - TAU : d;
-};
-
-/** Un animal fait de quelques pièces d'une même matière, posé sur l'île */
-abstract class RareCreature extends RareAnimal {
-  protected readonly root = new Group();
-  protected readonly material: MeshBasicMaterial;
-  /** Où il est autour de sa place (px de carte), sa hauteur sur le sol, son cap */
-  protected x = 0;
-  protected y = 0;
-  protected heading = 0;
-  /** Sa taille (son modèle × elle) */
-  protected size = 1;
-
-  constructor(kind: RareKind, island: Island, spots: readonly RareSpot[]) {
-    super(kind, island, spots);
-    this.material = litByHub(
-      new MeshBasicMaterial({ vertexColors: true, side: DoubleSide })
-    );
-    this.group.add(this.root);
-  }
-
-  protected piece(geometry: BufferGeometry, parent = this.root): Mesh {
-    const mesh = new Mesh(geometry, this.material);
-    parent.add(mesh);
-    return mesh;
-  }
-
-  protected override get at() {
-    const spot = this.spot;
-    if (!spot || this.ground === null) {
-      return null;
-    }
-    const x = spot[0] + this.x;
-    const y = spot[1] + this.y;
-    return { x, y, h: this.ground + this.root.position.z };
-  }
-
-  protected override settle() {
-    this.x = this.y = 0;
-    this.heading = (this.spot![2] * Math.PI) / 180 + Math.PI / 2;
-    this.root.visible = true;
-  }
-
-  /** Posé où il est, `up` px au-dessus du sol, à cette taille */
-  protected put(up: number, size: number) {
-    const spot = this.spot!;
-    const h = this.heightAt(spot[0] + this.x, spot[1] + this.y);
-    this.root.position.set(this.x, -this.y, h - this.ground! + up);
-    this.root.rotation.z = this.heading;
-    this.root.scale.setScalar(Math.max(0.001, size * this.size));
-  }
-
-  /** Le kart vu de lui : son cap (rad, le nord vers +y), sa distance */
-  protected toKart(): { angle: number; far: number } {
-    const spot = this.spot!;
-    const dx = this.kartX - spot[0] - this.x;
-    const dy = -(this.kartY - spot[1] - this.y);
-    return { angle: Math.atan2(dy, dx), far: Math.hypot(dx, dy) };
-  }
-
-  /** Il se tourne vers `angle`, d'autant de rad par seconde au plus */
-  protected face(angle: number, dt: number, speed: number) {
-    const gap = turnTo(this.heading, angle);
-    this.heading += Math.max(-speed * dt, Math.min(speed * dt, gap));
-  }
-
-  /** Il avance dans son cap */
-  protected walk(distance: number) {
-    this.x += Math.cos(this.heading) * distance;
-    this.y -= Math.sin(this.heading) * distance;
-  }
-}
+import { BambooDragon, GoldenPigeon, MossyBear, SporeDeer } from "./rare-woods";
 
 // ---- Le mouton nuage : il broute dans le vide au-dessus du troupeau ----
 
@@ -530,6 +460,19 @@ const MAKERS: Record<
   "yeti-timide": ShyYeti,
   "macareux-pirate": PiratePuffin,
   "bebe-dinosaure": BabyDino,
+  "pigeon-dore": GoldenPigeon,
+  "dragon-bambou": BambooDragon,
+  "cerf-spores": SporeDeer,
+  "ours-moussu": MossyBear,
+  "mammouth-fantome": GhostMammoth,
+  "phenix-cendre": AshPhoenix,
+  "dragon-cascade": WaterfallDragon,
+  "singe-musicien": MusicianMonkey,
+  "axolotl-lanterne": LanternAxolotl,
+  "baleine-etoiles": StarWhale,
+  "bernard-kart": FisherHermit,
+  "tortue-ile": IslandTurtle,
+  "perroquet-fantome": PhantomParrot,
 };
 
 /** Les animaux rares de l'île (le renard blanc à part : hub-rare-fox.ts) */

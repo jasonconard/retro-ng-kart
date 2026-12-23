@@ -2524,7 +2524,7 @@ export class HubService implements HubDebugHost {
           if (!this.silent && player) {
             const near = heardAt(
               Math.hypot(ax - player.x, ay - player.y),
-              RARE_HEARD
+              animal.kind.heard ?? RARE_HEARD
             );
             this.audio.synth((ctx, out) =>
               playRareSound(ctx, out, species, kind, near)
@@ -6105,14 +6105,26 @@ export class HubService implements HubDebugHost {
     }
     // (the kart on its outer side, a little round: its front, map px, a prop's +y
     // turned, (-sin, -cos), toward its place's middle; seen three-quarters)
-    const turn = (spot[2] * Math.PI) / 180 + 0.7;
-    const at = await this.teleport(
-      spot[0] + Math.sin(turn) * show.from,
-      spot[1] + Math.cos(turn) * show.from
-    );
+    const turn = (spot[2] * Math.PI) / 180 + (show.turn ?? 0.7);
+    const there = {
+      x: spot[0] + Math.sin(turn) * show.from,
+      y: spot[1] + Math.cos(turn) * show.from,
+    };
+    await this.island?.ensureAround(there.x, there.y, 2200);
+    const wet = !!this.island?.isWater(there.x, there.y);
+    // (au large : aucune terre où se poser, le kart directement sur l'eau)
+    const at = wet ? there : await this.teleport(there.x, there.y);
     const player = this.player;
-    if (!at || !player) {
+    if (!at || !player || this.race) {
       return "téléportation impossible";
+    }
+    if (wet) {
+      // (il vit dans l'eau : le kart amphibie à l'essai, posé près de lui)
+      this.debugFloats = true;
+      player.speed = 0;
+      player.accelerationLevel = 0;
+      player.x = player.prevX = at.x;
+      player.y = player.prevY = at.y;
     }
     const dx = spot[0] - at.x;
     const dy = -(spot[1] - at.y);

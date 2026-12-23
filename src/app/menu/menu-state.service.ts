@@ -57,6 +57,8 @@ export interface Loadout {
   effects: Effects;
   /** Un autocollant d'animal rare (stickers.ts) ; absent : l'emblème du pilote */
   sticker?: string;
+  /** La livrée légendaire (tous les animaux rares rencontrés) */
+  legend?: boolean;
 }
 
 export const DEFAULT_EFFECTS: Effects = {
@@ -106,6 +108,7 @@ export function kart3dLookOf(look: KartLook): Kart3dLook {
       part([...KART_GADGETS, ...COMBAT_GADGETS], look.gadget)?.model ?? null,
     effects: decodeEffects(look.effects),
     ...(isSticker(look.sticker) ? { sticker: look.sticker } : {}),
+    ...(look.legend ? { legend: true } : {}),
   };
 }
 
@@ -219,6 +222,7 @@ function cleanLoadout(saved: unknown): Loadout | null {
     tyres: known(TYRES, value.tyres, DEFAULT_LOADOUT.tyres),
     effects,
     ...(isSticker(value.sticker) ? { sticker: value.sticker } : {}),
+    ...(value.legend === true ? { legend: true } : {}),
   };
 }
 
@@ -380,6 +384,7 @@ export class MenuStateService {
       accessory: part(this.gadgets(), loadout.gadget)?.model ?? null,
       effects: loadout.effects,
       ...(loadout.sticker ? { sticker: loadout.sticker } : {}),
+      ...(loadout.legend ? { legend: true } : {}),
     };
   }
 

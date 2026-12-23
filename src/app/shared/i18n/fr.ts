@@ -66,6 +66,10 @@ export const FR = {
   "garage.sticker.text": "À la place de l'emblème du pilote",
   "garage.sticker.hint": "Rencontre un animal rare pour gagner le sien",
   "garage.sticker.none": "Emblème du pilote",
+  "garage.legend": "Livrée légendaire",
+  "garage.legend.text": "Nuit, azur et or, à la place des couleurs du pilote",
+  "garage.legend.hint":
+    "Rencontre tous les animaux rares pour la gagner ({n} sur {total})",
   "garage.effectsNote": "Purement visuel : aucun effet sur les stats.",
   "garage.hint.rows": "Ligne",
   "garage.hint.change": "Changer",

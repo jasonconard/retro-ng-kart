@@ -38,7 +38,7 @@ import {
 } from "three";
 import { GLTF, GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
-import { GABARIT_SCALE, pilotLook } from "./kart3d-looks";
+import { LEGEND_LIVERY, GABARIT_SCALE, pilotLook } from "./kart3d-looks";
 import { DriftFx, driftFlame, setDriftFlame } from "./drift-fx";
 import { mergeSkinned, mergeStatic } from "./kart3d-merge";
 
@@ -74,6 +74,8 @@ export interface Kart3dLook {
   accessory: string | null;
   /** Un autocollant d'animal rare à la place de l'emblème (stickers.ts) */
   sticker?: string;
+  /** La livrée légendaire à la place de celle du pilote (kart3d-looks.ts) */
+  legend?: boolean;
   effects: {
     flame: { on: boolean; color: string };
     neon: { on: boolean; color: string };
@@ -750,7 +752,7 @@ export class Kart3d {
       veh,
       wheelGltf,
       wheel ? look.wheel : "classique",
-      pl.livery,
+      look.legend ? LEGEND_LIVERY : pl.livery,
       pl.color,
       emblem,
       acc ? look.accessory : null

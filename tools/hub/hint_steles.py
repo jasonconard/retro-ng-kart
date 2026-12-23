@@ -49,6 +49,46 @@ MORE_STELES = [
      "sites": 160, "paths": True},
     {"id": "stele-bebe-dinosaure", "species": "bebe-dinosaure", "at": (15743, 12065),
      "biome": "desert", "near": 400, "far": 3000, "aim": 1200},
+    {"id": "stele-pigeon-dore", "species": "pigeon-dore", "at": (3922, 12360),
+     "biome": "city", "near": 200, "far": 3000, "aim": 900, "sites": 200, "flat": 6.0},
+    {"id": "stele-dragon-bambou", "species": "dragon-bambou", "at": (2805, 6220),
+     # (loin de la clairière du Roi singe)
+     "biome": "bamboo", "near": 200, "far": 3000, "aim": 900,
+     "avoid": (3344, 5328, 420), "flat": 6.0, "sites": 160,
+     "paths": True},
+    {"id": "stele-cerf-spores", "species": "cerf-spores", "at": (14681, 7342),
+     "biome": "mushroom", "near": 300, "far": 3000, "aim": 1000, "flat": 6.0},
+    {"id": "stele-ours-moussu", "species": "ours-moussu", "at": (9799, 7102),
+     "biome": "forest", "near": 500, "far": 3000, "aim": 1200, "flat": 6.0},
+    {"id": "stele-mammouth-fantome", "species": "mammouth-fantome", "at": (15400, 4370),
+     # (aucune route dans la toundra : sur celle de la taïga, au sud)
+     "biome": "taiga", "near": 300, "far": 3500, "aim": 1200, "flat": 8.0, "sites": 160},
+    {"id": "stele-phenix-cendre", "species": "phenix-cendre", "at": (24453, 4123),
+     "biome": "volcano", "near": 250, "far": 4000, "aim": 900, "flat": 10.0, "sites": 160,
+     "paths": True},
+    {"id": "stele-dragon-cascade", "species": "dragon-cascade", "at": (27440, 19700),
+     # (loin du départ du défi des piliers)
+     "avoid": (27232, 20744, 170),
+     "biome": "sandstone", "near": 250, "far": 3000, "aim": 700, "flat": 8.0,
+     "sites": 160, "paths": True},
+    {"id": "stele-singe-musicien", "species": "singe-musicien", "at": (27232, 20736),
+     "biome": "sandstone", "near": 250, "far": 3000, "aim": 700, "flat": 8.0,
+     "sites": 160, "paths": True},
+    {"id": "stele-axolotl-lanterne", "species": "axolotl-lanterne", "at": (10888, 17181),
+     "biome": "swamp", "near": 250, "far": 3000, "aim": 800, "flat": 6.0},
+    # (le littoral : une bande étroite, au bord de ses chemins)
+    {"id": "stele-baleine-etoiles", "species": "baleine-etoiles", "at": (24563, 1914),
+     "biome": "beach", "near": 200, "far": 5000, "aim": 900, "flat": 9.0, "sites": 160,
+     "paths": True},
+    {"id": "stele-bernard-kart", "species": "bernard-kart", "at": (10654, 1780),
+     "biome": "beach", "near": 150, "far": 2500, "aim": 900, "flat": 9.0, "sites": 100,
+     "paths": True},
+    {"id": "stele-tortue-ile", "species": "tortue-ile", "at": (18800, 20800),
+     "biome": "beach", "near": 200, "far": 4000, "aim": 1500, "flat": 9.0, "sites": 100,
+     "paths": True},
+    {"id": "stele-perroquet-fantome", "species": "perroquet-fantome", "at": (26239, 17745),
+     "biome": "beach", "near": 150, "far": 3000, "aim": 900, "flat": 9.0, "sites": 100,
+     "paths": True},
 ]
 #: The model's scale (%): ~27 px high, ~13 px wide (hub-props.ts HINT_STELE)
 SCALE = 100
@@ -179,6 +219,9 @@ def place_hint_steles(props, prop_types, heights, attrs, biomes, names, roads,
                             continue
                         if any(math.hypot(x - o["x"], y - o["y"]) <
                                spec.get("sites", SITE_KEEP) for o in sites):
+                            continue
+                        ax, ay, clear = spec.get("avoid", (0, 0, 0))
+                        if math.hypot(x - ax, y - ay) < clear:
                             continue
                         dist = math.hypot(x - site["x"], y - site["y"])
                         if not spec["near"] <= dist <= spec["far"]:

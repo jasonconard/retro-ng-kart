@@ -91,6 +91,8 @@ export interface KartLook {
   effects?: string;
   /** Son autocollant d'animal rare (absent : l'emblème de son pilote) */
   sticker?: string;
+  /** Sa livrée légendaire (absente : celle de son pilote) */
+  legend?: boolean;
 }
 
 /** Where a player is: on the island, in a race, in an arena's game, away (a long pause) */
@@ -482,6 +484,7 @@ function readLook(value: unknown): KartLook | null {
     ...(look.sticker && shortText(look.sticker, 40)
       ? { sticker: look.sticker }
       : {}),
+    ...(look.legend === true ? { legend: true } : {}),
   };
 }
 

@@ -25,6 +25,13 @@ export interface PilotLook {
   livery: [string, string, string];
 }
 
+/** La livrée légendaire (tous les animaux rares rencontrés) : nuit, azur, or */
+export const LEGEND_LIVERY: [string, string, string] = [
+  "#16264a",
+  "#7fe3ff",
+  "#ffd34d",
+];
+
 export const PILOT_LOOKS: Record<string, PilotLook> = {
   tooney: {
     gabarit: "leger",

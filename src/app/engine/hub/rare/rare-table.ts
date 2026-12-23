@@ -11,7 +11,7 @@ export interface RareKind {
   prop: string;
   /** Ses heures, à l'horloge de l'île ([21, 5] : la nuit) */
   hours: readonly [from: number, to: number];
-  /** Ses météos (hub-weather-catalog.ts), dans son biome */
+  /** Ses météos (hub-weather-catalog.ts), dans son biome ; aucune : par tous les temps */
   weathers: readonly string[];
   biome: string;
   /** Découvert d'aussi près du kart, à l'écran (px) */
@@ -26,8 +26,13 @@ export interface RareKind {
   /** Il flotte à tant de px du sol */
   float?: number;
   radius: number;
-  /** Le forcer (hubDebug.rare) : son heure, sa météo ; le kart posé à tant de px */
-  show: { hour: number; weather: string; from: number };
+  /** Ses sons s'entendent d'aussi loin (px) ; sinon : hub.service.ts RARE_HEARD */
+  heard?: number;
+  /**
+   * Le forcer (hubDebug.rare) : son heure, sa météo ; le kart posé à tant de px, de ce
+   * côté (rad, autour de lui ; sans : un peu de trois quarts)
+   */
+  show: { hour: number; weather: string; from: number; turn?: number };
 }
 
 export const RARE_KINDS = {
@@ -89,9 +94,202 @@ export const RARE_KINDS = {
     radius: 12,
     show: { hour: 23, weather: "starry-night", from: 130 },
   },
+  "pigeon-dore": {
+    species: "pigeon-dore",
+    prop: "rarepigeon",
+    hours: [7, 19],
+    weathers: [],
+    biome: "city",
+    seen: 60,
+    flee: 20,
+    leaving: 4.5,
+    away: 90,
+    middle: 1.2,
+    radius: 3,
+    show: { hour: 11, weather: "neutral", from: 34 },
+  },
+  "dragon-bambou": {
+    species: "dragon-bambou",
+    prop: "raredragonvert",
+    hours: [6, 20],
+    weathers: ["rainy", "drizzle"],
+    biome: "bamboo",
+    seen: 150,
+    flee: 38,
+    leaving: 7,
+    away: 90,
+    middle: 9,
+    radius: 22,
+    show: { hour: 11, weather: "drizzle", from: 80 },
+  },
+  "cerf-spores": {
+    species: "cerf-spores",
+    prop: "rarecerf",
+    hours: [20, 6],
+    weathers: ["spores"],
+    biome: "mushroom",
+    seen: 170,
+    flee: 44,
+    leaving: 4.5,
+    away: 90,
+    middle: 15,
+    radius: 24,
+    show: { hour: 23, weather: "spores", from: 90 },
+  },
+  "ours-moussu": {
+    species: "ours-moussu",
+    prop: "rareours",
+    hours: [4, 10],
+    weathers: ["morning-mist"],
+    biome: "forest",
+    seen: 160,
+    flee: 42,
+    leaving: 9,
+    away: 90,
+    middle: 11,
+    radius: 22,
+    show: { hour: 7, weather: "morning-mist", from: 85 },
+  },
+  "mammouth-fantome": {
+    species: "mammouth-fantome",
+    prop: "raremammouth",
+    hours: [0, 24],
+    weathers: ["blizzard"],
+    biome: "tundra",
+    seen: 200,
+    flee: 62,
+    leaving: 3.6,
+    away: 90,
+    middle: 20,
+    radius: 34,
+    show: { hour: 13, weather: "blizzard", from: 120 },
+  },
+  "phenix-cendre": {
+    species: "phenix-cendre",
+    prop: "rarephenix",
+    hours: [17, 21],
+    weathers: ["ash", "eruption"],
+    biome: "volcano",
+    seen: 170,
+    flee: 30,
+    leaving: 3.6,
+    away: 90,
+    middle: 11,
+    radius: 17,
+    show: { hour: 19, weather: "ash", from: 75 },
+  },
+  "dragon-cascade": {
+    species: "dragon-cascade",
+    prop: "raredragoneau",
+    hours: [0, 24],
+    weathers: ["rainy"],
+    biome: "sandstone",
+    seen: 260,
+    flee: 60,
+    leaving: 2.8,
+    away: 90,
+    middle: 2,
+    radius: 46,
+    // (en bas, au bord du ruisseau : d'en haut, la falaise le cache)
+    show: { hour: 13, weather: "rainy", from: 142, turn: -2.26 },
+  },
+  "singe-musicien": {
+    species: "singe-musicien",
+    prop: "raresinge",
+    heard: 520,
+    hours: [16, 21],
+    weathers: ["sunny"],
+    biome: "sandstone",
+    seen: 150,
+    flee: 34,
+    leaving: 4.4,
+    away: 90,
+    middle: 8,
+    radius: 16,
+    show: { hour: 18, weather: "sunny", from: 70 },
+  },
+  "axolotl-lanterne": {
+    species: "axolotl-lanterne",
+    prop: "rareaxolotl",
+    hours: [20, 6],
+    weathers: ["marsh-lights"],
+    biome: "swamp",
+    seen: 180,
+    flee: 42,
+    leaving: 4.6,
+    away: 90,
+    middle: 6,
+    radius: 24,
+    show: { hour: 23, weather: "marsh-lights", from: 85 },
+  },
+  "baleine-etoiles": {
+    species: "baleine-etoiles",
+    prop: "rarebaleine",
+    hours: [20, 6],
+    weathers: ["light-tide"],
+    biome: "sea",
+    seen: 210,
+    flee: 40,
+    leaving: 4,
+    away: 90,
+    middle: 8,
+    radius: 52,
+    show: { hour: 23, weather: "light-tide", from: 130 },
+  },
+  "bernard-kart": {
+    species: "bernard-kart",
+    prop: "rarebernard",
+    hours: [8, 19],
+    weathers: ["sunny"],
+    biome: "beach",
+    seen: 130,
+    flee: 38,
+    leaving: 10,
+    away: 90,
+    middle: 6,
+    radius: 14,
+    show: { hour: 12, weather: "sunny", from: 70 },
+  },
+  "tortue-ile": {
+    species: "tortue-ile",
+    prop: "raretortue",
+    hours: [7, 19],
+    weathers: ["sunny", "neutral"],
+    biome: "sea",
+    seen: 210,
+    flee: 36,
+    leaving: 5,
+    away: 90,
+    middle: 12,
+    radius: 42,
+    show: { hour: 12, weather: "sunny", from: 120 },
+  },
+  "perroquet-fantome": {
+    species: "perroquet-fantome",
+    prop: "rareperroquet",
+    hours: [20, 6],
+    weathers: ["sea-mist"],
+    biome: "beach",
+    seen: 170,
+    flee: 36,
+    leaving: 4,
+    away: 90,
+    middle: 5,
+    float: 17,
+    radius: 10,
+    show: { hour: 23, weather: "sea-mist", from: 75 },
+  },
 } as const satisfies Record<string, RareKind>;
 
 export type RareId = keyof typeof RARE_KINDS;
+
+/** Est-ce sa météo */
+export function inWeather(kind: RareKind, weather: string | null): boolean {
+  return (
+    kind.weathers.length === 0 ||
+    (weather !== null && kind.weathers.includes(weather))
+  );
+}
 
 /** Est-ce son heure (l'horloge de l'île, 0..24) */
 export function inHours(

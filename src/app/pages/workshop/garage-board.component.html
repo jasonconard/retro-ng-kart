@@ -261,11 +261,38 @@
             }
           </span>
         </div>
+        <div
+          class="fx-row"
+          [class.focus]="fxIndex() === effects.length + 1"
+          (click)="fxIndex.set(effects.length + 1)"
+        >
+          <app-icon class="part-icon" name="paw-print" />
+          <span class="part-text">
+            <b>{{ "garage.legend" | t }}</b>
+            <small>{{
+              legendWon()
+                ? ("garage.legend.text" | t)
+                : ("garage.legend.hint"
+                  | t: { n: raresSeen(), total: raresTotal })
+            }}</small>
+          </span>
+          <button
+            class="switch"
+            type="button"
+            role="switch"
+            [disabled]="!legendWon()"
+            [attr.aria-checked]="legend()"
+            [attr.aria-label]="'garage.legend' | t"
+            (click)="toggleLegend()"
+          >
+            <i></i>
+          </button>
+        </div>
         <p class="fx-note">{{ "garage.effectsNote" | t }}</p>
         <button
           type="button"
           class="fx-done"
-          [class.focus]="fxIndex() === effects.length + 1"
+          [class.focus]="fxIndex() === effects.length + 2"
           (click)="effectsOpen.set(false)"
         >
           {{ "garage.done" | t }}

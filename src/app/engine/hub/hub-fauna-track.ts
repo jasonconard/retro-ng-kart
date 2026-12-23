@@ -414,6 +414,10 @@ export class FaunaTracker {
   /** A member's body in the world (false: not out) */
   private place(k: number, t: number, night: number, out: Vector3): boolean {
     const spot = this.spot!;
+    if (spot.live) {
+      spot.live(out);
+      return true;
+    }
     const shown = this.track.at(k, this.seed, t, night, out);
     const scale = spot.scale || 1;
     const cos = Math.cos(spot.rotation ?? 0) * scale;

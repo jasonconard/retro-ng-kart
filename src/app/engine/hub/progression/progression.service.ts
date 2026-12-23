@@ -26,6 +26,8 @@ import {
 
 /** Les pièces de la première rencontre d'un animal rare */
 const RARE_COINS = 100;
+/** ... et de la dernière : tous rencontrés */
+const ALL_RARES_COINS = 1000;
 
 const ISLET_SUCCESS = {
   oeil: "hud.islet.oeil",
@@ -109,11 +111,17 @@ export class ProgressionService {
       }
     };
     // (un animal rare rencontré : ses pièces, une fois ; son autocollant : au garage)
-    this.carnet.onRareFound = (name) =>
+    // (tous : le succès, la livrée légendaire)
+    this.carnet.onRareFound = () => {
       this.challenges.award(
-        this.i18n.t("hud.rare.found").replace("{name}", name),
+        // (son nom est sur la carte de la découverte, juste dessous)
+        this.i18n.t("hud.rare.found"),
         RARE_COINS
       );
+      if (this.raresFound() === CARNET_RARE_SPECIES.length) {
+        this.challenges.award(this.i18n.t("hud.rare.all"), ALL_RARES_COINS);
+      }
+    };
     this.hub.onRareCoin = (coins) =>
       this.challenges.award(this.i18n.t("hud.rare.coin"), coins);
     effect(() => {

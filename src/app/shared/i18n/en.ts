@@ -64,6 +64,10 @@ export const EN: Record<TextKey, string> = {
   "garage.sticker.text": "Instead of the driver's emblem",
   "garage.sticker.hint": "Meet a rare animal to win its sticker",
   "garage.sticker.none": "Driver's emblem",
+  "garage.legend": "Legendary livery",
+  "garage.legend.text":
+    "Night, azure and gold, instead of the driver's colours",
+  "garage.legend.hint": "Meet every rare animal to win it ({n} of {total})",
   "garage.effectsNote": "Looks only: no effect on the stats.",
   "garage.hint.rows": "Row",
   "garage.hint.change": "Change",
