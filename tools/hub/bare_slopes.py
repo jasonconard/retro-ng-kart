@@ -26,8 +26,8 @@ from local_random import local_rng, local_uniform
 
 #: Les milieux habillés ; px entre deux groupes (à peu près), la part gardée
 BIOMES = ("rock", "tundra")
-SPACING = 240
-KEEP = 0.8
+SPACING = 215
+KEEP = 0.9
 #: Pente (px par px) d'un éboulis (au moins, au plus), des herbes (au plus) ; altitude
 #: (px) d'un névé
 SCREE_SLOPE = (0.2, 0.9)

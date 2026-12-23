@@ -26,6 +26,7 @@ import os
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 from scipy import ndimage
+from scipy.spatial import cKDTree
 
 from alpine_north import (lay as lay_alpine_north, light as alpine_light,
                           sites as alpine_sites, wildlife as alpine_wildlife)
@@ -2879,6 +2880,10 @@ def _axis_floor(tunnel, x, y):
     return round(float(tunnel["a"][2] + (tunnel["b"][2] - tunnel["a"][2]) * k), 1)
 
 
+#: The maps' lines: the roads, the dirt trails and their rim
+ROAD_INK, TRAIL_INK, TRAIL_RIM = (44, 40, 42), (250, 232, 190), (112, 78, 50)
+
+
 def minimap(data, fin, circuit_roads=(), trails=(), approaches=(), tunnels=(),
             scale=32):
     names = data["names"]
@@ -2900,25 +2905,64 @@ def minimap(data, fin, circuit_roads=(), trails=(), approaches=(), tunnels=(),
     draw = ImageDraw.Draw(img)
     # (the lines as wide on the map whatever its scale: twice the pixels at 16)
     k = max(1, 32 // scale)
+    # (two styles: the dirt trails thin and pale on a brown rim, under the roads thick
+    # and dark)
+    for ink, wide in ((TRAIL_RIM, k + 2), (TRAIL_INK, k)):
+        for pts in trails:
+            draw.line([(x / scale, y / scale) for x, y in pts], fill=ink, width=wide)
     for pts in data["roads"]:
-        draw.line([(x * W / f, y * H / f) for x, y in pts], fill=(70, 62, 58), width=2 * k)
+        draw.line([(x * W / f, y * H / f) for x, y in pts], fill=ROAD_INK, width=3 * k)
     for pts in circuit_roads:
-        draw.line([(x / scale, y / scale) for x, y in pts], fill=(70, 62, 58), width=3 * k)
-    for pts in trails:
-        draw.line([(x / scale, y / scale) for x, y in pts],
-                  fill=tuple(int(c * 0.8) for c in TRAIL_COLOR), width=k)
+        draw.line([(x / scale, y / scale) for x, y in pts], fill=ROAD_INK, width=3 * k)
     for pts in approaches:
-        draw.line([(x / scale, y / scale) for x, y in pts], fill=(70, 62, 58), width=2 * k)
+        draw.line([(x / scale, y / scale) for x, y in pts], fill=ROAD_INK, width=3 * k)
     # (the tunnels: dashed, under the ground)
     for tunnel in tunnels:
         (ax, ay, _), (bx, by, _) = tunnel["a"], tunnel["b"]
         n = max(2, int(math.hypot(bx - ax, by - ay) / scale / 3))
-        for k in range(0, n, 2):
-            t0, t1 = k / n, min(1, (k + 1) / n)
+        for dash in range(0, n, 2):
+            t0, t1 = dash / n, min(1, (dash + 1) / n)
             draw.line([((ax + (bx - ax) * t0) / scale, (ay + (by - ay) * t0) / scale),
                        ((ax + (bx - ax) * t1) / scale, (ay + (by - ay) * t1) / scale)],
-                      fill=(70, 62, 58), width=2 * k)
+                      fill=ROAD_INK, width=2 * k)
     return img
+
+
+#: The gorge's ground poking through its decks, by this much at least and at most (px),
+#: is lowered to this far under them
+DECK_POKE, DECK_UNDER = (0.15, 12.0), 0.2
+
+
+def under_decks(hq, decks):
+    """The heights (HEIGHT_UNIT), the ground brought just under the gorge's decks where
+    it came up through their floor (on them and a cell beside)"""
+    out = hq.copy()
+    for deck in decks:
+        if "line" not in deck or not deck["id"].startswith("gorge"):
+            continue
+        line = np.array(deck["line"], float)
+        at = np.r_[0, np.cumsum(np.hypot(*np.diff(line[:, :2], axis=0).T))]
+        s = np.arange(0, at[-1], CELL / 4)
+        path = np.stack([np.interp(s, at, line[:, k]) for k in range(3)], axis=1)
+        reach = float(deck["half"]) + CELL
+        lo = np.maximum(((path[:, :2].min(axis=0) - reach) / CELL).astype(int), 0)
+        hi = ((path[:, :2].max(axis=0) + reach) / CELL).astype(int) + 2
+        jj, ii = np.mgrid[lo[1]:min(hi[1], hq.shape[0]), lo[0]:min(hi[0], hq.shape[1])]
+        off, n = cKDTree(path[:, :2]).query(np.stack([ii.ravel(), jj.ravel()], 1) * CELL)
+        # (a cell past its ends too: the facets there reach over its floor)
+        inside = off <= np.where((n > 0) & (n < len(path) - 1), reach,
+                                 np.hypot(deck["half"], CELL * 1.5))
+        past = [np.dot(np.stack([ii.ravel(), jj.ravel()], 1) * CELL - path[e, :2],
+                       (path[e, :2] - path[b, :2]) / math.dist(path[e, :2], path[b, :2]))
+                for e, b in ((0, 4), (-1, -5))]
+        inside &= (past[0] <= CELL * 1.5) & (past[1] <= CELL * 1.5)
+        floor = path[n, 2] - DECK_UNDER
+        ground = hq[jj.ravel(), ii.ravel()] * HEIGHT_UNIT
+        above = ground - path[n, 2]
+        low = inside & (above > DECK_POKE[0]) & (above < DECK_POKE[1])
+        j, i = jj.ravel()[low], ii.ravel()[low]
+        out[j, i] = np.minimum(out[j, i], np.floor(floor[low] / HEIGHT_UNIT))
+    return out
 
 
 def roads_kept(data):
@@ -4513,6 +4557,9 @@ def export(data, out_dir, holes=()):
                                          boss_arenas, HUB_PROP_SCALE))
     print("revêtements : %s ; le sol creusé de %.1f px au plus" % (
         road_surfaces.lengths(all_roads, surfaces), hollow))
+    # Le terrain sous les tabliers (decks.py) : là où il les perçait d'un rien, ramené
+    # juste dessous
+    hq = under_decks(hq, decks)
     # L'éclairage des routes (road_lights.py : des luminaires propres à chaque milieu au
     # bord des routes et des chemins, leur lumière au sol ; en dernier, rien d'autre ne
     # bouge)

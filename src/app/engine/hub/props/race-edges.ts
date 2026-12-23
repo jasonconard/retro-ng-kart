@@ -10,9 +10,21 @@ import type { LowPolyBuilder } from "../../world/lowpoly";
  *   droite de qui le regarde ;
  * - `stake` : un piquet à neige orange, son réflecteur (Frost Peak) ;
  * - `stud` : un plot bas à deux feux ambrés (ses galeries).
+ * - `rune` : une bordure basse à trait de lumière, le long de x, et sa borne gravée d'une rune
+ *   (Valhalla) ;
+ * - `fire` : un brasero de fer sur son socle de pierre (ses virages).
  */
 export const RACE_EDGE = {
-  bits: { cyan: 1, pink: 2, left: 4, right: 8, stake: 16, stud: 32 },
+  bits: {
+    cyan: 1,
+    pink: 2,
+    left: 4,
+    right: 8,
+    stake: 16,
+    stud: 32,
+    rune: 64,
+    fire: 128,
+  },
 } as const;
 
 type Vec = [number, number, number];
@@ -29,6 +41,11 @@ const DARK = "#23263a";
 const ORANGE = "#ff6a1e";
 const BLACK = "#2a2d38";
 const AMBER = "#ffb83c";
+const RUNE = "#8ad0ff";
+const STONE = "#2b3440";
+const IRON = "#3a3734";
+const FLAME = "#ff8a2a";
+const FLAME_CORE = "#ffd860";
 
 /** Une boîte allumée la nuit (sans son dessous) */
 function lamp(
@@ -100,6 +117,53 @@ export function raceEdgeParts(b: LowPolyBuilder, part: PropPart) {
     b.box([0, 0, -1], 2.4, 1.8, 2, 0, BLACK);
     lamp(b, [0, 0, 1], 1.8, 1.3, 0.9, AMBER);
   });
+  part(bits.rune, 1, 0, () => rune(b));
+  part(bits.fire, 1, 0, () => fire(b));
+}
+
+/** Une rune : une bordure basse et son trait de lumière, sa borne gravée (vers +y) */
+function rune(b: LowPolyBuilder) {
+  b.box([0, 0, -1], 16, 1.7, 1.9, 0, STONE);
+  for (const x of [-5, 5]) {
+    lamp(b, [x, 0, 0.9], 5.6, 1, 0.7, RUNE);
+  }
+  b.box([0, 0, -1], 3.6, 1.5, 6.6, 0, STONE);
+  const y = 0.8;
+  const stroke = (x0: number, z0: number, x1: number, z1: number) => {
+    const long = Math.hypot(x1 - x0, z1 - z0);
+    const [nx, nz] = [(-(z1 - z0) / long) * 0.27, ((x1 - x0) / long) * 0.27];
+    const [p, q, r, s]: Vec[] = [
+      [x0 - nx, y, z0 - nz],
+      [x1 - nx, y, z1 - nz],
+      [x1 + nx, y, z1 + nz],
+      [x0 + nx, y, z0 + nz],
+    ];
+    b.tri(p, q, r, RUNE, true, true);
+    b.tri(p, r, s, RUNE, true, true);
+  };
+  stroke(-0.5, 1, -0.5, 5);
+  stroke(-0.5, 4.8, 1.1, 3.7);
+  stroke(-0.5, 3.4, 1.1, 2.3);
+}
+
+/** Un brasero : son socle, sa vasque, ses flammes */
+function fire(b: LowPolyBuilder) {
+  b.box([0, 0, -3], 3, 3, 4.6, 0, STONE);
+  b.prism([0, 0, 1.6], [0, 0, 3.4], 1, 2.1, 6, IRON);
+  const tongue = (x: number, y: number, r: number, top: number, c: string) => {
+    for (let k = 0; k < 4; k++) {
+      const at = (n: number): Vec => [
+        x + Math.cos((n * Math.PI) / 2) * r,
+        y + Math.sin((n * Math.PI) / 2) * r,
+        3.2,
+      ];
+      b.tri(at(k), at(k + 1), [x * 0.7, y * 0.7, top], c, true, true);
+    }
+  };
+  tongue(0.8, 0.2, 0.9, 6.4, FLAME);
+  tongue(-0.6, 0.7, 0.8, 7, FLAME);
+  tongue(-0.3, -0.9, 0.8, 6, FLAME);
+  tongue(0, 0, 0.9, 7.8, FLAME_CORE);
 }
 
 /**

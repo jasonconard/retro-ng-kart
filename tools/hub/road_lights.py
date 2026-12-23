@@ -12,7 +12,9 @@ l'éclairage sur les routes, la nuit c'est compliqué dans certains biomes »).
   AJOUTÉE à celle des lieux), son milieu sur la route ; aucune lumière dynamique. Les
   réverbères qui bordaient déjà une route sans l'éclairer (la ville, la vallée des
   forges) ont la leur aussi.
-- **Jamais** sur une route, un pont, un tablier, l'eau, la lave, un circuit, le tracé
+- **Les ponts** : sur leurs garde-corps, d'un côté puis de l'autre, dans le style de la
+  route qui y mène (`on_rail`).
+- **Jamais** ailleurs sur une route, un pont, un tablier, l'eau, la lave, un circuit, le tracé
   d'un défi, un décor, ni devant une porte (`Ground.free`, `check`) ; aucun là où la
   route est déjà éclairée (LIT).
 
@@ -109,6 +111,24 @@ SPREAD, TRAIL_SPREAD, POOL_AT, STRONGEST = 2.4, 1.7, 0.6, 0.6
 POWER = 0.54
 #: Le nombre de luminaires posés au moins (check)
 MIN_LAID = 500
+
+
+#: Les ponts : leurs garde-corps (unités du modèle, de l'axe), leur demi-longueur ; px
+#: entre deux luminaires d'un même pont, d'un bout de pont au premier
+RAILS = {"bridgewood": (19.0, 8), "bridgedeck": (20.0, 20), "bridgestone": (19.5, 16)}
+RAIL_STEP, RAIL_END = 95.0, 40.0
+#: Plus grands sur un pont : leur lumière au-dessus du parapet (8 px) ; assez hauts déjà,
+#: la balise et le réverbère
+RAIL_GROWTH, RAIL_TALL = 1.55, (BEACON,)
+
+
+def spans(props, prop_types):
+    """Les travées des ponts : (x, y), (l'écart du garde-corps, la demi-longueur) px"""
+    kinds = {prop_types.index(t): r for t, r in RAILS.items()}
+    kept = [p for p in props if p[0] in kinds]
+    size = [[v * UNIT * p[3] / 100 for v in kinds[p[0]]] for p in kept]
+    return np.array([p[1:3] for p in kept] or [(-1e6, -1e6)], float), \
+        np.array(size or [(0, 0)], float)
 
 
 def _walk(road, step):
@@ -230,6 +250,8 @@ def build(fin, h, attrs, biomes, props, prop_types, names, roads, halves, styles
     mouths = np.array([t[e][:2] for t in tunnels for e in ("a", "b")] or [(-1e6, -1e6)])
     posts = [p[1:3] for p in props if p[0] == prop_types.index("lamppost")]
     city_lamps = cKDTree(np.array(posts or [(-1e6, -1e6)], float))
+    span_at, span_size = spans(props, prop_types)
+    span_tree = cKDTree(span_at)
     out, spots, counts = [], [], {}
     rows, cols = biomes.shape
 
@@ -301,6 +323,56 @@ def build(fin, h, attrs, biomes, props, prop_types, names, roads, halves, styles
                 return True
             return False
 
+        def on_rail(n, side, m0):
+            """Un luminaire sur le garde-corps du pont au point n, du style de la route
+            qui mène au pont (son point m0)"""
+            away, q = span_tree.query(pts[n])
+            rail, along = span_size[q]
+            if away > along + 12 or away > 60:
+                return False
+            biome = biomes[j[m0], i[m0]]
+            name = names[biome] if biome < len(names) else "beach"
+            if name == "city" or look[m0] >= ASPHALT - 0.5:
+                kinds = ("street",)
+            else:
+                kinds = [k for k in KINDS.get(name, ("lantern",)) if LAMP[k][0] == TYPE] \
+                    or ("lantern",)
+            u = local_uniform(seed, pts[n, 0], pts[n, 1], side, n=5)
+            kind, hue, (lo, hi), color, power = LAMP[kinds[int(u[0] * len(kinds))]]
+            nx, ny = -way[n, 1] * side, way[n, 0] * side
+            foot = span_at[q] + way[n] * np.dot(pts[n] - span_at[q], way[n])
+            x, y = (int(round(v)) for v in foot + np.array([nx, ny]) * rail)
+            cell_flags = attrs[int(round(y / cell)), int(round(x / cell))]
+            if not cell_flags & A_BRIDGE or \
+                    abs(ground.height(x, y) - ground.height(*pts[n])) > 2 or \
+                    any(math.dist(p, (x, y)) < 40 for p in ground.laid):
+                return False
+            rot = math.degrees(math.atan2(way[n, 0], way[n, 1])) + \
+                (90 if side > 0 else 270) if kind == "lamppost" else facing(-nx, -ny)
+            grown = 1 if kind != TYPE or hue in RAIL_TALL else RAIL_GROWTH
+            out.append([prop_types.index(kind), x, y,
+                        int((lo + (hi - lo) * u[3]) * grown), int(rot) % 360, hue])
+            ground.laid.append((x, y))
+            pool = pts[n] + np.array([nx, ny]) * half * POOL_AT
+            if not lit(*pool):
+                spots.append((pool[0], pool[1], color,
+                              POWER * power * DARK.get(name, 1.0),
+                              TRAIL_SPREAD if trail else SPREAD))
+            counts["ponts"] = counts.get("ponts", 0) + 1
+            return True
+
+        # Sur les ponts : d'un garde-corps à l'autre
+        ends = np.flatnonzero(np.diff(np.r_[0, bridge.astype(int), 0]))
+        for a, b in zip(ends[::2], ends[1::2]):
+            side, span = 1, (b - a) * gap
+            if span < 2 * RAIL_END:
+                on_rail(int((a + b) / 2), side, max(a - 3, 0))
+                continue
+            for d in np.linspace(RAIL_END, span - RAIL_END,
+                                 max(2, int(round((span - 2 * RAIL_END) / RAIL_STEP)) + 1)):
+                on_rail(min(a + int(round(d / gap)), b - 1), side,
+                        max(a - 3, 0) if d < span / 2 else min(b + 2, len(pts) - 1))
+                side = -side
         # Par deux aux bouts des ponts et des tunnels
         for n in np.flatnonzero(np.diff(bridge.astype(int))):
             n = int(n) if not bridge[n] else int(n) + 1
@@ -388,6 +460,15 @@ def check(info, attrs, props):
         problems.append("road lights: variants missing %s" % missing)
     if mine:
         xy = np.array([p[1:3] for p in mine], float)
+        # (ceux des ponts : sur leur garde-corps, à part)
+        at, size = spans(props, types)
+        away, q = cKDTree(at).query(xy, k=min(3, len(at)))
+        away, q = away.reshape(len(xy), -1), q.reshape(len(xy), -1)
+        railed = ((away >= size[q, 0] - 3) &
+                  (away <= np.hypot(size[q, 0], size[q, 1]) + 14)).any(axis=1)
+        i, j = np.round(xy / info["cell"]).astype(int).T
+        railed &= (attrs[j, i] & A_BRIDGE) > 0
+        xy = xy[~railed]
         edge = Edges(info["roads"], info["roadHalves"])(xy)
         if (edge < CLEAR - 1).any():
             problems.append("road lights: %d on a road" % (edge < CLEAR - 1).sum())

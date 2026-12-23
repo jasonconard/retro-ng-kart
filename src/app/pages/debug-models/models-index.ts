@@ -156,7 +156,7 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   rock: {
-    count: 1895,
+    count: 2116,
     biomes: ["rock", "redcanyon", "desert"],
     hues: [0, 2, 3, 4, 5, 6, 7],
     tools: [
@@ -167,7 +167,7 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   boulder: {
-    count: 741,
+    count: 787,
     biomes: ["rock", "snow", "volcano"],
     hues: [0, 1, 2, 3, 4, 5, 6],
     tools: [
@@ -354,7 +354,7 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     landmarks: 9,
   },
   grass: {
-    count: 2020,
+    count: 2833,
     biomes: ["rock", "sandstone", "meadow"],
     hues: [0],
     tools: [
@@ -608,7 +608,7 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   pebbles: {
-    count: 3127,
+    count: 3412,
     biomes: ["rock", "swamp", "desert"],
     hues: [0, 1, 2, 3, 4, 5],
     tools: [
@@ -641,7 +641,7 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   bones: {
-    count: 88,
+    count: 87,
     biomes: ["desert", "tundra", "redcanyon"],
     hues: [0, 1],
     tools: [
@@ -1369,7 +1369,7 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     landmarks: 2,
   },
   frostprop: {
-    count: 201,
+    count: 250,
     biomes: ["rock", "snow", "tundra"],
     hues: [1, 2, 4, 8, 16],
     tools: [
@@ -2402,7 +2402,7 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   tundraprop: {
-    count: 880,
+    count: 868,
     biomes: ["tundra", "taiga"],
     hues: [1, 2, 4, 8, 16],
     tools: [
@@ -2589,15 +2589,19 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     tools: ["tools/hub/city_life.py", "tools/hub/island1_map.py"],
   },
   roadlight: {
-    count: 1040,
+    count: 1068,
     biomes: ["desert", "meadow", "sakura"],
     hues: [1, 2, 4, 8, 16],
-    tools: ["tools/hub/island1_map.py", "tools/hub/road_lights.py"],
+    tools: [
+      "tools/hub/check_island.py",
+      "tools/hub/island1_map.py",
+      "tools/hub/road_lights.py",
+    ],
   },
   raceedge: {
-    count: 395,
-    biomes: ["city", "snow"],
-    hues: [1, 2, 4, 8, 16, 32],
+    count: 564,
+    biomes: ["city", "snow", "helcrater"],
+    hues: [1, 2, 4, 8, 16, 32, 64, 128],
     tools: [
       "tools/hub/check_island.py",
       "tools/hub/island1_map.py",
