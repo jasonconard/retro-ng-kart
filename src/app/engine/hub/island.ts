@@ -132,6 +132,9 @@ export interface IslandStation {
   /** Le téléporteur de retour (x, y, z, rayon), l'arrivée depuis le vaisseau */
   teleporter: [number, number, number, number];
   arrival: [number, number, number];
+  /** Peintes au sol : la ligne de départ (x, y, demi-largeur), les places de la grille */
+  start?: [number, number, number];
+  grid?: [number, number][];
   /** Le module en tube : son entrée (x, y), sa sortie (x, y) */
   tube: [number, number, number, number];
   /** La tour de la spirale (x, y, rayon), la grande roue (x, y, rayon) */

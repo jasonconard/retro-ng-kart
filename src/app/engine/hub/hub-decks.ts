@@ -1061,20 +1061,61 @@ export function helixPasses(
   return out;
 }
 
+/**
+ * A segment of roadway bent by a ribbon (`warpDeckMesh`): a flat face's two triangles
+ * leave the twisted surface the karts are drawn on (by up to 2 px: their wheels sank
+ * in it). Cut across in as many strips as it takes to stay within this (px)
+ */
+const BENT_GAP = 0.25;
+const BENT_STRIPS = 12;
+
+/** The strips across a deck's segment `k`, drawn bent by the ribbons (1: flat) */
+function bentStrips(
+  b: DeckBuilder,
+  k: number,
+  wide: number,
+  ribbons: readonly RibbonTrack[]
+): number {
+  if (ribbons.length === 0) {
+    return 1;
+  }
+  const corners = [b.at(k, wide, 0), b.at(k + 1, wide, 0)];
+  corners.push(b.at(k + 1, -wide, 0), b.at(k, -wide, 0));
+  const flat = corners.flat();
+  if (!warpDeckMesh(flat, ribbons)) {
+    return 1;
+  }
+  // (how far apart the middles of its two diagonals are drawn: twice the gap)
+  const apart = Math.hypot(
+    ...[0, 1, 2].map((c) => flat[c] + flat[6 + c] - flat[3 + c] - flat[9 + c])
+  );
+  return Math.min(BENT_STRIPS, Math.max(1, Math.ceil(apart / 4 / BENT_GAP)));
+}
+
 /** A spiral ramp of steel on its columns and its mast */
-function helix(deck: IslandDeck, b: DeckBuilder, look: typeof STEEL_LOOK) {
+function helix(
+  deck: IslandDeck,
+  b: DeckBuilder,
+  look: typeof STEEL_LOOK,
+  ribbons: readonly RibbonTrack[] = []
+) {
   const wide = deck.half + deck.rim;
   const thick = HELIX.thick;
   const segments = deck.line.length - 1;
   const rails = b.railed();
   for (let k = 0; k < segments; k++) {
-    b.quad(
-      b.at(k, wide, 0),
-      b.at(k + 1, wide, 0),
-      b.at(k + 1, -wide, 0),
-      b.at(k, -wide, 0),
-      look.plates[(k >> 1) % 2]
-    );
+    const strips = bentStrips(b, k, wide, ribbons);
+    for (let n = 0; n < strips; n++) {
+      const from = wide - (2 * wide * n) / strips;
+      const to = wide - (2 * wide * (n + 1)) / strips;
+      b.quad(
+        b.at(k, from, 0),
+        b.at(k + 1, from, 0),
+        b.at(k + 1, to, 0),
+        b.at(k, to, 0),
+        look.plates[(k >> 1) % 2]
+      );
+    }
     b.quad(
       b.at(k, wide, -thick),
       b.at(k + 1, wide, -thick),
@@ -1312,8 +1353,14 @@ function lipBands(deck: IslandDeck, b: DeckBuilder) {
   }
 }
 
-/** A deck's triangles, in its style */
-export function deckMesh(deck: IslandDeck): DeckMesh {
+/**
+ * A deck's triangles, in its style, flat; `ribbons`: those that will bend it
+ * (`warpDeckMesh`), its roadway cut finer where they twist it
+ */
+export function deckMesh(
+  deck: IslandDeck,
+  ribbons: readonly RibbonTrack[] = []
+): DeckMesh {
   const builder = new DeckBuilder(deck);
   switch (deck.style) {
     case "stone": {
@@ -1342,7 +1389,7 @@ export function deckMesh(deck: IslandDeck): DeckMesh {
       break;
     }
     case "orbital": {
-      helix(deck, builder, ORBITAL_LOOK);
+      helix(deck, builder, ORBITAL_LOOK, ribbons);
 
       break;
     }
@@ -1485,7 +1532,7 @@ export class HubDecks {
   ) {
     let triangles = 0;
     for (const deck of decks) {
-      const { position, color } = deckMesh(deck);
+      const { position, color } = deckMesh(deck, ribbons);
       warpDeckMesh(position, ribbons);
       const geometry = new BufferGeometry();
       geometry.setAttribute(
