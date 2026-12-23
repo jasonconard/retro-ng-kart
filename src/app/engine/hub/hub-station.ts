@@ -7,7 +7,14 @@ import {
   Object3D,
   Scene,
 } from "three";
-import { glowing, rgb, Rgb, ShipBuilder, ShipMesh, startLine } from "./hub-mothership";
+import {
+  glowing,
+  rgb,
+  Rgb,
+  ShipBuilder,
+  ShipMesh,
+  startLine,
+} from "./hub-mothership";
 import { IslandStation, NO_BIOME } from "./island";
 import type { SkyState } from "./time-of-day";
 

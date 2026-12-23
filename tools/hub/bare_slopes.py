@@ -7,7 +7,7 @@ pente et l'altitude :
   plus grosses au bout (elles roulent plus loin) ;
 - un névé en altitude : une à trois langues de neige (la congère de frost_pass.py,
   `frostprop`) couchées en travers de la pente ;
-- des herbes rases dans les creux et les replats : touffes serrées, un buisson bas.
+- des herbes rases dans les creux et les replats : touffes serrées.
 
 Rien sur l'eau, la lave, les ponts, les routes, les circuits, près des lieux ni des
 autres objets. Ses propres nombres au hasard, tirés selon la position
@@ -66,8 +66,8 @@ def place(fin, names, props, prop_types, cell, sites, seed):
     slope, down_x, down_y = _slopes(fin["h"], cell)
     tree = cKDTree(np.array([[p[1], p[2]] for p in props], float))
     spots = np.asarray([(s["x"], s["y"]) for s in sites], float).reshape(-1, 2)
-    kinds = {k: prop_types.index(k) for k in ("pebbles", "rock", "boulder", "bush",
-                                              "grass", "frostprop")}
+    kinds = {k: prop_types.index(k) for k in ("pebbles", "rock", "boulder", "grass",
+                                              "frostprop")}
     out, counts = [], {"éboulis": 0, "névés": 0, "herbes": 0}
 
     def free(x, y):
@@ -122,11 +122,11 @@ def place(fin, names, props, prop_types, cell, sites, seed):
             counts["éboulis"] += laid > 0
         elif steep < GRASS_SLOPE:
             laid = 0
-            for k in range(rng.integers(*TUFTS)):
+            for _ in range(rng.integers(*TUFTS)):
                 a, r = rng.uniform(0, 2 * math.pi), TUFT_REACH * math.sqrt(rng.uniform())
-                laid += put("bush" if k == 0 else "grass", x + math.cos(a) * r,
+                laid += put("grass", x + math.cos(a) * r,
                             y + math.sin(a) * r * 0.7,
-                            rng.integers(45, 70) if k == 0 else rng.integers(70, 120),
+                            rng.integers(60, 105),
                             rng.integers(0, 360))
             counts["herbes"] += laid > 0
     print("pentes nues : %d pièces (%s)" % (len(out), ", ".join(
