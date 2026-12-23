@@ -14368,6 +14368,7 @@ function tinaGrandstand(b: LowPolyBuilder) {
   for (const x of [-36, -18, 0, 18, 36]) {
     portBox(b, [x - 0.9, x + 0.9, back, back + 1.6, 1.5, 25], TINA_STEEL);
   }
+  tinaStandBack(b);
   const roof = (x: number, y: number): Vec => [x, y, 25.6 - (y + 13) * 0.08];
   const eave = roof(0, 13)[2];
   quad(
@@ -14399,6 +14400,43 @@ function tinaGrandstand(b: LowPolyBuilder) {
       TINA_LAMP,
       true
     );
+  }
+}
+
+/**
+ * The grandstand's back (y = -13, seen from the roads behind it): a dark base, steel
+ * buttresses, a red band, coloured panels between them and the two doors under it
+ */
+function tinaStandBack(b: LowPolyBuilder) {
+  const face = (
+    x0: number,
+    x1: number,
+    z0: number,
+    z1: number,
+    color: string,
+    out = 0.12
+  ) =>
+    quad(
+      b,
+      [x1, -13 - out, z0],
+      [x0, -13 - out, z0],
+      [x0, -13 - out, z1],
+      [x1, -13 - out, z1],
+      color
+    );
+  face(-38, 38, 1.5, 4.5, TINA_STEEL);
+  face(-38, 38, 19, 21.4, TINA_RED);
+  [-27, -9, 9, 27].forEach((x, k) => {
+    if (k % 3 === 0) {
+      face(x - 6.5, x + 6.5, 7.5, 16, TINA_SEAT[k % TINA_SEAT.length]);
+      face(x - 5, x + 5, 11, 12.5, TINA_WHITE, 0.2);
+    } else {
+      face(x - 3.4, x + 3.4, 1.5, 12, TINA_WHITE, 0.2);
+      face(x - 2.6, x + 2.6, 1.5, 11.2, TINA_RED_DARK, 0.28);
+    }
+  });
+  for (const x of [-37, -18, 0, 18, 37]) {
+    portBox(b, [x - 0.8, x + 0.8, -13.5, -13, FOOTING_Z, 22], TINA_STEEL);
   }
 }
 
