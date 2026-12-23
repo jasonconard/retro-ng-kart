@@ -54,5 +54,13 @@ export const routes: Routes = [
         (m) => m.DebugModelsComponent
       ),
   },
+  {
+    // Page cachée : la musique de l'île, écoutée et réglée (un outil de travail)
+    path: "debug/musique",
+    loadComponent: () =>
+      import("./pages/debug-music/debug-music.component").then(
+        (m) => m.DebugMusicComponent
+      ),
+  },
   { path: "**", redirectTo: "" },
 ];

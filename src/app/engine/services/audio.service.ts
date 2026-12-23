@@ -59,6 +59,8 @@ export class AudioService {
   private loops = new Map<string, { url: string; voice: LoopVoice }>();
   /** The ambience's loops playing (updateAmbience), by what plays them */
   private ambienceLoops = new Map<string, { url: string; voice: LoopVoice }>();
+  /** The synthesized music's output (musicOutput), at the music's volume */
+  private musicBus: GainNode | null = null;
   /** Decoded files (each loaded once; null: missing or not decodable) */
   private buffers = new Map<string, Promise<AudioBuffer | null>>();
 
@@ -287,6 +289,9 @@ export class AudioService {
     this.effects = effects;
     this.ambience = ambience;
     this.audioListener?.setMasterVolume(master);
+    if (this.musicBus) {
+      this.musicBus.gain.value = music;
+    }
     for (const [key, sound] of this.sounds.entries()) {
       if (sound?.ready) {
         sound.audio.setVolume(sound.volume * this.gain(key));
@@ -337,6 +342,23 @@ export class AudioService {
         out.disconnect();
       },
     };
+  }
+
+  /**
+   * Where a synthesized music plays (the island's, engine/music): the game's context
+   * and a gain at the music's volume, then the master one. Null: no audio context
+   */
+  musicOutput(): { ctx: BaseAudioContext; out: AudioNode } | null {
+    const listener = this.audioListener;
+    if (!listener) {
+      return null;
+    }
+    if (!this.musicBus) {
+      this.musicBus = listener.context.createGain();
+      this.musicBus.gain.value = this.music;
+      this.musicBus.connect(listener.getInput());
+    }
+    return { ctx: listener.context, out: this.musicBus };
   }
 
   /** The player's vehicle (its 3D look's model): the loop its engine plays */

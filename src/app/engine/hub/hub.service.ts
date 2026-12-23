@@ -168,6 +168,8 @@ import {
   ambienceTargets,
   thunderFor,
 } from "./ambience";
+import { AdaptiveMusicEngine } from "../music/adaptive-music";
+import { musicStateOf } from "../music/music-state";
 import { isCaveBat } from "./hub-wildlife";
 import {
   FOG_CLEAR,
@@ -1202,6 +1204,10 @@ export class HubService implements HubDebugHost {
   private powers: Powers | null = null;
   /** The ambience's loops, crossfaded from ground to ground */
   private readonly ambienceMix = new AmbienceMix();
+  /** La musique de l'île, en balade seulement (engine/music) */
+  private readonly music = new AdaptiveMusicEngine(() =>
+    this.audio.musicOutput()
+  );
   /** The animals' calls now and then */
   private readonly animalCalls = new AnimalCalls();
   /** The treants near the kart (found with the notebook's animals), their seeds, steps */
@@ -1760,6 +1766,7 @@ export class HubService implements HubDebugHost {
     }
     if (paused && silent) {
       this.silent = true;
+      this.music.hush();
       this.audio.stopSound(SoundKey.engine);
       this.audio.stopSound(SoundKey.drift);
     }
@@ -2075,6 +2082,7 @@ export class HubService implements HubDebugHost {
       cancelAnimationFrame(this.animation);
       this.animation = 0;
     }
+    this.music.hush();
     this.audio.stopSound(SoundKey.engine);
     this.audio.stopSound(SoundKey.drift);
     this.controls.setRacing(false);
@@ -4648,12 +4656,26 @@ export class HubService implements HubDebugHost {
       return;
     }
     const cave = (this.terrain?.inside ?? -1) >= 0;
-    const targets = ambienceTargets({
+    const place = {
       biome: island.inside(x, y) ? island.biomeAt(x, y).id : "sea",
       night: this.skyState.night,
       cave,
       weather: local,
-    });
+    };
+    const targets = ambienceTargets(place);
+    // (une course, un boss : leur propre musique)
+    if (this.race || this.silent || !this.player) {
+      this.music.hush();
+    } else {
+      this.music.update(
+        dt,
+        musicStateOf(
+          this.player,
+          { ...place, height: island.heightAt(x, y) },
+          this.remotes?.kartRacers() ?? []
+        )
+      );
+    }
     if (!cave) {
       const fall = waterfallNear(island, x, y);
       if (fall > 0.001) {
@@ -5358,6 +5380,11 @@ export class HubService implements HubDebugHost {
     this.faunaSeeds ??= new FaunaSeedReader();
     const reader = this.faunaSeeds;
     return Promise.all(feet.map(([x, y]) => reader.seedOf(renderer, x, y)));
+  }
+
+  /** Où en est la musique de l'île (hubDebug.music) */
+  debugMusic() {
+    return this.music.snapshot();
   }
 
   /** What was compiled while playing (hubDebug.compiles) */
