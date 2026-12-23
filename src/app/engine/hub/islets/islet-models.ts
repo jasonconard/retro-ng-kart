@@ -1,15 +1,21 @@
-import { BufferGeometry, MeshBasicMaterial } from "three";
+import {
+  BufferAttribute,
+  BufferGeometry,
+  Material,
+  Mesh,
+  MeshBasicMaterial,
+  Object3D,
+  Vector3,
+} from "three";
 import { LowPolyBuilder, Vec } from "../../world/lowpoly";
 import { MATERIAL } from "../hub-materials";
 import { villager } from "../hub-props";
 import {
   ATOLL,
   Cap,
-  GALLEON,
   LIGHTHOUSE,
   TURTLE,
   capHeight,
-  hullHalf,
   rampPoint,
   sandHeight,
   shellHeight,
@@ -318,245 +324,63 @@ export function turtleFlipper(long: number): BufferGeometry {
 
 // ---- Le galion ----
 
-export function galleonWreck(): BufferGeometry {
+/** Ses couleurs : les matières `wreck_<rôle>` de son modèle Blender */
+const WRECK_COLORS: Record<string, string> = {
+  plank0: WOOD,
+  plank1: "#6b4729",
+  plank2: "#8b6238",
+  dark: WOOD_DARK,
+  pale: WOOD_PALE,
+  red: "#8f2f2a",
+  gold: "#d9a53a",
+  glass: "#ffd06a",
+  sail: "#e9e0c9",
+  sail_dark: "#d8ccb0",
+  rock0: ROCK[0],
+  rock1: ROCK[1],
+  rock2: ROCK[2],
+  sand: SAND[1],
+  weed: "#4f7f4a",
+  iron: "#3b3d45",
+};
+const WRECK_WOODS = ["plank0", "plank1", "plank2", "dark", "pale"];
+
+/** Le modèle de l'épave (design/islets/galleon_kit.py) aux couleurs des îlots */
+export function galleonWreck(model: Object3D): BufferGeometry {
   return build(
     (b) => {
-      const { bow, stern, hull, rail, breach, hold, ramp, poop, nook, mast } =
-        GALLEON;
-      // Sa cale, sa rampe, sa dunette : les planches roulées
-      const floor = (u: number, up: boolean) => {
-        const t = up ? soft01((u - ramp[0]) / (ramp[1] - ramp[0])) : 0;
-        const deep = -6 + (hold + 6) * soft((u + 70) / 60);
-        return deep + (poop - hold) * t;
-      };
-      const planks = (from: number, to: number, up: boolean) => {
-        for (let u = from; u < to; u += 7) {
-          const end = Math.min(to, u + 7);
-          const deck = u >= GALLEON.bulkhead;
-          const lanes: [number, number][] = [
-            [
-              up && !deck ? -99 : up ? -99 : from >= ramp[0] ? nook : -99,
-              up && !deck ? nook : 99,
-            ],
-          ];
-          for (const [v0, v1] of lanes) {
-            const p = (uu: number, v: number): Vec => [
-              uu,
-              Math.max(-hullHalf(uu), Math.min(hullHalf(uu), v)),
-              floor(uu, up),
-            ];
-            const c = [WOOD, WOOD_PALE, "#8b6238"][Math.floor(u / 7 + 40) % 3];
-            b.tri(p(u, v0), p(end, v0), p(end, v1), c);
-            b.tri(p(u, v0), p(end, v1), p(u, v1), c);
-          }
+      model.updateMatrixWorld(true);
+      const spot = new Vector3();
+      model.traverse((child) => {
+        const mesh = child as Mesh;
+        if (!mesh.isMesh) {
+          return;
         }
-      };
-      planks(-112, ramp[0], false);
-      planks(ramp[0], GALLEON.bulkhead, false);
-      planks(ramp[0], stern, true);
-      // (sous la rampe : son flanc vers la cache, la cloison)
-      for (let u = ramp[0]; u < GALLEON.bulkhead; u += 6) {
-        const e = Math.min(GALLEON.bulkhead, u + 6);
-        b.tri(
-          [u, nook, hold],
-          [e, nook, hold],
-          [e, nook, floor(e, true)],
-          WOOD_DARK,
-          true
-        );
-        b.tri(
-          [u, nook, hold],
-          [e, nook, floor(e, true)],
-          [u, nook, floor(u, true)],
-          WOOD_DARK,
-          true
-        );
-      }
-      const wall = hullHalf(GALLEON.bulkhead);
-      b.box(
-        [GALLEON.bulkhead, (nook + wall) / 2, hold],
-        1.6,
-        wall - nook,
-        floor(GALLEON.bulkhead, true) - hold,
-        0,
-        WOOD_DARK
-      );
-      // Sa coque : des virures de planches, crevée à bâbord, déchirée à la proue
-      const sheer = (u: number) =>
-        rail +
-        (u > 60 ? ((u - 60) / 105) * 12 : 0) -
-        (u < -90 ? (-u - 90) * 0.28 : 0);
-      const strakes = 6;
-      for (const side of [-1, 1]) {
-        for (let u = bow; u < stern; u += 15) {
-          const e = Math.min(stern, u + 15);
-          for (let k = 0; k < strakes; k++) {
-            const holed =
-              side > 0 && e > breach[0] - 4 && u < breach[1] + 4 && k < 5;
-            const torn = u < bow + 32 && (k * 5 + Math.round(u)) % 3 === 0;
-            const lost =
-              k === strakes - 1 && Math.abs(Math.sin(u * 0.7 + side)) > 0.82;
-            if (holed || torn || lost) {
-              continue;
-            }
-            const point = (uu: number, row: number, out: number): Vec => {
-              const z = -9 + ((sheer(uu) + 9) * row) / strakes;
-              const swell = Math.sin((row / strakes) * Math.PI) * 3;
-              return [
-                uu,
-                side * (hullHalf(uu) + out + (out > 0 ? swell : 0)),
-                z,
-              ];
-            };
-            const c =
-              k === 4
-                ? "#8f2f2a"
-                : [WOOD, WOOD_DARK, "#6b4729"][
-                    (k + Math.floor(u / 15) + 20) % 3
-                  ];
-            for (const out of [0.5, hull]) {
-              b.tri(
-                point(u, k, out),
-                point(e, k, out),
-                point(e, k + 1, out),
-                c
-              );
-              b.tri(
-                point(u, k, out),
-                point(e, k + 1, out),
-                point(u, k + 1, out),
-                c
-              );
-            }
-            if (k === strakes - 1) {
-              b.tri(
-                point(u, 6, 0.5),
-                point(e, 6, 0.5),
-                point(e, 6, hull),
-                WOOD_PALE
-              );
-              b.tri(
-                point(u, 6, 0.5),
-                point(e, 6, hull),
-                point(u, 6, hull),
-                WOOD_PALE
-              );
-            }
-          }
+        const { index, attributes } = mesh.geometry;
+        const role = (mesh.material as Material).name.replace("wreck_", "");
+        const color = WRECK_COLORS[role] ?? WOOD;
+        const count = index ? index.count : attributes["position"].count;
+        // (glTF, le haut en +Y : retour au repère de l'îlot)
+        const at = (k: number): Vec => {
+          spot
+            .fromBufferAttribute(
+              attributes["position"] as BufferAttribute,
+              index ? index.getX(k) : k
+            )
+            .applyMatrix4(mesh.matrixWorld);
+          return [spot.x, -spot.z, spot.y];
+        };
+        for (let k = 0; k + 2 < count; k += 3) {
+          b.tri(at(k), at(k + 1), at(k + 2), color);
         }
-        // (ses membrures, à nu près de la brèche et de la proue)
-        for (let u = bow + 6; u < 60; u += 27) {
-          if (side > 0 && u > breach[0] && u < breach[1]) {
-            continue;
-          }
-          const w = hullHalf(u);
-          b.prism(
-            [u, side * (w - 1), -6],
-            [u, side * (w - 2), sheer(u) + 9],
-            2.4,
-            1.7,
-            5,
-            WOOD_PALE
-          );
-        }
-      }
-      // (les bords de la brèche, le tableau de poupe et ses fenêtres dorées)
-      for (const u of breach) {
-        b.prism(
-          [u, 46, -6],
-          [u + (u > 40 ? 4 : -4), 53, 24],
-          2.6,
-          1.6,
-          5,
-          WOOD_PALE
-        );
-      }
-      const back = hullHalf(stern);
-      b.box([stern + 1, 0, -8], 3, back * 2, poop + 7, 0, WOOD);
-      for (const v of [-22, 0, 22]) {
-        b.box([stern + 3, v, 10], 1.4, 11, 10, 0, "#ffd06a");
-      }
-      // Ses mâts : le grand, cassé, avec sa vergue et un bout de voile ; l'autre couché
-      b.prism(
-        [mast.u, 0, -6],
-        [mast.u - 5, 0, mast.top],
-        4.6,
-        3.2,
-        8,
-        WOOD_DARK
-      );
-      b.prism(
-        [mast.u - 3, -38, 72],
-        [mast.u - 5, 36, 78],
-        1.8,
-        1.8,
-        6,
-        WOOD_PALE
-      );
-      for (let k = 0; k < 6; k++) {
-        const v0 = -34 + k * 10.5;
-        const ragged = [30, 42, 26, 38, 20, 33][k];
-        const p = (v: number, z: number): Vec => [
-          mast.u - 1 + Math.sin(v * 0.07) * 4,
-          v,
-          z,
-        ];
-        b.tri(
-          p(v0, 72),
-          p(v0 + 10.5, 73),
-          p(v0 + 9, 73 - ragged),
-          k % 2 ? "#e9e0c9" : "#d8ccb0",
-          true
-        );
-        b.tri(
-          p(v0, 72),
-          p(v0 + 9, 73 - ragged),
-          p(v0 + 1, 74 - ragged * 0.8),
-          k % 2 ? "#e9e0c9" : "#d8ccb0",
-          true
-        );
-      }
-      b.prism(
-        [-60, -hullHalf(-60) - 6, 24],
-        [-130, -112, -3],
-        3.6,
-        2.2,
-        7,
-        WOOD_DARK
-      );
-      b.prism([bow + 10, 0, 16], [bow - 38, 4, 34], 3, 1.6, 6, WOOD_DARK);
-      // Ses rochers, son récif
-      for (const [k, rock] of GALLEON.rocks.entries()) {
-        b.blob([rock.u, rock.v, 2], rock.r * 1.15, rock.top, ROCK[k % 3], 0.2);
-        b.blob(
-          [rock.u + rock.r, rock.v - 6, -1],
-          rock.r * 0.6,
-          8,
-          ROCK[(k + 1) % 3]
-        );
-      }
-      // (le sable qui descend de la brèche)
-      const half = hullHalf(45);
-      for (let u = breach[0]; u < breach[1]; u += 10) {
-        const p = (uu: number, s: number): Vec => [
-          uu,
-          half - 1 + s,
-          hold - 0.3 * s,
-        ];
-        b.tri(p(u, 0), p(u + 10, 0), p(u + 10, 36), pick(SAND, u / 10));
-        b.tri(p(u, 0), p(u + 10, 36), p(u, 36), pick(SAND, u / 10 + 1));
-      }
+      });
     },
     11,
-    {
-      [WOOD]: MATERIAL.wood,
-      [WOOD_DARK]: MATERIAL.wood,
-      [WOOD_PALE]: MATERIAL.wood,
-    }
+    Object.fromEntries(
+      WRECK_WOODS.map((role) => [WRECK_COLORS[role], MATERIAL.wood])
+    )
   );
 }
-
-const soft01 = (t: number) => Math.min(1, Math.max(0, t));
 
 /** Le coffre : son bac et son trésor ; son couvercle à part (sa charnière à l'origine) */
 export function chestBox(): BufferGeometry {

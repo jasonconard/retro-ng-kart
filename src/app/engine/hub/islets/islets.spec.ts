@@ -110,15 +110,18 @@ describe("les îlots secrets", () => {
     // (jusqu'au coffre, qui s'ouvre avant de le toucher)
     const { u, v } = GALLEON.chest;
     const by = u - GALLEON.chest.r - 8;
+    // (de la rampe, au-dessus de la cache, il reste fermé)
+    const [rx, ry] = fromIslet(islet("galion"), u, 0);
+    expect(secretAt(rx, ry, 18, 1)).toBeNull();
     drive("galion", [
-      [-190, 20],
-      [40, 22],
+      [-190, 24],
+      [40, 24],
       [by, v],
     ]);
     const [x, y] = fromIslet(islet("galion"), by, v);
     expect(secretAt(x, y, GALLEON.hold, 1)).toBe("coffre");
     // (sa coque arrête)
-    expect(at("galion", 0, -52, 0)?.wall).toBe(true);
+    expect(at("galion", 0, -57, 0)?.wall).toBe(true);
   });
 
   it("le phare : la rampe monte du rocher à la lampe sans marche ni plafond bas", () => {

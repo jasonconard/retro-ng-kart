@@ -9,6 +9,7 @@ import {
   Object3D,
   Scene,
 } from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { litByHub } from "../hub-light";
 import {
   atollSand,
@@ -46,6 +47,8 @@ import {
  * on voit une bosse, un mât, un phare depuis la côte.
  */
 
+const WRECK = "assets/models/islet-galleon.glb";
+
 /** Le faisceau du phare rallumé : sa longueur, sa largeur au bout (px), son tour (ms) */
 const BEAM = { long: 1500, wide: 190, turn: 9000 } as const;
 /** L'œil reste ouvert aussi longtemps (ms) */
@@ -81,13 +84,24 @@ export class IsletsView {
   private readonly geometries: BufferGeometry[] = [];
   private readonly folk: Mesh;
 
+  /** Le modèle de l'épave (null : pas chargé, l'île s'ouvre quand même) */
+  static async loadWreck(): Promise<Object3D | null> {
+    try {
+      return (await new GLTFLoader().loadAsync(WRECK)).scene;
+    } catch (error) {
+      console.error(error);
+      return null;
+    }
+  }
+
   constructor(
     scene: Scene,
     farScene: Scene,
     /** La caméra de près voit jusque-là (px) */
     private readonly reach: number,
     private readonly has: (secret: IsletSecret) => boolean,
-    groundAt: (x: number, y: number) => number
+    groundAt: (x: number, y: number) => number,
+    wreckModel: Object3D | null
   ) {
     this.material = litByHub(
       new MeshBasicMaterial({ vertexColors: true, side: DoubleSide })
@@ -142,7 +156,9 @@ export class IsletsView {
     this.chestTop.position.set(6.5, 0, 8);
     treasure.position.set(chest.u, chest.v, hold);
     treasure.add(box, this.chestTop);
-    const wreck = this.mesh(galleonWreck());
+    const wreck = this.mesh(
+      wreckModel ? galleonWreck(wreckModel) : new BufferGeometry()
+    );
     // Le phare
     const rock = this.mesh(lighthouseRock());
     this.lampOff = this.mesh(lighthouseLamp(false));
@@ -253,8 +269,12 @@ export class IsletsView {
           break;
         }
         case "galion": {
-          const open = this.has("coffre") ? 1 : 0;
           const turn = this.chestTop.rotation;
+          // (un kart posé dessus : le couvercle attend qu'il soit descendu)
+          const [u, v] = toIslet(islet, kart.x, kart.y);
+          const { chest } = GALLEON;
+          const clear = Math.hypot(u - chest.u, v - chest.v) > chest.r + 3;
+          const open = this.has("coffre") && (clear || turn.y > 1) ? 1 : 0;
           turn.y += (open * 1.9 - turn.y) * (1 - Math.exp(-dt * 4));
           break;
         }

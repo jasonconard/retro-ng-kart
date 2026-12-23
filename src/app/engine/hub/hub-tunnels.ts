@@ -594,6 +594,10 @@ export class TunnelTerrain implements TerrainProvider {
    * solids lower than it), not in a tunnel nor on a platform
    */
   passOver(x: number, y: number, h: number): boolean {
+    const wall = this.isletWall(x, y);
+    if (wall) {
+      return h === Infinity || h > (wall.top ?? Infinity);
+    }
     return (
       !this.overlaid(x, y) &&
       !this.within(x, y) &&
@@ -603,8 +607,18 @@ export class TunnelTerrain implements TerrainProvider {
     );
   }
 
+  /** An islet's wall at (x, y), not under a platform the kart is on (null: none) */
+  private isletWall(x: number, y: number): IsletSpot | null {
+    const spot = this.perched(x, y) ? null : this.islet(x, y);
+    return spot?.wall ? spot : null;
+  }
+
   /** The island's props' solids' top at (x, y), not in a tunnel nor on a platform */
   solidTop(x: number, y: number): number {
+    const wall = this.isletWall(x, y);
+    if (wall) {
+      return wall.top ?? -Infinity;
+    }
     return this.passOver(x, y, Infinity)
       ? this.island.solidTop(x, y)
       : -Infinity;
@@ -612,6 +626,9 @@ export class TunnelTerrain implements TerrainProvider {
 
   /** The ground's speed factor at (x, y) under the island's props' solids */
   groundUnderProps(x: number, y: number): number {
+    if (this.isletWall(x, y)) {
+      return ISLET_GROUND;
+    }
     return this.passOver(x, y, Infinity)
       ? this.island.groundUnderProps(x, y)
       : this.ground(x, y);

@@ -1,3 +1,4 @@
+import shape from "./galleon.json";
 import { FISHERMAN } from "./islet-folk";
 import type { IslandDeck, IslandSurface } from "../hub-platforms";
 
@@ -50,10 +51,14 @@ export function fromIslet(one: Islet, u: number, v: number): [number, number] {
   return [one.x + u * cos - v * sin, one.y - (u * sin + v * cos)];
 }
 
-/** Un sol : sa hauteur ; un mur (jusqu'à `top`) n'arrête que ce qui est plus bas */
+/**
+ * Un sol : sa hauteur ; un mur n'arrête que ce qui est plus bas que son dessus (`top`,
+ * absent : tout), un kart qui y retombe s'y pose et en redescend
+ */
 export interface IsletSpot {
   h: number;
   wall: boolean;
+  top?: number;
 }
 
 /** La pente douce de 0 à 1, plate aux deux bouts */
@@ -97,10 +102,15 @@ const inside = (
   disc: { u: number; v: number; r: number }
 ) => Math.hypot(u - disc.u, v - disc.v) < disc.r;
 
-function turtle(u: number, v: number, level: number, time: number) {
+function turtle(
+  u: number,
+  v: number,
+  _level: number,
+  time: number
+): IsletSpot | null {
   const { head, palm } = TURTLE;
-  if (inside(u, v, head) && level < head.top) {
-    return { h: 0, wall: true };
+  if (inside(u, v, head)) {
+    return { h: 0, wall: true, top: head.top };
   }
   const h = shellHeight(u, v);
   if (Number.isNaN(h)) {
@@ -108,91 +118,135 @@ function turtle(u: number, v: number, level: number, time: number) {
   }
   return {
     h: h + turtleBreath(time),
-    wall: inside(u, v, palm) && level < TURTLE.top + 26,
+    wall: inside(u, v, palm),
+    top: TURTLE.top + 26,
   };
 }
 
 // ---- L'épave du galion ----
 
-export const GALLEON = {
-  /** De sa proue éventrée (on y entre) à sa poupe */
-  bow: -150,
-  stern: 165,
-  /** Sa coque : demi-largeur au milieu, épaisseur, hauteur du bord */
-  half: 48,
-  hull: 7,
-  rail: 34,
-  /** Le trou dans son flanc gauche : on en sort */
-  breach: [16, 74] as const,
-  /** Le fond de cale au sec, la rampe vers la dunette, la dunette */
-  hold: 3,
-  dry: [-70, -10] as const,
-  ramp: [58, 142] as const,
-  poop: 27,
-  /** Le bord de la rampe : de l'autre côté, la cache du coffre */
-  nook: 4,
-  bulkhead: 136,
-  chest: { u: 116, v: 25, r: 8 },
-  mast: { u: -24, v: 0, r: 5, top: 96 },
-  rocks: [
-    { u: -120, v: 82, r: 17, top: 20 },
-    { u: 96, v: -92, r: 20, top: 26 },
-    { u: 176, v: 74, r: 14, top: 14 },
-  ],
-} as const;
+/**
+ * Ses mesures (galleon.json), les mêmes que celles de son modèle Blender
+ * (design/islets/galleon_kit.py) : ce qu'on voit est ce qui arrête.
+ */
+export const GALLEON = shape;
+
+/** Un kart se tient à tant de px d'un mur : sa carrosserie ne s'y enfonce pas */
+const BODY = 4;
+/** Il passe sous ce qui est à tant de px au-dessus de lui */
+const HEADROOM = 13;
+/** Il est sur un plancher, pas dessous, jusqu'à tant de px plus bas */
+const UNDER = 2.5;
+
+const foreShare = (u: number) => Math.max(0, -u - 40) / 110;
+const aftShare = (u: number) => Math.max(0, u - 60) / 105;
 
 /** La demi-largeur de sa coque (px), resserrée à la proue et à la poupe */
-export function hullHalf(u: number): number {
-  const fore = Math.max(0, -u - 40) / 110;
-  const aft = Math.max(0, u - 60) / 105;
-  return GALLEON.half - 15 * fore * fore - 9 * aft * aft;
+export const hullHalf = (u: number): number =>
+  GALLEON.half -
+  GALLEON.fore * foreShare(u) ** 2 -
+  GALLEON.aft * aftShare(u) ** 2;
+
+/** Le haut de sa coque */
+const railTop = (u: number): number =>
+  GALLEON.rail +
+  GALLEON.railAft * aftShare(u) -
+  GALLEON.railFore * foreShare(u) ** 2;
+
+const clamp = (t: number, low = 0, high = 1) =>
+  Math.min(high, Math.max(low, t));
+
+function holdHeight(u: number): number {
+  const { hold, deep, dry } = GALLEON;
+  return deep + (hold - deep) * soft((u - dry[0]) / (dry[1] - dry[0]));
 }
 
-function galleonFloor(u: number, v: number): number {
-  const { hold, dry, ramp, poop, nook, bulkhead } = GALLEON;
-  if (u > bulkhead || v < nook) {
-    const up = (u - ramp[0]) / (ramp[1] - ramp[0]);
-    if (up > 0) {
-      return hold + (poop - hold) * Math.min(1, up);
+function rampHeight(u: number): number {
+  const { hold, ramp, poop } = GALLEON;
+  return hold + (poop - hold) * clamp((u - ramp[0]) / (ramp[1] - ramp[0]));
+}
+
+/** Le dessus du mur de sa coque en (u, v), null : pas de mur */
+function hullTop(u: number, v: number): number | null {
+  const { bow, stern, hull, breach } = GALLEON;
+  const end = stern + 4;
+  let along = clamp(u, bow, end);
+  if (v > 0 && along > breach[0] && along < breach[1]) {
+    along = along < (breach[0] + breach[1]) / 2 ? breach[0] : breach[1];
+  }
+  const off = Math.abs(v) - hullHalf(along) - hull / 2;
+  return Math.hypot(u - along, off) < hull / 2 + BODY ? railTop(along) : null;
+}
+
+/** Le dessus de ce qui traîne autour et dedans en (u, v), null : rien */
+function clutterTop(u: number, v: number, level: number): number | null {
+  const { rocks, barrels, chest, mast, fallen, prow } = GALLEON;
+  for (const one of [...rocks, ...barrels, chest, mast]) {
+    if (inside(u, v, { ...one, r: one.r + BODY })) {
+      return one === chest ? GALLEON.hold + chest.top : one.top;
     }
   }
-  return -6 + (hold + 6) * soft((u - dry[0]) / (dry[1] - dry[0]));
+  // (le mât couché, de la lisse à l'eau)
+  const [au, av, az] = fallen.a;
+  const [bu, bv, bz] = fallen.b;
+  const t = clamp(
+    ((u - au) * (bu - au) + (v - av) * (bv - av)) /
+      ((bu - au) ** 2 + (bv - av) ** 2)
+  );
+  const gap = Math.hypot(u - au - (bu - au) * t, v - av - (bv - av) * t);
+  const z = az + (bz - az) * t;
+  if (gap < fallen.r + BODY && level + HEADROOM > z - fallen.r) {
+    return z + fallen.r;
+  }
+  // (sa proue rompue)
+  const du = u - prow.u;
+  const dv = v - prow.v;
+  const x = du * Math.cos(prow.turn) + dv * Math.sin(prow.turn);
+  const y = dv * Math.cos(prow.turn) - du * Math.sin(prow.turn);
+  const near = clamp(x, 0, prow.long);
+  const wide = prow.half * Math.sqrt(1 - (near / prow.long) ** 2);
+  return Math.hypot(x - near, Math.max(0, Math.abs(y) - wide)) < BODY
+    ? prow.deck
+    : null;
 }
 
 function galleon(u: number, v: number, level: number): IsletSpot | null {
-  const { bow, stern, hull, rail, breach, mast, chest, rocks, hold } = GALLEON;
-  for (const rock of rocks) {
-    if (inside(u, v, rock) && level < rock.top) {
-      return { h: 0, wall: true };
+  const { bow, stern, breach, hold, poop, nook, bulkhead, ramp } = GALLEON;
+  const half = hullHalf(clamp(u, bow, stern));
+  const within = u > bow && u < stern + 4 && Math.abs(v) < half;
+  const up = rampHeight(u);
+  const onDeck = level > up - UNDER;
+  // Le plancher : la rampe et la dunette dessus, la cale et la cache dessous
+  let h = within ? holdHeight(u) : 0;
+  if (within && u > ramp[0] && (u > bulkhead || v < nook)) {
+    h = up;
+  }
+  const top = hullTop(u, v) ?? clutterTop(u, v, level);
+  if (top !== null) {
+    return { h: Math.max(0, h), wall: true, top };
+  }
+  // Le tableau de poupe ; dessus, son couronnement, ouvert au milieu
+  if (u > stern - BODY && u < stern + 5 + BODY && Math.abs(v) < half) {
+    const { parapet, sternGap } = GALLEON;
+    if (Math.abs(v) > sternGap - BODY) {
+      return { h: poop, wall: true, top: poop + parapet };
     }
+    return onDeck ? { h: poop, wall: false } : { h: 0, wall: true, top: poop };
   }
-  if (u < bow || u > stern) {
-    return null;
+  if (within) {
+    // (le flanc de la rampe et la cloison, vus de la cache)
+    const beside = u > ramp[0] && up - hold > UNDER && v >= nook;
+    if (beside && u <= bulkhead && (v < nook + BODY || u > bulkhead - BODY)) {
+      return onDeck ? { h: up, wall: false } : { h: hold, wall: true, top: up };
+    }
+    return { h, wall: false };
   }
-  const half = hullHalf(u);
-  const side = Math.abs(v) - half;
-  const open = v > 0 && u > breach[0] && u < breach[1];
-  if (open && side >= 0) {
+  if (v > 0 && u > breach[0] && u < breach[1]) {
     // (par la brèche : le sable descend vers la mer)
-    const h = hold - 0.3 * side;
-    return h > -8 ? { h, wall: false } : null;
+    const sand = hold - 0.3 * (v - half);
+    return sand > -8 ? { h: sand, wall: false } : null;
   }
-  if (side >= hull) {
-    return null;
-  }
-  if (side >= 0) {
-    const top = Math.max(rail, u > GALLEON.ramp[1] ? GALLEON.poop + 8 : 0);
-    return level < top
-      ? { h: Math.max(0, galleonFloor(u, v)), wall: true }
-      : null;
-  }
-  const h = galleonFloor(u, v);
-  return {
-    h,
-    wall:
-      (inside(u, v, mast) && level < mast.top) ||
-      (inside(u, v, chest) && level < hold + 9),
-  };
+  return null;
 }
 
 // ---- Le phare éteint ----
@@ -524,7 +578,8 @@ export function secretAt(
     }
     if (
       one.id === "galion" &&
-      h < hold + 12 &&
+      h < hold + chest.top + 4 &&
+      v > GALLEON.nook &&
       Math.hypot(u - chest.u, v - chest.v) < CHEST_REACH
     ) {
       return "coffre";

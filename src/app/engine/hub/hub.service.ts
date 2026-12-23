@@ -798,6 +798,8 @@ export class HubService implements HubDebugHost {
   private readonly isletSecrets = inject(IsletService);
   /** The secret islets out at sea (islets/): drawn, and their one-time finds told */
   private isletsView: IsletsView | null = null;
+  /** Le modèle de l'épave du galion, le temps de monter la scène */
+  private wreckModel: Object3D | null = null;
   private stillFrom = 0;
   onIsletSecret: ((secret: IsletSecret) => void) | null = null;
   /** The zones whose relay is open (progression.service.ts): their crystal lit */
@@ -1375,12 +1377,15 @@ export class HubService implements HubDebugHost {
         this.featureList,
         this.races,
         this.arenas,
+        this.wreckModel,
       ] = await Promise.all([
         FarTerrain.load(ISLAND, island.info),
         loadLandmarks(ISLAND),
         loadFeatures(`${ISLAND}features.json`),
         loadRaces(`${ISLAND}races.json`),
         loadArenas(`${ISLAND}arenas.json`),
+        // (l'épave des îlots : dans la scène dès le départ, préparée avec le reste)
+        island.info.id === "island1" ? IsletsView.loadWreck() : null,
       ]);
       if (island.info.id === "island1") {
         this.races = [...this.races, waveCourse()];
@@ -2574,8 +2579,10 @@ export class HubService implements HubDebugHost {
         farScene,
         far * LANDMARK_NEAR_REACH,
         (secret) => this.isletSecrets.has(secret),
-        (x, y) => island.groundHeight(x, y)
+        (x, y) => island.groundHeight(x, y),
+        this.wreckModel
       );
+      this.wreckModel = null;
     }
 
     // The sky of the hour: a dome following the camera, the sun, the moon, the stars
