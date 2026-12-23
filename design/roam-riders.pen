@@ -236601,12 +236601,15 @@
               },
               "stroke": "#FF4F5E",
               "strokeWidth": 3,
-              "fill": {
-                "type": "image",
-                "enabled": true,
-                "url": "generated-21.png",
-                "mode": "cover"
-              },
+              "fill": [
+                "#1D4A35",
+                {
+                  "type": "image",
+                  "enabled": true,
+                  "url": "boss-portrait-wukong.png",
+                  "mode": "cover"
+                }
+              ],
               "cornerRadius": [
                 6,
                 22,
@@ -292693,12 +292696,15 @@
               },
               "stroke": "#FF4F5E",
               "strokeWidth": 3,
-              "fill": {
-                "type": "image",
-                "enabled": true,
-                "url": "generated-38.png",
-                "mode": "cover"
-              },
+              "fill": [
+                "#123F3F",
+                {
+                  "type": "image",
+                  "enabled": true,
+                  "url": "boss-portrait-bourbeux.png",
+                  "mode": "cover"
+                }
+              ],
               "cornerRadius": [
                 6,
                 22,
@@ -297937,6 +297943,239 @@
                   "fontSize": 10,
                   "fontWeight": "800",
                   "content": "Kart amphibie : roule sur l'eau, les bouées sortent seules"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "FoA8P",
+          "x": 0,
+          "y": 7000,
+          "name": "8 · Portraits des boss (PixelLab)",
+          "fill": "#08121D",
+          "cornerRadius": 16,
+          "gap": 24,
+          "padding": 24,
+          "children": [
+            {
+              "type": "frame",
+              "id": "qvF96",
+              "name": "Serpent des sables",
+              "layout": "vertical",
+              "gap": 12,
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "O7u6pz",
+                  "name": "Portrait",
+                  "width": 256,
+                  "height": 256,
+                  "stroke": "#FF4F5E",
+                  "strokeWidth": 3,
+                  "fill": [
+                    "#5A2F3F",
+                    {
+                      "type": "image",
+                      "enabled": true,
+                      "url": "boss-portrait-sand-serpent.png",
+                      "mode": "cover"
+                    }
+                  ],
+                  "cornerRadius": [
+                    6,
+                    22,
+                    6,
+                    22
+                  ]
+                },
+                {
+                  "type": "text",
+                  "id": "a0Cz8N",
+                  "name": "Nom",
+                  "fill": "$text",
+                  "fontFamily": "$font-display",
+                  "fontSize": 18,
+                  "fontWeight": "800",
+                  "content": "Serpent des sables"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "yFxnD",
+              "name": "Wukong",
+              "layout": "vertical",
+              "gap": 12,
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "L6Y5H",
+                  "name": "Portrait",
+                  "width": 256,
+                  "height": 256,
+                  "stroke": "#FF4F5E",
+                  "strokeWidth": 3,
+                  "fill": [
+                    "#1D4A35",
+                    {
+                      "type": "image",
+                      "enabled": true,
+                      "url": "boss-portrait-wukong.png",
+                      "mode": "cover"
+                    }
+                  ],
+                  "cornerRadius": [
+                    6,
+                    22,
+                    6,
+                    22
+                  ]
+                },
+                {
+                  "type": "text",
+                  "id": "R3dH1",
+                  "name": "Nom",
+                  "fill": "$text",
+                  "fontFamily": "$font-display",
+                  "fontSize": 18,
+                  "fontWeight": "800",
+                  "content": "Wukong"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "YMjyd",
+              "name": "Gardien de la cuvette",
+              "layout": "vertical",
+              "gap": 12,
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "eqSa5",
+                  "name": "Portrait",
+                  "width": 256,
+                  "height": 256,
+                  "stroke": "#FF4F5E",
+                  "strokeWidth": 3,
+                  "fill": [
+                    "#2B4A63",
+                    {
+                      "type": "image",
+                      "enabled": true,
+                      "url": "boss-portrait-gardien.png",
+                      "mode": "cover"
+                    }
+                  ],
+                  "cornerRadius": [
+                    6,
+                    22,
+                    6,
+                    22
+                  ]
+                },
+                {
+                  "type": "text",
+                  "id": "ERDr2",
+                  "name": "Nom",
+                  "fill": "$text",
+                  "fontFamily": "$font-display",
+                  "fontSize": 18,
+                  "fontWeight": "800",
+                  "content": "Gardien de la cuvette"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "c4pvq",
+              "name": "Le Grand Bourbeux",
+              "layout": "vertical",
+              "gap": 12,
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "TIaGN",
+                  "name": "Portrait",
+                  "width": 256,
+                  "height": 256,
+                  "stroke": "#FF4F5E",
+                  "strokeWidth": 3,
+                  "fill": [
+                    "#123F3F",
+                    {
+                      "type": "image",
+                      "enabled": true,
+                      "url": "boss-portrait-bourbeux.png",
+                      "mode": "cover"
+                    }
+                  ],
+                  "cornerRadius": [
+                    6,
+                    22,
+                    6,
+                    22
+                  ]
+                },
+                {
+                  "type": "text",
+                  "id": "amC3b",
+                  "name": "Nom",
+                  "fill": "$text",
+                  "fontFamily": "$font-display",
+                  "fontSize": 18,
+                  "fontWeight": "800",
+                  "content": "Le Grand Bourbeux"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "cqLGk",
+              "name": "Stand de tir",
+              "layout": "vertical",
+              "gap": 12,
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "MkKhB",
+                  "name": "Portrait",
+                  "width": 256,
+                  "height": 256,
+                  "stroke": "#FF4F5E",
+                  "strokeWidth": 3,
+                  "fill": [
+                    "#2B4A63",
+                    {
+                      "type": "image",
+                      "enabled": true,
+                      "url": "boss-portrait-prelude-range.png",
+                      "mode": "cover"
+                    }
+                  ],
+                  "cornerRadius": [
+                    6,
+                    22,
+                    6,
+                    22
+                  ]
+                },
+                {
+                  "type": "text",
+                  "id": "PVrMn",
+                  "name": "Nom",
+                  "fill": "$text",
+                  "fontFamily": "$font-display",
+                  "fontSize": 18,
+                  "fontWeight": "800",
+                  "content": "Stand de tir"
                 }
               ]
             }

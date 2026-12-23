@@ -140,7 +140,11 @@
     (click)="skipIntro.emit()"
   >
     <i class="intro-band"></i>
-    <span class="intro-picture" [style.background-image]="picture()"></span>
+    <span
+      class="intro-picture"
+      [style.background-image]="picture()"
+      [style.background-color]="pictureTone()"
+    ></span>
     <span class="intro-texts">
       <span class="intro-eyebrow">
         <app-icon name="skull" />

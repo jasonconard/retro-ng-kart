@@ -89,6 +89,14 @@ export function bossTime(ms: number): string {
  * - the outcome: victory (its time, its hearts left, its hits; its rewards) or defeat
  *   (what was left of the boss, a tip, « Réessayer » without the card).
  */
+/** Behind each boss's portrait on its card (assets/img/boss): its place's colour */
+const PICTURE_TONES: Readonly<Record<string, string>> = {
+  "sand-serpent": "#5a2f3f",
+  wukong: "#1d4a35",
+  gardien: "#2b4a63",
+  "prelude-range": "#2b4a63",
+};
+
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: "app-boss-hud",
@@ -176,9 +184,14 @@ export class BossHudComponent {
     const key = text ? BUBBLE_KEYS.get(text) : undefined;
     return key ? this.i18n.t(key) : text;
   });
-  /** Its card's picture (assets/img/boss/<id>.jpg) */
+  /** Its card's picture (assets/img/boss/<id>.png: a PixelLab portrait, 128 px, as the
+   * drivers') */
   readonly picture = computed(
-    () => `url("/assets/img/boss/${this.boss().id}.jpg")`
+    () => `url("/assets/img/boss/${this.boss().id}.png")`
+  );
+  /** The colour behind the portrait: its place's */
+  readonly pictureTone = computed(
+    () => PICTURE_TONES[this.boss().id] ?? "#1d3344"
   );
   /** The fight's HUD shown (its hearts too): not on its card, nor its outcome */
   readonly fighting = computed(() =>
