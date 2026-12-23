@@ -9,12 +9,14 @@ pente et l'altitude :
   `frostprop`) couchées en travers de la pente ;
 - des herbes rases dans les creux et les replats : touffes serrées.
 
-Rien sur l'eau, la lave, les ponts, les routes, les circuits, près des lieux ni des
-autres objets. Ses propres nombres au hasard, tirés selon la position
+Rien sur l'eau, la lave, les ponts, les routes, les circuits, les parcours des défis,
+près des lieux ni des autres objets. Ses propres nombres au hasard, tirés selon la position
 (local_random.py) : rien d'autre ne bouge. island1_map.py l'appelle après les animaux.
 """
 
 import math
+import os
+import re
 
 import numpy as np
 from scipy import ndimage
@@ -35,6 +37,12 @@ SNOW_LEVEL = 240.0
 ROAD_CLEAR = 60
 SITE_CLEAR = 170
 PROP_CLEAR = 26
+#: px : au large du parcours d'un défi (ses portes, 60 px de demi-largeur, le chemin de
+#: l'une à l'autre) ; deux points de suite plus loin que ça : deux parcours
+COURSE_CLEAR = 85
+COURSE_STEP = 1000.0
+COURSES = ("challenge-courses.data.ts", "challenge-overrides.data.ts",
+           "theme-courses.data.ts")
 #: Un éboulis : ses pierres, sa longueur (px), son demi-angle ; un névé : ses langues ;
 #: les herbes : leurs touffes, leur rayon (px)
 SCREE = (10, 18)
@@ -54,6 +62,25 @@ def _slopes(h, cell):
     return np.hypot(gx, gy), -gx, -gy
 
 
+def course_points():
+    """Les parcours des défis (src/app/engine/hub/challenges/*.data.ts), un point tous
+    les 30 px : les points lus dans l'ordre du fichier, reliés quand ils se suivent"""
+    base = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "src",
+                        "app", "engine", "hub", "challenges")
+    num = r"(-?\d+(?:\.\d+)?)"
+    pair = re.compile(r'(?:\[|"?x"?:\s*)%s,\s*(?:"?y"?:\s*)?%s' % (num, num))
+    out = []
+    for name in COURSES:
+        with open(os.path.join(base, name), encoding="utf-8") as f:
+            points = np.array(pair.findall(f.read()), float).reshape(-1, 2)
+        for a, b in zip(points[:-1], points[1:]):
+            far = np.hypot(*(b - a))
+            n = int(far // 30) + 1 if far < COURSE_STEP else 1
+            out.append(a + (b - a) * np.linspace(0, 1, n, endpoint=False)[:, None])
+        out.append(points[-1:])
+    return np.vstack(out)
+
+
 def place(fin, names, props, prop_types, cell, sites, seed):
     """Les pièces à ajouter : [type, x, y, échelle, rotation(, variante)]"""
     H, W = fin["biome"].shape
@@ -66,6 +93,7 @@ def place(fin, names, props, prop_types, cell, sites, seed):
     slope, down_x, down_y = _slopes(fin["h"], cell)
     tree = cKDTree(np.array([[p[1], p[2]] for p in props], float))
     spots = np.asarray([(s["x"], s["y"]) for s in sites], float).reshape(-1, 2)
+    courses = cKDTree(course_points())
     kinds = {k: prop_types.index(k) for k in ("pebbles", "rock", "boulder", "grass",
                                               "frostprop")}
     out, counts = [], {"éboulis": 0, "névés": 0, "herbes": 0}
@@ -73,7 +101,8 @@ def place(fin, names, props, prop_types, cell, sites, seed):
     def free(x, y):
         i, j = int(round(x / cell)), int(round(y / cell))
         return 0 <= i < W and 0 <= j < H and ground[j, i] and \
-            tree.query((x, y))[0] > PROP_CLEAR
+            tree.query((x, y))[0] > PROP_CLEAR and \
+            courses.query((x, y))[0] > COURSE_CLEAR
 
     def put(kind, x, y, scale, rot, *hue):
         if free(x, y):

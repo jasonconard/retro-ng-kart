@@ -156,7 +156,7 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   rock: {
-    count: 1934,
+    count: 1895,
     biomes: ["rock", "redcanyon", "desert"],
     hues: [0, 2, 3, 4, 5, 6, 7],
     tools: [
@@ -167,7 +167,7 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   boulder: {
-    count: 750,
+    count: 741,
     biomes: ["rock", "snow", "volcano"],
     hues: [0, 1, 2, 3, 4, 5, 6],
     tools: [
@@ -354,7 +354,7 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     landmarks: 9,
   },
   grass: {
-    count: 2213,
+    count: 2020,
     biomes: ["rock", "sandstone", "meadow"],
     hues: [0],
     tools: [
@@ -608,7 +608,7 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   pebbles: {
-    count: 3163,
+    count: 3127,
     biomes: ["rock", "swamp", "desert"],
     hues: [0, 1, 2, 3, 4, 5],
     tools: [
@@ -1369,7 +1369,7 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     landmarks: 2,
   },
   frostprop: {
-    count: 204,
+    count: 201,
     biomes: ["rock", "snow", "tundra"],
     hues: [1, 2, 4, 8, 16],
     tools: [
@@ -2401,7 +2401,7 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   tundraprop: {
-    count: 878,
+    count: 880,
     biomes: ["tundra", "taiga"],
     hues: [1, 2, 4, 8, 16],
     tools: [
