@@ -9,6 +9,7 @@ import {
   lanternPoints,
   swayOf,
 } from "./hub-decks";
+import { DECK_LOOK } from "./hub-deck-look";
 import {
   DECK_PIER,
   DECK_SPAN,
@@ -542,6 +543,32 @@ describe("hub decks: their drawing", () => {
     expect(iron.color).not.toEqual(wood.color);
     const sum = (color: number[]) => color.reduce((a, v) => a + v, 0);
     expect(sum(iron.color)).toBeLessThan(sum(wood.color) * 0.9);
+  });
+
+  it("gives a wooden or an iron roadway its look: planks, plates, their edge", () => {
+    /** Les aspects des sommets d'un tablier (hub-deck-look.ts), sans doublon */
+    const looks = (deck: IslandDeck) => {
+      const { look, position } = deckMesh(deck);
+      expect(look.length / 4).toBe(position.length / 3);
+      return [...new Set(look.filter((_, k) => k % 4 === 3))].sort();
+    };
+    expect(looks(trestle)).toEqual([0, DECK_LOOK.planks]);
+    const iron: IslandDeck = { ...trestle, style: "iron" };
+    expect(looks(iron)).toEqual([0, DECK_LOOK.factory]);
+    expect(looks({ ...iron, id: "gorge-viaduc" })).toEqual([
+      0,
+      DECK_LOOK.brass,
+    ]);
+    expect(looks({ ...iron, id: "lw-pont" })).toEqual([
+      0,
+      DECK_LOOK.lavaPlates,
+    ]);
+    // (le long et en travers : d'un bout à l'autre, d'un bord à l'autre)
+    const { look } = deckMesh(trestle);
+    const across = look.filter((_, k) => k % 4 === 1);
+    expect(Math.max(...across)).toBe(trestle.half + trestle.rim);
+    expect(Math.min(...across)).toBe(-trestle.half - trestle.rim);
+    expect(looks({ ...trestle, style: "stone" })).toEqual([0]);
   });
 
   it("meshes a stone deck: slabs, parapets, arches between its piers", () => {

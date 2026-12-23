@@ -65,7 +65,7 @@ import { FAR_WATER } from "../hub-water";
 import { NO_BIOME } from "../island";
 import { GRAIN_ALONG } from "../../world/lowpoly";
 import { chainHubLit, flat, hubModel } from "./hub-lit.tsl";
-import { roadLook } from "./hub-road.tsl";
+import { roadLook, roadSwept } from "./hub-road.tsl";
 import { styleWaterBands } from "./hub-style.tsl";
 import { hubUniforms } from "./hub-uniforms.tsl";
 import {
@@ -265,6 +265,7 @@ function groundAlbedo(mode: HubGroundMode, input: HubLitAlbedoIn) {
         gM,
         small
       ),
+      swept: roadSwept(),
     };
   }
   const far = mode === "far";

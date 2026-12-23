@@ -12321,7 +12321,8 @@ export const HEL_BRIDGE = {
   high: 4.6,
   deep: 96,
 };
-const HEL_PLANKS = ["#6f5d4f", "#5f5045", "#675648"];
+const HEL_PLANKS = ["#6f5d4f", "#5f5045", "#675648", "#7a6858"];
+const HEL_GROOVE = "#2f2823";
 
 /**
  * A span of the crater's wooden bridge: planks across it, a low railing each side (a
@@ -12330,22 +12331,35 @@ const HEL_PLANKS = ["#6f5d4f", "#5f5045", "#675648"];
  */
 function helBridgeSpan(b: LowPolyBuilder) {
   const { length, half, rail, high, deep } = HEL_BRIDGE;
-  const planks = 8;
+  const planks = 28;
   // (no ribbon of the road under them: circuits.py _track)
   const top = 0.5;
+  // (a groove after each plank, too steep for the snow to lie in: the planks read
+  // under it too)
+  const groove = 0.11;
+  const face = (
+    x0: number,
+    x1: number,
+    y: number,
+    low: number,
+    color: string
+  ) =>
+    quad(
+      b,
+      [x0, -y, top],
+      [x1, -y, top - low],
+      [x1, y, top - low],
+      [x0, y, top],
+      color
+    );
   for (let k = 0; k < planks; k++) {
     const x0 = -length / 2 + (length * k) / planks;
     const x1 = x0 + length / planks;
     // (each a little shorter or longer than its neighbours: uneven ends)
-    const y = half - (k % 3 === 1 ? 0.9 : 0);
-    quad(
-      b,
-      [x0, -y, top],
-      [x1, -y, top],
-      [x1, y, top],
-      [x0, y, top],
-      HEL_PLANKS[k % HEL_PLANKS.length]
-    );
+    const y = half - (k % 3 === 1 ? 0.9 : k % 5 === 2 ? 0.4 : 0);
+    const shade = HEL_PLANKS[(k * 5 + (k >> 2)) % HEL_PLANKS.length];
+    face(x0, x1 - groove, y, 0, shade);
+    face(x1 - groove, x1, y, 0.33, HEL_GROOVE);
   }
   for (const side of [-1, 1]) {
     // (the deck's edge, the beam under it)
