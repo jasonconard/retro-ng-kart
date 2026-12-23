@@ -5,7 +5,13 @@ import { Racer } from "../models/racer";
 import { AudioService } from "../services/audio.service";
 import { CURB_STEP, RacerService } from "../services/racer.service";
 import { TerrainProvider } from "../terrain/terrain-provider";
-import { HubStreets, STREET_TILE, StreetSet, StreetsInfo } from "./hub-streets";
+import {
+  HubStreets,
+  STREET_TILE,
+  StreetSet,
+  StreetsInfo,
+  markCovers,
+} from "./hub-streets";
 
 /** Un bloc de 96 px, un trou au milieu, un bateau à l'ouest, un tiret dans la rue */
 const INFO: StreetsInfo = {
@@ -159,5 +165,14 @@ describe("un kart sur un trottoir", () => {
     racer.rotation = 90;
     expect(service.gradeAhead(racer)).toBe(0);
     service.terrain = null;
+  });
+});
+
+describe("markCovers", () => {
+  it("finds a start line's white squares on its black band", () => {
+    const band = [3230, 12_440, 90, 72, 8, 2];
+    expect(markCovers(band, 3232, 12_410)).toBe(true);
+    expect(markCovers(band, 3236, 12_410)).toBe(false);
+    expect(markCovers(band, 3232, 12_480)).toBe(false);
   });
 });

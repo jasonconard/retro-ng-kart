@@ -82,6 +82,8 @@ const GUTTER_WIDTH = 1.8;
 /** px : au-dessus du sol : le caniveau, les lignes ; une cour sur son bloc */
 const GUTTER_LIFT = 0.25;
 const MARK_LIFT = 0.4;
+/** ...a mark laid over another (a start line's white squares on its black band) */
+const MARK_OVER = 0.12;
 const COURT_LIFT = 0.15;
 /** px : la face descend sous le sol (aucun jour dessous) */
 const FACE_DEPTH = 1;
@@ -379,6 +381,18 @@ function areaOf(poly: Poly): number {
     sum += p[0] * q[1] - q[0] * p[1];
   }
   return sum / 2;
+}
+
+/** A point (px) within a mark: a rectangle x, y, angle (deg), length, width */
+export function markCovers(
+  [mx, my, angle, length, width]: readonly number[],
+  x: number,
+  y: number
+): boolean {
+  const a = (angle * Math.PI) / 180;
+  const along = (x - mx) * Math.cos(a) + (y - my) * Math.sin(a);
+  const across = (y - my) * Math.cos(a) - (x - mx) * Math.sin(a);
+  return Math.abs(along) <= length / 2 && Math.abs(across) <= width / 2;
 }
 
 /** Des morceaux convexes coupés le long de lignes a x + b y = c */
@@ -692,9 +706,12 @@ export class HubStreets {
     }
     yield;
     // Les lignes
-    const flat = () => MARK_LIFT;
-    for (const [x, y, angle, length, width, color] of this.marksBy.get(key) ??
-      []) {
+    const marks = this.marksBy.get(key) ?? [];
+    for (const [n, mark] of marks.entries()) {
+      const [x, y, angle, length, width, color] = mark;
+      // (its middle on an earlier, larger mark: laid over it)
+      const over = marks.some((under, m) => m < n && markCovers(under, x, y));
+      const flat = () => (over ? MARK_LIFT + MARK_OVER : MARK_LIFT);
       const a = (angle * Math.PI) / 180;
       const ux = Math.cos(a);
       const uy = Math.sin(a);

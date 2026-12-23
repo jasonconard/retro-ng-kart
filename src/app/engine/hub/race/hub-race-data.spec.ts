@@ -310,6 +310,17 @@ describe("the dome (hub-dome)", () => {
     });
   });
 
+  it("has no wall inside a building", () => {
+    const ring = domeRing(square);
+    const flat = () => 0;
+    const whole = domeGeometry(ring, flat).getIndex().count;
+    const box = [-1e6, -1e6, 1e6, 1e6];
+    expect(domeGeometry(ring, flat, [box]).getIndex().count).toBe(0);
+    expect(
+      domeGeometry(ring, flat, [[1e6, 1e6, 2e6, 2e6]]).getIndex().count
+    ).toBe(whole);
+  });
+
   it("stands on the ground, a closed wall leaning in toward its faded top", () => {
     const ring = domeRing(square);
     const heightAt = (x: number, y: number) => x * 0.1 + y * 0.05;

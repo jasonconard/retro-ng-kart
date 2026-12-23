@@ -50,6 +50,7 @@ import type {
 } from "../hub-node-materials";
 import {
   hubFacetNormal,
+  hubFromCamera,
   hubBuildFunctions,
   hubShadowAt,
   hubGlowDecode,
@@ -451,7 +452,7 @@ function litColor(extra: HubLitExtra | undefined, given: F): V4 {
       out.albedo ?? albedo,
       out.glow ?? glow,
       world,
-      hubFacetNormal(world) as unknown as V3,
+      hubFacetNormal(hubFromCamera()) as unknown as V3,
       out.biome ?? biome,
       out.soft ?? float(0),
       out.swept ?? float(0),

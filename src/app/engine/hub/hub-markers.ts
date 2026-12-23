@@ -556,6 +556,12 @@ export class HubMarkers {
    * Each frame: the columns near the camera drawn with the near scene (in front of the
    * ground), the others with the far one; brighter at night, pulsing
    */
+  /**
+   * The sites' columns of light: none during a race (its own, on its start line, was
+   * cut by the ceilings and hid the arch at each lap)
+   */
+  columnsShown = true;
+
   update(
     dt: number,
     cameraX: number,
@@ -579,8 +585,8 @@ export class HubMarkers {
         marker.site.y + cameraY
       );
       const near = distance < nearRange;
-      marker.near.visible = near && distance > BEAM_CLEAR;
-      marker.far.visible = !near;
+      marker.near.visible = this.columnsShown && near && distance > BEAM_CLEAR;
+      marker.far.visible = this.columnsShown && !near;
     }
     for (const column of this.tall) {
       const near =

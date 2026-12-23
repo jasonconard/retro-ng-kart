@@ -47,6 +47,9 @@ export const DOME_PIT_LOOK = { color: 0x1a_22_1d, glow: 0x3c_8a_46 } as const;
 const DOME_RISE = 900;
 const DOME_SINK = 650;
 
+/** A building's wall and what stands along it (px round its box): no dome there */
+const ROOM_MARGIN = 72;
+
 /** The closed outline with its long sides cut every `step` px at most */
 export function domeRing(outline: readonly Point[], step = DOME_STEP): Point[] {
   const ring: Point[] = [];
@@ -69,11 +72,13 @@ export function domeRing(outline: readonly Point[], step = DOME_STEP): Point[] {
 /**
  * The wall's geometry over the ring (map px; the scene's y is the map's -y): at each
  * of its points a column of DOME_PROFILE's rows from the ground there (`heightAt`),
- * its top leaning in toward the ring's middle
+ * its top leaning in toward the ring's middle. Nothing in the `rooms` (boxes, px : x0,
+ * y0, x1, y1): a race inside a building keeps its own walls (l'Usine, le Gala...)
  */
 export function domeGeometry(
   ring: readonly Point[],
-  heightAt: (x: number, y: number) => number
+  heightAt: (x: number, y: number) => number,
+  rooms: readonly (readonly number[])[] = []
 ): BufferGeometry {
   const rows = DOME_PROFILE.length;
   const count = ring.length;
@@ -107,7 +112,18 @@ export function domeGeometry(
     });
   }
   const index: number[] = [];
+  const indoors = (p: Point) =>
+    rooms.some(
+      ([x0, y0, x1, y1]) =>
+        p.x > x0 - ROOM_MARGIN &&
+        p.x < x1 + ROOM_MARGIN &&
+        p.y > y0 - ROOM_MARGIN &&
+        p.y < y1 + ROOM_MARGIN
+    );
   for (let c = 0; c < count; c++) {
+    if (indoors(ring[c]) && indoors(ring[(c + 1) % count])) {
+      continue;
+    }
     for (let r = 0; r < rows - 1; r++) {
       const a = c * rows + r;
       const b = (c + 1) * rows + r;
@@ -143,7 +159,8 @@ export class HubDome {
     outline: readonly Point[],
     heightAt: (x: number, y: number) => number,
     now: number,
-    look: { color: number; glow: number } = DOME_LOOK
+    look: { color: number; glow: number } = DOME_LOOK,
+    rooms: readonly (readonly number[])[] = []
   ) {
     this.since = now;
     this.born = now;
@@ -154,7 +171,10 @@ export class HubDome {
       uGlow: { value: new Color(look.glow) },
     };
     const material = hubNodes()?.dome(uniforms) ?? untranslated(uniforms);
-    this.mesh = new Mesh(domeGeometry(domeRing(outline), heightAt), material);
+    this.mesh = new Mesh(
+      domeGeometry(domeRing(outline), heightAt, rooms),
+      material
+    );
     this.mesh.renderOrder = 20;
     this.mesh.frustumCulled = false;
     parent.add(this.mesh);

@@ -4,6 +4,7 @@ import {
   If,
   Loop,
   abs,
+  cameraPosition,
   cos,
   cross,
   dFdx,
@@ -18,12 +19,15 @@ import {
   max,
   min,
   mix,
+  modelWorldMatrix,
   normalize,
+  positionLocal,
   select,
   sign,
   sin,
   smoothstep,
   step,
+  varying,
   vec2,
   vec3,
   vec4,
@@ -179,8 +183,22 @@ export const hubRoll = Fn(([p, a]: [V3, F]) => {
 });
 
 /**
+ * The position from the camera (px, the world's axes), worked out per vertex: what a
+ * facet's normal is derived from. The world position itself (up to 28 000 px from the
+ * origin) steps by 0.002 px in 32 bits: near the camera, as much as a pixel's own
+ * step, its derivatives were noise (whole facets speckled where the light bands turn)
+ */
+export const hubFromCamera = (): V3 =>
+  varying(
+    modelWorldMatrix
+      .mul(vec4(positionLocal, 1))
+      .xyz.sub(cameraPosition) as never,
+    "vHubFromCamera"
+  ) as unknown as V3;
+
+/**
  * litByHub (fragment): a facet's normal from the screen-space derivatives of its
- * world position (the low-poly look, no normals stored). Fragment stage only
+ * position (hubFromCamera; the low-poly look, no normals stored). Fragment stage only
  */
 export const hubFacetNormal = Fn(([world]: [V3]) =>
   normalize(cross(dFdx(world), dFdy(world)))

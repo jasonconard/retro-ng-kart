@@ -18,7 +18,6 @@ import {
   max,
   min,
   mix,
-  normalize,
   positionGeometry,
   select,
   sign,
@@ -60,6 +59,7 @@ import {
   HUB_MATERIALS,
   MATERIAL,
 } from "../hub-materials";
+import { hubFacetNormal, hubFromCamera } from "./hub-functions.tsl";
 import type { HubLitAlbedoIn, HubLitExtra } from "../hub-node-materials";
 import { FAR_WATER } from "../hub-water";
 import { NO_BIOME } from "../island";
@@ -282,9 +282,7 @@ function groundAlbedo(mode: HubGroundMode, input: HubLitAlbedoIn) {
         )
         .toVar()) as unknown as V4;
   // (the facet's normal from the derivatives: before any branch)
-  const gN = normalize(
-    cross(dFdx(world), dFdy(world))
-  ).toVar() as unknown as V3;
+  const gN = hubFacetNormal(hubFromCamera()).toVar() as unknown as V3;
   const gFoot = (far ? float(0) : length(fwidth(gP)).toVar()) as unknown as F;
   const gG = (far
     ? vec4(0.5)

@@ -4852,6 +4852,7 @@ export class HubService implements HubDebugHost {
         camera.y
       );
     }
+    this.markers.columnsShown = this.race === null;
     this.markers.update(dt, camera.x, camera.y, this.hole, sky.night);
     if (this.player) {
       this.challengeStarts?.update(
@@ -7057,7 +7058,8 @@ export class HubService implements HubDebugHost {
             course.dome,
             (x, y) => island.heightAt(x, y),
             now,
-            pit ? DOME_PIT_LOOK : DOME_LOOK
+            pit ? DOME_PIT_LOOK : DOME_LOOK,
+            island.info.halls ?? []
           );
       this.magnets = new Magnets(scene);
       void this.warm(this.raceAdded(scene, before));

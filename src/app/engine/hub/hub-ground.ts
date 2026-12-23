@@ -145,7 +145,7 @@ const LOOKS: Record<string, Partial<GroundLook>> = {
     rock: [0.55, 0.53, 0.55],
   },
   meadow: {
-    dry: [1.18, 1.05, 0.62],
+    dry: [1.08, 1.02, 0.78],
     lush: [0.78, 0.88, 0.72],
     patches: 1,
     grain: 0.1,
@@ -190,9 +190,10 @@ const LOOKS: Record<string, Partial<GroundLook>> = {
     rock: [0.5, 0.47, 0.44],
     strata: 0.1,
   },
+  // (never pure white: lit, the relief's bands would all be cut at the brightest)
   snow: {
-    dry: [1, 1, 1],
-    lush: [0.84, 0.9, 1.0],
+    dry: [0.86, 0.9, 0.95],
+    lush: [0.7, 0.79, 0.92],
     patches: 0.8,
     grain: 0.03,
     rock: [0.45, 0.46, 0.5],
