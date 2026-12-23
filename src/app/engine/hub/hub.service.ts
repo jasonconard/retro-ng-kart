@@ -5551,7 +5551,8 @@ export class HubService implements HubDebugHost {
         (id) => multi.colorOf(id),
         (id, at) => multi.emoteOf(id, at),
         kart3dLookOf,
-        () => this.driftFx
+        () => this.driftFx,
+        (x, y) => this.terrain?.isSea(x, y) ?? false
       );
     }
     const others = multi.others();
