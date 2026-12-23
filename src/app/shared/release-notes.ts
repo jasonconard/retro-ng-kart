@@ -15,6 +15,18 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.64",
+    date: "2026-12-23",
+    notes: [
+      "La ville prend vie : des trottoirs en relief, des rues nettes, seize sortes de commerces, et des voitures et des bus qui s'arrêtent aux feux.",
+      "Le kart est plus grand, et les habitants, les animaux et les bâtiments sont à la même échelle que lui. La caméra a reculé pour bien voir la route.",
+      "Les routes changent selon le lieu : chemins de terre creusés, routes empierrées, pavés dans les villages, asphalte près de la ville. Presque toutes les maisons ont leur chemin.",
+      "La nuit, des lanternes, des torches et des balises éclairent les routes, et les phares du kart portent plus loin.",
+      "Circuits : une Usine de robots redécorée, des virages mieux signalés à Lava Works, Neon Harbour et Frost Peak, de vraies balustrades à la Patinoire Glacier et trois planches de vitesse à la Station orbitale.",
+      "Les prairies, la neige et les pentes des montagnes sont plus belles, et la caméra ne traverse plus les murs quand on s'arrête dos à eux.",
+    ],
+  },
+  {
     version: "0.1.63",
     date: "2026-12-22",
     notes: [
