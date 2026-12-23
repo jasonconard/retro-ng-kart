@@ -649,6 +649,8 @@ CIRCUITS = [
         # wider than its square (the void round the tower and « La Façade »'s road down
         # its south face, rooftop_arena_map.py): its middle `square` px only laid
         # (its corner x0, y0: the map's)
+        # (no snow lying on a city's roof, whatever the biome under it)
+        "swept": True,
         "id": "rooftop-arena",
         "x0": 4416, "y0": 9760, "turns": 1, "square": 768,
         "road_half": 26,
@@ -1102,6 +1104,8 @@ ZONE_STEP = 6.0
 #: chevrons, the dimmer line where the road curls, its curbs' blocks (dark, neon; px
 #: along), the chevrons' spacing (px), the paint eased in over this far at its ends (px)
 ZONE_ROAD = [(30, 38, 66), (34, 44, 74), (38, 48, 80), (42, 54, 88)]
+#: The circuits whose own map has the sections painted (no `anti_gravity` of their own)
+SMOOTH_NEON = ("tina",)
 ZONE_NEON = (56, 232, 255)
 ZONE_NEON_DIM = (40, 120, 170)
 ZONE_KERB = [(20, 26, 48), (56, 232, 255)]
@@ -1378,6 +1382,30 @@ KERB_REACH = 150
 KERB_BAND = (39, 50)
 KERB_BLOCK = 12
 KERB_COLORS = [(74, 150, 58), (240, 230, 196)]
+
+
+#: The neon's edges smoothed (_ease_neon): how far a pixel is from their colours, the
+#: blur of their stairs (px), the sharpness left
+EASE_NEAR, EASE_BLUR, EASE_SHARP = 12, 1.1, 1.9
+
+
+def _ease_neon(rgba):
+    """The anti-gravity sections' neon lines, chevrons and curbs, drawn in 2 px pixels:
+    their stairs eased into smooth edges (the decal is then read `smooth`, `crisp`);
+    under them, the nearest ground's colour"""
+    out = rgba[..., :3].astype(float)
+    masks = [(np.abs(rgba[..., :3].astype(int) - c).sum(axis=2) < EASE_NEAR) &
+             (rgba[..., 3] > 0) for c in (ZONE_KERB[0], ZONE_NEON_DIM, ZONE_NEON)]
+    marks = np.any(masks, axis=0)
+    if not marks.any():
+        return rgba
+    _, (jj, ii) = ndimage.distance_transform_edt(marks, return_indices=True)
+    out = out[jj, ii]
+    for mask, color in zip(masks, (ZONE_KERB[0], ZONE_NEON_DIM, ZONE_NEON)):
+        soft = ndimage.gaussian_filter(mask.astype(float), EASE_BLUR)
+        k = np.clip((soft - 0.5) * EASE_SHARP + 0.5, 0, 1)[..., None]
+        out = out * (1 - k) + np.array(color, float) * k
+    return np.dstack([np.round(out).astype(np.uint8), rgba[..., 3]])
 
 
 def _paint_kerbs(rgba, spec):
@@ -1747,6 +1775,10 @@ def decal_image(spec, roads=(), seed=0):
                 rgba[zone_rock(zone, xx, yy, reach), 3] = 0
     if spec.get("kerbs"):
         rgba = _paint_kerbs(rgba, spec)
+    neon = "crater" not in spec and bool(spec.get("anti_gravity") or
+                                         cid in SMOOTH_NEON)
+    if neon:
+        rgba = _ease_neon(rgba)
     rgba = np.rot90(rgba, k=-spec["turns"])
     if spec.get("hills", {}).get("dig"):
         # (its dug track's banks: their earth flank, the soil at their foot)
@@ -1764,6 +1796,9 @@ def decal_image(spec, roads=(), seed=0):
         rgba = _erase_red(np.ascontiguousarray(rgba), spec["erase_red"])
     entry = {"x": spec["x0"], "y": spec["y0"], "size": rgba.shape[0],
              "fade": DECAL_FADE}
+    if neon:
+        # (its neon lines read between their texels: hub-decals.ts)
+        entry["smooth"] = entry["crisp"] = True
     if spec.get("bare"):
         # (no wild grass on its ground: hub-grass.ts)
         entry["bare"] = True

@@ -443,6 +443,36 @@ def _ease(hq, unit, attrs, circuit, cell, pts, half):
     return int((np.abs(moved) > 0.05).sum())
 
 
+def settle(hq, unit, attrs, circuit, cell, out, props, prop_types):
+    """Des chemins [(points, demi-largeur, revêtement)] posés : le sol lissé dessous, les
+    plantes et les clôtures dessus ôtées. Rend (décors, hq, points lissés, plantes ôtées,
+    sections ouvertes)"""
+    hq = hq.copy()
+    moved = sum(_ease(hq, unit, attrs, circuit, cell, pts, half) for pts, half, _ in out)
+    level = hq * unit
+    even_roads(level, attrs, cell, [p.tolist() for p, _, _ in out],
+               [half for _, half, _ in out], ["trail"] * len(out), props, prop_types,
+               circuit | ((attrs & A_ROAD) > 0))
+    hq = np.round(level / unit).astype(hq.dtype)
+    segs = _segments([p for p, _, _ in out], [half for _, half, _ in out], lambda _: True)
+    kept, cleared, gates = [], 0, 0
+    small = {"flowers": 3, "grass": 3, "bush": 5, "pebbles": 2, "fern": 3}
+    for p in props:
+        kind = prop_types[p[0]]
+        if kind in OPENABLE or kind in SOFT:
+            k = PROP_SCALE * p[3] / 100
+            d = _edge(segs, p[1], p[2]) if len(segs) else np.inf
+            if kind in OPENABLE:
+                if d < RAILS[kind][0] * k * 0.55:
+                    gates += 1
+                    continue
+            elif d < 1 + max(SOFT[kind], small.get(kind, 0)) * k:
+                cleared += 1
+                continue
+        kept.append(p)
+    return kept, hq, moved, cleared, gates
+
+
 def build(fin, hq, attrs, biomes, props, prop_types, names, roads, halves, styles, cell,
           unit, seed):
     """Les chemins des maisons. Rend {"props", "ways": [(points px, demi-largeur,
@@ -612,28 +642,8 @@ def build(fin, hq, attrs, biomes, props, prop_types, names, roads, halves, style
                 out.append((pts, broad, surface))
 
     # Le sol dessous, les plantes et les clôtures dessus
-    moved = sum(_ease(hq, unit, attrs, circuit, cell, pts, half) for pts, half, _ in out)
-    level = hq * unit
-    even_roads(level, attrs, cell, [p.tolist() for p, _, _ in out],
-               [half for _, half, _ in out], ["trail"] * len(out), props, prop_types,
-               circuit | ((attrs & A_ROAD) > 0))
-    hq = np.round(level / unit).astype(hq.dtype)
-    segs = _segments([p for p, _, _ in out], [half for _, half, _ in out], lambda _: True)
-    kept, cleared, gates = [], 0, 0
-    small = {"flowers": 3, "grass": 3, "bush": 5, "pebbles": 2, "fern": 3}
-    for p in props:
-        kind = prop_types[p[0]]
-        if kind in OPENABLE or kind in SOFT:
-            k = PROP_SCALE * p[3] / 100
-            d = _edge(segs, p[1], p[2]) if len(segs) else np.inf
-            if kind in OPENABLE:
-                if d < RAILS[kind][0] * k * 0.55:
-                    gates += 1
-                    continue
-            elif d < 1 + max(SOFT[kind], small.get(kind, 0)) * k:
-                cleared += 1
-                continue
-        kept.append(p)
+    kept, hq, moved, cleared, gates = settle(hq, unit, attrs, circuit, cell, out, props,
+                                             prop_types)
     print("chemins des maisons: %d portes, %d chemins (%s), %.1f km; %d plantes ôtées, "
           "%d sections de clôture ouvertes, %d points du sol lissés; sans chemin: %s ; raides: %s" % (
               len(lived), len(out),
