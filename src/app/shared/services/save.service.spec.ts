@@ -14,6 +14,7 @@ import {
   finishedPrelude,
 } from "../../engine/hub/prelude/prelude-catalog";
 import { BOSSES } from "../../engine/hub/boss/boss-catalog";
+import { IsletService } from "../../engine/hub/islets/islet.service";
 import { ABILITIES } from "../../engine/hub/progression/abilities";
 
 describe("SaveService (Options › Données)", () => {
@@ -51,6 +52,7 @@ describe("SaveService (Options › Données)", () => {
     expect(save.ghosts).toEqual({});
     expect(save.progression).toEqual({ exchanged: [] });
     expect(save.abilities).toEqual([]);
+    expect(save.islets).toEqual([]);
     // (relu tel quel : JSON)
     expect(JSON.parse(JSON.stringify(save)).prelude.version).toBe(1);
   });
@@ -65,6 +67,7 @@ describe("SaveService (Options › Données)", () => {
       bosses: { beaten: [boss], best: { [boss]: 61_000 }, announced: [boss] },
       ghosts: { "trial-ville": "abc" },
       abilities: [ability, "inconnue"],
+      islets: ["coffre", "inconnu"],
     };
     expect(saves.importData(JSON.parse(JSON.stringify(file)))).toBe(true);
     TestBed.tick();
@@ -80,6 +83,9 @@ describe("SaveService (Options › Données)", () => {
     expect(TestBed.inject(BossService).beaten()).toEqual([boss]);
     expect(TestBed.inject(ChallengeService).hasGhost("trial-ville")).toBe(true);
     expect(TestBed.inject(AbilityService).owned()).toEqual([ability]);
+    expect(TestBed.inject(IsletService).found()).toEqual(["coffre"]);
+    saves.reset("challenges");
+    expect(TestBed.inject(IsletService).count()).toBe(1);
     // (la sortie de la cuvette : pas de retour forcé, le prélude est fini)
     expect(hub["teleport"]).not.toHaveBeenCalled();
   });

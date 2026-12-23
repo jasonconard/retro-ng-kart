@@ -3,6 +3,9 @@ import { CARNET_REGIONS, CarnetRegionId } from "../carnet/carnet-catalog";
 import { ChallengeService } from "../challenges/challenge.service";
 import { BossService } from "../boss/boss.service";
 import { HubService } from "../hub.service";
+import { I18nService } from "../../../shared/i18n/i18n.service";
+import { ISLET_SECRETS } from "../islets/islets";
+import { IsletService } from "../islets/islet.service";
 import { bossChallenges } from "../boss/boss-catalog";
 import { THEME_COURSES } from "../challenges/theme-courses";
 import { addHubDebug } from "../hub-debug-views";
@@ -15,6 +18,13 @@ import {
   sealBalance,
   sealsEarned,
 } from "./progression";
+
+const ISLET_SUCCESS = {
+  oeil: "hud.islet.oeil",
+  coffre: "hud.islet.coffre",
+  lumiere: "hud.islet.lumiere",
+  rebond: "hud.islet.rebond",
+} as const;
 
 export const PROGRESSION_STORAGE_KEY = "retro-ng-kart.progression.v1";
 
@@ -41,10 +51,17 @@ export class ProgressionService {
   private readonly challenges = inject(ChallengeService);
   private readonly bosses = inject(BossService);
   private readonly hub = inject(HubService);
+  private readonly islets = inject(IsletService);
+  private readonly i18n = inject(I18nService);
   private readonly save = signal<ProgressionSave>(ProgressionService.load());
 
   readonly seals = computed(() =>
-    sealsEarned(this.challenges.medals(), this.bosses.beaten().length)
+    sealsEarned(
+      this.challenges.medals(),
+      this.bosses.beaten().length,
+      0,
+      this.islets.count()
+    )
   );
   readonly balance = computed(() =>
     sealBalance(this.seals(), this.save().exchanged)
@@ -70,6 +87,13 @@ export class ProgressionService {
   private before: number | null = null;
 
   constructor() {
+    // (un secret d'îlot, la première fois : ses pièces, son succès ; ses sceaux ci-dessus)
+    this.hub.onIsletSecret = (secret) => {
+      const info = ISLET_SECRETS.find((one) => one.id === secret);
+      if (info) {
+        this.challenges.award(this.i18n.t(ISLET_SUCCESS[secret]), info.coins);
+      }
+    };
     effect(() => {
       localStorage.setItem(
         PROGRESSION_STORAGE_KEY,

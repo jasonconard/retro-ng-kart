@@ -2,6 +2,8 @@ import { TerrainProvider } from "../terrain/terrain-provider";
 import { PLATFORM_HEADROOM, PlatformFloor, PlatformSet } from "./hub-platforms";
 import { isCaveBat } from "./hub-wildlife";
 import type { Island, IslandProp } from "./island";
+import type { IsletGround, IsletSpot } from "./islets/islets";
+import { lighthouseDecks } from "./islets/islets";
 
 /**
  * The island's tunnels (tools/hub/tunnels.py): the relief is a height field, one
@@ -183,6 +185,9 @@ export function propGround(island: Island, prop: IslandProp): number {
   return island.heightAt(prop.x, prop.y);
 }
 
+/** The islets' ground's speed factor (sand, moss, old planks) */
+const ISLET_GROUND = 0.95;
+
 /** A flood this high over the ground (px) is as deep as the island's deep water */
 const FLOOD_FULL = 4;
 
@@ -205,6 +210,11 @@ export class TunnelTerrain implements TerrainProvider {
    * arena flooding (boss/swamp-flood.ts). The karts lent the floats ride it
    */
   flood: ((x: number, y: number) => number) | null = null;
+  /**
+   * The secret islets' grounds over the sea (islets/islets.ts; null: none): in place
+   * of the island's there, the platforms on them over it
+   */
+  islets: IsletGround | null = null;
   /** The `open` tunnels: their floor for any kart in their band */
   private readonly open: readonly IslandTunnel[];
   /**
@@ -223,9 +233,18 @@ export class TunnelTerrain implements TerrainProvider {
     this.open = (island.info.tunnels ?? []).filter((tunnel) => tunnel.open);
     const platforms = island.info.platforms ?? [];
     const decks = island.info.decks ?? [];
+    // (the islets' own, the lighthouse's ramp and gallery: after the island's, whose
+    // indices stay)
+    const own =
+      island.info.id === "island1"
+        ? lighthouseDecks()
+        : { decks: [], platforms: [] };
     this.platforms =
-      platforms.length + decks.length > 0
-        ? new PlatformSet(platforms, decks)
+      platforms.length + decks.length + own.decks.length > 0
+        ? new PlatformSet(
+            [...platforms, ...own.platforms],
+            [...decks, ...own.decks]
+          )
         : null;
   }
 
@@ -236,7 +255,17 @@ export class TunnelTerrain implements TerrainProvider {
    */
   private perched(x: number, y: number): PlatformFloor | null {
     const floor = this.platforms?.floor(x, y, this.level) ?? null;
-    return floor && floor.h >= this.island.groundHeight(x, y) ? floor : null;
+    return floor && floor.h >= this.groundHeight(x, y) ? floor : null;
+  }
+
+  /** An islet's ground at (x, y), at the height attended (null: none, the sea) */
+  private islet(x: number, y: number): IsletSpot | null {
+    return this.islets?.at(x, y, this.level) ?? null;
+  }
+
+  /** The island's ground, or an islet's over the sea */
+  private groundHeight(x: number, y: number): number {
+    return this.islet(x, y)?.h ?? this.island.groundHeight(x, y);
   }
 
   /** On the overlay's ground at (x, y), at the height attended (a climbing lane's) */
@@ -568,6 +597,7 @@ export class TunnelTerrain implements TerrainProvider {
     return (
       !this.overlaid(x, y) &&
       !this.within(x, y) &&
+      !this.islet(x, y) &&
       this.platformGround(x, y) === this.island.ground(x, y) &&
       this.island.passOver(x, y, h)
     );
@@ -657,6 +687,10 @@ export class TunnelTerrain implements TerrainProvider {
     if (on) {
       return on.rim ? 0 : this.island.info.roadGround;
     }
+    const islet = this.islet(x, y);
+    if (islet) {
+      return islet.wall ? 0 : ISLET_GROUND;
+    }
     // (under a deck: its piers)
     if (platforms.pier(x, y, this.level)) {
       return 0;
@@ -679,7 +713,8 @@ export class TunnelTerrain implements TerrainProvider {
     return (
       this.within(x, y) !== null ||
       this.overlaid(x, y) ||
-      this.perched(x, y) !== null
+      this.perched(x, y) !== null ||
+      this.islet(x, y) !== null
     );
   }
 
@@ -719,7 +754,7 @@ export class TunnelTerrain implements TerrainProvider {
     if (at) {
       return tunnelFloor(at[0], at[1].t, at[1].length);
     }
-    const dry = this.island.groundHeight(x, y);
+    const dry = this.groundHeight(x, y);
     const water = this.flood?.(x, y) ?? Number.NaN;
     const ground = water > dry ? water : dry;
     const floor = this.platforms?.floor(x, y, this.level);

@@ -320,6 +320,11 @@ import { WukongView } from "./boss/wukong-view";
 import { Bourbeux, BourbeuxEvents } from "./boss/bourbeux";
 import { BourbeuxView } from "./boss/bourbeux-view";
 import type { SwampFlood } from "./boss/swamp-flood";
+import { EYE_WAIT, IsletGround, IsletSecret, secretAt } from "./islets/islets";
+import { FISHERMAN, isletNpcs } from "./islets/islet-folk";
+import { IsletsView } from "./islets/islets-view";
+import { IsletService } from "./islets/islet.service";
+import { playIsletSound } from "./islets/islet-sounds";
 import { playSlimeSound, SlimeSoundKind } from "./boss/bourbeux-sounds";
 import { playJumpCue } from "./boss/jump-cue";
 import { SerpentSoundKind, playSerpentSound } from "./boss/serpent-sounds";
@@ -779,6 +784,11 @@ export class HubService implements HubDebugHost {
   readonly clock = inject(HubClockService);
   /** The kart's abilities: lent for a race that needs one, taken back after it */
   private readonly abilities = inject(AbilityService);
+  private readonly isletSecrets = inject(IsletService);
+  /** The secret islets out at sea (islets/): drawn, and their one-time finds told */
+  private isletsView: IsletsView | null = null;
+  private stillFrom = 0;
+  onIsletSecret: ((secret: IsletSecret) => void) | null = null;
   /** The zones whose relay is open (progression.service.ts): their crystal lit */
   private openRelays: ReadonlySet<string> = new Set();
   /**
@@ -1376,6 +1386,17 @@ export class HubService implements HubDebugHost {
         ...challengeRamps(),
       ];
       this.terrain = new TunnelTerrain(island);
+      // (the secret islets, out at sea: grounds of the game's own)
+      this.terrain.islets =
+        island.info.id === "island1"
+          ? new IsletGround((x, y) => this.water?.rideHeight(x, y) ?? SEA_LEVEL)
+          : null;
+      if (this.terrain.islets) {
+        this.terrain.islets.folkGround = island.groundHeight(
+          FISHERMAN.x,
+          FISHERMAN.y
+        );
+      }
       // (the prelude's door shut until its guardian is beaten)
       this.syncPreludeGate();
       // (back from a race in a tunnel: on its floor, not on the mountain over it)
@@ -2180,6 +2201,8 @@ export class HubService implements HubDebugHost {
     this.airship = null;
     this.rareFox?.dispose();
     this.rareFox = null;
+    this.isletsView?.dispose();
+    this.isletsView = null;
     this.mist?.dispose();
     this.mist = null;
     this.wadeLine = null;
@@ -2524,6 +2547,15 @@ export class HubService implements HubDebugHost {
       { half: profile.waveHalf, cell: profile.waveCell }
     );
     this.chunks.waterMaterial = this.water.material;
+    if (island.info.id === "island1") {
+      this.isletsView = new IsletsView(
+        scene,
+        farScene,
+        far * LANDMARK_NEAR_REACH,
+        (secret) => this.isletSecrets.has(secret),
+        (x, y) => island.groundHeight(x, y)
+      );
+    }
 
     // The sky of the hour: a dome following the camera, the sun, the moon, the stars
     this.sky = new HubSky(FAR_VIEW * 0.9);
@@ -2629,6 +2661,9 @@ export class HubService implements HubDebugHost {
     const player = this.player;
     this.ticks++;
     this.water?.tick(1 / 60);
+    if (this.terrain?.islets) {
+      this.terrain.islets.time += PHYSICS_STEP;
+    }
     if (this.race) {
       // (in a race, an arena, a boss's: only if its course lends it, to all)
       this.floodArena(this.race);
@@ -2712,6 +2747,7 @@ export class HubService implements HubDebugHost {
       }
     });
     this.trafficContact(player, now);
+    this.isletFinds(player, now);
     // Across a climbing lane's seam: moved on the map, drawn where it was
     // (into a lane only going its way: not driving past its foot)
     let jump = walls?.seam(
@@ -3121,7 +3157,7 @@ export class HubService implements HubDebugHost {
    * turned toward it (hubDebug.npc("brumaire")); its ids when unknown
    */
   async debugNpc(id: string): Promise<string> {
-    const npcs = this.island?.info.npcs ?? [];
+    const npcs = [...(this.island?.info.npcs ?? []), ...isletNpcs()];
     const npc = npcs.find((one) => one.id === id);
     if (!npc || !this.player) {
       return `PNJ inconnu : ${npcs.map((one) => one.id).join(", ")}`;
@@ -3587,9 +3623,69 @@ export class HubService implements HubDebugHost {
       }
       racer.trick = false;
     }
+    this.isletBounce(racer);
     this.throughRings(racer, now);
     if (this.shipPads?.tick(racer) || this.stationPads?.tick(racer)) {
       this.padBoost(racer);
+    }
+  }
+
+  /** On one of the atoll's mushrooms: thrown up, never left at a stand on it */
+  private isletBounce(racer: Racer) {
+    const launch = racer.airborne
+      ? 0
+      : (this.terrain?.islets?.launchAt(
+          racer.x,
+          racer.y,
+          racer.h,
+          Math.max(racer.speed, 0.8)
+        ) ?? 0);
+    if (!launch) {
+      return;
+    }
+    racer.airborne = true;
+    racer.airTicks = 0;
+    racer.vz = launch;
+    racer.accelerationLevel = Math.max(
+      racer.accelerationLevel,
+      this.drivers.getCarMaxSpeed(racer) * 0.6
+    );
+    this.isletsView?.bounced(racer.x, racer.y);
+    if (racer === this.player && !this.silent) {
+      this.audio.synth((ctx, out) => playIsletSound(ctx, out, "bounce"));
+    }
+  }
+
+  /** The secret islets' finds, in a free ride: told once, their show each time */
+  private isletFinds(player: Racer, now: number) {
+    if (!this.terrain?.islets) {
+      return;
+    }
+    const secret = secretAt(player.x, player.y, player.h, player.speed);
+    if (secret === "oeil") {
+      this.stillFrom ||= now;
+      if (now - this.stillFrom < EYE_WAIT || this.isletsView?.awake) {
+        return;
+      }
+    } else {
+      this.stillFrom = 0;
+    }
+    if (!secret) {
+      return;
+    }
+    const first = this.isletSecrets.find(secret);
+    if (!first && secret !== "oeil") {
+      return;
+    }
+    this.isletsView?.play(secret);
+    if (!this.silent && secret !== "rebond") {
+      const kind = (
+        { oeil: "eye", coffre: "chest", lumiere: "light" } as const
+      )[secret];
+      this.audio.synth((ctx, out) => playIsletSound(ctx, out, kind));
+    }
+    if (first) {
+      this.onIsletSecret?.(secret);
     }
   }
 
@@ -4237,6 +4333,7 @@ export class HubService implements HubDebugHost {
           ...themeNpcs(),
           ...schoolNpcs(),
           ...villageNpcs(),
+          ...(island.info.id === "island1" ? isletNpcs() : []),
         ],
         (npc) => this.prelude?.lines(npc.id) ?? null
       );
@@ -4380,6 +4477,16 @@ export class HubService implements HubDebugHost {
       ground,
       (this.lamps?.level ?? 0) > 0
     );
+    if (this.camera) {
+      this.isletsView?.render(
+        Math.min(0.1, delta / 1000),
+        this.terrain.islets?.time ?? 0,
+        this.skyState.night,
+        this.camera.position.x,
+        -this.camera.position.y,
+        player
+      );
+    }
     if (this.rareFox) {
       const shrine = this.weather?.biomeNow[this.rareFoxBiome];
       this.rareFox.update(

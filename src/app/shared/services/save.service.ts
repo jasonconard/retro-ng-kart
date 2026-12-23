@@ -6,6 +6,7 @@ import { SettingsService } from "./settings.service";
 import { ChallengeService } from "../../engine/hub/challenges/challenge.service";
 import { ProgressionService } from "../../engine/hub/progression/progression.service";
 import { AbilityService } from "../../engine/hub/progression/ability.service";
+import { IsletService } from "../../engine/hub/islets/islet.service";
 import type { AbilityId } from "../../engine/hub/progression/abilities";
 import { WeaponSchoolService } from "../../engine/hub/school/weapon-school.service";
 import { BossService } from "../../engine/hub/boss/boss.service";
@@ -32,6 +33,7 @@ export class SaveService {
   private readonly challenges = inject(ChallengeService);
   private readonly progression = inject(ProgressionService);
   private readonly abilities = inject(AbilityService);
+  private readonly islets = inject(IsletService);
   private readonly school = inject(WeaponSchoolService);
   private readonly bosses = inject(BossService);
   private readonly prelude = inject(PreludeService);
@@ -55,6 +57,8 @@ export class SaveService {
       // (étape 2 des défis : les échanges de sceaux, les capacités gagnées)
       progression: this.progression.snapshot(),
       abilities: this.abilities.owned(),
+      // (les secrets des îlots)
+      islets: this.islets.found(),
       // (étape 3 : les permis d'armes donnés d'ailleurs, le prélude ; les médailles
       // des examens sont dans `challenges`)
       school: this.school.snapshot(),
@@ -117,6 +121,9 @@ export class SaveService {
           this.abilities.grant(id);
         }
       }
+      if (save["islets"]) {
+        this.islets.import(save["islets"]);
+      }
       if (save["school"]) {
         this.school.import(save["school"]);
       }
@@ -142,6 +149,7 @@ export class SaveService {
     if (target === "all") {
       this.carnet.reset();
       this.abilities.reset();
+      this.islets.reset();
       this.school.reset();
       this.bosses.reset();
       // (a new game: the prelude again, the kart in its basin)

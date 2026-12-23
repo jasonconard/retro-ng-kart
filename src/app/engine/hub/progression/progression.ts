@@ -28,19 +28,27 @@ export const SEALS = {
   medal: [0, 1, 2, 3] as const,
   boss: 5,
   rare: 2,
+  /** Un secret d'îlot (islets/islets.ts) */
+  islet: 2,
 };
 
 /** Les sceaux d'un ensemble de médailles (0 à 3 chacune) et de boss battus */
 export function sealsEarned(
   medals: Readonly<Record<string, number>>,
   bossesBeaten: number,
-  raresFound = 0
+  raresFound = 0,
+  isletsFound = 0
 ): number {
   let seals = 0;
   for (const medal of Object.values(medals)) {
     seals += SEALS.medal[Math.max(0, Math.min(3, medal))] ?? 0;
   }
-  return seals + SEALS.boss * bossesBeaten + SEALS.rare * raresFound;
+  return (
+    seals +
+    SEALS.boss * bossesBeaten +
+    SEALS.rare * raresFound +
+    SEALS.islet * isletsFound
+  );
 }
 
 /** Ce qu'ouvre un palier de sceaux */

@@ -1138,6 +1138,48 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     ],
     radius: S,
   },
+  // (les quatre îlots secrets, au large : le kart amphibie seul y va, aucun n'est sur
+  // la carte ; islets/islets.ts)
+  {
+    id: "ilot-tortue",
+    name: "L'îlot qui respire",
+    region: "cote",
+    biome: "beach",
+    description:
+      "Un dos rond, un palmier, un peu de sable. Il se soulève doucement, puis redescend. Arrête-toi devant et attends : elle ouvrira peut-être un œil.",
+    points: [p(6976, 21_700)],
+    radius: M,
+  },
+  {
+    id: "ilot-galion",
+    name: "L'épave du galion",
+    region: "cote",
+    biome: "beach",
+    description:
+      "Sa proue s'est ouverte sur le récif : on y entre à flot, on roule dans la cale, on ressort par la brèche. Personne n'a jamais retrouvé le coffre.",
+    points: [p(1900, 17_800)],
+    radius: M,
+  },
+  {
+    id: "ilot-phare",
+    name: "Le phare éteint",
+    region: "cote",
+    biome: "beach",
+    description:
+      "Une rampe s'enroule autour de sa tour jusqu'à la lampe. Elle ne brille plus depuis longtemps. Il suffirait que quelqu'un monte.",
+    points: [p(27_200, 4100)],
+    radius: M,
+  },
+  {
+    id: "ilot-atoll",
+    name: "L'atoll aux champignons",
+    region: "cote",
+    biome: "beach",
+    description:
+      "Un anneau de sable, un lagon, et des champignons qui te renvoient au ciel. Du plus grand, au milieu, on voit toute l'île.",
+    points: [p(20_560, 21_900)],
+    radius: M,
+  },
 ];
 
 // ---- The wildlife ----
