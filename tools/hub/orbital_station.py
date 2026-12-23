@@ -301,6 +301,9 @@ def station(line):
         "plaza": [round(px0, 1), round(py0, 1), round(px1, 1), round(py1, 1)],
         "teleporter": [round(tx, 1), round(ty, 1), Z0, TELEPORTER_R],
         "arrival": [round(ax, 1), round(ay, 1), Z0],
+        # (peintes au sol : la ligne de départ (x, y, demi-largeur), la grille)
+        "start": [*(round(c, 1) for c in start_line()), PLAZA_HALF - 4.0],
+        "grid": [[round(x, 1), round(y, 1)] for x, y in grid_places()],
         # (les repères du décor : le tube, la tour de la spirale, la roue)
         "tube": [*at("tube_in"), *at("tube_out")],
         "tower": [*[round(v, 1) for v in P(1380.0, 1150.0)], 90.0],

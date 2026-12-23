@@ -87,6 +87,12 @@ interface GroundLook {
   /** The cracks darker (0..1: the crystal waste's dark rock, black cracks) */
   deep: number;
   /**
+   * Les pentes nues d'un sommet habillées par taches (0..1, un sol sans croûte
+   * craquelée) : herbe rase dans les replats, éboulis gris sur les pentes, névés en
+   * altitude
+   */
+  slopes: number;
+  /**
    * Le sol calmé du style dessiné (étape 3c, 0..1) : sa part quand le style est
    * allumé (des aplats, de grandes taches, quelques motifs ; hub-ground.tsl.ts)
    */
@@ -118,6 +124,7 @@ const NEUTRAL: GroundLook = {
   cracks: 0,
   bands: 0,
   deep: 0,
+  slopes: 0,
   calm: 1,
 };
 
@@ -181,6 +188,7 @@ const LOOKS: Record<string, Partial<GroundLook>> = {
     rock: [0.45, 0.46, 0.46],
   },
   rock: {
+    slopes: 1,
     dry: [1.08, 1.05, 1.0],
     lush: [0.85, 0.86, 0.88],
     patches: 0.8,
@@ -331,6 +339,7 @@ const LOOKS: Record<string, Partial<GroundLook>> = {
   // rousses (bouleaux nains, mousses d'automne) et vert olive, des plaques de neige
   // claires semées (ses taches), des pierres grises
   tundra: {
+    slopes: 0.8,
     dry: [1.08, 0.96, 0.84],
     lush: [0.8, 0.86, 0.76],
     patches: 1,
@@ -396,7 +405,7 @@ export const HUB_GROUND = {
   uGroundRock: { value: slots(() => new Vector4(0.5, 0.5, 0.5, 0)) },
   /**
    * Cracks, bands (under 0: on the rock alone), le calme du style dessiné (3c), the
-   * cracks' darkness
+   * cracks' darkness (sous 0 : les taches des pentes nues, `slopes`)
    */
   uGroundQ: { value: slots(() => new Vector4(0, 0, 0, 0)) },
   /** The biomes' own colors (linear): a join's other side */
@@ -444,7 +453,7 @@ export function setHubGroundBiomes(biomes: IslandBiome[]) {
       look.cracks,
       look.bands,
       calmOff ? 0 : look.calm,
-      look.deep
+      look.slopes > 0 ? -look.slopes : look.deep
     );
   });
 }

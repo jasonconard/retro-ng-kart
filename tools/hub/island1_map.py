@@ -87,6 +87,7 @@ import toxic_lab
 import crystal_mine
 import alien_mothership
 import city_life
+import bare_slopes
 import house_paths
 import night_marks
 import road_lights
@@ -1644,7 +1645,9 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               "roadlight",
               # (les bords de piste de nuit de Neon Harbour et de Frost Peak ; les
               # faisceaux des phares : night_marks.py)
-              "raceedge", "lightbeam"]
+              "raceedge", "lightbeam",
+              # (les balustrades de la Patinoire Glacier, circuits.py)
+              "rinkboard"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["lightbeam", "colossus", "colossushead", "lighthouse", "alienship",
@@ -1728,9 +1731,9 @@ LANDMARK_VARIANTS = {"orbitpad": 1, "tourplace": 1, "soupprop": 1, "castlekeep":
                      "alpinesite": 1 | 2 | 8,
                      # (sandstone_biome.py NEEDLE, TOWER, ARCH, CLAW)
                      "sandstoneprop": 1 | 2 | 8 | 16,
-                     # (robot_factory.py : les murs, la porte, le toit ; hub-props.ts
-                     # USINE)
-                     "usineprop": 1 | 2 | 8,
+                     # (robot_factory.py : les murs, la porte, le toit, ses pignons ;
+                     # hub-props.ts USINE)
+                     "usineprop": 1 | 2 | 8 | 128,
                      # (gala_palace.py : les murs, les portes, les pavillons, les toits,
                      # la verrière ; hub-props.ts PALAIS)
                      "palaisprop": 1 | 2 | 4 | 8 | 16,
@@ -4034,6 +4037,13 @@ def export(data, out_dir, holes=()):
     # pennant, a cairn in the stony biomes; after the animals: they move nothing)
     props += place_ford_marks(fin, names, props, PROP_TYPES, fords, all_roads,
                               road_halves, CELL, SEED + 2890)
+    # Les pentes nues autour des sommets : éboulis, névés, herbes rases (bare_slopes.py :
+    # ses propres nombres au hasard, après les autres : rien d'autre ne bouge)
+    stones = bare_slopes.place(fin, names, props, PROP_TYPES, CELL,
+                               sites + open_sites(fin["h"], CELL) +
+                               alpine_sites(fin["h"], CELL) +
+                               highlands_sites(fin["h"], CELL), SEED + 2264)
+    props += stones
     # The rocks and boulders on Lava Works' crater's walls on the heights as written
     # (lava_walls.py): those hanging off the steep slope removed
     props = settle_lava_rocks(props, PROP_TYPES, hq * HEIGHT_UNIT, CELL)
@@ -4488,6 +4498,8 @@ def export(data, out_dir, holes=()):
         all_roads.append(pts)
         road_halves.append(half)
         road_styles.append("trail")
+    # (les pierres et les névés des pentes nues, hors des chemins posés depuis)
+    props = bare_slopes.off_roads(props, stones, all_roads, road_halves)
     # Le revêtement de chaque route selon le milieu (road_surfaces.py : terre, empierrée,
     # pavés, asphalte), le sol creusé sous celles de terre
     surfaces = road_surfaces.build(all_roads, road_halves, road_styles, biomes, names, CELL,
@@ -4605,8 +4617,9 @@ def export(data, out_dir, holes=()):
          for c in CIRCUITS] + [gorge_decal(SEED + 3200)] + lava_decals(SEED + 8000) +
         [lava_arch_decal(SEED + 8200), lava_tower_decal(SEED + 8300)] +
         farm_decals(fin) +
-        # (l'usine de robots : sa ligne de départ et sa grille, robot_factory.py)
-        [robot_factory.decal()] +
+        # (l'usine de robots : son sol peint, puis sa ligne de départ et sa grille
+        # par-dessus, robot_factory.py)
+        [robot_factory.floor_decal(), robot_factory.decal()] +
         # (la Soirée de Gala : le sol de son domaine, gala_palace.py)
         gala_palace.decals() +
         # (la Forêt des Champignons : le sol de son domaine, mushroom_forest.py)

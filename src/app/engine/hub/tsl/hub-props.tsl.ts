@@ -730,7 +730,12 @@ function buildPropNodes(): HubPropNodes {
             "float",
             "vFallAcross"
           ) as unknown as F;
-          const columnAt = floor(across.div(fixed(F_.column, 1)));
+          const lane = across.div(fixed(F_.column, 1));
+          const columnAt = floor(lane);
+          // (a streak: rounded across its column, its tail fading up, its tip soft; no
+          // square block of a lighter blue)
+          const off = fract(lane).mul(2).sub(1);
+          const round = float(1).sub(off.mul(off));
           const seed = fract(sin(columnAt.mul(12.9898)).mul(43_758.5453));
           const streak = fract(
             world.z
@@ -738,9 +743,12 @@ function buildPropNodes(): HubPropNodes {
               .add(u.wind.uWindPhase.mul(1.6))
               .add(seed)
           );
+          const drop = smoothstep(0.45, 0.92, streak).mul(
+            float(1).sub(smoothstep(0.92, 1, streak))
+          );
           return {
             albedo: albedo.mul(
-              seed.mul(0.1).add(0.93).add(step(0.72, streak).mul(0.2))
+              seed.sub(0.5).mul(0.1).add(drop.mul(0.3)).mul(round).add(0.98)
             ) as unknown as V3,
             swept: float(1) as unknown as F,
           };

@@ -758,6 +758,14 @@ export class HubBattle extends HubRace {
   }
 
   /**
+   * The player's autopilot (the battle over, the debug's): round the walls as the
+   * AIs, not along the respawn ring, which crosses the arena's fences
+   */
+  protected override autopilotWay(racer: Racer): Actions {
+    return this.aiActions(racer);
+  }
+
+  /**
    * To a game's goal: straight when nothing is in the way,
    * else along the grid's way, found again when the goal moved or now and then
    */

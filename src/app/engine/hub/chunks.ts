@@ -23,6 +23,7 @@ import {
   lookAt,
   roadOffsets,
   roadProfile,
+  ROAD_PLANKS,
 } from "./hub-road-look";
 import { RoadJunctions } from "./hub-junctions";
 import { TUNNEL_MOUTH_REACH } from "./hub-tunnels";
@@ -1195,13 +1196,17 @@ export class Chunks {
               soil ? earth : tint(on[strip + 1])
             );
             const [o0, o1] = [wide[strip], wide[strip + 1]];
+            // (un pont : des planches sur tout le rang, pas un fondu de pavés)
+            const planks = bridge || previousBridge;
+            const from = planks ? ROAD_PLANKS : previousLook;
+            const to = planks ? ROAD_PLANKS : look;
             for (const [o, s, l] of [
-              [o0, s0, previousLook],
-              [o0, s1, look],
-              [o1, s1, look],
-              [o0, s0, previousLook],
-              [o1, s1, look],
-              [o1, s0, previousLook],
+              [o0, s0, from],
+              [o0, s1, to],
+              [o1, s1, to],
+              [o0, s0, from],
+              [o1, s1, to],
+              [o1, s0, from],
             ]) {
               roads.push(o, s, l, road.half);
             }

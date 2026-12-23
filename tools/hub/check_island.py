@@ -181,7 +181,7 @@ SIGNPOST_SITES = (
 #: and walls along it, ninja_castle.py; Neon Harbour's containers the road goes
 #: through, its bridge, its exit gantry and its booths' islands across its road, as in
 #: its race, circuits.py HARBOUR_KIT)
-ON_ROAD_OK = {"lamppost", "ruinlintel", "rockarch", "fence", "torch", "grass", "flowers",
+ON_ROAD_OK = {"lamppost", "ruinlintel", "rockarch", "fence", "rinkboard", "torch", "grass", "flowers",
               "bridgestone", "bridgewood", "bridgedeck", "birds",
               "parapet", "gallery", "tunnel", "tunnelsection", "cliffgallery",
               "frostvault", "frostrun", "castlewall", "castlekeep", "harbourkit",

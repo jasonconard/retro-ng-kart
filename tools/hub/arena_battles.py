@@ -62,6 +62,9 @@ DOME_RADIUS = 318.0
 #: (a dome over open ground, Toit Néon's deck: else they wedge against it chasing a box
 #: near it)
 DOME_MARGIN = 12.0
+#: The nav grid's cells this near a rink's board are walls (px; the boards' own solid,
+#: island.ts `rinkboard`, and a margin)
+RAIL_MARGIN = 8.0
 #: The nav grid's cells (racing-line.ts CELL), its cliffs (game.service.ts cliffCells:
 #: AI_CLIFF_SLOPE, AI_CLIFF_MARGIN, samples a cell)
 NAV_CELL = 5
@@ -158,6 +161,21 @@ def ring(centre, radius, open_at):
     return points
 
 
+def _segment_distance(p, a, b):
+    """The distance from a point to a segment (px)"""
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    t = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / max(dx * dx + dy * dy, 1e-9)
+    t = min(1.0, max(0.0, t))
+    return math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dy * t)
+
+
+def ring_share(arena):
+    """An arena's respawn ring: its share of the floor's radius (RING_SHARE, or its own:
+    circuits.py `island_battle` `ring`)"""
+    spec = next(s for s in CIRCUITS if s["id"] == arena)
+    return spec["island_battle"].get("ring", RING_SHARE)
+
+
 def arena_data(spec):
     """An arena's battle on the island (arenas.json's entry, island px)"""
     meta = _meta(spec)
@@ -187,6 +205,10 @@ def arena_data(spec):
     x0, y0 = box[0] // NAV_CELL * NAV_CELL, box[1] // NAV_CELL * NAV_CELL
     cols = (box[2] - x0) // NAV_CELL + 1
     rows = (box[3] - y0) // NAV_CELL + 1
+    # (the rink's boards: walls for its paths, a kart's body off them)
+    rails = [(place(*a), place(*b)) for m in meta.get("models", [])
+             if m["type"] == "ice-boards"
+             for a, b in zip(m.get("points", []), m.get("points", [])[1:])]
     digits = []
     for c in range(cols):
         for r in range(rows):
@@ -199,7 +221,9 @@ def arena_data(spec):
                 # turn moves the corner, the cell's middle stays)
                 mx, my = unturn(mid[0] - spec["x0"], mid[1] - spec["y0"], size,
                                 spec["turns"])
-                if blocked(mx - NAV_CELL / 2, my - NAV_CELL / 2):
+                if blocked(mx - NAV_CELL / 2, my - NAV_CELL / 2) or \
+                        any(_segment_distance(mid, a, b) < RAIL_MARGIN
+                            for a, b in rails):
                     value = 0.0
             digits.append(str(int(round(min(1.0, max(0.0, value)) * 9))))
     nav = "".join(digits)
@@ -208,7 +232,7 @@ def arena_data(spec):
         c, r = int((x - x0) // NAV_CELL), int((y - y0) // NAV_CELL)
         return 0 <= c < cols and 0 <= r < rows and nav[c * rows + r] == "9"
 
-    line = ring(centre, floor["radius"] * RING_SHARE, open_at)
+    line = ring(centre, floor["radius"] * ring_share(spec["id"]), open_at)
     grip = float((meta.get("weather") or {}).get("grip", 1.0))
     return {
         "id": spec["id"],
@@ -272,7 +296,7 @@ def check_arena(group):
     if len(group["spawns"]) < 8:
         problems.append("%d starts (8 karts)" % len(group["spawns"]))
     ring_points = len(group["line"]) // 2
-    whole = 2 * math.pi * group["arena"]["radius"] * RING_SHARE / LINE_STEP
+    whole = 2 * math.pi * group["arena"]["radius"] * ring_share(group["id"]) / LINE_STEP
     if ring_points < 0.8 * whole:
         problems.append("its respawn ring cut (%d points of %d)" % (ring_points, whole))
     return problems

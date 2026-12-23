@@ -7,7 +7,14 @@ import {
   Object3D,
   Scene,
 } from "three";
-import { glowing, rgb, Rgb, ShipBuilder, ShipMesh } from "./hub-mothership";
+import {
+  glowing,
+  rgb,
+  Rgb,
+  ShipBuilder,
+  ShipMesh,
+  startLine,
+} from "./hub-mothership";
 import { IslandStation, NO_BIOME } from "./island";
 import type { SkyState } from "./time-of-day";
 
@@ -458,6 +465,7 @@ export function stationMesh(st: IslandStation): ShipMesh {
   }
   // La plate-forme : la tribune au nord (gradins, sièges, auvent), les dômes au sud
   const [px0, py0, px1, py1] = st.plaza;
+  startLine(b, st);
   const midX = (px0 + px1) / 2;
   const standX0 = midX - 230;
   const standX1 = midX + 130;

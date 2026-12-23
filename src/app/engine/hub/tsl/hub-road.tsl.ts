@@ -23,6 +23,7 @@ import {
   vec4,
 } from "three/tsl";
 import type { Node, NodeBuilder } from "three/webgpu";
+import { plankLook, plankSwept } from "./hub-deck.tsl";
 import { ASPHALT_COLOR, CURB_WIDTH, STONE_COLOR } from "../hub-road-look";
 
 /*
@@ -75,6 +76,14 @@ export function roadVarying(): V4 {
     "vec4"
   )() as unknown as Node;
   return varying(value as never, "vHubRoad") as unknown as V4;
+}
+
+/** Ce qu'un pont ôte de la neige qui le couvre (hubSwept) ; 0 sur une route */
+export function roadSwept(): F {
+  const road = roadVarying();
+  return plankSwept(road.y as unknown as F, road.x as unknown as F).mul(
+    step(3.5, road.z)
+  ) as unknown as F;
 }
 
 /** Un trait large de `width` à `distance` de son axe, adouci sur un pixel (`px`) */
@@ -132,7 +141,9 @@ export function roadLook(
   const pxD = max(fwidth(across), 0.001).toVar() as unknown as F;
   const pxS = max(fwidth(road.y), 0.001).toVar() as unknown as F;
   const out = vec3(plain).toVar() as unknown as V3;
-  If(look.greaterThan(0.5), () => {
+  If(look.greaterThan(3.5), () => {
+    out.assign(plankLook(plain, road.y as F, across as F, half));
+  }).ElseIf(look.greaterThan(0.5), () => {
     const wide = smoothstep(12, 20, half);
     const stone = clamp(look.sub(1), 0, 1).toVar() as unknown as F;
     const grain = fine.y.add(fine.z).mul(0.5).sub(0.5).toVar();

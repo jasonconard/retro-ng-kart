@@ -12,6 +12,8 @@ type Rgb = [number, number, number];
 export const ROAD_EARTH = 1;
 export const ROAD_STONE = 2;
 export const ROAD_ASPHALT = 3;
+/** Le tablier d'un pont : des planches (tsl/hub-deck.tsl.ts plankLook), à sa couleur */
+export const ROAD_PLANKS = 4;
 
 /**
  * La terre battue d'un chemin selon le biome (sRGB) : le sable tassé, la neige

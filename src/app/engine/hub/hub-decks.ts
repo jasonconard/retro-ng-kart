@@ -6,7 +6,9 @@ import {
   MeshBasicMaterial,
   Scene,
 } from "three";
+import { DECK_LOOK } from "./hub-deck-look";
 import { GLOW, litByHub } from "./hub-light";
+import { hubNodes } from "./hub-node-materials";
 import { DECK_PIER, PLATFORM_HEADROOM } from "./hub-platforms";
 import type { IslandDeck } from "./hub-platforms";
 import type { BowlLevel } from "./hub-crater-cull";
@@ -44,8 +46,12 @@ import { bendOnRibbon, RibbonTrack } from "../world/antigravity";
  * A lip or a reception (`lip`, `catch`: an end in the air) has yellow and black
  * bands across its roadway at that end.
  *
- * One merged geometry a deck (vertex colours, the hub's light: no texture, no shader
- * of its own), so one draw call a deck; a second mesh of the same geometry in the
+ * A wooden or iron roadway is one plain colour here: its planks, its riveted plates,
+ * its wear and its edge band are drawn per pixel (hub-deck-look.ts, tsl/hub-deck.tsl.ts:
+ * the `hubDeck` attribute, no triangle more).
+ *
+ * One merged geometry a deck (vertex colours, the hub's light: no texture, one shader
+ * for all of them), so one draw call a deck; a second mesh of the same geometry in the
  * far pass while part of it is beyond the near one's reach (seen from afar, as the
  * landmarks). Built once; only a suspended deck sways, seen (SWAY: its vertices moved
  * across its way while it is near, by their share of the way from portal to portal;
@@ -97,22 +103,40 @@ function rgb(hex: string): Rgb {
 }
 
 const WOOD = {
-  planks: [rgb("#bd8d56"), rgb("#9f7140"), rgb("#cda066")],
+  planks: [rgb("#a27f58")],
   under: rgb("#6e4d2c"),
   rail: rgb("#8a6238"),
   post: rgb("#6f4c2a"),
   beam: rgb("#77532f"),
   brace: rgb("#8b673d"),
 };
-/** Riveted iron under a wooden roadway (a trestle's shapes) */
+/** Riveted iron (a trestle's shapes): its roadway of steel plates */
 const IRON: typeof WOOD = {
-  planks: WOOD.planks,
+  planks: [rgb("#666c75")],
   under: rgb("#3b3a3c"),
   rail: rgb("#55514d"),
   post: rgb("#3f3c3a"),
   beam: rgb("#4a4744"),
   brace: rgb("#6a5a48"),
 };
+/** The iron decks' plates by circuit: warm in the gorge, burnt in the volcano */
+const IRON_PLATES = { gorge: rgb("#6e6157"), lava: rgb("#6d5f5c") };
+/** The volcano's planks: charred */
+const LAVA_WOOD: typeof WOOD = { ...WOOD, planks: [rgb("#86694f")] };
+/**
+ * The volcano's bends told by boards standing on their outer rail (`bendBoards`): one
+ * every other segment where the way turns by this much over 2 × `reach` segments
+ * (rad), their bottom and top (px over the deck), their chevrons' half depth along (a
+ * share of a segment) and thickness
+ */
+const BEND = {
+  turn: 0.2,
+  reach: 3,
+  z: [RAIL_HEIGHT + 1.5, RAIL_HEIGHT + 10.5],
+  chevron: 0.13,
+  bar: 0.16,
+};
+const BEND_LOOK = { board: rgb("#2a2422"), chevron: rgb("#f2dcae") };
 /** A glowing colour: lit at night (hub-light.ts GLOW, decoded by the shader) */
 function glowing(hex: string): Rgb {
   const color = rgb(hex);
@@ -200,6 +224,12 @@ const STEEL_LOOK = {
   mast: rgb("#6a3a2c"),
   beacon: glowing("#ff3b2a"),
 };
+/** The volcano's spiral: its plates lighter, its walls banded cream and ember */
+const LAVA_STEEL: typeof STEEL_LOOK = {
+  ...STEEL_LOOK,
+  plates: [rgb("#8b8583"), rgb("#7f7977")],
+  hazard: [rgb("#f2dcae"), rgb("#b8401c")],
+};
 /**
  * La Mine de cristaux's decks (`mine`: a trestle's shapes in old dark wood, two mine
  * tracks of rails on its planks, a lantern on its rail every few points, glowing;
@@ -282,6 +312,8 @@ const LIP_BANDS = { count: 6, length: 10, lift: 0.4 };
 export interface DeckMesh {
   position: number[];
   color: number[];
+  /** Four a vertex: its roadway's look (hub-deck-look.ts), 0 off a roadway */
+  look: number[];
 }
 
 function sub(a: Vec3, b: Vec3): Vec3 {
@@ -311,7 +343,7 @@ function mix(a: Vec3, b: Vec3, t: number): Vec3 {
 
 /** Builds a deck's triangles */
 class DeckBuilder {
-  readonly mesh: DeckMesh = { position: [], color: [] };
+  readonly mesh: DeckMesh = { position: [], color: [], look: [] };
   /** Each point's left normal (map x, y: the left of the deck's way) */
   private readonly normals: [number, number][];
   /** Each point's distance along the line (px) */
@@ -356,7 +388,50 @@ class DeckBuilder {
     for (const p of [a, b, c, a, c, d]) {
       this.mesh.position.push(p[0], p[1], p[2]);
       this.mesh.color.push(color.r, color.g, color.b);
+      this.mesh.look.push(0, 0, 0, 0);
     }
+  }
+
+  /**
+   * A piece of roadway from the left `from` to the right `to` (px off its axis),
+   * from the point `k` (its shares `t0` to `t1` toward the next), drawn in a look
+   * (DECK_LOOK: planks, plates)
+   */
+  roadway(
+    k: number,
+    [t0, t1]: [number, number],
+    [from, to]: [number, number],
+    color: Rgb,
+    look: number
+  ) {
+    this.quad(
+      this.at(k, from, 0, t0),
+      this.at(k, from, 0, t1),
+      this.at(k, to, 0, t1),
+      this.at(k, to, 0, t0),
+      color
+    );
+    if (look === 0) {
+      return;
+    }
+    const looks = this.mesh.look;
+    const span = (this.along[k + 1] ?? this.along[k]) - this.along[k];
+    const [s0, s1] = [this.along[k] + span * t0, this.along[k] + span * t1];
+    // (une route tordue : le milieu de sa plaque, sa normale lue là une fois courbée)
+    const middle = this.at(k, 0, 0, (t0 + t1) / 2);
+    [
+      [s0, from],
+      [s1, from],
+      [s1, to],
+      [s0, from],
+      [s1, to],
+      [s0, to],
+    ].forEach(([s, off], n) => {
+      const v = looks.length - 24 + n * 4;
+      const row = look === DECK_LOOK.bent ? middle : [s, off, this.deck.half];
+      [looks[v], looks[v + 1], looks[v + 2]] = row;
+      looks[v + 3] = look;
+    });
   }
 
   /**
@@ -423,22 +498,25 @@ class DeckBuilder {
 }
 
 /** A wooden deck on trestle bents */
-function trestle(deck: IslandDeck, b: DeckBuilder, look: typeof WOOD) {
+function trestle(
+  deck: IslandDeck,
+  b: DeckBuilder,
+  look: typeof WOOD,
+  roadway = 0
+) {
   const wide = deck.half + deck.rim;
   const thick = THICK.trestle;
   const segments = deck.line.length - 1;
   const rails = b.railed();
   for (let k = 0; k < segments; k++) {
-    // (two planks a segment, across the deck)
+    // (two pieces a segment, across the deck: a shade in turn, or a look of its own)
     for (let half = 0; half < 2; half++) {
-      const [t0, t1] = [half / 2, (half + 1) / 2];
-      const shade = look.planks[(k * 7 + half * 3 + (k >> 2)) % 3];
-      b.quad(
-        b.at(k, wide, 0, t0),
-        b.at(k, wide, 0, t1),
-        b.at(k, -wide, 0, t1),
-        b.at(k, -wide, 0, t0),
-        shade
+      b.roadway(
+        k,
+        [half / 2, (half + 1) / 2],
+        [wide, -wide],
+        look.planks[(k * 7 + half * 3 + (k >> 2)) % look.planks.length],
+        roadway
       );
     }
     b.quad(
@@ -567,6 +645,80 @@ function trestle(deck: IslandDeck, b: DeckBuilder, look: typeof WOOD) {
       );
     }
   }
+}
+
+/** How much the deck's line turns round segment k (rad, positive: to its left) */
+function bendAt(line: IslandDeck["line"], k: number): number {
+  const heading = (i: number) => {
+    const at = Math.min(Math.max(i, 0), line.length - 2);
+    return Math.atan2(
+      -(line[at + 1][1] - line[at][1]),
+      line[at + 1][0] - line[at][0]
+    );
+  };
+  const turn = heading(k + BEND.reach) - heading(k - BEND.reach);
+  return Math.atan2(Math.sin(turn), Math.cos(turn));
+}
+
+/** The boards of a deck's bends, on its outer rail: two chevrons each, the lap's way */
+function bendBoards(deck: IslandDeck, b: DeckBuilder) {
+  const rails = b.railed();
+  const [z0, z1] = BEND.z;
+  for (let k = 0; k < rails.length; k += 2) {
+    const turn = bendAt(deck.line, k);
+    if (Math.abs(turn) < BEND.turn) {
+      continue;
+    }
+    const side = turn > 0 ? -1 : 1;
+    if ((rails[k] & (side > 0 ? 1 : 2)) === 0) {
+      continue;
+    }
+    const off = side * (deck.half + deck.rim / 2);
+    const face = off - side * 0.4;
+    const at = (t: number, z: number, across = off) => b.at(k, across, z, t);
+    b.quad(
+      at(0.06, z0),
+      at(0.94, z0),
+      at(0.94, z1),
+      at(0.06, z1),
+      BEND_LOOK.board
+    );
+    const [low, mid, high] = [z0 + 1, (z0 + z1) / 2, z1 - 1];
+    for (const t of [0.26, 0.64]) {
+      const [back, tip] = [t - BEND.chevron, t + BEND.chevron];
+      for (const end of [low, high]) {
+        b.quad(
+          at(back, end, face),
+          at(back + BEND.bar, end, face),
+          at(tip + BEND.bar, mid, face),
+          at(tip, mid, face),
+          BEND_LOOK.chevron
+        );
+      }
+    }
+  }
+}
+
+/** A trestle's or an iron deck's colours and its roadway's look, by its circuit */
+function trestleLook(deck: IslandDeck): {
+  look: typeof WOOD;
+  roadway: number;
+} {
+  const lava = deck.id.startsWith("lw-");
+  if (deck.style !== "iron") {
+    return lava
+      ? { look: LAVA_WOOD, roadway: DECK_LOOK.lavaPlanks }
+      : { look: WOOD, roadway: DECK_LOOK.planks };
+  }
+  if (lava) {
+    const look = { ...IRON, planks: [IRON_PLATES.lava] };
+    return { look, roadway: DECK_LOOK.lavaPlates };
+  }
+  if (deck.id.startsWith("gorge-")) {
+    const look = { ...IRON, planks: [IRON_PLATES.gorge] };
+    return { look, roadway: DECK_LOOK.brass };
+  }
+  return { look: IRON, roadway: DECK_LOOK.factory };
 }
 
 /**
@@ -1061,20 +1213,60 @@ export function helixPasses(
   return out;
 }
 
+/**
+ * A segment of roadway bent by a ribbon (`warpDeckMesh`): a flat face's two triangles
+ * leave the twisted surface the karts are drawn on (by up to 2 px: their wheels sank
+ * in it). Cut across in as many strips as it takes to stay within this (px)
+ */
+const BENT_GAP = 0.25;
+const BENT_STRIPS = 12;
+
+/** The strips across a deck's segment `k`, drawn bent by the ribbons (1: flat) */
+function bentStrips(
+  b: DeckBuilder,
+  k: number,
+  wide: number,
+  ribbons: readonly RibbonTrack[]
+): number {
+  if (ribbons.length === 0) {
+    return 1;
+  }
+  const corners = [b.at(k, wide, 0), b.at(k + 1, wide, 0)];
+  corners.push(b.at(k + 1, -wide, 0), b.at(k, -wide, 0));
+  const flat = corners.flat();
+  if (!warpDeckMesh(flat, ribbons)) {
+    return 1;
+  }
+  // (how far apart the middles of its two diagonals are drawn: twice the gap)
+  const apart = Math.hypot(
+    ...[0, 1, 2].map((c) => flat[c] + flat[6 + c] - flat[3 + c] - flat[9 + c])
+  );
+  return Math.min(BENT_STRIPS, Math.max(1, Math.ceil(apart / 4 / BENT_GAP)));
+}
+
 /** A spiral ramp of steel on its columns and its mast */
-function helix(deck: IslandDeck, b: DeckBuilder, look: typeof STEEL_LOOK) {
+function helix(
+  deck: IslandDeck,
+  b: DeckBuilder,
+  look: typeof STEEL_LOOK,
+  roadway = 0,
+  ribbons: readonly RibbonTrack[] = []
+) {
   const wide = deck.half + deck.rim;
   const thick = HELIX.thick;
   const segments = deck.line.length - 1;
   const rails = b.railed();
   for (let k = 0; k < segments; k++) {
-    b.quad(
-      b.at(k, wide, 0),
-      b.at(k + 1, wide, 0),
-      b.at(k + 1, -wide, 0),
-      b.at(k, -wide, 0),
-      look.plates[(k >> 1) % 2]
-    );
+    const strips = bentStrips(b, k, wide, ribbons);
+    for (let n = 0; n < strips; n++) {
+      b.roadway(
+        k,
+        [0, 1],
+        [wide - (2 * wide * n) / strips, wide - (2 * wide * (n + 1)) / strips],
+        look.plates[roadway > 0 ? 0 : (k >> 1) % 2],
+        strips > 1 ? DECK_LOOK.bent : roadway
+      );
+    }
     b.quad(
       b.at(k, wide, -thick),
       b.at(k + 1, wide, -thick),
@@ -1312,8 +1504,14 @@ function lipBands(deck: IslandDeck, b: DeckBuilder) {
   }
 }
 
-/** A deck's triangles, in its style */
-export function deckMesh(deck: IslandDeck): DeckMesh {
+/**
+ * A deck's triangles, in its style, flat; `ribbons`: those that will bend it
+ * (`warpDeckMesh`), its roadway cut finer where they twist it
+ */
+export function deckMesh(
+  deck: IslandDeck,
+  ribbons: readonly RibbonTrack[] = []
+): DeckMesh {
   const builder = new DeckBuilder(deck);
   switch (deck.style) {
     case "stone": {
@@ -1327,7 +1525,9 @@ export function deckMesh(deck: IslandDeck): DeckMesh {
       break;
     }
     case "helix": {
-      helix(deck, builder, STEEL_LOOK);
+      // (dans le volcan, des plaques plus claires que les murs et la brume du cratère)
+      const look = deck.id.startsWith("lw-") ? LAVA_STEEL : STEEL_LOOK;
+      helix(deck, builder, look, DECK_LOOK.bare);
 
       break;
     }
@@ -1342,7 +1542,7 @@ export function deckMesh(deck: IslandDeck): DeckMesh {
       break;
     }
     case "orbital": {
-      helix(deck, builder, ORBITAL_LOOK);
+      helix(deck, builder, ORBITAL_LOOK, 0, ribbons);
 
       break;
     }
@@ -1353,7 +1553,11 @@ export function deckMesh(deck: IslandDeck): DeckMesh {
       break;
     }
     default: {
-      trestle(deck, builder, deck.style === "iron" ? IRON : WOOD);
+      const { look, roadway } = trestleLook(deck);
+      trestle(deck, builder, look, roadway);
+      if (deck.id.startsWith("lw-")) {
+        bendBoards(deck, builder);
+      }
     }
   }
   lipBands(deck, builder);
@@ -1411,6 +1615,22 @@ export function warpDeckMesh(
   return bent;
 }
 
+/** The twisted plates' looks (DECK_LOOK.bent): their plate's middle to its normal */
+export function bendDeckLooks(look: number[], ribbons: readonly RibbonTrack[]) {
+  for (let v = 0; v < look.length; v += 4) {
+    if (look[v + 3] !== DECK_LOOK.bent) {
+      continue;
+    }
+    const foot = look.slice(v, v + 3);
+    const top = [foot[0], foot[1], foot[2] + 1];
+    warpDeckMesh(foot, ribbons);
+    warpDeckMesh(top, ribbons);
+    for (let c = 0; c < 3; c++) {
+      look[v + c] = top[c] - foot[c];
+    }
+  }
+}
+
 /** A suspended deck's sway: its vertices at rest, how much each sways, which way */
 interface Sway {
   rest: Float32Array;
@@ -1456,6 +1676,11 @@ export class HubDecks {
     new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
     { shadow: "pixel" }
   );
+  /** The decks' own: the same light, their roadways' look (tsl/hub-deck.tsl.ts) */
+  private readonly deckMaterial = litByHub(
+    new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
+    hubNodes()?.deck()
+  );
   private readonly drawn: Drawn[] = [];
   /**
    * The decks in a volume apart drawn (the camera in it: la Station orbitale's,
@@ -1463,7 +1688,7 @@ export class HubDecks {
    */
   apartShown = false;
   /**
-   * Their material, lent to the ship in the air (hub-mothership.ts: the same, no
+   * The plain material (no roadway's look), lent to the ship in the air (hub-mothership.ts: the same, no
    * other to compile)
    */
   get look(): MeshBasicMaterial {
@@ -1485,14 +1710,16 @@ export class HubDecks {
   ) {
     let triangles = 0;
     for (const deck of decks) {
-      const { position, color } = deckMesh(deck);
+      const { position, color, look } = deckMesh(deck, ribbons);
       warpDeckMesh(position, ribbons);
+      bendDeckLooks(look, ribbons);
       const geometry = new BufferGeometry();
       geometry.setAttribute(
         "position",
         new Float32BufferAttribute(position, 3)
       );
       geometry.setAttribute("color", new Float32BufferAttribute(color, 3));
+      geometry.setAttribute("hubDeck", new Float32BufferAttribute(look, 4));
       const middle = deck.line[deck.line.length >> 1];
       geometry.setAttribute(
         "hubBiome",
@@ -1507,8 +1734,8 @@ export class HubDecks {
         )
       );
       geometry.computeBoundingSphere();
-      const near = new Mesh(geometry, this.material);
-      const far = new Mesh(geometry, this.material);
+      const near = new Mesh(geometry, this.deckMaterial);
+      const far = new Mesh(geometry, this.deckMaterial);
       far.visible = false;
       scene.add(near);
       farScene.add(far);
@@ -1585,5 +1812,6 @@ export class HubDecks {
     }
     this.drawn.length = 0;
     this.material.dispose();
+    this.deckMaterial.dispose();
   }
 }

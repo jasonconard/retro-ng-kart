@@ -133,6 +133,9 @@ export interface IslandStation {
   /** Le téléporteur de retour (x, y, z, rayon), l'arrivée depuis le vaisseau */
   teleporter: [number, number, number, number];
   arrival: [number, number, number];
+  /** Peintes au sol : la ligne de départ (x, y, demi-largeur), les places de la grille */
+  start?: [number, number, number];
+  grid?: [number, number][];
   /** Le module en tube : son entrée (x, y), sa sortie (x, y) */
   tube: [number, number, number, number];
   /** La tour de la spirale (x, y, rayon), la grande roue (x, y, rayon) */
@@ -968,6 +971,9 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   hut: [9, 9],
   tiki: 2.5,
   fence: [8, 1],
+  // (les balustrades de la patinoire, leur bourrelet de neige compris : le kart glisse
+  // le long sans que son corps entre dans les panneaux)
+  rinkboard: [8, 5],
   // (the desert's ruins)
   ruincolumn: 3.5,
   ruinbroken: 3.5,
@@ -1818,7 +1824,21 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
       [-40, 0, 2.5, 3.5],
       [40, 0, 2.5, 3.5],
     ],
-    64: [20, 5],
+    // (son bras robotisé à côté d'elle)
+    64: [
+      [0, 0, 20, 5],
+      [-9, 13, 3, 3],
+    ],
+    // (le pignon du toit : rien ; le robot géant et ses deux échafaudages ; le poteau
+    // du convoyeur aérien, on passe sous ses robots ; un rayonnage)
+    128: 0,
+    256: [
+      [0, 0, 10, 7],
+      [-23, 0, 3.6, 6.6],
+      [23, 0, 3.6, 6.6],
+    ],
+    512: [[-19, -5, 1.2, 1.2]],
+    1024: [16.6, 5],
   },
   // (la Soirée de Gala, hub-props.ts PALAIS : un mur (épaissi : un kart lancé ne le
   // traverse pas), la porte (deux sections, ses deux jambages ; on passe entre), un pavillon, le toit, la
