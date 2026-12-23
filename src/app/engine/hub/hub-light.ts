@@ -174,7 +174,7 @@ export const HEADLIGHT_WASH = 0.6;
  * speed (100 px: a second and a bit)
  */
 export const HEADLIGHT_REACH = [220, 340] as const;
-export const HEADLIGHT_FALL = 0.000_13;
+export const HEADLIGHT_FALL = 0.000_06;
 
 const NO_GLOW = new DataTexture(new Uint8Array(4), 1, 1);
 NO_GLOW.needsUpdate = true;

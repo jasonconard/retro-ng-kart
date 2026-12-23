@@ -451,7 +451,7 @@ export function buildHubFunctions(u: HubUniformNodes): HubFunctions {
         ).add(hubBeam(to.add(side), normalize(aim.add(side.xy)), normal));
         out.assign(
           vec3(1, 0.945, 0.84).mul(
-            headDir.z.mul(headSide.z).mul(reach).mul(beams).mul(0.55)
+            headDir.z.mul(headSide.z).mul(reach).mul(beams).mul(0.65)
           )
         );
       });

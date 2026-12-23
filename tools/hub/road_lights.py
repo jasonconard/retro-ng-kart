@@ -106,7 +106,7 @@ LIT = 0.1
 #: Une flaque : son étalement (cases) sur une route, un chemin ; où est son milieu
 #: (part de la demi-largeur) ; la lumière au plus (linéaire)
 SPREAD, TRAIL_SPREAD, POOL_AT, STRONGEST = 2.4, 1.7, 0.6, 0.6
-POWER = 0.36
+POWER = 0.54
 #: Le nombre de luminaires posés au moins (check)
 MIN_LAID = 500
 
