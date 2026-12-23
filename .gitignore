@@ -64,6 +64,7 @@ Thumbs.db
 *.blend1
 # Local secrets written by `elevenlabs onboard`
 /.env
+/.env.freesound
 
 # ElevenLabs drafts (tools/sfx: the chosen ones copied to src/assets/sfx)
 /tools/sfx/out/

@@ -1450,5 +1450,568 @@
     "status": "ok",
     "generated": false,
     "integration": "en jeu : assets/sfx/arena/geiger-1..4 (volume validé par le joueur le 2026-12-19)"
+  },
+  {
+    "cat": "rares",
+    "id": "rare-mouton-nuage-leave",
+    "name": "Animal rare · mouton-nuage-leave",
+    "text": "(tools/sfx/rare-voices.py, version a)",
+    "duration": 2.04,
+    "loop": false,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 172712,
+        "title": "sheep.wav",
+        "author": "Gitanki",
+        "url": "https://freesound.org/s/172712/",
+        "licence": "CC0",
+        "taken": "2026-12-23"
+      },
+      {
+        "from": "Freesound",
+        "id": 700233,
+        "title": "FX Blizzard (JH).wav",
+        "author": "Johnnie_Holiday",
+        "url": "https://freesound.org/s/700233/",
+        "licence": "CC0",
+        "taken": "2026-12-23"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/rares/mouton-nuage-leave (choisi par le joueur le 2026-12-23)"
+  },
+  {
+    "cat": "rares",
+    "id": "rare-yeti-timide-leave",
+    "name": "Animal rare · yeti-timide-leave",
+    "text": "(tools/sfx/rare-voices.py, version b)",
+    "duration": 0.89,
+    "loop": false,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 417817,
+        "title": "Monkey Imitation 1",
+        "author": "AntumDeluge",
+        "url": "https://freesound.org/s/417817/",
+        "licence": "CC0",
+        "taken": "2026-12-23"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/rares/yeti-timide-leave (choisi par le joueur le 2026-12-23)"
+  },
+  {
+    "cat": "rares",
+    "id": "rare-macareux-pirate-leave",
+    "name": "Animal rare · macareux-pirate-leave",
+    "text": "(tools/sfx/rare-voices.py, version c)",
+    "duration": 1.77,
+    "loop": false,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 736425,
+        "title": "Puffin sound",
+        "author": "shengjung425",
+        "url": "https://freesound.org/s/736425/",
+        "licence": "CC0",
+        "taken": "2026-12-23"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/rares/macareux-pirate-leave (choisi par le joueur le 2026-12-23)"
+  },
+  {
+    "cat": "rares",
+    "id": "rare-macareux-pirate-coin",
+    "name": "Animal rare · macareux-pirate-coin",
+    "text": "(tools/sfx/rare-voices.py, version b)",
+    "duration": 0.6,
+    "loop": false,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 485728,
+        "title": "Coin Flip - 5",
+        "author": "SpaceJoe",
+        "url": "https://freesound.org/s/485728/",
+        "licence": "CC0",
+        "taken": "2026-12-23"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/rares/macareux-pirate-coin (choisi par le joueur le 2026-12-23)"
+  },
+  {
+    "cat": "rares",
+    "id": "rare-bebe-dinosaure-call",
+    "name": "Animal rare · bebe-dinosaure-call",
+    "text": "(tools/sfx/rare-voices.py, version b)",
+    "duration": 1.23,
+    "loop": false,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 772686,
+        "title": "Baby beast or dinosaure",
+        "author": "Piement_infernal",
+        "url": "https://freesound.org/s/772686/",
+        "licence": "CC0",
+        "taken": "2026-12-23"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/rares/bebe-dinosaure-call (choisi par le joueur le 2026-12-23)"
+  },
+  {
+    "cat": "rares",
+    "id": "rare-bebe-dinosaure-leave",
+    "name": "Animal rare · bebe-dinosaure-leave",
+    "text": "(tools/sfx/rare-voices.py, version b)",
+    "duration": 0.77,
+    "loop": false,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 772686,
+        "title": "Baby beast or dinosaure",
+        "author": "Piement_infernal",
+        "url": "https://freesound.org/s/772686/",
+        "licence": "CC0",
+        "taken": "2026-12-23"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/rares/bebe-dinosaure-leave (choisi par le joueur le 2026-12-23)"
+  },
+  {
+    "cat": "rares",
+    "id": "rare-pigeon-dore-leave",
+    "name": "Animal rare · pigeon-dore-leave",
+    "text": "(tools/sfx/rare-voices.py, version b)",
+    "duration": 2.36,
+    "loop": false,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 319512,
+        "title": "pigeon.wav",
+        "author": "squashy555",
+        "url": "https://freesound.org/s/319512/",
+        "licence": "CC0",
+        "taken": "2026-12-23"
+      },
+      {
+        "from": "Freesound",
+        "id": 528250,
+        "title": "pigeons_fly away_ wing flaps_CsG",
+        "author": "csaszi",
+        "url": "https://freesound.org/s/528250/",
+        "licence": "CC0",
+        "taken": "2026-12-23"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/rares/pigeon-dore-leave (choisi par le joueur le 2026-12-23)"
+  },
+  {
+    "cat": "rares",
+    "id": "rare-dragon-bambou-leave",
+    "name": "Animal rare · dragon-bambou-leave",
+    "text": "(tools/sfx/rare-voices.py, version a)",
+    "duration": 1.02,
+    "loop": false,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 588244,
+        "title": "Bamboo Knock.wav",
+        "author": "Romeo_Kaleikau",
+        "url": "https://freesound.org/s/588244/",
+        "licence": "CC0",
+        "taken": "2026-12-23"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/rares/dragon-bambou-leave (choisi par le joueur le 2026-12-23)"
+  },
+  {
+    "cat": "rares",
+    "id": "rare-cerf-spores-leave",
+    "name": "Animal rare · cerf-spores-leave",
+    "text": "(tools/sfx/rare-voices.py, version a)",
+    "duration": 2.12,
+    "loop": false,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 435075,
+        "title": "Chimes",
+        "author": "steffcaffrey",
+        "url": "https://freesound.org/s/435075/",
+        "licence": "CC0",
+        "taken": "2026-12-23"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/rares/cerf-spores-leave (choisi par le joueur le 2026-12-23)"
+  },
+  {
+    "cat": "rares",
+    "id": "rare-ours-moussu-leave",
+    "name": "Animal rare · ours-moussu-leave",
+    "text": "(tools/sfx/rare-voices.py, version a)",
+    "duration": 1.39,
+    "loop": false,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 680735,
+        "title": "Sea Lion 3.wav",
+        "author": "nifvimp",
+        "url": "https://freesound.org/s/680735/",
+        "licence": "CC0",
+        "taken": "2026-12-23"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/rares/ours-moussu-leave (choisi par le joueur le 2026-12-23)"
+  },
+  {
+    "cat": "rares",
+    "id": "rare-mammouth-fantome-leave",
+    "name": "Animal rare · mammouth-fantome-leave",
+    "text": "(tools/sfx/rare-voices.py, version b)",
+    "duration": 2.77,
+    "loop": false,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 507467,
+        "title": "Angry Elephant.aiff",
+        "author": "Danjocross",
+        "url": "https://freesound.org/s/507467/",
+        "licence": "CC0",
+        "taken": "2026-12-23"
+      },
+      {
+        "from": "Freesound",
+        "id": 700233,
+        "title": "FX Blizzard (JH).wav",
+        "author": "Johnnie_Holiday",
+        "url": "https://freesound.org/s/700233/",
+        "licence": "CC0",
+        "taken": "2026-12-23"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/rares/mammouth-fantome-leave (choisi par le joueur le 2026-12-23)"
+  },
+  {
+    "cat": "rares",
+    "id": "rare-phenix-cendre-call",
+    "name": "Animal rare · phenix-cendre-call",
+    "text": "(tools/sfx/rare-voices.py, version c)",
+    "duration": 1.54,
+    "loop": false,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 534702,
+        "title": "Lighting a Fire",
+        "author": "plasterbrain",
+        "url": "https://freesound.org/s/534702/",
+        "licence": "CC0",
+        "taken": "2026-12-23"
+      },
+      {
+        "from": "Freesound",
+        "id": 556575,
+        "title": "Đại Bàng Trên Không",
+        "author": "SieuAmThanh",
+        "url": "https://freesound.org/s/556575/",
+        "licence": "CC0",
+        "taken": "2026-12-23"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/rares/phenix-cendre-call (choisi par le joueur le 2026-12-23)"
+  },
+  {
+    "cat": "rares",
+    "id": "rare-phenix-cendre-leave",
+    "name": "Animal rare · phenix-cendre-leave",
+    "text": "(tools/sfx/rare-voices.py, version c)",
+    "duration": 1.57,
+    "loop": false,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Audio Studio 1.3.1, Stable Audio 3 sm-sfx",
+        "prompt": "flames dying out with a soft falling whoosh, last embers crackling, close, dry, no music, no voice",
+        "seed": 72,
+        "licence": "Stability AI Community License",
+        "taken": "2026-12-23"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/rares/phenix-cendre-leave (choisi par le joueur le 2026-12-23)"
+  },
+  {
+    "cat": "rares",
+    "id": "rare-dragon-cascade-leave",
+    "name": "Animal rare · dragon-cascade-leave",
+    "text": "(tools/sfx/rare-voices.py, version b)",
+    "duration": 2.13,
+    "loop": false,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 320330,
+        "title": "jump into water splash sound.wav",
+        "author": "NIkhill Kumar",
+        "url": "https://freesound.org/s/320330/",
+        "licence": "CC0",
+        "taken": "2026-12-23"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/rares/dragon-cascade-leave (choisi par le joueur le 2026-12-23)"
+  },
+  {
+    "cat": "rares",
+    "id": "rare-singe-musicien-call",
+    "name": "Animal rare · singe-musicien-call",
+    "text": "(tools/sfx/rare-voices.py, version c)",
+    "duration": 3.88,
+    "loop": false,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 558999,
+        "title": "F# phrase on Native American Flute",
+        "author": "skylarjulian",
+        "url": "https://freesound.org/s/558999/",
+        "licence": "CC0",
+        "taken": "2026-12-23"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/rares/singe-musicien-call (choisi par le joueur le 2026-12-23)"
+  },
+  {
+    "cat": "rares",
+    "id": "rare-singe-musicien-leave",
+    "name": "Animal rare · singe-musicien-leave",
+    "text": "(tools/sfx/rare-voices.py, version b)",
+    "duration": 1.97,
+    "loop": false,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 157759,
+        "title": "Shakuhachi with Echo",
+        "author": "--DeletedUser--",
+        "url": "https://freesound.org/s/157759/",
+        "licence": "CC0",
+        "taken": "2026-12-23"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/rares/singe-musicien-leave (choisi par le joueur le 2026-12-23)"
+  },
+  {
+    "cat": "rares",
+    "id": "rare-axolotl-lanterne-leave",
+    "name": "Animal rare · axolotl-lanterne-leave",
+    "text": "(tools/sfx/rare-voices.py, version a)",
+    "duration": 1.47,
+    "loop": false,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 539819,
+        "title": "Bubbles 004.wav",
+        "author": "ristooooo1",
+        "url": "https://freesound.org/s/539819/",
+        "licence": "CC0",
+        "taken": "2026-12-23"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/rares/axolotl-lanterne-leave (choisi par le joueur le 2026-12-23)"
+  },
+  {
+    "cat": "rares",
+    "id": "rare-baleine-etoiles-leave",
+    "name": "Animal rare · baleine-etoiles-leave",
+    "text": "(tools/sfx/rare-voices.py, version a)",
+    "duration": 3.35,
+    "loop": false,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 684188,
+        "title": "whale song",
+        "author": "muri_kuri",
+        "url": "https://freesound.org/s/684188/",
+        "licence": "CC0",
+        "taken": "2026-12-23"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/rares/baleine-etoiles-leave (choisi par le joueur le 2026-12-23)"
+  },
+  {
+    "cat": "rares",
+    "id": "rare-bernard-kart-leave",
+    "name": "Animal rare · bernard-kart-leave",
+    "text": "(tools/sfx/rare-voices.py, version c)",
+    "duration": 0.78,
+    "loop": false,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 562407,
+        "title": "rattling of cans.wav",
+        "author": "jpjurilla",
+        "url": "https://freesound.org/s/562407/",
+        "licence": "CC0",
+        "taken": "2026-12-23"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/rares/bernard-kart-leave (choisi par le joueur le 2026-12-23)"
+  },
+  {
+    "cat": "rares",
+    "id": "rare-tortue-ile-call",
+    "name": "Animal rare · tortue-ile-call",
+    "text": "(tools/sfx/rare-voices.py, version a)",
+    "duration": 1.28,
+    "loop": false,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 849186,
+        "title": "Lobo Marino Grunendo - Growling Sea Lion",
+        "author": "Diim_1",
+        "url": "https://freesound.org/s/849186/",
+        "licence": "CC0",
+        "taken": "2026-12-23"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/rares/tortue-ile-call (choisi par le joueur le 2026-12-23)"
+  },
+  {
+    "cat": "rares",
+    "id": "rare-tortue-ile-leave",
+    "name": "Animal rare · tortue-ile-leave",
+    "text": "(tools/sfx/rare-voices.py, version c)",
+    "duration": 2.34,
+    "loop": false,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 67882,
+        "title": "dive_mixdown.wav",
+        "author": "gyzhor",
+        "url": "https://freesound.org/s/67882/",
+        "licence": "CC0",
+        "taken": "2026-12-23"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/rares/tortue-ile-leave (choisi par le joueur le 2026-12-23)"
+  },
+  {
+    "cat": "rares",
+    "id": "rare-perroquet-fantome-call",
+    "name": "Animal rare · perroquet-fantome-call",
+    "text": "(tools/sfx/rare-voices.py, version a)",
+    "duration": 1.45,
+    "loop": false,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 445119,
+        "title": "Animal / Cartoon - Cooing, Curr - Parrot",
+        "author": "Breviceps",
+        "url": "https://freesound.org/s/445119/",
+        "licence": "CC0",
+        "taken": "2026-12-23"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/rares/perroquet-fantome-call (choisi par le joueur le 2026-12-23)"
+  },
+  {
+    "cat": "rares",
+    "id": "rare-perroquet-fantome-leave",
+    "name": "Animal rare · perroquet-fantome-leave",
+    "text": "(tools/sfx/rare-voices.py, version a)",
+    "duration": 1.99,
+    "loop": false,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 841979,
+        "title": "kookaburra",
+        "author": "soundofsong",
+        "url": "https://freesound.org/s/841979/",
+        "licence": "CC0",
+        "taken": "2026-12-23"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/rares/perroquet-fantome-leave (choisi par le joueur le 2026-12-23)"
   }
 ]

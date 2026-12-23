@@ -120,7 +120,7 @@ import { HubAirship } from "./hub-airship";
 import { HubRareFox } from "./hub-rare-fox";
 import { RareAnimal } from "./rare/rare-animal";
 import { createRareAnimals } from "./rare/rare-animals";
-import { playRareSound } from "./rare/rare-sounds";
+import { rareSound, rareSoundFiles } from "./rare/rare-sounds";
 import { inHours } from "./rare/rare-table";
 import { HubSky } from "./hub-sky";
 import { DAY_LENGTH, HubClockService } from "./hub-clock.service";
@@ -992,6 +992,8 @@ export class HubService implements HubDebugHost {
   private airship: HubAirship | null = null;
   /** Les animaux rares (rare/), l'index de leur biome (sa météo) */
   private rares: { animal: RareAnimal; biome: number }[] = [];
+  /** Les espèces rares dont les sons sont chargés */
+  private readonly rareLoaded = new Set<string>();
   /** The island's mist, drawn by the shaders (hub-mist.ts) */
   private mist: HubMist | null = null;
   private wadeLine: WadeLine | null = null;
@@ -2526,14 +2528,18 @@ export class HubService implements HubDebugHost {
               Math.hypot(ax - player.x, ay - player.y),
               animal.kind.heard ?? RARE_HEARD
             );
-            this.audio.synth((ctx, out) =>
-              playRareSound(ctx, out, species, kind, near)
-            );
+            const sound = rareSound(species, kind);
+            if (sound) {
+              this.audio.playFile(sound.url, sound.volume * near);
+            }
           }
         },
         coin: (coins) => {
           if (!this.silent) {
-            this.audio.synth((ctx, out) => playRareSound(ctx, out, "", "coin"));
+            const sound = rareSound(animal.kind.species, "coin");
+            if (sound) {
+              this.audio.playFile(sound.url, sound.volume);
+            }
           }
           this.onRareCoin?.(coins);
         },
@@ -4627,6 +4633,17 @@ export class HubService implements HubDebugHost {
           sky ? (sky.fade > 0.5 ? sky.next : sky.weather).id : null,
           this.camera
         );
+        // (ses sons prêts dès qu'il se montre : le premier part sans retard)
+        if (
+          animal.group.visible &&
+          !this.silent &&
+          !this.rareLoaded.has(animal.kind.species)
+        ) {
+          this.rareLoaded.add(animal.kind.species);
+          for (const file of rareSoundFiles(animal.kind.species)) {
+            void this.audio.buffer(file);
+          }
+        }
       }
     }
     const back = this.controls.lookingBack;
