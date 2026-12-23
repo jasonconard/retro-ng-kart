@@ -10,6 +10,7 @@ import {
   hubViewFov,
   hubViewOf,
   nextHubView,
+  wallPull,
 } from "./hub-camera";
 import { TestBed } from "@angular/core/testing";
 import { HubService } from "./hub.service";
@@ -217,5 +218,27 @@ describe("the chase camera's pitch", () => {
     // (a jump's flight, an unknown ground: the horizon kept)
     expect(cameraSlopePitch(485, 170, true)).toBe(0);
     expect(cameraSlopePitch(485, Number.NaN, false)).toBe(0);
+  });
+});
+
+describe("wallPull", () => {
+  /** A wall across the way, from y 108 on, 40 px high; a post at (200, 108) */
+  const topAt = (x: number, y: number) =>
+    (x < 150 && y >= 108) || Math.hypot(x - 200, y - 108) < 1 ? 40 : -Infinity;
+
+  it("keeps the camera between the kart and the wall behind it", () => {
+    const pull = wallPull(topAt, 100, 100, 100, 112, 8);
+    expect(112 - pull).toBeLessThan(108);
+    expect(112 - pull).toBeGreaterThan(104);
+  });
+
+  it("never comes onto the kart", () => {
+    expect(118 - wallPull(topAt, 100, 106, 100, 118, 8)).toBeCloseTo(110.5);
+  });
+
+  it("leaves it alone in the open, by a post, over a low wall", () => {
+    expect(wallPull(topAt, 100, 90, 100, 102, 8)).toBe(0);
+    expect(wallPull(topAt, 200, 100, 200, 112, 8)).toBe(0);
+    expect(wallPull(topAt, 100, 100, 100, 112, 60)).toBe(0);
   });
 });

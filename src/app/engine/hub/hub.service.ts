@@ -398,6 +398,7 @@ import {
   CAMERA_EDGE_DROP,
   CAMERA_SLOPE_PROBE,
   CHASE_BACK,
+  wallPull,
   CLOSE_BACK,
   CLOSE_HEIGHT,
   EYE_AHEAD,
@@ -4406,7 +4407,8 @@ export class HubService implements HubDebugHost {
   /**
    * The chase camera behind a kart gone into a tube through a cliff (the prelude's
    * tunnel): out of the tube, under the cliff's face rising before the portal, it is
-   * pulled toward the kart (into the tube), then let go of smoothly
+   * pulled toward the kart (into the tube), then let go of smoothly; as well with a
+   * wall between the two (a kart stopped with its back to it: hub-camera.ts wallPull)
    */
   private pullAtMouth(x: number, y: number, ground: number, delta: number) {
     const terrain = this.terrain;
@@ -4429,7 +4431,14 @@ export class HubService implements HubDebugHost {
           camera.z,
           CAMERA_MOUTH_CLEAR
         )
-      : 0;
+      : wallPull(
+          (px, py) => terrain.solidTop(px, py),
+          x,
+          y,
+          camera.x,
+          -camera.y,
+          camera.z
+        );
     this.cameraPull =
       need >= this.cameraPull
         ? need
