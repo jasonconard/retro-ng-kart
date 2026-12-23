@@ -268,8 +268,10 @@ export function roadLook(
       .sub(0.6)
       .sub(clamp(small.y.add(fine.x).sub(0.55).mul(1.3), 0, 1).mul(ragged))
       .toVar();
+    // (une pierre prise dans la terre dépasse du bord ; un pavage s'y arrête net)
+    const loose = sett.mul(near).mul(float(1).sub(step(0.8, stone)));
     const bare = float(1)
-      .sub(max(tar, step(0.5, sett.mul(near))))
+      .sub(max(tar, step(0.5, loose)))
       .toVar();
     const rim = smoothstep(cut.sub(1.5).sub(foot), cut.sub(1.3), d);
     col.mulAssign(float(1).sub(rim.mul(bare).mul(0.26)));

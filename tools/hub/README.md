@@ -3129,6 +3129,19 @@ peine lissé. `check_island.py` (`houses_without_path`) refuse une maison sans c
 sauf `EXCEPTIONS` (huttes et chalets posés au bord d'une piste de course, deux tourelles
 perchées de Gorge rouage). Vue : `chemin-village`.
 
+### Le revêtement des routes (`road_surfaces.py`)
+
+`island.json` `roadSurfaces` : le long de chaque route, des repères [px, revêtement], lus
+en fondu : 1 la terre (la nature), 1,5 l'empierrée (la campagne), 2 les pavés (au moins
+4 maisons à 330 px), 3 l'asphalte (à 420 px de la ville, autour des lieux urbains
+`URBAN`) ; `null` : une piste de course, dessinée comme avant. `carve` abaisse le sol de
+1,8 px sous une route de terre (1,1 px sous un sentier), un léger bourrelet au bord : la
+physique lit ces mêmes facettes ; rien près de l'eau, des ponts, des tunnels, des
+circuits, des bâtiments ni des arènes. Le moteur : `hub-road-look.ts` (la terre de chaque
+biome, le profil des rubans : ornières, bordure), `tsl/hub-road.tsl.ts` (les motifs au
+pixel, dans le matériau des rubans, sans pipeline de plus). Vues : `chemin-foret`,
+`chemin-desert`, `chemin-neige`, `route-banlieue`.
+
 ### La ville vivante : commerces, immeubles, lieux (`city_life.py`)
 
 Demande du joueur du 2026-12-22 (« rendre la ville cohérente et homogène, rajouter des
