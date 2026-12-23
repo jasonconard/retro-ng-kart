@@ -33,6 +33,7 @@ function fakeIsland(cols = CHUNK * 3 + 1, rows = cols): Island {
     pointShore: () => 0,
     pointLoaded: () => true,
     heightAt: () => 20,
+    groundHeight: () => 20,
     attrAt: () => 0,
   } as unknown as Island;
 }
@@ -163,6 +164,38 @@ describe("Chunks", () => {
     );
     expect(first?.children.length).toBeGreaterThan(0);
     chunks.dispose();
+  });
+
+  it("carries its road's surface along a ribbon, none on a circuit's track", () => {
+    const island = fakeIsland();
+    const across = (looks: (number | null)[]) => {
+      island.info.roadSurfaces = looks.map((look) =>
+        look === null ? null : [[0, look] as [number, number], [9000, look]]
+      );
+      const parent = new Group();
+      const chunks = new Chunks(island, parent, 1, 1, 0);
+      chunks.update(x, y, Infinity);
+      const center = meshes(parent).find(
+        (mesh) => mesh.position.x === 1024 && mesh.position.y === -1024
+      );
+      const ribbon = center?.children[0] as Mesh;
+      const road = ribbon.geometry.getAttribute("hubRoad");
+      const seen = {
+        points: road.count,
+        look: road.array[2],
+        half: road.array[3],
+      };
+      expect(ribbon.geometry.getAttribute("position").count).toBe(road.count);
+      chunks.dispose();
+      return seen;
+    };
+    const roads = island.info.roads.length;
+    const track = across(Array.from({ length: roads }, () => null));
+    const earth = across(Array.from({ length: roads }, () => 1));
+    expect(track.look).toBe(0);
+    expect(earth.look).toBe(1);
+    expect(earth.half).toBeGreaterThan(0);
+    expect(earth.points).toBeGreaterThan(track.points);
   });
 
   it("folds no ribbon over itself in a turn tighter than its half width", () => {

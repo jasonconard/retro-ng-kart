@@ -143,7 +143,7 @@ def sample_road(road, step=RIBBON_SAMPLE):
 
 
 def _offsets(half, trail):
-    rim = TRAIL_EDGE if trail else ROAD_EDGE
+    rim = min(TRAIL_EDGE, half * 0.3) if trail else ROAD_EDGE
     return np.array([-half, -half + rim, 0.0, half - rim, half])
 
 

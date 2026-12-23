@@ -643,8 +643,14 @@ function hangar(
 /** Un carreau de la ligne de départ (px) */
 const CHEQUER = 5;
 
-/** La ligne de départ (trois rangs de damier) et les places de la grille, peintes */
-function startLine(b: ShipBuilder, ship: IslandMothership) {
+/**
+ * La ligne de départ (trois rangs de damier) et les places de la grille, peintes (la
+ * Station orbitale aussi : hub-station.ts)
+ */
+export function startLine(
+  b: ShipBuilder,
+  ship: Pick<IslandMothership, "start" | "grid" | "z">
+) {
   if (!ship.start) {
     return;
   }

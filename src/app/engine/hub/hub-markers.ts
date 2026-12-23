@@ -45,6 +45,8 @@ const BEAM_CLEAR = BEAM_RADIUS * 3;
 const ARCH_HALF = 44;
 /** The island's roads' half width (chunks.ts) */
 const ROAD_HALF = 26;
+/** Plus étroit (px), un chemin de maison : jamais la route d'un lieu */
+const PATH_HALF = 12;
 const ARCH_HEIGHT = 58;
 /** The sign's height over a circuit's own arch (px : la Forêt des Champignons, ses
  * branches à 66 px, hub-props.ts CHAMPI.arch.top x 1,5) */
@@ -84,6 +86,8 @@ export class HubMarkers {
    * start's arch, its teleporter): drawn only while `apartShown`
    */
   private readonly apart = new Group();
+  /** Le plot posé sur l'iris du Vaisseau alien (irisShown) */
+  private iris: Object3D | null = null;
   private readonly disposables: { dispose(): void }[] = [];
   private time = 0;
   /** The pads' time (s): their waves, their columns' bands */
@@ -156,7 +160,7 @@ export class HubMarkers {
       const [bx, by, bz, under] = ship.beam;
       this.pad({ x: bx, y: by, h: bz }, under - bz);
       const [ix, iy, iz] = ship.iris;
-      this.pad({ x: ix, y: iy, h: iz }, PAD_COLUMN * 0.6);
+      this.iris = this.pad({ x: ix, y: iy, h: iz }, PAD_COLUMN * 0.6);
       const [tx, ty, tz] = ship.teleporter;
       const sign = this.sign(
         `${teleporterWord} · ${TELEPORTER_SIGN}`,
@@ -186,6 +190,16 @@ export class HubMarkers {
     }
     this.apart.visible = false;
     nearScene.add(this.arches, this.apart);
+  }
+
+  /**
+   * Le plot de l'iris du vaisseau dessiné : caché tant qu'un rayon porte le kart (il
+   * passerait à travers), le trou du sol ouvert sous lui
+   */
+  set irisShown(shown: boolean) {
+    if (this.iris) {
+      this.iris.visible = shown;
+    }
   }
 
   /** The markers in a volume apart drawn (the camera in la Station orbitale) */
@@ -251,6 +265,10 @@ export class HubMarkers {
     let closest = Number.POSITIVE_INFINITY;
     let fallback: [number, number] = [1, 0];
     for (const [r, road] of info.roads.entries()) {
+      // (a house's path is no road to a site: tools/hub/house_paths.py)
+      if ((info.roadHalves?.[r] ?? ROAD_HALF) < PATH_HALF) {
+        continue;
+      }
       let nearest = 0;
       let distance = Number.POSITIVE_INFINITY;
       road.forEach(([x, y], k) => {
@@ -356,7 +374,7 @@ export class HubMarkers {
   private pad(
     site: Pick<IslandSite, "x" | "y" | "h">,
     columnHeight = PAD_COLUMN
-  ) {
+  ): Object3D | null {
     const builder = new LowPolyBuilder(() => 0, site.x + site.y);
     builder.albedo = true;
     const sides = 24;
@@ -411,7 +429,7 @@ export class HubMarkers {
     }
     const mesh = builder.mesh();
     if (!mesh) {
-      return;
+      return null;
     }
     (mesh.material as MeshBasicMaterial).dispose();
     const padTime = this.padTime;
@@ -465,6 +483,7 @@ export class HubMarkers {
       this.farScene.add(far);
       this.tall.push({ x: site.x, y: site.y, near: beam, far });
     }
+    return group;
   }
 
   /**
@@ -537,6 +556,12 @@ export class HubMarkers {
    * Each frame: the columns near the camera drawn with the near scene (in front of the
    * ground), the others with the far one; brighter at night, pulsing
    */
+  /**
+   * The sites' columns of light: none during a race (its own, on its start line, was
+   * cut by the ceilings and hid the arch at each lap)
+   */
+  columnsShown = true;
+
   update(
     dt: number,
     cameraX: number,
@@ -560,8 +585,8 @@ export class HubMarkers {
         marker.site.y + cameraY
       );
       const near = distance < nearRange;
-      marker.near.visible = near && distance > BEAM_CLEAR;
-      marker.far.visible = !near;
+      marker.near.visible = this.columnsShown && near && distance > BEAM_CLEAR;
+      marker.far.visible = this.columnsShown && !near;
     }
     for (const column of this.tall) {
       const near =

@@ -32,6 +32,9 @@ import sys
 import numpy as np
 from scipy import ndimage
 
+import house_paths
+import night_marks
+import road_lights
 from arches import arch_faults, in_arches
 from boost_pads import pad_faults
 from platforms import platform_faults
@@ -61,6 +64,7 @@ from pirate_cove import check as check_pirate_cove
 from lava_walls import check as check_lava_walls
 from lava_floor import check as check_lava_floor
 from npcs import check as check_npcs
+from world_scale import check as check_world_scale
 from lava_arch import check as check_lava_arch
 from mars_relief import check as check_mars_relief
 from gorge_sky import check as check_gorge_sky
@@ -105,10 +109,8 @@ DECK_STEP = 0.3
 #: Props in water / on a road allowed (a few rounding cases at the very edge)
 PROPS_WET_ALLOWED = 20
 PROPS_ROAD_ALLOWED = 40
-#: The city's streets' ends stopping short of a road allowed (check_streets.py: the 3
-#: at Retro City's crossroads, its crossings on the road itself, their paved corners
-#: between the carriageway and the road read as a gap)
-STREETS_SHORT_ALLOWED = 3
+#: The city's streets' ends stopping short of a road allowed (check_streets.py)
+STREETS_SHORT_ALLOWED = 0
 #: Big solid props whose feet still float (the ground under their footprint falling
 #: more than footings.py's TOLERANCE below their centre, beyond their base) allowed
 PROPS_FLOATING_ALLOWED = 0
@@ -179,11 +181,13 @@ SIGNPOST_SITES = (
 #: and walls along it, ninja_castle.py; Neon Harbour's containers the road goes
 #: through, its bridge, its exit gantry and its booths' islands across its road, as in
 #: its race, circuits.py HARBOUR_KIT)
-ON_ROAD_OK = {"lamppost", "ruinlintel", "rockarch", "fence", "torch", "grass", "flowers",
+ON_ROAD_OK = {"lamppost", "ruinlintel", "rockarch", "fence", "rinkboard", "torch", "grass", "flowers",
               "bridgestone", "bridgewood", "bridgedeck", "birds",
               "parapet", "gallery", "tunnel", "tunnelsection", "cliffgallery",
               "frostvault", "frostrun", "castlewall", "castlekeep", "harbourkit",
-              "harbourtunnel"}
+              "harbourtunnel",
+              # (les bords de piste, plats ; les faisceaux des phares)
+              "raceedge", "lightbeam"}
 #: Props standing on the water by design (the rivers' falls and rapids, the piers,
 #: the wrecks; the birds above it, the fish leaping out of it; the water lilies, the
 #: swamp's wisps; Lava Works' rails crossing its lava canals on their girders; Dédale
@@ -281,10 +285,11 @@ VALLEY_RADII = {"forge": 22, "crucible": 10, "lamppost": 4, "minecart": 5, "rock
 #: hideout's (pirate_cove.py), Lava Works' crater's lava (volcano_crater.py), Wukong's
 #: bamboo grove's paper lanterns (bamboo_grove.py light), la Mine de cristaux
 #: (crystal_mine.py light), le Labo Toxique (toxic_lab.py light, en tête), Retro City
-#: et la Visite Urbaine refaites (retro_city.py, visite_urbaine.py light)...); its
+#: et la Visite Urbaine refaites (retro_city.py, visite_urbaine.py light), les commerces
+#: de la ville (city_life.py light), les luminaires des routes (road_lights.py)...); its
 #: index's slots: a
 #: texel's 2 bytes (hub-light.ts)
-GLOW_LIGHTS = 35
+GLOW_LIGHTS = 37
 GLOW_SLOTS = 256
 #: A point's biome byte: no biome (format 2)
 NO_BIOME = 255
@@ -905,6 +910,16 @@ def main():
             streets.get("near_misses", 0) > STREETS_SHORT_ALLOWED:
         problems.append("city streets: %s (check_streets.py --png for where)" %
                         report["streets"])
+    # (the city's raised sidewalks: check_sidewalks.py)
+    from check_sidewalks import check as check_sidewalks
+    walks, wrong = check_sidewalks(base, load)
+    report.update(walks)
+    problems += wrong
+    # (the lanes of the city's cars: check_traffic.py)
+    from check_traffic import check as check_traffic
+    lanes, wrong = check_traffic(base, load)
+    report.update(lanes)
+    problems += wrong
     # (the big solids' feet: footings.py)
     known = [p for p in props if 0 <= p[0] < len(types)]
     afloat = floating(h, known, types, cell, {**FOOTPRINTS, **RUIN_FOOTPRINTS},
@@ -1017,6 +1032,14 @@ def main():
             len(failing), ROAD_KINK, ", ".join(
                 "road %d (%d, %d) %.0f°" % (k, x, y, c)
                 for c, k, x, y, _, _ in failing[:6])))
+
+    # Les maisons : chaque porte habitée hors de la ville au bord d'un chemin
+    # (house_paths.py, ses exceptions justifiées)
+    alone = house_paths.check(info, biomes, props)
+    report["houses_without_path"] = "%d" % len(alone)
+    if alone:
+        problems.append("%d maisons habitées sans chemin, d'abord : %s" % (
+            len(alone), ", ".join("%s (%d, %d) à %d px" % w for w in alone[:6])))
 
     # The rivers: no river cut (dry along its line) nor stopping short of its mouth
     cut = cut_rivers(water | bridge, info.get("rivers", []), cell)
@@ -1181,6 +1204,16 @@ def main():
     from visite_urbaine import check as check_urban_race
     report["city race"] = check_city_race(base)[1]
     report["urban-tour race"] = check_urban_race(base)[1]
+    # Les luminaires des routes (road_lights.py) : aucun sur une route, un pont, l'eau, ni
+    # devant une porte
+    more, report["road lights"] = road_lights.check(info, a, props)
+    problems += more
+    more, report["night marks"] = night_marks.check(info, props)
+    problems += more
+    # La ville vivante (city_life.py) : ses seize commerces, rien sur une route ni un défi
+    from city_life import check as check_city_life
+    more, report["city life"] = check_city_life(info, props)
+    problems += more
     # Gorge rouage's machinery, stands and shortcut (gorge_works.py): its pieces on
     # dry ground off the track (the wheels in the water), its planks level with the
     # lacets, carried by their wheel
@@ -1303,6 +1336,10 @@ def main():
     # their prop at their foot, off the roads, the water and the lava
     more, npc_report = check_npcs(info, h, a, props)
     report.update(npc_report)
+    problems += more
+    # La mise à l'échelle (world_scale.py) : aucun décor de sa table au-delà de sa taille
+    more, scale_report = check_world_scale(props, info["propTypes"])
+    report.update(scale_report)
     problems += more
     # Tharsis' relief (mars_relief.py): 4 to 8 dust devils, each loop whole on the red
     # ground, off the roads and the water

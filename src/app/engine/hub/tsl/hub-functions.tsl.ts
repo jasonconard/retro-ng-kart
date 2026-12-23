@@ -4,6 +4,7 @@ import {
   If,
   Loop,
   abs,
+  cameraPosition,
   cos,
   cross,
   dFdx,
@@ -18,12 +19,15 @@ import {
   max,
   min,
   mix,
+  modelWorldMatrix,
   normalize,
+  positionLocal,
   select,
   sign,
   sin,
   smoothstep,
   step,
+  varying,
   vec2,
   vec3,
   vec4,
@@ -37,6 +41,8 @@ import {
   CRATER_UP,
   DAYLIGHT_COLOR,
   GLOW,
+  HEADLIGHT_FALL,
+  HEADLIGHT_REACH,
   HEADLIGHT_WASH,
   HUB_LOCAL_LIGHTS,
   LAMP,
@@ -179,8 +185,22 @@ export const hubRoll = Fn(([p, a]: [V3, F]) => {
 });
 
 /**
+ * The position from the camera (px, the world's axes), worked out per vertex: what a
+ * facet's normal is derived from. The world position itself (up to 28 000 px from the
+ * origin) steps by 0.002 px in 32 bits: near the camera, as much as a pixel's own
+ * step, its derivatives were noise (whole facets speckled where the light bands turn)
+ */
+export const hubFromCamera = (): V3 =>
+  varying(
+    modelWorldMatrix
+      .mul(vec4(positionLocal, 1))
+      .xyz.sub(cameraPosition) as never,
+    "vHubFromCamera"
+  ) as unknown as V3;
+
+/**
  * litByHub (fragment): a facet's normal from the screen-space derivatives of its
- * world position (the low-poly look, no normals stored). Fragment stage only
+ * position (hubFromCamera; the low-poly look, no normals stored). Fragment stage only
  */
 export const hubFacetNormal = Fn(([world]: [V3]) =>
   normalize(cross(dFdx(world), dFdy(world)))
@@ -248,7 +268,7 @@ export const hubBeam = Fn(([to, dir, normal]: [V3, V2, V3]) => {
   // gives NaN. So the square written out: the GLSL's look on every GPU, any backend)
   const off = d.sub(75).div(32).toVar();
   const hot = smoothstep(0.95, 0.995, c).mul(exp(off.mul(off).negate()));
-  const fall = f(1).div(d.mul(d).mul(0.000_35).add(1));
+  const fall = f(1).div(d.mul(d).mul(HEADLIGHT_FALL).add(1));
   // (grazing: the facet's incidence, the light coming from a little above the lamps)
   const lamp = vec3(to.xy, to.z.sub(5)).toVar();
   const toLamp = lamp.negate().div(max(length(lamp), 1));
@@ -410,7 +430,11 @@ export function buildHubFunctions(u: HubUniformNodes): HubFunctions {
       const to = world.sub(headPos).toVar();
       const ahead = dot(to.xy, headDir.xy);
       const reach = smoothstep(-0.5, 3, ahead)
-        .mul(f(1).sub(smoothstep(150, 220, length(to.xy))))
+        .mul(
+          f(1).sub(
+            smoothstep(HEADLIGHT_REACH[0], HEADLIGHT_REACH[1], length(to.xy))
+          )
+        )
         .mul(f(1).sub(smoothstep(30, 70, abs(to.z))))
         // (not on a ceiling: the underside of a deck, of a vault, over the lamps)
         .mul(
@@ -427,7 +451,7 @@ export function buildHubFunctions(u: HubUniformNodes): HubFunctions {
         ).add(hubBeam(to.add(side), normalize(aim.add(side.xy)), normal));
         out.assign(
           vec3(1, 0.945, 0.84).mul(
-            headDir.z.mul(headSide.z).mul(reach).mul(beams).mul(0.55)
+            headDir.z.mul(headSide.z).mul(reach).mul(beams).mul(0.65)
           )
         );
       });

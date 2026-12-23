@@ -41,3 +41,24 @@ describe("les arches de départ", () => {
     }
   );
 });
+
+describe("l'iris du Vaisseau alien", () => {
+  it("disparaît tant qu'un rayon porte le kart, son trou libre", () => {
+    const scene = new Scene();
+    const island = {
+      info: { sites: [], mothership: info.mothership },
+    } as unknown as Island;
+    const markers = new HubMarkers(island, scene, new Scene());
+    const [x, y, z] = info.mothership.iris;
+    const pad = scene.children
+      .flatMap((group) => group.children)
+      .find(
+        (o) => o.position.x === x && o.position.y === -y && o.position.z === z
+      )!;
+    expect(pad.visible).toBe(true);
+    markers.irisShown = false;
+    expect(pad.visible).toBe(false);
+    markers.irisShown = true;
+    expect(pad.visible).toBe(true);
+  });
+});

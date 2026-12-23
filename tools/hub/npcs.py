@@ -16,7 +16,7 @@ one each time the kart comes near).
   the small things under his feet (flowers, grass...) are taken away. Nothing if no
   spot is found (a warning).
 - « Boulon », Lava Works' foreman robot, already laid by lava_floor.py (`lavaprop`
-  16 at FOREMAN_AT, at scale 100): only his bubble here.
+  16 at FOREMAN_AT, at world_scale.py's size): only his bubble here.
 
 island1_map.py's export calls place_npcs last of the props (after the bosses'
 arenas): nothing else moves. check_island.py runs `check`.
@@ -26,7 +26,8 @@ import math
 
 import numpy as np
 
-from lava_floor import FOREMAN_AT, FOREMAN_FACES
+from lava_floor import FOREMAN, FOREMAN_AT, FOREMAN_FACES
+from world_scale import scaled
 
 #: Brumaire: the point he is laid nearest (map px: the village's street, a third of the
 #: way down from the crossroads), the road's centreline found within ROAD_REACH px
@@ -49,9 +50,9 @@ FOOT = 8
 SMALL = {"grass", "flowers", "pebbles", "deadwood", "butterflies", "fern", "bush",
          "mushroom", "reeds"}
 #: His scale (%, the model's units 1.5 px at 100) and his model's top (model units:
-#: the hat's tip, hub-props.ts VILLAGER.top): a man by the kart (its body ~4 px long,
-#: hub-kart3d.ts SIZE x the hitbox), his hat's tip ~5 px up
-SCALE = 35
+#: the hat's tip, hub-props.ts VILLAGER.top): an adult as the villages' (~7 px to his
+#: hat's tip: village-folk.ts ADULT, 0.74 px a unit)
+SCALE = 49
 VILLAGER_TOP = 9.6
 #: The kart put this far from him along the street to look at him (hubDebug.npc), on
 #: the crossroads' side (VIEW_SIDE: the point it comes from)
@@ -185,7 +186,7 @@ def place_npcs(props, prop_types, h, attrs, roads, cell, seed):
     fx, fy = FOREMAN_AT
     dx, dy = FOREMAN_FACES[0] - fx, FOREMAN_FACES[1] - fy
     n = math.hypot(dx, dy)
-    npcs.append({**BOULON, "x": fx, "y": fy, "head": round(FOREMAN_TOP * UNIT, 1),
+    npcs.append({**BOULON, "x": fx, "y": fy, "head": round(FOREMAN_TOP * UNIT * scaled("lavaprop", FOREMAN, 100) / 100, 1),
                  "view": [int(round(fx + dx / n * FOREMAN_VIEW)),
                           int(round(fy + dy / n * FOREMAN_VIEW))]})
     return props, npcs

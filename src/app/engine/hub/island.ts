@@ -2,7 +2,11 @@ import { TerrainProvider } from "../terrain/terrain-provider";
 import { cutShare, shoreAt } from "./hub-shore";
 import { PLATFORM_STEP, PlatformSet } from "./hub-platforms";
 import type { IslandDeck, IslandPlatform } from "./hub-platforms";
+import { StreetSet } from "./hub-streets";
+import { TrafficNet } from "./traffic/traffic-net";
 import type { IslandTunnel } from "./hub-tunnels";
+import { CITY_SOLIDS } from "./props/city-shops";
+import { ROAD_LIGHT_SOLIDS } from "./props/road-lights";
 
 /**
  * An island of the hub, as tools/hub/island1_map.py exports it: a grid of points every
@@ -129,6 +133,9 @@ export interface IslandStation {
   /** Le téléporteur de retour (x, y, z, rayon), l'arrivée depuis le vaisseau */
   teleporter: [number, number, number, number];
   arrival: [number, number, number];
+  /** Peintes au sol : la ligne de départ (x, y, demi-largeur), les places de la grille */
+  start?: [number, number, number];
+  grid?: [number, number][];
   /** Le module en tube : son entrée (x, y), sa sortie (x, y) */
   tube: [number, number, number, number];
   /** La tour de la spirale (x, y, rayon), la grande roue (x, y, rayon) */
@@ -138,6 +145,8 @@ export interface IslandStation {
   loop: [number, number, number, number, number];
   /** Les anneaux de boost (hub-rings.ts) */
   rings: [number, number, number, number, number, string][];
+  /** Les planches de vitesse (x, y, sens, hauteurs derrière et devant : hub-boost.ts) */
+  boosts?: [number, number, number, number, number][];
 }
 
 /**
@@ -259,6 +268,11 @@ export interface IslandInfo {
   roadHalves?: number[];
   /** Each road's style: "trail" for the dirt trails (trailColor), else a road */
   roadStyles?: ("road" | "trail")[];
+  /**
+   * Le revêtement le long de chaque route : ses repères [px, 1 terre .. 2 pavés .. 3
+   * asphalte], null : une piste de course (hub-road-look.ts, road_surfaces.py)
+   */
+  roadSurfaces?: ([number, number][] | null)[];
   /**
    * Each road's stretches through the town ([from, to] map px along it): the city's
    * avenues, painted on the streets' decal (tools/hub/city_streets.py), no ribbon
@@ -957,6 +971,9 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   hut: [9, 9],
   tiki: 2.5,
   fence: [8, 1],
+  // (les balustrades de la patinoire, leur bourrelet de neige compris : le kart glisse
+  // le long sans que son corps entre dans les panneaux)
+  rinkboard: [8, 5],
   // (the desert's ruins)
   ruincolumn: 3.5,
   ruinbroken: 3.5,
@@ -1179,6 +1196,12 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   // (Retro City, la Visite Urbaine : leurs pièces, SOLID_VARIANTS ; rien par défaut)
   villeprop: 0,
   parisprop: 0,
+  // (la ville, props/city-shops.ts CITY_SOLIDS : leurs pièces, SOLID_VARIANTS)
+  shopprop: [17, 11],
+  homeprop: [17, 11],
+  cityprop: [28, 12],
+  // (les luminaires des routes : ROAD_LIGHT_SOLIDS)
+  roadlight: 0.5,
   // (the hint steles by the roads: their plinth, hub-props.ts HINT_STELE)
   hintstele: [5.5, 2.5],
   // (Wukong's bamboo grove: its variants' own, SOLID_VARIANTS, the ruined shrine here)
@@ -1801,7 +1824,21 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
       [-40, 0, 2.5, 3.5],
       [40, 0, 2.5, 3.5],
     ],
-    64: [20, 5],
+    // (son bras robotisé à côté d'elle)
+    64: [
+      [0, 0, 20, 5],
+      [-9, 13, 3, 3],
+    ],
+    // (le pignon du toit : rien ; le robot géant et ses deux échafaudages ; le poteau
+    // du convoyeur aérien, on passe sous ses robots ; un rayonnage)
+    128: 0,
+    256: [
+      [0, 0, 10, 7],
+      [-23, 0, 3.6, 6.6],
+      [23, 0, 3.6, 6.6],
+    ],
+    512: [[-19, -5, 1.2, 1.2]],
+    1024: [16.6, 5],
   },
   // (la Soirée de Gala, hub-props.ts PALAIS : un mur (épaissi : un kart lancé ne le
   // traverse pas), la porte (deux sections, ses deux jambages ; on passe entre), un pavillon, le toit, la
@@ -1970,6 +2007,9 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
     ],
     2_097_152: [21, 21],
   },
+  // (la ville : ses commerces, ses immeubles, ses lieux)
+  ...CITY_SOLIDS,
+  roadlight: ROAD_LIGHT_SOLIDS,
   // (Wukong's bamboo grove, hub-props.ts BAMBOO_GROVE: a giant clump's canes, a
   // perch's cane (its root mound brushed by), the ruined shrine's plinth and steps, its
   // rubble's stump and drum; the young shoots and the garlands nothing (overhead), a
@@ -2301,7 +2341,15 @@ export class Island implements TerrainProvider {
     if (!response.ok) {
       throw new Error(`Island not found: ${base}`);
     }
-    return new Island(await response.json(), base);
+    const [info, streets, traffic] = await Promise.all([
+      response.json(),
+      StreetSet.load(base),
+      TrafficNet.load(base),
+    ]);
+    const island = new Island(info, base);
+    island.streets = streets;
+    island.traffic = traffic;
+    return island;
   }
 
   // ---- Regions ----
@@ -2558,11 +2606,25 @@ export class Island implements TerrainProvider {
     return x >= 0 && y >= 0 && x <= this.width && y <= this.height;
   }
 
+  /** The city's raised sidewalks (streets.json); null: none on this island */
+  streets: StreetSet | null = null;
+  /** The city's lanes for its cars (traffic.json); null: no traffic */
+  traffic: TrafficNet | null = null;
+
   /**
-   * The ground's height, on the facets the mesh draws (each cell cut along its
-   * diagonal from (i, j) to (i + 1, j + 1), a shore's facet along its waterline)
+   * The height of what stands at a point: the ground's (groundHeight), a city's
+   * sidewalk over it (the props, the passers-by, the objects stand on it)
    */
   heightAt(x: number, y: number): number {
+    return this.facetAt(x, y).z + (this.streets?.lift(x, y) ?? 0);
+  }
+
+  /**
+   * The ground's height, on the facets the mesh draws (each cell cut along its
+   * diagonal from (i, j) to (i + 1, j + 1), a shore's facet along its waterline),
+   * without the sidewalks: the roads' ribbons, the karts' physics
+   */
+  groundHeight(x: number, y: number): number {
     return this.facetAt(x, y).z;
   }
 

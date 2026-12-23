@@ -89,6 +89,8 @@ const THIN_BAND = 0.1;
 /** The road ribbons' half width (chunks.ts) plus the clean margin (map px) */
 const ROAD_HALF = 26;
 const ROAD_CLEAR = ROAD_HALF + 10;
+/** ...au bord d'un chemin de terre ou de pierre (px) : des touffes contre lui */
+const VERGE_CLEAR = 1;
 /** The road segments in buckets of this size (map px) */
 const ROAD_BUCKET = 256;
 /** No clump this close to water, lava, a road's or a bridge's point (map px) */
@@ -935,8 +937,10 @@ export class HubGrass {
     const info = this.island.info;
     (info.roads ?? []).forEach((road, r) => {
       // (the circuits' roads are wider)
-      const clear =
-        ROAD_CLEAR + (info.roadHalves?.[r] ?? ROAD_HALF) - ROAD_HALF;
+      // (l'herbe vient jusqu'au bord d'un chemin de terre ou de pierre)
+      const half = info.roadHalves?.[r] ?? ROAD_HALF;
+      const rural = info.roadSurfaces?.[r]?.every(([, look]) => look <= 2);
+      const clear = rural ? half + VERGE_CLEAR : ROAD_CLEAR + half - ROAD_HALF;
       const reach = clear + GRASS_TILE;
       for (let k = 0; k < road.length - 1; k++) {
         const [ax, ay] = road[k];

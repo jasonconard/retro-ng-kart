@@ -26,6 +26,18 @@ import type { FaunaTrack } from "./hub-fauna-track";
 /** A part of a creature's model (hub-props.ts FaunaPart): its member, its mark */
 type Part = (member: number, mark: number, draw: () => void) => void;
 
+/** Un modèle réduit (ou grandi) autour de son origine, son mouvement inchangé */
+function resized(
+  build: (b: LowPolyBuilder, part: Part) => void,
+  k: number
+): (b: LowPolyBuilder, part: Part) => void {
+  return (b, part) => {
+    const from = b.vertexCount;
+    build(b, part);
+    b.resize(from, k);
+  };
+}
+
 /** A creature type (hub-props.ts FAUNA) */
 export interface WildType {
   build: (b: LowPolyBuilder, part: Part) => void;
@@ -1500,6 +1512,8 @@ function falcon(b: LowPolyBuilder, part: Part) {
   });
 }
 
+/** Sa taille (son modèle réduit, pas sa ronde : une envergure ~6,5 px) */
+const FALCON_SIZE = 0.7;
 /** Its circle: radius, height over its rim (model units), its turn's speed (rad/s) */
 const FALCON_RING = { radius: 46, z: 70, speed: 0.34 } as const;
 
@@ -1702,6 +1716,8 @@ function eagle(b: LowPolyBuilder, part: Part) {
   });
 }
 
+/** Sa taille (son modèle réduit, pas sa ronde : une envergure de 7 à 13 px) */
+const EAGLE_SIZE = 0.5;
 /** Its circle: radius, height over its foot (model units), its turn's speed (rad/s) */
 const EAGLE_RING = { radius: 60, z: 95, speed: 0.2 } as const;
 
@@ -1906,9 +1922,11 @@ function macaque(b: LowPolyBuilder, part: Part, k: number) {
  * heights, / MACAQUE_SCALE)
  */
 const MACAQUE_SCALE = 0.8;
+/** Leur corps à l'échelle (~3,5 px assis), leurs places sur la pierre inchangées */
+const MACAQUE_SIZE = 0.65;
 const MACAQUE_RING = 10.5 / MACAQUE_SCALE;
 const MACAQUE_SEAT = 3.05 / MACAQUE_SCALE;
-const MACAQUE_BATH = 2.8 / MACAQUE_SCALE - 3;
+const MACAQUE_BATH = 2.8 / MACAQUE_SCALE - 3 * MACAQUE_SIZE;
 const macaqueSpot = (k: number, seed: number, t: number) =>
   k === 0
     ? {
@@ -3584,7 +3602,7 @@ export const WILDLIFE: Record<string, WildType> = {
   falcon: {
     reach: 96,
     range: 0.9,
-    build: falcon,
+    build: resized(falcon, FALCON_SIZE),
     motion: /* motion */ `
       float hubShown = 1.0 - smoothstep(0.55, 0.85, uNight);
       float hubDir = hubSeed > 0.5 ? 1.0 : -1.0;
@@ -3593,7 +3611,8 @@ export const WILDLIFE: Record<string, WildType> = {
       float hubBeat = smoothstep(0.75, 0.9, sin(hubT * 0.4 + hubSeed * 11.0));
       vec3 hubB = hubRoll(hubFlap(transformed, hubIs(1.0),
         mix(0.08 * sin(hubT * 1.3), sin(hubT * 11.0) * 0.6, hubBeat)), -hubDir * 0.42);
-      hubB.y += hubIs(3.0) * sin(hubT * 2.0) * 0.12 * (-1.6 - hubB.x);
+      hubB.y += hubIs(3.0) * sin(hubT * 2.0) * 0.12
+        * (${(-1.6 * FALCON_SIZE).toFixed(2)} - hubB.x);
       hubP = (hubTurn(hubB, hubA + hubDir * 1.5708) + vec3(cos(hubA) * hubR,
         sin(hubA) * hubR, ${FALCON_RING.z.toFixed(1)} + 6.0 * sin(hubT * 0.21 + hubSeed * 4.0)))
         * hubShown;`,
@@ -3723,7 +3742,7 @@ export const WILDLIFE: Record<string, WildType> = {
   eagle: {
     reach: 132,
     range: 0.9,
-    build: eagle,
+    build: resized(eagle, EAGLE_SIZE),
     motion: /* motion */ `
       float hubShown = 1.0 - smoothstep(0.55, 0.85, uNight);
       float hubDir = hubSeed > 0.5 ? 1.0 : -1.0;
@@ -3732,7 +3751,8 @@ export const WILDLIFE: Record<string, WildType> = {
       float hubBeat = smoothstep(0.8, 0.95, sin(hubT * 0.3 + hubSeed * 11.0));
       vec3 hubB = hubRoll(hubFlap(transformed, hubIs(1.0),
         mix(0.06 + 0.05 * sin(hubT * 0.9), sin(hubT * 6.0) * 0.5, hubBeat)), -hubDir * 0.35);
-      hubB.y += hubIs(3.0) * sin(hubT * 1.5) * 0.1 * (-2.2 - hubB.x);
+      hubB.y += hubIs(3.0) * sin(hubT * 1.5) * 0.1
+        * (${(-2.2 * EAGLE_SIZE).toFixed(2)} - hubB.x);
       hubP = (hubTurn(hubB, hubA + hubDir * 1.5708) + vec3(cos(hubA) * hubR,
         sin(hubA) * hubR, ${EAGLE_RING.z.toFixed(1)} + 8.0 * sin(hubT * 0.15 + hubSeed * 4.0)))
         * hubShown;`,
@@ -3747,16 +3767,16 @@ export const WILDLIFE: Record<string, WildType> = {
     reach: 26,
     build: (b, part) => {
       for (let k = 0; k < 3; k++) {
-        macaque(b, part, k);
+        resized((c, p) => macaque(c, p, k), MACAQUE_SIZE)(b, part);
       }
     },
     motion: /* motion */ `
       float hubLook = sin(hubT * 0.45 + hubK * 2.1 + hubSeed * 6.2831) * 0.7;
-      vec3 hubNeck = vec3(0.4, 0.0, 2.9);
+      vec3 hubNeck = vec3(0.4, 0.0, 2.9) * ${MACAQUE_SIZE.toFixed(2)};
       vec3 hubB = mix(transformed,
         hubTurn(transformed - hubNeck, hubLook) + hubNeck, hubIs(2.0));
       float hubGroom = step(1.5, hubK);
-      vec3 hubShoulder = vec3(0.6, 0.0, 2.4);
+      vec3 hubShoulder = vec3(0.6, 0.0, 2.4) * ${MACAQUE_SIZE.toFixed(2)};
       hubB = mix(hubB, hubPitch(hubB - hubShoulder,
         -0.6 * hubGroom * (0.5 + 0.5 * sin(hubT * 3.2 + hubSeed * 9.0))) + hubShoulder,
         hubIs(1.0));
@@ -4228,7 +4248,7 @@ export const WILD_TRACKS: Record<string, FaunaTrack> = {
   },
   falcon: {
     members: 1,
-    radius: 7,
+    radius: 7 * FALCON_SIZE,
     at: (_k, seed, t, night, out) => {
       falconPlace(seed, t, out);
       return night < 0.6;
@@ -4282,7 +4302,7 @@ export const WILD_TRACKS: Record<string, FaunaTrack> = {
   },
   eagle: {
     members: 1,
-    radius: 9,
+    radius: 9 * EAGLE_SIZE,
     at: (_k, seed, t, night, out) => {
       eaglePlace(seed, t, out);
       return night < 0.6;
@@ -4290,10 +4310,10 @@ export const WILD_TRACKS: Record<string, FaunaTrack> = {
   },
   macaque: {
     members: 3,
-    radius: 2.2,
+    radius: 2.2 * MACAQUE_SIZE,
     at: (k, seed, t, _night, out) => {
       const spot = macaqueSpot(k, seed, t);
-      turn(out.set(0.3, 0, 1.8), spot.heading);
+      turn(out.set(0.3, 0, 1.8).multiplyScalar(MACAQUE_SIZE), spot.heading);
       out.x += spot.x;
       out.y += spot.y;
       out.z += spot.z;

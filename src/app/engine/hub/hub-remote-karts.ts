@@ -55,7 +55,7 @@ const LABEL_HEIGHT = 1.9;
 const LABEL_NEAR = 50;
 const LABEL_FAR = 1600;
 /** Over the kart's foot (world units) */
-const LABEL_LIFT = 5;
+const LABEL_LIFT = 6.5;
 /** The emote's bubble: its canvas (px), its height near the camera (world units) */
 const BUBBLE_PX = 128;
 const BUBBLE_HEIGHT = 2.6;
@@ -65,7 +65,7 @@ const BUBBLE_FADE = 300;
 /** The kart's sprite is never darker than this (night) */
 const MIN_KART_LIGHT = 0.32;
 /** The soft bump: two karts closer than this (px) are pushed apart... */
-const BUMP_RADIUS = 4.2;
+const BUMP_RADIUS = 6;
 /** ...by this share of the overlap each step, when within this height (px) */
 const BUMP_PUSH = 0.35;
 const BUMP_HEIGHT = 6;

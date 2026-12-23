@@ -140,6 +140,7 @@ const SWAPPED = [
   "lastDryY",
   "h",
   "prevH",
+  "curb",
   "vz",
   "airborne",
 ] as const;

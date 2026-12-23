@@ -49,6 +49,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 import city_quarters as cq  # noqa: E402
+import street_kit as kit  # noqa: E402
 
 SEED = 1987 + 10300
 ID = "urban-tour"
@@ -69,6 +70,28 @@ GALLERY_WING = 60.0
 #: Le restaurant : sa salle (u0..u1), sa cuisine (u1..u2), du nord au sud (v0..v1)
 RESTO = (790.0, 930.0, 1040.0, 484.0, 636.0)
 START_U = 760.0
+
+#: Les rues : (sens, axe, de, à) (px du domaine), HALF de part et d'autre
+STREETS = [("h", N_V, W_U, W), ("v", W_U, N_V, S_V), ("h", S_V, W_U, GAL_U),
+           ("v", GAL_U, RESTO_V, S_V), ("h", RESTO_V, GAL_U, BACK_U),
+           ("v", BACK_U, N_V, RESTO_V)]
+#: Sans trottoir en relief (city_sidewalks.py) : la galerie et ses boutiques, le
+#: restaurant (leurs sols à eux, de plain-pied)
+BARE = [(GALLERY[0] - GALLERY_WING, GALLERY[2] - 6, GALLERY[1] + GALLERY_WING,
+         GALLERY[3] + 6), (RESTO[0] - 6, RESTO[3] - 6, RESTO[2] + 6, RESTO[4] + 6)]
+
+
+def closed(u, v):
+    """Aucune ligne peinte : la galerie, le restaurant, les chaussées pavées"""
+    return any(u0 <= u <= u1 and v0 <= v <= v1 for u0, v0, u1, v1 in BARE) or \
+        paved_street(u, v)
+
+
+def paved_street(u, v):
+    """Les chaussées en pavés : la place, l'avenue de l'ouest"""
+    return (np.abs(v - RESTO_V) < HALF + 2) & (u > GAL_U - HALF - 2) | \
+        (np.abs(u - W_U) <= HALF + 2)
+
 
 QUARTER = cq.Quarter(
     ID, NAME, BOX,
@@ -366,67 +389,38 @@ def start_straight():
 
 TEXELS = 768
 TEXEL = 1.6
-ASPHALT = (74, 74, 80)
-PAVE = (118, 112, 106)
-PAVE_DARK = (96, 92, 88)
-LANE = (230, 230, 222)
-SIDEWALK_C = (188, 180, 164)
+ASPHALT = kit.ASPHALT
+PAVE = (108, 103, 99)
+SIDEWALK_C = kit.STYLES["paris"]["slabs"][0]
 SIDEWALK_JOINT = (166, 158, 142)
-CURB = (140, 134, 124)
-GRILLE = (60, 64, 60)
 MOSAIC = (226, 214, 190)
 MOSAIC_DARK = (160, 60, 50)
 TILE_W = (232, 230, 222)
 TILE_B = (40, 40, 44)
 PARQUET = (150, 98, 56)
 PARQUET_DARK = (124, 78, 44)
-COURT = (150, 140, 120)
 
 
 def decals():
     """Le sol du domaine peint : un décalque (image RGBA, entrée)"""
     from PIL import Image
     X, Y, U, V, res, x0, y0 = cq.texel_grid(Q, TEXELS, 0, 1, TEXEL)
-    rng = np.random.default_rng(SEED + 7)
-    noise = cq.grain(rng, res)
 
     def col(c):
         return np.array(c, np.float32)
 
     inside = (U >= 0) & (U <= W) & (V >= 0) & (V <= H)
-    # (les cours et le dessous des immeubles : du pavé terne)
-    rgb = np.broadcast_to(col(COURT), (res, res, 3)).copy()
-    # (les trottoirs : de grandes dalles claires)
-    streets = [("h", N_V, W_U, W), ("v", W_U, N_V, S_V), ("h", S_V, W_U, GAL_U),
-               ("v", GAL_U, RESTO_V, S_V), ("h", RESTO_V, GAL_U, BACK_U),
-               ("v", BACK_U, N_V, RESTO_V)]
-    side = np.zeros((res, res), bool)
+    # (les aplats : la pierre et la chaussée ; les trottoirs en relief, leurs dalles, les
+    # lignes et les passages piétons : city_sidewalks.py ; la place et l'avenue de
+    # l'ouest en pavés, leurs joints en géométrie eux aussi)
+    rgb = np.broadcast_to(col(SIDEWALK_C), (res, res, 3)).copy()
     road = np.zeros((res, res), bool)
-    curb = np.zeros((res, res), bool)
-    for kind, c, a, b in streets:
+    for kind, c, a, b in STREETS:
         across, s = (V - c, U) if kind == "h" else (U - c, V)
-        span = (s >= a - HALF - SIDEWALK) & (s <= b + HALF + SIDEWALK)
-        side |= span & (np.abs(across) <= HALF + SIDEWALK)
-        road |= span & (np.abs(across) <= HALF)
-        curb |= span & (np.abs(across) > HALF) & (np.abs(across) <= HALF + 1.5)
-    joint = (np.mod(U, 9) < 0.9) | (np.mod(V, 9) < 0.9)
-    rgb = np.where(side[..., None], np.where(joint[..., None], col(SIDEWALK_JOINT),
-                                             col(SIDEWALK_C)), rgb)
-    rgb = np.where(curb[..., None], col(CURB), rgb)
-    # (les chaussées : les boulevards en asphalte, la place et l'avenue de l'ouest en
-    # pavés)
-    sett = ((np.mod(U, 4.5) < 0.7) | (np.mod(V + np.floor(U / 4.5) * 2.2, 4.5) < 0.7))
-    paved = road & (((U > GAL_U - HALF - 2) & (V > RESTO_V - HALF - 2) &
-                     (V < RESTO_V + HALF + 2)) | (np.abs(U - W_U) <= HALF))
-    rgb = np.where(road[..., None], col(ASPHALT) * (1 + 0.05 * noise[..., None]), rgb)
-    rgb = np.where(paved[..., None], np.where(sett[..., None], col(PAVE_DARK),
-                                              col(PAVE)), rgb)
-    # (les lignes du boulevard : un tireté au milieu)
-    for kind, c, a, b in streets[:1]:
-        across, s = (V - c, U) if kind == "h" else (U - c, V)
-        m = road & (np.abs(across) < 0.9) & (np.mod(s, 20) < 10) & ~paved
-        rgb = np.where(m[..., None], col(LANE), rgb)
-    # (les grilles d'arbres sur les trottoirs : des carrés sombres sous les platanes)
+        road |= (np.abs(across) <= HALF + 2) & (s >= a - HALF - 2) & (s <= b + HALF + 2)
+    paved = road & paved_street(U, V)
+    rgb = np.where(road[..., None], col(ASPHALT), rgb)
+    rgb = np.where(paved[..., None], col(PAVE), rgb)
     # (la galerie : un sol de mosaïque ; le restaurant : un carrelage noir et blanc
     # dans la salle, un parquet sous les tables, des carreaux clairs en cuisine)
     g0, g1, gv0, gv1 = GALLERY
@@ -450,8 +444,6 @@ def decals():
     joints = (np.mod(U, 5) < 0.6) | (np.mod(V, 5) < 0.6)
     rgb = np.where(kitchen[..., None], np.where(joints[..., None], col(SIDEWALK_JOINT),
                                                 col(TILE_W)), rgb)
-    rgb = cq.start_paint(Q, rgb, X, Y)
-    rgb = rgb * (1 + 0.03 * noise)[..., None]
     img = np.dstack([np.clip(np.round(rgb), 0, 255),
                      np.where(inside, 255, 0)]).astype(np.uint8)
     return [(Image.fromarray(img), {

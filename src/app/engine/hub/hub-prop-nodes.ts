@@ -46,6 +46,8 @@ export interface HubPropNodes {
   sway(uniforms: SwayUniforms, trample: boolean): HubLitExtra;
   /** spinMaterial: the spinning part (about the model's y, or upright: z) */
   spin(uniforms: SpinUniforms, upright: boolean): HubLitExtra;
+  /** beamMaterial: les faisceaux, éteints à `reach` de leur axe (unités du modèle) */
+  beam(uniforms: SpinUniforms, reach: number): HubLitExtra;
   /** tintMaterial: the glowing parts tinted by the instance (`hubTint`) */
   tint(): HubLitExtra;
   /** waterfallMaterial: the falls' streaks, no cover */
@@ -56,6 +58,11 @@ export interface HubPropNodes {
   dustDevil(): HubLitExtra;
   /** signalMaterial: the traffic lights' lamps, red then green */
   signal(off: Color): HubLitExtra;
+  /**
+   * La circulation (traffic/hub-traffic.ts) : la peinture de chaque exemplaire
+   * (`trafficPaint`), ses phares, ses feux arrière (`trafficBrake`), l'enseigne du taxi
+   */
+  traffic(): HubLitExtra;
   /** worksMaterial: the parts, the machinery turning, rocking, sliding; the clocks */
   works(): HubLitExtra;
   /** mineMaterial: the parts, the mine's life (wagon, lift, drops, puddles) */

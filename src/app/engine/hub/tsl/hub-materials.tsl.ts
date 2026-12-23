@@ -70,6 +70,7 @@ import { shadedLightColor } from "./hub-kart-lights.tsl";
 import { hubMisted } from "./hub-mist.tsl";
 import { hubWindHash } from "./hub-functions.tsl";
 import { cropsMaterial, grassMaterial } from "./hub-grass.tsl";
+import { deckLit } from "./hub-deck.tsl";
 import { farWaterLit, grainLit, groundLit } from "./hub-ground.tsl";
 import { chainHubLit, hubLitMaterial } from "./hub-lit.tsl";
 // (a cycle, harmless: functions only, hoisted, called once both are loaded)
@@ -542,6 +543,7 @@ export const HUB_NODE_MATERIALS: HubNodeMaterials = {
   grass: grassMaterial,
   crops: cropsMaterial,
   ground: groundLit,
+  deck: deckLit,
   farWater: farWaterLit,
   grain: grainLit,
   props: HUB_PROP_NODES,

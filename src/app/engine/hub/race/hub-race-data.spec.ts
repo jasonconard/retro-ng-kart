@@ -1,7 +1,7 @@
 import { BufferAttribute, Color, Object3D } from "three";
 import { Racer } from "../../models/racer";
 import { Driver } from "../../models/driver";
-import { bumpKarts } from "../../race/kart-bumps";
+import { ISLAND_KART_SIZE, bumpKarts } from "../../race/kart-bumps";
 import { gridPlaces } from "../../race/starting-grid";
 import {
   DOME_LOOK,
@@ -310,6 +310,17 @@ describe("the dome (hub-dome)", () => {
     });
   });
 
+  it("has no wall inside a building", () => {
+    const ring = domeRing(square);
+    const flat = () => 0;
+    const whole = domeGeometry(ring, flat).getIndex().count;
+    const box = [-1e6, -1e6, 1e6, 1e6];
+    expect(domeGeometry(ring, flat, [box]).getIndex().count).toBe(0);
+    expect(
+      domeGeometry(ring, flat, [[1e6, 1e6, 2e6, 2e6]]).getIndex().count
+    ).toBe(whole);
+  });
+
   it("stands on the ground, a closed wall leaning in toward its faded top", () => {
     const ring = domeRing(square);
     const heightAt = (x: number, y: number) => x * 0.1 + y * 0.05;
@@ -382,6 +393,24 @@ describe("bumpKarts", () => {
     expect(moves.get(light)).toBeLessThan(0);
     expect(moves.get(heavy)).toBeGreaterThan(0);
     expect(Math.abs(moves.get(light))).toBeGreaterThan(moves.get(heavy));
+  });
+
+  it("bumps the island's bigger karts from further away", () => {
+    const touching = (size?: number) => {
+      let touched = 0;
+      bumpKarts(
+        [kart(100, 100, 3), kart(104.5, 100, 3)],
+        () => false,
+        () => undefined,
+        () => touched++,
+        undefined,
+        undefined,
+        size
+      );
+      return touched;
+    };
+    expect(touching()).toBe(0);
+    expect(touching(ISLAND_KART_SIZE)).toBe(1);
   });
 
   it("leaves a kart carried by the magnet alone", () => {

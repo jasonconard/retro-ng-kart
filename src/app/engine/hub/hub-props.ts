@@ -38,6 +38,15 @@ import { withoutSmallPieces } from "./hub-far-pieces";
 import { LAMP, LAMP_IDS, litByHub } from "./hub-light";
 import { hubNodes } from "./hub-node-materials";
 import {
+  CITY,
+  CityKit,
+  cityPropParts,
+  homePropParts,
+  shopPropParts,
+} from "./props/city-shops";
+import { RACE_EDGE, lightCone, raceEdgeParts } from "./props/race-edges";
+import { ROAD_LIGHT, roadLightParts } from "./props/road-lights";
+import {
   GRAIN_ALONG_MATERIALS,
   MATERIAL,
   withMaterialGrain,
@@ -1060,20 +1069,23 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
     b.tri([-ex, -ey, eave], [-ex, ey, eave], [-rx, 0, top], THATCH_DARK);
     b.prism([-rx, 0, top], [rx, 0, top], 0.9, 0.9, 4, THATCH_DARK);
     // The door, the windows, a flower box
-    panel(b, 12, 10, "front", 1, 4, -1, 7.5, "#6e4a2c");
-    lampPanel(b, 0, 12, 10, "front", -7, 3.6, 3.5, 7, WINDOW_BLUE);
-    lampPanel(b, 1, 12, 10, "front", 7.5, 3.6, 3.5, 7, WINDOW_BLUE);
-    lampPanel(b, 2, 12, 10, "back", 0, 4, 3.5, 7, WINDOW_BLUE);
-    b.box([-7, 10.7, 2.2], 5, 1.4, 1.3, 0, "#7a4a2a");
+    // (à l'échelle : une porte ~8 px, de petites fenêtres sous le chaume)
+    panel(b, 12, 10, "front", 1, 2.2, -1, 4.1, "#6e4a2c");
+    lampPanel(b, 0, 12, 10, "front", -7, 2.2, 1.8, 4.3, WINDOW_BLUE);
+    lampPanel(b, 1, 12, 10, "front", 7.5, 2.2, 1.8, 4.3, WINDOW_BLUE);
+    lampPanel(b, 2, 12, 10, "back", 0, 2.2, 1.8, 4.3, WINDOW_BLUE);
+    lampPanel(b, 3, 12, 10, "front", -3, 1.8, 6.2, 7.9, WINDOW_BLUE);
+    lampPanel(b, 4, 12, 10, "front", 5, 1.8, 6.2, 7.9, WINDOW_BLUE);
+    b.box([-7, 10.4, 0.9], 3, 0.8, 0.8, 0, "#7a4a2a");
     for (const [x, color] of [
-      [-8.6, "#e8437a"],
+      [-7.9, "#e8437a"],
       [-7, "#ffd23f"],
-      [-5.4, "#b06ae0"],
+      [-6.1, "#b06ae0"],
     ] as [number, string][]) {
       b.tri(
-        [x - 0.8, 10.7, 3.4],
-        [x + 0.8, 10.7, 3.4],
-        [x, 11.2, 4.6],
+        [x - 0.45, 10.4, 1.6],
+        [x + 0.45, 10.4, 1.6],
+        [x, 10.7, 2.3],
         color,
         true
       );
@@ -1114,11 +1126,12 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
       panel(b, 18, 13, "front", u, 1.2, -1, 14, TRIM);
     }
     panel(b, 18, 13, "front", 0, 36, 13.4, 14.4, TRIM);
-    panel(b, 18, 13, "front", 0, 16, -1, 12, TRIM);
-    panel(b, 18, 13, "front", 0, 14, -1, 11, "#8f2a22", false, 0.35);
-    for (const x0 of [-7, 0]) {
-      diagonal(b, [x0, 13.45, -0.5], [x0 + 7, 13.45, 10.5], 0.6, TRIM);
-      diagonal(b, [x0 + 7, 13.45, -0.5], [x0, 13.45, 10.5], 0.6, TRIM);
+    // (une porte de grange ~15 px : une charrette de foin)
+    panel(b, 18, 13, "front", 0, 11.4, -1, 8.2, TRIM);
+    panel(b, 18, 13, "front", 0, 10, -1, 7.5, "#8f2a22", false, 0.35);
+    for (const x0 of [-5, 0]) {
+      diagonal(b, [x0, 13.45, -0.3], [x0 + 5, 13.45, 7.1], 0.5, TRIM);
+      diagonal(b, [x0 + 5, 13.45, -0.3], [x0, 13.45, 7.1], 0.5, TRIM);
     }
     panel(b, 18, 13, "front", 0, 6, 16, 21, TRIM);
     panel(b, 18, 13, "front", 0, 4.4, 16.6, 20.4, "#5a1c16", false, 0.35);
@@ -1218,10 +1231,10 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
     const front = Math.cos(Math.PI / 8);
     quad(
       b,
-      [-1.8, 9 * front + 0.2, -1],
-      [1.8, 9 * front + 0.2, -1],
-      [1.8, 9 * front + 0.2, 5.5],
-      [-1.8, 9 * front + 0.2, 5.5],
+      [-1.2, 9 * front + 0.2, -1],
+      [1.2, 9 * front + 0.2, -1],
+      [1.2, 9 * front + 0.2, 4],
+      [-1.2, 9 * front + 0.2, 4],
       WOOD_DARK
     );
     for (const [z0, z1] of [
@@ -1298,6 +1311,41 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   hut: (b) => b.add({ type: "hut", x: 0, y: 0 }),
   torch: (b) => b.add({ type: "torch", x: 0, y: 0 }),
   /**
+   * A section of the ice rink's boards, 16 long along x (laid as the fence's): white
+   * panels, a yellow kick plate, a red hand rail, a red post at its start, a low bank
+   * of scraped snow either side (no ends:
+   * the next section's there)
+   */
+  rinkboard: (b) => {
+    const band = (y: number, z0: number, z1: number, color: string) => {
+      for (const s of [1, -1]) {
+        quad(
+          b,
+          [-8.1 * s, -y * s, z0],
+          [8.1 * s, -y * s, z0],
+          [8.1 * s, -y * s, z1],
+          [-8.1 * s, -y * s, z1],
+          color
+        );
+      }
+    };
+    // (the snow scraped off the ice, banked against them: where the kart slides along)
+    for (const s of [1, -1]) {
+      quad(
+        b,
+        [-8.1 * s, -5 * s, -0.6],
+        [8.1 * s, -5 * s, -0.6],
+        [8.1 * s, -0.8 * s, 1.5],
+        [-8.1 * s, -0.8 * s, 1.5],
+        "#eaf3fb"
+      );
+    }
+    band(0.9, -1, 2.4, "#f0c030");
+    band(0.7, 2.4, 6.6, "#f4f7fb");
+    b.box([0, 0, 6.6], 16.2, 2, 0.8, 0, "#d8343a");
+    b.box([-8, 0, -1], 1.6, 2.4, 9, 0, "#c42c34");
+  },
+  /**
    * A fence's section, 16 long along x (the props turned and stretched along it): a
    * post at each end, two rails between them (LowPolyBuilder's fence, its rails
    * square to the eye — flat faces front, top and back, no edge along their middle:
@@ -1305,11 +1353,11 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
    */
   fence: (b) => {
     for (const x of [-8, 8]) {
-      b.box([x, 0, 0], 1.4, 1.4, 7, 0, LOWPOLY_WOOD);
+      b.box([x, 0, 0], 1.1, 1.1, 4.9, 0, LOWPOLY_WOOD);
     }
     // (no ends: they are inside the posts, 3f)
-    for (const z of [3, 5.6]) {
-      const [z0, z1] = [z - 0.45, z + 0.45];
+    for (const z of [2.1, 3.9]) {
+      const [z0, z1] = [z - 0.35, z + 0.35];
       for (const [p0, p1, p2, p3] of [
         [
           [-8, -0.35, z0],
@@ -2283,6 +2331,19 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
    * rotondes, les platanes, le mobilier, la galerie marchande, le restaurant : PARTS,
    * ses variantes, un maillage chacune (parisPropParts, SPLIT_VARIANTS) */
   parisprop: () => undefined,
+  /** La ville vivante (city_life.py, props/city-shops.ts) : les commerces, les immeubles
+   * et les voitures garées, les lieux (école, caserne, marché, terrain de basket,
+   * chantier) : PARTS, leurs variantes, un maillage chacune (SPLIT_VARIANTS) */
+  shopprop: () => undefined,
+  homeprop: () => undefined,
+  cityprop: () => undefined,
+  /** Les luminaires des routes (road_lights.py, props/road-lights.ts) : PARTS, leurs
+   * variantes, un maillage chacune (SPLIT_VARIANTS) */
+  roadlight: () => undefined,
+  /** Les bords de piste de nuit (night_marks.py, props/race-edges.ts) : de même */
+  raceedge: () => undefined,
+  /** Les faisceaux des phares : SPINNING */
+  lightbeam: () => undefined,
   // ---- The talking characters (tools/hub/npcs.py, hub-talk.ts) ----
   /** Vieux Brumaire, the sakura hills' old villager: straw hat, white beard, blue
    * tunic, his staff (~9.6 high): villager() */
@@ -6052,7 +6113,7 @@ function lighthouse(b: LowPolyBuilder) {
   // The door, two small windows up the tower (in the white bands)
   const face = (z: number) => radius(z) * Math.cos(Math.PI / sides) + 0.2;
   for (const [w, za, zb, color] of [
-    [1.8, 3, 9.5, WOOD_DARK],
+    [1.3, 3, 8, WOOD_DARK],
     [1, 19, 22.5, WINDOW_DARK],
     [1, 33, 36.5, WINDOW_DARK],
   ] as [number, number, number, string][]) {
@@ -6546,7 +6607,7 @@ function chalet(b: LowPolyBuilder) {
   panel(b, hx, hy, "front", 0, 3.4, 13, 18.5, LIT_WARM, true);
   panel(b, hx, hy, "front", 0, 4.4, 18.5, 19.2, WOOD_DARK);
   // The ground floor: the door, windows with shutters and flower boxes
-  panel(b, hx, hy, "front", 5, 3.6, -1, 6.8, WOOD_DARK, false, 0.3);
+  panel(b, hx, hy, "front", 5, 2.4, -1, 4.9, WOOD_DARK, false, 0.3);
   const windows: [Side, number][] = [
     ["front", -4.5],
     ["back", -3.5],
@@ -6557,17 +6618,19 @@ function chalet(b: LowPolyBuilder) {
     ["right", 3],
   ];
   windows.forEach(([side, u], k) => {
-    lampPanel(b, k, hx, hy, side, u, 3, 3.6, 7.4, WINDOW_BLUE, 0.3);
-    for (const v of [-2.3, 2.3]) {
-      panel(b, hx, hy, side, u + v, 1.5, 3.4, 7.6, CHALET_SHUTTER, false, 0.4);
+    // (à l'échelle : deux étages de petites fenêtres sous le balcon)
+    lampPanel(b, k, hx, hy, side, u, 2, 2.4, 5, WINDOW_BLUE, 0.3);
+    for (const v of [-1.5, 1.5]) {
+      panel(b, hx, hy, side, u + v, 0.9, 2.3, 5.1, CHALET_SHUTTER, false, 0.4);
     }
+    lampPanel(b, k + 7, hx, hy, side, u, 2, 8.6, 10.8, WINDOW_BLUE, 0.3);
   });
-  b.box([-4.5, hy + 0.9, 2.3], 3.6, 1.3, 1.1, 0, WOOD_DARK);
-  for (const x of [-5.6, -4.5, -3.4]) {
+  b.box([-4.5, hy + 0.7, 1.6], 2.4, 0.9, 0.7, 0, WOOD_DARK);
+  for (const x of [-5.2, -4.5, -3.8]) {
     b.tri(
-      [x - 0.7, hy + 0.9, 3.3],
-      [x + 0.7, hy + 0.9, 3.3],
-      [x, hy + 1.3, 4.4],
+      [x - 0.4, hy + 0.7, 2.2],
+      [x + 0.4, hy + 0.7, 2.2],
+      [x, hy + 1, 2.9],
       GERANIUM,
       true
     );
@@ -9023,40 +9086,38 @@ function house(
   b.prism([-hx - 1.2, 0, top], [hx + 1.2, 0, top], 0.7, 0.7, 4, colors.ridge);
   b.box([8, -5, 15], 3, 3, 12, 0, "#9a5a46");
   // The door, its step; the windows, their shutters
-  panel(b, hx, hy, "front", 0, 4.4, -1, 8.5, colors.door);
-  b.box([0, 12.9, -3], 6, 1.8, 3.6, 0, "#a5a093");
-  for (const u of [-8.5, 8.5]) {
-    lampPanel(b, u < 0 ? 0 : 1, hx, hy, "front", u, 4, 4.5, 9.5, WINDOW_BLUE);
-    panel(
-      b,
-      hx,
-      hy,
-      "front",
-      u - 3,
-      1.6,
-      4.5,
-      9.5,
-      colors.shutters,
-      false,
-      0.3
-    );
-    panel(
-      b,
-      hx,
-      hy,
-      "front",
-      u + 3,
-      1.6,
-      4.5,
-      9.5,
-      colors.shutters,
-      false,
-      0.3
-    );
-    lampPanel(b, u < 0 ? 2 : 3, hx, hy, "back", u, 4, 4.5, 9.5, WINDOW_BLUE);
+  // (à l'échelle : une porte ~8,5 px, deux étages de fenêtres dans ses murs)
+  panel(b, hx, hy, "front", 0, 2.4, -1, 4.2, colors.door);
+  b.box([0, 12.7, -3], 3.6, 1.4, 3.3, 0, "#a5a093");
+  let id = 0;
+  for (const [z0, z1, across] of [
+    [1.6, 4.4, [-8, 8]],
+    [7.4, 10.2, [-8, 0, 8]],
+  ] as [number, number, number[]][]) {
+    for (const u of across) {
+      lampPanel(b, id++, hx, hy, "front", u, 2.4, z0, z1, WINDOW_BLUE);
+      for (const v of [-1.75, 1.75]) {
+        panel(
+          b,
+          hx,
+          hy,
+          "front",
+          u + v,
+          0.9,
+          z0,
+          z1,
+          colors.shutters,
+          false,
+          0.3
+        );
+      }
+    }
+    for (const u of [-8, 8]) {
+      lampPanel(b, id++, hx, hy, "back", u, 2.4, z0, z1, WINDOW_BLUE);
+    }
+    lampPanel(b, id++, hx, hy, "left", 0, 2.4, z0, z1, WINDOW_BLUE);
+    lampPanel(b, id++, hx, hy, "right", 0, 2.4, z0, z1, WINDOW_BLUE);
   }
-  lampPanel(b, 4, hx, hy, "left", 0, 4, 4.5, 9.5, WINDOW_BLUE);
-  lampPanel(b, 5, hx, hy, "right", 0, 4, 4.5, 9.5, WINDOW_BLUE);
 }
 
 // ---- The indoor races' buildings at their sites (race_buildings.py) ----
@@ -9105,6 +9166,9 @@ function glowBox(
   quad(b, [x0, y0, z0], [x0, y1, z0], [x0, y1, z1], [x0, y0, z1], color, true);
   quad(b, [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1], color, true);
 }
+
+/** The city's models' tools (props/city-shops.ts) */
+const CITY_KIT: CityKit = { quad, panel, lampPanel, awning, glowBox };
 
 /** An upright drum at (x, y): its radius from r0 (z0) to r1 (z1), its top closed */
 function drum(
@@ -9978,6 +10042,8 @@ const SPINNING: Record<
     current?: boolean;
     turn?: number;
     day?: boolean;
+    /** A beam of light, translucent, faded out at this distance of its axis (model units) */
+    reach?: number;
     build: (b: LowPolyBuilder) => void;
   }
 > = {
@@ -10023,15 +10089,16 @@ const SPINNING: Record<
       }
     },
   },
-  lighthouse: {
+  // (les phares : leurs faisceaux translucides, posés à leur pied par
+  // tools/hub/night_marks.py)
+  lightbeam: {
     height: 51,
     upright: true,
-    /** Two beams from the lantern, opposite, widening (a cross of thin wedges) */
+    reach: 110,
+    /** Two beams from the lantern, opposite, widening */
     build: (b) => {
       for (const side of [1, -1]) {
-        const tip = side * 72;
-        b.tri([0, 0, 51], [tip, -7, 51], [tip, 7, 51], BEAM, true, true);
-        b.tri([0, 0, 51], [tip, 0, 45], [tip, 0, 57], BEAM, true, true);
+        lightCone(b, 51, side, 110, 8, -0.03, BEAM);
       }
     },
   },
@@ -10368,8 +10435,8 @@ function watermill(b: LowPolyBuilder) {
     );
   }
   lampPanel(b, 4, hx, hy, "back", 6, 2.4, 3, 5.6, WINDOW_DARK);
-  panel(b, hx, hy, "left", -2, 4, -1, 6.5, WOOD_DARK);
-  panel(b, hx, hy, "left", -2, 4.8, 6.5, 7.1, MILL_STONE_DARK, false, 0.4);
+  panel(b, hx, hy, "left", -2, 2.8, -1, 5.2, WOOD_DARK);
+  panel(b, hx, hy, "left", -2, 3.4, 5.2, 5.8, MILL_STONE_DARK, false, 0.4);
   // (the roof: its ridge along x, the gables plastered, a chimney)
   roof(
     b,
@@ -12301,7 +12368,8 @@ export const HEL_BRIDGE = {
   high: 4.6,
   deep: 96,
 };
-const HEL_PLANKS = ["#6f5d4f", "#5f5045", "#675648"];
+const HEL_PLANKS = ["#6f5d4f", "#5f5045", "#675648", "#7a6858"];
+const HEL_GROOVE = "#2f2823";
 
 /**
  * A span of the crater's wooden bridge: planks across it, a low railing each side (a
@@ -12310,22 +12378,35 @@ const HEL_PLANKS = ["#6f5d4f", "#5f5045", "#675648"];
  */
 function helBridgeSpan(b: LowPolyBuilder) {
   const { length, half, rail, high, deep } = HEL_BRIDGE;
-  const planks = 8;
+  const planks = 28;
   // (no ribbon of the road under them: circuits.py _track)
   const top = 0.5;
+  // (a groove after each plank, too steep for the snow to lie in: the planks read
+  // under it too)
+  const groove = 0.11;
+  const face = (
+    x0: number,
+    x1: number,
+    y: number,
+    low: number,
+    color: string
+  ) =>
+    quad(
+      b,
+      [x0, -y, top],
+      [x1, -y, top - low],
+      [x1, y, top - low],
+      [x0, y, top],
+      color
+    );
   for (let k = 0; k < planks; k++) {
     const x0 = -length / 2 + (length * k) / planks;
     const x1 = x0 + length / planks;
     // (each a little shorter or longer than its neighbours: uneven ends)
-    const y = half - (k % 3 === 1 ? 0.9 : 0);
-    quad(
-      b,
-      [x0, -y, top],
-      [x1, -y, top],
-      [x1, y, top],
-      [x0, y, top],
-      HEL_PLANKS[k % HEL_PLANKS.length]
-    );
+    const y = half - (k % 3 === 1 ? 0.9 : k % 5 === 2 ? 0.4 : 0);
+    const shade = HEL_PLANKS[(k * 5 + (k >> 2)) % HEL_PLANKS.length];
+    face(x0, x1 - groove, y, 0, shade);
+    face(x1 - groove, x1, y, 0.33, HEL_GROOVE);
   }
   for (const side of [-1, 1]) {
     // (the deck's edge, the beam under it)
@@ -14299,6 +14380,7 @@ function tinaGrandstand(b: LowPolyBuilder) {
   for (const x of [-36, -18, 0, 18, 36]) {
     portBox(b, [x - 0.9, x + 0.9, back, back + 1.6, 1.5, 25], TINA_STEEL);
   }
+  tinaStandBack(b);
   const roof = (x: number, y: number): Vec => [x, y, 25.6 - (y + 13) * 0.08];
   const eave = roof(0, 13)[2];
   quad(
@@ -14330,6 +14412,43 @@ function tinaGrandstand(b: LowPolyBuilder) {
       TINA_LAMP,
       true
     );
+  }
+}
+
+/**
+ * The grandstand's back (y = -13, seen from the roads behind it): a dark base, steel
+ * buttresses, a red band, coloured panels between them and the two doors under it
+ */
+function tinaStandBack(b: LowPolyBuilder) {
+  const face = (
+    x0: number,
+    x1: number,
+    z0: number,
+    z1: number,
+    color: string,
+    out = 0.12
+  ) =>
+    quad(
+      b,
+      [x1, -13 - out, z0],
+      [x0, -13 - out, z0],
+      [x0, -13 - out, z1],
+      [x1, -13 - out, z1],
+      color
+    );
+  face(-38, 38, 1.5, 4.5, TINA_STEEL);
+  face(-38, 38, 19, 21.4, TINA_RED);
+  [-27, -9, 9, 27].forEach((x, k) => {
+    if (k % 3 === 0) {
+      face(x - 6.5, x + 6.5, 7.5, 16, TINA_SEAT[k % TINA_SEAT.length]);
+      face(x - 5, x + 5, 11, 12.5, TINA_WHITE, 0.2);
+    } else {
+      face(x - 3.4, x + 3.4, 1.5, 12, TINA_WHITE, 0.2);
+      face(x - 2.6, x + 2.6, 1.5, 11.2, TINA_RED_DARK, 0.28);
+    }
+  });
+  for (const x of [-37, -18, 0, 18, 37]) {
+    portBox(b, [x - 0.8, x + 0.8, -13.5, -13, FOOTING_Z, 22], TINA_STEEL);
   }
 }
 
@@ -17036,6 +17155,11 @@ const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   mineprop: (b, part) => minePropParts(b, part),
   villeprop: (b, part) => villePropParts(b, part),
   parisprop: (b, part) => parisPropParts(b, part),
+  shopprop: (b, part) => shopPropParts(b, part, CITY_KIT),
+  homeprop: (b, part) => homePropParts(b, part, CITY_KIT),
+  cityprop: (b, part) => cityPropParts(b, part, CITY_KIT),
+  roadlight: roadLightParts,
+  raceedge: raceEdgeParts,
   potager: potagerParts,
 };
 
@@ -17243,6 +17367,36 @@ function spinMaterial(
   );
 }
 
+/** Un faisceau à sa naissance (deux faces l'une sur l'autre : le double au milieu) */
+const BEAM_OPACITY = 0.26;
+
+/**
+ * Les faisceaux des phares : tournés comme spinMaterial (debout,
+ * repliés le jour), translucides (comme la brume : sans profondeur écrite, en une
+ * passe), éteints peu à peu jusqu'à `reach` de leur axe
+ */
+function beamMaterial(height: number, reach: number): MeshBasicMaterial {
+  return litByHub(
+    new MeshBasicMaterial({
+      vertexColors: true,
+      side: DoubleSide,
+      forceSinglePass: true,
+      transparent: true,
+      opacity: BEAM_OPACITY,
+      depthWrite: false,
+    }),
+    hubNodes()?.props.beam(
+      {
+        uSpinHeight: { value: height },
+        uSpinSpeed: { value: SPIN_SPEED },
+        uSpinCurrent: { value: 0 },
+        uSpinDay: { value: 0 },
+      },
+      reach
+    )
+  );
+}
+
 /** A material whose glowing parts take the instance's tint (`hubTint`) */
 function tintMaterial(): MeshBasicMaterial {
   return litByHub(
@@ -17334,8 +17488,9 @@ const FAR_MODELS: Record<
     model: () => undefined,
     parts: (b, part) => lavaPropParts(b, part, true),
   },
-  // (l'usine de robots : ses murs, sa porte et son toit seuls, sans nervures ni
-  // fermes ; le reste pas dessiné de loin)
+  // (l'usine de robots : ses murs, sa porte et son toit sans nervures ni fermes, ses
+  // robots géants, son convoyeur aérien et ses rayonnages simplifiés ; le reste pas
+  // dessiné de loin)
   usineprop: {
     model: () => undefined,
     parts: (b, part) => usinePropParts(b, part, true),
@@ -17377,6 +17532,24 @@ const FAR_MODELS: Record<
   parisprop: {
     model: () => undefined,
     parts: (b, part) => parisPropParts(b, part, true),
+  },
+  // (la ville : les commerces, le modèle de leur famille de murs ; les
+  // immeubles, une bande de fenêtres par étage ; les lieux ; les voitures pas dessinées ;
+  // plus tôt que les autres : ils sont des centaines)
+  shopprop: {
+    model: () => undefined,
+    parts: (b, part) => shopPropParts(b, part, CITY_KIT, true),
+    from: 240,
+  },
+  homeprop: {
+    model: () => undefined,
+    parts: (b, part) => homePropParts(b, part, CITY_KIT, true),
+    from: 240,
+  },
+  cityprop: {
+    model: () => undefined,
+    parts: (b, part) => cityPropParts(b, part, CITY_KIT, true),
+    from: 300,
   },
   castlekeep: {
     model: () => undefined,
@@ -18551,7 +18724,7 @@ function farChalet(b: LowPolyBuilder) {
   b.box([0, hy + 1.7, 12.2], 18, 3.4, 0.8, 0, WOOD_DARK);
   b.box([0, hy + 3.2, 13], 18, 0.7, 3.4, 0, WOOD_LIGHT);
   panel(b, hx, hy, "front", 0, 3.4, 13, 18.5, LIT_WARM, true);
-  panel(b, hx, hy, "front", 5, 3.6, -1, 6.8, WOOD_DARK, false, 0.3);
+  panel(b, hx, hy, "front", 5, 2.4, -1, 4.9, WOOD_DARK, false, 0.3);
   const windows: [Side, number][] = [
     ["front", -4.5],
     ["back", -3.5],
@@ -18562,8 +18735,9 @@ function farChalet(b: LowPolyBuilder) {
     ["right", 3],
   ];
   windows.forEach(([side, u], k) => {
-    panel(b, hx, hy, side, u, 6.1, 3.4, 7.6, CHALET_SHUTTER, false, 0.3);
-    lampPanel(b, k, hx, hy, side, u, 3, 3.6, 7.4, WINDOW_BLUE, 0.4);
+    panel(b, hx, hy, side, u, 3.9, 2.3, 5.1, CHALET_SHUTTER, false, 0.3);
+    lampPanel(b, k, hx, hy, side, u, 2, 2.4, 5, WINDOW_BLUE, 0.4);
+    lampPanel(b, k + 7, hx, hy, side, u, 2, 8.6, 10.8, WINDOW_BLUE, 0.3);
   });
   b.box([-5, -3.5, 17], 2.8, 2.8, 14.8, 0, STONE_GREY);
   b.box([hx + 1.2, -3, -1], 2, 9, 6, 0, WOOD_CUT);
@@ -19455,12 +19629,20 @@ const AUTO_FAR: Record<string, number> = {
  * stay in one mesh, a draw call each
  */
 const FAR_SPLIT_FROM = 400;
+/**
+ * ...or whatever its poorer model's weight, the types with hundreds of instances (the
+ * city's shops and homes: ~1 800 of them, 250 to 300 triangles in all, ~25 to 45 each)
+ */
+const FAR_SPLIT_ALWAYS = new Set(["shopprop", "homeprop"]);
 const farSplitCache = new Map<string, boolean>();
 
 /** A type's poorer model drawn afar in one mesh per variant (FAR_SPLIT_FROM) */
 export function farSplits(type: string, lighter = false): boolean {
   if (!SPLIT_VARIANTS[type] || !hasFarModel(type, lighter)) {
     return false;
+  }
+  if (FAR_SPLIT_ALWAYS.has(type)) {
+    return true;
   }
   const key = `${type}:${lighter}`;
   let splits = farSplitCache.get(key);
@@ -19859,7 +20041,7 @@ function dustDevilMaterial(): MeshBasicMaterial {
 }
 
 /** A traffic light's heads show red, then green, this long each (s) */
-const SIGNAL_HALF = 6;
+export const SIGNAL_HALF = 6;
 
 /**
  * The traffic lights' material: their lit lamps (trafficLight: red on top, z 14.6,
@@ -19933,6 +20115,9 @@ function bird(b: LowPolyBuilder, part: FaunaPart, k: number) {
     }
   });
 }
+
+/** La taille des oiseaux du vol (leur modèle réduit, pas leur ronde) */
+const BIRD_SIZE = 0.5;
 
 /** A butterfly facing +x: its thin body, its fore- and hind wings */
 function butterfly(b: LowPolyBuilder, part: FaunaPart, k: number) {
@@ -20068,9 +20253,12 @@ const FAUNA: Record<
   birds: {
     reach: 150,
     build: (b, part) => {
+      const from = b.vertexCount;
       for (let k = 0; k < 5; k++) {
         bird(b, part, k);
       }
+      // (à l'échelle, leur vol inchangé : une envergure ~8 px, ~2 m)
+      b.resize(from, BIRD_SIZE);
     },
     motion: /* motion */ `
       float hubCount = 3.0 + floor(fract(hubSeed * 5.31) * 2.99);
@@ -20453,7 +20641,10 @@ export const PIRATE_PROP = {
  * its half thickness), the door's opening (its height), a roof bay (its half extents,
  * the sawtooth's ridge over the walls' top), the crane's girder (its half span along x,
  * its height), the scan portal's legs (x) and its beam's underside, an assembly line's
- * section (its half length, its half width, its table's top)
+ * section (its half length, its half width, its table's top), the roof's closed end (a
+ * bay's sawtooth), a giant robot in its scaffold, a section of the overhead conveyor
+ * (its half length, its rail), a rack of parts: the last three stand over the raised
+ * track's guard rails (39 units over the floor), seen from it
  */
 export const USINE = {
   bits: {
@@ -20464,13 +20655,20 @@ export const USINE = {
     crane: 16,
     portal: 32,
     line: 64,
+    gable: 128,
+    giant: 256,
+    hanging: 512,
+    rack: 1024,
   },
   wall: { half: 20, height: 86, thick: 1 },
   door: { height: 36 },
   roof: { half: [40, 50], rise: 14 },
   crane: { half: 297, z: 72 },
   portal: { legs: 38, beam: 60, top: 70 },
-  line: { half: 20, width: 5, top: 7 },
+  line: { half: 20, width: 5, top: 7, arm: 13 },
+  giant: { high: 74, half: 17 },
+  hanging: { half: 20, rail: 63 },
+  rack: { half: 16, deep: 5, high: 54 },
 } as const;
 
 // ---- La Soirée de Gala : le palais, son jardin et leurs pièces (tools/hub/gala_palace.py) ----
@@ -24536,7 +24734,16 @@ export const SPLIT_VARIANTS: Record<string, readonly number[]> = {
   lavaworks: Object.values(LAVA_WORKS.bits),
   lavaprop: Object.values(LAVA_PROP.bits),
   // (l'usine de robots : chaque pièce sa hauteur, ses quelques centaines de triangles)
-  usineprop: Object.values(USINE.bits),
+  // (la porte, les ponts roulants, le portique, les pignons et les robots géants, une
+  // poignée en tout, restent ensemble dans le maillage du type : quatre dessins de moins)
+  usineprop: [
+    USINE.bits.wall,
+    USINE.bits.column,
+    USINE.bits.roof,
+    USINE.bits.line,
+    USINE.bits.hanging,
+    USINE.bits.rack,
+  ],
   // (la Soirée de Gala : chaque pièce sa hauteur, ses quelques centaines de triangles)
   palaisprop: Object.values(PALAIS.bits),
   // (la Forêt des Champignons : chaque pièce sa hauteur, ses quelques centaines de
@@ -24550,6 +24757,13 @@ export const SPLIT_VARIANTS: Record<string, readonly number[]> = {
   // (Retro City, la Visite Urbaine : chaque pièce sa hauteur)
   villeprop: Object.values(VILLE.bits),
   parisprop: Object.values(PARIS.bits),
+  // (la ville : chaque commerce, chaque immeuble, chaque lieu sa hauteur)
+  shopprop: Object.values(CITY.shops),
+  homeprop: Object.values(CITY.homes),
+  cityprop: Object.values(CITY.places),
+  // (les luminaires des routes : un milieu, un modèle)
+  roadlight: Object.values(ROAD_LIGHT.bits),
+  raceedge: Object.values(RACE_EDGE.bits),
   // (the hot springs' steam, highlands_west.py: its own meshes, not run by each of
   // Gorge rouage's plumes; LOOSE_VARIANTS)
   gorgesteam: [
@@ -24726,6 +24940,8 @@ export const SILHOUETTE_ONLY: ReadonlySet<string> = new Set<string>([
   // (thin pieces: the harbour's fence, the street lights, torches, gardens)
   "harbourfence",
   "lamppost",
+  "roadlight",
+  "raceedge",
   "trafficlight",
   "torch",
   "potager",
@@ -24743,6 +24959,7 @@ export const SILHOUETTE_ONLY: ReadonlySet<string> = new Set<string>([
   // (the fences: their posts' corners and rails a line each; their silhouettes kept
   // against the ground and each other)
   "fence",
+  "rinkboard",
   // (the dead trees' bare limbs, the swamp trees' roots: each a line)
   "deadtree",
   "swamptree",
@@ -24910,8 +25127,10 @@ export class PropMaterials {
           }
       }
     } else if (SPINNING[type]) {
-      const { height, upright, current, turn, day } = SPINNING[type];
-      material = spinMaterial(height, upright, current, turn, day);
+      const { height, upright, current, turn, day, reach } = SPINNING[type];
+      material = reach
+        ? beamMaterial(height, reach)
+        : spinMaterial(height, upright, current, turn, day);
       this.own.push(material);
     } else
       switch (type) {
@@ -26959,13 +27178,13 @@ function worksTower(b: LowPolyBuilder) {
   const face = 9.4 * Math.cos(Math.PI / 8) - 0.3;
   quad(
     b,
-    [-2.2, face, -1],
-    [2.2, face, -1],
-    [2.2, face - 0.3, 7.5],
-    [-2.2, face - 0.3, 7.5],
+    [-1.4, face, -1],
+    [1.4, face, -1],
+    [1.4, face - 0.2, 4.8],
+    [-1.4, face - 0.2, 4.8],
     WORKS_WOOD_DARK
   );
-  worksGlow(b, [0, face + 0.4, 8.6], 1.5, 1.5, 1.7);
+  worksGlow(b, [0, face + 0.4, 5.8], 1.1, 1.1, 1.3);
   const tank = 7.4 * Math.cos(Math.PI / 8) + 0.2;
   for (const [k, z] of [
     [0, 27],
@@ -28623,7 +28842,7 @@ function houseTower(b: LowPolyBuilder) {
   const half = 6.2;
   b.box([0, 0, -2], 11, 11, base + 2, 0, HOUSE_STONE);
   b.box([0, 0, base - 0.8], 11.8, 11.8, 0.8, 0, HOUSE_STONE_DARK);
-  panel(b, 5.5, 5.5, "front", -2, 3, -1, 6, HOUSE_TIMBER, false, 0.3);
+  panel(b, 5.5, 5.5, "front", -2, 2.4, -1, 5, HOUSE_TIMBER, false, 0.3);
   lampPanel(b, 0, 5.5, 5.5, "front", 2.4, 1.8, 6, 9, HOUSE_GLASS, 0.3);
   b.box([0, 0, base], half * 2, half * 2, top - base, 0, HOUSE_PLASTER);
   for (const [x, y] of [
@@ -34464,6 +34683,8 @@ export function trapFigure(kind: string): BufferGeometry | null {
   }
   const b = new LowPolyBuilder(() => 0, 43);
   palaisWaiter(b);
+  // (à la taille des autres serveurs, posés à 62 % : world_scale.json)
+  b.resize(0, 0.62);
   return b.mesh()?.geometry ?? null;
 }
 
@@ -34935,6 +35156,7 @@ function usineColumn(b: LowPolyBuilder) {
   );
   usineStripes(b, -2, 2, -3.05, 0.5, 8, 2);
   glowBox(b, [0, -4.2, 58], 3, 1.6, 1.4, US_GLASS_NIGHT);
+  lampFace(b, [0, -4.2, 58], 0.8, US_GLASS_NIGHT);
 }
 
 /**
@@ -34963,14 +35185,23 @@ function usineRoof(b: LowPolyBuilder, far: boolean) {
     [hx, hy, z0],
     [-hx, hy, z0],
     US_GLASS,
-    true,
+    false,
     true
   );
-  for (const x of [-hx, hx]) {
-    b.tri([x, -hy, z0], [x, hy, z0], [x, hy - 6, z1], US_STEEL_DEEP, true);
-  }
   if (far) {
     return;
+  }
+  // (the glazing's bars; no closed end between two bays: they hung like teeth, the
+  // roof's own ends are the gables')
+  for (const x of [-hx, -hx / 2, 0, hx / 2]) {
+    b.prism(
+      [x, hy - 6.2, z1 - 0.2],
+      [x, hy - 0.2, z0],
+      0.45,
+      0.45,
+      3,
+      US_STEEL_DARK
+    );
   }
   // (the truss under its low edge: two chords and their webs; the purlins)
   b.box([0, -hy + 1, z0 - 1.2], hx * 2, 1.2, 1.2, 0, US_STEEL_DEEP);
@@ -34999,7 +35230,205 @@ function usineRoof(b: LowPolyBuilder, far: boolean) {
     6,
     US_STEEL_DEEP
   );
-  glowBox(b, [0, -hy + 1, z0 - 18.4], 3.6, 3.6, 0.4, US_GLASS_NIGHT);
+  // (its bulb's underside: what is seen of it, from the floor)
+  lampFace(b, [0, -hy + 1, z0 - 18.1], 2.1, US_GLASS_NIGHT);
+}
+
+/** A lamp's lit face, turned down (its half side) */
+function lampFace(
+  b: LowPolyBuilder,
+  [x, y, z]: Vec,
+  half: number,
+  color: string
+) {
+  quad(
+    b,
+    [x - half, y + half, z],
+    [x + half, y + half, z],
+    [x + half, y - half, z],
+    [x - half, y - half, z],
+    color,
+    true,
+    true
+  );
+}
+
+/** The roof's closed end along x (a bay's sawtooth, ± USINE.roof.half[1]), up to +x */
+function usineGable(b: LowPolyBuilder) {
+  const hy = USINE.roof.half[1];
+  const z0 = USINE.wall.height;
+  b.tri(
+    [-hy, 0, z0],
+    [hy, 0, z0],
+    [hy - 6, 0, z0 + USINE.roof.rise],
+    US_STEEL_DEEP,
+    true
+  );
+}
+
+/** A robot's look: its shell, its trims, its lit eyes */
+interface RobotLook {
+  shell: string;
+  trim: string;
+  eye: string;
+}
+
+/**
+ * A giant robot being built, facing +y (USINE.giant: 74 units, 110 px): its feet on a
+ * turntable, its legs, its chest and its lit core, one arm on, the other still a bare
+ * strut, its head and its lit eyes; two scaffold towers beside it, their platforms
+ * at its waist and its shoulders, their yellow rails
+ */
+function usineGiant(b: LowPolyBuilder, far: boolean) {
+  const { high, half } = USINE.giant;
+  const look: RobotLook = { shell: US_ROBOT, trim: US_ORANGE, eye: US_BLUE };
+  for (const x of [-5, 5]) {
+    b.box([x, 1, 1.6], 6.5, 9, 4, 0, US_ROBOT_DARK);
+    b.box([x, 0, 5.6], 4.4, 4.6, 19, 0, look.shell);
+    if (!far) {
+      b.box([x, 0.4, 14], 5.2, 5, 3, 0, look.trim);
+    }
+  }
+  b.box([0, 0, 24], 15, 8, 6, 0, US_ROBOT_DARK);
+  b.box([0, 0, 30], 19, 11, 20, 0, look.shell);
+  b.box([0, 5.7, 47], 19.2, 0.4, 3, 0, look.trim);
+  glowBox(b, [0, 5.8, 37], 6, 0.6, 6, look.eye);
+  // (its right arm on, its left one a strut and a joint)
+  b.box([-13.4, 0, 42], 8, 8, 8, 0, look.trim);
+  b.box([-14, 0.4, 24], 5, 5, 18, 0, look.shell);
+  b.box([-14, 1, 18], 6.4, 6.4, 6, 0, US_ROBOT_DARK);
+  b.box([11.4, 0, 43], 5, 5, 5, 0, US_ROBOT_DARK);
+  b.prism([14, 0, 45], [15.4, 0, 30], 1, 0.8, 4, US_STEEL_DEEP);
+  // (its head: the visor lit)
+  b.box([0, 0, 50], 6, 6, 3, 0, US_ROBOT_DARK);
+  b.box([0, 0, 53], 13, 10, 11, 0, look.shell);
+  glowBox(b, [0, 5.1, 57], 10, 0.4, 3, look.eye);
+  b.box([-7, 0, 56], 1.4, 4, 4, 0, look.trim);
+  b.box([7, 0, 56], 1.4, 4, 4, 0, look.trim);
+  b.prism([4, -1, 64], [4, -1, high - 3], 0.4, 0.4, 3, US_STEEL_DEEP);
+  glowBox(b, [4, -1, high - 3], 1.8, 1.8, 1.8, US_RED);
+  // (the scaffold's two towers)
+  for (const side of [-1, 1]) {
+    const x = side * (half + 6);
+    for (const [dx, dy] of [
+      [-3, -6],
+      [3, -6],
+      [-3, 6],
+      [3, 6],
+    ]) {
+      b.box([x + dx, dy, 0], 0.7, 0.7, 56, 0, US_YELLOW);
+    }
+    for (const z of far ? [48] : [24, 48]) {
+      b.box([x, 0, z], 7.5, 13.5, 0.8, 0, US_STEEL_DARK);
+      b.box([x + side * 3.4, 0, z + 4], 0.5, 13, 0.5, 0, US_YELLOW);
+    }
+    if (!far) {
+      for (let z = 0; z < 48; z += 24) {
+        b.prism(
+          [x + side * 3, -6, z],
+          [x + side * 3, 6, z + 24],
+          0.35,
+          0.35,
+          3,
+          US_STEEL_DEEP
+        );
+      }
+    }
+  }
+}
+
+/** A robot hanging by its shoulders, its feet at z, facing +y (~15 units high) */
+function hangingRobot(
+  b: LowPolyBuilder,
+  x: number,
+  z: number,
+  look: RobotLook,
+  far: boolean
+) {
+  b.box([x, 0, z + 5], 6, 4.4, 6, 0, look.shell);
+  b.box([x, 0, z + 11.4], 4.4, 3.8, 3.6, 0, look.shell);
+  glowBox(b, [x, 1.95, z + 12.4], 3.2, 0.2, 1, look.eye);
+  if (far) {
+    return;
+  }
+  b.box([x, 2.3, z + 7], 2.4, 0.4, 2, 0, look.trim);
+  for (const side of [-1, 1]) {
+    b.box([x + side * 1.6, 0, z], 1.8, 2, 5, 0, US_ROBOT_DARK);
+    b.box([x + side * 3.9, 0, z + 4.6], 1.6, 2, 6, 0, look.trim);
+  }
+}
+
+/**
+ * A section of the overhead conveyor along x (± USINE.hanging.half): its rail on a
+ * gantry's leg, two robots hanging from it (one bare, one painted), at the height of
+ * the raised track's karts
+ */
+function usineHanging(b: LowPolyBuilder, far: boolean) {
+  const { half, rail } = USINE.hanging;
+  b.box([0, 0, rail], half * 2, 1.4, 1.8, 0, US_YELLOW);
+  b.box([-half + 1, -5, 0], 1.8, 1.8, rail + 3, 0, US_STEEL_DEEP);
+  b.box([-half + 1, -2.4, rail + 1.8], 1.6, 6.6, 1.4, 0, US_STEEL_DEEP);
+  const looks: RobotLook[] = [
+    { shell: US_ROBOT, trim: US_ORANGE, eye: US_BLUE },
+    { shell: "#d2553a", trim: US_ROBOT, eye: US_GREEN },
+  ];
+  looks.forEach((look, k) => {
+    const x = -half / 2 + half * k;
+    hangingRobot(b, x, rail - 20, look, far);
+    if (!far) {
+      b.box([x, 0, rail - 5], 1, 1, 5, 0, US_STEEL_DARK);
+    }
+  });
+  if (!far) {
+    usineStripes(b, -half + 0.1, -half + 1.9, -5.95, 0, 6, 1.8);
+  }
+}
+
+/**
+ * A rack of parts along x (± USINE.rack.half), its open side +y: four shelves between
+ * orange uprights, their crates, drums and robots' heads, its top shelf over the raised
+ * track's rails
+ */
+function usineRack(b: LowPolyBuilder, far: boolean) {
+  const { half, deep, high } = USINE.rack;
+  for (const x of [-half, half]) {
+    b.box([x, 0, 0], 1.2, deep * 2, high, 0, US_ORANGE);
+  }
+  const goods = ["#b98a52", "#4f7fb0", "#c4493a", "#d9b04a", "#7f9a5c"];
+  const floors = 4;
+  for (let f = 0; f < floors; f++) {
+    const z = 2 + (f * (high - 4)) / floors;
+    b.box([0, 0, z], half * 2, deep * 2, 1, 0, US_STEEL_DARK);
+    if (far) {
+      b.box(
+        [0, 0, z + 1],
+        half * 1.7,
+        deep * 1.6,
+        8,
+        0,
+        goods[(f * 2) % goods.length]
+      );
+      continue;
+    }
+    for (let k = 0; k < 3; k++) {
+      const x = -half * 0.64 + half * 0.64 * k;
+      const pick = (f * 3 + k * 2) % 5;
+      if ((f + k) % 4 === 3) {
+        // (a robot's head, waiting)
+        b.box([x, 0, z + 1], 6, 5, 5, 0, US_ROBOT);
+        glowBox(b, [x, 2.6, z + 3], 4, 0.2, 1.2, US_BLUE);
+      } else {
+        b.box(
+          [x, 0, z + 1],
+          8,
+          deep * 1.7,
+          5 + (pick % 3) * 1.6,
+          0,
+          goods[pick]
+        );
+      }
+    }
+  }
 }
 
 /**
@@ -35077,6 +35506,12 @@ function usineLine(b: LowPolyBuilder, far: boolean) {
     b.box([x, 0, top + 0.31], 0.4, width * 2 - 2.4, 0.05, 0, US_STEEL_DEEP);
   }
   b.box([-9, 0, top + 0.3], 4, 3, 2, 0, US_ROBOT_DARK);
+  // (its robot arm at its side: its base, its two bones, its tool over the belt)
+  const foot = USINE.line.arm;
+  b.box([-9, foot, 0], 6, 6, 4, 0, US_STEEL_DEEP);
+  b.prism([-9, foot, 4], [-9, foot + 3, 17], 1.7, 1.3, 6, US_YELLOW);
+  b.prism([-9, foot + 3, 17], [-9, 2.4, 19], 1.3, 0.9, 6, US_YELLOW);
+  b.prism([-9, 2.4, 19.4], [-9, 1.2, top + 3.4], 0.8, 0.3, 4, US_BLACK);
   for (const y of [-width, width]) {
     for (const x of [-half + 1, 0, half - 1]) {
       b.box([x, y, top - 1], 0.6, 0.6, 3, 0, US_YELLOW);
@@ -35090,6 +35525,10 @@ function usinePropParts(b: LowPolyBuilder, part: PropPart, far = false) {
   part(bits.wall, 1, 0, () => usineWall(b, far, false));
   part(bits.door, 1, 0, () => usineWall(b, far, true));
   part(bits.roof, 1, 0, () => usineRoof(b, far));
+  part(bits.gable, 1, 0, () => usineGable(b));
+  part(bits.giant, 1, 0, () => usineGiant(b, far));
+  part(bits.hanging, 1, 0, () => usineHanging(b, far));
+  part(bits.rack, 1, 0, () => usineRack(b, far));
   if (far) {
     return;
   }

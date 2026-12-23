@@ -247,6 +247,8 @@ export interface HubLitExtra {
   /** The vertex color changed (vertex stage: passed on smooth, as vColor) */
   color?: (color: HubLitColorIn) => Node<"vec3">;
   albedo?: (albedo: HubLitAlbedoIn) => HubLitAlbedoOut;
+  /** The normal it is lit by, from the facet's (world, unit): a twisted deck's plates */
+  normal?: (normal: { normal: Node<"vec3"> }) => Node<"vec3">;
   /** The lit color changed (after the light: a steam's moonlight) */
   light?: (light: HubLitLightIn) => Node<"vec3">;
   /**
@@ -351,6 +353,8 @@ export interface HubNodeMaterials {
   ground(mode: HubGroundMode): HubLitExtra;
   /** hub-far.ts: the far island's rivers and lakes (hub-water.ts FAR_WATER) */
   farWater(): HubLitExtra;
+  /** hub-decks.ts: litByHub's extension of the decks' roadways (planks, plates) */
+  deck(): HubLitExtra;
   /** hub-materials.ts withMaterialGrain: the pixel-art grain of marked faces */
   grain(): HubLitExtra;
   /** hub-props.ts: litByHub's extensions of the props with their own patch */

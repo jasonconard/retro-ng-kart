@@ -560,6 +560,46 @@ const NAMES_EMPTY = (() => {
   return texture;
 })();
 
+/** La pièce tournante d'un objet (spinMaterial, beamMaterial) */
+function spinLit(uniforms: SpinUniforms, upright: boolean) {
+  return {
+    vertex: (input: Parameters<NonNullable<HubLitExtra["vertex"]>>[0]) => {
+      const u = hubTsl().uniforms;
+      const model = hubModel();
+      const p = input.position;
+      const spin = attr<F>("hubSpin", "float");
+      const height = own("uSpinHeight", uniforms.uSpinHeight);
+      const angle = spin.mul(
+        mix(
+          u.wind.uWindPhase,
+          u.time.uHubTime,
+          own("uSpinCurrent", uniforms.uSpinCurrent)
+        )
+          .mul(own("uSpinSpeed", uniforms.uSpinSpeed))
+          .add(hubWindHash(floor(input.foot.xy)).mul(TAU))
+      ) as unknown as F;
+      if (upright) {
+        // (about z, reaching out with the night: folded into the axis by day)
+        const arm = p.xy.mul(
+          mix(
+            float(1),
+            max(u.light.uNight, own("uSpinDay", uniforms.uSpinDay)),
+            spin
+          )
+        ) as unknown as V2;
+        const xy = turn2(arm, angle);
+        return moved(input, placed(model, vec3(xy, p.z) as unknown as V3));
+      }
+      const arm = vec2(p.x, p.z.sub(height)) as unknown as V2;
+      const xz = turn2(arm, angle);
+      return moved(
+        input,
+        placed(model, vec3(xz.x, p.y, xz.y.add(height)) as unknown as V3)
+      );
+    },
+  };
+}
+
 /** The signposts' names on their arrows (signpostMaterial's HUB_ALBEDO) */
 function signpostLit(N: PropShaderNumbers, names: SignpostNames): HubLitExtra {
   const S = N.sign;
@@ -645,40 +685,24 @@ function buildPropNodes(): HubPropNodes {
         offset: vec3(swayOffset(input, uniforms, trample), 0) as unknown as V3,
       }),
     }),
-    spin: (uniforms: SpinUniforms, upright: boolean) => ({
+    spin: spinLit,
+    // (les faisceaux : tournés de même, éteints vers leur bout)
+    beam: (uniforms: SpinUniforms, reach: number) => ({
       vertex: (input) => {
-        const u = hubTsl().uniforms;
-        const model = hubModel();
-        const p = input.position;
-        const spin = attr<F>("hubSpin", "float");
-        const height = own("uSpinHeight", uniforms.uSpinHeight);
-        const angle = spin.mul(
-          mix(
-            u.wind.uWindPhase,
-            u.time.uHubTime,
-            own("uSpinCurrent", uniforms.uSpinCurrent)
-          )
-            .mul(own("uSpinSpeed", uniforms.uSpinSpeed))
-            .add(hubWindHash(floor(input.foot.xy)).mul(TAU))
-        ) as unknown as F;
-        if (upright) {
-          // (about z, reaching out with the night: folded into the axis by day)
-          const arm = p.xy.mul(
-            mix(
-              float(1),
-              max(u.light.uNight, own("uSpinDay", uniforms.uSpinDay)),
-              spin
-            )
-          ) as unknown as V2;
-          const xy = turn2(arm, angle);
-          return moved(input, placed(model, vec3(xy, p.z) as unknown as V3));
-        }
-        const arm = vec2(p.x, p.z.sub(height)) as unknown as V2;
-        const xz = turn2(arm, angle);
-        return moved(
-          input,
-          placed(model, vec3(xz.x, p.y, xz.y.add(height)) as unknown as V3)
+        varyingProperty("float", "vBeam").assign(
+          length(input.position.xy).div(fixed(reach, 4)) as never
         );
+        return spinLit(uniforms, true).vertex(input);
+      },
+      albedo: () => {
+        const out = float(1).sub(
+          clamp(varyingProperty("float", "vBeam") as unknown as F, 0, 1)
+        );
+        return {
+          alpha: out.mul(out) as unknown as F,
+          soft: float(1) as unknown as F,
+          swept: float(1) as unknown as F,
+        };
       },
     }),
     tint: () => ({
@@ -706,7 +730,12 @@ function buildPropNodes(): HubPropNodes {
             "float",
             "vFallAcross"
           ) as unknown as F;
-          const columnAt = floor(across.div(fixed(F_.column, 1)));
+          const lane = across.div(fixed(F_.column, 1));
+          const columnAt = floor(lane);
+          // (a streak: rounded across its column, its tail fading up, its tip soft; no
+          // square block of a lighter blue)
+          const off = fract(lane).mul(2).sub(1);
+          const round = float(1).sub(off.mul(off));
           const seed = fract(sin(columnAt.mul(12.9898)).mul(43_758.5453));
           const streak = fract(
             world.z
@@ -714,9 +743,12 @@ function buildPropNodes(): HubPropNodes {
               .add(u.wind.uWindPhase.mul(1.6))
               .add(seed)
           );
+          const drop = smoothstep(0.45, 0.92, streak).mul(
+            float(1).sub(smoothstep(0.92, 1, streak))
+          );
           return {
             albedo: albedo.mul(
-              seed.mul(0.1).add(0.93).add(step(0.72, streak).mul(0.2))
+              seed.sub(0.5).mul(0.1).add(drop.mul(0.3)).mul(round).add(0.98)
             ) as unknown as V3,
             swept: float(1) as unknown as F,
           };
@@ -832,6 +864,61 @@ function buildPropNodes(): HubPropNodes {
             color.x.greaterThan(1.5),
             mix(vec3(r4(off.r), r4(off.g), r4(off.b)), color, on),
             color
+          ) as unknown as V3;
+        },
+      };
+    },
+    // (les marques des couleurs : traffic/traffic-models.ts MARK)
+    traffic: () => {
+      const paint = () => attribute("trafficPaint", "vec4") as unknown as V4;
+      return {
+        // (l'enseigne du taxi, rentrée dans la cabine des autres berlines)
+        vertex: ({ position }) => ({
+          offset: vec3(
+            0,
+            0,
+            step(3.45 * 1.5, position.z)
+              .mul(paint().w)
+              .mul(-1.5)
+          ) as unknown as V3,
+        }),
+        color: ({ color }) => {
+          const night = smoothstep(
+            0.05,
+            0.4,
+            hubTsl().uniforms.light.uNight
+          ) as unknown as F;
+          const brake = attribute("trafficBrake", "float") as unknown as F;
+          const mark = floor(color.y.add(0.01).div(4)).toVar();
+          const painted = step(3.5, color.z);
+          const plain = mix(
+            vec3(color.x, color.y.sub(mark.mul(4)), color.z),
+            paint().xyz,
+            painted
+          );
+          const is = (n: number) =>
+            step(n - 0.5, mark).mul(step(mark, n + 0.5)) as unknown as F;
+          // (allumés : la lueur, rouge + 2 ; les feux arrière plus vifs au freinage)
+          const tail = max(brake, night.mul(0.55));
+          const on = max(
+            is(2).mul(tail),
+            step(0.5, mark)
+              .mul(float(1).sub(is(2)))
+              .mul(night)
+          );
+          const glow = vec3(1, 0.93, 0.72)
+            .mul(is(1))
+            .add(
+              vec3(1, 0.13, 0.1)
+                .mul(is(2))
+                .mul(mix(0.55, 1, brake))
+            )
+            .add(vec3(0.95, 0.72, 0.38).mul(is(3)))
+            .add(vec3(1, 0.86, 0.45).mul(is(4)));
+          return select(
+            on.greaterThan(0.3),
+            glow.add(vec3(2, 0, 0)),
+            plain
           ) as unknown as V3;
         },
       };

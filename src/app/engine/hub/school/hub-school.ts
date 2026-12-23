@@ -3,6 +3,7 @@ import type { FixedCaster } from "../hub-shadows";
 import { LowPolyBuilder, Vec } from "../../world/lowpoly";
 import { VILLAGER, villagerModel } from "../hub-props";
 import type { IslandNpc } from "../island";
+import { ADULT } from "../village/village-folk";
 import { forwardOf, rotationOf } from "../challenges/challenge-courses";
 import { bar, v, z } from "../challenges/hub-challenge-courses";
 import { pilotKart } from "../challenges/hub-theme-courses";
@@ -78,7 +79,7 @@ export const INSTRUCTOR_LOOK = {
   ],
 };
 /** Son échelle (celle des donneurs des défis) */
-const NPC_SCALE = 0.95;
+const NPC_SCALE = ADULT;
 
 /** Le décor du stand en coordonnées de la carte (z absolu, posé sur le relief) */
 export function drawSchool(b: LowPolyBuilder, h: HeightAt) {

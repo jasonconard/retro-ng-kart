@@ -60,16 +60,21 @@ export function hubViewFov(view: HubView, aspect: number): number {
   return Math.max(fov, (Math.atan(across) * 360) / Math.PI);
 }
 
-/** The close view: the chase camera's distance behind the kart and height (px) */
-export const CLOSE_BACK = -4.5;
-export const CLOSE_HEIGHT = 5;
+/**
+ * The chase camera's distance behind the kart (px): further than the races' on their
+ * maps (CAMERA_BACK), the island's karts being bigger (kart-bumps.ts ISLAND_KART_SIZE)
+ */
+export const CHASE_BACK = -10;
+/** The close view: the camera's distance behind the kart and height (px) */
+export const CLOSE_BACK = -7;
+export const CLOSE_HEIGHT = 6.5;
 /**
  * The pilot's view: its eyes this far up the kart's model (share of its height:
  * the helmet's visor) and this far ahead of the kart's foot (px); the road seen
  * this far down (px, at the chase camera's focus distance)
  */
 export const EYE_SHARE = 0.78;
-export const EYE_AHEAD = 0.4;
+export const EYE_AHEAD = 0.6;
 export const EYE_LOOK_DOWN = 3.5;
 
 // ---- The chase camera's pitch ----
@@ -104,6 +109,49 @@ export function cameraSlopePitch(
   }
   const pitch = (ahead - ground) * CAMERA_SLOPE_LOOK;
   return Math.max(-CAMERA_PITCH_MAX, Math.min(CAMERA_PITCH_MAX, pitch));
+}
+
+// ---- The chase camera and the walls ----
+
+/** px: a solid this wide on both sides of the camera's line is a wall, not a post */
+const WALL_HALF = 3;
+/** px: the camera kept this far in front of a wall, never nearer the kart's foot */
+const WALL_GAP = 1.5;
+const WALL_NEAREST = 4.5;
+
+/**
+ * How far (px) to pull the camera at (cx, cy), `cz` high, toward the kart at (kx, ky)
+ * for no wall to stand between them (a kart stopped with its back to a hall's wall: the
+ * camera was in it, or behind it); `topAt`: the top of the solids at a point
+ * (-Infinity: none). A post, a trunk, a wall lower than the camera: left alone
+ */
+export function wallPull(
+  topAt: (x: number, y: number) => number,
+  kx: number,
+  ky: number,
+  cx: number,
+  cy: number,
+  cz: number
+): number {
+  const length = Math.hypot(cx - kx, cy - ky);
+  if (length <= WALL_NEAREST) {
+    return 0;
+  }
+  const ux = (cx - kx) / length;
+  const uy = (cy - ky) / length;
+  const high = (x: number, y: number) => topAt(x, y) > cz - WALL_GAP;
+  for (let d = 1; d < length + WALL_GAP; d++) {
+    const x = kx + ux * d;
+    const y = ky + uy * d;
+    if (
+      high(x, y) &&
+      high(x - uy * WALL_HALF, y + ux * WALL_HALF) &&
+      high(x + uy * WALL_HALF, y - ux * WALL_HALF)
+    ) {
+      return length - Math.max(WALL_NEAREST, Math.min(length, d - WALL_GAP));
+    }
+  }
+  return 0;
 }
 
 // ---- The cinema camera ----

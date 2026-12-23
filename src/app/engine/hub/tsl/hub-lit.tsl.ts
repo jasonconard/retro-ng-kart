@@ -50,6 +50,7 @@ import type {
 } from "../hub-node-materials";
 import {
   hubFacetNormal,
+  hubFromCamera,
   hubBuildFunctions,
   hubShadowAt,
   hubGlowDecode,
@@ -214,6 +215,7 @@ export function chainHubLit(
   const albedos = list.flatMap((extra) => (extra.albedo ? [extra.albedo] : []));
   const colors = list.flatMap((extra) => (extra.color ? [extra.color] : []));
   const lights = list.flatMap((extra) => (extra.light ? [extra.light] : []));
+  const normal = list.find((extra) => extra.normal)?.normal;
   // (la lecture des ombres : la dernière donnée)
   const shadow = list.reduce<HubLitExtra["shadow"]>(
     (found, extra) => extra.shadow ?? found,
@@ -221,6 +223,7 @@ export function chainHubLit(
   );
   return {
     shadow,
+    normal,
     tinted: list.some((extra) => extra.tinted) || undefined,
     vertex:
       vertices.length > 0
@@ -447,11 +450,12 @@ function litColor(extra: HubLitExtra | undefined, given: F): V4 {
         swept: float(0),
         detail: float(1),
       }) ?? {};
+    const facing = hubFacetNormal(hubFromCamera()) as unknown as V3;
     const lit = fn.hubLit(
       out.albedo ?? albedo,
       out.glow ?? glow,
       world,
-      hubFacetNormal(world) as unknown as V3,
+      extra?.normal?.({ normal: facing }) ?? facing,
       out.biome ?? biome,
       out.soft ?? float(0),
       out.swept ?? float(0),

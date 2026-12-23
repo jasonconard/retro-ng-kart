@@ -73,6 +73,15 @@ export class HubPassers {
     });
   }
 
+  /** Les passants montrés en ce moment (carte), pour les voitures (rayon : px) */
+  shown(out: { x: number; y: number; r: number }[]) {
+    for (const mesh of this.meshes) {
+      if (mesh.visible) {
+        out.push({ x: mesh.position.x, y: -mesh.position.y, r: 1.6 });
+      }
+    }
+  }
+
   dispose() {
     this.root.removeFromParent();
     for (const geometry of this.geometries) {

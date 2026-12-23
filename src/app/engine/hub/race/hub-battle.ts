@@ -11,7 +11,7 @@ import { Point } from "../../models/point";
 import { Racer } from "../../models/racer";
 import { Rules } from "../../models/rules";
 import { battlePlace } from "../../models/power";
-import { bumpKarts } from "../../race/kart-bumps";
+import { ISLAND_KART_SIZE, bumpKarts } from "../../race/kart-bumps";
 import { topSpeed } from "../../race/kart-items";
 import { ArenaMode, ArenaOutcome } from "../../arena/arena-mode";
 import { isElimination } from "../../arena/arena-games";
@@ -281,7 +281,9 @@ export class HubBattle extends HubRace {
           this.game?.contact?.(a, b, now);
         }
       },
-      levelsApart
+      levelsApart,
+      undefined,
+      ISLAND_KART_SIZE
     );
     this.items?.update(now);
     this.game?.tick(now);
@@ -753,6 +755,14 @@ export class HubBattle extends HubRace {
       path.shift();
     }
     return driveTowards(racer, path[0] ?? target, top, true);
+  }
+
+  /**
+   * The player's autopilot (the battle over, the debug's): round the walls as the
+   * AIs, not along the respawn ring, which crosses the arena's fences
+   */
+  protected override autopilotWay(racer: Racer): Actions {
+    return this.aiActions(racer);
   }
 
   /**

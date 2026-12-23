@@ -298,17 +298,47 @@ def hall_pieces(prop_types):
         for j in range(int(round((Y1 - Y0) / BAY[1]))):
             out.append([usine, round(X0 + BAY[0] * (i + 0.5)),
                         round(Y0 + BAY[1] * (j + 0.5)), 100, 0, roof])
+    # (ses pignons : les dents de scie fermées aux deux bouts seulement)
+    for x in (X0, X1):
+        for j in range(int(round((Y1 - Y0) / BAY[1]))):
+            out.append([usine, round(x), round(Y0 + BAY[1] * (j + 0.5)), 100, 90, GABLE])
     # (deux ponts roulants d'un mur à l'autre, nord-sud)
     for u in (520.0, 1120.0):
         out.append([usine, round(X0 + u), round((Y0 + Y1) / 2), 100, 90, crane])
     return out
 
 
+#: Les pièces plus hautes que les garde-corps du tablier, vues de la course (hub-props.ts
+#: USINE) : le pignon du toit, un robot géant dans son échafaudage, une section du
+#: convoyeur aérien (60 px), un rayonnage (48 px)
+GABLE, GIANT, HANGING, RACK = 128, 256, 512, 1024
+#: Les robots géants (px de la halle ; vers où ils regardent)
+GIANTS = [(450, 395, (0.5, -1)), (1000, 150, (0, 1)), (1235, 480, (-1, 0.15))]
+#: Le convoyeur aérien : (premier milieu, sections, pas (du, dv), vers où regardent ses
+#: robots) : le long de la ligne droite haute (au nord, au sud), de la diagonale du
+#: tablier, de la montée est
+HANGINGS = [((280, 95), 8, (60, 0), (0, 1)), ((290, 268), 5, (60, 0), (0, -1)),
+            ((968, 278), 3, (-42.4, -42.4), (-1, 1)), ((1335, 350), 4, (0, 60), (1, 0))]
+#: Les rayonnages contre les murs : (premier milieu, combien, pas, leur côté ouvert)
+RACKS = [((120, 16), 5, (50, 0), (0, 1)), ((740, 16), 4, (50, 0), (0, 1)),
+         ((1090, 16), 3, (50, 0), (0, 1)), ((16, 250), 6, (0, 50), (1, 0)),
+         ((900, 884), 4, (50, 0), (0, -1)), ((1340, 884), 3, (50, 0), (0, -1)),
+         ((1544, 420), 5, (0, 50), (-1, 0))]
+#: Une seconde chaîne de montage au sol, sous le robot géant de l'ouest (premier milieu,
+#: sections de 60 px)
+SECOND_LINE = ((300, 500), 5)
+
+
+def row(start, count, step):
+    """Les milieux d'une rangée de pièces (px de la halle)"""
+    return [(start[0] + step[0] * k, start[1] + step[1] * k) for k in range(count)]
+
+
 #: Le décor de la halle (px de la halle u, v ; échelle ; rotation : un angle (degrés)
 #: ou un point vers lequel l'avant est tourné) : (type, variante, u, v, échelle, rot)
 TINA_STAND, TINA_TIMING = 1, 2
 TYRES = 2
-WORKER, WELDER = 32, 8
+WORKER = 32
 STEAM_SPARKS = 16384
 BILLBOARD, FLAG = 16, 4
 LINE = 64
@@ -383,10 +413,10 @@ def decor(prop_types, rng, piers):
         c = a + way * SECTION * (k + 0.5)
         add("usineprop", LINE, c[0], c[1], 100, line_rot)
     normal = np.array([way[1], -way[0]])
-    for k, share in enumerate((0.2, 0.5, 0.8)):
-        c = a + way * length * share + normal * 34
-        add("lavaprop", WELDER, c[0], c[1], 120, (-normal[0], -normal[1]))
-        add("gorgesteam", STEAM_SPARKS, c[0], c[1], 120, (-normal[0], -normal[1]))
+    # (les étincelles au bout des bras de la chaîne : hub-props.ts usineLine)
+    for k in (0, 1, 3):
+        c = a + way * (SECTION * (k + 0.5) - 13.5) + normal * 3
+        add("gorgesteam", STEAM_SPARKS, c[0], c[1], 100, (-normal[0], -normal[1]))
     for share in (0.35, 0.65):
         c = a + way * length * share + normal * 62
         add("lavaprop", WORKER, c[0], c[1], 80, (-normal[0], -normal[1]))
@@ -405,17 +435,19 @@ def decor(prop_types, rng, piers):
     for u, v in ((80, 700), (90, 860), (680, 860), (1000, 820), (1120, 840),
                  (300, 860), (1500, 860), (460, 60), (1500, 400)):
         add("lavaprop", WORKER, u, v, 80, int(rng.integers(0, 360)))
-    # Les caisses et tonneaux dans les coins et le long des murs
-    for u, v, kind in ((40, 40, "crate"), (70, 40, "crate"), (40, 70, "barrel"),
-                       (1520, 860, "crate"), (1490, 860, "barrel"),
-                       (1520, 40, "crate"), (40, 640, "crate"), (40, 610, "barrel"),
-                       (620, 40, "crate"), (650, 40, "crate"), (880, 40, "barrel"),
-                       (1140, 40, "crate"), (980, 860, "crate"), (1220, 860, "barrel"),
-                       (1260, 860, "crate"), (220, 860, "crate"), (250, 860, "barrel"),
-                       (1060, 640, "crate"), (1040, 700, "crate"), (960, 620, "barrel"),
-                       (400, 300, "crate"), (430, 300, "crate"), (400, 330, "barrel"),
-                       (1300, 420, "crate"), (1330, 450, "barrel"), (1300, 480, "crate")):
-        add(kind, 0, u, v, 100, int(rng.integers(0, 360)))
+    # Ce qui dépasse des garde-corps du tablier : les robots géants, le convoyeur
+    # aérien, les rayonnages (qui rangent les caisses et les tonneaux d'avant) ; la
+    # seconde chaîne de montage
+    for u, v, look in GIANTS:
+        add("usineprop", GIANT, u, v, 100, look)
+    for start, count, step, look in HANGINGS:
+        for u, v in row(start, count, step):
+            add("usineprop", HANGING, u, v, 100, look)
+    for start, count, step, look in RACKS:
+        for u, v in row(start, count, step):
+            add("usineprop", RACK, u, v, 100, look)
+    for u, v in row(SECOND_LINE[0], SECOND_LINE[1], (SECTION, 0)):
+        add("usineprop", LINE, u, v, 100, 0)
     # Rien au pied d'un pilier du tablier (22 px), rien sur la route
     kept = []
     for p in out:
@@ -520,6 +552,142 @@ def decal():
     image = Image.fromarray(np.clip(np.round(out), 0, 255).astype(np.uint8), "RGBA")
     return image, {"x": x0, "y": y0, "size": DECAL_SIZE, "fade": 0, "bare": True,
                    "smooth": True, "crisp": True}
+
+
+# ---- Le sol de la halle (un décalque) ----
+
+#: Le sol peint : un carré de la largeur de la halle (transparent au nord et au sud
+#: d'elle), ses texels ; ses couleurs
+FLOOR_TEXELS = 1536
+FLOOR_SEED = 2264
+CONCRETE = (118, 124, 132)
+TRACK = (66, 72, 82)
+SAFETY = (232, 184, 52)
+INK = (40, 43, 48)
+WALK = (84, 128, 102)
+ASSEMBLY = (74, 104, 138)
+WHITE = (226, 228, 226)
+
+
+def floor_decal():
+    """Le sol de la halle : ses dalles de béton et leurs joints, les taches d'huile, la
+    piste plus sombre (ses rives blanches, ses vibreurs jaune et noir, ses chevrons
+    avant les virages), les zones : l'allée piétonne le long des murs, les chaînes de
+    montage, les robots géants, le dessous du convoyeur aérien ; (image RGBA, entrée du
+    décalque), posé sous celui de la ligne de départ"""
+    from PIL import Image, ImageDraw, ImageFont
+    from scipy.spatial import cKDTree
+    rng = np.random.default_rng(SEED - 9700 + FLOOR_SEED)
+    width, height = X1 - X0, Y1 - Y0
+    # (un texel et demi peint pour un texel gardé : les bords lissés)
+    over = 1.5
+    scale = FLOOR_TEXELS * over / width
+    w, h = int(round(width * scale)), int(round(height * scale))
+    vv, uu = np.mgrid[0:h, 0:w]
+    u, v = (uu + 0.5) / scale, (vv + 0.5) / scale
+    rgb = np.empty((h, w, 3))
+    rgb[:] = CONCRETE
+
+    def paint(mask, color, share=1.0):
+        a = np.clip(mask.astype(float) * share, 0, 1)[..., None]
+        rgb[:] = rgb * (1 - a) + np.array(color, float) * a
+
+    # (les dalles : une teinte chacune, leurs joints)
+    slab = SECTION
+    tint = rng.uniform(-0.05, 0.05, (int(height // slab) + 1, int(width // slab) + 1))
+    rgb *= (1 + tint[(v // slab).astype(int), (u // slab).astype(int)])[..., None]
+    joint = np.minimum(np.abs((u + slab / 2) % slab - slab / 2),
+                       np.abs((v + slab / 2) % slab - slab / 2))
+    paint(joint < 0.8, INK, 0.45)
+    for _ in range(60):
+        cu, cv = rng.uniform(0, width), rng.uniform(0, height)
+        ru, rv = rng.uniform(5, 20, 2)
+        far = np.hypot((u - cu) / ru, (v - cv) / rv) + \
+            0.1 * np.sin(np.arctan2(v - cv, u - cu) * 3 + cu)
+        paint(np.clip((1 - far) * 4, 0, 1), INK, 0.2)
+
+    def frame(border):
+        """Un cadre hachuré jaune et noir"""
+        band = ((u + v) % 14) < 7
+        paint(border & band, SAFETY)
+        paint(border & ~band, INK)
+
+    # (l'allée piétonne : le long des murs, entre deux lignes blanches)
+    wall = np.minimum(np.minimum(u, width - u), np.minimum(v, height - v))
+    paint((wall > 34) & (wall < 54), WALK, 0.85)
+    paint((np.abs(wall - 34) < 1.2) | (np.abs(wall - 54) < 1.2), WHITE)
+    # (les chaînes de montage)
+    a, b = diagonal(0), diagonal(1)
+    way = (b - a) / np.hypot(*(b - a))
+    along = (u - a[0]) * way[0] + (v - a[1]) * way[1]
+    aside = -((u - a[0]) * -way[1] + (v - a[1]) * way[0])
+    (su, sv), count = SECOND_LINE
+    boxes = [(np.abs(along - (LINE_T[0] + LINE_T[1]) / 2) - 145,
+              np.abs(aside - LINE_OFF - 12) - 36),
+             (np.abs(u - su - SECTION * (count - 1) / 2) - SECTION * count / 2 - 12,
+              np.abs(v - sv + 8) - 34)]
+    for du, dv in boxes:
+        out = np.maximum(du, dv)
+        paint(out < 0, ASSEMBLY, 0.8)
+        paint(np.abs(out) < 2, SAFETY)
+    # (les robots géants : un carré hachuré)
+    for cu, cv, _ in GIANTS:
+        out = np.maximum(np.abs(u - cu), np.abs(v - cv))
+        paint(out < 62, INK, 0.35)
+        frame((out > 56) & (out < 62))
+    # (sous le convoyeur aérien : deux lignes, des hachures)
+    for start, count, step, _ in HANGINGS:
+        p = np.array(start, float)
+        d = np.array(step, float) / np.hypot(*step)
+        s = (u - p[0]) * d[0] + (v - p[1]) * d[1]
+        t = np.abs((u - p[0]) * -d[1] + (v - p[1]) * d[0])
+        inside = (s > -34) & (s < SECTION * (count - 1) + 34) & (t < 17)
+        paint(inside & (((s + t) % 18) < 3), SAFETY, 0.6)
+        paint(inside & (t > 15), SAFETY)
+
+    # (la piste au sol)
+    line = centre_line(GROUND)
+    line = np.vstack([np.linspace(p, q, 9)[:-1] for p, q in zip(line[:-1], line[1:])] +
+                     [line[-1:]]) - np.array([X0, Y0])
+    s = _along(line)
+    dist, k = cKDTree(line).query(np.stack([u.ravel(), v.ravel()], 1))
+    dist, at = dist.reshape(u.shape), s[k].reshape(u.shape)
+    road = dist <= HALF
+    paint(road, TRACK)
+    paint(road, INK, 0.35 * np.clip(1 - np.abs(dist - 11) / 7, 0, 1) *
+          (0.6 + 0.4 * np.sin(at / 37.0)))
+    block = (at % 16) < 8
+    paint((dist > HALF - 4) & (dist <= HALF + 1) & block, SAFETY)
+    paint((dist > HALF - 4) & (dist <= HALF + 1) & ~block, INK)
+    paint(np.abs(dist - HALF + 6.5) < 1.1, WHITE)
+    # (des chevrons blancs avant chaque virage : là où la direction va changer)
+    turn = np.unwrap(np.arctan2(*np.gradient(line, axis=0).T[::-1]))
+    ahead = np.interp(s + 130, s, turn)
+    before = (np.abs(np.interp(s + 25, s, turn) - turn) < 0.05) & \
+        (np.abs(ahead - turn) > 0.3)
+    tangent = np.gradient(line, axis=0)
+    tangent /= np.maximum(np.hypot(*tangent.T), 1e-9)[:, None]
+    near = line[k].reshape(*u.shape, 2)
+    side = tangent[k].reshape(*u.shape, 2)
+    off = (u - near[..., 0]) * -side[..., 1] + (v - near[..., 1]) * side[..., 0]
+    chevron = ((at + np.abs(off)) % 30) < 7
+    paint(before[k].reshape(u.shape) & chevron & (np.abs(off) < 13), WHITE, 0.9)
+
+    image = Image.fromarray(np.clip(np.round(rgb), 0, 255).astype(np.uint8), "RGB")
+    # (les numéros des postes, au pochoir)
+    draw = ImageDraw.Draw(image)
+    font = ImageFont.load_default(int(34 * scale))
+    for text, cu, cv in (("R1", 450, 478), ("R2", 1000, 232), ("R3", 1235, 562),
+                         ("A", 645, 625), ("B", 610, 500)):
+        draw.text((cu * scale, cv * scale), text, fill=WHITE, font=font, anchor="mm")
+    image = image.resize((FLOOR_TEXELS, int(round(h / over))), Image.LANCZOS)
+    square = Image.new("RGBA", (FLOOR_TEXELS, FLOOR_TEXELS), CONCRETE + (0,))
+    top = int(round((width - height) / 2 / width * FLOOR_TEXELS))
+    full = image.convert("RGBA")
+    square.paste(full, (0, top))
+    return square, {"x": int(X0), "y": int(Y0 - (width - height) / 2),
+                    "size": int(width), "fade": 0, "bare": True, "soft": True,
+                    "smooth": True, "crisp": True}
 
 
 # ---- Les pièges (features.json) ----

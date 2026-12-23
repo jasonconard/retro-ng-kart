@@ -86,7 +86,15 @@ import mushroom_forest
 import toxic_lab
 import crystal_mine
 import alien_mothership
+import city_life
+import bare_slopes
+import house_paths
+import night_marks
+import road_lights
+import street_kit
+import road_surfaces
 import orbital_station
+import city_sidewalks
 import retro_city
 import visite_urbaine
 from bamboo_grove import decal as grove_decal, light as grove_light, plan as plan_grove
@@ -118,6 +126,7 @@ from neon_harbour import QUAY as HARBOUR_QUAY, REACH as HARBOUR_REACH, dress_har
 from neon_rooftop import dress_rooftop, spire_light, tower_light
 from ninja_village import dress_ninja_village
 from npcs import place_npcs
+import world_scale
 from quays import lay_quays, quay_shore
 from promenade import lay_promenade
 from orbital_base import dress_orbital
@@ -1627,10 +1636,22 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               "villeprop",
               # (la Visite Urbaine : les façades haussmanniennes, les platanes, le
               # mobilier, la galerie, le restaurant : variantes, visite_urbaine.py)
-              "parisprop"]
+              "parisprop",
+              # (la ville vivante : les commerces, les immeubles et les voitures garées,
+              # les lieux : variantes, city_life.py)
+              "shopprop", "homeprop", "cityprop",
+              # (les luminaires des routes : lanterne, lanterne de papier, torche, balise
+              # à neige, lampe de chantier : variantes, road_lights.py)
+              "roadlight",
+              # (les bords de piste de nuit de Neon Harbour et de Frost Peak ; les
+              # faisceaux des phares : night_marks.py)
+              "raceedge", "lightbeam",
+              # (les balustrades de la Patinoire Glacier, circuits.py)
+              "rinkboard"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
-LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
+LANDMARK_TYPES = ["lightbeam", "colossus", "colossushead", "lighthouse", "alienship",
+                  "cablestation",
                   "cablepylon", "windmill", "caravanserai", "temple", "bridgedeck",
                   "bridgestone", "obelisk", "chalet", "tower", "tower2", "stonearch",
                   "rockarch", "factory", "toxiclab", "launchbase", "galapalace",
@@ -1710,9 +1731,9 @@ LANDMARK_VARIANTS = {"orbitpad": 1, "tourplace": 1, "soupprop": 1, "castlekeep":
                      "alpinesite": 1 | 2 | 8,
                      # (sandstone_biome.py NEEDLE, TOWER, ARCH, CLAW)
                      "sandstoneprop": 1 | 2 | 8 | 16,
-                     # (robot_factory.py : les murs, la porte, le toit ; hub-props.ts
-                     # USINE)
-                     "usineprop": 1 | 2 | 8,
+                     # (robot_factory.py : les murs, la porte, le toit, ses pignons ;
+                     # hub-props.ts USINE)
+                     "usineprop": 1 | 2 | 8 | 128,
                      # (gala_palace.py : les murs, les portes, les pavillons, les toits,
                      # la verrière ; hub-props.ts PALAIS)
                      "palaisprop": 1 | 2 | 4 | 8 | 16,
@@ -2508,7 +2529,7 @@ def place_glow_forest(fin, names, taken):
     return props, glow, tuple(int(v) for v in (i0, j0, i1 - i0, j1 - j0))
 
 
-def glow_atlas(layers):
+def glow_atlas(layers, over=None):
     """The island's one glow map: its lights (linear RGB, a pixel per cell, each over
     its box in cells; where boxes overlap, the first one's where it shines, the next
     one's where it is dark) laid on the
@@ -2518,7 +2539,8 @@ def glow_atlas(layers):
     lights: per light, its box (map px), and the tiles (their size in map px, the grid's
     columns and rows, the image's columns of slots, per tile row by row its slot):
     the shaders look a point's tile up, then its light (two reads, whatever the
-    number of lights)"""
+    number of lights). `over`: a light over the whole map ADDED to the others' (the
+    roads' lamps, road_lights.py light: their pools run into the places')"""
     layers = [(light, box) for light, box in layers if light is not None]
     if not layers:
         return None, None
@@ -2529,6 +2551,9 @@ def glow_atlas(layers):
         part = canvas[b0:b1, a0:a1]
         dark = ~part.any(axis=2)
         part[dark] = light[b0 - j0:b1 - j0, a0 - i0:a1 - i0][dark]
+    if over is not None:
+        canvas = 1 - (1 - np.clip(canvas, 0, 1)) * (1 - over)
+        layers = layers + [(over, (0, 0, W, H))]
     img = np.clip(np.round((canvas ** (1 / 2.2)) * 255), 0, 255).astype(np.uint8)
     g, t = GLOW_GUTTER, GLOW_TILE
     padded = np.pad(img, ((g, g), (g, g), (0, 0)))
@@ -4012,6 +4037,13 @@ def export(data, out_dir, holes=()):
     # pennant, a cairn in the stony biomes; after the animals: they move nothing)
     props += place_ford_marks(fin, names, props, PROP_TYPES, fords, all_roads,
                               road_halves, CELL, SEED + 2890)
+    # Les pentes nues autour des sommets : éboulis, névés, herbes rases (bare_slopes.py :
+    # ses propres nombres au hasard, après les autres : rien d'autre ne bouge)
+    stones = bare_slopes.place(fin, names, props, PROP_TYPES, CELL,
+                               sites + open_sites(fin["h"], CELL) +
+                               alpine_sites(fin["h"], CELL) +
+                               highlands_sites(fin["h"], CELL), SEED + 2264)
+    props += stones
     # The rocks and boulders on Lava Works' crater's walls on the heights as written
     # (lava_walls.py): those hanging off the steep slope removed
     props = settle_lava_rocks(props, PROP_TYPES, hq * HEIGHT_UNIT, CELL)
@@ -4425,6 +4457,98 @@ def export(data, out_dir, holes=()):
     platforms = platforms + orbit["platforms"]
     listed_sites = [orbit["site"] if s["id"] == orbital_station.ID else s
                     for s in listed_sites]
+    # La ville entière : ses trottoirs en relief, ses lignes nettes, son décalque réduit
+    # aux aplats (city_sidewalks.py ; en dernier, avant d'écrire les
+    # décors : rien d'autre ne bouge ; les allées des
+    # deux quartiers y deviennent des boulevards, sans ruban : fin["road_town"])
+    for quarter in quarters:
+        for pts, _, _ in quarter["ways"]:
+            n = all_roads.index(pts)
+            fin["road_town"][n] = [[0, crystal_mine.length(pts)]]
+            fin["road_town_paths"][n] = pts
+    street_plan = city_sidewalks.build(
+        fin, props, PROP_TYPES, FOOTPRINTS, all_roads, road_halves, road_styles,
+        [toxic_lab.pit()], CELL)
+    city_sidewalks.write(street_plan, out_dir)
+    # La ville vivante (city_life.py : ses commerces, ses immeubles et ses lieux à la
+    # place des bâtiments génériques, hors des deux quartiers ; en dernier, seuls les
+    # décors de la ville changent)
+    city_boxes = []
+    for spec in CIRCUITS:
+        cr, cc = square_cells(spec, CELL)
+        city_boxes.append((cc.start * CELL, cr.start * CELL, cc.stop * CELL,
+                           cr.stop * CELL))
+    props = city_life.build(fin, hq, attrs, biomes, props, PROP_TYPES, names, all_roads,
+                            CELL, HEIGHT_UNIT, city_boxes)
+    fin["glow_layers"].append(city_life.light(props, PROP_TYPES, CELL, GLOW_EXPOSURE,
+                                              GLOW_MAX))
+    fin["glow_map"], fin["glow_boxes"] = glow_atlas(fin["glow_layers"])
+    # Les chemins des maisons (house_paths.py : de chaque porte habitée hors de la ville
+    # à la rue de son village ou à la route ; en dernier, rien d'autre ne bouge que les
+    # plantes et les clôtures qu'ils traversent) : des routes de plus, les dernières
+    lanes = house_paths.build(fin, hq, attrs, biomes, props, PROP_TYPES, names, all_roads,
+                              road_halves, road_styles, CELL, HEIGHT_UNIT, SEED + 2262)
+    props, hq = lanes["props"], lanes["hq"]
+    # (sur la carte : les ruelles et les pistes, pas les sentiers de pas)
+    house_ways = [pts for pts, half, _ in lanes["ways"]
+                               if half > house_paths.FOOT_HALF]
+    own_surfaces = {}
+    for pts, half, surface in lanes["ways"]:
+        own_surfaces[len(all_roads)] = surface
+        all_roads.append(pts)
+        road_halves.append(half)
+        road_styles.append("trail")
+    # (les pierres et les névés des pentes nues, hors des chemins posés depuis)
+    props = bare_slopes.off_roads(props, stones, all_roads, road_halves)
+    # Le revêtement de chaque route selon le milieu (road_surfaces.py : terre, empierrée,
+    # pavés, asphalte), le sol creusé sous celles de terre
+    surfaces = road_surfaces.build(all_roads, road_halves, road_styles, biomes, names, CELL,
+                                   props, PROP_TYPES, own_surfaces)
+    hq, hollow = road_surfaces.carve(hq, HEIGHT_UNIT, attrs, fin["circuit"], all_roads,
+                                     road_halves, road_styles, surfaces, CELL,
+                                     road_surfaces.flat_floors(
+                                         props, PROP_TYPES,
+                                         {**FOOTPRINTS, **RUIN_FOOTPRINTS,
+                                          "caravanserai": (30, 30), "castle": (60, 60)},
+                                         boss_arenas, HUB_PROP_SCALE))
+    print("revêtements : %s ; le sol creusé de %.1f px au plus" % (
+        road_surfaces.lengths(all_roads, surfaces), hollow))
+    # L'éclairage des routes (road_lights.py : des luminaires propres à chaque milieu au
+    # bord des routes et des chemins, leur lumière au sol ; en dernier, rien d'autre ne
+    # bouge)
+    lit = np.zeros((H, W))
+    for glow_layer, box in fin["glow_layers"]:
+        if glow_layer is None:
+            continue
+        gi, gj, gw, gh = box
+        a0, b0, a1, b1 = max(gi, 0), max(gj, 0), min(gi + gw, W), min(gj + gh, H)
+        lit[b0:b1, a0:a1] = np.maximum(
+            lit[b0:b1, a0:a1],
+            np.asarray(glow_layer)[b0 - gj:b1 - gj, a0 - gi:a1 - gi].max(axis=2))
+    lights = road_lights.build(
+        fin, hq * HEIGHT_UNIT, attrs, biomes, props, PROP_TYPES, names, all_roads,
+        road_halves, road_styles, surfaces, decks, tunnels,
+        # (ni dans les bâtiments et les fosses des circuits, ni au prélude)
+        [robot_factory.HALL, *gala["halls"], *champi["halls"], toxic_lab.pit(),
+         *mine["halls"], *quarters[1]["halls"], toxic_lab.entrance_box()[:4],
+         crystal_mine.entrance_box()[:4], pre["prelude"]["box"]],
+        lit, CELL, SEED + 2263, street_kit.Streets(street_plan).edge)
+    props = lights["props"]
+    # Les bords de piste illisibles de nuit, les faisceaux des phares (night_marks.py)
+    edges, edge_spots = night_marks.build(CIRCUITS, hq * HEIGHT_UNIT, attrs, props,
+                                          PROP_TYPES, CELL)
+    print("bords de piste : %d" % len(edges))
+    lights["spots"] += edge_spots
+    props = props + edges
+    fin["glow_map"], fin["glow_boxes"] = glow_atlas(
+        fin["glow_layers"], road_lights.light(lights["spots"], (H, W), CELL,
+                                              GLOW_EXPOSURE))
+    print("luminaires des routes : %d (%s)" % (len(lights["spots"]), ", ".join(
+        "%s %d" % c for c in sorted(lights["counts"].items(), key=lambda c: -c[1]))))
+    # La mise à l'échelle (world_scale.py, sa table world_scale.json : les personnages,
+    # les bêtes et le mobilier trop grands ramenés à leur taille ; rien ne bouge)
+    props = world_scale.apply(props, PROP_TYPES)
+    props = props + night_marks.beams(props, PROP_TYPES)
     rcols, rrows = cols // REGION, rows // REGION
     for ry in range(rrows):
         for rx in range(rcols):
@@ -4469,9 +4593,10 @@ def export(data, out_dir, holes=()):
 
     if fin["glow_map"] is not None:
         fin["glow_map"].save(os.path.join(out_dir, "glow.png"))
-    minimap(data, fin, circuit_roads, trails + late_paths, approaches, tunnels).save(os.path.join(out_dir, "minimap.png"))
+    minimap(data, fin, circuit_roads, trails + late_paths + house_ways, approaches,
+            tunnels).save(os.path.join(out_dir, "minimap.png"))
     # The big map's (M) sharper image: a pixel per cell, 256 colours (~1 MB)
-    minimap(data, fin, circuit_roads, trails + late_paths, approaches, tunnels,
+    minimap(data, fin, circuit_roads, trails + late_paths + house_ways, approaches, tunnels,
             scale=MAP_IMAGE_SCALE).quantize(
         colors=256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE
     ).save(os.path.join(out_dir, "map.png"), optimize=True)
@@ -4492,8 +4617,9 @@ def export(data, out_dir, holes=()):
          for c in CIRCUITS] + [gorge_decal(SEED + 3200)] + lava_decals(SEED + 8000) +
         [lava_arch_decal(SEED + 8200), lava_tower_decal(SEED + 8300)] +
         farm_decals(fin) +
-        # (l'usine de robots : sa ligne de départ et sa grille, robot_factory.py)
-        [robot_factory.decal()] +
+        # (l'usine de robots : son sol peint, puis sa ligne de départ et sa grille
+        # par-dessus, robot_factory.py)
+        [robot_factory.floor_decal(), robot_factory.decal()] +
         # (la Soirée de Gala : le sol de son domaine, gala_palace.py)
         gala_palace.decals() +
         # (la Forêt des Champignons : le sol de son domaine, mushroom_forest.py)
@@ -4566,6 +4692,9 @@ def export(data, out_dir, holes=()):
         "roadHalves": road_halves,
         # (each road's style: the dirt trails drawn in their own colour, trails.py)
         "roadStyles": road_styles,
+        # (le revêtement le long de chaque route : [[px, 1 terre .. 2 pavés .. 3
+        # asphalte]...], null : une piste de course ; road_surfaces.py, chunks.ts)
+        "roadSurfaces": surfaces,
         # (each road's stretches through the town, px along it: the city's avenues
         # painted on the streets' decal, no ribbon drawn there; city_streets.py)
         "roadTown": road_town(fin, all_roads),

@@ -938,8 +938,6 @@ px) become streets wherever a lot beside is built or a park:
   `valhalla_slabs.py`). Today: 6 stretches on 4 roads,
   8 643 px (the south road to Visite Urbaine from the central crossroads, the north-east
   one to Toit Néon, the east one from Circuit Tina, the north one);
-- a paved footpath from the door of PATH_SHARE of the buildings to the street in
-  front, PATH_MAX px at most;
 - furniture on the sidewalks (FURNITURE px from the line, off the buildings, sites and
   props): `streetprop` (bits: 1 bench, 2 bin, 4 fire hydrant, 8 planter with a birch)
   on FURNISHED of the stretches; the bench (shared with `gardenprop` 2 and the bus
@@ -973,12 +971,57 @@ The network stays coherent with the water and the roads:
   its ribbon (ROAD_RIBBON 26 px, `chunks.ts`); the city's ground and dry ground read
   between their cells (no cell stairs at the city's edges).
 
-Today: 1 380 stretches (10 links, 5 removed), 227 zebra crossings, 207 footpaths;
+Today: 1 380 stretches (10 links, 5 removed), 227 zebra crossings;
 283 benches, 275 bins, 189 hydrants, 309 planters, 125 traffic lights, 43 shelters,
-17 kiosks. `check_streets.py` measures it (see "Checking the export"): 0 wet, 0
-orphans, 0 roads unjoined, 0 steps, 2 near misses at Retro City's crossroads (~3 576 to
-3 708, 11 912 to 11 986: crossings on the road itself, their paved corners read as a
-gap), 2 networks.
+17 kiosks (before `city_sidewalks.py` trims the ends dying in the two quarters).
+`check_streets.py` measures it (see "Checking the export"): 0 wet, 0 orphans, 0 roads
+unjoined, 0 steps, 0 near misses, 2 networks.
+
+### Les trottoirs en relief et les lignes nettes (`city_sidewalks.py`, `street_kit.py`)
+
+En fin d'export, une fois les deux quartiers bâtis, `city_sidewalks.build` refait toute
+la voirie de la ville en géométrie et écrit `streets.json` ; le décalque des rues ne garde
+que des aplats (la chaussée, le dessus des trottoirs), ce qu'on voit au-delà de
+`HubProfile.streetRange`.
+
+- **Le vocabulaire** est dans `street_kit.py`, commun à `city_streets.py`,
+  `retro_city.py` et `visite_urbaine.py` : couleurs, largeurs, tirets, passages
+  piétons, hauteur (`SIDEWALK_HEIGHT` 1,2 px, `DROPPED_HEIGHT` 0,2 px aux bateaux), taille
+  des réverbères et des feux. Trois styles : la ville, New York, Paris. Trois rangs :
+  boulevard (route de l'île), rue, ruelle (une ligne sur 6 et sur 4, `line_kind`).
+- **Un point est-il sur un trottoir, à quelle hauteur ?** `street_kit.sidewalk_height(x, y)`
+  sur l'île exportée (0 : non) ; dans le moteur `Island.streets.lift(x, y)`.
+- **La forme** : deux champs de distance (STEP 2 px), la chaussée (toutes les routes et
+  pistes, unions arrondies aux carrefours) et le pavé (bandes des rues, blocs bâtis d'un
+  seul tenant, squares des blocs vides, quartiers, promenade des quais) ; leur
+  différence en polygones (`contours.py`). Aucun trottoir sur une route, une piste, l'eau,
+  la galerie, le restaurant, un parc.
+- **Le moteur** (`hub-streets.ts`) dessine par carreaux de 512 px, dans le matériau des
+  tabliers (aucun pipeline de plus). `Island.heightAt` compte le trottoir (décors,
+  passants, objets s'y posent) ; `Island.groundHeight` non (rubans, terrain). La physique
+  lit `TunnelTerrain.rideAt`, sans trottoir : pentes, falaises, décollages et courses
+  inchangés ; le kart monte la bordure de `CURB_STEP` px par tick (`Racer.curb`).
+- `check_sidewalks.py` (appelé par `check_island.py`) : hauteur, aucun trottoir en travers
+  d'une route ou d'une course ni dans l'eau, aucun mobilier à cheval sur une bordure.
+- Vues : `rues`, `rues-nuit`, `rues-haut`, `rues-quai` (hubDebug).
+
+### La circulation (`city_traffic.py`, `hub/traffic/`)
+
+- `city_sidewalks.build` finit par `city_traffic.build` : le réseau des voies
+  (`traffic.json`, ~64 Ko) tiré des rues définitives : carrefours et leurs feux, tronçons,
+  arrêts. On roule à droite. Les ruelles et les impasses n'en ont pas, sauf les voies
+  assez larges pour un demi-tour ; un tronçon encombré par un meuble est retiré.
+- Le moteur : `traffic-net.ts` (voies, courbes, conflits, `green` : le feu tel que le
+  shader le montre), `traffic-sim.ts` (la conduite, sans dessin, testée à part),
+  `traffic-models.ts` (les voitures garées et le bus, leurs couleurs marquées),
+  `hub-traffic.ts` (quatre lots instanciés, un matériau).
+- Les voitures n'existent qu'autour du kart (`hub-profile.ts` `traffic`,
+  `trafficRange`), naissent loin ou dans son dos. Aucune pendant une course, un défi, une
+  arène ou un combat. En ligne, chacun a les siennes et elles ne touchent personne.
+- `check_traffic.py` (appelé par `check_island.py`) : voies hors des trottoirs et de
+  l'eau, libres de voitures garées et de meubles, feux dessinés.
+- Vues : `trafic`, `trafic-nuit` (elle roule dans toute vue dont le nom commence par
+  `trafic`) ; `hubDebug.traffic()` : chaque véhicule et ce qui le retient.
 
 ## City, village and farms
 
@@ -2731,7 +2774,15 @@ sa carte, ses images et son entrée de gamedata.json supprimées).
   (`arc` + `slow`, ils freinent) sur sa moitié droite.
 - **La course** (races.json, `circuit_races.island_only`) : la ligne K1999 (à droite
   des bras), 8 points de passage, 16 boîtes, le dôme : la halle (sa porte dehors).
-- **La ligne de départ et la grille** : un décalque de 256 px.
+- **La ligne de départ et la grille** : un décalque de 256 px, posé sur celui du sol.
+- **Le sol** (`floor_decal`, un décalque de 1 536 texels pour toute la halle, SEED +
+  2264) : dalles de béton et joints, piste sombre bordée, allée piétonne, zones des
+  chaînes de montage, des robots géants et du convoyeur. Avec lui les 32 décalques
+  permis (`MAX_DECALS`) sont tous pris.
+- **Ce qui dépasse du tablier** (`GIANTS`, `HANGINGS`, `RACKS`) : trois robots géants
+  dans leurs échafaudages, un convoyeur aérien de robots, des rayonnages.
+- **Vue de l'intérieur** (`hub-hall-cull.ts`) : les objets du dehors ne sont pas
+  dessinés, sauf ceux que la porte laisse voir (418 à 357 dessins au départ).
 
 Fait en dernier de l'export (après l'île du prélude) : seules changent les régions
 r2-7, r2-8, r3-7, r3-8. Le site de la course est mis sur sa ligne de départ dans
@@ -3089,6 +3140,98 @@ Le module commun `city_quarters.py` (classe `Quarter`) porte ce que les deux par
 le sol, l'allée, le drapeau de route sous le tracé, le nettoyage, le passage de l'arche,
 la ligne de course, le dôme et le contrôle (`check`, appelé par check_island.py et
 circuit_races.py).
+
+### Les pentes nues autour des sommets (`bare_slopes.py`)
+
+Sur la roche et la toundra, là où rien n'est posé, un groupe tous les 240 px environ
+(SEED + 2264, tirages selon la position) : éboulis en éventail vers le bas, congères en
+altitude, touffes d'herbe rase dans les replats. `off_roads` retire ensuite ceux que les
+chemins des maisons, tracés plus tard, traversent. Les grandes taches du sol (herbe
+rase, éboulis gris, névés) sont dans le shader : `slopes` des biomes de hub-ground.ts,
+`bareSlopes` de tsl/hub-ground.tsl.ts, sans triangle ni texture de plus.
+
+### Les chemins des maisons (`house_paths.py`)
+
+Chaque maison habitée hors de la ville (`HOMES` : sa porte dans le modèle) a un chemin,
+de sa porte à la rue du village, au chemin d'un voisin ou à la route. D'abord les rues
+tracées (`STREETS` : les deux rues rondes du village), puis les maisons une à une, la
+plus proche du réseau d'abord : un plus court chemin (Dijkstra, cases de 8 px) qui
+contourne bâtiments, jardins, cultures, eau et pistes de course, suit la pente douce et
+ouvre une clôture s'il le faut. La largeur vient du nombre de portes servies : sentier
+de pas (10 px), ruelle (18 px), piste vers un hameau à l'écart (22 px). En dernier dans
+l'export : seules les plantes et les clôtures sur leur passage partent, le sol est à
+peine lissé. `check_island.py` (`houses_without_path`) refuse une maison sans chemin,
+sauf `EXCEPTIONS` (huttes et chalets posés au bord d'une piste de course, deux tourelles
+perchées de Gorge rouage). Vue : `chemin-village`.
+
+### Le revêtement des routes (`road_surfaces.py`)
+
+`island.json` `roadSurfaces` : le long de chaque route, des repères [px, revêtement], lus
+en fondu : 1 la terre (la nature), 1,5 l'empierrée (la campagne), 2 les pavés (au moins
+4 maisons à 330 px), 3 l'asphalte (à 420 px de la ville, autour des lieux urbains
+`URBAN`) ; `null` : une piste de course, dessinée comme avant. `carve` abaisse le sol de
+1,8 px sous une route de terre (1,1 px sous un sentier), un léger bourrelet au bord : la
+physique lit ces mêmes facettes ; rien près de l'eau, des ponts, des tunnels, des
+circuits, des bâtiments ni des arènes. Le moteur : `hub-road-look.ts` (la terre de chaque
+biome, le profil des rubans : ornières, bordure), `tsl/hub-road.tsl.ts` (les motifs au
+pixel, dans le matériau des rubans, sans pipeline de plus). Vues : `chemin-foret`,
+`chemin-desert`, `chemin-neige`, `route-banlieue`.
+
+### L'éclairage des routes (`road_lights.py`)
+
+En dernier dans l'export, sans rien déplacer (SEED + 2263) : environ 1 200 luminaires au
+bord des routes et des chemins (les larges d'abord), et leur flaque sur la chaussée dans
+la carte des lueurs (`light`, une couche de plus : check_island.py GLOW_LIGHTS 37 ; aucune
+lumière dynamique). Les réverbères déjà là au bord d'une route reçoivent aussi leur flaque.
+
+- `KINDS` : les luminaires de chaque biome ; `LAMP` : leur type, leur variante, leur
+  échelle, leur couleur. Les nouveaux sont `roadlight` (`props/road-lights.ts` : lanterne,
+  lanterne de papier, torche, balise à neige, lampe de chantier), les autres existaient
+  (réverbères réduits sur l'asphalte, champignons luisants, cristaux).
+- Un pas de 165 px tout droit, 105 px en virage et aux carrefours (`STEP`, `TRAIL_STEP`
+  sur les chemins), en quinconce, décalés au hasard ; `DARK` : les biomes sombres plus
+  forts. Jamais sur une route, un pont, l'eau, un circuit, un défi ni devant une porte
+  (`Ground.free`, revérifié par `check`).
+- Entre deux lampes, le moteur : un liseré clair au bord des routes la nuit, sombre sur
+  la neige (`tsl/hub-road.tsl.ts` NIGHT), les lignes de l'asphalte plus vives, des phares
+  qui portent plus loin (`hub-light.ts` HEADLIGHT_REACH). Vues : `nuit-foret`,
+  `nuit-desert`, `nuit-neige`, `nuit-marais`, `nuit-village`, `nuit-banlieue`.
+
+### Les repères de nuit des circuits, les faisceaux des phares (`night_marks.py`)
+
+`raceedge` (`props/race-edges.ts`, rien n'arrête un kart, le tracé ne change pas) : à Neon
+Harbour, un liseré de néon au bord de la piste (cyan à droite, rose à gauche) et des
+panneaux de flèches au dehors des virages ; à Frost Peak, des piquets orange à
+réflecteur, et des plots ambrés sous les galeries. `lightbeam` : le faisceau translucide
+de chaque phare de la côte, posé à son pied, à son échelle et dans son angle, après
+`world_scale.apply`. Vues : `nuit-neon-harbour`, `nuit-frost-peak`, `nuit-phare`.
+
+### La ville vivante : commerces, immeubles, lieux (`city_life.py`)
+
+Demande du joueur du 2026-12-22 (« rendre la ville cohérente et homogène, rajouter des
+commerces, de la diversité »). Dernière étape de l'export, sur les décors seulement : les
+bâtiments génériques de la ville (`GENERIC`) partent, remplacés par des îlots à l'échelle
+des deux quartiers (3,5 px le mètre). Le sol, les rues, leur mobilier
+ne changent pas. Au hasard par lot : SEED + 12100.
+
+- Un îlot (un lot de 150 px, 94 px entre ses trottoirs) : quatre modules de 34 × 22 unités
+  en moulinet (`SLOTS`), une façade et un pignon chacun sur les rues. Un module trop près
+  d'une route (ROAD_CLEAR), d'un défi (COURSE_CLEAR), d'une chose gardée ou sur une pente
+  (SLOPE) n'est pas posé (un arbre à la place s'il tient).
+- Les quartiers (`district`, `MIX`) : `midtown`, `paris`, `port`, `faubourg`, `centre`.
+- Les types (hub-props : `props/city-shops.ts`) : `shopprop` (16 commerces ; deux mêmes à
+  SHOP_APART px au moins), `homeprop` (immeubles, voitures garées, camionnettes, vélos),
+  `cityprop` (école, caserne, marché, terrain de basket, chantier) ; placettes et parkings
+  avec les pièces existantes (`SPECIALS`).
+- Les voitures garées (`park_cars`) : dans les rues seulement (la chaussée lue sur le
+  décalque des rues, `street_reader` : sombre et opaque), loin des carrefours, des routes
+  de l'île et des défis.
+- De loin (240 px : `from`), un modèle pauvre par commerce (six familles de murs) et par
+  immeuble, un maillage chacun (FAR_SPLIT_ALWAYS) ; les voitures et les vélos ne sont pas dessinés.
+- La lumière des vitrines sur le trottoir (`light`) : une couche de la carte des lueurs
+  (check_island.py GLOW_LIGHTS 36). Contrôle : `check`, dans check_island.py.
+- Essai rapide sans export : `python tools/hub/city_life.py` sur une île exportée où elle
+  n'est pas encore posée (décors seulement).
 
 ### Lava Works' rising lava over the twisted ribbons (`lava_track.py` `lava_rise`)
 
@@ -4606,7 +4749,8 @@ map apart. Its other games (Survie, Bombe, Épidémie, Zone, Drapeau) keep their
 apart. Everything the battle needs is written offline to `arenas.json`
 beside `island.json` (`island1_map.py --export` writes it after `races.json`; alone:
 `.venv/bin/python tools/hub/arena_battles.py`, its self-test `--test`), in the
-island's frame (circuits.py `to_island`):
+island's frame (circuits.py `to_island`; an arena's respawn ring may have its own share
+of the floor, `island_battle` `ring`: the rink's passes inside its boards, `rinkboard`):
 
 - `arena` (its floor's middle and radius), `spawns` ([x, y, direction]: the
   direction turned with the map, `circuit_races.py turn_direction`), `itemSpots`,
@@ -6469,6 +6613,16 @@ three lines a cell apart (no deep point, a bank the kart drives out by);
 (`river_jumps.py` check_pairs): each take-off ramp with a landing ramp facing it in line
 (within 12 px, 3°), the crossing re-simulated on the exported heights: it must pass at
 100cc's full speed and fall in slow.
+
+### The world's scale (`world_scale.py`, `world_scale.json`)
+
+One rule: 3.5 px a metre (an adult ~6 px, ~7 with a hat, a door 7 to 10 px, a storey ~9).
+`apply` is the export's last step on the props: each kind (or variant) of
+`world_scale.json` gets min(its scale, clamp(scale x `k`, `lo`, `hi`)), nothing moves and
+no random number is drawn. `check` (check_island.py) refuses a prop over its `hi`.
+`hub-scale.spec.ts` holds the sizes DRAWN (model x scale) per family; a new animal or
+figure must be given its band there. Kept giant on purpose: treant, great snail, spirits,
+bosses, colossi. The 3D kart itself is only ~2.4 px high with its driver.
 
 ### Tremplins over the deep rivers (`river_jumps.py`)
 

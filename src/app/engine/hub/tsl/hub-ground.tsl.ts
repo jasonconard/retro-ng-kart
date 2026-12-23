@@ -18,7 +18,6 @@ import {
   max,
   min,
   mix,
-  normalize,
   positionGeometry,
   select,
   sign,
@@ -60,11 +59,13 @@ import {
   HUB_MATERIALS,
   MATERIAL,
 } from "../hub-materials";
+import { hubFacetNormal, hubFromCamera } from "./hub-functions.tsl";
 import type { HubLitAlbedoIn, HubLitExtra } from "../hub-node-materials";
 import { FAR_WATER } from "../hub-water";
 import { NO_BIOME } from "../island";
 import { GRAIN_ALONG } from "../../world/lowpoly";
 import { chainHubLit, flat, hubModel } from "./hub-lit.tsl";
+import { roadLook, roadSwept } from "./hub-road.tsl";
 import { styleWaterBands } from "./hub-style.tsl";
 import { hubUniforms } from "./hub-uniforms.tsl";
 import {
@@ -227,6 +228,60 @@ export function groundLit(mode: HubGroundMode): HubLitExtra {
   );
 }
 
+/** Les taches des pentes nues : l'herbe rase, les pierres d'un éboulis, la neige */
+const SLOPE_GRASS = [0.45, 0.5, 0.25] as const;
+const SLOPE_SCREE = [0.52, 0.5, 0.48] as const;
+const SLOPE_SNOW = [0.8, 0.85, 0.93] as const;
+
+/**
+ * Les pentes nues autour des sommets (hub-ground.ts `slopes`, rangé sous 0 dans
+ * uGroundQ.w), par taches larges aux bords cassés, tirées des bruits déjà lus :
+ * l'herbe rase sur ce qui est plat, des coulées d'éboulis gris et leurs pierres sur
+ * ce qui penche, des névés au-dessus de ~260 px
+ */
+function bareSlopes(
+  col: V3,
+  world: V3,
+  normal: V3,
+  [large, mid, fine, small]: [V4, V4, V4, V4],
+  lane: F
+): V3 {
+  const amount = clamp(lane.negate(), 0, 1);
+  const steep = float(1).sub(abs(normal.z));
+  const ragged = fine.w.sub(0.5).mul(0.24).add(small.y.sub(0.5).mul(0.1));
+  const patch = (value: F, from: number, soft = 0.015) =>
+    smoothstep(from, from + soft, value.add(ragged)) as unknown as F;
+  // (la pente déplace le seuil au lieu de couper : pas de bord droit de facette)
+  const grass = patch(
+    mid.w.mul(0.7).add(large.y.mul(0.3)).sub(steep.mul(0.7)) as unknown as F,
+    0.55,
+    0.03
+  );
+  const scree = patch(
+    mid.y
+      .mul(0.6)
+      .add(large.z.mul(0.4))
+      .add(min(steep, 0.12).mul(0.5)) as unknown as F,
+    0.59
+  );
+  const snow = patch(
+    mid.x.mul(0.65).add(large.w.mul(0.35)) as unknown as F,
+    0.69
+  ).mul(smoothstep(230, 300, world.z.add(mid.z.mul(60))));
+  // (les pierres de l'éboulis : par plaques un peu plus claires ou plus sombres)
+  const stones = smoothstep(0.55, 0.6, small.z)
+    .mul(0.08)
+    .sub(smoothstep(0.57, 0.62, small.x).mul(0.09))
+    .add(1);
+  const grown = mix(col, vec3(...SLOPE_GRASS), grass.mul(0.5));
+  const fallen = mix(grown, vec3(...SLOPE_SCREE).mul(stones), scree.mul(0.7));
+  return mix(
+    col,
+    mix(fallen, vec3(...SLOPE_SNOW), snow),
+    amount
+  ) as unknown as V3;
+}
+
 /** The ground's look (hub-ground.ts albedo(mode), joinGlsl) */
 function groundAlbedo(mode: HubGroundMode, input: HubLitAlbedoIn) {
   const { albedo, glow, world, biome } = input;
@@ -246,12 +301,26 @@ function groundAlbedo(mode: HubGroundMode, input: HubLitAlbedoIn) {
   const gOn = float(1).sub(glow).mul(hasBiome(biome)).toVar() as unknown as F;
   const uStyle = hubUniforms().style.uStyle as unknown as V4;
   if (mode === "road") {
+    const plain = albedo.mul(
+      float(1).add(gOn.mul(gM.x.sub(0.5).mul(0.1).add(gM.z.sub(0.5).mul(0.1))))
+    ) as unknown as V3;
+    // (le revêtement des routes de l'île : hub-road.tsl.ts)
+    const fine = g
+      .noise(rotate([0.6, -0.8, 0.8, 0.6], gP).mul(1 / 190))
+      .toVar() as unknown as V4;
+    const small = g.noise(gP.mul(1 / 83)).toVar() as unknown as V4;
     return {
-      albedo: albedo.mul(
-        float(1).add(
-          gOn.mul(gM.x.sub(0.5).mul(0.1).add(gM.z.sub(0.5).mul(0.1)))
-        )
-      ) as unknown as V3,
+      albedo: roadLook(
+        plain,
+        albedo,
+        g.color("uGroundBase", slot(biome)),
+        world,
+        fine,
+        gM,
+        small,
+        hubUniforms().light.uNight
+      ),
+      swept: roadSwept(),
     };
   }
   const far = mode === "far";
@@ -269,9 +338,7 @@ function groundAlbedo(mode: HubGroundMode, input: HubLitAlbedoIn) {
         )
         .toVar()) as unknown as V4;
   // (the facet's normal from the derivatives: before any branch)
-  const gN = normalize(
-    cross(dFdx(world), dFdy(world))
-  ).toVar() as unknown as V3;
+  const gN = hubFacetNormal(hubFromCamera()).toVar() as unknown as V3;
   const gFoot = (far ? float(0) : length(fwidth(gP)).toVar()) as unknown as F;
   const gG = (far
     ? vec4(0.5)
@@ -487,6 +554,7 @@ function groundAlbedo(mode: HubGroundMode, input: HubLitAlbedoIn) {
       select(gQ.y.lessThan(0), gQ.y.negate().mul(gRockAmt), gQ.y)
     )
   );
+  gCol.assign(bareSlopes(gCol, world, gN, [gL, gM, gF, gG], gQ.w));
   if (!far) {
     // A cracked crust: polygons (a hex tiling warped by the noise) parted by
     // raised cracks, each a shade of its own. Up close only

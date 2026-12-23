@@ -31,7 +31,7 @@ import { MineBats } from "./hub-mine-bats";
 import { HubCrops } from "./hub-crops";
 import { HubGrass } from "./hub-grass";
 import { TrampleTrail } from "./hub-trample";
-import { advanceHubTime, HUB_WIND, HubWind } from "./hub-wind";
+import { advanceHubTime, HUB_TIME, HUB_WIND, HubWind } from "./hub-wind";
 import {
   addHubDebug,
   FROZEN_WIND,
@@ -84,7 +84,7 @@ import {
 } from "../models/rules";
 import { Driver } from "../models/driver";
 import { SoundKey } from "../models/sound";
-import { CAMERA_BACK, CAMERA_FOCUS, CAMERA_HEIGHT } from "../kart.constants";
+import { CAMERA_FOCUS, CAMERA_HEIGHT } from "../kart.constants";
 import { DROWN_SHARE, RacerService } from "../services/racer.service";
 import { ControlsService } from "../services/controls.service";
 import { ControlsType } from "../enums/controls";
@@ -149,6 +149,9 @@ import {
   WadeWake,
   wadeSprite,
 } from "./hub-wade";
+import { HubStreets } from "./hub-streets";
+import { HubTraffic } from "./traffic/hub-traffic";
+import type { Obstacle, TrafficKart } from "./traffic/traffic-sim";
 import { TunnelTerrain, mouthPull, tunnelFloorAt } from "./hub-tunnels";
 import { Notice, NoticeService } from "./notices/notice.service";
 import { noticeSound } from "./notices/notice-sounds";
@@ -176,6 +179,7 @@ import { HubReturn } from "./hub-state.service";
 import { HubBoostPads, PAD_BOOST } from "./hub-boost";
 import { HubRings, RING_BOOST, ringBonus } from "./hub-rings";
 import { BowlLevel, CraterCull } from "./hub-crater-cull";
+import { HallCull } from "./hub-hall-cull";
 import { LavaPhase, LavaRise, LavaRiseView, LavaState } from "./hub-lava-rise";
 import { HubLanes } from "./hub-lanes";
 import { SpeedFx, SpeedLines } from "../world/speed-fx";
@@ -202,7 +206,7 @@ import {
 import { HIT_SPIN, spinKart } from "../traps/trap";
 import { playTrapSound } from "../traps/trap-sounds";
 import { playAntiGravitySound } from "../world/antigravity-sound";
-import { playHonkSound } from "../race/honk-sound";
+import { HONK_GAP, playHonkSound } from "../race/honk-sound";
 import { HubWindWisps, wispCount } from "./weather/hub-wind-wisps";
 import {
   HubRainImpacts,
@@ -394,6 +398,8 @@ import {
 import {
   CAMERA_EDGE_DROP,
   CAMERA_SLOPE_PROBE,
+  CHASE_BACK,
+  wallPull,
   CLOSE_BACK,
   CLOSE_HEIGHT,
   EYE_AHEAD,
@@ -926,6 +932,8 @@ export class HubService implements HubDebugHost {
   private crater: HubCrater | null = null;
   /** Lava Works' bowl out of the camera's sight (hub-crater-cull.ts) */
   private craterCull: CraterCull | null = null;
+  /** The robot factory's hall seen from inside: the outdoors' props not drawn */
+  private hallCull: HallCull | null = null;
   /** ...its rings', its rising lava's and its belts' level in it (BowlLevel) */
   private ringsInBowl: BowlLevel = 0;
   private lavaInBowl: BowlLevel = 0;
@@ -983,6 +991,8 @@ export class HubService implements HubDebugHost {
   private boostPads: HubBoostPads | null = null;
   /** The Vaisseau alien's, on its decks: every kart's, in a race too */
   private shipPads: HubBoostPads | null = null;
+  /** Celles de la Station orbitale (dessinées avec elle) */
+  private stationPads: HubBoostPads | null = null;
   /** A jump's glowing rings (Lava Works' over its ravine): a boost through each */
   private rings: HubRings | null = null;
   /**
@@ -998,6 +1008,12 @@ export class HubService implements HubDebugHost {
   private platforms: HubPlatforms | null = null;
   /** The decks along curved lines: their roadway, rails and piers (hub-decks.ts) */
   private decks: HubDecks | null = null;
+  /** The city's sidewalks and lines (streets.json) */
+  private streets: HubStreets | null = null;
+  /** Les voitures qui roulent dans la ville (traffic/), hors des courses et des défis */
+  private traffic: HubTraffic | null = null;
+  private readonly trafficThings: Obstacle[] = [];
+  private honkedAt = -Infinity;
   /** Le vaisseau mère du Vaisseau alien, dans le ciel (hub-mothership.ts) */
   private mothership: HubMothership | null = null;
   /** La Station orbitale cachée, son décor (hub-station.ts) et ses anneaux de boost */
@@ -1443,6 +1459,35 @@ export class HubService implements HubDebugHost {
             this.decks.look
           )
         : null;
+      // (the city's sidewalks and lines, in the decks' material)
+      this.streets = island.streets
+        ? new HubStreets(
+            this.scene,
+            island.streets,
+            {
+              height: (x, y) => island.groundHeight(x, y),
+              loaded: (x, y) =>
+                island.pointLoaded(
+                  Math.floor(x / island.info.cell),
+                  Math.floor(y / island.info.cell)
+                ),
+              biome: (x, y) => island.biomeIndexAt(x, y),
+            },
+            this.decks.look,
+            this.profile.streetRange,
+            this.profile.buildBudget / 3
+          )
+        : null;
+      this.traffic =
+        island.traffic && this.profile.traffic > 0
+          ? new HubTraffic(
+              this.scene,
+              island.traffic,
+              this.profile.traffic,
+              this.profile.trafficRange,
+              (x, y) => island.heightAt(x, y)
+            )
+          : null;
       this.stationRings = island.info.station
         ? new HubRings(this.scene, island.info.station.rings)
         : null;
@@ -1457,6 +1502,11 @@ export class HubService implements HubDebugHost {
       this.shipPads = new HubBoostPads(
         this.scene,
         island.info.mothership?.boosts ?? [],
+        true
+      );
+      this.stationPads = new HubBoostPads(
+        this.scene,
+        island.info.station?.boosts ?? [],
         true
       );
       const rings = (island.info.decks ?? []).flatMap(
@@ -1535,6 +1585,7 @@ export class HubService implements HubDebugHost {
       for (let k = 0; k < 40 && !this.chunks.ready(spawn.x, spawn.y); k++) {
         this.chunks.update(spawn.x, spawn.y, LOAD_BUILD_BUDGET);
       }
+      this.streets?.update(spawn.x, spawn.y, LOAD_BUILD_BUDGET);
       this.props.update(spawn.x, spawn.y, true);
       // Every prop type's shader compiled now, not when it first comes near
       this.loadStep(0.88, "Textures du sol");
@@ -1821,6 +1872,7 @@ export class HubService implements HubDebugHost {
     for (let k = 0; k < 40 && !this.chunks.ready(spot.x, spot.y); k++) {
       this.chunks.update(spot.x, spot.y, LOAD_BUILD_BUDGET);
     }
+    this.streets?.update(spot.x, spot.y, LOAD_BUILD_BUDGET);
     this.props.update(spot.x, spot.y, true);
     this.weather?.snap();
     this.hudAt = 0;
@@ -2036,6 +2088,8 @@ export class HubService implements HubDebugHost {
     this.boostPads = null;
     this.shipPads?.dispose();
     this.shipPads = null;
+    this.stationPads?.dispose();
+    this.stationPads = null;
     this.platforms?.dispose();
     this.platforms = null;
     this.mothership?.dispose();
@@ -2046,6 +2100,10 @@ export class HubService implements HubDebugHost {
     this.stationRings = null;
     this.stationSafe = null;
     this.decks?.dispose();
+    this.streets?.dispose();
+    this.streets = null;
+    this.traffic?.dispose();
+    this.traffic = null;
     this.rings?.dispose();
     this.rings = null;
     this.challengeCourses?.dispose();
@@ -2092,6 +2150,7 @@ export class HubService implements HubDebugHost {
     this.crater?.dispose();
     this.crater = null;
     this.craterCull = null;
+    this.hallCull = null;
     this.mineBats?.dispose();
     this.mineBats = null;
     this.airship = null;
@@ -2364,6 +2423,7 @@ export class HubService implements HubDebugHost {
       island.info.sites.some((s) => s.id === CRATER_SITE);
     this.crater = new HubCrater(crater);
     this.craterCull = crater ? new CraterCull(island.info.tunnels ?? []) : null;
+    this.hallCull = new HallCull(island.info.id === "island1");
     this.crater.addHalo(scene, farScene);
     this.mineBats = new MineBats(island);
     this.airship = HubAirship.find(this.landmarks, island.info.propTypes);
@@ -2619,6 +2679,7 @@ export class HubService implements HubDebugHost {
         player.y += dy;
       }
     });
+    this.trafficContact(player, now);
     // Across a climbing lane's seam: moved on the map, drawn where it was
     // (into a lane only going its way: not driving past its foot)
     let jump = walls?.seam(
@@ -3121,6 +3182,7 @@ export class HubService implements HubDebugHost {
     for (let k = 0; k < 40 && !this.chunks.ready(x, y); k++) {
       this.chunks.update(x, y, LOAD_BUILD_BUDGET);
     }
+    this.streets?.update(x, y, LOAD_BUILD_BUDGET);
     this.props.update(x, y, true);
     this.weather?.snap();
     this.hudAt = 0;
@@ -3348,7 +3410,7 @@ export class HubService implements HubDebugHost {
       racer.trick = false;
     }
     this.throughRings(racer, now);
-    if (this.shipPads?.tick(racer)) {
+    if (this.shipPads?.tick(racer) || this.stationPads?.tick(racer)) {
       this.padBoost(racer);
     }
   }
@@ -3497,15 +3559,17 @@ export class HubService implements HubDebugHost {
     const stages = this.compileWatch;
 
     this.chunks.update(x, y);
+    this.streets?.update(x, y);
     stages.lap("terrain");
     // (Lava Works' bowl out of sight from outside, under its crest: its props not
     // placed, its decks, rings, belts and lava not drawn; the camera's last frame)
+    // (the robot factory's hall: from inside, the props outdoors not placed but what
+    // its door shows)
+    const eye = this.camera.position;
     const cull = this.craterCull;
-    if (cull) {
-      const eye = this.camera.position;
-      cull.update(eye.x, -eye.y, eye.z);
-      this.props.hideWhere(cull.hider);
-    }
+    cull?.update(eye.x, -eye.y, eye.z);
+    this.hallCull?.update(eye.x, -eye.y, eye.z);
+    this.props.hideWhere(this.hallCull?.hider ?? cull?.hider ?? null);
     this.props.update(x, y);
     this.tickShadows(x, y);
     stages.lap("décors");
@@ -3555,6 +3619,7 @@ export class HubService implements HubDebugHost {
       camera.position.x,
       camera.position.y
     );
+    this.driveTraffic(live, x, y);
     // (in the prelude's tunnel under the sea: no sea drawn over it)
     this.water.follow(camera.position.x, -camera.position.y, camera.position.z);
     // (a view point: the waves and the foam held too, the captures compared)
@@ -3591,6 +3656,7 @@ export class HubService implements HubDebugHost {
     );
     this.boostPads?.render(now, beltLight);
     this.shipPads?.render(now);
+    this.stationPads?.render(now);
     this.lanes?.render(
       this.lanesClock(now),
       beltLight,
@@ -4213,7 +4279,12 @@ export class HubService implements HubDebugHost {
       y - CAMERA_SLOPE_PROBE * sin * view,
       CAMERA_EDGE_DROP
     );
-    const pitch = cameraSlopePitch(ground, ahead, player.airborne);
+    // (the slope of the road: a kerb climbed does not nod the camera)
+    const pitch = cameraSlopePitch(
+      ground - player.curb,
+      ahead,
+      player.airborne
+    );
     this.cameraPitch +=
       (pitch - this.cameraPitch) *
       (1 - Math.exp(-delta / CAMERA_SLOPE_SMOOTHING));
@@ -4272,7 +4343,7 @@ export class HubService implements HubDebugHost {
       // (une vue de debug « haute » : la caméra levée et reculée de `lift` px)
       const lift = this.debugView?.lift ?? 0;
       const behind =
-        (close ? CLOSE_BACK : CAMERA_BACK) -
+        (close ? CLOSE_BACK : CHASE_BACK) -
         (feel ? speedFx.recoil : 0) -
         lift * 0.8;
       const lower = close ? CAMERA_HEIGHT - CLOSE_HEIGHT : 0;
@@ -4342,7 +4413,8 @@ export class HubService implements HubDebugHost {
   /**
    * The chase camera behind a kart gone into a tube through a cliff (the prelude's
    * tunnel): out of the tube, under the cliff's face rising before the portal, it is
-   * pulled toward the kart (into the tube), then let go of smoothly
+   * pulled toward the kart (into the tube), then let go of smoothly; as well with a
+   * wall between the two (a kart stopped with its back to it: hub-camera.ts wallPull)
    */
   private pullAtMouth(x: number, y: number, ground: number, delta: number) {
     const terrain = this.terrain;
@@ -4365,7 +4437,14 @@ export class HubService implements HubDebugHost {
           camera.z,
           CAMERA_MOUTH_CLEAR
         )
-      : 0;
+      : wallPull(
+          (px, py) => terrain.solidTop(px, py),
+          x,
+          y,
+          camera.x,
+          -camera.y,
+          camera.z
+        );
     this.cameraPull =
       need >= this.cameraPull
         ? need
@@ -4734,7 +4813,12 @@ export class HubService implements HubDebugHost {
     this.wind.update(dt, local.wind, this.clock.total());
     advanceHubTime(dt, hour);
     if (this.debugView) {
+      const lights = HUB_TIME.uHubTime.value;
       freezeHubUniforms(hour);
+      // (les vues de la circulation : ses feux continuent de changer)
+      if (this.debugView.name.startsWith("trafic")) {
+        HUB_TIME.uHubTime.value = lights;
+      }
     }
     const lush = hubDecalLush(x, y);
     this.particles.update(
@@ -4783,6 +4867,7 @@ export class HubService implements HubDebugHost {
         camera.y
       );
     }
+    this.markers.columnsShown = this.race === null;
     this.markers.update(dt, camera.x, camera.y, this.hole, sky.night);
     if (this.player) {
       this.challengeStarts?.update(
@@ -4809,6 +4894,13 @@ export class HubService implements HubDebugHost {
     }
     if (this.markers) {
       this.markers.apartShown = apart;
+      // (dans le rayon du vaisseau : l'iris s'ouvre, le kart passe par le trou)
+      this.markers.irisShown = !(
+        this.player && this.features?.beaming(this.player)
+      );
+    }
+    if (this.stationPads) {
+      this.stationPads.shown = apart;
     }
     this.stationRings?.render(performance.now(), camera.x, camera.y, !apart);
     this.updateVeil();
@@ -5346,6 +5438,90 @@ export class HubService implements HubDebugHost {
     // (les karts et leurs pilotes, éclairés par les lumières de three : chacun l'ombre
     // à sa place, lue par HubKartLights à chaque kart dessiné)
     this.kartLights?.setShadeSource(this.kartShadeAt);
+  }
+
+  /**
+   * La circulation de la ville cette image : elle suit la caméra, évite le kart, ceux
+   * de la partie en ligne et les passants ; aucune voiture pendant une course, un défi,
+   * une arène ou un combat, ni dans les vues de comparaison (mais les siennes)
+   */
+  private driveTraffic(live: number, x: number, y: number) {
+    const traffic = this.traffic;
+    const player = this.player;
+    if (!traffic || !player) {
+      return;
+    }
+    const own = this.debugView?.name.startsWith("trafic") ?? false;
+    const open =
+      this.race === null &&
+      this.challengeMarks === null &&
+      (this.debugView === null || own);
+    if (this.race !== null || (this.debugView !== null && !own)) {
+      traffic.clear();
+      return;
+    }
+    const things = this.trafficThings;
+    things.length = 0;
+    things.push({ x, y, r: 4 });
+    for (const racer of this.remotes?.kartRacers() ?? []) {
+      things.push({ x: racer.x, y: racer.y, r: 4 });
+    }
+    this.challengeCourses?.passers.shown(things);
+    const facing = this.camera.getWorldDirection(this.trafficWay);
+    const flat = Math.hypot(facing.x, facing.y) || 1;
+    traffic.update(
+      own ? 1 / 60 : Math.min(0.1, live / 1000),
+      HUB_TIME.uHubTime.value,
+      { x, y, dx: facing.x / flat, dy: -facing.y / flat },
+      things,
+      open
+    );
+  }
+
+  private readonly trafficWay = new Vector3();
+
+  /**
+   * Une voiture touchée : le kart repoussé doucement et ralenti, un coup de klaxon de
+   * temps en temps. En ligne, chacun a ses voitures : elles ne touchent personne
+   */
+  private trafficContact(player: Racer, now: number) {
+    const traffic = this.traffic;
+    if (!traffic || this.multi.active()) {
+      return;
+    }
+    const kart: TrafficKart = {
+      x: player.x,
+      y: player.y,
+      above: player.airborne
+        ? player.h - (this.island?.heightAt(player.x, player.y) ?? player.h)
+        : 0,
+      dx: Math.sin(player.angle) * Math.sign(player.speed),
+      dy: Math.cos(player.angle) * Math.sign(player.speed),
+      move: (dx, dy) => {
+        if (this.racerService.blocked(player, player.x + dx, player.y + dy)) {
+          return false;
+        }
+        player.x += dx;
+        player.y += dy;
+        return true;
+      },
+      slow: (keep) => {
+        player.speed *= keep;
+        player.accelerationLevel *= keep;
+      },
+    };
+    const hit = traffic.contact(PHYSICS_STEP / 1000, kart);
+    if (hit && now - this.honkedAt > HONK_GAP) {
+      this.honkedAt = now;
+      this.audio.synth((ctx, out) => playHonkSound(ctx, out));
+    }
+  }
+
+  /** Les véhicules de la ville (hubDebug.traffic) */
+  debugTraffic(): string {
+    return (
+      this.traffic?.describe() ?? "aucune circulation (traffic.json manque)"
+    );
   }
 
   /** L'ombre au sol en un point (carte), pour les karts (HubKartLights) */
@@ -6897,7 +7073,8 @@ export class HubService implements HubDebugHost {
             course.dome,
             (x, y) => island.heightAt(x, y),
             now,
-            pit ? DOME_PIT_LOOK : DOME_LOOK
+            pit ? DOME_PIT_LOOK : DOME_LOOK,
+            island.info.halls ?? []
           );
       this.magnets = new Magnets(scene);
       void this.warm(this.raceAdded(scene, before));

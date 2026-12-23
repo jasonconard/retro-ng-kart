@@ -78,7 +78,7 @@ SPAWN = (9930.0, 21360.0, 90)
 MENTOR = {"id": "mentor", "name": "Tante Rustine", "at": (10010.0, 21268.0),
           "lines": ["Bienvenue dans la cuvette ! Approche, petit pilote."]}
 #: Le mentor : son échelle (%, comme Brumaire, npcs.py), le haut de son chapeau
-MENTOR_SCALE = 35
+MENTOR_SCALE = 49
 VILLAGER_TOP = 9.6
 UNIT = 1.5
 

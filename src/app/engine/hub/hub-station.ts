@@ -7,7 +7,14 @@ import {
   Object3D,
   Scene,
 } from "three";
-import { glowing, rgb, Rgb, ShipBuilder, ShipMesh } from "./hub-mothership";
+import {
+  glowing,
+  rgb,
+  Rgb,
+  ShipBuilder,
+  ShipMesh,
+  startLine,
+} from "./hub-mothership";
 import { IslandStation, NO_BIOME } from "./island";
 import type { SkyState } from "./time-of-day";
 
@@ -236,6 +243,32 @@ function slab(
   );
 }
 
+/**
+ * Les deux grandes ailes de panneaux solaires, de part et d'autre du circuit : leur
+ * poutre (u, de v, à v : px de la station), au large de ses routes (le bord de la
+ * ligne droite est : u 1598, celui de la descente ouest : u 22)
+ */
+const SOLAR_WINGS = [
+  [1900, 150, 1350],
+  [-300, 150, 1200],
+] as const;
+/** Un panneau d'aile : ses demi-côtés, son milieu à ça de la poutre (px) */
+export const SOLAR_HALF = [115, 55] as const;
+const SOLAR_ASIDE = 130;
+
+/** Les panneaux des ailes : leur milieu (u, v : px de la station), leur pente */
+export function solarPanels(): [number, number, number][] {
+  return SOLAR_WINGS.flatMap(([u, v0, v1]) =>
+    [0, 1, 2, 3, 4].flatMap((k): [number, number, number][] => {
+      const v = v0 + 120 + k * ((v1 - v0 - 240) / 4);
+      return [
+        [u - SOLAR_ASIDE, v, 0.25],
+        [u + SOLAR_ASIDE, v, -0.25],
+      ];
+    })
+  );
+}
+
 /** Un panneau solaire : un cadre, ses cellules bleues, ses lignes (u, v : demi-côtés) */
 function solar(
   b: ShipBuilder,
@@ -402,18 +435,13 @@ export function stationMesh(st: IslandStation): ShipMesh {
   // (une parabole sur le moyeu)
   sphere(b, hx + 60, hy - 40, z0 + 150, 38, 12, 6, () => LOOK.hull[1], true);
   // Les panneaux solaires : deux grandes ailes de part et d'autre, sur leur poutre
-  for (const [u, v0, v1] of [
-    [1720, 150, 1350],
-    [-60, 150, 1200],
-  ] as const) {
+  for (const [u, v0, v1] of SOLAR_WINGS) {
     const [px, py0] = P(u, v0);
     const [, py1] = P(u, v1);
     tube(b, [px, py0, z0 + 40], [px, py1, z0 + 40], 8, 6, LOOK.truss);
-    for (let k = 0; k < 5; k++) {
-      const py = py0 + 120 + k * ((py1 - py0 - 240) / 4);
-      solar(b, px - 130, py, z0 + 40, 115, 55, 0.25);
-      solar(b, px + 130, py, z0 + 40, 115, 55, -0.25);
-    }
+  }
+  for (const [u, v, tilt] of solarPanels()) {
+    solar(b, ...P(u, v), z0 + 40, SOLAR_HALF[0], SOLAR_HALF[1], tilt);
   }
   // (une aile au sud-est, sous la plate-forme)
   {
@@ -437,6 +465,7 @@ export function stationMesh(st: IslandStation): ShipMesh {
   }
   // La plate-forme : la tribune au nord (gradins, sièges, auvent), les dômes au sud
   const [px0, py0, px1, py1] = st.plaza;
+  startLine(b, st);
   const midX = (px0 + px1) / 2;
   const standX0 = midX - 230;
   const standX1 = midX + 130;

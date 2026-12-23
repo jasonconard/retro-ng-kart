@@ -21,6 +21,8 @@ export interface HubProfile {
   buildBudget: number;
   /** The props (trees, rocks...) drawn within this distance (px) */
   propRange: number;
+  /** The city's sidewalks and lines in relief (hub-streets.ts) up to this far (px) */
+  streetRange: number;
   /** The low props (a fence, a hedge, a crop row) drawn within this share of it */
   lowRange: number;
   /** The landmarks (hub-landmarks.ts) drawn beyond it within this distance (px; 0: none) */
@@ -112,6 +114,12 @@ export interface HubProfile {
    * the props seen poorer sooner (the settings' « Modèles simplifiés »)
    */
   farScale: number;
+  /**
+   * La circulation de la ville (traffic/) : ses véhicules au plus, leur portée autour
+   * du kart (px)
+   */
+  traffic: number;
+  trafficRange: number;
 }
 
 export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
@@ -122,6 +130,7 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     fineRings: 0,
     buildBudget: 3,
     propRange: 1700,
+    streetRange: 700,
     lowRange: 0.6,
     landmarkRange: 14_000,
     grassRadius: 220,
@@ -150,6 +159,8 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     materialGrain: true,
     mistDetail: false,
     farScale: 1,
+    traffic: 16,
+    trafficRange: 480,
   },
   tablet: {
     id: "tablet",
@@ -158,6 +169,7 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     fineRings: 1,
     buildBudget: 4,
     propRange: 2200,
+    streetRange: 900,
     lowRange: 0.8,
     landmarkRange: 22_000,
     grassRadius: 300,
@@ -187,6 +199,8 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     materialGrain: true,
     mistDetail: true,
     farScale: 1,
+    traffic: 30,
+    trafficRange: 600,
   },
   desktop: {
     id: "desktop",
@@ -195,6 +209,7 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     fineRings: 1,
     buildBudget: 6,
     propRange: 2600,
+    streetRange: 1200,
     lowRange: 1,
     landmarkRange: 30_000,
     grassRadius: 420,
@@ -223,6 +238,8 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     materialGrain: true,
     mistDetail: true,
     farScale: 1,
+    traffic: 44,
+    trafficRange: 750,
   },
   ultra: {
     id: "ultra",
@@ -231,6 +248,7 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     fineRings: 2,
     buildBudget: 8,
     propRange: 3400,
+    streetRange: 1700,
     lowRange: 1,
     landmarkRange: 40_000,
     grassRadius: 520,
@@ -259,6 +277,8 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     materialGrain: true,
     mistDetail: true,
     farScale: 1,
+    traffic: 56,
+    trafficRange: 900,
   },
 };
 
