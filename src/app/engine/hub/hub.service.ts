@@ -179,6 +179,7 @@ import { HubReturn } from "./hub-state.service";
 import { HubBoostPads, PAD_BOOST } from "./hub-boost";
 import { HubRings, RING_BOOST, ringBonus } from "./hub-rings";
 import { BowlLevel, CraterCull } from "./hub-crater-cull";
+import { HallCull } from "./hub-hall-cull";
 import { LavaPhase, LavaRise, LavaRiseView, LavaState } from "./hub-lava-rise";
 import { HubLanes } from "./hub-lanes";
 import { SpeedFx, SpeedLines } from "../world/speed-fx";
@@ -930,6 +931,8 @@ export class HubService implements HubDebugHost {
   private crater: HubCrater | null = null;
   /** Lava Works' bowl out of the camera's sight (hub-crater-cull.ts) */
   private craterCull: CraterCull | null = null;
+  /** The robot factory's hall seen from inside: the outdoors' props not drawn */
+  private hallCull: HallCull | null = null;
   /** ...its rings', its rising lava's and its belts' level in it (BowlLevel) */
   private ringsInBowl: BowlLevel = 0;
   private lavaInBowl: BowlLevel = 0;
@@ -2146,6 +2149,7 @@ export class HubService implements HubDebugHost {
     this.crater?.dispose();
     this.crater = null;
     this.craterCull = null;
+    this.hallCull = null;
     this.mineBats?.dispose();
     this.mineBats = null;
     this.airship = null;
@@ -2418,6 +2422,7 @@ export class HubService implements HubDebugHost {
       island.info.sites.some((s) => s.id === CRATER_SITE);
     this.crater = new HubCrater(crater);
     this.craterCull = crater ? new CraterCull(island.info.tunnels ?? []) : null;
+    this.hallCull = new HallCull(island.info.id === "island1");
     this.crater.addHalo(scene, farScene);
     this.mineBats = new MineBats(island);
     this.airship = HubAirship.find(this.landmarks, island.info.propTypes);
@@ -3557,12 +3562,13 @@ export class HubService implements HubDebugHost {
     stages.lap("terrain");
     // (Lava Works' bowl out of sight from outside, under its crest: its props not
     // placed, its decks, rings, belts and lava not drawn; the camera's last frame)
+    // (the robot factory's hall: from inside, the props outdoors not placed but what
+    // its door shows)
+    const eye = this.camera.position;
     const cull = this.craterCull;
-    if (cull) {
-      const eye = this.camera.position;
-      cull.update(eye.x, -eye.y, eye.z);
-      this.props.hideWhere(cull.hider);
-    }
+    cull?.update(eye.x, -eye.y, eye.z);
+    this.hallCull?.update(eye.x, -eye.y, eye.z);
+    this.props.hideWhere(this.hallCull?.hider ?? cull?.hider ?? null);
     this.props.update(x, y);
     this.tickShadows(x, y);
     stages.lap("décors");

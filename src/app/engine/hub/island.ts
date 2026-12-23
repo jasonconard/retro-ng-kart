@@ -1818,7 +1818,21 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
       [-40, 0, 2.5, 3.5],
       [40, 0, 2.5, 3.5],
     ],
-    64: [20, 5],
+    // (son bras robotisé à côté d'elle)
+    64: [
+      [0, 0, 20, 5],
+      [-9, 13, 3, 3],
+    ],
+    // (le pignon du toit : rien ; le robot géant et ses deux échafaudages ; le poteau
+    // du convoyeur aérien, on passe sous ses robots ; un rayonnage)
+    128: 0,
+    256: [
+      [0, 0, 10, 7],
+      [-23, 0, 3.6, 6.6],
+      [23, 0, 3.6, 6.6],
+    ],
+    512: [[-19, -5, 1.2, 1.2]],
+    1024: [16.6, 5],
   },
   // (la Soirée de Gala, hub-props.ts PALAIS : un mur (épaissi : un kart lancé ne le
   // traverse pas), la porte (deux sections, ses deux jambages ; on passe entre), un pavillon, le toit, la

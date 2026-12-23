@@ -56,7 +56,7 @@ import { IslandDecal, IslandDecalPage } from "./island";
  * its 2 fields' groups, its village's paths, its city's streets). Kept in step with
  * tools/hub/decal_atlas.py (check_island.py checks them).
  */
-const MAX_DECALS = 32;
+const MAX_DECALS = 40;
 const MAX_DECAL_PAGES = 4;
 
 const EMPTY = new DataTexture(new Uint8Array(4), 1, 1);

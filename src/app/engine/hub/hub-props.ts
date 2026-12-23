@@ -17371,8 +17371,9 @@ const FAR_MODELS: Record<
     model: () => undefined,
     parts: (b, part) => lavaPropParts(b, part, true),
   },
-  // (l'usine de robots : ses murs, sa porte et son toit seuls, sans nervures ni
-  // fermes ; le reste pas dessiné de loin)
+  // (l'usine de robots : ses murs, sa porte et son toit sans nervures ni fermes, ses
+  // robots géants, son convoyeur aérien et ses rayonnages simplifiés ; le reste pas
+  // dessiné de loin)
   usineprop: {
     model: () => undefined,
     parts: (b, part) => usinePropParts(b, part, true),
@@ -20523,7 +20524,10 @@ export const PIRATE_PROP = {
  * its half thickness), the door's opening (its height), a roof bay (its half extents,
  * the sawtooth's ridge over the walls' top), the crane's girder (its half span along x,
  * its height), the scan portal's legs (x) and its beam's underside, an assembly line's
- * section (its half length, its half width, its table's top)
+ * section (its half length, its half width, its table's top), the roof's closed end (a
+ * bay's sawtooth), a giant robot in its scaffold, a section of the overhead conveyor
+ * (its half length, its rail), a rack of parts: the last three stand over the raised
+ * track's guard rails (39 units over the floor), seen from it
  */
 export const USINE = {
   bits: {
@@ -20534,13 +20538,20 @@ export const USINE = {
     crane: 16,
     portal: 32,
     line: 64,
+    gable: 128,
+    giant: 256,
+    hanging: 512,
+    rack: 1024,
   },
   wall: { half: 20, height: 86, thick: 1 },
   door: { height: 36 },
   roof: { half: [40, 50], rise: 14 },
   crane: { half: 297, z: 72 },
   portal: { legs: 38, beam: 60, top: 70 },
-  line: { half: 20, width: 5, top: 7 },
+  line: { half: 20, width: 5, top: 7, arm: 13 },
+  giant: { high: 74, half: 17 },
+  hanging: { half: 20, rail: 63 },
+  rack: { half: 16, deep: 5, high: 54 },
 } as const;
 
 // ---- La Soirée de Gala : le palais, son jardin et leurs pièces (tools/hub/gala_palace.py) ----
@@ -24606,7 +24617,16 @@ export const SPLIT_VARIANTS: Record<string, readonly number[]> = {
   lavaworks: Object.values(LAVA_WORKS.bits),
   lavaprop: Object.values(LAVA_PROP.bits),
   // (l'usine de robots : chaque pièce sa hauteur, ses quelques centaines de triangles)
-  usineprop: Object.values(USINE.bits),
+  // (la porte, les ponts roulants, le portique, les pignons et les robots géants, une
+  // poignée en tout, restent ensemble dans le maillage du type : quatre dessins de moins)
+  usineprop: [
+    USINE.bits.wall,
+    USINE.bits.column,
+    USINE.bits.roof,
+    USINE.bits.line,
+    USINE.bits.hanging,
+    USINE.bits.rack,
+  ],
   // (la Soirée de Gala : chaque pièce sa hauteur, ses quelques centaines de triangles)
   palaisprop: Object.values(PALAIS.bits),
   // (la Forêt des Champignons : chaque pièce sa hauteur, ses quelques centaines de
@@ -35011,6 +35031,7 @@ function usineColumn(b: LowPolyBuilder) {
   );
   usineStripes(b, -2, 2, -3.05, 0.5, 8, 2);
   glowBox(b, [0, -4.2, 58], 3, 1.6, 1.4, US_GLASS_NIGHT);
+  lampFace(b, [0, -4.2, 58], 0.8, US_GLASS_NIGHT);
 }
 
 /**
@@ -35039,14 +35060,23 @@ function usineRoof(b: LowPolyBuilder, far: boolean) {
     [hx, hy, z0],
     [-hx, hy, z0],
     US_GLASS,
-    true,
+    false,
     true
   );
-  for (const x of [-hx, hx]) {
-    b.tri([x, -hy, z0], [x, hy, z0], [x, hy - 6, z1], US_STEEL_DEEP, true);
-  }
   if (far) {
     return;
+  }
+  // (the glazing's bars; no closed end between two bays: they hung like teeth, the
+  // roof's own ends are the gables')
+  for (const x of [-hx, -hx / 2, 0, hx / 2]) {
+    b.prism(
+      [x, hy - 6.2, z1 - 0.2],
+      [x, hy - 0.2, z0],
+      0.45,
+      0.45,
+      3,
+      US_STEEL_DARK
+    );
   }
   // (the truss under its low edge: two chords and their webs; the purlins)
   b.box([0, -hy + 1, z0 - 1.2], hx * 2, 1.2, 1.2, 0, US_STEEL_DEEP);
@@ -35075,7 +35105,205 @@ function usineRoof(b: LowPolyBuilder, far: boolean) {
     6,
     US_STEEL_DEEP
   );
-  glowBox(b, [0, -hy + 1, z0 - 18.4], 3.6, 3.6, 0.4, US_GLASS_NIGHT);
+  // (its bulb's underside: what is seen of it, from the floor)
+  lampFace(b, [0, -hy + 1, z0 - 18.1], 2.1, US_GLASS_NIGHT);
+}
+
+/** A lamp's lit face, turned down (its half side) */
+function lampFace(
+  b: LowPolyBuilder,
+  [x, y, z]: Vec,
+  half: number,
+  color: string
+) {
+  quad(
+    b,
+    [x - half, y + half, z],
+    [x + half, y + half, z],
+    [x + half, y - half, z],
+    [x - half, y - half, z],
+    color,
+    true,
+    true
+  );
+}
+
+/** The roof's closed end along x (a bay's sawtooth, ± USINE.roof.half[1]), up to +x */
+function usineGable(b: LowPolyBuilder) {
+  const hy = USINE.roof.half[1];
+  const z0 = USINE.wall.height;
+  b.tri(
+    [-hy, 0, z0],
+    [hy, 0, z0],
+    [hy - 6, 0, z0 + USINE.roof.rise],
+    US_STEEL_DEEP,
+    true
+  );
+}
+
+/** A robot's look: its shell, its trims, its lit eyes */
+interface RobotLook {
+  shell: string;
+  trim: string;
+  eye: string;
+}
+
+/**
+ * A giant robot being built, facing +y (USINE.giant: 74 units, 110 px): its feet on a
+ * turntable, its legs, its chest and its lit core, one arm on, the other still a bare
+ * strut, its head and its lit eyes; two scaffold towers beside it, their platforms
+ * at its waist and its shoulders, their yellow rails
+ */
+function usineGiant(b: LowPolyBuilder, far: boolean) {
+  const { high, half } = USINE.giant;
+  const look: RobotLook = { shell: US_ROBOT, trim: US_ORANGE, eye: US_BLUE };
+  for (const x of [-5, 5]) {
+    b.box([x, 1, 1.6], 6.5, 9, 4, 0, US_ROBOT_DARK);
+    b.box([x, 0, 5.6], 4.4, 4.6, 19, 0, look.shell);
+    if (!far) {
+      b.box([x, 0.4, 14], 5.2, 5, 3, 0, look.trim);
+    }
+  }
+  b.box([0, 0, 24], 15, 8, 6, 0, US_ROBOT_DARK);
+  b.box([0, 0, 30], 19, 11, 20, 0, look.shell);
+  b.box([0, 5.7, 47], 19.2, 0.4, 3, 0, look.trim);
+  glowBox(b, [0, 5.8, 37], 6, 0.6, 6, look.eye);
+  // (its right arm on, its left one a strut and a joint)
+  b.box([-13.4, 0, 42], 8, 8, 8, 0, look.trim);
+  b.box([-14, 0.4, 24], 5, 5, 18, 0, look.shell);
+  b.box([-14, 1, 18], 6.4, 6.4, 6, 0, US_ROBOT_DARK);
+  b.box([11.4, 0, 43], 5, 5, 5, 0, US_ROBOT_DARK);
+  b.prism([14, 0, 45], [15.4, 0, 30], 1, 0.8, 4, US_STEEL_DEEP);
+  // (its head: the visor lit)
+  b.box([0, 0, 50], 6, 6, 3, 0, US_ROBOT_DARK);
+  b.box([0, 0, 53], 13, 10, 11, 0, look.shell);
+  glowBox(b, [0, 5.1, 57], 10, 0.4, 3, look.eye);
+  b.box([-7, 0, 56], 1.4, 4, 4, 0, look.trim);
+  b.box([7, 0, 56], 1.4, 4, 4, 0, look.trim);
+  b.prism([4, -1, 64], [4, -1, high - 3], 0.4, 0.4, 3, US_STEEL_DEEP);
+  glowBox(b, [4, -1, high - 3], 1.8, 1.8, 1.8, US_RED);
+  // (the scaffold's two towers)
+  for (const side of [-1, 1]) {
+    const x = side * (half + 6);
+    for (const [dx, dy] of [
+      [-3, -6],
+      [3, -6],
+      [-3, 6],
+      [3, 6],
+    ]) {
+      b.box([x + dx, dy, 0], 0.7, 0.7, 56, 0, US_YELLOW);
+    }
+    for (const z of far ? [48] : [24, 48]) {
+      b.box([x, 0, z], 7.5, 13.5, 0.8, 0, US_STEEL_DARK);
+      b.box([x + side * 3.4, 0, z + 4], 0.5, 13, 0.5, 0, US_YELLOW);
+    }
+    if (!far) {
+      for (let z = 0; z < 48; z += 24) {
+        b.prism(
+          [x + side * 3, -6, z],
+          [x + side * 3, 6, z + 24],
+          0.35,
+          0.35,
+          3,
+          US_STEEL_DEEP
+        );
+      }
+    }
+  }
+}
+
+/** A robot hanging by its shoulders, its feet at z, facing +y (~15 units high) */
+function hangingRobot(
+  b: LowPolyBuilder,
+  x: number,
+  z: number,
+  look: RobotLook,
+  far: boolean
+) {
+  b.box([x, 0, z + 5], 6, 4.4, 6, 0, look.shell);
+  b.box([x, 0, z + 11.4], 4.4, 3.8, 3.6, 0, look.shell);
+  glowBox(b, [x, 1.95, z + 12.4], 3.2, 0.2, 1, look.eye);
+  if (far) {
+    return;
+  }
+  b.box([x, 2.3, z + 7], 2.4, 0.4, 2, 0, look.trim);
+  for (const side of [-1, 1]) {
+    b.box([x + side * 1.6, 0, z], 1.8, 2, 5, 0, US_ROBOT_DARK);
+    b.box([x + side * 3.9, 0, z + 4.6], 1.6, 2, 6, 0, look.trim);
+  }
+}
+
+/**
+ * A section of the overhead conveyor along x (± USINE.hanging.half): its rail on a
+ * gantry's leg, two robots hanging from it (one bare, one painted), at the height of
+ * the raised track's karts
+ */
+function usineHanging(b: LowPolyBuilder, far: boolean) {
+  const { half, rail } = USINE.hanging;
+  b.box([0, 0, rail], half * 2, 1.4, 1.8, 0, US_YELLOW);
+  b.box([-half + 1, -5, 0], 1.8, 1.8, rail + 3, 0, US_STEEL_DEEP);
+  b.box([-half + 1, -2.4, rail + 1.8], 1.6, 6.6, 1.4, 0, US_STEEL_DEEP);
+  const looks: RobotLook[] = [
+    { shell: US_ROBOT, trim: US_ORANGE, eye: US_BLUE },
+    { shell: "#d2553a", trim: US_ROBOT, eye: US_GREEN },
+  ];
+  looks.forEach((look, k) => {
+    const x = -half / 2 + half * k;
+    hangingRobot(b, x, rail - 20, look, far);
+    if (!far) {
+      b.box([x, 0, rail - 5], 1, 1, 5, 0, US_STEEL_DARK);
+    }
+  });
+  if (!far) {
+    usineStripes(b, -half + 0.1, -half + 1.9, -5.95, 0, 6, 1.8);
+  }
+}
+
+/**
+ * A rack of parts along x (± USINE.rack.half), its open side +y: four shelves between
+ * orange uprights, their crates, drums and robots' heads, its top shelf over the raised
+ * track's rails
+ */
+function usineRack(b: LowPolyBuilder, far: boolean) {
+  const { half, deep, high } = USINE.rack;
+  for (const x of [-half, half]) {
+    b.box([x, 0, 0], 1.2, deep * 2, high, 0, US_ORANGE);
+  }
+  const goods = ["#b98a52", "#4f7fb0", "#c4493a", "#d9b04a", "#7f9a5c"];
+  const floors = 4;
+  for (let f = 0; f < floors; f++) {
+    const z = 2 + (f * (high - 4)) / floors;
+    b.box([0, 0, z], half * 2, deep * 2, 1, 0, US_STEEL_DARK);
+    if (far) {
+      b.box(
+        [0, 0, z + 1],
+        half * 1.7,
+        deep * 1.6,
+        8,
+        0,
+        goods[(f * 2) % goods.length]
+      );
+      continue;
+    }
+    for (let k = 0; k < 3; k++) {
+      const x = -half * 0.64 + half * 0.64 * k;
+      const pick = (f * 3 + k * 2) % 5;
+      if ((f + k) % 4 === 3) {
+        // (a robot's head, waiting)
+        b.box([x, 0, z + 1], 6, 5, 5, 0, US_ROBOT);
+        glowBox(b, [x, 2.6, z + 3], 4, 0.2, 1.2, US_BLUE);
+      } else {
+        b.box(
+          [x, 0, z + 1],
+          8,
+          deep * 1.7,
+          5 + (pick % 3) * 1.6,
+          0,
+          goods[pick]
+        );
+      }
+    }
+  }
 }
 
 /**
@@ -35153,6 +35381,12 @@ function usineLine(b: LowPolyBuilder, far: boolean) {
     b.box([x, 0, top + 0.31], 0.4, width * 2 - 2.4, 0.05, 0, US_STEEL_DEEP);
   }
   b.box([-9, 0, top + 0.3], 4, 3, 2, 0, US_ROBOT_DARK);
+  // (its robot arm at its side: its base, its two bones, its tool over the belt)
+  const foot = USINE.line.arm;
+  b.box([-9, foot, 0], 6, 6, 4, 0, US_STEEL_DEEP);
+  b.prism([-9, foot, 4], [-9, foot + 3, 17], 1.7, 1.3, 6, US_YELLOW);
+  b.prism([-9, foot + 3, 17], [-9, 2.4, 19], 1.3, 0.9, 6, US_YELLOW);
+  b.prism([-9, 2.4, 19.4], [-9, 1.2, top + 3.4], 0.8, 0.3, 4, US_BLACK);
   for (const y of [-width, width]) {
     for (const x of [-half + 1, 0, half - 1]) {
       b.box([x, y, top - 1], 0.6, 0.6, 3, 0, US_YELLOW);
@@ -35166,6 +35400,10 @@ function usinePropParts(b: LowPolyBuilder, part: PropPart, far = false) {
   part(bits.wall, 1, 0, () => usineWall(b, far, false));
   part(bits.door, 1, 0, () => usineWall(b, far, true));
   part(bits.roof, 1, 0, () => usineRoof(b, far));
+  part(bits.gable, 1, 0, () => usineGable(b));
+  part(bits.giant, 1, 0, () => usineGiant(b, far));
+  part(bits.hanging, 1, 0, () => usineHanging(b, far));
+  part(bits.rack, 1, 0, () => usineRack(b, far));
   if (far) {
     return;
   }

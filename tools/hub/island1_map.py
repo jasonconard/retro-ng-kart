@@ -1718,9 +1718,9 @@ LANDMARK_VARIANTS = {"orbitpad": 1, "tourplace": 1, "soupprop": 1, "castlekeep":
                      "alpinesite": 1 | 2 | 8,
                      # (sandstone_biome.py NEEDLE, TOWER, ARCH, CLAW)
                      "sandstoneprop": 1 | 2 | 8 | 16,
-                     # (robot_factory.py : les murs, la porte, le toit ; hub-props.ts
-                     # USINE)
-                     "usineprop": 1 | 2 | 8,
+                     # (robot_factory.py : les murs, la porte, le toit, ses pignons ;
+                     # hub-props.ts USINE)
+                     "usineprop": 1 | 2 | 8 | 128,
                      # (gala_palace.py : les murs, les portes, les pavillons, les toits,
                      # la verrière ; hub-props.ts PALAIS)
                      "palaisprop": 1 | 2 | 4 | 8 | 16,
@@ -4557,8 +4557,9 @@ def export(data, out_dir, holes=()):
          for c in CIRCUITS] + [gorge_decal(SEED + 3200)] + lava_decals(SEED + 8000) +
         [lava_arch_decal(SEED + 8200), lava_tower_decal(SEED + 8300)] +
         farm_decals(fin) +
-        # (l'usine de robots : sa ligne de départ et sa grille, robot_factory.py)
-        [robot_factory.decal()] +
+        # (l'usine de robots : son sol peint, puis sa ligne de départ et sa grille
+        # par-dessus, robot_factory.py)
+        [robot_factory.floor_decal(), robot_factory.decal()] +
         # (la Soirée de Gala : le sol de son domaine, gala_palace.py)
         gala_palace.decals() +
         # (la Forêt des Champignons : le sol de son domaine, mushroom_forest.py)
