@@ -17,6 +17,13 @@ import {
 } from "./hub-ground";
 import { FloatList } from "./float-list";
 import { GLOW, litByHub } from "./hub-light";
+import {
+  earthColor,
+  farRoadColor,
+  lookAt,
+  roadOffsets,
+  roadProfile,
+} from "./hub-road-look";
 import { RoadJunctions } from "./hub-junctions";
 import { TUNNEL_MOUTH_REACH } from "./hub-tunnels";
 import {
@@ -75,6 +82,11 @@ const ROAD_LIFT = 1.2;
 const TRAIL_EDGE = 3;
 const TRAIL_LIFT = 0.9;
 const TRAIL_COLOR: Rgb = [150, 112, 74];
+/** Les routes à revêtement : un écart de hauteur chacune (px), pour le tri en Z */
+const LIFT_STEPS = 7;
+const LIFT_STEP = 0.05;
+/** Le fondu de la terre d'un biome à l'autre : tant de points de part et d'autre */
+const EARTH_BLEND = 6;
 /**
  * The road under a great hall's roof (island.json `halls`: the robot factory's track,
  * seen all along its race): lighter than the island's, the hall lit only by its
@@ -206,6 +218,9 @@ interface RoadSamples {
    * ribbon between two such points)
    */
   town: Uint8Array;
+  /** Chaque point : son revêtement (hub-road-look.ts ; 0 : une piste), sa distance */
+  look: Float64Array;
+  along: Float64Array;
   x: Float64Array;
   y: Float64Array;
   dx: Float64Array;
@@ -258,6 +273,8 @@ export class Chunks {
   /** Its ribbons' (built while the chunk's are in use) */
   private readonly ribbonPositions = new FloatList();
   private readonly ribbonColors = new FloatList();
+  /** `hubRoad` de chaque point : en travers, le long (px), revêtement, demi-largeur */
+  private readonly ribbonRoad = new FloatList();
   private readonly vertexBiomes = new FloatList();
   /** Each vertex: painted (road, bridge, ice: 1) or natural ground (0) */
   private readonly vertexPlain = new FloatList();
@@ -283,6 +300,8 @@ export class Chunks {
   /** The city's biome: its streets' decal draws its crossings (no disc there) */
   private readonly cityBiome: number;
   private readonly roadSamples: RoadSamples[];
+  /** La terre d'un chemin dans chaque biome (hub-road-look.ts) */
+  private readonly earths: Rgb[];
   /** Where the roads meet: their rims left out on each other, a disc at each */
   private readonly junctions: RoadJunctions;
   private readonly ribbonMaterial = litByHub(
@@ -339,9 +358,11 @@ export class Chunks {
         road,
         info.roadHalves?.[k] ?? ROAD_HALF,
         info.roadStyles?.[k] === "trail",
-        info.roadTown?.[k] ?? []
+        info.roadTown?.[k] ?? [],
+        info.roadSurfaces?.[k] ?? null
       )
     );
+    this.earths = info.biomes.map((biome) => this.linear(earthColor(biome.id)));
     this.junctions = new RoadJunctions(this.roadSamples);
     setHubGroundBiomes(info.biomes);
     const size = CHUNK * info.cell;
@@ -680,7 +701,7 @@ export class Chunks {
         tri({ color: 3, hubBiome: 1, hubPlain: 1, hubBank: 1, hubMix: 1 }),
         this.material
       ),
-      new Mesh(tri({ color: 3, hubBiome: 1 }), this.ribbonMaterial),
+      new Mesh(tri({ color: 3, hubBiome: 1, hubRoad: 4 }), this.ribbonMaterial),
     ];
     if (this.waterMaterial) {
       meshes.push(
@@ -861,7 +882,8 @@ export class Chunks {
     road: [number, number][],
     half: number,
     trail = false,
-    town: [number, number][] = []
+    town: [number, number][] = [],
+    surface: [number, number][] | null = null
   ): RoadSamples {
     const xs: number[] = [];
     const ys: number[] = [];
@@ -894,6 +916,8 @@ export class Chunks {
       town: Uint8Array.from(along, (d) =>
         town.some(([from, to]) => d >= from && d <= to) ? 1 : 0
       ),
+      look: Float64Array.from(along, (d) => (surface ? lookAt(surface, d) : 0)),
+      along: Float64Array.from(along),
       x: Float64Array.from(xs),
       y: Float64Array.from(ys),
       dx: new Float64Array(n),
@@ -916,6 +940,48 @@ export class Chunks {
     }
     Chunks.turnLimits(samples);
     return samples;
+  }
+
+  /** La couleur d'une route peinte sur les cases d'une tuile lointaine : son revêtement */
+  private farRoad(i: number, j: number): Rgb {
+    const cell = this.island.info.cell;
+    const found = this.junctions.nearest(i * cell, j * cell);
+    if (!found) {
+      return this.road;
+    }
+    const look = this.roadSamples[found[0]].look[found[1]];
+    if (look <= 0) {
+      return this.road;
+    }
+    const biome =
+      this.island.info.biomes[this.island.pointAttr(i, j) & ATTR_BIOME];
+    return this.linear(farRoadColor(look, earthColor(biome?.id)));
+  }
+
+  /**
+   * La terre d'une route à un de ses points : la teinte des biomes autour, le long
+   * (un fondu d'un biome à l'autre)
+   */
+  private earthAt(road: RoadSamples, k: number): Rgb {
+    const sum: Rgb = [0, 0, 0];
+    let count = 0;
+    const cell = this.island.info.cell;
+    for (let n = -EARTH_BLEND; n <= EARTH_BLEND; n++) {
+      const at = Math.min(road.x.length - 1, Math.max(0, k + n));
+      const i = Math.round(road.x[at] / cell);
+      const j = Math.round(road.y[at] / cell);
+      const earth =
+        this.earths[this.island.pointAttr(i, j) & ATTR_BIOME] ?? null;
+      if (earth && this.island.pointLoaded(i, j)) {
+        sum[0] += earth[0];
+        sum[1] += earth[1];
+        sum[2] += earth[2];
+        count++;
+      }
+    }
+    return count > 0
+      ? [sum[0] / count, sum[1] / count, sum[2] / count]
+      : this.trail;
   }
 
   /**
@@ -968,8 +1034,10 @@ export class Chunks {
     // (their own lists: the chunk's are built when its ribbons are)
     const positions = this.ribbonPositions;
     const colors = this.ribbonColors;
+    const roads = this.ribbonRoad;
     positions.clear();
     colors.clear();
+    roads.clear();
     this.vertexBiomes.clear();
     const margin =
       Math.max(ROAD_HALF, ...this.roadSamples.map((road) => road.half)) +
@@ -993,15 +1061,19 @@ export class Chunks {
       this.trail[2] * 0.75,
     ];
     for (const [r, road] of this.roadSamples.entries()) {
-      const rim = road.trail ? TRAIL_EDGE : ROAD_EDGE;
-      const lift = road.trail ? TRAIL_LIFT : ROAD_LIFT;
-      const wide = [
-        -road.half,
-        -road.half + rim,
-        0,
-        road.half - rim,
-        road.half,
-      ];
+      // (a footpath's rim: narrower, road_surface.py _offsets)
+      const rim = road.trail
+        ? Math.min(TRAIL_EDGE, road.half * 0.3)
+        : ROAD_EDGE;
+      const paved = road.look[0] > 0;
+      // (deux routes l'une sur l'autre : la même devant partout)
+      const lift =
+        (road.trail ? TRAIL_LIFT : ROAD_LIFT) +
+        (paved ? (r % LIFT_STEPS) * LIFT_STEP : 0);
+      const wide = paved
+        ? roadOffsets(road.half)
+        : [-road.half, -road.half + rim, 0, road.half - rim, road.half];
+      const middle = (wide.length - 1) / 2;
       const strips = wide.length - 1;
       if (
         road.maxX < x0 - margin ||
@@ -1016,11 +1088,15 @@ export class Chunks {
       let previousBridge = false;
       // (each point across: on another road, its rim left out)
       let previousOn: boolean[] = [];
+      let previousLook = 0;
+      let previousEarth: Rgb = this.trail;
       // (a trail's points on a road: only the last before it leaves the road kept, the
       // trail tucked under the road's edge; drawn to the road's centreline, its square
       // end, laid on the slope across the trail, came out over the road's surface)
       const under = (k: number) =>
-        road.trail && this.junctions.covered(road.x[k], road.y[k], r);
+        road.trail &&
+        (this.junctions.covered(road.x[k], road.y[k], r) ||
+          this.junctions.onTrail(road.x[k], road.y[k], r));
       for (let k = 0; k < n; k++) {
         const cx = road.x[k];
         const cy = road.y[k];
@@ -1050,6 +1126,8 @@ export class Chunks {
         const row: number[] = [];
         const attr = island.attrAt(cx, cy);
         const bridge = (attr & ATTR_BRIDGE) !== 0;
+        const look = bridge ? 0 : road.look[k];
+        const earth = paved ? this.earthAt(road, k) : this.trail;
         const on: boolean[] = [];
         const across = (offset: number) =>
           height(cx + nx * offset, cy + ny * offset, center);
@@ -1072,7 +1150,7 @@ export class Chunks {
           const z =
             ground[p] +
             Math.max(bulges[p - 1] ?? 0, bulges[p] ?? 0) +
-            (tucked ? 0 : lift);
+            (tucked ? 0 : lift + roadProfile(wide[p], road.half, look));
           row.push(px - x0, -(py - y0), z);
           // (the bridges and the trails keep their rims)
           on.push(!bridge && !road.trail && this.junctions.covered(px, py, r));
@@ -1092,11 +1170,18 @@ export class Chunks {
             core = this.trail;
             side = trailEdge;
           }
+          const s0 = road.along[k - 1];
+          const s1 = road.along[k];
           for (let strip = 0; strip < strips; strip++) {
             const a = strip * 3;
             const b = a + 3;
+            const inner = paved
+              ? Math.abs(strip + 0.5 - middle) < middle - (middle > 4 ? 3 : 1)
+              : strip > 0 && strip < strips - 1;
             const tint = (onRoad: boolean | undefined) =>
-              (strip > 0 && strip < strips - 1) || onRoad ? core : side;
+              inner || onRoad ? core : side;
+            // (la terre : la teinte du biome à chaque rang, un fondu entre deux)
+            const soil = previousLook > 0 || look > 0;
             this.quad(
               positions,
               colors,
@@ -1104,11 +1189,22 @@ export class Chunks {
               row,
               a,
               b,
-              tint(previousOn[strip]),
-              tint(previousOn[strip + 1]),
-              tint(on[strip]),
-              tint(on[strip + 1])
+              soil ? previousEarth : tint(previousOn[strip]),
+              soil ? previousEarth : tint(previousOn[strip + 1]),
+              soil ? earth : tint(on[strip]),
+              soil ? earth : tint(on[strip + 1])
             );
+            const [o0, o1] = [wide[strip], wide[strip + 1]];
+            for (const [o, s, l] of [
+              [o0, s0, previousLook],
+              [o0, s1, look],
+              [o1, s1, look],
+              [o0, s0, previousLook],
+              [o1, s1, look],
+              [o1, s0, previousLook],
+            ]) {
+              roads.push(o, s, l, road.half);
+            }
             for (let v = 0; v < 6; v++) {
               this.vertexBiomes.push(attr & ATTR_BIOME);
             }
@@ -1117,11 +1213,13 @@ export class Chunks {
         previous = row;
         previousBridge = bridge;
         previousOn = on;
+        previousLook = look;
+        previousEarth = earth;
       }
       // (a road's ribbon done: the next one at the next slice)
       yield;
     }
-    this.junctionDiscs(x0, y0, size, height, positions, colors);
+    this.junctionDiscs(x0, y0, size, height, positions, colors, roads);
     if (positions.length === 0) {
       return null;
     }
@@ -1132,6 +1230,7 @@ export class Chunks {
       "hubBiome",
       new BufferAttribute(this.vertexBiomes.flatFacets().copy(), 1)
     );
+    geometry.setAttribute("hubRoad", new BufferAttribute(roads.copy(), 4));
     geometry.computeBoundingSphere();
     return new Mesh(geometry, this.ribbonMaterial);
   }
@@ -1182,11 +1281,16 @@ export class Chunks {
     size: number,
     height: (x: number, y: number, fallback: number) => number,
     positions: FloatList,
-    colors: FloatList
+    colors: FloatList,
+    roads: FloatList
   ) {
     const island = this.island;
-    const rgb = this.road;
     for (const junction of this.junctions.within(x0, y0, size)) {
+      // (le revêtement des routes qui s'y croisent)
+      const found = this.junctions.nearest(junction.x, junction.y);
+      const road = found && this.roadSamples[found[0]];
+      const look = road ? road.look[found[1]] : 0;
+      const rgb = road && look > 0 ? this.earthAt(road, found[1]) : this.road;
       const ring = (radius: number, s: number): [number, number] => {
         const angle = (2 * Math.PI * s) / JUNCTION_SEGMENTS;
         return [
@@ -1226,8 +1330,13 @@ export class Chunks {
         positions.pushXyz(xyz[a]);
         positions.pushXyz(xyz[b]);
         positions.pushXyz(xyz[c]);
-        for (let v = 0; v < 3; v++) {
+        for (const v of [a, b, c]) {
           colors.push(rgb[0], rgb[1], rgb[2]);
+          const share =
+            v === 0
+              ? 0
+              : JUNCTION_RINGS[Math.floor((v - 1) / JUNCTION_SEGMENTS)];
+          roads.push(junction.r * share, 0, look, -junction.r);
           this.vertexBiomes.push(biome);
         }
       };
@@ -1538,7 +1647,7 @@ export class Chunks {
       rgb =
         this.paintRoads && count(ATTR_ROAD) >= 2 ? this.pitRoad : this.pitFloor;
     } else if (this.paintRoads && count(ATTR_ROAD) >= 2) {
-      rgb = this.road;
+      rgb = this.farRoad(i, j);
     } else if (
       this.hallFloorAt(i * this.island.info.cell, j * this.island.info.cell)
     ) {
@@ -1618,7 +1727,7 @@ export class Chunks {
     ) {
       rgb = this.paintRoads && every(ATTR_ROAD) ? this.pitRoad : this.pitFloor;
     } else if (this.paintRoads && every(ATTR_ROAD)) {
-      rgb = this.road;
+      rgb = this.farRoad(i, j);
     } else if (
       this.hallFloorAt(i * this.island.info.cell, j * this.island.info.cell)
     ) {
@@ -1721,7 +1830,7 @@ export class Chunks {
     ) {
       rgb = this.paintRoads && every(ATTR_ROAD) ? this.pitRoad : this.pitFloor;
     } else if (this.paintRoads && every(ATTR_ROAD)) {
-      rgb = this.road;
+      rgb = this.farRoad(i, j);
     } else if (
       this.hallFloorAt(i * this.island.info.cell, j * this.island.info.cell)
     ) {

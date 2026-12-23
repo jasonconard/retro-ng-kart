@@ -265,6 +265,11 @@ export interface IslandInfo {
   /** Each road's style: "trail" for the dirt trails (trailColor), else a road */
   roadStyles?: ("road" | "trail")[];
   /**
+   * Le revêtement le long de chaque route : ses repères [px, 1 terre .. 2 pavés .. 3
+   * asphalte], null : une piste de course (hub-road-look.ts, road_surfaces.py)
+   */
+  roadSurfaces?: ([number, number][] | null)[];
+  /**
    * Each road's stretches through the town ([from, to] map px along it): the city's
    * avenues, painted on the streets' decal (tools/hub/city_streets.py), no ribbon
    * drawn there

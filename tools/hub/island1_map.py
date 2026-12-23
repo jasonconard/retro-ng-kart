@@ -87,6 +87,8 @@ import toxic_lab
 import crystal_mine
 import alien_mothership
 import city_life
+import house_paths
+import road_surfaces
 import orbital_station
 import city_sidewalks
 import retro_city
@@ -4456,6 +4458,34 @@ def export(data, out_dir, holes=()):
     fin["glow_layers"].append(city_life.light(props, PROP_TYPES, CELL, GLOW_EXPOSURE,
                                               GLOW_MAX))
     fin["glow_map"], fin["glow_boxes"] = glow_atlas(fin["glow_layers"])
+    # Les chemins des maisons (house_paths.py : de chaque porte habitée hors de la ville
+    # à la rue de son village ou à la route ; en dernier, rien d'autre ne bouge que les
+    # plantes et les clôtures qu'ils traversent) : des routes de plus, les dernières
+    lanes = house_paths.build(fin, hq, attrs, biomes, props, PROP_TYPES, names, all_roads,
+                              road_halves, road_styles, CELL, HEIGHT_UNIT, SEED + 2262)
+    props, hq = lanes["props"], lanes["hq"]
+    # (sur la carte : les ruelles et les pistes, pas les sentiers de pas)
+    house_ways = [pts for pts, half, _ in lanes["ways"]
+                               if half > house_paths.FOOT_HALF]
+    own_surfaces = {}
+    for pts, half, surface in lanes["ways"]:
+        own_surfaces[len(all_roads)] = surface
+        all_roads.append(pts)
+        road_halves.append(half)
+        road_styles.append("trail")
+    # Le revêtement de chaque route selon le milieu (road_surfaces.py : terre, empierrée,
+    # pavés, asphalte), le sol creusé sous celles de terre
+    surfaces = road_surfaces.build(all_roads, road_halves, road_styles, biomes, names, CELL,
+                                   props, PROP_TYPES, own_surfaces)
+    hq, hollow = road_surfaces.carve(hq, HEIGHT_UNIT, attrs, fin["circuit"], all_roads,
+                                     road_halves, road_styles, surfaces, CELL,
+                                     road_surfaces.flat_floors(
+                                         props, PROP_TYPES,
+                                         {**FOOTPRINTS, **RUIN_FOOTPRINTS,
+                                          "caravanserai": (30, 30), "castle": (60, 60)},
+                                         boss_arenas, HUB_PROP_SCALE))
+    print("revêtements : %s ; le sol creusé de %.1f px au plus" % (
+        road_surfaces.lengths(all_roads, surfaces), hollow))
     # La mise à l'échelle (world_scale.py, sa table world_scale.json : les personnages,
     # les bêtes et le mobilier trop grands ramenés à leur taille ; rien ne bouge)
     props = world_scale.apply(props, PROP_TYPES)
@@ -4503,9 +4533,10 @@ def export(data, out_dir, holes=()):
 
     if fin["glow_map"] is not None:
         fin["glow_map"].save(os.path.join(out_dir, "glow.png"))
-    minimap(data, fin, circuit_roads, trails + late_paths, approaches, tunnels).save(os.path.join(out_dir, "minimap.png"))
+    minimap(data, fin, circuit_roads, trails + late_paths + house_ways, approaches,
+            tunnels).save(os.path.join(out_dir, "minimap.png"))
     # The big map's (M) sharper image: a pixel per cell, 256 colours (~1 MB)
-    minimap(data, fin, circuit_roads, trails + late_paths, approaches, tunnels,
+    minimap(data, fin, circuit_roads, trails + late_paths + house_ways, approaches, tunnels,
             scale=MAP_IMAGE_SCALE).quantize(
         colors=256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE
     ).save(os.path.join(out_dir, "map.png"), optimize=True)
@@ -4600,6 +4631,9 @@ def export(data, out_dir, holes=()):
         "roadHalves": road_halves,
         # (each road's style: the dirt trails drawn in their own colour, trails.py)
         "roadStyles": road_styles,
+        # (le revêtement le long de chaque route : [[px, 1 terre .. 2 pavés .. 3
+        # asphalte]...], null : une piste de course ; road_surfaces.py, chunks.ts)
+        "roadSurfaces": surfaces,
         # (each road's stretches through the town, px along it: the city's avenues
         # painted on the streets' decal, no ribbon drawn there; city_streets.py)
         "roadTown": road_town(fin, all_roads),

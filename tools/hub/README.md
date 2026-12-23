@@ -3133,6 +3133,33 @@ le sol, l'allée, le drapeau de route sous le tracé, le nettoyage, le passage d
 la ligne de course, le dôme et le contrôle (`check`, appelé par check_island.py et
 circuit_races.py).
 
+### Les chemins des maisons (`house_paths.py`)
+
+Chaque maison habitée hors de la ville (`HOMES` : sa porte dans le modèle) a un chemin,
+de sa porte à la rue du village, au chemin d'un voisin ou à la route. D'abord les rues
+tracées (`STREETS` : les deux rues rondes du village), puis les maisons une à une, la
+plus proche du réseau d'abord : un plus court chemin (Dijkstra, cases de 8 px) qui
+contourne bâtiments, jardins, cultures, eau et pistes de course, suit la pente douce et
+ouvre une clôture s'il le faut. La largeur vient du nombre de portes servies : sentier
+de pas (10 px), ruelle (18 px), piste vers un hameau à l'écart (22 px). En dernier dans
+l'export : seules les plantes et les clôtures sur leur passage partent, le sol est à
+peine lissé. `check_island.py` (`houses_without_path`) refuse une maison sans chemin,
+sauf `EXCEPTIONS` (huttes et chalets posés au bord d'une piste de course, deux tourelles
+perchées de Gorge rouage). Vue : `chemin-village`.
+
+### Le revêtement des routes (`road_surfaces.py`)
+
+`island.json` `roadSurfaces` : le long de chaque route, des repères [px, revêtement], lus
+en fondu : 1 la terre (la nature), 1,5 l'empierrée (la campagne), 2 les pavés (au moins
+4 maisons à 330 px), 3 l'asphalte (à 420 px de la ville, autour des lieux urbains
+`URBAN`) ; `null` : une piste de course, dessinée comme avant. `carve` abaisse le sol de
+1,8 px sous une route de terre (1,1 px sous un sentier), un léger bourrelet au bord : la
+physique lit ces mêmes facettes ; rien près de l'eau, des ponts, des tunnels, des
+circuits, des bâtiments ni des arènes. Le moteur : `hub-road-look.ts` (la terre de chaque
+biome, le profil des rubans : ornières, bordure), `tsl/hub-road.tsl.ts` (les motifs au
+pixel, dans le matériau des rubans, sans pipeline de plus). Vues : `chemin-foret`,
+`chemin-desert`, `chemin-neige`, `route-banlieue`.
+
 ### La ville vivante : commerces, immeubles, lieux (`city_life.py`)
 
 Demande du joueur du 2026-12-22 (« rendre la ville cohérente et homogène, rajouter des

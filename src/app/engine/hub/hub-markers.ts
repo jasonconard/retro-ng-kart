@@ -45,6 +45,8 @@ const BEAM_CLEAR = BEAM_RADIUS * 3;
 const ARCH_HALF = 44;
 /** The island's roads' half width (chunks.ts) */
 const ROAD_HALF = 26;
+/** Plus étroit (px), un chemin de maison : jamais la route d'un lieu */
+const PATH_HALF = 12;
 const ARCH_HEIGHT = 58;
 /** The sign's height over a circuit's own arch (px : la Forêt des Champignons, ses
  * branches à 66 px, hub-props.ts CHAMPI.arch.top x 1,5) */
@@ -263,6 +265,10 @@ export class HubMarkers {
     let closest = Number.POSITIVE_INFINITY;
     let fallback: [number, number] = [1, 0];
     for (const [r, road] of info.roads.entries()) {
+      // (a house's path is no road to a site: tools/hub/house_paths.py)
+      if ((info.roadHalves?.[r] ?? ROAD_HALF) < PATH_HALF) {
+        continue;
+      }
       let nearest = 0;
       let distance = Number.POSITIVE_INFINITY;
       road.forEach(([x, y], k) => {
