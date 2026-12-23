@@ -56,6 +56,14 @@ const EDGE_IN = 3.5;
 const LINE = [232, 230, 220] as const;
 const CURB = [206, 203, 195] as const;
 const GUTTER = [56, 57, 64] as const;
+/**
+ * La nuit, le bord d'une route se lit de loin : un liseré clair de NIGHT_RIM px (au
+ * moins un pixel) à la place du liseré sombre de la terre et des pavés, `rim` de lui
+ * au plus ; les lignes de l'asphalte réfléchissantes (× 1 + `paint`)
+ */
+const NIGHT_RIM = 1.6;
+const NIGHT_EDGE = [214, 200, 172] as const;
+const NIGHT = { rim: 0.6, paint: 1.4, dark: 0.12 } as const;
 
 /** `hubRoad` (vec4), 0 sans lui : la couleur du ruban seule */
 export function roadVarying(): V4 {
@@ -95,8 +103,8 @@ function hash(cell: V2, seed: number): F {
 /**
  * La couleur d'une route : `earth` (la terre du biome, les sommets), `plain` (la
  * couleur d'une piste, gardée au revêtement 0), `verge` (le sol du biome), `fine`,
- * `mid`, `small` (trois bruits du sol, lus avant toute branche) ; `on` : dehors (0 : une
- * lumière). Jette les pixels au-delà d'un bord irrégulier : le sol se voit dessous
+ * `mid`, `small` (trois bruits du sol, lus avant toute branche) ; `night` : 0 le jour,
+ * 1 la nuit. Jette les pixels au-delà d'un bord irrégulier : le sol se voit dessous
  */
 export function roadLook(
   plain: V3,
@@ -105,7 +113,8 @@ export function roadLook(
   world: V3,
   fine: V4,
   mid: V4,
-  small: V4
+  small: V4,
+  night: F
 ): V3 {
   const road = roadVarying();
   const across = road.x;
@@ -254,7 +263,13 @@ export function roadLook(
       line(d, LINE_WIDTH, pxD).mul(dashOn),
       line(abs(d.sub(curbAt.sub(EDGE_IN))), EDGE_WIDTH, pxD)
     ).mul(marks);
-    asphalt.assign(mix(asphalt, rgb(LINE), paint.mul(0.92)));
+    asphalt.assign(
+      mix(
+        asphalt,
+        rgb(LINE).mul(night.mul(NIGHT.paint).add(1)),
+        paint.mul(0.92)
+      )
+    );
     const seam = line(
       abs(fract(road.y.div(14)).sub(0.5)).mul(14) as unknown as F,
       0.5,
@@ -281,7 +296,25 @@ export function roadLook(
       .sub(max(tar, step(0.5, loose)))
       .toVar();
     const rim = smoothstep(cut.sub(1.5).sub(foot), cut.sub(1.3), d);
-    col.mulAssign(float(1).sub(rim.mul(bare).mul(0.26)));
+    col.mulAssign(
+      float(1).sub(rim.mul(bare).mul(float(1).sub(night)).mul(0.26))
+    );
+    // (la nuit : son liseré clair, un aplat au bord net, plus large de loin)
+    const wideRim = max(foot.mul(1.5), NIGHT_RIM);
+    const pale = smoothstep(
+      cut.sub(wideRim).sub(foot.mul(0.5)),
+      cut.sub(wideRim).add(foot.mul(0.5)).add(0.15),
+      d
+    )
+      .mul(bare)
+      .mul(night);
+    // (sur la neige et le sable pâle, un liseré sombre : le clair ne s'y verrait pas)
+    const edge = mix(
+      rgb(NIGHT_EDGE),
+      earth.mul(NIGHT.dark),
+      smoothstep(0.6, 0.68, earth.y)
+    );
+    col.assign(mix(col, edge, pale.mul(NIGHT.rim)));
     If(d.greaterThan(cut).and(bare.greaterThan(0.5)), () => {
       Discard();
     });

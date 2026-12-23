@@ -46,6 +46,8 @@ export interface HubPropNodes {
   sway(uniforms: SwayUniforms, trample: boolean): HubLitExtra;
   /** spinMaterial: the spinning part (about the model's y, or upright: z) */
   spin(uniforms: SpinUniforms, upright: boolean): HubLitExtra;
+  /** beamMaterial: les faisceaux, éteints à `reach` de leur axe (unités du modèle) */
+  beam(uniforms: SpinUniforms, reach: number): HubLitExtra;
   /** tintMaterial: the glowing parts tinted by the instance (`hubTint`) */
   tint(): HubLitExtra;
   /** waterfallMaterial: the falls' streaks, no cover */

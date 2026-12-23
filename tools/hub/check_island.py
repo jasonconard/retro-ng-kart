@@ -33,6 +33,8 @@ import numpy as np
 from scipy import ndimage
 
 import house_paths
+import night_marks
+import road_lights
 from arches import arch_faults, in_arches
 from boost_pads import pad_faults
 from platforms import platform_faults
@@ -183,7 +185,9 @@ ON_ROAD_OK = {"lamppost", "ruinlintel", "rockarch", "fence", "torch", "grass", "
               "bridgestone", "bridgewood", "bridgedeck", "birds",
               "parapet", "gallery", "tunnel", "tunnelsection", "cliffgallery",
               "frostvault", "frostrun", "castlewall", "castlekeep", "harbourkit",
-              "harbourtunnel"}
+              "harbourtunnel",
+              # (les bords de piste, plats ; les faisceaux des phares)
+              "raceedge", "lightbeam"}
 #: Props standing on the water by design (the rivers' falls and rapids, the piers,
 #: the wrecks; the birds above it, the fish leaping out of it; the water lilies, the
 #: swamp's wisps; Lava Works' rails crossing its lava canals on their girders; Dédale
@@ -282,10 +286,10 @@ VALLEY_RADII = {"forge": 22, "crucible": 10, "lamppost": 4, "minecart": 5, "rock
 #: bamboo grove's paper lanterns (bamboo_grove.py light), la Mine de cristaux
 #: (crystal_mine.py light), le Labo Toxique (toxic_lab.py light, en tête), Retro City
 #: et la Visite Urbaine refaites (retro_city.py, visite_urbaine.py light), les commerces
-#: de la ville (city_life.py light)...); its
+#: de la ville (city_life.py light), les luminaires des routes (road_lights.py)...); its
 #: index's slots: a
 #: texel's 2 bytes (hub-light.ts)
-GLOW_LIGHTS = 36
+GLOW_LIGHTS = 37
 GLOW_SLOTS = 256
 #: A point's biome byte: no biome (format 2)
 NO_BIOME = 255
@@ -1200,6 +1204,12 @@ def main():
     from visite_urbaine import check as check_urban_race
     report["city race"] = check_city_race(base)[1]
     report["urban-tour race"] = check_urban_race(base)[1]
+    # Les luminaires des routes (road_lights.py) : aucun sur une route, un pont, l'eau, ni
+    # devant une porte
+    more, report["road lights"] = road_lights.check(info, a, props)
+    problems += more
+    more, report["night marks"] = night_marks.check(info, props)
+    problems += more
     # La ville vivante (city_life.py) : ses seize commerces, rien sur une route ni un défi
     from city_life import check as check_city_life
     more, report["city life"] = check_city_life(info, props)

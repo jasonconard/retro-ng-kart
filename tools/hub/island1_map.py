@@ -88,6 +88,9 @@ import crystal_mine
 import alien_mothership
 import city_life
 import house_paths
+import night_marks
+import road_lights
+import street_kit
 import road_surfaces
 import orbital_station
 import city_sidewalks
@@ -1635,10 +1638,17 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               "parisprop",
               # (la ville vivante : les commerces, les immeubles et les voitures garées,
               # les lieux : variantes, city_life.py)
-              "shopprop", "homeprop", "cityprop"]
+              "shopprop", "homeprop", "cityprop",
+              # (les luminaires des routes : lanterne, lanterne de papier, torche, balise
+              # à neige, lampe de chantier : variantes, road_lights.py)
+              "roadlight",
+              # (les bords de piste de nuit de Neon Harbour et de Frost Peak ; les
+              # faisceaux des phares : night_marks.py)
+              "raceedge", "lightbeam"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
-LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",
+LANDMARK_TYPES = ["lightbeam", "colossus", "colossushead", "lighthouse", "alienship",
+                  "cablestation",
                   "cablepylon", "windmill", "caravanserai", "temple", "bridgedeck",
                   "bridgestone", "obelisk", "chalet", "tower", "tower2", "stonearch",
                   "rockarch", "factory", "toxiclab", "launchbase", "galapalace",
@@ -2516,7 +2526,7 @@ def place_glow_forest(fin, names, taken):
     return props, glow, tuple(int(v) for v in (i0, j0, i1 - i0, j1 - j0))
 
 
-def glow_atlas(layers):
+def glow_atlas(layers, over=None):
     """The island's one glow map: its lights (linear RGB, a pixel per cell, each over
     its box in cells; where boxes overlap, the first one's where it shines, the next
     one's where it is dark) laid on the
@@ -2526,7 +2536,8 @@ def glow_atlas(layers):
     lights: per light, its box (map px), and the tiles (their size in map px, the grid's
     columns and rows, the image's columns of slots, per tile row by row its slot):
     the shaders look a point's tile up, then its light (two reads, whatever the
-    number of lights)"""
+    number of lights). `over`: a light over the whole map ADDED to the others' (the
+    roads' lamps, road_lights.py light: their pools run into the places')"""
     layers = [(light, box) for light, box in layers if light is not None]
     if not layers:
         return None, None
@@ -2537,6 +2548,9 @@ def glow_atlas(layers):
         part = canvas[b0:b1, a0:a1]
         dark = ~part.any(axis=2)
         part[dark] = light[b0 - j0:b1 - j0, a0 - i0:a1 - i0][dark]
+    if over is not None:
+        canvas = 1 - (1 - np.clip(canvas, 0, 1)) * (1 - over)
+        layers = layers + [(over, (0, 0, W, H))]
     img = np.clip(np.round((canvas ** (1 / 2.2)) * 255), 0, 255).astype(np.uint8)
     g, t = GLOW_GUTTER, GLOW_TILE
     padded = np.pad(img, ((g, g), (g, g), (0, 0)))
@@ -4442,9 +4456,10 @@ def export(data, out_dir, holes=()):
             n = all_roads.index(pts)
             fin["road_town"][n] = [[0, crystal_mine.length(pts)]]
             fin["road_town_paths"][n] = pts
-    city_sidewalks.write(city_sidewalks.build(
+    street_plan = city_sidewalks.build(
         fin, props, PROP_TYPES, FOOTPRINTS, all_roads, road_halves, road_styles,
-        [toxic_lab.pit()], CELL), out_dir)
+        [toxic_lab.pit()], CELL)
+    city_sidewalks.write(street_plan, out_dir)
     # La ville vivante (city_life.py : ses commerces, ses immeubles et ses lieux à la
     # place des bâtiments génériques, hors des deux quartiers ; en dernier, seuls les
     # décors de la ville changent)
@@ -4486,9 +4501,42 @@ def export(data, out_dir, holes=()):
                                          boss_arenas, HUB_PROP_SCALE))
     print("revêtements : %s ; le sol creusé de %.1f px au plus" % (
         road_surfaces.lengths(all_roads, surfaces), hollow))
+    # L'éclairage des routes (road_lights.py : des luminaires propres à chaque milieu au
+    # bord des routes et des chemins, leur lumière au sol ; en dernier, rien d'autre ne
+    # bouge)
+    lit = np.zeros((H, W))
+    for glow_layer, box in fin["glow_layers"]:
+        if glow_layer is None:
+            continue
+        gi, gj, gw, gh = box
+        a0, b0, a1, b1 = max(gi, 0), max(gj, 0), min(gi + gw, W), min(gj + gh, H)
+        lit[b0:b1, a0:a1] = np.maximum(
+            lit[b0:b1, a0:a1],
+            np.asarray(glow_layer)[b0 - gj:b1 - gj, a0 - gi:a1 - gi].max(axis=2))
+    lights = road_lights.build(
+        fin, hq * HEIGHT_UNIT, attrs, biomes, props, PROP_TYPES, names, all_roads,
+        road_halves, road_styles, surfaces, decks, tunnels,
+        # (ni dans les bâtiments et les fosses des circuits, ni au prélude)
+        [robot_factory.HALL, *gala["halls"], *champi["halls"], toxic_lab.pit(),
+         *mine["halls"], *quarters[1]["halls"], toxic_lab.entrance_box()[:4],
+         crystal_mine.entrance_box()[:4], pre["prelude"]["box"]],
+        lit, CELL, SEED + 2263, street_kit.Streets(street_plan).edge)
+    props = lights["props"]
+    # Les bords de piste illisibles de nuit, les faisceaux des phares (night_marks.py)
+    edges, edge_spots = night_marks.build(CIRCUITS, hq * HEIGHT_UNIT, attrs, props,
+                                          PROP_TYPES, CELL)
+    print("bords de piste : %d" % len(edges))
+    lights["spots"] += edge_spots
+    props = props + edges
+    fin["glow_map"], fin["glow_boxes"] = glow_atlas(
+        fin["glow_layers"], road_lights.light(lights["spots"], (H, W), CELL,
+                                              GLOW_EXPOSURE))
+    print("luminaires des routes : %d (%s)" % (len(lights["spots"]), ", ".join(
+        "%s %d" % c for c in sorted(lights["counts"].items(), key=lambda c: -c[1]))))
     # La mise à l'échelle (world_scale.py, sa table world_scale.json : les personnages,
     # les bêtes et le mobilier trop grands ramenés à leur taille ; rien ne bouge)
     props = world_scale.apply(props, PROP_TYPES)
+    props = props + night_marks.beams(props, PROP_TYPES)
     rcols, rrows = cols // REGION, rows // REGION
     for ry in range(rrows):
         for rx in range(rcols):

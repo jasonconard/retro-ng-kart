@@ -41,6 +41,8 @@ import {
   CRATER_UP,
   DAYLIGHT_COLOR,
   GLOW,
+  HEADLIGHT_FALL,
+  HEADLIGHT_REACH,
   HEADLIGHT_WASH,
   HUB_LOCAL_LIGHTS,
   LAMP,
@@ -266,7 +268,7 @@ export const hubBeam = Fn(([to, dir, normal]: [V3, V2, V3]) => {
   // gives NaN. So the square written out: the GLSL's look on every GPU, any backend)
   const off = d.sub(75).div(32).toVar();
   const hot = smoothstep(0.95, 0.995, c).mul(exp(off.mul(off).negate()));
-  const fall = f(1).div(d.mul(d).mul(0.000_35).add(1));
+  const fall = f(1).div(d.mul(d).mul(HEADLIGHT_FALL).add(1));
   // (grazing: the facet's incidence, the light coming from a little above the lamps)
   const lamp = vec3(to.xy, to.z.sub(5)).toVar();
   const toLamp = lamp.negate().div(max(length(lamp), 1));
@@ -428,7 +430,11 @@ export function buildHubFunctions(u: HubUniformNodes): HubFunctions {
       const to = world.sub(headPos).toVar();
       const ahead = dot(to.xy, headDir.xy);
       const reach = smoothstep(-0.5, 3, ahead)
-        .mul(f(1).sub(smoothstep(150, 220, length(to.xy))))
+        .mul(
+          f(1).sub(
+            smoothstep(HEADLIGHT_REACH[0], HEADLIGHT_REACH[1], length(to.xy))
+          )
+        )
         .mul(f(1).sub(smoothstep(30, 70, abs(to.z))))
         // (not on a ceiling: the underside of a deck, of a vault, over the lamps)
         .mul(

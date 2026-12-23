@@ -168,6 +168,13 @@ export function setHubBiomeCount(count: number) {
  * 1: its grey): the grass a pale green in the beams
  */
 export const HEADLIGHT_WASH = 0.6;
+/**
+ * The headlights' reach (px): full up to the first, nothing past the second; how fast
+ * their light falls with the distance (1 / (1 + k d²)): the next bend read at full
+ * speed (100 px: a second and a bit)
+ */
+export const HEADLIGHT_REACH = [220, 340] as const;
+export const HEADLIGHT_FALL = 0.000_13;
 
 const NO_GLOW = new DataTexture(new Uint8Array(4), 1, 1);
 NO_GLOW.needsUpdate = true;

@@ -212,22 +212,19 @@ describe("hub props: the coast's lighthouses, fishing huts, piers and wrecks", (
     expect(hut?.boundingBox?.max.y).toBeLessThanOrEqual(13);
   });
 
-  it("marks the lighthouse's beam (and only it) as turning, from the lantern", () => {
-    const geometry = propModel("lighthouse");
+  it("fait des faisceaux du phare une pièce à part, brillante, qui tourne", () => {
+    expect(propModel("lighthouse")?.getAttribute("hubSpin")).toBeFalsy();
+    const geometry = propModel("lightbeam");
     const position = geometry?.getAttribute("position");
     const spin = geometry?.getAttribute("hubSpin");
     const color = geometry?.getAttribute("color");
-    let beam = 0;
+    expect(spin?.count).toBeGreaterThan(0);
     for (let i = 0; i < (spin?.count ?? 0); i++) {
-      if (spin?.getX(i) === 1) {
-        beam++;
-        // (bright: red + 2; high up, from the lantern's height)
-        expect(color?.getX(i)).toBeGreaterThan(1.5);
-        expect(position?.getZ(i)).toBeGreaterThan(44);
-      }
+      expect(spin?.getX(i)).toBe(1);
+      // (bright: red + 2; high up, from the lantern's height)
+      expect(color?.getX(i)).toBeGreaterThan(1.5);
+      expect(position?.getZ(i)).toBeGreaterThan(38);
     }
-    expect(beam).toBeGreaterThan(0);
-    expect(beam).toBeLessThan(spin?.count ?? 0);
   });
 
   it("leaves the pier's deck low over the water, its piles down into it", () => {

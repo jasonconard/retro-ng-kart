@@ -6,6 +6,7 @@ import { StreetSet } from "./hub-streets";
 import { TrafficNet } from "./traffic/traffic-net";
 import type { IslandTunnel } from "./hub-tunnels";
 import { CITY_SOLIDS } from "./props/city-shops";
+import { ROAD_LIGHT_SOLIDS } from "./props/road-lights";
 
 /**
  * An island of the hub, as tools/hub/island1_map.py exports it: a grid of points every
@@ -1193,6 +1194,8 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   shopprop: [17, 11],
   homeprop: [17, 11],
   cityprop: [28, 12],
+  // (les luminaires des routes : ROAD_LIGHT_SOLIDS)
+  roadlight: 0.5,
   // (the hint steles by the roads: their plinth, hub-props.ts HINT_STELE)
   hintstele: [5.5, 2.5],
   // (Wukong's bamboo grove: its variants' own, SOLID_VARIANTS, the ruined shrine here)
@@ -1986,6 +1989,7 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
   },
   // (la ville : ses commerces, ses immeubles, ses lieux)
   ...CITY_SOLIDS,
+  roadlight: ROAD_LIGHT_SOLIDS,
   // (Wukong's bamboo grove, hub-props.ts BAMBOO_GROVE: a giant clump's canes, a
   // perch's cane (its root mound brushed by), the ruined shrine's plinth and steps, its
   // rubble's stump and drum; the young shoots and the garlands nothing (overhead), a
