@@ -1,7 +1,7 @@
 import { MeshBasicMaterial, Scene, Vector2 } from "three";
 import { Splashes } from "../world/splash";
 import { hubNodes } from "./hub-node-materials";
-import { WakeRibbon } from "./hub-wake";
+import { WakeRibbon, type WakeSurface } from "./hub-wake";
 
 /**
  * Wading through the hub's shallows (island.ts wadeAt), seen: the kart's sprite cut
@@ -171,9 +171,24 @@ export class WadeWake {
    * A frame: the droplets move; the wake laid behind the kart (its world position on
    * the water's surface z), as strong as it goes fast and deep (none out of the water)
    */
-  update(dt: number, x: number, y: number, z: number, depth: number) {
+  update(
+    dt: number,
+    x: number,
+    y: number,
+    z: number,
+    depth: number,
+    surface: WakeSurface | null = null
+  ) {
     this.splashes.update(dt);
-    this.wake.update(dt, x, y, z, depth > 0 ? this.strength : 0, depth > 0);
+    this.wake.update(
+      dt,
+      x,
+      y,
+      z,
+      depth > 0 ? this.strength : 0,
+      depth > 0,
+      surface
+    );
   }
 
   dispose() {

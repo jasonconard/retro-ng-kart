@@ -56,3 +56,24 @@ export function seaCurrent(
 ): { x: number; y: number } {
   return { x: axisCurrent(x, width), y: axisCurrent(y, height) };
 }
+
+// ---- Les vagues sous le kart (la mer, HubWater.rideHeight) ----
+
+/**
+ * À flot, il quitte la vague quand sa montée faiblit d'au moins autant en un tick (px
+ * par tick, chaque tick) : juste avant la crête, encore lancé (à terre : TAKE_OFF_GAP)
+ */
+export const CREST_BREAK = 0.008;
+/** Il ne décolle que s'il montait au moins si vite (px par tick) : pas au calme */
+export const CREST_RISE = 0.2;
+/** La crête le lance : sa vitesse de montée multipliée d'autant (MAX_RISE au plus) */
+export const CREST_LAUNCH = 1.3;
+/** L'inclinaison montrée : la pente de l'eau un peu forcée, et sa limite (rad) */
+const TILT_GAIN = 1.4;
+const TILT_MAX = 0.5;
+
+/** L'inclinaison d'un kart sur une pente d'eau (hauteur / distance), en radians */
+export function waveTilt(slope: number): number {
+  const tilt = Math.atan(slope) * TILT_GAIN;
+  return Math.max(-TILT_MAX, Math.min(TILT_MAX, tilt));
+}

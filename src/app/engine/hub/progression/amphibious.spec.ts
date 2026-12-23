@@ -1,4 +1,10 @@
-import { CURRENT_REACH, FLOAT_DEPTH, floatsOn, seaCurrent } from "./amphibious";
+import {
+  CURRENT_REACH,
+  FLOAT_DEPTH,
+  floatsOn,
+  seaCurrent,
+  waveTilt,
+} from "./amphibious";
 
 describe("amphibious kart", () => {
   it("floats only with the ability, on the water, on the ground", () => {
@@ -25,5 +31,12 @@ describe("amphibious kart", () => {
     const near = seaCurrent(CURRENT_REACH * 0.8, 5000, 10_000, 10_000).x;
     expect(near).toBeGreaterThan(0);
     expect(near).toBeLessThan(0.2);
+  });
+
+  it("tilts with the wave's slope, within a limit", () => {
+    expect(waveTilt(0)).toBe(0);
+    expect(waveTilt(0.2)).toBeGreaterThan(0.2);
+    expect(waveTilt(-0.2)).toBeCloseTo(-waveTilt(0.2));
+    expect(waveTilt(50)).toBeLessThanOrEqual(0.5);
   });
 });

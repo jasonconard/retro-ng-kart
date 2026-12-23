@@ -337,7 +337,12 @@ import { themeNpcs } from "./challenges/hub-theme-courses";
 import { schoolNpcs } from "./school/hub-school";
 import { villageNpcs } from "./village/hub-village";
 import { AbilityService } from "./progression/ability.service";
-import { FLOAT_INFLATE, floatsOn, seaCurrent } from "./progression/amphibious";
+import {
+  FLOAT_INFLATE,
+  floatsOn,
+  seaCurrent,
+  waveTilt,
+} from "./progression/amphibious";
 import { COURSE_NEEDS } from "./progression/abilities";
 import type { ChallengeMarks } from "./challenges/challenge.service";
 import {
@@ -629,6 +634,9 @@ const WADE_SINK_SMOOTHING = 120;
 const SEA_DROP_SMOOTHING = 80;
 /** ...the waves calmed around it (hub-water.ts WAVE_CALM) this fast (ms) */
 const SEA_CALM_SMOOTHING = 400;
+/** The kart's tilt on the waves (ms), the camera's rise and fall with them (ms) */
+const WAVE_TILT_SMOOTHING = 110;
+const WAVE_CAMERA_SMOOTHING = 380;
 /** A site's name shows within this distance (map px) */
 export const SITE_RANGE = 420;
 /** Out of a boss's arena's middle by this much (px): its fight can be called again */
@@ -2088,6 +2096,7 @@ export class HubService implements HubDebugHost {
     this.audio.stopSound(SoundKey.drift);
     this.controls.setRacing(false);
     this.racerService.terrain = null;
+    this.racerService.ride = null;
     this.racerService.obstacle = null;
     this.racerService.course = null;
     this.terrain = null;
@@ -2613,9 +2622,11 @@ export class HubService implements HubDebugHost {
   private tick(now: number) {
     const player = this.player;
     this.ticks++;
+    this.water?.tick(1 / 60);
     if (this.race) {
       // (in a race, an arena, a boss's: only if its course lends it, to all)
       player.floats = this.abilities.set.lent.has("amphibie");
+      this.racerService.ride = player.floats ? this.rideSea : null;
       this.raceTick(this.race, now);
       return;
     }
@@ -2675,6 +2686,7 @@ export class HubService implements HubDebugHost {
     const terrain = this.terrain;
     terrain.overlay = walls?.overlay ?? null;
     player.floats = this.mayFloat();
+    this.racerService.ride = player.floats ? this.rideSea : null;
     this.applyActions(player, actions);
     this.seaDrift(player);
     // (at an anti-gravity wall's top: slid back down, along the edge, not perched)
@@ -3357,6 +3369,55 @@ export class HubService implements HubDebugHost {
     );
   }
 
+  /** The sea's surface, its waves, for the floating karts (RacerService.ride) */
+  private readonly rideSea = (x: number, y: number, ground: number): number =>
+    this.water && this.terrain?.isSea(x, y)
+      ? this.water.rideHeight(x, y)
+      : ground;
+
+  /** The same at a world point (y north), for the wake left behind it */
+  private readonly wakeOnSea = (x: number, y: number, z: number): number =>
+    this.rideSea(x, -y, z);
+
+  /** The kart's tilt on the waves as shown (rad): nose up, its left side up */
+  private wavePitch = 0;
+  private waveRoll = 0;
+
+  /**
+   * On the waves: tilted along their slope; in the air off a crest, its nose along its
+   * flight. Smoothed; level on land
+   */
+  private tiltOnWaves(
+    player: Racer,
+    x: number,
+    y: number,
+    atSea: boolean,
+    delta: number
+  ) {
+    let pitch = 0;
+    let roll = 0;
+    if (player.floats && atSea) {
+      if (player.airborne) {
+        pitch = waveTilt(player.vz / Math.max(0.5, Math.abs(player.speed)));
+      } else {
+        const angle = degToRad(player.rotation);
+        // (map: ahead (sin, cos), its left (cos, -sin))
+        const ax = Math.sin(angle);
+        const ay = Math.cos(angle);
+        const at = (along: number, left: number) =>
+          this.racerService.heightAt(
+            x + ax * along + ay * left,
+            y + ay * along - ax * left
+          );
+        pitch = waveTilt((at(4, 0) - at(-4, 0)) / 8);
+        roll = waveTilt((at(0, 3) - at(0, -3)) / 6);
+      }
+    }
+    const k = 1 - Math.exp(-delta / WAVE_TILT_SMOOTHING);
+    this.wavePitch += (pitch - this.wavePitch) * k;
+    this.waveRoll += (roll - this.waveRoll) * k;
+  }
+
   /** Out at sea near the map's edge: the current brings the kart back to the island */
   private seaDrift(player: Racer) {
     const info = this.island?.info;
@@ -3423,7 +3484,14 @@ export class HubService implements HubDebugHost {
         dryLine(line);
       }
     }
-    this.wake?.update(Math.min(0.1, delta / 1000), x, -y, ground, this.wade);
+    this.wake?.update(
+      Math.min(0.1, delta / 1000),
+      x,
+      -y,
+      ground,
+      this.wade,
+      this.player.floats ? this.wakeOnSea : null
+    );
   }
 
   /**
@@ -4198,11 +4266,14 @@ export class HubService implements HubDebugHost {
     // its waves, so it sinks into it as into a river)
     const atSea = !this.shoreCarry && terrain.isSea(x, y);
     this.seaCalm +=
-      ((atSea ? 1 : 0) - this.seaCalm) *
+      ((atSea && !player.floats ? 1 : 0) - this.seaCalm) *
       (1 - Math.exp(-delta / SEA_CALM_SMOOTHING));
     this.water?.calm(x, y, this.seaCalm);
+    // (the amphibious kart rides the waves: its own height is their surface)
+    const onWaves = atSea && player.floats;
+    this.tiltOnWaves(player, x, y, atSea, delta);
     const seaDrop =
-      atSea && !player.airborne
+      atSea && !player.airborne && !player.floats
         ? Math.max(
             0,
             terrain.heightAt(x, y) -
@@ -4322,6 +4393,8 @@ export class HubService implements HubDebugHost {
         lift: party?.lift ?? 0,
         arm: party?.arm ?? 0,
         float: this.floatShown,
+        pitch: this.wavePitch,
+        roll: this.waveRoll,
       }
     );
 
@@ -4332,7 +4405,11 @@ export class HubService implements HubDebugHost {
       ? ground
       : this.cameraGround +
         (ground - this.cameraGround) *
-          (1 - Math.exp(-delta / CAMERA_GROUND_SMOOTHING));
+          (1 -
+            Math.exp(
+              -delta /
+                (onWaves ? WAVE_CAMERA_SMOOTHING : CAMERA_GROUND_SMOOTHING)
+            ));
     // (the ground ahead as the kart will come to it: up a deck's slope too, not the
     // island under it, hub-tunnels.ts heightToward; up to a brink only, a jump's
     // lip over the void read as the road's end, not as a dive to the lava)
@@ -4345,9 +4422,10 @@ export class HubService implements HubDebugHost {
       CAMERA_EDGE_DROP
     );
     // (the slope of the road: a kerb climbed does not nod the camera)
+    // (nor does the swell)
     const pitch = cameraSlopePitch(
       ground - player.curb,
-      ahead,
+      onWaves ? ground - player.curb : ahead,
       player.airborne
     );
     this.cameraPitch +=
@@ -4423,7 +4501,12 @@ export class HubService implements HubDebugHost {
             ground,
             camera.position.x,
             -camera.position.y
-          ) + CAMERA_GROUND_CLEARANCE
+          ) + CAMERA_GROUND_CLEARANCE,
+          // (never under a wave rolling up behind the kart)
+          onWaves
+            ? this.rideSea(camera.position.x, -camera.position.y, -Infinity) +
+                CAMERA_GROUND_CLEARANCE
+            : -Infinity
         ) + lift;
       target.set(
         obj.position.x + CAMERA_FOCUS * cos * view,

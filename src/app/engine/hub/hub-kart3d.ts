@@ -187,6 +187,9 @@ export class HubKart3d {
       arm?: number;
       /** The amphibious kart's floats (0 folded … 1 inflated) */
       float?: number;
+      /** Tilted on a wave (rad): nose up, its left side up */
+      pitch?: number;
+      roll?: number;
     } = {}
   ) {
     if (!this.kart) {
@@ -203,7 +206,9 @@ export class HubKart3d {
     );
     this.root.rotation.set(0, 0, angle + Math.PI / 2 + (turn * Math.PI) / 180);
     // (round its axle: the model's width is its x)
-    this.upright.rotation.x = Math.PI / 2 + (more.flip ?? 0);
+    this.upright.rotation.x =
+      Math.PI / 2 + (more.flip ?? 0) - (more.pitch ?? 0);
+    this.upright.rotation.z = more.roll ?? 0;
     this.kart.update(
       dt,
       {

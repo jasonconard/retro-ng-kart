@@ -1,4 +1,7 @@
 import {
+  CREST_BREAK,
+  CREST_LAUNCH,
+  CREST_RISE,
   FLOAT_GRIP,
   FLOAT_GROUND,
   FLOAT_SUNK,
@@ -254,6 +257,17 @@ export class RacerService {
 
   /** The ground the karts drive on (the city's sidewalks: `curbAt`, over it) */
   public heightAt(x: number, y: number): number {
+    const ground = this.groundHeightAt(x, y);
+    return this.ride ? this.ride(x, y, ground) : ground;
+  }
+
+  /**
+   * What the floating karts ride out at sea (the hub's: its waves' surface, given the
+   * ground's height there), null: nobody floats, the ground as it is
+   */
+  public ride: ((x: number, y: number, ground: number) => number) | null = null;
+
+  private groundHeightAt(x: number, y: number): number {
     const terrain = this.terrain;
     return terrain
       ? (terrain.rideAt?.(x, y) ?? terrain.heightAt(x, y))
@@ -649,10 +663,18 @@ export class RacerService {
     const follow = ground - racer.h;
     const freeFall = Math.min(racer.vz, MAX_RISE) - GRAVITY;
     // (the ground must go down: a slope that just ends keeps the kart on it)
-    if (follow < freeFall - TAKE_OFF_GAP && follow < -TAKE_OFF_GAP) {
+    // (afloat: thrown up by a wave's crest it was climbing fast, amphibious.ts)
+    const crest =
+      this.ride !== null &&
+      racer.vz > CREST_RISE &&
+      follow < racer.vz - CREST_BREAK &&
+      this.afloat(racer);
+    if (crest || (follow < freeFall - TAKE_OFF_GAP && follow < -TAKE_OFF_GAP)) {
       racer.airborne = true;
       racer.airTicks = 0;
-      racer.vz = freeFall;
+      racer.vz = crest
+        ? Math.min(MAX_RISE, racer.vz * CREST_LAUNCH) - GRAVITY
+        : freeFall;
       racer.h += racer.vz;
       return "takeOff";
     }

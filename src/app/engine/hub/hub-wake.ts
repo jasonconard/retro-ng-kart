@@ -171,6 +171,8 @@ const ARM_DRIFT = 2.5;
 const ARM_MAX = 22;
 /** Over the water (px) */
 const WAKE_LIFT = 0.1;
+/** Over the sea's waves (px): their facets cut a little over their curves */
+const WAVE_LIFT = 0.5;
 /** The wake fades out from this distance behind the kart to the next (px) */
 const FADE_FROM = 28;
 const FADE_TO = 70;
@@ -178,6 +180,12 @@ const FADE_TO = 70;
 const LINE = 7;
 /** The wake's pixel-art cells per px (a world px) */
 export const WAKE_PIXELS = 4;
+
+/**
+ * The water's height now at a world point, for a wake laid on waves (they roll on under
+ * it: each edge follows them), `z` the one it was laid at (kept off the sea)
+ */
+export type WakeSurface = (x: number, y: number, z: number) => number;
 
 /**
  * The wake drawn: the trail's points (and the kart, its tip) as one ribbon, rewritten
@@ -247,7 +255,8 @@ export class WakeRibbon {
     y: number,
     z: number,
     strength: number,
-    wading: boolean
+    wading: boolean,
+    surface: WakeSurface | null = null
   ) {
     this.time += dt;
     const trail = this.trail;
@@ -335,7 +344,9 @@ export class WakeRibbon {
         // (its right: the direction turned a quarter, z up)
         pos[v * 3] = line[k] + ty * half * sign;
         pos[v * 3 + 1] = line[k + 1] - tx * half * sign;
-        pos[v * 3 + 2] = line[k + 2] + WAKE_LIFT;
+        pos[v * 3 + 2] = surface
+          ? surface(pos[v * 3], pos[v * 3 + 1], line[k + 2]) + WAVE_LIFT
+          : line[k + 2] + WAKE_LIFT;
         wake[v * 4] = sign;
         wake[v * 4 + 1] = line[k + 3];
         wake[v * 4 + 2] = fade;

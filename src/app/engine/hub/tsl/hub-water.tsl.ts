@@ -199,7 +199,8 @@ function waterWaves(p: V2, t: F, d0: V2): F {
 function waterWaved(inputs: WaterInputs): { position: V3; crest: F } {
   const T = WATER_TSL.tones;
   const { wind } = hubTsl().uniforms;
-  const windDir = wind.uWindDir as V2;
+  // (the swell's own direction, never turning: hub-water.ts SWELL_DIR)
+  const swell = vec2(T.swell[0], T.swell[1]) as unknown as V2;
   const world = modelWorldMatrix.mul(vec4(positionGeometry, 1))
     .xyz as unknown as V3;
   const depth = smoothstep(10, 140, waterShore(inputs, world.xy));
@@ -227,7 +228,7 @@ function waterWaved(inputs: WaterInputs): { position: V3; crest: F } {
     .mul(fade)
     .mul(calm)
     .toVar();
-  const h = waterWaves(world.xy, inputs.time, windDir).toVar();
+  const h = waterWaves(world.xy, inputs.time, swell).toVar();
   // (only under the sea's level: never through a lake or a river near sea level;
   // sunk far below over the pit dug below it, the toxic lab's: its triangles down
   // there under its floor, those across its side steep under its rim, no discard)
@@ -315,6 +316,35 @@ function waterColor(
         wStyle
       )
     );
+    // The swell's relief: flat tones by the waves' height, soft-edged, broken a little
+    if (options.waves) {
+      const wNear = float(1).sub(
+        smoothstep(
+          T.swellFar[0],
+          T.swellFar[1],
+          distance(wP, cameraPosition.xy)
+        )
+      );
+      const wH = crest.add(waterNoise(wP.mul(0.06)).sub(0.5).mul(0.16)).toVar();
+      const wBand = (at: number) => smoothstep(at - 0.04, at + 0.04, wH);
+      const wLow = float(1).sub(wBand(T.swellLow[0]));
+      const wGain = wNear
+        .mul(min(uniforms.wind.uWindStrength.mul(0.6).add(0.55), 1.2))
+        // (calmed round a kart: level there, its crest passed on as 0)
+        .mul(step(0.0001, abs(crest)))
+        .toVar();
+      wCol.mulAssign(float(1).sub(wLow.mul(T.swellLow[1]).mul(wGain)));
+      wCol.assign(
+        mix(
+          wCol,
+          v3(S.lagoon),
+          wBand(T.swellHigh[0])
+            .mul(T.swellHigh[1])
+            .add(wBand(T.swellTop[0]).mul(T.swellTop[1]))
+            .mul(wGain)
+        )
+      );
+    }
     // (a lake of another tint: inside its box)
     const wMap = vec2(wP.x, wP.y.negate()).toVar() as unknown as V2;
     const wTintGlow = vec3(0).toVar();
@@ -494,11 +524,26 @@ function waterColor(
       .mul(wStyle);
     // Foam on the waves' crests
     // (le style : plus rare, les traits à côté)
-    const wCrestAt = mix(float(0.62), float(S.crest), wStyle);
+    const wGale = min(uniforms.wind.uWindStrength, 1.4).mul(T.swellFoam);
+    const wCrestAt = mix(float(0.62), float(S.crest), wStyle).sub(wGale);
     const wCrest = smoothstep(
       wCrestAt,
-      mix(float(0.66), float(S.crest + 0.04), wStyle),
+      mix(float(0.66), float(S.crest + 0.04), wStyle).sub(wGale),
       crest.add(waterNoise(wP.mul(0.04)).sub(0.5).mul(0.3))
+    ).mul(
+      // (in lace, never a white sheet: thin threads, a noise's contour line, wider
+      // the nearer the crest)
+      float(1).sub(
+        smoothstep(
+          0.7,
+          1,
+          abs(
+            waterNoise(wP.mul(0.16).add(wT.mul(0.12)))
+              .add(waterNoise(wP.mul(0.45)).mul(0.25))
+              .sub(0.62)
+          ).div(max(crest.sub(wCrestAt), 0).mul(0.22).add(0.035))
+        )
+      )
     );
     const wAll = max(
       max(wFoam, wRing),

@@ -1,3 +1,4 @@
+import { SWELL_DIR, seaWaveDrop } from "../hub/hub-water";
 import { FLOAT_SUNK } from "../hub/progression/amphibious";
 import { TestBed } from "@angular/core/testing";
 import {
@@ -212,6 +213,56 @@ describe("RacerService", () => {
       }
       expect(drowned).toBe(true);
       expect(lastHop).toBeLessThanOrEqual(JUMP_SUNK_MAX);
+    });
+  });
+
+  describe("riding the waves", () => {
+    /** A minute at its speed afloat across the sea's swell at a wind's strength: its flights' lengths */
+    const cross = (wind: number, heading: number): number[] => {
+      service.terrain = {
+        ground: () => 1,
+        heightAt: () => 0,
+        gripAt: () => 1,
+        isWater: () => true,
+        waterDepth: () => 2,
+      };
+      let time = 0;
+      service.ride = (x, y) =>
+        -seaWaveDrop(x, y, 400, time, SWELL_DIR[0], SWELL_DIR[1], wind);
+      const kart = racer(3);
+      kart.floats = true;
+      kart.x = 0;
+      kart.y = 0;
+      kart.h = Number.NaN;
+      const flights: number[] = [];
+      for (let k = 0; k < 3600; k++) {
+        time += 1 / 60;
+        kart.x += Math.cos(heading) * 1.2;
+        kart.y += Math.sin(heading) * 1.2;
+        // (its first second aside: set down still on the side of a wave)
+        if (service.updateHeight(kart) === "landing" && k > 60) {
+          flights.push(kart.airTicks);
+        }
+      }
+      return flights;
+    };
+    /** Straight into the swell (map: its y the world's, turned over) */
+    const FACING = Math.atan2(SWELL_DIR[1], -SWELL_DIR[0]);
+
+    afterEach(() => {
+      service.terrain = null;
+      service.ride = null;
+    });
+
+    it("stays on a calm sea", () => {
+      expect(cross(0.2, FACING)).toEqual([]);
+    });
+
+    it("is thrown up by a storm's crests, facing them", () => {
+      const flights = cross(1.6, FACING);
+      expect(flights.length).toBeGreaterThan(5);
+      expect(Math.max(...flights)).toBeGreaterThan(20);
+      expect(Math.max(...flights)).toBeLessThan(150);
     });
   });
 

@@ -3,6 +3,7 @@ import {
   FAR_WATER,
   HubWater,
   WATER_TINTS,
+  gridLines,
   passageBox,
   seaWaveDrop,
   setWaterTints,
@@ -77,6 +78,22 @@ describe("hub water: the sea's surface under the kart", () => {
       seaWaveDrop(100, 200, 400, 3, 1, 0, 1) / 2,
       5
     );
+  });
+});
+
+describe("hub water: the waves' grid", () => {
+  it("is finer round its middle, keeping its cells' lines and its size", () => {
+    const plain = gridLines(40, 48);
+    const fine = gridLines(40, 48, true);
+    expect(plain.length).toBe(41);
+    expect(fine[0]).toBe(plain[0]);
+    expect(fine.at(-1)).toBe(plain.at(-1));
+    for (const line of plain) {
+      expect(fine.some((l) => Math.abs(l - line) < 1e-6)).toBe(true);
+    }
+    const gaps = fine.slice(1).map((l, k) => l - fine[k]);
+    expect(Math.min(...gaps)).toBeCloseTo(16);
+    expect(gaps.every((gap) => gap > 0 && gap <= 48.001)).toBe(true);
   });
 });
 
