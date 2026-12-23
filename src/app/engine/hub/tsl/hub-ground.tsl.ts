@@ -275,9 +275,17 @@ function bareSlopes(
     .add(1);
   const grown = mix(col, vec3(...SLOPE_GRASS), grass.mul(0.5));
   const fallen = mix(grown, vec3(...SLOPE_SCREE).mul(stones), scree.mul(0.7));
+  // (le névé : troué de pierres, des creux bleutés tassés par le vent)
+  const holes = smoothstep(0.6, 0.62, fine.z.mul(0.65).add(mid.y.mul(0.35)));
+  const packed = float(1).sub(
+    smoothstep(0.5, 0.53, fine.x.mul(0.6).add(mid.w.mul(0.4))).mul(0.12)
+  );
+  const frozen = vec3(...SLOPE_SNOW).mul(
+    vec3(packed.mul(packed), packed, packed.add(1).mul(0.5))
+  );
   return mix(
     col,
-    mix(fallen, vec3(...SLOPE_SNOW), snow),
+    mix(fallen, frozen, snow.mul(float(1).sub(holes))),
     amount
   ) as unknown as V3;
 }

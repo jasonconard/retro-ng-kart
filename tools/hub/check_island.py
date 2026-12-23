@@ -239,7 +239,9 @@ WET_VARIANTS = {"valhallaprop": 64 | 128 | 256,
                 "champiprop": 512 | 1024}
 #: (`valhallaprop` 1, 2, 4, 8, 16: Valhalla's crater's low walls, braziers, dragon
 #: posts and banners at its track's edge, valhalla_decor.py; 128: its bridges' spans)
-ON_ROAD_VARIANTS = {"potageprop": 8 | 16 | 32,
+ON_ROAD_VARIANTS = {
+    # (les luminaires des ponts, sur leurs garde-corps : road_lights.py check)
+    "roadlight": 31, "potageprop": 8 | 16 | 32,
                     # (le palais de la Soirée de Gala : ses portes, son toit, ses
                     # verrières, ses lustres et ses guirlandes au-dessus de la piste,
                     # gala_palace.py)
