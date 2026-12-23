@@ -220,8 +220,10 @@ def _warm(color):
 #: Walls: the circuit's types laid as sections of a hub type along their points ->
 #: (hub type, its variant, a section's length: model units)
 WALL_TYPES = {"dojo-wall": ("dojowall", 1, 24), "dojo-bamboo": ("dojowall", 4, 16)}
-#: Fences: the circuit's types laid as sections of the hub's "fence" along their points
-FENCE_TYPES = {"fence", "ice-boards"}
+#: Fences: the circuit's types laid along their points as sections (FENCE_SECTION) of
+#: the hub's types: a wooden fence; the rink's boards, thicker for the karts than they
+#: look, so that none drives its body into them
+FENCE_TYPES = {"fence": "fence", "ice-boards": "rinkboard"}
 #: sprite -> (hub type, hub scale %[, its variant])
 SPRITE_TYPES = {"fern": ("fern", 70), "hibiscus": ("flowers", 90),
                 "bamboo": ("bamboo", 70), "tiki": ("tiki", 67), "lantern": ("torch", 67),
@@ -299,8 +301,9 @@ CIRCUITS = [
         # turned (x0, y0, x1, y1)
         "erase_red": [(372, 200, 396, 568)],
         # (its Bataille played on the island, under a dome on its glacier's crest, the
-        # walls' top: arena_battles.py)
-        "island_battle": {"dome_radius": 380},
+        # walls' top: arena_battles.py; its respawn ring inside its boards, 179 px from
+        # its middle at the nearest: on them, a kart put back stood in the fence)
+        "island_battle": {"dome_radius": 380, "ring": 0.55},
     },
     {
         # Dojo Sakura: its walled temple courtyard in the sakura hills, between the
@@ -3003,7 +3006,7 @@ def _props(spec, meta, size, prop_types):
                 # (the section along the model's x: the engine turns it about z, the
                 # map's y going down)
                 rot = math.degrees(math.atan2(-(by - ay), bx - ax))
-                put("fence", (ax + bx) / 2, (ay + by) / 2,
+                put(FENCE_TYPES[kind], (ax + bx) / 2, (ay + by) / 2,
                     unit * s * length / FENCE_SECTION, rot)
             continue
         if kind in WALL_TYPES:

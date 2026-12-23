@@ -1635,7 +1635,9 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               "parisprop",
               # (la ville vivante : les commerces, les immeubles et les voitures garées,
               # les lieux : variantes, city_life.py)
-              "shopprop", "homeprop", "cityprop"]
+              "shopprop", "homeprop", "cityprop",
+              # (les balustrades de la Patinoire Glacier, circuits.py)
+              "rinkboard"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["colossus", "colossushead", "lighthouse", "alienship", "cablestation",

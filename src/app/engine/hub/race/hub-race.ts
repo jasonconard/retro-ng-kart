@@ -904,14 +904,19 @@ export class HubRace {
     };
     racer.ai = this.autopilot;
     try {
-      return getAiActions(
-        racer,
-        this.lineOf(racer, now),
-        topSpeed(racer) * AUTOPILOT_PACE
-      );
+      return this.autopilotWay(racer, now);
     } finally {
       racer.ai = null;
     }
+  }
+
+  /** Where the autopilot drives: along the racing line (a battle: HubBattle's own) */
+  protected autopilotWay(racer: Racer, now: number): Actions {
+    return getAiActions(
+      racer,
+      this.lineOf(racer, now),
+      topSpeed(racer) * AUTOPILOT_PACE
+    );
   }
 
   /**

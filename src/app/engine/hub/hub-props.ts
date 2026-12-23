@@ -1309,6 +1309,41 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   hut: (b) => b.add({ type: "hut", x: 0, y: 0 }),
   torch: (b) => b.add({ type: "torch", x: 0, y: 0 }),
   /**
+   * A section of the ice rink's boards, 16 long along x (laid as the fence's): white
+   * panels, a yellow kick plate, a red hand rail, a red post at its start, a low bank
+   * of scraped snow either side (no ends:
+   * the next section's there)
+   */
+  rinkboard: (b) => {
+    const band = (y: number, z0: number, z1: number, color: string) => {
+      for (const s of [1, -1]) {
+        quad(
+          b,
+          [-8.1 * s, -y * s, z0],
+          [8.1 * s, -y * s, z0],
+          [8.1 * s, -y * s, z1],
+          [-8.1 * s, -y * s, z1],
+          color
+        );
+      }
+    };
+    // (the snow scraped off the ice, banked against them: where the kart slides along)
+    for (const s of [1, -1]) {
+      quad(
+        b,
+        [-8.1 * s, -5 * s, -0.6],
+        [8.1 * s, -5 * s, -0.6],
+        [8.1 * s, -0.8 * s, 1.5],
+        [-8.1 * s, -0.8 * s, 1.5],
+        "#eaf3fb"
+      );
+    }
+    band(0.9, -1, 2.4, "#f0c030");
+    band(0.7, 2.4, 6.6, "#f4f7fb");
+    b.box([0, 0, 6.6], 16.2, 2, 0.8, 0, "#d8343a");
+    b.box([-8, 0, -1], 1.6, 2.4, 9, 0, "#c42c34");
+  },
+  /**
    * A fence's section, 16 long along x (the props turned and stretched along it): a
    * post at each end, two rails between them (LowPolyBuilder's fence, its rails
    * square to the eye — flat faces front, top and back, no edge along their middle:
@@ -24837,6 +24872,7 @@ export const SILHOUETTE_ONLY: ReadonlySet<string> = new Set<string>([
   // (the fences: their posts' corners and rails a line each; their silhouettes kept
   // against the ground and each other)
   "fence",
+  "rinkboard",
   // (the dead trees' bare limbs, the swamp trees' roots: each a line)
   "deadtree",
   "swamptree",

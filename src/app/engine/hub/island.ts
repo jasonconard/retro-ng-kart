@@ -970,6 +970,9 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   hut: [9, 9],
   tiki: 2.5,
   fence: [8, 1],
+  // (les balustrades de la patinoire, leur bourrelet de neige compris : le kart glisse
+  // le long sans que son corps entre dans les panneaux)
+  rinkboard: [8, 5],
   // (the desert's ruins)
   ruincolumn: 3.5,
   ruinbroken: 3.5,
