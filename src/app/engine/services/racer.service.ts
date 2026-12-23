@@ -1,3 +1,9 @@
+import {
+  FLOAT_GRIP,
+  FLOAT_GROUND,
+  FLOAT_SUNK,
+  floatsOn,
+} from "../hub/progression/amphibious";
 import { Injectable, inject } from "@angular/core";
 import { CircuitService } from "./circuit.service";
 import { TerrainProvider } from "../terrain/terrain-provider";
@@ -232,6 +238,14 @@ export class RacerService {
       : this.circuitService.getGroundValue(x, y);
   }
 
+  /** Carried by the water there (the amphibious kart, its floats out) */
+  public afloat(racer: Racer): boolean {
+    return (
+      racer.floats &&
+      floatsOn(racer, this.terrain?.waterDepth?.(racer.x, racer.y) ?? 0)
+    );
+  }
+
   private isWater(x: number, y: number): boolean {
     return this.terrain
       ? this.terrain.isWater(x, y)
@@ -358,6 +372,9 @@ export class RacerService {
     if (racer.ground <= WALL && this.terrain?.groundUnderProps) {
       racer.ground = this.terrain.groundUnderProps(racer.x, racer.y);
     }
+    if (racer.ground > WALL && this.afloat(racer)) {
+      racer.ground = Math.max(racer.ground, FLOAT_GROUND);
+    }
     racer.accelerationLevel = this.slopePull(
       racer,
       this.driverService.getCarCurrentAccelerationLevel(moveAction, racer)
@@ -378,7 +395,10 @@ export class RacerService {
     }
     const depth = racer.airborne
       ? 0
-      : (this.terrain?.waterDepth?.(racer.x, racer.y) ?? 0);
+      : Math.min(
+          this.terrain?.waterDepth?.(racer.x, racer.y) ?? 0,
+          racer.floats ? FLOAT_SUNK : Infinity
+        );
     if (depth > racer.sunk) {
       const fast = Math.min(
         1,
@@ -742,7 +762,9 @@ export class RacerService {
   public getGrip(racer: Racer): number {
     const weatherGrip = this.terrain
       ? (this.terrain.grip ?? 1) *
-        (this.terrain.gripAt?.(racer.x, racer.y) ?? 1)
+        (this.afloat(racer)
+          ? FLOAT_GRIP
+          : (this.terrain.gripAt?.(racer.x, racer.y) ?? 1))
       : (this.circuitService.weather?.grip ?? 1) *
         this.circuitService.gripAt(racer.x, racer.y);
     if (weatherGrip >= 1) {

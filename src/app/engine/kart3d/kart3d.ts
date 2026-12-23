@@ -14,10 +14,12 @@
  */
 import {
   AdditiveBlending,
+  BoxGeometry,
   Bone,
   CanvasTexture,
   Color,
   ConeGeometry,
+  CylinderGeometry,
   DataTexture,
   Euler,
   Group,
@@ -568,6 +570,103 @@ const additive = (color: string, opacity = 1, map: Texture | null = null) =>
     depthWrite: false,
   });
 
+// ---- the floats (the amphibious kart: hub/progression/amphibious.ts) ----
+
+const FLOAT_YELLOW = "#ffc12e";
+const FLOAT_DARK = "#3a3f4a";
+/** A float's sides (low poly) */
+const FLOAT_SIDES = 8;
+
+/**
+ * Two inflated floats along the vehicle's sides, sized from its footprint: a yellow
+ * tube with pointed ends, two dark straps to the body. Each a group whose scale
+ * inflates it (setFloats); merged by colour (kart3d-merge.ts), hidden folded
+ */
+function buildFloats(foot: { w: number; l: number }): Group {
+  const cloth = ramps().cloth;
+  const yellow = new MeshToonMaterial({
+    name: "float",
+    color: FLOAT_YELLOW,
+    gradientMap: cloth,
+  });
+  const dark = new MeshToonMaterial({
+    name: "float-strap",
+    color: FLOAT_DARK,
+    gradientMap: cloth,
+  });
+  const floats = new Group();
+  const r = foot.w * 0.15;
+  const tube = foot.l * 0.78;
+  const tip = foot.l * 0.2;
+  for (const side of [-1, 1]) {
+    const float = new Group();
+    float.position.set(side * (foot.w * 0.5 + r * 0.7), r * 0.75, 0);
+    const add = (
+      geometry: BoxGeometry | CylinderGeometry,
+      material: MeshToonMaterial,
+      x: number,
+      y: number,
+      z: number,
+      turn: number
+    ) => {
+      const mesh = new Mesh(geometry, material);
+      mesh.position.set(x, y, z);
+      mesh.rotation.x = turn;
+      mesh.castShadow = true;
+      float.add(mesh);
+    };
+    const lying = Math.PI / 2;
+    add(new CylinderGeometry(r, r, tube, FLOAT_SIDES), yellow, 0, 0, 0, lying);
+    add(
+      new CylinderGeometry(r * 0.3, r, tip, FLOAT_SIDES),
+      yellow,
+      0,
+      0,
+      (tube + tip) / 2,
+      lying
+    );
+    add(
+      new CylinderGeometry(r, r * 0.45, tip * 0.6, FLOAT_SIDES),
+      yellow,
+      0,
+      0,
+      -(tube + tip * 0.6) / 2,
+      lying
+    );
+    for (const z of [-0.24, 0.24]) {
+      add(
+        new CylinderGeometry(r * 1.06, r * 1.06, r * 0.5, FLOAT_SIDES),
+        dark,
+        0,
+        0,
+        tube * z,
+        lying
+      );
+      add(
+        new BoxGeometry(foot.w * 0.3, r * 0.3, r * 0.4),
+        dark,
+        -side * foot.w * 0.17,
+        r * 0.6,
+        tube * z,
+        0
+      );
+    }
+    floats.add(float);
+  }
+  floats.visible = false;
+  return floats;
+}
+
+/** The floats inflated to `k` (0..1): from flat against the sides to round */
+function setFloats(floats: Group, k: number) {
+  floats.visible = k > 0.02;
+  // (a little over its size on the way: a puff of air)
+  const round = k + Math.sin(k * Math.PI) * 0.15;
+  for (const float of floats.children) {
+    float.scale.set(round, round, 0.55 + 0.45 * k);
+  }
+}
+
 // ---- the whole kart ----
 
 export interface Kart3dState {
@@ -583,6 +682,8 @@ export interface Kart3dState {
   fire?: number;
   /** 0…1: one arm raised (the scores' fist, a wave) */
   arm?: number;
+  /** 0 folded (hidden) … 1 inflated: the amphibious kart's two floats */
+  float?: number;
 }
 
 /**
@@ -616,6 +717,7 @@ export class Kart3d {
     private readonly shadow: Mesh,
     private readonly trails: Mesh[],
     private readonly driftFlames: Group[],
+    private readonly floats: Group,
     /** Its pieces merged (kart3d-merge.ts): their geometries its own */
     private readonly merged: Mesh[] = []
   ) {}
@@ -734,6 +836,8 @@ export class Kart3d {
         v.root.add(g);
         return g;
       });
+    const floats = buildFloats(foot);
+    v.root.add(floats);
     // (its pieces moving together, alike but for their colour: one mesh each, ~60
     // drawn down to ~8; kart3d-merge.ts)
     const merged: Mesh[] = [
@@ -741,6 +845,7 @@ export class Kart3d {
         v.body,
         v.steer,
         ...v.wheels.map((w) => w.wheel),
+        ...floats.children,
         ...(flag ? [flag] : []),
       ]),
       ...(rig ? mergeSkinned(rig.root) : []),
@@ -755,6 +860,7 @@ export class Kart3d {
       shadow,
       trails,
       driftFlames,
+      floats,
       merged
     );
     kart.group.add(group);
@@ -796,6 +902,7 @@ export class Kart3d {
     if (fx && !far) {
       this.emitDrift(fx, dt, drift, fire, s.speed);
     }
+    setFloats(this.floats, s.float ?? 0);
     v.steer.rotation.set(v.steer.userData["base"] ?? 0, 0, -s.steer * 1.3);
     v.body.rotation.x = -s.boost * 0.05;
     v.body.position.y = v.lift + (s.speed > 0 ? Math.sin(t * 17) * 0.007 : 0);

@@ -331,6 +331,8 @@ export class Racer {
    * RacerService.sink): over DROWN_SHARE, the water closes over it
    */
   sunk: number;
+  /** It floats on the water now (the amphibious kart: hub/progression/amphibious.ts) */
+  floats: boolean;
   /** Last position on the ground (not in the water), map pixels */
   lastDryX: number;
   lastDryY: number;
@@ -473,6 +475,7 @@ export class Racer {
     this.fallStart = o.fallStart ?? -1;
     this.respawned = o.respawned ?? false;
     this.sunk = o.sunk ?? 0;
+    this.floats = o.floats ?? false;
     this.lastDryX = o.lastDryX ?? this.x;
     this.lastDryY = o.lastDryY ?? this.y;
     this.rotateDirection = o.rotateDirection;

@@ -185,6 +185,8 @@ export class HubKart3d {
       /** The scores' hop (px over the ground) and raised arm (0…1) */
       lift?: number;
       arm?: number;
+      /** The amphibious kart's floats (0 folded … 1 inflated) */
+      float?: number;
     } = {}
   ) {
     if (!this.kart) {
@@ -211,6 +213,7 @@ export class HubKart3d {
         drift: more.drift ?? 0,
         fire: more.fire ?? 0,
         arm: more.arm ?? 0,
+        float: more.float ?? 0,
       },
       more.fx,
       more.far

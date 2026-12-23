@@ -337,6 +337,7 @@ import { themeNpcs } from "./challenges/hub-theme-courses";
 import { schoolNpcs } from "./school/hub-school";
 import { villageNpcs } from "./village/hub-village";
 import { AbilityService } from "./progression/ability.service";
+import { FLOAT_INFLATE, floatsOn, seaCurrent } from "./progression/amphibious";
 import { COURSE_NEEDS } from "./progression/abilities";
 import type { ChallengeMarks } from "./challenges/challenge.service";
 import {
@@ -2613,6 +2614,8 @@ export class HubService implements HubDebugHost {
     const player = this.player;
     this.ticks++;
     if (this.race) {
+      // (in a race, an arena, a boss's: only if its course lends it, to all)
+      player.floats = this.abilities.set.lent.has("amphibie");
       this.raceTick(this.race, now);
       return;
     }
@@ -2671,7 +2674,9 @@ export class HubService implements HubDebugHost {
     const walls = this.features?.antiGravity() ?? null;
     const terrain = this.terrain;
     terrain.overlay = walls?.overlay ?? null;
+    player.floats = this.mayFloat();
     this.applyActions(player, actions);
+    this.seaDrift(player);
     // (at an anti-gravity wall's top: slid back down, along the edge, not perched)
     walls?.settle(player, (x, y) => !this.racerService.blocked(player, x, y));
     // (into a tunnel by a portal, out of it by either; onto a platform, off it)
@@ -3328,6 +3333,51 @@ export class HubService implements HubDebugHost {
       }
     } else {
       rs.driftTurbo(racer);
+    }
+  }
+
+  /** The amphibious kart tried from the console (hubDebug.amphibie) */
+  private debugFloats = false;
+  /** Its floats as shown (0 folded … 1 inflated) */
+  private floatShown = 0;
+
+  private readonly installFloats = addHubDebug("amphibie", (on = true) => {
+    this.debugFloats = on;
+    return on ? "kart amphibie : essai" : "kart amphibie : selon la partie";
+  });
+
+  /**
+   * The kart floats on the water: the ability won, in a free ride (not in a
+   * challenge: no short cut over a lake, the records kept fair)
+   */
+  private mayFloat(): boolean {
+    return (
+      this.challengeMarks === null &&
+      (this.debugFloats || this.abilities.has("amphibie"))
+    );
+  }
+
+  /** Out at sea near the map's edge: the current brings the kart back to the island */
+  private seaDrift(player: Racer) {
+    const info = this.island?.info;
+    if (!info || !this.racerService.afloat(player)) {
+      return;
+    }
+    const current = seaCurrent(
+      player.x,
+      player.y,
+      info.cols * info.cell,
+      info.rows * info.cell
+    );
+    if (current.x === 0 && current.y === 0) {
+      return;
+    }
+    const top = this.drivers.getCarMaxSpeed(player) / player.difficulty;
+    const x = player.x + current.x * top;
+    const y = player.y + current.y * top;
+    if (!this.racerService.blocked(player, x, y)) {
+      player.x = x;
+      player.y = y;
     }
   }
 
@@ -4243,6 +4293,12 @@ export class HubService implements HubDebugHost {
     const dt = Math.min(0.1, delta / 1000);
     this.frameDt = dt;
     this.driftFx.update(dt);
+    // (the amphibious kart's floats: out as it takes to the water, kept in a hop)
+    const floating =
+      player.floats &&
+      (floatsOn(player, this.wade) || (player.airborne && this.floatShown > 0));
+    const inflate = (floating ? delta : -delta) / FLOAT_INFLATE;
+    this.floatShown = Math.min(1, Math.max(0, this.floatShown + inflate));
     let driftSide = 0;
     if (drifting) {
       if (player.driftDirection === RotateDirection.left) {
@@ -4265,6 +4321,7 @@ export class HubService implements HubDebugHost {
         flip,
         lift: party?.lift ?? 0,
         arm: party?.arm ?? 0,
+        float: this.floatShown,
       }
     );
 

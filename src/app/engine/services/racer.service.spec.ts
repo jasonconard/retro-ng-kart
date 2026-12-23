@@ -1,3 +1,4 @@
+import { FLOAT_SUNK } from "../hub/progression/amphibious";
 import { TestBed } from "@angular/core/testing";
 import {
   DROWN_SHARE,
@@ -118,6 +119,19 @@ describe("RacerService", () => {
       expect(ticks(deep, 10)).toBe(false);
       expect(ticks(deep, 600)).toBe(true);
       expect(deep.sunk).toBeGreaterThanOrEqual(DROWN_SHARE);
+      service.terrain = null;
+    });
+
+    it("floats on the deep water with the amphibious ability, never drowns", () => {
+      const kart = pond(2);
+      kart.floats = true;
+      expect(ticks(kart, 900)).toBe(false);
+      expect(kart.sunk).toBeCloseTo(FLOAT_SUNK);
+      expect(service.afloat(kart)).toBe(true);
+      expect(service.getGrip(kart)).toBeLessThan(1);
+      kart.floats = false;
+      expect(service.afloat(kart)).toBe(false);
+      expect(ticks(kart, 900)).toBe(true);
       service.terrain = null;
     });
 
