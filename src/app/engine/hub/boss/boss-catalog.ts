@@ -7,6 +7,7 @@ import {
   ChallengeKind,
 } from "../challenges/challenge-catalog";
 import type { ZoneProgress } from "../notices/notice.service";
+import type { AbilityId } from "../progression/abilities";
 
 /**
  * The island's bosses: who they are, where they unlock, what they give, and the
@@ -29,6 +30,8 @@ export interface BossInfo {
   success: string;
   /** The garage's accessory it gives (catalog.ts KART_GADGETS), its name; none: null */
   accessory: { id: string; name: string } | null;
+  /** The kart's ability it gives (progression/abilities.ts); none: undefined */
+  ability?: AbilityId;
   /** Its zone as its own texts name it (the notebook's zone may be named otherwise) */
   place: string;
   /** Its phases (the card's chip, its gauge) */
@@ -137,6 +140,7 @@ export const BOSSES: readonly BossInfo[] = [
     coins: 500,
     success: "Dompteur de gelée",
     accessory: null,
+    ability: "amphibie",
     place: "Mare du Glouton",
     phases: 4,
     playerHp: 5,
@@ -146,7 +150,7 @@ export const BOSSES: readonly BossInfo[] = [
     boxes: "missiles, rochers explosifs",
     weakness: "bouche ouverte, ou gonflé",
     notice: { zone: "Marais", title: "Quelque chose a très faim…" },
-    tip: "Il absorbe tout, sauf la bouche grande ouverte ou quand il gonfle : garde un objet pour ces moments-là. Un rocher explosif avalé compte double !",
+    tip: "Il absorbe tout, sauf la bouche grande ouverte ou quand il gonfle : garde un objet pour ces moments-là. Un rocher explosif avalé compte double ! Divisé, perce les gros et fonce dans les petits avant qu'ils se recollent.",
     powers: [
       { power: "missile", weight: 50 },
       { power: "tripleMissile", weight: 15 },

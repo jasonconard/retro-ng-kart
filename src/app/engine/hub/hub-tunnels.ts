@@ -183,6 +183,9 @@ export function propGround(island: Island, prop: IslandProp): number {
   return island.heightAt(prop.x, prop.y);
 }
 
+/** A flood this high over the ground (px) is as deep as the island's deep water */
+const FLOOD_FULL = 4;
+
 /**
  * The ground as the kart feels it: the island, but the floor of the tunnel it is in
  * (`follow` each tick: enters by a portal, leaves by either)
@@ -197,6 +200,11 @@ export class TunnelTerrain implements TerrainProvider {
    * its plateau: the ground of the karts at its own height only)
    */
   overlay: ((x: number, y: number, level?: number) => number) | null = null;
+  /**
+   * Water over the island's ground, its own surface's height there (NaN: none): a boss's
+   * arena flooding (boss/swamp-flood.ts). The karts lent the floats ride it
+   */
+  flood: ((x: number, y: number) => number) | null = null;
   /** The `open` tunnels: their floor for any kart in their band */
   private readonly open: readonly IslandTunnel[];
   /**
@@ -693,7 +701,13 @@ export class TunnelTerrain implements TerrainProvider {
   }
 
   waterDepth(x: number, y: number): number {
-    return this.floored(x, y) ? 0 : this.island.waterDepth(x, y);
+    if (this.floored(x, y)) {
+      return 0;
+    }
+    const depth = this.island.waterDepth(x, y);
+    const over =
+      (this.flood?.(x, y) ?? Number.NaN) - this.island.groundHeight(x, y);
+    return over > 0 ? Math.max(depth, Math.min(1, over / FLOOD_FULL)) : depth;
   }
 
   rideAt(x: number, y: number): number {
@@ -705,7 +719,9 @@ export class TunnelTerrain implements TerrainProvider {
     if (at) {
       return tunnelFloor(at[0], at[1].t, at[1].length);
     }
-    const ground = this.island.groundHeight(x, y);
+    const dry = this.island.groundHeight(x, y);
+    const water = this.flood?.(x, y) ?? Number.NaN;
+    const ground = water > dry ? water : dry;
     const floor = this.platforms?.floor(x, y, this.level);
     return floor && floor.h >= ground ? floor.h : ground;
   }

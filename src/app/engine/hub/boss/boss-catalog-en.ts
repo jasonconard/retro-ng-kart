@@ -34,7 +34,7 @@ const FIGHTS_EN: Readonly<Record<string, FightTexts>> = {
     boxes: "missiles, exploding rocks",
     weakness: "mouth open, or swollen",
     noticeTitle: "Something is very hungry…",
-    tip: "It absorbs everything, except with its mouth wide open or while it swells: keep an item for those moments. A swallowed exploding rock counts double!",
+    tip: "It absorbs everything, except with its mouth wide open or while it swells: keep an item for those moments. A swallowed exploding rock counts double! Once divided, pop the big ones and ram the small ones before they merge.",
   },
   "prelude-range": {
     defeat: "THE CANNON GOT YOU",

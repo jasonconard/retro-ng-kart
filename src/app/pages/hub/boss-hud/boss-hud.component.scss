@@ -334,6 +334,15 @@ $line: rgba(255, 255, 255, 0.2);
     font-size: 11px;
     color: #b9a6ff;
   }
+
+  // (Bourbeux's small ones: « Fonce dedans ! »)
+  &.charge {
+    outline-color: $rr-gold;
+
+    app-icon {
+      color: $rr-gold;
+    }
+  }
 }
 
 // (its bottom middle over the boss's head: the hub moves it)
@@ -367,6 +376,22 @@ $line: rgba(255, 255, 255, 0.2);
   app-icon {
     font-size: 12px;
     color: $rr-gold;
+  }
+
+  &.red {
+    outline-color: $rr-red;
+
+    app-icon {
+      color: $rr-red;
+    }
+  }
+
+  &.cyan {
+    outline-color: $rr-cyan;
+
+    app-icon {
+      color: $rr-cyan;
+    }
   }
 }
 

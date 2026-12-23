@@ -28,6 +28,9 @@ const FIRE_REACH = 230;
 const ROCK_REACH = 130;
 const FLIGHT = 450;
 const SAFE = 1100;
+/** Il chasse les petits (px et rad par pas) */
+const CHASE_SPEED = 1.3;
+const CHASE_TURN = 0.035;
 
 function sequence(seed: number): () => number {
   let s = seed;
@@ -42,6 +45,8 @@ interface Outcome {
   /** Les cœurs perdus, et par phase */
   hearts: number;
   byPhase: number[];
+  /** Le temps passé dans chaque phase (s) */
+  times: number[];
   states: Set<BourbeuxState>;
 }
 
@@ -49,6 +54,7 @@ function simulate(seed: number, limit = 900_000): Outcome {
   const foe = new Bourbeux(ARENA, 0, sequence(seed));
   const luck = sequence(seed * 7 + 3);
   const byPhase = [0, 0, 0, 0];
+  const times = [0, 0, 0, 0];
   const states = new Set<BourbeuxState>();
   const judged = new Map<object, boolean>();
   const judge = (one: object) => {
@@ -63,6 +69,9 @@ function simulate(seed: number, limit = 900_000): Outcome {
   let target = line;
   let x = ARENA.x + Math.cos(angle) * ARENA.radius * line;
   let y = ARENA.y + Math.sin(angle) * ARENA.radius * line;
+  let lastX = x;
+  let lastY = y;
+  let heading: number | null = null;
   let pushX = 0;
   let pushY = 0;
   let hopAt = -Infinity;
@@ -76,6 +85,7 @@ function simulate(seed: number, limit = 900_000): Outcome {
   while (now < limit && foe.hp > 0) {
     now += STEP;
     states.add(foe.state);
+    times[foe.phase] += STEP / 1000;
     // Les annonces devant lui : il change de ligne
     const zones = foe.drops.map((d) => ({
       o: d as object,
@@ -102,8 +112,35 @@ function simulate(seed: number, limit = 900_000): Outcome {
         }
       }
     }
-    line += Math.max(-0.006, Math.min(0.006, target - line));
-    angle += SPEED / (ARENA.radius * line);
+    // (un rocher en main, il se rapproche quand il peut le blesser)
+    if (held > 0 && rock && foe.weak(now)) {
+      target = LINES[0];
+    }
+    // Des petits : il leur fonce dessus (il vise mal, il tourne large)
+    const small =
+      foe.state === "pieces" && foe.swarm.smalls.length > 0 ? foe.tag() : null;
+    if (small) {
+      heading ??= Math.atan2(x - lastX, y - lastY);
+      const turn = Math.atan2(small.x - x, small.y - y) - heading;
+      const way = Math.atan2(Math.sin(turn), Math.cos(turn));
+      heading += Math.max(-CHASE_TURN, Math.min(CHASE_TURN, way));
+      x += Math.sin(heading) * CHASE_SPEED;
+      y += Math.cos(heading) * CHASE_SPEED;
+      const far = Math.hypot(x - ARENA.x, y - ARENA.y);
+      const k = Math.min(1, (ARENA.radius - 6) / far);
+      x = ARENA.x + (x - ARENA.x) * k;
+      y = ARENA.y + (y - ARENA.y) * k;
+      angle = Math.atan2(y - ARENA.y, x - ARENA.x);
+      line = Math.max(
+        0.15,
+        Math.hypot(x - ARENA.x, y - ARENA.y) / ARENA.radius
+      );
+      pushX = pushY = 0;
+    } else {
+      heading = null;
+      line += Math.max(-0.006, Math.min(0.006, target - line));
+      angle += SPEED / (ARENA.radius * line);
+    }
     // (repoussé ou aspiré : il revient sur sa ligne peu à peu)
     pushX *= 0.97;
     pushY *= 0.97;
@@ -114,13 +151,13 @@ function simulate(seed: number, limit = 900_000): Outcome {
     const prey: BossPrey = {
       x: nx,
       y: ny,
-      vx: nx - x,
-      vy: ny - y,
+      vx: nx - lastX,
+      vy: ny - lastY,
       airborne: false,
       hopping,
     };
-    x = nx;
-    y = ny;
+    x = lastX = nx;
+    y = lastY = ny;
     const phase = foe.phase;
     const events = foe.tick(now, prey);
     if (events.jump && !cued && luck() < DODGE) {
@@ -168,6 +205,10 @@ function simulate(seed: number, limit = 900_000): Outcome {
     }
     for (let i = shots.length - 1; i >= 0; i--) {
       if (now >= shots[i].at) {
+        const aim = foe.target({ x, y });
+        if (aim) {
+          foe.struck(aim.x, aim.y, aim.z, 1);
+        }
         foe.struckBy(shots[i].rock ? "rock" : "missile", now);
         shots.splice(i, 1);
       }
@@ -177,6 +218,7 @@ function simulate(seed: number, limit = 900_000): Outcome {
     seconds: now / 1000,
     hearts: byPhase.reduce((sum, one) => sum + one, 0),
     byPhase,
+    times,
     states,
   };
 }
@@ -202,7 +244,17 @@ describe("un combat contre Bourbeux (un joueur moyen)", () => {
 
   it("montre tous ses coups", () => {
     const seen = new Set(fights.flatMap((one) => [...one.states]));
-    for (const state of ["gulp", "fizz", "recover", "bubble", "crawl"]) {
+    for (const state of [
+      "gulp",
+      "fizz",
+      "recover",
+      "bubble",
+      "crawl",
+      "pieces",
+      "flood",
+      "surge",
+      "stir",
+    ]) {
       expect(seen.has(state as BourbeuxState)).toBe(true);
     }
   });

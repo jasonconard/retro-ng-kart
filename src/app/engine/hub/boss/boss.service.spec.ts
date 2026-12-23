@@ -10,6 +10,7 @@ import {
 import { ChallengeService } from "../challenges/challenge.service";
 import { NoticeService } from "../notices/notice.service";
 import { BOSSES_STORAGE_KEY, bossBeaten } from "./boss-catalog";
+import { AbilityService } from "../progression/ability.service";
 import { BOSS_RULE, BossService } from "./boss.service";
 
 /** The carnet of a zone all found (its places and its animals) */
@@ -76,6 +77,21 @@ describe("BossService", () => {
     // (faster: a record, still no reward)
     expect(bosses.defeated("sand-serpent", 80_000)?.record).toBe(true);
     expect(award).toHaveBeenCalledTimes(1);
+  });
+
+  it("Bourbeux gives the amphibious kart for good, told once", () => {
+    const { set } = TestBed.inject(AbilityService);
+    set.owned.delete("amphibie");
+    const bosses = TestBed.inject(BossService);
+    const notices = TestBed.inject(NoticeService);
+    expect(bosses.defeated("bourbeux", 200_000)?.ability).toBe("Kart amphibie");
+    expect(set.owned.has("amphibie")).toBe(true);
+    const told = () => notices.shown().filter((one) => one.kind === "hint");
+    expect(told()).toHaveLength(1);
+    bosses.defeated("bourbeux", 190_000);
+    expect(told()).toHaveLength(1);
+    set.owned.delete("amphibie");
+    localStorage.removeItem("retro-ng-kart.abilities.v1");
   });
 
   it("a defeat gives and takes nothing", () => {

@@ -12,7 +12,7 @@ Conventions (as wukong_kit.py): origin at its foot's middle, Blender front = -Y,
 (glTF: +Z front, +Y up). Units: its foot's radius = 1 (bourbeux-view.ts scales it to
 BODY_RADIUS px and squashes it: no skeleton, everything rides its group). Its objects, shown
 or hidden by the game: Bourbeux_body (translucent), _inside, _eyes, _smile, _gape (the mouth
-wide open), _crown. Materials "bourbeux_<role>".
+wide open), _crown, and furious (its last phase): _brows, _frown. Materials "bourbeux_<role>".
 """
 import math
 import os
@@ -33,7 +33,7 @@ COLORS = {
     "leaf": (0.25, 0.52, 0.13), "cattail": (0.36, 0.14, 0.05),
     # (swallowed: tinted by its jelly)
     "crate": (0.3, 0.33, 0.1), "crate_dark": (0.16, 0.21, 0.06), "stone": (0.32, 0.46, 0.27),
-    "shine": (0.72, 1.0, 0.55),
+    "shine": (0.72, 1.0, 0.55), "brow": (0.03, 0.12, 0.05),
 }
 MATERIALS = {}
 
@@ -186,6 +186,15 @@ for side, size, z in ((1, 0.215, 0.93), (-1, 0.185, 0.96)):
               (size * 0.15,) * 3, segs=6, rings=4)
 eyes.done()
 
+# ---- Its brows, furious (its last phase) ----
+brows = Part("Bourbeux_brows")
+for side, size, z in ((1, 0.215, 0.93), (-1, 0.185, 0.96)):
+    at = on_skin(side * 0.44, z, 0.05) + Vector((-side * 0.03, -0.04, size * 0.72))
+    brows.box("brow", Matrix.Translation(at) @ Matrix.Rotation(-side * 0.5, 4, "Y") @
+              Matrix.Rotation(side * 0.42, 4, "Z") @
+              Matrix.Diagonal((size * 2.5, size * 1.7, size * 0.62, 1)))
+brows.done()
+
 
 # ---- Its mouths ----
 def lips(part, role, half, top, bottom, out, columns=16, rows=4):
@@ -209,6 +218,10 @@ smile.ball("tongue", at, (0.2, 0.09, 0.09), segs=12, rings=7)
 smile.ball("tongue", at + Vector((0.05, -0.11, -0.15)), (0.15, 0.065, 0.17),
            Matrix.Rotation(-0.25, 4, "X"), 12, 7)
 smile.done()
+
+frown = Part("Bourbeux_frown")
+lips(frown, "mouth", 0.66, lambda u: 0.64 - 0.24 * u * u, lambda u: 0.47 - 0.2 * u * u, 0.03)
+frown.done()
 
 gape = Part("Bourbeux_gape")
 lips(gape, "mouth", 0.86, lambda u: 0.5 + 0.27 * math.sqrt(max(0, 1 - u * u)),
@@ -254,7 +267,10 @@ bpy.ops.wm.save_as_mainfile(filepath=os.path.join(ROOT, "design/boss/bourbeux.bl
 if os.environ.get("PREVIEW"):
     scene = bpy.context.scene
     bpy.data.objects["Bourbeux_gape"].hide_render = os.environ.get("GAPE") is None
-    bpy.data.objects["Bourbeux_smile"].hide_render = os.environ.get("GAPE") is not None
+    angry = os.environ.get("ANGRY") is not None
+    bpy.data.objects["Bourbeux_smile"].hide_render = angry or os.environ.get("GAPE") is not None
+    bpy.data.objects["Bourbeux_frown"].hide_render = not angry
+    bpy.data.objects["Bourbeux_brows"].hide_render = not angry
     cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
     scene.collection.objects.link(cam)
     cam.location = (1.3, -4.6, 1.9)

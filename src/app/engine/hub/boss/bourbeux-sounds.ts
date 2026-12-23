@@ -16,7 +16,11 @@ export type SlimeSoundKind =
   | "rise"
   | "absorb"
   | "hurt"
-  | "roar";
+  | "roar"
+  | "squish"
+  | "flood"
+  | "surge"
+  | "whirl";
 
 export function playSlimeSound(
   kind: SlimeSoundKind,
@@ -96,6 +100,35 @@ export function playSlimeSound(
       const gain = envelope(ctx, out, 0.3 * volume, 0.02, 1.3);
       tone(ctx, gain, "sawtooth", 720, 190, 1.25);
       sweptNoise(ctx, gain, "highpass", 3200, 1100, 1.25, 0.7);
+      break;
+    }
+    case "squish": {
+      // (un petit écrasé : un « plop » joyeux)
+      const pop = envelope(ctx, out, 0.5 * volume, 0.005, 0.2);
+      tone(ctx, pop, "sine", 320, 1100, 0.12);
+      const wet = envelope(ctx, out, 0.3 * volume, 0.01, 0.25);
+      sweptNoise(ctx, wet, "bandpass", 2200, 700, 0.22, 1.2);
+      break;
+    }
+    case "flood": {
+      // (l'eau qui monte, longue, grave)
+      const gain = envelope(ctx, out, 0.5 * volume, 1.4, 4);
+      sweptNoise(ctx, gain, "lowpass", 260, 1300, 4, 1.2);
+      tone(ctx, gain, "sine", 48, 78, 4);
+      break;
+    }
+    case "surge": {
+      const slap = envelope(ctx, out, 0.7 * volume, 0.01, 0.35);
+      tone(ctx, slap, "sine", 150, 42, 0.3);
+      const wash = envelope(ctx, out, 0.45 * volume, 0.12, 1.1);
+      sweptNoise(ctx, wash, "bandpass", 1900, 420, 1.1, 0.8);
+      break;
+    }
+    case "whirl": {
+      // (l'eau qui tourne : un souffle qui monte et descend)
+      const gain = envelope(ctx, out, 0.4 * volume, 0.7, 2.4);
+      sweptNoise(ctx, gain, "bandpass", 320, 1100, 1.2, 3);
+      tone(ctx, gain, "sine", 70, 130, 2.2);
       break;
     }
     case "roar": {

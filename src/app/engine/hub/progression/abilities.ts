@@ -35,8 +35,8 @@ export const ABILITIES: readonly KartAbility[] = [
     textEn: "Floats and drives on water: lakes, sea straits, secret islets.",
     from: {
       kind: "boss",
-      region: "une région d'eau (côte de basalte, marais ou port)",
-      boss: null,
+      region: "le marais",
+      boss: "bourbeux",
     },
   },
 ];

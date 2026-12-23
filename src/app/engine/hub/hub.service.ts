@@ -319,6 +319,7 @@ import { Wukong, WukongEvents } from "./boss/wukong";
 import { WukongView } from "./boss/wukong-view";
 import { Bourbeux, BourbeuxEvents } from "./boss/bourbeux";
 import { BourbeuxView } from "./boss/bourbeux-view";
+import type { SwampFlood } from "./boss/swamp-flood";
 import { playSlimeSound, SlimeSoundKind } from "./boss/bourbeux-sounds";
 import { playJumpCue } from "./boss/jump-cue";
 import { SerpentSoundKind, playSerpentSound } from "./boss/serpent-sounds";
@@ -2630,6 +2631,7 @@ export class HubService implements HubDebugHost {
     this.water?.tick(1 / 60);
     if (this.race) {
       // (in a race, an arena, a boss's: only if its course lends it, to all)
+      this.floodArena(this.race);
       player.floats = this.abilities.set.lent.has("amphibie");
       this.racerService.ride = player.floats ? this.rideSea : null;
       this.raceTick(this.race, now);
@@ -3363,6 +3365,48 @@ export class HubService implements HubDebugHost {
     return on ? "kart amphibie : essai" : "kart amphibie : selon la partie";
   });
 
+  /** The boss's arena under water (its flood, over the arena's floor), null: dry */
+  private arenaWater: {
+    arena: BossArena;
+    flood: SwampFlood;
+    floor: number;
+  } | null = null;
+
+  /**
+   * Bourbeux's last phase: his arena fills, the kart lent the floats for the fight
+   * (abilities.ts: taken back with the race); the terrain reads the water's surface
+   */
+  private floodArena(race: HubRace) {
+    const foe = race instanceof HubBossFight ? race.foe : null;
+    const flood =
+      foe instanceof Bourbeux && foe.flood.level > 0 ? foe.flood : null;
+    if (!flood || !(race instanceof HubBossFight)) {
+      this.drainArena();
+      return;
+    }
+    if (this.arenaWater?.flood === flood) {
+      return;
+    }
+    const { arena } = race;
+    const floor = this.island.heightAt(arena.x, arena.y);
+    const reach = arena.radius + 25;
+    this.arenaWater = { arena, flood, floor };
+    this.abilities.set.lent.add("amphibie");
+    this.terrain.flood = (x, y) =>
+      Math.hypot(x - arena.x, y - arena.y) > reach
+        ? Number.NaN
+        : floor + flood.rise(x, y);
+  }
+
+  private drainArena() {
+    if (this.arenaWater) {
+      this.arenaWater = null;
+      if (this.terrain) {
+        this.terrain.flood = null;
+      }
+    }
+  }
+
   /**
    * The kart floats on the water: the ability won, in a free ride (not in a
    * challenge: no short cut over a lake, the records kept fair)
@@ -3381,8 +3425,11 @@ export class HubService implements HubDebugHost {
       : ground;
 
   /** The same at a world point (y north), for the wake left behind it */
-  private readonly wakeOnSea = (x: number, y: number, z: number): number =>
-    this.rideSea(x, -y, z);
+  private readonly wakeOnSea = (x: number, y: number, z: number): number => {
+    // (a flooded arena's facets: the wake a little over them)
+    const flood = this.terrain?.flood?.(x, -y) ?? Number.NaN;
+    return flood > z - 3 ? flood + 0.6 : this.rideSea(x, -y, z);
+  };
 
   /** The kart's tilt on the waves as shown (rad): nose up, its left side up */
   private wavePitch = 0;
@@ -4275,8 +4322,9 @@ export class HubService implements HubDebugHost {
       (1 - Math.exp(-delta / SEA_CALM_SMOOTHING));
     this.water?.calm(x, y, this.seaCalm);
     // (the amphibious kart rides the waves: its own height is their surface)
-    const onWaves = atSea && player.floats;
-    this.tiltOnWaves(player, x, y, atSea, delta);
+    const onFlood = this.arenaWater !== null && this.wade > 0;
+    const onWaves = (atSea || onFlood) && player.floats;
+    this.tiltOnWaves(player, x, y, atSea || onFlood, delta);
     const seaDrop =
       atSea && !player.airborne && !player.floats
         ? Math.max(
@@ -4509,8 +4557,12 @@ export class HubService implements HubDebugHost {
           ) + CAMERA_GROUND_CLEARANCE,
           // (never under a wave rolling up behind the kart)
           onWaves
-            ? this.rideSea(camera.position.x, -camera.position.y, -Infinity) +
-                CAMERA_GROUND_CLEARANCE
+            ? this.rideSea(
+                camera.position.x,
+                -camera.position.y,
+                this.terrain.flood?.(camera.position.x, -camera.position.y) ||
+                  -Infinity
+              ) + CAMERA_GROUND_CLEARANCE
             : -Infinity
         ) + lift;
       target.set(
@@ -5927,6 +5979,11 @@ export class HubService implements HubDebugHost {
     const share =
       phase <= 1 ? 1 : (foe.notches[Math.min(phase, foe.phases) - 2] ?? 1);
     foe.hp = Math.max(1, Math.round(share * foe.maxHp));
+    // (and the player's hearts back)
+    const fight = this.bossFight();
+    if (fight && !fight.outcome) {
+      fight.playerHp = fight.playerMaxHp;
+    }
     return `phase ${foe.phase + 1} : ${foe.hp} PV`;
   }
 
@@ -5959,7 +6016,16 @@ export class HubService implements HubDebugHost {
           (one) => ` · ${one.real ? "sort en" : "leurre en"} ${one.x}, ${one.y}`
         )
         .join("");
-      return `${foe.state} · ${Math.round(foe.x)}, ${Math.round(foe.y)} · ${foe.hp} PV · joueur ${this.bossFight()?.playerHp ?? 0}${out}`;
+      const pieces = foe.swarm.pieces
+        .map(
+          (one) => ` · ×${one.worth} ${Math.round(one.x)}, ${Math.round(one.y)}`
+        )
+        .join("");
+      const { whirl } = foe.flood;
+      const spin = whirl
+        ? ` · tourbillon ${Math.round(whirl.x)}, ${Math.round(whirl.y)}`
+        : "";
+      return `${foe.state} · ${Math.round(foe.x)}, ${Math.round(foe.y)} · ${foe.hp} PV · joueur ${this.bossFight()?.playerHp ?? 0}${out}${pieces}${spin}`;
     }
     return foe instanceof SandSerpent ? foe.state : "pas de boss";
   }
@@ -7166,6 +7232,13 @@ export class HubService implements HubDebugHost {
                 }),
               }
             : {}),
+          // (Bourbeux's flood: his boxes float on it)
+          ...(boss
+            ? {
+                boxLift: (x: number, y: number) =>
+                  this.arenaWater?.flood.rise(x, y) ?? 0,
+              }
+            : {}),
           ...(rules.battle?.crazy ? { respawn: CRAZY_BOX_RESPAWN } : {}),
           // (the weapons' permits: the player's objects upgraded, alone on the
           // island only; a game together: everyone's the same, school/weapon-school.ts)
@@ -7226,6 +7299,7 @@ export class HubService implements HubDebugHost {
             scene,
             race.foe,
             bourbeuxModel,
+            (x, y) => this.terrain?.heightAt(x, y) ?? 0,
             (x, y) => island.heightAt(x, y)
           );
         } else if (wukong && wukongModels) {
@@ -7592,6 +7666,7 @@ export class HubService implements HubDebugHost {
     this.raceInput = null;
     this.raceReturn = null;
     this.abilities.loan.finish();
+    this.drainArena();
     this.raceHud.set(null);
     this.raceResult.set(null);
     this.raceSlipstream.set(0);
@@ -7821,7 +7896,13 @@ export class HubService implements HubDebugHost {
       return;
     }
     const at = this.bossTargetAt
-      .set(point.x, -point.y, this.island.heightAt(point.x, point.y) + point.z)
+      .set(
+        point.x,
+        -point.y,
+        this.island.heightAt(point.x, point.y) +
+          (this.arenaWater?.flood.rise(point.x, point.y) ?? 0) +
+          point.z
+      )
       .project(camera);
     if (at.z > 1) {
       slot.style.visibility = "hidden";
@@ -7886,6 +7967,13 @@ export class HubService implements HubDebugHost {
     );
     const now = foe.clock;
     const kinds: [boolean, SlimeSoundKind][] = [
+      [!!events.split, "burst"],
+      [!!events.squashed, "squish"],
+      [!!events.merged, "melt"],
+      [!!events.thud, "land"],
+      [events.flooding, "flood"],
+      [events.surged, "surge"],
+      [events.stirred, "whirl"],
       [events.crouched, "crouch"],
       [events.landed, "land"],
       [events.gulping, "gulp"],

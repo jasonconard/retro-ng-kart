@@ -1,6 +1,8 @@
 import {
+  BufferAttribute,
   BufferGeometry,
   CircleGeometry,
+  Color,
   CylinderGeometry,
   DoubleSide,
   Group,
@@ -9,6 +11,7 @@ import {
   Matrix4,
   Mesh,
   MeshBasicMaterial,
+  MeshLambertMaterial,
   MeshToonMaterial,
   Object3D,
   Quaternion,
@@ -27,11 +30,20 @@ import {
   DROP_RADIUS,
   GULP_CONE,
   GULP_OPEN,
-  GULP_REACH,
+  DEATH_TIME,
   LAND_RADIUS,
   WAVE_REACH,
   WAVE_SPEED,
 } from "./bourbeux";
+import {
+  isSmall,
+  MEDIUM_LAND,
+  pieceLift,
+  pieceProgress,
+  pieceSize,
+  SWARM_UNITS,
+} from "./slime-swarm";
+import { FLOOD_DEPTH, WHIRL_EYE, WHIRL_REACH } from "./swamp-flood";
 import { toonify } from "./wukong-view";
 
 /**
@@ -44,7 +56,9 @@ import { toonify } from "./wukong-view";
  *   gelée translucide laisse voir ce qu'il a avalé ;
  * - ses flaques, leurs grosses bulles (il en sort) ou petites (non) ;
  * - ses annonces au sol : l'ombre et le cercle de son bond, son onde, le cône où il
- *   aspire, les cercles de ses gouttes, sa bave qui sèche.
+ *   aspire, les cercles de ses gouttes, sa bave qui sèche ;
+ * - ses morceaux (phase 3) : le même modèle, en plus petit ; l'eau de l'arène (phase
+ *   4), son tourbillon, et lui sombre, les sourcils froncés.
  *
  * Tout est fait au début du combat (compilé avec la course) : ensuite on ne fait que
  * montrer et cacher.
@@ -53,7 +67,8 @@ import { toonify } from "./wukong-view";
 const MODEL = "assets/models/boss-bourbeux.glb";
 /** La hauteur de son corps dans le modèle (son rayon : 1) */
 const MODEL_HEIGHT = 1.31;
-const WAVES_MAX = 2;
+const WAVES_MAX = 3;
+const FLAT_ORDER = 10;
 const DROPS_MAX = 9;
 const GOBS_MAX = 48;
 /** Les bulles : par flaque, la taille des grosses et des petites (px) */
@@ -67,6 +82,17 @@ const DROP_COLOR = "#d6ff3d";
 const WAVE_COLOR = "#e4ff8a";
 const JELLY = "#6cc43a";
 const PUDDLE_COLOR = "#2f5a2a";
+/** Furieux : sa gelée, ses yeux ; l'eau du marais : son creux, sa crête */
+const DARK_JELLY = "#1f3a26";
+const ANGRY_EYE = "#ff7a1a";
+const WATER_LOW = new Color("#1c5650");
+const WATER_HIGH = new Color("#58b79a");
+const WATER_FOAM = new Color("#d6f5e2");
+const WHIRL_COLOR = "#35d6ff";
+/** La nappe : ses anneaux, ses rayons ; elle va jusqu'au dôme (px de plus) */
+const WATER_RINGS = 26;
+const WATER_SPOKES = 60;
+const WATER_MORE = 25;
 /** Le ressort de sa gelée : sa raideur, son frottement (par s) */
 const SPRING = 190;
 const DAMPING = 9;
@@ -91,6 +117,14 @@ interface Gob {
   life: number;
 }
 
+/** Un morceau dessiné : son groupe, sa bouche, l'ombre et le cercle de ses bonds */
+interface Blob {
+  body: Group;
+  shadow: Mesh;
+  /** Son écrasement montré */
+  squash: number;
+}
+
 export class BourbeuxView {
   readonly root = new Group();
   private readonly body = new Group();
@@ -101,12 +135,29 @@ export class BourbeuxView {
   private readonly waves: Mesh[] = [];
   private readonly suction = new Group();
   private readonly streaks: Mesh[] = [];
+  private readonly fan: Mesh;
+  /** Le fond de l'arène (px) */
+  private floor: number | null = null;
   private readonly dropZones: Zone[] = [];
   private readonly dropBalls: InstancedMesh;
   private readonly drools: Mesh[] = [];
   private readonly bubbles: InstancedMesh;
   private readonly gobs: InstancedMesh;
   private readonly flying: Gob[] = [];
+  private readonly blobs: Blob[] = [];
+  private readonly blobZone: Zone;
+  private readonly puddles: Mesh[] = [];
+  private readonly water: Mesh;
+  private readonly whirlMarks: { fill: Mesh; rim: Mesh; closing: Mesh };
+  private readonly arms: Mesh[] = [];
+  private readonly jelly: MeshToonMaterial | null;
+  private readonly eye: MeshToonMaterial | null;
+  private readonly calm = { jelly: new Color(), eye: new Color() };
+  private readonly angry = {
+    jelly: new Color(DARK_JELLY),
+    eye: new Color(ANGRY_EYE),
+  };
+  private readonly tint = new Color();
   private readonly geometries: BufferGeometry[] = [];
   private readonly materials: Material[] = [];
   private readonly disc: BufferGeometry;
@@ -133,7 +184,9 @@ export class BourbeuxView {
     scene: Scene,
     private readonly foe: Bourbeux,
     gltf: GLTF,
-    private readonly heightAt: (x: number, y: number) => number
+    /** Le sol, ou l'eau quand elle a monté ; le sol seul */
+    private readonly heightAt: (x: number, y: number) => number,
+    private readonly dryHeightAt: (x: number, y: number) => number
   ) {
     this.disc = this.keep(new CircleGeometry(1, 32));
     this.edge = this.keep(new RingGeometry(0.9, 1, 40));
@@ -153,10 +206,14 @@ export class BourbeuxView {
       }
       this.materials.push(material);
     }
+    this.jelly = (shared.get("bourbeux_jelly") as MeshToonMaterial) ?? null;
+    this.eye = (shared.get("bourbeux_eye") as MeshToonMaterial) ?? null;
+    this.calm.jelly.copy(this.jelly?.color ?? this.calm.jelly);
+    this.calm.eye.copy(this.eye?.color ?? this.calm.eye);
     this.model.rotation.x = Math.PI / 2;
     this.body.add(this.model);
     this.root.add(this.body);
-    for (const name of ["body", "inside", "eyes", "smile", "gape", "crown"]) {
+    for (const name of ["smile", "gape", "frown", "brows"]) {
       this.parts[name] = this.model.getObjectByName("Bourbeux_" + name);
     }
     // Ses flaques
@@ -172,7 +229,7 @@ export class BourbeuxView {
     wall.rotateX(Math.PI / 2);
     wall.translate(0, 0, 0.5);
     for (let k = 0; k < WAVES_MAX; k++) {
-      const wave = this.flat(wall, WAVE_COLOR, 0.75, 4);
+      const wave = this.flat(wall, WAVE_COLOR, 0.75, 4 + FLAT_ORDER);
       wave.visible = false;
       this.waves.push(wave);
     }
@@ -184,8 +241,7 @@ export class BourbeuxView {
     const arc = this.keep(
       new RingGeometry(0.93, 1, 20, 1, start, GULP_CONE * 2)
     );
-    const fan = this.flat(cone, "#bfffe0", 0.16, 2, this.suction);
-    fan.scale.setScalar(GULP_REACH);
+    this.fan = this.flat(cone, "#bfffe0", 0.16, 2, this.suction);
     for (let k = 0; k < 4; k++) {
       this.streaks.push(this.flat(arc, "#ffffff", 0.5, 3, this.suction));
     }
@@ -204,6 +260,28 @@ export class BourbeuxView {
     this.dropBalls = this.balls(ball, DROPS_MAX);
     this.gobs = this.balls(ball, GOBS_MAX);
     this.bubbles = this.balls(ball, BUBBLES * PUDDLE_BUBBLES_MAX, "#c9f59a");
+    // Ses morceaux : le même modèle (ses matières partagées), sans la caisse avalée
+    for (let k = 0; k < SWARM_UNITS; k++) {
+      this.blobs.push(this.blob());
+    }
+    this.blobZone = this.zone(LAND_COLOR, MEDIUM_LAND);
+    // L'eau de l'arène, son tourbillon
+    this.water = this.waterMesh();
+    const rim = () => new RingGeometry(0.972, 1, 56);
+    this.whirlMarks = {
+      fill: this.draped(new RingGeometry(0.01, 1, 40, 5), WHIRL_COLOR, 0.2),
+      rim: this.draped(rim(), WHIRL_COLOR, 0.95),
+      closing: this.draped(rim(), "#ffffff", 0.8),
+    };
+    for (let k = 0; k < 6; k++) {
+      this.arms.push(
+        this.draped(
+          new RingGeometry(0.965, 1, 24, 1, 0, 2.2),
+          k % 2 ? "#ffffff" : WHIRL_COLOR,
+          0.7
+        )
+      );
+    }
     scene.add(this.root);
     this.render(foe.since);
   }
@@ -229,7 +307,8 @@ export class BourbeuxView {
     });
     this.materials.push(material);
     const mesh = new Mesh(geometry, material);
-    mesh.renderOrder = order;
+    // (ce qui est à plat au sol : dessiné avant le kart, jamais par-dessus)
+    mesh.renderOrder = order - FLAT_ORDER;
     parent.add(mesh);
     return mesh;
   }
@@ -266,6 +345,107 @@ export class BourbeuxView {
     zone.fill.opacity = 0.28 + 0.14 * Math.sin(now / (40 + 80 * (1 - t)));
   }
 
+  private blob(): Blob {
+    const body = new Group();
+    const model = this.model.clone(true);
+    for (const name of ["inside", "gape", "frown", "brows"]) {
+      model.getObjectByName("Bourbeux_" + name)?.removeFromParent();
+    }
+    body.add(model);
+    body.visible = false;
+    this.root.add(body);
+    const shadow = this.flat(this.disc, "#0a140a", 0.4, 3);
+    shadow.visible = false;
+    return { body, shadow, squash: 1 };
+  }
+
+  /** La nappe d'eau : des anneaux de facettes, leurs hauteurs refaites à chaque image */
+  private waterMesh(): Mesh {
+    const { x, y, radius } = this.foe.arena;
+    const spots: number[] = [];
+    const index: number[] = [];
+    for (let ring = 0; ring <= WATER_RINGS; ring++) {
+      const r = ((radius + WATER_MORE) * ring) / WATER_RINGS;
+      for (let k = 0; k < WATER_SPOKES; k++) {
+        const a = ((k + (ring % 2) * 0.5) / WATER_SPOKES) * Math.PI * 2;
+        spots.push(x + Math.cos(a) * r, -(y + Math.sin(a) * r), 0);
+        if (ring < WATER_RINGS) {
+          const at = ring * WATER_SPOKES + k;
+          const next = ring * WATER_SPOKES + ((k + 1) % WATER_SPOKES);
+          const out = at + WATER_SPOKES;
+          const outNext = next + WATER_SPOKES;
+          index.push(at, next, out, next, outNext, out);
+        }
+      }
+    }
+    const geometry = this.keep(new BufferGeometry());
+    geometry.setAttribute(
+      "position",
+      new BufferAttribute(new Float32Array(spots), 3)
+    );
+    geometry.setAttribute(
+      "color",
+      new BufferAttribute(new Float32Array(spots.length), 3)
+    );
+    geometry.setIndex(index);
+    const material = new MeshLambertMaterial({
+      vertexColors: true,
+      flatShading: true,
+      transparent: true,
+      opacity: 0.93,
+      emissive: "#0f3633",
+      side: DoubleSide,
+    });
+    this.materials.push(material);
+    const mesh = new Mesh(geometry, material);
+    mesh.renderOrder = 1.5 - FLAT_ORDER;
+    mesh.frustumCulled = false;
+    mesh.visible = false;
+    this.root.add(mesh);
+    return mesh;
+  }
+
+  /** Une marque sur l'eau : ses points reposés sur les vagues (drape), jamais à plat */
+  private draped(geometry: BufferGeometry, color: string, opacity: number) {
+    const mesh = this.flat(this.keep(geometry), color, opacity, 3);
+    const material = mesh.material as MeshBasicMaterial;
+    material.polygonOffset = true;
+    material.polygonOffsetFactor = -4;
+    material.polygonOffsetUnits = -4;
+    mesh.userData["base"] = Float32Array.from(
+      geometry.getAttribute("position").array
+    );
+    mesh.frustumCulled = false;
+    mesh.visible = false;
+    return mesh;
+  }
+
+  /**
+   * Posée autour de `at`, à cette taille, tournée : chaque point à la hauteur de l'eau
+   * (à plat, elle passerait par-dessus le kart, haut de quelques px)
+   */
+  private drape(
+    mesh: Mesh,
+    at: { x: number; y: number },
+    size: number,
+    turn: number,
+    ahead: number
+  ) {
+    const base = mesh.userData["base"] as Float32Array;
+    const spots = mesh.geometry.getAttribute("position") as BufferAttribute;
+    const cos = Math.cos(turn) * size;
+    const sin = Math.sin(turn) * size;
+    const floor = this.floor ?? 0;
+    for (let k = 0; k < spots.count; k++) {
+      const x = at.x + base[k * 3] * cos - base[k * 3 + 1] * sin;
+      const y = -at.y + base[k * 3] * sin + base[k * 3 + 1] * cos;
+      const rise = this.foe.flood.rise(x, -y, ahead);
+      spots.setXYZ(k, x, y, floor + rise + 0.12);
+    }
+    spots.needsUpdate = true;
+    mesh.visible = true;
+  }
+
   private puddle(at: BossPuddle) {
     const z = this.heightAt(at.x, at.y);
     const water = this.flat(this.disc, PUDDLE_COLOR, 0.85, 1);
@@ -274,6 +454,9 @@ export class BourbeuxView {
     const rim = this.flat(this.edge, "#8fd05a", 0.5, 1);
     rim.position.set(at.x, -at.y, z + 0.45);
     rim.scale.setScalar(at.r * 1.02);
+    water.userData["r"] = at.r;
+    rim.userData["r"] = at.r * 1.02;
+    this.puddles.push(water, rim);
   }
 
   private place(mesh: InstancedMesh, k: number, size: number) {
@@ -302,6 +485,20 @@ export class BourbeuxView {
     if (events.died) {
       this.splash(x, y, GOBS_MAX, 12);
     }
+    if (events.surged) {
+      this.squashSpeed -= 10;
+      this.splash(x, y, 16, 6);
+    }
+    for (const [at, count] of [
+      [events.split, 30],
+      [events.squashed, 12],
+      [events.merged, 10],
+      [events.thud, 8],
+    ] as const) {
+      if (at) {
+        this.splash(at.x, at.y, count, 4);
+      }
+    }
   }
 
   private splash(x: number, y: number, count: number, z: number) {
@@ -328,7 +525,9 @@ export class BourbeuxView {
   render(now: number) {
     const dt = this.last < 0 ? 0 : Math.min(0.05, (now - this.last) / 1000);
     this.last = now;
+    this.renderWater(now);
     this.renderBody(now, dt);
+    this.renderBlobs(now, dt);
     this.renderHop(now);
     this.renderWaves(now);
     this.renderSuction(now);
@@ -358,6 +557,12 @@ export class BourbeuxView {
       }
       case "choke": {
         return 1 + 0.22 * Math.sin(now / 55) * (1 - t);
+      }
+      case "surge": {
+        return 1.18 + 0.05 * Math.sin(now / 60);
+      }
+      case "stir": {
+        return 1 + 0.12 * Math.sin(now / 80);
       }
       case "crawl": {
         return 0.84 + 0.12 * Math.sin(now / 170);
@@ -389,7 +594,11 @@ export class BourbeuxView {
       return;
     }
     const melted = foe.melted(now);
-    const shrink = dead ? 1 - 0.78 * foe.progress(now) : 1;
+    // (battu : éclaté, puis un tout petit qui détale)
+    const age = now - foe.since;
+    this.body.visible = !dead || (age > DEATH_TIME * 0.3 && age < 5000);
+    const shrink = dead ? 0.3 : 1;
+    this.look(foe.fury(now));
     const wide = (foe.radius(now) * shrink) / Math.sqrt(this.squash);
     const tall = Math.max(1.2, foe.height(now)) * shrink * this.squash;
     this.body.scale.set(
@@ -400,15 +609,142 @@ export class BourbeuxView {
     this.body.position.set(
       foe.x,
       -foe.y,
-      this.heightAt(foe.x, foe.y) + foe.z(now) + 0.4
+      this.heightAt(foe.x, foe.y) +
+        foe.z(now) +
+        0.4 +
+        (dead ? 5 * Math.abs(Math.sin(age / 110)) : 0)
     );
     this.body.rotation.z = foe.facing;
     const gape = foe.state === "gulp";
     if (this.parts["gape"]) {
       this.parts["gape"].visible = gape;
     }
+    const furious = foe.fury(now) > 0.5;
     if (this.parts["smile"]) {
-      this.parts["smile"].visible = !gape;
+      this.parts["smile"].visible = !gape && !furious;
+    }
+    if (this.parts["frown"]) {
+      this.parts["frown"].visible = !gape && furious;
+    }
+    if (this.parts["brows"]) {
+      this.parts["brows"].visible = furious;
+    }
+  }
+
+  /** Sa gelée s'assombrit, ses yeux s'embrasent (0 : comme toujours, 1 : furieux) */
+  private look(fury: number) {
+    this.jelly?.color.lerpColors(this.calm.jelly, this.angry.jelly, fury);
+    this.eye?.color.lerpColors(this.calm.eye, this.angry.eye, fury);
+    if (this.jelly) {
+      this.jelly.opacity = 0.74 + 0.18 * fury;
+      this.jelly.emissive.set("#245c10").multiplyScalar(1 - 0.75 * fury);
+    }
+    this.eye?.emissive.set(fury > 0.5 ? "#c04a00" : "#8a5f00");
+  }
+
+  /** Ses morceaux : ils se tassent, bondissent, retombent */
+  private renderBlobs(now: number, dt: number) {
+    const pieces = this.foe.state === "pieces" ? this.foe.swarm.pieces : [];
+    this.blobZone.group.visible = false;
+    for (const [k, blob] of this.blobs.entries()) {
+      const piece = pieces[k];
+      blob.body.visible = !!piece;
+      blob.shadow.visible = false;
+      if (!piece) {
+        continue;
+      }
+      const small = isSmall(piece);
+      const t = pieceProgress(piece, now);
+      let want = 1 + 0.06 * Math.sin(now / (small ? 90 : 260) + piece.id * 2);
+      if (piece.state === "crouch") {
+        want = 1 - 0.35 * t;
+      } else if (piece.state === "hop" || piece.state === "fly") {
+        want = 1.05 + 0.25 * Math.abs(1 - 2 * t);
+      } else if (t < 0.12) {
+        want = 0.7;
+      }
+      blob.squash += (want - blob.squash) * (1 - Math.exp(-dt * 16));
+      const [wide, tall] = pieceSize(piece);
+      const lift = pieceLift(piece, now);
+      const ground = this.heightAt(piece.x, piece.y);
+      const broad = wide / Math.sqrt(blob.squash);
+      blob.body.scale.set(broad, broad, (tall * blob.squash) / MODEL_HEIGHT);
+      blob.body.position.set(piece.x, -piece.y, ground + lift + 0.3);
+      blob.body.rotation.z = piece.facing;
+      if (lift > 3) {
+        blob.shadow.visible = true;
+        blob.shadow.position.set(piece.x, -piece.y, ground + 0.9);
+        blob.shadow.scale.setScalar(wide * (1 - lift / 90));
+      }
+      if (!small && (piece.state === "crouch" || piece.state === "hop")) {
+        const share = piece.state === "crouch" ? t * 0.5 : 0.5 + t * 0.5;
+        this.showZone(this.blobZone, piece.to.x, piece.to.y, share, now);
+      }
+    }
+  }
+
+  /** L'eau monte, se balance ; il boit ses flaques ; le tourbillon tourne */
+  private renderWater(now: number) {
+    const { flood } = this.foe;
+    const { level } = flood;
+    for (const mesh of this.puddles) {
+      const left = Math.max(0, 1 - level * 2.5);
+      mesh.visible = left > 0;
+      mesh.scale.setScalar(
+        Math.max(0.01, (mesh.userData["r"] as number) * left)
+      );
+    }
+    this.water.visible = level > 0;
+    const { fill, rim, closing } = this.whirlMarks;
+    for (const mark of [fill, rim, closing, ...this.arms]) {
+      mark.visible = false;
+    }
+    if (level <= 0) {
+      return;
+    }
+    const { x, y } = this.foe.arena;
+    const ahead = Math.max(0, Math.min(50, now - this.foe.clock));
+    const spots = this.water.geometry.getAttribute(
+      "position"
+    ) as BufferAttribute;
+    const colors = this.water.geometry.getAttribute("color") as BufferAttribute;
+    // (le fond : plat, celui de l'arène)
+    this.floor ??= this.dryHeightAt(x, y);
+    for (let k = 0; k < spots.count; k++) {
+      const rise = flood.rise(spots.getX(k), -spots.getY(k), ahead);
+      spots.setZ(k, this.floor + rise);
+      // (des taches franches, comme peintes : creux, eau, crêtes ; un liseré d'écume)
+      const speck = ((k * 0.618) % 1) * 0.3;
+      const high =
+        (rise / Math.max(0.05, level) - FLOOD_DEPTH) * 0.75 + 0.35 + speck;
+      const step = Math.round(Math.min(1, Math.max(0, high)) * 4) / 4;
+      this.tint.lerpColors(WATER_LOW, WATER_HIGH, step);
+      if (high > 1.02 || k >= spots.count - WATER_SPOKES) {
+        this.tint.lerp(WATER_FOAM, 0.55);
+      }
+      colors.setXYZ(k, this.tint.r, this.tint.g, this.tint.b);
+    }
+    spots.needsUpdate = true;
+    colors.needsUpdate = true;
+    const { whirl } = flood;
+    if (!whirl) {
+      return;
+    }
+    const t = Math.min(1, (now - whirl.from) / (whirl.opens - whirl.from));
+    const open = flood.whirling;
+    this.drape(rim, whirl, WHIRL_REACH, 0, ahead);
+    if (t < 1) {
+      // (annoncé : l'anneau blanc se resserre, comme les autres cercles)
+      this.drape(fill, whirl, WHIRL_REACH, 0, ahead);
+      this.drape(closing, whirl, WHIRL_REACH * Math.max(0.05, 1 - t), 0, ahead);
+    }
+    for (const [k, arm] of this.arms.entries()) {
+      // (les bras filent vers l'œil, de plus en plus vite)
+      const s = 1 - ((now / 1700 + k / 6) % 1);
+      const r = WHIRL_EYE * 0.6 + (WHIRL_REACH - WHIRL_EYE) * s;
+      this.drape(arm, whirl, r, -now / (150 + 420 * s) + k * 1.05, ahead);
+      (arm.material as MeshBasicMaterial).opacity =
+        (0.2 + 0.45 * open) * Math.sin(Math.min(1, s * 1.3) * Math.PI * 0.75);
     }
   }
 
@@ -445,9 +781,11 @@ export class BourbeuxView {
         continue;
       }
       const r = Math.max(1, (now - wave.at) * WAVE_SPEED);
-      const fade = 1 - r / WAVE_REACH;
+      const fade = Math.max(0, 1 - r / wave.reach);
+      // (sur l'eau : une vraie vague)
+      const big = wave.reach > WAVE_REACH ? 1.9 : 1;
       mesh.position.set(wave.x, -wave.y, this.heightAt(wave.x, wave.y) + 0.2);
-      mesh.scale.set(r, r, 1.4 + 2.6 * fade);
+      mesh.scale.set(r, r, (1.4 + 2.6 * fade) * big);
       (mesh.material as MeshBasicMaterial).opacity = 0.35 + 0.5 * fade;
     }
   }
@@ -462,9 +800,11 @@ export class BourbeuxView {
     this.suction.position.set(foe.x, -foe.y, this.heightAt(foe.x, foe.y) + 1);
     // (l'éventail est fait autour de +y du monde, lui regarde vers -y)
     this.suction.rotation.z = foe.facing + Math.PI;
+    const reach = foe.gulpReach;
+    this.fan.scale.setScalar(reach);
     for (const [k, arc] of this.streaks.entries()) {
       const t = (now / 900 + k / this.streaks.length) % 1;
-      arc.scale.setScalar(GULP_REACH * (1 - 0.85 * t));
+      arc.scale.setScalar(reach * (1 - 0.85 * t));
       (arc.material as MeshBasicMaterial).opacity = 0.6 * Math.sin(t * Math.PI);
     }
   }

@@ -24,7 +24,7 @@ import { heartsShown } from "../../../shared/hearts-arc/hearts-arc";
 import { HeartsArcComponent } from "../../../shared/hearts-arc/hearts-arc.component";
 import { fightTexts } from "../../../engine/hub/boss/boss-catalog-en";
 import { BUBBLES } from "../../../engine/hub/boss/wukong";
-import { SLIME_BUBBLES } from "../../../engine/hub/boss/bourbeux";
+import { MERGE_BUBBLE, SLIME_BUBBLES } from "../../../engine/hub/boss/bourbeux";
 import { I18nService, TranslatePipe } from "../../../shared/i18n/i18n.service";
 import type { HudKey } from "../../../shared/i18n/areas/hud-text";
 
@@ -65,6 +65,7 @@ const PHASE_BANNERS: Readonly<Record<string, readonly (HudKey | null)[]>> = {
 /** Each boss's phases' tags on its gauge (none: « ENRAGÉ » on the last) */
 const PHASE_TAGS: Readonly<Record<string, readonly (HudKey | null)[]>> = {
   wukong: [null, null, "hud.boss.fierce", "hud.boss.clones"],
+  bourbeux: [null, null, "hud.boss.divided", "hud.boss.furious"],
 };
 
 /** The « Touchable » sights at most (Wukong and his two clones) */
@@ -193,8 +194,26 @@ export class BossHudComponent {
   /** Its help bubble over its head (placed by the hub), null: none */
   readonly bubble = computed(() => {
     const text = this.boss().outcome ? null : this.boss().bubble;
+    const merge = text ? MERGE_BUBBLE.exec(text) : null;
+    if (merge) {
+      return this.i18n.t("hud.boss.slime.merge", { n: merge[1] });
+    }
     const key = text ? BUBBLE_KEYS.get(text) : undefined;
     return key ? this.i18n.t(key) : text;
+  });
+  /** Its bubble's icon and rim (the mock-up « 14 · Boss Bourbeux », 4a and 4b) */
+  readonly bubbleLook = computed<{ icon: string; tone: string }>(() => {
+    const text = this.boss().bubble ?? "";
+    if (MERGE_BUBBLE.test(text)) {
+      return { icon: "timer", tone: "red" };
+    }
+    if (text === SLIME_BUBBLES.floats) {
+      return { icon: "life-buoy", tone: "cyan" };
+    }
+    if (text === SLIME_BUBBLES.whirl) {
+      return { icon: "tornado", tone: "cyan" };
+    }
+    return { icon: "triangle-alert", tone: "gold" };
   });
   /** Its card's picture (assets/img/boss/<id>.png: a PixelLab portrait, 128 px, as the
    * drivers') */

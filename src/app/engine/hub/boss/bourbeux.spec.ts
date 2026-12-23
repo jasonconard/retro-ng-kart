@@ -2,10 +2,10 @@ import {
   BODY_RADIUS,
   Bourbeux,
   BOURBEUX_HP,
-  BOURBEUX_PHASES,
   BourbeuxState,
   DROP_APART,
   EXIT_AWAY,
+  FLOOD_TIME,
   GULP_OPEN,
   SLIME_BUBBLES,
 } from "./bourbeux";
@@ -101,7 +101,7 @@ describe("Bourbeux", () => {
   });
 
   it("éclate en gouttes espacées, annoncées, dans l'arène", () => {
-    for (let phase = 0; phase < BOURBEUX_PHASES.length; phase++) {
+    for (const phase of [0, 1, 3]) {
       for (let seed = 1; seed < 12; seed++) {
         const foe = inPhase(phase, seed);
         until(foe, "recover", 0);
@@ -181,12 +181,121 @@ describe("Bourbeux", () => {
       expect(Math.hypot(foe.x - ARENA.x, foe.y - ARENA.y)).toBeLessThan(
         ARENA.radius
       );
-      if (foe.weak(now)) {
+      const aim = foe.target(at);
+      if (aim && (foe.weak(now) || foe.state === "pieces")) {
+        foe.struck(aim.x, aim.y, aim.z, 1);
         foe.struckBy("missile", now);
       }
     }
     expect(foe.hp).toBe(0);
     expect(deaths).toBe(1);
+  });
+
+  /** En morceaux (phase 3), leur vol fini */
+  function divided(seed = 5): { foe: Bourbeux; now: number } {
+    const foe = inPhase(2, seed);
+    let now = until(foe, "pieces", 0);
+    for (let k = 0; k < 60; k++) {
+      foe.tick((now += TICK), prey(1000, 1180));
+    }
+    return { foe, now };
+  }
+  const shoot = (foe: Bourbeux, now: number) => {
+    const at = foe.target({ x: 1000, y: 1180 });
+    expect(at).not.toBeNull();
+    expect(foe.struck(at!.x, at!.y, at!.z, 1)).toBe(true);
+    return foe.struckBy("missile", now);
+  };
+
+  it("se divise : deux moyens à percer, quatre petits à écraser, un point chacun", () => {
+    const { foe, now: start } = divided();
+    expect(foe.hp).toBe(6);
+    expect(foe.weakTargets(start).length).toBe(2);
+    expect(foe.tag()).toBeNull();
+    expect(shoot(foe, start)).toBe(true);
+    expect(shoot(foe, start)).toBe(true);
+    // (percés : aucun point perdu, quatre petits)
+    expect(foe.hp).toBe(6);
+    expect(foe.swarm.smalls.length).toBe(4);
+    let now = start;
+    for (let k = 0; k < 45; k++) {
+      foe.tick((now += TICK), prey(1000, 1180));
+    }
+    expect(foe.weak(now)).toBe(false);
+    expect(foe.bubble(now)).toMatch(/^Ils se recollent dans \d+ s$/);
+    for (let left = 5; left >= 2; left--) {
+      const small = foe.swarm.smalls[0];
+      // (tout doucement : rien ; en fonçant : éclaté)
+      foe.tick((now += TICK), prey(small.x, small.y, { vx: 0.1 }));
+      expect(foe.swarm.smalls.length).toBe(left - 1);
+      for (let k = 0; foe.hp > left && k < 60; k++) {
+        foe.tick((now += TICK), prey(small.x, small.y, { vx: 1.2 }));
+      }
+      expect(foe.hp).toBe(left);
+    }
+    foe.tick((now += TICK), prey(1000, 1180));
+    expect(foe.phase).toBe(3);
+    expect(foe.state).toBe("flood");
+  });
+
+  it("se recolle au bout du minuteur : un point regagné, jamais au-delà du cran", () => {
+    const { foe, now: start } = divided();
+    shoot(foe, start);
+    shoot(foe, start);
+    let now = start;
+    const far = prey(1000, 1000, { airborne: true });
+    for (let k = 0; k < 60; k++) {
+      foe.tick((now += TICK), far);
+    }
+    // (un petit de moins : 5 ; puis on attend)
+    shoot(foe, now);
+    expect(foe.hp).toBe(5);
+    for (let k = 0; k < 60 * 60; k++) {
+      foe.tick((now += TICK), far);
+      expect(foe.hp).toBeLessThanOrEqual(6);
+    }
+    expect(foe.hp).toBe(6);
+    expect(foe.phase).toBe(2);
+  });
+
+  it("fait monter l'eau sans attaquer, puis finit sur son gonflement géant", () => {
+    const foe = inPhase(3);
+    let now = until(foe, "flood", 0);
+    const start = now;
+    while (foe.state === "flood") {
+      const events = foe.tick((now += TICK), prey(1000, 1180));
+      expect(events.rock || events.heavy).toBe(false);
+    }
+    expect(now - start).toBeGreaterThan(FLOOD_TIME - 50);
+    expect(foe.flood.level).toBe(1);
+    // (bouche ouverte : un point, jamais le dernier)
+    now = until(foe, "gulp", now);
+    expect(foe.struckBy("rock", now + GULP_OPEN + 1)).toBe(true);
+    expect(foe.hp).toBe(1);
+    now = until(foe, "swell", now + GULP_OPEN + 1);
+    expect(foe.radius(now + 4900)).toBeGreaterThan(45);
+    expect(foe.struckBy("missile", now + 100)).toBe(true);
+    expect(foe.hp).toBe(0);
+    expect(foe.tick(now + 120, prey(1000, 1180)).died).toBe(true);
+    // (l'eau redescend)
+    for (let k = 0; k < 240; k++) {
+      foe.tick((now += TICK) + 120, prey(1000, 1180));
+    }
+    expect(foe.flood.level).toBe(0);
+  });
+
+  it("laisse le temps de ressauter entre deux vagues", () => {
+    const foe = inPhase(3);
+    let now = until(foe, "surge", 0);
+    const at: number[] = [];
+    while (foe.state === "surge") {
+      if (foe.tick((now += TICK), prey(1000, 1180)).surged) {
+        at.push(now);
+      }
+    }
+    expect(at.length).toBe(2);
+    // (le saut revient après 550 ms, une annonce dure 700 ms)
+    expect(at[1] - at[0]).toBeGreaterThan(1200);
   });
 
   it("garde ses délais après une pause", () => {

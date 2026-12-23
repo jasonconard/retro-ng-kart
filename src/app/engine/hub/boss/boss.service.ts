@@ -10,6 +10,8 @@ import { CarnetService, zoneProgress } from "../carnet/carnet.service";
 import { ChallengeService } from "../challenges/challenge.service";
 import { NoticeService } from "../notices/notice.service";
 import { I18nService } from "../../../shared/i18n/i18n.service";
+import { ABILITIES, AbilityId } from "../progression/abilities";
+import { AbilityService } from "../progression/ability.service";
 import { fightTexts } from "./boss-catalog-en";
 import {
   BOSSES,
@@ -54,6 +56,8 @@ export interface BossReward {
   /** Its accessory's name (none: null, Wukong's) */
   accessory: string | null;
   success: string;
+  /** The kart's ability it gives (Bourbeux's), if any */
+  ability?: string;
   record: boolean;
 }
 
@@ -73,6 +77,7 @@ export class BossService {
   private readonly challenges = inject(ChallengeService);
   private readonly notices = inject(NoticeService);
   private readonly i18n = inject(I18nService);
+  private readonly abilities = inject(AbilityService);
   private readonly save = signal<BossSave>(BossService.load());
 
   /** Each boss's challenges with a medal (bronze at least) / in all (« 2/3 ») */
@@ -154,13 +159,43 @@ export class BossService {
     if (first) {
       this.challenges.award(boss.success, boss.coins);
     }
+    if (boss.ability) {
+      this.winAbility(boss.ability);
+    }
     return {
       first,
       coins: first ? boss.coins : 0,
       accessory: boss.accessory?.name ?? null,
       success: boss.success,
+      ...(boss.ability ? { ability: this.abilityText(boss.ability).name } : {}),
       record,
     };
+  }
+
+  private abilityText(id: AbilityId): { name: string; text: string } {
+    const ability = ABILITIES.find((one) => one.id === id);
+    const english = this.i18n.language() === "en";
+    return {
+      name: (english ? ability?.nameEn : ability?.name) ?? "",
+      text: (english ? ability?.textEn : ability?.text) ?? "",
+    };
+  }
+
+  /** The ability kept for good, its hint told once */
+  private winAbility(id: AbilityId) {
+    if (this.abilities.set.owned.has(id)) {
+      return;
+    }
+    this.abilities.grant(id);
+    const { name, text } = this.abilityText(id);
+    this.notices.push({
+      kind: "hint",
+      eyebrow: this.i18n.t("hud.boss.ability.notice"),
+      name,
+      line: text,
+      waiting: name,
+      time: BOSS_NOTICE_TIME,
+    });
   }
 
   /** Bosses just opened: their notice (« Un boss vous attend… »), kept as told */
