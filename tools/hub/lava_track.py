@@ -388,16 +388,19 @@ JOINT = 1.0
 BORDER = 4.0
 BLOCK = 10.0
 KERB_RADIUS = 400.0
-KERB_WIDE = 6.0
+KERB_WIDE = 7.0
 KERB = 12.0
 CHEQUER = 4.0
 GRATE_PITCH = 6.0
 GRATE_BAR = 2.0
 BAND = 8.0
-SETT_SHADES = [(74, 64, 62), (62, 54, 53), (84, 72, 68), (56, 49, 48), (79, 70, 66)]
+# (2026-12-23: the setts greyer and a little lighter than the walls and the haze, the
+# edges pale, the kerbs cream and ember as the decks' (tsl/hub-deck.tsl.ts): the
+# audit's word, the road, the walls and the sky all one brown)
+SETT_SHADES = [(92, 86, 86), (78, 73, 74), (104, 97, 95), (70, 66, 67), (98, 91, 90)]
 JOINT_SHADE = (30, 24, 23)
-BORDER_SHADES = [(108, 98, 92), (96, 88, 83), (116, 106, 99)]
-KERB_SHADES = [(232, 178, 32), (34, 30, 28)]
+BORDER_SHADES = [(186, 172, 150), (170, 157, 137), (198, 184, 160)]
+KERB_SHADES = [(242, 220, 174), (184, 64, 28)]
 GRATE_SHADE = (118, 116, 112)
 GRATE_HOLE = (36, 30, 28)
 PAINT = (240, 236, 226)

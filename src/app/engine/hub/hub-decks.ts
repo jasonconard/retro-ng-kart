@@ -123,6 +123,20 @@ const IRON: typeof WOOD = {
 const IRON_PLATES = { gorge: rgb("#6e6157"), lava: rgb("#6d5f5c") };
 /** The volcano's planks: charred */
 const LAVA_WOOD: typeof WOOD = { ...WOOD, planks: [rgb("#86694f")] };
+/**
+ * The volcano's bends told by boards standing on their outer rail (`bendBoards`): one
+ * every other segment where the way turns by this much over 2 × `reach` segments
+ * (rad), their bottom and top (px over the deck), their chevrons' half depth along (a
+ * share of a segment) and thickness
+ */
+const BEND = {
+  turn: 0.2,
+  reach: 3,
+  z: [RAIL_HEIGHT + 1.5, RAIL_HEIGHT + 10.5],
+  chevron: 0.13,
+  bar: 0.16,
+};
+const BEND_LOOK = { board: rgb("#2a2422"), chevron: rgb("#f2dcae") };
 /** A glowing colour: lit at night (hub-light.ts GLOW, decoded by the shader) */
 function glowing(hex: string): Rgb {
   const color = rgb(hex);
@@ -209,6 +223,12 @@ const STEEL_LOOK = {
   bracket: rgb("#3b3d42"),
   mast: rgb("#6a3a2c"),
   beacon: glowing("#ff3b2a"),
+};
+/** The volcano's spiral: its plates lighter, its walls banded cream and ember */
+const LAVA_STEEL: typeof STEEL_LOOK = {
+  ...STEEL_LOOK,
+  plates: [rgb("#8b8583"), rgb("#7f7977")],
+  hazard: [rgb("#f2dcae"), rgb("#b8401c")],
 };
 /**
  * La Mine de cristaux's decks (`mine`: a trestle's shapes in old dark wood, two mine
@@ -623,6 +643,58 @@ function trestle(
         look.brace,
         along
       );
+    }
+  }
+}
+
+/** How much the deck's line turns round segment k (rad, positive: to its left) */
+function bendAt(line: IslandDeck["line"], k: number): number {
+  const heading = (i: number) => {
+    const at = Math.min(Math.max(i, 0), line.length - 2);
+    return Math.atan2(
+      -(line[at + 1][1] - line[at][1]),
+      line[at + 1][0] - line[at][0]
+    );
+  };
+  const turn = heading(k + BEND.reach) - heading(k - BEND.reach);
+  return Math.atan2(Math.sin(turn), Math.cos(turn));
+}
+
+/** The boards of a deck's bends, on its outer rail: two chevrons each, the lap's way */
+function bendBoards(deck: IslandDeck, b: DeckBuilder) {
+  const rails = b.railed();
+  const [z0, z1] = BEND.z;
+  for (let k = 0; k < rails.length; k += 2) {
+    const turn = bendAt(deck.line, k);
+    if (Math.abs(turn) < BEND.turn) {
+      continue;
+    }
+    const side = turn > 0 ? -1 : 1;
+    if ((rails[k] & (side > 0 ? 1 : 2)) === 0) {
+      continue;
+    }
+    const off = side * (deck.half + deck.rim / 2);
+    const face = off - side * 0.4;
+    const at = (t: number, z: number, across = off) => b.at(k, across, z, t);
+    b.quad(
+      at(0.06, z0),
+      at(0.94, z0),
+      at(0.94, z1),
+      at(0.06, z1),
+      BEND_LOOK.board
+    );
+    const [low, mid, high] = [z0 + 1, (z0 + z1) / 2, z1 - 1];
+    for (const t of [0.26, 0.64]) {
+      const [back, tip] = [t - BEND.chevron, t + BEND.chevron];
+      for (const end of [low, high]) {
+        b.quad(
+          at(back, end, face),
+          at(back + BEND.bar, end, face),
+          at(tip + BEND.bar, mid, face),
+          at(tip, mid, face),
+          BEND_LOOK.chevron
+        );
+      }
     }
   }
 }
@@ -1453,7 +1525,9 @@ export function deckMesh(
       break;
     }
     case "helix": {
-      helix(deck, builder, STEEL_LOOK, DECK_LOOK.bare);
+      // (dans le volcan, des plaques plus claires que les murs et la brume du cratère)
+      const look = deck.id.startsWith("lw-") ? LAVA_STEEL : STEEL_LOOK;
+      helix(deck, builder, look, DECK_LOOK.bare);
 
       break;
     }
@@ -1481,6 +1555,9 @@ export function deckMesh(
     default: {
       const { look, roadway } = trestleLook(deck);
       trestle(deck, builder, look, roadway);
+      if (deck.id.startsWith("lw-")) {
+        bendBoards(deck, builder);
+      }
     }
   }
   lipBands(deck, builder);
