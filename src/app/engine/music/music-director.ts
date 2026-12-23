@@ -34,8 +34,8 @@ export interface MusicSnapshot {
 }
 
 /** Les silences entre deux phrases (s) : à l'arrêt, à fond */
-export const CALM_REST = [8, 15] as const;
-export const FAST_REST = [4, 7] as const;
+export const CALM_REST = [10, 18] as const;
+export const FAST_REST = [5, 8.5] as const;
 /** L'intensité à partir de laquelle la route prend la place de la balade, la basse */
 const ROAD_FROM = 0.45;
 const BASS_FROM = 0.5;

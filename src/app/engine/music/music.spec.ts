@@ -95,7 +95,7 @@ describe("Les phrases", () => {
 });
 
 describe("Le directeur", () => {
-  it("laisse 4 à 15 s de silence, moins quand on roule vite", () => {
+  it("laisse 5 à 18 s de silence, moins quand on roule vite", () => {
     const calm = gaps(listen(new MusicDirector(seeded()), 600, state()));
     const fast = gaps(
       listen(
@@ -106,8 +106,8 @@ describe("Le directeur", () => {
     );
     const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length;
     // (une seconde de résonance avant que le silence ne compte)
-    expect(Math.min(...fast)).toBeGreaterThan(4);
-    expect(Math.max(...calm)).toBeLessThan(16.2);
+    expect(Math.min(...fast)).toBeGreaterThan(5);
+    expect(Math.max(...calm)).toBeLessThan(19.2);
     expect(mean(fast)).toBeLessThan(mean(calm) - 3);
   });
 
