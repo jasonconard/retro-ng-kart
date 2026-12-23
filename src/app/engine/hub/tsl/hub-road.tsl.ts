@@ -43,9 +43,11 @@ const rgb = ([r, g, b]: readonly number[]) =>
   vec3(r / 255, g / 255, b / 255) as unknown as V3;
 
 /** Les pavés (px) : le long de la route, en travers ; leur joint */
-const SETT_ALONG = 4.6;
-const SETT_ACROSS = 3.4;
-const JOINT = 0.24;
+const SETT_ALONG = 2.5;
+const SETT_ACROSS = 1.8;
+const JOINT = 0.12;
+/** Le rayon de leurs coins (px) */
+const SETT_CORNER = 0.42;
 /** Les lignes (street_kit.py) : l'axe en tirets, la rive ; la pierre d'une bordure */
 const DASH = [20, 40] as const;
 const LINE_WIDTH = 1.4;
@@ -199,12 +201,17 @@ export function roadLook(
       .sub(abs(fract(at.y.div(SETT_ACROSS)).sub(0.5)))
       .mul(SETT_ACROSS)
       .sub(JOINT);
-    const corner = float(0.8).sub(
-      length(vec2(max(float(0.8).sub(inX), 0), max(float(0.8).sub(inY), 0)))
+    const corner = float(SETT_CORNER).sub(
+      length(
+        vec2(
+          max(float(SETT_CORNER).sub(inX), 0),
+          max(float(SETT_CORNER).sub(inY), 0)
+        )
+      )
     );
     const kept = step(which, stone.mul(1.04)).toVar();
     const near = float(1)
-      .sub(smoothstep(0.9, 2.2, foot))
+      .sub(smoothstep(0.5, 1.2, foot))
       .toVar();
     const sett = mix(
       stone.mul(0.8),
