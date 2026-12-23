@@ -317,6 +317,9 @@ import { SandSerpent, SerpentEvents } from "./boss/sand-serpent";
 import { SerpentView } from "./boss/serpent-view";
 import { Wukong, WukongEvents } from "./boss/wukong";
 import { WukongView } from "./boss/wukong-view";
+import { Bourbeux, BourbeuxEvents } from "./boss/bourbeux";
+import { BourbeuxView } from "./boss/bourbeux-view";
+import { playSlimeSound, SlimeSoundKind } from "./boss/bourbeux-sounds";
 import { SerpentSoundKind, playSerpentSound } from "./boss/serpent-sounds";
 import { BossMarkers } from "./boss/boss-markers";
 import { Guardian, GuardianEvents } from "./prelude/guardian";
@@ -1207,6 +1210,7 @@ export class HubService implements HubDebugHost {
     resolve: () => void;
   } | null = null;
   private wukongView: WukongView | null = null;
+  private bourbeuxView: BourbeuxView | null = null;
   private bossTold = false;
   private hearts: HeartBadges | null = null;
   /** The race's item boxes and their objects (null: none, no race) */
@@ -5913,6 +5917,7 @@ export class HubService implements HubDebugHost {
     if (!(
       foe instanceof Wukong ||
       foe instanceof SandSerpent ||
+      foe instanceof Bourbeux ||
       foe instanceof Guardian ||
       foe instanceof TargetRange
     )) {
@@ -5946,6 +5951,14 @@ export class HubService implements HubDebugHost {
     if (foe instanceof Guardian) {
       // (the prelude's guardian: its move, where it is, both healths)
       return `${foe.state} · ${Math.round(foe.x)}, ${Math.round(foe.y)} · ${foe.hp} PV · joueur ${this.bossFight()?.playerHp ?? 0}`;
+    }
+    if (foe instanceof Bourbeux) {
+      const out = foe.bubbles
+        .map(
+          (one) => ` · ${one.real ? "sort en" : "leurre en"} ${one.x}, ${one.y}`
+        )
+        .join("");
+      return `${foe.state} · ${Math.round(foe.x)}, ${Math.round(foe.y)} · ${foe.hp} PV · joueur ${this.bossFight()?.playerHp ?? 0}${out}`;
     }
     return foe instanceof SandSerpent ? foe.state : "pas de boss";
   }
@@ -6848,6 +6861,8 @@ export class HubService implements HubDebugHost {
       // (Wukong's models, loaded once: drawn as the fight is made)
       const wukongModels =
         boss?.info.id === "wukong" ? await WukongView.load() : null;
+      const bourbeuxModel =
+        boss?.info.id === "bourbeux" ? await BourbeuxView.load() : null;
       await island.ensureAround(
         (x0 + x1) / 2,
         (y0 + y1) / 2,
@@ -7204,6 +7219,13 @@ export class HubService implements HubDebugHost {
         } else if (race.foe instanceof TargetRange) {
           this.rangeView = new RangeView(scene, race.foe, (x, y) =>
             island.heightAt(x, y)
+          );
+        } else if (race.foe instanceof Bourbeux && bourbeuxModel) {
+          this.bourbeuxView = new BourbeuxView(
+            scene,
+            race.foe,
+            bourbeuxModel,
+            (x, y) => island.heightAt(x, y)
           );
         } else if (wukong && wukongModels) {
           this.wukongView = new WukongView(
@@ -7588,6 +7610,8 @@ export class HubService implements HubDebugHost {
     this.rangeView = null;
     this.wukongView?.dispose();
     this.wukongView = null;
+    this.bourbeuxView?.dispose();
+    this.bourbeuxView = null;
     const player = this.player;
     if (!race) {
       return;
@@ -7835,11 +7859,50 @@ export class HubService implements HubDebugHost {
             this.preludeSounds(events as GuardianEvents & RangeEvents);
           } else if (this.race.wukong) {
             this.wukongMoves(events as WukongEvents);
+          } else if (this.race.foe instanceof Bourbeux) {
+            this.slimeMoves(this.race.foe, events as BourbeuxEvents);
           }
         }
       },
     };
   }
+
+  /** Bourbeux's moves: his jelly shaken, his splashes; his sounds (synthesised) */
+  private slimeMoves(foe: Bourbeux, events: BourbeuxEvents) {
+    this.bourbeuxView?.moved(events);
+    const player = this.player;
+    if (this.silent || !player) {
+      return;
+    }
+    const volume = Math.max(
+      0.35,
+      itemVolume(foe.x - player.x, foe.y - player.y)
+    );
+    const now = foe.clock;
+    const kinds: [boolean, SlimeSoundKind][] = [
+      [events.crouched, "crouch"],
+      [events.landed, "land"],
+      [events.gulping, "gulp"],
+      [events.swelling, "swell"],
+      [events.burst || events.died, "burst"],
+      [events.splashed, "splash"],
+      [events.melted, "melt"],
+      [events.bubbling, "bubbles"],
+      [events.rose, "rise"],
+      [events.phaseUp, "roar"],
+      [this.slimeHeard < foe.absorbedAt, "absorb"],
+      [this.slimeHeard < foe.hurtAt, "hurt"],
+    ];
+    this.slimeHeard = now;
+    for (const [heard, kind] of kinds) {
+      if (heard) {
+        this.audio.synth((ctx, out) => playSlimeSound(kind, ctx, out, volume));
+      }
+    }
+  }
+
+  /** The slime's last blows and absorbed objects already heard (its clock) */
+  private slimeHeard = 0;
 
   /**
    * Wukong's moves heard: no sounds of their own yet (audio.service.ts untouched),
@@ -8352,6 +8415,7 @@ export class HubService implements HubDebugHost {
     this.guardianView?.render(now);
     this.rangeView?.render(now);
     this.wukongView?.render(now, this.camera?.position ?? null);
+    this.bourbeuxView?.render(now);
     const player = this.player;
     const walls = this.features?.antiGravity() ?? null;
     const back = this.controls.lookingBack;

@@ -126,6 +126,7 @@ export const KITS: readonly (readonly [
 
 /** Les modèles du boss Wukong (assets/models) */
 export const BOSS_MODELS: readonly (readonly [string, string])[] = [
+  ["boss-bourbeux", "Le Grand Bourbeux"],
   ["boss-wukong", "Wukong"],
   ["boss-wukong-far", "Wukong (lointain)"],
   ["boss-wukong-cloud", "Nuage de Wukong"],

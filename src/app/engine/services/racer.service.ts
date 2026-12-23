@@ -783,7 +783,8 @@ export class RacerService {
    */
   public getGrip(racer: Racer): number {
     const weatherGrip = this.terrain
-      ? (this.terrain.grip ?? 1) *
+      ? racer.slick *
+        (this.terrain.grip ?? 1) *
         (this.afloat(racer)
           ? FLOAT_GRIP
           : (this.terrain.gripAt?.(racer.x, racer.y) ?? 1))

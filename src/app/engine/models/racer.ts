@@ -333,6 +333,8 @@ export class Racer {
   sunk: number;
   /** It floats on the water now (the amphibious kart: hub/progression/amphibious.ts) */
   floats: boolean;
+  /** The grip its ground leaves it (1: all of it; a boss's slime: hardly any) */
+  slick: number;
   /** Last position on the ground (not in the water), map pixels */
   lastDryX: number;
   lastDryY: number;
@@ -476,6 +478,7 @@ export class Racer {
     this.respawned = o.respawned ?? false;
     this.sunk = o.sunk ?? 0;
     this.floats = o.floats ?? false;
+    this.slick = o.slick ?? 1;
     this.lastDryX = o.lastDryX ?? this.x;
     this.lastDryY = o.lastDryY ?? this.y;
     this.rotateDirection = o.rotateDirection;

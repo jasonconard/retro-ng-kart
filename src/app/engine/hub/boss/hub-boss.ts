@@ -1,5 +1,5 @@
 import { Point } from "../../models/point";
-import { Racer } from "../../models/racer";
+import { JUMP_DURATION, Racer } from "../../models/racer";
 import { Rules } from "../../models/rules";
 import { HubRaceCourse } from "../race/hub-race-data";
 import {
@@ -22,6 +22,7 @@ import {
 import { BossEvents, BossFoe } from "./boss-foe";
 import { SandSerpent } from "./sand-serpent";
 import { Wukong } from "./wukong";
+import { Bourbeux } from "./bourbeux";
 
 /**
  * A boss fight on the island (the Sand Serpent in its desert arena, Wukong in his
@@ -50,6 +51,8 @@ const RING_POINTS = 64;
 const START_SHARE = 0.75;
 /** A blow's throw back fades this much a tick (its whole: its first step / (1 - this)) */
 const KNOCK_FADE = 0.8;
+/** The grip left on a boss's slime (Racer.slick) */
+const SLIME_GRIP = 0.12;
 
 export type BossOutcome = "won" | "lost";
 
@@ -120,6 +123,9 @@ export function makeBossFoe(
     }
     case "wukong": {
       return new Wukong(arena, start, random);
+    }
+    case "bourbeux": {
+      return new Bourbeux(arena, start, random);
     }
     case "sand-serpent": {
       return new SandSerpent(
@@ -317,12 +323,18 @@ export class HubBossFight extends HubRace {
         vx: player.x - player.prevX,
         vy: player.y - player.prevY,
         airborne: player.airborne || this.carries.has(player),
+        hopping: this.racerHops(player, now),
         // (where the chase camera looks, its turn this tick: where it comes out)
         heading: (player.rotation * Math.PI) / 180,
         turn: (turnOf(player.prevRotation, player.rotation) * Math.PI) / 180,
       });
       this.bossHost.bossEvents?.(events, now);
       let struck = false;
+      // (sucked in, pushed off its jelly; its slime under the wheels)
+      if (events.push) {
+        this.push(player, events.push.x, events.push.y);
+      }
+      player.slick = events.slip ? SLIME_GRIP : 1;
       // (the embers: a heart, no spin, no shield)
       if (events.burn) {
         this.playerHit(now, false);
@@ -350,6 +362,7 @@ export class HubBossFight extends HubRace {
         this.end("won", now);
       }
     } else {
+      player.slick = 1;
       // (its body falls back on the ground)
       this.foe.tick(now, {
         x: player.x,
@@ -359,6 +372,11 @@ export class HubBossFight extends HubRace {
         airborne: true,
       });
     }
+  }
+
+  /** Its jump button's hop, on now */
+  private racerHops(player: Racer, now: number): boolean {
+    return player.jumpStart >= 0 && now - player.jumpStart < JUMP_DURATION;
   }
 
   /** The boss hits the kart: through the objects' rules, else at once */

@@ -25,6 +25,8 @@ export interface BossPrey {
    * Where it faces (rad: it heads to (sin, cos)), the chase camera's way, and its
    * turn over the last tick (rad); unknown: its move's way, no turn
    */
+  /** Hopping (its jump button: low, over a wave on the ground) */
+  hopping?: boolean;
   heading?: number;
   turn?: number;
 }
@@ -41,6 +43,10 @@ export interface BossEvents {
   knock?: Point | null;
   /** A burn (Wukong's embers): a heart lost, no spin, no shield */
   burn?: boolean;
+  /** The kart moved this step (px: sucked in, pushed off its body), no hit */
+  push?: Point | null;
+  /** The kart on its slime: hardly any grip */
+  slip?: boolean;
 }
 
 /** Where an object aimed at a boss goes: its middle, its height (px), its size */

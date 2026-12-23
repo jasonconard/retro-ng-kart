@@ -24,6 +24,7 @@ import { heartsShown } from "../../../shared/hearts-arc/hearts-arc";
 import { HeartsArcComponent } from "../../../shared/hearts-arc/hearts-arc.component";
 import { fightTexts } from "../../../engine/hub/boss/boss-catalog-en";
 import { BUBBLES } from "../../../engine/hub/boss/wukong";
+import { SLIME_BUBBLES } from "../../../engine/hub/boss/bourbeux";
 import { I18nService, TranslatePipe } from "../../../shared/i18n/i18n.service";
 import type { HudKey } from "../../../shared/i18n/areas/hud-text";
 
@@ -37,18 +38,28 @@ const NOTICES: Record<NonNullable<HubRaceHud["notice"]>, HudKey> = {
   fall: "hud.arenaNotice.fall",
 };
 
-/** Wukong's help bubbles (wukong.ts BUBBLES), their keys by their French text */
-const BUBBLE_KEYS = new Map<string, HudKey>(
-  Object.entries(BUBBLES).map(([id, text]) => [
+/** Wukong's and Bourbeux's help bubbles (BUBBLES, SLIME_BUBBLES), their keys by their French text */
+const BUBBLE_KEYS = new Map<string, HudKey>([
+  ...Object.entries(BUBBLES).map(([id, text]): [string, HudKey] => [
     text,
     `hud.boss.bubble.${id}` as HudKey,
-  ])
-);
+  ]),
+  ...Object.entries(SLIME_BUBBLES).map(([id, text]): [string, HudKey] => [
+    text,
+    `hud.boss.slime.${id}` as HudKey,
+  ]),
+]);
 
 /** Each boss's phases' banners' texts as they begin (the first: none) */
 const PHASE_BANNERS: Readonly<Record<string, readonly (HudKey | null)[]>> = {
   "sand-serpent": [null, "hud.boss.serpent.2", "hud.boss.serpent.3"],
   wukong: [null, "hud.boss.wukong.2", "hud.boss.wukong.3", "hud.boss.wukong.4"],
+  bourbeux: [
+    null,
+    "hud.boss.bourbeux.2",
+    "hud.boss.bourbeux.3",
+    "hud.boss.bourbeux.4",
+  ],
 };
 
 /** Each boss's phases' tags on its gauge (none: « ENRAGÉ » on the last) */
@@ -93,6 +104,7 @@ export function bossTime(ms: number): string {
 const PICTURE_TONES: Readonly<Record<string, string>> = {
   "sand-serpent": "#5a2f3f",
   wukong: "#1d4a35",
+  bourbeux: "#123f3f",
   gardien: "#2b4a63",
   "prelude-range": "#2b4a63",
 };

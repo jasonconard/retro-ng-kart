@@ -42,7 +42,11 @@
   <app-hearts-arc [hp]="boss().playerHp" [max]="boss().playerMaxHp" />
 
   <!-- The arena's radar: its dome, the warning, the serpent, the kart -->
-  <div class="radar" aria-hidden="true">
+  <div
+    class="radar"
+    [class.swamp]="boss().id === 'bourbeux'"
+    aria-hidden="true"
+  >
     <i class="radar-dome"></i>
     @if (radar().warning; as at) {
       <i

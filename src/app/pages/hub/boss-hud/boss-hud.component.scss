@@ -195,6 +195,19 @@ $line: rgba(255, 255, 255, 0.2);
   outline-offset: -1px;
 }
 
+// (Bourbeux's: the swamp's green, him in his jelly's)
+.radar.swamp {
+  background: #4c6b34;
+
+  .radar-dome {
+    background: #6f8f45;
+  }
+
+  .radar-serpent {
+    background: #8ef04a;
+  }
+}
+
 // (Wukong and his clones: the mock-up's gold)
 .radar .radar-serpent.gold {
   background: #ffc83d;

@@ -27,6 +27,15 @@ const FIGHTS_EN: Readonly<Record<string, FightTexts>> = {
     noticeTitle: "A divine monkey challenges you…",
     tip: "Items only hurt him when he's landed (bamboo, ground) or right after his staff strike. Phase 4: a clone you hit vanishes for 10 s, aim at the others!",
   },
+  bourbeux: {
+    defeat: "THE GLUTTON GOT YOU",
+    tagline:
+      "A slime so greedy it swallows anything on wheels. It leaps, swells… and dives.",
+    boxes: "missiles, exploding rocks",
+    weakness: "mouth open, or swollen",
+    noticeTitle: "Something is very hungry…",
+    tip: "It absorbs everything, except with its mouth wide open or while it swells: keep an item for those moments. A swallowed exploding rock counts double!",
+  },
   "prelude-range": {
     defeat: "THE CANNON GOT YOU",
     tagline:

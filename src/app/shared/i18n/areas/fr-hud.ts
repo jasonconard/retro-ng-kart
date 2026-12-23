@@ -290,6 +290,16 @@ export const FR_HUD = {
     "Regard féroce : braises · pics de roche · il se pose au sol",
   "hud.boss.wukong.4":
     "3 Wukong, un seul vrai · rochers explosifs · plus rapides",
+  "hud.boss.bourbeux.2": "Il plonge : il ressort là où sont les grosses bulles",
+  "hud.boss.bourbeux.3": "Plus vite, plus de gouttes",
+  "hud.boss.bourbeux.4": "Affamé : il ne s'arrête plus",
+  "hud.boss.slime.wave": "Il va bondir : saute par-dessus l'onde !",
+  "hud.boss.slime.gulp": "Il aspire tout : tire-lui dans la bouche !",
+  "hud.boss.slime.swell": "Il gonfle : perce-le avant qu'il n'éclate !",
+  "hud.boss.slime.absorb":
+    "Absorbé ! Vise sa bouche ouverte, ou perce-le gonflé",
+  "hud.boss.slime.dive": "Il plonge ! Il sort là où sont les GROSSES bulles",
+  "hud.boss.slime.drool": "Sa bave glisse : contourne-la !",
   "hud.boss.bubble.staff": "Bâton levé : il va frapper en arc !",
   "hud.boss.bubble.perch": "Il se pose : TOUCHABLE !",
   "hud.boss.bubble.parry": "Paré ! Vise-le quand il est TOUCHABLE",
