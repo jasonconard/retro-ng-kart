@@ -320,6 +320,7 @@ import { WukongView } from "./boss/wukong-view";
 import { Bourbeux, BourbeuxEvents } from "./boss/bourbeux";
 import { BourbeuxView } from "./boss/bourbeux-view";
 import { playSlimeSound, SlimeSoundKind } from "./boss/bourbeux-sounds";
+import { playJumpCue } from "./boss/jump-cue";
 import { SerpentSoundKind, playSerpentSound } from "./boss/serpent-sounds";
 import { BossMarkers } from "./boss/boss-markers";
 import { Guardian, GuardianEvents } from "./prelude/guardian";
@@ -7847,6 +7848,11 @@ export class HubService implements HubDebugHost {
           race.playerHit(now, heavy);
         }
         return true;
+      },
+      jumpCue: () => {
+        if (!this.silent) {
+          this.audio.synth(playJumpCue);
+        }
       },
       bossEvents: (events: BossEvents) => {
         if (this.race instanceof HubBossFight) {

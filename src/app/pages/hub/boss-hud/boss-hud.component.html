@@ -91,6 +91,11 @@
     <ng-container [ngTemplateOutlet]="gauge" />
   </div>
 
+  <!-- A wave about to reach the kart, from behind too: jump now -->
+  @if (boss().jump) {
+    <b class="jump" role="alert">{{ "hud.boss.jump" | t }}</b>
+  }
+
   @if (banner(); as phaseBanner) {
     <div
       class="banner"

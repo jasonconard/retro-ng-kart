@@ -284,6 +284,7 @@ export const EN_HUD: Record<keyof typeof FR_HUD, string> = {
   "hud.boss.wukong.2": "Staff raised = arc strike · 3 bolts at once",
   "hud.boss.wukong.3": "Fierce glare: embers · rock spikes · he lands",
   "hud.boss.wukong.4": "3 Wukongs, only one real · exploding rocks · faster",
+  "hud.boss.jump": "JUMP!",
   "hud.boss.bourbeux.2": "He dives: he comes out where the big bubbles are",
   "hud.boss.bourbeux.3": "Faster, more drops",
   "hud.boss.bourbeux.4": "Starving: he never stops",

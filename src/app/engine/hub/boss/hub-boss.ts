@@ -70,6 +70,8 @@ export interface HubBossHud {
   weak: boolean;
   /** Its help bubble (« Bâton levé : il va frapper en arc ! »), null: none */
   bubble: string | null;
+  /** A wave about to reach the kart: « SAUTE ! » */
+  jump: boolean;
   playerHp: number;
   playerMaxHp: number;
   outcome: BossOutcome | null;
@@ -105,6 +107,8 @@ export interface HubBossHost extends HubRaceHost {
   strike?(racer: Racer, now: number, heavy: boolean): boolean;
   /** The boss's moves (its sounds, its bursts: each boss's own events) */
   bossEvents?(events: BossEvents, now: number): void;
+  /** « SAUTE ! » begins: its sound */
+  jumpCue?(): void;
 }
 
 /** The boss of that id in its arena, its moves from `start` */
@@ -328,6 +332,10 @@ export class HubBossFight extends HubRace {
         heading: (player.rotation * Math.PI) / 180,
         turn: (turnOf(player.prevRotation, player.rotation) * Math.PI) / 180,
       });
+      if (events.jump && !this.jumpCue) {
+        this.bossHost.jumpCue?.();
+      }
+      this.jumpCue = !!events.jump;
       this.bossHost.bossEvents?.(events, now);
       let struck = false;
       // (sucked in, pushed off its jelly; its slime under the wheels)
@@ -373,6 +381,9 @@ export class HubBossFight extends HubRace {
       });
     }
   }
+
+  /** A wave about to reach the kart: its « SAUTE ! » shown (ground-wave.ts) */
+  private jumpCue = false;
 
   /** Its jump button's hop, on now */
   private racerHops(player: Racer, now: number): boolean {
@@ -488,9 +499,11 @@ export class HubBossFight extends HubRace {
     const foe = this.foe;
     const weak = !this.outcome && foe.weak(now);
     const bubble = this.outcome ? null : foe.bubble(now);
+    const jump = !this.outcome && this.jumpCue;
     const key = [
       weak,
       bubble,
+      jump,
       JSON.stringify(radar),
       this.hits,
       countdown,
@@ -538,6 +551,7 @@ export class HubBossFight extends HubRace {
         notches: foe.notches,
         weak,
         bubble,
+        jump,
         playerHp: this.playerHp,
         playerMaxHp: this.playerMaxHp,
         outcome,

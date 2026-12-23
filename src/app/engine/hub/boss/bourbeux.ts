@@ -8,6 +8,7 @@ import {
   BossTarget,
   phaseOfShare,
 } from "./boss-foe";
+import { GroundWave, LATE } from "./ground-wave";
 import { keepInside } from "./sand-serpent";
 
 /**
@@ -46,10 +47,9 @@ export const HOP_FLIGHT = 850;
 export const HOP_TOP = 44;
 export const HOP_REACH = 170;
 export const LAND_RADIUS = 17;
-/** L'onde de sa chute : sa vitesse (px par ms), jusqu'où, son épaisseur (de part et d'autre) */
-export const WAVE_SPEED = 0.15;
+/** L'onde de sa chute : sa vitesse (px par ms), jusqu'où (ground-wave.ts la juge) */
+export const WAVE_SPEED = 0.13;
 export const WAVE_REACH = 150;
-export const WAVE_HALF = 3.5;
 
 /** Il aspire : jusqu'où, la moitié de son cône (rad), sa force au plus près (px par tick) */
 export const GULP_REACH = 115;
@@ -174,7 +174,7 @@ export type BourbeuxState =
 /** L'onde d'une chute, qui s'élargit */
 export interface SlimeWave extends Point {
   at: number;
-  done: boolean;
+  front: GroundWave;
 }
 
 /** Une goutte : d'où, où elle tombe et quand */
@@ -474,6 +474,7 @@ export class Bourbeux implements BossFoe {
     }
     for (const wave of this.waves) {
       wave.at += waited;
+      wave.front.shift(waited);
     }
     for (const drop of this.drops) {
       drop.from += waited;
@@ -493,6 +494,7 @@ export class Bourbeux implements BossFoe {
       knock: null,
       push: null,
       slip: false,
+      jump: false,
       crouched: false,
       landed: false,
       gulping: false,
@@ -516,7 +518,7 @@ export class Bourbeux implements BossFoe {
       events.died = true;
       return events;
     }
-    this.stepWaves(now, prey, events);
+    this.stepWaves(now, dt, prey, events);
     this.stepDrops(now, prey, events);
     this.stepDrools(now, prey, events);
     const done = now >= this.until;
@@ -725,28 +727,33 @@ export class Bourbeux implements BossFoe {
       this.enter("melt", now, MELT_TIME);
       return;
     }
-    this.waves.push({ x: this.x, y: this.y, at: now, done: false });
+    this.startWave(now);
     this.rest(now);
   }
 
-  /** L'onde passe sous le kart : un coup, sauf en l'air (un saut suffit) */
-  private stepWaves(now: number, prey: BossPrey, events: BourbeuxEvents) {
+  private startWave(now: number) {
+    const { x, y } = this;
+    const front = new GroundWave(x, y, WAVE_SPEED, WAVE_REACH);
+    this.waves.push({ x, y, at: now, front });
+  }
+
+  /** L'onde passe sous le kart : un coup, sauf s'il saute (ground-wave.ts) */
+  private stepWaves(
+    now: number,
+    dt: number,
+    prey: BossPrey,
+    events: BourbeuxEvents
+  ) {
     for (let i = this.waves.length - 1; i >= 0; i--) {
       const wave = this.waves[i];
       const r = (now - wave.at) * WAVE_SPEED;
-      if (r > WAVE_REACH) {
+      if (r > WAVE_REACH + WAVE_SPEED * LATE) {
         this.waves.splice(i, 1);
         continue;
       }
-      const d = Math.hypot(prey.x - wave.x, prey.y - wave.y);
-      if (wave.done || r < LAND_RADIUS || Math.abs(d - r) > WAVE_HALF) {
-        continue;
-      }
-      // (une seule fois : sautée, elle ne revient pas)
-      wave.done = true;
-      if (!prey.airborne && !prey.hopping) {
-        events.rock = true;
-      }
+      const { hit, cue } = wave.front.step(now, dt, r, prey);
+      events.rock ||= hit;
+      events.jump ||= cue;
     }
   }
 
@@ -892,7 +899,7 @@ export class Bourbeux implements BossFoe {
       events.heavy = true;
     }
     // (il jaillit : une onde, comme à la chute d'un bond)
-    this.waves.push({ x: this.x, y: this.y, at: now, done: false });
+    this.startWave(now);
     this.enter("rise", now, RISE_TIME);
   }
 

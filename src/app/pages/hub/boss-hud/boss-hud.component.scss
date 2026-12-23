@@ -370,6 +370,30 @@ $line: rgba(255, 255, 255, 0.2);
   }
 }
 
+// (« SAUTE ! »: over the kart, big, for as long as a jump counts)
+.jump {
+  position: absolute;
+  top: 34%;
+  left: 50%;
+  padding: 6px 22px;
+  transform: translateX(-50%);
+  border-radius: 14px;
+  background: $rr-gold;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.45);
+  color: #10202f;
+  font-size: 34px;
+  font-style: italic;
+  font-weight: 900;
+  white-space: nowrap;
+  animation: jump-cue 0.12s ease-out;
+}
+
+@keyframes jump-cue {
+  from {
+    transform: translateX(-50%) scale(1.5);
+  }
+}
+
 // ---- The last phase's edges, a phase's banner, the notices ----
 
 .edges {

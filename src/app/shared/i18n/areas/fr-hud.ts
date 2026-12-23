@@ -290,6 +290,7 @@ export const FR_HUD = {
     "Regard féroce : braises · pics de roche · il se pose au sol",
   "hud.boss.wukong.4":
     "3 Wukong, un seul vrai · rochers explosifs · plus rapides",
+  "hud.boss.jump": "SAUTE !",
   "hud.boss.bourbeux.2": "Il plonge : il ressort là où sont les grosses bulles",
   "hud.boss.bourbeux.3": "Plus vite, plus de gouttes",
   "hud.boss.bourbeux.4": "Affamé : il ne s'arrête plus",

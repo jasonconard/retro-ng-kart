@@ -5,14 +5,15 @@ import {
   GULP_CONE,
   GULP_REACH,
   LAND_RADIUS,
-  WAVE_SPEED,
 } from "./bourbeux";
 import { BossPrey } from "./boss-foe";
+import { JUMP_DURATION } from "../../models/racer";
 
 /**
  * Un combat entier contre Bourbeux avec un joueur « moyen » scripté (la durée du
  * combat, les cœurs qu'il coûte), sur son modèle seul : le kart tourne dans l'arène,
- * change de ligne devant une annonce et saute l'onde (`DODGE` des fois), ramasse un
+ * change de ligne devant une annonce et saute à « SAUTE ! », 0,2 à 0,5 s après (`DODGE`
+ * des fois), ramasse un
  * objet de temps en temps et le garde pour ses fenêtres (`AIM` des tirs touchent).
  */
 const STEP = 1000 / 60;
@@ -64,6 +65,8 @@ function simulate(seed: number, limit = 900_000): Outcome {
   let y = ARENA.y + Math.sin(angle) * ARENA.radius * line;
   let pushX = 0;
   let pushY = 0;
+  let hopAt = -Infinity;
+  let cued = false;
   let held = 0;
   let rock = false;
   let nextItem = ITEM_EVERY / 2;
@@ -106,25 +109,24 @@ function simulate(seed: number, limit = 900_000): Outcome {
     pushY *= 0.97;
     const nx = ARENA.x + Math.cos(angle) * ARENA.radius * line + pushX;
     const ny = ARENA.y + Math.sin(angle) * ARENA.radius * line + pushY;
-    const wave = foe.waves.find(
-      (one) =>
-        !one.done &&
-        Math.abs(
-          Math.hypot(nx - one.x, ny - one.y) - (now - one.at) * WAVE_SPEED
-        ) < 10
-    );
+    // (« SAUTE ! » : il réagit, plus ou moins vite, ou pas)
+    const hopping = now >= hopAt && now < hopAt + JUMP_DURATION;
     const prey: BossPrey = {
       x: nx,
       y: ny,
       vx: nx - x,
       vy: ny - y,
       airborne: false,
-      hopping: !!wave && judge(wave),
+      hopping,
     };
     x = nx;
     y = ny;
     const phase = foe.phase;
     const events = foe.tick(now, prey);
+    if (events.jump && !cued && luck() < DODGE) {
+      hopAt = now + 220 + luck() * 300;
+    }
+    cued = !!events.jump;
     if (events.push) {
       pushX += events.push.x;
       pushY += events.push.y;

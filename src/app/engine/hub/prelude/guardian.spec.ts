@@ -117,6 +117,18 @@ describe("guardian: the Basin Guardian", () => {
     );
     expect(hits.filter((e) => e.rock).length).toBe(1);
     expect(hits.some((e) => e.slammed)).toBe(true);
+    // (a plain hop as the cue shows: over it)
+    const hop = make();
+    let cued = -1;
+    let struck = false;
+    for (let t = 0; t < SLAM_WINDUP + SHOCK_TIME; t += 1000 / 60) {
+      const hopping = cued >= 0 && t - cued > 250 && t - cued < 420;
+      const e = hop.tick(t, { ...prey(at, ARENA.y), hopping });
+      cued = cued < 0 && e.jump ? t : cued;
+      struck ||= e.rock;
+    }
+    expect(cued).toBeGreaterThan(SLAM_WINDUP);
+    expect(struck).toBe(false);
     const air = make();
     const none = run(air, 0, SLAM_WINDUP + SHOCK_TIME, () =>
       prey(at, ARENA.y, true)
@@ -135,7 +147,7 @@ describe("guardian: the Basin Guardian", () => {
     foe.since = 0;
     expect(foe.shockRadius(SLAM_WINDUP - 10)).toBe(0);
     expect(foe.windupShare(SLAM_WINDUP / 2)).toBeCloseTo(0.5);
-    expect(foe.bubble(100)).toContain("tremplin");
+    expect(foe.bubble(100)).toContain("sauter");
   });
 
   it("throws rocks from its second phase, their shadows first", () => {

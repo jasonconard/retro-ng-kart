@@ -52,7 +52,7 @@ const FIGHTS_EN: Readonly<Record<string, FightTexts>> = {
     boxes: "mostly missiles, exploding rocks",
     weakness: "when it staggers",
     noticeTitle: "The Guardian of the hollow awakens…",
-    tip: "Let it charge, drift aside: it smashes into the wall and staggers. Then items, or jump on it from a big ramp! Its fists raised: rush onto a small ramp to jump over the wave.",
+    tip: "Let it charge, drift aside: it smashes into the wall and staggers. Then items, or jump on it from a big ramp! Its fists raised: a wave is coming. Jump as soon as “JUMP!” shows.",
   },
 };
 

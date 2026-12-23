@@ -1,3 +1,4 @@
+import { GroundWave } from "../boss/ground-wave";
 import { Point } from "../../models/point";
 import type { PowerId } from "../../models/power";
 import {
@@ -22,8 +23,8 @@ import {
  *   dessus frappe ses cristaux (SPRING_DAMAGE) ;
  * - la FRAPPE : il lève les poings longtemps (un anneau rouge clignote au sol, à la
  *   portée de l'onde), les abat, une onde de choc s'élargit lentement ; on la saute
- *   (les petits tremplins tout autour de l'arène : prelude-ramps.ts) ou on s'en tient
- *   loin ;
+ *   (« SAUTE ! », ground-wave.ts ; ou les petits tremplins tout autour de l'arène :
+ *   prelude-ramps.ts) ou on s'en tient loin ;
  * - les ROCHERS (phase 2 et 3) : il en lance sur le kart, leurs ombres d'abord.
  *
  * Pur (guardian.spec.ts) ; dessiné par guardian-view.ts. Distances en px de la carte,
@@ -85,12 +86,12 @@ const STUN_TIME = 4000;
 /**
  * La frappe : il lève les poings (ms : son anneau d'alerte au sol, à la portée de
  * l'onde, le dit tout ce temps), l'onde s'élargit jusqu'à (px) en (ms) : ~100 px/s, à
- * peine plus vite qu'un kart en 100cc (84 px/s) ; un petit tremplin la fait sauter
+ * peine plus vite qu'un kart en 100cc (84 px/s) ; un saut ou un tremplin la passe
  */
 export const SLAM_WINDUP = 1600;
 export const SHOCK_REACH = 175;
 export const SHOCK_TIME = 1750;
-/** L'onde touche un kart au sol à moins de (px) de son front */
+/** L'onde dessinée : son épaisseur de part et d'autre de son front (px) */
 export const SHOCK_BAND = 16;
 /** Les rochers : leur nombre (par phase), leur ombre avant qu'ils tombent (ms), leur rayon */
 const BOULDERS = [0, 2, 3] as const;
@@ -132,8 +133,8 @@ export class Guardian implements BossFoe {
   private moves = 0;
   private last: number;
   private hitAt = -Infinity;
-  /** Le kart déjà frappé par cette onde, ce saut déjà compté */
-  private shockHit = false;
+  /** L'onde et le kart (ground-wave.ts) ; ce saut sur lui déjà compté */
+  private front: GroundWave;
   private stompDone = false;
   private slamDone = false;
   private justDied = false;
@@ -152,6 +153,12 @@ export class Guardian implements BossFoe {
     this.last = start;
     this.goal = { x: arena.x, y: arena.y };
     this.shock = { x: arena.x, y: arena.y };
+    this.front = new GroundWave(
+      arena.x,
+      arena.y,
+      SHOCK_REACH / SHOCK_TIME,
+      SHOCK_REACH
+    );
   }
 
   get phase(): number {
@@ -268,15 +275,15 @@ export class Guardian implements BossFoe {
           this.slamDone = true;
           events.slammed = true;
         }
-        const r = this.shockRadius(now);
+        const { hit, cue } = this.front.step(
+          now,
+          dt * 1000,
+          this.shockRadius(now),
+          prey
+        );
+        events.jump = cue;
         const sd = Math.hypot(prey.x - this.shock.x, prey.y - this.shock.y);
-        if (
-          r > 0 &&
-          !this.shockHit &&
-          !prey.airborne &&
-          Math.abs(sd - r) < SHOCK_BAND
-        ) {
-          this.shockHit = true;
+        if (hit) {
           events.rock = true;
           events.knock =
             sd > 0
@@ -356,7 +363,12 @@ export class Guardian implements BossFoe {
       this.to("windup", now);
     } else if (next === "slam") {
       this.shock = { x: this.x, y: this.y };
-      this.shockHit = false;
+      this.front = new GroundWave(
+        this.x,
+        this.y,
+        SHOCK_REACH / SHOCK_TIME,
+        SHOCK_REACH
+      );
       this.slamDone = false;
       this.to("slam", now);
     } else {
@@ -471,6 +483,7 @@ export class Guardian implements BossFoe {
   shift(waited: number) {
     this.since += waited;
     this.last += waited;
+    this.front.shift(waited);
     this.hitAt += waited;
     for (const boulder of this.boulders) {
       boulder.at += waited;
@@ -531,9 +544,9 @@ export class Guardian implements BossFoe {
         return "Sonné ! Objets, ou saute-lui dessus depuis un tremplin !";
       case "slam":
         return now - this.since < SLAM_WINDUP
-          ? "Il va frapper le sol : file vers un petit tremplin, ou loin du cercle !"
+          ? "Il va frapper le sol : prépare-toi à sauter, ou file loin du cercle !"
           : now - this.since < SLAM_WINDUP + SHOCK_TIME * 0.6
-            ? "Onde de choc : saute-la sur un tremplin !"
+            ? "Onde de choc : saute par-dessus !"
             : null;
       case "throw":
         return "Des rochers : quitte les ombres !";
