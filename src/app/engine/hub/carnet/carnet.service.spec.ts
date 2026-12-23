@@ -435,7 +435,7 @@ describe("Carnet de l'île", () => {
         expect.objectContaining({
           name: "Animaux rares",
           places: { found: 0, total: 0 },
-          animals: { found: 1, total: 1 },
+          animals: { found: 1, total: 5 },
           complete: false,
         })
       );

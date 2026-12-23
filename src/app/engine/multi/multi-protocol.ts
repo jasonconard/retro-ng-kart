@@ -89,6 +89,8 @@ export interface KartLook {
   tyres: string;
   /** Its effects (flame, neon, trails): "1#3db8ff,0#ff4fa0,1#ffc83d" (on, colour) */
   effects?: string;
+  /** Son autocollant d'animal rare (absent : l'emblème de son pilote) */
+  sticker?: string;
 }
 
 /** Where a player is: on the island, in a race, in an arena's game, away (a long pause) */
@@ -476,6 +478,9 @@ function readLook(value: unknown): KartLook | null {
     // (optional: the defaults when missing or too long)
     ...(look.effects && shortText(look.effects, 40)
       ? { effects: look.effects }
+      : {}),
+    ...(look.sticker && shortText(look.sticker, 40)
+      ? { sticker: look.sticker }
       : {}),
   };
 }

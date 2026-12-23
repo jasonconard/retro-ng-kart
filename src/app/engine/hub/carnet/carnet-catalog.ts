@@ -1272,7 +1272,9 @@ export type CarnetPicto =
   | "puffin"
   | "seal"
   | "goldmonkey"
-  | "goral";
+  | "goral"
+  | "yeti"
+  | "dino";
 
 export interface CarnetVariant {
   name: string;
@@ -1926,6 +1928,83 @@ export const CARNET_SPECIES: readonly CarnetSpecies[] = [
       { icon: "moon", label: "La nuit" },
       { icon: "cloud-fog", label: "Brume" },
       { icon: "landmark", label: "Sanctuaire du Renard blanc" },
+    ],
+  },
+  // (les suivants : rare/rare-table.ts, leurs heures et leurs météos)
+  {
+    id: "mouton-nuage",
+    name: "Mouton nuage",
+    group: "rare",
+    description:
+      "Un vrai nuage, quatre petites pattes noires. Il broute dans le vide et prend la mouche : trois gouttes, et le voilà reparti au ciel.",
+    where: "Au-dessus des troupeaux, les jours nuageux",
+    picto: "sheep",
+    tint: "#4a6a92",
+    variants: [],
+    hours: "day",
+    hint: "Le berger en compte un de trop, les jours gris. Il n'a jamais trouvé sa barrière : lève les yeux au-dessus de la laine.",
+    hintRegion: "campagne",
+    conditions: [
+      { icon: "sun", label: "Le jour" },
+      { icon: "cloud", label: "Nuageux" },
+      { icon: "fence", label: "Au-dessus d'un troupeau" },
+    ],
+  },
+  {
+    id: "yeti-timide",
+    name: "Yéti timide",
+    group: "rare",
+    description:
+      "Gros, blanc, les joues roses : la pire cachette des montagnes. Il fait coucou de la main, puis se couvre les yeux et file à grandes enjambées.",
+    where: "Près du Refuge du Grand Névé, quand il neige",
+    picto: "yeti",
+    tint: "#3f6f9a",
+    variants: [],
+    hours: "day",
+    hint: "Au refuge, on laisse une tasse dehors. Le matin elle est vide, et le sapin a deux pieds. Fais-lui signe, il n'attend que ça.",
+    hintRegion: "montagne",
+    conditions: [
+      { icon: "sun", label: "Le jour" },
+      { icon: "snowflake", label: "Neige ou blizzard" },
+      { icon: "house", label: "Refuge du Grand Névé" },
+    ],
+  },
+  {
+    id: "macareux-pirate",
+    name: "Macareux pirate",
+    group: "rare",
+    description:
+      "Un bandeau, un tricorne et une pièce d'or dans le bec. Il s'enfuit avec son trésor, enfin presque : regarde par terre.",
+    where: "Lande des Macareux, par temps d'embruns",
+    picto: "puffin",
+    tint: "#2f4a62",
+    variants: [],
+    hours: "day",
+    hint: "La colonie a son capitaine. Un seul œil, mais il a vu ta bourse. Rends-lui la pareille : vise son bec.",
+    hintRegion: "basalte",
+    conditions: [
+      { icon: "sun", label: "Le jour" },
+      { icon: "waves", label: "Embruns" },
+      { icon: "landmark", label: "Lande des Macareux" },
+    ],
+  },
+  {
+    id: "bebe-dinosaure",
+    name: "Bébé dinosaure",
+    group: "rare",
+    description:
+      "Dodu, un morceau de coquille sur la tête. Il prend le kart pour sa mère, trottine derrière, puis bâille et rentre se coucher.",
+    where: "L'œuf du dinosaure, les nuits étoilées",
+    picto: "dino",
+    tint: "#3f7a4a",
+    variants: [],
+    hours: "night",
+    hint: "L'œuf est vide, ce soir, sous les étoiles. Celui qui en est sorti cherche sa mère. Roule doucement : ce sera peut-être toi.",
+    hintRegion: "desert",
+    conditions: [
+      { icon: "moon", label: "La nuit" },
+      { icon: "sparkles", label: "Nuit étoilée" },
+      { icon: "egg", label: "L'œuf du dinosaure" },
     ],
   },
 ];

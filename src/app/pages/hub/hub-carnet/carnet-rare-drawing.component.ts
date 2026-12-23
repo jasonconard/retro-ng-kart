@@ -1,9 +1,12 @@
-import { ChangeDetectionStrategy, Component } from "@angular/core";
+import { ChangeDetectionStrategy, Component, input } from "@angular/core";
+import { stickerUrl } from "../../../engine/kart3d/stickers";
 
 /**
- * The white fox's drawing on its notebook card once seen (design/roam-riders.pen,
+ * Un animal rare sur sa carte du carnet, sans photo : son autocollant ; le renard blanc,
+ * son dessin
+ * (the white fox's drawing on its notebook card once seen (design/roam-riders.pen,
  * « 3 · Carnet · animaux rares », « Renard blanc (dessin) »: its facets, white and
- * pale azure, outlined in azure; 100 × 70)
+ * pale azure, outlined in azure; 100 × 70))
  */
 const FACETS: readonly (readonly [d: string, fill: string])[] = [
   // (its brush, its tip; its body, hind and fore legs; neck, head, muzzle, ears, eye)
@@ -22,17 +25,24 @@ const FACETS: readonly (readonly [d: string, fill: string])[] = [
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  selector: "app-carnet-rare-fox",
+  selector: "app-carnet-rare-drawing",
   template: `
-    <svg
-      viewBox="-1 -1 102 72"
-      aria-hidden="true">
-      @for (facet of facets; track $index) {
-        <path
-          [attr.d]="facet[0]"
-          [attr.fill]="facet[1]" />
-      }
-    </svg>
+    @if (species() === "renard-blanc") {
+      <svg
+        viewBox="-1 -1 102 72"
+        aria-hidden="true">
+        @for (facet of facets; track $index) {
+          <path
+            [attr.d]="facet[0]"
+            [attr.fill]="facet[1]" />
+        }
+      </svg>
+    } @else {
+      <img
+        [src]="url(species())"
+        alt=""
+        draggable="false" />
+    }
   `,
   styles: `
     :host {
@@ -46,6 +56,12 @@ const FACETS: readonly (readonly [d: string, fill: string])[] = [
       height: 100%;
       overflow: visible;
     }
+    img {
+      display: block;
+      height: 100%;
+      margin: 0 auto;
+      image-rendering: pixelated;
+    }
     path {
       stroke: #7fe3ff;
       stroke-width: 0.8;
@@ -53,6 +69,8 @@ const FACETS: readonly (readonly [d: string, fill: string])[] = [
     }
   `,
 })
-export class CarnetRareFoxComponent {
+export class CarnetRareDrawingComponent {
+  readonly species = input.required<string>();
   readonly facets = FACETS;
+  readonly url = stickerUrl;
 }

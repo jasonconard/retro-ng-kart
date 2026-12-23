@@ -160,7 +160,7 @@ describe("HubCarnetComponent, the rare animals", () => {
     const chips = [...element.querySelectorAll(".regions .chip")];
     const last = chips.at(-1)!;
     expect(last.textContent).toContain("✦ Animaux rares");
-    expect(last.textContent).toContain("0/1");
+    expect(last.textContent).toContain("0/5");
     expect(last.classList).toContain("rare");
     expect(element.querySelector(".tabs")!.textContent).toContain(
       `0/${carnet.speciesTotal}`
@@ -203,7 +203,7 @@ describe("HubCarnetComponent, the rare animals", () => {
     carnet.clearToasts();
     await fixture.whenStable();
     expect(card().classList).not.toContain("unknown");
-    expect(card().querySelector("app-carnet-rare-fox")).not.toBeNull();
+    expect(card().querySelector("app-carnet-rare-drawing")).not.toBeNull();
     expect(card().querySelector(".rare-badge")!.textContent).toContain("Rare");
     expect(card().querySelector(".card-name")!.textContent).toBe(
       "Renard blanc"
@@ -215,6 +215,6 @@ describe("HubCarnetComponent, the rare animals", () => {
     expect(element.querySelector(".tabs")!.textContent).toContain(
       `0/${carnet.speciesTotal}`
     );
-    expect(element.querySelector(".chip.rare")!.textContent).toContain("1/1");
+    expect(element.querySelector(".chip.rare")!.textContent).toContain("1/5");
   });
 });

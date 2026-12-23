@@ -117,7 +117,11 @@ import {
 import { FarTerrain } from "./hub-far";
 import { HubLandmarks, Landmark, loadLandmarks } from "./hub-landmarks";
 import { HubAirship } from "./hub-airship";
-import { HubRareFox, RARE_FOX_BIOME, RARE_FOX_SPECIES } from "./hub-rare-fox";
+import { HubRareFox } from "./hub-rare-fox";
+import { RareAnimal } from "./rare/rare-animal";
+import { createRareAnimals } from "./rare/rare-animals";
+import { playRareSound } from "./rare/rare-sounds";
+import { inHours } from "./rare/rare-table";
 import { HubSky } from "./hub-sky";
 import { DAY_LENGTH, HubClockService } from "./hub-clock.service";
 import {
@@ -158,6 +162,7 @@ import { noticeSound } from "./notices/notice-sounds";
 import {
   AnimalCalls,
   TreantSteps,
+  heardAt,
   treantStepSounds,
   waterfallNear,
 } from "./animal-sounds";
@@ -722,6 +727,8 @@ const VOLCANO_PUFFS = 70;
 const KARTS_LOAD_WAIT = 4000;
 /** No key held (the karts waiting on the grid, carried, fallen) */
 const NO_ACTIONS: Actions = {};
+/** Un animal rare s'entend d'aussi loin (px) */
+const RARE_HEARD = 260;
 
 export interface HubHud {
   site: IslandSite | null;
@@ -802,6 +809,8 @@ export class HubService implements HubDebugHost {
   private wreckModel: Object3D | null = null;
   private stillFrom = 0;
   onIsletSecret: ((secret: IsletSecret) => void) | null = null;
+  /** La pièce du macareux pirate ramassée (progression.service.ts) */
+  onRareCoin: ((coins: number) => void) | null = null;
   /** The zones whose relay is open (progression.service.ts): their crystal lit */
   private openRelays: ReadonlySet<string> = new Set();
   /**
@@ -981,10 +990,8 @@ export class HubService implements HubDebugHost {
   private mineBats: MineBats | null = null;
   /** Gorge rouage's airship, seen by the notebook (hub-airship.ts) */
   private airship: HubAirship | null = null;
-  /** The shrine's white fox, the first rare animal (hub-rare-fox.ts) */
-  private rareFox: HubRareFox | null = null;
-  /** Its biome's index (its weather: the shrine's) */
-  private rareFoxBiome = -1;
+  /** Les animaux rares (rare/), l'index de leur biome (sa météo) */
+  private rares: { animal: RareAnimal; biome: number }[] = [];
   /** The island's mist, drawn by the shaders (hub-mist.ts) */
   private mist: HubMist | null = null;
   private wadeLine: WadeLine | null = null;
@@ -2225,8 +2232,10 @@ export class HubService implements HubDebugHost {
     this.mineBats?.dispose();
     this.mineBats = null;
     this.airship = null;
-    this.rareFox?.dispose();
-    this.rareFox = null;
+    for (const { animal } of this.rares) {
+      animal.dispose();
+    }
+    this.rares = [];
     this.isletsView?.dispose();
     this.isletsView = null;
     this.mist?.dispose();
@@ -2500,13 +2509,36 @@ export class HubService implements HubDebugHost {
     this.crater.addHalo(scene, farScene);
     this.mineBats = new MineBats(island);
     this.airship = HubAirship.find(this.landmarks, island.info.propTypes);
-    // (the white fox: in the scene from now on, hidden, compiled with it)
-    this.rareFox = HubRareFox.create(island);
-    this.rareFoxBiome = island.info.biomes.findIndex(
-      (biome) => biome.id === RARE_FOX_BIOME
+    // (les animaux rares : dans la scène dès maintenant, cachés, compilés avec elle)
+    const fox = HubRareFox.create(island);
+    this.rares = [...(fox ? [fox] : []), ...createRareAnimals(island)].map(
+      (animal) => ({
+        animal,
+        biome: island.info.biomes.findIndex((b) => b.id === animal.kind.biome),
+      })
     );
-    if (this.rareFox) {
-      scene.add(this.rareFox.group);
+    for (const { animal } of this.rares) {
+      animal.events = {
+        sound: (species, kind, ax, ay) => {
+          const player = this.player;
+          if (!this.silent && player) {
+            const near = heardAt(
+              Math.hypot(ax - player.x, ay - player.y),
+              RARE_HEARD
+            );
+            this.audio.synth((ctx, out) =>
+              playRareSound(ctx, out, species, kind, near)
+            );
+          }
+        },
+        coin: (coins) => {
+          if (!this.silent) {
+            this.audio.synth((ctx, out) => playRareSound(ctx, out, "", "coin"));
+          }
+          this.onRareCoin?.(coins);
+        },
+      };
+      scene.add(animal.group);
     }
     scene.add(this.lamps.ray);
     this.mist = new HubMist(weatherLevel !== "off", profile.mistDetail);
@@ -4159,10 +4191,12 @@ export class HubService implements HubDebugHost {
         if (airship) {
           animals.push(airship);
         }
-        // (the shrine's white fox: out, near, on screen)
-        const rare = this.rareFox?.sighting(camera, x, y);
-        if (rare) {
-          animals.push(rare);
+        // (les animaux rares : là, près du kart, à l'écran)
+        for (const { animal } of this.rares) {
+          const rare = animal.sighting(camera, x, y);
+          if (rare) {
+            animals.push(rare);
+          }
         }
         this.carnet.observe(
           x,
@@ -4579,17 +4613,21 @@ export class HubService implements HubDebugHost {
         player
       );
     }
-    if (this.rareFox) {
-      const shrine = this.weather?.biomeNow[this.rareFoxBiome];
-      this.rareFox.update(
-        Math.min(0.1, delta / 1000),
-        x,
-        y,
-        this.clock.hour(),
-        this.clock.total(),
-        shrine ? (shrine.fade > 0.5 ? shrine.next : shrine.weather).id : null,
-        this.camera
-      );
+    if (this.rares.length > 0) {
+      const hour = this.clock.hour();
+      const total = this.clock.total();
+      for (const { animal, biome } of this.rares) {
+        const sky = this.weather?.biomeNow[biome];
+        animal.update(
+          Math.min(0.1, delta / 1000),
+          x,
+          y,
+          hour,
+          total,
+          sky ? (sky.fade > 0.5 ? sky.next : sky.weather).id : null,
+          this.camera
+        );
+      }
     }
     const back = this.controls.lookingBack;
     const view = back ? -1 : 1;
@@ -6043,34 +6081,34 @@ export class HubService implements HubDebugHost {
       : `flou de chaleur forcé : ${this.hazeForced}`;
   }
 
-  /** A weather forced where one stands (null: the island's own again) */
   /**
-   * A rare animal shown (hubDebug.rare): the night and the mist forced where it lives
-   * (the clock on to 23 h, going on; the fog), the kart put near its place tonight,
-   * facing it, the animal back at once
+   * Un animal rare montré (hubDebug.rare) : son heure (l'horloge avancée, elle
+   * continue) et sa météo forcées, le kart posé près de sa place du jour, face à lui,
+   * l'animal de retour tout de suite
    */
   async debugRare(id: string): Promise<string> {
-    const fox = this.rareFox;
-    if (id !== RARE_FOX_SPECIES || !fox) {
-      return `animal rare inconnu ; au choix : ${fox ? RARE_FOX_SPECIES : "aucun sur cette île"}`;
+    const animal = this.rares.find((r) => r.animal.kind.species === id)?.animal;
+    if (!animal) {
+      return `animal rare inconnu ; au choix : ${this.rares.map((r) => r.animal.kind.species).join(", ") || "aucun sur cette île"}`;
     }
+    const { hours, show } = animal.kind;
     const hour = this.clock.hour();
-    if (hour < 21 && hour >= 5) {
+    if (!inHours(hours, hour)) {
       this.clock.force(null);
-      this.clock.shift((((23 - hour) % 24) + 24) % 24);
+      this.clock.shift((((show.hour - hour) % 24) + 24) % 24);
     }
-    this.clock.weather.set("fog");
-    fox.callBack();
-    const spot = fox.spotAt(this.clock.total());
+    this.clock.weather.set(show.weather);
+    animal.callBack();
+    const spot = animal.spotAt(this.clock.total());
     if (!spot) {
       return "aucune place pour lui";
     }
-    // (the kart ~90 px away on its outer side, a little round: its front, map px, a
-    // prop's +y turned, (-sin, -cos), toward the shrine; seen three-quarters)
+    // (the kart on its outer side, a little round: its front, map px, a prop's +y
+    // turned, (-sin, -cos), toward its place's middle; seen three-quarters)
     const turn = (spot[2] * Math.PI) / 180 + 0.7;
     const at = await this.teleport(
-      spot[0] + Math.sin(turn) * 90,
-      spot[1] + Math.cos(turn) * 90
+      spot[0] + Math.sin(turn) * show.from,
+      spot[1] + Math.cos(turn) * show.from
     );
     const player = this.player;
     if (!at || !player) {
@@ -6080,9 +6118,10 @@ export class HubService implements HubDebugHost {
     const dy = -(spot[1] - at.y);
     player.rotation = player.prevRotation =
       ((((Math.atan2(dy, dx) * 180) / Math.PI + 90) % 360) + 360) % 360;
-    return `${RARE_FOX_SPECIES} : nuit et brume, près de (${spot[0]}, ${spot[1]})`;
+    return `${id} : ${show.weather}, près de (${spot[0]}, ${spot[1]})`;
   }
 
+  /** A weather forced where one stands (null: the island's own again) */
   debugWeather(weather: string | null): string {
     if (weather !== null && !(weather in HUB_WEATHERS)) {
       return `météo inconnue ; au choix : ${Object.keys(HUB_WEATHERS).join(", ")}`;

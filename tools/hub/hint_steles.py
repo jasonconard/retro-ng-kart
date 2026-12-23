@@ -35,6 +35,21 @@ STELES = [
     {"id": "stele-renard-blanc", "species": "renard-blanc", "site": "hw-sanctuaire",
      "biome": "sakura", "near": 1500, "far": 3000},
 ]
+#: Les suivantes (`more`), posées une fois tous les décors en place : elles ne déplacent
+#: rien. `at` : le lieu de l'animal s'il n'est pas un site de l'île ; `aim`, `flat` :
+#: ceux de cette stèle
+MORE_STELES = [
+    {"id": "stele-mouton-nuage", "species": "mouton-nuage", "at": (12810, 10566),
+     "biome": "meadow", "near": 500, "far": 3000, "aim": 1300},
+    {"id": "stele-yeti-timide", "species": "yeti-timide", "at": (16080, 2976),
+     "biome": "snow", "near": 400, "far": 3000, "aim": 1100, "flat": 8.0},
+    {"id": "stele-macareux-pirate", "species": "macareux-pirate", "at": (27460, 9840),
+     "biome": "basalt", "near": 300, "far": 2600, "aim": 1000, "flat": 8.0,
+     # (une côte étroite, sans grande route : au bord de son chemin d'accès)
+     "sites": 160, "paths": True},
+    {"id": "stele-bebe-dinosaure", "species": "bebe-dinosaure", "at": (15743, 12065),
+     "biome": "desert", "near": 400, "far": 3000, "aim": 1200},
+]
 #: The model's scale (%): ~27 px high, ~13 px wide (hub-props.ts HINT_STELE)
 SCALE = 100
 #: px from the road's centreline (its half 26, the stele's half ~7, a margin)
@@ -105,8 +120,15 @@ def _clearance(x, y, seg_a, seg_b, seg_k, halves):
     return float((np.hypot(px, py) - halves[seg_k]).min())
 
 
+def _home(spec, sites):
+    """Le lieu de l'animal d'une stèle : son point, ou son site (None : absent)"""
+    if "at" in spec:
+        return {"x": spec["at"][0], "y": spec["at"][1]}
+    return next((s for s in sites if s["id"] == spec["site"]), None)
+
+
 def place_hint_steles(props, prop_types, heights, attrs, biomes, names, roads,
-                      all_roads, road_halves, sites, cell, seed):
+                      all_roads, road_halves, sites, cell, seed, specs=STELES):
     """
     The props with the steles added (the plants under them removed), the steles:
     [{id, species, x, y, direction}]. `heights`: the exported grid (px); `roads`: the
@@ -125,15 +147,16 @@ def place_hint_steles(props, prop_types, heights, attrs, biomes, names, roads,
                       if prop_types[p[0]] not in PLANTS and
                       prop_types[p[0]] not in LOOSE], float).reshape(-1, 2)
     steles = []
-    for spec in STELES:
-        site = next((s for s in sites if s["id"] == spec["site"]), None)
+    for spec in specs:
+        site = _home(spec, sites)
+        flat = spec.get("flat", FLAT)
         if site is None:
             print("hint stele %s: WARNING its site %s is not on the island" % (
-                spec["id"], spec["site"]))
+                spec["id"], spec.get("site")))
             continue
         own = biomes == names.index(spec["biome"])
         found = []
-        for road in roads:
+        for road in all_roads if spec.get("paths") else roads:
             pts = np.asarray(road, float)[:, :2]
             for a, b in zip(pts[:-1], pts[1:]):
                 length = float(np.hypot(*(b - a)))
@@ -154,15 +177,15 @@ def place_hint_steles(props, prop_types, heights, attrs, biomes, names, roads,
                             continue
                         if not own[j + bj, i + bi].all() or blocked[j + fj, i + fi].any():
                             continue
-                        if any(math.hypot(x - o["x"], y - o["y"]) < SITE_KEEP
-                               for o in sites):
+                        if any(math.hypot(x - o["x"], y - o["y"]) <
+                               spec.get("sites", SITE_KEEP) for o in sites):
                             continue
                         dist = math.hypot(x - site["x"], y - site["y"])
                         if not spec["near"] <= dist <= spec["far"]:
                             continue
                         ground = heights[j + fj, i + fi]
                         spread = float(ground.max() - ground.min())
-                        if spread > FLAT:
+                        if spread > flat:
                             continue
                         rj = int(round(on[1] / cell))
                         ri = int(round(on[0] / cell))
@@ -172,7 +195,7 @@ def place_hint_steles(props, prop_types, heights, attrs, biomes, names, roads,
                             continue
                         if _clearance(x, y, seg_a, seg_b, seg_k, halves) < ROAD_KEEP:
                             continue
-                        score = spread + abs(dist - AIM) / 400.0
+                        score = spread + abs(dist - spec.get("aim", AIM)) / 400.0
                         found.append((score, float(x), float(y), float(on[0]),
                                       float(on[1]), dist, spread))
         if not found:
@@ -195,7 +218,7 @@ def place_hint_steles(props, prop_types, heights, attrs, biomes, names, roads,
                         math.hypot(p[1] - x, p[2] - y) < CLEAR)]
         print("hint stele %s: at (%d, %d), %d px from %s, ground spread %.1f px, "
               "facing its road at (%d, %d), %d plants removed" % (
-                  spec["id"], x, y, dist, spec["site"], spread, rx, ry,
+                  spec["id"], x, y, dist, spec.get("site", "its place"), spread, rx, ry,
                   len(props) - len(kept)))
         props = kept + [[kind, x, y, SCALE, rot]]
         steles.append({"id": spec["id"], "species": spec["species"], "x": x, "y": y,
@@ -216,14 +239,14 @@ def check(info, h, attrs, biomes, props):
     kind = types.index("hintstele")
     listed = info.get("hintSteles") or []
     placed = [p for p in props if p[0] == kind]
-    if len(listed) != len(STELES) or len(placed) != len(listed):
+    if len(listed) != len(STELES + MORE_STELES) or len(placed) != len(listed):
         problems.append("hint steles: %d in island.json, %d props (expected %d)" % (
-            len(listed), len(placed), len(STELES)))
+            len(listed), len(placed), len(STELES + MORE_STELES)))
     fj, fi = _disc(FLAT_R, cell)
     rows, cols = attrs.shape
     report = []
     for stele in listed:
-        spec = next((s for s in STELES if s["id"] == stele.get("id")), None)
+        spec = next((s for s in STELES + MORE_STELES if s["id"] == stele.get("id")), None)
         if spec is None:
             problems.append("hint stele %s: unknown" % stele.get("id"))
             continue
@@ -242,17 +265,18 @@ def check(info, h, attrs, biomes, props):
             problems.append("hint stele %s at (%d, %d): out of the %s" % (
                 spec["id"], x, y, spec["biome"]))
         ground = np.asarray(h)[jj, ii]
-        if float(ground.max() - ground.min()) > FLAT + 0.5:
+        if float(ground.max() - ground.min()) > spec.get("flat", FLAT) + 0.5:
             problems.append("hint stele %s at (%d, %d): not on flat ground (%.1f px)" % (
                 spec["id"], x, y, float(ground.max() - ground.min())))
-        site = next((s for s in info["sites"] if s["id"] == spec["site"]), None)
+        site = _home(spec, info["sites"])
         if site is None:
             problems.append("hint stele %s: its site %s missing" % (spec["id"],
-                                                                     spec["site"]))
+                                                                     spec.get("site")))
             continue
         d = math.hypot(x - site["x"], y - site["y"])
         if not spec["near"] <= d <= spec["far"]:
             problems.append("hint stele %s at (%d, %d): %d px from %s (%d to %d)" % (
-                spec["id"], x, y, d, spec["site"], spec["near"], spec["far"]))
-        report.append("%s (%d, %d) %d px from %s" % (spec["id"], x, y, d, spec["site"]))
+                spec["id"], x, y, d, spec.get("site", "its place"), spec["near"], spec["far"]))
+        report.append("%s (%d, %d) %d px from %s" % (
+            spec["id"], x, y, d, spec.get("site", "its place")))
     return problems, {"hint_steles": ", ".join(report)}

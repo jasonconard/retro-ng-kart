@@ -6,6 +6,8 @@ import {
 } from "@angular/core";
 import {
   LucideAnchor,
+  LucideEgg,
+  LucideFence,
   LucideCamera,
   LucideRefreshCw,
   LucideUndo2,
@@ -244,6 +246,8 @@ const ICONS: Record<string, LucideIcon> = {
   navigation: LucideNavigation,
   "cloud-fog": LucideCloudFog,
   landmark: LucideLandmark,
+  egg: LucideEgg,
+  fence: LucideFence,
   camera: LucideCamera,
   "refresh-cw": LucideRefreshCw,
   "undo-2": LucideUndo2,

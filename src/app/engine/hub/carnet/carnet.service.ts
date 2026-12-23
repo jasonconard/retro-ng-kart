@@ -274,6 +274,8 @@ export class CarnetService {
   private readonly grid = new PlaceGrid(CARNET_PLACES);
 
   private readonly state = signal<CarnetSave>(CarnetService.load());
+  /** Un animal rare rencontré pour la première fois (ses pièces : la progression) */
+  onRareFound: ((name: string) => void) | null = null;
   readonly places = computed(() => this.state().places);
   readonly species = computed(() => this.state().species);
   /** The rare animals' hints read (their species' ids) */
@@ -428,6 +430,7 @@ export class CarnetService {
       }
     }
 
+    const rares: string[] = [];
     for (const animal of animals) {
       const kind = CARNET_SPECIES.find((s) => s.id === animal.species);
       if (!kind) {
@@ -449,6 +452,7 @@ export class CarnetService {
         if (kind.group === "rare") {
           // (a rare animal: its azure card, its own count)
           const rare = CARNET_RARE_SPECIES.filter((s) => species[s.id]);
+          rares.push(kind.name);
           toasts.push({
             kind: "species",
             eyebrow: "Animal rare découvert",
@@ -524,6 +528,9 @@ export class CarnetService {
     const after = { ...save, places, species };
     for (const toast of toasts) {
       this.tell(toast, after);
+    }
+    for (const name of rares) {
+      this.onRareFound?.(name);
     }
   }
 

@@ -48,7 +48,7 @@ import {
   TextKey,
   TranslatePipe,
 } from "../../../shared/i18n/i18n.service";
-import { CarnetRareFoxComponent } from "./carnet-rare-fox.component";
+import { CarnetRareDrawingComponent } from "./carnet-rare-drawing.component";
 import { CarnetPageComponent, CarnetMapTarget } from "./carnet-page.component";
 import {
   CarnetEntry,
@@ -109,7 +109,7 @@ const MEDAL_NAMES: readonly TextKey[] = [
     PadButtonComponent,
     CarnetPictoComponent,
     CarnetPageComponent,
-    CarnetRareFoxComponent,
+    CarnetRareDrawingComponent,
     DiagonalStaggerDirective,
     TranslatePipe,
   ],

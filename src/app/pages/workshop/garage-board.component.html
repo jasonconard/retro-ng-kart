@@ -231,11 +231,41 @@
             </span>
           </div>
         }
+        <div
+          class="fx-row"
+          [class.focus]="fxIndex() === effects.length"
+          (click)="fxIndex.set(effects.length)"
+        >
+          <app-icon class="part-icon" name="sparkles" />
+          <span class="part-text">
+            <b>{{ "garage.sticker" | t }}</b>
+            <small>{{
+              (stickers().length > 1
+                ? "garage.sticker.text"
+                : "garage.sticker.hint"
+              ) | t
+            }}</small>
+          </span>
+          <span class="swatches">
+            @for (one of stickers(); track one.id) {
+              <button
+                type="button"
+                class="sticker"
+                [class.on]="sticker() === one.id"
+                [attr.aria-label]="one.name"
+                [title]="one.name"
+                (click)="stick(one.id)"
+              >
+                <img [src]="one.url" alt="" draggable="false" />
+              </button>
+            }
+          </span>
+        </div>
         <p class="fx-note">{{ "garage.effectsNote" | t }}</p>
         <button
           type="button"
           class="fx-done"
-          [class.focus]="fxIndex() === effects.length"
+          [class.focus]="fxIndex() === effects.length + 1"
           (click)="effectsOpen.set(false)"
         >
           {{ "garage.done" | t }}

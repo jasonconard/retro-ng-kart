@@ -47,7 +47,7 @@ from gorge_sky import lay as lay_gorge_sky
 from gorge_back import (BACK_ROAD as GORGE_BACK_PX, lay as lay_gorge_back,
                         plateau_path as gorge_plateau_path)
 from gorge_mine import lay as lay_gorge_mine, site as gorge_mine_site
-from rare_fauna import rare_fauna
+from rare_fauna import rare_fauna, rare_fauna_more
 from highlands_west import (lay as lay_highlands_west, sites as highlands_sites,
                             wildlife as highlands_wildlife)
 from open_lands import (lay as lay_open_lands, light as open_light,
@@ -100,7 +100,7 @@ import city_sidewalks
 import retro_city
 import visite_urbaine
 from bamboo_grove import decal as grove_decal, light as grove_light, plan as plan_grove
-from hint_steles import place_hint_steles
+from hint_steles import MORE_STELES, place_hint_steles
 from dino_egg import place_dino_egg
 from dragon_bones import place_dragon_bones
 from viking_village import pier_path, place_viking_village, village_light
@@ -4601,6 +4601,15 @@ def export(data, out_dir, holes=()):
     print("bords de piste : %d" % len(edges))
     lights["spots"] += edge_spots
     props = props + edges
+    # Les autres animaux rares, tous les décors posés : leurs places, les sapins du yéti
+    # (rare_fauna.py), puis leurs stèles (hint_steles.py) ; rien d'autre ne bouge
+    data_roads = [resample_px(r) for r in data["roads"]]
+    props, more_rares = rare_fauna_more(hq * HEIGHT_UNIT, attrs, props, PROP_TYPES, CELL,
+                                        data_roads + trails + late_paths, SEED + 8510)
+    props, more_steles = place_hint_steles(
+        props, PROP_TYPES, hq * HEIGHT_UNIT, attrs, biomes, names, data_roads, all_roads,
+        road_halves, listed_sites, CELL, SEED + 8610, MORE_STELES)
+    hint_steles = hint_steles + more_steles
     fin["glow_map"], fin["glow_boxes"] = glow_atlas(
         fin["glow_layers"], road_lights.light(lights["spots"], (H, W), CELL,
                                               GLOW_EXPOSURE))
@@ -4711,7 +4720,8 @@ def export(data, out_dir, holes=()):
     # prop is laid, which it only reads; its own random numbers)
     rare = rare_fauna(hq * HEIGHT_UNIT, attrs, props, PROP_TYPES, CELL,
                       [resample_px(r) for r in data["roads"]] + trails + late_paths,
-                      sites + highlands_sites(hq * HEIGHT_UNIT, CELL), SEED + 8500)
+                      sites + highlands_sites(hq * HEIGHT_UNIT, CELL), SEED + 8500) + \
+        more_rares
     island = {
         "format": ISLAND_FORMAT,
         "id": "island1", "name": "Île n°1",

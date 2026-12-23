@@ -44,6 +44,38 @@ export const STELE_POEMS: Record<string, StelePoem> = {
       "Viens sans bruit, à l'heure où les lanternes s'éteignent.",
     ],
   },
+  "mouton-nuage": {
+    name: "Mouton nuage",
+    lines: [
+      "Le berger en compte un de trop, les jours gris.",
+      "Il n'a jamais trouvé sa barrière :",
+      "lève les yeux au-dessus de la laine.",
+    ],
+  },
+  "yeti-timide": {
+    name: "Yéti timide",
+    lines: [
+      "Au refuge, on laisse une tasse dehors.",
+      "Le matin elle est vide, et le sapin a deux pieds.",
+      "Fais-lui signe, il n'attend que ça.",
+    ],
+  },
+  "macareux-pirate": {
+    name: "Macareux pirate",
+    lines: [
+      "La colonie a son capitaine.",
+      "Un seul œil, mais il a vu ta bourse.",
+      "Rends-lui la pareille : vise son bec.",
+    ],
+  },
+  "bebe-dinosaure": {
+    name: "Bébé dinosaure",
+    lines: [
+      "L'œuf est vide, ce soir, sous les étoiles.",
+      "Celui qui en est sorti cherche sa mère.",
+      "Roule doucement : ce sera peut-être toi.",
+    ],
+  },
 };
 
 /** The steles read from island.json (none: an older island); their poem known */

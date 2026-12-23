@@ -382,12 +382,14 @@ export class MultiService {
 
   /** What this player looks like (the pause menu's driver and parts) */
   look(): KartLook {
+    const sticker = this.menu.loadout().sticker;
     return {
       driver: this.menu.driver().id,
       vehicle: this.menu.vehicle().id,
       gadget: this.menu.gadget().id,
       tyres: this.menu.tyres().id,
       effects: encodeEffects(this.menu.effects()),
+      ...(sticker ? { sticker } : {}),
     };
   }
 

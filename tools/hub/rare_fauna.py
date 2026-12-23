@@ -16,6 +16,10 @@ foxes on their pedestals (`highsite` 4, the shrine's own): this one is alive.
 island.json's `rareFauna`: [{"species": "renard-blanc", "spots": [[x, y, turn], ...]}]
 (map px, turn in degrees: a prop's, its front +y toward the shrine).
 
+Les suivants (RARES, `rare_fauna_more`) : trois places chacun, cherchées de même dans
+un anneau autour de leur lieu ; le yéti y plante son sapin, trop petit pour lui ; le
+mouton nuage flotte au-dessus de troupeaux (`flock`). Leur vie : rare/rare-animals.ts.
+
 Its random numbers: `np.random.default_rng(SEED + 8500)` (the candidates' order and the
 turns). island1_map.py's export calls `rare_fauna` once every prop is laid (its
 `props` are only read); check_island.py calls `check`.
@@ -46,6 +50,23 @@ TURN = 25.0
 #: The island's flags (island1_map.py A_*)
 A_WATER, A_ROAD, A_BRIDGE = 0x10, 0x20, 0x40
 A_LAVA = 0x80
+
+#: Les autres animaux rares : leur lieu (px de carte), l'anneau de leurs places, le sol
+#: libre autour (px), son dénivelé au plus dans ce cercle, l'écart entre deux places, la
+#: distance aux chemins ; `tree` : l'échelle du sapin planté à chaque place
+RARES = [
+    {"species": "mouton-nuage", "flock": [(7950, 11263), (12810, 10566), (8570, 11191)]},
+    {"species": "yeti-timide", "at": (16080, 2976), "ring": (70, 520), "clear": 30,
+     "even": 16, "apart": 130, "path": 62, "tree": 62},
+    {"species": "macareux-pirate", "at": (27570, 9828), "ring": (16, 150), "clear": 13,
+     "even": 5, "apart": 40, "path": 30},
+    {"species": "bebe-dinosaure", "at": (15743, 12065), "ring": (84, 150), "clear": 14,
+     "even": 9, "apart": 60, "path": 40},
+]
+#: Un troupeau : un mouton au moins à tant de px de sa place
+FLOCK = 90.0
+#: Des plantes basses : rien à éviter
+LOW = {"grass", "flowers", "tuft", "lichen", "pebbles"}
 
 
 def _facing(dx, dy):
@@ -142,6 +163,97 @@ def rare_fauna(h, attrs, props, prop_types, cell, paths, sites, seed):
     return [{"species": FOX_SPECIES, "spots": spots}] if spots else []
 
 
+def rare_fauna_more(h, attrs, props, prop_types, cell, paths, seed):
+    """Les places des autres animaux rares (RARES) : (décors avec les sapins du yéti,
+    entrées de `rareFauna`). Appelé une fois tous les décors posés : rien d'autre ne
+    bouge"""
+    rng = np.random.default_rng(seed)
+    rows, cols = h.shape
+    segs = _segments(paths)
+    solid = np.asarray([[p[1], p[2]] for p in props if prop_types[p[0]] not in LOW],
+                       float).reshape(-1, 2)
+    out, trees = [], []
+    for spec in RARES:
+        if "flock" in spec:
+            spots = [[x, y, int(rng.integers(0, 360))] for x, y in spec["flock"]]
+            out.append({"species": spec["species"], "spots": spots})
+            continue
+        px, py = spec["at"]
+        clear, spots = spec["clear"], []
+        candidates = [(px + math.cos(k / 48 * 2 * math.pi) * r,
+                       py + math.sin(k / 48 * 2 * math.pi) * r)
+                      for r in np.arange(spec["ring"][0], spec["ring"][1] + 1, 8.0)
+                      for k in range(48)]
+        r = int(math.ceil(clear / cell))
+        for index in rng.permutation(len(candidates)):
+            x, y = candidates[index]
+            j, i = int(round(y / cell)), int(round(x / cell))
+            if not (r < j < rows - r - 1 and r < i < cols - r - 1):
+                continue
+            box = np.s_[j - r:j + r + 1, i - r:i + r + 1]
+            if np.any(attrs[box] & (A_WATER | A_ROAD | A_BRIDGE | A_LAVA)):
+                continue
+            if float(h[box].max() - h[box].min()) > spec["even"]:
+                continue
+            if float(np.min(np.hypot(solid[:, 0] - x, solid[:, 1] - y))) < clear + 1:
+                continue
+            if _to_segments(x, y, segs) < spec["path"]:
+                continue
+            if any(math.hypot(x - s[0], y - s[1]) < spec["apart"] for s in spots):
+                continue
+            spots.append([int(round(x)), int(round(y)), int(round(_facing(px - x, py - y)))
+                          % 360])
+            if len(spots) == COUNT:
+                break
+        spots.sort()
+        print("rare fauna: %s, %d places (%s)" % (
+            spec["species"], len(spots),
+            ", ".join("(%d, %d)" % (s[0], s[1]) for s in spots)))
+        if "tree" in spec:
+            trees += [[prop_types.index("snowpine"), x, y, spec["tree"], turn]
+                      for x, y, turn in spots]
+        if spots:
+            out.append({"species": spec["species"], "spots": spots})
+    return props + trees, out
+
+
+def _check_more(rares, attrs, props, types, cell):
+    """Les places des autres (RARES) : (problèmes, lignes du rapport)"""
+    problems, lines = [], []
+    rows, cols = np.asarray(attrs).shape
+    sheep = [p for p in props if types[p[0]] == "livestock" and
+             (p[5] if len(p) > 5 else 0) % 4 == 0]
+    solid = [p for p in props if types[p[0]] not in LOW]
+    for spec in RARES:
+        name = spec["species"]
+        entry = next((r for r in rares if r.get("species") == name), {})
+        spots = entry.get("spots", [])
+        if len(spots) != COUNT:
+            problems.append("%s: %d places, %d wanted" % (name, len(spots), COUNT))
+        for x, y, _ in spots:
+            where = "%s at (%d, %d): " % (name, x, y)
+            if "flock" in spec:
+                if not any(math.hypot(p[1] - x, p[2] - y) < FLOCK for p in sheep):
+                    problems.append(where + "no flock under it")
+                continue
+            j = min(rows - 1, max(0, int(round(y / cell))))
+            i = min(cols - 1, max(0, int(round(x / cell))))
+            if int(attrs[j, i]) & (A_WATER | A_ROAD | A_BRIDGE | A_LAVA):
+                problems.append(where + "on a road, the water or the lava")
+            d = math.hypot(x - spec["at"][0], y - spec["at"][1])
+            if not spec["ring"][0] - 1 <= d <= spec["ring"][1] + 1:
+                problems.append(where + "%d px from its place" % d)
+            near = [p for p in solid if math.hypot(p[1] - x, p[2] - y) < spec["clear"] - 1]
+            own = [p for p in near if "tree" in spec and types[p[0]] == "snowpine" and
+                   p[1] == x and p[2] == y]
+            if len(near) > len(own):
+                problems.append(where + "in a prop")
+            if "tree" in spec and not own:
+                problems.append(where + "no tree to hide behind")
+        lines.append("%s: %d places" % (name, len(spots)))
+    return problems, lines
+
+
 def check(info, h, attrs, props):
     """An exported island's rare animals: (problems, report). The white fox has its
     places (COUNT), near its shrine, on dry ground off the roads, clear of the props"""
@@ -168,6 +280,9 @@ def check(info, h, attrs, props):
             problems.append("the white fox at (%d, %d): on a road or the water" % (x, y))
         if len(xy) and float(np.min(np.hypot(xy[:, 0] - x, xy[:, 1] - y))) < CLEAR - 1:
             problems.append("the white fox at (%d, %d): in a prop" % (x, y))
-    report["rare fauna"] = "white fox: %d places (%s)" % (
-        len(fox["spots"]), ", ".join("(%d, %d)" % (s[0], s[1]) for s in fox["spots"]))
+    more, lines = _check_more(rares, attrs, props, info["propTypes"], cell)
+    problems += more
+    report["rare fauna"] = "; ".join(["white fox: %d places (%s)" % (
+        len(fox["spots"]), ", ".join("(%d, %d)" % (s[0], s[1]) for s in fox["spots"]))]
+        + lines)
     return problems, report

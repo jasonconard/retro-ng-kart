@@ -150,7 +150,7 @@
                         draggable="false"
                       />
                     } @else {
-                      <app-carnet-rare-fox />
+                      <app-carnet-rare-drawing [species]="entry.id" />
                     }
                     <span class="rare-badge">✦ Rare</span>
                   } @else if (rare.hintRead) {

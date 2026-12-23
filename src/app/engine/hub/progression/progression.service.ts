@@ -1,5 +1,10 @@
 import { Injectable, computed, effect, inject, signal } from "@angular/core";
-import { CARNET_REGIONS, CarnetRegionId } from "../carnet/carnet-catalog";
+import {
+  CARNET_RARE_SPECIES,
+  CARNET_REGIONS,
+  CarnetRegionId,
+} from "../carnet/carnet-catalog";
+import { CarnetService } from "../carnet/carnet.service";
 import { ChallengeService } from "../challenges/challenge.service";
 import { BossService } from "../boss/boss.service";
 import { HubService } from "../hub.service";
@@ -18,6 +23,9 @@ import {
   sealBalance,
   sealsEarned,
 } from "./progression";
+
+/** Les pièces de la première rencontre d'un animal rare */
+const RARE_COINS = 100;
 
 const ISLET_SUCCESS = {
   oeil: "hud.islet.oeil",
@@ -53,13 +61,19 @@ export class ProgressionService {
   private readonly hub = inject(HubService);
   private readonly islets = inject(IsletService);
   private readonly i18n = inject(I18nService);
+  private readonly carnet = inject(CarnetService);
   private readonly save = signal<ProgressionSave>(ProgressionService.load());
+
+  /** Les animaux rares rencontrés (le carnet) */
+  private readonly raresFound = computed(
+    () => CARNET_RARE_SPECIES.filter((s) => this.carnet.species()[s.id]).length
+  );
 
   readonly seals = computed(() =>
     sealsEarned(
       this.challenges.medals(),
       this.bosses.beaten().length,
-      0,
+      this.raresFound(),
       this.islets.count()
     )
   );
@@ -94,6 +108,14 @@ export class ProgressionService {
         this.challenges.award(this.i18n.t(ISLET_SUCCESS[secret]), info.coins);
       }
     };
+    // (un animal rare rencontré : ses pièces, une fois ; son autocollant : au garage)
+    this.carnet.onRareFound = (name) =>
+      this.challenges.award(
+        this.i18n.t("hud.rare.found").replace("{name}", name),
+        RARE_COINS
+      );
+    this.hub.onRareCoin = (coins) =>
+      this.challenges.award(this.i18n.t("hud.rare.coin"), coins);
     effect(() => {
       localStorage.setItem(
         PROGRESSION_STORAGE_KEY,

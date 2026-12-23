@@ -298,6 +298,8 @@ export const EN_HUD: Record<keyof typeof FR_HUD, string> = {
   "hud.boss.squash": "RAM IT!",
   "hud.boss.ability": "NEW ABILITY",
   "hud.islet.oeil": "The turtle's eye",
+  "hud.rare.found": "{name} sticker",
+  "hud.rare.coin": "The puffin's coin",
   "hud.islet.coffre": "The galleon's treasure",
   "hud.islet.lumiere": "Lighthouse keeper",
   "hud.islet.rebond": "The big bounce",

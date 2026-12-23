@@ -72,6 +72,8 @@ export interface Kart3dLook {
   wheel: string;
   /** Accessory model (aileron, echappement, pare-choc, antenne), null: none */
   accessory: string | null;
+  /** Un autocollant d'animal rare à la place de l'emblème (stickers.ts) */
+  sticker?: string;
   effects: {
     flame: { on: boolean; color: string };
     neon: { on: boolean; color: string };
@@ -737,7 +739,7 @@ export class Kart3d {
       loadModel("wheel-" + look.wheel),
       look.accessory ? loadModel("acc-" + look.accessory) : null,
       loadModel(look.driver),
-      loadEmblem(look.driver),
+      loadEmblem(look.sticker ? "rares/" + look.sticker : look.driver),
     ]);
     const wheelGltf = wheel ?? (await loadModel("wheel-classique"));
     if (!veh || !wheelGltf) {

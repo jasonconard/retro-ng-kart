@@ -496,6 +496,28 @@
   }
 }
 
+// (un autocollant d'animal rare, son dessin de 48 px)
+.sticker {
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+
+  img {
+    display: block;
+    width: 48px;
+    height: 48px;
+    image-rendering: pixelated;
+  }
+  &.on {
+    border-color: #fff;
+    box-shadow: 0 0 0 2px $rr-gold;
+  }
+}
+
 .fx-note {
   margin: 0;
   font-size: 12px;

@@ -11,6 +11,7 @@ import {
 } from "../engine/models/rules";
 import { STATS_MAX } from "../engine/kart.constants";
 import { Kart3dLook } from "../engine/kart3d/kart3d";
+import { isSticker } from "../engine/kart3d/stickers";
 import type { KartLook } from "../engine/multi/multi-protocol";
 import { ProgressService } from "./progress.service";
 import {
@@ -54,6 +55,8 @@ export interface Loadout {
   gadget: string;
   tyres: string;
   effects: Effects;
+  /** Un autocollant d'animal rare (stickers.ts) ; absent : l'emblème du pilote */
+  sticker?: string;
 }
 
 export const DEFAULT_EFFECTS: Effects = {
@@ -102,6 +105,7 @@ export function kart3dLookOf(look: KartLook): Kart3dLook {
     accessory:
       part([...KART_GADGETS, ...COMBAT_GADGETS], look.gadget)?.model ?? null,
     effects: decodeEffects(look.effects),
+    ...(isSticker(look.sticker) ? { sticker: look.sticker } : {}),
   };
 }
 
@@ -214,6 +218,7 @@ function cleanLoadout(saved: unknown): Loadout | null {
     ),
     tyres: known(TYRES, value.tyres, DEFAULT_LOADOUT.tyres),
     effects,
+    ...(isSticker(value.sticker) ? { sticker: value.sticker } : {}),
   };
 }
 
@@ -374,6 +379,7 @@ export class MenuStateService {
       wheel: part(TYRES, loadout.tyres)?.model ?? "classique",
       accessory: part(this.gadgets(), loadout.gadget)?.model ?? null,
       effects: loadout.effects,
+      ...(loadout.sticker ? { sticker: loadout.sticker } : {}),
     };
   }
 
