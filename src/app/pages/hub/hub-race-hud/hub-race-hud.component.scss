@@ -38,6 +38,71 @@
   }
 }
 
+.surge {
+  position: absolute;
+  top: calc(var(--safe-top) + 104px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  text-shadow: 0 2px 6px rgba(8, 18, 29, 0.7);
+
+  span {
+    @include rr-eyebrow;
+  }
+  .cells {
+    display: flex;
+    gap: 5px;
+  }
+  i {
+    width: 30px;
+    height: 10px;
+    border-radius: 3px;
+    background: rgba(8, 18, 29, 0.55);
+    transform: skewX(-14deg);
+    transition: background 0.15s;
+
+    &.on {
+      background: $rr-gold;
+    }
+  }
+  small {
+    color: #ffd65c;
+    font-size: 14px;
+    font-weight: 800;
+
+    &.red {
+      color: #ff8a80;
+    }
+  }
+  &.good .cells {
+    animation: surge-pop 0.3s ease-out;
+  }
+  &.full i {
+    background: #7ff0ff;
+  }
+  &.missed {
+    span {
+      color: #ff8a80;
+    }
+    i {
+      background: rgba(190, 40, 40, 0.65);
+    }
+  }
+}
+@keyframes surge-pop {
+  40% {
+    transform: scale(1.18);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .surge.good .cells {
+    animation: none;
+  }
+}
+
 .rank {
   position: absolute;
   top: 38%;

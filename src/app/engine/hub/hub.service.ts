@@ -322,6 +322,15 @@ import { BourbeuxView } from "./boss/bourbeux-view";
 import type { SwampFlood } from "./boss/swamp-flood";
 import { EYE_WAIT, IsletGround, IsletSecret, secretAt } from "./islets/islets";
 import { FISHERMAN, isletNpcs } from "./islets/islet-folk";
+import {
+  WAVE_RACE,
+  WaveBuoys,
+  inWreck,
+  seaState,
+  waveCourse,
+  waveSite,
+} from "./waves/wave-course";
+import { WaveRaceView, playBuoySound } from "./waves/wave-race-view";
 import { IsletsView } from "./islets/islets-view";
 import { IsletService } from "./islets/islet.service";
 import { playIsletSound } from "./islets/islet-sounds";
@@ -503,6 +512,8 @@ const FAR_VIEW = 42_000;
  * (their tops whole), the far pass drawing them on from the props' range
  */
 const LANDMARK_NEAR_REACH = 0.85;
+/** L'heure des vagues au départ de leur course (s) */
+const WAVES_CLOCK = 1000;
 /**
  * The chunks' building time per call (ms) while loading or teleporting (no frame to
  * keep smooth: the kart's chunk built at once), the profile's while driving
@@ -1335,6 +1346,13 @@ export class HubService implements HubDebugHost {
           }))
       );
       setHubMaterials(this.profile.materialGrain);
+      // (la course des vagues, à l'atoll : posée par le jeu, comme les îlots)
+      if (
+        island.info.id === "island1" &&
+        !island.info.sites.some((site) => site.id === WAVE_RACE)
+      ) {
+        island.info.sites.push(waveSite());
+      }
       // (the sites' names on the signposts' arrows)
       // (but a site no signpost points to, Gorge rouage's race: not one of the
       // generator's SITES, whose order the arrows' names follow)
@@ -1364,6 +1382,9 @@ export class HubService implements HubDebugHost {
         loadRaces(`${ISLAND}races.json`),
         loadArenas(`${ISLAND}arenas.json`),
       ]);
+      if (island.info.id === "island1") {
+        this.races = [...this.races, waveCourse()];
+      }
       // (a new player: in the prelude's basin, prelude/prelude.service.ts)
       const spawn = at
         ? { x: at.x, y: at.y, direction: at.rotation }
@@ -2668,6 +2689,11 @@ export class HubService implements HubDebugHost {
       // (in a race, an arena, a boss's: only if its course lends it, to all)
       this.floodArena(this.race);
       player.floats = this.abilities.set.lent.has("amphibie");
+      if (this.waveView) {
+        for (const racer of this.race.racers) {
+          racer.floats = player.floats;
+        }
+      }
       this.racerService.ride = player.floats ? this.rideSea : null;
       this.raceTick(this.race, now);
       return;
@@ -3432,6 +3458,65 @@ export class HubService implements HubDebugHost {
       Math.hypot(x - arena.x, y - arena.y) > reach
         ? Number.NaN
         : floor + flood.rise(x, y);
+  }
+
+  /** La course des vagues : ses bouées, sa coque (null : une autre course, ou aucune) */
+  private waveView: WaveRaceView | null = null;
+  /** L'horloge des vagues mise à celle de la course (en ligne : la même pour tous) */
+  private wavesTimed = false;
+
+  private startWaves(race: HubRace, scene: Scene) {
+    const { waves, racingLine } = race.course;
+    if (!waves) {
+      return;
+    }
+    race.waves = new WaveBuoys(
+      waves,
+      racingLine.points,
+      (racer, good, power) => {
+        if (racer === this.player && !this.silent) {
+          this.audio.synth((ctx, out) => playBuoySound(ctx, out, good, power));
+        }
+      }
+    );
+    this.waveView = new WaveRaceView(scene, waves, (x, y) =>
+      this.rideSea(x, y, SEA_LEVEL)
+    );
+    this.wavesTimed = false;
+    this.wind.force = seaState(0);
+    if (this.terrain?.islets) {
+      this.terrain.islets.walls = (x, y) => inWreck(waves.wreck, x, y);
+    }
+  }
+
+  private renderWaves(race: HubRace, now: number) {
+    if (!this.waveView) {
+      return;
+    }
+    if (!this.wavesTimed && !race.waiting) {
+      this.wavesTimed = true;
+      this.water?.setTime(WAVES_CLOCK + (now - race.startTime) / 1000);
+    }
+    this.wind.force = seaState(
+      race.waiting ? 0 : Math.max(0, now - race.startTime) / 1000
+    );
+    this.waveView.render(
+      race.result ? null : (race.waves?.next(this.player) ?? null),
+      now
+    );
+  }
+
+  private endWaves(race: HubRace | null) {
+    if (!this.waveView) {
+      return;
+    }
+    race?.waves?.release();
+    this.waveView.dispose();
+    this.waveView = null;
+    this.wind.force = null;
+    if (this.terrain?.islets) {
+      this.terrain.islets.walls = null;
+    }
   }
 
   private drainArena() {
@@ -7289,6 +7374,7 @@ export class HubService implements HubDebugHost {
         }
       } else {
         race = new HubRace(course, rules, racers, this.raceHost(), now);
+        this.startWaves(race, scene);
       }
       this.bossTold = false;
       race.selfDriven = this.debugAutopilot;
@@ -7774,6 +7860,7 @@ export class HubService implements HubDebugHost {
     this.raceReturn = null;
     this.abilities.loan.finish();
     this.drainArena();
+    this.endWaves(race);
     this.raceHud.set(null);
     this.raceResult.set(null);
     this.raceSlipstream.set(0);
@@ -8274,6 +8361,7 @@ export class HubService implements HubDebugHost {
       // deck or a platform: a roadway over the void, the gorge's viaducts and lacets)
       isRoad: (x, y) =>
         island.isRoad(x, y) ||
+        this.waveView !== null ||
         (this.terrain?.sheltered(x, y) ?? false) ||
         (this.terrain?.overlaid(x, y) ?? false) ||
         (this.terrain?.perchedAt(x, y) ?? false),
@@ -8792,6 +8880,7 @@ export class HubService implements HubDebugHost {
         );
       }
     }
+    this.renderWaves(race, now);
     const hud = race.hud(now);
     if (hud !== this.raceHud()) {
       this.raceHud.set(hud);
@@ -8827,6 +8916,7 @@ export class HubService implements HubDebugHost {
       Math.hypot(racer.x - camera.position.x, -racer.y - camera.position.y) >
         KART_FAR;
     kart.update(racer, this.frameDt, degToRad(rotation - 90), 0, turn, -drift, {
+      ...(this.waveView ? { float: 1 } : {}),
       boost,
       drift,
       fire,

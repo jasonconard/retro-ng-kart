@@ -321,7 +321,7 @@ export const ATOLL = {
   top: 7,
   /** Ses deux passes : on entre dans le lagon à flot */
   gaps: [0.3, 3.7] as const,
-  gapHalf: 0.17,
+  gapHalf: 0.25,
   caps: [
     // (trois sur le sable, d'où l'on s'élance vers le grand du milieu)
     ...[1.35, 2.75, 5.1].map((a, k) => ({
@@ -334,13 +334,13 @@ export const ATOLL = {
       hue: k,
     })),
     { u: 0, v: 0, r: 48, top: 36, launch: 2.2, stem: 13, hue: 0 },
-    // (quatre dans le lagon, de l'un à l'autre)
-    ...[0.6, 2.05, 3.9, 5.75].map((a, k) => ({
+    // (quatre dans le lagon, vers celui du milieu ; la course des vagues passe entre)
+    ...[1.25, 2.3, 4.6, 5.55].map((a, k) => ({
       ...round(a, 104),
       r: 25,
       top: 22,
       launch: 1.6,
-      leap: [152, 0],
+      leap: [104, 14],
       stem: 7,
       hue: k + 1,
     })),
@@ -415,6 +415,8 @@ const GRAVITY = 0.022;
 export class IsletGround {
   /** Leur temps (ms) : avance avec les pas du jeu, s'arrête avec la pause */
   time = 0;
+  /** Des murs posés sur l'eau le temps d'une course (la coque des vagues) */
+  walls: ((x: number, y: number) => boolean) | null = null;
   /** Le sol sous le pêcheur (islet-folk.ts) */
   folkGround = 0;
 
@@ -441,6 +443,9 @@ export class IsletGround {
     // (le pêcheur sur sa plage : on ne lui passe pas au travers)
     if (Math.hypot(x - FISHERMAN.x, y - FISHERMAN.y) < 5) {
       return { h: this.folkGround, wall: true };
+    }
+    if (this.walls?.(x, y)) {
+      return { h: 0, wall: true };
     }
     const one = this.near(x, y);
     if (!one) {
@@ -469,7 +474,7 @@ export class IsletGround {
     const [far, rise] = cap.leap;
     const ticks = far / speed;
     const launch = rise / ticks + (GRAVITY * ticks) / 2;
-    return Math.min(2.4, Math.max(1.2, launch));
+    return Math.min(2.4, Math.max(0.9, launch));
   }
 }
 

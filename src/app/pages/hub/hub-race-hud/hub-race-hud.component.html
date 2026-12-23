@@ -37,6 +37,34 @@
   }
 }
 
+@if (hud().waves; as waves) {
+  <!-- La course des vagues : la jauge de puissance, un cran par bouée réussie -->
+  <div
+    class="surge"
+    [class.good]="waves.last === 'good'"
+    [class.missed]="waves.last === 'missed'"
+    [class.full]="waves.power === waves.max"
+    role="status"
+  >
+    <span>{{
+      (waves.last === "missed"
+        ? "hud.waves.missed"
+        : waves.power === waves.max
+          ? "hud.waves.full"
+          : "hud.waves.power"
+      ) | t
+    }}</span>
+    <div class="cells">
+      @for (cell of [1, 2, 3, 4, 5]; track cell) {
+        <i [class.on]="cell <= waves.power"></i>
+      }
+    </div>
+    <small [class.red]="waves.side === 'right'">{{
+      (waves.side === "right" ? "hud.waves.right" : "hud.waves.left") | t
+    }}</small>
+  </div>
+}
+
 @if (hud().lapTimes.length > 0) {
   <ol class="lap-times" [attr.aria-label]="'hud.race.lapTimes' | t">
     @for (lapTime of hud().lapTimes; track $index) {

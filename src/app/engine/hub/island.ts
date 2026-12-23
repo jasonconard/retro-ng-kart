@@ -51,6 +51,8 @@ export interface IslandSite {
    * hamlet, spring, lookout, foundry and mill, tools/hub/gorge_places.py)
    */
   quiet?: boolean;
+  /** Hors des cartes tant que ce lieu du carnet n'est pas trouvé (la course des vagues) */
+  secret?: string;
   x: number;
   y: number;
   h: number;

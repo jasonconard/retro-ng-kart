@@ -352,6 +352,8 @@ export class Racer {
    * colour carrying it faster, under 1 the rivals' holding its top speed down; none: 1
    */
   paint?: number;
+  /** La course des vagues : sa jauge de puissance, en vitesse de pointe (1 : vide) */
+  surge?: number;
 
   design: Design;
 
