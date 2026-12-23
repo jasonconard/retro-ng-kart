@@ -1,0 +1,74 @@
+<main>
+  <header>
+    <a routerLink="/">← Menu</a>
+    <h1>Musique de l'île</h1>
+    <button type="button" class="main" (click)="toggle()">
+      {{ playing() ? "Arrêter" : "Écouter" }}
+    </button>
+    <button type="button" [disabled]="!playing()" (click)="next()">
+      Phrase suivante
+    </button>
+  </header>
+
+  <section class="now">
+    @if (now(); as n) {
+      <p class="scale">{{ n.scale }}</p>
+      <div class="bar"><i [style.width.%]="percent()"></i></div>
+      <dl>
+        <dt>Intensité</dt>
+        <dd>{{ percent() }} %</dd>
+        <dt>Timbre</dt>
+        <dd>{{ n.mood.timbre }}</dd>
+        <dt>Dernière phrase</dt>
+        <dd>{{ n.phrase || "aucune" }}</dd>
+        <dt>Prochaine dans</dt>
+        <dd>{{ n.wait.toFixed(1) }} s</dd>
+      </dl>
+    } @else {
+      <p>Appuie sur « Écouter » : la première phrase vient après 3 secondes.</p>
+    }
+  </section>
+
+  <section class="places">
+    @for (b of biomes; track b.id) {
+      <button
+        type="button"
+        [class.active]="state().biome === b.id"
+        (click)="set('biome', b.id)"
+      >
+        {{ b.name }}
+      </button>
+    }
+  </section>
+
+  <section class="sliders">
+    @for (s of sliders; track s.key) {
+      <label>
+        <span>{{ s.name }}</span>
+        <input
+          #range
+          type="range"
+          min="0"
+          max="1"
+          step="0.05"
+          [value]="state()[s.key]"
+          (input)="set(s.key, range.value)"
+        />
+        <output>{{ state()[s.key].toFixed(2) }}</output>
+      </label>
+    }
+    @for (t of toggles; track t.key) {
+      <button
+        type="button"
+        [class.active]="state()[t.key]"
+        (click)="set(t.key, !state()[t.key])"
+      >
+        {{ t.name }}
+      </button>
+    }
+  </section>
+  <p class="hint">
+    Vitesse à 0 pendant 5 secondes : la signature du lieu. « En l'air » : une
+    note suspendue.
+  </p>
+</main>
