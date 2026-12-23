@@ -2774,7 +2774,15 @@ sa carte, ses images et son entrée de gamedata.json supprimées).
   (`arc` + `slow`, ils freinent) sur sa moitié droite.
 - **La course** (races.json, `circuit_races.island_only`) : la ligne K1999 (à droite
   des bras), 8 points de passage, 16 boîtes, le dôme : la halle (sa porte dehors).
-- **La ligne de départ et la grille** : un décalque de 256 px.
+- **La ligne de départ et la grille** : un décalque de 256 px, posé sur celui du sol.
+- **Le sol** (`floor_decal`, un décalque de 1 536 texels pour toute la halle, SEED +
+  2264) : dalles de béton et joints, piste sombre bordée, allée piétonne, zones des
+  chaînes de montage, des robots géants et du convoyeur. Avec lui les 32 décalques
+  permis (`MAX_DECALS`) sont tous pris.
+- **Ce qui dépasse du tablier** (`GIANTS`, `HANGINGS`, `RACKS`) : trois robots géants
+  dans leurs échafaudages, un convoyeur aérien de robots, des rayonnages.
+- **Vue de l'intérieur** (`hub-hall-cull.ts`) : les objets du dehors ne sont pas
+  dessinés, sauf ceux que la porte laisse voir (418 à 357 dessins au départ).
 
 Fait en dernier de l'export (après l'île du prélude) : seules changent les régions
 r2-7, r2-8, r3-7, r3-8. Le site de la course est mis sur sa ligne de départ dans
@@ -3132,6 +3140,15 @@ Le module commun `city_quarters.py` (classe `Quarter`) porte ce que les deux par
 le sol, l'allée, le drapeau de route sous le tracé, le nettoyage, le passage de l'arche,
 la ligne de course, le dôme et le contrôle (`check`, appelé par check_island.py et
 circuit_races.py).
+
+### Les pentes nues autour des sommets (`bare_slopes.py`)
+
+Sur la roche et la toundra, là où rien n'est posé, un groupe tous les 240 px environ
+(SEED + 2264, tirages selon la position) : éboulis en éventail vers le bas, congères en
+altitude, touffes d'herbe rase dans les replats. `off_roads` retire ensuite ceux que les
+chemins des maisons, tracés plus tard, traversent. Les grandes taches du sol (herbe
+rase, éboulis gris, névés) sont dans le shader : `slopes` des biomes de hub-ground.ts,
+`bareSlopes` de tsl/hub-ground.tsl.ts, sans triangle ni texture de plus.
 
 ### Les chemins des maisons (`house_paths.py`)
 
@@ -4703,7 +4720,8 @@ map apart. Its other games (Survie, Bombe, Épidémie, Zone, Drapeau) keep their
 apart. Everything the battle needs is written offline to `arenas.json`
 beside `island.json` (`island1_map.py --export` writes it after `races.json`; alone:
 `.venv/bin/python tools/hub/arena_battles.py`, its self-test `--test`), in the
-island's frame (circuits.py `to_island`):
+island's frame (circuits.py `to_island`; an arena's respawn ring may have its own share
+of the floor, `island_battle` `ring`: the rink's passes inside its boards, `rinkboard`):
 
 - `arena` (its floor's middle and radius), `spawns` ([x, y, direction]: the
   direction turned with the map, `circuit_races.py turn_direction`), `itemSpots`,
