@@ -35627,7 +35627,7 @@ const VILLAGER_EYE = "#2a2030";
  * his blue tunic belted, his conical straw hat wide over his white beard, his hands
  * on his staff at his right (about 9.6 high, 5 wide with the hat's brim)
  */
-function villager(
+export function villager(
   b: LowPolyBuilder,
   far: boolean,
   look: VillagerLook = BRUMAIRE_LOOK

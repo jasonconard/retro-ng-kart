@@ -1,3 +1,12 @@
+import {
+  CREST_BREAK,
+  CREST_LAUNCH,
+  CREST_RISE,
+  FLOAT_GRIP,
+  FLOAT_GROUND,
+  FLOAT_SUNK,
+  floatsOn,
+} from "../hub/progression/amphibious";
 import { Injectable, inject } from "@angular/core";
 import { CircuitService } from "./circuit.service";
 import { TerrainProvider } from "../terrain/terrain-provider";
@@ -232,6 +241,14 @@ export class RacerService {
       : this.circuitService.getGroundValue(x, y);
   }
 
+  /** Carried by the water there (the amphibious kart, its floats out) */
+  public afloat(racer: Racer): boolean {
+    return (
+      racer.floats &&
+      floatsOn(racer, this.terrain?.waterDepth?.(racer.x, racer.y) ?? 0)
+    );
+  }
+
   private isWater(x: number, y: number): boolean {
     return this.terrain
       ? this.terrain.isWater(x, y)
@@ -240,6 +257,17 @@ export class RacerService {
 
   /** The ground the karts drive on (the city's sidewalks: `curbAt`, over it) */
   public heightAt(x: number, y: number): number {
+    const ground = this.groundHeightAt(x, y);
+    return this.ride ? this.ride(x, y, ground) : ground;
+  }
+
+  /**
+   * What the floating karts ride out at sea (the hub's: its waves' surface, given the
+   * ground's height there), null: nobody floats, the ground as it is
+   */
+  public ride: ((x: number, y: number, ground: number) => number) | null = null;
+
+  private groundHeightAt(x: number, y: number): number {
     const terrain = this.terrain;
     return terrain
       ? (terrain.rideAt?.(x, y) ?? terrain.heightAt(x, y))
@@ -358,6 +386,9 @@ export class RacerService {
     if (racer.ground <= WALL && this.terrain?.groundUnderProps) {
       racer.ground = this.terrain.groundUnderProps(racer.x, racer.y);
     }
+    if (racer.ground > WALL && this.afloat(racer)) {
+      racer.ground = Math.max(racer.ground, FLOAT_GROUND);
+    }
     racer.accelerationLevel = this.slopePull(
       racer,
       this.driverService.getCarCurrentAccelerationLevel(moveAction, racer)
@@ -378,7 +409,10 @@ export class RacerService {
     }
     const depth = racer.airborne
       ? 0
-      : (this.terrain?.waterDepth?.(racer.x, racer.y) ?? 0);
+      : Math.min(
+          this.terrain?.waterDepth?.(racer.x, racer.y) ?? 0,
+          racer.floats ? FLOAT_SUNK : Infinity
+        );
     if (depth > racer.sunk) {
       const fast = Math.min(
         1,
@@ -629,10 +663,18 @@ export class RacerService {
     const follow = ground - racer.h;
     const freeFall = Math.min(racer.vz, MAX_RISE) - GRAVITY;
     // (the ground must go down: a slope that just ends keeps the kart on it)
-    if (follow < freeFall - TAKE_OFF_GAP && follow < -TAKE_OFF_GAP) {
+    // (afloat: thrown up by a wave's crest it was climbing fast, amphibious.ts)
+    const crest =
+      this.ride !== null &&
+      racer.vz > CREST_RISE &&
+      follow < racer.vz - CREST_BREAK &&
+      this.afloat(racer);
+    if (crest || (follow < freeFall - TAKE_OFF_GAP && follow < -TAKE_OFF_GAP)) {
       racer.airborne = true;
       racer.airTicks = 0;
-      racer.vz = freeFall;
+      racer.vz = crest
+        ? Math.min(MAX_RISE, racer.vz * CREST_LAUNCH) - GRAVITY
+        : freeFall;
       racer.h += racer.vz;
       return "takeOff";
     }
@@ -741,8 +783,11 @@ export class RacerService {
    */
   public getGrip(racer: Racer): number {
     const weatherGrip = this.terrain
-      ? (this.terrain.grip ?? 1) *
-        (this.terrain.gripAt?.(racer.x, racer.y) ?? 1)
+      ? racer.slick *
+        (this.terrain.grip ?? 1) *
+        (this.afloat(racer)
+          ? FLOAT_GRIP
+          : (this.terrain.gripAt?.(racer.x, racer.y) ?? 1))
       : (this.circuitService.weather?.grip ?? 1) *
         this.circuitService.gripAt(racer.x, racer.y);
     if (weatherGrip >= 1) {

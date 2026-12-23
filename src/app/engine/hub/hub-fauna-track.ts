@@ -12,6 +12,7 @@ import type { FaunaSpot } from "./carnet/carnet-detect";
 import { AIRSHIP_TRACK, isAirship } from "./hub-airship";
 import { HubRenderer, hubNodes } from "./hub-node-materials";
 import { RARE_FOX_TRACK, isRareFox } from "./hub-rare-fox";
+import { rareTrack } from "./rare/rare-animals";
 import { WILD_TRACKS, caveBatTrack, isCaveBat } from "./hub-wildlife";
 
 /**
@@ -387,7 +388,8 @@ export class FaunaTracker {
       // (the shrine's white fox, sitting still: hub-rare-fox.ts)
       this.track = RARE_FOX_TRACK;
     } else {
-      this.track = FAUNA_TRACKS[spot.prop] ?? DEFAULT_TRACK;
+      this.track =
+        FAUNA_TRACKS[spot.prop] ?? rareTrack(spot.prop) ?? DEFAULT_TRACK;
     }
     this.seed = seed;
     this.footZ = footZ;
@@ -412,6 +414,10 @@ export class FaunaTracker {
   /** A member's body in the world (false: not out) */
   private place(k: number, t: number, night: number, out: Vector3): boolean {
     const spot = this.spot!;
+    if (spot.live) {
+      spot.live(out);
+      return true;
+    }
     const shown = this.track.at(k, this.seed, t, night, out);
     const scale = spot.scale || 1;
     const cos = Math.cos(spot.rotation ?? 0) * scale;

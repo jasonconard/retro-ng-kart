@@ -195,6 +195,19 @@ $line: rgba(255, 255, 255, 0.2);
   outline-offset: -1px;
 }
 
+// (Bourbeux's: the swamp's green, him in his jelly's)
+.radar.swamp {
+  background: #4c6b34;
+
+  .radar-dome {
+    background: #6f8f45;
+  }
+
+  .radar-serpent {
+    background: #8ef04a;
+  }
+}
+
 // (Wukong and his clones: the mock-up's gold)
 .radar .radar-serpent.gold {
   background: #ffc83d;
@@ -321,6 +334,15 @@ $line: rgba(255, 255, 255, 0.2);
     font-size: 11px;
     color: #b9a6ff;
   }
+
+  // (Bourbeux's small ones: « Fonce dedans ! »)
+  &.charge {
+    outline-color: $rr-gold;
+
+    app-icon {
+      color: $rr-gold;
+    }
+  }
 }
 
 // (its bottom middle over the boss's head: the hub moves it)
@@ -354,6 +376,46 @@ $line: rgba(255, 255, 255, 0.2);
   app-icon {
     font-size: 12px;
     color: $rr-gold;
+  }
+
+  &.red {
+    outline-color: $rr-red;
+
+    app-icon {
+      color: $rr-red;
+    }
+  }
+
+  &.cyan {
+    outline-color: $rr-cyan;
+
+    app-icon {
+      color: $rr-cyan;
+    }
+  }
+}
+
+// (« SAUTE ! »: over the kart, big, for as long as a jump counts)
+.jump {
+  position: absolute;
+  top: 34%;
+  left: 50%;
+  padding: 6px 22px;
+  transform: translateX(-50%);
+  border-radius: 14px;
+  background: $rr-gold;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.45);
+  color: #10202f;
+  font-size: 34px;
+  font-style: italic;
+  font-weight: 900;
+  white-space: nowrap;
+  animation: jump-cue 0.12s ease-out;
+}
+
+@keyframes jump-cue {
+  from {
+    transform: translateX(-50%) scale(1.5);
   }
 }
 
@@ -474,7 +536,11 @@ $line: rgba(255, 255, 255, 0.2);
   width: 250px;
   height: 266px;
   border-radius: 6px 22px 6px 22px;
-  background: url("/assets/img/boss/sand-serpent.jpg") center / cover no-repeat;
+  // (a pixel portrait as the drivers', twice its size, its foot on the card's edge)
+  background: url("/assets/img/boss/sand-serpent.png") center bottom / 256px
+    no-repeat;
+  background-color: #1d3344;
+  image-rendering: pixelated;
   outline: 3px solid $rr-red;
   outline-offset: -1.5px;
   box-shadow: 0 0 24px rgba(255, 79, 94, 0.4);

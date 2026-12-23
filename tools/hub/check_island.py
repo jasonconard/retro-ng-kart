@@ -55,6 +55,7 @@ from biome_fauna import check as check_biome_fauna
 from treant import check as check_treants
 from hint_steles import check as check_hint_steles
 from bamboo_grove import check as check_bamboo_grove
+from bourbeux_glade import check as check_bourbeux_glade
 from bamboo_biome import check as check_bamboo_biome
 from tundra_biome import check as check_tundra_biome
 from basalt_biome import check as check_basalt_biome
@@ -1285,6 +1286,11 @@ def main():
     # shrine on it as listed, nothing else standing there, its wall, its trail in
     more, grove_report = check_bamboo_grove(info, h, a, props)
     report.update(grove_report)
+    problems += more
+    # Bourbeux's clearing (bourbeux_glade.py): its floor flat, dry and clear, his puddles
+    # apart on it, its trees round it, its way in open
+    more, glade_report = check_bourbeux_glade(info, h, a, props)
+    report.update(glade_report)
     problems += more
     # The bamboo grove's biome round it (bamboo_biome.py): one piece round the
     # clearing, its discoveries, its red pandas and cranes, no cherry tree in its core

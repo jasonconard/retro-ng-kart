@@ -24,6 +24,7 @@ function fightHud(
       notches: [0.75, 0.5, 0.25],
       weak: false,
       bubble: null,
+      jump: false,
       playerHp: 5,
       playerMaxHp: 5,
       outcome: null,

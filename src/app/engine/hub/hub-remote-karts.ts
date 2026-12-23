@@ -189,7 +189,9 @@ export class HubRemoteKarts {
     /** A player's kart in 3D from its look (none: its sprite) */
     private readonly lookOf?: (look: KartLook) => Kart3dLook,
     /** The scene's drift smoke and sparks (none yet: no smoke) */
-    private readonly driftFx?: () => DriftFx | null
+    private readonly driftFx?: () => DriftFx | null,
+    /** Un kart en (x, y) est sur l'eau : le sien est amphibie, ses bouées sorties */
+    private readonly afloat?: (x: number, y: number) => boolean
   ) {
     this.own = new Sprite();
     this.own.visible = false;
@@ -331,6 +333,7 @@ export class HubRemoteKarts {
           drift: side,
           fire,
           fx: this.driftFx?.() ?? undefined,
+          float: this.afloat?.(at.x, at.y) ? 1 : 0,
         }
       );
       // The label: over the kart, never too small, not drawn far away

@@ -9,11 +9,12 @@ import {
   MeshBasicMaterial,
   Vector3,
 } from "three";
-import type { FaunaSighting, FaunaSpot } from "./carnet/carnet-detect";
 import type { FaunaTrack } from "./hub-fauna-track";
 import { litByHub } from "./hub-light";
 import { fox } from "./hub-wildlife";
 import type { Island } from "./island";
+import { RareAnimal, RareSpot } from "./rare/rare-animal";
+import { RareKind, inHours, spotOfDay } from "./rare/rare-table";
 import { LowPolyBuilder } from "../world/lowpoly";
 
 /**
@@ -34,6 +35,8 @@ import { LowPolyBuilder } from "../world/lowpoly";
  * objects in the scene from the island's load, hidden: their pipelines compiled with
  * the rest (hub-compile.ts: `everywhere` shows them for it), no hitch when it shows.
  */
+
+export type { RareFauna, RareSpot } from "./rare/rare-animal";
 
 /** Its notebook's page (carnet-catalog.ts) and its one key */
 export const RARE_FOX_SPECIES = "renard-blanc";
@@ -63,7 +66,6 @@ export const RARE_FOX_AWAY = 120;
  */
 export const RARE_FOX_SCALE = 1;
 /** On screen: its centre within this share of the screen's half (NDC) */
-const SEEN_FRAME = 0.92;
 /** Its body's centre over its foot (model units), its size round it */
 const BODY_Z = 2.4;
 const BODY_RADIUS = 6;
@@ -90,20 +92,9 @@ const WHITE_COAT = {
   brush: "#e6f8ff",
 };
 
-/** One of its places (island.json `rareFauna`: map px, a prop's turn in degrees) */
-export type RareSpot = readonly [x: number, y: number, turn: number];
-
-/** A rare animal's places on the island (tools/hub/rare_fauna.py) */
-export interface RareFauna {
-  species: string;
-  spots: RareSpot[];
-}
-
 /** Is it its hour (the island's clock, 0..24) */
 export function rareFoxHour(hour: number): boolean {
-  const h = ((hour % 24) + 24) % 24;
-  const [from, to] = RARE_FOX_HOURS;
-  return h >= from || h < to;
+  return inHours(RARE_FOX_HOURS, hour);
 }
 
 /** Is it its weather (its biome's, HUB_WEATHERS' id) */
@@ -124,11 +115,7 @@ export function rareFoxOut(
  * total: a night from 21 h to 5 h is one), the same all night long
  */
 export function rareFoxSpot(count: number, totalHours: number): number {
-  if (count <= 0) {
-    return -1;
-  }
-  const night = Math.floor((totalHours + 24 - RARE_FOX_HOURS[0]) / 24);
-  return ((night % count) + count) % count;
+  return spotOfDay(RARE_FOX_HOURS, count, totalHours);
 }
 
 /** Is a sighting's prop the white fox */
@@ -146,8 +133,21 @@ export const RARE_FOX_TRACK: FaunaTrack = {
   },
 };
 
-/** Where it is in its life */
-export type RareFoxState = "hidden" | "appearing" | "out" | "fading" | "flash";
+/** Its life in the rare animals' common terms (rare/rare-animal.ts) */
+const RARE_FOX: RareKind = {
+  species: RARE_FOX_SPECIES,
+  prop: RARE_FOX_PROP,
+  hours: RARE_FOX_HOURS,
+  weathers: [...RARE_FOX_MISTS],
+  biome: RARE_FOX_BIOME,
+  seen: RARE_FOX_SEEN_REACH,
+  flee: RARE_FOX_FLEE_REACH,
+  leaving: FLASH,
+  away: RARE_FOX_AWAY - FLASH,
+  middle: BODY_Z * RARE_FOX_SCALE,
+  radius: BODY_RADIUS,
+  show: { hour: 23, weather: "fog", from: 90 },
+};
 
 /** A disc's (or a halo's) fan: its rings' vertices, bright in the middle */
 function fan(
@@ -221,28 +221,15 @@ function whiteFox(): BufferGeometry {
 }
 
 /**
- * The white fox on the island: its objects (in the near scene, hidden), its state each
- * frame, its sighting for the notebook
+ * The white fox on the island: its objects (in the near scene, hidden); its life, its
+ * sighting for the notebook: RareAnimal's
  */
-export class HubRareFox {
-  /** Its objects (hub.service adds it to the scene: compiled with it) */
-  readonly group = new Group();
+export class HubRareFox extends RareAnimal {
   private readonly body = new Group();
   private readonly model: Mesh;
   private readonly disc: Mesh;
   private readonly halo: Mesh;
   private readonly glow: MeshBasicMaterial;
-  private readonly spots: readonly RareSpot[];
-  /** Its place now (-1: none yet), its foot's ground (null: not known yet) */
-  private index = -1;
-  private ground: number | null = null;
-  private stateNow: RareFoxState = "hidden";
-  /** Time in its state (s), its own clock (s), when it may come back (its clock) */
-  private since = 0;
-  private time = 0;
-  private backAt = 0;
-  private readonly point = new Vector3();
-  private readonly ndc = new Vector3();
 
   /** The white fox of the island's rare animals, null: none laid there */
   static create(island: Island): HubRareFox | null {
@@ -255,11 +242,10 @@ export class HubRareFox {
     return new HubRareFox(island, fauna.spots);
   }
 
-  constructor(
-    private readonly island: Island,
-    spots: readonly RareSpot[]
-  ) {
-    this.spots = spots;
+  constructor(island: Island, spots: readonly RareSpot[]) {
+    super(RARE_FOX, island, spots);
+    this.appear = APPEAR;
+    this.fade = FADE;
     const model = new Mesh(
       whiteFox(),
       litByHub(new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }))
@@ -290,193 +276,38 @@ export class HubRareFox {
     this.halo.renderOrder = 7;
     this.body.add(model);
     this.group.add(this.body, this.disc, this.halo);
-    this.group.name = "rare-fox";
-    this.group.visible = false;
   }
 
-  /** Where it is in its life */
-  get state(): RareFoxState {
-    return this.stateNow;
+  protected override get footprint(): number {
+    return DISC_RADIUS;
   }
 
-  /** Its place now (map px), null: none */
-  get spot(): RareSpot | null {
-    return this.spots[this.index] ?? null;
+  protected override get sightScale(): number {
+    return RARE_FOX_SCALE;
   }
 
-  /** Its place tonight (map px) whatever its state (the console's teleport) */
-  spotAt(totalHours: number): RareSpot | null {
-    return this.spots[rareFoxSpot(this.spots.length, totalHours)] ?? null;
-  }
-
-  /** Back at once if it is out of its time away (the console's) */
-  callBack() {
-    this.backAt = this.time;
-    if (this.stateNow === "flash" || this.stateNow === "fading") {
-      this.set("hidden");
-    }
-  }
-
-  /**
-   * Each frame: dt (s), the kart at map (x, y), the island's hour and hours gone by,
-   * its biome's weather (HUB_WEATHERS' id), the camera (its halo facing it)
-   */
-  update(
-    dt: number,
-    kartX: number,
-    kartY: number,
-    hour: number,
-    totalHours: number,
-    weather: string | null,
-    camera: Camera
-  ) {
-    this.time += dt;
-    this.since += dt;
-    const out = rareFoxOut(hour, weather);
-    const index = rareFoxSpot(this.spots.length, totalHours);
-    const state = this.stateNow;
-    if (state === "hidden") {
-      if (out && this.time >= this.backAt && this.place(index)) {
-        this.set("appearing");
-      }
-    } else if (!out && (state === "appearing" || state === "out")) {
-      this.set("fading");
-    } else if (state === "appearing" && this.since >= APPEAR) {
-      this.set("out");
-    } else if (
-      (state === "fading" && this.since >= FADE) ||
-      (state === "flash" && this.since >= FLASH)
-    ) {
-      this.set("hidden");
-    }
-    const spot = this.spot;
-    if (
-      spot &&
-      (this.stateNow === "out" || this.stateNow === "appearing") &&
-      Math.hypot(kartX - spot[0], kartY - spot[1]) < RARE_FOX_FLEE_REACH
-    ) {
-      // (too near: gone in a flash, back later)
-      this.set("flash");
-      this.backAt = this.time + RARE_FOX_AWAY;
-    }
-    this.draw(camera);
-  }
-
-  /**
-   * Is it found now by `camera` (the chase camera, its matrices up to date): out,
-   * within RARE_FOX_SEEN_REACH of the kart (map px), in the camera's view: its
-   * sighting, else null
-   */
-  sighting(camera: Camera, kartX: number, kartY: number): FaunaSighting | null {
-    const spot = this.spot;
-    if (
-      !spot ||
-      this.ground === null ||
-      (this.stateNow !== "out" && this.stateNow !== "appearing") ||
-      Math.hypot(kartX - spot[0], kartY - spot[1]) > RARE_FOX_SEEN_REACH
-    ) {
-      return null;
-    }
-    const ndc = this.ndc
-      .set(spot[0], -spot[1], this.ground + BODY_Z * RARE_FOX_SCALE)
-      .project(camera);
-    if (
-      ndc.z > 1 ||
-      Math.abs(ndc.x) > SEEN_FRAME ||
-      Math.abs(ndc.y) > SEEN_FRAME
-    ) {
-      return null;
-    }
-    return {
-      species: RARE_FOX_SPECIES,
-      variant: 0,
-      key: RARE_FOX_SPECIES,
-      at: this.spotOf(spot),
-    };
-  }
-
-  /** Its sighting's place (the discovery's mirror and pointer aim at it) */
-  private spotOf(spot: RareSpot): FaunaSpot {
-    return {
-      x: spot[0],
-      y: spot[1],
-      prop: RARE_FOX_PROP,
-      scale: RARE_FOX_SCALE,
-      rotation: (spot[2] * Math.PI) / 180,
-    };
-  }
-
-  dispose() {
-    this.group.removeFromParent();
-    this.model.geometry.dispose();
-    (this.model.material as MeshBasicMaterial).dispose();
-    this.disc.geometry.dispose();
-    this.halo.geometry.dispose();
-    this.glow.dispose();
-  }
-
-  private set(state: RareFoxState) {
-    this.stateNow = state;
-    this.since = 0;
-  }
-
-  /**
-   * Put at its place `index`: its ground known (its region loaded), its disc laid on
-   * the relief round it. False: not yet (its region not loaded)
-   */
-  private place(index: number): boolean {
-    const spot = this.spots[index];
-    const island = this.island;
-    if (!spot) {
-      return false;
-    }
-    if (index === this.index && this.ground !== null) {
-      return true;
-    }
-    const size = island.info.region * island.info.cell;
-    for (const [dx, dy] of [
-      [-1, -1],
-      [1, -1],
-      [-1, 1],
-      [1, 1],
-    ]) {
-      const x = spot[0] + dx * DISC_RADIUS;
-      const y = spot[1] + dy * DISC_RADIUS;
-      if (!island.region(Math.floor(x / size), Math.floor(y / size))) {
-        return false;
-      }
-    }
-    this.index = index;
-    const ground = island.heightAt(spot[0], spot[1]);
-    this.ground = ground;
-    this.group.position.set(spot[0], -spot[1], ground);
-    this.body.rotation.z = (spot[2] * Math.PI) / 180;
-    // (the disc on the relief: each vertex a little over the ground under it)
+  /** Its disc laid on the relief round it: each vertex a little over the ground */
+  protected override settle() {
+    const [x, y, turn] = this.spot!;
+    const ground = this.ground!;
+    this.body.rotation.z = (turn * Math.PI) / 180;
     const disc = this.disc.geometry.getAttribute("position");
     for (let k = 0; k < disc.count; k++) {
-      const vx = disc.getX(k);
-      const vy = disc.getY(k);
-      disc.setZ(k, island.heightAt(spot[0] + vx, spot[1] - vy) - ground + 0.8);
+      const height = this.heightAt(x + disc.getX(k), y - disc.getY(k));
+      disc.setZ(k, height - ground + 0.8);
     }
     disc.needsUpdate = true;
     this.disc.geometry.computeBoundingSphere();
-    return true;
   }
 
   /** Its objects as its state wants them */
-  private draw(camera: Camera) {
-    const state = this.stateNow;
-    const group = this.group;
-    group.visible = state !== "hidden";
-    if (!group.visible) {
-      return;
-    }
+  protected live(_dt: number, camera: Camera) {
     const t = this.since;
     // (its presence: in, full, out; the flash's light)
     let body = 1;
     let light = 1;
     let halo = 1;
-    switch (state) {
+    switch (this.state) {
       case "appearing": {
         const k = Math.min(1, t / APPEAR);
         body = k * k * (3 - 2 * k);

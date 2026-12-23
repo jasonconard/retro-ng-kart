@@ -98,16 +98,22 @@ describe("the white fox (rare animal)", () => {
     });
 
     it("comes out at night in the mist, at its place tonight, glowing", () => {
-      fox.update(0.1, 0, 0, 23, hours, "fog", camera);
+      // (le kart assez près pour qu'il soit dessiné)
+      const near = [spot[0] - 200, spot[1]] as const;
+      fox.update(0.1, ...near, 23, hours, "fog", camera);
       expect(fox.state).toBe("appearing");
       expect(fox.group.visible).toBe(true);
       expect(fox.group.position.x).toBe(spot[0]);
       expect(fox.group.position.y).toBe(-spot[1]);
       expect(fox.group.position.z).toBe(100);
       for (let k = 0; k < 20; k++) {
-        fox.update(0.1, 0, 0, 23, hours, "fog", camera);
+        fox.update(0.1, ...near, 23, hours, "fog", camera);
       }
       expect(fox.state).toBe("out");
+      // (à l'autre bout de l'île : toujours là, mais pas dessiné)
+      fox.update(0.1, 0, 0, 23, hours, "fog", camera);
+      expect(fox.state).toBe("out");
+      expect(fox.group.visible).toBe(false);
     });
 
     it("is found on screen within 250 px, not further, not off screen", () => {

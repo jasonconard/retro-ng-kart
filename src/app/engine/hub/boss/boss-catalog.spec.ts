@@ -81,6 +81,7 @@ describe("boss-catalog", () => {
     expect(BOSSES.map((boss) => [boss.id, boss.zone])).toEqual([
       ["sand-serpent", "desert"],
       ["wukong", "bambou"],
+      ["bourbeux", "sud"],
     ]);
   });
 

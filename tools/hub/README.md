@@ -3482,6 +3482,16 @@ the wildlife has none), compiled with the other creatures.
 
 Today: 2 treants, at (13003, 7241) and (15852, 7300); debug view `fauna-treant`.
 
+### Bourbeux's clearing (`bourbeux_glade.py`)
+
+The swamp's boss arena (« Le Grand Bourbeux », the notebook's « sud » zone): the dry flat
+disc at (9600, 17040), radius 240 px, by the swamp's trail, chosen by hand (no road nor
+trail across it). boss_arenas.py
+levels and clears it (after the other two), then `dress` (SEED + 9700): two staggered rows
+of moss-hung swamp trees, glowing reeds and mushrooms at their feet, open toward the trail
+(`GATE`). `puddles` ([{x, y, r}], six) go in island.json's `bosses`: the holes he dives
+into, drawn flat by the game (no water, no decal). check_island.py `check`.
+
 ### Wukong's bamboo grove (`bamboo_grove.py`)
 
 The second boss's arena (« Wukong », the notebook's « sakura » zone): a round clearing

@@ -7,6 +7,7 @@ import {
   ChallengeKind,
 } from "../challenges/challenge-catalog";
 import type { ZoneProgress } from "../notices/notice.service";
+import type { AbilityId } from "../progression/abilities";
 
 /**
  * The island's bosses: who they are, where they unlock, what they give, and the
@@ -16,7 +17,7 @@ import type { ZoneProgress } from "../notices/notice.service";
  * "bosses").
  */
 
-export type BossId = "sand-serpent" | "wukong";
+export type BossId = "sand-serpent" | "wukong" | "bourbeux";
 
 export interface BossInfo {
   id: BossId;
@@ -29,6 +30,8 @@ export interface BossInfo {
   success: string;
   /** The garage's accessory it gives (catalog.ts KART_GADGETS), its name; none: null */
   accessory: { id: string; name: string } | null;
+  /** The kart's ability it gives (progression/abilities.ts); none: undefined */
+  ability?: AbilityId;
   /** Its zone as its own texts name it (the notebook's zone may be named otherwise) */
   place: string;
   /** Its phases (the card's chip, its gauge) */
@@ -130,6 +133,30 @@ export const BOSSES: readonly BossInfo[] = [
       { power: "rock", weight: 20 },
     ],
   },
+  {
+    id: "bourbeux",
+    name: "Le Grand Bourbeux",
+    zone: "sud",
+    coins: 500,
+    success: "Dompteur de gelée",
+    accessory: null,
+    ability: "amphibie",
+    place: "Mare du Glouton",
+    phases: 4,
+    playerHp: 5,
+    defeat: "LE GLOUTON T'A EU",
+    tagline:
+      "Un slime si gourmand qu'il avale tout ce qui roule. Il bondit, gonfle… et plonge.",
+    boxes: "missiles, rochers explosifs",
+    weakness: "bouche ouverte, ou gonflé",
+    notice: { zone: "Marais", title: "Quelque chose a très faim…" },
+    tip: "Il absorbe tout, sauf la bouche grande ouverte ou quand il gonfle : garde un objet pour ces moments-là. Un rocher explosif avalé compte double ! Divisé, perce les gros et fonce dans les petits avant qu'ils se recollent.",
+    powers: [
+      { power: "missile", weight: 50 },
+      { power: "tripleMissile", weight: 15 },
+      { power: "rock", weight: 35 },
+    ],
+  },
 ];
 
 /** A fight of the island: a boss's, or one of the prelude's (its range, its guardian) */
@@ -181,7 +208,7 @@ export const PRELUDE_FIGHTS: readonly FightInfo[] = [
     boxes: "missiles surtout, rochers explosifs",
     weakness: "quand il titube",
     notice: { zone: "Prélude", title: "Le Gardien de la cuvette s'éveille…" },
-    tip: "Laisse-le charger, dérape de côté : il se fracasse au mur et titube. Alors objets, ou saute-lui dessus depuis un grand tremplin ! Ses poings levés : file sur un petit tremplin pour sauter l'onde.",
+    tip: "Laisse-le charger, dérape de côté : il se fracasse au mur et titube. Alors objets, ou saute-lui dessus depuis un grand tremplin ! Ses poings levés : une onde arrive. Saute dès que « SAUTE ! » s'affiche.",
     powers: [
       { power: "missile", weight: 55 },
       { power: "tripleMissile", weight: 20 },
@@ -344,6 +371,13 @@ export interface BossPerch {
   h: number;
 }
 
+/** A puddle Bourbeux dives into and comes out of */
+export interface BossPuddle {
+  x: number;
+  y: number;
+  r: number;
+}
+
 /** A boss's arena as island.json has it */
 export interface BossArena {
   id: string;
@@ -357,6 +391,8 @@ export interface BossArena {
   direction: number;
   /** Wukong's: the high bamboos he lands on (none: wukong.ts makes some) */
   perches?: BossPerch[];
+  /** Bourbeux's: his puddles (none: bourbeux.ts makes some) */
+  puddles?: BossPuddle[];
 }
 
 /** The arenas read from island.json (none: an older island) */
@@ -375,7 +411,12 @@ export function decodeBossArenas(raw: unknown): BossArena[] {
     )
     .map((arena) => {
       const perches = decodePerches(arena.perches);
-      return { ...arena, perches: perches.length > 0 ? perches : undefined };
+      const puddles = decodePuddles(arena.puddles);
+      return {
+        ...arena,
+        perches: perches.length > 0 ? perches : undefined,
+        puddles: puddles.length > 0 ? puddles : undefined,
+      };
     });
 }
 
@@ -394,4 +435,19 @@ function decodePerches(raw: unknown): BossPerch[] {
         perch.h > 0
     )
     .map(({ x, y, h }) => ({ x, y, h }));
+}
+
+/** The puddles read (each with a finite place and a radius) */
+function decodePuddles(raw: unknown): BossPuddle[] {
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+  return raw
+    .filter(
+      (puddle): puddle is BossPuddle =>
+        !!puddle &&
+        [puddle.x, puddle.y, puddle.r].every(Number.isFinite) &&
+        puddle.r > 0
+    )
+    .map(({ x, y, r }) => ({ x, y, r }));
 }

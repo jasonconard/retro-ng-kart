@@ -170,7 +170,8 @@ export function topSpeed(racer: Racer): number {
     ((MAX_SPEED_BASE + MAX_SPEED_PER_STAT * racer.driver.stats.speed) *
       (racer.ai?.pace ?? 1) *
       (racer.ai?.stretch ?? 1) *
-      (racer.paint ?? 1)) /
+      (racer.paint ?? 1) *
+      (racer.surge ?? 1)) /
     racer.difficulty
   );
 }

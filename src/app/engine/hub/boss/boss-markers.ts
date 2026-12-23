@@ -21,6 +21,7 @@ import { BossArena } from "./boss-catalog";
 const RING_SHARE = 0.22;
 const RING_COLOR = "#ff7a2a";
 const LAIR_COLOR = "#6b3a1c";
+const PUDDLE_COLOR = "#2f5a2a";
 
 export class BossMarkers {
   readonly root = new Group();
@@ -53,11 +54,30 @@ export class BossMarkers {
       depthWrite: false,
       side: DoubleSide,
     });
+    const puddleMaterial = new MeshBasicMaterial({
+      color: PUDDLE_COLOR,
+      transparent: true,
+      opacity: 0.85,
+      depthWrite: false,
+      side: DoubleSide,
+    });
     this.geometries.push(ring, lair);
-    this.materials.push(ringMaterial, lairMaterial);
+    this.materials.push(ringMaterial, lairMaterial, puddleMaterial);
     for (const arena of arenas) {
       const r = BossMarkers.reach(arena);
       const z = heightAt(arena.x, arena.y) + 0.6;
+      // (Bourbeux's puddles, before his fight)
+      for (const puddle of arena.puddles ?? []) {
+        const pool = new Mesh(lair, puddleMaterial);
+        pool.scale.setScalar(puddle.r);
+        pool.position.set(
+          puddle.x,
+          -puddle.y,
+          heightAt(puddle.x, puddle.y) + 0.5
+        );
+        pool.renderOrder = 1;
+        this.root.add(pool);
+      }
       const outer = new Mesh(ring, ringMaterial);
       outer.scale.setScalar(r);
       const inner = new Mesh(lair, lairMaterial);

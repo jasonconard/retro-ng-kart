@@ -20,6 +20,7 @@ describe("seals", () => {
     expect(sealsEarned({}, 0)).toBe(0);
     expect(sealsEarned({ a: 1, b: 2, c: 3, d: 0 }, 0)).toBe(6);
     expect(sealsEarned({ a: 3 }, 2)).toBe(3 + 2 * SEALS.boss);
+    expect(sealsEarned({}, 0, 0, 4)).toBe(4 * SEALS.islet);
     // (a value out of range from an old save: kept within 0..3)
     expect(sealsEarned({ a: 7, b: -1 }, 0)).toBe(3);
   });

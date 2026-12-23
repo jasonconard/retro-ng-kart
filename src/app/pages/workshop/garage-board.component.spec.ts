@@ -1,3 +1,6 @@
+import { signal } from "@angular/core";
+import { CARNET_RARE_SPECIES } from "../../engine/hub/carnet/carnet-catalog";
+import { CarnetService } from "../../engine/hub/carnet/carnet.service";
 import { TestBed } from "@angular/core/testing";
 import { Component, input } from "@angular/core";
 import { GarageBoardComponent } from "./garage-board.component";
@@ -164,12 +167,35 @@ describe("GarageBoardComponent", () => {
     expect(
       fixture.nativeElement.querySelectorAll(".fx-row")[1].classList
     ).toContain("focus");
+    // (l'autocollant, puis la livrée légendaire, pas encore gagnée : rien)
     for (let i = 0; i < board.effects.length; i++) {
       key("ArrowDown");
     }
     key("Enter");
+    expect(board.legend()).toBe(false);
+    expect(state.loadout().legend).toBeUndefined();
+    expect(board.effectsOpen()).toBe(true);
+    key("ArrowDown");
+    key("Enter");
     await fixture.whenStable();
     expect(board.effectsOpen()).toBe(false);
+  });
+
+  it("offers the legendary livery once every rare animal is met", async () => {
+    const { state, board } = await create();
+    const carnet = TestBed.inject(CarnetService);
+    const met = signal<Record<string, unknown>>({});
+    Object.assign(carnet, { species: met });
+    const all = CARNET_RARE_SPECIES.map((s) => [s.id, {}] as const);
+    met.set(Object.fromEntries(all.slice(1)));
+    board.toggleLegend();
+    expect(board.legend()).toBe(false);
+    met.set(Object.fromEntries(all));
+    board.toggleLegend();
+    expect(board.legend()).toBe(true);
+    expect(state.lookWith({}).legend).toBe(true);
+    board.toggleLegend();
+    expect(state.lookWith({}).legend).toBeUndefined();
   });
 
   it("sets the cylinder class from its line in the vehicle", async () => {

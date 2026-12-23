@@ -137,9 +137,12 @@ export function siteMapSpot(
 /** The island's points of interest: its sites, then its named places */
 export function islandPois(
   info: IslandInfo,
-  places: readonly IslandPlace[] = placesOf(info)
+  places: readonly IslandPlace[] = placesOf(info),
+  /** Un lieu du carnet trouvé (les sites secrets) */
+  found: (place: string) => boolean = () => false
 ): MapPoi[] {
-  const pois: MapPoi[] = info.sites.map((site) => ({
+  const sites = info.sites.filter((site) => !site.secret || found(site.secret));
+  const pois: MapPoi[] = sites.map((site) => ({
     id: `site-${site.id}`,
     kind: SITE_KINDS[site.kind],
     name: site.name,

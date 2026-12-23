@@ -57,6 +57,11 @@ export const PLACE_VIEWS: Record<string, PlaceViewTune> = {
   // (the deck at the tower's top, its second point the street under it)
   "toit-neon": { radius: 70, lift: 10, points: { 1: { x: 4777, y: 10_400 } } },
   phares: { radius: 75, lift: 55 },
+  // (les îlots, du large)
+  "ilot-tortue": { radius: 175, lift: 14, side: "e", rise: 0.3 },
+  "ilot-galion": { radius: 140, lift: 25, side: "w", rise: 0.3 },
+  "ilot-phare": { radius: 125, lift: 65, side: "s", rise: 0.22 },
+  "ilot-atoll": { radius: 190, lift: 14, side: "s", rise: 0.42 },
   colosses: { radius: 95, lift: 60 },
   // (its race's pad, south: the ship itself aimed at)
   "vaisseau-alien": {

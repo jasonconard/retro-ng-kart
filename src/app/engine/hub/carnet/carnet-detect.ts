@@ -1,3 +1,4 @@
+import type { Vector3 } from "three";
 import { isCaveBat } from "../hub-wildlife";
 import type { Island, IslandProp, IslandRegion } from "../island";
 import {
@@ -75,6 +76,8 @@ export interface FaunaSpot {
   rotation?: number;
   /** Its prop's hue (the mine's bats: hub-wildlife.ts isCaveBat) */
   hue?: number;
+  /** Its body's middle now (world): a rare animal strolling about */
+  live?: (out: Vector3) => void;
 }
 
 /**

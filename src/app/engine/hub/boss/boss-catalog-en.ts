@@ -27,6 +27,15 @@ const FIGHTS_EN: Readonly<Record<string, FightTexts>> = {
     noticeTitle: "A divine monkey challenges you…",
     tip: "Items only hurt him when he's landed (bamboo, ground) or right after his staff strike. Phase 4: a clone you hit vanishes for 10 s, aim at the others!",
   },
+  bourbeux: {
+    defeat: "THE GLUTTON GOT YOU",
+    tagline:
+      "A slime so greedy it swallows anything on wheels. It leaps, swells… and dives.",
+    boxes: "missiles, exploding rocks",
+    weakness: "mouth open, or swollen",
+    noticeTitle: "Something is very hungry…",
+    tip: "It absorbs everything, except with its mouth wide open or while it swells: keep an item for those moments. A swallowed exploding rock counts double! Once divided, pop the big ones and ram the small ones before they merge.",
+  },
   "prelude-range": {
     defeat: "THE CANNON GOT YOU",
     tagline:
@@ -43,7 +52,7 @@ const FIGHTS_EN: Readonly<Record<string, FightTexts>> = {
     boxes: "mostly missiles, exploding rocks",
     weakness: "when it staggers",
     noticeTitle: "The Guardian of the hollow awakens…",
-    tip: "Let it charge, drift aside: it smashes into the wall and staggers. Then items, or jump on it from a big ramp! Its fists raised: rush onto a small ramp to jump over the wave.",
+    tip: "Let it charge, drift aside: it smashes into the wall and staggers. Then items, or jump on it from a big ramp! Its fists raised: a wave is coming. Jump as soon as “JUMP!” shows.",
   },
 };
 

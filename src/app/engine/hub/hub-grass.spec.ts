@@ -56,6 +56,29 @@ function fakeIsland(biome = 3, water = false): GrassIsland {
 }
 
 describe("hub grass", () => {
+  it("leaves the floor of an arena with puddles bare", () => {
+    const at = (20 + 0.5) * GRASS_TILE;
+    const island = fakeIsland();
+    const arena = {
+      id: "bourbeux",
+      name: "",
+      zone: "sud",
+      x: at,
+      y: at,
+      radius: 260,
+      direction: 0,
+      puddles: [{ x: at, y: at, r: 20 }],
+    };
+    Object.assign(island.info, { bosses: [arena] });
+    const grass = new HubGrass(island, new Group(), {
+      radius: 400,
+      density: 10,
+    });
+    expect(grass.buildTile(20, 20)?.length ?? 0).toBe(0);
+    expect(grass.buildTile(26, 20)?.length).toBeGreaterThan(0);
+    grass.dispose();
+  });
+
   it("draws the same clumps in a tile each time", () => {
     const grass = new HubGrass(fakeIsland(), new Group(), {
       radius: 400,

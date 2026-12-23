@@ -75,6 +75,17 @@ const OPEN_BAND = 420;
 /** The waves: their height at a strong wind (px), faded beyond this (px) */
 const WAVE_HEIGHT = 5.5;
 /**
+ * The swell's direction (world xy, unit): always the same. (Turned with the wind, as
+ * it was, its phase far from the map's corner jumped with each breath: the waves slid
+ * back and forth under a kart riding them; and the same waves for all, online.) The
+ * wind only makes it higher
+ */
+export const SWELL_DIR: readonly [number, number] = [0.8, -0.6];
+/** The sea's level reached this far from the shore (px): no step at the beach */
+const SURFACE_EASE = 24;
+/** The ridden waves' clock set at once to the drawn waves' one past this (s) */
+const RIDE_RESYNC = 0.25;
+/**
  * Calmed around the kart out at sea (HubWater.calm): none within WAVE_CALM[0] px of
  * it, all of them from WAVE_CALM[1] px on (the camera is close behind it, low: a
  * crest there would hide it, the kart sinking into the sea as into a river)
@@ -134,6 +145,16 @@ const STYLE_STROKE_NIGHT = 0.5;
 const STYLE_FORD_IN = 0.3;
 /** L'écume des crêtes plus rare (son seuil : 0,62 sans le style) */
 const STYLE_CREST = 0.7;
+/**
+ * The swell's relief, in flat tones by the waves' height (-1..1): the troughs darker,
+ * the crests lighter then lagoon (light through them): from, share; gone from afar (px)
+ */
+const SWELL_LOW = [-0.2, 0.26] as const;
+const SWELL_HIGH = [0.2, 0.14] as const;
+const SWELL_TOP = [0.5, 0.2] as const;
+const SWELL_FAR = [260, 1000] as const;
+/** More foam on the crests the stronger the wind (their height lowered by it) */
+const SWELL_FOAM = 0.14;
 /** Les reflets en aplats : le lobe du soleil (cosinus), leur part, leur éclat */
 const STYLE_SHEEN_LOBE = [0.9, 0.925] as const;
 const STYLE_SHEEN_AMOUNT = 0.55;
@@ -278,6 +299,12 @@ export const WATER_TSL = {
     tintGlow: TINT_GLOW,
     waveHeight: WAVE_HEIGHT,
     waveCalm: WAVE_CALM,
+    swell: SWELL_DIR,
+    swellLow: SWELL_LOW,
+    swellHigh: SWELL_HIGH,
+    swellTop: SWELL_TOP,
+    swellFar: SWELL_FAR,
+    swellFoam: SWELL_FOAM,
     style: {
       lagoon: STYLE_LAGOON_RGB,
       open: STYLE_OPEN_RGB,
@@ -345,16 +372,39 @@ function waterMaterial(
   return material;
 }
 
-/** A square grid of `cells` × `cells` facets of `cell` px, centered on its origin */
-function grid(cells: number, cell: number): BufferGeometry {
-  const positions: number[] = [];
+/** The waves' grid finer round its middle: this many cells each way, cut in so many */
+const FINE_CELLS = 5;
+const FINE_CUTS = 3;
+
+/**
+ * The lines of a grid of `cells` cells of `cell` px (its rows as its columns), centered
+ * on 0; `fine`: closer together round the middle, where a kart rides the waves (drawn
+ * where it feels them). The same lines both ways all across: no crack between them
+ */
+export function gridLines(cells: number, cell: number, fine = false): number[] {
   const half = (cells * cell) / 2;
-  for (let b = 0; b < cells; b++) {
-    for (let a = 0; a < cells; a++) {
-      const x0 = a * cell - half;
-      const y0 = b * cell - half;
-      const x1 = x0 + cell;
-      const y1 = y0 + cell;
+  const lines: number[] = [];
+  for (let k = 0; k < cells; k++) {
+    const near = fine && Math.abs(k + 0.5 - cells / 2) < FINE_CELLS;
+    const cuts = near ? FINE_CUTS : 1;
+    for (let c = 0; c < cuts; c++) {
+      lines.push((k + c / cuts) * cell - half);
+    }
+  }
+  lines.push(half);
+  return lines;
+}
+
+/** A square grid of `cells` × `cells` facets of `cell` px, centered on its origin */
+function grid(cells: number, cell: number, fine = false): BufferGeometry {
+  const positions: number[] = [];
+  const lines = gridLines(cells, cell, fine);
+  for (let b = 0; b < lines.length - 1; b++) {
+    for (let a = 0; a < lines.length - 1; a++) {
+      const x0 = lines[a];
+      const y0 = lines[b];
+      const x1 = lines[a + 1];
+      const y1 = lines[b + 1];
       positions.push(
         x0,
         y0,
@@ -386,8 +436,8 @@ function grid(cells: number, cell: number): BufferGeometry {
  * The sea's waves at a point, as its shader draws them (hub/tsl/hub-water.tsl.ts
  * waterWaves; not faded with the distance to the camera: near the kart): how far
  * under the sea's level its surface is there (px, >= 0). `shore`: the point's
- * distance to the shore (px, + in the water), `time`: uWaterTime, the wind's
- * direction (world xy) and strength (HUB_WIND), `calm`: the share of the waves
+ * distance to the shore (px, + in the water), `time`: uWaterTime, the swell's
+ * direction (world xy: SWELL_DIR), the wind's strength (HUB_WIND), `calm`: the share of the waves
  * calmed there (0..1, WAVE_CALM)
  */
 export function seaWaveDrop(
@@ -446,6 +496,8 @@ export class HubWater {
   private readonly holeCenter = new Vector2();
   private readonly holeHalf = { value: 0 };
   private readonly cell: number;
+  /** The ridden waves' clock (s: tick) */
+  private rideTime = 0;
   /** The shore map's distances (its red, read back once it has loaded; null before) */
   private shoreRed: Uint8Array | null = null;
   private shoreWidth = 0;
@@ -467,7 +519,7 @@ export class HubWater {
     nearParent: Object3D,
     farParent: Object3D,
     /** The sea's level (px) */
-    level: number,
+    private readonly level: number,
     /** The plane's side (px) */
     planeSize: number,
     options: HubWaterGridOptions
@@ -504,7 +556,7 @@ export class HubWater {
     this.cell = options.cell;
     const cells = Math.ceil((options.half * 2) / options.cell);
     this.seaMaterial = waterMaterial(true);
-    this.waves = new Mesh(grid(cells, options.cell), this.seaMaterial);
+    this.waves = new Mesh(grid(cells, options.cell, true), this.seaMaterial);
     this.waves.position.z = level;
     this.waves.frustumCulled = false;
     this.holeHalf.value = options.half - options.cell * 2;
@@ -547,38 +599,77 @@ export class HubWater {
    * waves' troughs, as drawn), 0 before the shore map has loaded
    */
   surfaceDrop(x: number, y: number): number {
-    const red = this.shoreRed;
-    if (!red) {
-      return 0;
-    }
-    const scale = WATER_UNIFORMS.uShoreScale.value;
-    const offset = WATER_UNIFORMS.uShoreOffset.value;
-    const i = Math.min(
-      this.shoreWidth - 1,
-      Math.max(0, Math.floor((x * scale.x + offset.x) * this.shoreWidth))
-    );
-    const j = Math.min(
-      this.shoreHeight - 1,
-      Math.max(0, Math.floor((y * scale.y + offset.y) * this.shoreHeight))
-    );
-    const shore =
-      (red[j * this.shoreWidth + i] - 128) * WATER_UNIFORMS.uShoreUnit.value;
-    const wind = HUB_WIND.uWindDir.value;
     const c = WATER_UNIFORMS.uWaveCalm.value;
     const span = WAVE_CALM[1] - WAVE_CALM[0];
     const u = Math.min(
       1,
       Math.max(0, (Math.hypot(x - c.x, -y - c.y) - WAVE_CALM[0]) / span)
     );
+    return this.waveDrop(x, y, c.z * (1 - u * u * (3 - 2 * u)));
+  }
+
+  /**
+   * The sea's surface a floating kart rides at a map point now (px, the scene's
+   * height): its whole waves, whatever is calmed; eased to 0 at the shore
+   */
+  rideHeight(x: number, y: number): number {
+    const ease = Math.min(1, Math.max(0, this.shoreAt(x, y) / SURFACE_EASE));
+    return this.level * ease - this.waveDrop(x, y, 0, this.rideTime);
+  }
+
+  /**
+   * A physics tick (s): the ridden waves' own clock, as steady as the kart's moves (the
+   * drawn one goes by frames: two ticks in one, none in the next, and a kart was thrown
+   * up by crests that were not there); drawn slowly to the drawn waves' one
+   */
+  tick(dt: number) {
+    const drawn = WATER_UNIFORMS.uWaterTime.value;
+    this.rideTime += dt;
+    const gap = drawn - this.rideTime;
+    this.rideTime += Math.abs(gap) > RIDE_RESYNC ? gap : gap * 0.02;
+  }
+
+  /** The distance to the shore there (px, + in the water), 0 before its map's loaded */
+  private shoreAt(x: number, y: number): number {
+    const red = this.shoreRed;
+    if (!red) {
+      return 0;
+    }
+    const scale = WATER_UNIFORMS.uShoreScale.value;
+    const offset = WATER_UNIFORMS.uShoreOffset.value;
+    // (between its texels, as the shaders read it: by whole ones, each edge was a step
+    // that threw the kart up as it came ashore)
+    const w = this.shoreWidth;
+    const h = this.shoreHeight;
+    const u = Math.min(w - 1, Math.max(0, (x * scale.x + offset.x) * w - 0.5));
+    const v = Math.min(h - 1, Math.max(0, (y * scale.y + offset.y) * h - 0.5));
+    const i = Math.floor(u);
+    const j = Math.floor(v);
+    const i1 = Math.min(w - 1, i + 1);
+    const j1 = Math.min(h - 1, j + 1);
+    const top = red[j * w + i] + (red[j * w + i1] - red[j * w + i]) * (u - i);
+    const low =
+      red[j1 * w + i] + (red[j1 * w + i1] - red[j1 * w + i]) * (u - i);
+    return (
+      (top + (low - top) * (v - j) - 128) * WATER_UNIFORMS.uShoreUnit.value
+    );
+  }
+
+  private waveDrop(
+    x: number,
+    y: number,
+    calm: number,
+    time = WATER_UNIFORMS.uWaterTime.value
+  ): number {
     return seaWaveDrop(
       x,
       y,
-      shore,
-      WATER_UNIFORMS.uWaterTime.value,
-      wind.x,
-      wind.y,
+      this.shoreAt(x, y),
+      time,
+      SWELL_DIR[0],
+      SWELL_DIR[1],
       HUB_WIND.uWindStrength.value,
-      c.z * (1 - u * u * (3 - 2 * u))
+      calm
     );
   }
 

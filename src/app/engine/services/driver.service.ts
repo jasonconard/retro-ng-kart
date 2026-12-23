@@ -62,7 +62,8 @@ export class DriverService {
       // (a belt's slow lane, the rivals' paint: its top speed held down, reached
       // smoothly)
       Math.min(1, racer.belt ?? 1) *
-      Math.min(1, racer.paint ?? 1)
+      Math.min(1, racer.paint ?? 1) *
+      (racer.surge ?? 1)
     );
   }
 

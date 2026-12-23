@@ -42,7 +42,11 @@
   <app-hearts-arc [hp]="boss().playerHp" [max]="boss().playerMaxHp" />
 
   <!-- The arena's radar: its dome, the warning, the serpent, the kart -->
-  <div class="radar" aria-hidden="true">
+  <div
+    class="radar"
+    [class.swamp]="boss().id === 'bourbeux'"
+    aria-hidden="true"
+  >
     <i class="radar-dome"></i>
     @if (radar().warning; as at) {
       <i
@@ -87,6 +91,11 @@
     <ng-container [ngTemplateOutlet]="gauge" />
   </div>
 
+  <!-- A wave about to reach the kart, from behind too: jump now -->
+  @if (boss().jump) {
+    <b class="jump" role="alert">{{ "hud.boss.jump" | t }}</b>
+  }
+
   @if (banner(); as phaseBanner) {
     <div
       class="banner"
@@ -116,16 +125,22 @@
 
 <!-- A clone touched: its tag where it vanished (placed by the hub; mock-up 4b) -->
 <div class="tag-slot" #tagSlot aria-hidden="true">
-  <span class="clone-tag"
-    ><app-icon name="ghost" /> {{ "hud.boss.cloneTag" | t }}</span
-  >
+  @if (boss().id === "bourbeux") {
+    <span class="clone-tag charge"
+      ><app-icon name="zap" /> {{ "hud.boss.squash" | t }}</span
+    >
+  } @else {
+    <span class="clone-tag"
+      ><app-icon name="ghost" /> {{ "hud.boss.cloneTag" | t }}</span
+    >
+  }
 </div>
 
 <!-- Its help bubble over its head (placed by the hub; Wukong's mock-up 3b) -->
 <div class="bubble-slot" #bubbleSlot>
   @if (bubble(); as text) {
-    <span class="bubble" role="status">
-      <app-icon name="triangle-alert" />
+    <span class="bubble" [class]="'bubble ' + bubbleLook().tone" role="status">
+      <app-icon [name]="bubbleLook().icon" />
       {{ text }}
     </span>
   }
@@ -140,7 +155,11 @@
     (click)="skipIntro.emit()"
   >
     <i class="intro-band"></i>
-    <span class="intro-picture" [style.background-image]="picture()"></span>
+    <span
+      class="intro-picture"
+      [style.background-image]="picture()"
+      [style.background-color]="pictureTone()"
+    ></span>
     <span class="intro-texts">
       <span class="intro-eyebrow">
         <app-icon name="skull" />
@@ -223,11 +242,19 @@
               <span class="reward-value">{{ won.accessory }}</span>
             </div>
           }
-          <div class="reward success">
-            <span class="badge"><app-icon name="trophy" /></span>
-            <span class="reward-kind">{{ "hud.boss.success" | t }}</span>
-            <span class="reward-value">{{ won.success }}</span>
-          </div>
+          @if (won.ability) {
+            <div class="reward success">
+              <span class="badge"><app-icon name="life-buoy" /></span>
+              <span class="reward-kind">{{ "hud.boss.ability" | t }}</span>
+              <span class="reward-value">{{ won.ability }}</span>
+            </div>
+          } @else {
+            <div class="reward success">
+              <span class="badge"><app-icon name="trophy" /></span>
+              <span class="reward-kind">{{ "hud.boss.success" | t }}</span>
+              <span class="reward-value">{{ won.success }}</span>
+            </div>
+          }
         </div>
       }
       <div class="actions">

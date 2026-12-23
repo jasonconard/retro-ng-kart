@@ -1,3 +1,4 @@
+import { CarnetService } from "../../engine/hub/carnet/carnet.service";
 import {
   ChangeDetectionStrategy,
   Component,
@@ -83,6 +84,7 @@ const PAINT_RGB: readonly (readonly number[])[] = [
   `,
 })
 export class HubMinimapComponent implements OnDestroy {
+  private readonly carnet = inject(CarnetService);
   private hub = inject(HubService);
   private multi = inject(MultiService);
   private readonly challenges = inject(ChallengeService);
@@ -195,7 +197,11 @@ export class HubMinimapComponent implements OnDestroy {
       ctx.strokeStyle = "#140c1e";
       ctx.stroke();
     };
+    const found = this.carnet.places();
     for (const site of info.sites) {
+      if (site.secret && !(site.secret in found)) {
+        continue;
+      }
       const spot = siteMapSpot(info, site);
       dot(spot.x, spot.y, SITE_DOTS[site.kind]);
     }

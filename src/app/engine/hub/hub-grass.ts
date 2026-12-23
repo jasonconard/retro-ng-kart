@@ -26,6 +26,7 @@ import {
 import { hubBiomeSlots, setHubBiomeCount } from "./hub-light";
 import { hubDecalBare, hubDecalLush, hubDecalsVersion } from "./hub-decals";
 import { hubNodes } from "./hub-node-materials";
+import { decodeBossArenas } from "./boss/boss-catalog";
 
 /**
  * The island's grass: lots of little clumps of blades on the grassy grounds around the
@@ -435,6 +436,8 @@ export class HubGrass {
   private readonly biomes: (GrassBiome | null)[];
   /** The road segments by bucket: ax, ay, bx, by... */
   private readonly roads = new Map<number, number[]>();
+  /** Bourbeux's floor (the arenas with puddles): mown, his warnings on it to be read */
+  private readonly floors: { x: number; y: number; radius: number }[];
   /** The biomes' weights around a clump (joinAt), per biome slot */
   private readonly joinWeights: Float32Array;
   /** The tile being built: its clumps (kept from one tile to the next: float-list.ts) */
@@ -463,6 +466,9 @@ export class HubGrass {
     options: HubGrassOptions
   ) {
     this.options = { budget: 1.5, ...options };
+    this.floors = decodeBossArenas(island.info.bosses).filter(
+      (arena) => arena.puddles
+    );
     const info = island.info;
     // (the shaders' biome slots: the island's biomes, then none)
     setHubBiomeCount(info.biomes.length);
@@ -833,6 +839,13 @@ export class HubGrass {
           continue;
         }
         if (roads && HubGrass.nearRoad(roads, x, y)) {
+          continue;
+        }
+        if (
+          this.floors.some(
+            (floor) => Math.hypot(x - floor.x, y - floor.y) < floor.radius
+          )
+        ) {
           continue;
         }
         const h = island.heightAt(x, y);

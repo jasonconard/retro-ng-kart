@@ -48,6 +48,7 @@ import {
   sheetLevel,
 } from "./hub-race-data";
 
+import { type WaveHud, WaveBuoys } from "../waves/wave-course";
 import type { HubBossHud } from "../boss/hub-boss";
 
 export { MISSED_NEAR, wrongGate } from "../../race/missed-checkpoint";
@@ -257,6 +258,8 @@ export interface HubRaceHud {
   waiting: boolean;
   /** The start gauge during the countdown, then the start's label */
   start: StartHud | null;
+  /** La course des vagues : la jauge du joueur, la prochaine bouée */
+  waves?: WaveHud;
   /** A battle in an arena of the island (hub-battle.ts): its hearts, its time left */
   battle?: HubBattleHud;
   /** A boss fight (boss/hub-boss.ts): its health, the player's, its outcome */
@@ -352,6 +355,8 @@ export class HubRace {
   private hudKey = "";
   /** The item boxes and their objects (null: a race without) */
   items: RaceItems | null = null;
+  /** La course des vagues : la règle de ses bouées (null : une autre course) */
+  waves: WaveBuoys | null = null;
   private readonly powerKey = new PowerKey();
   /** The player's slipstream gauge (0..1), the time of its last boost (0: none) */
   draft = 0;
@@ -671,6 +676,13 @@ export class HubRace {
       ISLAND_KART_SIZE
     );
     this.items?.update(now);
+    // (les karts conduits ici ; un kart d'ailleurs a sa jauge chez lui)
+    this.waves?.tick(
+      this.racers.filter(
+        (racer) => !this.remotes.has(racer) && !this.carries.has(racer)
+      ),
+      now
+    );
     this.updateSlipstream(now);
     this.countLaps(now);
     if (this.ticks % STANDINGS_TICKS === 0) {
@@ -747,7 +759,11 @@ export class HubRace {
       : null;
     const level =
       start?.level == null ? null : Math.round(start.level * 100) / 100;
+    const waves = this.waves?.hud(player, now);
     const key = [
+      waves?.power,
+      waves?.side,
+      waves?.last,
       level,
       start?.result,
       lap,
@@ -789,6 +805,7 @@ export class HubRace {
         poisoned,
         waiting,
         start: start ? { level, result: start.result } : null,
+        ...(waves && !finished ? { waves } : {}),
       };
     }
     return this.hudCache;

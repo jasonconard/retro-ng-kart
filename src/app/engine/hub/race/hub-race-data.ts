@@ -1,6 +1,7 @@
 import { RacingLine } from "../../ai/racing-line";
 import { Checkpoint } from "../../models/checkpoint";
 import { Point } from "../../models/point";
+import type { WaveCourse } from "../waves/wave-course";
 import { CircuitVolcano } from "../../world/volcano";
 
 /**
@@ -153,6 +154,8 @@ export interface HubRaceCourse {
    * indexes: an AI switches lines without losing its place). None: one line
    */
   dryLine?: { from: number; to: number; line: RacingLine };
+  /** Une course sur la mer : ses bouées, sa coque (waves/wave-course.ts) */
+  waves?: WaveCourse;
 }
 
 /**

@@ -447,6 +447,8 @@ export interface PowersOptions {
    * level only
    */
   spots?: (Point & { level?: number })[];
+  /** How high the boxes float over where they were put (a boss's arena flooded) */
+  boxLift?: (x: number, y: number) => number;
   /** Time before a box taken comes back (ms) */
   respawn?: number;
   /** The circuit's anti-gravity sections: what lies on them drawn on their surface */
@@ -481,6 +483,8 @@ interface Box {
   takenAt: number;
   /** A sprite (facing the camera), a cube on an anti-gravity section */
   sprite: Sprite | Mesh;
+  /** A sprite's height as put down (px) */
+  foot?: number;
 }
 
 type Thing =
@@ -714,6 +718,7 @@ export function nearestAhead(
  */
 export class Powers {
   private readonly boxes: Box[] = [];
+  private readonly boxLift: PowersOptions["boxLift"] | null;
   private things: Thing[] = [];
   private readonly textures = new Map<string, Texture>();
   private readonly materials: (SpriteMaterial | MeshBasicMaterial)[] = [];
@@ -774,6 +779,7 @@ export class Powers {
     options: PowersOptions = {}
   ) {
     this.boxRespawn = options.respawn ?? BOX_RESPAWN;
+    this.boxLift = options.boxLift ?? null;
     this.surface = options.surface ?? null;
     this.relief = options.relief ?? false;
     this.levels = options.levels ?? null;
@@ -881,7 +887,8 @@ export class Powers {
     sprite.scale.set(BOX_SIZE, BOX_SIZE, 1);
     this.put(sprite, x, y, BOX_SIZE / 2 + 1, false, 0, level);
     this.scene.add(sprite);
-    this.boxes.push({ x, y, h, takenAt: -Infinity, sprite });
+    const foot = sprite.position.z;
+    this.boxes.push({ x, y, h, takenAt: -Infinity, sprite, foot });
   }
 
   /** A box's cube on its section: its centre over the surface, spun round its normal */
@@ -3197,6 +3204,9 @@ export class Powers {
       box.sprite.visible = !taken;
       if (box.sprite instanceof Sprite) {
         box.sprite.scale.x = BOX_SIZE * (0.75 + 0.25 * Math.abs(spin));
+        if (this.boxLift && box.foot !== undefined) {
+          box.sprite.position.z = box.foot + this.boxLift(box.x, box.y);
+        }
       } else if (!taken) {
         this.putCube(box.sprite, box.x, box.y, now);
       }

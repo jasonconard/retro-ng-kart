@@ -172,7 +172,7 @@ const ICO_FACES: readonly (readonly [number, number, number])[] = [
  * A smooth egg of 20 faces (an icosahedron, its faces ~42° apart: under the drawn
  * style's outlines' threshold), its half sizes along x, y, z; its upper faces `top`
  */
-function egg(
+export function egg(
   b: LowPolyBuilder,
   c: Vec,
   rx: number,
@@ -197,7 +197,7 @@ function egg(
  * A rounder egg for a big body (48 faces: 8 round, 4 from end to end, its faces 45°
  * apart), its ends along x (lying: a trunk) or z (sitting); its upper faces `top`
  */
-function bigEgg(
+export function bigEgg(
   b: LowPolyBuilder,
   c: Vec,
   rx: number,
@@ -291,7 +291,7 @@ const LIMB_SIDES = 8;
  * radius of 0 at its end: a point (a horn, a beak). `color`: one, or one a section
  * (a ringed tail, a dark tip: one tube, no crack between its colors)
  */
-function tube(
+export function tube(
   b: LowPolyBuilder,
   path: readonly Vec[],
   radii: readonly number[],

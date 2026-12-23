@@ -13,6 +13,9 @@ import {
 } from "@angular/core";
 import { Driver } from "../../engine/models/driver";
 import { DriverService } from "../../engine/services/driver.service";
+import { CARNET_RARE_SPECIES } from "../../engine/hub/carnet/carnet-catalog";
+import { CarnetService } from "../../engine/hub/carnet/carnet.service";
+import { STICKERS, stickerUrl } from "../../engine/kart3d/stickers";
 import { pilotLook, portraitUrl } from "../../engine/kart3d/kart3d-looks";
 import {
   DIFFICULTIES,
@@ -231,6 +234,34 @@ export class GarageBoardComponent {
     };
   });
 
+  private readonly carnet = inject(CarnetService);
+  /** Les autocollants gagnés : les animaux rares rencontrés, l'emblème d'abord */
+  readonly stickers = computed(() => {
+    const seen = this.carnet.species();
+    return [
+      {
+        id: null as string | null,
+        name: this.i18n.t("garage.sticker.none"),
+        url: `assets/img/emblems/${this.driver().id}.png`,
+      },
+      ...STICKERS.filter((id) => seen[id]).map((id) => ({
+        id: id as string | null,
+        name: CARNET_RARE_SPECIES.find((s) => s.id === id)?.name ?? id,
+        url: stickerUrl(id),
+      })),
+    ];
+  });
+  /** La livrée légendaire : gagnée quand tous les animaux rares sont rencontrés */
+  readonly raresSeen = computed(
+    () => CARNET_RARE_SPECIES.filter((s) => this.carnet.species()[s.id]).length
+  );
+  readonly raresTotal = CARNET_RARE_SPECIES.length;
+  readonly legendWon = computed(() => this.raresSeen() >= this.raresTotal);
+  readonly legend = computed(
+    () => this.legendWon() && !!this.state.loadout().legend
+  );
+  readonly sticker = computed(() => this.state.loadout().sticker ?? null);
+
   /** The effects' line: how many are on */
   readonly effectsText = computed(() => {
     const on = EFFECTS.filter((e) => this.state.effects()[e.id].on).length;
@@ -411,7 +442,8 @@ export class GarageBoardComponent {
 
   /** The effects' window's keys: ↑ ↓ a line, ← → its colour, Enter on / off */
   private effectsKey(event: KeyboardEvent): boolean {
-    const last = EFFECTS.length;
+    // (les effets, l'autocollant, la livrée légendaire, « Terminé »)
+    const last = EFFECTS.length + 2;
     const index = this.fxIndex();
     const fx = EFFECTS[index];
     switch (event.key) {
@@ -423,12 +455,22 @@ export class GarageBoardComponent {
         return true;
       case "ArrowLeft":
       case "ArrowRight": {
+        const step = event.key === "ArrowLeft" ? -1 : 1;
+        if (index === EFFECTS.length) {
+          const list = this.stickers();
+          const now = list.findIndex((s) => s.id === this.sticker());
+          this.stick(list[(now + step + list.length) % list.length].id);
+          return true;
+        }
+        if (index === EFFECTS.length + 1) {
+          this.toggleLegend();
+          return true;
+        }
         if (!fx) {
           return true;
         }
         const colors = this.colors();
         const at = colors.indexOf(this.state.effects()[fx.id].color);
-        const step = event.key === "ArrowLeft" ? -1 : 1;
         this.colorEffect(
           fx.id,
           colors[(at + step + colors.length) % colors.length]
@@ -439,7 +481,9 @@ export class GarageBoardComponent {
       case " ":
         if (fx) {
           this.toggleEffect(fx.id);
-        } else {
+        } else if (index === EFFECTS.length + 1) {
+          this.toggleLegend();
+        } else if (index === last) {
           this.effectsOpen.set(false);
         }
         return true;
@@ -452,6 +496,17 @@ export class GarageBoardComponent {
 
   toggleEffect(id: EffectId) {
     this.state.setEffect(id, { on: !this.state.effects()[id].on });
+  }
+
+  /** Un autocollant posé (null : l'emblème du pilote) */
+  stick(id: string | null) {
+    this.state.setLoadout({ sticker: id ?? undefined });
+  }
+
+  toggleLegend() {
+    if (this.legendWon()) {
+      this.state.setLoadout({ legend: !this.legend() || undefined });
+    }
   }
 
   colorEffect(id: EffectId, color: string) {

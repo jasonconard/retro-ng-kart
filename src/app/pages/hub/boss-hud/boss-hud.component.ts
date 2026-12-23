@@ -24,6 +24,7 @@ import { heartsShown } from "../../../shared/hearts-arc/hearts-arc";
 import { HeartsArcComponent } from "../../../shared/hearts-arc/hearts-arc.component";
 import { fightTexts } from "../../../engine/hub/boss/boss-catalog-en";
 import { BUBBLES } from "../../../engine/hub/boss/wukong";
+import { MERGE_BUBBLE, SLIME_BUBBLES } from "../../../engine/hub/boss/bourbeux";
 import { I18nService, TranslatePipe } from "../../../shared/i18n/i18n.service";
 import type { HudKey } from "../../../shared/i18n/areas/hud-text";
 
@@ -37,23 +38,34 @@ const NOTICES: Record<NonNullable<HubRaceHud["notice"]>, HudKey> = {
   fall: "hud.arenaNotice.fall",
 };
 
-/** Wukong's help bubbles (wukong.ts BUBBLES), their keys by their French text */
-const BUBBLE_KEYS = new Map<string, HudKey>(
-  Object.entries(BUBBLES).map(([id, text]) => [
+/** Wukong's and Bourbeux's help bubbles (BUBBLES, SLIME_BUBBLES), their keys by their French text */
+const BUBBLE_KEYS = new Map<string, HudKey>([
+  ...Object.entries(BUBBLES).map(([id, text]): [string, HudKey] => [
     text,
     `hud.boss.bubble.${id}` as HudKey,
-  ])
-);
+  ]),
+  ...Object.entries(SLIME_BUBBLES).map(([id, text]): [string, HudKey] => [
+    text,
+    `hud.boss.slime.${id}` as HudKey,
+  ]),
+]);
 
 /** Each boss's phases' banners' texts as they begin (the first: none) */
 const PHASE_BANNERS: Readonly<Record<string, readonly (HudKey | null)[]>> = {
   "sand-serpent": [null, "hud.boss.serpent.2", "hud.boss.serpent.3"],
   wukong: [null, "hud.boss.wukong.2", "hud.boss.wukong.3", "hud.boss.wukong.4"],
+  bourbeux: [
+    null,
+    "hud.boss.bourbeux.2",
+    "hud.boss.bourbeux.3",
+    "hud.boss.bourbeux.4",
+  ],
 };
 
 /** Each boss's phases' tags on its gauge (none: « ENRAGÉ » on the last) */
 const PHASE_TAGS: Readonly<Record<string, readonly (HudKey | null)[]>> = {
   wukong: [null, null, "hud.boss.fierce", "hud.boss.clones"],
+  bourbeux: [null, null, "hud.boss.divided", "hud.boss.furious"],
 };
 
 /** The « Touchable » sights at most (Wukong and his two clones) */
@@ -89,6 +101,15 @@ export function bossTime(ms: number): string {
  * - the outcome: victory (its time, its hearts left, its hits; its rewards) or defeat
  *   (what was left of the boss, a tip, « Réessayer » without the card).
  */
+/** Behind each boss's portrait on its card (assets/img/boss): its place's colour */
+const PICTURE_TONES: Readonly<Record<string, string>> = {
+  "sand-serpent": "#5a2f3f",
+  wukong: "#1d4a35",
+  bourbeux: "#123f3f",
+  gardien: "#2b4a63",
+  "prelude-range": "#2b4a63",
+};
+
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: "app-boss-hud",
@@ -173,12 +194,35 @@ export class BossHudComponent {
   /** Its help bubble over its head (placed by the hub), null: none */
   readonly bubble = computed(() => {
     const text = this.boss().outcome ? null : this.boss().bubble;
+    const merge = text ? MERGE_BUBBLE.exec(text) : null;
+    if (merge) {
+      return this.i18n.t("hud.boss.slime.merge", { n: merge[1] });
+    }
     const key = text ? BUBBLE_KEYS.get(text) : undefined;
     return key ? this.i18n.t(key) : text;
   });
-  /** Its card's picture (assets/img/boss/<id>.jpg) */
+  /** Its bubble's icon and rim (the mock-up « 14 · Boss Bourbeux », 4a and 4b) */
+  readonly bubbleLook = computed<{ icon: string; tone: string }>(() => {
+    const text = this.boss().bubble ?? "";
+    if (MERGE_BUBBLE.test(text)) {
+      return { icon: "timer", tone: "red" };
+    }
+    if (text === SLIME_BUBBLES.floats) {
+      return { icon: "life-buoy", tone: "cyan" };
+    }
+    if (text === SLIME_BUBBLES.whirl) {
+      return { icon: "tornado", tone: "cyan" };
+    }
+    return { icon: "triangle-alert", tone: "gold" };
+  });
+  /** Its card's picture (assets/img/boss/<id>.png: a PixelLab portrait, 128 px, as the
+   * drivers') */
   readonly picture = computed(
-    () => `url("/assets/img/boss/${this.boss().id}.jpg")`
+    () => `url("/assets/img/boss/${this.boss().id}.png")`
+  );
+  /** The colour behind the portrait: its place's */
+  readonly pictureTone = computed(
+    () => PICTURE_TONES[this.boss().id] ?? "#1d3344"
   );
   /** The fight's HUD shown (its hearts too): not on its card, nor its outcome */
   readonly fighting = computed(() =>

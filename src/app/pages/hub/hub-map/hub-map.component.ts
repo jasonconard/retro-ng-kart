@@ -23,6 +23,7 @@ import {
   formatValue,
 } from "../../../engine/hub/challenges/challenge-catalog";
 import { CARNET_REGIONS } from "../../../engine/hub/carnet/carnet-catalog";
+import { CarnetService } from "../../../engine/hub/carnet/carnet.service";
 import { distanceText } from "../../../shared/speedometer/speedometer";
 import { HubMapService } from "./hub-map.service";
 import {
@@ -173,6 +174,7 @@ const MEDAL_LABELS: readonly TextKey[] = [
   },
 })
 export class HubMapComponent {
+  private readonly carnet = inject(CarnetService);
   readonly hub = inject(HubService);
   readonly multi = inject(MultiService);
   readonly i18n = inject(I18nService);
@@ -280,7 +282,9 @@ export class HubMapComponent {
       },
       relays
     );
-    return [...islandPois(info), ...bosses, ...places, ...starts];
+    const found = this.carnet.places();
+    const pois = islandPois(info, undefined, (place) => place in found);
+    return [...pois, ...bosses, ...places, ...starts];
   });
   /** The challenge followed: its start's id among the points */
   readonly trackedId = computed(() => {

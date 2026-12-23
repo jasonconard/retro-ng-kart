@@ -67,6 +67,8 @@ export class HubWind {
   angle = 0;
   /** 0 calm .. ~1.6 */
   strength = CALM;
+  /** La force imposée (la course des vagues : la mer se lève, la même pour tous) */
+  force: number | null = null;
   private time = 0;
   private phase = 0;
   private travel = 0;
@@ -88,7 +90,8 @@ export class HubWind {
         WEATHER_GAIN *
         (0.75 + 0.25 * noise1(this.time / 9)) +
       gust * gust * GUST_GAIN * (0.3 + weatherWind);
-    this.strength += (target - this.strength) * (1 - Math.exp(-dt / 0.8));
+    this.strength +=
+      ((this.force ?? target) - this.strength) * (1 - Math.exp(-dt / 0.8));
     this.phase += dt * (0.6 + this.strength * 1.4);
     this.travel += dt * TRAVEL_SPEED * (0.25 + this.strength);
 

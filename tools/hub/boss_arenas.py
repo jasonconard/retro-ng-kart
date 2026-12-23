@@ -20,6 +20,10 @@ its ground levelled and its props removed as the Serpent's, then dressed
 perches; its arena also lists its `perches` and its `temple`). The Serpent's draws
 come first and are untouched.
 
+The third: Bourbeux's (« Le Grand Bourbeux »), in the swamp (the notebook's « sud »
+zone): a clearing chosen by hand (bourbeux_glade.py: its trees, its glowing reeds, its
+`puddles`), levelled and cleared as the others, after them.
+
 island1_map.py's export calls place_boss_arenas last of the props, before the region
 files are written.
 """
@@ -27,6 +31,7 @@ files are written.
 import numpy as np
 
 import bamboo_grove
+import bourbeux_glade
 
 #: The arena's floor (px): where the kart drives, the dome a little beyond
 ARENA_RADIUS = 230
@@ -48,6 +53,7 @@ BOSSES = [
     # (his zone the bamboo grove's since it became a biome, bamboo_biome.py; his
     # clearing planned in the sakura hills before it was repainted)
     {"id": "wukong", "name": "Wukong", "biome": "sakura", "zone": "bambou"},
+    {"id": "bourbeux", "name": "Le Grand Bourbeux", "biome": "swamp", "zone": "sud"},
 ]
 
 A_WATER, A_ROAD, A_BRIDGE, A_LAVA = 0x10, 0x20, 0x40, 0x80
@@ -62,7 +68,7 @@ def _disc(radius, cell):
 
 def place_boss_arenas(props, prop_types, heights, attrs, biomes, names, sites,
                       squares, cell, seed, planned=None, trail_half=13, grove_seed=0,
-                      lantern_seed=0):
+                      lantern_seed=0, glade_seed=0):
     """
     The props with the arenas' removed, the arenas: [{id, name, zone, x, y, radius,
     direction}]. `heights` (px, the exported grid) is levelled in place under each
@@ -90,6 +96,11 @@ def place_boss_arenas(props, prop_types, heights, attrs, biomes, names, sites,
             props = bamboo_grove.lanterns(props, prop_types, attrs, grove,
                                           arena["temple"], cell, trail_half,
                                           lantern_seed)
+            arenas.append(arena)
+            continue
+        if boss["id"] == "bourbeux":
+            props, arena = _glade(props, prop_types, heights, attrs, boss, cell,
+                                  glade_seed)
             arenas.append(arena)
             continue
         own = biomes == names.index(boss["biome"])
@@ -146,6 +157,25 @@ def _level(heights, x, y, radius, cell):
             w = 1 - t * t * (3 - 2 * t)
             heights[j, i] = heights[j, i] * (1 - w) + mean * w
     return mean
+
+
+def _glade(props, prop_types, heights, attrs, boss, cell, seed):
+    """Bourbeux's clearing (bourbeux_glade.py): levelled, cleared, dressed; the props
+    and the arena with its puddles"""
+    glade = bourbeux_glade.GLADE
+    x, y, radius = glade["x"], glade["y"], glade["radius"]
+    fj, fi = _disc(radius + MARGIN / 2, cell)
+    under = attrs[int(y // cell) + fj, int(x // cell) + fi]
+    if (under & (A_WATER | A_ROAD | A_BRIDGE | A_LAVA)).any():
+        print("boss arena %s: WARNING water or a road on its floor" % boss["id"])
+    mean = _level(heights, x, y, radius, cell)
+    kept = [p for p in props if np.hypot(p[1] - x, p[2] - y) > radius + 12]
+    print("boss arena %s: at (%d, %d), levelled to %.1f px, %d props removed" % (
+        boss["id"], x, y, mean, len(props) - len(kept)))
+    props = bourbeux_glade.dress(kept, prop_types, attrs, cell, seed)
+    return props, {"id": boss["id"], "name": boss["name"], "zone": boss["zone"],
+                   "x": x, "y": y, "radius": radius, "direction": glade["direction"],
+                   "puddles": bourbeux_glade.puddles()}
 
 
 def _planned_arena(props, prop_types, heights, attrs, biomes, names, boss, grove, cell,

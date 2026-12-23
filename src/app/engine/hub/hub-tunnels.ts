@@ -2,6 +2,8 @@ import { TerrainProvider } from "../terrain/terrain-provider";
 import { PLATFORM_HEADROOM, PlatformFloor, PlatformSet } from "./hub-platforms";
 import { isCaveBat } from "./hub-wildlife";
 import type { Island, IslandProp } from "./island";
+import type { IsletGround, IsletSpot } from "./islets/islets";
+import { lighthouseDecks } from "./islets/islets";
 
 /**
  * The island's tunnels (tools/hub/tunnels.py): the relief is a height field, one
@@ -183,6 +185,12 @@ export function propGround(island: Island, prop: IslandProp): number {
   return island.heightAt(prop.x, prop.y);
 }
 
+/** The islets' ground's speed factor (sand, moss, old planks) */
+const ISLET_GROUND = 0.95;
+
+/** A flood this high over the ground (px) is as deep as the island's deep water */
+const FLOOD_FULL = 4;
+
 /**
  * The ground as the kart feels it: the island, but the floor of the tunnel it is in
  * (`follow` each tick: enters by a portal, leaves by either)
@@ -197,6 +205,16 @@ export class TunnelTerrain implements TerrainProvider {
    * its plateau: the ground of the karts at its own height only)
    */
   overlay: ((x: number, y: number, level?: number) => number) | null = null;
+  /**
+   * Water over the island's ground, its own surface's height there (NaN: none): a boss's
+   * arena flooding (boss/swamp-flood.ts). The karts lent the floats ride it
+   */
+  flood: ((x: number, y: number) => number) | null = null;
+  /**
+   * The secret islets' grounds over the sea (islets/islets.ts; null: none): in place
+   * of the island's there, the platforms on them over it
+   */
+  islets: IsletGround | null = null;
   /** The `open` tunnels: their floor for any kart in their band */
   private readonly open: readonly IslandTunnel[];
   /**
@@ -215,9 +233,18 @@ export class TunnelTerrain implements TerrainProvider {
     this.open = (island.info.tunnels ?? []).filter((tunnel) => tunnel.open);
     const platforms = island.info.platforms ?? [];
     const decks = island.info.decks ?? [];
+    // (the islets' own, the lighthouse's ramp and gallery: after the island's, whose
+    // indices stay)
+    const own =
+      island.info.id === "island1"
+        ? lighthouseDecks()
+        : { decks: [], platforms: [] };
     this.platforms =
-      platforms.length + decks.length > 0
-        ? new PlatformSet(platforms, decks)
+      platforms.length + decks.length + own.decks.length > 0
+        ? new PlatformSet(
+            [...platforms, ...own.platforms],
+            [...decks, ...own.decks]
+          )
         : null;
   }
 
@@ -228,7 +255,17 @@ export class TunnelTerrain implements TerrainProvider {
    */
   private perched(x: number, y: number): PlatformFloor | null {
     const floor = this.platforms?.floor(x, y, this.level) ?? null;
-    return floor && floor.h >= this.island.groundHeight(x, y) ? floor : null;
+    return floor && floor.h >= this.groundHeight(x, y) ? floor : null;
+  }
+
+  /** An islet's ground at (x, y), at the height attended (null: none, the sea) */
+  private islet(x: number, y: number): IsletSpot | null {
+    return this.islets?.at(x, y, this.level) ?? null;
+  }
+
+  /** The island's ground, or an islet's over the sea */
+  private groundHeight(x: number, y: number): number {
+    return this.islet(x, y)?.h ?? this.island.groundHeight(x, y);
   }
 
   /** On the overlay's ground at (x, y), at the height attended (a climbing lane's) */
@@ -557,16 +594,31 @@ export class TunnelTerrain implements TerrainProvider {
    * solids lower than it), not in a tunnel nor on a platform
    */
   passOver(x: number, y: number, h: number): boolean {
+    const wall = this.isletWall(x, y);
+    if (wall) {
+      return h === Infinity || h > (wall.top ?? Infinity);
+    }
     return (
       !this.overlaid(x, y) &&
       !this.within(x, y) &&
+      !this.islet(x, y) &&
       this.platformGround(x, y) === this.island.ground(x, y) &&
       this.island.passOver(x, y, h)
     );
   }
 
+  /** An islet's wall at (x, y), not under a platform the kart is on (null: none) */
+  private isletWall(x: number, y: number): IsletSpot | null {
+    const spot = this.perched(x, y) ? null : this.islet(x, y);
+    return spot?.wall ? spot : null;
+  }
+
   /** The island's props' solids' top at (x, y), not in a tunnel nor on a platform */
   solidTop(x: number, y: number): number {
+    const wall = this.isletWall(x, y);
+    if (wall) {
+      return wall.top ?? -Infinity;
+    }
     return this.passOver(x, y, Infinity)
       ? this.island.solidTop(x, y)
       : -Infinity;
@@ -574,6 +626,9 @@ export class TunnelTerrain implements TerrainProvider {
 
   /** The ground's speed factor at (x, y) under the island's props' solids */
   groundUnderProps(x: number, y: number): number {
+    if (this.isletWall(x, y)) {
+      return ISLET_GROUND;
+    }
     return this.passOver(x, y, Infinity)
       ? this.island.groundUnderProps(x, y)
       : this.ground(x, y);
@@ -649,6 +704,10 @@ export class TunnelTerrain implements TerrainProvider {
     if (on) {
       return on.rim ? 0 : this.island.info.roadGround;
     }
+    const islet = this.islet(x, y);
+    if (islet) {
+      return islet.wall ? 0 : ISLET_GROUND;
+    }
     // (under a deck: its piers)
     if (platforms.pier(x, y, this.level)) {
       return 0;
@@ -671,7 +730,8 @@ export class TunnelTerrain implements TerrainProvider {
     return (
       this.within(x, y) !== null ||
       this.overlaid(x, y) ||
-      this.perched(x, y) !== null
+      this.perched(x, y) !== null ||
+      this.islet(x, y) !== null
     );
   }
 
@@ -693,7 +753,13 @@ export class TunnelTerrain implements TerrainProvider {
   }
 
   waterDepth(x: number, y: number): number {
-    return this.floored(x, y) ? 0 : this.island.waterDepth(x, y);
+    if (this.floored(x, y)) {
+      return 0;
+    }
+    const depth = this.island.waterDepth(x, y);
+    const over =
+      (this.flood?.(x, y) ?? Number.NaN) - this.island.groundHeight(x, y);
+    return over > 0 ? Math.max(depth, Math.min(1, over / FLOOD_FULL)) : depth;
   }
 
   rideAt(x: number, y: number): number {
@@ -705,7 +771,9 @@ export class TunnelTerrain implements TerrainProvider {
     if (at) {
       return tunnelFloor(at[0], at[1].t, at[1].length);
     }
-    const ground = this.island.groundHeight(x, y);
+    const dry = this.groundHeight(x, y);
+    const water = this.flood?.(x, y) ?? Number.NaN;
+    const ground = water > dry ? water : dry;
     const floor = this.platforms?.floor(x, y, this.level);
     return floor && floor.h >= ground ? floor.h : ground;
   }

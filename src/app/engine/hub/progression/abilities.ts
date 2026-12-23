@@ -35,8 +35,8 @@ export const ABILITIES: readonly KartAbility[] = [
     textEn: "Floats and drives on water: lakes, sea straits, secret islets.",
     from: {
       kind: "boss",
-      region: "une région d'eau (côte de basalte, marais ou port)",
-      boss: null,
+      region: "le marais",
+      boss: "bourbeux",
     },
   },
 ];
@@ -75,7 +75,10 @@ export function lockedAt(
  * Les capacités qu'un tracé de course ou d'arène demande (son id : celui du circuit
  * ou de l'arène). Aucun encore (ex. un planeur pour un circuit dans les airs)
  */
-export const COURSE_NEEDS: Readonly<Record<string, readonly AbilityId[]>> = {};
+export const COURSE_NEEDS: Readonly<Record<string, readonly AbilityId[]>> = {
+  // (sur la mer : les bouées à tous, waves/wave-course.ts)
+  "wave-race": ["amphibie"],
+};
 
 /** Les capacités du kart : celles gagnées, celles prêtées le temps d'une course */
 export class AbilitySet {
