@@ -15,6 +15,18 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.65",
+    date: "2026-12-23",
+    notes: [
+      "L'île a sa musique : quelques notes douces, puis du silence. Elle change selon le lieu, l'heure, la pluie et ta vitesse.",
+      "Arrête-toi quelques secondes : chaque lieu joue son petit air. Le volume se règle avec « Musique ».",
+      "Montagne : un long sentier relie la Bergerie des Estives, le Refuge du Grand Névé, l'Ermitage des Nuées et la Tour de guet des Cimes.",
+      "Valhalla : des runes lumineuses et des braseros bordent la piste.",
+      "La nuit, des lampes éclairent aussi les ponts.",
+      "Sur la carte, les grandes routes et les petits chemins se distinguent mieux.",
+    ],
+  },
+  {
     version: "0.1.64",
     date: "2026-12-23",
     notes: [
