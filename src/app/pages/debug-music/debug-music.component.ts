@@ -47,12 +47,12 @@ type Toggle = "drifting" | "boosting" | "airborne" | "cave";
 export class DebugMusicComponent implements OnDestroy {
   private readonly audio = inject(AudioService);
   private readonly menuMusic = inject(MenuMusicService);
-  private readonly engine = new AdaptiveMusicEngine(() =>
-    this.audio.musicOutput()
-  );
+  private engine = this.make(false);
   private timer: ReturnType<typeof setInterval> | null = null;
 
   readonly state = signal<MusicState>(START);
+  /** La grande réverbération calculée, au lieu de celle du jeu */
+  readonly grand = signal(false);
   readonly playing = signal(false);
   readonly now = signal<MusicSnapshot | null>(null);
   readonly percent = computed(() =>
@@ -63,7 +63,7 @@ export class DebugMusicComponent implements OnDestroy {
     { key: "speed", name: "Vitesse" },
     { key: "near", name: "Kart proche" },
     { key: "night", name: "Nuit" },
-    { key: "rain", name: "Pluie ou neige" },
+    { key: "rain", name: "Pluie" },
     { key: "altitude", name: "Altitude" },
   ];
   readonly toggles: { key: Toggle; name: string }[] = [
@@ -110,6 +110,13 @@ export class DebugMusicComponent implements OnDestroy {
     }, STEP);
   }
 
+  /** L'autre réverbération, pour comparer à l'oreille */
+  swapRoom() {
+    this.engine.dispose();
+    this.grand.update((g) => !g);
+    this.engine = this.make(this.grand());
+  }
+
   next() {
     this.engine.playNext();
   }
@@ -123,6 +130,14 @@ export class DebugMusicComponent implements OnDestroy {
     this.halt();
     this.engine.dispose();
     this.menuMusic.pause(false);
+  }
+
+  private make(grand: boolean): AdaptiveMusicEngine {
+    return new AdaptiveMusicEngine(
+      () => this.audio.musicOutput(),
+      undefined,
+      grand
+    );
   }
 
   private halt() {

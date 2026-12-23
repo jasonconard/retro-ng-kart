@@ -19,7 +19,9 @@ export class AdaptiveMusicEngine {
 
   constructor(
     private readonly output: () => MusicOutput | null,
-    random?: () => number
+    random?: () => number,
+    /** La grande réverbération calculée (la page d'écoute, pour comparer) */
+    private readonly grand = false
   ) {
     this.director = new MusicDirector(random);
   }
@@ -76,7 +78,7 @@ export class AdaptiveMusicEngine {
     if (!this.synth) {
       const output = this.output();
       if (output?.ctx.state === "running") {
-        this.synth = new MusicSynth(output.ctx, output.out);
+        this.synth = new MusicSynth(output.ctx, output.out, this.grand);
       }
     }
     return this.synth;

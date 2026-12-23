@@ -1,6 +1,8 @@
+import { Racer, RacerStatus } from "../models/racer";
 import { AdaptiveMusicEngine } from "./adaptive-music";
 import { MusicCue, MusicDirector, STILL_AFTER, drive } from "./music-director";
 import { MusicState, SCALES, moodName, moodOf, pitchOf } from "./music-mood";
+import { musicStateOf } from "./music-state";
 import { PHRASES, signatureOf } from "./music-phrases";
 
 const state = (over: Partial<MusicState> = {}): MusicState => ({
@@ -125,12 +127,25 @@ describe("Le directeur", () => {
       h.filter((x) => x.cue.phrase === id).length;
     const stopped = listen(director, 60, state({ speed: 0 }));
     expect(signed(stopped)).toBe(1);
-    expect(stopped.find((h) => h.cue.phrase === id)?.at).toBeCloseTo(
-      STILL_AFTER,
-      0
-    );
+    const at = stopped.find((h) => h.cue.phrase === id)?.at;
+    expect(at).toBeGreaterThanOrEqual(STILL_AFTER - 0.1);
+    expect(at).toBeLessThan(STILL_AFTER + 6);
     listen(director, 2, state({ speed: 0.5 }));
     expect(signed(listen(director, 20, state({ speed: 0 })))).toBe(1);
+  });
+
+  it("ne pose jamais une phrase sur une autre", () => {
+    for (let seed = 1; seed < 40; seed++) {
+      const director = new MusicDirector(seeded(seed));
+      const heard = [
+        ...listen(director, 4, state()),
+        ...listen(director, 40, state({ speed: 0 })).map((h) => ({
+          ...h,
+          at: h.at + 4,
+        })),
+      ];
+      expect(Math.min(...gaps(heard))).toBeGreaterThan(2);
+    }
   });
 
   it("met une note dans un grand saut, pas dans un petit", () => {
@@ -164,6 +179,40 @@ describe("Le directeur", () => {
     expect(
       drive(state({ speed: 1, drifting: true, boosting: true, near: 1 }))
     ).toBe(1);
+  });
+});
+
+describe("L'état du jeu pour la musique", () => {
+  const place = {
+    biome: "snow",
+    night: 0,
+    cave: false,
+    height: 350,
+    weather: { rain: 0, drizzle: 1 },
+  };
+  const kart = (over: object = {}) =>
+    ({ x: 0, y: 0, accelerationLevel: 0, bonus: 1, ...over }) as Racer;
+
+  it("lit la conduite, le lieu et le kart le plus proche", () => {
+    const s = musicStateOf(
+      kart({ status: RacerStatus.drifting, airborne: true, bonus: 1.5 }),
+      place,
+      [kart({ x: 10 })]
+    );
+    expect(s).toMatchObject({
+      speed: 0,
+      drifting: true,
+      airborne: true,
+      boosting: true,
+      biome: "snow",
+      altitude: 0.5,
+      rain: 0.6,
+    });
+    expect(s.near).toBeGreaterThan(0.5);
+  });
+
+  it("seul sur l'île : personne tout près", () => {
+    expect(musicStateOf(kart(), place, []).near).toBe(0);
   });
 });
 

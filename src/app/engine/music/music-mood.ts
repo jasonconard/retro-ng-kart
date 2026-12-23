@@ -59,7 +59,7 @@ export interface MusicState {
   biome: string | null;
   /** 0 le jour .. 1 la nuit */
   night: number;
-  /** La pluie ou la neige qui tombe, 0 à 1 */
+  /** La pluie qui tombe, 0 à 1 */
   rain: number;
   /** 0 au bord de la mer .. 1 sur les sommets */
   altitude: number;

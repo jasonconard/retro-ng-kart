@@ -70,6 +70,8 @@ export function drive(state: MusicState): number {
 export class MusicDirector {
   private intensity = 0;
   private wait = 3;
+  /** Secondes avant que la dernière phrase soit finie */
+  private busy = 0;
   private still = 0;
   private signed = false;
   private air = 0;
@@ -88,13 +90,15 @@ export class MusicDirector {
       (target - this.intensity) *
       Math.min(1, dt / (target > this.intensity ? 2 : 5));
     this.wait -= dt;
+    this.busy -= dt;
     this.sinceJump += dt;
 
     if (state.speed > MOVING) {
       this.signed = false;
     }
     this.still = state.speed < STILL && !state.airborne ? this.still + dt : 0;
-    if (this.still >= STILL_AFTER && !this.signed) {
+    // (jamais par-dessus une phrase)
+    if (this.still >= STILL_AFTER && !this.signed && this.busy <= 0) {
       this.signed = true;
       return this.play(signatureOf(state.biome, state.cave), mood, false);
     }
@@ -184,6 +188,7 @@ export class MusicDirector {
     const roll = r();
     const calm = Math.min(b, (a + (b - a) * roll) * mood.rest);
     const fast = c + (d - c) * roll;
+    this.busy = end + 2;
     this.wait = end + calm + (fast - calm) * this.intensity;
     return this.cue(phrase.id, notes);
   }

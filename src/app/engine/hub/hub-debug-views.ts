@@ -1,3 +1,4 @@
+import type { MusicSnapshot } from "../music/music-director";
 import { HUB_RENDERER_KEY } from "./hub-node-materials";
 import type { CompileStats } from "./hub-compile-watch";
 import { HUB_PERF_KEY, HubPerfResult } from "./hub-perf";
@@ -1358,6 +1359,7 @@ export interface HubDebugHost {
   debugPerfSweep(options?: SweepOptions): Promise<string>;
   /** What was compiled while playing (hub-compile-watch.ts) */
   debugCompiles(): CompileStats;
+  debugMusic(): MusicSnapshot | null;
   /** Les véhicules de la ville et ce qu'ils font (traffic/hub-traffic.ts) */
   debugTraffic(): string;
   /** A race's object given to the player (none: a heavy hit on its kart) */
@@ -1456,6 +1458,8 @@ export function installHubDebug(host: HubDebugHost) {
     },
     // (the pipelines compiled while playing: each one made at once a hitch's share)
     compiles: () => host.debugCompiles(),
+    // (la musique de l'île : sa gamme, son intensité, sa prochaine phrase)
+    music: () => host.debugMusic(),
     // (in a race: an object to try, `hubDebug.give("rock")`; null: a heavy hit)
     give: (power: PowerId | null) => host.debugGive(power),
     // (a circuit's race of the island at once, `hubDebug.race("tina")`)

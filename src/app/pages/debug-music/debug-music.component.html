@@ -67,6 +67,24 @@
       </button>
     }
   </section>
+  <section class="places">
+    <button
+      type="button"
+      [class.active]="!grand()"
+      [disabled]="!grand()"
+      (click)="swapRoom()"
+    >
+      Réverbération légère (le jeu)
+    </button>
+    <button
+      type="button"
+      [class.active]="grand()"
+      [disabled]="grand()"
+      (click)="swapRoom()"
+    >
+      Réverbération d'origine
+    </button>
+  </section>
   <p class="hint">
     Vitesse à 0 pendant 5 secondes : la signature du lieu. « En l'air » : une
     note suspendue.

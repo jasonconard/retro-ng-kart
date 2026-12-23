@@ -60,9 +60,17 @@ const TAIL = 5;
 /** Les aigus d'une corde s'éteignent plus vite que les graves */
 const ring = (midi: number) => Math.pow(2, (60 - midi) / 24);
 
+/** La chute de chaque timbre : par seconde de note, au plus (s, au do central) */
+const FALLS = {
+  piano: [0.32, 1.1],
+  rhodes: [0.36, 1.2],
+  cristal: [0.4, 1.3],
+} as const;
+
 const piano: VoicePlayer = (ctx, out, note, start, duration) => {
   const f = note.frequency;
-  const fall = Math.min(1.1, 0.32 * duration) * ring(note.midi);
+  const fall =
+    Math.min(FALLS.piano[1], FALLS.piano[0] * duration) * ring(note.midi);
   const end = start + fall * TAIL + 0.1;
   const v = note.velocity;
   const body = strike(ctx, out, start, 0.012, 0.3 * v, fall);
@@ -79,7 +87,8 @@ const piano: VoicePlayer = (ctx, out, note, start, duration) => {
 
 const rhodes: VoicePlayer = (ctx, out, note, start, duration) => {
   const f = note.frequency;
-  const fall = Math.min(1.2, 0.36 * duration) * ring(note.midi);
+  const fall =
+    Math.min(FALLS.rhodes[1], FALLS.rhodes[0] * duration) * ring(note.midi);
   const end = start + fall * TAIL + 0.1;
   const body = strike(ctx, out, start, 0.008, 0.42 * note.velocity, fall);
   const carrier = tone(ctx, body, "sine", f, start, end);
@@ -102,7 +111,8 @@ const rhodes: VoicePlayer = (ctx, out, note, start, duration) => {
 
 const crystal: VoicePlayer = (ctx, out, note, start, duration) => {
   const f = note.frequency;
-  const fall = Math.min(1.3, 0.4 * duration) * ring(note.midi);
+  const fall =
+    Math.min(FALLS.cristal[1], FALLS.cristal[0] * duration) * ring(note.midi);
   const end = start + fall * TAIL + 0.1;
   const v = note.velocity;
   const body = strike(ctx, out, start, 0.02, 0.32 * v, fall);
@@ -138,6 +148,66 @@ const bass: VoicePlayer = (ctx, out, note, start, duration) => {
     tone(ctx, over, "triangle", note.frequency * 2, start, end),
   ];
 };
+
+/** Les timbres rendus : une hauteur sur six demi-tons, à cette force, à cette cadence */
+const BAKED_EVERY = 6;
+const BAKED_VELOCITY = 0.6;
+const BAKED_RATE = 24_000;
+
+/**
+ * Un timbre calculé une fois par hauteur (une note longue), puis rejoué comme un son,
+ * un peu plus vite ou plus lentement : un nœud au lieu de sept par note. La première
+ * note d'une hauteur est jouée par les oscillateurs pendant qu'elle se calcule ; sans
+ * OfflineAudioContext, toutes.
+ */
+export function bakedVoice(
+  live: VoicePlayer,
+  [share, longest]: readonly [number, number]
+): VoicePlayer {
+  const buffers = new Map<number, AudioBuffer | null>();
+  const bake = async (midi: number) => {
+    buffers.set(midi, null);
+    try {
+      const seconds = longest * ring(midi) * TAIL + 0.1;
+      const ctx = new OfflineAudioContext(
+        1,
+        Math.ceil(seconds * BAKED_RATE),
+        BAKED_RATE
+      );
+      const note = { frequency: hertz(midi), midi, velocity: BAKED_VELOCITY };
+      live(ctx, ctx.destination, note, 0, longest / share);
+      buffers.set(midi, await ctx.startRendering());
+    } catch {
+      // (pas de rendu ici : les oscillateurs restent)
+    }
+  };
+  return (ctx, out, note, start, duration) => {
+    const midi = Math.round(note.midi / BAKED_EVERY) * BAKED_EVERY;
+    const buffer = buffers.get(midi);
+    if (!buffer) {
+      if (!buffers.has(midi)) {
+        void bake(midi);
+      }
+      return live(ctx, out, note, start, duration);
+    }
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(note.velocity / BAKED_VELOCITY, start);
+    const fall = Math.min(longest, share * duration) * ring(note.midi);
+    // (une note plus courte que la rendue : la chute qui manque)
+    const missing = 1 / fall - 1 / (longest * ring(note.midi));
+    if (missing > 0.01) {
+      gain.gain.setTargetAtTime(0, start, 1 / missing);
+    }
+    gain.connect(out);
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.playbackRate.value = Math.pow(2, (note.midi - midi) / 12);
+    source.connect(gain);
+    source.start(start);
+    source.stop(start + fall * TAIL + 0.1);
+    return [source];
+  };
+}
 
 export const SYNTH_VOICES: Record<VoiceId, VoicePlayer> = {
   piano,
@@ -183,6 +253,87 @@ export function roomImpulse(ctx: BaseAudioContext, seconds = 3.2): AudioBuffer {
   return buffer;
 }
 
+/** Les lignes de la salle légère : leur retard (s, sans multiple commun) */
+const LINES = [0.0297, 0.0371, 0.0411, 0.0437, 0.0533, 0.0617, 0.0689, 0.0797];
+/** Son temps d'extinction (-60 dB, s), ce qu'elle garde des aigus (Hz), son niveau */
+const ROOM_TIME = 4.2;
+const ROOM_TONE = 15_000;
+const ROOM_LEVEL = 0.125;
+
+/** Une salle : où le son entre, d'où il sort */
+interface Room {
+  input: AudioNode;
+  output: AudioNode;
+  nodes: AudioNode[];
+}
+
+/** La salle calculée (roomImpulse) : la plus belle, six fois plus chère */
+function convolvedRoom(ctx: BaseAudioContext): Room {
+  const room = ctx.createConvolver();
+  room.buffer = roomImpulse(ctx);
+  return { input: room, output: room, nodes: [room] };
+}
+
+/**
+ * La salle légère : huit retards qui se renvoient le son l'un à l'autre, plus sourds à
+ * chaque tour, de part et d'autre de la tête ; deux passe-tout étalent l'attaque avant
+ */
+export function delayRoom(ctx: BaseAudioContext): Room {
+  const nodes: AudioNode[] = [];
+  const keep = <T extends AudioNode>(node: T): T => {
+    nodes.push(node);
+    return node;
+  };
+  const gain = (value: number) => {
+    const node = keep(ctx.createGain());
+    node.gain.value = value;
+    return node;
+  };
+  const input = gain(1);
+  let spread: AudioNode = input;
+  for (const time of [0.0113, 0.0059]) {
+    // (un passe-tout : e = x + g d, d le retard de e, sortie d - g e)
+    const g = 0.6;
+    const enter = gain(1);
+    const delay = keep(ctx.createDelay(0.1));
+    delay.delayTime.value = time;
+    const out = gain(1);
+    const back = gain(g);
+    const direct = gain(-g);
+    spread.connect(enter);
+    enter.connect(delay);
+    delay.connect(back);
+    back.connect(enter);
+    enter.connect(direct);
+    direct.connect(out);
+    delay.connect(out);
+    spread = out;
+  }
+  const output = keep(ctx.createChannelMerger(2));
+  const sides = [gain(ROOM_LEVEL), gain(ROOM_LEVEL)];
+  sides.forEach((side, n) => side.connect(output, 0, n));
+  // (chaque ligne reçoit les autres : elle-même moins un quart de la somme)
+  const shared = gain(-2 / LINES.length);
+  LINES.forEach((time, n) => {
+    const line = keep(ctx.createDelay(0.2));
+    line.delayTime.value = time;
+    const tone = keep(ctx.createBiquadFilter());
+    tone.type = "lowpass";
+    tone.frequency.value = ROOM_TONE;
+    // (dB : sans bosse à la coupure)
+    tone.Q.value = -3;
+    const back = gain(Math.pow(10, (-3 * time) / ROOM_TIME));
+    spread.connect(line);
+    line.connect(tone);
+    tone.connect(back);
+    back.connect(line);
+    back.connect(shared);
+    shared.connect(line);
+    back.connect(sides[n % 2]);
+  });
+  return { input, output, nodes };
+}
+
 /** Le filtre, sourd et clair (Hz) */
 const DULL = 700;
 const CLEAR = 6500;
@@ -191,33 +342,39 @@ const LEVEL = 0.5;
 
 export class MusicSynth {
   /** Les timbres (remplaçables par des sons enregistrés : sampledVoice) */
-  readonly voices: Record<VoiceId, VoicePlayer> = { ...SYNTH_VOICES };
+  readonly voices: Record<VoiceId, VoicePlayer> = {
+    ...SYNTH_VOICES,
+    piano: bakedVoice(piano, FALLS.piano),
+    rhodes: bakedVoice(rhodes, FALLS.rhodes),
+    cristal: bakedVoice(crystal, FALLS.cristal),
+  };
   private readonly input: GainNode;
   private readonly filter: BiquadFilterNode;
   private readonly wet: GainNode;
-  private readonly room: ConvolverNode;
+  private readonly room: Room;
   private readonly level: GainNode;
   private readonly playing = new Set<AudioScheduledSourceNode>();
 
   constructor(
     private readonly ctx: BaseAudioContext,
-    out: AudioNode
+    out: AudioNode,
+    /** La grande salle calculée (la page d'écoute, pour comparer) */
+    grand = false
   ) {
     this.input = ctx.createGain();
     this.filter = ctx.createBiquadFilter();
     this.filter.type = "lowpass";
     this.filter.Q.value = 0.4;
     this.filter.frequency.value = 2000;
-    this.room = ctx.createConvolver();
-    this.room.buffer = roomImpulse(ctx);
+    this.room = grand ? convolvedRoom(ctx) : delayRoom(ctx);
     this.wet = ctx.createGain();
     this.wet.gain.value = 0.4;
     this.level = ctx.createGain();
     this.level.gain.value = LEVEL;
     this.input.connect(this.filter);
     this.filter.connect(this.level);
-    this.filter.connect(this.room);
-    this.room.connect(this.wet);
+    this.filter.connect(this.room.input);
+    this.room.output.connect(this.wet);
     this.wet.connect(this.level);
     this.level.connect(out);
   }
@@ -278,7 +435,7 @@ export class MusicSynth {
     for (const node of [
       this.input,
       this.filter,
-      this.room,
+      ...this.room.nodes,
       this.wet,
       this.level,
     ]) {
