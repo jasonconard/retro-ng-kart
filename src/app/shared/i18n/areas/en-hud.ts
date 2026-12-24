@@ -322,15 +322,18 @@ export const EN_HUD: Record<keyof typeof FR_HUD, string> = {
   "hud.climb.locked": "You would need claw tyres to climb here",
   "hud.boss.ability.notice": "New ability",
   "hud.boss.dragon.2": "Its tail: low, jump; sideways, switch rails",
-  "hud.boss.dragon.3": "Its pearls roll at you: send them back! Rails are breaking",
-  "hud.boss.dragon.4": "The rails climb onto its back: break its scales up to the pearl!",
+  "hud.boss.dragon.3":
+    "Its pearls roll at you: send them back! Rails are breaking",
+  "hud.boss.dragon.4":
+    "The rails climb onto its back: break its scales up to the pearl!",
   "hud.boss.onBack": "ON ITS BACK",
   "hud.boss.railsOpen": "THE RAILS OPEN",
   "hud.boss.gong": "GONG",
   "hud.boss.rocket": "Festival rocket",
   "hud.boss.gongHold": "Hold the item button",
   "hud.boss.gongLet": "Let go!",
-  "hud.boss.rail.pearl": "A pearl! Switch rails, or send it back with a rocket!",
+  "hud.boss.rail.pearl":
+    "A pearl! Switch rails, or send it back with a rocket!",
   "hud.boss.rail.scale": "A golden scale! Shoot from the rail facing it!",
   "hud.boss.rail.heart": "Its pearl! Shoot from the rail facing it!",
   "hud.boss.rail.throat": "Its throat glows: shoot from the rail facing it!",
@@ -428,4 +431,12 @@ export const EN_HUD: Record<keyof typeof FR_HUD, string> = {
   "hud.deep.round.or": "Pearl round: gold ({time} s)",
   "hud.deep.round.argent": "Pearl round: silver ({time} s)",
   "hud.deep.round.bronze": "Pearl round: bronze ({time} s)",
+  "hud.sky.eyebrow": "Up in the sky",
+  "hud.sky.locked": "You would need a glider to ride this updraft",
+  "hud.sky.lost": "Descent given up: try it again from the temple",
+  "hud.sky.column":
+    "The Dragon's Column is blowing, to the south: straight up to the temple",
+  "hud.sky.time": "Dragon's Descent: {time} s",
+  "hud.sky.record": "Dragon's Descent: record, {time} s",
+  "hud.sky.descent": "The Dragon's Descent",
 };

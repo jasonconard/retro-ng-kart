@@ -91,6 +91,18 @@ export const PLACE_VIEWS: Record<string, PlaceViewTune> = {
     rise: 0.15,
     points: { 0: { x: 21_886, y: 14_970, z: 202 } },
   },
+  // (les îles du ciel : leur herbe, pas le sol dessous)
+  "archipel-ciel": {
+    radius: 105,
+    lift: 12,
+    rise: 0.35,
+    points: Object.fromEntries(
+      [232, 340, 430, 520, 610, 715].map((z, k) => [k, { z }])
+    ),
+  },
+  "nid-montgolfieres": { radius: 110, lift: 40, points: { 0: { z: 290 } } },
+  "phare-perche": { radius: 95, lift: 45, points: { 0: { z: 290 } } },
+  "observatoire-nuages": { radius: 100, lift: 20, points: { 0: { z: 330 } } },
   colosses: { radius: 95, lift: 60 },
   // (its race's pad, south: the ship itself aimed at)
   "vaisseau-alien": {

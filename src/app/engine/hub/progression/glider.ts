@@ -12,7 +12,7 @@ import type { IslandSurface } from "../hub-platforms";
  * Jamais bloqué : la voile garde un peu d'allure au kart ; contre une paroi elle se
  * referme (il retombe au sol, il faut relâcher la touche pour la rouvrir) ; au large, le
  * vent le ramène vers l'île (amphibious.ts seaCurrent). Pur : aucun dessin
- * (glider-view.ts), aucune touche lue ici.
+ * (draft-view.ts, aloft/aloft-view.ts), aucune touche lue ici.
  *
  * Distances en px de la carte, vitesses en px par tick, temps en ticks (60 par s).
  */
@@ -52,6 +52,20 @@ export interface Updraft {
   /** De cette hauteur (celle du sol à son pied) à celle-ci (px au-dessus de la mer) */
   base: number;
   top: number;
+  /** Il ne souffle qu'une fois ce trésor du ciel trouvé (aloft/aloft.service.ts) */
+  needs?: string;
+  /**
+   * Son panache se voit jusque-là, plus haut que là où il porte : ce qui l'entoure le
+   * cacherait de loin (dessin seulement : draft-view.ts)
+   */
+  beacon?: number;
+}
+
+/** Le haut du panache d'un courant, au-dessus de là où il porte (px) */
+const PLUME = 40;
+
+export function draftTip(draft: Updraft): number {
+  return Math.max(draft.top + PLUME, draft.beacon ?? 0);
 }
 
 /** Une petite île dans le ciel : son dessus rond et plat, où l'on se pose et roule */
@@ -61,6 +75,19 @@ export interface SkyIslet {
   y: number;
   radius: number;
   top: number;
+  /** Son rocher descend jusque-là sous elle (px ; sans : 96 pour 72 px de rayon) */
+  deep?: number;
+  /** Une butte en son milieu : plate jusqu'à `flat`, en pente jusqu'à `foot` (px) */
+  mound?: { flat: number; foot: number; rise: number };
+}
+
+/** Le dessus d'une île du ciel à `d` px de son milieu, au-dessus de `top` */
+export function moundRise(islet: SkyIslet, d: number): number {
+  const { mound } = islet;
+  return mound
+    ? mound.rise *
+        Math.max(0, Math.min(1, (mound.foot - d) / (mound.foot - mound.flat)))
+    : 0;
 }
 
 /**
@@ -221,7 +248,8 @@ export function skyIsletSurfaces(islets: readonly SkyIslet[]): IslandSurface[] {
       heights: Array.from({ length: cols * cols }, (_, k) => {
         const i = (k % cols) - mid;
         const j = Math.floor(k / cols) - mid;
-        return Math.hypot(i, j) * ISLET_CELL <= islet.radius ? islet.top : null;
+        const d = Math.hypot(i, j) * ISLET_CELL;
+        return d <= islet.radius ? islet.top + moundRise(islet, d) : null;
       }),
     };
   });

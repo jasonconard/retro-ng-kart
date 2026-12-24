@@ -79,6 +79,7 @@ class FakeHub {
   inDeep = signal(false);
   deepVeil = signal(false);
   deepRound = signal(null);
+  aloft = { round: signal(null) };
   deepSpot = () => null;
   /** A talking character's bubble (HubService.talk): none by default */
   talk = signal<HubTalkShown | null>(null);

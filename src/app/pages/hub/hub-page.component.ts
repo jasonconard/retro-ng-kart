@@ -36,6 +36,7 @@ import { MenuStateService } from "../../menu/menu-state.service";
 import { ARENAS, CIRCUITS } from "../../menu/catalog";
 import { HubMinimapComponent } from "./hub-minimap.component";
 import { DeepHudComponent } from "./deep/deep-hud.component";
+import { AloftHudComponent } from "./aloft/aloft-hud.component";
 import { DeepNewsService } from "../../engine/hub/deep/deep-news.service";
 import { HubMapService } from "./hub-map/hub-map.service";
 import { AppVisibilityService } from "../../shared/services/app-visibility.service";
@@ -168,6 +169,7 @@ const ENGINE_TEXTS: Record<string, TextKey> = {
     StickComponent,
     HubMinimapComponent,
     DeepHudComponent,
+    AloftHudComponent,
     HubPauseComponent,
     RacePauseComponent,
     PilotTagsComponent,

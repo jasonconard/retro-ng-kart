@@ -328,15 +328,18 @@ export const FR_HUD = {
   "hud.climb.locked": "Il faudrait des pneus à griffes pour grimper là",
   "hud.boss.ability.notice": "Nouvelle capacité",
   "hud.boss.dragon.2": "Sa queue : basse, saute ; de côté, change de rail",
-  "hud.boss.dragon.3": "Ses perles roulent sur toi : renvoie-les ! Des rails se brisent",
-  "hud.boss.dragon.4": "Les rails montent sur son dos : brise ses écailles jusqu'à la perle !",
+  "hud.boss.dragon.3":
+    "Ses perles roulent sur toi : renvoie-les ! Des rails se brisent",
+  "hud.boss.dragon.4":
+    "Les rails montent sur son dos : brise ses écailles jusqu'à la perle !",
   "hud.boss.onBack": "SUR SON DOS",
   "hud.boss.railsOpen": "LES RAILS S'OUVRENT",
   "hud.boss.gong": "GONG",
   "hud.boss.rocket": "Fusée de fête",
   "hud.boss.gongHold": "Garde la touche d'objet",
   "hud.boss.gongLet": "Lâche !",
-  "hud.boss.rail.pearl": "Une perle ! Change de rail, ou renvoie-la d'une fusée !",
+  "hud.boss.rail.pearl":
+    "Une perle ! Change de rail, ou renvoie-la d'une fusée !",
   "hud.boss.rail.scale": "Une écaille d'or ! Tire du rail en face !",
   "hud.boss.rail.heart": "Sa perle ! Tire du rail en face !",
   "hud.boss.rail.throat": "Sa gorge brille : tire du rail en face !",
@@ -434,4 +437,12 @@ export const FR_HUD = {
   "hud.deep.round.or": "Ronde des perles : or ({time} s)",
   "hud.deep.round.argent": "Ronde des perles : argent ({time} s)",
   "hud.deep.round.bronze": "Ronde des perles : bronze ({time} s)",
+  "hud.sky.eyebrow": "Dans le ciel",
+  "hud.sky.locked": "Il faudrait un planeur pour monter dans ce courant",
+  "hud.sky.lost": "Descente abandonnée : elle se retente depuis le temple",
+  "hud.sky.column":
+    "La Colonne du Dragon souffle, au sud : elle monte droit au temple",
+  "hud.sky.time": "Descente du Dragon : {time} s",
+  "hud.sky.record": "Descente du Dragon : record, {time} s",
+  "hud.sky.descent": "La Descente du Dragon",
 } as const;

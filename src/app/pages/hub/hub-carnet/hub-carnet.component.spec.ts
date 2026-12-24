@@ -55,18 +55,19 @@ describe("HubCarnetComponent", () => {
     view.setSide("sakura");
     await fixture.whenStable();
     // (the dojo, the temple, the maze, the ninja village, the fox shrine, the
-    // semaphore, the hanging garden; the bamboo grove's clearing now its own zone's)
-    expect(element.querySelectorAll(".card").length).toBe(7);
-    expect(element.querySelectorAll(".card.unknown").length).toBe(6);
+    // semaphore; the bamboo grove's clearing now its own zone's; the hanging garden and
+    // the lighthouse in the sky, out of the zone's tally)
+    expect(element.querySelectorAll(".card").length).toBe(8);
+    expect(element.querySelectorAll(".card.unknown").length).toBe(7);
     expect(element.querySelector(".card.unknown")!.textContent).toContain(
       "Indice"
     );
     const temple = element.querySelector('[data-card="temple-sakura"]')!;
     expect(temple.textContent).toContain("Temple sakura");
     expect(temple.querySelector(".new")).not.toBeNull();
-    expect(element.querySelector(".tabs")!.textContent).toContain("1/97");
+    expect(element.querySelector(".tabs")!.textContent).toContain("1/101");
     expect(view.challenge()).toEqual(
-      expect.objectContaining({ found: 1, total: 7 })
+      expect.objectContaining({ found: 1, total: 6 })
     );
   });
 

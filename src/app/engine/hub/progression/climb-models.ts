@@ -26,7 +26,7 @@ interface Palette {
 const PALETTES: Readonly<Record<ClimbLook, Palette>> = {
   glace: {
     rock: ["#8792a6", "#7b8699", "#939eb0", "#707b8f"],
-    top: ["#f1f6fb", "#e4edf6", "#f8fbfe"],
+    top: ["#c3d0de", "#b4c3d4", "#d0dbe7"],
     band: ["#9fdcf2", "#c3ecf9", "#86cce8", "#b2e4f5"],
   },
   roche: {
@@ -47,7 +47,7 @@ export const STONES: Readonly<
 > = {
   neige: {
     rock: ["#7d7f8c", "#70727f", "#8a8c99", "#656775"],
-    top: ["#eef4fa", "#e2ebf4", "#f7fafd"],
+    top: ["#c0cddc", "#b1c0d2", "#cdd8e5"],
   },
   ocre: {
     rock: ["#b5674a", "#a4573d", "#c47a55", "#934a35"],
