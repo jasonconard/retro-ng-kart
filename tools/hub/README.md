@@ -9,6 +9,7 @@ of the code. Run it with the project's venv:
     .venv/bin/python tools/hub/island1_map.py            # -> tools/hub/out/island1-preview.png, island1-relief.png
     .venv/bin/python tools/hub/island1_map.py --export   # + the runtime data in src/assets/hub/island1/
     .venv/bin/python tools/hub/far_terrain.py            # far.bin, read back from the regions
+    .venv/bin/python tools/hub/painted_map.py            # map/, the big map (M), after the export
     .venv/bin/python tools/hub/check_island.py           # the checks (see "Checks" at the end)
     .venv/bin/python tools/hub/circuit_races.py          # races.json alone (the export writes it too)
 
@@ -463,7 +464,7 @@ on what lies within a few cells of it).
   pebbles as a faint pattern), easing into the deep blue over ~32 px; the shore's own
   band is now a 14 px rim (46 before), so deep water is blue up to its banks and the
   light water is the one the kart can drive in. One texture read more than before,
-  no new texture. The maps (minimap.png, map.png) draw it in `SHALLOW_COLOR`.
+  no new texture. The minimap (minimap.png) draws it in `SHALLOW_COLOR`.
 - Seen from afar (`hub-far.ts`, the coarse island beyond the chunks): its rivers' and
   lakes' facets take the water's own tones in the far ground's shader (`hub-water.ts`
   `FAR_WATER`: the shore map read once, on the water's facets only: the shore's rim,
@@ -6052,7 +6053,7 @@ Deterministic (SEED): rerun it to regenerate everything (preview included). Poin
   tunnel's approaches; int px), `roadHalves` (26 for a road, wider for a circuit, 13 for
   a trail), `roadStyles`, `trailColor`; `decals` and `decalPages`; `glow` (`image`
   glow.png, `boxes`, `tiles`); `tunnels`; `platforms` (the props driven onto: see "Props driven onto"); `decks` (the roadways along curved lines: see "Decks along curved lines"); `waterTints` (the lakes of another tint: Valhalla's crater's, its box and colour); `rivers`; `propTypes`; `minimap`,
-  `minimapScale` (32); `mapImage` (map.png), `mapImageScale` (16); `shore` (shore.png), `shoreStride`, `shoreScale`.
+  `minimapScale` (32); `mapTiles` (map/index.json); `shore` (shore.png), `shoreStride`, `shoreScale`.
 - `r{rx}-{ry}.bin`: the points i in [rx*128, rx*128 + 128], j in [ry*128, ry*128 + 128]
   inclusive (129 x 129: the last row / column is the next region's first; clamped at
   the island's edge), little-endian, row-major (j outer): `Int16` heights (units of
@@ -6079,8 +6080,14 @@ Deterministic (SEED): rerun it to regenerate everything (preview included). Poin
   draws them beyond the props' range (`hub-landmarks.ts`). Today 336 (36 types).
 - `glow.png`: the night glow map (21 lights today), `shore.png`, `decals-<k>.png`.
 - `minimap.png`: 1 px per 32 map px (896 x 640): biomes, hillshade, water, roads.
-- `map.png`: the big map's (M) sharper image, 1 px per 16 map px (1792 x 1280, 256
-  colours): the same drawing, its lines as wide on the map (`mapImage`, `mapImageScale`).
+- `map/`: the big map (M), written by `painted_map.py` (not by the export; ~1.5 min): the
+  island painted as seen from the sky, its relief, biomes, waters, decals, roads and its real
+  props (the game's models, `map_models.mjs`: node, esbuild) under one sun, their shadows.
+  Cut in 512 px squares at 4 levels, 32, 16, 8 and 4 map px per pixel
+  (`<level>/<column>-<row>.webp`, the plain sea's left out); `index.json`: the squares there
+  are, and the zones (`map_zones.py`: the notebook's regions from the biomes, where their
+  names go, `borders` between them, `edges` between a region's biomes). `--zones`: the zones
+  alone; `--box x0 y0 x1 y1 --out f.png`: a trial of a part (cells).
 - `far.bin`: written by `far_terrain.py` (not by the export): `Int32` cols, rows, step;
   `Int16` heights; `Uint8` flags; `Uint8` biomes, a point every 8 cells. A raised
   arena's tower (`roof` with a `door`) is flattened out of it (`flatten_towers`, from

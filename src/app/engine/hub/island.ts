@@ -390,10 +390,9 @@ export interface IslandInfo {
   npcs?: IslandNpc[];
   minimap: string;
   minimapScale: number;
-  /** The big map's sharper image (the island's map, M), its map px per pixel: absent,
-   * the minimap's */
-  mapImage?: string;
-  mapImageScale?: number;
+  /** The big map's image (M) in squares, its zones (map-tiles.ts, map-zones.ts): their
+   * index; absent, the minimap's image */
+  mapTiles?: string;
   /** The water's distance to the shore (hub-water.ts): its image, a pixel every this
    * many points, values per cell (128 = the shore, more in the water) */
   shore?: string;

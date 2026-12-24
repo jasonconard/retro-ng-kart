@@ -205,6 +205,10 @@ describe("HubMapComponent: the island's big map", () => {
     preludeDone();
     await create();
     expect(map.counts().todo).toBeGreaterThan(0);
+    // (the whole island in the frame: its zones, its big places only)
+    expect(element.querySelector(".poi.k-todo")).toBeNull();
+    map.zoomBy(2);
+    await fixture.whenStable();
     expect(
       element.querySelectorAll(".poi.k-todo, .cluster .witness.k-todo").length
     ).toBeGreaterThan(0);

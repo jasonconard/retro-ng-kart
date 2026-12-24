@@ -188,8 +188,6 @@ from tunnels import lay_tunnel
 SEED = 1987
 CELL = 16
 W, H = 1792, 1280  # cells
-#: The big map's image (map.png): map px per pixel (the minimap's: 32)
-MAP_IMAGE_SCALE = 16
 HEIGHT_MAX = 900  # map px for height 1.0
 SEA_LEVEL = 0.0
 
@@ -1765,7 +1763,7 @@ SHORE_WADE = (0, 150, 205, 255)
 #: A pixel of the green with no wadeable point of its own: this share of the
 #: shallowest one beside it
 SHORE_NEAR = 0.6
-#: The shallows on the maps (minimap.png, map.png): the fords seen from the map
+#: The shallows on the minimap (minimap.png): the fords seen from the map
 SHALLOW_COLOR = (128, 204, 216)
 SHORE_SCALE = 4
 SHORE_BLUR = 1.2  # cells: the shore field's blur (the waterline's smoothness)  # the engine draws the props this much bigger
@@ -4680,11 +4678,6 @@ def export(data, out_dir, holes=()):
         fin["glow_map"].save(os.path.join(out_dir, "glow.png"))
     minimap(data, fin, circuit_roads, trails + late_paths + house_ways, approaches,
             tunnels).save(os.path.join(out_dir, "minimap.png"))
-    # The big map's (M) sharper image: a pixel per cell, 256 colours (~1 MB)
-    minimap(data, fin, circuit_roads, trails + late_paths + house_ways, approaches, tunnels,
-            scale=MAP_IMAGE_SCALE).quantize(
-        colors=256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE
-    ).save(os.path.join(out_dir, "map.png"), optimize=True)
     shore_map(fin).save(os.path.join(out_dir, "shore.png"))
 
     # The spawn: the village, facing the road leaving it eastward
@@ -4864,7 +4857,8 @@ def export(data, out_dir, holes=()):
         # gate and exit, its belvedere (prelude_island.py, hub/prelude/)
         "prelude": pre["prelude"],
         "minimap": "minimap.png", "minimapScale": 32,
-        "mapImage": "map.png", "mapImageScale": MAP_IMAGE_SCALE,
+        # (the big map's squares: painted_map.py, run after)
+        "mapTiles": "map/index.json",
         "shore": "shore.png", "shoreStride": SHORE_STRIDE,
         "shoreScale": SHORE_SCALE,
     }

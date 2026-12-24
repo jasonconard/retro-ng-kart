@@ -27,6 +27,8 @@ export type PoiKind =
   | "port"
   | "bridge"
   | "nature"
+  | "sky"
+  | "deep"
   | "friend";
 
 export type PoiRank = 1 | 2 | 3;
@@ -41,6 +43,8 @@ export interface MapPoi {
   rank: PoiRank;
   /** A wide area (a forest, a desert, the volcano): its name alone, no icon */
   area?: boolean;
+  /** « Se téléporter » mène là plutôt (une île du ciel : le ventilateur qui y monte) */
+  land?: { x: number; y: number };
 }
 
 /** The kinds in the legend's order, their names */
@@ -61,6 +65,9 @@ export const POI_KINDS: readonly { kind: PoiKind; label: string }[] = [
   { kind: "port", label: "Ports" },
   { kind: "bridge", label: "Ponts et tunnels" },
   { kind: "nature", label: "Nature" },
+  // (trouvés seulement ; avant, une tache ou un nuage sans nom : map-secrets.ts)
+  { kind: "sky", label: "Ciel" },
+  { kind: "deep", label: "Fonds marins" },
   { kind: "friend", label: "Amis" },
 ];
 

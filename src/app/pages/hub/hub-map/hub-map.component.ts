@@ -17,6 +17,7 @@ import {
   viewChild,
 } from "@angular/core";
 import { HubService } from "../../../engine/hub/hub.service";
+import type { IslandInfo } from "../../../engine/hub/island";
 import { GamepadService } from "../../../engine/services/gamepad.service";
 import { ControlsService } from "../../../engine/services/controls.service";
 import { PadButtonComponent } from "../../../shared/pad-key/pad-key.component";
@@ -26,10 +27,16 @@ import {
   Challenge,
   formatValue,
 } from "../../../engine/hub/challenges/challenge-catalog";
-import { CARNET_REGIONS } from "../../../engine/hub/carnet/carnet-catalog";
+import {
+  CARNET_PLACES,
+  CARNET_REGIONS,
+} from "../../../engine/hub/carnet/carnet-catalog";
 import { CarnetService } from "../../../engine/hub/carnet/carnet.service";
 import { distanceText } from "../../../shared/speedometer/speedometer";
 import { HubMapService } from "./hub-map.service";
+import { AloftService } from "../../../engine/hub/aloft/aloft.service";
+import { DeepService } from "../../../engine/hub/deep/deep.service";
+import { type MapPen, drawPassages, drawSky, secretPois } from "./map-secrets";
 import {
   I18nService,
   TextKey,
@@ -47,6 +54,8 @@ import {
   zoomAt,
 } from "./map-view";
 import { ShownPoi, declutter } from "./map-declutter";
+import { MapTiles, SEA } from "./map-tiles";
+import { type MapIndex, type MapZone, ZoneLines, zoneNames } from "./map-zones";
 import { PreludeService } from "../../../engine/hub/prelude/prelude.service";
 import { ProgressionService } from "../../../engine/hub/progression/progression.service";
 import {
@@ -88,6 +97,8 @@ const ICONS: Record<PoiKind, string> = {
   port: "M12 8v13M12 8a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5M5 13a7 7 0 0 0 14 0M8 11h8",
   bridge: "M2 17h20M4 17v-4a8 8 0 0 1 16 0v4M8 17v-6M16 17v-6M12 17V9",
   nature: "M2 20h20M3 20l6-11 4 6M11 20l5-9 6 9",
+  sky: "M7 18a4 4 0 0 1-.5-8 6 6 0 0 1 11.3 1.2A3.5 3.5 0 0 1 17.5 18z",
+  deep: "M12 3v12M7 10l5 5 5-5M3 20c2-1.6 4-1.6 6 0s4 1.6 6 0 4-1.6 6 0",
 };
 /** A tap this close to a point (CSS px) aims at it */
 const POI_REACH = 22;
@@ -112,6 +123,8 @@ const KIND_NAMES: Record<PoiKind, TextKey> = {
   port: "island.map.kind.port",
   bridge: "island.map.kind.bridge",
   nature: "island.map.kind.nature",
+  sky: "island.map.kind.sky",
+  deep: "island.map.kind.deep",
 };
 const PAN_STEP = 0.15;
 /** The pad: its stick's pan (frames per second at full tilt), its triggers' zoom (×/s) */
@@ -219,6 +232,8 @@ export class HubMapComponent {
   });
   private readonly challenges = inject(ChallengeService);
   private readonly bosses = inject(BossService);
+  private readonly deep = inject(DeepService);
+  private readonly aloft = inject(AloftService);
   private readonly progression = inject(ProgressionService);
   /** The prelude not done: the big island veiled, its basin only (prelude.service.ts) */
   readonly prelude = inject(PreludeService);
@@ -284,7 +299,16 @@ export class HubMapComponent {
     );
     const found = this.carnet.places();
     const pois = islandPois(info, undefined, (place) => place in found);
-    return [...pois, ...bosses, ...places, ...starts];
+    const secrets =
+      info.id === "island1"
+        ? secretPois(
+            found,
+            this.deep.zones(),
+            this.i18n.language() === "en",
+            CARNET_PLACES
+          )
+        : [];
+    return [...pois, ...secrets, ...bosses, ...places, ...starts];
   });
   /** The challenge followed: its start's id among the points */
   readonly trackedId = computed(() => {
@@ -484,11 +508,23 @@ export class HubMapComponent {
     }
   }
 
+  /** Les noms des zones, carte entière (pas pendant le prélude : l'île est voilée) */
+  readonly zoneNames = computed(() => {
+    const view = this.view();
+    const size = this.size();
+    return this.prelude.active()
+      ? []
+      : zoneNames(this.zones(), view.zoom, viewScale(view, size), (x, y) =>
+          toScreen(view, size, x, y)
+        );
+  });
+
   /**
    * The points shown, where on screen, named or not: by rank and zoom, the lesser
    * names left out where they would overlap (map-declutter.ts); the aimed one always
    */
   readonly layout = computed(() => {
+    const names = this.zoneNames();
     const view = this.view();
     const size = this.size();
     const hidden = this.hidden();
@@ -502,7 +538,8 @@ export class HubMapComponent {
       // (the aimed point, the challenge followed: always apart, named)
       new Set([aimed, this.trackedId()].filter((id): id is string => !!id)),
       // (zoomed in to the full: the points too close fanned out, not gathered)
-      view.zoom >= MAX_ZOOM * FAN_ZOOM
+      view.zoom >= MAX_ZOOM * FAN_ZOOM,
+      names.map((n) => n.box)
     );
   });
   /** The same, the point under the mouse named too */
@@ -579,6 +616,10 @@ export class HubMapComponent {
   });
 
   private image: HTMLImageElement | null = null;
+  private tiles: MapTiles | null = null;
+  private lines: ZoneLines | null = null;
+  private readonly zones = signal<readonly MapZone[]>([]);
+  private gone = false;
   private readonly imageReady = signal(false);
   private drawFrame = 0;
   private loopFrame = 0;
@@ -603,6 +644,7 @@ export class HubMapComponent {
     effect(() => {
       this.view();
       this.imageReady();
+      this.hidden();
       untracked(() => this.requestDraw());
     });
     // Asked to show a point while open (openMapAt again)
@@ -629,8 +671,14 @@ export class HubMapComponent {
       }
       this.lastTick = performance.now();
       this.loopFrame = requestAnimationFrame(this.loop);
+      const index = this.hub.islandInfo()?.mapTiles;
+      if (index) {
+        void this.loadIndex(index);
+      }
     });
     destroy.onDestroy(() => {
+      this.gone = true;
+      this.tiles?.dispose();
       cancelAnimationFrame(this.loopFrame);
       cancelAnimationFrame(this.drawFrame);
     });
@@ -705,7 +753,7 @@ export class HubMapComponent {
     this.target.set({ x: Math.round(x), y: Math.round(y), poi });
     this.targetState.set("checking");
     this.nearest.set(null);
-    const spot = await this.hub.landAt(x, y);
+    const spot = await this.hub.landAt(poi?.land?.x ?? x, poi?.land?.y ?? y);
     if (token !== this.aimToken) {
       return;
     }
@@ -742,7 +790,8 @@ export class HubMapComponent {
     if (!target || this.busy() || this.targetState() === "checking") {
       return;
     }
-    const to = this.targetState() === "water" ? this.nearest() : target;
+    const aimedAt = target.poi?.land ?? target;
+    const to = this.targetState() === "water" ? this.nearest() : aimedAt;
     if (!to) {
       return;
     }
@@ -751,7 +800,7 @@ export class HubMapComponent {
     this.busy.set(false);
     if (spot) {
       this.closed.emit(true);
-    } else if (to === target) {
+    } else if (to === aimedAt) {
       await this.offerNearest(target.x, target.y, this.aimToken);
     }
   }
@@ -1071,34 +1120,36 @@ export class HubMapComponent {
     if (!info || !ctx) {
       return;
     }
-    if (!this.image) {
-      this.image = new Image();
-      this.image.onload = () => this.imageReady.set(true);
-      this.image.src = this.hub.islandAsset(info.mapImage ?? info.minimap);
-    }
     const view = this.view();
     const ratio = canvas.width / Math.max(1, view.width);
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = "#3070b0";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    const image = this.image;
-    if (!image.complete || !image.naturalWidth) {
-      return;
-    }
-    const perPixel = info.mapImage
-      ? (info.mapImageScale ?? info.minimapScale)
-      : info.minimapScale;
     const scale = viewScale(view, this.size()) * ratio;
-    // (sharp pixels once a pixel of the image is bigger than ~1.5 of the screen's)
-    ctx.imageSmoothingEnabled = scale * perPixel < 1.5;
-    const [x0, y0] = toScreen(view, this.size(), 0, 0);
-    ctx.drawImage(
-      image,
-      x0 * ratio,
-      y0 * ratio,
-      image.naturalWidth * perPixel * scale,
-      image.naturalHeight * perPixel * scale
-    );
+    const pen: MapPen = {
+      ctx,
+      at: (x, y) => {
+        const [sx, sy] = toScreen(view, this.size(), x, y);
+        return [sx * ratio, sy * ratio];
+      },
+      scale,
+      ratio,
+      zoom: view.zoom,
+    };
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = SEA;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    if (info.mapTiles) {
+      this.tiles?.draw(pen, canvas.width, canvas.height);
+      this.lines?.draw(pen);
+    } else {
+      this.drawImage(info, pen);
+    }
+    if (info.id === "island1") {
+      if (!this.hidden().has("deep")) {
+        drawPassages(pen);
+      }
+      if (!this.hidden().has("sky")) {
+        drawSky(pen, (treasure) => this.aloft.chests().has(treasure));
+      }
+    }
     // (the prelude not done: a veil over all but its island, lifted at the
     // belvedere's flyover)
     if (this.prelude.active()) {
@@ -1115,6 +1166,50 @@ export class HubMapComponent {
         (sy1 - sy0) * ratio
       );
       ctx.fill("evenodd");
+    }
+  }
+
+  /** Une île sans tuiles : l'image de sa mini-carte */
+  private drawImage(info: IslandInfo, { ctx, at, scale }: MapPen) {
+    if (!this.image) {
+      this.image = new Image();
+      this.image.onload = () => this.imageReady.set(true);
+      this.image.src = this.hub.islandAsset(info.minimap);
+    }
+    const image = this.image;
+    if (image.complete && image.naturalWidth) {
+      const [x, y] = at(0, 0);
+      const k = info.minimapScale * scale;
+      ctx.drawImage(
+        image,
+        x,
+        y,
+        image.naturalWidth * k,
+        image.naturalHeight * k
+      );
+    }
+  }
+
+  /** L'index des tuiles et des zones (les tuiles elles-mêmes : à mesure qu'on les voit) */
+  private async loadIndex(path: string) {
+    try {
+      const response = await fetch(this.hub.islandAsset(path));
+      const index = (await response.json()) as MapIndex;
+      if (this.gone) {
+        return;
+      }
+      const folder = path.slice(0, path.lastIndexOf("/") + 1);
+      this.tiles = new MapTiles(
+        index.size,
+        index.levels,
+        (tile) => this.hub.islandAsset(folder + tile),
+        () => this.requestDraw()
+      );
+      this.lines = new ZoneLines(index);
+      this.zones.set(index.zones);
+      this.requestDraw();
+    } catch {
+      // (hors ligne, jamais ouverte : la mer, les icônes restent utilisables)
     }
   }
 }
