@@ -113,7 +113,7 @@ function seahorse(b: DeepBuilder, color: Rgb) {
     [0.8, 0, 24],
   ];
   b.tube(spine, [0.6, 0.9, 1.3, 2, 3.1, 3.4, 2.3, 2.6], 8, (k, side) =>
-    side > 1 && side < 4 ? belly : shade(color, k % 2 ? 0.86 : 1.04)
+    side > 4 && side < 7 ? belly : shade(color, k % 2 ? 0.86 : 1.04)
   );
   b.tube(
     [
@@ -415,6 +415,116 @@ function lanternFish(b: DeepBuilder) {
   b.lit(1, () => b.ball(14, 0, 23, 2.6, 2.6, 2.6, 9, rgb("#fff0a0"), 6));
 }
 
+/** Un bernard-l'ermite, un casque de scaphandrier pour coquille */
+function hermit(b: DeepBuilder) {
+  const red = rgb("#e58a5a");
+  const brass = rgb("#d0a045");
+  const dark = rgb("#8a6a34");
+  b.at({ x: -3, y: 0, z: 9, lean: -0.12 }, () => {
+    b.ball(
+      0,
+      0,
+      0,
+      8.6,
+      8.4,
+      8.8,
+      11,
+      (row, side) => shade(brass, 0.76 + row * 0.05 + (side % 3) * 0.03),
+      7
+    );
+    b.lathe(
+      [
+        [7.4, -7.6],
+        [9, -6.6],
+        [7.6, -4.6],
+      ],
+      11,
+      dark,
+      false
+    );
+    // Ses trois hublots, allumés : elle a la lumière chez elle
+    for (const a of [1.57, -1.57, 3.14]) {
+      b.at(
+        {
+          x: Math.cos(a) * 7.8,
+          y: Math.sin(a) * 7.8,
+          z: 1.4,
+          turn: a,
+          lean: 1.5,
+        },
+        () => {
+          b.lathe(
+            [
+              [3.4, -1],
+              [3.4, 1.2],
+              [2.4, 1.2],
+            ],
+            8,
+            dark,
+            false
+          );
+          b.lit(0.8, () =>
+            b.lathe(
+              [
+                [2.5, 0.7],
+                [0, 0.8],
+              ],
+              8,
+              rgb("#ffe29a"),
+              false
+            )
+          );
+        }
+      );
+    }
+    b.box(0, 0, 8, 1.4, 1.4, 2.6, dark);
+  });
+  b.ball(6, 0, 5.4, 4, 4.4, 3.6, 8, (row) => shade(red, 0.8 + row * 0.07), 5);
+  for (const side of [-1, 1]) {
+    for (const x of [3, 6]) {
+      b.tube(
+        [
+          [x, side * 3.6, 4.6],
+          [x + 1.6, side * 8, 6],
+          [x + 2.6, side * 10.4, 0],
+        ],
+        [0.9, 0.8, 0.35],
+        4,
+        shade(red, 0.86),
+        false
+      );
+    }
+    b.tube(
+      [
+        [8, side * 3, 5],
+        [12, side * 5, 5.4],
+        [14, side * 4, 7],
+      ],
+      [1.1, 1.3, 1.4],
+      5,
+      red,
+      false
+    );
+    const big = side > 0 ? 1.3 : 0.9;
+    b.at({ x: 15.4, y: side * 3.6, z: 8.4, lean: 0.5, scale: big }, () => {
+      b.ball(0, 0, 0, 2.5, 1.8, 2.7, 6, shade(red, 1.12), 4);
+      b.tri([-1.2, 0, 1.6], [0.2, 0, 2], [-1, 0, 5.6], WHITE);
+      b.tri([0.8, 0, 2], [2, 0, 1.2], [1.8, 0, 5], WHITE);
+    });
+    b.tube(
+      [
+        [7.6, side * 1.7, 8],
+        [8.8, side * 2, 13],
+      ],
+      [0.5, 0.5],
+      4,
+      red,
+      false
+    );
+  }
+  eyes(b, 8.8, 14.2, 2.1, 1.6);
+}
+
 export const FOLK_MODELS = {
   poulpe: { draw: (b) => octopus(b, rgb("#e0728f"), true) },
   "petit-poulpe": { draw: (b) => octopus(b, rgb("#a678d8"), false) },
@@ -423,4 +533,5 @@ export const FOLK_MODELS = {
   tortue: { draw: turtle },
   crabe: { draw: crab },
   lanterne: { draw: lanternFish },
+  ermite: { draw: hermit },
 } satisfies Record<string, DeepModel>;

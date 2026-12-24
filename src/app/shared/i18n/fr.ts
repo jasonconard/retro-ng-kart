@@ -161,7 +161,8 @@ export const FR = {
   "options.resetNote": "Une confirmation est demandée : impossible à annuler.",
   "options.resetConfirm": "Effacer {what} ? C'est impossible à annuler.",
   "options.resetDone": "Progression réinitialisée.",
-  "options.resetWhat.challenges": "les étoiles et les temps",
+  "options.resetWhat.challenges":
+    "les étoiles, les temps, les pièces et les trésors trouvés",
   "options.resetWhat.all": "toute la progression (le prélude recommence)",
   "options.erase": "Effacer",
   "options.about": "À propos",
@@ -515,7 +516,8 @@ export const FR = {
   "set.imported": "Sauvegarde chargée.",
   "set.notASave": "Ce fichier n'est pas une sauvegarde Roam Riders.",
   "set.resetDone": "Progression réinitialisée.",
-  "set.resetWhat.challenges": "les étoiles et les temps des défis",
+  "set.resetWhat.challenges":
+    "les étoiles et les temps des défis, les pièces et les trésors trouvés",
   "set.resetWhat.cups": "les résultats des coupes",
   "set.resetWhat.all":
     "toute la progression (défis, coupes, carnet de l'île, boss, permis ; le prélude recommence)",

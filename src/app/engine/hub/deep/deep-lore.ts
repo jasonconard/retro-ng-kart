@@ -18,6 +18,11 @@ export interface DeepFolk {
   scale: number;
   /** Le haut de sa tête (px du modèle) */
   head: number;
+  /**
+   * Personne près de lui : il fait les cent pas (px de part et d'autre de sa place), ou
+   * un petit tour en nageant. Le kart approche : il revient à sa place et l'attend
+   */
+  stroll?: number;
   lines: string[];
 }
 
@@ -33,10 +38,31 @@ export const DEEP_FOLK: readonly DeepFolk[] = [
     up: 8,
     scale: 0.8,
     head: 27,
+    stroll: 14,
     lines: [
       "Je cherche ma maison. Elle est tout au fond du noir, derrière des rubans rouges. Le comble : j'ai peur du noir !",
+      "Au carrefour, un poteau a une planche par chemin. La mienne est violette. Je n'ai pas osé la suivre.",
       "Chez moi, il y a une perle grosse comme un soleil. Descends dans la fosse, à l'est, et suis les lumières roses…",
       "Une baleine montre le chemin. Enfin, ce qu'il en reste. Elle a toujours eu un bon sens de l'orientation.",
+    ],
+  },
+  {
+    id: "fond-ermite",
+    model: "ermite",
+    name: "Ermeline, bernard-l'ermite",
+    nameEn: "Ermeline, a hermit crab",
+    u: 966,
+    v: 1044,
+    way: 322,
+    up: 0,
+    scale: 1,
+    head: 20,
+    stroll: 14,
+    lines: [
+      "Un scaphandrier a laissé sa cloche ouverte. Il a dit « je reviens ». C'était en 1911. Je lui garde son courrier.",
+      "J'ai aussi son casque de rechange. Il me grossit la tête, mais il y a une fenêtre.",
+      "Perdu dans les algues ? Suis les coquillages : les bleu clair mènent aux bulles, et les bulles, chez toi.",
+      "Mes salades poussent d'un demi-mètre par jour. Je les mange d'un quart. Je perds du terrain.",
     ],
   },
   {
@@ -53,6 +79,7 @@ export const DEEP_FOLK: readonly DeepFolk[] = [
     lines: [
       "Cette mosaïque a trois mille ans. J'ai compté les carreaux avec mes huit bras : j'ai trouvé huit résultats.",
       "Les anciens adoraient un hippocampe. Ou alors ils manquaient de chevaux. Les avis divergent.",
+      "La grande main, là-bas, va avec le Dormeur. Des raies ont fait leur nid dedans : il n'ose plus fermer le poing.",
       "Les stèles gravées montrent toutes la même direction : la fosse. Moi, je n'y descends pas, j'ai un rapport à finir.",
     ],
   },
@@ -67,9 +94,11 @@ export const DEEP_FOLK: readonly DeepFolk[] = [
     up: 0,
     scale: 1,
     head: 18,
+    stroll: 12,
     lines: [
       "Tout ce qui coule est à moi. Ton kart ? Pas encore. Je suis patient.",
       "Le galion ? Coulé par un iceberg. Sous les tropiques. L'assurance n'a jamais voulu payer.",
+      "Le piano ? Le capitaine n'a pas voulu partir sans. Maintenant, aucun des deux ne part. Il lui manque un la.",
       "Le vieux kart, là-bas ? Il a pris le virage un peu large. De quarante kilomètres.",
     ],
   },
@@ -103,6 +132,7 @@ export const DEEP_FOLK: readonly DeepFolk[] = [
     head: 36,
     lines: [
       "Chez nous, ce sont les papas qui portent les bébés. J'en ai deux cents. Je suis volontaire pour toutes les gardes.",
+      "Seize sont sortis jouer, là, au-dessus de ma tête. Les autres font la sieste. Ne klaxonne pas.",
       "Le sergent a oublié le mot de passe. C'était « mot de passe ».",
     ],
   },
@@ -117,7 +147,9 @@ export const DEEP_FOLK: readonly DeepFolk[] = [
     up: 0,
     scale: 1.15,
     head: 27,
+    stroll: 6,
     lines: [
+      "Le linge derrière la cuisine ? Huit chaussettes par jour. Et il en manque toujours une.",
       "Huit bras, huit casseroles, et toujours personne pour la vaisselle !",
       "Le plat du jour : la salade d'algues. Celui de demain aussi. Celui d'hier, il en reste.",
       "Non, il n'y a pas de poulpe à la carte. On me le demande une fois. Pas deux.",
@@ -134,6 +166,7 @@ export const DEEP_FOLK: readonly DeepFolk[] = [
     up: 0,
     scale: 0.7,
     head: 18,
+    stroll: 22,
     lines: [
       "Quand j'ai peur, je fais de l'encre. Le chef appelle ça « la sauce noire ». Ça part très bien.",
       "Un jour, j'aurai ma toque. Pour l'instant, j'ai un bernard-l'ermite sur la tête. Il est parti faire une course.",
@@ -167,6 +200,7 @@ export const DEEP_FOLK: readonly DeepFolk[] = [
     up: 0,
     scale: 1.15,
     head: 18,
+    stroll: 9,
     lines: [
       "Ton moteur tousse ? Normal : il boit la tasse.",
       "Je répare tout. De côté, mais je répare.",
@@ -184,7 +218,9 @@ export const DEEP_FOLK: readonly DeepFolk[] = [
     up: 16,
     scale: 0.8,
     head: 27,
+    stroll: 16,
     lines: [
+      "Pour rentrer à la surface, prends la colonne de bulles, derrière le garage. Elle ne marche que dans un sens : c'est pour ça que personne ne nous trouve.",
       "J'allume les lampions le soir. Ici, c'est toujours le soir. Je suis un peu fatigué.",
       "Tu as vu Luciole, ma cousine ? Partie acheter une ampoule, il y a trois ans.",
     ],
@@ -231,6 +267,22 @@ export const DEEP_PAGES: readonly DeepPage[] = [
     u: 820,
     v: 1150,
     r: 240,
+  },
+  {
+    id: "cloche",
+    name: "La cloche du scaphandrier",
+    text: "Une cloche à plongeur de 1911, la lampe allumée, un potager devant. La seule boîte aux lettres du fond est là. Elle est pleine.",
+    u: 985,
+    v: 1000,
+    r: 90,
+  },
+  {
+    id: "poteau",
+    name: "Le poteau des courants",
+    text: "Cinq planches, cinq couleurs, comme les coquillages au bord des chemins. Quelqu'un a gravé « surface » avec une flèche vers le haut.",
+    u: 1760,
+    v: 1600,
+    r: 90,
   },
   {
     id: "temple",
@@ -283,7 +335,7 @@ export const DEEP_PAGES: readonly DeepPage[] = [
   {
     id: "baleine",
     name: "La vieille baleine",
-    text: "Son squelette repose au fond de la fosse. Sa tête montre encore la direction qu'elle suivait : l'est.",
+    text: "Son squelette repose au fond de la fosse. Sa tête montre encore la direction qu'elle suivait : l'est. Sa petite-fille passe souvent, là-haut, près de la surface.",
     u: 1960,
     v: 2590,
     r: 120,

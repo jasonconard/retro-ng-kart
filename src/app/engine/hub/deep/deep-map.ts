@@ -4,6 +4,7 @@ import {
   PASSAGE,
   deepZone,
   toLine,
+  toPath,
   trenchAt,
 } from "./deep-layout";
 import { DeepGround } from "./deep-ground";
@@ -42,6 +43,19 @@ function tone(h: number): [number, number, number] {
     }
   }
   return [ROCK[0], ROCK[1], ROCK[2]];
+}
+
+/** Les chemins de sable, clairs : on les suit aussi sur la carte */
+function onPath(
+  color: [number, number, number],
+  away: number
+): [number, number, number] {
+  const share = Math.max(0, Math.min(1, (30 - away) / 12)) * 0.55;
+  return color.map((c, k) => c + ([246, 232, 186][k] - c) * share) as [
+    number,
+    number,
+    number,
+  ];
 }
 
 /** Le village et son passage : rien n'en paraît tant qu'on ne l'a pas trouvé */
@@ -95,7 +109,7 @@ export function deepMapRow(ground: DeepGround): boolean {
     const u = (i + 0.5) * step;
     const h = ground.floorAt(u, v);
     const hide = h > -4;
-    const [r, g, b] = hide ? ROCK : tone(h);
+    const [r, g, b] = hide ? ROCK : onPath(tone(h), toPath(u, v));
     // (la lumière du nord-ouest, comme la carte de l'île)
     const slope = hide
       ? 0

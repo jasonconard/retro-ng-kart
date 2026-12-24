@@ -68,6 +68,14 @@ export class DeepService {
     this.store(clean(null));
   }
 
+  /**
+   * Les pièces remises à zéro : ce qui en rapporte se regagne (les coffres, les pages,
+   * la Ronde des perles) ; les zones vues restent sur la carte, comme le carnet de l'île
+   */
+  restart() {
+    this.store({ ...clean(null), zones: this.save().zones });
+  }
+
   private store(save: DeepSave) {
     this.save.set(save);
     try {

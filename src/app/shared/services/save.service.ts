@@ -110,8 +110,9 @@ export class SaveService {
    * replaces the browser's; a part it has not (a file of an older version) stays
    * as it is — but the prelude (a file without it: a player who had played, the
    * prelude finished), the ghosts (they go with the records loaded), and what the
-   * coins bought or gave (the vehicles, the deep's chests, the walls' treasures: they go with the coins
-   * loaded, else a file of before them would give the coins back and keep the rest)
+   * coins bought or gave (the vehicles, the treasures of the islets, the deep, the
+   * walls and the sky: they go with the coins loaded, else a file of before them
+   * would give the coins back and keep the rest)
    */
   importData(save: Record<string, unknown> | null): boolean {
     try {
@@ -126,6 +127,7 @@ export class SaveService {
       if (save["challenges"]) {
         this.challenges.import(save["challenges"], save["ghosts"]);
         this.vehicles.import(save["vehicles"]);
+        this.islets.import(save["islets"]);
         this.deep.import(save["deep"]);
         this.climbs.import(save["climbs"]);
         this.aloft.import(save["aloft"]);
@@ -142,9 +144,6 @@ export class SaveService {
         for (const id of save["abilities"] as AbilityId[]) {
           this.abilities.grant(id);
         }
-      }
-      if (save["islets"]) {
-        this.islets.import(save["islets"]);
       }
       if (save["school"]) {
         this.school.import(save["school"]);
@@ -164,8 +163,13 @@ export class SaveService {
       this.progress.reset();
       this.challenges.reset();
       this.progression.reset();
-      // (achetés avec les pièces des défis)
+      // (la même règle qu'au chargement d'un fichier : ce que les pièces ont acheté
+      // et ce qui en a donné suit les pièces, donc tout trésor de l'île se regagne)
       this.vehicles.reset();
+      this.islets.reset();
+      this.climbs.reset();
+      this.aloft.reset();
+      this.deep.restart();
     }
     if (target === "cups" || target === "all") {
       this.cups.reset();
@@ -173,10 +177,7 @@ export class SaveService {
     if (target === "all") {
       this.carnet.reset();
       this.abilities.reset();
-      this.islets.reset();
       this.deep.reset();
-      this.climbs.reset();
-      this.aloft.reset();
       this.school.reset();
       this.bosses.reset();
       // (a new game: the prelude again, the kart in its basin)

@@ -325,12 +325,14 @@ export class DeepBuilder {
   ) {
     const paint = typeof color === "function" ? color : () => color;
     const rings: P3[][] = [];
+    // (son travers porté d'un anneau à l'autre : un tuyau qui se redresse ne se vrille pas)
+    let last: P3 | null = null;
     for (const [k, at] of line.entries()) {
       const a = line[Math.max(0, k - 1)];
       const b = line[Math.min(line.length - 1, k + 1)];
       const w = unit([b[0] - a[0], b[1] - a[1], b[2] - a[2]]);
-      const ref: P3 = Math.abs(w[2]) < 0.92 ? [0, 0, 1] : [1, 0, 0];
-      const s = unit(cross(w, ref));
+      const s = acrossOf(w, last);
+      last = s;
       const t = cross(w, s);
       const ring: P3[] = [];
       for (let i = 0; i < sides; i++) {
@@ -358,16 +360,11 @@ export class DeepBuilder {
       }
     }
     if (caps) {
-      const last = rings.length - 1;
+      const end = rings.length - 1;
       for (let i = 0; i < sides; i++) {
         const j = (i + 1) % sides;
         this.tri(line[0], rings[0][i], rings[0][j], paint(0, i));
-        this.tri(
-          line[last],
-          rings[last][j],
-          rings[last][i],
-          paint(last - 1, i)
-        );
+        this.tri(line[end], rings[end][j], rings[end][i], paint(end - 1, i));
       }
     }
   }
@@ -411,6 +408,22 @@ export class DeepBuilder {
     colors.set(this.colors);
     this.colors = colors;
   }
+}
+
+/** Le travers d'un tuyau qui va selon `w` : celui d'avant, redressé */
+function acrossOf(w: P3, before: P3 | null): P3 {
+  if (before) {
+    const k = before[0] * w[0] + before[1] * w[1] + before[2] * w[2];
+    const s: P3 = [
+      before[0] - w[0] * k,
+      before[1] - w[1] * k,
+      before[2] - w[2] * k,
+    ];
+    if (Math.hypot(...s) > 0.05) {
+      return unit(s);
+    }
+  }
+  return unit(cross(w, Math.abs(w[2]) < 0.92 ? [0, 0, 1] : [1, 0, 0]));
 }
 
 function cross(a: P3, b: P3): P3 {

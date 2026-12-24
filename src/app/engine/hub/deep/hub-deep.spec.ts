@@ -1,7 +1,13 @@
 import { Fog, Group, Mesh, PerspectiveCamera, Scene, Vector3 } from "three";
 import { MoveAction } from "../../models/racer";
 import type { Racer } from "../../models/racer";
-import { DEEP_CHESTS, DEEP_GATES, DEEP_ORIGIN } from "./deep-layout";
+import {
+  DEEP_CHESTS,
+  DEEP_GATES,
+  DEEP_ORIGIN,
+  VILLAGE_LIFT,
+} from "./deep-layout";
+import { DEEP_FOLK } from "./deep-lore";
 import { DEEP_STORAGE_KEY, DeepService } from "./deep.service";
 import { DeepNews, HubDeep } from "./hub-deep";
 
@@ -168,6 +174,78 @@ describe("l'aller et le retour au grand fond", () => {
     expect(
       Math.abs(player.design!.obj.position.z - player.h - 12)
     ).toBeLessThan(0.5);
+  });
+
+  it("la progression remise à zéro au fond : ses coffres se referment, et se regagnent", () => {
+    const { deep, player, save, news } = setup();
+    const chest = DEEP_CHESTS[1];
+    save.add("zones", "coraux");
+    save.add("chests", chest.id);
+    save.add("pages", "corail");
+    save.round(30);
+    deep.put(player, chest.u + 8, chest.v, 0, 4);
+    const shown = vi.spyOn(deep.view, "setChest");
+    save.restart();
+    expect(save.found()).toEqual({
+      zones: ["coraux"],
+      chests: [],
+      pages: [],
+      best: null,
+    });
+    deep.render(player, new Vector3(), 0.016, 1);
+    expect(shown).toHaveBeenCalledWith(chest.id, false);
+    shown.mockClear();
+    // (une image de plus : rien à refaire)
+    deep.render(player, new Vector3(), 0.016, 1);
+    expect(shown).not.toHaveBeenCalled();
+    for (let k = 0; k < 30; k++) {
+      deep.step(player, {});
+    }
+    expect(news.filter((one) => one.kind === "chest")).toHaveLength(1);
+    expect(shown).toHaveBeenCalledWith(chest.id, true);
+  });
+
+  it("remonte de Coquilleville par sa colonne : la mer des épaves, sans remous de plus", () => {
+    const { deep, player } = setup();
+    deep.put(player, VILLAGE_LIFT.u, VILLAGE_LIFT.v, 0, 4);
+    let out = null;
+    for (let k = 0; k < 120 && !out; k++) {
+      out = deep.step(player, {});
+    }
+    expect(out).toBe(VILLAGE_LIFT);
+    deep.leave();
+    expect(deep.seaSpot).toEqual(DEEP_GATES[3].sea);
+    expect(deep.gates).toHaveLength(4);
+    // (dans les remous des épaves : pas repris aussitôt)
+    player.x = VILLAGE_LIFT.sea.x;
+    player.y = VILLAGE_LIFT.sea.y;
+    expect(deep.watch(player, true, true)).toBe(false);
+  });
+
+  it("les habitants se promènent seuls, et reviennent à leur place pour un visiteur", () => {
+    const { deep, player } = setup();
+    const one = DEEP_FOLK.find(({ id }) => id === "fond-ferrailleur")!;
+    deep.put(player, one.u + 260, one.v, 0, 4);
+    const eye = new Vector3(DEEP_ORIGIN.x + one.u, -DEEP_ORIGIN.y - one.v, 0);
+    const mesh = deep["folk"][DEEP_FOLK.indexOf(one)].mesh;
+    const drift = (u: number) => {
+      const obj = player.design!.obj.position;
+      obj.set(DEEP_ORIGIN.x + u, -DEEP_ORIGIN.y - one.v, 0);
+      let far = 0;
+      for (let k = 0; k < 900; k++) {
+        deep.render(player, eye, 0.016, 1);
+        if (k > 600) {
+          const d = Math.hypot(
+            mesh.position.x - one.u,
+            mesh.position.y + one.v
+          );
+          far = Math.max(far, d);
+        }
+      }
+      return far;
+    };
+    expect(drift(one.u + 260)).toBeGreaterThan(6);
+    expect(drift(one.u + 40)).toBeLessThan(0.5);
   });
 
   it("une sauvegarde chargée entre deux plongées : ses coffres, pas ceux d'avant", () => {

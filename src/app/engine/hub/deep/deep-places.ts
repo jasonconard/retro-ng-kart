@@ -1,6 +1,7 @@
 import { RUIN_MODELS } from "./deep-ruins";
 import { VILLAGE_MODELS } from "./deep-village";
 import { WRECK_MODELS } from "./deep-wrecks";
+import { DETAIL_MODELS } from "./deep-details";
 import { FOLK_MODELS } from "./deep-folk";
 import { DeepModel, LIFE_MODELS } from "./deep-models";
 import { DeepGround } from "./deep-ground";
@@ -14,6 +15,7 @@ export const DEEP_MODELS: Record<string, DeepModel> = {
   ...WRECK_MODELS,
   ...VILLAGE_MODELS,
   ...FOLK_MODELS,
+  ...DETAIL_MODELS,
 };
 
 /** Posé : son modèle, où, tourné vers (degrés de la carte : 0 sud, 90 est, 180 nord) */
@@ -55,12 +57,20 @@ const BUILT: readonly Built[] = [
   ["amphore", 2072, 790, 0],
   ["amphore", 2310, 655, 30],
   ["amphore", 1745, 745, 200],
-  // (la stèle dit : descends dans la fosse, à l'est)
-  ["stele", 1912, 790, 90],
-  // LE CARREFOUR : une stèle vers la fosse
-  ["stele", 1812, 1690, 0, 1.2],
+  // (la stèle dit : descends dans la fosse, au sud)
+  ["stele", 1912, 790, 6],
+  // Le chantier de la professeure ; la main du Dormeur, un peu plus loin que lui
+  ["fouille", 1842, 908, 90],
+  ["main", 1722, 912, 300],
+  // LES ALGUES : la cloche du scaphandrier, son potager
+  ["cloche", 985, 1000, 322],
+  ["potager", 1028, 1046, 20],
+  // LE CARREFOUR : le poteau aux cinq planches (posé vers l'est : elles visent leur
+  // chemin), une stèle vers la fosse
+  ["poteau", 1742, 1572, 90],
+  ["stele", 1812, 1690, 19, 1.2],
   ["colonne-brisee", 1690, 1560, 0],
-  ["statue", 1700, 1690, 45, 1.2],
+  ["statue", 1742, 1748, 180, 1.2],
   // LES ÉPAVES
   ["galion", 2780, 1310, 60],
   ["sous-marin", 3060, 1560, 250],
@@ -68,12 +78,17 @@ const BUILT: readonly Built[] = [
   ["barque", 2560, 1330, 30],
   ["barque", 3110, 1330, 200],
   ["barque", 2900, 1700, 100],
-  ["ancre", 2700, 1480, 40, 1.6],
+  ["ancre", 2752, 1562, 40, 1.6],
   ["ancre", 3010, 1240, 160, 1.2],
   ["conteneur", 3230, 1440, 20],
   ["conteneur", 3222, 1476, 75],
   ["conteneur", 2590, 1190, 110],
   ["vieux-kart", 2800, 1610, 30, 1.2],
+  ["etal", 2708, 1514, 330],
+  ["piano", 2742, 1392, 250],
+  ["vaisselle", 2772, 1372, 30],
+  ["vaisselle", 2806, 1340, 70],
+  ["cartes", 3012, 1604, 0],
   ["butin", 2834, 1303, 0],
   ["butin", 2846, 1284, 0, 0.7],
   ...(
@@ -87,19 +102,25 @@ const BUILT: readonly Built[] = [
       [2925, 1330],
     ] as const
   ).map(([u, v], k): Built => [k % 3 ? "tonneau" : "caisse", u, v, k * 50]),
-  // LA FOSSE : la baleine, la tête vers le passage caché
-  ["baleine", 1960, 2590, 65],
-  ["stele", 2316, 2478, 65, 1.2],
-  ["lueur", 2402, 2542, 0, 1.5],
-  ["lueur", 2378, 2606, 0, 1.4],
+  // LA FOSSE : la baleine, la tête vers le passage caché ; devant elle, les seules
+  // lueurs roses du fond, une piste jusqu'au rideau
+  ["baleine", 1960, 2590, 90],
+  ["stele", 2316, 2478, 48, 1.2],
+  ["lueur-rose", 2142, 2602, 0, 1.1],
+  ["lueur-rose", 2204, 2586, 0, 1.1],
+  ["lueur-rose", 2264, 2600, 0, 1.2],
+  ["lueur-rose", 2324, 2582, 0, 1.3],
+  ["lueur-rose", 2402, 2542, 0, 1.5],
+  ["lueur-rose", 2378, 2606, 0, 1.4],
   // (un rideau d'algues cache l'entrée du passage, des lueurs la trahissent)
-  ["ruban", 2452, 2578, 0, 1.5],
-  ["ruban", 2444, 2598, 0, 1.7],
-  ["ruban", 2436, 2616, 0, 1.5],
-  ["lueur", 2560, 2640, 0, 0.7],
-  ["lueur", 2690, 2668, 0, 0.7],
-  ["lueur", 2792, 2704, 0, 0.7],
-  ["lueur", 2890, 2816, 0, 0.7],
+  ["ruban-rouge", 2452, 2578, 0, 1.5],
+  ["ruban-rouge", 2444, 2598, 0, 1.7],
+  ["ruban-rouge", 2436, 2616, 0, 1.5],
+  ["lueur-rose", 2482, 2616, 0, 0.8],
+  ["lueur-rose", 2560, 2640, 0, 0.7],
+  ["lueur-rose", 2690, 2668, 0, 0.7],
+  ["lueur-rose", 2792, 2704, 0, 0.7],
+  ["lueur-rose", 2890, 2816, 0, 0.7],
   // LE VILLAGE : la porte, la perle, les maisons en rond
   ["portail", 3016, 2838, 77],
   ["perle", 3130, 2862, 0],
@@ -116,6 +137,11 @@ const BUILT: readonly Built[] = [
   ["guirlande", 3090, 2800, 60],
   ["guirlande", 3185, 2820, 130],
   ["guirlande", 3060, 2945, 60],
+  // (la terrasse de la cuisine, le linge du chef)
+  ["terrasse", 3143, 2808, 0],
+  ["terrasse", 3166, 2824, 40],
+  ["terrasse", 3187, 2846, 90],
+  ["linge", 3240, 2768, 310],
   ["lampion", 3050, 2805, 100],
   ["lampion", 3050, 2870, 80],
   ["lampion", 3165, 2915, 200],
@@ -124,14 +150,15 @@ const BUILT: readonly Built[] = [
 
 /** Tout ce qui est bâti, posé sur le fond */
 export function deepBuilt(ground: DeepGround): DeepDecor[] {
-  return BUILT.map(([kind, u, v, way, scale = 1, up = 0], k) => ({
+  return BUILT.map(([kind, u, v, way, scale = 1, up = 0]) => ({
     kind,
     u,
     v,
     z: ground.floorAt(u, v) + up,
     turn: wayTurn(way),
     scale,
-    seed: 5000 + k,
+    // (sa place, pas son rang : un voisin ajouté ne le repeint pas)
+    seed: Math.round(u * 7 + v * 13),
   }));
 }
 

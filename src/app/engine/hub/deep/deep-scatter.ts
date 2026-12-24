@@ -1,11 +1,12 @@
 import {
   DEEP_CHESTS,
-  DEEP_GATES,
+  DEEP_LIFTS,
   DEEP_PATHS,
   DEEP_ZONES,
   DeepZoneId,
   GATE_RADIUS,
   PASSAGE,
+  PATH_MARKS,
   deepRandom,
   deepZoneAt,
   toLine,
@@ -27,6 +28,8 @@ export interface DeepDecor {
   seed: number;
   lean?: number;
   roll?: number;
+  /** Semé là pour cette zone */
+  zone?: DeepZoneId;
 }
 
 /** Une espèce semée dans une zone : combien, à quel écart, de quelle taille */
@@ -43,7 +46,7 @@ interface Sown {
   clear?: number;
 }
 
-const SOWN: Partial<Record<DeepZoneId, readonly Sown[]>> = {
+export const SOWN: Partial<Record<DeepZoneId, readonly Sown[]>> = {
   coraux: [
     {
       kind: "arche",
@@ -62,8 +65,11 @@ const SOWN: Partial<Record<DeepZoneId, readonly Sown[]>> = {
       clear: 60,
     },
     { kind: "table", count: 44, gap: 40, size: [0.8, 1.7] },
-    { kind: "corail", count: 120, gap: 26, size: [0.8, 1.8] },
-    { kind: "cerveau", count: 50, gap: 26, size: [0.7, 1.7] },
+    { kind: "corail", count: 76, gap: 26, size: [0.8, 1.8] },
+    { kind: "rosace", count: 46, gap: 24, size: [0.8, 1.7] },
+    { kind: "cierge", count: 30, gap: 30, size: [0.8, 1.7] },
+    { kind: "corne", count: 38, gap: 26, size: [0.9, 1.8] },
+    { kind: "cerveau", count: 40, gap: 26, size: [0.7, 1.7] },
     { kind: "eponge", count: 46, gap: 26, size: [0.8, 1.6] },
     { kind: "eventail", count: 70, gap: 22, size: [0.8, 1.5] },
     { kind: "anemone", count: 60, gap: 20, size: [0.8, 1.4] },
@@ -72,10 +78,18 @@ const SOWN: Partial<Record<DeepZoneId, readonly Sown[]>> = {
     {
       kind: "etoile",
       count: 26,
-      gap: 30,
+      gap: 24,
       size: [0.8, 1.4],
       slope: 0.4,
       clear: 10,
+    },
+    {
+      kind: "coquille",
+      count: 30,
+      gap: 18,
+      size: [0.9, 1.5],
+      clear: 8,
+      slope: 0.25,
     },
   ],
   algues: [
@@ -98,11 +112,30 @@ const SOWN: Partial<Record<DeepZoneId, readonly Sown[]>> = {
     { kind: "ruban", count: 70, gap: 20, size: [0.9, 1.6] },
     { kind: "herbier", count: 170, gap: 14, size: [1, 1.8] },
     { kind: "roche", count: 34, gap: 40, size: [0.6, 1.5], reach: 1.15 },
-    { kind: "eponge", count: 16, gap: 40, size: [0.8, 1.2] },
+    { kind: "eponge", count: 14, gap: 34, size: [0.8, 1.2] },
+    { kind: "rosace", count: 14, gap: 34, size: [0.8, 1.4] },
+    {
+      kind: "coquille",
+      count: 18,
+      gap: 18,
+      size: [0.9, 1.4],
+      clear: 8,
+      slope: 0.25,
+    },
   ],
   ruines: [
     { kind: "roche", count: 24, gap: 50, size: [0.6, 1.4], reach: 1.15 },
-    { kind: "corail", count: 34, gap: 34, size: [0.7, 1.2] },
+    { kind: "corail", count: 18, gap: 34, size: [0.7, 1.2] },
+    { kind: "corne", count: 16, gap: 34, size: [0.8, 1.4] },
+    { kind: "rosace", count: 14, gap: 34, size: [0.8, 1.4] },
+    {
+      kind: "coquille",
+      count: 16,
+      gap: 18,
+      size: [0.9, 1.4],
+      clear: 8,
+      slope: 0.25,
+    },
     { kind: "herbier", count: 90, gap: 18, size: [0.9, 1.5] },
     {
       kind: "laminaire",
@@ -116,7 +149,7 @@ const SOWN: Partial<Record<DeepZoneId, readonly Sown[]>> = {
     { kind: "etoile", count: 14, gap: 40, size: [0.8, 1.3], slope: 0.4 },
   ],
   epaves: [
-    { kind: "roche", count: 30, gap: 50, size: [0.6, 1.6], reach: 1.15 },
+    { kind: "roche", count: 24, gap: 50, size: [0.6, 1.6], reach: 1.15 },
     {
       kind: "piton",
       count: 6,
@@ -125,9 +158,18 @@ const SOWN: Partial<Record<DeepZoneId, readonly Sown[]>> = {
       reach: 1.2,
       clear: 70,
     },
-    { kind: "herbier", count: 60, gap: 22, size: [0.8, 1.3] },
-    { kind: "ruban", count: 26, gap: 34, size: [0.8, 1.3] },
-    { kind: "eponge", count: 14, gap: 50, size: [0.8, 1.3] },
+    { kind: "herbier", count: 44, gap: 22, size: [0.8, 1.3] },
+    { kind: "ruban", count: 20, gap: 34, size: [0.8, 1.3] },
+    { kind: "rosace", count: 9, gap: 50, size: [0.8, 1.5] },
+    {
+      kind: "coquille",
+      count: 26,
+      gap: 18,
+      size: [0.9, 1.5],
+      clear: 8,
+      slope: 0.25,
+    },
+    { kind: "eponge", count: 9, gap: 50, size: [0.8, 1.3] },
     {
       kind: "etoile",
       count: 18,
@@ -139,16 +181,18 @@ const SOWN: Partial<Record<DeepZoneId, readonly Sown[]>> = {
   ],
   fosse: [
     { kind: "parasol", count: 30, gap: 60, size: [0.8, 1.6], slope: 0.5 },
-    { kind: "lueur", count: 110, gap: 24, size: [0.8, 1.5], slope: 1.4 },
+    { kind: "lueur", count: 92, gap: 24, size: [0.8, 1.5], slope: 1.4 },
     { kind: "cheminee", count: 9, gap: 90, size: [0.8, 1.3], slope: 0.5 },
-    { kind: "roche", count: 26, gap: 46, size: [0.7, 1.6] },
+    { kind: "roche", count: 14, gap: 46, size: [0.7, 1.4], slope: 0.6 },
   ],
   village: [
-    { kind: "corail", count: 26, gap: 26, size: [0.8, 1.4], reach: 0.96 },
+    { kind: "corail", count: 14, gap: 26, size: [0.8, 1.4], reach: 0.96 },
+    { kind: "rosace", count: 12, gap: 24, size: [0.8, 1.4], reach: 0.96 },
+    { kind: "cierge", count: 6, gap: 40, size: [0.8, 1.3], reach: 0.96 },
     { kind: "eventail", count: 22, gap: 24, size: [0.9, 1.5], reach: 0.98 },
     { kind: "anemone", count: 18, gap: 22, size: [0.8, 1.2], reach: 0.95 },
     { kind: "herbier", count: 34, gap: 16, size: [0.8, 1.3], reach: 0.96 },
-    { kind: "lueur", count: 14, gap: 40, size: [0.6, 0.9], reach: 0.95 },
+    { kind: "lueur", count: 10, gap: 30, size: [0.6, 0.9], reach: 0.95 },
   ],
   carrefour: [
     {
@@ -159,12 +203,53 @@ const SOWN: Partial<Record<DeepZoneId, readonly Sown[]>> = {
       reach: 1.5,
       clear: 70,
     },
-    { kind: "corail", count: 22, gap: 32, size: [0.8, 1.4], reach: 1.2 },
+    { kind: "corail", count: 14, gap: 32, size: [0.8, 1.4], reach: 1.2 },
+    { kind: "corne", count: 10, gap: 32, size: [0.8, 1.5], reach: 1.2 },
+    { kind: "rosace", count: 8, gap: 32, size: [0.8, 1.4], reach: 1.2 },
     { kind: "eventail", count: 16, gap: 30, size: [0.8, 1.3], reach: 1.2 },
     { kind: "herbier", count: 40, gap: 18, size: [0.8, 1.4], reach: 1.3 },
     { kind: "roche", count: 10, gap: 60, size: [0.7, 1.3], reach: 1.3 },
   ],
 };
+
+/**
+ * L'assise d'une espèce large (px) : posée au plus bas de ce cercle, jamais un bord en
+ * l'air sur une pente
+ */
+const FOOT: Record<string, number> = {
+  roche: 14,
+  piton: 18,
+  cheminee: 14,
+  cerveau: 8,
+  table: 3,
+  eponge: 6,
+  parasol: 4,
+  herbier: 5,
+  ruban: 4,
+  eventail: 3,
+  benitier: 10,
+};
+/** La place gardée autour d'une espèce (px, au plus) ; l'arche : ses deux pieds */
+const ROOM = 30;
+const ROOMS: Record<string, number> = { arche: 62 };
+
+/** La hauteur où poser un pied large de `r` en (u, v) */
+export function footing(
+  ground: DeepGround,
+  u: number,
+  v: number,
+  r: number
+): number {
+  let low = ground.floorAt(u, v);
+  for (let k = 0; r > 0 && k < 6; k++) {
+    const a = k * 1.0472;
+    low = Math.min(
+      low,
+      ground.floorAt(u + Math.cos(a) * r, v + Math.sin(a) * r)
+    );
+  }
+  return low;
+}
 
 /** Une balise lumineuse tous les tant de px le long des chemins, d'un côté puis l'autre */
 const BEACON_EVERY = 88;
@@ -211,7 +296,7 @@ class Taken {
 
 /** Les places gardées libres : les passages, les coffres, les places plates bâties */
 function reserved(u: number, v: number, zone: DeepZoneId): boolean {
-  for (const gate of DEEP_GATES) {
+  for (const gate of DEEP_LIFTS) {
     if (Math.hypot(u - gate.u, v - gate.v) < GATE_RADIUS + 34) {
       return true;
     }
@@ -243,7 +328,9 @@ export function deepScatter(
   const taken = new Taken();
   for (const [lot, zone] of DEEP_ZONES.entries()) {
     const dice = deepRandom(lot);
-    for (const one of SOWN[zone.id] ?? []) {
+    // (les plus larges d'abord : après les petits, elles ne trouvaient plus de place)
+    const sown = [...(SOWN[zone.id] ?? [])].sort((a, b) => b.gap - a.gap);
+    for (const one of sown) {
       const reach = zone.r * (one.reach ?? 1.05);
       let left = one.count;
       for (let tries = one.count * 14; tries > 0 && left > 0; tries--) {
@@ -266,12 +353,13 @@ export function deepScatter(
         ) {
           continue;
         }
-        taken.take(u, v, one.gap * 0.8);
+        taken.take(u, v, ROOMS[one.kind] ?? Math.min(ROOM, one.gap * 0.8));
         out.push({
           kind: one.kind,
+          zone: zone.id,
           u,
           v,
-          z: ground.floorAt(u, v),
+          z: footing(ground, u, v, (FOOT[one.kind] ?? 0) * scale),
           turn,
           scale,
           seed: Math.floor(dice() * 1e6),
@@ -286,7 +374,7 @@ export function deepScatter(
 
 function beacons(ground: DeepGround): DeepDecor[] {
   const out: DeepDecor[] = [];
-  for (const path of DEEP_PATHS) {
+  for (const [n, path] of DEEP_PATHS.entries()) {
     let side = 1;
     let left = BEACON_EVERY / 2;
     for (let k = 0; k + 1 < path.length; k++) {
@@ -304,7 +392,7 @@ function beacons(ground: DeepGround): DeepDecor[] {
           !DEEP_FLATS.some((f) => Math.hypot(u - f.u, v - f.v) < f.r * 0.9)
         ) {
           out.push({
-            kind: "balise",
+            kind: `balise-${PATH_MARKS[n]}`,
             u,
             v,
             z: ground.floorAt(u, v),

@@ -9,8 +9,8 @@ import {
 } from "@angular/core";
 import {
   DEEP_CHESTS,
-  DEEP_GATES,
   DEEP_SIZE,
+  shownLifts,
 } from "../../../engine/hub/deep/deep-layout";
 import { DEEP_PAGES } from "../../../engine/hub/deep/deep-lore";
 import {
@@ -115,7 +115,7 @@ export class DeepMapComponent {
     if (image) {
       ctx.drawImage(image, 0, 0, SIZE, SIZE);
     }
-    for (const gate of DEEP_GATES) {
+    for (const gate of shownLifts(zones)) {
       drawGate(ctx, gate.u * k, gate.v * k, 15);
     }
     ctx.font = '800 25px "Exo 2", sans-serif';

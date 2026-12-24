@@ -198,7 +198,60 @@ export const DEEP_PATHS: readonly (readonly DeepSpot[])[] = [
     [2640, 2020],
     [2430, 2200],
   ],
+  // de chaque zone à sa colonne de bulles : la sortie
+  [
+    [780, 2560],
+    [680, 2640],
+    [560, 2740],
+    [470, 2810],
+  ],
+  [
+    [820, 1150],
+    [700, 1080],
+    [580, 1010],
+    [470, 960],
+  ],
+  [
+    [1980, 740],
+    [1900, 760],
+    [1800, 690],
+    [1700, 480],
+  ],
+  [
+    [2880, 1420],
+    [3030, 1390],
+    [3130, 1270],
+    [3190, 1180],
+  ],
 ];
+/** Où mène un chemin : la couleur de ses balises (« bulles » : une sortie) */
+export type PathMark =
+  "coraux" | "algues" | "ruines" | "epaves" | "fosse" | "bulles" | "sable";
+export const PATH_MARKS: readonly PathMark[] = [
+  "coraux",
+  "algues",
+  "ruines",
+  "epaves",
+  "fosse",
+  "sable",
+  "sable",
+  "fosse",
+  "bulles",
+  "bulles",
+  "bulles",
+  "bulles",
+];
+export const PATH_MARKS_ALL = [...new Set(PATH_MARKS)];
+/** Leurs couleurs (claire, vive) : les balises, les planches du poteau du carrefour */
+export const MARK_TONES: Record<PathMark, readonly [string, string]> = {
+  coraux: ["#ff9ec0", "#ff6f91"],
+  algues: ["#b8f07a", "#6fc24a"],
+  ruines: ["#f4f1dc", "#9fc4e8"],
+  epaves: ["#ffb46b", "#e07a3a"],
+  fosse: ["#d3a8ff", "#9a6bff"],
+  bulles: ["#c8fbff", "#4fdcff"],
+  sable: ["#ffe9a8", "#ffc46b"],
+};
 /** La demi-largeur d'un chemin, et celle du couloir libre autour */
 export const PATH_HALF = 26;
 export const PATH_CLEAR = 95;
@@ -223,7 +276,7 @@ export const PASSAGE_HIGH = 46;
 
 /** Un passage entre la mer de l'île et le fond : remous en haut, bulles en bas */
 export interface DeepGate {
-  id: "coraux" | "algues" | "ruines" | "epaves";
+  id: "coraux" | "algues" | "ruines" | "epaves" | "village";
   zone: DeepZoneId;
   /** En mer (px de carte de l'île) */
   sea: { x: number; y: number };
@@ -271,6 +324,24 @@ export const DEEP_GATES: readonly DeepGate[] = [
     way: 310,
   },
 ];
+/**
+ * La colonne de bulles de Coquilleville : elle remonte à la mer des épaves, mais aucun
+ * remous n'y descend (le village reste caché) ; sur les cartes une fois trouvé
+ */
+export const VILLAGE_LIFT: DeepGate = {
+  id: "village",
+  zone: "village",
+  sea: DEEP_GATES[3].sea,
+  u: 3290,
+  v: 2965,
+  way: 290,
+};
+/** Toutes les colonnes de bulles, au fond : par là, on remonte */
+export const DEEP_LIFTS: readonly DeepGate[] = [...DEEP_GATES, VILLAGE_LIFT];
+/** Celles que montrent les cartes, d'après les zones vues */
+export function shownLifts(zones: ReadonlySet<string>): readonly DeepGate[] {
+  return zones.has("village") ? DEEP_LIFTS : DEEP_GATES;
+}
 /** Le rayon des remous (px) : le kart plonge en passant dedans */
 export const GATE_SEA_RADIUS = 34;
 /** Le rayon d'une colonne de bulles au fond : elle remonte le kart */

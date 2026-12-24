@@ -1,6 +1,6 @@
 import type { DiveFlow, DiveWater } from "../progression/dive";
 import {
-  DEEP_GATES,
+  DEEP_LIFTS,
   DEEP_PATHS,
   DEEP_SEED,
   DEEP_SIZE,
@@ -88,7 +88,9 @@ export const DEEP_FLATS: readonly DeepFlat[] = [
   // le galion et le sous-marin
   { u: 2780, v: 1310, r: 130, h: -274 },
   { u: 3060, v: 1560, r: 80, h: -276 },
-  ...DEEP_GATES.map((gate) => ({
+  // la cloche du scaphandrier, dans les algues
+  { u: 990, v: 1022, r: 62, h: -224 },
+  ...DEEP_LIFTS.map((gate) => ({
     u: gate.u,
     v: gate.v,
     r: 46,
@@ -185,6 +187,14 @@ export function deepRoof(u: number, v: number): number {
   );
 }
 
+/** Le cadre du passage et de sa roche (px) */
+const LID_BOX = {
+  u0: Math.min(...PASSAGE.map(([u]) => u)) - 100,
+  u1: Math.max(...PASSAGE.map(([u]) => u)) + 100,
+  v0: Math.min(...PASSAGE.map(([, v]) => v)) - 100,
+  v1: Math.max(...PASSAGE.map(([, v]) => v)) + 100,
+} as const;
+
 /**
  * La roche au-dessus du passage, par case de la grille : sa voûte et son dessus (la
  * muraille comme si rien n'y passait) ; null : pas sur le passage, ou à ciel ouvert
@@ -194,6 +204,10 @@ export function deepLid(
   u: number,
   v: number
 ): { roof: number; top: number } | null {
+  // (loin du passage : rien à chercher, à chaque pas de physique)
+  if (u < LID_BOX.u0 || u > LID_BOX.u1 || v < LID_BOX.v0 || v > LID_BOX.v1) {
+    return null;
+  }
   const mu = (Math.floor(u / DEEP_CELL) + 0.5) * DEEP_CELL;
   const mv = (Math.floor(v / DEEP_CELL) + 0.5) * DEEP_CELL;
   const way = toLine(PASSAGE, mu, mv);
@@ -288,7 +302,10 @@ export class DeepGround implements DiveWater {
   /** Le décor plein qui arrête un kart en (u, v) à la hauteur h (null : aucun) */
   hit(u: number, v: number, h: number): DeepSolid | null {
     const bin = this.bins.get(Math.floor(v / BIN) * 1000 + Math.floor(u / BIN));
-    for (const solid of bin ?? []) {
+    if (!bin) {
+      return null;
+    }
+    for (const solid of bin) {
       if (h >= solid.z1 || h + KART_HIGH <= solid.z0) {
         continue;
       }
@@ -332,6 +349,13 @@ export class DeepGround implements DiveWater {
    * chemins, au-dessus du sol ; aux colonnes de bulles, vers le haut
    */
   current(u: number, v: number, h: number, out: DiveFlow) {
+    // (sous la voûte du passage : pas de spirale, qui l'y plaquait sans retour ; l'eau
+    // l'en écarte même s'il garde le saut)
+    const roof = this.roofAt(u, v, h);
+    if (roof < Infinity) {
+      out.h -= smooth(roof - KART_HIGH - 9, roof - KART_HIGH - 1, h);
+      return;
+    }
     const fosse = deepZone("fosse");
     const ring = trenchAt(u, v);
     if (ring < 1.05) {
@@ -346,15 +370,15 @@ export class DeepGround implements DiveWater {
     const away = h - this.floorAt(u, v);
     if (away > 14) {
       for (const path of DEEP_PATHS) {
-        const way = pathWay(path, u, v);
-        if (way) {
+        const way = WAY;
+        if (pathWay(path, u, v, way)) {
           const pull = 0.22 * way.near * smooth(14, 40, away);
           out.x += way.x * pull;
           out.y += way.y * pull;
         }
       }
     }
-    for (const gate of DEEP_GATES) {
+    for (const gate of DEEP_LIFTS) {
       const d = Math.hypot(u - gate.u, v - gate.v);
       if (d < GATE_RADIUS * 1.6) {
         out.h += 0.5 * smooth(GATE_RADIUS * 1.6, GATE_RADIUS * 0.6, d);
@@ -363,12 +387,16 @@ export class DeepGround implements DiveWater {
   }
 }
 
+/** (réemployé à chaque pas : rien d'alloué) */
+const WAY = { x: 0, y: 0, near: 0 };
+
 /** La direction d'un chemin près de (u, v), et à quel point on est dessus */
 function pathWay(
   path: readonly (readonly [number, number])[],
   u: number,
-  v: number
-): { x: number; y: number; near: number } | null {
+  v: number,
+  out: { x: number; y: number; near: number }
+): boolean {
   const reach = 40;
   for (let k = 0; k + 1 < path.length; k++) {
     const [ax, ay] = path[k];
@@ -381,8 +409,11 @@ function pathWay(
     }
     const d = Math.abs((u - ax) * by - (v - ay) * bx) / long;
     if (d < reach) {
-      return { x: bx / long, y: by / long, near: 1 - d / reach };
+      out.x = bx / long;
+      out.y = by / long;
+      out.near = 1 - d / reach;
+      return true;
     }
   }
-  return null;
+  return false;
 }
