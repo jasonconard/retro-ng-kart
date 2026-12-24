@@ -1,0 +1,67 @@
+@use "../../../../styles/rr" as *;
+
+:host {
+  position: absolute;
+  z-index: 20;
+  left: 50%;
+  bottom: max(108px, calc(var(--safe-bottom) + 100px));
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.gauge {
+  display: grid;
+  gap: 5px;
+  width: 200px;
+  padding: 7px 12px 9px;
+  border: 2px solid #ff8a1f;
+  border-radius: 12px;
+  background: rgba(23, 19, 28, 0.86);
+  color: $rr-text;
+  font-family: $rr-font;
+  font-size: 12px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.bar {
+  height: 9px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.16);
+
+  i {
+    display: block;
+    height: 100%;
+    background: linear-gradient(90deg, #ff5a1f, #ffd35a);
+    transform-origin: left;
+    transition: transform 0.12s linear;
+  }
+}
+
+.soon {
+  border-color: #ffd35a;
+  color: #ffd35a;
+  animation: lava-soon 0.4s ease-in-out infinite alternate;
+}
+
+.rest {
+  border-color: rgba(156, 185, 209, 0.5);
+  opacity: 0.8;
+
+  i {
+    background: #9cb9d1;
+  }
+}
+
+@keyframes lava-soon {
+  to {
+    background: rgba(122, 32, 8, 0.92);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .soon {
+    animation: none;
+  }
+}

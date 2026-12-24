@@ -334,12 +334,16 @@ export const FR_HUD = {
   "hud.boss.titan.blue": "Cercle bleu : dégage, le geyser va le figer !",
   "hud.boss.titan.brittle": "Poing cassant : fonce dedans !",
   "hud.boss.titan.hard": "Trop dur ! Il faut un geyser dessous",
-  "hud.boss.titan.cracks": "Les fissures éclatent : reste entre deux branches !",
+  "hud.boss.titan.cracks":
+    "Les fissures éclatent : reste entre deux branches !",
   "hud.boss.titan.tide": "La lave monte : grimpe sur un tertre !",
-  "hud.boss.titan.rain": "Pluie de braises : évite les cercles, saute avec les dalles !",
+  "hud.boss.titan.rain":
+    "Pluie de braises : évite les cercles, saute avec les dalles !",
   "hud.boss.titan.high": "Retombe sur son poing gelé : le coup compte double !",
-  "hud.boss.titan.run": "Tout s'effondre : prends la corniche, à droite de la sortie !",
-  "hud.boss.titan.smash": "Il brise la moitié du chemin : passe de l'autre côté !",
+  "hud.boss.titan.run":
+    "Tout s'effondre : prends la corniche, à droite de la sortie !",
+  "hud.boss.titan.smash":
+    "Il brise la moitié du chemin : passe de l'autre côté !",
   "hud.boss.titan.last": "Son front est fendu : fonce, saute dessus !",
   "hud.boss.aigle.2": "Le vent se lève : abrite-toi derrière un rocher",
   "hud.boss.aigle.3": "La tempête : tout s'enchaîne, et il rase le sol",
@@ -361,6 +365,12 @@ export const FR_HUD = {
   "hud.shrink.eyebrow": "Rapetisser",
   "hud.shrink.waits":
     "Trop étroit pour regrandir ici : tu reprendras ta taille en sortant",
+  "hud.lava.eyebrow": "Roues d'obsidienne",
+  "hud.lava.gauge": "Lave",
+  "hud.lava.soon": "Vite, la terre ferme !",
+  "hud.lava.rest": "Les roues refroidissent",
+  "hud.lava.locked": "Il faudrait des roues d'obsidienne pour rouler là",
+  "hud.lava.off": "Près des courses de lave, elles ne portent pas",
   "hud.climb.eyebrow": "Paroi marquée",
   "hud.climb.locked": "Il faudrait des pneus à griffes pour grimper là",
   "hud.boss.ability.notice": "Nouvelle capacité",

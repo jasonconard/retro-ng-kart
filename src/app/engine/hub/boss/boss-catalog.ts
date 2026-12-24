@@ -274,7 +274,7 @@ export const BOSSES: readonly BossInfo[] = [
     ability: "obsidienne",
     place: "Cratère du Titan",
     phases: 4,
-    playerHp: 5,
+    playerHp: 7,
     defeat: "LE TITAN T'A EU",
     tagline:
       "Il dort dans son lac de lave, au pied du volcan. Ses poings sont durs comme la roche… sauf quand la vapeur les refroidit.",

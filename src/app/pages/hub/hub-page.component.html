@@ -230,6 +230,11 @@
   @if (hub.shrinkHud() && !showTouch() && !hub.raceHud()) {
     <app-shrink-button class="shrink-key" />
   }
+  @if (hub.obsidianHud(); as gauge) {
+    @if (!pauseOpen() && !hub.raceHud()) {
+      <app-lava-gauge [hud]="gauge" />
+    }
+  }
   @if (hub.aloft.round() && !pauseOpen()) {
     <app-aloft-hud />
   }

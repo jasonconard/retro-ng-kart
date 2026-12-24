@@ -468,6 +468,16 @@ import {
   TINY_TOP,
 } from "./progression/kart-shrink";
 import { LENT_SCALE } from "./progression/shrink";
+import { KartObsidian } from "./progression/kart-obsidian";
+import { type ObsidianHud, obsidianOff } from "./progression/obsidian";
+import {
+  LAVA_PASSAGES,
+  LAVA_TREASURE,
+  lavaBound,
+  lavaTreasureAt,
+} from "./progression/obsidian-places";
+import { ObsidianView } from "./progression/obsidian-view";
+import { LavaFindService } from "./progression/lava-find.service";
 import { ClimbView } from "./progression/climb-view";
 import { ClimbService } from "./progression/climb.service";
 import { CLIMB_WALLS } from "./progression/climb-places";
@@ -2504,6 +2514,8 @@ export class HubService implements HubDebugHost {
     this.kartClimb.dispose();
     this.nookView?.dispose();
     this.nookView = null;
+    this.obsidianView?.dispose();
+    this.obsidianView = null;
     this.tiny.hide();
     this.aerieView?.dispose();
     this.aerieView = null;
@@ -2906,6 +2918,12 @@ export class HubService implements HubDebugHost {
         NOOKS,
         (id) => this.nookFinds.has(id)
       );
+      this.obsidianView = new ObsidianView(
+        scene,
+        farScene,
+        far * LANDMARK_NEAR_REACH,
+        () => this.lavaFinds.has(LAVA_TREASURE.id)
+      );
       this.tiny.show(scene, farScene, far * LANDMARK_NEAR_REACH);
       this.aerieReach = far * LANDMARK_NEAR_REACH;
       const eagle = this.bossArenas.find((one) => one.id === "aigle");
@@ -3029,6 +3047,8 @@ export class HubService implements HubDebugHost {
     if (this.race) {
       this.aloft.leave();
       this.tiny.leave();
+      // (les roues d'obsidienne : sans effet en course, en arène, contre un boss)
+      this.obsidian.leave(this.terrain);
       // (in a race, an arena, a boss's: only if its course lends it, to all)
       this.floodArena(this.race);
       this.lendClaws(this.race);
@@ -3110,6 +3130,7 @@ export class HubService implements HubDebugHost {
     terrain.overlay = walls?.overlay ?? null;
     player.floats = this.mayFloat();
     this.racerService.ride = player.floats ? this.rideSea : null;
+    this.obsidianTick(player, terrain);
     this.applyActions(player, actions);
     this.seaDrift(player);
     // (at an anti-gravity wall's top: slid back down, along the edge, not perched)
@@ -3184,6 +3205,9 @@ export class HubService implements HubDebugHost {
         this.startShoreCarry(player, shore, now);
         return;
       }
+      if (lava) {
+        this.lavaHint(player);
+      }
       this.letGo(player);
       player.fallStart = now;
       player.respawned = false;
@@ -3239,6 +3263,10 @@ export class HubService implements HubDebugHost {
       this.ticks % SAFE_TICKS === 0 &&
       !player.airborne &&
       this.wade === 0 &&
+      // (ni sur la lave, ni sur l'îlot du Titan : on n'en sortirait plus)
+      !this.obsidian.wheels.on &&
+      !terrain.onLava(player.prevX, player.prevY) &&
+      !lavaBound(player.x, player.y) &&
       terrain.ground(player.x, player.y) > 0.5;
     // (on a bridge, in a tunnel between two bridges or at its mouths: on a passage
     // through a rock in the water, Valhalla's, its axis abreast of the kart, at its
@@ -3889,6 +3917,89 @@ export class HubService implements HubDebugHost {
         this.shrinkHud.set(hud);
       }
     }
+  }
+
+  /** Les roues d'obsidienne (progression/obsidian.ts) : la lave porte le kart un moment */
+  private readonly obsidian = new KartObsidian();
+  /** Leur jauge (null : pleine, ou pas acquises) */
+  readonly obsidianHud = signal<ObsidianHud | null>(null);
+  private readonly lavaFinds = inject(LavaFindService);
+  private obsidianView: ObsidianView | null = null;
+  private debugObsidian = false;
+
+  /** `hubDebug.obsidienne("gue")` : devant un passage ; `false` : selon la partie */
+  private readonly installObsidian = addHubDebug(
+    "obsidienne",
+    async (where: string | boolean = true) => {
+      this.debugObsidian = where !== false;
+      const passage = LAVA_PASSAGES.find((one) => one.id === where);
+      if (passage) {
+        const [x, y] = passage.from;
+        const [tx, ty] = passage.path[0];
+        const way = (Math.atan2(tx - x, ty - y) * 180) / Math.PI;
+        await this.teleport(x, y, (way + 360) % 360, true);
+      }
+      return this.debugObsidian
+        ? `roues d'obsidienne : essai ; passages : ${LAVA_PASSAGES.map((one) => one.id).join(", ")}`
+        : "roues d'obsidienne : selon la partie";
+    }
+  );
+
+  /** La capacité, en balade : ni course, ni combat, ni défi, ni grand fond */
+  private mayBurn(): boolean {
+    return (
+      !this.race &&
+      (this.debugObsidian || this.abilities.has("obsidienne")) &&
+      this.challengeMarks === null &&
+      !this.deep?.active
+    );
+  }
+
+  /** Avant la conduite de ce pas : la lave le porte, ou non */
+  private obsidianTick(player: Racer, terrain: TunnelTerrain) {
+    const event = this.obsidian.tick(player, terrain, this.mayBurn());
+    if (event === "on") {
+      this.playGame("kart-lave");
+    } else if (event === "soon") {
+      this.playGame("kart-lave-fin");
+    }
+    if (event || this.ticks % 6 === 0) {
+      const hud = this.obsidian.hud(this.mayBurn());
+      const last = this.obsidianHud();
+      if (
+        hud?.gauge !== last?.gauge ||
+        hud?.on !== last?.on ||
+        hud?.soon !== last?.soon
+      ) {
+        this.obsidianHud.set(hud);
+      }
+    }
+    const found = player.airborne ? null : lavaTreasureAt(player.x, player.y);
+    if (found && this.lavaFinds.claim(found.id)) {
+      if (!this.silent) {
+        this.audio.synth((ctx, out) => playIsletSound(ctx, out, "chest"));
+      }
+      this.onClimbTreasure?.(found.name, found.coins);
+    }
+  }
+
+  /** Tombé dans la lave en balade : ce qu'il lui manquait */
+  private lavaHint(player: Racer) {
+    if (this.challengeMarks !== null) {
+      return;
+    }
+    const known = this.debugObsidian || this.abilities.has("obsidienne");
+    const off = obsidianOff(player.x, player.y);
+    // (la jauge vidée : elle vient de le dire)
+    if (known && !off) {
+      return;
+    }
+    this.notices.push({
+      kind: "hint",
+      eyebrow: this.i18n.t("hud.lava.eyebrow"),
+      name: this.i18n.t(known ? "hud.lava.off" : "hud.lava.locked"),
+      waiting: this.i18n.t("hud.lava.eyebrow"),
+    });
   }
 
   /** Ses passages (progression/nooks.ts) : terriers, trous de souris, tuyaux */
@@ -4821,6 +4932,7 @@ export class HubService implements HubDebugHost {
     this.foldSail(player);
     this.shrinking.reset(player);
     this.kartClimb.reset();
+    this.obsidian.leave(this.terrain);
     // (the Dragon's Descent on: over, nothing to tell; the village's round too)
     this.aloft.stop();
     this.tiny.stop();
@@ -6051,6 +6163,11 @@ export class HubService implements HubDebugHost {
         this.camera.position.x,
         -this.camera.position.y
       );
+      this.obsidianView?.render(
+        Math.min(0.1, delta / 1000),
+        this.camera.position.x,
+        -this.camera.position.y
+      );
       this.tiny.render(
         Math.min(0.1, delta / 1000),
         this.camera.position.x,
@@ -6162,6 +6279,7 @@ export class HubService implements HubDebugHost {
         float: this.floatShown,
         sail: this.glider.show(player, this.paused ? 0 : delta),
         claws: this.kartClimb.animate(player, this.mayClimb(), delta),
+        obsidian: this.obsidian.animate(this.mayBurn(), delta),
         pitch: this.tilt.pitch,
         // (banked in its turns under the sail)
         roll: this.tilt.roll + glideRoll(this.lean, this.glider.shown),
@@ -7161,6 +7279,9 @@ export class HubService implements HubDebugHost {
     }
     if (this.shrinking.shrink.active) {
       flags |= KART_FLAGS.small;
+    }
+    if (this.obsidian.wheels.on) {
+      flags |= KART_FLAGS.lava;
     }
     // (on a marked wall: where it is on the map, the others lay it on it)
     const climbing = this.kartClimb.on;

@@ -9,7 +9,7 @@ const AVERAGE: TitanPlayer = {
   dodge: 0.72,
   lure: 0.6,
 };
-const HEARTS = 5;
+const HEARTS = 7;
 const seeds = (count: number) => Array.from({ length: count }, (_, k) => k + 1);
 const middle = (list: number[]) =>
   [...list].sort((a, b) => a - b)[list.length >> 1];
@@ -18,7 +18,7 @@ describe("un combat entier contre le Titan de lave, sans aucun objet", () => {
   const fights = (player: TitanPlayer, count = 40) =>
     seeds(count).map((seed) => simulateTitan(seed * 31, player));
 
-  it("un joueur correct le bat avec ses cinq cœurs, le plus souvent, en 200cc", () => {
+  it("un joueur correct le bat avec ses sept cœurs, le plus souvent, en 200cc", () => {
     const all = fights(AVERAGE);
     for (const one of all) {
       expect(one.won).toBe(true);

@@ -179,6 +179,8 @@ describe("le combat du Titan de lave (hub-boss.ts), le vrai kart, en 200cc", () 
   it("entier : un pilote correct le finit, du premier poing au saut sur son front", () => {
     const times: number[] = [];
     let kept = 0;
+    const lost: number[] = [];
+    const info = bossInfo("titan-lave")!;
     for (const seed of [4, 11, 23, 37, 52, 61]) {
       const game = start(seed);
       const { fight, foe, step } = game;
@@ -197,13 +199,17 @@ describe("le combat du Titan de lave (hub-boss.ts), le vrai kart, en 200cc", () 
         expect.arrayContaining(["fist", "tide", "break", "chase", "leap"])
       );
       times.push((now - from) / 1000);
-      kept += game.hearts < 5 ? 1 : 0;
+      kept += game.hearts < info.playerHp! ? 1 : 0;
+      lost.push(game.hearts);
     }
     times.sort((a, b) => a - b);
     expect(times[3]).toBeGreaterThan(100);
     expect(times[3]).toBeLessThan(330);
-    // (avec ses cinq cœurs, il gagne le plus souvent)
-    expect(kept).toBeGreaterThanOrEqual(3);
+    // (avec ses sept cœurs, il gagne le plus souvent)
+    expect(
+      kept,
+      `cœurs perdus ${lost}, ${times.map(Math.round)} s`
+    ).toBeGreaterThanOrEqual(4);
   }, 60_000);
 
   it("planté là où il commence : perdu, le Titan intact", () => {

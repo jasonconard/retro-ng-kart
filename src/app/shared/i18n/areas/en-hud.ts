@@ -333,7 +333,8 @@ export const EN_HUD: Record<keyof typeof FR_HUD, string> = {
   "hud.boss.titan.tide": "The lava is rising: climb onto a mound!",
   "hud.boss.titan.rain": "Ember rain: avoid the circles, jump with the slabs!",
   "hud.boss.titan.high": "Land on his frozen fist: it counts double!",
-  "hud.boss.titan.run": "It's all collapsing: take the ledge, right of the way out!",
+  "hud.boss.titan.run":
+    "It's all collapsing: take the ledge, right of the way out!",
   "hud.boss.titan.smash": "He's smashing half the path: switch sides!",
   "hud.boss.titan.last": "His brow is cracked: go, jump onto it!",
   "hud.boss.aigle.2": "The wind rises: take cover behind a rock",
@@ -356,6 +357,12 @@ export const EN_HUD: Record<keyof typeof FR_HUD, string> = {
   "hud.shrink.eyebrow": "Shrinking",
   "hud.shrink.waits":
     "Too tight to grow back here: you will as soon as you are out",
+  "hud.lava.eyebrow": "Obsidian wheels",
+  "hud.lava.gauge": "Lava",
+  "hud.lava.soon": "Quick, solid ground!",
+  "hud.lava.rest": "The wheels are cooling down",
+  "hud.lava.locked": "You would need obsidian wheels to drive there",
+  "hud.lava.off": "Near the lava races, they carry nothing",
   "hud.climb.eyebrow": "Marked wall",
   "hud.climb.locked": "You would need claw tyres to climb here",
   "hud.boss.ability.notice": "New ability",

@@ -14,7 +14,6 @@ import {
   FOOT,
   GEYSERS,
   LAKE_DEPTH,
-  LEDGE_FROM,
   LEDGE_LONG,
   LEDGE_MIDDLE,
   MOUNDS,
@@ -51,8 +50,8 @@ import {
  * Distances en px comptées depuis le milieu de l'arène (titan-crater.ts), temps en ms.
  */
 
-export const TITAN_HP = 13;
-export const TITAN_NOTCHES: readonly number[] = [9 / 13, 5 / 13, 1 / 13];
+export const TITAN_HP = 16;
+export const TITAN_NOTCHES: readonly number[] = [11 / 16, 6 / 16, 1 / 16];
 
 /** Où il se tient, d'où ses poings partent (de chaque côté) */
 export const TITAN_AT: Point = { x: 0, y: -238 };
@@ -1417,6 +1416,3 @@ export class TitanLave implements BossFoe {
     }
   }
 }
-
-/** Le niveau et l'angle où la corniche commence, pour la vue */
-export const LEDGE_DOOR = { from: LEDGE_FROM, to: 48 } as const;

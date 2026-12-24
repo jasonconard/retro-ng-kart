@@ -18,6 +18,7 @@ import { DriverService } from "../services/driver.service";
 import { RacerService } from "../services/racer.service";
 import { AbilityService } from "./progression/ability.service";
 import { fromNook, NOOKS } from "./progression/nooks";
+import { OBSIDIAN_TIME } from "./progression/obsidian";
 import { SHRINK_PACE, SHRINK_SCALE } from "./progression/shrink";
 import type { HubAloft } from "./aloft/hub-aloft";
 import { HubService } from "./hub.service";
@@ -49,6 +50,7 @@ interface Inside {
   letGo(player: Racer): void;
   shrinkTick(player: Racer): void;
   tinyRaceTick(race: object): void;
+  obsidianTick(player: Racer, terrain: object): void;
 }
 
 const kart = (o: object = {}) =>
@@ -470,5 +472,61 @@ describe("HubService : les passages du kart rapetissé", () => {
     expect(player.size).toBe(1);
     inside.player = null;
     inside.nookView = null;
+  });
+});
+
+describe("HubService : les roues d'obsidienne", () => {
+  let hub: HubService;
+  let inside: Inside;
+  let terrain: { crust: boolean; onLava: () => boolean };
+  const player = () =>
+    // (la vallée des forges, hors des domaines de course)
+    (inside.player = kart({ x: 25_365, y: 7155, airborne: false }));
+  const ticks = (one: Racer, n: number) => {
+    for (let k = 0; k < n; k++) {
+      inside.obsidianTick(one, terrain);
+      (hub as unknown as { ticks: number }).ticks++;
+    }
+  };
+
+  beforeEach(() => {
+    localStorage.clear();
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: AudioService,
+          useValue: { playFile: () => undefined, synth: () => undefined },
+        },
+      ],
+    });
+    hub = TestBed.inject(HubService);
+    inside = hub as unknown as Inside;
+    terrain = { crust: false, onLava: () => true };
+  });
+
+  it("la lave ne porte qu'avec la capacité, le temps de la jauge", () => {
+    const one = player();
+    ticks(one, 10);
+    expect([terrain.crust, hub.obsidianHud()]).toEqual([false, null]);
+    TestBed.inject(AbilityService).grant("obsidienne");
+    ticks(one, 12);
+    expect(terrain.crust).toBe(true);
+    expect(hub.obsidianHud()?.on).toBe(true);
+    ticks(one, OBSIDIAN_TIME);
+    expect(terrain.crust).toBe(false);
+    expect(hub.obsidianHud()).toMatchObject({ gauge: 0, on: false });
+  });
+
+  it("jamais en course, ni dans le domaine de Lava Works ; emmené ailleurs, plus rien", () => {
+    TestBed.inject(AbilityService).grant("obsidienne");
+    const one = player();
+    inside.race = { racers: [], course: { id: "lava-works" } };
+    ticks(one, 3);
+    expect(terrain.crust).toBe(false);
+    inside.race = null;
+    one.x = 23_600;
+    one.y = 5600;
+    ticks(one, 3);
+    expect(terrain.crust).toBe(false);
   });
 });
