@@ -32,6 +32,8 @@ export interface BossPrey {
    */
   heading?: number;
   turn?: number;
+  /** Its height on the map (px: up a marked wall, on the eagle's nest) */
+  h?: number;
 }
 
 /** The blows of a boss's step on the kart (each boss adds its own events) */
@@ -57,7 +59,12 @@ export interface BossEvents {
 }
 
 /** Where an object aimed at a boss goes: its middle, its height (px), its size */
-export type BossTarget = Point & { z: number; radius: number };
+export type BossTarget = Point & {
+  z: number;
+  radius: number;
+  /** The ground `z` counts from (px on the map); none: the island's under it */
+  floor?: number;
+};
 
 /**
  * A boss's marks on the arena's radar: its body (null: out of sight), its warning, its
@@ -132,7 +139,7 @@ export interface BossFoe {
   /** It can be hurt now: the HUD's « Touchable » sight over its target */
   weak(now: number): boolean;
   /** Where its help bubble shows (over its head), null: none */
-  anchor(): (Point & { z: number }) | null;
+  anchor(): (Point & { z: number; floor?: number }) | null;
   /** Its help bubble's text now (« Bâton levé : il va frapper en arc ! »), null: none */
   bubble(now: number): string | null;
   /** Its marks on the radar now */

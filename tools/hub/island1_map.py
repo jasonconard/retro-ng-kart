@@ -4154,7 +4154,8 @@ def export(data, out_dir, holes=()):
                                            if wukong_grove else {},
                                            trail_half=TRAIL_HALF, grove_seed=SEED + 9101,
                                            lantern_seed=SEED + 9103,
-                                           glade_seed=SEED + 9700)
+                                           glade_seed=SEED + 9700,
+                                           aerie_seed=SEED + 16000)
     # (the grove's paper lanterns warming its clearing, its shrine and its trail at
     # night: a box of its own on the glow map, below the others; the map made again)
     if wukong_grove and not fin.get("grove_lit"):

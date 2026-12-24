@@ -3513,6 +3513,16 @@ levels and clears it (`place_dragon_terrace`, once the pillars' land is raised),
 `dress` (SEED + 15000): sandstone stumps, tallest facing the way in, pines, boulders and paper lanterns (`bamboogrove`
 POST), open toward the road (`GATE`). check_island.py `check`.
 
+### The Eagle's aerie (`eagle_aerie.py`)
+
+The mountains' boss arena (« L'Aigle des cimes », the notebook's « montagne » zone): a disc
+of the peaks at (21360, 3440), radius 240 px, chosen by hand (no road, no trail within 90 px
+of its floor). boss_arenas.py levels and clears it (after the other three), then `dress`
+(SEED + 16000): boulders, rocks and pines round it, open to the south (`GATE`), where `ramp` lays a gentle
+way up from the trail (the peaks' slopes round it are too steep for a kart). island.json's `bosses` gives its floor's height (`floor`): the rocks, the perches and
+the nest's spire standing on it are the game's own (src/app/engine/hub/boss/aerie.ts), not
+props. check_island.py `check`.
+
 ### Wukong's bamboo grove (`bamboo_grove.py`)
 
 The second boss's arena (« Wukong », the notebook's « sakura » zone): a round clearing

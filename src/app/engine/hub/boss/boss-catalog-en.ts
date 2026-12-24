@@ -54,6 +54,15 @@ const FIGHTS_EN: Readonly<Record<string, FightTexts>> = {
     noticeTitle: "A dragon rumbles in the clouds…",
     tip: "Left and right switch rails, the jump clears gaps and low tail sweeps. Only shots from the rail facing its throat hurt it. A rocket sends back the pearls rolling at you; the gong, charged by holding the button, hits from anywhere and counts double!",
   },
+  aigle: {
+    defeat: "THE EAGLE GOT YOU",
+    tagline:
+      "Ruler of the summits. It dives, raises the wind… and retreats to its nest.",
+    boxes: "mostly missiles, exploding rocks",
+    weakness: "sitting on its perch",
+    noticeTitle: "A shadow sweeps over the peaks…",
+    tip: "Keep a missile for when it lands. Its shadow freezes: move away. The wind rises: get behind a rock! On the way up, change lanes as soon as a stone is announced, then ram it in its nest.",
+  },
   "prelude-range": {
     defeat: "THE CANNON GOT YOU",
     tagline:

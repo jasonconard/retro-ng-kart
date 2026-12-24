@@ -9,6 +9,7 @@ import { ProgressionService } from "../../engine/hub/progression/progression.ser
 import { AbilityService } from "../../engine/hub/progression/ability.service";
 import { IsletService } from "../../engine/hub/islets/islet.service";
 import { DeepService } from "../../engine/hub/deep/deep.service";
+import { ClimbService } from "../../engine/hub/progression/climb.service";
 import type { AbilityId } from "../../engine/hub/progression/abilities";
 import { WeaponSchoolService } from "../../engine/hub/school/weapon-school.service";
 import { BossService } from "../../engine/hub/boss/boss.service";
@@ -38,6 +39,7 @@ export class SaveService {
   private readonly vehicles = inject(VehicleStoreService);
   private readonly islets = inject(IsletService);
   private readonly deep = inject(DeepService);
+  private readonly climbs = inject(ClimbService);
   private readonly school = inject(WeaponSchoolService);
   private readonly bosses = inject(BossService);
   private readonly prelude = inject(PreludeService);
@@ -67,6 +69,8 @@ export class SaveService {
       islets: this.islets.found(),
       // (le grand fond : ses zones, ses coffres, ses pages, la Ronde des perles)
       deep: this.deep.found(),
+      // (les trésors en haut des parois marquées)
+      climbs: this.climbs.found(),
       // (étape 3 : les permis d'armes donnés d'ailleurs, le prélude ; les médailles
       // des examens sont dans `challenges`)
       school: this.school.snapshot(),
@@ -138,6 +142,9 @@ export class SaveService {
       if (save["deep"]) {
         this.deep.import(save["deep"]);
       }
+      if (save["climbs"]) {
+        this.climbs.import(save["climbs"]);
+      }
       if (save["school"]) {
         this.school.import(save["school"]);
       }
@@ -167,6 +174,7 @@ export class SaveService {
       this.abilities.reset();
       this.islets.reset();
       this.deep.reset();
+      this.climbs.reset();
       this.school.reset();
       this.bosses.reset();
       // (a new game: the prelude again, the kart in its basin)

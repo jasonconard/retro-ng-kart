@@ -2,6 +2,7 @@ import {
   CanvasTexture,
   Color,
   LinearFilter,
+  Object3D,
   PerspectiveCamera,
   Scene,
   Sprite,
@@ -191,7 +192,14 @@ export class HubRemoteKarts {
     /** The scene's drift smoke and sparks (none yet: no smoke) */
     private readonly driftFx?: () => DriftFx | null,
     /** Un kart en (x, y) est sur l'eau : le sien est amphibie, ses bouées sorties */
-    private readonly afloat?: (x: number, y: number) => boolean
+    private readonly afloat?: (x: number, y: number) => boolean,
+    /** A kart climbing at (x, y, z): its object laid on the marked wall there */
+    private readonly onWall?: (
+      obj: Object3D,
+      x: number,
+      y: number,
+      z: number
+    ) => void
   ) {
     this.own = new Sprite();
     this.own.visible = false;
@@ -335,8 +343,13 @@ export class HubRemoteKarts {
           fx: this.driftFx?.() ?? undefined,
           float: this.afloat?.(at.x, at.y) ? 1 : 0,
           sail: (at.flags & KART_FLAGS.glide) === 0 ? 0 : 1,
+          claws: (at.flags & KART_FLAGS.climb) === 0 ? 0 : 1,
         }
       );
+      // (up a marked wall: laid on it, as the player's own)
+      if (at.flags & KART_FLAGS.climb) {
+        this.onWall?.(obj, at.x, at.y, at.z);
+      }
       // The label: over the kart, never too small, not drawn far away
       const distance = camera.position.distanceTo(obj.position);
       if (distance < LABEL_FAR) {

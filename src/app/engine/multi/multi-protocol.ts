@@ -151,6 +151,8 @@ export const KART_FLAGS = {
   flip: 16,
   /** Its glider's sail open (hub/progression/glider.ts) */
   glide: 32,
+  /** On a marked wall, its claw tyres out (hub/progression/climber.ts) */
+  climb: 128,
 } as const;
 
 /**

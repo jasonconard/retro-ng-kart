@@ -1,0 +1,197 @@
+import { Object3D, PerspectiveCamera, Scene, Vector3 } from "three";
+import type { Actions } from "../../ai/ai-driver";
+import { MoveAction, Racer } from "../../models/racer";
+import { CLIMB_WALLS } from "./climb-places";
+import { ClimbRig, layOnWall } from "./climb-rig";
+import { ClimbView } from "./climb-view";
+import {
+  CLAW_REACH,
+  Climber,
+  ClimbEvent,
+  ClimbWall,
+  Crag,
+  CragGround,
+  wallAxes,
+  wallTop,
+} from "./climber";
+
+/** Les griffes sortent (rentrent) en ce temps (ms) */
+const CLAWS_TIME = 220;
+/** La clé des rochers de l'île dans `crags` ; celle d'une arène de boss */
+const ISLAND = "island";
+const ARENA = "arena";
+
+const wallCrags = (walls: readonly ClimbWall[]): Crag[] =>
+  walls.map((wall) => ({ kind: "wall", wall }));
+
+/**
+ * Le grimpeur branché sur l'île (HubService n'a que des appels d'une ligne) : les parois
+ * et leurs rochers, le kart du joueur dessus (climber.ts), sa pose et sa caméra
+ * (climb-rig.ts), le dessin des parois (climb-view.ts), les griffes de ses roues.
+ */
+export class KartClimb {
+  readonly crags = new CragGround();
+  readonly climber: Climber;
+  readonly rig = new ClimbRig();
+  view: ClimbView | null = null;
+  /** Ses griffes sorties (0..1), pour le dessin */
+  claws = 0;
+  private walls: readonly ClimbWall[];
+  private jumpHeld = false;
+  private readonly spot = new Vector3();
+
+  constructor(island: readonly ClimbWall[] = CLIMB_WALLS) {
+    this.walls = island;
+    this.climber = new Climber(this.walls);
+    this.crags.set(ISLAND, wallCrags(island));
+  }
+
+  get on(): boolean {
+    return this.climber.on;
+  }
+
+  /** Le repaire d'un boss : ses parois et ses rochers, en plus de ceux de l'île */
+  setArena(walls: readonly ClimbWall[], crags: readonly Crag[]) {
+    this.climber.walls = [...this.walls, ...walls];
+    this.crags.set(ARENA, [...wallCrags(walls), ...crags]);
+  }
+
+  show(
+    scene: Scene,
+    farScene: Scene,
+    reach: number,
+    found: (id: string) => boolean
+  ) {
+    this.view?.dispose();
+    this.view = new ClimbView(
+      scene,
+      farScene,
+      reach,
+      this.climber.walls,
+      found
+    );
+  }
+
+  /**
+   * Avant la conduite de toujours (HubService.applyActions) : vrai, le kart est sur une
+   * paroi, ou vient de la quitter, et ce pas est fait. `max` : sa vitesse de pointe
+   */
+  drive(
+    racer: Racer,
+    actions: Actions,
+    more: {
+      may: boolean;
+      hit: boolean;
+      max: number;
+      ground: (x: number, y: number) => number;
+    },
+    tell: (event: ClimbEvent) => void
+  ): boolean {
+    const held = !!actions[MoveAction.jump];
+    const event = this.climber.tick(
+      racer,
+      {
+        forward: !!actions[MoveAction.go_forward],
+        back: !!actions[MoveAction.go_backward],
+        left: !!actions[MoveAction.turn_left],
+        right: !!actions[MoveAction.turn_right],
+        jump: held && !this.jumpHeld,
+        may: more.may,
+        hit: more.hit,
+      },
+      more.ground
+    );
+    this.jumpHeld = held;
+    if (event) {
+      tell(event);
+    }
+    if (this.climber.on) {
+      racer.jumpHeld = held;
+      // (son moteur monte dans les tours : une côte raide)
+      racer.accelerationLevel = more.max * 0.6 * Math.abs(racer.speed);
+      return true;
+    }
+    if (event && event !== "refused") {
+      racer.jumpHeld = held;
+      racer.accelerationLevel = more.max * this.climber.pace;
+      return true;
+    }
+    return false;
+  }
+
+  /** Poussé sur la carte (une bourrasque) : le long de la paroi. Faux : il n'y est pas */
+  push(dx: number, dy: number): boolean {
+    const climb = this.climber.climb;
+    if (!climb) {
+      return false;
+    }
+    const { lx, ly } = wallAxes(climb.wall);
+    climb.push += dx * lx + dy * ly;
+    return true;
+  }
+
+  /** Une image : ses griffes, près d'une paroi */
+  animate(racer: Racer, may: boolean, delta: number): number {
+    const near =
+      this.on ||
+      (may && this.climber.near(racer.x, racer.y, CLAW_REACH) !== null);
+    this.claws = Math.min(
+      1,
+      Math.max(0, this.claws + ((near ? 1 : -1) * delta) / CLAWS_TIME)
+    );
+    return this.claws;
+  }
+
+  /** Après la pose à plat du kart et de sa caméra (HubService.renderPlayer) */
+  pose(
+    obj: Object3D,
+    camera: PerspectiveCamera,
+    target: Vector3,
+    kart: { x: number; y: number; h: number; rotation: number },
+    ground: number,
+    delta: number,
+    first: boolean
+  ) {
+    this.rig.place(
+      this.climber.last,
+      this.on,
+      obj,
+      camera,
+      target,
+      kart,
+      ground,
+      delta,
+      first
+    );
+  }
+
+  /** Le kart d'un autre joueur, sur la paroi en (x, y, z) */
+  layRemote(obj: Object3D, x: number, y: number, z: number) {
+    const wall = this.climber.near(x, y, 14);
+    if (wall && z < wallTop(wall) + 6) {
+      layOnWall(obj, wall, { x, y, h: z }, 1, z - 9, this.spot);
+    }
+  }
+
+  /** Une caméra derrière un rocher ramenée devant : (x, y) monde, y au nord */
+  keepCamera(
+    kart: { x: number; y: number; h: number },
+    at: { x: number; y: number }
+  ) {
+    const k = this.crags.clear(kart.x, kart.y, kart.h, at.x, -at.y);
+    if (k < 1) {
+      at.x = kart.x + (at.x - kart.x) * k;
+      at.y = -kart.y + (at.y + kart.y) * k;
+    }
+  }
+
+  reset() {
+    this.climber.reset();
+    this.rig.reset();
+  }
+
+  dispose() {
+    this.view?.dispose();
+    this.view = null;
+  }
+}

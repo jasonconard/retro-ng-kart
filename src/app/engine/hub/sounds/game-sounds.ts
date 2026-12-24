@@ -95,6 +95,21 @@ export const GAME_SOUNDS = {
   "dragon-eclat": 0.28,
   "dragon-prise": 0.26,
   "dragon-nuage": 0.18,
+  // Les pneus à griffes (progression/climber.ts) : à valider à l'oreille
+  "sol-griffes": 0.2,
+  "kart-griffes": 0.32,
+  // L'Aigle des cimes (boss/aigle.ts) : à valider à l'oreille
+  "aigle-cri": 0.45,
+  "aigle-ailes": 0.35,
+  "aigle-ombre": 0.38,
+  "aigle-pique": 0.4,
+  "aigle-serres": 0.5,
+  "aigle-pose": 0.42,
+  "aigle-rafale": 0.45,
+  "aigle-souffle": 0.38,
+  "aigle-blesse": 0.45,
+  "aigle-meurt": 0.5,
+  "aigle-pierres": 0.4,
 } satisfies Record<string, number | null>;
 
 export type GameSoundId = keyof typeof GAME_SOUNDS;

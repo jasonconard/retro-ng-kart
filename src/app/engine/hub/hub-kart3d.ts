@@ -189,6 +189,8 @@ export class HubKart3d {
       float?: number;
       /** The glider's sail (0 folded … 1 open) */
       sail?: number;
+      /** The climber's claws on its wheels (0 drawn in … 1 out) */
+      claws?: number;
       /** Tilted on a wave (rad): nose up, its left side up */
       pitch?: number;
       roll?: number;
@@ -222,6 +224,7 @@ export class HubKart3d {
         arm: more.arm ?? 0,
         float: more.float ?? 0,
         sail: more.sail ?? 0,
+        claws: more.claws ?? 0,
       },
       more.fx,
       more.far

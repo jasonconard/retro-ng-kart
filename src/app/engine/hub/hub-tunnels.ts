@@ -189,6 +189,9 @@ export function propGround(island: Island, prop: IslandProp): number {
 /** The islets' ground's speed factor (sand, moss, old planks) */
 const ISLET_GROUND = 0.95;
 
+/** A rock's top's speed factor (hard, flat) */
+const CRAG_GROUND = 0.95;
+
 /** A flood this high over the ground (px) is as deep as the island's deep water */
 const FLOOD_FULL = 4;
 
@@ -220,6 +223,12 @@ export class TunnelTerrain implements TerrainProvider {
    * of the island's there, the platforms on them over it
    */
   islets: IsletGround | null = null;
+  /**
+   * The rocks standing on the island whose tops are driven (the marked walls', the
+   * eagle's: progression/climber.ts), null: none. A ground of their own over the
+   * island's, whatever the height asked at: their sides are cliffs
+   */
+  crags: { at(x: number, y: number): number } | null = null;
   /** The `open` tunnels: their floor for any kart in their band */
   private readonly open: readonly IslandTunnel[];
   /**
@@ -275,7 +284,16 @@ export class TunnelTerrain implements TerrainProvider {
 
   /** The island's ground, or an islet's over the sea */
   private groundHeight(x: number, y: number): number {
+    const crag = this.cragTop(x, y);
+    if (!Number.isNaN(crag)) {
+      return crag;
+    }
     return this.islet(x, y)?.h ?? this.island.groundHeight(x, y);
+  }
+
+  /** The top of the rock (`crags`) at (x, y), NaN: none */
+  private cragTop(x: number, y: number): number {
+    return this.crags?.at(x, y) ?? Number.NaN;
   }
 
   /** On the overlay's ground at (x, y), at the height attended (a climbing lane's) */
@@ -615,6 +633,7 @@ export class TunnelTerrain implements TerrainProvider {
       !this.overlaid(x, y) &&
       !this.within(x, y) &&
       !this.islet(x, y) &&
+      Number.isNaN(this.cragTop(x, y)) &&
       this.platformGround(x, y) === this.island.ground(x, y) &&
       this.island.passOver(x, y, h)
     );
@@ -709,6 +728,9 @@ export class TunnelTerrain implements TerrainProvider {
    * island's
    */
   private platformGround(x: number, y: number): number {
+    if (!Number.isNaN(this.cragTop(x, y))) {
+      return CRAG_GROUND;
+    }
     const platforms = this.platforms;
     if (!platforms) {
       return this.island.ground(x, y);
@@ -744,6 +766,7 @@ export class TunnelTerrain implements TerrainProvider {
       this.within(x, y) !== null ||
       this.overlaid(x, y) ||
       this.perched(x, y) !== null ||
+      !Number.isNaN(this.cragTop(x, y)) ||
       this.islet(x, y) !== null
     );
   }
