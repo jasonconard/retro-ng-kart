@@ -157,6 +157,8 @@ export const KART_FLAGS = {
   climb: 128,
   /** Its wheels of obsidian, black and aglow (hub/progression/obsidian.ts) */
   lava: 256,
+  /** Its spectral lantern hung out, lit (hub/progression/spectral.ts) */
+  lantern: 512,
 } as const;
 
 /**

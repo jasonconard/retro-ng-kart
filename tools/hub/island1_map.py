@@ -77,6 +77,7 @@ from crystal_waste import carve_crystal_waste, place_crystal_waste_props
 from desert_sites import place_desert_sites
 from boss_arenas import place_boss_arenas, place_dragon_terrace
 import frost_arena
+import ghost_beach
 import kraken_cove
 import titan_crater
 import wind_canyon
@@ -4594,6 +4595,16 @@ def export(data, out_dir, holes=()):
         road_halves.append(half)
         road_styles.append(style)
         house_ways.append(pts)
+    # La Grève aux Fantômes (ghost_beach.py : l'arène du Capitaine fantôme, sous le camp des
+    # Nomades, son sable aplani, son sentier ; après tout le reste, son propre aléatoire)
+    ghost = ghost_beach.build(fin, hq, attrs, biomes, props, PROP_TYPES, names, CELL,
+                              HEIGHT_UNIT, SEED + 21000)
+    hq, biomes, props = (ghost[k] for k in ("hq", "biomes", "props"))
+    boss_arenas = boss_arenas + [ghost["arena"]]
+    all_roads.append(ghost["way"][0])
+    road_halves.append(ghost["way"][1])
+    road_styles.append("trail")
+    house_ways.append(ghost["way"][0])
     # Le Grand Canyon des Vents (wind_canyon.py : le relief d'un canyon à traverser en
     # planeur, au nord du canyon rouge, son sentier et sa bouche, après tout le reste)
     canyon = wind_canyon.build(fin, hq, attrs, biomes, props, PROP_TYPES, names, CELL,

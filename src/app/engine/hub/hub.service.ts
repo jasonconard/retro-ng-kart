@@ -315,6 +315,7 @@ import {
   opponentLooks,
   pickOpponents,
 } from "../race/starting-grid";
+import { openPilots } from "../race/pilot-locks";
 import {
   HubRaceCourse,
   HubRaceVolcano,
@@ -375,6 +376,15 @@ import { TITAN_ID } from "./boss/titan-crater";
 import { TitanEvents, TitanLave } from "./boss/titan-lave";
 import { ASLEEP, TitanLaveView } from "./boss/titan-lave-view";
 import { titanShots } from "./boss/titan-sounds";
+import { Capitaine, CapitaineEvents } from "./boss/capitaine";
+import { capitaineShots } from "./boss/capitaine-sounds";
+import { CapitaineView } from "./boss/capitaine-view";
+import { CAPITAINE_ARENA, CAPITAINE_ID, shipBlocks } from "./boss/ghost-ship";
+import {
+  GhostShipModels,
+  GhostShipView,
+  loadGhostShip,
+} from "./boss/ghost-ship-view";
 import { aerieCrags, aerieOf } from "./boss/aerie";
 import { AerieView } from "./boss/aerie-view";
 import type { SwampFlood } from "./boss/swamp-flood";
@@ -496,6 +506,10 @@ import {
   lavaTreasureAt,
 } from "./progression/obsidian-places";
 import { ObsidianView } from "./progression/obsidian-view";
+import { lanternReach, postAt, SpectralLantern } from "./progression/spectral";
+import { GHOST_CHESTS, ghostStart } from "./progression/spectral-places";
+import { SpectralView } from "./progression/spectral-view";
+import { GhostFindService } from "./progression/ghost-find.service";
 import { LavaFindService } from "./progression/lava-find.service";
 import { ClimbView } from "./progression/climb-view";
 import { frostTreasureAt } from "./progression/frost-runs";
@@ -1444,6 +1458,10 @@ export class HubService implements HubDebugHost {
   private kingView: RoiChampignonView | null = null;
   private colosseView: ColosseView | null = null;
   private titanView: TitanLaveView | null = null;
+  private capitaineView: CapitaineView | null = null;
+  /** Son galion, là en balade aussi ; son modèle, le temps de monter la scène */
+  private ghostShip: GhostShipView | null = null;
+  private ghostModels: GhostShipModels | null = null;
   /** The eagle's rocks and spire, on the island all the time (boss/aerie.ts) */
   private aerieView: AerieView | null = null;
   private bossTold = false;
@@ -1603,6 +1621,7 @@ export class HubService implements HubDebugHost {
         this.races,
         this.arenas,
         this.wreckModel,
+        this.ghostModels,
       ] = await Promise.all([
         FarTerrain.load(ISLAND, island.info),
         loadLandmarks(ISLAND),
@@ -1611,6 +1630,7 @@ export class HubService implements HubDebugHost {
         loadArenas(`${ISLAND}arenas.json`),
         // (l'épave des îlots : dans la scène dès le départ, préparée avec le reste)
         island.info.id === "island1" ? IsletsView.loadWreck() : null,
+        island.info.id === "island1" ? loadGhostShip() : null,
       ]);
       if (island.info.id === "island1") {
         this.races = [...this.races, waveCourse(), tinyCourse(), cityCourse()];
@@ -1874,6 +1894,14 @@ export class HubService implements HubDebugHost {
         this.kartClimb.into(racer, x, y) ||
         (this.nookView !== null && this.nooks.blocks(racer, x, y)) ||
         this.tiny.blocks(racer, x, y) ||
+        (this.ghostShip !== null &&
+          shipBlocks(
+            CAPITAINE_ARENA,
+            racer,
+            x,
+            y,
+            racer.h - CAPITAINE_ARENA.floor!
+          )) ||
         (this.preludeGate?.blocks(x, y) ?? false);
       this.loadStep(0.72, "Arrivée du kart");
       // (its 3D model awaited before the materials are compiled: else built after,
@@ -2550,6 +2578,11 @@ export class HubService implements HubDebugHost {
     this.obsidianView = null;
     this.canyonView?.dispose();
     this.canyonView = null;
+    this.spectralView?.dispose();
+    this.spectralView = null;
+    this.lantern.leave();
+    this.ghostShip?.dispose();
+    this.ghostShip = null;
     this.tiny.hide();
     this.aerieView?.dispose();
     this.aerieView = null;
@@ -2952,6 +2985,16 @@ export class HubService implements HubDebugHost {
         NOOKS,
         (id) => this.nookFinds.has(id)
       );
+      this.spectralView =
+        this.island?.info.id === "island1"
+          ? new SpectralView(
+              scene,
+              farScene,
+              far * LANDMARK_NEAR_REACH,
+              this.lantern,
+              (id) => this.ghostFinds.has(id)
+            )
+          : null;
       this.obsidianView = new ObsidianView(
         scene,
         farScene,
@@ -2965,6 +3008,16 @@ export class HubService implements HubDebugHost {
         () => this.climbFinds.has("canyon-aiguille")
       );
       this.tiny.show(scene, farScene, far * LANDMARK_NEAR_REACH);
+      if (this.ghostModels) {
+        this.ghostShip = new GhostShipView(
+          scene,
+          farScene,
+          far * LANDMARK_NEAR_REACH,
+          this.ghostModels,
+          CAPITAINE_ARENA
+        );
+        this.ghostModels = null;
+      }
       this.aerieReach = far * LANDMARK_NEAR_REACH;
       const eagle = this.bossArenas.find((one) => one.id === "aigle");
       if (eagle) {
@@ -3090,6 +3143,7 @@ export class HubService implements HubDebugHost {
       this.tiny.leave();
       // (les roues d'obsidienne : sans effet en course, en arène, contre un boss)
       this.obsidian.leave(this.terrain);
+      this.lantern.leave();
       // (in a race, an arena, a boss's: only if its course lends it, to all)
       this.floodArena(this.race);
       this.lendClaws(this.race);
@@ -3174,6 +3228,7 @@ export class HubService implements HubDebugHost {
     this.racerService.ride = player.floats ? this.rideSea : null;
     this.studsTick(player);
     this.obsidianTick(player, terrain);
+    this.lanternTick(player, terrain);
     this.applyActions(player, actions);
     this.seaDrift(player);
     // (at an anti-gravity wall's top: slid back down, along the edge, not perched)
@@ -3309,6 +3364,8 @@ export class HubService implements HubDebugHost {
       this.wade === 0 &&
       // (ni sur la lave, ni sur l'îlot du Titan : on n'en sortirait plus)
       !this.obsidian.wheels.on &&
+      // (ni sur une passerelle fantôme : elle ne sera pas toujours là)
+      this.lantern.on < 0 &&
       !terrain.onLava(player.prevX, player.prevY) &&
       !lavaBound(player.x, player.y) &&
       terrain.ground(player.x, player.y) > 0.5;
@@ -4026,6 +4083,84 @@ export class HubService implements HubDebugHost {
         this.audio.synth((ctx, out) => playIsletSound(ctx, out, "chest"));
       }
       this.onClimbTreasure?.(found.name, found.coins);
+    }
+  }
+
+  /** La lanterne spectrale (progression/spectral.ts) : la nuit, elle révèle et rend solide */
+  private readonly lantern = new SpectralLantern();
+  private readonly ghostFinds = inject(GhostFindService);
+  private spectralView: SpectralView | null = null;
+  private debugLantern = false;
+  /** La dernière borne qui a parlé, et quand (les pas) */
+  private postTold = { place: "", at: -Infinity };
+
+  /** `hubDebug.lanterne("noyes")` : devant un lieu, à 23 h ; `false` : selon la partie */
+  private readonly installLantern = addHubDebug(
+    "lanterne",
+    async (where: string | boolean = true) => {
+      this.debugLantern = where !== false;
+      const start = ghostStart(String(where));
+      if (start) {
+        this.debugHour(23, true);
+        await this.teleport(start.x, start.y, start.way, true);
+      }
+      return this.debugLantern
+        ? `lanterne : essai, la nuit seulement (hubDebug.hour) ; lieux : ${GHOST_CHESTS.map((one) => one.id).join(", ")}`
+        : "lanterne : selon la partie";
+    }
+  );
+
+  /** La capacité, en balade : ni course, ni combat, ni défi, ni grand fond */
+  private mayLight(): boolean {
+    return (
+      !this.race &&
+      (this.debugLantern || this.abilities.has("lanterne")) &&
+      this.challengeMarks === null &&
+      !this.deep?.active
+    );
+  }
+
+  private lanternTick(player: Racer, terrain: TunnelTerrain) {
+    this.lantern.reach = lanternReach(player.driver?.id);
+    const event = this.lantern.tick(
+      player,
+      this.skyState.night,
+      this.mayLight()
+    );
+    terrain.ghosts = this.lantern.lit ? this.lantern : null;
+    if (event === "lit" && !this.silent) {
+      this.playGame("kart-lanterne");
+    }
+    const chest = this.lantern.chest(player);
+    if (chest && this.ghostFinds.claim(chest.id)) {
+      if (!this.silent) {
+        this.audio.synth((ctx, out) => playIsletSound(ctx, out, "chest"));
+      }
+      this.onClimbTreasure?.(chest.name, chest.coins);
+    }
+    if (this.ticks % 12 === 0) {
+      this.postHint(player);
+    }
+  }
+
+  /** Une borne fantôme, sa lanterne éteinte : ce qu'il faudrait (une fois en passant) */
+  private postHint(player: Racer) {
+    const post = this.lantern.lit || this.race ? null : postAt(player);
+    if (!post || this.challengeMarks !== null) {
+      return;
+    }
+    const told = this.postTold;
+    const again = told.place !== post.place || this.ticks - told.at > 3600;
+    told.place = post.place;
+    told.at = this.ticks;
+    if (again) {
+      const known = this.debugLantern || this.abilities.has("lanterne");
+      this.notices.push({
+        kind: "hint",
+        eyebrow: this.i18n.t("hud.ghost.eyebrow"),
+        name: this.i18n.t(known ? "hud.ghost.night" : "hud.ghost.locked"),
+        waiting: this.i18n.t("hud.ghost.eyebrow"),
+      });
     }
   }
 
@@ -6401,10 +6536,26 @@ export class HubService implements HubDebugHost {
     );
     if (this.camera) {
       this.aerieView?.render(this.camera.position.x, -this.camera.position.y);
+      if (this.ghostShip) {
+        // (éteint avec son capitaine, le temps de la fin du combat)
+        this.ghostShip.lit = this.capitaineView?.shipLights(now) ?? 1;
+        this.ghostShip.render(
+          now,
+          this.camera.position.x,
+          -this.camera.position.y
+        );
+      }
       this.nookView?.render(
         Math.min(0.1, delta / 1000),
         this.camera.position.x,
         -this.camera.position.y
+      );
+      this.spectralView?.render(
+        Math.min(0.1, delta / 1000),
+        this.camera.position.x,
+        -this.camera.position.y,
+        player,
+        this.lantern.share
       );
       this.obsidianView?.render(
         Math.min(0.1, delta / 1000),
@@ -6529,6 +6680,7 @@ export class HubService implements HubDebugHost {
         claws: this.kartClimb.animate(player, this.mayClimb(), delta),
         studs: this.studs.animate(player, this.mayStud(), this.icy, delta),
         obsidian: this.obsidian.animate(this.mayBurn(), delta),
+        lantern: this.lantern.animate(this.paused ? 0 : delta),
         pitch: this.tilt.pitch,
         // (banked in its turns under the sail)
         roll: this.tilt.roll + glideRoll(this.lean, this.glider.shown),
@@ -7530,6 +7682,9 @@ export class HubService implements HubDebugHost {
     if (this.shrinking.shrink.active) {
       flags |= KART_FLAGS.small;
     }
+    if (this.lantern.lit) {
+      flags |= KART_FLAGS.lantern;
+    }
     if (this.obsidian.wheels.on) {
       flags |= KART_FLAGS.lava;
     }
@@ -8216,6 +8371,7 @@ export class HubService implements HubDebugHost {
       foe instanceof RoiChampignon ||
       foe instanceof Colosse ||
       foe instanceof TitanLave ||
+      foe instanceof Capitaine ||
       foe instanceof Guardian ||
       foe instanceof TargetRange ||
       foe instanceof AzureDragon
@@ -8231,7 +8387,8 @@ export class HubService implements HubDebugHost {
       foe instanceof AzureDragon ||
       foe instanceof RoiChampignon ||
       foe instanceof Colosse ||
-      foe instanceof TitanLave
+      foe instanceof TitanLave ||
+      foe instanceof Capitaine
     ) {
       foe.restart();
     }
@@ -8286,6 +8443,10 @@ export class HubService implements HubDebugHost {
         )
         .join(" / ");
       return `phase ${foe.phase + 1} · ${foe.state} · ${kings} · ${foe.hp} PV · joueur ${this.bossFight()?.playerHp ?? 0} · nuages ${foe.clouds.list.length}`;
+    }
+    if (foe instanceof Capitaine) {
+      const { s, t } = foe.deck;
+      return `phase ${foe.phase + 1} · ${foe.state} · ${Math.round(foe.x)}, ${Math.round(foe.y)} (navire ${Math.round(s)}, ${Math.round(t)}) · ${foe.hp} PV · joueur ${this.bossFight()?.playerHp ?? 0} · barils ${foe.barrels.length} · marins ${foe.crew.length} · grille ${foe.shut ? "fermée" : "ouverte"}`;
     }
     if (foe instanceof TitanLave) {
       const hands = foe.fists
@@ -8573,6 +8734,14 @@ export class HubService implements HubDebugHost {
    * `hubDebug.autopilot(true)`: a race watched to its end, the tests in the browser)
    */
   private debugAutopilot = false;
+
+  /** `hubDebug.capitaine(4)` : le Capitaine fantôme, tout de suite à cette phase (1 à 4) */
+  private readonly installCapitaine = addHubDebug("capitaine", (phase = 1) =>
+    (this.bossFight()?.foe instanceof Capitaine
+      ? Promise.resolve(true)
+      : this.debugBoss(CAPITAINE_ID)
+    ).then((on) => (on ? this.debugBossPhase(Number(phase)) : "impossible"))
+  );
 
   /** `hubDebug.titan(4)` : le Titan de lave, tout de suite à cette phase (1 à 4) */
   private readonly installTitan = addHubDebug("titan", (phase = 1) =>
@@ -9316,13 +9485,21 @@ export class HubService implements HubDebugHost {
           void this.audio.buffer(url);
         }
       }
+      const capitaineModel =
+        boss?.info.id === CAPITAINE_ID ? await CapitaineView.load() : null;
+      if (capitaineModel) {
+        for (const url of readySounds("capitaine")) {
+          void this.audio.buffer(url);
+        }
+      }
       // (its model not loaded, offline: no fight against nothing)
       if (
         (boss?.info.id === "dragon-azur" && !dragonModel) ||
         (boss?.info.id === "aigle" && !aigleModels) ||
         (boss?.info.id === MUSHROOM_KING_ID && !kingModels) ||
         (boss?.info.id === COLOSSE_ID && !colosseModels) ||
-        (boss?.info.id === TITAN_ID && !titanModels)
+        (boss?.info.id === TITAN_ID && !titanModels) ||
+        (boss?.info.id === CAPITAINE_ID && !capitaineModel)
       ) {
         return false;
       }
@@ -9398,7 +9575,7 @@ export class HubService implements HubDebugHost {
               .map((driverId) => all.find((driver) => driver.id === driverId))
               .filter((driver) => !!driver)
               .slice(0, count)
-          : pickOpponents(all, player.driver, count);
+          : pickOpponents(openPilots(all), player.driver, count);
         const looks = opponentLooks(player.driver, drivers);
         // (an arena: each kart on its start, facing its way)
         opponents = drivers.map((driver, i) =>
@@ -9771,6 +9948,13 @@ export class HubService implements HubDebugHost {
               LinearSRGBColorSpace
             )
           );
+        } else if (race.foe instanceof Capitaine && capitaineModel) {
+          this.capitaineView = new CapitaineView(
+            scene,
+            race.foe,
+            capitaineModel,
+            (x, y) => island.heightAt(x, y)
+          );
         } else if (wukong && wukongModels) {
           this.wukongView = new WukongView(
             scene,
@@ -10118,7 +10302,7 @@ export class HubService implements HubDebugHost {
     count: number,
     players: readonly string[]
   ): { name: string; look: KartLook }[] {
-    const all = this.drivers.drivers();
+    const all = openPilots(this.drivers.drivers());
     const others = all.filter((driver) => !players.includes(driver.id));
     const first = all.find((driver) => players.includes(driver.id)) ?? all[0];
     const drivers = pickOpponents(
@@ -10202,6 +10386,8 @@ export class HubService implements HubDebugHost {
     this.colosseView = null;
     this.titanView?.dispose();
     this.titanView = null;
+    this.capitaineView?.dispose();
+    this.capitaineView = null;
     const player = this.player;
     if (!race) {
       return;
@@ -10464,7 +10650,7 @@ export class HubService implements HubDebugHost {
           this.audio.synth(playJumpCue);
         }
       },
-      bossEvents: (events: BossEvents) => {
+      bossEvents: (events: BossEvents, now: number) => {
         if (this.race instanceof HubBossFight) {
           if (this.race.foe instanceof SandSerpent) {
             this.serpentSounds(events as SerpentEvents);
@@ -10492,6 +10678,8 @@ export class HubService implements HubDebugHost {
             this.colosseMoves(this.race.foe, events as ColosseEvents);
           } else if (this.race.foe instanceof TitanLave) {
             this.titanMoves(this.race.foe, events as TitanEvents);
+          } else if (this.race.foe instanceof Capitaine) {
+            this.captainMoves(this.race.foe, events as CapitaineEvents, now);
           }
         }
       },
@@ -10652,6 +10840,21 @@ export class HubService implements HubDebugHost {
           )
         : 1;
       this.playGame(shot.id, (shot.volume ?? 1) * far, shot.rate, shot.delay);
+    }
+  }
+
+  /** Le Capitaine fantôme : ses éclats ; ses bruits (capitaine-sounds.ts) */
+  private captainMoves(foe: Capitaine, events: CapitaineEvents, now: number) {
+    this.capitaineView?.moved(events, now);
+    const player = this.player;
+    if (this.silent || !player) {
+      return;
+    }
+    for (const { id, volume, rate, delay, at } of capitaineShots(events, foe)) {
+      const far = at
+        ? Math.max(0.4, itemVolume(at.x - player.x, at.y - player.y))
+        : 1;
+      this.playGame(id, (volume ?? 1) * far, rate, delay);
     }
   }
 
@@ -11242,6 +11445,7 @@ export class HubService implements HubDebugHost {
     this.kingView?.render(now, this.camera?.position ?? null);
     this.colosseView?.render(now, this.camera?.position ?? null, this.player);
     this.titanView?.render(now, this.camera?.position ?? null, this.player);
+    this.capitaineView?.render(now, this.camera?.position ?? null);
     const player = this.player;
     // (au fond : aucun mur de l'île, les karts penchés par leur nage)
     const city = race instanceof CityRace ? race : null;

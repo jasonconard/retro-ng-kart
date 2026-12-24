@@ -1,4 +1,5 @@
 // Généré par tools/challenges/measure-times.ts : ne pas modifier à la main
+/* eslint-disable */
 
 /**
  * Le temps (s) d'une conduite propre sur chaque défi, mesuré à la vraie conduite en
@@ -9,7 +10,7 @@ export const REFERENCE_TIMES: Readonly<Record<string, number>> = {
   "drift-ville": 26.1,
   "jump-ville": 5.2,
   "delivery-ville": 31.1,
-  "night-ville": 28.3,
+  "night-ville": 28,
   "trial-campagne": 21.1,
   "drift-campagne": 20.3,
   "jump-campagne": 5.2,
@@ -22,7 +23,7 @@ export const REFERENCE_TIMES: Readonly<Record<string, number>> = {
   "duel-sakura": 34.1,
   "route-sources": 36.6,
   "trial-bambou": 24.7,
-  "drift-bambou": 15.6,
+  "drift-bambou": 17.1,
   "jump-bambou": 5.2,
   "chase-bambou": 24.9,
   "collect-bambou": 36.5,
@@ -33,9 +34,9 @@ export const REFERENCE_TIMES: Readonly<Record<string, number>> = {
   "duel-nord": 34.1,
   "trial-toundra": 29.4,
   "drift-toundra": 16.4,
-  "jump-toundra": 5.4,
+  "jump-toundra": 4.6,
   "escape-toundra": 24.1,
-  "collect-toundra": 31,
+  "collect-toundra": 47.6,
   "trial-montagne": 37.6,
   "drift-montagne": 17.5,
   "jump-montagne": 5.3,
@@ -56,7 +57,7 @@ export const REFERENCE_TIMES: Readonly<Record<string, number>> = {
   "drift-gres": 15.2,
   "jump-gres": 5.3,
   "precision-gres": 20.8,
-  "rings-gres": 22.8,
+  "rings-gres": 23.4,
   "route-centre-spatial": 28.4,
   "trial-desert": 41.3,
   "drift-desert": 23.1,
@@ -73,6 +74,6 @@ export const REFERENCE_TIMES: Readonly<Record<string, number>> = {
   "trial-cote": 30.9,
   "drift-cote": 23.2,
   "jump-cote": 5.3,
-  "duel-cote": 28.3,
+  "duel-cote": 28.2,
   "collect-cote": 24.7,
 };

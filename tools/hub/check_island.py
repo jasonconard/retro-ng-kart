@@ -62,6 +62,7 @@ from eagle_aerie import check as check_eagle_aerie
 from frost_arena import check as check_frost_arena
 from titan_crater import check as check_titan_crater
 from wind_canyon import check as check_wind_canyon
+from ghost_beach import check as check_ghost_beach
 from bamboo_biome import check as check_bamboo_biome
 from tundra_biome import check as check_tundra_biome
 from basalt_biome import check as check_basalt_biome
@@ -1323,6 +1324,10 @@ def main():
     # The Great Canyon of the Winds (wind_canyon.py): its floor, its level places, its trail
     more, canyon_report = check_wind_canyon(info, h, a, props)
     report.update(canyon_report)
+    problems += more
+    # The Phantom Captain's beach (ghost_beach.py): its sand flat, dry, clear, its trail
+    more, ghost_report = check_ghost_beach(info, h, a, biomes, props)
+    report.update(ghost_report)
     problems += more
     # The bamboo grove's biome round it (bamboo_biome.py): one piece round the
     # clearing, its discoveries, its red pandas and cranes, no cherry tree in its core

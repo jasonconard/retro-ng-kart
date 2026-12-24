@@ -135,6 +135,26 @@ describe("BossHudComponent: the hearts' arc", () => {
     expect(icons[1]).toContain("mountain");
   });
 
+  it("le pilote gagné, avec sa tête", () => {
+    fixture.componentRef.setInput("reward", {
+      first: true,
+      coins: 600,
+      accessory: null,
+      success: "Loup de mer",
+      ability: "Lanterne spectrale",
+      pilot: { id: "capitaine-fantome", name: "Capitaine" },
+      record: false,
+    });
+    show(fightHud({ id: "capitaine", outcome: "won", won: true }));
+    const line = (fixture.nativeElement as HTMLElement).querySelector(
+      ".reward.accessory"
+    );
+    expect(line?.textContent).toContain("Capitaine");
+    expect(line?.querySelector("img")?.getAttribute("src")).toContain(
+      "capitaine-fantome/head.png"
+    );
+  });
+
   it("hides the hearts on the card, the victory and the defeat", () => {
     show(fightHud({}, 3), true);
     expect(hearts()).toEqual([]);

@@ -370,6 +370,7 @@ export class HubRemoteKarts {
           sail: (at.flags & KART_FLAGS.glide) === 0 ? 0 : 1,
           claws: (at.flags & KART_FLAGS.climb) === 0 ? 0 : 1,
           obsidian: (at.flags & KART_FLAGS.lava) === 0 ? 0 : 1,
+          lantern: (at.flags & KART_FLAGS.lantern) === 0 ? 0 : 1,
           pitch: kart.tilt.pitch,
           roll: kart.tilt.roll,
           size: kart.size,

@@ -1,6 +1,7 @@
 import type { Point } from "../../models/point";
 import type { IslandDeck } from "../hub-platforms";
 import { BossArena, decodeBossArenas } from "./boss-catalog";
+import { withGhostShip } from "./ghost-ship";
 import { withMushroomGlade } from "./mushroom-glade";
 import { withTitanCrater } from "./titan-crater";
 
@@ -49,13 +50,13 @@ export function withKrakenArena(arenas: readonly BossArena[]): BossArena[] {
   );
 }
 
-/** Les arènes d'une île (island.json `bosses`), celles posées par le jeu comprises (le Kraken, le Roi champignon, le Titan) */
+/** Les arènes d'une île (island.json `bosses`), celles posées par le jeu comprises (le Kraken, le Roi champignon, le Titan, le Capitaine) */
 export function islandBossArenas(
   info: { id: string; bosses?: unknown } | null | undefined
 ): BossArena[] {
   const arenas = decodeBossArenas(info?.bosses);
   return info?.id === "island1"
-    ? withTitanCrater(withMushroomGlade(withKrakenArena(arenas)))
+    ? withGhostShip(withTitanCrater(withMushroomGlade(withKrakenArena(arenas))))
     : arenas;
 }
 

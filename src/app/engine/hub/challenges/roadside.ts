@@ -1,5 +1,5 @@
 import type { CourseStart } from "./challenge-courses";
-import { rotationOf } from "./challenge-courses";
+import { forwardOf, rotationOf } from "./challenge-courses";
 import {
   type PlanGround,
   TRIAL_GRADE,
@@ -79,4 +79,80 @@ export function pathFrom(
       clearBand(ground, start.x, start.y, px, py, 10, TRIAL_GRADE)
   );
   return k < 0 ? path : [[start.x, start.y], ...path.slice(k)];
+}
+
+/** Le couloir devant un départ (px) : l'élan d'un saut, plus long */
+const LANE = 50;
+const LANE_JUMP = 90;
+
+/** À combien de px devant un départ un solide barre l'élan du kart (0 : rien) */
+export function laneTrouble(
+  ground: PlanGround,
+  start: CourseStart,
+  jump = false
+): number {
+  const [fx, fy] = forwardOf(start.rotation);
+  for (let ahead = 2; ahead <= (jump ? LANE_JUMP : LANE); ahead += 2) {
+    for (const side of [-6, -3, 0, 3, 6]) {
+      const x = start.x + fx * ahead + fy * side;
+      const y = start.y + fy * ahead - fx * side;
+      if (ground.blocked(x, y)) {
+        return ahead;
+      }
+    }
+  }
+  return 0;
+}
+
+/**
+ * Un départ décalé de peu, son élan libre : tourné vers le but (`goals` : les premiers
+ * points du tracé), ou le long de son élan (sans but : un saut garde sa ligne) ; `fits` :
+ * les autres règles du parcours
+ */
+export function clearStart(
+  ground: PlanGround,
+  start: CourseStart,
+  goals: readonly (readonly [number, number])[],
+  fits: (at: CourseStart) => boolean = () => true
+): CourseStart | null {
+  const round1 = (n: number) => Math.round(n * 10) / 10;
+  const free = (at: CourseStart) =>
+    !amidRoad(ground, at.x, at.y) &&
+    clearDisk(ground, at.x, at.y, CLEAR, TRIAL_GRADE) &&
+    laneTrouble(ground, at, goals.length === 0) === 0 &&
+    fits(at);
+  if (goals.length === 0) {
+    const [fx, fy] = forwardOf(start.rotation);
+    for (const d of [-20, 20, -40, 40, -60, 60, 80, 100]) {
+      const at = {
+        ...start,
+        x: round1(start.x + fx * d),
+        y: round1(start.y + fy * d),
+      };
+      if (free(at)) {
+        return at;
+      }
+    }
+    return null;
+  }
+  for (let r = 0; r <= REACH; r += 8) {
+    for (let k = 0; k < (r ? 24 : 1); k++) {
+      const a = (k / 24) * Math.PI * 2;
+      const x = round1(start.x + Math.cos(a) * r);
+      const y = round1(start.y + Math.sin(a) * r);
+      const goal = goals.find(([gx, gy]) => Math.hypot(gx - x, gy - y) > 60);
+      if (!goal) {
+        continue;
+      }
+      const at = {
+        x,
+        y,
+        rotation: round1(rotationOf(goal[0] - x, goal[1] - y)),
+      };
+      if (free(at)) {
+        return at;
+      }
+    }
+  }
+  return null;
 }

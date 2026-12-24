@@ -24,6 +24,7 @@ import { TinyService } from "../../engine/hub/tiny/tiny.service";
 import { ClimbService } from "../../engine/hub/progression/climb.service";
 import { NookService } from "../../engine/hub/progression/nook.service";
 import { LavaFindService } from "../../engine/hub/progression/lava-find.service";
+import { GhostFindService } from "../../engine/hub/progression/ghost-find.service";
 import { CLIMB_WALLS } from "../../engine/hub/progression/climb-places";
 import { DeepService } from "../../engine/hub/deep/deep.service";
 
@@ -171,6 +172,7 @@ describe("SaveService (Options › Données)", () => {
     const aloft = TestBed.inject(AloftService);
     const nooks = TestBed.inject(NookService);
     const lava = TestBed.inject(LavaFindService);
+    const ghosts = TestBed.inject(GhostFindService);
     const wall = CLIMB_WALLS.find((one) => one.treasure)!.id;
     const fill = () => {
       challenges.earn(500);
@@ -182,6 +184,7 @@ describe("SaveService (Options › Données)", () => {
       expect(climbs.claim(wall)).toBe(true);
       expect(nooks.claim("terrier-foret")).toBe(true);
       expect(lava.claim("ilot-titan")).toBe(true);
+      expect(ghosts.claim("noyes")).toBe(true);
       expect(aloft.claim("gres-temple")).toBe(true);
     };
     fill();
@@ -201,6 +204,7 @@ describe("SaveService (Options › Données)", () => {
     expect(climbs.found()).toEqual([]);
     expect(nooks.found()).toEqual([]);
     expect(lava.found()).toEqual([]);
+    expect(ghosts.found()).toEqual([]);
     expect(aloft.found()).toEqual({ chests: [], best: null });
     // (et se regagne vraiment)
     fill();
@@ -213,6 +217,7 @@ describe("SaveService (Options › Données)", () => {
       "climbs",
       "nooks",
       "lava",
+      "lantern",
       "aloft",
       "tiny",
     ]) {
@@ -225,6 +230,7 @@ describe("SaveService (Options › Données)", () => {
         climbs.found().length +
         nooks.found().length +
         lava.found().length +
+        ghosts.found().length +
         aloft.chests().size
     ).toBe(0);
     saves.reset("all");

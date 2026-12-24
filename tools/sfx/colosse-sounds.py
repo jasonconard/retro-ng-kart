@@ -30,6 +30,7 @@ TO = HERE.parents[1] / "src/assets/sfx/jeu"
 CATALOG = HERE / "sfx-catalog.json"
 STATUS = "à valider à l'oreille"
 
+SCRIPT = "colosse-sounds.py"
 LOOPS = {"colosse-blizzard": 6.0}
 SOUNDS = {
     "colosse-grogne": ("Le Colosse grogne (une phase, il se relève)", [
@@ -66,7 +67,7 @@ SOUNDS = {
 
 def main():
     TO.mkdir(parents=True, exist_ok=True)
-    out = HERE / "out/colosse"
+    out = HERE / "out" / SCRIPT.split("-")[0]
     out.mkdir(parents=True, exist_ok=True)
     rv.RAW.mkdir(parents=True, exist_ok=True)
     sounds = {k: v for k, v in SOUNDS.items() if not WANTED or k in WANTED}
@@ -83,7 +84,7 @@ def main():
         subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(out / done["file"]), "-ac", "1",
                         "-c:a", "libmp3lame", "-q:a", "4", str(TO / f"{name}.mp3")], check=True)
         entry = dict(
-            cat="jeu", id=f"jeu-{name}", name=title, text="(tools/sfx/colosse-sounds.py)",
+            cat="jeu", id=f"jeu-{name}", name=title, text=f"(tools/sfx/{SCRIPT})",
             duration=done["long"], loop=name in LOOPS, round=1, status=STATUS, generated=False,
             sources=[{"from": "Freesound", "id": i, "title": cards[str(i)]["name"],
                       "author": cards[str(i)]["username"], "url": f"https://freesound.org/s/{i}/",

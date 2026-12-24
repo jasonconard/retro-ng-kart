@@ -10,6 +10,8 @@
  *     && node /tmp/retrace.mjs défi… [--bord]
  *
  * `--de=lieu --vers=lieu` : les bouts d'un tracé (ids du carnet), au lieu de chercher.
+ * `--elan` : aucun tracé cherché, les départs des défis donnés décalés de peu quand un
+ * solide barre leur élan.
  * `--bord` : aucun tracé cherché, les départs au milieu d'une route poussés à côté.
  * Ensuite : measure-times.ts --ecrit, puis npx ng test (challenge-audit.spec.ts).
  */
@@ -55,6 +57,8 @@ import {
 import {
   amidRoad,
   besideRoad,
+  clearStart,
+  laneTrouble,
   pathFrom,
 } from "../../src/app/engine/hub/challenges/roadside";
 import { ROUTE_COURSES } from "../../src/app/engine/hub/challenges/route-courses";
@@ -117,6 +121,7 @@ const only = process.argv.slice(2).filter((a) => !a.startsWith("--"));
 const asked = (name: string) =>
   process.argv.find((a) => a.startsWith(`--${name}=`))?.split("=")[1];
 const verge = process.argv.includes("--bord");
+const lanes = process.argv.includes("--elan");
 const { island, ground, pilot, withRamps } = await bench();
 const overrides: Partial<Record<CarnetRegionId, RegionCourses>> =
   structuredClone(GENERATED_OVERRIDES);
@@ -566,7 +571,84 @@ if (verge) {
   save();
 }
 
-for (const id of only) {
+/** Les défis donnés : leur départ décalé, le parcours gardé, conduit avant d'écrire */
+if (lanes) {
+  for (const id of only) {
+    const [kind, region] = id.split("-") as [string, CarnetRegionId];
+    const course = COURSES[region];
+    const theme = themes[region]?.themes.find((t) => t.id === id);
+    const told1 = (drive: Drive) => console.log(`${id} : ${told(drive)}`);
+    const route = kind === "trial" ? course?.trial : theme?.route;
+    if (route) {
+      const start = clearStart(ground, route.start, route.path.slice(1, 8));
+      if (!start) continue;
+      const put = {
+        ...route,
+        start,
+        path: pathFrom(ground, start, route.path),
+      };
+      const run = driveRoute(pilot(), put);
+      told1(run);
+      if (!clean(run)) continue;
+      if (theme) {
+        theme.route = put;
+        theme.start = start;
+        theme.grip = routeGrip(island, put.path);
+        theme.npc = npcSpot(ground, start) ?? theme.npc;
+      } else {
+        overrides[region] = { ...overrides[region], trial: put };
+      }
+    } else if (kind === "drift" && course?.drift) {
+      const { drift } = course;
+      const start = clearStart(
+        ground,
+        drift.start,
+        [[drift.gates[0].x, drift.gates[0].y]],
+        (at) =>
+          courseFaults(ground, "drift", { ...drift, start: at }).length === 0
+      );
+      if (!start) continue;
+      const put = { ...drift, start };
+      const run = driveDrift(
+        pilot(),
+        put,
+        DRIFT_TIME.base + DRIFT_TIME.gate * put.gates.length
+      );
+      told1(run);
+      if (clean(run)) overrides[region] = { ...overrides[region], drift: put };
+    } else if (kind === "jump" && course?.jump) {
+      const start = clearStart(
+        ground,
+        course.jump.start,
+        [],
+        (at) =>
+          courseFaults(ground, "jump", { ...course.jump!, start: at })
+            .length === 0
+      );
+      if (!start) continue;
+      const put = { ...course.jump, start };
+      withRamps([...keptRamps, strip(put.ramp, RAMP.launch)]);
+      const run = driveJump(pilot(), put);
+      told1(run);
+      if (clean(run)) overrides[region] = { ...overrides[region], jump: put };
+    } else if (theme?.ramps) {
+      const start = clearStart(ground, theme.start, []);
+      if (!start) continue;
+      const put = { ...theme, start };
+      withRamps([
+        ...keptRamps,
+        ...theme.ramps.map((r) => strip(r, RING_RAMP.launch)),
+      ]);
+      const slow = driveRings(pilot(), put, 90, 1.7);
+      const fast = driveRings(pilot(), put, 90);
+      told1(fast);
+      if (clean(slow) && clean(fast)) theme.start = start;
+    }
+  }
+  save();
+}
+
+for (const id of lanes ? [] : only) {
   const [kind, region] = id.split("-") as [string, CarnetRegionId];
   const local = biomeGround(island, ground, zoneBiomes(region));
   const list = listOf(region);
@@ -612,7 +694,7 @@ for (const id of only) {
               course,
               DRIFT_TIME.base + DRIFT_TIME.gate * course.gates.length
             );
-            if (clean(run)) {
+            if (clean(run) && laneTrouble(ground, start) === 0) {
               best = {
                 d: near.d,
                 place: near.p,

@@ -22,6 +22,7 @@ export const EN_GARAGE: Record<keyof typeof FR_GARAGE, string> = {
   "garage2.shop.cancel": "Cancel",
   "garage2.shop.bought": "{name} is yours, already in your garage!",
   "garage2.shop.close": "Close",
+  "garage2.pilot.locked": "Driver to unlock",
   "garage2.shop.locked": "Not yours yet",
   "garage2.shop.hint.pick": "Vehicle",
   "garage2.shop.hint.buy": "Buy",

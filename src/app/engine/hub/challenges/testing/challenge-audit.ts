@@ -8,7 +8,7 @@ import {
   TRIAL_GRADE,
 } from "../course-planner";
 import type { PlanGround } from "../course-planner";
-import { amidRoad } from "../roadside";
+import { amidRoad, laneTrouble } from "../roadside";
 import { themeFaults } from "../theme-planner";
 import type { TakenSpot } from "./challenge-spots";
 
@@ -34,6 +34,15 @@ export function auditChallenge(
   const standing = isRoute ? pathFreeAt : freeAt;
   if (!standing(ground, start.x, start.y, TRIAL_GRADE)) {
     faults.push(`départ gêné ${at(start.x, start.y)}`);
+  }
+  // (rien devant le nez du kart : il s'élance tout droit)
+  const barred = laneTrouble(
+    ground,
+    { x: start.x, y: start.y, rotation: challenge.rotation },
+    challenge.kind === "jump" || !!theme?.course.ramps
+  );
+  if (barred > 0) {
+    faults.push(`un solide à ${barred} px devant le départ`);
   }
   if (!isRoute && amidRoad(ground, start.x, start.y)) {
     faults.push(`départ au milieu de la route ${at(start.x, start.y)}`);
