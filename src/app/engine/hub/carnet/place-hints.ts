@@ -109,4 +109,5 @@ export const PLACE_HINTS: Readonly<Record<string, string>> = {
   "phare-perche": "Il éclaire les nuages",
   "observatoire-nuages": "On y range les nuages",
   "vieil-arbre": "Plus vieux que la forêt",
+  "sanctuaire-sceaux": "Quatre serrures, aucune clé",
 };

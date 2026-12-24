@@ -21,6 +21,7 @@ import {
 import { Driver } from "../../engine/models/driver";
 import { DriverService } from "../../engine/services/driver.service";
 import { CARNET_RARE_SPECIES } from "../../engine/hub/carnet/carnet-catalog";
+import { SanctuaryService } from "../../engine/hub/sanctuary/sanctuary.service";
 import { CarnetService } from "../../engine/hub/carnet/carnet.service";
 import { STICKERS, stickerUrl } from "../../engine/kart3d/stickers";
 import { pilotLook, portraitUrl } from "../../engine/kart3d/kart3d-looks";
@@ -370,6 +371,11 @@ export class GarageBoardComponent {
   readonly legend = computed(
     () => this.legendWon() && !!this.state.loadout().legend
   );
+  /** Les roues runiques : gagnées au cœur du sanctuaire des Quatre Sceaux */
+  readonly runesWon = inject(SanctuaryService).done;
+  readonly runes = computed(
+    () => this.runesWon() && !!this.state.loadout().runes
+  );
   readonly sticker = computed(() => this.state.loadout().sticker ?? null);
 
   /** The effects' line: how many are on */
@@ -550,8 +556,8 @@ export class GarageBoardComponent {
 
   /** The effects' window's keys: ↑ ↓ a line, ← → its colour, Enter on / off */
   private effectsKey(event: KeyboardEvent): boolean {
-    // (les effets, l'autocollant, la livrée légendaire, « Terminé »)
-    const last = EFFECTS.length + 2;
+    // (les effets, l'autocollant, la livrée légendaire, les roues runiques, « Terminé »)
+    const last = EFFECTS.length + 3;
     const index = this.fxIndex();
     const fx = EFFECTS[index];
     switch (event.key) {
@@ -574,6 +580,10 @@ export class GarageBoardComponent {
           this.toggleLegend();
           return true;
         }
+        if (index === EFFECTS.length + 2) {
+          this.toggleRunes();
+          return true;
+        }
         if (!fx) {
           return true;
         }
@@ -589,11 +599,25 @@ export class GarageBoardComponent {
       case " ":
         if (fx) {
           this.toggleEffect(fx.id);
-        } else if (index === EFFECTS.length + 1) {
-          this.toggleLegend();
-        } else if (index === last) {
-          this.effectsOpen.set(false);
-        }
+        } else
+          switch (index) {
+            case EFFECTS.length + 1: {
+              this.toggleLegend();
+
+              break;
+            }
+            case EFFECTS.length + 2: {
+              this.toggleRunes();
+
+              break;
+            }
+            case last: {
+              this.effectsOpen.set(false);
+
+              break;
+            }
+            // No default
+          }
         return true;
       case "Escape":
         this.effectsOpen.set(false);
@@ -614,6 +638,12 @@ export class GarageBoardComponent {
   toggleLegend() {
     if (this.legendWon()) {
       this.state.setLoadout({ legend: !this.legend() || undefined });
+    }
+  }
+
+  toggleRunes() {
+    if (this.runesWon()) {
+      this.state.setLoadout({ runes: !this.runes() || undefined });
     }
   }
 

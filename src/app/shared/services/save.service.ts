@@ -12,6 +12,7 @@ import { IsletService } from "../../engine/hub/islets/islet.service";
 import { DeepService } from "../../engine/hub/deep/deep.service";
 import { AloftService } from "../../engine/hub/aloft/aloft.service";
 import { TinyService } from "../../engine/hub/tiny/tiny.service";
+import { SanctuaryService } from "../../engine/hub/sanctuary/sanctuary.service";
 import { ClimbService } from "../../engine/hub/progression/climb.service";
 import { NookService } from "../../engine/hub/progression/nook.service";
 import { LavaFindService } from "../../engine/hub/progression/lava-find.service";
@@ -51,6 +52,7 @@ export class SaveService {
   private readonly ghosts = inject(GhostFindService);
   private readonly aloft = inject(AloftService);
   private readonly tiny = inject(TinyService);
+  private readonly sanctuary = inject(SanctuaryService);
   private readonly school = inject(WeaponSchoolService);
   private readonly bosses = inject(BossService);
   private readonly prelude = inject(PreludeService);
@@ -91,6 +93,8 @@ export class SaveService {
       aloft: this.aloft.found(),
       // (le village miniature : son trésor, la Tournée des loupiotes)
       tiny: this.tiny.found(),
+      // (le sanctuaire des Quatre Sceaux : son étape, ses roues, son temps)
+      sanctuary: this.sanctuary.state(),
       // (étape 3 : les permis d'armes donnés d'ailleurs, le prélude ; les médailles
       // des examens sont dans `challenges`)
       school: this.school.snapshot(),
@@ -155,6 +159,7 @@ export class SaveService {
         this.ghosts.import(save["lantern"]);
         this.aloft.import(save["aloft"]);
         this.tiny.import(save["tiny"]);
+        this.sanctuary.import(save["sanctuary"]);
       }
       if (save["bosses"]) {
         this.bosses.import(save["bosses"]);
@@ -197,6 +202,7 @@ export class SaveService {
       this.ghosts.reset();
       this.aloft.reset();
       this.tiny.reset();
+      this.sanctuary.reset();
       this.deep.restart();
     }
     if (target === "cups" || target === "all") {

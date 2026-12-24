@@ -20,6 +20,7 @@ import {
   fromTree,
   treeH,
 } from "../oldtree/old-tree";
+import { SANCTUARY, STAGES, onIsland } from "../sanctuary/sanctuary";
 import { fromNook, NOOKS } from "../progression/nooks";
 import { TINY_WORLD } from "../progression/shrink";
 import { fromVillage, TINY_VILLAGE } from "../tiny/tiny-village";
@@ -153,6 +154,13 @@ const at = (type: IslandPlaceType, x: number, y: number): CarnetPoint =>
 /** A place's name on the map (its only point's), else its own */
 const nameAt = (type: IslandPlaceType, x: number, y: number, own: string) =>
   islandPlaceNear(type, x, y)?.name ?? own;
+
+/** Une étape du sanctuaire, et la hauteur qu'on y a (px) */
+function sealStage(k: number, room: number) {
+  const { x, y } = onIsland(STAGES[k]);
+  const h = SANCTUARY.base + STAGES[k].z;
+  return { x, y, min: h - 6, max: h + room };
+}
 
 export const CARNET_PLACES: readonly CarnetPlace[] = [
   // ---- Retro City et le port ----
@@ -1371,6 +1379,23 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
       },
     ],
     radius: 28,
+    stamps: true,
+    apart: true,
+  },
+  // Le sanctuaire des Quatre Sceaux (sanctuary/) : son parvis, sa cour, sa tour
+  {
+    id: SANCTUARY.id,
+    name: SANCTUARY.name,
+    region: "volcan",
+    biome: SANCTUARY.biome,
+    description:
+      "Sa porte n'a ni serrure ni poignée, seulement quatre signes. L'eau, la pierre, le vent, et presque rien : au bout, une salle où aucun géant n'est jamais entré.",
+    points: [
+      { ...sealStage(0, 30), name: "Le parvis des quatre stèles" },
+      { ...sealStage(1, 12), name: "La cour aux griffures" },
+      { ...sealStage(3, 30), name: "La tour du petit temple" },
+    ],
+    radius: 38,
     stamps: true,
     apart: true,
   },

@@ -91,7 +91,7 @@ export const quad = (
 };
 
 /** Trois griffures en travers, au milieu de (x, z), devant la paroi */
-function slashes(b: LowPolyBuilder, x: number, z: number, size: number) {
+export function slashes(b: LowPolyBuilder, x: number, z: number, size: number) {
   for (const k of [-1, 0, 1]) {
     const long = size * (k === 0 ? 1 : 0.8);
     for (const [wide, y, color] of [

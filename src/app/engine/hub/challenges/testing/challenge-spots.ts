@@ -2,6 +2,7 @@ import { climbNpcs } from "../../progression/climb-folk";
 import { CLIMB_SITES, onMap } from "../../progression/climb-sites";
 import { CLIMB_WALLS } from "../../progression/climb-places";
 import { OLD_TREE, TREE_CLEARING } from "../../oldtree/old-tree";
+import { SANCTUARY } from "../../sanctuary/sanctuary";
 import { nookClearings } from "../../progression/nooks";
 import { SCHOOL_SITE } from "../../school/exam-specs";
 import { TINY_CIRCUIT, TINY_REACH } from "../../tiny/tiny-course";
@@ -57,6 +58,12 @@ export function takenSpots(arenas: {
     {
       ...TREE_CLEARING,
       what: OLD_TREE.name,
+    },
+    {
+      x: SANCTUARY.x,
+      y: SANCTUARY.y,
+      r: SANCTUARY.reach,
+      what: SANCTUARY.name,
     },
     {
       x: TINY_CIRCUIT.x,

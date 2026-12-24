@@ -118,6 +118,16 @@ export const PLACE_VIEWS: Record<string, PlaceViewTune> = {
       [0, 1, 2].map((k) => [k, { x: 14_880, y: 10_624, z: 67 }])
     ),
   },
+  // (le sanctuaire entier, sa rampe et sa grande porte de face)
+  "sanctuaire-sceaux": {
+    radius: 330,
+    lift: 90,
+    rise: 0.28,
+    side: "s",
+    points: Object.fromEntries(
+      [0, 1, 2].map((k) => [k, { x: 20_816, y: 8944, z: 81 }])
+    ),
+  },
   colosses: { radius: 95, lift: 60 },
   // (its race's pad, south: the ship itself aimed at)
   "vaisseau-alien": {

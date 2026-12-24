@@ -1,4 +1,5 @@
 import { TREE_CLEARING } from "../oldtree/old-tree";
+import { SANCTUARY_CLEARINGS } from "../sanctuary/sanctuary";
 import { TINY_CLEARINGS } from "../tiny/tiny-ground";
 import { FROST_CLEARINGS } from "../progression/frost-runs";
 import type { BossArena } from "./boss-catalog";
@@ -42,6 +43,7 @@ export function islandClearings(id: string): readonly Clearing[] {
         ...TINY_CLEARINGS,
         ...FROST_CLEARINGS,
         TREE_CLEARING,
+        ...SANCTUARY_CLEARINGS,
       ]
     : [];
 }

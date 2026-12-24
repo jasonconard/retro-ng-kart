@@ -227,7 +227,11 @@ export class Glider {
   /** Dépliée (0..1), pour le dessin */
   shown = 0;
 
-  constructor(private readonly drafts: readonly Updraft[]) {}
+  constructor(
+    private readonly drafts: readonly Updraft[],
+    /** Ceux qu'un lieu dessine lui-même (sanctuary/), toujours ouverts */
+    private readonly own: readonly Updraft[] = []
+  ) {}
 
   /**
    * Avant la hauteur du kart (RacerService.updateHeight) : ouvre ou ferme la voile et
@@ -250,7 +254,9 @@ export class Glider {
     if (!input.may || !input.held || this.spent || down) {
       return this.close(racer);
     }
-    const draft = draftAt(this.drafts, racer.x, racer.y, racer.h);
+    const draft =
+      draftAt(this.drafts, racer.x, racer.y, racer.h) ??
+      draftAt(this.own, racer.x, racer.y, racer.h);
     if (!racer.airborne) {
       // (au pied d'un courant : la voile se gonfle et l'emporte)
       if (!draft || this.held < LIFT_HOLD || racer.h > draft.base + LIFT_FOOT) {

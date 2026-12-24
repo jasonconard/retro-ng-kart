@@ -47,6 +47,7 @@ import { buildSail, setSail } from "./kart-sail";
 import { buildClaws, setClaws } from "./kart-claws";
 import { buildStuds, setStuds } from "./kart-studs";
 import { buildObsidian, setObsidian } from "./kart-obsidian";
+import { buildRuneGlow, buildRunes, setRuneGlow } from "./kart-runes";
 import { buildLantern, Lantern, setLantern } from "./kart-lantern";
 import { mergeSkinned, mergeStatic } from "./kart3d-merge";
 
@@ -84,6 +85,8 @@ export interface Kart3dLook {
   sticker?: string;
   /** La livrée légendaire à la place de celle du pilote (kart3d-looks.ts) */
   legend?: boolean;
+  /** Les roues runiques (kart-runes.ts) */
+  runes?: boolean;
   effects: {
     flame: { on: boolean; color: string };
     neon: { on: boolean; color: string };
@@ -793,7 +796,9 @@ export class Kart3d {
     private readonly obsidian: readonly Group[],
     private readonly lantern: Lantern,
     /** Its pieces merged (kart3d-merge.ts): their geometries its own */
-    private readonly merged: Mesh[] = []
+    private readonly merged: Mesh[] = [],
+    /** Les lueurs des roues runiques (aucune : il ne les porte pas) */
+    private readonly runes: readonly Mesh[] = []
   ) {}
 
   private frames = 0;
@@ -939,6 +944,23 @@ export class Kart3d {
       turning.add(tyre);
       return tyre;
     });
+    // (les roues runiques : à la largeur du pneu, la lueur sur le flanc du dehors)
+    const runes = look.runes
+      ? v.wheels.map(({ wheel: turning, pivot, r }) => {
+          const tread = new Box3().setFromObject(turning.children[0]);
+          const wide = tread.max.x - tread.min.x;
+          const middle =
+            (tread.max.x + tread.min.x) / 2 -
+            turning.getWorldPosition(new Vector3()).x;
+          const rune = buildRunes(r, wide, ramps().cloth);
+          rune.position.x = middle;
+          turning.add(rune);
+          const glow = buildRuneGlow(r, wide, pivot.position.x, fx.glow);
+          glow.position.x += middle;
+          pivot.add(glow);
+          return glow;
+        })
+      : [];
     const lantern = buildLantern(foot, ramps().cloth);
     v.body.add(lantern.group);
     // (its pieces moving together, alike but for their colour: one mesh each, ~60
@@ -987,7 +1009,8 @@ export class Kart3d {
       studs,
       obsidian,
       lantern,
-      merged
+      merged,
+      runes
     );
     kart.group.add(group);
     group.scale.setScalar(GABARIT_SCALE[pl.gabarit]);
@@ -1046,6 +1069,9 @@ export class Kart3d {
       setObsidian(tyre, s.obsidian ?? 0);
     }
     setLantern(this.lantern, s.lantern ?? 0, t, s.steer);
+    for (let k = 0; k < this.runes.length; k++) {
+      setRuneGlow(this.runes[k], t, k, far);
+    }
     v.steer.rotation.set(v.steer.userData["base"] ?? 0, 0, -s.steer * 1.3);
     v.body.rotation.x = -s.boost * 0.05;
     v.body.position.y = v.lift + (s.speed > 0 ? Math.sin(t * 17) * 0.007 : 0);
@@ -1165,6 +1191,7 @@ export class Kart3d {
     for (const m of [
       ...this.flames.flatMap((f) => f.children),
       this.neon,
+      ...this.runes,
       ...this.trails,
       ...this.driftFlames.flatMap((g) => g.children[0].children),
       ...this.merged,

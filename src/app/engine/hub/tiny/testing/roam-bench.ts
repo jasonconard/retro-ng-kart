@@ -21,6 +21,8 @@ export interface BenchPlace {
   inside(x: number, y: number, h: number): boolean;
   room(x: number, y: number, h: number): boolean;
   aim?(racer: Racer): { dx: number; dy: number } | null;
+  /** Il nage : ce pas est fait (sanctuary/) */
+  swim?(racer: Racer, actions: Partial<Actions>): boolean;
 }
 
 export interface Keys {
@@ -109,6 +111,12 @@ export class RoamBench {
       [MoveAction.no_turn]: steer === 0,
       [MoveAction.jump]: !!keys.jump,
     } as Actions;
+    if (this.place.swim?.(racer, actions)) {
+      const moved = Math.hypot(racer.x - px, racer.y - py, racer.h - ph);
+      this.still = moved < 0.02 ? this.still + 1 : 0;
+      terrain.attend(racer.h);
+      return;
+    }
     terrain.attend(racer.h);
     const driven = this.climb.drive(
       racer,
