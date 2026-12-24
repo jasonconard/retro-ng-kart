@@ -3,28 +3,32 @@
  * choisir à l'oreille, en un seul fichier à ouvrir.
  *   node tools/sfx/game-sounds.mjs    ->  tools/sfx/out/bruitages.html
  *   node tools/sfx/game-sounds.mjs 2  ->  tools/sfx/out/bruitages-2.html (3 et 4 : les suivantes)
+ *   node tools/sfx/game-sounds.mjs 5  ->  tools/sfx/out/roi-champignon.html
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
-const PAGE = ["2", "3", "4"].includes(process.argv[2]) ? `-${process.argv[2]}` : "";
+const PAGE = ["2", "3", "4", "5"].includes(process.argv[2]) ? `-${process.argv[2]}` : "";
 const out = root + "tools/sfx/out/";
-const register = JSON.parse(readFileSync(out + `jeu${PAGE}/registre.json`, "utf8"));
+const folder = PAGE === "-5" ? "roi-champignon" : `jeu${PAGE}`;
+const name = PAGE === "-5" ? "roi-champignon" : `bruitages${PAGE}`;
+const title = PAGE === "-5" ? "Bruitages du Roi champignon" : "Bruitages du jeu";
+const register = JSON.parse(readFileSync(out + `${folder}/registre.json`, "utf8"));
 const base64 = (file) => readFileSync(file).toString("base64");
 const groups = JSON.parse(readFileSync(root + `tools/sfx/game-sounds${PAGE}.json`, "utf8"));
 
 const cards = groups.map((group) => `<h2 class="group">${group.group}</h2><div class="cards">
 ${group.sounds.map((sound) => `<section data-sound="${sound.id}" data-loop="${sound.loop ? 1 : ""}">
     <h3>${sound.name}</h3><p>${sound.when}${sound.loop ? ", en boucle" : ""}</p>
-    ${register[sound.id].map((one, k) => `<div class="version"><button class="play" data-k="${"abc"[k]}" data-src="${base64(out + `jeu${PAGE}/` + one.file)}">Version ${"ABC"[k]}<small>${one.long.toLocaleString("fr")} s</small></button><button class="keep" data-k="${"abc"[k]}" aria-pressed="false" aria-label="Garder la version ${"ABC"[k]} : ${sound.name}">Garder</button></div>`).join("\n    ")}
+    ${register[sound.id].map((one, k) => `<div class="version"><button class="play" data-k="${"abc"[k]}" data-src="${base64(out + `${folder}/` + one.file)}">Version ${"ABC"[k]}<small>${one.long.toLocaleString("fr")} s</small></button><button class="keep" data-k="${"abc"[k]}" aria-pressed="false" aria-label="Garder la version ${"ABC"[k]} : ${sound.name}">Garder</button></div>`).join("\n    ")}
     <div class="version"><input type="text" placeholder="Une remarque ?" aria-label="Remarque : ${sound.name}" /><button class="keep none" data-k="aucune" aria-pressed="false" aria-label="Aucune version : ${sound.name}">Aucune</button></div>
   </section>`).join("\n  ")}
 </div>`).join("\n");
 
 const page = `<!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Bruitages du jeu</title>
+<title>${title}</title>
 <style>
 :root { color-scheme: dark; --line: #2b5470; --gold: #ffc83d; --azure: #4fdcff; }
 * { box-sizing: border-box; }
@@ -51,7 +55,7 @@ input[type="text"] { flex: 1; min-width: 0; font: inherit; padding: 8px 10px; bo
 :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 #copy { background: var(--gold); color: #221800; border: 0; margin-left: auto; }
 </style></head><body>
-<div class="bar"><h1>Bruitages du jeu</h1>
+<div class="bar"><h1>${title}</h1>
 <label><input id="motor" type="checkbox" /> Avec le moteur du kart</label>
 <label>Volume <input id="vol" type="range" min="0" max="100" value="70" /><output id="volOut"></output></label>
 <span id="count" role="status"></span><button id="copy">Copier mes choix</button></div>
@@ -108,5 +112,5 @@ $("copy").onclick = () => {
   $("copy").textContent = done ? "Copié !" : "Copie impossible"; setTimeout(() => ($("copy").textContent = "Copier mes choix"), 1500);
 };
 </script></body></html>`;
-writeFileSync(out + `bruitages${PAGE}.html`, page);
-console.log(`tools/sfx/out/bruitages${PAGE}.html`, Math.round(page.length / 1024) + " Ko");
+writeFileSync(out + `${name}.html`, page);
+console.log(`tools/sfx/out/${name}.html`, Math.round(page.length / 1024) + " Ko");
