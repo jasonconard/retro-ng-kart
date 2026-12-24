@@ -43,6 +43,8 @@ export const DOME_PROFILE: readonly (readonly [number, number, number])[] = [
  */
 export const DOME_LOOK = { color: 0x44_40_f0, glow: 0xa8_ec_ff } as const;
 export const DOME_PIT_LOOK = { color: 0x1a_22_1d, glow: 0x3c_8a_46 } as const;
+/** Sur la scène de DJ Néon : un violet sombre, ses lumières et la ville passent devant */
+export const DOME_NEON_LOOK = { color: 0x16_0e_3c, glow: 0x5a_3c_b4 } as const;
 /** It rises over this long (ms), sinks back over that long */
 const DOME_RISE = 900;
 const DOME_SINK = 650;

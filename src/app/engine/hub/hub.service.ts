@@ -602,7 +602,12 @@ import {
   celebration,
   scoresMood,
 } from "./race/scores-show";
-import { DOME_LOOK, DOME_PIT_LOOK, HubDome } from "./race/hub-dome";
+import {
+  DOME_LOOK,
+  DOME_NEON_LOOK,
+  DOME_PIT_LOOK,
+  HubDome,
+} from "./race/hub-dome";
 import {
   HubKart3d,
   HubKartLights,
@@ -10246,7 +10251,7 @@ export class HubService implements HubDebugHost {
                   ? (this.terrain?.heightAt(x, y) ?? 0)
                   : island.heightAt(x, y),
               now,
-              pit ? DOME_PIT_LOOK : DOME_LOOK,
+              this.neonView ? DOME_NEON_LOOK : pit ? DOME_PIT_LOOK : DOME_LOOK,
               island.info.halls ?? []
             );
       this.magnets = new Magnets(scene);
