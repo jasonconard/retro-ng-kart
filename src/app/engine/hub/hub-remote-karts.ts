@@ -341,7 +341,11 @@ export class HubRemoteKarts {
           drift: side,
           fire,
           fx: this.driftFx?.() ?? undefined,
-          float: this.afloat?.(at.x, at.y) ? 1 : 0,
+          // (over the sea under its sail: no floats)
+          float:
+            (at.flags & KART_FLAGS.glide) === 0 && this.afloat?.(at.x, at.y)
+              ? 1
+              : 0,
           sail: (at.flags & KART_FLAGS.glide) === 0 ? 0 : 1,
           claws: (at.flags & KART_FLAGS.climb) === 0 ? 0 : 1,
         }

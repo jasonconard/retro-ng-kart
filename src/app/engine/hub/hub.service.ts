@@ -411,7 +411,7 @@ import {
   deepSeenFromIsland,
   deepZoneName,
 } from "./deep/deep-layout";
-import { GLIDE_PACE, Glider } from "./progression/glider";
+import { Glider, glideLevel, glideTop } from "./progression/glider";
 import { HubAloft } from "./aloft/hub-aloft";
 import { AloftService } from "./aloft/aloft.service";
 import { aloftWall } from "./aloft/aloft-places";
@@ -2064,9 +2064,8 @@ export class HubService implements HubDebugHost {
     player.speed = 0;
     player.accelerationLevel = 0;
     player.fallStart = -1;
-    player.glideVz = null;
+    this.letGo(player);
     this.shoreCarry = null;
-    this.kartClimb.reset();
     // (out of any tunnel: on the ground there, entered again by a portal)
     // (and under any platform: on the island's ground)
     if (this.terrain) {
@@ -2307,8 +2306,8 @@ export class HubService implements HubDebugHost {
     this.inDeep.set(false);
     this.deepRound.set(null);
     this.clearRace();
-    // (left on a marked wall, in a free ride: not still on it the next time)
-    this.kartClimb.reset();
+    // (left on a marked wall, or under its sail, in a free ride: not still the next time)
+    this.letGo(this.player);
     this.oldDome?.dispose();
     this.oldDome = null;
     this.races = [];
@@ -2981,7 +2980,6 @@ export class HubService implements HubDebugHost {
       }
       if (t > RESPAWN_DELAY) {
         player.fallStart = -1;
-        player.glideVz = null;
         player.respawned = false;
       }
       return;
@@ -3084,6 +3082,7 @@ export class HubService implements HubDebugHost {
         this.startShoreCarry(player, shore, now);
         return;
       }
+      this.letGo(player);
       player.fallStart = now;
       player.respawned = false;
       player.falls++;
@@ -3302,6 +3301,7 @@ export class HubService implements HubDebugHost {
         ) ?? top
       );
     }
+    this.letGo(player);
     this.playGame("kart-plouf");
     this.playGame("kart-aimant", 1, 1, 0.5);
     this.shoreCarry = {
@@ -3535,9 +3535,8 @@ export class HubService implements HubDebugHost {
     player.speed = 0;
     player.accelerationLevel = 0;
     player.fallStart = -1;
-    player.glideVz = null;
+    this.letGo(player);
     this.shoreCarry = null;
-    this.kartClimb.reset();
     if (this.terrain) {
       this.terrain.inside = -1;
       this.terrain.place(x, y, undefined);
@@ -3764,7 +3763,7 @@ export class HubService implements HubDebugHost {
     player: Racer,
     actions: Partial<Record<MoveAction, boolean>>
   ): boolean {
-    return this.kartClimb.drive(
+    const on = this.kartClimb.drive(
       player,
       actions,
       {
@@ -3775,6 +3774,11 @@ export class HubService implements HubDebugHost {
       },
       this.climbEvent
     );
+    if (on) {
+      // (gripped in the middle of a hop: its drift begins 0.3 s later, on the wall)
+      this.racerService.cancelDrift(player);
+    }
+    return on;
   }
 
   private readonly dryGround = (x: number, y: number): number =>
@@ -3782,8 +3786,11 @@ export class HubService implements HubDebugHost {
 
   private readonly climbEvent = (event: ClimbEvent) => {
     if (event === "grip") {
-      this.racerService.cancelDrift(this.player);
+      this.foldSail(this.player);
       this.playGame("kart-griffes");
+    } else if (event === "hop") {
+      // (the key that let it go of the wall: not its sail opened into the rock)
+      this.glider.spend();
     } else if (event === "refused" && !this.clawsKnown()) {
       this.notices.push({
         kind: "hint",
@@ -4308,7 +4315,7 @@ export class HubService implements HubDebugHost {
     if (boosted) {
       player.accelerationLevel = Math.max(
         player.accelerationLevel,
-        this.drivers.getCarMaxSpeed(player)
+        glideTop(this.drivers.getCarMaxSpeed(player), player.difficulty)
       );
     }
   }
@@ -4364,9 +4371,15 @@ export class HubService implements HubDebugHost {
     const actions = this.race ? this.raceInput : this.roamActions;
     const event = this.glider.tick(player, {
       held: !!actions?.[MoveAction.jump],
-      dive: !!actions?.[MoveAction.go_backward],
+      // (the gas held too: both pedals; on a touch screen, always so with the jump held)
+      dive:
+        !!actions?.[MoveAction.go_backward] ||
+        !!actions?.[MoveAction.brake_turn],
       may: this.mayGlide(),
       ground: this.terrain?.heightAt(player.x, player.y) ?? 0,
+      turn:
+        (actions?.[MoveAction.turn_left] ? 1 : 0) -
+        (actions?.[MoveAction.turn_right] ? 1 : 0),
     });
     if (event) {
       this.playGame(GLIDE_SOUNDS[event]);
@@ -4374,12 +4387,42 @@ export class HubService implements HubDebugHost {
     if (this.terrain) {
       this.terrain.gliding = !this.race && player.glideVz !== null;
     }
-    if (player.glideVz !== null) {
-      player.accelerationLevel = Math.max(
-        player.accelerationLevel,
-        this.drivers.getCarMaxSpeed(player) * GLIDE_PACE
-      );
+    if (player.glideVz === null) {
+      return;
     }
+    // (the jump held, the wheel turned: a drift on the ground, never in the air)
+    this.racerService.cancelDrift(player);
+    player.accelerationLevel = glideLevel(
+      player.accelerationLevel,
+      this.drivers.getCarMaxSpeed(player),
+      // (in a race: its class's own pace, as the others)
+      this.race ? Difficulty.cc100 : player.difficulty
+    );
+    // (an updraft taken at its foot holds it softly: progression/glider.ts)
+    const x = player.x + this.glider.pull.x;
+    const y = player.y + this.glider.pull.y;
+    if (!this.racerService.blocked(player, x, y)) {
+      player.x = x;
+      player.y = y;
+    }
+  }
+
+  /** Its sail folded at once, without a sound */
+  private foldSail(player: Racer | null) {
+    if (player) {
+      this.glider.reset(player);
+    }
+    if (this.terrain) {
+      this.terrain.gliding = false;
+    }
+  }
+
+  /** Taken elsewhere (a travel, a race, a fall): off its wall, its sail folded */
+  private letGo(player: Racer | null) {
+    this.foldSail(player);
+    this.kartClimb.reset();
+    // (the Dragon's Descent on: over, nothing to tell)
+    this.aloft.stop();
   }
 
   /** The sea's surface, its waves, for the floating karts (RacerService.ride) */
@@ -8402,9 +8445,8 @@ export class HubService implements HubDebugHost {
       player.speed = 0;
       player.accelerationLevel = 0;
       player.fallStart = -1;
-      player.glideVz = null;
       player.respawned = false;
-      this.kartClimb.reset();
+      this.letGo(player);
       player.spinUntil = -1;
       player.knockX = 0;
       player.knockY = 0;
@@ -9096,9 +9138,8 @@ export class HubService implements HubDebugHost {
       player.turn = 0;
       player.finishTime = null;
       player.fallStart = -1;
-      player.glideVz = null;
       player.respawned = false;
-      this.kartClimb.reset();
+      this.letGo(player);
       player.airborne = false;
       player.vz = 0;
       player.speed = 0;

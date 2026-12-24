@@ -1,12 +1,16 @@
 import type { Racer } from "../../models/racer";
 import {
   GLIDE_FALL,
+  GLIDE_PACE,
   Glider,
+  HOLD_FREE,
+  HOLD_PUSH,
   LIFT_FOOT,
   LIFT_HOLD,
   LIFT_SOFT,
   Updraft,
   draftAt,
+  glideLevel,
   liftOf,
   skyIsletSurfaces,
 } from "./glider";
@@ -36,7 +40,7 @@ function tick(
   glider: Glider,
   racer: Racer,
   held = true,
-  o: { ground?: number; may?: boolean; dive?: boolean } = {}
+  o: { ground?: number; may?: boolean; dive?: boolean; turn?: number } = {}
 ) {
   const ground = o.ground ?? 0;
   const event = glider.tick(racer, {
@@ -44,6 +48,7 @@ function tick(
     dive: o.dive ?? false,
     may: o.may ?? true,
     ground,
+    turn: o.turn ?? 0,
   });
   if (racer.airborne) {
     racer.airTicks++;
@@ -154,6 +159,96 @@ describe("le planeur", () => {
       tick(glider, racer);
     }
     expect(racer.h).toBeGreaterThan(80);
+  });
+
+  /** Pris au pied, tout droit vers l'est à `speed` ; `turn` : le volant, à partir de `from` */
+  function drift(
+    o: { speed?: number; h?: number; turn?: number; dive?: boolean } = {},
+    ticks = 300
+  ) {
+    const glider = new Glider([DRAFT]);
+    const racer = kart({ x: 0, h: o.h ?? 5, rotation: 90, angle: Math.PI / 2 });
+    const speed = o.speed ?? PACE * GLIDE_PACE;
+    racer.speed = speed;
+    let far = 0;
+    let out = -1;
+    for (let k = 0; k < ticks && out < 0; k++) {
+      racer.x += Math.sin(racer.angle) * speed;
+      racer.y += Math.cos(racer.angle) * speed;
+      // (près du bord, il braque vers la sortie : il lui tourne un peu le dos d'abord)
+      if (o.turn && k > 80) {
+        const nose = k < 110 ? 90 - 60 * o.turn : racer.rotation + 1.7 * o.turn;
+        racer.rotation = nose;
+        racer.angle = (nose * Math.PI) / 180;
+      }
+      tick(glider, racer, true, {
+        turn: k >= 110 ? (o.turn ?? 0) : 0,
+        dive: (o.dive ?? false) && k > 100,
+      });
+      racer.x += glider.pull.x;
+      racer.y += glider.pull.y;
+      far = Math.max(far, Math.hypot(racer.x, racer.y));
+      out = far > DRAFT.radius ? k : -1;
+    }
+    return { racer, far, out };
+  }
+
+  it("pris à son pied, un courant retient qui file tout droit, jusqu'en haut", () => {
+    for (const speed of [0.6, PACE * GLIDE_PACE, PACE, 2.6]) {
+      const { racer, far, out } = drift({ speed }, 280);
+      expect(out).toBe(-1);
+      expect(far).toBeLessThan(DRAFT.radius * 0.95);
+      expect(racer.h).toBeGreaterThan(DRAFT.top * 0.7);
+    }
+    // (près de son sommet, il le lâche : on repart droit devant)
+    const { racer, out } = drift({}, 900);
+    expect(out).toBeGreaterThan(200);
+    expect(racer.h).toBeGreaterThan(DRAFT.top - HOLD_FREE - 20);
+  });
+
+  it("n'empêche pas de sortir : braquer dehors, piquer, ou n'y faire que passer", () => {
+    for (const turn of [1, -1]) {
+      const { out } = drift({ turn });
+      expect(out).toBeGreaterThan(110 + HOLD_PUSH);
+      expect(out).toBeLessThan(200);
+    }
+    expect(drift({ dive: true }).out).toBeLessThan(150);
+    // (entré à mi-hauteur : il le traverse comme avant)
+    expect(drift({ h: 100 }).out).toBeLessThan(80);
+  });
+
+  it("ne pousse jamais vers le milieu : seulement ce qui l'emporte dehors", () => {
+    const glider = new Glider([DRAFT]);
+    const racer = kart({ x: 50, h: 5, rotation: 270, angle: -Math.PI / 2 });
+    racer.speed = 1;
+    tick(glider, racer);
+    expect(glider.pull).toEqual({ x: 0, y: 0 });
+    racer.angle = Math.PI / 2;
+    tick(glider, racer);
+    expect(glider.pull.x).toBeLessThan(-0.9);
+    expect(glider.pull.x).toBeGreaterThanOrEqual(-1);
+  });
+
+  it("la touche qui a servi à lâcher la paroi n'ouvre pas la voile", () => {
+    const glider = new Glider([]);
+    const racer = kart();
+    glider.spend();
+    expect(tick(glider, racer)).toBeNull();
+    tick(glider, racer, false);
+    expect(tick(glider, racer)).toBe("opened");
+  });
+
+  it("la même allure dans toutes les cylindrées", () => {
+    const max = 200;
+    for (const cc of [180, 150, 130, 80]) {
+      const slow = glideLevel(0, max, cc) / cc;
+      expect(slow).toBeCloseTo((max * GLIDE_PACE) / 150);
+      let level = max;
+      for (let k = 0; k < 120; k++) {
+        level = glideLevel(level, max, cc);
+      }
+      expect(level / cc).toBeCloseTo(Math.min(max / cc, max / 150));
+    }
   });
 
   it("les lieux : chaque courant part du sol, chaque île s'atteint d'un courant", () => {

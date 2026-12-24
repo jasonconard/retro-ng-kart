@@ -48,7 +48,8 @@ export class AloftService {
   record(time: number): number | null {
     const save = this.save();
     if (save.best === null || time < save.best) {
-      this.store({ ...save, best: Math.round(time * 100) / 100 });
+      // (tel quel : arrondi, un temps juste au-dessus d'une médaille l'aurait déjà payée)
+      this.store({ ...save, best: time });
     }
     return save.best;
   }

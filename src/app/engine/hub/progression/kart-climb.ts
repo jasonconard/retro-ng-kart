@@ -228,5 +228,10 @@ export class KartClimb {
     this.view = null;
     this.sites?.dispose();
     this.sites = null;
+    // (l'île quittée accroché, ou dans le repaire d'un boss : rien n'en reste la fois d'après)
+    this.setArena([], []);
+    this.reset();
+    this.claws = 0;
+    this.jumpHeld = false;
   }
 }

@@ -1,4 +1,5 @@
 import type { Racer } from "../../models/racer";
+import { Difficulty } from "../../models/rules";
 import type { IslandSurface } from "../hub-platforms";
 
 /**
@@ -28,7 +29,7 @@ export const GLIDE_FALL = 0.2;
 export const GLIDE_DIVE = 0.55;
 /** La vitesse verticale rejoint celle voulue de cette part à chaque tick */
 export const GLIDE_EASE = 0.07;
-/** L'allure gardée au moins (part de la vitesse de pointe) */
+/** L'allure gardée au moins (part de la vitesse de pointe en 100cc : glideLevel) */
 export const GLIDE_PACE = 0.62;
 /** Un courant d'air : sa montée, l'adoucissement de son sommet (px) */
 export const LIFT_RISE = 0.62;
@@ -37,6 +38,18 @@ export const LIFT_SOFT = 45;
 export const LIFT_HOLD = 14;
 /** Le pied d'un courant : jusqu'à cette hauteur au-dessus de sa base */
 export const LIFT_FOOT = 40;
+/**
+ * Un courant pris à son pied retient doucement le kart qui file droit dehors : d'ici
+ * (part de son rayon), de plus en plus, jusque-là où il l'arrête ; près de son sommet
+ * (px dessous) il le lâche peu à peu, tout à fait à la hauteur où l'on part vers l'île
+ */
+const HOLD_FROM = 0.45;
+const HOLD_FULL = 0.8;
+const HOLD_LOOSE = 32;
+export const HOLD_FREE = 14;
+/** Braquer vers la sortie, tourné vers elle, si longtemps (ticks) : il ne retient plus */
+export const HOLD_PUSH = 16;
+const HOLD_FACING = 0.3;
 /** La voile se déplie (se replie) en ce temps (ms) */
 export const GLIDE_UNFOLD = 220;
 
@@ -99,6 +112,33 @@ export interface GlideInput {
   dive: boolean;
   may: boolean;
   ground: number;
+  /** Le volant : 1 à gauche, -1 à droite */
+  turn: number;
+}
+
+/** Au-dessus de sa pointe en 100cc, la voile le freine de cette part à chaque tick */
+const GLIDE_DRAG = 0.03;
+
+/** La pointe du kart sous sa voile (niveau du moteur) : en px par tick, celle du 100cc */
+export function glideTop(max: number, difficulty: number): number {
+  return (max * difficulty) / Difficulty.cc100;
+}
+
+/**
+ * Le niveau du moteur au tick suivant, voile ouverte (`max` : sa pointe) : jamais moins
+ * que l'allure de la voile, et ramené doucement à sa pointe en 100cc. Les îles et la
+ * Descente sont placées pour elle, dans toutes les cylindrées (en 50cc on tombait avant
+ * d'arriver, en 200cc on ne tenait ni dans la gorge ni dans la Descente)
+ */
+export function glideLevel(
+  level: number,
+  max: number,
+  difficulty: number
+): number {
+  const top = glideTop(max, difficulty);
+  return level > top
+    ? Math.max(top, level * (1 - GLIDE_DRAG))
+    : Math.max(level, top * GLIDE_PACE);
 }
 
 /** Ce qu'un tick de la voile a fait (ses sons, ses effets) */
@@ -151,6 +191,11 @@ export class Glider {
   private wallHits = 0;
   private held = 0;
   private lifted = false;
+  /** Le courant tenu depuis son pied (null : aucun), et depuis quand on en braque dehors */
+  private holding: Updraft | null = null;
+  private pushed = 0;
+  /** Ce dont le courant retient le kart à ce tick (px de la carte) */
+  readonly pull = { x: 0, y: 0 };
   /** Dépliée (0..1), pour le dessin */
   shown = 0;
 
@@ -163,6 +208,7 @@ export class Glider {
    */
   tick(racer: Racer, input: GlideInput): GlideEvent {
     const open = racer.glideVz !== null;
+    this.pull.x = this.pull.y = 0;
     if (!input.held) {
       this.spent = false;
     }
@@ -195,12 +241,54 @@ export class Glider {
       return null;
     }
     racer.glideVz = glideVz(racer.vz, racer.h, input.dive, draft);
+    this.hold(racer, input, draft);
     const entered = draft !== null && !this.lifted;
     this.lifted = draft !== null;
     if (!open) {
       return "opened";
     }
     return entered ? "lifted" : null;
+  }
+
+  /** Le courant retient le kart (`pull`) : seulement ce qui l'emporte dehors, jamais plus */
+  private hold(racer: Racer, input: GlideInput, draft: Updraft | null) {
+    if (draft !== this.holding) {
+      const foot = draft !== null && racer.h <= draft.base + LIFT_FOOT;
+      this.holding = foot ? draft : null;
+      this.pushed = 0;
+    }
+    if (!draft || !this.holding || this.pushed > HOLD_PUSH) {
+      return;
+    }
+    const dx = racer.x - draft.x;
+    const dy = racer.y - draft.y;
+    const away = Math.hypot(dx, dy);
+    const part = (away / draft.radius - HOLD_FROM) / (HOLD_FULL - HOLD_FROM);
+    if (part <= 0) {
+      this.pushed = 0;
+      return;
+    }
+    const nose = (racer.rotation * Math.PI) / 180;
+    const facing = (Math.sin(nose) * dx + Math.cos(nose) * dy) / away;
+    const outward =
+      input.turn * (Math.cos(nose) * dx - Math.sin(nose) * dy) > 0;
+    this.pushed =
+      facing > HOLD_FACING && outward
+        ? this.pushed + 1
+        : Math.max(0, this.pushed - 0.5);
+    const out =
+      ((Math.sin(racer.angle) * dx + Math.cos(racer.angle) * dy) / away) *
+      racer.speed;
+    const under = draft.top - HOLD_FREE - racer.h;
+    if (out <= 0 || under <= 0 || input.dive) {
+      return;
+    }
+    const share =
+      Math.min(1, part) *
+      Math.min(1, under / (HOLD_LOOSE - HOLD_FREE)) *
+      (out / away);
+    this.pull.x = -dx * share;
+    this.pull.y = -dy * share;
   }
 
   /** La voile à cette image : dépliée ou repliée d'un cran */
@@ -213,10 +301,18 @@ export class Glider {
     return this.shown;
   }
 
+  /** La touche tenue a déjà servi (un saut de la paroi) : à relâcher avant de l'ouvrir */
+  spend() {
+    this.spent = true;
+  }
+
   /** Repliée d'un coup (téléporté, une course qui part) */
   reset(racer: Racer) {
     racer.glideVz = null;
+    this.pull.x = this.pull.y = 0;
+    this.holding = null;
     this.spent = false;
+    this.lifted = false;
     this.held = 0;
     this.shown = 0;
     this.wallHits = racer.wallHits;
@@ -224,6 +320,7 @@ export class Glider {
 
   private close(racer: Racer): GlideEvent {
     this.lifted = false;
+    this.holding = null;
     if (racer.glideVz === null) {
       return null;
     }

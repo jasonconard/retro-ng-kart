@@ -2,6 +2,7 @@ import { TestBed } from "@angular/core/testing";
 import { Object3D, type Scene } from "three";
 import { Driver } from "../../models/driver";
 import type { DriverJson } from "../../models/gameData";
+import { Difficulty } from "../../models/rules";
 import { AudioService } from "../../services/audio.service";
 import { DriverService } from "../../services/driver.service";
 import { RacerService } from "../../services/racer.service";
@@ -13,6 +14,7 @@ import { SKY_ISLETS, UPDRAFTS } from "../progression/glide-places";
 import {
   type Updraft,
   draftTip,
+  glideTop,
   skyIsletSurfaces,
 } from "../progression/glider";
 import { aloftLids, aloftPlace, aloftWall, skyIslet } from "./aloft-places";
@@ -40,6 +42,13 @@ const FLIGHTS = UPDRAFTS.map((draft) => ({
         : draft.id.replace("vers-", "")
   ),
 }));
+
+const CLASSES = [
+  Difficulty.cc50,
+  Difficulty.cc100,
+  Difficulty.cc150,
+  Difficulty.cc200,
+];
 
 /** Où l'on se met pour décoller : au pied du courant, ou au bord de l'île d'où il part */
 function foot(draft: Updraft): [number, number, number] {
@@ -139,10 +148,13 @@ describe("les vols vers les îles du ciel, sur la vraie île", () => {
 
   it("chaque île s'atteint de son courant, même maladroit, avec de la marge", () => {
     const report: string[] = [];
+    // (dans toutes les cylindrées : en 50cc on tombait avant d'arriver)
     for (const { draft, to } of FLIGHTS) {
-      for (const driver of [drivers[0], clumsy()]) {
+      for (const difficulty of CLASSES) {
         for (const error of [-8, 0, 8]) {
+          const driver = error ? drivers[0] : clumsy();
           const one = pilot(driver);
+          one.difficulty = difficulty;
           one.error = error;
           one.put(...foot(draft), 0);
           const from = one.racer.h;
@@ -152,10 +164,38 @@ describe("les vols vers les îles du ciel, sur la vraie île", () => {
           const down = up && one.landOn(to);
           if (!down) {
             report.push(
-              `${draft.id} ${driver.name} ${error} : parti ${from.toFixed(0)}, monté ${up} (${start}), ` +
+              `${draft.id} ${driver.name} ${difficulty} ${error} : parti ${from.toFixed(0)}, monté ${up} (${start}), ` +
                 `fini ${one.racer.x.toFixed(0)}, ${one.racer.y.toFixed(0)}, ${one.racer.h.toFixed(0)} pour ${to.top}`
             );
           }
+        }
+      }
+    }
+    expect(report).toEqual([]);
+  });
+
+  it("un joueur qui découvre : saut gardé, il monte jusqu'en haut presque sans tourner", () => {
+    const report: string[] = [];
+    for (const { draft } of FLIGHTS) {
+      const [x, y, h] = foot(draft);
+      const isle = SKY_ISLETS.some((one) => one.top === draft.base);
+      for (const [k, difficulty] of [...CLASSES, ...CLASSES].entries()) {
+        const one = pilot();
+        one.difficulty = difficulty;
+        // (dans tous les sens ; d'une île : à peu près vers le courant)
+        const way = isle ? wayTo({ x, y }, draft) + (k - 3.5) * 9 : k * 45;
+        one.put(x, y, h, way);
+        let high = 0;
+        for (let i = 0; i < 1200 && high < draft.top - 14; i++) {
+          // (un petit coup de volant de temps en temps, d'un côté ou de l'autre)
+          const tap = i % 90 > 72 ? (Math.trunc(i / 90) + k) % 2 || -1 : 0;
+          one.step({ held: true, gas: k >= 4, steer: tap });
+          high = Math.max(high, one.racer.h);
+        }
+        if (high < draft.top - 14) {
+          report.push(
+            `${draft.id} ${difficulty} ${Math.round(way)} : ${Math.round(high)}`
+          );
         }
       }
     }
@@ -300,8 +340,14 @@ describe("les vols vers les îles du ciel, sur la vraie île", () => {
   });
 
   it("la Descente du Dragon : l'or pour un bon pilote, le bronze pour un distrait", () => {
-    const fly = (error: number, slow: number, driver: Driver) => {
+    const fly = (
+      error: number,
+      slow: number,
+      driver: Driver,
+      difficulty = Difficulty.cc100
+    ) => {
       const one = pilot(driver);
+      one.difficulty = difficulty;
       const race = new DragonDescent();
       one.slow = slow;
       const temple = skyIslet("gres-temple");
@@ -329,7 +375,10 @@ describe("les vols vers les îles du ciel, sur la vraie île", () => {
           }
           one.racer.accelerationLevel = Math.max(
             one.racer.accelerationLevel,
-            TestBed.inject(DriverService).getCarMaxSpeed(one.racer)
+            glideTop(
+              TestBed.inject(DriverService).getCarMaxSpeed(one.racer),
+              one.racer.difficulty
+            )
           );
         }
       }
@@ -346,6 +395,13 @@ describe("les vols vers les îles du ciel, sur la vraie île", () => {
     for (const run of [loose, slow]) {
       expect(run.events.at(-1)).toBe("end");
       expect(run.race.time).toBeLessThan(DESCENT_MEDALS[2].time);
+    }
+    // (les mêmes médailles pour toutes : en 200cc elle ne se finissait pas)
+    for (const difficulty of CLASSES) {
+      const run = fly(0, 4, drivers[0], difficulty);
+      expect(run.events.at(-1)).toBe("end");
+      expect(run.race.time).toBeLessThan(DESCENT_MEDALS[0].time - 1);
+      expect(run.race.time).toBeGreaterThan(good.race.time - 1);
     }
   }, 30_000);
 });
