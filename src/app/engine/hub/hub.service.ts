@@ -7258,7 +7258,7 @@ export class HubService implements HubDebugHost {
   }
 
   /** The boss fought put at the start of its phase `phase` (1..: hubDebug.bossPhase) */
-  debugBossPhase(phase: number): string {
+  debugBossPhase(phase: number, hp?: number): string {
     const foe = this.bossFight()?.foe;
     if (!(
       foe instanceof Wukong ||
@@ -7274,7 +7274,9 @@ export class HubService implements HubDebugHost {
     }
     const share =
       phase <= 1 ? 1 : (foe.notches[Math.min(phase, foe.phases) - 2] ?? 1);
-    foe.hp = Math.max(1, Math.round(share * foe.maxHp));
+    const full = Math.max(1, Math.round(share * foe.maxHp));
+    // (`hp` : moins que la phase entière, pour voir la fin d'un combat)
+    foe.hp = Math.max(1, Math.min(full, hp ?? full));
     if (foe instanceof AzureDragon) {
       foe.restart();
     }
