@@ -459,10 +459,12 @@ kbd {
 
 @media #{$portrait} {
   :host {
-    grid-template-rows: auto minmax(0, 1fr) auto;
+    // (the keys: only with a pad in hand, styles/_menu-ui.scss; else an empty row)
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
     grid-template-areas:
       "top"
       "content"
+      "keys"
       "tabs";
   }
   .bar {
@@ -537,8 +539,12 @@ kbd {
 @media #{$landscape} {
   :host {
     grid-template-columns: auto minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr);
-    grid-template-areas: "tabs content";
+    // (the keys under the tab: only with a pad in hand, styles/_menu-ui.scss; without
+    // their row, they took half of the width from the tab)
+    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "tabs content"
+      "tabs keys";
     gap: 0 12px;
     padding: 0 max(12px, var(--safe-right)) 0 0;
   }
