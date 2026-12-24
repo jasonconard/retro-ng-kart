@@ -13,7 +13,7 @@ import type { HubReturn } from "../hub-state.service";
  *   (la course ne lui débloque rien) ; si le tracé demande une capacité, TOUS les
  *   participants (joueurs et IA) l'ont, prêtée le temps de la course (RaceLoan).
  */
-export type AbilityId = "amphibie";
+export type AbilityId = "amphibie" | "plongee" | "planeur" | "grimpeur";
 
 export interface KartAbility {
   id: AbilityId;
@@ -38,6 +38,30 @@ export const ABILITIES: readonly KartAbility[] = [
       region: "le marais",
       boss: "bourbeux",
     },
+  },
+  {
+    id: "plongee",
+    name: "Plongée",
+    nameEn: "Diving",
+    text: "Plonge sous la mer : coraux, épaves, ruines et village caché.",
+    textEn: "Dives under the sea: corals, wrecks, ruins and a hidden village.",
+    from: { kind: "boss", region: "la côte de basalte", boss: null },
+  },
+  {
+    id: "planeur",
+    name: "Planeur",
+    nameEn: "Glider",
+    text: "S'ouvre en plein saut, touche gardée : on plane et les courants d'air remontent.",
+    textEn: "Opens in mid-jump while the button is held: glide, and ride the updrafts.",
+    from: { kind: "boss", region: "les piliers de grès", boss: null },
+  },
+  {
+    id: "grimpeur",
+    name: "Pneus à griffes",
+    nameEn: "Claw tyres",
+    text: "Grimpe à la verticale sur les parois marquées.",
+    textEn: "Climbs straight up the marked walls.",
+    from: { kind: "boss", region: "les montagnes", boss: null },
   },
 ];
 
