@@ -403,6 +403,12 @@ import {
   waveTilt,
 } from "./progression/amphibious";
 import { COURSE_NEEDS } from "./progression/abilities";
+import {
+  BOUNCY_CAPS,
+  CAP_REACH,
+  capLaunch,
+  capTop,
+} from "./progression/cap-bounce";
 import { DeepNews, HubDeep } from "./deep/hub-deep";
 import { DeepService } from "./deep/deep.service";
 import { DEEP_ENGINE, deepLoops, deepNewsSound } from "./deep/deep-sounds";
@@ -4603,6 +4609,7 @@ export class HubService implements HubDebugHost {
     if (racer === this.player) {
       this.glide(racer);
     }
+    const fell = racer.airborne ? racer.vz : 0;
     const event = this.racerService.updateHeight(racer);
     if (event === "takeOff") {
       if (racer.jumpStart >= 0 && now - racer.jumpStart < TRICK_WINDOW) {
@@ -4616,6 +4623,7 @@ export class HubService implements HubDebugHost {
       racer.trick = false;
     }
     this.isletBounce(racer);
+    this.capBounce(racer, fell);
     this.throughRings(racer, now);
     if (this.shipPads?.tick(racer) || this.stationPads?.tick(racer)) {
       this.padBoost(racer);
@@ -4647,6 +4655,73 @@ export class HubService implements HubDebugHost {
       this.audio.synth((ctx, out) => playIsletSound(ctx, out, "bounce"));
     }
   }
+
+  /**
+   * Down onto a cap of the mushroom forest, in a free ride (progression/cap-bounce.ts):
+   * thrown up again. `fell`: its vertical speed before this step
+   */
+  private capBounce(racer: Racer, fell: number) {
+    const { island } = this;
+    if (
+      fell >= 0 ||
+      !island ||
+      racer !== this.player ||
+      this.race ||
+      this.challengeMarks !== null
+    ) {
+      return;
+    }
+    for (const [name, shape] of Object.entries(BOUNCY_CAPS)) {
+      const type = island.info.propTypes.indexOf(name);
+      const near = island.propsNear(type, null, racer.x, racer.y, CAP_REACH);
+      for (const prop of near) {
+        const rise = capTop(shape, prop, racer.x, racer.y);
+        if (Number.isNaN(rise)) {
+          continue;
+        }
+        const top = island.heightAt(prop.x, prop.y) + rise;
+        const launch = capLaunch(shape, racer, top, fell);
+        if (launch === 0) {
+          continue;
+        }
+        this.foldSail(racer);
+        racer.airborne = true;
+        racer.airTicks = 0;
+        racer.h = top;
+        racer.vz = launch;
+        // (no engine in the air: thrown ahead, never bouncing on the spot for good)
+        racer.accelerationLevel = Math.max(
+          racer.accelerationLevel,
+          this.drivers.getCarMaxSpeed(racer) * 0.6
+        );
+        this.playGame("lieu-champignon");
+        return;
+      }
+    }
+  }
+
+  /**
+   * `hubDebug.chapeau(150)` : le kart lâché d'aussi haut (px) au-dessus d'un grand
+   * champignon ; sans nombre : sa hauteur, son élan, où il est
+   */
+  private readonly installCap = addHubDebug(
+    "chapeau",
+    async (from?: number) => {
+      const { player } = this;
+      if (from !== undefined && player) {
+        await this.teleport(12_848, 6408, 135, true);
+        player.x = 12_854;
+        player.y = 6408;
+        player.h = player.prevH =
+          this.island.heightAt(12_848, 6408) + 76 + from;
+        player.airborne = true;
+        player.vz = 0;
+      }
+      return player
+        ? `${Math.round(player.x)}, ${Math.round(player.y)} · ${Math.round(player.h)} px · ${player.vz.toFixed(2)}${player.airborne ? " en l'air" : ""}`
+        : "personne";
+    }
+  );
 
   /** The secret islets' finds, in a free ride: told once, their show each time */
   private isletFinds(player: Racer, now: number) {
