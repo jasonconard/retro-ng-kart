@@ -21,11 +21,11 @@ describe("les modèles des véhicules", () => {
     // un octet par caractère)
     const file: string = fs.readFileSync(
       `src/assets/models/${id}.glb`,
-      "latin1",
+      "latin1"
     );
     const size = [0, 1, 2, 3].reduce(
       (sum, i) => sum + file.charCodeAt(12 + i) * 256 ** i,
-      0,
+      0
     );
     return JSON.parse(file.slice(20, 20 + size)) as Gltf;
   }
@@ -55,7 +55,7 @@ describe("les modèles des véhicules", () => {
     for (const role of ["_paint", "_emblem"]) {
       expect(
         gltf.materials.some((m) => m.name.endsWith(role)),
-        role,
+        role
       ).toBe(true);
     }
     const body = gltf.nodes.find((n) => plain(n.name) === "body")!;

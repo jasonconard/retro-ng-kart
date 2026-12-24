@@ -76,7 +76,7 @@ describe("GarageBoardComponent", () => {
     const { fixture, state } = await create();
     const el: HTMLElement = fixture.nativeElement;
     expect(el.querySelectorAll(".cell").length).toBe(
-      fixture.componentInstance.drivers().length,
+      fixture.componentInstance.drivers().length
     );
     // (the vehicle, the tyres, the accessory, the cylinder class, the effects, the shop)
     expect(el.querySelectorAll(".part").length).toBe(6);
@@ -91,7 +91,7 @@ describe("GarageBoardComponent", () => {
     expect(el.querySelector(".board")!.getAttribute("data-sub")).toBe("pilot");
     const other = board.drivers().find((d) => d.id !== state.driver().id)!;
     el.querySelector<HTMLButtonElement>(
-      `.cell[aria-label="${other.name}"]`,
+      `.cell[aria-label="${other.name}"]`
     )!.click();
     await fixture.whenStable();
     expect(state.driver().id).toBe(other.id);
@@ -102,13 +102,13 @@ describe("GarageBoardComponent", () => {
     board.row.set("tyres");
     const before = state.tyres().id;
     expect(
-      board.onKey(new KeyboardEvent("keydown", { key: "ArrowRight" })),
+      board.onKey(new KeyboardEvent("keydown", { key: "ArrowRight" }))
     ).toBe(true);
     await fixture.whenStable();
     expect(state.tyres().id).not.toBe(before);
     const index = TYRES.findIndex((t) => t.id === state.tyres().id);
     expect(fixture.nativeElement.textContent).toContain(
-      `${index + 1}/${TYRES.length}`,
+      `${index + 1}/${TYRES.length}`
     );
 
     board.onKey(new KeyboardEvent("keydown", { key: "ArrowUp" }));
@@ -171,7 +171,7 @@ describe("GarageBoardComponent", () => {
     expect(board.fxIndex()).toBe(1);
     await fixture.whenStable();
     expect(
-      fixture.nativeElement.querySelectorAll(".fx-row")[1].classList,
+      fixture.nativeElement.querySelectorAll(".fx-row")[1].classList
     ).toContain("focus");
     // (l'autocollant, puis la livrée légendaire, pas encore gagnée : rien)
     for (let i = 0; i < board.effects.length; i++) {
@@ -333,7 +333,7 @@ describe("GarageBoardComponent", () => {
     for (const d of DIFFICULTIES) {
       state.difficultyId.set(d.id);
       expect(await text()).toContain(
-        `${d.label} · ${DIFFICULTY_NAMES_EN[d.id]}`,
+        `${d.label} · ${DIFFICULTY_NAMES_EN[d.id]}`
       );
     }
     // (the effects' window)
