@@ -12,6 +12,7 @@ import { DriverStats } from "../../engine/models/driverStats";
 import { AudioService } from "../../engine/services/audio.service";
 import { CircuitService } from "../../engine/services/circuit.service";
 import { Difficulty, GameMode, Rules } from "../../engine/models/rules";
+import { BossService } from "../../engine/hub/boss/boss.service";
 import { HubRaceHud } from "../../engine/hub/race/hub-race";
 import { RaceResult } from "../../engine/models/raceResult";
 import { IslandSite } from "../../engine/hub/island";
@@ -135,6 +136,10 @@ class FakeHub {
   kart = () => null;
   /** A race run on the island itself (HubService.startRace): none by default */
   raceHud = signal<HubRaceHud | null>(null);
+  bossIntro = signal(false);
+  bossHeartsSlot: HTMLElement | null = null;
+  bossHeartsFloor: HTMLElement | null = null;
+  playCoins = vi.fn();
   raceResult = signal<RaceResult | null>(null);
   raceSlipstream = signal(0);
   raceSlipstreamBoost = signal(0);
@@ -293,6 +298,49 @@ describe("HubPageComponent: the pause menu", () => {
     hub.raceHud.set(raceHud());
     await fixture.whenStable();
     expect(bubble()).toBeNull();
+  });
+
+  it("a boss beaten, left before the victory shows: its ability is won", async () => {
+    const bosses = TestBed.inject(BossService);
+    const defeated = vi.spyOn(bosses, "defeated");
+    const boss = {
+      id: "dragon-azur",
+      name: "Dragon azur",
+      place: "Sanctuaire des nuées",
+      hp: 0,
+      maxHp: 30,
+      phase: 3,
+      phases: 4,
+      notches: [0.75, 0.5, 0.25],
+      weak: false,
+      bubble: null,
+      jump: false,
+      playerHp: 2,
+      playerMaxHp: 5,
+      outcome: null,
+      won: true,
+      hits: 0,
+      time: 90_000,
+      radar: {
+        player: { x: 0, y: 0, direction: 0 },
+        serpent: null,
+        warning: null,
+        others: [],
+      },
+    } as unknown as NonNullable<HubRaceHud["boss"]>;
+    hub.raceHud.set({ ...raceHud(), countdown: null, boss });
+    await fixture.whenStable();
+    // (then its outcome: the reward given once)
+    hub.raceHud.set({
+      ...raceHud(),
+      countdown: null,
+      boss: { ...boss, outcome: "won" },
+    });
+    await fixture.whenStable();
+    hub.raceHud.set(null);
+    await fixture.whenStable();
+    expect(defeated).toHaveBeenCalledExactlyOnceWith("dragon-azur", 90_000);
+    expect(bosses.beaten()).toContain("dragon-azur");
   });
 
   it("opens when the app goes to the background, stays open when back", async () => {

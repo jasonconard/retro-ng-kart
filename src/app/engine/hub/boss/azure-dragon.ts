@@ -103,8 +103,8 @@ export interface Crate {
 export interface Shot {
   rail: number;
   at: number;
-  /** Partie pendant que sa gorge s'ouvrait sur ce rail */
-  open: boolean;
+  /** L'ouverture qu'elle visait, déjà là quand elle est partie : elle comptera */
+  open: Opening | null;
   gone: boolean;
 }
 
@@ -432,7 +432,12 @@ export class AzureDragon implements BossFoe, BossRide {
     if (released && this.chargeAt > -Infinity) {
       if (t - this.chargeAt >= GONG_CHARGE) {
         this.gongs = 0;
-        this.shots.push({ rail: -1, at: t, open: false, gone: false });
+        this.shots.push({
+          rail: -1,
+          at: t,
+          open: this.opening(t),
+          gone: false,
+        });
         events.gong = true;
         this.returnPearls(t, null, events);
       } else {
@@ -449,10 +454,11 @@ export class AzureDragon implements BossFoe, BossRide {
     this.firedAt = t;
     this.rockets--;
     const rail = this.rider.over(t);
+    const open = this.opening(t);
     this.shots.push({
       rail,
       at: t,
-      open: this.opening(t)?.rail === rail,
+      open: open?.rail === rail ? open : null,
       gone: false,
     });
     events.shot = true;
@@ -505,7 +511,7 @@ export class AzureDragon implements BossFoe, BossRide {
       if (shot.rail < 0) {
         if (t - shot.at >= GONG_FLIGHT) {
           shot.gone = true;
-          const open = this.opening(t);
+          const open = this.opening(t) ?? this.aimed(shot);
           if (open) {
             this.wound(2, t, events);
             open.hits = WINDOW_HITS;
@@ -520,10 +526,9 @@ export class AzureDragon implements BossFoe, BossRide {
       }
       if (share >= 1) {
         shot.gone = true;
-        const open = this.nextOpening(t);
-        const through =
-          open?.rail === shot.rail && (t >= open.from || shot.open);
-        if (open && through) {
+        const now = this.opening(t);
+        const open = now?.rail === shot.rail ? now : this.aimed(shot);
+        if (open) {
           open.hits++;
           this.wound(1, t, events);
         } else {
@@ -537,6 +542,13 @@ export class AzureDragon implements BossFoe, BossRide {
         this.wound(1, t, events);
       }
     }
+  }
+
+  /** L'ouverture visée au départ, refermée pendant le vol : elle compte encore */
+  private aimed({ open }: Shot): Opening | null {
+    return open && open.hits < WINDOW_HITS && this.openings.includes(open)
+      ? open
+      : null;
   }
 
   /** Blessé : jamais plus d'une phase d'un coup ; entre deux phases, rien */
@@ -568,6 +580,20 @@ export class AzureDragon implements BossFoe, BossRide {
     this.returns = [];
     this.crates = this.crates.filter((crate) => crate.at < t + 300);
     this.planned = t + PHASE_REST;
+  }
+
+  letGo() {
+    this.chargeAt = -Infinity;
+    this.wasFire = true;
+  }
+
+  /** Le joueur battu : il plane devant lui, sans plus rien lancer */
+  calm() {
+    this.clear(this.clock);
+    this.crates = [];
+    this.shots = [];
+    this.planned = Infinity;
+    this.chargeAt = -Infinity;
   }
 
   /** Sa phase recommencée après un changement de ses points de vie (débogage) */

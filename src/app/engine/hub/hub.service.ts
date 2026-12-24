@@ -2306,6 +2306,8 @@ export class HubService implements HubDebugHost {
     this.inDeep.set(false);
     this.deepRound.set(null);
     this.clearRace();
+    // (left on a marked wall, in a free ride: not still on it the next time)
+    this.kartClimb.reset();
     this.oldDome?.dispose();
     this.oldDome = null;
     this.races = [];
@@ -3781,7 +3783,7 @@ export class HubService implements HubDebugHost {
     if (event === "grip") {
       this.racerService.cancelDrift(this.player);
       this.playGame("kart-griffes");
-    } else if (event === "refused") {
+    } else if (event === "refused" && !this.clawsKnown()) {
       this.notices.push({
         kind: "hint",
         eyebrow: this.i18n.t("hud.climb.eyebrow"),
@@ -3790,6 +3792,15 @@ export class HubService implements HubDebugHost {
       });
     }
   };
+
+  /** The claws won, or lent just before (blown out of the nest): no hint to get them */
+  private clawsKnown(): boolean {
+    const foe = this.bossFight()?.foe;
+    return (
+      this.abilities.set.owned.has("grimpeur") ||
+      (foe instanceof Aigle && foe.thrown)
+    );
+  }
 
   /** A treasure on top of a marked wall, in a free ride: told once */
   private climbTreasure(player: Racer) {
@@ -3871,12 +3882,13 @@ export class HubService implements HubDebugHost {
   /** The eagle's last phase: the claws lent for the fight (taken back with the race) */
   private lendClaws(race: HubRace) {
     const foe = race instanceof HubBossFight ? race.foe : null;
-    if (
-      foe instanceof Aigle &&
-      foe.lendsClaws &&
-      !this.abilities.set.lent.has("grimpeur")
-    ) {
+    if (!(foe instanceof Aigle)) {
+      return;
+    }
+    if (foe.lendsClaws) {
       this.abilities.set.lent.add("grimpeur");
+    } else {
+      this.abilities.set.lent.delete("grimpeur");
     }
   }
 
@@ -8234,6 +8246,13 @@ export class HubService implements HubDebugHost {
       }
       const aigleModels =
         boss?.info.id === "aigle" ? await AigleView.load() : null;
+      // (its model not loaded, offline: no fight against nothing)
+      if (
+        (boss?.info.id === "dragon-azur" && !dragonModel) ||
+        (boss?.info.id === "aigle" && !aigleModels)
+      ) {
+        return false;
+      }
       await island.ensureAround(
         (x0 + x1) / 2,
         (y0 + y1) / 2,
@@ -9420,24 +9439,22 @@ export class HubService implements HubDebugHost {
       0.4,
       itemVolume(foe.x - player.x, foe.y - player.y)
     );
-    const heard: [boolean, GameSoundId, number][] = [
-      [events.died, "aigle-meurt", 1],
-      [events.hurt && !events.died, "aigle-blesse", 1],
-      [events.cried && !events.hurt, "aigle-cri", 1],
-      [events.marked, "aigle-ombre", 1],
-      [events.dove, "aigle-pique", volume],
-      [events.slammed, "aigle-serres", volume],
-      [events.landed, "aigle-pose", volume],
-      [events.flapped, "aigle-ailes", volume],
-      [events.rising, "aigle-souffle", 1],
-      [events.blew, "aigle-rafale", 1],
-      [events.stoned, "aigle-pierres", 1],
-    ];
-    for (const [on, id, loud] of heard) {
+    const heard = (on: boolean, id: GameSoundId, loud = 1) => {
       if (on) {
         this.playGame(id, loud);
       }
-    }
+    };
+    heard(events.died, "aigle-meurt");
+    heard(events.hurt && !events.died, "aigle-blesse");
+    heard(events.cried && !events.hurt, "aigle-cri");
+    heard(events.marked, "aigle-ombre");
+    heard(events.dove, "aigle-pique", volume);
+    heard(events.slammed, "aigle-serres", volume);
+    heard(events.landed, "aigle-pose", volume);
+    heard(events.flapped, "aigle-ailes", volume);
+    heard(events.rising, "aigle-souffle");
+    heard(events.blew, "aigle-rafale");
+    heard(events.stoned, "aigle-pierres");
   }
 
   /** The slime's last blows and absorbed objects already heard (its clock) */

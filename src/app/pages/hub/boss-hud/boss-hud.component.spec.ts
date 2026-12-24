@@ -116,6 +116,25 @@ describe("BossHudComponent: the hearts' arc", () => {
     expect(root.querySelector(".radar")).not.toBeNull();
   });
 
+  it("each boss's ability with its own icon on the victory", () => {
+    const icons = ["dragon-azur", "aigle"].map((id) => {
+      fixture.componentRef.setInput("reward", {
+        first: true,
+        coins: 0,
+        accessory: null,
+        success: "",
+        ability: "Planeur",
+        record: false,
+      });
+      show(fightHud({ id, outcome: "won", won: true }));
+      return (fixture.nativeElement as HTMLElement).querySelector(
+        ".reward.success svg"
+      )?.outerHTML;
+    });
+    expect(icons[0]).toContain("wind");
+    expect(icons[1]).toContain("mountain");
+  });
+
   it("hides the hearts on the card, the victory and the defeat", () => {
     show(fightHud({}, 3), true);
     expect(hearts()).toEqual([]);
