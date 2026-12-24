@@ -331,9 +331,12 @@ export class TunnelTerrain implements TerrainProvider {
   /** The top of the rock (`crags`) at (x, y), NaN: none */
   private cragTop(x: number, y: number): number {
     const crag = this.crags?.at(x, y) ?? Number.NaN;
-    return Number.isNaN(crag)
-      ? (this.nooks?.at(x, y, this.level) ?? Number.NaN)
-      : crag;
+    const nook = this.nooks?.at(x, y, this.level) ?? Number.NaN;
+    if (Number.isNaN(crag)) {
+      return nook;
+    }
+    // (sur le dôme de la Grotte engloutie, sa paroi est loin dessous)
+    return nook > crag ? nook : crag;
   }
 
   /** On the overlay's ground at (x, y), at the height attended (a climbing lane's) */

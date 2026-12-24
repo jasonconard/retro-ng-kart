@@ -1351,6 +1351,18 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     radius: M,
     apart: true,
   },
+  // La Grotte engloutie (grotto/) : trouvée du dedans, le kart sorti de l'eau
+  {
+    id: "grotte-engloutie",
+    name: "La Grotte engloutie",
+    region: "nord",
+    biome: "taiga",
+    description:
+      "Une plage, un puits de lumière, une chaloupe dont le fanal brûle encore. L'équipage a cherché la porte pendant trois ans. Elle était sous l'eau.",
+    points: [{ ...p(9760, 830), max: 160 }],
+    radius: 132,
+    apart: true,
+  },
 ];
 
 // ---- The wildlife ----

@@ -40,7 +40,7 @@ export const GROTTO_GATES = [
   {
     id: "grotte",
     zone: "boyau",
-    sea: { x: 9915, y: 1215 },
+    sea: { x: 9915, y: 1085 },
     u: 2745,
     v: 283,
     way: 76,
@@ -49,7 +49,7 @@ export const GROTTO_GATES = [
   {
     id: "caverne",
     zone: "boyau",
-    sea: { x: 9828, y: 968 },
+    sea: { x: 9828, y: 838 },
     u: 3350,
     v: 262,
     way: 225,

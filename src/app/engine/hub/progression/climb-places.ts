@@ -1,5 +1,6 @@
 import type { ClimbWall } from "./climber";
 import { CANYON_WALLS } from "../canyon/canyon-layout";
+import { GROTTO_WALLS } from "../grotto/grotto-layout";
 import { CLIMB_SITES, siteWalls } from "./climb-sites";
 
 /**
@@ -37,4 +38,5 @@ export const CLIMB_WALLS: readonly ClimbWall[] = [
   },
   ...CLIMB_SITES.flatMap(siteWalls),
   ...CANYON_WALLS,
+  ...GROTTO_WALLS,
 ];

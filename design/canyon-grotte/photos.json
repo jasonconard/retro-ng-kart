@@ -1,1 +1,1 @@
-[{"place":"canyon","eye":[21985,11640,120],"look":[21835,12060,180],"out":"canyon-vents.png","fov":66,"res":[1280,720]}]
+[{"place":"canyon","eye":[21985,11640,120],"look":[21835,12060,180],"out":"canyon-vents.png","fov":66,"res":[1280,720]},{"place":"grotte","eye":[9888,796,24],"look":[9700,856,46],"out":"grotte-engloutie.png","fov":84,"res":[1280,720],"sky":[0.1,0.16,0.2]}]
