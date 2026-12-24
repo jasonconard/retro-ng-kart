@@ -231,6 +231,20 @@ $line: rgba(255, 255, 255, 0.2);
   }
 }
 
+// (le Roi champignon : sa clairière ; les trois rois de la même couleur)
+.radar.glade {
+  background: #2f5a4c;
+
+  .radar-dome {
+    background: #5d9a78;
+  }
+
+  .radar-serpent,
+  .radar-serpent.gold {
+    background: #b06bd6;
+  }
+}
+
 // (Wukong and his clones: the mock-up's gold)
 .radar .radar-serpent.gold {
   background: #ffc83d;

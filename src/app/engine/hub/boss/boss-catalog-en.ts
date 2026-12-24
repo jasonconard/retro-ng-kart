@@ -63,6 +63,15 @@ const FIGHTS_EN: Readonly<Record<string, FightTexts>> = {
     noticeTitle: "A shadow sweeps over the peaks…",
     tip: "Keep a missile for when it lands. Its shadow freezes: move away. The wind rises: get behind a rock! On the way up, change lanes as soon as a stone is announced, then ram it in its nest.",
   },
+  "roi-champignon": {
+    defeat: "THE KING GOT YOU",
+    tagline:
+      "He rules the mushroom forest and never sits still. No item can reach him: aim for his crown.",
+    boxes: "shields and boosts",
+    weakness: "land on his crown",
+    noticeTitle: "The mushroom ring is waking up…",
+    tip: "Drive onto a cap of his ring, facing him: you land on his crown. Three kings? The real one is the only one with a shadow. As a giant, his steps send out waves: jump. Once he is tiny, catch him when he trips.",
+  },
   "prelude-range": {
     defeat: "THE CANNON GOT YOU",
     tagline:

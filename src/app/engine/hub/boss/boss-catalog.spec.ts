@@ -85,6 +85,7 @@ describe("boss-catalog", () => {
       ["kraken", "basalte"],
       ["dragon-azur", "gres"],
       ["aigle", "montagne"],
+      ["roi-champignon", "nord"],
     ]);
   });
 
