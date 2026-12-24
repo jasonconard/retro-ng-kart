@@ -125,6 +125,10 @@ describe("GarageBoardComponent", () => {
     await fixture.whenStable();
     expect(state.driver().id).toBe("capitaine-fantome");
     expect(el.querySelector(".lock-hint")).toBeNull();
+    // (quatorze pilotes, deux lignes pleines au téléphone ; DJ Néon, lui, encore fermé)
+    const cells = el.querySelectorAll<HTMLButtonElement>(".cell");
+    expect(cells).toHaveLength(14);
+    expect(cells[13].classList).toContain("locked");
     // (la partie remise à zéro : plus à lui)
     localStorage.removeItem(BOSSES_STORAGE_KEY);
     state.selectDriver(state.driver());
@@ -372,10 +376,10 @@ describe("GarageBoardComponent", () => {
       await fixture.whenStable();
       return el.textContent ?? "";
     };
-    // (each pilot: its talent and its nickname; the captain won)
+    // (each pilot: its talent and its nickname; those of the bosses won)
     localStorage.setItem(
       BOSSES_STORAGE_KEY,
-      JSON.stringify({ beaten: ["capitaine"] })
+      JSON.stringify({ beaten: ["capitaine", "dj-neon"] })
     );
     for (const driver of board.drivers()) {
       board.selectDriver(driver);

@@ -1273,6 +1273,11 @@ export const TALENTS: Record<string, { name: string; description: string }> = {
     name: "Œil de brume",
     description: "Sa lanterne spectrale éclaire presque deux fois plus loin.",
   },
+  // (celui-ci aussi : engine/race/start-gauge.ts, greenCalm)
+  "dj-neon": {
+    name: "Dans le tempo",
+    description: "Sa jauge de départ s'attarde dans le vert.",
+  },
 };
 
 export interface GarageTab {
@@ -1358,5 +1363,10 @@ export const PILOT_BIOS: Record<
     nickname: "Le Fantôme",
     role: "Naufragé de la grève",
     roleEn: "Castaway of the haunted shore",
+  },
+  "dj-neon": {
+    nickname: "Le Mixeur",
+    role: "Platiniste du Toit Néon",
+    roleEn: "Resident of the Neon Roof",
   },
 };

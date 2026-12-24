@@ -12,6 +12,7 @@ import {
   START_TURBO_FROM,
   StartGauge,
   aiStart,
+  greenCalm,
   applyStart,
   startResult,
   startZone,
@@ -146,5 +147,26 @@ describe("start-gauge: the start's gauge at the countdown", () => {
       expect(share(difficulty, "stall")).toBeLessThan(0.06);
       expect(share(difficulty, "normal")).toBeGreaterThan(0.3);
     }
+  });
+});
+
+describe("« Dans le tempo », le talent de DJ Néon", () => {
+  const green = (driver: string) => {
+    const gauge = new StartGauge(greenCalm(driver));
+    let ticks = 0;
+    while (gauge.level < START_STALL_FROM) {
+      gauge.step(true, TICK);
+      ticks += startZone(gauge.level) === "green" ? 1 : 0;
+    }
+    return ticks;
+  };
+
+  it("lui laisse plus de temps dans le vert, à lui seul, sans changer le reste", () => {
+    expect(green("dj-neon")).toBeGreaterThan(green("loki") * 1.4);
+    expect(green("dj-neon")).toBeLessThan(green("loki") * 2);
+    expect(greenCalm(undefined)).toBe(1);
+    expect(stepStartGauge(0.2, true, TICK, greenCalm("dj-neon"))).toBe(
+      stepStartGauge(0.2, true, TICK)
+    );
   });
 });

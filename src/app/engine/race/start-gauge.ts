@@ -25,6 +25,14 @@ export const START_RISE_TIME = START_GAUGE_DATA.riseTime;
 export const START_FALL_TIME = START_GAUGE_DATA.fallTime;
 /** In the green (narrow) the cursor slows down to this share of its speed */
 export const START_GREEN_SLOW = START_GAUGE_DATA.greenSlow;
+/**
+ * « Dans le tempo », le talent de DJ Néon jouable (menu/catalog.ts) : dans le vert, son
+ * curseur va encore moins vite (sa part de la vitesse des autres)
+ */
+const ON_THE_BEAT = 0.6;
+export function greenCalm(driverId: string | undefined): number {
+  return driverId === "dj-neon" ? ON_THE_BEAT : 1;
+}
 /** Stalled: the kart held still this long after GO (ms) */
 export const START_STALL_TIME = START_GAUGE_DATA.stallTime;
 /**
@@ -70,11 +78,16 @@ export const START_LABELS: Record<StartResult, string | null> = {
 
 /**
  * The cursor after `dt` ms, the accelerator `held` or not: up at 1 / RISE_TIME a ms
- * (slower in the green), down at 1 / FALL_TIME, within 0..1
+ * (slower in the green, `calm`: slower still, greenCalm), down at 1 / FALL_TIME, within 0..1
  */
-export function stepStartGauge(level: number, held: boolean, dt: number) {
+export function stepStartGauge(
+  level: number,
+  held: boolean,
+  dt: number,
+  calm = 1
+) {
   if (held) {
-    const slow = startZone(level) === "green" ? START_GREEN_SLOW : 1;
+    const slow = startZone(level) === "green" ? START_GREEN_SLOW * calm : 1;
     return Math.min(1, level + (dt / START_RISE_TIME) * slow);
   }
   return Math.max(0, level - dt / START_FALL_TIME);
@@ -148,10 +161,13 @@ export class StartGauge {
   /** When it was resolved (GO, ms) */
   private goAt = -1;
 
+  /** `calm`: its driver's talent (greenCalm) */
+  constructor(private readonly calm = 1) {}
+
   /** A tick before the start */
   step(held: boolean, dt: number) {
     if (this.result === null) {
-      this.level = stepStartGauge(this.level, held, dt);
+      this.level = stepStartGauge(this.level, held, dt, this.calm);
     }
   }
 
