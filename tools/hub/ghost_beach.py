@@ -75,7 +75,15 @@ def _length():
     return sum(math.dist(a, b) for a, b in zip(TRAIL, TRAIL[1:]))
 
 
-def _level(h, wet, cell):
+def _camp(x, y, tents):
+    """0 on the camp's tents above (their ground stays as it is) .. 1 away from them"""
+    keep = np.ones_like(np.asarray(x, float))
+    for tx, ty in tents:
+        keep = np.minimum(keep, _ease((np.hypot(x - tx, y - ty) - 36) / 48))
+    return keep
+
+
+def _level(h, wet, cell, tents):
     """The beach and the trail's ground (`h` px, in place), never the sea's points"""
     x0, y0, radius = ARENA["x"], ARENA["y"], ARENA["radius"]
     r = int(math.ceil((radius + APRON + EDGE) / cell))
@@ -86,7 +94,8 @@ def _level(h, wet, cell):
     s, t = ship(x, y)
     # (the ramp's foot level right across; behind the ship, the shore's own slope)
     behind = np.where(s < 70, _ease((t + 100) / 40), _ease((t + 25) / 70))
-    w = (1 - _ease((away - radius - APRON) / EDGE)) * behind * ~wet[jj, ii]
+    w = (1 - _ease((away - radius - APRON) / EDGE)) * behind * ~wet[jj, ii] * \
+        _camp(x, y, tents)
     h[jj, ii] = h[jj, ii] * (1 - w) + FLOOR * w
     long = _length()
     low = float(h[round(TRAIL[0][1] / cell), round(TRAIL[0][0] / cell)])
@@ -100,7 +109,8 @@ def _level(h, wet, cell):
             want = low + (FLOOR - low) * float(_ease(at / long))
             # (narrow at first: the camp's tents keep their ground)
             grown = max(1e-6, min(1, (at - 75) / 130))
-            k = (1 - float(_ease((side - TRAIL_LEVEL * grown) / (12 + (TRAIL_EDGE - 12) * grown)))) * grown
+            k = (1 - float(_ease((side - TRAIL_LEVEL * grown) / (12 + (TRAIL_EDGE - 12) * grown)))) * grown * \
+                float(_camp(i * cell, j * cell, tents))
             h[j, i] = h[j, i] * (1 - k) + want * k
 
 
@@ -110,7 +120,8 @@ def build(fin, hq, attrs, biomes, props, prop_types, names, cell, unit, seed):
     rng = np.random.default_rng(seed)
     wet = (attrs & A_WATER) != 0
     h = hq * unit
-    _level(h, wet, cell)
+    tent = prop_types.index("tent")
+    _level(h, wet, cell, [(p[1], p[2]) for p in props if p[0] == tent])
     fin["h"][:h.shape[0]] += (h - hq * unit)[:fin["h"].shape[0]]
     hq = np.round(h / unit).astype(hq.dtype)
     # Its sand

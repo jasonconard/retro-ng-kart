@@ -504,6 +504,10 @@ import {
   lavaTreasureAt,
 } from "./progression/obsidian-places";
 import { ObsidianView } from "./progression/obsidian-view";
+import { postAt, SpectralLantern } from "./progression/spectral";
+import { GHOST_CHESTS, ghostStart } from "./progression/spectral-places";
+import { SpectralView } from "./progression/spectral-view";
+import { GhostFindService } from "./progression/ghost-find.service";
 import { LavaFindService } from "./progression/lava-find.service";
 import { ClimbView } from "./progression/climb-view";
 import { frostTreasureAt } from "./progression/frost-runs";
@@ -2572,6 +2576,9 @@ export class HubService implements HubDebugHost {
     this.nookView = null;
     this.obsidianView?.dispose();
     this.obsidianView = null;
+    this.spectralView?.dispose();
+    this.spectralView = null;
+    this.lantern.leave();
     this.ghostShip?.dispose();
     this.ghostShip = null;
     this.tiny.hide();
@@ -2976,6 +2983,16 @@ export class HubService implements HubDebugHost {
         NOOKS,
         (id) => this.nookFinds.has(id)
       );
+      this.spectralView =
+        this.island?.info.id === "island1"
+          ? new SpectralView(
+              scene,
+              farScene,
+              far * LANDMARK_NEAR_REACH,
+              this.lantern,
+              (id) => this.ghostFinds.has(id)
+            )
+          : null;
       this.obsidianView = new ObsidianView(
         scene,
         farScene,
@@ -3118,6 +3135,7 @@ export class HubService implements HubDebugHost {
       this.tiny.leave();
       // (les roues d'obsidienne : sans effet en course, en arène, contre un boss)
       this.obsidian.leave(this.terrain);
+      this.lantern.leave();
       // (in a race, an arena, a boss's: only if its course lends it, to all)
       this.floodArena(this.race);
       this.lendClaws(this.race);
@@ -3202,6 +3220,7 @@ export class HubService implements HubDebugHost {
     this.racerService.ride = player.floats ? this.rideSea : null;
     this.studsTick(player);
     this.obsidianTick(player, terrain);
+    this.lanternTick(player, terrain);
     this.applyActions(player, actions);
     this.seaDrift(player);
     // (at an anti-gravity wall's top: slid back down, along the edge, not perched)
@@ -3337,6 +3356,8 @@ export class HubService implements HubDebugHost {
       this.wade === 0 &&
       // (ni sur la lave, ni sur l'îlot du Titan : on n'en sortirait plus)
       !this.obsidian.wheels.on &&
+      // (ni sur une passerelle fantôme : elle ne sera pas toujours là)
+      this.lantern.on < 0 &&
       !terrain.onLava(player.prevX, player.prevY) &&
       !lavaBound(player.x, player.y) &&
       terrain.ground(player.x, player.y) > 0.5;
@@ -4052,6 +4073,83 @@ export class HubService implements HubDebugHost {
         this.audio.synth((ctx, out) => playIsletSound(ctx, out, "chest"));
       }
       this.onClimbTreasure?.(found.name, found.coins);
+    }
+  }
+
+  /** La lanterne spectrale (progression/spectral.ts) : la nuit, elle révèle et rend solide */
+  private readonly lantern = new SpectralLantern();
+  private readonly ghostFinds = inject(GhostFindService);
+  private spectralView: SpectralView | null = null;
+  private debugLantern = false;
+  /** La dernière borne qui a parlé, et quand (les pas) */
+  private postTold = { place: "", at: -Infinity };
+
+  /** `hubDebug.lanterne("noyes")` : devant un lieu, à 23 h ; `false` : selon la partie */
+  private readonly installLantern = addHubDebug(
+    "lanterne",
+    async (where: string | boolean = true) => {
+      this.debugLantern = where !== false;
+      const start = ghostStart(String(where));
+      if (start) {
+        this.debugHour(23, true);
+        await this.teleport(start.x, start.y, start.way, true);
+      }
+      return this.debugLantern
+        ? `lanterne : essai, la nuit seulement (hubDebug.hour) ; lieux : ${GHOST_CHESTS.map((one) => one.id).join(", ")}`
+        : "lanterne : selon la partie";
+    }
+  );
+
+  /** La capacité, en balade : ni course, ni combat, ni défi, ni grand fond */
+  private mayLight(): boolean {
+    return (
+      !this.race &&
+      (this.debugLantern || this.abilities.has("lanterne")) &&
+      this.challengeMarks === null &&
+      !this.deep?.active
+    );
+  }
+
+  private lanternTick(player: Racer, terrain: TunnelTerrain) {
+    const event = this.lantern.tick(
+      player,
+      this.skyState.night,
+      this.mayLight()
+    );
+    terrain.ghosts = this.lantern.lit ? this.lantern : null;
+    if (event === "lit" && !this.silent) {
+      this.playGame("kart-lanterne");
+    }
+    const chest = this.lantern.chest(player);
+    if (chest && this.ghostFinds.claim(chest.id)) {
+      if (!this.silent) {
+        this.audio.synth((ctx, out) => playIsletSound(ctx, out, "chest"));
+      }
+      this.onClimbTreasure?.(chest.name, chest.coins);
+    }
+    if (this.ticks % 12 === 0) {
+      this.postHint(player);
+    }
+  }
+
+  /** Une borne fantôme, sa lanterne éteinte : ce qu'il faudrait (une fois en passant) */
+  private postHint(player: Racer) {
+    const post = this.lantern.lit || this.race ? null : postAt(player);
+    if (!post || this.challengeMarks !== null) {
+      return;
+    }
+    const told = this.postTold;
+    const again = told.place !== post.place || this.ticks - told.at > 3600;
+    told.place = post.place;
+    told.at = this.ticks;
+    if (again) {
+      const known = this.debugLantern || this.abilities.has("lanterne");
+      this.notices.push({
+        kind: "hint",
+        eyebrow: this.i18n.t("hud.ghost.eyebrow"),
+        name: this.i18n.t(known ? "hud.ghost.night" : "hud.ghost.locked"),
+        waiting: this.i18n.t("hud.ghost.eyebrow"),
+      });
     }
   }
 
@@ -6422,6 +6520,13 @@ export class HubService implements HubDebugHost {
         this.camera.position.x,
         -this.camera.position.y
       );
+      this.spectralView?.render(
+        Math.min(0.1, delta / 1000),
+        this.camera.position.x,
+        -this.camera.position.y,
+        player,
+        this.lantern.share
+      );
       this.obsidianView?.render(
         Math.min(0.1, delta / 1000),
         this.camera.position.x,
@@ -6540,6 +6645,7 @@ export class HubService implements HubDebugHost {
         claws: this.kartClimb.animate(player, this.mayClimb(), delta),
         studs: this.studs.animate(player, this.mayStud(), this.icy, delta),
         obsidian: this.obsidian.animate(this.mayBurn(), delta),
+        lantern: this.lantern.animate(this.paused ? 0 : delta),
         pitch: this.tilt.pitch,
         // (banked in its turns under the sail)
         roll: this.tilt.roll + glideRoll(this.lean, this.glider.shown),
@@ -7540,6 +7646,9 @@ export class HubService implements HubDebugHost {
     }
     if (this.shrinking.shrink.active) {
       flags |= KART_FLAGS.small;
+    }
+    if (this.lantern.lit) {
+      flags |= KART_FLAGS.lantern;
     }
     if (this.obsidian.wheels.on) {
       flags |= KART_FLAGS.lava;

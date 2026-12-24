@@ -235,6 +235,13 @@ export class TunnelTerrain implements TerrainProvider {
    * island's, whatever the height asked at: their sides are cliffs
    */
   crags: { at(x: number, y: number): number } | null = null;
+  /**
+   * The spectral lantern's ways (progression/spectral.ts), null when it does not burn:
+   * they carry the kart, never stop it
+   */
+  ghosts: {
+    at(x: number, y: number, level: number): PlatformFloor | null;
+  } | null = null;
   /** The shrunken kart's passages (progression/nooks.ts): their tops, from up there only */
   nooks: { at(x: number, y: number, level: number): number } | null = null;
   /**
@@ -289,13 +296,20 @@ export class TunnelTerrain implements TerrainProvider {
         : null;
   }
 
+  /** The highest platform the kart can step onto, a ghost way of its lantern's included */
+  private floorAt(x: number, y: number): PlatformFloor | null {
+    const floor = this.platforms?.floor(x, y, this.level) ?? null;
+    const ghost = this.ghosts?.at(x, y, this.level) ?? null;
+    return ghost && (!floor || ghost.h > floor.h) ? ghost : floor;
+  }
+
   /**
    * The platform under the kart at (x, y), at the height attended: the highest it can
    * step onto, if over the island's ground there (a ramp's foot sunk in it: the
    * island); null: none
    */
   private perched(x: number, y: number): PlatformFloor | null {
-    const floor = this.platforms?.floor(x, y, this.level) ?? null;
+    const floor = this.floorAt(x, y);
     return floor && floor.h >= this.groundHeight(x, y) ? floor : null;
   }
 
@@ -878,7 +892,7 @@ export class TunnelTerrain implements TerrainProvider {
     const water = this.flood?.(x, y) ?? Number.NaN;
     const ground =
       water > dry || (this.floodSea && !Number.isNaN(water)) ? water : dry;
-    const floor = this.platforms?.floor(x, y, this.level);
+    const floor = this.floorAt(x, y);
     return floor && floor.h >= ground ? floor.h : ground;
   }
 
