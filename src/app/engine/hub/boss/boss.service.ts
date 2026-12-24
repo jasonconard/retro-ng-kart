@@ -11,6 +11,7 @@ import { ChallengeService } from "../challenges/challenge.service";
 import { NoticeService } from "../notices/notice.service";
 import { I18nService } from "../../../shared/i18n/i18n.service";
 import { ABILITIES, AbilityId } from "../progression/abilities";
+import { pilotOf } from "../../race/pilot-locks";
 import { AbilityService } from "../progression/ability.service";
 import { fightTexts } from "./boss-catalog-en";
 import {
@@ -58,6 +59,8 @@ export interface BossReward {
   success: string;
   /** The kart's ability it gives (Bourbeux's), if any */
   ability?: string;
+  /** Le pilote qu'il donne au garage (le Capitaine), if any */
+  pilot?: { id: string; name: string };
   record: boolean;
 }
 
@@ -161,6 +164,7 @@ export class BossService {
     if (first) {
       this.challenges.award(boss.success, boss.coins);
     }
+    const pilot = pilotOf(boss.id);
     if (boss.ability) {
       this.winAbility(boss.ability);
     }
@@ -169,6 +173,7 @@ export class BossService {
       coins: first ? boss.coins : 0,
       accessory: boss.accessory?.name ?? null,
       success: boss.success,
+      ...(pilot ? { pilot } : {}),
       ...(boss.ability ? { ability: this.abilityText(boss.ability).name } : {}),
       record,
     };

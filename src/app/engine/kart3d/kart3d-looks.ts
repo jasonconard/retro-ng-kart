@@ -93,6 +93,12 @@ export const PILOT_LOOKS: Record<string, PilotLook> = {
     color: "#E06020",
     livery: ["#f2f0ea", "#e06020", "#1e1c24"],
   },
+  // (à gagner : race/pilot-locks.ts)
+  "capitaine-fantome": {
+    gabarit: "lourd",
+    color: "#1F8A74",
+    livery: ["#1f5468", "#f2e6c8", "#a3283a"],
+  },
 };
 
 /** The look of a driver (a medium grey kart for an unknown one) */

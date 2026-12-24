@@ -5,6 +5,7 @@ import { ATTR_LAVA, ICE_GRIP } from "./island";
 import type { Island, IslandProp } from "./island";
 import type { IsletGround, IsletSpot } from "./islets/islets";
 import { krakenPier } from "./boss/kraken-cove";
+import { shipDeck } from "./boss/ghost-ship";
 import { lighthouseDecks } from "./islets/islets";
 import { LAVA_GROUND } from "./progression/obsidian";
 
@@ -234,6 +235,13 @@ export class TunnelTerrain implements TerrainProvider {
    * island's, whatever the height asked at: their sides are cliffs
    */
   crags: { at(x: number, y: number): number } | null = null;
+  /**
+   * The spectral lantern's ways (progression/spectral.ts), null when it does not burn:
+   * they carry the kart, never stop it
+   */
+  ghosts: {
+    at(x: number, y: number, level: number): PlatformFloor | null;
+  } | null = null;
   /** The shrunken kart's passages (progression/nooks.ts): their tops, from up there only */
   nooks: { at(x: number, y: number, level: number): number } | null = null;
   /**
@@ -276,14 +284,23 @@ export class TunnelTerrain implements TerrainProvider {
       platforms.length + decks.length + own.decks.length > 0
         ? new PlatformSet(
             [...platforms, ...own.platforms],
-            // (then the Kraken's pier, boss/kraken-cove.ts)
+            // (then the Kraken's pier, boss/kraken-cove.ts, the ghost ship's deck)
             [
               ...decks,
               ...own.decks,
-              ...(island.info.id === "island1" ? [krakenPier()] : []),
+              ...(island.info.id === "island1"
+                ? [krakenPier(), shipDeck()]
+                : []),
             ]
           )
         : null;
+  }
+
+  /** The highest platform the kart can step onto, a ghost way of its lantern's included */
+  private floorAt(x: number, y: number): PlatformFloor | null {
+    const floor = this.platforms?.floor(x, y, this.level) ?? null;
+    const ghost = this.ghosts?.at(x, y, this.level) ?? null;
+    return ghost && (!floor || ghost.h > floor.h) ? ghost : floor;
   }
 
   /**
@@ -292,7 +309,7 @@ export class TunnelTerrain implements TerrainProvider {
    * island); null: none
    */
   private perched(x: number, y: number): PlatformFloor | null {
-    const floor = this.platforms?.floor(x, y, this.level) ?? null;
+    const floor = this.floorAt(x, y);
     return floor && floor.h >= this.groundHeight(x, y) ? floor : null;
   }
 
@@ -875,7 +892,7 @@ export class TunnelTerrain implements TerrainProvider {
     const water = this.flood?.(x, y) ?? Number.NaN;
     const ground =
       water > dry || (this.floodSea && !Number.isNaN(water)) ? water : dry;
-    const floor = this.platforms?.floor(x, y, this.level);
+    const floor = this.floorAt(x, y);
     return floor && floor.h >= ground ? floor.h : ground;
   }
 

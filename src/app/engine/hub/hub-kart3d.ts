@@ -199,6 +199,8 @@ export class HubKart3d {
       studs?: number;
       /** Its wheels of obsidian (progression/obsidian.ts: 0 … 1) */
       obsidian?: number;
+      /** Its spectral lantern (progression/spectral.ts: 0 put away … 1 lit) */
+      lantern?: number;
       /** Tilted on a wave (rad): nose up, its left side up */
       pitch?: number;
       roll?: number;
@@ -243,6 +245,7 @@ export class HubKart3d {
         claws: more.claws ?? 0,
         studs: more.studs ?? 0,
         obsidian: more.obsidian ?? 0,
+        lantern: more.lantern ?? 0,
       },
       more.fx,
       more.far

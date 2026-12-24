@@ -1,3 +1,4 @@
+import { openPilots } from "../../race/pilot-locks";
 import { TestBed } from "@angular/core/testing";
 import { Scene } from "three";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -183,7 +184,8 @@ describe.each(ARENAS)("Jeux d'arène sur l'île, %s", (ARENA) => {
     const data = JSON.parse(
       fs.readFileSync("src/assets/json/gamedata.json", "utf8") as string
     ) as { drivers: DriverJson[] };
-    drivers = data.drivers.map((driver) => Driver.fromJson(driver));
+    // (as in a game: the pilots still to win left out)
+    drivers = openPilots(data.drivers).map((driver) => Driver.fromJson(driver));
     if (!fs.existsSync(`${BASE}arenas.json`)) {
       return;
     }

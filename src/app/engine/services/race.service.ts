@@ -1,3 +1,4 @@
+import { openPilots } from "../race/pilot-locks";
 import { Injectable, inject, signal } from "@angular/core";
 import { ControlsType } from "../enums/controls";
 import { Racer } from "../models/racer";
@@ -62,7 +63,7 @@ export class RaceService {
           this.driverService.drivers().find((driver) => driver.id === id)
         )
       : pickOpponents(
-          this.driverService.drivers(),
+          openPilots(this.driverService.drivers()),
           playerDriver,
           rules.opponents
         );

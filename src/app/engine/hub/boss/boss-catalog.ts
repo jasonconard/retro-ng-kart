@@ -27,7 +27,8 @@ export type BossId =
   | "aigle"
   | "roi-champignon"
   | "colosse"
-  | "titan-lave";
+  | "titan-lave"
+  | "capitaine";
 
 export interface BossInfo {
   id: BossId;
@@ -318,6 +319,33 @@ export const BOSSES: readonly BossInfo[] = [
       { power: "rock", weight: 14 },
       { power: "shield", weight: 34 },
       { power: "carrot", weight: 24 },
+    ],
+  },
+  {
+    id: "capitaine",
+    name: "Le Capitaine fantôme",
+    zone: "cote",
+    coins: 600,
+    success: "Loup de mer",
+    accessory: null,
+    ability: "lanterne",
+    place: "Grève aux Fantômes",
+    phases: 4,
+    playerHp: 8,
+    defeat: "LE CAPITAINE T'A COULÉ",
+    tagline:
+      "Son galion s'est brisé sur la grève, mais il commande toujours. Rends-lui ses barils, puis monte à l'abordage.",
+    boxes: "boucliers, turbos, quelques missiles",
+    weakness: "quand il est étourdi ou coincé",
+    notice: {
+      zone: "Littoral",
+      title: "Une lueur verte sur la grève…",
+    },
+    tip: "Fonce dans un baril en regardant les canons : il repart dans la coque. Deux barils des boutefeux, et la grille s'ouvre : grimpe par la rampe. Saute la chaîne de l'ancre, puis percute-le quand l'ancre est plantée. Sur le pont, va dans le couloir vert.",
+    powers: [
+      { power: "shield", weight: 45 },
+      { power: "carrot", weight: 35 },
+      { power: "missile", weight: 20 },
     ],
   },
 ];

@@ -47,6 +47,7 @@ import { buildSail, setSail } from "./kart-sail";
 import { buildClaws, setClaws } from "./kart-claws";
 import { buildStuds, setStuds } from "./kart-studs";
 import { buildObsidian, setObsidian } from "./kart-obsidian";
+import { buildLantern, Lantern, setLantern } from "./kart-lantern";
 import { mergeSkinned, mergeStatic } from "./kart3d-merge";
 
 const MODELS = "assets/models/";
@@ -750,6 +751,8 @@ export interface Kart3dState {
   studs?: number;
   /** 0 … 1: its wheels of obsidian, black, their veins aglow (kart-obsidian.ts) */
   obsidian?: number;
+  /** 0 put away … 1: the spectral lantern hung out, lit (kart-lantern.ts) */
+  lantern?: number;
 }
 
 /**
@@ -788,6 +791,7 @@ export class Kart3d {
     private readonly claws: readonly Group[],
     private readonly studs: readonly Group[],
     private readonly obsidian: readonly Group[],
+    private readonly lantern: Lantern,
     /** Its pieces merged (kart3d-merge.ts): their geometries its own */
     private readonly merged: Mesh[] = []
   ) {}
@@ -935,6 +939,8 @@ export class Kart3d {
       turning.add(tyre);
       return tyre;
     });
+    const lantern = buildLantern(foot, ramps().cloth);
+    v.body.add(lantern.group);
     // (its pieces moving together, alike but for their colour: one mesh each, ~60
     // drawn down to ~8; kart3d-merge.ts)
     const merged: Mesh[] = [
@@ -947,6 +953,8 @@ export class Kart3d {
         ...claws,
         ...studs,
         ...obsidian,
+        lantern.group,
+        lantern.lamp,
         ...(flag ? [flag] : []),
       ]),
       ...(rig ? mergeSkinned(rig.root) : []),
@@ -962,6 +970,7 @@ export class Kart3d {
     for (const tyre of obsidian) {
       setObsidian(tyre, 0);
     }
+    setLantern(lantern, 0, 0);
     const kart = new Kart3d(
       look,
       v,
@@ -977,6 +986,7 @@ export class Kart3d {
       claws,
       studs,
       obsidian,
+      lantern,
       merged
     );
     kart.group.add(group);
@@ -1035,6 +1045,7 @@ export class Kart3d {
     for (const tyre of this.obsidian) {
       setObsidian(tyre, s.obsidian ?? 0);
     }
+    setLantern(this.lantern, s.lantern ?? 0, t, s.steer);
     v.steer.rotation.set(v.steer.userData["base"] ?? 0, 0, -s.steer * 1.3);
     v.body.rotation.x = -s.boost * 0.05;
     v.body.position.y = v.lift + (s.speed > 0 ? Math.sin(t * 17) * 0.007 : 0);

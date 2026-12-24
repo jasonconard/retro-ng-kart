@@ -3515,6 +3515,16 @@ trail to the road and gives its entry of island.json's `bosses`. The game reads 
 from engine/hub/boss/titan-crater.ts (titan-crater.spec.ts compares them once the island is
 exported). check_island.py `check`.
 
+### The Ghost Captain's strand (`ghost_beach.py`)
+
+The coast's boss arena (« Le Capitaine fantôme », the notebook's « cote » zone): a beach levelled
+at 7 px round (14780, 18720), radius 310 px, below the caravans' camp, where his galleon lies
+aground. `build` (SEED + 21000) levels the sand (never the sea's points, nor the ground of the
+camp's tents), repaints it, clears the props, dresses the edges and lays the trail to the camp;
+it gives the arena's entry of island.json's `bosses`. The ship itself is the game's own
+(engine/hub/boss/ghost-ship.ts: hull, ramp and deck, the same numbers as `FOOT` and `KEEL`
+here). check_island.py `check`.
+
 ### The Azure Dragon's terrace (`dragon_terrace.py`)
 
 The sandstone pillars' boss arena (« Dragon azur », the notebook's « gres » zone): a flat

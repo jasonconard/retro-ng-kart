@@ -39,14 +39,22 @@
           type="button"
           class="cell"
           [class.on]="d.id === driver().id"
-          [attr.aria-label]="d.name"
+          [class.locked]="!isOpen(d)"
+          [class.asked]="d.id === lockedPick()"
+          [attr.aria-label]="isOpen(d) ? d.name : ('garage2.pilot.locked' | t)"
           [attr.aria-pressed]="d.id === driver().id"
           (click)="selectDriver(d)"
         >
           <img [src]="portrait(d)" alt="" loading="lazy" draggable="false" />
+          @if (!isOpen(d)) {
+            <app-icon name="lock" />
+          }
         </button>
       }
     </div>
+    @if (lockHint(); as hint) {
+      <p class="lock-hint" role="status"><app-icon name="lock" />{{ hint }}</p>
+    }
     @let card = bio();
     <div class="card">
       <div class="card-name">

@@ -118,5 +118,15 @@
     "traction": 3,
     "luck": 3,
     "width": 5
+  },
+  "capitaine-fantome": {
+    "nom": "Capitaine",
+    "speed": 5,
+    "acceleration": 2,
+    "weight": 5,
+    "handling": 3,
+    "traction": 3,
+    "luck": 4,
+    "width": 6
   }
 }

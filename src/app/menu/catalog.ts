@@ -1267,6 +1267,11 @@ export const TALENTS: Record<string, { name: string; description: string }> = {
     name: "Riff",
     description: "Récupère plus vite après un tête-à-queue.",
   },
+  // (celui-ci agit : engine/hub/progression/spectral.ts, lanternReach)
+  "capitaine-fantome": {
+    name: "Œil de brume",
+    description: "Sa lanterne spectrale éclaire presque deux fois plus loin.",
+  },
 };
 
 export interface GarageTab {
@@ -1347,5 +1352,10 @@ export const PILOT_BIOS: Record<
     nickname: "L'Ombre chauve",
     role: "Commandant du vaisseau",
     roleEn: "Commander of the ship",
+  },
+  "capitaine-fantome": {
+    nickname: "Le Fantôme",
+    role: "Naufragé de la grève",
+    roleEn: "Castaway of the haunted shore",
   },
 };
