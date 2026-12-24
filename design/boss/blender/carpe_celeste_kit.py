@@ -6,7 +6,7 @@ banner in the wind.
     /Applications/Blender.app/Contents/MacOS/Blender -b -P design/boss/blender/carpe_celeste_kit.py
 
 writes src/assets/models/boss-carpe-celeste.glb and boss-carpe-celeste-far.glb ; with
-PREVIEW=<file.png>, a render (SHOW=side, face, top, far ; BEND=1: swimming).
+PREVIEW=<file.png>, a render (SHOW=side, face, top, far, portrait ; BEND=1: swimming).
 
 Conventions: Blender front = -Y, up = +Z (glTF: +Z front, +Y up). Units: the map's px. Her
 snout at y = 0, the end of her tail at y = 210: carpe-view.ts bends her along the way her head
@@ -348,6 +348,7 @@ if os.environ.get("PREVIEW"):
     aim, eye = {
         "side": (Vector((0, 88, 0)), Vector((190, -30, 80))), "far": (Vector((0, 88, 0)), Vector((190, -30, 80))),
         "face": (Vector((0, 16, 0)), Vector((48, -78, 26))), "top": (Vector((0, 95, 0)), Vector((60, 60, 250))),
+        "portrait": (Vector((6, 30, 5)), Vector((62, -88, 30))),
     }[SHOW]
     cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
     scene.collection.objects.link(cam)

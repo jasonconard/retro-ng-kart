@@ -29,6 +29,15 @@ describe("les véhicules des adversaires", () => {
     }
   });
 
+  it("la carpe volante de même, une fois la Carpe céleste battue", () => {
+    localStorage.setItem(
+      BOSSES_STORAGE_KEY,
+      JSON.stringify({ beaten: ["carpe-celeste"] })
+    );
+    expect(seen().has("carpe")).toBe(true);
+    expect(seen().has("moto-neon")).toBe(false);
+  });
+
   it("DJ Néon a toujours sa moto", () => {
     for (let hash = 0; hash < 20; hash++) {
       expect(aiVehicle("dj-neon", hash)).toBe("moto-neon");

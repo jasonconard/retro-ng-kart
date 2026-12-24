@@ -1,5 +1,5 @@
 """
-Les bruitages gardés par le joueur (game-sounds-keep.json : « b », « 2b » à « 8b » pour les
+Les bruitages gardés par le joueur (game-sounds-keep.json : « b », « 2b » à « 10b » pour les
 pages suivantes) : leurs fichiers dans le jeu (src/assets/sfx/jeu/, mp3) et leurs sources au
 registre (sfx-catalog.json). Un choix déjà en place n'est pas refait.
 
@@ -18,13 +18,13 @@ CATALOG = HERE / "sfx-catalog.json"
 
 def drafts(page):
     return HERE / ("out/" + {"-5": "roi-champignon", "-6": "titan-lave", "-7": "colosse-capitaine",
-                               "-8": "dj-neon"}.get(page, f"jeu{page}"))
+                               "-8": "dj-neon", "-10": "carpe-celeste"}.get(page, f"jeu{page}"))
 
 
 def main():
     TO.mkdir(parents=True, exist_ok=True)
     pages = {}
-    for page in ("", "-2", "-3", "-4", "-5", "-6", "-7", "-8"):
+    for page in ("", "-2", "-3", "-4", "-5", "-6", "-7", "-8", "-10"):
         path = HERE / f"game-sounds{page}.json"
         register = drafts(page) / "registre.json"
         if path.exists() and register.exists():
@@ -33,7 +33,8 @@ def main():
     catalog = json.loads(CATALOG.read_text())
     before = {one["id"]: one for one in catalog}
     for name, choice in KEEP.items():
-        page = f"-{choice[0]}" if choice[0] in "2345678" else ""
+        number = choice.rstrip("?")[:-1]
+        page = f"-{number}" if number else ""
         # (« 6a? » : mis en jeu en attendant l'oreille du joueur)
         waiting = choice.endswith("?")
         letter = choice.rstrip("?")[-1]
