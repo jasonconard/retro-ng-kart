@@ -8,10 +8,10 @@ import {
 } from "three";
 import { litByHub } from "../hub-light";
 import { chestBox, chestLid } from "../islets/islet-models";
-import { nookModel } from "./nook-models";
+import { candleLit, nookModel } from "./nook-models";
 import { Nook, nookFloor } from "./nooks";
 
-const CHEST_SCALE = 0.36;
+const CHEST_SCALE = 0.44;
 
 /**
  * Les passages du kart rapetissé, dessinés (nook-models.ts) : présents dès le chargement,
@@ -38,8 +38,8 @@ export class NookView {
       new MeshBasicMaterial({ vertexColors: true, side: DoubleSide })
     );
     this.material.name = "islets";
-    const box = this.keep(chestBox());
-    const cover = this.keep(chestLid());
+    const box = this.keep(candleLit(chestBox()));
+    const cover = this.keep(candleLit(chestLid()));
     for (const nook of nooks) {
       const geometry = this.keep(nookModel(nook));
       const near = new Group();
