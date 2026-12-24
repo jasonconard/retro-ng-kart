@@ -1,3 +1,5 @@
+import { ELBOW_CHEST, GROTTO_GATES } from "../grotto/grotto-deep";
+
 /**
  * LE GRAND FOND (docs/nuit/2026-12-24-cadrage.md) : le monde sous-marin, un grand fond
  * À PART et pas le vrai fond de la mer de l'île. Ici, son plan : ses zones, ses chemins,
@@ -26,7 +28,14 @@ export function deepRandom(lot: number): () => number {
 }
 
 export type DeepZoneId =
-  "coraux" | "algues" | "ruines" | "epaves" | "fosse" | "village" | "carrefour";
+  | "coraux"
+  | "algues"
+  | "ruines"
+  | "epaves"
+  | "fosse"
+  | "village"
+  | "carrefour"
+  | "boyau";
 
 export interface DeepZone {
   id: DeepZoneId;
@@ -130,6 +139,19 @@ export const DEEP_ZONES: readonly DeepZone[] = [
     water: [0.11, 0.48, 0.66],
     sight: 640,
     sun: 1,
+  },
+  // (à part, dans la falaise : le chemin de la Grotte engloutie, grotto/)
+  {
+    id: "boyau",
+    name: "Le Boyau des Murmures",
+    nameEn: "The Whispering Gut",
+    u: 3080,
+    v: 350,
+    r: 400,
+    floor: -290,
+    water: [0.07, 0.38, 0.47],
+    sight: 430,
+    sun: 0.55,
   },
 ];
 
@@ -279,7 +301,14 @@ export const PASSAGE_HIGH = 46;
 
 /** Un passage entre la mer de l'île et le fond : remous en haut, bulles en bas */
 export interface DeepGate {
-  id: "coraux" | "algues" | "ruines" | "epaves" | "village";
+  id:
+    | "coraux"
+    | "algues"
+    | "ruines"
+    | "epaves"
+    | "village"
+    | "grotte"
+    | "caverne";
   zone: DeepZoneId;
   /** En mer (px de carte de l'île) */
   sea: { x: number; y: number };
@@ -287,6 +316,12 @@ export interface DeepGate {
   u: number;
   v: number;
   way: number;
+  /** La hauteur du fond à son pied (absent : celle de sa zone) */
+  floor?: number;
+  /** Le cap du kart qui ressort en mer (absent : le sien) */
+  out?: number;
+  /** La hauteur de sa lumière en mer (part ; absent : 1) */
+  beam?: number;
 }
 
 export const DEEP_GATES: readonly DeepGate[] = [
@@ -339,11 +374,19 @@ export const VILLAGE_LIFT: DeepGate = {
   v: 2965,
   way: 290,
 };
+/** Tous les remous en mer : ceux du fond, puis ceux de la Grotte engloutie */
+export const SEA_GATES: readonly DeepGate[] = [...DEEP_GATES, ...GROTTO_GATES];
 /** Toutes les colonnes de bulles, au fond : par là, on remonte */
-export const DEEP_LIFTS: readonly DeepGate[] = [...DEEP_GATES, VILLAGE_LIFT];
+export const DEEP_LIFTS: readonly DeepGate[] = [
+  ...DEEP_GATES,
+  VILLAGE_LIFT,
+  ...GROTTO_GATES,
+];
 /** Celles que montrent les cartes, d'après les zones vues */
 export function shownLifts(zones: ReadonlySet<string>): readonly DeepGate[] {
-  return zones.has("village") ? DEEP_LIFTS : DEEP_GATES;
+  return DEEP_LIFTS.filter(
+    ({ zone }) => (zone !== "village" && zone !== "boyau") || zones.has(zone)
+  );
 }
 /** Le rayon des remous (px) : le kart plonge en passant dedans */
 export const GATE_SEA_RADIUS = 34;
@@ -371,6 +414,7 @@ export const DEEP_CHESTS: readonly DeepChest[] = [
   { id: "epaves-dune", u: 3180, v: 1640, up: 0, turn: 3.8, coins: 60 },
   { id: "fosse-baleine", u: 1860, v: 2650, up: 0, turn: 5, coins: 120 },
   { id: "village-place", u: 3240, v: 3010, up: 0, turn: 4, coins: 150 },
+  ELBOW_CHEST,
 ];
 export const CHEST_REACH = 20;
 
@@ -465,7 +509,7 @@ export function deepSeenFromIsland(
     return null;
   }
   let near = DEEP_GATES[0];
-  for (const gate of DEEP_GATES) {
+  for (const gate of SEA_GATES) {
     if (
       Math.hypot(gate.u - u, gate.v - v) < Math.hypot(near.u - u, near.v - v)
     ) {

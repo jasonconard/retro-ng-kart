@@ -194,6 +194,7 @@ const SCHOOLS: Record<
   fosse: { count: 4, of: 8, long: 6, tones: "silver" },
   village: { count: 6, of: 9, long: 5, tones: "reef" },
   carrefour: { count: 8, of: 14, long: 7, tones: "reef" },
+  boyau: { count: 26, of: 8, long: 4.5, tones: "silver" },
 };
 
 /** Une géométrie par zone : sculptées l'une après l'autre, cachées de loin */
@@ -235,6 +236,10 @@ export function swimmers(ground: DeepGround, id: DeepZoneId): BufferGeometry {
       const d = Math.sqrt(dice()) * zone.r * 0.78;
       const u = zone.u + Math.cos(a) * d;
       const v = zone.v + Math.sin(a) * d;
+      // (dans ses salles, pas dans la roche entre elles)
+      if (id === "boyau" && ground.floorAt(u, v) > zone.floor + 175) {
+        continue;
+      }
       const [one, two] = (school.tones === "reef" ? REEF : SILVER)[
         Math.floor(dice() * (school.tones === "reef" ? REEF.length : 2))
       ];

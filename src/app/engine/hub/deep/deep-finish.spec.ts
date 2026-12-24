@@ -301,7 +301,7 @@ describe("trouver son chemin au grand fond", () => {
 
   it("la colonne du village : montrée une fois trouvé, hors de la Ronde et des murs", () => {
     expect(shownLifts(new Set())).toEqual(DEEP_GATES);
-    expect(shownLifts(new Set(["village"]))).toEqual(DEEP_LIFTS);
+    expect(shownLifts(new Set(["village", "boyau"]))).toEqual(DEEP_LIFTS);
     const { u, v } = VILLAGE_LIFT;
     for (const ring of PEARL_RINGS) {
       expect(Math.hypot(ring.u - u, ring.v - v)).toBeGreaterThan(60);

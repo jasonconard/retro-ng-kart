@@ -31,6 +31,7 @@ import {
   DEEP_GATES,
   DEEP_LIFTS,
   DEEP_ORIGIN,
+  SEA_GATES,
   DeepGate,
   DeepZone,
   GATE_RADIUS,
@@ -179,8 +180,9 @@ export class HubDeep {
     };
     scene.add(this.view.group);
     const light = this.view.lightMaterial;
-    for (const gate of DEEP_GATES) {
+    for (const gate of SEA_GATES) {
       const mesh = new Mesh(this.whirl, light);
+      mesh.scale.z = gate.beam ?? 1;
       mesh.position.set(gate.sea.x, -gate.sea.y, 2);
       mesh.renderOrder = 7;
       this.whirls.push({ gate, mesh });
@@ -188,7 +190,7 @@ export class HubDeep {
     }
   }
 
-  readonly gates = DEEP_GATES;
+  readonly gates = SEA_GATES;
 
   /** L'élan du kart : le sien, ou celui de la course */
   private get motion() {
@@ -234,7 +236,7 @@ export class HubDeep {
     if (!free) {
       return false;
     }
-    for (const gate of DEEP_GATES) {
+    for (const gate of SEA_GATES) {
       const { x, y } = gate.sea;
       if (Math.hypot(player.x - x, player.y - y) < GATE_SEA_RADIUS) {
         this.held = gate;
@@ -256,7 +258,7 @@ export class HubDeep {
    */
   startAt(x: number, y: number) {
     this.held =
-      DEEP_GATES.find(
+      SEA_GATES.find(
         ({ sea }) => Math.hypot(x - sea.x, y - sea.y) < GATE_SEA_RADIUS * 1.8
       ) ?? null;
   }
@@ -831,7 +833,7 @@ export class HubDeep {
   static spot(where: string): [number, number, number, number] | null {
     const spots: Record<string, [number, number, number, number]> = {
       ...Object.fromEntries(
-        DEEP_GATES.map((gate) => {
+        SEA_GATES.map((gate) => {
           const a = (gate.way * Math.PI) / 180;
           return [
             gate.id,
@@ -861,7 +863,7 @@ export class HubDeep {
   }
 
   static readonly places = [
-    ...DEEP_GATES.map((gate) => gate.id as string),
+    ...SEA_GATES.map((gate) => gate.id as string),
     "cite",
     "temple",
     "galion",
