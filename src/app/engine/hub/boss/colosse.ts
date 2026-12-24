@@ -71,7 +71,7 @@ export const CHARGE_SPEED = 0.36;
 export const CHARGE_HALF = 27;
 export const CHARGE_LOCK = 520;
 /** Un rocher à moins de tant du milieu du couloir l'arrête */
-export const CRASH_SIDE = ROCK_RADIUS + 6;
+export const CRASH_SIDE = ROCK_RADIUS + 10;
 const EDGE_STOP = 40;
 const SKID_TIME = 900;
 
