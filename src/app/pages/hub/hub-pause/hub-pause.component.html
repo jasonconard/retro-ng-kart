@@ -46,7 +46,7 @@
       >
         <app-icon [name]="item.icon" />
         <span class="label">{{ item.label | t }}</span>
-        @if (item.id === "carnet" && carnet.freshCount() > 0) {
+        @if (item.id === "progression" && carnet.freshCount() > 0) {
           <i
             class="badge"
             role="img"
@@ -122,16 +122,9 @@
         </div>
       }
     }
-    @case ("challenges") {
-      <app-challenges-panel
+    @case ("progression") {
+      <app-hub-progression
         [animate.enter]="enterClass()"
-        (travelled)="resume()"
-      />
-    }
-    @case ("carnet") {
-      <app-hub-carnet
-        [animate.enter]="enterClass()"
-        [embedded]="true"
         (closed)="resume()"
         (travelled)="resume()"
         (showOnMap)="showOnMap($event)"

@@ -13,7 +13,7 @@ import { BOSSES_STORAGE_KEY, bossBeaten } from "./boss-catalog";
 import { AbilityService } from "../progression/ability.service";
 import { BOSS_RULE, BossService } from "./boss.service";
 
-/** The carnet of a zone all found (its places and its animals) */
+/** The carnet of a zone all found, as the former rule counted it */
 const zoneFound = (zone: string) => ({
   places: Object.fromEntries(
     CARNET_PLACES.filter((place) => place.region === zone).map((place) => [

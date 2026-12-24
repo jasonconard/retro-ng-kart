@@ -283,7 +283,7 @@ app-hub-page .fresh-dot {
     animation: mm-pulse $pulse ease-in-out infinite;
   }
 }
-app-hub-carnet .new {
+app-hub-progression .new {
   @include moving {
     animation: mm-pulse-soft $pulse ease-in-out infinite;
   }

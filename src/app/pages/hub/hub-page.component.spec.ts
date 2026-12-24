@@ -397,21 +397,21 @@ describe("HubPageComponent: the pause menu", () => {
 
   it("leaves the notebook open over the pause when hidden", async () => {
     const page = fixture.componentInstance;
-    page.openPause(true, "carnet");
+    page.openPause(true, "progression");
     await fixture.whenStable();
     hub.setPaused.mockClear();
     setVisibility("hidden");
     setVisibility("visible");
     await fixture.whenStable();
-    expect(page.pauseTab()).toBe("carnet");
-    expect(element.querySelector("app-hub-carnet")).not.toBeNull();
+    expect(page.pauseTab()).toBe("progression");
+    expect(element.querySelector("app-hub-progression")).not.toBeNull();
     expect(page.pauseOpen()).toBe(true);
     expect(hub.setPaused).not.toHaveBeenCalled();
   });
 
   it("shows a notebook's place in the pause's Carte tab, zoomed in", async () => {
     const page = fixture.componentInstance;
-    page.openPause(true, "carnet");
+    page.openPause(true, "progression");
     await fixture.whenStable();
     fixture.debugElement
       .query((el) => el.name === "app-hub-pause")
@@ -425,7 +425,7 @@ describe("HubPageComponent: the pause menu", () => {
     });
     expect(page.pauseTab()).toBe("map");
     expect(element.querySelector("app-hub-pause app-hub-map")).not.toBeNull();
-    expect(element.querySelector("app-hub-carnet")).toBeNull();
+    expect(element.querySelector("app-hub-progression")).toBeNull();
     escape();
     await fixture.whenStable();
     expect(page.pauseOpen()).toBe(false);
@@ -993,7 +993,7 @@ describe("HubPageComponent: a game pad", () => {
     expect(hub.setPaused).toHaveBeenLastCalledWith(true, true);
     // (the pause's keys come from the pad: RB the next tab)
     await tap(PAD.RB);
-    expect(page.pauseTab()).toBe("challenges");
+    expect(page.pauseTab()).toBe("progression");
     expect(page.pauseOpen()).toBe(true);
     await tap(PAD.START);
     expect(page.pauseOpen()).toBe(false);

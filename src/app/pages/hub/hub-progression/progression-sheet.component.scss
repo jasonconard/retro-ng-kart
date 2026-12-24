@@ -1,0 +1,440 @@
+@use "../../../../styles/rr" as *;
+
+// The panel over a zone's page (design/roam-riders.pen, « Défi ouvert »): under the
+// pause's bar on the right; a phone on its side: the whole height, no picture; upright:
+// a sheet from the bottom.
+
+$tablet: "(max-width: 1720px)";
+$portrait: "(max-width: 760px) and (orientation: portrait)";
+$landscape: "(max-height: 520px) and (orientation: landscape)";
+
+:host {
+  --top: calc(96px + var(--safe-top));
+  --width: 620px;
+  --pad: 26px;
+  --gap: 14px;
+  --kind: 54px;
+  --type: 13px;
+  --name: 28px;
+  --close: 46px;
+  --photo: 230px;
+  --text: 16px;
+  --medal: 32px;
+  --medal-name: 12px;
+  --goal: 22px;
+  --gain: 13px;
+  --medal-pad: 12px;
+  --record: 50px;
+  --label: 15px;
+  --go: 60px;
+  --go-text: 21px;
+  --more: 52px;
+  --more-text: 17px;
+
+  @media #{$tablet} {
+    --top: calc(72px + var(--safe-top));
+    --width: 500px;
+    --pad: 22.9px;
+    --gap: 12.3px;
+    --kind: 48px;
+    --type: 11.4px;
+    --name: 24.6px;
+    --close: 41px;
+    --photo: 200px;
+    --text: 14.1px;
+    --medal: 28px;
+    --medal-name: 10.6px;
+    --goal: 19.4px;
+    --gain: 11.4px;
+    --medal-pad: 10.6px;
+    --record: 44px;
+    --label: 13.2px;
+    --go: 53px;
+    --go-text: 18.5px;
+    --more: 46px;
+    --more-text: 15px;
+  }
+  @media #{$landscape} {
+    --top: 0px;
+    --width: 420px;
+    --pad: 18.7px;
+    --gap: 10px;
+    --kind: 39px;
+    --type: 9.4px;
+    --name: 20.2px;
+    --close: 33px;
+    --text: 11.5px;
+    --medal: 23px;
+    --medal-name: 8.6px;
+    --goal: 15.8px;
+    --gain: 9.4px;
+    --medal-pad: 8.6px;
+    --record: 36px;
+    --label: 11px;
+    --go: 44px;
+    --go-text: 15.1px;
+    --more: 44px;
+    --more-text: 12.2px;
+  }
+  @media #{$portrait} {
+    --top: 0px;
+    --pad: 16px;
+    --gap: 12px;
+    --kind: 46px;
+    --type: 11.2px;
+    --name: 24.1px;
+    --close: 40px;
+    --photo: 120px;
+    --text: 13.8px;
+    --medal: 27px;
+    --medal-name: 10.3px;
+    --goal: 18.9px;
+    --gain: 11.2px;
+    --medal-pad: 10.3px;
+    --record: 44px;
+    --label: 12.9px;
+    --go: 52px;
+    --go-text: 18.1px;
+    --more: 45px;
+    --more-text: 14.6px;
+  }
+}
+
+.veil {
+  position: fixed;
+  z-index: 5;
+  inset: var(--top) 0 0;
+  background: rgba(4, 10, 18, 0.7);
+
+  @media #{$landscape} {
+    left: calc(76px + var(--safe-left));
+  }
+}
+
+.sheet {
+  position: fixed;
+  z-index: 6;
+  top: var(--top);
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  width: calc(var(--width) + var(--safe-right));
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: var(--pad);
+  padding-right: calc(var(--pad) + var(--safe-right));
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  border-left: 2px solid $rr-gold;
+  background: rgba(13, 29, 46, 0.98);
+
+  > * {
+    flex: none;
+  }
+
+  @media #{$portrait} {
+    top: auto;
+    left: 0;
+    width: auto;
+    max-height: 80%;
+    padding-bottom: max(28px, var(--safe-bottom));
+    border-top: 2px solid $rr-gold;
+    border-left: 0;
+    border-radius: 20px 20px 0 0;
+  }
+}
+
+button {
+  padding: 0;
+  font-family: $rr-font;
+  color: inherit;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 3px solid $rr-gold;
+    outline-offset: 2px;
+  }
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--gap);
+}
+
+.kind {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--kind);
+  height: var(--kind);
+  box-sizing: border-box;
+  border: 1.5px solid #8b6cf0;
+  border-radius: 12px;
+  background: rgba(75, 54, 160, 0.4);
+  color: #fff;
+  font-size: calc(var(--kind) * 0.52);
+
+  &.carnet {
+    border-color: #2ba567;
+    background: rgba(43, 165, 103, 0.25);
+  }
+  &.rare {
+    border-color: $rr-gold;
+    background: rgba($rr-gold, 0.15);
+    color: $rr-gold;
+  }
+}
+
+.titles {
+  flex: 1;
+  min-width: 0;
+
+  .type {
+    display: block;
+    color: #bfa8ff;
+    font-size: var(--type);
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    line-height: 1.2;
+    text-transform: uppercase;
+
+    &.carnet {
+      color: $rr-green;
+    }
+    &.rare {
+      color: $rr-gold;
+    }
+  }
+  h2 {
+    @include rr-display(var(--name));
+    @include rr-gold-text;
+    margin: 2px 0 0;
+    line-height: 1.2;
+
+    // (a long name: two lines, not four)
+    &.long {
+      font-size: calc(var(--name) * 0.82);
+
+      @media #{$portrait} {
+        font-size: calc(var(--name) * 0.72);
+      }
+    }
+  }
+}
+
+.close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--close);
+  height: var(--close);
+  border: 1.5px solid $rr-line;
+  border-radius: 50%;
+  background: #0b1826;
+  font-size: calc(var(--close) * 0.48);
+}
+
+.photo {
+  display: block;
+  width: 100%;
+  height: var(--photo);
+  border-radius: 12px;
+  object-fit: cover;
+
+  @media #{$landscape} {
+    display: none;
+  }
+}
+
+.text {
+  margin: 0;
+  color: $rr-text-2;
+  font-size: var(--text);
+  font-weight: 500;
+  line-height: 1.3;
+
+  b {
+    color: $rr-text;
+  }
+  .locked {
+    color: $rr-red;
+    font-style: normal;
+    font-weight: 700;
+  }
+  &.poem {
+    color: $rr-text;
+    font-style: italic;
+    white-space: pre-line;
+  }
+}
+
+.medals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: calc(var(--gap) * 0.72);
+}
+
+.medal {
+  --tone: #{$rr-gold};
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: var(--medal-pad) 4px;
+  border: 1.5px solid $rr-line-2;
+  border-radius: 12px;
+  background: #0b1826;
+  line-height: 1.2;
+
+  &.m1 {
+    --tone: #d08a4a;
+  }
+  &.m2 {
+    --tone: #cbd5e0;
+  }
+  &.won {
+    border-color: var(--tone);
+    background: $rr-bg;
+  }
+
+  i {
+    display: grid;
+    place-items: center;
+    width: var(--medal);
+    height: var(--medal);
+    box-sizing: border-box;
+    border: 2px solid var(--tone);
+    border-radius: 50%;
+    background: #24405c;
+    color: $rr-ink;
+    font-size: calc(var(--medal) * 0.56);
+  }
+  &.won i {
+    border-color: #fff;
+    background: var(--tone);
+  }
+  small {
+    color: var(--tone);
+    font-size: var(--medal-name);
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  b {
+    font-size: var(--goal);
+    font-style: italic;
+    font-weight: 900;
+    white-space: nowrap;
+  }
+  em {
+    color: $rr-gold;
+    font-size: var(--gain);
+    font-style: normal;
+    font-weight: 700;
+  }
+  &.won em {
+    color: $rr-green;
+  }
+}
+
+.record {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: var(--record);
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0 calc(var(--record) * 0.32);
+  border-radius: 10px;
+  background: $rr-bg;
+  color: $rr-text-2;
+  font-size: var(--label);
+  font-weight: 700;
+
+  b {
+    color: $rr-gold;
+    font-size: var(--goal);
+    font-style: italic;
+    font-weight: 900;
+  }
+  em {
+    color: $rr-cyan;
+    font-style: normal;
+  }
+  .none {
+    color: $rr-text-3;
+  }
+}
+
+// (« Voyage rapide » at the foot of the panel)
+.sheet > .spacer {
+  flex: 1;
+}
+
+.go {
+  @include rr-button-gold;
+  gap: 10px;
+  min-height: var(--go);
+  border-radius: 4px 16px 4px 16px;
+  font-size: var(--go-text);
+
+  app-icon {
+    font-size: 1.15em;
+  }
+  &:disabled {
+    opacity: 0.6;
+  }
+}
+
+.more {
+  display: flex;
+  gap: calc(var(--gap) * 0.72);
+
+  button {
+    display: inline-flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: var(--more);
+    border: 1.5px solid $rr-line-2;
+    border-radius: 4px 14px 4px 14px;
+    background: #0b1826;
+    font-size: var(--more-text);
+    font-weight: 800;
+
+    app-icon {
+      font-size: 1.18em;
+    }
+    &.on app-icon {
+      color: $rr-gold;
+    }
+  }
+}
+
+.conditions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.08);
+    font-size: var(--label);
+    font-weight: 700;
+  }
+  app-icon {
+    color: $rr-hint;
+  }
+}

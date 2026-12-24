@@ -9,7 +9,7 @@
     <button
       class="round-btn"
       type="button"
-      [attr.aria-label]="'pause.hint.backToCarnet' | t"
+      [attr.aria-label]="'prog.backToZone' | t"
       data-sfx="back"
       (click)="back.emit()"
     >
@@ -21,7 +21,7 @@
         [animate.enter]="turn() > 0 ? 'from-right' : 'from-left'"
       >
         <span class="eyebrow"
-          >{{ "pause.tab.carnet" | t }} ·
+          >{{ "pause.tab.progression" | t }} ·
           @if (x.kind === "place") {
             {{
               "island.carnet.placeNo" | t: { n: number(), total: placesTotal }
@@ -292,7 +292,7 @@
             data-sfx="back"
             (click)="back.emit()"
           >
-            <app-icon name="arrow-left" />{{ "pause.hint.backToCarnet" | t }}
+            <app-icon name="arrow-left" />{{ "prog.backToZone" | t }}
           </button>
         }
       </div>
@@ -338,9 +338,7 @@
         ><app-key-cap key="← →" />{{ "pause.hint.prevNext" | t }}</span
       >
       <span class="key-hint"
-        ><app-key-cap [key]="'key.esc' | t" />{{
-          "pause.hint.backToCarnet" | t
-        }}</span
+        ><app-key-cap [key]="'key.esc' | t" />{{ "prog.backToZone" | t }}</span
       >
       @if (e.kind === "place") {
         <span class="key-hint"

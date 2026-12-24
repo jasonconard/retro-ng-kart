@@ -6,7 +6,7 @@ import {
   signal,
   untracked,
 } from "@angular/core";
-import { CarnetService, zoneProgress } from "../carnet/carnet.service";
+import { CarnetService, legacyZoneProgress } from "../carnet/carnet.service";
 import { ChallengeService } from "../challenges/challenge.service";
 import { NoticeService } from "../notices/notice.service";
 import { I18nService } from "../../../shared/i18n/i18n.service";
@@ -99,6 +99,8 @@ export class BossService {
     ).map((boss) => boss.id);
   });
   readonly beaten = computed(() => this.save().beaten);
+  /** Each boss's best victory time (ms) */
+  readonly best = computed(() => this.save().best ?? {});
   /** The first boss open and not beaten yet: the one the island guides to */
   readonly guide = computed<BossId | null>(
     () => this.unlocked().find((id) => !this.beaten().includes(id)) ?? null
@@ -251,7 +253,7 @@ export class BossService {
       };
       kept = BOSSES.filter(
         (boss) =>
-          legacyBossUnlocked(zoneProgress(boss.zone, carnet, null)) ||
+          legacyBossUnlocked(legacyZoneProgress(boss.zone, carnet)) ||
           announced.includes(boss.id) ||
           save.beaten.includes(boss.id)
       ).map((boss) => boss.id);

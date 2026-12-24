@@ -1,6 +1,6 @@
 /**
  * Le fantôme d'un contre-la-montre : le meilleur passage du joueur, rejoué en kart
- * translucide pendant les suivants (désactivable : la pause, Défis).
+ * translucide pendant les suivants (désactivable : la pause, Progression).
  *
  * Enregistré 10 fois par seconde (x, y, hauteur, cap), gardé compact : le départ en
  * clair, puis 4 octets par point (les écarts arrondis au px en x, y, hauteur, sur un

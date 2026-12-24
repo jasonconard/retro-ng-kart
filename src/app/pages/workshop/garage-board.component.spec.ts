@@ -197,7 +197,7 @@ describe("GarageBoardComponent", () => {
     board.row.set("shop");
     key("Enter");
     await fixture.whenStable();
-    expect(el.querySelectorAll(".offer").length).toBe(5);
+    expect(el.querySelectorAll(".offer").length).toBe(9);
     expect(el.textContent).toContain("Bats DJ Néon");
     expect(el.textContent).toContain("Encore 500 pièces");
     // (the podium: the vehicle looked at, not driven yet)
@@ -227,6 +227,38 @@ describe("GarageBoardComponent", () => {
     await fixture.whenStable();
     expect(el.querySelector(".offer")).toBeNull();
     expect(board.podiumLook().vehicle).toBe("kaminari");
+  });
+
+  it("the shop: an effects' colour bought, shown on the podium first", async () => {
+    const { fixture, state, board } = await create();
+    const el: HTMLElement = fixture.nativeElement;
+    const coins = TestBed.inject(ChallengeService);
+    coins.earn(400);
+    board.openShop();
+    const vehicle = state.vehicle().id;
+    board.shopPick.set("cyan-neon");
+    await fixture.whenStable();
+    expect(el.textContent).toContain("Couleurs d'effets");
+    expect(board.podiumLook().vehicle).toBe(state.kartLook().vehicle);
+    expect(board.podiumLook().effects?.neon).toEqual({
+      on: true,
+      color: "#35d6ff",
+    });
+    expect(board.podiumLocked()).toBe(true);
+    const enter = () =>
+      board.onKey(new KeyboardEvent("keydown", { key: "Enter" }));
+    enter();
+    enter();
+    await fixture.whenStable();
+    expect(coins.owned()).toEqual(["cyan-neon"]);
+    expect(coins.coins()).toBe(100);
+    expect(state.vehicle().id).toBe(vehicle);
+    expect(board.podiumLocked()).toBe(false);
+    expect(coins.extraColors()).toEqual(["#35d6ff"]);
+    // (the next one: 400 coins short)
+    board.shopPick.set("fluo-pink");
+    await fixture.whenStable();
+    expect(el.textContent).toContain("Encore 400 pièces");
   });
 
   it("the shop in English", async () => {

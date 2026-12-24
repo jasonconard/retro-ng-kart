@@ -19,6 +19,8 @@ import {
   CarnetPlace,
   CarnetRegionId,
 } from "./carnet-catalog";
+import type { ZoneId } from "../progression/zone-progress";
+import { countedInZone, speciesZones } from "./species-zones";
 import { NoticeService, ZoneProgress } from "../notices/notice.service";
 import {
   FaunaSighting,
@@ -90,18 +92,35 @@ export function rareProgress(save: Pick<CarnetSave, "species">): ZoneProgress {
 }
 
 /**
- * A zone's progress with this save: its places found, its animals seen (the curiosities
- * apart), the count just raised
+ * The zone's progress as the former boss rule counted it (up to v0.1.59: each animal in
+ * one zone, by its group): BossService's save only, once
+ */
+export function legacyZoneProgress(
+  region: CarnetRegionId,
+  save: Pick<CarnetSave, "places" | "species">
+): ZoneProgress {
+  return zoneProgress(
+    region,
+    save,
+    null,
+    CARNET_COUNTED_SPECIES.filter((kind) =>
+      REGION_FAUNA[region].includes(kind.group)
+    )
+  );
+}
+
+/**
+ * A zone's progress with this save: its places found, the animals living there seen (the
+ * curiosities apart: species-zones.ts, as the Progression tab counts them), the count
+ * just raised
  */
 export function zoneProgress(
   region: CarnetRegionId,
   save: Pick<CarnetSave, "places" | "species">,
-  fresh: ZoneProgress["fresh"]
+  fresh: ZoneProgress["fresh"],
+  animals: readonly { id: string }[] = countedInZone(region)
 ): ZoneProgress {
   const places = CARNET_PLACES.filter((place) => inRegion(place, region));
-  const animals = CARNET_COUNTED_SPECIES.filter((kind) =>
-    REGION_FAUNA[region].includes(kind.group)
-  );
   const placesFound = places.filter((place) => save.places[place.id]).length;
   const animalsFound = animals.filter((kind) => save.species[kind.id]).length;
   return {
@@ -186,8 +205,6 @@ export interface CarnetMoment {
   clock: string;
   weather: string;
 }
-
-export type CarnetTab = "places" | "fauna";
 
 /**
  * Places whose photo is not taken yet in the game: another's, close to them, lent
@@ -360,7 +377,8 @@ export class CarnetService {
 
   // ---- The notebook's screen (kept while the map shows a place) ----
 
-  readonly tab = signal<CarnetTab>("places");
+  /** The zone open in the Progression tab, null: the zones' cards */
+  readonly zone = signal<ZoneId | null>(null);
   /** The page open (a place's, a species' id), null: the grid */
   readonly openId = signal<string | null>(null);
 
@@ -487,7 +505,7 @@ export class CarnetService {
             ? "bonus"
             : `${seen.length} / ${CARNET_COUNTED_SPECIES.length}`,
           at: animal.at,
-          region: faunaRegion(kind.group),
+          region: speciesZones(kind)[0],
           time: ANIMAL_TOAST_TIME,
           photo: kind.id,
         });
@@ -527,7 +545,7 @@ export class CarnetService {
           picto: kind.picto,
           count: `${record.variants.length + 1} / ${kind.variants.length}`,
           at: animal.at,
-          region: faunaRegion(kind.group),
+          region: speciesZones(kind)[0],
           time: ANIMAL_TOAST_TIME,
         });
       }

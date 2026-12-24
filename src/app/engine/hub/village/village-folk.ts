@@ -178,7 +178,7 @@ export const VILLAGE_FOLK: readonly VillageFolk[] = [
     gesture: "work",
     lines: [
       "Mes choux poussent bien cette année ! Les relais, eux, s'allument quand une zone a ses 3 défis en bronze.",
-      "Un relais allumé, et hop : tu voyages depuis l'onglet Défis. Pratique pour mes vieilles jambes !",
+      "Un relais allumé, et hop : tu voyages depuis le menu Progression. Pratique pour mes vieilles jambes !",
     ],
     linesEn: [
       "My cabbages are doing well this year! The relays light up once a zone's 3 challenges have bronze.",

@@ -7,10 +7,10 @@ import {
   CarnetService,
   PLACE_TOAST_TIME,
   TOAST_TIME,
-  faunaRegion,
   placeThumb,
   zoneProgress,
 } from "./carnet.service";
+import { countedInZone } from "./species-zones";
 import { NOTICE_TIME, NoticeService } from "../notices/notice.service";
 import {
   PlaceGrid,
@@ -156,7 +156,7 @@ describe("Carnet de l'île", () => {
         save.places[p.id] = { at: 0, clock: "", weather: "", points: [0] };
       }
       expect(zoneProgress("volcan", save, null).complete).toBe(false);
-      for (const kind of ["perroquet", "singe"]) {
+      for (const { id: kind } of countedInZone("volcan")) {
         save.species[kind] = {
           at: 0,
           clock: "",
@@ -168,7 +168,6 @@ describe("Carnet de l'île", () => {
       const zone = zoneProgress("volcan", save, null);
       expect(zone.animals.found).toBe(zone.animals.total);
       expect(zone.complete).toBe(true);
-      expect(faunaRegion("jungle")).toBe("volcan");
     });
   });
 

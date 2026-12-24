@@ -108,7 +108,7 @@ export interface ChallengeSave {
   kept: Record<string, number>;
   /** The rules the save knows (CHALLENGE_RULE) */
   rule: number;
-  /** The time trials' ghost shown (the pause, Défis) */
+  /** The time trials' ghost shown (the pause, Progression) */
   ghost: boolean;
 }
 

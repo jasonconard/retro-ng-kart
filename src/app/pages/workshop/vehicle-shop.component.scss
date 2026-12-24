@@ -103,6 +103,22 @@ h3 {
   }
 }
 
+.swatch {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  box-sizing: border-box;
+  border: 2px solid #fff;
+  border-radius: 50%;
+}
+
+h4 {
+  margin: 8px 0 0;
+  font-size: 15px;
+  font-style: italic;
+  font-weight: 900;
+}
+
 .text {
   display: flex;
   flex: 1;
