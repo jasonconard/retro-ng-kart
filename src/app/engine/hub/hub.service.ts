@@ -1456,6 +1456,8 @@ export class HubService implements HubDebugHost {
   /** The eagle's rocks and spire, on the island all the time (boss/aerie.ts) */
   private aerieView: AerieView | null = null;
   private bossTold = false;
+  /** La lueur de l'arène pendant un combat (0 … 1 : hub-light.ts setHubLight) */
+  private fightGlow = 0;
   private hearts: HeartBadges | null = null;
   /** The race's item boxes and their objects (null: none, no race) */
   private powers: Powers | null = null;
@@ -7299,7 +7301,10 @@ export class HubService implements HubDebugHost {
     applyCraterSky(sky, smoke, day);
     // (la Station orbitale : le ciel noir étoilé de l'espace)
     applySpaceSky(sky, this.station?.shown ? 1 : 0);
-    setHubLight(sky);
+    // (un combat de boss la nuit : une lueur dans l'arène, venue en douceur)
+    const fighting = this.race instanceof HubBossFight ? 1 : 0;
+    this.fightGlow += (fighting - this.fightGlow) * Math.min(1, dt * 1.5);
+    setHubLight(sky, this.fightGlow);
     // (le style dessiné, un réglage : la teinte des ombres de l'heure, à chaud)
     updateHubStyle(hour, this.settings.value.drawStyle);
     for (let b = 0; b < weather.biomeParams.length; b++) {
