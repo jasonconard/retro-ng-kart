@@ -21,6 +21,12 @@ export enum Difficulty {
   cc200 = 80,
 }
 
+/**
+ * La cylindrée de l'île hors course : la balade, les défis, les examens d'armes, les
+ * boss, seul ou en ligne. Les autres ne se choisissent qu'au départ d'une course.
+ */
+export const ROAM_CLASS = Difficulty.cc200;
+
 export interface Rules {
   mode: GameMode;
   /** Laps to finish the race, null: free driving, the race never ends (sandbox) */

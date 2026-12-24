@@ -198,6 +198,9 @@ export const FR_HUD = {
   "hud.news.flagCarryingShort": "Ramène le drapeau",
 
   // ---- Le choix du jeu d'une arène ----
+  "hud.raceChoice.laps": "Course · {n} tours",
+  "hud.raceChoice.class": "Cylindrée",
+  "hud.raceChoice.go": "Courir",
   "hud.choice.back": "Retour à l'île",
   "hud.choice.pill": "Arène",
   "hud.choice.island": "Île · ",

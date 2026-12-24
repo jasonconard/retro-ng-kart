@@ -80,6 +80,7 @@ import { CoinGainComponent } from "./coin-gain/coin-gain.component";
 import { NoticeService } from "../../engine/hub/notices/notice.service";
 import { CarnetService } from "../../engine/hub/carnet/carnet.service";
 import { HubArenaChoiceComponent } from "./hub-arena-choice/hub-arena-choice.component";
+import { HubRaceChoiceComponent } from "./hub-race-choice/hub-race-choice.component";
 import { HubRaceHudComponent } from "./hub-race-hud/hub-race-hud.component";
 import { BossHudComponent } from "./boss-hud/boss-hud.component";
 import { BossReward, BossService } from "../../engine/hub/boss/boss.service";
@@ -194,6 +195,7 @@ const ENGINE_TEXTS: Record<string, TextKey> = {
     SteleCardComponent,
     CoinGainComponent,
     HubArenaChoiceComponent,
+    HubRaceChoiceComponent,
     HubRaceHudComponent,
     BossHudComponent,
     ScoresComponent,
@@ -358,6 +360,13 @@ export class HubPageComponent implements OnDestroy {
   /** An arena's entrance: its game chosen over the frozen island (the arena) */
   readonly arenaChoice = signal<IslandSite | null>(null);
   private readonly arenaView = viewChild(HubArenaChoiceComponent);
+  /** Le départ d'une course : sa cylindrée choisie, l'île arrêtée (sinon : 200cc) */
+  readonly raceChoice = signal<IslandSite | null>(null);
+  private readonly raceView = viewChild(HubRaceChoiceComponent);
+  /** Un de ces deux panneaux ouvert */
+  private readonly choosing = computed(
+    () => !!this.arenaChoice() || !!this.raceChoice()
+  );
   /** The pilots' tags' layer (a race, a battle on the island): placed by the hub */
   private readonly tagsView = viewChild(PilotTagsComponent);
   /**
@@ -640,6 +649,10 @@ export class HubPageComponent implements OnDestroy {
       this.arenaView()?.onKey(event);
       return;
     }
+    if (this.raceChoice()) {
+      this.raceView()?.onKey(event);
+      return;
+    }
     if (this.challenges.result() && !this.pauseOpen()) {
       this.resultView()?.onKey(event);
       return;
@@ -764,7 +777,7 @@ export class HubPageComponent implements OnDestroy {
       const open =
         this.pauseOpen() ||
         this.teleporting() ||
-        !!this.arenaChoice() ||
+        this.choosing() ||
         this.lobbyOpen() ||
         !!this.hub.raceResult();
       this.pad.setOverlay("hub", open);
@@ -856,8 +869,6 @@ export class HubPageComponent implements OnDestroy {
         this.lobbyWas = open;
       });
     });
-    // The cylinder class (the pause menu's): the island's kart at its speed at once
-    effect(() => this.hub.setDifficulty(this.state.difficulty().value));
     // The garage's look: the island's kart in 3D (vehicle, wheels, accessory, effects)
     // (online: the others see it too, at once)
     effect(() => {
@@ -992,9 +1003,10 @@ export class HubPageComponent implements OnDestroy {
       }
       return;
     }
-    if (this.arenaChoice()) {
+    if (this.choosing()) {
       // (its keys come from the pad: A launches, B closes; Start closes too)
       if (button === PAD.START) {
+        this.closeRace();
         this.closeArena();
       }
       return;
@@ -1051,11 +1063,11 @@ export class HubPageComponent implements OnDestroy {
   }
 
   /**
-   * At a race's entrance (or on its pad): off to it (the kart comes back here after);
-   * an arena's: its game chosen first (openArena)
+   * At a race's entrance (or on its pad): its class chosen first (raceChoice), then
+   * off to it (the kart comes back here after); an arena's: its game (openArena)
    */
   enter(site = this.entrance()) {
-    if (!site || this.launching || this.arenaChoice() || this.hub.racing()) {
+    if (!site || this.launching || this.choosing() || this.hub.racing()) {
       return;
     }
     if (site.kind === "arena") {
@@ -1065,7 +1077,32 @@ export class HubPageComponent implements OnDestroy {
     if (this.propose(site)) {
       return;
     }
-    this.launch(site);
+    // (an online party's host: its lobby has the class too)
+    if (this.hub.raceCourse(site.id) && this.openLobby(site.id)) {
+      clearTimeout(this.teleportTimer);
+      this.teleporting.set(false);
+      return;
+    }
+    clearTimeout(this.teleportTimer);
+    this.teleporting.set(false);
+    this.raceChoice.set(site);
+    this.hub.setPaused(true, true);
+  }
+
+  /** The race's class chosen: off to it, or back to the island */
+  launchRace() {
+    const site = this.raceChoice();
+    if (site) {
+      this.closeRace();
+      this.launch(site);
+    }
+  }
+
+  closeRace() {
+    if (this.raceChoice()) {
+      this.raceChoice.set(null);
+      this.hub.setPaused(false);
+    }
   }
 
   /** Enter, the pad's A: a race's entrance, else the challenge whose start it is */
@@ -1205,16 +1242,10 @@ export class HubPageComponent implements OnDestroy {
 
   /**
    * The circuit's race run on the island (HubService.startRace): its own number of
-   * laps, the cylinder class chosen in the pause menu, its item boxes (the races'
+   * laps, the cylinder class chosen at its start, its item boxes (the races'
    * rules)
    */
   private launchOnIsland(site: IslandSite) {
-    // (an online party's host: its friends invited, its lobby first)
-    if (this.openLobby(site.id)) {
-      clearTimeout(this.teleportTimer);
-      this.teleporting.set(false);
-      return;
-    }
     this.launching = true;
     // (a race of the island alone: the menus' circuit left as it is, the races'
     // number of laps)
@@ -1363,6 +1394,7 @@ export class HubPageComponent implements OnDestroy {
     clearTimeout(this.teleportTimer);
     this.teleporting.set(false);
     this.arenaChoice.set(null);
+    this.raceChoice.set(null);
     if (this.pauseOpen()) {
       this.resume();
     }
@@ -1485,7 +1517,7 @@ export class HubPageComponent implements OnDestroy {
   private pauseHidden() {
     if (
       this.pauseOpen() ||
-      this.arenaChoice() ||
+      this.choosing() ||
       this.launching ||
       this.teleporting() ||
       this.hub.loading() ||
@@ -1526,7 +1558,7 @@ export class HubPageComponent implements OnDestroy {
       this.pauseOpen() ||
       this.launching ||
       this.teleporting() ||
-      this.arenaChoice()
+      this.choosing()
     ) {
       return;
     }

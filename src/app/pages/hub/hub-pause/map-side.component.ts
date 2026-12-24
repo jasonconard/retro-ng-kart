@@ -18,8 +18,6 @@ import {
 import { MultiService } from "../../../engine/multi/multi.service";
 import { weatherNameIn } from "../../../engine/hub/weather/hub-weather-catalog";
 import { MAX_PLAYERS } from "../../../engine/multi/multi-config";
-import { MenuStateService } from "../../../menu/menu-state.service";
-import { DIFFICULTIES } from "../../../menu/catalog";
 import { IconComponent } from "../../../menu/ui/icon.component";
 import { distanceText } from "../../../shared/speedometer/speedometer";
 import { StaggerDirective } from "../../../shared/motion/stagger.directive";
@@ -47,7 +45,7 @@ const KIND_ICONS: Record<string, string> = {
 
 /**
  * The pause's Carte tab, beside the map (design/roam-riders.pen, « Carte (mix) »):
- * where the kart is (its area, its place, the hour, the weather, the cc), the island's
+ * where the kart is (its area, its place, the hour, the weather), the island's
  * progress, the challenge followed (« Voyage rapide »; on a tablet, a phone), the
  * online party (« Y aller » near a player), the challenges nearby (one picked: followed,
  * its bubble on the map).
@@ -64,7 +62,6 @@ export class MapSideComponent {
   readonly carnet = inject(CarnetService);
   readonly challenges = inject(ChallengeService);
   readonly multi = inject(MultiService);
-  private readonly state = inject(MenuStateService);
   private readonly i18n = inject(I18nService);
 
   /** « Voyage rapide » done: the pause to close */
@@ -75,10 +72,6 @@ export class MapSideComponent {
   readonly maxPlayers = MAX_PLAYERS;
   readonly busy = signal(false);
 
-  readonly cc = computed(
-    () =>
-      DIFFICULTIES.find((d) => d.id === this.state.difficultyId())?.label ?? ""
-  );
   readonly place = computed(() => {
     const hud = this.hub.hud();
     return {

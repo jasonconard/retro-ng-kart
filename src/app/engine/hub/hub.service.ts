@@ -78,6 +78,7 @@ import { NO_PERMITS, PermitLevels, boostFor } from "./school/weapon-school";
 import {
   ArenaGame,
   Difficulty,
+  ROAM_CLASS,
   GameMode,
   RACE_RULES,
   Rules,
@@ -1228,8 +1229,6 @@ export class HubService implements HubDebugHost {
   /** The container's size followed (iOS settles it late after the screen turns) */
   private sizeWatch: ResizeObserver | null = null;
   private player: Racer | null = null;
-  /** The kart's cylinder class (the pause menu's): its top speed and acceleration */
-  private difficulty: Difficulty = Difficulty.cc100;
 
   private animation = 0;
   private lastFrame = 0;
@@ -1951,19 +1950,6 @@ export class HubService implements HubDebugHost {
     }
   }
 
-  /**
-   * The cylinder class of the kart, as in the races: the engine's level is divided by
-   * it (racer.service moveComputing), so the top speed and the acceleration change
-   * together, at once (kept for the next start)
-   */
-  setDifficulty(difficulty: Difficulty) {
-    this.difficulty = difficulty;
-    // (a race on the island: every kart keeps its class until it ends)
-    if (this.player && !this.race) {
-      this.player.difficulty = difficulty;
-    }
-  }
-
   /** The garage's look of the player's kart, shown in 3D (kept for the next start) */
   setLook(look: Kart3dLook) {
     this.look = look;
@@ -2624,7 +2610,7 @@ export class HubService implements HubDebugHost {
       totalTime: 0,
       receivedItems: [],
       totalItems: [],
-      difficulty: this.difficulty,
+      difficulty: ROAM_CLASS,
     });
   }
 
@@ -8158,7 +8144,7 @@ export class HubService implements HubDebugHost {
       mode: GameMode.arena,
       laps: null,
       items: true,
-      difficulty: this.difficulty,
+      difficulty: ROAM_CLASS,
       opponents: 0,
       countdown: true,
     };
@@ -9750,7 +9736,7 @@ export class HubService implements HubDebugHost {
       player.accelerationLevel = 0;
       player.knockX = 0;
       player.knockY = 0;
-      player.difficulty = this.difficulty;
+      player.difficulty = ROAM_CLASS;
       player.spinUntil = -1;
       player.safeUntil = -1;
       player.hearts = 0;

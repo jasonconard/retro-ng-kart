@@ -140,7 +140,7 @@ export const NICKNAMES_EN: Record<string, string> = {
 
 /** The cylinder classes' names, by id */
 export const DIFFICULTY_NAMES_EN: Record<string, string> = {
-  cc50: "Cruise",
+  cc50: "Easy",
   cc100: "City",
   cc150: "Turbo",
   cc200: "Nitro",
