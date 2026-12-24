@@ -3,6 +3,7 @@ import type { Scene } from "three";
 import type { Racer } from "../../models/racer";
 import { HubTalk } from "../hub-talk";
 import type { IslandPlatform } from "../hub-platforms";
+import { CANYON_DRAFTS } from "../canyon/canyon-layout";
 import { SKY_ISLETS, UPDRAFTS } from "../progression/glide-places";
 import { type Updraft, draftAt, skyIsletSurfaces } from "../progression/glider";
 import { aloftNpcs } from "./aloft-folk";
@@ -211,6 +212,8 @@ export class HubAloft {
         this.drafts.push(draft);
       }
     }
+    // (ceux du Grand Canyon des Vents : dessinés à part, canyon/)
+    this.drafts.push(...CANYON_DRAFTS);
   }
 
   private open(place: AloftPlace | null) {

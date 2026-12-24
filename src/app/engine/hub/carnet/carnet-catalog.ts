@@ -1339,6 +1339,18 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     radius: 110,
     apart: true,
   },
+  // Le Grand Canyon des Vents (canyon/) : trouvé d'en bas, ou en y planant
+  {
+    id: "canyon-vents",
+    name: "Le Grand Canyon des Vents",
+    region: "desert",
+    biome: "redcanyon",
+    description:
+      "Le vent a mis un million d'années à le creuser, et il n'a toujours pas trouvé la sortie. Elle est à la bouche, au nord-est. Ne le lui dis pas.",
+    points: [{ ...p(21_930, 11_880), max: 262 }],
+    radius: M,
+    apart: true,
+  },
 ];
 
 // ---- The wildlife ----

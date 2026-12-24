@@ -108,4 +108,5 @@ export const PLACE_HINTS: Readonly<Record<string, string>> = {
   "nid-montgolfieres": "Un œuf plus gros que sa mère",
   "phare-perche": "Il éclaire les nuages",
   "observatoire-nuages": "On y range les nuages",
+  "canyon-vents": "La poussière y monte toute seule",
 };

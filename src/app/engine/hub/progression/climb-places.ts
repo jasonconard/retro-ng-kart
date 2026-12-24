@@ -1,4 +1,5 @@
 import type { ClimbWall } from "./climber";
+import { CANYON_WALLS } from "../canyon/canyon-layout";
 import { CLIMB_SITES, siteWalls } from "./climb-sites";
 
 /**
@@ -35,4 +36,5 @@ export const CLIMB_WALLS: readonly ClimbWall[] = [
     treasure: { coins: 80, name: "Le nid tombé" },
   },
   ...CLIMB_SITES.flatMap(siteWalls),
+  ...CANYON_WALLS,
 ];

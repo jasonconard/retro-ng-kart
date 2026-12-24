@@ -1,4 +1,5 @@
 import { type Mesh, Object3D, Scene } from "three";
+import { CANYON_DRAFTS } from "../canyon/canyon-layout";
 import { TestBed } from "@angular/core/testing";
 import type { Racer } from "../../models/racer";
 import { CARNET_PLACES } from "../carnet/carnet-catalog";
@@ -296,12 +297,14 @@ describe("le ciel de la balade (HubAloft)", () => {
     const { chest } = aloftPlace("gres-temple");
     const at = on("gres-temple", chest!.u, chest!.v);
     expect(aloftChestAt(at.x, at.y, 100)).toBeNull();
-    expect(aloft.drafts).toHaveLength(UPDRAFTS.length - 1);
+    expect(aloft.drafts).toHaveLength(
+      UPDRAFTS.length - 1 + CANYON_DRAFTS.length
+    );
     aloft.tick(at, free);
     aloft.tick(at, free);
     expect(won).toEqual([chest!.coins]);
     expect(said).toEqual(["hud.sky.column"]);
-    expect(aloft.drafts).toHaveLength(UPDRAFTS.length);
+    expect(aloft.drafts).toHaveLength(UPDRAFTS.length + CANYON_DRAFTS.length);
   });
 
   it("une sauvegarde rechargée, ou tout remis à zéro : ses courants suivent aussitôt", () => {
@@ -309,10 +312,12 @@ describe("le ciel de la balade (HubAloft)", () => {
     const away = kart({ x: 0, y: 0, h: 0, airborne: false });
     save.import({ chests: ["gres-temple"], best: null });
     aloft.tick(away, free);
-    expect(aloft.drafts).toHaveLength(UPDRAFTS.length);
+    expect(aloft.drafts).toHaveLength(UPDRAFTS.length + CANYON_DRAFTS.length);
     save.reset();
     aloft.tick(away, free);
-    expect(aloft.drafts).toHaveLength(UPDRAFTS.length - 1);
+    expect(aloft.drafts).toHaveLength(
+      UPDRAFTS.length - 1 + CANYON_DRAFTS.length
+    );
   });
 
   it("un temps juste au-dessus d'une médaille ne la paie pas d'avance", () => {

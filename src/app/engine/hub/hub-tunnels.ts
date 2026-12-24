@@ -5,6 +5,7 @@ import { ATTR_LAVA, ICE_GRIP } from "./island";
 import type { Island, IslandProp } from "./island";
 import type { IsletGround, IsletSpot } from "./islets/islets";
 import { krakenPier } from "./boss/kraken-cove";
+import { canyonDecks } from "./canyon/canyon-layout";
 import { lighthouseDecks } from "./islets/islets";
 import { LAVA_GROUND } from "./progression/obsidian";
 
@@ -280,7 +281,9 @@ export class TunnelTerrain implements TerrainProvider {
             [
               ...decks,
               ...own.decks,
-              ...(island.info.id === "island1" ? [krakenPier()] : []),
+              ...(island.info.id === "island1"
+                ? [krakenPier(), ...canyonDecks()]
+                : []),
             ]
           )
         : null;

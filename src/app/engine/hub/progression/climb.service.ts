@@ -1,4 +1,5 @@
 import { Injectable, signal } from "@angular/core";
+import { NEEDLE_CHEST } from "../canyon/canyon-layout";
 import { CLIMB_WALLS } from "./climb-places";
 import { FROST_TREASURES } from "./frost-runs";
 
@@ -7,6 +8,7 @@ export const CLIMB_STORAGE_KEY = "retro-ng-kart.climb.v1";
 const TREASURES = [
   ...CLIMB_WALLS.filter((wall) => wall.treasure).map((wall) => wall.id),
   ...FROST_TREASURES.map((one) => one.id),
+  NEEDLE_CHEST.id,
 ];
 
 const clean = (saved: unknown): string[] =>

@@ -79,6 +79,7 @@ from boss_arenas import place_boss_arenas, place_dragon_terrace
 import frost_arena
 import kraken_cove
 import titan_crater
+import wind_canyon
 import bamboo_biome
 import tundra_biome
 import basalt_biome
@@ -4589,6 +4590,16 @@ def export(data, out_dir, holes=()):
     hq, attrs, biomes, props = (titan[k] for k in ("hq", "attrs", "biomes", "props"))
     boss_arenas = boss_arenas + [titan["arena"]]
     for pts, half, style in titan["ways"]:
+        all_roads.append(pts)
+        road_halves.append(half)
+        road_styles.append(style)
+        house_ways.append(pts)
+    # Le Grand Canyon des Vents (wind_canyon.py : le relief d'un canyon à traverser en
+    # planeur, au nord du canyon rouge, son sentier et sa bouche, après tout le reste)
+    canyon = wind_canyon.build(fin, hq, attrs, biomes, props, PROP_TYPES, names, CELL,
+                               HEIGHT_UNIT, SEED + 23000, all_roads)
+    hq, biomes, props = (canyon[k] for k in ("hq", "biomes", "props"))
+    for pts, half, style in canyon["ways"]:
         all_roads.append(pts)
         road_halves.append(half)
         road_styles.append(style)

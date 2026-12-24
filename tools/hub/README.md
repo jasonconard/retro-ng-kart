@@ -3504,6 +3504,27 @@ green buoys from the pier's end to the dome, and gives its entry of island.json'
 the arena to an island exported before this module; kraken-cove.spec.ts compares the
 numbers). check_island.py `check`.
 
+### The Great Canyon of the Winds (`wind_canyon.py`)
+
+A canyon to cross under the glider, cut in the north of the red canyon's zone, west of the
+jungle's road: laid after every other place, with its own random numbers (`SEED + 23000`).
+
+- `AXIS`: the middle of its floor from the mouth (level with the road) to the cirque, its half
+  width, its height (54..61 px); each bank has its own noise (width, bench, brink).
+- `RIM` (270 px): the plateau round it, stepping down to the island's ground (never under it);
+  `TABLE`, the plateau inside the bend, reached by `TRAIL` (30 % at most).
+- `PADS`, `ROUNDS`: the level places the game's own pieces stand on (the refuge's ledge, the
+  marked walls' feet and tops, the bridges' and arches' ends): the same numbers as
+  `src/app/engine/hub/canyon/canyon-layout.ts`. Move one, move the other.
+- `ROAD` and the island's roads keep their ground (nothing moves within 45 px of them). A point
+  over `LONE` px from its neighbours takes their median: no lone column.
+- What stood on the moved ground goes; its own rocks, chimneys and bushes keep off `FREE` (the
+  updrafts, the walls' run-ups, the bridges' ends). Two of the red canyon's eight stone arches
+  stood there: they are set again on the table (`STONE_ARCHES`).
+
+`check_island.py` runs its `check`: the floor rolled, the trail's grade, every level place at its
+height, nothing in the way.
+
 ### The Lava Titan's crater (`titan_crater.py`)
 
 The volcano's boss arena (« Le Titan de lave », the notebook's « volcan » zone): a small cone
