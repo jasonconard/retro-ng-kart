@@ -1,11 +1,13 @@
 import type { DiveFlow, DiveWater } from "../progression/dive";
 import { cityFlow } from "./city/city-water";
+import { ELBOW, GLOW_HALL, HALL, WELL } from "../grotto/grotto-deep";
 import {
   DEEP_LIFTS,
   DEEP_PATHS,
   DEEP_SEED,
   DEEP_SIZE,
   DEEP_ZONES,
+  DeepSpot,
   GATE_RADIUS,
   PASSAGE,
   PASSAGE_HALF,
@@ -97,7 +99,7 @@ export const DEEP_FLATS: readonly DeepFlat[] = [
     u: gate.u,
     v: gate.v,
     r: 46,
-    h: deepZone(gate.zone).floor,
+    h: gate.floor ?? deepZone(gate.zone).floor,
   })),
 ];
 
@@ -108,7 +110,7 @@ function plain(u: number, v: number): number {
   let inner = Infinity;
   let outer = Infinity;
   for (const zone of DEEP_ZONES) {
-    if (zone.id === "village") {
+    if (zone.id === "village" || zone.id === "boyau") {
       continue;
     }
     const d = Math.hypot(u - zone.u, v - zone.v);
@@ -136,6 +138,34 @@ function plain(u: number, v: number): number {
 /** La hauteur du passage caché à la part `t` de sa longueur */
 export function passageFloor(t: number): number {
   return mix(deepZone("fosse").floor + 6, deepZone("village").floor, t);
+}
+
+/** La hauteur du coude à la part `t` de sa longueur */
+const elbowFloor = (t: number) => mix(WELL.floor, GLOW_HALL.floor, t);
+
+/** Le boyau de la grotte creusé dans la falaise (Infinity : pas là) */
+function burrowFloor(u: number, v: number): number {
+  if (u < 2580 || v > 640) {
+    return Infinity;
+  }
+  const chip = deepNoise(u, v, 44, 11) * 13;
+  const cut = (d: number, r: number, floor: number, soft = 44) =>
+    floor + smooth(r, r + soft, d + chip) * 560;
+  const elbow = toLine(ELBOW, u, v);
+  const flat = deepNoise(u, v, 52, 12) * 4;
+  return (
+    Math.min(
+      cut(toLine(HALL.line, u, v).d, HALL.r, HALL.floor),
+      cut(Math.hypot(u - WELL.u, v - WELL.v), WELL.r, WELL.floor, 30),
+      cut(
+        Math.hypot(u - GLOW_HALL.u, v - GLOW_HALL.v),
+        GLOW_HALL.r,
+        GLOW_HALL.floor
+      ),
+      elbowFloor(elbow.t) +
+        smooth(PASSAGE_HALF - 6, PASSAGE_HALF + 34, elbow.d) * 560
+    ) + flat
+  );
 }
 
 /** La hauteur du fond en (u, v), avant la grille */
@@ -170,6 +200,7 @@ export function deepFloor(u: number, v: number): number {
       smooth(PASSAGE_HALF - 6, PASSAGE_HALF + 34, way.d) * 560;
     h = Math.min(h, cut);
   }
+  h = Math.min(h, burrowFloor(u, v));
   for (const flat of DEEP_FLATS) {
     const d = Math.hypot(u - flat.u, v - flat.v);
     if (d < flat.r * 1.4) {
@@ -184,19 +215,31 @@ export function deepFloor(u: number, v: number): number {
 /** La voûte du passage (sa face d'en dessous) près de (u, v) */
 export function deepRoof(u: number, v: number): number {
   return (
-    passageFloor(toLine(PASSAGE, u, v).t) +
+    (v < 1000
+      ? elbowFloor(toLine(ELBOW, u, v).t)
+      : passageFloor(toLine(PASSAGE, u, v).t)) +
     PASSAGE_HIGH +
     deepNoise(u, v, 34, 10) * 5
   );
 }
 
-/** Le cadre du passage et de sa roche (px) */
-const LID_BOX = {
-  u0: Math.min(...PASSAGE.map(([u]) => u)) - 100,
-  u1: Math.max(...PASSAGE.map(([u]) => u)) + 100,
-  v0: Math.min(...PASSAGE.map(([, v]) => v)) - 100,
-  v1: Math.max(...PASSAGE.map(([, v]) => v)) + 100,
-} as const;
+/** Le cadre d'un passage et de sa roche (px) */
+const boxOf = (line: readonly DeepSpot[]) => ({
+  u0: Math.min(...line.map(([u]) => u)) - 100,
+  u1: Math.max(...line.map(([u]) => u)) + 100,
+  v0: Math.min(...line.map(([, v]) => v)) - 100,
+  v1: Math.max(...line.map(([, v]) => v)) + 100,
+});
+const LID_BOX = boxOf(PASSAGE);
+const ELBOW_BOX = boxOf(ELBOW);
+const within = (box: ReturnType<typeof boxOf>, u: number, v: number) =>
+  u >= box.u0 && u <= box.u1 && v >= box.v0 && v <= box.v1;
+
+/** Au-dessus du coude, entre le puits et la salle aux lueurs */
+const overElbow = (u: number, v: number) =>
+  toLine(ELBOW, u, v).d <= PASSAGE_HALF + 34 &&
+  Math.hypot(u - WELL.u, v - WELL.v) > WELL.r + 26 &&
+  Math.hypot(u - GLOW_HALL.u, v - GLOW_HALL.v) > GLOW_HALL.r + 24;
 
 /**
  * La roche au-dessus du passage, par case de la grille : sa voûte et son dessus (la
@@ -208,14 +251,21 @@ export function deepLid(
   v: number
 ): { roof: number; top: number } | null {
   // (loin du passage : rien à chercher, à chaque pas de physique)
-  if (u < LID_BOX.u0 || u > LID_BOX.u1 || v < LID_BOX.v0 || v > LID_BOX.v1) {
+  const elbow = within(ELBOW_BOX, u, v);
+  if (!elbow && !within(LID_BOX, u, v)) {
     return null;
   }
   const mu = (Math.floor(u / DEEP_CELL) + 0.5) * DEEP_CELL;
   const mv = (Math.floor(v / DEEP_CELL) + 0.5) * DEEP_CELL;
-  const way = toLine(PASSAGE, mu, mv);
-  if (way.d > PASSAGE_HALF + 34 || way.t <= 0.02 || way.t >= 0.985) {
-    return null;
+  if (elbow) {
+    if (!overElbow(mu, mv)) {
+      return null;
+    }
+  } else {
+    const way = toLine(PASSAGE, mu, mv);
+    if (way.d > PASSAGE_HALF + 34 || way.t <= 0.02 || way.t >= 0.985) {
+      return null;
+    }
   }
   const roof = deepRoof(u, v);
   return { roof, top: Math.max(roof + 40, lidTop(mu, mv)) };
@@ -380,6 +430,15 @@ export class DeepGround implements DiveWater {
           out.y += way.y * pull;
         }
       }
+    }
+    // (le puits de la grotte : l'eau y remonte, seul un piqué le descend)
+    const well = Math.hypot(u - WELL.u, v - WELL.v);
+    if (well < WELL.r + 24) {
+      out.h +=
+        WELL.rise *
+        smooth(WELL.r + 24, WELL.r - 4, well) *
+        smooth(WELL.floor + 26, WELL.floor + 60, h) *
+        smooth(HALL.floor + 26, HALL.floor - 6, h);
     }
     cityFlow(u, v, h, out);
     for (const gate of DEEP_LIFTS) {

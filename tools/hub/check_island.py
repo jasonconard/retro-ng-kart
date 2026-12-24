@@ -61,6 +61,7 @@ from dragon_terrace import check as check_dragon_terrace
 from eagle_aerie import check as check_eagle_aerie
 from frost_arena import check as check_frost_arena
 from titan_crater import check as check_titan_crater
+from wind_canyon import check as check_wind_canyon
 from ghost_beach import check as check_ghost_beach
 from bamboo_biome import check as check_bamboo_biome
 from tundra_biome import check as check_tundra_biome
@@ -1319,6 +1320,10 @@ def main():
     # The Lava Titan's crater (titan_crater.py): its floor, its lake, its ledge, its breach
     more, titan_report = check_titan_crater(info, h, a, props)
     report.update(titan_report)
+    problems += more
+    # The Great Canyon of the Winds (wind_canyon.py): its floor, its level places, its trail
+    more, canyon_report = check_wind_canyon(info, h, a, props)
+    report.update(canyon_report)
     problems += more
     # The Phantom Captain's beach (ghost_beach.py): its sand flat, dry, clear, its trail
     more, ghost_report = check_ghost_beach(info, h, a, biomes, props)

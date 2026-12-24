@@ -139,10 +139,13 @@ describe("le grand fond", () => {
     for (const gate of DEEP_GATES) {
       see(`passage ${gate.id}`, gate.u, gate.v, 12);
     }
-    for (const zone of DEEP_ZONES) {
+    // (le boyau de la grotte, à part : grotto/grotto.spec.ts)
+    for (const zone of DEEP_ZONES.filter(({ id }) => id !== "boyau")) {
       see(`zone ${zone.id}`, zone.u, zone.v, 60, 20);
     }
-    for (const chest of DEEP_CHESTS) {
+    for (const chest of DEEP_CHESTS.filter(
+      ({ u, v }) => deepZoneAt(u, v).id !== "boyau"
+    )) {
       see(`coffre ${chest.id}`, chest.u, chest.v, CHEST_REACH, chest.up + 6);
     }
     for (const page of DEEP_PAGES) {

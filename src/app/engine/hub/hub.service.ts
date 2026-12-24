@@ -513,6 +513,23 @@ import { GhostFindService } from "./progression/ghost-find.service";
 import { LavaFindService } from "./progression/lava-find.service";
 import { ClimbView } from "./progression/climb-view";
 import { frostTreasureAt } from "./progression/frost-runs";
+import {
+  canyonChestAt,
+  canyonDecks,
+  canyonSurfaces,
+  inCanyon,
+} from "./canyon/canyon-layout";
+import { canyonNpcs } from "./canyon/canyon-folk";
+import { CanyonView } from "./canyon/canyon-view";
+import { LONE_PLACES } from "./canyon/lone-places";
+import {
+  grottoBlocks,
+  grottoTop,
+  inGrotto,
+  keepGrottoCamera,
+  underVault,
+} from "./grotto/grotto-layout";
+import { GrottoView } from "./grotto/grotto-view";
 import { KartStuds } from "./progression/kart-studs";
 import { ClimbService } from "./progression/climb.service";
 import { CLIMB_WALLS } from "./progression/climb-places";
@@ -1649,7 +1666,9 @@ export class HubService implements HubDebugHost {
         ...(island.info.platforms ?? []),
         ...challengeRamps(),
         // (the sky's small islands, reached under the glider's sail)
-        ...(island.info.id === "island1" ? HubAloft.surfaces() : []),
+        ...(island.info.id === "island1"
+          ? [...HubAloft.surfaces(), ...canyonSurfaces()]
+          : []),
       ];
       this.terrain = new TunnelTerrain(island);
       // (the secret islets, out at sea: grounds of the game's own)
@@ -1671,7 +1690,11 @@ export class HubService implements HubDebugHost {
           ? {
               at: (x, y, level) => {
                 const top = this.nooks.at(x, y, level);
-                return Number.isNaN(top) ? this.tiny.at(x, y, level) : top;
+                if (!Number.isNaN(top)) {
+                  return top;
+                }
+                const tiny = this.tiny.at(x, y, level);
+                return Number.isNaN(tiny) ? grottoTop(x, y, level) : tiny;
               },
             }
           : null;
@@ -1770,7 +1793,9 @@ export class HubService implements HubDebugHost {
         this.farScene,
         [
           ...(island.info.decks ?? []),
-          ...(island.info.id === "island1" ? [krakenPier()] : []),
+          ...(island.info.id === "island1"
+            ? [krakenPier(), ...canyonDecks()]
+            : []),
         ],
         (x, y) => island.biomeIndexAt(x, y),
         (mesh) => cull?.levelOfMesh(mesh) ?? 0,
@@ -1881,6 +1906,7 @@ export class HubService implements HubDebugHost {
         features.blocks(racer, x, y) ||
         (this.race?.blocks(racer, x, y) ?? false) ||
         this.kartClimb.into(racer, x, y) ||
+        (this.grottoView !== null && grottoBlocks(racer, x, y)) ||
         (this.nookView !== null && this.nooks.blocks(racer, x, y)) ||
         this.tiny.blocks(racer, x, y) ||
         (this.ghostShip !== null &&
@@ -2565,6 +2591,10 @@ export class HubService implements HubDebugHost {
     this.nookView = null;
     this.obsidianView?.dispose();
     this.obsidianView = null;
+    this.canyonView?.dispose();
+    this.canyonView = null;
+    this.grottoView?.dispose();
+    this.grottoView = null;
     this.spectralView?.dispose();
     this.spectralView = null;
     this.lantern.leave();
@@ -2987,6 +3017,17 @@ export class HubService implements HubDebugHost {
         farScene,
         far * LANDMARK_NEAR_REACH,
         () => this.lavaFinds.has(LAVA_TREASURE.id)
+      );
+      this.canyonView = new CanyonView(
+        scene,
+        farScene,
+        far * LANDMARK_NEAR_REACH,
+        () => this.climbFinds.has("canyon-aiguille")
+      );
+      this.grottoView = new GrottoView(
+        scene,
+        farScene,
+        far * LANDMARK_NEAR_REACH
       );
       this.tiny.show(scene, farScene, far * LANDMARK_NEAR_REACH);
       if (this.ghostModels) {
@@ -4007,6 +4048,10 @@ export class HubService implements HubDebugHost {
   readonly obsidianHud = signal<ObsidianHud | null>(null);
   private readonly lavaFinds = inject(LavaFindService);
   private obsidianView: ObsidianView | null = null;
+  /** Le Grand Canyon des Vents (canyon/) */
+  private canyonView: CanyonView | null = null;
+  /** La Grotte engloutie (grotto/) */
+  private grottoView: GrottoView | null = null;
   private debugObsidian = false;
 
   /** `hubDebug.obsidienne("gue")` : devant un passage ; `false` : selon la partie */
@@ -4542,11 +4587,12 @@ export class HubService implements HubDebugHost {
     }
   }
 
-  /** Le coffre d'une langue de glace, en balade : une seule fois */
+  /** Le coffre d'une langue de glace, de l'aiguille du canyon : une seule fois */
   private frostTreasure(player: Racer) {
     const found = player.airborne
       ? null
-      : frostTreasureAt(player.x, player.y, player.h);
+      : (frostTreasureAt(player.x, player.y, player.h) ??
+        canyonChestAt(player.x, player.y, player.h));
     if (found && this.climbFinds.claim(found.id)) {
       if (!this.silent) {
         this.audio.synth((ctx, out) => playIsletSound(ctx, out, "chest"));
@@ -4836,7 +4882,7 @@ export class HubService implements HubDebugHost {
       this.rising = false;
     }
     if (this.running && this.player === player && this.deep?.active) {
-      this.leaveDeep();
+      this.leaveDeep(undefined, gate.out);
     }
   }
 
@@ -5175,6 +5221,21 @@ export class HubService implements HubDebugHost {
     return placed
       ? `ciel : ${where} (${Math.round(placed.x)}, ${Math.round(placed.y)}, ${Math.round(this.player?.h ?? 0)}), planeur prêté`
       : "ciel : téléportation refusée";
+  });
+
+  /** `hubDebug.lieu("canyon")` : au bord d'un lieu, les capacités qu'il demande prêtées */
+  private readonly installLieu = addHubDebug("lieu", async (id = "") => {
+    const place = LONE_PLACES[id];
+    if (!place) {
+      return `lieux : ${Object.keys(LONE_PLACES).join(", ")}`;
+    }
+    this.debugGlider ||= !!place.glide;
+    this.debugClimb = true;
+    this.debugDive ||= !!place.dive;
+    const done = await this.placeApart(...place.at);
+    return done
+      ? `${place.name} (${Math.round(done.x)}, ${Math.round(done.y)}), ${place.lent}`
+      : "Pas possible ici (une course en cours ?)";
   });
 
   private readonly installGlider = addHubDebug(
@@ -5971,6 +6032,11 @@ export class HubService implements HubDebugHost {
         biome:
           this.aloft.zoneName(this.i18n.language() === "en") ??
           this.tiny.zoneName() ??
+          (inCanyon(x, y, this.player?.h ?? 0)
+            ? this.i18n.t("hud.place.canyon")
+            : inGrotto(x, y, this.player?.h ?? 0)
+              ? this.i18n.t("hud.place.grotto")
+              : null) ??
           this.zoneName(island, x, y),
         fps: Math.round(this.fps),
         compiles: watched.sync,
@@ -6290,7 +6356,7 @@ export class HubService implements HubDebugHost {
           ...schoolNpcs(),
           ...villageNpcs(),
           ...(island.info.id === "island1"
-            ? [...isletNpcs(), ...climbNpcs()]
+            ? [...isletNpcs(), ...climbNpcs(), ...canyonNpcs()]
             : []),
         ],
         (npc) =>
@@ -6521,6 +6587,18 @@ export class HubService implements HubDebugHost {
         Math.min(0.1, delta / 1000),
         this.camera.position.x,
         -this.camera.position.y
+      );
+      this.canyonView?.render(
+        Math.min(0.1, delta / 1000),
+        this.camera.position.x,
+        -this.camera.position.y
+      );
+      this.grottoView?.render(
+        Math.min(0.1, delta / 1000),
+        this.camera.position.x,
+        -this.camera.position.y,
+        x,
+        y
       );
       this.tiny.render(
         Math.min(0.1, delta / 1000),
@@ -6791,6 +6869,9 @@ export class HubService implements HubDebugHost {
       if (this.nookView && !lift) {
         this.nooks.keepCamera({ x, y, h: ground }, camera.position);
         this.tiny.keepCamera({ x, y, h: ground }, camera.position);
+      }
+      if (this.grottoView) {
+        keepGrottoCamera({ x, y, h: ground }, camera.position);
       }
       const eye = this.debugView?.eye;
       const aim = this.debugView?.aim;
@@ -7366,6 +7447,7 @@ export class HubService implements HubDebugHost {
       this.terrain.inside < 0 &&
       !this.terrain.sheltered(x, y) &&
       !this.burrowed(x, y, this.player?.h ?? 0) &&
+      !underVault(x, y, this.player?.h ?? 0) &&
       !this.underRoof(x, y) &&
       !this.inShip(x, y) &&
       !(this.station?.shown ?? false);
@@ -8102,6 +8184,7 @@ export class HubService implements HubDebugHost {
     if (
       (terrain && (terrain.inside >= 0 || terrain.sheltered(x, y))) ||
       this.underRoof(x, y) ||
+      underVault(x, y, this.player?.h ?? 0) ||
       this.inShip(x, y)
     ) {
       return 1;

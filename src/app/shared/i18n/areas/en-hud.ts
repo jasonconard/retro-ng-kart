@@ -406,6 +406,8 @@ export const EN_HUD: Record<keyof typeof FR_HUD, string> = {
   "hud.boss.frost": "ICE",
   "hud.boss.blizzard": "BLIZZARD",
   "hud.boss.heart": "RUNAWAY HEART",
+  "hud.place.canyon": "The Great Canyon of the Winds",
+  "hud.place.grotto": "The Sunken Grotto",
   "hud.frost.eyebrow": "Frozen slope",
   "hud.frost.locked": "You would need studded tyres to climb here",
   "hud.ghost.eyebrow": "Ghost marker",

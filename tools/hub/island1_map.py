@@ -80,6 +80,7 @@ import frost_arena
 import ghost_beach
 import kraken_cove
 import titan_crater
+import wind_canyon
 import bamboo_biome
 import tundra_biome
 import basalt_biome
@@ -4604,6 +4605,16 @@ def export(data, out_dir, holes=()):
     road_halves.append(ghost["way"][1])
     road_styles.append("trail")
     house_ways.append(ghost["way"][0])
+    # Le Grand Canyon des Vents (wind_canyon.py : le relief d'un canyon à traverser en
+    # planeur, au nord du canyon rouge, son sentier et sa bouche, après tout le reste)
+    canyon = wind_canyon.build(fin, hq, attrs, biomes, props, PROP_TYPES, names, CELL,
+                               HEIGHT_UNIT, SEED + 23000, all_roads)
+    hq, biomes, props = (canyon[k] for k in ("hq", "biomes", "props"))
+    for pts, half, style in canyon["ways"]:
+        all_roads.append(pts)
+        road_halves.append(half)
+        road_styles.append(style)
+        house_ways.append(pts)
     # (les pierres et les névés des pentes nues, hors des chemins posés depuis)
     props = bare_slopes.off_roads(props, stones, all_roads, road_halves)
     # Le revêtement de chaque route selon le milieu (road_surfaces.py : terre, empierrée,

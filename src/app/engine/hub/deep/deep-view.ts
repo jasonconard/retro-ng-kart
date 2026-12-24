@@ -86,6 +86,7 @@ const SAND: Record<DeepZoneId, Rgb> = {
   fosse: rgb("#5a5f86"),
   village: rgb("#b8a988"),
   carrefour: rgb("#ada587"),
+  boyau: rgb("#8f9c96"),
 };
 const CLIFF: Record<DeepZoneId, Rgb> = {
   coraux: rgb("#8f7f8c"),
@@ -95,6 +96,7 @@ const CLIFF: Record<DeepZoneId, Rgb> = {
   fosse: rgb("#3f4570"),
   village: rgb("#7f7394"),
   carrefour: rgb("#75848c"),
+  boyau: rgb("#4c6672"),
 };
 const TRACK = rgb("#c9bd98");
 const TRACK_EDGE = 50;

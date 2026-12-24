@@ -5,6 +5,7 @@ import { ATTR_LAVA, ICE_GRIP } from "./island";
 import type { Island, IslandProp } from "./island";
 import type { IsletGround, IsletSpot } from "./islets/islets";
 import { krakenPier } from "./boss/kraken-cove";
+import { canyonDecks } from "./canyon/canyon-layout";
 import { shipDeck } from "./boss/ghost-ship";
 import { lighthouseDecks } from "./islets/islets";
 import { LAVA_GROUND } from "./progression/obsidian";
@@ -289,7 +290,7 @@ export class TunnelTerrain implements TerrainProvider {
               ...decks,
               ...own.decks,
               ...(island.info.id === "island1"
-                ? [krakenPier(), shipDeck()]
+                ? [krakenPier(), shipDeck(), ...canyonDecks()]
                 : []),
             ]
           )
@@ -330,9 +331,12 @@ export class TunnelTerrain implements TerrainProvider {
   /** The top of the rock (`crags`) at (x, y), NaN: none */
   private cragTop(x: number, y: number): number {
     const crag = this.crags?.at(x, y) ?? Number.NaN;
-    return Number.isNaN(crag)
-      ? (this.nooks?.at(x, y, this.level) ?? Number.NaN)
-      : crag;
+    const nook = this.nooks?.at(x, y, this.level) ?? Number.NaN;
+    if (Number.isNaN(crag)) {
+      return nook;
+    }
+    // (sur le dôme de la Grotte engloutie, sa paroi est loin dessous)
+    return nook > crag ? nook : crag;
   }
 
   /** On the overlay's ground at (x, y), at the height attended (a climbing lane's) */

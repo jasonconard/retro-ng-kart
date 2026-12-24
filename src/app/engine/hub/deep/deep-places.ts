@@ -147,6 +147,25 @@ const BUILT: readonly Built[] = [
   ["lampion", 3050, 2870, 80],
   ["lampion", 3165, 2915, 200],
   ["lampion", 3160, 2790, 320],
+  // LE BOYAU de la grotte (grotto/) : une barque et une ancre avant le puits, puis des
+  // lueurs jusqu'à la salle du fond
+  ["barque", 2832, 248, 70],
+  ["ancre", 2806, 362, 30, 1.2],
+  ["lueur", 2896, 292, 0, 1.3],
+  ["lueur", 2890, 356, 0, 1.1],
+  ["lueur", 2966, 344, 0, 1.4],
+  ["lueur", 3010, 452, 0, 0.9],
+  ["lueur", 3060, 440, 0, 0.8],
+  ["lueur", 3168, 452, 0, 0.9],
+  ["lueur", 3236, 412, 0, 1],
+  ["lueur", 3282, 250, 0, 1.4],
+  ["lueur", 3390, 318, 0, 1.2],
+  ["lueur", 3300, 222, 0, 1.5],
+  ["lueur", 3386, 232, 0, 1.2],
+  ["corail", 3270, 300, 0, 1.4],
+  ["cierge", 3400, 282, 0, 1.5],
+  ["anemone", 3316, 340, 0, 1.5],
+  ["amphore", 3372, 336, 40, 1.2],
 ];
 
 /** Tout ce qui est bâti, posé sur le fond */

@@ -1339,6 +1339,30 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     radius: 110,
     apart: true,
   },
+  // Le Grand Canyon des Vents (canyon/) : trouvé d'en bas, ou en y planant
+  {
+    id: "canyon-vents",
+    name: "Le Grand Canyon des Vents",
+    region: "desert",
+    biome: "redcanyon",
+    description:
+      "Le vent a mis un million d'années à le creuser, et il n'a toujours pas trouvé la sortie. Elle est à la bouche, au nord-est. Ne le lui dis pas.",
+    points: [{ ...p(21_930, 11_880), max: 262 }],
+    radius: M,
+    apart: true,
+  },
+  // La Grotte engloutie (grotto/) : trouvée du dedans, le kart sorti de l'eau
+  {
+    id: "grotte-engloutie",
+    name: "La Grotte engloutie",
+    region: "nord",
+    biome: "taiga",
+    description:
+      "Une plage, un puits de lumière, une chaloupe dont le fanal brûle encore. L'équipage a cherché la porte pendant trois ans. Elle était sous l'eau.",
+    points: [{ ...p(9760, 830), max: 160 }],
+    radius: 132,
+    apart: true,
+  },
 ];
 
 // ---- The wildlife ----

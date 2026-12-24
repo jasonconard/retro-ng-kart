@@ -1,6 +1,7 @@
 import { Object3D, PerspectiveCamera, Scene, Vector3 } from "three";
 import type { Actions } from "../../ai/ai-driver";
 import { MoveAction, Racer } from "../../models/racer";
+import { canyonCrags } from "../canyon/canyon-layout";
 import { CLIMB_WALLS } from "./climb-places";
 import { CLIMB_SITES, siteCrags } from "./climb-sites";
 import { ClimbSitesView } from "./climb-sites-view";
@@ -28,6 +29,7 @@ const ISLAND = "island";
 const ARENA = "arena";
 const SITES = "sites";
 const FROST = "frost";
+const CANYON = "canyon";
 
 export const wallCrags = (walls: readonly ClimbWall[]): Crag[] =>
   walls.map((wall) => ({ kind: "wall", wall }));
@@ -57,6 +59,7 @@ export class KartClimb {
     this.crags.set(ISLAND, wallCrags(island));
     this.crags.set(SITES, CLIMB_SITES.flatMap(siteCrags));
     this.crags.set(FROST, frostCrags());
+    this.crags.set(CANYON, canyonCrags());
   }
 
   get on(): boolean {

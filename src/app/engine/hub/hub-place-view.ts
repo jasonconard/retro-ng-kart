@@ -102,6 +102,22 @@ export const PLACE_VIEWS: Record<string, PlaceViewTune> = {
   },
   "nid-montgolfieres": { radius: 110, lift: 40, points: { 0: { z: 290 } } },
   "phare-perche": { radius: 95, lift: 45, points: { 0: { z: 290 } } },
+  // (le grand virage : le refuge et ses cordes, du fond du canyon)
+  "canyon-vents": {
+    radius: 150,
+    lift: 60,
+    side: "n",
+    rise: 0.2,
+    points: { 0: { x: 21_800, y: 11_990, z: 110 } },
+  },
+  // (le puits de lumière et l'épave, depuis l'eau du bassin)
+  "grotte-engloutie": {
+    radius: 100,
+    lift: 30,
+    side: "e",
+    rise: 0.12,
+    points: { 0: { x: 9730, y: 845, z: 20 } },
+  },
   "observatoire-nuages": { radius: 100, lift: 20, points: { 0: { z: 330 } } },
   // (les passages du kart rapetissé : à leur taille)
   terriers: { radius: 45, lift: 10, rise: 0.35 },

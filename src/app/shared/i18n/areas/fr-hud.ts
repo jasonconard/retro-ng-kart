@@ -416,6 +416,8 @@ export const FR_HUD = {
   "hud.boss.frost": "VERGLAS",
   "hud.boss.blizzard": "BLIZZARD",
   "hud.boss.heart": "CŒUR EN FUITE",
+  "hud.place.canyon": "Le Grand Canyon des Vents",
+  "hud.place.grotto": "La Grotte engloutie",
   "hud.frost.eyebrow": "Langue de glace",
   "hud.frost.locked": "Il faudrait des pneus à crampons pour monter là",
   "hud.ghost.eyebrow": "Borne fantôme",

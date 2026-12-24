@@ -227,7 +227,7 @@ describe("l'aller et le retour au grand fond", () => {
     expect(out).toBe(VILLAGE_LIFT);
     deep.leave();
     expect(deep.seaSpot).toEqual(DEEP_GATES[3].sea);
-    expect(deep.gates).toHaveLength(4);
+    expect(deep.gates).toHaveLength(6);
     // (dans les remous des épaves : pas repris aussitôt)
     player.x = VILLAGE_LIFT.sea.x;
     player.y = VILLAGE_LIFT.sea.y;

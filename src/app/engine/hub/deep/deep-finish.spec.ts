@@ -146,7 +146,8 @@ describe("le grand fond, fini", () => {
       const here = (one: { u: number; v: number }) =>
         deepZoneAt(one.u, one.v).id === zone.id;
       expect(
-        DEEP_PAGES.some((one) => here(one)),
+        // (le boyau de la grotte : son coffre, et la grotte au bout)
+        zone.id === "boyau" || DEEP_PAGES.some((one) => here(one)),
         zone.id
       ).toBe(true);
       expect(
@@ -301,7 +302,7 @@ describe("trouver son chemin au grand fond", () => {
 
   it("la colonne du village : montrée une fois trouvé, hors de la Ronde et des murs", () => {
     expect(shownLifts(new Set())).toEqual(DEEP_GATES);
-    expect(shownLifts(new Set(["village"]))).toEqual(DEEP_LIFTS);
+    expect(shownLifts(new Set(["village", "boyau"]))).toEqual(DEEP_LIFTS);
     const { u, v } = VILLAGE_LIFT;
     for (const ring of PEARL_RINGS) {
       expect(Math.hypot(ring.u - u, ring.v - v)).toBeGreaterThan(60);
@@ -341,9 +342,14 @@ describe("trouver son chemin au grand fond", () => {
     const dice = deepRandom(777);
     const stuck: string[] = [];
     let tried = 0;
+    // (le boyau de la grotte se nage dans grotto/grotto.spec.ts)
+    const around = built.filter(
+      (one) => deepZoneAt(one.u, one.v).id !== "boyau"
+    );
     while (tried < 260) {
       // (partout au hasard, puis au cœur de ce qui est bâti)
-      const near = tried % 2 ? built[Math.floor(dice() * built.length)] : null;
+      const near =
+        tried % 2 ? around[Math.floor(dice() * around.length)] : null;
       const u = near ? near.u + (dice() - 0.5) * 150 : dice() * DEEP_SIZE;
       const v = near ? near.v + (dice() - 0.5) * 150 : dice() * DEEP_SIZE;
       const floor = ground.floorAt(u, v);
@@ -460,7 +466,7 @@ it("reste au poids voulu : le total des triangles et des dessins du fond", () =>
     }
   }
   // (453 000 avant la finition ; +20 000 pour la Cité engloutie. Ce qu'on dessine à la
-  // fois ne bouge pas : 104 000 au plus sur sa route, 106 000 au carrefour)
-  expect(all).toBeLessThan(400_000);
+  // fois ne bouge pas : 104 000 au plus sur sa route, 106 000 au carrefour ; +6 000 pour le boyau de la grotte, à part dans son coin)
+  expect(all).toBeLessThan(406_000);
   expect(view.group.children.length).toBeLessThan(290);
 });
