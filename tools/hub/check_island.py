@@ -59,6 +59,7 @@ from bourbeux_glade import check as check_bourbeux_glade
 from kraken_cove import check as check_kraken_cove
 from dragon_terrace import check as check_dragon_terrace
 from eagle_aerie import check as check_eagle_aerie
+from frost_arena import check as check_frost_arena
 from bamboo_biome import check as check_bamboo_biome
 from tundra_biome import check as check_tundra_biome
 from basalt_biome import check as check_basalt_biome
@@ -1307,6 +1308,11 @@ def main():
     # The Eagle's aerie (eagle_aerie.py): its floor flat, dry and clear at its height
     more, aerie_report = check_eagle_aerie(info, h, a, props)
     report.update(aerie_report)
+    problems += more
+    # The Frost Colossus's arena (frost_arena.py): its floor flat, dry, clear, all tundra,
+    # its trail up to it
+    more, frost_report = check_frost_arena(info, h, a, biomes, props)
+    report.update(frost_report)
     problems += more
     # The bamboo grove's biome round it (bamboo_biome.py): one piece round the
     # clearing, its discoveries, its red pandas and cranes, no cherry tree in its core

@@ -4,6 +4,8 @@ import { MoveAction, Racer } from "../../models/racer";
 import { CLIMB_WALLS } from "./climb-places";
 import { CLIMB_SITES, siteCrags } from "./climb-sites";
 import { ClimbSitesView } from "./climb-sites-view";
+import { frostCrags } from "./frost-runs";
+import { FrostRunsView } from "./frost-runs-view";
 import { ClimbRig, layOnWall } from "./climb-rig";
 import { ClimbView } from "./climb-view";
 import {
@@ -25,6 +27,7 @@ const CRAG_STEP = 8;
 const ISLAND = "island";
 const ARENA = "arena";
 const SITES = "sites";
+const FROST = "frost";
 
 const wallCrags = (walls: readonly ClimbWall[]): Crag[] =>
   walls.map((wall) => ({ kind: "wall", wall }));
@@ -40,6 +43,8 @@ export class KartClimb {
   readonly rig = new ClimbRig();
   view: ClimbView | null = null;
   private sites: ClimbSitesView | null = null;
+  /** Les langues de glace (les pneus à crampons, studs.ts) : du même sol */
+  private frost: FrostRunsView | null = null;
   /** Ses griffes sorties (0..1), pour le dessin */
   claws = 0;
   private walls: readonly ClimbWall[];
@@ -51,6 +56,7 @@ export class KartClimb {
     this.climber = new Climber(this.walls);
     this.crags.set(ISLAND, wallCrags(island));
     this.crags.set(SITES, CLIMB_SITES.flatMap(siteCrags));
+    this.crags.set(FROST, frostCrags());
   }
 
   get on(): boolean {
@@ -79,12 +85,15 @@ export class KartClimb {
     );
     this.sites?.dispose();
     this.sites = new ClimbSitesView(scene, farScene, reach);
+    this.frost?.dispose();
+    this.frost = new FrostRunsView(scene, farScene, reach, found);
   }
 
   /** Une image : les parois et les lieux, de près ou de loin de la caméra */
   render(dt: number, cameraX: number, cameraY: number) {
     this.view?.render(dt, cameraX, cameraY);
     this.sites?.render(dt, cameraX, cameraY);
+    this.frost?.render(dt, cameraX, cameraY);
   }
 
   /**
@@ -228,6 +237,8 @@ export class KartClimb {
     this.view = null;
     this.sites?.dispose();
     this.sites = null;
+    this.frost?.dispose();
+    this.frost = null;
     // (l'île quittée accroché, ou dans le repaire d'un boss : rien n'en reste la fois d'après)
     this.setArena([], []);
     this.reset();

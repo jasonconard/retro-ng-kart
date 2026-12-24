@@ -139,6 +139,8 @@ export const BOSS_MODELS: readonly (readonly [string, string])[] = [
   ["boss-aigle-far", "L'Aigle des cimes (lointain)"],
   ["boss-roi-champignon", "Le Roi champignon"],
   ["boss-roi-champignon-far", "Le Roi champignon (lointain)"],
+  ["boss-colosse", "Le Colosse de givre"],
+  ["boss-colosse-far", "Le Colosse de givre (lointain)"],
 ];
 
 const NO_PLACE = "Hors de l'île (non placés)";

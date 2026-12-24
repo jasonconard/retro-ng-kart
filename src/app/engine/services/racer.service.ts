@@ -449,7 +449,7 @@ export class RacerService {
    * steep slope
    */
   public slopeSlide(racer: Racer) {
-    if (racer.airborne || racer.fallStart >= 0) {
+    if (racer.airborne || racer.studs || racer.fallStart >= 0) {
       return;
     }
     const [gx, gy] = this.gradientAt(racer.x, racer.y);
@@ -746,7 +746,8 @@ export class RacerService {
    * climbs no faster nor higher than driving up it).
    */
   public slopePull(racer: Racer, level: number): number {
-    if (racer.airborne) {
+    // (its studs in the ice: nothing pulls it back)
+    if (racer.airborne || racer.studs) {
       return level;
     }
     const grade = this.gradeAhead(racer);
@@ -801,7 +802,9 @@ export class RacerService {
         (this.terrain.grip ?? 1) *
         (this.afloat(racer)
           ? FLOAT_GRIP
-          : (this.terrain.gripAt?.(racer.x, racer.y) ?? 1))
+          : racer.studs
+            ? 1
+            : (this.terrain.gripAt?.(racer.x, racer.y) ?? 1))
       : (this.circuitService.weather?.grip ?? 1) *
         this.circuitService.gripAt(racer.x, racer.y);
     if (weatherGrip >= 1) {

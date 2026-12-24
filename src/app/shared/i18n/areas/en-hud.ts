@@ -339,6 +339,27 @@ export const EN_HUD: Record<keyof typeof FR_HUD, string> = {
   "hud.shrink.eyebrow": "Shrinking",
   "hud.shrink.waits":
     "Too tight to grow back here: you will as soon as you are out",
+  "hud.boss.colosse.2": "The ground ices over: drive around the patches",
+  "hud.boss.colosse.3": "The blizzard: follow his glow, light the fires",
+  "hud.boss.colosse.4": "Your studs are out: catch his heart",
+  "hud.boss.colosse.blocks": "He's hurling blocks: get out of the circles!",
+  "hud.boss.colosse.charge":
+    "He's about to charge: put a rock between you two!",
+  "hud.boss.colosse.missed": "Missed! Hide behind a rock, he'll run into it",
+  "hud.boss.colosse.heart": "His armour is shattered: ram his heart!",
+  "hud.boss.colosse.frost":
+    "The ground is icing over: drive around the patches",
+  "hud.boss.colosse.slide": "A block slides straight ahead: leave the lane!",
+  "hud.boss.colosse.storm":
+    "Blizzard! Follow the glow of his heart, light three fires",
+  "hud.boss.colosse.clear": "You can see again! Lure him into a rock",
+  "hud.boss.colosse.studs": "Studs! You grip the ice too, now",
+  "hud.boss.colosse.flee": "His heart is running away: catch it!",
+  "hud.boss.frost": "ICE",
+  "hud.boss.blizzard": "BLIZZARD",
+  "hud.boss.heart": "RUNAWAY HEART",
+  "hud.frost.eyebrow": "Frozen slope",
+  "hud.frost.locked": "You would need studded tyres to climb here",
   "hud.climb.eyebrow": "Marked wall",
   "hud.climb.locked": "You would need claw tyres to climb here",
   "hud.boss.ability.notice": "New ability",

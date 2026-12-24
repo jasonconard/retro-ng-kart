@@ -3524,6 +3524,22 @@ way up from the trail (the peaks' slopes round it are too steep for a kart). isl
 the nest's spire standing on it are the game's own (src/app/engine/hub/boss/aerie.ts), not
 props. check_island.py `check`.
 
+### The Frost Colossus's arena (`frost_arena.py`)
+
+The tundra's boss (« Le Colosse de givre », place « Cirque des Blocs »): a floor of 300 px
+at (13 190, 4 800), chosen by hand, no naturally flat disc of that size being free there.
+
+- `build` (export, after every road and before their surfaces, SEED + 17000): the floor
+  levelled to 324 px and blended over 130, the taiga repainted in tundra within 470 px,
+  the plants removed, the trail from the end of Skjaldvik's to the south gate (the last of
+  the roads: no other index moves), then the ring (snowy boulders and stones, blue ice
+  spires on the north half only).
+- The rocks the Colossus charges into, and its fires, are the game's own
+  (src/app/engine/hub/boss/colosse.ts), not in island.json.
+- An island exported before this module has no such arena: the boss does not show up on it
+  (`hubDebug.boss("colosse")` then makes one round the kart). After the export: the far
+  terrain and the painted map again. check_island.py checks the floor and the trail.
+
 ### Wukong's bamboo grove (`bamboo_grove.py`)
 
 The second boss's arena (« Wukong », the notebook's « sakura » zone): a round clearing

@@ -1,16 +1,18 @@
 import { Injectable, signal } from "@angular/core";
 import { CLIMB_WALLS } from "./climb-places";
+import { FROST_TREASURES } from "./frost-runs";
 
 export const CLIMB_STORAGE_KEY = "retro-ng-kart.climb.v1";
 
-const TREASURES = CLIMB_WALLS.filter((wall) => wall.treasure).map(
-  (wall) => wall.id
-);
+const TREASURES = [
+  ...CLIMB_WALLS.filter((wall) => wall.treasure).map((wall) => wall.id),
+  ...FROST_TREASURES.map((one) => one.id),
+];
 
 const clean = (saved: unknown): string[] =>
   Array.isArray(saved) ? TREASURES.filter((id) => saved.includes(id)) : [];
 
-/** Les trésors trouvés en haut des parois (climb-places.ts), gardés dans le navigateur */
+/** Les trésors trouvés en haut des parois et des langues de glace, gardés dans le navigateur */
 @Injectable({ providedIn: "root" })
 export class ClimbService {
   readonly found = signal<string[]>(ClimbService.load());

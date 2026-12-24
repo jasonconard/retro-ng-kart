@@ -145,7 +145,67 @@ export type Crag =
       points: readonly (readonly [number, number])[];
       top: number;
     }
-  | { kind: "round"; x: number; y: number; r: number; top: number };
+  | { kind: "round"; x: number; y: number; r: number; top: number }
+  | { kind: "run"; run: FrostRun };
+
+/**
+ * Une langue de glace (frost-runs.ts, studs.ts) : un ruban en pente, large de deux fois
+ * `half` ; ses points (x, y, hauteur) du bas vers le haut
+ */
+export interface FrostRun {
+  id: string;
+  name: string;
+  half: number;
+  /** Pleine jusqu'à cette hauteur sous ses bords (absent : posée sur le relief) */
+  foot?: number;
+  points: readonly (readonly [number, number, number])[];
+}
+
+/** Un point d'une langue : sa hauteur, le sens de la montée (unitaire), sa pente */
+export interface RunSpot {
+  z: number;
+  ux: number;
+  uy: number;
+  grade: number;
+}
+
+/** La langue sous un point (null : à côté) */
+export function runAt(run: FrostRun, x: number, y: number): RunSpot | null {
+  const { points, half } = run;
+  let best = half;
+  let found = -1;
+  let along = 0;
+  for (let k = 0; k + 1 < points.length; k++) {
+    const [ax, ay] = points[k];
+    const [bx, by] = points[k + 1];
+    const dx = bx - ax;
+    const dy = by - ay;
+    const t = ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy);
+    // (ses bouts sont droits : rien au-delà)
+    if ((k === 0 && t < 0) || (k + 2 === points.length && t > 1)) {
+      continue;
+    }
+    const s = Math.min(1, Math.max(0, t));
+    const away = Math.hypot(x - ax - dx * s, y - ay - dy * s);
+    if (away <= best) {
+      best = away;
+      found = k;
+      along = s;
+    }
+  }
+  if (found < 0) {
+    return null;
+  }
+  const [ax, ay, az] = points[found];
+  const [bx, by, bz] = points[found + 1];
+  const long = Math.hypot(bx - ax, by - ay);
+  return {
+    z: az + (bz - az) * along,
+    ux: (bx - ax) / long,
+    uy: (by - ay) / long,
+    grade: (bz - az) / long,
+  };
+}
 
 /** Dans un contour convexe (tourné dans un sens ou dans l'autre) */
 function insideMass(
@@ -179,6 +239,13 @@ function cragCircle(crag: Crag): { x: number; y: number; reach: number } {
       const reach = Math.hypot(wall.depth, wall.rock / 2);
       return { x: wall.x, y: wall.y, reach };
     }
+    case "run": {
+      const { points, half } = crag.run;
+      const x = (points[0][0] + points.at(-1)![0]) / 2;
+      const y = (points[0][1] + points.at(-1)![1]) / 2;
+      const far = points.map((p) => Math.hypot(p[0] - x, p[1] - y));
+      return { x, y, reach: Math.max(...far) + half };
+    }
     case "mass": {
       const { points } = crag;
       const x = points.reduce((sum, p) => sum + p[0], 0) / points.length;
@@ -198,6 +265,9 @@ export function cragAt(crag: Crag, x: number, y: number): number {
   }
   if (crag.kind === "mass") {
     return insideMass(crag.points, x, y) ? crag.top : Number.NaN;
+  }
+  if (crag.kind === "run") {
+    return runAt(crag.run, x, y)?.z ?? Number.NaN;
   }
   const { wall } = crag;
   const { d, u } = wallPoint(wall, x, y);
