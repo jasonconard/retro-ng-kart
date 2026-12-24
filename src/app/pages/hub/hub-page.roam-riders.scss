@@ -166,6 +166,11 @@ $top-radius: 12px;
   z-index: 20;
   left: calc(max(20px, var(--safe-left)) + 172px);
   bottom: max(24px, var(--safe-bottom));
+
+  // (sous l'eau : à droite de la profondeur et de ses touches)
+  &.diving {
+    left: calc(max(20px, var(--safe-left)) + 336px);
+  }
 }
 
 // (sous l'eau : la profondeur et ses deux touches, au même endroit ; un écran tactile :

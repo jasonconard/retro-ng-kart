@@ -231,7 +231,7 @@
     <app-dive-hud class="dive-hud" [touch]="showTouch()" />
   }
   @if (hub.shrinkHud() && !showTouch() && !hub.raceHud()) {
-    <app-shrink-button class="shrink-key" />
+    <app-shrink-button class="shrink-key" [class.diving]="hub.diveHud()" />
   }
   @if (hub.obsidianHud(); as gauge) {
     @if (!pauseOpen() && !hub.raceHud()) {
