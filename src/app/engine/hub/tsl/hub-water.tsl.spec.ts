@@ -182,6 +182,23 @@ describe("the island's water, wake and mist in TSL (step 5)", () => {
       expect(overBudget(far.budget)).toEqual([]);
     });
 
+    it("a boss's own sea: the same relief as the sea's waves, none on a river", () => {
+      setHubNodes(HUB_NODE_MATERIALS);
+      const { rivers } = water();
+      setHubNodes(null);
+      const sheet = new PlaneGeometry(100, 100);
+      sheet.setAttribute(
+        "hubSwell",
+        new Float32BufferAttribute([1, 1, 1, 1], 1)
+      );
+      const own = compileMaterial(rivers, sheet, backend);
+      expect(own.vertex).toMatch(/hubSwell/);
+      expect(own.fragment).toMatch(/vWaterCrest/);
+      expect(overBudget(own.budget)).toEqual([]);
+      const river = compileMaterial(rivers, riverGeometry(), backend);
+      expect(river.fragment).not.toMatch(/vWaterCrest/);
+    });
+
     it("the wake (its cell's derivatives, discard)", () => {
       setHubNodes(HUB_NODE_MATERIALS);
       const ribbon = wake();
