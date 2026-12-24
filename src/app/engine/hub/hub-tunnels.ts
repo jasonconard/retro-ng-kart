@@ -1,11 +1,12 @@
 import { TerrainProvider } from "../terrain/terrain-provider";
 import { PLATFORM_HEADROOM, PlatformFloor, PlatformSet } from "./hub-platforms";
 import { isCaveBat } from "./hub-wildlife";
-import { ICE_GRIP } from "./island";
+import { ATTR_LAVA, ICE_GRIP } from "./island";
 import type { Island, IslandProp } from "./island";
 import type { IsletGround, IsletSpot } from "./islets/islets";
 import { krakenPier } from "./boss/kraken-cove";
 import { lighthouseDecks } from "./islets/islets";
+import { LAVA_GROUND } from "./progression/obsidian";
 
 /**
  * The island's tunnels (tools/hub/tunnels.py): the relief is a height field, one
@@ -256,6 +257,8 @@ export class TunnelTerrain implements TerrainProvider {
   readonly platforms: PlatformSet | null;
   /** The platform the kart stands on (its index, `follow` each tick), -1: none */
   platform = -1;
+  /** The lava carries the player's kart now (progression/obsidian.ts) */
+  crust = false;
   /** The locks on (a gallery's `lock`: its lane a wall) */
   locks: ReadonlySet<string> = new Set();
 
@@ -691,7 +694,20 @@ export class TunnelTerrain implements TerrainProvider {
    */
   trail: ((x: number, y: number) => number) | null = null;
 
+  /** On the lava at (x, y), no floor, deck nor platform over it */
+  onLava(x: number, y: number): boolean {
+    return (
+      this.island.inside(x, y) &&
+      (this.island.attrAt(x, y) & ATTR_LAVA) !== 0 &&
+      this.island.isWater(x, y) &&
+      !this.floored(x, y)
+    );
+  }
+
   ground(x: number, y: number): number {
+    if (this.crust && this.onLava(x, y)) {
+      return LAVA_GROUND;
+    }
     if (this.overlaid(x, y)) {
       return this.island.info.roadGround;
     }
@@ -821,6 +837,9 @@ export class TunnelTerrain implements TerrainProvider {
   }
 
   isWater(x: number, y: number): boolean {
+    if (this.crust && this.onLava(x, y)) {
+      return false;
+    }
     return this.floored(x, y) ? false : this.island.isWater(x, y);
   }
 

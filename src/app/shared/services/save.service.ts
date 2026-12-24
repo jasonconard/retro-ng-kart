@@ -14,6 +14,7 @@ import { AloftService } from "../../engine/hub/aloft/aloft.service";
 import { TinyService } from "../../engine/hub/tiny/tiny.service";
 import { ClimbService } from "../../engine/hub/progression/climb.service";
 import { NookService } from "../../engine/hub/progression/nook.service";
+import { LavaFindService } from "../../engine/hub/progression/lava-find.service";
 import type { AbilityId } from "../../engine/hub/progression/abilities";
 import { WeaponSchoolService } from "../../engine/hub/school/weapon-school.service";
 import { BossService } from "../../engine/hub/boss/boss.service";
@@ -45,6 +46,7 @@ export class SaveService {
   private readonly deep = inject(DeepService);
   private readonly climbs = inject(ClimbService);
   private readonly nooks = inject(NookService);
+  private readonly lava = inject(LavaFindService);
   private readonly aloft = inject(AloftService);
   private readonly tiny = inject(TinyService);
   private readonly school = inject(WeaponSchoolService);
@@ -79,6 +81,8 @@ export class SaveService {
       // (les trésors en haut des parois marquées)
       climbs: this.climbs.found(),
       nooks: this.nooks.found(),
+      // (le trésor de l'îlot du Titan)
+      lava: this.lava.found(),
       // (les îles du ciel : leurs trésors, la Descente du Dragon)
       aloft: this.aloft.found(),
       // (le village miniature : son trésor, la Tournée des loupiotes)
@@ -143,6 +147,7 @@ export class SaveService {
         this.deep.import(save["deep"]);
         this.climbs.import(save["climbs"]);
         this.nooks.import(save["nooks"]);
+        this.lava.import(save["lava"]);
         this.aloft.import(save["aloft"]);
         this.tiny.import(save["tiny"]);
       }
@@ -183,6 +188,7 @@ export class SaveService {
       this.islets.reset();
       this.climbs.reset();
       this.nooks.reset();
+      this.lava.reset();
       this.aloft.reset();
       this.tiny.reset();
       this.deep.restart();

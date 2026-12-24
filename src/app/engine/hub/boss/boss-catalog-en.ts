@@ -81,6 +81,15 @@ const FIGHTS_EN: Readonly<Record<string, FightTexts>> = {
     noticeTitle: "A mountain has stood up in the tundra…",
     tip: "When it paws the ground, put a rock between the two of you: it shatters against it, then ram its heart twice. In the blizzard, look for its glow and light three fires. At the end your studs grip the ice: catch its heart.",
   },
+  "titan-lave": {
+    defeat: "THE TITAN GOT YOU",
+    tagline:
+      "He sleeps in his lake of lava, at the foot of the volcano. His fists are as hard as rock… until steam cools them down.",
+    boxes: "missiles, shields and boosts",
+    weakness: "a fist frozen by a geyser",
+    noticeTitle: "The ground rumbles at the foot of the volcano…",
+    tip: "Stay on a geyser until his circle turns blue, then get away: his fist freezes, ram it. The lava rises? Climb onto a mound. At the end, take the ledge and never slow down.",
+  },
   "prelude-range": {
     defeat: "THE CANNON GOT YOU",
     tagline:

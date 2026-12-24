@@ -16,6 +16,7 @@
  */
 import {
   AdditiveBlending,
+  Box3,
   BoxGeometry,
   Bone,
   CanvasTexture,
@@ -45,6 +46,7 @@ import { DriftFx, driftFlame, setDriftFlame } from "./drift-fx";
 import { buildSail, setSail } from "./kart-sail";
 import { buildClaws, setClaws } from "./kart-claws";
 import { buildStuds, setStuds } from "./kart-studs";
+import { buildObsidian, setObsidian } from "./kart-obsidian";
 import { mergeSkinned, mergeStatic } from "./kart3d-merge";
 
 const MODELS = "assets/models/";
@@ -746,6 +748,8 @@ export interface Kart3dState {
   claws?: number;
   /** 0 drawn in (hidden) … 1 out: the ice studs on its wheels (kart-studs.ts) */
   studs?: number;
+  /** 0 … 1: its wheels of obsidian, black, their veins aglow (kart-obsidian.ts) */
+  obsidian?: number;
 }
 
 /**
@@ -783,6 +787,7 @@ export class Kart3d {
     private readonly sail: Group,
     private readonly claws: readonly Group[],
     private readonly studs: readonly Group[],
+    private readonly obsidian: readonly Group[],
     /** Its pieces merged (kart3d-merge.ts): their geometries its own */
     private readonly merged: Mesh[] = []
   ) {}
@@ -920,6 +925,16 @@ export class Kart3d {
       turning.add(nails);
       return nails;
     });
+    const obsidian = v.wheels.map(({ wheel: turning, r }) => {
+      // (à la largeur de son vrai pneu, qu'elle recouvre)
+      const tread = new Box3().setFromObject(turning.children[0]);
+      const tyre = buildObsidian(r, tread.max.x - tread.min.x, ramps().cloth);
+      tyre.position.x =
+        (tread.max.x + tread.min.x) / 2 -
+        turning.getWorldPosition(new Vector3()).x;
+      turning.add(tyre);
+      return tyre;
+    });
     // (its pieces moving together, alike but for their colour: one mesh each, ~60
     // drawn down to ~8; kart3d-merge.ts)
     const merged: Mesh[] = [
@@ -931,6 +946,7 @@ export class Kart3d {
         ...sail.children,
         ...claws,
         ...studs,
+        ...obsidian,
         ...(flag ? [flag] : []),
       ]),
       ...(rig ? mergeSkinned(rig.root) : []),
@@ -942,6 +958,9 @@ export class Kart3d {
     }
     for (const nails of studs) {
       setStuds(nails, 0);
+    }
+    for (const tyre of obsidian) {
+      setObsidian(tyre, 0);
     }
     const kart = new Kart3d(
       look,
@@ -957,6 +976,7 @@ export class Kart3d {
       sail,
       claws,
       studs,
+      obsidian,
       merged
     );
     kart.group.add(group);
@@ -1011,6 +1031,9 @@ export class Kart3d {
     }
     for (const nails of this.studs) {
       setStuds(nails, s.studs ?? 0);
+    }
+    for (const tyre of this.obsidian) {
+      setObsidian(tyre, s.obsidian ?? 0);
     }
     v.steer.rotation.set(v.steer.userData["base"] ?? 0, 0, -s.steer * 1.3);
     v.body.rotation.x = -s.boost * 0.05;

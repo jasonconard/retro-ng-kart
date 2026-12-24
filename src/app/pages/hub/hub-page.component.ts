@@ -39,6 +39,7 @@ import { DeepHudComponent } from "./deep/deep-hud.component";
 import { DiveHudComponent } from "./deep/dive-hud.component";
 import { AloftHudComponent } from "./aloft/aloft-hud.component";
 import { TinyHudComponent } from "./tiny/tiny-hud.component";
+import { LavaGaugeComponent } from "./lava-gauge/lava-gauge.component";
 import { ShrinkButtonComponent } from "./shrink/shrink-button.component";
 import { DeepNewsService } from "../../engine/hub/deep/deep-news.service";
 import { HubMapService } from "./hub-map/hub-map.service";
@@ -184,6 +185,7 @@ const ENGINE_TEXTS: Record<string, TextKey> = {
     AloftHudComponent,
     TinyHudComponent,
     ShrinkButtonComponent,
+    LavaGaugeComponent,
     HubPauseComponent,
     RacePauseComponent,
     PilotTagsComponent,

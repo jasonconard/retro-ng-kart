@@ -40,6 +40,8 @@ import { Aigle } from "./aigle";
 import { RoiChampignon } from "./roi-champignon";
 import { aerieBoxes } from "./aerie";
 import { Colosse } from "./colosse";
+import { TITAN_DOME, TITAN_ID, titanBoxes } from "./titan-crater";
+import { TitanLave } from "./titan-lave";
 
 /**
  * A boss fight on the island (the Sand Serpent in its desert arena, Wukong in his
@@ -189,6 +191,11 @@ export function makeBossFoe(
     case "colosse": {
       return new Colosse(arena, start, random);
     }
+    case "titan-lave": {
+      const titan = new TitanLave(arena, start, random);
+      titan.floor = arena.floor;
+      return titan;
+    }
     case "sand-serpent": {
       return new SandSerpent(
         { x: arena.x, y: arena.y, radius: arena.radius },
@@ -208,6 +215,10 @@ const NO_RIDE: RideInput = {
   fire: false,
 };
 
+/** The dome's radius (the Titan's: his crater's ledge in it, the way out at the end) */
+const domeRadius = (arena: BossArena): number =>
+  arena.id === TITAN_ID ? TITAN_DOME : arena.radius + DOME_MARGIN;
+
 /** A boss's arena as a race of the island: its dome, its ring, its start */
 export function bossCourse(arena: BossArena): HubRaceCourse {
   const at = (share: number, count: number): Point[] =>
@@ -218,15 +229,20 @@ export function bossCourse(arena: BossArena): HubRaceCourse {
         y: arena.y + Math.sin(a) * arena.radius * share,
       };
     });
-  const dome = at(1 + DOME_MARGIN / arena.radius, DOME_POINTS);
-  const share = arena.id === "aigle" ? AERIE_RING_SHARE : RING_SHARE;
+  const wide = domeRadius(arena);
+  const dome = at(wide / arena.radius, DOME_POINTS);
+  // (the Titan's: between his geysers and his mounds)
+  const share =
+    arena.id === "aigle" || arena.id === TITAN_ID
+      ? AERIE_RING_SHARE
+      : RING_SHARE;
   const ring = at(share, RING_POINTS);
   const start = bossStart(arena);
   const box: [number, number, number, number] = [
-    Math.floor(arena.x - arena.radius - DOME_MARGIN),
-    Math.floor(arena.y - arena.radius - DOME_MARGIN),
-    Math.ceil(arena.x + arena.radius + DOME_MARGIN),
-    Math.ceil(arena.y + arena.radius + DOME_MARGIN),
+    Math.floor(arena.x - wide),
+    Math.floor(arena.y - wide),
+    Math.ceil(arena.x + wide),
+    Math.ceil(arena.y + wide),
   ];
   return {
     id: arena.id,
@@ -263,6 +279,9 @@ export function bossStart(arena: BossArena): Point & { direction: number } {
 export function bossBoxes(arena: BossArena): Point[] {
   if (arena.id === "aigle") {
     return aerieBoxes(arena);
+  }
+  if (arena.id === TITAN_ID) {
+    return titanBoxes(arena);
   }
   const boxes: Point[] = [];
   for (const [share, count, turn] of [
@@ -693,8 +712,8 @@ export class HubBossFight extends HubRace {
 
   /** The arena's radar now (rounded to RADAR_STEP: the HUD's key) */
   radar(now: number): BossRadar {
-    const { x, y, radius } = this.arena;
-    const scale = radius + DOME_MARGIN;
+    const { x, y } = this.arena;
+    const scale = domeRadius(this.arena);
     const at = (px: number, py: number) => ({
       x: Math.round((px - x) / scale / RADAR_STEP) * RADAR_STEP,
       y: Math.round((py - y) / scale / RADAR_STEP) * RADAR_STEP,

@@ -3504,6 +3504,17 @@ green buoys from the pier's end to the dome, and gives its entry of island.json'
 the arena to an island exported before this module; kraken-cove.spec.ts compares the
 numbers). check_island.py `check`.
 
+### The Lava Titan's crater (`titan_crater.py`)
+
+The volcano's boss arena (« Le Titan de lave », the notebook's « volcan » zone): a small cone
+of its own at (22912, 8256), floor at 40 px, radius 330 px, south of the great volcano and off
+the domains of Lava Works and the volcanic jungle. `relief` raises the cone, digs the bowl, its
+lava lake and islet, four basalt mounds and a ledge cut in the wall, climbing 100 px round the
+bowl (the last phase's flight); `build` (SEED + 19200) flags the lava, dresses the rim, lays the
+trail to the road and gives its entry of island.json's `bosses`. The game reads the same shape
+from engine/hub/boss/titan-crater.ts (titan-crater.spec.ts compares them once the island is
+exported). check_island.py `check`.
+
 ### The Azure Dragon's terrace (`dragon_terrace.py`)
 
 The sandstone pillars' boss arena (« Dragon azur », the notebook's « gres » zone): a flat

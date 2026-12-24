@@ -356,7 +356,7 @@ export class LavaRiseView {
 }
 
 /** The lava's crust: dark cracked plates over a bright glow (a small tiling texture) */
-function crustTexture(): DataTexture {
+export function crustTexture(): DataTexture {
   const size = CRUST;
   const pixels = new Uint8Array(size * size * 4);
   // (a few plates' middles: the texels nearest the edges between two glow)

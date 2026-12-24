@@ -78,6 +78,7 @@ from desert_sites import place_desert_sites
 from boss_arenas import place_boss_arenas, place_dragon_terrace
 import frost_arena
 import kraken_cove
+import titan_crater
 import bamboo_biome
 import tundra_biome
 import basalt_biome
@@ -4580,6 +4581,18 @@ def export(data, out_dir, holes=()):
     road_halves.append(frost["way"][1])
     road_styles.append("trail")
     house_ways.append(frost["way"][0])
+    # The Lava Titan's crater (titan_crater.py: a small crater of its own at the volcano's
+    # south foot, its lake of lava, its ledge, its breach and its trail; its own random
+    # numbers, after every place and path: nothing else moves)
+    titan = titan_crater.build(fin, hq, attrs, biomes, props, PROP_TYPES, names, CELL,
+                               HEIGHT_UNIT, SEED + 19200)
+    hq, attrs, biomes, props = (titan[k] for k in ("hq", "attrs", "biomes", "props"))
+    boss_arenas = boss_arenas + [titan["arena"]]
+    for pts, half, style in titan["ways"]:
+        all_roads.append(pts)
+        road_halves.append(half)
+        road_styles.append(style)
+        house_ways.append(pts)
     # (les pierres et les névés des pentes nues, hors des chemins posés depuis)
     props = bare_slopes.off_roads(props, stones, all_roads, road_halves)
     # Le revêtement de chaque route selon le milieu (road_surfaces.py : terre, empierrée,

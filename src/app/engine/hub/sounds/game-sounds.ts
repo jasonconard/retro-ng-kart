@@ -156,6 +156,22 @@ export const GAME_SOUNDS = {
   "colosse-rocher": 0.22,
   // Les pneus à crampons (progression/studs.ts)
   "kart-crampons": 0.22,
+  // Le Titan de lave (boss/titan-sounds.ts, chargés pour son combat) : à valider à l'oreille
+  "titan-rugit": 0.5,
+  "titan-leve": 0.26,
+  "titan-poing": 0.5,
+  "titan-fissure": 0.34,
+  "titan-vapeur": 0.36,
+  "titan-brise": 0.44,
+  "titan-maree": 0.36,
+  "titan-braise": 0.2,
+  "titan-dalle": 0.34,
+  "titan-brule": 0.36,
+  "titan-corniche": 0.44,
+  "titan-meurt": 0.5,
+  // Les roues d'obsidienne (progression/obsidian.ts) : à valider à l'oreille
+  "kart-lave": 0.3,
+  "kart-lave-fin": 0.26,
 } satisfies Record<string, number | null>;
 
 export type GameSoundId = keyof typeof GAME_SOUNDS;

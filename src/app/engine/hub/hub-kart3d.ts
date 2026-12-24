@@ -197,6 +197,8 @@ export class HubKart3d {
       claws?: number;
       /** The ice studs on its wheels (0 drawn in … 1 out) */
       studs?: number;
+      /** Its wheels of obsidian (progression/obsidian.ts: 0 … 1) */
+      obsidian?: number;
       /** Tilted on a wave (rad): nose up, its left side up */
       pitch?: number;
       roll?: number;
@@ -240,6 +242,7 @@ export class HubKart3d {
         sail: more.sail ?? 0,
         claws: more.claws ?? 0,
         studs: more.studs ?? 0,
+        obsidian: more.obsidian ?? 0,
       },
       more.fx,
       more.far

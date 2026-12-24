@@ -14,7 +14,13 @@ import type { HubReturn } from "../hub-state.service";
  *   participants (joueurs et IA) l'ont, prêtée le temps de la course (RaceLoan).
  */
 export type AbilityId =
-  "amphibie" | "plongee" | "planeur" | "grimpeur" | "rapetisser" | "crampons";
+  | "amphibie"
+  | "plongee"
+  | "planeur"
+  | "grimpeur"
+  | "rapetisser"
+  | "crampons"
+  | "obsidienne";
 
 export interface KartAbility {
   id: AbilityId;
@@ -85,6 +91,15 @@ export const ABILITIES: readonly KartAbility[] = [
     text: "Tient sur la glace et le verglas, et monte les langues de glace balisées de bleu.",
     textEn: "Grips on ice, and climbs the frozen slopes marked in blue.",
     from: { kind: "boss", region: "la toundra", boss: "colosse" },
+  },
+  {
+    id: "obsidienne",
+    name: "Roues d'obsidienne",
+    nameEn: "Obsidian wheels",
+    text: "Roule sur la lave quelques secondes : la jauge se vide, reviens sur la terre ferme.",
+    textEn:
+      "Drive on lava for a few seconds: the gauge drains, get back to solid ground.",
+    from: { kind: "boss", region: "le volcan", boss: "titan-lave" },
   },
 ];
 

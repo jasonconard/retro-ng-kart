@@ -8,7 +8,8 @@ des boucles sans couture (rouler sur le gravier) et des suites de coups (des pla
 La deuxième page (ceux à corriger ou à reproposer) : les mêmes commandes, avec `2`
 (game-sounds-2.json) ; la troisième (la pièce, les animaux muets, d'autres lieux) : `3` ; la
 quatrième (deux bruits du Kraken et un du Dragon, refusés) : `4` ; la
-cinquième (le Roi champignon et « rapetisser ») : `5`, dans tools/sfx/out/roi-champignon/.
+cinquième (le Roi champignon et « rapetisser ») : `5`, dans tools/sfx/out/roi-champignon/ ; la
+sixième (le Titan de lave et les roues d'obsidienne) : `6`, dans tools/sfx/out/titan-lave/.
 Brouillons et registre : tools/sfx/out/jeu/, jeu-2/, jeu-3/ et jeu-4/ (hors de git).
 """
 import importlib.util
@@ -26,8 +27,8 @@ spec = importlib.util.spec_from_file_location("rare_voices", HERE / "rare-voices
 rv = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(rv)
 fs, RATE, RAW = rv.fs, rv.RATE, rv.RAW
-PAGE = f"-{sys.argv[1]}" if sys.argv[1:2] in (["2"], ["3"], ["4"], ["5"]) else ""
-OUT = HERE / ("out/roi-champignon" if PAGE == "-5" else f"out/jeu{PAGE}")
+PAGE = f"-{sys.argv[1]}" if sys.argv[1:2] in (["2"], ["3"], ["4"], ["5"], ["6"]) else ""
+OUT = HERE / ("out/" + {"-5": "roi-champignon", "-6": "titan-lave"}.get(PAGE, f"jeu{PAGE}"))
 SOUNDS = json.loads((HERE / f"game-sounds{PAGE}.json").read_text())
 
 
@@ -181,7 +182,7 @@ def finish(x, file, loop):
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     RAW.mkdir(parents=True, exist_ok=True)
-    only = set(sys.argv[1:]) - {"2", "3", "4", "5"}
+    only = set(sys.argv[1:]) - {"2", "3", "4", "5", "6"}
     sounds = [s for g in SOUNDS for s in g["sounds"] if not only or s["id"] in only]
     every = [one for s in sounds for layers in s["versions"] for one in layers]
     files, cards = rv.freesound(sorted({one["fs"] for one in every}))

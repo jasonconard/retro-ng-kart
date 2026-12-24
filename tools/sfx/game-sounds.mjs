@@ -3,17 +3,18 @@
  * choisir à l'oreille, en un seul fichier à ouvrir.
  *   node tools/sfx/game-sounds.mjs    ->  tools/sfx/out/bruitages.html
  *   node tools/sfx/game-sounds.mjs 2  ->  tools/sfx/out/bruitages-2.html (3 et 4 : les suivantes)
- *   node tools/sfx/game-sounds.mjs 5  ->  tools/sfx/out/roi-champignon.html
+ *   node tools/sfx/game-sounds.mjs 5  ->  tools/sfx/out/roi-champignon.html (6 : titan-lave.html)
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
-const PAGE = ["2", "3", "4", "5"].includes(process.argv[2]) ? `-${process.argv[2]}` : "";
+const PAGE = ["2", "3", "4", "5", "6"].includes(process.argv[2]) ? `-${process.argv[2]}` : "";
 const out = root + "tools/sfx/out/";
-const folder = PAGE === "-5" ? "roi-champignon" : `jeu${PAGE}`;
-const name = PAGE === "-5" ? "roi-champignon" : `bruitages${PAGE}`;
-const title = PAGE === "-5" ? "Bruitages du Roi champignon" : "Bruitages du jeu";
+const own = { "-5": ["roi-champignon", "du Roi champignon"], "-6": ["titan-lave", "du Titan de lave"] }[PAGE];
+const folder = own?.[0] ?? `jeu${PAGE}`;
+const name = own?.[0] ?? `bruitages${PAGE}`;
+const title = `Bruitages ${own?.[1] ?? "du jeu"}`;
 const register = JSON.parse(readFileSync(out + `${folder}/registre.json`, "utf8"));
 const base64 = (file) => readFileSync(file).toString("base64");
 const groups = JSON.parse(readFileSync(root + `tools/sfx/game-sounds${PAGE}.json`, "utf8"));

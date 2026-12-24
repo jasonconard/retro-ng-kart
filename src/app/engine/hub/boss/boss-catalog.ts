@@ -26,7 +26,8 @@ export type BossId =
   | "dragon-azur"
   | "aigle"
   | "roi-champignon"
-  | "colosse";
+  | "colosse"
+  | "titan-lave";
 
 export interface BossInfo {
   id: BossId;
@@ -289,6 +290,34 @@ export const BOSSES: readonly BossInfo[] = [
       { power: "shield", weight: 40 },
       { power: "carrot", weight: 35 },
       { power: "missile", weight: 25 },
+    ],
+  },
+  {
+    id: "titan-lave",
+    name: "Le Titan de lave",
+    zone: "volcan",
+    coins: 600,
+    success: "Briseur de basalte",
+    accessory: null,
+    ability: "obsidienne",
+    place: "Cratère du Titan",
+    phases: 4,
+    playerHp: 7,
+    defeat: "LE TITAN T'A EU",
+    tagline:
+      "Il dort dans son lac de lave, au pied du volcan. Ses poings sont durs comme la roche… sauf quand la vapeur les refroidit.",
+    boxes: "missiles, boucliers et turbos",
+    weakness: "un poing gelé par un geyser",
+    notice: {
+      zone: "Volcan",
+      title: "La terre gronde au pied du volcan…",
+    },
+    tip: "Reste sur un geyser jusqu'à ce que son cercle devienne bleu, puis file : son poing gèle, fonce dedans. La lave monte ? Grimpe sur un tertre. À la fin, prends la corniche et ne lâche rien jusqu'au bout.",
+    powers: [
+      { power: "missile", weight: 28 },
+      { power: "rock", weight: 14 },
+      { power: "shield", weight: 34 },
+      { power: "carrot", weight: 24 },
     ],
   },
 ];

@@ -3,6 +3,7 @@ import { signal } from "@angular/core";
 import { Router, provideRouter } from "@angular/router";
 import { HubPageComponent, TOUCH_ROW } from "./hub-page.component";
 import { HubService } from "../../engine/hub/hub.service";
+import type { ObsidianHud } from "../../engine/hub/progression/obsidian";
 import type { ShrinkHud } from "../../engine/hub/progression/kart-shrink";
 import type { DiveHud } from "../../engine/hub/deep/dive-gauge";
 import { FOCUS_ZOOM, HubMapService } from "./hub-map/hub-map.service";
@@ -87,6 +88,7 @@ class FakeHub {
   deepRound = signal(null);
   shrinkHud = signal<ShrinkHud | null>(null);
   diveHud = signal<DiveHud | null>(null);
+  obsidianHud = signal<ObsidianHud | null>(null);
   aloft = { round: signal(null) };
   tiny = { round: signal(null) };
   deepSpot = () => null;
@@ -1012,6 +1014,24 @@ describe("HubPageComponent: a game pad", () => {
     hub.diveHud.set(null);
     await fixture.whenStable();
     expect(dive()).toBeNull();
+  });
+
+  it("les roues d'obsidienne : leur jauge sur la lave, l'alerte, puis le repos", async () => {
+    const gauge = () => element.querySelector("app-lava-gauge .gauge");
+    expect(gauge()).toBeNull();
+    hub.obsidianHud.set({ gauge: 0.6, soon: false, on: true });
+    await fixture.whenStable();
+    expect(gauge()?.getAttribute("aria-valuenow")).toBe("60");
+    expect(gauge()?.textContent).toContain("Lave");
+    hub.obsidianHud.set({ gauge: 0.2, soon: true, on: true });
+    await fixture.whenStable();
+    expect(gauge()?.classList.contains("soon")).toBe(true);
+    hub.obsidianHud.set({ gauge: 0.4, soon: false, on: false });
+    await fixture.whenStable();
+    expect(gauge()?.textContent).toContain("refroidissent");
+    hub.obsidianHud.set(null);
+    await fixture.whenStable();
+    expect(gauge()).toBeNull();
   });
 
   it("opens the pause with Start, goes back with B, resumes with Start", async () => {

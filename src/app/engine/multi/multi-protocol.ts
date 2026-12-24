@@ -155,6 +155,8 @@ export const KART_FLAGS = {
   small: 64,
   /** On a marked wall, its claw tyres out (hub/progression/climber.ts) */
   climb: 128,
+  /** Its wheels of obsidian, black and aglow (hub/progression/obsidian.ts) */
+  lava: 256,
 } as const;
 
 /**
