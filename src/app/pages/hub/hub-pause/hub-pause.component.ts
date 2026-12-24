@@ -37,7 +37,9 @@ import { CarnetMapTarget } from "../hub-carnet/carnet-page.component";
 import { HubMultiComponent } from "../hub-multi/hub-multi.component";
 import { OptionsPanelComponent } from "./options-panel.component";
 import { ChallengesPanelComponent } from "./challenges-panel.component";
+import { HubService } from "../../../engine/hub/hub.service";
 import { MapSideComponent } from "./map-side.component";
+import { DeepMapComponent } from "../deep/deep-map.component";
 import { ChallengeService } from "../../../engine/hub/challenges/challenge.service";
 import { tabEnterClass } from "../../../shared/motion/pause-tabs";
 
@@ -157,6 +159,7 @@ const CARNET_PAGE_HINTS: PauseHint[] = [
     OptionsPanelComponent,
     ChallengesPanelComponent,
     MapSideComponent,
+    DeepMapComponent,
   ],
   host: {
     role: "dialog",
@@ -168,6 +171,8 @@ export class HubPauseComponent implements OnDestroy {
   private readonly sfx = inject(MenuSfxService);
   protected readonly i18n = inject(I18nService);
   private readonly maps = inject(HubMapService);
+  /** (au grand fond : sa carte à lui) */
+  readonly hub = inject(HubService);
   readonly carnet = inject(CarnetService);
   readonly multi = inject(MultiService);
 

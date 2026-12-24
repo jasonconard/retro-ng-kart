@@ -3893,5 +3893,202 @@
       }
     ],
     "integration": "en jeu : assets/sfx/jeu/amb-restaurant.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-fond-ambiance",
+    "name": "Sous l'eau",
+    "text": "(tools/sfx/deep-sounds.py)",
+    "duration": 16.0,
+    "loop": true,
+    "round": 1,
+    "status": "todo",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 504641,
+        "title": "Underwater Ambience",
+        "author": "Fission9",
+        "url": "https://freesound.org/s/504641/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 349882,
+        "title": "063015 Hydrophone water bubbles 3.wav",
+        "author": "thaighaudio",
+        "url": "https://freesound.org/s/349882/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/fond-ambiance.mp3 — à valider à l'oreille"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-fond-fosse",
+    "name": "La fosse",
+    "text": "(tools/sfx/deep-sounds.py)",
+    "duration": 16.0,
+    "loop": true,
+    "round": 1,
+    "status": "todo",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 875512,
+        "title": "Ambient Deep Bubbly Rumble Loop",
+        "author": "loganzsound",
+        "url": "https://freesound.org/s/875512/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/fond-fosse.mp3 — à valider à l'oreille"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-fond-bulles",
+    "name": "Colonne de bulles",
+    "text": "(tools/sfx/deep-sounds.py)",
+    "duration": 8.0,
+    "loop": true,
+    "round": 1,
+    "status": "todo",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 733812,
+        "title": "Hydrophone underwater flow",
+        "author": "Salomé_Lubczanski",
+        "url": "https://freesound.org/s/733812/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/fond-bulles.mp3 — à valider à l'oreille"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-fond-plonge",
+    "name": "Le kart plonge",
+    "text": "(tools/sfx/deep-sounds.py)",
+    "duration": 2.26,
+    "loop": false,
+    "round": 1,
+    "status": "todo",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 679407,
+        "title": "Dipping below water 2",
+        "author": "adviseme333",
+        "url": "https://freesound.org/s/679407/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 882270,
+        "title": "Underwater Bubbles Rising",
+        "author": "Qvantor",
+        "url": "https://freesound.org/s/882270/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/fond-plonge.mp3 — à valider à l'oreille"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-fond-sort",
+    "name": "Le kart remonte en mer",
+    "text": "(tools/sfx/deep-sounds.py)",
+    "duration": 1.82,
+    "loop": false,
+    "round": 1,
+    "status": "todo",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 882270,
+        "title": "Underwater Bubbles Rising",
+        "author": "Qvantor",
+        "url": "https://freesound.org/s/882270/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 212143,
+        "title": "SPLASH (by blaukreuz)",
+        "author": "qubodup",
+        "url": "https://freesound.org/s/212143/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/fond-sort.mp3 — à valider à l'oreille"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-fond-choc",
+    "name": "Un choc sous l'eau",
+    "text": "(tools/sfx/deep-sounds.py)",
+    "duration": 0.58,
+    "loop": false,
+    "round": 1,
+    "status": "todo",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 336494,
+        "title": "LowThump_01.wav",
+        "author": "Faulkin",
+        "url": "https://freesound.org/s/336494/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/fond-choc.mp3 — à valider à l'oreille"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-fond-coffre",
+    "name": "Un coffre englouti s'ouvre",
+    "text": "(tools/sfx/deep-sounds.py)",
+    "duration": 1.54,
+    "loop": false,
+    "round": 1,
+    "status": "todo",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 771164,
+        "title": "Treasure Chest Open",
+        "author": "steprock",
+        "url": "https://freesound.org/s/771164/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 882270,
+        "title": "Underwater Bubbles Rising",
+        "author": "Qvantor",
+        "url": "https://freesound.org/s/882270/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/fond-coffre.mp3 — à valider à l'oreille"
   }
 ]

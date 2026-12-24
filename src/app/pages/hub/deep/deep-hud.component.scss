@@ -1,0 +1,47 @@
+@use "../../../../styles/rr" as *;
+
+:host {
+  position: absolute;
+  z-index: 12;
+  top: calc(18px + var(--safe-top));
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.round {
+  @include rr-panel;
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  padding: 8px 18px;
+  font-family: $rr-font;
+  color: $rr-text;
+}
+
+.name {
+  @include rr-eyebrow;
+  font-size: 12px;
+}
+
+.time {
+  @include rr-display(30px);
+  min-width: 2.4em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.count {
+  color: $rr-gold;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-height: 520px), (max-width: 760px) {
+  .name {
+    display: none;
+  }
+  .time {
+    font-size: 22px;
+  }
+}

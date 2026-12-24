@@ -80,6 +80,8 @@ import { HUB_PROP_NODES } from "./hub-props.tsl";
 import { paintMaterial } from "./hub-paint.tsl";
 // (un cycle aussi : bareMaterial et uniformOf lus à la construction)
 import { shadowsMaterial } from "./hub-shadows.tsl";
+// (un cycle aussi : le grand fond, ses matières lues à la construction)
+import * as deep from "./hub-deep.tsl";
 
 /*
  * The island's isolated materials in TSL: the race's dome (race/hub-dome.ts), the
@@ -554,4 +556,10 @@ export const HUB_NODE_MATERIALS: HubNodeMaterials = {
   paint: paintMaterial,
   shadows: shadowsMaterial,
   shadedLight: shadedLightColor,
+  deep: {
+    ground: (uniforms) => deep.deepGround(uniforms),
+    sea: (uniforms) => deep.deepSea(uniforms),
+    swim: (uniforms) => deep.deepSwim(uniforms),
+    light: (uniforms) => deep.deepLight(uniforms),
+  },
 };

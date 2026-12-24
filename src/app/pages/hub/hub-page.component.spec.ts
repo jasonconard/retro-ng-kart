@@ -76,6 +76,10 @@ class FakeHub {
   error = signal<string | null>(null);
   windArrow = signal(0);
   veil = signal(0);
+  inDeep = signal(false);
+  deepVeil = signal(false);
+  deepRound = signal(null);
+  deepSpot = () => null;
   /** A talking character's bubble (HubService.talk): none by default */
   talk = signal<HubTalkShown | null>(null);
   talkSlot: HTMLElement | null = null;
