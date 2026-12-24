@@ -10,7 +10,9 @@
  * .L/.R, cape_1…4, ear.L/R). Vehicles: materials named *_paint, *_stripe, *_pin,
  * *_accent take the pilot's livery, *_emblem its emblem, the wheels' *_rim a steel;
  * empties for the mounts (m_seat, m_steer, m_wing, m_exhaust_R/L, m_bumper,
- * m_antenna) and the wheels (w_front_R/L, w_rear_R/L).
+ * m_antenna) and the wheels (w_front_R/L, w_rear_R/L; an empty's scale: its wheel's
+ * width and radius, the tractor's big ones). The body's extras: its footprint, a
+ * motorbike's « straddle » (the pilot's thighs opened) and « lean » (into the turns).
  */
 import {
   AdditiveBlending,
@@ -193,7 +195,14 @@ interface Mounts {
   bumper: Vector3;
   antenna: Vector3;
   exhaust: Vector3[];
-  wheels: { x: number; z: number; front: boolean }[];
+  wheels: {
+    x: number;
+    z: number;
+    front: boolean;
+    /** The wheel's width and radius there, as shares of the ordinary wheel's */
+    width: number;
+    radius: number;
+  }[];
 }
 
 interface Vehicle {
@@ -204,6 +213,9 @@ interface Vehicle {
   mounts: Mounts;
   foot: { w: number; l: number; h: number };
   lift: number;
+  /** A motorbike: its pilot's thighs opened (rad), its lean into the turns (0…1) */
+  straddle: number;
+  lean: number;
 }
 
 function buildVehicle(
@@ -236,7 +248,14 @@ function buildVehicle(
     exhaust: [at("m_exhaust_R"), at("m_exhaust_L")],
     wheels: ["w_front_R", "w_front_L", "w_rear_R", "w_rear_L"].map((n) => {
       const p = at(n);
-      return { x: p.x, z: p.z, front: n.includes("front") };
+      const scale = find(model, n)?.scale;
+      return {
+        x: p.x,
+        z: p.z,
+        front: n.includes("front"),
+        width: scale?.x ?? 1,
+        radius: scale?.y ?? 1,
+      };
     }),
   };
   const ex = find(model, "body")?.userData ?? {};
@@ -246,6 +265,11 @@ function buildVehicle(
   const stock = find(model, "exhaust_stock");
   if (stock) {
     stock.visible = accessory !== "echappement";
+  }
+  // (a rear wing of its own: the same)
+  const wing = find(model, "wing_stock");
+  if (wing) {
+    wing.visible = accessory !== "aileron";
   }
   // the planks over the wheels (the drakkar) rise with bigger wheels
   const cover = find(model, "wheel_cover");
@@ -260,17 +284,17 @@ function buildVehicle(
   const wheels: Vehicle["wheels"] = [];
   for (const wm of mounts.wheels) {
     const pivot = new Group();
-    pivot.position.set(wm.x, r, wm.z);
+    // (a bigger wheel: the tyre's extra radius, `lift`, the same for all of them)
+    const wr = BASE_WHEEL_R * wm.radius + lift;
+    pivot.position.set(wm.x, wr, wm.z);
     const w = new Group();
     const m = wheelGltf.scene.clone(true);
     toonify(m, { rim: STEEL }, null);
-    if (wm.x < 0) {
-      m.scale.x = -1;
-    }
+    m.scale.set(wm.x < 0 ? -wm.width : wm.width, wr / r, wr / r);
     w.add(m);
     pivot.add(w);
     root.add(pivot);
-    wheels.push({ pivot, wheel: w, front: wm.front, r });
+    wheels.push({ pivot, wheel: w, front: wm.front, r: wr });
   }
   for (const v of [
     mounts.seat,
@@ -282,7 +306,17 @@ function buildVehicle(
   ]) {
     v.y += lift;
   }
-  return { root, body, steer, wheels, mounts, foot, lift };
+  return {
+    root,
+    body,
+    steer,
+    wheels,
+    mounts,
+    foot,
+    lift,
+    straddle: ex.straddle ?? 0,
+    lean: ex.lean ?? 0,
+  };
 }
 
 /** The accessory on its mounts; the exhausts' tips when it moves them */
@@ -334,8 +368,11 @@ function bone(root: Object3D, n: string): Bone | null {
     root.getObjectByName(n.replace(/\./g, ""))) as Bone | null;
 }
 
-/** A pilot sitting at the origin (the seat), hands for the wheel at `steer` */
-function buildPilot(gltf: GLTF, steer: Vector3): PilotRig {
+/**
+ * A pilot sitting at the origin (the seat), hands for the wheel at `steer`; astride: its
+ * thighs opened by `straddle` (rad)
+ */
+function buildPilot(gltf: GLTF, steer: Vector3, straddle = 0): PilotRig {
   const r = ramps();
   const root = new Group();
   const model = SkeletonUtils.clone(gltf.scene);
@@ -370,6 +407,18 @@ function buildPilot(gltf: GLTF, steer: Vector3): PilotRig {
       all.push(o as Bone);
     }
   });
+  if (straddle) {
+    root.updateMatrixWorld(true);
+    for (const [name, side] of [
+      ["thigh.L", 1],
+      ["thigh.R", -1],
+    ] as const) {
+      const thigh = bone(model, name);
+      if (thigh) {
+        turnWorld(thigh, pilotEuler(root, 0, side * straddle, 0));
+      }
+    }
+  }
   const rig: PilotRig = {
     root,
     spine: bone(model, "spine"),
@@ -759,7 +808,11 @@ export class Kart3d {
     );
     let rig: PilotRig | null = null;
     if (pilot) {
-      rig = buildPilot(pilot, v.mounts.steer.clone().sub(v.mounts.seat));
+      rig = buildPilot(
+        pilot,
+        v.mounts.steer.clone().sub(v.mounts.seat),
+        v.straddle
+      );
       rig.root.position.copy(v.mounts.seat);
       v.body.add(rig.root);
     }
@@ -897,8 +950,14 @@ export class Kart3d {
         w.pivot.rotation.y = drift ? drift * 0.3 : -s.steer * 0.42;
       }
     }
-    // drifting: the body rolls out of the turn
-    v.body.rotation.z = drift ? -drift * 0.1 : 0;
+    if (v.lean) {
+      // a motorbike: all of it leans into the turn, its wheels too
+      const into = (drift ? drift * 0.42 : s.steer * 0.3) * v.lean;
+      v.root.rotation.z += (into - v.root.rotation.z) * Math.min(1, dt * 9);
+    } else {
+      // drifting: the body rolls out of the turn
+      v.body.rotation.z = drift ? -drift * 0.1 : 0;
+    }
     const fire = drift ? (s.fire ?? 0) : 0;
     this.driftFlames.forEach((g, i) => {
       setDriftFlame(g, far ? 0 : fire, t, i);

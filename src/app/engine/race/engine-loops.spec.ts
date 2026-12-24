@@ -2,7 +2,9 @@ import {
   ENGINE_RATES,
   ENGINE_RATE_CAP,
   EngineRev,
+  ENGINE_TUNES,
   engineLoopOf,
+  engineTuneOf,
   nearEngines,
 } from "./engine-loops";
 import { MAX_SPEED_BASE } from "../services/driver.service";
@@ -27,11 +29,20 @@ describe("engine loops", () => {
     expect(engineLoopOf("soucoupe")).toBe("kart");
   });
 
+  it("the vehicles without a loop of their own: another's, higher or lower", () => {
+    const tone = (id: string) =>
+      new EngineRev().step(racer(100), 1 / 60, engineTuneOf(id)).rate;
+    expect(engineLoopOf("tracteur")).toBe("drakkar");
+    expect(tone("monoplace")).toBeGreaterThan(tone("carotte"));
+    expect(tone("tracteur")).toBeLessThan(tone("drakkar"));
+    expect(engineTuneOf("constructor")).toEqual(engineTuneOf("kart"));
+  });
+
   it("revs up continuously with the speed (no gear drop)", () => {
     const rev = new EngineRev();
     let last = 0;
     for (let level = 0; level <= MAX_SPEED_BASE; level += 10) {
-      const { rate } = rev.step(racer(level), 1 / 60, "kart");
+      const { rate } = rev.step(racer(level), 1 / 60, ENGINE_TUNES["kart"]);
       expect(rate).toBeGreaterThanOrEqual(last);
       last = rate;
     }
@@ -39,11 +50,15 @@ describe("engine loops", () => {
   });
 
   it("a boost and the air raise it, never past the cap", () => {
-    const top = new EngineRev().step(racer(MAX_SPEED_BASE), 1 / 60, "drakkar");
+    const top = new EngineRev().step(
+      racer(MAX_SPEED_BASE),
+      1 / 60,
+      ENGINE_TUNES["drakkar"]
+    );
     const boosted = new EngineRev().step(
       racer(MAX_SPEED_BASE, { bonus: 2, airborne: true }),
       1 / 60,
-      "drakkar"
+      ENGINE_TUNES["drakkar"]
     );
     expect(boosted.rate).toBeGreaterThan(top.rate);
     expect(boosted.rate).toBeLessThanOrEqual(ENGINE_RATE_CAP);
@@ -51,11 +66,11 @@ describe("engine loops", () => {
 
   it("louder accelerating than lifting off", () => {
     const up = new EngineRev();
-    up.step(racer(50), 0.1, "kart");
-    const pushing = up.step(racer(80), 0.1, "kart");
+    up.step(racer(50), 0.1, ENGINE_TUNES["kart"]);
+    const pushing = up.step(racer(80), 0.1, ENGINE_TUNES["kart"]);
     const down = new EngineRev();
-    down.step(racer(110), 0.1, "kart");
-    const lifting = down.step(racer(80), 0.1, "kart");
+    down.step(racer(110), 0.1, ENGINE_TUNES["kart"]);
+    const lifting = down.step(racer(80), 0.1, ENGINE_TUNES["kart"]);
     expect(pushing.volume).toBeGreaterThan(lifting.volume);
   });
 

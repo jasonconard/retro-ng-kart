@@ -615,6 +615,16 @@ export class ChallengeService {
     return true;
   }
 
+  /** Coins spent (the garage's shop): false when there are not enough */
+  spend(price: number): boolean {
+    const save = this.save();
+    if (!(price > 0) || save.coins < price) {
+      return false;
+    }
+    this.save.set({ ...save, coins: save.coins - price });
+    return true;
+  }
+
   /** The garage's effects' extra colours (the cosmetics bought) */
   readonly extraColors = computed(() =>
     COSMETICS.filter((c) => this.save().owned.includes(c.id)).map(

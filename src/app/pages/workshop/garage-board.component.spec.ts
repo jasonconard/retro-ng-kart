@@ -1,5 +1,6 @@
 import { signal } from "@angular/core";
 import { CARNET_RARE_SPECIES } from "../../engine/hub/carnet/carnet-catalog";
+import { ChallengeService } from "../../engine/hub/challenges/challenge.service";
 import { CarnetService } from "../../engine/hub/carnet/carnet.service";
 import { TestBed } from "@angular/core/testing";
 import { Component, input } from "@angular/core";
@@ -50,7 +51,12 @@ describe("GarageBoardComponent", () => {
     localStorage.clear();
     await TestBed.configureTestingModule({
       imports: [GarageBoardComponent],
-      providers: [{ provide: AudioService, useValue: { setVolumes: vi.fn() } }],
+      providers: [
+        {
+          provide: AudioService,
+          useValue: { setVolumes: vi.fn(), playFile: vi.fn() },
+        },
+      ],
     })
       .overrideComponent(GarageBoardComponent, {
         remove: { imports: [KartShowroomComponent] },
@@ -70,10 +76,10 @@ describe("GarageBoardComponent", () => {
     const { fixture, state } = await create();
     const el: HTMLElement = fixture.nativeElement;
     expect(el.querySelectorAll(".cell").length).toBe(
-      fixture.componentInstance.drivers().length
+      fixture.componentInstance.drivers().length,
     );
-    // (the vehicle, the tyres, the accessory, the cylinder class, the effects)
-    expect(el.querySelectorAll(".part").length).toBe(5);
+    // (the vehicle, the tyres, the accessory, the cylinder class, the effects, the shop)
+    expect(el.querySelectorAll(".part").length).toBe(6);
     expect(el.querySelectorAll(".stat").length).toBe(6);
     expect(el.textContent).toContain(state.driver().name);
   });
@@ -85,7 +91,7 @@ describe("GarageBoardComponent", () => {
     expect(el.querySelector(".board")!.getAttribute("data-sub")).toBe("pilot");
     const other = board.drivers().find((d) => d.id !== state.driver().id)!;
     el.querySelector<HTMLButtonElement>(
-      `.cell[aria-label="${other.name}"]`
+      `.cell[aria-label="${other.name}"]`,
     )!.click();
     await fixture.whenStable();
     expect(state.driver().id).toBe(other.id);
@@ -96,13 +102,13 @@ describe("GarageBoardComponent", () => {
     board.row.set("tyres");
     const before = state.tyres().id;
     expect(
-      board.onKey(new KeyboardEvent("keydown", { key: "ArrowRight" }))
+      board.onKey(new KeyboardEvent("keydown", { key: "ArrowRight" })),
     ).toBe(true);
     await fixture.whenStable();
     expect(state.tyres().id).not.toBe(before);
     const index = TYRES.findIndex((t) => t.id === state.tyres().id);
     expect(fixture.nativeElement.textContent).toContain(
-      `${index + 1}/${TYRES.length}`
+      `${index + 1}/${TYRES.length}`,
     );
 
     board.onKey(new KeyboardEvent("keydown", { key: "ArrowUp" }));
@@ -165,7 +171,7 @@ describe("GarageBoardComponent", () => {
     expect(board.fxIndex()).toBe(1);
     await fixture.whenStable();
     expect(
-      fixture.nativeElement.querySelectorAll(".fx-row")[1].classList
+      fixture.nativeElement.querySelectorAll(".fx-row")[1].classList,
     ).toContain("focus");
     // (l'autocollant, puis la livrée légendaire, pas encore gagnée : rien)
     for (let i = 0; i < board.effects.length; i++) {
@@ -179,6 +185,58 @@ describe("GarageBoardComponent", () => {
     key("Enter");
     await fixture.whenStable();
     expect(board.effectsOpen()).toBe(false);
+  });
+
+  it("the shop: the locked vehicles seen, one bought after a question", async () => {
+    const { fixture, state, board } = await create();
+    const el: HTMLElement = fixture.nativeElement;
+    const key = (k: string) =>
+      board.onKey(new KeyboardEvent("keydown", { key: k }));
+    const coins = TestBed.inject(ChallengeService);
+    coins.earn(2500);
+    board.row.set("shop");
+    key("Enter");
+    await fixture.whenStable();
+    expect(el.querySelectorAll(".offer").length).toBe(5);
+    expect(el.textContent).toContain("Bats DJ Néon");
+    expect(el.textContent).toContain("Encore 500 pièces");
+    // (the podium: the vehicle looked at, not driven yet)
+    expect(board.podiumLook().vehicle).toBe("kaminari");
+    expect(el.querySelector(".note")!.textContent).toContain("Pas encore");
+    expect(state.vehicle().id).toBe("kart");
+    // (the question refused, then accepted)
+    key("Enter");
+    await fixture.whenStable();
+    expect(el.querySelector(".ask")!.textContent).toContain("Kaminari");
+    expect(board.hints().map((h) => h.label)).toEqual(["Confirmer", "Annuler"]);
+    key("Escape");
+    expect(coins.coins()).toBe(2500);
+    key("Enter");
+    key("Enter");
+    await fixture.whenStable();
+    expect(coins.coins()).toBe(500);
+    expect(state.vehicle().id).toBe("kaminari");
+    expect(el.textContent).toContain("est à toi");
+    // (a boss's: Enter does nothing; Escape closes the shop, then the line)
+    key("ArrowDown");
+    key("ArrowDown");
+    expect(board.shopPick()).toBe("moto-neon");
+    key("Enter");
+    expect(state.vehicle().id).toBe("kaminari");
+    key("Escape");
+    await fixture.whenStable();
+    expect(el.querySelector(".offer")).toBeNull();
+    expect(board.podiumLook().vehicle).toBe("kaminari");
+  });
+
+  it("the shop in English", async () => {
+    const { fixture, board } = await create("en");
+    board.openShop();
+    await fixture.whenStable();
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain("Garage shop");
+    expect(text).toContain("Beat The Harvester");
+    expect(text).not.toContain("pièces");
   });
 
   it("offers the legendary livery once every rare animal is met", async () => {
@@ -275,7 +333,7 @@ describe("GarageBoardComponent", () => {
     for (const d of DIFFICULTIES) {
       state.difficultyId.set(d.id);
       expect(await text()).toContain(
-        `${d.label} · ${DIFFICULTY_NAMES_EN[d.id]}`
+        `${d.label} · ${DIFFICULTY_NAMES_EN[d.id]}`,
       );
     }
     // (the effects' window)

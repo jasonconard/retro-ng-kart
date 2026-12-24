@@ -13,10 +13,10 @@ describe("village-folk (les habitants du village de départ)", () => {
     }
   });
 
-  it("annonce le garage et la boutique « bientôt », et l'école au sud", () => {
+  it("annonce le garage ouvert et ses véhicules, la boutique de Paillette « bientôt », et l'école au sud", () => {
     const all = VILLAGE_FOLK.flatMap((f) => f.lines).join(" ");
-    expect(all).toContain("garage ouvre bientôt");
-    expect(all).toContain("cosmétiques ouvre bientôt");
+    expect(all).toContain("garage est ouvert");
+    expect(all).toContain("boutique à moi ouvre bientôt");
     expect(all).toContain("école des armes");
     expect(all).toContain("relais");
     expect(all).toContain("sceaux");

@@ -8,7 +8,8 @@ import {
   EngineLoopId,
   EngineRev,
   EngineTone,
-  engineLoopOf,
+  EngineTune,
+  engineTuneOf,
   nearEngines,
 } from "../race/engine-loops";
 import { loopBounds } from "./sound-buffers";
@@ -533,9 +534,9 @@ export class AudioService {
     }
   }
 
-  /** The loop a racer's engine plays: its vehicle's (the player's garage one) */
-  private engineLoop(racer: Racer, player: Racer): EngineLoopId {
-    return engineLoopOf(
+  /** How a racer's engine plays: its vehicle's loop, set for it (the player's garage one) */
+  private engineTune(racer: Racer, player: Racer): EngineTune {
+    return engineTuneOf(
       racer.vehicle ?? (racer === player ? this.playerVehicle : null)
     );
   }
@@ -590,12 +591,12 @@ export class AudioService {
       }
     }
     for (const [kart, hear] of heard) {
-      const loop = this.engineLoop(kart, racer);
-      const slot = this.engineSlot(kart, loop);
+      const tune = this.engineTune(kart, racer);
+      const slot = this.engineSlot(kart, tune.loop);
       if (!slot) {
         continue;
       }
-      const tone: EngineTone = slot.rev.step(kart, dt, loop);
+      const tone: EngineTone = slot.rev.step(kart, dt, tune);
       slot.voice.set(
         tone.rate,
         this.master > 0 ? tone.volume * hear * this.duck : 0

@@ -37,6 +37,8 @@ import { ARENAS, CIRCUITS } from "../../menu/catalog";
 import { HubMinimapComponent } from "./hub-minimap.component";
 import { HubMapService } from "./hub-map/hub-map.service";
 import { AppVisibilityService } from "../../shared/services/app-visibility.service";
+import { VehicleShopService } from "../../menu/vehicle-shop.service";
+import { GARAGE_KEEPER } from "../../engine/hub/village/village-folk";
 import { HubPauseComponent, PauseTabId } from "./hub-pause/hub-pause.component";
 import { RacePauseComponent } from "./race-pause/race-pause.component";
 import { PilotTagsComponent } from "../../shared/pilot-tags/pilot-tags.component";
@@ -276,6 +278,21 @@ export class HubPageComponent implements OnDestroy {
     const site = this.freeSite();
     return site && this.playable(site) ? site : null;
   });
+  /**
+   * Beside the village's garage keeper, nothing else to start here: Enter (the pad's A,
+   * a touch) opens the garage's shop
+   */
+  readonly atGarage = computed(
+    () =>
+      !!this.hub.talk()?.on &&
+      this.hub.talk()?.npc.id === GARAGE_KEEPER &&
+      !this.hub.raceHud() &&
+      !this.entrance() &&
+      !this.challenges.nearby() &&
+      !this.challenges.run() &&
+      !this.pauseOpen()
+  );
+  private readonly shop = inject(VehicleShopService);
   private launching = false;
   /** A teleport pad's flash on screen (its race about to start) */
   readonly teleporting = signal(false);
@@ -968,7 +985,7 @@ export class HubPageComponent implements OnDestroy {
     } else if (
       button === PAD.A &&
       driving &&
-      (this.entrance() || this.challenges.nearby())
+      (this.entrance() || this.challenges.nearby() || this.atGarage())
     ) {
       this.startHere();
     }
@@ -1014,9 +1031,22 @@ export class HubPageComponent implements OnDestroy {
       this.enter();
       return;
     }
+    if (this.atGarage()) {
+      this.openShop();
+      return;
+    }
     const challenge = this.challenges.nearby();
     if (challenge && !this.hub.racing() && !this.challenges.run()) {
       this.challenges.begin(challenge);
+    }
+  }
+
+  /** The garage's shop, in the pause's Garage tab */
+  openShop() {
+    this.openPause(true, "garage");
+    // (the pause may refuse to open: a race launching…)
+    if (this.pauseOpen()) {
+      this.shop.open.set(true);
     }
   }
 

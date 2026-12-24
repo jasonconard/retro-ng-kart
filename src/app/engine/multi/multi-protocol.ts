@@ -81,7 +81,10 @@ import { ArenaFacts } from "../models/raceResult";
 
 export const PROTOCOL = 13;
 
-/** What a player looks like: the driver and the garage's parts (ids) */
+/**
+ * What a player looks like: the driver and the garage's parts (ids). An id this version
+ * does not know (a newer vehicle): the kart's (menu-state.service.ts kart3dLookOf)
+ */
 export interface KartLook {
   driver: string;
   vehicle: string;

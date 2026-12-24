@@ -3,7 +3,8 @@ import { MAX_SPEED_BASE } from "../services/driver.service";
 import { itemVolume } from "../world/item-sounds";
 
 /**
- * The engines, recorded (ElevenLabs, tools/sfx): one loop per vehicle, played
+ * The engines, recorded (ElevenLabs, tools/sfx): three loops, a vehicle's own or one of
+ * them set for it (ENGINE_TUNES), played
  * faster as the kart goes faster (a continuous rpm, no gear shifts), a little
  * higher in a boost and in the air. The player's engine, and the nearest karts'
  * (AIs, other players) by their distance.
@@ -16,9 +17,42 @@ export const ENGINE_LOOP_URLS: Record<EngineLoopId, string> = {
   drakkar: "assets/sfx/engine/drakkar.mp3",
 };
 
-/** A vehicle's loop (the 3D look's vehicle model); a kart when unknown */
+/** How a vehicle plays a loop: which one, its rate's and its volume's factors */
+export interface EngineTune {
+  loop: EngineLoopId;
+  rate: number;
+  volume: number;
+}
+
+const KART_TUNE: EngineTune = { loop: "kart", rate: 1, volume: 1 };
+/**
+ * The vehicles without a loop of their own: an existing one, higher or lower. The
+ * single-seater's howl high (the carrot's), the coupé a deep kart, the bike a light and
+ * lively one, the tractor's slow heavy beat (the drakkar's), the carp a soft hum
+ */
+export const ENGINE_TUNES: Readonly<Record<string, EngineTune>> = {
+  kart: KART_TUNE,
+  carotte: { loop: "carotte", rate: 1, volume: 1 },
+  drakkar: { loop: "drakkar", rate: 1, volume: 1 },
+  kaminari: { loop: "kart", rate: 0.86, volume: 1.05 },
+  monoplace: { loop: "carotte", rate: 1.2, volume: 0.88 },
+  "moto-neon": { loop: "kart", rate: 1.14, volume: 0.92 },
+  tracteur: { loop: "drakkar", rate: 0.7, volume: 1 },
+  carpe: { loop: "carotte", rate: 0.82, volume: 0.8 },
+};
+
+/** A vehicle's tune (the 3D look's vehicle model); the kart's when unknown */
+export function engineTuneOf(vehicle: string | null | undefined): EngineTune {
+  return (
+    (vehicle && Object.hasOwn(ENGINE_TUNES, vehicle)
+      ? ENGINE_TUNES[vehicle]
+      : null) ?? KART_TUNE
+  );
+}
+
+/** A vehicle's loop; a kart when unknown */
 export function engineLoopOf(vehicle: string | null | undefined): EngineLoopId {
-  return vehicle === "carotte" || vehicle === "drakkar" ? vehicle : "kart";
+  return engineTuneOf(vehicle).loop;
 }
 
 /**
@@ -106,7 +140,7 @@ export class EngineRev {
   }
 
   /** One frame (`dt` seconds) of the racer with this loop: the tone to play */
-  step(racer: Racer, dt: number, loop: EngineLoopId): EngineTone {
+  step(racer: Racer, dt: number, tune: EngineTune): EngineTone {
     const share = speedShare(racer);
     const rise = this.share === null ? 0 : share - this.share;
     this.share = share;
@@ -120,8 +154,8 @@ export class EngineRev {
     this.load += (pedal - this.load) * Math.min(1, ENGINE_LOAD_RATE * dt);
 
     const effect = {
-      rate: engineVariant(racer.driver?.name ?? racer.name ?? ""),
-      volume: 1,
+      rate: engineVariant(racer.driver?.name ?? racer.name ?? "") * tune.rate,
+      volume: tune.volume,
     };
     const apply = (e: { rate: number; volume: number }) => {
       effect.rate *= e.rate;
@@ -140,7 +174,7 @@ export class EngineRev {
       apply(ENGINE_WATER);
     }
 
-    const { idle, top } = ENGINE_RATES[loop];
+    const { idle, top } = ENGINE_RATES[tune.loop];
     return {
       rate: Math.min(
         ENGINE_RATE_CAP,

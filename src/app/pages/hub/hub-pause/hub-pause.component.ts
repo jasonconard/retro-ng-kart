@@ -232,7 +232,7 @@ export class HubPauseComponent implements OnDestroy {
       list.map((hint) => ({ ...hint, label: this.i18n.t(hint.label) }));
     const garage = this.tab() === "garage" ? this.garage() : undefined;
     if (garage) {
-      if (garage.effectsOpen()) {
+      if (garage.windowOpen()) {
         return garage.hints();
       }
       // (the pilot: Escape resumes; the vehicle: Escape back to the pilot, Enter resumes)
@@ -241,7 +241,7 @@ export class HubPauseComponent implements OnDestroy {
         : [
             ...garage.hints(),
             ...shown([
-              ...(garage.row() === "custom"
+              ...(garage.rowOpens()
                 ? []
                 : [
                     {
@@ -357,8 +357,8 @@ export class HubPauseComponent implements OnDestroy {
   onKey(event: KeyboardEvent) {
     if (event.key === "Tab") {
       event.preventDefault();
-      // (the garage's effects open over it: they stay, the tab with them)
-      if (!(this.tab() === "garage" && this.garage()?.effectsOpen())) {
+      // (the garage's effects or its shop open: they stay, the tab with them)
+      if (!(this.tab() === "garage" && this.garage()?.windowOpen())) {
         this.cycle(event.shiftKey ? -1 : 1);
       }
       return;
