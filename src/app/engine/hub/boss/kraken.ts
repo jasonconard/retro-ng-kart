@@ -404,6 +404,7 @@ export class Kraken implements BossFoe {
   /** Vers où va le kart (rad), son virage */
   private heading = Number.NaN;
   private turning = 0;
+  private breathing = false;
   /** La cheminée de bulles la plus proche du kart */
   private vent: Point;
   private readonly told = new Set<string>();
@@ -1501,8 +1502,10 @@ export class Kraken implements BossFoe {
     if (!this.sea.deep) {
       return;
     }
-    if (this.sea.inVent(prey.x, prey.y)) {
-      events.breathed = this.air < 0.9;
+    const inside = this.sea.inVent(prey.x, prey.y);
+    events.breathed = inside && !this.breathing && this.air < 0.9;
+    this.breathing = inside;
+    if (inside) {
       this.air = Math.min(1, this.air + dt / AIR_REFILL);
       this.burnAt = Infinity;
       return;

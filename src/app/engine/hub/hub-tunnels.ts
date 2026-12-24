@@ -3,6 +3,7 @@ import { PLATFORM_HEADROOM, PlatformFloor, PlatformSet } from "./hub-platforms";
 import { isCaveBat } from "./hub-wildlife";
 import type { Island, IslandProp } from "./island";
 import type { IsletGround, IsletSpot } from "./islets/islets";
+import { krakenPier } from "./boss/kraken-cove";
 import { lighthouseDecks } from "./islets/islets";
 
 /**
@@ -210,6 +211,10 @@ export class TunnelTerrain implements TerrainProvider {
    * arena flooding (boss/swamp-flood.ts). The karts lent the floats ride it
    */
   flood: ((x: number, y: number) => number) | null = null;
+  /** The flood stands for the sea itself, over or under its level (the Kraken's arena) */
+  floodSea = false;
+  /** All under a cover now: no rain there (the Kraken's fight under the sea) */
+  covered = false;
   /**
    * The secret islets' grounds over the sea (islets/islets.ts; null: none): in place
    * of the island's there, the platforms on them over it
@@ -243,7 +248,12 @@ export class TunnelTerrain implements TerrainProvider {
       platforms.length + decks.length + own.decks.length > 0
         ? new PlatformSet(
             [...platforms, ...own.platforms],
-            [...decks, ...own.decks]
+            // (then the Kraken's pier, boss/kraken-cove.ts)
+            [
+              ...decks,
+              ...own.decks,
+              ...(island.info.id === "island1" ? [krakenPier()] : []),
+            ]
           )
         : null;
   }
@@ -563,6 +573,9 @@ export class TunnelTerrain implements TerrainProvider {
 
   /** Under a tunnel's vault at (x, y): in its tube (no rain there, a road) */
   sheltered(x: number, y: number): boolean {
+    if (this.covered) {
+      return true;
+    }
     const at = this.within(x, y);
     if (!at) {
       return false;
@@ -773,7 +786,8 @@ export class TunnelTerrain implements TerrainProvider {
     }
     const dry = this.groundHeight(x, y);
     const water = this.flood?.(x, y) ?? Number.NaN;
-    const ground = water > dry ? water : dry;
+    const ground =
+      water > dry || (this.floodSea && !Number.isNaN(water)) ? water : dry;
     const floor = this.platforms?.floor(x, y, this.level);
     return floor && floor.h >= ground ? floor.h : ground;
   }

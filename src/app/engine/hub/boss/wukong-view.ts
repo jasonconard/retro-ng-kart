@@ -152,6 +152,9 @@ function ramps() {
   return RAMPS;
 }
 
+/** The two flat tones of the toon models (the Kraken's vertex-coloured ones too) */
+export const clothRamp = (): Texture => ramps().cloth;
+
 const METALS = /_(armor_gold|staff_gold|cloud_gold|eye_fierce_gold)$/;
 const CLOUDS = /_cloud(_gold)?$/;
 

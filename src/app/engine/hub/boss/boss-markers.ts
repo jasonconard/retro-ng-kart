@@ -4,11 +4,13 @@ import {
   DoubleSide,
   Group,
   Mesh,
+  Object3D,
   MeshBasicMaterial,
   RingGeometry,
   Scene,
 } from "three";
 import { BossArena } from "./boss-catalog";
+import { HEAD_RADIUS } from "./kraken";
 
 /**
  * The open bosses' arenas on the island, before their fight: a wide warning ring on
@@ -23,14 +25,41 @@ const RING_COLOR = "#ff7a2a";
 const LAIR_COLOR = "#6b3a1c";
 const PUDDLE_COLOR = "#2f5a2a";
 
+/** The Kraken waiting: its foot under the sea (px) */
+const LURKS = -14;
+
 export class BossMarkers {
   readonly root = new Group();
+  private lurker: Object3D | null = null;
   private readonly geometries: BufferGeometry[] = [];
   private readonly materials: MeshBasicMaterial[] = [];
 
   /** The kart this close to the arena's middle (px): its fight */
   static reach(arena: BossArena): number {
-    return arena.radius * RING_SHARE;
+    return arena.door?.r ?? arena.radius * RING_SHARE;
+  }
+
+  /** The Kraken, far, at its arena's middle out at sea (its model shared: let go only) */
+  lurk(model: Object3D, arena: BossArena) {
+    model.rotation.x = Math.PI / 2;
+    model.scale.setScalar(HEAD_RADIUS);
+    // (half out of the water, facing the shore: glTF's front is map south)
+    model.position.set(arena.x, -arena.y, LURKS);
+    model.rotation.order = "ZXY";
+    const { door } = arena;
+    model.rotation.z = door
+      ? Math.atan2(door.x - arena.x, door.y - arena.y)
+      : 0;
+    this.root.add(model);
+    this.lurker = model;
+  }
+
+  /** It breathes with the sea (hidden during its fight) */
+  render(now: number, fighting: boolean) {
+    if (this.lurker) {
+      this.lurker.visible = !fighting;
+      this.lurker.position.z = LURKS + 3 * Math.sin(now / 900);
+    }
   }
 
   constructor(
@@ -65,7 +94,9 @@ export class BossMarkers {
     this.materials.push(ringMaterial, lairMaterial, puddleMaterial);
     for (const arena of arenas) {
       const r = BossMarkers.reach(arena);
-      const z = heightAt(arena.x, arena.y) + 0.6;
+      // (called from elsewhere: the Kraken's, from the end of its pier)
+      const at = arena.door ?? arena;
+      const z = (arena.door?.h ?? heightAt(at.x, at.y)) + 0.6;
       // (Bourbeux's puddles, before his fight)
       for (const puddle of arena.puddles ?? []) {
         const pool = new Mesh(lair, puddleMaterial);
@@ -84,7 +115,7 @@ export class BossMarkers {
       inner.scale.setScalar(r * 0.55);
       for (const mesh of [outer, inner]) {
         // (world: y = -map y)
-        mesh.position.set(arena.x, -arena.y, z);
+        mesh.position.set(at.x, -at.y, z);
         mesh.renderOrder = 2;
         this.root.add(mesh);
       }
@@ -94,6 +125,7 @@ export class BossMarkers {
 
   dispose() {
     this.root.removeFromParent();
+    this.lurker?.removeFromParent();
     for (const geometry of this.geometries) {
       geometry.dispose();
     }

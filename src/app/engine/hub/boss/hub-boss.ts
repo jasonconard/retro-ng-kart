@@ -20,9 +20,18 @@ import {
   HIT_DAMAGE,
 } from "./boss-catalog";
 import { BossEvents, BossFoe } from "./boss-foe";
+import {
+  DiveWater,
+  diveKeys,
+  diveMotion,
+  diveStep,
+  noDiveKeys,
+  stopDive,
+} from "../progression/dive";
 import { SandSerpent } from "./sand-serpent";
 import { Wukong } from "./wukong";
 import { Bourbeux } from "./bourbeux";
+import { Kraken } from "./kraken";
 
 /**
  * A boss fight on the island (the Sand Serpent in its desert arena, Wukong in his
@@ -80,6 +89,8 @@ export interface HubBossHud {
   time: number;
   /** The arena's radar (the HUD's mini-map), each in -1..1 of the dome's radius */
   radar: BossRadar;
+  /** Le Kraken : l'encre sur l'écran, la descente, l'air sous la mer (0..1) */
+  sea?: { inked: boolean; plunging: boolean; air: number | null } | null;
 }
 
 /**
@@ -96,6 +107,11 @@ export interface BossRadar {
 
 /** The radar's step (share of the radius): the HUD remade only when it moves that much */
 const RADAR_STEP = 0.04;
+
+/** The air's step in the HUD (share) */
+const AIR_STEP = 0.02;
+/** Le kart entraîné sous la mer : à cette hauteur sous la surface (px) */
+const DIVE_FROM = 12;
 
 /** What the fight needs from the hub beyond a race's */
 export interface HubBossHost extends HubRaceHost {
@@ -130,6 +146,9 @@ export function makeBossFoe(
     }
     case "bourbeux": {
       return new Bourbeux(arena, start, random);
+    }
+    case "kraken": {
+      return new Kraken(arena, start, random);
     }
     case "sand-serpent": {
       return new SandSerpent(
@@ -229,6 +248,10 @@ export class HubBossFight extends HubRace {
   /** A blow's throw back still going (px a tick, fading) */
   private readonly knock = { x: 0, y: 0 };
   private bossHudKey = "";
+  /** Under the sea (the Kraken's last phase): how the kart dives (progression/dive.ts) */
+  readonly motion = diveMotion();
+  private readonly keys = noDiveKeys();
+  private diving = false;
 
   constructor(
     readonly arena: BossArena,
@@ -307,6 +330,8 @@ export class HubBossFight extends HubRace {
       this.updateCarry(player, now);
     } else if (player.fallStart >= 0) {
       this.updateFall(player, now);
+    } else if (this.deep) {
+      this.dive(player, this.deep, now);
     } else {
       this.drive(player, now);
       this.host.settle?.(player);
@@ -326,6 +351,9 @@ export class HubBossFight extends HubRace {
         y: player.y,
         vx: player.x - player.prevX,
         vy: player.y - player.prevY,
+        z: this.deep
+          ? player.h - this.deep.floorAt(player.x, player.y)
+          : undefined,
         airborne: player.airborne || this.carries.has(player),
         hopping: this.racerHops(player, now),
         // (where the chase camera looks, its turn this tick: where it comes out)
@@ -380,6 +408,52 @@ export class HubBossFight extends HubRace {
         airborne: true,
       });
     }
+  }
+
+  /** The water the kart dives in now (the Kraken's), null: on the ground, on the sea */
+  get deep(): DiveWater | null {
+    return this.foe instanceof Kraken ? this.foe.deep : null;
+  }
+
+  /** One tick under the sea: the diving lent for the fight, its keys, its objects */
+  private dive(player: Racer, water: DiveWater, now: number) {
+    const { keys, motion } = this;
+    if (!this.diving) {
+      // (dragged under: its run lost, sinking from the surface)
+      this.diving = true;
+      this.host.cancelDrift(player);
+      stopDive(motion);
+      player.airborne = false;
+      player.vz = 0;
+      player.sunk = 0;
+      player.accelerationLevel = 0;
+      player.h = player.prevH = water.surface - DIVE_FROM;
+    }
+    const input = this.host.playerActions();
+    diveKeys(this.outcome || player.spinUntil > now ? {} : input, keys);
+    diveStep(player, motion, keys, water);
+    if (!this.outcome) {
+      this.powerKey.press(
+        this.items,
+        player,
+        input,
+        now,
+        this.host.playerAim?.() ?? null
+      );
+    }
+  }
+
+  /** The Kraken's own marks on the HUD (null: another boss) */
+  private seaHud(now: number): HubBossHud["sea"] {
+    const foe = this.foe;
+    if (!(foe instanceof Kraken)) {
+      return null;
+    }
+    return {
+      inked: !this.outcome && foe.inked(now),
+      plunging: foe.plunging,
+      air: foe.deep ? Math.round(foe.air / AIR_STEP) * AIR_STEP : null,
+    };
   }
 
   /** A wave about to reach the kart: its « SAUTE ! » shown (ground-wave.ts) */
@@ -500,7 +574,9 @@ export class HubBossFight extends HubRace {
     const weak = !this.outcome && foe.weak(now);
     const bubble = this.outcome ? null : foe.bubble(now);
     const jump = !this.outcome && this.jumpCue;
+    const sea = this.seaHud(now);
     const key = [
+      sea ? `${sea.inked} ${sea.plunging} ${sea.air}` : "",
       weak,
       bubble,
       jump,
@@ -558,6 +634,7 @@ export class HubBossFight extends HubRace {
         hits: this.hits,
         time: Math.max(0, (this.endedAt || now) - this.startTime),
         radar,
+        sea,
       },
     };
     return this.bossHudCache;

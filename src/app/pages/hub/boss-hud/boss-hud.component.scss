@@ -42,7 +42,8 @@ $line: rgba(255, 255, 255, 0.2);
   }
 
   &.phase-2,
-  &.phase-3 {
+  &.phase-3,
+  &.phase-4 {
     --phase: #{$rr-red};
     --phase-bg: rgba(255, 79, 94, 0.2);
     --hp: linear-gradient(180deg, #ff7a85 0%, #d41e4a 100%);
@@ -205,6 +206,19 @@ $line: rgba(255, 255, 255, 0.2);
 
   .radar-serpent {
     background: #8ef04a;
+  }
+}
+
+// (the Kraken's: the sea's blue, it in its purple)
+.radar.sea {
+  background: #14506e;
+
+  .radar-dome {
+    background: #2a86a6;
+  }
+
+  .radar-serpent {
+    background: #9a5ce0;
   }
 }
 
@@ -421,6 +435,111 @@ $line: rgba(255, 255, 255, 0.2);
 
 // ---- The last phase's edges, a phase's banner, the notices ----
 
+// ---- The Kraken: under the sea, its ink, the way down, the air ----
+
+.sea-tint,
+.sea-ink,
+.sea-plunge {
+  position: absolute;
+  inset: 0;
+}
+
+.sea-tint {
+  background: radial-gradient(
+    ellipse 75% 80% at 50% 45%,
+    rgba(12, 90, 130, 0) 45%,
+    rgba(4, 38, 66, 0.55) 100%
+  );
+}
+
+// (splashes round the edges: the middle, the road ahead, stays clear)
+.sea-ink {
+  background:
+    radial-gradient(circle at 12% 18%, #14082b 0 11%, transparent 12.5%),
+    radial-gradient(circle at 88% 24%, #14082b 0 13%, transparent 14.5%),
+    radial-gradient(circle at 76% 6%, #1d0d3a 0 8%, transparent 9.5%),
+    radial-gradient(circle at 25% 86%, #1d0d3a 0 9%, transparent 10.5%),
+    radial-gradient(circle at 90% 82%, #14082b 0 12%, transparent 13.5%),
+    radial-gradient(circle at 5% 60%, #1d0d3a 0 9%, transparent 10.5%),
+    radial-gradient(circle at 40% 8%, #14082b 0 6%, transparent 7.5%);
+  opacity: 0.86;
+  animation: sea-ink 0.18s ease-out;
+}
+
+@keyframes sea-ink {
+  from {
+    opacity: 0;
+    transform: scale(1.3);
+  }
+}
+
+// (the time it drags the kart under: dark at its middle, clear at its end)
+.sea-plunge {
+  background: linear-gradient(180deg, #0d5a80 0%, #042338 100%);
+  animation: sea-plunge 3s ease-in-out both;
+}
+
+@keyframes sea-plunge {
+  0% {
+    opacity: 0;
+  }
+  45%,
+  62% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.air {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 200px;
+  margin: 0 auto 5px;
+  padding: 4px 10px;
+  border-radius: 10px;
+  background: $panel;
+  outline: 1px solid $line;
+  outline-offset: -0.5px;
+
+  b {
+    color: $rr-cyan;
+    font-size: 9px;
+    font-weight: 900;
+    letter-spacing: 1px;
+  }
+
+  &.low {
+    outline-color: $rr-red;
+
+    b {
+      color: $rr-red;
+    }
+
+    .air-bar i {
+      background: $rr-red;
+    }
+  }
+}
+
+.air-bar {
+  flex: 1;
+  height: 7px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.14);
+
+  i {
+    display: block;
+    height: 100%;
+    border-radius: 4px;
+    background: $rr-cyan;
+    transition: width 0.2s linear;
+  }
+}
+
 .edges {
   position: absolute;
   inset: 0;
@@ -461,7 +580,8 @@ $line: rgba(255, 255, 255, 0.2);
   animation: banner 0.35s ease-out;
 
   &.phase-2,
-  &.phase-3 {
+  &.phase-3,
+  &.phase-4 {
     --phase: #{$rr-red};
   }
 

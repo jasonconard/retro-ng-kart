@@ -36,6 +36,15 @@ const FIGHTS_EN: Readonly<Record<string, FightTexts>> = {
     noticeTitle: "Something is very hungry…",
     tip: "It absorbs everything, except with its mouth wide open or while it swells: keep an item for those moments. A swallowed exploding rock counts double! Once divided, pop the big ones and ram the small ones before they merge.",
   },
+  kraken: {
+    defeat: "THE KRAKEN SANK YOU",
+    tagline:
+      "Eight arms, one eye, and the sea all to itself. Floats on loan… then diving on loan!",
+    boxes: "missiles, exploding rocks",
+    weakness: "when it opens its eye",
+    noticeTitle: "Something is stirring out at sea…",
+    tip: "Only its open eye can be hurt: keep an item for that moment. A fallen tentacle is a ramp: jump from it onto the eye for double damage! Under the sea, dodge its charge and it will knock itself out; breathe in the bubble columns.",
+  },
   "prelude-range": {
     defeat: "THE CANNON GOT YOU",
     tagline:

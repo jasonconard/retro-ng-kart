@@ -17,7 +17,7 @@ import type { AbilityId } from "../progression/abilities";
  * "bosses").
  */
 
-export type BossId = "sand-serpent" | "wukong" | "bourbeux";
+export type BossId = "sand-serpent" | "wukong" | "bourbeux" | "kraken";
 
 export interface BossInfo {
   id: BossId;
@@ -155,6 +155,30 @@ export const BOSSES: readonly BossInfo[] = [
       { power: "missile", weight: 50 },
       { power: "tripleMissile", weight: 15 },
       { power: "rock", weight: 35 },
+    ],
+  },
+  {
+    id: "kraken",
+    name: "Le Kraken",
+    zone: "basalte",
+    coins: 600,
+    success: "Dresseur de tentacules",
+    accessory: null,
+    ability: "plongee",
+    place: "Au large des Marches",
+    phases: 5,
+    playerHp: 6,
+    defeat: "LE KRAKEN T'A COULÉ",
+    tagline:
+      "Huit bras, un œil, et la mer pour lui tout seul. Bouées prêtées… puis plongée prêtée !",
+    boxes: "missiles, rochers explosifs",
+    weakness: "quand il ouvre l'œil",
+    notice: { zone: "Côte de basalte", title: "Quelque chose remue au large…" },
+    tip: "Seul son œil ouvert craint les coups : garde un objet pour ce moment. Un tentacule couché est une rampe : saute de là sur son œil, c'est le double ! Sous la mer, esquive sa charge, il s'assommera, et respire dans les colonnes de bulles.",
+    powers: [
+      { power: "missile", weight: 50 },
+      { power: "tripleMissile", weight: 20 },
+      { power: "rock", weight: 30 },
     ],
   },
 ];
@@ -391,6 +415,11 @@ export interface BossArena {
   direction: number;
   /** Wukong's: the high bamboos he lands on (none: wukong.ts makes some) */
   perches?: BossPerch[];
+  /**
+   * Le Kraken : l'anneau où son combat s'appelle, loin de l'arène (le bout de son
+   * ponton, kraken-cove.ts), sa hauteur, son rayon ; sans : le milieu de l'arène
+   */
+  door?: { x: number; y: number; h: number; r: number };
   /** Bourbeux's: his puddles (none: bourbeux.ts makes some) */
   puddles?: BossPuddle[];
 }
