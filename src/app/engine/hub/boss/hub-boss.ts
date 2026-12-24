@@ -111,7 +111,7 @@ const RADAR_STEP = 0.04;
 /** The air's step in the HUD (share) */
 const AIR_STEP = 0.02;
 /** Le kart entraîné sous la mer : à cette hauteur sous la surface (px) */
-const DIVE_FROM = 12;
+export const DIVE_FROM = 45;
 
 /** What the fight needs from the hub beyond a race's */
 export interface HubBossHost extends HubRaceHost {

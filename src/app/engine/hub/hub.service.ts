@@ -323,7 +323,12 @@ import {
   drawBossPower,
   playerBossHp,
 } from "./boss/boss-catalog";
-import { HubBossFight, HubBossHost, bossCourse } from "./boss/hub-boss";
+import {
+  DIVE_FROM,
+  HubBossFight,
+  HubBossHost,
+  bossCourse,
+} from "./boss/hub-boss";
 import { BossEvents } from "./boss/boss-foe";
 import { SandSerpent, SerpentEvents } from "./boss/sand-serpent";
 import { SerpentView } from "./boss/serpent-view";
@@ -6709,6 +6714,13 @@ export class HubService implements HubDebugHost {
    */
   private debugAutopilot = false;
 
+  /** `hubDebug.kraken(4)` : son combat, tout de suite à cette phase (1 à 5) */
+  private readonly installKraken = addHubDebug("kraken", (phase = 1) =>
+    (this.bossFight()?.foe instanceof Kraken
+      ? Promise.resolve(true)
+      : this.debugBoss(KRAKEN_ID)
+    ).then((on) => (on ? this.debugBossPhase(phase) : "impossible"))
+  );
   private readonly installAutopilot = addHubDebug("autopilot", (on = true) => {
     this.debugAutopilot = on;
     if (this.race) {
@@ -8443,6 +8455,10 @@ export class HubService implements HubDebugHost {
   /** Le Kraken : ses éclaboussures, ses bruits (kraken-sounds.ts) */
   private krakenMoves(foe: Kraken, events: KrakenEvents) {
     this.krakenStage?.moved(events);
+    if (events.dived) {
+      // (behind the veil: the camera under the sea at once, with the kart)
+      this.cameraGround = -DIVE_FROM;
+    }
     const player = this.player;
     if (this.silent || !player) {
       return;
