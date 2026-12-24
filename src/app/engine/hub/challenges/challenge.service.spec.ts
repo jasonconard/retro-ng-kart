@@ -61,7 +61,7 @@ describe("challenge catalog", () => {
     expect(of("trial-bambou").name).toBe(
       "Allée des Lanternes → Oratoire du Roi singe"
     );
-    expect(of("drift-bambou").start?.name).toBe("Fontaine des Moines");
+    expect(of("drift-bambou").start?.name).toBe("Oratoire du Roi singe");
     expect(of("jump-bambou").start?.name).toBe("Fontaine des Moines");
     expect(of("carnet-bambou").medals).toEqual([1, 3, 4]);
   });
@@ -122,7 +122,7 @@ describe("challenge catalog", () => {
   it("names the challenges with their places elided (no « Saut de Oratoire »)", () => {
     const of = (id: string) => CHALLENGES.find((c) => c.id === id)!;
     expect(of("jump-bambou").name).toBe("Saut de la Fontaine des Moines");
-    expect(of("drift-bambou").name).toBe("Drift de la Fontaine des Moines");
+    expect(of("drift-bambou").name).toBe("Drift de l'Oratoire du Roi singe");
     for (const challenge of CHALLENGES) {
       expect(challenge.name).not.toMatch(/ de [AEIOUYaeiouyÂÈÉÊÎÔâèéêîô]/);
       expect(challenge.name).not.toMatch(/ de (Le|La|Les) /);
