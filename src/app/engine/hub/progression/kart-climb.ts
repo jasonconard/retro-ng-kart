@@ -19,6 +19,8 @@ import {
 
 /** Les griffes sortent (rentrent) en ce temps (ms) */
 const CLAWS_TIME = 220;
+/** Une marche de rocher plus haute (px) est un mur */
+const CRAG_STEP = 8;
 /** La clé des rochers de l'île dans `crags` ; celle d'une arène de boss */
 const ISLAND = "island";
 const ARENA = "arena";
@@ -83,6 +85,18 @@ export class KartClimb {
   render(dt: number, cameraX: number, cameraY: number) {
     this.view?.render(dt, cameraX, cameraY);
     this.sites?.render(dt, cameraX, cameraY);
+  }
+
+  /**
+   * (x, y) est dans un rocher plus haut que le kart : sa face est un mur, même frôlée
+   * (RacerService n'y voit pas de falaise, le kart entrait puis surgissait au sommet).
+   * Déjà dedans, il peut en sortir
+   */
+  into(racer: Racer, x: number, y: number): boolean {
+    const over = racer.h + CRAG_STEP;
+    return (
+      this.crags.at(x, y) > over && !(this.crags.at(racer.x, racer.y) > over)
+    );
   }
 
   /** Le sol là où les rochers le recouvrent : `under`, le relief, ailleurs */

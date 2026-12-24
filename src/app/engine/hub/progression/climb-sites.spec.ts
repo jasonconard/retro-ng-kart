@@ -136,11 +136,13 @@ describe("les lieux à grimper", () => {
     terrain.crags = kart.crags;
     climber = kart.climber;
     service.terrain = terrain;
+    service.obstacle = (one, x, y) => kart.into(one, x, y);
     ground = (x, y) => terrain.heightAt(x, y);
     events = [];
   });
   afterEach(() => {
     service.terrain = null;
+    service.obstacle = null;
   });
 
   function put(site: ClimbSite, x: number, y: number, turn: number) {
@@ -297,6 +299,60 @@ describe("les lieux à grimper", () => {
     }
     return -1;
   }
+
+  // ---- Les faces frôlées ----
+
+  it("une face frôlée : longée, jamais dessus d'un coup, avec ou sans griffes", () => {
+    const luck = luckOf(77);
+    for (const site of CLIMB_SITES) {
+      const { points } = site.massifs[0];
+      const middle = points.reduce(
+        (sum, [x, y]) => [
+          sum[0] + x / points.length,
+          sum[1] + y / points.length,
+        ],
+        [0, 0]
+      );
+      for (const [k, [x0, y0]] of points.entries()) {
+        const [x1, y1] = points[(k + 1) % points.length];
+        for (const slant of [0, 4, 10]) {
+          // (à 6 px de la face, presque parallèle à elle, tourné un peu vers elle)
+          const [mx, my] = [(x0 * 3 + x1) / 4, (y0 * 3 + y1) / 4];
+          const long = Math.hypot(x1 - x0, y1 - y0);
+          let [nx, ny] = [(y1 - y0) / long, (x0 - x1) / long];
+          if ((mx - middle[0]) * nx + (my - middle[1]) * ny < 0) {
+            [nx, ny] = [-nx, -ny];
+          }
+          put(site, mx + nx * 6, my + ny * 6, 0);
+          if (kart.crags.at(racer.x, racer.y) > racer.h + 8) {
+            continue;
+          }
+          const a = onMap(site, x0, y0);
+          const b = onMap(site, x1, y1);
+          const along = (Math.atan2(b.x - a.x, b.y - a.y) * 180) / Math.PI;
+          const inward = onMap(site, middle[0], middle[1]);
+          const toward =
+            (Math.atan2(inward.x - racer.x, inward.y - racer.y) * 180) /
+            Math.PI;
+          racer.rotation = along + Math.sign(wrap(toward - along)) * slant;
+          let { h } = racer;
+          for (let t = 0; t < 240; t++) {
+            step({
+              ...NOTHING,
+              forward: true,
+              jump: luck() < 0.02,
+              may: false,
+            });
+            expect(
+              racer.h - h,
+              `${site.id} face ${k} biais ${slant}`
+            ).toBeLessThan(25);
+            ({ h } = racer);
+          }
+        }
+      }
+    }
+  });
 
   // ---- Les données ----
 

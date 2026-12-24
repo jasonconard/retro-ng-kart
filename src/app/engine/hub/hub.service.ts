@@ -1737,6 +1737,7 @@ export class HubService implements HubDebugHost {
       this.racerService.obstacle = (racer, x, y) =>
         features.blocks(racer, x, y) ||
         (this.race?.blocks(racer, x, y) ?? false) ||
+        this.kartClimb.into(racer, x, y) ||
         (this.preludeGate?.blocks(x, y) ?? false);
       this.loadStep(0.72, "Arrivée du kart");
       // (its 3D model awaited before the materials are compiled: else built after,
