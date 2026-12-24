@@ -47,43 +47,49 @@ SHOTS = {
 }
 
 
+def note(name, title, done, layers, loop, cards, script="deep-sounds.py"):
+    """Le son posé dans le jeu, sa fiche au registre (« à valider à l'oreille »)"""
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(OUT / done["file"]), "-ac", "1",
+                    "-c:a", "libmp3lame", "-q:a", "5" if loop else "4", str(TO / f"{name}.mp3")],
+                   check=True)
+    entry = dict(
+        cat="jeu", id=f"jeu-{name}", name=title, text=f"(tools/sfx/{script})",
+        duration=done["long"], loop=loop, round=1, status="todo", generated=False,
+        sources=[{"from": "Freesound", "id": i, "title": cards[str(i)]["name"],
+                  "author": cards[str(i)]["username"], "url": f"https://freesound.org/s/{i}/",
+                  "licence": "CC0", "taken": str(date.today())}
+                 for i in dict.fromkeys(one["fs"] for one in layers)],
+        integration=f"en jeu : assets/sfx/jeu/{name}.mp3 — à valider à l'oreille")
+    catalog = json.loads(CATALOG.read_text())
+    at = next((k for k, one in enumerate(catalog) if one["id"] == entry["id"]), None)
+    if at is None:
+        catalog.append(entry)
+    else:
+        catalog[at] = entry
+    CATALOG.write_text(json.dumps(catalog, ensure_ascii=False, indent=2) + "\n")
+    print(name, done)
+
+
+def shot(name, title, layers, files, cards, script="deep-sounds.py"):
+    """Un coup : ses couches ensemble"""
+    parts = [rv.layer(one, files[one["fs"]]) for one in layers]
+    x = np.zeros(max(map(len, parts)))
+    for p in parts:
+        x[: len(p)] += p
+    note(name, title, gs.finish(x, OUT / name, False), layers, False, cards, script)
+
+
 def main():
     for one in (OUT, rv.RAW, TO):
         one.mkdir(parents=True, exist_ok=True)
     ids = {one["fs"] for _, _, layers in LOOPS.values() for one in layers}
     ids |= {one["fs"] for _, layers in SHOTS.values() for one in layers}
     files, cards = rv.freesound(sorted(ids))
-    catalog = json.loads(CATALOG.read_text())
-
-    def note(name, title, done, layers, loop):
-        subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(OUT / done["file"]), "-ac", "1",
-                        "-c:a", "libmp3lame", "-q:a", "5" if loop else "4", str(TO / f"{name}.mp3")],
-                       check=True)
-        entry = dict(
-            cat="jeu", id=f"jeu-{name}", name=title, text="(tools/sfx/deep-sounds.py)",
-            duration=done["long"], loop=loop, round=1, status="todo", generated=False,
-            sources=[{"from": "Freesound", "id": i, "title": cards[str(i)]["name"],
-                      "author": cards[str(i)]["username"], "url": f"https://freesound.org/s/{i}/",
-                      "licence": "CC0", "taken": str(date.today())}
-                     for i in dict.fromkeys(one["fs"] for one in layers)],
-            integration=f"en jeu : assets/sfx/jeu/{name}.mp3 — à valider à l'oreille")
-        at = next((k for k, one in enumerate(catalog) if one["id"] == entry["id"]), None)
-        if at is None:
-            catalog.append(entry)
-        else:
-            catalog[at] = entry
-        print(name, done)
-
     for name, (title, long, layers) in LOOPS.items():
         x = gs.make_loop(layers, files, long, 1)
-        note(name, title, gs.finish(x, OUT / name, True), layers, True)
+        note(name, title, gs.finish(x, OUT / name, True), layers, True, cards)
     for name, (title, layers) in SHOTS.items():
-        parts = [rv.layer(one, files[one["fs"]]) for one in layers]
-        x = np.zeros(max(map(len, parts)))
-        for p in parts:
-            x[: len(p)] += p
-        note(name, title, gs.finish(x, OUT / name, False), layers, False)
-    CATALOG.write_text(json.dumps(catalog, ensure_ascii=False, indent=2) + "\n")
+        shot(name, title, layers, files, cards)
 
 
 if __name__ == "__main__":

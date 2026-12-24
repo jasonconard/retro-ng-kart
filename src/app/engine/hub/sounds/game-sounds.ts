@@ -75,6 +75,14 @@ export const GAME_SOUNDS = {
   "fond-sort": 0.45,
   "fond-choc": 0.4,
   "fond-coffre": 0.45,
+  // Le Kraken (boss/kraken-sounds.ts, chargés pour son combat), à valider à l'oreille
+  "kraken-cri": 0.5,
+  "kraken-mal": 0.3,
+  "kraken-claque": 0.45,
+  "kraken-encre": 0.38,
+  "kraken-vague": 0.42,
+  "kraken-tourbillon": 0.38,
+  "kraken-gerbe": 0.28,
 } satisfies Record<string, number | null>;
 
 export type GameSoundId = keyof typeof GAME_SOUNDS;

@@ -337,7 +337,12 @@ import { WukongView } from "./boss/wukong-view";
 import { Bourbeux, BourbeuxEvents } from "./boss/bourbeux";
 import { BourbeuxView } from "./boss/bourbeux-view";
 import { Kraken, KrakenEvents } from "./boss/kraken";
-import { krakenSoundsOf, playKrakenSound } from "./boss/kraken-sounds";
+import {
+  krakenSoundFiles,
+  krakenSoundsOf,
+  krakenTake,
+  playKrakenSound,
+} from "./boss/kraken-sounds";
 import { KrakenStage } from "./boss/kraken-stage";
 import { KrakenView } from "./boss/kraken-view";
 import {
@@ -7776,6 +7781,11 @@ export class HubService implements HubDebugHost {
         boss?.info.id === "wukong" ? await WukongView.load() : null;
       const bourbeuxModel =
         boss?.info.id === "bourbeux" ? await BourbeuxView.load() : null;
+      if (boss?.info.id === "kraken") {
+        for (const url of krakenSoundFiles()) {
+          void this.audio.buffer(url);
+        }
+      }
       const krakenModels =
         boss?.info.id === "kraken" ? await KrakenView.load() : null;
       await island.ensureAround(
@@ -8855,7 +8865,12 @@ export class HubService implements HubDebugHost {
       itemVolume(foe.x - player.x, foe.y - player.y)
     );
     for (const kind of krakenSoundsOf(events)) {
-      this.audio.synth((ctx, out) => playKrakenSound(kind, ctx, out, volume));
+      const take = krakenTake(kind);
+      if (take) {
+        this.playGame(take.id, (take.volume ?? 1) * volume, take.rate);
+      } else {
+        this.audio.synth((ctx, out) => playKrakenSound(kind, ctx, out, volume));
+      }
     }
   }
 
