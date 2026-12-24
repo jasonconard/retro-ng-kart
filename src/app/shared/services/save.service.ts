@@ -1,3 +1,4 @@
+import { isNativeApp, shareFile } from "../native";
 import { Injectable, inject } from "@angular/core";
 import { ProgressService } from "../../menu/progress.service";
 import { VehicleStoreService } from "../../menu/vehicle-store.service";
@@ -92,13 +93,17 @@ export class SaveService {
   /** The save downloaded as a file */
   exportSave() {
     const save = this.snapshot();
-    const blob = new Blob([JSON.stringify(save, null, 2)], {
-      type: "application/json",
-    });
+    const name = `roam-riders-sauvegarde-${save.at.slice(0, 10)}.json`;
+    const text = JSON.stringify(save, null, 2);
+    if (isNativeApp()) {
+      void shareFile(name, text);
+      return;
+    }
+    const blob = new Blob([text], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `roam-riders-sauvegarde-${save.at.slice(0, 10)}.json`;
+    link.download = name;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
