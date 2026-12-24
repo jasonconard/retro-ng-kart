@@ -26,7 +26,7 @@ import {
 import { hubBiomeSlots, setHubBiomeCount } from "./hub-light";
 import { hubDecalBare, hubDecalLush, hubDecalsVersion } from "./hub-decals";
 import { hubNodes } from "./hub-node-materials";
-import { decodeBossArenas } from "./boss/boss-catalog";
+import { islandBossArenas } from "./boss/kraken-cove";
 
 /**
  * The island's grass: lots of little clumps of blades on the grassy grounds around the
@@ -466,8 +466,9 @@ export class HubGrass {
     options: HubGrassOptions
   ) {
     this.options = { budget: 1.5, ...options };
-    this.floors = decodeBossArenas(island.info.bosses).filter(
-      (arena) => arena.puddles || arena.id === "aigle"
+    this.floors = islandBossArenas(island.info).filter(
+      (arena) =>
+        arena.puddles || arena.id === "aigle" || arena.id === "roi-champignon"
     );
     const info = island.info;
     // (the shaders' biome slots: the island's biomes, then none)

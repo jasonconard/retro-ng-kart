@@ -37,6 +37,7 @@ import type { BossRide } from "./boss-foe";
 import type { RideInput } from "./cloud-rails";
 import { MoveAction } from "../../models/racer";
 import { Aigle } from "./aigle";
+import { RoiChampignon } from "./roi-champignon";
 import { aerieBoxes } from "./aerie";
 
 /**
@@ -141,6 +142,11 @@ export interface HubBossHost extends HubRaceHost {
   bossEvents?(events: BossEvents, now: number): void;
   /** « SAUTE ! » begins: its sound */
   jumpCue?(): void;
+  /**
+   * Le combat rapetisse le kart (vrai), le rend (faux) : la fin du Roi champignon
+   * (progression/shrink.ts lend). Dit à chaque changement ; toujours rendu à la sortie
+   */
+  lendShrink?(on: boolean): void;
   /** The island's ground there (a fight on rails, high over it) */
   groundAt?(x: number, y: number): number;
 }
@@ -173,6 +179,9 @@ export function makeBossFoe(
     }
     case "aigle": {
       return new Aigle(arena, start, random);
+    }
+    case "roi-champignon": {
+      return new RoiChampignon(arena, start, random);
     }
     case "sand-serpent": {
       return new SandSerpent(
@@ -400,7 +409,9 @@ export class HubBossFight extends HubRace {
         vy: player.y - player.prevY,
         z: this.deep
           ? player.h - this.deep.floorAt(player.x, player.y)
-          : undefined,
+          : this.foe.needsHeight
+            ? player.h - this.host.heightAt(player.x, player.y)
+            : undefined,
         airborne: player.airborne || this.carries.has(player),
         hopping: this.racerHops(player, now),
         // (where the chase camera looks, its turn this tick: where it comes out)
@@ -419,6 +430,11 @@ export class HubBossFight extends HubRace {
         this.push(player, events.push.x, events.push.y);
       }
       player.slick = events.slip ? SLIME_GRIP : 1;
+      this.lift(player, events);
+      this.lendShrink(!!this.foe.lendsShrink && this.foe.hp > 0);
+      if (events.scored) {
+        this.hits++;
+      }
       // (the embers: a heart, no spin, no shield)
       if (events.burn) {
         this.playerHit(now, false);
@@ -447,6 +463,7 @@ export class HubBossFight extends HubRace {
       }
     } else {
       player.slick = 1;
+      this.lendShrink(false);
       // (its body falls back on the ground)
       this.foe.tick(now, {
         x: player.x,
@@ -463,6 +480,30 @@ export class HubBossFight extends HubRace {
     // (its slime, its ink still under the wheels: the island would slip for good)
     this.player.slick = 1;
     this.player.sunk = 0;
+    this.lendShrink(false);
+  }
+
+  /** Un chapeau à rebonds l'a lancé ; son vol le tourne un peu vers la couronne */
+  private lift(player: Racer, events: BossEvents) {
+    if (events.launch) {
+      this.host.cancelDrift(player);
+      player.jumpStart = -1;
+      player.airborne = true;
+      player.airTicks = 0;
+      player.vz = events.launch;
+    }
+    if (events.turn) {
+      player.rotation += (events.turn * 180) / Math.PI;
+    }
+  }
+
+  private shrinkLent = false;
+
+  private lendShrink(on: boolean) {
+    if (on !== this.shrinkLent) {
+      this.shrinkLent = on;
+      this.bossHost.lendShrink?.(on);
+    }
   }
 
   /** The water the kart dives in now (the Kraken's), null: on the ground, on the sea */

@@ -7,6 +7,7 @@ import { TrafficNet } from "./traffic/traffic-net";
 import type { IslandTunnel } from "./hub-tunnels";
 import { CITY_SOLIDS } from "./props/city-shops";
 import { ROAD_LIGHT_SOLIDS } from "./props/road-lights";
+import { islandClearings } from "./boss/mushroom-glade";
 
 /**
  * An island of the hub, as tools/hub/island1_map.py exports it: a grid of points every
@@ -2406,16 +2407,19 @@ export class Island implements TerrainProvider {
       this.info.format
     );
     const region = new IslandRegion(heights, attrs, shore);
-    region.props = (props as number[][]).map(
-      ([type, x, y, scale, rot, hue]) => ({
-        hue,
-        type,
-        x,
-        y,
-        scale: (scale / 100) * HUB_PROP_SCALE,
-        rotation: (rot * Math.PI) / 180,
-      })
+    // (la clairière du Roi champignon : rien n'y pousse)
+    const cleared = islandClearings(this.info.id);
+    const kept = (props as number[][]).filter(
+      ([, x, y]) => !cleared.some((c) => Math.hypot(x - c.x, y - c.y) < c.r)
     );
+    region.props = kept.map(([type, x, y, scale, rot, hue]) => ({
+      hue,
+      type,
+      x,
+      y,
+      scale: (scale / 100) * HUB_PROP_SCALE,
+      rotation: (rot * Math.PI) / 180,
+    }));
     for (const prop of region.props) {
       this.addSolid(region, prop);
       this.addFloor(region, prop);

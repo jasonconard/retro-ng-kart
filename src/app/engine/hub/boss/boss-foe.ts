@@ -22,7 +22,10 @@ export interface BossPrey {
   vy: number;
   /** In the air (a jump, carried back): nothing on the ground reaches it */
   airborne: boolean;
-  /** Its height over the ground (under the sea, over its bed: the Kraken's end) */
+  /**
+   * Its height over the ground (under the sea, over its bed: the Kraken's end; the
+   * Mushroom King's: BossFoe.needsHeight), else none
+   */
   z?: number;
   /** Hopping (its jump button: low, over a wave on the ground) */
   hopping?: boolean;
@@ -56,6 +59,12 @@ export interface BossEvents {
   jump?: boolean;
   /** A heart given back (the Azure Dragon's phase passed) */
   heal?: boolean;
+  /** Le kart lancé en l'air (px par tick vers le haut : un chapeau à rebonds) ; 0 : non */
+  launch?: number;
+  /** Le kart tourné ce pas (rad : vers la couronne visée) */
+  turn?: number;
+  /** Une touche au corps du boss sans objet (la couronne du Roi champignon), comptée */
+  scored?: boolean;
 }
 
 /** Where an object aimed at a boss goes: its middle, its height (px), its size */
@@ -112,6 +121,10 @@ export interface BossRide {
 export interface BossFoe {
   /** The fight is on rails (boss/azure-dragon.ts); none: the kart drives in the arena */
   readonly ride?: BossRide;
+  /** Il lui faut la hauteur du kart au-dessus du sol (BossPrey.z) : le Roi champignon */
+  readonly needsHeight?: boolean;
+  /** Il rapetisse le kart tant que c'est vrai (progression/shrink.ts, prêté) */
+  readonly lendsShrink?: boolean;
   readonly hp: number;
   readonly maxHp: number;
   /** Its phase now (0 first), their count */

@@ -19,7 +19,13 @@ import type { Aerie } from "./aerie";
  */
 
 export type BossId =
-  "sand-serpent" | "wukong" | "bourbeux" | "kraken" | "dragon-azur" | "aigle";
+  | "sand-serpent"
+  | "wukong"
+  | "bourbeux"
+  | "kraken"
+  | "dragon-azur"
+  | "aigle"
+  | "roi-champignon";
 
 export interface BossInfo {
   id: BossId;
@@ -229,6 +235,32 @@ export const BOSSES: readonly BossInfo[] = [
       { power: "missile", weight: 65 },
       { power: "tripleMissile", weight: 20 },
       { power: "rock", weight: 15 },
+    ],
+  },
+  {
+    id: "roi-champignon",
+    name: "Le Roi champignon",
+    zone: "nord",
+    coins: 600,
+    success: "Faiseur de rois",
+    accessory: null,
+    ability: "rapetisser",
+    place: "Clairière du Roi",
+    phases: 4,
+    playerHp: 5,
+    defeat: "LE ROI T'A EU",
+    tagline:
+      "Il règne sur la forêt des champignons, et il ne tient pas en place. Aucun objet ne l'atteint : vise sa couronne.",
+    boxes: "boucliers et turbos",
+    weakness: "retombe sur sa couronne",
+    notice: {
+      zone: "Forêts du nord",
+      title: "La ronde des champignons s'éveille…",
+    },
+    tip: "Roule sur un chapeau de sa ronde, tourné vers lui : tu lui retombes sur la couronne. Trois rois ? Le vrai est le seul à avoir une ombre. Géant, ses pas font des ondes : saute. Tout petit, rattrape-le quand il trébuche.",
+    powers: [
+      { power: "shield", weight: 50 },
+      { power: "carrot", weight: 50 },
     ],
   },
 ];

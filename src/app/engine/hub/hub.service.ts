@@ -357,6 +357,9 @@ import {
 import { divePitch, diveRoll } from "./progression/dive";
 import { Aigle, AigleEvents } from "./boss/aigle";
 import { AigleView } from "./boss/aigle-view";
+import { KingEvents, RoiChampignon } from "./boss/roi-champignon";
+import { RoiChampignonView } from "./boss/roi-champignon-view";
+import { MUSHROOM_KING_ID } from "./boss/mushroom-glade";
 import { aerieCrags, aerieOf } from "./boss/aerie";
 import { AerieView } from "./boss/aerie-view";
 import type { SwampFlood } from "./boss/swamp-flood";
@@ -1349,6 +1352,7 @@ export class HubService implements HubDebugHost {
   private krakenStage: KrakenStage | null = null;
   private dragonView: AzureDragonView | null = null;
   private aigleView: AigleView | null = null;
+  private kingView: RoiChampignonView | null = null;
   /** The eagle's rocks and spire, on the island all the time (boss/aerie.ts) */
   private aerieView: AerieView | null = null;
   private bossTold = false;
@@ -7370,6 +7374,7 @@ export class HubService implements HubDebugHost {
       foe instanceof Bourbeux ||
       foe instanceof Kraken ||
       foe instanceof Aigle ||
+      foe instanceof RoiChampignon ||
       foe instanceof Guardian ||
       foe instanceof TargetRange ||
       foe instanceof AzureDragon
@@ -7381,7 +7386,7 @@ export class HubService implements HubDebugHost {
     const full = Math.max(1, Math.round(share * foe.maxHp));
     // (`hp` : moins que la phase entière, pour voir la fin d'un combat)
     foe.hp = Math.max(1, Math.min(full, hp ?? full));
-    if (foe instanceof AzureDragon) {
+    if (foe instanceof AzureDragon || foe instanceof RoiChampignon) {
       foe.restart();
     }
     // (and the player's hearts back)
@@ -7422,6 +7427,16 @@ export class HubService implements HubDebugHost {
     }
     if (foe instanceof Aigle) {
       return `${foe.state} · ${Math.round(foe.x)}, ${Math.round(foe.y)}, ${Math.round(foe.z)} · ${foe.hp} PV · joueur ${this.bossFight()?.playerHp ?? 0} · pierres ${foe.stones.length}`;
+    }
+    if (foe instanceof RoiChampignon) {
+      // (chaque roi, le vrai marqué d'une étoile)
+      const kings = foe.kings
+        .map(
+          (one) =>
+            `${one.real ? "*" : ""}${one.pose} ${Math.round(one.x)}, ${Math.round(one.y)}`
+        )
+        .join(" / ");
+      return `phase ${foe.phase + 1} · ${foe.state} · ${kings} · ${foe.hp} PV · joueur ${this.bossFight()?.playerHp ?? 0} · nuages ${foe.clouds.list.length}`;
     }
     if (foe instanceof Bourbeux) {
       const out = foe.bubbles
@@ -8397,10 +8412,15 @@ export class HubService implements HubDebugHost {
       }
       const aigleModels =
         boss?.info.id === "aigle" ? await AigleView.load() : null;
+      const kingModels =
+        boss?.info.id === MUSHROOM_KING_ID
+          ? await RoiChampignonView.load()
+          : null;
       // (its model not loaded, offline: no fight against nothing)
       if (
         (boss?.info.id === "dragon-azur" && !dragonModel) ||
-        (boss?.info.id === "aigle" && !aigleModels)
+        (boss?.info.id === "aigle" && !aigleModels) ||
+        (boss?.info.id === MUSHROOM_KING_ID && !kingModels)
       ) {
         return false;
       }
@@ -8807,6 +8827,13 @@ export class HubService implements HubDebugHost {
             race.foe,
             aigleModels,
             (x, y) => this.terrain?.heightAt(x, y) ?? 0
+          );
+        } else if (race.foe instanceof RoiChampignon && kingModels) {
+          this.kingView = new RoiChampignonView(
+            scene,
+            race.foe,
+            kingModels,
+            (x, y) => island.heightAt(x, y)
           );
         } else if (wukong && wukongModels) {
           this.wukongView = new WukongView(
@@ -9218,6 +9245,8 @@ export class HubService implements HubDebugHost {
     this.dragonView = null;
     this.aigleView?.dispose();
     this.aigleView = null;
+    this.kingView?.dispose();
+    this.kingView = null;
     const player = this.player;
     if (!race) {
       return;
@@ -9471,6 +9500,8 @@ export class HubService implements HubDebugHost {
         return true;
       },
       groundAt: (x, y) => this.island?.heightAt(x, y) ?? 0,
+      // (`lendShrink` : la fin du Roi champignon, à relier à KartShrink dès qu'il est
+      // là ; sans lui, le combat se joue avec le kart à sa taille)
       jumpCue: () => {
         if (!this.silent) {
           this.audio.synth(playJumpCue);
@@ -9498,6 +9529,8 @@ export class HubService implements HubDebugHost {
             }
           } else if (this.race.foe instanceof Aigle) {
             this.eagleMoves(this.race.foe, events as AigleEvents);
+          } else if (this.race.foe instanceof RoiChampignon) {
+            this.kingMoves(this.race.foe, events as KingEvents);
           }
         }
       },
@@ -9604,6 +9637,41 @@ export class HubService implements HubDebugHost {
     heard(events.rising, "aigle-souffle");
     heard(events.blew, "aigle-rafale");
     heard(events.stoned, "aigle-pierres");
+  }
+
+  /**
+   * Le Roi champignon : ses spores, ses sursauts ; ses bruits, tous repris d'ailleurs en
+   * attendant les siens (le champignon à rebonds, la gelée de Bourbeux)
+   */
+  private kingMoves(foe: RoiChampignon, events: KingEvents) {
+    this.kingView?.moved(events);
+    const player = this.player;
+    if (this.silent || !player) {
+      return;
+    }
+    if (events.bounced || (events.crowned && events.launch)) {
+      this.playGame("lieu-champignon");
+    }
+    // (trois rois : le bruit ne dit pas lequel est le vrai)
+    const { x, y } = foe.kings.length > 1 ? foe.arena : foe.real;
+    const volume = Math.max(0.4, itemVolume(x - player.x, y - player.y));
+    const kinds: [boolean, SlimeSoundKind][] = [
+      [events.crouched, "crouch"],
+      [events.landed || events.stomped, "land"],
+      [events.spores || events.vanished, "melt"],
+      [events.capsUp || events.appeared, "rise"],
+      [!!events.popped || events.died, "burst"],
+      [!!events.crowned && !events.died, "hurt"],
+      [events.growing, "swell"],
+      [events.phaseUp, "roar"],
+      [events.shrinking, "whirl"],
+      [events.tripped, "squish"],
+    ];
+    for (const [heard, kind] of kinds) {
+      if (heard) {
+        this.audio.synth((ctx, out) => playSlimeSound(kind, ctx, out, volume));
+      }
+    }
   }
 
   /** The slime's last blows and absorbed objects already heard (its clock) */
@@ -10160,6 +10228,7 @@ export class HubService implements HubDebugHost {
       this.aigleView.kartUp = this.player.h - (aerie?.wall.base ?? 0);
       this.aigleView.render(now, this.camera?.position ?? null);
     }
+    this.kingView?.render(now, this.camera?.position ?? null);
     const player = this.player;
     const walls = this.features?.antiGravity() ?? null;
     const back = this.controls.lookingBack;
