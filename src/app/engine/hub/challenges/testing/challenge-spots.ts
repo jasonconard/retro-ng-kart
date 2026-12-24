@@ -1,0 +1,75 @@
+import { climbNpcs } from "../../progression/climb-folk";
+import { CLIMB_SITES, onMap } from "../../progression/climb-sites";
+import { CLIMB_WALLS } from "../../progression/climb-places";
+import { nookClearings } from "../../progression/nooks";
+import { SCHOOL_SITE } from "../../school/exam-specs";
+import { TINY_CIRCUIT, TINY_REACH } from "../../tiny/tiny-course";
+import { TINY_VILLAGE } from "../../tiny/tiny-village";
+import { villageNpcs } from "../../village/hub-village";
+
+/** Un endroit déjà pris sur l'île : un rond, et ce qu'il y a là */
+export interface TakenSpot {
+  x: number;
+  y: number;
+  r: number;
+  what: string;
+}
+
+/**
+ * Ce que le JEU pose sur l'île (pas ses données : CourseGround les connaît) et où un
+ * défi ne doit pas partir ni passer : les habitants, les lieux à grimper, l'école des
+ * armes, les lieux miniatures, les arènes des batailles.
+ */
+export function takenSpots(arenas: {
+  arenas: { id: string; arena: { x: number; y: number; radius: number } }[];
+}): TakenSpot[] {
+  return [
+    ...[...villageNpcs(), ...climbNpcs()].map((npc) => ({
+      x: npc.x,
+      y: npc.y,
+      r: 45,
+      what: npc.name,
+    })),
+    ...CLIMB_SITES.map((site) => ({
+      ...onMap(site, ...site.middle),
+      r: site.reach + 30,
+      what: `lieu à grimper ${site.id}`,
+    })),
+    ...CLIMB_WALLS.map((wall) => ({
+      x: wall.x,
+      y: wall.y,
+      r: (wall.rock ?? wall.width) + 40,
+      what: `paroi ${wall.id}`,
+    })),
+    ...nookClearings().map(([x0, y0, x1, y1], i) => ({
+      x: (x0 + x1) / 2,
+      y: (y0 + y1) / 2,
+      r: Math.hypot(x1 - x0, y1 - y0) / 2 + 20,
+      what: `terrier ou tuyau ${i}`,
+    })),
+    {
+      x: TINY_VILLAGE.x,
+      y: TINY_VILLAGE.y,
+      r: TINY_VILLAGE.cap + 30,
+      what: TINY_VILLAGE.name,
+    },
+    {
+      x: TINY_CIRCUIT.x,
+      y: TINY_CIRCUIT.y,
+      r: Math.hypot(TINY_REACH.u, TINY_REACH.v) / 2,
+      what: "circuit miniature",
+    },
+    {
+      x: SCHOOL_SITE.x,
+      y: SCHOOL_SITE.y,
+      r: SCHOOL_SITE.radius,
+      what: "école des armes",
+    },
+    ...arenas.arenas.map((a) => ({
+      x: a.arena.x,
+      y: a.arena.y,
+      r: a.arena.radius,
+      what: `arène ${a.id}`,
+    })),
+  ];
+}

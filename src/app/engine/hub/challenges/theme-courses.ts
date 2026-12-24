@@ -138,6 +138,6 @@ export function allThemes(): ThemeCourse[] {
  */
 export const RING_RAMP = { length: 64, height: 20, half: 26, launch: 1 };
 /** L'anneau : à cette distance du bord (px), à cette hauteur au-dessus du bord, rayon */
-export const RING_PLACE = { ahead: 58, lift: 14, r: 15 };
+export const RING_PLACE = { ahead: 96, lift: 21, r: 18 };
 /** Une cible de précision : son rayon (px), ses anneaux (centre, milieu : part du rayon) */
 export const PAD_RADIUS = 24;

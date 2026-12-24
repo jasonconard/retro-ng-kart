@@ -372,8 +372,8 @@ export const ZONE_FOLK: readonly ZoneFolk[] = [
     zone: "cote",
     role: "indice",
     name: "Mousse Bigorneau",
-    x: 1857,
-    y: 6970,
+    x: 1922,
+    y: 7104,
     rotation: 36,
     look: look("#e8e0d0", "#b8b0a0", "#c03030"),
     says: [

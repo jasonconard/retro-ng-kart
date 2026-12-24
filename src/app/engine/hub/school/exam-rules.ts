@@ -2,7 +2,6 @@ import { POWERS, PowerAim } from "../../models/power";
 import { LOB_MIN_SHARE, aimFor, aimWay, keyAim } from "../../world/power-aim";
 import { rotationOf } from "../challenges/challenge-courses";
 import {
-  KART_TOP,
   ThemeRules,
   ThemeSample,
   ThemeState,
@@ -50,6 +49,14 @@ export const EXAM_WEAPONS = {
 export const TARGET_RADIUS = 5;
 /** « En roulant » : au moins cette part de la vitesse de pointe */
 export const MOVING_SHARE = 0.4;
+/**
+ * L'allure d'un kart qui vise sur le stand (px/s) : un peu plus de la mi-régime en 200cc
+ * (à fond, on en fait le tour en deux secondes), celle pour laquelle les examens sont
+ * réglés (exam-pilot.spec.ts)
+ */
+export const EXAM_PACE = 86;
+/** L'allure des poursuivants, fois leur `pace` (px/s) : entre viser et fuir à fond */
+const PURSUIT_PACE = 118;
 /** Les points : par cible, par seconde restante, par tir pas utilisé (tout réussi) */
 export const EXAM_POINTS = { target: 100, second: 10, ammo: 25 };
 /** Une explosion, une cible qui tombe : montrées ce temps (s) */
@@ -423,7 +430,7 @@ export class ExamRules implements ThemeRules {
   allowed(s: ThemeSample): boolean {
     switch (this.spec.rule) {
       case "moving":
-        return Math.abs(s.speed) * 60 >= MOVING_SHARE * KART_TOP;
+        return Math.abs(s.speed) * 60 >= MOVING_SHARE * EXAM_PACE;
       case "drift":
         return !!s.drifting;
       default:
@@ -729,7 +736,7 @@ export class ExamRules implements ThemeRules {
       turn = Math.atan2(Math.sin(turn), Math.cos(turn));
       const max = w.turn * dt;
       p.heading += Math.max(-max, Math.min(max, turn));
-      const speed = spec.pace * KART_TOP;
+      const speed = spec.pace * PURSUIT_PACE;
       p.x += Math.cos(p.heading) * speed * dt;
       p.y += Math.sin(p.heading) * speed * dt;
       target.x = p.x;

@@ -1,0 +1,71 @@
+<div
+  class="race-choice"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="race-choice-title"
+  tabindex="-1"
+>
+  <div class="backdrop" aria-hidden="true"></div>
+  <section class="panel">
+    <div class="head">
+      <button
+        class="back"
+        type="button"
+        data-sfx="back"
+        [attr.aria-label]="'hud.choice.back' | t"
+        (click)="closed.emit()"
+      >
+        <app-icon name="chevron-left" />
+      </button>
+      <span class="eyebrow">{{
+        "hud.raceChoice.laps" | t: { n: laps() ?? 3 }
+      }}</span>
+      <h2 id="race-choice-title">{{ course().name }}</h2>
+    </div>
+
+    <span class="label">{{ "hud.raceChoice.class" | t }}</span>
+    <div
+      class="classes"
+      role="radiogroup"
+      [attr.aria-label]="'hud.raceChoice.class' | t"
+    >
+      @for (info of classes(); track info.id) {
+        <button
+          class="class"
+          type="button"
+          role="radio"
+          tabindex="-1"
+          data-sfx="move"
+          [class.on]="info.id === chosen()"
+          [attr.aria-checked]="info.id === chosen()"
+          (click)="chosen.set(info.id)"
+          (dblclick)="launched.emit()"
+        >
+          <span class="bars" aria-hidden="true">
+            @for (bar of [1, 2, 3, 4]; track bar) {
+              <i [class.full]="bar <= info.level"></i>
+            }
+          </span>
+          <b>{{ info.label }}</b>
+          <small>{{ info.name }}</small>
+        </button>
+      }
+    </div>
+
+    <div class="foot">
+      <div class="keys" aria-hidden="true">
+        <span><app-key-cap key="← →" />{{ "hud.raceChoice.class" | t }}</span>
+        <span><app-key-cap key="Échap" />{{ "hud.choice.keyBack" | t }}</span>
+      </div>
+      <button
+        class="cta"
+        type="button"
+        data-sfx="confirm"
+        (click)="launched.emit()"
+      >
+        <span class="cta-key" aria-hidden="true"><app-key-cap key="↵" /></span>
+        {{ "hud.raceChoice.go" | t }}
+      </button>
+    </div>
+  </section>
+</div>

@@ -84,17 +84,18 @@ UNIT = 1.5
 
 #: La leçon 1, conduite et drift : une boucle de portes autour de DRIFT_LOOP (px :
 #: milieu, rayons), à prendre dans le sens des aiguilles d'une montre vue de haut
-#: (y vers le bas : l'angle croît), DRIFT_GATES portes, leur demi-largeur
-DRIFT_LOOP = (10470.0, 21400.0, 260.0, 210.0)
+#: (y vers le bas : l'angle croît), DRIFT_GATES portes, leur demi-largeur. Assez large
+#: pour l'île en 200cc (2026-12-25 : 260 x 210 ne se bouclait pas à fond)
+DRIFT_LOOP = (10570.0, 21460.0, 400.0, 280.0)
 DRIFT_GATES = 6
-DRIFT_HALF = 44.0
+DRIFT_HALF = 48.0
 #: La leçon 2, saut : le pied du tremplin, son cap (vers l'est), l'élan (px avant)
 JUMP_FOOT = (10660.0, 21860.0)
 JUMP_RUN = 260.0
 #: Le tremplin et les cibles : challenge-courses.ts RAMP et JUMP_TARGETS (les mêmes),
 #: les cibles un peu plus grandes (une leçon)
 RAMP_LENGTH, RAMP_HEIGHT, RAMP_HALF = 64.0, 20.0, 24.0
-JUMP_TARGETS = [(72, -30, 32, 1), (108, 30, 30, 1.5), (148, -8, 28, 2)]
+JUMP_TARGETS = [(118, -38, 34, 1), (178, 38, 34, 1.5), (240, -8, 32, 2)]
 #: La leçon 3, objets : le stand de tir (une arène des combats, hub-boss.ts : son
 #: milieu, son rayon), l'arène du gardien devant la porte (son milieu, son rayon)
 RANGE = (10760.0, 20890.0, 200.0)
@@ -316,7 +317,7 @@ def _flat_spots():
     cx, cy, rx, ry = DRIFT_LOOP
     fx, fy = JUMP_FOOT
     spots = [(SPAWN[0], SPAWN[1], 120.0), (cx, cy, max(rx, ry) + DRIFT_HALF),
-             (fx - JUMP_RUN / 2, fy, JUMP_RUN / 2 + 30), (fx + 110, fy, 130.0),
+             (fx - JUMP_RUN / 2, fy, JUMP_RUN / 2 + 30), (fx + 180, fy, 200.0),
              (RANGE[0], RANGE[1], RANGE[2]), (GUARDIAN[0], GUARDIAN[1], GUARDIAN[2])]
     return spots
 

@@ -5,7 +5,7 @@ import { DriverService } from "../services/driver.service";
 import { Driver } from "../models/driver";
 import { DriverStats } from "../models/driverStats";
 import { MoveAction, Racer } from "../models/racer";
-import { Difficulty } from "../models/rules";
+import { Difficulty, ROAM_CLASS } from "../models/rules";
 import { speedReading, toKmh } from "../../shared/speedometer/speedometer";
 import { wadeGround } from "./island";
 
@@ -42,7 +42,7 @@ interface HubInside {
   createPlayer(d: Driver, x: number, y: number, direction: number): Racer;
 }
 
-describe("HubService: the kart's speed follows the cylinder class", () => {
+describe("HubService: the kart's speed on the island, always at 200cc", () => {
   let hub: HubService;
   let inside: HubInside;
   let drivers: DriverService;
@@ -71,22 +71,16 @@ describe("HubService: the kart's speed follows the cylinder class", () => {
     return racer.speed;
   }
 
-  it("builds the kart at the class chosen before the island is there", () => {
-    hub.setDifficulty(Difficulty.cc200);
-    expect(inside.createPlayer(driver(), 0, 0, 0).difficulty).toBe(
-      Difficulty.cc200
-    );
-  });
-
-  it("changes the kart on the island at once", () => {
+  /** The island's kart, at another class (a race's) */
+  function at(cc: Difficulty): Racer {
     const kart = inside.createPlayer(driver(), 0, 0, 0);
-    inside.player = kart;
-    inside.running = true;
-    expect(hub.kart()).toBe(kart);
-    hub.setDifficulty(Difficulty.cc50);
-    expect(kart.difficulty).toBe(Difficulty.cc50);
-    hub.setDifficulty(Difficulty.cc200);
-    expect(kart.difficulty).toBe(Difficulty.cc200);
+    kart.difficulty = cc;
+    return kart;
+  }
+
+  it("drives the island at 200cc, whatever class the races are run at", () => {
+    expect(ROAM_CLASS).toBe(Difficulty.cc200);
+    expect(inside.createPlayer(driver(), 0, 0, 0).difficulty).toBe(ROAM_CLASS);
   });
 
   it("goes faster and picks up speed sooner in 200cc, slower in 50cc", () => {
@@ -98,9 +92,8 @@ describe("HubService: the kart's speed follows the cylinder class", () => {
       ["cc150", Difficulty.cc150],
       ["cc200", Difficulty.cc200],
     ] as const) {
-      hub.setDifficulty(cc);
-      early[id] = throttle(inside.createPlayer(driver(), 0, 0, 0), 30);
-      top[id] = throttle(inside.createPlayer(driver(), 0, 0, 0), 600);
+      early[id] = throttle(at(cc), 30);
+      top[id] = throttle(at(cc), 600);
     }
     // The same ratios as the races: 150 / 180, 150 / 130, 150 / 80 of the 100cc
     expect(top["cc200"] / top["cc100"]).toBeCloseTo(150 / 80, 5);
@@ -116,7 +109,6 @@ describe("HubService: the kart's speed follows the cylinder class", () => {
   });
 
   it("is slower in the shallows than on the meadow, the slower the deeper", () => {
-    hub.setDifficulty(Difficulty.cc100);
     const top = (ground: number) => {
       const kart = inside.createPlayer(driver(), 0, 0, 0);
       kart.ground = ground;
@@ -131,8 +123,7 @@ describe("HubService: the kart's speed follows the cylinder class", () => {
   });
 
   it("reads the kart's top speed and class on the speedometer", () => {
-    hub.setDifficulty(Difficulty.cc150);
-    const kart = inside.createPlayer(driver(), 0, 0, 0);
+    const kart = at(Difficulty.cc150);
     expect(speedReading(kart)).toEqual({
       kmh: 0,
       topKmh: 116,

@@ -1,15 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { KART_TOP } from "../challenges/theme-rules";
 import type { ThemeSample } from "../challenges/theme-rules";
-import { EXAM_WEAPONS, ExamRules } from "./exam-rules";
+import { EXAM_PACE, EXAM_WEAPONS, ExamRules } from "./exam-rules";
 import { SCHOOL_SITE, examMedals, examSpec } from "./exam-specs";
 import { NO_PERMITS, weaponBoost } from "./weapon-school";
 import type { ExamLevel } from "./weapon-school";
 
 /**
  * Le PILOTE AUTOMATIQUE des examens du missile et du rocher (majeur et maître) :
- * l'équilibrage (2026-12-22) éprouvé sans navigateur. Un kart simplifié roule à fond
- * (KART_TOP), tourne d'au plus TURN rad/s (en dérapage pour le maître du missile), vise
+ * l'équilibrage (2026-12-22) éprouvé sans navigateur. Un kart simplifié roule à
+ * l'allure de quelqu'un qui vise (EXAM_PACE : mi-régime en 200cc), tourne d'au plus TURN rad/s (en dérapage pour le maître du missile), vise
  * avec le stick droit (une direction, une portée) et tire :
  *
  * - « précis » : vise juste, tire dès que c'est bon (le meilleur pilotage) ;
@@ -87,7 +86,7 @@ function pilotExam(
   };
   // (le kart sur les plots regarde vers le sud : angle 0, son sens (0, 1))
   p.angle = 0;
-  const speed = KART_TOP;
+  const speed = EXAM_PACE;
   let t = 0;
   // (le tir en cours : 0 rien, 1 touche appuyée, 2 tenue avec la visée)
   let phase = 0;
