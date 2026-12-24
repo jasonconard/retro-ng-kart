@@ -463,6 +463,9 @@ import {
 import { Glider, glideRoll, glideTop } from "./progression/glider";
 import { HubAloft } from "./aloft/hub-aloft";
 import { AloftService } from "./aloft/aloft.service";
+import { HubOldTree } from "./oldtree/hub-oldtree";
+import { OLD_TREE, TREE_GRASSLESS } from "./oldtree/old-tree";
+import { wildPlaces } from "./oldtree/wild-places";
 import { HubTiny } from "./tiny/hub-tiny";
 import {
   onPetal,
@@ -1668,8 +1671,13 @@ export class HubService implements HubDebugHost {
         island.info.id === "island1"
           ? {
               at: (x, y, level) => {
-                const top = this.nooks.at(x, y, level);
-                return Number.isNaN(top) ? this.tiny.at(x, y, level) : top;
+                for (const place of [this.nooks, this.tiny, this.oldTree]) {
+                  const top = place.at(x, y, level);
+                  if (!Number.isNaN(top)) {
+                    return top;
+                  }
+                }
+                return Number.NaN;
               },
             }
           : null;
@@ -1881,6 +1889,7 @@ export class HubService implements HubDebugHost {
         this.kartClimb.into(racer, x, y) ||
         (this.nookView !== null && this.nooks.blocks(racer, x, y)) ||
         this.tiny.blocks(racer, x, y) ||
+        this.oldTree.blocks(racer, x, y) ||
         (this.ghostShip !== null &&
           shipBlocks(
             CAPITAINE_ARENA,
@@ -2569,6 +2578,7 @@ export class HubService implements HubDebugHost {
     this.ghostShip?.dispose();
     this.ghostShip = null;
     this.tiny.hide();
+    this.oldTree.hide();
     this.aerieView?.dispose();
     this.aerieView = null;
     this.mist?.dispose();
@@ -2916,7 +2926,7 @@ export class HubService implements HubDebugHost {
       density: profile.grassDensity,
       clearings:
         island.info.id === "island1"
-          ? [...nookClearings(), ...tinyGrassless()]
+          ? [...nookClearings(), ...tinyGrassless(), TREE_GRASSLESS]
           : [],
     });
     this.trample = new TrampleTrail(profile.tramplePoints);
@@ -2987,6 +2997,7 @@ export class HubService implements HubDebugHost {
         () => this.lavaFinds.has(LAVA_TREASURE.id)
       );
       this.tiny.show(scene, farScene, far * LANDMARK_NEAR_REACH);
+      this.oldTree.show(scene, farScene, far * LANDMARK_NEAR_REACH);
       if (this.ghostModels) {
         this.ghostShip = new GhostShipView(
           scene,
@@ -3120,6 +3131,7 @@ export class HubService implements HubDebugHost {
     if (this.race) {
       this.aloft.leave();
       this.tiny.leave();
+      this.oldTree.leave();
       // (les roues d'obsidienne : sans effet en course, en arène, contre un boss)
       this.obsidian.leave(this.terrain);
       this.lantern.leave();
@@ -3141,6 +3153,7 @@ export class HubService implements HubDebugHost {
     if (this.deep?.active) {
       this.aloft.leave();
       this.tiny.leave();
+      this.oldTree.leave();
       this.deepTick(now);
       return;
     }
@@ -3231,6 +3244,7 @@ export class HubService implements HubDebugHost {
     this.frostTreasure(player);
     this.nookTick(player);
     this.tinyTick(player);
+    this.nudge(player, this.oldTree.tick(player));
     this.aloftTick(player, now);
     // Across a climbing lane's seam: moved on the map, drawn where it was
     // (into a lane only going its way: not driving past its foot)
@@ -3935,6 +3949,9 @@ export class HubService implements HubDebugHost {
   /** Ce qu'un petit kart a sous les roues là : la route, un de ses lieux, l'herbe */
   private underWheels(x: number, y: number): number {
     const level = this.island?.heightAt(x, y) ?? 0;
+    if (this.oldTree.bare(x, y, this.player?.h ?? level)) {
+      return 0;
+    }
     if (tinyRoad(x, y) || (this.nookView && this.burrowed(x, y, level))) {
       return TINY_TOP;
     }
@@ -3956,7 +3973,8 @@ export class HubService implements HubDebugHost {
       room:
         apart ||
         (this.nooks.room(player.x, player.y, player.h) &&
-          this.tiny.room(player.x, player.y, player.h)),
+          this.tiny.room(player.x, player.y, player.h) &&
+          this.oldTree.room(player.x, player.y, player.h)),
       narrow: !apart && this.burrowed(player.x, player.y, player.h),
     });
     switch (event) {
@@ -4202,13 +4220,7 @@ export class HubService implements HubDebugHost {
     const refused = this.nooks.refused(player);
     if (refused && this.nookTold !== refused) {
       this.nookTold = refused;
-      const known = this.debugShrink || this.abilities.has("rapetisser");
-      this.notices.push({
-        kind: "hint",
-        eyebrow: this.i18n.t("hud.nook.eyebrow"),
-        name: this.i18n.t(known ? "hud.nook.shrink" : "hud.nook.locked"),
-        waiting: this.i18n.t("hud.nook.eyebrow"),
-      });
+      this.nookRefused();
     }
     const found = this.nooks.treasureAt(player);
     if (found?.treasure && this.nookFinds.claim(found.id)) {
@@ -4220,11 +4232,24 @@ export class HubService implements HubDebugHost {
     this.pipeTick(player, nook);
   }
 
+  /** Devant une entrée miniature, trop grand : rapetisse, ou il faudrait savoir */
+  private nookRefused() {
+    const known = this.debugShrink || this.abilities.has("rapetisser");
+    this.notices.push({
+      kind: "hint",
+      eyebrow: this.i18n.t("hud.nook.eyebrow"),
+      name: this.i18n.t(known ? "hud.nook.shrink" : "hud.nook.locked"),
+      waiting: this.i18n.t("hud.nook.eyebrow"),
+    });
+  }
+
   /** Sous terre ou au village miniature : un lieu à la taille d'un petit kart */
   private burrowed(x: number, y: number, h: number): boolean {
     return (
       this.nookView !== null &&
-      (this.nooks.inside(x, y, h) !== null || this.tiny.inside(x, y, h))
+      (this.nooks.inside(x, y, h) !== null ||
+        this.tiny.inside(x, y, h) ||
+        this.oldTree.inside(x, y, h))
     );
   }
 
@@ -4253,6 +4278,11 @@ export class HubService implements HubDebugHost {
       known: this.debugShrink || this.abilities.has("rapetisser"),
       free: this.challengeMarks === null,
     });
+    this.nudge(player, aim);
+  }
+
+  /** Une aide à viser une petite entrée (px, sur l'île) : le kart y est ramené */
+  private nudge(player: Racer, aim: { dx: number; dy: number } | null) {
     if (
       aim &&
       !this.racerService.blocked(player, player.x + aim.dx, player.y + aim.dy)
@@ -4261,6 +4291,19 @@ export class HubService implements HubDebugHost {
       player.y += aim.dy;
     }
   }
+
+  /** Les racines du vieil arbre (oldtree/) : ses galeries, sa branche, son peuple */
+  readonly oldTree = new HubOldTree({
+    claim: () => this.nookFinds.claim(OLD_TREE.id),
+    found: () => this.nookFinds.has(OLD_TREE.id),
+    award: (name, coins) => this.onClimbTreasure?.(name, coins),
+    refuse: () => this.nookRefused(),
+    chest: () => {
+      if (!this.silent) {
+        this.audio.synth((ctx, out) => playIsletSound(ctx, out, "chest"));
+      }
+    },
+  });
 
   /** Le circuit miniature : tous à la taille du joueur, les pétales qui lancent */
   private tinyRaceTick(race: HubRace) {
@@ -5969,6 +6012,7 @@ export class HubService implements HubDebugHost {
         biome:
           this.aloft.zoneName(this.i18n.language() === "en") ??
           this.tiny.zoneName() ??
+          this.oldTree.zoneName(this.i18n.language() === "en") ??
           this.zoneName(island, x, y),
         fps: Math.round(this.fps),
         compiles: watched.sync,
@@ -6301,7 +6345,8 @@ export class HubService implements HubDebugHost {
     const deep = this.deep?.active ? this.deep : null;
     const aloft = deep ? null : this.aloft.talker;
     const tiny = deep ? null : this.tiny.talker;
-    const talker = deep?.talker ?? aloft ?? tiny ?? this.talker;
+    const tree = deep ? null : this.oldTree.talker;
+    const talker = deep?.talker ?? aloft ?? tiny ?? tree ?? this.talker;
     if (!talker || talker.npcs.length === 0) {
       return;
     }
@@ -6314,6 +6359,7 @@ export class HubService implements HubDebugHost {
       deep?.heightAt ??
       (aloft ? this.aloft.groundAt : null) ??
       (tiny ? this.tiny.groundAt : null) ??
+      (tree ? this.oldTree.groundAt : null) ??
       ((gx: number, gy: number) =>
         this.kartClimb.groundOver(gx, gy, island.heightAt(gx, gy)));
     let placed = false;
@@ -6524,6 +6570,12 @@ export class HubService implements HubDebugHost {
         Math.min(0.1, delta / 1000),
         this.camera.position.x,
         -this.camera.position.y
+      );
+      this.oldTree.render(
+        Math.min(0.1, delta / 1000),
+        this.camera.position.x,
+        -this.camera.position.y,
+        this.camera.position.z
       );
       this.kartClimb.render(
         Math.min(0.1, delta / 1000),
@@ -6789,6 +6841,7 @@ export class HubService implements HubDebugHost {
       if (this.nookView && !lift) {
         this.nooks.keepCamera({ x, y, h: ground }, camera.position);
         this.tiny.keepCamera({ x, y, h: ground }, camera.position);
+        this.oldTree.keepCamera({ x, y, h: ground }, camera.position);
       }
       const eye = this.debugView?.eye;
       const aim = this.debugView?.aim;
@@ -11832,6 +11885,26 @@ export class HubService implements HubDebugHost {
       this.playGame("course-dernier-tour");
     }
   }
+
+  /**
+   * `hubDebug.lieu("arbre", "village")` : devant un lieu qui demande des capacités, toutes
+   * prêtées. Les autres lieux : la commande installée avant celle-ci
+   */
+  private readonly installWilds = addHubDebug(
+    "lieu",
+    wildPlaces(
+      {
+        arbre: HubOldTree.spots(),
+      },
+      async ({ x, y, h, way }) => {
+        this.debugShrink = true;
+        this.debugClimb = true;
+        this.debugGlider = true;
+        this.debugDive = true;
+        return (await this.placeApart(x, y, h, way)) !== null;
+      }
+    )
+  );
 }
 
 /** The least of some levels in Lava Works' bowl (none: 0) */

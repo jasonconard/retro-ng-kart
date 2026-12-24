@@ -8,6 +8,7 @@ import { frostCrags } from "./frost-runs";
 import { FrostRunsView } from "./frost-runs-view";
 import { ClimbRig, layOnWall } from "./climb-rig";
 import { ClimbView } from "./climb-view";
+import { TREE_WALLS } from "../oldtree/old-tree";
 import {
   CLAW_REACH,
   Climber,
@@ -51,8 +52,12 @@ export class KartClimb {
   private jumpHeld = false;
   private readonly spot = new Vector3();
 
-  constructor(island: readonly ClimbWall[] = CLIMB_WALLS) {
-    this.walls = island;
+  /** `more` : des parois sans rocher ni dessin à elles (`bare` : le vieil arbre) */
+  constructor(
+    island: readonly ClimbWall[] = CLIMB_WALLS,
+    more: readonly ClimbWall[] = island === CLIMB_WALLS ? TREE_WALLS : []
+  ) {
+    this.walls = [...island, ...more];
     this.climber = new Climber(this.walls);
     this.crags.set(ISLAND, wallCrags(island));
     this.crags.set(SITES, CLIMB_SITES.flatMap(siteCrags));
@@ -80,7 +85,7 @@ export class KartClimb {
       scene,
       farScene,
       reach,
-      this.climber.walls,
+      this.climber.walls.filter((wall) => !wall.bare),
       found
     );
     this.sites?.dispose();

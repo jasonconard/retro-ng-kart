@@ -1,3 +1,4 @@
+import { TREE_CLEARING } from "../oldtree/old-tree";
 import { TINY_CLEARINGS } from "../tiny/tiny-ground";
 import { FROST_CLEARINGS } from "../progression/frost-runs";
 import type { BossArena } from "./boss-catalog";
@@ -36,7 +37,12 @@ export interface Clearing {
 export function islandClearings(id: string): readonly Clearing[] {
   const { x, y, radius } = MUSHROOM_GLADE;
   return id === "island1"
-    ? [{ x, y, r: radius + CLEAR_PAST }, ...TINY_CLEARINGS, ...FROST_CLEARINGS]
+    ? [
+        { x, y, r: radius + CLEAR_PAST },
+        ...TINY_CLEARINGS,
+        ...FROST_CLEARINGS,
+        TREE_CLEARING,
+      ]
     : [];
 }
 

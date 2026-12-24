@@ -12,6 +12,14 @@
  * the villages, oases, colossi... of a place).
  */
 
+import {
+  BRANCH,
+  FLOORS,
+  OLD_TREE,
+  VILLAGE,
+  fromTree,
+  treeH,
+} from "../oldtree/old-tree";
 import { fromNook, NOOKS } from "../progression/nooks";
 import { TINY_WORLD } from "../progression/shrink";
 import { fromVillage, TINY_VILLAGE } from "../tiny/tiny-village";
@@ -1337,6 +1345,33 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
       "Au-dessus du canyon, une professeure range les nuages par ressemblance. Le rayon « karts » est presque plein.",
     points: [{ ...p(22_560, 13_420), min: 320 }],
     radius: 110,
+    apart: true,
+  },
+  // Le vieil arbre (oldtree/) : son pied, son village et sa branche
+  {
+    id: OLD_TREE.id,
+    name: OLD_TREE.name,
+    region: "nord",
+    biome: OLD_TREE.biome,
+    description:
+      "Il était là avant la forêt, et il compte bien rester après. Entre ses racines, on dit qu'une fente mène à un village où l'on paie son loyer en miettes.",
+    points: [
+      { ...fromTree(-100, -325), name: "Au pied de l'arbre", max: treeH(30) },
+      {
+        ...fromTree(VILLAGE.u, VILLAGE.v - 14),
+        name: OLD_TREE.village,
+        min: treeH(0),
+        max: treeH(30),
+      },
+      {
+        ...fromTree(...BRANCH.points[4]),
+        name: "La branche du grillon",
+        min: treeH(FLOORS[2] - 20),
+        max: treeH(FLOORS[2] + 60),
+      },
+    ],
+    radius: 28,
+    stamps: true,
     apart: true,
   },
 ];
