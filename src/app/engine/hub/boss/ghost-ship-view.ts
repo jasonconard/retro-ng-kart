@@ -30,6 +30,8 @@ let LOADING: Promise<GhostShipModels | null> | null = null;
 /** Il se voit de loin : on passe au modèle de loin plus tard que pour un arbre (px) */
 const NEAR = 1500;
 const SAILS = 4;
+/** Les teintes de sa coque et de ses voiles, éclaircies d'autant */
+const HULL_LIFT = 1.45;
 
 export function loadGhostShip(): Promise<GhostShipModels | null> {
   LOADING ??= Promise.all([
@@ -55,10 +57,20 @@ function piece(gltf: GLTF, name: string, keepPlace: boolean): BufferGeometry {
   // (la lumière de l'île prend l'orientation des faces à leur dessin)
   geometry.deleteAttribute("normal");
   geometry.rotateX(Math.PI / 2);
+  const colors = geometry.getAttribute("color");
   if (name.endsWith("lueur")) {
-    const colors = geometry.getAttribute("color");
     for (let v = 0; v < (colors?.count ?? 0); v++) {
       colors.setX(v, Math.min(1, colors.getX(v)) + GLOW);
+    }
+  } else {
+    // (sa coque presque noire : éclaircie, elle se détache aussi la nuit)
+    for (let v = 0; v < (colors?.count ?? 0); v++) {
+      colors.setXYZ(
+        v,
+        Math.min(1, colors.getX(v) * HULL_LIFT),
+        Math.min(1, colors.getY(v) * HULL_LIFT),
+        Math.min(1, colors.getZ(v) * HULL_LIFT)
+      );
     }
   }
   return geometry;
