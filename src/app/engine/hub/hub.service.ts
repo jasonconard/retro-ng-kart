@@ -454,7 +454,11 @@ import {
 } from "./hub-camera";
 import { Kart3dLook } from "../kart3d/kart3d";
 import { DriftFx } from "../kart3d/drift-fx";
-import { DEFAULT_EFFECTS, kart3dLookOf } from "../../menu/menu-state.service";
+import {
+  DEFAULT_EFFECTS,
+  kart3dLookOf,
+  lookStats,
+} from "../../menu/menu-state.service";
 import { CIRCUITS } from "../../menu/catalog";
 import { PowerHost, Powers, PowersOptions } from "../world/powers";
 import { Volcano } from "../world/volcano";
@@ -598,7 +602,7 @@ const DRIFT_TURN = 45 * 0.65;
  */
 const KART_FAR = 250;
 /** The vehicles the AIs drive: one per driver, always the same */
-const AI_VEHICLES = ["kart", "drakkar", "carotte"];
+const AI_VEHICLES = ["kart", "drakkar", "carotte", "kaminari", "monoplace"];
 const AI_WHEELS = ["classique", "slick", "tout-terrain"];
 
 /** The drift's side of a 3D kart: -1 left, 1 right, 0 straight */
@@ -610,7 +614,7 @@ function driftSideOf(direction: RotateDirection): number {
 }
 
 /**
- * An AI's 3D look: mostly karts, now and then a drakkar or a carrot, its wheels
+ * An AI's 3D look: mostly karts, now and then another vehicle (not a boss's), its wheels
  * from its name (the same driver: the same look each race), its default effects
  */
 function aiLook(driver: string): Kart3dLook {
@@ -618,7 +622,7 @@ function aiLook(driver: string): Kart3dLook {
   for (const c of driver) {
     hash = (hash * 31 + c.codePointAt(0)) >>> 0;
   }
-  const vehicle = hash % 5 < 3 ? 0 : 1 + (hash % 2);
+  const vehicle = hash % 5 < 3 ? 0 : 1 + (hash % (AI_VEHICLES.length - 1));
   return {
     driver,
     vehicle: AI_VEHICLES[vehicle],
@@ -626,6 +630,15 @@ function aiLook(driver: string): Kart3dLook {
     accessory: null,
     effects: DEFAULT_EFFECTS,
   };
+}
+
+/** An AI's driver with its vehicle's small differences (its look's: aiLook) */
+function aiDriver(driver: Driver): Driver {
+  const { vehicle } = aiLook(driver.id);
+  return new Driver({
+    ...driver,
+    stats: lookStats(driver.stats, { vehicle, tyres: "", gadget: "" }),
+  });
 }
 const CAMERA_GROUND_SMOOTHING = 90;
 const CAMERA_SLOPE_SMOOTHING = 180;
@@ -5874,7 +5887,8 @@ export class HubService implements HubDebugHost {
     const drivers = this.drivers.drivers();
     const base =
       drivers.find((driver) => driver.id === look.driver) ?? drivers[0];
-    return new Driver({ ...base });
+    // (its parts too: its weight in the bumps, its kart driven by the host's AI)
+    return new Driver({ ...base, stats: lookStats(base.stats, look) });
   }
 
   /**
@@ -7409,7 +7423,7 @@ export class HubService implements HubDebugHost {
           gridRacer(
             course.checkpoints,
             rules.difficulty,
-            driver,
+            aiDriver(driver),
             course.grid[i],
             arena?.spawns[i].direction ?? course.start.direction,
             { ...looks[i], ai: createAi(i, drivers.length, rules.aiSkill) }

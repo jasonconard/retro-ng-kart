@@ -86,8 +86,12 @@
       </button>
     </div>
     <div class="podium" aria-hidden="true"></div>
-    <app-kart-showroom class="showroom" [look]="state.kartLook()" />
-    @if (inPause()) {
+    <app-kart-showroom class="showroom" [look]="podiumLook()" />
+    @if (podiumLocked()) {
+      <p class="note">
+        <app-icon name="lock" />{{ "garage2.shop.locked" | t }}
+      </p>
+    } @else if (inPause()) {
       <p class="note">
         <app-icon name="info" />{{ "garage.applyOnResume" | t }}
       </p>
@@ -96,92 +100,119 @@
 
   <!-- The parts, the effects, the stats -->
   <section class="side">
-    <div class="gpanel parts" [class.focus]="row() !== 'pilot'">
-      <h3 class="eyebrow">
-        {{ "garage.vehicleRows" | t }}
-        <!-- (on the pilot: Enter comes here) -->
-        @if (row() === "pilot") {
-          <span class="up-hint" aria-hidden="true"
-            ><kbd>↵</kbd>{{ "garage.hint.vehicle" | t }}</span
+    @if (shop.open()) {
+      <app-vehicle-shop [(picked)]="shopPick" (closed)="shop.open.set(false)" />
+    } @else {
+      <div class="gpanel parts" [class.focus]="row() !== 'pilot'">
+        <h3 class="eyebrow">
+          {{ "garage.vehicleRows" | t }}
+          <!-- (on the pilot: Enter comes here) -->
+          @if (row() === "pilot") {
+            <span class="up-hint" aria-hidden="true"
+              ><kbd>↵</kbd>{{ "garage.hint.vehicle" | t }}</span
+            >
+          }
+        </h3>
+        @for (part of parts(); track part.row) {
+          <div
+            class="part"
+            [class.on]="row() === part.row"
+            (click)="row.set(part.row)"
           >
+            <app-icon class="part-icon" [name]="part.icon" />
+            <span class="part-text">
+              <small>{{ part.label | t }}</small>
+              <b>{{ part.name }}</b>
+            </span>
+            <span class="part-pos">{{ part.position }}</span>
+            <button
+              type="button"
+              class="arrow"
+              [attr.aria-label]="(part.label | t) + ' −'"
+              (click)="$event.stopPropagation(); step(part.row, -1)"
+            >
+              <app-icon name="chevron-left" />
+            </button>
+            <button
+              type="button"
+              class="arrow"
+              [attr.aria-label]="(part.label | t) + ' +'"
+              (click)="$event.stopPropagation(); step(part.row, 1)"
+            >
+              <app-icon name="chevron-right" />
+            </button>
+          </div>
         }
-      </h3>
-      @for (part of parts(); track part.row) {
         <div
           class="part"
-          [class.on]="row() === part.row"
-          (click)="row.set(part.row)"
+          [class.on]="row() === 'custom'"
+          (click)="openEffects()"
         >
-          <app-icon class="part-icon" [name]="part.icon" />
+          <app-icon class="part-icon" name="palette" />
           <span class="part-text">
-            <small>{{ part.label | t }}</small>
-            <b>{{ part.name }}</b>
+            <small>{{ "garage.custom" | t }}</small>
+            <b>{{ effectsText() }}</b>
           </span>
-          <span class="part-pos">{{ part.position }}</span>
           <button
             type="button"
             class="arrow"
-            [attr.aria-label]="(part.label | t) + ' −'"
-            (click)="$event.stopPropagation(); step(part.row, -1)"
-          >
-            <app-icon name="chevron-left" />
-          </button>
-          <button
-            type="button"
-            class="arrow"
-            [attr.aria-label]="(part.label | t) + ' +'"
-            (click)="$event.stopPropagation(); step(part.row, 1)"
+            [attr.aria-label]="'garage.custom' | t"
+            (click)="$event.stopPropagation(); openEffects()"
           >
             <app-icon name="chevron-right" />
           </button>
         </div>
-      }
-      <div class="part" [class.on]="row() === 'custom'" (click)="openEffects()">
-        <app-icon class="part-icon" name="palette" />
-        <span class="part-text">
-          <small>{{ "garage.custom" | t }}</small>
-          <b>{{ effectsText() }}</b>
-        </span>
-        <button
-          type="button"
-          class="arrow"
-          [attr.aria-label]="'garage.custom' | t"
-          (click)="$event.stopPropagation(); openEffects()"
+        <div
+          class="part shop-line"
+          [class.on]="row() === 'shop'"
+          (click)="openShop()"
         >
-          <app-icon name="chevron-right" />
-        </button>
-      </div>
-    </div>
-
-    <div class="gpanel statbox">
-      <h3 class="eyebrow">{{ "garage.stats" | t }}</h3>
-      @for (line of statLines(); track line.key) {
-        @let trend = statTrend()[line.key];
-        <div class="stat">
-          <span class="stat-name">{{ line.label | t }}</span>
-          <span class="cells">
-            @for (cell of line.cells; track $index) {
-              <i [class]="cell" [style.--n]="$index"></i>
-            }
-            <!-- (the stat went up or down: a green or red tint, played again each time) -->
-            @if (trend) {
-              @for (stamp of [trend.stamp]; track stamp) {
-                <b class="mm-flash" [class.down]="trend.down"></b>
-              }
-            }
+          <app-icon class="part-icon" name="store" />
+          <span class="part-text">
+            <small>{{ "garage2.shop.title" | t }}</small>
+            <b>{{ shopCoins() }}</b>
           </span>
-          <span class="gdelta" [class.minus]="line.delta < 0">
-            {{
-              line.delta > 0
-                ? "+" + line.delta
-                : line.delta < 0
-                  ? "−" + -line.delta
-                  : ""
-            }}
-          </span>
+          <button
+            type="button"
+            class="arrow"
+            [attr.aria-label]="'garage2.shop.title' | t"
+            (click)="$event.stopPropagation(); openShop()"
+          >
+            <app-icon name="chevron-right" />
+          </button>
         </div>
-      }
-    </div>
+      </div>
+
+      <div class="gpanel statbox">
+        <h3 class="eyebrow">{{ "garage.stats" | t }}</h3>
+        @for (line of statLines(); track line.key) {
+          @let trend = statTrend()[line.key];
+          <div class="stat">
+            <span class="stat-name">{{ line.label | t }}</span>
+            <span class="cells">
+              @for (cell of line.cells; track $index) {
+                <i [class]="cell" [style.--n]="$index"></i>
+              }
+              <!-- (the stat went up or down: a green or red tint, played again each time) -->
+              @if (trend) {
+                @for (stamp of [trend.stamp]; track stamp) {
+                  <b class="mm-flash" [class.down]="trend.down"></b>
+                }
+              }
+            </span>
+            <span class="gdelta" [class.minus]="line.delta < 0">
+              {{
+                line.delta > 0
+                  ? "+" + line.delta
+                  : line.delta < 0
+                    ? "−" + -line.delta
+                    : ""
+              }}
+            </span>
+          </div>
+        }
+      </div>
+    }
   </section>
 
   @if (effectsOpen()) {

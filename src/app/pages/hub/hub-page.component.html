@@ -341,7 +341,42 @@
     </div>
   }
 
-  @if (freeSite(); as site) {
+  @if (atGarage()) {
+    <div class="site">
+      <span class="label">
+        <span class="eyebrow">{{ "garage2.shop.village" | t }}</span>
+      </span>
+      @if (!showTouch()) {
+        <button
+          class="go"
+          type="button"
+          data-sfx="confirm"
+          (click)="openShop()"
+        >
+          @if (padActive()) {
+            <app-pad-button glyph="A" />
+            {{ "garage2.shop.open" | t }}
+          } @else {
+            {{ "garage2.shop.enter" | t }}
+          }
+        </button>
+      }
+    </div>
+    @if (showTouch()) {
+      <button
+        class="play"
+        type="button"
+        data-sfx="confirm"
+        [attr.aria-label]="'garage2.shop.title' | t"
+        (click)="openShop()"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M7 4l13 8-13 8z" />
+        </svg>
+        {{ "garage2.shop.open" | t }}
+      </button>
+    }
+  } @else if (freeSite(); as site) {
     <div class="site">
       <span class="label">
         <span class="eyebrow">

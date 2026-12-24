@@ -49,6 +49,9 @@ export interface VillageFolk {
 export const ADULT = 0.74;
 export const CHILD = 0.5;
 
+/** Clémence, au garage : près d'elle, la boutique des véhicules (hub-page) */
+export const GARAGE_KEEPER = "village-mechanic";
+
 export const VILLAGE_FOLK: readonly VillageFolk[] = [
   {
     id: "village-crier",
@@ -81,7 +84,7 @@ export const VILLAGE_FOLK: readonly VillageFolk[] = [
     ],
   },
   {
-    id: "village-mechanic",
+    id: GARAGE_KEEPER,
     name: "Clémence la garagiste",
     nameEn: "Clémence the mechanic",
     x: 11_090,
@@ -96,14 +99,14 @@ export const VILLAGE_FOLK: readonly VillageFolk[] = [
     },
     gesture: "idle",
     lines: [
-      "Le garage ouvre bientôt ! J'y échangerai tes sceaux contre des pièces, des peintures, des tenues.",
-      "Des sceaux ? Gagne des médailles aux défis : bronze 1, argent 2, or 3.",
-      "Repasse me voir bientôt : l'atelier n'est pas encore prêt !",
+      "Le garage est ouvert ! La Kaminari et la monoplace n'attendent que tes pièces.",
+      "Des pièces ? Gagne des courses, des médailles aux défis, et bats les boss !",
+      "La moto néon, le tracteur, la carpe volante ? Ils ne s'achètent pas : on les gagne contre des boss.",
     ],
     linesEn: [
-      "The garage opens soon! I'll trade your seals for parts, paint jobs and outfits.",
-      "Seals? Win medals in challenges: bronze 1, silver 2, gold 3.",
-      "Come back soon: the workshop isn't ready yet!",
+      "The garage is open! The Kaminari and the single-seater are waiting for your coins.",
+      "Coins? Win races, win medals in challenges, and beat the bosses!",
+      "The neon bike, the tractor, the flying carp? Not for sale: you win them from bosses.",
     ],
   },
   {
@@ -122,11 +125,11 @@ export const VILLAGE_FOLK: readonly VillageFolk[] = [
     },
     gesture: "idle",
     lines: [
-      "Casques, foulards, autocollants… Ma boutique de cosmétiques ouvre bientôt !",
+      "Casques, foulards, autocollants… Ma boutique à moi ouvre bientôt ! Pour un véhicule, va voir Clémence, au garage.",
       "Mes étoffes arrivent par bateau. Reviens bientôt, mon petit !",
     ],
     linesEn: [
-      "Helmets, scarves, stickers… My cosmetics shop opens soon!",
+      "Helmets, scarves, stickers… My own shop opens soon! For a vehicle, see Clémence at the garage.",
       "My fabrics come by boat. Come back soon, dear!",
     ],
   },

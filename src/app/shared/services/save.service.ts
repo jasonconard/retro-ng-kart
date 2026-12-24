@@ -1,5 +1,6 @@
 import { Injectable, inject } from "@angular/core";
 import { ProgressService } from "../../menu/progress.service";
+import { VehicleStoreService } from "../../menu/vehicle-store.service";
 import { CupProgressService } from "../../menu/cup-progress.service";
 import { CarnetService } from "../../engine/hub/carnet/carnet.service";
 import { SettingsService } from "./settings.service";
@@ -33,6 +34,7 @@ export class SaveService {
   private readonly challenges = inject(ChallengeService);
   private readonly progression = inject(ProgressionService);
   private readonly abilities = inject(AbilityService);
+  private readonly vehicles = inject(VehicleStoreService);
   private readonly islets = inject(IsletService);
   private readonly school = inject(WeaponSchoolService);
   private readonly bosses = inject(BossService);
@@ -57,6 +59,8 @@ export class SaveService {
       // (étape 2 des défis : les échanges de sceaux, les capacités gagnées)
       progression: this.progression.snapshot(),
       abilities: this.abilities.owned(),
+      // (les véhicules achetés à la boutique, ou donnés)
+      vehicles: this.vehicles.snapshot(),
       // (les secrets des îlots)
       islets: this.islets.found(),
       // (étape 3 : les permis d'armes donnés d'ailleurs, le prélude ; les médailles
@@ -121,6 +125,9 @@ export class SaveService {
           this.abilities.grant(id);
         }
       }
+      if (save["vehicles"]) {
+        this.vehicles.import(save["vehicles"]);
+      }
       if (save["islets"]) {
         this.islets.import(save["islets"]);
       }
@@ -142,6 +149,8 @@ export class SaveService {
       this.progress.reset();
       this.challenges.reset();
       this.progression.reset();
+      // (achetés avec les pièces des défis)
+      this.vehicles.reset();
     }
     if (target === "cups" || target === "all") {
       this.cups.reset();
