@@ -1,6 +1,8 @@
 import {
   KRAKEN_ARENA,
   KRAKEN_DOOR,
+  arenaEntry,
+  islandBossArenas,
   krakenPier,
   withKrakenArena,
 } from "./kraken-cove";
@@ -17,6 +19,13 @@ describe("l'anse du Kraken", () => {
     const twice = withKrakenArena([{ ...KRAKEN_ARENA }]);
     expect(twice).toHaveLength(1);
     expect(twice[0].door).toEqual(KRAKEN_DOOR);
+  });
+
+  it("la carte et la pastille mènent au ponton", () => {
+    const [arena] = islandBossArenas({ id: "island1" });
+    expect(arenaEntry(arena)).toEqual({ x: KRAKEN_DOOR.x, y: KRAKEN_DOOR.y });
+    expect(islandBossArenas({ id: "prelude" })).toEqual([]);
+    expect(islandBossArenas(null)).toEqual([]);
   });
 
   it("l'appel se fait sur le ponton, hors de l'arène, avant son bout", () => {

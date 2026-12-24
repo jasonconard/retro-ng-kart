@@ -343,8 +343,8 @@ import { KrakenView } from "./boss/kraken-view";
 import {
   KRAKEN_ARENA,
   KRAKEN_ID,
+  islandBossArenas,
   krakenPier,
-  withKrakenArena,
 } from "./boss/kraken-cove";
 import { divePitch, diveRoll } from "./progression/dive";
 import type { SwampFlood } from "./boss/swamp-flood";
@@ -1490,10 +1490,7 @@ export class HubService implements HubDebugHost {
         tunnel: this.terrain.tunnel,
       };
       this.pads = island.info.sites.filter((site) => site.entry === "pad");
-      this.bossArenas = decodeBossArenas(island.info.bosses);
-      if (island.info.id === "island1") {
-        this.bossArenas = withKrakenArena(this.bossArenas);
-      }
+      this.bossArenas = islandBossArenas(island.info);
       this.steles.setSteles(decodeHintSteles(island.info.hintSteles));
       this.bossArmed = false;
       this.onPad = this.padAt(spawn.x, spawn.y);

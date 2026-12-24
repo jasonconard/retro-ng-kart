@@ -1,6 +1,6 @@
 import type { Point } from "../../models/point";
 import type { IslandDeck } from "../hub-platforms";
-import type { BossArena } from "./boss-catalog";
+import { BossArena, decodeBossArenas } from "./boss-catalog";
 
 /**
  * L'anse du Kraken, au large de la côte de basalte : son arène en pleine mer, et le
@@ -46,6 +46,20 @@ export function withKrakenArena(arenas: readonly BossArena[]): BossArena[] {
     arena.id === KRAKEN_ID ? { ...arena, door: { ...KRAKEN_DOOR } } : arena
   );
 }
+
+/** Les arènes d'une île (island.json `bosses`), celle du Kraken comprise sur la première */
+export function islandBossArenas(
+  info: { id: string; bosses?: unknown } | null | undefined
+): BossArena[] {
+  const arenas = decodeBossArenas(info?.bosses);
+  return info?.id === "island1" ? withKrakenArena(arenas) : arenas;
+}
+
+/** Où aller pour l'affronter (la carte, la pastille) : son ponton, sinon son milieu */
+export const arenaEntry = (arena: BossArena): Point => {
+  const { x, y } = arena.door ?? arena;
+  return { x, y };
+};
 
 const ease = (t: number) => t * t * (3 - 2 * t);
 
