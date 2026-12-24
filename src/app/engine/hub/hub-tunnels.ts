@@ -684,9 +684,19 @@ export class TunnelTerrain implements TerrainProvider {
       : this.ground(x, y);
   }
 
+  /**
+   * Un tracé posé par le jeu (tiny/tiny-course.ts, le circuit miniature) : la part de
+   * vitesse du sol là, NaN ailleurs
+   */
+  trail: ((x: number, y: number) => number) | null = null;
+
   ground(x: number, y: number): number {
     if (this.overlaid(x, y)) {
       return this.island.info.roadGround;
+    }
+    const trail = this.trail?.(x, y) ?? Number.NaN;
+    if (!Number.isNaN(trail) && !this.perched(x, y)) {
+      return trail;
     }
     const at = this.within(x, y);
     if (!at) {

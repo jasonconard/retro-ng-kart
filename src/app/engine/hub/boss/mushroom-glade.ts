@@ -1,3 +1,4 @@
+import { TINY_CLEARINGS } from "../tiny/tiny-ground";
 import type { BossArena } from "./boss-catalog";
 
 /**
@@ -33,7 +34,9 @@ export interface Clearing {
 /** Les ronds de cette île vidés de leur décor par le jeu */
 export function islandClearings(id: string): readonly Clearing[] {
   const { x, y, radius } = MUSHROOM_GLADE;
-  return id === "island1" ? [{ x, y, r: radius + CLEAR_PAST }] : [];
+  return id === "island1"
+    ? [{ x, y, r: radius + CLEAR_PAST }, ...TINY_CLEARINGS]
+    : [];
 }
 
 /** Les arènes de l'île, la clairière du roi comprise */

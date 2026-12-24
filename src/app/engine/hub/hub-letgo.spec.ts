@@ -21,6 +21,7 @@ import { fromNook, NOOKS } from "./progression/nooks";
 import { SHRINK_PACE, SHRINK_SCALE } from "./progression/shrink";
 import type { HubAloft } from "./aloft/hub-aloft";
 import { HubService } from "./hub.service";
+import { TINY_PETALS, TINY_RACE } from "./tiny/tiny-course";
 import { HubRemoteKarts } from "./hub-remote-karts";
 import { GLIDE_DIVE, GLIDE_FALL, type Glider } from "./progression/glider";
 import type { KartClimb } from "./progression/kart-climb";
@@ -47,6 +48,7 @@ interface Inside {
   clearRace(): void;
   letGo(player: Racer): void;
   shrinkTick(player: Racer): void;
+  tinyRaceTick(race: object): void;
 }
 
 const kart = (o: object = {}) =>
@@ -288,7 +290,7 @@ describe("HubService : rapetisser", () => {
     expect(player.size).toBe(1);
     player.glideVz = null;
     hub.shrinking.reset(player);
-    inside.race = { racers: [] };
+    inside.race = { racers: [], course: { id: "tina" } };
     press(player);
     expect(player.size).toBe(1);
     // (un combat : sans touche, tant que ça dure)
@@ -298,6 +300,39 @@ describe("HubService : rapetisser", () => {
     hub.shrinking.shrink.lend(false);
     ticks(player, 40);
     expect(player.size).toBe(1);
+  });
+
+  it("le circuit miniature : tous rapetissés sans la capacité, un pétale lance une fois, puis chacun sa taille", () => {
+    const player = (inside.player = kart({ airborne: false }));
+    const [petal] = TINY_PETALS;
+    const others = [1, 2].map((k) =>
+      kart({ airborne: false, x: petal.x + k, y: petal.y })
+    );
+    const [other, remote] = others;
+    const race = {
+      racers: [player, ...others],
+      course: { id: TINY_RACE },
+      remotes: new Map([[remote, {}]]),
+    };
+    inside.race = race;
+    const boosts = vi.spyOn(TestBed.inject(RacerService), "setBonus");
+    for (let k = 0; k < 60; k++) {
+      ticks(player, 1);
+      inside.tinyRaceTick(race);
+    }
+    for (const racer of race.racers) {
+      expect(racer.size).toBeCloseTo(SHRINK_SCALE);
+    }
+    expect(boosts.mock.calls.map(([racer]) => racer)).toEqual([other]);
+    // (rien à toucher : pas de bouton)
+    expect(hub.shrinkHud()).toBeNull();
+    // (un autre circuit : rien)
+    other.size = 1;
+    inside.tinyRaceTick({ ...race, course: { id: "tina" } });
+    expect(other.size).toBe(1);
+    inside.letGo(player);
+    expect(player.size).toBe(1);
+    expect(hub.shrinking.shrink.isLent).toBe(false);
   });
 });
 

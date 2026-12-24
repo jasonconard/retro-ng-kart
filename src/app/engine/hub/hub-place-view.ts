@@ -106,6 +106,8 @@ export const PLACE_VIEWS: Record<string, PlaceViewTune> = {
   // (les passages du kart rapetissé : à leur taille)
   terriers: { radius: 45, lift: 10, rise: 0.35 },
   tuyaux: { radius: 40, lift: 8, rise: 0.35 },
+  // (le grand champignon du village miniature, du dehors)
+  "chapeau-bas": { radius: 95, lift: 30, rise: 0.3 },
   colosses: { radius: 95, lift: 60 },
   // (its race's pad, south: the ship itself aimed at)
   "vaisseau-alien": {

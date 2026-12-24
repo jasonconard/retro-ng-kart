@@ -86,6 +86,7 @@ class FakeHub {
   deepRound = signal(null);
   shrinkHud = signal<ShrinkHud | null>(null);
   aloft = { round: signal(null) };
+  tiny = { round: signal(null) };
   deepSpot = () => null;
   /** A talking character's bubble (HubService.talk): none by default */
   talk = signal<HubTalkShown | null>(null);

@@ -20,6 +20,7 @@ import { VehicleStoreService } from "../../menu/vehicle-store.service";
 import { DEEP_CHESTS } from "../../engine/hub/deep/deep-layout";
 import { VEHICLES } from "../../menu/catalog";
 import { AloftService } from "../../engine/hub/aloft/aloft.service";
+import { TinyService } from "../../engine/hub/tiny/tiny.service";
 import { ClimbService } from "../../engine/hub/progression/climb.service";
 import { NookService } from "../../engine/hub/progression/nook.service";
 import { CLIMB_WALLS } from "../../engine/hub/progression/climb-places";
@@ -139,6 +140,22 @@ describe("SaveService (Options › Données)", () => {
     expect(aloft.chests().has("nid")).toBe(true);
   });
 
+  it("le village miniature : exporté, rechargé avec les pièces, remis à zéro ; un fichier d'avant lui reste valide", () => {
+    const tiny = TestBed.inject(TinyService);
+    expect(tiny.claim()).toBe(true);
+    expect(tiny.claim()).toBe(false);
+    expect(tiny.record(12)).toBeNull();
+    const file = JSON.parse(JSON.stringify(saves.snapshot()));
+    expect(file.tiny).toEqual({ treasure: true, best: 12 });
+    saves.reset("all");
+    expect(tiny.found()).toEqual({ treasure: false, best: null });
+    saves.importData(file);
+    expect(tiny.found()).toEqual({ treasure: true, best: 12 });
+    delete file.tiny;
+    saves.importData(file);
+    expect(tiny.found()).toEqual({ treasure: false, best: null });
+  });
+
   it("les défis remis à zéro : tout trésor qui a donné des pièces se regagne, d'une seule règle", () => {
     const challenges = TestBed.inject(ChallengeService);
     const deep = TestBed.inject(DeepService);
@@ -180,7 +197,7 @@ describe("SaveService (Options › Données)", () => {
     expect(challenges.coins()).toBe(500);
     // Un fichier d'avant ces trésors : ses pièces, donc aucun d'eux
     const file = JSON.parse(JSON.stringify(saves.snapshot()));
-    for (const part of ["deep", "islets", "climbs", "nooks", "aloft"]) {
+    for (const part of ["deep", "islets", "climbs", "nooks", "aloft", "tiny"]) {
       delete file[part];
     }
     saves.importData(file);

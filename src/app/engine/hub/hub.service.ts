@@ -429,6 +429,17 @@ import {
 import { Glider, glideRoll, glideTop } from "./progression/glider";
 import { HubAloft } from "./aloft/hub-aloft";
 import { AloftService } from "./aloft/aloft.service";
+import { HubTiny } from "./tiny/hub-tiny";
+import {
+  onPetal,
+  TINY_RACE,
+  tinyCourse,
+  tinyGround,
+  tinyRoad,
+  tinySite,
+} from "./tiny/tiny-course";
+import { tinyGrassless } from "./tiny/tiny-ground";
+import { TinyService } from "./tiny/tiny.service";
 import { aloftWall } from "./aloft/aloft-places";
 import { KartClimb } from "./progression/kart-climb";
 import { NookView } from "./progression/nook-view";
@@ -1501,6 +1512,13 @@ export class HubService implements HubDebugHost {
       ) {
         island.info.sites.push(waveSite());
       }
+      // (le circuit miniature, dans sa clairière)
+      if (
+        island.info.id === "island1" &&
+        !island.info.sites.some((site) => site.id === TINY_RACE)
+      ) {
+        island.info.sites.push(tinySite());
+      }
       // (the sites' names on the signposts' arrows)
       // (but a site no signpost points to, Gorge rouage's race: not one of the
       // generator's SITES, whose order the arrows' names follow)
@@ -1534,7 +1552,7 @@ export class HubService implements HubDebugHost {
         island.info.id === "island1" ? IsletsView.loadWreck() : null,
       ]);
       if (island.info.id === "island1") {
-        this.races = [...this.races, waveCourse()];
+        this.races = [...this.races, waveCourse(), tinyCourse()];
       }
       // (a new player: in the prelude's basin, prelude/prelude.service.ts)
       const spawn = at
@@ -1572,7 +1590,16 @@ export class HubService implements HubDebugHost {
         );
       }
       this.terrain.crags = this.kartClimb.crags;
-      this.terrain.nooks = island.info.id === "island1" ? this.nooks : null;
+      this.terrain.trail = island.info.id === "island1" ? tinyGround : null;
+      this.terrain.nooks =
+        island.info.id === "island1"
+          ? {
+              at: (x, y, level) => {
+                const top = this.nooks.at(x, y, level);
+                return Number.isNaN(top) ? this.tiny.at(x, y, level) : top;
+              },
+            }
+          : null;
       // (the trunks and towers on the sky's islands)
       this.terrain.perches = island.info.id === "island1" ? aloftWall : null;
       // (the prelude's door shut until its guardian is beaten)
@@ -1780,6 +1807,7 @@ export class HubService implements HubDebugHost {
         (this.race?.blocks(racer, x, y) ?? false) ||
         this.kartClimb.into(racer, x, y) ||
         (this.nookView !== null && this.nooks.blocks(racer, x, y)) ||
+        this.tiny.blocks(racer, x, y) ||
         (this.preludeGate?.blocks(x, y) ?? false);
       this.loadStep(0.72, "Arrivée du kart");
       // (its 3D model awaited before the materials are compiled: else built after,
@@ -2465,6 +2493,7 @@ export class HubService implements HubDebugHost {
     this.kartClimb.dispose();
     this.nookView?.dispose();
     this.nookView = null;
+    this.tiny.hide();
     this.aerieView?.dispose();
     this.aerieView = null;
     this.mist?.dispose();
@@ -2810,7 +2839,10 @@ export class HubService implements HubDebugHost {
     this.grass = new HubGrass(island, scene, {
       radius: profile.grassRadius,
       density: profile.grassDensity,
-      clearings: island.info.id === "island1" ? nookClearings() : [],
+      clearings:
+        island.info.id === "island1"
+          ? [...nookClearings(), ...tinyGrassless()]
+          : [],
     });
     this.trample = new TrampleTrail(profile.tramplePoints);
     this.crops = new HubCrops(island, scene, {
@@ -2863,6 +2895,7 @@ export class HubService implements HubDebugHost {
         NOOKS,
         (id) => this.nookFinds.has(id)
       );
+      this.tiny.show(scene, farScene, far * LANDMARK_NEAR_REACH);
       this.aerieReach = far * LANDMARK_NEAR_REACH;
       const eagle = this.bossArenas.find((one) => one.id === "aigle");
       if (eagle) {
@@ -2984,6 +3017,7 @@ export class HubService implements HubDebugHost {
     }
     if (this.race) {
       this.aloft.leave();
+      this.tiny.leave();
       // (in a race, an arena, a boss's: only if its course lends it, to all)
       this.floodArena(this.race);
       this.lendClaws(this.race);
@@ -2994,11 +3028,13 @@ export class HubService implements HubDebugHost {
         }
       }
       this.racerService.ride = player.floats ? this.rideSea : null;
+      this.tinyRaceTick(this.race);
       this.raceTick(this.race, now);
       return;
     }
     if (this.deep?.active) {
       this.aloft.leave();
+      this.tiny.leave();
       this.deepTick(now);
       return;
     }
@@ -3084,6 +3120,7 @@ export class HubService implements HubDebugHost {
     this.isletFinds(player, now);
     this.climbTreasure(player);
     this.nookTick(player);
+    this.tinyTick(player);
     this.aloftTick(player, now);
     // Across a climbing lane's seam: moved on the map, drawn where it was
     // (into a lane only going its way: not driving past its foot)
@@ -3783,9 +3820,11 @@ export class HubService implements HubDebugHost {
     const event = this.shrinking.tick(player, {
       held: this.controls.isDown(ControlsKey.shrink),
       may,
-      room: apart || this.nooks.room(player.x, player.y, player.h),
-      narrow:
-        !apart && this.nooks.inside(player.x, player.y, player.h) !== null,
+      room:
+        apart ||
+        (this.nooks.room(player.x, player.y, player.h) &&
+          this.tiny.room(player.x, player.y, player.h)),
+      narrow: !apart && this.burrowed(player.x, player.y, player.h),
     });
     switch (event) {
       case "shrink": {
@@ -3811,7 +3850,10 @@ export class HubService implements HubDebugHost {
       // No default
     }
     if (event || this.ticks % 6 === 0) {
-      const shown = may || this.shrinking.shrink.active;
+      // (une course qui le prête à tous : rien à toucher)
+      const shown =
+        (may || this.shrinking.shrink.active) &&
+        this.race?.course.id !== TINY_RACE;
       const hud = shown ? this.shrinking.hud() : null;
       const last = this.shrinkHud();
       if (
@@ -3883,6 +3925,98 @@ export class HubService implements HubDebugHost {
     }
     this.pipeTick(player, nook);
   }
+
+  /** Sous terre ou au village miniature : un lieu à la taille d'un petit kart */
+  private burrowed(x: number, y: number, h: number): boolean {
+    return (
+      this.nookView !== null &&
+      (this.nooks.inside(x, y, h) !== null || this.tiny.inside(x, y, h))
+    );
+  }
+
+  /** Le petit monde (tiny/) : Chapeau-Bas, son défi, ses habitants */
+  readonly tiny = new HubTiny({
+    save: inject(TinyService),
+    award: (name, coins) => this.onClimbTreasure?.(name, coins),
+    say: (key, values) =>
+      this.notices.push({
+        kind: "hint",
+        eyebrow: this.i18n.t("hud.tiny.eyebrow"),
+        name: this.i18n.t(key, values),
+        waiting: this.i18n.t("hud.tiny.eyebrow"),
+      }),
+    sound: (id) => {
+      if (id === "chest" && !this.silent) {
+        this.audio.synth((ctx, out) => playIsletSound(ctx, out, "chest"));
+      } else if (id !== "chest") {
+        this.playGame(id === "lamp" ? "kart-anneau" : "course-victoire");
+      }
+    },
+  });
+
+  private tinyTick(player: Racer) {
+    const aim = this.tiny.tick(player, {
+      known: this.debugShrink || this.abilities.has("rapetisser"),
+      free: this.challengeMarks === null,
+    });
+    if (
+      aim &&
+      !this.racerService.blocked(player, player.x + aim.dx, player.y + aim.dy)
+    ) {
+      player.x += aim.dx;
+      player.y += aim.dy;
+    }
+  }
+
+  /** Le circuit miniature : tous à la taille du joueur, les pétales qui lancent */
+  private tinyRaceTick(race: HubRace) {
+    if (race.course.id !== TINY_RACE) {
+      return;
+    }
+    // (prêtée dès la grille ; la fin de la course la reprend : letGo)
+    this.shrinking.shrink.lend(true);
+    for (const racer of race.racers) {
+      racer.size = this.player.size;
+      const on = !race.remotes.has(racer) && onPetal(racer.x, racer.y);
+      if (on && !this.petals.has(racer)) {
+        this.padBoost(racer);
+      }
+      if (on) {
+        this.petals.add(racer);
+      } else {
+        this.petals.delete(racer);
+      }
+    }
+  }
+
+  /** Les karts sur un pétale : lancés une fois, en y entrant */
+  private readonly petals = new WeakSet<Racer>();
+
+  /** `hubDebug.miniature()` : à l'arche du circuit miniature */
+  private readonly installTinyRace = addHubDebug("miniature", async () => {
+    const { x, y } = tinySite();
+    this.debugShrink = true;
+    const placed = await this.teleport(x, y + 45, 180, true);
+    return placed
+      ? `Au ras des pâquerettes (${x}, ${y}) : passe l'arche, ou hubDebug.race("${TINY_RACE}")`
+      : "Pas possible ici (une course en cours ?)";
+  });
+
+  /** `hubDebug.village("dedans")` : au village miniature, rapetisser à l'essai */
+  private readonly installTiny = addHubDebug(
+    "village",
+    async (where = "dehors") => {
+      const spot = HubTiny.spots()[where];
+      if (!spot) {
+        return `village miniature : ${Object.keys(HubTiny.spots()).join(", ")}`;
+      }
+      this.debugShrink = true;
+      const placed = await this.teleport(spot.x, spot.y, spot.way, true);
+      return placed
+        ? `Chapeau-Bas, ${where} (${Math.round(spot.x)}, ${Math.round(spot.y)}) : rapetisse (E, X à la manette)`
+        : "Pas possible ici (une course en cours ?)";
+    }
+  );
 
   /** Un tuyau : l'autre bout chargé dès qu'on approche, puis on y passe */
   private pipeTick(player: Racer, nook: Nook) {
@@ -4662,8 +4796,9 @@ export class HubService implements HubDebugHost {
     this.foldSail(player);
     this.shrinking.reset(player);
     this.kartClimb.reset();
-    // (the Dragon's Descent on: over, nothing to tell)
+    // (the Dragon's Descent on: over, nothing to tell; the village's round too)
     this.aloft.stop();
+    this.tiny.stop();
   }
 
   /** The sea's surface, its waves, for the floating karts (RacerService.ride) */
@@ -5360,6 +5495,7 @@ export class HubService implements HubDebugHost {
         site: island.siteNear(x, y, SITE_RANGE, this.player?.h),
         biome:
           this.aloft.zoneName(this.i18n.language() === "en") ??
+          this.tiny.zoneName() ??
           this.zoneName(island, x, y),
         fps: Math.round(this.fps),
         compiles: watched.sync,
@@ -5691,7 +5827,8 @@ export class HubService implements HubDebugHost {
     }
     const deep = this.deep?.active ? this.deep : null;
     const aloft = deep ? null : this.aloft.talker;
-    const talker = deep?.talker ?? aloft ?? this.talker;
+    const tiny = deep ? null : this.tiny.talker;
+    const talker = deep?.talker ?? aloft ?? tiny ?? this.talker;
     if (!talker || talker.npcs.length === 0) {
       return;
     }
@@ -5703,6 +5840,7 @@ export class HubService implements HubDebugHost {
     const groundAt =
       deep?.heightAt ??
       (aloft ? this.aloft.groundAt : null) ??
+      (tiny ? this.tiny.groundAt : null) ??
       ((gx: number, gy: number) =>
         this.kartClimb.groundOver(gx, gy, island.heightAt(gx, gy)));
     let placed = false;
@@ -5880,6 +6018,11 @@ export class HubService implements HubDebugHost {
         this.camera.position.x,
         -this.camera.position.y
       );
+      this.tiny.render(
+        Math.min(0.1, delta / 1000),
+        this.camera.position.x,
+        -this.camera.position.y
+      );
       this.kartClimb.render(
         Math.min(0.1, delta / 1000),
         this.camera.position.x,
@@ -6045,10 +6188,7 @@ export class HubService implements HubDebugHost {
     // (an image comparison's view point: the chase camera, whatever the setting; in a
     // burrow too, no cinema shot fits in there)
     const chosen = this.view();
-    const burrowed =
-      chosen === "cinema" &&
-      this.nookView !== null &&
-      this.nooks.inside(x, y, ground) !== null;
+    const burrowed = chosen === "cinema" && this.burrowed(x, y, ground);
     const mode = this.debugView || burrowed ? "chase" : chosen;
     // The boost's speed effects (none in the cinema view, nor paused)
     const speedFx = this.speedFx;
@@ -6137,6 +6277,7 @@ export class HubService implements HubDebugHost {
       this.pullAtMouth(x, y, ground, delta);
       if (this.nookView && !lift) {
         this.nooks.keepCamera({ x, y, h: ground }, camera.position);
+        this.tiny.keepCamera({ x, y, h: ground }, camera.position);
       }
       const eye = this.debugView?.eye;
       const aim = this.debugView?.aim;
@@ -6708,7 +6849,7 @@ export class HubService implements HubDebugHost {
     this.particles.group.visible =
       this.terrain.inside < 0 &&
       !this.terrain.sheltered(x, y) &&
-      !this.nooks.inside(x, y, this.player?.h ?? 0) &&
+      !this.burrowed(x, y, this.player?.h ?? 0) &&
       !this.underRoof(x, y) &&
       !this.inShip(x, y) &&
       !(this.station?.shown ?? false);
@@ -10156,6 +10297,7 @@ export class HubService implements HubDebugHost {
       isRoad: (x, y) =>
         island.isRoad(x, y) ||
         this.waveView !== null ||
+        tinyRoad(x, y) ||
         (this.terrain?.sheltered(x, y) ?? false) ||
         (this.terrain?.overlaid(x, y) ?? false) ||
         (this.terrain?.perchedAt(x, y) ?? false),
@@ -10739,6 +10881,7 @@ export class HubService implements HubDebugHost {
     easeTilt(shown, tilt, this.frameDt * 1000);
     kart.update(racer, this.frameDt, degToRad(rotation - 90), 0, turn, -drift, {
       ...(this.waveView ? { float: 1 } : {}),
+      size: racer.size ?? 1,
       sail: sail ? 1 : 0,
       boost,
       drift,

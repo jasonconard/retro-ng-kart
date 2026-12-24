@@ -112,11 +112,13 @@ export function lockedAt(
 
 /**
  * Les capacités qu'un tracé de course ou d'arène demande (son id : celui du circuit
- * ou de l'arène). Aucun encore (ex. un planeur pour un circuit dans les airs)
+ * ou de l'arène)
  */
 export const COURSE_NEEDS: Readonly<Record<string, readonly AbilityId[]>> = {
   // (sur la mer : les bouées à tous, waves/wave-course.ts)
   "wave-race": ["amphibie"],
+  // (entre les brins d'herbe : tous rapetissés, tiny/tiny-course.ts)
+  "tiny-race": ["rapetisser"],
   // (l'arène du Kraken, en pleine mer ; sa plongée : prêtée par le combat lui-même)
   kraken: ["amphibie"],
 };
