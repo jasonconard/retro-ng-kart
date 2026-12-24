@@ -3,7 +3,6 @@ import { JUMP_DURATION } from "../../models/racer";
 import {
   DjNeon,
   LASER_GAPS,
-  NEON_REACH,
   NeonEvents,
   NeonState,
   VINYL_LANE,
@@ -408,5 +407,3 @@ function count(into: Record<string, number>, events: NeonEvents) {
     }
   }
 }
-
-/** (l'essai du vrai kart : à quelle distance il le touche) */

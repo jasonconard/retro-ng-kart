@@ -19,6 +19,8 @@ import { HubService } from "../../../engine/hub/hub.service";
 import { bossInfo } from "../../../engine/hub/boss/boss-catalog";
 import type { BossReward } from "../../../engine/hub/boss/boss.service";
 import { StartGaugeComponent } from "../../../shared/start-gauge/start-gauge.component";
+import { VEHICLES } from "../../../menu/catalog";
+import { PARTS_EN } from "../../../menu/catalog-en";
 import { IconComponent } from "../../../menu/ui/icon.component";
 import { heartsShown } from "../../../shared/hearts-arc/hearts-arc";
 import { HeartsArcComponent } from "../../../shared/hearts-arc/hearts-arc.component";
@@ -276,6 +278,20 @@ export class BossHudComponent {
   readonly texts = computed(() => {
     const info = this.info();
     return info ? fightTexts(info, this.i18n.language()) : null;
+  });
+  /** Le véhicule qu'il donne au garage (menu/catalog.ts), if any */
+  readonly vehicle = computed(() => {
+    const part = VEHICLES.find(
+      (one) => one.unlockKey === `boss:${this.boss().id}`
+    );
+    if (!part) {
+      return null;
+    }
+    const english = this.i18n.language() === "en";
+    return {
+      icon: part.icon,
+      name: english ? (PARTS_EN[part.id]?.name ?? part.name) : part.name,
+    };
   });
   /** The card: shown while counting down */
   readonly showIntro = computed(() => {

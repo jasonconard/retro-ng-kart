@@ -315,6 +315,7 @@ import {
   opponentLooks,
   pickOpponents,
 } from "../race/starting-grid";
+import { aiVehicle } from "../race/ai-vehicles";
 import { openPilots } from "../race/pilot-locks";
 import {
   HubRaceCourse,
@@ -785,8 +786,6 @@ const DRIFT_TURN = 45 * 0.65;
  * a few px on screen, drawn without its effects, its pilot posed less often
  */
 const KART_FAR = 250;
-/** The vehicles the AIs drive: one per driver, always the same */
-const AI_VEHICLES = ["kart", "drakkar", "carotte", "kaminari", "monoplace"];
 const AI_WHEELS = ["classique", "slick", "tout-terrain"];
 
 /** The drift's side of a 3D kart: -1 left, 1 right, 0 straight */
@@ -798,7 +797,7 @@ function driftSideOf(direction: RotateDirection): number {
 }
 
 /**
- * An AI's 3D look: mostly karts, now and then another vehicle (not a boss's), its wheels
+ * An AI's 3D look: mostly karts, now and then another vehicle (ai-vehicles.ts), its wheels
  * from its name (the same driver: the same look each race), its default effects
  */
 function aiLook(driver: string): Kart3dLook {
@@ -806,10 +805,9 @@ function aiLook(driver: string): Kart3dLook {
   for (const c of driver) {
     hash = (hash * 31 + c.codePointAt(0)) >>> 0;
   }
-  const vehicle = hash % 5 < 3 ? 0 : 1 + (hash % (AI_VEHICLES.length - 1));
   return {
     driver,
-    vehicle: AI_VEHICLES[vehicle],
+    vehicle: aiVehicle(driver, hash),
     wheel: AI_WHEELS[(hash >> 3) % AI_WHEELS.length],
     accessory: null,
     effects: DEFAULT_EFFECTS,

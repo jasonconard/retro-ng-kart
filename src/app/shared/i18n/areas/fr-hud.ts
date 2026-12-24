@@ -306,6 +306,7 @@ export const FR_HUD = {
   "hud.boss.furious": "FURIEUX",
   "hud.boss.squash": "FONCE DEDANS !",
   "hud.boss.pilot": "NOUVEAU PILOTE",
+  "hud.boss.vehicle": "NOUVEAU VÉHICULE",
   "hud.boss.ability": "NOUVELLE CAPACITÉ",
   "hud.islet.oeil": "L'œil de la tortue",
   "hud.rare.found": "Autocollant gagné !",

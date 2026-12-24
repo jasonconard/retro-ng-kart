@@ -307,6 +307,13 @@
               <span class="reward-value">{{ pilot.name }}</span>
             </div>
           }
+          @if (vehicle(); as bike) {
+            <div class="reward accessory">
+              <span class="badge"><app-icon [name]="bike.icon" /></span>
+              <span class="reward-kind">{{ "hud.boss.vehicle" | t }}</span>
+              <span class="reward-value">{{ bike.name }}</span>
+            </div>
+          }
           @if (won.ability) {
             <div class="reward success">
               <span class="badge"

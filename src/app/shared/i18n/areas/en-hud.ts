@@ -300,6 +300,7 @@ export const EN_HUD: Record<keyof typeof FR_HUD, string> = {
   "hud.boss.furious": "FURIOUS",
   "hud.boss.squash": "RAM IT!",
   "hud.boss.pilot": "NEW PILOT",
+  "hud.boss.vehicle": "NEW VEHICLE",
   "hud.boss.ability": "NEW ABILITY",
   "hud.islet.oeil": "The turtle's eye",
   "hud.rare.found": "Sticker won!",
