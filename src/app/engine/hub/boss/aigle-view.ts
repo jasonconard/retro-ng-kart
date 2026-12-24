@@ -47,6 +47,8 @@ import { EAGLE_PARTS, EAGLE_POSES, eagleStance, poseEagle } from "./aigle-pose";
 const FAR_DISTANCE = 330;
 /** De ses pieds au milieu de son corps, debout (px) */
 const STAND = 16;
+/** Dessiné plus grand que son modèle : un aigle géant */
+const GIANT = 1.25;
 const DANGER = "#ff4f5e";
 const LANE_COLOR = "#ff8a3c";
 const CALM = "#6ff0c0";
@@ -465,12 +467,16 @@ export class AigleView {
     );
     const breath = perched ? Math.sin(now / 700) * 0.25 : 0;
     const bob = perched ? 0 : -beat * 0.06;
-    this.body.position.set(foe.x, -foe.y, this.feet() + STAND + bob + breath);
+    this.body.position.set(
+      foe.x,
+      -foe.y,
+      this.feet() + STAND * GIANT + bob + breath
+    );
     this.body.rotation.z = foe.facing;
     this.body.scale.set(
-      1 + this.jolt * 0.12,
-      1 + this.jolt * 0.12,
-      1 - this.jolt * 0.16
+      GIANT * (1 + this.jolt * 0.12),
+      GIANT * (1 + this.jolt * 0.12),
+      GIANT * (1 - this.jolt * 0.16)
     );
   }
 

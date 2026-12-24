@@ -56,7 +56,7 @@ const PERCHES: readonly (readonly [number, number])[] = [
 export const ROCK_RADIUS = 19;
 export const ROCK_TALL = 27;
 export const PERCH_RADIUS = 14;
-export const PERCH_TALL = 40;
+export const PERCH_TALL = 52;
 /** L'aiguille : son pied (part du rayon), ses mesures (px) */
 const SPIRE_AT = 0.57;
 export const SPIRE = { height: 210, width: 66, rock: 106, depth: 86 } as const;

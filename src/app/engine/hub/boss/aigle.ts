@@ -41,8 +41,8 @@ export const AIGLE_HP = 11;
 export const AIGLE_NOTCHES: readonly number[] = [8 / 11, 5 / 11, 2 / 11];
 
 /** Son corps posé : son rayon, sa hauteur */
-export const EAGLE_RADIUS = 15;
-export const EAGLE_TALL = 34;
+export const EAGLE_RADIUS = 17;
+export const EAGLE_TALL = 42;
 /** Là où il plane entre deux coups (part du rayon, hauteur), son pas (rad par ms) */
 const ORBIT = 0.8;
 const CRUISE = 105;
