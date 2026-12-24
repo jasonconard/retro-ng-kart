@@ -672,7 +672,7 @@ export class AzureDragon implements BossFoe, BossRide {
   }
 
   anchor(): (Point & { z: number }) | null {
-    return this.hp > 0 ? this.place(0, DRAGON_AHEAD, 52) : null;
+    return this.hp > 0 ? this.place(0, DRAGON_AHEAD, 64) : null;
   }
 
   bubble(): string | null {

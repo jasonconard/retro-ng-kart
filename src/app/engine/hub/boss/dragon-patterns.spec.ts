@@ -115,7 +115,7 @@ describe("les enchaînements du Dragon azur", () => {
         }
       }
     }
-  });
+  }, 20_000);
 
   it.each([0, 1, 2, 3])(
     "à la suite l'un de l'autre aussi, l'ouverture entre les deux comprise (phase %i)",

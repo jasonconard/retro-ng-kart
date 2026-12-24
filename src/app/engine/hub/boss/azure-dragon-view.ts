@@ -542,16 +542,17 @@ export class AzureDragonView {
     this.local(
       camera.position,
       lane * 0.62 + sway + Math.sin(t / 23) * shake,
-      -27 - 3 * rise,
-      17.5 + 3 * rise + Math.sin(t / 19) * shake
+      -30 - 4 * rise,
+      18 + 4 * rise + Math.sin(t / 19) * shake
     );
     // (sa fin : la caméra le suit qui s'éloigne)
-    const gone = smooth((t - this.foe.diedAt) / DRAGON_DEATH);
+    const gone =
+      this.foe.hp > 0 ? 0 : smooth((t - this.foe.diedAt) / DRAGON_DEATH);
     this.local(
       target,
       lane * 0.4 + this.headX * 0.3 * gone,
       70,
-      7 + 9 * rise + this.headZ * 0.5 * gone
+      9 + 6 * rise + this.headZ * 0.5 * gone
     );
     camera.up.set(0, 0, 1);
     camera.lookAt(target);
@@ -766,7 +767,7 @@ export class AzureDragonView {
     const wantY =
       DRAGON_AHEAD + (rest ? 26 : 0) + aboard * (86 - 58 * climb) + gone * 420;
     const wantZ =
-      17 + (near ? 0 : 9) + Math.sin(t / 620) * 2.6 + aboard * 34 + gone * 230;
+      30 + (near ? 0 : 4) + Math.sin(t / 620) * 2.6 + aboard * 34 + gone * 230;
     this.headX += (wantX - this.headX) * ease;
     this.headY += (wantY - this.headY) * ease;
     this.headZ += (wantZ - this.headZ) * ease;
