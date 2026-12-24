@@ -26,10 +26,16 @@ import {
   Challenge,
   formatValue,
 } from "../../../engine/hub/challenges/challenge-catalog";
-import { CARNET_REGIONS } from "../../../engine/hub/carnet/carnet-catalog";
+import {
+  CARNET_PLACES,
+  CARNET_REGIONS,
+} from "../../../engine/hub/carnet/carnet-catalog";
 import { CarnetService } from "../../../engine/hub/carnet/carnet.service";
 import { distanceText } from "../../../shared/speedometer/speedometer";
 import { HubMapService } from "./hub-map.service";
+import { AloftService } from "../../../engine/hub/aloft/aloft.service";
+import { DeepService } from "../../../engine/hub/deep/deep.service";
+import { type MapPen, drawPassages, drawSky, secretPois } from "./map-secrets";
 import {
   I18nService,
   TextKey,
@@ -88,6 +94,8 @@ const ICONS: Record<PoiKind, string> = {
   port: "M12 8v13M12 8a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5M5 13a7 7 0 0 0 14 0M8 11h8",
   bridge: "M2 17h20M4 17v-4a8 8 0 0 1 16 0v4M8 17v-6M16 17v-6M12 17V9",
   nature: "M2 20h20M3 20l6-11 4 6M11 20l5-9 6 9",
+  sky: "M7 18a4 4 0 0 1-.5-8 6 6 0 0 1 11.3 1.2A3.5 3.5 0 0 1 17.5 18z",
+  deep: "M12 3v12M7 10l5 5 5-5M3 20c2-1.6 4-1.6 6 0s4 1.6 6 0 4-1.6 6 0",
 };
 /** A tap this close to a point (CSS px) aims at it */
 const POI_REACH = 22;
@@ -112,6 +120,8 @@ const KIND_NAMES: Record<PoiKind, TextKey> = {
   port: "island.map.kind.port",
   bridge: "island.map.kind.bridge",
   nature: "island.map.kind.nature",
+  sky: "island.map.kind.sky",
+  deep: "island.map.kind.deep",
 };
 const PAN_STEP = 0.15;
 /** The pad: its stick's pan (frames per second at full tilt), its triggers' zoom (×/s) */
@@ -219,6 +229,8 @@ export class HubMapComponent {
   });
   private readonly challenges = inject(ChallengeService);
   private readonly bosses = inject(BossService);
+  private readonly deep = inject(DeepService);
+  private readonly aloft = inject(AloftService);
   private readonly progression = inject(ProgressionService);
   /** The prelude not done: the big island veiled, its basin only (prelude.service.ts) */
   readonly prelude = inject(PreludeService);
@@ -284,7 +296,16 @@ export class HubMapComponent {
     );
     const found = this.carnet.places();
     const pois = islandPois(info, undefined, (place) => place in found);
-    return [...pois, ...bosses, ...places, ...starts];
+    const secrets =
+      info.id === "island1"
+        ? secretPois(
+            found,
+            this.deep.zones(),
+            this.i18n.language() === "en",
+            CARNET_PLACES
+          )
+        : [];
+    return [...pois, ...secrets, ...bosses, ...places, ...starts];
   });
   /** The challenge followed: its start's id among the points */
   readonly trackedId = computed(() => {
@@ -603,6 +624,7 @@ export class HubMapComponent {
     effect(() => {
       this.view();
       this.imageReady();
+      this.hidden();
       untracked(() => this.requestDraw());
     });
     // Asked to show a point while open (openMapAt again)
@@ -705,7 +727,7 @@ export class HubMapComponent {
     this.target.set({ x: Math.round(x), y: Math.round(y), poi });
     this.targetState.set("checking");
     this.nearest.set(null);
-    const spot = await this.hub.landAt(x, y);
+    const spot = await this.hub.landAt(poi?.land?.x ?? x, poi?.land?.y ?? y);
     if (token !== this.aimToken) {
       return;
     }
@@ -742,7 +764,8 @@ export class HubMapComponent {
     if (!target || this.busy() || this.targetState() === "checking") {
       return;
     }
-    const to = this.targetState() === "water" ? this.nearest() : target;
+    const aimedAt = target.poi?.land ?? target;
+    const to = this.targetState() === "water" ? this.nearest() : aimedAt;
     if (!to) {
       return;
     }
@@ -751,7 +774,7 @@ export class HubMapComponent {
     this.busy.set(false);
     if (spot) {
       this.closed.emit(true);
-    } else if (to === target) {
+    } else if (to === aimedAt) {
       await this.offerNearest(target.x, target.y, this.aimToken);
     }
   }
@@ -1099,6 +1122,24 @@ export class HubMapComponent {
       image.naturalWidth * perPixel * scale,
       image.naturalHeight * perPixel * scale
     );
+    if (info.id === "island1") {
+      const pen: MapPen = {
+        ctx,
+        at: (x, y) => {
+          const [sx, sy] = toScreen(view, this.size(), x, y);
+          return [sx * ratio, sy * ratio];
+        },
+        scale,
+        ratio,
+        zoom: view.zoom,
+      };
+      if (!this.hidden().has("deep")) {
+        drawPassages(pen);
+      }
+      if (!this.hidden().has("sky")) {
+        drawSky(pen, (treasure) => this.aloft.chests().has(treasure));
+      }
+    }
     // (the prelude not done: a veil over all but its island, lifted at the
     // belvedere's flyover)
     if (this.prelude.active()) {

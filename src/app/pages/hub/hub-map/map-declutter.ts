@@ -30,6 +30,8 @@ const KIND_ORDER: readonly PoiKind[] = [
   "town",
   "place",
   "port",
+  "sky",
+  "deep",
   "nature",
   "bridge",
 ];
