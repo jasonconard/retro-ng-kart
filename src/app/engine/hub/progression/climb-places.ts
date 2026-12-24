@@ -23,10 +23,10 @@ export const CLIMB_WALLS: readonly ClimbWall[] = [
   // (sous la tour de guet des Cimes, au bord du sentier : la première)
   {
     id: "griffes-cimes",
-    x: 21_200,
-    y: 4330,
-    way: 90,
-    base: 232,
+    x: 20_820,
+    y: 4550,
+    way: 270,
+    base: 217.6,
     height: 96,
     width: 46,
     rock: 96,
