@@ -76,6 +76,7 @@ from crystal_trails import lay_crystal_trails
 from crystal_waste import carve_crystal_waste, place_crystal_waste_props
 from desert_sites import place_desert_sites
 from boss_arenas import place_boss_arenas, place_dragon_terrace
+import frost_arena
 import kraken_cove
 import bamboo_biome
 import tundra_biome
@@ -4569,6 +4570,16 @@ def export(data, out_dir, holes=()):
         road_halves.append(half)
         road_styles.append("trail")
         house_ways.append(pts)
+    # L'arène du Colosse de givre (frost_arena.py : un grand sol plat au sud de la toundra,
+    # ses rochers, son sentier depuis Skjaldvik, le dernier des chemins)
+    frost = frost_arena.build(fin, hq, attrs, biomes, props, PROP_TYPES, names, CELL,
+                              HEIGHT_UNIT, SEED + 17000)
+    hq, biomes, props = (frost[k] for k in ("hq", "biomes", "props"))
+    boss_arenas = boss_arenas + [frost["arena"]]
+    all_roads.append(frost["way"][0])
+    road_halves.append(frost["way"][1])
+    road_styles.append("trail")
+    house_ways.append(frost["way"][0])
     # (les pierres et les névés des pentes nues, hors des chemins posés depuis)
     props = bare_slopes.off_roads(props, stones, all_roads, road_halves)
     # Le revêtement de chaque route selon le milieu (road_surfaces.py : terre, empierrée,
