@@ -192,6 +192,19 @@ h3 {
   font-size: 13px;
 }
 
+// (toujours en vue : la liste défile dessous, la question jamais hors de l'écran)
+.foot {
+  position: sticky;
+  bottom: -14px;
+  z-index: 1;
+  margin: 0 -14px -14px;
+  background: #0f2234;
+
+  &:not(:empty) > * {
+    margin: 10px 14px 14px;
+  }
+}
+
 .ask {
   display: flex;
   flex-wrap: wrap;
