@@ -194,6 +194,7 @@ def _aerie(props, prop_types, heights, attrs, boss, cell, seed):
     aerie = eagle_aerie.AERIE
     x, y, radius = aerie["x"], aerie["y"], aerie["radius"]
     mean = _level(heights, x, y, radius + MARGIN / 3, cell)
+    eagle_aerie.ramp(heights, mean, cell)
     kept = [p for p in props if np.hypot(p[1] - x, p[2] - y) > radius + 26]
     print("boss arena %s: at (%d, %d), levelled to %.1f px, %d props removed" % (
         boss["id"], x, y, mean, len(props) - len(kept)))

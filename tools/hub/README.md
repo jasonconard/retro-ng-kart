@@ -3497,8 +3497,8 @@ into, drawn flat by the game (no water, no decal). check_island.py `check`.
 The mountains' boss arena (« L'Aigle des cimes », the notebook's « montagne » zone): a disc
 of the peaks at (21360, 3440), radius 240 px, chosen by hand (no road, no trail within 90 px
 of its floor). boss_arenas.py levels and clears it (after the other three), then `dress`
-(SEED + 16000): boulders, rocks and pines round it, open to the east (`GATE`: the karts head
-west). island.json's `bosses` gives its floor's height (`floor`): the rocks, the perches and
+(SEED + 16000): boulders, rocks and pines round it, open to the south (`GATE`), where `ramp` lays a gentle
+way up from the trail (the peaks' slopes round it are too steep for a kart). island.json's `bosses` gives its floor's height (`floor`): the rocks, the perches and
 the nest's spire standing on it are the game's own (src/app/engine/hub/boss/aerie.ts), not
 props. check_island.py `check`.
 
