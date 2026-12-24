@@ -13,7 +13,8 @@ import type { HubReturn } from "../hub-state.service";
  *   (la course ne lui débloque rien) ; si le tracé demande une capacité, TOUS les
  *   participants (joueurs et IA) l'ont, prêtée le temps de la course (RaceLoan).
  */
-export type AbilityId = "amphibie" | "plongee" | "planeur" | "grimpeur";
+export type AbilityId =
+  "amphibie" | "plongee" | "planeur" | "grimpeur" | "rapetisser";
 
 export interface KartAbility {
   id: AbilityId;
@@ -63,6 +64,19 @@ export const ABILITIES: readonly KartAbility[] = [
     text: "Grimpe à la verticale sur les parois marquées.",
     textEn: "Climbs straight up the marked walls.",
     from: { kind: "boss", region: "les montagnes", boss: "aigle" },
+  },
+  {
+    id: "rapetisser",
+    name: "Rapetisser",
+    nameEn: "Shrinking",
+    text: "Une touche, et le kart devient minuscule quelques secondes : terriers, trous de souris, tuyaux.",
+    textEn:
+      "One button and the kart turns tiny for a few seconds: burrows, mouse holes, pipes.",
+    from: {
+      kind: "boss",
+      region: "les forêts du nord",
+      boss: "roi-champignon",
+    },
   },
 ];
 
