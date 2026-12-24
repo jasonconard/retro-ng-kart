@@ -25,7 +25,8 @@ export type BossId =
   | "kraken"
   | "dragon-azur"
   | "aigle"
-  | "roi-champignon";
+  | "roi-champignon"
+  | "colosse";
 
 export interface BossInfo {
   id: BossId;

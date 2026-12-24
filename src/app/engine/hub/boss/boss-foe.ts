@@ -53,8 +53,9 @@ export interface BossEvents {
   burn?: boolean;
   /** The kart moved this step (px: sucked in, pushed off its body), no hit */
   push?: Point | null;
-  /** The kart on its slime: hardly any grip */
+  /** The kart on its slime, its ice: hardly any grip (`grip`: what is left, 0..1) */
   slip?: boolean;
+  grip?: number;
   /** A wave about to reach the kart: « SAUTE ! » (ground-wave.ts) */
   jump?: boolean;
   /** A heart given back (the Azure Dragon's phase passed) */
@@ -125,6 +126,8 @@ export interface BossFoe {
   readonly needsHeight?: boolean;
   /** Il rapetisse le kart tant que c'est vrai (progression/shrink.ts, prêté) */
   readonly lendsShrink?: boolean;
+  /** Il prête des pneus à crampons tant que c'est vrai (progression/studs.ts) */
+  readonly lendsStuds?: boolean;
   readonly hp: number;
   readonly maxHp: number;
   /** Its phase now (0 first), their count */

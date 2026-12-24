@@ -39,6 +39,7 @@ import { MoveAction } from "../../models/racer";
 import { Aigle } from "./aigle";
 import { RoiChampignon } from "./roi-champignon";
 import { aerieBoxes } from "./aerie";
+import { Colosse } from "./colosse";
 
 /**
  * A boss fight on the island (the Sand Serpent in its desert arena, Wukong in his
@@ -182,6 +183,9 @@ export function makeBossFoe(
     }
     case "roi-champignon": {
       return new RoiChampignon(arena, start, random);
+    }
+    case "colosse": {
+      return new Colosse(arena, start, random);
     }
     case "sand-serpent": {
       return new SandSerpent(
@@ -429,7 +433,7 @@ export class HubBossFight extends HubRace {
       if (events.push) {
         this.push(player, events.push.x, events.push.y);
       }
-      player.slick = events.slip ? SLIME_GRIP : 1;
+      player.slick = events.slip ? (events.grip ?? SLIME_GRIP) : 1;
       this.lift(player, events);
       this.lendShrink(!!this.foe.lendsShrink && this.foe.hp > 0);
       if (events.scored) {
