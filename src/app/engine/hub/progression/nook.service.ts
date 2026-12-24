@@ -1,9 +1,14 @@
 import { Injectable, signal } from "@angular/core";
+import { OLD_TREE } from "../oldtree/old-tree";
 import { NOOKS } from "./nooks";
 
 export const NOOK_STORAGE_KEY = "retro-ng-kart.nooks.v1";
 
-const TREASURES = NOOKS.filter((nook) => nook.treasure).map((nook) => nook.id);
+const TREASURES: readonly string[] = [
+  ...NOOKS.filter((nook) => nook.treasure).map((nook) => nook.id),
+  // (la larme d'ambre : oldtree/)
+  OLD_TREE.id,
+];
 
 const clean = (saved: unknown): string[] =>
   Array.isArray(saved) ? TREASURES.filter((id) => saved.includes(id)) : [];

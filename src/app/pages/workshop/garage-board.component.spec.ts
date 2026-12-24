@@ -2,6 +2,7 @@ import { signal } from "@angular/core";
 import { BOSSES_STORAGE_KEY } from "../../engine/hub/boss/boss-catalog";
 import { CARNET_RARE_SPECIES } from "../../engine/hub/carnet/carnet-catalog";
 import { ChallengeService } from "../../engine/hub/challenges/challenge.service";
+import { SanctuaryService } from "../../engine/hub/sanctuary/sanctuary.service";
 import { CarnetService } from "../../engine/hub/carnet/carnet.service";
 import { TestBed } from "@angular/core/testing";
 import { Component, input } from "@angular/core";
@@ -213,6 +214,10 @@ describe("GarageBoardComponent", () => {
     key("Enter");
     expect(board.legend()).toBe(false);
     expect(state.loadout().legend).toBeUndefined();
+    // (les roues runiques, pas gagnées non plus)
+    key("ArrowDown");
+    key("Enter");
+    expect(state.loadout().runes).toBeUndefined();
     expect(board.effectsOpen()).toBe(true);
     key("ArrowDown");
     key("Enter");
@@ -319,6 +324,21 @@ describe("GarageBoardComponent", () => {
     expect(state.lookWith({}).legend).toBe(true);
     board.toggleLegend();
     expect(state.lookWith({}).legend).toBeUndefined();
+  });
+
+  it("offers the runic wheels once the sanctuary's heart is reached", async () => {
+    const { state, board } = await create();
+    const place = TestBed.inject(SanctuaryService);
+    place.reset();
+    board.toggleRunes();
+    expect(state.lookWith({}).runes).toBeUndefined();
+    place.finish();
+    board.toggleRunes();
+    expect(board.runes()).toBe(true);
+    expect(state.lookWith({}).runes).toBe(true);
+    board.toggleRunes();
+    expect(state.lookWith({}).runes).toBeUndefined();
+    place.reset();
   });
 
   it("has an English text for each of the garage's catalogue texts", () => {

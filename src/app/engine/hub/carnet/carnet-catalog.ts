@@ -12,6 +12,15 @@
  * the villages, oases, colossi... of a place).
  */
 
+import {
+  BRANCH,
+  FLOORS,
+  OLD_TREE,
+  VILLAGE,
+  fromTree,
+  treeH,
+} from "../oldtree/old-tree";
+import { SANCTUARY, STAGES, onIsland } from "../sanctuary/sanctuary";
 import { fromNook, NOOKS } from "../progression/nooks";
 import { TINY_WORLD } from "../progression/shrink";
 import { fromVillage, TINY_VILLAGE } from "../tiny/tiny-village";
@@ -145,6 +154,13 @@ const at = (type: IslandPlaceType, x: number, y: number): CarnetPoint =>
 /** A place's name on the map (its only point's), else its own */
 const nameAt = (type: IslandPlaceType, x: number, y: number, own: string) =>
   islandPlaceNear(type, x, y)?.name ?? own;
+
+/** Une étape du sanctuaire, et la hauteur qu'on y a (px) */
+function sealStage(k: number, room: number) {
+  const { x, y } = onIsland(STAGES[k]);
+  const h = SANCTUARY.base + STAGES[k].z;
+  return { x, y, min: h - 6, max: h + room };
+}
 
 export const CARNET_PLACES: readonly CarnetPlace[] = [
   // ---- Retro City et le port ----
@@ -1361,6 +1377,50 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
       "Une plage, un puits de lumière, une chaloupe dont le fanal brûle encore. L'équipage a cherché la porte pendant trois ans. Elle était sous l'eau.",
     points: [{ ...p(9760, 830), max: 160 }],
     radius: 132,
+    apart: true,
+  },
+  // Le vieil arbre (oldtree/) : son pied, son village et sa branche
+  {
+    id: OLD_TREE.id,
+    name: OLD_TREE.name,
+    region: "nord",
+    biome: OLD_TREE.biome,
+    description:
+      "Il était là avant la forêt, et il compte bien rester après. Entre ses racines, on dit qu'une fente mène à un village où l'on paie son loyer en miettes.",
+    points: [
+      { ...fromTree(-100, -325), name: "Au pied de l'arbre", max: treeH(30) },
+      {
+        ...fromTree(VILLAGE.u, VILLAGE.v - 14),
+        name: OLD_TREE.village,
+        min: treeH(0),
+        max: treeH(30),
+      },
+      {
+        ...fromTree(...BRANCH.points[4]),
+        name: "La branche du grillon",
+        min: treeH(FLOORS[2] - 20),
+        max: treeH(FLOORS[2] + 60),
+      },
+    ],
+    radius: 28,
+    stamps: true,
+    apart: true,
+  },
+  // Le sanctuaire des Quatre Sceaux (sanctuary/) : son parvis, sa cour, sa tour
+  {
+    id: SANCTUARY.id,
+    name: SANCTUARY.name,
+    region: "volcan",
+    biome: SANCTUARY.biome,
+    description:
+      "Sa porte n'a ni serrure ni poignée, seulement quatre signes. L'eau, la pierre, le vent, et presque rien : au bout, une salle où aucun géant n'est jamais entré.",
+    points: [
+      { ...sealStage(0, 30), name: "Le parvis des quatre stèles" },
+      { ...sealStage(1, 12), name: "La cour aux griffures" },
+      { ...sealStage(3, 30), name: "La tour du petit temple" },
+    ],
+    radius: 38,
+    stamps: true,
     apart: true,
   },
 ];

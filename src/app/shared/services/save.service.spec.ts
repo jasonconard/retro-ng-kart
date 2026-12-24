@@ -21,6 +21,7 @@ import { DEEP_CHESTS } from "../../engine/hub/deep/deep-layout";
 import { VEHICLES } from "../../menu/catalog";
 import { AloftService } from "../../engine/hub/aloft/aloft.service";
 import { TinyService } from "../../engine/hub/tiny/tiny.service";
+import { SanctuaryService } from "../../engine/hub/sanctuary/sanctuary.service";
 import { ClimbService } from "../../engine/hub/progression/climb.service";
 import { NookService } from "../../engine/hub/progression/nook.service";
 import { LavaFindService } from "../../engine/hub/progression/lava-find.service";
@@ -162,6 +163,31 @@ describe("SaveService (Options › Données)", () => {
     delete file.tiny;
     saves.importData(file);
     expect(tiny.found()).toEqual({ treasure: false, best: null });
+  });
+
+  it("le sanctuaire : exporté, rechargé avec les pièces, remis à zéro ; un fichier d'avant lui reste valide", () => {
+    const place = TestBed.inject(SanctuaryService);
+    place.reach(2);
+    expect(place.finish()).toBe(true);
+    expect(place.finish()).toBe(false);
+    expect(place.record(70)).toBeNull();
+    expect(place.record(90)).toBe(70);
+    place.reach(1);
+    const kept = { seals: 1, done: true, best: 70 };
+    const file = JSON.parse(JSON.stringify(saves.snapshot()));
+    expect(file.sanctuary).toEqual(kept);
+    saves.reset("challenges");
+    expect(place.state()).toEqual({ seals: 0, done: false, best: null });
+    saves.importData(file);
+    expect(place.state()).toEqual(kept);
+    saves.importData({
+      ...file,
+      sanctuary: { seals: 9, done: "oui", best: -3 },
+    });
+    expect(place.state()).toEqual({ seals: 0, done: false, best: null });
+    delete file.sanctuary;
+    saves.importData(file);
+    expect(place.done()).toBe(false);
   });
 
   it("les défis remis à zéro : tout trésor qui a donné des pièces se regagne, d'une seule règle", () => {

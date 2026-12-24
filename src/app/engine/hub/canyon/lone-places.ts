@@ -1,4 +1,4 @@
-import { GROTTO_DOOR } from "../grotto/grotto-layout";
+import { BEACH_TOP, GROTTO, GROTTO_DOOR } from "../grotto/grotto-layout";
 import { CANYON_RIM } from "./canyon-layout";
 
 /** Un lieu où `hubDebug.lieu` emmène : où poser le kart (x, y, hauteur, cap) */
@@ -24,6 +24,13 @@ export const LONE_PLACES: Readonly<Record<string, LonePlace | undefined>> = {
   grotte: {
     name: "La Grotte engloutie",
     at: [GROTTO_DOOR.sea.x + 60, GROTTO_DOOR.sea.y + 90, 0, 214],
+    dive: true,
+    lent: "plongée et pneus à griffes prêtés",
+  },
+  // (sur sa plage, sous la voûte, la paroi à griffes devant)
+  caverne: {
+    name: "La caverne de la Grotte engloutie",
+    at: [GROTTO.x + 20, GROTTO.y + 78, BEACH_TOP + 2, 300],
     dive: true,
     lent: "plongée et pneus à griffes prêtés",
   },

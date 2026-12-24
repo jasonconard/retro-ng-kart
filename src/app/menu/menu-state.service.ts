@@ -61,6 +61,8 @@ export interface Loadout {
   sticker?: string;
   /** La livrée légendaire (tous les animaux rares rencontrés) */
   legend?: boolean;
+  /** Les roues runiques (le sanctuaire des Quatre Sceaux) */
+  runes?: boolean;
 }
 
 export const DEFAULT_EFFECTS: Effects = {
@@ -111,6 +113,7 @@ export function kart3dLookOf(look: KartLook): Kart3dLook {
     effects: decodeEffects(look.effects),
     ...(isSticker(look.sticker) ? { sticker: look.sticker } : {}),
     ...(look.legend ? { legend: true } : {}),
+    ...(look.runes ? { runes: true } : {}),
   };
 }
 
@@ -240,6 +243,7 @@ function cleanLoadout(saved: unknown): Loadout | null {
     effects,
     ...(isSticker(value.sticker) ? { sticker: value.sticker } : {}),
     ...(value.legend === true ? { legend: true } : {}),
+    ...(value.runes === true ? { runes: true } : {}),
   };
 }
 
@@ -420,6 +424,7 @@ export class MenuStateService {
       effects: loadout.effects,
       ...(loadout.sticker ? { sticker: loadout.sticker } : {}),
       ...(loadout.legend ? { legend: true } : {}),
+      ...(loadout.runes ? { runes: true } : {}),
     };
   }
 

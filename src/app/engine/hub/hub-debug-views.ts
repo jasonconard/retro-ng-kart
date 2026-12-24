@@ -1448,7 +1448,7 @@ export interface HubDebugHost {
  * Commands of the hub's other services (the challenges': `hubDebug.defi("drift-desert")`),
  * added to window.hubDebug now and at each install
  */
-const HUB_DEBUG_EXTRAS: Record<string, unknown> = {};
+export const HUB_DEBUG_EXTRAS: Record<string, unknown> = {};
 
 export function addHubDebug(name: string, command: unknown) {
   HUB_DEBUG_EXTRAS[name] = command;

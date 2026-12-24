@@ -70,6 +70,11 @@ export const FR = {
   "garage.legend.text": "Nuit, azur et or, à la place des couleurs du pilote",
   "garage.legend.hint":
     "Rencontre tous les animaux rares pour la gagner ({n} sur {total})",
+  "garage.runes": "Roues runiques",
+  "garage.runes.text":
+    "Un cabochon par sceau, et une lueur qui passe de l'un à l'autre",
+  "garage.runes.hint":
+    "Atteins le cœur du sanctuaire des Quatre Sceaux pour les gagner",
   "garage.effectsNote": "Purement visuel : aucun effet sur les stats.",
   "garage.hint.rows": "Ligne",
   "garage.hint.change": "Changer",

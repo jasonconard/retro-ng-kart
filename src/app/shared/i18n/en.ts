@@ -68,6 +68,11 @@ export const EN: Record<TextKey, string> = {
   "garage.legend.text":
     "Night, azure and gold, instead of the driver's colours",
   "garage.legend.hint": "Meet every rare animal to win it ({n} of {total})",
+  "garage.runes": "Runic wheels",
+  "garage.runes.text":
+    "One gem per seal, and a glow drifting from one to the next",
+  "garage.runes.hint":
+    "Reach the heart of the Sanctuary of the Four Seals to win them",
   "garage.effectsNote": "Looks only: no effect on the stats.",
   "garage.hint.rows": "Row",
   "garage.hint.change": "Change",
