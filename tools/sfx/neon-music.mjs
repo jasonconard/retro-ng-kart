@@ -3,7 +3,7 @@
  * à la suite, rejoués ici avec les timbres de neon-music.ts (sans ses filtres du combat).
  * Rien d'enregistré : tout est calculé.
  *   node tools/sfx/neon-music.mjs   ->  tools/sfx/out/dj-neon/neon-musique-{a,b,c}.mp3
- * puis `node tools/sfx/game-sounds.mjs 7` pour la page.
+ * puis `node tools/sfx/game-sounds.mjs 8` pour la page.
  */
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";

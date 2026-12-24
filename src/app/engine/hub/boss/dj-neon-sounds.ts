@@ -9,7 +9,7 @@ import type { DjNeon, NeonEvents } from "./dj-neon";
 
 /**
  * Les bruits de DJ Néon, chargés pour son combat. Les siens attendent l'oreille du joueur
- * (tools/sfx/game-sounds-7.json, page tools/sfx/out/dj-neon.html) : tant que leur volume
+ * (tools/sfx/game-sounds-8.json, page tools/sfx/out/dj-neon.html) : tant que leur volume
  * est null dans game-sounds.ts, un bruit déjà validé joue à leur place. Sa musique :
  * neon-music.ts.
  */
