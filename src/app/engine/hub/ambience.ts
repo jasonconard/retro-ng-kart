@@ -17,7 +17,10 @@ export type AmbienceLoop =
   | "forest"
   | "snow"
   | "desert"
-  | "night";
+  | "night"
+  | "meadow"
+  | "marsh"
+  | "ship";
 
 const NATURE = "assets/sfx/nature/";
 
@@ -33,25 +36,32 @@ export const AMBIENCE_URLS: Record<AmbienceLoop, string> = {
   snow: NATURE + "snow.mp3",
   desert: NATURE + "desert.mp3",
   night: NATURE + "night.mp3",
+  meadow: "assets/sfx/jeu/amb-prairie.mp3",
+  marsh: "assets/sfx/jeu/amb-marais.mp3",
+  ship: "assets/sfx/jeu/amb-vaisseau.mp3",
 };
 
 /** Every loop's volume at its fullest (0 to 1, times the ambience's one): a background */
 export const AMBIENCE_VOLUME = 0.35;
 
-/** Some loops louder than the background (a waterfall roars over the wind) */
-const LOOP_GAIN: Partial<Record<AmbienceLoop, number>> = { waterfall: 2.2 };
+/** Some loops louder than the background (a waterfall roars over the wind), or softer */
+const LOOP_GAIN: Partial<Record<AmbienceLoop, number>> = {
+  waterfall: 2.2,
+  meadow: 0.4,
+};
 
 /**
  * Each biome's loop by day, and whether the crickets take its place at night (the
- * meadows' and the forests'). A biome missing here: none (only the weather)
+ * meadows' and the forests'), or another loop (the swamp's frogs). A biome missing here: none (only the weather)
  */
 export const BIOME_AMBIENCE: Record<
   string,
-  { day: AmbienceLoop; night: boolean }
+  { day: AmbienceLoop; night: boolean | AmbienceLoop }
 > = {
   sea: { day: "waves", night: false },
   beach: { day: "waves", night: false },
   city: { day: "wind", night: true },
+  // (a light breeze: the skylarks only pass over it, Skylarks)
   meadow: { day: "wind", night: true },
   forest: { day: "forest", night: true },
   sakura: { day: "forest", night: true },
@@ -61,7 +71,7 @@ export const BIOME_AMBIENCE: Record<
   sandstone: { day: "forest", night: true },
   taiga: { day: "forest", night: false },
   mushroom: { day: "forest", night: true },
-  swamp: { day: "jungle", night: false },
+  swamp: { day: "jungle", night: "marsh" },
   jungle: { day: "jungle", night: false },
   rock: { day: "wind", night: false },
   gorge: { day: "wind", night: false },
@@ -75,6 +85,63 @@ export const BIOME_AMBIENCE: Record<
   crystalwaste: { day: "desert", night: false },
 };
 
+/** The meadow's skylarks: silent this long (s, min to max), then heard this long */
+const LARKS_REST: readonly [number, number] = [60, 150];
+const LARKS_SONG = 7;
+/** None this near a village's middle (world px) */
+export const LARKS_VILLAGE = 700;
+
+/**
+ * The skylarks passing over the meadow now and then (the player, 2026-12-24: the loop
+ * played all along was far too present): never at night, in the rain nor by a village
+ */
+export class Skylarks {
+  private rest = -1;
+  private song = 0;
+
+  constructor(private readonly random: () => number = Math.random) {}
+
+  /** How much they are heard at this frame (0 or 1: AmbienceMix fades it) */
+  update(
+    dt: number,
+    place: Pick<
+      AmbiencePlace,
+      "biome" | "night" | "cave" | "space" | "weather"
+    >,
+    village: number
+  ): number {
+    if (this.rest < 0) {
+      this.rest = this.wait();
+    }
+    const w = place.weather;
+    const here =
+      place.biome === "meadow" &&
+      !place.cave &&
+      !place.space &&
+      place.night < 0.3 &&
+      (w ? w.rain + w.drizzle < 0.1 : true) &&
+      village > LARKS_VILLAGE;
+    if (!here) {
+      this.song = 0;
+      return 0;
+    }
+    if (this.song > 0) {
+      this.song -= dt;
+      return 1;
+    }
+    this.rest -= dt;
+    if (this.rest <= 0) {
+      this.rest = this.wait();
+      this.song = LARKS_SONG;
+    }
+    return 0;
+  }
+
+  private wait() {
+    return LARKS_REST[0] + (LARKS_REST[1] - LARKS_REST[0]) * this.random();
+  }
+}
+
 /** Where the kart is and what the weather does there (the hub's weather, 0 to 1) */
 export interface AmbiencePlace {
   biome: string | null;
@@ -82,6 +149,8 @@ export interface AmbiencePlace {
   night: number;
   /** In a tunnel, a cave, a mine */
   cave: boolean;
+  /** Up in the alien ship or the orbital station: their hum only */
+  space?: boolean;
   weather?: {
     rain: number;
     drizzle: number;
@@ -105,6 +174,10 @@ export function ambienceTargets(
       targets.set(loop, v);
     }
   };
+  if (place.space) {
+    add("ship", 1);
+    return targets;
+  }
   if (place.cave) {
     // (underground: the cave only, no weather)
     add("cave", 1);
@@ -114,7 +187,7 @@ export function ambienceTargets(
   if (ground) {
     const night = ground.night ? Math.min(1, Math.max(0, place.night)) : 0;
     add(ground.day, 1 - night);
-    add("night", night);
+    add(typeof ground.night === "string" ? ground.night : "night", night);
   }
   const w = place.weather;
   if (w) {

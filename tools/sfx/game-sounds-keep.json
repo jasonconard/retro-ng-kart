@@ -1,0 +1,12 @@
+{
+  "sol-bois": "b", "sol-suspendu": "b", "sol-metal": "b", "sol-gravier": "c",
+  "sol-sable": "a", "sol-neige": "a", "sol-glace": "a",
+  "kart-mur": "c", "kart-karts": "a", "kart-atterrit": "b", "kart-saut": "a",
+  "kart-mini-turbo": "c", "kart-plaque": "a", "kart-figure": "a", "kart-anneau": "c",
+  "kart-plouf": "a", "kart-aimant": "b", "kart-bouee-gonfle": "b", "kart-bouee-degonfle": "b",
+  "course-victoire": "a", "course-public": "b", "course-porte": "c", "course-coeur": "a", "course-ko": "a",
+  "lieu-moulin-eau": "c", "lieu-moulin-vent": "b", "lieu-forge": "a", "lieu-dirigeable": "c",
+  "lieu-vapeur": "a", "lieu-feu": "a", "lieu-bateau": "b", "lieu-klaxon": "a", "lieu-voiture": "a",
+  "lieu-usine": "c", "lieu-robot": "a", "lieu-wagonnet": "b", "lieu-porte": "b", "lieu-ascenseur": "c",
+  "lieu-teleporteur": "c", "amb-marais": "b", "amb-prairie": "a", "amb-vaisseau": "b"
+}

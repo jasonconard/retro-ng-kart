@@ -796,6 +796,11 @@ export class PlatformSet {
     return found && !isSurface(found) ? found : undefined;
   }
 
+  /** What the platform of this index is made of, a deck's (IslandDeck.style), else null */
+  deckStyle(platform: number): IslandDeck["style"] | null {
+    return this.ready[platform]?.deck?.deck.style ?? null;
+  }
+
   /** Has the kart at (x, y) left the strip by its end b (beyond it, along its axis) */
   leftByEnd(platform: number, x: number, y: number): boolean {
     const ready = this.ready[platform];

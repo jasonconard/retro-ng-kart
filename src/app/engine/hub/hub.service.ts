@@ -99,6 +99,7 @@ import {
 import { I18nService } from "../../shared/i18n/i18n.service";
 import {
   ATTR_BRIDGE,
+  ATTR_ROAD,
   ATTR_LAVA,
   HUB_PROP_SCALE,
   Island,
@@ -121,6 +122,10 @@ import { HubRareFox } from "./hub-rare-fox";
 import { RareAnimal } from "./rare/rare-animal";
 import { createRareAnimals } from "./rare/rare-animals";
 import { rareSound, rareSoundFiles } from "./rare/rare-sounds";
+import { GameSoundId, gameSound, readySounds } from "./sounds/game-sounds";
+import { Ground, RoadLooks, groundUnder } from "./sounds/ground-sounds";
+import { KartSounds } from "./sounds/kart-sounds";
+import { PlaceSounds } from "./sounds/place-sounds";
 import { inHours } from "./rare/rare-table";
 import { HubSky } from "./hub-sky";
 import { DAY_LENGTH, HubClockService } from "./hub-clock.service";
@@ -164,12 +169,14 @@ import {
   TreantSteps,
   heardAt,
   treantStepSounds,
+  propsAround,
   waterfallNear,
 } from "./animal-sounds";
 import { treantStride } from "./hub-wildlife";
 import {
   AmbienceMix,
   THUNDER_URLS,
+  Skylarks,
   ambienceTargets,
   thunderFor,
 } from "./ambience";
@@ -727,6 +734,13 @@ const VOLCANO_PUFFS = 70;
 const KARTS_LOAD_WAIT = 4000;
 /** No key held (the karts waiting on the grid, carried, fallen) */
 const NO_ACTIONS: Actions = {};
+/** Un choc entre karts plus faible (l'élan échangé) ne s'entend pas */
+const BUMP_HEARD = 0.12;
+/** Au-dessus, le vaisseau alien et la Station orbitale : leur ronron (px) */
+const SPACE_FROM = 1400;
+/** Un pont de pierre : ses arches, à cette distance du kart au plus (px) */
+const STONE_BRIDGE = ["bridgestone"];
+const STONE_NEAR = 60;
 /** Un animal rare s'entend d'aussi loin (px) */
 const RARE_HEARD = 260;
 
@@ -994,6 +1008,13 @@ export class HubService implements HubDebugHost {
   private rares: { animal: RareAnimal; biome: number }[] = [];
   /** Les espèces rares dont les sons sont chargés */
   private readonly rareLoaded = new Set<string>();
+  /** Les bruitages (sounds/) : ceux du kart, des lieux ; le revêtement des routes */
+  private readonly kartSounds = new KartSounds();
+  private placeSounds = new PlaceSounds();
+  private roadLooks: RoadLooks | null = null;
+  /** Ce qui a déjà été annoncé de la course en cours (son départ, son dernier tour) */
+  private raceTold: { race: HubRace; start: boolean; last: boolean } | null =
+    null;
   /** The island's mist, drawn by the shaders (hub-mist.ts) */
   private mist: HubMist | null = null;
   private wadeLine: WadeLine | null = null;
@@ -1257,6 +1278,7 @@ export class HubService implements HubDebugHost {
   );
   /** The animals' calls now and then */
   private readonly animalCalls = new AnimalCalls();
+  private readonly skylarks = new Skylarks();
   /** The treants near the kart (found with the notebook's animals), their seeds, steps */
   private treantsNear: FaunaSighting[] = [];
   private readonly treantSeeds = new Map<string, number>();
@@ -1726,6 +1748,11 @@ export class HubService implements HubDebugHost {
       this.controls.setRacing(true);
       this.controls.bindTouching(this.renderer.domElement);
       this.audio.playSound(SoundKey.engine);
+      this.kartSounds.reset();
+      this.placeSounds = new PlaceSounds();
+      for (const url of readySounds()) {
+        void this.audio.buffer(url);
+      }
       this.loadStep(1, "");
       this.compileWatch.loaded();
       this.loading.set(false);
@@ -1837,6 +1864,7 @@ export class HubService implements HubDebugHost {
     }
     if (paused && silent) {
       this.silent = true;
+      this.kartSounds.reset();
       this.music.hush();
       this.audio.stopSound(SoundKey.engine);
       this.audio.stopSound(SoundKey.drift);
@@ -1912,7 +1940,8 @@ export class HubService implements HubDebugHost {
       return null;
     }
     // (a travel: the challenge on given up, before anything waits)
-    if (!this.driveMove) {
+    const travel = !this.driveMove;
+    if (travel) {
       this.onTravel?.();
     }
     await island.ensureAround(x, y, 2200);
@@ -1956,7 +1985,25 @@ export class HubService implements HubDebugHost {
     this.hudAt = 0;
     // (the new place's first frames, its things made: not judged by the resolution)
     this.resolution.settle();
+    this.kartSounds.reset();
+    if (travel && !free) {
+      this.playGame("lieu-teleporteur");
+    }
     return spot;
+  }
+
+  /** Un bruitage (sounds/game-sounds.ts) : sa part de volume, sa vitesse, dans `delay` s */
+  private playGame(id: GameSoundId, volume = 1, rate = 1, delay = 0) {
+    const sound = this.silent ? null : gameSound(id);
+    if (sound) {
+      this.audio.playFile(
+        sound.url,
+        sound.volume * volume,
+        rate,
+        "effects",
+        delay
+      );
+    }
   }
 
   /** The weapons' permits won (challenge.service.ts): the races' objects upgraded */
@@ -1987,6 +2034,16 @@ export class HubService implements HubDebugHost {
 
   /** A challenge's run as the island draws it (its next gate, its ghost), null: none */
   showChallenge(marks: ChallengeMarks | null) {
+    // (une porte passée : la suivante est montrée, ou plus aucune après la dernière)
+    const last = this.challengeMarks;
+    if (
+      marks &&
+      last?.challenge === marks.challenge &&
+      last.next >= 0 &&
+      (marks.next > last.next || marks.next < 0)
+    ) {
+      this.playGame("course-porte");
+    }
     this.challengeMarks = marks;
   }
 
@@ -2511,6 +2568,7 @@ export class HubService implements HubDebugHost {
     this.crater.addHalo(scene, farScene);
     this.mineBats = new MineBats(island);
     this.airship = HubAirship.find(this.landmarks, island.info.propTypes);
+    this.roadLooks = new RoadLooks(island.info);
     // (les animaux rares : dans la scène dès maintenant, cachés, compilés avec elle)
     const fox = HubRareFox.create(island);
     this.rares = [...(fox ? [fox] : []), ...createRareAnimals(island)].map(
@@ -2902,6 +2960,7 @@ export class HubService implements HubDebugHost {
         void this.moveWithin(door.toX, door.toY).then((spot) => {
           if (spot && this.player === player) {
             player.rotation = player.prevRotation = door.rotation;
+            this.playGame("lieu-ascenseur");
           }
         });
         return;
@@ -3082,6 +3141,8 @@ export class HubService implements HubDebugHost {
         ) ?? top
       );
     }
+    this.playGame("kart-plouf");
+    this.playGame("kart-aimant", 1, 1, 0.5);
     this.shoreCarry = {
       from,
       to,
@@ -3519,7 +3580,12 @@ export class HubService implements HubDebugHost {
       waves,
       racingLine.points,
       (racer, good, power) => {
-        if (racer === this.player && !this.silent) {
+        if (racer !== this.player || this.silent) {
+          return;
+        }
+        if (good) {
+          this.playGame("course-porte", 1, 0.95 + power * 0.03);
+        } else {
           this.audio.synth((ctx, out) => playBuoySound(ctx, out, good, power));
         }
       }
@@ -3726,7 +3792,7 @@ export class HubService implements HubDebugHost {
     const on = platforms.strip(terrain.platform);
     if (on?.boost && terrain.platform !== before && !player.airborne) {
       this.racerService.setBonus(player, on.boost[0], on.boost[1]);
-      this.audio.playSound(SoundKey.superbonus);
+      this.playGame("kart-plaque");
     }
     const left = platforms.strip(before);
     if (
@@ -3748,8 +3814,8 @@ export class HubService implements HubDebugHost {
       }
     } else if (event === "landing") {
       if (racer.trick && racer.airTicks >= TRICK_MIN_AIR_TICKS) {
+        // (la réception s'entend : kart-sounds.ts)
         this.racerService.setBonus(racer, TRICK_BOOST.boost, TRICK_BOOST.time);
-        this.audio.playSound(SoundKey.superbonus);
       }
       racer.trick = false;
     }
@@ -3827,7 +3893,7 @@ export class HubService implements HubDebugHost {
     );
     this.racerService.setBonus(racer, PAD_BOOST.boost, PAD_BOOST.time);
     if (racer === this.player) {
-      this.audio.playSound(SoundKey.superbonus);
+      this.playGame("kart-plaque");
     }
   }
 
@@ -3856,6 +3922,8 @@ export class HubService implements HubDebugHost {
     racer.vz += RING_BOOST.lift;
     if (racer === this.player) {
       this.speedFx.trigger(count >= 3 ? "pad" : "drift1");
+      // (un peu plus haut à chaque anneau du même vol)
+      this.playGame("kart-anneau", 1, Math.min(1.3, 0.94 + count * 0.06));
     }
   }
 
@@ -5111,9 +5179,19 @@ export class HubService implements HubDebugHost {
       biome: island.inside(x, y) ? island.biomeAt(x, y).id : "sea",
       night: this.skyState.night,
       cave,
+      space: (this.player?.h ?? 0) > SPACE_FROM,
       weather: local,
     };
     const targets = ambienceTargets(place);
+    const village = Math.min(
+      ...island.info.sites
+        .filter((site) => site.kind === "village")
+        .map((site) => Math.hypot(site.x - x, site.y - y))
+    );
+    const larks = this.skylarks.update(dt, place, village);
+    if (larks > 0) {
+      targets.set("meadow", larks);
+    }
     // (une course, un boss : leur propre musique)
     if (this.race || this.silent || !this.player) {
       this.music.hush();
@@ -5127,7 +5205,7 @@ export class HubService implements HubDebugHost {
         )
       );
     }
-    if (!cave) {
+    if (!cave && !place.space) {
       const fall = waterfallNear(island, x, y);
       if (fall > 0.001) {
         targets.set(
@@ -5138,7 +5216,8 @@ export class HubService implements HubDebugHost {
       this.treantSound(x, y);
     }
     this.ambienceMix.step(targets, dt);
-    this.audio.updateAmbience(this.ambienceMix.heard());
+    const loops = this.placeNoises(island, x, y, place.space, dt);
+    this.audio.updateAmbience(new Map([...this.ambienceMix.heard(), ...loops]));
     if (this.events.struck && !cave) {
       const thunder = thunderFor(local.lightning);
       this.audio.playFile(
@@ -5150,6 +5229,41 @@ export class HubService implements HubDebugHost {
       );
     }
   }
+
+  /** Les lieux autour du kart (place-sounds.ts) : leurs coups joués, leurs boucles */
+  private placeNoises(
+    island: Island,
+    x: number,
+    y: number,
+    apart: boolean,
+    dt: number
+  ) {
+    const { airship, player } = this;
+    let away: number | null = null;
+    if (airship && player) {
+      const { spot } = airship;
+      const at = airship.where(island.heightAt(spot.x, spot.y), this.airshipAt);
+      away = Math.hypot(at.x - x, -at.y - y, at.z - player.h);
+    }
+    const shots = this.placeSounds.update(
+      island,
+      { x, y, apart, airship: away, cars: this.traffic?.sim.vehicles ?? [] },
+      dt
+    );
+    for (const { id, volume, rate } of this.silent ? [] : shots) {
+      const sound = gameSound(id);
+      if (sound) {
+        this.audio.playFile(
+          sound.url,
+          sound.volume * (volume ?? 1),
+          rate,
+          "ambience"
+        );
+      }
+    }
+    return this.placeSounds.loops();
+  }
+  private readonly airshipAt = new Vector3();
 
   /** A notification's card shown: its sound (a place, the notebook, a success) */
   private noticeSound = (notice: Notice) => {
@@ -5992,7 +6106,10 @@ export class HubService implements HubDebugHost {
     const hit = traffic.contact(PHYSICS_STEP / 1000, kart);
     if (hit && now - this.honkedAt > HONK_GAP) {
       this.honkedAt = now;
-      this.audio.synth((ctx, out) => playHonkSound(ctx, out));
+      this.playGame("lieu-klaxon");
+    }
+    if (hit && this.kartSounds.hit()) {
+      this.playGame("kart-karts", 0.7);
     }
   }
 
@@ -6327,6 +6444,9 @@ export class HubService implements HubDebugHost {
       this.terrain.locks = new Set();
     }
     if (this.preludeGate) {
+      if (open && this.preludeGate.shut && this.running && this.player) {
+        this.playGame("lieu-porte");
+      }
       this.preludeGate.shut = !open;
     }
   }
@@ -7996,6 +8116,7 @@ export class HubService implements HubDebugHost {
       player.spinUntil = -1;
       player.safeUntil = -1;
       player.hearts = 0;
+      this.kartSounds.reset();
       player.outAt = -1;
       clearItems(player);
       if (player.design) {
@@ -8059,8 +8180,13 @@ export class HubService implements HubDebugHost {
       heartLost: (racer, now) => this.hearts?.lose(racer, now),
       knockedOut: (racer, now) => {
         this.powers?.burst(racer.x, racer.y, now);
-        if (!this.silent) {
-          this.audio.playSound(SoundKey.superbonus);
+        const player = this.player;
+        if (player) {
+          // (loin : encore un peu, c'est une nouvelle de la partie)
+          this.playGame(
+            "course-ko",
+            Math.max(0.3, itemVolume(racer.x - player.x, racer.y - player.y))
+          );
         }
       },
     };
@@ -8398,6 +8524,24 @@ export class HubService implements HubDebugHost {
       flying: (racer) => this.features?.flying(racer) ?? false,
       cancelDrift: (racer) => this.racerService.cancelDrift(racer),
       honk: () => this.audio.synth((ctx, out) => playHonkSound(ctx, out)),
+      bumped: (a, b, impulse) => {
+        if (
+          (a === this.player || b === this.player) &&
+          impulse > BUMP_HEARD &&
+          this.kartSounds.hit()
+        ) {
+          this.playGame("kart-karts", Math.min(1, 0.4 + impulse));
+        }
+      },
+      stalled: () => this.playGame("kart-cale"),
+      splashed: (racer) => {
+        if (
+          racer === this.player &&
+          (this.terrain?.waterDepth(racer.x, racer.y) ?? 0) > 0
+        ) {
+          this.playGame("kart-plouf");
+        }
+      },
       push: (racer, dx, dy) => {
         this.terrain?.attend(racer.h);
         // (in short steps: a blast's knock and a bump's in the same tick may be
@@ -8456,6 +8600,9 @@ export class HubService implements HubDebugHost {
       carried: (racer, now) => {
         if (racer.design?.obj) {
           this.magnets?.start(racer.design.obj, now);
+        }
+        if (racer === this.player) {
+          this.playGame("kart-aimant");
         }
         if (!racer.ai) {
           this.audio.stopSound(SoundKey.drift);
@@ -8657,6 +8804,7 @@ export class HubService implements HubDebugHost {
       }
     }
     race.tick(now);
+    this.raceCalls(race, now);
     // (an arena's game: the Épidémie's Geiger counter)
     if (race instanceof HubBattle && race.game) {
       this.arenaView.tick(race, now, PHYSICS_STEP, this.silent);
@@ -8711,8 +8859,8 @@ export class HubService implements HubDebugHost {
       this.bossTold = true;
       this.audio.stopSound(SoundKey.drift);
       this.audio.stopSound(SoundKey.stageMusic);
-      this.audio.playSound(
-        race.outcome === "won" ? SoundKey.stageSuccess : SoundKey.stageFailed
+      this.playGame(
+        race.outcome === "won" ? "course-victoire" : "course-defaite"
       );
     }
     if (race.result && this.raceResult() && race.refreshResult()) {
@@ -8729,7 +8877,12 @@ export class HubService implements HubDebugHost {
         race instanceof HubBattle
           ? race.lost
           : !!race.result.battle?.knockedOut;
-      this.audio.playSound(lost ? SoundKey.stageFailed : SoundKey.stageSuccess);
+      // (une course : la victoire est pour le podium)
+      const beaten = lost || (!race.rules.battle && race.result.position > 3);
+      this.playGame(beaten ? "course-defaite" : "course-victoire");
+      if (!race.rules.battle) {
+        this.playGame("course-public");
+      }
       this.raceResult.set(race.result);
     }
   }
@@ -9075,9 +9228,95 @@ export class HubService implements HubDebugHost {
     ];
     const now = performance.now();
     this.audio.updateEngine(player, now, others);
+    this.kartNoises(player);
     this.audio.updateLoops(
-      itemLoopsHeard(this.powers?.soundLoops(now) ?? [], player)
+      new Map([
+        ...itemLoopsHeard(this.powers?.soundLoops(now) ?? [], player),
+        ...this.kartSounds.loops(),
+      ])
     );
+  }
+
+  /** Les bruits du kart à cette image : ses chocs, ses sauts, le sol sous ses roues */
+  private kartNoises(player: Racer) {
+    const still = (this.paused && !this.online) || player.fallStart >= 0;
+    const top = this.drivers.getCarMaxSpeed(player) / player.difficulty;
+    const shots = this.kartSounds.update(
+      {
+        speed: still ? 0 : player.speed / (top || 1),
+        ground: this.shoreCarry ? null : this.groundOf(player),
+        airborne: player.airborne,
+        airTicks: player.airTicks,
+        trick: player.trick,
+        jumpStart: player.jumpStart,
+        wallHits: player.wallHits,
+        scrapes: player.scrapes,
+        miniTurbos: player.miniTurbos,
+        hearts:
+          this.race instanceof HubBossFight
+            ? this.race.playerHp
+            : player.hearts,
+        floating: player.floats && floatsOn(player, this.wade),
+      },
+      this.frameDt
+    );
+    for (const shot of shots) {
+      this.playGame(shot.id, shot.volume, shot.rate);
+    }
+  }
+
+  /** Ce que les roues du kart touchent (ground-sounds.ts), null : rien à entendre */
+  private groundOf(player: Racer): Ground | null {
+    const { terrain, island } = this;
+    if (!terrain || !island || player.airborne) {
+      return null;
+    }
+    const { x, y, h } = player;
+    terrain.attend(h);
+    const floor = terrain.platforms?.floor(x, y, h) ?? null;
+    const cave = terrain.sheltered(x, y);
+    const attr = island.inside(x, y) ? island.attrAt(x, y) : 0;
+    const bridge = (attr & ATTR_BRIDGE) !== 0;
+    const road = (attr & ATTR_ROAD) !== 0;
+    return groundUnder({
+      biome: island.inside(x, y) ? island.biomeAt(x, y).id : null,
+      wet: terrain.waterDepth(x, y) > 0,
+      ice: island.isIce(x, y),
+      cave,
+      deck: floor ? terrain.platforms.deckStyle(floor.platform) : null,
+      platform: floor !== null,
+      bridge,
+      stone:
+        bridge &&
+        propsAround(island, STONE_BRIDGE, x, y, STONE_NEAR).length > 0,
+      road,
+      look: road ? (this.roadLooks?.at(x, y) ?? null) : null,
+    });
+  }
+
+  /** Les annonces d'une course : son départ (le GO à 3 s), son dernier tour */
+  private raceCalls(race: HubRace, now: number) {
+    if (this.raceTold?.race !== race) {
+      this.raceTold = { race, start: false, last: false };
+    }
+    const told = this.raceTold;
+    const left = race.startTime - now;
+    if (!told.start && left <= COUNTDOWN_DURATION) {
+      told.start = true;
+      // (rejointe en route : trop tard)
+      if (left > COUNTDOWN_DURATION - 300) {
+        this.playGame("course-depart");
+      }
+    }
+    if (
+      !told.last &&
+      race.laps > 1 &&
+      !race.rules.battle &&
+      race.player.turn === race.laps - 1
+    ) {
+      told.last = true;
+      this.playGame("course-dernier-tour");
+    }
   }
 }
 

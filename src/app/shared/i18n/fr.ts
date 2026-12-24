@@ -286,6 +286,9 @@ export const FR = {
   "prelude.belvedere": "Belvédère",
   "prelude.onlineFight":
     "Combat du prélude : hors d'une partie en ligne seulement",
+  "ch.kind.route": "Itinéraire",
+  "ch.desc.route":
+    "Rejoins {to} par les routes et les sentiers, le plus vite possible : suis les flèches au sol et passe les {gates} portes.",
   "ch.kind.duel": "Duel",
   "ch.kind.chase": "Poursuite",
   "ch.kind.escape": "Fuite",

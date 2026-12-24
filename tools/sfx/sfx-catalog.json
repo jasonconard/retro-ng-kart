@@ -2013,5 +2013,1007 @@
       }
     ],
     "integration": "en jeu : assets/sfx/rares/perroquet-fantome-leave (choisi par le joueur le 2026-12-23)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-sol-bois",
+    "name": "Pont en bois",
+    "text": "(tools/sfx/game-sounds.py, version b)",
+    "duration": 4.0,
+    "loop": true,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 320226,
+        "title": "Walk on wood",
+        "author": "Kukensius",
+        "url": "https://freesound.org/s/320226/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/sol-bois.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-sol-suspendu",
+    "name": "Pont suspendu",
+    "text": "(tools/sfx/game-sounds.py, version b)",
+    "duration": 5.0,
+    "loop": true,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 320226,
+        "title": "Walk on wood",
+        "author": "Kukensius",
+        "url": "https://freesound.org/s/320226/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 664929,
+        "title": "rope leathery creaking.wav",
+        "author": "vestibule-door",
+        "url": "https://freesound.org/s/664929/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/sol-suspendu.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-sol-metal",
+    "name": "Rampe et pont en métal",
+    "text": "(tools/sfx/game-sounds.py, version b)",
+    "duration": 4.0,
+    "loop": true,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 834029,
+        "title": "Footsteps On Metal",
+        "author": "IENBA",
+        "url": "https://freesound.org/s/834029/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/sol-metal.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-sol-gravier",
+    "name": "Gravier et terre",
+    "text": "(tools/sfx/game-sounds.py, version c)",
+    "duration": 4.0,
+    "loop": true,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 341069,
+        "title": "gravel road",
+        "author": "seth-m",
+        "url": "https://freesound.org/s/341069/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/sol-gravier.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-sol-sable",
+    "name": "Sable",
+    "text": "(tools/sfx/game-sounds.py, version a)",
+    "duration": 4.0,
+    "loop": true,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 576088,
+        "title": "S_L_1_Friction_Sand_01.wav",
+        "author": "Tim_Verberne",
+        "url": "https://freesound.org/s/576088/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/sol-sable.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-sol-neige",
+    "name": "Neige",
+    "text": "(tools/sfx/game-sounds.py, version a)",
+    "duration": 4.0,
+    "loop": true,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 612664,
+        "title": "Snowboard_Slide_Loop_Mono_02.wav",
+        "author": "Nox_Sound",
+        "url": "https://freesound.org/s/612664/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/sol-neige.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-sol-glace",
+    "name": "Glace",
+    "text": "(tools/sfx/game-sounds.py, version a)",
+    "duration": 4.0,
+    "loop": true,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 379329,
+        "title": "Skating.wav",
+        "author": "13FPanska_Marval_Lukas",
+        "url": "https://freesound.org/s/379329/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/sol-glace.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-kart-mur",
+    "name": "Choc contre un mur",
+    "text": "(tools/sfx/game-sounds.py, version c)",
+    "duration": 0.34,
+    "loop": false,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 54850,
+        "title": "Rubber Metal Wood Impact Collision Bang",
+        "author": "qubodup",
+        "url": "https://freesound.org/s/54850/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/kart-mur.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-kart-karts",
+    "name": "Choc entre deux karts",
+    "text": "(tools/sfx/game-sounds.py, version a)",
+    "duration": 0.26,
+    "loop": false,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 332056,
+        "title": "Fast Collision",
+        "author": "qubodup",
+        "url": "https://freesound.org/s/332056/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/kart-karts.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-kart-atterrit",
+    "name": "Atterrissage",
+    "text": "(tools/sfx/game-sounds.py, version b)",
+    "duration": 0.59,
+    "loop": false,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 364690,
+        "title": "Human Impact on Ground",
+        "author": "alegemaate",
+        "url": "https://freesound.org/s/364690/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/kart-atterrit.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-kart-saut",
+    "name": "Petit saut",
+    "text": "(tools/sfx/game-sounds.py, version a)",
+    "duration": 0.27,
+    "loop": false,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 494797,
+        "title": "Jacket/Cloth Rustle 9",
+        "author": "brandondelehoy",
+        "url": "https://freesound.org/s/494797/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/kart-saut.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-kart-mini-turbo",
+    "name": "Mini-turbo",
+    "text": "(tools/sfx/game-sounds.py, version c)",
+    "duration": 1.16,
+    "loop": false,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 540068,
+        "title": "Missile Blast 3",
+        "author": "magnuswaker",
+        "url": "https://freesound.org/s/540068/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/kart-mini-turbo.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-kart-plaque",
+    "name": "Plaque de vitesse",
+    "text": "(tools/sfx/game-sounds.py, version a)",
+    "duration": 0.97,
+    "loop": false,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 420998,
+        "title": "Boost.wav",
+        "author": "CogFireStudios",
+        "url": "https://freesound.org/s/420998/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/kart-plaque.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-kart-figure",
+    "name": "Figure réussie",
+    "text": "(tools/sfx/game-sounds.py, version a)",
+    "duration": 1.15,
+    "loop": false,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 683101,
+        "title": "quick woosh",
+        "author": "florianreichelt",
+        "url": "https://freesound.org/s/683101/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 879797,
+        "title": "Shine Chime",
+        "author": "Qvantor",
+        "url": "https://freesound.org/s/879797/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/kart-figure.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-kart-anneau",
+    "name": "Anneau traversé",
+    "text": "(tools/sfx/game-sounds.py, version c)",
+    "duration": 1.08,
+    "loop": false,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 878614,
+        "title": "Gem Sparkle",
+        "author": "Qvantor",
+        "url": "https://freesound.org/s/878614/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/kart-anneau.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-kart-plouf",
+    "name": "Chute dans l'eau",
+    "text": "(tools/sfx/game-sounds.py, version a)",
+    "duration": 1.75,
+    "loop": false,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 442773,
+        "title": "Big Water Splash",
+        "author": "qubodup",
+        "url": "https://freesound.org/s/442773/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/kart-plouf.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-kart-aimant",
+    "name": "L'aimant vient te chercher",
+    "text": "(tools/sfx/game-sounds.py, version b)",
+    "duration": 1.22,
+    "loop": false,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 556717,
+        "title": "Electricity Sound",
+        "author": "NachtmahrTV",
+        "url": "https://freesound.org/s/556717/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/kart-aimant.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-kart-bouee-gonfle",
+    "name": "Bouées qui se gonflent",
+    "text": "(tools/sfx/game-sounds.py, version b)",
+    "duration": 0.95,
+    "loop": false,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 82130,
+        "title": "Balloon-Inflate-01.wav",
+        "author": "Gniffelbaf",
+        "url": "https://freesound.org/s/82130/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/kart-bouee-gonfle.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-kart-bouee-degonfle",
+    "name": "Bouées qui se dégonflent",
+    "text": "(tools/sfx/game-sounds.py, version b)",
+    "duration": 1.27,
+    "loop": false,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 457443,
+        "title": "DEFLATING TYRE",
+        "author": "SamuelGremaud",
+        "url": "https://freesound.org/s/457443/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/kart-bouee-degonfle.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-course-victoire",
+    "name": "Victoire",
+    "text": "(tools/sfx/game-sounds.py, version a)",
+    "duration": 3.27,
+    "loop": false,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 456966,
+        "title": "Success Fanfare Trumpets.mp3",
+        "author": "FunWithSound",
+        "url": "https://freesound.org/s/456966/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/course-victoire.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-course-public",
+    "name": "Public à l'arrivée",
+    "text": "(tools/sfx/game-sounds.py, version b)",
+    "duration": 3.97,
+    "loop": false,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 32260,
+        "title": "smallcrowd.wav",
+        "author": "moxobna",
+        "url": "https://freesound.org/s/32260/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/course-public.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-course-porte",
+    "name": "Porte ou bouée franchie",
+    "text": "(tools/sfx/game-sounds.py, version c)",
+    "duration": 0.39,
+    "loop": false,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 130534,
+        "title": "g1.WAV",
+        "author": "stomachache",
+        "url": "https://freesound.org/s/130534/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/course-porte.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-course-coeur",
+    "name": "Cœur perdu",
+    "text": "(tools/sfx/game-sounds.py, version a)",
+    "duration": 0.22,
+    "loop": false,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 447910,
+        "title": "Plop!",
+        "author": "Breviceps",
+        "url": "https://freesound.org/s/447910/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 202230,
+        "title": "Pop sound",
+        "author": "deraj",
+        "url": "https://freesound.org/s/202230/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/course-coeur.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-course-ko",
+    "name": "K.O.",
+    "text": "(tools/sfx/game-sounds.py, version a)",
+    "duration": 1.36,
+    "loop": false,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 348242,
+        "title": "PUNCH-BOXING-03.wav",
+        "author": "newagesoup",
+        "url": "https://freesound.org/s/348242/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 438626,
+        "title": "G39-09-Boxing Fight Bell.wav",
+        "author": "craigsmith",
+        "url": "https://freesound.org/s/438626/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/course-ko.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-lieu-moulin-eau",
+    "name": "Moulin à eau",
+    "text": "(tools/sfx/game-sounds.py, version c)",
+    "duration": 6.0,
+    "loop": true,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 401913,
+        "title": "Old water mill Arnhem 2017",
+        "author": "hz37",
+        "url": "https://freesound.org/s/401913/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/lieu-moulin-eau.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-lieu-moulin-vent",
+    "name": "Moulin à vent",
+    "text": "(tools/sfx/game-sounds.py, version b)",
+    "duration": 4.0,
+    "loop": true,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 592578,
+        "title": "Weather Station Windmill",
+        "author": "HighPeakEmma",
+        "url": "https://freesound.org/s/592578/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/lieu-moulin-vent.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-lieu-forge",
+    "name": "Forge",
+    "text": "(tools/sfx/game-sounds.py, version a)",
+    "duration": 2.96,
+    "loop": false,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 592112,
+        "title": "HAMMER_1.wav",
+        "author": "pablodavilla",
+        "url": "https://freesound.org/s/592112/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/lieu-forge.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-lieu-dirigeable",
+    "name": "Dirigeable",
+    "text": "(tools/sfx/game-sounds.py, version c)",
+    "duration": 6.0,
+    "loop": true,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 624420,
+        "title": "Deep_Slow_Propeller.wav",
+        "author": "babuhr",
+        "url": "https://freesound.org/s/624420/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/lieu-dirigeable.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-lieu-vapeur",
+    "name": "Jet de vapeur",
+    "text": "(tools/sfx/game-sounds.py, version a)",
+    "duration": 1.61,
+    "loop": false,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 398077,
+        "title": "Steam.wav",
+        "author": "SukritSen",
+        "url": "https://freesound.org/s/398077/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/lieu-vapeur.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-lieu-feu",
+    "name": "Torches et braseros",
+    "text": "(tools/sfx/game-sounds.py, version a)",
+    "duration": 4.0,
+    "loop": true,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 558967,
+        "title": "Ambiance_Campfire_Loop_Stereo.wav",
+        "author": "Nox_Sound",
+        "url": "https://freesound.org/s/558967/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/lieu-feu.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-lieu-bateau",
+    "name": "Corne de bateau",
+    "text": "(tools/sfx/game-sounds.py, version b)",
+    "duration": 3.97,
+    "loop": false,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 420716,
+        "title": "ship horn very close",
+        "author": "tierrafilm@gmail.com",
+        "url": "https://freesound.org/s/420716/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/lieu-bateau.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-lieu-klaxon",
+    "name": "Klaxon de voiture",
+    "text": "(tools/sfx/game-sounds.py, version a)",
+    "duration": 0.63,
+    "loop": false,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 436589,
+        "title": "JM_TRANSPORT_EXT_Horn 01a - Car_Short_Mini Countryman.wav",
+        "author": "Julien_Matthey",
+        "url": "https://freesound.org/s/436589/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/lieu-klaxon.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-lieu-voiture",
+    "name": "Voiture qui passe",
+    "text": "(tools/sfx/game-sounds.py, version a)",
+    "duration": 3.45,
+    "loop": false,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 171447,
+        "title": "Car passing by.wav",
+        "author": "hinzebeat",
+        "url": "https://freesound.org/s/171447/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/lieu-voiture.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-lieu-usine",
+    "name": "Usine de robots",
+    "text": "(tools/sfx/game-sounds.py, version c)",
+    "duration": 5.0,
+    "loop": true,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 136878,
+        "title": "machine5",
+        "author": "mitchelk",
+        "url": "https://freesound.org/s/136878/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/lieu-usine.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-lieu-robot",
+    "name": "Bras de robot",
+    "text": "(tools/sfx/game-sounds.py, version a)",
+    "duration": 0.76,
+    "loop": false,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 448375,
+        "title": "Robot moves his arm.wav",
+        "author": "Audionauten",
+        "url": "https://freesound.org/s/448375/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/lieu-robot.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-lieu-wagonnet",
+    "name": "Wagonnet et rails",
+    "text": "(tools/sfx/game-sounds.py, version b)",
+    "duration": 4.0,
+    "loop": true,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 351382,
+        "title": "minecart.wav",
+        "author": "wmquincy101",
+        "url": "https://freesound.org/s/351382/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/lieu-wagonnet.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-lieu-porte",
+    "name": "Grande porte",
+    "text": "(tools/sfx/game-sounds.py, version b)",
+    "duration": 1.05,
+    "loop": false,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 107640,
+        "title": "door-open.wav",
+        "author": "Qat",
+        "url": "https://freesound.org/s/107640/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/lieu-porte.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-lieu-ascenseur",
+    "name": "Ascenseur du Toit Néon",
+    "text": "(tools/sfx/game-sounds.py, version c)",
+    "duration": 1.11,
+    "loop": false,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 467299,
+        "title": "Elevator Ding.wav",
+        "author": "XfiXy8",
+        "url": "https://freesound.org/s/467299/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/lieu-ascenseur.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-lieu-teleporteur",
+    "name": "Téléporteur",
+    "text": "(tools/sfx/game-sounds.py, version c)",
+    "duration": 2.26,
+    "loop": false,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 245731,
+        "title": "Teleport",
+        "author": "noirenex",
+        "url": "https://freesound.org/s/245731/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/lieu-teleporteur.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-amb-marais",
+    "name": "Marais la nuit",
+    "text": "(tools/sfx/game-sounds.py, version b)",
+    "duration": 8.0,
+    "loop": true,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 370864,
+        "title": "Field-recording at night at Brazil Thick vegetation.wav",
+        "author": "Mrthenoronha",
+        "url": "https://freesound.org/s/370864/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/amb-marais.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-amb-prairie",
+    "name": "Prairie le jour",
+    "text": "(tools/sfx/game-sounds.py, version a)",
+    "duration": 8.0,
+    "loop": true,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 244357,
+        "title": "skylark.wav",
+        "author": "squashy555",
+        "url": "https://freesound.org/s/244357/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/amb-prairie.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-amb-vaisseau",
+    "name": "Vaisseau et station",
+    "text": "(tools/sfx/game-sounds.py, version b)",
+    "duration": 8.0,
+    "loop": true,
+    "round": 1,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 389713,
+        "title": "Spaceship.wav",
+        "author": "suspensiondigital",
+        "url": "https://freesound.org/s/389713/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/amb-vaisseau.mp3 (choisi par le joueur le 2026-12-24)"
   }
 ]

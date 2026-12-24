@@ -599,6 +599,7 @@ export class RacerService {
     // The toll, growing with the angle
     racer.accelerationLevel *= 1 - WALL_SCRAPE_DRAG * into * into;
     racer.againstWall = false;
+    racer.scrapes++;
     this.alignAlong(racer, n);
     return true;
   }

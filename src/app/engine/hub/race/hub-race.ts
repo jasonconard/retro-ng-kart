@@ -189,6 +189,10 @@ export interface HubRaceHost {
   cancelDrift(racer: Racer): void;
   /** Another kart bumped the player hard: a short honk (not too often: Honker) */
   honk?(): void;
+  /** Two karts coming into each other, with the impulse (bumpKarts): heard */
+  bumped?(a: Racer, b: Racer, impulse: number): void;
+  /** The player stalled at GO (too much throttle: start-gauge.ts) */
+  stalled?(): void;
   /** The kart moved by a bump (never into a wall; the checkpoints it goes through count) */
   push(racer: Racer, dx: number, dy: number): void;
   /** The player's keys now */
@@ -327,7 +331,7 @@ export class HubRace {
   /** The player's AI state once its race is over (autopilotActions) */
   private autopilot: AiState | null = null;
   startTime: number;
-  private readonly laps: number;
+  readonly laps: number;
   protected ticks = 0;
   private ranking: Racer[];
   private lapTimes: number[] = [];
@@ -669,6 +673,7 @@ export class HubRace {
       (a, b) => this.items?.contact(a, b, now),
       levelsApart,
       (a, b, impulse) => {
+        this.host.bumped?.(a, b, impulse);
         if (this.honker.bumped(this.player, a, b, impulse, now)) {
           this.host.honk?.();
         }
@@ -722,6 +727,9 @@ export class HubRace {
     const setBonus = (racer: Racer, amount: number, duration: number) =>
       this.host.setBonus?.(racer, amount, duration);
     applyStart(this.player, result, now, setBonus);
+    if (result === "stall") {
+      this.host.stalled?.();
+    }
     for (const racer of this.racers) {
       if (racer.ai && !this.remotes.has(racer)) {
         applyStart(

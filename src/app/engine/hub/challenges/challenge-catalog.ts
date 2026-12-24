@@ -13,6 +13,7 @@ import {
 import { COURSE_PLACES } from "./challenge-overrides";
 import { THEME_COURSES, ThemeCourse, ThemeFamily } from "./theme-courses";
 import { THEME_TABLE, ThemeEntry } from "./theme-table";
+import { ROUTE_COURSES, RouteCourse } from "./route-courses";
 import { ChaseRules, DuelRules, EscapeRules } from "./theme-rules";
 import type { ExamSpec } from "../school/exam-specs";
 
@@ -34,12 +35,16 @@ import type { ExamSpec } from "../school/exam-specs";
  * champion, a chase, an escape, a delivery, rings, precision, a collect, a course by
  * night or in the fog (their rules: theme-rules.ts; their medals: themeChallenge).
  *
+ * And the ITINERARIES (2026-12-24: route-courses.ts), from a place to another by the
+ * island's real roads and trails, arrows painted on the ground along the way
+ * (hub-route-arrows.ts): run as a time trial, never waking the boss either.
+ *
  * Their rules changed in v0.1.62 (before: a drift counted the seconds drifted, a jump
  * the longest one, a trial went the way of one's choosing): the medals won then are
  * kept (`legacy`, challenge.service.ts), the records start again.
  */
 export type ChallengeKind =
-  "trial" | "drift" | "jump" | "carnet" | "exam" | ThemeFamily;
+  "trial" | "drift" | "jump" | "carnet" | "exam" | "route" | ThemeFamily;
 
 /** The base's kinds (« le socle »), the notebook's; the others: a zone's themes */
 export const BASE_KINDS: readonly ChallengeKind[] = ["trial", "drift", "jump"];
@@ -82,6 +87,8 @@ export interface Challenge {
   trial?: TrialCourse;
   drift?: DriftCourse;
   jump?: JumpCourse;
+  /** An itinerary's way (its gates in `trial` too): its arrows on the ground */
+  route?: RouteCourse;
   /**
    * A theme's (étape 2: duel, chase, escape, delivery, rings, precision, collect,
    * night): its course (theme-courses.ts), its entry (theme-table.ts: its giver, its
@@ -576,10 +583,47 @@ function themeChallenges(region: CarnetRegionId): Challenge[] {
   });
 }
 
+/**
+ * An itinerary's medals: its reference time (a clean drive at 100cc without a boost,
+ * its turns, its ground and its slopes counted: route-planner.ts routeTime), this many
+ * times: a clean drive without a boost takes about 0.92 (driven in the game, 2026-12-24),
+ * the gold forgives one small mistake, the bronze a fall or a wrong turn
+ */
+export const ROUTE_MEDALS = [1.6, 1.25, 0.98] as const;
+
+/** The itineraries starting in a zone */
+function routeChallenges(region: CarnetRegionId): Challenge[] {
+  return ROUTE_COURSES.filter((route) => route.region === region).map(
+    (route) => ({
+      id: route.id,
+      kind: "route",
+      region,
+      name: `${route.from} → ${route.to}`,
+      nameEn: `${route.from} → ${route.to}`,
+      start: { x: route.start.x, y: route.start.y, name: route.from },
+      rotation: route.start.rotation,
+      finish: { x: route.finish.x, y: route.finish.y, name: route.to },
+      finishRadius: route.finish.half,
+      window: 0,
+      tries: 0,
+      medals: [
+        round(route.time * ROUTE_MEDALS[0]),
+        round(route.time * ROUTE_MEDALS[1]),
+        round(route.time * ROUTE_MEDALS[2]),
+      ],
+      lower: true,
+      legacy: null,
+      trial: route,
+      route,
+    })
+  );
+}
+
 export const CHALLENGES: readonly Challenge[] = CARNET_REGIONS.flatMap(
   (region) => [
     ...regionChallenges(region.id, region.short, region.name),
     ...themeChallenges(region.id),
+    ...routeChallenges(region.id),
   ]
 );
 
@@ -681,6 +725,7 @@ export function formatValue(
 ): string {
   switch (challenge.kind) {
     case "trial":
+    case "route":
     case "chase":
     case "escape":
     case "delivery":
@@ -702,7 +747,13 @@ export function formatValue(
 
 /** The value is a time (lower is better, the clock shown during the run) */
 export function timed(challenge: Challenge): boolean {
-  return ["trial", "chase", "escape", "delivery", "night", "duel"].includes(
-    challenge.kind
-  );
+  return [
+    "trial",
+    "route",
+    "chase",
+    "escape",
+    "delivery",
+    "night",
+    "duel",
+  ].includes(challenge.kind);
 }
