@@ -22,6 +22,6 @@ export const FR_GARAGE = {
   "garage2.shop.hint.buy": "Acheter",
   "garage2.shop.hint.confirm": "Confirmer",
   "garage2.shop.hint.cancel": "Annuler",
-  "garage2.shop.village": "Garage du village",
+  "garage2.shop.village": "Garage",
   "garage2.shop.enter": "Entrée : boutique",
 } as const;

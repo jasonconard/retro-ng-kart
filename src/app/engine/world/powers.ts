@@ -3214,6 +3214,9 @@ export class Powers {
       }
     }
     for (const [racer, bubble] of this.shields) {
+      // (un kart rapetissé : sa bulle à sa taille, sinon la caméra est dedans)
+      const size = racer.size ?? 1;
+      bubble.scale.setScalar(size);
       if (this.surface) {
         const level = this.levelOf(racer);
         const ground = this.ground(racer.x, racer.y, level);
@@ -3221,14 +3224,14 @@ export class Powers {
           bubble,
           racer.x,
           racer.y,
-          racer.h - ground + 3.5,
+          racer.h - ground + 3.5 * size,
           false,
           0,
           level,
           ground
         );
       } else {
-        bubble.position.set(racer.x, -racer.y, racer.h + 3.5);
+        bubble.position.set(racer.x, -racer.y, racer.h + 3.5 * size);
       }
       (bubble.material as MeshBasicMaterial).opacity =
         0.25 + 0.12 * Math.sin(now / 90);

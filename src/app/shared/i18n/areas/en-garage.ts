@@ -24,6 +24,6 @@ export const EN_GARAGE: Record<keyof typeof FR_GARAGE, string> = {
   "garage2.shop.hint.buy": "Buy",
   "garage2.shop.hint.confirm": "Confirm",
   "garage2.shop.hint.cancel": "Cancel",
-  "garage2.shop.village": "Village garage",
+  "garage2.shop.village": "Garage",
   "garage2.shop.enter": "Enter: shop",
 };

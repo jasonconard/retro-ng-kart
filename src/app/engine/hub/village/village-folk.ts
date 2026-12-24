@@ -60,7 +60,7 @@ export const VILLAGE_FOLK: readonly VillageFolk[] = [
     name: "Gaspard le crieur",
     nameEn: "Gaspard the crier",
     x: 10_950,
-    y: 11_540,
+    y: 11_572,
     rotation: 290,
     scale: ADULT,
     look: {
