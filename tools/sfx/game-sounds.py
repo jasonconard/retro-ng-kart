@@ -9,11 +9,13 @@ La deuxième page (ceux à corriger ou à reproposer) : les mêmes commandes, av
 (game-sounds-2.json) ; la troisième (la pièce, les animaux muets, d'autres lieux) : `3` ; la
 quatrième (deux bruits du Kraken et un du Dragon, refusés) : `4` ; la
 cinquième (le Roi champignon et « rapetisser ») : `5`, dans tools/sfx/out/roi-champignon/ ; la
-sixième (le Titan de lave et les roues d'obsidienne) : `6`, dans tools/sfx/out/titan-lave/.
+sixième (le Titan de lave et les roues d'obsidienne) : `6`, dans tools/sfx/out/titan-lave/ ; la
+septième (le Colosse de givre et le Capitaine fantôme) : `7`, dans tools/sfx/out/colosse-capitaine/.
 Brouillons et registre : tools/sfx/out/jeu/, jeu-2/, jeu-3/ et jeu-4/ (hors de git).
 """
 import importlib.util
 import json
+import os
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -26,9 +28,11 @@ HERE = Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location("rare_voices", HERE / "rare-voices.py")
 rv = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(rv)
+# (SFX_ENV : le dossier qui contient .env.freesound, si ce n'est pas celui-ci)
+rv.ROOT = Path(os.environ.get("SFX_ENV", rv.ROOT))
 fs, RATE, RAW = rv.fs, rv.RATE, rv.RAW
-PAGE = f"-{sys.argv[1]}" if sys.argv[1:2] in (["2"], ["3"], ["4"], ["5"], ["6"]) else ""
-OUT = HERE / ("out/" + {"-5": "roi-champignon", "-6": "titan-lave"}.get(PAGE, f"jeu{PAGE}"))
+PAGE = f"-{sys.argv[1]}" if sys.argv[1:2] in (["2"], ["3"], ["4"], ["5"], ["6"], ["7"]) else ""
+OUT = HERE / ("out/" + {"-5": "roi-champignon", "-6": "titan-lave", "-7": "colosse-capitaine"}.get(PAGE, f"jeu{PAGE}"))
 SOUNDS = json.loads((HERE / f"game-sounds{PAGE}.json").read_text())
 
 
@@ -182,7 +186,7 @@ def finish(x, file, loop):
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     RAW.mkdir(parents=True, exist_ok=True)
-    only = set(sys.argv[1:]) - {"2", "3", "4", "5", "6"}
+    only = set(sys.argv[1:]) - {"2", "3", "4", "5", "6", "7"}
     sounds = [s for g in SOUNDS for s in g["sounds"] if not only or s["id"] in only]
     every = [one for s in sounds for layers in s["versions"] for one in layers]
     files, cards = rv.freesound(sorted({one["fs"] for one in every}))
