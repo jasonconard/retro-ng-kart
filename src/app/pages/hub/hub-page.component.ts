@@ -36,6 +36,7 @@ import { MenuStateService } from "../../menu/menu-state.service";
 import { ARENAS, CIRCUITS } from "../../menu/catalog";
 import { HubMinimapComponent } from "./hub-minimap.component";
 import { DeepHudComponent } from "./deep/deep-hud.component";
+import { DiveHudComponent } from "./deep/dive-hud.component";
 import { AloftHudComponent } from "./aloft/aloft-hud.component";
 import { TinyHudComponent } from "./tiny/tiny-hud.component";
 import { ShrinkButtonComponent } from "./shrink/shrink-button.component";
@@ -131,6 +132,7 @@ export const TOUCH_ROW = {
   item: 64 + 12,
   emote: 48 + 12,
   shrink: 48 + 12,
+  dive: 72 + 12,
 };
 
 /**
@@ -178,6 +180,7 @@ const ENGINE_TEXTS: Record<string, TextKey> = {
     StickComponent,
     HubMinimapComponent,
     DeepHudComponent,
+    DiveHudComponent,
     AloftHudComponent,
     TinyHudComponent,
     ShrinkButtonComponent,
@@ -287,7 +290,8 @@ export class HubPageComponent implements OnDestroy {
       TOUCH_ROW.base +
       (this.hub.raceHud()?.items ? TOUCH_ROW.item : 0) +
       (this.canEmote() ? TOUCH_ROW.emote : 0) +
-      (this.hub.shrinkHud() ? TOUCH_ROW.shrink : 0)
+      (this.hub.shrinkHud() ? TOUCH_ROW.shrink : 0) +
+      (this.hub.diveHud() ? TOUCH_ROW.dive : 0)
   );
   /** The site near the kart, shown under the HUD's row (none in a race) */
   readonly freeSite = computed(() =>

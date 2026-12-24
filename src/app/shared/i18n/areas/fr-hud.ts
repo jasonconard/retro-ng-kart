@@ -434,6 +434,11 @@ export const FR_HUD = {
   "hud.boss.sea.air": "Plus d'air ! Passe dans une colonne de bulles",
 
   // ---- Le grand fond (hub/deep/) ----
+  "hud.dive.up": "Monter",
+  "hud.dive.down": "Piquer",
+  "hud.dive.depth": "Profondeur",
+  "hud.dive.higher": "Plus haut",
+  "hud.dive.lower": "Plus bas",
   "hud.deep.name": "Le grand fond",
   "hud.deep.locked": "Passage sous-marin",
   "hud.deep.lockedHint": "Il faut savoir plonger",

@@ -1,5 +1,6 @@
 import { MoveAction } from "../../models/racer";
 import {
+  DIVE_PLUNGE,
   DIVE_ROOF,
   DIVE_SINK,
   DIVE_TOP,
@@ -62,6 +63,53 @@ describe("la plongée (dive.ts)", () => {
       up: true,
       left: true,
     });
+  });
+
+  it("pique bien plus vite qu'il ne coule, et se pose sans choc", () => {
+    const down = (keys: Partial<DiveKeys>) => {
+      const kart = body(-10);
+      const motion = diveMotion();
+      let ticks = 0;
+      let last = 0;
+      while (!motion.onFloor && ticks < 3000) {
+        last = motion.vh;
+        run(kart, motion, keys, FLAT, 1);
+        ticks++;
+      }
+      return { ticks, last };
+    };
+    const slow = down({});
+    const fast = down({ down: true });
+    expect(fast.ticks).toBeLessThan(slow.ticks / 3);
+    // (190 px en moins de cinq secondes, le fond touché en douceur)
+    expect(fast.ticks).toBeLessThan(300);
+    expect(-fast.last).toBeLessThan(DIVE_PLUNGE * 0.45);
+  });
+
+  it("se redresse quand on lâche, garde sa hauteur avec les deux touches", () => {
+    const kart = body(-20);
+    const motion = diveMotion();
+    run(kart, motion, { forward: true, down: true }, FLAT, 90);
+    expect(motion.vh).toBeLessThan(-DIVE_PLUNGE * 0.9);
+    expect(divePitch(motion)).toBeLessThan(-0.4);
+    const from = kart.h;
+    run(kart, motion, { forward: true }, FLAT, 60);
+    expect(motion.vh).toBeGreaterThan(-DIVE_SINK * 1.4);
+    expect(from - kart.h).toBeLessThan(35);
+    run(kart, motion, { up: true, down: true }, FLAT, 90);
+    const held = kart.h;
+    run(kart, motion, { up: true, down: true }, FLAT, 120);
+    expect(Math.abs(kart.h - held)).toBeLessThan(1);
+  });
+
+  it("tourne à mesure qu'on pousse le stick", () => {
+    const turned = (keys: Partial<DiveKeys>) => {
+      const motion = diveMotion();
+      run(body(), motion, keys, FLAT, 60);
+      return motion.turn;
+    };
+    expect(turned({ steer: -0.5 })).toBeCloseTo(turned({ left: true }) / 2, 5);
+    expect(turned({ steer: 1 })).toBeCloseTo(turned({ right: true }), 5);
   });
 
   it("avance vers son nez, avec l'élan de l'eau", () => {
@@ -189,6 +237,7 @@ describe("la plongée (dive.ts)", () => {
           left: dice() < 0.4,
           right: dice() < 0.4,
           up: dice() < 0.5,
+          down: dice() < 0.3,
         };
       }
       diveStep(kart, motion, keys, water);

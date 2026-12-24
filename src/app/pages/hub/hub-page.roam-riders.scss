@@ -168,6 +168,15 @@ $top-radius: 12px;
   bottom: max(24px, var(--safe-bottom));
 }
 
+// (sous l'eau : la profondeur et ses deux touches, au même endroit ; un écran tactile :
+// à côté de la carte)
+.dive-hud {
+  position: absolute;
+  z-index: 12;
+  left: calc(max(20px, var(--safe-left)) + 172px);
+  bottom: max(20px, var(--safe-bottom));
+}
+
 .site {
   top: auto;
   bottom: max(28px, var(--safe-bottom));
@@ -420,6 +429,11 @@ $top-radius: 12px;
       color: $rr-ink;
     }
   }
+  &.dive {
+    border: 3px solid #35d6ff;
+    color: #8fe9ff;
+    box-shadow: 0 0 14px rgba(53, 214, 255, 0.3);
+  }
   &.emote-btn {
     border-color: rgba(156, 185, 209, 0.45);
 
@@ -486,6 +500,18 @@ $top-radius: 12px;
   &.buttons-left .minimap {
     left: auto;
     right: $right;
+  }
+  .dive-hud {
+    top: $under-bar;
+    bottom: auto;
+    left: calc(#{$left} + var(--map) + 10px);
+  }
+  &.buttons-left .dive-hud {
+    left: auto;
+    right: calc(#{$right} + var(--map) + 10px);
+  }
+  &.map-off .dive-hud {
+    left: $left;
   }
   .race-power {
     top: $under-bar;

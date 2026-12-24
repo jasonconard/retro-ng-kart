@@ -421,6 +421,7 @@ import {
 } from "./progression/cap-bounce";
 import { DeepNews, HubDeep } from "./deep/hub-deep";
 import { DeepService } from "./deep/deep.service";
+import { type DiveHud, diveGauge } from "./deep/dive-gauge";
 import { DEEP_ENGINE, deepLoops, deepNewsSound } from "./deep/deep-sounds";
 import {
   type DeepGate,
@@ -3017,6 +3018,7 @@ export class HubService implements HubDebugHost {
     this.ticks++;
     this.tickedAt = now;
     this.shrinkTick(player);
+    this.diveTick(player);
     this.water?.tick(1 / 60);
     if (this.terrain?.islets) {
       this.terrain.islets.time += PHYSICS_STEP;
@@ -4373,6 +4375,18 @@ export class HubService implements HubDebugHost {
   /** La Ronde des perles en cours : son temps (s), les anneaux passés */
   readonly deepRound = signal<{ time: number; passed: number } | null>(null);
   private roundAt = 0;
+  /** Sous l'eau : la profondeur et ses touches (null : hors de l'eau) */
+  readonly diveHud = signal<DiveHud | null>(null);
+
+  /** Dix fois par seconde : l'eau où il plonge, ce que la manette y fait */
+  private diveTick(player: Racer) {
+    const fight = this.race instanceof HubBossFight ? this.race.deep : null;
+    const water = fight ?? (this.deep?.active ? this.deep.water : null);
+    this.controls.gamepad.diving = water !== null;
+    if (this.ticks % 6 === 0 || !water) {
+      this.diveHud.set(diveGauge(player, water, null, this.diveHud()));
+    }
+  }
   /** Le voile est bleu : on plonge, ou on remonte */
   readonly deepVeil = signal(false);
   /** Ce qui arrive au fond, à raconter (deep/deep-news.service.ts) */

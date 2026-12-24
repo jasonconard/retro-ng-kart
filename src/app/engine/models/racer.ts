@@ -116,6 +116,8 @@ export enum MoveAction {
   object,
   /** Both pedals: holds the speed down to turn tighter */
   brake_turn,
+  /** Sous l'eau : pique vers le fond (hub/progression/dive.ts) */
+  dive,
 }
 
 /** What a kart's driver does in a tick */

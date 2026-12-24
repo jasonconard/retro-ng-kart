@@ -227,6 +227,9 @@
   @if (hub.inDeep() && !pauseOpen()) {
     <app-deep-hud />
   }
+  @if (hub.diveHud() && !pauseOpen() && !hub.raceResult()) {
+    <app-dive-hud class="dive-hud" [touch]="showTouch()" />
+  }
   @if (hub.shrinkHud() && !showTouch() && !hub.raceHud()) {
     <app-shrink-button class="shrink-key" />
   }
@@ -555,16 +558,35 @@
       >
         {{ "island.touch.brake" | t }}
       </button>
+      @if (hub.diveHud()) {
+        <!-- Under water: down to the bottom, by the jump that takes it up -->
+        <button
+          class="touch-btn dive"
+          type="button"
+          [attr.aria-label]="'island.touch.diveLabel' | t"
+          (touchstart)="touch($event, keys.dive, true)"
+          (touchend)="touch($event, keys.dive, false)"
+          (touchcancel)="touch($event, keys.dive, false)"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 5l6 6 6-6M6 13l6 6 6-6" />
+          </svg>
+          {{ "island.touch.dive" | t }}
+        </button>
+      }
       <button
         class="touch-btn jump"
         type="button"
-        [attr.aria-label]="'island.touch.jumpLabel' | t"
+        [attr.aria-label]="
+          (hub.diveHud() ? 'island.touch.riseLabel' : 'island.touch.jumpLabel')
+            | t
+        "
         (touchstart)="touch($event, keys.jump, true)"
         (touchmove)="jumpSlid($event)"
         (touchend)="touch($event, keys.jump, false)"
         (touchcancel)="touch($event, keys.jump, false)"
       >
-        {{ "island.touch.jump" | t }}
+        {{ (hub.diveHud() ? "island.touch.rise" : "island.touch.jump") | t }}
       </button>
     </div>
   }

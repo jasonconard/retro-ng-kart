@@ -1,0 +1,124 @@
+@use "../../../../styles/rr" as *;
+
+:host {
+  display: flex;
+  gap: 10px;
+  height: 128px;
+  pointer-events: none;
+}
+
+.gauge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 26px;
+}
+
+.tube {
+  position: relative;
+  flex: 1;
+  width: 10px;
+  border: 2px solid rgba(156, 185, 209, 0.6);
+  border-radius: 999px;
+  background: linear-gradient(
+    rgba(94, 226, 255, 0.85),
+    rgba(20, 92, 160, 0.85) 55%,
+    rgba(10, 22, 58, 0.95)
+  );
+}
+
+.at,
+.aim {
+  position: absolute;
+  left: 50%;
+  transform: translate(-50%, 50%);
+  transition: bottom 0.1s linear;
+}
+
+.at {
+  width: 16px;
+  height: 16px;
+  border: 3px solid $rr-ink;
+  border-radius: 50%;
+  background: #ffffff;
+}
+
+// (la route : un trait doré, plus large que la jauge)
+.aim {
+  width: 26px;
+  height: 7px;
+  border: 1px solid $rr-ink;
+  border-radius: 4px;
+  background: $rr-gold;
+}
+
+.arrow {
+  width: 24px;
+  height: 14px;
+  fill: none;
+  stroke: rgba(156, 185, 209, 0.45);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.up .arrow:not(.low),
+.down .arrow.low {
+  stroke: $rr-gold;
+  animation: nudge 0.5s ease-in-out infinite alternate;
+}
+
+.down .arrow.low {
+  --nudge: 4px;
+}
+
+@keyframes nudge {
+  to {
+    transform: translateY(var(--nudge, -4px)) scale(1.25);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .up .arrow,
+  .down .arrow {
+    animation: none;
+  }
+}
+
+.keys {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  color: $rr-text;
+  font-family: $rr-font;
+  font-size: 12px;
+  font-weight: 800;
+  text-shadow: 0 1px 3px rgba(8, 18, 29, 0.9);
+
+  b {
+    color: $rr-gold;
+    font-size: 15px;
+  }
+}
+
+.key {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+kbd {
+  min-width: 22px;
+  padding: 2px 6px;
+  border: 1px solid rgba(156, 185, 209, 0.6);
+  border-radius: 6px;
+  background: rgba(8, 18, 29, 0.7);
+  font: inherit;
+  text-align: center;
+}
+
+// (un écran tactile bas : la hauteur de la carte)
+:host-context(.hub.touch) {
+  height: min(var(--map, 110px), 128px);
+}

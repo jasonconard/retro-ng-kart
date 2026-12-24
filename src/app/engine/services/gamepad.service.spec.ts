@@ -105,6 +105,11 @@ describe("the pad's reading", () => {
     expect(keys(new FakePad().press(PAD.LEFT))[ControlsKey.arrow_left]).toBe(
       true
     );
+    // (under water: LB takes the kart down, the object stays on X)
+    const deep = driveKeys(readPad(new FakePad().press(PAD.LB) as never), true);
+    expect(deep[ControlsKey.dive]).toBe(true);
+    expect(deep[ControlsKey.obj]).toBe(false);
+    expect(keys(new FakePad().press(PAD.LB))[ControlsKey.dive]).toBe(false);
     // A trigger barely touched: no pedal
     expect(
       keys(new FakePad().press(PAD.RT, true, 0.1))[ControlsKey.arrow_up]

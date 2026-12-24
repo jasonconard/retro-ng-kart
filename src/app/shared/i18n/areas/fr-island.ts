@@ -184,6 +184,10 @@ export const FR_ISLAND = {
   "island.touch.grow": "Regrandir",
   "island.touch.jumpLabel": "Saut et dérapage",
   "island.touch.jump": "SAUT",
+  "island.touch.riseLabel": "Monter",
+  "island.touch.rise": "MONTER",
+  "island.touch.diveLabel": "Piquer vers le fond",
+  "island.touch.dive": "PIQUER",
   "island.scores.stillRacing":
     "{names} roule encore : « Continuer » termine la course pour tout le monde.",
   "island.scores.stillPlaying":

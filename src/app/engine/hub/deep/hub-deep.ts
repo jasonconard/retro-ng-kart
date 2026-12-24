@@ -8,12 +8,14 @@ import {
   Scene,
   Vector3,
 } from "three";
-import type { Racer } from "../../models/racer";
+import type { DriveActions, Racer } from "../../models/racer";
 import type { SkyState } from "../time-of-day";
 import { HubTalk } from "../hub-talk";
 import {
+  DIVE_SINK,
   DiveKeys,
   DiveWater,
+  deepTop,
   diveKeys,
   diveMotion,
   divePitch,
@@ -50,7 +52,6 @@ import { DeepView, modelGeometry } from "./deep-view";
 import { whaleAt, whaleModel, whalePush } from "./deep-whale";
 import { whirlGeometry } from "./deep-whirl";
 import { wayTurn } from "./deep-places";
-import type { MoveAction } from "../../models/racer";
 
 /**
  * Le grand fond, relié à l'île (hub.service.ts n'a que ses quelques branchements) : les
@@ -386,10 +387,7 @@ export class HubDeep {
    * Un pas au fond : la conduite, les courants, ce qu'on trouve. La colonne de bulles
    * prise : le passage par où remonter, une fois le voile monté (null : on reste)
    */
-  step(
-    player: Racer,
-    actions: Partial<Record<MoveAction, boolean>>
-  ): DeepGate | null {
+  step(player: Racer, actions: DriveActions): DeepGate | null {
     const ground = this.view.ground;
     ground.time += 1 / 60;
     whaleAt(ground.time, this.whaleSpot);
@@ -417,7 +415,8 @@ export class HubDeep {
       player,
       this.motion,
       diveKeys(actions, this.keys),
-      this.water
+      this.water,
+      deepTop(player.difficulty)
     );
     if (event) {
       this.tell({ kind: event });
@@ -586,7 +585,15 @@ export class HubDeep {
       return;
     }
     this.foot.set(kart.x, kart.y, kart.z - player.zBeforeJump);
-    this.view.update(dt, camera, this.foot, day, Math.abs(player.speed) * 60);
+    // (en piqué, des bulles tout le long)
+    const plunge = Math.max(0, -this.motion.vh - DIVE_SINK * 1.5) * 90;
+    this.view.update(
+      dt,
+      camera,
+      this.foot,
+      day,
+      Math.abs(player.speed) * 60 + plunge
+    );
     const time = this.view.uniforms.uDeepTime.value;
     const u = kart.x - DEEP_ORIGIN.x;
     const y = kart.y + DEEP_ORIGIN.y;
