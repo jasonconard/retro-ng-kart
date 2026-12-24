@@ -13,6 +13,7 @@
  */
 
 import { fromNook, NOOKS } from "../progression/nooks";
+import { fromVillage, TINY_VILLAGE } from "../tiny/tiny-village";
 import { IslandPlaceType, islandPlaceNear } from "./island-places";
 // The names of src/data/lieux.json laid over before islandPlaceNear reads them
 import "./place-names";
@@ -90,6 +91,8 @@ export interface CarnetPoint {
   name?: string;
   /** Found from this height only (px over the sea: the sky's islands) */
   min?: number;
+  /** Not found from over this height (px: under the giant mushroom's cap, not on it) */
+  max?: number;
 }
 
 export interface CarnetPlace {
@@ -1268,6 +1271,18 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     })),
     radius: 9,
     stamps: true,
+    apart: true,
+  },
+  // Le village du petit peuple (tiny/tiny-village.ts) : trouvé de l'intérieur
+  {
+    id: TINY_VILLAGE.id,
+    name: TINY_VILLAGE.name,
+    region: "nord",
+    biome: TINY_VILLAGE.biome,
+    description:
+      "Quarante-deux habitants, une mairie, une boulangerie, le tout sous un seul chapeau. Essuie tes roues avant d'entrer, et ne regrandis pas.",
+    points: [{ ...fromVillage(0, -20), max: TINY_VILLAGE.base + 20 }],
+    radius: 34,
     apart: true,
   },
   // Les îles du ciel (aloft/) : on ne les découvre qu'à leur hauteur

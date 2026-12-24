@@ -37,6 +37,7 @@ import { ARENAS, CIRCUITS } from "../../menu/catalog";
 import { HubMinimapComponent } from "./hub-minimap.component";
 import { DeepHudComponent } from "./deep/deep-hud.component";
 import { AloftHudComponent } from "./aloft/aloft-hud.component";
+import { TinyHudComponent } from "./tiny/tiny-hud.component";
 import { ShrinkButtonComponent } from "./shrink/shrink-button.component";
 import { DeepNewsService } from "../../engine/hub/deep/deep-news.service";
 import { HubMapService } from "./hub-map/hub-map.service";
@@ -178,6 +179,7 @@ const ENGINE_TEXTS: Record<string, TextKey> = {
     HubMinimapComponent,
     DeepHudComponent,
     AloftHudComponent,
+    TinyHudComponent,
     ShrinkButtonComponent,
     HubPauseComponent,
     RacePauseComponent,

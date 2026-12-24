@@ -58,7 +58,9 @@ export class PlaceGrid {
           const ddy = point.y - y;
           if (
             ddx * ddx + ddy * ddy <= place.radius * place.radius &&
-            h >= (point.min ?? -Infinity)
+            h >= (point.min ?? -Infinity) &&
+            // (sans hauteur donnée : au sol)
+            (h === Infinity || h <= (point.max ?? Infinity))
           ) {
             hits.push(hit);
           }

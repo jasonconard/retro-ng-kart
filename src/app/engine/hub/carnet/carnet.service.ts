@@ -196,6 +196,7 @@ export type CarnetTab = "places" | "fauna";
 const LENT_PHOTOS: Readonly<Record<string, string>> = {
   terriers: "village",
   tuyaux: "retro-city",
+  "chapeau-bas": "champignons",
 };
 
 /** A place's thumbnail */

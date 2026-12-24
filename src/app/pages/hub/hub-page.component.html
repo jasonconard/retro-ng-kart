@@ -233,6 +233,9 @@
   @if (hub.aloft.round() && !pauseOpen()) {
     <app-aloft-hud />
   }
+  @if (hub.tiny.round() && !pauseOpen()) {
+    <app-tiny-hud />
+  }
 
   @if (showMinimap()) {
     <app-hub-minimap
