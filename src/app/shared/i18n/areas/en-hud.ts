@@ -342,6 +342,23 @@ export const EN_HUD: Record<keyof typeof FR_HUD, string> = {
     "It's all collapsing: take the ledge, right of the way out!",
   "hud.boss.titan.smash": "He's smashing half the path: switch sides!",
   "hud.boss.titan.last": "His brow is cracked: go, jump onto it!",
+  "hud.boss.moissonP.2": "The engine: she stalls on a boulder, hit her back",
+  "hud.boss.moissonP.3": "Running wild: only a whole boulder stops her",
+  "hud.boss.moissonP.4": "On fire: drive round the flames, hang on!",
+  "hud.boss.moissonP.engine": "ENGINE BARE",
+  "hud.boss.moissonP.wild": "RUNNING WILD",
+  "hud.boss.moissonP.fire": "ON FIRE",
+  "hud.boss.moisson.charge":
+    "She's about to charge: put a boulder between you!",
+  "hud.boss.moisson.missed": "Missed! Wait behind a boulder, she'll ram it",
+  "hud.boss.moisson.blades": "Her blades are breaking: one more boulder!",
+  "hud.boss.moisson.lob": "Straw bales! Get out of the circles",
+  "hud.boss.moisson.roll":
+    "She turns her back: her bales will roll, leave the lanes!",
+  "hud.boss.moisson.engine": "She has stalled: ram her engine, at the back!",
+  "hud.boss.moisson.cracked":
+    "A cracked boulder won't stop her: use a whole one!",
+  "hud.boss.moisson.fire": "Her bales are burning: drive round the flames",
   "hud.boss.capitaineP.2": "The crew: take the barrels from the fuse-bearers",
   "hud.boss.capitaineP.3": "The anchor: jump the chain, then ram him",
   "hud.boss.capitaineP.4": "The duel: get on deck!",

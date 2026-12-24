@@ -10,10 +10,11 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
-const PAGE = ["2", "3", "4", "5", "6", "7", "8"].includes(process.argv[2]) ? `-${process.argv[2]}` : "";
+const PAGE = ["2", "3", "4", "5", "6", "7", "8", "9"].includes(process.argv[2]) ? `-${process.argv[2]}` : "";
 const out = root + "tools/sfx/out/";
 const own = { "-5": ["roi-champignon", "du Roi champignon"], "-6": ["titan-lave", "du Titan de lave"], "-7": ["colosse-capitaine", "du Colosse et du Capitaine"],
-  "-8": ["dj-neon", "de DJ Néon et de la moto"] }[PAGE];
+  "-8": ["dj-neon", "de DJ Néon et de la moto"],
+  "-9": ["moissonneuse", "de la Moissonneuse"] }[PAGE];
 const folder = own?.[0] ?? `jeu${PAGE}`;
 const name = own?.[0] ?? `bruitages${PAGE}`;
 const title = `Bruitages ${own?.[1] ?? "du jeu"}`;

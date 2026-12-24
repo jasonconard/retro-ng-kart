@@ -108,6 +108,15 @@ const FIGHTS_EN: Readonly<Record<string, FightTexts>> = {
     noticeTitle: "Music on the rooftops…",
     tip: "On the strong beat, be on a golden tile, never on a red one. Steal enough rhythm and his plugs drop onto the floor: drive into them, one after the other. His image scrambles: ram him, twice if you can. Jump the lasers, or let them pass inside the green ring.",
   },
+  moissonneuse: {
+    defeat: "THE HARVESTER MOWED YOU DOWN",
+    tagline:
+      "She left her farm one night, and took the village tractor with her. She charges anything that moves, head down… without looking where she is going.",
+    boxes: "shields, boosts, a few missiles",
+    weakness: "when she has stalled, from behind",
+    noticeTitle: "An engine rumbles behind the fields…",
+    tip: "When she lowers her head, put a boulder between the two of you: she rams it. Three crashes break her blades; after that she stalls, and you get two hits on her engine, at the back. Once she runs wild, only a whole boulder stops her.",
+  },
   "prelude-range": {
     defeat: "THE CANNON GOT YOU",
     tagline:

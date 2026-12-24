@@ -378,6 +378,18 @@ import { TitanEvents, TitanLave } from "./boss/titan-lave";
 import { ASLEEP, TitanLaveView } from "./boss/titan-lave-view";
 import { titanShots } from "./boss/titan-sounds";
 import { Capitaine, CapitaineEvents } from "./boss/capitaine";
+import {
+  Moissonneuse,
+  MOISSONNEUSE_ID,
+  MoissonneuseEvents,
+} from "./boss/moissonneuse";
+import {
+  harvestLoop,
+  harvestShots,
+  harvestSounds,
+  harvestState,
+} from "./boss/moissonneuse-sounds";
+import { MoissonneuseView } from "./boss/moissonneuse-view";
 import { capitaineShots } from "./boss/capitaine-sounds";
 import { CapitaineView } from "./boss/capitaine-view";
 import { CAPITAINE_ARENA, CAPITAINE_ID, shipBlocks } from "./boss/ghost-ship";
@@ -1484,6 +1496,7 @@ export class HubService implements HubDebugHost {
   private capitaineView: CapitaineView | null = null;
   private neonView: DjNeonView | null = null;
   private neonMusic: NeonMusic | null = null;
+  private harvestView: MoissonneuseView | null = null;
   /** Son galion, là en balade aussi ; son modèle, le temps de monter la scène */
   private ghostShip: GhostShipView | null = null;
   private ghostModels: GhostShipModels | null = null;
@@ -8584,6 +8597,7 @@ export class HubService implements HubDebugHost {
       foe instanceof TitanLave ||
       foe instanceof Capitaine ||
       foe instanceof DjNeon ||
+      foe instanceof Moissonneuse ||
       foe instanceof Guardian ||
       foe instanceof TargetRange ||
       foe instanceof AzureDragon
@@ -8601,7 +8615,8 @@ export class HubService implements HubDebugHost {
       foe instanceof Colosse ||
       foe instanceof TitanLave ||
       foe instanceof Capitaine ||
-      foe instanceof DjNeon
+      foe instanceof DjNeon ||
+      foe instanceof Moissonneuse
     ) {
       foe.restart();
     }
@@ -8646,6 +8661,9 @@ export class HubService implements HubDebugHost {
     }
     if (foe instanceof Colosse) {
       return `${colosseState(foe)} · joueur ${this.bossFight()?.playerHp ?? 0}`;
+    }
+    if (foe instanceof Moissonneuse) {
+      return `${harvestState(foe)} · joueur ${this.bossFight()?.playerHp ?? 0}`;
     }
     if (foe instanceof RoiChampignon) {
       // (chaque roi, le vrai marqué d'une étoile)
@@ -8982,6 +9000,14 @@ export class HubService implements HubDebugHost {
     (this.bossFight()?.foe instanceof Capitaine
       ? Promise.resolve(true)
       : this.debugBoss(CAPITAINE_ID)
+    ).then((on) => (on ? this.debugBossPhase(Number(phase)) : "impossible"))
+  );
+
+  /** `hubDebug.moissonneuse(4)` : la Moissonneuse, tout de suite à cette phase (1 à 4) */
+  private readonly installHarvest = addHubDebug("moissonneuse", (phase = 1) =>
+    (this.bossFight()?.foe instanceof Moissonneuse
+      ? Promise.resolve(true)
+      : this.debugBoss(MOISSONNEUSE_ID)
     ).then((on) => (on ? this.debugBossPhase(Number(phase)) : "impossible"))
   );
 
@@ -9741,6 +9767,15 @@ export class HubService implements HubDebugHost {
           void this.audio.buffer(url);
         }
       }
+      const harvestModels =
+        boss?.info.id === MOISSONNEUSE_ID
+          ? await MoissonneuseView.load()
+          : null;
+      if (harvestModels) {
+        for (const url of harvestSounds()) {
+          void this.audio.buffer(url);
+        }
+      }
       // (its model not loaded, offline: no fight against nothing)
       if (
         (boss?.info.id === "dragon-azur" && !dragonModel) ||
@@ -9749,7 +9784,8 @@ export class HubService implements HubDebugHost {
         (boss?.info.id === COLOSSE_ID && !colosseModels) ||
         (boss?.info.id === TITAN_ID && !titanModels) ||
         (boss?.info.id === CAPITAINE_ID && !capitaineModel) ||
-        (boss?.info.id === NEON_ID && !neonModels)
+        (boss?.info.id === NEON_ID && !neonModels) ||
+        (boss?.info.id === MOISSONNEUSE_ID && !harvestModels)
       ) {
         return false;
       }
@@ -10211,6 +10247,13 @@ export class HubService implements HubDebugHost {
           );
         } else if (race.foe instanceof DjNeon && neonModels) {
           this.neonView = new DjNeonView(scene, race.foe, neonModels);
+        } else if (race.foe instanceof Moissonneuse && harvestModels) {
+          this.harvestView = new MoissonneuseView(
+            scene,
+            race.foe,
+            harvestModels,
+            (x, y) => island.heightAt(x, y)
+          );
         } else if (wukong && wukongModels) {
           this.wukongView = new WukongView(
             scene,
@@ -10655,6 +10698,8 @@ export class HubService implements HubDebugHost {
     }
     this.neonMusic?.stop();
     this.neonMusic = null;
+    this.harvestView?.dispose();
+    this.harvestView = null;
     const player = this.player;
     if (!race) {
       return;
@@ -10949,6 +10994,8 @@ export class HubService implements HubDebugHost {
             this.captainMoves(this.race.foe, events as CapitaineEvents, now);
           } else if (this.race.foe instanceof DjNeon) {
             this.neonMoves(this.race.foe, events as NeonEvents, now);
+          } else if (this.race.foe instanceof Moissonneuse) {
+            this.harvestMoves(this.race.foe, events as MoissonneuseEvents);
           }
         }
       },
@@ -11085,6 +11132,20 @@ export class HubService implements HubDebugHost {
     }
     const far = Math.max(0.4, itemVolume(foe.x - player.x, foe.y - player.y));
     for (const shot of colosseShots(events)) {
+      const volume = (shot.volume ?? 1) * (shot.near ? 1 : far);
+      this.playGame(shot.id, volume, shot.rate, shot.delay);
+    }
+  }
+
+  /** La Moissonneuse : ses éclats ; ses bruits (moissonneuse-sounds.ts) */
+  private harvestMoves(foe: Moissonneuse, events: MoissonneuseEvents) {
+    this.harvestView?.moved(events);
+    const player = this.player;
+    if (this.silent || !player) {
+      return;
+    }
+    const far = Math.max(0.4, itemVolume(foe.x - player.x, foe.y - player.y));
+    for (const shot of harvestShots(events)) {
       const volume = (shot.volume ?? 1) * (shot.near ? 1 : far);
       this.playGame(shot.id, volume, shot.rate, shot.delay);
     }
@@ -11752,6 +11813,7 @@ export class HubService implements HubDebugHost {
     this.titanView?.render(now, this.camera?.position ?? null, this.player);
     this.capitaineView?.render(now, this.camera?.position ?? null);
     this.renderNeon(race, now);
+    this.harvestView?.render(now, this.camera?.position ?? null);
     const player = this.player;
     // (au fond : aucun mur de l'île, les karts penchés par leur nage)
     const city = race instanceof CityRace ? race : null;
@@ -12097,6 +12159,7 @@ export class HubService implements HubDebugHost {
         ...itemLoopsHeard(this.powers?.soundLoops(now) ?? [], player),
         ...this.kartSounds.loops(),
         ...stormLoop(this.colosseView?.storming ?? 0),
+        ...harvestLoop(this.bossFight()?.foe, player),
       ])
     );
   }

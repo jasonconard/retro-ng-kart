@@ -168,6 +168,8 @@ describe("BossHudComponent: the hearts' arc", () => {
         ?.textContent;
     show(fightHud({ id: "dj-neon", outcome: "won", won: true }));
     expect(text()).toContain("Moto néon");
+    show(fightHud({ id: "moissonneuse", outcome: "won", won: true }));
+    expect(text()).toContain("Tracteur");
     show(fightHud({ id: "capitaine", outcome: "won", won: true }));
     expect(text()).not.toContain("NOUVEAU VÉHICULE");
   });

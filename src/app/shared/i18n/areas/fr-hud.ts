@@ -350,6 +350,26 @@ export const FR_HUD = {
   "hud.boss.titan.smash":
     "Il brise la moitié du chemin : passe de l'autre côté !",
   "hud.boss.titan.last": "Son front est fendu : fonce, saute dessus !",
+  "hud.boss.moissonP.2":
+    "Le moteur : elle cale contre un roc, frappe l'arrière",
+  "hud.boss.moissonP.3": "Emballée : seul un roc entier l'arrête",
+  "hud.boss.moissonP.4": "En feu : contourne les flammes, tiens bon !",
+  "hud.boss.moissonP.engine": "MOTEUR À NU",
+  "hud.boss.moissonP.wild": "EMBALLÉE",
+  "hud.boss.moissonP.fire": "EN FEU",
+  "hud.boss.moisson.charge":
+    "Elle va charger : mets un roc entre elle et toi !",
+  "hud.boss.moisson.missed":
+    "Raté ! Attends derrière un roc, elle foncera dedans",
+  "hud.boss.moisson.blades": "Ses lames cassent : encore un roc !",
+  "hud.boss.moisson.lob": "Des bottes de paille ! Sors des cercles",
+  "hud.boss.moisson.roll":
+    "Elle te tourne le dos : ses bottes vont rouler, quitte les couloirs !",
+  "hud.boss.moisson.engine":
+    "Elle a calé : fonce dans son moteur, à l'arrière !",
+  "hud.boss.moisson.cracked":
+    "Un roc fendu ne l'arrête plus : prends-en un entier !",
+  "hud.boss.moisson.fire": "Ses bottes brûlent : contourne les flammes",
   "hud.boss.capitaineP.2": "L'équipage : reprends les barils aux boutefeux",
   "hud.boss.capitaineP.3": "L'ancre : saute la chaîne, puis fonce sur lui",
   "hud.boss.capitaineP.4": "Le duel : monte sur le pont !",

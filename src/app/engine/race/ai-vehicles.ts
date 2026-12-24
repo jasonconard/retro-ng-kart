@@ -14,7 +14,10 @@ export const AI_VEHICLES = [
 ] as const;
 
 /** Un véhicule de boss : un pilote sur `every` le prend, une fois le boss battu */
-const WON = [{ vehicle: "moto-neon", boss: "dj-neon", every: 5 }] as const;
+const WON = [
+  { vehicle: "moto-neon", boss: "dj-neon", every: 5 },
+  { vehicle: "tracteur", boss: "moissonneuse", every: 7 },
+] as const;
 
 export function aiVehicle(driver: string, hash: number): string {
   for (const { vehicle, boss, every } of WON) {

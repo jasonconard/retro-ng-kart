@@ -938,9 +938,8 @@ export interface GaragePart {
 /**
  * The vehicles: each one modelled in 3D (assets/models/<id>.glb). Small differences:
  * the kart neutral, the others one point up and one point down at most. The locked
- * ones: bought at the garage's shop (`price`) or won from a boss (`boss`: the bike's is
- * there, the tractor's and the carp's not yet: their `unlockKey` opens them once
- * BOSSES has that id)
+ * ones: bought at the garage's shop (`price`) or won from a boss (`boss`; the carp's not
+ * built yet: its `unlockKey` opens it once BOSSES has that id)
  */
 export const VEHICLES: GaragePart[] = [
   {

@@ -29,6 +29,16 @@ describe("les véhicules des adversaires", () => {
     }
   });
 
+  it("le tracteur une fois la Moissonneuse battue, jamais avant", () => {
+    expect(seen().has("tracteur")).toBe(false);
+    localStorage.setItem(
+      BOSSES_STORAGE_KEY,
+      JSON.stringify({ beaten: ["moissonneuse"] })
+    );
+    expect(seen().has("tracteur")).toBe(true);
+    expect(seen().has("moto-neon")).toBe(false);
+  });
+
   it("DJ Néon a toujours sa moto", () => {
     for (let hash = 0; hash < 20; hash++) {
       expect(aiVehicle("dj-neon", hash)).toBe("moto-neon");

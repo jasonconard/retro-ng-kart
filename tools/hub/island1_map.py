@@ -78,6 +78,7 @@ from desert_sites import place_desert_sites
 from boss_arenas import place_boss_arenas, place_dragon_terrace
 import frost_arena
 import ghost_beach
+import harvest_field
 import kraken_cove
 import titan_crater
 import wind_canyon
@@ -4615,6 +4616,16 @@ def export(data, out_dir, holes=()):
         road_halves.append(half)
         road_styles.append(style)
         house_ways.append(pts)
+    # Le Clos des Rocs (harvest_field.py : l'arène de la Moissonneuse, au sud des fermes de
+    # l'est, son pré aplani, ses meules, son sentier ; après tout le reste)
+    close = harvest_field.build(fin, hq, attrs, biomes, props, PROP_TYPES, names, CELL,
+                                HEIGHT_UNIT, SEED + 28000)
+    hq, props = close["hq"], close["props"]
+    boss_arenas = boss_arenas + [close["arena"]]
+    all_roads.append(close["way"][0])
+    road_halves.append(close["way"][1])
+    road_styles.append("trail")
+    house_ways.append(close["way"][0])
     # (les pierres et les névés des pentes nues, hors des chemins posés depuis)
     props = bare_slopes.off_roads(props, stones, all_roads, road_halves)
     # Le revêtement de chaque route selon le milieu (road_surfaces.py : terre, empierrée,

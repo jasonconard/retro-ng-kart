@@ -2,6 +2,7 @@ import { signal } from "@angular/core";
 import { AudioService } from "../../services/audio.service";
 import { SettingsService } from "../../../shared/services/settings.service";
 import { TestBed } from "@angular/core/testing";
+import { ProgressService } from "../../../menu/progress.service";
 import { CarnetService, faunaRegion } from "../carnet/carnet.service";
 import {
   CARNET_COUNTED_SPECIES,
@@ -256,23 +257,29 @@ describe("BossService", () => {
     expect(BOSS_RULE).toBe(3);
   });
 
-  it("a zone without a boss (the countryside) wakes none, its save kept as it is", () => {
-    localStorage.setItem(
-      BOSSES_STORAGE_KEY,
-      JSON.stringify({ beaten: [], announced: [], kept: [], rule: BOSS_RULE })
-    );
+  it("the countryside's challenges wake the Harvester, who gives the tractor", () => {
     const bosses = TestBed.inject(BossService);
+    const progress = TestBed.inject(ProgressService);
     TestBed.tick();
+    medals.set({ "trial-campagne": 1, "drift-campagne": 1 });
+    TestBed.tick();
+    expect(bosses.unlocked()).not.toContain("moissonneuse");
     medals.set({
-      "trial-campagne": 3,
-      "drift-campagne": 3,
-      "jump-campagne": 3,
+      "trial-campagne": 1,
+      "drift-campagne": 1,
+      "jump-campagne": 1,
     });
     TestBed.tick();
-    expect(bosses.unlocked()).toEqual([]);
-    expect(JSON.parse(localStorage.getItem(BOSSES_STORAGE_KEY)!)).toEqual(
-      expect.objectContaining({ kept: [], rule: BOSS_RULE })
+    expect(bosses.unlocked()).toContain("moissonneuse");
+    // (son véhicule s'ouvre au garage quand elle est battue, pas avant)
+    expect(progress.isUnlocked("boss:moissonneuse")).toBe(false);
+    const reward = bosses.defeated("moissonneuse", 130_000);
+    expect(reward).toEqual(
+      expect.objectContaining({ first: true, coins: 600 })
     );
+    TestBed.tick();
+    expect(progress.isUnlocked("boss:moissonneuse")).toBe(true);
+    TestBed.inject(NoticeService).clear();
   });
 
   it("the tundra's challenges wake the Frost Colossus, who gives the studded tyres", () => {

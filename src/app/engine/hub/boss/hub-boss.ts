@@ -47,6 +47,7 @@ import { Capitaine } from "./capitaine";
 import { NEON_TUNE } from "./neon-music";
 import { NEON_ID, neonBoxes } from "./neon-stage";
 import { DjNeon } from "./dj-neon";
+import { Moissonneuse } from "./moissonneuse";
 
 /**
  * A boss fight on the island (the Sand Serpent in its desert arena, Wukong in his
@@ -195,6 +196,9 @@ export function makeBossFoe(
     }
     case "colosse": {
       return new Colosse(arena, start, random);
+    }
+    case "moissonneuse": {
+      return new Moissonneuse(arena, start, random);
     }
     case "titan-lave": {
       const titan = new TitanLave(arena, start, random);
