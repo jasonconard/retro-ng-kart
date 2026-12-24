@@ -75,7 +75,7 @@ from desert_biomes import carve_desert_biomes, place_desert_biome_props
 from crystal_trails import lay_crystal_trails
 from crystal_waste import carve_crystal_waste, place_crystal_waste_props
 from desert_sites import place_desert_sites
-from boss_arenas import place_boss_arenas
+from boss_arenas import place_boss_arenas, place_dragon_terrace
 import bamboo_biome
 import tundra_biome
 import basalt_biome
@@ -4282,6 +4282,15 @@ def export(data, out_dir, holes=()):
         road_halves.append(half)
         road_styles.append(style)
     decks = decks + sand["decks"]
+    # The Azure Dragon's terrace on its plateau (boss_arenas.py, dragon_terrace.py: its
+    # own random numbers; nothing moves but the plants on it)
+    terrace_h = hq * HEIGHT_UNIT
+    props, terrace = place_dragon_terrace(props, PROP_TYPES, terrace_h, attrs, CELL,
+                                          SEED + 15000)
+    levelled = np.abs(terrace_h - hq * HEIGHT_UNIT) > 1e-6
+    fin["h"][levelled] = terrace_h[levelled]
+    hq = np.round(terrace_h / HEIGHT_UNIT).astype(np.int16)
+    boss_arenas = boss_arenas + [terrace]
     # The prelude's island (prelude_island.py: the small island where the game begins,
     # in the sea the second row opened south of the swamp, its basin ringed by
     # sandstone cliffs, its lessons, its guardian's arena, the tunnel under the sea to

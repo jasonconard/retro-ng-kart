@@ -24,6 +24,12 @@ The third: Bourbeux's (« Le Grand Bourbeux »), in the swamp (the notebook's «
 zone): a clearing chosen by hand (bourbeux_glade.py: its trees, its glowing reeds, its
 `puddles`), levelled and cleared as the others, after them.
 
+The fourth: the Azure Dragon's (« Dragon azur »), on the sandstone pillars' plateau (the
+notebook's « gres » zone): a small terrace chosen by hand (dragon_terrace.py: its stones,
+its pines, its paper lanterns), levelled and cleared as the others. The fight is up
+in the sky. Its land is raised after everything else: place_dragon_terrace, called once
+it is (sandstone_biome.py), not place_boss_arenas.
+
 island1_map.py's export calls place_boss_arenas last of the props, before the region
 files are written.
 """
@@ -32,6 +38,7 @@ import numpy as np
 
 import bamboo_grove
 import bourbeux_glade
+import dragon_terrace
 
 #: The arena's floor (px): where the kart drives, the dome a little beyond
 ARENA_RADIUS = 230
@@ -55,6 +62,8 @@ BOSSES = [
     {"id": "wukong", "name": "Wukong", "biome": "sakura", "zone": "bambou"},
     {"id": "bourbeux", "name": "Le Grand Bourbeux", "biome": "swamp", "zone": "sud"},
 ]
+#: The one whose land comes later (place_dragon_terrace)
+DRAGON = {"id": "dragon-azur", "name": "Terrasse du Dragon", "zone": "gres"}
 
 A_WATER, A_ROAD, A_BRIDGE, A_LAVA = 0x10, 0x20, 0x40, 0x80
 
@@ -176,6 +185,26 @@ def _glade(props, prop_types, heights, attrs, boss, cell, seed):
     return props, {"id": boss["id"], "name": boss["name"], "zone": boss["zone"],
                    "x": x, "y": y, "radius": radius, "direction": glade["direction"],
                    "puddles": bourbeux_glade.puddles()}
+
+
+def place_dragon_terrace(props, prop_types, heights, attrs, cell, seed):
+    """The Azure Dragon's terrace (dragon_terrace.py): its ground levelled in place in
+    `heights` (px), cleared, dressed; the props and the arena"""
+    boss = DRAGON
+    terrace = dragon_terrace.TERRACE
+    x, y, radius = terrace["x"], terrace["y"], terrace["radius"]
+    fj, fi = _disc(radius + MARGIN / 2, cell)
+    under = attrs[int(y // cell) + fj, int(x // cell) + fi]
+    if (under & (A_WATER | A_ROAD | A_BRIDGE | A_LAVA)).any():
+        print("boss arena %s: WARNING water or a road on its floor" % boss["id"])
+    mean = _level(heights, x, y, radius, cell)
+    kept = [p for p in props if np.hypot(p[1] - x, p[2] - y) > radius + 12]
+    print("boss arena %s: at (%d, %d), levelled to %.1f px, %d props removed" % (
+        boss["id"], x, y, mean, len(props) - len(kept)))
+    props = dragon_terrace.dress(kept, prop_types, attrs, cell, seed)
+    return props, {"id": boss["id"], "name": boss["name"], "zone": boss["zone"],
+                   "x": x, "y": y, "radius": radius,
+                   "direction": terrace["direction"]}
 
 
 def _planned_arena(props, prop_types, heights, attrs, biomes, names, boss, grove, cell,
