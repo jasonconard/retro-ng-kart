@@ -68,6 +68,8 @@ const AERIE_RING_SHARE = 0.28;
 const START_SHARE = 0.75;
 /** A blow's throw back fades this much a tick (its whole: its first step / (1 - this)) */
 const KNOCK_FADE = 0.8;
+/** The aerie's rocks: a step up as high is a wall, grazed or not (px) */
+const ROCK_STEP = 8;
 /** On rails: a step higher than this (px) is no move, the kart just brought up there */
 const RIDE_STEP = 100;
 /** The grip left on a boss's slime (Racer.slick) */
@@ -94,6 +96,8 @@ export interface HubBossHud {
   playerHp: number;
   playerMaxHp: number;
   outcome: BossOutcome | null;
+  /** Beaten, known at once (its reward given then: left before the outcome shows, kept) */
+  won?: boolean;
   /** On rails (the Azure Dragon's): its gong in hand, how far charged (0..1); else null */
   gong: { ready: boolean; charge: number } | null;
   /** The objects that touched it; the fight's time (ms, stopped at its end) */
@@ -332,6 +336,11 @@ export class HubBossFight extends HubRace {
         }
       },
     };
+  }
+
+  override pauseKeys(now: number) {
+    super.pauseKeys(now);
+    this.foe.ride?.letGo();
   }
 
   /** The outcome shown (won or lost, its delay past) */
@@ -581,7 +590,8 @@ export class HubBossFight extends HubRace {
 
   /** The kart hit (an object, a rock, the serpent): its health taken */
   playerHit(now: number, heavy: boolean) {
-    if (this.outcome || !this.started(now)) {
+    // (the boss down this very tick: won, whatever hits the kart then)
+    if (this.outcome || !this.started(now) || this.foe.hp <= 0) {
       return;
     }
     this.playerHp = Math.max(
@@ -617,6 +627,8 @@ export class HubBossFight extends HubRace {
       const player = this.player;
       player.power = null;
       player.powerUses = 0;
+    } else {
+      this.foe.ride?.calm();
     }
   }
 
@@ -644,8 +656,32 @@ export class HubBossFight extends HubRace {
   override blocks(racer: Racer, x: number, y: number): boolean {
     return (
       super.blocks(racer, x, y) ||
-      (this.foe.solid?.(x, y, { x: racer.x, y: racer.y }) ?? false)
+      (this.foe.solid?.(x, y, { x: racer.x, y: racer.y }) ?? false) ||
+      this.intoRock(racer, x, y)
     );
+  }
+
+  /**
+   * (x, y) is in one of the aerie's rocks, higher than the kart: a side only grazed is
+   * no cliff for RacerService (it would go in, then stand on top at once). A kart in
+   * one already drives out
+   */
+  private intoRock(racer: Racer, x: number, y: number): boolean {
+    if (!this.arena.aerie) {
+      return false;
+    }
+    const over = racer.h + ROCK_STEP;
+    return (
+      this.host.heightAt(x, y) > over &&
+      this.host.heightAt(racer.x, racer.y) <= over
+    );
+  }
+
+  /** Pushed (the wind, a blow): never into a rock either */
+  override push(racer: Racer, dx: number, dy: number) {
+    if (!this.intoRock(racer, racer.x + dx, racer.y + dy)) {
+      super.push(racer, dx, dy);
+    }
   }
 
   /** Its result over: the kart let go */
@@ -686,6 +722,7 @@ export class HubBossFight extends HubRace {
       : null;
     const key = [
       sea ? `${sea.inked} ${sea.plunging} ${sea.air}` : "",
+      this.outcome,
       weak,
       bubble,
       jump,
@@ -744,6 +781,7 @@ export class HubBossFight extends HubRace {
         playerHp: this.playerHp,
         playerMaxHp: this.playerMaxHp,
         outcome,
+        won: this.outcome === "won",
         gong,
         hits: this.hits,
         time: Math.max(0, (this.endedAt || now) - this.startTime),

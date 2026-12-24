@@ -880,13 +880,14 @@ export class HubPageComponent implements OnDestroy {
         untracked(() => this.startBoss(id));
       }
     });
-    // A boss beaten: its reward (the first time), told in its outcome
+    // A boss beaten: its reward (the first time), given at once (the fight left before
+    // its outcome shows: kept), told in its outcome
     effect(() => {
       const boss = this.hub.raceHud()?.boss;
       untracked(() => {
-        if (!boss?.outcome) {
+        if (!boss?.won) {
           this.bossReward.set(null);
-        } else if (boss.outcome === "won" && this.bossReward() === null) {
+        } else if (this.bossReward() === null) {
           this.bossReward.set(
             this.prelude.defeated(boss.id) ??
               this.bosses.defeated(boss.id, boss.time)

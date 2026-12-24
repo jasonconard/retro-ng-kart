@@ -129,6 +129,23 @@ describe("le Dragon azur", () => {
     expect(foe.hp).toBe(foe.maxHp - 1);
   });
 
+  it("une fusée partie pendant l'ouverture compte, même arrivée juste après", () => {
+    const foe = calm();
+    foe.openings = [
+      { rail: 1, from: 100, to: 1000, hits: 0 },
+      { rail: 2, from: 9000, to: 9900, hits: 0 },
+    ];
+    run(foe, STEP, 800);
+    run(foe, 800, 800 + STEP, { fire: true });
+    const events = run(foe, 830, 1600);
+    expect(events.some((one) => one.blocked)).toBe(false);
+    expect(foe.hp).toBe(foe.maxHp - 1);
+    // (partie une fois refermée : arrêtée)
+    run(foe, 1600, 1600 + STEP, { fire: true });
+    expect(run(foe, 1630, 2400).some((one) => one.blocked)).toBe(true);
+    expect(foe.hp).toBe(foe.maxHp - 1);
+  });
+
   it("une fusée renvoie la perle de son rail, qui le blesse", () => {
     const foe = calm();
     foe.hazards = [hazard("pearl", [1], 1700)];

@@ -101,6 +101,10 @@ export interface BossRide {
   /** Its lean into a change of rail (-1 left … 1 right) */
   leaning(now: number): number;
   safeUntil(now: number): number;
+  /** The game paused: the key held given up (what it charged kept, to press again) */
+  letGo(): void;
+  /** The player beaten: no more blows, nothing in flight, the kart rolls on */
+  calm(): void;
   /** Its objects: its rockets, its gong in hand, how far charged (0..1) */
   ammo(): { rockets: number; gong: boolean; charge: number };
 }

@@ -175,6 +175,10 @@ export class BossHudComponent {
   readonly skipIntro = output<void>();
   readonly retry = output<void>();
   readonly quit = output<void>();
+  /** The icon of the ability a boss gives (the others: the buoy) */
+  protected readonly ABILITY_ICONS: Partial<
+    Record<string, "wind" | "mountain">
+  > = { "dragon-azur": "wind", aigle: "mountain" };
 
   private readonly targets = viewChildren<ElementRef<HTMLElement>>("target");
   private readonly tagSlot = viewChild<ElementRef<HTMLElement>>("tagSlot");

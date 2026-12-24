@@ -329,4 +329,42 @@ describe("l'Aigle des cimes", () => {
     step();
     expect(foe.state).toBe("perched");
   });
+
+  it("le vent de côté s'entend une fois par souffle, à toute cadence", () => {
+    for (const frame of [STEP, 1000 / 30, 1000 / 120]) {
+      foe = new Aigle({ ...SIM_ARENA }, 0, sequence(5));
+      now = 0;
+      prey.x = SIM_ARENA.x + 60;
+      prey.y = SIM_ARENA.y;
+      prey.h = SIM_ARENA.floor;
+      toPhase(3);
+      until("nest");
+      climbUp();
+      prey.x = foe.aerie.nest.x + 12;
+      until("hurl");
+      prey.x = SIM_ARENA.x;
+      prey.h = SIM_ARENA.floor;
+      until("line");
+      prey.x = SIM_ARENA.x + 200;
+      until("nest");
+      // (il reste sur la paroi, dans le couloir du milieu)
+      const spot = wallSpot(foe.aerie.wall, 0, -5);
+      prey.x = spot.x;
+      prey.y = spot.y;
+      prey.h = foe.aerie.wall.base + 60;
+      let blown = 0;
+      let gusts = 0;
+      let last: unknown = null;
+      for (const end = now + 15_000; now < end;) {
+        now += frame;
+        blown += foe.tick(now, prey).blew ? 1 : 0;
+        if (foe.side && foe.side !== last && now >= foe.side.at) {
+          last = foe.side;
+          gusts++;
+        }
+      }
+      expect(gusts).toBeGreaterThan(2);
+      expect(blown).toBe(gusts);
+    }
+  });
 });

@@ -232,7 +232,7 @@ export class Aigle implements BossFoe {
   lane = { x: 0, y: 0, dx: 1, dy: 0, long: 1 };
   readonly stones: NestStone[] = [];
   /** Le vent de côté sur la paroi : vers u (1 ou -1), depuis quand */
-  side: { way: number; at: number } | null = null;
+  side: { way: number; at: number; blown: boolean } | null = null;
   hurtAt = -Infinity;
 
   private readonly from = { x: 0, y: 0, z: 0 };
@@ -290,10 +290,16 @@ export class Aigle implements BossFoe {
       : 1;
   }
 
-  /** Les griffes prêtées : sa dernière phase, jusqu'au bout */
+  /**
+   * Les griffes prêtées : sa dernière phase, jusqu'au bout. Soufflé hors du nid, elles
+   * ne mordent plus jusqu'au sol (le gaz gardé le raccrochait aussitôt à l'arête)
+   */
   get lendsClaws(): boolean {
-    return this.shownPhase === 3 || this.state === "dead";
+    return (this.shownPhase === 3 && !this.thrown) || this.state === "dead";
   }
+
+  /** Soufflé hors du nid, pas encore retombé */
+  thrown = false;
 
   /** Sur son aiguille (son nid est son sol) */
   get nested(): boolean {
@@ -365,6 +371,14 @@ export class Aigle implements BossFoe {
     this.prey.x = prey.x;
     this.prey.y = prey.y;
     this.prey.h = prey.h ?? this.aerie.floor;
+    if (
+      this.thrown &&
+      this.state !== "hurl" &&
+      !prey.airborne &&
+      this.prey.h < wallTop(this.aerie.wall) - 4
+    ) {
+      this.thrown = false;
+    }
     // (ou sa phase changée d'ailleurs : hubDebug.bossPhase)
     if (this.hits > 0 || this.phase !== this.shownPhase) {
       events.hurt = this.hits > 0;
@@ -833,6 +847,7 @@ export class Aigle implements BossFoe {
     }
     // (« hurl » : son souffle pousse le kart hors du nid, sans dommage)
     if (up) {
+      this.thrown = true;
       const { fx, fy } = wallAxes(wall);
       events.push = { x: -fx * HURL_PUSH, y: -fy * HURL_PUSH };
     }
@@ -898,13 +913,18 @@ export class Aigle implements BossFoe {
       this.tell("stones", now);
     }
     if (second && !this.side && now >= this.nextSide) {
-      this.side = { way: this.random() < 0.5 ? -1 : 1, at: now + SIDE_WARN };
+      this.side = {
+        way: this.random() < 0.5 ? -1 : 1,
+        at: now + SIDE_WARN,
+        blown: false,
+      };
       events.rising = true;
       this.tell("side", now);
     }
     const { side } = this;
     if (side && now >= side.at) {
-      if (now - side.at < TICK * 1.5) {
+      if (!side.blown) {
+        side.blown = true;
         events.blew = true;
       }
       const { lx, ly } = wallAxes(wall);

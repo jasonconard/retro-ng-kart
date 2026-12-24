@@ -57,7 +57,13 @@ describe("le combat sur rails du Dragon azur (hub-boss.ts)", () => {
     input = {};
   });
 
+  /** Les coups reçus (l'heure de chacun), les « SAUTE ! » entendus */
+  let strikes: number[];
+  let cues: number;
+
   function start(): { fight: HubBossFight; foe: AzureDragon } {
+    strikes = [];
+    cues = 0;
     const service = TestBed.inject(RacerService);
     const course = bossCourse(ARENA);
     const player = gridRacer(
@@ -86,7 +92,9 @@ describe("le combat sur rails du Dragon azur (hub-boss.ts)", () => {
         ground: () => 1,
         isWater: () => false,
         isRoad: () => false,
+        jumpCue: () => cues++,
         strike: (_racer, at, heavy) => {
+          strikes.push(at);
           fight.playerHit(at, heavy);
           return true;
         },
@@ -159,5 +167,42 @@ describe("le combat sur rails du Dragon azur (hub-boss.ts)", () => {
     }
     expect(fight.outcome).toBe("won");
     expect(foe.hp).toBe(0);
+  });
+
+  it("battu : le dragon se calme, plus aucun coup ni blessure derrière l'écran", () => {
+    const { fight, foe } = start();
+    run(fight, COUNTDOWN_DURATION + 3000);
+    foe.shots.push({ rail: 1, at: foe.clock, open: null, gone: false });
+    foe.returns.push({ rail: 1, share: 0.5, at: foe.clock });
+    fight.playerHp = 1;
+    fight.playerHit(now, false);
+    expect(fight.outcome).toBe("lost");
+    strikes = [];
+    cues = 0;
+    const { hp } = foe;
+    run(fight, 30_000);
+    expect(strikes).toHaveLength(0);
+    expect(cues).toBe(0);
+    expect(foe.hp).toBe(hp);
+    expect(foe.rider.falling(foe.clock)).toBe(false);
+    expect(fight.hud(now).boss!.outcome).toBe("lost");
+  });
+
+  it("en pause le gong en charge : gardé, il ne part pas tout seul au retour", () => {
+    const { fight, foe } = start();
+    run(fight, COUNTDOWN_DURATION + 100);
+    foe.gongs = 1;
+    input = { [MoveAction.object]: true };
+    run(fight, 800);
+    expect(foe.ammo().charge).toBe(1);
+    fight.pauseKeys(now);
+    fight.shift(now, 5000);
+    now += 5000;
+    const { rockets } = foe;
+    input = {};
+    run(fight, 300);
+    expect(foe.gongs).toBe(1);
+    expect(foe.rockets).toBe(rockets);
+    expect(foe.ammo().charge).toBe(0);
   });
 });

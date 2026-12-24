@@ -293,8 +293,7 @@
           @if (won.ability) {
             <div class="reward success">
               <span class="badge"
-                ><app-icon
-                  [name]="boss().id === 'dragon-azur' ? 'wind' : 'life-buoy'"
+                ><app-icon [name]="ABILITY_ICONS[boss().id] ?? 'life-buoy'"
               /></span>
               <span class="reward-kind">{{ "hud.boss.ability" | t }}</span>
               <span class="reward-value">{{ won.ability }}</span>
