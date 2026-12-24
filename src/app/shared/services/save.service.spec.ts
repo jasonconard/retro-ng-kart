@@ -16,6 +16,7 @@ import {
 import { BOSSES } from "../../engine/hub/boss/boss-catalog";
 import { IsletService } from "../../engine/hub/islets/islet.service";
 import { ABILITIES } from "../../engine/hub/progression/abilities";
+import { DeepService } from "../../engine/hub/deep/deep.service";
 
 describe("SaveService (Options › Données)", () => {
   /** The hub: anything asked of it answered by a spy; the kart on the big island */
@@ -88,6 +89,22 @@ describe("SaveService (Options › Données)", () => {
     expect(TestBed.inject(IsletService).count()).toBe(1);
     // (la sortie de la cuvette : pas de retour forcé, le prélude est fini)
     expect(hub["teleport"]).not.toHaveBeenCalled();
+  });
+
+  it("le grand fond : exporté, rechargé (l'inconnu écarté), remis à zéro", () => {
+    const deep = TestBed.inject(DeepService);
+    expect(deep.add("zones", "coraux")).toBe(true);
+    expect(deep.add("zones", "coraux")).toBe(false);
+    expect(deep.round(30)).toBeNull();
+    expect(deep.round(35)).toBe(30);
+    const file = JSON.parse(JSON.stringify(saves.snapshot()));
+    expect(file.deep).toMatchObject({ zones: ["coraux"], best: 30 });
+    file.deep.zones.push("inconnue");
+    file.deep.best = -4;
+    saves.importData(file);
+    expect(deep.found()).toMatchObject({ zones: ["coraux"], best: null });
+    saves.reset("all");
+    expect(deep.found().zones).toEqual([]);
   });
 
   it("un fichier d'avant le prélude : le prélude compté fini ; les fantômes repartent de zéro", () => {

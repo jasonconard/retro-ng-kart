@@ -1,4 +1,4 @@
-import { TEMPLE_TOP, RUIN_MODELS } from "./deep-ruins";
+import { RUIN_MODELS } from "./deep-ruins";
 import { VILLAGE_MODELS } from "./deep-village";
 import { WRECK_MODELS } from "./deep-wrecks";
 import { FOLK_MODELS } from "./deep-folk";
@@ -101,18 +101,18 @@ const BUILT: readonly Built[] = [
   ["lueur", 2792, 2704, 0, 0.7],
   ["lueur", 2890, 2816, 0, 0.7],
   // LE VILLAGE : la porte, la perle, les maisons en rond
-  ["portail", 3016, 2838, 105],
+  ["portail", 3016, 2838, 77],
   ["perle", 3130, 2862, 0],
-  ["cuisine", 3190, 2750, 235],
-  ["garage", 3218, 2900, 290],
-  ["estrade", 3130, 2975, 185],
-  ["conque", 3085, 2735, 10],
-  ["conque", 3262, 2820, 280, 1.1],
-  ["conque", 3035, 2975, 150, 0.9],
-  ["eventaille", 3018, 2750, 40, 0.9],
-  ["eventaille", 3205, 2990, 215],
-  ["eventaille", 3075, 3050, 175, 0.8],
-  ["conque", 3140, 2680, 0, 0.75],
+  ["cuisine", 3190, 2750, 332],
+  ["garage", 3218, 2900, 247],
+  ["estrade", 3130, 2975, 180],
+  ["conque", 3085, 2735, 20],
+  ["conque", 3262, 2820, 288, 1.1],
+  ["conque", 3035, 2975, 140, 0.9],
+  ["eventaille", 3018, 2750, 45, 0.9],
+  ["eventaille", 3205, 2990, 210],
+  ["eventaille", 3075, 3050, 164, 0.8],
+  ["conque", 3140, 2680, 357, 0.75],
   ["guirlande", 3090, 2800, 60],
   ["guirlande", 3185, 2820, 130],
   ["guirlande", 3060, 2945, 60],
@@ -165,6 +165,3 @@ export function addSolids(ground: DeepGround, decor: DeepDecor) {
     });
   }
 }
-
-/** L'autel du temple : son dessus, où est son coffre */
-export const ALTAR_UP = TEMPLE_TOP;

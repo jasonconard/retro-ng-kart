@@ -377,6 +377,7 @@ import {
 import { COURSE_NEEDS } from "./progression/abilities";
 import { DeepNews, HubDeep } from "./deep/hub-deep";
 import { DeepService } from "./deep/deep.service";
+import { DEEP_ENGINE, deepLoops, deepNewsSound } from "./deep/deep-sounds";
 import type { DeepGate } from "./deep/deep-layout";
 import type { ChallengeMarks } from "./challenges/challenge.service";
 import {
@@ -1724,9 +1725,13 @@ export class HubService implements HubDebugHost {
       // (le grand fond : ses matières préparées avec celles de l'île)
       this.deep =
         island.info.id === "island1"
-          ? new HubDeep(this.scene, this.deepSave, (news) =>
-              this.onDeepNews?.(news)
-            )
+          ? new HubDeep(this.scene, this.deepSave, (news) => {
+              const shot = deepNewsSound(news);
+              if (shot) {
+                this.playGame(shot.id, shot.volume, shot.rate);
+              }
+              this.onDeepNews?.(news);
+            })
           : null;
       const deepSamples = this.deep?.samples() ?? null;
       if (deepSamples) {
@@ -2210,6 +2215,9 @@ export class HubService implements HubDebugHost {
     }
     this.compileWatch.stop();
     this.running = false;
+    if (this.deep?.active) {
+      this.audio.setEngineDuck(1);
+    }
     this.deep?.dispose();
     this.deep = null;
     this.rising = false;
@@ -3739,6 +3747,7 @@ export class HubService implements HubDebugHost {
     this.waterNoise?.set(0);
     this.kartSounds.reset();
     this.racerService.cancelDrift(this.player);
+    this.audio.setEngineDuck(DEEP_ENGINE);
     this.onPad = null;
     this.padEntered.set(null);
     this.hudAt = 0;
@@ -3753,6 +3762,7 @@ export class HubService implements HubDebugHost {
     }
     const { x, y } = at ?? deep.seaSpot;
     deep.leave();
+    this.audio.setEngineDuck(1);
     this.inDeep.set(false);
     this.deepRound.set(null);
     player.x = player.prevX = x;
@@ -3925,6 +3935,8 @@ export class HubService implements HubDebugHost {
       this.audio.stopSound(SoundKey.drift);
       this.audio.updateEngine(player, performance.now(), []);
       this.audio.updateLoops(new Map());
+      const at = deep.where(player);
+      this.audio.updateAmbience(deepLoops(at.u, at.v, player.h));
     }
     this.music.hush();
     if (now - this.hudAt > 250) {

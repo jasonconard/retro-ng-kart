@@ -23,6 +23,7 @@ import {
   DEEP_ORIGIN,
   DEEP_ZONES,
   DeepChest,
+  DeepZone,
   DeepZoneId,
   PASSAGE,
   deepZone,
@@ -33,7 +34,7 @@ import {
 } from "./deep-layout";
 import { DEEP_MODELS, addSolids, builtRoom, deepBuilt } from "./deep-places";
 import { DeepDecor, deepScatter } from "./deep-scatter";
-import { lights, swimmers } from "./deep-swimmers";
+import { SWIM_PARTS, lights, swimmers } from "./deep-swimmers";
 import { DeepUniforms, deepMaterial, deepUniforms } from "./deep-uniforms";
 
 /**
@@ -93,8 +94,14 @@ function hashTone(i: number, j: number): number {
 
 /** La couleur du sable, les zones fondues l'une dans l'autre */
 function groundTone(u: number, v: number, table: Record<DeepZoneId, Rgb>): Rgb {
-  if (toLine(PASSAGE, u, v).d < 60 || trenchAt(u, v) < 0.9) {
+  const way = toLine(PASSAGE, u, v);
+  if (trenchAt(u, v) < 0.9) {
     return table.fosse;
+  }
+  if (way.d < 60 && way.t < 0.98) {
+    // (le sable du village, au bout du passage)
+    const out = Math.max(0, (way.t - 0.78) / 0.2);
+    return blend(table.fosse, table.village, out);
   }
   let r = 0;
   let g = 0;
@@ -190,6 +197,7 @@ export class DeepView {
     Material
   >;
   private readonly tiles: Tile[] = [];
+  private readonly schools: { mesh: Mesh; zone: DeepZone }[] = [];
   private readonly sea: Mesh;
   private readonly chests: { chest: DeepChest; mesh: Mesh }[] = [];
   private chestOpen: BufferGeometry | null = null;
@@ -315,13 +323,16 @@ export class DeepView {
       this.buildTile(step % TILES, Math.floor(step / TILES));
       return;
     }
-    if (step === TILES * TILES) {
-      const swim = new Mesh(swimmers(this.ground), this.materials.swim);
-      swim.frustumCulled = false;
-      this.group.add(swim);
+    const school = SWIM_PARTS[step - TILES * TILES];
+    if (school) {
+      const mesh = new Mesh(swimmers(this.ground, school), this.materials.swim);
+      // (ils nagent loin de leurs points : montrés d'après leur zone)
+      mesh.frustumCulled = false;
+      this.schools.push({ mesh, zone: deepZone(school) });
+      this.group.add(mesh);
       return;
     }
-    if (step === TILES * TILES + 1) {
+    if (step === TILES * TILES + SWIM_PARTS.length) {
       const light = new Mesh(
         lights(this.ground, this.decors),
         this.materials.light
@@ -537,6 +548,10 @@ export class DeepView {
       if (tile.small) {
         tile.small.visible = d < SMALL_FAR;
       }
+    }
+    for (const { mesh, zone } of this.schools) {
+      mesh.visible =
+        Math.hypot(zone.u - cu, zone.v - cv) < sight * 2 + zone.r + 100;
     }
     this.moveTrail(dt, kart, speed);
   }

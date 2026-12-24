@@ -33,7 +33,13 @@ import {
   vec3,
   vec4,
 } from "three/tsl";
-import { AdditiveBlending, DoubleSide } from "three/webgpu";
+import {
+  AddEquation,
+  CustomBlending,
+  DoubleSide,
+  OneFactor,
+  ZeroFactor,
+} from "three/webgpu";
 import type { Node } from "three/webgpu";
 import { OUTLINE_SILHOUETTE_ALPHA } from "../../render/outline";
 import type { DeepUniforms } from "../deep/deep-uniforms";
@@ -405,7 +411,13 @@ export function deepLight(uniforms: DeepUniforms): Material {
   const material = bareMaterial(uniforms, vertex, fragment, "hub-deep-light");
   material.transparent = true;
   material.depthWrite = false;
-  material.blending = AdditiveBlending;
+  // (ajoutée, sans toucher l'alpha : il dit à la passe des contours où tracer)
+  material.blending = CustomBlending;
+  material.blendEquation = AddEquation;
+  material.blendSrc = OneFactor;
+  material.blendDst = OneFactor;
+  material.blendSrcAlpha = ZeroFactor;
+  material.blendDstAlpha = OneFactor;
   material.side = DoubleSide;
   return material;
 }

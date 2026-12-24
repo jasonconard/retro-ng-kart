@@ -1,4 +1,11 @@
-import { DEEP_SIZE, DEEP_ZONES, deepZone, trenchAt } from "./deep-layout";
+import {
+  DEEP_SIZE,
+  DEEP_ZONES,
+  PASSAGE,
+  deepZone,
+  toLine,
+  trenchAt,
+} from "./deep-layout";
 import { DeepGround } from "./deep-ground";
 
 /**
@@ -41,10 +48,8 @@ function tone(h: number): [number, number, number] {
 function secret(u: number, v: number): boolean {
   const village = deepZone("village");
   return (
-    trenchAt(u, v) > 1.02 &&
-    u > 2430 &&
-    v > 2280 &&
-    Math.hypot(u - village.u, v - village.v) < 900
+    Math.hypot(u - village.u, v - village.v) < village.r + 130 ||
+    (trenchAt(u, v) > 1.02 && toLine(PASSAGE, u, v).d < 110)
   );
 }
 
@@ -61,7 +66,7 @@ export function deepMapPixels(
       const u = (i + 0.5) * step;
       const v = (j + 0.5) * step;
       const h = ground.floorAt(u, v);
-      const hide = h > -4 || (!village && secret(u, v) && h < -100);
+      const hide = h > -4 || (!village && secret(u, v));
       const [r, g, b] = hide ? (ROCK as [number, number, number]) : tone(h);
       // (la lumière du nord-ouest, comme la carte de l'île)
       const slope = hide

@@ -67,6 +67,14 @@ export const GAME_SOUNDS = {
   "amb-labo": 0.22,
   "amb-gala": 0.2,
   "amb-restaurant": 0.22,
+  // Le grand fond (deep/deep-sounds.ts), à valider à l'oreille
+  "fond-ambiance": 0.2,
+  "fond-fosse": 0.24,
+  "fond-bulles": 0.24,
+  "fond-plonge": 0.5,
+  "fond-sort": 0.45,
+  "fond-choc": 0.4,
+  "fond-coffre": 0.45,
 } satisfies Record<string, number | null>;
 
 export type GameSoundId = keyof typeof GAME_SOUNDS;
@@ -89,9 +97,10 @@ export function gameSound(
 /** Ceux du kart et de la course, chargés dès l'arrivée sur l'île (aucun retard) */
 export function readySounds(): string[] {
   return (Object.keys(GAME_SOUNDS) as GameSoundId[]).flatMap((id) => {
-    const sound = /^(sol|kart|course)-|^lieu-champignon/.test(id)
-      ? gameSound(id)
-      : null;
+    const sound =
+      /^(sol|kart|course)-|^lieu-champignon|^fond-(plonge|sort)/.test(id)
+        ? gameSound(id)
+        : null;
     return sound ? [sound.url] : [];
   });
 }

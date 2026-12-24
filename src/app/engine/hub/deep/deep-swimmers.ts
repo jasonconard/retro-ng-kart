@@ -161,9 +161,12 @@ const SCHOOLS: Record<
   carrefour: { count: 8, of: 14, long: 7, tones: "reef" },
 };
 
-export function swimmers(ground: DeepGround): BufferGeometry {
+/** Une géométrie par zone : sculptées l'une après l'autre, cachées de loin */
+export const SWIM_PARTS = Object.keys(SCHOOLS) as DeepZoneId[];
+
+export function swimmers(ground: DeepGround, id: DeepZoneId): BufferGeometry {
   const pack = new Pack();
-  const dice = deepRandom(400);
+  const dice = deepRandom(400 + SWIM_PARTS.indexOf(id));
   const add = (
     tris: readonly Tri[],
     home: readonly number[],
@@ -180,7 +183,7 @@ export function swimmers(ground: DeepGround): BufferGeometry {
       }
     }
   };
-  for (const id of Object.keys(SCHOOLS) as DeepZoneId[]) {
+  {
     const school = SCHOOLS[id];
     const zone = deepZone(id);
     for (let k = 0; k < school.count; k++) {
@@ -206,16 +209,19 @@ export function swimmers(ground: DeepGround): BufferGeometry {
     }
   }
   // Les grands solitaires : des raies, deux requins gris au-dessus des épaves
-  for (const [id, u, v, z, around, long] of [
-    ["raie", 1760, 1620, -110, 170, 34],
-    ["raie", 980, 1960, -90, 190, 30],
-    ["raie", 2300, 900, -120, 180, 34],
-    ["raie", 700, 2600, -75, 210, 28],
-    ["requin", 2880, 1420, -140, 220, 46],
-    ["requin", 3000, 1300, -170, 160, 38],
+  for (const [home, kind, u, v, z, around, long] of [
+    ["carrefour", "raie", 1760, 1620, -110, 170, 34],
+    ["algues", "raie", 980, 1960, -90, 190, 30],
+    ["ruines", "raie", 2300, 900, -120, 180, 34],
+    ["coraux", "raie", 700, 2600, -75, 210, 28],
+    ["epaves", "requin", 2880, 1420, -140, 220, 46],
+    ["epaves", "requin", 3000, 1300, -170, 160, 38],
   ] as const) {
+    if (home !== id) {
+      continue;
+    }
     add(
-      id === "raie"
+      kind === "raie"
         ? ray(long, rgb("#4f6f9f"))
         : fish(long, long * 0.26, rgb("#7f94a6"), rgb("#65798c")),
       [u, -v, z, dice()],
@@ -229,12 +235,7 @@ export function swimmers(ground: DeepGround): BufferGeometry {
     rgb("#a98bff"),
     rgb("#8fffc0"),
   ];
-  const jellies = (
-    count: number,
-    id: DeepZoneId,
-    low: number,
-    high: number
-  ) => {
+  const jellies = (count: number, low: number, high: number) => {
     const zone = deepZone(id);
     for (let k = 0; k < count; k++) {
       const a = dice() * 6.28;
@@ -252,8 +253,11 @@ export function swimmers(ground: DeepGround): BufferGeometry {
       );
     }
   };
-  jellies(34, "fosse", -500, -190);
-  jellies(5, "ruines", -130, -80);
+  if (id === "fosse") {
+    jellies(34, -500, -190);
+  } else if (id === "ruines") {
+    jellies(5, -130, -80);
+  }
   return pack.take();
 }
 

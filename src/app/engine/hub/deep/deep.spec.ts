@@ -223,6 +223,12 @@ describe("le grand fond", () => {
         Math.floor((x / DEEP_SIZE) * DEEP_MAP_SIZE)) *
       4;
     expect(before[at(u, v)]).not.toBe(after[at(u, v)]);
+    // (ni son contour : la même roche partout autour de lui)
+    for (let y = v - 300; y <= v + 300; y += 10) {
+      for (let x = u - 250; x <= u + 300; x += 10) {
+        expect(before[at(x, y)], `${x}, ${y}`).toBe(before[at(u, v)]);
+      }
+    }
     for (const zone of ["coraux", "fosse", "epaves"] as const) {
       const { u: x, v: y } = deepZone(zone);
       expect(before[at(x, y)]).toBe(after[at(x, y)]);
@@ -292,7 +298,6 @@ describe("la Ronde des perles", () => {
   it("se finit : l'or pour un pilote sans faute, une médaille en prenant son temps", () => {
     const fast = drive(10);
     const calm = drive(7);
-    console.log("ronde", fast, calm);
     expect(fast).not.toBeNull();
     expect(calm).not.toBeNull();
     expect(roundMedal(fast!.time)).toBe("or");

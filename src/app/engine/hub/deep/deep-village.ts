@@ -1,5 +1,5 @@
 import { DeepBuilder, P3, Rgb, blend, rgb, shade } from "./deep-builder";
-import { DeepModel, Dice, conch } from "./deep-models";
+import { DeepModel, conch } from "./deep-models";
 
 /** Coquilleville : ses maisons en coquillages, sa cuisine, son garage, sa porte (px) */
 
@@ -620,24 +620,3 @@ export const VILLAGE_MODELS = {
     ],
   },
 } satisfies Record<string, DeepModel>;
-
-/** Une perche qui signale un passage : ses fanions, sa lampe */
-export function buoyPost(b: DeepBuilder, _dice: Dice, color: Rgb) {
-  b.tube(
-    [
-      [0, 0, -4],
-      [0, 0, 30],
-    ],
-    [1.5, 1.1],
-    5,
-    WOOD,
-    false
-  );
-  b.swaying(
-    (x) => Math.max(0, x) * 0.012,
-    () => {
-      b.tri([0, 0, 29], [0, 0, 19], [13, 0, 24], color);
-    }
-  );
-  b.lit(1, () => b.ball(0, 0, 32, 2.2, 2.2, 2.6, 6, LAMP, 4));
-}

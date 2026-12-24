@@ -7,13 +7,13 @@ import {
   GATE_RADIUS,
   PASSAGE,
   deepRandom,
-  deepZone,
   deepZoneAt,
   toLine,
   toPath,
   trenchAt,
 } from "./deep-layout";
 import { DEEP_FLATS, DeepGround } from "./deep-ground";
+import { DEEP_FOLK } from "./deep-lore";
 
 /** Un décor posé : son modèle, sa place, son hasard à lui */
 export interface DeepDecor {
@@ -221,6 +221,9 @@ function reserved(u: number, v: number, zone: DeepZoneId): boolean {
       return true;
     }
   }
+  if (DEEP_FOLK.some((one) => Math.hypot(u - one.u, v - one.v) < 42)) {
+    return true;
+  }
   if (toLine(PASSAGE, u, v).d < 62) {
     return true;
   }
@@ -316,6 +319,3 @@ function beacons(ground: DeepGround): DeepDecor[] {
   }
   return out;
 }
-
-/** La profondeur moyenne d'une zone, pour ses bancs et ses rayons */
-export const zoneFloor = (id: DeepZoneId) => deepZone(id).floor;
