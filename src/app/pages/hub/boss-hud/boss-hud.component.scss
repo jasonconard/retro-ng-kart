@@ -227,6 +227,56 @@ $line: rgba(255, 255, 255, 0.2);
   }
 }
 
+// (on rails, in the radar's place: the gong in hand, its charge while the key is held)
+.gong {
+  position: absolute;
+  top: calc(var(--safe-top) + 66px);
+  right: max(16px, var(--safe-right));
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: 132px;
+  padding: 9px 11px;
+  border-radius: 12px;
+  background: rgba(20, 24, 48, 0.86);
+  outline: 2px solid $rr-gold;
+  outline-offset: -1px;
+  color: #ffffff;
+
+  b {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    color: $rr-gold;
+    font-size: 13px;
+    font-style: italic;
+    font-weight: 900;
+    letter-spacing: 0.5px;
+  }
+
+  small {
+    font-size: 11px;
+    font-weight: 700;
+  }
+
+  &.full {
+    background: rgba(122, 78, 8, 0.92);
+  }
+}
+
+.gong-bar {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.16);
+
+  i {
+    display: block;
+    height: 100%;
+    background: $rr-gold;
+  }
+}
+
 // (its top left at the serpent: the hub moves it; drawn round that point)
 .target {
   position: fixed;
@@ -885,6 +935,11 @@ $line: rgba(255, 255, 255, 0.2);
     right: max(14px, var(--safe-right));
     transform: scale(0.955);
     transform-origin: top right;
+  }
+
+  .gong {
+    top: calc(var(--safe-top) + 120px);
+    right: max(14px, var(--safe-right));
   }
 
   .gauge-slot {

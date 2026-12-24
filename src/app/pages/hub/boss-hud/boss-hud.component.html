@@ -42,49 +42,64 @@
   <app-hearts-arc [hp]="boss().playerHp" [max]="boss().playerMaxHp" />
 
   <!-- The arena's radar: its dome, the warning, the serpent, the kart -->
-  <div
-    class="radar"
-    [class.swamp]="boss().id === 'bourbeux'"
-    aria-hidden="true"
-  >
-    <i class="radar-dome"></i>
-    @if (radar().warning; as at) {
-      <i
-        class="radar-warning"
-        [style.left.px]="44 + at.x * 36"
-        [style.top.px]="44 + at.y * 36"
-      ></i>
+  @if (boss().gong; as gong) {
+    <!-- On rails (the Azure Dragon's): no radar, its gong in hand and its charge -->
+    @if (gong.ready) {
+      <div class="gong" [class.full]="gong.charge >= 1" role="status">
+        <b><app-icon name="circle-dot" /> {{ "hud.boss.gong" | t }}</b>
+        <span class="gong-bar"
+          ><i [style.width.%]="gong.charge * 100"></i
+        ></span>
+        <small>{{
+          (gong.charge >= 1 ? "hud.boss.gongLet" : "hud.boss.gongHold") | t
+        }}</small>
+      </div>
     }
-    @if (radar().serpent; as at) {
-      <i
-        class="radar-serpent"
-        [class.gold]="boss().id === 'wukong'"
-        [style.left.px]="44 + at.x * 36"
-        [style.top.px]="44 + at.y * 36"
-      ></i>
-    }
-    <!-- (Wukong's clones: marked as he is) -->
-    @for (at of radar().others; track $index) {
-      <i
-        class="radar-serpent gold"
-        [style.left.px]="44 + at.x * 36"
-        [style.top.px]="44 + at.y * 36"
-      ></i>
-    }
-    <svg
-      class="radar-you"
-      viewBox="0 0 14 16"
-      [style.left.px]="44 + radar().player.x * 36"
-      [style.top.px]="44 + radar().player.y * 36"
-      [style.transform]="
-        'translate(-50%, -50%) rotate(' +
-        (180 - radar().player.direction) +
-        'deg)'
-      "
+  } @else {
+    <div
+      class="radar"
+      [class.swamp]="boss().id === 'bourbeux'"
+      aria-hidden="true"
     >
-      <path d="M7 0l7 16-7-4-7 4z" />
-    </svg>
-  </div>
+      <i class="radar-dome"></i>
+      @if (radar().warning; as at) {
+        <i
+          class="radar-warning"
+          [style.left.px]="44 + at.x * 36"
+          [style.top.px]="44 + at.y * 36"
+        ></i>
+      }
+      @if (radar().serpent; as at) {
+        <i
+          class="radar-serpent"
+          [class.gold]="boss().id === 'wukong'"
+          [style.left.px]="44 + at.x * 36"
+          [style.top.px]="44 + at.y * 36"
+        ></i>
+      }
+      <!-- (Wukong's clones: marked as he is) -->
+      @for (at of radar().others; track $index) {
+        <i
+          class="radar-serpent gold"
+          [style.left.px]="44 + at.x * 36"
+          [style.top.px]="44 + at.y * 36"
+        ></i>
+      }
+      <svg
+        class="radar-you"
+        viewBox="0 0 14 16"
+        [style.left.px]="44 + radar().player.x * 36"
+        [style.top.px]="44 + radar().player.y * 36"
+        [style.transform]="
+          'translate(-50%, -50%) rotate(' +
+          (180 - radar().player.direction) +
+          'deg)'
+        "
+      >
+        <path d="M7 0l7 16-7-4-7 4z" />
+      </svg>
+    </div>
+  }
 
   <!-- The boss's gauge, at the bottom in the middle -->
   <div class="gauge-slot" #gaugeSlot role="status" aria-live="polite">
@@ -194,7 +209,9 @@
       </span>
     </span>
     <span class="intro-count">
-      <span class="intro-count-label">{{ "hud.boss.domeCloses" | t }}</span>
+      <span class="intro-count-label">{{
+        (boss().gong ? "hud.boss.railsOpen" : "hud.boss.domeCloses") | t
+      }}</span>
       <b>{{ hud().countdown }}</b>
     </span>
     <span class="intro-skip">
@@ -244,7 +261,10 @@
           }
           @if (won.ability) {
             <div class="reward success">
-              <span class="badge"><app-icon name="life-buoy" /></span>
+              <span class="badge"
+                ><app-icon
+                  [name]="boss().id === 'dragon-azur' ? 'wind' : 'life-buoy'"
+              /></span>
               <span class="reward-kind">{{ "hud.boss.ability" | t }}</span>
               <span class="reward-value">{{ won.ability }}</span>
             </div>

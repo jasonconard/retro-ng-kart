@@ -25,6 +25,7 @@ import { HeartsArcComponent } from "../../../shared/hearts-arc/hearts-arc.compon
 import { fightTexts } from "../../../engine/hub/boss/boss-catalog-en";
 import { BUBBLES } from "../../../engine/hub/boss/wukong";
 import { MERGE_BUBBLE, SLIME_BUBBLES } from "../../../engine/hub/boss/bourbeux";
+import { DRAGON_BUBBLES } from "../../../engine/hub/boss/azure-dragon";
 import { I18nService, TranslatePipe } from "../../../shared/i18n/i18n.service";
 import type { HudKey } from "../../../shared/i18n/areas/hud-text";
 
@@ -48,6 +49,10 @@ const BUBBLE_KEYS = new Map<string, HudKey>([
     text,
     `hud.boss.slime.${id}` as HudKey,
   ]),
+  ...Object.entries(DRAGON_BUBBLES).map(([id, text]): [string, HudKey] => [
+    text,
+    `hud.boss.rail.${id}` as HudKey,
+  ]),
 ]);
 
 /** Each boss's phases' banners' texts as they begin (the first: none) */
@@ -60,12 +65,19 @@ const PHASE_BANNERS: Readonly<Record<string, readonly (HudKey | null)[]>> = {
     "hud.boss.bourbeux.3",
     "hud.boss.bourbeux.4",
   ],
+  "dragon-azur": [
+    null,
+    "hud.boss.dragon.2",
+    "hud.boss.dragon.3",
+    "hud.boss.dragon.4",
+  ],
 };
 
 /** Each boss's phases' tags on its gauge (none: « ENRAGÉ » on the last) */
 const PHASE_TAGS: Readonly<Record<string, readonly (HudKey | null)[]>> = {
   wukong: [null, null, "hud.boss.fierce", "hud.boss.clones"],
   bourbeux: [null, null, "hud.boss.divided", "hud.boss.furious"],
+  "dragon-azur": [null, null, null, "hud.boss.onBack"],
 };
 
 /** The « Touchable » sights at most (Wukong and his two clones) */
@@ -106,6 +118,7 @@ const PICTURE_TONES: Readonly<Record<string, string>> = {
   "sand-serpent": "#5a2f3f",
   wukong: "#1d4a35",
   bourbeux: "#123f3f",
+  "dragon-azur": "#2c4f86",
   gardien: "#2b4a63",
   "prelude-range": "#2b4a63",
 };

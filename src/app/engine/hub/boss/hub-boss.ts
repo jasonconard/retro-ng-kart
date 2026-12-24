@@ -19,10 +19,14 @@ import {
   HEAVY_DAMAGE,
   HIT_DAMAGE,
 } from "./boss-catalog";
-import { BossEvents, BossFoe } from "./boss-foe";
+import { BossEvents, BossFoe, BossPrey } from "./boss-foe";
 import { SandSerpent } from "./sand-serpent";
 import { Wukong } from "./wukong";
 import { Bourbeux } from "./bourbeux";
+import { AzureDragon } from "./azure-dragon";
+import type { BossRide } from "./boss-foe";
+import type { RideInput } from "./cloud-rails";
+import { MoveAction } from "../../models/racer";
 
 /**
  * A boss fight on the island (the Sand Serpent in its desert arena, Wukong in his
@@ -75,6 +79,8 @@ export interface HubBossHud {
   playerHp: number;
   playerMaxHp: number;
   outcome: BossOutcome | null;
+  /** On rails (the Azure Dragon's): its gong in hand, how far charged (0..1); else null */
+  gong: { ready: boolean; charge: number } | null;
   /** The objects that touched it; the fight's time (ms, stopped at its end) */
   hits: number;
   time: number;
@@ -109,6 +115,8 @@ export interface HubBossHost extends HubRaceHost {
   bossEvents?(events: BossEvents, now: number): void;
   /** « SAUTE ! » begins: its sound */
   jumpCue?(): void;
+  /** The island's ground there (a fight on rails, high over it) */
+  groundAt?(x: number, y: number): number;
 }
 
 /** The boss of that id in its arena, its moves from `start` */
@@ -131,6 +139,9 @@ export function makeBossFoe(
     case "bourbeux": {
       return new Bourbeux(arena, start, random);
     }
+    case "dragon-azur": {
+      return new AzureDragon(arena, start, random);
+    }
     case "sand-serpent": {
       return new SandSerpent(
         { x: arena.x, y: arena.y, radius: arena.radius },
@@ -140,6 +151,15 @@ export function makeBossFoe(
     }
   }
 }
+
+/** (on rails the boss knows where the kart is: it carries it) */
+const RIDER: BossPrey = { x: 0, y: 0, vx: 0, vy: 0, airborne: false };
+const NO_RIDE: RideInput = {
+  left: false,
+  right: false,
+  jump: false,
+  fire: false,
+};
 
 /** A boss's arena as a race of the island: its dome, its ring, its start */
 export function bossCourse(arena: BossArena): HubRaceCourse {
@@ -170,7 +190,8 @@ export function bossCourse(arena: BossArena): HubRaceCourse {
       points: ring,
       clearance: ring.map(() => arena.radius * (1 - RING_SHARE)),
     },
-    boxes: bossBoxes(arena),
+    // (the dragon's rails: its own crates)
+    boxes: arena.id === "dragon-azur" ? [] : bossBoxes(arena),
     // (the crater arena's battle's, arena_battles.py: no music of its own yet)
     music: "assets/m4a/pixel-speedster.m4a",
     musicVolume: 0.45,
@@ -300,6 +321,10 @@ export class HubBossFight extends HubRace {
     if (this.overAt > 0 && now >= this.overAt) {
       this.shown = true;
     }
+    if (this.foe.ride) {
+      this.rideTick(this.foe.ride, now);
+      return;
+    }
     if (now < this.startTime) {
       return;
     }
@@ -381,6 +406,62 @@ export class HubBossFight extends HubRace {
       });
     }
   }
+
+  /** On rails: its keys to the boss, its blows, the kart where it carries it */
+  private rideTick(ride: BossRide, now: number) {
+    const player = this.player;
+    if (this.started(now)) {
+      if (this.outcome) {
+        ride.drive(NO_RIDE);
+      } else if (this.selfDriven) {
+        ride.drive(ride.autopilot(now));
+      } else {
+        const keys = this.bossHost.playerActions();
+        this.keys.left = !!keys[MoveAction.turn_left];
+        this.keys.right = !!keys[MoveAction.turn_right];
+        this.keys.jump = !!keys[MoveAction.jump];
+        this.keys.fire = !!keys[MoveAction.object];
+        ride.drive(this.keys);
+      }
+      const { hp } = this.foe;
+      const events = this.foe.tick(now, RIDER);
+      if (events.jump && !this.jumpCue) {
+        this.bossHost.jumpCue?.();
+      }
+      this.jumpCue = !!events.jump;
+      this.bossHost.bossEvents?.(events, now);
+      if (events.burn) {
+        this.playerHit(now, false);
+      } else if (events.rock) {
+        this.strike(now, false);
+      }
+      if (events.heal && !this.outcome) {
+        this.playerHp = Math.min(this.playerMaxHp, this.playerHp + 1);
+      }
+      if (this.foe.hp < hp) {
+        this.hits++;
+      }
+      if (this.foe.hp <= 0) {
+        this.end("won", now);
+      }
+    }
+    const pose = ride.pose(now);
+    const at = this.bossHost.groundAt?.(this.arena.x, this.arena.y) ?? 0;
+    player.x = pose.x;
+    player.y = pose.y;
+    player.h = at + pose.z;
+    player.rotation = this.arena.direction;
+    player.safeUntil = ride.safeUntil(now);
+    player.airborne = false;
+    player.speed = player.accelerationLevel = 0;
+  }
+
+  private readonly keys: RideInput = {
+    left: false,
+    right: false,
+    jump: false,
+    fire: false,
+  };
 
   /** A wave about to reach the kart: its « SAUTE ! » shown (ground-wave.ts) */
   private jumpCue = false;
@@ -500,6 +581,10 @@ export class HubBossFight extends HubRace {
     const weak = !this.outcome && foe.weak(now);
     const bubble = this.outcome ? null : foe.bubble(now);
     const jump = !this.outcome && this.jumpCue;
+    const ammo = foe.ride?.ammo() ?? null;
+    const gong = ammo
+      ? { ready: ammo.gong, charge: Math.round(ammo.charge * 10) / 10 }
+      : null;
     const key = [
       weak,
       bubble,
@@ -511,6 +596,9 @@ export class HubBossFight extends HubRace {
       outcome,
       player.power,
       player.powerUses,
+      ammo?.rockets,
+      gong?.ready,
+      gong?.charge,
       rolling,
       poisoned,
       foe.hp,
@@ -535,9 +623,10 @@ export class HubBossFight extends HubRace {
       lapTimes: [],
       notice,
       finished: outcome !== null,
-      items: this.items !== null,
-      power: player.power,
-      powerUses: player.powerUses,
+      // (on rails: its rockets shown as an object)
+      items: this.items !== null || ammo !== null,
+      power: ammo && ammo.rockets > 0 ? "missile" : player.power,
+      powerUses: ammo?.rockets ?? player.powerUses,
       powerRolling: rolling,
       poisoned,
       waiting: false,
@@ -555,6 +644,7 @@ export class HubBossFight extends HubRace {
         playerHp: this.playerHp,
         playerMaxHp: this.playerMaxHp,
         outcome,
+        gong,
         hits: this.hits,
         time: Math.max(0, (this.endedAt || now) - this.startTime),
         radar,
