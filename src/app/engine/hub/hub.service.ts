@@ -11121,7 +11121,7 @@ export class HubService implements HubDebugHost {
     kart.update(racer, this.frameDt, degToRad(rotation - 90), 0, turn, -drift, {
       ...(this.waveView ? { float: 1 } : {}),
       size: racer.size ?? 1,
-      top: this.deep?.active ? 0 : this.underWheels(racer.x, racer.y),
+      top: this.deep?.active ? undefined : this.underWheels(racer.x, racer.y),
       sail: sail ? 1 : 0,
       boost,
       drift,

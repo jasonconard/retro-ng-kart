@@ -113,7 +113,7 @@ describe("La Cité engloutie, lancée par l'île", () => {
     ...RACE_RULES,
     difficulty: Difficulty.cc200,
     opponents: 0,
-    items: false,
+    items: true,
   };
 
   it("de la plage : au fond le temps de la course, puis de retour sur la plage", async () => {
@@ -141,6 +141,14 @@ describe("La Cité engloutie, lancée par l'île", () => {
     );
     expect(player.fallStart).toBe(-1);
     expect(player.status).toBe(RacerStatus.normal);
+    // (les objets, là, à la hauteur de la route)
+    expect(race.items).toBeTruthy();
+    player.power = "rock";
+    player.powerUses = 1;
+    race.items!.use(player, race.startTime + 6100);
+    for (let t = 0; t < 60; t++) {
+      inside.tick(from + 6100 + (t * 1000) / 60);
+    }
     // (la jauge vise la route devant)
     expect(hub.diveHud()?.aim).not.toBeNull();
     hub.endRace();
