@@ -86,6 +86,7 @@ import { Driver } from "../models/driver";
 import { SoundKey } from "../models/sound";
 import { CAMERA_FOCUS, CAMERA_HEIGHT } from "../kart.constants";
 import { DROWN_SHARE, RacerService } from "../services/racer.service";
+import { ControlsKey } from "../enums/controls";
 import { ControlsService } from "../services/controls.service";
 import { ControlsType } from "../enums/controls";
 import { AudioService } from "../services/audio.service";
@@ -422,6 +423,11 @@ import { HubAloft } from "./aloft/hub-aloft";
 import { AloftService } from "./aloft/aloft.service";
 import { aloftWall } from "./aloft/aloft-places";
 import { KartClimb } from "./progression/kart-climb";
+import {
+  KartShrink,
+  type ShrinkHud,
+  shrunkHeight,
+} from "./progression/kart-shrink";
 import { ClimbView } from "./progression/climb-view";
 import { ClimbService } from "./progression/climb.service";
 import { CLIMB_WALLS } from "./progression/climb-places";
@@ -2935,6 +2941,7 @@ export class HubService implements HubDebugHost {
     const player = this.player;
     this.ticks++;
     this.tickedAt = now;
+    this.shrinkTick(player);
     this.water?.tick(1 / 60);
     if (this.terrain?.islets) {
       this.terrain.islets.time += PHYSICS_STEP;
@@ -3692,6 +3699,87 @@ export class HubService implements HubDebugHost {
     }
   }
 
+  /**
+   * Rapetisser (progression/shrink.ts). Un combat le prête : `shrinking.shrink.lend(true)`
+   * (petit tant que ça dure), puis `lend(false)`
+   */
+  readonly shrinking = new KartShrink();
+  /** Le bouton de rapetisser (null : pas acquis, ou pas ici) */
+  readonly shrinkHud = signal<ShrinkHud | null>(null);
+  private debugShrink = false;
+
+  /** `hubDebug.rapetisser()` : la capacité à l'essai ; `false` : selon la partie */
+  private readonly installShrink = addHubDebug("rapetisser", (on = true) => {
+    this.debugShrink = on !== false;
+    return this.debugShrink
+      ? "rapetisser : essai (E au clavier, X à la manette, le bouton tactile)"
+      : "rapetisser : selon la partie";
+  });
+
+  /**
+   * Rapetisser quand on veut : la capacité gagnée, en balade, les roues au sol (ni défi,
+   * ni voile, ni paroi, ni grand fond) ; en course, seulement si son tracé la prête
+   */
+  private mayShrink(): boolean {
+    const { player } = this;
+    if (this.race) {
+      return this.abilities.set.lent.has("rapetisser");
+    }
+    return (
+      (this.debugShrink || this.abilities.has("rapetisser")) &&
+      this.challengeMarks === null &&
+      !this.deep?.active &&
+      !this.kartClimb.on &&
+      !this.shoreCarry &&
+      player.glideVz === null &&
+      player.fallStart < 0 &&
+      !this.features?.flying(player)
+    );
+  }
+
+  private shrinkTick(player: Racer) {
+    const may = this.mayShrink();
+    const event = this.shrinking.tick(player, {
+      held: this.controls.isDown(ControlsKey.shrink),
+      may,
+    });
+    switch (event) {
+      case "shrink": {
+        this.playGame("kart-voile-replie", 1.3, 1.5);
+
+        break;
+      }
+      case "grow": {
+        this.playGame("kart-voile", 1.1, 1.3);
+
+        break;
+      }
+      case "waits": {
+        this.notices.push({
+          kind: "hint",
+          eyebrow: this.i18n.t("hud.shrink.eyebrow"),
+          name: this.i18n.t("hud.shrink.waits"),
+          waiting: this.i18n.t("hud.shrink.eyebrow"),
+        });
+
+        break;
+      }
+      // No default
+    }
+    if (event || this.ticks % 6 === 0) {
+      const shown = may || this.shrinking.shrink.active;
+      const hud = shown ? this.shrinking.hud() : null;
+      const last = this.shrinkHud();
+      if (
+        hud?.small !== last?.small ||
+        hud?.gauge !== last?.gauge ||
+        hud?.waiting !== last?.waiting
+      ) {
+        this.shrinkHud.set(hud);
+      }
+    }
+  }
+
   /** The claw tyres (progression/kart-climb.ts): the marked walls, the kart on them */
   private readonly kartClimb = new KartClimb();
   private debugClimb = false;
@@ -4022,6 +4110,7 @@ export class HubService implements HubDebugHost {
 
   /** Le kart vient d'arriver au fond : ce qui restait de l'île se tait */
   private enterDeep() {
+    this.shrinking.reset(this.player);
     this.inDeep.set(true);
     this.carnet.clearToasts();
     this.carnet.mirror.set(false);
@@ -4421,6 +4510,7 @@ export class HubService implements HubDebugHost {
   /** Taken elsewhere (a travel, a race, a fall): off its wall, its sail folded */
   private letGo(player: Racer | null) {
     this.foldSail(player);
+    this.shrinking.reset(player);
     this.kartClimb.reset();
     // (the Dragon's Descent on: over, nothing to tell)
     this.aloft.stop();
@@ -5516,8 +5606,11 @@ export class HubService implements HubDebugHost {
     const angle = degToRad(rotation - 90);
     const cos = Math.cos(angle);
     const sin = Math.sin(angle);
-    obj.position.x = x - PLAYER_SPRITE_BACK * cos;
-    obj.position.y = -y - PLAYER_SPRITE_BACK * sin;
+    // (rapetissé : tout ce qui se mesure au kart le suit, caméra comprise)
+    const size = this.shrinking.frame(alpha);
+    const spriteBack = PLAYER_SPRITE_BACK * size;
+    obj.position.x = x - spriteBack * cos;
+    obj.position.y = -y - spriteBack * sin;
     const fall = this.racerService.getFallView(
       player,
       now,
@@ -5528,7 +5621,7 @@ export class HubService implements HubDebugHost {
       ? terrain.heightAt(x, y)
       : player.prevH + (player.h - player.prevH) * alpha;
     // (in the shallows: down to its depth, its wheels under the waterline)
-    const tall = player.design.geometry?.parameters.height ?? 0;
+    const tall = (player.design.geometry?.parameters.height ?? 0) * size;
     // (down to how deep it has sunk: deeper in the deep water, until it closes over)
     const sunk =
       player.sunk > 0.01
@@ -5586,8 +5679,8 @@ export class HubService implements HubDebugHost {
         player.safeUntil <= now ||
         Math.floor(now / 80) % 2 !== 0);
     // (the lamps at the kart's front: its foot is PLAYER_SPRITE_BACK behind the sprite)
-    const width = player.driver.stats.width;
-    const front = PLAYER_SPRITE_BACK + width * 0.5;
+    const width = player.driver.stats.width * size;
+    const front = spriteBack + width * 0.5;
     const local = this.weather?.local;
     // (the lamps at the front of the sprite as seen, across the heading; the beams
     // aimed where the sprite shows the kart turned: steering, drifting, spinning)
@@ -5709,13 +5802,14 @@ export class HubService implements HubDebugHost {
       player,
       dt,
       angle,
-      PLAYER_SPRITE_BACK,
+      spriteBack,
       this.viewTurn - steerTurn * (drifting ? 0.35 : 0.8) + (party?.spin ?? 0),
       this.lean,
       {
         drift: driftSide,
         fire: driftSide ? this.racerService.getDriftingFire(player, now) : 0,
         fx: this.driftFx,
+        size,
         flip,
         lift: party?.lift ?? 0,
         arm: party?.arm ?? 0,
@@ -5805,11 +5899,11 @@ export class HubService implements HubDebugHost {
       this.scoresShot(obj, angle, scoresMood(result.position), delta);
     } else if (mode === "first") {
       // The pilot's eyes: over the kart's foot, a touch ahead
-      const fx = obj.position.x + PLAYER_SPRITE_BACK * cos;
-      const fy = obj.position.y + PLAYER_SPRITE_BACK * sin;
+      const fx = obj.position.x + spriteBack * cos;
+      const fy = obj.position.y + spriteBack * sin;
       camera.position.set(
-        fx + EYE_AHEAD * cos * view,
-        fy + EYE_AHEAD * sin * view,
+        fx + EYE_AHEAD * size * cos * view,
+        fy + EYE_AHEAD * size * sin * view,
         obj.position.z +
           (Number.isNaN(eye) ? player.driver.stats.width * 0.9 : eye)
       );
@@ -5831,20 +5925,22 @@ export class HubService implements HubDebugHost {
         (feel ? speedFx.recoil : 0) -
         lift * 0.8;
       const lower = close ? CAMERA_HEIGHT - CLOSE_HEIGHT : 0;
-      camera.position.x = obj.position.x + behind * cos * view;
-      camera.position.y = obj.position.y + behind * sin * view;
+      const clearance = shrunkHeight(CAMERA_GROUND_CLEARANCE, size);
+      camera.position.x = obj.position.x + behind * size * cos * view;
+      camera.position.y = obj.position.y + behind * size * sin * view;
       // (never inside a marked wall's rock, the kart with its back to it)
       this.kartClimb.keepCamera({ x, y, h: ground }, camera.position);
       camera.position.z =
         Math.max(
-          this.cameraGround + player.z - lower,
+          // (player.z ne change jamais : c'est lui, à la taille du kart)
+          this.cameraGround + shrunkHeight(player.z - lower, size),
           terrain.heightToward(
             x,
             y,
             ground,
             camera.position.x,
             -camera.position.y
-          ) + CAMERA_GROUND_CLEARANCE,
+          ) + clearance,
           // (never under a wave rolling up behind the kart)
           onWaves
             ? this.rideSea(
@@ -5852,13 +5948,16 @@ export class HubService implements HubDebugHost {
                 -camera.position.y,
                 this.terrain.flood?.(camera.position.x, -camera.position.y) ||
                   -Infinity
-              ) + CAMERA_GROUND_CLEARANCE
+              ) + clearance
             : -Infinity
         ) + lift;
       target.set(
         obj.position.x + CAMERA_FOCUS * cos * view,
         obj.position.y + CAMERA_FOCUS * sin * view,
-        this.cameraGround + player.z - CAMERA_HEIGHT - lower + this.cameraPitch
+        this.cameraGround +
+          shrunkHeight(player.z - lower, size) -
+          CAMERA_HEIGHT +
+          this.cameraPitch
       );
       this.pullAtMouth(x, y, ground, delta);
     } else {
@@ -6689,6 +6788,9 @@ export class HubService implements HubDebugHost {
     }
     if (player.glideVz !== null) {
       flags |= KART_FLAGS.glide;
+    }
+    if (this.shrinking.shrink.active) {
+      flags |= KART_FLAGS.small;
     }
     // (on a marked wall: where it is on the map, the others lay it on it)
     const climbing = this.kartClimb.on;

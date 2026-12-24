@@ -1,0 +1,73 @@
+@use "../../../../styles/rr" as *;
+
+:host {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ring {
+  --ring: #{$rr-gold};
+
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, rgba(8, 18, 29, 0.92) 62%, transparent 64%),
+    conic-gradient(
+      var(--ring) calc(var(--gauge, 1) * 1turn),
+      rgba(156, 185, 209, 0.3) 0
+    );
+  color: rgba(255, 255, 255, 0.55);
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+
+  &.ready,
+  &.small {
+    color: $rr-gold;
+  }
+  &.small {
+    --ring: #35d6ff;
+  }
+  // (trop étroit pour regrandir : l'anneau entier, en rose)
+  &.waiting {
+    --ring: #ff4fa0;
+    --gauge: 1 !important;
+  }
+
+  svg {
+    width: 22px;
+    height: 22px;
+    fill: none;
+    stroke: currentcolor;
+    stroke-width: 2.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+}
+
+.key {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: $rr-text;
+  font-family: $rr-font;
+  font-size: 12px;
+  font-weight: 800;
+  text-shadow: 0 1px 3px rgba(8, 18, 29, 0.9);
+}
+
+kbd {
+  min-width: 22px;
+  padding: 2px 6px;
+  border: 1px solid rgba(156, 185, 209, 0.6);
+  border-radius: 6px;
+  background: rgba(8, 18, 29, 0.7);
+  font: inherit;
+  text-align: center;
+}

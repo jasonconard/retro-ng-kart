@@ -32,6 +32,7 @@ import { Kart3dLook } from "../kart3d/kart3d";
 import { DriftFx } from "../kart3d/drift-fx";
 import { DRIFT_BLUE_TIME, DRIFT_RED_TIME } from "../models/racer";
 import { HubKart3d, SPRITE_BACK } from "./hub-kart3d";
+import { easeSize } from "./progression/kart-shrink";
 
 /** The sprite's view turn when leaning fully (deg, as the hub draws the player's) */
 const LEAN_ANGLE = 45;
@@ -93,6 +94,8 @@ interface RemoteKart {
   shown: boolean;
   /** Its tilt on the ground as shown */
   tilt: Tilt;
+  /** Its size as shown (progression/shrink.ts) */
+  size: number;
 }
 
 function lookKey(look: KartLook): string {
@@ -345,6 +348,8 @@ export class HubRemoteKarts {
         this.slopeAt?.(at.x, at.y, at.z, at.rotation, at.flags) ?? null,
         dt * 1000
       );
+      kart.size = easeSize(kart.size, !!(at.flags & KART_FLAGS.small), dt);
+      racer.size = kart.size;
       kart.kart3d.update(
         racer,
         dt,
@@ -366,6 +371,7 @@ export class HubRemoteKarts {
           claws: (at.flags & KART_FLAGS.climb) === 0 ? 0 : 1,
           pitch: kart.tilt.pitch,
           roll: kart.tilt.roll,
+          size: kart.size,
         }
       );
       // (up a marked wall: laid on it, as the player's own)
@@ -474,17 +480,19 @@ export class HubRemoteKarts {
         continue;
       }
       const at = kart.at;
+      // (rapetissé, l'un ou l'autre : ils se frôlent de plus près)
+      const near = (BUMP_RADIUS * ((player.size ?? 1) + kart.size)) / 2;
       const dx = player.x - at.x;
       const dy = player.y - at.y;
       const distance = Math.hypot(dx, dy);
       if (
-        distance >= BUMP_RADIUS ||
+        distance >= near ||
         Math.abs(height - at.z) > BUMP_HEIGHT ||
         distance < 1e-3
       ) {
         continue;
       }
-      const overlap = (BUMP_RADIUS - distance) * BUMP_PUSH;
+      const overlap = (near - distance) * BUMP_PUSH;
       const nx = dx / distance;
       const ny = dy / distance;
       move(nx * overlap, ny * overlap);
@@ -543,6 +551,7 @@ export class HubRemoteKarts {
       kart3d: new HubKart3d(),
       driftSince: -1,
       tilt: { pitch: 0, roll: 0 },
+      size: 1,
     };
     this.paintLabel(kart);
     this.karts.set(player.id, kart);

@@ -135,6 +135,8 @@ export class ControlsService {
         return ControlsKey.obj;
       case "KeyR":
         return ControlsKey.look_back;
+      case "KeyE":
+        return ControlsKey.shrink;
     }
     return null;
   }

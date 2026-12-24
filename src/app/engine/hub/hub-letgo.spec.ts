@@ -12,7 +12,12 @@ import { MoveAction, RacerStatus, RotateDirection } from "../models/racer";
 import { Difficulty } from "../models/rules";
 import { KART_FLAGS } from "../multi/multi-protocol";
 import { AudioService } from "../services/audio.service";
+import { ControlsKey } from "../enums/controls";
+import { ControlsService } from "../services/controls.service";
+import { DriverService } from "../services/driver.service";
 import { RacerService } from "../services/racer.service";
+import { AbilityService } from "./progression/ability.service";
+import { SHRINK_PACE, SHRINK_SCALE } from "./progression/shrink";
 import type { HubAloft } from "./aloft/hub-aloft";
 import { HubService } from "./hub.service";
 import { HubRemoteKarts } from "./hub-remote-karts";
@@ -39,6 +44,8 @@ interface Inside {
   climbs(player: Racer, actions: Actions): boolean;
   startShoreCarry(player: Racer, shore: object, now: number): void;
   clearRace(): void;
+  letGo(player: Racer): void;
+  shrinkTick(player: Racer): void;
 }
 
 const kart = (o: object = {}) =>
@@ -203,9 +210,104 @@ describe("HubService : la voile et la paroi lâchées partout où il le faut", (
   });
 });
 
+describe("HubService : rapetisser", () => {
+  let inside: Inside;
+  let hub: HubService;
+  let held: boolean;
+
+  beforeEach(() => {
+    localStorage.clear();
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: AudioService,
+          useValue: { setVolumes: () => undefined, playFile: () => undefined },
+        },
+      ],
+    });
+    hub = TestBed.inject(HubService);
+    inside = hub as unknown as Inside;
+    held = false;
+    vi.spyOn(TestBed.inject(ControlsService), "isDown").mockImplementation(
+      (key) => held && key === ControlsKey.shrink
+    );
+  });
+  afterEach(() => {
+    inside.player = null;
+    inside.race = null;
+    hub.shrinking.reset(null);
+  });
+
+  const ticks = (player: Racer, count: number) => {
+    for (let k = 0; k < count; k++) {
+      inside.shrinkTick(player);
+    }
+  };
+  const press = (player: Racer) => {
+    held = true;
+    ticks(player, 1);
+    held = false;
+    ticks(player, 30);
+  };
+
+  it("la touche, une fois la capacité gagnée ; sa pointe et ses bonds suivent sa taille", () => {
+    const player = (inside.player = kart({ airborne: false }));
+    press(player);
+    expect(player.size).toBe(1);
+    expect(hub.shrinkHud()).toBeNull();
+    const drivers = TestBed.inject(DriverService);
+    const top = drivers.getCarMaxSpeed(player);
+    TestBed.inject(AbilityService).grant("rapetisser");
+    ticks(player, 6);
+    expect(hub.shrinkHud()).toEqual({ small: false, gauge: 1, waiting: false });
+    press(player);
+    expect(player.size).toBeCloseTo(SHRINK_SCALE);
+    expect(hub.shrinkHud()?.small).toBe(true);
+    expect(drivers.getCarMaxSpeed(player)).toBeCloseTo(top * SHRINK_PACE);
+  });
+
+  it("emmené ailleurs : à sa taille d'un coup, la caméra (player.z) jamais touchée", () => {
+    TestBed.inject(AbilityService).grant("rapetisser");
+    const player = (inside.player = kart({ airborne: false, z: 8 }));
+    press(player);
+    expect(player.z).toBe(8);
+    inside.letGo(player);
+    expect(player.size).toBe(1);
+    ticks(player, 5);
+    expect(player.size).toBe(1);
+    expect(player.z).toBe(8);
+  });
+
+  it("sous sa voile, il regrandit ; en course, seulement si on le lui prête", () => {
+    TestBed.inject(AbilityService).grant("rapetisser");
+    const player = (inside.player = kart({ airborne: false }));
+    press(player);
+    player.glideVz = -0.2;
+    ticks(player, 40);
+    expect(player.size).toBe(1);
+    player.glideVz = null;
+    hub.shrinking.reset(player);
+    inside.race = { racers: [] };
+    press(player);
+    expect(player.size).toBe(1);
+    // (un combat : sans touche, tant que ça dure)
+    hub.shrinking.shrink.lend(true);
+    ticks(player, 2000);
+    expect(player.size).toBeCloseTo(SHRINK_SCALE);
+    hub.shrinking.shrink.lend(false);
+    ticks(player, 40);
+    expect(player.size).toBe(1);
+  });
+});
+
 describe("le kart d'un autre joueur sous sa voile", () => {
   it("au-dessus de la mer : la voile, pas les bouées", () => {
-    const states: { float?: number; sail?: number; pitch?: number }[] = [];
+    const states: {
+      float?: number;
+      sail?: number;
+      pitch?: number;
+      size?: number;
+    }[] = [];
     let flags = 0;
     const remotes = new HubRemoteKarts(
       new Scene(),
@@ -251,18 +353,25 @@ describe("le kart d'un autre joueur sous sa voile", () => {
       bubble: new Object3D(),
       driftSince: -1,
       tilt: { pitch: 0, roll: 0 },
+      size: 1,
       at: {},
       kart3d: { update: (...all: unknown[]) => states.push(all[6] as object) },
     });
     const camera = new PerspectiveCamera();
     camera.position.set(9000, 0, 0);
-    for (flags of [0, KART_FLAGS.glide]) {
-      remotes.render(16, 0, camera, new Color(), 0, false);
+    let now = 0;
+    for (flags of [0, KART_FLAGS.glide, KART_FLAGS.small]) {
+      now += 16;
+      remotes.render(now, 0, camera, new Color(), 0, false);
     }
     expect(states).toMatchObject([
       { float: 1, sail: 0 },
-      { float: 0, sail: 1 },
+      { float: 0, sail: 1, size: 1 },
+      { sail: 0 },
     ]);
+    // (rapetissé : sa taille rattrapée en douceur)
+    expect(states[2].size).toBeLessThan(1);
+    expect(states[2].size).toBeGreaterThan(SHRINK_SCALE);
     // (le nez levé dans la montée, puis il revient à plat)
     expect(states[0].pitch).toBeGreaterThan(0);
     expect(states[1].pitch).toBeLessThanOrEqual(states[0].pitch!);

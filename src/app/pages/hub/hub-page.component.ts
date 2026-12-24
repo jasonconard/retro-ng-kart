@@ -37,6 +37,7 @@ import { ARENAS, CIRCUITS } from "../../menu/catalog";
 import { HubMinimapComponent } from "./hub-minimap.component";
 import { DeepHudComponent } from "./deep/deep-hud.component";
 import { AloftHudComponent } from "./aloft/aloft-hud.component";
+import { ShrinkButtonComponent } from "./shrink/shrink-button.component";
 import { DeepNewsService } from "../../engine/hub/deep/deep-news.service";
 import { HubMapService } from "./hub-map/hub-map.service";
 import { AppVisibilityService } from "../../shared/services/app-visibility.service";
@@ -120,9 +121,15 @@ const VIEW_LABEL_TIME = 1400;
 const BUTTON_SCALE = { small: 0.85, normal: 1, large: 1.25 } as const;
 /**
  * The touch buttons' row (px, before its scale; the stylesheet's sizes): FREIN and
- * SAUT with their gap, a race's object, an online party's emotes, each with its gap
+ * SAUT with their gap, a race's object, an online party's emotes, the shrinking once
+ * won, each with its gap
  */
-export const TOUCH_ROW = { base: 64 + 12 + 84, item: 64 + 12, emote: 48 + 12 };
+export const TOUCH_ROW = {
+  base: 64 + 12 + 84,
+  item: 64 + 12,
+  emote: 48 + 12,
+  shrink: 48 + 12,
+};
 
 /**
  * The hub: the island, driven freely. A small HUD (the island, the biome, the nearby
@@ -170,6 +177,7 @@ const ENGINE_TEXTS: Record<string, TextKey> = {
     HubMinimapComponent,
     DeepHudComponent,
     AloftHudComponent,
+    ShrinkButtonComponent,
     HubPauseComponent,
     RacePauseComponent,
     PilotTagsComponent,
@@ -275,7 +283,8 @@ export class HubPageComponent implements OnDestroy {
     () =>
       TOUCH_ROW.base +
       (this.hub.raceHud()?.items ? TOUCH_ROW.item : 0) +
-      (this.canEmote() ? TOUCH_ROW.emote : 0)
+      (this.canEmote() ? TOUCH_ROW.emote : 0) +
+      (this.hub.shrinkHud() ? TOUCH_ROW.shrink : 0)
   );
   /** The site near the kart, shown under the HUD's row (none in a race) */
   readonly freeSite = computed(() =>

@@ -160,6 +160,14 @@ $top-radius: 12px;
   bottom: max(12px, var(--safe-bottom));
 }
 
+// (rapetisser, au clavier ou à la manette : à côté du compteur)
+.shrink-key {
+  position: absolute;
+  z-index: 20;
+  left: calc(max(20px, var(--safe-left)) + 172px);
+  bottom: max(24px, var(--safe-bottom));
+}
+
 .site {
   top: auto;
   bottom: max(28px, var(--safe-bottom));

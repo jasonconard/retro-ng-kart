@@ -180,6 +180,8 @@ export const FR_ISLAND = {
   "island.touch.emotes": "Émoticônes",
   "island.touch.brakeLabel": "Frein",
   "island.touch.brake": "FREIN",
+  "island.touch.shrink": "Rapetisser",
+  "island.touch.grow": "Regrandir",
   "island.touch.jumpLabel": "Saut et dérapage",
   "island.touch.jump": "SAUT",
   "island.scores.stillRacing":

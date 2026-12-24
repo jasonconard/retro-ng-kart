@@ -324,6 +324,9 @@ export const FR_HUD = {
   "hud.boss.eagle.side": "Vent de côté : braque contre lui !",
   "hud.boss.eagle.ram": "Il est là : fonce-lui dedans !",
   "hud.boss.eagle.last": "Encore une montée : c'est la dernière !",
+  "hud.shrink.eyebrow": "Rapetisser",
+  "hud.shrink.waits":
+    "Trop étroit pour regrandir ici : tu reprendras ta taille en sortant",
   "hud.climb.eyebrow": "Paroi marquée",
   "hud.climb.locked": "Il faudrait des pneus à griffes pour grimper là",
   "hud.boss.ability.notice": "Nouvelle capacité",

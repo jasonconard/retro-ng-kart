@@ -14,6 +14,7 @@ import { hubNodes } from "./hub-node-materials";
 import { Kart3d, Kart3dLook } from "../kart3d/kart3d";
 import { DriftFx } from "../kart3d/drift-fx";
 import { Racer } from "../models/racer";
+import { shrunkHeight } from "./progression/kart-shrink";
 import { ISLAND_KART_SIZE } from "../race/kart-bumps";
 
 /** The karts' lights: factors of the island's light (three's light units) */
@@ -110,6 +111,8 @@ export class HubKart3d {
   private scale = 1;
   /** The model's top over its wheels' line (px, scene; 0: no model) */
   private top = 0;
+  /** Its size as drawn (progression/shrink.ts) */
+  private size = 1;
 
   constructor() {
     this.upright.rotation.x = Math.PI / 2;
@@ -194,6 +197,8 @@ export class HubKart3d {
       /** Tilted on a wave (rad): nose up, its left side up */
       pitch?: number;
       roll?: number;
+      /** Its size (progression/shrink.ts: 1, less once shrunk) */
+      size?: number;
     } = {}
   ) {
     if (!this.kart) {
@@ -201,13 +206,16 @@ export class HubKart3d {
     }
     const cos = Math.cos(angle);
     const sin = Math.sin(angle);
+    const size = more.size ?? 1;
+    this.size = size;
     this.root.position.set(
       back * cos,
       back * sin,
-      racer.driver.stats.width * WHEEL_LINE -
+      shrunkHeight(racer.driver.stats.width * WHEEL_LINE, size) -
         racer.zBeforeJump +
         (more.lift ?? 0)
     );
+    this.root.scale.setScalar(size);
     this.root.rotation.set(0, 0, angle + Math.PI / 2 + (turn * Math.PI) / 180);
     // (round its axle: the model's width is its x)
     this.upright.rotation.x =
@@ -216,7 +224,7 @@ export class HubKart3d {
     this.kart.update(
       dt,
       {
-        speed: (Math.abs(racer.speed) * TICKS_PER_SECOND) / this.scale,
+        speed: (Math.abs(racer.speed) * TICKS_PER_SECOND) / this.scale / size,
         steer: -lean,
         boost: (more.boost ?? racer.bonus > 1) ? 1 : 0,
         drift: more.drift ?? 0,
@@ -245,9 +253,9 @@ export class HubKart3d {
       return Number.NaN;
     }
     return (
-      racer.driver.stats.width * WHEEL_LINE -
+      shrunkHeight(racer.driver.stats.width * WHEEL_LINE, this.size) -
       racer.zBeforeJump +
-      this.top * share
+      this.top * share * this.size
     );
   }
 

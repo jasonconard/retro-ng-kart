@@ -3,6 +3,7 @@ import { signal } from "@angular/core";
 import { Router, provideRouter } from "@angular/router";
 import { HubPageComponent, TOUCH_ROW } from "./hub-page.component";
 import { HubService } from "../../engine/hub/hub.service";
+import type { ShrinkHud } from "../../engine/hub/progression/kart-shrink";
 import { FOCUS_ZOOM, HubMapService } from "./hub-map/hub-map.service";
 import { Driver } from "../../engine/models/driver";
 import { DriverService } from "../../engine/services/driver.service";
@@ -18,6 +19,7 @@ import { RaceResult } from "../../engine/models/raceResult";
 import { IslandSite } from "../../engine/hub/island";
 import { HubTalkShown } from "../../engine/hub/hub-talk";
 import { of } from "rxjs";
+import { ControlsKey } from "../../engine/enums/controls";
 import { ControlsService } from "../../engine/services/controls.service";
 import { GamepadService, PAD } from "../../engine/services/gamepad.service";
 import {
@@ -80,6 +82,7 @@ class FakeHub {
   inDeep = signal(false);
   deepVeil = signal(false);
   deepRound = signal(null);
+  shrinkHud = signal<ShrinkHud | null>(null);
   aloft = { round: signal(null) };
   deepSpot = () => null;
   /** A talking character's bubble (HubService.talk): none by default */
@@ -936,6 +939,30 @@ describe("HubPageComponent: a game pad", () => {
     await fixture.whenStable();
     expect(element.querySelector(".touch-btn.item")).toBeNull();
     expect(row()).toBe(`${TOUCH_ROW.base}px`);
+  });
+
+  it("rapetisser : son bouton une fois gagné seulement, tactile ou touche affichée", async () => {
+    const button = () => element.querySelector("app-shrink-button button");
+    const cap = () => element.querySelector(".shrink-key kbd");
+    expect(element.querySelector("app-shrink-button")).toBeNull();
+    hub.shrinkHud.set({ small: false, gauge: 1, waiting: false });
+    await fixture.whenStable();
+    if (fixture.componentInstance.showTouch()) {
+      expect(button()?.getAttribute("aria-label")).toBe("Rapetisser");
+      const controls = TestBed.inject(ControlsService);
+      button()!.dispatchEvent(new Event("touchstart", { cancelable: true }));
+      expect(controls.isDown(ControlsKey.shrink)).toBe(true);
+      button()!.dispatchEvent(new Event("touchend", { cancelable: true }));
+      expect(controls.isDown(ControlsKey.shrink)).toBe(false);
+      hub.shrinkHud.set({ small: true, gauge: 0.5, waiting: false });
+      await fixture.whenStable();
+      expect(button()?.getAttribute("aria-label")).toBe("Regrandir");
+    } else {
+      expect(cap()?.textContent).toBe("E");
+    }
+    hub.shrinkHud.set(null);
+    await fixture.whenStable();
+    expect(element.querySelector("app-shrink-button")).toBeNull();
   });
 
   it("opens the pause with Start, goes back with B, resumes with Start", async () => {

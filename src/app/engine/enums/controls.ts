@@ -14,4 +14,6 @@ export enum ControlsKey {
   obj,
   /** Looks behind (the camera turns round) */
   look_back,
+  /** Rapetisse, ou regrandit (la capacité, en balade : hub/progression/shrink.ts) */
+  shrink,
 }
