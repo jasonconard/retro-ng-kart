@@ -10,14 +10,14 @@ export const GAME_SOUNDS = {
   "sol-suspendu": 0.32,
   "sol-metal": 0.24,
   "sol-gravier": 0.2,
-  "sol-paves": null,
-  "sol-herbe": null,
+  "sol-paves": 0.2,
+  "sol-herbe": 0.16,
   "sol-sable": 0.2,
   "sol-neige": 0.22,
   "sol-glace": 0.22,
   // Le kart
   "kart-mur": 0.5,
-  "kart-frotte": null,
+  "kart-frotte": 0.3,
   "kart-karts": 0.5,
   "kart-atterrit": 0.45,
   // (le plus fréquent : discret)
@@ -30,14 +30,14 @@ export const GAME_SOUNDS = {
   "kart-aimant": 0.35,
   "kart-bouee-gonfle": 0.4,
   "kart-bouee-degonfle": 0.35,
-  "kart-cale": null,
+  "kart-cale": 0.5,
   // La course
-  "course-depart": null,
-  "course-dernier-tour": null,
+  "course-depart": 0.55,
+  "course-dernier-tour": 0.5,
   "course-victoire": 0.6,
-  "course-defaite": null,
+  "course-defaite": 0.5,
   "course-public": 0.35,
-  "course-piece": null,
+  "course-piece": 0.4,
   "course-porte": 0.4,
   "course-coeur": 0.5,
   "course-ko": 0.55,
@@ -57,6 +57,16 @@ export const GAME_SOUNDS = {
   "lieu-porte": 0.45,
   "lieu-ascenseur": 0.45,
   "lieu-teleporteur": 0.4,
+  "lieu-champignon": 0.45,
+  // Lava Works
+  "lava-fonte": 0.3,
+  "lava-alarme": 0.4,
+  "lava-tapis": 0.28,
+  // (à peine : le joueur trouvait le village trop bruyant)
+  "amb-village": 0.1,
+  "amb-labo": 0.22,
+  "amb-gala": 0.2,
+  "amb-restaurant": 0.22,
 } satisfies Record<string, number | null>;
 
 export type GameSoundId = keyof typeof GAME_SOUNDS;
@@ -79,7 +89,9 @@ export function gameSound(
 /** Ceux du kart et de la course, chargés dès l'arrivée sur l'île (aucun retard) */
 export function readySounds(): string[] {
   return (Object.keys(GAME_SOUNDS) as GameSoundId[]).flatMap((id) => {
-    const sound = /^(sol|kart|course)-/.test(id) ? gameSound(id) : null;
+    const sound = /^(sol|kart|course)-|^lieu-champignon/.test(id)
+      ? gameSound(id)
+      : null;
     return sound ? [sound.url] : [];
   });
 }

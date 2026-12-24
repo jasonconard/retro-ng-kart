@@ -1,0 +1,792 @@
+[
+ {
+  "group": "La pièce, à refaire",
+  "sounds": [
+   {
+    "id": "course-piece",
+    "name": "Pièces gagnées",
+    "when": "De vraies pièces, qui montent vers l'aigu",
+    "versions": [
+     [
+      {
+       "fs": 677853,
+       "long": 0.35
+      },
+      {
+       "fs": 677853,
+       "long": 0.35,
+       "pitch": 4,
+       "delay": 0.09
+      },
+      {
+       "fs": 677853,
+       "long": 0.7,
+       "pitch": 9,
+       "delay": 0.18
+      }
+     ],
+     [
+      {
+       "fs": 547603,
+       "long": 0.3
+      },
+      {
+       "fs": 677853,
+       "long": 0.35,
+       "pitch": 2,
+       "gain": 0.7,
+       "delay": 0.08
+      },
+      {
+       "fs": 677853,
+       "long": 0.7,
+       "pitch": 7,
+       "gain": 0.8,
+       "delay": 0.17
+      }
+     ],
+     [
+      {
+       "fs": 510732,
+       "long": 0.18
+      },
+      {
+       "fs": 510732,
+       "long": 0.18,
+       "pitch": 4,
+       "delay": 0.1
+      },
+      {
+       "fs": 510732,
+       "long": 0.18,
+       "pitch": 7,
+       "delay": 0.2
+      },
+      {
+       "fs": 510732,
+       "long": 0.5,
+       "pitch": 12,
+       "delay": 0.3
+      }
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "group": "Les animaux encore muets",
+  "sounds": [
+   {
+    "id": "ani-corbeau",
+    "name": "Corbeau",
+    "when": "Un cri de temps en temps, tout près",
+    "versions": [
+     [
+      {
+       "fs": 361470,
+       "long": 0.5
+      }
+     ],
+     [
+      {
+       "fs": 813115,
+       "long": 0.7
+      }
+     ],
+     [
+      {
+       "fs": 716962,
+       "long": 1.6
+      }
+     ]
+    ]
+   },
+   {
+    "id": "ani-ecureuil",
+    "name": "Écureuil",
+    "when": "Près d'un arbre",
+    "versions": [
+     [
+      {
+       "fs": 852386,
+       "long": 1.4
+      }
+     ],
+     [
+      {
+       "fs": 753942,
+       "long": 1.4
+      }
+     ],
+     [
+      {
+       "fs": 195440,
+       "long": 1.4,
+       "fx": "highpass=f=500"
+      }
+     ]
+    ]
+   },
+   {
+    "id": "ani-hibou",
+    "name": "Hibou",
+    "when": "La nuit, en forêt",
+    "versions": [
+     [
+      {
+       "fs": 465697,
+       "long": 2.8
+      }
+     ],
+     [
+      {
+       "fs": 558396,
+       "long": 2.8
+      }
+     ],
+     [
+      {
+       "fs": 784609,
+       "long": 2.5
+      }
+     ]
+    ]
+   },
+   {
+    "id": "ani-crocodile",
+    "name": "Crocodile",
+    "when": "Dans le marais",
+    "versions": [
+     [
+      {
+       "fs": 675512,
+       "long": 2
+      }
+     ],
+     [
+      {
+       "fs": 527844,
+       "long": 2
+      }
+     ],
+     [
+      {
+       "fs": 825609,
+       "long": 2
+      }
+     ]
+    ]
+   },
+   {
+    "id": "ani-flamant",
+    "name": "Flamants roses",
+    "when": "Au bord de l'eau",
+    "versions": [
+     [
+      {
+       "fs": 852645,
+       "long": 1.5
+      }
+     ],
+     [
+      {
+       "fs": 535778,
+       "long": 1.5
+      }
+     ],
+     [
+      {
+       "fs": 785837,
+       "long": 1.5
+      }
+     ]
+    ]
+   },
+   {
+    "id": "ani-renne",
+    "name": "Rennes",
+    "when": "Dans la neige",
+    "versions": [
+     [
+      {
+       "fs": 263488,
+       "long": 2
+      }
+     ],
+     [
+      {
+       "fs": 407631,
+       "long": 2.2
+      }
+     ],
+     [
+      {
+       "fs": 696777,
+       "long": 1.5
+      }
+     ]
+    ]
+   },
+   {
+    "id": "ani-yack",
+    "name": "Yack",
+    "when": "Dans les cimes",
+    "versions": [
+     [
+      {
+       "fs": 834331,
+       "long": 1.5
+      }
+     ],
+     [
+      {
+       "fs": 700380,
+       "long": 1.8,
+       "pitch": -5
+      }
+     ],
+     [
+      {
+       "fs": 513557,
+       "long": 2,
+       "pitch": -5
+      }
+     ]
+    ]
+   },
+   {
+    "id": "ani-boeuf-musque",
+    "name": "Bœuf musqué",
+    "when": "Dans la toundra",
+    "versions": [
+     [
+      {
+       "fs": 867549,
+       "long": 1.8,
+       "pitch": -2
+      }
+     ],
+     [
+      {
+       "fs": 844327,
+       "long": 1.8,
+       "pitch": -3
+      }
+     ],
+     [
+      {
+       "fs": 768389,
+       "long": 2,
+       "pitch": -3
+      }
+     ]
+    ]
+   },
+   {
+    "id": "ani-loup",
+    "name": "Loup des neiges",
+    "when": "Au loin, surtout la nuit",
+    "versions": [
+     [
+      {
+       "fs": 753896,
+       "long": 3.5,
+       "fx": "lowpass=f=4000"
+      }
+     ],
+     [
+      {
+       "fs": 753889,
+       "long": 3.5
+      }
+     ],
+     [
+      {
+       "fs": 158780,
+       "long": 3.5
+      }
+     ]
+    ]
+   },
+   {
+    "id": "ani-aigle",
+    "name": "Aigle royal",
+    "when": "Au-dessus des montagnes",
+    "versions": [
+     [
+      {
+       "fs": 381200,
+       "long": 1.8
+      }
+     ],
+     [
+      {
+       "fs": 575524,
+       "long": 1.8
+      }
+     ],
+     [
+      {
+       "fs": 774252,
+       "long": 0.8
+      }
+     ]
+    ]
+   },
+   {
+    "id": "ani-faucon",
+    "name": "Faucon cuivré",
+    "when": "Au-dessus de la gorge",
+    "versions": [
+     [
+      {
+       "fs": 556575,
+       "long": 1.2
+      }
+     ],
+     [
+      {
+       "fs": 770032,
+       "long": 1.5
+      }
+     ],
+     [
+      {
+       "fs": 575525,
+       "long": 1.3
+      }
+     ]
+    ]
+   },
+   {
+    "id": "ani-marmotte",
+    "name": "Marmotte",
+    "when": "Elle siffle l'alerte",
+    "versions": [
+     [
+      {
+       "fs": 822939,
+       "long": 0.8
+      }
+     ],
+     [
+      {
+       "fs": 640993,
+       "long": 1.2
+      }
+     ],
+     [
+      {
+       "fs": 351664,
+       "long": 0.8
+      }
+     ]
+    ]
+   },
+   {
+    "id": "ani-panda-roux",
+    "name": "Panda roux",
+    "when": "Dans les bambous",
+    "versions": [
+     [
+      {
+       "fs": 852086,
+       "long": 1.2
+      }
+     ],
+     [
+      {
+       "fs": 808010,
+       "long": 1.3
+      }
+     ],
+     [
+      {
+       "fs": 637444,
+       "long": 1.2
+      }
+     ]
+    ]
+   },
+   {
+    "id": "ani-grue",
+    "name": "Grue du Japon",
+    "when": "Dans la bambouseraie",
+    "versions": [
+     [
+      {
+       "fs": 424141,
+       "long": 2
+      }
+     ],
+     [
+      {
+       "fs": 846522,
+       "long": 1.3
+      }
+     ],
+     [
+      {
+       "fs": 548491,
+       "long": 2
+      }
+     ]
+    ]
+   },
+   {
+    "id": "ani-lagopede",
+    "name": "Lagopède",
+    "when": "Dans la toundra",
+    "versions": [
+     [
+      {
+       "fs": 588558,
+       "long": 1.5
+      }
+     ],
+     [
+      {
+       "fs": 849580,
+       "long": 0.9
+      }
+     ],
+     [
+      {
+       "fs": 668803,
+       "long": 1,
+       "pitch": -4
+      }
+     ]
+    ]
+   },
+   {
+    "id": "ani-macareux",
+    "name": "Macareux",
+    "when": "Sur les colonnes de basalte",
+    "versions": [
+     [
+      {
+       "fs": 736424,
+       "long": 1.4
+      }
+     ],
+     [
+      {
+       "fs": 736425,
+       "long": 1.4
+      }
+     ],
+     [
+      {
+       "fs": 736425,
+       "long": 1.4,
+       "at": 8
+      }
+     ]
+    ]
+   },
+   {
+    "id": "ani-phoque",
+    "name": "Phoque",
+    "when": "Sur les rochers",
+    "versions": [
+     [
+      {
+       "fs": 503658,
+       "long": 0.7
+      }
+     ],
+     [
+      {
+       "fs": 680733,
+       "long": 0.7
+      }
+     ],
+     [
+      {
+       "fs": 437960,
+       "long": 1.4
+      }
+     ]
+    ]
+   },
+   {
+    "id": "ani-rhinopitheque",
+    "name": "Rhinopithèque doré",
+    "when": "Sur les piliers de grès",
+    "versions": [
+     [
+      {
+       "fs": 843477,
+       "long": 1
+      }
+     ],
+     [
+      {
+       "fs": 839838,
+       "long": 1.4
+      }
+     ],
+     [
+      {
+       "fs": 507445,
+       "long": 1.5
+      }
+     ]
+    ]
+   },
+   {
+    "id": "ani-robot",
+    "name": "Petit robot explorateur",
+    "when": "Dans le désert",
+    "versions": [
+     [
+      {
+       "fs": 266166,
+       "long": 1
+      }
+     ],
+     [
+      {
+       "fs": 266166,
+       "long": 1,
+       "pitch": 5
+      }
+     ],
+     [
+      {
+       "fs": 266166,
+       "long": 1.2,
+       "pitch": -4,
+       "at": 1.4
+      }
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "group": "Lava Works",
+  "sounds": [
+   {
+    "id": "lava-fonte",
+    "name": "Poches de fonte",
+    "when": "Près des coulées",
+    "loop": 6,
+    "versions": [
+     [
+      {
+       "fs": 172630,
+       "grain": 1.5
+      }
+     ],
+     [
+      {
+       "fs": 31566,
+       "grain": 1.5
+      }
+     ],
+     [
+      {
+       "fs": 675731,
+       "grain": 1.5,
+       "fx": "lowpass=f=5000"
+      }
+     ]
+    ]
+   },
+   {
+    "id": "lava-alarme",
+    "name": "Alarme : la lave monte",
+    "when": "Une fois, avant la montée",
+    "versions": [
+     [
+      {
+       "fs": 832414,
+       "long": 2.4,
+       "fx": "lowpass=f=3500"
+      }
+     ],
+     [
+      {
+       "fs": 686859,
+       "long": 2.4,
+       "fx": "lowpass=f=3500"
+      }
+     ],
+     [
+      {
+       "fs": 324275,
+       "long": 3
+      }
+     ]
+    ]
+   },
+   {
+    "id": "lava-tapis",
+    "name": "Tapis roulants",
+    "when": "Tout près",
+    "loop": 4,
+    "versions": [
+     [
+      {
+       "fs": 478247
+      }
+     ],
+     [
+      {
+       "fs": 454082,
+       "grain": 1
+      }
+     ],
+     [
+      {
+       "fs": 398676,
+       "fx": "lowpass=f=5000"
+      }
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "group": "Les autres lieux",
+  "sounds": [
+   {
+    "id": "amb-gala",
+    "name": "Gala",
+    "when": "La salle : invités et verres, discrets",
+    "loop": 10,
+    "versions": [
+     [
+      {
+       "fs": 452483,
+       "grain": 2.5,
+       "fx": "lowpass=f=2500"
+      },
+      {
+       "fs": 458408,
+       "every": 3.3,
+       "gain": 0.25
+      }
+     ],
+     [
+      {
+       "fs": 451596,
+       "grain": 2.5,
+       "fx": "lowpass=f=2200"
+      }
+     ],
+     [
+      {
+       "fs": 675177,
+       "grain": 2.5,
+       "fx": "lowpass=f=2800"
+      },
+      {
+       "fs": 458408,
+       "every": 5,
+       "gain": 0.25
+      }
+     ]
+    ]
+   },
+   {
+    "id": "amb-champignons",
+    "name": "Forêt des champignons",
+    "when": "Le fond de la forêt",
+    "loop": 8,
+    "versions": [
+     [
+      {
+       "fs": 343741,
+       "fx": "lowpass=f=4500"
+      }
+     ],
+     [
+      {
+       "fs": 830829,
+       "grain": 2
+      }
+     ],
+     [
+      {
+       "fs": 343741,
+       "gain": 0.7,
+       "fx": "lowpass=f=4500"
+      },
+      {
+       "fs": 411887,
+       "grain": 1,
+       "gain": 0.5,
+       "fx": "lowpass=f=2500"
+      }
+     ]
+    ]
+   },
+   {
+    "id": "lieu-champignon",
+    "name": "Rebond sur un champignon",
+    "when": "À chaque rebond",
+    "versions": [
+     [
+      {
+       "fs": 540788,
+       "long": 0.7
+      }
+     ],
+     [
+      {
+       "fs": 472478,
+       "long": 1
+      }
+     ],
+     [
+      {
+       "fs": 861361,
+       "long": 1
+      }
+     ]
+    ]
+   },
+   {
+    "id": "amb-restaurant",
+    "name": "Restaurant",
+    "when": "La vaisselle, sans les voix (A)",
+    "loop": 8,
+    "versions": [
+     [
+      {
+       "fs": 850570,
+       "fx": "highpass=f=900,highpass=f=900,lowpass=f=6000",
+       "clatter": true
+      }
+     ],
+     [
+      {
+       "fs": 637618,
+       "grain": 2,
+       "gain": 0.8
+      },
+      {
+       "fs": 709951,
+       "gain": 0.5,
+       "grain": 1.5
+      }
+     ],
+     [
+      {
+       "fs": 468142,
+       "gain": 0.8
+      },
+      {
+       "fs": 575514,
+       "gain": 0.5,
+       "grain": 1.5
+      }
+     ]
+    ]
+   }
+  ]
+ }
+]

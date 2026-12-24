@@ -20,6 +20,8 @@ export type AmbienceLoop =
   | "night"
   | "meadow"
   | "marsh"
+  | "town"
+  | "mushroom"
   | "ship";
 
 const NATURE = "assets/sfx/nature/";
@@ -38,6 +40,8 @@ export const AMBIENCE_URLS: Record<AmbienceLoop, string> = {
   night: NATURE + "night.mp3",
   meadow: "assets/sfx/jeu/amb-prairie.mp3",
   marsh: "assets/sfx/jeu/amb-marais.mp3",
+  town: "assets/sfx/jeu/amb-ville.mp3",
+  mushroom: "assets/sfx/jeu/amb-champignons.mp3",
   ship: "assets/sfx/jeu/amb-vaisseau.mp3",
 };
 
@@ -48,6 +52,8 @@ export const AMBIENCE_VOLUME = 0.35;
 const LOOP_GAIN: Partial<Record<AmbienceLoop, number>> = {
   waterfall: 2.2,
   meadow: 0.4,
+  town: 0.6,
+  mushroom: 0.7,
 };
 
 /**
@@ -60,7 +66,7 @@ export const BIOME_AMBIENCE: Record<
 > = {
   sea: { day: "waves", night: false },
   beach: { day: "waves", night: false },
-  city: { day: "wind", night: true },
+  city: { day: "town", night: false },
   // (a light breeze: the skylarks only pass over it, Skylarks)
   meadow: { day: "wind", night: true },
   forest: { day: "forest", night: true },
@@ -70,7 +76,7 @@ export const BIOME_AMBIENCE: Record<
   basalt: { day: "waves", night: false },
   sandstone: { day: "forest", night: true },
   taiga: { day: "forest", night: false },
-  mushroom: { day: "forest", night: true },
+  mushroom: { day: "mushroom", night: false },
   swamp: { day: "jungle", night: "marsh" },
   jungle: { day: "jungle", night: false },
   rock: { day: "wind", night: false },

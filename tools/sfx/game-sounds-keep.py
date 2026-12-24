@@ -1,6 +1,6 @@
 """
-Les bruitages gardés par le joueur (game-sounds-keep.json : « b », ou « 2b » pour la
-deuxième page) : leurs fichiers dans le jeu (src/assets/sfx/jeu/, mp3) et leurs sources au
+Les bruitages gardés par le joueur (game-sounds-keep.json : « b », « 2b » ou « 3b » pour les
+pages suivantes) : leurs fichiers dans le jeu (src/assets/sfx/jeu/, mp3) et leurs sources au
 registre (sfx-catalog.json).
 
     .venv/bin/python tools/sfx/game-sounds-keep.py
@@ -19,7 +19,7 @@ CATALOG = HERE / "sfx-catalog.json"
 def main():
     TO.mkdir(parents=True, exist_ok=True)
     pages = {}
-    for page in ("", "-2"):
+    for page in ("", "-2", "-3"):
         path = HERE / f"game-sounds{page}.json"
         register = HERE / f"out/jeu{page}/registre.json"
         if path.exists() and register.exists():
@@ -28,7 +28,7 @@ def main():
     catalog = json.loads(CATALOG.read_text())
     before = {one["id"]: one for one in catalog}
     for name, choice in KEEP.items():
-        page = "-2" if choice[0] == "2" else ""
+        page = f"-{choice[0]}" if choice[0] in "23" else ""
         letter = choice[-1]
         register, sounds = pages[page]
         one, sound = register[name]["abc".index(letter)], sounds[name]
@@ -37,8 +37,8 @@ def main():
                         "-ac", "1", "-c:a", "libmp3lame", "-q:a", "5" if loop else "4", str(TO / f"{name}.mp3")],
                        check=True)
         entry = dict(cat="jeu", id=f"jeu-{name}", name=sound["name"],
-                     text=f"(tools/sfx/game-sounds.py{' 2' if page else ''}, version {letter})",
-                     duration=one["long"], loop=loop, round=2 if page else 1, status="ok", generated=False,
+                     text=f"(tools/sfx/game-sounds.py{page.replace('-', ' ')}, version {letter})",
+                     duration=one["long"], loop=loop, round=int(page[1:] or 1), status="ok", generated=False,
                      sources=one["sources"],
                      integration=f"en jeu : assets/sfx/jeu/{name}.mp3 (choisi par le joueur le {date.today()})")
         old = before.get(entry["id"])

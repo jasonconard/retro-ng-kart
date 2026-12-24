@@ -103,9 +103,10 @@ export class KartSounds {
     if (last.airborne && !kart.airborne && last.airTicks >= LANDING_MIN) {
       const volume = Math.min(1, 0.3 + (0.7 * last.airTicks) / LANDING_FULL);
       shots.push({ id: "kart-atterrit", volume, rate });
-      if (last.trick) {
-        shots.push({ id: "kart-figure" });
-      }
+    }
+    // (dès qu'elle part, pas à l'atterrissage)
+    if (kart.trick && !last.trick) {
+      shots.push({ id: "kart-figure" });
     }
     if (kart.hearts < last.hearts) {
       shots.push({ id: "course-coeur" });

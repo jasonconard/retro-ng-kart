@@ -2,13 +2,13 @@
  * La page d'écoute des bruitages qui manquent au jeu : les versions de game-sounds.py, à
  * choisir à l'oreille, en un seul fichier à ouvrir.
  *   node tools/sfx/game-sounds.mjs    ->  tools/sfx/out/bruitages.html
- *   node tools/sfx/game-sounds.mjs 2  ->  tools/sfx/out/bruitages-2.html (à corriger, à reproposer)
+ *   node tools/sfx/game-sounds.mjs 2  ->  tools/sfx/out/bruitages-2.html (3 : la suivante)
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
-const PAGE = process.argv[2] === "2" ? "-2" : "";
+const PAGE = ["2", "3"].includes(process.argv[2]) ? `-${process.argv[2]}` : "";
 const out = root + "tools/sfx/out/";
 const register = JSON.parse(readFileSync(out + `jeu${PAGE}/registre.json`, "utf8"));
 const base64 = (file) => readFileSync(file).toString("base64");

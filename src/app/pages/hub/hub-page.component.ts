@@ -638,6 +638,12 @@ export class HubPageComponent implements OnDestroy {
   }
 
   constructor() {
+    // Des pièces gagnées sur l'île : leur bruit
+    effect(() => {
+      if (this.challenges.coinGain()) {
+        untracked(() => this.hub.playCoins());
+      }
+    });
     // A race's end: its rewards (coins, records) once, for the scores
     effect(() => {
       const result = this.hub.raceResult();
