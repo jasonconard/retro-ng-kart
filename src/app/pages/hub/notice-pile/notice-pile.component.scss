@@ -194,8 +194,8 @@
   font-size: 13px;
   font-weight: 800;
   line-height: 16px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  // (a whole sentence, a time at its end: on several lines, never cut short)
+  overflow-wrap: anywhere;
 }
 
 .gain {

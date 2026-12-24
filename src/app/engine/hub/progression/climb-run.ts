@@ -12,12 +12,15 @@ export interface ClimbRun extends TrialCourse {
   region: CarnetRegionId;
   name: string;
   nameEn: string;
-  /** Le temps (s) d'une montée propre en 100cc, sans turbo (climb-sites.spec.ts) */
+  /** Le temps (s) d'une montée propre en 100cc, sans turbo : jouée en jeu, 27,0 (climb-sites.spec.ts) */
   time: number;
 }
 
-/** Ses médailles : ce temps, tant de fois (un décroché, deux hésitations, presque rien) */
-export const CLIMB_MEDALS = [2.1, 1.5, 1.15] as const;
+/**
+ * Ses médailles : ce temps, tant de fois (plusieurs décrochés, un décroché, quelques
+ * hésitations). Un pilote distrait met de 40 à 74 s (climb-sites.spec.ts)
+ */
+export const CLIMB_MEDALS = [3.2, 2.1, 1.35] as const;
 
 /** Une porte sur un replat (repère du lieu), passée dans le sens `turn` */
 function gate(
@@ -80,7 +83,7 @@ function ermitageRun(): ClimbRun {
     finish,
     path,
     length: Math.round(length),
-    time: 41,
+    time: 27,
   };
 }
 
