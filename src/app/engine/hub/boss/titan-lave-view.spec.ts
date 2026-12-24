@@ -139,4 +139,21 @@ describe("la vue du Titan de lave", () => {
     });
     expect(top).toBeGreaterThan(130);
   });
+
+  it("sa lave garde sa couleur : orange, jamais blanchie par son éclat", async () => {
+    const models = {
+      near: await model("boss-titan-lave"),
+      far: await model("boss-titan-lave-far"),
+    };
+    const foe = new TitanLave(ARENA, 0, Math.random);
+    const lava = new Color("#ff7a20");
+    const view = new TitanLaveView(new Scene(), foe, models, () => 40, lava);
+    for (let now = 0; now < 1500; now += 50) {
+      view.render(now, null, null);
+    }
+    const shown = (view as unknown as { lava: { color: Color } }).lava.color;
+    expect(shown.b / shown.r).toBeCloseTo(lava.b / lava.r, 5);
+    expect(shown.g / shown.r).toBeCloseTo(lava.g / lava.r, 5);
+    view.dispose();
+  });
 });
