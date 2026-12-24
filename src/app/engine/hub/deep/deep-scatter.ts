@@ -149,7 +149,7 @@ export const SOWN: Partial<Record<DeepZoneId, readonly Sown[]>> = {
     { kind: "etoile", count: 14, gap: 40, size: [0.8, 1.3], slope: 0.4 },
   ],
   epaves: [
-    { kind: "roche", count: 30, gap: 50, size: [0.6, 1.6], reach: 1.15 },
+    { kind: "roche", count: 24, gap: 50, size: [0.6, 1.6], reach: 1.15 },
     {
       kind: "piton",
       count: 6,
@@ -158,9 +158,9 @@ export const SOWN: Partial<Record<DeepZoneId, readonly Sown[]>> = {
       reach: 1.2,
       clear: 70,
     },
-    { kind: "herbier", count: 60, gap: 22, size: [0.8, 1.3] },
+    { kind: "herbier", count: 44, gap: 22, size: [0.8, 1.3] },
     { kind: "ruban", count: 20, gap: 34, size: [0.8, 1.3] },
-    { kind: "rosace", count: 12, gap: 50, size: [0.8, 1.5] },
+    { kind: "rosace", count: 9, gap: 50, size: [0.8, 1.5] },
     {
       kind: "coquille",
       count: 26,

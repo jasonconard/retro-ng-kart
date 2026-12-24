@@ -1,3 +1,5 @@
+import { Mesh } from "three";
+import { DeepView } from "./deep-view";
 import { DeepBuilder, P3 } from "./deep-builder";
 import { SIGNS, signAngle } from "./deep-details";
 import { DeepGround } from "./deep-ground";
@@ -309,6 +311,32 @@ describe("trouver son chemin au grand fond", () => {
     }
   });
 
+  it("sous la voûte du passage, le saut gardé ou non, on avance toujours", () => {
+    for (const up of [true, false]) {
+      for (let k = 1; k + 1 < PASSAGE.length; k++) {
+        const [u, v] = PASSAGE[k];
+        for (const aside of [-30, 0, 30]) {
+          const roof = ground.roofAt(u, v + aside, ground.floorAt(u, v));
+          const h = roof - 9;
+          if (ground.solid(u, v + aside, h)) {
+            continue;
+          }
+          const [tu, tv] = PASSAGE[k + 1];
+          const kart = { ...body(u, v + aside, 0, 0), h };
+          kart.rotation = way(tu - u, tv - v - aside);
+          const motion = diveMotion();
+          const keys = { ...noDiveKeys(), forward: true, up };
+          let best = 0;
+          for (let tick = 0; tick < 240; tick++) {
+            diveStep(kart, motion, keys, water);
+            best = Math.max(best, Math.hypot(kart.x - u, kart.y - v - aside));
+          }
+          expect(best, `${u}, ${v + aside}, saut ${up}`).toBeGreaterThan(60);
+        }
+      }
+    }
+  });
+
   it("nulle part on ne reste coincé : avancer et sauter en tournant suffit", () => {
     const dice = deepRandom(777);
     const stuck: string[] = [];
@@ -417,4 +445,21 @@ it("chaque modèle bâti ou semé existe et se dessine", () => {
   for (const { kind } of [...built, ...sown]) {
     expect(DEEP_MODELS[kind], kind).toBeDefined();
   }
+});
+
+it("reste au poids voulu : le total des triangles et des dessins du fond", () => {
+  const view = new DeepView();
+  while (!view.ready) {
+    view.build(0);
+  }
+  let all = 0;
+  for (const one of view.group.children) {
+    const shape = (one as Mesh).geometry;
+    if (shape) {
+      all += (shape.index ?? shape.getAttribute("position")).count / 3;
+    }
+  }
+  // (453 000 avant la finition)
+  expect(all).toBeLessThan(385_000);
+  expect(view.group.children.length).toBeLessThan(290);
 });

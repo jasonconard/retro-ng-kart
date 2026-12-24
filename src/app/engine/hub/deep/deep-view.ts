@@ -66,6 +66,7 @@ const SMALL = new Set([
   "corne",
   "rosace",
   "cierge",
+  "eponge",
   "coquille",
   "vaisselle",
   "cerveau",
