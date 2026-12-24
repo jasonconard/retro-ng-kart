@@ -22,13 +22,20 @@
   <p class="intro">{{ "garage2.shop.intro" | t }}</p>
   <div class="list">
     @for (line of lines(); track line.id) {
+      @if (line.id === firstColor()) {
+        <h4>{{ "garage2.shop.colors" | t }}</h4>
+      }
       <div
         class="offer"
         [class.on]="line.id === picked()"
         [class.locked]="line.state === 'boss'"
         (click)="picked.set(line.id)"
       >
-        <app-icon class="kind" [name]="line.part.icon" />
+        @if (line.color) {
+          <span class="swatch" [style.background]="line.color"></span>
+        } @else {
+          <app-icon class="kind" [name]="line.icon" />
+        }
         <span class="text">
           <b>{{ line.name }}</b>
           <small>{{ line.description }}</small>
@@ -41,7 +48,11 @@
         <span class="deal">
           @switch (line.state) {
             @case ("owned") {
-              @if (line.taken) {
+              @if (line.color) {
+                <em class="mine"
+                  ><app-icon name="check" />{{ "garage2.shop.owned" | t }}</em
+                >
+              } @else if (line.taken) {
                 <em class="mine"
                   ><app-icon name="check" />{{ "garage2.shop.taken" | t }}</em
                 >
@@ -64,7 +75,7 @@
             }
             @default {
               <em class="price"
-                ><app-icon name="coins" />{{ number(line.part.price!) }}</em
+                ><app-icon name="coins" />{{ number(line.price) }}</em
               >
               @if (line.state === "short") {
                 <small class="missing">{{
@@ -95,8 +106,8 @@
               | t
                 : {
                     name: line.name,
-                    price: number(line.part.price!),
-                    left: number(shop.coins() - line.part.price!),
+                    price: number(line.price),
+                    left: number(shop.coins() - line.price),
                   }
           }}
         </p>

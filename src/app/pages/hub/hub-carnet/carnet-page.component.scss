@@ -742,6 +742,6 @@ $portrait: "(max-width: 760px) and (orientation: portrait)";
 }
 
 // (inside the pause: its keys at the pause's bottom)
-:host-context(app-hub-carnet.embedded) .keys {
+:host-context(app-hub-progression) .keys {
   display: none;
 }

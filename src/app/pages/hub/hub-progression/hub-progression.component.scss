@@ -1,0 +1,1253 @@
+@use "../../../../styles/rr" as *;
+
+// The pause's Progression tab: the sizes are the mockups' (design/roam-riders.pen,
+// « 15 · Progression »: desktop, tablette, pliant, paysage, portrait), one set of
+// variables per format.
+
+$tablet: "(max-width: 1720px)";
+$tall: "(max-width: 1720px) and (min-height: 860px)";
+$narrow: "(max-width: 900px)";
+$portrait: "(max-width: 760px) and (orientation: portrait)";
+$landscape: "(max-height: 520px) and (orientation: landscape)";
+
+$track: #24405c;
+$dark: #0b1826;
+
+:host {
+  // ---- the zones ----
+  --columns: 5;
+  --grid-gap: 16px;
+  --image: 158px;
+  --card-round: 16px;
+  --card-pad: 10px 14px 12px;
+  --card-gap: 8px;
+  --card-name: 19px;
+  --card-small: 13px;
+  --card-bar: 8px;
+  --counts-gap: 12px;
+  // ---- a title ----
+  --eyebrow: 13px;
+  --title: 36px;
+  --head-gap: 20px;
+  // ---- a zone ----
+  --zone-title: 36px;
+  --round: 46px;
+  --near: 42px;
+  --zone-bar: 220px;
+  --part-gap: 20px;
+  --part-title: 22px;
+  --part-count: 17px;
+  --part-note: 14px;
+  --part-icon: 20px;
+  --cards-gap: 14px;
+  --challenge-columns: 6;
+  --place-columns: 7;
+  --animal-columns: 12;
+  --kind: 42px;
+  --kind-icon: 22px;
+  --type: 11px;
+  --name: 17px;
+  --small: 13px;
+  --dot: 18px;
+  --challenge-pad: 13px;
+  --place-image: 112px;
+  --place-name: 16px;
+  --place-small: 12px;
+  --place-pad: 9px 12px;
+  --animal: 116px;
+  --picto: 52px;
+  --picto-icon: 30px;
+  --animal-name: 12.5px;
+  --animal-small: 10.5px;
+  // ---- its boss ----
+  --boss-pad: 16px;
+  --boss-gap: 24px;
+  --portrait: 204px;
+  --boss-state: 13px;
+  --boss-name: 34px;
+  --boss-text: 15px;
+  --boss-button: 48px;
+  --boss-go: 18px;
+  --boss-reward: 16px;
+
+  position: relative;
+  display: block;
+  height: 100%;
+  min-height: 0;
+  color: $rr-text;
+  font-family: $rr-font;
+
+  @media #{$tablet} {
+    --columns: 4;
+    --grid-gap: 10px 12px;
+    --image: 70px;
+    --card-round: 14px;
+    --card-pad: 7px 12px 8px;
+    --card-gap: 5px;
+    --card-name: 16px;
+    --card-small: 11px;
+    --card-bar: 6px;
+    --counts-gap: 8px;
+    --eyebrow: 11px;
+    --title: 30px;
+    --head-gap: 8px;
+    --zone-title: 28px;
+    --round: 41px;
+    --near: 37px;
+    --zone-bar: 194px;
+    --part-gap: 16px;
+    --part-title: 19px;
+    --part-count: 14px;
+    --part-note: 11px;
+    --part-icon: 17px;
+    --cards-gap: 9px 12px;
+    --challenge-columns: 3;
+    --place-columns: 4;
+    --animal-columns: 6;
+    --kind: 37px;
+    --kind-icon: 19px;
+    --type: 9.7px;
+    --name: 14.5px;
+    --small: 11.4px;
+    --dot: 16px;
+    --challenge-pad: 11.4px;
+    --place-image: 104px;
+    --place-name: 14.1px;
+    --place-small: 10.6px;
+    --place-pad: 7.9px 10.6px;
+    --animal: 104px;
+    --picto: 46px;
+    --picto-icon: 26px;
+    --animal-name: 11px;
+    --animal-small: 9.3px;
+    --boss-pad: 14px;
+    --boss-gap: 21px;
+    --portrait: 158px;
+    --boss-state: 11px;
+    --boss-name: 26px;
+    --boss-text: 13px;
+    --boss-button: 42px;
+    --boss-go: 15.8px;
+    --boss-reward: 14.1px;
+  }
+  @media #{$tall} {
+    --image: 80px;
+    --head-gap: 14px;
+  }
+  @media #{$narrow} {
+    --columns: 3;
+    --place-columns: 3;
+    --challenge-columns: 2;
+    --zone-bar: 110px;
+  }
+  @media #{$landscape} {
+    --columns: 3;
+    --grid-gap: 10px;
+    --image: 70px;
+    --card-round: 12px;
+    --card-pad: 7px 10px 8px;
+    --card-gap: 6px;
+    --card-name: 14px;
+    --card-small: 10px;
+    --eyebrow: 9px;
+    --title: 22px;
+    --head-gap: 10px;
+    --zone-title: 20px;
+    --round: 34px;
+    --near: 31px;
+    --zone-bar: 163px;
+    --part-gap: 12px;
+    --part-title: 16px;
+    --part-count: 11px;
+    --part-note: 8px;
+    --part-icon: 14px;
+    --cards-gap: 8px;
+    --challenge-columns: 3;
+    --place-columns: 4;
+    --kind: 31px;
+    --kind-icon: 16px;
+    --type: 8.1px;
+    --name: 12.2px;
+    --small: 9.6px;
+    --dot: 13px;
+    --challenge-pad: 9.6px;
+    --place-image: 74px;
+    --place-name: 11.8px;
+    --place-small: 8.9px;
+    --place-pad: 6.7px 8.9px;
+    --animal: 84px;
+    --picto: 39px;
+    --picto-icon: 22px;
+    --animal-name: 9.5px;
+    --animal-small: 8px;
+    --boss-pad: 10px 12px;
+    --boss-gap: 18px;
+    --portrait: 116px;
+    --boss-state: 9px;
+    --boss-name: 20px;
+    --boss-text: 11px;
+    --boss-button: 36px;
+    --boss-go: 13.3px;
+    --boss-reward: 11.8px;
+  }
+  @media #{$portrait} {
+    --columns: 1;
+    --grid-gap: 8px;
+    --image: 112px;
+    --card-pad: 9px 12px;
+    --card-gap: 6px;
+    --title: 24px;
+    --head-gap: 8px;
+    --zone-title: 22px;
+    --round: 37px;
+    --near: 34px;
+    --part-gap: 14px;
+    --part-title: 18px;
+    --part-count: 13px;
+    --part-icon: 16px;
+    --cards-gap: 8px;
+    --challenge-columns: 1;
+    --place-columns: 2;
+    --animal-columns: 3;
+    --kind: 34px;
+    --kind-icon: 18px;
+    --type: 8.8px;
+    --name: 15px;
+    --small: 10.4px;
+    --dot: 14px;
+    --challenge-pad: 9px 12px;
+    --place-image: 84px;
+    --place-name: 13px;
+    --place-small: 9.6px;
+    --place-pad: 7.2px 9.6px;
+    --animal: 98px;
+    --picto: 42px;
+    --picto-icon: 24px;
+    --animal-name: 10px;
+    --animal-small: 8.4px;
+    --boss-pad: 12px;
+    --boss-gap: 12px;
+    --portrait: 104px;
+    --boss-name: 21px;
+    --boss-text: 12px;
+    --boss-button: 44px;
+    --boss-go: 15px;
+    --boss-reward: 13px;
+  }
+}
+
+button {
+  padding: 0;
+  font-family: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 3px solid $rr-gold;
+    outline-offset: 2px;
+  }
+}
+
+.zones,
+.zone {
+  display: flex;
+  flex-direction: column;
+  gap: var(--head-gap);
+  height: 100%;
+  min-height: 0;
+}
+
+// (its cards' outlines whole: 6 px of room around, taken back)
+.scroll {
+  flex: 1;
+  min-height: 0;
+  margin: -6px;
+  padding: 6px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: $rr-line transparent;
+}
+
+.titles {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+
+  .eyebrow {
+    @include rr-eyebrow;
+    font-size: var(--eyebrow);
+    line-height: 1.2;
+  }
+  h2 {
+    @include rr-display(var(--title));
+    @include rr-gold-text;
+    margin: 0;
+    // (the italic's last letter whole)
+    padding-right: 0.12em;
+    overflow: hidden;
+    line-height: 1.2;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+}
+
+.spacer {
+  flex: 1;
+}
+
+.bar {
+  display: block;
+  height: var(--card-bar);
+  overflow: hidden;
+  border-radius: 6px;
+  background: $track;
+
+  i {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: $rr-gold;
+  }
+}
+
+.new {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  padding: 2px 6px;
+  border-radius: 3px 8px 3px 8px;
+  background: $rr-cyan;
+  color: $rr-ink;
+  font-size: 9px;
+  font-style: italic;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+// ---- The zones ----
+
+.zones-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+
+  @media #{$portrait} {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+}
+
+.counters {
+  display: flex;
+  flex: none;
+  gap: 10px;
+
+  @media #{$landscape}, #{$portrait} {
+    gap: 6px;
+  }
+}
+
+.counter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 40px;
+  box-sizing: border-box;
+  padding: 0 16px;
+  border: 1.5px solid $rr-line;
+  border-radius: 12px;
+  background: rgba(8, 18, 29, 0.8);
+  white-space: nowrap;
+
+  app-icon {
+    color: $rr-gold;
+    font-size: 20px;
+  }
+  &.seals app-icon {
+    color: $rr-cyan;
+  }
+  b {
+    font-size: 17px;
+    font-weight: 800;
+  }
+  small {
+    color: $rr-text-2;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  @media #{$narrow} {
+    small {
+      display: none;
+    }
+  }
+  @media #{$landscape}, #{$portrait} {
+    flex: 1;
+    gap: 6px;
+    height: 30px;
+    padding: 0 10px;
+
+    app-icon {
+      font-size: 16px;
+    }
+    b {
+      font-size: 13px;
+    }
+    small {
+      display: none;
+    }
+  }
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  gap: var(--grid-gap);
+}
+
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border: 1.5px solid $rr-line-2;
+  border-radius: 4px var(--card-round) 4px var(--card-round);
+  background: $rr-panel-grad;
+
+  .image {
+    position: relative;
+    display: block;
+    flex: none;
+    height: var(--image);
+    overflow: hidden;
+    background: #1f3f5e;
+
+    img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+  }
+  &.art .image img {
+    object-fit: contain;
+  }
+  .lines {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--card-gap);
+    min-width: 0;
+    box-sizing: border-box;
+    padding: var(--card-pad);
+  }
+  .name {
+    display: flex;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: var(--card-name);
+    font-style: italic;
+    line-height: 1.2;
+
+    b {
+      overflow: hidden;
+      font-weight: 900;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+    .percent {
+      flex: none;
+      color: $rr-gold;
+    }
+  }
+  .details {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    min-height: calc(var(--card-small) + 3px);
+    color: $rr-text-2;
+    font-size: var(--card-small);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  &.here {
+    border-color: $rr-gold;
+    // (3 px of gold, the box the same size)
+    box-shadow: inset 0 0 0 1.5px $rr-gold;
+
+    &::after {
+      position: absolute;
+      inset: 0;
+      border: 1.5px solid $rr-gold;
+      border-radius: 3px calc(var(--card-round) - 1px) 3px
+        calc(var(--card-round) - 1px);
+      content: "";
+      pointer-events: none;
+    }
+  }
+  &.done {
+    border-color: #2ba567;
+
+    .bar i {
+      background: $rr-green;
+    }
+    .name .percent {
+      color: $rr-green;
+    }
+  }
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+
+    .image img {
+      filter: grayscale(0.8);
+    }
+  }
+
+  // (upright: the picture on the left)
+  @media #{$portrait} {
+    flex-direction: row;
+    height: 70px;
+
+    .image {
+      width: var(--image);
+      height: 100%;
+    }
+  }
+}
+
+.counts {
+  display: flex;
+  gap: var(--counts-gap);
+
+  > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+  }
+}
+
+.you {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 3px 8px;
+  border-radius: 10px;
+  background: $rr-gold;
+  color: $rr-ink;
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 1.2;
+  text-transform: uppercase;
+
+  @media #{$tablet} {
+    font-size: 9px;
+  }
+}
+
+.fresh {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 10px;
+  height: 10px;
+  border: 2px solid $rr-bg;
+  border-radius: 50%;
+  background: $rr-cyan;
+}
+
+.boss-chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  color: $rr-text-3;
+  font-weight: 700;
+
+  app-icon {
+    font-size: calc(var(--card-small) + 4px);
+  }
+  &.awake {
+    color: $rr-red;
+  }
+  &.beaten {
+    color: $rr-green;
+  }
+  @media #{$tablet} {
+    .label {
+      display: none;
+    }
+  }
+}
+
+// ---- A zone: its header ----
+
+.zone-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 14px;
+
+  .titles h2 {
+    font-size: var(--zone-title);
+  }
+  .percent {
+    @include rr-display(var(--zone-title));
+    flex: none;
+    color: $rr-gold;
+    white-space: nowrap;
+  }
+  .bar {
+    flex: none;
+    width: var(--zone-bar);
+    height: 12px;
+
+    &.done i {
+      background: $rr-green;
+    }
+    @media #{$tablet} {
+      height: 11px;
+    }
+    @media #{$landscape} {
+      height: 9px;
+    }
+    @media #{$portrait} {
+      display: none;
+    }
+  }
+  @media #{$portrait} {
+    gap: 8px;
+
+    // (a long name whole, on two lines, beside the relay and the arrows)
+    .titles .long {
+      font-size: calc(var(--zone-title) * 0.75);
+      line-height: 1.05;
+      white-space: normal;
+    }
+  }
+}
+
+.round {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--round);
+  height: var(--round);
+  border: 1.5px solid $rr-line;
+  border-radius: 50%;
+  background: $dark;
+  font-size: calc(var(--round) * 0.48);
+}
+
+.near {
+  display: flex;
+  flex: none;
+  gap: 6px;
+
+  button {
+    display: grid;
+    place-items: center;
+    width: var(--near);
+    height: var(--near);
+    border: 1.5px solid $rr-line;
+    border-radius: 10px;
+    background: $dark;
+    font-size: calc(var(--near) * 0.48);
+  }
+}
+
+// (the zone's relay: open, a fast travel; shut, how far its opening is)
+.relay {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: var(--near);
+  padding: 0 12px;
+  border: 1.5px dashed $rr-line;
+  border-radius: 10px;
+  background: $dark;
+  color: $rr-text-3;
+  font-size: var(--small);
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: default;
+
+  app-icon {
+    font-size: calc(var(--near) * 0.45);
+  }
+  &.open {
+    border-style: solid;
+    border-color: $rr-cyan;
+    color: $rr-text;
+    cursor: pointer;
+
+    app-icon {
+      color: $rr-cyan;
+    }
+  }
+  @media #{$portrait} {
+    width: var(--near);
+    padding: 0;
+    justify-content: center;
+
+    span {
+      display: none;
+    }
+  }
+}
+
+.zone .scroll {
+  display: flex;
+  flex-direction: column;
+  gap: var(--part-gap);
+
+  > * {
+    flex: none;
+  }
+}
+
+// ---- Its boss ----
+
+.boss {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--portrait) minmax(0, 1fr);
+  grid-template-rows: 1fr auto auto auto 1fr;
+  grid-template-areas:
+    "portrait ."
+    "portrait text"
+    "portrait says"
+    "portrait actions"
+    "portrait .";
+  column-gap: var(--boss-gap);
+  padding: var(--boss-pad);
+  overflow: hidden;
+  border: 2px solid $rr-red;
+  border-radius: 4px 18px 4px 18px;
+  background:
+    linear-gradient(
+      90deg,
+      #1a0b16 0%,
+      rgba(26, 11, 22, 0.92) 35%,
+      rgba(26, 11, 22, 0.35) 100%
+    ),
+    var(--photo) center / cover;
+
+  &.beaten {
+    border-color: #2ba567;
+  }
+  &.asleep {
+    border-color: $rr-line-2;
+    background: $rr-panel-grad;
+  }
+
+  p {
+    grid-area: says;
+    max-width: 832px;
+    margin: 8px 0 0;
+    color: $rr-text-2;
+    font-size: var(--boss-text);
+    font-weight: 500;
+    line-height: 1.25;
+
+    @media #{$tablet} {
+      max-width: 524px;
+      margin-top: 7px;
+    }
+    @media #{$landscape} {
+      max-width: 360px;
+      margin-top: 5px;
+    }
+    @media #{$portrait} {
+      margin-top: 12px;
+    }
+  }
+
+  // (upright: its words and its buttons under its portrait)
+  @media #{$portrait} {
+    grid-template-rows: auto auto auto;
+    grid-template-areas:
+      "portrait text"
+      "says says"
+      "actions actions";
+  }
+}
+
+.portrait {
+  grid-area: portrait;
+  box-sizing: border-box;
+  width: var(--portrait);
+  height: var(--portrait);
+  overflow: hidden;
+  border: 2px solid $rr-red;
+  border-radius: 4px 14px 4px 14px;
+  background: linear-gradient(180deg, #3a1626, #6b2140);
+
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    image-rendering: pixelated;
+  }
+  .beaten & {
+    border-color: #2ba567;
+    background: linear-gradient(180deg, #12301f, #1f5a3a);
+  }
+  // (asleep: its shadow only)
+  .asleep & {
+    border-color: $rr-line-2;
+    background: linear-gradient(180deg, #13263a, #24405c);
+
+    img {
+      filter: brightness(0) opacity(0.75);
+    }
+  }
+}
+
+.boss-text {
+  grid-area: text;
+  min-width: 0;
+
+  @media #{$portrait} {
+    align-self: center;
+  }
+  h3 {
+    @include rr-display(var(--boss-name));
+    margin: 6px 0 0;
+    line-height: 1.2;
+  }
+}
+
+.boss-state {
+  display: flex;
+  align-items: center;
+  color: #ff8a94;
+  font-size: var(--boss-state);
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  line-height: 1.2;
+  text-transform: uppercase;
+  white-space: nowrap;
+
+  app-icon {
+    margin-right: 6px;
+    color: $rr-red;
+    font-size: calc(var(--boss-state) + 4px);
+  }
+  .beaten &,
+  .beaten & app-icon {
+    color: $rr-green;
+  }
+  .asleep &,
+  .asleep & app-icon {
+    color: $rr-text-2;
+  }
+}
+
+.wide {
+  @media #{$portrait} {
+    display: none;
+  }
+}
+.slim {
+  display: none;
+
+  @media #{$portrait} {
+    display: inline;
+  }
+}
+
+.boss-actions {
+  grid-area: actions;
+  display: flex;
+  gap: 12px;
+  margin-top: 12px;
+
+  @media #{$tablet} {
+    gap: 10px;
+    margin-top: 10px;
+  }
+  @media #{$portrait} {
+    gap: 8px;
+    margin-top: 12px;
+  }
+}
+
+.go {
+  @include rr-button-gold;
+  gap: 8px;
+  min-height: 0;
+  height: var(--boss-button);
+  padding: 0 1.2em;
+  border-width: 1.5px;
+  font-size: var(--boss-go);
+  white-space: nowrap;
+
+  &:disabled {
+    opacity: 0.6;
+  }
+  @media #{$portrait} {
+    flex: 1;
+  }
+}
+
+.reward {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: var(--boss-button);
+  box-sizing: border-box;
+  padding: 0 1em;
+  border: 1.5px solid rgba($rr-gold, 0.4);
+  border-radius: 4px 12px 4px 12px;
+  background: rgba(8, 18, 29, 0.8);
+  font-size: var(--boss-reward);
+  font-weight: 700;
+  white-space: nowrap;
+
+  app-icon {
+    flex: none;
+    color: $rr-gold;
+    font-size: 1.2em;
+  }
+}
+
+// ---- Its parts ----
+
+.part {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.part-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: var(--part-title);
+  font-style: italic;
+  font-weight: 900;
+  line-height: 1.2;
+
+  app-icon {
+    color: $rr-cyan;
+    font-size: var(--part-icon);
+  }
+  b {
+    color: $rr-gold;
+    font-size: var(--part-count);
+    font-style: normal;
+    font-weight: 800;
+    white-space: nowrap;
+  }
+  i {
+    flex: 1;
+    height: 1px;
+    background: $rr-line;
+  }
+  small {
+    overflow: hidden;
+    color: $rr-text-3;
+    font-size: var(--part-note);
+    font-style: normal;
+    font-weight: 600;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+
+    @media #{$portrait} {
+      display: none;
+    }
+  }
+}
+
+.note {
+  margin: 0;
+  color: $rr-text-2;
+  font-size: var(--boss-text);
+}
+
+.cards {
+  display: grid;
+  gap: var(--cards-gap);
+
+  .challenges & {
+    grid-template-columns: repeat(var(--challenge-columns), minmax(0, 1fr));
+  }
+  .places & {
+    grid-template-columns: repeat(var(--place-columns), minmax(0, 1fr));
+  }
+  .fauna & {
+    grid-template-columns: repeat(var(--animal-columns), minmax(0, 1fr));
+  }
+}
+
+.challenge,
+.place,
+.animal {
+  position: relative;
+  min-width: 0;
+  box-sizing: border-box;
+  border: 1.5px solid $rr-line-2;
+  border-radius: 4px 14px 4px 14px;
+  background: $rr-panel-grad;
+}
+
+// (desktop: the pictogram and the medals over the words; else on one line)
+.challenge {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-areas:
+    "kind dots"
+    "lines lines";
+  align-content: start;
+  align-items: center;
+  gap: 10px 9px;
+  min-height: 148px;
+  padding: var(--challenge-pad);
+
+  .kind {
+    grid-area: kind;
+    display: grid;
+    place-items: center;
+    width: var(--kind);
+    height: var(--kind);
+    box-sizing: border-box;
+    border: 1.5px solid #8b6cf0;
+    border-radius: 10px;
+    background: rgba(75, 54, 160, 0.4);
+    color: #fff;
+    font-size: var(--kind-icon);
+  }
+  .lines {
+    grid-area: lines;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+  small {
+    color: #bfa8ff;
+    font-size: var(--type);
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  b {
+    font-size: var(--name);
+    font-style: italic;
+    font-weight: 900;
+    line-height: 1.2;
+  }
+  em {
+    color: $rr-text-2;
+    font-size: var(--small);
+    font-style: normal;
+    font-weight: 600;
+  }
+  .dots {
+    grid-area: dots;
+    justify-self: end;
+  }
+
+  &.carnet {
+    border-color: #2ba567;
+
+    .kind {
+      border-color: #2ba567;
+      background: rgba(43, 165, 103, 0.25);
+    }
+    small {
+      color: $rr-green;
+    }
+  }
+
+  @media #{$tablet} {
+    grid-template-columns: auto 1fr auto;
+    grid-template-areas: "kind lines dots";
+    align-content: center;
+    min-height: 0;
+  }
+  // (narrow cards: the medals beside the kind, the name the whole width)
+  @media #{$landscape} {
+    grid-template-columns: auto 1fr;
+    grid-template-areas: "kind lines";
+    min-height: 70px;
+
+    .dots {
+      position: absolute;
+      top: var(--challenge-pad);
+      right: var(--challenge-pad);
+    }
+  }
+}
+
+.dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+
+  i {
+    width: var(--dot);
+    height: var(--dot);
+    box-sizing: border-box;
+    border: 1.5px solid $rr-line-2;
+    border-radius: 50%;
+    background: $track;
+  }
+  .m1,
+  .m2,
+  .m3 {
+    border-color: #fff;
+  }
+  .m1 {
+    background: #d08a4a;
+  }
+  .m2 {
+    background: #cbd5e0;
+  }
+  .m3 {
+    background: $rr-gold;
+  }
+  .followed {
+    color: $rr-gold;
+    font-size: var(--dot);
+  }
+}
+
+.place {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+
+  .image {
+    display: grid;
+    place-items: center;
+    height: var(--place-image);
+    overflow: hidden;
+    background: $dark;
+    color: $rr-line-2;
+    font-size: 36px;
+
+    img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    @media #{$landscape} {
+      font-size: 28px;
+    }
+  }
+  .lines {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+    padding: var(--place-pad);
+  }
+  b {
+    overflow: hidden;
+    font-size: var(--place-name);
+    font-style: italic;
+    font-weight: 900;
+    line-height: 1.2;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  em {
+    overflow: hidden;
+    color: $rr-text-3;
+    font-size: var(--place-small);
+    font-style: normal;
+    font-weight: 600;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+}
+
+.animal {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: var(--animal);
+  padding: 8px 4px;
+  border-radius: 4px 12px 4px 12px;
+  text-align: center;
+
+  .picto {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: var(--picto);
+    height: var(--picto);
+    border-radius: 50%;
+    background: #13263a;
+    font-size: var(--picto-icon);
+  }
+  app-carnet-rare-drawing {
+    flex: none;
+    width: auto;
+    height: calc(var(--picto) * 1.15);
+  }
+  b {
+    max-width: 100%;
+    overflow: hidden;
+    font-size: var(--animal-name);
+    font-weight: 700;
+    line-height: 1.2;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  em {
+    max-width: 100%;
+    overflow: hidden;
+    color: $rr-text-3;
+    font-size: var(--animal-small);
+    font-style: normal;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  &.rare {
+    border-color: $rr-gold;
+
+    em {
+      color: $rr-gold;
+    }
+  }
+}
+
+.place.unknown,
+.animal.unknown {
+  background: $dark;
+  cursor: default;
+
+  b {
+    color: $rr-text-3;
+  }
+}
+
+.animal.unknown {
+  color: $rr-line-2;
+
+  &:not(.rare) {
+    border-color: rgba($rr-line, 0.7);
+  }
+  &.rare {
+    cursor: pointer;
+  }
+}

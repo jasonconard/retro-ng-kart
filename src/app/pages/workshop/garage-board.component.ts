@@ -10,6 +10,7 @@ import {
   linkedSignal,
   output,
   signal,
+  untracked,
   viewChild,
 } from "@angular/core";
 import { Driver } from "../../engine/models/driver";
@@ -185,7 +186,8 @@ export class GarageBoardComponent {
   /** The vehicle looked at in the shop (its chosen one first), on the podium */
   readonly shopPick = linkedSignal<boolean, string>({
     source: this.shop.open,
-    computation: () => this.shopStart(),
+    // (once, as it opens: a purchase does not move it)
+    computation: () => untracked(() => this.shopStart()),
   });
   /** A window over the board (the effects, the shop): the keys are its own */
   readonly windowOpen = computed(() => this.effectsOpen() || this.shop.open());
@@ -193,18 +195,31 @@ export class GarageBoardComponent {
   readonly rowOpens = computed(
     () => this.row() === "custom" || this.row() === "shop"
   );
-  readonly podiumLook = computed(() =>
-    this.shop.open()
-      ? this.state.lookWith({ vehicle: this.shopPick() })
-      : this.state.kartLook()
+  readonly podiumLook = computed(() => {
+    if (!this.shop.open()) {
+      return this.state.kartLook();
+    }
+    // (an effects' colour: every effect lit with it, on the player's kart)
+    const color = this.pickedColor()?.color.color;
+    if (color) {
+      const lit = { on: true, color };
+      return this.state.lookWith({
+        effects: { flame: lit, neon: lit, trail: lit },
+      });
+    }
+    return this.state.lookWith({ vehicle: this.shopPick() });
+  });
+  private readonly pickedColor = computed(() =>
+    this.shop.colors().find((one) => one.color.id === this.shopPick())
   );
-  /** The podium shows a vehicle that is not the player's yet */
+  /** The podium shows a vehicle, or a colour, that is not the player's yet */
   readonly podiumLocked = computed(
     () =>
       this.shop.open() &&
-      this.shop
+      (this.shop
         .offers()
-        .some((o) => o.part.id === this.shopPick() && o.state !== "owned")
+        .some((o) => o.part.id === this.shopPick() && o.state !== "owned") ||
+        (!!this.pickedColor() && this.pickedColor()!.state !== "owned"))
   );
   readonly shopCoins = computed(() =>
     this.i18n.t("garage2.shop.balance", {
@@ -265,10 +280,12 @@ export class GarageBoardComponent {
         { key: "Échap", pad: ["B"], label: t("cancel") },
       ];
     }
-    const state = this.shop
-      .offers()
-      .find((o) => o.part.id === this.shopPick())?.state;
-    const enter = state === "owned" ? "take" : state === "buy" ? "buy" : null;
+    const color = this.pickedColor();
+    const state =
+      color?.state ??
+      this.shop.offers().find((o) => o.part.id === this.shopPick())?.state;
+    const enter =
+      state === "owned" && !color ? "take" : state === "buy" ? "buy" : null;
     return [
       { key: "↑ ↓", pad: cross, label: t("hint.pick") },
       ...(enter

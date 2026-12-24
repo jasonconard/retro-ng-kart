@@ -1,0 +1,375 @@
+@if (open(); as entry) {
+  <app-carnet-page
+    class="page"
+    [entry]="entry"
+    [siblings]="siblings()"
+    [turn]="turn()"
+    (back)="back()"
+    (step)="step($event)"
+    (goTo)="goTo($event)"
+    (showOnMap)="showOnMap.emit($event)"
+    (travelled)="travelled.emit()"
+  />
+} @else if (state(); as s) {
+  <!-- A zone: its boss, its challenges, its places, its animals, in one scroll -->
+  <section class="zone" [attr.inert]="view() === 'sheet' ? '' : null">
+    <header class="zone-head">
+      <button
+        type="button"
+        class="round"
+        data-nav
+        data-sfx="back"
+        [attr.aria-label]="'prog.allZones' | t"
+        (click)="backToZones()"
+      >
+        <app-icon name="arrow-left" />
+      </button>
+      <div class="titles">
+        <span class="eyebrow">{{ "pause.tab.progression" | t }}</span>
+        <h2 [class.long]="zoneName(zone()!).length > 9">
+          {{ zoneName(zone()!) }}
+        </h2>
+      </div>
+      <span class="spacer"></span>
+      @if (relay(); as r) {
+        <button
+          type="button"
+          class="relay"
+          data-nav
+          [class.open]="r.open"
+          [disabled]="!r.open || busy()"
+          [title]="r.title"
+          [attr.aria-label]="r.title"
+          (click)="goToRelay()"
+        >
+          <app-icon name="radio-tower" /><span>{{ r.label }}</span>
+        </button>
+      }
+      <b class="percent">{{ s.percent }} %</b>
+      <span class="bar" [class.done]="s.percent === 100"
+        ><i [style.width.%]="s.percent"></i
+      ></span>
+      <span class="near">
+        <button
+          type="button"
+          data-nav
+          [attr.aria-label]="'prog.zoneBefore' | t"
+          (click)="stepZone(-1)"
+        >
+          <app-icon name="chevron-left" />
+        </button>
+        <button
+          type="button"
+          data-nav
+          [attr.aria-label]="'prog.zoneAfter' | t"
+          (click)="stepZone(1)"
+        >
+          <app-icon name="chevron-right" />
+        </button>
+      </span>
+    </header>
+
+    <div class="scroll">
+      @if (boss(); as b) {
+        <article
+          [class]="'boss ' + b.state"
+          [style.--photo]="'url(' + b.photo + ')'"
+        >
+          <span class="portrait"
+            ><img [src]="b.image" alt="" draggable="false"
+          /></span>
+          <div class="boss-text">
+            <span class="boss-state">
+              <app-icon [name]="bossIcons[b.state]" />
+              <span class="wide">{{ "prog.boss.of" | t }} ·&nbsp;</span
+              ><span class="slim">{{ "prog.boss" | t }}&nbsp;</span
+              >{{ $any("prog.boss." + b.state) | t }}
+              @if (b.best) {
+                · {{ b.best }}
+              }
+            </span>
+            <h3>{{ b.name }}</h3>
+          </div>
+          <p>{{ b.text }}</p>
+          @if (b.state !== "asleep") {
+            <div class="boss-actions">
+              <button
+                type="button"
+                class="go"
+                data-nav
+                [disabled]="busy() || !b.arena"
+                (click)="goToBoss()"
+              >
+                <app-icon name="map-pin" />{{ "prog.go" | t }}
+                @if (b.distance) {
+                  <span class="wide">· {{ b.distance }}</span>
+                }
+              </button>
+              <span class="reward">
+                <app-icon name="gift" /><span
+                  ><span class="wide"
+                    >{{
+                      (b.state === "beaten" ? "prog.gained" : "prog.toGain")
+                        | t
+                    }}&nbsp;</span
+                  >{{ b.reward }}</span
+                >
+              </span>
+            </div>
+          }
+        </article>
+      }
+
+      <section class="part challenges">
+        <h3 class="part-title">
+          <app-icon name="flag" />{{ "prog.challenges" | t }}
+          <b>{{ s.challenges.found }} / {{ s.challenges.total }}</b>
+          <i></i>
+          <small>{{ "prog.medalsOf" | t: { ...s.medals } }}</small>
+        </h3>
+        @if (zone() === "ecole") {
+          <p class="note">{{ "ch.schoolWhere" | t }}</p>
+        }
+        @if (preludeLocked()) {
+          <p class="note">{{ "ch.preludeLocked" | t }}</p>
+        }
+        <div class="cards">
+          @for (c of list(); track c.id) {
+            <button
+              type="button"
+              class="challenge"
+              data-nav
+              [appStagger]="$index"
+              [attr.data-card]="c.id"
+              [class.carnet]="c.kind === 'carnet'"
+              (click)="openChallenge(c)"
+            >
+              <span class="kind"><app-icon [name]="texts.icon(c)" /></span>
+              <span class="lines">
+                <small>{{ texts.kindLabel(c) | t }}</small>
+                <b>{{ texts.name(c) }}</b>
+                <em>{{ texts.record(c) }}</em>
+              </span>
+              <span class="dots">
+                @if (challenges.tracked()?.id === c.id) {
+                  <app-icon class="followed" name="flag" />
+                }
+                @for (m of dots; track m) {
+                  <i
+                    [class]="challenges.medals()[c.id] >= m ? 'm' + m : ''"
+                  ></i>
+                }
+              </span>
+            </button>
+          }
+        </div>
+      </section>
+
+      @if (region()) {
+        <section class="part places">
+          <h3 class="part-title">
+            <app-icon name="map-pin" />{{ "island.carnet.places" | t }}
+            <b>{{ s.places.found }} / {{ s.places.total }}</b>
+            <i></i>
+            @if (lastPlace(); as last) {
+              <small>{{ "prog.lastPlace" | t: { name: last } }}</small>
+            }
+          </h3>
+          <div class="cards">
+            @for (entry of places(); track entry.id) {
+              <button
+                type="button"
+                class="place"
+                data-nav
+                [appStagger]="$index"
+                [attr.data-card]="entry.id"
+                [class.unknown]="!entry.found"
+                [attr.aria-disabled]="!entry.found"
+                [attr.data-sfx]="entry.found ? 'confirm' : 'none'"
+                (click)="openEntry(entry)"
+              >
+                <span class="image">
+                  @if (entry.found) {
+                    <img
+                      [src]="entry.photo ?? entry.thumb"
+                      alt=""
+                      loading="lazy"
+                      draggable="false"
+                    />
+                  } @else {
+                    <app-icon name="circle-help" />
+                  }
+                </span>
+                @if (entry.fresh) {
+                  <span class="new">{{ "island.side.new" | t }}</span>
+                }
+                <span class="lines">
+                  <b>{{ entry.found ? entry.name : "???" }}</b>
+                  @if (!entry.found) {
+                    <em>{{ placeHint(entry) }}</em>
+                  }
+                </span>
+              </button>
+            }
+          </div>
+        </section>
+
+        <section class="part fauna">
+          <h3 class="part-title">
+            <app-icon name="paw-print" />{{ "prog.fauna" | t }}
+            <b>{{ s.fauna.found }} / {{ s.fauna.total }}</b>
+            <i></i>
+            <small>{{ "prog.seenAnywhere" | t }}</small>
+          </h3>
+          <div class="cards">
+            @for (entry of fauna(); track entry.id) {
+              @let note = animalNote(entry);
+              <button
+                type="button"
+                class="animal"
+                data-nav
+                [appStagger]="$index"
+                [attr.data-card]="entry.id"
+                [class.unknown]="!entry.found"
+                [class.rare]="!!entry.rare"
+                [attr.aria-disabled]="!entry.found && !entry.rare"
+                [attr.data-sfx]="entry.found || entry.rare ? 'confirm' : 'none'"
+                (click)="openEntry(entry)"
+              >
+                @if (entry.found && entry.rare) {
+                  <app-carnet-rare-drawing [species]="entry.id" />
+                } @else {
+                  <span
+                    class="picto"
+                    [style.background]="entry.found ? entry.tint : null"
+                  >
+                    @if (entry.found) {
+                      <app-carnet-picto [picto]="entry.picto!" />
+                    } @else {
+                      <app-icon name="circle-help" />
+                    }
+                  </span>
+                }
+                @if (entry.fresh) {
+                  <span class="new">{{ "island.side.new" | t }}</span>
+                }
+                <b>{{ entry.found ? entry.name : "???" }}</b>
+                @if (note) {
+                  <em>{{ note }}</em>
+                }
+              </button>
+            }
+          </div>
+        </section>
+      }
+    </div>
+  </section>
+
+  @if (challenge() || rare()) {
+    <app-progression-sheet
+      [challenge]="challenge()"
+      [rare]="rare()"
+      (closed)="closeSheet()"
+      (travelled)="travelled.emit()"
+    />
+  }
+} @else {
+  <!-- The island: a card per zone -->
+  <section class="zones">
+    <header class="zones-head">
+      <div class="titles">
+        <span class="eyebrow">{{ "pause.tab.progression" | t }}</span>
+        <h2>{{ "prog.island" | t: { n: total().percent } }}</h2>
+      </div>
+      <div class="counters">
+        <span class="counter">
+          <app-icon name="medal" />
+          <b>{{ total().challenges.found }} / {{ total().challenges.total }}</b>
+          <small>{{ "prog.medals" | t }}</small>
+        </span>
+        <span class="counter seals" [title]="sealsLine()">
+          <app-icon name="stamp" />
+          <b>{{ number(progression.seals()) }}</b>
+          <small>{{ "prog.seals" | t }}</small>
+        </span>
+        <span class="counter">
+          <app-icon name="coins" />
+          <b>{{ number(challenges.coins()) }}</b>
+          <small>{{ "prog.coins" | t }}</small>
+        </span>
+      </div>
+    </header>
+    <div class="scroll">
+      <div class="grid">
+        @for (card of cards(); track card.id) {
+          <button
+            type="button"
+            class="card"
+            data-nav
+            [appStagger]="$index"
+            [attr.data-card]="card.id"
+            [class.here]="card.here"
+            [class.done]="card.state.percent === 100"
+            [class.art]="card.id === 'prelude' || card.id === 'ecole'"
+            [disabled]="card.locked"
+            (click)="openZone(card.id)"
+          >
+            <span class="image">
+              <img [src]="card.image" alt="" draggable="false" />
+              @if (card.here) {
+                <span class="you">{{ "prog.here" | t }}</span>
+              }
+              @if (card.fresh) {
+                <i
+                  class="fresh"
+                  role="img"
+                  [attr.aria-label]="'island.side.new' | t"
+                ></i>
+              }
+            </span>
+            <span class="lines">
+              <span class="name">
+                <b>{{ card.name }}</b>
+                <b class="percent">{{ card.state.percent }} %</b>
+              </span>
+              <span class="bar"
+                ><i [style.width.%]="card.state.percent"></i
+              ></span>
+              <span class="details">
+                @if (card.line) {
+                  <span>{{ card.line }}</span>
+                } @else {
+                  <span class="counts">
+                    <span
+                      ><app-icon name="flag" />{{
+                        card.state.challenges.found
+                      }}/{{ card.state.challenges.total }}</span
+                    >
+                    <span
+                      ><app-icon name="map-pin" />{{
+                        card.state.places.found
+                      }}/{{ card.state.places.total }}</span
+                    >
+                    <span
+                      ><app-icon name="paw-print" />{{
+                        card.state.fauna.found
+                      }}/{{ card.state.fauna.total }}</span
+                    >
+                  </span>
+                }
+                @if (card.boss && !card.locked) {
+                  <span [class]="'boss-chip ' + card.boss">
+                    <app-icon [name]="bossIcons[card.boss]" /><span
+                      class="label"
+                      >{{ $any("prog.boss." + card.boss) | t }}</span
+                    >
+                  </span>
+                }
+              </span>
+            </span>
+          </button>
+        }
+      </div>
+    </div>
+  </section>
+}

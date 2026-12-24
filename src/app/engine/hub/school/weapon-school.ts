@@ -27,7 +27,7 @@ export const WEAPON_POWER: Readonly<Record<WeaponId, PowerId>> = {
   shield: "shield",
 };
 
-/** L'ordre des filières (l'onglet Défis, les plots de départ du stand) */
+/** L'ordre des filières (le menu Progression, les plots de départ du stand) */
 export const WEAPONS: readonly WeaponId[] = [
   "missile",
   "rock",

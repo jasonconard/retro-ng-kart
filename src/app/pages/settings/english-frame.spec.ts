@@ -96,12 +96,8 @@ function frenchIn(text: string): string[] {
 class MapStub {}
 @Component({ selector: "app-map-side", template: "" })
 class MapSideStub {}
-@Component({ selector: "app-challenges-panel", template: "" })
-class ChallengesStub {}
-@Component({ selector: "app-hub-carnet", template: "" })
-class CarnetStub {
-  readonly embedded = input(false);
-}
+@Component({ selector: "app-hub-progression", template: "" })
+class ProgressionStub {}
 @Component({ selector: "app-garage-board", template: "" })
 class GarageStub {
   readonly inPause = input(false);
@@ -194,8 +190,7 @@ describe("The game in English", () => {
             OptionsPanelComponent,
             MapStub,
             MapSideStub,
-            ChallengesStub,
-            CarnetStub,
+            ProgressionStub,
             GarageStub,
             MultiStub,
           ],

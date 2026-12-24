@@ -65,7 +65,7 @@ export const HAMLET_FOLK: readonly VillageFolk[] = [
     gesture: "idle",
     lines: [
       "Tu vois les cercles lumineux au sol ? Ce sont des défis. Chaque zone en a 3 : décroche le bronze aux trois et son relais de cristal s'allume.",
-      "Un relais allumé, et tu voyages d'un relais à l'autre depuis l'onglet Défis. Moi, je reste avec mes anguilles.",
+      "Un relais allumé, et tu voyages d'un relais à l'autre depuis le menu Progression. Moi, je reste avec mes anguilles.",
       "Chaque médaille rapporte des sceaux : bronze 1, argent 2, or 3. Ils ouvrent les grandes étapes de l'aventure.",
       "Les habitants de l'île te lanceront des défis, eux aussi : duels, poursuites, livraisons…",
     ],

@@ -1,0 +1,151 @@
+<div class="veil" (click)="closed.emit()"></div>
+<section
+  class="sheet"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="sheet-title"
+>
+  @if (challenge(); as c) {
+    <header class="head">
+      <span class="kind" [class.carnet]="c.kind === 'carnet'"
+        ><app-icon [name]="texts.icon(c)"
+      /></span>
+      <div class="titles">
+        <span class="type" [class.carnet]="c.kind === 'carnet'">{{
+          texts.kindLabel(c) | t
+        }}</span>
+        <h2 id="sheet-title" [class.long]="texts.name(c).length > 26">
+          {{ texts.name(c) }}
+        </h2>
+      </div>
+      <button
+        type="button"
+        class="close"
+        data-nav
+        data-sfx="back"
+        [attr.data-first]="c.start ? null : ''"
+        [attr.aria-label]="'prog.close' | t"
+        (click)="closed.emit()"
+      >
+        <app-icon name="x" />
+      </button>
+    </header>
+    @if (photo(); as src) {
+      <img class="photo" [src]="src" alt="" draggable="false" />
+    }
+    <p class="text">{{ texts.description(c) }}</p>
+    @if (texts.examInfo(c); as info) {
+      <!-- An exam: the weapon's permit, its upgrade now and with this permit -->
+      <p class="text exam">
+        <b>{{ info.permit }}</b> · {{ info.now }}<br />{{ info.next }}
+        @if (info.locked) {
+          <br /><em class="locked">{{ info.locked }}</em>
+        }
+      </p>
+    }
+    <div class="medals">
+      @for (m of medals; track m.key) {
+        <div
+          class="medal m{{ $index + 1 }}"
+          staggerKind="pop"
+          [appStagger]="$index"
+          [class.won]="medal() > $index"
+        >
+          <i>
+            @if (medal() > $index) {
+              <app-icon name="check" />
+            }
+          </i>
+          <small>{{ m.key | t }}</small>
+          <b>{{ texts.goal(c, $index) }}</b>
+          <em>{{
+            medal() > $index
+              ? ("prog.won" | t)
+              : ("ch.coinsShort" | t: { n: m.coins })
+          }}</em>
+        </div>
+      }
+    </div>
+    <p class="record">
+      <span>{{ "prog.record" | t }}</span>
+      @if (texts.best(c); as best) {
+        <b>{{ best }}</b>
+        <em>{{ texts.toGold(c) }}</em>
+      } @else {
+        <em class="none">{{ texts.record(c) }}</em>
+      }
+    </p>
+    <span class="spacer"></span>
+    @if (c.start) {
+      @let far = texts.distance(c);
+      <button
+        type="button"
+        class="go"
+        data-nav
+        data-first
+        [disabled]="busy()"
+        (click)="travel()"
+      >
+        <app-icon name="map-pin" />{{ "ch.travel" | t
+        }}{{ far ? " · " + far : "" }}
+      </button>
+      <div class="more">
+        <button
+          type="button"
+          data-nav
+          [class.on]="followed()"
+          [attr.aria-pressed]="followed()"
+          (click)="follow()"
+        >
+          <app-icon name="flag" />{{
+            (followed() ? "ch.following" : "ch.follow") | t
+          }}
+        </button>
+        @if (c.trial) {
+          <button
+            type="button"
+            data-nav
+            [class.on]="challenges.ghostOn()"
+            [attr.aria-pressed]="challenges.ghostOn()"
+            (click)="challenges.setGhost(!challenges.ghostOn())"
+          >
+            <app-icon name="ghost" />{{
+              (challenges.ghostOn() ? "ch.ghostOn" : "ch.ghostOff") | t
+            }}
+          </button>
+        }
+      </div>
+    }
+  } @else if (rare(); as animal) {
+    <header class="head">
+      <span class="kind rare"><app-icon name="sparkles" /></span>
+      <div class="titles">
+        <span class="type rare">{{ "prog.rare" | t }}</span>
+        <h2 id="sheet-title">???</h2>
+      </div>
+      <button
+        type="button"
+        class="close"
+        data-nav
+        data-first
+        data-sfx="back"
+        [attr.aria-label]="'prog.close' | t"
+        (click)="closed.emit()"
+      >
+        <app-icon name="x" />
+      </button>
+    </header>
+    @if (animal.rare?.hintRead) {
+      <p class="text poem">{{ animal.species?.hint }}</p>
+      <ul class="conditions">
+        @for (condition of animal.rare!.conditions; track condition.label) {
+          <li><app-icon [name]="condition.icon" />{{ condition.label }}</li>
+        }
+      </ul>
+    } @else {
+      <p class="text">
+        {{ "island.carnet.steleHidden" | t: { region: animal.rare!.region } }}
+      </p>
+    }
+  }
+</section>
