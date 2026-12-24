@@ -14,6 +14,16 @@
     <canvas #canvas aria-hidden="true"></canvas>
 
     <div class="layer" aria-hidden="true">
+      @for (z of zoneNames(); track z.id) {
+        <span
+          class="zone"
+          [style.transform]="'translate(' + z.sx + 'px,' + z.sy + 'px)'"
+          [style.font-size.px]="z.size"
+          [style.opacity]="z.opacity"
+          >{{ z.name }}</span
+        >
+      }
+
       @for (p of shown(); track p.poi.id) {
         @if (p.poi.area) {
           <span
@@ -30,6 +40,9 @@
             <b>{{ group.length }}</b>
             @for (w of witnesses(group); track w.id) {
               <i [class]="'witness k-' + w.kind"></i>
+            }
+            @if (p.named) {
+              <span class="name">{{ p.poi.name }}</span>
             }
           </span>
         } @else {

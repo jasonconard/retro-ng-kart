@@ -187,7 +187,8 @@ describe("map-declutter: what the map shows at a zoom", () => {
 
   it("always shows and names the point aimed at, off-screen ones dropped", () => {
     const shown = declutter(pois, 1, at(1), 2000, 2000, new Set(["farm"]));
-    expect(named(shown)).toEqual(["circuit", "farm"]);
+    // (the circuit not named yet: the zones, the whole island in the frame)
+    expect(named(shown)).toEqual(["farm"]);
     expect(ids(declutter(pois, 1, at(1), 50, 50))).toEqual([]);
   });
 

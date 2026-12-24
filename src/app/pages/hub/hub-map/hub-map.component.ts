@@ -17,6 +17,7 @@ import {
   viewChild,
 } from "@angular/core";
 import { HubService } from "../../../engine/hub/hub.service";
+import type { IslandInfo } from "../../../engine/hub/island";
 import { GamepadService } from "../../../engine/services/gamepad.service";
 import { ControlsService } from "../../../engine/services/controls.service";
 import { PadButtonComponent } from "../../../shared/pad-key/pad-key.component";
@@ -53,6 +54,8 @@ import {
   zoomAt,
 } from "./map-view";
 import { ShownPoi, declutter } from "./map-declutter";
+import { MapTiles, SEA } from "./map-tiles";
+import { type MapIndex, type MapZone, ZoneLines, zoneNames } from "./map-zones";
 import { PreludeService } from "../../../engine/hub/prelude/prelude.service";
 import { ProgressionService } from "../../../engine/hub/progression/progression.service";
 import {
@@ -505,11 +508,23 @@ export class HubMapComponent {
     }
   }
 
+  /** Les noms des zones, carte entière (pas pendant le prélude : l'île est voilée) */
+  readonly zoneNames = computed(() => {
+    const view = this.view();
+    const size = this.size();
+    return this.prelude.active()
+      ? []
+      : zoneNames(this.zones(), view.zoom, viewScale(view, size), (x, y) =>
+          toScreen(view, size, x, y)
+        );
+  });
+
   /**
    * The points shown, where on screen, named or not: by rank and zoom, the lesser
    * names left out where they would overlap (map-declutter.ts); the aimed one always
    */
   readonly layout = computed(() => {
+    const names = this.zoneNames();
     const view = this.view();
     const size = this.size();
     const hidden = this.hidden();
@@ -523,7 +538,8 @@ export class HubMapComponent {
       // (the aimed point, the challenge followed: always apart, named)
       new Set([aimed, this.trackedId()].filter((id): id is string => !!id)),
       // (zoomed in to the full: the points too close fanned out, not gathered)
-      view.zoom >= MAX_ZOOM * FAN_ZOOM
+      view.zoom >= MAX_ZOOM * FAN_ZOOM,
+      names.map((n) => n.box)
     );
   });
   /** The same, the point under the mouse named too */
@@ -600,6 +616,10 @@ export class HubMapComponent {
   });
 
   private image: HTMLImageElement | null = null;
+  private tiles: MapTiles | null = null;
+  private lines: ZoneLines | null = null;
+  private readonly zones = signal<readonly MapZone[]>([]);
+  private gone = false;
   private readonly imageReady = signal(false);
   private drawFrame = 0;
   private loopFrame = 0;
@@ -651,8 +671,14 @@ export class HubMapComponent {
       }
       this.lastTick = performance.now();
       this.loopFrame = requestAnimationFrame(this.loop);
+      const index = this.hub.islandInfo()?.mapTiles;
+      if (index) {
+        void this.loadIndex(index);
+      }
     });
     destroy.onDestroy(() => {
+      this.gone = true;
+      this.tiles?.dispose();
       cancelAnimationFrame(this.loopFrame);
       cancelAnimationFrame(this.drawFrame);
     });
@@ -1094,45 +1120,29 @@ export class HubMapComponent {
     if (!info || !ctx) {
       return;
     }
-    if (!this.image) {
-      this.image = new Image();
-      this.image.onload = () => this.imageReady.set(true);
-      this.image.src = this.hub.islandAsset(info.mapImage ?? info.minimap);
-    }
     const view = this.view();
     const ratio = canvas.width / Math.max(1, view.width);
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = "#3070b0";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    const image = this.image;
-    if (!image.complete || !image.naturalWidth) {
-      return;
-    }
-    const perPixel = info.mapImage
-      ? (info.mapImageScale ?? info.minimapScale)
-      : info.minimapScale;
     const scale = viewScale(view, this.size()) * ratio;
-    // (sharp pixels once a pixel of the image is bigger than ~1.5 of the screen's)
-    ctx.imageSmoothingEnabled = scale * perPixel < 1.5;
-    const [x0, y0] = toScreen(view, this.size(), 0, 0);
-    ctx.drawImage(
-      image,
-      x0 * ratio,
-      y0 * ratio,
-      image.naturalWidth * perPixel * scale,
-      image.naturalHeight * perPixel * scale
-    );
+    const pen: MapPen = {
+      ctx,
+      at: (x, y) => {
+        const [sx, sy] = toScreen(view, this.size(), x, y);
+        return [sx * ratio, sy * ratio];
+      },
+      scale,
+      ratio,
+      zoom: view.zoom,
+    };
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = SEA;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    if (info.mapTiles) {
+      this.tiles?.draw(pen, canvas.width, canvas.height);
+      this.lines?.draw(pen);
+    } else {
+      this.drawImage(info, pen);
+    }
     if (info.id === "island1") {
-      const pen: MapPen = {
-        ctx,
-        at: (x, y) => {
-          const [sx, sy] = toScreen(view, this.size(), x, y);
-          return [sx * ratio, sy * ratio];
-        },
-        scale,
-        ratio,
-        zoom: view.zoom,
-      };
       if (!this.hidden().has("deep")) {
         drawPassages(pen);
       }
@@ -1156,6 +1166,50 @@ export class HubMapComponent {
         (sy1 - sy0) * ratio
       );
       ctx.fill("evenodd");
+    }
+  }
+
+  /** Une île sans tuiles : l'image de sa mini-carte */
+  private drawImage(info: IslandInfo, { ctx, at, scale }: MapPen) {
+    if (!this.image) {
+      this.image = new Image();
+      this.image.onload = () => this.imageReady.set(true);
+      this.image.src = this.hub.islandAsset(info.minimap);
+    }
+    const image = this.image;
+    if (image.complete && image.naturalWidth) {
+      const [x, y] = at(0, 0);
+      const k = info.minimapScale * scale;
+      ctx.drawImage(
+        image,
+        x,
+        y,
+        image.naturalWidth * k,
+        image.naturalHeight * k
+      );
+    }
+  }
+
+  /** L'index des tuiles et des zones (les tuiles elles-mêmes : à mesure qu'on les voit) */
+  private async loadIndex(path: string) {
+    try {
+      const response = await fetch(this.hub.islandAsset(path));
+      const index = (await response.json()) as MapIndex;
+      if (this.gone) {
+        return;
+      }
+      const folder = path.slice(0, path.lastIndexOf("/") + 1);
+      this.tiles = new MapTiles(
+        index.size,
+        index.levels,
+        (tile) => this.hub.islandAsset(folder + tile),
+        () => this.requestDraw()
+      );
+      this.lines = new ZoneLines(index);
+      this.zones.set(index.zones);
+      this.requestDraw();
+    } catch {
+      // (hors ligne, jamais ouverte : la mer, les icônes restent utilisables)
     }
   }
 }

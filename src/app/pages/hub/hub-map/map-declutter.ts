@@ -17,10 +17,17 @@ import { MapPoi, PoiKind, PoiRank } from "./map-poi";
 
 /** The zoom from which a rank's icons show */
 export const ICON_ZOOM: Record<PoiRank, number> = { 1: 1, 2: 1.8, 3: 3.5 };
-/** The zoom from which a rank's names show (where they fit) */
-export const NAME_ZOOM: Record<PoiRank, number> = { 1: 1, 2: 2.4, 3: 5 };
+/** ... the challenges' from there: the whole island in the frame, its zones' names */
+const CHALLENGE_ZOOM = 1.4;
+const iconZoom = ({ kind, rank }: MapPoi) =>
+  Math.max(
+    ICON_ZOOM[rank],
+    kind === "todo" || kind === "won" ? CHALLENGE_ZOOM : 1
+  );
+/** The zoom from which a rank's names show (where they fit); before, the zones' */
+export const NAME_ZOOM: Record<PoiRank, number> = { 1: 1.5, 2: 2.4, 3: 5 };
 /** The zoom from which the wide areas' names show */
-export const AREA_ZOOM = 1.5;
+export const AREA_ZOOM = 2;
 
 /** The kinds by importance, at an equal rank */
 const KIND_ORDER: readonly PoiKind[] = [
@@ -35,6 +42,9 @@ const KIND_ORDER: readonly PoiKind[] = [
   "nature",
   "bridge",
 ];
+
+/** The big places: named even in a group's bubble */
+const MAIN_KINDS: ReadonlySet<PoiKind> = new Set(["circuit", "arena", "town"]);
 
 /** An icon's half size (CSS px): rank 3's smaller */
 export const iconHalf = (rank: PoiRank) => (rank === 3 ? 10 : 13);
@@ -129,12 +139,14 @@ export function declutter(
   width: number,
   height: number,
   forced: ReadonlySet<string> = new Set(),
-  fan = false
+  fan = false,
+  /** On screen, where no name goes (the zones' names: map-zones.ts) */
+  taken: readonly Box[] = []
 ): ShownPoi[] {
   const candidates: (ShownPoi & { order: number })[] = [];
   for (const [index, poi] of pois.entries()) {
     const must = forced.has(poi.id);
-    if (!must && zoom < (poi.area ? AREA_ZOOM : ICON_ZOOM[poi.rank])) {
+    if (!must && zoom < (poi.area ? AREA_ZOOM : iconZoom(poi))) {
       continue;
     }
     const [sx, sy] = project(poi.x, poi.y);
@@ -157,7 +169,9 @@ export function declutter(
   const groups = gather(candidates, fan ? new Set() : forced);
 
   const laid: Box[] = [];
-  const free = (box: Box) => !laid.some((other) => overlaps(box, other));
+  const free = (box: Box) =>
+    !laid.some((other) => overlaps(box, other)) &&
+    !taken.some((other) => overlaps(box, other));
   const shown: ShownPoi[] = [];
   for (const { poi, sx, sy } of candidates) {
     const group = groups.get(poi);
@@ -179,7 +193,7 @@ export function declutter(
       continue;
     }
     if (group) {
-      // (a group: its bubble at its members' middle, their count on it, no name)
+      // (a group: its bubble at its members' middle, their count on it)
       const half = GROUP_HALF;
       laid.push([
         group.sx - half,
@@ -187,11 +201,27 @@ export function declutter(
         group.sx + half,
         group.sy + half,
       ]);
+      // (its first one's name when it is a big place, where it fits)
+      const left = group.sx + half + NAME_GAP;
+      const label: Box = [
+        left,
+        group.sy - NAME_HEIGHT / 2,
+        left + nameWidth(poi.name),
+        group.sy + NAME_HEIGHT / 2,
+      ];
+      const named =
+        MAIN_KINDS.has(poi.kind) &&
+        poi.rank === 1 &&
+        zoom >= NAME_ZOOM[1] &&
+        free(label);
+      if (named) {
+        laid.push(label);
+      }
       shown.push({
         poi,
         sx: group.sx,
         sy: group.sy,
-        named: false,
+        named,
         group: group.members,
       });
       continue;
@@ -214,7 +244,7 @@ export function declutter(
     }
     const half = iconHalf(poi.rank);
     const icon: Box = [sx - half, sy - half, sx + half, sy + half];
-    if (!must && poi.rank > 1 && !free(icon)) {
+    if (!must && poi.rank > 1 && laid.some((o) => overlaps(icon, o))) {
       continue;
     }
     laid.push(icon);
