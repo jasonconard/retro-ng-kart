@@ -74,22 +74,20 @@ export const THEME_TABLE: Readonly<
   ville: [
     {
       family: "delivery",
-      // (2026-12-22, étape 3 : « du port » partait de Retro City, à 3,1 km de Neon
-      // Harbour ; le tracé reste, le défi est celui de la ville)
       name: "Colis fragile de Retro City",
       nameEn: "Fragile parcel from Retro City",
-      near: "neon-harbour",
+      near: "retro-city",
       cargo: "des néons en verre",
       cargoEn: "glass neon tubes",
       giver: {
         name: "Lucette la coursière",
         nameEn: "Lucette the courier",
         lines: [
-          "Ces néons en verre doivent arriver entiers à la Visite Urbaine. Pas un choc, hein !",
+          "Ces néons en verre doivent arriver entiers au nid de montgolfières. Pas un choc, hein !",
           "Trois chocs et c'est la casse… Roule en douceur !",
         ],
         linesEn: [
-          "These glass neons must reach Visite Urbaine in one piece. Not one bump!",
+          "These glass neons must reach the balloon nest in one piece. Not one bump!",
           "Three bumps and they break… Drive gently!",
         ],
         colors: ["#e0517a", "#b83c60", "#2b2b3a"],
@@ -100,7 +98,7 @@ export const THEME_TABLE: Readonly<
       name: "Néons de minuit",
       nameEn: "Midnight neons",
       mood: "night",
-      near: "toit-neon",
+      near: "retro-city",
       giver: {
         name: "Nox le noctambule",
         nameEn: "Nox the night owl",
@@ -279,11 +277,11 @@ export const THEME_TABLE: Readonly<
         name: "Guetteuse Sigrid",
         nameEn: "Sigrid the lookout",
         lines: [
-          "La neige gronde là-haut… Si l'avalanche part, file jusqu'au refuge !",
+          "La neige gronde là-haut… Si l'avalanche part, file jusqu'à Frost Peak !",
           "Ne te retourne pas : roule !",
         ],
         linesEn: [
-          "The snow rumbles up there… If it slides, race to the shelter!",
+          "The snow rumbles up there… If it slides, race to Frost Peak!",
           "Don't look back: drive!",
         ],
         colors: ["#4a7ab8", "#3a5e8e", "#e8e8f0"],
@@ -367,11 +365,11 @@ export const THEME_TABLE: Readonly<
         name: "Volcanologue Ambre",
         nameEn: "Amber the volcanologist",
         lines: [
-          "Le volcan crache une coulée ! Fonce avant qu'elle te rattrape !",
+          "Le volcan crache une coulée ! Fonce à la Cabane du Guetteur avant qu'elle te rattrape !",
           "La lave avance plus vite qu'on croit…",
         ],
         linesEn: [
-          "The volcano spits a lava flow! Race before it catches you!",
+          "The volcano spits a lava flow! Race to the Lookout's Hut before it catches you!",
           "Lava moves faster than you'd think…",
         ],
         colors: ["#d0a040", "#a8802e", "#6a3a2a"],
@@ -382,7 +380,7 @@ export const THEME_TABLE: Readonly<
       name: "Duel contre Braise",
       nameEn: "Duel against Braise",
       pace: 1.01,
-      near: "observatoire-volcan",
+      near: "forges",
       giver: {
         name: "Braise, as du volcan",
         lines: [
@@ -409,11 +407,11 @@ export const THEME_TABLE: Readonly<
         name: "Pêcheur Yvon",
         nameEn: "Yvon the fisherman",
         lines: [
-          "La marée monte au galop ici ! Remonte avant d'être noyé !",
+          "La marée monte au galop ici ! Remonte sur la lande avant d'être noyé !",
           "La mer n'attend personne.",
         ],
         linesEn: [
-          "The tide rushes in here! Get up before you drown!",
+          "The tide rushes in here! Get up to the moor before you drown!",
           "The sea waits for no one.",
         ],
         colors: ["#e8c030", "#c0a028", "#2a3a5a"],
@@ -485,7 +483,7 @@ export const THEME_TABLE: Readonly<
       family: "chase",
       name: "Le pilleur de l'oasis",
       nameEn: "The oasis raider",
-      pace: 1.04,
+      pace: 1,
       near: "oasis",
       giver: {
         name: "Gardienne Samira",
@@ -534,11 +532,11 @@ export const THEME_TABLE: Readonly<
         name: "Docteur Fiel",
         nameEn: "Doctor Fiel",
         lines: [
-          "Cette fiole est très instable. Évite les chocs, je t'en supplie !",
+          "Cette fiole est très instable. Livre-la aux Voitures plantées, sans un choc, je t'en supplie !",
           "Trois chocs et… boum. Je préfère ne pas y penser.",
         ],
         linesEn: [
-          "This flask is very unstable. Avoid bumps, please!",
+          "This flask is very unstable. Take it to the Planted Cars, without a bump, please!",
           "Three bumps and… boom. I'd rather not think about it.",
         ],
         colors: ["#e8e8e8", "#c8c8c8", "#6ad03a"],

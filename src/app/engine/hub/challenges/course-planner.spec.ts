@@ -249,7 +249,7 @@ describe("les défis thématiques de chaque zone, sur les données de l'île", (
         const biome = island.biomeAt(theme.start.x, theme.start.y)?.id ?? "";
         expect(biomes, `${theme.id} : ${biome}`).toContain(biome);
         if (theme.route) {
-          expect(theme.route.length, theme.id).toBeLessThanOrEqual(4300);
+          expect(theme.route.length, theme.id).toBeLessThanOrEqual(5200);
           expect(theme.route.length, theme.id).toBeGreaterThanOrEqual(1200);
         }
         // (le donneur près du départ)

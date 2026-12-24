@@ -213,15 +213,17 @@ function* spiral(
 export const DRIFT_PLAN = {
   gates: 10,
   minGates: 7,
-  step: 210,
-  weave: 62,
-  half: 34,
+  // (2026-12-25, 200cc : un demi-tour de slalom dure ~2,3 s à fond, comme avant en
+  // 100cc avec 210 px ; le virage d'un dérapage est ~1,8 fois plus large)
+  step: 310,
+  weave: 68,
+  half: 38,
   /** La bande praticable autour de la ligne (px de part et d'autre) */
-  band: 110,
+  band: 115,
   /** L'élan avant la première porte (px) */
-  runUp: 180,
+  runUp: 220,
   /** Le parcours ne revient pas à moins de ça de lui-même (px) */
-  apart: 300,
+  apart: 380,
   /** Jusqu'où chercher autour du lieu du défi (px) */
   reach: 2000,
   /** La pente permise */
@@ -284,47 +286,38 @@ function soundDrift(
   return null;
 }
 
+/** Des plans de plus en plus serrés : des pas plus courts, une bande plus étroite */
+const DRIFT_PLANS: readonly (typeof DRIFT_PLAN)[] = [
+  DRIFT_PLAN,
+  { ...DRIFT_PLAN, step: 285, band: 95, weave: 58, apart: 340 },
+  { ...DRIFT_PLAN, step: 265, band: 80, weave: 50, half: 36, apart: 310 },
+  { ...DRIFT_PLAN, step: 245, band: 70, weave: 40, half: 36, apart: 290 },
+  // (une bambouseraie : des clairières étroites)
+  { ...DRIFT_PLAN, step: 265, band: 50, weave: 40, apart: 305, runUp: 200 },
+];
+
 /**
- * Un parcours de drift près de (x, y), en relâchant le plan s'il le faut (moins de
- * place : des pas plus courts, une bande plus étroite, moins de portes)
+ * Un parcours de drift près de (x, y) : le plan le plus large qui tienne près du lieu,
+ * sinon de plus en plus loin
  */
 export function planDriftAnyhow(
   ground: PlanGround,
   x: number,
   y: number
 ): DriftCourse | null {
-  return (
-    planDrift(ground, x, y) ??
-    planDrift(ground, x, y, {
-      ...DRIFT_PLAN,
-      step: 190,
-      band: 85,
-      weave: 52,
-      minGates: 6,
-      apart: 260,
-    }) ??
-    planDrift(ground, x, y, {
-      ...DRIFT_PLAN,
-      step: 170,
-      band: 70,
-      weave: 44,
-      half: 30,
-      minGates: 6,
-      apart: 230,
-      reach: 3000,
-    }) ??
-    planDrift(ground, x, y, {
-      ...DRIFT_PLAN,
-      step: 170,
-      band: 70,
-      weave: 44,
-      half: 30,
-      minGates: 6,
-      apart: 230,
-      reach: 3200,
-      grade: 0.3,
-    })
-  );
+  for (const reach of [800, 1500, 2400]) {
+    for (const plan of DRIFT_PLANS) {
+      const found = planDrift(ground, x, y, { ...plan, reach });
+      if (found) {
+        return found;
+      }
+    }
+  }
+  return planDrift(ground, x, y, {
+    ...DRIFT_PLANS[3],
+    reach: 3200,
+    grade: 0.3,
+  });
 }
 
 /** La ligne prolongée pas à pas (en profondeur, les virages essayés dans l'ordre) */
@@ -411,10 +404,13 @@ function driftCourse(
 // ---- Le saut sur cibles ----
 
 export const JUMP_PLAN = {
-  /** L'élan avant le pied du tremplin, la zone d'atterrissage après son bord (px) */
-  runUp: 360,
-  landing: 210,
-  band: 60,
+  /**
+   * L'élan avant le pied du tremplin, la zone d'atterrissage après son bord (px : à
+   * fond en 200cc on retombe vers 245, 290 en descente)
+   */
+  runUp: 340,
+  landing: 345,
+  band: 62,
   reach: 2000,
 };
 
@@ -525,6 +521,8 @@ export const TRIAL_PLAN = {
   ends: 260,
   /** L'arrivée hors d'atteinte : le tracé s'arrête au plus près, à moins de ça (px) */
   reachFinish: 420,
+  /** La somme des distances aux deux bouts au plus (px) : sans limite d'ordinaire */
+  span: Infinity,
 };
 
 /** Le point praticable le plus proche de (x, y) pour le tracé, cherché en spirale */
@@ -553,14 +551,17 @@ export function planTrial(
   ground: PlanGround,
   from: [number, number] | [number, number][],
   to: [number, number],
-  plan = TRIAL_PLAN
+  plan = TRIAL_PLAN,
+  via: [number, number] | null = null
 ): TrialCourse | null {
   const starts = (typeof from[0] === "number" ? [from] : from) as [
     number,
     number,
   ][];
   for (const start of starts) {
-    const raw = astar(ground, start, to, plan);
+    const first = astar(ground, start, via ?? to, plan);
+    const last = first && via ? astar(ground, via, to, plan) : [];
+    const raw = first && last ? [...first, ...last.slice(1)] : null;
     if (!raw) {
       trialTrouble.push(
         `pas de chemin depuis (${Math.round(start[0])}, ${Math.round(start[1])})`
@@ -572,6 +573,21 @@ export function planTrial(
     }
   }
   return null;
+}
+
+/**
+ * Le chemin praticable d'un point à un autre, tendu (celui d'un contre-la-montre, sans
+ * ses portes) ; null : pas de chemin
+ */
+export function planWay(
+  ground: PlanGround,
+  from: [number, number],
+  to: [number, number],
+  margin = 900
+): [number, number][] | null {
+  const plan = { ...TRIAL_PLAN, margin, reachFinish: 24 };
+  const raw = astar(ground, from, to, plan);
+  return raw && raw.length > 1 ? tighten(ground, raw, plan) : raw;
 }
 
 /** Pourquoi le dernier contre-la-montre n'a pas été posé (l'outil le dit) */
@@ -838,6 +854,15 @@ function astar(
   const free = new Int8Array(cols * rows).fill(-1);
   const passable = (i: number, j: number) => {
     if (i < 0 || j < 0 || i >= cols || j >= rows) {
+      return false;
+    }
+    // (trop loin des deux bouts : un tracé trop long de toute façon)
+    const [px, py] = at(i, j);
+    if (
+      Math.hypot(px - from[0], py - from[1]) +
+        Math.hypot(px - to[0], py - to[1]) >
+      plan.span
+    ) {
       return false;
     }
     const k = j * cols + i;
