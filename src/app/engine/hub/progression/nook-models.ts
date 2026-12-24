@@ -131,8 +131,9 @@ function draw(b: LowPolyBuilder, nook: Nook) {
       );
     }
     for (const i of [0, ARCH]) {
-      const a = skin(k, i);
-      const c = skin(k + 1, i);
+      // (tourné vers le dehors, des deux côtés)
+      const a = skin(i === 0 ? k + 1 : k, i);
+      const c = skin(i === 0 ? k : k + 1, i);
       quad(
         b,
         [a, c, [c[0], c[1], -ROOT], [a[0], a[1], -ROOT]],
@@ -142,7 +143,7 @@ function draw(b: LowPolyBuilder, nook: Nook) {
   }
   // Le fond du bloc
   for (let i = 0; i < ARCH; i++) {
-    b.tri([0, long, 0], skin(cuts, i), skin(cuts, i + 1), colors.side[i % 3]);
+    b.tri([0, long, 0], skin(cuts, i + 1), skin(cuts, i), colors.side[i % 3]);
   }
   for (const y of [0, long]) {
     quad(
@@ -224,12 +225,12 @@ function draw(b: LowPolyBuilder, nook: Nook) {
   for (let i = 0; i < ARCH; i++) {
     quad(
       b,
-      [inFront[i], inFront[i + 1], outFront[i + 1], outFront[i]],
+      [outFront[i], outFront[i + 1], inFront[i + 1], inFront[i]],
       colors.frame
     );
     quad(
       b,
-      [outFront[i], outFront[i + 1], outBack[i + 1], outBack[i]],
+      [outBack[i], outBack[i + 1], outFront[i + 1], outFront[i]],
       shade(colors.frame, 0.85)
     );
     quad(
