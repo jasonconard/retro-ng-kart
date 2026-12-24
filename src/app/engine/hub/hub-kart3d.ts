@@ -278,7 +278,7 @@ export class HubKart3d {
  * les autres (les boss) la lumière entière. Aucune lumière ni variante de plus.
  */
 export class HubKartLights {
-  private readonly group = new Group();
+  readonly group = new Group();
   private readonly ambient = new AmbientLight("#ffffff", 0);
   private readonly sun = new DirectionalLight("#ffffff", 0);
   private readonly moon = new DirectionalLight("#ffffff", 0);

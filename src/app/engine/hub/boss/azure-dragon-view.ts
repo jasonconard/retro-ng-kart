@@ -183,7 +183,8 @@ const smooth = (t: number) => {
 export class AzureDragonView {
   /** Le ciel du combat, posé au-dessus de l'arène, tourné dans le sens des rails */
   readonly root = new Group();
-  private readonly farSea: Mesh;
+  /** La mer de nuages jusqu'à l'horizon (la scène lointaine) */
+  readonly farSea: Mesh;
   private readonly geometries = new Set<BufferGeometry>();
   private readonly materials = new Set<Material>();
   private readonly rails: Flock;
@@ -499,6 +500,12 @@ export class AzureDragonView {
 
   /** Juste avant de dessiner : tout est caché, sauf le ciel, les lumières et `kept` */
   veil(scene: Scene, farScene: Scene, kept: readonly (Object3D | null)[]) {
+    // (pas encore prêt, sur le calque de la compilation : l'île reste)
+    const ready = this.root.layers.mask === 1;
+    this.farSea.visible = ready;
+    if (!ready) {
+      return;
+    }
     for (const from of [scene, farScene]) {
       for (const child of from.children) {
         if (

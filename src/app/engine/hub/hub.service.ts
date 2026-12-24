@@ -329,6 +329,9 @@ import { SandSerpent, SerpentEvents } from "./boss/sand-serpent";
 import { SerpentView } from "./boss/serpent-view";
 import { Wukong, WukongEvents } from "./boss/wukong";
 import { WukongView } from "./boss/wukong-view";
+import { AzureDragon, DragonEvents } from "./boss/azure-dragon";
+import { AzureDragonView } from "./boss/azure-dragon-view";
+import { dragonShots } from "./boss/dragon-sounds";
 import { Bourbeux, BourbeuxEvents } from "./boss/bourbeux";
 import { BourbeuxView } from "./boss/bourbeux-view";
 import type { SwampFlood } from "./boss/swamp-flood";
@@ -1275,6 +1278,7 @@ export class HubService implements HubDebugHost {
   } | null = null;
   private wukongView: WukongView | null = null;
   private bourbeuxView: BourbeuxView | null = null;
+  private dragonView: AzureDragonView | null = null;
   private bossTold = false;
   private hearts: HeartBadges | null = null;
   /** The race's item boxes and their objects (null: none, no race) */
@@ -4248,7 +4252,10 @@ export class HubService implements HubDebugHost {
     const callsBefore = counts.drawCalls;
     const trianglesBefore = counts.triangles;
     const sweep = this.sweep;
+    const sky = this.dragonView;
     const draw = () => {
+      // (le Dragon azur, au-dessus des nuages : l'île dessous n'est pas dessinée)
+      sky?.veil(this.scene, this.farScene, this.skyKept());
       // (the debug's sweep: a layer hidden for this draw only, a pass left out)
       const hidden = sweep ? this.sweepHide(sweep.hide) : null;
       // (les ombres au sol « cachées » : le masque coupé pour ce dessin)
@@ -4265,6 +4272,7 @@ export class HubService implements HubDebugHost {
       if (sweep?.skip !== "near" && sweep?.skip !== "all") {
         renderer.render(this.scene, camera);
       }
+      sky?.unveil();
       for (const object of hidden ?? []) {
         object.visible = true;
       }
@@ -4664,6 +4672,21 @@ export class HubService implements HubDebugHost {
   }
 
   /** The kart and the chase camera behind it (as in the races) */
+  private readonly keptInSky: (Object3D | null)[] = [];
+
+  /** Ce qui reste dessiné au-dessus des nuages : le ciel, le kart, ses lumières */
+  private skyKept(): readonly (Object3D | null)[] {
+    const kept = this.keptInSky;
+    kept.length = 0;
+    kept.push(
+      this.sky?.group ?? null,
+      this.player.design?.obj ?? null,
+      this.kartLights?.group ?? null,
+      this.driftFx?.group ?? null
+    );
+    return kept;
+  }
+
   private renderPlayer(
     x: number,
     y: number,
@@ -4909,6 +4932,17 @@ export class HubService implements HubDebugHost {
       (1 - Math.exp(-delta / CAMERA_SLOPE_SMOOTHING));
     // (the belvedere's flyover: its own shot, nothing else)
     if (this.panoramaCamera(now)) {
+      return;
+    }
+    // (le combat sur rails du Dragon azur : sa caméra, dans le ciel)
+    if (this.dragonView) {
+      obj.quaternion.identity();
+      this.kart3d.hidden = false;
+      this.blurAmount = 0;
+      this.speedLines?.draw(0, this.speedFx.tint, 0);
+      this.cameraYaw = Number.NaN;
+      this.cameraPull = 0;
+      this.dragonView.camera(this.camera, this.lookTarget, this.raceClock(now));
       return;
     }
     const camera = this.camera;
@@ -6473,13 +6507,17 @@ export class HubService implements HubDebugHost {
       foe instanceof SandSerpent ||
       foe instanceof Bourbeux ||
       foe instanceof Guardian ||
-      foe instanceof TargetRange
+      foe instanceof TargetRange ||
+      foe instanceof AzureDragon
     )) {
       return "pas de boss";
     }
     const share =
       phase <= 1 ? 1 : (foe.notches[Math.min(phase, foe.phases) - 2] ?? 1);
     foe.hp = Math.max(1, Math.round(share * foe.maxHp));
+    if (foe instanceof AzureDragon) {
+      foe.restart();
+    }
     // (and the player's hearts back)
     const fight = this.bossFight();
     if (fight && !fight.outcome) {
@@ -6527,6 +6565,18 @@ export class HubService implements HubDebugHost {
         ? ` · tourbillon ${Math.round(whirl.x)}, ${Math.round(whirl.y)}`
         : "";
       return `${foe.state} · ${Math.round(foe.x)}, ${Math.round(foe.y)} · ${foe.hp} PV · joueur ${this.bossFight()?.playerHp ?? 0}${out}${pieces}${spin}`;
+    }
+    if (foe instanceof AzureDragon) {
+      // (les coups qui viennent : leur sorte, leurs rails, dans combien de ms)
+      const next = foe.hazards
+        .filter((one) => one.to > foe.clock)
+        .slice(0, 5)
+        .map(
+          (one) =>
+            ` · ${one.kind} ${one.rails.join("")} dans ${Math.round(one.from - foe.clock)}`
+        )
+        .join("");
+      return `phase ${foe.phase + 1} · ${foe.hp} PV · joueur ${this.bossFight()?.playerHp ?? 0} · rail ${foe.rider.rail} · fusées ${foe.rockets} · gongs ${foe.gongs}${next}`;
     }
     return foe instanceof SandSerpent ? foe.state : "pas de boss";
   }
@@ -7437,6 +7487,13 @@ export class HubService implements HubDebugHost {
         boss?.info.id === "wukong" ? await WukongView.load() : null;
       const bourbeuxModel =
         boss?.info.id === "bourbeux" ? await BourbeuxView.load() : null;
+      const dragonModel =
+        boss?.info.id === "dragon-azur" ? await AzureDragonView.load() : null;
+      if (dragonModel) {
+        for (const url of readySounds("dragon")) {
+          void this.audio.buffer(url);
+        }
+      }
       await island.ensureAround(
         (x0 + x1) / 2,
         (y0 + y1) / 2,
@@ -7811,6 +7868,14 @@ export class HubService implements HubDebugHost {
             (x, y) => this.terrain?.heightAt(x, y) ?? 0,
             (x, y) => island.heightAt(x, y)
           );
+        } else if (race.foe instanceof AzureDragon && dragonModel) {
+          this.dragonView = new AzureDragonView(
+            scene,
+            this.farScene,
+            race.foe,
+            dragonModel,
+            island.heightAt(race.arena.x, race.arena.y)
+          );
         } else if (wukong && wukongModels) {
           this.wukongView = new WukongView(
             scene,
@@ -7839,18 +7904,28 @@ export class HubService implements HubDebugHost {
       const pit = (island.info.pits ?? []).some(
         ([x0, y0, x1, y1]) => bx0 >= x0 && by0 >= y0 && bx1 <= x1 && by1 <= y1
       );
-      this.dome = inAir
-        ? null
-        : new HubDome(
-            scene,
-            course.dome,
-            (x, y) => island.heightAt(x, y),
-            now,
-            pit ? DOME_PIT_LOOK : DOME_LOOK,
-            island.info.halls ?? []
-          );
+      this.dome =
+        inAir || this.dragonView
+          ? null
+          : new HubDome(
+              scene,
+              course.dome,
+              (x, y) => island.heightAt(x, y),
+              now,
+              pit ? DOME_PIT_LOOK : DOME_LOOK,
+              island.info.halls ?? []
+            );
       this.magnets = new Magnets(scene);
       void this.warm(this.raceAdded(scene, before));
+      if (this.dragonView && this.renderer && this.farCamera) {
+        void this.compileNodes(
+          this.renderer,
+          this.dragonView.farSea,
+          this.farCamera,
+          this.farScene,
+          { everywhere: true }
+        );
+      }
       // (the items' effects made as the race goes, one of each: compiled now, hidden,
       // then removed)
       const samples = this.powers?.samples(player.x, player.y) ?? [];
@@ -8198,6 +8273,8 @@ export class HubService implements HubDebugHost {
     this.wukongView = null;
     this.bourbeuxView?.dispose();
     this.bourbeuxView = null;
+    this.dragonView?.dispose();
+    this.dragonView = null;
     const player = this.player;
     if (!race) {
       return;
@@ -8412,11 +8489,13 @@ export class HubService implements HubDebugHost {
       slot.style.visibility = "hidden";
       return;
     }
+    // (le Dragon azur, dans le ciel : au-dessus du milieu de son arène)
+    const over = this.dragonView ? this.bossFight()?.arena : null;
     const at = this.bossTargetAt
       .set(
         point.x,
         -point.y,
-        this.island.heightAt(point.x, point.y) +
+        this.island.heightAt(over?.x ?? point.x, over?.y ?? point.y) +
           (this.arenaWater?.flood.rise(point.x, point.y) ?? 0) +
           point.z
       )
@@ -8447,6 +8526,7 @@ export class HubService implements HubDebugHost {
         }
         return true;
       },
+      groundAt: (x, y) => this.island?.heightAt(x, y) ?? 0,
       jumpCue: () => {
         if (!this.silent) {
           this.audio.synth(playJumpCue);
@@ -8465,6 +8545,11 @@ export class HubService implements HubDebugHost {
             this.wukongMoves(events as WukongEvents);
           } else if (this.race.foe instanceof Bourbeux) {
             this.slimeMoves(this.race.foe, events as BourbeuxEvents);
+          } else if (this.race.foe instanceof AzureDragon) {
+            this.dragonView?.moved(events as DragonEvents);
+            for (const shot of dragonShots(events as DragonEvents)) {
+              this.playGame(shot.id, shot.volume, shot.rate);
+            }
           }
         }
       },
@@ -9055,6 +9140,7 @@ export class HubService implements HubDebugHost {
     this.rangeView?.render(now);
     this.wukongView?.render(now, this.camera?.position ?? null);
     this.bourbeuxView?.render(now);
+    this.dragonView?.render(now, this.paused ? 0 : this.frameDt);
     const player = this.player;
     const walls = this.features?.antiGravity() ?? null;
     const back = this.controls.lookingBack;

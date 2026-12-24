@@ -131,6 +131,7 @@ export const BOSS_MODELS: readonly (readonly [string, string])[] = [
   ["boss-wukong-far", "Wukong (lointain)"],
   ["boss-wukong-cloud", "Nuage de Wukong"],
   ["boss-wukong-cloud-far", "Nuage de Wukong (lointain)"],
+  ["boss-dragon-azur", "Dragon azur"],
 ];
 
 const NO_PLACE = "Hors de l'île (non placés)";

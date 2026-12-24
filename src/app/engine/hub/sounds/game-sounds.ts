@@ -71,6 +71,22 @@ export const GAME_SOUNDS = {
   "kart-voile": 0.26,
   "kart-voile-replie": 0.18,
   "kart-courant": 0.2,
+  // Le Dragon azur (à valider à l'oreille : tools/sfx/planeur-dragon.py)
+  "dragon-rugit": 0.42,
+  "dragon-blesse": 0.34,
+  "dragon-meurt": 0.44,
+  "dragon-charge": 0.24,
+  "dragon-foudre": 0.36,
+  "dragon-queue": 0.32,
+  "dragon-rail": 0.3,
+  "dragon-perle": 0.28,
+  "dragon-renvoi": 0.36,
+  "dragon-ecaille": 0.24,
+  "dragon-gong": 0.4,
+  "dragon-fusee": 0.28,
+  "dragon-eclat": 0.28,
+  "dragon-prise": 0.26,
+  "dragon-nuage": 0.18,
 } satisfies Record<string, number | null>;
 
 export type GameSoundId = keyof typeof GAME_SOUNDS;
@@ -90,12 +106,16 @@ export function gameSound(
   return volume === null ? null : { url: `assets/sfx/jeu/${id}.mp3`, volume };
 }
 
-/** Ceux du kart et de la course, chargés dès l'arrivée sur l'île (aucun retard) */
-export function readySounds(): string[] {
+/**
+ * Ceux du kart et de la course, chargés dès l'arrivée sur l'île (aucun retard) ; ou ceux
+ * d'une famille, au début de son combat (« dragon »)
+ */
+export function readySounds(family?: string): string[] {
   return (Object.keys(GAME_SOUNDS) as GameSoundId[]).flatMap((id) => {
-    const sound = /^(sol|kart|course)-|^lieu-champignon/.test(id)
-      ? gameSound(id)
-      : null;
+    const wanted = family
+      ? id.startsWith(family + "-")
+      : /^(sol|kart|course)-|^lieu-champignon/.test(id);
+    const sound = wanted ? gameSound(id) : null;
     return sound ? [sound.url] : [];
   });
 }

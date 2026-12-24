@@ -570,6 +570,14 @@ export class AzureDragon implements BossFoe, BossRide {
     this.planned = t + PHASE_REST;
   }
 
+  /** Sa phase recommencée après un changement de ses points de vie (débogage) */
+  restart() {
+    this.phaseAt = this.clock;
+    this.clear(this.clock);
+    this.rockets = Math.max(this.rockets, ROCKETS_START);
+    this.gongs = Math.max(this.gongs, 1);
+  }
+
   private blows(t: number, events: DragonEvents) {
     const { rider } = this;
     const over = rider.over(t);

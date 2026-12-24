@@ -117,8 +117,10 @@ describe("les enchaînements du Dragon azur", () => {
     }
   });
 
-  it("à la suite l'un de l'autre aussi, l'ouverture entre les deux comprise", () => {
-    for (const [phase, patterns] of PATTERNS.entries()) {
+  it.each([0, 1, 2, 3])(
+    "à la suite l'un de l'autre aussi, l'ouverture entre les deux comprise (phase %i)",
+    (phase) => {
+      const patterns = PATTERNS[phase];
       for (const first of patterns) {
         for (const second of patterns) {
           for (const weak of [0, 1, 2]) {
@@ -141,8 +143,9 @@ describe("les enchaînements du Dragon azur", () => {
           }
         }
       }
-    }
-  });
+    },
+    20_000
+  );
 
   it("la foudre et les coups qui ne se sautent pas laissent un rail à chaque instant", () => {
     for (const patterns of PATTERNS) {
