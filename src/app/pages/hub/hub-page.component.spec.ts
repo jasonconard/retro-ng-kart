@@ -133,7 +133,6 @@ class FakeHub {
   objectKey = () => ({ fire: false, back: false, aim: null });
   spinPlayer = () => undefined;
   islandAsset = (name: string) => name;
-  setDifficulty = vi.fn();
   setLook = vi.fn();
   /** The bosses (HubService.setBosses, setGadget, bossEntered, startBoss) */
   setBosses = vi.fn();
@@ -511,16 +510,43 @@ describe("HubPageComponent: the pause menu", () => {
     expect(menu()).toBeNull();
   });
 
-  it("drives the island's kart at the cylinder class chosen, at once", async () => {
+  it("chooses the class at a race's start: ← →, kept for the next one, Escape back", async () => {
     const state = TestBed.inject(MenuStateService);
+    state.difficultyId.set("cc100");
+    const page = fixture.componentInstance;
+    const key = async (name: string) => {
+      page.onKey(new KeyboardEvent("keydown", { key: name }));
+      await fixture.whenStable();
+    };
+    hub.raceCourse.mockReturnValue({});
+    page.enter({
+      id: "tina",
+      kind: "race",
+      name: "Circuit Tina",
+    } as IslandSite);
     await fixture.whenStable();
-    expect(hub.setDifficulty).toHaveBeenLastCalledWith(Difficulty.cc100);
-    state.difficultyId.set("cc200");
+    const panel = () => element.querySelector("app-hub-race-choice");
+    expect(panel()?.textContent).toContain("Circuit Tina");
+    expect(hub.setPaused).toHaveBeenLastCalledWith(true, true);
+    expect(panel()?.querySelector(".class.on")?.textContent).toContain("100cc");
+    await key("ArrowRight");
+    expect(state.difficultyId()).toBe("cc150");
+    await key("ArrowRight");
+    await key("ArrowRight");
+    expect(panel()?.querySelector(".class.on")?.textContent).toContain("200cc");
+    await key("Escape");
+    expect(panel()).toBeNull();
+    expect(hub.setPaused).toHaveBeenLastCalledWith(false);
+    expect(hub.startRace).not.toHaveBeenCalled();
+    page.enter({
+      id: "tina",
+      kind: "race",
+      name: "Circuit Tina",
+    } as IslandSite);
     await fixture.whenStable();
-    expect(hub.setDifficulty).toHaveBeenLastCalledWith(Difficulty.cc200);
-    state.difficultyId.set("cc50");
-    await fixture.whenStable();
-    expect(hub.setDifficulty).toHaveBeenLastCalledWith(Difficulty.cc50);
+    await key("Enter");
+    expect(panel()).toBeNull();
+    expect(hub.startRace.mock.calls[0][1].difficulty).toBe(Difficulty.cc200);
   });
 
   it("starts a race from the island at the cylinder class chosen", async () => {
@@ -534,6 +560,7 @@ describe("HubPageComponent: the pause menu", () => {
     state.difficultyId.set("cc150");
     const site = { id: "city", kind: "race", name: "Retro City" };
     fixture.componentInstance.enter(site as IslandSite);
+    fixture.componentInstance.launchRace();
     expect(navigate).toHaveBeenCalledWith(["/course"]);
     // (the race page's rules: MenuStateService.raceRules)
     expect(state.circuitId()).toBe("city");
@@ -557,6 +584,7 @@ describe("HubPageComponent: the pause menu", () => {
       const state = TestBed.inject(MenuStateService);
       state.difficultyId.set("cc150");
       fixture.componentInstance.enter(site as IslandSite);
+      fixture.componentInstance.launchRace();
       await fixture.whenStable();
       expect(navigate).not.toHaveBeenCalled();
       expect(hub.startRace).toHaveBeenCalledTimes(1);
@@ -585,6 +613,7 @@ describe("HubPageComponent: the pause menu", () => {
 
     it("shows the races' HUD of the object held, the poison and the slipstream", async () => {
       fixture.componentInstance.enter(site as IslandSite);
+      fixture.componentInstance.launchRace();
       await fixture.whenStable();
       const slot = () => element.querySelector("app-power-slot.race-power");
       expect(slot()).not.toBeNull();
@@ -629,6 +658,7 @@ describe("HubPageComponent: the pause menu", () => {
         kind: "race",
         name: "Retro City",
       } as IslandSite);
+      fixture.componentInstance.launchRace();
       expect(hub.startRace).not.toHaveBeenCalled();
       expect(navigate).toHaveBeenCalledWith(["/course"]);
     });
@@ -638,10 +668,12 @@ describe("HubPageComponent: the pause menu", () => {
       await fixture.whenStable();
       expect(fixture.componentInstance.entrance()).not.toBeNull();
       fixture.componentInstance.enter();
+      fixture.componentInstance.launchRace();
       await fixture.whenStable();
       expect(fixture.componentInstance.entrance()).toBeNull();
       expect(element.querySelector(".site")).toBeNull();
       fixture.componentInstance.enter(site as IslandSite);
+      fixture.componentInstance.launchRace();
       expect(hub.startRace).toHaveBeenCalledTimes(1);
       fixture.componentInstance.openMapTab();
       expect(fixture.componentInstance.pauseOpen()).toBe(false);
@@ -649,6 +681,7 @@ describe("HubPageComponent: the pause menu", () => {
 
     it("« Abandonner » in the race's pause gives the race up", async () => {
       fixture.componentInstance.enter(site as IslandSite);
+      fixture.componentInstance.launchRace();
       await fixture.whenStable();
       escape();
       await fixture.whenStable();
@@ -671,6 +704,7 @@ describe("HubPageComponent: the pause menu", () => {
 
     it("shows the scores at the end: back to the island, or the race again", async () => {
       fixture.componentInstance.enter(site as IslandSite);
+      fixture.componentInstance.launchRace();
       await fixture.whenStable();
       let now = 1000;
       const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
@@ -1087,6 +1121,9 @@ describe("HubPageComponent: a game pad", () => {
     await tap(PAD.A);
     expect(element.querySelector(".play")).toBeNull();
     expect(element.querySelector(".go app-pad-button")).not.toBeNull();
+    // (its class first, A again: off)
+    expect(element.querySelector("app-hub-race-choice")).not.toBeNull();
+    await tap(PAD.A);
     expect(navigate).toHaveBeenCalledWith(["/course"]);
   });
 

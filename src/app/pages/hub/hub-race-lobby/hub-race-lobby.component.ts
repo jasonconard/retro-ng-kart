@@ -9,6 +9,7 @@ import {
   signal,
 } from "@angular/core";
 import { DIFFICULTIES } from "../../../menu/catalog";
+import { MenuStateService } from "../../../menu/menu-state.service";
 import { settingsLine } from "../hub-race-call/hub-race-call.component";
 import { INVITE_WINDOW } from "../../../engine/multi/multi-race";
 import { MultiService } from "../../../engine/multi/multi.service";
@@ -37,6 +38,7 @@ const LAPS = [1, 3, 5];
 export class HubRaceLobbyComponent {
   readonly multi = inject(MultiService);
   private readonly i18n = inject(I18nService);
+  private readonly state = inject(MenuStateService);
   private readonly element: ElementRef<HTMLElement> = inject(ElementRef);
   private readonly now = signal(performance.now());
   readonly classes = DIFFICULTIES;
@@ -86,6 +88,11 @@ export class HubRaceLobbyComponent {
     const lobby = this.lobby();
     if (lobby && lobby.settings[key] !== value) {
       this.multi.setLobbySettings({ ...lobby.settings, [key]: value });
+    }
+    // (the class chosen kept for the next race, as alone)
+    const kept = key === "cc" && this.classes.find((c) => c.value === value);
+    if (kept) {
+      this.state.difficultyId.set(kept.id);
     }
   }
 

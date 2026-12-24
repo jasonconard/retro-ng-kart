@@ -80,7 +80,7 @@ describe("GarageBoardComponent", () => {
       fixture.componentInstance.drivers().length
     );
     // (the vehicle, the tyres, the accessory, the cylinder class, the effects, the shop)
-    expect(el.querySelectorAll(".part").length).toBe(6);
+    expect(el.querySelectorAll(".part").length).toBe(5);
     expect(el.querySelectorAll(".stat").length).toBe(6);
     expect(el.textContent).toContain(state.driver().name);
   });
@@ -321,16 +321,6 @@ describe("GarageBoardComponent", () => {
     expect(state.lookWith({}).legend).toBeUndefined();
   });
 
-  it("sets the cylinder class from its line in the vehicle", async () => {
-    const { fixture, state, board } = await create();
-    state.difficultyId.set("cc100");
-    board.row.set("cc");
-    board.onKey(new KeyboardEvent("keydown", { key: "ArrowRight" }));
-    expect(state.difficultyId()).toBe("cc150");
-    await fixture.whenStable();
-    expect(fixture.nativeElement.textContent).toContain("150cc · Turbo");
-  });
-
   it("has an English text for each of the garage's catalogue texts", () => {
     for (const part of [
       ...VEHICLES,
@@ -380,7 +370,7 @@ describe("GarageBoardComponent", () => {
         expect(shown).not.toContain(`« ${nickname} »`);
       }
     }
-    // (each part on its line, each cylinder class)
+    // (each part on its line)
     const lines = [
       ["vehicle", VEHICLES],
       ["tyres", TYRES],
@@ -398,12 +388,6 @@ describe("GarageBoardComponent", () => {
           }
         }
       }
-    }
-    for (const d of DIFFICULTIES) {
-      state.difficultyId.set(d.id);
-      expect(await text()).toContain(
-        `${d.label} · ${DIFFICULTY_NAMES_EN[d.id]}`
-      );
     }
     // (the effects' window)
     board.openEffects();

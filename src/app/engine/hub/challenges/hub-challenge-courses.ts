@@ -24,6 +24,9 @@ import {
   gatePosts,
 } from "./challenge-courses";
 import type { ChallengeMarks } from "./challenge.service";
+import { CHALLENGES } from "./challenge-catalog";
+import { drawSign } from "./challenge-sign";
+import { CHALLENGE_SIGNS } from "./challenge-signs.data";
 import { RING_RAMP, allThemes } from "./theme-courses";
 import { HubThemeCourses, drawTheme, themePoints } from "./hub-theme-courses";
 import { ROUTE_COURSES } from "./route-courses";
@@ -43,6 +46,7 @@ import { GUARDIAN_HOPS, HOP_LAUNCH } from "../prelude/prelude-ramps";
  * - contre-la-montre : chaque porte, deux mâts et une traverse cyan, l'arrivée en
  *   damier.
  *
+ * - au départ de chacun, son panneau (challenge-sign.ts), dans le même maillage ;
  * - itinéraire : les portes d'un contre-la-montre, montrées pendant ce défi seulement,
  *   et ses flèches au sol (hub-route-arrows.ts).
  *
@@ -219,6 +223,15 @@ export class HubChallengeCourses {
         true
       );
     }
+    // (leur panneau, lui, toujours là)
+    for (const { id } of [...ROUTE_COURSES, ...CLIMB_RUNS]) {
+      const sign = CHALLENGE_SIGNS[id];
+      if (sign) {
+        this.add(`panneau-${id}`, [{ x: sign[0], y: sign[1] }], (b, h) =>
+          signOf(b, id, h)
+        );
+      }
+    }
     // (une ascension : ses portes sur les replats de la montagne, à leurs hauteurs)
     for (const run of CLIMB_RUNS) {
       this.add(
@@ -287,6 +300,9 @@ export class HubChallengeCourses {
         const b = new LowPolyBuilder(() => 0, Math.round(x + y));
         b.albedo = true;
         draw(b, heightAt);
+        if (!running) {
+          signOf(b, id, heightAt);
+        }
         return b;
       },
     });
@@ -420,6 +436,15 @@ export class HubChallengeCourses {
     this.ghost?.geometry.dispose();
     this.material.dispose();
     this.ghostMaterial.dispose();
+  }
+}
+
+/** Le panneau d'un défi, s'il en a un */
+function signOf(b: LowPolyBuilder, id: string, h: HeightAt) {
+  const sign = CHALLENGE_SIGNS[id];
+  const challenge = sign && CHALLENGES.find((c) => c.id === id);
+  if (challenge) {
+    drawSign(b, challenge, sign, h);
   }
 }
 

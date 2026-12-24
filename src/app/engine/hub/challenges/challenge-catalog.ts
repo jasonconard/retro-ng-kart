@@ -17,6 +17,8 @@ import { THEME_TABLE, ThemeEntry } from "./theme-table";
 import { ROUTE_COURSES, RouteCourse } from "./route-courses";
 import { CLIMB_MEDALS, CLIMB_RUNS } from "../progression/climb-run";
 import { ChaseRules, DuelRules, EscapeRules } from "./theme-rules";
+import { REFERENCE_TIMES } from "./challenge-times.data";
+import { FORMER_MEDALS } from "./challenge-former-medals.data";
 import type { ExamSpec } from "../school/exam-specs";
 
 /**
@@ -115,10 +117,23 @@ export interface Challenge {
   exam?: ExamSpec;
 }
 
-/** The kart's average speed on a time trial's way, for its medals (map px per s) */
-const TRIAL_SPEED = 80;
-/** A time trial's medals: its way's length at TRIAL_SPEED, this many times */
-const TRIAL_MEDALS = [1.9, 1.5, 1.25] as const;
+/**
+ * A time-based challenge's reference (s): a clean drive at 200cc (the island's class,
+ * rules.ts ROAM_CLASS), without a drift nor a boost, MEASURED on the real driving
+ * (tools/challenges/measure-times.ts: engine, brakes, turns, slopes and ground — the
+ * bends do not follow the class). None measured: its way's length at MEAN_SPEED
+ */
+const MEAN_SPEED = 135;
+export const referenceOf = (id: string, length: number): number =>
+  REFERENCE_TIMES[id] ?? length / MEAN_SPEED;
+/**
+ * A time trial's medals: its reference, this many times. The same shares as the 100cc
+ * medals had on a clean drive (measured on the 13 zones, 2026-12-25): gold, a good
+ * drive with a small mistake; silver, a correct one; bronze, a fall or two
+ */
+export const TRIAL_MEDALS = [1.8, 1.4, 1.15] as const;
+/** The former rules' time trials (legacy): their average speed (map px per s) */
+const LEGACY_TRIAL_SPEED = 80;
 /** The former rules (legacy): the place-to-place time trial's, drift's, jump's medals */
 const LEGACY_TRIAL_MEDALS = [2.2, 1.75, 1.45] as const;
 const LEGACY_DRIFT_MEDALS = [6, 12, 18] as const;
@@ -130,10 +145,10 @@ const TRIAL_MAX = 5200;
 /**
  * A drift: its time (s, by its gates), its medals (points by gate: about half its
  * gates drifted for the bronze, all of them and some mini-turbos for the silver, red
- * ones chained for the gold)
+ * ones chained for the gold ; 2026-12-25, 200cc: a gate every 2 s, fewer red ones)
  */
 export const DRIFT_TIME = { base: 20, gate: 4 };
-export const DRIFT_MEDALS = [60, 150, 260] as const;
+export const DRIFT_MEDALS = [60, 140, 220] as const;
 /** A jump: its tries, each one's time (s), its medals (points) */
 export const JUMP_TRIES = 5;
 export const JUMP_TRY_TIME = 12;
@@ -374,10 +389,11 @@ function regionChallenges(
   };
   const trial = courses.trial;
   if (trial) {
-    const ideal = trial.length / TRIAL_SPEED;
+    const ideal = referenceOf(`trial-${region}`, trial.length);
     // (the former rules' time trial: from place to place, as the crow flies)
     const legacy = places.trial
-      ? gap(pointOf(places.trial.from), pointOf(places.trial.to)) / TRIAL_SPEED
+      ? gap(pointOf(places.trial.from), pointOf(places.trial.to)) /
+        LEGACY_TRIAL_SPEED
       : null;
     list.push({
       ...base,
@@ -464,26 +480,28 @@ function regionChallenges(
 }
 
 /**
- * The themes' medals (étape 2), by family:
- * - duel: your time less the champion's (s): +3 bronze (close), 0 silver (won), −3 gold;
+ * The themes' medals (étape 2; at 200cc since 2026-12-25), by family (« its reference »:
+ * referenceOf):
+ * - duel: your time less the champion's (s): +3 bronze (close), 0 silver (won), −2 gold;
  * - chase: the time to catch the runaway: before it gets away (bronze), in 75 % then
- *   62 % of its time (Chrome, 2026-12-22: a perfect line caught it at 73 %);
- * - escape: the time to the shelter: before the front gets there (bronze), then a time
- *   trial's silver and gold on its way;
- * - delivery: the time with 5 s a bump, 2, 1.6, 1.3 times the way's at TRIAL_SPEED;
- * - night (or fog): a time trial's on its way (the fog's a little more lenient);
- * - rings: points, 100 a ring: half of them, all, all with 30 % of the time left;
+ *   57 % of its time;
+ * - escape: the time to the shelter: before the front gets there (bronze), then 1.28
+ *   and 1.1 times its reference;
+ * - delivery: the time with 5 s a bump, 2, 1.6, 1.28 times its reference;
+ * - night: a time trial's (the fog's a little more lenient);
+ * - rings: points, 100 a ring: half of them, all, all with 45 % of the time left;
  * - precision: points, 100 a target's centre: 40, 65, 88 a target;
- * - collect: points, 100 an item: 60 %, all, all with 20 s left.
+ * - collect: points, 100 an item: 60 %, all, all with 25 s left.
  */
 export const THEME_MEDALS = {
-  duel: [3, 0, -3] as const,
-  chase: [1, 0.75, 0.62] as const,
-  delivery: [2, 1.6, 1.3] as const,
-  fog: [2.1, 1.65, 1.35] as const,
-  ringsTime: { base: 10, ring: 9, gold: 0.3 },
-  precision: { base: 8, pad: 14, medals: [40, 65, 88] as const },
-  collect: { window: 90, bronze: 0.6, goldSeconds: 20 },
+  duel: [3, 0, -2] as const,
+  chase: [1, 0.75, 0.57] as const,
+  escape: [1.28, 1.1] as const,
+  delivery: [2, 1.6, 1.28] as const,
+  fog: [1.9, 1.5, 1.22] as const,
+  ringsTime: { base: 10, ring: 6.5, gold: 0.45 },
+  precision: { base: 8, pad: 9, medals: [40, 65, 88] as const },
+  collect: { window: 80, bronze: 0.6, goldSeconds: 25 },
 };
 
 function themeChallenge(
@@ -492,7 +510,7 @@ function themeChallenge(
   entry: ThemeEntry
 ): Challenge {
   const route = course.route;
-  const ideal = route ? route.length / TRIAL_SPEED : 0;
+  const ideal = route ? referenceOf(course.id, route.length) : 0;
   const times = (k: readonly number[]) =>
     [round(ideal * k[0]), round(ideal * k[1]), round(ideal * k[2])] as const;
   let medals: readonly [number, number, number] = [0, 0, 0];
@@ -500,13 +518,13 @@ function themeChallenge(
   let lower = true;
   switch (course.family) {
     case "duel": {
-      const duel = new DuelRules(route!, entry.pace ?? 1, course.grip);
+      const duel = new DuelRules(route!, entry.pace, course.grip, ideal);
       medals = THEME_MEDALS.duel;
       window = round(duel.rivalTime);
       break;
     }
     case "chase": {
-      const chase = new ChaseRules(route!, entry.pace ?? 1, course.grip);
+      const chase = new ChaseRules(route!, entry.pace, course.grip, ideal);
       const t = chase.escapeTime;
       const k = THEME_MEDALS.chase;
       medals = [round(t * k[0]), round(t * k[1]), round(t * k[2])];
@@ -514,14 +532,10 @@ function themeChallenge(
       break;
     }
     case "escape": {
-      const escape = new EscapeRules(route!, course.grip);
-      const trial = times(TRIAL_MEDALS);
+      const escape = new EscapeRules(route!, course.grip, ideal);
       const bronze = round(escape.frontTime);
-      medals = [
-        bronze,
-        Math.min(trial[1], round(bronze * 0.85)),
-        Math.min(trial[2], round(bronze * 0.72)),
-      ];
+      const [silver, gold] = THEME_MEDALS.escape;
+      medals = [bronze, round(ideal * silver), round(ideal * gold)];
       window = bronze;
       break;
     }
@@ -538,7 +552,7 @@ function themeChallenge(
     case "rings": {
       const n = course.rings?.length ?? 0;
       const t = THEME_MEDALS.ringsTime;
-      window = t.base + t.ring * n;
+      window = Math.round(t.base + t.ring * n);
       medals = [
         100 * Math.ceil(n / 2),
         100 * n,
@@ -602,12 +616,10 @@ function themeChallenges(region: CarnetRegionId): Challenge[] {
 }
 
 /**
- * An itinerary's medals: its reference time (a clean drive at 100cc without a boost,
- * its turns, its ground and its slopes counted: route-planner.ts routeTime), this many
- * times: a clean drive without a boost takes about 0.92 (driven in the game, 2026-12-24),
- * the gold forgives one small mistake, the bronze a fall or a wrong turn
+ * An itinerary's medals: its reference (referenceOf), this many times: the gold forgives
+ * one small mistake, the bronze a fall or a wrong turn
  */
-export const ROUTE_MEDALS = [1.6, 1.25, 0.98] as const;
+export const ROUTE_MEDALS = [1.7, 1.33, 1.08] as const;
 
 /** The itineraries starting in a zone */
 function routeChallenges(region: CarnetRegionId): Challenge[] {
@@ -625,9 +637,9 @@ function routeChallenges(region: CarnetRegionId): Challenge[] {
       window: 0,
       tries: 0,
       medals: [
-        round(route.time * ROUTE_MEDALS[0]),
-        round(route.time * ROUTE_MEDALS[1]),
-        round(route.time * ROUTE_MEDALS[2]),
+        round(referenceOf(route.id, route.length) * ROUTE_MEDALS[0]),
+        round(referenceOf(route.id, route.length) * ROUTE_MEDALS[1]),
+        round(referenceOf(route.id, route.length) * ROUTE_MEDALS[2]),
       ],
       lower: true,
       legacy: null,
@@ -681,6 +693,15 @@ export function legacyMedalOf(challenge: Challenge, value: number | null) {
   return challenge.legacy
     ? medalFor(challenge.legacy, challenge.lower, value)
     : 0;
+}
+
+/**
+ * The medal a record of the rules 2 gave (v0.1.62 to v0.1.66, the times at 100cc); an
+ * exam: its medals did not change (its records are kept)
+ */
+export function formerMedalOf(challenge: Challenge, value: number | null) {
+  const medals = FORMER_MEDALS[challenge.id];
+  return medals ? medalFor(medals, challenge.lower, value) : 0;
 }
 
 function medalFor(

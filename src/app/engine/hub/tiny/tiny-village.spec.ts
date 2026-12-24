@@ -1,5 +1,5 @@
 import { MoveAction, Racer, RotateDirection } from "../../models/racer";
-import { Difficulty } from "../../models/rules";
+import { ROAM_CLASS } from "../../models/rules";
 import { gridRacer } from "../../race/starting-grid";
 import { CARNET_PLACES } from "../carnet/carnet-catalog";
 import { PlaceGrid } from "../carnet/carnet-detect";
@@ -441,7 +441,7 @@ describe("Chapeau-Bas sur la vraie île", () => {
       const at = fromVillage(side, -110);
       const racer = gridRacer(
         [],
-        Difficulty.cc100,
+        ROAM_CLASS,
         drivers[0],
         at,
         V.way + slant,

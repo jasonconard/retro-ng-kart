@@ -462,7 +462,7 @@
     <app-challenge-hud
       [touch]="showTouch()"
       [pad]="padActive()"
-      [quiet]="!!entrance() || pauseOpen() || !!arenaChoice()"
+      [quiet]="!!entrance() || pauseOpen() || !!arenaChoice() || !!raceChoice()"
     />
   }
   @if (challenges.result(); as result) {
@@ -665,6 +665,13 @@
   }
   @if (lobbyOpen()) {
     <app-hub-race-lobby />
+  }
+  @if (raceChoice(); as course) {
+    <app-hub-race-choice
+      [course]="course"
+      (launched)="launchRace()"
+      (closed)="closeRace()"
+    />
   }
   @if (arenaChoice(); as arena) {
     <app-hub-arena-choice

@@ -29,7 +29,7 @@ const ARENA = "arena";
 const SITES = "sites";
 const FROST = "frost";
 
-const wallCrags = (walls: readonly ClimbWall[]): Crag[] =>
+export const wallCrags = (walls: readonly ClimbWall[]): Crag[] =>
   walls.map((wall) => ({ kind: "wall", wall }));
 
 /**

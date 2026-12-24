@@ -25,7 +25,6 @@ import { CarnetService } from "../../engine/hub/carnet/carnet.service";
 import { STICKERS, stickerUrl } from "../../engine/kart3d/stickers";
 import { pilotLook, portraitUrl } from "../../engine/kart3d/kart3d-looks";
 import {
-  DIFFICULTIES,
   EFFECTS,
   EFFECT_COLORS,
   EffectId,
@@ -38,7 +37,6 @@ import {
   VEHICLES,
 } from "../../menu/catalog";
 import {
-  DIFFICULTY_NAMES_EN,
   EFFECTS_EN,
   NICKNAMES_EN,
   PARTS_EN,
@@ -69,13 +67,12 @@ export interface GarageHint {
  * with ↑ ↓ (← → change them; Escape: back to the pilot)
  */
 export type GarageRow =
-  "pilot" | "vehicle" | "tyres" | "gadget" | "cc" | "custom" | "shop";
+  "pilot" | "vehicle" | "tyres" | "gadget" | "custom" | "shop";
 export const GARAGE_ROWS: GarageRow[] = [
   "pilot",
   "vehicle",
   "tyres",
   "gadget",
-  "cc",
   "custom",
   "shop",
 ];
@@ -403,13 +400,6 @@ export class GarageBoardComponent {
         position: `${index + 1}/${list.length}`,
       };
     };
-    const cc = Math.max(
-      0,
-      DIFFICULTIES.findIndex((d) => d.id === this.state.difficultyId())
-    );
-    const ccName =
-      (this.english() ? DIFFICULTY_NAMES_EN[DIFFICULTIES[cc].id] : null) ??
-      DIFFICULTIES[cc].name;
     return [
       line("vehicle", "garage.vehicle", VEHICLES, this.state.vehicle()),
       line("tyres", "garage.tyres", TYRES, this.state.tyres()),
@@ -419,14 +409,6 @@ export class GarageBoardComponent {
         this.state.gadgets(),
         this.state.gadget()
       ),
-      // (the cylinder class: the island's races, with the parts)
-      {
-        row: "cc",
-        label: "garage.ccRow",
-        icon: "gauge",
-        name: `${DIFFICULTIES[cc].label} · ${ccName}`,
-        position: `${cc + 1}/${DIFFICULTIES.length}`,
-      },
     ];
   });
 
@@ -473,10 +455,6 @@ export class GarageBoardComponent {
     }
   }
 
-  setDifficulty(id: string) {
-    this.state.difficultyId.set(id);
-  }
-
   /** The next (1) or previous (-1) choice on a line */
   step(row: GarageRow, direction: 1 | -1) {
     this.row.set(row);
@@ -508,15 +486,6 @@ export class GarageBoardComponent {
           (id) => this.state.setLoadout({ gadget: id })
         );
         break;
-      case "cc": {
-        const index = DIFFICULTIES.findIndex(
-          (d) => d.id === this.state.difficultyId()
-        );
-        const next =
-          (index + direction + DIFFICULTIES.length) % DIFFICULTIES.length;
-        this.setDifficulty(DIFFICULTIES[next].id);
-        break;
-      }
       case "custom":
         this.openEffects();
         break;

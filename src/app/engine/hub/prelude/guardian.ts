@@ -85,8 +85,9 @@ const STAGGER_SPEED = 150;
 const STUN_TIME = 4000;
 /**
  * La frappe : il lève les poings (ms : son anneau d'alerte au sol, à la portée de
- * l'onde, le dit tout ce temps), l'onde s'élargit jusqu'à (px) en (ms) : ~100 px/s, à
- * peine plus vite qu'un kart en 100cc (84 px/s) ; un saut ou un tremplin la passe
+ * l'onde, le dit tout ce temps), l'onde s'élargit jusqu'à (px) en (ms) : ~100 px/s : un
+ * kart lancé en 200cc (~158 px/s) la distance, un kart qui traîne la prend ; un saut ou
+ * un tremplin la passe
  */
 export const SLAM_WINDUP = 1600;
 export const SHOCK_REACH = 175;

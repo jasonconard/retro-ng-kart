@@ -155,6 +155,8 @@ export class TitanLaveView {
   private readonly stone: MeshToonMaterial;
   private readonly glow: MeshBasicMaterial;
   private readonly lava: MeshBasicMaterial;
+  /** Sa couleur au repos (celle de la lave de l'île), que son éclat multiplie */
+  private readonly baseLava: Color;
   private readonly lavaTexture: DataTexture;
   private readonly sheet: Mesh;
   private readonly rings: Mesh[] = [];
@@ -253,6 +255,7 @@ export class TitanLaveView {
     this.lavaTexture = crustTexture();
     const wide = TITAN_DOME - 4;
     this.lavaTexture.repeat.set((2 * wide) / LAVA_TILE, (2 * wide) / LAVA_TILE);
+    this.baseLava = lava.clone();
     this.lava = new MeshBasicMaterial({
       color: lava.clone(),
       map: this.lavaTexture,
@@ -693,8 +696,8 @@ export class TitanLaveView {
     // (elle brille en montant : la marée s'annonce sur tout le lac)
     const warned =
       foe.state === "tide" ? 0.35 + 0.3 * Math.sin(now / 95) : 0.12 * pulse;
-    this.lava.color.setScalar(1 + (foe.state === "tide" ? warned : warned));
-    this.lava.color.multiply(this.lavaColor);
+    this.lava.color.setScalar(1 + warned);
+    this.lava.color.multiply(this.baseLava);
     const drift = ((now / 1000) * DRIFT) / LAVA_TILE;
     this.lavaTexture.offset.set(drift, drift * 0.6);
     this.glow.color.setScalar(
@@ -710,13 +713,6 @@ export class TitanLaveView {
     this.renderFlight(now, dt);
     this.renderBits(dt);
   }
-
-  private get lavaColor(): Color {
-    this.baseLava ??= this.lava.color.clone();
-    return this.baseLava;
-  }
-
-  private baseLava: Color | null = null;
 
   /** Combien il est sorti de la lave (0 : dessous) */
   private emerged(now: number): number {

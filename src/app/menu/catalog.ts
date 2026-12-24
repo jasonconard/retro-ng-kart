@@ -391,7 +391,7 @@ export const DIFFICULTIES: DifficultyInfo[] = [
   {
     id: "cc50",
     label: "50cc",
-    name: "Balade",
+    name: "Tranquille",
     level: 1,
     value: Difficulty.cc50,
   },

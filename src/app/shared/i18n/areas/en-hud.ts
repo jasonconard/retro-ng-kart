@@ -198,6 +198,9 @@ export const EN_HUD: Record<keyof typeof FR_HUD, string> = {
   "hud.news.flagCarryingShort": "Bring the flag home",
 
   // ---- An arena's game choice ----
+  "hud.raceChoice.laps": "Race · {n} laps",
+  "hud.raceChoice.class": "Engine class",
+  "hud.raceChoice.go": "Race",
   "hud.choice.back": "Back to the island",
   "hud.choice.pill": "Arena",
   "hud.choice.island": "Island · ",

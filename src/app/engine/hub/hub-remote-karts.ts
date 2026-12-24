@@ -19,7 +19,7 @@ import {
   RotateDirection,
 } from "../models/racer";
 import { opponentDriftPic, viewPic } from "../models/racer";
-import { Difficulty } from "../models/rules";
+import { ROAM_CLASS } from "../models/rules";
 import { gridRacer } from "../race/starting-grid";
 import { RacerService } from "../services/racer.service";
 import { normalizeAngle } from "../ai/ai-driver";
@@ -522,7 +522,7 @@ export class HubRemoteKarts {
 
   private add(player: RemotePlayer) {
     const driver = this.driverOf(player.look);
-    const racer = gridRacer([], Difficulty.cc100, driver, { x: 0, y: 0 }, 0, {
+    const racer = gridRacer([], ROAM_CLASS, driver, { x: 0, y: 0 }, 0, {
       name: player.name,
       ai: null,
       tint: null,

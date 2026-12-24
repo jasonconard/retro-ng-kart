@@ -92,13 +92,14 @@ export interface ThemeRules {
 // ---- Le tracé et ceux qui le suivent ----
 
 /**
- * Le kart en ligne droite, à fond (px par seconde) : en 100cc, ~1,43 px par pas
- * (driver.service.ts getCarMaxSpeed, Difficulty.cc100), 60 pas par seconde
+ * Le kart en ligne droite, à fond (px par seconde) : en 200cc (la cylindrée de l'île,
+ * rules.ts ROAM_CLASS), ~2,65 px par pas (driver.service.ts getCarMaxSpeed), 60 pas par
+ * seconde
  */
-export const KART_TOP = 86;
-/** L'accélération et le freinage d'un kart qui suit le tracé (px/s²) */
-const PATH_ACCEL = 70;
-const PATH_BRAKE = 140;
+export const KART_TOP = 158;
+/** L'accélération et le freinage d'un kart qui suit le tracé (px/s²) : mesurés */
+const PATH_ACCEL = 110;
+const PATH_BRAKE = 200;
 
 /**
  * Un tracé (les points d'un contre-la-montre, ~64 px d'écart) : sa longueur, le point
@@ -212,6 +213,13 @@ export class RoutePath {
     return v;
   }
 
+  /** Les mêmes vitesses, étirées pour qu'il arrive au bout en `seconds` s */
+  speedsIn(seconds: number): number[] {
+    const speeds = this.speeds(KART_TOP);
+    const k = this.timeOf(speeds) / Math.max(1, seconds);
+    return speeds.map((v) => v * k);
+  }
+
   /** Le sol au point i (1 sans donnée) */
   gripAtPoint(i: number): number {
     return this.grip[i] ?? 1;
@@ -303,13 +311,16 @@ const tenth = (n: number) => Math.round(n * 10) / 10;
 
 // ---- Le duel ----
 
-/** Le champion : son allure en ligne droite, une part de KART_TOP (fois son `pace`) */
-export const DUEL = { top: 0.9, giveUp: 20 };
+/**
+ * Le champion : son temps, tant de fois celui d'une conduite propre (challenge-catalog.ts
+ * referenceOf ; divisé par son `pace`). Il se bat avec une petite faute, pas deux
+ */
+export const DUEL = { time: 1.15, giveUp: 20 };
 /**
  * Le champion part à côté du kart (px, à droite du tracé), pas dedans, et rejoint le
  * tracé en tant de px
  */
-export const DUEL_GRID = { aside: 13, merge: 240 };
+export const DUEL_GRID = { aside: 13, merge: 340 };
 
 /**
  * Le duel contre le champion de la zone : le tracé et ses portes comme un
@@ -328,10 +339,15 @@ export class DuelRules implements ThemeRules {
   constructor(
     readonly route: TrialCourse,
     readonly pace = 1,
-    grip: readonly number[] = []
+    grip: readonly number[] = [],
+    reference?: number
   ) {
     this.path = new RoutePath(route.path, grip);
-    const speeds = this.path.speeds(KART_TOP * DUEL.top * pace);
+    const speeds = this.path.speedsIn(
+      ((reference ?? this.path.timeOf(this.path.speeds(KART_TOP))) *
+        DUEL.time) /
+        pace
+    );
     this.rival = new PathKart(this.path, speeds);
     this.rivalTime = this.path.timeOf(speeds);
     this.trial = new TrialProgress(route, route.finish.half + 30);
@@ -405,12 +421,12 @@ export class DuelRules implements ThemeRules {
 // ---- La poursuite ----
 
 /**
- * Le fuyard : son avance au départ (px le long du tracé), son allure (une part de
- * KART_TOP, fois son `pace`), la distance à laquelle on l'attrape (px)
+ * Le fuyard : son avance au départ (px le long du tracé), son temps pour tout le tracé
+ * (tant de fois celui d'une conduite propre, divisé par son `pace`), la distance à
+ * laquelle on l'attrape (px). Le temps vient de la vraie conduite, pas de la vitesse de
+ * pointe : dans les dunes, un fuyard compté sur elle s'éloignait (Chrome, 2026-12-22)
  */
-// (essai Chrome 2026-12-22 : dans les dunes, le kart à fond tient ~60 px/s, pas 86 —
-// les pentes, les virages ; un fuyard à 0,74 s'éloignait : 0,66)
-export const CHASE = { lead: 200, top: 0.66, catch: 20 };
+export const CHASE = { lead: 520, time: 1.42, catch: 24 };
 
 /**
  * La poursuite : un fuyard part devant toi sur le tracé ; le rattraper (à moins de
@@ -426,10 +442,15 @@ export class ChaseRules implements ThemeRules {
   constructor(
     readonly route: TrialCourse,
     readonly pace = 1,
-    grip: readonly number[] = []
+    grip: readonly number[] = [],
+    reference?: number
   ) {
     this.path = new RoutePath(route.path, grip);
-    const speeds = this.path.speeds(KART_TOP * CHASE.top * pace);
+    const speeds = this.path.speedsIn(
+      ((reference ?? this.path.timeOf(this.path.speeds(KART_TOP))) *
+        CHASE.time) /
+        pace
+    );
     const lead = Math.min(CHASE.lead, this.path.length / 4);
     this.thief = new PathKart(this.path, speeds, lead);
     this.escapeTime = this.path.timeOf(speeds, lead);
@@ -462,13 +483,13 @@ export class ChaseRules implements ThemeRules {
 // ---- La fuite ----
 
 /**
- * Le front d'une fuite : son retard au départ (px derrière toi sur le tracé), son
- * allure (une part de KART_TOP) au départ et au plus fort (il accélère pendant
- * `ramp` s)
+ * Le front d'une fuite : son retard au départ (px derrière toi sur le tracé), son temps
+ * pour arriver à l'abri (tant de fois celui d'une conduite propre) ; il accélère
+ * (`rise`, pendant `ramp` s)
  */
-export const ESCAPE = { behind: 240, top: 0.6, rise: 0.18, ramp: 20 };
+export const ESCAPE = { behind: 420, time: 1.55, rise: 0.25, ramp: 14 };
 /** La flèche d'une fuite : le point du tracé à cette distance devant le kart (px) */
-export const ESCAPE_LOOK = 200;
+export const ESCAPE_LOOK = 340;
 
 /**
  * La fuite : un danger (avalanche, coulée, marée) avance derrière toi le long du
@@ -479,33 +500,57 @@ export class EscapeRules implements ThemeRules {
   readonly path: RoutePath;
   /** Où en est le front (px le long du tracé) */
   front: number;
-  /** Le temps (s) que met le front à arriver au bout */
+  /** Le temps (s) que met le front à arriver au bout, son allure de départ (px/s) */
   readonly frontTime: number;
+  private pace: number;
   private kartS = 0;
   private readonly finish: TrialProgress;
 
   constructor(
     readonly route: TrialCourse,
-    grip: readonly number[] = []
+    grip: readonly number[] = [],
+    reference?: number
   ) {
     this.path = new RoutePath(route.path, grip);
     this.front = -ESCAPE.behind;
-    // (le temps du front : intégré à pas d'un dixième)
-    let s = -ESCAPE.behind;
-    let t = 0;
-    while (s < this.path.length && t < 600) {
-      s += ESCAPE_SPEED(t) * this.path.gripAt(s) * 0.1;
-      t += 0.1;
+    const goal =
+      (reference ?? this.path.timeOf(this.path.speeds(KART_TOP))) * ESCAPE.time;
+    // (son allure : celle qui l'amène à l'abri à ce temps, cherchée en quelques essais)
+    this.pace = (this.path.length + ESCAPE.behind) / goal;
+    for (let k = 0; k < 6; k++) {
+      this.pace *= this.arrival() / goal;
     }
-    this.frontTime = tenth(t);
+    this.frontTime = tenth(this.arrival());
     this.finish = new TrialProgress(
       { ...route, gates: [] },
       route.finish.half + 30
     );
   }
 
+  /** L'allure du front (px/s) au bout de `t` s, sur le sol où il est */
+  private speed(t: number, s: number): number {
+    return (
+      this.pace *
+      (1 + ESCAPE.rise * Math.min(1, t / ESCAPE.ramp)) *
+      this.path.gripAt(s)
+    );
+  }
+
+  /** Le temps (s) du front jusqu'à l'abri (intégré à pas d'un dixième) */
+  private arrival(): number {
+    let s = -ESCAPE.behind;
+    let t = 0;
+    while (s < this.path.length && t < 600) {
+      const v = this.speed(t, s);
+      const step = Math.min(0.1, (this.path.length - s) / v);
+      s += v * step + 1e-6;
+      t += step;
+    }
+    return t;
+  }
+
   step(s: ThemeSample, elapsed: number, dt: number): ThemeStep {
-    this.front += ESCAPE_SPEED(elapsed) * this.path.gripAt(this.front) * dt;
+    this.front += this.speed(elapsed, this.front) * dt;
     this.kartS = this.path.progress(s.x, s.y, this.kartS);
     const state = this.state;
     state.front = this.front;
@@ -524,7 +569,7 @@ export class EscapeRules implements ThemeRules {
       key: "th.escape.gap",
       params: { m: Math.max(0, Math.round(gap / 8)) },
     };
-    state.danger = Math.max(0, Math.min(1, 1 - gap / 400));
+    state.danger = Math.max(0, Math.min(1, 1 - gap / 700));
     if (this.finish.step(s.x, s.y) === "finish") {
       return {
         done: {
@@ -540,13 +585,6 @@ export class EscapeRules implements ThemeRules {
     }
     return {};
   }
-}
-
-/** L'allure du front (px/s) au bout de `t` s */
-export function ESCAPE_SPEED(t: number): number {
-  return (
-    KART_TOP * ESCAPE.top * (1 + ESCAPE.rise * Math.min(1, t / ESCAPE.ramp))
-  );
 }
 
 // ---- La livraison ----

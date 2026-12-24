@@ -197,8 +197,8 @@ export const ZONE_FOLK: readonly ZoneFolk[] = [
     zone: "toundra",
     role: "indice",
     name: "Nanouk Moufle",
-    x: 13_344,
-    y: 4500,
+    x: 12_782,
+    y: 3966,
     rotation: 270,
     look: look("#4a8ab8", "#35658a", "#f0f0f4", "#c8d0dc"),
     says: [
@@ -372,8 +372,8 @@ export const ZONE_FOLK: readonly ZoneFolk[] = [
     zone: "cote",
     role: "indice",
     name: "Mousse Bigorneau",
-    x: 1857,
-    y: 6970,
+    x: 1922,
+    y: 7104,
     rotation: 36,
     look: look("#e8e0d0", "#b8b0a0", "#c03030"),
     says: [
