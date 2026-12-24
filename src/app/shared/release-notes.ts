@@ -15,6 +15,20 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.66",
+    date: "2026-12-24",
+    notes: [
+      "La carte de l'île est toute neuve : peinte vue du ciel, avec ses zones et leurs frontières. Plus tu zoomes, plus elle montre de détails.",
+      "Quatre nouveaux boss t'attendent : Le Grand Bourbeux dans le marais, le Kraken en mer, le Dragon azur aux piliers de grès et l'Aigle des cimes en montagne.",
+      "Chaque nouveau boss battu t'apprend quelque chose : rouler sur l'eau, plonger, planer ou grimper aux parois.",
+      "Sous la mer, un monde entier à explorer, avec un village caché. Les taches sombres sur la carte montrent où plonger.",
+      "Au large et dans le ciel, des îles secrètes, une course sur les vagues et une descente en planeur.",
+      "Dix-sept animaux rares se cachent sur l'île. Chacun donne un autocollant pour ton kart, et une livrée légendaire attend qui les trouve tous.",
+      "Au garage, une boutique propose de nouveaux véhicules à acheter avec tes pièces. D'autres se gagnent contre les boss.",
+      "L'île a de vrais bruitages, et six défis d'itinéraire avec des flèches au sol.",
+    ],
+  },
+  {
     version: "0.1.65",
     date: "2026-12-23",
     notes: [
