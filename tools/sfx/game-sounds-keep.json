@@ -23,5 +23,6 @@
   "roi-grogne": "5c", "roi-bond": "5a", "roi-retombe": "5c", "roi-touche": "5a",
   "roi-grandit": "5b", "roi-pas": "5a", "roi-trebuche": "5c", "roi-fuite": "5c",
   "roi-chapeaux": "5b", "roi-rebond": "5b", "roi-spores": "5c", "roi-disparait": "5b",
-  "roi-faux": "5b", "kart-rapetisse": "5a", "kart-regrandit": "5a"
+  "roi-faux": "5b", "kart-rapetisse": "5a", "kart-regrandit": "5a",
+  "titan-rugit": "6a?", "titan-leve": "6a?", "titan-poing": "6a?", "titan-fissure": "6a?", "titan-vapeur": "6a?", "titan-brise": "6a?", "titan-maree": "6a?", "titan-braise": "6a?", "titan-dalle": "6a?", "titan-brule": "6a?", "titan-corniche": "6a?", "titan-meurt": "6a?", "kart-lave": "6a?", "kart-lave-fin": "6a?"
 }

@@ -1,5 +1,5 @@
 """
-Les bruitages gardés par le joueur (game-sounds-keep.json : « b », « 2b » à « 5b » pour les
+Les bruitages gardés par le joueur (game-sounds-keep.json : « b », « 2b » à « 6b » pour les
 pages suivantes) : leurs fichiers dans le jeu (src/assets/sfx/jeu/, mp3) et leurs sources au
 registre (sfx-catalog.json). Un choix déjà en place n'est pas refait.
 
@@ -17,13 +17,13 @@ CATALOG = HERE / "sfx-catalog.json"
 
 
 def drafts(page):
-    return HERE / ("out/roi-champignon" if page == "-5" else f"out/jeu{page}")
+    return HERE / ("out/" + {"-5": "roi-champignon", "-6": "titan-lave"}.get(page, f"jeu{page}"))
 
 
 def main():
     TO.mkdir(parents=True, exist_ok=True)
     pages = {}
-    for page in ("", "-2", "-3", "-4", "-5"):
+    for page in ("", "-2", "-3", "-4", "-5", "-6"):
         path = HERE / f"game-sounds{page}.json"
         register = drafts(page) / "registre.json"
         if path.exists() and register.exists():
@@ -32,11 +32,14 @@ def main():
     catalog = json.loads(CATALOG.read_text())
     before = {one["id"]: one for one in catalog}
     for name, choice in KEEP.items():
-        page = f"-{choice[0]}" if choice[0] in "2345" else ""
-        letter = choice[-1]
+        page = f"-{choice[0]}" if choice[0] in "23456" else ""
+        # (« 6a? » : mis en jeu en attendant l'oreille du joueur)
+        waiting = choice.endswith("?")
+        letter = choice.rstrip("?")[-1]
         text = f"(tools/sfx/game-sounds.py{page.replace('-', ' ')}, version {letter})"
         old = before.get(f"jeu-{name}")
-        if old and old["text"] == text and (TO / f"{name}.mp3").exists():
+        status = "à valider" if waiting else "ok"
+        if old and old["text"] == text and old["status"] == status and (TO / f"{name}.mp3").exists():
             continue
         register, sounds = pages[page]
         one, sound = register[name]["abc".index(letter)], sounds[name]
@@ -46,9 +49,10 @@ def main():
                        check=True)
         entry = dict(cat="jeu", id=f"jeu-{name}", name=sound["name"],
                      text=text,
-                     duration=one["long"], loop=loop, round=int(page[1:] or 1), status="ok", generated=False,
+                     duration=one["long"], loop=loop, round=int(page[1:] or 1), status=status, generated=False,
                      sources=one["sources"],
-                     integration=f"en jeu : assets/sfx/jeu/{name}.mp3 (choisi par le joueur le {date.today()})")
+                     integration=f"en jeu : assets/sfx/jeu/{name}.mp3 " + (
+                         "(à valider à l'oreille)" if waiting else f"(choisi par le joueur le {date.today()})"))
         if old:
             catalog[catalog.index(old)] = entry
         else:

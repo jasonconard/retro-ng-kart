@@ -59,6 +59,7 @@ from bourbeux_glade import check as check_bourbeux_glade
 from kraken_cove import check as check_kraken_cove
 from dragon_terrace import check as check_dragon_terrace
 from eagle_aerie import check as check_eagle_aerie
+from titan_crater import check as check_titan_crater
 from bamboo_biome import check as check_bamboo_biome
 from tundra_biome import check as check_tundra_biome
 from basalt_biome import check as check_basalt_biome
@@ -1307,6 +1308,10 @@ def main():
     # The Eagle's aerie (eagle_aerie.py): its floor flat, dry and clear at its height
     more, aerie_report = check_eagle_aerie(info, h, a, props)
     report.update(aerie_report)
+    problems += more
+    # The Lava Titan's crater (titan_crater.py): its floor, its lake, its ledge, its breach
+    more, titan_report = check_titan_crater(info, h, a, props)
+    report.update(titan_report)
     problems += more
     # The bamboo grove's biome round it (bamboo_biome.py): one piece round the
     # clearing, its discoveries, its red pandas and cranes, no cherry tree in its core

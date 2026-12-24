@@ -27,6 +27,7 @@ import { BUBBLES } from "../../../engine/hub/boss/wukong";
 import { SEA_BUBBLES } from "../../../engine/hub/boss/kraken";
 import { EAGLE_BUBBLES } from "../../../engine/hub/boss/aigle";
 import { KING_BUBBLES } from "../../../engine/hub/boss/roi-champignon";
+import { TITAN_BUBBLES } from "../../../engine/hub/boss/titan-lave";
 import { MERGE_BUBBLE, SLIME_BUBBLES } from "../../../engine/hub/boss/bourbeux";
 import { DRAGON_BUBBLES } from "../../../engine/hub/boss/azure-dragon";
 import { I18nService, TranslatePipe } from "../../../shared/i18n/i18n.service";
@@ -68,6 +69,10 @@ const BUBBLE_KEYS = new Map<string, HudKey>([
     text,
     `hud.boss.king.${id}` as HudKey,
   ]),
+  ...Object.entries(TITAN_BUBBLES).map(([id, text]): [string, HudKey] => [
+    text,
+    `hud.boss.titan.${id}` as HudKey,
+  ]),
 ]);
 
 /** Each boss's phases' banners' texts as they begin (the first: none) */
@@ -100,6 +105,12 @@ const PHASE_BANNERS: Readonly<Record<string, readonly (HudKey | null)[]>> = {
     "hud.boss.roi.3",
     "hud.boss.roi.4",
   ],
+  "titan-lave": [
+    null,
+    "hud.boss.titanP.2",
+    "hud.boss.titanP.3",
+    "hud.boss.titanP.4",
+  ],
 };
 
 /** Each boss's phases' tags on its gauge (none: « ENRAGÉ » on the last) */
@@ -110,6 +121,12 @@ const PHASE_TAGS: Readonly<Record<string, readonly (HudKey | null)[]>> = {
   "dragon-azur": [null, null, null, "hud.boss.onBack"],
   aigle: [null, null, "hud.boss.storm", "hud.boss.nest"],
   "roi-champignon": [null, "hud.boss.trio", "hud.boss.giant", "hud.boss.tiny"],
+  "titan-lave": [
+    null,
+    "hud.boss.titanP.tide",
+    "hud.boss.titanP.embers",
+    "hud.boss.titanP.flight",
+  ],
 };
 
 /** The « Touchable » sights at most (Wukong and his two clones) */

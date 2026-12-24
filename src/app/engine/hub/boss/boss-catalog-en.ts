@@ -72,6 +72,15 @@ const FIGHTS_EN: Readonly<Record<string, FightTexts>> = {
     noticeTitle: "The mushroom ring is waking up…",
     tip: "Drive onto a cap of his ring, facing him: you land on his crown. Three kings? The real one is the only one with a shadow. As a giant, his steps send out waves: jump. Once he is tiny, catch him when he trips.",
   },
+  "titan-lave": {
+    defeat: "THE TITAN GOT YOU",
+    tagline:
+      "He sleeps in his lake of lava, at the foot of the volcano. His fists are as hard as rock… until steam cools them down.",
+    boxes: "missiles, shields and boosts",
+    weakness: "a fist frozen by a geyser",
+    noticeTitle: "The ground rumbles at the foot of the volcano…",
+    tip: "Stay on a geyser until his circle turns blue, then get away: his fist freezes, ram it. The lava rises? Climb onto a mound. At the end, take the ledge and never slow down.",
+  },
   "prelude-range": {
     defeat: "THE CANNON GOT YOU",
     tagline:

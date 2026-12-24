@@ -14,7 +14,7 @@ import type { HubReturn } from "../hub-state.service";
  *   participants (joueurs et IA) l'ont, prêtée le temps de la course (RaceLoan).
  */
 export type AbilityId =
-  "amphibie" | "plongee" | "planeur" | "grimpeur" | "rapetisser";
+  "amphibie" | "plongee" | "planeur" | "grimpeur" | "rapetisser" | "obsidienne";
 
 export interface KartAbility {
   id: AbilityId;
@@ -77,6 +77,15 @@ export const ABILITIES: readonly KartAbility[] = [
       region: "les forêts du nord",
       boss: "roi-champignon",
     },
+  },
+  {
+    id: "obsidienne",
+    name: "Roues d'obsidienne",
+    nameEn: "Obsidian wheels",
+    text: "Roule sur la lave quelques secondes : la jauge se vide, reviens sur la terre ferme.",
+    textEn:
+      "Drive on lava for a few seconds: the gauge drains, get back to solid ground.",
+    from: { kind: "boss", region: "le volcan", boss: "titan-lave" },
   },
 ];
 

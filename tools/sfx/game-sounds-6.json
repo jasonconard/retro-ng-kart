@@ -1,0 +1,499 @@
+[
+ {
+  "group": "Le Titan de lave",
+  "sounds": [
+   {
+    "id": "titan-rugit",
+    "name": "Il rugit",
+    "when": "À chaque nouvelle phase, et quand il se dresse au bout de la corniche : une montagne qui gronde",
+    "versions": [
+     [
+      {
+       "fs": 344903,
+       "long": 2.2,
+       "pitch": -7,
+       "fx": "lowpass=f=2600"
+      },
+      {
+       "fs": 426318,
+       "long": 1.8,
+       "pitch": -6,
+       "gain": 0.35,
+       "fx": "lowpass=f=1800"
+      }
+     ],
+     [
+      {
+       "fs": 354182,
+       "long": 2.4,
+       "pitch": -9,
+       "fx": "lowpass=f=2400"
+      }
+     ],
+     [
+      {
+       "fs": 879478,
+       "long": 2.2,
+       "pitch": -6,
+       "fx": "lowpass=f=2600"
+      }
+     ]
+    ]
+   },
+   {
+    "id": "titan-leve",
+    "name": "Il lève le poing",
+    "when": "L'annonce d'un coup : la pierre qui frotte, lourde",
+    "versions": [
+     [
+      {
+       "fs": 530988,
+       "long": 1.3,
+       "pitch": -6,
+       "fx": "lowpass=f=3000"
+      }
+     ],
+     [
+      {
+       "fs": 530987,
+       "long": 1.3,
+       "pitch": -5,
+       "fx": "lowpass=f=3000"
+      }
+     ],
+     [
+      {
+       "fs": 347149,
+       "long": 1.1,
+       "pitch": -8,
+       "fx": "lowpass=f=3000"
+      }
+     ]
+    ]
+   },
+   {
+    "id": "titan-poing",
+    "name": "Le poing tombe",
+    "when": "Le choc au sol, sur le fond ou sur la corniche",
+    "versions": [
+     [
+      {
+       "fs": 522099,
+       "long": 1.1,
+       "pitch": -7,
+       "fx": "lowpass=f=3500"
+      },
+      {
+       "fs": 799230,
+       "long": 0.8,
+       "pitch": -9,
+       "gain": 0.7
+      }
+     ],
+     [
+      {
+       "fs": 522098,
+       "long": 1.0,
+       "pitch": -7,
+       "fx": "lowpass=f=3500"
+      },
+      {
+       "fs": 799230,
+       "long": 0.8,
+       "pitch": -7,
+       "gain": 0.6
+      }
+     ],
+     [
+      {
+       "fs": 843338,
+       "long": 1.3,
+       "pitch": -7,
+       "fx": "lowpass=f=3000"
+      }
+     ]
+    ]
+   },
+   {
+    "id": "titan-fissure",
+    "name": "Les fissures éclatent",
+    "when": "Le sol se fend en étoile, la lave crache",
+    "versions": [
+     [
+      {
+       "fs": 719973,
+       "long": 0.9,
+       "pitch": -9,
+       "fx": "lowpass=f=4000"
+      },
+      {
+       "fs": 252092,
+       "long": 1.2,
+       "pitch": -4,
+       "gain": 0.5
+      }
+     ],
+     [
+      {
+       "fs": 591152,
+       "long": 0.9,
+       "pitch": -8
+      },
+      {
+       "fs": 252092,
+       "long": 1.2,
+       "pitch": -3,
+       "gain": 0.6
+      }
+     ],
+     [
+      {
+       "fs": 764657,
+       "long": 1.2,
+       "pitch": -8,
+       "fx": "lowpass=f=4000"
+      }
+     ]
+    ]
+   },
+   {
+    "id": "titan-vapeur",
+    "name": "Le geyser souffle",
+    "when": "Le poing est tombé dessus : un grand jet de vapeur",
+    "versions": [
+     [
+      {
+       "fs": 398077,
+       "long": 1.9,
+       "pitch": -2,
+       "fx": "highpass=f=250,lowpass=f=6500"
+      }
+     ],
+     [
+      {
+       "fs": 234782,
+       "long": 1.4,
+       "pitch": -3
+      }
+     ],
+     [
+      {
+       "fs": 222641,
+       "long": 2.4
+      }
+     ]
+    ]
+   },
+   {
+    "id": "titan-brise",
+    "name": "Le poing gelé éclate",
+    "when": "Le coup réussi : la pierre et la glace qui volent",
+    "versions": [
+     [
+      {
+       "fs": 422633,
+       "long": 1.0,
+       "pitch": -5
+      },
+      {
+       "fs": 522099,
+       "long": 1.0,
+       "pitch": -3,
+       "gain": 0.8,
+       "fx": "lowpass=f=4000"
+      }
+     ],
+     [
+      {
+       "fs": 719973,
+       "long": 0.9,
+       "pitch": -3
+      },
+      {
+       "fs": 843338,
+       "long": 1.2,
+       "pitch": -3,
+       "gain": 0.6
+      }
+     ],
+     [
+      {
+       "fs": 608685,
+       "long": 1.1,
+       "pitch": -5
+      }
+     ]
+    ]
+   },
+   {
+    "id": "titan-maree",
+    "name": "La lave monte",
+    "when": "L'annonce de la marée : ça gronde et ça bout",
+    "versions": [
+     [
+      {
+       "fs": 474850,
+       "long": 2.8,
+       "pitch": -5,
+       "fx": "lowpass=f=1800"
+      }
+     ],
+     [
+      {
+       "fs": 456806,
+       "long": 2.8,
+       "pitch": -4,
+       "fx": "lowpass=f=2200"
+      }
+     ],
+     [
+      {
+       "fs": 531699,
+       "long": 2.8,
+       "pitch": -3,
+       "fx": "lowpass=f=2200"
+      }
+     ]
+    ]
+   },
+   {
+    "id": "titan-braise",
+    "name": "Une braise tombe",
+    "when": "Souvent, sous la pluie : court et sourd",
+    "versions": [
+     [
+      {
+       "fs": 252092,
+       "long": 0.8,
+       "pitch": -3,
+       "fx": "lowpass=f=3000"
+      }
+     ],
+     [
+      {
+       "fs": 530209,
+       "long": 0.7,
+       "pitch": -8,
+       "fx": "lowpass=f=2200"
+      }
+     ],
+     [
+      {
+       "fs": 237407,
+       "long": 0.7,
+       "pitch": -6
+      }
+     ]
+    ]
+   },
+   {
+    "id": "titan-dalle",
+    "name": "Une dalle à ressort lance le kart",
+    "when": "Un ressort de pierre",
+    "versions": [
+     [
+      {
+       "fs": 472478,
+       "long": 0.8,
+       "pitch": -3
+      },
+      {
+       "fs": 347149,
+       "long": 0.4,
+       "pitch": -4,
+       "gain": 0.5
+      }
+     ],
+     [
+      {
+       "fs": 540788,
+       "long": 0.6,
+       "pitch": -4
+      }
+     ],
+     [
+      {
+       "fs": 882272,
+       "long": 0.8,
+       "pitch": -4
+      }
+     ]
+    ]
+   },
+   {
+    "id": "titan-brule",
+    "name": "Le kart touche la lave",
+    "when": "Un cœur perdu : ça grésille",
+    "versions": [
+     [
+      {
+       "fs": 155660,
+       "long": 0.9,
+       "pitch": -3
+      },
+      {
+       "fs": 436791,
+       "long": 0.6,
+       "pitch": -4,
+       "gain": 0.7
+      }
+     ],
+     [
+      {
+       "fs": 436791,
+       "long": 0.6,
+       "pitch": -3
+      }
+     ],
+     [
+      {
+       "fs": 237407,
+       "long": 1.1,
+       "pitch": -2
+      }
+     ]
+    ]
+   },
+   {
+    "id": "titan-corniche",
+    "name": "La corniche s'effondre",
+    "when": "Au début de la fuite, quand le chemin s'ouvre",
+    "versions": [
+     [
+      {
+       "fs": 567249,
+       "long": 2.6,
+       "pitch": -5,
+       "fx": "lowpass=f=3200"
+      }
+     ],
+     [
+      {
+       "fs": 576106,
+       "long": 2.8,
+       "pitch": -5,
+       "fx": "lowpass=f=3200"
+      }
+     ],
+     [
+      {
+       "fs": 567251,
+       "long": 2.6,
+       "pitch": -5,
+       "fx": "lowpass=f=3200"
+      }
+     ]
+    ]
+   },
+   {
+    "id": "titan-meurt",
+    "name": "Il s'effondre dans son lac",
+    "when": "La fin : tout s'écroule, puis la vapeur",
+    "versions": [
+     [
+      {
+       "fs": 567250,
+       "long": 2.8,
+       "pitch": -7,
+       "fx": "lowpass=f=2400"
+      },
+      {
+       "fs": 398077,
+       "long": 2.2,
+       "pitch": -5,
+       "gain": 0.45
+      }
+     ],
+     [
+      {
+       "fs": 576106,
+       "long": 3.0,
+       "pitch": -8,
+       "fx": "lowpass=f=2200"
+      },
+      {
+       "fs": 344903,
+       "long": 2.0,
+       "pitch": -10,
+       "gain": 0.6
+      }
+     ],
+     [
+      {
+       "fs": 426318,
+       "long": 2.6,
+       "pitch": -7
+      }
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "group": "Les roues d'obsidienne",
+  "sounds": [
+   {
+    "id": "kart-lave",
+    "name": "Le kart quitte la terre pour la lave (roues d'obsidienne)",
+    "when": "Les roues prennent feu : un souffle court",
+    "versions": [
+     [
+      {
+       "fs": 237407,
+       "long": 0.9,
+       "pitch": -2
+      },
+      {
+       "fs": 881270,
+       "long": 0.7,
+       "pitch": -4,
+       "gain": 0.3
+      }
+     ],
+     [
+      {
+       "fs": 708646,
+       "long": 1.0,
+       "pitch": -3
+      }
+     ],
+     [
+      {
+       "fs": 252092,
+       "long": 0.9,
+       "pitch": 2
+      }
+     ]
+    ]
+   },
+   {
+    "id": "kart-lave-fin",
+    "name": "Les roues d'obsidienne vont lâcher",
+    "when": "La jauge presque vide : un grésillement qui presse",
+    "versions": [
+     [
+      {
+       "fs": 436791,
+       "long": 0.6,
+       "pitch": 2
+      }
+     ],
+     [
+      {
+       "fs": 361211,
+       "long": 0.7,
+       "pitch": -6
+      }
+     ],
+     [
+      {
+       "fs": 155660,
+       "long": 0.6,
+       "pitch": 3
+      }
+     ]
+    ]
+   }
+  ]
+ }
+]

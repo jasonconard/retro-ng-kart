@@ -367,6 +367,10 @@ import { KingEvents, RoiChampignon } from "./boss/roi-champignon";
 import { RoiChampignonView } from "./boss/roi-champignon-view";
 import { kingShots } from "./boss/roi-sounds";
 import { MUSHROOM_KING_ID } from "./boss/mushroom-glade";
+import { TITAN_ID } from "./boss/titan-crater";
+import { TitanEvents, TitanLave } from "./boss/titan-lave";
+import { ASLEEP, TitanLaveView } from "./boss/titan-lave-view";
+import { titanShots } from "./boss/titan-sounds";
 import { aerieCrags, aerieOf } from "./boss/aerie";
 import { AerieView } from "./boss/aerie-view";
 import type { SwampFlood } from "./boss/swamp-flood";
@@ -1396,6 +1400,7 @@ export class HubService implements HubDebugHost {
   private dragonView: AzureDragonView | null = null;
   private aigleView: AigleView | null = null;
   private kingView: RoiChampignonView | null = null;
+  private titanView: TitanLaveView | null = null;
   /** The eagle's rocks and spire, on the island all the time (boss/aerie.ts) */
   private aerieView: AerieView | null = null;
   private bossTold = false;
@@ -7838,6 +7843,7 @@ export class HubService implements HubDebugHost {
       foe instanceof Kraken ||
       foe instanceof Aigle ||
       foe instanceof RoiChampignon ||
+      foe instanceof TitanLave ||
       foe instanceof Guardian ||
       foe instanceof TargetRange ||
       foe instanceof AzureDragon
@@ -7849,7 +7855,11 @@ export class HubService implements HubDebugHost {
     const full = Math.max(1, Math.round(share * foe.maxHp));
     // (`hp` : moins que la phase entière, pour voir la fin d'un combat)
     foe.hp = Math.max(1, Math.min(full, hp ?? full));
-    if (foe instanceof AzureDragon || foe instanceof RoiChampignon) {
+    if (
+      foe instanceof AzureDragon ||
+      foe instanceof RoiChampignon ||
+      foe instanceof TitanLave
+    ) {
       foe.restart();
     }
     // (and the player's hearts back)
@@ -7900,6 +7910,12 @@ export class HubService implements HubDebugHost {
         )
         .join(" / ");
       return `phase ${foe.phase + 1} · ${foe.state} · ${kings} · ${foe.hp} PV · joueur ${this.bossFight()?.playerHp ?? 0} · nuages ${foe.clouds.list.length}`;
+    }
+    if (foe instanceof TitanLave) {
+      const hands = foe.fists
+        .map((one) => `${one.state} ${Math.round(one.x)}, ${Math.round(one.y)}`)
+        .join(" / ");
+      return `phase ${foe.phase + 1} · ${foe.state} · ${hands} · ${foe.hp} PV · joueur ${this.bossFight()?.playerHp ?? 0} · lave ${Math.round(foe.level(foe.clockNow))} · corniche ${Math.round(foe.run)}, front ${Math.round(foe.front)}`;
     }
     if (foe instanceof Bourbeux) {
       const out = foe.bubbles
@@ -8086,6 +8102,16 @@ export class HubService implements HubDebugHost {
         }
       });
     }
+    const titan = open.find((arena) => arena.id === TITAN_ID);
+    if (titan) {
+      // (vu du rebord : endormi dans son lac)
+      void TitanLaveView.loadFar().then((model) => {
+        if (model && this.bossMarkers === markers) {
+          markers?.sleep(model, titan, ASLEEP);
+          void this.warm([model]);
+        }
+      });
+    }
     if (this.bossMarkers) {
       void this.warm([this.bossMarkers.root]);
     }
@@ -8171,6 +8197,14 @@ export class HubService implements HubDebugHost {
    * `hubDebug.autopilot(true)`: a race watched to its end, the tests in the browser)
    */
   private debugAutopilot = false;
+
+  /** `hubDebug.titan(4)` : le Titan de lave, tout de suite à cette phase (1 à 4) */
+  private readonly installTitan = addHubDebug("titan", (phase = 1) =>
+    (this.bossFight()?.foe instanceof TitanLave
+      ? Promise.resolve(true)
+      : this.debugBoss(TITAN_ID)
+    ).then(() => this.debugBossPhase(Number(phase)))
+  );
 
   /** `hubDebug.kraken(4)` : son combat, tout de suite à cette phase (1 à 5) */
   private readonly installKraken = addHubDebug("kraken", (phase = 1) =>
@@ -8884,11 +8918,19 @@ export class HubService implements HubDebugHost {
           void this.audio.buffer(url);
         }
       }
+      const titanModels =
+        boss?.info.id === TITAN_ID ? await TitanLaveView.load() : null;
+      if (titanModels) {
+        for (const url of readySounds("titan")) {
+          void this.audio.buffer(url);
+        }
+      }
       // (its model not loaded, offline: no fight against nothing)
       if (
         (boss?.info.id === "dragon-azur" && !dragonModel) ||
         (boss?.info.id === "aigle" && !aigleModels) ||
-        (boss?.info.id === MUSHROOM_KING_ID && !kingModels)
+        (boss?.info.id === MUSHROOM_KING_ID && !kingModels) ||
+        (boss?.info.id === TITAN_ID && !titanModels)
       ) {
         return false;
       }
@@ -9303,6 +9345,19 @@ export class HubService implements HubDebugHost {
             kingModels,
             (x, y) => island.heightAt(x, y)
           );
+        } else if (race.foe instanceof TitanLave && titanModels) {
+          this.titanView = new TitanLaveView(
+            scene,
+            race.foe,
+            titanModels,
+            (x, y) => island.heightAt(x, y),
+            new Color().setRGB(
+              island.info.lavaColor[0] / 255,
+              island.info.lavaColor[1] / 255,
+              island.info.lavaColor[2] / 255,
+              LinearSRGBColorSpace
+            )
+          );
         } else if (wukong && wukongModels) {
           this.wukongView = new WukongView(
             scene,
@@ -9715,6 +9770,8 @@ export class HubService implements HubDebugHost {
     this.aigleView = null;
     this.kingView?.dispose();
     this.kingView = null;
+    this.titanView?.dispose();
+    this.titanView = null;
     const player = this.player;
     if (!race) {
       return;
@@ -9999,6 +10056,8 @@ export class HubService implements HubDebugHost {
             this.eagleMoves(this.race.foe, events as AigleEvents);
           } else if (this.race.foe instanceof RoiChampignon) {
             this.kingMoves(this.race.foe, events as KingEvents);
+          } else if (this.race.foe instanceof TitanLave) {
+            this.titanMoves(this.race.foe, events as TitanEvents);
           }
         }
       },
@@ -10123,6 +10182,28 @@ export class HubService implements HubDebugHost {
     for (const shot of kingShots(events, foe.phaseShown)) {
       const volume = (shot.volume ?? 1) * (shot.near ? 1 : far);
       this.playGame(shot.id, volume, shot.rate, shot.delay);
+    }
+  }
+
+  /** Le Titan de lave : ses éclats, ses tremblements ; ses bruits (titan-sounds.ts) */
+  private titanMoves(foe: TitanLave, events: TitanEvents) {
+    this.titanView?.moved(events);
+    const player = this.player;
+    if (this.silent || !player) {
+      return;
+    }
+    for (const shot of titanShots(events, foe)) {
+      const at = shot.at;
+      const far = at
+        ? Math.max(
+            0.35,
+            itemVolume(
+              foe.arena.x + at.x - player.x,
+              foe.arena.y + at.y - player.y
+            )
+          )
+        : 1;
+      this.playGame(shot.id, (shot.volume ?? 1) * far, shot.rate, shot.delay);
     }
   }
 
@@ -10682,6 +10763,7 @@ export class HubService implements HubDebugHost {
       this.aigleView.render(now, this.camera?.position ?? null);
     }
     this.kingView?.render(now, this.camera?.position ?? null);
+    this.titanView?.render(now, this.camera?.position ?? null, this.player);
     const player = this.player;
     const walls = this.features?.antiGravity() ?? null;
     const back = this.controls.lookingBack;
