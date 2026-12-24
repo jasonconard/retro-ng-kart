@@ -27,6 +27,7 @@ import {
   DeepZone,
   DeepZoneId,
   PASSAGE,
+  PATH_MARKS_ALL,
   deepZone,
   deepZoneAt,
   toLine,
@@ -59,10 +60,17 @@ const SMALL = new Set([
   "eventail",
   "ruban",
   "lueur",
-  "balise",
+  ...PATH_MARKS_ALL.map((mark) => `balise-${mark}`),
   "amphore",
   "corail",
+  "corne",
+  "rosace",
+  "cierge",
+  "coquille",
+  "vaisselle",
   "cerveau",
+  "ruban-rouge",
+  "lueur-rose",
   "butin",
 ]);
 /** Au-dessus : la falaise du bord, jamais vue (l'eau s'arrête à 0) */
@@ -88,6 +96,7 @@ const CLIFF: Record<DeepZoneId, Rgb> = {
   carrefour: rgb("#75848c"),
 };
 const TRACK = rgb("#c9bd98");
+const TRACK_EDGE = 50;
 
 function hashTone(i: number, j: number): number {
   const s = Math.sin(i * 127.1 + j * 311.7) * 43_758.5453;
@@ -389,8 +398,6 @@ export class DeepView {
     const school = SWIM_PARTS[step - TILES * TILES];
     if (school) {
       const mesh = new Mesh(swimmers(this.ground, school), this.materials.swim);
-      // (ils nagent loin de leurs points : montrés d'après leur zone)
-      mesh.frustumCulled = false;
       this.schools.push({ mesh, zone: deepZone(school) });
       this.group.add(mesh);
       return;
@@ -495,8 +502,10 @@ export class DeepView {
     let tone = blend(sand, cliff, Math.max(0, Math.min(1, steep * 1.5 - 0.6)));
     const ripple = 0.95 + 0.05 * deepNoise(u, v, 34, 11);
     const path = toPath(u, v) + deepNoise(u, v, 30, 12) * 5;
-    if (path < 34 && steep < 0.9) {
-      tone = blend(TRACK, tone, Math.max(0, (path - 20) / 14));
+    if (path < TRACK_EDGE && steep < 0.9) {
+      // (fondu sur deux cases : sans dents d'escalier au bord)
+      const out = Math.max(0, (path - 12) / (TRACK_EDGE - 12));
+      tone = blend(TRACK, tone, out * out * (3 - 2 * out));
     }
     b.tri(p, q, r, shade(tone, hashTone(i, j) * ripple));
   }
@@ -611,6 +620,9 @@ export class DeepView {
       if (tile.small) {
         tile.small.visible = d < SMALL_FAR;
       }
+    }
+    for (const { chest, mesh } of this.chests) {
+      mesh.visible = Math.hypot(chest.u - cu, chest.v - cv) < SMALL_FAR;
     }
     for (const { mesh, zone } of this.schools) {
       mesh.visible =

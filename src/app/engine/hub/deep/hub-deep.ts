@@ -27,6 +27,7 @@ import {
   CHEST_REACH,
   DEEP_CHESTS,
   DEEP_GATES,
+  DEEP_LIFTS,
   DEEP_ORIGIN,
   DeepGate,
   DeepZone,
@@ -46,6 +47,7 @@ import {
 import { deepMapRow } from "./deep-map";
 import type { DeepService } from "./deep.service";
 import { DeepView, modelGeometry } from "./deep-view";
+import { whaleAt, whaleModel, whalePush } from "./deep-whale";
 import { whirlGeometry } from "./deep-whirl";
 import { wayTurn } from "./deep-places";
 import type { MoveAction } from "../../models/racer";
@@ -103,6 +105,9 @@ const WHIRL_SEEN = 2600;
 const PASS_TIME = 0.85;
 /** L'animation des anneaux et habitants : cachés plus loin (px) */
 const FOLK_SEEN = 620;
+/** Le kart plus près que ça : un habitant s'arrête et se tourne vers lui (px) */
+const FOLK_LOOKS = 130;
+const WHALE_SEEN = 900;
 
 export class HubDeep {
   readonly view = new DeepView();
@@ -123,7 +128,18 @@ export class HubDeep {
   private fogWas: { near: number; far: number; color: number } | null = null;
   private zone: DeepZone | null = null;
   private readonly whirls: { gate: DeepGate; mesh: Mesh }[] = [];
-  private readonly folk: { mesh: Mesh; at: Vector3; turn: number }[] = [];
+  private readonly folk: {
+    mesh: Mesh;
+    at: Vector3;
+    turn: number;
+    /** Sa part de promenade (0 : à sa place, 1 : il va et vient) */
+    away: number;
+  }[] = [];
+  /** La jeune baleine, où elle est (deep-whale.ts) */
+  private whale: Mesh | null = null;
+  private readonly whaleSpot = whaleAt(0, { u: 0, v: 0, h: 0, turn: 0 });
+  /** Les coffres ouverts montrés : ceux de cette sauvegarde-là */
+  private shownChests: ReadonlySet<string> | null = null;
   private rings: Mesh[] = [];
   private ringNext: BufferGeometry | null = null;
   private ringWait: BufferGeometry | null = null;
@@ -146,7 +162,10 @@ export class HubDeep {
       surface: ground.surface,
       floorAt: (x, y) => ground.floorAt(x - ox, y - oy),
       solid: (x, y, h) => ground.solid(x - ox, y - oy, h),
-      current: (x, y, h, out) => ground.current(x - ox, y - oy, h, out),
+      current: (x, y, h, out) => {
+        ground.current(x - ox, y - oy, h, out);
+        whalePush(this.whaleSpot, x - ox, y - oy, h, out);
+      },
     };
     scene.add(this.view.group);
     const light = this.view.lightMaterial;
@@ -263,10 +282,8 @@ export class HubDeep {
       // (arrivé avant la fin : ce qui restait à faire)
     }
     this.view.cool();
-    // (ouverts ou non d'après la sauvegarde : une autre a pu être chargée depuis)
-    for (const chest of DEEP_CHESTS) {
-      this.view.setChest(chest.id, this.save.chests().has(chest.id));
-    }
+    this.shownChests = null;
+    this.showChests();
     player.x = player.prevX = DEEP_ORIGIN.x + u;
     player.y = player.prevY = DEEP_ORIGIN.y + v;
     player.h = player.prevH = this.water.floorAt(player.x, player.y) + up;
@@ -287,6 +304,21 @@ export class HubDeep {
     if (!this.active) {
       this.active = true;
       this.show(player);
+    }
+  }
+
+  /**
+   * Les coffres ouverts ou non d'après la sauvegarde : une autre a pu être chargée, ou
+   * la progression remise à zéro depuis la pause, le kart au fond
+   */
+  private showChests() {
+    const open = this.save.chests();
+    if (open === this.shownChests) {
+      return;
+    }
+    this.shownChests = open;
+    for (const { id } of DEEP_CHESTS) {
+      this.view.setChest(id, open.has(id));
     }
   }
 
@@ -361,6 +393,7 @@ export class HubDeep {
   ): DeepGate | null {
     const ground = this.view.ground;
     ground.time += 1 / 60;
+    whaleAt(ground.time, this.whaleSpot);
     player.prevX = player.x;
     player.prevY = player.y;
     player.prevRotation = player.rotation;
@@ -399,7 +432,7 @@ export class HubDeep {
   }
 
   private passGates(u: number, v: number) {
-    for (const gate of DEEP_GATES) {
+    for (const gate of DEEP_LIFTS) {
       const d = Math.hypot(u - gate.u, v - gate.v);
       if (d < GATE_RADIUS * 0.75) {
         this.pass = { way: "out", gate, t: 0 };
@@ -426,7 +459,7 @@ export class HubDeep {
           24 &&
         this.save.add("chests", chest.id)
       ) {
-        this.view.setChest(chest.id, true);
+        this.showChests();
         this.tell({ kind: "chest", coins: chest.coins });
       }
     }
@@ -483,6 +516,10 @@ export class HubDeep {
         this.view.build(0);
       } else if (this.folk.length < DEEP_FOLK.length) {
         this.addFolk(DEEP_FOLK[this.folk.length]);
+      } else if (!this.whale) {
+        const b = new DeepBuilder();
+        whaleModel(b);
+        this.whale = this.view.addModel(b.take()!);
       } else if (this.rings.length === 0) {
         this.addRings();
       } else if (deepMapRow(this.view.ground)) {
@@ -505,7 +542,7 @@ export class HubDeep {
     mesh.position.copy(at);
     mesh.scale.setScalar(one.scale);
     mesh.rotation.z = wayTurn(one.way);
-    this.folk.push({ mesh, at, turn: wayTurn(one.way) });
+    this.folk.push({ mesh, at, turn: wayTurn(one.way), away: 0 });
   }
 
   private addRings() {
@@ -554,7 +591,11 @@ export class HubDeep {
     const time = this.view.uniforms.uDeepTime.value;
     const u = kart.x - DEEP_ORIGIN.x;
     const y = kart.y + DEEP_ORIGIN.y;
-    for (const [k, { mesh, at, turn }] of this.folk.entries()) {
+    this.showChests();
+    this.moveWhale(u, y);
+    for (let k = 0; k < this.folk.length; k++) {
+      const one = this.folk[k];
+      const { mesh, at } = one;
       const du = u - at.x;
       const dy = y - at.y;
       const d = Math.hypot(du, dy);
@@ -562,12 +603,10 @@ export class HubDeep {
       if (!mesh.visible) {
         continue;
       }
-      const swims = DEEP_FOLK[k].up > 0 && DEEP_FOLK[k].model !== "tortue";
-      mesh.position.z = at.z + (swims ? Math.sin(time * 1.6 + k) * 2.2 : 0);
-      // (il se tourne vers le kart qui approche)
-      const wanted = d < 130 ? Math.atan2(dy, du) : turn;
+      const wanted = this.stroll(one, k, time, d < FOLK_LOOKS, dt);
+      const facing = d < FOLK_LOOKS ? Math.atan2(dy, du) : wanted;
       const gap =
-        ((((wanted - mesh.rotation.z) % (2 * Math.PI)) + 3 * Math.PI) %
+        ((((facing - mesh.rotation.z) % (2 * Math.PI)) + 3 * Math.PI) %
           (2 * Math.PI)) -
         Math.PI;
       mesh.rotation.z += gap * (1 - Math.exp(-dt * 4));
@@ -586,6 +625,49 @@ export class HubDeep {
       fog.color.copy(uDeepWater.value);
       fog.near = uDeepLook.value.x * 0.2;
       fog.far = uDeepLook.value.x * 1.9;
+    }
+  }
+
+  /**
+   * Un habitant sans visite fait les cent pas (en nageant : un petit rond) ; le kart
+   * approche, il revient à sa place. Rend où il regarde
+   */
+  private stroll(
+    one: { mesh: Mesh; at: Vector3; turn: number; away: number },
+    k: number,
+    time: number,
+    met: boolean,
+    dt: number
+  ): number {
+    const { stroll = 0, up, model } = DEEP_FOLK[k];
+    const { mesh, at, turn } = one;
+    const swims = up > 0 && model !== "tortue";
+    one.away += ((met ? 0 : 1) - one.away) * (1 - Math.exp(-dt * 1.6));
+    const r = stroll * one.away;
+    // (en travers de son regard : jamais dans le mur derrière lui)
+    const a = time * (swims ? 0.5 : 0.62) + k * 1.7;
+    const side = Math.sin(a) * r;
+    const ahead = swims ? Math.cos(a) * r * 0.5 : 0;
+    const cos = Math.cos(turn);
+    const sin = Math.sin(turn);
+    mesh.position.set(
+      at.x - sin * side + cos * ahead,
+      at.y + cos * side + sin * ahead,
+      at.z +
+        (swims
+          ? Math.sin(time * 1.6 + k) * 2.2
+          : Math.abs(Math.sin(time * 5 + k)) * 0.7 * Math.min(1, r))
+    );
+    return stroll > 0 ? turn + Math.sign(Math.cos(a)) * 1.25 * one.away : turn;
+  }
+
+  /** La jeune baleine à sa place, cachée de loin */
+  private moveWhale(u: number, y: number) {
+    const { whale, whaleSpot: at } = this;
+    if (whale) {
+      whale.visible = Math.hypot(u - at.u, y + at.v) < WHALE_SEEN;
+      whale.position.set(at.u, -at.v, at.h);
+      whale.rotation.z = at.turn;
     }
   }
 
@@ -735,7 +817,9 @@ export class HubDeep {
       "sous-marin": [2960, 1640, 130, 20],
       carrefour: [1760, 1700, 180, 20],
       fosse: [1840, 2470, 80, 26],
-      baleine: [1830, 2560, 90, 20],
+      baleine: [1820, 2566, 84, 20],
+      cloche: [905, 1095, 142, 16],
+      cheminees: [2200, 2360, 200, 26],
       passage: [2370, 2560, 65, 14],
       village: [2990, 2832, 82, 14],
       ronde: [PEARL_RINGS[0].u - 60, PEARL_RINGS[0].v, 90, 22],
@@ -751,6 +835,8 @@ export class HubDeep {
     "carrefour",
     "fosse",
     "baleine",
+    "cloche",
+    "cheminees",
     "passage",
     "village",
     "ronde",

@@ -1,5 +1,5 @@
 import { GameShot, gameSound } from "../sounds/game-sounds";
-import { DEEP_GATES } from "./deep-layout";
+import { DEEP_LIFTS } from "./deep-layout";
 import type { DeepNews } from "./hub-deep";
 
 /** Ce qu'on entend au grand fond (sounds/game-sounds.ts), discret et étouffé */
@@ -58,7 +58,7 @@ export function deepLoops(
   add("fond-ambiance", 1 - dark * 0.7);
   add("fond-fosse", dark);
   let near = 0;
-  for (const gate of DEEP_GATES) {
+  for (const gate of DEEP_LIFTS) {
     const d = Math.hypot(u - gate.u, v - gate.v);
     near = Math.max(near, 1 - d / GATE_HEARD);
   }

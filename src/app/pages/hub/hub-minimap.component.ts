@@ -32,7 +32,7 @@ import {
   drawArrow,
   drawGate,
 } from "../../engine/hub/deep/deep-map";
-import { DEEP_GATES, DEEP_SIZE } from "../../engine/hub/deep/deep-layout";
+import { DEEP_SIZE, shownLifts } from "../../engine/hub/deep/deep-layout";
 import { DeepService } from "../../engine/hub/deep/deep.service";
 import type { MinimapPaint } from "../../engine/arena/arena-mode";
 
@@ -314,7 +314,7 @@ export class HubMinimapComponent implements OnDestroy {
         size
       );
     }
-    for (const gate of DEEP_GATES) {
+    for (const gate of shownLifts(this.deep.zones())) {
       // (hors de vue : sur le bord, plus petite)
       const x = (gate.u - at.u) * scale;
       const y = (gate.v - at.v) * scale;

@@ -1,6 +1,13 @@
-import { BufferAttribute, BufferGeometry } from "three";
+import { BufferAttribute, BufferGeometry, Sphere, Vector3 } from "three";
 import { P3, Rgb, blend, rgb, shade } from "./deep-builder";
-import { DEEP_GATES, DeepZoneId, deepRandom, deepZone } from "./deep-layout";
+import {
+  DEEP_LIFTS,
+  DeepZoneId,
+  MARK_TONES,
+  PATH_MARKS_ALL,
+  deepRandom,
+  deepZone,
+} from "./deep-layout";
 import type { DeepDecor } from "./deep-scatter";
 import type { DeepGround } from "./deep-ground";
 
@@ -66,6 +73,33 @@ function fish(long: number, high: number, a: Rgb, b: Rgb): Tri[] {
   }
   out.push([tail, [-l, 0, h * 0.8], [-l, 0, -h * 0.8], a]);
   return out;
+}
+
+/** Un bébé hippocampe, debout : sa queue, son ventre, son museau, sa crête */
+function foal(high: number, c: Rgb): Tri[] {
+  const h = high;
+  return [
+    [[0, 0, h], [-h * 0.32, 0, h * 0.35], [h * 0.3, 0, h * 0.3], c],
+    [
+      [-h * 0.32, 0, h * 0.35],
+      [-h * 0.1, 0, -h * 0.7],
+      [h * 0.3, 0, h * 0.3],
+      shade(c, 1.2),
+    ],
+    [
+      [-h * 0.1, 0, -h * 0.7],
+      [h * 0.3, 0, -h * 0.75],
+      [0, 0, -h * 0.3],
+      shade(c, 0.85),
+    ],
+    [[0, 0, h], [h * 0.1, 0, h * 0.62], [h * 0.75, 0, h * 0.68], shade(c, 1.1)],
+    [
+      [-h * 0.1, 0, h * 0.9],
+      [-h * 0.5, 0, h * 0.75],
+      [-h * 0.24, 0, h * 0.4],
+      shade(c, 1.35),
+    ],
+  ];
 }
 
 /** Une raie : une aile large, une longue queue */
@@ -167,12 +201,21 @@ export const SWIM_PARTS = Object.keys(SCHOOLS) as DeepZoneId[];
 export function swimmers(ground: DeepGround, id: DeepZoneId): BufferGeometry {
   const pack = new Pack();
   const dice = deepRandom(400 + SWIM_PARTS.indexOf(id));
+  // (la bulle où ils nagent tous : cachés quand elle sort de la vue)
+  const low = new Vector3(Infinity, Infinity, Infinity);
+  const high = new Vector3(-Infinity, -Infinity, -Infinity);
+  const spread = new Vector3();
+  const at = new Vector3();
   const add = (
     tris: readonly Tri[],
     home: readonly number[],
     swim: readonly number[],
     shift: P3
   ) => {
+    at.set(home[0], home[1], home[2]);
+    spread.set(swim[0] + 95, swim[0] + 95, swim[1] + 70);
+    high.max(at.clone().add(spread));
+    low.min(at.sub(spread));
     for (const [a, b, c, color, glow = 0] of tris) {
       for (const p of [a, b, c]) {
         pack.push("position", p);
@@ -253,12 +296,43 @@ export function swimmers(ground: DeepGround, id: DeepZoneId): BufferGeometry {
       );
     }
   };
-  if (id === "fosse") {
-    jellies(34, -500, -190);
-  } else if (id === "ruines") {
-    jellies(5, -130, -80);
+  switch (id) {
+    case "fosse": {
+      jellies(34, -500, -190);
+
+      break;
+    }
+    case "ruines": {
+      jellies(5, -130, -80);
+
+      break;
+    }
+    case "algues": {
+      jellies(3, -120, -70);
+
+      break;
+    }
+    case "village": {
+      // Les deux cents petits du caporal Trot (seize, les autres dorment)
+      for (let k = 0; k < 16; k++) {
+        add(
+          foal(3 + dice() * 1.4, REEF[k % REEF.length][0]),
+          [3040, -2890, ground.floorAt(3040, 2890) + 46, 0.3],
+          [30, 5, 11, 0],
+          [(dice() - 0.5) * 22, (dice() - 0.5) * 22, (dice() - 0.5) * 16]
+        );
+      }
+
+      break;
+    }
+    // No default
   }
-  return pack.take();
+  const geometry = pack.take();
+  geometry.boundingSphere = new Sphere(
+    low.clone().add(high).multiplyScalar(0.5),
+    low.distanceTo(high) / 2
+  );
+  return geometry;
 }
 
 const CORNERS: readonly (readonly [number, number])[] = [
@@ -287,7 +361,20 @@ function board(
 
 /** Les halos d'un décor qui luit : (hauteur, rayon, couleur, force) */
 const HALOS: Record<string, readonly [number, number, string, number]> = {
-  balise: [6, 15, "#ffd98a", 0.35],
+  ...Object.fromEntries(
+    PATH_MARKS_ALL.map((mark): [string, [number, number, string, number]] => [
+      `balise-${mark}`,
+      [6, mark === "bulles" ? 20 : 15, MARK_TONES[mark][1], 0.38],
+    ])
+  ),
+  "lueur-rose": [22, 38, "#ff7de0", 0.4],
+  cloche: [16, 46, "#ffcf7a", 0.3],
+  poteau: [69, 34, "#ffd98a", 0.4],
+  fouille: [9, 24, "#ffd98a", 0.3],
+  etal: [14, 34, "#9fe0c0", 0.2],
+  cartes: [9, 20, "#ffd98a", 0.4],
+  terrasse: [10, 18, "#ffd98a", 0.4],
+  main: [18, 24, "#ffe3a8", 0.3],
   lueur: [22, 30, "#6fd8ff", 0.3],
   parasol: [40, 52, "#6f9fff", 0.3],
   cheminee: [40, 26, "#ff8a3d", 0.45],
@@ -298,6 +385,14 @@ const HALOS: Record<string, readonly [number, number, string, number]> = {
   cuisine: [14, 44, "#ff9a47", 0.3],
   stele: [12, 20, "#6ff5e6", 0.35],
   puits: [6, 34, "#2fb7c9", 0.4],
+};
+
+/** Ce qui lâche des bulles : combien, d'où (sa hauteur, devant son milieu) */
+const BUBBLES: Record<string, readonly [number, number, number]> = {
+  cheminee: [16, 20, 0],
+  benitier: [4, 20, 0],
+  cloche: [9, 54, -33],
+  cuisine: [10, 36, -18],
 };
 
 export function lights(
@@ -346,7 +441,7 @@ export function lights(
     }
   }
   // Les colonnes de bulles qui remontent à la mer, et leur lumière
-  for (const gate of DEEP_GATES) {
+  for (const gate of DEEP_LIFTS) {
     const low = ground.floorAt(gate.u, gate.v);
     for (let k = 0; k < 90; k++) {
       const a = dice() * 6.28;
@@ -382,14 +477,18 @@ export function lights(
         [...rgb(color), force]
       );
     }
-    if (decor.kind === "cheminee" || decor.kind === "benitier") {
-      for (let k = 0; k < (decor.kind === "cheminee" ? 16 : 4); k++) {
+    const [count, up, aside] = BUBBLES[decor.kind] ?? [0, 0, 0];
+    if (count > 0) {
+      // (`aside` : devant ou derrière lui, d'où elles sortent)
+      const u = decor.u + Math.cos(decor.turn) * aside;
+      const y = -decor.v + Math.sin(decor.turn) * aside;
+      for (let k = 0; k < count; k++) {
         board(
           pack,
           [
-            decor.u + (dice() - 0.5) * 8,
-            -decor.v + (dice() - 0.5) * 8,
-            decor.z + 20,
+            u + (dice() - 0.5) * 8,
+            y + (dice() - 0.5) * 8,
+            decor.z + up,
             dice(),
           ],
           [1 + dice() * 1.6, 130, 18 + dice() * 14, 1],

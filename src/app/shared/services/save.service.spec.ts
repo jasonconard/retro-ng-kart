@@ -20,6 +20,8 @@ import { VehicleStoreService } from "../../menu/vehicle-store.service";
 import { DEEP_CHESTS } from "../../engine/hub/deep/deep-layout";
 import { VEHICLES } from "../../menu/catalog";
 import { AloftService } from "../../engine/hub/aloft/aloft.service";
+import { ClimbService } from "../../engine/hub/progression/climb.service";
+import { CLIMB_WALLS } from "../../engine/hub/progression/climb-places";
 import { DeepService } from "../../engine/hub/deep/deep.service";
 
 describe("SaveService (Options › Données)", () => {
@@ -90,7 +92,8 @@ describe("SaveService (Options › Données)", () => {
     expect(TestBed.inject(AbilityService).owned()).toEqual([ability]);
     expect(TestBed.inject(IsletService).found()).toEqual(["coffre"]);
     saves.reset("challenges");
-    expect(TestBed.inject(IsletService).count()).toBe(1);
+    // (les pièces du coffre sont parties : il se regagne)
+    expect(TestBed.inject(IsletService).count()).toBe(0);
     // (la sortie de la cuvette : pas de retour forcé, le prélude est fini)
     expect(hub["teleport"]).not.toHaveBeenCalled();
   });
@@ -133,6 +136,58 @@ describe("SaveService (Options › Données)", () => {
     aloft.claim("nid");
     saves.importData({ app: "retro-ng-kart", version: 1 });
     expect(aloft.chests().has("nid")).toBe(true);
+  });
+
+  it("les défis remis à zéro : tout trésor qui a donné des pièces se regagne, d'une seule règle", () => {
+    const challenges = TestBed.inject(ChallengeService);
+    const deep = TestBed.inject(DeepService);
+    const islets = TestBed.inject(IsletService);
+    const climbs = TestBed.inject(ClimbService);
+    const aloft = TestBed.inject(AloftService);
+    const wall = CLIMB_WALLS.find((one) => one.treasure)!.id;
+    const fill = () => {
+      challenges.earn(500);
+      deep.add("zones", "coraux");
+      deep.add("chests", DEEP_CHESTS[0].id);
+      deep.add("pages", "corail");
+      deep.round(30);
+      islets.find("coffre");
+      expect(climbs.claim(wall)).toBe(true);
+      expect(aloft.claim("gres-temple")).toBe(true);
+    };
+    fill();
+    // (les coupes n'ont rien à voir avec les trésors)
+    saves.reset("cups");
+    expect(deep.chests().size).toBe(1);
+    saves.reset("challenges");
+    expect(challenges.coins()).toBe(0);
+    // (les zones vues restent sur la carte, comme le carnet de l'île)
+    expect(deep.found()).toEqual({
+      zones: ["coraux"],
+      chests: [],
+      pages: [],
+      best: null,
+    });
+    expect(islets.count()).toBe(0);
+    expect(climbs.found()).toEqual([]);
+    expect(aloft.found()).toEqual({ chests: [], best: null });
+    // (et se regagne vraiment)
+    fill();
+    expect(challenges.coins()).toBe(500);
+    // Un fichier d'avant ces trésors : ses pièces, donc aucun d'eux
+    const file = JSON.parse(JSON.stringify(saves.snapshot()));
+    for (const part of ["deep", "islets", "climbs", "aloft"]) {
+      delete file[part];
+    }
+    saves.importData(file);
+    expect(
+      deep.chests().size +
+        islets.count() +
+        climbs.found().length +
+        aloft.chests().size
+    ).toBe(0);
+    saves.reset("all");
+    expect(deep.found().zones).toEqual([]);
   });
 
   it("un fichier d'avant la boutique et le fond : ses pièces, donc ni achats ni coffres", () => {

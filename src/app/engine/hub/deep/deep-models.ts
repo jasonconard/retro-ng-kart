@@ -1,4 +1,5 @@
 import { DeepBuilder, P3, Rgb, blend, rgb, shade } from "./deep-builder";
+import { MARK_TONES, PATH_MARKS_ALL, PathMark } from "./deep-layout";
 
 /**
  * La vie du grand fond, sculptée à la main : les coraux, les algues, les éponges, les
@@ -64,19 +65,15 @@ function branch(
     from[2] + way[2] * long,
   ];
   const tip = depth === 0;
-  b.tube([from, to], [r, r * (tip ? 0.55 : 0.75)], 5, color, false);
+  b.tube([from, to], [r, r * (tip ? 0.62 : 0.75)], 4, color, false);
   if (tip) {
-    b.ball(
-      to[0],
-      to[1],
-      to[2],
-      r * 0.8,
-      r * 0.8,
-      r * 0.8,
-      5,
-      shade(color, 1.35),
-      3
-    );
+    // (un bout arrondi : une petite pointe claire)
+    const end: P3 = [
+      to[0] + way[0] * r * 1.5,
+      to[1] + way[1] * r * 1.5,
+      to[2] + way[2] * r * 1.5,
+    ];
+    b.tube([to, end], [r * 0.85, r * 0.3], 4, shade(color, 1.35), true);
     return;
   }
   const count = depth > 1 ? 3 : 2;
@@ -109,11 +106,11 @@ function stone(
   dice: Dice,
   r: number,
   high: number,
-  top: Rgb = MOSS
+  top: Rgb = MOSS,
+  sides = 8,
+  rows = 5
 ) {
   const base = pick(ROCK, dice);
-  const sides = 8;
-  const rows = 5;
   const bumps = Array.from(
     { length: sides * (rows + 1) },
     () => 0.8 + dice() * 0.36
@@ -183,6 +180,69 @@ const upTo =
   (high: number, most: number) =>
   (_x: number, _y: number, z: number): number =>
     most * (Math.max(0, z) / high) ** 1.5;
+
+/** Des tiges, des lanternes qui luisent */
+function glowPlant(b: DeepBuilder, dice: Dice, color: Rgb) {
+  b.swaying(upTo(38, 0.24), () => {
+    for (let k = 0; k < 5; k++) {
+      const a = (k / 5) * 6.28 + dice();
+      const high = 14 + dice() * 22;
+      const x = Math.cos(a) * (4 + high * 0.26);
+      const y = Math.sin(a) * (4 + high * 0.26);
+      b.tube(
+        [
+          [Math.cos(a) * 2, Math.sin(a) * 2, -1],
+          [x * 0.7, y * 0.7, high * 0.7],
+          [x, y, high],
+        ],
+        [0.9, 0.6, 0.4],
+        4,
+        rgb("#2b4f63"),
+        false
+      );
+      b.lit(0.95, () =>
+        b.ball(
+          x,
+          y,
+          high + 1.4,
+          2.3,
+          2.3,
+          3.1,
+          6,
+          (row) => shade(color, 0.72 + row * 0.12),
+          4
+        )
+      );
+    }
+  });
+}
+
+/** Une algue en rubans */
+function ribbons(b: DeepBuilder, dice: Dice, color: Rgb) {
+  b.swaying(upTo(42, 0.5), () => {
+    for (let k = 0; k < 6; k++) {
+      b.at({ x: (dice() - 0.5) * 7, y: (dice() - 0.5) * 7, z: -1 }, () =>
+        blade(b, 24 + dice() * 18, 3.4, dice() * 6.28, 7, color, 5)
+      );
+    }
+  });
+}
+
+/** Un tas de coquillages au bord d'un chemin, l'un d'eux luit de sa couleur */
+function beaconModels(): Record<`balise-${PathMark}`, DeepModel> {
+  const model = (mark: PathMark): DeepModel => ({
+    draw(b, dice) {
+      const [pale, deep] = MARK_TONES[mark].map((hex) => rgb(hex));
+      stone(b, dice, 4.5, 3.4, rgb("#d9c9a0"), 6, 3);
+      b.at({ x: 0, y: 0, z: 3.5, turn: dice() * 6 }, () => {
+        b.lit(0.9, () => conch(b, 5.2, pale, deep));
+      });
+    },
+  });
+  return Object.fromEntries(
+    PATH_MARKS_ALL.map((mark) => [`balise-${mark}`, model(mark)])
+  ) as Record<`balise-${PathMark}`, DeepModel>;
+}
 
 export const LIFE_MODELS = {
   /** Un corail branchu */
@@ -285,7 +345,7 @@ export const LIFE_MODELS = {
                 [r * 0.8, high],
                 [r * 0.6, high - 5],
               ],
-              7,
+              6,
               (row) =>
                 shade(
                   color,
@@ -298,7 +358,7 @@ export const LIFE_MODELS = {
                 [r * 0.62, high - 5],
                 [0, high - 5],
               ],
-              7,
+              6,
               shade(color, 0.3),
               false
             );
@@ -376,22 +436,12 @@ export const LIFE_MODELS = {
           const top: P3 = [x * 1.9, y * 1.9, 14 + dice() * 3];
           b.tube(
             [[x, y, 5], [x * 1.4, y * 1.4, 10], top],
-            [0.8, 0.7, 0.4],
-            4,
+            [0.9, 0.8, 0.55],
+            3,
             color,
             false
           );
-          b.ball(
-            top[0],
-            top[1],
-            top[2],
-            0.95,
-            0.95,
-            0.95,
-            4,
-            shade(color, 1.5),
-            3
-          );
+          b.ball(top[0], top[1], top[2], 1, 1, 1, 4, shade(color, 1.5), 2);
         }
       });
     },
@@ -451,7 +501,7 @@ export const LIFE_MODELS = {
   },
   roche: {
     draw(b, dice) {
-      stone(b, dice, 14 + dice() * 8, 12 + dice() * 10);
+      stone(b, dice, 14 + dice() * 8, 12 + dice() * 10, MOSS, 7, 4);
     },
     solids: [post(14, 15)],
   },
@@ -527,7 +577,7 @@ export const LIFE_MODELS = {
       }
       b.tube(line, radii, 8, (k, side) =>
         shade(
-          blend(c, MOSS, side > 4 ? 0.1 : 0.45),
+          blend(c, MOSS, side > 3 ? 0.45 : 0.1),
           0.9 + ((k + side) % 3) * 0.08
         )
       );
@@ -588,7 +638,7 @@ export const LIFE_MODELS = {
           b.tri([x, y, z], l, r, tone);
           b.tri(l, end, r, shade(tone, 1.12));
           if (k % 3 === 0) {
-            b.ball(x, y, z, 1.5, 1.5, 1.9, 5, rgb("#c9c24a"), 3);
+            b.ball(x, y, z, 1.6, 1.6, 2.1, 4, rgb("#c9c24a"), 2);
           }
         }
       });
@@ -620,59 +670,30 @@ export const LIFE_MODELS = {
   /** Une algue rouge en rubans */
   ruban: {
     draw(b, dice) {
-      const color = pick(
-        [rgb("#a8385a"), rgb("#c2593f"), rgb("#7d3f8f")],
-        dice
+      ribbons(
+        b,
+        dice,
+        pick([rgb("#a8385a"), rgb("#c2593f"), rgb("#7d3f8f")], dice)
       );
-      b.swaying(upTo(42, 0.5), () => {
-        for (let k = 0; k < 6; k++) {
-          b.at({ x: (dice() - 0.5) * 7, y: (dice() - 0.5) * 7, z: -1 }, () =>
-            blade(b, 24 + dice() * 18, 3.4, dice() * 6.28, 7, color, 5)
-          );
-        }
-      });
     },
+  },
+  /** La même, toujours rouge : le rideau du passage caché */
+  "ruban-rouge": {
+    draw: (b, dice) => ribbons(b, dice, rgb("#c93a4e")),
   },
   /** Une plante de la fosse : des tiges, des lanternes qui luisent */
   lueur: {
     draw(b, dice) {
-      const color = pick(
-        [rgb("#4df0ff"), rgb("#7dff9a"), rgb("#c77dff"), rgb("#ff7de0")],
-        dice
+      glowPlant(
+        b,
+        dice,
+        pick([rgb("#4df0ff"), rgb("#7dff9a"), rgb("#c77dff")], dice)
       );
-      b.swaying(upTo(38, 0.24), () => {
-        for (let k = 0; k < 5; k++) {
-          const a = (k / 5) * 6.28 + dice();
-          const high = 14 + dice() * 22;
-          const x = Math.cos(a) * (4 + high * 0.26);
-          const y = Math.sin(a) * (4 + high * 0.26);
-          b.tube(
-            [
-              [Math.cos(a) * 2, Math.sin(a) * 2, -1],
-              [x * 0.7, y * 0.7, high * 0.7],
-              [x, y, high],
-            ],
-            [0.9, 0.6, 0.4],
-            4,
-            rgb("#2b4f63"),
-            false
-          );
-          b.lit(0.95, () =>
-            b.ball(
-              x,
-              y,
-              high + 1.4,
-              2.3,
-              2.3,
-              3.1,
-              7,
-              (row) => shade(color, 0.72 + row * 0.1),
-              5
-            )
-          );
-        }
-      });
     },
+  },
+  /** La même, rose : seulement le long de la piste du passage caché */
+  "lueur-rose": {
+    draw: (b, dice) => glowPlant(b, dice, rgb("#ff7de0")),
   },
   /** Un champignon géant de la fosse : son dessous luit */
   parasol: {
@@ -780,21 +801,102 @@ export const LIFE_MODELS = {
     },
     solids: [post(12, 44)],
   },
-  /** Un tas de coquillages au bord d'un chemin, l'un d'eux luit */
-  balise: {
+  /** Un corail en rose : des coupes l'une dans l'autre */
+  rosace: {
     draw(b, dice) {
-      stone(b, dice, 4.5, 3.4, rgb("#d9c9a0"));
-      b.at({ x: 0, y: 0, z: 3.5, turn: dice() * 6 }, () => {
-        b.lit(0.9, () => conch(b, 5.2, rgb("#ffe9a8"), rgb("#ffc46b")));
-      });
+      const color = pick(CORAL, dice);
+      const r = 9 + dice() * 5;
+      for (const [k, share] of [1, 0.66, 0.36].entries()) {
+        b.lathe(
+          [
+            [1.6, k * 1.4 - 2],
+            [r * share, 6 + k * 2.6],
+          ],
+          9,
+          (_row, side) => shade(color, (side % 2 ? 0.8 : 0.98) + k * 0.16),
+          false
+        );
+      }
+    },
+    solids: [post(7, 8)],
+  },
+  /** Un corail en cierges : des colonnes rondes, serrées */
+  cierge: {
+    draw(b, dice) {
+      const color = pick([CORAL[2], CORAL[3], CORAL[4], CORAL[5]], dice);
+      for (let k = 0; k < 5; k++) {
+        const a = k * 1.4;
+        const d = k === 0 ? 0 : 5.5;
+        const high = 26 - k * 4 + dice() * 7;
+        b.at({ x: Math.cos(a) * d, y: Math.sin(a) * d, z: -3 }, () =>
+          b.lathe(
+            [
+              [2.7, 0],
+              [3.6, high * 0.55],
+              [3, high],
+              [0, high + 2.4],
+            ],
+            6,
+            (row, side) => shade(color, 0.72 + row * 0.2 + (side % 2) * 0.08),
+            false
+          )
+        );
+      }
+    },
+    solids: [post(7, 18)],
+  },
+  /** Un corail corne d'élan : des palmes plates, dentelées */
+  corne: {
+    draw(b, dice) {
+      const color = pick([CORAL[1], CORAL[2], CORAL[0]], dice);
+      for (let k = 0; k < 5; k++) {
+        const a = k * 1.26 + dice() * 0.5;
+        const out = 9 + dice() * 5;
+        const high = 12 + dice() * 9;
+        const p = (t: number, w: number, up = 0): P3 => [
+          Math.cos(a) * out * t - Math.sin(a) * w,
+          Math.sin(a) * out * t + Math.cos(a) * w,
+          -1 + high * t ** 0.7 + up,
+        ];
+        b.quad(p(0, -1.4), p(0, 1.4), p(0.7, 3.4), p(0.7, -3.4), color);
+        for (const w of [-3, 0, 3]) {
+          b.tri(
+            p(0.7, w * 1.13 - 1.4),
+            p(0.7, w * 1.13 + 1.4),
+            p(1.15, w * 1.9, 3),
+            shade(color, w === 0 ? 1.3 : 1.15)
+          );
+        }
+      }
+    },
+    solids: [post(5, 10)],
+  },
+  /** Des coquillages sur le sable */
+  coquille: {
+    draw(b, dice) {
+      for (let k = 0; k < 3; k++) {
+        const c = pick([rgb("#f3e6d3"), rgb("#e8b7a0"), rgb("#cbb6dd")], dice);
+        const turn = dice() * 6.28;
+        const r = 2 + dice() * 1.6;
+        const x = (dice() - 0.5) * 16;
+        const y = (dice() - 0.5) * 16;
+        const p = (j: number): P3 => {
+          const a = turn + (j / 4 - 0.5) * 2.4;
+          return [x + Math.cos(a) * r, y + Math.sin(a) * r, 0.5];
+        };
+        for (let j = 0; j < 4; j++) {
+          b.tri([x, y, 1.5], p(j), p(j + 1), shade(c, j % 2 ? 0.86 : 1.06));
+        }
+      }
     },
   },
+  ...beaconModels(),
 } satisfies Record<string, DeepModel>;
 
 /** Un coquillage en spirale, sa pointe en haut */
 export function conch(b: DeepBuilder, size: number, a: Rgb, c: Rgb) {
   const rows: [number, number][] = [];
-  const turns = 7;
+  const turns = 5;
   for (let k = 0; k <= turns; k++) {
     const t = k / turns;
     rows.push([

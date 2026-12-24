@@ -1,6 +1,6 @@
 import type { DiveFlow, DiveWater } from "../progression/dive";
 import {
-  DEEP_GATES,
+  DEEP_LIFTS,
   DEEP_PATHS,
   DEEP_SEED,
   DEEP_SIZE,
@@ -88,7 +88,9 @@ export const DEEP_FLATS: readonly DeepFlat[] = [
   // le galion et le sous-marin
   { u: 2780, v: 1310, r: 130, h: -274 },
   { u: 3060, v: 1560, r: 80, h: -276 },
-  ...DEEP_GATES.map((gate) => ({
+  // la cloche du scaphandrier, dans les algues
+  { u: 990, v: 1022, r: 62, h: -224 },
+  ...DEEP_LIFTS.map((gate) => ({
     u: gate.u,
     v: gate.v,
     r: 46,
@@ -354,7 +356,7 @@ export class DeepGround implements DiveWater {
         }
       }
     }
-    for (const gate of DEEP_GATES) {
+    for (const gate of DEEP_LIFTS) {
       const d = Math.hypot(u - gate.u, v - gate.v);
       if (d < GATE_RADIUS * 1.6) {
         out.h += 0.5 * smooth(GATE_RADIUS * 1.6, GATE_RADIUS * 0.6, d);
