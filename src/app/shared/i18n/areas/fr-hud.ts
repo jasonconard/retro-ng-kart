@@ -396,24 +396,32 @@ export const FR_HUD = {
   "hud.boss.neon.vinyl": "Un vinyle géant : quitte la ligne rose !",
   "hud.boss.neon.laser": "Lasers : saute-les, ou reste dans l'anneau vert !",
   "hud.boss.neon.last": "Le bouquet final : garde le rythme !",
-  "hud.boss.carpeP.2": "Des bulles prison : elles te suivent, ne les touche pas",
+  "hud.boss.carpeP.2":
+    "Des bulles prison : elles te suivent, ne les touche pas",
   "hud.boss.carpeP.3": "Elle bondit : quitte les cercles, saute la vague",
   "hud.boss.carpeP.4": "La cascade du ciel : remonte-la jusqu'à la Source",
   "hud.boss.carpeP.bubbles": "BULLES PRISON",
   "hud.boss.carpeP.leaps": "GRANDS BONDS",
   "hud.boss.carpeP.climb": "LA MONTÉE",
   "hud.boss.carpe.shadow": "Son ombre te suit : quand elle se fige, file !",
-  "hud.boss.carpe.drink": "Elle a soif ! Longe-la et arrache ses écailles d'or !",
-  "hud.boss.carpe.late": "Elle a fini de boire : tiens bon jusqu'à la prochaine fois",
+  "hud.boss.carpe.drink":
+    "Elle a soif ! Longe-la et arrache ses écailles d'or !",
+  "hud.boss.carpe.late":
+    "Elle a fini de boire : tiens bon jusqu'à la prochaine fois",
   "hud.boss.carpe.bubble": "Des bulles prison : ne les touche pas !",
-  "hud.boss.carpe.trapped": "Prisonnier ! Appuie vite sur saut pour crever la bulle !",
-  "hud.boss.carpe.leap": "Elle ressort plus loin : quitte aussi le cercle d'écume !",
-  "hud.boss.carpe.slap": "Sa queue va frapper : prends ses écailles par la tête !",
+  "hud.boss.carpe.trapped":
+    "Prisonnier ! Appuie vite sur saut pour crever la bulle !",
+  "hud.boss.carpe.leap":
+    "Elle ressort plus loin : quitte aussi le cercle d'écume !",
+  "hud.boss.carpe.slap":
+    "Sa queue va frapper : prends ses écailles par la tête !",
   "hud.boss.carpe.rise": "Elle appelle la cascade du ciel : recule !",
   "hud.boss.carpe.climb": "Tes griffes tiennent l'eau : remonte la cascade !",
   "hud.boss.carpe.gap": "Une vague descend : passe par le trou !",
-  "hud.boss.carpe.lane": "Elle va dévaler la cascade : quitte la bande sombre !",
-  "hud.boss.carpe.station": "Elle s'arrête pour boire : touche son écaille d'or !",
+  "hud.boss.carpe.lane":
+    "Elle va dévaler la cascade : quitte la bande sombre !",
+  "hud.boss.carpe.station":
+    "Elle s'arrête pour boire : touche son écaille d'or !",
   "hud.boss.carpe.summit": "La Source ! Sa dernière écaille d'or : fonce !",
   "hud.boss.aigle.2": "Le vent se lève : abrite-toi derrière un rocher",
   "hud.boss.aigle.3": "La tempête : tout s'enchaîne, et il rase le sol",

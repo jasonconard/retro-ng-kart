@@ -216,7 +216,8 @@ describe("BossService", () => {
     TestBed.tick();
     medals.set({ "trial-sakura": 1, "drift-sakura": 1, "jump-sakura": 1 });
     TestBed.tick();
-    expect(bosses.unlocked()).toEqual([]);
+    // (les collines sakura ont leur boss à elles : la Carpe céleste)
+    expect(bosses.unlocked()).toEqual(["carpe-celeste"]);
     medals.set({ "trial-bambou": 1, "drift-bambou": 1, "jump-bambou": 1 });
     TestBed.tick();
     expect(bosses.unlocked()).toEqual(["wukong"]);
@@ -231,7 +232,7 @@ describe("BossService", () => {
     );
     const bosses = TestBed.inject(BossService);
     TestBed.tick();
-    expect(bosses.unlocked()).toEqual(["wukong"]);
+    expect(bosses.unlocked()).toEqual(["wukong", "carpe-celeste"]);
     const saved = JSON.parse(localStorage.getItem(BOSSES_STORAGE_KEY)!);
     expect(saved).toEqual(
       expect.objectContaining({ kept: ["wukong"], rule: BOSS_RULE })

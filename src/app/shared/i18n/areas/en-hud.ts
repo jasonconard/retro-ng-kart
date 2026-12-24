@@ -392,16 +392,19 @@ export const EN_HUD: Record<keyof typeof FR_HUD, string> = {
   "hud.boss.carpeP.leaps": "GREAT LEAPS",
   "hud.boss.carpeP.climb": "THE CLIMB",
   "hud.boss.carpe.shadow": "Her shadow follows you: when it freezes, get away!",
-  "hud.boss.carpe.drink": "She is thirsty! Drive along her and tear off her golden scales!",
+  "hud.boss.carpe.drink":
+    "She is thirsty! Drive along her and tear off her golden scales!",
   "hud.boss.carpe.late": "She has finished drinking: hold on until next time",
   "hud.boss.carpe.bubble": "Prison bubbles: do not touch them!",
   "hud.boss.carpe.trapped": "Trapped! Tap jump fast to burst the bubble!",
   "hud.boss.carpe.leap": "She comes out further on: leave the foam circle too!",
-  "hud.boss.carpe.slap": "Her tail is about to hit: take her scales from the head!",
+  "hud.boss.carpe.slap":
+    "Her tail is about to hit: take her scales from the head!",
   "hud.boss.carpe.rise": "She calls the waterfall from the sky: back off!",
   "hud.boss.carpe.climb": "Your claws grip the water: climb the waterfall!",
   "hud.boss.carpe.gap": "A wave is coming down: go through the gap!",
-  "hud.boss.carpe.lane": "She is about to rush down the waterfall: leave the dark lane!",
+  "hud.boss.carpe.lane":
+    "She is about to rush down the waterfall: leave the dark lane!",
   "hud.boss.carpe.station": "She stops to drink: touch her golden scale!",
   "hud.boss.carpe.summit": "The Source! Her last golden scale: go for it!",
   "hud.boss.aigle.2": "The wind rises: take cover behind a rock",
