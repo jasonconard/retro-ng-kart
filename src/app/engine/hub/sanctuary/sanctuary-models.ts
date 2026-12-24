@@ -263,6 +263,39 @@ function paving(b: LowPolyBuilder, mass: BlockMass, seed: number) {
   }
 }
 
+/** Un quartier du dessus de la tour, du bord au petit temple (dessous : son sol à lui) */
+function towerTop(
+  b: LowPolyBuilder,
+  p: readonly [number, number],
+  q: readonly [number, number],
+  i: number
+) {
+  const rings = 4;
+  const between = ([u, v]: readonly [number, number], k: number): Vec => {
+    const [du, dv] = [u - SHRINE.u, v - SHRINE.v];
+    const long = Math.hypot(du, dv);
+    const inner = SHRINE.r - 0.4;
+    const r = inner + ((long - inner) * k) / rings;
+    return at(SHRINE.u + (du / long) * r, SHRINE.v + (dv / long) * r, Z.tower);
+  };
+  for (let k = 0; k < rings; k++) {
+    const [a, c] = [between(p, k), between(q, k)];
+    // (contre le mur sud, le bord est tout près : une bande suffit)
+    const [d, e] = [between(p, k + 1), between(q, k + 1)];
+    const middle = [-(a[0] + e[0]) / 2, (a[1] + e[1]) / 2] as const;
+    // (la pierre nue sous la cible et les petits karts peints)
+    const clear = Math.abs(middle[0] - SHRINE.u) > 20 || middle[1] < SHRINE.v;
+    quad(
+      b,
+      [a, c, e, d],
+      pick(
+        clear && mossy(...middle, 0.45) ? MOSS : PAVE,
+        i * 3 + k * 5 + Math.floor(jitter(i, k, 3) * 3)
+      )
+    );
+  }
+}
+
 function roundFaces(
   b: LowPolyBuilder,
   mass: RoundMass,
@@ -289,6 +322,10 @@ function roundFaces(
       seed + i,
       tile
     );
+    if (mass.kind === "tour") {
+      towerTop(b, spot(i), spot(i + 1), i);
+      continue;
+    }
     const [p, q] = [spot(i), spot(i + 1)];
     const [pi, qi] = [spot(i, r * 0.55), spot(i + 1, r * 0.55)];
     quad(
@@ -1383,12 +1420,12 @@ export function heartInside(): BufferGeometry {
     );
     // Des lampes le long de la galerie, aux couleurs des sceaux
     for (const [k, [s, t]] of [
-      [24, -99],
-      [66, -77],
-      [97, -26],
-      [92, 26],
-      [58, 71],
-      [30, 85],
+      [20, -98.4],
+      [59, -76.7],
+      [88.4, -32.8],
+      [87.3, 22],
+      [58, 65.7],
+      [12.8, 70.3],
     ].entries()) {
       const tint = SEAL_TINTS[k % 4];
       b.prism([s, t, 0], [s, t, 5], 1.5, 1.1, 5, DARK);
