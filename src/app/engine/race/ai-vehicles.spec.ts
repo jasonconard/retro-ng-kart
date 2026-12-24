@@ -39,6 +39,32 @@ describe("les véhicules des adversaires", () => {
     expect(seen().has("moto-neon")).toBe(false);
   });
 
+  it("la carpe volante de même, une fois la Carpe céleste battue", () => {
+    localStorage.setItem(
+      BOSSES_STORAGE_KEY,
+      JSON.stringify({ beaten: ["carpe-celeste"] })
+    );
+    expect(seen().has("carpe")).toBe(true);
+    expect(seen().has("moto-neon")).toBe(false);
+  });
+
+  it("tous ces boss battus : encore de simples karts, trois pilotes sur dix", () => {
+    localStorage.setItem(
+      BOSSES_STORAGE_KEY,
+      JSON.stringify({ beaten: ["moissonneuse", "dj-neon", "carpe-celeste"] })
+    );
+    const all = Array.from({ length: 400 }, (_, k) => aiVehicle("loki", k));
+    for (const [id, share] of [
+      ["kart", 0.3],
+      ["tracteur", 0.1],
+      ["moto-neon", 0.1],
+      ["carpe", 0.1],
+    ] as const) {
+      const count = all.filter((one) => one === id).length;
+      expect(count / all.length).toBeCloseTo(share, 1);
+    }
+  });
+
   it("DJ Néon a toujours sa moto", () => {
     for (let hash = 0; hash < 20; hash++) {
       expect(aiVehicle("dj-neon", hash)).toBe("moto-neon");

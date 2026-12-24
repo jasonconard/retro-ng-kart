@@ -13,15 +13,16 @@ export const AI_VEHICLES = [
   "monoplace",
 ] as const;
 
-/** Un véhicule de boss : un pilote sur `every` le prend, une fois le boss battu */
+/** Un véhicule de boss : un pilote sur dix (son `rest`) le prend, une fois le boss battu */
 const WON = [
-  { vehicle: "moto-neon", boss: "dj-neon", every: 5 },
-  { vehicle: "tracteur", boss: "moissonneuse", every: 7 },
+  { vehicle: "tracteur", boss: "moissonneuse", rest: 0 },
+  { vehicle: "moto-neon", boss: "dj-neon", rest: 1 },
+  { vehicle: "carpe", boss: "carpe-celeste", rest: 2 },
 ] as const;
 
 export function aiVehicle(driver: string, hash: number): string {
-  for (const { vehicle, boss, every } of WON) {
-    if (driver === boss || (hash % every === 1 && bossBeaten(boss))) {
+  for (const { vehicle, boss, rest } of WON) {
+    if (driver === boss || (hash % 10 === rest && bossBeaten(boss))) {
       return vehicle;
     }
   }

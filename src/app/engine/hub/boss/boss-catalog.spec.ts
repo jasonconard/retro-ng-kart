@@ -91,6 +91,7 @@ describe("boss-catalog", () => {
       ["capitaine", "cote"],
       ["dj-neon", "ville"],
       ["moissonneuse", "campagne"],
+      ["carpe-celeste", "sakura"],
     ]);
   });
 

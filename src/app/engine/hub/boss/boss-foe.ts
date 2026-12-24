@@ -37,6 +37,8 @@ export interface BossPrey {
   turn?: number;
   /** Its height on the map (px: up a marked wall, on the eagle's nest) */
   h?: number;
+  /** Une touche vient d'être enfoncée (pris dans une bulle de la Carpe : BossFoe.holds) */
+  pressed?: boolean;
 }
 
 /** The blows of a boss's step on the kart (each boss adds its own events) */
@@ -128,6 +130,8 @@ export interface BossFoe {
   readonly lendsShrink?: boolean;
   /** Il prête des pneus à crampons tant que c'est vrai (progression/studs.ts) */
   readonly lendsStuds?: boolean;
+  /** Le kart est pris (une bulle prison) : sa conduite attend, ses appuis comptent */
+  readonly holds?: boolean;
   readonly hp: number;
   readonly maxHp: number;
   /** Its phase now (0 first), their count */

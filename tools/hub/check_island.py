@@ -64,6 +64,7 @@ from titan_crater import check as check_titan_crater
 from wind_canyon import check as check_wind_canyon
 from ghost_beach import check as check_ghost_beach
 from harvest_field import check as check_harvest_field
+from carp_falls import check as check_carp_falls
 from bamboo_biome import check as check_bamboo_biome
 from tundra_biome import check as check_tundra_biome
 from basalt_biome import check as check_basalt_biome
@@ -1333,6 +1334,10 @@ def main():
     # The Harvester's close (harvest_field.py): its floor flat, dry, clear, its trail
     more, harvest_report = check_harvest_field(info, h, a, biomes, props)
     report.update(harvest_report)
+    problems += more
+    # The Celestial Carp's basin (carp_falls.py): its meadow, its basin, its fall, its brook
+    more, carp_report = check_carp_falls(info, h, a, props)
+    report.update(carp_report)
     problems += more
     # The bamboo grove's biome round it (bamboo_biome.py): one piece round the
     # clearing, its discoveries, its red pandas and cranes, no cherry tree in its core

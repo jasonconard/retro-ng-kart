@@ -151,6 +151,8 @@ export const BOSS_MODELS: readonly (readonly [string, string])[] = [
   ["boss-dj-neon-far", "DJ Néon (lointain)"],
   ["boss-moissonneuse", "La Moissonneuse"],
   ["boss-moissonneuse-far", "La Moissonneuse (lointain)"],
+  ["boss-carpe-celeste", "La Carpe céleste"],
+  ["boss-carpe-celeste-far", "La Carpe céleste (lointain)"],
 ];
 
 const NO_PLACE = "Hors de l'île (non placés)";

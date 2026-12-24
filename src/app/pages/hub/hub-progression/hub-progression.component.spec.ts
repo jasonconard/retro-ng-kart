@@ -3,9 +3,11 @@ import { AudioService } from "../../../engine/services/audio.service";
 import {
   CARNET_PLACES,
   CARNET_RARE_SPECIES,
+  CARNET_REGIONS,
 } from "../../../engine/hub/carnet/carnet-catalog";
 import { CarnetService } from "../../../engine/hub/carnet/carnet.service";
 import { zoneSpecies } from "../../../engine/hub/carnet/species-zones";
+import { BOSSES } from "../../../engine/hub/boss/boss-catalog";
 import { PreludeService } from "../../../engine/hub/prelude/prelude.service";
 import { zoneChallenges } from "../../../engine/hub/progression/zone-progress";
 import { SettingsService } from "../../../shared/services/settings.service";
@@ -137,9 +139,14 @@ describe("HubProgressionComponent", () => {
     expect(boss.textContent).toContain("0/3");
     expect(boss.querySelector(".go")).toBeNull();
     // (a zone without a boss: no banner)
-    view.openZone("sakura");
-    await fixture.whenStable();
-    expect(element.querySelector(".boss")).toBeNull();
+    const calm = CARNET_REGIONS.find(
+      ({ id }) => !BOSSES.some((one) => one.zone === id)
+    );
+    if (calm) {
+      view.openZone(calm.id);
+      await fixture.whenStable();
+      expect(element.querySelector(".boss")).toBeNull();
+    }
   });
 
   it("tells a rare animal's poem once its stele is read", async () => {

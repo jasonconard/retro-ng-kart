@@ -3546,6 +3546,18 @@ it gives the arena's entry of island.json's `bosses`. The ship itself is the gam
 (engine/hub/boss/ghost-ship.ts: hull, ramp and deck, the same numbers as `FOOT` and `KEEL`
 here). check_island.py `check`.
 
+### The Celestial Carp's basin (`carp_falls.py`)
+
+The sakura hills' boss arena (« La Carpe céleste », the notebook's « sakura » zone): a meadow
+levelled at 106 px round (8080, 4048), radius 300 px, in the hollow under the Semaphore's ridge.
+`build` (SEED + 29000) raises a cliff round its north side with a spring, a stream and one high
+fall (waterfalls.py `lay_fall`), digs the basin at its foot (wadeable round it, deep in its
+middle), leads its brook along the arena's edge into the great river's first pool (that river
+had its head there), clears the props, plants its cherry trees and lays its trail from the
+hamlet. The water's flags, shallows and shore are redone in its own window only. The game has
+the same numbers (engine/hub/boss/carpe-falls.ts; carpe-falls.spec.ts compares them).
+check_island.py `check`.
+
 ### The Azure Dragon's terrace (`dragon_terrace.py`)
 
 The sandstone pillars' boss arena (« Dragon azur », the notebook's « gres » zone): a flat

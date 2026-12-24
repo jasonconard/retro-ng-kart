@@ -117,6 +117,15 @@ const FIGHTS_EN: Readonly<Record<string, FightTexts>> = {
     noticeTitle: "An engine rumbles behind the fields…",
     tip: "When she lowers her head, put a boulder between the two of you: she rams it. Three crashes break her blades; after that she stalls, and you get two hits on her engine, at the back. Once she runs wild, only a whole boulder stops her.",
   },
+  "carpe-celeste": {
+    defeat: "THE CARP SWEPT YOU AWAY",
+    tagline:
+      "She swims in the sky, and in the earth as if it were water. They say she once climbed the great waterfall, only once.",
+    boxes: "shields, boosts, a few missiles",
+    weakness: "her golden scales, when she drinks",
+    noticeTitle: "A huge shadow swims over the cherry trees…",
+    tip: "Her shadow follows you: the moment it freezes, change course. When she is thirsty, drive along her back and tear off her golden scales, two at most before she leaves. Caught in a bubble? Tap jump fast. At the end your claws grip the water: climb, and go through the gaps in the waves.",
+  },
   "prelude-range": {
     defeat: "THE CANNON GOT YOU",
     tagline:

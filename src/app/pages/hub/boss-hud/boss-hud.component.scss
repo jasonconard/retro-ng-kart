@@ -290,6 +290,23 @@ $line: rgba(255, 255, 255, 0.2);
   }
 }
 
+// (la Carpe céleste : sa prairie, ses cerisiers)
+.radar.falls {
+  background: #274a4d;
+
+  .radar-dome {
+    background: #6f9a5f;
+  }
+
+  .radar-serpent {
+    background: #ff8a3c;
+  }
+
+  .radar-serpent.gold {
+    background: #ffd84a;
+  }
+}
+
 // (le Titan de lave : son cratère)
 .radar.crater {
   background: #2a2027;
