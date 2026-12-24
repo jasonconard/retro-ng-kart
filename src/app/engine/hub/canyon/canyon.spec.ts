@@ -79,7 +79,7 @@ describe("le Grand Canyon des Vents", () => {
 
   beforeAll(async () => {
     ({ island, read } = await readIsland([{ ...CANYON_PLACE, r: 1900 }]));
-    dug = island.heightAt(22_110, 11_530) < 90;
+    dug = island.heightAt(22_700, 11_800) > 240;
     new HubProps(island, new Object3D() as Scene, 2600);
     island.info.platforms = [
       ...(island.info.platforms ?? []),

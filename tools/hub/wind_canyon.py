@@ -365,7 +365,7 @@ def check(info, h, attrs, props):
     cirque, its walls steep, its level places at their height, its trail's climb"""
     cell = info["cell"]
     at = height_reader(h, 0, 0, cell)
-    if at(22110, 11530) > 90:
+    if at(*TRAIL[-1]) < 240 or at(*AXIS[4][:2]) > 90:
         return ["the canyon of the winds: not dug"], {}
     problems = []
     line = dense(AXIS)
