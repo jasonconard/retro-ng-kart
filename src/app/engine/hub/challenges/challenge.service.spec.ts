@@ -136,7 +136,7 @@ describe("challenge catalog", () => {
       "Camp du Gardien → Cercle des Aurores"
     );
     expect(of("drift-toundra").name).toBe("Drift du Camp du Gardien");
-    expect(of("jump-toundra").name).toBe("Saut du Camp du Gardien");
+    expect(of("jump-toundra").name).toBe("Saut de la Combe des Bois de renne");
     expect(of("carnet-toundra").medals).toEqual([1, 2, 3]);
   });
 
