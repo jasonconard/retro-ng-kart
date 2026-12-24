@@ -377,7 +377,8 @@ export class CityStage {
       const floor = ground.floorAt(at.u, at.v);
       // (pas dans un mur, ni sur un autre bout de la route)
       const crossing = CITY_TRACK.some(
-        (o) => Math.hypot(o.u - at.u, o.v - at.v) < 24 && o.h < at.h + 14
+        (o) =>
+          Math.hypot(o.u - at.u, o.v - at.v) < CITY_HALF + 5 && o.h < at.h + 14
       );
       const inWall = [-14, 0, 12].some((z) => ground.hit(at.u, at.v, at.h + z));
       if (!inWall && !crossing && at.h > floor + 8) {

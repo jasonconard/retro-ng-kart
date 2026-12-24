@@ -240,6 +240,8 @@ describe("La Cité engloutie : ce qu'on en voit", () => {
     }
     expect(added.length).toBeLessThan(26);
     expect(triangles).toBeLessThan(40_000);
+    // (hors de la course : le fil, l'ombre et les méduses cachés)
+    expect(added.filter((mesh) => !mesh.visible)).toHaveLength(6);
     // Ce que la caméra voit de la route, d'un bout à l'autre (les karts en plus)
     view.group.updateMatrixWorld(true);
     let most = 0;
@@ -275,7 +277,5 @@ describe("La Cité engloutie : ce qu'on en voit", () => {
       most = Math.max(most, drawn);
     }
     expect(most).toBeLessThan(115_000);
-    // (hors de la course : le fil, l'ombre et les méduses cachés)
-    expect(added.filter((mesh) => !mesh.visible)).toHaveLength(6);
   });
 });
