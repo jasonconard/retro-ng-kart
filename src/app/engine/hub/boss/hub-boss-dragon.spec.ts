@@ -119,6 +119,16 @@ describe("le combat sur rails du Dragon azur (hub-boss.ts)", () => {
     expect(player.y).toBeGreaterThan(1005);
   });
 
+  it("dessiné entre deux ticks : sa hauteur d'avant est sur les rails aussi", () => {
+    const { fight } = start();
+    for (let k = 0; k < 3; k++) {
+      fight.tick(now);
+      expect(fight.player.prevH).toBeCloseTo(GROUND + SKY_RISE, 0);
+      expect(fight.player.h).toBeCloseTo(GROUND + SKY_RISE, 0);
+      now += STEP;
+    }
+  });
+
   it("une chute : un cœur, puis de nouveau sur un rail, le combat continue", () => {
     const { fight, foe } = start();
     run(fight, COUNTDOWN_DURATION + 100);

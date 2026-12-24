@@ -333,6 +333,7 @@ export const FR_HUD = {
   "hud.boss.onBack": "SUR SON DOS",
   "hud.boss.railsOpen": "LES RAILS S'OUVRENT",
   "hud.boss.gong": "GONG",
+  "hud.boss.rocket": "Fusée de fête",
   "hud.boss.gongHold": "Garde la touche d'objet",
   "hud.boss.gongLet": "Lâche !",
   "hud.boss.rail.pearl": "Une perle ! Change de rail, ou renvoie-la d'une fusée !",

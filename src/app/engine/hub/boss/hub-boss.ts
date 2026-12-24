@@ -68,6 +68,8 @@ const AERIE_RING_SHARE = 0.28;
 const START_SHARE = 0.75;
 /** A blow's throw back fades this much a tick (its whole: its first step / (1 - this)) */
 const KNOCK_FADE = 0.8;
+/** On rails: a step higher than this (px) is no move, the kart just brought up there */
+const RIDE_STEP = 100;
 /** The grip left on a boss's slime (Racer.slick) */
 const SLIME_GRIP = 0.12;
 
@@ -542,7 +544,10 @@ export class HubBossFight extends HubRace {
     const at = this.bossHost.groundAt?.(this.arena.x, this.arena.y) ?? 0;
     player.x = pose.x;
     player.y = pose.y;
-    player.h = at + pose.z;
+    // (its height of the last tick too, drawn between the two: else far under the rails)
+    const h = at + pose.z;
+    player.prevH = Math.abs(player.h - h) < RIDE_STEP ? player.h : h;
+    player.h = h;
     player.rotation = this.arena.direction;
     player.safeUntil = ride.safeUntil(now);
     player.airborne = false;

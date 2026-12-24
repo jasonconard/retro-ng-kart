@@ -542,8 +542,8 @@ export class AzureDragonView {
     this.local(
       camera.position,
       lane * 0.62 + sway + Math.sin(t / 23) * shake,
-      -30 - 4 * rise,
-      18 + 4 * rise + Math.sin(t / 19) * shake
+      -40 - 4 * rise,
+      15 + 4 * rise + Math.sin(t / 19) * shake
     );
     // (sa fin : la caméra le suit qui s'éloigne)
     const gone =
@@ -552,7 +552,7 @@ export class AzureDragonView {
       target,
       lane * 0.4 + this.headX * 0.3 * gone,
       70,
-      9 + 6 * rise + this.headZ * 0.5 * gone
+      4 + 6 * rise + this.headZ * 0.5 * gone
     );
     camera.up.set(0, 0, 1);
     camera.lookAt(target);

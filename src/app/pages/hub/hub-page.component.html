@@ -211,6 +211,7 @@
         [class.arena-power-up]="bombIsMine(race)"
         [class.arena-power-paint]="race.battle?.gameId === 'paint'"
         [power]="race.power"
+        [label]="race.boss?.gong ? ('hud.boss.rocket' | t) : null"
         [uses]="race.powerUses"
         [rolling]="race.powerRolling"
         [keyHint]="!isTouchScreen"
@@ -241,7 +242,7 @@
     }
   }
 
-  @if (showSpeedometer()) {
+  @if (showSpeedometer() && !hub.raceHud()?.boss?.gong) {
     <app-speedometer class="speedometer" [kart]="kart" [neon]="true" />
   }
 

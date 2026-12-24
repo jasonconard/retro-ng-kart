@@ -24,7 +24,7 @@
     <span class="uses">×{{ uses() }}</span>
   }
   <span class="name"
-    >{{ item.name }}
+    >{{ label() ?? item.name }}
     @if (keyHint()) {
       <app-key-cap key="F" />
     }

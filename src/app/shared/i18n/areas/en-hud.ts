@@ -327,6 +327,7 @@ export const EN_HUD: Record<keyof typeof FR_HUD, string> = {
   "hud.boss.onBack": "ON ITS BACK",
   "hud.boss.railsOpen": "THE RAILS OPEN",
   "hud.boss.gong": "GONG",
+  "hud.boss.rocket": "Festival rocket",
   "hud.boss.gongHold": "Hold the item button",
   "hud.boss.gongLet": "Let go!",
   "hud.boss.rail.pearl": "A pearl! Switch rails, or send it back with a rocket!",
