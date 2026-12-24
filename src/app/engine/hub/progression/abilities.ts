@@ -126,7 +126,8 @@ export class AbilitySet {
 /**
  * Une course (ou une arène) sur l'île, vue des capacités et du retour : à son départ,
  * l'endroit d'où le kart part (son retour) et les capacités que le tracé demande,
- * prêtées s'il ne les a pas ; à sa fin, le retour à cet endroit et le prêt repris.
+ * prêtées, même déjà gagnées (la course ne lit que le prêt) ; à sa fin, le retour à cet
+ * endroit et le prêt repris.
  * Le même pour l'hôte, un invité et une course seul.
  */
 export class RaceLoan {
@@ -138,9 +139,7 @@ export class RaceLoan {
   start(back: HubReturn | null, needs: readonly AbilityId[] = []) {
     this.back = back;
     for (const id of needs) {
-      if (!this.abilities.owned.has(id)) {
-        this.abilities.lent.add(id);
-      }
+      this.abilities.lent.add(id);
     }
   }
 
