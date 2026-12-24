@@ -18,12 +18,14 @@ import {
   inVillage,
   villageFloor,
 } from "./tiny-village";
+import { tinyBlocks } from "./tiny-course";
+import { TinyCourseView } from "./tiny-course-view";
 import { TinyVillageView, tinyMaterial } from "./tiny-village-view";
 import type { TinyService } from "./tiny.service";
 
 /**
  * Le petit monde de la grande île, tenu pour HubService : Chapeau-Bas, ses murs, son
- * trésor, sa Tournée, ses habitants, sa vue. Le service n'a que des appels courts ici.
+ * trésor, sa Tournée, ses habitants, sa vue ; le circuit miniature, ses cailloux, sa vue. Le service n'a que des appels courts ici.
  */
 
 const STEP = 1 / 60;
@@ -62,6 +64,7 @@ export class HubTiny {
   private readonly talk = new HubTalk(tinyNpcs(), undefined, TALK_REACH);
   private material: MeshBasicMaterial | null = null;
   private view: TinyVillageView | null = null;
+  private course: TinyCourseView | null = null;
   private within = false;
   /** On lui a dit qu'il est trop grand, tant qu'il reste devant */
   private told = false;
@@ -75,6 +78,7 @@ export class HubTiny {
       lit: this.run.lit,
       found: () => this.host.save.found().treasure,
     });
+    this.course = new TinyCourseView(scene, farScene, reach, this.material);
   }
 
   /** Le petit monde est là (la grande île seulement) */
@@ -85,6 +89,8 @@ export class HubTiny {
   hide() {
     this.view?.dispose();
     this.view = null;
+    this.course?.dispose();
+    this.course = null;
     this.material?.dispose();
     this.material = null;
     this.leave();
@@ -114,7 +120,10 @@ export class HubTiny {
   }
 
   blocks(racer: Racer, x: number, y: number): boolean {
-    return this.shown && this.village.blocks(racer, x, y);
+    return (
+      this.shown &&
+      (this.village.blocks(racer, x, y) || tinyBlocks(racer, x, y))
+    );
   }
 
   /** Dans un lieu étroit : il y reste petit */
@@ -216,6 +225,7 @@ export class HubTiny {
 
   render(dt: number, cameraX: number, cameraY: number) {
     this.view?.render(dt, cameraX, cameraY);
+    this.course?.render(cameraX, cameraY);
   }
 
   /** Celui à qui parler ici (null : le kart n'est pas dans le village) */
