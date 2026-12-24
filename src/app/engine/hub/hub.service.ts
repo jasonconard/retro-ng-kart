@@ -365,6 +365,7 @@ import { Aigle, AigleEvents } from "./boss/aigle";
 import { AigleView } from "./boss/aigle-view";
 import { KingEvents, RoiChampignon } from "./boss/roi-champignon";
 import { RoiChampignonView } from "./boss/roi-champignon-view";
+import { kingShots } from "./boss/roi-sounds";
 import { MUSHROOM_KING_ID } from "./boss/mushroom-glade";
 import { aerieCrags, aerieOf } from "./boss/aerie";
 import { AerieView } from "./boss/aerie-view";
@@ -3828,12 +3829,12 @@ export class HubService implements HubDebugHost {
     });
     switch (event) {
       case "shrink": {
-        this.playGame("kart-voile-replie", 1.3, 1.5);
+        this.playGame("kart-rapetisse");
 
         break;
       }
       case "grow": {
-        this.playGame("kart-voile", 1.1, 1.3);
+        this.playGame("kart-regrandit");
 
         break;
       }
@@ -8845,6 +8846,11 @@ export class HubService implements HubDebugHost {
         boss?.info.id === MUSHROOM_KING_ID
           ? await RoiChampignonView.load()
           : null;
+      if (kingModels) {
+        for (const url of readySounds("roi")) {
+          void this.audio.buffer(url);
+        }
+      }
       // (its model not loaded, offline: no fight against nothing)
       if (
         (boss?.info.id === "dragon-azur" && !dragonModel) ||
@@ -10078,28 +10084,12 @@ export class HubService implements HubDebugHost {
     if (this.silent || !player) {
       return;
     }
-    if (events.bounced || (events.crowned && events.launch)) {
-      this.playGame("lieu-champignon");
-    }
     // (trois rois : le bruit ne dit pas lequel est le vrai)
     const { x, y } = foe.kings.length > 1 ? foe.arena : foe.real;
-    const volume = Math.max(0.4, itemVolume(x - player.x, y - player.y));
-    const kinds: [boolean, SlimeSoundKind][] = [
-      [events.crouched, "crouch"],
-      [events.landed || events.stomped, "land"],
-      [events.spores || events.vanished, "melt"],
-      [events.capsUp || events.appeared, "rise"],
-      [!!events.popped || events.died, "burst"],
-      [!!events.crowned && !events.died, "hurt"],
-      [events.growing, "swell"],
-      [events.phaseUp, "roar"],
-      [events.shrinking, "whirl"],
-      [events.tripped, "squish"],
-    ];
-    for (const [heard, kind] of kinds) {
-      if (heard) {
-        this.audio.synth((ctx, out) => playSlimeSound(kind, ctx, out, volume));
-      }
+    const far = Math.max(0.4, itemVolume(x - player.x, y - player.y));
+    for (const shot of kingShots(events, foe.phaseShown)) {
+      const volume = (shot.volume ?? 1) * (shot.near ? 1 : far);
+      this.playGame(shot.id, volume, shot.rate, shot.delay);
     }
   }
 

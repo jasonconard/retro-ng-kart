@@ -118,6 +118,23 @@ export const GAME_SOUNDS = {
   "kraken-vague": 0.42,
   "kraken-tourbillon": 0.38,
   "kraken-gerbe": 0.28,
+  // Le Roi champignon (boss/roi-sounds.ts, chargés pour son combat)
+  "roi-grogne": 0.42,
+  "roi-bond": 0.26,
+  "roi-retombe": 0.42,
+  "roi-touche": 0.42,
+  "roi-grandit": 0.34,
+  "roi-pas": 0.5,
+  "roi-trebuche": 0.38,
+  "roi-fuite": 0.24,
+  "roi-chapeaux": 0.32,
+  "roi-rebond": 0.36,
+  "roi-spores": 0.26,
+  "roi-disparait": 0.3,
+  "roi-faux": 0.38,
+  // Rapetisser (progression/shrink.ts)
+  "kart-rapetisse": 0.28,
+  "kart-regrandit": 0.28,
 } satisfies Record<string, number | null>;
 
 export type GameSoundId = keyof typeof GAME_SOUNDS;

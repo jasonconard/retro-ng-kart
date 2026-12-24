@@ -291,6 +291,11 @@ export class RoiChampignon implements BossFoe {
     return phaseOfShare(this.hp / this.maxHp, this.notches);
   }
 
+  /** Celle qu'il joue encore : le coup qui la finit en fait partie */
+  get phaseShown(): number {
+    return this.shownPhase;
+  }
+
   get phaseInfo(): KingPhase {
     return KING_PHASES[this.shownPhase];
   }

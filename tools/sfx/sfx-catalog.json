@@ -5162,5 +5162,449 @@
       }
     ],
     "integration": "en jeu : assets/sfx/jeu/kraken-gerbe.mp3 (gardé par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-roi-grogne",
+    "name": "Le roi grogne",
+    "text": "(tools/sfx/game-sounds.py 5, version c)",
+    "duration": 1.67,
+    "loop": false,
+    "round": 5,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 612686,
+        "title": "Pig_Grunt_04.flac",
+        "author": "wwstudioswastaken",
+        "url": "https://freesound.org/s/612686/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/roi-grogne.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-roi-bond",
+    "name": "Il prépare son bond",
+    "text": "(tools/sfx/game-sounds.py 5, version a)",
+    "duration": 1.07,
+    "loop": false,
+    "round": 5,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 501012,
+        "title": "Leather Stress 4 (Long)",
+        "author": "Crinkem",
+        "url": "https://freesound.org/s/501012/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/roi-bond.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-roi-retombe",
+    "name": "Il retombe",
+    "text": "(tools/sfx/game-sounds.py 5, version c)",
+    "duration": 0.98,
+    "loop": false,
+    "round": 5,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 732783,
+        "title": "One Heavy Thud",
+        "author": "AVstudent",
+        "url": "https://freesound.org/s/732783/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 344669,
+        "title": "Pillow Smash.mp3",
+        "author": "daymonjlong",
+        "url": "https://freesound.org/s/344669/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/roi-retombe.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-roi-touche",
+    "name": "Coup sur la couronne",
+    "text": "(tools/sfx/game-sounds.py 5, version a)",
+    "duration": 0.45,
+    "loop": false,
+    "round": 5,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 456444,
+        "title": "Pumpkin Banging",
+        "author": "brandonmoeller",
+        "url": "https://freesound.org/s/456444/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 442907,
+        "title": "Pig Grunt",
+        "author": "qubodup",
+        "url": "https://freesound.org/s/442907/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/roi-touche.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-roi-grandit",
+    "name": "Il grandit",
+    "text": "(tools/sfx/game-sounds.py 5, version b)",
+    "duration": 2.17,
+    "loop": false,
+    "round": 5,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 233201,
+        "title": "Growing bulbous nose",
+        "author": "basoap",
+        "url": "https://freesound.org/s/233201/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/roi-grandit.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-roi-pas",
+    "name": "Pas de géant",
+    "text": "(tools/sfx/game-sounds.py 5, version a)",
+    "duration": 0.92,
+    "loop": false,
+    "round": 5,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 732783,
+        "title": "One Heavy Thud",
+        "author": "AVstudent",
+        "url": "https://freesound.org/s/732783/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/roi-pas.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-roi-trebuche",
+    "name": "Il trébuche",
+    "text": "(tools/sfx/game-sounds.py 5, version c)",
+    "duration": 1.61,
+    "loop": false,
+    "round": 5,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 664929,
+        "title": "rope leathery creaking.wav",
+        "author": "vestibule-door",
+        "url": "https://freesound.org/s/664929/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 504626,
+        "title": "BODY FALL - V HVY - DIRT",
+        "author": "leonelmail",
+        "url": "https://freesound.org/s/504626/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 388021,
+        "title": "Big Pillow Hit.wav",
+        "author": "saturdaysoundguy",
+        "url": "https://freesound.org/s/388021/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/roi-trebuche.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-roi-fuite",
+    "name": "Le petit roi s'enfuit",
+    "text": "(tools/sfx/game-sounds.py 5, version c)",
+    "duration": 1.73,
+    "loop": false,
+    "round": 5,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 878726,
+        "title": "Running in Grass Crocs",
+        "author": "Robo9418",
+        "url": "https://freesound.org/s/878726/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 801959,
+        "title": "Camelids - Dromedary; Single; Close Perspective",
+        "author": "TheKingOfGeeks360",
+        "url": "https://freesound.org/s/801959/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/roi-fuite.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-roi-chapeaux",
+    "name": "Des chapeaux sortent de terre",
+    "text": "(tools/sfx/game-sounds.py 5, version b)",
+    "duration": 0.58,
+    "loop": false,
+    "round": 5,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 651293,
+        "title": "Digging in wet course sand (2)",
+        "author": "f3bbbo",
+        "url": "https://freesound.org/s/651293/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 622150,
+        "title": "Popping Cork",
+        "author": "milcahrawr",
+        "url": "https://freesound.org/s/622150/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/roi-chapeaux.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-roi-rebond",
+    "name": "Rebond sur un chapeau",
+    "text": "(tools/sfx/game-sounds.py 5, version b)",
+    "duration": 0.52,
+    "loop": false,
+    "round": 5,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 718596,
+        "title": "Rubber band twang",
+        "author": "JoMungus",
+        "url": "https://freesound.org/s/718596/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 319785,
+        "title": "Basketball 3",
+        "author": "zmobie",
+        "url": "https://freesound.org/s/319785/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/roi-rebond.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-roi-spores",
+    "name": "Souffle de spores",
+    "text": "(tools/sfx/game-sounds.py 5, version c)",
+    "duration": 0.85,
+    "loop": false,
+    "round": 5,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 446482,
+        "title": "24-Sacando_aire.wav",
+        "author": "UsuarioLeal",
+        "url": "https://freesound.org/s/446482/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 494789,
+        "title": "Jacket/Cloth Rustle 3",
+        "author": "brandondelehoy",
+        "url": "https://freesound.org/s/494789/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/roi-spores.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-roi-disparait",
+    "name": "Il disparaît, il reparaît",
+    "text": "(tools/sfx/game-sounds.py 5, version b)",
+    "duration": 0.61,
+    "loop": false,
+    "round": 5,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 643876,
+        "title": "Smoke Poof",
+        "author": "sushiman2000",
+        "url": "https://freesound.org/s/643876/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/roi-disparait.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-roi-faux",
+    "name": "Un faux roi éclate",
+    "text": "(tools/sfx/game-sounds.py 5, version b)",
+    "duration": 0.83,
+    "loop": false,
+    "round": 5,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 159646,
+        "title": "Watermelon_Crack4.wav",
+        "author": "lolamadeus",
+        "url": "https://freesound.org/s/159646/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 446482,
+        "title": "24-Sacando_aire.wav",
+        "author": "UsuarioLeal",
+        "url": "https://freesound.org/s/446482/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/roi-faux.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-kart-rapetisse",
+    "name": "Le kart rapetisse",
+    "text": "(tools/sfx/game-sounds.py 5, version a)",
+    "duration": 0.58,
+    "loop": false,
+    "round": 5,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 765811,
+        "title": "Balloon Deflate",
+        "author": "Ow.ethan.james",
+        "url": "https://freesound.org/s/765811/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 609207,
+        "title": "Blop sound",
+        "author": "helloIJustWantSomeSounds",
+        "url": "https://freesound.org/s/609207/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/kart-rapetisse.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-kart-regrandit",
+    "name": "Le kart regrandit",
+    "text": "(tools/sfx/game-sounds.py 5, version a)",
+    "duration": 0.7,
+    "loop": false,
+    "round": 5,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 732685,
+        "title": "9_inch_inflate",
+        "author": "tix99",
+        "url": "https://freesound.org/s/732685/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 609207,
+        "title": "Blop sound",
+        "author": "helloIJustWantSomeSounds",
+        "url": "https://freesound.org/s/609207/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/kart-regrandit.mp3 (choisi par le joueur le 2026-12-24)"
   }
 ]

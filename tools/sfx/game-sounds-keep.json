@@ -19,5 +19,9 @@
   "ani-macareux": "3b", "ani-phoque": "3a", "ani-rhinopitheque": "3c", "ani-robot": "3c",
   "lava-fonte": "3a", "lava-alarme": "3a", "lava-tapis": "3a", "amb-gala": "3b",
   "amb-champignons": "3a", "lieu-champignon": "3a", "amb-restaurant": "3a",
-  "kraken-cri": "4a", "kraken-tourbillon": "4c", "dragon-prise": "4b"
+  "kraken-cri": "4a", "kraken-tourbillon": "4c", "dragon-prise": "4b",
+  "roi-grogne": "5c", "roi-bond": "5a", "roi-retombe": "5c", "roi-touche": "5a",
+  "roi-grandit": "5b", "roi-pas": "5a", "roi-trebuche": "5c", "roi-fuite": "5c",
+  "roi-chapeaux": "5b", "roi-rebond": "5b", "roi-spores": "5c", "roi-disparait": "5b",
+  "roi-faux": "5b", "kart-rapetisse": "5a", "kart-regrandit": "5a"
 }
