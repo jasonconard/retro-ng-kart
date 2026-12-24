@@ -9,6 +9,7 @@ import { ProgressionService } from "../../engine/hub/progression/progression.ser
 import { AbilityService } from "../../engine/hub/progression/ability.service";
 import { IsletService } from "../../engine/hub/islets/islet.service";
 import { DeepService } from "../../engine/hub/deep/deep.service";
+import { AloftService } from "../../engine/hub/aloft/aloft.service";
 import { ClimbService } from "../../engine/hub/progression/climb.service";
 import type { AbilityId } from "../../engine/hub/progression/abilities";
 import { WeaponSchoolService } from "../../engine/hub/school/weapon-school.service";
@@ -40,6 +41,7 @@ export class SaveService {
   private readonly islets = inject(IsletService);
   private readonly deep = inject(DeepService);
   private readonly climbs = inject(ClimbService);
+  private readonly aloft = inject(AloftService);
   private readonly school = inject(WeaponSchoolService);
   private readonly bosses = inject(BossService);
   private readonly prelude = inject(PreludeService);
@@ -71,6 +73,8 @@ export class SaveService {
       deep: this.deep.found(),
       // (les trésors en haut des parois marquées)
       climbs: this.climbs.found(),
+      // (les îles du ciel : leurs trésors, la Descente du Dragon)
+      aloft: this.aloft.found(),
       // (étape 3 : les permis d'armes donnés d'ailleurs, le prélude ; les médailles
       // des examens sont dans `challenges`)
       school: this.school.snapshot(),
@@ -124,6 +128,7 @@ export class SaveService {
         this.vehicles.import(save["vehicles"]);
         this.deep.import(save["deep"]);
         this.climbs.import(save["climbs"]);
+        this.aloft.import(save["aloft"]);
       }
       if (save["bosses"]) {
         this.bosses.import(save["bosses"]);
@@ -171,6 +176,7 @@ export class SaveService {
       this.islets.reset();
       this.deep.reset();
       this.climbs.reset();
+      this.aloft.reset();
       this.school.reset();
       this.bosses.reset();
       // (a new game: the prelude again, the kart in its basin)

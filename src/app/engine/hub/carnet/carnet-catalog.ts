@@ -87,6 +87,8 @@ export interface CarnetPoint {
   y: number;
   /** Its name on the map (island-places.ts; the lighthouses: a stamp's name each) */
   name?: string;
+  /** Found from this height only (px over the sea: the sky's islands) */
+  min?: number;
 }
 
 export interface CarnetPlace {
@@ -102,6 +104,16 @@ export interface CarnetPlace {
   radius: number;
   /** Its points are stamps to collect (all shown on its page) */
   stamps?: boolean;
+  /**
+   * Out of its region's tally (an ability is needed to get there): neither its medals
+   * nor its challenges ask for it
+   */
+  apart?: boolean;
+}
+
+/** A region's places that count for it */
+export function inRegion(place: CarnetPlace, region: CarnetRegionId): boolean {
+  return place.region === region && !place.apart;
 }
 
 /** Small, medium, large places' radius (map px) */
@@ -1179,6 +1191,59 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
       "Un anneau de sable, un lagon, et des champignons qui te renvoient au ciel. Du plus grand, au milieu, on voit toute l'île.",
     points: [p(20_560, 21_900)],
     radius: M,
+  },
+  // Les îles du ciel (aloft/) : on ne les découvre qu'à leur hauteur
+  {
+    id: "archipel-ciel",
+    name: "L'archipel du ciel",
+    region: "gres",
+    biome: "sandstone",
+    description:
+      "Six îles montent en spirale au-dessus des piliers, un courant d'air entre chacune. Tout en haut, un dragon de pierre garde sa perle. Un tampon par île.",
+    points: [
+      { ...p(25_350, 20_700, "Le Perron des Nuages"), min: 220 },
+      { ...p(24_930, 20_780, "Le Jardin suspendu"), min: 330 },
+      { ...p(24_850, 20_250, "Le Moulin des Courants d'air"), min: 420 },
+      { ...p(25_330, 20_020, "La Source tombée du ciel"), min: 510 },
+      { ...p(25_830, 19_980, "Le Cerisier des Hauteurs"), min: 600 },
+      { ...p(26_250, 20_350, "Le Temple du Dragon"), min: 705 },
+    ],
+    radius: 110,
+    stamps: true,
+    apart: true,
+  },
+  {
+    id: "nid-montgolfieres",
+    name: "Le nid de montgolfières",
+    region: "campagne",
+    biome: "meadow",
+    description:
+      "Une cigogne y couve un œuf plus gros qu'elle. Ses quatre aînés flottent déjà au bout de leur ficelle.",
+    points: [{ ...p(7180, 13_450), min: 280 }],
+    radius: 110,
+    apart: true,
+  },
+  {
+    id: "phare-perche",
+    name: "Le phare perché",
+    region: "sakura",
+    biome: "sakura",
+    description:
+      "Il éclaire les nuages, pour qu'ils ne se cognent pas. L'escalier descend neuf marches, puis plus rien.",
+    points: [{ ...p(4380, 2800), min: 280 }],
+    radius: 110,
+    apart: true,
+  },
+  {
+    id: "observatoire-nuages",
+    name: "L'observatoire des nuages",
+    region: "desert",
+    biome: "redcanyon",
+    description:
+      "Au-dessus du canyon, une professeure range les nuages par ressemblance. Le rayon « karts » est presque plein.",
+    points: [{ ...p(22_560, 13_420), min: 320 }],
+    radius: 110,
+    apart: true,
   },
 ];
 

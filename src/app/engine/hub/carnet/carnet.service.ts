@@ -10,6 +10,7 @@ import {
   CARNET_COUNTED_SPECIES,
   CARNET_FAUNA_GROUPS,
   CARNET_PLACES,
+  inRegion,
   CARNET_RARE_SPECIES,
   CARNET_REGIONS,
   CARNET_SPECIES,
@@ -97,7 +98,7 @@ export function zoneProgress(
   save: Pick<CarnetSave, "places" | "species">,
   fresh: ZoneProgress["fresh"]
 ): ZoneProgress {
-  const places = CARNET_PLACES.filter((place) => place.region === region);
+  const places = CARNET_PLACES.filter((place) => inRegion(place, region));
   const animals = CARNET_COUNTED_SPECIES.filter((kind) =>
     REGION_FAUNA[region].includes(kind.group)
   );
@@ -322,7 +323,7 @@ export class CarnetService {
     for (const region of CARNET_REGIONS) {
       counts[region.id] = { found: 0, total: 0 };
     }
-    for (const place of CARNET_PLACES) {
+    for (const place of CARNET_PLACES.filter((one) => !one.apart)) {
       counts[place.region].total++;
       if (places[place.id]) {
         counts[place.region].found++;
@@ -363,9 +364,10 @@ export class CarnetService {
     x: number,
     y: number,
     moment: CarnetMoment,
-    animals: readonly FaunaSighting[] = []
+    animals: readonly FaunaSighting[] = [],
+    h?: number
   ) {
-    const hits = this.grid.near(x, y);
+    const hits = this.grid.near(x, y, h);
     if (hits.length === 0 && animals.length === 0) {
       return;
     }
@@ -392,9 +394,11 @@ export class CarnetService {
           [place.id]: { at: now, ...moment, points: [hit.point], fresh: true },
         };
         const found = CARNET_PLACES.filter((p) => places[p.id]);
-        const regionDone = CARNET_PLACES.every(
-          (p) => p.region !== place.region || places[p.id]
-        );
+        const regionDone =
+          !place.apart &&
+          CARNET_PLACES.every(
+            (p) => !inRegion(p, place.region) || places[p.id]
+          );
         toasts.push({
           kind: "place",
           eyebrow: "Lieu découvert",

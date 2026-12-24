@@ -62,6 +62,18 @@ export const PLACE_VIEWS: Record<string, PlaceViewTune> = {
   "ilot-galion": { radius: 140, lift: 25, side: "w", rise: 0.3 },
   "ilot-phare": { radius: 125, lift: 65, side: "s", rise: 0.22 },
   "ilot-atoll": { radius: 190, lift: 14, side: "s", rise: 0.42 },
+  // (les îles du ciel : leur herbe, pas le sol dessous)
+  "archipel-ciel": {
+    radius: 105,
+    lift: 12,
+    rise: 0.35,
+    points: Object.fromEntries(
+      [232, 340, 430, 520, 610, 715].map((z, k) => [k, { z }])
+    ),
+  },
+  "nid-montgolfieres": { radius: 110, lift: 40, points: { 0: { z: 290 } } },
+  "phare-perche": { radius: 95, lift: 45, points: { 0: { z: 290 } } },
+  "observatoire-nuages": { radius: 100, lift: 20, points: { 0: { z: 330 } } },
   colosses: { radius: 95, lift: 60 },
   // (its race's pad, south: the ship itself aimed at)
   "vaisseau-alien": {

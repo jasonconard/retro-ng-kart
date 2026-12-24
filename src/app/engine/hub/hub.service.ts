@@ -411,9 +411,10 @@ import {
   deepSeenFromIsland,
   deepZoneName,
 } from "./deep/deep-layout";
-import { GLIDE_PACE, Glider, skyIsletSurfaces } from "./progression/glider";
-import { SKY_ISLETS, UPDRAFTS } from "./progression/glide-places";
-import { GliderView } from "./progression/glider-view";
+import { GLIDE_PACE, Glider } from "./progression/glider";
+import { HubAloft } from "./aloft/hub-aloft";
+import { AloftService } from "./aloft/aloft.service";
+import { aloftWall } from "./aloft/aloft-places";
 import { KartClimb } from "./progression/kart-climb";
 import { ClimbView } from "./progression/climb-view";
 import { ClimbService } from "./progression/climb.service";
@@ -1514,7 +1515,7 @@ export class HubService implements HubDebugHost {
         ...(island.info.platforms ?? []),
         ...challengeRamps(),
         // (the sky's small islands, reached under the glider's sail)
-        ...(island.info.id === "island1" ? skyIsletSurfaces(SKY_ISLETS) : []),
+        ...(island.info.id === "island1" ? HubAloft.surfaces() : []),
       ];
       this.terrain = new TunnelTerrain(island);
       // (the secret islets, out at sea: grounds of the game's own)
@@ -1529,6 +1530,8 @@ export class HubService implements HubDebugHost {
         );
       }
       this.terrain.crags = this.kartClimb.crags;
+      // (the trunks and towers on the sky's islands)
+      this.terrain.perches = island.info.id === "island1" ? aloftWall : null;
       // (the prelude's door shut until its guardian is beaten)
       this.syncPreludeGate();
       // (back from a race in a tunnel: on its floor, not on the mountain over it)
@@ -2412,8 +2415,7 @@ export class HubService implements HubDebugHost {
     this.rares = [];
     this.isletsView?.dispose();
     this.isletsView = null;
-    this.gliderView?.dispose();
-    this.gliderView = null;
+    this.aloft.hide();
     this.kartClimb.dispose();
     this.aerieView?.dispose();
     this.aerieView = null;
@@ -2799,12 +2801,8 @@ export class HubService implements HubDebugHost {
         this.wreckModel
       );
       this.wreckModel = null;
-      this.gliderView = new GliderView(
-        scene,
-        farScene,
-        far * LANDMARK_NEAR_REACH,
-        UPDRAFTS,
-        SKY_ISLETS
+      this.aloft.show(scene, farScene, far * LANDMARK_NEAR_REACH, (x, y) =>
+        island.groundHeight(x, y)
       );
       this.kartClimb.show(scene, farScene, far * LANDMARK_NEAR_REACH, (id) =>
         this.climbFinds.has(id)
@@ -3027,6 +3025,7 @@ export class HubService implements HubDebugHost {
     this.trafficContact(player, now);
     this.isletFinds(player, now);
     this.climbTreasure(player);
+    this.aloftTick(player, now);
     // Across a climbing lane's seam: moved on the map, drawn where it was
     // (into a lane only going its way: not driving past its foot)
     let jump = walls?.seam(
@@ -4223,9 +4222,56 @@ export class HubService implements HubDebugHost {
   }
 
   /** The glider (progression/glider.ts): its sail, its winds, tried from the console */
-  private readonly glider = new Glider(UPDRAFTS);
-  private gliderView: GliderView | null = null;
+  readonly aloft = new HubAloft({
+    save: inject(AloftService),
+    award: (name, coins) => this.onClimbTreasure?.(name, coins),
+    say: (key, values) =>
+      this.notices.push({
+        kind: "hint",
+        eyebrow: this.i18n.t("hud.sky.eyebrow"),
+        name: this.i18n.t(key, values),
+        waiting: this.i18n.t("hud.sky.eyebrow"),
+      }),
+    sound: (id) => {
+      if (id === "chest" && !this.silent) {
+        this.audio.synth((ctx, out) => playIsletSound(ctx, out, "chest"));
+      } else if (id !== "chest") {
+        this.playGame(id === "ring" ? "kart-anneau" : "course-victoire");
+      }
+    },
+  });
+  private readonly glider = new Glider(this.aloft.drafts);
   private debugGlider = false;
+
+  /** The sky's islands, a free ride's step (aloft/hub-aloft.ts) */
+  private aloftTick(player: Racer, now: number) {
+    const boosted =
+      this.aloft.shown &&
+      this.aloft.tick(player, {
+        held: !!this.roamActions?.[MoveAction.jump],
+        fly: this.mayGlide(),
+        free: this.challengeMarks === null,
+        now,
+      });
+    if (boosted) {
+      player.accelerationLevel = Math.max(
+        player.accelerationLevel,
+        this.drivers.getCarMaxSpeed(player)
+      );
+    }
+  }
+
+  private readonly installAloft = addHubDebug("ciel", async (where = "") => {
+    const spot = HubAloft.spots()[where];
+    if (!spot) {
+      return `ciel : ${Object.keys(HubAloft.spots()).join(", ")}`;
+    }
+    this.debugGlider = true;
+    const placed = await this.placeApart(...spot);
+    return placed
+      ? `ciel : ${where} (${Math.round(placed.x)}, ${Math.round(placed.y)}, ${Math.round(this.player?.h ?? 0)}), planeur prêté`
+      : "ciel : téléportation refusée";
+  });
 
   private readonly installGlider = addHubDebug(
     "planeur",
@@ -4234,7 +4280,7 @@ export class HubService implements HubDebugHost {
       const spots: Record<string, [number, number, number]> = {
         // (at the gorge's rim, facing the updraft; at its foot)
         falaise: [25_440, 19_900, 24],
-        courant: [UPDRAFTS[0].x, UPDRAFTS[0].y, 220],
+        courant: [25_660, 20_400, 220],
       };
       const spot = typeof where === "string" ? spots[where] : undefined;
       if (spot) {
@@ -4272,6 +4318,9 @@ export class HubService implements HubDebugHost {
     });
     if (event) {
       this.playGame(GLIDE_SOUNDS[event]);
+    }
+    if (this.terrain) {
+      this.terrain.gliding = !this.race && player.glideVz !== null;
     }
     if (player.glideVz !== null) {
       player.accelerationLevel = Math.max(
@@ -4879,7 +4928,9 @@ export class HubService implements HubDebugHost {
       const watched = this.compileWatch.read();
       this.hud.set({
         site: island.siteNear(x, y, SITE_RANGE, this.player?.h),
-        biome: this.zoneName(island, x, y),
+        biome:
+          this.aloft.zoneName(this.i18n.language() === "en") ??
+          this.zoneName(island, x, y),
         fps: Math.round(this.fps),
         compiles: watched.sync,
         hitches: watched.hitches,
@@ -4939,7 +4990,8 @@ export class HubService implements HubDebugHost {
           x,
           y,
           { clock: formatHour(this.clock.hour()), weather: this.weatherName() },
-          animals
+          animals,
+          this.player?.h
         );
       }
     }
@@ -5202,7 +5254,8 @@ export class HubService implements HubDebugHost {
       );
     }
     const deep = this.deep?.active ? this.deep : null;
-    const talker = deep?.talker ?? this.talker;
+    const aloft = deep ? null : this.aloft.talker;
+    const talker = deep?.talker ?? aloft ?? this.talker;
     if (!talker || talker.npcs.length === 0) {
       return;
     }
@@ -5212,7 +5265,9 @@ export class HubService implements HubDebugHost {
     const hidden =
       !slot || !!this.race || this.paused || this.view() === "cinema";
     const groundAt =
-      deep?.heightAt ?? ((gx: number, gy: number) => island.heightAt(gx, gy));
+      deep?.heightAt ??
+      (aloft ? this.aloft.groundAt : null) ??
+      ((gx: number, gy: number) => island.heightAt(gx, gy));
     let placed = false;
     const shown = talker.update(x, y, hidden, (npc) => {
       const head = this.talkHead.set(
@@ -5367,10 +5422,12 @@ export class HubService implements HubDebugHost {
         this.camera.position.x,
         -this.camera.position.y
       );
-      this.gliderView?.render(
+      this.aloft.render(
         Math.min(0.1, delta / 1000),
+        now,
         this.camera.position.x,
-        -this.camera.position.y
+        -this.camera.position.y,
+        this.mayGlide()
       );
       this.isletsView?.render(
         Math.min(0.1, delta / 1000),

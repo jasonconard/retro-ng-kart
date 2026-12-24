@@ -226,6 +226,9 @@
   @if (hub.inDeep() && !pauseOpen()) {
     <app-deep-hud />
   }
+  @if (hub.aloft.round() && !pauseOpen()) {
+    <app-aloft-hud />
+  }
 
   @if (showMinimap()) {
     <app-hub-minimap

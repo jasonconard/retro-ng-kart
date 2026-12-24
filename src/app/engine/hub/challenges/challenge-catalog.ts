@@ -1,5 +1,6 @@
 import {
   CARNET_PLACES,
+  inRegion,
   CARNET_REGIONS,
   CarnetPlace,
   CarnetRegionId,
@@ -292,7 +293,8 @@ export function regionPlaceList(region: CarnetRegionId): CarnetPlace[] {
     (place) =>
       ((place.region === region && !leftOut.includes(place.id)) ||
         lent.includes(place.id)) &&
-      !place.stamps
+      !place.stamps &&
+      !place.apart
   ).sort((a, b) => a.id.localeCompare(b.id));
 }
 
@@ -426,7 +428,7 @@ function regionChallenges(
       jump,
     });
   }
-  const total = CARNET_PLACES.filter((place) => place.region === region).length;
+  const total = CARNET_PLACES.filter((place) => inRegion(place, region)).length;
   if (total > 0) {
     list.push({
       ...base,

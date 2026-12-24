@@ -19,6 +19,7 @@ import { ABILITIES } from "../../engine/hub/progression/abilities";
 import { VehicleStoreService } from "../../menu/vehicle-store.service";
 import { DEEP_CHESTS } from "../../engine/hub/deep/deep-layout";
 import { VEHICLES } from "../../menu/catalog";
+import { AloftService } from "../../engine/hub/aloft/aloft.service";
 import { DeepService } from "../../engine/hub/deep/deep.service";
 
 describe("SaveService (Options › Données)", () => {
@@ -108,6 +109,30 @@ describe("SaveService (Options › Données)", () => {
     expect(deep.found()).toMatchObject({ zones: ["coraux"], best: null });
     saves.reset("all");
     expect(deep.found().zones).toEqual([]);
+  });
+
+  it("les îles du ciel : exportées, rechargées avec les pièces, remises à zéro", () => {
+    const aloft = TestBed.inject(AloftService);
+    expect(aloft.claim("gres-temple")).toBe(true);
+    expect(aloft.claim("gres-temple")).toBe(false);
+    expect(aloft.claim("gres-nuage")).toBe(false);
+    expect(aloft.record(40)).toBeNull();
+    expect(aloft.record(33)).toBe(40);
+    const file = JSON.parse(JSON.stringify(saves.snapshot()));
+    expect(file.aloft).toEqual({ chests: ["gres-temple"], best: 33 });
+    saves.reset("all");
+    expect(aloft.found()).toEqual({ chests: [], best: null });
+    file.aloft.chests.push("inconnue");
+    saves.importData(file);
+    expect(aloft.found()).toEqual({ chests: ["gres-temple"], best: 33 });
+    // (un fichier d'avant le ciel : ses pièces, donc aucun de ses trésors)
+    delete file.aloft;
+    saves.importData(file);
+    expect(aloft.chests().size).toBe(0);
+    // (un fichier sans les pièces : rien de touché)
+    aloft.claim("nid");
+    saves.importData({ app: "retro-ng-kart", version: 1 });
+    expect(aloft.chests().has("nid")).toBe(true);
   });
 
   it("un fichier d'avant la boutique et le fond : ses pièces, donc ni achats ni coffres", () => {

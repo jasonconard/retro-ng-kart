@@ -11,7 +11,7 @@ import {
   skyIsletSurfaces,
 } from "./glider";
 import { SKY_ISLETS, UPDRAFTS } from "./glide-places";
-import { isletModel } from "./glider-view";
+import { aloftModel } from "../aloft/aloft-models";
 
 const GRAVITY = 0.022;
 const PACE = 1.4;
@@ -192,9 +192,9 @@ describe("le planeur", () => {
     expect(at(islet.x, islet.y)).toBe(islet.top);
     expect(at(islet.x + islet.radius - 8, islet.y)).toBe(islet.top);
     expect(at(islet.x + islet.radius, islet.y + islet.radius)).toBeNull();
-    const model = isletModel(islet, 0);
+    const model = aloftModel(islet, 0, false);
     model.computeBoundingBox();
     expect(model.boundingBox!.max.x).toBeGreaterThan(islet.radius);
-    expect(model.getAttribute("position").count / 3).toBeLessThan(700);
+    expect(model.getAttribute("position").count / 3).toBeLessThan(1200);
   });
 });

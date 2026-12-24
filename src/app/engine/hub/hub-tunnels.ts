@@ -192,6 +192,9 @@ const ISLET_GROUND = 0.95;
 /** A rock's top's speed factor (hard, flat) */
 const CRAG_GROUND = 0.95;
 
+/** A deck's rim (its rail, its ropes) stops a gliding kart up to this over it (px) */
+const RIM_GLIDE = 14;
+
 /** A flood this high over the ground (px) is as deep as the island's deep water */
 const FLOOD_FULL = 4;
 
@@ -229,6 +232,16 @@ export class TunnelTerrain implements TerrainProvider {
    * island's, whatever the height asked at: their sides are cliffs
    */
   crags: { at(x: number, y: number): number } | null = null;
+  /**
+   * The kart asking is under its glider's sail (HubService.glide): a deck's rim under it
+   * is no wall as high as the sky, but this high (RIM_GLIDE)
+   */
+  gliding = false;
+  /**
+   * What stops a kart standing on a platform at this height (the sky's islets' trees and
+   * towers: aloft/aloft-places.ts), null: nothing
+   */
+  perches: ((x: number, y: number, level: number) => boolean) | null = null;
   /** The `open` tunnels: their floor for any kart in their band */
   private readonly open: readonly IslandTunnel[];
   /**
@@ -737,7 +750,10 @@ export class TunnelTerrain implements TerrainProvider {
     }
     const on = this.perched(x, y);
     if (on) {
-      return on.rim ? 0 : this.island.info.roadGround;
+      const rim = on.rim && !(this.gliding && this.level > on.h + RIM_GLIDE);
+      return rim || this.perches?.(x, y, this.level)
+        ? 0
+        : this.island.info.roadGround;
     }
     const islet = this.islet(x, y);
     if (islet) {
