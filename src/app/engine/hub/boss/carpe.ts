@@ -541,7 +541,7 @@ export class Carpe implements BossFoe {
     return this.reached(x, y, radius);
   }
 
-  struckBy(_kind: "missile" | "rock", _now: number): boolean {
+  struckBy(): boolean {
     if (!this.open()) {
       return false;
     }
@@ -575,6 +575,8 @@ export class Carpe implements BossFoe {
       Math.max(
         Math.abs(px - this.arena.x) - SOURCE_WIDE / 2 + 13,
         SKY_FOOT - SOURCE_DEEP + 13 - (py - this.arena.y),
+        // (sitôt monté, un bourrelet de nuages ferme le bord d'où l'on vient)
+        py - this.arena.y - (SKY_FOOT - 6),
         0
       );
     const over = past(x, y);
@@ -617,7 +619,7 @@ export class Carpe implements BossFoe {
   // ---- Les commandes d'essai ----
 
   /** Repris au début de la phase où en est sa vie (hubDebug.carpe) */
-  restart(now: number) {
+  restart(now = this.clock) {
     this.clock = this.time(now);
     this.shownPhase = this.phase;
     this.clear();

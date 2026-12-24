@@ -365,6 +365,11 @@ import {
 } from "./boss/kraken-cove";
 import { divePitch, diveRoll } from "./progression/dive";
 import { Aigle, AigleEvents } from "./boss/aigle";
+import { Carpe, CarpeEvents } from "./boss/carpe";
+import { CARPE_ID } from "./boss/carpe-falls";
+import { carpeSounds } from "./boss/carpe-sounds";
+import { CarpeStage } from "./boss/carpe-stage";
+import { CarpeView, WAITING as CARPE_WAITING } from "./boss/carpe-view";
 import { AigleView } from "./boss/aigle-view";
 import { KingEvents, RoiChampignon } from "./boss/roi-champignon";
 import { Colosse, COLOSSE_ID, ColosseEvents } from "./boss/colosse";
@@ -1471,6 +1476,7 @@ export class HubService implements HubDebugHost {
   private bourbeuxView: BourbeuxView | null = null;
   /** Le combat du Kraken : sa mer, son dessin (boss/kraken-stage.ts) */
   private krakenStage: KrakenStage | null = null;
+  private carpeStage: CarpeStage | null = null;
   private dragonView: AzureDragonView | null = null;
   private aigleView: AigleView | null = null;
   private kingView: RoiChampignonView | null = null;
@@ -4655,7 +4661,8 @@ export class HubService implements HubDebugHost {
     const foe = this.bossFight()?.foe;
     return (
       this.abilities.set.owned.has("grimpeur") ||
-      (foe instanceof Aigle && foe.thrown)
+      (foe instanceof Aigle && foe.thrown) ||
+      (foe instanceof Carpe && foe.lendsClaws)
     );
   }
 
@@ -4796,10 +4803,10 @@ export class HubService implements HubDebugHost {
     this.aerieView = new AerieView(scene, farScene, this.aerieReach, aerie);
   }
 
-  /** The eagle's last phase: the claws lent for the fight (taken back with the race) */
+  /** The eagle's last phase, the carp's waterfall: the claws lent for the fight (taken back with the race) */
   private lendClaws(race: HubRace) {
     const foe = race instanceof HubBossFight ? race.foe : null;
-    if (!(foe instanceof Aigle)) {
+    if (!(foe instanceof Aigle || foe instanceof Carpe)) {
       return;
     }
     if (foe.lendsClaws) {
@@ -8579,6 +8586,7 @@ export class HubService implements HubDebugHost {
       foe instanceof TitanLave ||
       foe instanceof Capitaine ||
       foe instanceof DjNeon ||
+      foe instanceof Carpe ||
       foe instanceof Guardian ||
       foe instanceof TargetRange ||
       foe instanceof AzureDragon
@@ -8596,7 +8604,8 @@ export class HubService implements HubDebugHost {
       foe instanceof Colosse ||
       foe instanceof TitanLave ||
       foe instanceof Capitaine ||
-      foe instanceof DjNeon
+      foe instanceof DjNeon ||
+      foe instanceof Carpe
     ) {
       foe.restart();
     }
@@ -8660,6 +8669,10 @@ export class HubService implements HubDebugHost {
       const plugs = foe.speakers.filter((one) => one.plug).length;
       const mute = foe.speakers.filter((one) => one.mute).length;
       return `phase ${foe.phase + 1} · ${foe.state} · ${Math.round(foe.x)}, ${Math.round(foe.y)} · ${foe.hp} PV · joueur ${this.bossFight()?.playerHp ?? 0} · temps ${foe.beat.at(foe.clockNow).toFixed(1)} à ${foe.beat.bpm} · rythme ${foe.groove}/${foe.needed} · prises ${plugs}, muettes ${mute}`;
+    }
+    if (foe instanceof Carpe) {
+      const { x, y, z } = foe.head;
+      return `phase ${foe.phase + 1} · ${foe.state}${foe.state === "sky" ? " " + foe.step : ""} · ${Math.round(x)}, ${Math.round(y)}, ${Math.round(z)} · ${foe.hp} PV · joueur ${this.bossFight()?.playerHp ?? 0} · écailles ${foe.scales.length} · bulles ${foe.bubbles.length}${foe.trap ? " · pris" : ""}`;
     }
     if (foe instanceof TitanLave) {
       const hands = foe.fists
@@ -8872,6 +8885,16 @@ export class HubService implements HubDebugHost {
         }
       });
     }
+    const carpe = open.find((arena) => arena.id === CARPE_ID);
+    if (carpe) {
+      // (elle nage en rond au-dessus de son bassin)
+      void CarpeView.loadFar().then((model) => {
+        if (model && this.bossMarkers === markers) {
+          markers?.sleep(model, carpe, CARPE_WAITING);
+          void this.warm([model]);
+        }
+      });
+    }
     if (this.bossMarkers) {
       void this.warm([this.bossMarkers.root]);
     }
@@ -8969,6 +8992,14 @@ export class HubService implements HubDebugHost {
     (this.bossFight()?.foe instanceof DjNeon
       ? Promise.resolve(true)
       : this.debugBoss(NEON_ID)
+    ).then((on) => (on ? this.debugBossPhase(Number(phase)) : "impossible"))
+  );
+
+  /** `hubDebug.carpe(4)` : la Carpe céleste, tout de suite à cette phase (1 à 4) */
+  private readonly installCarpe = addHubDebug("carpe", (phase = 1) =>
+    (this.bossFight()?.foe instanceof Carpe
+      ? Promise.resolve(true)
+      : this.debugBoss(CARPE_ID)
     ).then((on) => (on ? this.debugBossPhase(Number(phase)) : "impossible"))
   );
 
@@ -9736,6 +9767,13 @@ export class HubService implements HubDebugHost {
           void this.audio.buffer(url);
         }
       }
+      const carpeModels =
+        boss?.info.id === CARPE_ID ? await CarpeView.load() : null;
+      if (carpeModels) {
+        for (const url of carpeSounds()) {
+          void this.audio.buffer(url);
+        }
+      }
       // (its model not loaded, offline: no fight against nothing)
       if (
         (boss?.info.id === "dragon-azur" && !dragonModel) ||
@@ -9744,7 +9782,8 @@ export class HubService implements HubDebugHost {
         (boss?.info.id === COLOSSE_ID && !colosseModels) ||
         (boss?.info.id === TITAN_ID && !titanModels) ||
         (boss?.info.id === CAPITAINE_ID && !capitaineModel) ||
-        (boss?.info.id === NEON_ID && !neonModels)
+        (boss?.info.id === NEON_ID && !neonModels) ||
+        (boss?.info.id === CARPE_ID && !carpeModels)
       ) {
         return false;
       }
@@ -10206,6 +10245,13 @@ export class HubService implements HubDebugHost {
           );
         } else if (race.foe instanceof DjNeon && neonModels) {
           this.neonView = new DjNeonView(scene, race.foe, neonModels);
+        } else if (race.foe instanceof Carpe && carpeModels) {
+          this.carpeStage = new CarpeStage(
+            scene,
+            race.foe,
+            carpeModels,
+            this.kartClimb
+          );
         } else if (wukong && wukongModels) {
           this.wukongView = new WukongView(
             scene,
@@ -10631,6 +10677,8 @@ export class HubService implements HubDebugHost {
     this.bourbeuxView = null;
     this.krakenStage?.dispose();
     this.krakenStage = null;
+    this.carpeStage?.dispose();
+    this.carpeStage = null;
     this.dragonView?.dispose();
     this.dragonView = null;
     this.aigleView?.dispose();
@@ -10944,6 +10992,8 @@ export class HubService implements HubDebugHost {
             this.captainMoves(this.race.foe, events as CapitaineEvents, now);
           } else if (this.race.foe instanceof DjNeon) {
             this.neonMoves(this.race.foe, events as NeonEvents, now);
+          } else if (this.race.foe instanceof Carpe) {
+            this.carpeMoves(this.race.foe, events as CarpeEvents, now);
           }
         }
       },
@@ -11133,6 +11183,21 @@ export class HubService implements HubDebugHost {
       const dx = foe.arena.x + (at?.x ?? 0) - player.x;
       const dy = foe.arena.y + (at?.y ?? 0) - player.y;
       const far = at ? Math.max(0.45, itemVolume(dx, dy)) : 1;
+      this.playGame(id, (volume ?? 1) * far, rate, delay);
+    }
+  }
+
+  /** La Carpe céleste : ses gerbes ; ses bruits (carpe-sounds.ts) */
+  private carpeMoves(foe: Carpe, events: CarpeEvents, now: number) {
+    const shots = this.carpeStage?.moved(events, now) ?? [];
+    const player = this.player;
+    if (this.silent || !player) {
+      return;
+    }
+    for (const { id, volume, rate, delay, at } of shots) {
+      const dx = foe.arena.x + (at?.x ?? 0) - player.x;
+      const dy = foe.arena.y + (at?.y ?? 0) - player.y;
+      const far = at ? Math.max(0.4, itemVolume(dx, dy)) : 1;
       this.playGame(id, (volume ?? 1) * far, rate, delay);
     }
   }
@@ -11562,6 +11627,7 @@ export class HubService implements HubDebugHost {
     const player = this.player;
     const walls = this.features?.antiGravity() ?? null;
     this.krakenStage?.tick();
+    this.carpeStage?.tick();
     this.terrain.overlay = this.krakenStage?.overlay ?? walls?.overlay ?? null;
     this.raceInput = null;
     const online = this.online;
@@ -11736,6 +11802,7 @@ export class HubService implements HubDebugHost {
     this.wukongView?.render(now, this.camera?.position ?? null);
     this.bourbeuxView?.render(now);
     this.krakenStage?.render(now, this.player);
+    this.carpeStage?.render(now, this.camera?.position ?? null, this.player);
     this.dragonView?.render(now, this.paused ? 0 : this.frameDt);
     if (this.aigleView && race instanceof HubBossFight) {
       const aerie = race.arena.aerie;

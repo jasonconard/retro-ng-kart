@@ -574,7 +574,9 @@ export class CarpeView {
         const at = shoreSpot(foe.spot, SCALES[one.k]);
         way = Math.atan2(-at.ny, at.nx);
       }
-      shell.position.set(one.x, -one.y, one.z);
+      // (sur la cascade, un peu devant elle : rien ne la cache)
+      const out = foe.state === "drink" ? 0 : 3;
+      shell.position.set(one.x, -one.y - out, one.z);
       shell.rotation.z = way;
       shell.scale.setScalar(1.05 + 0.16 * pulse);
       halo.position.set(

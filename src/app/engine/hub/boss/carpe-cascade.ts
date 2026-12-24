@@ -39,6 +39,9 @@ const TILE = 96;
 const CREST_BITS = 24;
 const FOAM_BITS = 34;
 const PEARLS = 9;
+/** Le bourrelet qui ferme le bord de la Source, une fois le kart en haut */
+const LIP = 15;
+const LIP_TIME = 450;
 
 /** Des filets d'eau : clairs, sombres, brisés */
 function streaks(seed: number, share: number): DataTexture {
@@ -81,6 +84,8 @@ export class CarpeCascade {
   private readonly clouds: InstancedMesh;
   private readonly foam: InstancedMesh;
   private readonly crest: InstancedMesh;
+  private readonly lip: InstancedMesh;
+  private lipFrom = Number.NaN;
   private readonly pearls: Mesh[] = [];
   private readonly lane: Mesh;
   private readonly arrow: Mesh;
@@ -154,6 +159,7 @@ export class CarpeCascade {
     // ---- Ce qui bouge ----
     this.foam = this.instances(ball, soft, FOAM_BITS, this.root);
     this.crest = this.instances(ball, soft, CREST_BITS, this.root);
+    this.lip = this.instances(ball, soft, LIP, this.root);
     const pearl = this.basic("#ffd86b", 0.95);
     for (let k = 0; k < PEARLS; k++) {
       const one = new Mesh(ball, pearl);
@@ -316,6 +322,7 @@ export class CarpeCascade {
     this.slow.offset.y = (now / 1000) * 0.55;
     this.fast.offset.y = (now / 1000) * 0.95;
     this.foamAt(now, fallen);
+    this.renderLip(now);
     this.renderCrest(now);
     this.renderPearls(now, fallen);
     const { lane } = foe;
@@ -344,6 +351,26 @@ export class CarpeCascade {
       this.put(this.foam, k, x, y, 1 + 9 * t * low, size, size * 0.7);
     }
     this.foam.instanceMatrix.needsUpdate = true;
+  }
+
+  private renderLip(now: number) {
+    const { atSource } = this.foe;
+    if (!atSource) {
+      this.lipFrom = Number.NaN;
+    } else if (Number.isNaN(this.lipFrom)) {
+      this.lipFrom = now;
+    }
+    this.lip.visible = atSource;
+    if (!atSource) {
+      return;
+    }
+    const up = share((now - this.lipFrom) / LIP_TIME);
+    for (let k = 0; k < LIP; k++) {
+      const x = ((k - (LIP - 1) / 2) * (SOURCE_WIDE + 6)) / (LIP - 1);
+      const r = (9 + 2.5 * Math.sin(k * 2.3)) * up + 0.01;
+      this.put(this.lip, k, x, NORTH - 3, SKY_FALL + 1 + 2 * up, r, r * 0.8);
+    }
+    this.lip.instanceMatrix.needsUpdate = true;
   }
 
   /** La vague qui descend : deux bourrelets d'écume, un trou, une flèche d'or dedans */
@@ -401,6 +428,7 @@ export class CarpeCascade {
     this.clouds.dispose();
     this.foam.dispose();
     this.crest.dispose();
+    this.lip.dispose();
     this.slow.dispose();
     this.fast.dispose();
     this.geometries.forEach((geometry) => geometry.dispose());

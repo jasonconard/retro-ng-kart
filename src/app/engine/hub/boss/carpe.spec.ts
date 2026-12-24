@@ -96,7 +96,7 @@ describe("la Carpe céleste", () => {
     ]);
     expect(foe.weak()).toBe(false);
     expect(foe.target()).toBeNull();
-    expect(foe.struckBy("missile", 0)).toBe(false);
+    expect(foe.struckBy()).toBe(false);
     expect(foe.hp).toBe(CARPE_HP);
   });
 
@@ -198,16 +198,16 @@ describe("la Carpe céleste", () => {
   it("un missile ou un rocher peut aussi arracher une écaille, seulement quand elle boit", () => {
     const bench = new Bench();
     bench.until("stalk");
-    expect(bench.foe.struckBy("missile", bench.now)).toBe(false);
+    expect(bench.foe.struckBy()).toBe(false);
     bench.until("drink");
     const at = bench.foe.target({ x: X, y: Y })!;
     expect(at).not.toBeNull();
     expect(bench.foe.reached(at.x, at.y, 20)).toBe(true);
-    expect(bench.foe.struckBy("rock", bench.now)).toBe(true);
+    expect(bench.foe.struckBy()).toBe(true);
     expect(bench.foe.hp).toBe(CARPE_HP - 1);
     expect(bench.step({ airborne: true }).scale).toBeTruthy();
     // (elle sursaute : pas deux coups d'affilée)
-    expect(bench.foe.struckBy("rock", bench.now)).toBe(false);
+    expect(bench.foe.struckBy()).toBe(false);
   });
 
   it("son corps repousse doucement, il ne blesse pas", () => {
@@ -366,7 +366,8 @@ describe("la Carpe céleste", () => {
     const side = { x: X + SOURCE_WIDE / 2 - 5, y: Y + SKY_FOOT - 60 };
     expect(foe.solid(side.x, side.y, { x: X, y: side.y })).toBe(true);
     expect(foe.solid(side.x - 3, side.y, side)).toBe(false);
-    expect(foe.solid(X, Y + SKY_FOOT + 4, { x: X, y: Y - 90 })).toBe(false);
+    // (… et le bord d'où l'on vient, refermé : on ne retombe pas de si haut)
+    expect(foe.solid(X, Y + SKY_FOOT + 4, { x: X, y: Y - 90 })).toBe(true);
     while (foe.hp > 0) {
       const [one] = foe.scales;
       bench.kart = one
