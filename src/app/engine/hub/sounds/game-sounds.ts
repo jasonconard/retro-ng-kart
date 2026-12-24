@@ -67,6 +67,10 @@ export const GAME_SOUNDS = {
   "amb-labo": 0.22,
   "amb-gala": 0.2,
   "amb-restaurant": 0.22,
+  // Le planeur (à valider à l'oreille : tools/sfx/planeur-dragon.py)
+  "kart-voile": 0.26,
+  "kart-voile-replie": 0.18,
+  "kart-courant": 0.2,
 } satisfies Record<string, number | null>;
 
 export type GameSoundId = keyof typeof GAME_SOUNDS;

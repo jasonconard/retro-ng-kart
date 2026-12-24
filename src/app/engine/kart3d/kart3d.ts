@@ -40,6 +40,7 @@ import { GLTF, GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
 import { LEGEND_LIVERY, GABARIT_SCALE, pilotLook } from "./kart3d-looks";
 import { DriftFx, driftFlame, setDriftFlame } from "./drift-fx";
+import { buildSail, setSail } from "./kart-sail";
 import { mergeSkinned, mergeStatic } from "./kart3d-merge";
 
 const MODELS = "assets/models/";
@@ -688,6 +689,8 @@ export interface Kart3dState {
   arm?: number;
   /** 0 folded (hidden) … 1 inflated: the amphibious kart's two floats */
   float?: number;
+  /** 0 folded (hidden) … 1 open: the glider's sail (kart-sail.ts) */
+  sail?: number;
 }
 
 /**
@@ -722,6 +725,7 @@ export class Kart3d {
     private readonly trails: Mesh[],
     private readonly driftFlames: Group[],
     private readonly floats: Group,
+    private readonly sail: Group,
     /** Its pieces merged (kart3d-merge.ts): their geometries its own */
     private readonly merged: Mesh[] = []
   ) {}
@@ -842,6 +846,8 @@ export class Kart3d {
       });
     const floats = buildFloats(foot);
     v.root.add(floats);
+    const sail = buildSail(foot, ramps().cloth);
+    v.body.add(sail);
     // (its pieces moving together, alike but for their colour: one mesh each, ~60
     // drawn down to ~8; kart3d-merge.ts)
     const merged: Mesh[] = [
@@ -850,10 +856,13 @@ export class Kart3d {
         v.steer,
         ...v.wheels.map((w) => w.wheel),
         ...floats.children,
+        ...sail.children,
         ...(flag ? [flag] : []),
       ]),
       ...(rig ? mergeSkinned(rig.root) : []),
     ];
+    // (merged spread out, folded from the start)
+    setSail(sail, 0, 0);
     const kart = new Kart3d(
       look,
       v,
@@ -865,6 +874,7 @@ export class Kart3d {
       trails,
       driftFlames,
       floats,
+      sail,
       merged
     );
     kart.group.add(group);
@@ -907,6 +917,7 @@ export class Kart3d {
       this.emitDrift(fx, dt, drift, fire, s.speed);
     }
     setFloats(this.floats, s.float ?? 0);
+    setSail(this.sail, s.sail ?? 0, t);
     v.steer.rotation.set(v.steer.userData["base"] ?? 0, 0, -s.steer * 1.3);
     v.body.rotation.x = -s.boost * 0.05;
     v.body.position.y = v.lift + (s.speed > 0 ? Math.sin(t * 17) * 0.007 : 0);

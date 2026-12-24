@@ -375,6 +375,9 @@ import {
   waveTilt,
 } from "./progression/amphibious";
 import { COURSE_NEEDS } from "./progression/abilities";
+import { GLIDE_PACE, Glider, skyIsletSurfaces } from "./progression/glider";
+import { SKY_ISLETS, UPDRAFTS } from "./progression/glide-places";
+import { GliderView } from "./progression/glider-view";
 import type { ChallengeMarks } from "./challenges/challenge.service";
 import {
   ChallengeStartMark,
@@ -482,6 +485,12 @@ const AIR_RACE = 300;
 /** Wukong's grove's lanterns' warm light on the karts reaches this far past its floor (px) */
 const LANTERN_GLOW_PAST = 220;
 
+/** The glider's sounds: its sail opened, folded, taken up by a wind */
+const GLIDE_SOUNDS = {
+  opened: "kart-voile",
+  closed: "kart-voile-replie",
+  lifted: "kart-courant",
+} as const;
 const CAMERA_FOV = 100;
 /** The regions kept loaded around the kart (map px) */
 const REGIONS_AROUND = 5200;
@@ -1441,6 +1450,8 @@ export class HubService implements HubDebugHost {
       island.info.platforms = [
         ...(island.info.platforms ?? []),
         ...challengeRamps(),
+        // (the sky's small islands, reached under the glider's sail)
+        ...(island.info.id === "island1" ? skyIsletSurfaces(SKY_ISLETS) : []),
       ];
       this.terrain = new TunnelTerrain(island);
       // (the secret islets, out at sea: grounds of the game's own)
@@ -1962,6 +1973,7 @@ export class HubService implements HubDebugHost {
     player.speed = 0;
     player.accelerationLevel = 0;
     player.fallStart = -1;
+    player.glideVz = null;
     this.shoreCarry = null;
     // (out of any tunnel: on the ground there, entered again by a portal)
     // (and under any platform: on the island's ground)
@@ -2302,6 +2314,8 @@ export class HubService implements HubDebugHost {
     this.rares = [];
     this.isletsView?.dispose();
     this.isletsView = null;
+    this.gliderView?.dispose();
+    this.gliderView = null;
     this.mist?.dispose();
     this.mist = null;
     this.wadeLine = null;
@@ -2684,6 +2698,13 @@ export class HubService implements HubDebugHost {
         this.wreckModel
       );
       this.wreckModel = null;
+      this.gliderView = new GliderView(
+        scene,
+        farScene,
+        far * LANDMARK_NEAR_REACH,
+        UPDRAFTS,
+        SKY_ISLETS
+      );
     }
 
     // The sky of the hour: a dome following the camera, the sun, the moon, the stars
@@ -2837,6 +2858,7 @@ export class HubService implements HubDebugHost {
       }
       if (t > RESPAWN_DELAY) {
         player.fallStart = -1;
+        player.glideVz = null;
         player.respawned = false;
       }
       return;
@@ -3374,6 +3396,7 @@ export class HubService implements HubDebugHost {
     player.speed = 0;
     player.accelerationLevel = 0;
     player.fallStart = -1;
+    player.glideVz = null;
     this.shoreCarry = null;
     if (this.terrain) {
       this.terrain.inside = -1;
@@ -3655,6 +3678,65 @@ export class HubService implements HubDebugHost {
     );
   }
 
+  /** The glider (progression/glider.ts): its sail, its winds, tried from the console */
+  private readonly glider = new Glider(UPDRAFTS);
+  private gliderView: GliderView | null = null;
+  private debugGlider = false;
+
+  private readonly installGlider = addHubDebug(
+    "planeur",
+    async (where?: string | boolean) => {
+      this.debugGlider = where !== false;
+      const spots: Record<string, [number, number, number]> = {
+        // (at the gorge's rim, facing the updraft; at its foot)
+        falaise: [25_440, 19_900, 24],
+        courant: [UPDRAFTS[0].x, UPDRAFTS[0].y, 220],
+      };
+      const spot = typeof where === "string" ? spots[where] : undefined;
+      if (spot) {
+        await this.teleport(...spot, true);
+      }
+      return this.debugGlider
+        ? `planeur : essai (touche de saut gardée en l'air) ; lieux : ${Object.keys(spots).join(", ")}`
+        : "planeur : selon la partie";
+    }
+  );
+
+  /**
+   * The sail may open: the ability won, in a free ride (not in a challenge: no short
+   * cut, the records kept fair), or lent by the race's course
+   */
+  private mayGlide(): boolean {
+    if (this.race) {
+      return this.abilities.set.lent.has("planeur");
+    }
+    return (
+      (this.challengeMarks === null &&
+        (this.debugGlider || this.abilities.has("planeur"))) ||
+      this.abilities.set.lent.has("planeur")
+    );
+  }
+
+  /** The player's sail this tick, before its height (its fall's speed: the sail's) */
+  private glide(player: Racer) {
+    const actions = this.race ? this.raceInput : this.roamActions;
+    const event = this.glider.tick(player, {
+      held: !!actions?.[MoveAction.jump],
+      dive: !!actions?.[MoveAction.go_backward],
+      may: this.mayGlide(),
+      ground: this.terrain?.heightAt(player.x, player.y) ?? 0,
+    });
+    if (event) {
+      this.playGame(GLIDE_SOUNDS[event]);
+    }
+    if (player.glideVz !== null) {
+      player.accelerationLevel = Math.max(
+        player.accelerationLevel,
+        this.drivers.getCarMaxSpeed(player) * GLIDE_PACE
+      );
+    }
+  }
+
   /** The sea's surface, its waves, for the floating karts (RacerService.ride) */
   private readonly rideSea = (x: number, y: number, ground: number): number =>
     this.water && this.terrain?.isSea(x, y)
@@ -3710,7 +3792,11 @@ export class HubService implements HubDebugHost {
   /** Out at sea near the map's edge: the current brings the kart back to the island */
   private seaDrift(player: Racer) {
     const info = this.island?.info;
-    if (!info || !this.racerService.afloat(player)) {
+    // (under its sail: the same wind)
+    if (
+      !info ||
+      (player.glideVz === null && !this.racerService.afloat(player))
+    ) {
       return;
     }
     const current = seaCurrent(
@@ -3812,6 +3898,9 @@ export class HubService implements HubDebugHost {
 
   private updateHeight(racer: Racer, now: number) {
     this.terrain?.attend(racer.h);
+    if (racer === this.player) {
+      this.glide(racer);
+    }
     const event = this.racerService.updateHeight(racer);
     if (event === "takeOff") {
       if (racer.jumpStart >= 0 && now - racer.jumpStart < TRICK_WINDOW) {
@@ -4683,6 +4772,11 @@ export class HubService implements HubDebugHost {
       (this.lamps?.level ?? 0) > 0
     );
     if (this.camera) {
+      this.gliderView?.render(
+        Math.min(0.1, delta / 1000),
+        this.camera.position.x,
+        -this.camera.position.y
+      );
       this.isletsView?.render(
         Math.min(0.1, delta / 1000),
         this.terrain.islets?.time ?? 0,
@@ -4773,8 +4867,10 @@ export class HubService implements HubDebugHost {
         lift: party?.lift ?? 0,
         arm: party?.arm ?? 0,
         float: this.floatShown,
+        sail: this.glider.show(player, this.paused ? 0 : delta),
         pitch: this.wavePitch,
-        roll: this.waveRoll,
+        // (banked in its turns under the sail)
+        roll: this.waveRoll + this.lean * 0.3 * this.glider.shown,
       }
     );
 
@@ -5708,6 +5804,9 @@ export class HubService implements HubDebugHost {
     }
     if (player.bonus > 1) {
       flags |= KART_FLAGS.boost;
+    }
+    if (player.glideVz !== null) {
+      flags |= KART_FLAGS.glide;
     }
     this.multi.publish(
       now,
@@ -7482,6 +7581,7 @@ export class HubService implements HubDebugHost {
       player.speed = 0;
       player.accelerationLevel = 0;
       player.fallStart = -1;
+      player.glideVz = null;
       player.respawned = false;
       player.spinUntil = -1;
       player.knockX = 0;
@@ -8125,6 +8225,7 @@ export class HubService implements HubDebugHost {
       player.turn = 0;
       player.finishTime = null;
       player.fallStart = -1;
+      player.glideVz = null;
       player.respawned = false;
       player.airborne = false;
       player.vz = 0;
@@ -9150,7 +9251,8 @@ export class HubService implements HubDebugHost {
     drift: number,
     fire: DriftFire,
     boost: boolean,
-    flip = 0
+    flip = 0,
+    sail = false
   ) {
     const kart = this.raceKarts.get(racer);
     if (!kart) {
@@ -9166,6 +9268,7 @@ export class HubService implements HubDebugHost {
         KART_FAR;
     kart.update(racer, this.frameDt, degToRad(rotation - 90), 0, turn, -drift, {
       ...(this.waveView ? { float: 1 } : {}),
+      sail: sail ? 1 : 0,
       boost,
       drift,
       fire,
@@ -9230,7 +9333,8 @@ export class HubService implements HubDebugHost {
         : 0,
       DriftFire.none,
       (at.flags & KART_FLAGS.boost) !== 0,
-      flip
+      flip,
+      (at.flags & KART_FLAGS.glide) !== 0
     );
   }
 
