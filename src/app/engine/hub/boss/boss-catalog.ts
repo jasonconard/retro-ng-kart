@@ -13,11 +13,12 @@ import type { AbilityId } from "../progression/abilities";
  * The island's bosses: who they are, where they unlock, what they give, and the
  * player's health points in a fight. Pure data and rules (tested in
  * boss-catalog.spec.ts); the fight itself is hub-boss.ts, the bosses' moves
- * sand-serpent.ts and wukong.ts, their arenas tools/hub/boss_arenas.py (island.json's
+ * sand-serpent.ts, wukong.ts, bourbeux.ts and azure-dragon.ts, their arenas tools/hub/boss_arenas.py (island.json's
  * "bosses").
  */
 
-export type BossId = "sand-serpent" | "wukong" | "bourbeux" | "kraken";
+export type BossId =
+  "sand-serpent" | "wukong" | "bourbeux" | "kraken" | "dragon-azur";
 
 export interface BossInfo {
   id: BossId;
@@ -180,6 +181,30 @@ export const BOSSES: readonly BossInfo[] = [
       { power: "tripleMissile", weight: 20 },
       { power: "rock", weight: 30 },
     ],
+  },
+  {
+    id: "dragon-azur",
+    name: "Le Dragon azur",
+    zone: "gres",
+    coins: 600,
+    success: "Cavalier des nuages",
+    accessory: null,
+    ability: "planeur",
+    place: "Terrasse du Dragon",
+    phases: 4,
+    playerHp: 5,
+    defeat: "LE DRAGON T'A SOUFFLÉ",
+    tagline:
+      "Il dort dans la mer de nuages, au-dessus des mille piliers. Ses rails mènent jusqu'à lui… et sur son dos.",
+    boxes: "fusées de fête, gong",
+    weakness: "du rail en face de sa gorge dorée",
+    notice: {
+      zone: "Piliers de grès",
+      title: "Un dragon gronde dans les nuages…",
+    },
+    tip: "Gauche et droite changent de rail, le saut passe les trous et la queue basse. Sa gorge ne craint que les tirs du rail d'en face. Une fusée renvoie les perles qui roulent vers toi ; le gong, chargé en gardant la touche, touche de partout et compte double !",
+    // (on rails: its own crates, no item boxes; the list kept for the draw)
+    powers: [{ power: "missile", weight: 1 }],
   },
 ];
 

@@ -187,6 +187,8 @@ export class HubKart3d {
       arm?: number;
       /** The amphibious kart's floats (0 folded … 1 inflated) */
       float?: number;
+      /** The glider's sail (0 folded … 1 open) */
+      sail?: number;
       /** Tilted on a wave (rad): nose up, its left side up */
       pitch?: number;
       roll?: number;
@@ -219,6 +221,7 @@ export class HubKart3d {
         fire: more.fire ?? 0,
         arm: more.arm ?? 0,
         float: more.float ?? 0,
+        sail: more.sail ?? 0,
       },
       more.fx,
       more.far
@@ -275,7 +278,7 @@ export class HubKart3d {
  * les autres (les boss) la lumière entière. Aucune lumière ni variante de plus.
  */
 export class HubKartLights {
-  private readonly group = new Group();
+  readonly group = new Group();
   private readonly ambient = new AmbientLight("#ffffff", 0);
   private readonly sun = new DirectionalLight("#ffffff", 0);
   private readonly moon = new DirectionalLight("#ffffff", 0);

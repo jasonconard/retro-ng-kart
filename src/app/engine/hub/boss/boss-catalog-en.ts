@@ -45,6 +45,15 @@ const FIGHTS_EN: Readonly<Record<string, FightTexts>> = {
     noticeTitle: "Something is stirring out at sea…",
     tip: "Only its open eye can be hurt: keep an item for that moment. A fallen tentacle is a ramp: jump from it onto the eye for double damage! Under the sea, dodge its charge and it will knock itself out; breathe in the bubble columns.",
   },
+  "dragon-azur": {
+    defeat: "THE DRAGON BLEW YOU AWAY",
+    tagline:
+      "It sleeps in the sea of clouds above the thousand pillars. Its rails lead up to it… and onto its back.",
+    boxes: "festival rockets, gong",
+    weakness: "from the rail facing its golden throat",
+    noticeTitle: "A dragon rumbles in the clouds…",
+    tip: "Left and right switch rails, the jump clears gaps and low tail sweeps. Only shots from the rail facing its throat hurt it. A rocket sends back the pearls rolling at you; the gong, charged by holding the button, hits from anywhere and counts double!",
+  },
   "prelude-range": {
     defeat: "THE CANNON GOT YOU",
     tagline:

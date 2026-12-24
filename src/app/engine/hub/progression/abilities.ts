@@ -54,7 +54,7 @@ export const ABILITIES: readonly KartAbility[] = [
     text: "S'ouvre en plein saut, touche gardée : on plane et les courants d'air remontent.",
     textEn:
       "Opens in mid-jump while the button is held: glide, and ride the updrafts.",
-    from: { kind: "boss", region: "les piliers de grès", boss: null },
+    from: { kind: "boss", region: "les piliers de grès", boss: "dragon-azur" },
   },
   {
     id: "grimpeur",

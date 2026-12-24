@@ -57,6 +57,7 @@ from hint_steles import check as check_hint_steles
 from bamboo_grove import check as check_bamboo_grove
 from bourbeux_glade import check as check_bourbeux_glade
 from kraken_cove import check as check_kraken_cove
+from dragon_terrace import check as check_dragon_terrace
 from bamboo_biome import check as check_bamboo_biome
 from tundra_biome import check as check_tundra_biome
 from basalt_biome import check as check_basalt_biome
@@ -1296,6 +1297,11 @@ def main():
     # The Kraken's cove (kraken_cove.py): its arena all sea, clear, its organs, its buoys
     more, cove_report = check_kraken_cove(info, a, props)
     report.update(cove_report)
+    problems += more
+    # The Azure Dragon's terrace (dragon_terrace.py): its floor flat, dry and clear, off
+    # the roads, its lanterns round it, its way in open
+    more, terrace_report = check_dragon_terrace(info, h, a, props)
+    report.update(terrace_report)
     problems += more
     # The bamboo grove's biome round it (bamboo_biome.py): one piece round the
     # clearing, its discoveries, its red pandas and cranes, no cherry tree in its core

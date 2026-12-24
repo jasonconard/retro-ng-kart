@@ -149,6 +149,8 @@ export const KART_FLAGS = {
   boost: 8,
   /** A heavy hit's somersault: its turn (deg) is the somersault's, not a spin's */
   flip: 16,
+  /** Its glider's sail open (hub/progression/glider.ts) */
+  glide: 32,
 } as const;
 
 /**

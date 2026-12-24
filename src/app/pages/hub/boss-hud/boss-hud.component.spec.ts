@@ -105,6 +105,17 @@ describe("BossHudComponent: the hearts' arc", () => {
     expect(hearts()).toEqual(["beat", "empty", "empty"]);
   });
 
+  it("on rails: the gong in the radar's place, only in hand", () => {
+    const root = fixture.nativeElement as HTMLElement;
+    show(fightHud({ id: "dragon-azur", gong: { ready: false, charge: 0 } }));
+    expect(root.querySelector(".radar")).toBeNull();
+    expect(root.querySelector(".gong")).toBeNull();
+    show(fightHud({ id: "dragon-azur", gong: { ready: true, charge: 1 } }));
+    expect(root.querySelector(".gong")?.textContent).toContain("Lâche !");
+    show(fightHud());
+    expect(root.querySelector(".radar")).not.toBeNull();
+  });
+
   it("hides the hearts on the card, the victory and the defeat", () => {
     show(fightHud({}, 3), true);
     expect(hearts()).toEqual([]);

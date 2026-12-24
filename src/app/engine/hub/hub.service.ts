@@ -334,6 +334,9 @@ import { SandSerpent, SerpentEvents } from "./boss/sand-serpent";
 import { SerpentView } from "./boss/serpent-view";
 import { Wukong, WukongEvents } from "./boss/wukong";
 import { WukongView } from "./boss/wukong-view";
+import { AzureDragon, DragonEvents } from "./boss/azure-dragon";
+import { AzureDragonView } from "./boss/azure-dragon-view";
+import { dragonShots } from "./boss/dragon-sounds";
 import { Bourbeux, BourbeuxEvents } from "./boss/bourbeux";
 import { BourbeuxView } from "./boss/bourbeux-view";
 import { Kraken, KrakenEvents } from "./boss/kraken";
@@ -395,6 +398,9 @@ import { DeepNews, HubDeep } from "./deep/hub-deep";
 import { DeepService } from "./deep/deep.service";
 import { DEEP_ENGINE, deepLoops, deepNewsSound } from "./deep/deep-sounds";
 import type { DeepGate } from "./deep/deep-layout";
+import { GLIDE_PACE, Glider, skyIsletSurfaces } from "./progression/glider";
+import { SKY_ISLETS, UPDRAFTS } from "./progression/glide-places";
+import { GliderView } from "./progression/glider-view";
 import type { ChallengeMarks } from "./challenges/challenge.service";
 import {
   ChallengeStartMark,
@@ -506,6 +512,12 @@ const AIR_RACE = 300;
 /** Wukong's grove's lanterns' warm light on the karts reaches this far past its floor (px) */
 const LANTERN_GLOW_PAST = 220;
 
+/** The glider's sounds: its sail opened, folded, taken up by a wind */
+const GLIDE_SOUNDS = {
+  opened: "kart-voile",
+  closed: "kart-voile-replie",
+  lifted: "kart-courant",
+} as const;
 const CAMERA_FOV = 100;
 /** The regions kept loaded around the kart (map px) */
 const REGIONS_AROUND = 5200;
@@ -1301,6 +1313,7 @@ export class HubService implements HubDebugHost {
   private bourbeuxView: BourbeuxView | null = null;
   /** Le combat du Kraken : sa mer, son dessin (boss/kraken-stage.ts) */
   private krakenStage: KrakenStage | null = null;
+  private dragonView: AzureDragonView | null = null;
   private bossTold = false;
   private hearts: HeartBadges | null = null;
   /** The race's item boxes and their objects (null: none, no race) */
@@ -1476,6 +1489,8 @@ export class HubService implements HubDebugHost {
       island.info.platforms = [
         ...(island.info.platforms ?? []),
         ...challengeRamps(),
+        // (the sky's small islands, reached under the glider's sail)
+        ...(island.info.id === "island1" ? skyIsletSurfaces(SKY_ISLETS) : []),
       ];
       this.terrain = new TunnelTerrain(island);
       // (the secret islets, out at sea: grounds of the game's own)
@@ -2017,6 +2032,7 @@ export class HubService implements HubDebugHost {
     player.speed = 0;
     player.accelerationLevel = 0;
     player.fallStart = -1;
+    player.glideVz = null;
     this.shoreCarry = null;
     // (out of any tunnel: on the ground there, entered again by a portal)
     // (and under any platform: on the island's ground)
@@ -2369,6 +2385,8 @@ export class HubService implements HubDebugHost {
     this.rares = [];
     this.isletsView?.dispose();
     this.isletsView = null;
+    this.gliderView?.dispose();
+    this.gliderView = null;
     this.mist?.dispose();
     this.mist = null;
     this.wadeLine = null;
@@ -2751,6 +2769,13 @@ export class HubService implements HubDebugHost {
         this.wreckModel
       );
       this.wreckModel = null;
+      this.gliderView = new GliderView(
+        scene,
+        farScene,
+        far * LANDMARK_NEAR_REACH,
+        UPDRAFTS,
+        SKY_ISLETS
+      );
     }
 
     // The sky of the hour: a dome following the camera, the sun, the moon, the stars
@@ -2908,6 +2933,7 @@ export class HubService implements HubDebugHost {
       }
       if (t > RESPAWN_DELAY) {
         player.fallStart = -1;
+        player.glideVz = null;
         player.respawned = false;
       }
       return;
@@ -3455,6 +3481,7 @@ export class HubService implements HubDebugHost {
     player.speed = 0;
     player.accelerationLevel = 0;
     player.fallStart = -1;
+    player.glideVz = null;
     this.shoreCarry = null;
     if (this.terrain) {
       this.terrain.inside = -1;
@@ -4020,6 +4047,65 @@ export class HubService implements HubDebugHost {
     );
   }
 
+  /** The glider (progression/glider.ts): its sail, its winds, tried from the console */
+  private readonly glider = new Glider(UPDRAFTS);
+  private gliderView: GliderView | null = null;
+  private debugGlider = false;
+
+  private readonly installGlider = addHubDebug(
+    "planeur",
+    async (where?: string | boolean) => {
+      this.debugGlider = where !== false;
+      const spots: Record<string, [number, number, number]> = {
+        // (at the gorge's rim, facing the updraft; at its foot)
+        falaise: [25_440, 19_900, 24],
+        courant: [UPDRAFTS[0].x, UPDRAFTS[0].y, 220],
+      };
+      const spot = typeof where === "string" ? spots[where] : undefined;
+      if (spot) {
+        await this.teleport(...spot, true);
+      }
+      return this.debugGlider
+        ? `planeur : essai (touche de saut gardée en l'air) ; lieux : ${Object.keys(spots).join(", ")}`
+        : "planeur : selon la partie";
+    }
+  );
+
+  /**
+   * The sail may open: the ability won, in a free ride (not in a challenge: no short
+   * cut, the records kept fair), or lent by the race's course
+   */
+  private mayGlide(): boolean {
+    if (this.race) {
+      return this.abilities.set.lent.has("planeur");
+    }
+    return (
+      (this.challengeMarks === null &&
+        (this.debugGlider || this.abilities.has("planeur"))) ||
+      this.abilities.set.lent.has("planeur")
+    );
+  }
+
+  /** The player's sail this tick, before its height (its fall's speed: the sail's) */
+  private glide(player: Racer) {
+    const actions = this.race ? this.raceInput : this.roamActions;
+    const event = this.glider.tick(player, {
+      held: !!actions?.[MoveAction.jump],
+      dive: !!actions?.[MoveAction.go_backward],
+      may: this.mayGlide(),
+      ground: this.terrain?.heightAt(player.x, player.y) ?? 0,
+    });
+    if (event) {
+      this.playGame(GLIDE_SOUNDS[event]);
+    }
+    if (player.glideVz !== null) {
+      player.accelerationLevel = Math.max(
+        player.accelerationLevel,
+        this.drivers.getCarMaxSpeed(player) * GLIDE_PACE
+      );
+    }
+  }
+
   /** The sea's surface, its waves, for the floating karts (RacerService.ride) */
   private readonly rideSea = (x: number, y: number, ground: number): number => {
     const { water, terrain } = this;
@@ -4085,7 +4171,11 @@ export class HubService implements HubDebugHost {
   /** Out at sea near the map's edge: the current brings the kart back to the island */
   private seaDrift(player: Racer) {
     const info = this.island?.info;
-    if (!info || !this.racerService.afloat(player)) {
+    // (under its sail: the same wind)
+    if (
+      !info ||
+      (player.glideVz === null && !this.racerService.afloat(player))
+    ) {
       return;
     }
     const current = seaCurrent(
@@ -4187,6 +4277,9 @@ export class HubService implements HubDebugHost {
 
   private updateHeight(racer: Racer, now: number) {
     this.terrain?.attend(racer.h);
+    if (racer === this.player) {
+      this.glide(racer);
+    }
     const event = this.racerService.updateHeight(racer);
     if (event === "takeOff") {
       if (racer.jumpStart >= 0 && now - racer.jumpStart < TRICK_WINDOW) {
@@ -4541,7 +4634,10 @@ export class HubService implements HubDebugHost {
     const callsBefore = counts.drawCalls;
     const trianglesBefore = counts.triangles;
     const sweep = this.sweep;
+    const sky = this.dragonView;
     const draw = () => {
+      // (le Dragon azur, au-dessus des nuages : l'île dessous n'est pas dessinée)
+      sky?.veil(this.scene, this.farScene, this.skyKept());
       // (the debug's sweep: a layer hidden for this draw only, a pass left out)
       const hidden = sweep ? this.sweepHide(sweep.hide) : null;
       // (les ombres au sol « cachées » : le masque coupé pour ce dessin)
@@ -4558,6 +4654,7 @@ export class HubService implements HubDebugHost {
       if (sweep?.skip !== "near" && sweep?.skip !== "all") {
         renderer.render(this.scene, camera);
       }
+      sky?.unveil();
       for (const object of hidden ?? []) {
         object.visible = true;
       }
@@ -4959,6 +5056,21 @@ export class HubService implements HubDebugHost {
   }
 
   /** The kart and the chase camera behind it (as in the races) */
+  private readonly keptInSky: (Object3D | null)[] = [];
+
+  /** Ce qui reste dessiné au-dessus des nuages : le ciel, le kart, ses lumières */
+  private skyKept(): readonly (Object3D | null)[] {
+    const kept = this.keptInSky;
+    kept.length = 0;
+    kept.push(
+      this.sky?.group ?? null,
+      this.player.design?.obj ?? null,
+      this.kartLights?.group ?? null,
+      this.driftFx?.group ?? null
+    );
+    return kept;
+  }
+
   private renderPlayer(
     x: number,
     y: number,
@@ -5069,6 +5181,11 @@ export class HubService implements HubDebugHost {
       (this.lamps?.level ?? 0) > 0
     );
     if (this.camera) {
+      this.gliderView?.render(
+        Math.min(0.1, delta / 1000),
+        this.camera.position.x,
+        -this.camera.position.y
+      );
       this.isletsView?.render(
         Math.min(0.1, delta / 1000),
         this.terrain.islets?.time ?? 0,
@@ -5159,8 +5276,10 @@ export class HubService implements HubDebugHost {
         lift: party?.lift ?? 0,
         arm: party?.arm ?? 0,
         float: this.floatShown,
+        sail: this.glider.show(player, this.paused ? 0 : delta),
         pitch: this.wavePitch,
-        roll: this.waveRoll,
+        // (banked in its turns under the sail)
+        roll: this.waveRoll + this.lean * 0.3 * this.glider.shown,
       }
     );
 
@@ -5199,6 +5318,17 @@ export class HubService implements HubDebugHost {
       (1 - Math.exp(-delta / CAMERA_SLOPE_SMOOTHING));
     // (the belvedere's flyover: its own shot, nothing else)
     if (this.panoramaCamera(now)) {
+      return;
+    }
+    // (le combat sur rails du Dragon azur : sa caméra, dans le ciel)
+    if (this.dragonView) {
+      obj.quaternion.identity();
+      this.kart3d.hidden = false;
+      this.blurAmount = 0;
+      this.speedLines?.draw(0, this.speedFx.tint, 0);
+      this.cameraYaw = Number.NaN;
+      this.cameraPull = 0;
+      this.dragonView.camera(this.camera, this.lookTarget, this.raceClock(now));
       return;
     }
     const camera = this.camera;
@@ -6098,6 +6228,9 @@ export class HubService implements HubDebugHost {
     if (player.bonus > 1) {
       flags |= KART_FLAGS.boost;
     }
+    if (player.glideVz !== null) {
+      flags |= KART_FLAGS.glide;
+    }
     this.multi.publish(
       now,
       obj.position.x,
@@ -6765,13 +6898,17 @@ export class HubService implements HubDebugHost {
       foe instanceof Bourbeux ||
       foe instanceof Kraken ||
       foe instanceof Guardian ||
-      foe instanceof TargetRange
+      foe instanceof TargetRange ||
+      foe instanceof AzureDragon
     )) {
       return "pas de boss";
     }
     const share =
       phase <= 1 ? 1 : (foe.notches[Math.min(phase, foe.phases) - 2] ?? 1);
     foe.hp = Math.max(1, Math.round(share * foe.maxHp));
+    if (foe instanceof AzureDragon) {
+      foe.restart();
+    }
     // (and the player's hearts back)
     const fight = this.bossFight();
     if (fight && !fight.outcome) {
@@ -6824,6 +6961,18 @@ export class HubService implements HubDebugHost {
         ? ` · tourbillon ${Math.round(whirl.x)}, ${Math.round(whirl.y)}`
         : "";
       return `${foe.state} · ${Math.round(foe.x)}, ${Math.round(foe.y)} · ${foe.hp} PV · joueur ${this.bossFight()?.playerHp ?? 0}${out}${pieces}${spin}`;
+    }
+    if (foe instanceof AzureDragon) {
+      // (les coups qui viennent : leur sorte, leurs rails, dans combien de ms)
+      const next = foe.hazards
+        .filter((one) => one.to > foe.clock)
+        .slice(0, 5)
+        .map(
+          (one) =>
+            ` · ${one.kind} ${one.rails.join("")} dans ${Math.round(one.from - foe.clock)}`
+        )
+        .join("");
+      return `phase ${foe.phase + 1} · ${foe.hp} PV · joueur ${this.bossFight()?.playerHp ?? 0} · rail ${foe.rider.rail} · fusées ${foe.rockets} · gongs ${foe.gongs}${next}`;
     }
     return foe instanceof SandSerpent ? foe.state : "pas de boss";
   }
@@ -7755,6 +7904,13 @@ export class HubService implements HubDebugHost {
         boss?.info.id === "bourbeux" ? await BourbeuxView.load() : null;
       const krakenModels =
         boss?.info.id === "kraken" ? await KrakenView.load() : null;
+      const dragonModel =
+        boss?.info.id === "dragon-azur" ? await AzureDragonView.load() : null;
+      if (dragonModel) {
+        for (const url of readySounds("dragon")) {
+          void this.audio.buffer(url);
+        }
+      }
       await island.ensureAround(
         (x0 + x1) / 2,
         (y0 + y1) / 2,
@@ -7899,6 +8055,7 @@ export class HubService implements HubDebugHost {
       player.speed = 0;
       player.accelerationLevel = 0;
       player.fallStart = -1;
+      player.glideVz = null;
       player.respawned = false;
       player.spinUntil = -1;
       player.knockX = 0;
@@ -8136,6 +8293,14 @@ export class HubService implements HubDebugHost {
             this.wind,
             this.terrain
           );
+        } else if (race.foe instanceof AzureDragon && dragonModel) {
+          this.dragonView = new AzureDragonView(
+            scene,
+            this.farScene,
+            race.foe,
+            dragonModel,
+            island.heightAt(race.arena.x, race.arena.y)
+          );
         } else if (wukong && wukongModels) {
           this.wukongView = new WukongView(
             scene,
@@ -8164,18 +8329,28 @@ export class HubService implements HubDebugHost {
       const pit = (island.info.pits ?? []).some(
         ([x0, y0, x1, y1]) => bx0 >= x0 && by0 >= y0 && bx1 <= x1 && by1 <= y1
       );
-      this.dome = inAir
-        ? null
-        : new HubDome(
-            scene,
-            course.dome,
-            (x, y) => island.heightAt(x, y),
-            now,
-            pit ? DOME_PIT_LOOK : DOME_LOOK,
-            island.info.halls ?? []
-          );
+      this.dome =
+        inAir || this.dragonView
+          ? null
+          : new HubDome(
+              scene,
+              course.dome,
+              (x, y) => island.heightAt(x, y),
+              now,
+              pit ? DOME_PIT_LOOK : DOME_LOOK,
+              island.info.halls ?? []
+            );
       this.magnets = new Magnets(scene);
       void this.warm(this.raceAdded(scene, before));
+      if (this.dragonView && this.renderer && this.farCamera) {
+        void this.compileNodes(
+          this.renderer,
+          this.dragonView.farSea,
+          this.farCamera,
+          this.farScene,
+          { everywhere: true }
+        );
+      }
       // (the items' effects made as the race goes, one of each: compiled now, hidden,
       // then removed)
       const samples = this.powers?.samples(player.x, player.y) ?? [];
@@ -8525,6 +8700,8 @@ export class HubService implements HubDebugHost {
     this.bourbeuxView = null;
     this.krakenStage?.dispose();
     this.krakenStage = null;
+    this.dragonView?.dispose();
+    this.dragonView = null;
     const player = this.player;
     if (!race) {
       return;
@@ -8552,6 +8729,7 @@ export class HubService implements HubDebugHost {
       player.turn = 0;
       player.finishTime = null;
       player.fallStart = -1;
+      player.glideVz = null;
       player.respawned = false;
       player.airborne = false;
       player.vz = 0;
@@ -8738,11 +8916,13 @@ export class HubService implements HubDebugHost {
       slot.style.visibility = "hidden";
       return;
     }
+    // (le Dragon azur, dans le ciel : au-dessus du milieu de son arène)
+    const over = this.dragonView ? this.bossFight()?.arena : null;
     const at = this.bossTargetAt
       .set(
         point.x,
         -point.y,
-        this.island.heightAt(point.x, point.y) +
+        this.island.heightAt(over?.x ?? point.x, over?.y ?? point.y) +
           this.arenaLift(point.x, point.y) +
           point.z
       )
@@ -8773,6 +8953,7 @@ export class HubService implements HubDebugHost {
         }
         return true;
       },
+      groundAt: (x, y) => this.island?.heightAt(x, y) ?? 0,
       jumpCue: () => {
         if (!this.silent) {
           this.audio.synth(playJumpCue);
@@ -8793,6 +8974,11 @@ export class HubService implements HubDebugHost {
             this.slimeMoves(this.race.foe, events as BourbeuxEvents);
           } else if (this.race.foe instanceof Kraken) {
             this.krakenMoves(this.race.foe, events as KrakenEvents);
+          } else if (this.race.foe instanceof AzureDragon) {
+            this.dragonView?.moved(events as DragonEvents);
+            for (const shot of dragonShots(events as DragonEvents)) {
+              this.playGame(shot.id, shot.volume, shot.rate);
+            }
           }
         }
       },
@@ -9412,6 +9598,7 @@ export class HubService implements HubDebugHost {
     this.wukongView?.render(now, this.camera?.position ?? null);
     this.bourbeuxView?.render(now);
     this.krakenStage?.render(now, this.player);
+    this.dragonView?.render(now, this.paused ? 0 : this.frameDt);
     const player = this.player;
     const walls = this.features?.antiGravity() ?? null;
     const back = this.controls.lookingBack;
@@ -9608,7 +9795,8 @@ export class HubService implements HubDebugHost {
     drift: number,
     fire: DriftFire,
     boost: boolean,
-    flip = 0
+    flip = 0,
+    sail = false
   ) {
     const kart = this.raceKarts.get(racer);
     if (!kart) {
@@ -9624,6 +9812,7 @@ export class HubService implements HubDebugHost {
         KART_FAR;
     kart.update(racer, this.frameDt, degToRad(rotation - 90), 0, turn, -drift, {
       ...(this.waveView ? { float: 1 } : {}),
+      sail: sail ? 1 : 0,
       boost,
       drift,
       fire,
@@ -9688,7 +9877,8 @@ export class HubService implements HubDebugHost {
         : 0,
       DriftFire.none,
       (at.flags & KART_FLAGS.boost) !== 0,
-      flip
+      flip,
+      (at.flags & KART_FLAGS.glide) !== 0
     );
   }
 

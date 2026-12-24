@@ -3503,6 +3503,16 @@ green buoys from the pier's end to the dome, and gives its entry of island.json'
 the arena to an island exported before this module; kraken-cove.spec.ts compares the
 numbers). check_island.py `check`.
 
+### The Azure Dragon's terrace (`dragon_terrace.py`)
+
+The sandstone pillars' boss arena (« Dragon azur », the notebook's « gres » zone): a flat
+round of the plateau at (27032, 20536), radius 120 px, north of its road, off the zone's
+challenges' lines, chosen by hand.
+Small: the fight is up in the sky, on cloud rails (boss/azure-dragon.ts). boss_arenas.py
+levels and clears it (`place_dragon_terrace`, once the pillars' land is raised), then
+`dress` (SEED + 15000): sandstone stumps, tallest facing the way in, pines, boulders and paper lanterns (`bamboogrove`
+POST), open toward the road (`GATE`). check_island.py `check`.
+
 ### Wukong's bamboo grove (`bamboo_grove.py`)
 
 The second boss's arena (« Wukong », the notebook's « sakura » zone): a round clearing

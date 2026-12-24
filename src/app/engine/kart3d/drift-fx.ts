@@ -227,7 +227,7 @@ interface Particle {
 
 /** The puffs and sparks of every drifting kart of a scene (pools, no new object a frame) */
 export class DriftFx {
-  private readonly group = new Group();
+  readonly group = new Group();
   private readonly puffs: Particle[];
   private readonly sparks: Particle[];
 

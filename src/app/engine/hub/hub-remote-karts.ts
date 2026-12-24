@@ -334,6 +334,7 @@ export class HubRemoteKarts {
           fire,
           fx: this.driftFx?.() ?? undefined,
           float: this.afloat?.(at.x, at.y) ? 1 : 0,
+          sail: (at.flags & KART_FLAGS.glide) === 0 ? 0 : 1,
         }
       );
       // The label: over the kart, never too small, not drawn far away

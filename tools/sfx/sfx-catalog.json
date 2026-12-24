@@ -4090,5 +4090,464 @@
       }
     ],
     "integration": "en jeu : assets/sfx/jeu/fond-coffre.mp3 — à valider à l'oreille"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-kart-voile",
+    "name": "La voile du planeur s'ouvre",
+    "text": "(tools/sfx/planeur-dragon.py)",
+    "duration": 0.61,
+    "loop": false,
+    "round": 1,
+    "status": "à valider à l'oreille",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 244982,
+        "title": "Wing Flap (Flag Flapping) 5a",
+        "author": "ani_music",
+        "url": "https://freesound.org/s/244982/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 494788,
+        "title": "Jacket/Cloth Rustle 4",
+        "author": "brandondelehoy",
+        "url": "https://freesound.org/s/494788/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/kart-voile.mp3 (à valider à l'oreille)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-kart-voile-replie",
+    "name": "La voile se replie",
+    "text": "(tools/sfx/planeur-dragon.py)",
+    "duration": 0.35,
+    "loop": false,
+    "round": 1,
+    "status": "à valider à l'oreille",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 494793,
+        "title": "Jacket/Cloth Rustle 7",
+        "author": "brandondelehoy",
+        "url": "https://freesound.org/s/494793/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/kart-voile-replie.mp3 (à valider à l'oreille)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-kart-courant",
+    "name": "Un courant d'air emporte le kart",
+    "text": "(tools/sfx/planeur-dragon.py)",
+    "duration": 2.38,
+    "loop": false,
+    "round": 1,
+    "status": "à valider à l'oreille",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 379464,
+        "title": "Wind1.mp3",
+        "author": "vandale",
+        "url": "https://freesound.org/s/379464/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/kart-courant.mp3 (à valider à l'oreille)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-dragon-rugit",
+    "name": "Dragon azur : il rugit",
+    "text": "(tools/sfx/planeur-dragon.py)",
+    "duration": 2.09,
+    "loop": false,
+    "round": 1,
+    "status": "à valider à l'oreille",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 85568,
+        "title": "DRAGON_ROAR.wav",
+        "author": "JoelAudio",
+        "url": "https://freesound.org/s/85568/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/dragon-rugit.mp3 (à valider à l'oreille)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-dragon-blesse",
+    "name": "Dragon azur : touché",
+    "text": "(tools/sfx/planeur-dragon.py)",
+    "duration": 1.43,
+    "loop": false,
+    "round": 1,
+    "status": "à valider à l'oreille",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 315814,
+        "title": "dragon roar mild 2.aiff",
+        "author": "bevibeldesign",
+        "url": "https://freesound.org/s/315814/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/dragon-blesse.mp3 (à valider à l'oreille)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-dragon-meurt",
+    "name": "Dragon azur : il s'apaise",
+    "text": "(tools/sfx/planeur-dragon.py)",
+    "duration": 4.17,
+    "loop": false,
+    "round": 1,
+    "status": "à valider à l'oreille",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 276577,
+        "title": "Dragons Dying Breath",
+        "author": "MickBoere",
+        "url": "https://freesound.org/s/276577/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/dragon-meurt.mp3 (à valider à l'oreille)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-dragon-charge",
+    "name": "Dragon azur : la foudre s'annonce",
+    "text": "(tools/sfx/planeur-dragon.py)",
+    "duration": 0.5,
+    "loop": false,
+    "round": 1,
+    "status": "à valider à l'oreille",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 881272,
+        "title": "Electric Zap",
+        "author": "Qvantor",
+        "url": "https://freesound.org/s/881272/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/dragon-charge.mp3 (à valider à l'oreille)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-dragon-foudre",
+    "name": "Dragon azur : la foudre tombe",
+    "text": "(tools/sfx/planeur-dragon.py)",
+    "duration": 1.66,
+    "loop": false,
+    "round": 1,
+    "status": "à valider à l'oreille",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 195439,
+        "title": "strike 3 sec.wav",
+        "author": "Littlebrojay",
+        "url": "https://freesound.org/s/195439/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 881279,
+        "title": "Lightning Gun Shot",
+        "author": "Qvantor",
+        "url": "https://freesound.org/s/881279/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/dragon-foudre.mp3 (à valider à l'oreille)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-dragon-queue",
+    "name": "Dragon azur : le coup de queue",
+    "text": "(tools/sfx/planeur-dragon.py)",
+    "duration": 0.79,
+    "loop": false,
+    "round": 1,
+    "status": "à valider à l'oreille",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 475135,
+        "title": "FX - Swoosh - Low Pitch",
+        "author": "bolkmar",
+        "url": "https://freesound.org/s/475135/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/dragon-queue.mp3 (à valider à l'oreille)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-dragon-rail",
+    "name": "Dragon azur : un rail de nuage se brise",
+    "text": "(tools/sfx/planeur-dragon.py)",
+    "duration": 0.88,
+    "loop": false,
+    "round": 1,
+    "status": "à valider à l'oreille",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 332602,
+        "title": "Smoke Bomb",
+        "author": "vckhaze",
+        "url": "https://freesound.org/s/332602/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 336625,
+        "title": "shell crunch - wide 05.wav",
+        "author": "Anthousai",
+        "url": "https://freesound.org/s/336625/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/dragon-rail.mp3 (à valider à l'oreille)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-dragon-perle",
+    "name": "Dragon azur : il crache une perle",
+    "text": "(tools/sfx/planeur-dragon.py)",
+    "duration": 0.97,
+    "loop": false,
+    "round": 1,
+    "status": "à valider à l'oreille",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 376745,
+        "title": "Fantasy_ui_Button_3.wav",
+        "author": "ZenithInfinitiveStudios",
+        "url": "https://freesound.org/s/376745/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/dragon-perle.mp3 (à valider à l'oreille)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-dragon-renvoi",
+    "name": "Dragon azur : une perle renvoyée",
+    "text": "(tools/sfx/planeur-dragon.py)",
+    "duration": 0.94,
+    "loop": false,
+    "round": 1,
+    "status": "à valider à l'oreille",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 715784,
+        "title": "Magic Whoosh",
+        "author": "DustyWind",
+        "url": "https://freesound.org/s/715784/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 376745,
+        "title": "Fantasy_ui_Button_3.wav",
+        "author": "ZenithInfinitiveStudios",
+        "url": "https://freesound.org/s/376745/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/dragon-renvoi.mp3 (à valider à l'oreille)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-dragon-ecaille",
+    "name": "Dragon azur : une écaille se brise",
+    "text": "(tools/sfx/planeur-dragon.py)",
+    "duration": 0.8,
+    "loop": false,
+    "round": 1,
+    "status": "à valider à l'oreille",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 336621,
+        "title": "egg - shell crunch - wide - dried 06.wav",
+        "author": "Anthousai",
+        "url": "https://freesound.org/s/336621/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 262118,
+        "title": "Kirkstall Rock Crumble .wav",
+        "author": "rokenjocu",
+        "url": "https://freesound.org/s/262118/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/dragon-ecaille.mp3 (à valider à l'oreille)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-dragon-gong",
+    "name": "Le gong chargé",
+    "text": "(tools/sfx/planeur-dragon.py)",
+    "duration": 2.77,
+    "loop": false,
+    "round": 1,
+    "status": "à valider à l'oreille",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 879271,
+        "title": "Low Gong Hit",
+        "author": "Qvantor",
+        "url": "https://freesound.org/s/879271/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/dragon-gong.mp3 (à valider à l'oreille)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-dragon-fusee",
+    "name": "Une fusée de fête part",
+    "text": "(tools/sfx/planeur-dragon.py)",
+    "duration": 0.66,
+    "loop": false,
+    "round": 1,
+    "status": "à valider à l'oreille",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 186956,
+        "title": "woosh.wav",
+        "author": "ReadeOnly",
+        "url": "https://freesound.org/s/186956/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/dragon-fusee.mp3 (à valider à l'oreille)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-dragon-eclat",
+    "name": "Une fusée de fête éclate",
+    "text": "(tools/sfx/planeur-dragon.py)",
+    "duration": 0.67,
+    "loop": false,
+    "round": 1,
+    "status": "à valider à l'oreille",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 186957,
+        "title": "explosion6.wav",
+        "author": "ReadeOnly",
+        "url": "https://freesound.org/s/186957/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/dragon-eclat.mp3 (à valider à l'oreille)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-dragon-prise",
+    "name": "Des fusées ramassées",
+    "text": "(tools/sfx/planeur-dragon.py)",
+    "duration": 0.77,
+    "loop": false,
+    "round": 1,
+    "status": "à valider à l'oreille",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 735168,
+        "title": "Item Pickup Chime",
+        "author": "Irolan",
+        "url": "https://freesound.org/s/735168/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/dragon-prise.mp3 (à valider à l'oreille)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-dragon-nuage",
+    "name": "Changer de rail",
+    "text": "(tools/sfx/planeur-dragon.py)",
+    "duration": 0.38,
+    "loop": false,
+    "round": 1,
+    "status": "à valider à l'oreille",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 714257,
+        "title": "Puff of Smoke",
+        "author": "qubodup",
+        "url": "https://freesound.org/s/714257/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/dragon-nuage.mp3 (à valider à l'oreille)"
   }
 ]

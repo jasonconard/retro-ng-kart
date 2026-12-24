@@ -1,5 +1,6 @@
 import { Point } from "../../models/point";
 import type { PowerId } from "../../models/power";
+import type { RideInput } from "./cloud-rails";
 
 /**
  * What every boss of the island is to its fight (hub-boss.ts) and to the objects
@@ -51,6 +52,8 @@ export interface BossEvents {
   slip?: boolean;
   /** A wave about to reach the kart: « SAUTE ! » (ground-wave.ts) */
   jump?: boolean;
+  /** A heart given back (the Azure Dragon's phase passed) */
+  heal?: boolean;
 }
 
 /** Where an object aimed at a boss goes: its middle, its height (px), its size */
@@ -77,7 +80,27 @@ export interface BossAimer {
   vy?: number;
 }
 
+/**
+ * A fight on rails (the Azure Dragon's, in the sky): the boss itself carries the kart,
+ * nothing of the island's driving (its ground, its dome, its boxes) counts
+ */
+export interface BossRide {
+  /** The player's keys this tick */
+  drive(input: RideInput): void;
+  /** Its own pilot's keys (the console's autopilot) */
+  autopilot(now: number): RideInput;
+  /** Where the kart is now (`z` over the arena's ground), its hop's height in it */
+  pose(now: number): Point & { z: number; hop: number };
+  /** Its lean into a change of rail (-1 left … 1 right) */
+  leaning(now: number): number;
+  safeUntil(now: number): number;
+  /** Its objects: its rockets, its gong in hand, how far charged (0..1) */
+  ammo(): { rockets: number; gong: boolean; charge: number };
+}
+
 export interface BossFoe {
+  /** The fight is on rails (boss/azure-dragon.ts); none: the kart drives in the arena */
+  readonly ride?: BossRide;
   readonly hp: number;
   readonly maxHp: number;
   /** Its phase now (0 first), their count */
