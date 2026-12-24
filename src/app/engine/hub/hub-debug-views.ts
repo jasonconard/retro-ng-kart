@@ -73,6 +73,31 @@ export interface HubDebugView {
 }
 
 export const HUB_DEBUG_VIEWS: readonly HubDebugView[] = [
+  // Les passages du kart rapetissé (progression/nooks.ts) : les photos du carnet
+  {
+    name: "terriers",
+    label: "Le terrier du blaireau, de près",
+    x: 10_522,
+    y: 8144,
+    lookX: 10_422,
+    lookY: 8102,
+    hour: 10,
+    weather: "sunny",
+    eye: [10_489, 8069, 90],
+    aim: [10_454, 8083, 88],
+  },
+  {
+    name: "tuyaux",
+    label: "Le tuyau de Retro City, de près",
+    x: 3538,
+    y: 12_034,
+    lookX: 3580,
+    lookY: 11_934,
+    hour: 10,
+    weather: "sunny",
+    eye: [3612, 11_996, 22],
+    aim: [3597, 11_968, 20],
+  },
   // L'éclairage des routes (tools/hub/road_lights.py), un milieu chacune, à 22 h
   {
     name: "nuit-foret",
