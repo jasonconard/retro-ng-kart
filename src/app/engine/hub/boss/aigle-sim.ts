@@ -45,6 +45,8 @@ export interface SimOutcome {
   seconds: number;
   hearts: number;
   byPhase: number[];
+  /** Ses coups reçus, par attaque et phase (« dive 2 ») */
+  causes: Record<string, number>;
   times: number[];
   states: Set<AigleState>;
   climbs: number;
@@ -107,6 +109,7 @@ export function simulateAigle(
     seconds: 0,
     hearts: 0,
     byPhase: [0, 0, 0, 0],
+    causes: {},
     times: [0, 0, 0, 0],
     states: new Set(),
     climbs: 0,
@@ -350,6 +353,8 @@ export function simulateAigle(
     if ((events.rock || events.heavy) && now >= safeUntil) {
       out.hearts += events.heavy ? 2 : 1;
       out.byPhase[phase] += events.heavy ? 2 : 1;
+      const cause = `${foe.state} ${phase}`;
+      out.causes[cause] = (out.causes[cause] ?? 0) + 1;
       safeUntil = now + SAFE + TIRED;
       spinUntil = now + TIRED;
       if (events.knock) {

@@ -66,6 +66,8 @@ export class AloftView {
   private readonly vane: Mesh;
   private readonly balloons: { mesh: Mesh; z: number }[] = [];
   private readonly motes: InstancedMesh;
+  private readonly spring = skyIslet("gres-cascade");
+  private readonly tree = skyIslet("gres-cerisier");
   private readonly spot = new Object3D();
   private time = 0;
 
@@ -181,7 +183,8 @@ export class AloftView {
     }
     this.blades.rotation.x = time * 0.7;
     this.vane.rotation.z = time * 1.8;
-    for (const [k, { mesh, z }] of this.balloons.entries()) {
+    for (let k = 0; k < this.balloons.length; k++) {
+      const { mesh, z } = this.balloons[k];
       mesh.position.z = z + Math.sin(time * 0.7 + k * 1.7) * 2.5;
       mesh.rotation.z = Math.sin(time * 0.3 + k) * 0.25;
     }
@@ -208,14 +211,12 @@ export class AloftView {
 
   /** Les gouttes de la source, ou les pétales du cerisier : l'île la plus proche des deux */
   private blow(cameraX: number, cameraY: number) {
-    const [spring, tree] = [
-      skyIslet("gres-cascade"),
-      skyIslet("gres-cerisier"),
-    ];
-    const gap = (one: SkyIslet) => Math.hypot(cameraX - one.x, cameraY - one.y);
-    const wet = gap(spring) < gap(tree);
+    const { spring, tree } = this;
+    const toSpring = Math.hypot(cameraX - spring.x, cameraY - spring.y);
+    const toTree = Math.hypot(cameraX - tree.x, cameraY - tree.y);
+    const wet = toSpring < toTree;
     const islet = wet ? spring : tree;
-    this.motes.visible = gap(islet) < MOTES_SEEN;
+    this.motes.visible = Math.min(toSpring, toTree) < MOTES_SEEN;
     if (!this.motes.visible) {
       return;
     }

@@ -288,6 +288,8 @@ export class Climber {
     this.climb = null;
     this.last = null;
     this.again = 0;
+    this.pace = 0;
+    this.told = null;
   }
 
   /**
@@ -314,6 +316,14 @@ export class Climber {
     }
     let close = false;
     for (const wall of this.walls) {
+      // (à chaque pas : rien d'alloué loin des parois)
+      const wide = wall.width / 2 + CLAW_REACH * 2;
+      if (
+        Math.abs(racer.x - wall.x) > wide ||
+        Math.abs(racer.y - wall.y) > wide
+      ) {
+        continue;
+      }
       const { d, u } = wallPoint(wall, racer.x, racer.y);
       const step = Math.abs(racer.speed);
       if (
@@ -443,6 +453,9 @@ export class Climber {
     this.face(racer, wall.way + climb.dir);
     racer.speed = climb.speed;
     racer.vz = 0;
+    // (accroché en plein vol : ni voile, ni figure en cours)
+    racer.glideVz = null;
+    racer.trick = false;
     racer.airborne = false;
     racer.jumpStart = -1;
     racer.againstWall = false;

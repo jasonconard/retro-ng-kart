@@ -6,10 +6,10 @@ import type { DriverService } from "../../../services/driver.service";
 import type { RacerService } from "../../../services/racer.service";
 import type { TunnelTerrain } from "../../hub-tunnels";
 import {
-  GLIDE_PACE,
   Glider,
   type SkyIslet,
   type Updraft,
+  glideLevel,
 } from "../../progression/glider";
 
 /** Le cap (degrés : 0 sud, 90 est) d'un point à un autre */
@@ -17,6 +17,11 @@ export const wayTo = (
   from: { x: number; y: number },
   to: { x: number; y: number }
 ) => ((Math.atan2(to.x - from.x, to.y - from.y) * 180) / Math.PI + 360) % 360;
+
+const STEER: Partial<Record<RotateDirection, number>> = {
+  [RotateDirection.left]: 1,
+  [RotateDirection.right]: -1,
+};
 
 /**
  * Un joueur moyen sous sa voile, pour les tests : la vraie conduite (RacerService), la
@@ -31,6 +36,8 @@ export class SkyPilot {
   error = 0;
   slow = 12;
   may = true;
+  /** Sa cylindrée (celle du menu pause) */
+  difficulty = Difficulty.cc100;
   private turn = RotateDirection.front;
 
   constructor(
@@ -44,14 +51,7 @@ export class SkyPilot {
   }
 
   put(x: number, y: number, h: number, way: number) {
-    this.racer = gridRacer(
-      [],
-      Difficulty.cc100,
-      this.driver,
-      { x, y },
-      way,
-      {}
-    );
+    this.racer = gridRacer([], this.difficulty, this.driver, { x, y }, way, {});
     this.racer.x = this.racer.prevX = x;
     this.racer.y = this.racer.prevY = y;
     this.racer.heading = this.racer.rotation = way;
@@ -66,6 +66,8 @@ export class SkyPilot {
     gas?: boolean;
     held?: boolean;
     dive?: boolean;
+    /** Le volant tenu (1 : à gauche, -1 : à droite), au lieu d'un cap */
+    steer?: number;
   }) {
     const { racer, service, terrain } = this;
     this.ticks++;
@@ -81,6 +83,8 @@ export class SkyPilot {
               ? RotateDirection.left
               : RotateDirection.right;
       }
+    } else if (o.steer) {
+      this.turn = o.steer > 0 ? RotateDirection.left : RotateDirection.right;
     } else {
       this.turn = RotateDirection.front;
     }
@@ -94,12 +98,19 @@ export class SkyPilot {
       dive: o.dive ?? false,
       may: this.may,
       ground: terrain.heightAt(racer.x, racer.y),
+      turn: STEER[this.turn] ?? 0,
     });
+    const { pull } = this.glider;
+    if (!service.blocked(racer, racer.x + pull.x, racer.y + pull.y)) {
+      racer.x += pull.x;
+      racer.y += pull.y;
+    }
     terrain.gliding = racer.glideVz !== null;
     if (racer.glideVz !== null) {
-      racer.accelerationLevel = Math.max(
+      racer.accelerationLevel = glideLevel(
         racer.accelerationLevel,
-        this.drivers.getCarMaxSpeed(racer) * GLIDE_PACE
+        this.drivers.getCarMaxSpeed(racer),
+        racer.difficulty
       );
     }
     service.updateHeight(racer);

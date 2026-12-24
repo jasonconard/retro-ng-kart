@@ -8,6 +8,7 @@ import { AudioService } from "../../services/audio.service";
 import { DriverService } from "../../services/driver.service";
 import { RacerService } from "../../services/racer.service";
 import { CLIMB_WALLS } from "./climb-places";
+import { KartClimb } from "./kart-climb";
 import {
   Climber,
   ClimbEvent,
@@ -278,6 +279,37 @@ describe("le grimpeur", () => {
       expect(best).toBeGreaterThan(15);
     }
     expect(grips).toBeGreaterThan(40);
+  });
+
+  it("accroché sous sa voile, en pleine figure : plus de voile, plus de figure", () => {
+    racer = put(-8, 0, WALL.way);
+    racer.h = racer.prevH = 60;
+    racer.airborne = racer.trick = true;
+    racer.glideVz = -0.2;
+    racer.speed = 1;
+    step(GAS);
+    expect(events).toEqual(["grip"]);
+    expect(racer.glideVz).toBeNull();
+    expect(racer.trick).toBe(false);
+  });
+
+  it("l'île quittée accroché : la fois d'après, ni paroi tenue, ni repaire, ni griffes", () => {
+    const kart = new KartClimb([]);
+    kart.setArena([WALL], [{ kind: "round", x: 0, y: 0, r: 20, top: 50 }]);
+    const actions = { [MoveAction.go_forward]: true };
+    const more = { may: true, hit: false, max: 200, ground };
+    racer = put(-8, 0, WALL.way);
+    racer.speed = 1;
+    kart.drive(racer, actions, more, () => undefined);
+    kart.animate(racer, true, 500);
+    expect(kart.on).toBe(true);
+    kart.dispose();
+    expect(kart.on).toBe(false);
+    expect(kart.claws).toBe(0);
+    expect(kart.climber.last).toBeNull();
+    // (sa paroi serait dessinée deux fois : une avec l'île, une avec le repaire)
+    expect(kart.climber.walls).toEqual([]);
+    expect(kart.crags.at(0, 0)).toBeNaN();
   });
 
   it("garde la caméra hors du rocher", () => {

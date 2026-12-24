@@ -107,16 +107,16 @@ export class ClimbView {
     y: number,
     h: number
   ): ClimbWall | null {
-    return (
-      walls.find((wall) => {
-        const at = wall.treasure && chestSpot(wall);
-        return (
-          !!at &&
-          Math.abs(h - wallTop(wall)) < 6 &&
-          Math.hypot(x - at.x, y - at.y) < CHEST_REACH
-        );
-      }) ?? null
-    );
+    // (à chaque pas : sa hauteur d'abord, rien d'alloué ailleurs qu'en haut)
+    for (const wall of walls) {
+      if (wall.treasure && Math.abs(h - wallTop(wall)) < 6) {
+        const at = chestSpot(wall);
+        if (Math.hypot(x - at.x, y - at.y) < CHEST_REACH) {
+          return wall;
+        }
+      }
+    }
+    return null;
   }
 
   private keep(geometry: BufferGeometry): BufferGeometry {

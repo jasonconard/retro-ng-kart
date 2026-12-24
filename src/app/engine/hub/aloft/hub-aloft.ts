@@ -71,6 +71,8 @@ export class HubAloft {
   private view: AloftView | null = null;
   /** Le kart à la hauteur d'une île du ciel (l'id de l'île) */
   private on: string | null = null;
+  /** Les trésors d'où viennent les courants ouverts (une sauvegarde rechargée les change) */
+  private blown: ReadonlySet<string> | null = null;
   private held = 0;
   private quiet = 0;
   private ticks = 0;
@@ -135,6 +137,9 @@ export class HubAloft {
     o: { held: boolean; fly: boolean; free: boolean; now: number }
   ): boolean {
     this.ticks++;
+    if (this.host.save.chests() !== this.blown) {
+      this.blow();
+    }
     this.on = aloftAt(kart.x, kart.y, kart.h)?.id ?? null;
     if (!o.free) {
       this.stop();
@@ -197,6 +202,7 @@ export class HubAloft {
   /** Les courants ouverts : ceux de toujours, et ceux qu'un trésor a réveillés */
   private blow() {
     const { chests } = this.host.save;
+    this.blown = chests();
     this.drafts.length = 0;
     for (const draft of UPDRAFTS) {
       if (!draft.needs || chests().has(draft.needs)) {

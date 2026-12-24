@@ -24,6 +24,7 @@ import {
 import {
   DESCENT_COUNT,
   DESCENT_LIMIT,
+  DESCENT_MEDALS,
   DESCENT_MISS,
   DESCENT_RINGS,
   DragonDescent,
@@ -263,6 +264,27 @@ describe("le ciel de la balade (HubAloft)", () => {
     expect(won).toEqual([chest!.coins]);
     expect(said).toEqual(["hud.sky.column"]);
     expect(aloft.drafts).toHaveLength(UPDRAFTS.length);
+  });
+
+  it("une sauvegarde rechargée, ou tout remis à zéro : ses courants suivent aussitôt", () => {
+    const save = TestBed.inject(AloftService);
+    const away = kart({ x: 0, y: 0, h: 0, airborne: false });
+    save.import({ chests: ["gres-temple"], best: null });
+    aloft.tick(away, free);
+    expect(aloft.drafts).toHaveLength(UPDRAFTS.length);
+    save.reset();
+    aloft.tick(away, free);
+    expect(aloft.drafts).toHaveLength(UPDRAFTS.length - 1);
+  });
+
+  it("un temps juste au-dessus d'une médaille ne la paie pas d'avance", () => {
+    const save = TestBed.inject(AloftService);
+    save.reset();
+    const [gold] = DESCENT_MEDALS;
+    expect(descentMedal(gold.time + 0.004)).toBe("argent");
+    save.record(gold.time + 0.004);
+    const best = save.record(gold.time - 0.5);
+    expect(descentCoins(gold.time - 0.5, best)).toBe(gold.coins);
   });
 
   it("ses habitants parlent à leur hauteur, pas à celui qui passe dessous", () => {

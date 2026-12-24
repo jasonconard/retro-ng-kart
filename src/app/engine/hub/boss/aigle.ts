@@ -58,6 +58,21 @@ export const DIVE_RADIUS = 20;
 const SHADOW_PACE = 0.19;
 const SHADOW_LEAD: readonly number[] = [22, 25, 28, 28];
 export const RISE_TIME = 650;
+/** Ces avances sont réglées pour la pointe du 100cc ; pas moins que celle du 50cc (px par pas) */
+const LEAD_PACE = 1.4;
+const LEAD_SLOWEST = 1.1;
+
+/**
+ * De combien l'ombre vise devant un kart (en pas) à cette vitesse : à 50cc, qui file tout
+ * droit en sort d'un peu plus loin qu'à 100cc (à avance égale il restait dessous, et il
+ * tourne moins large pour l'éviter) ; dès 100cc, rien ne change
+ */
+export function shadowLead(phase: number, pace: number): number {
+  const most = SHADOW_LEAD[phase];
+  const fall = DIVE_TIME / TICK;
+  const slow = Math.max(1, LEAD_PACE / Math.max(LEAD_SLOWEST, pace));
+  return fall - (fall - most) * slow * slow;
+}
 
 /** Il se pose, il repart (ms) */
 export const LAND_TIME = 1100;
@@ -537,7 +552,7 @@ export class Aigle implements BossFoe {
   private swoop(now: number, dt: number, prey: BossPrey, events: AigleEvents) {
     const { shadow } = this;
     if (this.state === "stalk") {
-      const lead = SHADOW_LEAD[this.shownPhase];
+      const lead = shadowLead(this.shownPhase, Math.hypot(prey.vx, prey.vy));
       const goal = this.kept(prey.x + prey.vx * lead, prey.y + prey.vy * lead);
       const dx = goal.x - shadow.x;
       const dy = goal.y - shadow.y;

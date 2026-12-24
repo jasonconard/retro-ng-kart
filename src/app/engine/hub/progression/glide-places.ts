@@ -53,7 +53,7 @@ const islet = (id: string) => SKY_ISLETS.find((one) => one.id === id)!;
 const WIDE = 95;
 const BEYOND = 34;
 /** Un kart parti arrêté perd tant par px parcouru ; ce qui lui reste à l'arrivée (px) */
-const LOSS = 0.24;
+const LOSS = 0.25;
 const SPARE = 34;
 
 /** La hauteur d'un courant pour planer sans peine de son bord jusqu'à une île */
