@@ -2,10 +2,12 @@
 import * as fs from "node:fs";
 import {
   InstancedMesh,
+  Material,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
   Object3D,
+  Raycaster,
   Scene,
   Vector3,
 } from "three";
@@ -161,5 +163,21 @@ describe("KrakenView", () => {
     expect(after).toBe(meshes);
     view.dispose();
     expect(scene.children).toHaveLength(0);
+  });
+
+  it("montre le sable du fond vu d'au-dessus (ses facettes vers le haut)", async () => {
+    const deep = await model("boss-kraken-deep");
+    deep.updateMatrixWorld(true);
+    const ray = new Raycaster();
+    const down = new Vector3(0, -1, 0);
+    for (let k = 0; k < 60; k++) {
+      const a = k * 2.4;
+      const out = 5 * k;
+      ray.set(new Vector3(Math.sin(a) * out, 200, Math.cos(a) * out), down);
+      const names = ray
+        .intersectObject(deep, true)
+        .map((hit) => ((hit.object as Mesh).material as Material).name);
+      expect(names.some((name) => name.startsWith("kraken_sand"))).toBe(true);
+    }
   });
 });

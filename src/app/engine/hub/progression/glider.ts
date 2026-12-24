@@ -185,6 +185,14 @@ export function glideVz(
 }
 
 /** La voile d'un kart : ouverte ou non, prête à s'ouvrir ou non */
+/**
+ * Son inclinaison sous la voile (rad ; positive : son côté gauche monte) : penché vers
+ * l'intérieur du virage (`lean` -1…1, + à gauche ; `shown` : la voile, 0…1)
+ */
+export function glideRoll(lean: number, shown: number): number {
+  return -lean * 0.3 * shown;
+}
+
 export class Glider {
   /** La touche doit être relâchée avant de rouvrir (une paroi touchée) */
   private spent = false;

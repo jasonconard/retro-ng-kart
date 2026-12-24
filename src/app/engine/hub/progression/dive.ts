@@ -305,6 +305,7 @@ export function divePitch(motion: DiveMotion): number {
   return Math.max(-0.45, Math.min(0.45, pitch));
 }
 
+/** (positif : son côté gauche monte ; un virage à gauche le baisse) */
 export function diveRoll(motion: DiveMotion): number {
-  return motion.onFloor ? 0 : (motion.turn / DIVE_TURN.rate) * 0.22;
+  return motion.onFloor ? 0 : (-motion.turn / DIVE_TURN.rate) * 0.22;
 }

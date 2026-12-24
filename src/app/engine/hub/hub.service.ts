@@ -411,7 +411,7 @@ import {
   deepSeenFromIsland,
   deepZoneName,
 } from "./deep/deep-layout";
-import { Glider, glideLevel, glideTop } from "./progression/glider";
+import { Glider, glideLevel, glideRoll, glideTop } from "./progression/glider";
 import { HubAloft } from "./aloft/hub-aloft";
 import { AloftService } from "./aloft/aloft.service";
 import { aloftWall } from "./aloft/aloft-places";
@@ -5621,7 +5621,7 @@ export class HubService implements HubDebugHost {
         claws: this.kartClimb.animate(player, this.mayClimb(), delta),
         pitch: this.wavePitch,
         // (banked in its turns under the sail)
-        roll: this.waveRoll + this.lean * 0.3 * this.glider.shown,
+        roll: this.waveRoll + glideRoll(this.lean, this.glider.shown),
       }
     );
 

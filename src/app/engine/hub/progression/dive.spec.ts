@@ -10,6 +10,7 @@ import {
   diveKeys,
   diveMotion,
   divePitch,
+  diveRoll,
   diveStep,
   noDiveKeys,
   stopDive,
@@ -197,5 +198,14 @@ describe("la plongée (dive.ts)", () => {
       expect(kart.h).toBeLessThanOrEqual(-DIVE_ROOF);
       expect(Math.hypot(kart.x, kart.y)).toBeLessThanOrEqual(400);
     }
+  });
+
+  it("se penche vers l'intérieur du virage (à gauche : son côté gauche baisse)", () => {
+    const motion = diveMotion();
+    motion.onFloor = false;
+    motion.turn = 1;
+    expect(diveRoll(motion)).toBeLessThan(0);
+    motion.turn = -1;
+    expect(diveRoll(motion)).toBeGreaterThan(0);
   });
 });

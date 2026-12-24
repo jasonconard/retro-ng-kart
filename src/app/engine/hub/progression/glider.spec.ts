@@ -11,6 +11,7 @@ import {
   Updraft,
   draftAt,
   glideLevel,
+  glideRoll,
   liftOf,
   skyIsletSurfaces,
 } from "./glider";
@@ -291,5 +292,12 @@ describe("le planeur", () => {
     model.computeBoundingBox();
     expect(model.boundingBox!.max.x).toBeGreaterThan(islet.radius);
     expect(model.getAttribute("position").count / 3).toBeLessThan(1200);
+  });
+
+  it("se penche vers l'intérieur du virage, seulement sous la voile", () => {
+    // (positif : son côté gauche monte, hub-kart3d.ts ; `lean` + : à gauche)
+    expect(glideRoll(1, 1)).toBeLessThan(0);
+    expect(glideRoll(-1, 1)).toBeGreaterThan(0);
+    expect(glideRoll(1, 0)).toBeCloseTo(0);
   });
 });

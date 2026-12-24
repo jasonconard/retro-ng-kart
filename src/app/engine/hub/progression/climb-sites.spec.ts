@@ -429,6 +429,33 @@ describe("les lieux à grimper", () => {
     }
   });
 
+  it("aucune paroi ni son rocher sur une route ou un sentier", () => {
+    const { roads, roadHalves } = island.info;
+    for (const wall of CLIMB_WALLS) {
+      const a = (wall.way * Math.PI) / 180;
+      let least = Infinity;
+      for (const [k, road] of roads.entries()) {
+        for (let n = 1; n < road.length; n++) {
+          const [x0, y0] = road[n - 1];
+          const [x1, y1] = road[n];
+          for (let t = 0; t <= 1; t += 0.125) {
+            const x = x0 + (x1 - x0) * t - wall.x;
+            const y = y0 + (y1 - y0) * t - wall.y;
+            const deep = x * Math.sin(a) + y * Math.cos(a);
+            const side = x * Math.cos(a) - y * Math.sin(a);
+            // (le rocher, et 40 px libres devant la bande)
+            const out = Math.hypot(
+              Math.max(0, -40 - deep, deep - wall.depth),
+              Math.max(0, Math.abs(side) - wall.rock / 2)
+            );
+            least = Math.min(least, out - (roadHalves?.[k] ?? 0));
+          }
+        }
+      }
+      expect(least, wall.id).toBeGreaterThan(20);
+    }
+  });
+
   it("dominent le relief autour d'eux : ni pente ni saut n'y mène", () => {
     for (const site of CLIMB_SITES) {
       const first = site.massifs[0];
