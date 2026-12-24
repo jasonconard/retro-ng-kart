@@ -27,10 +27,19 @@ import {
   frameRaceMap,
   projectRaceMap,
 } from "../../engine/hub/race/hub-race-map";
+import {
+  deepMapImage,
+  drawArrow,
+  drawGate,
+} from "../../engine/hub/deep/deep-map";
+import { DEEP_GATES, DEEP_SIZE } from "../../engine/hub/deep/deep-layout";
+import { DeepService } from "../../engine/hub/deep/deep.service";
 import type { MinimapPaint } from "../../engine/arena/arena-mode";
 
 /** The map shown around the kart: this many map px from its center to its edge */
 const VIEW_RADIUS = 3200;
+/** ... et au grand fond */
+const DEEP_VIEW = 620;
 /** Canvas size (CSS px) */
 const SIZE = 168;
 /** The sites' dots: the races' entrances pink, the village gold, a place green */
@@ -93,6 +102,10 @@ export class HubMinimapComponent implements OnDestroy {
   private readonly canvas =
     viewChild.required<ElementRef<HTMLCanvasElement>>("canvas");
   private image: HTMLImageElement | null = null;
+  private readonly deep = inject(DeepService);
+  /** La carte du grand fond, dessinée une fois (encore, le village trouvé) */
+  private deepImage: { image: HTMLCanvasElement; village: boolean } | null =
+    null;
   private frame = 0;
   /** The race's track drawn once (its circuit's id), the karts' dots reused */
   private raceTrack: {
@@ -143,6 +156,11 @@ export class HubMinimapComponent implements OnDestroy {
       return;
     }
     this.raceTrack = null;
+    const deep = this.hub.deepSpot();
+    if (deep) {
+      this.drawDeep(ctx, canvas.width, deep);
+      return;
+    }
     if (!this.image) {
       this.image = new Image();
       this.image.src = this.hub.islandAsset(info.minimap);
@@ -264,6 +282,51 @@ export class HubMinimapComponent implements OnDestroy {
     ctx.strokeStyle = "#ff4fa0";
     ctx.stroke();
   };
+
+  /** Le grand fond : sa carte autour du kart, ses colonnes de bulles */
+  private drawDeep(
+    ctx: CanvasRenderingContext2D,
+    w: number,
+    at: { u: number; v: number; rotation: number }
+  ) {
+    const village = this.deep.zones().has("village");
+    if (this.deepImage?.village !== village) {
+      const ground = this.hub.deepGround();
+      const image = ground ? deepMapImage(ground, village) : null;
+      this.deepImage = image ? { image, village } : null;
+    }
+    const c = w / 2;
+    const scale = w / (DEEP_VIEW * 2);
+    const heading = (at.rotation * Math.PI) / 180;
+    const turn = this.settings().minimapTurn === "kart" ? heading - Math.PI : 0;
+    ctx.fillStyle = "#1e2c42";
+    ctx.fillRect(0, 0, w, w);
+    ctx.save();
+    ctx.translate(c, c);
+    ctx.rotate(turn);
+    if (this.deepImage) {
+      const size = DEEP_SIZE * scale;
+      ctx.drawImage(
+        this.deepImage.image,
+        -at.u * scale,
+        -at.v * scale,
+        size,
+        size
+      );
+    }
+    for (const gate of DEEP_GATES) {
+      // (hors de vue : sur le bord, plus petite)
+      const x = (gate.u - at.u) * scale;
+      const y = (gate.v - at.v) * scale;
+      const d = Math.hypot(x, y);
+      const far = d > c * 0.84;
+      const k = far ? (c * 0.84) / d : 1;
+      drawGate(ctx, x * k, y * k, w * (far ? 0.03 : 0.05));
+    }
+    ctx.restore();
+    this.drawNorth(ctx, w, turn);
+    drawArrow(ctx, c, c, turn ? Math.PI : heading, w * 0.06);
+  }
 
   /** The north: an « N » in a dark round on the rim, where the north is */
   /** A boss's sign at (x, y): its wave, its red rounded square, a skull */

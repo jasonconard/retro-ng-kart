@@ -35,6 +35,8 @@ import {
 import { MenuStateService } from "../../menu/menu-state.service";
 import { ARENAS, CIRCUITS } from "../../menu/catalog";
 import { HubMinimapComponent } from "./hub-minimap.component";
+import { DeepHudComponent } from "./deep/deep-hud.component";
+import { DeepNewsService } from "../../engine/hub/deep/deep-news.service";
 import { HubMapService } from "./hub-map/hub-map.service";
 import { AppVisibilityService } from "../../shared/services/app-visibility.service";
 import { HubPauseComponent, PauseTabId } from "./hub-pause/hub-pause.component";
@@ -160,6 +162,7 @@ const ENGINE_TEXTS: Record<string, TextKey> = {
   imports: [
     StickComponent,
     HubMinimapComponent,
+    DeepHudComponent,
     HubPauseComponent,
     RacePauseComponent,
     PilotTagsComponent,
@@ -295,6 +298,7 @@ export class HubPageComponent implements OnDestroy {
   readonly prelude = inject(PreludeService);
   /** The seals and the relays (étape 2): their counts kept up to date */
   readonly progression = inject(ProgressionService);
+  private readonly deepNews = inject(DeepNewsService);
   /** A boss beaten: its victory's rewards (given the first time), null: none yet */
   readonly bossReward = signal<BossReward | null>(null);
   private readonly notices = inject(NoticeService);
@@ -433,7 +437,13 @@ export class HubPageComponent implements OnDestroy {
         ? this.i18n.t(SITE_KINDS[hud.site.kind] ?? "island.map.kind.circuit")
         : null;
     return {
-      eyebrow: kind ?? (hud.site ? hud.biome : this.i18n.t("island.islandOne")),
+      eyebrow:
+        kind ??
+        (hud.site
+          ? hud.biome
+          : this.i18n.t(
+              this.hub.inDeep() ? "hud.deep.name" : "island.islandOne"
+            )),
       name: hud.site?.name ?? hud.biome,
     };
   });
@@ -450,7 +460,11 @@ export class HubPageComponent implements OnDestroy {
         laps: race.laps,
       });
     }
-    return [this.i18n.t("island.islandOne"), hud.biome, hud.clock]
+    return [
+      this.i18n.t(this.hub.inDeep() ? "hud.deep.name" : "island.islandOne"),
+      hud.biome,
+      hud.clock,
+    ]
       .filter(Boolean)
       .join(" · ");
   });
@@ -638,6 +652,7 @@ export class HubPageComponent implements OnDestroy {
   }
 
   constructor() {
+    this.deepNews.listen();
     // Des pièces gagnées sur l'île : leur bruit
     effect(() => {
       if (this.challenges.coinGain()) {

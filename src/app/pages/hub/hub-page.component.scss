@@ -175,6 +175,11 @@
   inset: 0;
   pointer-events: none;
   background: radial-gradient(circle, #ffffff 0%, #bdf4ff 60%, #7ee8ff 100%);
+
+  // (la plongée vers le grand fond : l'eau qui se referme)
+  &.deep {
+    background: radial-gradient(circle, #7fe3f2 0%, #1c86b8 55%, #0b3f6e 100%);
+  }
 }
 
 // The cinema view's black bars: under the HUD, over the island

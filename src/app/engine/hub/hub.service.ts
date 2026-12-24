@@ -375,6 +375,9 @@ import {
   waveTilt,
 } from "./progression/amphibious";
 import { COURSE_NEEDS } from "./progression/abilities";
+import { DeepNews, HubDeep } from "./deep/hub-deep";
+import { DeepService } from "./deep/deep.service";
+import type { DeepGate } from "./deep/deep-layout";
 import type { ChallengeMarks } from "./challenges/challenge.service";
 import {
   ChallengeStartMark,
@@ -1718,6 +1721,17 @@ export class HubService implements HubDebugHost {
         spawn.y,
         island.heightAt(spawn.x, spawn.y)
       );
+      // (le grand fond : ses matières préparées avec celles de l'île)
+      this.deep =
+        island.info.id === "island1"
+          ? new HubDeep(this.scene, this.deepSave, (news) =>
+              this.onDeepNews?.(news)
+            )
+          : null;
+      const deepSamples = this.deep?.samples() ?? null;
+      if (deepSamples) {
+        this.scene.add(deepSamples);
+      }
       for (const sample of groundSamples) {
         this.scene.add(sample);
       }
@@ -1734,6 +1748,7 @@ export class HubService implements HubDebugHost {
           sample.removeFromParent();
           sample.geometry.dispose();
         }
+        deepSamples?.removeFromParent();
       }
       if (!this.running) {
         return;
@@ -1952,6 +1967,7 @@ export class HubService implements HubDebugHost {
     if (!spot) {
       return null;
     }
+    this.leaveDeep();
     player.x = player.prevX = spot.x;
     player.y = player.prevY = spot.y;
     // (turned as asked: a challenge's start, facing its course)
@@ -2171,6 +2187,10 @@ export class HubService implements HubDebugHost {
     if (!player) {
       return null;
     }
+    // (au fond : sur l'île, il est à son passage)
+    if (this.deep?.active) {
+      return { ...this.deep.seaSpot, rotation: player.rotation };
+    }
     const at = drawn
       ? this.features?.antiGravity()?.drawnAt(player.x, player.y, player.h)
       : null;
@@ -2190,6 +2210,11 @@ export class HubService implements HubDebugHost {
     }
     this.compileWatch.stop();
     this.running = false;
+    this.deep?.dispose();
+    this.deep = null;
+    this.rising = false;
+    this.inDeep.set(false);
+    this.deepRound.set(null);
     this.clearRace();
     this.oldDome?.dispose();
     this.oldDome = null;
@@ -2806,6 +2831,10 @@ export class HubService implements HubDebugHost {
       this.raceTick(this.race, now);
       return;
     }
+    if (this.deep?.active) {
+      this.deepTick(now);
+      return;
+    }
     player.prevX = player.x;
     player.prevY = player.y;
     player.prevRotation = player.rotation;
@@ -2846,6 +2875,10 @@ export class HubService implements HubDebugHost {
     // put down at its end, hub-features.ts)
     if (this.features?.flying(player)) {
       this.features.tick(now, player);
+      return;
+    }
+    // (aspiré par les remous d'un passage vers le grand fond)
+    if (this.deepTick(now)) {
       return;
     }
     // (hit by a trap: spinning, no control)
@@ -3046,8 +3079,13 @@ export class HubService implements HubDebugHost {
   private updateVeil() {
     const now = performance.now();
     const player = this.player;
-    const light = player ? (this.features?.veil(player) ?? 0) : 0;
+    const blue = this.rising ? 1 : (this.deep?.veil ?? 0);
+    const light = Math.max(
+      blue,
+      player ? (this.features?.veil(player) ?? 0) : 0
+    );
     if (light > 0) {
+      this.deepVeil.set(blue > 0);
       this.veilFadeFrom = now;
     }
     const veil =
@@ -3367,6 +3405,7 @@ export class HubService implements HubDebugHost {
     if (!this.running || this.player !== player) {
       return null;
     }
+    this.leaveDeep();
     player.x = player.prevX = x;
     player.y = player.prevY = y;
     player.rotation = player.prevRotation = player.heading = rotation;
@@ -3644,6 +3683,283 @@ export class HubService implements HubDebugHost {
     }
   }
 
+  // ---- Le grand fond (deep/hub-deep.ts) : ses branchements ----
+
+  private readonly deepSave = inject(DeepService);
+  private deep: HubDeep | null = null;
+  /** Le kart est au fond (les cartes, le HUD) */
+  readonly inDeep = signal(false);
+  /** La Ronde des perles en cours : son temps (s), les anneaux passés */
+  readonly deepRound = signal<{ time: number; passed: number } | null>(null);
+  private roundAt = 0;
+  /** Le voile est bleu : on plonge, ou on remonte */
+  readonly deepVeil = signal(false);
+  /** Ce qui arrive au fond, à raconter (deep/deep-news.service.ts) */
+  onDeepNews: ((news: DeepNews) => void) | null = null;
+  /** La plongée essayée depuis la console (hubDebug.plongee) */
+  private debugDive = false;
+  /** On remonte : la mer autour du passage se charge, le voile levé */
+  private rising = false;
+
+  private readonly installDive = addHubDebug("plongee", (where = "coraux") =>
+    this.debugDeep(String(where))
+  );
+
+  /** Au fond, à l'endroit demandé, sans la capacité ; « mer-… » : près des remous */
+  private async debugDeep(where: string): Promise<string> {
+    const { deep, player } = this;
+    if (!deep || !player || this.race) {
+      return "plongée : pas maintenant";
+    }
+    this.debugDive = true;
+    const gate = deep.gates.find((one) => `mer-${one.id}` === where);
+    if (gate) {
+      await this.island?.ensureAround(gate.sea.x, gate.sea.y, 2200);
+      this.leaveDeep({ x: gate.sea.x, y: gate.sea.y + 160 }, 180);
+      return `plongée : en mer (${gate.sea.x}, ${gate.sea.y + 160}), les remous devant`;
+    }
+    if (where === "sortir") {
+      this.leaveDeep();
+      return "plongée : remonté";
+    }
+    const spot = HubDeep.spot(where);
+    if (!spot) {
+      return `endroits : ${HubDeep.places.join(", ")}, mer-coraux, mer-algues, mer-ruines, mer-epaves, sortir`;
+    }
+    deep.put(player, ...spot);
+    this.enterDeep();
+    return `plongée : ${where} (${Math.round(player.x)}, ${Math.round(player.y)}, ${Math.round(player.h)})`;
+  }
+
+  /** Le kart vient d'arriver au fond : ce qui restait de l'île se tait */
+  private enterDeep() {
+    this.inDeep.set(true);
+    this.carnet.clearToasts();
+    this.carnet.mirror.set(false);
+    this.waterNoise?.set(0);
+    this.kartSounds.reset();
+    this.racerService.cancelDrift(this.player);
+    this.onPad = null;
+    this.padEntered.set(null);
+    this.hudAt = 0;
+    this.resolution.settle();
+  }
+
+  /** De retour en mer, au milieu des remous (ou en `at`) ; rien s'il n'est pas au fond */
+  private leaveDeep(at?: { x: number; y: number }, rotation?: number) {
+    const { deep, player } = this;
+    if (!deep || !player || (!deep.active && !at)) {
+      return;
+    }
+    const { x, y } = at ?? deep.seaSpot;
+    deep.leave();
+    this.inDeep.set(false);
+    this.deepRound.set(null);
+    player.x = player.prevX = x;
+    player.y = player.prevY = y;
+    player.rotation = rotation ?? player.rotation;
+    player.prevRotation = player.heading = player.rotation;
+    player.angle = MathUtils.degToRad(player.rotation);
+    player.speed = 0;
+    player.accelerationLevel = 0;
+    player.fallStart = -1;
+    this.shoreCarry = null;
+    if (this.terrain) {
+      this.terrain.inside = -1;
+      this.terrain.attend(this.island.heightAt(x, y));
+    }
+    this.racerService.resetHeight(player);
+    this.cameraGround = player.h;
+    for (let k = 0; k < 40 && !this.chunks.ready(x, y); k++) {
+      this.chunks.update(x, y, LOAD_BUILD_BUDGET);
+    }
+    this.props.update(x, y, true);
+    this.weather?.snap();
+    this.hudAt = 0;
+    this.resolution.settle();
+    this.kartSounds.reset();
+  }
+
+  /** Remonté par une colonne de bulles : la mer autour de son passage d'abord chargée */
+  private async rise(gate: DeepGate) {
+    const { player } = this;
+    this.rising = true;
+    try {
+      await this.island?.ensureAround(gate.sea.x, gate.sea.y, 2200);
+    } finally {
+      this.rising = false;
+    }
+    if (this.running && this.player === player && this.deep?.active) {
+      this.leaveDeep();
+    }
+  }
+
+  /** Un pas au fond, ou aspiré par les remous : vrai, l'île n'a rien à faire */
+  private deepTick(now: number): boolean {
+    const { deep, player } = this;
+    if (!deep) {
+      return false;
+    }
+    if (!deep.active) {
+      const free = this.challengeMarks === null && !player.airborne;
+      const may = this.debugDive || this.abilities.has("plongee");
+      const sinking = deep.watch(player, may, free);
+      if (deep.active) {
+        this.enterDeep();
+      }
+      return sinking;
+    }
+    if (!this.rising) {
+      const actions = this.controls.getAction();
+      this.roamActions = actions;
+      const gate = deep.step(player, actions);
+      this.defineDriverPic(actions, now);
+      if (gate) {
+        void this.rise(gate);
+      }
+    }
+    return true;
+  }
+
+  /** Une image au fond : seulement lui, le kart et les autres joueurs */
+  private renderDeep(deep: HubDeep, alpha: number, delta: number, now: number) {
+    const { player, camera, renderer } = this;
+    const live = this.paused ? 0 : delta;
+    const dt = Math.min(0.1, live / 1000);
+    this.frameDt = dt;
+    this.clock.advance(this.multi.active() ? delta : live);
+    const hour = this.clock.hour();
+    const sky = skyAt(hour, this.skyState);
+    updateHubStyle(hour, this.settings.value.drawStyle);
+    advanceHubTime(dt, hour);
+    const mode = this.view();
+    const first = mode === "first";
+    const close = mode === "close";
+    const eye = first ? this.kart3d.heightOver(player, EYE_SHARE) : null;
+    const pose = deep.place(
+      player,
+      alpha,
+      camera,
+      this.lookTarget,
+      {
+        spriteBack: PLAYER_SPRITE_BACK,
+        back: close ? CLOSE_BACK : CHASE_BACK - 2,
+        height: close ? CLOSE_HEIGHT : CAMERA_HEIGHT,
+        focus: CAMERA_FOCUS,
+        eye: eye === null || Number.isNaN(eye) ? (first ? 6 : null) : eye,
+        behind: this.controls.lookingBack,
+      },
+      dt
+    );
+    this.cameraYaw = Number.NaN;
+    this.cameraFov(first ? "first" : close ? "close" : "chase", 0);
+    this.speedLines?.draw(0, this.speedFx.tint, 0);
+    this.kart3d.hidden = first;
+    this.floatShown = 0;
+    player.design.plane.rotation.y = MathUtils.degToRad(
+      player.rotation - (this.controls.lookingBack ? 0 : 180)
+    );
+    player.design.plane.rotation.z = 0;
+    this.kart3d.update(
+      player,
+      dt,
+      pose.angle,
+      PLAYER_SPRITE_BACK,
+      this.viewTurn - this.lean * LEAN_ANGLE * 0.8,
+      this.lean,
+      {
+        drift: 0,
+        fire: 0,
+        fx: this.driftFx,
+        flip: 0,
+        lift: 0,
+        arm: 0,
+        float: 0,
+        pitch: pose.pitch,
+        roll: pose.roll,
+      }
+    );
+    deep.render(player, camera.position, dt, HubDeep.dayOf(sky));
+    deep.tint(sky);
+    setHubLight(sky);
+    this.kartLights?.update(player.design.obj.position);
+    this.updateVeil();
+    this.publishKart(now);
+    this.renderRemotes(now);
+    renderer.setRenderTarget(null);
+    const counts = renderer.info.render;
+    const calls = counts.drawCalls;
+    const triangles = counts.triangles;
+    const start = performance.now();
+    const draw = () => {
+      renderer.clear();
+      renderer.render(this.scene, camera);
+    };
+    if (this.motionBlur) {
+      this.motionBlur.setOutline(
+        this.outlinesOn(),
+        camera,
+        0,
+        (this.scene.fog as Fog).far
+      );
+      this.motionBlur.render(renderer, 0, draw, 0);
+    } else {
+      draw();
+    }
+    this.perf.frame(
+      renderer,
+      performance.now() - start,
+      counts.drawCalls - calls,
+      counts.triangles - triangles
+    );
+    const { x, y } = player;
+    this.aimTalk(x, y);
+    if (now - this.roundAt > 100) {
+      this.roundAt = now;
+      const { running, time, next } = deep.round;
+      if (running || this.deepRound()) {
+        this.deepRound.set(running ? { time, passed: next - 1 } : null);
+      }
+    }
+    if (!this.silent) {
+      this.audio.stopSound(SoundKey.drift);
+      this.audio.updateEngine(player, performance.now(), []);
+      this.audio.updateLoops(new Map());
+    }
+    this.music.hush();
+    if (now - this.hudAt > 250) {
+      this.hudAt = now;
+      this.steles.observe(deep.seaSpot.x, deep.seaSpot.y, "off");
+      const watched = this.compileWatch.read();
+      this.hud.update((hud) => ({
+        ...hud,
+        site: null,
+        biome: deep.where(player).zone.name,
+        fps: Math.round(this.fps),
+        compiles: watched.sync,
+        hitches: watched.hitches,
+        quality: this.qualityNow(),
+        perfLog: perfLog(watched),
+        clock: formatHour(hour),
+        x: Math.round(x),
+        y: Math.round(y),
+      }));
+    }
+  }
+
+  /** Le kart au fond, pour les cartes ; null : il est sur l'île */
+  deepSpot(): { u: number; v: number; rotation: number } | null {
+    const { deep, player } = this;
+    return deep?.active && player
+      ? { ...deep.where(player), rotation: player.rotation }
+      : null;
+  }
+
+  /** Les hauteurs du fond, pour dessiner sa carte (deep/deep-map.ts) */
+  deepGround() {
+    return this.deep?.view.ground ?? null;
+  }
+
   /**
    * The kart floats on the water: the ability won, in a free ride (not in a
    * challenge: no short cut over a lake, the records kept fair)
@@ -3651,7 +3967,10 @@ export class HubService implements HubDebugHost {
   private mayFloat(): boolean {
     return (
       this.challengeMarks === null &&
-      (this.debugFloats || this.abilities.has("amphibie"))
+      (this.debugFloats ||
+        this.debugDive ||
+        this.abilities.has("amphibie") ||
+        this.abilities.has("plongee"))
     );
   }
 
@@ -4029,6 +4348,12 @@ export class HubService implements HubDebugHost {
 
   private render(alpha: number, delta: number, now: number) {
     const player = this.player;
+    const deep = this.deep;
+    if (deep?.active) {
+      this.renderDeep(deep, alpha, delta, now);
+      return;
+    }
+    deep?.renderSea(player, this.paused ? 0 : Math.min(0.1, delta / 1000));
     const island = this.island;
     const x = player.prevX + (player.x - player.prevX) * alpha;
     const y = player.prevY + (player.y - player.prevY) * alpha;
@@ -4543,7 +4868,8 @@ export class HubService implements HubDebugHost {
         (npc) => this.prelude?.lines(npc.id) ?? null
       );
     }
-    const talker = this.talker;
+    const deep = this.deep?.active ? this.deep : null;
+    const talker = deep?.talker ?? this.talker;
     if (!talker || talker.npcs.length === 0) {
       return;
     }
@@ -4552,13 +4878,14 @@ export class HubService implements HubDebugHost {
     const canvas = this.renderer.domElement.getBoundingClientRect();
     const hidden =
       !slot || !!this.race || this.paused || this.view() === "cinema";
-    const groundAt = (gx: number, gy: number) => island.heightAt(gx, gy);
+    const groundAt =
+      deep?.heightAt ?? ((gx: number, gy: number) => island.heightAt(gx, gy));
     let placed = false;
     const shown = talker.update(x, y, hidden, (npc) => {
       const head = this.talkHead.set(
         npc.x,
         -npc.y,
-        island.heightAt(npc.x, npc.y) + npc.head + TALK_OVER
+        groundAt(npc.x, npc.y) + npc.head + TALK_OVER
       );
       placed =
         talkScreen(head, camera, canvas, this.talkAt, this.talkScratch) !==
@@ -7331,6 +7658,7 @@ export class HubService implements HubDebugHost {
       return false;
     }
     this.raceStarting = true;
+    this.leaveDeep();
     try {
       const [x0, y0, x1, y1] = course.box;
       // (Wukong's models, loaded once: drawn as the fight is made)
