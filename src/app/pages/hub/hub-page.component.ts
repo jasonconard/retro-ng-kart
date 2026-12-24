@@ -79,7 +79,10 @@ import { BossHudComponent } from "./boss-hud/boss-hud.component";
 import { BossReward, BossService } from "../../engine/hub/boss/boss.service";
 import { PreludeService } from "../../engine/hub/prelude/prelude.service";
 import { ProgressionService } from "../../engine/hub/progression/progression.service";
-import { decodeBossArenas } from "../../engine/hub/boss/boss-catalog";
+import {
+  arenaEntry,
+  islandBossArenas,
+} from "../../engine/hub/boss/kraken-cove";
 import { ScoresComponent } from "../scores/scores.component";
 import {
   RaceRecords,
@@ -840,11 +843,11 @@ export class HubPageComponent implements OnDestroy {
       // (the island's description: read once it is loaded)
       const arena =
         id && !this.hub.loading()
-          ? decodeBossArenas(this.hub.islandInfo()?.bosses).find(
+          ? islandBossArenas(this.hub.islandInfo()).find(
               (entry) => entry.id === id
             )
           : undefined;
-      this.challenges.bossGuide.set(arena ? { x: arena.x, y: arena.y } : null);
+      this.challenges.bossGuide.set(arena ? arenaEntry(arena) : null);
     });
     effect(() => this.hub.setGadget(this.state.loadout().gadget));
     // Into an open boss's arena: its fight

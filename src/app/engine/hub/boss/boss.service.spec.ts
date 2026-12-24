@@ -94,6 +94,16 @@ describe("BossService", () => {
     localStorage.removeItem("retro-ng-kart.abilities.v1");
   });
 
+  it("the Kraken beaten: the diving won", () => {
+    const { set } = TestBed.inject(AbilityService);
+    set.owned.delete("plongee");
+    const bosses = TestBed.inject(BossService);
+    expect(bosses.defeated("kraken", 150_000)?.ability).toBe("Plongée");
+    expect(set.owned.has("plongee")).toBe(true);
+    set.owned.delete("plongee");
+    localStorage.removeItem("retro-ng-kart.abilities.v1");
+  });
+
   it("a defeat gives and takes nothing", () => {
     TestBed.inject(BossService);
     TestBed.tick();
@@ -235,7 +245,7 @@ describe("BossService", () => {
     expect(BOSS_RULE).toBe(3);
   });
 
-  it("a zone without a boss (the tundra, the basalt coast, the sandstone pillars) wakes none, its save kept as it is", () => {
+  it("a zone without a boss (the tundra, the sandstone pillars) wakes none, its save kept as it is", () => {
     localStorage.setItem(
       BOSSES_STORAGE_KEY,
       JSON.stringify({ beaten: [], announced: [], kept: [], rule: BOSS_RULE })
@@ -246,9 +256,6 @@ describe("BossService", () => {
       "trial-toundra": 3,
       "drift-toundra": 3,
       "jump-toundra": 3,
-      "trial-basalte": 3,
-      "drift-basalte": 3,
-      "jump-basalte": 3,
       "trial-gres": 3,
       "drift-gres": 3,
       "jump-gres": 3,

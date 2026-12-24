@@ -3492,6 +3492,17 @@ of moss-hung swamp trees, glowing reeds and mushrooms at their feet, open toward
 (`GATE`). `puddles` ([{x, y, r}], six) go in island.json's `bosses`: the holes he dives
 into, drawn flat by the game (no water, no decal). check_island.py `check`.
 
+### The Kraken's cove (`kraken_cove.py`)
+
+The basalt coast's boss arena (« Le Kraken », the notebook's « basalte » zone): a disc of
+open sea at (28240, 11930), radius 300 px, no ground levelled, no prop removed. `build`
+(SEED + 14000, after the prelude's arenas) puts three groups of basalt organs beyond the
+dome (north, east, south: the shore is where there are none) and three pairs of red and
+green buoys from the pier's end to the dome, and gives its entry of island.json's
+`bosses`. The pier is the game's own deck (engine/hub/boss/kraken-cove.ts, which also adds
+the arena to an island exported before this module; kraken-cove.spec.ts compares the
+numbers). check_island.py `check`.
+
 ### Wukong's bamboo grove (`bamboo_grove.py`)
 
 The second boss's arena (« Wukong », the notebook's « sakura » zone): a round clearing

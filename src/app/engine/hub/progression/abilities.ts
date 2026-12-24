@@ -45,7 +45,7 @@ export const ABILITIES: readonly KartAbility[] = [
     nameEn: "Diving",
     text: "Plonge sous la mer : coraux, épaves, ruines et village caché.",
     textEn: "Dives under the sea: corals, wrecks, ruins and a hidden village.",
-    from: { kind: "boss", region: "la côte de basalte", boss: null },
+    from: { kind: "boss", region: "la côte de basalte", boss: "kraken" },
   },
   {
     id: "planeur",
@@ -103,6 +103,8 @@ export function lockedAt(
 export const COURSE_NEEDS: Readonly<Record<string, readonly AbilityId[]>> = {
   // (sur la mer : les bouées à tous, waves/wave-course.ts)
   "wave-race": ["amphibie"],
+  // (l'arène du Kraken, en pleine mer ; sa plongée : prêtée par le combat lui-même)
+  kraken: ["amphibie"],
 };
 
 /** Les capacités du kart : celles gagnées, celles prêtées le temps d'une course */

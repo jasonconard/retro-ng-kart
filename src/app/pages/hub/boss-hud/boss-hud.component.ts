@@ -24,6 +24,7 @@ import { heartsShown } from "../../../shared/hearts-arc/hearts-arc";
 import { HeartsArcComponent } from "../../../shared/hearts-arc/hearts-arc.component";
 import { fightTexts } from "../../../engine/hub/boss/boss-catalog-en";
 import { BUBBLES } from "../../../engine/hub/boss/wukong";
+import { SEA_BUBBLES } from "../../../engine/hub/boss/kraken";
 import { MERGE_BUBBLE, SLIME_BUBBLES } from "../../../engine/hub/boss/bourbeux";
 import { I18nService, TranslatePipe } from "../../../shared/i18n/i18n.service";
 import type { HudKey } from "../../../shared/i18n/areas/hud-text";
@@ -48,6 +49,10 @@ const BUBBLE_KEYS = new Map<string, HudKey>([
     text,
     `hud.boss.slime.${id}` as HudKey,
   ]),
+  ...Object.entries(SEA_BUBBLES).map(([id, text]): [string, HudKey] => [
+    text,
+    `hud.boss.sea.${id}` as HudKey,
+  ]),
 ]);
 
 /** Each boss's phases' banners' texts as they begin (the first: none) */
@@ -60,12 +65,20 @@ const PHASE_BANNERS: Readonly<Record<string, readonly (HudKey | null)[]>> = {
     "hud.boss.bourbeux.3",
     "hud.boss.bourbeux.4",
   ],
+  kraken: [
+    null,
+    "hud.boss.kraken.2",
+    "hud.boss.kraken.3",
+    "hud.boss.kraken.4",
+    "hud.boss.kraken.5",
+  ],
 };
 
 /** Each boss's phases' tags on its gauge (none: « ENRAGÉ » on the last) */
 const PHASE_TAGS: Readonly<Record<string, readonly (HudKey | null)[]>> = {
   wukong: [null, null, "hud.boss.fierce", "hud.boss.clones"],
   bourbeux: [null, null, "hud.boss.divided", "hud.boss.furious"],
+  kraken: [null, null, null, "hud.boss.whirlpool", "hud.boss.abyss"],
 };
 
 /** The « Touchable » sights at most (Wukong and his two clones) */
@@ -108,6 +121,7 @@ const PICTURE_TONES: Readonly<Record<string, string>> = {
   bourbeux: "#123f3f",
   gardien: "#2b4a63",
   "prelude-range": "#2b4a63",
+  kraken: "#143a5c",
 };
 
 @Component({
@@ -207,14 +221,19 @@ export class BossHudComponent {
     if (MERGE_BUBBLE.test(text)) {
       return { icon: "timer", tone: "red" };
     }
-    if (text === SLIME_BUBBLES.floats) {
+    if (text === SEA_BUBBLES.air) {
+      return { icon: "triangle-alert", tone: "red" };
+    }
+    if (text === SLIME_BUBBLES.floats || text === SEA_BUBBLES.floats) {
       return { icon: "life-buoy", tone: "cyan" };
     }
-    if (text === SLIME_BUBBLES.whirl) {
+    if (text === SLIME_BUBBLES.whirl || text === SEA_BUBBLES.whirl) {
       return { icon: "tornado", tone: "cyan" };
     }
     return { icon: "triangle-alert", tone: "gold" };
   });
+  /** The Kraken's: the ink on the screen, the way down, the air left (null: another's) */
+  readonly sea = computed(() => this.boss().sea ?? null);
   /** Its card's picture (assets/img/boss/<id>.png: a PixelLab portrait, 128 px, as the
    * drivers') */
   readonly picture = computed(

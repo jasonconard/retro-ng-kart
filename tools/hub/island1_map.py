@@ -76,6 +76,7 @@ from crystal_trails import lay_crystal_trails
 from crystal_waste import carve_crystal_waste, place_crystal_waste_props
 from desert_sites import place_desert_sites
 from boss_arenas import place_boss_arenas
+import kraken_cove
 import bamboo_biome
 import tundra_biome
 import basalt_biome
@@ -4301,6 +4302,10 @@ def export(data, out_dir, holes=()):
         road_styles.append(style)
     tunnels = tunnels + pre["tunnels"]
     boss_arenas = boss_arenas + pre["arenas"]
+    # The Kraken's cove (kraken_cove.py: its arena out at sea off the basalt coast, its
+    # organs, its channel's buoys; its own random numbers, nothing else moves)
+    props, kraken_arena = kraken_cove.build(props, PROP_TYPES, attrs, CELL, SEED + 14000)
+    boss_arenas = boss_arenas + [kraken_arena]
     npcs = npcs + [pre["npc"]]
     # L'usine de robots (robot_factory.py : la grande halle au nord de la base
     # Tharsis, son circuit intégré en huit, son tablier sur pilotis, son décor ; en

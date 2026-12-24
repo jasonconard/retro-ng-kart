@@ -1,4 +1,8 @@
 import {
+  arenaEntry,
+  islandBossArenas,
+} from "../../../engine/hub/boss/kraken-cove";
+import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
@@ -54,10 +58,7 @@ import {
   insidePrelude,
 } from "../../../engine/hub/prelude/prelude-catalog";
 import { BossService } from "../../../engine/hub/boss/boss.service";
-import {
-  BossId,
-  decodeBossArenas,
-} from "../../../engine/hub/boss/boss-catalog";
+import { BossId } from "../../../engine/hub/boss/boss-catalog";
 import {
   MapPoi,
   POI_KINDS,
@@ -245,14 +246,13 @@ export class HubMapComponent {
     });
     // (the bosses' arenas open: their zone's 3 challenges in bronze)
     const unlocked = this.bosses.unlocked();
-    const bosses: MapPoi[] = decodeBossArenas(info.bosses)
+    const bosses: MapPoi[] = islandBossArenas(info)
       .filter((arena) => unlocked.includes(arena.id as BossId))
       .map((arena) => ({
         id: `boss-${arena.id}`,
         kind: "boss",
         name: arena.name,
-        x: arena.x,
-        y: arena.y,
+        ...arenaEntry(arena),
         rank: 1,
       }));
     // (the weapons school, the relays open: étapes 2 and 3 of the challenges)

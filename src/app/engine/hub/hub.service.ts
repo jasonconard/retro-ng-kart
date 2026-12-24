@@ -323,7 +323,12 @@ import {
   drawBossPower,
   playerBossHp,
 } from "./boss/boss-catalog";
-import { HubBossFight, HubBossHost, bossCourse } from "./boss/hub-boss";
+import {
+  DIVE_FROM,
+  HubBossFight,
+  HubBossHost,
+  bossCourse,
+} from "./boss/hub-boss";
 import { BossEvents } from "./boss/boss-foe";
 import { SandSerpent, SerpentEvents } from "./boss/sand-serpent";
 import { SerpentView } from "./boss/serpent-view";
@@ -331,6 +336,17 @@ import { Wukong, WukongEvents } from "./boss/wukong";
 import { WukongView } from "./boss/wukong-view";
 import { Bourbeux, BourbeuxEvents } from "./boss/bourbeux";
 import { BourbeuxView } from "./boss/bourbeux-view";
+import { Kraken, KrakenEvents } from "./boss/kraken";
+import { krakenSoundsOf, playKrakenSound } from "./boss/kraken-sounds";
+import { KrakenStage } from "./boss/kraken-stage";
+import { KrakenView } from "./boss/kraken-view";
+import {
+  KRAKEN_ARENA,
+  KRAKEN_ID,
+  islandBossArenas,
+  krakenPier,
+} from "./boss/kraken-cove";
+import { divePitch, diveRoll } from "./progression/dive";
 import type { SwampFlood } from "./boss/swamp-flood";
 import { EYE_WAIT, IsletGround, IsletSecret, secretAt } from "./islets/islets";
 import { FISHERMAN, isletNpcs } from "./islets/islet-folk";
@@ -1279,6 +1295,8 @@ export class HubService implements HubDebugHost {
   } | null = null;
   private wukongView: WukongView | null = null;
   private bourbeuxView: BourbeuxView | null = null;
+  /** Le combat du Kraken : sa mer, son dessin (boss/kraken-stage.ts) */
+  private krakenStage: KrakenStage | null = null;
   private bossTold = false;
   private hearts: HeartBadges | null = null;
   /** The race's item boxes and their objects (null: none, no race) */
@@ -1485,7 +1503,7 @@ export class HubService implements HubDebugHost {
         tunnel: this.terrain.tunnel,
       };
       this.pads = island.info.sites.filter((site) => site.entry === "pad");
-      this.bossArenas = decodeBossArenas(island.info.bosses);
+      this.bossArenas = islandBossArenas(island.info);
       this.steles.setSteles(decodeHintSteles(island.info.hintSteles));
       this.bossArmed = false;
       this.onPad = this.padAt(spawn.x, spawn.y);
@@ -1558,7 +1576,10 @@ export class HubService implements HubDebugHost {
       this.decks = new HubDecks(
         this.scene,
         this.farScene,
-        island.info.decks ?? [],
+        [
+          ...(island.info.decks ?? []),
+          ...(island.info.id === "island1" ? [krakenPier()] : []),
+        ],
         (x, y) => island.biomeIndexAt(x, y),
         (mesh) => cull?.levelOfMesh(mesh) ?? 0,
         ribbons
@@ -3669,10 +3690,15 @@ export class HubService implements HubDebugHost {
   }
 
   /** The sea's surface, its waves, for the floating karts (RacerService.ride) */
-  private readonly rideSea = (x: number, y: number, ground: number): number =>
-    this.water && this.terrain?.isSea(x, y)
-      ? this.water.rideHeight(x, y)
-      : ground;
+  private readonly rideSea = (x: number, y: number, ground: number): number => {
+    const { water, terrain } = this;
+    // (the Kraken's own sea: boss/kraken-sea.ts)
+    const own = terrain?.floodSea ? terrain.flood?.(x, y) : undefined;
+    if (own !== undefined && !Number.isNaN(own)) {
+      return own;
+    }
+    return water && terrain?.isSea(x, y) ? water.rideHeight(x, y) : ground;
+  };
 
   /** The same at a world point (y north), for the wake left behind it */
   private readonly wakeOnSea = (x: number, y: number, z: number): number => {
@@ -3698,7 +3724,12 @@ export class HubService implements HubDebugHost {
   ) {
     let pitch = 0;
     let roll = 0;
-    if (player.floats && atSea) {
+    const fight = this.bossFight();
+    if (fight?.deep) {
+      // (under the sea: its nose its way, leaning in the bends)
+      pitch = divePitch(fight.motion);
+      roll = diveRoll(fight.motion);
+    } else if (player.floats && atSea) {
       if (player.airborne) {
         pitch = waveTilt(player.vz / Math.max(0.5, Math.abs(player.speed)));
       } else {
@@ -4154,6 +4185,7 @@ export class HubService implements HubDebugHost {
     );
     this.platforms?.render(now, beltLight);
     this.renderRace(alpha, now);
+    this.bossMarkers?.render(now, this.race !== null);
     if (!this.race) {
       this.shoreMagnets?.render(now);
     }
@@ -4638,7 +4670,9 @@ export class HubService implements HubDebugHost {
     this.water?.calm(x, y, this.seaCalm);
     // (the amphibious kart rides the waves: its own height is their surface)
     const onFlood = this.arenaWater !== null && this.wade > 0;
-    const onWaves = (atSea || onFlood) && player.floats;
+    const onWaves =
+      ((atSea || onFlood) && player.floats) ||
+      (this.krakenStage?.foe.deep ?? null) !== null;
     this.tiltOnWaves(player, x, y, atSea || onFlood, delta);
     const seaDrop =
       atSea && !player.airborne && !player.floats
@@ -6387,6 +6421,7 @@ export class HubService implements HubDebugHost {
       foe instanceof Wukong ||
       foe instanceof SandSerpent ||
       foe instanceof Bourbeux ||
+      foe instanceof Kraken ||
       foe instanceof Guardian ||
       foe instanceof TargetRange
     )) {
@@ -6421,6 +6456,11 @@ export class HubService implements HubDebugHost {
         (risen > 0 ? " (dressés)" : "") +
         ` · rochers ${foe.boulders.length} · éclairs ${foe.bolts.length}`
       );
+    }
+    if (foe instanceof Kraken) {
+      const eye = foe.weak(foe.clock) ? "œil ouvert" : "œil fermé";
+      const air = foe.deep ? ` · air ${Math.round(foe.air * 100)} %` : "";
+      return `phase ${foe.phase + 1} · ${foe.state} · ${eye} · ${foe.hp} PV · joueur ${this.bossFight()?.playerHp ?? 0}${air}`;
     }
     if (foe instanceof Guardian) {
       // (the prelude's guardian: its move, where it is, both healths)
@@ -6589,6 +6629,16 @@ export class HubService implements HubDebugHost {
       open.length > 0
         ? new BossMarkers(scene, open, (x, y) => island.heightAt(x, y))
         : null;
+    const markers = this.bossMarkers;
+    if (open.some((arena) => arena.id === KRAKEN_ID)) {
+      // (seen from the shore, its head out at sea)
+      void KrakenView.loadFar().then((model) => {
+        if (model && this.bossMarkers === markers) {
+          markers?.lurk(model, KRAKEN_ARENA);
+          void this.warm([model]);
+        }
+      });
+    }
     if (this.bossMarkers) {
       void this.warm([this.bossMarkers.root]);
     }
@@ -6607,7 +6657,8 @@ export class HubService implements HubDebugHost {
     let inside: string | null = null;
     let near = false;
     for (const arena of this.openBossArenas()) {
-      const dist = Math.hypot(player.x - arena.x, player.y - arena.y);
+      const at = arena.door ?? arena;
+      const dist = Math.hypot(player.x - at.x, player.y - at.y);
       if (dist < BossMarkers.reach(arena)) {
         inside = arena.id;
       }
@@ -6674,6 +6725,13 @@ export class HubService implements HubDebugHost {
    */
   private debugAutopilot = false;
 
+  /** `hubDebug.kraken(4)` : son combat, tout de suite à cette phase (1 à 5) */
+  private readonly installKraken = addHubDebug("kraken", (phase = 1) =>
+    (this.bossFight()?.foe instanceof Kraken
+      ? Promise.resolve(true)
+      : this.debugBoss(KRAKEN_ID)
+    ).then((on) => (on ? this.debugBossPhase(phase) : "impossible"))
+  );
   private readonly installAutopilot = addHubDebug("autopilot", (on = true) => {
     this.debugAutopilot = on;
     if (this.race) {
@@ -7352,6 +7410,8 @@ export class HubService implements HubDebugHost {
         boss?.info.id === "wukong" ? await WukongView.load() : null;
       const bourbeuxModel =
         boss?.info.id === "bourbeux" ? await BourbeuxView.load() : null;
+      const krakenModels =
+        boss?.info.id === "kraken" ? await KrakenView.load() : null;
       await island.ensureAround(
         (x0 + x1) / 2,
         (y0 + y1) / 2,
@@ -7658,8 +7718,7 @@ export class HubService implements HubDebugHost {
           // (Bourbeux's flood: his boxes float on it)
           ...(boss
             ? {
-                boxLift: (x: number, y: number) =>
-                  this.arenaWater?.flood.rise(x, y) ?? 0,
+                boxLift: (x: number, y: number) => this.arenaLift(x, y),
               }
             : {}),
           ...(rules.battle?.crazy ? { respawn: CRAZY_BOX_RESPAWN } : {}),
@@ -7724,6 +7783,15 @@ export class HubService implements HubDebugHost {
             bourbeuxModel,
             (x, y) => this.terrain?.heightAt(x, y) ?? 0,
             (x, y) => island.heightAt(x, y)
+          );
+        } else if (race.foe instanceof Kraken && krakenModels && this.water) {
+          this.krakenStage = new KrakenStage(
+            scene,
+            race.foe,
+            krakenModels,
+            this.water,
+            this.wind,
+            this.terrain
           );
         } else if (wukong && wukongModels) {
           this.wukongView = new WukongView(
@@ -8112,6 +8180,8 @@ export class HubService implements HubDebugHost {
     this.wukongView = null;
     this.bourbeuxView?.dispose();
     this.bourbeuxView = null;
+    this.krakenStage?.dispose();
+    this.krakenStage = null;
     const player = this.player;
     if (!race) {
       return;
@@ -8330,7 +8400,7 @@ export class HubService implements HubDebugHost {
         point.x,
         -point.y,
         this.island.heightAt(point.x, point.y) +
-          (this.arenaWater?.flood.rise(point.x, point.y) ?? 0) +
+          this.arenaLift(point.x, point.y) +
           point.z
       )
       .project(camera);
@@ -8378,10 +8448,39 @@ export class HubService implements HubDebugHost {
             this.wukongMoves(events as WukongEvents);
           } else if (this.race.foe instanceof Bourbeux) {
             this.slimeMoves(this.race.foe, events as BourbeuxEvents);
+          } else if (this.race.foe instanceof Kraken) {
+            this.krakenMoves(this.race.foe, events as KrakenEvents);
           }
         }
       },
     };
+  }
+
+  /** L'eau d'une arène de boss au-dessus (ou au-dessous) du sol de l'île, 0 : aucune */
+  private arenaLift(x: number, y: number): number {
+    return (
+      this.arenaWater?.flood.rise(x, y) ?? this.krakenStage?.lift(x, y) ?? 0
+    );
+  }
+
+  /** Le Kraken : ses éclaboussures, ses bruits (kraken-sounds.ts) */
+  private krakenMoves(foe: Kraken, events: KrakenEvents) {
+    this.krakenStage?.moved(events);
+    if (events.dived) {
+      // (behind the veil: the camera under the sea at once, with the kart)
+      this.cameraGround = -DIVE_FROM;
+    }
+    const player = this.player;
+    if (this.silent || !player) {
+      return;
+    }
+    const volume = Math.max(
+      0.35,
+      itemVolume(foe.x - player.x, foe.y - player.y)
+    );
+    for (const kind of krakenSoundsOf(events)) {
+      this.audio.synth((ctx, out) => playKrakenSound(kind, ctx, out, volume));
+    }
   }
 
   /** Bourbeux's moves: his jelly shaken, his splashes; his sounds (synthesised) */
@@ -8808,7 +8907,8 @@ export class HubService implements HubDebugHost {
   private raceTick(race: HubRace, now: number) {
     const player = this.player;
     const walls = this.features?.antiGravity() ?? null;
-    this.terrain.overlay = walls?.overlay ?? null;
+    this.krakenStage?.tick();
+    this.terrain.overlay = this.krakenStage?.overlay ?? walls?.overlay ?? null;
     this.raceInput = null;
     const online = this.online;
     // (a race together: its start the host's, once given)
@@ -8968,6 +9068,7 @@ export class HubService implements HubDebugHost {
     this.rangeView?.render(now);
     this.wukongView?.render(now, this.camera?.position ?? null);
     this.bourbeuxView?.render(now);
+    this.krakenStage?.render(now, this.player);
     const player = this.player;
     const walls = this.features?.antiGravity() ?? null;
     const back = this.controls.lookingBack;

@@ -361,7 +361,7 @@ export class HubRace {
   items: RaceItems | null = null;
   /** La course des vagues : la règle de ses bouées (null : une autre course) */
   waves: WaveBuoys | null = null;
-  private readonly powerKey = new PowerKey();
+  protected readonly powerKey = new PowerKey();
   /** The player's slipstream gauge (0..1), the time of its last boost (0: none) */
   draft = 0;
   draftBoostAt = 0;

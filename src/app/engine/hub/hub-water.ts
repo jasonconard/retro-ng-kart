@@ -509,6 +509,11 @@ export class HubWater {
     parts: readonly (readonly number[])[];
     box: readonly number[];
   }[];
+  /**
+   * A box of the sea drawn by someone else for now (the Kraken's arena, its whirlpool:
+   * boss/kraken-water.ts), map px; null: none
+   */
+  apart: readonly number[] | null = null;
   /** The box the uniform holds now */
   private dry: readonly number[] | null = null;
 
@@ -697,7 +702,7 @@ export class HubWater {
           x >= x0 && x <= x1 && y >= y0 && y <= y1 && z < top
       )
     );
-    this.setDry(passage ? passage.box : this.dryBox);
+    this.setDry(passage ? passage.box : (this.apart ?? this.dryBox));
   }
 
   /** The box the sea is not drawn over now (map px), null: none */

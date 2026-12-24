@@ -32,6 +32,18 @@
 </ng-template>
 
 @if (fighting()) {
+  @if (sea(); as water) {
+    <!-- Le Kraken : l'eau autour, son encre sur l'écran, la descente, l'air qui reste -->
+    @if (water.air !== null) {
+      <i class="sea-tint" aria-hidden="true"></i>
+    }
+    @if (water.inked) {
+      <i class="sea-ink" aria-hidden="true"></i>
+    }
+    @if (water.plunging) {
+      <i class="sea-plunge" aria-hidden="true"></i>
+    }
+  }
   @if (enraged()) {
     <!-- The last phase: the screen's edges pulsing red -->
     <i class="edges" aria-hidden="true"></i>
@@ -45,6 +57,7 @@
   <div
     class="radar"
     [class.swamp]="boss().id === 'bourbeux'"
+    [class.sea]="boss().id === 'kraken'"
     aria-hidden="true"
   >
     <i class="radar-dome"></i>
@@ -88,6 +101,23 @@
 
   <!-- The boss's gauge, at the bottom in the middle -->
   <div class="gauge-slot" #gaugeSlot role="status" aria-live="polite">
+    @if (sea(); as water) {
+      @if (water.air !== null) {
+        <!-- L'air qui reste sous la mer (les colonnes de bulles le rendent) -->
+        <div
+          class="air"
+          [class.low]="water.air < 0.3"
+          role="meter"
+          [attr.aria-label]="'hud.boss.air' | t"
+          [attr.aria-valuenow]="water.air * 100"
+          aria-valuemin="0"
+          aria-valuemax="100"
+        >
+          <b>{{ "hud.boss.air" | t }}</b>
+          <span class="air-bar"><i [style.width.%]="water.air * 100"></i></span>
+        </div>
+      }
+    }
     <ng-container [ngTemplateOutlet]="gauge" />
   </div>
 

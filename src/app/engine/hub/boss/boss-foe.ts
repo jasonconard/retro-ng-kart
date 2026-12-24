@@ -21,6 +21,8 @@ export interface BossPrey {
   vy: number;
   /** In the air (a jump, carried back): nothing on the ground reaches it */
   airborne: boolean;
+  /** Its height over the ground (under the sea, over its bed: the Kraken's end) */
+  z?: number;
   /** Hopping (its jump button: low, over a wave on the ground) */
   hopping?: boolean;
   /**
