@@ -14,6 +14,7 @@ import { COURSE_PLACES } from "./challenge-overrides";
 import { THEME_COURSES, ThemeCourse, ThemeFamily } from "./theme-courses";
 import { THEME_TABLE, ThemeEntry } from "./theme-table";
 import { ROUTE_COURSES, RouteCourse } from "./route-courses";
+import { CLIMB_MEDALS, CLIMB_RUNS } from "../progression/climb-run";
 import { ChaseRules, DuelRules, EscapeRules } from "./theme-rules";
 import type { ExamSpec } from "../school/exam-specs";
 
@@ -39,12 +40,22 @@ import type { ExamSpec } from "../school/exam-specs";
  * island's real roads and trails, arrows painted on the ground along the way
  * (hub-route-arrows.ts): run as a time trial, never waking the boss either.
  *
+ * And the CLIMBS (progression/climb-run.ts): up the marked walls to a place on top, the
+ * claw tyres won; run as a time trial too, never waking the boss.
+ *
  * Their rules changed in v0.1.62 (before: a drift counted the seconds drifted, a jump
  * the longest one, a trial went the way of one's choosing): the medals won then are
  * kept (`legacy`, challenge.service.ts), the records start again.
  */
 export type ChallengeKind =
-  "trial" | "drift" | "jump" | "carnet" | "exam" | "route" | ThemeFamily;
+  | "trial"
+  | "drift"
+  | "jump"
+  | "carnet"
+  | "exam"
+  | "route"
+  | "climb"
+  | ThemeFamily;
 
 /** The base's kinds (« le socle »), the notebook's; the others: a zone's themes */
 export const BASE_KINDS: readonly ChallengeKind[] = ["trial", "drift", "jump"];
@@ -282,6 +293,11 @@ const CHALLENGE_LENT: Partial<Record<CarnetRegionId, readonly string[]>> = {
 };
 const CHALLENGE_LEFT_OUT: Partial<Record<CarnetRegionId, readonly string[]>> = {
   bambou: ["bambouseraie"],
+  // (les lieux à grimper, venus après : les défis des zones gardent leurs lieux)
+  montagne: ["ermitage-cimes"],
+  sakura: ["jardin-suspendu"],
+  toundra: ["grotte-bleue"],
+  desert: ["corniche-pilotes"],
 };
 
 /** A region's places its challenges may start from (by id) */
@@ -426,7 +442,10 @@ function regionChallenges(
       jump,
     });
   }
-  const total = CARNET_PLACES.filter((place) => place.region === region).length;
+  // (les lieux à grimper comptent, mais ne sont jamais exigés : `floor`)
+  const total = CARNET_PLACES.filter(
+    (place) => place.region === region && place.floor === undefined
+  ).length;
   if (total > 0) {
     list.push({
       ...base,
@@ -619,11 +638,37 @@ function routeChallenges(region: CarnetRegionId): Challenge[] {
   );
 }
 
+/** The climbs starting in a zone (progression/climb-run.ts) */
+function climbChallenges(region: CarnetRegionId): Challenge[] {
+  return CLIMB_RUNS.filter((run) => run.region === region).map((run) => ({
+    id: run.id,
+    kind: "climb",
+    region,
+    name: run.name,
+    nameEn: run.nameEn,
+    start: { x: run.start.x, y: run.start.y, name: run.from },
+    rotation: run.start.rotation,
+    finish: { x: run.finish.x, y: run.finish.y, name: run.to },
+    finishRadius: run.finish.half,
+    window: 0,
+    tries: 0,
+    medals: [
+      round(run.time * CLIMB_MEDALS[0]),
+      round(run.time * CLIMB_MEDALS[1]),
+      round(run.time * CLIMB_MEDALS[2]),
+    ],
+    lower: true,
+    legacy: null,
+    trial: run,
+  }));
+}
+
 export const CHALLENGES: readonly Challenge[] = CARNET_REGIONS.flatMap(
   (region) => [
     ...regionChallenges(region.id, region.short, region.name),
     ...themeChallenges(region.id),
     ...routeChallenges(region.id),
+    ...climbChallenges(region.id),
   ]
 );
 
@@ -726,6 +771,7 @@ export function formatValue(
   switch (challenge.kind) {
     case "trial":
     case "route":
+    case "climb":
     case "chase":
     case "escape":
     case "delivery":
@@ -750,6 +796,7 @@ export function timed(challenge: Challenge): boolean {
   return [
     "trial",
     "route",
+    "climb",
     "chase",
     "escape",
     "delivery",

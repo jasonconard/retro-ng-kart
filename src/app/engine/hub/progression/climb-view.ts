@@ -16,9 +16,14 @@ const CHEST_AT = 0.64;
 export const CHEST_REACH = 13;
 const CHEST_SCALE = 0.62;
 
+/** Le coffre dans le repère de sa paroi : `u` à gauche, `d` au-delà du pied */
+const chestPlace = (wall: ClimbWall): readonly [number, number] =>
+  wall.treasure?.at ?? [0, wall.depth * CHEST_AT];
+
 /** Où est le trésor d'une paroi sur la carte */
 export function chestSpot(wall: ClimbWall): { x: number; y: number } {
-  return wallSpot(wall, 0, wall.depth * CHEST_AT);
+  const [u, d] = chestPlace(wall);
+  return wallSpot(wall, u, d);
 }
 
 interface Shown {
@@ -66,7 +71,8 @@ export class ClimbView {
       let lid: Mesh | null = null;
       if (wall.treasure) {
         const chest = new Group();
-        chest.position.set(0, wall.depth * CHEST_AT, wall.height);
+        const [u, d] = chestPlace(wall);
+        chest.position.set(-u, d, wall.height);
         chest.rotation.z = Math.PI / 2;
         chest.scale.setScalar(CHEST_SCALE);
         lid = new Mesh(cover, this.rock);
@@ -82,8 +88,10 @@ export class ClimbView {
 
   render(dt: number, cameraX: number, cameraY: number) {
     for (const { wall, near, far, lid } of this.shown) {
-      const away = Math.hypot(cameraX - wall.x, cameraY - wall.y);
-      near.visible = away < this.reach - wall.rock;
+      // (celle d'un lieu : avec lui, de près comme de loin)
+      const { x, y } = wall.hold ?? wall;
+      const reach = wall.hold?.reach ?? wall.rock;
+      near.visible = Math.hypot(cameraX - x, cameraY - y) < this.reach - reach;
       far.visible = !near.visible;
       if (lid && near.visible) {
         const open = this.found(wall.id) ? 1.9 : 0;

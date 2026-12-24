@@ -62,6 +62,35 @@ export const PLACE_VIEWS: Record<string, PlaceViewTune> = {
   "ilot-galion": { radius: 140, lift: 25, side: "w", rise: 0.3 },
   "ilot-phare": { radius: 125, lift: 65, side: "s", rise: 0.22 },
   "ilot-atoll": { radius: 190, lift: 14, side: "s", rise: 0.42 },
+  // (les lieux à grimper : leur dessus, pas le relief dessous ; climb-sites.ts)
+  "ermitage-cimes": {
+    radius: 85,
+    lift: 22,
+    side: "s",
+    rise: 0.25,
+    points: { 0: { x: 17_864, y: 7170, z: 905 } },
+  },
+  "jardin-suspendu": {
+    radius: 85,
+    lift: 16,
+    side: "e",
+    rise: 0.4,
+    points: { 0: { x: 4028, y: 7112, z: 172 } },
+  },
+  "grotte-bleue": {
+    radius: 85,
+    lift: 20,
+    side: "n",
+    rise: 0.25,
+    points: { 0: { x: 14_388, y: 4820, z: 358 } },
+  },
+  "corniche-pilotes": {
+    radius: 95,
+    lift: 26,
+    side: "n",
+    rise: 0.15,
+    points: { 0: { x: 21_886, y: 14_970, z: 202 } },
+  },
   colosses: { radius: 95, lift: 60 },
   // (its race's pad, south: the ship itself aimed at)
   "vaisseau-alien": {

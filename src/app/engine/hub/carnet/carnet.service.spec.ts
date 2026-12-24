@@ -50,11 +50,11 @@ describe("Carnet de l'île", () => {
     vi.useRealTimers();
   });
 
-  it("has 93 places in 13 regions and 48 species (and two curiosities)", () => {
-    expect(carnet.placesTotal).toBe(93);
+  it("has 97 places in 13 regions and 48 species (and two curiosities)", () => {
+    expect(carnet.placesTotal).toBe(97);
     expect(Object.keys(carnet.regionCounts()).length).toBe(13);
     expect(carnet.speciesTotal).toBe(48);
-    expect(new Set(CARNET_PLACES.map((p) => p.id)).size).toBe(93);
+    expect(new Set(CARNET_PLACES.map((p) => p.id)).size).toBe(97);
   });
 
   describe("places", () => {
@@ -70,7 +70,7 @@ describe("Carnet de l'île", () => {
       expect(record.clock).toBe("09:00");
       expect(record.weather).toBe("Beau temps");
       expect(carnet.placesFound()).toBe(1);
-      expect(carnet.regionCounts().sakura).toEqual({ found: 1, total: 6 });
+      expect(carnet.regionCounts().sakura).toEqual({ found: 1, total: 7 });
     });
 
     it("tells it once in the pile, the newest above, 4 s each", () => {
@@ -85,7 +85,7 @@ describe("Carnet de l'île", () => {
         "Village du hub",
       ]);
       expect(carnet.toast()?.name).toBe("Circuit Tina");
-      expect(carnet.toast()?.count).toBe("2 / 93");
+      expect(carnet.toast()?.count).toBe("2 / 97");
       expect(PLACE_TOAST_TIME).toBe(NOTICE_TIME);
       vi.advanceTimersByTime(PLACE_TOAST_TIME);
       expect(carnet.toast()).toBeNull();
@@ -117,13 +117,22 @@ describe("Carnet de l'île", () => {
     });
   });
 
+  it("finds a place on top of its cliff from up there only", () => {
+    const top = place("jardin-suspendu");
+    const { x, y } = top.points[0];
+    carnet.observe(x, y, MOMENT, [], 60);
+    expect(carnet.placesFound()).toBe(0);
+    carnet.observe(x, y, MOMENT, [], 172);
+    expect(carnet.places()["jardin-suspendu"]).toBeDefined();
+  });
+
   describe("a zone's progress", () => {
     it("counts its places and its animals apart", () => {
       const temple = place("temple-sakura").points[0];
       carnet.observe(temple.x, temple.y, MOMENT);
       const zone = carnet.toast()?.zone;
       expect(zone?.name).toBe("Collines sakura");
-      expect(zone?.places).toEqual({ found: 1, total: 6 });
+      expect(zone?.places).toEqual({ found: 1, total: 7 });
       expect(zone?.animals.found).toBe(0);
       expect(zone?.fresh).toBe("places");
       expect(zone?.complete).toBe(false);
