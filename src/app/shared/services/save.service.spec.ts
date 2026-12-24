@@ -71,10 +71,15 @@ describe("SaveService (Options › Données)", () => {
     const ability = ABILITIES[0].id;
     const file = {
       ...saves.snapshot(),
+      challenges: {
+        ...TestBed.inject(ChallengeService).snapshot(),
+        best: { "trial-ville": 30 },
+      },
       prelude: finishedPrelude(),
       school: { version: 1, grants: { shuriken: 3 } },
       bosses: { beaten: [boss], best: { [boss]: 61_000 }, announced: [boss] },
-      ghosts: { "trial-ville": "abc" },
+      // (le second : son record remis à zéro, le fantôme part avec)
+      ghosts: { "trial-ville": "abc", "trial-nord": "abc" },
       abilities: [ability, "inconnue"],
       islets: ["coffre", "inconnu"],
     };
@@ -91,6 +96,7 @@ describe("SaveService (Options › Données)", () => {
     expect(school.missile).toBe(1);
     expect(TestBed.inject(BossService).beaten()).toEqual([boss]);
     expect(TestBed.inject(ChallengeService).hasGhost("trial-ville")).toBe(true);
+    expect(TestBed.inject(ChallengeService).hasGhost("trial-nord")).toBe(false);
     expect(TestBed.inject(AbilityService).owned()).toEqual([ability]);
     expect(TestBed.inject(IsletService).found()).toEqual(["coffre"]);
     saves.reset("challenges");
