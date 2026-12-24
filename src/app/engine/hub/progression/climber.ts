@@ -20,6 +20,7 @@ import type { Racer } from "../../models/racer";
  */
 
 export type ClimbLook = "glace" | "roche" | "lierre";
+export type ClimbStone = "neige" | "ocre";
 
 export interface ClimbWall {
   id: string;
@@ -35,8 +36,15 @@ export interface ClimbWall {
   rock: number;
   depth: number;
   look: ClimbLook;
-  /** Ce qu'on trouve en haut, une fois (climb.service.ts) */
-  treasure?: { coins: number; name: string };
+  /** Sa pierre, si ce n'est pas celle de sa bande (climb-models.ts) */
+  stone?: ClimbStone;
+  /**
+   * Ce qu'on trouve en haut, une fois (climb.service.ts) ; `at` : où, `u` et `d` depuis
+   * le milieu de son pied (absent : au milieu de son rocher)
+   */
+  treasure?: { coins: number; name: string; at?: readonly [number, number] };
+  /** Le lieu dont elle fait partie (son milieu, son étendue) : dessinés ensemble */
+  hold?: { x: number; y: number; reach: number };
 }
 
 /** Le kart, sur la carte, se tient à cette distance du pied */
@@ -126,15 +134,70 @@ export function wallSpot(wall: ClimbWall, u: number, d: number) {
   return { x: wall.x + lx * u + fx * d, y: wall.y + ly * u + fy * d };
 }
 
-/** Un rocher dont le dessus se conduit : une boîte (celle d'une paroi) ou un disque */
+/**
+ * Un rocher dont le dessus se conduit : une boîte (celle d'une paroi), un disque, ou une
+ * masse (un contour convexe : les replats et les murs d'un lieu, climb-sites.ts)
+ */
 export type Crag =
   | { kind: "wall"; wall: ClimbWall }
+  | {
+      kind: "mass";
+      points: readonly (readonly [number, number])[];
+      top: number;
+    }
   | { kind: "round"; x: number; y: number; r: number; top: number };
+
+/** Dans un contour convexe (tourné dans un sens ou dans l'autre) */
+function insideMass(
+  points: readonly (readonly [number, number])[],
+  x: number,
+  y: number
+): boolean {
+  let side = 0;
+  for (let k = 0; k < points.length; k++) {
+    const [ax, ay] = points[k];
+    const [bx, by] = points[(k + 1) % points.length];
+    const turn = (bx - ax) * (y - ay) - (by - ay) * (x - ax);
+    if (turn !== 0) {
+      if (side * turn < 0) {
+        return false;
+      }
+      side = turn;
+    }
+  }
+  return true;
+}
+
+/** Le milieu d'un rocher et le rayon qui le contient tout entier */
+function cragCircle(crag: Crag): { x: number; y: number; reach: number } {
+  switch (crag.kind) {
+    case "round": {
+      return { x: crag.x, y: crag.y, reach: crag.r };
+    }
+    case "wall": {
+      const { wall } = crag;
+      const reach = Math.hypot(wall.depth, wall.rock / 2);
+      return { x: wall.x, y: wall.y, reach };
+    }
+    case "mass": {
+      const { points } = crag;
+      const x = points.reduce((sum, p) => sum + p[0], 0) / points.length;
+      const y = points.reduce((sum, p) => sum + p[1], 0) / points.length;
+      const reach = Math.max(
+        ...points.map((p) => Math.hypot(p[0] - x, p[1] - y))
+      );
+      return { x, y, reach };
+    }
+  }
+}
 
 /** Le dessus d'un rocher en (x, y), NaN à côté */
 export function cragAt(crag: Crag, x: number, y: number): number {
   if (crag.kind === "round") {
     return Math.hypot(x - crag.x, y - crag.y) <= crag.r ? crag.top : Number.NaN;
+  }
+  if (crag.kind === "mass") {
+    return insideMass(crag.points, x, y) ? crag.top : Number.NaN;
   }
   const { wall } = crag;
   const { d, u } = wallPoint(wall, x, y);
@@ -151,16 +214,9 @@ export class CragGround {
   /** Les rochers d'un lieu (`key`) posés, remplacés, ou ôtés (vide) */
   set(key: string, crags: readonly Crag[]) {
     this.groups.set(key, crags);
-    this.all = [...this.groups.values()].flat().map((crag) =>
-      crag.kind === "round"
-        ? { crag, x: crag.x, y: crag.y, reach: crag.r }
-        : {
-            crag,
-            x: crag.wall.x,
-            y: crag.wall.y,
-            reach: Math.hypot(crag.wall.depth, crag.wall.rock / 2),
-          }
-    );
+    this.all = [...this.groups.values()]
+      .flat()
+      .map((crag) => ({ crag, ...cragCircle(crag) }));
   }
 
   at(x: number, y: number): number {

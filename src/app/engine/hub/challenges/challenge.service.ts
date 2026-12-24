@@ -702,6 +702,10 @@ export class ChallengeService {
     if (exam) {
       return examLocked(exam.weapon, exam.level, this.permits());
     }
+    // (une ascension : les pneus à griffes gagnés ; pas prêtés, rien en haut n'est donné)
+    if (challenge.kind === "climb" && !this.hub.canClimb()) {
+      return "ch.locked.climb";
+    }
     return closedReason(challenge, this.clock.hour());
   }
 
@@ -974,6 +978,7 @@ export class ChallengeService {
     switch (challenge.kind) {
       case "trial":
       case "route":
+      case "climb":
         this.tickTrial(
           run,
           challenge,

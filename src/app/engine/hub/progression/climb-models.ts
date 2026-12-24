@@ -1,6 +1,6 @@
 import { BufferGeometry, MeshBasicMaterial } from "three";
 import { LowPolyBuilder, Vec } from "../../world/lowpoly";
-import { ClimbLook, ClimbWall } from "./climber";
+import { ClimbLook, ClimbStone, ClimbWall } from "./climber";
 
 /**
  * Le rocher d'une paroi marquée (climber.ts), dans son repère : x vers la droite de qui
@@ -41,13 +41,31 @@ const PALETTES: Readonly<Record<ClimbLook, Palette>> = {
   },
 };
 
+/** Une pierre à part : celle des hautes cimes enneigées, celle des canyons */
+export const STONES: Readonly<
+  Record<ClimbStone, Pick<Palette, "rock" | "top">>
+> = {
+  neige: {
+    rock: ["#7d7f8c", "#70727f", "#8a8c99", "#656775"],
+    top: ["#eef4fa", "#e2ebf4", "#f7fafd"],
+  },
+  ocre: {
+    rock: ["#b5674a", "#a4573d", "#c47a55", "#934a35"],
+    top: ["#d89a6c", "#cc8b5e", "#e2a97b"],
+  },
+};
+
+/** La pierre d'une paroi et de son rocher */
+export const stoneOf = (look: ClimbLook, stone?: ClimbStone) =>
+  stone ? STONES[stone] : PALETTES[look];
+
 /** Un hasard toujours le même : -1..1 */
 export function jitter(a: number, b: number, seed: number): number {
   const s = Math.sin(a * 127.1 + b * 311.7 + seed * 74.7) * 43_758.5453;
   return (s - Math.floor(s)) * 2 - 1;
 }
 
-const pick = (list: readonly string[], k: number) =>
+export const pick = (list: readonly string[], k: number) =>
   list[Math.abs(Math.floor(k)) % list.length];
 
 export function lowPoly(
@@ -62,7 +80,7 @@ export function lowPoly(
   return mesh.geometry;
 }
 
-const quad = (
+export const quad = (
   b: LowPolyBuilder,
   p: readonly [Vec, Vec, Vec, Vec],
   color: string,
@@ -111,7 +129,7 @@ function post(b: LowPolyBuilder, x: number, z: number, side: number) {
 
 export function wallRock(wall: ClimbWall, seed: number): BufferGeometry {
   const { rock, depth, height, width, look } = wall;
-  const colors = PALETTES[look];
+  const colors = { ...PALETTES[look], ...stoneOf(look, wall.stone) };
   const half = rock / 2;
   const band = width / 2;
   // (le tour du rocher, vu de dessus : la face d'abord, puis les flancs et le dos)

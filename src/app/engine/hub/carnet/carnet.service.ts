@@ -357,15 +357,19 @@ export class CarnetService {
 
   /**
    * The kart at (x, y) (map px), the animals near it: what is new written down and
-   * told. Called by the hub 4 times a second while it drives.
+   * told. Called by the hub 4 times a second while it drives (`h`: the kart's height).
    */
   observe(
     x: number,
     y: number,
     moment: CarnetMoment,
-    animals: readonly FaunaSighting[] = []
+    animals: readonly FaunaSighting[] = [],
+    h = Infinity
   ) {
-    const hits = this.grid.near(x, y);
+    // (un lieu en haut de sa falaise : pas depuis son pied)
+    const hits = this.grid
+      .near(x, y)
+      .filter((hit) => h >= (CARNET_PLACES[hit.place].floor ?? -Infinity));
     if (hits.length === 0 && animals.length === 0) {
       return;
     }

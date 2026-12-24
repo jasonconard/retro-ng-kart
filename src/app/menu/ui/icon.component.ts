@@ -132,6 +132,7 @@ import {
   LucideHeartCrack,
   LucideShrink,
   LucideSiren,
+  LucideMountainSnow,
   LucideX,
 } from "@lucide/angular";
 
@@ -201,6 +202,7 @@ const ICONS: Record<string, LucideIcon> = {
   gauge: LucideGauge,
   cpu: LucideCpu,
   mountain: LucideMountain,
+  "mountain-snow": LucideMountainSnow,
   brush: LucideBrush,
   sparkles: LucideSparkles,
   "scroll-text": LucideScrollText,

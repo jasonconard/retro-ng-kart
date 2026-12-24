@@ -418,6 +418,8 @@ import { KartClimb } from "./progression/kart-climb";
 import { ClimbView } from "./progression/climb-view";
 import { ClimbService } from "./progression/climb.service";
 import { CLIMB_WALLS } from "./progression/climb-places";
+import { climbNpcs } from "./progression/climb-folk";
+import { CLIMB_SITES, onMap, wayOf } from "./progression/climb-sites";
 import { ClimbEvent, wallSpot } from "./progression/climber";
 import type { ChallengeMarks } from "./challenges/challenge.service";
 import {
@@ -3444,7 +3446,11 @@ export class HubService implements HubDebugHost {
    * turned toward it (hubDebug.npc("brumaire")); its ids when unknown
    */
   async debugNpc(id: string): Promise<string> {
-    const npcs = [...(this.island?.info.npcs ?? []), ...isletNpcs()];
+    const npcs = [
+      ...(this.island?.info.npcs ?? []),
+      ...isletNpcs(),
+      ...climbNpcs(),
+    ];
     const npc = npcs.find((one) => one.id === id);
     if (!npc || !this.player) {
       return `PNJ inconnu : ${npcs.map((one) => one.id).join(", ")}`;
@@ -3703,6 +3709,31 @@ export class HubService implements HubDebugHost {
     }
   );
 
+  /** `hubDebug.cimes("ermitage")` : au pied d'un lieu à grimper ; `true` : en haut */
+  private readonly installSites = addHubDebug(
+    "cimes",
+    async (id?: string, top = false) => {
+      const site = CLIMB_SITES.find((one) => one.id === id);
+      if (!site) {
+        return `lieux à grimper : ${CLIMB_SITES.map((one) => one.id).join(", ")} ; en haut : hubDebug.cimes("ermitage", true)`;
+      }
+      this.debugClimb = true;
+      const { x, y, z, turn } = top
+        ? site.summit
+        : { x: 0, y: -88, z: 0, turn: 0 };
+      const at = onMap(site, x, y);
+      const done = await this.placeApart(
+        at.x,
+        at.y,
+        site.base + z,
+        wayOf(site, turn)
+      );
+      return done
+        ? `${site.id} (${Math.round(at.x)}, ${Math.round(at.y)}), griffes prêtées`
+        : "Pas possible ici (une course en cours ?)";
+    }
+  );
+
   /**
    * The kart may climb: the ability won, in a free ride (not in a challenge: no short
    * cut, the records kept fair), or lent by the race's course, the boss's fight
@@ -3713,9 +3744,15 @@ export class HubService implements HubDebugHost {
     }
     return (
       !this.race &&
-      this.challengeMarks === null &&
-      (this.debugClimb || this.abilities.has("grimpeur"))
+      (this.challengeMarks === null ||
+        this.challengeMarks.challenge.kind === "climb") &&
+      this.canClimb()
     );
+  }
+
+  /** The claw tyres won, or tried from the console (a climb's challenge opens) */
+  canClimb(): boolean {
+    return this.debugClimb || this.abilities.has("grimpeur");
   }
 
   /** The player's kart on a marked wall this tick: driven by its claws only */
@@ -4939,7 +4976,8 @@ export class HubService implements HubDebugHost {
           x,
           y,
           { clock: formatHour(this.clock.hour()), weather: this.weatherName() },
-          animals
+          animals,
+          player.h
         );
       }
     }
@@ -5196,7 +5234,9 @@ export class HubService implements HubDebugHost {
           ...themeNpcs(),
           ...schoolNpcs(),
           ...villageNpcs(),
-          ...(island.info.id === "island1" ? isletNpcs() : []),
+          ...(island.info.id === "island1"
+            ? [...isletNpcs(), ...climbNpcs()]
+            : []),
         ],
         (npc) => this.prelude?.lines(npc.id) ?? null
       );
@@ -5212,7 +5252,9 @@ export class HubService implements HubDebugHost {
     const hidden =
       !slot || !!this.race || this.paused || this.view() === "cinema";
     const groundAt =
-      deep?.heightAt ?? ((gx: number, gy: number) => island.heightAt(gx, gy));
+      deep?.heightAt ??
+      ((gx: number, gy: number) =>
+        this.kartClimb.groundOver(gx, gy, island.heightAt(gx, gy)));
     let placed = false;
     const shown = talker.update(x, y, hidden, (npc) => {
       const head = this.talkHead.set(
@@ -5362,7 +5404,7 @@ export class HubService implements HubDebugHost {
     );
     if (this.camera) {
       this.aerieView?.render(this.camera.position.x, -this.camera.position.y);
-      this.kartClimb.view?.render(
+      this.kartClimb.render(
         Math.min(0.1, delta / 1000),
         this.camera.position.x,
         -this.camera.position.y

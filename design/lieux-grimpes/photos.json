@@ -1,0 +1,4 @@
+[{"site":"ermitage","eye":[-70,345,612],"look":[14,520,582],"out":"ermitage-cimes.png","res":[1280,720],"fov":68},
+{"site":"jardin","eye":[60,-40,168],"look":[-22,140,132],"out":"jardin-suspendu.png","res":[1280,720],"fov":62},
+{"site":"grotte","eye":[-30,-40,170],"look":[6,130,144],"out":"grotte-bleue.png","res":[1280,720],"fov":58},
+{"site":"fresques","eye":[-60,-60,142],"look":[-28,84,132],"out":"corniche-pilotes.png","res":[1280,720],"fov":72}]

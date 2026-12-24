@@ -289,6 +289,10 @@ export const FR = {
   "ch.kind.route": "Itinéraire",
   "ch.desc.route":
     "Rejoins {to} par les routes et les sentiers, le plus vite possible : suis les flèches au sol et passe les {gates} portes.",
+  "ch.kind.climb": "Ascension",
+  "ch.desc.climb":
+    "Grimpe les parois marquées jusqu'à {to} en passant les {gates} portes, le plus vite possible. Si tu tombes, remonte : le temps continue.",
+  "ch.locked.climb": "Il faut les pneus à griffes",
   "ch.kind.duel": "Duel",
   "ch.kind.chase": "Poursuite",
   "ch.kind.escape": "Fuite",

@@ -1,4 +1,5 @@
 import type { ClimbWall } from "./climber";
+import { CLIMB_SITES, siteWalls } from "./climb-sites";
 
 /**
  * Où l'on grimpe sur la grande île : les parois marquées et leurs trésors. De simples
@@ -14,6 +15,9 @@ import type { ClimbWall } from "./climber";
  * murs. Devant le pied : 40 px à peu près plats, sans arbre ni route. Du dessus on peut
  * toujours redescendre (par la paroi, ou en sautant : on retombe sans dommage) : ne pas
  * coller deux rochers à moins de 30 px l'un de l'autre, ni au bord de la lave.
+ *
+ * Les lieux entiers qu'on n'atteint qu'en grimpant (plusieurs replats, un abri, des
+ * habitants) sont dans climb-sites.ts : leurs parois s'ajoutent ici.
  */
 export const CLIMB_WALLS: readonly ClimbWall[] = [
   // (sous la tour de guet des Cimes, au bord du sentier : la première)
@@ -30,4 +34,5 @@ export const CLIMB_WALLS: readonly ClimbWall[] = [
     look: "glace",
     treasure: { coins: 80, name: "Le nid tombé" },
   },
+  ...CLIMB_SITES.flatMap(siteWalls),
 ];

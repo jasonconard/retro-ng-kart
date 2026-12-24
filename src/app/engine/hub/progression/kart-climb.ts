@@ -2,6 +2,8 @@ import { Object3D, PerspectiveCamera, Scene, Vector3 } from "three";
 import type { Actions } from "../../ai/ai-driver";
 import { MoveAction, Racer } from "../../models/racer";
 import { CLIMB_WALLS } from "./climb-places";
+import { CLIMB_SITES, siteCrags } from "./climb-sites";
+import { ClimbSitesView } from "./climb-sites-view";
 import { ClimbRig, layOnWall } from "./climb-rig";
 import { ClimbView } from "./climb-view";
 import {
@@ -20,6 +22,7 @@ const CLAWS_TIME = 220;
 /** La clé des rochers de l'île dans `crags` ; celle d'une arène de boss */
 const ISLAND = "island";
 const ARENA = "arena";
+const SITES = "sites";
 
 const wallCrags = (walls: readonly ClimbWall[]): Crag[] =>
   walls.map((wall) => ({ kind: "wall", wall }));
@@ -34,6 +37,7 @@ export class KartClimb {
   readonly climber: Climber;
   readonly rig = new ClimbRig();
   view: ClimbView | null = null;
+  private sites: ClimbSitesView | null = null;
   /** Ses griffes sorties (0..1), pour le dessin */
   claws = 0;
   private walls: readonly ClimbWall[];
@@ -44,6 +48,7 @@ export class KartClimb {
     this.walls = island;
     this.climber = new Climber(this.walls);
     this.crags.set(ISLAND, wallCrags(island));
+    this.crags.set(SITES, CLIMB_SITES.flatMap(siteCrags));
   }
 
   get on(): boolean {
@@ -70,6 +75,20 @@ export class KartClimb {
       this.climber.walls,
       found
     );
+    this.sites?.dispose();
+    this.sites = new ClimbSitesView(scene, farScene, reach);
+  }
+
+  /** Une image : les parois et les lieux, de près ou de loin de la caméra */
+  render(dt: number, cameraX: number, cameraY: number) {
+    this.view?.render(dt, cameraX, cameraY);
+    this.sites?.render(dt, cameraX, cameraY);
+  }
+
+  /** Le sol là où les rochers le recouvrent : `under`, le relief, ailleurs */
+  groundOver(x: number, y: number, under: number): number {
+    const top = this.crags.at(x, y);
+    return Number.isNaN(top) ? under : top;
   }
 
   /**
@@ -193,5 +212,7 @@ export class KartClimb {
   dispose() {
     this.view?.dispose();
     this.view = null;
+    this.sites?.dispose();
+    this.sites = null;
   }
 }

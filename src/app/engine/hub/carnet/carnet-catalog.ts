@@ -102,6 +102,8 @@ export interface CarnetPlace {
   radius: number;
   /** Its points are stamps to collect (all shown on its page) */
   stamps?: boolean;
+  /** Found from this height up only (px: a place on top of its cliff) */
+  floor?: number;
 }
 
 /** Small, medium, large places' radius (map px) */
@@ -1179,6 +1181,52 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
       "Un anneau de sable, un lagon, et des champignons qui te renvoient au ciel. Du plus grand, au milieu, on voit toute l'île.",
     points: [p(20_560, 21_900)],
     radius: M,
+  },
+  // (les lieux qu'on n'atteint qu'en grimpant, les pneus à griffes : trouvés une fois en
+  // haut ; progression/climb-sites.ts)
+  {
+    id: "ermitage-cimes",
+    name: "Ermitage des Cimes",
+    region: "montagne",
+    biome: "rock",
+    description:
+      "Quatre parois, trois replats, et tout en haut un refuge aux fenêtres allumées. Les moines y ont fait vœu de silence. Presque tous.",
+    points: [p(17_864, 7214)],
+    radius: S,
+    floor: 880,
+  },
+  {
+    id: "jardin-suspendu",
+    name: "Le jardin suspendu",
+    region: "sakura",
+    biome: "sakura",
+    description:
+      "Derrière la falaise de lierre, un cerisier, une mare et deux escargots. Mamie Liseron y cultive surtout la tranquillité.",
+    points: [p(4028, 7112)],
+    radius: S,
+    floor: 160,
+  },
+  {
+    id: "grotte-bleue",
+    name: "La Grotte Bleue",
+    region: "toundra",
+    biome: "tundra",
+    description:
+      "Une voûte de glace en haut d'une paroi gelée. Au fond, un trésor congelé et un marchand de glaces qui attend l'été.",
+    points: [p(14_388, 4850)],
+    radius: S,
+    floor: 345,
+  },
+  {
+    id: "corniche-pilotes",
+    name: "Corniche des Premiers Pilotes",
+    region: "desert",
+    biome: "redcanyon",
+    description:
+      "Des fresques vieilles de dix mille ans : un chasseur, un bison, et le bison au volant. Le professeur Ocre a une théorie, mais il n'ose pas la publier.",
+    points: [p(21_876, 14_950)],
+    radius: S,
+    floor: 190,
   },
 ];
 
