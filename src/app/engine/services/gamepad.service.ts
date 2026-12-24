@@ -35,6 +35,11 @@ const BUTTON_COUNT = 17;
 export const STICK_DEAD_ZONE = 0.25;
 /** The left stick steers past this, once the dead zone taken out (0..1) */
 export const STEER_THRESHOLD = 0.35;
+/** Steering a kart: the left stick turns it from this far (0..1), whole from there */
+const STEER_FROM = 0.12;
+const STEER_FULL = 0.95;
+/** ...gently near its centre: the turn grows faster and faster toward its rim */
+const STEER_CURVE = 1.5;
 /** A trigger pressed past this (0..1) */
 export const TRIGGER_THRESHOLD = 0.2;
 /** Menus: a held direction repeats after this (ms), then every REPEAT_EVERY */
@@ -89,6 +94,20 @@ export function applyDeadZone(
   }
   const scaled = Math.min(1, (length - deadZone) / (1 - deadZone));
   return { x: (x / length) * scaled, y: (y / length) * scaled };
+}
+
+/** 0..1, a stick pushed that far past its rest: how much it turns the kart (0..1) */
+export function steerCurve(push: number): number {
+  return Math.min(1, Math.max(0, push)) ** STEER_CURVE;
+}
+
+/** The left stick's steering (-1 left … 1 right) from its axis, 0 at rest */
+export function stickSteer(x: number): number {
+  if (!Number.isFinite(x)) {
+    return 0;
+  }
+  const push = (Math.abs(x) - STEER_FROM) / (STEER_FULL - STEER_FROM);
+  return push <= 0 ? 0 : Math.sign(x) * steerCurve(push);
 }
 
 /** An axis' value as a trigger's (0..1): a resting -1 (some pads) read as 0 */
@@ -240,6 +259,8 @@ export class GamepadService {
   held: Partial<Record<ControlsKey, boolean>> = {};
   /** The right stick, driving (dead zone taken out, -1..1, y down): the objects' aim */
   stick = { x: 0, y: 0 };
+  /** The left stick's steering, driving (-1..1; 0: at rest, or the cross steers) */
+  steer = 0;
   /** Plain flags for the game loops (no signal read per tick) */
   isConnected = false;
   isActive = false;
@@ -295,6 +316,7 @@ export class GamepadService {
     if (open) {
       this.overlays.add(name);
       this.held = {};
+      this.steer = 0;
     } else {
       this.overlays.delete(name);
     }
@@ -313,6 +335,7 @@ export class GamepadService {
     if (!pad) {
       this.held = {};
       this.stick = { x: 0, y: 0 };
+      this.steer = 0;
       return;
     }
     const s = readPad(pad, this.settings.value.gamepadSwapAB);
@@ -325,6 +348,10 @@ export class GamepadService {
     const driving = this.driving;
     this.held = driving ? driveKeys(s) : {};
     this.stick = driving ? { x: s.rx, y: s.ry } : { x: 0, y: 0 };
+    this.steer =
+      driving && !s.buttons[PAD.LEFT] && !s.buttons[PAD.RIGHT]
+        ? stickSteer(pad.axes[0] ?? 0)
+        : 0;
 
     for (let i = 0; i < s.buttons.length; i++) {
       if (s.buttons[i] && !this.previous[i]) {

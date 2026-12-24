@@ -1,3 +1,4 @@
+import { type Tilt, easeTilt } from "./kart-tilt";
 import {
   CanvasTexture,
   Color,
@@ -90,6 +91,8 @@ interface RemoteKart {
   /** Where it is drawn now (valid: shown) */
   at: KartSample;
   shown: boolean;
+  /** Its tilt on the ground as shown */
+  tilt: Tilt;
 }
 
 function lookKey(look: KartLook): string {
@@ -199,7 +202,15 @@ export class HubRemoteKarts {
       x: number,
       y: number,
       z: number
-    ) => void
+    ) => void,
+    /** The ground's slope under a kart there (null: level) */
+    private readonly slopeAt?: (
+      x: number,
+      y: number,
+      z: number,
+      rotation: number,
+      flags: number
+    ) => Tilt | null
   ) {
     this.own = new Sprite();
     this.own.visible = false;
@@ -329,6 +340,11 @@ export class HubRemoteKarts {
       } else if (drifted > DRIFT_BLUE_TIME) {
         fire = 1;
       }
+      easeTilt(
+        kart.tilt,
+        this.slopeAt?.(at.x, at.y, at.z, at.rotation, at.flags) ?? null,
+        dt * 1000
+      );
       kart.kart3d.update(
         racer,
         dt,
@@ -348,6 +364,8 @@ export class HubRemoteKarts {
               : 0,
           sail: (at.flags & KART_FLAGS.glide) === 0 ? 0 : 1,
           claws: (at.flags & KART_FLAGS.climb) === 0 ? 0 : 1,
+          pitch: kart.tilt.pitch,
+          roll: kart.tilt.roll,
         }
       );
       // (up a marked wall: laid on it, as the player's own)
@@ -524,6 +542,7 @@ export class HubRemoteKarts {
       shown: false,
       kart3d: new HubKart3d(),
       driftSince: -1,
+      tilt: { pitch: 0, roll: 0 },
     };
     this.paintLabel(kart);
     this.karts.set(player.id, kart);

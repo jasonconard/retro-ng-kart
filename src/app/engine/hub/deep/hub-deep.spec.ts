@@ -1,4 +1,5 @@
 import { Fog, Group, Mesh, PerspectiveCamera, Scene, Vector3 } from "three";
+import { CAMERA_HEIGHT } from "../../kart.constants";
 import { MoveAction } from "../../models/racer";
 import type { Racer } from "../../models/racer";
 import {
@@ -24,7 +25,8 @@ function kart(x: number, y: number): Racer {
     heading: 0,
     angle: 0,
     speed: 0,
-    z: 0,
+    // (la hauteur de sa caméra, comme sur l'île)
+    z: CAMERA_HEIGHT,
     zBeforeJump: 0,
     design: { obj: new Group() },
   } as unknown as Racer;
@@ -124,6 +126,16 @@ describe("l'aller et le retour au grand fond", () => {
     deep.watch(player, true, true);
     player.x -= 200;
     expect(deep.watch(player, true, true)).toBe(true);
+  });
+
+  it("la hauteur de sa caméra gardée : la vue de dos la même en remontant", () => {
+    const { deep, player } = setup();
+    for (let k = 0; k < 300 && !deep.active; k++) {
+      deep.watch(player, true, true);
+    }
+    expect(deep.active).toBe(true);
+    deep.leave();
+    expect(player.z).toBe(CAMERA_HEIGHT);
   });
 
   it("une course ou un voyage pendant qu'il est aspiré : la descente s'arrête là", () => {

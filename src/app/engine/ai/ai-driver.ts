@@ -3,6 +3,7 @@ import {
   DRIFT_MIN_SPEED,
   DRIFT_RED_TIME,
   DRIFT_TURBOS,
+  DriveActions,
   DriftFire,
   JUMP_DURATION,
   MoveAction,
@@ -47,7 +48,7 @@ const LINE_LEVELS = 40;
  */
 const OFFSET_MIN_CLEARANCE = 16;
 
-export type Actions = Partial<Record<MoveAction, boolean>>;
+export type Actions = DriveActions;
 
 /**
  * The speed: over what the road ahead allows (speed-plan.ts) by this share, the AI

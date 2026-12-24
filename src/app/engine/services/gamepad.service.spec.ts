@@ -3,6 +3,7 @@ import {
   GamepadService,
   PAD,
   STICK_DEAD_ZONE,
+  stickSteer,
   applyDeadZone,
   driveKeys,
   menuDirection,
@@ -70,6 +71,18 @@ describe("the pad's reading", () => {
     const half = applyDeadZone(-(STICK_DEAD_ZONE + 1) / 2, 0);
     expect(half.x).toBeCloseTo(-0.5);
     expect(applyDeadZone(NaN, 0)).toEqual({ x: 0, y: 0 });
+  });
+
+  it("steers as far as the stick is pushed, gently near its centre", () => {
+    expect(stickSteer(0.1)).toBe(0);
+    expect(stickSteer(NaN)).toBe(0);
+    expect(stickSteer(1)).toBe(1);
+    expect(stickSteer(-1)).toBe(-1);
+    const turns = [0.2, 0.4, 0.6, 0.8].map((x) => stickSteer(x));
+    expect([...turns].sort((p, q) => p - q)).toEqual(turns);
+    expect(stickSteer(0.5)).toBeGreaterThan(0.15);
+    expect(stickSteer(0.5)).toBeLessThan(0.5);
+    expect(stickSteer(-0.5)).toBeCloseTo(-stickSteer(0.5));
   });
 
   it("maps the standard buttons to the keyboard's driving keys", () => {
@@ -357,6 +370,28 @@ describe("ControlsService with a pad", () => {
     pad.press(PAD.Y);
     controls.gamepad.poll();
     expect(controls.lookingBack).toBe(true);
+  });
+
+  it("the stick steers bit by bit, the cross and the keys all or nothing", () => {
+    const controls = TestBed.inject(ControlsService);
+    connectPad(pad);
+    controls.setRacing(true);
+    pad.axes = [0.5, 0, 0, 0];
+    controls.gamepad.poll();
+    expect(controls.getAction().steer).toBeCloseTo(stickSteer(0.5));
+    controls.inverted = true;
+    expect(controls.getAction().steer).toBeCloseTo(-stickSteer(0.5));
+    controls.inverted = false;
+    pad.axes = [0, 0, 0, 0];
+    pad.press(PAD.LEFT);
+    controls.gamepad.poll();
+    expect(controls.getAction().steer).toBeUndefined();
+    expect(controls.getAction()[MoveAction.turn_left]).toBe(true);
+    pad.press(PAD.LEFT, false);
+    controls.gamepad.poll();
+    controls.setBind(ControlsKey.arrow_right, true);
+    expect(controls.getAction().steer).toBeUndefined();
+    expect(controls.getAction()[MoveAction.turn_right]).toBe(true);
   });
 
   it("a pad played with on a touch screen: no more auto acceleration", () => {

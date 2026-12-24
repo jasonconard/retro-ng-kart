@@ -1,11 +1,11 @@
 import { Injectable, inject, signal } from "@angular/core";
-import { MoveAction } from "../models/racer";
+import { type DriveActions, MoveAction } from "../models/racer";
 import { Subject } from "rxjs";
 import { Stick } from "../models/stick";
 import { ControlsKey, ControlsType } from "../enums/controls";
 import { RotateDirection } from "../models/racer";
 import { SettingsService } from "../../shared/services/settings.service";
-import { GamepadService } from "./gamepad.service";
+import { GamepadService, steerCurve } from "./gamepad.service";
 import { PowerAim } from "../models/power";
 import { AIM_SLIDE_FULL, slideAim, stickAim } from "../world/power-aim";
 /**
@@ -14,6 +14,8 @@ import { AIM_SLIDE_FULL, slideAim, stickAim } from "../world/power-aim";
  */
 const STICK_DEAD_ZONE = 12;
 const DEFAULT_SENSITIVITY = 6;
+/** ...and turns the kart whole that far (px, at the default sensitivity) */
+const STICK_FULL = 44;
 
 @Injectable({
   providedIn: "root",
@@ -49,6 +51,8 @@ export class ControlsService {
   public invertedTimeout: number = -1;
 
   private stickRadius = 60;
+  /** The touch stick's steering (-1 left … 1 right; 0: at rest) */
+  private touchSteer = 0;
 
   public stick: Stick = null;
 
@@ -298,6 +302,7 @@ export class ControlsService {
     const release = (e: TouchEvent) => {
       if (this.stickTouch(e.changedTouches)) {
         this.directionTouches = null;
+        this.touchSteer = 0;
         this.updateStick(null);
         this.down[ControlsKey.arrow_left] = false;
         this.down[ControlsKey.arrow_right] = false;
@@ -334,9 +339,15 @@ export class ControlsService {
         // The stick only steers (the kart goes on its own, the brake has its
         // button): left or right, past a small dead zone
         const dx = finger.clientX - start.x;
-        const deadZone =
-          (STICK_DEAD_ZONE * (11 - this.settings.value.stickSensitivity)) /
+        const scale =
+          (11 - this.settings.value.stickSensitivity) /
           (11 - DEFAULT_SENSITIVITY);
+        const deadZone = STICK_DEAD_ZONE * scale;
+        this.touchSteer =
+          Math.sign(dx) *
+          steerCurve(
+            (Math.abs(dx) - deadZone) / ((STICK_FULL - STICK_DEAD_ZONE) * scale)
+          );
         this.down[ControlsKey.arrow_left] = dx < -deadZone;
         this.down[ControlsKey.arrow_right] = dx > deadZone;
       },
@@ -382,8 +393,20 @@ export class ControlsService {
     return !!(actions[MoveAction.go_forward] || actions[MoveAction.brake_turn]);
   }
 
-  public getAction(): Partial<Record<MoveAction, boolean>> {
-    const actions: Partial<Record<MoveAction, boolean>> = {};
+  /**
+   * The steering of the stick held, the pad's or the screen's (-1 left … 1 right);
+   * undefined: at rest, or the keys and the cross steer, all or nothing
+   */
+  private stickSteering(): number | undefined {
+    const steer = this.gamepad.isActive ? this.gamepad.steer : this.touchSteer;
+    if (steer === 0) {
+      return undefined;
+    }
+    return this.inverted ? -steer : steer;
+  }
+
+  public getAction(): DriveActions {
+    const actions: DriveActions = {};
     let rotation = null;
 
     switch (this.mode) {
@@ -429,6 +452,10 @@ export class ControlsService {
           actions[MoveAction.turn_right] = true;
         } else {
           actions[MoveAction.no_turn] = true;
+        }
+        const steer = this.stickSteering();
+        if (steer !== undefined) {
+          actions.steer = steer;
         }
 
         if (this.isDown(ControlsKey.jump)) {

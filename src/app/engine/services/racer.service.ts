@@ -46,6 +46,7 @@ import {
   GRAVITY,
   MAX_RISE,
   TAKE_OFF_GAP,
+  type DriveActions,
 } from "../models/racer";
 import { normalizeAngle } from "../ai/ai-driver";
 import { Point } from "../models/point";
@@ -198,6 +199,9 @@ export interface FallView {
   z: number;
   visible: boolean;
 }
+
+/** A stick pushed less than this (0..1 of the full turn) starts no drift */
+const DRIFT_STEER = 0.15;
 
 @Injectable({
   providedIn: "root",
@@ -996,9 +1000,37 @@ export class RacerService {
     return ua > 0 && ua < 1 && ub > 0 && ub < 1;
   }
 
-  public rotate(racer: Racer, direction: RotateDirection) {
+  /** Steers it: as far as a stick is pushed, else the keys, all or nothing */
+  public steer(racer: Racer, actions: DriveActions) {
+    const { steer } = actions;
+    if (steer !== undefined) {
+      this.rotate(
+        racer,
+        steer < 0 ? RotateDirection.left : RotateDirection.right,
+        Math.min(1, Math.abs(steer))
+      );
+      return;
+    }
+    if (actions[MoveAction.turn_left]) {
+      this.rotate(racer, RotateDirection.left);
+    }
+    if (actions[MoveAction.turn_right]) {
+      this.rotate(racer, RotateDirection.right);
+    }
+    if (actions[MoveAction.no_turn]) {
+      this.rotate(racer, RotateDirection.front);
+    }
+  }
+
+  /**
+   * Turns it for a tick. `amount` (0..1): a stick pushed so far, the turn between the
+   * wheels straight (a drift's own turn, in one) and the full lock's
+   */
+  public rotate(racer: Racer, direction: RotateDirection, amount = 1) {
     let rotationPerFrame = 0;
-    racer.rotateDirection = direction;
+    // (a stick hardly pushed: straight on, for the drift a hop starts)
+    racer.rotateDirection =
+      amount < DRIFT_STEER ? RotateDirection.front : direction;
     if (direction === RotateDirection.front) {
       if (racer.status === RacerStatus.drifting) {
         rotationPerFrame = this.getRotationPerFrame(racer);
@@ -1034,6 +1066,19 @@ export class RacerService {
     }
     if (direction === RotateDirection.left) {
       rotationPerFrame = -rotationPerFrame;
+    }
+    if (amount < 1) {
+      let straight = 0;
+      if (
+        racer.status === RacerStatus.drifting &&
+        racer.driftDirection !== RotateDirection.front
+      ) {
+        straight = this.getRotationPerFrame(racer);
+        if (racer.driftDirection === RotateDirection.left) {
+          straight = -straight;
+        }
+      }
+      rotationPerFrame = straight + (rotationPerFrame - straight) * amount;
     }
 
     racer.rotation = (racer.rotation - rotationPerFrame + 360) % 360;

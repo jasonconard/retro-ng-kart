@@ -293,7 +293,6 @@ export class HubDeep {
     player.accelerationLevel = 0;
     player.fallStart = -1;
     player.airborne = false;
-    player.z = 0;
     player.sunk = 0;
     this.cameraGround = player.h;
     this.pull = 1;
