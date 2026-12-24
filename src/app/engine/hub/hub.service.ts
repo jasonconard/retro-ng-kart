@@ -465,6 +465,7 @@ import {
 } from "./race/hub-online-volcano";
 import { RemotePlayer } from "../multi/multi-session";
 import { HubRemoteKarts } from "./hub-remote-karts";
+import { type Tilt, easeTilt, flightPitch, groundTilt } from "./kart-tilt";
 import { KartBuffer, KartSample } from "../multi/kart-buffer";
 import {
   HubRace,
@@ -739,8 +740,11 @@ const WADE_SINK_SMOOTHING = 120;
 const SEA_DROP_SMOOTHING = 80;
 /** ...the waves calmed around it (hub-water.ts WAVE_CALM) this fast (ms) */
 const SEA_CALM_SMOOTHING = 400;
-/** The kart's tilt on the waves (ms), the camera's rise and fall with them (ms) */
-const WAVE_TILT_SMOOTHING = 110;
+/** px: another player's kart this close to the ground is on it */
+const REMOTE_ON_GROUND = 3;
+/** A kart not tilted */
+const LEVEL: Tilt = { pitch: 0, roll: 0 };
+/** The camera's rise and fall with the waves (ms) */
 const WAVE_CAMERA_SMOOTHING = 380;
 /** A site's name shows within this distance (map px) */
 export const SITE_RANGE = 420;
@@ -3651,10 +3655,7 @@ export class HubService implements HubDebugHost {
   }
 
   /** The player's keys on the kart (as in the races) */
-  private applyActions(
-    racer: Racer,
-    actions: Partial<Record<MoveAction, boolean>>
-  ) {
+  private applyActions(racer: Racer, actions: Actions) {
     const rs = this.racerService;
     // (where two tunnels cross, one over the other: this kart's floor)
     this.terrain?.attend(racer.h);
@@ -3675,15 +3676,7 @@ export class HubService implements HubDebugHost {
       rs.move(racer, MoveAction.no_move);
       rs.cancelDrift(racer);
     }
-    if (actions[MoveAction.turn_left]) {
-      rs.rotate(racer, RotateDirection.left);
-    }
-    if (actions[MoveAction.turn_right]) {
-      rs.rotate(racer, RotateDirection.right);
-    }
-    if (actions[MoveAction.no_turn]) {
-      rs.rotate(racer, RotateDirection.front);
-    }
+    rs.steer(racer, actions);
     const jumpPressed = !!actions[MoveAction.jump] && !racer.jumpHeld;
     racer.jumpHeld = !!actions[MoveAction.jump];
     if (actions[MoveAction.jump]) {
@@ -4451,18 +4444,22 @@ export class HubService implements HubDebugHost {
     return flood > z - 3 ? flood + 0.6 : this.rideSea(x, -y, z);
   };
 
-  /** The kart's tilt on the waves as shown (rad): nose up, its left side up */
-  private wavePitch = 0;
-  private waveRoll = 0;
+  /** The kart's tilt on the ground and the waves as shown */
+  private readonly tilt: Tilt = { pitch: 0, roll: 0 };
+  /** The same, the other karts of a race */
+  private readonly raceTilts = new WeakMap<Racer, Tilt>();
 
   /**
-   * On the waves: tilted along their slope; in the air off a crest, its nose along its
-   * flight. Smoothed; level on land
+   * On the waves and on the ground: tilted along their slope; in the air, its nose
+   * along its flight. Smoothed; level where something else lays it (a wall climbed,
+   * the dragon's rails, its sail)
    */
-  private tiltOnWaves(
+  private tiltPlayer(
     player: Racer,
     x: number,
     y: number,
+    ground: number,
+    rotation: number,
     atSea: boolean,
     delta: number
   ) {
@@ -4489,10 +4486,32 @@ export class HubService implements HubDebugHost {
         pitch = waveTilt((at(4, 0) - at(-4, 0)) / 8);
         roll = waveTilt((at(0, 3) - at(0, -3)) / 6);
       }
+    } else if (
+      !atSea &&
+      !this.dragonView &&
+      !this.kartClimb.on &&
+      player.glideVz === null &&
+      !this.features?.flying(player)
+    ) {
+      ({ pitch, roll } = this.landTilt(player, x, y, ground, rotation));
     }
-    const k = 1 - Math.exp(-delta / WAVE_TILT_SMOOTHING);
-    this.wavePitch += (pitch - this.wavePitch) * k;
-    this.waveRoll += (roll - this.waveRoll) * k;
+    easeTilt(this.tilt, { pitch, roll }, delta);
+  }
+
+  /** A kart's tilt on land, `ground` its height: the slope's, its flight's in the air */
+  private landTilt(
+    racer: Racer,
+    x: number,
+    y: number,
+    ground: number,
+    rotation: number
+  ): Tilt {
+    if (this.features?.antiGravity()?.onWall(x, y, ground)) {
+      return LEVEL;
+    }
+    return racer.airborne
+      ? { pitch: flightPitch(racer.vz, racer.speed), roll: 0 }
+      : groundTilt(this.terrain, x, y, ground, rotation);
   }
 
   /** Out at sea near the map's edge: the current brings the kart back to the island */
@@ -4809,13 +4828,12 @@ export class HubService implements HubDebugHost {
   }
 
   /** The kart's view on its sprite sheet: leaning, drifting, a trick */
-  private defineDriverPic(
-    actions: Partial<Record<MoveAction, boolean>>,
-    now: number
-  ) {
+  private defineDriverPic(actions: Actions, now: number) {
     const player = this.player;
     let target = 0;
-    if (actions[MoveAction.turn_left]) {
+    if (actions.steer !== undefined) {
+      target = -actions.steer;
+    } else if (actions[MoveAction.turn_left]) {
       target = 1;
     } else if (actions[MoveAction.turn_right]) {
       target = -1;
@@ -5533,7 +5551,15 @@ export class HubService implements HubDebugHost {
     const onWaves =
       ((atSea || onFlood) && player.floats) ||
       (this.krakenStage?.foe.deep ?? null) !== null;
-    this.tiltOnWaves(player, x, y, atSea || onFlood, delta);
+    this.tiltPlayer(
+      player,
+      x,
+      y,
+      ground,
+      rotation,
+      atSea || onFlood,
+      this.paused ? 0 : delta
+    );
     const seaDrop =
       atSea && !player.airborne && !player.floats
         ? Math.max(
@@ -5696,9 +5722,9 @@ export class HubService implements HubDebugHost {
         float: this.floatShown,
         sail: this.glider.show(player, this.paused ? 0 : delta),
         claws: this.kartClimb.animate(player, this.mayClimb(), delta),
-        pitch: this.wavePitch,
+        pitch: this.tilt.pitch,
         // (banked in its turns under the sail)
-        roll: this.waveRoll + glideRoll(this.lean, this.glider.shown),
+        roll: this.tilt.roll + glideRoll(this.lean, this.glider.shown),
       }
     );
 
@@ -6707,7 +6733,8 @@ export class HubService implements HubDebugHost {
         () => this.driftFx,
         (x, y) =>
           !deepSeenFromIsland(x, y) && (this.terrain?.isSea(x, y) ?? false),
-        (kart, x, y, z) => this.kartClimb.layRemote(kart, x, y, z)
+        (kart, x, y, z) => this.kartClimb.layRemote(kart, x, y, z),
+        (x, y, z, rotation, flags) => this.remoteTilt(x, y, z, rotation, flags)
       );
     }
     const others = multi.others();
@@ -8212,8 +8239,9 @@ export class HubService implements HubDebugHost {
           ? (this.raceInput ?? NO_ACTIONS)
           : this.controls.getAction();
         return (
+          actions.steer ??
           (actions[MoveAction.turn_right] ? 1 : 0) -
-          (actions[MoveAction.turn_left] ? 1 : 0)
+            (actions[MoveAction.turn_left] ? 1 : 0)
         );
       },
       landed: (racer) => {
@@ -10198,7 +10226,9 @@ export class HubService implements HubDebugHost {
           : 0,
         this.racerService.getDriftingFire(racer, now),
         racer.bonus > 1,
-        flipPose(racer, now).angle
+        flipPose(racer, now).angle,
+        false,
+        this.landTilt(racer, x, y, ground, racer.rotation)
       );
       const material = racer.design.material;
       material.color.setRGB(
@@ -10329,7 +10359,8 @@ export class HubService implements HubDebugHost {
     fire: DriftFire,
     boost: boolean,
     flip = 0,
-    sail = false
+    sail = false,
+    tilt: Tilt | null = null
   ) {
     const kart = this.raceKarts.get(racer);
     if (!kart) {
@@ -10343,6 +10374,12 @@ export class HubService implements HubDebugHost {
       !!camera &&
       Math.hypot(racer.x - camera.position.x, -racer.y - camera.position.y) >
         KART_FAR;
+    let shown = this.raceTilts.get(racer);
+    if (!shown) {
+      shown = { pitch: 0, roll: 0 };
+      this.raceTilts.set(racer, shown);
+    }
+    easeTilt(shown, tilt, this.frameDt * 1000);
     kart.update(racer, this.frameDt, degToRad(rotation - 90), 0, turn, -drift, {
       ...(this.waveView ? { float: 1 } : {}),
       sail: sail ? 1 : 0,
@@ -10352,7 +10389,32 @@ export class HubService implements HubDebugHost {
       fx: this.driftFx ?? undefined,
       far,
       flip,
+      pitch: shown.pitch,
+      roll: shown.roll,
     });
+  }
+
+  /** Another player's kart, on the ground here: its slope (null: level) */
+  private remoteTilt(
+    x: number,
+    y: number,
+    z: number,
+    rotation: number,
+    flags: number
+  ): Tilt | null {
+    const terrain = this.terrain;
+    if (
+      !terrain ||
+      (flags & (KART_FLAGS.glide | KART_FLAGS.climb)) !== 0 ||
+      deepSeenFromIsland(x, y) ||
+      terrain.isSea(x, y) ||
+      this.features?.antiGravity()?.onWall(x, y, z) ||
+      // (in the air: a jump)
+      Math.abs(terrain.heightToward(x, y, z, x, y) - z) > REMOTE_ON_GROUND
+    ) {
+      return null;
+    }
+    return groundTilt(terrain, x, y, z, rotation);
   }
 
   /**
@@ -10411,7 +10473,8 @@ export class HubService implements HubDebugHost {
       DriftFire.none,
       (at.flags & KART_FLAGS.boost) !== 0,
       flip,
-      (at.flags & KART_FLAGS.glide) !== 0
+      (at.flags & KART_FLAGS.glide) !== 0,
+      this.remoteTilt(at.x, at.y, at.z, at.rotation, at.flags)
     );
   }
 

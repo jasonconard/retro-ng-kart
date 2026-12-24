@@ -118,6 +118,15 @@ export enum MoveAction {
   brake_turn,
 }
 
+/** What a kart's driver does in a tick */
+export type DriveActions = Partial<Record<MoveAction, boolean>> & {
+  /**
+   * A stick's steering (-1 full left … 1 full right), as far as it is pushed; none:
+   * the keys, all or nothing (turn_left, turn_right)
+   */
+  steer?: number;
+};
+
 export enum RacerStatus {
   normal,
   drifting,

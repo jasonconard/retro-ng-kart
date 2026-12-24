@@ -1812,15 +1812,7 @@ export class GameService {
       this.racerService.cancelDrift(racer);
     }
 
-    if (actions[MoveAction.turn_left]) {
-      this.racerService.rotate(racer, RotateDirection.left);
-    }
-    if (actions[MoveAction.turn_right]) {
-      this.racerService.rotate(racer, RotateDirection.right);
-    }
-    if (actions[MoveAction.no_turn]) {
-      this.racerService.rotate(racer, RotateDirection.front);
-    }
+    this.racerService.steer(racer, actions);
 
     // One hop per press (holding the key keeps the drift, does not hop again)
     const jumpPressed = !!actions[MoveAction.jump] && !racer.jumpHeld;
@@ -2101,7 +2093,9 @@ export class GameService {
 
     // Leans into the turn little by little (the views in between), back the same way
     let target = 0;
-    if (actions[MoveAction.turn_left]) {
+    if (actions.steer !== undefined) {
+      target = -actions.steer;
+    } else if (actions[MoveAction.turn_left]) {
       target = 1;
     } else if (actions[MoveAction.turn_right]) {
       target = -1;

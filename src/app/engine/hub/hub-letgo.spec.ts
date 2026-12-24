@@ -205,7 +205,7 @@ describe("HubService : la voile et la paroi lâchées partout où il le faut", (
 
 describe("le kart d'un autre joueur sous sa voile", () => {
   it("au-dessus de la mer : la voile, pas les bouées", () => {
-    const states: { float?: number; sail?: number }[] = [];
+    const states: { float?: number; sail?: number; pitch?: number }[] = [];
     let flags = 0;
     const remotes = new HubRemoteKarts(
       new Scene(),
@@ -228,7 +228,11 @@ describe("le kart d'un autre joueur sous sa voile", () => {
       () => null,
       undefined,
       undefined,
-      () => true
+      () => true,
+      undefined,
+      // (une montée sous lui, sauf sous sa voile)
+      (_x, _y, _z, _rotation, now) =>
+        now & KART_FLAGS.glide ? null : { pitch: 0.4, roll: 0 }
     );
     const plane = new Object3D();
     (remotes as unknown as { karts: Map<string, object> }).karts.set("a", {
@@ -246,6 +250,7 @@ describe("le kart d'un autre joueur sous sa voile", () => {
       label: new Object3D(),
       bubble: new Object3D(),
       driftSince: -1,
+      tilt: { pitch: 0, roll: 0 },
       at: {},
       kart3d: { update: (...all: unknown[]) => states.push(all[6] as object) },
     });
@@ -258,5 +263,8 @@ describe("le kart d'un autre joueur sous sa voile", () => {
       { float: 1, sail: 0 },
       { float: 0, sail: 1 },
     ]);
+    // (le nez levé dans la montée, puis il revient à plat)
+    expect(states[0].pitch).toBeGreaterThan(0);
+    expect(states[1].pitch).toBeLessThanOrEqual(states[0].pitch!);
   });
 });
