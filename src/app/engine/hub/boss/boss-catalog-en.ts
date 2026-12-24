@@ -90,6 +90,15 @@ const FIGHTS_EN: Readonly<Record<string, FightTexts>> = {
     noticeTitle: "The ground rumbles at the foot of the volcano…",
     tip: "Stay on a geyser until his circle turns blue, then get away: his fist freezes, ram it. The lava rises? Climb onto a mound. At the end, take the ledge and never slow down.",
   },
+  capitaine: {
+    defeat: "THE CAPTAIN SANK YOU",
+    tagline:
+      "His galleon broke apart on the shore, but he is still in command. Send his barrels back, then board him.",
+    boxes: "shields, boosts, a few missiles",
+    weakness: "when he is dazed or stuck",
+    noticeTitle: "A green glow on the shore…",
+    tip: "Ram a barrel while facing the cannons: it flies back into the hull. Two barrels from the fuse-bearers and the gate opens: climb the ramp. Jump the anchor's chain, then ram him while the anchor is stuck. On deck, get into the green lane.",
+  },
   "prelude-range": {
     defeat: "THE CANNON GOT YOU",
     tagline:

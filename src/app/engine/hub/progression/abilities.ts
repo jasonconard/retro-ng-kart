@@ -20,7 +20,8 @@ export type AbilityId =
   | "grimpeur"
   | "rapetisser"
   | "crampons"
-  | "obsidienne";
+  | "obsidienne"
+  | "lanterne";
 
 export interface KartAbility {
   id: AbilityId;
@@ -100,6 +101,15 @@ export const ABILITIES: readonly KartAbility[] = [
     textEn:
       "Drive on lava for a few seconds: the gauge drains, get back to solid ground.",
     from: { kind: "boss", region: "le volcan", boss: "titan-lave" },
+  },
+  {
+    id: "lanterne",
+    name: "Lanterne spectrale",
+    nameEn: "Spectral lantern",
+    text: "La nuit, elle révèle autour du kart des ponts, des chemins et des coffres invisibles. Le jour, cherche les bornes qui luisent un peu.",
+    textEn:
+      "At night it reveals invisible bridges, paths and chests around the kart. By day, look for the faintly glowing markers.",
+    from: { kind: "boss", region: "le littoral", boss: "capitaine" },
   },
 ];
 

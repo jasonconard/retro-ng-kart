@@ -5,6 +5,7 @@ import { ATTR_LAVA, ICE_GRIP } from "./island";
 import type { Island, IslandProp } from "./island";
 import type { IsletGround, IsletSpot } from "./islets/islets";
 import { krakenPier } from "./boss/kraken-cove";
+import { shipDeck } from "./boss/ghost-ship";
 import { lighthouseDecks } from "./islets/islets";
 import { LAVA_GROUND } from "./progression/obsidian";
 
@@ -276,11 +277,13 @@ export class TunnelTerrain implements TerrainProvider {
       platforms.length + decks.length + own.decks.length > 0
         ? new PlatformSet(
             [...platforms, ...own.platforms],
-            // (then the Kraken's pier, boss/kraken-cove.ts)
+            // (then the Kraken's pier, boss/kraken-cove.ts, the ghost ship's deck)
             [
               ...decks,
               ...own.decks,
-              ...(island.info.id === "island1" ? [krakenPier()] : []),
+              ...(island.info.id === "island1"
+                ? [krakenPier(), shipDeck()]
+                : []),
             ]
           )
         : null;

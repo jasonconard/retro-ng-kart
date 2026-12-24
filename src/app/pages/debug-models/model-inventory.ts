@@ -143,6 +143,9 @@ export const BOSS_MODELS: readonly (readonly [string, string])[] = [
   ["boss-colosse-far", "Le Colosse de givre (lointain)"],
   ["boss-titan-lave", "Le Titan de lave"],
   ["boss-titan-lave-far", "Le Titan de lave (lointain)"],
+  ["boss-capitaine", "Le Capitaine fantôme"],
+  ["boss-capitaine-galion", "Le galion fantôme"],
+  ["boss-capitaine-galion-far", "Le galion fantôme (lointain)"],
 ];
 
 const NO_PLACE = "Hors de l'île (non placés)";

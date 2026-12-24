@@ -61,6 +61,7 @@ from dragon_terrace import check as check_dragon_terrace
 from eagle_aerie import check as check_eagle_aerie
 from frost_arena import check as check_frost_arena
 from titan_crater import check as check_titan_crater
+from ghost_beach import check as check_ghost_beach
 from bamboo_biome import check as check_bamboo_biome
 from tundra_biome import check as check_tundra_biome
 from basalt_biome import check as check_basalt_biome
@@ -1318,6 +1319,10 @@ def main():
     # The Lava Titan's crater (titan_crater.py): its floor, its lake, its ledge, its breach
     more, titan_report = check_titan_crater(info, h, a, props)
     report.update(titan_report)
+    problems += more
+    # The Phantom Captain's beach (ghost_beach.py): its sand flat, dry, clear, its trail
+    more, ghost_report = check_ghost_beach(info, h, a, biomes, props)
+    report.update(ghost_report)
     problems += more
     # The bamboo grove's biome round it (bamboo_biome.py): one piece round the
     # clearing, its discoveries, its red pandas and cranes, no cherry tree in its core

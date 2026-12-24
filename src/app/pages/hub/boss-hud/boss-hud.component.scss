@@ -245,6 +245,20 @@ $line: rgba(255, 255, 255, 0.2);
   }
 }
 
+// (le Capitaine fantôme : sa grève)
+.radar.shore {
+  background: #24404a;
+
+  .radar-dome {
+    background: #c8ad7c;
+  }
+
+  .radar-serpent,
+  .radar-serpent.gold {
+    background: #3fe08f;
+  }
+}
+
 // (le Titan de lave : son cratère)
 .radar.crater {
   background: #2a2027;

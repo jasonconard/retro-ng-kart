@@ -42,6 +42,8 @@ import { aerieBoxes } from "./aerie";
 import { Colosse } from "./colosse";
 import { TITAN_DOME, TITAN_ID, titanBoxes } from "./titan-crater";
 import { TitanLave } from "./titan-lave";
+import { BEACH, CAPITAINE_ID, fromFrame, ghostBoxes } from "./ghost-ship";
+import { Capitaine } from "./capitaine";
 
 /**
  * A boss fight on the island (the Sand Serpent in its desert arena, Wukong in his
@@ -196,6 +198,9 @@ export function makeBossFoe(
       titan.floor = arena.floor;
       return titan;
     }
+    case "capitaine": {
+      return new Capitaine(arena, start, random);
+    }
     case "sand-serpent": {
       return new SandSerpent(
         { x: arena.x, y: arena.y, radius: arena.radius },
@@ -236,7 +241,15 @@ export function bossCourse(arena: BossArena): HubRaceCourse {
     arena.id === "aigle" || arena.id === TITAN_ID
       ? AERIE_RING_SHARE
       : RING_SHARE;
-  const ring = at(share, RING_POINTS);
+  // (the Captain's: on the beach, never against his ship)
+  const beach = arena.id === CAPITAINE_ID;
+  const middle = beach ? fromFrame(arena, BEACH.u, BEACH.v) : arena;
+  const ring = beach
+    ? at(BEACH.r / arena.radius, RING_POINTS).map(({ x, y }) => ({
+        x: x - arena.x + middle.x,
+        y: y - arena.y + middle.y,
+      }))
+    : at(share, RING_POINTS);
   const start = bossStart(arena);
   const box: [number, number, number, number] = [
     Math.floor(arena.x - wide),
@@ -252,7 +265,7 @@ export function bossCourse(arena: BossArena): HubRaceCourse {
     checkpoints: [],
     racingLine: {
       points: ring,
-      clearance: ring.map(() => arena.radius * (1 - share)),
+      clearance: ring.map(() => (beach ? 60 : arena.radius * (1 - share))),
     },
     // (the dragon's rails: its own crates)
     boxes: arena.id === "dragon-azur" ? [] : bossBoxes(arena),
@@ -282,6 +295,9 @@ export function bossBoxes(arena: BossArena): Point[] {
   }
   if (arena.id === TITAN_ID) {
     return titanBoxes(arena);
+  }
+  if (arena.id === CAPITAINE_ID) {
+    return ghostBoxes(arena);
   }
   const boxes: Point[] = [];
   for (const [share, count, turn] of [

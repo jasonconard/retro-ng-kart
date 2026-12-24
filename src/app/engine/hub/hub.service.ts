@@ -374,6 +374,15 @@ import { TITAN_ID } from "./boss/titan-crater";
 import { TitanEvents, TitanLave } from "./boss/titan-lave";
 import { ASLEEP, TitanLaveView } from "./boss/titan-lave-view";
 import { titanShots } from "./boss/titan-sounds";
+import { Capitaine, CapitaineEvents } from "./boss/capitaine";
+import { capitaineShots } from "./boss/capitaine-sounds";
+import { CapitaineView } from "./boss/capitaine-view";
+import { CAPITAINE_ARENA, CAPITAINE_ID, shipBlocks } from "./boss/ghost-ship";
+import {
+  GhostShipModels,
+  GhostShipView,
+  loadGhostShip,
+} from "./boss/ghost-ship-view";
 import { aerieCrags, aerieOf } from "./boss/aerie";
 import { AerieView } from "./boss/aerie-view";
 import type { SwampFlood } from "./boss/swamp-flood";
@@ -1436,6 +1445,10 @@ export class HubService implements HubDebugHost {
   private kingView: RoiChampignonView | null = null;
   private colosseView: ColosseView | null = null;
   private titanView: TitanLaveView | null = null;
+  private capitaineView: CapitaineView | null = null;
+  /** Son galion, là en balade aussi ; son modèle, le temps de monter la scène */
+  private ghostShip: GhostShipView | null = null;
+  private ghostModels: GhostShipModels | null = null;
   /** The eagle's rocks and spire, on the island all the time (boss/aerie.ts) */
   private aerieView: AerieView | null = null;
   private bossTold = false;
@@ -1595,6 +1608,7 @@ export class HubService implements HubDebugHost {
         this.races,
         this.arenas,
         this.wreckModel,
+        this.ghostModels,
       ] = await Promise.all([
         FarTerrain.load(ISLAND, island.info),
         loadLandmarks(ISLAND),
@@ -1603,6 +1617,7 @@ export class HubService implements HubDebugHost {
         loadArenas(`${ISLAND}arenas.json`),
         // (l'épave des îlots : dans la scène dès le départ, préparée avec le reste)
         island.info.id === "island1" ? IsletsView.loadWreck() : null,
+        island.info.id === "island1" ? loadGhostShip() : null,
       ]);
       if (island.info.id === "island1") {
         this.races = [...this.races, waveCourse(), tinyCourse(), cityCourse()];
@@ -1862,6 +1877,14 @@ export class HubService implements HubDebugHost {
         this.kartClimb.into(racer, x, y) ||
         (this.nookView !== null && this.nooks.blocks(racer, x, y)) ||
         this.tiny.blocks(racer, x, y) ||
+        (this.ghostShip !== null &&
+          shipBlocks(
+            CAPITAINE_ARENA,
+            racer,
+            x,
+            y,
+            racer.h - CAPITAINE_ARENA.floor!
+          )) ||
         (this.preludeGate?.blocks(x, y) ?? false);
       this.loadStep(0.72, "Arrivée du kart");
       // (its 3D model awaited before the materials are compiled: else built after,
@@ -2549,6 +2572,8 @@ export class HubService implements HubDebugHost {
     this.nookView = null;
     this.obsidianView?.dispose();
     this.obsidianView = null;
+    this.ghostShip?.dispose();
+    this.ghostShip = null;
     this.tiny.hide();
     this.aerieView?.dispose();
     this.aerieView = null;
@@ -2958,6 +2983,16 @@ export class HubService implements HubDebugHost {
         () => this.lavaFinds.has(LAVA_TREASURE.id)
       );
       this.tiny.show(scene, farScene, far * LANDMARK_NEAR_REACH);
+      if (this.ghostModels) {
+        this.ghostShip = new GhostShipView(
+          scene,
+          farScene,
+          far * LANDMARK_NEAR_REACH,
+          this.ghostModels,
+          CAPITAINE_ARENA
+        );
+        this.ghostModels = null;
+      }
       this.aerieReach = far * LANDMARK_NEAR_REACH;
       const eagle = this.bossArenas.find((one) => one.id === "aigle");
       if (eagle) {
@@ -6373,6 +6408,15 @@ export class HubService implements HubDebugHost {
     );
     if (this.camera) {
       this.aerieView?.render(this.camera.position.x, -this.camera.position.y);
+      if (this.ghostShip) {
+        // (éteint avec son capitaine, le temps de la fin du combat)
+        this.ghostShip.lit = this.capitaineView?.shipLights(now) ?? 1;
+        this.ghostShip.render(
+          now,
+          this.camera.position.x,
+          -this.camera.position.y
+        );
+      }
       this.nookView?.render(
         Math.min(0.1, delta / 1000),
         this.camera.position.x,
@@ -8183,6 +8227,7 @@ export class HubService implements HubDebugHost {
       foe instanceof RoiChampignon ||
       foe instanceof Colosse ||
       foe instanceof TitanLave ||
+      foe instanceof Capitaine ||
       foe instanceof Guardian ||
       foe instanceof TargetRange ||
       foe instanceof AzureDragon
@@ -8198,7 +8243,8 @@ export class HubService implements HubDebugHost {
       foe instanceof AzureDragon ||
       foe instanceof RoiChampignon ||
       foe instanceof Colosse ||
-      foe instanceof TitanLave
+      foe instanceof TitanLave ||
+      foe instanceof Capitaine
     ) {
       foe.restart();
     }
@@ -8253,6 +8299,10 @@ export class HubService implements HubDebugHost {
         )
         .join(" / ");
       return `phase ${foe.phase + 1} · ${foe.state} · ${kings} · ${foe.hp} PV · joueur ${this.bossFight()?.playerHp ?? 0} · nuages ${foe.clouds.list.length}`;
+    }
+    if (foe instanceof Capitaine) {
+      const { s, t } = foe.deck;
+      return `phase ${foe.phase + 1} · ${foe.state} · ${Math.round(foe.x)}, ${Math.round(foe.y)} (navire ${Math.round(s)}, ${Math.round(t)}) · ${foe.hp} PV · joueur ${this.bossFight()?.playerHp ?? 0} · barils ${foe.barrels.length} · marins ${foe.crew.length} · grille ${foe.shut ? "fermée" : "ouverte"}`;
     }
     if (foe instanceof TitanLave) {
       const hands = foe.fists
@@ -8540,6 +8590,14 @@ export class HubService implements HubDebugHost {
    * `hubDebug.autopilot(true)`: a race watched to its end, the tests in the browser)
    */
   private debugAutopilot = false;
+
+  /** `hubDebug.capitaine(4)` : le Capitaine fantôme, tout de suite à cette phase (1 à 4) */
+  private readonly installCapitaine = addHubDebug("capitaine", (phase = 1) =>
+    (this.bossFight()?.foe instanceof Capitaine
+      ? Promise.resolve(true)
+      : this.debugBoss(CAPITAINE_ID)
+    ).then((on) => (on ? this.debugBossPhase(Number(phase)) : "impossible"))
+  );
 
   /** `hubDebug.titan(4)` : le Titan de lave, tout de suite à cette phase (1 à 4) */
   private readonly installTitan = addHubDebug("titan", (phase = 1) =>
@@ -9283,13 +9341,21 @@ export class HubService implements HubDebugHost {
           void this.audio.buffer(url);
         }
       }
+      const capitaineModel =
+        boss?.info.id === CAPITAINE_ID ? await CapitaineView.load() : null;
+      if (capitaineModel) {
+        for (const url of readySounds("capitaine")) {
+          void this.audio.buffer(url);
+        }
+      }
       // (its model not loaded, offline: no fight against nothing)
       if (
         (boss?.info.id === "dragon-azur" && !dragonModel) ||
         (boss?.info.id === "aigle" && !aigleModels) ||
         (boss?.info.id === MUSHROOM_KING_ID && !kingModels) ||
         (boss?.info.id === COLOSSE_ID && !colosseModels) ||
-        (boss?.info.id === TITAN_ID && !titanModels)
+        (boss?.info.id === TITAN_ID && !titanModels) ||
+        (boss?.info.id === CAPITAINE_ID && !capitaineModel)
       ) {
         return false;
       }
@@ -9738,6 +9804,13 @@ export class HubService implements HubDebugHost {
               LinearSRGBColorSpace
             )
           );
+        } else if (race.foe instanceof Capitaine && capitaineModel) {
+          this.capitaineView = new CapitaineView(
+            scene,
+            race.foe,
+            capitaineModel,
+            (x, y) => island.heightAt(x, y)
+          );
         } else if (wukong && wukongModels) {
           this.wukongView = new WukongView(
             scene,
@@ -10169,6 +10242,8 @@ export class HubService implements HubDebugHost {
     this.colosseView = null;
     this.titanView?.dispose();
     this.titanView = null;
+    this.capitaineView?.dispose();
+    this.capitaineView = null;
     const player = this.player;
     if (!race) {
       return;
@@ -10431,7 +10506,7 @@ export class HubService implements HubDebugHost {
           this.audio.synth(playJumpCue);
         }
       },
-      bossEvents: (events: BossEvents) => {
+      bossEvents: (events: BossEvents, now: number) => {
         if (this.race instanceof HubBossFight) {
           if (this.race.foe instanceof SandSerpent) {
             this.serpentSounds(events as SerpentEvents);
@@ -10459,6 +10534,8 @@ export class HubService implements HubDebugHost {
             this.colosseMoves(this.race.foe, events as ColosseEvents);
           } else if (this.race.foe instanceof TitanLave) {
             this.titanMoves(this.race.foe, events as TitanEvents);
+          } else if (this.race.foe instanceof Capitaine) {
+            this.captainMoves(this.race.foe, events as CapitaineEvents, now);
           }
         }
       },
@@ -10619,6 +10696,21 @@ export class HubService implements HubDebugHost {
           )
         : 1;
       this.playGame(shot.id, (shot.volume ?? 1) * far, shot.rate, shot.delay);
+    }
+  }
+
+  /** Le Capitaine fantôme : ses éclats ; ses bruits (capitaine-sounds.ts) */
+  private captainMoves(foe: Capitaine, events: CapitaineEvents, now: number) {
+    this.capitaineView?.moved(events, now);
+    const player = this.player;
+    if (this.silent || !player) {
+      return;
+    }
+    for (const { id, volume, rate, delay, at } of capitaineShots(events, foe)) {
+      const far = at
+        ? Math.max(0.4, itemVolume(at.x - player.x, at.y - player.y))
+        : 1;
+      this.playGame(id, (volume ?? 1) * far, rate, delay);
     }
   }
 
@@ -11209,6 +11301,7 @@ export class HubService implements HubDebugHost {
     this.kingView?.render(now, this.camera?.position ?? null);
     this.colosseView?.render(now, this.camera?.position ?? null, this.player);
     this.titanView?.render(now, this.camera?.position ?? null, this.player);
+    this.capitaineView?.render(now, this.camera?.position ?? null);
     const player = this.player;
     // (au fond : aucun mur de l'île, les karts penchés par leur nage)
     const city = race instanceof CityRace ? race : null;

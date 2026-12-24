@@ -172,6 +172,36 @@ export const GAME_SOUNDS = {
   // Les roues d'obsidienne (progression/obsidian.ts) : à valider à l'oreille
   "kart-lave": 0.3,
   "kart-lave-fin": 0.26,
+  // Le Capitaine fantôme (boss/capitaine-sounds.ts, chargés pour son combat) : à valider à l'oreille
+  "capitaine-ordre": 0.34,
+  "capitaine-canon": 0.4,
+  "capitaine-boulet": 0.24,
+  "capitaine-baril": 0.3,
+  "capitaine-pousse": 0.42,
+  "capitaine-coque": 0.48,
+  "capitaine-explose": 0.36,
+  "capitaine-marin": 0.24,
+  "capitaine-os": 0.32,
+  "capitaine-lame": 0.24,
+  "capitaine-meche": 0.3,
+  "capitaine-tombe": 0.44,
+  "capitaine-grille": 0.36,
+  "capitaine-souffle": 0.42,
+  "capitaine-rire": 0.4,
+  "capitaine-bond": 0.32,
+  "capitaine-atterrit": 0.42,
+  "capitaine-tourne": 0.36,
+  "capitaine-lance": 0.4,
+  "capitaine-plante": 0.44,
+  "capitaine-tire": 0.34,
+  "capitaine-sabre": 0.36,
+  "capitaine-charge": 0.38,
+  "capitaine-pont": 0.42,
+  "capitaine-roule": 0.26,
+  "capitaine-touche": 0.42,
+  "capitaine-meurt": 0.44,
+  // La lanterne spectrale (progression/lantern.ts) : à valider à l'oreille
+  "kart-lanterne": 0.24,
 } satisfies Record<string, number | null>;
 
 export type GameSoundId = keyof typeof GAME_SOUNDS;
