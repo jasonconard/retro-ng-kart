@@ -405,7 +405,19 @@ export class MoissonneuseView {
     const far =
       camera !== null &&
       Math.hypot(camera.x - foe.x, camera.y + foe.y) > FAR_DISTANCE;
-    this.rig.render(foe, now, dt, this.heightAt(foe.x, foe.y), far);
+    const ground = this.heightAt(foe.x, foe.y);
+    this.rig.render(foe, now, dt, ground, far);
+    if (camera) {
+      const dx = camera.x - foe.x;
+      const dy = -camera.y - foe.y;
+      const sin = Math.sin(foe.facing);
+      const cos = Math.cos(foe.facing);
+      this.rig.clearView(
+        dx * sin + dy * cos,
+        dx * cos - dy * sin,
+        camera.z - ground
+      );
+    }
     this.renderEngine(now, camera);
     this.renderRocks(now);
     this.renderBales(now);

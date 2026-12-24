@@ -7,7 +7,16 @@ import {
   MeshToonMaterial,
 } from "three";
 import type { GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { BLADES, Moissonneuse } from "./moissonneuse";
+import {
+  BLADES,
+  BODY_HALF,
+  HEADER_FROM,
+  HEADER_HALF,
+  Moissonneuse,
+  MOISSONNEUSE_TALL,
+  NOSE,
+  TAIL,
+} from "./moissonneuse";
 
 /**
  * Le corps de la Moissonneuse : ses pièces rigides (assets/models/boss-moissonneuse.glb, et
@@ -15,6 +24,11 @@ import { BLADES, Moissonneuse } from "./moissonneuse";
  * +Y) ; `root` le couche dans celui de l'île (haut en z). Ses roues restent au sol, le reste
  * se cabre, tremble, penche sur elles (`hull`).
  */
+
+/** La caméra d'aussi près d'elle (px) : comme dedans */
+const VIEW_ROOM = 8;
+/** Sa barre se relève et ses dents dépassent : plus de marge devant et de côté (px) */
+const HEADER_ROOM = 24;
 
 /** Ce qui brille : ni ombre ni nuit dessus */
 const LIT = new Set(["Moteur", "Oeil_d", "Oeil_g"]);
@@ -154,6 +168,23 @@ export class MoissonneuseRig {
         distant.visible = far;
       }
     });
+  }
+
+  /**
+   * La caméra (dans son repère : devant, de côté ; en px au-dessus du sol) est en elle,
+   * derrière un kart collé à sa barre : la barre, ou tout le corps, ne cache plus la vue
+   */
+  clearView(ahead: number, side: number, up: number) {
+    const beside = Math.abs(side);
+    const low = up < MOISSONNEUSE_TALL && ahead > TAIL - VIEW_ROOM;
+    const inBody = low && ahead < HEADER_FROM && beside < BODY_HALF + VIEW_ROOM;
+    const inHeader =
+      low &&
+      ahead >= HEADER_FROM - VIEW_ROOM &&
+      ahead < NOSE + HEADER_ROOM &&
+      beside < HEADER_HALF + HEADER_ROOM;
+    this.root.visible = !inBody;
+    this.header.visible = !inHeader;
   }
 
   render(

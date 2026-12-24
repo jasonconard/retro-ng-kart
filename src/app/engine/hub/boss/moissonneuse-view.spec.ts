@@ -141,4 +141,34 @@ describe("la vue de la Moissonneuse", () => {
     view.dispose();
     expect(scene.children).toHaveLength(0);
   });
+
+  it("la caméra dans sa barre, puis dans son corps : la vue dégagée, puis tout revient", async () => {
+    const foe = new Moissonneuse(ARENA, 0, sequence(3));
+    const view = new MoissonneuseView(
+      new Scene(),
+      foe,
+      {
+        near: await model("boss-moissonneuse"),
+        far: await model("boss-moissonneuse-far"),
+      },
+      () => 0
+    );
+    const seen = (ahead: number, up = 20) => {
+      const at = new Vector3(
+        foe.x + Math.sin(foe.facing) * ahead,
+        -(foe.y + Math.cos(foe.facing) * ahead),
+        up
+      );
+      view.render(100, at);
+      const { root } = view["rig"];
+      const header = view["rig"]["header"];
+      return [root.visible, header.visible];
+    };
+    expect(seen(200)).toEqual([true, true]);
+    expect(seen(NOSE - 4)).toEqual([true, false]);
+    expect(seen(0)[0]).toBe(false);
+    // (d'au-dessus d'elle : elle se voit)
+    expect(seen(0, MOISSONNEUSE_TALL + 30)).toEqual([true, true]);
+    expect(seen(200)).toEqual([true, true]);
+  });
 });
