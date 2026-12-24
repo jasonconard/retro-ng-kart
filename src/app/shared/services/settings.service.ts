@@ -112,6 +112,8 @@ export interface Settings {
    * far ones (their avatar), none
    */
   pilotLabels: "all" | "far" | "none";
+  /** An itinerary's arrows on the ground (hub/challenges/hub-route-arrows.ts) */
+  routeArrows: boolean;
   cameraShake: boolean;
   /** The menus' motion (the pause's cascades, slides, stats gliding): off, all still */
   menuMotion: boolean;
@@ -198,6 +200,7 @@ export const DEFAULT_SETTINGS: Settings = {
   minimapTurn: "north",
   showSpeedometer: true,
   pilotLabels: "all",
+  routeArrows: true,
   cameraShake: true,
   menuMotion: true,
   speedEffect: true,

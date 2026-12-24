@@ -281,6 +281,9 @@ export const EN: Record<TextKey, string> = {
     "The big island · the whole map revealed · a hamlet awaits below",
   "prelude.belvedere": "Belvedere",
   "prelude.onlineFight": "Prelude fight: only outside an online game",
+  "ch.kind.route": "Itinerary",
+  "ch.desc.route":
+    "Reach {to} by the roads and trails, as fast as you can: follow the arrows on the ground and go through the {gates} gates.",
   "ch.kind.duel": "Duel",
   "ch.kind.chase": "Chase",
   "ch.kind.escape": "Escape",

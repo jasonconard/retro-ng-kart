@@ -357,6 +357,13 @@ export const ROWS: Record<SectionId, SettingRow[]> = {
       ],
     },
     {
+      key: "routeArrows",
+      kind: "toggle",
+      icon: "navigation",
+      name: "Flèches au sol",
+      sub: "Le chemin peint sur la route pendant un défi d'itinéraire",
+    },
+    {
       key: "cameraShake",
       kind: "toggle",
       icon: "vibrate",

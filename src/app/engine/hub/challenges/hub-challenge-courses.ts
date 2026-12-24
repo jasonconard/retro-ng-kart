@@ -26,6 +26,8 @@ import {
 import type { ChallengeMarks } from "./challenge.service";
 import { RING_RAMP, allThemes } from "./theme-courses";
 import { HubThemeCourses, drawTheme, themePoints } from "./hub-theme-courses";
+import { ROUTE_COURSES } from "./route-courses";
+import { HubRouteArrows } from "./hub-route-arrows";
 import { HubSchool, drawSchool, schoolPoints } from "../school/hub-school";
 import { HubPassers } from "../village/hub-passers";
 import { HubVillage } from "../village/hub-village";
@@ -39,6 +41,9 @@ import { GUARDIAN_HOPS, HOP_LAUNCH } from "../prelude/prelude-ramps";
  *   au sol, anneaux rouge, blanc, rouge, le centre doré ;
  * - contre-la-montre : chaque porte, deux mâts et une traverse cyan, l'arrivée en
  *   damier.
+ *
+ * - itinéraire : les portes d'un contre-la-montre, montrées pendant ce défi seulement,
+ *   et ses flèches au sol (hub-route-arrows.ts).
  *
  * Pendant un défi : une flèche dorée qui flotte au-dessus de la porte à passer, et le
  * fantôme du meilleur temps (un kart de lumière cyan, translucide).
@@ -115,6 +120,8 @@ interface CourseMesh {
   /** Un point du parcours : son sol chargé, le maillage refait (une fois) */
   probe: [number, number];
   draped: boolean;
+  /** Montré pendant son défi seulement (un itinéraire : ses portes sur les routes) */
+  running: boolean;
   build: (heightAt: HeightAt) => LowPolyBuilder;
   mesh: Mesh | null;
 }
@@ -126,6 +133,8 @@ export class HubChallengeCourses {
   private readonly courses: CourseMesh[] = [];
   private readonly arrow: Mesh | null;
   private readonly ghost: Mesh | null;
+  /** Les flèches au sol des itinéraires */
+  private readonly routeArrows: HubRouteArrows;
   /** Les donneurs, les relais, le rival, le front, les objets (étape 2) */
   readonly themes: HubThemeCourses;
   /** L'école des armes : sa guérite, et pendant un examen ses cibles et ses tirs */
@@ -201,6 +210,15 @@ export class HubChallengeCourses {
     for (const theme of allThemes()) {
       this.add(theme.id, themePoints(theme), (b, h) => drawTheme(b, theme, h));
     }
+    for (const route of ROUTE_COURSES) {
+      this.add(
+        route.id,
+        [...route.gates, route.finish],
+        (b, h) => trialGates(b, route, h),
+        true
+      );
+    }
+    this.routeArrows = new HubRouteArrows(this.root, heightAt, loaded);
     this.themes = new HubThemeCourses(
       this.root,
       this.material,
@@ -241,7 +259,8 @@ export class HubChallengeCourses {
   private add(
     id: string,
     points: readonly { x: number; y: number }[],
-    draw: (b: LowPolyBuilder, h: HeightAt) => void
+    draw: (b: LowPolyBuilder, h: HeightAt) => void,
+    running = false
   ) {
     const x = points.reduce((a, p) => a + p.x, 0) / points.length;
     const y = points.reduce((a, p) => a + p.y, 0) / points.length;
@@ -251,6 +270,7 @@ export class HubChallengeCourses {
       y,
       probe: [points[0].x, points[0].y],
       draped: false,
+      running,
       mesh: null,
       build: (heightAt) => {
         // (en coordonnées locales autour du milieu : x, -y ; z absolu)
@@ -323,7 +343,8 @@ export class HubChallengeCourses {
     const check = this.frame++ % 30 === 0;
     for (const course of this.courses) {
       const near =
-        Math.hypot(course.x - kartX, course.y - kartY) < SEEN ||
+        (!course.running &&
+          Math.hypot(course.x - kartX, course.y - kartY) < SEEN) ||
         marks?.challenge.id === course.id;
       if (near && !course.draped && check && this.loaded(...course.probe)) {
         this.refresh(course, true);
@@ -332,6 +353,7 @@ export class HubChallengeCourses {
         course.mesh.visible = near;
       }
     }
+    this.routeArrows.update(kartX, kartY, marks);
     this.themes.update(now, kartX, kartY, marks, this.openRelays);
     this.school.update(now, kartX, kartY, marks?.theme?.exam ?? null);
     this.village.update(now, kartX, kartY);
@@ -348,7 +370,7 @@ export class HubChallengeCourses {
       arrow.visible = !!gate;
       if (gate) {
         const lift =
-          marks!.challenge.kind === "trial" ||
+          marks!.challenge.trial ||
           marks!.challenge.kind === "duel" ||
           marks!.challenge.kind === "night"
             ? MAST.height + 14
@@ -375,6 +397,7 @@ export class HubChallengeCourses {
   }
 
   dispose() {
+    this.routeArrows.dispose();
     this.themes.dispose();
     this.school.dispose();
     this.village.dispose();

@@ -20,6 +20,7 @@ import {
   legacyMedalOf,
   medalOf,
 } from "./challenge-catalog";
+import { SettingsService } from "../../../shared/services/settings.service";
 import { HubClockService } from "../hub-clock.service";
 import { I18nService, TextKey } from "../../../shared/i18n/i18n.service";
 import { ThemeRules, ThemeState, ThemeText } from "./theme-rules";
@@ -72,7 +73,7 @@ export const START_RADIUS = 130;
  * A start this close to a race's, an arena's or the village's entrance (map px) moved
  * away from it this far: Enter there is the entrance's
  */
-const SITE_CLEAR = SITE_RANGE + 60;
+export const SITE_CLEAR = SITE_RANGE + 60;
 const SITE_SHIFT = SITE_RANGE + 160;
 /** The countdown before a run (s) */
 const COUNTDOWN = 3;
@@ -120,6 +121,8 @@ export interface ChallengeMarks {
   ghost: GhostPoint | null;
   /** A theme's state (its rival, its front, the items taken…), null: none */
   theme: ThemeState | null;
+  /** An itinerary's arrows on the ground shown (the setting « Flèches au sol ») */
+  arrows: boolean;
 }
 
 /** What the HUD shows of a theme's run (its line translated) */
@@ -262,6 +265,7 @@ export class ChallengeService {
   private readonly carnet = inject(CarnetService);
   private readonly clock = inject(HubClockService);
   private readonly i18n = inject(I18nService);
+  private readonly settings = inject(SettingsService);
 
   private readonly save = signal<ChallengeSave>(ChallengeService.load());
   readonly coins = computed(() => this.save().coins);
@@ -367,6 +371,8 @@ export class ChallengeService {
   private ticks = 0;
   /** The island draws a run's marks (showChallenge) */
   private marked = false;
+  /** The ghost as last drawn (the marks sent again as they were) */
+  private markedGhost: GhostPoint | null = null;
   private drift: DriftScorer | null = null;
   private jump: JumpScorer | null = null;
   private trial: TrialProgress | null = null;
@@ -470,6 +476,16 @@ export class ChallengeService {
     effect(() => {
       const medals = this.medals();
       untracked(() => this.markStarts(medals));
+    });
+    // (« Flèches au sol » switched, in the pause too: the run's marks at once)
+    const arrows = computed(() => this.settings.settings().routeArrows);
+    effect(() => {
+      arrows();
+      untracked(() => {
+        if (this.marked) {
+          this.mark(this.markedGhost);
+        }
+      });
     });
     // The notebook's challenges: their coins as their medals come
     effect(() => {
@@ -767,6 +783,7 @@ export class ChallengeService {
   private mark(ghost: GhostPoint | null = null) {
     const run = this.run();
     this.marked = !!run;
+    this.markedGhost = ghost;
     this.hub.showChallenge(
       run
         ? {
@@ -774,6 +791,7 @@ export class ChallengeService {
             next: run.gates > 0 && run.gate < run.gates ? run.gate : -1,
             ghost,
             theme: this.themeRun?.state ?? null,
+            arrows: this.settings.value.routeArrows,
           }
         : null
     );
@@ -943,6 +961,7 @@ export class ChallengeService {
       : null;
     switch (challenge.kind) {
       case "trial":
+      case "route":
         this.tickTrial(
           run,
           challenge,
@@ -1322,7 +1341,7 @@ export class ChallengeService {
       });
     }
     // (a time trial's record: its ghost kept)
-    if (record && this.recorder && challenge.kind === "trial") {
+    if (record && this.recorder && challenge.trial) {
       const ghost = encodeGhost(this.recorder.points);
       if (ghost) {
         this.ghosts = { ...this.ghosts, [challenge.id]: ghost };

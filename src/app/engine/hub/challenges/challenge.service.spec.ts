@@ -18,6 +18,7 @@ import { HubService } from "../hub.service";
 import { CarnetService } from "../carnet/carnet.service";
 import { HubClockService } from "../hub-clock.service";
 import { AudioService } from "../../services/audio.service";
+import { SettingsService } from "../../../shared/services/settings.service";
 import { RacerStatus } from "../../models/racer";
 
 /** A point's x, y (the name aside) */
@@ -306,6 +307,35 @@ describe("ChallengeService", () => {
     expect(hub.showChallenge).toHaveBeenLastCalledWith(
       expect.objectContaining({ ghost: expect.anything() })
     );
+  });
+
+  it("runs an itinerary as a time trial, its arrows switched by the setting at once", () => {
+    const route = CHALLENGES.find((c) => c.kind === "route")!;
+    const settings = TestBed.inject(SettingsService);
+    kart.x = route.start!.x;
+    kart.y = route.start!.y;
+    go(route);
+    expect(service.run()?.gates).toBe(route.trial!.gates.length);
+    expect(hub.showChallenge).toHaveBeenLastCalledWith(
+      expect.objectContaining({ challenge: route, arrows: true })
+    );
+    // (under the pause: nothing ticks, the arrows gone all the same)
+    service.frozen.set(true);
+    settings.update({ routeArrows: false });
+    TestBed.tick();
+    expect(hub.showChallenge).toHaveBeenLastCalledWith(
+      expect.objectContaining({ challenge: route, arrows: false })
+    );
+    settings.update({ routeArrows: true });
+    TestBed.tick();
+    service.frozen.set(false);
+    for (const gate of route.trial!.gates) {
+      through(gate, 1);
+    }
+    through(route.trial!.finish, 0.1);
+    expect(service.result()!.medal).toBe(3);
+    expect(service.medals()[route.id]).toBe(3);
+    expect(service.hasGhost(route.id)).toBe(true);
   });
 
   it("runs a theme's collect: items taken as the kart drives over them, its medal", () => {

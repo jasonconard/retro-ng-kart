@@ -1,0 +1,85 @@
+/**
+ * Les bruitages de l'île : de vraies prises (Freesound, CC0) choisies à l'oreille par le
+ * joueur (tools/sfx/game-sounds.py, game-sounds-keep.json ; leurs sources :
+ * tools/sfx/sfx-catalog.json). Le volume de chacun, au plus fort (le moteur du kart : 0,38).
+ * Un son demandé mais pas encore choisi (`null`) reste muet : ses appels sont déjà en place.
+ */
+export const GAME_SOUNDS = {
+  // Rouler (en boucle, selon ce que les roues touchent : ground-sounds.ts)
+  "sol-bois": 0.32,
+  "sol-suspendu": 0.32,
+  "sol-metal": 0.24,
+  "sol-gravier": 0.2,
+  "sol-paves": null,
+  "sol-herbe": null,
+  "sol-sable": 0.2,
+  "sol-neige": 0.22,
+  "sol-glace": 0.22,
+  // Le kart
+  "kart-mur": 0.5,
+  "kart-frotte": null,
+  "kart-karts": 0.5,
+  "kart-atterrit": 0.45,
+  // (le plus fréquent : discret)
+  "kart-saut": 0.22,
+  "kart-mini-turbo": 0.4,
+  "kart-plaque": 0.5,
+  "kart-figure": 0.45,
+  "kart-anneau": 0.35,
+  "kart-plouf": 0.6,
+  "kart-aimant": 0.35,
+  "kart-bouee-gonfle": 0.4,
+  "kart-bouee-degonfle": 0.35,
+  "kart-cale": null,
+  // La course
+  "course-depart": null,
+  "course-dernier-tour": null,
+  "course-victoire": 0.6,
+  "course-defaite": null,
+  "course-public": 0.35,
+  "course-piece": null,
+  "course-porte": 0.4,
+  "course-coeur": 0.5,
+  "course-ko": 0.55,
+  // Les lieux (place-sounds.ts : moins fort en s'éloignant)
+  "lieu-moulin-eau": 0.4,
+  "lieu-moulin-vent": 0.3,
+  "lieu-forge": 0.35,
+  "lieu-dirigeable": 0.35,
+  "lieu-vapeur": 0.3,
+  "lieu-feu": 0.25,
+  "lieu-bateau": 0.3,
+  "lieu-klaxon": 0.45,
+  "lieu-voiture": 0.3,
+  "lieu-usine": 0.3,
+  "lieu-robot": 0.3,
+  "lieu-wagonnet": 0.25,
+  "lieu-porte": 0.45,
+  "lieu-ascenseur": 0.45,
+  "lieu-teleporteur": 0.4,
+} satisfies Record<string, number | null>;
+
+export type GameSoundId = keyof typeof GAME_SOUNDS;
+
+/** Un bruitage à jouer : sa part de volume (1 : le sien), sa vitesse */
+export interface GameShot {
+  id: GameSoundId;
+  volume?: number;
+  rate?: number;
+}
+
+/** Son fichier et son volume, null : pas encore choisi */
+export function gameSound(
+  id: GameSoundId
+): { url: string; volume: number } | null {
+  const volume: number | null = GAME_SOUNDS[id];
+  return volume === null ? null : { url: `assets/sfx/jeu/${id}.mp3`, volume };
+}
+
+/** Ceux du kart et de la course, chargés dès l'arrivée sur l'île (aucun retard) */
+export function readySounds(): string[] {
+  return (Object.keys(GAME_SOUNDS) as GameSoundId[]).flatMap((id) => {
+    const sound = /^(sol|kart|course)-/.test(id) ? gameSound(id) : null;
+    return sound ? [sound.url] : [];
+  });
+}

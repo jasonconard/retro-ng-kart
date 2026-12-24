@@ -486,10 +486,12 @@ export class AudioService {
 
   /**
    * The recorded loops of the race's items (the stars round a kart, a rainbow
-   * boost), as asked each frame: those asked play at their volume, the others stop.
+   * boost) and of the ground under the wheels (`rate`: their speed), as asked each frame: those asked play at their volume, the others stop.
    * None while the engines are off (the pause, the end of a race)
    */
-  updateLoops(wanted: ReadonlyMap<string, { url: string; volume: number }>) {
+  updateLoops(
+    wanted: ReadonlyMap<string, { url: string; volume: number; rate?: number }>
+  ) {
     this.playLoops(this.loops, this.engineOn ? wanted : new Map(), "effects");
   }
 
@@ -508,7 +510,7 @@ export class AudioService {
   /** A set of loops brought to what is asked: new ones started, the others stopped */
   private playLoops(
     playing: Map<string, { url: string; voice: LoopVoice }>,
-    asked: ReadonlyMap<string, { url: string; volume: number }>,
+    asked: ReadonlyMap<string, { url: string; volume: number; rate?: number }>,
     channel: SoundChannel
   ) {
     for (const [key, loop] of playing) {
@@ -527,7 +529,7 @@ export class AudioService {
         loop = { url: want.url, voice };
         playing.set(key, loop);
       }
-      loop.voice.set(1, this.master > 0 ? want.volume : 0);
+      loop.voice.set(want.rate ?? 1, this.master > 0 ? want.volume : 0);
     }
   }
 

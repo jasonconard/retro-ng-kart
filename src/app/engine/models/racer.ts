@@ -361,6 +361,8 @@ export class Racer {
   /** Counted for the challenges: falls into the water, walls hit, drift boosts */
   falls: number;
   wallHits: number;
+  /** Steps spent scraping along a wall (heard: hub/sounds/kart-sounds.ts) */
+  scrapes: number;
   miniTurbos: number;
   /** Blocked by a wall at the last tick (a hit counts once) */
   againstWall: boolean;
@@ -493,6 +495,7 @@ export class Racer {
     this.points = o.points;
     this.falls = o.falls ?? 0;
     this.wallHits = o.wallHits ?? 0;
+    this.scrapes = o.scrapes ?? 0;
     this.miniTurbos = o.miniTurbos ?? 0;
     this.againstWall = o.againstWall ?? false;
     this.braking = false;

@@ -1,0 +1,919 @@
+[
+ {
+  "group": "À corriger, comme tu l'as demandé",
+  "sounds": [
+   {
+    "id": "sol-paves",
+    "name": "Pavés",
+    "when": "Ta version A, sans les oiseaux (A et B, de plus en plus sourde) ; C : sans couture",
+    "loop": 4,
+    "versions": [
+     [
+      {
+       "fs": 528562,
+       "fx": "lowpass=f=2600,lowpass=f=2600"
+      }
+     ],
+     [
+      {
+       "fs": 528562,
+       "fx": "lowpass=f=1500,lowpass=f=1500"
+      }
+     ],
+     [
+      {
+       "fs": 528562,
+       "grain": 0.5,
+       "calm": true,
+       "fx": "lowpass=f=2600,lowpass=f=2600"
+      }
+     ]
+    ]
+   },
+   {
+    "id": "sol-herbe",
+    "name": "Herbe",
+    "when": "Ta version A, sans le bruit fort de la fin",
+    "loop": 4,
+    "versions": [
+     [
+      {
+       "fs": 437356,
+       "even": true
+      }
+     ],
+     [
+      {
+       "fs": 437356,
+       "grain": 0.45
+      }
+     ],
+     [
+      {
+       "fs": 437356,
+       "grain": 0.8,
+       "fx": "lowpass=f=4500"
+      }
+     ]
+    ]
+   },
+   {
+    "id": "kart-frotte",
+    "name": "Frottement le long d'un mur",
+    "when": "Ta version C, sans les sauts (A et B) ; C : une autre prise",
+    "loop": 4,
+    "versions": [
+     [
+      {
+       "fs": 80096,
+       "grain": 0.35
+      }
+     ],
+     [
+      {
+       "fs": 80096,
+       "grain": 0.7,
+       "fx": "lowpass=f=4000"
+      }
+     ],
+     [
+      {
+       "fs": 278138,
+       "grain": 0.6,
+       "fx": "lowpass=f=5000"
+      }
+     ]
+    ]
+   },
+   {
+    "id": "amb-ville",
+    "name": "Ville",
+    "when": "Ta version B, sans klaxon ; C : une autre rue",
+    "loop": 8,
+    "versions": [
+     [
+      {
+       "fs": 319360,
+       "grain": 2,
+       "calm": true,
+       "fx": "lowpass=f=2200"
+      }
+     ],
+     [
+      {
+       "fs": 319360,
+       "grain": 1.2,
+       "calm": true,
+       "fx": "lowpass=f=1200"
+      }
+     ],
+     [
+      {
+       "fs": 759088,
+       "grain": 2,
+       "calm": true,
+       "fx": "lowpass=f=1800"
+      }
+     ]
+    ]
+   },
+   {
+    "id": "amb-village",
+    "name": "Village",
+    "when": "Plus calme et plus loin",
+    "loop": 10,
+    "versions": [
+     [
+      {
+       "fs": 653920,
+       "grain": 2.5,
+       "fx": "lowpass=f=1100"
+      }
+     ],
+     [
+      {
+       "fs": 578072,
+       "fx": "lowpass=f=3500"
+      }
+     ],
+     [
+      {
+       "fs": 861594,
+       "fx": "highpass=f=120,lowpass=f=2200,lowpass=f=2200"
+      }
+     ]
+    ]
+   },
+   {
+    "id": "amb-labo",
+    "name": "Labo toxique",
+    "when": "Ta version A nettoyée (A un peu, B beaucoup) ; C : un chaudron",
+    "loop": 6,
+    "versions": [
+     [
+      {
+       "fs": 783118,
+       "fx": "highpass=f=90,afftdn=nr=18:nf=-35,lowpass=f=4500"
+      }
+     ],
+     [
+      {
+       "fs": 783118,
+       "fx": "highpass=f=120,afftdn=nr=40:nf=-28,lowpass=f=2600"
+      }
+     ],
+     [
+      {
+       "fs": 882271,
+       "grain": 1.5,
+       "fx": "lowpass=f=5000"
+      }
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "group": "À reproposer",
+  "sounds": [
+   {
+    "id": "kart-cale",
+    "name": "Calé au départ",
+    "when": "Une petite explosion",
+    "versions": [
+     [
+      {
+       "fs": 105351,
+       "long": 1.6
+      }
+     ],
+     [
+      {
+       "fs": 385935,
+       "long": 0.5
+      },
+      {
+       "fs": 315826,
+       "long": 1,
+       "pitch": -3,
+       "delay": 0.22
+      },
+      {
+       "fs": 827934,
+       "long": 1.2,
+       "gain": 0.4,
+       "delay": 0.5
+      }
+     ],
+     [
+      {
+       "fs": 792520,
+       "long": 1.1
+      },
+      {
+       "fs": 351738,
+       "long": 1.6,
+       "gain": 0.5,
+       "delay": 0.45
+      }
+     ]
+    ]
+   },
+   {
+    "id": "course-depart",
+    "name": "3, 2, 1, GO !",
+    "when": "Le GO tombe à 3 secondes : timbales, puis baguettes et cymbale, puis trompettes",
+    "versions": [
+     [
+      {
+       "fs": 369394,
+       "long": 1.2
+      },
+      {
+       "fs": 369394,
+       "long": 1.2,
+       "delay": 1
+      },
+      {
+       "fs": 369394,
+       "long": 1.2,
+       "delay": 2
+      },
+      {
+       "fs": 369394,
+       "long": 2,
+       "pitch": 7,
+       "delay": 3
+      },
+      {
+       "fs": 374126,
+       "long": 0.9,
+       "pitch": 1,
+       "gain": 0.8,
+       "delay": 3
+      },
+      {
+       "fs": 374126,
+       "long": 0.9,
+       "pitch": 5,
+       "gain": 0.7,
+       "delay": 3
+      },
+      {
+       "fs": 374126,
+       "long": 0.9,
+       "pitch": 8,
+       "gain": 0.7,
+       "delay": 3
+      }
+     ],
+     [
+      {
+       "fs": 275679,
+       "long": 0.3
+      },
+      {
+       "fs": 275679,
+       "long": 0.3,
+       "delay": 1
+      },
+      {
+       "fs": 275679,
+       "long": 0.3,
+       "delay": 2
+      },
+      {
+       "fs": 275679,
+       "long": 0.3,
+       "delay": 2.5
+      },
+      {
+       "fs": 275679,
+       "long": 0.3,
+       "delay": 2.75
+      },
+      {
+       "fs": 187535,
+       "long": 2.6,
+       "gain": 0.8,
+       "delay": 3
+      },
+      {
+       "fs": 369394,
+       "long": 1.6,
+       "pitch": 3,
+       "gain": 0.8,
+       "delay": 3
+      }
+     ],
+     [
+      {
+       "fs": 374126,
+       "long": 0.7,
+       "pitch": -6,
+       "gain": 0.8
+      },
+      {
+       "fs": 374126,
+       "long": 0.7,
+       "pitch": -6,
+       "gain": 0.8,
+       "delay": 1
+      },
+      {
+       "fs": 374126,
+       "long": 0.7,
+       "pitch": -6,
+       "gain": 0.8,
+       "delay": 2
+      },
+      {
+       "fs": 374126,
+       "long": 1.3,
+       "pitch": 1,
+       "delay": 3
+      },
+      {
+       "fs": 374126,
+       "long": 1.3,
+       "pitch": 6,
+       "gain": 0.8,
+       "delay": 3
+      }
+     ]
+    ]
+   },
+   {
+    "id": "course-dernier-tour",
+    "name": "Dernier tour",
+    "when": "Une petite mélodie pressée",
+    "versions": [
+     [
+      {
+       "fs": 11088,
+       "long": 0.7,
+       "gain": 0.8
+      },
+      {
+       "fs": 11088,
+       "long": 0.7,
+       "pitch": 3,
+       "gain": 0.8,
+       "delay": 0.105
+      },
+      {
+       "fs": 11088,
+       "long": 0.7,
+       "pitch": 7,
+       "gain": 0.8,
+       "delay": 0.21
+      },
+      {
+       "fs": 11088,
+       "long": 0.7,
+       "pitch": 8,
+       "gain": 0.8,
+       "delay": 0.315
+      },
+      {
+       "fs": 11088,
+       "long": 0.7,
+       "pitch": 7,
+       "gain": 0.8,
+       "delay": 0.42
+      },
+      {
+       "fs": 11088,
+       "long": 0.7,
+       "pitch": 3,
+       "gain": 0.8,
+       "delay": 0.525
+      },
+      {
+       "fs": 11088,
+       "long": 0.7,
+       "pitch": 1,
+       "gain": 0.8,
+       "delay": 0.63
+      },
+      {
+       "fs": 11088,
+       "long": 0.7,
+       "pitch": 4,
+       "gain": 0.8,
+       "delay": 0.735
+      },
+      {
+       "fs": 11088,
+       "long": 0.7,
+       "pitch": 8,
+       "gain": 0.8,
+       "delay": 0.84
+      },
+      {
+       "fs": 11088,
+       "long": 0.7,
+       "pitch": 9,
+       "gain": 0.8,
+       "delay": 0.945
+      },
+      {
+       "fs": 11088,
+       "long": 0.7,
+       "pitch": 8,
+       "gain": 0.8,
+       "delay": 1.05
+      },
+      {
+       "fs": 11088,
+       "long": 0.7,
+       "pitch": 4,
+       "gain": 0.8,
+       "delay": 1.155
+      },
+      {
+       "fs": 11088,
+       "long": 0.7,
+       "pitch": 15,
+       "gain": 0.8,
+       "delay": 1.26
+      },
+      {
+       "fs": 369394,
+       "long": 0.5,
+       "pitch": -5,
+       "gain": 0.7
+      },
+      {
+       "fs": 369394,
+       "long": 0.5,
+       "pitch": -5,
+       "gain": 0.7,
+       "delay": 0.315
+      },
+      {
+       "fs": 369394,
+       "long": 0.5,
+       "pitch": -5,
+       "gain": 0.7,
+       "delay": 0.63
+      },
+      {
+       "fs": 369394,
+       "long": 0.5,
+       "pitch": -5,
+       "gain": 0.7,
+       "delay": 0.9450000000000001
+      },
+      {
+       "fs": 369394,
+       "long": 0.5,
+       "pitch": -5,
+       "gain": 0.7,
+       "delay": 1.26
+      }
+     ],
+     [
+      {
+       "fs": 373908,
+       "long": 0.5,
+       "pitch": -6
+      },
+      {
+       "fs": 373908,
+       "long": 0.5,
+       "pitch": -6,
+       "delay": 0.12
+      },
+      {
+       "fs": 373908,
+       "long": 0.5,
+       "pitch": -3,
+       "delay": 0.24
+      },
+      {
+       "fs": 373908,
+       "long": 0.5,
+       "pitch": -6,
+       "delay": 0.36
+      },
+      {
+       "fs": 373908,
+       "long": 0.5,
+       "pitch": 1,
+       "delay": 0.48
+      },
+      {
+       "fs": 373908,
+       "long": 0.5,
+       "pitch": -6,
+       "delay": 0.6
+      },
+      {
+       "fs": 373908,
+       "long": 0.5,
+       "pitch": 2,
+       "delay": 0.72
+      },
+      {
+       "fs": 373908,
+       "long": 0.5,
+       "pitch": -6,
+       "delay": 0.84
+      },
+      {
+       "fs": 373908,
+       "long": 0.5,
+       "pitch": 4,
+       "delay": 0.96
+      },
+      {
+       "fs": 373908,
+       "long": 0.5,
+       "pitch": 6,
+       "delay": 1.08
+      },
+      {
+       "fs": 234,
+       "long": 1.4,
+       "gain": 0.5
+      }
+     ],
+     [
+      {
+       "fs": 374126,
+       "long": 0.45,
+       "pitch": -6,
+       "gain": 0.9
+      },
+      {
+       "fs": 374126,
+       "long": 0.45,
+       "pitch": -6,
+       "gain": 0.9,
+       "delay": 0.14
+      },
+      {
+       "fs": 374126,
+       "long": 0.45,
+       "pitch": -6,
+       "gain": 0.9,
+       "delay": 0.28
+      },
+      {
+       "fs": 374126,
+       "long": 0.45,
+       "pitch": -3,
+       "gain": 0.9,
+       "delay": 0.42
+      },
+      {
+       "fs": 374126,
+       "long": 0.45,
+       "pitch": -3,
+       "gain": 0.9,
+       "delay": 0.56
+      },
+      {
+       "fs": 374126,
+       "long": 0.45,
+       "pitch": -3,
+       "gain": 0.9,
+       "delay": 0.7
+      },
+      {
+       "fs": 374126,
+       "long": 0.45,
+       "gain": 0.9,
+       "delay": 0.84
+      },
+      {
+       "fs": 374126,
+       "long": 0.45,
+       "gain": 0.9,
+       "delay": 0.98
+      },
+      {
+       "fs": 374126,
+       "long": 0.45,
+       "pitch": 6,
+       "gain": 0.9,
+       "delay": 1.12
+      },
+      {
+       "fs": 369394,
+       "long": 0.6,
+       "gain": 0.7
+      },
+      {
+       "fs": 369394,
+       "long": 0.6,
+       "gain": 0.7,
+       "delay": 0.42
+      },
+      {
+       "fs": 369394,
+       "long": 0.6,
+       "gain": 0.7,
+       "delay": 0.84
+      },
+      {
+       "fs": 369394,
+       "long": 0.6,
+       "gain": 0.7,
+       "delay": 1.26
+      }
+     ]
+    ]
+   },
+   {
+    "id": "course-defaite",
+    "name": "Défaite",
+    "when": "Un peu ridicule, joué par de vrais instruments",
+    "versions": [
+     [
+      {
+       "fs": 277294,
+       "long": 4.2
+      }
+     ],
+     [
+      {
+       "fs": 374248,
+       "long": 0.7,
+       "pitch": 7
+      },
+      {
+       "fs": 374248,
+       "long": 0.7,
+       "pitch": 6,
+       "delay": 0.42
+      },
+      {
+       "fs": 374248,
+       "long": 0.7,
+       "pitch": 5,
+       "delay": 0.84
+      },
+      {
+       "fs": 374248,
+       "long": 1.2,
+       "pitch": -5,
+       "delay": 1.45
+      },
+      {
+       "fs": 275679,
+       "long": 0.3,
+       "pitch": -4,
+       "gain": 0.5,
+       "delay": 1.9
+      }
+     ],
+     [
+      {
+       "fs": 449070,
+       "long": 2
+      }
+     ]
+    ]
+   },
+   {
+    "id": "course-piece",
+    "name": "Pièce ramassée",
+    "when": "Une montée vers l'aigu",
+    "versions": [
+     [
+      {
+       "fs": 566201,
+       "long": 0.4,
+       "gain": 0.5
+      },
+      {
+       "fs": 11088,
+       "long": 0.6,
+       "gain": 0.8
+      },
+      {
+       "fs": 11088,
+       "long": 0.6,
+       "pitch": 4,
+       "gain": 0.8,
+       "delay": 0.065
+      },
+      {
+       "fs": 11088,
+       "long": 0.6,
+       "pitch": 7,
+       "gain": 0.8,
+       "delay": 0.13
+      },
+      {
+       "fs": 11088,
+       "long": 0.6,
+       "pitch": 12,
+       "gain": 0.8,
+       "delay": 0.195
+      }
+     ],
+     [
+      {
+       "fs": 331047,
+       "long": 0.7,
+       "pitch": 5
+      },
+      {
+       "fs": 331047,
+       "long": 0.7,
+       "pitch": 9,
+       "delay": 0.07
+      },
+      {
+       "fs": 331047,
+       "long": 0.7,
+       "pitch": 12,
+       "delay": 0.14
+      },
+      {
+       "fs": 331047,
+       "long": 0.7,
+       "pitch": 17,
+       "delay": 0.21
+      }
+     ],
+     [
+      {
+       "fs": 33188,
+       "long": 0.7
+      },
+      {
+       "fs": 33188,
+       "long": 0.7,
+       "pitch": 5,
+       "delay": 0.06
+      },
+      {
+       "fs": 33188,
+       "long": 0.7,
+       "pitch": 9,
+       "delay": 0.12
+      },
+      {
+       "fs": 33188,
+       "long": 0.7,
+       "pitch": 12,
+       "delay": 0.18
+      },
+      {
+       "fs": 33188,
+       "long": 0.7,
+       "pitch": 17,
+       "delay": 0.24
+      }
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "group": "D'autres idées (ton choix actuel est déjà dans le jeu)",
+  "sounds": [
+   {
+    "id": "kart-figure",
+    "name": "Figure réussie",
+    "when": "A : la foule, B : accord joyeux, C : montée et cymbale",
+    "versions": [
+     [
+      {
+       "fs": 683101,
+       "long": 0.7
+      },
+      {
+       "fs": 397434,
+       "long": 1.6,
+       "gain": 0.6,
+       "delay": 0.15
+      }
+     ],
+     [
+      {
+       "fs": 578571,
+       "long": 2.2
+      }
+     ],
+     [
+      {
+       "fs": 683101,
+       "long": 0.6,
+       "gain": 0.7
+      },
+      {
+       "fs": 33188,
+       "long": 0.8,
+       "gain": 0.9,
+       "delay": 0.1
+      },
+      {
+       "fs": 33188,
+       "long": 0.8,
+       "pitch": 4,
+       "gain": 0.9,
+       "delay": 0.17
+      },
+      {
+       "fs": 33188,
+       "long": 0.8,
+       "pitch": 7,
+       "gain": 0.9,
+       "delay": 0.24
+      },
+      {
+       "fs": 33188,
+       "long": 0.8,
+       "pitch": 12,
+       "gain": 0.9,
+       "delay": 0.31
+      },
+      {
+       "fs": 187535,
+       "long": 1.2,
+       "gain": 0.25,
+       "delay": 0.35
+      }
+     ]
+    ]
+   },
+   {
+    "id": "kart-anneau",
+    "name": "Anneau traversé",
+    "when": "Même genre, moins aigu",
+    "versions": [
+     [
+      {
+       "fs": 878614,
+       "long": 1.6,
+       "pitch": -8,
+       "fx": "lowpass=f=6000"
+      }
+     ],
+     [
+      {
+       "fs": 878602,
+       "long": 1.5
+      }
+     ],
+     [
+      {
+       "fs": 735062,
+       "long": 0.8,
+       "pitch": -3,
+       "gain": 0.5
+      },
+      {
+       "fs": 33188,
+       "long": 1.2,
+       "pitch": -5,
+       "delay": 0.05
+      },
+      {
+       "fs": 33188,
+       "long": 1.2,
+       "pitch": 2,
+       "delay": 0.1
+      },
+      {
+       "fs": 33188,
+       "long": 1.2,
+       "pitch": 7,
+       "delay": 0.15
+      }
+     ]
+    ]
+   },
+   {
+    "id": "course-victoire",
+    "name": "Victoire",
+    "when": "A : ton choix ; B et C dans le même thème",
+    "versions": [
+     [
+      {
+       "fs": 456966,
+       "long": 4.2
+      }
+     ],
+     [
+      {
+       "fs": 413203,
+       "long": 4
+      }
+     ],
+     [
+      {
+       "fs": 578853,
+       "long": 4.4
+      }
+     ]
+    ]
+   }
+  ]
+ }
+]

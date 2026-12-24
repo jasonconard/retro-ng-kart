@@ -1,0 +1,1469 @@
+[
+ {
+  "group": "Rouler",
+  "sounds": [
+   {
+    "id": "sol-bois",
+    "name": "Pont en bois",
+    "when": "Les planches sous les roues",
+    "loop": 4,
+    "versions": [
+     [
+      {
+       "fs": 478238,
+       "every": 0.11
+      }
+     ],
+     [
+      {
+       "fs": 320226,
+       "every": 0.11
+      }
+     ],
+     [
+      {
+       "fs": 253090,
+       "every": 0.13,
+       "pitch": -3
+      }
+     ]
+    ]
+   },
+   {
+    "id": "sol-suspendu",
+    "name": "Pont suspendu",
+    "when": "Planches et cordes qui grincent",
+    "loop": 5,
+    "versions": [
+     [
+      {
+       "fs": 445790,
+       "every": 0.16
+      },
+      {
+       "fs": 828794,
+       "gain": 0.4
+      }
+     ],
+     [
+      {
+       "fs": 320226,
+       "every": 0.17,
+       "pitch": -2
+      },
+      {
+       "fs": 664929,
+       "gain": 0.4
+      }
+     ],
+     [
+      {
+       "fs": 478238,
+       "every": 0.17,
+       "pitch": -3
+      },
+      {
+       "fs": 113362,
+       "gain": 0.4
+      }
+     ]
+    ]
+   },
+   {
+    "id": "sol-metal",
+    "name": "Rampe et pont en métal",
+    "when": "Usine, vaisseau, station, passerelles",
+    "loop": 4,
+    "versions": [
+     [
+      {
+       "fs": 698697,
+       "every": 0.11
+      }
+     ],
+     [
+      {
+       "fs": 834029,
+       "every": 0.12,
+       "pitch": -2
+      }
+     ],
+     [
+      {
+       "fs": 269695,
+       "every": 0.12,
+       "fx": "highpass=f=250,lowpass=f=5000"
+      }
+     ]
+    ]
+   },
+   {
+    "id": "sol-gravier",
+    "name": "Gravier et terre",
+    "when": "Les sentiers",
+    "loop": 4,
+    "versions": [
+     [
+      {
+       "fs": 251661
+      }
+     ],
+     [
+      {
+       "fs": 251662
+      }
+     ],
+     [
+      {
+       "fs": 341069
+      }
+     ]
+    ]
+   },
+   {
+    "id": "sol-paves",
+    "name": "Pavés",
+    "when": "Village et vieilles rues",
+    "loop": 4,
+    "versions": [
+     [
+      {
+       "fs": 528562
+      }
+     ],
+     [
+      {
+       "fs": 695945,
+       "every": 0.1
+      }
+     ],
+     [
+      {
+       "fs": 542152
+      }
+     ]
+    ]
+   },
+   {
+    "id": "sol-herbe",
+    "name": "Herbe",
+    "when": "Hors de la route",
+    "loop": 4,
+    "versions": [
+     [
+      {
+       "fs": 437356
+      }
+     ],
+     [
+      {
+       "fs": 543508
+      }
+     ],
+     [
+      {
+       "fs": 443065
+      }
+     ]
+    ]
+   },
+   {
+    "id": "sol-sable",
+    "name": "Sable",
+    "when": "Plages et désert",
+    "loop": 4,
+    "versions": [
+     [
+      {
+       "fs": 576088
+      }
+     ],
+     [
+      {
+       "fs": 199397
+      }
+     ],
+     [
+      {
+       "fs": 516920,
+       "pitch": -5
+      }
+     ]
+    ]
+   },
+   {
+    "id": "sol-neige",
+    "name": "Neige",
+    "when": "Sommets et toundra",
+    "loop": 4,
+    "versions": [
+     [
+      {
+       "fs": 612664
+      }
+     ],
+     [
+      {
+       "fs": 612662
+      }
+     ],
+     [
+      {
+       "fs": 453168,
+       "every": 0.14
+      }
+     ]
+    ]
+   },
+   {
+    "id": "sol-glace",
+    "name": "Glace",
+    "when": "Patinoire et lacs gelés",
+    "loop": 4,
+    "versions": [
+     [
+      {
+       "fs": 379329
+      }
+     ],
+     [
+      {
+       "fs": 655958
+      }
+     ],
+     [
+      {
+       "fs": 612665
+      }
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "group": "Le kart",
+  "sounds": [
+   {
+    "id": "kart-mur",
+    "name": "Choc contre un mur",
+    "when": "Aucun bruit aujourd'hui",
+    "versions": [
+     [
+      {
+       "fs": 339114,
+       "long": 0.6
+      },
+      {
+       "fs": 530486,
+       "long": 0.7,
+       "pitch": -3,
+       "gain": 0.4
+      }
+     ],
+     [
+      {
+       "fs": 332057,
+       "long": 0.8
+      }
+     ],
+     [
+      {
+       "fs": 54850,
+       "long": 0.8
+      }
+     ]
+    ]
+   },
+   {
+    "id": "kart-frotte",
+    "name": "Frottement le long d'un mur",
+    "when": "Tant qu'on racle",
+    "loop": 2,
+    "versions": [
+     [
+      {
+       "fs": 543625,
+       "fx": "lowpass=f=5000"
+      }
+     ],
+     [
+      {
+       "fs": 321488
+      }
+     ],
+     [
+      {
+       "fs": 80096
+      }
+     ]
+    ]
+   },
+   {
+    "id": "kart-karts",
+    "name": "Choc entre deux karts",
+    "when": "En course et en arène",
+    "versions": [
+     [
+      {
+       "fs": 332056,
+       "long": 0.3
+      }
+     ],
+     [
+      {
+       "fs": 445781,
+       "long": 0.4
+      }
+     ],
+     [
+      {
+       "fs": 348242,
+       "long": 0.5
+      }
+     ]
+    ]
+   },
+   {
+    "id": "kart-atterrit",
+    "name": "Atterrissage",
+    "when": "Après un saut",
+    "versions": [
+     [
+      {
+       "fs": 464527,
+       "long": 0.7
+      }
+     ],
+     [
+      {
+       "fs": 364690,
+       "long": 0.7
+      }
+     ],
+     [
+      {
+       "fs": 339114,
+       "long": 0.6,
+       "pitch": -4
+      },
+      {
+       "fs": 108673,
+       "long": 0.5,
+       "pitch": -2,
+       "gain": 0.25,
+       "delay": 0.03
+      }
+     ]
+    ]
+   },
+   {
+    "id": "kart-saut",
+    "name": "Petit saut",
+    "when": "Le bouton de saut",
+    "versions": [
+     [
+      {
+       "fs": 494797,
+       "long": 0.3
+      }
+     ],
+     [
+      {
+       "fs": 172960,
+       "long": 0.3
+      }
+     ],
+     [
+      {
+       "fs": 663831,
+       "long": 0.5,
+       "fx": "lowpass=f=5000"
+      }
+     ]
+    ]
+   },
+   {
+    "id": "kart-mini-turbo",
+    "name": "Mini-turbo",
+    "when": "En sortie de dérapage",
+    "versions": [
+     [
+      {
+       "fs": 404333,
+       "long": 1.2
+      }
+     ],
+     [
+      {
+       "fs": 683101,
+       "long": 0.8
+      },
+      {
+       "fs": 539972,
+       "long": 0.8,
+       "gain": 0.6,
+       "delay": 0.1
+      }
+     ],
+     [
+      {
+       "fs": 540068,
+       "long": 1.2
+      }
+     ]
+    ]
+   },
+   {
+    "id": "kart-plaque",
+    "name": "Plaque de vitesse",
+    "when": "Le jeu la demande, sans fichier",
+    "versions": [
+     [
+      {
+       "fs": 420998,
+       "long": 1.1
+      }
+     ],
+     [
+      {
+       "fs": 735062,
+       "long": 0.9
+      },
+      {
+       "fs": 683096,
+       "long": 1,
+       "gain": 0.5,
+       "delay": 0.1
+      }
+     ],
+     [
+      {
+       "fs": 172631,
+       "long": 1
+      }
+     ]
+    ]
+   },
+   {
+    "id": "kart-figure",
+    "name": "Figure réussie",
+    "when": "Le turbo à la réception",
+    "versions": [
+     [
+      {
+       "fs": 683101,
+       "long": 0.7
+      },
+      {
+       "fs": 879797,
+       "long": 1.2,
+       "gain": 0.6,
+       "delay": 0.15
+      }
+     ],
+     [
+      {
+       "fs": 632344,
+       "long": 1.5
+      }
+     ],
+     [
+      {
+       "fs": 127196,
+       "long": 0.4
+      },
+      {
+       "fs": 521873,
+       "long": 1.4,
+       "gain": 0.6,
+       "delay": 0.1
+      }
+     ]
+    ]
+   },
+   {
+    "id": "kart-anneau",
+    "name": "Anneau traversé",
+    "when": "Lava Works, station",
+    "versions": [
+     [
+      {
+       "fs": 562196,
+       "long": 1.1
+      }
+     ],
+     [
+      {
+       "fs": 521332,
+       "long": 0.9
+      }
+     ],
+     [
+      {
+       "fs": 878614,
+       "long": 1.2
+      }
+     ]
+    ]
+   },
+   {
+    "id": "kart-plouf",
+    "name": "Chute dans l'eau",
+    "when": "Le kart coule",
+    "versions": [
+     [
+      {
+       "fs": 442773,
+       "long": 1.8
+      }
+     ],
+     [
+      {
+       "fs": 9508,
+       "long": 1.6
+      }
+     ],
+     [
+      {
+       "fs": 469608,
+       "long": 1.6
+      }
+     ]
+    ]
+   },
+   {
+    "id": "kart-aimant",
+    "name": "L'aimant vient te chercher",
+    "when": "Après une chute",
+    "versions": [
+     [
+      {
+       "fs": 522116,
+       "long": 1.5
+      }
+     ],
+     [
+      {
+       "fs": 556717,
+       "long": 1.4,
+       "pitch": -3,
+       "fx": "lowpass=f=2500"
+      }
+     ],
+     [
+      {
+       "fs": 556717,
+       "long": 1.2,
+       "pitch": -5,
+       "gain": 0.6,
+       "fx": "lowpass=f=2500"
+      },
+      {
+       "fs": 245462,
+       "long": 1.4,
+       "gain": 0.8
+      }
+     ]
+    ]
+   },
+   {
+    "id": "kart-bouee-gonfle",
+    "name": "Bouées qui se gonflent",
+    "when": "Kart amphibie, entrée dans l'eau",
+    "versions": [
+     [
+      {
+       "fs": 263809,
+       "long": 1.2
+      }
+     ],
+     [
+      {
+       "fs": 82130,
+       "long": 1.2
+      }
+     ],
+     [
+      {
+       "fs": 378359,
+       "long": 1.2
+      }
+     ]
+    ]
+   },
+   {
+    "id": "kart-bouee-degonfle",
+    "name": "Bouées qui se dégonflent",
+    "when": "Retour sur la terre",
+    "versions": [
+     [
+      {
+       "fs": 326756,
+       "long": 1.2
+      }
+     ],
+     [
+      {
+       "fs": 457443,
+       "long": 1.3
+      }
+     ],
+     [
+      {
+       "fs": 571318,
+       "long": 1.2
+      }
+     ]
+    ]
+   },
+   {
+    "id": "kart-cale",
+    "name": "Calé au départ",
+    "when": "Trop d'accélérateur avant le GO",
+    "versions": [
+     [
+      {
+       "fs": 827934,
+       "long": 1.4
+      }
+     ],
+     [
+      {
+       "fs": 519638,
+       "long": 1.2
+      }
+     ],
+     [
+      {
+       "fs": 819555,
+       "long": 1.4
+      }
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "group": "La course",
+  "sounds": [
+   {
+    "id": "course-depart",
+    "name": "3, 2, 1, GO !",
+    "when": "Départ muet aujourd'hui",
+    "versions": [
+     [
+      {
+       "fs": 204646,
+       "long": 0.4
+      },
+      {
+       "fs": 204646,
+       "long": 0.4,
+       "delay": 1
+      },
+      {
+       "fs": 204646,
+       "long": 0.4,
+       "delay": 2
+      },
+      {
+       "fs": 204646,
+       "long": 0.5,
+       "pitch": 12,
+       "delay": 3
+      },
+      {
+       "fs": 204646,
+       "long": 0.5,
+       "pitch": 7,
+       "gain": 0.7,
+       "delay": 3
+      }
+     ],
+     [
+      {
+       "fs": 368779,
+       "long": 3.5
+      }
+     ],
+     [
+      {
+       "fs": 243701,
+       "long": 0.3,
+       "pitch": -7
+      },
+      {
+       "fs": 243701,
+       "long": 0.3,
+       "pitch": -7,
+       "delay": 1
+      },
+      {
+       "fs": 243701,
+       "long": 0.3,
+       "pitch": -7,
+       "delay": 2
+      },
+      {
+       "fs": 414208,
+       "long": 0.9,
+       "gain": 0.7,
+       "delay": 3
+      }
+     ]
+    ]
+   },
+   {
+    "id": "course-dernier-tour",
+    "name": "Dernier tour",
+    "when": "Au passage de la ligne",
+    "versions": [
+     [
+      {
+       "fs": 81875,
+       "long": 0.8
+      },
+      {
+       "fs": 81875,
+       "long": 0.8,
+       "delay": 0.45
+      }
+     ],
+     [
+      {
+       "fs": 438626,
+       "long": 1.8
+      }
+     ],
+     [
+      {
+       "fs": 611113,
+       "long": 0.6
+      },
+      {
+       "fs": 611113,
+       "long": 1.4,
+       "pitch": 5,
+       "delay": 0.22
+      }
+     ]
+    ]
+   },
+   {
+    "id": "course-victoire",
+    "name": "Victoire",
+    "when": "Le jeu la demande, sans fichier",
+    "versions": [
+     [
+      {
+       "fs": 456966,
+       "long": 4.2
+      }
+     ],
+     [
+      {
+       "fs": 415504,
+       "long": 4.4
+      }
+     ],
+     [
+      {
+       "fs": 706753,
+       "long": 4.5
+      }
+     ]
+    ]
+   },
+   {
+    "id": "course-defaite",
+    "name": "Défaite",
+    "when": "Le jeu la demande, sans fichier",
+    "versions": [
+     [
+      {
+       "fs": 135831,
+       "long": 2.4
+      }
+     ],
+     [
+      {
+       "fs": 362206,
+       "long": 3.8
+      }
+     ],
+     [
+      {
+       "fs": 777557,
+       "long": 1.5
+      }
+     ]
+    ]
+   },
+   {
+    "id": "course-public",
+    "name": "Public à l'arrivée",
+    "when": "Quand tu passes la ligne",
+    "versions": [
+     [
+      {
+       "fs": 333404,
+       "long": 3.5
+      }
+     ],
+     [
+      {
+       "fs": 32260,
+       "long": 4
+      }
+     ],
+     [
+      {
+       "fs": 277021,
+       "long": 4
+      }
+     ]
+    ]
+   },
+   {
+    "id": "course-piece",
+    "name": "Pièce ramassée",
+    "when": "Le jeu la demande, sans fichier",
+    "versions": [
+     [
+      {
+       "fs": 566201,
+       "long": 0.8
+      }
+     ],
+     [
+      {
+       "fs": 699535,
+       "long": 0.6
+      }
+     ],
+     [
+      {
+       "fs": 558992,
+       "long": 0.6
+      }
+     ]
+    ]
+   },
+   {
+    "id": "course-porte",
+    "name": "Porte ou bouée franchie",
+    "when": "Défis et contre-la-montre",
+    "versions": [
+     [
+      {
+       "fs": 717771,
+       "long": 0.8
+      }
+     ],
+     [
+      {
+       "fs": 878254,
+       "long": 0.6
+      }
+     ],
+     [
+      {
+       "fs": 130534,
+       "long": 0.4
+      },
+      {
+       "fs": 130534,
+       "long": 0.6,
+       "pitch": 5,
+       "delay": 0.1
+      }
+     ]
+    ]
+   },
+   {
+    "id": "course-coeur",
+    "name": "Cœur perdu",
+    "when": "Batailles et boss",
+    "versions": [
+     [
+      {
+       "fs": 447910,
+       "long": 0.2
+      },
+      {
+       "fs": 202230,
+       "long": 0.4,
+       "gain": 0.7,
+       "delay": 0.03
+      }
+     ],
+     [
+      {
+       "fs": 82121,
+       "long": 0.5
+      }
+     ],
+     [
+      {
+       "fs": 59978,
+       "long": 0.5
+      }
+     ]
+    ]
+   },
+   {
+    "id": "course-ko",
+    "name": "K.O.",
+    "when": "Un kart éliminé",
+    "versions": [
+     [
+      {
+       "fs": 348242,
+       "long": 0.6
+      },
+      {
+       "fs": 438626,
+       "long": 1.3,
+       "gain": 0.6,
+       "delay": 0.15
+      }
+     ],
+     [
+      {
+       "fs": 162370,
+       "long": 0.9
+      }
+     ],
+     [
+      {
+       "fs": 118513,
+       "long": 0.5
+      },
+      {
+       "fs": 82121,
+       "long": 0.5,
+       "pitch": -3,
+       "gain": 0.6,
+       "delay": 0.1
+      }
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "group": "Les lieux",
+  "sounds": [
+   {
+    "id": "lieu-moulin-eau",
+    "name": "Moulin à eau",
+    "when": "Roue qui tourne",
+    "loop": 6,
+    "versions": [
+     [
+      {
+       "fs": 257745
+      }
+     ],
+     [
+      {
+       "fs": 566463
+      }
+     ],
+     [
+      {
+       "fs": 401913
+      }
+     ]
+    ]
+   },
+   {
+    "id": "lieu-moulin-vent",
+    "name": "Moulin à vent",
+    "when": "Ailes et bois",
+    "loop": 4,
+    "versions": [
+     [
+      {
+       "fs": 611149,
+       "pitch": -3
+      }
+     ],
+     [
+      {
+       "fs": 592578
+      }
+     ],
+     [
+      {
+       "fs": 446504
+      }
+     ]
+    ]
+   },
+   {
+    "id": "lieu-forge",
+    "name": "Forge",
+    "when": "Marteau sur l'enclume, au village et à la gorge",
+    "versions": [
+     [
+      {
+       "fs": 592112,
+       "long": 3
+      }
+     ],
+     [
+      {
+       "fs": 321889,
+       "long": 3.2
+      }
+     ],
+     [
+      {
+       "fs": 103071,
+       "long": 3
+      }
+     ]
+    ]
+   },
+   {
+    "id": "lieu-dirigeable",
+    "name": "Dirigeable",
+    "when": "Hélices au-dessus de la gorge",
+    "loop": 6,
+    "versions": [
+     [
+      {
+       "fs": 578181
+      }
+     ],
+     [
+      {
+       "fs": 209770
+      }
+     ],
+     [
+      {
+       "fs": 624420
+      }
+     ]
+    ]
+   },
+   {
+    "id": "lieu-vapeur",
+    "name": "Jet de vapeur",
+    "when": "Gorge rouage, usine, geysers",
+    "versions": [
+     [
+      {
+       "fs": 398077,
+       "long": 2
+      }
+     ],
+     [
+      {
+       "fs": 234782,
+       "long": 1.4
+      }
+     ],
+     [
+      {
+       "fs": 365071,
+       "long": 2.2
+      }
+     ]
+    ]
+   },
+   {
+    "id": "lieu-feu",
+    "name": "Torches et braseros",
+    "when": "Tout près seulement",
+    "loop": 4,
+    "versions": [
+     [
+      {
+       "fs": 558967
+      }
+     ],
+     [
+      {
+       "fs": 650574
+      }
+     ],
+     [
+      {
+       "fs": 852107
+      }
+     ]
+    ]
+   },
+   {
+    "id": "lieu-bateau",
+    "name": "Corne de bateau",
+    "when": "Neon Harbour, rare et lointaine",
+    "versions": [
+     [
+      {
+       "fs": 346108,
+       "long": 3.5
+      }
+     ],
+     [
+      {
+       "fs": 420716,
+       "long": 4
+      }
+     ],
+     [
+      {
+       "fs": 636075,
+       "long": 4
+      }
+     ]
+    ]
+   },
+   {
+    "id": "lieu-klaxon",
+    "name": "Klaxon de voiture",
+    "when": "Quand tu gênes la circulation",
+    "versions": [
+     [
+      {
+       "fs": 436589,
+       "long": 0.9
+      }
+     ],
+     [
+      {
+       "fs": 164625,
+       "long": 0.9
+      }
+     ],
+     [
+      {
+       "fs": 254678,
+       "long": 1.2
+      }
+     ]
+    ]
+   },
+   {
+    "id": "lieu-voiture",
+    "name": "Voiture qui passe",
+    "when": "Circulation de Retro City",
+    "versions": [
+     [
+      {
+       "fs": 171447,
+       "long": 3.5
+      }
+     ],
+     [
+      {
+       "fs": 237337,
+       "long": 3.5
+      }
+     ],
+     [
+      {
+       "fs": 465397,
+       "long": 3.5
+      }
+     ]
+    ]
+   },
+   {
+    "id": "lieu-usine",
+    "name": "Usine de robots",
+    "when": "Machines au loin",
+    "loop": 5,
+    "versions": [
+     [
+      {
+       "fs": 271096
+      }
+     ],
+     [
+      {
+       "fs": 395042
+      }
+     ],
+     [
+      {
+       "fs": 136878
+      }
+     ]
+    ]
+   },
+   {
+    "id": "lieu-robot",
+    "name": "Bras de robot",
+    "when": "Près de la chaîne",
+    "versions": [
+     [
+      {
+       "fs": 448375,
+       "long": 0.8
+      }
+     ],
+     [
+      {
+       "fs": 136761,
+       "long": 1.6
+      }
+     ],
+     [
+      {
+       "fs": 435731,
+       "long": 2
+      }
+     ]
+    ]
+   },
+   {
+    "id": "lieu-wagonnet",
+    "name": "Wagonnet et rails",
+    "when": "Mine de cristaux",
+    "loop": 4,
+    "versions": [
+     [
+      {
+       "fs": 435711
+      }
+     ],
+     [
+      {
+       "fs": 351382
+      }
+     ],
+     [
+      {
+       "fs": 538758
+      }
+     ]
+    ]
+   },
+   {
+    "id": "lieu-porte",
+    "name": "Grande porte",
+    "when": "Portes des lieux et des courses",
+    "versions": [
+     [
+      {
+       "fs": 243699,
+       "long": 2.6
+      }
+     ],
+     [
+      {
+       "fs": 107640,
+       "long": 1.1
+      }
+     ],
+     [
+      {
+       "fs": 176146,
+       "long": 0.9
+      }
+     ]
+    ]
+   },
+   {
+    "id": "lieu-ascenseur",
+    "name": "Ascenseur du Toit Néon",
+    "when": "À l'arrivée en haut",
+    "versions": [
+     [
+      {
+       "fs": 588718,
+       "long": 0.7
+      }
+     ],
+     [
+      {
+       "fs": 556700,
+       "long": 2
+      }
+     ],
+     [
+      {
+       "fs": 467299,
+       "long": 2
+      }
+     ]
+    ]
+   },
+   {
+    "id": "lieu-teleporteur",
+    "name": "Téléporteur",
+    "when": "Vaisseau et station",
+    "versions": [
+     [
+      {
+       "fs": 150950,
+       "long": 1.2
+      }
+     ],
+     [
+      {
+       "fs": 172207,
+       "long": 0.8
+      }
+     ],
+     [
+      {
+       "fs": 245731,
+       "long": 2.4
+      }
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "group": "Les ambiances",
+  "sounds": [
+   {
+    "id": "amb-ville",
+    "name": "Ville",
+    "when": "Aujourd'hui : rien de propre à la ville",
+    "loop": 8,
+    "versions": [
+     [
+      {
+       "fs": 341550
+      }
+     ],
+     [
+      {
+       "fs": 319360
+      }
+     ],
+     [
+      {
+       "fs": 233689
+      }
+     ]
+    ]
+   },
+   {
+    "id": "amb-village",
+    "name": "Village",
+    "when": "Des gens, au loin",
+    "loop": 8,
+    "versions": [
+     [
+      {
+       "fs": 457043,
+       "fx": "lowpass=f=5000"
+      }
+     ],
+     [
+      {
+       "fs": 333415
+      }
+     ],
+     [
+      {
+       "fs": 653920
+      }
+     ]
+    ]
+   },
+   {
+    "id": "amb-marais",
+    "name": "Marais la nuit",
+    "when": "Aujourd'hui : la jungle",
+    "loop": 8,
+    "versions": [
+     [
+      {
+       "fs": 121556
+      }
+     ],
+     [
+      {
+       "fs": 370864
+      }
+     ],
+     [
+      {
+       "fs": 705953
+      }
+     ]
+    ]
+   },
+   {
+    "id": "amb-prairie",
+    "name": "Prairie le jour",
+    "when": "Alouettes et champs",
+    "loop": 8,
+    "versions": [
+     [
+      {
+       "fs": 244357
+      }
+     ],
+     [
+      {
+       "fs": 255232
+      }
+     ],
+     [
+      {
+       "fs": 464764
+      }
+     ]
+    ]
+   },
+   {
+    "id": "amb-vaisseau",
+    "name": "Vaisseau et station",
+    "when": "Le ronron de l'espace",
+    "loop": 8,
+    "versions": [
+     [
+      {
+       "fs": 221570,
+       "pitch": 7
+      }
+     ],
+     [
+      {
+       "fs": 389713
+      }
+     ],
+     [
+      {
+       "fs": 663391
+      }
+     ]
+    ]
+   },
+   {
+    "id": "amb-labo",
+    "name": "Labo toxique",
+    "when": "Des bulles épaisses",
+    "loop": 6,
+    "versions": [
+     [
+      {
+       "fs": 783118
+      }
+     ],
+     [
+      {
+       "fs": 161717
+      }
+     ],
+     [
+      {
+       "fs": 542585,
+       "pitch": -4
+      }
+     ]
+    ]
+   }
+  ]
+ }
+]
