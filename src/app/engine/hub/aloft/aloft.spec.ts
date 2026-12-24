@@ -262,6 +262,9 @@ describe("le ciel de la balade (HubAloft)", () => {
     aloft.tick(on("nid", 20, 30), free);
     expect(aloft.talker).not.toBeNull();
     expect(aloft.zoneName(false)).toBe("Le Nid de montgolfières");
+    aloft.leave();
+    expect(aloft.zoneName(false)).toBeNull();
+    aloft.tick(on("nid", 20, 30), free);
     aloft.tick(kart({ x: 7180, y: 13_450, h: 40, airborne: true }), free);
     expect(aloft.talker).toBeNull();
     expect(aloft.zoneName(false)).toBeNull();

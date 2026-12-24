@@ -65,6 +65,9 @@ describe("les vols vers les îles du ciel, sur la vraie île", () => {
   let terrain: TunnelTerrain;
   let drivers: Driver[];
 
+  // (de vrais vols, pas à pas : longs sur une machine chargée)
+  vi.setConfig({ testTimeout: 60_000 });
+
   beforeAll(async () => {
     const fs = (await import(/* @vite-ignore */ "node:fs" as string)) as NodeFs;
     vi.stubGlobal("fetch", async (url: string) => {

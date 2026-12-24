@@ -2926,6 +2926,7 @@ export class HubService implements HubDebugHost {
       this.terrain.islets.time += PHYSICS_STEP;
     }
     if (this.race) {
+      this.aloft.leave();
       // (in a race, an arena, a boss's: only if its course lends it, to all)
       this.floodArena(this.race);
       this.lendClaws(this.race);
@@ -2940,6 +2941,7 @@ export class HubService implements HubDebugHost {
       return;
     }
     if (this.deep?.active) {
+      this.aloft.leave();
       this.deepTick(now);
       return;
     }

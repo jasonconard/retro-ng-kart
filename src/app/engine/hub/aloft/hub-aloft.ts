@@ -109,8 +109,13 @@ export class HubAloft {
   hide() {
     this.view?.dispose();
     this.view = null;
-    this.stop();
+    this.leave();
+  }
+
+  /** Le kart n'est plus en balade sur l'île (une course, le grand fond) */
+  leave() {
     this.on = null;
+    this.stop();
   }
 
   /** La Descente s'arrête (une course, un défi, un voyage) */

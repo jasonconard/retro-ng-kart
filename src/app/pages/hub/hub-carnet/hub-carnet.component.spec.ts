@@ -55,9 +55,10 @@ describe("HubCarnetComponent", () => {
     view.setSide("sakura");
     await fixture.whenStable();
     // (the dojo, the temple, the maze, the ninja village, the fox shrine, the
-    // semaphore; the bamboo grove's clearing now its own zone's)
-    expect(element.querySelectorAll(".card").length).toBe(6);
-    expect(element.querySelectorAll(".card.unknown").length).toBe(5);
+    // semaphore; the bamboo grove's clearing now its own zone's;
+    // the lighthouse in the sky, out of the zone's tally)
+    expect(element.querySelectorAll(".card").length).toBe(7);
+    expect(element.querySelectorAll(".card.unknown").length).toBe(6);
     expect(element.querySelector(".card.unknown")!.textContent).toContain(
       "Indice"
     );
