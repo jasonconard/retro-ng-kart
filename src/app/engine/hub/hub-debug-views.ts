@@ -83,8 +83,8 @@ export const HUB_DEBUG_VIEWS: readonly HubDebugView[] = [
     lookY: 8102,
     hour: 10,
     weather: "sunny",
-    eye: [10_489, 8069, 90],
-    aim: [10_454, 8083, 88],
+    eye: [10_468.8, 8080.2, 82.4],
+    aim: [10_460, 8083.8, 81.9],
   },
   {
     name: "tuyaux",
@@ -95,8 +95,8 @@ export const HUB_DEBUG_VIEWS: readonly HubDebugView[] = [
     lookY: 11_934,
     hour: 10,
     weather: "sunny",
-    eye: [3612, 11_996, 22],
-    aim: [3597, 11_968, 20],
+    eye: [3601.5, 11_979.5, 16],
+    aim: [3597.8, 11_972.5, 15.5],
   },
   // L'éclairage des routes (tools/hub/road_lights.py), un milieu chacune, à 22 h
   {

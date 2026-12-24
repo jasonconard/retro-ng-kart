@@ -5,7 +5,7 @@ import { CARNET_PLACES } from "../carnet/carnet-catalog";
 import { PlaceGrid } from "../carnet/carnet-detect";
 import { TunnelTerrain } from "../hub-tunnels";
 import type { Island } from "../island";
-import { SHRINK_SCALE } from "../progression/shrink";
+import { SHRINK_SCALE, TINY_WORLD } from "../progression/shrink";
 import { clashes, driving, propsAround, readIsland } from "./island-bench";
 import { TINY_CLEARINGS } from "./tiny-ground";
 import { TINY_FOLK, tinyNpcs } from "./tiny-folk";
@@ -233,7 +233,7 @@ describe("Chapeau-Bas, ses murs", () => {
         expect(village.room(at.x, at.y, h)).toBe(false);
       }
     }
-    const out = kart(0, -V.outer - 7, 0.4);
+    const out = kart(0, -V.outer - 13, SHRINK_SCALE);
     expect(village.inside(out.x, out.y, out.h)).toBe(false);
     expect(village.room(out.x, out.y, out.h)).toBe(true);
     // (sur le chapeau : dehors)
@@ -245,8 +245,8 @@ describe("Chapeau-Bas, ses murs", () => {
 
   it("devant le passage : un mot au grand, une aide au petit", () => {
     expect(village.refused(kart(0, -V.outer - 4, 1))).toBe(true);
-    expect(village.refused(kart(0, -V.outer - 4, 0.4))).toBe(false);
-    const racer = kart(6, -V.outer - 8, 0.4);
+    expect(village.refused(kart(0, -V.outer - 4, SHRINK_SCALE))).toBe(false);
+    const racer = kart(6, -V.outer - 8, SHRINK_SCALE);
     const aim = village.aim(racer)!;
     const at = inVillage(racer.x + aim.dx, racer.y + aim.dy);
     expect(at.u).toBeLessThan(6);
@@ -520,7 +520,7 @@ describe("Chapeau-Bas sur la vraie île", () => {
     }
     service.terrain = null;
     service.obstacle = null;
-    // (le pilote d'essai, sans dérapage : de 9 à 11 s, l'argent ; l'or se cherche)
+    // (le pilote d'essai, sans dérapage : autour de 9 s, l’argent ; l'or se cherche)
     for (const time of times) {
       expect(tinyMedal(time)).toBe("argent");
     }
@@ -529,10 +529,15 @@ describe("Chapeau-Bas sur la vraie île", () => {
   it("le dessus du chapeau porte qui s'y pose ; dessous, le sol reste celui de l'île", () => {
     terrain.nooks = village;
     terrain.attend(capTop(30) + 5);
-    expect(terrain.heightAt(V.x + 30, V.y)).toBeCloseTo(capTop(30));
+    expect(terrain.heightAt(V.x + 30 * TINY_WORLD, V.y)).toBeCloseTo(
+      capTop(30)
+    );
     terrain.attend(V.base);
     expect(
-      Math.abs(terrain.heightAt(V.x + 30, V.y) - villageFloor(V.x + 30, V.y))
+      Math.abs(
+        terrain.heightAt(V.x + 30 * TINY_WORLD, V.y) -
+          villageFloor(V.x + 30 * TINY_WORLD, V.y)
+      )
     ).toBeLessThan(0.6);
     expect(TINY_HOUSES.length).toBeGreaterThan(5);
   });

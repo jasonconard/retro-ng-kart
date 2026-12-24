@@ -6,6 +6,7 @@ import {
   type HubRaceEntry,
   decodeRace,
 } from "../race/hub-race-data";
+import { SHRINK_FITS, TINY_WORLD as S } from "../progression/shrink";
 import { TINY_HEIGHTS, TINY_HEIGHT_STEP } from "./tiny-heights";
 
 /**
@@ -21,7 +22,22 @@ import { TINY_HEIGHTS, TINY_HEIGHT_STEP } from "./tiny-heights";
 export const TINY_RACE = "tiny-race";
 export const TINY_RACE_NAME = "Au ras des pâquerettes";
 
+/**
+ * Le tracé est mesuré dans son repère (autour du même milieu), puis posé sur l'île à
+ * l'échelle TINY_WORLD : `inTiny` y mène un point de l'île, `fromTiny` en revient. Ce que
+ * le jeu appelle (tinyGround, tinyRoad, onPetal, tinyBlocks, tinyHeight, tinyCourse,
+ * tinySite) parle des points de l'île ; le reste, de ceux du repère.
+ */
 export const TINY_CIRCUIT = { x: 11_020, y: 8400, biome: "forest" } as const;
+
+export const inTiny = (x: number, y: number): Point => ({
+  x: TINY_CIRCUIT.x + (x - TINY_CIRCUIT.x) / S,
+  y: TINY_CIRCUIT.y + (y - TINY_CIRCUIT.y) / S,
+});
+export const fromTiny = (x: number, y: number): Point => ({
+  x: TINY_CIRCUIT.x + (x - TINY_CIRCUIT.x) * S,
+  y: TINY_CIRCUIT.y + (y - TINY_CIRCUIT.y) * S,
+});
 
 /** La demi-largeur de la piste (px) */
 export const TRACK_HALF = 17;
@@ -346,8 +362,8 @@ for (const spot of TINY_TRACK) {
   cell(cellOf(spot.x), cellOf(spot.y)).spots.push(spot);
 }
 
-/** Le circuit tient dans ce rectangle autour de son milieu (px) */
-export const TINY_REACH = { u: 262, v: 222 } as const;
+/** Le circuit tient dans ce rectangle autour de son milieu (px de l'île) */
+export const TINY_REACH = { u: 262 * S, v: 222 * S } as const;
 const near = (x: number, y: number) =>
   Math.abs(x - TINY_CIRCUIT.x) < TINY_REACH.u &&
   Math.abs(y - TINY_CIRCUIT.y) < TINY_REACH.v;
@@ -379,10 +395,11 @@ const inShortcut = (x: number, y: number) =>
   );
 
 /** La part de vitesse du sol là (NaN : le sol de l'île) */
-export function tinyGround(x: number, y: number): number {
-  if (!near(x, y)) {
+export function tinyGround(px: number, py: number): number {
+  if (!near(px, py)) {
     return Number.NaN;
   }
+  const { x, y } = inTiny(px, py);
   const gap = gapNear(x, y);
   if (gap <= TRACK_HALF) {
     return TINY_PUDDLES.some((one) => inOval(one, x, y))
@@ -396,12 +413,22 @@ export function tinyGround(x: number, y: number): number {
 }
 
 /** Sur la piste ou un raccourci : une route, pour la course (l'aimant n'y vient pas) */
-export const tinyRoad = (x: number, y: number): boolean =>
-  near(x, y) && (gapNear(x, y) <= TRACK_HALF + 2 || inShortcut(x, y));
+export const tinyRoad = (px: number, py: number): boolean => {
+  if (!near(px, py)) {
+    return false;
+  }
+  const { x, y } = inTiny(px, py);
+  return gapNear(x, y) <= TRACK_HALF + 2 || inShortcut(x, y);
+};
 
 /** Le pétale sous (x, y), qui lance */
-export const onPetal = (x: number, y: number): boolean =>
-  near(x, y) && TINY_PETALS.some((one) => inOval(one, x, y));
+export const onPetal = (px: number, py: number): boolean => {
+  if (!near(px, py)) {
+    return false;
+  }
+  const { x, y } = inTiny(px, py);
+  return TINY_PETALS.some((one) => inOval(one, x, y));
+};
 
 /** Au-dessus de cette hauteur sur le sol, un kart en l'air passe par-dessus (px) */
 export const ROCK_TALL = 9;
@@ -431,15 +458,18 @@ export function rockDepth(x: number, y: number, size: number): number {
 
 /** Le kart ne peut pas aller là (posé dans un caillou : il en sort toujours) */
 export function tinyBlocks(racer: Racer, x: number, y: number): boolean {
-  if (!near(x, y)) {
+  // (un kart à sa taille roule sur tout ça : le plus gros caillou lui fait un pixel)
+  if (!near(x, y) || (racer.size ?? 1) > SHRINK_FITS) {
     return false;
   }
-  const size = racer.size ?? 1;
-  const deep = rockDepth(x, y, size);
+  const size = (racer.size ?? 1) / S;
+  const to = inTiny(x, y);
+  const from = inTiny(racer.x, racer.y);
+  const deep = rockDepth(to.x, to.y, size);
   return (
     deep > 0 &&
-    racer.h < tinyHeight(x, y) + ROCK_TALL &&
-    deep > rockDepth(racer.x, racer.y, size) - 1e-6
+    racer.h < tinyHeight(x, y) + ROCK_TALL * S &&
+    deep > rockDepth(from.x, from.y, size) - 1e-6
   );
 }
 
@@ -578,17 +608,25 @@ const SEAL_PAST = 16;
 export function tinyCourse(): HubRaceCourse {
   const line = racingOffsets().map(({ off, clearance }, i) => {
     const p = TINY_TRACK[i];
-    return { x: p.x - p.dy * off, y: p.y + p.dx * off, clearance };
+    return {
+      ...fromTiny(p.x - p.dy * off, p.y + p.dx * off),
+      clearance: clearance * S,
+    };
   });
   const indexes = CHECKPOINTS.map((one) => Math.round(one / PER));
   const gate = (past: number) =>
     indexes.map((index) => {
       const { x, y, dx, dy } = TINY_TRACK[index];
       const half = TRACK_HALF + past;
-      return [x + dy * half, y - dx * half, x - dy * half, y + dx * half];
+      const a = fromTiny(x + dy * half, y - dx * half);
+      const b = fromTiny(x - dy * half, y + dx * half);
+      return [a.x, a.y, b.x, b.y];
     });
-  const start = TINY_TRACK[0];
-  const dome = around(TINY_TRACK, 48);
+  const start = {
+    ...TINY_TRACK[0],
+    ...fromTiny(TINY_TRACK[0].x, TINY_TRACK[0].y),
+  };
+  const dome = around(TINY_TRACK, 48).map((p) => fromTiny(p.x, p.y));
   const xs = dome.map((p) => p.x);
   const ys = dome.map((p) => p.y);
   const entry: HubRaceEntry = {
@@ -604,7 +642,8 @@ export function tinyCourse(): HubRaceCourse {
         -(GRID.first + GRID.slot * k),
         k % 2 ? GRID.side : -GRID.side
       );
-      return [p.x, p.y];
+      const at = fromTiny(p.x, p.y);
+      return [at.x, at.y];
     }),
     checkpoints: gate(GATE_PAST),
     gates: gate(SEAL_PAST),
@@ -620,10 +659,21 @@ export function tinyCourse(): HubRaceCourse {
   if (!course) {
     throw new Error("circuit miniature : tracé refusé");
   }
+  // (les adversaires le voient en grand : les distances de leur conduite sont en px)
+  const { points, clearance, checkpointIndexes } = course.racingLine;
+  course.racingLine.grown = {
+    unit: S,
+    line: {
+      points: points.map((p) => ({ x: p.x / S, y: p.y / S })),
+      clearance: clearance.map((one) => one / S),
+      checkpointIndexes,
+    },
+  };
   return course;
 }
 
-/** Son arche, au sud de la piste, à la taille d'un grand kart */
+/** Son arche, au sud de la piste (px de l'île), à la taille d'un grand kart */
+const ARCH_AWAY = 55;
 export function tinySite(): IslandSite {
   const { x, y } = TINY_CIRCUIT;
   return {
@@ -632,8 +682,8 @@ export function tinySite(): IslandSite {
     kind: "race",
     unsigned: true,
     x,
-    y: y + 205,
-    h: tinyHeight(x, y + 205),
+    y: y + ARCH_AWAY,
+    h: tinyHeight(x, y + ARCH_AWAY),
     archWay: [0, -1, 26],
   };
 }

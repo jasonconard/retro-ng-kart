@@ -1,6 +1,6 @@
 import type { Point } from "../../models/point";
 import { GRAVITY, JUMP_DURATION } from "../../models/racer";
-import { SHRINK_PACE } from "../progression/shrink";
+import { LENT_PACE } from "../progression/shrink";
 import type { BossPrey } from "./boss-foe";
 import {
   King,
@@ -214,7 +214,7 @@ export function simulateKing(
     }
     const dazed = now < spun;
     const wayBefore = kart.way;
-    const top = player.speed * (foe.lendsShrink ? SHRINK_PACE : 1);
+    const top = player.speed * (foe.lendsShrink ? LENT_PACE : 1);
     if (!dazed) {
       const turn = wrap(want - kart.way);
       kart.way = wrap(kart.way + Math.max(-TURN, Math.min(TURN, turn)));

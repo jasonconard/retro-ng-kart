@@ -2,6 +2,7 @@ import { signal } from "@angular/core";
 import type { MeshBasicMaterial, Scene } from "three";
 import type { Racer } from "../../models/racer";
 import { HubTalk } from "../hub-talk";
+import { TINY_WORLD } from "../progression/shrink";
 import { tinyNpcs } from "./tiny-folk";
 import {
   LAMPS,
@@ -32,7 +33,7 @@ const STEP = 1 / 60;
 /** Le chrono affiché : dix fois par seconde */
 const ROUND_EVERY = 6;
 /** On se parle de tout près, à cette taille (part des distances de hub-talk.ts) */
-const TALK_REACH = 0.1;
+const TALK_REACH = 0.1 * TINY_WORLD;
 
 export type TinyWord =
   | "hud.tiny.locked"
@@ -244,7 +245,7 @@ export class HubTiny {
   static spots(): Record<string, { x: number; y: number; way: number }> {
     const { way } = TINY_VILLAGE;
     return {
-      dehors: { ...fromVillage(0, -115), way },
+      dehors: { ...fromVillage(0, -170), way },
       dedans: { ...fromVillage(0, -38), way },
       defi: { ...fromVillage(18, -31), way: (way + 340) % 360 },
     };

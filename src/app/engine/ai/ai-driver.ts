@@ -130,6 +130,29 @@ export function getAiActions(
   line: RacingLine,
   topSpeed: number
 ): Actions {
+  if (!line.grown) {
+    return lineActions(racer, line, topSpeed);
+  }
+  // (a miniature track: the kart lent its place and speed there, then given its own back)
+  const { unit, line: grown } = line.grown;
+  const { x, y, speed } = racer;
+  racer.x = x / unit;
+  racer.y = y / unit;
+  racer.speed = speed / unit;
+  try {
+    return lineActions(racer, grown, topSpeed / unit);
+  } finally {
+    racer.x = x;
+    racer.y = y;
+    racer.speed = speed;
+  }
+}
+
+function lineActions(
+  racer: Racer,
+  line: RacingLine,
+  topSpeed: number
+): Actions {
   const ai = racer.ai;
   const points = line.points;
   const count = points.length;

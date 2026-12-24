@@ -1,3 +1,4 @@
+import { shrunkPedals } from "../hub/progression/shrink";
 import {
   CREST_BREAK,
   CREST_LAUNCH,
@@ -502,7 +503,10 @@ export class RacerService {
     }
     if (impact) {
       // A hit (not a kart already stopped against the wall)
-      if (!racer.againstWall && Math.abs(racer.speed) > WALL_HIT_SPEED) {
+      if (
+        !racer.againstWall &&
+        Math.abs(racer.speed) > WALL_HIT_SPEED * shrunkPedals(racer.size ?? 1)
+      ) {
         racer.wallHits++;
       }
       racer.againstWall = true;
@@ -556,11 +560,15 @@ export class RacerService {
     if (step === 0) {
       return false;
     }
+    // (minuscule : le mur sondé et longé à sa taille)
+    const small = shrunkPedals(racer.size ?? 1);
     const n = surfaceNormal(
       impact.x,
       impact.y,
       (x, y) => this.blocked(racer, x, y),
-      WALL_NORMAL_RINGS,
+      small < 1
+        ? WALL_NORMAL_RINGS.map((ring) => ring * small)
+        : WALL_NORMAL_RINGS,
       WALL_NORMAL_SAMPLES
     );
     if (!n) {
@@ -583,8 +591,8 @@ export class RacerService {
     let moved = false;
     for (const share of [1, 0.5]) {
       for (const push of [0, WALL_PUSH, 2 * WALL_PUSH]) {
-        const x = racer.x + tx * share + n.x * push;
-        const y = racer.y + ty * share + n.y * push;
+        const x = racer.x + tx * share + n.x * push * small;
+        const y = racer.y + ty * share + n.y * push * small;
         if (!this.pathBlocked(racer, x, y)) {
           this.manageCheckpoints(racer, x, y);
           racer.x = x;
@@ -1121,7 +1129,7 @@ export class RacerService {
         racer.groundBeforeJump = null;
         if (
           !fireHop &&
-          racer.speed > DRIFT_MIN_SPEED &&
+          racer.speed > DRIFT_MIN_SPEED * shrunkPedals(racer.size ?? 1) &&
           racer.rotateDirection !== RotateDirection.front
         ) {
           racer.driftDirection = racer.rotateDirection;

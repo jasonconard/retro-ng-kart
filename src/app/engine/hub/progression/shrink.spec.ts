@@ -145,7 +145,7 @@ describe("rapetisser", () => {
     let last = 1;
     shrink.tick({ ...FREE, held: true });
     for (let k = 0; k < SHRINK_TIME + 60; k++) {
-      expect(Math.abs(shrink.scale - last)).toBeLessThan(0.06);
+      expect(Math.abs(shrink.scale - last)).toBeLessThan(0.08);
       const [from, half, to] = [shrink.at(0), shrink.at(0.5), shrink.at(1)];
       expect(from).toBeCloseTo(last);
       expect(to).toBe(shrink.scale);

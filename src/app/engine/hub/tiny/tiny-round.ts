@@ -33,7 +33,7 @@ export const TINY_ROUND_LIMIT = 60;
 
 /** Les médailles (s) et leurs pièces */
 export const TINY_MEDALS = [
-  { id: "or", time: 9, coins: 300 },
+  { id: "or", time: 8.5, coins: 300 },
   { id: "argent", time: 13, coins: 150 },
   { id: "bronze", time: 24, coins: 80 },
 ] as const;

@@ -1,5 +1,5 @@
 import type { Racer } from "../../models/racer";
-import { SHRINK_FITS } from "./shrink";
+import { SHRINK_FITS, TINY_WORLD as S } from "./shrink";
 
 /**
  * LES PASSAGES DU KART RAPETISSÉ (shrink.ts) : terriers et trous de souris, un trésor au
@@ -7,7 +7,7 @@ import { SHRINK_FITS } from "./shrink";
  *
  * Un passage est un bloc à demi enterré (`half` de demi-largeur, `long` de profondeur,
  * `tall` de haut) percé d'une galerie. Son repère : `u` en travers, `v` vers le fond,
- * depuis sa bouche (x, y) ; `way` (degrés) est le cap de qui entre. Le sol reste celui de
+ * depuis sa bouche (x, y), posé sur l'île à l'échelle TINY_WORLD (shrink.ts) ; `way` (degrés) est le cap de qui entre. Le sol reste celui de
  * l'île (`base` à la bouche, penché de `tilt`, mesurés sur elle) : seuls ses murs
  * s'ajoutent, et son dessus, où un kart qui saute se pose.
  */
@@ -230,8 +230,8 @@ export const nookOf = (id: string): Nook | undefined =>
 /** Un point de l'île dans le repère d'un passage */
 export function inNook(nook: Nook, x: number, y: number) {
   const a = (nook.way * Math.PI) / 180;
-  const dx = x - nook.x;
-  const dy = y - nook.y;
+  const dx = (x - nook.x) / S;
+  const dy = (y - nook.y) / S;
   return {
     u: dx * Math.cos(a) - dy * Math.sin(a),
     v: dx * Math.sin(a) + dy * Math.cos(a),
@@ -242,16 +242,21 @@ export function inNook(nook: Nook, x: number, y: number) {
 export function fromNook(nook: Nook, u: number, v: number) {
   const a = (nook.way * Math.PI) / 180;
   return {
-    x: nook.x + u * Math.cos(a) + v * Math.sin(a),
-    y: nook.y - u * Math.sin(a) + v * Math.cos(a),
+    x: nook.x + (u * Math.cos(a) + v * Math.sin(a)) * S,
+    y: nook.y + (v * Math.cos(a) - u * Math.sin(a)) * S,
   };
 }
 
+/** Son sol, dans son repère (0 : à la bouche) */
+export const nookSlope = (nook: Nook, u: number, v: number): number =>
+  nook.tilt[0] * u + nook.tilt[1] * v;
+
+/** Son sol sur l'île */
 export const nookFloor = (nook: Nook, u: number, v: number): number =>
-  nook.base + nook.tilt[0] * u + nook.tilt[1] * v;
+  nook.base + nookSlope(nook, u, v) * S;
 
 /** Son dessus : plat */
-export const nookTop = (nook: Nook): number => nook.base + nook.tall;
+export const nookTop = (nook: Nook): number => nook.base + nook.tall * S;
 
 /** La galerie à `v` (devant la bouche : comme à la bouche) */
 export function sectionAt(nook: Nook, v: number): Omit<NookStation, "v"> {
@@ -293,13 +298,13 @@ export const bodyDepth = (nook: Nook, u: number, v: number, margin: number) =>
   );
 
 /** Un kart un peu sous le dessus s'y pose encore (px) */
-const TOP_CATCH = 3;
-/** Le gabarit du kart (à l'échelle 1) devant un mur */
-const KART_SPAN = 2.5;
+const TOP_CATCH = 3 * S;
+/** Le gabarit du kart (à l'échelle 1) devant un mur, dans le repère du passage */
+const KART_SPAN = 2.5 / S;
 /** Le petit kart, lui, frôle les murs de la galerie */
 const GALLERY_INSET = 1.2;
 /** Pour regrandir : dehors d'autant */
-const ROOM = 6;
+const ROOM = 3 / S;
 const NEAR = 90;
 
 /** L'aide à l'entrée : devant la bouche, vers son axe */
@@ -385,7 +390,10 @@ export class Nooks {
       return null;
     }
     const { u, v } = inNook(nook, racer.x, racer.y);
-    return v > -10 && v < 0 && Math.abs(u) < 6 && racer.h < nookTop(nook) - 6
+    return v > -10 / S &&
+      v < 0 &&
+      Math.abs(u) < 5 / S &&
+      racer.h < nookTop(nook) - 6 * S
       ? nook
       : null;
   }
@@ -403,7 +411,7 @@ export class Nooks {
     if (Math.cos(((racer.rotation - nook.way) * Math.PI) / 180) < 0.7) {
       return null;
     }
-    const push = Math.max(-AIM.pull, Math.min(AIM.pull, -u));
+    const push = Math.max(-AIM.pull, Math.min(AIM.pull, -u)) * S;
     const a = (nook.way * Math.PI) / 180;
     return { dx: push * Math.cos(a), dy: -push * Math.sin(a) };
   }
@@ -455,7 +463,7 @@ export class Nooks {
     }
     const a = inNook(nook, kart.x, kart.y);
     const b = inNook(nook, eye.x, -eye.y);
-    const top = nookTop(nook) + 1;
+    const top = nookTop(nook) + S;
     const free = (u: number, v: number) =>
       bodyDepth(nook, u, v, 1) <= 0 || inGallery(nook, u, v, 0.8);
     if (eye.z < top || inGallery(nook, a.u, a.v, 0)) {
@@ -475,7 +483,7 @@ export class Nooks {
     if (e.v > 0 && inGallery(nook, e.u, e.v, 0)) {
       eye.z = Math.min(
         eye.z,
-        nookFloor(nook, e.u, e.v) + sectionAt(nook, e.v).height - 0.4
+        nookFloor(nook, e.u, e.v) + (sectionAt(nook, e.v).height - 0.4) * S
       );
     }
   }

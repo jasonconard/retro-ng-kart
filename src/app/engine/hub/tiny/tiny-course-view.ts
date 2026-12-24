@@ -1,4 +1,6 @@
 import { Mesh, type MeshBasicMaterial, type Scene } from "three";
+import { TINY_LIFT } from "../progression/kart-shrink";
+import { TINY_WORLD } from "../progression/shrink";
 import { TINY_CIRCUIT, TINY_REACH } from "./tiny-course";
 import { TINY_BASE, tinyTrack } from "./tiny-course-models";
 
@@ -17,7 +19,8 @@ export class TinyCourseView {
     this.far = new Mesh(tinyTrack(false), material);
     for (const one of [this.near, this.far]) {
       one.name = "tiny-course";
-      one.position.set(TINY_CIRCUIT.x, -TINY_CIRCUIT.y, TINY_BASE);
+      one.position.set(TINY_CIRCUIT.x, -TINY_CIRCUIT.y, TINY_BASE + TINY_LIFT);
+      one.scale.setScalar(TINY_WORLD);
     }
     scene.add(this.near);
     farScene.add(this.far);

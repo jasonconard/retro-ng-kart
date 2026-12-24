@@ -21,7 +21,7 @@ import { fromNook, NOOKS } from "./progression/nooks";
 import { SHRINK_PACE, SHRINK_SCALE } from "./progression/shrink";
 import type { HubAloft } from "./aloft/hub-aloft";
 import { HubService } from "./hub.service";
-import { TINY_PETALS, TINY_RACE } from "./tiny/tiny-course";
+import { fromTiny, TINY_PETALS, TINY_RACE } from "./tiny/tiny-course";
 import { HubRemoteKarts } from "./hub-remote-karts";
 import { GLIDE_DIVE, GLIDE_FALL, type Glider } from "./progression/glider";
 import type { KartClimb } from "./progression/kart-climb";
@@ -306,7 +306,7 @@ describe("HubService : rapetisser", () => {
     const player = (inside.player = kart({ airborne: false }));
     const [petal] = TINY_PETALS;
     const others = [1, 2].map((k) =>
-      kart({ airborne: false, x: petal.x + k, y: petal.y })
+      kart({ airborne: false, ...fromTiny(petal.x + k, petal.y) })
     );
     const [other, remote] = others;
     const race = {

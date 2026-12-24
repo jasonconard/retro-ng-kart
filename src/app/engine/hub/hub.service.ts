@@ -457,8 +457,13 @@ import {
 import {
   KartShrink,
   type ShrinkHud,
+  GRASS_TOP,
+  ROAD_TOP,
+  seesFrom,
   shrunkHeight,
+  TINY_TOP,
 } from "./progression/kart-shrink";
+import { LENT_SCALE } from "./progression/shrink";
 import { ClimbView } from "./progression/climb-view";
 import { ClimbService } from "./progression/climb.service";
 import { CLIMB_WALLS } from "./progression/climb-places";
@@ -3814,6 +3819,20 @@ export class HubService implements HubDebugHost {
     );
   }
 
+  /** Ce qu'un petit kart a sous les roues là : la route, un de ses lieux, l'herbe */
+  private underWheels(x: number, y: number): number {
+    const level = this.island?.heightAt(x, y) ?? 0;
+    if (tinyRoad(x, y) || (this.nookView && this.burrowed(x, y, level))) {
+      return TINY_TOP;
+    }
+    // (le ruban déborde de ses cases : on y monte un peu avant)
+    const road = (dx: number, dy: number) =>
+      !!this.island?.isRoad(x + dx, y + dy);
+    return road(0, 0) || road(8, 0) || road(-8, 0) || road(0, 8) || road(0, -8)
+      ? ROAD_TOP
+      : GRASS_TOP;
+  }
+
   private shrinkTick(player: Racer) {
     const may = this.mayShrink();
     // (au fond ou en course : leurs coordonnées, leur place à eux)
@@ -3883,7 +3902,7 @@ export class HubService implements HubDebugHost {
       return `passages : ${NOOKS.map((one) => one.id).join(", ")}`;
     }
     this.debugShrink = true;
-    const at = fromNook(nook, 0, -40);
+    const at = fromNook(nook, 0, -90);
     const placed = await this.teleport(at.x, at.y, nook.way, true);
     return placed
       ? `${nook.name} (${nook.x}, ${nook.y}) : rapetisse (E, X à la manette) et entre`
@@ -5911,6 +5930,14 @@ export class HubService implements HubDebugHost {
     const sin = Math.sin(angle);
     // (rapetissé : tout ce qui se mesure au kart le suit, caméra comprise)
     const size = this.shrinking.frame(alpha);
+    if (size < 1) {
+      this.shrinking.stand(this.underWheels(x, y), Math.min(0.1, delta / 1000));
+    }
+    const sees = seesFrom(size);
+    if (this.camera && this.camera.near !== sees) {
+      this.camera.near = sees;
+      this.camera.updateProjectionMatrix();
+    }
     const spriteBack = PLAYER_SPRITE_BACK * size;
     obj.position.x = x - spriteBack * cos;
     obj.position.y = -y - spriteBack * sin;
@@ -6123,6 +6150,7 @@ export class HubService implements HubDebugHost {
         fire: driftSide ? this.racerService.getDriftingFire(player, now) : 0,
         fx: this.driftFx,
         size,
+        top: this.shrinking.top,
         flip,
         lift: party?.lift ?? 0,
         arm: party?.arm ?? 0,
@@ -6241,7 +6269,11 @@ export class HubService implements HubDebugHost {
         (feel ? speedFx.recoil : 0) -
         lift * 0.8;
       const lower = close ? CAMERA_HEIGHT - CLOSE_HEIGHT : 0;
-      const clearance = shrunkHeight(CAMERA_GROUND_CLEARANCE, size);
+      const clearance = shrunkHeight(
+        CAMERA_GROUND_CLEARANCE,
+        size,
+        this.shrinking.top
+      );
       camera.position.x = obj.position.x + behind * size * cos * view;
       camera.position.y = obj.position.y + behind * size * sin * view;
       // (never inside a marked wall's rock, the kart with its back to it)
@@ -6249,7 +6281,8 @@ export class HubService implements HubDebugHost {
       camera.position.z =
         Math.max(
           // (player.z ne change jamais : c'est lui, à la taille du kart)
-          this.cameraGround + shrunkHeight(player.z - lower, size),
+          this.cameraGround +
+            shrunkHeight(player.z - lower, size, this.shrinking.top),
           terrain.heightToward(
             x,
             y,
@@ -6271,7 +6304,7 @@ export class HubService implements HubDebugHost {
         obj.position.x + CAMERA_FOCUS * cos * view,
         obj.position.y + CAMERA_FOCUS * sin * view,
         this.cameraGround +
-          shrunkHeight(player.z - lower, size) -
+          shrunkHeight(player.z - lower, size, this.shrinking.top) -
           CAMERA_HEIGHT +
           this.cameraPitch
       );
@@ -9936,7 +9969,7 @@ export class HubService implements HubDebugHost {
       },
       groundAt: (x, y) => this.island?.heightAt(x, y) ?? 0,
       // (la fin du Roi champignon : le kart minuscule, progression/kart-shrink.ts)
-      lendShrink: (on) => this.shrinking.shrink.lend(on),
+      lendShrink: (on) => this.shrinking.shrink.lend(on, LENT_SCALE),
       jumpCue: () => {
         if (!this.silent) {
           this.audio.synth(playJumpCue);
@@ -10872,6 +10905,7 @@ export class HubService implements HubDebugHost {
     kart.update(racer, this.frameDt, degToRad(rotation - 90), 0, turn, -drift, {
       ...(this.waveView ? { float: 1 } : {}),
       size: racer.size ?? 1,
+      top: this.underWheels(racer.x, racer.y),
       sail: sail ? 1 : 0,
       boost,
       drift,

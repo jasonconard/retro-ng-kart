@@ -2,7 +2,7 @@ import { type BufferGeometry, Vector3 } from "three";
 import type { LowPolyBuilder, Vec } from "../../world/lowpoly";
 import { GLOW } from "../hub-light";
 import { jitter, lowPoly, pick, quad } from "./climb-models";
-import { Nook, NookLook, nookFloor, sectionAt } from "./nooks";
+import { Nook, NookLook, nookSlope, sectionAt } from "./nooks";
 
 /**
  * Un passage du kart rapetissé (nooks.ts) dessiné, dans son repère : x vers la droite de
@@ -867,7 +867,7 @@ function gallery(work: Work, hollow: (v: number) => Vec[]) {
   }
   // La lanterne au mur du fond, deux bougies de part et d'autre du coffre
   const { u, v } = nook.treasure;
-  const foot = nookFloor(nook, u, v) - nook.base + FLOOR_UP;
+  const foot = nookSlope(nook, u, v) + FLOOR_UP;
   b.box([-u, end - 0.9, foot + 5.4], 2, 1.4, 0.4, 0, "#5a3a22");
   b.box([-u, end - 0.9, foot + 3.4], 1.5, 1.1, 2, 0, LAMP_LIGHT);
   b.blob([-u, end - 1.2, foot + 4.4], 1.1, 1.2, LAMP_LIGHT, 0.05, true);
@@ -926,7 +926,7 @@ function draw(b: LowPolyBuilder, nook: Nook) {
     ...PALETTES[nook.look],
     ...(nook.look === "tuyau" && nook.biome !== "city" ? RUST : {}),
   };
-  const ground = (x: number, y: number) => nookFloor(nook, -x, y) - nook.base;
+  const ground = (x: number, y: number) => nookSlope(nook, -x, y);
   const hollow = (v: number): Vec[] => {
     const { u, half, height } = sectionAt(nook, v);
     return arch(half, height, 0.6).map(([x, z]) => [

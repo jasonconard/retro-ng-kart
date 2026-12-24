@@ -1235,7 +1235,8 @@ export class HubRace {
     const spot = this.wedged.get(racer);
     if (
       !spot ||
-      Math.hypot(racer.x - spot.x, racer.y - spot.y) > STUCK_RADIUS
+      Math.hypot(racer.x - spot.x, racer.y - spot.y) >
+        STUCK_RADIUS * (this.course.racingLine.grown?.unit ?? 1)
     ) {
       this.wedged.set(racer, { x: racer.x, y: racer.y, ticks: 0 });
       return false;

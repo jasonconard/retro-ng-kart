@@ -20,7 +20,7 @@
  *
  * UN COMBAT (la phase 4 du Roi champignon) ne passe pas par la touche :
  *
- *     shrink.lend(true);   // les spores : petit tant que ça dure, sans touche ni capacité
+ *     shrink.lend(true, LENT_SCALE);   // les spores : petit tant que ça dure, sans touche ni capacité
  *     shrink.lend(false);  // fini : il regrandit, dès qu'il a la place
  *
  * `player.z` (la hauteur de la caméra de dos, donnée à la création du kart) n'est JAMAIS
@@ -28,7 +28,16 @@
  */
 
 /** Sa taille, minuscule (part de la sienne) */
-export const SHRINK_SCALE = 0.4;
+export const SHRINK_SCALE = 0.1;
+/**
+ * Les lieux du petit kart (terriers, Chapeau-Bas, le circuit miniature) sont dessinés et
+ * mesurés dans leur repère, puis posés sur l'île à cette échelle : le petit kart y est
+ * long de SHRINK_SCALE / TINY_WORLD = 0,4
+ */
+export const TINY_WORLD = SHRINK_SCALE / 0.4;
+/** Prêté par un combat (le Roi champignon, son herbe géante) : moins petit, plus vif */
+export const LENT_SCALE = 0.4;
+export const LENT_PACE = 0.72;
 /** Il reste petit (pas) : 8 s */
 export const SHRINK_TIME = 8 * 60;
 /** Regrandi, la touche attend (pas) : 4 s */
@@ -36,9 +45,9 @@ export const SHRINK_WAIT = 4 * 60;
 /** Il rapetisse, il regrandit, en ce temps (pas) */
 export const SHRINK_EASE = 18;
 /** Sous cette taille, il passe par les ouvertures étroites */
-export const SHRINK_FITS = 0.55;
+export const SHRINK_FITS = 0.2;
 /** Sa vitesse de pointe, minuscule (part de la sienne) : vif pour sa taille */
-export const SHRINK_PACE = 0.72;
+export const SHRINK_PACE = 0.18;
 /** Il reste moins que ça (pas) : son temps va finir, on le lui montre */
 export const SHRINK_SOON = 2 * 60;
 
@@ -60,7 +69,6 @@ export interface ShrinkInput {
 export type ShrinkEvent = "shrink" | "grow" | "waits" | "refused" | null;
 
 const smooth = (t: number) => t * t * (3 - 2 * t);
-const sized = (k: number) => 1 - (1 - SHRINK_SCALE) * smooth(k);
 
 export class Shrink {
   /** 0 : sa taille ; 1 : minuscule ; au pas d'avant */
@@ -73,15 +81,21 @@ export class Shrink {
   private held = false;
   private told = false;
   private lent = false;
+  /** Sa taille une fois petit : la sienne, ou celle du combat */
+  private goal = SHRINK_SCALE;
 
   /** LA valeur : sa taille à ce pas (1 … SHRINK_SCALE) */
   get scale(): number {
-    return sized(this.k);
+    return this.sized(this.k);
   }
 
   /** La même entre deux pas (0 : celui d'avant, 1 : celui-ci), pour le dessin */
   at(alpha: number): number {
-    return sized(this.before + (this.k - this.before) * alpha);
+    return this.sized(this.before + (this.k - this.before) * alpha);
+  }
+
+  private sized(k: number): number {
+    return 1 - (1 - this.goal) * smooth(k);
   }
 
   /** Petit, ou en train de changer de taille */
@@ -123,13 +137,14 @@ export class Shrink {
   }
 
   /** Un combat le rapetisse (vrai), ou le rend (faux) : il regrandit dès qu'il peut */
-  lend(on: boolean) {
+  lend(on: boolean, goal = SHRINK_SCALE) {
     if (on === this.lent) {
       return;
     }
     this.lent = on;
     this.left = 0;
     if (on) {
+      this.goal = goal;
       this.wanted = true;
       this.told = false;
       this.wait = 0;
@@ -148,6 +163,7 @@ export class Shrink {
     this.k = this.before = 0;
     this.wanted = this.told = this.lent = false;
     this.left = this.wait = 0;
+    this.goal = SHRINK_SCALE;
   }
 
   tick(input: ShrinkInput): ShrinkEvent {
@@ -170,6 +186,7 @@ export class Shrink {
     }
     // (posé là à sa taille, ou rentré pendant qu'il regrandissait)
     if (input.narrow) {
+      this.goal = SHRINK_SCALE;
       this.wanted = true;
       this.told = true;
       this.left = 0;
@@ -181,6 +198,7 @@ export class Shrink {
     if (this.wait > 0) {
       return "refused";
     }
+    this.goal = SHRINK_SCALE;
     this.wanted = true;
     this.told = false;
     this.left = SHRINK_TIME;
@@ -213,10 +231,18 @@ export class Shrink {
   }
 }
 
+/**
+ * Ses pédales et ses seuils de vitesse à cette taille (part des siens) : minuscule, tout
+ * se passe sur quelques px, comme dans un monde agrandi d'autant
+ */
+export const shrunkPedals = (scale: number): number =>
+  Math.min(1, scale / LENT_SCALE);
+
 /** Sa vitesse de pointe à cette taille (part de la sienne) */
 export function shrunkPace(scale: number): number {
-  return (
-    SHRINK_PACE +
-    ((1 - SHRINK_PACE) * (scale - SHRINK_SCALE)) / (1 - SHRINK_SCALE)
-  );
+  const [from, to, a, b] =
+    scale >= LENT_SCALE
+      ? [LENT_SCALE, 1, LENT_PACE, 1]
+      : [SHRINK_SCALE, LENT_SCALE, SHRINK_PACE, LENT_PACE];
+  return a + ((b - a) * (scale - from)) / (to - from);
 }

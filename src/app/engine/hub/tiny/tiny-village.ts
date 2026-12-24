@@ -1,5 +1,5 @@
 import type { Racer } from "../../models/racer";
-import { SHRINK_FITS } from "../progression/shrink";
+import { SHRINK_FITS, TINY_WORLD as S } from "../progression/shrink";
 
 /**
  * CHAPEAU-BAS, le village du petit peuple, caché sous un grand champignon des forêts du
@@ -7,7 +7,8 @@ import { SHRINK_FITS } from "../progression/shrink";
  * kart à sa taille. Le village entier est un lieu étroit : on n'y regrandit pas
  * (`inside`, `room`). En données posées sur l'île, sans la régénérer.
  *
- * Son repère : `u` en travers, `v` vers le fond, depuis le pied du champignon ; `way`
+ * Son repère : `u` en travers, `v` vers le fond, depuis le pied du champignon, posé sur
+ * l'île à l'échelle TINY_WORLD (shrink.ts) ; `way`
  * (degrés) est le cap de qui entre. Le sol reste celui de l'île (`base` penché de `tilt`,
  * mesurés sur elle). Ici les mesures et les murs ; le dessin : tiny-village-models.ts.
  */
@@ -76,8 +77,8 @@ type Place = { x: number; y: number; way: number };
 /** Un point de l'île dans le repère d'un lieu */
 export function toPlace(place: Place, x: number, y: number) {
   const a = (place.way * Math.PI) / 180;
-  const dx = x - place.x;
-  const dy = y - place.y;
+  const dx = (x - place.x) / S;
+  const dy = (y - place.y) / S;
   return {
     u: dx * Math.cos(a) - dy * Math.sin(a),
     v: dx * Math.sin(a) + dy * Math.cos(a),
@@ -88,8 +89,8 @@ export function toPlace(place: Place, x: number, y: number) {
 export function fromPlace(place: Place, u: number, v: number) {
   const a = (place.way * Math.PI) / 180;
   return {
-    x: place.x + u * Math.cos(a) + v * Math.sin(a),
-    y: place.y - u * Math.sin(a) + v * Math.cos(a),
+    x: place.x + (u * Math.cos(a) + v * Math.sin(a)) * S,
+    y: place.y + (v * Math.cos(a) - u * Math.sin(a)) * S,
   };
 }
 
@@ -100,17 +101,20 @@ export const fromVillage = (u: number, v: number) => fromPlace(V, u, v);
 /** Son sol (la hauteur du monde) : `tilt` suit la carte, pas son repère */
 export const villageFloor = (x: number, y: number): number =>
   V.base + V.tilt[0] * (x - V.x) + V.tilt[1] * (y - V.y);
-/** Le dessus du chapeau, à `r` de son milieu */
-export const capTop = (r: number): number =>
-  V.base + V.brim + V.dome * (1 - (r / V.cap) ** 2);
+/** Le bombé du chapeau à `r` de son milieu, dans son repère ; sa hauteur sur l'île */
+export const capRise = (r: number): number =>
+  V.brim + V.dome * (1 - (r / V.cap) ** 2);
+export const capTop = (r: number): number => V.base + capRise(r) * S;
+/** Sous le bord du chapeau (la hauteur du monde) */
+const UNDER = V.base + (V.brim - 3) * S;
 
 /** Un kart un peu sous le chapeau s'y pose encore (px) */
-const TOP_CATCH = 3;
+const TOP_CATCH = 3 * S;
 /** Le gabarit d'un kart à sa taille devant le rempart ; le petit frôle les murs */
-const KART_SPAN = 2.5;
+const KART_SPAN = 2.5 / S;
 export const TINY_INSET = 1.2;
 /** Pour regrandir : dehors d'autant */
-const ROOM = 6;
+const ROOM = 3 / S;
 
 /** L'aide à l'entrée : devant le passage, vers son axe */
 const AIM = { ahead: 20, wide: 9, pull: 0.45 };
@@ -146,7 +150,7 @@ export class TinyVillage {
     if (!this.near(x, y)) {
       return Number.NaN;
     }
-    const r = Math.hypot(x - V.x, y - V.y);
+    const r = Math.hypot(x - V.x, y - V.y) / S;
     return r <= V.cap && level >= capTop(r) - TOP_CATCH
       ? capTop(r)
       : Number.NaN;
@@ -157,13 +161,13 @@ export class TinyVillage {
     if (!this.near(x, y)) {
       return false;
     }
-    const r = Math.hypot(x - V.x, y - V.y);
+    const r = Math.hypot(x - V.x, y - V.y) / S;
     if (r > V.cap || racer.h >= capTop(r) - TOP_CATCH) {
       return false;
     }
-    const was = Math.hypot(racer.x - V.x, racer.y - V.y);
+    const was = Math.hypot(racer.x - V.x, racer.y - V.y) / S;
     // (en l'air, sous le dessus du chapeau : contre son bord, puis il tombe)
-    if (racer.h > V.base + V.brim - TOP_CATCH) {
+    if (racer.h > UNDER) {
       return r < was;
     }
     const size = racer.size ?? 1;
@@ -186,7 +190,7 @@ export class TinyVillage {
 
   /** Dans le village (son passage compris) : un lieu étroit, tout entier */
   inside(x: number, y: number, h: number): boolean {
-    if (!this.near(x, y) || h > V.base + V.brim - TOP_CATCH) {
+    if (!this.near(x, y) || h > UNDER) {
       return false;
     }
     const { u, v } = inVillage(x, y);
@@ -198,7 +202,7 @@ export class TinyVillage {
     if (!this.near(x, y)) {
       return true;
     }
-    const r = Math.hypot(x - V.x, y - V.y);
+    const r = Math.hypot(x - V.x, y - V.y) / S;
     return h >= capTop(r) - TOP_CATCH || r >= V.outer + ROOM;
   }
 
@@ -213,7 +217,10 @@ export class TinyVillage {
     }
     const { u, v } = inVillage(racer.x, racer.y);
     return (
-      Math.abs(u) < 8 && v < 0 && v > -V.outer - 12 && racer.h < V.base + 15
+      Math.abs(u) < 5 / S &&
+      v < 0 &&
+      v > -V.outer - 10 / S &&
+      racer.h < V.base + 15 * S
     );
   }
 
@@ -236,7 +243,7 @@ export class TinyVillage {
     if (v < from || v > to || Math.abs(u) > AIM.wide || Math.abs(along) < 0.7) {
       return null;
     }
-    const push = Math.max(-AIM.pull, Math.min(AIM.pull, -u));
+    const push = Math.max(-AIM.pull, Math.min(AIM.pull, -u)) * S;
     const a = (V.way * Math.PI) / 180;
     return { dx: push * Math.cos(a), dy: -push * Math.sin(a) };
   }
@@ -260,7 +267,7 @@ export class TinyVillage {
     kart: { x: number; y: number; h: number },
     eye: { x: number; y: number; z: number }
   ) {
-    if (!this.near(kart.x, kart.y) || kart.h > V.base + V.brim - TOP_CATCH) {
+    if (!this.near(kart.x, kart.y) || kart.h > UNDER) {
       return;
     }
     const a = inVillage(kart.x, kart.y);
@@ -283,7 +290,10 @@ export class TinyVillage {
     const e = inVillage(at.x, at.y);
     const r = Math.hypot(e.u, e.v);
     if (inGate(e.u, e.v, 0) && r > V.inner - 1 && r < V.outer + 1) {
-      eye.z = Math.min(eye.z, villageFloor(at.x, at.y) + V.gateTall - 0.6);
+      eye.z = Math.min(
+        eye.z,
+        villageFloor(at.x, at.y) + (V.gateTall - 0.6) * S
+      );
     }
   }
 }

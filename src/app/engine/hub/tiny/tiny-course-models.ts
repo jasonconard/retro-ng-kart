@@ -1,6 +1,7 @@
 import type { BufferGeometry } from "three";
 import type { LowPolyBuilder, Vec } from "../../world/lowpoly";
 import { lowPoly, pick, quad } from "../progression/climb-models";
+import { TINY_WORLD } from "../progression/shrink";
 import {
   TINY_CIRCUIT,
   TINY_LOG,
@@ -13,6 +14,7 @@ import {
   type TinyPuddle,
   type TinyRock,
   fixed,
+  fromTiny,
   onTrack,
   tinyHeight,
   trackGap,
@@ -20,7 +22,7 @@ import {
 
 /**
  * Le circuit miniature dessiné (tiny-course.ts : les mêmes nombres) : x vers l'est, y vers
- * le nord, z la hauteur du monde moins TINY_BASE. Tout est grand comme vu d'une fourmi :
+ * le nord, z la hauteur depuis TINY_BASE, dans le repère du tracé (posé à TINY_WORLD). Tout est grand comme vu d'une fourmi :
  * brins d'herbe, pâquerettes, cailloux, un rondin creux, une ficelle pour l'arrivée.
  */
 
@@ -35,10 +37,16 @@ const STONE = ["#9a978f", "#8b8982", "#aaa79d"];
 const BARK = ["#7a5232", "#6b4629", "#865c39"];
 const WATER = "#7fc4e6";
 
+/** Le sol dans le repère du tracé */
+const level = (x: number, y: number): number => {
+  const at = fromTiny(x, y);
+  return (tinyHeight(at.x, at.y) - TINY_BASE) / TINY_WORLD;
+};
+
 const put = (x: number, y: number, up = 0): Vec => [
   x - TINY_CIRCUIT.x,
   TINY_CIRCUIT.y - y,
-  tinyHeight(x, y) - TINY_BASE + up,
+  level(x, y) + up,
 ];
 
 /** La piste : un ruban bombé, ses bords rentrés dans la mousse */
@@ -167,11 +175,11 @@ function log(b: LowPolyBuilder, sides: number) {
       TINY_LOG.x + dx * t - dy * off,
       TINY_LOG.y + dy * t + dx * off,
     ];
-    const ground = tinyHeight(TINY_LOG.x + dx * t, TINY_LOG.y + dy * t);
+    const ground = level(TINY_LOG.x + dx * t, TINY_LOG.y + dy * t);
     return [
       x - TINY_CIRCUIT.x,
       TINY_CIRCUIT.y - y,
-      ground - TINY_BASE - 1 + Math.sin(a) * (tall + (out ? thick : 0)),
+      ground - 1 + Math.sin(a) * (tall + (out ? thick : 0)),
     ];
   };
   const parts = 4;

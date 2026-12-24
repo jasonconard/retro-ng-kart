@@ -35,6 +35,11 @@ export interface RacingLine {
    * own level (ai-driver.ts findLineIndex). None: a line on one level
    */
   heights?: number[];
+  /**
+   * A miniature track (hub/tiny/tiny-course.ts): the same line in its own scale, a px of
+   * the map being 1 / `unit` px there: the AIs drive it as a track of the usual size
+   */
+  grown?: { unit: number; line: RacingLine };
 }
 
 /** A seam of a racing line */

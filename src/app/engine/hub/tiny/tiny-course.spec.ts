@@ -9,7 +9,7 @@ import { PAD_BOOST } from "../hub-boost";
 import { TunnelTerrain } from "../hub-tunnels";
 import type { Island } from "../island";
 import { COURSE_NEEDS } from "../progression/abilities";
-import { SHRINK_SCALE } from "../progression/shrink";
+import { SHRINK_SCALE, TINY_WORLD } from "../progression/shrink";
 import { HubRace, type HubRaceHost } from "../race/hub-race";
 import { crosses, insidePolygon } from "../race/hub-race-data";
 import { clashes, driving, propsAround, readIsland } from "./island-bench";
@@ -25,6 +25,8 @@ import {
   TINY_SHORTCUTS,
   TINY_TRACK,
   TRACK_HALF,
+  fromTiny,
+  inTiny,
   onPetal,
   onTrack,
   rockDepth,
@@ -40,6 +42,8 @@ import { TINY_CLEARINGS } from "./tiny-ground";
 
 const course = tinyCourse();
 const small = SHRINK_SCALE;
+/** Sa taille dans le repère du tracé */
+const own = small / TINY_WORLD;
 
 describe("Au ras des pâquerettes, le tracé", () => {
   it("un tour court, une grille de huit derrière la ligne, dans son dôme", () => {
@@ -51,8 +55,9 @@ describe("Au ras des pâquerettes, le tracé", () => {
       const back =
         (p.x - course.start.x) * Math.sin(a) +
         (p.y - course.start.y) * Math.cos(a);
-      expect(back).toBeLessThan(-6);
-      expect(rockDepth(p.x, p.y, 1)).toBeLessThan(0);
+      expect(back).toBeLessThan(-6 * TINY_WORLD);
+      const at = inTiny(p.x, p.y);
+      expect(rockDepth(at.x, at.y, 1)).toBeLessThan(0);
       expect(tinyGround(p.x, p.y)).toBe(1);
     }
     for (const p of [...course.racingLine.points, ...course.grid]) {
@@ -71,7 +76,8 @@ describe("Au ras des pâquerettes, le tracé", () => {
   it("la ligne des adversaires reste sur la piste, au large des obstacles et des flaques", () => {
     for (const { x, y } of course.racingLine.points) {
       expect(tinyGround(x, y)).toBe(1);
-      expect(rockDepth(x, y, small)).toBeLessThan(-1.5);
+      const at = inTiny(x, y);
+      expect(rockDepth(at.x, at.y, own)).toBeLessThan(-1.5);
     }
   });
 
@@ -82,7 +88,8 @@ describe("Au ras des pâquerettes, le tracé", () => {
       let wet = 0;
       for (let off = -TRACK_HALF; off <= TRACK_HALF; off += 0.5) {
         const { x, y } = onTrack(s, off);
-        const puddle = tinyGround(x, y) < 1;
+        const at = fromTiny(x, y);
+        const puddle = tinyGround(at.x, at.y) < 1;
         wet += puddle && Math.abs(off) < TRACK_HALF - 1 ? 0.5 : 0;
         run = puddle || rockDepth(x, y, 0) > 0 ? 0 : run + 0.5;
         widest = Math.max(widest, run);
@@ -94,7 +101,8 @@ describe("Au ras des pâquerettes, le tracé", () => {
     for (const petal of TINY_PETALS) {
       expect(petal.half * 2).toBeLessThan(TRACK_HALF);
       expect(petal.long).toBeLessThan(10);
-      expect(onPetal(petal.x, petal.y)).toBe(true);
+      const at = fromTiny(petal.x, petal.y);
+      expect(onPetal(at.x, at.y)).toBe(true);
       const k = TINY_TRACK.findIndex(
         (p) =>
           Math.hypot(p.x - petal.x, p.y - petal.y) < TRACK_HALF &&
@@ -142,14 +150,20 @@ describe("Au ras des pâquerettes, le tracé", () => {
       for (const gate of course.racingLine.checkpointIndexes!) {
         expect(gate > from && gate < to, id).toBe(false);
       }
-      expect(cuts(course.checkpoints, [a, b]).every((n) => n === 0)).toBe(true);
+      expect(
+        cuts(course.checkpoints, [
+          fromTiny(a.x, a.y),
+          fromTiny(b.x, b.y),
+        ]).every((n) => n === 0)
+      ).toBe(true);
       // (plus court que la piste, libre d'un bout à l'autre pour un petit kart)
       const long = Math.hypot(b.x - a.x, b.y - a.y);
       expect(long, id).toBeLessThan(((to - from) * TINY_LAP) / 350 - 15);
       for (let t = 0; t <= 1; t += 0.01) {
         const [x, y] = [a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t];
-        expect(rockDepth(x, y, small), `${id} ${t}`).toBeLessThan(-2);
-        expect(tinyRoad(x, y), `${id} ${t}`).toBe(true);
+        const at = fromTiny(x, y);
+        expect(rockDepth(x, y, own), `${id} ${t}`).toBeLessThan(-2);
+        expect(tinyRoad(at.x, at.y), `${id} ${t}`).toBe(true);
       }
       expect(half * 2).toBeLessThan(TRACK_HALF);
     }
@@ -157,19 +171,27 @@ describe("Au ras des pâquerettes, le tracé", () => {
 
   it("un petit kart n'est jamais coincé, un grand couche l'herbe", () => {
     const kart = (x: number, y: number, size: number) =>
-      ({ x, y, h: tinyHeight(x, y), size }) as unknown as Racer;
+      ({
+        ...fromTiny(x, y),
+        h: tinyHeight(fromTiny(x, y).x, fromTiny(x, y).y),
+        size,
+      }) as unknown as Racer;
     for (const rock of TINY_ROCKS) {
-      for (const size of [1, small]) {
+      for (const size of [small]) {
         const racer = kart(rock.x + 0.01, rock.y, size);
+        const depth = (x: number, y: number) => {
+          const at = inTiny(x, y);
+          return rockDepth(at.x, at.y, own);
+        };
         for (let i = 0; i < 90; i++) {
           let best: [number, number, number] | null = null;
           for (let k = 0; k < 16; k++) {
             const a = (k / 16) * Math.PI * 2;
             const [x, y] = [
-              racer.x + Math.sin(a) * 0.5,
-              racer.y + Math.cos(a) * 0.5,
+              racer.x + Math.sin(a) * 0.5 * TINY_WORLD,
+              racer.y + Math.cos(a) * 0.5 * TINY_WORLD,
             ];
-            const deep = rockDepth(x, y, size);
+            const deep = depth(x, y);
             if (!tinyBlocks(racer, x, y) && (!best || deep < best[2])) {
               best = [x, y, deep];
             }
@@ -178,15 +200,16 @@ describe("Au ras des pâquerettes, le tracé", () => {
           [racer.x, racer.y] = best!;
         }
         expect(
-          rockDepth(racer.x, racer.y, size),
+          depth(racer.x, racer.y),
           `${rock.kind} ${size}`
         ).toBeLessThanOrEqual(0);
       }
     }
     const stem = TINY_ROCKS.find((one) => one.kind === "stem")!;
     const from = { x: stem.x - 9, y: stem.y };
-    expect(tinyBlocks(kart(from.x, from.y, small), stem.x, stem.y)).toBe(true);
-    expect(rockDepth(stem.x, stem.y, 1)).toBeLessThan(stem.r + 2.5);
+    const to = fromTiny(stem.x, stem.y);
+    expect(tinyBlocks(kart(from.x, from.y, small), to.x, to.y)).toBe(true);
+    expect(tinyBlocks(kart(from.x, from.y, 1), to.x, to.y)).toBe(false);
     expect(TINY_LOG.half).toBeGreaterThan(4);
   });
 });
@@ -217,10 +240,10 @@ describe("Au ras des pâquerettes sur la vraie île", () => {
   };
 
   it("en forêt, hors des routes et de l'eau, son relief relevé est celui de l'île", () => {
-    for (const { x, y } of inBox(6)) {
+    for (const { x, y } of inBox(2)) {
       const where = `${x} ${y}`;
       expect(Math.abs(island.heightAt(x, y) - tinyHeight(x, y)), where) //
-        .toBeLessThan(0.75);
+        .toBeLessThan(0.25);
       expect(island.isRoad(x, y), where).toBe(false);
       expect(island.isWater(x, y), where).toBe(false);
       expect(island.waterDepth(x, y), where).toBeLessThanOrEqual(0);
@@ -402,7 +425,7 @@ describe("Au ras des pâquerettes, le dessin", () => {
       );
       geometry.computeBoundingBox();
       const { min, max } = geometry.boundingBox!;
-      expect(max.x - min.x).toBeLessThan(2 * TINY_REACH.u + 40);
+      expect(max.x - min.x).toBeLessThan((2 * TINY_REACH.u) / TINY_WORLD + 40);
       expect(max.z).toBeLessThan(75);
       geometry.dispose();
     }

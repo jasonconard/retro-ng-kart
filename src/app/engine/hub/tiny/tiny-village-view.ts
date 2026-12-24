@@ -8,6 +8,8 @@ import {
 } from "three";
 import { litByHub } from "../hub-light";
 import { chestBox, chestLid } from "../islets/islet-models";
+import { TINY_LIFT } from "../progression/kart-shrink";
+import { TINY_WORLD } from "../progression/shrink";
 import { TINY_FOLK } from "./tiny-folk";
 import { LAMPS } from "./tiny-round";
 import {
@@ -20,7 +22,7 @@ import {
 import { TINY_TREASURE, TINY_VILLAGE } from "./tiny-village";
 
 /** Le dedans n'est dessiné que d'aussi près (px) */
-const INSIDE_SEEN = 420;
+const INSIDE_SEEN = 160;
 const CHEST_SCALE = 0.34;
 
 /** Le cap d'un habitant (0 : vers l'entrée, −v) ; son modèle regarde +y */
@@ -61,7 +63,8 @@ export class TinyVillageView {
     this.far = this.mesh(villageShell(false));
     for (const one of [this.near, this.far]) {
       one.name = "tiny-village";
-      one.position.set(x, -y, base);
+      one.position.set(x, -y, base + TINY_LIFT);
+      one.scale.setScalar(TINY_WORLD);
       one.rotation.z = ((way + 180) * Math.PI) / 180;
     }
     const lampShape = lampGlow();

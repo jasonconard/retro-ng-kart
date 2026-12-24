@@ -113,6 +113,7 @@ export class HubKart3d {
   private top = 0;
   /** Its size as drawn (progression/shrink.ts) */
   private size = 1;
+  private standing: number | undefined;
 
   constructor() {
     this.upright.rotation.x = Math.PI / 2;
@@ -199,6 +200,8 @@ export class HubKart3d {
       roll?: number;
       /** Its size (progression/shrink.ts: 1, less once shrunk) */
       size?: number;
+      /** Ce qu'il a sous les roues, une fois petit (kart-shrink.ts) */
+      top?: number;
     } = {}
   ) {
     if (!this.kart) {
@@ -208,10 +211,11 @@ export class HubKart3d {
     const sin = Math.sin(angle);
     const size = more.size ?? 1;
     this.size = size;
+    this.standing = more.top;
     this.root.position.set(
       back * cos,
       back * sin,
-      shrunkHeight(racer.driver.stats.width * WHEEL_LINE, size) -
+      shrunkHeight(racer.driver.stats.width * WHEEL_LINE, size, more.top) -
         racer.zBeforeJump +
         (more.lift ?? 0)
     );
@@ -253,7 +257,11 @@ export class HubKart3d {
       return Number.NaN;
     }
     return (
-      shrunkHeight(racer.driver.stats.width * WHEEL_LINE, this.size) -
+      shrunkHeight(
+        racer.driver.stats.width * WHEEL_LINE,
+        this.size,
+        this.standing
+      ) -
       racer.zBeforeJump +
       this.top * share * this.size
     );

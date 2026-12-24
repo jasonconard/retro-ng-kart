@@ -13,6 +13,7 @@
  */
 
 import { fromNook, NOOKS } from "../progression/nooks";
+import { TINY_WORLD } from "../progression/shrink";
 import { fromVillage, TINY_VILLAGE } from "../tiny/tiny-village";
 import { IslandPlaceType, islandPlaceNear } from "./island-places";
 // The names of src/data/lieux.json laid over before islandPlaceNear reads them
@@ -1254,7 +1255,7 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
       ...fromNook(nook, 0, 42),
       name: nook.name,
     })),
-    radius: 12,
+    radius: 12 * TINY_WORLD,
     stamps: true,
     apart: true,
   },
@@ -1269,7 +1270,7 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
       ...fromNook(nook, 0, 24),
       name: nook.name,
     })),
-    radius: 9,
+    radius: 9 * TINY_WORLD,
     stamps: true,
     apart: true,
   },
@@ -1281,8 +1282,8 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     biome: TINY_VILLAGE.biome,
     description:
       "Quarante-deux habitants, une mairie, une boulangerie, le tout sous un seul chapeau. Essuie tes roues avant d'entrer, et ne regrandis pas.",
-    points: [{ ...fromVillage(0, -20), max: TINY_VILLAGE.base + 20 }],
-    radius: 34,
+    points: [{ ...fromVillage(0, -20), max: TINY_VILLAGE.base + 5 }],
+    radius: 34 * TINY_WORLD,
     apart: true,
   },
   // Les îles du ciel (aloft/) : on ne les découvre qu'à leur hauteur

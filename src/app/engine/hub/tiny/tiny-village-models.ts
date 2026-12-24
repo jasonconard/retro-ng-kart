@@ -7,7 +7,7 @@ import {
   TINY_HOUSES,
   TINY_VILLAGE,
   type TinyHouse,
-  capTop,
+  capRise,
 } from "./tiny-village";
 
 /**
@@ -59,7 +59,7 @@ function ring(
 /** Le chapeau : son bombé tacheté, son dessous de lamelles */
 function cap(b: LowPolyBuilder, sides: number, near: boolean) {
   const radii = near ? [0, 22, 44, 63, 77, V.cap] : [0, 40, 70, V.cap];
-  const top = (r: number) => capTop(r) - V.base;
+  const top = capRise;
   for (let i = 1; i < radii.length; i++) {
     const [r0, r1] = [radii[i - 1], radii[i]];
     ring(

@@ -9,7 +9,9 @@ import {
 import { litByHub } from "../hub-light";
 import { chestBox, chestLid } from "../islets/islet-models";
 import { candleLit, nookModel } from "./nook-models";
-import { Nook, nookFloor } from "./nooks";
+import { Nook, nookSlope } from "./nooks";
+import { TINY_LIFT } from "./kart-shrink";
+import { TINY_WORLD } from "./shrink";
 
 const CHEST_SCALE = 0.44;
 
@@ -46,7 +48,8 @@ export class NookView {
       const far = new Mesh(geometry, this.material);
       for (const one of [near, far]) {
         one.name = "nook-" + nook.id;
-        one.position.set(nook.x, -nook.y, nook.base);
+        one.position.set(nook.x, -nook.y, nook.base + TINY_LIFT);
+        one.scale.setScalar(TINY_WORLD);
         one.rotation.z = ((nook.way + 180) * Math.PI) / 180;
       }
       near.add(new Mesh(geometry, this.material));
@@ -54,7 +57,7 @@ export class NookView {
       if (nook.treasure) {
         const { u, v } = nook.treasure;
         const chest = new Group();
-        chest.position.set(-u, v, nookFloor(nook, u, v) - nook.base + 1.3);
+        chest.position.set(-u, v, nookSlope(nook, u, v) + 1.3);
         // (sa serrure vers l'entrée)
         chest.rotation.z = Math.PI / 2;
         chest.scale.setScalar(CHEST_SCALE);

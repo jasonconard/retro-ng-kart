@@ -1,17 +1,41 @@
 import type { Racer } from "../../models/racer";
-import { SHRINK_SCALE, Shrink, ShrinkEvent, ShrinkInput } from "./shrink";
+import {
+  SHRINK_SCALE,
+  Shrink,
+  ShrinkEvent,
+  ShrinkInput,
+  TINY_WORLD,
+} from "./shrink";
 
 /**
  * Rapetisser branché sur l'île (HubService n'a que des appels courts) : l'état
  * (shrink.ts) et ce que le dessin en tire. Un combat s'en sert par `shrink.lend`.
  */
 
-/** La route dessinée au-dessus du sol (px : chunks.ts ROAD_LIFT) : elle ne rapetisse pas */
-const ROAD_TOP = 1.35;
+/**
+ * Ce que le kart a sous les roues, au-dessus du sol de l'île (px), sans rapetisser avec
+ * lui : la route dessinée (chunks.ts ROAD_LIFT) ; l'herbe ; le sol des lieux du petit
+ * kart, posés TINY_LIFT au-dessus de l'île
+ */
+export const ROAD_TOP = 1.35;
+export const GRASS_TOP = 0.35;
+export const TINY_LIFT = 0.35;
+export const TINY_TOP = TINY_LIFT + 1.35 * TINY_WORLD;
+/** La caméra voit d'aussi près (px), à sa taille ; minuscule, entre des murs à un px */
+const SEES_FROM = 1;
+const SEES_FROM_SMALL = 0.15;
+
+/** D'où voit la caméra d'un kart de cette taille */
+export const seesFrom = (scale: number): number =>
+  scale < 0.5 ? SEES_FROM_SMALL : SEES_FROM;
 
 /** Une hauteur au-dessus du sol (la caméra, les yeux), à la taille du kart */
-export function shrunkHeight(height: number, scale: number): number {
-  return scale === 1 ? height : ROAD_TOP + (height - ROAD_TOP) * scale;
+export function shrunkHeight(
+  height: number,
+  scale: number,
+  top = ROAD_TOP
+): number {
+  return scale === 1 ? height : top * (1 - scale) + height * scale;
 }
 
 /** Ce que le bouton montre */
@@ -29,6 +53,9 @@ export class KartShrink {
   /** Sa taille à cette image */
   scale = 1;
 
+  /** Ce qu'il a sous les roues, rattrapé en douceur (ROAD_TOP, GRASS_TOP, TINY_TOP) */
+  top = ROAD_TOP;
+
   /** Un pas ; sa taille écrite sur le kart (`racer.size`), que tout lit */
   tick(
     racer: Racer,
@@ -43,6 +70,11 @@ export class KartShrink {
   frame(alpha: number): number {
     this.scale = this.shrink.at(alpha);
     return this.scale;
+  }
+
+  /** Ses roues sur ce sol-là, `dt` s plus tard */
+  stand(top: number, dt: number) {
+    this.top += (top - this.top) * (1 - Math.exp(-dt * 14));
   }
 
   /** Emmené ailleurs : à sa taille d'un coup */

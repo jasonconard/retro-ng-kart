@@ -1,6 +1,6 @@
 import { Point } from "../../models/point";
 import type { PowerId } from "../../models/power";
-import { SHRINK_SCALE } from "../progression/shrink";
+import { LENT_SCALE } from "../progression/shrink";
 import {
   BossEvents,
   BossFoe,
@@ -259,7 +259,7 @@ export class RoiChampignon implements BossFoe {
     start: number,
     private readonly random: () => number = Math.random,
     /** La taille du kart rapetissé (progression/shrink.ts), et la sienne alors */
-    readonly small = SHRINK_SCALE
+    readonly small = LENT_SCALE
   ) {
     this.since = start;
     this.until = start + FIRST_MOVE;

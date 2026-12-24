@@ -26,7 +26,7 @@ import {
   nookTop,
   PIPE_SWAP,
 } from "./nooks";
-import { SHRINK_SCALE } from "./shrink";
+import { SHRINK_SCALE, TINY_WORLD } from "./shrink";
 
 const DIR = "src/assets/hub/island1/";
 const nodeFs = async () =>
@@ -167,11 +167,16 @@ describe("les passages du kart rapetissé", () => {
       const out = nookOf(nook.to!)!;
       expect(out.to).toBe(nook.id);
       expect(Math.hypot(out.x - nook.x, out.y - nook.y)).toBeGreaterThan(600);
-      expect(nooks.crossing(kart(nook, 0, PIPE_SWAP - 2, 0.4))).toBeNull();
-      const cross = nooks.crossing(kart(nook, 1, PIPE_SWAP + 1, 0.4))!;
+      expect(
+        nooks.crossing(kart(nook, 0, PIPE_SWAP - 2, SHRINK_SCALE))
+      ).toBeNull();
+      const cross = nooks.crossing(kart(nook, 1, PIPE_SWAP + 1, SHRINK_SCALE))!;
       expect(cross.out).toBe(out);
       expect(cross.rotation).toBeCloseTo((out.way + 180) % 360);
-      const racer = { ...kart(nook, 0, 0, 0.4), ...cross } as unknown as Racer;
+      const racer = {
+        ...kart(nook, 0, 0, SHRINK_SCALE),
+        ...cross,
+      } as unknown as Racer;
       // (dehors vers la sortie : il ne repart pas dans l'autre sens)
       expect(nooks.inside(racer.x, racer.y, racer.h)).toBe(out);
       expect(nooks.crossing(racer)).toBeNull();
@@ -180,14 +185,14 @@ describe("les passages du kart rapetissé", () => {
 
   it("l'aide à l'entrée ramène dans l'axe, seulement un petit kart qui y va", () => {
     const [nook] = NOOKS;
-    const racer = kart(nook, 5, -8, 0.4);
+    const racer = kart(nook, 5, -8, SHRINK_SCALE);
     const aim = nooks.aim(racer)!;
     const at = inNook(nook, racer.x + aim.dx, racer.y + aim.dy);
     expect(at.u).toBeLessThan(5);
     expect(at.v).toBeCloseTo(-8);
     expect(nooks.aim(kart(nook, 5, -8, 1))).toBeNull();
     expect(nooks.refused(kart(nook, 0, -4, 1))).toBe(nook);
-    expect(nooks.refused(kart(nook, 0, -4, 0.4))).toBeNull();
+    expect(nooks.refused(kart(nook, 0, -4, SHRINK_SCALE))).toBeNull();
   });
 
   it("la caméra ne passe ni dans la terre ni au-dessus de la voûte", () => {
@@ -498,7 +503,9 @@ describe("les passages sur la vraie île", () => {
         const { u, v } = inNook(nook, point.x, point.y);
         expect(inGallery(nook, u, v, 1)).toBe(true);
         // (un grand kart s'arrête à 2,5 px du bloc)
-        expect(bodyDepth(nook, u, v, 2.5)).toBeGreaterThan(place.radius);
+        expect(bodyDepth(nook, u, v, 10)).toBeGreaterThan(
+          place.radius / TINY_WORLD
+        );
       }
     }
   });
