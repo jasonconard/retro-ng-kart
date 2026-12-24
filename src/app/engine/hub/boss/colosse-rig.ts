@@ -212,9 +212,7 @@ export class ColosseRig {
       const px = x + Math.sin(a) * out;
       const py = y + Math.cos(a) * out;
       piece.lie.at.set(px, -py, heightAt(px, py) + 7);
-      this.axis
-        .set(random() - 0.5, random() - 0.5, random() - 0.5)
-        .normalize();
+      this.axis.set(random() - 0.5, random() - 0.5, random() - 0.5).normalize();
       piece.lie.turn
         .setFromAxisAngle(this.axis, 1.2 + random() * 1.6)
         .multiply(piece.from.turn);

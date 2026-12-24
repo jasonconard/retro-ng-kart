@@ -344,6 +344,27 @@ export const FR_HUD = {
   "hud.shrink.eyebrow": "Rapetisser",
   "hud.shrink.waits":
     "Trop étroit pour regrandir ici : tu reprendras ta taille en sortant",
+  "hud.boss.colosse.2": "Le verglas prend : contourne les plaques",
+  "hud.boss.colosse.3": "Le blizzard : suis sa lueur, rallume les feux",
+  "hud.boss.colosse.4": "Tes crampons sortent : rattrape son cœur",
+  "hud.boss.colosse.blocks": "Il lance des blocs : sors des cercles !",
+  "hud.boss.colosse.charge":
+    "Il va charger : mets un rocher entre lui et toi !",
+  "hud.boss.colosse.missed":
+    "Raté ! Cache-toi derrière un rocher, il foncera dedans",
+  "hud.boss.colosse.heart": "Son armure est brisée : fonce dans son cœur !",
+  "hud.boss.colosse.frost": "Le verglas prend : contourne les plaques",
+  "hud.boss.colosse.slide": "Un bloc glisse droit devant : quitte le couloir !",
+  "hud.boss.colosse.storm":
+    "Le blizzard ! Suis la lueur de son cœur, rallume trois feux",
+  "hud.boss.colosse.clear": "Tu y vois ! Attire-le dans un rocher",
+  "hud.boss.colosse.studs": "Des crampons ! Tu tiens sur la glace, toi aussi",
+  "hud.boss.colosse.flee": "Son cœur s'enfuit : rattrape-le !",
+  "hud.boss.frost": "VERGLAS",
+  "hud.boss.blizzard": "BLIZZARD",
+  "hud.boss.heart": "CŒUR EN FUITE",
+  "hud.frost.eyebrow": "Langue de glace",
+  "hud.frost.locked": "Il faudrait des pneus à crampons pour monter là",
   "hud.climb.eyebrow": "Paroi marquée",
   "hud.climb.locked": "Il faudrait des pneus à griffes pour grimper là",
   "hud.boss.ability.notice": "Nouvelle capacité",

@@ -72,7 +72,7 @@
       class="radar"
       [class.swamp]="boss().id === 'bourbeux'"
       [class.sea]="boss().id === 'kraken'"
-      [class.summit]="boss().id === 'aigle'"
+      [class.summit]="boss().id === 'aigle' || boss().id === 'colosse'"
       [class.glade]="boss().id === 'roi-champignon'"
       aria-hidden="true"
     >

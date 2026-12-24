@@ -172,7 +172,13 @@ export class ColosseView {
     this.disc = this.keep(new CircleGeometry(1, 36));
     this.edge = this.keep(new RingGeometry(0.92, 1, 44));
     this.strip = this.keep(new PlaneGeometry(1, 1));
-    this.rig = new ColosseRig(this.root, models.near, models.far, this.cloth, lit);
+    this.rig = new ColosseRig(
+      this.root,
+      models.near,
+      models.far,
+      this.cloth,
+      lit
+    );
     const core = models.near.scene.getObjectByName("Coeur") as Mesh | undefined;
     this.heart = new Mesh(core?.geometry ?? new BufferGeometry(), lit);
     this.heart.frustumCulled = false;
@@ -188,7 +194,9 @@ export class ColosseView {
     cone.translate(0, 0, 1);
     const flame = this.own(new MeshBasicMaterial({ fog: false }));
     this.flames = this.instances(cone, FIRES * FLAMES, flame);
-    const tones = ["#ff7a2e", "#ffb13d", "#ffe48a"].map((one) => new Color(one));
+    const tones = ["#ff7a2e", "#ffb13d", "#ffe48a"].map(
+      (one) => new Color(one)
+    );
     for (let k = 0; k < FIRES * FLAMES; k++) {
       this.flames.setColorAt(k, tones[k % FLAMES]);
     }
@@ -423,6 +431,11 @@ export class ColosseView {
     this.storm.render(now, this.blizzard, this.foe.sight(), back, camera);
   }
 
+  /** Le blizzard qu'il fait (0..1) */
+  get storming(): number {
+    return this.blizzard;
+  }
+
   /** Le blizzard dans la brume d'une scène de l'île (après le temps qu'il fait) */
   haze(fog: Fog) {
     this.storm.haze(fog, this.blizzard);
@@ -578,16 +591,27 @@ export class ColosseView {
     const age = now - foe.since;
     const beat = 1 + 0.1 * Math.max(0, Math.sin(now / (foe.bare ? 95 : 210)));
     let out = 0;
-    if (foe.state === "fallen" || foe.state === "flee") {
-      out = share(age / (FALL_SHOW * 0.7));
-    } else if (foe.state === "dead") {
-      out = 1;
-    } else if (foe.state === "rebuild") {
-      out = 1 - share((foe.progress(now) - 0.45) / 0.3);
+    switch (foe.state) {
+      case "fallen":
+      case "flee": {
+        out = share(age / (FALL_SHOW * 0.7));
+
+        break;
+      }
+      case "dead": {
+        out = 1;
+
+        break;
+      }
+      case "rebuild": {
+        out = 1 - share((foe.progress(now) - 0.45) / 0.3);
+
+        break;
+      }
+      // No default
     }
     const { x, y } = foe.heart;
-    const hop =
-      foe.state === "flee" ? Math.abs(Math.sin(now / 105)) * 7 : 0;
+    const hop = foe.state === "flee" ? Math.abs(Math.sin(now / 105)) * 7 : 0;
     const high = Math.sin(out * Math.PI) * 24;
     const px = this.spot.x + (x - this.spot.x) * out;
     const py = this.spot.y + (-y - this.spot.y) * out;
@@ -596,15 +620,11 @@ export class ColosseView {
     // (touché : il se tasse ; mort : il éclate et s'éteint)
     const hurt = Math.exp(-Math.max(0, now - foe.hurtAt) / 160);
     const gone = foe.state === "dead" ? 1 - share(age / 900) : 1;
-    const scale =
-      (1 + (HEART_BIG - 1) * out) * beat * (1 - 0.35 * hurt) * gone;
+    const scale = (1 + (HEART_BIG - 1) * out) * beat * (1 - 0.35 * hurt) * gone;
     heart.visible = scale > 0.02;
     heart.position.set(px, py, pz);
     heart.scale.setScalar(Math.max(0.001, scale));
-    this.tilt.setFromAxisAngle(
-      this.up,
-      foe.bare ? now / 300 : foe.facing
-    );
+    this.tilt.setFromAxisAngle(this.up, foe.bare ? now / 300 : foe.facing);
     heart.quaternion.copy(this.tilt).multiply(this.upright);
     const glow = foe.glow(now);
     const pulse = 0.85 + 0.15 * Math.sin(now / 130);
@@ -632,8 +652,7 @@ export class ColosseView {
     for (const [k, rock] of this.foe.rocks.entries()) {
       const { x, y } = rock;
       const ground = this.heightAt(x, y);
-      const grown =
-        rock.back > 0 ? 0 : share((now - rock.up) / 700) ** 0.6;
+      const grown = rock.back > 0 ? 0 : share((now - rock.up) / 700) ** 0.6;
       this.spot.set(x, -y, ground - 34 * (1 - grown) - 1);
       const mesh = this.rocks[k % 2];
       this.place(mesh, k >> 1, grown > 0 ? 1 : 0, grown > 0 ? 1 : 0, k * 1.9);

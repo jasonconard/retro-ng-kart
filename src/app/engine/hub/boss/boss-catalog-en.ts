@@ -72,6 +72,15 @@ const FIGHTS_EN: Readonly<Record<string, FightTexts>> = {
     noticeTitle: "The mushroom ring is waking up…",
     tip: "Drive onto a cap of his ring, facing him: you land on his crown. Three kings? The real one is the only one with a shadow. As a giant, his steps send out waves: jump. Once he is tiny, catch him when he trips.",
   },
+  colosse: {
+    defeat: "THE COLOSSUS FROZE YOU",
+    tagline:
+      "A walking mountain that charges without looking. Its ice armour stops everything: shatter it.",
+    boxes: "shields, boosts, a few missiles",
+    weakness: "its heart, once it is down",
+    noticeTitle: "A mountain has stood up in the tundra…",
+    tip: "When it paws the ground, put a rock between the two of you: it shatters against it, then ram its heart twice. In the blizzard, look for its glow and light three fires. At the end your studs grip the ice: catch its heart.",
+  },
   "prelude-range": {
     defeat: "THE CANNON GOT YOU",
     tagline:

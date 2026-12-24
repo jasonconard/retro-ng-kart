@@ -61,7 +61,9 @@ export class StormView {
     streak.setAttribute(
       "position",
       new BufferAttribute(
-        new Float32Array([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0]),
+        new Float32Array([
+          -0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0,
+        ]),
         3
       )
     );
@@ -116,8 +118,7 @@ export class StormView {
       const s = this.seeds;
       const pace = 0.75 + 0.5 * s[k * 4 + 3];
       this.spot.set(
-        camera.x +
-          wrap(s[k * 4] * BOX.x + WIND.x * pace * t - camera.x, BOX.x),
+        camera.x + wrap(s[k * 4] * BOX.x + WIND.x * pace * t - camera.x, BOX.x),
         camera.y +
           wrap(s[k * 4 + 1] * BOX.y + WIND.y * pace * t - camera.y, BOX.y),
         camera.z +

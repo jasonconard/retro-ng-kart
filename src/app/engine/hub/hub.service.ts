@@ -364,6 +364,9 @@ import { divePitch, diveRoll } from "./progression/dive";
 import { Aigle, AigleEvents } from "./boss/aigle";
 import { AigleView } from "./boss/aigle-view";
 import { KingEvents, RoiChampignon } from "./boss/roi-champignon";
+import { Colosse, COLOSSE_ID, ColosseEvents } from "./boss/colosse";
+import { colosseShots, colosseState, stormLoop } from "./boss/colosse-sounds";
+import { ColosseView } from "./boss/colosse-view";
 import { RoiChampignonView } from "./boss/roi-champignon-view";
 import { kingShots } from "./boss/roi-sounds";
 import { MUSHROOM_KING_ID } from "./boss/mushroom-glade";
@@ -465,6 +468,8 @@ import {
 } from "./progression/kart-shrink";
 import { LENT_SCALE } from "./progression/shrink";
 import { ClimbView } from "./progression/climb-view";
+import { frostTreasureAt } from "./progression/frost-runs";
+import { KartStuds } from "./progression/kart-studs";
 import { ClimbService } from "./progression/climb.service";
 import { CLIMB_WALLS } from "./progression/climb-places";
 import { climbNpcs } from "./progression/climb-folk";
@@ -1396,6 +1401,7 @@ export class HubService implements HubDebugHost {
   private dragonView: AzureDragonView | null = null;
   private aigleView: AigleView | null = null;
   private kingView: RoiChampignonView | null = null;
+  private colosseView: ColosseView | null = null;
   /** The eagle's rocks and spire, on the island all the time (boss/aerie.ts) */
   private aerieView: AerieView | null = null;
   private bossTold = false;
@@ -1596,6 +1602,7 @@ export class HubService implements HubDebugHost {
         );
       }
       this.terrain.crags = this.kartClimb.crags;
+      this.terrain.frozen = this.studs.frozen;
       this.terrain.trail = island.info.id === "island1" ? tinyGround : null;
       this.terrain.nooks =
         island.info.id === "island1"
@@ -3027,6 +3034,7 @@ export class HubService implements HubDebugHost {
       // (in a race, an arena, a boss's: only if its course lends it, to all)
       this.floodArena(this.race);
       this.lendClaws(this.race);
+      this.studs.race(this.race, this.abilities.set.lent, this.icy);
       player.floats = this.abilities.set.lent.has("amphibie");
       if (this.waveView) {
         for (const racer of this.race.racers) {
@@ -3105,6 +3113,7 @@ export class HubService implements HubDebugHost {
     terrain.overlay = walls?.overlay ?? null;
     player.floats = this.mayFloat();
     this.racerService.ride = player.floats ? this.rideSea : null;
+    this.studsTick(player);
     this.applyActions(player, actions);
     this.seaDrift(player);
     // (at an anti-gravity wall's top: slid back down, along the edge, not perched)
@@ -3125,6 +3134,7 @@ export class HubService implements HubDebugHost {
     this.trafficContact(player, now);
     this.isletFinds(player, now);
     this.climbTreasure(player);
+    this.frostTreasure(player);
     this.nookTick(player);
     this.tinyTick(player);
     this.aloftTick(player, now);
@@ -4220,6 +4230,65 @@ export class HubService implements HubDebugHost {
     }
   }
 
+  /** Les pneus à crampons (progression/kart-studs.ts) : la glace, ses langues */
+  private readonly studs = new KartStuds();
+
+  /** `hubDebug.crampons("langue-glacier")` : au pied d'une langue de glace */
+  private readonly installStuds = addHubDebug(
+    "crampons",
+    async (where: string | boolean = true) => {
+      this.studs.debug = where !== false;
+      const foot = this.studs.foot(where);
+      if (foot) {
+        await this.teleport(foot.x, foot.y, foot.way, true);
+      }
+      return this.studs.told();
+    }
+  );
+
+  /** De la glace sous ce point : celle de l'île, ou une langue */
+  private readonly icy = (x: number, y: number): boolean =>
+    this.terrain?.icyAt(x, y) ?? false;
+
+  /** Gagnés, en balade libre (ni défi : pas de raccourci) ; ou prêtés */
+  private mayStud(): boolean {
+    return (
+      this.abilities.set.lent.has("crampons") ||
+      (!this.race &&
+        this.challengeMarks === null &&
+        (this.studs.debug || this.abilities.has("crampons")))
+    );
+  }
+
+  private studsTick(player: Racer) {
+    const event = this.studs.tick(player, this.mayStud(), this.icy, (dx, dy) =>
+      this.racerService.push(player, dx, dy)
+    );
+    if (event === "grip") {
+      this.playGame("kart-crampons");
+    } else if (event === "refused" && !this.abilities.has("crampons")) {
+      this.notices.push({
+        kind: "hint",
+        eyebrow: this.i18n.t("hud.frost.eyebrow"),
+        name: this.i18n.t("hud.frost.locked"),
+        waiting: this.i18n.t("hud.frost.eyebrow"),
+      });
+    }
+  }
+
+  /** Le coffre d'une langue de glace, en balade : une seule fois */
+  private frostTreasure(player: Racer) {
+    const found = player.airborne
+      ? null
+      : frostTreasureAt(player.x, player.y, player.h);
+    if (found && this.climbFinds.claim(found.id)) {
+      if (!this.silent) {
+        this.audio.synth((ctx, out) => playIsletSound(ctx, out, "chest"));
+      }
+      this.onClimbTreasure?.(found.name, found.coins);
+    }
+  }
+
   /** The amphibious kart tried from the console (hubDebug.amphibie) */
   private debugFloats = false;
   /** Its floats as shown (0 folded … 1 inflated) */
@@ -4816,6 +4885,7 @@ export class HubService implements HubDebugHost {
     this.foldSail(player);
     this.shrinking.reset(player);
     this.kartClimb.reset();
+    this.studs.reset();
     // (the Dragon's Descent on: over, nothing to tell; the village's round too)
     this.aloft.stop();
     this.tiny.stop();
@@ -6157,6 +6227,7 @@ export class HubService implements HubDebugHost {
         float: this.floatShown,
         sail: this.glider.show(player, this.paused ? 0 : delta),
         claws: this.kartClimb.animate(player, this.mayClimb(), delta),
+        studs: this.studs.animate(player, this.mayStud(), this.icy, delta),
         pitch: this.tilt.pitch,
         // (banked in its turns under the sail)
         roll: this.tilt.roll + glideRoll(this.lean, this.glider.shown),
@@ -6997,6 +7068,7 @@ export class HubService implements HubDebugHost {
       fog.color.copy(sky.skyHorizon);
       fog.near = near;
       fog.far = far;
+      this.colosseView?.haze(fog);
     }
     (this.farScene.background as Color).copy(sky.skyHorizon);
     // (the mist: none under the rock, the mine's shade on)
@@ -7838,6 +7910,7 @@ export class HubService implements HubDebugHost {
       foe instanceof Kraken ||
       foe instanceof Aigle ||
       foe instanceof RoiChampignon ||
+      foe instanceof Colosse ||
       foe instanceof Guardian ||
       foe instanceof TargetRange ||
       foe instanceof AzureDragon
@@ -7849,7 +7922,11 @@ export class HubService implements HubDebugHost {
     const full = Math.max(1, Math.round(share * foe.maxHp));
     // (`hp` : moins que la phase entière, pour voir la fin d'un combat)
     foe.hp = Math.max(1, Math.min(full, hp ?? full));
-    if (foe instanceof AzureDragon || foe instanceof RoiChampignon) {
+    if (
+      foe instanceof AzureDragon ||
+      foe instanceof RoiChampignon ||
+      foe instanceof Colosse
+    ) {
       foe.restart();
     }
     // (and the player's hearts back)
@@ -7890,6 +7967,9 @@ export class HubService implements HubDebugHost {
     }
     if (foe instanceof Aigle) {
       return `${foe.state} · ${Math.round(foe.x)}, ${Math.round(foe.y)}, ${Math.round(foe.z)} · ${foe.hp} PV · joueur ${this.bossFight()?.playerHp ?? 0} · pierres ${foe.stones.length}`;
+    }
+    if (foe instanceof Colosse) {
+      return `${colosseState(foe)} · joueur ${this.bossFight()?.playerHp ?? 0}`;
     }
     if (foe instanceof RoiChampignon) {
       // (chaque roi, le vrai marqué d'une étoile)
@@ -8884,11 +8964,19 @@ export class HubService implements HubDebugHost {
           void this.audio.buffer(url);
         }
       }
+      const colosseModels =
+        boss?.info.id === COLOSSE_ID ? await ColosseView.load() : null;
+      if (colosseModels) {
+        for (const url of readySounds("colosse")) {
+          void this.audio.buffer(url);
+        }
+      }
       // (its model not loaded, offline: no fight against nothing)
       if (
         (boss?.info.id === "dragon-azur" && !dragonModel) ||
         (boss?.info.id === "aigle" && !aigleModels) ||
-        (boss?.info.id === MUSHROOM_KING_ID && !kingModels)
+        (boss?.info.id === MUSHROOM_KING_ID && !kingModels) ||
+        (boss?.info.id === COLOSSE_ID && !colosseModels)
       ) {
         return false;
       }
@@ -9303,6 +9391,13 @@ export class HubService implements HubDebugHost {
             kingModels,
             (x, y) => island.heightAt(x, y)
           );
+        } else if (race.foe instanceof Colosse && colosseModels) {
+          this.colosseView = new ColosseView(
+            scene,
+            race.foe,
+            colosseModels,
+            (x, y) => island.heightAt(x, y)
+          );
         } else if (wukong && wukongModels) {
           this.wukongView = new WukongView(
             scene,
@@ -9715,6 +9810,8 @@ export class HubService implements HubDebugHost {
     this.aigleView = null;
     this.kingView?.dispose();
     this.kingView = null;
+    this.colosseView?.dispose();
+    this.colosseView = null;
     const player = this.player;
     if (!race) {
       return;
@@ -9968,6 +10065,8 @@ export class HubService implements HubDebugHost {
         return true;
       },
       groundAt: (x, y) => this.island?.heightAt(x, y) ?? 0,
+      // (la fin du Colosse de givre : le kart ferré)
+      lendStuds: (on) => this.studs.lend(this.abilities.set.lent, on),
       // (la fin du Roi champignon : le kart minuscule, progression/kart-shrink.ts)
       lendShrink: (on) => this.shrinking.shrink.lend(on, LENT_SCALE),
       jumpCue: () => {
@@ -9999,6 +10098,8 @@ export class HubService implements HubDebugHost {
             this.eagleMoves(this.race.foe, events as AigleEvents);
           } else if (this.race.foe instanceof RoiChampignon) {
             this.kingMoves(this.race.foe, events as KingEvents);
+          } else if (this.race.foe instanceof Colosse) {
+            this.colosseMoves(this.race.foe, events as ColosseEvents);
           }
         }
       },
@@ -10121,6 +10222,20 @@ export class HubService implements HubDebugHost {
     const { x, y } = foe.kings.length > 1 ? foe.arena : foe.real;
     const far = Math.max(0.4, itemVolume(x - player.x, y - player.y));
     for (const shot of kingShots(events, foe.phaseShown)) {
+      const volume = (shot.volume ?? 1) * (shot.near ? 1 : far);
+      this.playGame(shot.id, volume, shot.rate, shot.delay);
+    }
+  }
+
+  /** Le Colosse de givre : ses éclats, sa neige, ses bruits (colosse-sounds.ts) */
+  private colosseMoves(foe: Colosse, events: ColosseEvents) {
+    this.colosseView?.moved(events);
+    const player = this.player;
+    if (this.silent || !player) {
+      return;
+    }
+    const far = Math.max(0.4, itemVolume(foe.x - player.x, foe.y - player.y));
+    for (const shot of colosseShots(events)) {
       const volume = (shot.volume ?? 1) * (shot.near ? 1 : far);
       this.playGame(shot.id, volume, shot.rate, shot.delay);
     }
@@ -10682,6 +10797,7 @@ export class HubService implements HubDebugHost {
       this.aigleView.render(now, this.camera?.position ?? null);
     }
     this.kingView?.render(now, this.camera?.position ?? null);
+    this.colosseView?.render(now, this.camera?.position ?? null, this.player);
     const player = this.player;
     const walls = this.features?.antiGravity() ?? null;
     const back = this.controls.lookingBack;
@@ -11021,6 +11137,7 @@ export class HubService implements HubDebugHost {
       new Map([
         ...itemLoopsHeard(this.powers?.soundLoops(now) ?? [], player),
         ...this.kartSounds.loops(),
+        ...stormLoop(this.colosseView?.storming ?? 0),
       ])
     );
   }
@@ -11072,7 +11189,7 @@ export class HubService implements HubDebugHost {
     return groundUnder({
       biome: island.inside(x, y) ? island.biomeAt(x, y).id : null,
       wet: terrain.waterDepth(x, y) > 0,
-      ice: island.isIce(x, y),
+      ice: terrain.icyAt(x, y),
       cave,
       deck: floor ? terrain.platforms.deckStyle(floor.platform) : null,
       platform: floor !== null,

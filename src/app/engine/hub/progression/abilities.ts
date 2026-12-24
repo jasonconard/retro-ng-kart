@@ -14,7 +14,7 @@ import type { HubReturn } from "../hub-state.service";
  *   participants (joueurs et IA) l'ont, prêtée le temps de la course (RaceLoan).
  */
 export type AbilityId =
-  "amphibie" | "plongee" | "planeur" | "grimpeur" | "rapetisser";
+  "amphibie" | "plongee" | "planeur" | "grimpeur" | "rapetisser" | "crampons";
 
 export interface KartAbility {
   id: AbilityId;
@@ -77,6 +77,14 @@ export const ABILITIES: readonly KartAbility[] = [
       region: "les forêts du nord",
       boss: "roi-champignon",
     },
+  },
+  {
+    id: "crampons",
+    name: "Pneus à crampons",
+    nameEn: "Studded tyres",
+    text: "Tient sur la glace et le verglas, et monte les langues de glace balisées de bleu.",
+    textEn: "Grips on ice, and climbs the frozen slopes marked in blue.",
+    from: { kind: "boss", region: "la toundra", boss: "colosse" },
   },
 ];
 

@@ -44,6 +44,7 @@ import { LEGEND_LIVERY, GABARIT_SCALE, pilotLook } from "./kart3d-looks";
 import { DriftFx, driftFlame, setDriftFlame } from "./drift-fx";
 import { buildSail, setSail } from "./kart-sail";
 import { buildClaws, setClaws } from "./kart-claws";
+import { buildStuds, setStuds } from "./kart-studs";
 import { mergeSkinned, mergeStatic } from "./kart3d-merge";
 
 const MODELS = "assets/models/";
@@ -743,6 +744,8 @@ export interface Kart3dState {
   sail?: number;
   /** 0 drawn in (hidden) … 1 out: the climber's claws on its wheels (kart-claws.ts) */
   claws?: number;
+  /** 0 drawn in (hidden) … 1 out: the ice studs on its wheels (kart-studs.ts) */
+  studs?: number;
 }
 
 /**
@@ -779,6 +782,7 @@ export class Kart3d {
     private readonly floats: Group,
     private readonly sail: Group,
     private readonly claws: readonly Group[],
+    private readonly studs: readonly Group[],
     /** Its pieces merged (kart3d-merge.ts): their geometries its own */
     private readonly merged: Mesh[] = []
   ) {}
@@ -911,6 +915,11 @@ export class Kart3d {
       turning.add(crown);
       return crown;
     });
+    const studs = v.wheels.map(({ wheel: turning, r }) => {
+      const nails = buildStuds(r, foot.w * 0.17, ramps().cloth);
+      turning.add(nails);
+      return nails;
+    });
     // (its pieces moving together, alike but for their colour: one mesh each, ~60
     // drawn down to ~8; kart3d-merge.ts)
     const merged: Mesh[] = [
@@ -921,6 +930,7 @@ export class Kart3d {
         ...floats.children,
         ...sail.children,
         ...claws,
+        ...studs,
         ...(flag ? [flag] : []),
       ]),
       ...(rig ? mergeSkinned(rig.root) : []),
@@ -929,6 +939,9 @@ export class Kart3d {
     setSail(sail, 0, 0);
     for (const crown of claws) {
       setClaws(crown, 0);
+    }
+    for (const nails of studs) {
+      setStuds(nails, 0);
     }
     const kart = new Kart3d(
       look,
@@ -943,6 +956,7 @@ export class Kart3d {
       floats,
       sail,
       claws,
+      studs,
       merged
     );
     kart.group.add(group);
@@ -994,6 +1008,9 @@ export class Kart3d {
     setSail(this.sail, s.sail ?? 0, t);
     for (const crown of this.claws) {
       setClaws(crown, s.claws ?? 0);
+    }
+    for (const nails of this.studs) {
+      setStuds(nails, s.studs ?? 0);
     }
     v.steer.rotation.set(v.steer.userData["base"] ?? 0, 0, -s.steer * 1.3);
     v.body.rotation.x = -s.boost * 0.05;

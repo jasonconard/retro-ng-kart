@@ -135,6 +135,27 @@ export const GAME_SOUNDS = {
   // Rapetisser (progression/shrink.ts)
   "kart-rapetisse": 0.28,
   "kart-regrandit": 0.28,
+  // Le Colosse de givre (boss/colosse-sounds.ts, chargés pour son combat)
+  "colosse-grogne": 0.42,
+  "colosse-rugit": 0.46,
+  "colosse-pas": 0.34,
+  "colosse-leve": 0.32,
+  "colosse-lance": 0.3,
+  "colosse-eclat": 0.32,
+  "colosse-glisse": 0.32,
+  "colosse-poings": 0.46,
+  "colosse-verglas": 0.24,
+  "colosse-vise": 0.36,
+  "colosse-charge": 0.4,
+  "colosse-ecroule": 0.48,
+  "colosse-coeur": 0.42,
+  "colosse-rebati": 0.34,
+  "colosse-blizzard": 0.22,
+  "colosse-feu": 0.36,
+  "colosse-meurt": 0.46,
+  "colosse-rocher": 0.22,
+  // Les pneus à crampons (progression/studs.ts)
+  "kart-crampons": 0.22,
 } satisfies Record<string, number | null>;
 
 export type GameSoundId = keyof typeof GAME_SOUNDS;

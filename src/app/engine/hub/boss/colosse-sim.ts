@@ -225,8 +225,14 @@ export function simulateColosse(
       }
     }
     // Un couloir (un bloc glissé, sa charge) : il en sort par le côté
-    const lanes: { o: object; x: number; y: number; way: number; long: number; half: number }[] =
-      foe.slides.map((one) => ({ o: one, ...one, half: SLIDE_HALF }));
+    const lanes: {
+      o: object;
+      x: number;
+      y: number;
+      way: number;
+      long: number;
+      half: number;
+    }[] = foe.slides.map((one) => ({ o: one, ...one, half: SLIDE_HALF }));
     if (foe.run) {
       lanes.push({ o: foe.run, ...foe.run, half: CHARGE_HALF });
     }
@@ -292,7 +298,10 @@ export function simulateColosse(
     const { phaseShown: phase, state } = foe;
     const events = foe.tick(now, prey);
     icy = !!events.slip;
-    if (events.push && !foe.solid(kart.x + events.push.x, kart.y + events.push.y, kart)) {
+    if (
+      events.push &&
+      !foe.solid(kart.x + events.push.x, kart.y + events.push.y, kart)
+    ) {
       kart.x += events.push.x;
       kart.y += events.push.y;
     }

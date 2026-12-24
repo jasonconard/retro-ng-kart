@@ -342,6 +342,8 @@ export class Racer {
   sunk: number;
   /** It floats on the water now (the amphibious kart: hub/progression/amphibious.ts) */
   floats: boolean;
+  /** Its studded tyres bite the ice under it (hub/progression/studs.ts) */
+  studs: boolean;
   /**
    * Under its glider's sail (hub/progression/glider.ts): its vertical speed this tick
    * (px), in place of the fall's; null: no sail open
@@ -501,6 +503,7 @@ export class Racer {
     this.respawned = o.respawned ?? false;
     this.sunk = o.sunk ?? 0;
     this.floats = o.floats ?? false;
+    this.studs = o.studs ?? false;
     this.glideVz = o.glideVz ?? null;
     this.slick = o.slick ?? 1;
     this.lastDryX = o.lastDryX ?? this.x;

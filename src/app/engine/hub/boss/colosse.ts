@@ -46,9 +46,9 @@ export const ROCK_AGAIN = 11_000;
 const ROCKS_LEFT = 4;
 
 /** Les blocs lancés : leur vol, leur sommet, le cercle touché, la plaque laissée */
-export const BLOCK_FLIGHT = 1150;
+export const BLOCK_FLIGHT = 1250;
 export const BLOCK_TOP = 74;
-export const BLOCK_RADIUS = 24;
+export const BLOCK_RADIUS = 22;
 const LIFT_TIME = 750;
 const THROW_REST = 650;
 const BLOCK_FROST = 27;
@@ -101,8 +101,8 @@ export const HOWL_TIME = 2100;
 
 /** Phase 4 : son cœur détale, à cette part de la vitesse du kart, et s'essouffle */
 export const FLEE_TIME = 10_500;
-export const FLEE_PACE = 0.92;
-export const FLEE_TIRED = 0.55;
+export const FLEE_PACE = 0.86;
+export const FLEE_TIRED = 0.4;
 const TRAIL_EVERY = 330;
 const TRAIL_RADIUS = 19;
 const TRAIL_STAY = 3000;
@@ -149,9 +149,9 @@ export const COLOSSE_PHASES: readonly ColossePhase[] = [
     cycle: ["throw", "charge", "walk", "throw", "charge", "charge"],
   },
   {
-    aim: 1350,
+    aim: 1420,
     chain: 2,
-    wait: 850,
+    wait: 950,
     blocks: 3,
     slides: 1,
     plates: 6,
@@ -172,9 +172,9 @@ export const COLOSSE_PHASES: readonly ColossePhase[] = [
     cycle: ["throw", "walk", "charge", "slide", "charge"],
   },
   {
-    aim: 1250,
+    aim: 1350,
     chain: 2,
-    wait: 750,
+    wait: 900,
     blocks: 4,
     slides: 3,
     plates: 9,
@@ -663,9 +663,7 @@ export class Colosse implements BossFoe {
     this.ram(now, prey, events);
     this.lean(now, prey, events);
     events.slip =
-      !this.lendsStuds &&
-      !prey.airborne &&
-      this.frost.icy(prey.x, prey.y, now);
+      !this.lendsStuds && !prey.airborne && this.frost.icy(prey.x, prey.y, now);
     events.grip = FROST_GRIP;
     return events;
   }
@@ -952,7 +950,9 @@ export class Colosse implements BossFoe {
     );
     for (const rock of this.rocks) {
       const ahead = (rock.x - slide.x) * sin + (rock.y - slide.y) * cos;
-      const side = Math.abs((rock.x - slide.x) * cos - (rock.y - slide.y) * sin);
+      const side = Math.abs(
+        (rock.x - slide.x) * cos - (rock.y - slide.y) * sin
+      );
       if (rock.back === 0 && ahead > 0 && side < ROCK_RADIUS + SLIDE_HALF - 3) {
         slide.long = Math.min(slide.long, Math.max(0, ahead - ROCK_RADIUS - 6));
       }
@@ -1073,9 +1073,7 @@ export class Colosse implements BossFoe {
 
   /** Où ira sa charge s'il partait maintenant (le couloir au sol) */
   course(): Run {
-    return (
-      this.run ?? chargeRun(this, this.facing, this.rocks, this.arena)
-    );
+    return this.run ?? chargeRun(this, this.facing, this.rocks, this.arena);
   }
 
   private charge(now: number, prey: BossPrey, events: ColosseEvents) {
@@ -1220,7 +1218,7 @@ export class Colosse implements BossFoe {
       share((now - this.since) / 600);
     let want =
       Math.atan2(heart.x - prey.x, heart.y - prey.y) +
-      Math.sin((now - this.since) / 620) * 0.6;
+      Math.sin((now - this.since) / 620) * 0.45;
     const ox = arena.x - heart.x;
     const oy = arena.y - heart.y;
     const out = Math.hypot(ox, oy) / (arena.radius - 30);
@@ -1245,9 +1243,7 @@ export class Colosse implements BossFoe {
     }
     const most = 0.0062 * dt;
     const turn = wrap(want - heart.facing);
-    heart.facing = wrap(
-      heart.facing + Math.max(-most, Math.min(most, turn))
-    );
+    heart.facing = wrap(heart.facing + Math.max(-most, Math.min(most, turn)));
     const go = (pace * dt) / TICK;
     heart.x += Math.sin(heart.facing) * go;
     heart.y += Math.cos(heart.facing) * go;

@@ -148,6 +148,8 @@ export interface HubBossHost extends HubRaceHost {
    * (progression/shrink.ts lend). Dit à chaque changement ; toujours rendu à la sortie
    */
   lendShrink?(on: boolean): void;
+  /** Des pneus à crampons prêtés le temps du combat (le Colosse de givre), ou repris */
+  lendStuds?(on: boolean): void;
   /** The island's ground there (a fight on rails, high over it) */
   groundAt?(x: number, y: number): number;
 }
@@ -436,6 +438,7 @@ export class HubBossFight extends HubRace {
       player.slick = events.slip ? (events.grip ?? SLIME_GRIP) : 1;
       this.lift(player, events);
       this.lendShrink(!!this.foe.lendsShrink && this.foe.hp > 0);
+      this.lendStuds(!!this.foe.lendsStuds && this.foe.hp > 0);
       if (events.scored) {
         this.hits++;
       }
@@ -468,6 +471,7 @@ export class HubBossFight extends HubRace {
     } else {
       player.slick = 1;
       this.lendShrink(false);
+      this.lendStuds(false);
       // (its body falls back on the ground)
       this.foe.tick(now, {
         x: player.x,
@@ -485,6 +489,7 @@ export class HubBossFight extends HubRace {
     this.player.slick = 1;
     this.player.sunk = 0;
     this.lendShrink(false);
+    this.lendStuds(false);
   }
 
   /** Un chapeau à rebonds l'a lancé ; son vol le tourne un peu vers la couronne */
@@ -498,6 +503,15 @@ export class HubBossFight extends HubRace {
     }
     if (events.turn) {
       player.rotation += (events.turn * 180) / Math.PI;
+    }
+  }
+
+  private studsLent = false;
+
+  private lendStuds(on: boolean) {
+    if (on !== this.studsLent) {
+      this.studsLent = on;
+      this.bossHost.lendStuds?.(on);
     }
   }
 

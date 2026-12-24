@@ -1,6 +1,7 @@
 import { TerrainProvider } from "../terrain/terrain-provider";
 import { PLATFORM_HEADROOM, PlatformFloor, PlatformSet } from "./hub-platforms";
 import { isCaveBat } from "./hub-wildlife";
+import { ICE_GRIP } from "./island";
 import type { Island, IslandProp } from "./island";
 import type { IsletGround, IsletSpot } from "./islets/islets";
 import { krakenPier } from "./boss/kraken-cove";
@@ -802,7 +803,20 @@ export class TunnelTerrain implements TerrainProvider {
     );
   }
 
+  /** Une langue de glace sous (x, y) (progression/studs.ts), null : aucune sur cette île */
+  frozen: ((x: number, y: number) => boolean) | null = null;
+
+  /** De la glace sous les roues : celle de l'île, ou une langue */
+  icyAt(x: number, y: number): boolean {
+    return (
+      !!this.frozen?.(x, y) || (!this.floored(x, y) && this.island.isIce(x, y))
+    );
+  }
+
   gripAt(x: number, y: number): number {
+    if (this.frozen?.(x, y)) {
+      return ICE_GRIP;
+    }
     return this.floored(x, y) ? 1 : this.island.gripAt(x, y);
   }
 

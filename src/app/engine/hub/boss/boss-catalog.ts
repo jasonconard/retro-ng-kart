@@ -264,6 +264,33 @@ export const BOSSES: readonly BossInfo[] = [
       { power: "carrot", weight: 50 },
     ],
   },
+  {
+    id: "colosse",
+    name: "Le Colosse de givre",
+    zone: "toundra",
+    coins: 600,
+    success: "Brise-glace",
+    accessory: null,
+    ability: "crampons",
+    place: "Cirque des Blocs",
+    phases: 4,
+    playerHp: 5,
+    defeat: "LE COLOSSE T'A GELÉ",
+    tagline:
+      "Une montagne qui marche, et qui charge sans regarder. Son armure de glace arrête tout : fais-la voler en éclats.",
+    boxes: "boucliers, turbos, quelques missiles",
+    weakness: "son cœur, une fois à terre",
+    notice: {
+      zone: "Toundra",
+      title: "Une montagne s'est levée dans la toundra…",
+    },
+    tip: "Quand il gratte le sol, mets un rocher entre lui et toi : il s'y brise, fonce alors deux fois dans son cœur. Dans le blizzard, repère sa lueur et rallume trois feux. À la fin, tes crampons tiennent sur la glace : rattrape son cœur.",
+    powers: [
+      { power: "shield", weight: 40 },
+      { power: "carrot", weight: 35 },
+      { power: "missile", weight: 25 },
+    ],
+  },
 ];
 
 /** A fight of the island: a boss's, or one of the prelude's (its range, its guardian) */
