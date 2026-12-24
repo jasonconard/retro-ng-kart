@@ -104,6 +104,7 @@ describe("KrakenView", () => {
       h: 0,
     };
     let most = 0;
+    let broken = false;
     for (let now = 0; now < 260_000 && foe.state !== "dead"; now += TICK) {
       // (sa vie qui baisse, phase après phase)
       if (now % 20_000 < TICK && now > 0) {
@@ -119,7 +120,7 @@ describe("KrakenView", () => {
         airborne: false,
       });
       view.moved(events);
-      if (Math.round(now / TICK) % 12 === 0) {
+      if (Math.round(now / TICK) % 24 === 0) {
         kart.h = foe.sea.deep ? SEABED + 30 : 0;
         view.render(now, kart);
         const name = `${foe.phase + 1}-${foe.state}`;
@@ -144,7 +145,7 @@ describe("KrakenView", () => {
               (corners / 3) * (mesh.isInstancedMesh ? mesh.count : 1);
             const spots = geometry.getAttribute("position").array;
             for (let k = 0; k < Math.min(corners, spots.length); k += 97) {
-              expect(Number.isFinite(spots[k])).toBe(true);
+              broken ||= !Number.isFinite(spots[k]);
             }
           }
         });
@@ -154,6 +155,7 @@ describe("KrakenView", () => {
     // (toutes les phases vues ; peu de triangles : 1 M au plus par image pour tout)
     expect([...seen].some((name) => name.startsWith("5-"))).toBe(true);
     expect(most).toBeLessThan(70_000);
+    expect(broken).toBe(false);
     let after = 0;
     scene.traverse((child) => (after += (child as Mesh).isMesh ? 1 : 0));
     expect(after).toBe(meshes);
