@@ -137,7 +137,7 @@ interface WukongModels {
 let RAMPS: { cloth: DataTexture; metal: DataTexture } | null = null;
 
 /** The pilots' light ramps (kart3d.ts): two flat steps, a third bright one for metals */
-function ramps() {
+export function ramps() {
   const make = (levels: number[]) => {
     const t = new DataTexture(
       new Uint8Array(levels.flatMap((v) => [v, v, v, 255])),

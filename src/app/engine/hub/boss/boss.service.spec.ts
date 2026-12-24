@@ -94,6 +94,17 @@ describe("BossService", () => {
     localStorage.removeItem("retro-ng-kart.abilities.v1");
   });
 
+  it("the eagle beaten gives the claw tyres", () => {
+    const { set } = TestBed.inject(AbilityService);
+    set.owned.delete("grimpeur");
+    const reward = TestBed.inject(BossService).defeated("aigle", 200_000);
+    expect(reward?.ability).toBe("Pneus à griffes");
+    expect(reward?.coins).toBe(600);
+    expect(set.owned.has("grimpeur")).toBe(true);
+    set.owned.delete("grimpeur");
+    localStorage.removeItem("retro-ng-kart.abilities.v1");
+  });
+
   it("a defeat gives and takes nothing", () => {
     TestBed.inject(BossService);
     TestBed.tick();

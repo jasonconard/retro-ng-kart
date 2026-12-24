@@ -82,6 +82,7 @@ describe("boss-catalog", () => {
       ["sand-serpent", "desert"],
       ["wukong", "bambou"],
       ["bourbeux", "sud"],
+      ["aigle", "montagne"],
     ]);
   });
 

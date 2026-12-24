@@ -8,6 +8,7 @@ import {
 } from "../challenges/challenge-catalog";
 import type { ZoneProgress } from "../notices/notice.service";
 import type { AbilityId } from "../progression/abilities";
+import type { Aerie } from "./aerie";
 
 /**
  * The island's bosses: who they are, where they unlock, what they give, and the
@@ -17,7 +18,7 @@ import type { AbilityId } from "../progression/abilities";
  * "bosses").
  */
 
-export type BossId = "sand-serpent" | "wukong" | "bourbeux";
+export type BossId = "sand-serpent" | "wukong" | "bourbeux" | "aigle";
 
 export interface BossInfo {
   id: BossId;
@@ -155,6 +156,30 @@ export const BOSSES: readonly BossInfo[] = [
       { power: "missile", weight: 50 },
       { power: "tripleMissile", weight: 15 },
       { power: "rock", weight: 35 },
+    ],
+  },
+  {
+    id: "aigle",
+    name: "L'Aigle des cimes",
+    zone: "montagne",
+    coins: 600,
+    success: "Ami des vents",
+    accessory: null,
+    ability: "grimpeur",
+    place: "Aire des vents",
+    phases: 4,
+    playerHp: 5,
+    defeat: "L'AIGLE T'A EU",
+    tagline:
+      "Il règne sur les sommets. Il pique, lève le vent… et se retranche dans son nid.",
+    boxes: "missiles surtout, rochers explosifs",
+    weakness: "posé sur son perchoir",
+    notice: { zone: "Montagnes", title: "Une ombre passe sur les cimes…" },
+    tip: "Garde un missile pour quand il se pose. Son ombre se fige : écarte-toi. Le vent se lève : derrière un rocher ! Au nid, change de couloir dès qu'une pierre s'annonce, puis fonce-lui dedans.",
+    powers: [
+      { power: "missile", weight: 65 },
+      { power: "tripleMissile", weight: 20 },
+      { power: "rock", weight: 15 },
     ],
   },
 ];
@@ -393,6 +418,10 @@ export interface BossArena {
   perches?: BossPerch[];
   /** Bourbeux's: his puddles (none: bourbeux.ts makes some) */
   puddles?: BossPuddle[];
+  /** The eagle's: its levelled floor's height (px on the map: aerie.ts) */
+  floor?: number;
+  /** What stands in it, made by the hub (aerie.ts); none: made by aigle.ts */
+  aerie?: Aerie;
 }
 
 /** The arenas read from island.json (none: an older island) */

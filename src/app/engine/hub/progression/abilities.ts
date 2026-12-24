@@ -62,7 +62,7 @@ export const ABILITIES: readonly KartAbility[] = [
     nameEn: "Claw tyres",
     text: "Grimpe à la verticale sur les parois marquées.",
     textEn: "Climbs straight up the marked walls.",
-    from: { kind: "boss", region: "les montagnes", boss: null },
+    from: { kind: "boss", region: "les montagnes", boss: "aigle" },
   },
 ];
 

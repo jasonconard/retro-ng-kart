@@ -23,6 +23,8 @@ import { BossEvents, BossFoe } from "./boss-foe";
 import { SandSerpent } from "./sand-serpent";
 import { Wukong } from "./wukong";
 import { Bourbeux } from "./bourbeux";
+import { Aigle } from "./aigle";
+import { aerieBoxes } from "./aerie";
 
 /**
  * A boss fight on the island (the Sand Serpent in its desert arena, Wukong in his
@@ -47,6 +49,8 @@ const DOME_POINTS = 48;
 /** The ring the kart is carried back onto (px from the middle, share of the floor) */
 const RING_SHARE = 0.55;
 const RING_POINTS = 64;
+/** (the eagle's: inside its rocks) */
+const AERIE_RING_SHARE = 0.28;
 /** The kart's start: this share of the floor from the middle, facing it */
 const START_SHARE = 0.75;
 /** A blow's throw back fades this much a tick (its whole: its first step / (1 - this)) */
@@ -131,6 +135,9 @@ export function makeBossFoe(
     case "bourbeux": {
       return new Bourbeux(arena, start, random);
     }
+    case "aigle": {
+      return new Aigle(arena, start, random);
+    }
     case "sand-serpent": {
       return new SandSerpent(
         { x: arena.x, y: arena.y, radius: arena.radius },
@@ -152,7 +159,8 @@ export function bossCourse(arena: BossArena): HubRaceCourse {
       };
     });
   const dome = at(1 + DOME_MARGIN / arena.radius, DOME_POINTS);
-  const ring = at(RING_SHARE, RING_POINTS);
+  const share = arena.id === "aigle" ? AERIE_RING_SHARE : RING_SHARE;
+  const ring = at(share, RING_POINTS);
   const start = bossStart(arena);
   const box: [number, number, number, number] = [
     Math.floor(arena.x - arena.radius - DOME_MARGIN),
@@ -168,7 +176,7 @@ export function bossCourse(arena: BossArena): HubRaceCourse {
     checkpoints: [],
     racingLine: {
       points: ring,
-      clearance: ring.map(() => arena.radius * (1 - RING_SHARE)),
+      clearance: ring.map(() => arena.radius * (1 - share)),
     },
     boxes: bossBoxes(arena),
     // (the crater arena's battle's, arena_battles.py: no music of its own yet)
@@ -192,6 +200,9 @@ export function bossStart(arena: BossArena): Point & { direction: number } {
 
 /** The item boxes: two rings round the middle */
 export function bossBoxes(arena: BossArena): Point[] {
+  if (arena.id === "aigle") {
+    return aerieBoxes(arena);
+  }
   const boxes: Point[] = [];
   for (const [share, count, turn] of [
     [0.35, 4, 0.4],
@@ -331,6 +342,7 @@ export class HubBossFight extends HubRace {
         // (where the chase camera looks, its turn this tick: where it comes out)
         heading: (player.rotation * Math.PI) / 180,
         turn: (turnOf(player.prevRotation, player.rotation) * Math.PI) / 180,
+        h: player.h,
       });
       if (events.jump && !this.jumpCue) {
         this.bossHost.jumpCue?.();

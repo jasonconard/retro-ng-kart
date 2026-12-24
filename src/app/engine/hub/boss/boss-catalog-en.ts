@@ -36,6 +36,15 @@ const FIGHTS_EN: Readonly<Record<string, FightTexts>> = {
     noticeTitle: "Something is very hungry…",
     tip: "It absorbs everything, except with its mouth wide open or while it swells: keep an item for those moments. A swallowed exploding rock counts double! Once divided, pop the big ones and ram the small ones before they merge.",
   },
+  aigle: {
+    defeat: "THE EAGLE GOT YOU",
+    tagline:
+      "Ruler of the summits. It dives, raises the wind… and retreats to its nest.",
+    boxes: "mostly missiles, exploding rocks",
+    weakness: "sitting on its perch",
+    noticeTitle: "A shadow sweeps over the peaks…",
+    tip: "Keep a missile for when it lands. Its shadow freezes: move away. The wind rises: get behind a rock! On the way up, change lanes as soon as a stone is announced, then ram it in its nest.",
+  },
   "prelude-range": {
     defeat: "THE CANNON GOT YOU",
     tagline:

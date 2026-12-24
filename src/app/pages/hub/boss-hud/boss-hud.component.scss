@@ -208,6 +208,15 @@ $line: rgba(255, 255, 255, 0.2);
   }
 }
 
+// (l'Aigle des cimes : la roche et la neige)
+.radar.summit {
+  background: #5f6b80;
+
+  .radar-dome {
+    background: #a9b4c4;
+  }
+}
+
 // (Wukong and his clones: the mock-up's gold)
 .radar .radar-serpent.gold {
   background: #ffc83d;

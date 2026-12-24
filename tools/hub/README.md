@@ -3492,6 +3492,16 @@ of moss-hung swamp trees, glowing reeds and mushrooms at their feet, open toward
 (`GATE`). `puddles` ([{x, y, r}], six) go in island.json's `bosses`: the holes he dives
 into, drawn flat by the game (no water, no decal). check_island.py `check`.
 
+### The Eagle's aerie (`eagle_aerie.py`)
+
+The mountains' boss arena (« L'Aigle des cimes », the notebook's « montagne » zone): a disc
+of the peaks at (21360, 3440), radius 240 px, chosen by hand (no road, no trail within 90 px
+of its floor). boss_arenas.py levels and clears it (after the other three), then `dress`
+(SEED + 16000): boulders, rocks and pines round it, open to the east (`GATE`: the karts head
+west). island.json's `bosses` gives its floor's height (`floor`): the rocks, the perches and
+the nest's spire standing on it are the game's own (src/app/engine/hub/boss/aerie.ts), not
+props. check_island.py `check`.
+
 ### Wukong's bamboo grove (`bamboo_grove.py`)
 
 The second boss's arena (« Wukong », the notebook's « sakura » zone): a round clearing

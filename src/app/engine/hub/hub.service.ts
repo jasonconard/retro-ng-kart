@@ -331,6 +331,10 @@ import { Wukong, WukongEvents } from "./boss/wukong";
 import { WukongView } from "./boss/wukong-view";
 import { Bourbeux, BourbeuxEvents } from "./boss/bourbeux";
 import { BourbeuxView } from "./boss/bourbeux-view";
+import { Aigle, AigleEvents } from "./boss/aigle";
+import { AigleView } from "./boss/aigle-view";
+import { aerieCrags, aerieOf } from "./boss/aerie";
+import { AerieView } from "./boss/aerie-view";
 import type { SwampFlood } from "./boss/swamp-flood";
 import { EYE_WAIT, IsletGround, IsletSecret, secretAt } from "./islets/islets";
 import { FISHERMAN, isletNpcs } from "./islets/islet-folk";
@@ -1287,6 +1291,9 @@ export class HubService implements HubDebugHost {
   } | null = null;
   private wukongView: WukongView | null = null;
   private bourbeuxView: BourbeuxView | null = null;
+  private aigleView: AigleView | null = null;
+  /** The eagle's rocks and spire, on the island all the time (boss/aerie.ts) */
+  private aerieView: AerieView | null = null;
   private bossTold = false;
   private hearts: HeartBadges | null = null;
   /** The race's item boxes and their objects (null: none, no race) */
@@ -2326,6 +2333,8 @@ export class HubService implements HubDebugHost {
     this.isletsView?.dispose();
     this.isletsView = null;
     this.kartClimb.dispose();
+    this.aerieView?.dispose();
+    this.aerieView = null;
     this.mist?.dispose();
     this.mist = null;
     this.wadeLine = null;
@@ -2711,6 +2720,11 @@ export class HubService implements HubDebugHost {
       this.kartClimb.show(scene, farScene, far * LANDMARK_NEAR_REACH, (id) =>
         this.climbFinds.has(id)
       );
+      this.aerieReach = far * LANDMARK_NEAR_REACH;
+      const eagle = this.bossArenas.find((one) => one.id === "aigle");
+      if (eagle) {
+        this.raiseAerie(eagle, scene, farScene);
+      }
     }
 
     // The sky of the hour: a dome following the camera, the sun, the moon, the stars
@@ -2827,6 +2841,7 @@ export class HubService implements HubDebugHost {
     if (this.race) {
       // (in a race, an arena, a boss's: only if its course lends it, to all)
       this.floodArena(this.race);
+      this.lendClaws(this.race);
       player.floats = this.abilities.set.lent.has("amphibie");
       if (this.waveView) {
         for (const racer of this.race.racers) {
@@ -3693,6 +3708,33 @@ export class HubService implements HubDebugHost {
       Math.hypot(x - arena.x, y - arena.y) > reach
         ? Number.NaN
         : floor + flood.rise(x, y);
+  }
+
+  /** Up to where the eagle's rocks are drawn near (px) */
+  private aerieReach = 0;
+
+  /**
+   * The eagle's rocks, perches and spire put in its arena (its ground, its marked wall,
+   * its drawing), for good: the island's, or the debug's where it is tried
+   */
+  private raiseAerie(arena: BossArena, scene: Scene, farScene: Scene) {
+    const aerie = aerieOf(arena, (x, y) => this.island.heightAt(x, y));
+    arena.aerie = aerie;
+    this.kartClimb.setArena([aerie.wall], aerieCrags(aerie));
+    this.aerieView?.dispose();
+    this.aerieView = new AerieView(scene, farScene, this.aerieReach, aerie);
+  }
+
+  /** The eagle's last phase: the claws lent for the fight (taken back with the race) */
+  private lendClaws(race: HubRace) {
+    const foe = race instanceof HubBossFight ? race.foe : null;
+    if (
+      foe instanceof Aigle &&
+      foe.lendsClaws &&
+      !this.abilities.set.lent.has("grimpeur")
+    ) {
+      this.abilities.set.lent.add("grimpeur");
+    }
   }
 
   /** La course des vagues : ses bouées, sa coque (null : une autre course, ou aucune) */
@@ -4812,6 +4854,7 @@ export class HubService implements HubDebugHost {
       (this.lamps?.level ?? 0) > 0
     );
     if (this.camera) {
+      this.aerieView?.render(this.camera.position.x, -this.camera.position.y);
       this.kartClimb.view?.render(
         Math.min(0.1, delta / 1000),
         this.camera.position.x,
@@ -6529,6 +6572,7 @@ export class HubService implements HubDebugHost {
       foe instanceof Wukong ||
       foe instanceof SandSerpent ||
       foe instanceof Bourbeux ||
+      foe instanceof Aigle ||
       foe instanceof Guardian ||
       foe instanceof TargetRange
     )) {
@@ -6567,6 +6611,9 @@ export class HubService implements HubDebugHost {
     if (foe instanceof Guardian) {
       // (the prelude's guardian: its move, where it is, both healths)
       return `${foe.state} · ${Math.round(foe.x)}, ${Math.round(foe.y)} · ${foe.hp} PV · joueur ${this.bossFight()?.playerHp ?? 0}`;
+    }
+    if (foe instanceof Aigle) {
+      return `${foe.state} · ${Math.round(foe.x)}, ${Math.round(foe.y)}, ${Math.round(foe.z)} · ${foe.hp} PV · joueur ${this.bossFight()?.playerHp ?? 0} · pierres ${foe.stones.length}`;
     }
     if (foe instanceof Bourbeux) {
       const out = foe.bubbles
@@ -7494,11 +7541,17 @@ export class HubService implements HubDebugHost {
         boss?.info.id === "wukong" ? await WukongView.load() : null;
       const bourbeuxModel =
         boss?.info.id === "bourbeux" ? await BourbeuxView.load() : null;
+      const aigleModels =
+        boss?.info.id === "aigle" ? await AigleView.load() : null;
       await island.ensureAround(
         (x0 + x1) / 2,
         (y0 + y1) / 2,
         Math.hypot(x1 - x0, y1 - y0) / 2 + RACE_GROUND_MARGIN
       );
+      // (the eagle's rocks: the island's own, or put up for the debug's arena)
+      if (boss?.info.id === "aigle" && !boss.arena.aerie && this.farScene) {
+        this.raiseAerie(boss.arena, this.scene, this.farScene);
+      }
       let opponents: Racer[];
       let online: HubOnlineRace | null = null;
       /** Each opponent's 3D look (the AIs': their own, see aiLook) */
@@ -7867,6 +7920,13 @@ export class HubService implements HubDebugHost {
             bourbeuxModel,
             (x, y) => this.terrain?.heightAt(x, y) ?? 0,
             (x, y) => island.heightAt(x, y)
+          );
+        } else if (race.foe instanceof Aigle && aigleModels) {
+          this.aigleView = new AigleView(
+            scene,
+            race.foe,
+            aigleModels,
+            (x, y) => this.terrain?.heightAt(x, y) ?? 0
           );
         } else if (wukong && wukongModels) {
           this.wukongView = new WukongView(
@@ -8255,6 +8315,8 @@ export class HubService implements HubDebugHost {
     this.wukongView = null;
     this.bourbeuxView?.dispose();
     this.bourbeuxView = null;
+    this.aigleView?.dispose();
+    this.aigleView = null;
     const player = this.player;
     if (!race) {
       return;
@@ -8458,7 +8520,7 @@ export class HubService implements HubDebugHost {
   /** An element of the HUD over a point of the arena (`z` over its ground), hidden: null */
   private placeOnScreen(
     slot: HTMLElement | null,
-    point: { x: number; y: number; z: number } | null
+    point: { x: number; y: number; z: number; floor?: number } | null
   ) {
     const camera = this.camera;
     const renderer = this.renderer;
@@ -8473,7 +8535,7 @@ export class HubService implements HubDebugHost {
       .set(
         point.x,
         -point.y,
-        this.island.heightAt(point.x, point.y) +
+        (point.floor ?? this.island.heightAt(point.x, point.y)) +
           (this.arenaWater?.flood.rise(point.x, point.y) ?? 0) +
           point.z
       )
@@ -8522,6 +8584,8 @@ export class HubService implements HubDebugHost {
             this.wukongMoves(events as WukongEvents);
           } else if (this.race.foe instanceof Bourbeux) {
             this.slimeMoves(this.race.foe, events as BourbeuxEvents);
+          } else if (this.race.foe instanceof Aigle) {
+            this.eagleMoves(this.race.foe, events as AigleEvents);
           }
         }
       },
@@ -8565,6 +8629,37 @@ export class HubService implements HubDebugHost {
     for (const [heard, kind] of kinds) {
       if (heard) {
         this.audio.synth((ctx, out) => playSlimeSound(kind, ctx, out, volume));
+      }
+    }
+  }
+
+  /** The eagle's moves: its dust, its feathers; its sounds (assets/sfx/jeu) */
+  private eagleMoves(foe: Aigle, events: AigleEvents) {
+    this.aigleView?.moved(events);
+    const player = this.player;
+    if (!player) {
+      return;
+    }
+    const volume = Math.max(
+      0.4,
+      itemVolume(foe.x - player.x, foe.y - player.y)
+    );
+    const heard: [boolean, GameSoundId, number][] = [
+      [events.died, "aigle-meurt", 1],
+      [events.hurt && !events.died, "aigle-blesse", 1],
+      [events.cried && !events.hurt, "aigle-cri", 1],
+      [events.marked, "aigle-ombre", 1],
+      [events.dove, "aigle-pique", volume],
+      [events.slammed, "aigle-serres", volume],
+      [events.landed, "aigle-pose", volume],
+      [events.flapped, "aigle-ailes", volume],
+      [events.rising, "aigle-souffle", 1],
+      [events.blew, "aigle-rafale", 1],
+      [events.stoned, "aigle-pierres", 1],
+    ];
+    for (const [on, id, loud] of heard) {
+      if (on) {
+        this.playGame(id, loud);
       }
     }
   }
@@ -9115,6 +9210,11 @@ export class HubService implements HubDebugHost {
     this.rangeView?.render(now);
     this.wukongView?.render(now, this.camera?.position ?? null);
     this.bourbeuxView?.render(now);
+    if (this.aigleView && race instanceof HubBossFight) {
+      const aerie = race.arena.aerie;
+      this.aigleView.kartUp = this.player.h - (aerie?.wall.base ?? 0);
+      this.aigleView.render(now, this.camera?.position ?? null);
+    }
     const player = this.player;
     const walls = this.features?.antiGravity() ?? null;
     const back = this.controls.lookingBack;
