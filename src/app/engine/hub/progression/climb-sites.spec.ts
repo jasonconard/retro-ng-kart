@@ -195,16 +195,39 @@ describe("les lieux à grimper", () => {
     CLIMB_WALLS.find((wall) => wall.id === id)!;
 
   /**
-   * Un pilote qui suit le chemin d'un lieu. `slow` : il ne regarde que tous les tant de
+   * La montée d'un bon pilote : la trajectoire jouée en jeu à la manette (27,0 s) — large
+   * avant chaque paroi, et droit dedans sans s'arrêter pour s'aligner
+   */
+  const TIDY: Way = [
+    "ermitage-1",
+    [70, 45],
+    [200, 120],
+    [262, 205],
+    [256, 262],
+    "ermitage-2",
+    [70, 262],
+    [-60, 215],
+    [-120, 205],
+    [-152, 245],
+    "ermitage-3",
+    [-168, 360],
+    [-184, 405],
+    [-168, 440],
+    "ermitage-4",
+    [-48, 455],
+  ];
+
+  /**
+   * Un pilote qui suit le chemin d'un lieu (`tidy` : la trajectoire d'un bon pilote). `slow` : il ne regarde que tous les tant de
    * pas ; `wild` : il vise de travers d'autant (degrés, px). Rend ses pas, −1 : pas arrivé
    */
   function climbUp(
     site: ClimbSite,
-    pilot: { slow: number; wild: number; luck: () => number },
+    pilot: { slow: number; wild: number; luck: () => number; tidy?: boolean },
     most = 60 * 150,
     each?: () => boolean
   ): number {
-    const way = WAYS[site.id];
+    const way = pilot.tidy ? TIDY : WAYS[site.id];
     let at = 0;
     let held = NOTHING;
     let error = 0;
@@ -248,6 +271,10 @@ describe("les lieux à grimper", () => {
         if (climber.climb) {
           const { u, dir } = climber.climb;
           left = Math.max(-30, Math.min(30, -u * 2)) + error - dir;
+        } else if (wall && pilot.tidy) {
+          const { u } = wallPoint(wall, racer.x, racer.y);
+          const turn = Math.max(-25, Math.min(25, u * 1.2));
+          left = wrap(wall.way - turn - racer.rotation);
         } else {
           let target: { x: number; y: number };
           if (wall) {
@@ -703,6 +730,7 @@ describe("les lieux à grimper", () => {
       slow: number;
       wild: number;
       luck: () => number;
+      tidy?: boolean;
     }) => {
       put(site, 0, -88, 0);
       const progress = new TrialProgress(run, run.finish.half);
@@ -714,12 +742,13 @@ describe("les lieux à grimper", () => {
       expect(end).toBe(true);
       return ticks / 60;
     };
-    const clean = ride({ slow: 1, wild: 0, luck: luckOf(1) });
+    const clean = ride({ slow: 1, wild: 0, luck: luckOf(1), tidy: true });
     const plain = Array.from({ length: 12 }, (_, k) =>
       ride({ slow: 14, wild: 24, luck: luckOf(k * 101 + 9) })
     ).sort((a, b) => a - b);
-    console.log("ascension", clean, plain);
-    expect(Math.abs(clean - run.time)).toBeLessThan(4);
+    expect(Math.abs(clean - run.time)).toBeLessThan(2);
+    // (l'or se mérite : pas pour un pilote distrait)
+    expect(plain[0]).toBeGreaterThan(run.time * CLIMB_MEDALS[2]);
     expect(plain[8]).toBeLessThan(run.time * CLIMB_MEDALS[0]);
     expect(CLIMB_MEDALS[2]).toBeGreaterThan(1.05);
   });

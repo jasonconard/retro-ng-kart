@@ -64,6 +64,12 @@ export interface HubDebugView {
    * plate-forme : le vaisseau mère du Vaisseau alien, en l'air) ; aucune : le sol
    */
   h?: number;
+  /**
+   * La caméra posée ici (px de la carte, hauteur) et ce qu'elle regarde, au lieu de
+   * derrière le kart (les photos du carnet des lieux en l'air)
+   */
+  eye?: readonly [number, number, number];
+  aim?: readonly [number, number, number];
 }
 
 export const HUB_DEBUG_VIEWS: readonly HubDebugView[] = [

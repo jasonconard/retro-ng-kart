@@ -5861,6 +5861,12 @@ export class HubService implements HubDebugHost {
         this.cameraGround + player.z - CAMERA_HEIGHT - lower + this.cameraPitch
       );
       this.pullAtMouth(x, y, ground, delta);
+      const eye = this.debugView?.eye;
+      const aim = this.debugView?.aim;
+      if (eye && aim) {
+        camera.position.set(eye[0], -eye[1], eye[2]);
+        target.set(aim[0], -aim[1], aim[2]);
+      }
     } else {
       this.cameraPull = 0;
     }
