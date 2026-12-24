@@ -22,6 +22,14 @@ export const PILOT_LOCKS: Readonly<Record<string, PilotLock>> = {
       en: "Beat the Ghost Captain, on the haunted shore",
     },
   },
+  "dj-neon": {
+    boss: "dj-neon",
+    name: "DJ Néon",
+    hint: {
+      fr: "Bats DJ Néon, sur le Toit Néon",
+      en: "Beat DJ Neon, on the Neon Roof",
+    },
+  },
 };
 
 /** `hubDebug.pilote()` : tous les pilotes ouverts jusqu'au rechargement ; `false` : non */

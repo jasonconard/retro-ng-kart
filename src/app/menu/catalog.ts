@@ -938,8 +938,9 @@ export interface GaragePart {
 /**
  * The vehicles: each one modelled in 3D (assets/models/<id>.glb). Small differences:
  * the kart neutral, the others one point up and one point down at most. The locked
- * ones: bought at the garage's shop (`price`) or won from a boss (`boss`, not built
- * yet for these three: its `unlockKey` opens them once BOSSES has that id)
+ * ones: bought at the garage's shop (`price`) or won from a boss (`boss`: the bike's is
+ * there, the tractor's and the carp's not yet: their `unlockKey` opens them once
+ * BOSSES has that id)
  */
 export const VEHICLES: GaragePart[] = [
   {
@@ -1272,6 +1273,11 @@ export const TALENTS: Record<string, { name: string; description: string }> = {
     name: "Œil de brume",
     description: "Sa lanterne spectrale éclaire presque deux fois plus loin.",
   },
+  // (celui-ci aussi : engine/race/start-gauge.ts, greenCalm)
+  "dj-neon": {
+    name: "Dans le tempo",
+    description: "Sa jauge de départ s'attarde dans le vert.",
+  },
 };
 
 export interface GarageTab {
@@ -1357,5 +1363,10 @@ export const PILOT_BIOS: Record<
     nickname: "Le Fantôme",
     role: "Naufragé de la grève",
     roleEn: "Castaway of the haunted shore",
+  },
+  "dj-neon": {
+    nickname: "Le Mixeur",
+    role: "Platiniste du Toit Néon",
+    roleEn: "Resident of the Neon Roof",
   },
 };

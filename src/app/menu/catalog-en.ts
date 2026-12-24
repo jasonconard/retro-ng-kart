@@ -124,6 +124,10 @@ export const TALENTS_EN: Record<string, { name: string; description: string }> =
       name: "Misty eye",
       description: "His spectral lantern shines almost twice as far.",
     },
+    "dj-neon": {
+      name: "On the beat",
+      description: "His start gauge lingers in the green.",
+    },
   };
 
 /** The pilots' nicknames (the common words translated, the names kept), by driver id */
@@ -141,6 +145,7 @@ export const NICKNAMES_EN: Record<string, string> = {
   "chef-pepper": "Chili",
   "dark-bald": "The Bald Shadow",
   "capitaine-fantome": "The Ghost",
+  "dj-neon": "The Mixer",
 };
 
 /** The cylinder classes' names, by id */

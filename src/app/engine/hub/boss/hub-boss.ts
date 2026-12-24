@@ -44,6 +44,9 @@ import { TITAN_DOME, TITAN_ID, titanBoxes } from "./titan-crater";
 import { TitanLave } from "./titan-lave";
 import { BEACH, CAPITAINE_ID, fromFrame, ghostBoxes } from "./ghost-ship";
 import { Capitaine } from "./capitaine";
+import { NEON_TUNE } from "./neon-music";
+import { NEON_ID, neonBoxes } from "./neon-stage";
+import { DjNeon } from "./dj-neon";
 
 /**
  * A boss fight on the island (the Sand Serpent in its desert arena, Wukong in his
@@ -201,6 +204,9 @@ export function makeBossFoe(
     case "capitaine": {
       return new Capitaine(arena, start, random);
     }
+    case "dj-neon": {
+      return new DjNeon(arena, start, random);
+    }
     case "sand-serpent": {
       return new SandSerpent(
         { x: arena.x, y: arena.y, radius: arena.radius },
@@ -270,7 +276,11 @@ export function bossCourse(arena: BossArena): HubRaceCourse {
     // (the dragon's rails: its own crates)
     boxes: arena.id === "dragon-azur" ? [] : bossBoxes(arena),
     // (the crater arena's battle's, arena_battles.py: no music of its own yet)
-    music: "assets/m4a/pixel-speedster.m4a",
+    // (DJ Neon's own, on the fight's clock, once the player has chosen it: neon-music.ts)
+    music:
+      arena.id === NEON_ID && NEON_TUNE.chosen
+        ? ""
+        : "assets/m4a/pixel-speedster.m4a",
     musicVolume: 0.45,
     dome,
     box,
@@ -298,6 +308,9 @@ export function bossBoxes(arena: BossArena): Point[] {
   }
   if (arena.id === CAPITAINE_ID) {
     return ghostBoxes(arena);
+  }
+  if (arena.id === NEON_ID) {
+    return neonBoxes(arena);
   }
   const boxes: Point[] = [];
   for (const [share, count, turn] of [

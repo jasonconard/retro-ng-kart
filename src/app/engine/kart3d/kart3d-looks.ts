@@ -99,6 +99,11 @@ export const PILOT_LOOKS: Record<string, PilotLook> = {
     color: "#1F8A74",
     livery: ["#1f5468", "#f2e6c8", "#a3283a"],
   },
+  "dj-neon": {
+    gabarit: "moyen",
+    color: "#5B3FB8",
+    livery: ["#2c2a52", "#ff5fb4", "#4be9ff"],
+  },
 };
 
 /** The look of a driver (a medium grey kart for an unknown one) */

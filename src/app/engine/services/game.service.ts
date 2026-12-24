@@ -137,7 +137,13 @@ import { CARRY_RELEASE, CarryPath, Magnets, carryPose } from "../world/magnets";
 import { PLAYER_SPRITE_BACK, bumpKarts } from "../race/kart-bumps";
 import { MissedCheckpoints } from "../race/missed-checkpoint";
 import { PowerId } from "../models/power";
-import { StartGauge, StartHud, aiStart, applyStart } from "../race/start-gauge";
+import {
+  StartGauge,
+  StartHud,
+  aiStart,
+  applyStart,
+  greenCalm,
+} from "../race/start-gauge";
 import { Point } from "../models/point";
 import {
   LIGHT_RAIN,
@@ -916,7 +922,7 @@ export class GameService {
 
     const now = performance.now();
     this.startTime = now + (this.race.rules.countdown ? COUNTDOWN_DURATION : 0);
-    this.gauge = new StartGauge();
+    this.gauge = new StartGauge(greenCalm(this.race.player.driver.id));
     this.lastFrameTime = now;
     this.lapStartTime = this.startTime;
     this.lastTurn = 0;

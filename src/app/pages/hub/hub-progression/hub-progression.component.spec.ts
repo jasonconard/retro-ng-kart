@@ -137,7 +137,7 @@ describe("HubProgressionComponent", () => {
     expect(boss.textContent).toContain("0/3");
     expect(boss.querySelector(".go")).toBeNull();
     // (a zone without a boss: no banner)
-    view.openZone("ville");
+    view.openZone("sakura");
     await fixture.whenStable();
     expect(element.querySelector(".boss")).toBeNull();
   });

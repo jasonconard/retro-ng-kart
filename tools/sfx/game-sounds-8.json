@@ -1,0 +1,695 @@
+[
+ {
+  "group": "DJ Néon : ses bruits",
+  "sounds": [
+   {
+    "id": "neon-dalles",
+    "name": "Des dalles virent au rouge",
+    "when": "Toutes les deux mesures, un temps avant qu'elles claquent : une annonce grave et courte",
+    "versions": [
+     [
+      {
+       "fs": 222679,
+       "long": 0.9,
+       "pitch": -10,
+       "fx": "lowpass=f=1500"
+      }
+     ],
+     [
+      {
+       "fs": 130524,
+       "long": 0.9,
+       "pitch": -7,
+       "fx": "lowpass=f=2200"
+      }
+     ],
+     [
+      {
+       "fs": 691787,
+       "long": 0.9,
+       "pitch": -12,
+       "fx": "lowpass=f=1800"
+      }
+     ]
+    ]
+   },
+   {
+    "id": "neon-claque",
+    "name": "Les dalles rouges claquent",
+    "when": "Au temps fort, sur toute la piste",
+    "versions": [
+     [
+      {
+       "fs": 136542,
+       "long": 0.7,
+       "pitch": -6,
+       "fx": "lowpass=f=4200"
+      },
+      {
+       "fs": 364690,
+       "long": 0.5,
+       "pitch": -10,
+       "gain": 0.6,
+       "fx": "lowpass=f=900"
+      }
+     ],
+     [
+      {
+       "fs": 94128,
+       "long": 0.2,
+       "pitch": -7,
+       "fx": "lowpass=f=4200"
+      },
+      {
+       "fs": 59537,
+       "long": 0.4,
+       "gain": 0.8
+      }
+     ],
+     [
+      {
+       "fs": 264779,
+       "long": 0.35,
+       "pitch": -8,
+       "fx": "lowpass=f=3600"
+      },
+      {
+       "fs": 879272,
+       "long": 0.5,
+       "gain": 0.7
+      }
+     ]
+    ]
+   },
+   {
+    "id": "neon-dore",
+    "name": "Une dalle dorée prise",
+    "when": "Au temps fort sur la dorée : le rythme volé, un peu plus haut à chaque fois",
+    "versions": [
+     [
+      {
+       "fs": 571511,
+       "long": 0.7,
+       "pitch": -5
+      },
+      {
+       "fs": 333694,
+       "long": 0.9,
+       "pitch": -11,
+       "gain": 0.5
+      }
+     ],
+     [
+      {
+       "fs": 691804,
+       "long": 1.0
+      }
+     ],
+     [
+      {
+       "fs": 659909,
+       "long": 1.1,
+       "pitch": -3
+      },
+      {
+       "fs": 130525,
+       "long": 0.5,
+       "gain": 0.4
+      }
+     ]
+    ]
+   },
+   {
+    "id": "neon-rate",
+    "name": "La dalle dorée manquée",
+    "when": "Le temps fort passé à côté : discret",
+    "versions": [
+     [
+      {
+       "fs": 527375,
+       "long": 0.2,
+       "pitch": -8,
+       "fx": "lowpass=f=3000"
+      }
+     ],
+     [
+      {
+       "fs": 130523,
+       "long": 0.4,
+       "pitch": -12,
+       "fx": "lowpass=f=1400"
+      }
+     ],
+     [
+      {
+       "fs": 842582,
+       "long": 0.3,
+       "pitch": -9,
+       "fx": "lowpass=f=1500"
+      }
+     ]
+    ]
+   },
+   {
+    "id": "neon-prises",
+    "name": "Ses prises tombent sur la piste",
+    "when": "Le rythme volé assez de fois : ses câbles tombent, on peut les arracher",
+    "versions": [
+     [
+      {
+       "fs": 697092,
+       "long": 0.5,
+       "pitch": -5
+      },
+      {
+       "fs": 697091,
+       "long": 0.3,
+       "pitch": -7,
+       "gain": 0.8,
+       "delay": 0.16
+      },
+      {
+       "fs": 443465,
+       "long": 1.2,
+       "pitch": -10,
+       "gain": 0.5
+      }
+     ],
+     [
+      {
+       "fs": 569286,
+       "long": 0.7,
+       "pitch": -9,
+       "fx": "lowpass=f=4000"
+      },
+      {
+       "fs": 159399,
+       "long": 1.2,
+       "pitch": -6,
+       "gain": 0.4,
+       "delay": 0.1
+      }
+     ],
+     [
+      {
+       "fs": 483679,
+       "long": 0.9,
+       "pitch": -3
+      },
+      {
+       "fs": 886834,
+       "long": 1.0,
+       "pitch": -4,
+       "gain": 0.5,
+       "delay": 0.15
+      }
+     ]
+    ]
+   },
+   {
+    "id": "neon-arrache",
+    "name": "Une prise arrachée",
+    "when": "Le kart fonce dans la prise",
+    "versions": [
+     [
+      {
+       "fs": 594300,
+       "long": 0.7,
+       "pitch": -4
+      },
+      {
+       "fs": 170378,
+       "long": 0.9,
+       "pitch": -8,
+       "gain": 0.7,
+       "delay": 0.03
+      },
+      {
+       "fs": 853286,
+       "long": 0.8,
+       "pitch": -11,
+       "gain": 0.5,
+       "delay": 0.05,
+       "fx": "lowpass=f=5000"
+      }
+     ],
+     [
+      {
+       "fs": 643861,
+       "long": 0.4,
+       "pitch": -5,
+       "fx": "lowpass=f=5000"
+      },
+      {
+       "fs": 593886,
+       "long": 0.6,
+       "pitch": -6,
+       "gain": 0.8
+      }
+     ],
+     [
+      {
+       "fs": 136542,
+       "long": 0.6,
+       "pitch": -8,
+       "fx": "lowpass=f=4500"
+      },
+      {
+       "fs": 483662,
+       "long": 0.7,
+       "pitch": -5,
+       "gain": 0.8,
+       "delay": 0.02
+      }
+     ]
+    ]
+   },
+   {
+    "id": "neon-rebranche",
+    "name": "Il rebranche ses enceintes",
+    "when": "Trop tard : le son revient",
+    "versions": [
+     [
+      {
+       "fs": 837808,
+       "long": 0.4,
+       "pitch": -5
+      },
+      {
+       "fs": 532290,
+       "long": 1.6,
+       "pitch": -9,
+       "gain": 0.7,
+       "delay": 0.1
+      }
+     ],
+     [
+      {
+       "fs": 512474,
+       "long": 1.6,
+       "pitch": -6,
+       "fx": "lowpass=f=4500"
+      }
+     ],
+     [
+      {
+       "fs": 886826,
+       "long": 1.8,
+       "pitch": -4,
+       "fx": "lowpass=f=4000"
+      }
+     ]
+    ]
+   },
+   {
+    "id": "neon-brouille",
+    "name": "Plus de son : son image se brouille",
+    "when": "Toutes ses prises arrachées : il devient touchable",
+    "versions": [
+     [
+      {
+       "fs": 326418,
+       "long": 0.8,
+       "pitch": -6
+      },
+      {
+       "fs": 395378,
+       "long": 1.8,
+       "pitch": -8,
+       "gain": 0.7,
+       "fx": "lowpass=f=3800"
+      },
+      {
+       "fs": 747926,
+       "long": 1.0,
+       "pitch": -13,
+       "gain": 0.5,
+       "delay": 0.3,
+       "fx": "lowpass=f=4500"
+      }
+     ],
+     [
+      {
+       "fs": 159399,
+       "long": 1.7,
+       "pitch": -7,
+       "fx": "lowpass=f=4000"
+      },
+      {
+       "fs": 264935,
+       "long": 0.9,
+       "pitch": -6,
+       "gain": 0.4,
+       "delay": 0.4,
+       "fx": "lowpass=f=4000"
+      }
+     ],
+     [
+      {
+       "fs": 881746,
+       "long": 1.8,
+       "pitch": -6,
+       "fx": "lowpass=f=4200"
+      }
+     ]
+    ]
+   },
+   {
+    "id": "neon-touche",
+    "name": "DJ Néon prend un coup",
+    "when": "Le kart le percute",
+    "versions": [
+     [
+      {
+       "fs": 865789,
+       "long": 0.7,
+       "pitch": -5
+      },
+      {
+       "fs": 371603,
+       "long": 0.7,
+       "pitch": -9,
+       "gain": 0.6,
+       "fx": "lowpass=f=4500"
+      }
+     ],
+     [
+      {
+       "fs": 332056,
+       "long": 0.3,
+       "pitch": -6
+      },
+      {
+       "fs": 264935,
+       "long": 0.6,
+       "pitch": -3,
+       "gain": 0.5,
+       "delay": 0.05,
+       "fx": "lowpass=f=4500"
+      }
+     ],
+     [
+      {
+       "fs": 402692,
+       "long": 0.7,
+       "pitch": -3,
+       "fx": "lowpass=f=4500"
+      }
+     ]
+    ]
+   },
+   {
+    "id": "neon-saute",
+    "name": "Il reparaît ailleurs",
+    "when": "Touché, il change de place",
+    "versions": [
+     [
+      {
+       "fs": 842582,
+       "long": 0.5,
+       "pitch": -7,
+       "fx": "lowpass=f=4000"
+      }
+     ],
+     [
+      {
+       "fs": 220205,
+       "long": 0.5,
+       "pitch": -6,
+       "fx": "lowpass=f=4000"
+      }
+     ],
+     [
+      {
+       "fs": 71852,
+       "long": 0.7,
+       "pitch": -8,
+       "fx": "lowpass=f=3600"
+      }
+     ]
+    ]
+   },
+   {
+    "id": "neon-scratch",
+    "name": "Il change de morceau",
+    "when": "Une nouvelle phase, un nouveau tempo",
+    "versions": [
+     [
+      {
+       "fs": 683321,
+       "long": 1.2,
+       "pitch": -7,
+       "fx": "lowpass=f=5000"
+      }
+     ],
+     [
+      {
+       "fs": 842582,
+       "long": 0.5,
+       "pitch": -3
+      },
+      {
+       "fs": 610672,
+       "long": 0.9,
+       "pitch": -5,
+       "gain": 0.8,
+       "delay": 0.35,
+       "fx": "lowpass=f=5000"
+      }
+     ],
+     [
+      {
+       "fs": 431773,
+       "long": 1.3,
+       "pitch": -6,
+       "fx": "lowpass=f=4500"
+      }
+     ]
+    ]
+   },
+   {
+    "id": "neon-vinyle",
+    "name": "Un vinyle géant roule",
+    "when": "Le long de la ligne rose, dès la deuxième phase",
+    "versions": [
+     [
+      {
+       "fs": 103998,
+       "long": 1.8,
+       "pitch": -8,
+       "fx": "lowpass=f=1300"
+      },
+      {
+       "fs": 456281,
+       "long": 1.2,
+       "pitch": -12,
+       "gain": 0.6
+      }
+     ],
+     [
+      {
+       "fs": 708102,
+       "long": 1.8,
+       "pitch": -7,
+       "fx": "lowpass=f=1800"
+      }
+     ],
+     [
+      {
+       "fs": 128969,
+       "long": 1.8,
+       "pitch": -9,
+       "fx": "lowpass=f=1500"
+      },
+      {
+       "fs": 610668,
+       "long": 0.5,
+       "pitch": -9,
+       "gain": 0.3,
+       "fx": "lowpass=f=3000"
+      }
+     ]
+    ]
+   },
+   {
+    "id": "neon-vise",
+    "name": "Les lasers se préparent",
+    "when": "Deux traits pâles se posent sur la piste",
+    "versions": [
+     [
+      {
+       "fs": 592573,
+       "long": 1.1,
+       "pitch": -12,
+       "fx": "lowpass=f=2600"
+      }
+     ],
+     [
+      {
+       "fs": 819529,
+       "long": 1.2,
+       "pitch": -10,
+       "fx": "lowpass=f=2600"
+      }
+     ],
+     [
+      {
+       "fs": 349704,
+       "long": 1.2,
+       "pitch": 3,
+       "fx": "lowpass=f=2600"
+      }
+     ]
+    ]
+   },
+   {
+    "id": "neon-laser",
+    "name": "Les lasers s'allument",
+    "when": "Ils commencent à tourner",
+    "versions": [
+     [
+      {
+       "fs": 166098,
+       "long": 1.0,
+       "pitch": -8,
+       "fx": "lowpass=f=2200"
+      }
+     ],
+     [
+      {
+       "fs": 752034,
+       "long": 1.0,
+       "pitch": -7,
+       "fx": "lowpass=f=2600"
+      }
+     ],
+     [
+      {
+       "fs": 733736,
+       "long": 1.0,
+       "fx": "lowpass=f=1800"
+      },
+      {
+       "fs": 842582,
+       "long": 0.4,
+       "pitch": -7,
+       "gain": 0.6,
+       "fx": "lowpass=f=3000"
+      }
+     ]
+    ]
+   },
+   {
+    "id": "neon-meurt",
+    "name": "DJ Néon s'éteint",
+    "when": "La fin du combat : tout son matériel s'arrête",
+    "versions": [
+     [
+      {
+       "fs": 326418,
+       "long": 0.8,
+       "pitch": -5
+      },
+      {
+       "fs": 636578,
+       "long": 3.2,
+       "pitch": -7,
+       "gain": 0.8,
+       "delay": 0.4,
+       "fx": "lowpass=f=3600"
+      },
+      {
+       "fs": 371603,
+       "long": 1.2,
+       "pitch": -11,
+       "gain": 0.5,
+       "delay": 0.2,
+       "fx": "lowpass=f=4000"
+      }
+     ],
+     [
+      {
+       "fs": 348249,
+       "long": 3.2,
+       "pitch": -7,
+       "fx": "lowpass=f=3400"
+      }
+     ],
+     [
+      {
+       "fs": 207321,
+       "long": 3.6,
+       "pitch": -3,
+       "fx": "lowpass=f=3600"
+      },
+      {
+       "fs": 753665,
+       "long": 1.6,
+       "pitch": -8,
+       "gain": 0.4,
+       "fx": "lowpass=f=3600"
+      }
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "group": "DJ Néon : sa musique",
+  "sounds": [
+   {
+    "id": "neon-musique",
+    "name": "La boucle du combat",
+    "when": "Les quatre phases à la suite, une couche de plus chacune (A : l'entraînante ; B : la calme ; C : la nocturne, balancée)",
+    "made": "neon-music.mjs",
+    "versions": []
+   }
+  ]
+ },
+ {
+  "group": "La moto néon",
+  "sounds": [
+   {
+    "id": "moto-moteur",
+    "name": "Le moteur de la moto",
+    "when": "En roulant, plus aigu avec la vitesse",
+    "loop": 3,
+    "versions": [
+     [
+      {
+       "fs": 700034,
+       "fx": "lowpass=f=2600"
+      },
+      {
+       "fs": 773000,
+       "pitch": -5,
+       "gain": 0.45,
+       "even": true,
+       "fx": "lowpass=f=1800"
+      }
+     ],
+     [
+      {
+       "fs": 773001,
+       "pitch": -4,
+       "even": true,
+       "fx": "lowpass=f=2600"
+      }
+     ],
+     [
+      {
+       "fs": 647663,
+       "pitch": -3,
+       "fx": "lowpass=f=2400"
+      },
+      {
+       "fs": 349704,
+       "gain": 0.4,
+       "even": true
+      }
+     ]
+    ]
+   }
+  ]
+ }
+]
