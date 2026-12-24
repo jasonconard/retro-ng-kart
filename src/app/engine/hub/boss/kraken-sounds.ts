@@ -1,9 +1,11 @@
 import { envelope, sweptNoise, tone } from "../../world/item-sounds";
+import { type GameShot, gameSound } from "../sounds/game-sounds";
 import type { KrakenEvents } from "./kraken";
 
 /**
- * Les bruits du Kraken, synthétisés comme ceux de Bourbeux (bourbeux-sounds.ts) :
- * graves, mouillés, courts. Aucun fichier : rien à charger ni à créditer.
+ * Les bruits du Kraken : les grands sont de vraies prises (Freesound, CC0 :
+ * tools/sfx/kraken-sounds.py), chargées seulement pour son combat ; les petits signes
+ * (l'œil qui s'ouvre, des bulles, une parade) restent synthétisés, comme ceux de Bourbeux.
  */
 export type KrakenSoundKind =
   | "bubbles"
@@ -24,6 +26,35 @@ export type KrakenSoundKind =
   | "crash"
   | "breath"
   | "death";
+
+/** Ses vraies prises : laquelle, sa part de volume, sa vitesse */
+const TAKES = {
+  roar: { id: "kraken-cri" },
+  death: { id: "kraken-cri", rate: 0.76 },
+  hurt: { id: "kraken-mal" },
+  slam: { id: "kraken-claque" },
+  crash: { id: "kraken-claque", rate: 0.8 },
+  squirt: { id: "kraken-encre" },
+  surge: { id: "kraken-vague" },
+  whirl: { id: "kraken-tourbillon" },
+  splash: { id: "kraken-gerbe" },
+  // (la prise des remous, plus lourde : déjà chargée avec l'île)
+  plunge: { id: "fond-plonge", rate: 0.82 },
+} satisfies Partial<Record<KrakenSoundKind, GameShot>>;
+
+/** Sa vraie prise ; null : un petit signe synthétisé (playKrakenSound) */
+export function krakenTake(kind: KrakenSoundKind): GameShot | null {
+  return (TAKES as Partial<Record<KrakenSoundKind, GameShot>>)[kind] ?? null;
+}
+
+/** Ses fichiers, à charger pendant que son combat se prépare */
+export function krakenSoundFiles(): string[] {
+  return [
+    ...new Set(
+      Object.values(TAKES).flatMap(({ id }) => gameSound(id)?.url ?? [])
+    ),
+  ];
+}
 
 /** Ce qu'on entend de ce pas (au plus quelques-uns à la fois) */
 export function krakenSoundsOf(events: KrakenEvents): KrakenSoundKind[] {
@@ -54,6 +85,7 @@ export function krakenSoundsOf(events: KrakenEvents): KrakenSoundKind[] {
   return heard;
 }
 
+/** Un de ses petits signes, synthétisé (rien pour ce qui a sa vraie prise) */
 export function playKrakenSound(
   kind: KrakenSoundKind,
   ctx: BaseAudioContext,
@@ -74,12 +106,6 @@ export function playKrakenSound(
       }
       break;
     }
-    case "slam": {
-      // (une claque sur l'eau : le choc, puis la gerbe)
-      tone(ctx, gain(0.75, 0.008, 0.4), "sine", 120, 34, 0.34);
-      sweptNoise(ctx, gain(0.42, 0.02, 0.7), "bandpass", 2300, 420, 0.65, 0.8);
-      break;
-    }
     case "eye": {
       const open = gain(0.24, 0.06, 0.6);
       tone(ctx, open, "triangle", 180, 420, 0.4);
@@ -90,49 +116,12 @@ export function playKrakenSound(
       tone(ctx, gain(0.3, 0.5, 1.1), "sawtooth", 58, 104, 1.05);
       break;
     }
-    case "squirt": {
-      sweptNoise(ctx, gain(0.45, 0.02, 0.5), "bandpass", 700, 2600, 0.45, 1.6);
-      tone(ctx, gain(0.25, 0.01, 0.25), "sine", 260, 90, 0.22);
-      break;
-    }
     case "throw": {
       sweptNoise(ctx, gain(0.3, 0.12, 0.7), "bandpass", 380, 1300, 0.6, 1.8);
       break;
     }
-    case "splash": {
-      tone(ctx, gain(0.35, 0.008, 0.22), "sine", 170, 55, 0.2);
-      sweptNoise(ctx, gain(0.32, 0.01, 0.4), "bandpass", 1900, 460, 0.36, 1.1);
-      break;
-    }
-    case "surge": {
-      tone(ctx, gain(0.5, 0.05, 0.7), "sine", 88, 36, 0.6);
-      sweptNoise(ctx, gain(0.42, 0.25, 1.5), "bandpass", 420, 1500, 1.4, 0.8);
-      break;
-    }
-    case "whirl": {
-      const spin = gain(0.42, 1, 3.4);
-      sweptNoise(ctx, spin, "bandpass", 240, 1000, 3.2, 2.4);
-      tone(ctx, spin, "sine", 46, 92, 3.2);
-      break;
-    }
-    case "hurt": {
-      tone(ctx, gain(0.45, 0.02, 0.8), "sawtooth", 310, 92, 0.75);
-      sweptNoise(ctx, gain(0.2, 0.02, 0.4), "bandpass", 1500, 500, 0.35, 1.2);
-      break;
-    }
     case "parry": {
       tone(ctx, gain(0.3, 0.005, 0.16), "sine", 210, 120, 0.13);
-      break;
-    }
-    case "roar": {
-      const roar = gain(0.6, 0.15, 1.6);
-      tone(ctx, roar, "sawtooth", 82, 40, 1.5);
-      sweptNoise(ctx, roar, "lowpass", 620, 150, 1.5, 2.5);
-      break;
-    }
-    case "plunge": {
-      sweptNoise(ctx, gain(0.55, 1.2, 3), "lowpass", 1500, 170, 2.9, 1.4);
-      tone(ctx, gain(0.4, 0.8, 2.8), "sine", 120, 38, 2.7);
       break;
     }
     case "spike": {
@@ -142,11 +131,6 @@ export function playKrakenSound(
     }
     case "dash": {
       sweptNoise(ctx, gain(0.5, 0.08, 1), "bandpass", 260, 950, 0.95, 1.6);
-      break;
-    }
-    case "crash": {
-      tone(ctx, gain(0.7, 0.006, 0.5), "sine", 105, 30, 0.45);
-      sweptNoise(ctx, gain(0.4, 0.01, 0.6), "lowpass", 1300, 170, 0.55, 1);
       break;
     }
     case "breath": {
@@ -164,10 +148,7 @@ export function playKrakenSound(
       }
       break;
     }
-    case "death": {
-      const last = gain(0.65, 0.05, 2.4);
-      tone(ctx, last, "sawtooth", 210, 28, 2.3);
-      sweptNoise(ctx, gain(0.4, 0.4, 2.4), "bandpass", 1500, 260, 2.3, 1);
+    default: {
       break;
     }
   }

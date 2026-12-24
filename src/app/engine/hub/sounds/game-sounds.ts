@@ -110,6 +110,14 @@ export const GAME_SOUNDS = {
   "aigle-blesse": 0.45,
   "aigle-meurt": 0.5,
   "aigle-pierres": 0.4,
+  // Le Kraken (boss/kraken-sounds.ts, chargés pour son combat), à valider à l'oreille
+  "kraken-cri": 0.5,
+  "kraken-mal": 0.3,
+  "kraken-claque": 0.45,
+  "kraken-encre": 0.38,
+  "kraken-vague": 0.42,
+  "kraken-tourbillon": 0.38,
+  "kraken-gerbe": 0.28,
 } satisfies Record<string, number | null>;
 
 export type GameSoundId = keyof typeof GAME_SOUNDS;

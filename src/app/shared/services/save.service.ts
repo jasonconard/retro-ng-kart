@@ -105,7 +105,9 @@ export class SaveService {
    * A save file's content loaded: true when it was one. A part the file has
    * replaces the browser's; a part it has not (a file of an older version) stays
    * as it is — but the prelude (a file without it: a player who had played, the
-   * prelude finished) and the ghosts (they go with the records loaded)
+   * prelude finished), the ghosts (they go with the records loaded), and what the
+   * coins bought or gave (the vehicles, the deep's chests, the walls' treasures: they go with the coins
+   * loaded, else a file of before them would give the coins back and keep the rest)
    */
   importData(save: Record<string, unknown> | null): boolean {
     try {
@@ -119,6 +121,9 @@ export class SaveService {
       }
       if (save["challenges"]) {
         this.challenges.import(save["challenges"], save["ghosts"]);
+        this.vehicles.import(save["vehicles"]);
+        this.deep.import(save["deep"]);
+        this.climbs.import(save["climbs"]);
       }
       if (save["bosses"]) {
         this.bosses.import(save["bosses"]);
@@ -133,17 +138,8 @@ export class SaveService {
           this.abilities.grant(id);
         }
       }
-      if (save["vehicles"]) {
-        this.vehicles.import(save["vehicles"]);
-      }
       if (save["islets"]) {
         this.islets.import(save["islets"]);
-      }
-      if (save["deep"]) {
-        this.deep.import(save["deep"]);
-      }
-      if (save["climbs"]) {
-        this.climbs.import(save["climbs"]);
       }
       if (save["school"]) {
         this.school.import(save["school"]);

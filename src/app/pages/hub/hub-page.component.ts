@@ -558,6 +558,14 @@ export class HubPageComponent implements OnDestroy {
         name: race.name,
       };
     }
+    if (this.hub.inDeep()) {
+      return {
+        eyebrow: [this.i18n.t("hud.deep.name"), hud.clock]
+          .filter(Boolean)
+          .join(" · "),
+        name: hud.biome,
+      };
+    }
     return {
       eyebrow: [hud.biome, hud.clock].filter(Boolean).join(" · "),
       name: hud.site?.name ?? this.i18n.t("island.islandOne"),

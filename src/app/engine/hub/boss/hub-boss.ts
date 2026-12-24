@@ -447,6 +447,13 @@ export class HubBossFight extends HubRace {
     }
   }
 
+  /** The fight left, at any time: nothing of the boss's stays on the kart */
+  release() {
+    // (its slime, its ink still under the wheels: the island would slip for good)
+    this.player.slick = 1;
+    this.player.sunk = 0;
+  }
+
   /** The water the kart dives in now (the Kraken's), null: on the ground, on the sea */
   get deep(): DiveWater | null {
     return this.foe instanceof Kraken ? this.foe.deep : null;

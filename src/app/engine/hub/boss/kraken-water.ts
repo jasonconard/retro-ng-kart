@@ -74,6 +74,12 @@ export class KrakenWater {
     this.spots = new BufferAttribute(spots, 3);
     this.spots.setUsage(DynamicDrawUsage);
     geometry.setAttribute("position", this.spots);
+    // (la même houle qu'autour, dessinée : ses creux sombres, ses crêtes claires ;
+    // sans elle, l'eau unie de l'arène se découpait dans la mer au bord du dôme)
+    geometry.setAttribute(
+      "hubSwell",
+      new BufferAttribute(new Float32Array(this.count * this.count).fill(1), 1)
+    );
     geometry.setIndex(index);
     this.mesh = new Mesh(geometry, material);
     this.mesh.name = "kraken-water";

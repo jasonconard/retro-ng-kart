@@ -4929,5 +4929,220 @@
       }
     ],
     "integration": "en jeu : assets/sfx/jeu/aigle-pierres.mp3 (à valider à l'oreille)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-kraken-cri",
+    "name": "Le Kraken rugit",
+    "text": "(tools/sfx/kraken-sounds.py)",
+    "duration": 1.68,
+    "loop": false,
+    "round": 1,
+    "status": "todo",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 563690,
+        "title": "Long howl) whale and monster.wav",
+        "author": "J.R.Mythical",
+        "url": "https://freesound.org/s/563690/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 345733,
+        "title": "Deep Growl 1.wav",
+        "author": "noahpardo",
+        "url": "https://freesound.org/s/345733/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/kraken-cri.mp3 — à valider à l'oreille"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-kraken-mal",
+    "name": "Le Kraken est touché",
+    "text": "(tools/sfx/kraken-sounds.py)",
+    "duration": 0.88,
+    "loop": false,
+    "round": 1,
+    "status": "todo",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 132874,
+        "title": "Monster Short Roar.wav",
+        "author": "ecfike",
+        "url": "https://freesound.org/s/132874/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 495118,
+        "title": "Wet Splat 1.mp3",
+        "author": "nebulasnails",
+        "url": "https://freesound.org/s/495118/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/kraken-mal.mp3 — à valider à l'oreille"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-kraken-claque",
+    "name": "Un tentacule s'abat sur l'eau",
+    "text": "(tools/sfx/kraken-sounds.py)",
+    "duration": 1.26,
+    "loop": false,
+    "round": 1,
+    "status": "todo",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 316744,
+        "title": "Big Splash.wav",
+        "author": "Bird_man",
+        "url": "https://freesound.org/s/316744/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 166977,
+        "title": "Slap_005.wav",
+        "author": "jamesabels",
+        "url": "https://freesound.org/s/166977/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/kraken-claque.mp3 — à valider à l'oreille"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-kraken-encre",
+    "name": "Un jet d'encre",
+    "text": "(tools/sfx/kraken-sounds.py)",
+    "duration": 0.8,
+    "loop": false,
+    "round": 1,
+    "status": "todo",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 453769,
+        "title": "blood squirt gob splash sponge.flac",
+        "author": "kyles",
+        "url": "https://freesound.org/s/453769/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 495117,
+        "title": "Wet Splat 2.mp3",
+        "author": "nebulasnails",
+        "url": "https://freesound.org/s/495117/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/kraken-encre.mp3 — à valider à l'oreille"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-kraken-vague",
+    "name": "Une vague géante se lève",
+    "text": "(tools/sfx/kraken-sounds.py)",
+    "duration": 2.36,
+    "loop": false,
+    "round": 1,
+    "status": "todo",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 789511,
+        "title": "WATRSurf-EXT_WATER-Couple Of Wave Splashes Onto Exposed Coral Reef With Ocean Roar In Background_YMLT_NONE_72827696",
+        "author": "YouMightLikeThis",
+        "url": "https://freesound.org/s/789511/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 316744,
+        "title": "Big Splash.wav",
+        "author": "Bird_man",
+        "url": "https://freesound.org/s/316744/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/kraken-vague.mp3 — à valider à l'oreille"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-kraken-tourbillon",
+    "name": "Le grand tourbillon s'ouvre",
+    "text": "(tools/sfx/kraken-sounds.py)",
+    "duration": 2.97,
+    "loop": false,
+    "round": 1,
+    "status": "todo",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 193755,
+        "title": "swirling torrent",
+        "author": "Jaturo",
+        "url": "https://freesound.org/s/193755/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 422659,
+        "title": "Hydrophone underwater stream close turbulent.wav",
+        "author": "JavierZumer",
+        "url": "https://freesound.org/s/422659/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/kraken-tourbillon.mp3 — à valider à l'oreille"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-kraken-gerbe",
+    "name": "Une gerbe d'eau",
+    "text": "(tools/sfx/kraken-sounds.py)",
+    "duration": 0.88,
+    "loop": false,
+    "round": 1,
+    "status": "todo",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 148317,
+        "title": "Medium Splash 1.aif",
+        "author": "timgormly",
+        "url": "https://freesound.org/s/148317/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/kraken-gerbe.mp3 — à valider à l'oreille"
   }
 ]

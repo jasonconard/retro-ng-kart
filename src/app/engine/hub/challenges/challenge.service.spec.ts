@@ -199,6 +199,7 @@ describe("ChallengeService", () => {
     loading: signal(false),
     error: signal<string | null>(null),
     racing: () => false,
+    inDeep: signal(false),
     islandInfo: () => ({ sites: [] }),
     setPaused: vi.fn(),
     teleport: vi.fn(async (x: number, y: number) => ({ x, y })),
@@ -254,6 +255,19 @@ describe("ChallengeService", () => {
       service.tick(dt);
     }
   }
+
+  it("au grand fond : pas de flèche vers un défi de l'île, elle revient ensuite", () => {
+    service.track(trial);
+    service.tick(0.1);
+    expect(service.trackedAim()).not.toBeNull();
+    hub.inDeep.set(true);
+    service.tick(0.1);
+    expect(service.trackedAim()).toBeNull();
+    expect(service.bossAim()).toBeNull();
+    hub.inDeep.set(false);
+    service.tick(0.1);
+    expect(service.trackedAim()).not.toBeNull();
+  });
 
   it("finds the start the kart is on", () => {
     kart.x = trial.start!.x;

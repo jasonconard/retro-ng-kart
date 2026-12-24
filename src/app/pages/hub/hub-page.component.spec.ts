@@ -251,6 +251,15 @@ describe("HubPageComponent: the pause menu", () => {
     expect(hub.setPaused).toHaveBeenLastCalledWith(false);
   });
 
+  it("en pause au grand fond : sa zone, pas l'île", async () => {
+    const page = fixture.componentInstance;
+    expect(page.pauseWhere().name).toBe("Île n°1");
+    hub.inDeep.set(true);
+    hub.hud.update((hud) => ({ ...hud, biome: "Coquilleville" }));
+    expect(page.pauseWhere().name).toBe("Coquilleville");
+    expect(page.pauseWhere().eyebrow).toContain("Le grand fond");
+  });
+
   it("shows a talking character's bubble, none in the pause nor a race", async () => {
     hub.talk.set({
       npc: {

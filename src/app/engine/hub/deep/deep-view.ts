@@ -4,6 +4,7 @@ import {
   Group,
   Material,
   Mesh,
+  Object3D,
   Sphere,
   SphereGeometry,
   Vector3,
@@ -316,6 +317,67 @@ export class DeepView {
       }
     }
     return this.ready;
+  }
+
+  /** Les objets pas encore envoyés à la carte graphique (null : pas commencé) */
+  private cold: { mesh: Object3D; culled: boolean }[] | null = null;
+  private warming: { mesh: Object3D; culled: boolean }[] = [];
+  /** Tout est déjà sur la carte graphique */
+  warmed = false;
+
+  /**
+   * L'île dessinée, `count` objets du fond de plus avec elle : loin hors de la vue (rien
+   * ne paraît), mais leurs triangles partent à la carte graphique, un peu par image.
+   * Sans cela, les 28 Mo du fond partaient d'un coup à la première image au fond (un
+   * arrêt de 0,3 à 0,5 s). Vrai : tout y est.
+   */
+  warm(count: number): boolean {
+    if (this.warmed) {
+      return true;
+    }
+    if (!this.cold) {
+      this.cold = this.group.children.map((mesh) => ({
+        mesh,
+        culled: mesh.frustumCulled,
+      }));
+      for (const { mesh } of this.cold) {
+        mesh.visible = false;
+      }
+    }
+    this.rest();
+    this.warming = this.cold.splice(0, count);
+    for (const { mesh } of this.warming) {
+      mesh.visible = true;
+      mesh.frustumCulled = false;
+    }
+    this.group.visible = this.warming.length > 0;
+    if (this.warming.length === 0) {
+      this.cool();
+      this.warmed = true;
+    }
+    return this.warmed;
+  }
+
+  /** Ceux de l'image d'avant : dessinés une fois, cachés */
+  private rest() {
+    for (const { mesh, culled } of this.warming) {
+      mesh.visible = false;
+      mesh.frustumCulled = culled;
+    }
+    this.warming = [];
+  }
+
+  /** Tout remontré, comme avant (le groupe caché) : on arrive, ou c'est fini */
+  cool() {
+    if (!this.cold) {
+      return;
+    }
+    this.rest();
+    this.cold = null;
+    for (const mesh of this.group.children) {
+      mesh.visible = true;
+    }
+    this.group.visible = false;
   }
 
   private buildStep() {

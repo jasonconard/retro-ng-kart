@@ -229,4 +229,19 @@ describe("HubBossFight contre le Kraken", () => {
       now += 1000;
     }
   });
+
+  it("quitté dans l'encre, ou sous la mer : rien n'en reste sous les roues", () => {
+    const { fight } = start(false);
+    run(fight, COUNTDOWN_DURATION / STEP + 5);
+    const tick = vi
+      .spyOn(fight.foe, "tick")
+      .mockReturnValue({ slip: true } as ReturnType<Kraken["tick"]>);
+    run(fight, 1);
+    expect(fight.player.slick).toBeLessThan(1);
+    tick.mockRestore();
+    fight.player.sunk = 0.4;
+    fight.release();
+    expect(fight.player.slick).toBe(1);
+    expect(fight.player.sunk).toBe(0);
+  });
 });

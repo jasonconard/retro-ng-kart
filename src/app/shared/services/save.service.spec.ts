@@ -16,6 +16,9 @@ import {
 import { BOSSES } from "../../engine/hub/boss/boss-catalog";
 import { IsletService } from "../../engine/hub/islets/islet.service";
 import { ABILITIES } from "../../engine/hub/progression/abilities";
+import { VehicleStoreService } from "../../menu/vehicle-store.service";
+import { DEEP_CHESTS } from "../../engine/hub/deep/deep-layout";
+import { VEHICLES } from "../../menu/catalog";
 import { DeepService } from "../../engine/hub/deep/deep.service";
 
 describe("SaveService (Options › Données)", () => {
@@ -105,6 +108,30 @@ describe("SaveService (Options › Données)", () => {
     expect(deep.found()).toMatchObject({ zones: ["coraux"], best: null });
     saves.reset("all");
     expect(deep.found().zones).toEqual([]);
+  });
+
+  it("un fichier d'avant la boutique et le fond : ses pièces, donc ni achats ni coffres", () => {
+    const vehicles = TestBed.inject(VehicleStoreService);
+    const deep = TestBed.inject(DeepService);
+    const id = VEHICLES.at(-1)!.id;
+    vehicles.grant(id);
+    deep.add("chests", DEEP_CHESTS[0].id);
+    // (un aller et retour : tout gardé)
+    const file = JSON.parse(JSON.stringify(saves.snapshot()));
+    vehicles.reset();
+    deep.reset();
+    saves.importData(file);
+    expect(vehicles.owned()).toEqual([id]);
+    expect(deep.chests().has(DEEP_CHESTS[0].id)).toBe(true);
+    delete file.vehicles;
+    delete file.deep;
+    expect(saves.importData(file)).toBe(true);
+    expect(vehicles.owned()).toEqual([]);
+    expect(deep.chests().size).toBe(0);
+    // (un fichier sans les pièces : rien de touché)
+    vehicles.grant(id);
+    saves.importData({ app: "retro-ng-kart", version: 1 });
+    expect(vehicles.owned()).toEqual([id]);
   });
 
   it("un fichier d'avant le prélude : le prélude compté fini ; les fantômes repartent de zéro", () => {

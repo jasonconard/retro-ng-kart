@@ -53,31 +53,79 @@ function secret(u: number, v: number): boolean {
   );
 }
 
+/** Les points d'un fond, gardés : les cartes les reprennent sans rien recalculer */
+interface MapSheet {
+  /** Tout dessiné (rvba), le village compris */
+  pixels: Uint8ClampedArray;
+  /** 1 : à cacher tant que le village n'est pas trouvé */
+  secrets: Uint8Array;
+  /** Les rangées faites */
+  rows: number;
+}
+
+const SHEETS = new WeakMap<DeepGround, MapSheet>();
+
+function sheetOf(ground: DeepGround): MapSheet {
+  let sheet = SHEETS.get(ground);
+  if (!sheet) {
+    const count = DEEP_MAP_SIZE * DEEP_MAP_SIZE;
+    sheet = {
+      pixels: new Uint8ClampedArray(count * 4),
+      secrets: new Uint8Array(count),
+      rows: 0,
+    };
+    SHEETS.set(ground, sheet);
+  }
+  return sheet;
+}
+
+/**
+ * Une rangée de plus (de quoi la préparer par petits bouts, avant d'arriver au fond) ;
+ * vrai : la carte est prête
+ */
+export function deepMapRow(ground: DeepGround): boolean {
+  const sheet = sheetOf(ground);
+  if (sheet.rows >= DEEP_MAP_SIZE) {
+    return true;
+  }
+  const j = sheet.rows++;
+  const step = DEEP_SIZE / DEEP_MAP_SIZE;
+  const v = (j + 0.5) * step;
+  for (let i = 0; i < DEEP_MAP_SIZE; i++) {
+    const u = (i + 0.5) * step;
+    const h = ground.floorAt(u, v);
+    const hide = h > -4;
+    const [r, g, b] = hide ? ROCK : tone(h);
+    // (la lumière du nord-ouest, comme la carte de l'île)
+    const slope = hide
+      ? 0
+      : ground.floorAt(u + step, v + step) - ground.floorAt(u - step, v - step);
+    const light = 1 + Math.max(-0.3, Math.min(0.28, slope * 0.014));
+    const at = j * DEEP_MAP_SIZE + i;
+    sheet.secrets[at] = secret(u, v) ? 1 : 0;
+    sheet.pixels[at * 4] = r * light;
+    sheet.pixels[at * 4 + 1] = g * light;
+    sheet.pixels[at * 4 + 2] = b * light;
+    sheet.pixels[at * 4 + 3] = 255;
+  }
+  return sheet.rows >= DEEP_MAP_SIZE;
+}
+
 /** Les points de la carte (rvba) ; `village` : trouvé, donc dessiné */
 export function deepMapPixels(
   ground: DeepGround,
   village: boolean
 ): Uint8ClampedArray {
-  const out = new Uint8ClampedArray(DEEP_MAP_SIZE * DEEP_MAP_SIZE * 4);
-  const step = DEEP_SIZE / DEEP_MAP_SIZE;
-  let at = 0;
-  for (let j = 0; j < DEEP_MAP_SIZE; j++) {
-    for (let i = 0; i < DEEP_MAP_SIZE; i++) {
-      const u = (i + 0.5) * step;
-      const v = (j + 0.5) * step;
-      const h = ground.floorAt(u, v);
-      const hide = h > -4 || (!village && secret(u, v));
-      const [r, g, b] = hide ? (ROCK as [number, number, number]) : tone(h);
-      // (la lumière du nord-ouest, comme la carte de l'île)
-      const slope = hide
-        ? 0
-        : ground.floorAt(u + step, v + step) -
-          ground.floorAt(u - step, v - step);
-      const light = 1 + Math.max(-0.3, Math.min(0.28, slope * 0.014));
-      out[at++] = r * light;
-      out[at++] = g * light;
-      out[at++] = b * light;
-      out[at++] = 255;
+  while (!deepMapRow(ground)) {
+    // (ce qui restait à faire)
+  }
+  const { pixels, secrets } = sheetOf(ground);
+  const out = new Uint8ClampedArray(pixels);
+  if (!village) {
+    for (const [at, hide] of secrets.entries()) {
+      if (hide) {
+        out.set(ROCK, at * 4);
+      }
     }
   }
   return out;
