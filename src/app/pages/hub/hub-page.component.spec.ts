@@ -91,6 +91,7 @@ class FakeHub {
   obsidianHud = signal<ObsidianHud | null>(null);
   aloft = { round: signal(null) };
   tiny = { round: signal(null) };
+  sanctuary = { round: signal(null) };
   deepSpot = () => null;
   /** A talking character's bubble (HubService.talk): none by default */
   talk = signal<HubTalkShown | null>(null);

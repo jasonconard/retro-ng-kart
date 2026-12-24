@@ -1,4 +1,5 @@
 import type { Racer } from "../../models/racer";
+import { SHRINK_FITS } from "./shrink";
 
 /**
  * LE GRIMPEUR (la capacité « grimpeur », abilities.ts) : des pneus à griffes. Sur une
@@ -45,6 +46,13 @@ export interface ClimbWall {
   treasure?: { coins: number; name: string; at?: readonly [number, number] };
   /** Le lieu dont elle fait partie (son milieu, son étendue) : dessinés ensemble */
   hold?: { x: number; y: number; reach: number };
+  /**
+   * Pour un kart rapetissé (oldtree/) : ses distances à cette échelle, l'allure de ses
+   * griffes ; sans rocher ni dessin à elle (`bare` : le lieu les fait)
+   */
+  scale?: number;
+  pace?: number;
+  bare?: boolean;
 }
 
 /** Le kart, sur la carte, se tient à cette distance du pied */
@@ -344,6 +352,13 @@ export class Climber {
     let best: ClimbWall | null = null;
     let least = reach;
     for (const wall of this.walls) {
+      // (celles du petit monde : de tout près, à leur échelle)
+      if (
+        wall.scale &&
+        Math.hypot(wall.x - x, wall.y - y) > reach * wall.scale
+      ) {
+        continue;
+      }
       const away = Math.hypot(wall.x - x, wall.y - y) - wall.width / 2;
       if (away < least) {
         least = away;
@@ -402,17 +417,22 @@ export class Climber {
       ) {
         continue;
       }
+      const k = wall.scale ?? 1;
+      const p = wall.pace ?? 1;
+      if (wall.scale && (racer.size ?? 1) > SHRINK_FITS) {
+        continue;
+      }
       close ||= wall.id === this.told;
-      const inBand = Math.abs(u) <= wall.width / 2 - 1;
+      const inBand = Math.abs(u) <= wall.width / 2 - k;
       const turn = wrap(racer.rotation - wall.way);
       const top = wallTop(wall);
       if (
         inBand &&
         input.forward &&
         d < 0 &&
-        d >= -CLIMB_REACH - 2 * step &&
-        racer.h < top - 6 &&
-        racer.h > wall.base - 25 &&
+        d >= -CLIMB_REACH * k - 2 * step &&
+        racer.h < top - 6 * k &&
+        racer.h > wall.base - 25 * k &&
         Math.abs(turn) <= CLIMB_AIM
       ) {
         if (!input.may) {
@@ -430,7 +450,7 @@ export class Climber {
           u,
           h: racer.h,
           dir: turn,
-          speed: Math.min(CLIMB_SPEED * 1.4, Math.max(0.3, step)),
+          speed: Math.min(CLIMB_SPEED * 1.4 * p, Math.max(0.3 * p, step)),
           push: 0,
         };
         this.settle(racer, this.climb, racer.h);
@@ -443,17 +463,17 @@ export class Climber {
         !racer.airborne &&
         racer.jumpStart < 0 &&
         racer.speed > 0 &&
-        Math.abs(racer.h - top) < 3 &&
+        Math.abs(racer.h - top) < 3 * k &&
         d >= 0 &&
-        d <= 1 + step &&
+        d <= k + step &&
         Math.abs(wrap(turn - 180)) <= CLIMB_DOWN_AIM
       ) {
         this.climb = {
           wall,
           u,
-          h: top - 4,
+          h: top - 4 * k,
           dir: turn,
-          speed: Math.min(CLIMB_SPEED, step),
+          speed: Math.min(CLIMB_SPEED * p, step),
           push: 0,
         };
         this.settle(racer, this.climb, racer.h);
@@ -473,6 +493,7 @@ export class Climber {
     ground: (x: number, y: number) => number
   ): ClimbEvent {
     const { wall } = climb;
+    const p = wall.pace ?? 1;
     if (input.hit || !input.may) {
       return this.drop(racer, climb, "fall");
     }
@@ -483,13 +504,13 @@ export class Climber {
     climb.dir = wrap(climb.dir + turn * CLIMB_TURN);
     let want = 0;
     if (input.forward) {
-      want = CLIMB_SPEED * (turn ? CLIMB_TURN_PACE : 1);
+      want = CLIMB_SPEED * p * (turn ? CLIMB_TURN_PACE : 1);
     } else if (input.back) {
-      want = -CLIMB_BACK;
+      want = -CLIMB_BACK * p;
     }
     climb.speed += (want - climb.speed) * CLIMB_EASE;
     // (sans gaz ses griffes glissent, d'autant plus qu'il est arrêté)
-    const slip = want === 0 ? CLIMB_SLIP * (1 - Math.abs(climb.speed)) : 0;
+    const slip = want === 0 ? CLIMB_SLIP * (p - Math.abs(climb.speed)) : 0;
     const a = rad(climb.dir);
     const before = climb.h;
     climb.u += Math.sin(a) * climb.speed + climb.push;
@@ -498,10 +519,15 @@ export class Climber {
     if (climb.h >= wallTop(wall)) {
       return this.over(racer, climb);
     }
-    if (Math.abs(climb.u) > wall.width / 2 + 2) {
+    if (wall.bare) {
+      // (un puits se referme de chaque côté : on y glisse le long du bord)
+      const side = wall.width / 2;
+      climb.u = Math.max(-side, Math.min(side, climb.u));
+    }
+    if (Math.abs(climb.u) > wall.width / 2 + 2 * (wall.scale ?? 1)) {
       return this.drop(racer, climb, "fall");
     }
-    const foot = wallSpot(wall, climb.u, -CLIMB_OUT);
+    const foot = wallSpot(wall, climb.u, -CLIMB_OUT * (wall.scale ?? 1));
     const floor = ground(foot.x, foot.y);
     if (climb.h <= floor && climb.h < before) {
       return this.land(racer, climb, floor);
@@ -514,7 +540,7 @@ export class Climber {
   /** Le kart sur la carte, là où il en est de la paroi */
   private settle(racer: Racer, climb: Climb, before: number) {
     const { wall } = climb;
-    const at = wallSpot(wall, climb.u, -CLIMB_OUT);
+    const at = wallSpot(wall, climb.u, -CLIMB_OUT * (wall.scale ?? 1));
     this.last = wall;
     racer.x = at.x;
     racer.y = at.y;
@@ -540,9 +566,10 @@ export class Climber {
   /** En haut : posé sur la corniche, il repart droit devant */
   private over(racer: Racer, climb: Climb): ClimbEvent {
     const { wall } = climb;
-    const half = wall.width / 2 - 1;
+    const k = wall.scale ?? 1;
+    const half = wall.width / 2 - k;
     const u = Math.max(-half, Math.min(half, climb.u));
-    const at = wallSpot(wall, u, CLIMB_IN);
+    const at = wallSpot(wall, u, CLIMB_IN * k);
     racer.x = at.x;
     racer.y = at.y;
     racer.prevH = racer.h;
@@ -553,18 +580,29 @@ export class Climber {
 
   /** Au pied : reposé au sol, dans son cap */
   private land(racer: Racer, climb: Climb, floor: number): ClimbEvent {
-    const at = wallSpot(climb.wall, climb.u, -CLIMB_IN);
+    const at = wallSpot(
+      climb.wall,
+      climb.u,
+      -CLIMB_IN * (climb.wall.scale ?? 1)
+    );
     racer.x = at.x;
     racer.y = at.y;
     racer.prevH = racer.h;
     racer.h = floor;
     const down = Math.abs(climb.dir) > 90;
-    return this.leave(down ? 0.55 * Math.min(1, climb.speed) : 0, "foot");
+    return this.leave(
+      down ? 0.55 * Math.min(1, climb.speed / (climb.wall.pace ?? 1)) : 0,
+      "foot"
+    );
   }
 
   /** Décroché : il tombe en reculant un peu, jamais contre le rocher */
   private drop(racer: Racer, climb: Climb, event: "fall" | "hop"): ClimbEvent {
-    const at = wallSpot(climb.wall, climb.u, -CLIMB_IN);
+    const at = wallSpot(
+      climb.wall,
+      climb.u,
+      -CLIMB_IN * (climb.wall.scale ?? 1)
+    );
     racer.x = at.x;
     racer.y = at.y;
     racer.prevH = racer.h;

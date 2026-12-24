@@ -327,11 +327,37 @@
             <i></i>
           </button>
         </div>
+        <div
+          class="fx-row"
+          [class.focus]="fxIndex() === effects.length + 2"
+          (click)="fxIndex.set(effects.length + 2)"
+        >
+          <app-icon class="part-icon" name="gem" />
+          <span class="part-text">
+            <b>{{ "garage.runes" | t }}</b>
+            <small>{{
+              runesWon()
+                ? ("garage.runes.text" | t)
+                : ("garage.runes.hint" | t)
+            }}</small>
+          </span>
+          <button
+            class="switch"
+            type="button"
+            role="switch"
+            [disabled]="!runesWon()"
+            [attr.aria-checked]="runes()"
+            [attr.aria-label]="'garage.runes' | t"
+            (click)="toggleRunes()"
+          >
+            <i></i>
+          </button>
+        </div>
         <p class="fx-note">{{ "garage.effectsNote" | t }}</p>
         <button
           type="button"
           class="fx-done"
-          [class.focus]="fxIndex() === effects.length + 2"
+          [class.focus]="fxIndex() === effects.length + 3"
           (click)="effectsOpen.set(false)"
         >
           {{ "garage.done" | t }}

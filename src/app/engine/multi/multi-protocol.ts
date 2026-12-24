@@ -96,6 +96,8 @@ export interface KartLook {
   sticker?: string;
   /** Sa livrée légendaire (absente : celle de son pilote) */
   legend?: boolean;
+  /** Les roues runiques */
+  runes?: boolean;
 }
 
 /** Where a player is: on the island, in a race, in an arena's game, away (a long pause) */
@@ -498,6 +500,7 @@ function readLook(value: unknown): KartLook | null {
       ? { sticker: look.sticker }
       : {}),
     ...(look.legend === true ? { legend: true } : {}),
+    ...(look.runes === true ? { runes: true } : {}),
   };
 }
 

@@ -463,6 +463,12 @@ import {
 import { Glider, glideRoll, glideTop } from "./progression/glider";
 import { HubAloft } from "./aloft/hub-aloft";
 import { AloftService } from "./aloft/aloft.service";
+import { HubOldTree } from "./oldtree/hub-oldtree";
+import { OLD_TREE, TREE_GRASSLESS } from "./oldtree/old-tree";
+import { type WildSpot, wildPlaces } from "./oldtree/wild-places";
+import { HubSanctuary, type SanctuarySound } from "./sanctuary/hub-sanctuary";
+import { SANCTUARY_DRAFT, SANCTUARY_GRASSLESS } from "./sanctuary/sanctuary";
+import { SanctuaryService } from "./sanctuary/sanctuary.service";
 import { HubTiny } from "./tiny/hub-tiny";
 import {
   onPetal,
@@ -1689,12 +1695,18 @@ export class HubService implements HubDebugHost {
         island.info.id === "island1"
           ? {
               at: (x, y, level) => {
-                const top = this.nooks.at(x, y, level);
-                if (!Number.isNaN(top)) {
-                  return top;
+                for (const place of [
+                  this.nooks,
+                  this.tiny,
+                  this.oldTree,
+                  this.sanctuary,
+                ]) {
+                  const top = place.at(x, y, level);
+                  if (!Number.isNaN(top)) {
+                    return top;
+                  }
                 }
-                const tiny = this.tiny.at(x, y, level);
-                return Number.isNaN(tiny) ? grottoTop(x, y, level) : tiny;
+                return grottoTop(x, y, level);
               },
             }
           : null;
@@ -1909,6 +1921,8 @@ export class HubService implements HubDebugHost {
         (this.grottoView !== null && grottoBlocks(racer, x, y)) ||
         (this.nookView !== null && this.nooks.blocks(racer, x, y)) ||
         this.tiny.blocks(racer, x, y) ||
+        this.oldTree.blocks(racer, x, y) ||
+        this.sanctuary.blocks(racer, x, y) ||
         (this.ghostShip !== null &&
           shipBlocks(
             CAPITAINE_ARENA,
@@ -2601,6 +2615,8 @@ export class HubService implements HubDebugHost {
     this.ghostShip?.dispose();
     this.ghostShip = null;
     this.tiny.hide();
+    this.oldTree.hide();
+    this.sanctuary.hide();
     this.aerieView?.dispose();
     this.aerieView = null;
     this.mist?.dispose();
@@ -2948,7 +2964,12 @@ export class HubService implements HubDebugHost {
       density: profile.grassDensity,
       clearings:
         island.info.id === "island1"
-          ? [...nookClearings(), ...tinyGrassless()]
+          ? [
+              ...nookClearings(),
+              ...tinyGrassless(),
+              TREE_GRASSLESS,
+              ...SANCTUARY_GRASSLESS,
+            ]
           : [],
     });
     this.trample = new TrampleTrail(profile.tramplePoints);
@@ -3030,6 +3051,8 @@ export class HubService implements HubDebugHost {
         far * LANDMARK_NEAR_REACH
       );
       this.tiny.show(scene, farScene, far * LANDMARK_NEAR_REACH);
+      this.oldTree.show(scene, farScene, far * LANDMARK_NEAR_REACH);
+      this.sanctuary.show(scene, farScene, far * LANDMARK_NEAR_REACH);
       if (this.ghostModels) {
         this.ghostShip = new GhostShipView(
           scene,
@@ -3163,6 +3186,8 @@ export class HubService implements HubDebugHost {
     if (this.race) {
       this.aloft.leave();
       this.tiny.leave();
+      this.oldTree.leave();
+      this.sanctuary.leave();
       // (les roues d'obsidienne : sans effet en course, en arène, contre un boss)
       this.obsidian.leave(this.terrain);
       this.lantern.leave();
@@ -3184,6 +3209,8 @@ export class HubService implements HubDebugHost {
     if (this.deep?.active) {
       this.aloft.leave();
       this.tiny.leave();
+      this.oldTree.leave();
+      this.sanctuary.leave();
       this.deepTick(now);
       return;
     }
@@ -3233,6 +3260,10 @@ export class HubService implements HubDebugHost {
     if (this.deepTick(now)) {
       return;
     }
+    // (il nage dans la nef du sanctuaire)
+    if (this.sanctuarySwim(player, now)) {
+      return;
+    }
     // (hit by a trap: spinning, no control)
     // (the prelude's belvedere shot: the kart waits on the ledge)
     const actions =
@@ -3274,6 +3305,8 @@ export class HubService implements HubDebugHost {
     this.frostTreasure(player);
     this.nookTick(player);
     this.tinyTick(player);
+    this.nudge(player, this.oldTree.tick(player));
+    this.nudge(player, this.sanctuary.tick(player));
     this.aloftTick(player, now);
     // Across a climbing lane's seam: moved on the map, drawn where it was
     // (into a lane only going its way: not driving past its foot)
@@ -3978,6 +4011,10 @@ export class HubService implements HubDebugHost {
   /** Ce qu'un petit kart a sous les roues là : la route, un de ses lieux, l'herbe */
   private underWheels(x: number, y: number): number {
     const level = this.island?.heightAt(x, y) ?? 0;
+    const h = this.player?.h ?? level;
+    if (this.oldTree.bare(x, y, h) || this.sanctuary.bare(x, y, h)) {
+      return 0;
+    }
     if (tinyRoad(x, y) || (this.nookView && this.burrowed(x, y, level))) {
       return TINY_TOP;
     }
@@ -3999,7 +4036,9 @@ export class HubService implements HubDebugHost {
       room:
         apart ||
         (this.nooks.room(player.x, player.y, player.h) &&
-          this.tiny.room(player.x, player.y, player.h)),
+          this.tiny.room(player.x, player.y, player.h) &&
+          this.oldTree.room(player.x, player.y, player.h) &&
+          this.sanctuary.room(player.x, player.y, player.h)),
       narrow: !apart && this.burrowed(player.x, player.y, player.h),
     });
     switch (event) {
@@ -4249,13 +4288,7 @@ export class HubService implements HubDebugHost {
     const refused = this.nooks.refused(player);
     if (refused && this.nookTold !== refused) {
       this.nookTold = refused;
-      const known = this.debugShrink || this.abilities.has("rapetisser");
-      this.notices.push({
-        kind: "hint",
-        eyebrow: this.i18n.t("hud.nook.eyebrow"),
-        name: this.i18n.t(known ? "hud.nook.shrink" : "hud.nook.locked"),
-        waiting: this.i18n.t("hud.nook.eyebrow"),
-      });
+      this.nookRefused();
     }
     const found = this.nooks.treasureAt(player);
     if (found?.treasure && this.nookFinds.claim(found.id)) {
@@ -4267,11 +4300,25 @@ export class HubService implements HubDebugHost {
     this.pipeTick(player, nook);
   }
 
+  /** Devant une entrée miniature, trop grand : rapetisse, ou il faudrait savoir */
+  private nookRefused() {
+    const known = this.debugShrink || this.abilities.has("rapetisser");
+    this.notices.push({
+      kind: "hint",
+      eyebrow: this.i18n.t("hud.nook.eyebrow"),
+      name: this.i18n.t(known ? "hud.nook.shrink" : "hud.nook.locked"),
+      waiting: this.i18n.t("hud.nook.eyebrow"),
+    });
+  }
+
   /** Sous terre ou au village miniature : un lieu à la taille d'un petit kart */
   private burrowed(x: number, y: number, h: number): boolean {
     return (
       this.nookView !== null &&
-      (this.nooks.inside(x, y, h) !== null || this.tiny.inside(x, y, h))
+      (this.nooks.inside(x, y, h) !== null ||
+        this.tiny.inside(x, y, h) ||
+        this.oldTree.inside(x, y, h) ||
+        this.sanctuary.inside(x, y, h))
     );
   }
 
@@ -4300,6 +4347,11 @@ export class HubService implements HubDebugHost {
       known: this.debugShrink || this.abilities.has("rapetisser"),
       free: this.challengeMarks === null,
     });
+    this.nudge(player, aim);
+  }
+
+  /** Une aide à viser une petite entrée (px, sur l'île) : le kart y est ramené */
+  private nudge(player: Racer, aim: { dx: number; dy: number } | null) {
     if (
       aim &&
       !this.racerService.blocked(player, player.x + aim.dx, player.y + aim.dy)
@@ -4307,6 +4359,85 @@ export class HubService implements HubDebugHost {
       player.x += aim.dx;
       player.y += aim.dy;
     }
+  }
+
+  /** Les racines du vieil arbre (oldtree/) : ses galeries, sa branche, son peuple */
+  readonly oldTree = new HubOldTree({
+    claim: () => this.nookFinds.claim(OLD_TREE.id),
+    found: () => this.nookFinds.has(OLD_TREE.id),
+    award: (name, coins) => this.onClimbTreasure?.(name, coins),
+    refuse: () => this.nookRefused(),
+    chest: () => {
+      if (!this.silent) {
+        this.audio.synth((ctx, out) => playIsletSound(ctx, out, "chest"));
+      }
+    },
+  });
+
+  /** Le sanctuaire des Quatre Sceaux (sanctuary/) : ses quatre épreuves, son cœur */
+  readonly sanctuary = new HubSanctuary({
+    save: inject(SanctuaryService),
+    owns: (id) => this.abilities.has(id) || this.debugSeals,
+    award: (medal, coins) =>
+      this.onClimbTreasure?.(
+        this.i18n.t("hud.seals.coins", {
+          medal: this.i18n.t(`hud.deep.medal.${medal}`),
+        }),
+        coins
+      ),
+    won: (coins) =>
+      this.onClimbTreasure?.(this.i18n.t("hud.seals.success"), coins),
+    say: (key, values) =>
+      this.notices.push({
+        kind: "hint",
+        eyebrow: this.i18n.t("hud.seals.eyebrow"),
+        name: this.i18n.t(key, values),
+        waiting: this.i18n.t("hud.seals.eyebrow"),
+      }),
+    refuse: () => this.nookRefused(),
+    sound: (id) => this.playGame(SANCTUARY_SOUNDS[id]),
+    carry: (spot) => this.carryTo(spot),
+  });
+  /** Les quatre sceaux prêtés par la console (hubDebug.lieu) */
+  private debugSeals = false;
+
+  /** Un pas dans l'eau de la nef : vrai s'il y nage */
+  private sanctuarySwim(player: Racer, now: number): boolean {
+    if (!this.sanctuary.shown) {
+      return false;
+    }
+    const actions = this.controls.getAction();
+    player.prevH = player.h;
+    if (!this.sanctuary.swim(player, actions)) {
+      return false;
+    }
+    this.roamActions = actions;
+    this.foldSail(player);
+    this.racerService.cancelDrift(player);
+    this.terrain?.attend(player.h);
+    this.defineDriverPic(actions, now);
+    return true;
+  }
+
+  /** Le kart posé d'un coup non loin de là (une rune) : tout y est déjà chargé */
+  private carryTo({ x, y, h, way }: WildSpot) {
+    const { player } = this;
+    player.x = player.prevX = x;
+    player.y = player.prevY = y;
+    player.rotation = player.prevRotation = player.heading = way;
+    player.angle = MathUtils.degToRad(way);
+    player.speed = 0;
+    player.accelerationLevel = 0;
+    this.foldSail(player);
+    this.shrinking.reset(player);
+    this.kartClimb.reset();
+    this.racerService.cancelDrift(player);
+    this.terrain?.place(x, y, undefined);
+    this.liftTo(h);
+    this.safe = { x, y, rotation: way, h };
+    this.props.update(x, y, true);
+    this.weather?.snap();
+    this.resolution.settle();
   }
 
   /** Le circuit miniature : tous à la taille du joueur, les pétales qui lancent */
@@ -4766,7 +4897,10 @@ export class HubService implements HubDebugHost {
   /** Dix fois par seconde : l'eau où il plonge, ce que la manette y fait */
   private diveTick(player: Racer) {
     const fight = this.race instanceof HubBossFight ? this.race.deep : null;
-    const water = fight ?? (this.deep?.active ? this.deep.water : null);
+    const water =
+      fight ??
+      (this.deep?.active ? this.deep.water : null) ??
+      (this.sanctuary.swimming ? this.sanctuary.place.water : null);
     const city = this.race instanceof CityRace ? this.race : null;
     this.cityAim.h = city?.aim() ?? 0;
     this.controls.gamepad.diving = water !== null;
@@ -5190,7 +5324,7 @@ export class HubService implements HubDebugHost {
       }
     },
   });
-  private readonly glider = new Glider(this.aloft.drafts);
+  private readonly glider = new Glider(this.aloft.drafts, [SANCTUARY_DRAFT]);
   private debugGlider = false;
 
   /** The sky's islands, a free ride's step (aloft/hub-aloft.ts) */
@@ -5335,6 +5469,7 @@ export class HubService implements HubDebugHost {
     // (the Dragon's Descent on: over, nothing to tell; the village's round too)
     this.aloft.stop();
     this.tiny.stop();
+    this.sanctuary.stop();
   }
 
   /** The sea's surface, its waves, for the floating karts (RacerService.ride) */
@@ -5381,6 +5516,9 @@ export class HubService implements HubDebugHost {
       // (under the sea: its nose its way, leaning in the bends)
       pitch = divePitch(fight.motion);
       roll = diveRoll(fight.motion);
+    } else if (this.sanctuary.swimming) {
+      pitch = divePitch(this.sanctuary.place.motion);
+      roll = diveRoll(this.sanctuary.place.motion);
     } else if (player.floats && atSea) {
       if (player.airborne) {
         pitch = waveTilt(player.vz / Math.max(0.5, Math.abs(player.speed)));
@@ -6037,6 +6175,8 @@ export class HubService implements HubDebugHost {
             : inGrotto(x, y, this.player?.h ?? 0)
               ? this.i18n.t("hud.place.grotto")
               : null) ??
+          this.oldTree.zoneName(this.i18n.language() === "en") ??
+          this.sanctuary.zoneName(this.i18n.language() === "en") ??
           this.zoneName(island, x, y),
         fps: Math.round(this.fps),
         compiles: watched.sync,
@@ -6369,7 +6509,10 @@ export class HubService implements HubDebugHost {
     const deep = this.deep?.active ? this.deep : null;
     const aloft = deep ? null : this.aloft.talker;
     const tiny = deep ? null : this.tiny.talker;
-    const talker = deep?.talker ?? aloft ?? tiny ?? this.talker;
+    const tree = deep ? null : this.oldTree.talker;
+    const keeper = deep ? null : this.sanctuary.talker;
+    const talker =
+      deep?.talker ?? aloft ?? tiny ?? tree ?? keeper ?? this.talker;
     if (!talker || talker.npcs.length === 0) {
       return;
     }
@@ -6382,6 +6525,8 @@ export class HubService implements HubDebugHost {
       deep?.heightAt ??
       (aloft ? this.aloft.groundAt : null) ??
       (tiny ? this.tiny.groundAt : null) ??
+      (tree ? this.oldTree.groundAt : null) ??
+      (keeper ? this.sanctuary.groundAt : null) ??
       ((gx: number, gy: number) =>
         this.kartClimb.groundOver(gx, gy, island.heightAt(gx, gy)));
     let placed = false;
@@ -6604,6 +6749,18 @@ export class HubService implements HubDebugHost {
         Math.min(0.1, delta / 1000),
         this.camera.position.x,
         -this.camera.position.y
+      );
+      this.oldTree.render(
+        Math.min(0.1, delta / 1000),
+        this.camera.position.x,
+        -this.camera.position.y,
+        this.camera.position.z
+      );
+      this.sanctuary.render(
+        Math.min(0.1, delta / 1000),
+        this.camera.position.x,
+        -this.camera.position.y,
+        HUB_LIGHT.uNight.value
       );
       this.kartClimb.render(
         Math.min(0.1, delta / 1000),
@@ -6869,6 +7026,8 @@ export class HubService implements HubDebugHost {
       if (this.nookView && !lift) {
         this.nooks.keepCamera({ x, y, h: ground }, camera.position);
         this.tiny.keepCamera({ x, y, h: ground }, camera.position);
+        this.oldTree.keepCamera({ x, y, h: ground }, camera.position);
+        this.sanctuary.keepCamera({ x, y, h: ground }, camera.position);
       }
       if (this.grottoView) {
         keepGrottoCamera({ x, y, h: ground }, camera.position);
@@ -11920,7 +12079,39 @@ export class HubService implements HubDebugHost {
       this.playGame("course-dernier-tour");
     }
   }
+
+  /**
+   * `hubDebug.lieu("arbre", "village")` : devant un lieu qui demande des capacités, toutes
+   * prêtées. Les autres lieux : la commande installée avant celle-ci
+   */
+  private readonly installWilds = addHubDebug(
+    "lieu",
+    wildPlaces(
+      {
+        arbre: HubOldTree.spots(),
+        sanctuaire: HubSanctuary.spots(),
+      },
+      async ({ x, y, h, way }) => {
+        this.debugShrink = true;
+        this.debugClimb = true;
+        this.debugGlider = true;
+        this.debugDive = true;
+        this.debugSeals = true;
+        return (await this.placeApart(x, y, h, way)) !== null;
+      }
+    )
+  );
 }
+
+/** Ce qu'on entend au sanctuaire des Quatre Sceaux (des sons déjà dans le jeu) */
+const SANCTUARY_SOUNDS = {
+  door: "lieu-porte",
+  seal: "kart-anneau",
+  splash: "kart-plouf",
+  rune: "lieu-teleporteur",
+  start: "course-porte",
+  end: "course-victoire",
+} as const satisfies Record<SanctuarySound, string>;
 
 /** The least of some levels in Lava Works' bowl (none: 0) */
 function least(levels: readonly BowlLevel[]): BowlLevel {

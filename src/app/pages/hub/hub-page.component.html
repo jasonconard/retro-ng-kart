@@ -244,6 +244,9 @@
   @if (hub.tiny.round() && !pauseOpen()) {
     <app-tiny-hud />
   }
+  @if (hub.sanctuary.round() && !pauseOpen()) {
+    <app-sanctuary-hud />
+  }
 
   @if (showMinimap()) {
     <app-hub-minimap
