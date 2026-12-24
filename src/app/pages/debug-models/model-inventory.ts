@@ -1,3 +1,4 @@
+import { PILOT_LOCKS } from "../../engine/race/pilot-locks";
 import {
   SPLIT_VARIANTS,
   hasFarModel,
@@ -177,6 +178,7 @@ function kartLook(change: Partial<Kart3dLook>): Kart3dLook {
 }
 
 const pilotName = (id: string) =>
+  PILOT_LOCKS[id]?.name ??
   id
     .split("-")
     .map((word) => word[0].toUpperCase() + word.slice(1))

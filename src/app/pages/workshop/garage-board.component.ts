@@ -1,3 +1,8 @@
+import {
+  openPilots,
+  PILOT_LOCKS,
+  pilotOpen,
+} from "../../engine/race/pilot-locks";
 import { ChallengeService } from "../../engine/hub/challenges/challenge.service";
 import {
   ChangeDetectionStrategy,
@@ -158,6 +163,13 @@ export class GarageBoardComponent {
 
   readonly drivers = inject(DriverService).drivers;
   readonly driver = this.state.driver;
+  /** Un pilote à gagner (engine/race/pilot-locks.ts) : son ombre, et comment l'avoir */
+  readonly isOpen = (driver: Driver) => pilotOpen(driver.id);
+  readonly lockedPick = signal<string | null>(null);
+  readonly lockHint = computed(() => {
+    const hint = PILOT_LOCKS[this.lockedPick() ?? ""]?.hint;
+    return hint ? (this.english() ? hint.en : hint.fr) : null;
+  });
   /** The game in English: the catalogue's texts from catalog-en.ts */
   private readonly english = computed(() => this.i18n.language() === "en");
   /** The effects, their name and description in the game's language */
@@ -448,8 +460,17 @@ export class GarageBoardComponent {
   });
 
   selectDriver(driver: Driver) {
-    this.state.selectDriver(driver);
+    this.pickDriver(driver);
     this.row.set("pilot");
+  }
+
+  /** Pris, ou (à gagner) ce qu'il faut pour l'avoir */
+  private pickDriver(driver: Driver) {
+    const open = pilotOpen(driver.id);
+    this.lockedPick.set(open ? null : driver.id);
+    if (open) {
+      this.state.selectDriver(driver);
+    }
   }
 
   setDifficulty(id: string) {
@@ -461,8 +482,9 @@ export class GarageBoardComponent {
     this.row.set(row);
     switch (row) {
       case "pilot": {
-        const drivers = this.drivers();
+        const drivers = openPilots(this.drivers());
         const index = drivers.findIndex((d) => d.id === this.driver().id);
+        this.lockedPick.set(null);
         this.state.selectDriver(
           drivers[(index + direction + drivers.length) % drivers.length]
         );
@@ -528,25 +550,32 @@ export class GarageBoardComponent {
     this.shop.open.set(true);
   }
 
-  /** The pilots' grid's columns (as laid out: 4 on a wide screen) */
+  /** The pilots' grid's columns (as laid out: 5 on a wide screen) */
   private gridColumns() {
     const grid = this.host.nativeElement.querySelector(".grid");
     const template = grid ? getComputedStyle(grid).gridTemplateColumns : "";
-    // (laid out: one width a column; not yet: « repeat(4, 1fr) »)
+    // (laid out: one width a column; not yet: « repeat(5, 1fr) »)
     const repeat = /repeat\((\d+)/.exec(template);
     const columns = repeat
       ? Number(repeat[1])
       : template.split(" ").filter(Boolean).length;
-    return Math.max(1, columns || 4);
+    return Math.max(1, columns || 5);
   }
 
   /** ↑ ↓ in the pilots' grid: a row up or down (Enter: on to the vehicle) */
   private pilotRow(direction: 1 | -1) {
     const drivers = this.drivers();
     const index = drivers.findIndex((d) => d.id === this.driver().id);
-    const next = index + direction * this.gridColumns();
+    const columns = this.gridColumns();
+    // (la dernière ligne, moins longue : sa dernière case)
+    const below =
+      Math.floor(index / columns) < Math.floor((drivers.length - 1) / columns);
+    const next =
+      direction > 0 && below
+        ? Math.min(index + columns, drivers.length - 1)
+        : index + direction * columns;
     if (next >= 0 && next < drivers.length) {
-      this.state.selectDriver(drivers[next]);
+      this.pickDriver(drivers[next]);
     }
   }
 
@@ -628,7 +657,7 @@ export class GarageBoardComponent {
     const pick = <T>(list: T[]) =>
       list[Math.floor(Math.random() * list.length)];
     const locked = (part: GaragePart) => this.state.isLocked(part);
-    this.state.selectDriver(pick(this.drivers()));
+    this.state.selectDriver(pick(openPilots(this.drivers())));
     this.state.setLoadout({
       vehicle: pick(usable(VEHICLES, locked)).id,
       tyres: pick(usable(TYRES, locked)).id,

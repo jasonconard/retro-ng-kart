@@ -24,6 +24,13 @@ export const NIGHT_OFF = 0.25;
 /** Ce qu'elle montre autour du kart (px), le bord flou */
 export const LIGHT_REACH = 250;
 export const LIGHT_EDGE = 70;
+/** « Œil de brume », le talent du Capitaine jouable (menu/catalog.ts) */
+const MISTY_EYE = 1.8;
+
+/** Jusqu'où éclaire la lanterne de ce pilote (px) */
+export function lanternReach(driverId: string | undefined): number {
+  return LIGHT_REACH * (driverId === "capitaine-fantome" ? MISTY_EYE : 1);
+}
 /** Le temps de s'allumer, de s'éteindre (ms) */
 const KINDLE = 700;
 const FADE = 1600;
@@ -88,6 +95,8 @@ export class SpectralLantern {
   on = -1;
   /** 0 éteinte … 1 : sa lumière, pour les yeux */
   share = 0;
+  /** Jusqu'où elle éclaire (px) : selon le pilote (lanternReach) */
+  reach = LIGHT_REACH;
 
   /** Le sol fantôme à la hauteur `level` ; null : aucun, ou la lanterne est éteinte */
   at(x: number, y: number, level: number): PlatformFloor | null {
@@ -154,8 +163,8 @@ export class SpectralLantern {
 }
 
 /** Ce que la lumière montre à `d` px du kart (0..1) */
-export function shownAt(d: number, share: number): number {
-  const edge = (LIGHT_REACH - d) / LIGHT_EDGE;
+export function shownAt(d: number, share: number, reach = LIGHT_REACH): number {
+  const edge = (reach - d) / LIGHT_EDGE;
   const k = Math.min(1, Math.max(0, edge)) * share;
   return k * k * (3 - 2 * k);
 }

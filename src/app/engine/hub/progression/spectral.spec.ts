@@ -1,4 +1,5 @@
 import {
+  lanternReach,
   LIGHT_REACH,
   NIGHT_OFF,
   NIGHT_ON,
@@ -17,6 +18,18 @@ const kart = (x: number, y: number, h: number, airborne = false) => ({
 const gorge = GHOST_WAYS.find((one) => one.id === "gorge")!;
 const [mx, my, mz] = gorge.line[3];
 const away = kart(0, 0, 0);
+
+describe("la portée de la lanterne", () => {
+  it("porte plus loin pour le Capitaine jouable, pour lui seul", () => {
+    expect(lanternReach("loki")).toBe(LIGHT_REACH);
+    expect(lanternReach(undefined)).toBe(LIGHT_REACH);
+    const far = lanternReach("capitaine-fantome");
+    expect(far).toBeGreaterThan(LIGHT_REACH * 1.5);
+    expect(shownAt(LIGHT_REACH, 1)).toBe(0);
+    expect(shownAt(LIGHT_REACH, 1, far)).toBe(1);
+    expect(shownAt(far, 1, far)).toBe(0);
+  });
+});
 
 describe("la lanterne spectrale", () => {
   it("brûle la nuit, avec la capacité ; sans hésiter au crépuscule", () => {

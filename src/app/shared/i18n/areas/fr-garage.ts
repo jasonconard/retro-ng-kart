@@ -20,6 +20,7 @@ export const FR_GARAGE = {
   "garage2.shop.cancel": "Annuler",
   "garage2.shop.bought": "{name} est à toi, déjà dans ton garage !",
   "garage2.shop.close": "Fermer",
+  "garage2.pilot.locked": "Pilote à gagner",
   "garage2.shop.locked": "Pas encore à toi",
   "garage2.shop.hint.pick": "Véhicule",
   "garage2.shop.hint.buy": "Acheter",

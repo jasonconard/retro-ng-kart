@@ -1,3 +1,4 @@
+import { pilotOpen } from "../engine/race/pilot-locks";
 import { Injectable, computed, effect, inject, signal } from "@angular/core";
 import { DriverService } from "../engine/services/driver.service";
 import { Driver } from "../engine/models/driver";
@@ -455,7 +456,10 @@ export class MenuStateService {
   /** The original driver (without the parts) from its id */
   private findDriver(id: string | undefined): Driver {
     const drivers = this.driverService.drivers();
-    return drivers.find((driver) => driver.id === id) ?? drivers[0];
+    // (un pilote à gagner, la progression remise à zéro : le premier)
+    return (
+      drivers.find((driver) => driver.id === id && pilotOpen(id)) ?? drivers[0]
+    );
   }
 }
 

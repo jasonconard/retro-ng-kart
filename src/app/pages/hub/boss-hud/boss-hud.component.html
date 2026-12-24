@@ -293,6 +293,19 @@
               <span class="reward-value">{{ won.accessory }}</span>
             </div>
           }
+          @if (won.pilot; as pilot) {
+            <div class="reward accessory">
+              <span class="badge"
+                ><img
+                  [src]="'assets/players/' + pilot.id + '/head.png'"
+                  alt=""
+                  width="30"
+                  height="30"
+              /></span>
+              <span class="reward-kind">{{ "hud.boss.pilot" | t }}</span>
+              <span class="reward-value">{{ pilot.name }}</span>
+            </div>
+          }
           @if (won.ability) {
             <div class="reward success">
               <span class="badge"

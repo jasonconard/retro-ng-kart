@@ -1,4 +1,5 @@
 import { signal } from "@angular/core";
+import { BOSSES_STORAGE_KEY } from "../../engine/hub/boss/boss-catalog";
 import { CARNET_RARE_SPECIES } from "../../engine/hub/carnet/carnet-catalog";
 import { ChallengeService } from "../../engine/hub/challenges/challenge.service";
 import { CarnetService } from "../../engine/hub/carnet/carnet.service";
@@ -97,6 +98,38 @@ describe("GarageBoardComponent", () => {
     expect(state.driver().id).toBe(other.id);
   });
 
+  it("un pilote à gagner : son ombre, le boss à battre, puis pris une fois battu", async () => {
+    const { fixture, state, board } = await create();
+    const el: HTMLElement = fixture.nativeElement;
+    const cell = () => el.querySelectorAll<HTMLButtonElement>(".cell")[12];
+    const before = state.driver().id;
+    expect(cell().classList).toContain("locked");
+    expect(cell().getAttribute("aria-label")).not.toContain("Capitaine");
+    cell().click();
+    await fixture.whenStable();
+    expect(state.driver().id).toBe(before);
+    expect(el.querySelector(".lock-hint")!.textContent).toContain(
+      "Bats le Capitaine fantôme"
+    );
+    // (les flèches le sautent)
+    for (let k = 0; k < board.drivers().length; k++) {
+      board.step("pilot", 1);
+      expect(state.driver().id).not.toBe("capitaine-fantome");
+    }
+    localStorage.setItem(
+      BOSSES_STORAGE_KEY,
+      JSON.stringify({ beaten: ["capitaine"] })
+    );
+    cell().click();
+    await fixture.whenStable();
+    expect(state.driver().id).toBe("capitaine-fantome");
+    expect(el.querySelector(".lock-hint")).toBeNull();
+    // (la partie remise à zéro : plus à lui)
+    localStorage.removeItem(BOSSES_STORAGE_KEY);
+    state.selectDriver(state.driver());
+    expect(state.driver().id).toBe(board.drivers()[0].id);
+  });
+
   it("changes a part with the arrows and moves between the lines", async () => {
     const { fixture, state, board } = await create();
     board.row.set("tyres");
@@ -139,8 +172,8 @@ describe("GarageBoardComponent", () => {
     const drivers = board.drivers();
     state.selectDriver(drivers[0]);
     key("ArrowDown");
-    // (a row down: 4 pilots further)
-    expect(drivers.findIndex((d) => d.id === state.driver().id)).toBe(4);
+    // (a row down: 5 pilots further)
+    expect(drivers.findIndex((d) => d.id === state.driver().id)).toBe(5);
     key("Enter");
     expect(board.row()).toBe("vehicle");
     // (the vehicle's top: ↑ stays, Escape goes back)
@@ -329,7 +362,11 @@ describe("GarageBoardComponent", () => {
       await fixture.whenStable();
       return el.textContent ?? "";
     };
-    // (each pilot: its talent and its nickname)
+    // (each pilot: its talent and its nickname; the captain won)
+    localStorage.setItem(
+      BOSSES_STORAGE_KEY,
+      JSON.stringify({ beaten: ["capitaine"] })
+    );
     for (const driver of board.drivers()) {
       board.selectDriver(driver);
       const shown = await text();

@@ -120,6 +120,10 @@ export const TALENTS_EN: Record<string, { name: string; description: string }> =
       name: "Riff",
       description: "Recovers faster after a spin.",
     },
+    "capitaine-fantome": {
+      name: "Misty eye",
+      description: "His spectral lantern shines almost twice as far.",
+    },
   };
 
 /** The pilots' nicknames (the common words translated, the names kept), by driver id */
@@ -136,6 +140,7 @@ export const NICKNAMES_EN: Record<string, string> = {
   "rex-rumble": "T-Rex",
   "chef-pepper": "Chili",
   "dark-bald": "The Bald Shadow",
+  "capitaine-fantome": "The Ghost",
 };
 
 /** The cylinder classes' names, by id */

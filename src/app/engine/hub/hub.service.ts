@@ -314,6 +314,7 @@ import {
   opponentLooks,
   pickOpponents,
 } from "../race/starting-grid";
+import { openPilots } from "../race/pilot-locks";
 import {
   HubRaceCourse,
   HubRaceVolcano,
@@ -504,7 +505,7 @@ import {
   lavaTreasureAt,
 } from "./progression/obsidian-places";
 import { ObsidianView } from "./progression/obsidian-view";
-import { postAt, SpectralLantern } from "./progression/spectral";
+import { lanternReach, postAt, SpectralLantern } from "./progression/spectral";
 import { GHOST_CHESTS, ghostStart } from "./progression/spectral-places";
 import { SpectralView } from "./progression/spectral-view";
 import { GhostFindService } from "./progression/ghost-find.service";
@@ -4111,6 +4112,7 @@ export class HubService implements HubDebugHost {
   }
 
   private lanternTick(player: Racer, terrain: TunnelTerrain) {
+    this.lantern.reach = lanternReach(player.driver?.id);
     const event = this.lantern.tick(
       player,
       this.skyState.night,
@@ -9540,7 +9542,7 @@ export class HubService implements HubDebugHost {
               .map((driverId) => all.find((driver) => driver.id === driverId))
               .filter((driver) => !!driver)
               .slice(0, count)
-          : pickOpponents(all, player.driver, count);
+          : pickOpponents(openPilots(all), player.driver, count);
         const looks = opponentLooks(player.driver, drivers);
         // (an arena: each kart on its start, facing its way)
         opponents = drivers.map((driver, i) =>
@@ -10267,7 +10269,7 @@ export class HubService implements HubDebugHost {
     count: number,
     players: readonly string[]
   ): { name: string; look: KartLook }[] {
-    const all = this.drivers.drivers();
+    const all = openPilots(this.drivers.drivers());
     const others = all.filter((driver) => !players.includes(driver.id));
     const first = all.find((driver) => players.includes(driver.id)) ?? all[0];
     const drivers = pickOpponents(

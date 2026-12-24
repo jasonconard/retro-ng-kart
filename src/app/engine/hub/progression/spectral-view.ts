@@ -122,7 +122,7 @@ export class SpectralView {
     scene: Scene,
     farScene: Scene,
     private readonly reach: number,
-    lantern: SpectralLantern,
+    private readonly lantern: SpectralLantern,
     private readonly found: (id: string) => boolean
   ) {
     this.wood = litByHub(
@@ -229,7 +229,7 @@ export class SpectralView {
     }
     for (const way of this.ways) {
       const off = Math.hypot(way.middle.x - kart.x, -way.middle.y - kart.y);
-      const seen = share > 0 && off < way.reach + 300;
+      const seen = share > 0 && off < way.reach + this.lantern.reach + 50;
       if (!seen) {
         way.mesh.visible = false;
         continue;
@@ -239,7 +239,8 @@ export class SpectralView {
       for (let k = 0; k < way.at.length; k++) {
         const { x, y } = way.at[k];
         const d = Math.hypot(x - kart.x, -y - kart.y);
-        moved = this.lay(way, k, shownAt(d, share)) || moved;
+        moved =
+          this.lay(way, k, shownAt(d, share, this.lantern.reach)) || moved;
       }
       if (moved) {
         way.mesh.instanceMatrix.needsUpdate = true;
@@ -247,7 +248,11 @@ export class SpectralView {
     }
     for (const chest of this.chests) {
       const { one, group, lid } = chest;
-      const k = shownAt(Math.hypot(one.x - kart.x, one.y - kart.y), share);
+      const k = shownAt(
+        Math.hypot(one.x - kart.x, one.y - kart.y),
+        share,
+        this.lantern.reach
+      );
       group.visible = k > 0;
       if (k > 0) {
         group.scale.setScalar(CHEST_SCALE * k);
