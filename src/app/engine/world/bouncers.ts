@@ -326,6 +326,10 @@ export class Bounces {
         const next = stepFlight(this.bouncers, flight, kart, steerOf(kart));
         if (next) {
           this.flights.set(kart, next);
+          // (thrown again by the next pad of its chain)
+          if (next.index !== flight.index) {
+            thrown?.(kart);
+          }
         } else {
           this.flights.delete(kart);
           landed(kart);

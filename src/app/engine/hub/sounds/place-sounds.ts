@@ -1,5 +1,5 @@
 import { heardAt, propsAround } from "../animal-sounds";
-import { GORGE_STEAM, USINE } from "../hub-props";
+import { GORGE_STEAM, LAVA_WORKS, USINE } from "../hub-props";
 import type { Island } from "../island";
 import { GameShot, GameSoundId, gameSound } from "./game-sounds";
 
@@ -19,6 +19,13 @@ export const PLACE_PROPS: readonly PlaceProp[] = [
   { id: "lieu-moulin-eau", type: "watermill", reach: 380 },
   { id: "lieu-moulin-vent", type: "windmill", reach: 260 },
   { id: "lieu-feu", type: "torch", reach: 90 },
+  { id: "lava-fonte", type: "lavafall", reach: 300 },
+  {
+    id: "lava-fonte",
+    type: "lavaworks",
+    bits: LAVA_WORKS.bits.ladle | LAVA_WORKS.bits.furnace,
+    reach: 260,
+  },
   { id: "lieu-forge", type: "forge", reach: 420, every: [7, 13] },
   {
     id: "lieu-vapeur",
@@ -78,6 +85,28 @@ export const PLACE_BOXES: readonly PlaceBox[] = [
     fade: 60,
     level: 1,
   },
+  // (le village du hub, le labo toxique)
+  {
+    id: "amb-village",
+    box: [10_595, 11_169, 11_195, 11_769],
+    fade: 350,
+    level: 1,
+  },
+  {
+    id: "amb-labo",
+    box: [9990, 17_750, 11_514, 18_506],
+    fade: 200,
+    level: 1,
+  },
+  // (les deux salles du gala, le restaurant de Visite Urbaine)
+  { id: "amb-gala", box: [8900, 14_860, 9380, 15_280], fade: 220, level: 1 },
+  { id: "amb-gala", box: [9620, 14_860, 10_100, 15_280], fade: 220, level: 1 },
+  {
+    id: "amb-restaurant",
+    box: [4190, 14_314, 4440, 14_466],
+    fade: 70,
+    level: 1,
+  },
 ];
 
 /** La part d'un lieu entendue en (x, y) */
@@ -88,6 +117,22 @@ export function boxShare(place: PlaceBox, x: number, y: number): number {
     Math.max(y0 - y, 0, y - y1)
   );
   return Math.max(0, 1 - out / place.fade) * place.level;
+}
+
+const INDOORS: ReadonlySet<GameSoundId> = new Set([
+  "lieu-usine",
+  "amb-labo",
+  "amb-gala",
+  "amb-restaurant",
+]);
+
+/** À quel point (x, y) est dans un bâtiment (l'usine, le labo, le gala, le restaurant) : la rue s'y tait */
+export function indoors(x: number, y: number): number {
+  return Math.max(
+    ...PLACE_BOXES.filter(({ id }) => INDOORS.has(id)).map((place) =>
+      boxShare(place, x, y)
+    )
+  );
 }
 
 /** Le dirigeable s'entend d'aussi loin (px, en l'air compris) */
@@ -118,7 +163,14 @@ export interface PlaceView {
   /** Du kart au dirigeable (px), null : aucun */
   airship: number | null;
   cars: readonly PlaceCar[];
+  /** Le kart est sur un tapis roulant */
+  belt?: boolean;
+  /** La lave de Lava Works monte bientôt (l'alarme, une fois) */
+  lavaWarn?: boolean;
 }
+
+/** Le cratère de Lava Works : son alarme s'entend dedans */
+export const LAVA_BOWL = [22_147, 4265, 24_811, 6665] as const;
 
 /**
  * Les lieux de l'île : les moulins, les feux, l'usine en boucle, la forge, la vapeur et la
@@ -133,6 +185,7 @@ export class PlaceSounds {
   private readonly next = new Map<GameSoundId, number>();
   private readonly cars = new Map<number, number>();
   private carAt = -Infinity;
+  private warned = false;
   private readonly held = new Map<string, { url: string; volume: number }>();
 
   constructor(private readonly random: () => number = Math.random) {}
@@ -145,7 +198,7 @@ export class PlaceSounds {
       this.look(island, view);
     }
     this.fade(dt);
-    return [...this.calls(), ...this.passing(view)];
+    return [...this.calls(), ...this.passing(view), ...this.alarm(view)];
   }
 
   loops(): ReadonlyMap<string, { url: string; volume: number }> {
@@ -185,6 +238,9 @@ export class PlaceSounds {
     }
     for (const place of PLACE_BOXES) {
       loud(this.targets, place.id, boxShare(place, x, y));
+    }
+    if (view.belt) {
+      loud(this.targets, "lava-tapis", 1);
     }
     if (view.airship !== null) {
       loud(
@@ -234,6 +290,16 @@ export class PlaceSounds {
       }
     }
     return shots;
+  }
+
+  /** L'alarme de la lave : à chaque annonce, dans le cratère seulement */
+  private alarm(view: PlaceView): GameShot[] {
+    const before = this.warned;
+    this.warned = !!view.lavaWarn;
+    const [x0, y0, x1, y1] = LAVA_BOWL;
+    const inside =
+      !view.apart && view.x > x0 && view.x < x1 && view.y > y0 && view.y < y1;
+    return this.warned && !before && inside ? [{ id: "lava-alarme" }] : [];
   }
 
   private passing(view: PlaceView): GameShot[] {

@@ -2358,19 +2358,28 @@
     "cat": "jeu",
     "id": "jeu-kart-anneau",
     "name": "Anneau traversé",
-    "text": "(tools/sfx/game-sounds.py, version c)",
-    "duration": 1.08,
+    "text": "(tools/sfx/game-sounds.py 2, version c)",
+    "duration": 1.3,
     "loop": false,
-    "round": 1,
+    "round": 2,
     "status": "ok",
     "generated": false,
     "sources": [
       {
         "from": "Freesound",
-        "id": 878614,
-        "title": "Gem Sparkle",
-        "author": "Qvantor",
-        "url": "https://freesound.org/s/878614/",
+        "id": 735062,
+        "title": "Fast Warp In",
+        "author": "GammaGool",
+        "url": "https://freesound.org/s/735062/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 33188,
+        "title": "vibnot06.wav",
+        "author": "Komponist",
+        "url": "https://freesound.org/s/33188/",
         "licence": "CC0",
         "taken": "2026-12-24"
       }
@@ -2473,10 +2482,10 @@
     "cat": "jeu",
     "id": "jeu-course-victoire",
     "name": "Victoire",
-    "text": "(tools/sfx/game-sounds.py, version a)",
+    "text": "(tools/sfx/game-sounds.py 2, version a)",
     "duration": 3.27,
     "loop": false,
-    "round": 1,
+    "round": 2,
     "status": "ok",
     "generated": false,
     "sources": [
@@ -3015,5 +3024,874 @@
       }
     ],
     "integration": "en jeu : assets/sfx/jeu/amb-vaisseau.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-sol-paves",
+    "name": "Pavés",
+    "text": "(tools/sfx/game-sounds.py 2, version b)",
+    "duration": 4.0,
+    "loop": true,
+    "round": 2,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 528562,
+        "title": "car drives over cobblestones",
+        "author": "Garuda1982",
+        "url": "https://freesound.org/s/528562/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/sol-paves.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-sol-herbe",
+    "name": "Herbe",
+    "text": "(tools/sfx/game-sounds.py 2, version c)",
+    "duration": 4.0,
+    "loop": true,
+    "round": 2,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 437356,
+        "title": "Rustling leaves",
+        "author": "giddster",
+        "url": "https://freesound.org/s/437356/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/sol-herbe.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-kart-frotte",
+    "name": "Frottement le long d'un mur",
+    "text": "(tools/sfx/game-sounds.py 2, version b)",
+    "duration": 4.0,
+    "loop": true,
+    "round": 2,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 80096,
+        "title": "scrape a2.wav",
+        "author": "Ayliffe",
+        "url": "https://freesound.org/s/80096/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/kart-frotte.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-kart-cale",
+    "name": "Calé au départ",
+    "text": "(tools/sfx/game-sounds.py 2, version c)",
+    "duration": 2.02,
+    "loop": false,
+    "round": 2,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 792520,
+        "title": "Retro Small Bomb Explosion",
+        "author": "modusmogulus",
+        "url": "https://freesound.org/s/792520/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 351738,
+        "title": "backfiring vehicle",
+        "author": "nsstudios",
+        "url": "https://freesound.org/s/351738/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/kart-cale.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-amb-ville",
+    "name": "Ville",
+    "text": "(tools/sfx/game-sounds.py 2, version c)",
+    "duration": 8.0,
+    "loop": true,
+    "round": 2,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 759088,
+        "title": "New York City W 41 St. at 8th Ave NYC 06:2024",
+        "author": "eyesplice",
+        "url": "https://freesound.org/s/759088/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/amb-ville.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-amb-village",
+    "name": "Village",
+    "text": "(tools/sfx/game-sounds.py 2, version a)",
+    "duration": 10.0,
+    "loop": true,
+    "round": 2,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 653920,
+        "title": "Small Crowd Walla",
+        "author": "IENBA",
+        "url": "https://freesound.org/s/653920/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/amb-village.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-amb-labo",
+    "name": "Labo toxique",
+    "text": "(tools/sfx/game-sounds.py 2, version b)",
+    "duration": 6.0,
+    "loop": true,
+    "round": 2,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 783118,
+        "title": "Mudpool Loop with Background Sounds",
+        "author": "qubodup",
+        "url": "https://freesound.org/s/783118/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/amb-labo.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-course-depart",
+    "name": "3, 2, 1, GO !",
+    "text": "(tools/sfx/game-sounds.py 2, version c)",
+    "duration": 3.68,
+    "loop": false,
+    "round": 2,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 374126,
+        "title": "Trumpet - staccato - F#4 (Sum_SHTrumpet_stac_G3_v3_rr2.wav)",
+        "author": "sgossner",
+        "url": "https://freesound.org/s/374126/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/course-depart.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-course-dernier-tour",
+    "name": "Dernier tour",
+    "text": "(tools/sfx/game-sounds.py 2, version c)",
+    "duration": 1.82,
+    "loop": false,
+    "round": 2,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 374126,
+        "title": "Trumpet - staccato - F#4 (Sum_SHTrumpet_stac_G3_v3_rr2.wav)",
+        "author": "sgossner",
+        "url": "https://freesound.org/s/374126/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 369394,
+        "title": "Timpani C2",
+        "author": "Terry93D",
+        "url": "https://freesound.org/s/369394/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/course-dernier-tour.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-course-defaite",
+    "name": "Défaite",
+    "text": "(tools/sfx/game-sounds.py 2, version c)",
+    "duration": 1.88,
+    "loop": false,
+    "round": 2,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 449070,
+        "title": "Sad Trumpet.wav",
+        "author": "ricniclas",
+        "url": "https://freesound.org/s/449070/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/course-defaite.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-course-piece",
+    "name": "Pièces gagnées",
+    "text": "(tools/sfx/game-sounds.py 3, version a)",
+    "duration": 0.54,
+    "loop": false,
+    "round": 3,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 677853,
+        "title": "Coin Flip Ping",
+        "author": "el_boss",
+        "url": "https://freesound.org/s/677853/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/course-piece.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-ani-corbeau",
+    "name": "Corbeau",
+    "text": "(tools/sfx/game-sounds.py 3, version b)",
+    "duration": 0.57,
+    "loop": false,
+    "round": 3,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 813115,
+        "title": "Crow Caw",
+        "author": "qubodup",
+        "url": "https://freesound.org/s/813115/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/ani-corbeau.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-ani-ecureuil",
+    "name": "Écureuil",
+    "text": "(tools/sfx/game-sounds.py 3, version a)",
+    "duration": 1.28,
+    "loop": false,
+    "round": 3,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 852386,
+        "title": "Rodents - Eastern Gray Squirrel; Chatter, Close Perspective",
+        "author": "TheKingOfGeeks360",
+        "url": "https://freesound.org/s/852386/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/ani-ecureuil.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-ani-hibou",
+    "name": "Hibou",
+    "text": "(tools/sfx/game-sounds.py 3, version b)",
+    "duration": 2.59,
+    "loop": false,
+    "round": 3,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 558396,
+        "title": "owl_hooting_000102_0145S3 002-070 000-002 068-074.wav",
+        "author": "Gerent",
+        "url": "https://freesound.org/s/558396/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/ani-hibou.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-ani-crocodile",
+    "name": "Crocodile",
+    "text": "(tools/sfx/game-sounds.py 3, version b)",
+    "duration": 1.97,
+    "loop": false,
+    "round": 3,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 527844,
+        "title": "Alligator Growls 02.wav",
+        "author": "D.jones",
+        "url": "https://freesound.org/s/527844/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/ani-crocodile.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-ani-flamant",
+    "name": "Flamants roses",
+    "text": "(tools/sfx/game-sounds.py 3, version b)",
+    "duration": 1.47,
+    "loop": false,
+    "round": 3,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 535778,
+        "title": "Flamingos",
+        "author": "Breviceps",
+        "url": "https://freesound.org/s/535778/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/ani-flamant.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-ani-renne",
+    "name": "Rennes",
+    "text": "(tools/sfx/game-sounds.py 3, version c)",
+    "duration": 1.42,
+    "loop": false,
+    "round": 3,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 696777,
+        "title": "Deer_chucker_call_s",
+        "author": "ferventtorpor",
+        "url": "https://freesound.org/s/696777/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/ani-renne.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-ani-yack",
+    "name": "Yack",
+    "text": "(tools/sfx/game-sounds.py 3, version a)",
+    "duration": 1.41,
+    "loop": false,
+    "round": 3,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 834331,
+        "title": "Yak grunts",
+        "author": "ali.g",
+        "url": "https://freesound.org/s/834331/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/ani-yack.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-ani-boeuf-musque",
+    "name": "Bœuf musqué",
+    "text": "(tools/sfx/game-sounds.py 3, version c)",
+    "duration": 1.45,
+    "loop": false,
+    "round": 3,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 768389,
+        "title": "Bovines - Cattle; Bull Bellowing",
+        "author": "TheKingOfGeeks360",
+        "url": "https://freesound.org/s/768389/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/ani-boeuf-musque.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-ani-loup",
+    "name": "Loup des neiges",
+    "text": "(tools/sfx/game-sounds.py 3, version a)",
+    "duration": 3.25,
+    "loop": false,
+    "round": 3,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 753896,
+        "title": "Adult and young wolves howling far away",
+        "author": "Sacha.Julien",
+        "url": "https://freesound.org/s/753896/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/ani-loup.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-ani-aigle",
+    "name": "Aigle royal",
+    "text": "(tools/sfx/game-sounds.py 3, version b)",
+    "duration": 1.02,
+    "loop": false,
+    "round": 3,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 575524,
+        "title": "red-tailed-hawk.wav",
+        "author": "1888software",
+        "url": "https://freesound.org/s/575524/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/ani-aigle.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-ani-faucon",
+    "name": "Faucon cuivré",
+    "text": "(tools/sfx/game-sounds.py 3, version b)",
+    "duration": 1.12,
+    "loop": false,
+    "round": 3,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 770032,
+        "title": "Bird - Red-shouldered hawk",
+        "author": "Vrymaa",
+        "url": "https://freesound.org/s/770032/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/ani-faucon.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-ani-marmotte",
+    "name": "Marmotte",
+    "text": "(tools/sfx/game-sounds.py 3, version b)",
+    "duration": 1.05,
+    "loop": false,
+    "round": 3,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 640993,
+        "title": "Ground Squirrel Second Chirp",
+        "author": "burgersmoke",
+        "url": "https://freesound.org/s/640993/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/ani-marmotte.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-ani-panda-roux",
+    "name": "Panda roux",
+    "text": "(tools/sfx/game-sounds.py 3, version a)",
+    "duration": 1.11,
+    "loop": false,
+    "round": 3,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 852086,
+        "title": "Small Mammals - Kinkajou; Baby Chirping",
+        "author": "TheKingOfGeeks360",
+        "url": "https://freesound.org/s/852086/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/ani-panda-roux.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-ani-grue",
+    "name": "Grue du Japon",
+    "text": "(tools/sfx/game-sounds.py 3, version b)",
+    "duration": 1.08,
+    "loop": false,
+    "round": 3,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 846522,
+        "title": "Common Crane",
+        "author": "sgo.75",
+        "url": "https://freesound.org/s/846522/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/ani-grue.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-ani-lagopede",
+    "name": "Lagopède",
+    "text": "(tools/sfx/game-sounds.py 3, version a)",
+    "duration": 1.46,
+    "loop": false,
+    "round": 3,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 588558,
+        "title": "Pic-de-bure-lagopedes.wav",
+        "author": "aurelien.leveque",
+        "url": "https://freesound.org/s/588558/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/ani-lagopede.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-ani-macareux",
+    "name": "Macareux",
+    "text": "(tools/sfx/game-sounds.py 3, version b)",
+    "duration": 1.38,
+    "loop": false,
+    "round": 3,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 736425,
+        "title": "Puffin sound",
+        "author": "shengjung425",
+        "url": "https://freesound.org/s/736425/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/ani-macareux.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-ani-phoque",
+    "name": "Phoque",
+    "text": "(tools/sfx/game-sounds.py 3, version a)",
+    "duration": 0.64,
+    "loop": false,
+    "round": 3,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 503658,
+        "title": "Quick sea lion bark",
+        "author": "RavenWolfProds",
+        "url": "https://freesound.org/s/503658/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/ani-phoque.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-ani-rhinopitheque",
+    "name": "Rhinopithèque doré",
+    "text": "(tools/sfx/game-sounds.py 3, version c)",
+    "duration": 1.46,
+    "loop": false,
+    "round": 3,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 507445,
+        "title": "Jungle 1.wav",
+        "author": "paulprit",
+        "url": "https://freesound.org/s/507445/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/ani-rhinopitheque.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-ani-robot",
+    "name": "Petit robot explorateur",
+    "text": "(tools/sfx/game-sounds.py 3, version c)",
+    "duration": 0.98,
+    "loop": false,
+    "round": 3,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 266166,
+        "title": "Wake Up the Robot",
+        "author": "plasterbrain",
+        "url": "https://freesound.org/s/266166/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/ani-robot.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-lava-fonte",
+    "name": "Poches de fonte",
+    "text": "(tools/sfx/game-sounds.py 3, version a)",
+    "duration": 6.0,
+    "loop": true,
+    "round": 3,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 172630,
+        "title": "kilauea-lava-01.wav",
+        "author": "e__",
+        "url": "https://freesound.org/s/172630/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/lava-fonte.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-lava-alarme",
+    "name": "Alarme : la lave monte",
+    "text": "(tools/sfx/game-sounds.py 3, version a)",
+    "duration": 2.19,
+    "loop": false,
+    "round": 3,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 832414,
+        "title": "Factory Warning Buzzer",
+        "author": "qubodup",
+        "url": "https://freesound.org/s/832414/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/lava-alarme.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-lava-tapis",
+    "name": "Tapis roulants",
+    "text": "(tools/sfx/game-sounds.py 3, version a)",
+    "duration": 4.0,
+    "loop": true,
+    "round": 3,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 478247,
+        "title": "Conveyor belt",
+        "author": "TiesWijnen",
+        "url": "https://freesound.org/s/478247/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/lava-tapis.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-amb-gala",
+    "name": "Gala",
+    "text": "(tools/sfx/game-sounds.py 3, version b)",
+    "duration": 10.0,
+    "loop": true,
+    "round": 3,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 451596,
+        "title": "crowd int large wedding reception carpeted hall.flac",
+        "author": "kyles",
+        "url": "https://freesound.org/s/451596/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/amb-gala.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-amb-champignons",
+    "name": "Forêt des champignons",
+    "text": "(tools/sfx/game-sounds.py 3, version a)",
+    "duration": 8.0,
+    "loop": true,
+    "round": 3,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 343741,
+        "title": "cave 02",
+        "author": "rucisko",
+        "url": "https://freesound.org/s/343741/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/amb-champignons.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-lieu-champignon",
+    "name": "Rebond sur un champignon",
+    "text": "(tools/sfx/game-sounds.py 3, version a)",
+    "duration": 0.51,
+    "loop": false,
+    "round": 3,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 540788,
+        "title": "Boing 1",
+        "author": "magnuswaker",
+        "url": "https://freesound.org/s/540788/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/lieu-champignon.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-amb-restaurant",
+    "name": "Restaurant",
+    "text": "(tools/sfx/game-sounds.py 3, version a)",
+    "duration": 8.0,
+    "loop": true,
+    "round": 3,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 850570,
+        "title": "Lavado de trastes en restaurante",
+        "author": "Mariayolanda511",
+        "url": "https://freesound.org/s/850570/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/amb-restaurant.mp3 (choisi par le joueur le 2026-12-24)"
   }
 ]

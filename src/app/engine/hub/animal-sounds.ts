@@ -20,6 +20,12 @@ const call = (file: string, volume = 0.6): AnimalCall => ({
   volume,
 });
 
+/** Une vraie prise choisie par le joueur (tools/sfx/game-sounds-3.json) */
+const real = (file: string, volume = 0.5): AnimalCall => ({
+  url: `assets/sfx/jeu/ani-${file}.mp3`,
+  volume,
+});
+
 /**
  * Each species' call (carnet-catalog.ts' species): the nearest one recorded. A species
  * missing here does not call (yet)
@@ -33,6 +39,7 @@ export const ANIMAL_CALLS: Record<string, AnimalCall> = {
   poisson: call("fish", 0.5),
   renard: call("fox"),
   bouquetin: call("goat"),
+  goral: call("goat"),
   perroquet: call("parrot"),
   singe: call("monkey"),
   macaque: call("monkey"),
@@ -45,6 +52,25 @@ export const ANIMAL_CALLS: Record<string, AnimalCall> = {
   canard: call("duck"),
   cochon: call("pig"),
   "chauve-souris": call("bats", 0.5),
+  corbeau: real("corbeau", 0.4),
+  ecureuil: real("ecureuil", 0.4),
+  hibou: real("hibou"),
+  crocodile: real("crocodile"),
+  flamant: real("flamant", 0.4),
+  renne: real("renne"),
+  yack: real("yack"),
+  "boeuf-musque": real("boeuf-musque"),
+  loup: real("loup"),
+  aigle: real("aigle", 0.45),
+  "faucon-cuivre": real("faucon", 0.4),
+  marmotte: real("marmotte", 0.35),
+  "panda-roux": real("panda-roux", 0.4),
+  grue: real("grue", 0.45),
+  lagopede: real("lagopede", 0.4),
+  macareux: real("macareux", 0.45),
+  phoque: real("phoque"),
+  rhinopitheque: real("rhinopitheque", 0.45),
+  "robot-explorateur": real("robot", 0.35),
 };
 
 /** Heard this far (world px, the carnet's own radius), louder the nearer */

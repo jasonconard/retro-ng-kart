@@ -1,5 +1,11 @@
 import type { Island } from "../island";
-import { PLACE_BOXES, PlaceSounds, PlaceView, boxShare } from "./place-sounds";
+import {
+  PLACE_BOXES,
+  PlaceSounds,
+  PlaceView,
+  boxShare,
+  indoors,
+} from "./place-sounds";
 
 /** Une île d'une seule région, ses décors posés */
 function islandWith(
@@ -71,6 +77,22 @@ describe("les bruits des lieux", () => {
     }
   });
 
+  it("à Lava Works : le tapis sous les roues, l'alarme une fois par montée", () => {
+    const island = islandWith([]);
+    const sounds = new PlaceSounds();
+    const bowl = (more: Partial<PlaceView>) =>
+      sounds.update(island, at(23_400, 5400, more), 1).map((shot) => shot.id);
+    expect(bowl({ belt: true })).toEqual([]);
+    expect(sounds.loops().has("lava-tapis")).toBe(true);
+    expect(bowl({ lavaWarn: true })).toEqual(["lava-alarme"]);
+    expect(bowl({ lavaWarn: true })).toEqual([]);
+    bowl({});
+    // (hors du cratère : rien)
+    expect(
+      sounds.update(island, at(5000, 5000, { lavaWarn: true }), 1)
+    ).toEqual([]);
+  });
+
   it("dans l'espace, l'île se tait", () => {
     const island = islandWith([{ type: "windmill", x: 5000, y: 5000 }]);
     const sounds = new PlaceSounds();
@@ -83,5 +105,10 @@ describe("les bruits des lieux", () => {
     expect(boxShare(factory, 7000, 15_500)).toBe(1);
     expect(boxShare(factory, 7820, 15_500)).toBeGreaterThan(0);
     expect(boxShare(factory, 9000, 15_500)).toBe(0);
+    // (la rue se tait dans le labo, pas au village)
+    expect(indoors(10_700, 18_000)).toBe(1);
+    expect(indoors(9200, 15_000)).toBe(1);
+    expect(indoors(4300, 14_400)).toBe(1);
+    expect(indoors(10_895, 11_469)).toBe(0);
   });
 });

@@ -125,7 +125,7 @@ import { rareSound, rareSoundFiles } from "./rare/rare-sounds";
 import { GameSoundId, gameSound, readySounds } from "./sounds/game-sounds";
 import { Ground, RoadLooks, groundUnder } from "./sounds/ground-sounds";
 import { KartSounds } from "./sounds/kart-sounds";
-import { PlaceSounds } from "./sounds/place-sounds";
+import { PlaceSounds, indoors } from "./sounds/place-sounds";
 import { inHours } from "./rare/rare-table";
 import { HubSky } from "./hub-sky";
 import { DAY_LENGTH, HubClockService } from "./hub-clock.service";
@@ -1990,6 +1990,11 @@ export class HubService implements HubDebugHost {
       this.playGame("lieu-teleporteur");
     }
     return spot;
+  }
+
+  /** Des pièces gagnées sur l'île (hub-page.component.ts) */
+  playCoins() {
+    this.playGame("course-piece");
   }
 
   /** Un bruitage (sounds/game-sounds.ts) : sa part de volume, sa vitesse, dans `delay` s */
@@ -5183,6 +5188,10 @@ export class HubService implements HubDebugHost {
       weather: local,
     };
     const targets = ambienceTargets(place);
+    const street = targets.get("town");
+    if (street) {
+      targets.set("town", street * (1 - indoors(x, y)));
+    }
     const village = Math.min(
       ...island.info.sites
         .filter((site) => site.kind === "village")
@@ -5247,7 +5256,15 @@ export class HubService implements HubDebugHost {
     }
     const shots = this.placeSounds.update(
       island,
-      { x, y, apart, airship: away, cars: this.traffic?.sim.vehicles ?? [] },
+      {
+        x,
+        y,
+        apart,
+        airship: away,
+        cars: this.traffic?.sim.vehicles ?? [],
+        belt: (player?.belt ?? 1) !== 1,
+        lavaWarn: this.lavaNow(performance.now())?.phase === "warn",
+      },
       dt
     );
     for (const { id, volume, rate } of this.silent ? [] : shots) {
@@ -7198,10 +7215,13 @@ export class HubService implements HubDebugHost {
       },
       thrown: (racer) => {
         if (!this.silent && racer === this.player) {
-          const beam = this.features?.beaming(racer) ?? false;
-          this.audio.synth((ctx, out) =>
-            playTrapSound(ctx, out, beam ? "charge" : "boing", 0.8)
-          );
+          if (this.features?.beaming(racer)) {
+            this.audio.synth((ctx, out) =>
+              playTrapSound(ctx, out, "charge", 0.8)
+            );
+          } else {
+            this.playGame("lieu-champignon");
+          }
         }
       },
     };

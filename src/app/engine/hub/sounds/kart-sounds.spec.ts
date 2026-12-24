@@ -41,12 +41,15 @@ describe("les bruits du kart", () => {
     expect(slow.volume).toBeLessThan(0.5);
   });
 
-  it("l'atterrissage d'un vrai vol, et la figure réussie", () => {
+  it("l'atterrissage d'un vrai vol, la figure dès qu'elle part", () => {
     const sounds = new KartSounds(() => 0.5);
     ids(sounds, { airborne: true, airTicks: 4 });
     expect(ids(sounds, {})).toEqual([]);
-    ids(sounds, { airborne: true, airTicks: 40, trick: true });
-    expect(ids(sounds, {})).toEqual(["kart-atterrit", "kart-figure"]);
+    ids(sounds, { airborne: true, airTicks: 20 });
+    const trick = { airborne: true, airTicks: 40, trick: true };
+    expect(ids(sounds, trick)).toEqual(["kart-figure"]);
+    expect(ids(sounds, trick)).toEqual([]);
+    expect(ids(sounds, {})).toEqual(["kart-atterrit"]);
   });
 
   it("le saut, le cœur perdu, les bouées", () => {

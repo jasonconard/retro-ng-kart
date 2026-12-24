@@ -6,7 +6,8 @@ des boucles sans couture (rouler sur le gravier) et des suites de coups (des pla
     .venv/bin/python tools/sfx/game-sounds.py   (puis node tools/sfx/game-sounds.mjs)
 
 La deuxième page (ceux à corriger ou à reproposer) : les mêmes commandes, avec `2`
-(game-sounds-2.json). Brouillons et registre : tools/sfx/out/jeu/ et jeu-2/ (hors de git).
+(game-sounds-2.json) ; la troisième (la pièce, les animaux muets, d'autres lieux) : `3`.
+Brouillons et registre : tools/sfx/out/jeu/, jeu-2/ et jeu-3/ (hors de git).
 """
 import importlib.util
 import json
@@ -23,7 +24,7 @@ spec = importlib.util.spec_from_file_location("rare_voices", HERE / "rare-voices
 rv = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(rv)
 fs, RATE, RAW = rv.fs, rv.RATE, rv.RAW
-PAGE = "-2" if sys.argv[1:2] == ["2"] else ""
+PAGE = f"-{sys.argv[1]}" if sys.argv[1:2] in (["2"], ["3"]) else ""
 OUT = HERE / f"out/jeu{PAGE}"
 SOUNDS = json.loads((HERE / f"game-sounds{PAGE}.json").read_text())
 
@@ -107,9 +108,29 @@ def even(x):
     return x * np.interp(np.arange(len(x)), np.arange(len(gain)) * 441, gain)
 
 
+def clatter(x, keep=1.0):
+    """
+    La vaisselle sans les voix : ce qui tient une note (une voix, une musique) retiré, les
+    chocs gardés (séparation harmonique / percussive, filtres médians)
+    """
+    from scipy.ndimage import median_filter
+    from scipy.signal import istft, stft
+    f, _, z = stft(x, RATE, nperseg=4096, noverlap=3072)
+    power = np.abs(z)
+    held = median_filter(power, (1, 41))
+    struck = median_filter(power, (41, 1))
+    mask = struck ** 2 / (struck ** 2 + (2.5 * held) ** 2 + 1e-12)
+    # (la bande d'une voix : plus sévère)
+    voice = (f > 90) & (f < 3500)
+    mask[voice] = mask[voice] ** 1.6
+    return istft(z * mask, RATE, nperseg=4096, noverlap=3072)[1][: len(x)] * keep
+
+
 def take(one, files):
     x = rv.decode(files[one["fs"]], one.get("fx", ""))
     x = x[int(one.get("from", 0) * RATE): int(one.get("to", 1e4) * RATE)]
+    if one.get("clatter"):
+        x = clatter(x)
     k = 2 ** (one.get("pitch", 0) / 12)
     if k != 1:
         x = np.interp(np.arange(0, len(x) - 1, k), np.arange(len(x)), x)
@@ -158,7 +179,7 @@ def finish(x, file, loop):
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     RAW.mkdir(parents=True, exist_ok=True)
-    only = set(sys.argv[1:]) - {"2"}
+    only = set(sys.argv[1:]) - {"2", "3"}
     sounds = [s for g in SOUNDS for s in g["sounds"] if not only or s["id"] in only]
     every = [one for s in sounds for layers in s["versions"] for one in layers]
     files, cards = rv.freesound(sorted({one["fs"] for one in every}))
