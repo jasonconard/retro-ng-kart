@@ -29,6 +29,8 @@ const CRAG_STEP = 8;
 /** La clé des rochers de l'île dans `crags` ; celle d'une arène de boss */
 const ISLAND = "island";
 const ARENA = "arena";
+/** … celle d'un mur qui n'est là que pendant un combat (la cascade de la Carpe) */
+const FIGHT = "fight";
 const SITES = "sites";
 const FROST = "frost";
 const CANYON = "canyon";
@@ -77,8 +79,33 @@ export class KartClimb {
 
   /** Le repaire d'un boss : ses parois et ses rochers, en plus de ceux de l'île */
   setArena(walls: readonly ClimbWall[], crags: readonly Crag[]) {
-    this.climber.walls = [...this.walls, ...walls];
+    this.arenaWalls = walls;
+    this.climber.walls = [...this.walls, ...walls, ...this.fightWalls];
     this.crags.set(ARENA, [...wallCrags(walls), ...crags]);
+  }
+
+  private arenaWalls: readonly ClimbWall[] = [];
+  private fightWalls: readonly ClimbWall[] = [];
+
+  /** Un mur du combat en cours, ou aucun (null) : dit à chaque pas, posé une fois */
+  setFight(wall: ClimbWall | null) {
+    if ((this.fightWalls[0] ?? null) === wall) {
+      return;
+    }
+    this.fightWalls = wall ? [wall] : [];
+    this.climber.walls = [
+      ...this.walls,
+      ...this.arenaWalls,
+      ...this.fightWalls,
+    ];
+    this.crags.set(FIGHT, wallCrags(this.fightWalls));
+    if (
+      !wall &&
+      this.climber.climb &&
+      !this.climber.walls.includes(this.climber.climb.wall)
+    ) {
+      this.reset();
+    }
   }
 
   show(
@@ -252,6 +279,7 @@ export class KartClimb {
     this.frost?.dispose();
     this.frost = null;
     // (l'île quittée accroché, ou dans le repaire d'un boss : rien n'en reste la fois d'après)
+    this.setFight(null);
     this.setArena([], []);
     this.reset();
     this.claws = 0;

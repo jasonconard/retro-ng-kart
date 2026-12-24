@@ -90,6 +90,7 @@ describe("boss-catalog", () => {
       ["titan-lave", "volcan"],
       ["capitaine", "cote"],
       ["dj-neon", "ville"],
+      ["carpe-celeste", "sakura"],
     ]);
   });
 

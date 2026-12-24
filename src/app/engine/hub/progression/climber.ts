@@ -53,6 +53,12 @@ export interface ClimbWall {
   scale?: number;
   pace?: number;
   bare?: boolean;
+  /**
+   * Un mur d'eau (la cascade de la Carpe céleste) : son courant ramène le kart vers le bas
+   * (px par pas, moins fort tout au pied). Touché, il est emporté au lieu de tomber ; on
+   * n'en saute pas
+   */
+  current?: number;
 }
 
 /** Le kart, sur la carte, se tient à cette distance du pied */
@@ -67,6 +73,9 @@ export const CLIMB_DOWN_AIM = 48;
 /** Sa vitesse sur la paroi (px par pas : la route, environ 1,5) ; en marche arrière */
 export const CLIMB_SPEED = 1.05;
 export const CLIMB_BACK = 0.5;
+/** Le courant d'un mur d'eau : entier à cette hauteur (px) ; touché, tant de fois plus fort */
+const CURRENT_FULL = 40;
+const CURRENT_HIT = 1.7;
 /** Sans gaz, il glisse vers le bas : jusqu'à cette vitesse */
 export const CLIMB_SLIP = 0.42;
 /** Son cap change d'autant par pas ; sa vitesse rattrape la voulue d'autant */
@@ -494,23 +503,30 @@ export class Climber {
   ): ClimbEvent {
     const { wall } = climb;
     const p = wall.pace ?? 1;
-    if (input.hit || !input.may) {
+    const { current } = wall;
+    if (!input.may || (input.hit && !current)) {
       return this.drop(racer, climb, "fall");
     }
-    if (input.jump) {
+    if (input.jump && !current) {
       return this.drop(racer, climb, "hop");
     }
-    const turn = (input.left ? 1 : 0) - (input.right ? 1 : 0);
+    const turn = input.hit ? 0 : (input.left ? 1 : 0) - (input.right ? 1 : 0);
     climb.dir = wrap(climb.dir + turn * CLIMB_TURN);
     let want = 0;
-    if (input.forward) {
+    if (input.hit) {
+      // (emporté par le courant)
+    } else if (input.forward) {
       want = CLIMB_SPEED * p * (turn ? CLIMB_TURN_PACE : 1);
     } else if (input.back) {
       want = -CLIMB_BACK * p;
     }
     climb.speed += (want - climb.speed) * CLIMB_EASE;
     // (sans gaz ses griffes glissent, d'autant plus qu'il est arrêté)
-    const slip = want === 0 ? CLIMB_SLIP * (p - Math.abs(climb.speed)) : 0;
+    let slip = want === 0 ? CLIMB_SLIP * (p - Math.abs(climb.speed)) : 0;
+    if (current) {
+      const share = Math.max(0.15, (climb.h - wall.base) / CURRENT_FULL);
+      slip = current * Math.min(1, share) * (input.hit ? CURRENT_HIT : 1);
+    }
     const a = rad(climb.dir);
     const before = climb.h;
     climb.u += Math.sin(a) * climb.speed + climb.push;

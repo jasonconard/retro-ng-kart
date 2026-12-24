@@ -108,6 +108,15 @@ const FIGHTS_EN: Readonly<Record<string, FightTexts>> = {
     noticeTitle: "Music on the rooftops…",
     tip: "On the strong beat, be on a golden tile, never on a red one. Steal enough rhythm and his plugs drop onto the floor: drive into them, one after the other. His image scrambles: ram him, twice if you can. Jump the lasers, or let them pass inside the green ring.",
   },
+  "carpe-celeste": {
+    defeat: "THE CARP SWEPT YOU AWAY",
+    tagline:
+      "She swims in the sky, and in the earth as if it were water. They say she once climbed the great waterfall, only once.",
+    boxes: "shields, boosts, a few missiles",
+    weakness: "her golden scales, when she drinks",
+    noticeTitle: "A huge shadow swims over the cherry trees…",
+    tip: "Her shadow follows you: the moment it freezes, change course. When she is thirsty, drive along her back and tear off her golden scales, two at most before she leaves. Caught in a bubble? Tap jump fast. At the end your claws grip the water: climb, and go through the gaps in the waves.",
+  },
   "prelude-range": {
     defeat: "THE CANNON GOT YOU",
     tagline:

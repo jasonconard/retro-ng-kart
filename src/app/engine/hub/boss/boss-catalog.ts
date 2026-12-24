@@ -29,7 +29,8 @@ export type BossId =
   | "colosse"
   | "titan-lave"
   | "capitaine"
-  | "dj-neon";
+  | "dj-neon"
+  | "carpe-celeste";
 
 export interface BossInfo {
   id: BossId;
@@ -373,6 +374,32 @@ export const BOSSES: readonly BossInfo[] = [
       { power: "shield", weight: 45 },
       { power: "carrot", weight: 35 },
       { power: "missile", weight: 20 },
+    ],
+  },
+  {
+    id: "carpe-celeste",
+    name: "La Carpe céleste",
+    zone: "sakura",
+    coins: 600,
+    success: "Plus haut que la cascade",
+    accessory: null,
+    place: "Bassin de la Carpe",
+    phases: 4,
+    playerHp: 7,
+    defeat: "LA CARPE T'A EMPORTÉ",
+    tagline:
+      "Elle nage dans le ciel, et dans la terre comme dans l'eau. On dit qu'une seule fois, elle a remonté la grande cascade.",
+    boxes: "boucliers, turbos, quelques missiles",
+    weakness: "ses écailles d'or, quand elle boit",
+    notice: {
+      zone: "Collines sakura",
+      title: "Une ombre immense nage au-dessus des cerisiers…",
+    },
+    tip: "Son ombre te suit : dès qu'elle se fige, change de route. Quand elle a soif, longe son dos et arrache ses écailles d'or, elle en perd deux au plus avant de repartir. Pris dans une bulle ? Appuie vite sur saut. À la fin, tes griffes tiennent l'eau : monte, et passe par les trous des vagues.",
+    powers: [
+      { power: "shield", weight: 45 },
+      { power: "carrot", weight: 38 },
+      { power: "missile", weight: 17 },
     ],
   },
 ];

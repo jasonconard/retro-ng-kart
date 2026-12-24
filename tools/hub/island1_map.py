@@ -77,6 +77,7 @@ from crystal_waste import carve_crystal_waste, place_crystal_waste_props
 from desert_sites import place_desert_sites
 from boss_arenas import place_boss_arenas, place_dragon_terrace
 import frost_arena
+import carp_falls
 import ghost_beach
 import kraken_cove
 import titan_crater
@@ -4615,6 +4616,17 @@ def export(data, out_dir, holes=()):
         road_halves.append(half)
         road_styles.append(style)
         house_ways.append(pts)
+    # Le Bassin de la Carpe (carp_falls.py : l'arène de la Carpe céleste au pied de la crête du
+    # Sémaphore, sa falaise, sa chute, son bassin et le ruisseau qui donne sa source au grand
+    # fleuve, son sentier ; après tout le reste, son propre aléatoire)
+    carp = carp_falls.build(fin, hq, attrs, biomes, shore, props, PROP_TYPES, names, CELL,
+                            HEIGHT_UNIT, SEED + 29000, shore_field, wade_bits)
+    hq, attrs, biomes, shore, props = (carp[k] for k in ("hq", "attrs", "biomes", "shore",
+                                                         "props"))
+    boss_arenas = boss_arenas + [carp["arena"]]
+    all_roads.append(carp["way"][0])
+    road_halves.append(carp["way"][1])
+    road_styles.append("trail")
     # (les pierres et les névés des pentes nues, hors des chemins posés depuis)
     props = bare_slopes.off_roads(props, stones, all_roads, road_halves)
     # Le revêtement de chaque route selon le milieu (road_surfaces.py : terre, empierrée,
