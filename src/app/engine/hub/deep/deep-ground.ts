@@ -1,4 +1,5 @@
 import type { DiveFlow, DiveWater } from "../progression/dive";
+import { cityFlow } from "./city/city-water";
 import {
   DEEP_LIFTS,
   DEEP_PATHS,
@@ -90,6 +91,8 @@ export const DEEP_FLATS: readonly DeepFlat[] = [
   { u: 3060, v: 1560, r: 80, h: -276 },
   // la cloche du scaphandrier, dans les algues
   { u: 990, v: 1022, r: 62, h: -224 },
+  // la tour de l'horloge, sa spirale autour (city/city-course.ts)
+  { u: 2290, v: 480, r: 165, h: -235 },
   ...DEEP_LIFTS.map((gate) => ({
     u: gate.u,
     v: gate.v,
@@ -378,6 +381,7 @@ export class DeepGround implements DiveWater {
         }
       }
     }
+    cityFlow(u, v, h, out);
     for (const gate of DEEP_LIFTS) {
       const d = Math.hypot(u - gate.u, v - gate.v);
       if (d < GATE_RADIUS * 1.6) {

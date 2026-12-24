@@ -459,7 +459,8 @@ it("reste au poids voulu : le total des triangles et des dessins du fond", () =>
       all += (shape.index ?? shape.getAttribute("position")).count / 3;
     }
   }
-  // (453 000 avant la finition)
-  expect(all).toBeLessThan(385_000);
+  // (453 000 avant la finition ; +20 000 pour la Cité engloutie. Ce qu'on dessine à la
+  // fois ne bouge pas : 104 000 au plus sur sa route, 106 000 au carrefour)
+  expect(all).toBeLessThan(400_000);
   expect(view.group.children.length).toBeLessThan(290);
 });

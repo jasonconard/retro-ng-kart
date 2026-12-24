@@ -671,7 +671,7 @@ export class HubRace {
       (racer) => this.carries.has(racer),
       (racer, dx, dy) => this.push(racer, dx, dy),
       (a, b) => this.items?.contact(a, b, now),
-      levelsApart,
+      (a, b) => this.apart(a, b),
       (a, b, impulse) => {
         this.host.bumped?.(a, b, impulse);
         if (this.honker.bumped(this.player, a, b, impulse, now)) {
@@ -817,6 +817,11 @@ export class HubRace {
       };
     }
     return this.hudCache;
+  }
+
+  /** Two karts on two levels of the track: they don't touch */
+  protected apart(a: Racer, b: Racer): boolean {
+    return levelsApart(a, b);
   }
 
   // ---- Driving ----
@@ -1051,7 +1056,7 @@ export class HubRace {
           this.draftBoostAt = now;
         }
       },
-      levelsApart
+      (a, b) => this.apart(a, b)
     );
     // (the player's race over: no wind on the results)
     this.draft = this.result ? 0 : slipstreamGauge(this.player);
@@ -1136,7 +1141,7 @@ export class HubRace {
    * validated to its next one (where the line crosses itself, one stretch over the
    * other: its own stretch's); without its checkpoints, on the whole line
    */
-  private nearestIndex(racer: Racer): number {
+  protected nearestIndex(racer: Racer): number {
     const points = this.course.racingLine.points;
     const count = points.length;
     const indexes = this.course.racingLine.checkpointIndexes;

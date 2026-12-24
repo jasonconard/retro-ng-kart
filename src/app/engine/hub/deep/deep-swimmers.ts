@@ -8,6 +8,7 @@ import {
   deepRandom,
   deepZone,
 } from "./deep-layout";
+import { CITY_VENTS, VENT_TOP } from "./city/city-course";
 import type { DeepDecor } from "./deep-scatter";
 import type { DeepGround } from "./deep-ground";
 
@@ -385,6 +386,8 @@ const HALOS: Record<string, readonly [number, number, string, number]> = {
   cuisine: [14, 44, "#ff9a47", 0.3],
   stele: [12, 20, "#6ff5e6", 0.35],
   puits: [6, 34, "#2fb7c9", 0.4],
+  "cite-depart": [104, 64, "#ffcf5c", 0.4],
+  "cite-horloge": [110, 70, "#ffcf7a", 0.28],
 };
 
 /** Ce qui lâche des bulles : combien, d'où (sa hauteur, devant son milieu) */
@@ -465,6 +468,26 @@ export function lights(
         [0.6, 0.95, 1, 0.34]
       );
     }
+  }
+  // Celles de la Cité engloutie, larges, qui portent le kart (city/city-water.ts)
+  for (const vent of CITY_VENTS) {
+    const low = ground.floorAt(vent.u, vent.v);
+    for (let k = 0; k < 64; k++) {
+      const a = dice() * 6.28;
+      const d = Math.sqrt(dice()) * vent.r * 0.8;
+      board(
+        pack,
+        [vent.u + Math.cos(a) * d, -vent.v + Math.sin(a) * d, low, dice()],
+        [1.4 + dice() * 3, VENT_TOP - low, 52 + dice() * 40, 1],
+        [0.8, 1, 1, 0.7]
+      );
+    }
+    board(
+      pack,
+      [vent.u, -vent.v, low + 16, dice()],
+      [vent.r, 1, 0, 2],
+      [0.6, 0.95, 1, 0.3]
+    );
   }
   for (const decor of decors) {
     const halo = HALOS[decor.kind];

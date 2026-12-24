@@ -156,6 +156,8 @@ export interface HubRaceCourse {
   dryLine?: { from: number; to: number; line: RacingLine };
   /** Une course sur la mer : ses bouées, sa coque (waves/wave-course.ts) */
   waves?: WaveCourse;
+  /** Jamais ensemble en ligne : chacun la court seul (la Cité engloutie, au fond) */
+  solo?: boolean;
 }
 
 /**

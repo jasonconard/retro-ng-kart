@@ -6,6 +6,8 @@ import { FOLK_MODELS } from "./deep-folk";
 import { DeepModel, LIFE_MODELS } from "./deep-models";
 import { DeepGround } from "./deep-ground";
 import type { DeepDecor } from "./deep-scatter";
+import { CITY_MODELS } from "./city/city-models";
+import { cityBuilt } from "./city/city-places";
 
 /** Ce qui est bâti au fond, à la main : ruines, épaves, village (u, v : deep-layout.ts) */
 
@@ -16,6 +18,7 @@ export const DEEP_MODELS: Record<string, DeepModel> = {
   ...VILLAGE_MODELS,
   ...FOLK_MODELS,
   ...DETAIL_MODELS,
+  ...CITY_MODELS,
 };
 
 /** Posé : son modèle, où, tourné vers (degrés de la carte : 0 sud, 90 est, 180 nord) */
@@ -49,9 +52,7 @@ const BUILT: readonly Built[] = [
   ["visage", 1660, 860, 100],
   ["mur", 1745, 640, 60],
   ["mur", 1800, 990, 20],
-  ["mur", 2230, 545, 130],
-  ["mur", 2290, 980, 160],
-  ["puits", 2380, 700, 0],
+  ["puits", 2318, 712, 0],
   ["amphore", 1890, 700, 0],
   ["amphore", 1896, 712, 70],
   ["amphore", 2072, 790, 0],
@@ -150,7 +151,7 @@ const BUILT: readonly Built[] = [
 
 /** Tout ce qui est bâti, posé sur le fond */
 export function deepBuilt(ground: DeepGround): DeepDecor[] {
-  return BUILT.map(([kind, u, v, way, scale = 1, up = 0]) => ({
+  const here = BUILT.map(([kind, u, v, way, scale = 1, up = 0]) => ({
     kind,
     u,
     v,
@@ -160,6 +161,8 @@ export function deepBuilt(ground: DeepGround): DeepDecor[] {
     // (sa place, pas son rang : un voisin ajouté ne le repeint pas)
     seed: Math.round(u * 7 + v * 13),
   }));
+  // (la Cité engloutie, tout autour du temple : city/city-places.ts)
+  return [...here, ...cityBuilt(ground)];
 }
 
 /** Pour le semis : la place que prend un bâti (px) */

@@ -31,7 +31,9 @@ import {
   deepMapImage,
   drawArrow,
   drawGate,
+  drawStart,
 } from "../../engine/hub/deep/deep-map";
+import { START_ARCH } from "../../engine/hub/deep/city/city-course";
 import { DEEP_SIZE, shownLifts } from "../../engine/hub/deep/deep-layout";
 import { DeepService } from "../../engine/hub/deep/deep.service";
 import type { MinimapPaint } from "../../engine/arena/arena-mode";
@@ -314,6 +316,12 @@ export class HubMinimapComponent implements OnDestroy {
         size
       );
     }
+    drawStart(
+      ctx,
+      (START_ARCH.u - at.u) * scale,
+      (START_ARCH.v - at.v) * scale,
+      w * 0.04
+    );
     for (const gate of shownLifts(this.deep.zones())) {
       // (hors de vue : sur le bord, plus petite)
       const x = (gate.u - at.u) * scale;

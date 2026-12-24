@@ -187,7 +187,10 @@ export const DEEP_PATHS: readonly (readonly DeepSpot[])[] = [
   ],
   [
     [1980, 740],
-    [2320, 830],
+    // (entre deux piliers de l'aqueduc : city/city-course.ts)
+    [2300, 844],
+    [2372, 867],
+    [2446, 891],
     [2620, 1040],
     [2880, 1420],
   ],

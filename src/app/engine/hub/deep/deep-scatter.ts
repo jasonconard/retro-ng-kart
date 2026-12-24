@@ -1,3 +1,4 @@
+import { cityRooms } from "./city/city-places";
 import {
   DEEP_CHESTS,
   DEEP_LIFTS,
@@ -326,6 +327,8 @@ export function deepScatter(
 ): DeepDecor[] {
   const out: DeepDecor[] = [];
   const taken = new Taken();
+  // (rien ne pousse en travers de la course sous-marine)
+  const rooms = [...built, ...cityRooms(ground)];
   for (const [lot, zone] of DEEP_ZONES.entries()) {
     const dice = deepRandom(lot);
     // (les plus larges d'abord : après les petits, elles ne trouvaient plus de place)
@@ -348,7 +351,7 @@ export function deepScatter(
             : trenchAt(u, v) < 1.12) ||
           toPath(u, v) < (one.clear ?? 34) ||
           slopeAt(ground, u, v) > (one.slope ?? 0.9) ||
-          built.some((b) => Math.hypot(b.u - u, b.v - v) < b.r) ||
+          rooms.some((b) => Math.hypot(b.u - u, b.v - v) < b.r) ||
           !taken.free(u, v, one.gap)
         ) {
           continue;

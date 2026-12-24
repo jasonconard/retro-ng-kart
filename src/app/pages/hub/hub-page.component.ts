@@ -418,9 +418,11 @@ export class HubPageComponent implements OnDestroy {
     if (this.multi.role() !== "guest" || !site) {
       return false;
     }
-    return site.kind === "arena"
-      ? this.hub.arenaCourse(site.id) !== null
-      : site.kind === "race" && this.hub.raceCourse(site.id) !== null;
+    if (site.kind === "arena") {
+      return this.hub.arenaCourse(site.id) !== null;
+    }
+    const course = this.hub.raceCourse(site.id);
+    return site.kind === "race" && course !== null && !course.solo;
   });
   /**
    * A race's scores (not a battle's): its circuit, the coins won (paid once, at the
@@ -1114,10 +1116,12 @@ export class HubPageComponent implements OnDestroy {
    * host (MP07), true; otherwise false
    */
   private propose(site: IslandSite): boolean {
+    const course = this.hub.raceCourse(site.id);
     if (
       this.multi.role() !== "guest" ||
       site.kind !== "race" ||
-      !this.hub.raceCourse(site.id)
+      !course ||
+      course.solo
     ) {
       return false;
     }
@@ -1276,7 +1280,8 @@ export class HubPageComponent implements OnDestroy {
    */
   private openLobby(id: string): boolean {
     const course = this.hub.raceCourse(id);
-    if (this.multi.role() !== "host" || !course) {
+    // (la Cité engloutie : chacun la court seul)
+    if (this.multi.role() !== "host" || !course || course.solo) {
       return false;
     }
     const listed = CIRCUITS.find((circuit) => circuit.id === id);

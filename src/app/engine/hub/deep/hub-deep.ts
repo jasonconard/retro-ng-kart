@@ -48,6 +48,9 @@ import {
 } from "./deep-race";
 import { deepMapRow } from "./deep-map";
 import type { DeepService } from "./deep.service";
+import { CITY_SHORE, START_WAY } from "./city/city-course";
+import type { CityRace } from "./city/city-race";
+import { CityStage } from "./city/city-view";
 import { DeepView, modelGeometry } from "./deep-view";
 import { whaleAt, whaleModel, whalePush } from "./deep-whale";
 import { whirlGeometry } from "./deep-whirl";
@@ -94,6 +97,8 @@ export interface DeepRig {
 
 /** On le prépare quand le kart est à cette distance d'un passage (px) */
 const BUILD_NEAR = 2200;
+/** … ou de l'arche de la Cité engloutie, sur la plage (sa course prête la plongée) */
+const CITY_NEAR = 620;
 /** Le temps de préparation par image (ms) : en mer, puis pendant la descente */
 const BUILD_BUDGET = 2;
 const SINK_BUDGET = 10;
@@ -119,7 +124,11 @@ export class HubDeep {
   readonly water: DiveWater;
   /** Le voile (0..1) : la descente ou la remontée en cours */
   veil = 0;
-  private readonly motion = diveMotion();
+  private readonly free = diveMotion();
+  /** La course de la Cité engloutie, tant qu'on la court */
+  race: CityRace | null = null;
+  /** Ses balises, ses portes, son fil de lumières (city/city-view.ts) */
+  private readonly city = new CityStage(this.view);
   private readonly keys: DiveKeys = noDiveKeys();
   private pass: { way: "in" | "out"; gate: DeepGate; t: number } | null = null;
   /** Le passage par où l'on vient d'arriver : à quitter avant de le reprendre */
@@ -180,6 +189,11 @@ export class HubDeep {
   }
 
   readonly gates = DEEP_GATES;
+
+  /** L'élan du kart : le sien, ou celui de la course */
+  private get motion() {
+    return this.race?.karts.of(this.race.player).motion ?? this.free;
+  }
 
   /** La hauteur du fond sous un point de l'île (les bulles des habitants) */
   readonly heightAt = (x: number, y: number) => this.water.floorAt(x, y);
@@ -297,7 +311,7 @@ export class HubDeep {
     player.sunk = 0;
     this.cameraGround = player.h;
     this.pull = 1;
-    stopDive(this.motion);
+    stopDive(this.free);
     this.round.stop();
     this.view.settle();
     this.zone = null;
@@ -388,9 +402,7 @@ export class HubDeep {
    * prise : le passage par où remonter, une fois le voile monté (null : on reste)
    */
   step(player: Racer, actions: DriveActions): DeepGate | null {
-    const ground = this.view.ground;
-    ground.time += 1 / 60;
-    whaleAt(ground.time, this.whaleSpot);
+    this.flow();
     player.prevX = player.x;
     player.prevY = player.y;
     player.prevRotation = player.rotation;
@@ -427,6 +439,13 @@ export class HubDeep {
     this.discover(u, v, player.h);
     this.runRound(u, v, player.h);
     return null;
+  }
+
+  /** Le temps du fond avance d'un pas : ses courants, sa baleine */
+  flow() {
+    const ground = this.view.ground;
+    ground.time += 1 / 60;
+    whaleAt(ground.time, this.whaleSpot);
   }
 
   private passGates(u: number, v: number) {
@@ -520,6 +539,8 @@ export class HubDeep {
         this.whale = this.view.addModel(b.take()!);
       } else if (this.rings.length === 0) {
         this.addRings();
+      } else if (!this.city.ready) {
+        this.city.build();
       } else if (deepMapRow(this.view.ground)) {
         return true;
       }
@@ -559,7 +580,11 @@ export class HubDeep {
     if (this.active) {
       return;
     }
-    let near = Infinity;
+    let near =
+      Math.hypot(player.x - CITY_SHORE.x, player.y - CITY_SHORE.y) < CITY_NEAR
+        ? 0
+        : Infinity;
+    const may = this.may || near === 0;
     const u = this.view.uniforms;
     u.uDeepTime.value = (u.uDeepTime.value + dt) % 7200;
     u.uDeepLook.value.set(1700, 620, 0, 1);
@@ -570,7 +595,7 @@ export class HubDeep {
       mesh.rotation.z += dt * 0.9;
     }
     this.view.group.visible = false;
-    if (this.may && near < BUILD_NEAR && !this.view.warmed) {
+    if (may && near < BUILD_NEAR && !this.view.warmed) {
       const sinks = this.pass !== null;
       if (this.prepare(sinks ? SINK_BUDGET : BUILD_BUDGET)) {
         this.view.warm(sinks ? SINK_WARM : WARM_COUNT);
@@ -599,6 +624,7 @@ export class HubDeep {
     const y = kart.y + DEEP_ORIGIN.y;
     this.showChests();
     this.moveWhale(u, y);
+    this.city.update(camera, dt, time, this.race);
     for (let k = 0; k < this.folk.length; k++) {
       const one = this.folk[k];
       const { mesh, at } = one;
@@ -818,6 +844,7 @@ export class HubDeep {
           ];
         })
       ),
+      cite: [START_WAY.u, START_WAY.v, START_WAY.way, 40],
       temple: [1980, 960, 180, 16],
       galion: [2700, 1430, 145, 20],
       "sous-marin": [2960, 1640, 130, 20],
@@ -835,6 +862,7 @@ export class HubDeep {
 
   static readonly places = [
     ...DEEP_GATES.map((gate) => gate.id as string),
+    "cite",
     "temple",
     "galion",
     "sous-marin",
@@ -857,6 +885,7 @@ export class HubDeep {
     this.whirl.dispose();
     this.ringNext?.dispose();
     this.ringWait?.dispose();
+    this.city.dispose();
     this.view.dispose();
   }
 
