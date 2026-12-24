@@ -3902,7 +3902,7 @@
     "duration": 16.0,
     "loop": true,
     "round": 1,
-    "status": "todo",
+    "status": "ok",
     "generated": false,
     "sources": [
       {
@@ -3924,7 +3924,7 @@
         "taken": "2026-12-24"
       }
     ],
-    "integration": "en jeu : assets/sfx/jeu/fond-ambiance.mp3 — à valider à l'oreille"
+    "integration": "en jeu : assets/sfx/jeu/fond-ambiance.mp3 (gardé par le joueur le 2026-12-24)"
   },
   {
     "cat": "jeu",
@@ -3934,7 +3934,7 @@
     "duration": 16.0,
     "loop": true,
     "round": 1,
-    "status": "todo",
+    "status": "ok",
     "generated": false,
     "sources": [
       {
@@ -3947,7 +3947,7 @@
         "taken": "2026-12-24"
       }
     ],
-    "integration": "en jeu : assets/sfx/jeu/fond-fosse.mp3 — à valider à l'oreille"
+    "integration": "en jeu : assets/sfx/jeu/fond-fosse.mp3 (gardé par le joueur le 2026-12-24)"
   },
   {
     "cat": "jeu",
@@ -3957,7 +3957,7 @@
     "duration": 8.0,
     "loop": true,
     "round": 1,
-    "status": "todo",
+    "status": "ok",
     "generated": false,
     "sources": [
       {
@@ -3970,7 +3970,7 @@
         "taken": "2026-12-24"
       }
     ],
-    "integration": "en jeu : assets/sfx/jeu/fond-bulles.mp3 — à valider à l'oreille"
+    "integration": "en jeu : assets/sfx/jeu/fond-bulles.mp3 (gardé par le joueur le 2026-12-24)"
   },
   {
     "cat": "jeu",
@@ -3980,7 +3980,7 @@
     "duration": 2.26,
     "loop": false,
     "round": 1,
-    "status": "todo",
+    "status": "ok",
     "generated": false,
     "sources": [
       {
@@ -4002,7 +4002,7 @@
         "taken": "2026-12-24"
       }
     ],
-    "integration": "en jeu : assets/sfx/jeu/fond-plonge.mp3 — à valider à l'oreille"
+    "integration": "en jeu : assets/sfx/jeu/fond-plonge.mp3 (gardé par le joueur le 2026-12-24)"
   },
   {
     "cat": "jeu",
@@ -4012,7 +4012,7 @@
     "duration": 1.82,
     "loop": false,
     "round": 1,
-    "status": "todo",
+    "status": "ok",
     "generated": false,
     "sources": [
       {
@@ -4034,7 +4034,7 @@
         "taken": "2026-12-24"
       }
     ],
-    "integration": "en jeu : assets/sfx/jeu/fond-sort.mp3 — à valider à l'oreille"
+    "integration": "en jeu : assets/sfx/jeu/fond-sort.mp3 (gardé par le joueur le 2026-12-24)"
   },
   {
     "cat": "jeu",
@@ -4044,7 +4044,7 @@
     "duration": 0.58,
     "loop": false,
     "round": 1,
-    "status": "todo",
+    "status": "ok",
     "generated": false,
     "sources": [
       {
@@ -4057,7 +4057,7 @@
         "taken": "2026-12-24"
       }
     ],
-    "integration": "en jeu : assets/sfx/jeu/fond-choc.mp3 — à valider à l'oreille"
+    "integration": "en jeu : assets/sfx/jeu/fond-choc.mp3 (gardé par le joueur le 2026-12-24)"
   },
   {
     "cat": "jeu",
@@ -4067,7 +4067,7 @@
     "duration": 1.54,
     "loop": false,
     "round": 1,
-    "status": "todo",
+    "status": "ok",
     "generated": false,
     "sources": [
       {
@@ -4089,7 +4089,7 @@
         "taken": "2026-12-24"
       }
     ],
-    "integration": "en jeu : assets/sfx/jeu/fond-coffre.mp3 — à valider à l'oreille"
+    "integration": "en jeu : assets/sfx/jeu/fond-coffre.mp3 (gardé par le joueur le 2026-12-24)"
   },
   {
     "cat": "jeu",
@@ -4099,7 +4099,7 @@
     "duration": 0.61,
     "loop": false,
     "round": 1,
-    "status": "à valider à l'oreille",
+    "status": "ok",
     "generated": false,
     "sources": [
       {
@@ -4121,7 +4121,7 @@
         "taken": "2026-12-24"
       }
     ],
-    "integration": "en jeu : assets/sfx/jeu/kart-voile.mp3 (à valider à l'oreille)"
+    "integration": "en jeu : assets/sfx/jeu/kart-voile.mp3 (gardé par le joueur le 2026-12-24)"
   },
   {
     "cat": "jeu",
@@ -4131,7 +4131,7 @@
     "duration": 0.35,
     "loop": false,
     "round": 1,
-    "status": "à valider à l'oreille",
+    "status": "ok",
     "generated": false,
     "sources": [
       {
@@ -4144,7 +4144,7 @@
         "taken": "2026-12-24"
       }
     ],
-    "integration": "en jeu : assets/sfx/jeu/kart-voile-replie.mp3 (à valider à l'oreille)"
+    "integration": "en jeu : assets/sfx/jeu/kart-voile-replie.mp3 (gardé par le joueur le 2026-12-24)"
   },
   {
     "cat": "jeu",
@@ -4154,7 +4154,7 @@
     "duration": 2.38,
     "loop": false,
     "round": 1,
-    "status": "à valider à l'oreille",
+    "status": "ok",
     "generated": false,
     "sources": [
       {
@@ -4167,7 +4167,7 @@
         "taken": "2026-12-24"
       }
     ],
-    "integration": "en jeu : assets/sfx/jeu/kart-courant.mp3 (à valider à l'oreille)"
+    "integration": "en jeu : assets/sfx/jeu/kart-courant.mp3 (gardé par le joueur le 2026-12-24)"
   },
   {
     "cat": "jeu",
@@ -4177,7 +4177,7 @@
     "duration": 2.09,
     "loop": false,
     "round": 1,
-    "status": "à valider à l'oreille",
+    "status": "ok",
     "generated": false,
     "sources": [
       {
@@ -4190,7 +4190,7 @@
         "taken": "2026-12-24"
       }
     ],
-    "integration": "en jeu : assets/sfx/jeu/dragon-rugit.mp3 (à valider à l'oreille)"
+    "integration": "en jeu : assets/sfx/jeu/dragon-rugit.mp3 (gardé par le joueur le 2026-12-24)"
   },
   {
     "cat": "jeu",
@@ -4200,7 +4200,7 @@
     "duration": 1.43,
     "loop": false,
     "round": 1,
-    "status": "à valider à l'oreille",
+    "status": "ok",
     "generated": false,
     "sources": [
       {
@@ -4213,7 +4213,7 @@
         "taken": "2026-12-24"
       }
     ],
-    "integration": "en jeu : assets/sfx/jeu/dragon-blesse.mp3 (à valider à l'oreille)"
+    "integration": "en jeu : assets/sfx/jeu/dragon-blesse.mp3 (gardé par le joueur le 2026-12-24)"
   },
   {
     "cat": "jeu",
@@ -4223,7 +4223,7 @@
     "duration": 4.17,
     "loop": false,
     "round": 1,
-    "status": "à valider à l'oreille",
+    "status": "ok",
     "generated": false,
     "sources": [
       {
@@ -4236,7 +4236,7 @@
         "taken": "2026-12-24"
       }
     ],
-    "integration": "en jeu : assets/sfx/jeu/dragon-meurt.mp3 (à valider à l'oreille)"
+    "integration": "en jeu : assets/sfx/jeu/dragon-meurt.mp3 (gardé par le joueur le 2026-12-24)"
   },
   {
     "cat": "jeu",
@@ -4246,7 +4246,7 @@
     "duration": 0.5,
     "loop": false,
     "round": 1,
-    "status": "à valider à l'oreille",
+    "status": "ok",
     "generated": false,
     "sources": [
       {
@@ -4259,7 +4259,7 @@
         "taken": "2026-12-24"
       }
     ],
-    "integration": "en jeu : assets/sfx/jeu/dragon-charge.mp3 (à valider à l'oreille)"
+    "integration": "en jeu : assets/sfx/jeu/dragon-charge.mp3 (gardé par le joueur le 2026-12-24)"
   },
   {
     "cat": "jeu",
@@ -4269,7 +4269,7 @@
     "duration": 1.66,
     "loop": false,
     "round": 1,
-    "status": "à valider à l'oreille",
+    "status": "ok",
     "generated": false,
     "sources": [
       {
@@ -4291,7 +4291,7 @@
         "taken": "2026-12-24"
       }
     ],
-    "integration": "en jeu : assets/sfx/jeu/dragon-foudre.mp3 (à valider à l'oreille)"
+    "integration": "en jeu : assets/sfx/jeu/dragon-foudre.mp3 (gardé par le joueur le 2026-12-24)"
   },
   {
     "cat": "jeu",
@@ -4301,7 +4301,7 @@
     "duration": 0.79,
     "loop": false,
     "round": 1,
-    "status": "à valider à l'oreille",
+    "status": "ok",
     "generated": false,
     "sources": [
       {
@@ -4314,7 +4314,7 @@
         "taken": "2026-12-24"
       }
     ],
-    "integration": "en jeu : assets/sfx/jeu/dragon-queue.mp3 (à valider à l'oreille)"
+    "integration": "en jeu : assets/sfx/jeu/dragon-queue.mp3 (gardé par le joueur le 2026-12-24)"
   },
   {
     "cat": "jeu",
@@ -4324,7 +4324,7 @@
     "duration": 0.88,
     "loop": false,
     "round": 1,
-    "status": "à valider à l'oreille",
+    "status": "ok",
     "generated": false,
     "sources": [
       {
@@ -4346,7 +4346,7 @@
         "taken": "2026-12-24"
       }
     ],
-    "integration": "en jeu : assets/sfx/jeu/dragon-rail.mp3 (à valider à l'oreille)"
+    "integration": "en jeu : assets/sfx/jeu/dragon-rail.mp3 (gardé par le joueur le 2026-12-24)"
   },
   {
     "cat": "jeu",
@@ -4356,7 +4356,7 @@
     "duration": 0.97,
     "loop": false,
     "round": 1,
-    "status": "à valider à l'oreille",
+    "status": "ok",
     "generated": false,
     "sources": [
       {
@@ -4369,7 +4369,7 @@
         "taken": "2026-12-24"
       }
     ],
-    "integration": "en jeu : assets/sfx/jeu/dragon-perle.mp3 (à valider à l'oreille)"
+    "integration": "en jeu : assets/sfx/jeu/dragon-perle.mp3 (gardé par le joueur le 2026-12-24)"
   },
   {
     "cat": "jeu",
@@ -4379,7 +4379,7 @@
     "duration": 0.94,
     "loop": false,
     "round": 1,
-    "status": "à valider à l'oreille",
+    "status": "ok",
     "generated": false,
     "sources": [
       {
@@ -4401,7 +4401,7 @@
         "taken": "2026-12-24"
       }
     ],
-    "integration": "en jeu : assets/sfx/jeu/dragon-renvoi.mp3 (à valider à l'oreille)"
+    "integration": "en jeu : assets/sfx/jeu/dragon-renvoi.mp3 (gardé par le joueur le 2026-12-24)"
   },
   {
     "cat": "jeu",
@@ -4411,7 +4411,7 @@
     "duration": 0.8,
     "loop": false,
     "round": 1,
-    "status": "à valider à l'oreille",
+    "status": "ok",
     "generated": false,
     "sources": [
       {
@@ -4433,7 +4433,7 @@
         "taken": "2026-12-24"
       }
     ],
-    "integration": "en jeu : assets/sfx/jeu/dragon-ecaille.mp3 (à valider à l'oreille)"
+    "integration": "en jeu : assets/sfx/jeu/dragon-ecaille.mp3 (gardé par le joueur le 2026-12-24)"
   },
   {
     "cat": "jeu",
@@ -4443,7 +4443,7 @@
     "duration": 2.77,
     "loop": false,
     "round": 1,
-    "status": "à valider à l'oreille",
+    "status": "ok",
     "generated": false,
     "sources": [
       {
@@ -4456,7 +4456,7 @@
         "taken": "2026-12-24"
       }
     ],
-    "integration": "en jeu : assets/sfx/jeu/dragon-gong.mp3 (à valider à l'oreille)"
+    "integration": "en jeu : assets/sfx/jeu/dragon-gong.mp3 (gardé par le joueur le 2026-12-24)"
   },
   {
     "cat": "jeu",
@@ -4466,7 +4466,7 @@
     "duration": 0.66,
     "loop": false,
     "round": 1,
-    "status": "à valider à l'oreille",
+    "status": "ok",
     "generated": false,
     "sources": [
       {
@@ -4479,7 +4479,7 @@
         "taken": "2026-12-24"
       }
     ],
-    "integration": "en jeu : assets/sfx/jeu/dragon-fusee.mp3 (à valider à l'oreille)"
+    "integration": "en jeu : assets/sfx/jeu/dragon-fusee.mp3 (gardé par le joueur le 2026-12-24)"
   },
   {
     "cat": "jeu",
@@ -4489,7 +4489,7 @@
     "duration": 0.67,
     "loop": false,
     "round": 1,
-    "status": "à valider à l'oreille",
+    "status": "ok",
     "generated": false,
     "sources": [
       {
@@ -4502,30 +4502,39 @@
         "taken": "2026-12-24"
       }
     ],
-    "integration": "en jeu : assets/sfx/jeu/dragon-eclat.mp3 (à valider à l'oreille)"
+    "integration": "en jeu : assets/sfx/jeu/dragon-eclat.mp3 (gardé par le joueur le 2026-12-24)"
   },
   {
     "cat": "jeu",
     "id": "jeu-dragon-prise",
     "name": "Des fusées ramassées",
-    "text": "(tools/sfx/planeur-dragon.py)",
-    "duration": 0.77,
+    "text": "(tools/sfx/game-sounds.py 4, version b)",
+    "duration": 0.81,
     "loop": false,
-    "round": 1,
-    "status": "à valider à l'oreille",
+    "round": 4,
+    "status": "ok",
     "generated": false,
     "sources": [
       {
         "from": "Freesound",
-        "id": 735168,
-        "title": "Item Pickup Chime",
-        "author": "Irolan",
-        "url": "https://freesound.org/s/735168/",
+        "id": 704749,
+        "title": "Grab Item",
+        "author": "Err0rC0de",
+        "url": "https://freesound.org/s/704749/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 423809,
+        "title": "Match strike 01",
+        "author": "scalywhale",
+        "url": "https://freesound.org/s/423809/",
         "licence": "CC0",
         "taken": "2026-12-24"
       }
     ],
-    "integration": "en jeu : assets/sfx/jeu/dragon-prise.mp3 (à valider à l'oreille)"
+    "integration": "en jeu : assets/sfx/jeu/dragon-prise.mp3 (choisi par le joueur le 2026-12-24)"
   },
   {
     "cat": "jeu",
@@ -4535,7 +4544,7 @@
     "duration": 0.38,
     "loop": false,
     "round": 1,
-    "status": "à valider à l'oreille",
+    "status": "ok",
     "generated": false,
     "sources": [
       {
@@ -4548,7 +4557,7 @@
         "taken": "2026-12-24"
       }
     ],
-    "integration": "en jeu : assets/sfx/jeu/dragon-nuage.mp3 (à valider à l'oreille)"
+    "integration": "en jeu : assets/sfx/jeu/dragon-nuage.mp3 (gardé par le joueur le 2026-12-24)"
   },
   {
     "cat": "jeu",
@@ -4558,7 +4567,7 @@
     "duration": 1.6,
     "loop": true,
     "round": 1,
-    "status": "à valider à l'oreille",
+    "status": "ok",
     "generated": false,
     "sources": [
       {
@@ -4580,7 +4589,7 @@
         "taken": "2026-12-24"
       }
     ],
-    "integration": "en jeu : assets/sfx/jeu/sol-griffes.mp3 (à valider à l'oreille)"
+    "integration": "en jeu : assets/sfx/jeu/sol-griffes.mp3 (gardé par le joueur le 2026-12-24)"
   },
   {
     "cat": "jeu",
@@ -4590,7 +4599,7 @@
     "duration": 0.49,
     "loop": false,
     "round": 1,
-    "status": "à valider à l'oreille",
+    "status": "ok",
     "generated": false,
     "sources": [
       {
@@ -4612,7 +4621,7 @@
         "taken": "2026-12-24"
       }
     ],
-    "integration": "en jeu : assets/sfx/jeu/kart-griffes.mp3 (à valider à l'oreille)"
+    "integration": "en jeu : assets/sfx/jeu/kart-griffes.mp3 (gardé par le joueur le 2026-12-24)"
   },
   {
     "cat": "jeu",
@@ -4622,7 +4631,7 @@
     "duration": 1.85,
     "loop": false,
     "round": 1,
-    "status": "à valider à l'oreille",
+    "status": "ok",
     "generated": false,
     "sources": [
       {
@@ -4644,7 +4653,7 @@
         "taken": "2026-12-24"
       }
     ],
-    "integration": "en jeu : assets/sfx/jeu/aigle-cri.mp3 (à valider à l'oreille)"
+    "integration": "en jeu : assets/sfx/jeu/aigle-cri.mp3 (gardé par le joueur le 2026-12-24)"
   },
   {
     "cat": "jeu",
@@ -4654,7 +4663,7 @@
     "duration": 1.08,
     "loop": false,
     "round": 1,
-    "status": "à valider à l'oreille",
+    "status": "ok",
     "generated": false,
     "sources": [
       {
@@ -4676,7 +4685,7 @@
         "taken": "2026-12-24"
       }
     ],
-    "integration": "en jeu : assets/sfx/jeu/aigle-ailes.mp3 (à valider à l'oreille)"
+    "integration": "en jeu : assets/sfx/jeu/aigle-ailes.mp3 (gardé par le joueur le 2026-12-24)"
   },
   {
     "cat": "jeu",
@@ -4686,7 +4695,7 @@
     "duration": 0.84,
     "loop": false,
     "round": 1,
-    "status": "à valider à l'oreille",
+    "status": "ok",
     "generated": false,
     "sources": [
       {
@@ -4708,7 +4717,7 @@
         "taken": "2026-12-24"
       }
     ],
-    "integration": "en jeu : assets/sfx/jeu/aigle-ombre.mp3 (à valider à l'oreille)"
+    "integration": "en jeu : assets/sfx/jeu/aigle-ombre.mp3 (gardé par le joueur le 2026-12-24)"
   },
   {
     "cat": "jeu",
@@ -4718,7 +4727,7 @@
     "duration": 1.33,
     "loop": false,
     "round": 1,
-    "status": "à valider à l'oreille",
+    "status": "ok",
     "generated": false,
     "sources": [
       {
@@ -4731,7 +4740,7 @@
         "taken": "2026-12-24"
       }
     ],
-    "integration": "en jeu : assets/sfx/jeu/aigle-pique.mp3 (à valider à l'oreille)"
+    "integration": "en jeu : assets/sfx/jeu/aigle-pique.mp3 (gardé par le joueur le 2026-12-24)"
   },
   {
     "cat": "jeu",
@@ -4741,7 +4750,7 @@
     "duration": 1.21,
     "loop": false,
     "round": 1,
-    "status": "à valider à l'oreille",
+    "status": "ok",
     "generated": false,
     "sources": [
       {
@@ -4763,7 +4772,7 @@
         "taken": "2026-12-24"
       }
     ],
-    "integration": "en jeu : assets/sfx/jeu/aigle-serres.mp3 (à valider à l'oreille)"
+    "integration": "en jeu : assets/sfx/jeu/aigle-serres.mp3 (gardé par le joueur le 2026-12-24)"
   },
   {
     "cat": "jeu",
@@ -4773,7 +4782,7 @@
     "duration": 0.92,
     "loop": false,
     "round": 1,
-    "status": "à valider à l'oreille",
+    "status": "ok",
     "generated": false,
     "sources": [
       {
@@ -4795,7 +4804,7 @@
         "taken": "2026-12-24"
       }
     ],
-    "integration": "en jeu : assets/sfx/jeu/aigle-pose.mp3 (à valider à l'oreille)"
+    "integration": "en jeu : assets/sfx/jeu/aigle-pose.mp3 (gardé par le joueur le 2026-12-24)"
   },
   {
     "cat": "jeu",
@@ -4805,7 +4814,7 @@
     "duration": 2.68,
     "loop": false,
     "round": 1,
-    "status": "à valider à l'oreille",
+    "status": "ok",
     "generated": false,
     "sources": [
       {
@@ -4818,7 +4827,7 @@
         "taken": "2026-12-24"
       }
     ],
-    "integration": "en jeu : assets/sfx/jeu/aigle-rafale.mp3 (à valider à l'oreille)"
+    "integration": "en jeu : assets/sfx/jeu/aigle-rafale.mp3 (gardé par le joueur le 2026-12-24)"
   },
   {
     "cat": "jeu",
@@ -4828,7 +4837,7 @@
     "duration": 1.97,
     "loop": false,
     "round": 1,
-    "status": "à valider à l'oreille",
+    "status": "ok",
     "generated": false,
     "sources": [
       {
@@ -4841,7 +4850,7 @@
         "taken": "2026-12-24"
       }
     ],
-    "integration": "en jeu : assets/sfx/jeu/aigle-souffle.mp3 (à valider à l'oreille)"
+    "integration": "en jeu : assets/sfx/jeu/aigle-souffle.mp3 (gardé par le joueur le 2026-12-24)"
   },
   {
     "cat": "jeu",
@@ -4851,7 +4860,7 @@
     "duration": 0.88,
     "loop": false,
     "round": 1,
-    "status": "à valider à l'oreille",
+    "status": "ok",
     "generated": false,
     "sources": [
       {
@@ -4873,7 +4882,7 @@
         "taken": "2026-12-24"
       }
     ],
-    "integration": "en jeu : assets/sfx/jeu/aigle-blesse.mp3 (à valider à l'oreille)"
+    "integration": "en jeu : assets/sfx/jeu/aigle-blesse.mp3 (gardé par le joueur le 2026-12-24)"
   },
   {
     "cat": "jeu",
@@ -4883,7 +4892,7 @@
     "duration": 3.32,
     "loop": false,
     "round": 1,
-    "status": "à valider à l'oreille",
+    "status": "ok",
     "generated": false,
     "sources": [
       {
@@ -4905,7 +4914,7 @@
         "taken": "2026-12-24"
       }
     ],
-    "integration": "en jeu : assets/sfx/jeu/aigle-meurt.mp3 (à valider à l'oreille)"
+    "integration": "en jeu : assets/sfx/jeu/aigle-meurt.mp3 (gardé par le joueur le 2026-12-24)"
   },
   {
     "cat": "jeu",
@@ -4915,7 +4924,7 @@
     "duration": 1.77,
     "loop": false,
     "round": 1,
-    "status": "à valider à l'oreille",
+    "status": "ok",
     "generated": false,
     "sources": [
       {
@@ -4928,25 +4937,25 @@
         "taken": "2026-12-24"
       }
     ],
-    "integration": "en jeu : assets/sfx/jeu/aigle-pierres.mp3 (à valider à l'oreille)"
+    "integration": "en jeu : assets/sfx/jeu/aigle-pierres.mp3 (gardé par le joueur le 2026-12-24)"
   },
   {
     "cat": "jeu",
     "id": "jeu-kraken-cri",
     "name": "Le Kraken rugit",
-    "text": "(tools/sfx/kraken-sounds.py)",
-    "duration": 1.68,
+    "text": "(tools/sfx/game-sounds.py 4, version a)",
+    "duration": 3.37,
     "loop": false,
-    "round": 1,
-    "status": "todo",
+    "round": 4,
+    "status": "ok",
     "generated": false,
     "sources": [
       {
         "from": "Freesound",
-        "id": 563690,
-        "title": "Long howl) whale and monster.wav",
-        "author": "J.R.Mythical",
-        "url": "https://freesound.org/s/563690/",
+        "id": 837799,
+        "title": "Sea Creature Roar",
+        "author": "Bikkit99",
+        "url": "https://freesound.org/s/837799/",
         "licence": "CC0",
         "taken": "2026-12-24"
       },
@@ -4960,7 +4969,7 @@
         "taken": "2026-12-24"
       }
     ],
-    "integration": "en jeu : assets/sfx/jeu/kraken-cri.mp3 — à valider à l'oreille"
+    "integration": "en jeu : assets/sfx/jeu/kraken-cri.mp3 (choisi par le joueur le 2026-12-24)"
   },
   {
     "cat": "jeu",
@@ -4970,7 +4979,7 @@
     "duration": 0.88,
     "loop": false,
     "round": 1,
-    "status": "todo",
+    "status": "ok",
     "generated": false,
     "sources": [
       {
@@ -4992,7 +5001,7 @@
         "taken": "2026-12-24"
       }
     ],
-    "integration": "en jeu : assets/sfx/jeu/kraken-mal.mp3 — à valider à l'oreille"
+    "integration": "en jeu : assets/sfx/jeu/kraken-mal.mp3 (gardé par le joueur le 2026-12-24)"
   },
   {
     "cat": "jeu",
@@ -5002,7 +5011,7 @@
     "duration": 1.26,
     "loop": false,
     "round": 1,
-    "status": "todo",
+    "status": "ok",
     "generated": false,
     "sources": [
       {
@@ -5024,7 +5033,7 @@
         "taken": "2026-12-24"
       }
     ],
-    "integration": "en jeu : assets/sfx/jeu/kraken-claque.mp3 — à valider à l'oreille"
+    "integration": "en jeu : assets/sfx/jeu/kraken-claque.mp3 (gardé par le joueur le 2026-12-24)"
   },
   {
     "cat": "jeu",
@@ -5034,7 +5043,7 @@
     "duration": 0.8,
     "loop": false,
     "round": 1,
-    "status": "todo",
+    "status": "ok",
     "generated": false,
     "sources": [
       {
@@ -5056,7 +5065,7 @@
         "taken": "2026-12-24"
       }
     ],
-    "integration": "en jeu : assets/sfx/jeu/kraken-encre.mp3 — à valider à l'oreille"
+    "integration": "en jeu : assets/sfx/jeu/kraken-encre.mp3 (gardé par le joueur le 2026-12-24)"
   },
   {
     "cat": "jeu",
@@ -5066,7 +5075,7 @@
     "duration": 2.36,
     "loop": false,
     "round": 1,
-    "status": "todo",
+    "status": "ok",
     "generated": false,
     "sources": [
       {
@@ -5088,19 +5097,28 @@
         "taken": "2026-12-24"
       }
     ],
-    "integration": "en jeu : assets/sfx/jeu/kraken-vague.mp3 — à valider à l'oreille"
+    "integration": "en jeu : assets/sfx/jeu/kraken-vague.mp3 (gardé par le joueur le 2026-12-24)"
   },
   {
     "cat": "jeu",
     "id": "jeu-kraken-tourbillon",
     "name": "Le grand tourbillon s'ouvre",
-    "text": "(tools/sfx/kraken-sounds.py)",
-    "duration": 2.97,
+    "text": "(tools/sfx/game-sounds.py 4, version c)",
+    "duration": 4.97,
     "loop": false,
-    "round": 1,
-    "status": "todo",
+    "round": 4,
+    "status": "ok",
     "generated": false,
     "sources": [
+      {
+        "from": "Freesound",
+        "id": 422659,
+        "title": "Hydrophone underwater stream close turbulent.wav",
+        "author": "JavierZumer",
+        "url": "https://freesound.org/s/422659/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
       {
         "from": "Freesound",
         "id": 193755,
@@ -5112,15 +5130,15 @@
       },
       {
         "from": "Freesound",
-        "id": 422659,
-        "title": "Hydrophone underwater stream close turbulent.wav",
-        "author": "JavierZumer",
-        "url": "https://freesound.org/s/422659/",
+        "id": 623604,
+        "title": "Strong Winds inside house 01",
+        "author": "khenshom",
+        "url": "https://freesound.org/s/623604/",
         "licence": "CC0",
         "taken": "2026-12-24"
       }
     ],
-    "integration": "en jeu : assets/sfx/jeu/kraken-tourbillon.mp3 — à valider à l'oreille"
+    "integration": "en jeu : assets/sfx/jeu/kraken-tourbillon.mp3 (choisi par le joueur le 2026-12-24)"
   },
   {
     "cat": "jeu",
@@ -5130,7 +5148,7 @@
     "duration": 0.88,
     "loop": false,
     "round": 1,
-    "status": "todo",
+    "status": "ok",
     "generated": false,
     "sources": [
       {
@@ -5143,6 +5161,6 @@
         "taken": "2026-12-24"
       }
     ],
-    "integration": "en jeu : assets/sfx/jeu/kraken-gerbe.mp3 — à valider à l'oreille"
+    "integration": "en jeu : assets/sfx/jeu/kraken-gerbe.mp3 (gardé par le joueur le 2026-12-24)"
   }
 ]

@@ -67,7 +67,7 @@ export const GAME_SOUNDS = {
   "amb-labo": 0.22,
   "amb-gala": 0.2,
   "amb-restaurant": 0.22,
-  // Le grand fond (deep/deep-sounds.ts), à valider à l'oreille
+  // Le grand fond (deep/deep-sounds.ts)
   "fond-ambiance": 0.2,
   "fond-fosse": 0.24,
   "fond-bulles": 0.24,
@@ -75,11 +75,11 @@ export const GAME_SOUNDS = {
   "fond-sort": 0.45,
   "fond-choc": 0.4,
   "fond-coffre": 0.45,
-  // Le planeur (à valider à l'oreille : tools/sfx/planeur-dragon.py)
+  // Le planeur (tools/sfx/planeur-dragon.py)
   "kart-voile": 0.26,
   "kart-voile-replie": 0.18,
   "kart-courant": 0.2,
-  // Le Dragon azur (à valider à l'oreille : tools/sfx/planeur-dragon.py)
+  // Le Dragon azur (tools/sfx/planeur-dragon.py)
   "dragon-rugit": 0.42,
   "dragon-blesse": 0.34,
   "dragon-meurt": 0.44,
@@ -95,10 +95,10 @@ export const GAME_SOUNDS = {
   "dragon-eclat": 0.28,
   "dragon-prise": 0.26,
   "dragon-nuage": 0.18,
-  // Les pneus à griffes (progression/climber.ts) : à valider à l'oreille
+  // Les pneus à griffes (progression/climber.ts)
   "sol-griffes": 0.2,
   "kart-griffes": 0.32,
-  // L'Aigle des cimes (boss/aigle.ts) : à valider à l'oreille
+  // L'Aigle des cimes (boss/aigle.ts)
   "aigle-cri": 0.45,
   "aigle-ailes": 0.35,
   "aigle-ombre": 0.38,
@@ -110,7 +110,7 @@ export const GAME_SOUNDS = {
   "aigle-blesse": 0.45,
   "aigle-meurt": 0.5,
   "aigle-pierres": 0.4,
-  // Le Kraken (boss/kraken-sounds.ts, chargés pour son combat), à valider à l'oreille
+  // Le Kraken (boss/kraken-sounds.ts, chargés pour son combat)
   "kraken-cri": 0.5,
   "kraken-mal": 0.3,
   "kraken-claque": 0.45,

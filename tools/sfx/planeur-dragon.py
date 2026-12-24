@@ -52,7 +52,7 @@ SOUNDS = {
     "dragon-gong": ("Le gong chargé", [fs(879271, 2.8)]),
     "dragon-fusee": ("Une fusée de fête part", [fs(186956, .7, 2)]),
     "dragon-eclat": ("Une fusée de fête éclate", [fs(186957, .8)]),
-    "dragon-prise": ("Des fusées ramassées", [fs(735168, .8)]),
+    # (dragon-prise, les fusées ramassées : game-sounds-4.json)
     "dragon-nuage": ("Changer de rail", [fs(714257, .45, 2)]),
 }
 
