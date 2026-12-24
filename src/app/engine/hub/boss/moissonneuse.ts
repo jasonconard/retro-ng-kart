@@ -358,6 +358,7 @@ export class Moissonneuse implements BossFoe {
   private aims = 0;
   private crashes = 0;
   private hits = 0;
+  private wounded = false;
   private struckThisRun = false;
   private last = -1;
   private nextBurn = 0;
@@ -1215,7 +1216,9 @@ export class Moissonneuse implements BossFoe {
       this.recoil.x = ((prey.x - this.x) / d) * 6.4;
       this.recoil.y = ((prey.y - this.y) / d) * 6.4;
     }
-    if (this.hurtAt === now) {
+    if (this.wounded) {
+      // (par le kart, ou par un missile depuis le pas d'avant)
+      this.wounded = false;
       events.hurt = at;
     }
     if (Math.abs(this.recoil.x) + Math.abs(this.recoil.y) > 0.2) {
@@ -1233,6 +1236,7 @@ export class Moissonneuse implements BossFoe {
     this.hp--;
     this.hits++;
     this.hurtAt = now;
+    this.wounded = true;
   }
 
   // ---- Elle redémarre ----
