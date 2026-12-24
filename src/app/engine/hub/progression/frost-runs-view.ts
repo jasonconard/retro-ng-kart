@@ -28,7 +28,7 @@ const CHEVRON = "#2f7fd6";
 const PENNANT = "#2f7fd6";
 const POST = "#6b4a30";
 /** Il s'enfonce d'autant sous ses bords */
-const ROOT = 26;
+const ROOT = 34;
 const CHEST_SCALE = 0.62;
 
 interface Slice {
@@ -75,6 +75,8 @@ function pole(b: LowPolyBuilder, foot: Vec, rx: number, ry: number) {
 export function runGeometry(run: FrostRun, origin: Vec, far = false) {
   const cut = slices(run, origin);
   const { half } = run;
+  const under = ({ at }: Slice) =>
+    Math.min(-ROOT, (run.foot ?? Infinity) - origin[2] - at[2]);
   return lowPoly((b) => {
     for (let k = 0; k + 1 < cut.length; k++) {
       const [a, c] = [cut[k], cut[k + 1]];
@@ -112,8 +114,8 @@ export function runGeometry(run: FrostRun, origin: Vec, far = false) {
           b,
           [
             aside(a, lip, 2.2 + jitter(k, side, 5)),
-            aside(a, low, -ROOT),
-            aside(c, low, -ROOT),
+            aside(a, low, under(a)),
+            aside(c, low, under(c)),
             aside(c, lip, 2.2 + jitter(k + 1, side, 5)),
           ],
           pick(SIDE, k + (side > 0 ? 1 : 0)),

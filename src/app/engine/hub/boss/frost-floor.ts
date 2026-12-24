@@ -62,7 +62,14 @@ export class FrostFloor {
       return false;
     }
     const taken = now + warn;
-    this.list.push({ x: at.x, y: at.y, r, from: now, at: taken, until: taken + stay });
+    this.list.push({
+      x: at.x,
+      y: at.y,
+      r,
+      from: now,
+      at: taken,
+      until: taken + stay,
+    });
     return true;
   }
 

@@ -156,6 +156,8 @@ export interface FrostRun {
   id: string;
   name: string;
   half: number;
+  /** Pleine jusqu'à cette hauteur sous ses bords (absent : posée sur le relief) */
+  foot?: number;
   points: readonly (readonly [number, number, number])[];
 }
 

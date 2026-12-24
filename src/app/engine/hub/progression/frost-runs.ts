@@ -67,6 +67,7 @@ export const FROST_RUNS: readonly FrostRun[] = [
     id: "table-givre",
     name: "La Table de givre",
     half: 15,
+    foot: 100,
     points: [
       [12_985, 5215, 115.6],
       [12_957, 5180, 139],
