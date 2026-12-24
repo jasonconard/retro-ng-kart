@@ -202,6 +202,23 @@ export const GAME_SOUNDS = {
   "capitaine-meurt": 0.44,
   // La lanterne spectrale (progression/lantern.ts) : à valider à l'oreille
   "kart-lanterne": 0.24,
+  // DJ Néon : trois versions chacun, le joueur choisit (tools/sfx/out/dj-neon.html) ; en
+  // attendant, des bruits déjà validés (boss/dj-neon-sounds.ts). À côté : le volume prévu
+  "neon-dalles": null, // 0.16
+  "neon-claque": null, // 0.3
+  "neon-dore": null, // 0.36
+  "neon-rate": null, // 0.2
+  "neon-prises": null, // 0.36
+  "neon-arrache": null, // 0.44
+  "neon-rebranche": null, // 0.34
+  "neon-brouille": null, // 0.4
+  "neon-touche": null, // 0.42
+  "neon-saute": null, // 0.28
+  "neon-scratch": null, // 0.36
+  "neon-vinyle": null, // 0.28
+  "neon-vise": null, // 0.24
+  "neon-laser": null, // 0.26
+  "neon-meurt": null, // 0.44
 } satisfies Record<string, number | null>;
 
 export type GameSoundId = keyof typeof GAME_SOUNDS;

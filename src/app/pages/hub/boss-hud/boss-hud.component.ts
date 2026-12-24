@@ -30,6 +30,7 @@ import { COLOSSE_BUBBLES } from "../../../engine/hub/boss/colosse";
 import { KING_BUBBLES } from "../../../engine/hub/boss/roi-champignon";
 import { TITAN_BUBBLES } from "../../../engine/hub/boss/titan-lave";
 import { CAPITAINE_BUBBLES } from "../../../engine/hub/boss/capitaine-lines";
+import { NEON_BUBBLES } from "../../../engine/hub/boss/dj-neon-lines";
 import { MERGE_BUBBLE, SLIME_BUBBLES } from "../../../engine/hub/boss/bourbeux";
 import { DRAGON_BUBBLES } from "../../../engine/hub/boss/azure-dragon";
 import { I18nService, TranslatePipe } from "../../../shared/i18n/i18n.service";
@@ -83,6 +84,10 @@ const BUBBLE_KEYS = new Map<string, HudKey>([
     text,
     `hud.boss.capitaine.${id}` as HudKey,
   ]),
+  ...Object.entries(NEON_BUBBLES).map(([id, text]): [string, HudKey] => [
+    text,
+    `hud.boss.neon.${id}` as HudKey,
+  ]),
 ]);
 
 /** Each boss's phases' banners' texts as they begin (the first: none) */
@@ -133,6 +138,7 @@ const PHASE_BANNERS: Readonly<Record<string, readonly (HudKey | null)[]>> = {
     "hud.boss.capitaineP.3",
     "hud.boss.capitaineP.4",
   ],
+  "dj-neon": [null, "hud.boss.neonP.2", "hud.boss.neonP.3", "hud.boss.neonP.4"],
 };
 
 /** Each boss's phases' tags on its gauge (none: « ENRAGÉ » on the last) */
@@ -155,6 +161,12 @@ const PHASE_TAGS: Readonly<Record<string, readonly (HudKey | null)[]>> = {
     "hud.boss.capitaineP.crew",
     "hud.boss.capitaineP.anchor",
     "hud.boss.capitaineP.duel",
+  ],
+  "dj-neon": [
+    null,
+    "hud.boss.neonP.vinyls",
+    "hud.boss.neonP.lasers",
+    "hud.boss.neonP.finale",
   ],
 };
 
@@ -204,6 +216,7 @@ const PICTURE_TONES: Readonly<Record<string, string>> = {
   "prelude-range": "#2b4a63",
   kraken: "#143a5c",
   capitaine: "#1d4450",
+  "dj-neon": "#2a1f5e",
 };
 
 @Component({

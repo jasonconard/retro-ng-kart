@@ -259,6 +259,23 @@ $line: rgba(255, 255, 255, 0.2);
   }
 }
 
+// (DJ Néon : sa scène ; ses prises à nu, dorées)
+.radar.stage {
+  background: #171233;
+
+  .radar-dome {
+    background: #3a2f7a;
+  }
+
+  .radar-serpent {
+    background: #ff5fb4;
+  }
+
+  .radar-serpent.gold {
+    background: #ffd84a;
+  }
+}
+
 // (le Titan de lave : son cratère)
 .radar.crater {
   background: #2a2027;

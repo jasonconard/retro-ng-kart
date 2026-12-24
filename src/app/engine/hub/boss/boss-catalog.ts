@@ -28,7 +28,8 @@ export type BossId =
   | "roi-champignon"
   | "colosse"
   | "titan-lave"
-  | "capitaine";
+  | "capitaine"
+  | "dj-neon";
 
 export interface BossInfo {
   id: BossId;
@@ -342,6 +343,32 @@ export const BOSSES: readonly BossInfo[] = [
       title: "Une lueur verte sur la grève…",
     },
     tip: "Fonce dans un baril en regardant les canons : il repart dans la coque. Deux barils des boutefeux, et la grille s'ouvre : grimpe par la rampe. Saute la chaîne de l'ancre, puis percute-le quand l'ancre est plantée. Sur le pont, va dans le couloir vert.",
+    powers: [
+      { power: "shield", weight: 45 },
+      { power: "carrot", weight: 35 },
+      { power: "missile", weight: 20 },
+    ],
+  },
+  {
+    id: "dj-neon",
+    name: "DJ Néon",
+    zone: "ville",
+    coins: 600,
+    success: "Coupure de son",
+    accessory: null,
+    place: "Toit Néon",
+    phases: 4,
+    playerHp: 7,
+    defeat: "DJ NÉON T'A MIS HORS TEMPO",
+    tagline:
+      "Il joue si fort que toute la ville danse sans dormir. Vole-lui le rythme, puis débranche ses enceintes.",
+    boxes: "boucliers, turbos, quelques missiles",
+    weakness: "quand son image se brouille",
+    notice: {
+      zone: "Retro City",
+      title: "De la musique sur les toits…",
+    },
+    tip: "Au temps fort, sois sur une dalle dorée, jamais sur une rouge. Assez de rythme volé, et ses prises tombent sur la piste : fonce dedans, l'une après l'autre. Son image se brouille : percute-le, deux fois si tu peux. Les lasers se sautent, ou se laissent passer dans l'anneau vert.",
     powers: [
       { power: "shield", weight: 45 },
       { power: "carrot", weight: 35 },
