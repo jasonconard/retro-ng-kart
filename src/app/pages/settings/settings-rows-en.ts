@@ -115,7 +115,8 @@ export const EN_SUBS: Partial<Record<SettingRow["key"], string>> = {
     "Screen: sharper when the device has headroom (a stutter at each step)",
   adaptiveResolution:
     "Lowers the sharpness when the game slows down · 45 or 30: only below that frame rate",
-  maxFps: "Auto: 60 on phones and tablets, no limit elsewhere",
+  maxFps:
+    "Auto: 60 on phones and tablets, no limit elsewhere (nor in the Android app)",
   weather: "Retro City's rain is costly on mobile",
   rainImpacts:
     "Drops splashing on the ground and the water on the island · Profile: off on phones",

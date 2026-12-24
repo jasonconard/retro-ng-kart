@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Roam Riders</string>
+    <string name="title_activity_main">Roam Riders</string>
+    <string name="package_name">com.conardjason.roamriders</string>
+    <string name="custom_url_scheme">com.conardjason.roamriders</string>
+</resources>

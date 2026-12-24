@@ -226,7 +226,7 @@ export const ROWS: Record<SectionId, SettingRow[]> = {
       kind: "choice",
       icon: "activity",
       name: "Images par seconde max",
-      sub: "Auto : 60 sur téléphone et tablette, sans limite ailleurs",
+      sub: "Auto : 60 sur téléphone et tablette, sans limite ailleurs (ni dans l'app Android)",
       options: [
         { value: "auto", label: "Auto" },
         { value: "30", label: "30" },

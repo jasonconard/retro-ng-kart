@@ -23,6 +23,8 @@ Réglages modifiables à la main (jauge de départ, noms des lieux, stats des pi
 | --- | --- |
 | `npm start` | Serveur de dev sur `http://localhost:4200/`. |
 | `npm run build` | Build de production dans `dist/`. |
+| `npm run apk` | Construit l'app Android de test, `dist/roam-riders.apk` (il faut Android Studio). |
+| `npm run apk:install` | L'installe sur le téléphone branché (débogage USB). |
 | `npm test` | Tests unitaires (Vitest), en continu. |
 | `npx ng test --watch=false` | Tous les tests, une fois. |
 | `npx ng test --watch=false --include src/app/chemin/fichier.spec.ts` | Un seul fichier de tests. |
@@ -150,6 +152,14 @@ Lava Works, retouches après la recette : le rideau de fonte d'une poche s'effac
 Lava Works, retours du joueur après avoir joué : la spirale est plus large, son rayon passe de 150 à 200 px (au centre de la chaussée ; son centre descend d'environ 54 px vers le sud, son entrée reste dans l'axe du saut, la réception 20 px plus longue, 2,2 tours, pente 9 % au plus, 73 px entre deux étages) : en 200cc, les karts de l'ordinateur la descendent sans toucher un muret, et une conduite à fond sans frein ni dérapage aussi. Le saut : les anneaux ne poussaient plus seulement jusqu'à 1,5 fois la vitesse du 150cc comme prévu, ils multipliaient n'importe quelle vitesse, et un kart en 200cc volait à 4,1 px par image au lieu de 2,7 : il passait la réception et retombait dans la spirale ; maintenant le coup de pouce des anneaux est plafonné (au plus 3 px par image en l'air) et la réception reçoit le kart à toutes les vitesses jusqu'au maximum du 200cc (le pilote le plus rapide, et un adversaire qui rattrape), avec ou sans les anneaux. Le point de passage de la réception est supprimé : le premier de la spirale (7 au lieu de 6) est à 200 px de son entrée, après tous les atterrissages, même boosté par un objet ; plus de « checkpoint manqué » après le saut. Celui de l'entrée des rubans est élargi (un kart qui sort large du bas de la spirale le valide). La structure en bois dans la spirale était le dernier chevalet de la réception, posé à son bout à cheval sur la spirale : ses entretoises traversaient la chaussée des étages du dessous. Il est retiré, le bout de la réception repose sur l'étage du haut de la spirale ; le contrôle de l'île refuse désormais toute pile ou entretoise dessinée en travers de la chaussée d'un autre tablier. Captures : `docs/nuit/lava-works/retour-avant-*.png` et `retour-apres-*.png`. Données : `tools/hub/lava_track.py`, `decks.py` (`gauge_faults`), `lava_race.py` ; moteur : `engine/hub/hub-rings.ts` (`RING_BOOST.top`).
 
 L'île est générée hors ligne par les outils Python de `tools/hub/` (`python3 tools/hub/island1_map.py --export`) ; leur mode d'emploi est dans [tools/hub/README.md](tools/hub/README.md).
+
+## L'app Android
+
+Le même jeu dans une app Capacitor (`android/`, `capacitor.config.ts`), les fichiers dans l'APK. Elle demande la fréquence maximale de l'écran, le garde allumé, cache les barres du système et se déclare comme un jeu (modes jeu des téléphones). « Images par seconde max », sur Auto, n'y a pas de limite. L'export de la sauvegarde ouvre le partage du téléphone (`SaveFilePlugin.java`) ; le service worker et l'offre d'installation y sont éteints (`src/app/shared/native.ts`).
+
+- Par câble : `npm run apk`, puis `npm run apk:install`.
+- L'APK est signé avec la clé de test de l'ordinateur : il ne sert qu'aux essais.
+- Sa version suit `package.json`. La progression y est à part de celle du navigateur : l'exporter d'un côté, l'importer de l'autre (Options → Données).
 
 ## Publier une version
 
