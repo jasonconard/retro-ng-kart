@@ -36,6 +36,33 @@ const FIGHTS_EN: Readonly<Record<string, FightTexts>> = {
     noticeTitle: "Something is very hungry…",
     tip: "It absorbs everything, except with its mouth wide open or while it swells: keep an item for those moments. A swallowed exploding rock counts double! Once divided, pop the big ones and ram the small ones before they merge.",
   },
+  kraken: {
+    defeat: "THE KRAKEN SANK YOU",
+    tagline:
+      "Eight arms, one eye, and the sea all to itself. Floats on loan… then diving on loan!",
+    boxes: "missiles, exploding rocks",
+    weakness: "when it opens its eye",
+    noticeTitle: "Something is stirring out at sea…",
+    tip: "Only its open eye can be hurt: keep an item for that moment. A fallen tentacle is a ramp: jump from it onto the eye for double damage! Under the sea, dodge its charge and it will knock itself out; breathe in the bubble columns.",
+  },
+  "dragon-azur": {
+    defeat: "THE DRAGON BLEW YOU AWAY",
+    tagline:
+      "It sleeps in the sea of clouds above the thousand pillars. Its rails lead up to it… and onto its back.",
+    boxes: "festival rockets, gong",
+    weakness: "from the rail facing its golden throat",
+    noticeTitle: "A dragon rumbles in the clouds…",
+    tip: "Left and right switch rails, the jump clears gaps and low tail sweeps. Only shots from the rail facing its throat hurt it. A rocket sends back the pearls rolling at you; the gong, charged by holding the button, hits from anywhere and counts double!",
+  },
+  aigle: {
+    defeat: "THE EAGLE GOT YOU",
+    tagline:
+      "Ruler of the summits. It dives, raises the wind… and retreats to its nest.",
+    boxes: "mostly missiles, exploding rocks",
+    weakness: "sitting on its perch",
+    noticeTitle: "A shadow sweeps over the peaks…",
+    tip: "Keep a missile for when it lands. Its shadow freezes: move away. The wind rises: get behind a rock! On the way up, change lanes as soon as a stone is announced, then ram it in its nest.",
+  },
   "prelude-range": {
     defeat: "THE CANNON GOT YOU",
     tagline:

@@ -615,6 +615,16 @@ export class ChallengeService {
     return true;
   }
 
+  /** Coins spent (the garage's shop): false when there are not enough */
+  spend(price: number): boolean {
+    const save = this.save();
+    if (!(price > 0) || save.coins < price) {
+      return false;
+    }
+    this.save.set({ ...save, coins: save.coins - price });
+    return true;
+  }
+
   /** The garage's effects' extra colours (the cosmetics bought) */
   readonly extraColors = computed(() =>
     COSMETICS.filter((c) => this.save().owned.includes(c.id)).map(
@@ -691,6 +701,10 @@ export class ChallengeService {
     const exam = challenge.exam;
     if (exam) {
       return examLocked(exam.weapon, exam.level, this.permits());
+    }
+    // (une ascension : les pneus à griffes gagnés ; pas prêtés, rien en haut n'est donné)
+    if (challenge.kind === "climb" && !this.hub.canClimb()) {
+      return "ch.locked.climb";
     }
     return closedReason(challenge, this.clock.hour());
   }
@@ -889,10 +903,12 @@ export class ChallengeService {
     const run = this.run();
     if (!run) {
       // (the followed challenge's arrow: every frame)
+      // (au grand fond, hors de la carte : pas de flèche vers un lieu de l'île)
+      const away = this.hub.racing() || !!this.hub.inDeep?.();
       const tracked = this.tracked();
       const target = tracked ? this.startOf(tracked) : null;
       this.trackedAim.set(
-        target && !this.hub.racing()
+        target && !away
           ? {
               distance: Math.hypot(kart.x - target.x, kart.y - target.y),
               bearing: this.hub.bearingTo(target.x, target.y),
@@ -902,7 +918,7 @@ export class ChallengeService {
       // (the open boss's arena, its guide: every frame)
       const guide = this.bossGuide();
       this.bossAim.set(
-        guide && !this.hub.racing()
+        guide && !away
           ? {
               distance: Math.hypot(kart.x - guide.x, kart.y - guide.y),
               bearing: this.hub.bearingTo(guide.x, guide.y),
@@ -912,7 +928,7 @@ export class ChallengeService {
       // (a few times a second: the start the kart is on)
       if (++this.ticks % 6 === 0) {
         this.nearby.set(
-          this.hub.racing() || this.result()
+          away || this.result()
             ? null
             : ([...CHALLENGES, ...this.extras()].find((c) => {
                 const start = this.startOf(c);
@@ -962,6 +978,7 @@ export class ChallengeService {
     switch (challenge.kind) {
       case "trial":
       case "route":
+      case "climb":
         this.tickTrial(
           run,
           challenge,

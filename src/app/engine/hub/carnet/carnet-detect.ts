@@ -43,8 +43,8 @@ export class PlaceGrid {
     return cy * 4096 + cx;
   }
 
-  /** The points whose place's radius holds (x, y) */
-  near(x: number, y: number): PlaceHit[] {
+  /** The points whose place's radius holds (x, y), `h` high enough for them */
+  near(x: number, y: number, h = Infinity): PlaceHit[] {
     const hits: PlaceHit[] = [];
     const cx = Math.floor(x / PLACE_CELL);
     const cy = Math.floor(y / PLACE_CELL);
@@ -56,7 +56,10 @@ export class PlaceGrid {
           const point = place.points[hit.point];
           const ddx = point.x - x;
           const ddy = point.y - y;
-          if (ddx * ddx + ddy * ddy <= place.radius * place.radius) {
+          if (
+            ddx * ddx + ddy * ddy <= place.radius * place.radius &&
+            h >= (point.min ?? -Infinity)
+          ) {
             hits.push(hit);
           }
         }

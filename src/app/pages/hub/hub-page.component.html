@@ -14,6 +14,7 @@
     <!-- Un téléporteur (la Station orbitale) : le voile blanc de son fondu -->
     <div
       class="teleport-veil"
+      [class.deep]="hub.deepVeil()"
       aria-hidden="true"
       [style.opacity]="hub.veil()"
     ></div>
@@ -210,6 +211,7 @@
         [class.arena-power-up]="bombIsMine(race)"
         [class.arena-power-paint]="race.battle?.gameId === 'paint'"
         [power]="race.power"
+        [label]="race.boss?.gong ? ('hud.boss.rocket' | t) : null"
         [uses]="race.powerUses"
         [rolling]="race.powerRolling"
         [keyHint]="!isTouchScreen"
@@ -220,6 +222,13 @@
       [slipstream]="hub.raceSlipstream()"
       [slipstreamBoost]="hub.raceSlipstreamBoost()"
     />
+  }
+
+  @if (hub.inDeep() && !pauseOpen()) {
+    <app-deep-hud />
+  }
+  @if (hub.aloft.round() && !pauseOpen()) {
+    <app-aloft-hud />
   }
 
   @if (showMinimap()) {
@@ -236,7 +245,7 @@
     }
   }
 
-  @if (showSpeedometer()) {
+  @if (showSpeedometer() && !hub.raceHud()?.boss?.gong) {
     <app-speedometer class="speedometer" [kart]="kart" [neon]="true" />
   }
 
@@ -341,7 +350,42 @@
     </div>
   }
 
-  @if (freeSite(); as site) {
+  @if (atGarage()) {
+    <div class="site">
+      <span class="label">
+        <span class="eyebrow">{{ "garage2.shop.village" | t }}</span>
+      </span>
+      @if (!showTouch()) {
+        <button
+          class="go"
+          type="button"
+          data-sfx="confirm"
+          (click)="openShop()"
+        >
+          @if (padActive()) {
+            <app-pad-button glyph="A" />
+            {{ "garage2.shop.open" | t }}
+          } @else {
+            {{ "garage2.shop.enter" | t }}
+          }
+        </button>
+      }
+    </div>
+    @if (showTouch()) {
+      <button
+        class="play"
+        type="button"
+        data-sfx="confirm"
+        [attr.aria-label]="'garage2.shop.title' | t"
+        (click)="openShop()"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M7 4l13 8-13 8z" />
+        </svg>
+        {{ "garage2.shop.open" | t }}
+      </button>
+    }
+  } @else if (freeSite(); as site) {
     <div class="site">
       <span class="label">
         <span class="eyebrow">

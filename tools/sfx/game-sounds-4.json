@@ -1,0 +1,177 @@
+[
+ {
+  "group": "Le Kraken",
+  "sounds": [
+   {
+    "id": "kraken-cri",
+    "name": "Le Kraken rugit",
+    "when": "À chaque nouvelle phase ; plus grave encore à sa défaite. Refusé : pas assez effrayant",
+    "versions": [
+     [
+      {
+       "fs": 837799,
+       "long": 3.4,
+       "pitch": -2
+      },
+      {
+       "fs": 345733,
+       "long": 2.4,
+       "pitch": -4,
+       "gain": 0.4,
+       "delay": 0.1
+      }
+     ],
+     [
+      {
+       "fs": 204912,
+       "long": 3.0,
+       "pitch": -3
+      },
+      {
+       "fs": 245223,
+       "long": 2.6,
+       "pitch": -5,
+       "gain": 0.6,
+       "delay": 0.15
+      }
+     ],
+     [
+      {
+       "fs": 825469,
+       "long": 3.2,
+       "pitch": -4
+      },
+      {
+       "fs": 478180,
+       "long": 2.6,
+       "pitch": -3,
+       "gain": 0.55,
+       "delay": 0.3
+      }
+     ]
+    ]
+   },
+   {
+    "id": "kraken-tourbillon",
+    "name": "Le grand tourbillon s'ouvre",
+    "when": "L'eau qui tourne, avec le vent par-dessus. Refusé : il manquait le vent",
+    "versions": [
+     [
+      {
+       "fs": 193755,
+       "long": 5,
+       "pitch": -4,
+       "fx": "lowpass=f=1800"
+      },
+      {
+       "fs": 117610,
+       "long": 5,
+       "gain": 0.8,
+       "fx": "highpass=f=150"
+      }
+     ],
+     [
+      {
+       "fs": 193755,
+       "long": 5,
+       "pitch": -4,
+       "fx": "lowpass=f=1800"
+      },
+      {
+       "fs": 521696,
+       "long": 5,
+       "pitch": -2,
+       "gain": 0.8,
+       "fx": "highpass=f=150"
+      },
+      {
+       "fs": 449990,
+       "long": 3.2,
+       "pitch": -3,
+       "gain": 0.5,
+       "delay": 0.2
+      }
+     ],
+     [
+      {
+       "fs": 422659,
+       "long": 5,
+       "pitch": -3,
+       "gain": 0.8,
+       "fx": "lowpass=f=1400"
+      },
+      {
+       "fs": 193755,
+       "long": 5,
+       "pitch": -4,
+       "gain": 0.6,
+       "fx": "lowpass=f=1800"
+      },
+      {
+       "fs": 623604,
+       "long": 5,
+       "pitch": -2,
+       "gain": 0.9,
+       "fx": "highpass=f=150"
+      }
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "group": "Le Dragon azur",
+  "sounds": [
+   {
+    "id": "dragon-prise",
+    "name": "Des fusées ramassées",
+    "when": "En passant sur une caisse de fusées. Refusé : trop synthétique",
+    "versions": [
+     [
+      {
+       "fs": 371897,
+       "long": 0.45
+      },
+      {
+       "fs": 386888,
+       "long": 0.4,
+       "gain": 0.7,
+       "delay": 0.12
+      }
+     ],
+     [
+      {
+       "fs": 704749,
+       "long": 0.45
+      },
+      {
+       "fs": 423809,
+       "long": 0.7,
+       "gain": 0.7,
+       "delay": 0.18
+      }
+     ],
+     [
+      {
+       "fs": 386888,
+       "long": 0.4
+      },
+      {
+       "fs": 386888,
+       "long": 0.4,
+       "pitch": 4,
+       "gain": 0.8,
+       "delay": 0.1
+      },
+      {
+       "fs": 371897,
+       "long": 0.45,
+       "gain": 0.5,
+       "delay": 0.05
+      }
+     ]
+    ]
+   }
+  ]
+ }
+]

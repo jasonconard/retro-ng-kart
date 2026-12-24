@@ -929,9 +929,18 @@ export interface GaragePart {
   unlockKey?: string;
   /** Its 3D model (assets/models), none: not seen on the vehicle */
   model?: string;
+  /** Sold at the garage's shop, in coins (vehicle-shop.ts) */
+  price?: number;
+  /** Won by beating this boss (its key « boss:<id> »: boss-catalog.ts) */
+  boss?: { name: string; nameEn: string };
 }
 
-/** The vehicles: each one modelled in 3D (assets/models/<id>.glb), the same stats */
+/**
+ * The vehicles: each one modelled in 3D (assets/models/<id>.glb). Small differences:
+ * the kart neutral, the others one point up and one point down at most. The locked
+ * ones: bought at the garage's shop (`price`) or won from a boss (`boss`, not built
+ * yet for these three: its `unlockKey` opens them once BOSSES has that id)
+ */
 export const VEHICLES: GaragePart[] = [
   {
     id: "kart",
@@ -946,7 +955,7 @@ export const VEHICLES: GaragePart[] = [
     name: "Drakkar",
     icon: "sailboat",
     description: "Tête de dragon, boucliers sur les flancs",
-    deltas: {},
+    deltas: { weight: 1, acceleration: -1 },
     model: "drakkar",
   },
   {
@@ -954,8 +963,61 @@ export const VEHICLES: GaragePart[] = [
     name: "Carotte",
     icon: "carrot",
     description: "Une carotte sur roues, fanes au vent",
-    deltas: {},
+    deltas: { acceleration: 1, handling: -1 },
     model: "carotte",
+  },
+  {
+    id: "kaminari",
+    name: "Kaminari",
+    icon: "car",
+    description: "Coupé anguleux, grand aileron et quatre feux ronds",
+    deltas: { handling: 1, acceleration: -1 },
+    model: "kaminari",
+    price: 2000,
+    unlock: "À la boutique du garage",
+  },
+  {
+    id: "monoplace",
+    name: "Monoplace",
+    icon: "gauge",
+    description: "Nez fin, gros pneus : taillée pour la vitesse",
+    deltas: { speed: 1, weight: -1 },
+    model: "monoplace",
+    price: 3000,
+    unlock: "À la boutique du garage",
+  },
+  {
+    id: "moto-neon",
+    name: "Moto néon",
+    icon: "motorbike",
+    description: "Longue et basse, elle se penche dans les virages",
+    deltas: { acceleration: 1, weight: -1 },
+    model: "moto-neon",
+    unlock: "Bats DJ Néon",
+    unlockKey: "boss:dj-neon",
+    boss: { name: "DJ Néon", nameEn: "DJ Neon" },
+  },
+  {
+    id: "tracteur",
+    name: "Tracteur",
+    icon: "tractor",
+    description: "Énormes roues arrière et botte de paille",
+    deltas: { weight: 1, speed: -1 },
+    model: "tracteur",
+    unlock: "Bats la Moissonneuse",
+    unlockKey: "boss:moissonneuse",
+    boss: { name: "La Moissonneuse", nameEn: "The Harvester" },
+  },
+  {
+    id: "carpe",
+    name: "Carpe volante",
+    icon: "fish",
+    description: "Une carpe de tissu porte-bonheur, écailles au vent",
+    deltas: { luck: 1, traction: -1 },
+    model: "carpe",
+    unlock: "Bats la Carpe céleste",
+    unlockKey: "boss:carpe-celeste",
+    boss: { name: "La Carpe céleste", nameEn: "The Celestial Carp" },
   },
 ];
 

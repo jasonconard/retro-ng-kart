@@ -1,0 +1,55 @@
+import { Injectable, signal } from "@angular/core";
+import { CLIMB_WALLS } from "./climb-places";
+
+export const CLIMB_STORAGE_KEY = "retro-ng-kart.climb.v1";
+
+const TREASURES = CLIMB_WALLS.filter((wall) => wall.treasure).map(
+  (wall) => wall.id
+);
+
+const clean = (saved: unknown): string[] =>
+  Array.isArray(saved) ? TREASURES.filter((id) => saved.includes(id)) : [];
+
+/** Les trésors trouvés en haut des parois (climb-places.ts), gardés dans le navigateur */
+@Injectable({ providedIn: "root" })
+export class ClimbService {
+  readonly found = signal<string[]>(ClimbService.load());
+
+  has(id: string): boolean {
+    return this.found().includes(id);
+  }
+
+  /** Un trésor trouvé : vrai la première fois */
+  claim(id: string): boolean {
+    if (this.has(id) || !TREASURES.includes(id)) {
+      return false;
+    }
+    this.store([...this.found(), id]);
+    return true;
+  }
+
+  import(saved: unknown) {
+    this.store(clean(saved));
+  }
+
+  reset() {
+    this.store([]);
+  }
+
+  private store(found: string[]) {
+    this.found.set(found);
+    try {
+      localStorage.setItem(CLIMB_STORAGE_KEY, JSON.stringify(found));
+    } catch {
+      // (pas de stockage : gardés le temps de la page)
+    }
+  }
+
+  private static load(): string[] {
+    try {
+      return clean(JSON.parse(localStorage.getItem(CLIMB_STORAGE_KEY) ?? "[]"));
+    } catch {
+      return [];
+    }
+  }
+}

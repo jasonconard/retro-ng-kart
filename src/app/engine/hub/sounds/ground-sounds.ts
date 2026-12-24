@@ -10,7 +10,9 @@ export type Ground =
   | "herbe"
   | "sable"
   | "neige"
-  | "glace";
+  | "glace"
+  // (les pneus à griffes sur une paroi marquée)
+  | "griffes";
 
 export const groundSoundId = (ground: Ground): GameSoundId => `sol-${ground}`;
 

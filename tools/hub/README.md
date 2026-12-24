@@ -3492,6 +3492,37 @@ of moss-hung swamp trees, glowing reeds and mushrooms at their feet, open toward
 (`GATE`). `puddles` ([{x, y, r}], six) go in island.json's `bosses`: the holes he dives
 into, drawn flat by the game (no water, no decal). check_island.py `check`.
 
+### The Kraken's cove (`kraken_cove.py`)
+
+The basalt coast's boss arena (« Le Kraken », the notebook's « basalte » zone): a disc of
+open sea at (28240, 11930), radius 300 px, no ground levelled, no prop removed. `build`
+(SEED + 14000, after the prelude's arenas) puts three groups of basalt organs beyond the
+dome (north, east, south: the shore is where there are none) and three pairs of red and
+green buoys from the pier's end to the dome, and gives its entry of island.json's
+`bosses`. The pier is the game's own deck (engine/hub/boss/kraken-cove.ts, which also adds
+the arena to an island exported before this module; kraken-cove.spec.ts compares the
+numbers). check_island.py `check`.
+
+### The Azure Dragon's terrace (`dragon_terrace.py`)
+
+The sandstone pillars' boss arena (« Dragon azur », the notebook's « gres » zone): a flat
+round of the plateau at (27032, 20536), radius 120 px, north of its road, off the zone's
+challenges' lines, chosen by hand.
+Small: the fight is up in the sky, on cloud rails (boss/azure-dragon.ts). boss_arenas.py
+levels and clears it (`place_dragon_terrace`, once the pillars' land is raised), then
+`dress` (SEED + 15000): sandstone stumps, tallest facing the way in, pines, boulders and paper lanterns (`bamboogrove`
+POST), open toward the road (`GATE`). check_island.py `check`.
+
+### The Eagle's aerie (`eagle_aerie.py`)
+
+The mountains' boss arena (« L'Aigle des cimes », the notebook's « montagne » zone): a disc
+of the peaks at (21360, 3440), radius 240 px, chosen by hand (no road, no trail within 90 px
+of its floor). boss_arenas.py levels and clears it (after the other three), then `dress`
+(SEED + 16000): boulders, rocks and pines round it, open to the south (`GATE`), where `ramp` lays a gentle
+way up from the trail (the peaks' slopes round it are too steep for a kart). island.json's `bosses` gives its floor's height (`floor`): the rocks, the perches and
+the nest's spire standing on it are the game's own (src/app/engine/hub/boss/aerie.ts), not
+props. check_island.py `check`.
+
 ### Wukong's bamboo grove (`bamboo_grove.py`)
 
 The second boss's arena (« Wukong », the notebook's « sakura » zone): a round clearing

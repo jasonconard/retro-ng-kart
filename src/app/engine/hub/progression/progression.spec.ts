@@ -124,7 +124,10 @@ describe("abilities", () => {
     const set = new AbilitySet(["amphibie"]);
     const loan = new RaceLoan(set);
     loan.start(null, ["amphibie"]);
+    // (lent all the same: the race reads the loan only; owned, no floats at sea before)
+    expect(set.lent.has("amphibie")).toBe(true);
     loan.finish();
+    expect(set.lent.has("amphibie")).toBe(false);
     expect(set.has("amphibie")).toBe(true);
   });
 

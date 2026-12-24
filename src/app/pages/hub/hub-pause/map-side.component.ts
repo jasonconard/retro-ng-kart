@@ -42,6 +42,7 @@ const KIND_ICONS: Record<string, string> = {
   jump: "rocket",
   carnet: "book-open",
   route: "navigation",
+  climb: "mountain-snow",
 };
 
 /**

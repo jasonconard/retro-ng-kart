@@ -67,6 +67,57 @@ export const GAME_SOUNDS = {
   "amb-labo": 0.22,
   "amb-gala": 0.2,
   "amb-restaurant": 0.22,
+  // Le grand fond (deep/deep-sounds.ts)
+  "fond-ambiance": 0.2,
+  "fond-fosse": 0.24,
+  "fond-bulles": 0.24,
+  "fond-plonge": 0.5,
+  "fond-sort": 0.45,
+  "fond-choc": 0.4,
+  "fond-coffre": 0.45,
+  // Le planeur (tools/sfx/planeur-dragon.py)
+  "kart-voile": 0.26,
+  "kart-voile-replie": 0.18,
+  "kart-courant": 0.2,
+  // Le Dragon azur (tools/sfx/planeur-dragon.py)
+  "dragon-rugit": 0.42,
+  "dragon-blesse": 0.34,
+  "dragon-meurt": 0.44,
+  "dragon-charge": 0.24,
+  "dragon-foudre": 0.36,
+  "dragon-queue": 0.32,
+  "dragon-rail": 0.3,
+  "dragon-perle": 0.28,
+  "dragon-renvoi": 0.36,
+  "dragon-ecaille": 0.24,
+  "dragon-gong": 0.4,
+  "dragon-fusee": 0.28,
+  "dragon-eclat": 0.28,
+  "dragon-prise": 0.26,
+  "dragon-nuage": 0.18,
+  // Les pneus à griffes (progression/climber.ts)
+  "sol-griffes": 0.2,
+  "kart-griffes": 0.32,
+  // L'Aigle des cimes (boss/aigle.ts)
+  "aigle-cri": 0.45,
+  "aigle-ailes": 0.35,
+  "aigle-ombre": 0.38,
+  "aigle-pique": 0.4,
+  "aigle-serres": 0.5,
+  "aigle-pose": 0.42,
+  "aigle-rafale": 0.45,
+  "aigle-souffle": 0.38,
+  "aigle-blesse": 0.45,
+  "aigle-meurt": 0.5,
+  "aigle-pierres": 0.4,
+  // Le Kraken (boss/kraken-sounds.ts, chargés pour son combat)
+  "kraken-cri": 0.5,
+  "kraken-mal": 0.3,
+  "kraken-claque": 0.45,
+  "kraken-encre": 0.38,
+  "kraken-vague": 0.42,
+  "kraken-tourbillon": 0.38,
+  "kraken-gerbe": 0.28,
 } satisfies Record<string, number | null>;
 
 export type GameSoundId = keyof typeof GAME_SOUNDS;
@@ -86,12 +137,16 @@ export function gameSound(
   return volume === null ? null : { url: `assets/sfx/jeu/${id}.mp3`, volume };
 }
 
-/** Ceux du kart et de la course, chargés dès l'arrivée sur l'île (aucun retard) */
-export function readySounds(): string[] {
+/**
+ * Ceux du kart et de la course, chargés dès l'arrivée sur l'île (aucun retard) ; ou ceux
+ * d'une famille, au début de son combat (« dragon »)
+ */
+export function readySounds(family?: string): string[] {
   return (Object.keys(GAME_SOUNDS) as GameSoundId[]).flatMap((id) => {
-    const sound = /^(sol|kart|course)-|^lieu-champignon/.test(id)
-      ? gameSound(id)
-      : null;
+    const wanted = family
+      ? id.startsWith(family + "-")
+      : /^(sol|kart|course)-|^lieu-champignon|^fond-(plonge|sort)/.test(id);
+    const sound = wanted ? gameSound(id) : null;
     return sound ? [sound.url] : [];
   });
 }

@@ -50,11 +50,11 @@ describe("Carnet de l'île", () => {
     vi.useRealTimers();
   });
 
-  it("has 93 places in 13 regions and 48 species (and two curiosities)", () => {
-    expect(carnet.placesTotal).toBe(93);
+  it("has 101 places in 13 regions and 48 species (and two curiosities)", () => {
+    expect(carnet.placesTotal).toBe(101);
     expect(Object.keys(carnet.regionCounts()).length).toBe(13);
     expect(carnet.speciesTotal).toBe(48);
-    expect(new Set(CARNET_PLACES.map((p) => p.id)).size).toBe(93);
+    expect(new Set(CARNET_PLACES.map((p) => p.id)).size).toBe(101);
   });
 
   describe("places", () => {
@@ -85,7 +85,7 @@ describe("Carnet de l'île", () => {
         "Village du hub",
       ]);
       expect(carnet.toast()?.name).toBe("Circuit Tina");
-      expect(carnet.toast()?.count).toBe("2 / 93");
+      expect(carnet.toast()?.count).toBe("2 / 101");
       expect(PLACE_TOAST_TIME).toBe(NOTICE_TIME);
       vi.advanceTimersByTime(PLACE_TOAST_TIME);
       expect(carnet.toast()).toBeNull();
@@ -115,6 +115,15 @@ describe("Carnet de l'île", () => {
       expect(carnet.toast()?.regionDone).toBe(true);
       expect(carnet.toast()?.zone?.places).toEqual({ found: 4, total: 4 });
     });
+  });
+
+  it("finds a place on top of its cliff from up there only", () => {
+    const top = place("jardin-suspendu");
+    const { x, y } = top.points[0];
+    carnet.observe(x, y, MOMENT, [], 60);
+    expect(carnet.placesFound()).toBe(0);
+    carnet.observe(x, y, MOMENT, [], 172);
+    expect(carnet.places()["jardin-suspendu"]).toBeDefined();
   });
 
   describe("a zone's progress", () => {

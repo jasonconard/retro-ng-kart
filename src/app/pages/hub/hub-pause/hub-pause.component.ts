@@ -37,7 +37,9 @@ import { CarnetMapTarget } from "../hub-carnet/carnet-page.component";
 import { HubMultiComponent } from "../hub-multi/hub-multi.component";
 import { OptionsPanelComponent } from "./options-panel.component";
 import { ChallengesPanelComponent } from "./challenges-panel.component";
+import { HubService } from "../../../engine/hub/hub.service";
 import { MapSideComponent } from "./map-side.component";
+import { DeepMapComponent } from "../deep/deep-map.component";
 import { ChallengeService } from "../../../engine/hub/challenges/challenge.service";
 import { tabEnterClass } from "../../../shared/motion/pause-tabs";
 
@@ -157,6 +159,7 @@ const CARNET_PAGE_HINTS: PauseHint[] = [
     OptionsPanelComponent,
     ChallengesPanelComponent,
     MapSideComponent,
+    DeepMapComponent,
   ],
   host: {
     role: "dialog",
@@ -168,6 +171,8 @@ export class HubPauseComponent implements OnDestroy {
   private readonly sfx = inject(MenuSfxService);
   protected readonly i18n = inject(I18nService);
   private readonly maps = inject(HubMapService);
+  /** (au grand fond : sa carte à lui) */
+  readonly hub = inject(HubService);
   readonly carnet = inject(CarnetService);
   readonly multi = inject(MultiService);
 
@@ -232,7 +237,7 @@ export class HubPauseComponent implements OnDestroy {
       list.map((hint) => ({ ...hint, label: this.i18n.t(hint.label) }));
     const garage = this.tab() === "garage" ? this.garage() : undefined;
     if (garage) {
-      if (garage.effectsOpen()) {
+      if (garage.windowOpen()) {
         return garage.hints();
       }
       // (the pilot: Escape resumes; the vehicle: Escape back to the pilot, Enter resumes)
@@ -241,7 +246,7 @@ export class HubPauseComponent implements OnDestroy {
         : [
             ...garage.hints(),
             ...shown([
-              ...(garage.row() === "custom"
+              ...(garage.rowOpens()
                 ? []
                 : [
                     {
@@ -357,8 +362,8 @@ export class HubPauseComponent implements OnDestroy {
   onKey(event: KeyboardEvent) {
     if (event.key === "Tab") {
       event.preventDefault();
-      // (the garage's effects open over it: they stay, the tab with them)
-      if (!(this.tab() === "garage" && this.garage()?.effectsOpen())) {
+      // (the garage's effects or its shop open: they stay, the tab with them)
+      if (!(this.tab() === "garage" && this.garage()?.windowOpen())) {
         this.cycle(event.shiftKey ? -1 : 1);
       }
       return;

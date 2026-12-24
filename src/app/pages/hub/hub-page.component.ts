@@ -35,8 +35,13 @@ import {
 import { MenuStateService } from "../../menu/menu-state.service";
 import { ARENAS, CIRCUITS } from "../../menu/catalog";
 import { HubMinimapComponent } from "./hub-minimap.component";
+import { DeepHudComponent } from "./deep/deep-hud.component";
+import { AloftHudComponent } from "./aloft/aloft-hud.component";
+import { DeepNewsService } from "../../engine/hub/deep/deep-news.service";
 import { HubMapService } from "./hub-map/hub-map.service";
 import { AppVisibilityService } from "../../shared/services/app-visibility.service";
+import { VehicleShopService } from "../../menu/vehicle-shop.service";
+import { GARAGE_KEEPER } from "../../engine/hub/village/village-folk";
 import { HubPauseComponent, PauseTabId } from "./hub-pause/hub-pause.component";
 import { RacePauseComponent } from "./race-pause/race-pause.component";
 import { PilotTagsComponent } from "../../shared/pilot-tags/pilot-tags.component";
@@ -77,7 +82,10 @@ import { BossHudComponent } from "./boss-hud/boss-hud.component";
 import { BossReward, BossService } from "../../engine/hub/boss/boss.service";
 import { PreludeService } from "../../engine/hub/prelude/prelude.service";
 import { ProgressionService } from "../../engine/hub/progression/progression.service";
-import { decodeBossArenas } from "../../engine/hub/boss/boss-catalog";
+import {
+  arenaEntry,
+  islandBossArenas,
+} from "../../engine/hub/boss/kraken-cove";
 import { ScoresComponent } from "../scores/scores.component";
 import {
   RaceRecords,
@@ -160,6 +168,8 @@ const ENGINE_TEXTS: Record<string, TextKey> = {
   imports: [
     StickComponent,
     HubMinimapComponent,
+    DeepHudComponent,
+    AloftHudComponent,
     HubPauseComponent,
     RacePauseComponent,
     PilotTagsComponent,
@@ -276,6 +286,21 @@ export class HubPageComponent implements OnDestroy {
     const site = this.freeSite();
     return site && this.playable(site) ? site : null;
   });
+  /**
+   * Beside the village's garage keeper, nothing else to start here: Enter (the pad's A,
+   * a touch) opens the garage's shop
+   */
+  readonly atGarage = computed(
+    () =>
+      !!this.hub.talk()?.on &&
+      this.hub.talk()?.npc.id === GARAGE_KEEPER &&
+      !this.hub.raceHud() &&
+      !this.entrance() &&
+      !this.challenges.nearby() &&
+      !this.challenges.run() &&
+      !this.pauseOpen()
+  );
+  private readonly shop = inject(VehicleShopService);
   private launching = false;
   /** A teleport pad's flash on screen (its race about to start) */
   readonly teleporting = signal(false);
@@ -295,6 +320,7 @@ export class HubPageComponent implements OnDestroy {
   readonly prelude = inject(PreludeService);
   /** The seals and the relays (étape 2): their counts kept up to date */
   readonly progression = inject(ProgressionService);
+  private readonly deepNews = inject(DeepNewsService);
   /** A boss beaten: its victory's rewards (given the first time), null: none yet */
   readonly bossReward = signal<BossReward | null>(null);
   private readonly notices = inject(NoticeService);
@@ -433,7 +459,13 @@ export class HubPageComponent implements OnDestroy {
         ? this.i18n.t(SITE_KINDS[hud.site.kind] ?? "island.map.kind.circuit")
         : null;
     return {
-      eyebrow: kind ?? (hud.site ? hud.biome : this.i18n.t("island.islandOne")),
+      eyebrow:
+        kind ??
+        (hud.site
+          ? hud.biome
+          : this.i18n.t(
+              this.hub.inDeep() ? "hud.deep.name" : "island.islandOne"
+            )),
       name: hud.site?.name ?? hud.biome,
     };
   });
@@ -450,7 +482,11 @@ export class HubPageComponent implements OnDestroy {
         laps: race.laps,
       });
     }
-    return [this.i18n.t("island.islandOne"), hud.biome, hud.clock]
+    return [
+      this.i18n.t(this.hub.inDeep() ? "hud.deep.name" : "island.islandOne"),
+      hud.biome,
+      hud.clock,
+    ]
       .filter(Boolean)
       .join(" · ");
   });
@@ -522,6 +558,14 @@ export class HubPageComponent implements OnDestroy {
           ? arenaGameName(race.battle.gameId ?? "battle")
           : this.i18n.t("island.pause.lap", { lap: race.lap, laps: race.laps }),
         name: race.name,
+      };
+    }
+    if (this.hub.inDeep()) {
+      return {
+        eyebrow: [this.i18n.t("hud.deep.name"), hud.clock]
+          .filter(Boolean)
+          .join(" · "),
+        name: hud.biome,
       };
     }
     return {
@@ -638,6 +682,7 @@ export class HubPageComponent implements OnDestroy {
   }
 
   constructor() {
+    this.deepNews.listen();
     // Des pièces gagnées sur l'île : leur bruit
     effect(() => {
       if (this.challenges.coinGain()) {
@@ -823,11 +868,11 @@ export class HubPageComponent implements OnDestroy {
       // (the island's description: read once it is loaded)
       const arena =
         id && !this.hub.loading()
-          ? decodeBossArenas(this.hub.islandInfo()?.bosses).find(
+          ? islandBossArenas(this.hub.islandInfo()).find(
               (entry) => entry.id === id
             )
           : undefined;
-      this.challenges.bossGuide.set(arena ? { x: arena.x, y: arena.y } : null);
+      this.challenges.bossGuide.set(arena ? arenaEntry(arena) : null);
     });
     effect(() => this.hub.setGadget(this.state.loadout().gadget));
     // Into an open boss's arena: its fight
@@ -837,13 +882,14 @@ export class HubPageComponent implements OnDestroy {
         untracked(() => this.startBoss(id));
       }
     });
-    // A boss beaten: its reward (the first time), told in its outcome
+    // A boss beaten: its reward (the first time), given at once (the fight left before
+    // its outcome shows: kept), told in its outcome
     effect(() => {
       const boss = this.hub.raceHud()?.boss;
       untracked(() => {
-        if (!boss?.outcome) {
+        if (!boss?.won) {
           this.bossReward.set(null);
-        } else if (boss.outcome === "won" && this.bossReward() === null) {
+        } else if (this.bossReward() === null) {
           this.bossReward.set(
             this.prelude.defeated(boss.id) ??
               this.bosses.defeated(boss.id, boss.time)
@@ -968,7 +1014,7 @@ export class HubPageComponent implements OnDestroy {
     } else if (
       button === PAD.A &&
       driving &&
-      (this.entrance() || this.challenges.nearby())
+      (this.entrance() || this.challenges.nearby() || this.atGarage())
     ) {
       this.startHere();
     }
@@ -1014,9 +1060,22 @@ export class HubPageComponent implements OnDestroy {
       this.enter();
       return;
     }
+    if (this.atGarage()) {
+      this.openShop();
+      return;
+    }
     const challenge = this.challenges.nearby();
     if (challenge && !this.hub.racing() && !this.challenges.run()) {
       this.challenges.begin(challenge);
+    }
+  }
+
+  /** The garage's shop, in the pause's Garage tab */
+  openShop() {
+    this.openPause(true, "garage");
+    // (the pause may refuse to open: a race launching…)
+    if (this.pauseOpen()) {
+      this.shop.open.set(true);
     }
   }
 

@@ -55,6 +55,8 @@ export class PowerSlotComponent {
   /** The object held, null: none */
   readonly power = input<PowerId | null>(null);
   readonly uses = input(0);
+  /** Its name here, when a fight calls it otherwise (the Azure Dragon's rockets) */
+  readonly label = input<string | null>(null);
   /** Still drawn: the roulette turns */
   readonly rolling = input(false);
   /** The roulette's length (ms): the engine's */

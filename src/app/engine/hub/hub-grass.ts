@@ -436,7 +436,7 @@ export class HubGrass {
   private readonly biomes: (GrassBiome | null)[];
   /** The road segments by bucket: ax, ay, bx, by... */
   private readonly roads = new Map<number, number[]>();
-  /** Bourbeux's floor (the arenas with puddles): mown, his warnings on it to be read */
+  /** Bourbeux's floor (the arenas with puddles), the eagle's: mown, the warnings on it to be read */
   private readonly floors: { x: number; y: number; radius: number }[];
   /** The biomes' weights around a clump (joinAt), per biome slot */
   private readonly joinWeights: Float32Array;
@@ -467,7 +467,7 @@ export class HubGrass {
   ) {
     this.options = { budget: 1.5, ...options };
     this.floors = decodeBossArenas(island.info.bosses).filter(
-      (arena) => arena.puddles
+      (arena) => arena.puddles || arena.id === "aigle"
     );
     const info = island.info;
     // (the shaders' biome slots: the island's biomes, then none)

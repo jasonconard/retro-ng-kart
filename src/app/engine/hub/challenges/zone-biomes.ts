@@ -1,4 +1,8 @@
-import { CARNET_PLACES, CarnetRegionId } from "../carnet/carnet-catalog";
+import {
+  CARNET_PLACES,
+  CarnetRegionId,
+  inRegion,
+} from "../carnet/carnet-catalog";
 
 /** Les biomes qu'on tolère en plus de ceux des lieux d'une zone */
 const EXTRA_BIOMES: Partial<Record<CarnetRegionId, string[]>> = {
@@ -26,7 +30,7 @@ const EXTRA_BIOMES: Partial<Record<CarnetRegionId, string[]>> = {
 export function zoneBiomes(region: CarnetRegionId): string[] {
   return [
     ...new Set([
-      ...CARNET_PLACES.filter((p) => p.region === region).map((p) => p.biome),
+      ...CARNET_PLACES.filter((p) => inRegion(p, region)).map((p) => p.biome),
       ...(EXTRA_BIOMES[region] ?? []),
     ]),
   ];

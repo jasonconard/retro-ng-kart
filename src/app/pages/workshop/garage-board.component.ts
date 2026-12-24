@@ -2,6 +2,7 @@ import { ChallengeService } from "../../engine/hub/challenges/challenge.service"
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   computed,
   inject,
@@ -47,6 +48,8 @@ import {
 } from "../../shared/i18n/i18n.service";
 import { PadGlyph } from "../../shared/pad-key/pad-key.component";
 import { StaggerDirective } from "../../shared/motion/stagger.directive";
+import { VehicleShopService } from "../../menu/vehicle-shop.service";
+import { VehicleShopComponent } from "./vehicle-shop.component";
 
 /** A key's help under the board (the pause's or the workshop's footer) */
 export interface GarageHint {
@@ -60,7 +63,7 @@ export interface GarageHint {
  * with ↑ ↓ (← → change them; Escape: back to the pilot)
  */
 export type GarageRow =
-  "pilot" | "vehicle" | "tyres" | "gadget" | "cc" | "custom";
+  "pilot" | "vehicle" | "tyres" | "gadget" | "cc" | "custom" | "shop";
 export const GARAGE_ROWS: GarageRow[] = [
   "pilot",
   "vehicle",
@@ -68,13 +71,14 @@ export const GARAGE_ROWS: GarageRow[] = [
   "gadget",
   "cc",
   "custom",
+  "shop",
 ];
 /** The phone's sub-tabs */
 export type GarageSub = "pilot" | "vehicle" | "stats";
 
 /** A part's line: its category, its name, its place in the list */
 export interface PartRow {
-  row: Exclude<GarageRow, "pilot" | "custom">;
+  row: Exclude<GarageRow, "pilot" | "custom" | "shop">;
   label: TextKey;
   icon: string;
   name: string;
@@ -136,6 +140,7 @@ function usable(parts: GaragePart[], locked: (p: GaragePart) => boolean) {
     KartShowroomComponent,
     TranslatePipe,
     StaggerDirective,
+    VehicleShopComponent,
   ],
 })
 export class GarageBoardComponent {
@@ -174,6 +179,55 @@ export class GarageBoardComponent {
   readonly row = signal<GarageRow>("pilot");
   readonly sub = signal<GarageSub>("pilot");
   readonly effectsOpen = signal(false);
+  /** The vehicles' shop, in place of the parts (vehicle-shop.component.ts) */
+  readonly shop = inject(VehicleShopService);
+  private readonly shopView = viewChild(VehicleShopComponent);
+  /** The vehicle looked at in the shop (its chosen one first), on the podium */
+  readonly shopPick = linkedSignal<boolean, string>({
+    source: this.shop.open,
+    computation: () => this.shopStart(),
+  });
+  /** A window over the board (the effects, the shop): the keys are its own */
+  readonly windowOpen = computed(() => this.effectsOpen() || this.shop.open());
+  /** Enter opens this line's window (else: it confirms the garage) */
+  readonly rowOpens = computed(
+    () => this.row() === "custom" || this.row() === "shop"
+  );
+  readonly podiumLook = computed(() =>
+    this.shop.open()
+      ? this.state.lookWith({ vehicle: this.shopPick() })
+      : this.state.kartLook()
+  );
+  /** The podium shows a vehicle that is not the player's yet */
+  readonly podiumLocked = computed(
+    () =>
+      this.shop.open() &&
+      this.shop
+        .offers()
+        .some((o) => o.part.id === this.shopPick() && o.state !== "owned")
+  );
+  readonly shopCoins = computed(() =>
+    this.i18n.t("garage2.shop.balance", {
+      n: this.shop.coins().toLocaleString(this.english() ? "en-GB" : "fr-FR"),
+    })
+  );
+
+  constructor() {
+    // (the pause resumed with the shop open: closed for the next time)
+    inject(DestroyRef).onDestroy(() => this.shop.open.set(false));
+    if (this.shop.open()) {
+      this.row.set("shop");
+      this.sub.set("vehicle");
+    }
+  }
+
+  /** The shop's first line: the chosen vehicle's, else the first one for sale */
+  private shopStart(): string {
+    const offers = this.shop.offers();
+    const chosen = this.state.vehicle().id;
+    return (offers.find((o) => o.part.id === chosen) ?? offers[0]).part.id;
+  }
+
   /** In the effects' window: the line under the keys (the last one: « Terminé ») */
   readonly fxIndex = signal(0);
 
@@ -192,12 +246,37 @@ export class GarageBoardComponent {
         { key: "Échap", pad: ["B"], label: t("close") },
       ];
     }
+    if (this.shop.open()) {
+      return this.shopHints(cross);
+    }
     return [
       ...this.rowHints(this.row(), t, cross),
       { key: "Q E", pad: [], label: t("turn") },
       { key: "C", pad: ["Y"], label: t("random") },
     ];
   });
+
+  /** The shop's keys: its question's, else its lines' */
+  private shopHints(cross: PadGlyph[]): GarageHint[] {
+    const t = (key: string) => this.i18n.t(`garage2.shop.${key}` as TextKey);
+    if (this.shopView()?.asking()) {
+      return [
+        { key: "↵", pad: ["A"], label: t("hint.confirm") },
+        { key: "Échap", pad: ["B"], label: t("cancel") },
+      ];
+    }
+    const state = this.shop
+      .offers()
+      .find((o) => o.part.id === this.shopPick())?.state;
+    const enter = state === "owned" ? "take" : state === "buy" ? "buy" : null;
+    return [
+      { key: "↑ ↓", pad: cross, label: t("hint.pick") },
+      ...(enter
+        ? [{ key: "↵", pad: ["A"], label: t(enter) } satisfies GarageHint]
+        : []),
+      { key: "Échap", pad: ["B"], label: t("close") },
+    ];
+  }
 
   /** The arrows' help: the pilots' grid, else the vehicle's lines */
   private rowHints(
@@ -213,8 +292,13 @@ export class GarageBoardComponent {
     }
     return [
       { key: "↑ ↓", pad: cross, label: t("rows") },
-      row === "custom"
-        ? { key: "↵", pad: ["A"], label: t("effects") }
+      row === "custom" || row === "shop"
+        ? {
+            key: "↵",
+            pad: ["A"],
+            label:
+              row === "shop" ? this.i18n.t("garage2.shop.open") : t("effects"),
+          }
         : { key: "← →", pad: cross, label: t("change") },
       { key: "Échap", pad: ["B"], label: t("back") },
     ];
@@ -397,6 +481,9 @@ export class GarageBoardComponent {
       case "custom":
         this.openEffects();
         break;
+      case "shop":
+        this.openShop();
+        break;
     }
   }
 
@@ -416,6 +503,12 @@ export class GarageBoardComponent {
     this.row.set("custom");
     this.fxIndex.set(0);
     this.effectsOpen.set(true);
+  }
+
+  openShop() {
+    this.row.set("shop");
+    this.sub.set("vehicle");
+    this.shop.open.set(true);
   }
 
   /** The pilots' grid's columns (as laid out: 4 on a wide screen) */
@@ -531,6 +624,9 @@ export class GarageBoardComponent {
     if (this.effectsOpen()) {
       return this.effectsKey(event);
     }
+    if (this.shop.open()) {
+      return this.shopView()?.onKey(event) ?? true;
+    }
     const index = GARAGE_ROWS.indexOf(this.row());
     switch (event.key) {
       case "ArrowUp":
@@ -561,6 +657,8 @@ export class GarageBoardComponent {
           this.toVehicle();
         } else if (this.row() === "custom") {
           this.openEffects();
+        } else if (this.row() === "shop") {
+          this.openShop();
         } else {
           this.confirmed.emit();
         }

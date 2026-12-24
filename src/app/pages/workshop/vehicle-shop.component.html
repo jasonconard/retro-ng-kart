@@ -1,0 +1,122 @@
+<section
+  class="shop"
+  role="dialog"
+  [attr.aria-label]="'garage2.shop.title' | t"
+>
+  <header>
+    <h3>{{ "garage2.shop.title" | t }}</h3>
+    <span class="balance"
+      ><app-icon name="coins" />{{
+        "garage2.shop.balance" | t: { n: number(shop.coins()) }
+      }}</span
+    >
+    <button
+      type="button"
+      class="close"
+      [attr.aria-label]="'garage2.shop.close' | t"
+      (click)="closed.emit()"
+    >
+      ×
+    </button>
+  </header>
+  <p class="intro">{{ "garage2.shop.intro" | t }}</p>
+  <div class="list">
+    @for (line of lines(); track line.id) {
+      <div
+        class="offer"
+        [class.on]="line.id === picked()"
+        [class.locked]="line.state === 'boss'"
+        (click)="picked.set(line.id)"
+      >
+        <app-icon class="kind" [name]="line.part.icon" />
+        <span class="text">
+          <b>{{ line.name }}</b>
+          <small>{{ line.description }}</small>
+          <span class="chips">
+            @for (chip of line.chips; track chip.text) {
+              <i [class.minus]="!chip.plus">{{ chip.text }}</i>
+            }
+          </span>
+        </span>
+        <span class="deal">
+          @switch (line.state) {
+            @case ("owned") {
+              @if (line.taken) {
+                <em class="mine"
+                  ><app-icon name="check" />{{ "garage2.shop.taken" | t }}</em
+                >
+              } @else {
+                <button
+                  type="button"
+                  class="take"
+                  (click)="$event.stopPropagation(); act(line.id)"
+                >
+                  {{ "garage2.shop.take" | t }}
+                </button>
+              }
+            }
+            @case ("boss") {
+              <em class="lock"
+                ><app-icon name="lock" />{{
+                  "garage2.shop.boss" | t: { name: line.boss }
+                }}</em
+              >
+            }
+            @default {
+              <em class="price"
+                ><app-icon name="coins" />{{ number(line.part.price!) }}</em
+              >
+              @if (line.state === "short") {
+                <small class="missing">{{
+                  "garage2.shop.missing" | t: { n: number(line.missing) }
+                }}</small>
+              } @else {
+                <button
+                  type="button"
+                  class="buy"
+                  (click)="$event.stopPropagation(); act(line.id)"
+                >
+                  {{ "garage2.shop.buy" | t }}
+                </button>
+              }
+            }
+          }
+        </span>
+      </div>
+    }
+  </div>
+  <div class="foot" aria-live="polite">
+    @if (asking()) {
+      @let line = this.line();
+      <div class="ask">
+        <p>
+          {{
+            "garage2.shop.ask"
+              | t
+                : {
+                    name: line.name,
+                    price: number(line.part.price!),
+                    left: number(shop.coins() - line.part.price!),
+                  }
+          }}
+        </p>
+        <button type="button" class="no" (click)="cancel()">
+          {{ "garage2.shop.cancel" | t }}
+        </button>
+        <button type="button" class="yes" (click)="confirm()">
+          {{ "garage2.shop.buy" | t }}
+        </button>
+      </div>
+    } @else if (bought() === picked()) {
+      <p class="done">
+        <app-icon name="sparkles" />{{
+          "garage2.shop.bought" | t: { name: this.line().name }
+        }}
+      </p>
+    } @else if (line().state === "boss") {
+      <p class="soon">
+        {{ "garage2.shop.bossSoon" | t: { name: line().boss } }}
+      </p>
+    }
+  </div>
+</section>

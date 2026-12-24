@@ -650,7 +650,8 @@ export class RacerService {
     }
     if (racer.airborne) {
       racer.airTicks++;
-      racer.vz -= GRAVITY;
+      // (its glider open: the sail's own, glider.ts)
+      racer.vz = racer.glideVz ?? racer.vz - GRAVITY;
       racer.h += racer.vz;
       if (racer.h <= ground) {
         racer.h = ground;

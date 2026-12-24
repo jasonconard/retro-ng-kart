@@ -20,6 +20,26 @@ export const PARTS_EN: Record<string, { name: string; description: string }> = {
     name: "Carotte",
     description: "A carrot on wheels, leaves in the wind",
   },
+  kaminari: {
+    name: "Kaminari",
+    description: "Angular coupé, big wing and four round tail lights",
+  },
+  monoplace: {
+    name: "Single-seater",
+    description: "Thin nose, fat tyres: built for speed",
+  },
+  "moto-neon": {
+    name: "Neon bike",
+    description: "Long and low, it leans into the turns",
+  },
+  tracteur: {
+    name: "Tractor",
+    description: "Huge rear wheels and a bale of straw",
+  },
+  carpe: {
+    name: "Flying carp",
+    description: "A lucky cloth carp, its scales in the wind",
+  },
   none: { name: "None", description: "The kart as it leaves the factory" },
   wing: { name: "Spoiler", description: "Holds better when drifting" },
   echappement: { name: "Exhaust", description: "Picks up speed faster" },

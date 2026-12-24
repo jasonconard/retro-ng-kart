@@ -81,7 +81,10 @@ import { ArenaFacts } from "../models/raceResult";
 
 export const PROTOCOL = 13;
 
-/** What a player looks like: the driver and the garage's parts (ids) */
+/**
+ * What a player looks like: the driver and the garage's parts (ids). An id this version
+ * does not know (a newer vehicle): the kart's (menu-state.service.ts kart3dLookOf)
+ */
 export interface KartLook {
   driver: string;
   vehicle: string;
@@ -146,6 +149,10 @@ export const KART_FLAGS = {
   boost: 8,
   /** A heavy hit's somersault: its turn (deg) is the somersault's, not a spin's */
   flip: 16,
+  /** Its glider's sail open (hub/progression/glider.ts) */
+  glide: 32,
+  /** On a marked wall, its claw tyres out (hub/progression/climber.ts) */
+  climb: 128,
 } as const;
 
 /**

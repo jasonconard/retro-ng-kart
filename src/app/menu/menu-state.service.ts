@@ -14,6 +14,7 @@ import { Kart3dLook } from "../engine/kart3d/kart3d";
 import { isSticker } from "../engine/kart3d/stickers";
 import type { KartLook } from "../engine/multi/multi-protocol";
 import { ProgressService } from "./progress.service";
+import { VehicleStoreService } from "./vehicle-store.service";
 import {
   ARENAS,
   ARENA_DURATIONS,
@@ -110,6 +111,21 @@ export function kart3dLookOf(look: KartLook): Kart3dLook {
     ...(isSticker(look.sticker) ? { sticker: look.sticker } : {}),
     ...(look.legend ? { legend: true } : {}),
   };
+}
+
+/** A driver's stats with the parts of a look (another player's, an AI's) */
+export function lookStats(
+  stats: DriverStats,
+  look: Pick<KartLook, "vehicle" | "tyres" | "gadget">
+): DriverStats {
+  const parts = [
+    VEHICLES.find((part) => part.id === look.vehicle),
+    TYRES.find((part) => part.id === look.tyres),
+    [...KART_GADGETS, ...COMBAT_GADGETS].find(
+      (part) => part.id === look.gadget
+    ),
+  ];
+  return applyDeltas(stats, sumDeltas(parts.filter((part) => !!part)));
 }
 
 /** Sum of the deltas of several parts */
@@ -234,6 +250,7 @@ function cleanLoadout(saved: unknown): Loadout | null {
 export class MenuStateService {
   private driverService = inject(DriverService);
   private progress = inject(ProgressService);
+  private vehicles = inject(VehicleStoreService);
 
   private readonly saved = loadPlayer();
   readonly mode = signal<GameMode>(GameMode.race);
@@ -285,12 +302,17 @@ export class MenuStateService {
   readonly tyres = computed(
     () => TYRES.find((part) => part.id === this.loadout().tyres) ?? TYRES[0]
   );
+  /** (a locked one, its save erased meanwhile: the kart) */
   readonly vehicle = computed(
     () =>
-      VEHICLES.find((part) => part.id === this.loadout().vehicle) ?? VEHICLES[0]
+      VEHICLES.find(
+        (part) => part.id === this.loadout().vehicle && !this.isLocked(part)
+      ) ?? VEHICLES[0]
   );
   readonly effects = computed(() => this.loadout().effects);
-  readonly deltas = computed(() => sumDeltas([this.gadget(), this.tyres()]));
+  readonly deltas = computed(() =>
+    sumDeltas([this.gadget(), this.tyres(), this.vehicle()])
+  );
   /** The chosen driver in its vehicle, as the 3D garage shows it */
   readonly kartLook = computed(() => this.lookWith({}));
   /** The chosen driver with the garage's parts */
@@ -364,17 +386,29 @@ export class MenuStateService {
   }
 
   /** Locked for the current mode (see isLocked) */
-  isLocked(item: { unlock?: string; unlockKey?: string }): boolean {
+  isLocked(item: {
+    id?: string;
+    unlock?: string;
+    unlockKey?: string;
+  }): boolean {
     return isLocked(
       item,
       this.mode(),
-      !!item.unlockKey && this.progress.isUnlocked(item.unlockKey)
+      (!!item.id && this.vehicles.has(item.id)) ||
+        (!!item.unlockKey && this.progress.isUnlocked(item.unlockKey))
     );
   }
 
-  /** The 3D look of the chosen driver with the loadout, changed by `change` */
+  /**
+   * The 3D look of the chosen driver with the loadout, changed by `change` (a locked
+   * vehicle too: the garage shows it before it is won)
+   */
   lookWith(change: Partial<Loadout>): Kart3dLook {
-    const loadout = { ...this.loadout(), ...change };
+    const loadout = {
+      ...this.loadout(),
+      vehicle: this.vehicle().id,
+      ...change,
+    };
     const part = (parts: GaragePart[], id: string) =>
       parts.find((p) => p.id === id);
     return {

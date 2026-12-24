@@ -10,7 +10,9 @@
  * .L/.R, cape_1…4, ear.L/R). Vehicles: materials named *_paint, *_stripe, *_pin,
  * *_accent take the pilot's livery, *_emblem its emblem, the wheels' *_rim a steel;
  * empties for the mounts (m_seat, m_steer, m_wing, m_exhaust_R/L, m_bumper,
- * m_antenna) and the wheels (w_front_R/L, w_rear_R/L).
+ * m_antenna) and the wheels (w_front_R/L, w_rear_R/L; an empty's scale: its wheel's
+ * width and radius, the tractor's big ones). The body's extras: its footprint, a
+ * motorbike's « straddle » (the pilot's thighs opened) and « lean » (into the turns).
  */
 import {
   AdditiveBlending,
@@ -40,6 +42,8 @@ import { GLTF, GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
 import { LEGEND_LIVERY, GABARIT_SCALE, pilotLook } from "./kart3d-looks";
 import { DriftFx, driftFlame, setDriftFlame } from "./drift-fx";
+import { buildSail, setSail } from "./kart-sail";
+import { buildClaws, setClaws } from "./kart-claws";
 import { mergeSkinned, mergeStatic } from "./kart3d-merge";
 
 const MODELS = "assets/models/";
@@ -193,7 +197,14 @@ interface Mounts {
   bumper: Vector3;
   antenna: Vector3;
   exhaust: Vector3[];
-  wheels: { x: number; z: number; front: boolean }[];
+  wheels: {
+    x: number;
+    z: number;
+    front: boolean;
+    /** The wheel's width and radius there, as shares of the ordinary wheel's */
+    width: number;
+    radius: number;
+  }[];
 }
 
 interface Vehicle {
@@ -204,6 +215,9 @@ interface Vehicle {
   mounts: Mounts;
   foot: { w: number; l: number; h: number };
   lift: number;
+  /** A motorbike: its pilot's thighs opened (rad), its lean into the turns (0…1) */
+  straddle: number;
+  lean: number;
 }
 
 function buildVehicle(
@@ -236,7 +250,14 @@ function buildVehicle(
     exhaust: [at("m_exhaust_R"), at("m_exhaust_L")],
     wheels: ["w_front_R", "w_front_L", "w_rear_R", "w_rear_L"].map((n) => {
       const p = at(n);
-      return { x: p.x, z: p.z, front: n.includes("front") };
+      const scale = find(model, n)?.scale;
+      return {
+        x: p.x,
+        z: p.z,
+        front: n.includes("front"),
+        width: scale?.x ?? 1,
+        radius: scale?.y ?? 1,
+      };
     }),
   };
   const ex = find(model, "body")?.userData ?? {};
@@ -246,6 +267,11 @@ function buildVehicle(
   const stock = find(model, "exhaust_stock");
   if (stock) {
     stock.visible = accessory !== "echappement";
+  }
+  // (a rear wing of its own: the same)
+  const wing = find(model, "wing_stock");
+  if (wing) {
+    wing.visible = accessory !== "aileron";
   }
   // the planks over the wheels (the drakkar) rise with bigger wheels
   const cover = find(model, "wheel_cover");
@@ -260,17 +286,17 @@ function buildVehicle(
   const wheels: Vehicle["wheels"] = [];
   for (const wm of mounts.wheels) {
     const pivot = new Group();
-    pivot.position.set(wm.x, r, wm.z);
+    // (a bigger wheel: the tyre's extra radius, `lift`, the same for all of them)
+    const wr = BASE_WHEEL_R * wm.radius + lift;
+    pivot.position.set(wm.x, wr, wm.z);
     const w = new Group();
     const m = wheelGltf.scene.clone(true);
     toonify(m, { rim: STEEL }, null);
-    if (wm.x < 0) {
-      m.scale.x = -1;
-    }
+    m.scale.set(wm.x < 0 ? -wm.width : wm.width, wr / r, wr / r);
     w.add(m);
     pivot.add(w);
     root.add(pivot);
-    wheels.push({ pivot, wheel: w, front: wm.front, r });
+    wheels.push({ pivot, wheel: w, front: wm.front, r: wr });
   }
   for (const v of [
     mounts.seat,
@@ -282,7 +308,17 @@ function buildVehicle(
   ]) {
     v.y += lift;
   }
-  return { root, body, steer, wheels, mounts, foot, lift };
+  return {
+    root,
+    body,
+    steer,
+    wheels,
+    mounts,
+    foot,
+    lift,
+    straddle: ex.straddle ?? 0,
+    lean: ex.lean ?? 0,
+  };
 }
 
 /** The accessory on its mounts; the exhausts' tips when it moves them */
@@ -334,8 +370,11 @@ function bone(root: Object3D, n: string): Bone | null {
     root.getObjectByName(n.replace(/\./g, ""))) as Bone | null;
 }
 
-/** A pilot sitting at the origin (the seat), hands for the wheel at `steer` */
-function buildPilot(gltf: GLTF, steer: Vector3): PilotRig {
+/**
+ * A pilot sitting at the origin (the seat), hands for the wheel at `steer`; astride: its
+ * thighs opened by `straddle` (rad)
+ */
+function buildPilot(gltf: GLTF, steer: Vector3, straddle = 0): PilotRig {
   const r = ramps();
   const root = new Group();
   const model = SkeletonUtils.clone(gltf.scene);
@@ -370,6 +409,18 @@ function buildPilot(gltf: GLTF, steer: Vector3): PilotRig {
       all.push(o as Bone);
     }
   });
+  if (straddle) {
+    root.updateMatrixWorld(true);
+    for (const [name, side] of [
+      ["thigh.L", 1],
+      ["thigh.R", -1],
+    ] as const) {
+      const thigh = bone(model, name);
+      if (thigh) {
+        turnWorld(thigh, pilotEuler(root, 0, side * straddle, 0));
+      }
+    }
+  }
   const rig: PilotRig = {
     root,
     spine: bone(model, "spine"),
@@ -688,6 +739,10 @@ export interface Kart3dState {
   arm?: number;
   /** 0 folded (hidden) … 1 inflated: the amphibious kart's two floats */
   float?: number;
+  /** 0 folded (hidden) … 1 open: the glider's sail (kart-sail.ts) */
+  sail?: number;
+  /** 0 drawn in (hidden) … 1 out: the climber's claws on its wheels (kart-claws.ts) */
+  claws?: number;
 }
 
 /**
@@ -722,6 +777,8 @@ export class Kart3d {
     private readonly trails: Mesh[],
     private readonly driftFlames: Group[],
     private readonly floats: Group,
+    private readonly sail: Group,
+    private readonly claws: readonly Group[],
     /** Its pieces merged (kart3d-merge.ts): their geometries its own */
     private readonly merged: Mesh[] = []
   ) {}
@@ -759,7 +816,11 @@ export class Kart3d {
     );
     let rig: PilotRig | null = null;
     if (pilot) {
-      rig = buildPilot(pilot, v.mounts.steer.clone().sub(v.mounts.seat));
+      rig = buildPilot(
+        pilot,
+        v.mounts.steer.clone().sub(v.mounts.seat),
+        v.straddle
+      );
       rig.root.position.copy(v.mounts.seat);
       v.body.add(rig.root);
     }
@@ -842,6 +903,14 @@ export class Kart3d {
       });
     const floats = buildFloats(foot);
     v.root.add(floats);
+    const sail = buildSail(foot, ramps().cloth);
+    v.body.add(sail);
+    // (turning with each wheel, drawn in: hidden)
+    const claws = v.wheels.map(({ wheel: turning, r }) => {
+      const crown = buildClaws(r, foot.w * 0.17, ramps().cloth);
+      turning.add(crown);
+      return crown;
+    });
     // (its pieces moving together, alike but for their colour: one mesh each, ~60
     // drawn down to ~8; kart3d-merge.ts)
     const merged: Mesh[] = [
@@ -850,10 +919,17 @@ export class Kart3d {
         v.steer,
         ...v.wheels.map((w) => w.wheel),
         ...floats.children,
+        ...sail.children,
+        ...claws,
         ...(flag ? [flag] : []),
       ]),
       ...(rig ? mergeSkinned(rig.root) : []),
     ];
+    // (merged spread out, folded from the start)
+    setSail(sail, 0, 0);
+    for (const crown of claws) {
+      setClaws(crown, 0);
+    }
     const kart = new Kart3d(
       look,
       v,
@@ -865,6 +941,8 @@ export class Kart3d {
       trails,
       driftFlames,
       floats,
+      sail,
+      claws,
       merged
     );
     kart.group.add(group);
@@ -897,8 +975,14 @@ export class Kart3d {
         w.pivot.rotation.y = drift ? drift * 0.3 : -s.steer * 0.42;
       }
     }
-    // drifting: the body rolls out of the turn
-    v.body.rotation.z = drift ? -drift * 0.1 : 0;
+    if (v.lean) {
+      // a motorbike: all of it leans into the turn, its wheels too
+      const into = (drift ? drift * 0.42 : s.steer * 0.3) * v.lean;
+      v.root.rotation.z += (into - v.root.rotation.z) * Math.min(1, dt * 9);
+    } else {
+      // drifting: the body rolls out of the turn
+      v.body.rotation.z = drift ? -drift * 0.1 : 0;
+    }
     const fire = drift ? (s.fire ?? 0) : 0;
     this.driftFlames.forEach((g, i) => {
       setDriftFlame(g, far ? 0 : fire, t, i);
@@ -907,6 +991,10 @@ export class Kart3d {
       this.emitDrift(fx, dt, drift, fire, s.speed);
     }
     setFloats(this.floats, s.float ?? 0);
+    setSail(this.sail, s.sail ?? 0, t);
+    for (const crown of this.claws) {
+      setClaws(crown, s.claws ?? 0);
+    }
     v.steer.rotation.set(v.steer.userData["base"] ?? 0, 0, -s.steer * 1.3);
     v.body.rotation.x = -s.boost * 0.05;
     v.body.position.y = v.lift + (s.speed > 0 ? Math.sin(t * 17) * 0.007 : 0);

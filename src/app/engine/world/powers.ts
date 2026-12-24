@@ -952,7 +952,9 @@ export class Powers {
           // (a track with levels: not the box of the deck over or under the kart)
           (Number.isNaN(box.h) ||
             Number.isNaN(racer.h) ||
-            Math.abs(racer.h - box.h) <= this.levels)
+            // (floating higher or lower than it was put: a boss's arena's water)
+            Math.abs(racer.h - box.h - (this.boxLift?.(box.x, box.y) ?? 0)) <=
+              this.levels)
         ) {
           box.takenAt = now;
           const rolls = racer.power === null && racer.powerRollUntil < now;

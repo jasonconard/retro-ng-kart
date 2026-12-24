@@ -27,6 +27,7 @@ import type { ChallengeMarks } from "./challenge.service";
 import { RING_RAMP, allThemes } from "./theme-courses";
 import { HubThemeCourses, drawTheme, themePoints } from "./hub-theme-courses";
 import { ROUTE_COURSES } from "./route-courses";
+import { CLIMB_RUNS } from "../progression/climb-run";
 import { HubRouteArrows } from "./hub-route-arrows";
 import { HubSchool, drawSchool, schoolPoints } from "../school/hub-school";
 import { HubPassers } from "../village/hub-passers";
@@ -215,6 +216,15 @@ export class HubChallengeCourses {
         route.id,
         [...route.gates, route.finish],
         (b, h) => trialGates(b, route, h),
+        true
+      );
+    }
+    // (une ascension : ses portes sur les replats de la montagne, à leurs hauteurs)
+    for (const run of CLIMB_RUNS) {
+      this.add(
+        run.id,
+        [...run.gates, run.finish],
+        (b) => trialGates(b, run, () => Number.NaN),
         true
       );
     }

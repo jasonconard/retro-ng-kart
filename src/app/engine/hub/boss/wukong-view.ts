@@ -137,7 +137,7 @@ interface WukongModels {
 let RAMPS: { cloth: DataTexture; metal: DataTexture } | null = null;
 
 /** The pilots' light ramps (kart3d.ts): two flat steps, a third bright one for metals */
-function ramps() {
+export function ramps() {
   const make = (levels: number[]) => {
     const t = new DataTexture(
       new Uint8Array(levels.flatMap((v) => [v, v, v, 255])),
@@ -151,6 +151,9 @@ function ramps() {
   RAMPS ??= { cloth: make([120, 255]), metal: make([110, 230, 255, 255]) };
   return RAMPS;
 }
+
+/** The two flat tones of the toon models (the Kraken's vertex-coloured ones too) */
+export const clothRamp = (): Texture => ramps().cloth;
 
 const METALS = /_(armor_gold|staff_gold|cloud_gold|eye_fierce_gold)$/;
 const CLOUDS = /_cloud(_gold)?$/;

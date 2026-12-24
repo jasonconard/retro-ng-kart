@@ -13,7 +13,7 @@ import type { HubReturn } from "../hub-state.service";
  *   (la course ne lui débloque rien) ; si le tracé demande une capacité, TOUS les
  *   participants (joueurs et IA) l'ont, prêtée le temps de la course (RaceLoan).
  */
-export type AbilityId = "amphibie";
+export type AbilityId = "amphibie" | "plongee" | "planeur" | "grimpeur";
 
 export interface KartAbility {
   id: AbilityId;
@@ -38,6 +38,31 @@ export const ABILITIES: readonly KartAbility[] = [
       region: "le marais",
       boss: "bourbeux",
     },
+  },
+  {
+    id: "plongee",
+    name: "Plongée",
+    nameEn: "Diving",
+    text: "Plonge sous la mer : coraux, épaves, ruines et village caché.",
+    textEn: "Dives under the sea: corals, wrecks, ruins and a hidden village.",
+    from: { kind: "boss", region: "la côte de basalte", boss: "kraken" },
+  },
+  {
+    id: "planeur",
+    name: "Planeur",
+    nameEn: "Glider",
+    text: "S'ouvre en plein saut, touche gardée : on plane et les courants d'air remontent.",
+    textEn:
+      "Opens in mid-jump while the button is held: glide, and ride the updrafts.",
+    from: { kind: "boss", region: "les piliers de grès", boss: "dragon-azur" },
+  },
+  {
+    id: "grimpeur",
+    name: "Pneus à griffes",
+    nameEn: "Claw tyres",
+    text: "Grimpe à la verticale sur les parois marquées.",
+    textEn: "Climbs straight up the marked walls.",
+    from: { kind: "boss", region: "les montagnes", boss: "aigle" },
   },
 ];
 
@@ -78,6 +103,8 @@ export function lockedAt(
 export const COURSE_NEEDS: Readonly<Record<string, readonly AbilityId[]>> = {
   // (sur la mer : les bouées à tous, waves/wave-course.ts)
   "wave-race": ["amphibie"],
+  // (l'arène du Kraken, en pleine mer ; sa plongée : prêtée par le combat lui-même)
+  kraken: ["amphibie"],
 };
 
 /** Les capacités du kart : celles gagnées, celles prêtées le temps d'une course */
@@ -99,7 +126,8 @@ export class AbilitySet {
 /**
  * Une course (ou une arène) sur l'île, vue des capacités et du retour : à son départ,
  * l'endroit d'où le kart part (son retour) et les capacités que le tracé demande,
- * prêtées s'il ne les a pas ; à sa fin, le retour à cet endroit et le prêt repris.
+ * prêtées, même déjà gagnées (la course ne lit que le prêt) ; à sa fin, le retour à cet
+ * endroit et le prêt repris.
  * Le même pour l'hôte, un invité et une course seul.
  */
 export class RaceLoan {
@@ -111,9 +139,7 @@ export class RaceLoan {
   start(back: HubReturn | null, needs: readonly AbilityId[] = []) {
     this.back = back;
     for (const id of needs) {
-      if (!this.abilities.owned.has(id)) {
-        this.abilities.lent.add(id);
-      }
+      this.abilities.lent.add(id);
     }
   }
 

@@ -242,6 +242,22 @@ function waterWaved(inputs: WaterInputs): { position: V3; crest: F } {
   return { position, crest: h.mul(step(0.01, amp)) };
 }
 
+/**
+ * The waves' height (-1..1) over a sheet whose points already follow them, computed on
+ * the processor (a boss's own sea: its `hubSwell` attribute, boss/kraken-water.ts): the
+ * same relief in flat tones and foam as the sea around it, no seam in colour between
+ * the two. 0 by the shore, where the sea has none
+ */
+function sheetCrest(inputs: WaterInputs): F {
+  const T = WATER_TSL.tones;
+  const world = modelWorldMatrix.mul(vec4(positionGeometry, 1))
+    .xyz as unknown as V3;
+  const swell = vec2(T.swell[0], T.swell[1]) as unknown as V2;
+  return waterWaves(world.xy, inputs.time, swell)
+    .mul(step(10.5, waterShore(inputs, world.xy)))
+    .mul(attribute("hubSwell", "float") as unknown as F) as unknown as F;
+}
+
 /** FRAGMENT: the water's color (the light applied: the basic pipeline adds none) */
 function waterColor(
   inputs: WaterInputs,
@@ -270,8 +286,14 @@ function waterColor(
       ? varying(attribute("hubShore", "vec3"), "vWaterShore")
       : vec3(0)) as unknown as V3;
     const wPort = shoreAttr.z;
-    const crest = (options.waves
-      ? varying(crestNode as never, "vWaterCrest")
+    const sheet =
+      !options.waves && !!builder.geometry?.hasAttribute("hubSwell");
+    const rolls = options.waves || sheet;
+    const crest = (rolls
+      ? varying(
+          (sheet ? sheetCrest(inputs) : crestNode) as never,
+          "vWaterCrest"
+        )
       : float(0)) as unknown as F;
     const world = positionWorld as unknown as V3;
     const wP = world.xy.toVar() as unknown as V2;
@@ -317,7 +339,7 @@ function waterColor(
       )
     );
     // The swell's relief: flat tones by the waves' height, soft-edged, broken a little
-    if (options.waves) {
+    if (rolls) {
       const wNear = float(1).sub(
         smoothstep(
           T.swellFar[0],

@@ -60,6 +60,7 @@ const KIND_ICONS: Record<Challenge["kind"], string> = {
   night: "moon",
   exam: "target",
   route: "navigation",
+  climb: "mountain-snow",
 };
 
 /**

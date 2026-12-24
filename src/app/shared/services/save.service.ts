@@ -1,5 +1,6 @@
 import { Injectable, inject } from "@angular/core";
 import { ProgressService } from "../../menu/progress.service";
+import { VehicleStoreService } from "../../menu/vehicle-store.service";
 import { CupProgressService } from "../../menu/cup-progress.service";
 import { CarnetService } from "../../engine/hub/carnet/carnet.service";
 import { SettingsService } from "./settings.service";
@@ -7,6 +8,9 @@ import { ChallengeService } from "../../engine/hub/challenges/challenge.service"
 import { ProgressionService } from "../../engine/hub/progression/progression.service";
 import { AbilityService } from "../../engine/hub/progression/ability.service";
 import { IsletService } from "../../engine/hub/islets/islet.service";
+import { DeepService } from "../../engine/hub/deep/deep.service";
+import { AloftService } from "../../engine/hub/aloft/aloft.service";
+import { ClimbService } from "../../engine/hub/progression/climb.service";
 import type { AbilityId } from "../../engine/hub/progression/abilities";
 import { WeaponSchoolService } from "../../engine/hub/school/weapon-school.service";
 import { BossService } from "../../engine/hub/boss/boss.service";
@@ -33,7 +37,11 @@ export class SaveService {
   private readonly challenges = inject(ChallengeService);
   private readonly progression = inject(ProgressionService);
   private readonly abilities = inject(AbilityService);
+  private readonly vehicles = inject(VehicleStoreService);
   private readonly islets = inject(IsletService);
+  private readonly deep = inject(DeepService);
+  private readonly climbs = inject(ClimbService);
+  private readonly aloft = inject(AloftService);
   private readonly school = inject(WeaponSchoolService);
   private readonly bosses = inject(BossService);
   private readonly prelude = inject(PreludeService);
@@ -57,8 +65,16 @@ export class SaveService {
       // (étape 2 des défis : les échanges de sceaux, les capacités gagnées)
       progression: this.progression.snapshot(),
       abilities: this.abilities.owned(),
+      // (les véhicules achetés à la boutique, ou donnés)
+      vehicles: this.vehicles.snapshot(),
       // (les secrets des îlots)
       islets: this.islets.found(),
+      // (le grand fond : ses zones, ses coffres, ses pages, la Ronde des perles)
+      deep: this.deep.found(),
+      // (les trésors en haut des parois marquées)
+      climbs: this.climbs.found(),
+      // (les îles du ciel : leurs trésors, la Descente du Dragon)
+      aloft: this.aloft.found(),
       // (étape 3 : les permis d'armes donnés d'ailleurs, le prélude ; les médailles
       // des examens sont dans `challenges`)
       school: this.school.snapshot(),
@@ -93,7 +109,10 @@ export class SaveService {
    * A save file's content loaded: true when it was one. A part the file has
    * replaces the browser's; a part it has not (a file of an older version) stays
    * as it is — but the prelude (a file without it: a player who had played, the
-   * prelude finished) and the ghosts (they go with the records loaded)
+   * prelude finished), the ghosts (they go with the records loaded), and what the
+   * coins bought or gave (the vehicles, the treasures of the islets, the deep, the
+   * walls and the sky: they go with the coins loaded, else a file of before them
+   * would give the coins back and keep the rest)
    */
   importData(save: Record<string, unknown> | null): boolean {
     try {
@@ -107,6 +126,11 @@ export class SaveService {
       }
       if (save["challenges"]) {
         this.challenges.import(save["challenges"], save["ghosts"]);
+        this.vehicles.import(save["vehicles"]);
+        this.islets.import(save["islets"]);
+        this.deep.import(save["deep"]);
+        this.climbs.import(save["climbs"]);
+        this.aloft.import(save["aloft"]);
       }
       if (save["bosses"]) {
         this.bosses.import(save["bosses"]);
@@ -120,9 +144,6 @@ export class SaveService {
         for (const id of save["abilities"] as AbilityId[]) {
           this.abilities.grant(id);
         }
-      }
-      if (save["islets"]) {
-        this.islets.import(save["islets"]);
       }
       if (save["school"]) {
         this.school.import(save["school"]);
@@ -142,6 +163,13 @@ export class SaveService {
       this.progress.reset();
       this.challenges.reset();
       this.progression.reset();
+      // (la même règle qu'au chargement d'un fichier : ce que les pièces ont acheté
+      // et ce qui en a donné suit les pièces, donc tout trésor de l'île se regagne)
+      this.vehicles.reset();
+      this.islets.reset();
+      this.climbs.reset();
+      this.aloft.reset();
+      this.deep.restart();
     }
     if (target === "cups" || target === "all") {
       this.cups.reset();
@@ -149,7 +177,7 @@ export class SaveService {
     if (target === "all") {
       this.carnet.reset();
       this.abilities.reset();
-      this.islets.reset();
+      this.deep.reset();
       this.school.reset();
       this.bosses.reset();
       // (a new game: the prelude again, the kart in its basin)

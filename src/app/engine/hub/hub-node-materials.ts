@@ -16,6 +16,7 @@ import type { RendererChoice } from "../render/renderer-choice";
 import type { HubGroundMode } from "./hub-ground";
 import type { HubPropNodes } from "./hub-prop-nodes";
 import type { ShadowUniforms } from "./hub-shadows";
+import type { DeepNodes } from "./deep/deep-uniforms";
 
 /*
  * The island's materials in TSL (three's node materials: the island always runs on
@@ -389,6 +390,8 @@ export interface HubNodeMaterials {
     shade: (object: Object3D) => number,
     share: number
   ): Node;
+  /** deep/deep-uniforms.ts : les matières du grand fond (hub/tsl/hub-deep.tsl.ts) */
+  deep: DeepNodes;
 }
 
 let installed: HubNodeMaterials | null = null;

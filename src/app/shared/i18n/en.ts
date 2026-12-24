@@ -159,7 +159,7 @@ export const EN: Record<TextKey, string> = {
   "options.resetNote": "You will be asked to confirm: it cannot be undone.",
   "options.resetConfirm": "Erase {what}? It cannot be undone.",
   "options.resetDone": "Progress reset.",
-  "options.resetWhat.challenges": "the stars and times",
+  "options.resetWhat.challenges": "the stars, times, coins and treasures found",
   "options.resetWhat.all": "all the progress (the prelude starts again)",
   "options.erase": "Erase",
   "options.about": "About",
@@ -284,6 +284,10 @@ export const EN: Record<TextKey, string> = {
   "ch.kind.route": "Itinerary",
   "ch.desc.route":
     "Reach {to} by the roads and trails, as fast as you can: follow the arrows on the ground and go through the {gates} gates.",
+  "ch.kind.climb": "Climb",
+  "ch.desc.climb":
+    "Climb the marked walls up to {to} through the {gates} gates, as fast as you can. If you fall, climb again: the clock keeps running.",
+  "ch.locked.climb": "You need the claw tyres",
   "ch.kind.duel": "Duel",
   "ch.kind.chase": "Chase",
   "ch.kind.escape": "Escape",
@@ -505,7 +509,8 @@ export const EN: Record<TextKey, string> = {
   "set.imported": "Save loaded.",
   "set.notASave": "This file is not a Roam Riders save.",
   "set.resetDone": "Progress reset.",
-  "set.resetWhat.challenges": "the challenges' stars and times",
+  "set.resetWhat.challenges":
+    "the challenges' stars and times, the coins and the treasures found",
   "set.resetWhat.cups": "the cups' results",
   "set.resetWhat.all":
     "all progress (challenges, cups, island notebook, bosses, permits; the prelude starts again)",

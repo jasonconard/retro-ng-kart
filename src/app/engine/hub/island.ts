@@ -2509,12 +2509,13 @@ export class Island implements TerrainProvider {
   }
 
   /**
-   * The props of a type among the regions loaded whose variant has one of `bits`,
-   * within `radius` map px of a point (the larger of its x and y offsets)
+   * The props of a type among the regions loaded whose variant has one of `bits`
+   * (null: all of them), within `radius` map px of a point (the larger of its x and y
+   * offsets)
    */
   propsNear(
     type: number,
-    bits: number,
+    bits: number | null,
     x: number,
     y: number,
     radius: number
@@ -2537,7 +2538,7 @@ export class Island implements TerrainProvider {
         for (const prop of this.regions.get(this.key(rx, ry))?.props ?? []) {
           if (
             prop.type === type &&
-            ((prop.hue ?? 0) & bits) !== 0 &&
+            (bits === null || ((prop.hue ?? 0) & bits) !== 0) &&
             Math.abs(prop.x - x) <= radius &&
             Math.abs(prop.y - y) <= radius
           ) {

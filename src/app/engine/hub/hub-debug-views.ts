@@ -1374,7 +1374,7 @@ export interface HubDebugHost {
    */
   debugBoss(id: string, x?: number, y?: number): Promise<boolean>;
   /** The boss fought put at the start of its phase `phase` (1..), its health cut */
-  debugBossPhase(phase: number): string;
+  debugBossPhase(phase: number, hp?: number): string;
   /** What the boss fought does now (Wukong's state: "perched", "ready"…) */
   debugBossState(): string;
   debugFinish(place: number): string;
@@ -1471,8 +1471,8 @@ export function installHubDebug(host: HubDebugHost) {
     // `hubDebug.boss("wukong")` where the kart is, `hubDebug.boss("wukong", x, y)`)
     boss: (id = "sand-serpent", x?: number, y?: number) =>
       host.debugBoss(id, x, y),
-    // (the boss fought at its phase's start: `hubDebug.bossPhase(2)`)
-    bossPhase: (phase = 2) => host.debugBossPhase(phase),
+    // (the boss fought at its phase's start, or with `hp` left: `hubDebug.bossPhase(4, 1)`)
+    bossPhase: (phase = 2, hp?: number) => host.debugBossPhase(phase, hp),
     // (what the boss does now: `hubDebug.bossState()`)
     bossState: () => host.debugBossState(),
     // (the race over at once, the player at this place: `hubDebug.finish(5)`)
