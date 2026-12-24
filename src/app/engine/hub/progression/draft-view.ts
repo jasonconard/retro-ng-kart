@@ -41,6 +41,9 @@ const LEAF_SIZE = 3.4;
 const PLUME_WIDE = 0.34;
 /** La nuit : un peu moins blancs (jamais éteints : ils éclairent d'eux-mêmes) */
 const NIGHT_LIGHT = 0.72;
+/** Tout près (px), les courants s'allègent jusque-là : la vue reste libre ; pleins au loin */
+const CLOSE = [110, 520] as const;
+const CLOSE_SHARE = 0.42;
 
 const WHITE = "#ffffff";
 const SKY = "#2fc4ee";
@@ -292,6 +295,9 @@ export class DraftView {
       return;
     }
     this.air.color.setScalar(1 - (1 - NIGHT_LIGHT) * HUB_LIGHT.uNight.value);
+    const away = (this.gaps[0] - CLOSE[0]) / (CLOSE[1] - CLOSE[0]);
+    this.air.opacity =
+      CLOSE_SHARE + (1 - CLOSE_SHARE) * Math.max(0, Math.min(1, away));
     for (let n = 0; n < DRAFTS_SHOWN; n++) {
       this.lay(n, this.nearest[n], this.gaps[n]);
     }
