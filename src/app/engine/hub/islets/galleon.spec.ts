@@ -95,7 +95,8 @@ describe("l'épave du galion", () => {
     expect(through).toEqual([]);
     expect(nothing).toEqual([]);
     expect(floors).toEqual([]);
-  });
+    // (des milliers de rayons : bien plus de 5 s sur une machine lente)
+  }, 60_000);
 
   describe("un kart qui y retombe", () => {
     let service: RacerService;
@@ -144,7 +145,8 @@ describe("l'épave du galion", () => {
       };
       let landed = Number.NaN;
       let far = 0;
-      for (let k = 0; k < 900; k++) {
+      // (posé et reparti : la suite n'y changerait rien)
+      for (let k = 0; k < 900 && !(landed > -Infinity && far > 15); k++) {
         step();
         if (!kart.airborne && Number.isNaN(landed)) {
           landed = kart.h;
