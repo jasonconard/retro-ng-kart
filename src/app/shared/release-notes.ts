@@ -15,6 +15,15 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.67",
+    date: "2026-12-24",
+    notes: [
+      "Le kart suit la pente : il lève le nez en montée, le baisse en descente et se penche dans les dévers.",
+      "À la manette et sur écran tactile, le kart tourne plus ou moins selon la force avec laquelle tu pousses le stick. Au clavier, rien ne change.",
+      "Quand tu remontes du fond de la mer, la caméra reste bien placée derrière le kart.",
+    ],
+  },
+  {
     version: "0.1.66",
     date: "2026-12-24",
     notes: [
