@@ -394,7 +394,11 @@ import { COURSE_NEEDS } from "./progression/abilities";
 import { DeepNews, HubDeep } from "./deep/hub-deep";
 import { DeepService } from "./deep/deep.service";
 import { DEEP_ENGINE, deepLoops, deepNewsSound } from "./deep/deep-sounds";
-import type { DeepGate } from "./deep/deep-layout";
+import {
+  type DeepGate,
+  deepSeenFromIsland,
+  deepZoneName,
+} from "./deep/deep-layout";
 import type { ChallengeMarks } from "./challenges/challenge.service";
 import {
   ChallengeStartMark,
@@ -1767,6 +1771,7 @@ export class HubService implements HubDebugHost {
               this.onDeepNews?.(news);
             })
           : null;
+      this.deep?.startAt(spawn.x, spawn.y);
       const deepSamples = this.deep?.samples() ?? null;
       if (deepSamples) {
         this.scene.add(deepSamples);
@@ -3792,6 +3797,8 @@ export class HubService implements HubDebugHost {
   private leaveDeep(at?: { x: number; y: number }, rotation?: number) {
     const { deep, player } = this;
     if (!deep || !player || (!deep.active && !at)) {
+      // (aspiré par les remous : la descente s'arrête là)
+      deep?.leave();
       return;
     }
     const { x, y } = at ?? deep.seaSpot;
@@ -3830,6 +3837,9 @@ export class HubService implements HubDebugHost {
     this.rising = true;
     try {
       await this.island?.ensureAround(gate.sea.x, gate.sea.y, 2200);
+    } catch {
+      // (la mer pas chargée, le réseau coupé : encore au fond, la colonne le reprend)
+      return;
     } finally {
       this.rising = false;
     }
@@ -3980,7 +3990,12 @@ export class HubService implements HubDebugHost {
       this.hud.update((hud) => ({
         ...hud,
         site: null,
-        biome: deep.where(player).zone.name,
+        biome: deepZoneName(
+          deep.where(player).zone,
+          this.i18n.language() === "en"
+        ),
+        // (le temps qu'il fait ne descend pas jusque-là)
+        weather: "",
         fps: Math.round(this.fps),
         compiles: watched.sync,
         hitches: watched.hitches,
@@ -4013,7 +4028,9 @@ export class HubService implements HubDebugHost {
   private mayFloat(): boolean {
     return (
       this.challengeMarks === null &&
-      (this.debugFloats ||
+      // (un combat rejoué : en pleine mer le temps qu'il se prépare)
+      (this.raceStarting ||
+        this.debugFloats ||
         this.debugDive ||
         this.abilities.has("amphibie") ||
         this.abilities.has("plongee"))
@@ -6134,7 +6151,8 @@ export class HubService implements HubDebugHost {
         (id, at) => multi.emoteOf(id, at),
         kart3dLookOf,
         () => this.driftFx,
-        (x, y) => this.terrain?.isSea(x, y) ?? false
+        (x, y) =>
+          !deepSeenFromIsland(x, y) && (this.terrain?.isSea(x, y) ?? false)
       );
     }
     const others = multi.others();
@@ -6169,6 +6187,10 @@ export class HubService implements HubDebugHost {
     const at = {} as KartSample;
     if (!island || !buffer.sample(performance.now(), at)) {
       return "";
+    }
+    const deep = deepSeenFromIsland(at.x, at.y);
+    if (deep) {
+      return deepZoneName(deep.zone, this.i18n.language() === "en");
     }
     return island.inside(at.x, at.y) ? this.zoneName(island, at.x, at.y) : "";
   }
@@ -6251,11 +6273,12 @@ export class HubService implements HubDebugHost {
    */
   distanceToSite(id: string): number | null {
     const site = this.island?.info.sites.find((s) => s.id === id);
-    const player = this.player;
-    if (!site || !player) {
+    // (au grand fond : depuis la mer de son passage)
+    const from = this.position();
+    if (!site || !from) {
       return null;
     }
-    return Math.hypot(site.x - player.x, site.y - player.y);
+    return Math.hypot(site.x - from.x, site.y - from.y);
   }
 
   /** Another player's driver as it looks (its stats don't matter here) */
@@ -8016,6 +8039,9 @@ export class HubService implements HubDebugHost {
         this.features?.land(racer);
       }
       this.race = race;
+      // (aspiré ou repêché à l'instant : rien n'en reste dans la course)
+      this.shoreCarry = null;
+      player.sunk = 0;
       this.raceReturn = back;
       // (the abilities its course needs lent to all: the rule of the races together,
       // abilities.ts; the kart back where it was after it, whoever launched it)
@@ -8275,6 +8301,10 @@ export class HubService implements HubDebugHost {
     const { course, rules } = race;
     const back = this.raceReturn;
     this.clearRace();
+    // (battu sous la mer : à la surface le temps que le combat se prépare)
+    if (race instanceof HubBossFight) {
+      this.racerService.resetHeight(this.player);
+    }
     let started: boolean;
     if (race instanceof HubBossFight) {
       // (the debug's arena made where the kart was: the same again)
@@ -8476,6 +8506,9 @@ export class HubService implements HubDebugHost {
   private clearRace() {
     const race = this.race;
     this.race = null;
+    if (race instanceof HubBossFight) {
+      race.release();
+    }
     for (const racer of race?.racers ?? []) {
       this.features?.land(racer);
     }

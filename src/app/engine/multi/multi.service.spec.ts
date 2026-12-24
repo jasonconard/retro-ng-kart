@@ -4,6 +4,8 @@ import { RaceSettings } from "./multi-protocol";
 import { MultiService } from "./multi.service";
 import { MemoryNetwork } from "./testing/memory-transport";
 import type { MemoryEndpoint } from "./testing/memory-transport";
+import { DEEP_GATES, DEEP_ORIGIN } from "../hub/deep/deep-layout";
+import { KartBuffer } from "./kart-buffer";
 import { afterPartyEnd } from "../hub/race/hub-online-arena";
 import { SettingsService } from "../../shared/services/settings.service";
 import { AudioService } from "../services/audio.service";
@@ -117,6 +119,21 @@ describe("MultiService (on a fake network)", () => {
       expect(guest.raceSetup()?.settings.arena).toEqual(settings.arena);
     }
   }
+
+  it("un joueur au grand fond : sur la carte des autres, à la mer de son passage", () => {
+    const { u, v, sea } = DEEP_GATES[2];
+    const buffer = new KartBuffer();
+    const state = [0, DEEP_ORIGIN.x + u, DEEP_ORIGIN.y + v, -200, 90, 0, 0, 0];
+    buffer.push(state as unknown as Parameters<KartBuffer["push"]>[0], 0);
+    const { id } = host.others()[0];
+    (host as unknown as { buffers: Map<string, KartBuffer> }).buffers.set(
+      id,
+      buffer
+    );
+    expect(host.spots(200)).toEqual([
+      expect.objectContaining({ id, ...sea, rotation: 90 }),
+    ]);
+  });
 
   describe("an arena's game says « la partie d'arène »", () => {
     it("its invitation called off", async () => {

@@ -2,12 +2,15 @@ import {
   CHEST_REACH,
   DEEP_CHESTS,
   DEEP_GATES,
+  DEEP_ORIGIN,
   DEEP_PATHS,
   DEEP_SIZE,
   DEEP_ZONES,
   PASSAGE,
+  deepSeenFromIsland,
   deepZone,
   deepZoneAt,
+  deepZoneName,
   toLine,
 } from "./deep-layout";
 import { DeepGround } from "./deep-ground";
@@ -212,6 +215,21 @@ describe("le grand fond", () => {
       }
       expect(deepZoneAt(gate.u, gate.v).id).toBe(gate.zone);
     }
+  });
+
+  it("un point du fond vu de l'île : la mer de son passage, le nom de sa zone", () => {
+    for (const gate of DEEP_GATES) {
+      const seen = deepSeenFromIsland(
+        DEEP_ORIGIN.x + gate.u,
+        DEEP_ORIGIN.y + gate.v
+      );
+      expect(seen).toMatchObject({ ...gate.sea, zone: { id: gate.zone } });
+      expect(deepSeenFromIsland(gate.sea.x, gate.sea.y)).toBeNull();
+    }
+    expect(deepZoneName(deepZone("epaves"), true)).toBe("The Wreck Graveyard");
+    expect(deepZoneName(deepZone("epaves"), false)).toBe(
+      "Le Cimetière d'épaves"
+    );
   });
 
   it("se dessine sur sa carte, le village caché tant qu'on ne l'a pas vu", () => {

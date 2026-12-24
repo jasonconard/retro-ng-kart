@@ -43,6 +43,7 @@ import {
   medalRank,
   roundMedal,
 } from "./deep-race";
+import { deepMapRow } from "./deep-map";
 import type { DeepService } from "./deep.service";
 import { DeepView, modelGeometry } from "./deep-view";
 import { whirlGeometry } from "./deep-whirl";
@@ -89,7 +90,13 @@ export interface DeepRig {
 }
 
 /** On le prépare quand le kart est à cette distance d'un passage (px) */
-const BUILD_NEAR = 1500;
+const BUILD_NEAR = 2200;
+/** Le temps de préparation par image (ms) : en mer, puis pendant la descente */
+const BUILD_BUDGET = 2;
+const SINK_BUDGET = 10;
+/** Les objets envoyés à la carte graphique par image : en mer, pendant la descente */
+const WARM_COUNT = 1;
+const SINK_WARM = 8;
 /** Les remous se dessinent jusque-là (px) */
 const WHIRL_SEEN = 2600;
 /** La descente et la remontée sous le voile (s) */
@@ -123,7 +130,10 @@ export class HubDeep {
   private readonly whirl = whirlGeometry();
   private cameraGround = 0;
   private pull = 1;
+  /** Le kart peut plonger (sinon, rien à préparer) */
+  private may = false;
   private readonly local = new Vector3();
+  private readonly foot = new Vector3();
 
   constructor(
     private readonly scene: Scene,
@@ -175,6 +185,7 @@ export class HubDeep {
    * descente (le kart n'est plus conduit)
    */
   watch(player: Racer, may: boolean, free: boolean): boolean {
+    this.may = may;
     if (this.pass) {
       this.sink(player);
       return true;
@@ -203,6 +214,17 @@ export class HubDeep {
       }
     }
     return false;
+  }
+
+  /**
+   * L'île (re)commence avec le kart là : dans des remous, pas repris aussitôt (un
+   * réglage changé en pause au fond la refait, le kart à son passage)
+   */
+  startAt(x: number, y: number) {
+    this.held =
+      DEEP_GATES.find(
+        ({ sea }) => Math.hypot(x - sea.x, y - sea.y) < GATE_SEA_RADIUS * 1.8
+      ) ?? null;
   }
 
   /** Aspiré par les remous : il tourne vers leur milieu, le voile monte */
@@ -237,10 +259,14 @@ export class HubDeep {
   put(player: Racer, u: number, v: number, way: number, up = 14) {
     this.pass = null;
     this.veil = 0;
-    while (!this.view.ready) {
-      this.view.build(50);
+    while (!this.prepare(50)) {
+      // (arrivé avant la fin : ce qui restait à faire)
     }
-    this.finish();
+    this.view.cool();
+    // (ouverts ou non d'après la sauvegarde : une autre a pu être chargée depuis)
+    for (const chest of DEEP_CHESTS) {
+      this.view.setChest(chest.id, this.save.chests().has(chest.id));
+    }
     player.x = player.prevX = DEEP_ORIGIN.x + u;
     player.y = player.prevY = DEEP_ORIGIN.y + v;
     player.h = player.prevH = this.water.floorAt(player.x, player.y) + up;
@@ -251,7 +277,6 @@ export class HubDeep {
     player.fallStart = -1;
     player.airborne = false;
     player.z = 0;
-    player.zBeforeJump = 0;
     player.sunk = 0;
     this.cameraGround = player.h;
     this.pull = 1;
@@ -295,8 +320,15 @@ export class HubDeep {
     }
   }
 
-  /** L'île remontrée, telle qu'on l'a laissée (le kart : à celui qui appelle) */
+  /**
+   * L'île remontrée, telle qu'on l'a laissée (le kart : à celui qui appelle) ;
+   * pendant la descente, elle s'arrête là (une course, un voyage qui commencent)
+   */
   leave() {
+    if (this.pass?.way === "in") {
+      this.held = this.pass.gate;
+    }
+    this.may = false;
     this.pass = null;
     this.veil = 0;
     if (!this.active) {
@@ -440,24 +472,43 @@ export class HubDeep {
     }
   }
 
-  /** Les objets qui bougent, une fois le fond sculpté : habitants, anneaux, coffres */
-  private finish() {
-    if (this.folk.length > 0) {
-      return;
+  /**
+   * Le fond préparé encore un peu (`budget` ms) : sculpté, puis ce qui bouge, puis sa
+   * carte ; vrai : tout est prêt
+   */
+  prepare(budget: number): boolean {
+    const until = performance.now() + budget;
+    for (;;) {
+      if (!this.view.ready) {
+        this.view.build(0);
+      } else if (this.folk.length < DEEP_FOLK.length) {
+        this.addFolk(DEEP_FOLK[this.folk.length]);
+      } else if (this.rings.length === 0) {
+        this.addRings();
+      } else if (deepMapRow(this.view.ground)) {
+        return true;
+      }
+      if (performance.now() >= until) {
+        return false;
+      }
     }
+  }
+
+  private addFolk(one: (typeof DEEP_FOLK)[number]) {
     const ground = this.view.ground;
-    for (const one of DEEP_FOLK) {
-      const mesh = this.view.addModel(modelGeometry(one.model));
-      const at = new Vector3(
-        one.u,
-        -one.v,
-        ground.floorAt(one.u, one.v) + one.up
-      );
-      mesh.position.copy(at);
-      mesh.scale.setScalar(one.scale);
-      mesh.rotation.z = wayTurn(one.way);
-      this.folk.push({ mesh, at, turn: wayTurn(one.way) });
-    }
+    const mesh = this.view.addModel(modelGeometry(one.model));
+    const at = new Vector3(
+      one.u,
+      -one.v,
+      ground.floorAt(one.u, one.v) + one.up
+    );
+    mesh.position.copy(at);
+    mesh.scale.setScalar(one.scale);
+    mesh.rotation.z = wayTurn(one.way);
+    this.folk.push({ mesh, at, turn: wayTurn(one.way) });
+  }
+
+  private addRings() {
     this.ringNext = ringGeometry("#ffd34d", 1);
     this.ringWait = ringGeometry("#8fe6ff", 0.55);
     this.rings = PEARL_RINGS.map((ring) => {
@@ -466,9 +517,6 @@ export class HubDeep {
       mesh.rotation.z = wayTurn(ring.way);
       return mesh;
     });
-    for (const chest of DEEP_CHESTS) {
-      this.view.setChest(chest.id, this.save.chests().has(chest.id));
-    }
   }
 
   /** Une image sur l'île : les remous tournent, le fond se prépare quand on approche */
@@ -486,8 +534,12 @@ export class HubDeep {
       mesh.visible = d < WHIRL_SEEN;
       mesh.rotation.z += dt * 0.9;
     }
-    if (near < BUILD_NEAR && !this.view.ready) {
-      this.view.build(2);
+    this.view.group.visible = false;
+    if (this.may && near < BUILD_NEAR && !this.view.warmed) {
+      const sinks = this.pass !== null;
+      if (this.prepare(sinks ? SINK_BUDGET : BUILD_BUDGET)) {
+        this.view.warm(sinks ? SINK_WARM : WARM_COUNT);
+      }
     }
   }
 
@@ -497,7 +549,8 @@ export class HubDeep {
     if (!kart) {
       return;
     }
-    this.view.update(dt, camera, kart, day, Math.abs(player.speed) * 60);
+    this.foot.set(kart.x, kart.y, kart.z - player.zBeforeJump);
+    this.view.update(dt, camera, this.foot, day, Math.abs(player.speed) * 60);
     const time = this.view.uniforms.uDeepTime.value;
     const u = kart.x - DEEP_ORIGIN.x;
     const y = kart.y + DEEP_ORIGIN.y;
@@ -559,7 +612,8 @@ export class HubDeep {
     obj.position.set(
       x - rig.spriteBack * cos,
       -y - rig.spriteBack * sin,
-      h + lift
+      // (son image et son modèle comptent depuis leur milieu, comme sur l'île)
+      h + lift + player.zBeforeJump
     );
     obj.quaternion.identity();
     obj.visible = true;
@@ -593,7 +647,7 @@ export class HubDeep {
       camera.position.set(
         x + 2 * cos * view,
         -y + 2 * sin * view,
-        h + lift + rig.eye
+        obj.position.z + rig.eye
       );
       target.set(
         x + rig.focus * cos * view,

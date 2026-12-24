@@ -3,6 +3,7 @@ import { version } from "../../../../package.json";
 import { HubClockService } from "../hub/hub-clock.service";
 import { ArenaGame } from "../models/rules";
 import { MenuStateService, encodeEffects } from "../../menu/menu-state.service";
+import { deepSeenFromIsland } from "../hub/deep/deep-layout";
 import { KartBuffer } from "./kart-buffer";
 import {
   EMOTE_COOLDOWN,
@@ -341,14 +342,16 @@ export class MultiService {
       if (player.presence !== "island" || !buffer?.sample(now, at)) {
         continue;
       }
+      // (au grand fond, hors de la carte : à la mer de son passage)
+      const sea = deepSeenFromIsland(at.x, at.y);
       spots.push({
         id: player.id,
         name: player.name,
         host: player.host,
         color: this.colorOf(player.id),
         driver: player.look.driver,
-        x: at.x,
-        y: at.y,
+        x: sea?.x ?? at.x,
+        y: sea?.y ?? at.y,
         rotation: at.rotation,
       });
     }

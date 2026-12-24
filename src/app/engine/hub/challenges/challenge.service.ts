@@ -899,10 +899,12 @@ export class ChallengeService {
     const run = this.run();
     if (!run) {
       // (the followed challenge's arrow: every frame)
+      // (au grand fond, hors de la carte : pas de flèche vers un lieu de l'île)
+      const away = this.hub.racing() || !!this.hub.inDeep?.();
       const tracked = this.tracked();
       const target = tracked ? this.startOf(tracked) : null;
       this.trackedAim.set(
-        target && !this.hub.racing()
+        target && !away
           ? {
               distance: Math.hypot(kart.x - target.x, kart.y - target.y),
               bearing: this.hub.bearingTo(target.x, target.y),
@@ -912,7 +914,7 @@ export class ChallengeService {
       // (the open boss's arena, its guide: every frame)
       const guide = this.bossGuide();
       this.bossAim.set(
-        guide && !this.hub.racing()
+        guide && !away
           ? {
               distance: Math.hypot(kart.x - guide.x, kart.y - guide.y),
               bearing: this.hub.bearingTo(guide.x, guide.y),
@@ -922,7 +924,7 @@ export class ChallengeService {
       // (a few times a second: the start the kart is on)
       if (++this.ticks % 6 === 0) {
         this.nearby.set(
-          this.hub.racing() || this.result()
+          away || this.result()
             ? null
             : ([...CHALLENGES, ...this.extras()].find((c) => {
                 const start = this.startOf(c);

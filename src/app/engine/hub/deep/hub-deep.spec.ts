@@ -120,6 +120,116 @@ describe("l'aller et le retour au grand fond", () => {
     expect(deep.watch(player, true, true)).toBe(true);
   });
 
+  it("une course ou un voyage pendant qu'il est aspiré : la descente s'arrête là", () => {
+    const { deep, player, island } = setup();
+    for (let k = 0; k < 20; k++) {
+      deep.watch(player, true, true);
+    }
+    expect(deep.veil).toBeGreaterThan(0);
+    deep.leave();
+    expect(deep.veil).toBe(0);
+    // (sur la grille d'une course, loin de là)
+    player.x += 3000;
+    for (let k = 0; k < 200; k++) {
+      expect(deep.watch(player, true, true)).toBe(false);
+    }
+    expect(deep.active).toBe(false);
+    expect(deep.veil).toBe(0);
+    expect(island.visible).toBe(true);
+  });
+
+  it("l'île refaite, le kart dans les remous : pas repris avant d'en être sorti", () => {
+    const { deep, player } = setup();
+    deep.startAt(player.x, player.y);
+    for (let k = 0; k < 200; k++) {
+      expect(deep.watch(player, true, true)).toBe(false);
+    }
+    player.x += 300;
+    deep.watch(player, true, true);
+    player.x -= 300;
+    expect(deep.watch(player, true, true)).toBe(true);
+  });
+
+  it("le milieu de son image gardé : posé sur le sable au fond, comme avant sur l'île", () => {
+    const { deep, player } = setup();
+    player.zBeforeJump = 12;
+    deep.put(player, 780, 2560, 0, 10);
+    expect(player.zBeforeJump).toBe(12);
+    const camera = new PerspectiveCamera();
+    const rig = {
+      spriteBack: 3,
+      back: -12,
+      height: 8,
+      focus: 20,
+      eye: null,
+      behind: false,
+    };
+    deep.place(player, 1, camera, new Vector3(), rig, 0.016);
+    expect(
+      Math.abs(player.design!.obj.position.z - player.h - 12)
+    ).toBeLessThan(0.5);
+  });
+
+  it("une sauvegarde chargée entre deux plongées : ses coffres, pas ceux d'avant", () => {
+    const { deep, player, save } = setup();
+    const chest = DEEP_CHESTS[1];
+    const shown = vi.spyOn(deep.view, "setChest");
+    save.add("chests", chest.id);
+    deep.put(player, 780, 2560, 0);
+    expect(shown).toHaveBeenCalledWith(chest.id, true);
+    deep.leave();
+    save.reset();
+    deep.put(player, 780, 2560, 0);
+    expect(shown).toHaveBeenLastCalledWith(DEEP_CHESTS.at(-1)!.id, false);
+    const of = shown.mock.calls.filter(([id]) => id === chest.id);
+    expect(of.at(-1)).toEqual([chest.id, false]);
+  });
+
+  it("préparé en approchant, un objet à la fois sur la carte graphique, rien d'un coup", () => {
+    const { deep, player } = setup();
+    const { group } = deep.view;
+    player.x += 1000;
+    // (sans la capacité : rien à préparer)
+    deep.watch(player, false, true);
+    deep.renderSea(player, 0.016);
+    expect(deep.view.ready).toBe(false);
+    deep.watch(player, true, true);
+    const sent = new Set<string>();
+    let frames = 0;
+    while (!deep.view.warmed && frames < 3000) {
+      deep.renderSea(player, 0.016);
+      frames++;
+      if (group.visible) {
+        const drawn = group.children.filter((one) => one.visible);
+        expect(drawn).toHaveLength(1);
+        expect(drawn[0].frustumCulled).toBe(false);
+        sent.add(drawn[0].uuid);
+      }
+    }
+    expect(deep.view.warmed).toBe(true);
+    expect(sent.size).toBe(group.children.length);
+    expect(group.visible).toBe(false);
+    expect(group.children.every((one) => one.visible)).toBe(true);
+    // (l'arrivée n'a plus rien à sculpter)
+    const build = vi.spyOn(deep.view, "build");
+    deep.put(player, 780, 2560, 0);
+    expect(build).not.toHaveBeenCalled();
+  });
+
+  it("arrivé avant la fin de la préparation : tout est montré", () => {
+    const { deep, player } = setup();
+    player.x += 1000;
+    deep.watch(player, true, true);
+    for (let k = 0; k < 5000 && !deep.view.group.visible; k++) {
+      deep.renderSea(player, 0.016);
+    }
+    deep.renderSea(player, 0.016);
+    expect(deep.view.warmed).toBe(false);
+    deep.put(player, 780, 2560, 0);
+    expect(deep.view.group.visible).toBe(true);
+    expect(deep.view.group.children.every((one) => one.visible)).toBe(true);
+  });
+
   it("ouvre un coffre une seule fois, gardé d'une partie à l'autre", () => {
     const { deep, player, news } = setup();
     const chest = DEEP_CHESTS[1];

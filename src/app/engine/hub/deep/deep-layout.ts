@@ -370,3 +370,33 @@ export function trenchAt(u: number, v: number): number {
     (dv * cos - du * sin) / TRENCH.b
   );
 }
+
+/** Le nom d'une zone, dans la langue montrée */
+export function deepZoneName(zone: DeepZone, english: boolean): string {
+  return english ? zone.nameEn : zone.name;
+}
+
+/**
+ * Un point du grand fond (repère de l'île), vu de l'île : la mer au-dessus du passage le
+ * plus proche, et sa zone ; null : le point est sur l'île. Un autre joueur en ligne au
+ * fond envoie sa vraie place, hors de toute carte
+ */
+export function deepSeenFromIsland(
+  x: number,
+  y: number
+): { x: number; y: number; zone: DeepZone } | null {
+  const u = x - DEEP_ORIGIN.x;
+  const v = y - DEEP_ORIGIN.y;
+  if (u < 0 || v < 0 || u > DEEP_SIZE || v > DEEP_SIZE) {
+    return null;
+  }
+  let near = DEEP_GATES[0];
+  for (const gate of DEEP_GATES) {
+    if (
+      Math.hypot(gate.u - u, gate.v - v) < Math.hypot(near.u - u, near.v - v)
+    ) {
+      near = gate;
+    }
+  }
+  return { ...near.sea, zone: deepZoneAt(u, v) };
+}
