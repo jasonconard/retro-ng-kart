@@ -170,7 +170,8 @@ export function readPad(pad: Gamepad, swapAB = false): PadSnapshot {
 /**
  * The keys a pad holds while driving: the keyboard's ones. RT or A accelerate, LT or B
  * brake (and reverse), the left stick or the cross steer, LB the object (X too: LB
- * leaves the right thumb on the right stick to aim), RB jumps and drifts (Space), Y
+ * leaves the right thumb on the right stick to aim; X shrinks the kart in a free ride,
+ * once won: no object there), RB jumps and drifts (Space), Y
  * looks behind.
  */
 export function driveKeys(
@@ -185,6 +186,8 @@ export function driveKeys(
     [ControlsKey.jump]: b[PAD.RB],
     [ControlsKey.obj]: b[PAD.LB] || b[PAD.X],
     [ControlsKey.look_back]: b[PAD.Y],
+    // (X : l'objet en course, rapetisser en balade, où l'on n'a pas d'objet)
+    [ControlsKey.shrink]: b[PAD.X],
   };
 }
 

@@ -490,6 +490,7 @@ export const KEY_MAP: { action: string; keys: string[] }[] = [
   { action: "Utiliser l'objet", keys: ["F"] },
   { action: "Poser derrière", keys: ["↓", "+", "F"] },
   { action: "Regarder derrière", keys: ["R"] },
+  { action: "Rapetisser (une fois gagné)", keys: ["E"] },
   { action: "Pause (course)", keys: ["P"] },
   { action: "Pause, retour", keys: ["Échap"] },
 ];
@@ -502,6 +503,7 @@ export const PAD_MAP: { action: string; buttons: PadGlyph[] }[] = [
   { action: "Sauter, déraper", buttons: ["RB"] },
   { action: "Utiliser l'objet", buttons: ["LB", "X"] },
   { action: "Regarder derrière", buttons: ["Y"] },
+  { action: "Rapetisser (une fois gagné)", buttons: ["X"] },
   { action: "Pause", buttons: ["Start"] },
   { action: "Carte de l'île", buttons: ["Select"] },
   { action: "Menus : choisir, valider, retour", buttons: ["cross", "A", "B"] },

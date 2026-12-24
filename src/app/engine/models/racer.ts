@@ -366,6 +366,11 @@ export class Racer {
    * colour carrying it faster, under 1 the rivals' holding its top speed down; none: 1
    */
   paint?: number;
+  /**
+   * Sa taille (hub/progression/shrink.ts) : 1, ou moins quand il a rapetissé ; sa
+   * vitesse de pointe et ses bonds la suivent ; absente : 1
+   */
+  size?: number;
   /** La course des vagues : sa jauge de puissance, en vitesse de pointe (1 : vide) */
   surge?: number;
 

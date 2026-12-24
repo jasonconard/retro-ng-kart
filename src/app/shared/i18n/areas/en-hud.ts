@@ -333,6 +333,12 @@ export const EN_HUD: Record<keyof typeof FR_HUD, string> = {
   "hud.boss.eagle.side": "Side wind: steer against it!",
   "hud.boss.eagle.ram": "There it is: ram it!",
   "hud.boss.eagle.last": "One more climb: the last one!",
+  "hud.nook.eyebrow": "Narrow passage",
+  "hud.nook.locked": "You would need to shrink to fit in there",
+  "hud.nook.shrink": "Shrink to get in",
+  "hud.shrink.eyebrow": "Shrinking",
+  "hud.shrink.waits":
+    "Too tight to grow back here: you will as soon as you are out",
   "hud.climb.eyebrow": "Marked wall",
   "hud.climb.locked": "You would need claw tyres to climb here",
   "hud.boss.ability.notice": "New ability",

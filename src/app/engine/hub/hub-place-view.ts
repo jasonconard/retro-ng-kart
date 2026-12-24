@@ -103,6 +103,9 @@ export const PLACE_VIEWS: Record<string, PlaceViewTune> = {
   "nid-montgolfieres": { radius: 110, lift: 40, points: { 0: { z: 290 } } },
   "phare-perche": { radius: 95, lift: 45, points: { 0: { z: 290 } } },
   "observatoire-nuages": { radius: 100, lift: 20, points: { 0: { z: 330 } } },
+  // (les passages du kart rapetissé : à leur taille)
+  terriers: { radius: 45, lift: 10, rise: 0.35 },
+  tuyaux: { radius: 40, lift: 8, rise: 0.35 },
   colosses: { radius: 95, lift: 60 },
   // (its race's pad, south: the ship itself aimed at)
   "vaisseau-alien": {

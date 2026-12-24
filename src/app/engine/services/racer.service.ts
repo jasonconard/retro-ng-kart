@@ -1145,7 +1145,8 @@ export class RacerService {
   /** Height of the kart over the ground during a jump: up, short hold, down. */
   public getJumpHeight(racer: Racer, now: number): number {
     // (a heavy hit: thrown up, its somersault)
-    const flip = flipPose(racer, now).lift;
+    const size = racer.size ?? 1;
+    const flip = flipPose(racer, now).lift * size;
     if (racer.jumpStart < 0) {
       return flip;
     }
@@ -1159,7 +1160,7 @@ export class RacerService {
       const down = t - JUMP_DOWN_START;
       hop = down < JUMP_UP_TIME ? JUMP_HEIGHT * (1 - down / JUMP_UP_TIME) : 0;
     }
-    return Math.max(hop, flip);
+    return Math.max(hop * size, flip);
   }
 
   /** Sparks of the drift: charged by drifting long */

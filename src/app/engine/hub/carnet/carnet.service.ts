@@ -189,9 +189,18 @@ export interface CarnetMoment {
 
 export type CarnetTab = "places" | "fauna";
 
+/**
+ * Places whose photo is not taken yet in the game: another's, close to them, lent
+ * meanwhile (to remove with their own <id>.webp)
+ */
+const LENT_PHOTOS: Readonly<Record<string, string>> = {
+  terriers: "village",
+  tuyaux: "retro-city",
+};
+
 /** A place's thumbnail */
 export function placeThumb(id: string): string {
-  return `assets/img/carnet/${id}.webp`;
+  return `assets/img/carnet/${LENT_PHOTOS[id] ?? id}.webp`;
 }
 
 /** A photo taken again's card (« Nouvelle photo · Neon Harbour »): its view, no count */

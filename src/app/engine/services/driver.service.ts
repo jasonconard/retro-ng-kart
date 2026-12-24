@@ -1,3 +1,4 @@
+import { shrunkPace } from "../hub/progression/shrink";
 import { DriverJson } from "../models/gameData";
 import { Injectable, signal } from "@angular/core";
 import { Driver } from "../models/driver";
@@ -63,7 +64,8 @@ export class DriverService {
       // smoothly)
       Math.min(1, racer.belt ?? 1) *
       Math.min(1, racer.paint ?? 1) *
-      (racer.surge ?? 1)
+      (racer.surge ?? 1) *
+      (racer.size === undefined ? 1 : shrunkPace(racer.size))
     );
   }
 

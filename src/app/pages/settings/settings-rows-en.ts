@@ -175,6 +175,7 @@ export const EN_KEY_ACTIONS: Record<string, string> = {
   "Utiliser l'objet": "Use the item",
   "Poser derrière": "Drop behind",
   "Regarder derrière": "Look behind",
+  "Rapetisser (une fois gagné)": "Shrink (once won)",
   "Pause (course)": "Pause (race)",
   "Pause, retour": "Pause, back",
   Pause: "Pause",
