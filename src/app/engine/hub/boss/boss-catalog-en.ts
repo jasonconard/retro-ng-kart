@@ -99,6 +99,15 @@ const FIGHTS_EN: Readonly<Record<string, FightTexts>> = {
     noticeTitle: "A green glow on the shore…",
     tip: "Ram a barrel while facing the cannons: it flies back into the hull. Two barrels from the fuse-bearers and the gate opens: climb the ramp. Jump the anchor's chain, then ram him while the anchor is stuck. On deck, get into the green lane.",
   },
+  "dj-neon": {
+    defeat: "DJ NÉON THREW YOU OFF BEAT",
+    tagline:
+      "He plays so loud that the whole city dances and never sleeps. Steal his rhythm, then unplug his speakers.",
+    boxes: "shields, boosts, a few missiles",
+    weakness: "when his image scrambles",
+    noticeTitle: "Music on the rooftops…",
+    tip: "On the strong beat, be on a golden tile, never on a red one. Steal enough rhythm and his plugs drop onto the floor: drive into them, one after the other. His image scrambles: ram him, twice if you can. Jump the lasers, or let them pass inside the green ring.",
+  },
   moissonneuse: {
     defeat: "THE HARVESTER MOWED YOU DOWN",
     tagline:

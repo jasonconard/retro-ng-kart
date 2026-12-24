@@ -128,5 +128,15 @@
     "traction": 3,
     "luck": 4,
     "width": 6
+  },
+  "dj-neon": {
+    "nom": "DJ Néon",
+    "speed": 4,
+    "acceleration": 5,
+    "weight": 2,
+    "handling": 5,
+    "traction": 3,
+    "luck": 4,
+    "width": 5
   }
 }

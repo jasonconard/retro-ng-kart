@@ -1,6 +1,7 @@
 import { Actions, getAiActions } from "../../ai/ai-driver";
 import {
   StartGauge,
+  greenCalm,
   StartHud,
   aiStart,
   applyStart,
@@ -369,7 +370,7 @@ export class HubRace {
    * The player's start gauge (a countdown's): each side its own player's, the host
    * its AIs' drawn; a boost or a stall then travels as the kart's state does
    */
-  readonly gauge = new StartGauge();
+  readonly gauge: StartGauge;
   /** The AIs' starts' draw (0..1; the tests set theirs) */
   startRandom: () => number = Math.random;
   /**
@@ -387,6 +388,7 @@ export class HubRace {
     now: number
   ) {
     this.player = racers[0];
+    this.gauge = new StartGauge(greenCalm(this.player.driver?.id));
     this.rule = new MissedCheckpoints(course.racingLine, course.checkpoints);
     this.laps = rules.laps ?? 3;
     this.startTime = now + (rules.countdown ? COUNTDOWN_DURATION : 0);

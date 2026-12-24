@@ -315,6 +315,7 @@ import {
   opponentLooks,
   pickOpponents,
 } from "../race/starting-grid";
+import { aiVehicle } from "../race/ai-vehicles";
 import { openPilots } from "../race/pilot-locks";
 import {
   HubRaceCourse,
@@ -397,6 +398,12 @@ import {
   GhostShipView,
   loadGhostShip,
 } from "./boss/ghost-ship-view";
+import { DjNeon, NeonEvents } from "./boss/dj-neon";
+import { neonShots, neonSounds } from "./boss/dj-neon-sounds";
+import { DjNeonView } from "./boss/dj-neon-view";
+import { NEON_TUNE, NeonMusic } from "./boss/neon-music";
+import type { NeonTuneId } from "./boss/neon-score";
+import { NEON_ID, stageCrag, WAITING } from "./boss/neon-stage";
 import { aerieCrags, aerieOf } from "./boss/aerie";
 import { AerieView } from "./boss/aerie-view";
 import type { SwampFlood } from "./boss/swamp-flood";
@@ -791,8 +798,6 @@ const DRIFT_TURN = 45 * 0.65;
  * a few px on screen, drawn without its effects, its pilot posed less often
  */
 const KART_FAR = 250;
-/** The vehicles the AIs drive: one per driver, always the same */
-const AI_VEHICLES = ["kart", "drakkar", "carotte", "kaminari", "monoplace"];
 const AI_WHEELS = ["classique", "slick", "tout-terrain"];
 
 /** The drift's side of a 3D kart: -1 left, 1 right, 0 straight */
@@ -804,7 +809,7 @@ function driftSideOf(direction: RotateDirection): number {
 }
 
 /**
- * An AI's 3D look: mostly karts, now and then another vehicle (not a boss's), its wheels
+ * An AI's 3D look: mostly karts, now and then another vehicle (ai-vehicles.ts), its wheels
  * from its name (the same driver: the same look each race), its default effects
  */
 function aiLook(driver: string): Kart3dLook {
@@ -812,10 +817,9 @@ function aiLook(driver: string): Kart3dLook {
   for (const c of driver) {
     hash = (hash * 31 + c.codePointAt(0)) >>> 0;
   }
-  const vehicle = hash % 5 < 3 ? 0 : 1 + (hash % (AI_VEHICLES.length - 1));
   return {
     driver,
-    vehicle: AI_VEHICLES[vehicle],
+    vehicle: aiVehicle(driver, hash),
     wheel: AI_WHEELS[(hash >> 3) % AI_WHEELS.length],
     accessory: null,
     effects: DEFAULT_EFFECTS,
@@ -1485,6 +1489,8 @@ export class HubService implements HubDebugHost {
   private colosseView: ColosseView | null = null;
   private titanView: TitanLaveView | null = null;
   private capitaineView: CapitaineView | null = null;
+  private neonView: DjNeonView | null = null;
+  private neonMusic: NeonMusic | null = null;
   private harvestView: MoissonneuseView | null = null;
   /** Son galion, là en balade aussi ; son modèle, le temps de monter la scène */
   private ghostShip: GhostShipView | null = null;
@@ -8585,6 +8591,7 @@ export class HubService implements HubDebugHost {
       foe instanceof Colosse ||
       foe instanceof TitanLave ||
       foe instanceof Capitaine ||
+      foe instanceof DjNeon ||
       foe instanceof Moissonneuse ||
       foe instanceof Guardian ||
       foe instanceof TargetRange ||
@@ -8603,6 +8610,7 @@ export class HubService implements HubDebugHost {
       foe instanceof Colosse ||
       foe instanceof TitanLave ||
       foe instanceof Capitaine ||
+      foe instanceof DjNeon ||
       foe instanceof Moissonneuse
     ) {
       foe.restart();
@@ -8665,6 +8673,11 @@ export class HubService implements HubDebugHost {
     if (foe instanceof Capitaine) {
       const { s, t } = foe.deck;
       return `phase ${foe.phase + 1} · ${foe.state} · ${Math.round(foe.x)}, ${Math.round(foe.y)} (navire ${Math.round(s)}, ${Math.round(t)}) · ${foe.hp} PV · joueur ${this.bossFight()?.playerHp ?? 0} · barils ${foe.barrels.length} · marins ${foe.crew.length} · grille ${foe.shut ? "fermée" : "ouverte"}`;
+    }
+    if (foe instanceof DjNeon) {
+      const plugs = foe.speakers.filter((one) => one.plug).length;
+      const mute = foe.speakers.filter((one) => one.mute).length;
+      return `phase ${foe.phase + 1} · ${foe.state} · ${Math.round(foe.x)}, ${Math.round(foe.y)} · ${foe.hp} PV · joueur ${this.bossFight()?.playerHp ?? 0} · temps ${foe.beat.at(foe.clockNow).toFixed(1)} à ${foe.beat.bpm} · rythme ${foe.groove}/${foe.needed} · prises ${plugs}, muettes ${mute}`;
     }
     if (foe instanceof TitanLave) {
       const hands = foe.fists
@@ -8867,6 +8880,16 @@ export class HubService implements HubDebugHost {
         }
       });
     }
+    const neon = open.find((arena) => arena.id === NEON_ID);
+    if (neon) {
+      // (son image flotte au-dessus de l'héliport du Toit Néon)
+      void DjNeonView.loadFar().then((model) => {
+        if (model && this.bossMarkers === markers) {
+          markers?.sleep(model, neon, WAITING);
+          void this.warm([model]);
+        }
+      });
+    }
     if (this.bossMarkers) {
       void this.warm([this.bossMarkers.root]);
     }
@@ -8952,6 +8975,20 @@ export class HubService implements HubDebugHost {
    * `hubDebug.autopilot(true)`: a race watched to its end, the tests in the browser)
    */
   private debugAutopilot = false;
+
+  /** `hubDebug.neonMusique("b")` : un de ses trois morceaux, au prochain combat */
+  private readonly installNeonTune = addHubDebug(
+    "neonMusique",
+    (tune: NeonTuneId | null = "a") => (NEON_TUNE.chosen = tune)
+  );
+
+  /** `hubDebug.neon(4)` : DJ Néon, tout de suite à cette phase (1 à 4) */
+  private readonly installNeon = addHubDebug("neon", (phase = 1) =>
+    (this.bossFight()?.foe instanceof DjNeon
+      ? Promise.resolve(true)
+      : this.debugBoss(NEON_ID)
+    ).then((on) => (on ? this.debugBossPhase(Number(phase)) : "impossible"))
+  );
 
   /** `hubDebug.capitaine(4)` : le Capitaine fantôme, tout de suite à cette phase (1 à 4) */
   private readonly installCapitaine = addHubDebug("capitaine", (phase = 1) =>
@@ -9718,6 +9755,13 @@ export class HubService implements HubDebugHost {
           void this.audio.buffer(url);
         }
       }
+      const neonModels =
+        boss?.info.id === NEON_ID ? await DjNeonView.load() : null;
+      if (neonModels) {
+        for (const url of neonSounds()) {
+          void this.audio.buffer(url);
+        }
+      }
       const harvestModels =
         boss?.info.id === MOISSONNEUSE_ID
           ? await MoissonneuseView.load()
@@ -9735,6 +9779,7 @@ export class HubService implements HubDebugHost {
         (boss?.info.id === COLOSSE_ID && !colosseModels) ||
         (boss?.info.id === TITAN_ID && !titanModels) ||
         (boss?.info.id === CAPITAINE_ID && !capitaineModel) ||
+        (boss?.info.id === NEON_ID && !neonModels) ||
         (boss?.info.id === MOISSONNEUSE_ID && !harvestModels)
       ) {
         return false;
@@ -9751,6 +9796,10 @@ export class HubService implements HubDebugHost {
       // (the eagle's rocks: the island's own, or put up for the debug's arena)
       if (boss?.info.id === "aigle" && !boss.arena.aerie && this.farScene) {
         this.raiseAerie(boss.arena, this.scene, this.farScene);
+      }
+      // (la scène de DJ Néon, tendue au-dessus du toit le temps du combat)
+      if (boss?.info.id === NEON_ID) {
+        this.kartClimb.crags.set(NEON_ID, [stageCrag(boss.arena)]);
       }
       let opponents: Racer[];
       let online: HubOnlineRace | null = null;
@@ -10191,6 +10240,8 @@ export class HubService implements HubDebugHost {
             capitaineModel,
             (x, y) => island.heightAt(x, y)
           );
+        } else if (race.foe instanceof DjNeon && neonModels) {
+          this.neonView = new DjNeonView(scene, race.foe, neonModels);
         } else if (race.foe instanceof Moissonneuse && harvestModels) {
           this.harvestView = new MoissonneuseView(
             scene,
@@ -10232,7 +10283,11 @@ export class HubService implements HubDebugHost {
           : new HubDome(
               scene,
               course.dome,
-              (x, y) => island.heightAt(x, y),
+              // (sur la scène de DJ Néon, pas sur le toit dessous)
+              (x, y) =>
+                this.neonView
+                  ? (this.terrain?.heightAt(x, y) ?? 0)
+                  : island.heightAt(x, y),
               now,
               pit ? DOME_PIT_LOOK : DOME_LOOK,
               island.info.halls ?? []
@@ -10631,6 +10686,13 @@ export class HubService implements HubDebugHost {
     this.titanView = null;
     this.capitaineView?.dispose();
     this.capitaineView = null;
+    if (this.neonView) {
+      this.neonView.dispose();
+      this.neonView = null;
+      this.kartClimb.crags.set(NEON_ID, []);
+    }
+    this.neonMusic?.stop();
+    this.neonMusic = null;
     this.harvestView?.dispose();
     this.harvestView = null;
     const player = this.player;
@@ -10925,6 +10987,8 @@ export class HubService implements HubDebugHost {
             this.titanMoves(this.race.foe, events as TitanEvents);
           } else if (this.race.foe instanceof Capitaine) {
             this.captainMoves(this.race.foe, events as CapitaineEvents, now);
+          } else if (this.race.foe instanceof DjNeon) {
+            this.neonMoves(this.race.foe, events as NeonEvents, now);
           } else if (this.race.foe instanceof Moissonneuse) {
             this.harvestMoves(this.race.foe, events as MoissonneuseEvents);
           }
@@ -11117,6 +11181,42 @@ export class HubService implements HubDebugHost {
         : 1;
       this.playGame(id, (volume ?? 1) * far, rate, delay);
     }
+  }
+
+  /** DJ Néon : ses éclats ; ses bruits (dj-neon-sounds.ts) */
+  private neonMoves(foe: DjNeon, events: NeonEvents, now: number) {
+    this.neonView?.moved(events, now);
+    const player = this.player;
+    if (this.silent || !player) {
+      return;
+    }
+    for (const { id, volume, rate, delay, at } of neonShots(events, foe)) {
+      const dx = foe.arena.x + (at?.x ?? 0) - player.x;
+      const dy = foe.arena.y + (at?.y ?? 0) - player.y;
+      const far = at ? Math.max(0.45, itemVolume(dx, dy)) : 1;
+      this.playGame(id, (volume ?? 1) * far, rate, delay);
+    }
+  }
+
+  /** Sa musique, sur l'horloge du combat (neon-music.ts) ; elle retombe à la fin */
+  private renderNeon(race: HubRace, now: number) {
+    const foe = race instanceof HubBossFight ? race.foe : null;
+    if (!(foe instanceof DjNeon)) {
+      return;
+    }
+    this.neonView?.render(now, this.player);
+    if ((race as HubBossFight).outcome) {
+      this.neonMusic?.stop();
+      return;
+    }
+    if (this.paused || this.silent || !NEON_TUNE.chosen) {
+      return;
+    }
+    if (!this.neonMusic) {
+      const output = this.audio.musicOutput();
+      this.neonMusic = output && new NeonMusic(output.ctx, output.out);
+    }
+    this.neonMusic?.tick(foe, now);
   }
 
   /** The slime's last blows and absorbed objects already heard (its clock) */
@@ -11707,6 +11807,7 @@ export class HubService implements HubDebugHost {
     this.colosseView?.render(now, this.camera?.position ?? null, this.player);
     this.titanView?.render(now, this.camera?.position ?? null, this.player);
     this.capitaineView?.render(now, this.camera?.position ?? null);
+    this.renderNeon(race, now);
     this.harvestView?.render(now, this.camera?.position ?? null);
     const player = this.player;
     // (au fond : aucun mur de l'île, les karts penchés par leur nage)

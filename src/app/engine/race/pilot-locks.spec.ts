@@ -20,15 +20,20 @@ describe("les pilotes à gagner", () => {
   beforeEach(() => localStorage.removeItem(BOSSES_STORAGE_KEY));
   afterEach(() => localStorage.removeItem(BOSSES_STORAGE_KEY));
 
-  it("ouvre le Capitaine une fois battu, jamais avant", () => {
+  it("ouvre le Capitaine, puis DJ Néon, une fois battus, jamais avant", () => {
     expect(pilotOpen("loki")).toBe(true);
     expect(pilotOpen("capitaine-fantome")).toBe(false);
-    expect(openPilots(data.drivers)).toHaveLength(data.drivers.length - 1);
+    expect(openPilots(data.drivers)).toHaveLength(data.drivers.length - 2);
     localStorage.setItem(
       BOSSES_STORAGE_KEY,
       JSON.stringify({ beaten: ["capitaine"] })
     );
     expect(pilotOpen("capitaine-fantome")).toBe(true);
+    expect(pilotOpen("dj-neon")).toBe(false);
+    localStorage.setItem(
+      BOSSES_STORAGE_KEY,
+      JSON.stringify({ beaten: ["capitaine", "dj-neon"] })
+    );
     expect(openPilots(data.drivers)).toHaveLength(data.drivers.length);
   });
 

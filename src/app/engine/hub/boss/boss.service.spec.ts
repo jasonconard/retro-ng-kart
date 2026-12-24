@@ -275,11 +275,10 @@ describe("BossService", () => {
     expect(progress.isUnlocked("boss:moissonneuse")).toBe(false);
     const reward = bosses.defeated("moissonneuse", 130_000);
     expect(reward).toEqual(
-      expect.objectContaining({ first: true, coins: 600, vehicle: "Tracteur" })
+      expect.objectContaining({ first: true, coins: 600 })
     );
     TestBed.tick();
     expect(progress.isUnlocked("boss:moissonneuse")).toBe(true);
-    expect(bosses.defeated("colosse", 100_000)?.vehicle).toBeUndefined();
     TestBed.inject(NoticeService).clear();
   });
 

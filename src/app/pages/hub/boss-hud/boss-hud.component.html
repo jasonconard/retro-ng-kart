@@ -74,6 +74,7 @@
       [class.sea]="boss().id === 'kraken'"
       [class.field]="boss().id === 'moissonneuse'"
       [class.shore]="boss().id === 'capitaine'"
+      [class.stage]="boss().id === 'dj-neon'"
       [class.summit]="boss().id === 'aigle' || boss().id === 'colosse'"
       [class.glade]="boss().id === 'roi-champignon'"
       [class.crater]="boss().id === 'titan-lave'"
@@ -307,11 +308,11 @@
               <span class="reward-value">{{ pilot.name }}</span>
             </div>
           }
-          @if (won.vehicle; as vehicle) {
+          @if (vehicle(); as bike) {
             <div class="reward accessory">
-              <span class="badge"><app-icon name="tractor" /></span>
+              <span class="badge"><app-icon [name]="bike.icon" /></span>
               <span class="reward-kind">{{ "hud.boss.vehicle" | t }}</span>
-              <span class="reward-value">{{ vehicle }}</span>
+              <span class="reward-value">{{ bike.name }}</span>
             </div>
           }
           @if (won.ability) {

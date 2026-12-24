@@ -155,6 +155,25 @@ describe("BossHudComponent: the hearts' arc", () => {
     );
   });
 
+  it("la moto gagnée avec DJ Néon ; aucun véhicule avec un autre", () => {
+    fixture.componentRef.setInput("reward", {
+      first: true,
+      coins: 600,
+      accessory: null,
+      success: "Coupure de son",
+      record: false,
+    });
+    const text = () =>
+      (fixture.nativeElement as HTMLElement).querySelector(".rewards")
+        ?.textContent;
+    show(fightHud({ id: "dj-neon", outcome: "won", won: true }));
+    expect(text()).toContain("Moto néon");
+    show(fightHud({ id: "moissonneuse", outcome: "won", won: true }));
+    expect(text()).toContain("Tracteur");
+    show(fightHud({ id: "capitaine", outcome: "won", won: true }));
+    expect(text()).not.toContain("NOUVEAU VÉHICULE");
+  });
+
   it("hides the hearts on the card, the victory and the defeat", () => {
     show(fightHud({}, 3), true);
     expect(hearts()).toEqual([]);
