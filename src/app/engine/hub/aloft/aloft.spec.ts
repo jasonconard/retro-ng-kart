@@ -6,8 +6,10 @@ import { PlaceGrid } from "../carnet/carnet-detect";
 import {
   DRAFTS_SHOWN,
   DraftView,
+  RIBBONS,
   RIBBON_TALL,
 } from "../progression/draft-view";
+import { AloftView } from "./aloft-view";
 import { SKY_ISLETS, UPDRAFTS } from "../progression/glide-places";
 import { draftTip } from "../progression/glider";
 import { ALOFT_FOLK } from "./aloft-folk";
@@ -133,10 +135,10 @@ describe("les courants d'air, dessinés", () => {
     return { scene, drafts: new DraftView(scene, 90_000, drafts) };
   };
 
-  it("un seul matériau transparent, quatre dessins, jamais plus", () => {
+  it("un seul matériau transparent, deux dessins, jamais plus", () => {
     const { scene, drafts } = view();
     const count = scene.children.length;
-    expect(count).toBe(4);
+    expect(count).toBe(2);
     for (const [x, y] of [
       [25_440, 19_900],
       [6650, 13_150],
@@ -151,26 +153,62 @@ describe("les courants d'air, dessinés", () => {
     ).toBe(1);
   });
 
-  it("lisible : un ruban fait plus de 8 px d'écran à 550 px, de deux teintes", () => {
-    // (un écran de 1000 px de haut, l'angle de la caméra du hub : 100°)
-    const scale = 500 / Math.tan((50 * Math.PI) / 180) / 550;
-    expect(RIBBON_TALL * (1 + 550 / 700) * scale).toBeGreaterThan(8);
+  it("discrets : une colonne presque transparente, cinq filets d'air", () => {
     const { scene } = view();
-    const ribbons = scene.getObjectByName("updraft") as never as {
-      instanceColor: { getX(k: number): number };
+    const most = (name: string) => {
+      const { geometry } = scene.getObjectByName(name) as Mesh;
+      const tint = geometry.getAttribute("color");
+      return Math.max(
+        ...Array.from({ length: tint.count }, (_, k) => tint.getW(k))
+      );
     };
-    expect(ribbons.instanceColor.getX(0)).toBe(1);
-    expect(ribbons.instanceColor.getX(1)).toBeLessThan(0.3);
+    expect(most("updraft-veil")).toBeLessThan(0.15);
+    expect(most("updraft")).toBeLessThanOrEqual(0.5);
+    expect(RIBBONS).toBeLessThanOrEqual(5);
+    // (un filet se lit encore à 550 px : 4 px d'un écran de 1000 px de haut)
+    const scale = 500 / Math.tan((50 * Math.PI) / 180) / 550;
+    expect(RIBBON_TALL * (1 + 550 / 700) * scale).toBeGreaterThan(4);
+  });
+
+  it("un ventilateur sous chacun, ses pales arrêtées tant qu'il dort", () => {
+    const [scene, far] = [new Scene(), new Scene()];
+    const awake = UPDRAFTS.filter((one) => !one.needs);
+    const sky = new AloftView(
+      scene,
+      far,
+      3000,
+      awake,
+      () => false,
+      () => 50
+    );
+    for (const draft of UPDRAFTS) {
+      const fan = scene.getObjectByName(`sky-fan-${draft.id}`) as Mesh;
+      expect([fan.position.x, fan.position.y]).toEqual([draft.x, -draft.y]);
+      sky.render(0.5, 0, draft.x, draft.y, true);
+      expect(fan.visible).toBe(true);
+      expect(fan.children[0].rotation.z > 0, draft.id).toBe(!draft.needs);
+      expect(fan.geometry.getAttribute("position").count / 3).toBeLessThan(500);
+    }
+    sky.render(0.5, 0, 0, 0, true);
+    expect(scene.getObjectByName("sky-fan-gres-gorge")!.visible).toBe(false);
+    // (le sol n'est chargé que de près : reposés en arrivant ; ceux des îles, non)
+    sky.render(1, 0, 25_660, 20_400, true);
+    const high = (id: string) =>
+      scene.getObjectByName(`sky-fan-${id}`)!.position.z;
+    expect(high("gres-gorge")).toBe(50);
+    expect(high("vers-gres-temple")).toBe(skyIslet("gres-cerisier").top - 1);
+    sky.dispose();
+    expect(scene.children).toHaveLength(0);
   });
 
   it("les trois plus proches, un panache au-dessus de chacun", () => {
     const { drafts } = view();
     drafts.render(0.1, 25_440, 19_900);
     expect(drafts.near).toBe(true);
-    const matrix = drafts.meshes[1].instanceMatrix;
+    const matrix = drafts.meshes[0].instanceMatrix;
     const feet = Array.from(
       { length: DRAFTS_SHOWN },
-      (_, k) => matrix.array[k * 16 + 12]
+      (_, k) => matrix.array[k * 32 + 12]
     );
     const near = [...UPDRAFTS]
       .sort(

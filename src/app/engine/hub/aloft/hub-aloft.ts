@@ -49,6 +49,7 @@ export interface AloftHost {
 
 export type AloftWord =
   | "hud.sky.locked"
+  | "hud.sky.hover"
   | "hud.sky.lost"
   | "hud.sky.time"
   | "hud.sky.record"
@@ -76,6 +77,7 @@ export class HubAloft {
   private held = 0;
   private quiet = 0;
   private ticks = 0;
+  private hovered = false;
 
   constructor(private readonly host: AloftHost) {
     this.blow();
@@ -267,6 +269,14 @@ export class HubAloft {
       passed: Math.min(DESCENT_COUNT, this.race.next - 1),
       missed: this.race.missed,
     });
+  }
+
+  /** Immobile en haut d'un courant : la première fois, on lui dit comment repartir */
+  hover() {
+    if (!this.hovered) {
+      this.hovered = true;
+      this.host.say("hud.sky.hover");
+    }
   }
 
   /** Au pied d'un courant, sans planeur, il insiste : on lui dit ce qui manque */

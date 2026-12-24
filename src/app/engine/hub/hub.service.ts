@@ -417,7 +417,7 @@ import {
   deepSeenFromIsland,
   deepZoneName,
 } from "./deep/deep-layout";
-import { Glider, glideLevel, glideRoll, glideTop } from "./progression/glider";
+import { Glider, glideRoll, glideTop } from "./progression/glider";
 import { HubAloft } from "./aloft/hub-aloft";
 import { AloftService } from "./aloft/aloft.service";
 import { aloftWall } from "./aloft/aloft-places";
@@ -4383,12 +4383,14 @@ export class HubService implements HubDebugHost {
         !!actions?.[MoveAction.brake_turn],
       may: this.mayGlide(),
       ground: this.terrain?.heightAt(player.x, player.y) ?? 0,
-      turn:
-        (actions?.[MoveAction.turn_left] ? 1 : 0) -
-        (actions?.[MoveAction.turn_right] ? 1 : 0),
+      gas: !!actions?.[MoveAction.go_forward],
+      through: !!this.race || this.aloft.race.running,
     });
     if (event) {
       this.playGame(GLIDE_SOUNDS[event]);
+    }
+    if (this.glider.hovering) {
+      this.aloft.hover();
     }
     if (this.terrain) {
       this.terrain.gliding = !this.race && player.glideVz !== null;
@@ -4398,13 +4400,13 @@ export class HubService implements HubDebugHost {
     }
     // (the jump held, the wheel turned: a drift on the ground, never in the air)
     this.racerService.cancelDrift(player);
-    player.accelerationLevel = glideLevel(
+    player.accelerationLevel = this.glider.level(
       player.accelerationLevel,
       this.drivers.getCarMaxSpeed(player),
       // (in a race: its class's own pace, as the others)
       this.race ? Difficulty.cc100 : player.difficulty
     );
-    // (an updraft taken at its foot holds it softly: progression/glider.ts)
+    // (an updraft carrying it brings it back to its middle: progression/glider.ts)
     const x = player.x + this.glider.pull.x;
     const y = player.y + this.glider.pull.y;
     if (!this.racerService.blocked(player, x, y)) {

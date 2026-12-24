@@ -433,6 +433,7 @@ export const EN_HUD: Record<keyof typeof FR_HUD, string> = {
   "hud.deep.round.bronze": "Pearl round: bronze ({time} s)",
   "hud.sky.eyebrow": "Up in the sky",
   "hud.sky.locked": "You would need a glider to ride this updraft",
+  "hud.sky.hover": "Turn, then accelerate",
   "hud.sky.lost": "Descent given up: try it again from the temple",
   "hud.sky.column":
     "The Dragon's Column is blowing, to the south: straight up to the temple",

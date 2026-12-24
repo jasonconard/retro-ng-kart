@@ -987,3 +987,76 @@ export function startSock(way: number, far: boolean): BufferGeometry {
     }
   });
 }
+
+/** Le ventilateur au pied d'un courant : son rayon (px) */
+export const FAN_RADIUS = 28;
+const STEEL = "#8d9aa3";
+const STEEL_DARK = "#4d5860";
+const STEEL_PALE = "#c3ced4";
+
+/**
+ * Son socle, presque plat (un kart n'a que quelques px de haut : il roule dessus) : une
+ * couronne, sa grille, son fond sombre, quatre bornes qui le montrent de loin. `deep` :
+ * jusqu'où il s'enfonce. `arm` : au bord d'une île du ciel, tourné (radians, monde) vers
+ * elle : deux poutres le tiennent, son moteur pend dessous
+ */
+export function fanModel(deep: number, arm: number | null): BufferGeometry {
+  return built(23, (b) => {
+    const sides = 20;
+    const r = FAN_RADIUS;
+    const [rim, lip] = [r - 3.4, 0.9];
+    for (let k = 0; k < sides; k++) {
+      const [p, q] = [k, k + 1].map((one) => (one / sides) * Math.PI * 2);
+      const quad = (
+        r0: number,
+        z0: number,
+        r1: number,
+        z1: number,
+        c: string
+      ) => {
+        b.tri(turned(r0, p, z0), turned(r0, q, z0), turned(r1, q, z1), c);
+        b.tri(turned(r0, p, z0), turned(r1, q, z1), turned(r1, p, z1), c);
+      };
+      quad(r + 1.5, -deep, r + 1.5, 0, k % 2 ? STEEL : STEEL_DARK);
+      quad(r + 1.5, 0, r, lip, k % 2 ? STEEL : STEEL_PALE);
+      quad(r, lip, rim, lip, k % 4 < 2 ? GOLD : STEEL_DARK);
+      quad(rim, lip, rim, 0.1, STEEL_DARK);
+      b.tri([0, 0, 0.1], turned(rim, p, 0.1), turned(rim, q, 0.1), "#2c343a");
+    }
+    for (let k = 0; k < 3; k++) {
+      b.box([0, 0, 0.7], rim * 2, 0.7, 0.2, (k * Math.PI) / 3, STEEL_PALE);
+    }
+    b.prism([0, 0, 0.1], [0, 0, 1], 3.6, 2.8, 10, STEEL, GOLD);
+    for (let k = 0; k < 4; k++) {
+      const a = ((k + 0.5) * Math.PI) / 2;
+      const [x, y] = turned(r + 3, a);
+      b.prism([x, y, -deep], [x, y, 5], 1, 0.9, 6, STEEL_DARK);
+      b.prism([x, y, 5], [x, y, 7.4], 1.3, 0.8, 6, GOLD);
+    }
+    if (arm !== null) {
+      b.prism([0, 0, -deep - 9], [0, 0, -deep], 5, r * 0.8, 10, STEEL_DARK);
+      for (const side of [-1, 1]) {
+        const [x, y] = turned(r + 18, arm);
+        const [u, v] = turned(side * 11, arm + Math.PI / 2);
+        b.box([x + u, y + v, -5], 44, 3.4, 3.4, arm, STEEL_DARK);
+      }
+    }
+  });
+}
+
+/** Ses cinq pales, sous la grille (elles tournent) */
+export function fanBlades(): BufferGeometry {
+  return built(24, (b) => {
+    for (let k = 0; k < 5; k++) {
+      const a = (k / 5) * Math.PI * 2;
+      const color = k % 2 ? "#e9eef0" : "#d3dce0";
+      const [p, q] = [turned(3, a, 0.6), turned(3, a + 0.5, 0.25)];
+      const [s, t] = [
+        turned(23.4, a + 0.12, 0.6),
+        turned(23.4, a + 0.72, 0.25),
+      ];
+      b.tri(p, s, t, color, true);
+      b.tri(p, t, q, color, true);
+    }
+  });
+}

@@ -12,33 +12,28 @@ import { HUB_LIGHT } from "../hub-light";
 import { type Updraft, draftTip } from "./glider";
 
 /**
- * Les COURANTS D'AIR, dessinés : pour chacun des plus proches, une colonne douce rayée en
- * vis (on la voit de loin, et tout autour de soi dedans), des rubans blancs et turquoise
- * qui montent en tournant, des feuilles et des pétales emportés, une couronne de chevrons
- * au sol à son pied, un panache au-dessus de là où il porte (Updraft.beacon : plus haut
- * que le relief qui le cacherait).
+ * Les COURANTS D'AIR, dessinés discrètement : pour chacun des plus proches, une colonne
+ * pâle et immobile qui s'efface vers le haut, prolongée d'un panache fin là où le relief
+ * la cacherait (Updraft.beacon), et quelques filets d'air qui montent. Le ventilateur à
+ * leur pied : aloft/aloft-view.ts.
  *
- * Quatre maillages instanciés, un seul matériau transparent (sa transparence fine est
- * dans la couleur des sommets, rgba) : quatre dessins au plus, tous compilés avec la
- * scène. Une colonne cachée est une instance réduite à un point.
+ * Deux maillages instanciés, un seul matériau transparent (sa transparence fine est dans
+ * la couleur des sommets, rgba), compilés avec la scène. Une colonne cachée est une
+ * instance réduite à un point.
  */
 
 /** Autant de courants dessinés à la fois, vus d'aussi loin (px) */
 export const DRAFTS_SHOWN = 3;
 export const DRAFT_SEEN = 3400;
 const FADE = 500;
-/** Par courant : ses rubans, ses feuilles */
-const RIBBONS = 22;
-const LEAVES = 16;
-/** Leur montée (px par s), leur tour (rad par s) ; celui de la colonne */
-const CLIMB = 58;
-const TURN = 0.9;
-const VEIL_TURN = 0.35;
-/** Un ruban : sa hauteur (px) ; plus haut de loin, pour rester lisible */
-export const RIBBON_TALL = 15;
-const LEAF_SIZE = 3.4;
+/** Par courant : ses filets d'air ; leur montée (px par s), leur tour (rad par s) */
+export const RIBBONS = 5;
+const CLIMB = 70;
+const TURN = 0.35;
+/** Un filet : sa hauteur (px) ; plus haut de loin, pour rester lisible */
+export const RIBBON_TALL = 9;
 /** Le panache : sa largeur en haut (part du rayon) */
-const PLUME_WIDE = 0.34;
+const PLUME_WIDE = 0.3;
 /** La nuit : un peu moins blancs (jamais éteints : ils éclairent d'eux-mêmes) */
 const NIGHT_LIGHT = 0.72;
 /** Tout près (px), les courants s'allègent jusque-là : la vue reste libre ; pleins au loin */
@@ -46,9 +41,7 @@ const CLOSE = [110, 520] as const;
 const CLOSE_SHARE = 0.42;
 
 const WHITE = "#ffffff";
-const SKY = "#2fc4ee";
-const DEEP = "#1488c8";
-const LEAF_TINTS = ["#7fd14a", "#ffd23f", "#ff8fb8", "#4fbf5a", "#ffffff"];
+const SKY = "#a9e4f7";
 
 type Rgba = readonly [Color, number];
 type Spot = readonly [number, number, number];
@@ -97,7 +90,7 @@ function ribbon(): BufferGeometry {
     const body = Math.sin(t * Math.PI);
     return [
       [Math.sin(a), Math.cos(a), side * 0.5 * body + (t - 0.5) * 0.9],
-      [white, 0.12 + 0.78 * body],
+      [white, 0.5 * body],
     ];
   };
   for (let k = 0; k < parts; k++) {
@@ -106,73 +99,28 @@ function ribbon(): BufferGeometry {
   return b.build();
 }
 
-/** La colonne (rayon 1, haute de 1), rayée en vis ; elle s'efface vers le haut */
+/** La colonne (rayon 1, haute de 1), unie ; elle s'efface vers le haut */
 function veil(): BufferGeometry {
   const b = new AirBuilder();
   const sides = 24;
-  const rows = 10;
-  const [pale, deep] = [new Color("#d9f7ff"), new Color(SKY)];
-  const at = (
-    side: number,
-    row: number,
-    band: boolean
-  ): readonly [Spot, Rgba] => {
-    const a = ((side + row * 0.9) / sides) * Math.PI * 2;
+  const rows = 4;
+  const sky = new Color(SKY);
+  const at = (side: number, row: number): readonly [Spot, Rgba] => {
+    const a = (side / sides) * Math.PI * 2;
     const z = row / rows;
-    const strong = 1 - z * z * 0.85;
     return [
       [Math.cos(a), Math.sin(a), z],
-      band ? [pale, 0.34 * strong] : [deep, 0.13 * strong],
+      [sky, 0.13 * (1 - z * 0.85)],
     ];
   };
   for (let side = 0; side < sides; side++) {
-    const band = side % 4 === 0;
     for (let row = 0; row < rows; row++) {
       b.quad(
-        at(side, row, band),
-        at(side + 1, row, band),
-        at(side, row + 1, band),
-        at(side + 1, row + 1, band)
+        at(side, row),
+        at(side + 1, row),
+        at(side, row + 1),
+        at(side + 1, row + 1)
       );
-    }
-  }
-  return b.build();
-}
-
-/** Son pied (rayon 1, hauteurs en px) : un cercle, douze chevrons debout qui montrent le haut */
-function foot(): BufferGeometry {
-  const b = new AirBuilder();
-  const [white, sky, deep] = [WHITE, SKY, DEEP].map((one) => new Color(one));
-  const sides = 36;
-  const ring = (k: number, r: number, z: number): Spot => {
-    const a = (k / sides) * Math.PI * 2;
-    return [Math.cos(a) * r, Math.sin(a) * r, z];
-  };
-  for (let k = 0; k < sides; k++) {
-    // (un muret de lumière : il se voit même sur un sol en pente)
-    b.quad(
-      [ring(k, 1, -14), [deep, 0.85]],
-      [ring(k + 1, 1, -14), [deep, 0.85]],
-      [ring(k, 1, 16), [sky, 0]],
-      [ring(k + 1, 1, 16), [sky, 0]]
-    );
-  }
-  const signs = 12;
-  for (let k = 0; k < signs; k++) {
-    const at = (side: number, z: number): Spot =>
-      ring(((k + 0.5) * sides) / signs + side, 0.97, z);
-    for (const [z, alpha] of [
-      [8, 0.95],
-      [19, 0.6],
-    ]) {
-      for (const side of [-1, 1]) {
-        b.quad(
-          [at(side, z), [white, alpha]],
-          [at(side, z + 7), [white, alpha]],
-          [at(0, z + 9), [white, alpha]],
-          [at(0, z + 16), [white, alpha]]
-        );
-      }
     }
   }
   return b.build();
@@ -243,9 +191,7 @@ export class DraftView {
   readonly air = airMaterial();
   readonly meshes: readonly InstancedMesh[];
   private readonly veils: InstancedMesh;
-  private readonly feet: InstancedMesh;
   private readonly ribbons: InstancedMesh;
-  private readonly leaves: InstancedMesh;
   private readonly spot = new Object3D();
   /** Les plus proches, du plus près au plus loin, et leur distance */
   private readonly nearest: (Updraft | null)[] =
@@ -261,19 +207,8 @@ export class DraftView {
     this.seen = Math.min(DRAFT_SEEN, reach);
     const { air } = this;
     this.veils = airMesh(veil(), air, DRAFTS_SHOWN * 2, "updraft-veil");
-    this.feet = airMesh(foot(), air, DRAFTS_SHOWN, "updraft-foot");
     this.ribbons = airMesh(ribbon(), air, DRAFTS_SHOWN * RIBBONS, "updraft");
-    this.leaves = airMesh(leaf(), air, DRAFTS_SHOWN * LEAVES, "updraft-leaf");
-    const tint = new Color();
-    for (let k = 0; k < this.ribbons.count; k++) {
-      // (blanc sur le sombre, turquoise sur le clair : l'un des deux se lit toujours)
-      tint.set([WHITE, SKY, WHITE, DEEP][k % 4]);
-      this.ribbons.setColorAt(k, tint);
-    }
-    for (let k = 0; k < this.leaves.count; k++) {
-      this.leaves.setColorAt(k, tint.set(LEAF_TINTS[k % LEAF_TINTS.length]));
-    }
-    this.meshes = [this.veils, this.feet, this.ribbons, this.leaves];
+    this.meshes = [this.veils, this.ribbons];
     this.meshes.forEach((mesh, k) => (mesh.renderOrder = k));
     parent.add(...this.meshes);
   }
@@ -346,8 +281,7 @@ export class DraftView {
     const base = draft?.base ?? 0;
     const tall = draft ? draft.top - base : 0;
     const tip = draft ? draftTip(draft) : 0;
-    const turn = this.time * VEIL_TURN;
-    this.put(this.veils, n * 2, x, y, base - 8, turn, wide, (tall + 8) * show);
+    this.put(this.veils, n * 2, x, y, base, 0, wide, tall * show);
     // (le panache : de plus bas que le sommet, plus étroit)
     const from = base + tall * 0.7;
     this.put(
@@ -356,12 +290,10 @@ export class DraftView {
       x,
       y,
       from,
-      -turn * 1.6,
-      wide * PLUME_WIDE,
+      0,
+      draft?.beacon ? wide * PLUME_WIDE : 0,
       (tip - from) * show
     );
-    const beat = 1 + 0.03 * Math.sin(this.time * 3);
-    this.put(this.feet, n, x, y, base, turn, wide * beat, show);
     const far = 1 + Math.min(1.6, gap / 700);
     for (let k = 0; k < RIBBONS; k++) {
       const own = (k * 0.618_034 + n * 0.21) % 1;
@@ -379,22 +311,6 @@ export class DraftView {
         this.widthAt(draft, z) * show * (0.4 + 0.6 * ((k * 0.754_878) % 1)),
         RIBBON_TALL * far * thin * show
       );
-    }
-    for (let k = 0; k < LEAVES; k++) {
-      const own = (k * 0.618_034 + n * 0.37) % 1;
-      const rise =
-        (own + (this.time * CLIMB * (0.6 + own * 0.5)) / (tip - base || 1)) % 1;
-      const z = base + rise * (tip - base);
-      const a = own * 60 + this.time * 1.3;
-      const r = this.widthAt(draft, z) * (0.25 + 0.65 * ((k * 0.569_84) % 1));
-      const { spot } = this;
-      spot.position.set(x + Math.cos(a) * r, y + Math.sin(a) * r, z);
-      spot.rotation.set(this.time * 2 + k, this.time * 1.4 + k * 2, a);
-      const size =
-        LEAF_SIZE * far * show * Math.min(1, rise * 12, (1 - rise) * 6);
-      spot.scale.setScalar(Math.max(1e-4, size));
-      spot.updateMatrix();
-      this.leaves.setMatrixAt(n * LEAVES + k, spot.matrix);
     }
   }
 

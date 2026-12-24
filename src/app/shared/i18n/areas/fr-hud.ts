@@ -439,6 +439,7 @@ export const FR_HUD = {
   "hud.deep.round.bronze": "Ronde des perles : bronze ({time} s)",
   "hud.sky.eyebrow": "Dans le ciel",
   "hud.sky.locked": "Il faudrait un planeur pour monter dans ce courant",
+  "hud.sky.hover": "Tourne, puis accélère",
   "hud.sky.lost": "Descente abandonnée : elle se retente depuis le temple",
   "hud.sky.column":
     "La Colonne du Dragon souffle, au sud : elle monte droit au temple",

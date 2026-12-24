@@ -5,23 +5,13 @@ import { gridRacer } from "../../../race/starting-grid";
 import type { DriverService } from "../../../services/driver.service";
 import type { RacerService } from "../../../services/racer.service";
 import type { TunnelTerrain } from "../../hub-tunnels";
-import {
-  Glider,
-  type SkyIslet,
-  type Updraft,
-  glideLevel,
-} from "../../progression/glider";
+import { Glider, type SkyIslet, type Updraft } from "../../progression/glider";
 
 /** Le cap (degrés : 0 sud, 90 est) d'un point à un autre */
 export const wayTo = (
   from: { x: number; y: number },
   to: { x: number; y: number }
 ) => ((Math.atan2(to.x - from.x, to.y - from.y) * 180) / Math.PI + 360) % 360;
-
-const STEER: Partial<Record<RotateDirection, number>> = {
-  [RotateDirection.left]: 1,
-  [RotateDirection.right]: -1,
-};
 
 /**
  * Un joueur moyen sous sa voile, pour les tests : la vraie conduite (RacerService), la
@@ -36,6 +26,8 @@ export class SkyPilot {
   error = 0;
   slow = 12;
   may = true;
+  /** Pendant la Descente du Dragon */
+  through = false;
   /** Sa cylindrée (celle du menu pause) */
   difficulty = Difficulty.cc100;
   private turn = RotateDirection.front;
@@ -98,7 +90,8 @@ export class SkyPilot {
       dive: o.dive ?? false,
       may: this.may,
       ground: terrain.heightAt(racer.x, racer.y),
-      turn: STEER[this.turn] ?? 0,
+      gas: o.gas ?? false,
+      through: this.through,
     });
     const { pull } = this.glider;
     if (!service.blocked(racer, racer.x + pull.x, racer.y + pull.y)) {
@@ -107,7 +100,7 @@ export class SkyPilot {
     }
     terrain.gliding = racer.glideVz !== null;
     if (racer.glideVz !== null) {
-      racer.accelerationLevel = glideLevel(
+      racer.accelerationLevel = this.glider.level(
         racer.accelerationLevel,
         this.drivers.getCarMaxSpeed(racer),
         racer.difficulty
@@ -116,22 +109,24 @@ export class SkyPilot {
     service.updateHeight(racer);
   }
 
-  /** Debout au pied d'un courant : il monte en tournant, jusqu'à `high` ; vrai : arrivé */
+  /** Debout au pied d'un courant : la touche gardée, il le monte à `high` ; vrai : arrivé */
   climb(draft: Updraft, high: number, most = 2400): boolean {
     for (let k = 0; k < most; k++) {
       const { racer } = this;
       if (racer.h >= high) {
         return true;
       }
-      // (vers un point à mi-rayon, qui tourne devant lui)
-      const a = Math.atan2(racer.y - draft.y, racer.x - draft.x) + 1.1;
-      const aim = {
-        x: draft.x + Math.cos(a) * draft.radius * 0.55,
-        y: draft.y + Math.sin(a) * draft.radius * 0.55,
-      };
-      this.step({ way: wayTo(racer, aim), held: true });
+      // (pas encore pris : il va vers son milieu)
+      this.step({ way: wayTo(racer, draft), held: true });
     }
     return false;
+  }
+
+  /** Tourné vers ce point, à peu près */
+  faces(to: { x: number; y: number }): boolean {
+    const { racer } = this;
+    const off = ((wayTo(racer, to) - racer.rotation + 540) % 360) - 180;
+    return Math.abs(off) < 15;
   }
 
   /** Il plane vers une île et s'y pose ; vrai : posé dessus */
@@ -149,6 +144,8 @@ export class SkyPilot {
       const held = !(away < islet.radius - 10 && over < 25);
       this.step({
         way: wayTo(racer, islet),
+        // (immobile en haut du courant : tourné vers l'île, il accélère)
+        gas: this.glider.hovering && this.faces(islet),
         held,
         dive,
       });

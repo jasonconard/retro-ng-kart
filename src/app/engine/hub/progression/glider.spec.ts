@@ -3,8 +3,7 @@ import {
   GLIDE_FALL,
   GLIDE_PACE,
   Glider,
-  HOLD_FREE,
-  HOLD_PUSH,
+  HOVER_WAIT,
   LIFT_FOOT,
   LIFT_HOLD,
   LIFT_SOFT,
@@ -41,7 +40,13 @@ function tick(
   glider: Glider,
   racer: Racer,
   held = true,
-  o: { ground?: number; may?: boolean; dive?: boolean; turn?: number } = {}
+  o: {
+    ground?: number;
+    may?: boolean;
+    dive?: boolean;
+    gas?: boolean;
+    through?: boolean;
+  } = {}
 ) {
   const ground = o.ground ?? 0;
   const event = glider.tick(racer, {
@@ -49,7 +54,8 @@ function tick(
     dive: o.dive ?? false,
     may: o.may ?? true,
     ground,
-    turn: o.turn ?? 0,
+    gas: o.gas ?? false,
+    through: o.through,
   });
   if (racer.airborne) {
     racer.airTicks++;
@@ -162,72 +168,80 @@ describe("le planeur", () => {
     expect(racer.h).toBeGreaterThan(80);
   });
 
-  /** Pris au pied, tout droit vers l'est à `speed` ; `turn` : le volant, à partir de `from` */
-  function drift(
-    o: { speed?: number; h?: number; turn?: number; dive?: boolean } = {},
-    ticks = 300
+  /** Un joueur : la touche gardée ; `gas(k)` au tick k, l'allure du jeu */
+  function ride(
+    o: {
+      x?: number;
+      h?: number;
+      gas?: (k: number) => boolean;
+      dive?: (k: number) => boolean;
+      through?: boolean;
+      drafts?: Updraft[];
+    } = {},
+    ticks = 600
   ) {
-    const glider = new Glider([DRAFT]);
-    const racer = kart({ x: 0, h: o.h ?? 5, rotation: 90, angle: Math.PI / 2 });
-    const speed = o.speed ?? PACE * GLIDE_PACE;
-    racer.speed = speed;
-    let far = 0;
-    let out = -1;
+    const glider = new Glider(o.drafts ?? [DRAFT]);
+    const racer = kart({ x: o.x ?? 0, h: o.h ?? 5, angle: Math.PI / 2 });
+    let level = 100;
+    let [top, out, high] = [-1, -1, 0];
     for (let k = 0; k < ticks && out < 0; k++) {
-      racer.x += Math.sin(racer.angle) * speed;
-      racer.y += Math.cos(racer.angle) * speed;
-      // (près du bord, il braque vers la sortie : il lui tourne un peu le dos d'abord)
-      if (o.turn && k > 80) {
-        const nose = k < 110 ? 90 - 60 * o.turn : racer.rotation + 1.7 * o.turn;
-        racer.rotation = nose;
-        racer.angle = (nose * Math.PI) / 180;
-      }
+      racer.x += (level / 100) * PACE;
       tick(glider, racer, true, {
-        turn: k >= 110 ? (o.turn ?? 0) : 0,
-        dive: (o.dive ?? false) && k > 100,
+        gas: o.gas?.(k),
+        dive: o.dive?.(k),
+        through: o.through,
       });
+      level = glider.level(level, 100, 150);
       racer.x += glider.pull.x;
       racer.y += glider.pull.y;
-      far = Math.max(far, Math.hypot(racer.x, racer.y));
-      out = far > DRAFT.radius ? k : -1;
+      high = Math.max(high, racer.h);
+      top = top < 0 && racer.h > DRAFT.top - 8 ? k : top;
+      out = Math.hypot(racer.x, racer.y) > DRAFT.radius ? k : -1;
     }
-    return { racer, far, out };
+    return { racer, glider, level, top, out, high };
   }
 
-  it("pris à son pied, un courant retient qui file tout droit, jusqu'en haut", () => {
-    for (const speed of [0.6, PACE * GLIDE_PACE, PACE, 2.6]) {
-      const { racer, far, out } = drift({ speed }, 280);
+  it("pris au pied, il monte vite et tout droit, puis reste immobile en haut", () => {
+    for (const x of [-40, 0, 40]) {
+      const { racer, glider, level, top, out, high } = ride({ x });
+      // (200 px en moins de trois secondes ; plus de cinq auparavant)
+      expect(top).toBeGreaterThan(60);
+      expect(top).toBeLessThan(170);
+      expect(high).toBeLessThan(DRAFT.top + 6);
       expect(out).toBe(-1);
-      expect(far).toBeLessThan(DRAFT.radius * 0.95);
-      expect(racer.h).toBeGreaterThan(DRAFT.top * 0.7);
+      expect(glider.hovering).toBe(true);
+      expect(Math.abs(racer.vz)).toBeLessThan(0.01);
+      expect(Math.hypot(racer.x, racer.y)).toBeLessThan(3);
+      // (à peine plus que zéro : à l'arrêt complet, un kart ne tourne pas)
+      expect(level).toBeGreaterThan(0);
+      expect(level).toBeLessThan(1);
     }
-    // (près de son sommet, il le lâche : on repart droit devant)
-    const { racer, out } = drift({}, 900);
-    expect(out).toBeGreaterThan(200);
-    expect(racer.h).toBeGreaterThan(DRAFT.top - HOLD_FREE - 20);
   });
 
-  it("n'empêche pas de sortir : braquer dehors, piquer, ou n'y faire que passer", () => {
-    for (const turn of [1, -1]) {
-      const { out } = drift({ turn });
-      expect(out).toBeGreaterThan(110 + HOLD_PUSH);
-      expect(out).toBeLessThan(200);
-    }
-    expect(drift({ dive: true }).out).toBeLessThan(150);
-    // (entré à mi-hauteur : il le traverse comme avant)
-    expect(drift({ h: 100 }).out).toBeLessThan(80);
+  it("en haut, accélérer le fait repartir, et le courant ne le reprend pas", () => {
+    const { racer, out, level } = ride({ gas: (k) => k > 300 && k < 320 });
+    expect(out).toBeGreaterThan(320);
+    expect(out).toBeLessThan(420);
+    expect(racer.h).toBeGreaterThan(DRAFT.top - 12);
+    expect(level).toBeCloseTo(100 * GLIDE_PACE);
   });
 
-  it("ne pousse jamais vers le milieu : seulement ce qui l'emporte dehors", () => {
-    const glider = new Glider([DRAFT]);
-    const racer = kart({ x: 50, h: 5, rotation: 270, angle: -Math.PI / 2 });
-    racer.speed = 1;
-    tick(glider, racer);
-    expect(glider.pull).toEqual({ x: 0, y: 0 });
-    racer.angle = Math.PI / 2;
-    tick(glider, racer);
-    expect(glider.pull.x).toBeLessThan(-0.9);
-    expect(glider.pull.x).toBeGreaterThanOrEqual(-1);
+  it("accélérateur gardé depuis le sol : une pause en haut, puis il repart", () => {
+    const { top, out } = ride({ gas: () => true });
+    expect(out - top).toBeGreaterThan(HOVER_WAIT);
+    expect(out - top).toBeLessThan(HOVER_WAIT + 120);
+  });
+
+  it("le frein en fait sortir ; accélérer le traverse ; la Descente n'est jamais arrêtée", () => {
+    const dive = ride({ dive: (k) => k > 60 }, 200);
+    expect(dive.glider.hovering).toBe(false);
+    expect(dive.out).toBeGreaterThan(60);
+    expect(dive.racer.vz).toBeLessThan(-0.4);
+    const pass = { x: -50, h: 100 };
+    expect(ride({ ...pass, gas: () => true }).out).toBeGreaterThan(0);
+    expect(ride({ ...pass, through: true }).out).toBeGreaterThan(0);
+    // (sans accélérer, en balade : il le prend en chemin)
+    expect(ride(pass).glider.hovering).toBe(true);
   });
 
   it("la touche qui a servi à lâcher la paroi n'ouvre pas la voile", () => {

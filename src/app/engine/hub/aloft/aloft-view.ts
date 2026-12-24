@@ -8,15 +8,17 @@ import {
   MeshBasicMaterial,
   Object3D,
   type Scene,
+  Vector3,
 } from "three";
 import { litByHub } from "../hub-light";
 import { HubRings } from "../hub-rings";
 import { chestBox, chestLid } from "../islets/islet-models";
 import { DraftView, airMesh, leafGeometry } from "../progression/draft-view";
-import { SKY_ISLETS } from "../progression/glide-places";
+import { SKY_ISLETS, UPDRAFTS } from "../progression/glide-places";
 import type { SkyIslet, Updraft } from "../progression/glider";
 import { ALOFT_FOLK } from "./aloft-folk";
 import {
+  FAN_RADIUS,
   MILL_AXLE,
   NEST_BALLOONS,
   SPRING_FALL,
@@ -24,6 +26,8 @@ import {
   VANE_AT,
   aloftModel,
   balloonModel,
+  fanBlades,
+  fanModel,
   folkModel,
   millBlades,
   startSock,
@@ -42,6 +46,15 @@ import { DESCENT_RINGS } from "./aloft-race";
 /** Ce qui est petit ou qui bouge ne se dessine que d'ici là (px) */
 const DETAIL = 1500;
 const CHEST_SCALE = 0.62;
+/** Les pales des ventilateurs (rad par s) */
+const FAN_SPIN = 6;
+/** Leur pied s'enfonce d'autant dans le sol (px) : il est parfois en pente */
+const FAN_FOOT = 16;
+/** Ce qui tient au sol y est reposé tous les … (s), à cette distance (px) */
+const SEAT_EVERY = 0.5;
+const SEAT_NEAR = 900;
+/** Levé d'autant au plus sur un sol bosselé (px) : le kart roule toujours dessus */
+const SEAT_LIFT = 1.2;
 /** Les gouttes et les pétales */
 const MOTES = 40;
 /** Une île « en vue » pour ses gouttes ou ses pétales (px) */
@@ -64,6 +77,12 @@ export class AloftView {
   private readonly loose: Object3D[] = [];
   private readonly blades: Mesh;
   private readonly vane: Mesh;
+  private readonly fans: { draft: Updraft; body: Mesh; blades: Mesh }[] = [];
+  /** Posés sur le sol de l'île : à remettre à sa hauteur, elle ne se charge que de près */
+  private readonly seated: { mesh: Mesh; wide: number }[] = [];
+  private seatedAt = -Infinity;
+  private readonly normal = new Vector3();
+  private readonly upward = new Vector3(0, 0, 1);
   private readonly balloons: { mesh: Mesh; z: number }[] = [];
   private readonly motes: InstancedMesh;
   private readonly spring = skyIslet("gres-cascade");
@@ -76,11 +95,11 @@ export class AloftView {
     farScene: Scene,
     /** La caméra de près voit jusque-là (px) */
     private readonly reach: number,
-    drafts: readonly Updraft[],
+    private readonly blowing: readonly Updraft[],
     private readonly found: (id: string) => boolean,
-    groundAt: (x: number, y: number) => number
+    private readonly groundAt: (x: number, y: number) => number
   ) {
-    this.drafts = new DraftView(scene, reach, drafts);
+    this.drafts = new DraftView(scene, reach, blowing);
     this.rings = new HubRings(scene, DESCENT_RINGS);
     this.rock = litByHub(
       new MeshBasicMaterial({ vertexColors: true, side: DoubleSide })
@@ -147,8 +166,13 @@ export class AloftView {
     }
 
     // Une manche à air au pied de chaque courant qui part du sol, vers son île
-    for (const draft of drafts) {
-      this.addSock(scene, draft, groundAt);
+    for (const draft of blowing) {
+      this.addSock(scene, draft);
+    }
+
+    // (tous : celui qu'un trésor réveille dort, ses pales arrêtées)
+    for (const draft of UPDRAFTS) {
+      this.addFan(scene, draft);
     }
 
     this.motes = airMesh(leafGeometry(), this.drafts.air, MOTES, "aloft-motes");
@@ -179,6 +203,18 @@ export class AloftView {
       if (lid && detail.visible) {
         const open = this.found(islet.id) ? 1.9 : 0;
         lid.rotation.y += (open - lid.rotation.y) * (1 - Math.exp(-dt * 5));
+      }
+    }
+    if (time - this.seatedAt > SEAT_EVERY) {
+      this.seatedAt = time;
+      this.seat(cameraX, cameraY);
+    }
+    for (const { draft, body, blades } of this.fans) {
+      body.visible =
+        Math.hypot(cameraX - draft.x, cameraY - draft.y) <
+        Math.min(DETAIL, this.reach);
+      if (body.visible && this.blowing.includes(draft)) {
+        blades.rotation.z = time * FAN_SPIN;
       }
     }
     this.blades.rotation.x = time * 0.7;
@@ -251,11 +287,62 @@ export class AloftView {
     this.motes.instanceMatrix.needsUpdate = true;
   }
 
-  private addSock(
-    scene: Scene,
-    draft: Updraft,
-    groundAt: (x: number, y: number) => number
-  ) {
+  /** Ce qui tient au sol, proche : à sa hauteur, couché sur sa pente s'il est large */
+  private seat(cameraX: number, cameraY: number) {
+    for (const { mesh, wide } of this.seated) {
+      const { x } = mesh.position;
+      const y = -mesh.position.y;
+      if (Math.hypot(cameraX - x, cameraY - y) > SEAT_NEAR) {
+        continue;
+      }
+      let top = this.groundAt(x, y);
+      if (wide > 0) {
+        // (couché sur la pente, puis levé d'autant que le sol la dépasse)
+        const slope = (dx: number, dy: number) =>
+          (this.groundAt(x + dx, y + dy) - this.groundAt(x - dx, y - dy)) /
+          (2 * wide);
+        const [east, south] = [slope(wide, 0), slope(0, wide)];
+        const middle = top;
+        for (let k = 0; k < 24; k++) {
+          const a = (k / 12) * Math.PI * 2;
+          const r = k < 12 ? wide : wide / 2;
+          const [dx, dy] = [Math.cos(a) * r, Math.sin(a) * r];
+          const over = this.groundAt(x + dx, y + dy) - dx * east - dy * south;
+          top = Math.max(top, Math.min(over, middle + SEAT_LIFT));
+        }
+        this.normal.set(-east, south, 1).normalize();
+        mesh.quaternion.setFromUnitVectors(this.upward, this.normal);
+      }
+      mesh.position.z = top;
+    }
+  }
+
+  /** Le ventilateur d'un courant : au sol, ou accroché à l'île du ciel d'où il part */
+  private addFan(scene: Scene, draft: Updraft) {
+    const { x, y, base } = draft;
+    const from = SKY_ISLETS.find(
+      (one) =>
+        one.top === base &&
+        Math.hypot(one.x - x, one.y - y) < one.radius + draft.radius
+    );
+    const arm = from ? Math.atan2(-(from.y - y), from.x - x) : null;
+    const body = this.mesh(fanModel(from ? 6 : FAN_FOOT, arm));
+    body.name = `sky-fan-${draft.id}`;
+    body.position.set(x, -y, base - (from ? 1 : 0));
+    if (!from) {
+      this.seated.push({ mesh: body, wide: FAN_RADIUS });
+    }
+    this.fanBlades ??= this.keep(fanBlades());
+    const blades = new Mesh(this.fanBlades, this.rock);
+    body.add(blades);
+    scene.add(body);
+    this.loose.push(body);
+    this.fans.push({ draft, body, blades });
+  }
+
+  private fanBlades: BufferGeometry | null = null;
+
+  private addSock(scene: Scene, draft: Updraft) {
     const to = SKY_ISLETS.find((one) => draft.id === `vers-${one.id}`);
     // (seulement les départs du sol ; ceux des îles se voient d'eux-mêmes)
     if (!to || SKY_ISLETS.some((one) => one.top === draft.base)) {
@@ -266,7 +353,8 @@ export class AloftView {
     const y = draft.y - Math.sin(way) * draft.radius * 1.06;
     const sock = this.mesh(startSock(way, false));
     sock.name = `sky-sock-${to.id}`;
-    sock.position.set(x, -y, groundAt(x, y));
+    sock.position.set(x, -y, draft.base);
+    this.seated.push({ mesh: sock, wide: 0 });
     scene.add(sock);
     this.loose.push(sock);
   }

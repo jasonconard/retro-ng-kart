@@ -209,7 +209,8 @@ describe("les vols vers les îles du ciel, sur la vraie île", () => {
       expect(one.climb(draft, draft.top - 14), draft.id).toBe(true);
       let spare = -1;
       for (let k = 0; k < 2400; k++) {
-        one.step({ way: wayTo(one.racer, to), held: true });
+        const gas = one.glider.hovering && one.faces(to);
+        one.step({ way: wayTo(one.racer, to), held: true, gas });
         if (Math.hypot(one.racer.x - to.x, one.racer.y - to.y) <= to.radius) {
           spare = one.racer.h - to.top;
           break;
@@ -348,6 +349,7 @@ describe("les vols vers les îles du ciel, sur la vraie île", () => {
     ) => {
       const one = pilot(driver);
       one.difficulty = difficulty;
+      one.through = true;
       const race = new DragonDescent();
       one.slow = slow;
       const temple = skyIslet("gres-temple");
