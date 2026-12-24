@@ -137,6 +137,8 @@ export class ControlsService {
         return ControlsKey.look_back;
       case "KeyE":
         return ControlsKey.shrink;
+      case "KeyC":
+        return ControlsKey.dive;
     }
     return null;
   }
@@ -464,6 +466,10 @@ export class ControlsService {
           actions[MoveAction.jump] = true;
         }
 
+        if (this.isDown(ControlsKey.dive)) {
+          actions[MoveAction.dive] = true;
+        }
+
         if (this.isDown(ControlsKey.obj)) {
           actions[MoveAction.object] = true;
         }
@@ -497,6 +503,10 @@ export class ControlsService {
           actions[MoveAction.jump] = true;
         }
 
+        if (this.isDown(ControlsKey.dive)) {
+          actions[MoveAction.dive] = true;
+        }
+
         if (this.down[ControlsKey.obj]) {
           actions[MoveAction.object] = true;
         }
@@ -525,6 +535,10 @@ export class ControlsService {
 
         if (this.down[ControlsKey.jump]) {
           actions[MoveAction.jump] = true;
+        }
+
+        if (this.isDown(ControlsKey.dive)) {
+          actions[MoveAction.dive] = true;
         }
 
         if (this.down[ControlsKey.obj]) {

@@ -131,6 +131,24 @@ export const HELP_TIPS: HelpTip[] = [
       "Attention aux objets qu'il lâche derrière lui.",
     ],
   },
+  {
+    id: "dive",
+    title: "Monter et piquer sous l'eau",
+    summary:
+      "Sous l'eau, tiens le saut pour monter, et la touche de plongée (C, LB ou PIQUER) pour filer vers le fond.",
+    icon: "waves",
+    level: "beginner",
+    isNew: true,
+    steps: [
+      "Tiens le saut : le kart monte vers la surface.",
+      "Tiens C au clavier, LB à la manette ou le bouton PIQUER : il plonge, le nez en bas.",
+      "Lâche tout : il se redresse et redescend doucement.",
+    ],
+    tips: [
+      "Les deux touches ensemble : tu gardes ta hauteur.",
+      "La jauge montre ta profondeur ; en course, le trait doré est la hauteur de la route.",
+    ],
+  },
 ];
 
 /** The tips' levels in English */

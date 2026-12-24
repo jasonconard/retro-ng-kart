@@ -450,6 +450,11 @@ export const EN_HUD: Record<keyof typeof FR_HUD, string> = {
   "hud.boss.sea.air": "Out of air! Drive through a column of bubbles",
 
   // ---- The deep (hub/deep/) ----
+  "hud.dive.up": "Rise",
+  "hud.dive.down": "Dive",
+  "hud.dive.depth": "Depth",
+  "hud.dive.higher": "Higher",
+  "hud.dive.lower": "Lower",
   "hud.deep.name": "The deep",
   "hud.deep.locked": "Undersea passage",
   "hud.deep.lockedHint": "You need to be able to dive",

@@ -27,6 +27,7 @@ import {
 import { deepScatter } from "./deep-scatter";
 import {
   DiveWater,
+  deepTop,
   diveMotion,
   diveStep,
   noDiveKeys,
@@ -290,7 +291,7 @@ function drive(skill: number): { time: number; bumps: number } | null {
     keys.left = gap > 5;
     keys.right = gap < -5;
     keys.up = body.h + 4 < ring.h - 2;
-    if (diveStep(body, motion, keys, water) === "bump") {
+    if (diveStep(body, motion, keys, water, deepTop(80)) === "bump") {
       bumps++;
     }
     if (round.step(body.x, body.y, body.h, 1 / 60) === "end") {

@@ -585,6 +585,15 @@ export class DeepView {
     return mesh;
   }
 
+  /** Des lumières à soi (le fil de la course sous-marine), dans leur matière */
+  addLight(geometry: BufferGeometry): Mesh {
+    const mesh = new Mesh(geometry, this.materials.light);
+    mesh.frustumCulled = false;
+    mesh.renderOrder = 6;
+    this.group.add(mesh);
+    return mesh;
+  }
+
   /** On arrive : l'eau d'ici tout de suite, pas fondue depuis la dernière fois */
   settle() {
     this.settled = false;

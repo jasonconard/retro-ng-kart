@@ -4,6 +4,7 @@ import { Router, provideRouter } from "@angular/router";
 import { HubPageComponent, TOUCH_ROW } from "./hub-page.component";
 import { HubService } from "../../engine/hub/hub.service";
 import type { ShrinkHud } from "../../engine/hub/progression/kart-shrink";
+import type { DiveHud } from "../../engine/hub/deep/dive-gauge";
 import { FOCUS_ZOOM, HubMapService } from "./hub-map/hub-map.service";
 import { Driver } from "../../engine/models/driver";
 import { DriverService } from "../../engine/services/driver.service";
@@ -85,6 +86,7 @@ class FakeHub {
   deepVeil = signal(false);
   deepRound = signal(null);
   shrinkHud = signal<ShrinkHud | null>(null);
+  diveHud = signal<DiveHud | null>(null);
   aloft = { round: signal(null) };
   tiny = { round: signal(null) };
   deepSpot = () => null;
@@ -984,6 +986,32 @@ describe("HubPageComponent: a game pad", () => {
     hub.shrinkHud.set(null);
     await fixture.whenStable();
     expect(element.querySelector("app-shrink-button")).toBeNull();
+  });
+
+  it("sous l'eau : le bouton qui pique à côté du saut, ou ses touches montrées", async () => {
+    const dive = () => element.querySelector(".touch-btn.dive");
+    expect(dive()).toBeNull();
+    expect(element.querySelector("app-dive-hud")).toBeNull();
+    hub.diveHud.set({ at: 0.5, aim: null, way: 0 });
+    await fixture.whenStable();
+    expect(element.querySelector("app-dive-hud .at")).not.toBeNull();
+    if (fixture.componentInstance.showTouch()) {
+      const controls = TestBed.inject(ControlsService);
+      dive()!.dispatchEvent(new Event("touchstart", { cancelable: true }));
+      expect(controls.isDown(ControlsKey.dive)).toBe(true);
+      dive()!.dispatchEvent(new Event("touchend", { cancelable: true }));
+      expect(controls.isDown(ControlsKey.dive)).toBe(false);
+      expect(
+        element.querySelector(".touch-btn.jump")?.textContent?.trim()
+      ).toBe("MONTER");
+    } else {
+      expect(
+        element.querySelector("app-dive-hud .keys")?.textContent
+      ).toContain("Piquer");
+    }
+    hub.diveHud.set(null);
+    await fixture.whenStable();
+    expect(dive()).toBeNull();
   });
 
   it("opens the pause with Start, goes back with B, resumes with Start", async () => {

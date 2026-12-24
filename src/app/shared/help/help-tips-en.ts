@@ -80,4 +80,18 @@ export const EN_HELP_TIPS: Record<string, HelpTipTexts> = {
       "Watch out for the items it drops behind it.",
     ],
   },
+  dive: {
+    title: "Rising and diving underwater",
+    summary:
+      "Underwater, hold jump to rise, and the dive key (C, LB or DIVE) to shoot down to the bottom.",
+    steps: [
+      "Hold jump: the kart rises to the surface.",
+      "Hold C on a keyboard, LB on a pad or the DIVE button: it plunges, nose down.",
+      "Let go of everything: it levels out and sinks slowly.",
+    ],
+    tips: [
+      "Both keys together: you keep your depth.",
+      "The gauge shows your depth; in a race, the gold mark is the route's height.",
+    ],
+  },
 };

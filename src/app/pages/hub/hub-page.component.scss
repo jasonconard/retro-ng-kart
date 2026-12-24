@@ -479,6 +479,23 @@
     font-size: 16px;
   }
 
+  // (under water: down to the bottom, by the jump)
+  &.dive {
+    flex-direction: column;
+    width: 72px;
+    height: 72px;
+
+    svg {
+      width: 24px;
+      height: 24px;
+      fill: none;
+      stroke: currentcolor;
+      stroke-width: 2.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+  }
+
   // (a race's object: the races' button)
   &.item {
     border-color: rgba(255, 79, 160, 0.7);

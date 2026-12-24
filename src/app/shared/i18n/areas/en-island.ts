@@ -183,6 +183,10 @@ export const EN_ISLAND: Record<keyof typeof FR_ISLAND, string> = {
   "island.touch.grow": "Grow back",
   "island.touch.jumpLabel": "Jump and drift",
   "island.touch.jump": "JUMP",
+  "island.touch.riseLabel": "Rise",
+  "island.touch.rise": "RISE",
+  "island.touch.diveLabel": "Dive to the bottom",
+  "island.touch.dive": "DIVE",
   "island.scores.stillRacing":
     "{names} is still racing: “Continue” ends the race for everyone.",
   "island.scores.stillPlaying":

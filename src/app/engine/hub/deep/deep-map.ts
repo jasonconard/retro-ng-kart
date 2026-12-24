@@ -190,6 +190,30 @@ export function drawArrow(
   ctx.stroke();
 }
 
+/** Le départ de la Cité engloutie sur la carte : un drapeau à damier */
+export function drawStart(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  r: number
+) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.fillStyle = "#ffcf5c";
+  ctx.fill();
+  ctx.lineWidth = r * 0.24;
+  ctx.strokeStyle = "#0a1626";
+  ctx.stroke();
+  // (un drapeau à damier, deux cases sur deux)
+  const c = r * 0.46;
+  ctx.fillStyle = "#0a1626";
+  ctx.fillRect(-c, -c, c, c);
+  ctx.fillRect(0, 0, c, c);
+  ctx.restore();
+}
+
 /** Une colonne de bulles sur la carte : par là, on remonte */
 export function drawGate(
   ctx: CanvasRenderingContext2D,

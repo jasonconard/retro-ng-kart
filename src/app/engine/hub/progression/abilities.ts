@@ -127,6 +127,8 @@ export const COURSE_NEEDS: Readonly<Record<string, readonly AbilityId[]>> = {
   "wave-race": ["amphibie"],
   // (entre les brins d'herbe : tous rapetissés, tiny/tiny-course.ts)
   "tiny-race": ["rapetisser"],
+  // (sous la mer : tous plongent, deep/city/city-course.ts)
+  "sunken-city": ["plongee"],
   // (l'arène du Kraken, en pleine mer ; sa plongée : prêtée par le combat lui-même)
   kraken: ["amphibie"],
 };
