@@ -9,7 +9,7 @@ describe("village-folk (les habitants du village de départ)", () => {
     expect(ids.size).toBe(VILLAGE_FOLK.length);
     for (const folk of VILLAGE_FOLK) {
       expect(folk.lines.length).toBeGreaterThan(0);
-      expect(folk.linesEn.length).toBe(folk.lines.length);
+      expect(folk.linesEn?.length).toBe(folk.lines.length);
     }
   });
 
@@ -67,9 +67,12 @@ describe("village-folk (les habitants du village de départ)", () => {
 
   it("donne ses bulles à hub-talk : les mêmes objets d'une fois à l'autre", () => {
     const npcs = villageNpcs();
-    expect(npcs.length).toBe(VILLAGE_FOLK.length + HAMLET_FOLK.length);
+    expect(npcs.length).toBe(ISLAND_FOLK.length);
     expect(villageNpcs()[0]).toBe(npcs[0]);
-    expect(npcs.every((n) => n.linesEn?.length === n.lines.length)).toBe(true);
+    // (ceux des zones : en français seulement)
+    expect(
+      npcs.every((n) => !n.linesEn || n.linesEn.length === n.lines.length)
+    ).toBe(true);
   });
 });
 
@@ -78,7 +81,7 @@ describe("hamlet-folk (les habitants du hameau de la corniche)", () => {
     expect(new Set(ISLAND_FOLK.map((f) => f.id)).size).toBe(ISLAND_FOLK.length);
     expect(HAMLET_FOLK.length).toBeGreaterThanOrEqual(2);
     for (const folk of HAMLET_FOLK) {
-      expect(folk.linesEn.length).toBe(folk.lines.length);
+      expect(folk.linesEn?.length).toBe(folk.lines.length);
     }
   });
 

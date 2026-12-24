@@ -29,7 +29,8 @@ export type FolkGesture =
 export interface VillageFolk {
   id: string;
   name: string;
-  nameEn: string;
+  /** (absent : son nom français) */
+  nameEn?: string;
   /** Ses pieds (px de la carte) */
   x: number;
   y: number;
@@ -42,7 +43,8 @@ export interface VillageFolk {
   /** Une boucle à pied (px de la carte, fermée), sa vitesse (px/s) : un promeneur */
   walk?: { path: readonly (readonly [number, number])[]; speed: number };
   lines: readonly string[];
-  linesEn: readonly string[];
+  /** (absentes : ses répliques françaises) */
+  linesEn?: readonly string[];
 }
 
 /** Un adulte : ~7 px de haut (3,5 px le mètre : tools/hub/world_scale.py), un enfant */

@@ -425,6 +425,19 @@ export class ChallengeService {
       }
       return "Pas possible ici (une course en cours ?)";
     });
+    // (`hubDebug.duel()` liste les champions, `hubDebug.duel("desert")` lance le duel)
+    addHubDebug("duel", async (zone?: string) => {
+      const duels = CHALLENGES.filter((c) => c.kind === "duel");
+      const challenge = duels.find((c) => c.region === zone);
+      if (!challenge) {
+        return duels.map((c) => `${c.region} : ${c.name}`).join("\n");
+      }
+      if (await this.travel(challenge)) {
+        this.begin(challenge);
+        return `${challenge.name} (${challenge.id})`;
+      }
+      return "Pas possible ici (une course en cours ?)";
+    });
     // (l'école des armes : `hubDebug.examen("missile", 2)` y emmène et lance
     // l'examen, `hubDebug.permis()` les permis, `hubDebug.permis("rock", 3)` en donne)
     addHubDebug("examen", async (weapon?: string, level?: number) => {
@@ -465,6 +478,8 @@ export class ChallengeService {
     );
     // (any travel during a run gives it up: HubService.teleport)
     this.hub.onTravel = () => this.leave();
+    // (un champion battu ne parle plus comme avant : hub-talk.ts)
+    this.hub.giverLines = (id) => this.beatenLines(id);
     effect(() => {
       localStorage.setItem(CHALLENGES_STORAGE_KEY, JSON.stringify(this.save()));
     });
@@ -515,6 +530,14 @@ export class ChallengeService {
       }
       this.primed = true;
     });
+  }
+
+  /** Les répliques d'un champion une fois son duel gagné (l'argent), null : les siennes */
+  private beatenLines(id: string): readonly string[] | null {
+    const duel = CHALLENGES.find((c) => c.id === id && c.kind === "duel");
+    return duel && (this.medals()[id] ?? 0) >= 2
+      ? (duel.theme?.entry.giver.beaten ?? null)
+      : null;
   }
 
   private static loadGhosts(): Record<string, unknown> {

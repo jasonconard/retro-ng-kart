@@ -305,6 +305,11 @@ const tenth = (n: number) => Math.round(n * 10) / 10;
 
 /** Le champion : son allure en ligne droite, une part de KART_TOP (fois son `pace`) */
 export const DUEL = { top: 0.9, giveUp: 20 };
+/**
+ * Le champion part à côté du kart (px, à droite du tracé), pas dedans, et rejoint le
+ * tracé en tant de px
+ */
+export const DUEL_GRID = { aside: 13, merge: 240 };
 
 /**
  * Le duel contre le champion de la zone : le tracé et ses portes comme un
@@ -330,6 +335,24 @@ export class DuelRules implements ThemeRules {
     this.rival = new PathKart(this.path, speeds);
     this.rivalTime = this.path.timeOf(speeds);
     this.trial = new TrialProgress(route, route.finish.half + 30);
+    // (sur la ligne dès le décompte)
+    this.state.rival = this.pose();
+  }
+
+  /** Le champion où il est : sur le tracé, à côté du kart au départ (DUEL_GRID) */
+  private pose(): ThemePose {
+    const at = this.rival.pose();
+    const left = 1 - this.rival.s / DUEL_GRID.merge;
+    if (left <= 0) {
+      return at;
+    }
+    const aside = DUEL_GRID.aside * left * left * (3 - 2 * left);
+    const [fx, fy] = forwardOf(at.rotation);
+    return {
+      x: at.x - fy * aside,
+      y: at.y + fx * aside,
+      rotation: at.rotation,
+    };
   }
 
   step(s: ThemeSample, elapsed: number, dt: number): ThemeStep {
@@ -337,7 +360,7 @@ export class DuelRules implements ThemeRules {
     this.kartS = this.path.progress(s.x, s.y, this.kartS);
     const passed = this.trial.step(s.x, s.y);
     const state = this.state;
-    state.rival = this.rival.pose();
+    state.rival = this.pose();
     state.aim = this.trial.aim;
     state.count = [this.trial.next, this.route.gates.length];
     // (devant ou derrière : l'écart le long du tracé, en secondes à son allure)

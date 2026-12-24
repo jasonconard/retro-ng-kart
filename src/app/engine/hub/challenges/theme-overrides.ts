@@ -49,6 +49,8 @@ export const THEME_OVERRIDES: Partial<
   volcan: {
     themes: [
       renamed("volcan", "escape-volcan", { to: "Abri au pied du volcan" }),
+      // (le duel finissait « La cage du dragon », à 950 px de là)
+      renamed("volcan", "duel-volcan", { to: "Crête ouest du volcan" }),
     ],
   },
 };

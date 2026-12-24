@@ -17,6 +17,8 @@ import { HubRaceHud } from "../../engine/hub/race/hub-race";
 import { RaceResult } from "../../engine/models/raceResult";
 import { IslandSite } from "../../engine/hub/island";
 import { HubTalkShown } from "../../engine/hub/hub-talk";
+import { GARAGE_KEEPER } from "../../engine/hub/village/village-folk";
+import { FIELD_GARAGES } from "../../engine/hub/village/zone-folk";
 import { of } from "rxjs";
 import { ControlsService } from "../../engine/services/controls.service";
 import { GamepadService, PAD } from "../../engine/services/gamepad.service";
@@ -264,6 +266,24 @@ describe("HubPageComponent: the pause menu", () => {
     hub.hud.update((hud) => ({ ...hud, biome: "Coquilleville" }));
     expect(page.pauseWhere().name).toBe("Coquilleville");
     expect(page.pauseWhere().eyebrow).toContain("Le grand fond");
+  });
+
+  it("ouvre la boutique du garage près de chaque garagiste, pas des autres habitants", () => {
+    const page = fixture.componentInstance;
+    const near = (id: string) => {
+      hub.talk.set({
+        npc: { id, name: id, x: 0, y: 0, head: 7, view: [0, 0], lines: ["…"] },
+        line: "…",
+        lineEn: "…",
+        on: true,
+      });
+      return page.atGarage();
+    };
+    for (const id of [GARAGE_KEEPER, ...FIELD_GARAGES]) {
+      expect(near(id), id).toBe(true);
+    }
+    expect(near("indice-desert")).toBe(false);
+    hub.talk.set(null);
   });
 
   it("shows a talking character's bubble, none in the pause nor a race", async () => {

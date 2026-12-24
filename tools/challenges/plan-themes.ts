@@ -9,6 +9,8 @@
  *     && node /tmp/plan-themes.mjs [zone…]
  *
  * Avec des zones en argument, seules celles-là sont reposées (les autres gardées).
+ * Avec `--ajoute`, rien n'est reposé : seuls les défis de la table sans parcours sont
+ * posés, autour de ceux qui existent (leurs records restent valables).
  * Ensuite : npx ng test (theme-planner.spec.ts contrôle chaque zone).
  */
 import { writeFileSync } from "node:fs";
@@ -54,7 +56,10 @@ import { zoneBiomes } from "../../src/app/engine/hub/challenges/zone-biomes";
 
 const OUT = "src/app/engine/hub/challenges/theme-courses.data.ts";
 
-const only = process.argv.slice(2) as CarnetRegionId[];
+const adding = process.argv.includes("--ajoute");
+const only = process.argv
+  .slice(2)
+  .filter((arg) => !arg.startsWith("--")) as CarnetRegionId[];
 const { island, ground } = await loadGround();
 const out: Partial<Record<CarnetRegionId, ZoneThemes>> =
   structuredClone(THEME_COURSES_DATA);
@@ -82,7 +87,7 @@ for (const region of CARNET_REGIONS) {
   takeCourse(ground, COURSES[region.id] ?? {});
 }
 for (const region of CARNET_REGIONS) {
-  if (only.length > 0 && !only.includes(region.id)) {
+  if (adding || (only.length > 0 && !only.includes(region.id))) {
     for (const theme of out[region.id]?.themes ?? []) takeTheme(ground, theme);
     const relay = out[region.id]?.relay;
     if (relay) ground.taken.push([relay.x, relay.y, 80]);
@@ -164,8 +169,15 @@ for (const region of CARNET_REGIONS) {
   const entries = THEME_TABLE[region.id] ?? [];
   const local = biomeGround(island, ground, zoneBiomes(region.id));
   const list = regionPlaceList(region.id);
-  const zone: ZoneThemes = { themes: [] };
+  const kept = adding ? out[region.id] : undefined;
+  const zone: ZoneThemes = { themes: [...(kept?.themes ?? [])] };
+  for (const theme of zone.themes) {
+    if (theme.route) usedPairs.add(`${theme.route.from}|${theme.route.to}`);
+  }
   for (const entry of entries) {
+    if (kept?.themes.some((t) => t.id === `${entry.family}-${region.id}`)) {
+      continue;
+    }
     const t0 = Date.now();
     const near = list.find((p) => p.id === entry.near) ?? list[0];
     const p = near.points[0];
@@ -219,10 +231,10 @@ for (const region of CARNET_REGIONS) {
     );
   }
   // Le relais : près du premier lieu de la zone (sinon d'un autre)
-  let relay: { x: number; y: number } | null = null;
+  let relay: { x: number; y: number } | null = kept?.relay ?? null;
   for (const place of list) {
-    relay = relaySpot(local, place.points[0].x, place.points[0].y);
     if (relay) break;
+    relay = relaySpot(local, place.points[0].x, place.points[0].y);
   }
   {
     if (relay) {
@@ -239,7 +251,8 @@ for (const region of CARNET_REGIONS) {
 // le fuyard, le front y ralentissent comme le kart (theme-rules.ts RoutePath)
 for (const zone of Object.values(out)) {
   for (const theme of zone?.themes ?? []) {
-    if (theme.route) {
+    // (`--ajoute` : les parcours gardés gardent aussi leur sol, leurs temps avec)
+    if (theme.route && !(adding && theme.grip)) {
       theme.grip = routeGrip(island, theme.route.path);
     }
   }

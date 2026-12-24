@@ -123,6 +123,11 @@ export function fitsHour(weather: HubWeather, hour: number): boolean {
 export class HubWeatherSchedule {
   /** A weather forced everywhere (tests, story), or null */
   forced: string | null = null;
+  /**
+   * A weather announced by a character (hub-forecast.ts): everywhere from its slot
+   * `from` up to `to` (out), fading in and out as the others; null: none
+   */
+  announced: { weather: string; from: number; to: number } | null = null;
 
   constructor(
     /** The biomes' ids, by index (island.json) */
@@ -134,6 +139,10 @@ export class HubWeatherSchedule {
   pick(biome: number, slot: number): HubWeather {
     if (this.forced && HUB_WEATHERS[this.forced]) {
       return HUB_WEATHERS[this.forced];
+    }
+    const told = this.announced;
+    if (told && slot >= told.from && slot < told.to) {
+      return HUB_WEATHERS[told.weather] ?? HUB_WEATHERS["neutral"];
     }
     const hour = slot * WEATHER_SLOT + WEATHER_SLOT / 2;
     const list = (BIOME_WEATHERS[this.biomes[biome]] ?? []).filter(

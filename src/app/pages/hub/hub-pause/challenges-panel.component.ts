@@ -235,7 +235,7 @@ export class ChallengesPanelComponent {
       tries: challenge.tries,
       giver: theme
         ? english
-          ? theme.entry.giver.nameEn
+          ? (theme.entry.giver.nameEn ?? theme.entry.giver.name)
           : theme.entry.giver.name
         : "",
       hazard: theme?.entry.hazard
@@ -251,7 +251,9 @@ export class ChallengesPanelComponent {
     // (a theme: who offers it)
     return theme
       ? `${text} ${this.i18n.t("ch.giver", {
-          name: english ? theme.entry.giver.nameEn : theme.entry.giver.name,
+          name:
+            (english ? theme.entry.giver.nameEn : null) ??
+            theme.entry.giver.name,
         })}.`
       : text;
   }
