@@ -4,7 +4,7 @@ import { Moissonneuse, MoissonneuseEvents } from "./moissonneuse";
 
 /**
  * Les bruits de la Moissonneuse. EN ATTENDANT le choix du joueur (trois versions de chacun
- * l'attendent : tools/sfx/game-sounds-7.json), rien que des sons du jeu déjà validés, plus
+ * l'attendent : tools/sfx/game-sounds-9.json), rien que des sons du jeu déjà validés, plus
  * graves ou plus aigus ; ses propres prises les remplaceront ici.
  */
 export interface MoissonneuseShot extends GameShot {

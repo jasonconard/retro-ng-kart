@@ -1,0 +1,709 @@
+[
+ {
+  "group": "La Moissonneuse",
+  "sounds": [
+   {
+    "id": "moissonneuse-beugle",
+    "name": "Elle beugle",
+    "when": "À chaque nouvelle phase, quand elle se cabre : une corne de camion et un taureau",
+    "versions": [
+     [
+      {
+       "fs": 131930,
+       "long": 1.8,
+       "pitch": -4
+      },
+      {
+       "fs": 827111,
+       "long": 2.2,
+       "pitch": -5,
+       "gain": 0.6
+      }
+     ],
+     [
+      {
+       "fs": 768389,
+       "long": 2.2,
+       "pitch": -6
+      },
+      {
+       "fs": 414208,
+       "long": 1.2,
+       "pitch": -7,
+       "fx": "lowpass=f=2500",
+       "gain": 0.35
+      }
+     ],
+     [
+      {
+       "fs": 546528,
+       "long": 2.2,
+       "pitch": -3
+      },
+      {
+       "fs": 827111,
+       "long": 2.2,
+       "pitch": -3,
+       "gain": 0.5
+      }
+     ]
+    ]
+   },
+   {
+    "id": "moissonneuse-moteur",
+    "name": "Son moteur tourne",
+    "when": "Tant qu'elle n'a pas calé, plus fort de près ; plus vite quand elle vise et charge",
+    "loop": 5,
+    "versions": [
+     [
+      {
+       "fs": 637883,
+       "pitch": -3
+      }
+     ],
+     [
+      {
+       "fs": 440508,
+       "pitch": -4
+      }
+     ],
+     [
+      {
+       "fs": 637514,
+       "pitch": -2
+      }
+     ]
+    ]
+   },
+   {
+    "id": "moissonneuse-vise",
+    "name": "Elle baisse la tête et emballe son moteur",
+    "when": "Avant chaque charge : l'annonce, à reconnaître tout de suite",
+    "versions": [
+     [
+      {
+       "fs": 478125,
+       "long": 1.6,
+       "pitch": -4
+      }
+     ],
+     [
+      {
+       "fs": 478134,
+       "long": 1.6,
+       "pitch": -5
+      }
+     ],
+     [
+      {
+       "fs": 127981,
+       "long": 1.6,
+       "pitch": -6,
+       "fx": "lowpass=f=4000"
+      },
+      {
+       "fs": 460715,
+       "long": 0.5,
+       "pitch": -4,
+       "gain": 0.4
+      }
+     ]
+    ]
+   },
+   {
+    "id": "moissonneuse-charge",
+    "name": "Elle charge",
+    "when": "Tout son poids lancé, jusqu'au roc ou au bord",
+    "versions": [
+     [
+      {
+       "fs": 663369,
+       "long": 2,
+       "pitch": -4
+      }
+     ],
+     [
+      {
+       "fs": 637501,
+       "long": 2,
+       "pitch": -3
+      }
+     ],
+     [
+      {
+       "fs": 663371,
+       "long": 2,
+       "pitch": -5
+      },
+      {
+       "fs": 626811,
+       "long": 0.8,
+       "pitch": -3,
+       "gain": 0.3
+      }
+     ]
+    ]
+   },
+   {
+    "id": "moissonneuse-freine",
+    "name": "Elle freine au bord",
+    "when": "Sa charge finit dans le vide : elle dérape sur la terre",
+    "versions": [
+     [
+      {
+       "fs": 637161,
+       "long": 1.1,
+       "pitch": -4
+      }
+     ],
+     [
+      {
+       "fs": 801435,
+       "long": 1.4,
+       "pitch": -3
+      },
+      {
+       "fs": 637161,
+       "long": 1.1,
+       "pitch": -6,
+       "gain": 0.5
+      }
+     ],
+     [
+      {
+       "fs": 422442,
+       "long": 1.3,
+       "pitch": -2
+      }
+     ]
+    ]
+   },
+   {
+    "id": "moissonneuse-ecorne",
+    "name": "Un roc écorné",
+    "when": "Elle frôle un roc sans s'arrêter : il se fend",
+    "versions": [
+     [
+      {
+       "fs": 105281,
+       "long": 1,
+       "pitch": -2
+      }
+     ],
+     [
+      {
+       "fs": 105280,
+       "long": 1,
+       "pitch": -4
+      }
+     ],
+     [
+      {
+       "fs": 524312,
+       "long": 1,
+       "pitch": -2
+      }
+     ]
+    ]
+   },
+   {
+    "id": "moissonneuse-choc",
+    "name": "Elle s'écrase contre un roc",
+    "when": "Le grand moment : attirée, elle fonce dedans, tôles et pierres",
+    "versions": [
+     [
+      {
+       "fs": 675466,
+       "long": 1.8,
+       "pitch": -4
+      },
+      {
+       "fs": 109360,
+       "long": 1.8,
+       "pitch": -2,
+       "gain": 0.6
+      }
+     ],
+     [
+      {
+       "fs": 726486,
+       "long": 1.8,
+       "pitch": -6
+      },
+      {
+       "fs": 567249,
+       "long": 1.8,
+       "pitch": -3,
+       "gain": 0.7
+      }
+     ],
+     [
+      {
+       "fs": 332058,
+       "long": 0.9,
+       "pitch": -5
+      },
+      {
+       "fs": 378670,
+       "long": 2,
+       "pitch": -3,
+       "gain": 0.7
+      },
+      {
+       "fs": 105286,
+       "long": 1.8,
+       "pitch": -5,
+       "gain": 0.5
+      }
+     ]
+    ]
+   },
+   {
+    "id": "moissonneuse-lame",
+    "name": "Un tiers de ses lames casse",
+    "when": "Par-dessus le choc, en phase 1 : l'acier qui claque et qui vole",
+    "versions": [
+     [
+      {
+       "fs": 837452,
+       "long": 0.8,
+       "pitch": -2
+      },
+      {
+       "fs": 505669,
+       "long": 1,
+       "gain": 0.5
+      }
+     ],
+     [
+      {
+       "fs": 320521,
+       "long": 1.2,
+       "pitch": -3
+      }
+     ],
+     [
+      {
+       "fs": 363458,
+       "long": 1.4,
+       "pitch": -3
+      }
+     ]
+    ]
+   },
+   {
+    "id": "moissonneuse-cale",
+    "name": "Elle cale",
+    "when": "Le moteur hoquette et s'arrête : c'est le moment de frapper",
+    "versions": [
+     [
+      {
+       "fs": 105351,
+       "long": 1.2,
+       "pitch": -3
+      },
+      {
+       "fs": 827934,
+       "long": 1.6,
+       "pitch": -5,
+       "gain": 0.5
+      }
+     ],
+     [
+      {
+       "fs": 466210,
+       "long": 1.8,
+       "pitch": -3
+      }
+     ],
+     [
+      {
+       "fs": 385935,
+       "long": 0.5,
+       "pitch": -4
+      },
+      {
+       "fs": 395378,
+       "long": 1.6,
+       "pitch": -7,
+       "fx": "lowpass=f=2500",
+       "gain": 0.4
+      }
+     ]
+    ]
+   },
+   {
+    "id": "moissonneuse-capot",
+    "name": "Son capot s'ouvre",
+    "when": "Juste après : le moteur est à nu, une bouffée de vapeur",
+    "versions": [
+     [
+      {
+       "fs": 86233,
+       "long": 1.2,
+       "pitch": -3
+      },
+      {
+       "fs": 234782,
+       "long": 1.2,
+       "gain": 0.4
+      }
+     ],
+     [
+      {
+       "fs": 842382,
+       "long": 1.2,
+       "pitch": -4
+      },
+      {
+       "fs": 398077,
+       "long": 1.3,
+       "gain": 0.4
+      }
+     ],
+     [
+      {
+       "fs": 828128,
+       "long": 1.2,
+       "pitch": -5
+      },
+      {
+       "fs": 479296,
+       "long": 1.3,
+       "gain": 0.4
+      }
+     ]
+    ]
+   },
+   {
+    "id": "moissonneuse-touche",
+    "name": "Son moteur prend un coup",
+    "when": "Le kart fonce dans son moteur, à l'arrière",
+    "versions": [
+     [
+      {
+       "fs": 488589,
+       "long": 1,
+       "pitch": -3
+      },
+      {
+       "fs": 234782,
+       "long": 1,
+       "pitch": 2,
+       "gain": 0.4,
+       "delay": 0.08
+      }
+     ],
+     [
+      {
+       "fs": 530486,
+       "long": 1,
+       "pitch": -2
+      },
+      {
+       "fs": 398077,
+       "long": 1,
+       "pitch": 2,
+       "gain": 0.4,
+       "delay": 0.08
+      }
+     ],
+     [
+      {
+       "fs": 328918,
+       "long": 1.2,
+       "pitch": -4
+      },
+      {
+       "fs": 623817,
+       "long": 0.7,
+       "gain": 0.6,
+       "delay": 0.08
+      }
+     ]
+    ]
+   },
+   {
+    "id": "moissonneuse-redemarre",
+    "name": "Elle redémarre",
+    "when": "Le capot claque, le démarreur tousse, elle recule",
+    "versions": [
+     [
+      {
+       "fs": 707744,
+       "long": 1.8,
+       "pitch": -2
+      }
+     ],
+     [
+      {
+       "fs": 387531,
+       "long": 2,
+       "pitch": -2
+      }
+     ],
+     [
+      {
+       "fs": 256808,
+       "long": 2
+      }
+     ]
+    ]
+   },
+   {
+    "id": "moissonneuse-hisse",
+    "name": "Elle charge ses bottes",
+    "when": "Sa vis se dresse avant de lancer",
+    "versions": [
+     [
+      {
+       "fs": 678453,
+       "long": 0.9,
+       "pitch": -6
+      }
+     ],
+     [
+      {
+       "fs": 871227,
+       "long": 1,
+       "pitch": -5
+      }
+     ],
+     [
+      {
+       "fs": 871229,
+       "long": 1,
+       "pitch": -4
+      },
+      {
+       "fs": 816652,
+       "long": 0.8,
+       "pitch": -5,
+       "gain": 0.4
+      }
+     ]
+    ]
+   },
+   {
+    "id": "moissonneuse-lance",
+    "name": "Elle lance ses bottes",
+    "when": "Trois ou quatre bottes partent en l'air",
+    "versions": [
+     [
+      {
+       "fs": 479921,
+       "long": 1,
+       "pitch": -3
+      }
+     ],
+     [
+      {
+       "fs": 571278,
+       "long": 0.9,
+       "pitch": -4
+      }
+     ],
+     [
+      {
+       "fs": 458398,
+       "long": 0.4,
+       "pitch": -10
+      },
+      {
+       "fs": 571278,
+       "long": 0.7,
+       "pitch": -7,
+       "gain": 0.6
+      }
+     ]
+    ]
+   },
+   {
+    "id": "moissonneuse-botte",
+    "name": "Une botte tombe",
+    "when": "Lourde et sourde, de la paille sèche",
+    "versions": [
+     [
+      {
+       "fs": 434781,
+       "long": 0.6,
+       "pitch": -6,
+       "fx": "lowpass=f=2500"
+      },
+      {
+       "fs": 319206,
+       "long": 0.7,
+       "gain": 0.45
+      }
+     ],
+     [
+      {
+       "fs": 434783,
+       "long": 0.8,
+       "pitch": -7,
+       "fx": "lowpass=f=2200"
+      },
+      {
+       "fs": 395224,
+       "long": 0.8,
+       "gain": 0.4
+      }
+     ],
+     [
+      {
+       "fs": 352717,
+       "long": 0.8,
+       "pitch": -7,
+       "fx": "lowpass=f=2500"
+      },
+      {
+       "fs": 319206,
+       "long": 0.7,
+       "pitch": -2,
+       "gain": 0.4
+      }
+     ]
+    ]
+   },
+   {
+    "id": "moissonneuse-roule",
+    "name": "Ses bottes roulent",
+    "when": "Dans son dos, deux ou trois bottes partent en éventail",
+    "versions": [
+     [
+      {
+       "fs": 94161,
+       "long": 1.6,
+       "pitch": -5
+      }
+     ],
+     [
+      {
+       "fs": 94160,
+       "long": 1.6,
+       "pitch": -6
+      },
+      {
+       "fs": 319206,
+       "long": 1.4,
+       "pitch": -2,
+       "gain": 0.35
+      }
+     ],
+     [
+      {
+       "fs": 260778,
+       "long": 1.6,
+       "pitch": -6,
+       "fx": "lowpass=f=2200"
+      }
+     ]
+    ]
+   },
+   {
+    "id": "moissonneuse-flamme",
+    "name": "Une botte prend feu au sol",
+    "when": "À la fin du combat : les flammes prennent",
+    "versions": [
+     [
+      {
+       "fs": 637533,
+       "long": 1,
+       "pitch": -3
+      }
+     ],
+     [
+      {
+       "fs": 412558,
+       "long": 1.1,
+       "pitch": -3
+      }
+     ],
+     [
+      {
+       "fs": 244926,
+       "long": 1.2,
+       "pitch": -2
+      }
+     ]
+    ]
+   },
+   {
+    "id": "moissonneuse-roc",
+    "name": "Un roc neuf sort de terre",
+    "when": "Celui qu'elle a mis en miettes est remplacé",
+    "versions": [
+     [
+      {
+       "fs": 669449,
+       "long": 1.4,
+       "pitch": -4
+      }
+     ],
+     [
+      {
+       "fs": 558216,
+       "long": 1.4,
+       "pitch": -5
+      }
+     ],
+     [
+      {
+       "fs": 82722,
+       "long": 1.4,
+       "pitch": -3
+      }
+     ]
+    ]
+   },
+   {
+    "id": "moissonneuse-meurt",
+    "name": "Elle rend l'âme",
+    "when": "Elle s'affaisse, le moteur tousse une dernière fois, ses tôles tombent",
+    "versions": [
+     [
+      {
+       "fs": 466210,
+       "long": 2.6,
+       "pitch": -5
+      },
+      {
+       "fs": 378670,
+       "long": 2.4,
+       "pitch": -4,
+       "gain": 0.6,
+       "delay": 1.1
+      }
+     ],
+     [
+      {
+       "fs": 451666,
+       "long": 2.8,
+       "pitch": -3
+      },
+      {
+       "fs": 703248,
+       "long": 2.4,
+       "pitch": -5,
+       "gain": 0.45,
+       "delay": 1
+      }
+     ],
+     [
+      {
+       "fs": 207321,
+       "long": 2.8,
+       "pitch": -5
+      },
+      {
+       "fs": 827111,
+       "long": 2.4,
+       "pitch": -7,
+       "gain": 0.5
+      }
+     ]
+    ]
+   }
+  ]
+ }
+]

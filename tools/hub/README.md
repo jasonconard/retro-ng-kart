@@ -3582,6 +3582,20 @@ at (13 190, 4 800), chosen by hand, no naturally flat disc of that size being fr
   (`hubDebug.boss("colosse")` then makes one round the kart). After the export: the far
   terrain and the painted map again. check_island.py checks the floor and the trail.
 
+### The Harvester's close (`harvest_field.py`)
+
+The countryside's boss arena (« La Moissonneuse », place « Clos des Rocs », the notebook's
+« campagne » zone): a meadow of 300 px round (12640, 12120), south of the eastern farms, chosen
+by hand (460 px from any road, field, house, water or challenge).
+
+- `build` (SEED + 28000, after every other place and road) levels the floor to its own mean
+  and blends it over 120 px, clears the props, lays the trail (`WAY`) from the main road to the
+  north gate, between two houses, then dresses the ring: haystacks by groups, heaps of field
+  boulders, a few oaks and bushes, open at the gate.
+- The rocks she charges into are the game's own (src/app/engine/hub/boss/moissonneuse.ts).
+- An island exported before this module has no such arena (`hubDebug.boss("moissonneuse")` then
+  makes one round the kart). check_island.py `check`.
+
 ### Wukong's bamboo grove (`bamboo_grove.py`)
 
 The second boss's arena (« Wukong », the notebook's « sakura » zone): a round clearing
