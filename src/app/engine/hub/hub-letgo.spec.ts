@@ -17,6 +17,7 @@ import { ControlsService } from "../services/controls.service";
 import { DriverService } from "../services/driver.service";
 import { RacerService } from "../services/racer.service";
 import { AbilityService } from "./progression/ability.service";
+import { fromNook, NOOKS } from "./progression/nooks";
 import { SHRINK_PACE, SHRINK_SCALE } from "./progression/shrink";
 import type { HubAloft } from "./aloft/hub-aloft";
 import { HubService } from "./hub.service";
@@ -375,5 +376,64 @@ describe("le kart d'un autre joueur sous sa voile", () => {
     // (le nez levé dans la montée, puis il revient à plat)
     expect(states[0].pitch).toBeGreaterThan(0);
     expect(states[1].pitch).toBeLessThanOrEqual(states[0].pitch!);
+  });
+});
+
+describe("HubService : les passages du kart rapetissé", () => {
+  it("trop grand : on le lui dit une fois ; petit : le trésor, une seule fois, et il y reste petit", () => {
+    localStorage.clear();
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: AudioService,
+          useValue: {
+            setVolumes: () => undefined,
+            playFile: () => undefined,
+            synth: () => undefined,
+          },
+        },
+      ],
+    });
+    const hub = TestBed.inject(HubService);
+    const inside = hub as unknown as Inside & {
+      nookView: unknown;
+      nookTick(player: Racer): void;
+      notices: { push(notice: { name: string }): void };
+    };
+    const told: string[] = [];
+    vi.spyOn(inside.notices, "push").mockImplementation((notice) => {
+      told.push(notice.name);
+    });
+    const coins: number[] = [];
+    hub.onClimbTreasure = (_, count) => coins.push(count);
+    inside.nookView = {};
+    const nook = NOOKS[0];
+    const player = (inside.player = kart({
+      airborne: false,
+      ...fromNook(nook, 0, -4),
+      h: nook.base,
+      rotation: nook.way + 180,
+    }));
+    for (let k = 0; k < 5; k++) {
+      inside.nookTick(player);
+    }
+    expect(told.length).toBe(1);
+    // (au fond, à sa taille : la place l'a rapetissé, sans la capacité ni la touche)
+    const { u, v, coins: worth } = nook.treasure!;
+    Object.assign(player, fromNook(nook, u, v));
+    for (let k = 0; k < 30; k++) {
+      inside.shrinkTick(player);
+      inside.nookTick(player);
+    }
+    expect(player.size).toBeCloseTo(SHRINK_SCALE);
+    expect(coins).toEqual([worth]);
+    // (dehors, il regrandit)
+    Object.assign(player, fromNook(nook, 0, -30));
+    for (let k = 0; k < 1200; k++) {
+      inside.shrinkTick(player);
+    }
+    expect(player.size).toBe(1);
+    inside.player = null;
+    inside.nookView = null;
   });
 });

@@ -1,0 +1,502 @@
+import type { Racer } from "../../models/racer";
+import { SHRINK_FITS } from "./shrink";
+
+/**
+ * LES PASSAGES DU KART RAPETISSÉ (shrink.ts) : terriers et trous de souris, un trésor au
+ * fond ; tuyaux, d'un bout à l'autre. En données posées sur l'île, sans la régénérer.
+ *
+ * Un passage est un bloc à demi enterré (`half` de demi-largeur, `long` de profondeur,
+ * `tall` de haut) percé d'une galerie. Son repère : `u` en travers, `v` vers le fond,
+ * depuis sa bouche (x, y) ; `way` (degrés) est le cap de qui entre. Le sol reste celui de
+ * l'île (`base` à la bouche, penché de `tilt`, mesurés sur elle) : seuls ses murs
+ * s'ajoutent, et son dessus, où un kart qui saute se pose.
+ */
+
+/** Une section de la galerie : son milieu, sa demi-largeur, sa hauteur, à `v` */
+export interface NookStation {
+  v: number;
+  u: number;
+  half: number;
+  height: number;
+}
+
+export type NookLook =
+  "terre" | "sable" | "neige" | "bois" | "brique" | "tuyau";
+
+export interface Nook {
+  id: string;
+  name: string;
+  nameEn: string;
+  look: NookLook;
+  /** Le biome où il est posé (vérifié par les tests) */
+  biome: string;
+  x: number;
+  y: number;
+  way: number;
+  base: number;
+  tilt: readonly [number, number];
+  half: number;
+  long: number;
+  tall: number;
+  path: readonly NookStation[];
+  /** Son trésor, au fond (repère du passage) */
+  treasure?: { u: number; v: number; coins: number; name: string };
+  /** Un tuyau : celui où il ressort */
+  to?: string;
+}
+
+/** La galerie d'un terrier : elle serpente un peu, puis sa chambre */
+const burrow = (bend: number): readonly NookStation[] => [
+  { v: 0, u: 0, half: 3.6, height: 5.6 },
+  { v: 14, u: bend * 0.5, half: 3.5, height: 5.4 },
+  { v: 28, u: bend, half: 3.6, height: 5.6 },
+  { v: 35, u: bend * 0.6, half: 9, height: 9 },
+  { v: 50, u: 0, half: 10, height: 10 },
+  { v: 57, u: 0, half: 6, height: 7 },
+];
+/** Un trou de souris : droit, sa chambre plus petite */
+const hole: readonly NookStation[] = [
+  { v: 0, u: 0, half: 3.5, height: 5.6 },
+  { v: 24, u: 0, half: 3.5, height: 5.4 },
+  { v: 29, u: 0, half: 8, height: 8.5 },
+  { v: 46, u: 0, half: 8, height: 8.5 },
+  { v: 50, u: 0, half: 6, height: 7 },
+];
+/** Un tuyau : à mi-longueur (PIPE_SWAP), on ressort de l'autre */
+const pipe: readonly NookStation[] = [
+  { v: 0, u: 0, half: 3.8, height: 6.4 },
+  { v: 50, u: 0, half: 3.8, height: 6.4 },
+];
+
+const BURROW = { half: 22, long: 62, tall: 17 };
+const HOLE = { half: 12, long: 55, tall: 16, path: hole };
+const PIPE = {
+  look: "tuyau",
+  half: 9,
+  long: 54,
+  tall: 13,
+  path: pipe,
+} as const;
+
+/** Au-delà de cette profondeur, on ressort de l'autre tuyau */
+export const PIPE_SWAP = 38;
+
+export const NOOKS: readonly Nook[] = [
+  {
+    ...BURROW,
+    id: "terrier-foret",
+    name: "Le terrier du blaireau",
+    nameEn: "The Badger's Burrow",
+    look: "terre",
+    biome: "forest",
+    x: 10_462,
+    y: 8084,
+    way: 270,
+    base: 79.4,
+    tilt: [0, 0],
+    path: burrow(6),
+    treasure: { u: 0, v: 51, coins: 80, name: "Les économies du blaireau" },
+  },
+  {
+    ...BURROW,
+    id: "terrier-prairie",
+    name: "Le terrier aux carottes",
+    nameEn: "The Carrot Burrow",
+    look: "terre",
+    biome: "meadow",
+    x: 9853,
+    y: 12_047,
+    way: 0,
+    base: 66.8,
+    tilt: [-0.0376, 0.0012],
+    path: burrow(-6),
+    treasure: { u: 0, v: 51, coins: 80, name: "La réserve de carottes en or" },
+  },
+  {
+    ...BURROW,
+    id: "terrier-dunes",
+    name: "Le terrier du fennec",
+    nameEn: "The Fennec's Burrow",
+    look: "sable",
+    biome: "desert",
+    x: 17_086,
+    y: 17_404,
+    way: 270,
+    base: 82.57,
+    tilt: [0.0006, -0.0026],
+    path: burrow(6),
+    treasure: { u: 0, v: 51, coins: 100, name: "Le trésor du fennec" },
+  },
+  {
+    ...BURROW,
+    id: "terrier-sapins",
+    name: "Le terrier de la marmotte",
+    nameEn: "The Marmot's Burrow",
+    look: "neige",
+    biome: "taiga",
+    x: 10_124,
+    y: 2806,
+    way: 180,
+    base: 56.76,
+    tilt: [-0.0233, -0.0365],
+    path: burrow(-6),
+    treasure: { u: 0, v: 51, coins: 100, name: "Les noisettes d'hiver" },
+  },
+  {
+    ...HOLE,
+    id: "souris-village",
+    name: "Le trou de la souris des champs",
+    nameEn: "The Field Mouse's Hole",
+    look: "bois",
+    biome: "meadow",
+    x: 10_933,
+    y: 11_537,
+    way: 270,
+    base: 74.8,
+    tilt: [0, 0],
+    treasure: { u: 0, v: 45, coins: 60, name: "Le fromage en or" },
+  },
+  {
+    ...HOLE,
+    id: "souris-port",
+    name: "Le trou de la souris des villes",
+    nameEn: "The Town Mouse's Hole",
+    look: "brique",
+    biome: "city",
+    x: 2731,
+    y: 8396,
+    way: 180,
+    base: 5,
+    tilt: [0, 0],
+    treasure: { u: 0, v: 45, coins: 80, name: "La tirelire de la souris" },
+  },
+  {
+    ...PIPE,
+    id: "tuyau-ville",
+    name: "Tuyau de Retro City",
+    nameEn: "Retro City Pipe",
+    biome: "city",
+    x: 3598,
+    y: 11_974,
+    way: 180,
+    base: 13.5,
+    tilt: [0, 0],
+    to: "tuyau-port",
+  },
+  {
+    ...PIPE,
+    id: "tuyau-port",
+    name: "Tuyau de Neon Harbour",
+    nameEn: "Neon Harbour Pipe",
+    biome: "city",
+    x: 3001,
+    y: 9608,
+    way: 0,
+    base: 8.23,
+    tilt: [0.0222, -0.0145],
+    to: "tuyau-ville",
+  },
+  {
+    ...PIPE,
+    id: "tuyau-usine",
+    name: "Tuyau nord de l'usine",
+    nameEn: "Factory North Pipe",
+    biome: "meadow",
+    x: 5856,
+    y: 15_512,
+    way: 270,
+    base: 58.79,
+    tilt: [-0.0282, -0.0199],
+    to: "tuyau-friche",
+  },
+  {
+    ...PIPE,
+    id: "tuyau-friche",
+    name: "Tuyau sud de l'usine",
+    nameEn: "Factory South Pipe",
+    biome: "wasteland",
+    x: 6140,
+    y: 16_427,
+    way: 240,
+    base: 78.3,
+    tilt: [0, 0],
+    to: "tuyau-usine",
+  },
+];
+
+export const nookOf = (id: string): Nook | undefined =>
+  NOOKS.find((one) => one.id === id);
+
+/** Un point de l'île dans le repère d'un passage */
+export function inNook(nook: Nook, x: number, y: number) {
+  const a = (nook.way * Math.PI) / 180;
+  const dx = x - nook.x;
+  const dy = y - nook.y;
+  return {
+    u: dx * Math.cos(a) - dy * Math.sin(a),
+    v: dx * Math.sin(a) + dy * Math.cos(a),
+  };
+}
+
+/** L'inverse : un point d'un passage sur l'île */
+export function fromNook(nook: Nook, u: number, v: number) {
+  const a = (nook.way * Math.PI) / 180;
+  return {
+    x: nook.x + u * Math.cos(a) + v * Math.sin(a),
+    y: nook.y - u * Math.sin(a) + v * Math.cos(a),
+  };
+}
+
+export const nookFloor = (nook: Nook, u: number, v: number): number =>
+  nook.base + nook.tilt[0] * u + nook.tilt[1] * v;
+
+/** Son dessus : plat */
+export const nookTop = (nook: Nook): number => nook.base + nook.tall;
+
+/** La galerie à `v` (devant la bouche : comme à la bouche) */
+export function sectionAt(nook: Nook, v: number): Omit<NookStation, "v"> {
+  const { path } = nook;
+  let k = 1;
+  while (k < path.length - 1 && v > path[k].v) {
+    k++;
+  }
+  const a = path[k - 1];
+  const b = path[k];
+  const t = Math.min(1, Math.max(0, (v - a.v) / (b.v - a.v)));
+  return {
+    u: a.u + (b.u - a.u) * t,
+    half: a.half + (b.half - a.half) * t,
+    height: a.height + (b.height - a.height) * t,
+  };
+}
+
+/** Dans la galerie, à `inset` de ses murs */
+export function inGallery(
+  nook: Nook,
+  u: number,
+  v: number,
+  inset: number
+): boolean {
+  if (v > nook.path.at(-1)!.v - inset) {
+    return false;
+  }
+  const { u: middle, half } = sectionAt(nook, v);
+  return Math.abs(u - middle) <= half - inset;
+}
+
+/** De combien (u, v) est dans le bloc gonflé de `margin` (négatif : dehors) */
+export const bodyDepth = (nook: Nook, u: number, v: number, margin: number) =>
+  Math.min(
+    nook.half + margin - Math.abs(u),
+    v + margin,
+    nook.long + margin - v
+  );
+
+/** Un kart un peu sous le dessus s'y pose encore (px) */
+const TOP_CATCH = 3;
+/** Le gabarit du kart (à l'échelle 1) devant un mur */
+const KART_SPAN = 2.5;
+/** Le petit kart, lui, frôle les murs de la galerie */
+const GALLERY_INSET = 1.2;
+/** Pour regrandir : dehors d'autant */
+const ROOM = 6;
+const NEAR = 90;
+
+/** L'aide à l'entrée : devant la bouche, vers son axe */
+const AIM = { ahead: 18, wide: 8, pull: 0.45 };
+
+export class Nooks {
+  constructor(readonly all: readonly Nook[] = NOOKS) {}
+
+  /** Le passage dont le bloc est par là (jamais deux proches) */
+  near(x: number, y: number): Nook | null {
+    for (const nook of this.all) {
+      if (Math.abs(x - nook.x) < NEAR && Math.abs(y - nook.y) < NEAR) {
+        return nook;
+      }
+    }
+    return null;
+  }
+
+  /** Le dessus d'un bloc, pour qui est à sa hauteur (NaN : le sol de l'île) */
+  at(x: number, y: number, level: number): number {
+    const nook = this.near(x, y);
+    if (!nook || !(level >= nookTop(nook) - TOP_CATCH)) {
+      return Number.NaN;
+    }
+    const { u, v } = inNook(nook, x, y);
+    return bodyDepth(nook, u, v, 0) >= 0 ? nookTop(nook) : Number.NaN;
+  }
+
+  /** Le kart ne peut pas aller là : le bloc, sauf sa galerie pour un petit */
+  blocks(racer: Racer, x: number, y: number): boolean {
+    const nook = this.near(x, y);
+    if (!nook || racer.h >= nookTop(nook) - TOP_CATCH) {
+      return false;
+    }
+    const size = racer.size ?? 1;
+    const margin = KART_SPAN * size;
+    const to = inNook(nook, x, y);
+    const deep = bodyDepth(nook, to.u, to.v, margin);
+    if (deep <= 0) {
+      return false;
+    }
+    const from = inNook(nook, racer.x, racer.y);
+    const within =
+      from.v > 0 && inGallery(nook, from.u, from.v, GALLERY_INSET - 0.01);
+    if (
+      (size <= SHRINK_FITS || within) &&
+      inGallery(nook, to.u, to.v, GALLERY_INSET)
+    ) {
+      return false;
+    }
+    if (within) {
+      return true;
+    }
+    // (déjà dedans, posé là ou regrandi contre lui : il en sort toujours)
+    const was = bodyDepth(nook, from.u, from.v, margin);
+    return was <= 0 || deep > was;
+  }
+
+  /** Sous le bloc, dans sa galerie */
+  inside(x: number, y: number, h: number): Nook | null {
+    const nook = this.near(x, y);
+    if (!nook || h >= nookTop(nook) - TOP_CATCH) {
+      return null;
+    }
+    const { u, v } = inNook(nook, x, y);
+    return v >= 1 && inGallery(nook, u, v, 0) ? nook : null;
+  }
+
+  /** La place de regrandir */
+  room(x: number, y: number, h: number): boolean {
+    const nook = this.near(x, y);
+    if (!nook || h >= nookTop(nook) - TOP_CATCH) {
+      return true;
+    }
+    const { u, v } = inNook(nook, x, y);
+    return bodyDepth(nook, u, v, ROOM) <= 0;
+  }
+
+  /** Devant une bouche, trop grand pour entrer */
+  refused(racer: Racer): Nook | null {
+    const nook = this.near(racer.x, racer.y);
+    if (!nook || racer.airborne || (racer.size ?? 1) <= SHRINK_FITS) {
+      return null;
+    }
+    const { u, v } = inNook(nook, racer.x, racer.y);
+    return v > -10 && v < 0 && Math.abs(u) < 6 && racer.h < nookTop(nook) - 6
+      ? nook
+      : null;
+  }
+
+  /** Le petit kart qui vise une bouche, doucement ramené dans son axe (px, sur l'île) */
+  aim(racer: Racer): { dx: number; dy: number } | null {
+    const nook = this.near(racer.x, racer.y);
+    if (!nook || (racer.size ?? 1) > SHRINK_FITS || racer.speed <= 0) {
+      return null;
+    }
+    const { u, v } = inNook(nook, racer.x, racer.y);
+    if (v < -AIM.ahead || v > 4 || Math.abs(u) > AIM.wide) {
+      return null;
+    }
+    if (Math.cos(((racer.rotation - nook.way) * Math.PI) / 180) < 0.7) {
+      return null;
+    }
+    const push = Math.max(-AIM.pull, Math.min(AIM.pull, -u));
+    const a = (nook.way * Math.PI) / 180;
+    return { dx: push * Math.cos(a), dy: -push * Math.sin(a) };
+  }
+
+  /** Au fond d'un tuyau, vers l'autre bout : où il en ressort (null : non) */
+  crossing(racer: Racer) {
+    const nook = this.inside(racer.x, racer.y, racer.h);
+    const out = nook?.to ? nookOf(nook.to) : undefined;
+    if (!nook || !out) {
+      return null;
+    }
+    const { u, v } = inNook(nook, racer.x, racer.y);
+    const turn = racer.rotation - nook.way;
+    if (v < PIPE_SWAP || Math.cos((turn * Math.PI) / 180) <= 0) {
+      return null;
+    }
+    // (demi-tour : ce qui était à sa droite l'est encore)
+    const at = fromNook(out, -u, PIPE_SWAP);
+    return {
+      out,
+      ...at,
+      rotation: (((out.way + 180 + turn) % 360) + 360) % 360,
+      h: nookFloor(out, -u, PIPE_SWAP),
+    };
+  }
+
+  /** Le trésor à portée */
+  treasureAt(racer: Racer): Nook | null {
+    const nook = this.inside(racer.x, racer.y, racer.h);
+    if (!nook?.treasure) {
+      return null;
+    }
+    const { u, v } = inNook(nook, racer.x, racer.y);
+    const { treasure } = nook;
+    return Math.hypot(u - treasure.u, v - treasure.v) < 7 ? nook : null;
+  }
+
+  /**
+   * La caméra (`eye`, dans la scène : y vers le nord) ramenée vers le kart, jamais dans
+   * un bloc ni au-dessus de la voûte de sa galerie
+   */
+  keepCamera(
+    kart: { x: number; y: number; h: number },
+    eye: { x: number; y: number; z: number }
+  ) {
+    const nook = this.near(kart.x, kart.y);
+    if (!nook || kart.h >= nookTop(nook) - TOP_CATCH) {
+      return;
+    }
+    const a = inNook(nook, kart.x, kart.y);
+    const b = inNook(nook, eye.x, -eye.y);
+    const top = nookTop(nook) + 1;
+    const free = (u: number, v: number) =>
+      bodyDepth(nook, u, v, 1) <= 0 || inGallery(nook, u, v, 0.8);
+    if (eye.z < top || inGallery(nook, a.u, a.v, 0)) {
+      let t = 0;
+      while (
+        t < 1 &&
+        free(a.u + (b.u - a.u) * (t + 0.1), a.v + (b.v - a.v) * (t + 0.1))
+      ) {
+        t += 0.1;
+      }
+      t = Math.min(1, t);
+      const at = fromNook(nook, a.u + (b.u - a.u) * t, a.v + (b.v - a.v) * t);
+      eye.x = at.x;
+      eye.y = -at.y;
+    }
+    const e = inNook(nook, eye.x, -eye.y);
+    if (e.v > 0 && inGallery(nook, e.u, e.v, 0)) {
+      eye.z = Math.min(
+        eye.z,
+        nookFloor(nook, e.u, e.v) + sectionAt(nook, e.v).height - 0.4
+      );
+    }
+  }
+}
+
+/** Les emprises où l'herbe ne pousse pas (x0, y0, x1, y1) */
+export function nookClearings(
+  nooks: readonly Nook[] = NOOKS
+): [number, number, number, number][] {
+  return nooks.map((nook) => {
+    const corners = [
+      fromNook(nook, -nook.half, -10),
+      fromNook(nook, nook.half, -10),
+      fromNook(nook, -nook.half, nook.long),
+      fromNook(nook, nook.half, nook.long),
+    ];
+    return [
+      Math.min(...corners.map((c) => c.x)),
+      Math.min(...corners.map((c) => c.y)),
+      Math.max(...corners.map((c) => c.x)),
+      Math.max(...corners.map((c) => c.y)),
+    ];
+  });
+}

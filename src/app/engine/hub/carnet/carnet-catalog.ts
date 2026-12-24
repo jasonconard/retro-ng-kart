@@ -12,6 +12,7 @@
  * the villages, oases, colossi... of a place).
  */
 
+import { fromNook, NOOKS } from "../progression/nooks";
 import { IslandPlaceType, islandPlaceNear } from "./island-places";
 // The names of src/data/lieux.json laid over before islandPlaceNear reads them
 import "./place-names";
@@ -1236,6 +1237,37 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
       "Des fresques vieilles de dix mille ans : un chasseur, un bison, et le bison au volant. Le professeur Ocre a une théorie, mais il n'ose pas la publier.",
     points: [{ ...p(21_876, 14_950), min: 190 }],
     radius: S,
+    apart: true,
+  },
+  // Les passages du kart rapetissé (progression/nooks.ts) : trouvés de l'intérieur
+  {
+    id: "terriers",
+    name: "Terriers et trous de souris",
+    region: "campagne",
+    biome: "meadow",
+    description:
+      "Des portes de la taille d'une carotte, avec un fanion devant. Les locataires sont sortis, leurs économies non. Un tampon par terrier.",
+    points: NOOKS.filter((nook) => nook.treasure).map((nook) => ({
+      ...fromNook(nook, 0, 42),
+      name: nook.name,
+    })),
+    radius: 12,
+    stamps: true,
+    apart: true,
+  },
+  {
+    id: "tuyaux",
+    name: "Les petits tuyaux",
+    region: "ville",
+    biome: "city",
+    description:
+      "On entre par un bout, on ressort loin de là, et personne au service des eaux ne sait expliquer comment.",
+    points: NOOKS.filter((nook) => nook.to).map((nook) => ({
+      ...fromNook(nook, 0, 24),
+      name: nook.name,
+    })),
+    radius: 9,
+    stamps: true,
     apart: true,
   },
   // Les îles du ciel (aloft/) : on ne les découvre qu'à leur hauteur

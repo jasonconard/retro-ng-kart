@@ -63,6 +63,8 @@ export interface HubGrassOptions {
   density: number;
   /** New tiles built per frame stop after this long (ms; at least one per frame) */
   budget?: number;
+  /** Boxes with no grass (x0, y0, x1, y1): what the game itself puts on the island */
+  clearings?: readonly (readonly [number, number, number, number])[];
 }
 
 export interface HubGrassStats {
@@ -465,7 +467,7 @@ export class HubGrass {
     parent: Object3D,
     options: HubGrassOptions
   ) {
-    this.options = { budget: 1.5, ...options };
+    this.options = { budget: 1.5, clearings: [], ...options };
     this.floors = decodeBossArenas(island.info.bosses).filter(
       (arena) => arena.puddles || arena.id === "aigle"
     );
@@ -744,7 +746,10 @@ export class HubGrass {
       ATTR_WATER | ATTR_LAVA | ATTR_ROAD | ATTR_BRIDGE | ATTR_PORTAL;
     // (no grass under a roof: the halls of island.json touching the tile, the toxic
     // lab's bunker and its underground, the factory's hall...)
-    const roofs = (island.info.halls ?? []).filter(
+    const roofs = [
+      ...(island.info.halls ?? []),
+      ...(this.options.clearings ?? []),
+    ].filter(
       ([hx0, hy0, hx1, hy1]) =>
         hx1 >= x0 &&
         hx0 <= x0 + GRASS_TILE &&

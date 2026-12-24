@@ -21,6 +21,7 @@ import { DEEP_CHESTS } from "../../engine/hub/deep/deep-layout";
 import { VEHICLES } from "../../menu/catalog";
 import { AloftService } from "../../engine/hub/aloft/aloft.service";
 import { ClimbService } from "../../engine/hub/progression/climb.service";
+import { NookService } from "../../engine/hub/progression/nook.service";
 import { CLIMB_WALLS } from "../../engine/hub/progression/climb-places";
 import { DeepService } from "../../engine/hub/deep/deep.service";
 
@@ -144,6 +145,7 @@ describe("SaveService (Options › Données)", () => {
     const islets = TestBed.inject(IsletService);
     const climbs = TestBed.inject(ClimbService);
     const aloft = TestBed.inject(AloftService);
+    const nooks = TestBed.inject(NookService);
     const wall = CLIMB_WALLS.find((one) => one.treasure)!.id;
     const fill = () => {
       challenges.earn(500);
@@ -153,6 +155,7 @@ describe("SaveService (Options › Données)", () => {
       deep.round(30);
       islets.find("coffre");
       expect(climbs.claim(wall)).toBe(true);
+      expect(nooks.claim("terrier-foret")).toBe(true);
       expect(aloft.claim("gres-temple")).toBe(true);
     };
     fill();
@@ -170,13 +173,14 @@ describe("SaveService (Options › Données)", () => {
     });
     expect(islets.count()).toBe(0);
     expect(climbs.found()).toEqual([]);
+    expect(nooks.found()).toEqual([]);
     expect(aloft.found()).toEqual({ chests: [], best: null });
     // (et se regagne vraiment)
     fill();
     expect(challenges.coins()).toBe(500);
     // Un fichier d'avant ces trésors : ses pièces, donc aucun d'eux
     const file = JSON.parse(JSON.stringify(saves.snapshot()));
-    for (const part of ["deep", "islets", "climbs", "aloft"]) {
+    for (const part of ["deep", "islets", "climbs", "nooks", "aloft"]) {
       delete file[part];
     }
     saves.importData(file);
@@ -184,6 +188,7 @@ describe("SaveService (Options › Données)", () => {
       deep.chests().size +
         islets.count() +
         climbs.found().length +
+        nooks.found().length +
         aloft.chests().size
     ).toBe(0);
     saves.reset("all");

@@ -1,5 +1,5 @@
 import type { Racer } from "../../models/racer";
-import { SHRINK_SCALE, Shrink, ShrinkEvent } from "./shrink";
+import { SHRINK_SCALE, Shrink, ShrinkEvent, ShrinkInput } from "./shrink";
 
 /**
  * Rapetisser branché sur l'île (HubService n'a que des appels courts) : l'état
@@ -30,8 +30,11 @@ export class KartShrink {
   scale = 1;
 
   /** Un pas ; sa taille écrite sur le kart (`racer.size`), que tout lit */
-  tick(racer: Racer, input: { held: boolean; may: boolean }): ShrinkEvent {
-    const event = this.shrink.tick({ ...input, room: true, narrow: false });
+  tick(
+    racer: Racer,
+    input: Pick<ShrinkInput, "held" | "may"> & Partial<ShrinkInput>
+  ): ShrinkEvent {
+    const event = this.shrink.tick({ room: true, narrow: false, ...input });
     racer.size = this.shrink.scale;
     return event;
   }

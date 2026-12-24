@@ -232,6 +232,8 @@ export class TunnelTerrain implements TerrainProvider {
    * island's, whatever the height asked at: their sides are cliffs
    */
   crags: { at(x: number, y: number): number } | null = null;
+  /** The shrunken kart's passages (progression/nooks.ts): their tops, from up there only */
+  nooks: { at(x: number, y: number, level: number): number } | null = null;
   /**
    * The kart asking is under its glider's sail (HubService.glide): a deck's rim under it
    * is no wall as high as the sky, but this high (RIM_GLIDE)
@@ -306,7 +308,10 @@ export class TunnelTerrain implements TerrainProvider {
 
   /** The top of the rock (`crags`) at (x, y), NaN: none */
   private cragTop(x: number, y: number): number {
-    return this.crags?.at(x, y) ?? Number.NaN;
+    const crag = this.crags?.at(x, y) ?? Number.NaN;
+    return Number.isNaN(crag)
+      ? (this.nooks?.at(x, y, this.level) ?? Number.NaN)
+      : crag;
   }
 
   /** On the overlay's ground at (x, y), at the height attended (a climbing lane's) */
