@@ -187,6 +187,8 @@ export class HubKart3d {
       arm?: number;
       /** The amphibious kart's floats (0 folded … 1 inflated) */
       float?: number;
+      /** The climber's claws on its wheels (0 drawn in … 1 out) */
+      claws?: number;
       /** Tilted on a wave (rad): nose up, its left side up */
       pitch?: number;
       roll?: number;
@@ -219,6 +221,7 @@ export class HubKart3d {
         fire: more.fire ?? 0,
         arm: more.arm ?? 0,
         float: more.float ?? 0,
+        claws: more.claws ?? 0,
       },
       more.fx,
       more.far

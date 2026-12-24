@@ -304,6 +304,8 @@ export const EN_HUD: Record<keyof typeof FR_HUD, string> = {
   "hud.islet.coffre": "The galleon's treasure",
   "hud.islet.lumiere": "Lighthouse keeper",
   "hud.islet.rebond": "The big bounce",
+  "hud.climb.eyebrow": "Marked wall",
+  "hud.climb.locked": "You would need claw tyres to climb here",
   "hud.boss.ability.notice": "New ability",
   "hud.boss.slime.merge": "They merge again in {n} s",
   "hud.boss.slime.split": "Pop the two big ones: they split again!",

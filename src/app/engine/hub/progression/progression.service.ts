@@ -110,6 +110,9 @@ export class ProgressionService {
         this.challenges.award(this.i18n.t(ISLET_SUCCESS[secret]), info.coins);
       }
     };
+    // (le trésor d'une paroi marquée, une fois : ses pièces)
+    this.hub.onClimbTreasure = (name, coins) =>
+      this.challenges.award(name, coins);
     // (un animal rare rencontré : ses pièces, une fois ; son autocollant : au garage)
     // (tous : le succès, la livrée légendaire)
     this.carnet.onRareFound = () => {

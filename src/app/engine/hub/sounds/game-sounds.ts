@@ -67,6 +67,9 @@ export const GAME_SOUNDS = {
   "amb-labo": 0.22,
   "amb-gala": 0.2,
   "amb-restaurant": 0.22,
+  // Les pneus à griffes (progression/climber.ts) : à valider à l'oreille
+  "sol-griffes": 0.2,
+  "kart-griffes": 0.32,
 } satisfies Record<string, number | null>;
 
 export type GameSoundId = keyof typeof GAME_SOUNDS;

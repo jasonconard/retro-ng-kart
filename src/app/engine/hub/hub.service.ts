@@ -375,6 +375,11 @@ import {
   waveTilt,
 } from "./progression/amphibious";
 import { COURSE_NEEDS } from "./progression/abilities";
+import { KartClimb } from "./progression/kart-climb";
+import { ClimbView } from "./progression/climb-view";
+import { ClimbService } from "./progression/climb.service";
+import { CLIMB_WALLS } from "./progression/climb-places";
+import { ClimbEvent, wallSpot } from "./progression/climber";
 import type { ChallengeMarks } from "./challenges/challenge.service";
 import {
   ChallengeStartMark,
@@ -830,12 +835,15 @@ export class HubService implements HubDebugHost {
   /** The kart's abilities: lent for a race that needs one, taken back after it */
   private readonly abilities = inject(AbilityService);
   private readonly isletSecrets = inject(IsletService);
+  private readonly climbFinds = inject(ClimbService);
   /** The secret islets out at sea (islets/): drawn, and their one-time finds told */
   private isletsView: IsletsView | null = null;
   /** Le modèle de l'épave du galion, le temps de monter la scène */
   private wreckModel: Object3D | null = null;
   private stillFrom = 0;
   onIsletSecret: ((secret: IsletSecret) => void) | null = null;
+  /** Told a treasure found on top of a marked wall: its name, its coins */
+  onClimbTreasure: ((name: string, coins: number) => void) | null = null;
   /** La pièce du macareux pirate ramassée (progression.service.ts) */
   onRareCoin: ((coins: number) => void) | null = null;
   /** The zones whose relay is open (progression.service.ts): their crystal lit */
@@ -1467,6 +1475,7 @@ export class HubService implements HubDebugHost {
           FISHERMAN.y
         );
       }
+      this.terrain.crags = this.kartClimb.crags;
       // (the prelude's door shut until its guardian is beaten)
       this.syncPreludeGate();
       // (back from a race in a tunnel: on its floor, not on the mountain over it)
@@ -1976,6 +1985,7 @@ export class HubService implements HubDebugHost {
     player.accelerationLevel = 0;
     player.fallStart = -1;
     this.shoreCarry = null;
+    this.kartClimb.reset();
     // (out of any tunnel: on the ground there, entered again by a portal)
     // (and under any platform: on the island's ground)
     if (this.terrain) {
@@ -2315,6 +2325,7 @@ export class HubService implements HubDebugHost {
     this.rares = [];
     this.isletsView?.dispose();
     this.isletsView = null;
+    this.kartClimb.dispose();
     this.mist?.dispose();
     this.mist = null;
     this.wadeLine = null;
@@ -2697,6 +2708,9 @@ export class HubService implements HubDebugHost {
         this.wreckModel
       );
       this.wreckModel = null;
+      this.kartClimb.show(scene, farScene, far * LANDMARK_NEAR_REACH, (id) =>
+        this.climbFinds.has(id)
+      );
     }
 
     // The sky of the hour: a dome following the camera, the sun, the moon, the stars
@@ -2799,9 +2813,13 @@ export class HubService implements HubDebugHost {
     }
   }
 
+  /** The last tick's time (the race's clock) */
+  private tickedAt = 0;
+
   private tick(now: number) {
     const player = this.player;
     this.ticks++;
+    this.tickedAt = now;
     this.water?.tick(1 / 60);
     if (this.terrain?.islets) {
       this.terrain.islets.time += PHYSICS_STEP;
@@ -2895,6 +2913,7 @@ export class HubService implements HubDebugHost {
     });
     this.trafficContact(player, now);
     this.isletFinds(player, now);
+    this.climbTreasure(player);
     // Across a climbing lane's seam: moved on the map, drawn where it was
     // (into a lane only going its way: not driving past its foot)
     let jump = walls?.seam(
@@ -3388,6 +3407,7 @@ export class HubService implements HubDebugHost {
     player.accelerationLevel = 0;
     player.fallStart = -1;
     this.shoreCarry = null;
+    this.kartClimb.reset();
     if (this.terrain) {
       this.terrain.inside = -1;
       this.terrain.place(x, y, undefined);
@@ -3503,6 +3523,9 @@ export class HubService implements HubDebugHost {
     const rs = this.racerService;
     // (where two tunnels cross, one over the other: this kart's floor)
     this.terrain?.attend(racer.h);
+    if (racer === this.player && this.climbs(racer, actions)) {
+      return;
+    }
     if (actions[MoveAction.go_backward]) {
       rs.move(racer, MoveAction.go_backward);
     }
@@ -3538,6 +3561,94 @@ export class HubService implements HubDebugHost {
       }
     } else {
       rs.driftTurbo(racer);
+    }
+  }
+
+  /** The claw tyres (progression/kart-climb.ts): the marked walls, the kart on them */
+  private readonly kartClimb = new KartClimb();
+  private debugClimb = false;
+
+  private readonly installClimb = addHubDebug(
+    "griffes",
+    async (where: string | boolean = true) => {
+      this.debugClimb = where !== false;
+      const wall = CLIMB_WALLS.find((one) => one.id === where);
+      if (wall) {
+        const at = wallSpot(wall, 0, -60);
+        await this.teleport(at.x, at.y, wall.way, true);
+      }
+      return this.debugClimb
+        ? `pneus à griffes : essai ; parois : ${CLIMB_WALLS.map((one) => one.id).join(", ")}`
+        : "pneus à griffes : selon la partie";
+    }
+  );
+
+  /**
+   * The kart may climb: the ability won, in a free ride (not in a challenge: no short
+   * cut, the records kept fair), or lent by the race's course, the boss's fight
+   */
+  private mayClimb(): boolean {
+    if (this.abilities.set.lent.has("grimpeur")) {
+      return true;
+    }
+    return (
+      !this.race &&
+      this.challengeMarks === null &&
+      (this.debugClimb || this.abilities.has("grimpeur"))
+    );
+  }
+
+  /** The player's kart on a marked wall this tick: driven by its claws only */
+  private climbs(
+    player: Racer,
+    actions: Partial<Record<MoveAction, boolean>>
+  ): boolean {
+    return this.kartClimb.drive(
+      player,
+      actions,
+      {
+        may: this.mayClimb(),
+        hit: player.spinUntil > this.tickedAt,
+        max: this.drivers.getCarMaxSpeed(player),
+        ground: this.dryGround,
+      },
+      this.climbEvent
+    );
+  }
+
+  private readonly dryGround = (x: number, y: number): number =>
+    this.terrain?.rideAt(x, y) ?? 0;
+
+  private readonly climbEvent = (event: ClimbEvent) => {
+    if (event === "grip") {
+      this.racerService.cancelDrift(this.player);
+      this.playGame("kart-griffes");
+    } else if (event === "refused") {
+      this.notices.push({
+        kind: "hint",
+        eyebrow: this.i18n.t("hud.climb.eyebrow"),
+        name: this.i18n.t("hud.climb.locked"),
+        waiting: this.i18n.t("hud.climb.eyebrow"),
+      });
+    }
+  };
+
+  /** A treasure on top of a marked wall, in a free ride: told once */
+  private climbTreasure(player: Racer) {
+    if (player.airborne) {
+      return;
+    }
+    const wall = ClimbView.treasureAt(
+      CLIMB_WALLS,
+      player.x,
+      player.y,
+      player.h
+    );
+    if (wall?.treasure && this.climbFinds.claim(wall.id)) {
+      if (!this.silent) {
+        this.audio.synth((ctx, out) => playIsletSound(ctx, out, "chest"));
+      }
+      this.onClimbTreasure?.(wall.treasure.name, wall.treasure.coins);
     }
   }
 
@@ -3825,6 +3936,10 @@ export class HubService implements HubDebugHost {
 
   private updateHeight(racer: Racer, now: number) {
     this.terrain?.attend(racer.h);
+    // (on a marked wall: its height is its climb's)
+    if (racer === this.player && this.kartClimb.on) {
+      return;
+    }
     const event = this.racerService.updateHeight(racer);
     if (event === "takeOff") {
       if (racer.jumpStart >= 0 && now - racer.jumpStart < TRICK_WINDOW) {
@@ -4685,6 +4800,7 @@ export class HubService implements HubDebugHost {
       // (up a climbing lane's wall: off, the ground they would light is where the
       // kart is on the map, not where it is drawn)
       fall.visible &&
+        !this.kartClimb.on &&
         !(this.features?.antiGravity()?.onWall(x, y, ground) ?? false)
     );
     this.lamps?.update(Math.min(0.1, delta / 1000), x, y, ground);
@@ -4696,6 +4812,11 @@ export class HubService implements HubDebugHost {
       (this.lamps?.level ?? 0) > 0
     );
     if (this.camera) {
+      this.kartClimb.view?.render(
+        Math.min(0.1, delta / 1000),
+        this.camera.position.x,
+        -this.camera.position.y
+      );
       this.isletsView?.render(
         Math.min(0.1, delta / 1000),
         this.terrain.islets?.time ?? 0,
@@ -4786,6 +4907,7 @@ export class HubService implements HubDebugHost {
         lift: party?.lift ?? 0,
         arm: party?.arm ?? 0,
         float: this.floatShown,
+        claws: this.kartClimb.animate(player, this.mayClimb(), delta),
         pitch: this.wavePitch,
         roll: this.waveRoll,
       }
@@ -4885,6 +5007,8 @@ export class HubService implements HubDebugHost {
       const lower = close ? CAMERA_HEIGHT - CLOSE_HEIGHT : 0;
       camera.position.x = obj.position.x + behind * cos * view;
       camera.position.y = obj.position.y + behind * sin * view;
+      // (never inside a marked wall's rock, the kart with its back to it)
+      this.kartClimb.keepCamera({ x, y, h: ground }, camera.position);
       camera.position.z =
         Math.max(
           this.cameraGround + player.z - lower,
@@ -4948,6 +5072,18 @@ export class HubService implements HubDebugHost {
     } else {
       obj.quaternion.identity();
       camera.up.set(0, 0, 1);
+    }
+    // (on a marked wall: laid on it, the camera with it)
+    if (this.kartClimb.on || this.kartClimb.rig.active) {
+      this.kartClimb.pose(
+        obj,
+        camera,
+        target,
+        { x, y, h: ground, rotation },
+        terrain.heightAt(x, y),
+        this.paused ? 0 : delta,
+        mode === "first"
+      );
     }
     camera.lookAt(target);
     if (player.status === RacerStatus.drifting && this.ticks % 10 > 5) {
@@ -5722,11 +5858,16 @@ export class HubService implements HubDebugHost {
     if (player.bonus > 1) {
       flags |= KART_FLAGS.boost;
     }
+    // (on a marked wall: where it is on the map, the others lay it on it)
+    const climbing = this.kartClimb.on;
+    if (climbing) {
+      flags |= KART_FLAGS.climb;
+    }
     this.multi.publish(
       now,
-      obj.position.x,
-      -obj.position.y,
-      obj.position.z - player.zBeforeJump,
+      climbing ? player.x : obj.position.x,
+      climbing ? player.y : -obj.position.y,
+      climbing ? player.h : obj.position.z - player.zBeforeJump,
       player.rotation,
       player.speed,
       this.viewTurn,
@@ -5758,7 +5899,8 @@ export class HubService implements HubDebugHost {
         (id, at) => multi.emoteOf(id, at),
         kart3dLookOf,
         () => this.driftFx,
-        (x, y) => this.terrain?.isSea(x, y) ?? false
+        (x, y) => this.terrain?.isSea(x, y) ?? false,
+        (kart, x, y, z) => this.kartClimb.layRemote(kart, x, y, z)
       );
     }
     const others = multi.others();
@@ -7497,6 +7639,7 @@ export class HubService implements HubDebugHost {
       player.accelerationLevel = 0;
       player.fallStart = -1;
       player.respawned = false;
+      this.kartClimb.reset();
       player.spinUntil = -1;
       player.knockX = 0;
       player.knockY = 0;
@@ -8140,6 +8283,7 @@ export class HubService implements HubDebugHost {
       player.finishTime = null;
       player.fallStart = -1;
       player.respawned = false;
+      this.kartClimb.reset();
       player.airborne = false;
       player.vz = 0;
       player.speed = 0;
@@ -8577,6 +8721,9 @@ export class HubService implements HubDebugHost {
         }
       },
       push: (racer, dx, dy) => {
+        if (racer === this.player && this.kartClimb.push(dx, dy)) {
+          return;
+        }
         this.terrain?.attend(racer.h);
         // (in short steps: a blast's knock and a bump's in the same tick may be
         // longer than a deck's rail is wide, and took the kart through it)
@@ -9304,6 +9451,9 @@ export class HubService implements HubDebugHost {
     const { terrain, island } = this;
     if (!terrain || !island || player.airborne) {
       return null;
+    }
+    if (this.kartClimb.on) {
+      return "griffes";
     }
     const { x, y, h } = player;
     terrain.attend(h);

@@ -149,6 +149,8 @@ export const KART_FLAGS = {
   boost: 8,
   /** A heavy hit's somersault: its turn (deg) is the somersault's, not a spin's */
   flip: 16,
+  /** On a marked wall, its claw tyres out (hub/progression/climber.ts) */
+  climb: 128,
 } as const;
 
 /**

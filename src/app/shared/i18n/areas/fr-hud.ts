@@ -310,6 +310,8 @@ export const FR_HUD = {
   "hud.islet.coffre": "Le trésor du galion",
   "hud.islet.lumiere": "Gardien du phare",
   "hud.islet.rebond": "Le grand rebond",
+  "hud.climb.eyebrow": "Paroi marquée",
+  "hud.climb.locked": "Il faudrait des pneus à griffes pour grimper là",
   "hud.boss.ability.notice": "Nouvelle capacité",
   "hud.boss.slime.merge": "Ils se recollent dans {n} s",
   "hud.boss.slime.split": "Perce les deux gros : ils se divisent encore !",

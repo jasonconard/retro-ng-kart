@@ -3893,5 +3893,385 @@
       }
     ],
     "integration": "en jeu : assets/sfx/jeu/amb-restaurant.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-sol-griffes",
+    "name": "Rouler sur une paroi, pneus à griffes",
+    "text": "(tools/sfx/griffes-aigle.py)",
+    "duration": 1.6,
+    "loop": true,
+    "round": 1,
+    "status": "à valider à l'oreille",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 846434,
+        "title": "Low Stone Rubbing – Deep Rock Scrape",
+        "author": "NikoletB",
+        "url": "https://freesound.org/s/846434/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 380254,
+        "title": "Freezer Ice Scrape Knife 14.wav",
+        "author": "Glitchedtones",
+        "url": "https://freesound.org/s/380254/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/sol-griffes.mp3 (à valider à l'oreille)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-kart-griffes",
+    "name": "Les griffes s'accrochent à la paroi",
+    "text": "(tools/sfx/griffes-aigle.py)",
+    "duration": 0.49,
+    "loop": false,
+    "round": 1,
+    "status": "à valider à l'oreille",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 743257,
+        "title": "Short Grind Sound",
+        "author": "qubodup",
+        "url": "https://freesound.org/s/743257/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 669449,
+        "title": "SFX_stone_scrap_massive_01.wav",
+        "author": "EricsSoundschmiede",
+        "url": "https://freesound.org/s/669449/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/kart-griffes.mp3 (à valider à l'oreille)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-aigle-cri",
+    "name": "Aigle des cimes : il crie",
+    "text": "(tools/sfx/griffes-aigle.py)",
+    "duration": 1.85,
+    "loop": false,
+    "round": 1,
+    "status": "à valider à l'oreille",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 575524,
+        "title": "red-tailed-hawk.wav",
+        "author": "1888software",
+        "url": "https://freesound.org/s/575524/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 697363,
+        "title": "Eagle s.mp3",
+        "author": "GrayEpic",
+        "url": "https://freesound.org/s/697363/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/aigle-cri.mp3 (à valider à l'oreille)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-aigle-ailes",
+    "name": "Aigle des cimes : un battement d'ailes",
+    "text": "(tools/sfx/griffes-aigle.py)",
+    "duration": 1.08,
+    "loop": false,
+    "round": 1,
+    "status": "à valider à l'oreille",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 596541,
+        "title": "Large Wings Flapping - Foley.wav",
+        "author": "tothrec2",
+        "url": "https://freesound.org/s/596541/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 389634,
+        "title": "Wing Flap 1.wav",
+        "author": "_stubb",
+        "url": "https://freesound.org/s/389634/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/aigle-ailes.mp3 (à valider à l'oreille)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-aigle-ombre",
+    "name": "Aigle des cimes : le piqué s'annonce",
+    "text": "(tools/sfx/griffes-aigle.py)",
+    "duration": 0.84,
+    "loop": false,
+    "round": 1,
+    "status": "à valider à l'oreille",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 575524,
+        "title": "red-tailed-hawk.wav",
+        "author": "1888software",
+        "url": "https://freesound.org/s/575524/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 558736,
+        "title": "brush-rising-woosh-muffle-000212_0029S3_D 057-062 069-100 003-007.wav",
+        "author": "Gerent",
+        "url": "https://freesound.org/s/558736/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/aigle-ombre.mp3 (à valider à l'oreille)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-aigle-pique",
+    "name": "Aigle des cimes : il pique",
+    "text": "(tools/sfx/griffes-aigle.py)",
+    "duration": 1.33,
+    "loop": false,
+    "round": 1,
+    "status": "à valider à l'oreille",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 234547,
+        "title": "Big Swoosh",
+        "author": "Electroviolence",
+        "url": "https://freesound.org/s/234547/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/aigle-pique.mp3 (à valider à l'oreille)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-aigle-serres",
+    "name": "Aigle des cimes : ses serres frappent le sol",
+    "text": "(tools/sfx/griffes-aigle.py)",
+    "duration": 1.21,
+    "loop": false,
+    "round": 1,
+    "status": "à valider à l'oreille",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 669714,
+        "title": "single big impact, large creature jumping down.wav",
+        "author": "vestibule-door",
+        "url": "https://freesound.org/s/669714/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 567250,
+        "title": "Dropping Rocks",
+        "author": "iwanPlays",
+        "url": "https://freesound.org/s/567250/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/aigle-serres.mp3 (à valider à l'oreille)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-aigle-pose",
+    "name": "Aigle des cimes : il se pose",
+    "text": "(tools/sfx/griffes-aigle.py)",
+    "duration": 0.92,
+    "loop": false,
+    "round": 1,
+    "status": "à valider à l'oreille",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 389633,
+        "title": "Wing Flap 2.wav",
+        "author": "_stubb",
+        "url": "https://freesound.org/s/389633/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 536766,
+        "title": "Thud.ogg",
+        "author": "egomassive",
+        "url": "https://freesound.org/s/536766/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/aigle-pose.mp3 (à valider à l'oreille)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-aigle-rafale",
+    "name": "Aigle des cimes : la bourrasque",
+    "text": "(tools/sfx/griffes-aigle.py)",
+    "duration": 2.68,
+    "loop": false,
+    "round": 1,
+    "status": "à valider à l'oreille",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 726317,
+        "title": "wind 6",
+        "author": "ZIP.Creates",
+        "url": "https://freesound.org/s/726317/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/aigle-rafale.mp3 (à valider à l'oreille)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-aigle-souffle",
+    "name": "Aigle des cimes : le vent se lève",
+    "text": "(tools/sfx/griffes-aigle.py)",
+    "duration": 1.97,
+    "loop": false,
+    "round": 1,
+    "status": "à valider à l'oreille",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 379463,
+        "title": "Wind1.ogg",
+        "author": "vandale",
+        "url": "https://freesound.org/s/379463/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/aigle-souffle.mp3 (à valider à l'oreille)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-aigle-blesse",
+    "name": "Aigle des cimes : touché",
+    "text": "(tools/sfx/griffes-aigle.py)",
+    "duration": 0.88,
+    "loop": false,
+    "round": 1,
+    "status": "à valider à l'oreille",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 697363,
+        "title": "Eagle s.mp3",
+        "author": "GrayEpic",
+        "url": "https://freesound.org/s/697363/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 389634,
+        "title": "Wing Flap 1.wav",
+        "author": "_stubb",
+        "url": "https://freesound.org/s/389634/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/aigle-blesse.mp3 (à valider à l'oreille)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-aigle-meurt",
+    "name": "Aigle des cimes : il s'apaise",
+    "text": "(tools/sfx/griffes-aigle.py)",
+    "duration": 3.32,
+    "loop": false,
+    "round": 1,
+    "status": "à valider à l'oreille",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 575524,
+        "title": "red-tailed-hawk.wav",
+        "author": "1888software",
+        "url": "https://freesound.org/s/575524/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 596541,
+        "title": "Large Wings Flapping - Foley.wav",
+        "author": "tothrec2",
+        "url": "https://freesound.org/s/596541/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/aigle-meurt.mp3 (à valider à l'oreille)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-aigle-pierres",
+    "name": "Des pierres tombent du nid",
+    "text": "(tools/sfx/griffes-aigle.py)",
+    "duration": 1.77,
+    "loop": false,
+    "round": 1,
+    "status": "à valider à l'oreille",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 567251,
+        "title": "Stones Falling",
+        "author": "iwanPlays",
+        "url": "https://freesound.org/s/567251/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/aigle-pierres.mp3 (à valider à l'oreille)"
   }
 ]
