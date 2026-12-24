@@ -259,6 +259,20 @@ $line: rgba(255, 255, 255, 0.2);
   }
 }
 
+// (la Moissonneuse : son pré)
+.radar.field {
+  background: #3f4a24;
+
+  .radar-dome {
+    background: #8fae4e;
+  }
+
+  .radar-serpent,
+  .radar-serpent.gold {
+    background: #2f7f8c;
+  }
+}
+
 // (le Titan de lave : son cratère)
 .radar.crater {
   background: #2a2027;

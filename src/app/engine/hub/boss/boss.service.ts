@@ -11,6 +11,8 @@ import { ChallengeService } from "../challenges/challenge.service";
 import { NoticeService } from "../notices/notice.service";
 import { I18nService } from "../../../shared/i18n/i18n.service";
 import { ABILITIES, AbilityId } from "../progression/abilities";
+import { VEHICLES } from "../../../menu/catalog";
+import { PARTS_EN } from "../../../menu/catalog-en";
 import { pilotOf } from "../../race/pilot-locks";
 import { AbilityService } from "../progression/ability.service";
 import { fightTexts } from "./boss-catalog-en";
@@ -61,6 +63,8 @@ export interface BossReward {
   ability?: string;
   /** Le pilote qu'il donne au garage (le Capitaine), if any */
   pilot?: { id: string; name: string };
+  /** Le véhicule qu'il donne au garage (la Moissonneuse : le tracteur), if any */
+  vehicle?: string;
   record: boolean;
 }
 
@@ -165,6 +169,7 @@ export class BossService {
       this.challenges.award(boss.success, boss.coins);
     }
     const pilot = pilotOf(boss.id);
+    const vehicle = this.vehicleOf(boss.id);
     if (boss.ability) {
       this.winAbility(boss.ability);
     }
@@ -174,9 +179,20 @@ export class BossService {
       accessory: boss.accessory?.name ?? null,
       success: boss.success,
       ...(pilot ? { pilot } : {}),
+      ...(vehicle ? { vehicle } : {}),
       ...(boss.ability ? { ability: this.abilityText(boss.ability).name } : {}),
       record,
     };
+  }
+
+  /** Le véhicule du garage que ce boss ouvre (catalog.ts, « boss:<id> »), son nom */
+  private vehicleOf(boss: string): string | null {
+    const part = VEHICLES.find((one) => one.unlockKey === `boss:${boss}`);
+    if (!part) {
+      return null;
+    }
+    const english = this.i18n.language() === "en";
+    return (english ? PARTS_EN[part.id]?.name : null) ?? part.name;
   }
 
   private abilityText(id: AbilityId): { name: string; text: string } {

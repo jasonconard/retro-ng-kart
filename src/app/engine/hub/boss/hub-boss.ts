@@ -44,6 +44,7 @@ import { TITAN_DOME, TITAN_ID, titanBoxes } from "./titan-crater";
 import { TitanLave } from "./titan-lave";
 import { BEACH, CAPITAINE_ID, fromFrame, ghostBoxes } from "./ghost-ship";
 import { Capitaine } from "./capitaine";
+import { Moissonneuse } from "./moissonneuse";
 
 /**
  * A boss fight on the island (the Sand Serpent in its desert arena, Wukong in his
@@ -192,6 +193,9 @@ export function makeBossFoe(
     }
     case "colosse": {
       return new Colosse(arena, start, random);
+    }
+    case "moissonneuse": {
+      return new Moissonneuse(arena, start, random);
     }
     case "titan-lave": {
       const titan = new TitanLave(arena, start, random);

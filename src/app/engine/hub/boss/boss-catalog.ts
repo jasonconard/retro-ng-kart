@@ -28,7 +28,8 @@ export type BossId =
   | "roi-champignon"
   | "colosse"
   | "titan-lave"
-  | "capitaine";
+  | "capitaine"
+  | "moissonneuse";
 
 export interface BossInfo {
   id: BossId;
@@ -346,6 +347,32 @@ export const BOSSES: readonly BossInfo[] = [
       { power: "shield", weight: 45 },
       { power: "carrot", weight: 35 },
       { power: "missile", weight: 20 },
+    ],
+  },
+  {
+    id: "moissonneuse",
+    name: "La Moissonneuse",
+    zone: "campagne",
+    coins: 600,
+    success: "Dompteur de ferraille",
+    accessory: null,
+    place: "Clos des Rocs",
+    phases: 4,
+    playerHp: 6,
+    defeat: "LA MOISSONNEUSE T'A FAUCHÉ",
+    tagline:
+      "Elle a quitté sa ferme une nuit, et le tracteur du village avec. Elle charge tout ce qui bouge, tête basse… sans regarder où elle va.",
+    boxes: "boucliers, turbos, quelques missiles",
+    weakness: "quand elle a calé, à l'arrière",
+    notice: {
+      zone: "Campagne",
+      title: "Un moteur gronde derrière les champs…",
+    },
+    tip: "Quand elle baisse la tête, mets un roc entre elle et toi : elle fonce dedans. Trois chocs cassent ses lames ; ensuite elle cale, et tu as deux coups à placer dans son moteur, à l'arrière. Emballée, seul un roc entier l'arrête.",
+    powers: [
+      { power: "shield", weight: 40 },
+      { power: "carrot", weight: 35 },
+      { power: "missile", weight: 25 },
     ],
   },
 ];

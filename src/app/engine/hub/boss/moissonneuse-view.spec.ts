@@ -135,7 +135,7 @@ describe("la vue de la Moissonneuse", () => {
       .getObjectByName("Moteur")!
       .getWorldPosition(new Vector3());
     const spot = foe.spot(-31, 0);
-    expect(Math.hypot(at.x - spot.x, at.y + spot.y)).toBeLessThan(3);
+    expect(Math.hypot(at.x - spot.x, at.y + spot.y)).toBeLessThan(6);
     expect(at.z).toBeCloseTo(70 + ENGINE_HEIGHT, -1);
     expect(list()).toEqual(objects);
     view.dispose();

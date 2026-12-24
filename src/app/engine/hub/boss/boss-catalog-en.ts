@@ -99,6 +99,15 @@ const FIGHTS_EN: Readonly<Record<string, FightTexts>> = {
     noticeTitle: "A green glow on the shore…",
     tip: "Ram a barrel while facing the cannons: it flies back into the hull. Two barrels from the fuse-bearers and the gate opens: climb the ramp. Jump the anchor's chain, then ram him while the anchor is stuck. On deck, get into the green lane.",
   },
+  moissonneuse: {
+    defeat: "THE HARVESTER MOWED YOU DOWN",
+    tagline:
+      "She left her farm one night, and took the village tractor with her. She charges anything that moves, head down… without looking where she is going.",
+    boxes: "shields, boosts, a few missiles",
+    weakness: "when she has stalled, from behind",
+    noticeTitle: "An engine rumbles behind the fields…",
+    tip: "When she lowers her head, put a boulder between the two of you: she rams it. Three crashes break her blades; after that she stalls, and you get two hits on her engine, at the back. Once she runs wild, only a whole boulder stops her.",
+  },
   "prelude-range": {
     defeat: "THE CANNON GOT YOU",
     tagline:

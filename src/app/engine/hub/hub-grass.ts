@@ -471,7 +471,9 @@ export class HubGrass {
     this.floors = islandBossArenas(island.info).filter(
       (arena) =>
         arena.puddles ||
-        ["aigle", "roi-champignon", "colosse"].includes(arena.id)
+        ["aigle", "roi-champignon", "colosse", "moissonneuse"].includes(
+          arena.id
+        )
     );
     const info = island.info;
     // (the shaders' biome slots: the island's biomes, then none)
