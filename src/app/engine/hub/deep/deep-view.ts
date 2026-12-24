@@ -67,14 +67,15 @@ const SMALL = new Set([
 /** Au-dessus : la falaise du bord, jamais vue (l'eau s'arrête à 0) */
 const UNSEEN = 58;
 
+// (le soleil et l'eau s'ajoutent, jusqu'à 1,4 fois : un sable clair serait tout blanc)
 const SAND: Record<DeepZoneId, Rgb> = {
-  coraux: rgb("#f0dcae"),
-  algues: rgb("#b7bf86"),
-  ruines: rgb("#d9d2ac"),
-  epaves: rgb("#cbb78f"),
+  coraux: rgb("#b5ab8a"),
+  algues: rgb("#8f9a74"),
+  ruines: rgb("#a5a58c"),
+  epaves: rgb("#a39a80"),
   fosse: rgb("#5a5f86"),
-  village: rgb("#ecd3a4"),
-  carrefour: rgb("#e2d3a6"),
+  village: rgb("#b8a988"),
+  carrefour: rgb("#ada587"),
 };
 const CLIFF: Record<DeepZoneId, Rgb> = {
   coraux: rgb("#8f7f8c"),
@@ -85,7 +86,7 @@ const CLIFF: Record<DeepZoneId, Rgb> = {
   village: rgb("#7f7394"),
   carrefour: rgb("#75848c"),
 };
-const TRACK = rgb("#fbeec4");
+const TRACK = rgb("#c9bd98");
 
 function hashTone(i: number, j: number): number {
   const s = Math.sin(i * 127.1 + j * 311.7) * 43_758.5453;

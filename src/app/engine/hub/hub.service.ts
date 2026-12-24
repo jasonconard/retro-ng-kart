@@ -5340,10 +5340,13 @@ export class HubService implements HubDebugHost {
     const camera = this.camera.position;
     const inTube = (px: number, py: number) =>
       terrain.at(ground, () => terrain.sheltered(px, py));
-    // (the kart in a tube, or on its apron under the island's ground: a mouth)
+    // (the kart in a tube, or on its apron under the island's ground: a mouth; afloat
+    // in the trough of a wave, under the sea's level: none)
     const under =
       !!island &&
-      (inTube(x, y) || ground < island.heightAt(x, y) - CAMERA_MOUTH_CLEAR);
+      (inTube(x, y) ||
+        (!terrain.isSea(x, y) &&
+          ground < island.heightAt(x, y) - CAMERA_MOUTH_CLEAR));
     const need = under
       ? mouthPull(
           inTube,
