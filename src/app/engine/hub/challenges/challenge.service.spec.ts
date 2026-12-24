@@ -1,7 +1,11 @@
 import { TestBed } from "@angular/core/testing";
 import { signal } from "@angular/core";
 import { EXAM_CHALLENGES } from "../school/exam-specs";
-import { CHALLENGES_STORAGE_KEY, ChallengeService } from "./challenge.service";
+import {
+  CHALLENGES_STORAGE_KEY,
+  ChallengeMarks,
+  ChallengeService,
+} from "./challenge.service";
 import {
   BASE_KINDS,
   CHALLENGES,
@@ -13,6 +17,7 @@ import {
   ofPlace,
 } from "./challenge-catalog";
 import { DRIFT_POINTS } from "./challenge-rules";
+import { RoutePath } from "./theme-rules";
 import { CourseGate, forwardOf } from "./challenge-courses";
 import { HubService } from "../hub.service";
 import { CarnetService } from "../carnet/carnet.service";
@@ -206,6 +211,7 @@ describe("ChallengeService", () => {
     teleport: vi.fn(async (x: number, y: number) => ({ x, y })),
     moveWithin: vi.fn(async (x: number, y: number) => ({ x, y })),
     onTravel: null as (() => void) | null,
+    giverLines: null as ((id: string) => readonly string[] | null) | null,
     bearingTo: () => 0,
     showChallenge: vi.fn(),
     setPermits: vi.fn(),
@@ -380,6 +386,43 @@ describe("ChallengeService", () => {
     service.begin(night);
     expect(service.run()).toBeNull();
     expect(BASE_KINDS).not.toContain(night.kind);
+  });
+
+  it("un duel : perdu puis gagné, ses pièces une seule fois, le champion s'incline", () => {
+    const duel = CHALLENGES.find((c) => c.id === "duel-desert")!;
+    const route = duel.theme!.course.route!;
+    /** Le kart le long du tracé à `speed` px/s, jusqu'à la fin */
+    const race = (speed: number) => {
+      const path = new RoutePath(route.path);
+      kart.x = duel.start!.x;
+      kart.y = duel.start!.y;
+      go(duel);
+      // (le champion attend sur la ligne pendant le décompte)
+      const marks = hub.showChallenge.mock.lastCall?.[0] as ChallengeMarks;
+      expect(marks.theme?.rival).not.toBeNull();
+      for (let s = 0; service.run() && s < path.length + 400; s += speed / 20) {
+        const at = path.at(s);
+        kart.x = at.x;
+        kart.y = at.y;
+        service.tick(0.05);
+      }
+      return service.result()!;
+    };
+    const lost = race(30);
+    expect(lost.medal).toBe(0);
+    expect(lost.coins).toBe(0);
+    expect(hub.giverLines?.(duel.id)).toBeNull();
+    const won = race(110);
+    expect(won.value).toBeLessThan(-3);
+    expect(won.medal).toBe(3);
+    expect(won.coins).toBeGreaterThan(0);
+    expect(service.coins()).toBe(won.coins);
+    expect(hub.giverLines?.(duel.id)).toEqual(duel.theme!.entry.giver.beaten);
+    // (rejoué : pas de pièces en plus)
+    expect(race(110).coins).toBe(0);
+    expect(service.coins()).toBe(won.coins);
+    // (les autres donneurs gardent leurs répliques)
+    expect(hub.giverLines?.("chase-desert")).toBeNull();
   });
 
   it("calls the fog for a fog course, gives the weather back after it", () => {

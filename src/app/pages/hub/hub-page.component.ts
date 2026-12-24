@@ -42,6 +42,7 @@ import { HubMapService } from "./hub-map/hub-map.service";
 import { AppVisibilityService } from "../../shared/services/app-visibility.service";
 import { VehicleShopService } from "../../menu/vehicle-shop.service";
 import { GARAGE_KEEPER } from "../../engine/hub/village/village-folk";
+import { FIELD_GARAGES } from "../../engine/hub/village/zone-folk";
 import { HubPauseComponent, PauseTabId } from "./hub-pause/hub-pause.component";
 import { RacePauseComponent } from "./race-pause/race-pause.component";
 import { PilotTagsComponent } from "../../shared/pilot-tags/pilot-tags.component";
@@ -287,13 +288,15 @@ export class HubPageComponent implements OnDestroy {
     return site && this.playable(site) ? site : null;
   });
   /**
-   * Beside the village's garage keeper, nothing else to start here: Enter (the pad's A,
+   * Beside a garage keeper (the village's, the zones'), nothing else to start here: Enter (the pad's A,
    * a touch) opens the garage's shop
    */
   readonly atGarage = computed(
     () =>
       !!this.hub.talk()?.on &&
-      this.hub.talk()?.npc.id === GARAGE_KEEPER &&
+      [GARAGE_KEEPER, ...FIELD_GARAGES].includes(
+        this.hub.talk()?.npc.id ?? ""
+      ) &&
       !this.hub.raceHud() &&
       !this.entrance() &&
       !this.challenges.nearby() &&

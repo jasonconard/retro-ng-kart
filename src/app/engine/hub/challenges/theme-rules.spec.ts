@@ -12,6 +12,7 @@ import {
   ESCAPE,
   EscapeRules,
   ESCAPE_LOOK,
+  KART_TOP,
   NightRules,
   PRECISION,
   PrecisionRules,
@@ -308,6 +309,44 @@ describe("theme challenges in the catalog", () => {
     expect(medalOf(duel, -1)).toBe(2);
     expect(medalOf(duel, -3.5)).toBe(3);
     expect(medalOf(duel, 4)).toBe(0);
+  });
+
+  it("un champion dans six zones : à côté du kart au départ, battable, jamais donné", () => {
+    const duels = themes.filter((c) => c.kind === "duel");
+    expect(duels.map((c) => c.region).sort()).toEqual(
+      ["cote", "desert", "montagne", "nord", "sakura", "volcan"].sort()
+    );
+    for (const duel of duels) {
+      const { course, entry } = duel.theme!;
+      expect(entry.giver.pilot, duel.id).toBe(true);
+      expect(entry.giver.beaten?.length, duel.id).toBeGreaterThan(0);
+      const rules = themeRules(duel) as DuelRules;
+      // (dès le décompte, avant le premier pas : sur la ligne, à côté du kart)
+      const grid = rules.state.rival!;
+      const gap = Math.hypot(grid.x - course.start.x, grid.y - course.start.y);
+      expect(gap, duel.id).toBeGreaterThan(9);
+      expect(gap, duel.id).toBeLessThan(20);
+      // (il arrive au bout, sur l'arrivée, au temps annoncé)
+      let t = 0;
+      const still = sample(course.start.x, course.start.y);
+      while (!rules.rival.done && t < 200) {
+        t += 1 / 60;
+        rules.step(still, t, 1 / 60);
+      }
+      expect(Math.abs(t - rules.rivalTime), duel.id).toBeLessThan(1.5);
+      const end = rules.state.rival!;
+      const { finish } = course.route!;
+      expect(
+        Math.hypot(end.x - finish.x, end.y - finish.y),
+        duel.id
+      ).toBeLessThan(finish.half + 30);
+      // (à fond, sans bonus, sur le même sol : gagné ; un peu lent : perdu)
+      const path = rules.path;
+      const clean = path.timeOf(path.speeds(KART_TOP)) - rules.rivalTime;
+      expect(medalOf(duel, clean), `${duel.id} ${clean}`).toBeGreaterThan(1);
+      const slow = path.timeOf(path.speeds(KART_TOP * 0.8)) - rules.rivalTime;
+      expect(medalOf(duel, slow), `${duel.id} ${slow}`).toBeLessThan(2);
+    }
   });
 
   it("lets a perfect run of each family reach gold (the medals are reachable)", () => {

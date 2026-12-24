@@ -138,6 +138,11 @@ import {
 } from "./hub-light";
 import { createSkyState, daylightAt, formatHour, skyAt } from "./time-of-day";
 import { HubWeatherState } from "./weather/hub-weather";
+import {
+  FORECASTER,
+  FORECAST_ONLINE,
+  ForecastKeeper,
+} from "./weather/hub-forecast";
 import { HubMarkers, PAD_TRIGGER } from "./hub-markers";
 import {
   AdaptiveResolution,
@@ -1319,6 +1324,10 @@ export class HubService implements HubDebugHost {
    * challenge's own moves (its start line), nor a door's stairs (a step of a drive)
    */
   onTravel: (() => void) | null = null;
+  /** A challenge giver's lines now, if they change (challenge.service.ts), null: its own */
+  giverLines: ((id: string) => readonly string[] | null) | null = null;
+  /** The weather Old Brumaire has announced (weather/hub-forecast.ts) */
+  private readonly forecast = new ForecastKeeper();
   /** The teleport asked now is part of a drive (a door, a challenge's own move) */
   private driveMove = false;
 
@@ -3462,6 +3471,8 @@ export class HubService implements HubDebugHost {
   async debugNpc(id: string): Promise<string> {
     const npcs = [
       ...(this.island?.info.npcs ?? []),
+      ...themeNpcs(),
+      ...villageNpcs(),
       ...isletNpcs(),
       ...climbNpcs(),
     ];
@@ -5442,7 +5453,11 @@ export class HubService implements HubDebugHost {
             ? [...isletNpcs(), ...climbNpcs()]
             : []),
         ],
-        (npc) => this.prelude?.lines(npc.id) ?? null
+        (npc) =>
+          this.prelude?.lines(npc.id) ??
+          (npc.id === FORECASTER ? [this.forecastLine()] : null) ??
+          this.giverLines?.(npc.id) ??
+          null
       );
     }
     const deep = this.deep?.active ? this.deep : null;
@@ -5475,11 +5490,21 @@ export class HubService implements HubDebugHost {
     });
     if (shown !== this.talk()) {
       this.talk.set(shown);
+      if (shown?.on && shown.npc.id === FORECASTER) {
+        this.forecast.told();
+      }
     }
     if (slot && shown && placed) {
       const at = this.talkAt;
       slot.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px)`;
     }
+  }
+
+  /** Old Brumaire's line now: the weather he announces (alone on the island) */
+  private forecastLine(): string {
+    return this.multi.active()
+      ? FORECAST_ONLINE
+      : this.forecast.line(this.clock.total(), this.weather?.here?.weather.id);
   }
 
   /** The kart and the chase camera behind it (as in the races) */
@@ -6340,6 +6365,11 @@ export class HubService implements HubDebugHost {
       weather.snap();
       this.hudAt = 0;
     }
+    // (the weather Old Brumaire announced: free on the island, alone only)
+    weather.schedule.announced =
+      this.race || this.bossFight() || this.multi.active()
+        ? null
+        : this.forecast.current(this.clock.total());
     // (Lava Works' crater round the camera: its smoky sky, its dry weather)
     const crater = this.crater;
     crater?.update(
