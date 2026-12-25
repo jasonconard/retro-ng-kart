@@ -23,6 +23,9 @@ describe("la construction d'une île", () => {
     choose: ReturnType<typeof vi.fn>;
     prepareRace: ReturnType<typeof vi.fn>;
     ends: ReturnType<typeof vi.fn>;
+    holdShape: ReturnType<typeof vi.fn>;
+    chooseShape: ReturnType<typeof vi.fn>;
+    brushAt: ReturnType<typeof vi.fn>;
   };
   let hub: {
     archipel: typeof archipel;
@@ -30,6 +33,7 @@ describe("la construction d'une île", () => {
     startBuilding: ReturnType<typeof vi.fn>;
     stopBuilding: ReturnType<typeof vi.fn>;
     tryTrack: ReturnType<typeof vi.fn>;
+    setPlotLand: ReturnType<typeof vi.fn>;
   };
 
   const make = (): ArchipelService => {
@@ -42,6 +46,9 @@ describe("la construction d'une île", () => {
       choose: vi.fn(),
       prepareRace: vi.fn(() => false),
       ends: vi.fn(),
+      holdShape: vi.fn(),
+      chooseShape: vi.fn(),
+      brushAt: vi.fn(),
     };
     hub = {
       archipel,
@@ -49,6 +56,7 @@ describe("la construction d'une île", () => {
       startBuilding: vi.fn(async () => true),
       stopBuilding: vi.fn(),
       tryTrack: vi.fn(),
+      setPlotLand: vi.fn(),
     };
     TestBed.configureTestingModule({
       providers: [{ provide: HubService, useValue: hub }],

@@ -1,4 +1,6 @@
 import { Injectable, computed, inject, signal } from "@angular/core";
+import { CARNET_PLACES } from "../carnet/carnet-catalog";
+import { CarnetService } from "../carnet/carnet.service";
 import { HubService } from "../hub.service";
 import { lineLevel } from "../race/hub-race-data";
 import { forgetRecord } from "../race/race-rewards";
@@ -11,6 +13,9 @@ import {
   writeArchipel,
 } from "./archipel-save";
 import { History } from "./history";
+import { Land, LandPlan, landOf } from "./land";
+import { LandSave, LandTools } from "./land-tools";
+import { PAINTS, Paint } from "./paint";
 import {
   LEVEL_HEIGHT,
   LEVEL_TOP,
@@ -40,6 +45,8 @@ import { lineOf } from "./track-line";
 
 export type BuildTool = "place" | "pick" | "copy" | "erase";
 export type ArchipelScreen = "build" | "race";
+/** Les onglets de la construction */
+export type BuildTab = "relief" | "biomes" | "track" | "decor";
 
 const [PLOT] = PLOTS;
 const NAME = "Mon île";
@@ -59,10 +66,13 @@ const over = (link: Piece, aim: Aim) =>
   });
 
 /** Ce qui est posé en une fois (annulé, refait en une fois) */
-interface Build {
+interface Build extends LandSave {
   pieces: readonly Piece[];
   style: TrackStyle;
 }
+
+/** Ces biomes-là se peignent dès l'arrivée ; les autres, une fois découverts */
+const FIRST_PAINTS: readonly Paint[] = ["meadow", "beach"];
 
 /**
  * L'île construite du joueur (cadrage du 2026-12-25) : ses pièces, les outils de la
@@ -72,12 +82,16 @@ interface Build {
 @Injectable({ providedIn: "root" })
 export class ArchipelService {
   private readonly hub = inject(HubService);
+  private readonly carnet = inject(CarnetService);
 
   private readonly loaded = ArchipelService.load();
   private readonly plot = signal<PlotSave>(this.loaded.plot);
   private readonly history = new History<Build>({
     pieces: this.loaded.plot.pieces,
     style: this.loaded.plot.style,
+    shapes: this.loaded.plot.shapes,
+    soft: this.loaded.plot.soft,
+    paint: this.loaded.plot.paint,
   });
   /** Un enregistrement mal compris : copié à part avant d'être remplacé */
   private unread = !this.loaded.known;
@@ -93,6 +107,8 @@ export class ArchipelService {
   /** L'écran ouvert au-dessus de l'île : la construction, le départ d'une course */
   readonly screen = signal<ArchipelScreen | null>(null);
   readonly building = computed(() => this.screen() !== null);
+  /** L'onglet de la construction ; il reste le même d'une fois à l'autre */
+  readonly tab = signal<BuildTab>("track");
   readonly tool = signal<BuildTool>("place");
   readonly kind = signal<PieceKind>("straight");
   /** La variante de la pièce tenue (pieces.ts variantsOf) */
@@ -138,6 +154,28 @@ export class ArchipelService {
   readonly ready = signal(false);
   readonly limit = MAX_PIECES;
 
+  /** Les outils du relief et des biomes */
+  readonly land = new LandTools({
+    save: this.plot,
+    land: () => this.shownLand(),
+    view: () => this.hub.archipel ?? null,
+    preview: (change) => {
+      this.plot.update((plot) => ({ ...plot, ...change }) as PlotSave);
+      this.hub.setPlotLand(this.landPlan(), true);
+    },
+    apply: (change) => this.apply(change),
+    known: computed(() => {
+      const found = this.carnet.places();
+      const biomes = new Set<string>([
+        ...FIRST_PAINTS,
+        ...CARNET_PLACES.filter(({ id }) => found[id]).map(
+          ({ biome }) => biome
+        ),
+      ]);
+      return new Set(PAINTS.filter((paint) => biomes.has(paint)));
+    }),
+  });
+
   private aim: Aim | null = null;
   /** L'écran par lequel on est entré */
   private entry: ArchipelScreen = "build";
@@ -145,6 +183,7 @@ export class ArchipelService {
   /** La piste enregistrée posée sur l'île dès qu'elle est prête */
   attach() {
     this.hub.onArchipel = () => this.lay();
+    this.hub.setPlotLand(this.landPlan(), false);
     this.lay();
   }
 
@@ -171,7 +210,22 @@ export class ArchipelService {
     this.drop();
     this.screen.set(screen);
     this.tool.set("place");
-    this.hub.archipel?.ends(screen === "build" ? this.pieces() : []);
+    this.showTab();
+  }
+
+  /** Un onglet de la construction ; ce qu'on tenait est rangé */
+  setTab(tab: BuildTab) {
+    this.drop();
+    this.tab.set(tab);
+    this.showTab();
+  }
+
+  private showTab() {
+    const building = this.screen() === "build";
+    const tab = building ? this.tab() : null;
+    this.land.show(tab === "relief" || tab === "biomes" ? tab : null);
+    // (les bouts libres, le raccord : l'onglet Piste seulement)
+    this.hub.archipel?.ends(tab === "track" ? this.pieces() : []);
     this.refresh();
   }
 
@@ -201,8 +255,32 @@ export class ArchipelService {
 
   /** Le pointeur bouge (null : hors de l'île, un bouton) */
   point(aim: Aim | null) {
+    if (this.onLand()) {
+      this.land.point(aim);
+      return;
+    }
     this.aim = aim;
     this.refresh();
+  }
+
+  /** Un doigt qui glisse depuis là : à l'outil (true), sinon à la vue */
+  grab(aim: Aim): boolean {
+    return this.onLand() && this.land.grab(aim);
+  }
+
+  /** Le doigt tenu par l'outil glisse jusque-là */
+  pull(aim: Aim) {
+    this.land.pull(aim);
+  }
+
+  /** Ce doigt levé, un curseur lâché : le geste gardé, en une étape */
+  release() {
+    this.land.release();
+  }
+
+  private onLand(): boolean {
+    const tab = this.tab();
+    return this.screen() === "build" && (tab === "relief" || tab === "biomes");
   }
 
   /**
@@ -210,6 +288,10 @@ export class ArchipelService {
    * déjà là (loin d'un bout libre) la choisit ; au doigt, le vide rend l'outil Poser
    */
   use(aim: Aim, touch = false) {
+    if (this.onLand()) {
+      this.land.use(aim);
+      return;
+    }
     this.point(aim);
     const piece = pieceAt(this.pieces(), aim);
     switch (this.tool()) {
@@ -333,10 +415,12 @@ export class ArchipelService {
   }
 
   undo() {
+    this.release();
     this.restore(this.history.undo());
   }
 
   redo() {
+    this.release();
     this.restore(this.history.redo());
   }
 
@@ -461,7 +545,7 @@ export class ArchipelService {
   /** La pièce tenue suit le pointeur */
   private refresh() {
     const { archipel } = this.hub;
-    const building = this.screen() === "build";
+    const building = this.screen() === "build" && this.tab() === "track";
     const link = building ? this.linkPiece() : null;
     const placing = building && this.aim && this.tool() === "place";
     if (placing && link && this.aim && over(link, this.aim)) {
@@ -501,6 +585,7 @@ export class ArchipelService {
   }
 
   private drop() {
+    this.land.show(null);
     this.aim = null;
     this.pickUp(null);
     this.refresh();
@@ -518,17 +603,33 @@ export class ArchipelService {
     this.hub.archipel?.setTrack(this.pieces(), this.style());
   }
 
-  private restore({ pieces, style }: Build) {
+  private restore(build: Build) {
     this.canUndo.set(this.history.canUndo);
     this.canRedo.set(this.history.canRedo);
-    if (pieces !== this.pieces()) {
+    const { pieces, style } = build;
+    const moved = pieces !== this.pieces();
+    if (moved) {
       // (une autre piste : ses temps ne valent plus)
       forgetRecord(PLOT.id);
     }
-    this.update({ pieces: pieces as Piece[], style });
-    this.lay();
+    const track = moved || style !== this.style();
+    this.update(build as Partial<PlotSave>);
+    if (track) {
+      this.lay();
+    }
+    this.hub.setPlotLand(this.landPlan(), false);
+    this.land.restored();
     this.pickUp(null);
     this.refresh();
+  }
+
+  private landPlan(): LandPlan {
+    const { shapes, soft, paint, pieces } = this.plot();
+    return { shapes, soft, paint, pieces };
+  }
+
+  private shownLand(): Land {
+    return this.hub.archipel?.land ?? landOf(this.landPlan());
   }
 
   private update(change: Partial<PlotSave>) {

@@ -10,7 +10,10 @@ import type { TunnelTerrain } from "../hub-tunnels";
 import type { HubRaceCourse } from "../race/hub-race-data";
 import { BuildCamera, Eye, onPlane } from "./build-camera";
 import { FerryView } from "./ferry-view";
+import { BARE, Land, landOf } from "./land";
+import type { LandView, Place } from "./land-tools";
 import { Piece, Pose } from "./pieces";
+import type { Shape } from "./shapes";
 import { Aim, Loop, freeEnds } from "./track";
 import { TrackStyle, trackDecks } from "./track-decks";
 import { GhostTone, TrackGhost } from "./track-ghost";
@@ -26,12 +29,14 @@ const FOV = 45;
 /** Ce que l'île dépasse du point regardé : jamais au-delà de ce que voit la caméra */
 const ISLAND_BEHIND = 950;
 
-export class HubArchipel {
+export class HubArchipel implements LandView {
   readonly view = new BuildCamera();
   /** La construction ouverte : sa caméra remplace celle du kart */
   building = false;
   /** La course de la boucle fermée, faite quand on la demande ; null : aucune */
   course: HubRaceCourse | null = null;
+  /** Le sol montré (HubService.setPlotLand) */
+  land: Land = landOf(BARE);
   private readonly ghost: TrackGhost;
   /** Les bateaux de la navette */
   readonly ferry: FerryView;
@@ -92,6 +97,18 @@ export class HubArchipel {
 
   choose(piece: Piece | null) {
     this.ghost.choose(this.building ? piece : null);
+  }
+
+  holdShape(shape: Shape | null, bad = false) {
+    void [shape, bad];
+  }
+
+  chooseShape(shape: Shape | null) {
+    void shape;
+  }
+
+  brushAt(place: Place | null, radius: number) {
+    void [place, radius];
   }
 
   /** Une pose de la piste, sur la carte : où poser le kart, son cap */

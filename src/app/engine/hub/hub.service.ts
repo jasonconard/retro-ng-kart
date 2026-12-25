@@ -186,6 +186,7 @@ import {
   landing,
 } from "./archipel/ferry";
 import { BUILD_HOUR, HubArchipel } from "./archipel/hub-archipel";
+import { BARE, LandPlan, landOf } from "./archipel/land";
 import type { Piece, Pose } from "./archipel/pieces";
 import { PLOTS, plotBase, plotRegion, plotShore } from "./archipel/plot";
 import { shoreDistance } from "./archipel/plot-shape";
@@ -1688,7 +1689,7 @@ export class HubService implements HubDebugHost {
         // (les îles construites de l'archipel, dans leurs cases de mer)
         for (const plot of PLOTS) {
           island.setLocalRegion(plot.rx, plot.ry, () =>
-            plotRegion(island.info, plot)
+            plotRegion(island.info, plot, landOf(this.plotPlan))
           );
         }
       }
@@ -2449,6 +2450,14 @@ export class HubService implements HubDebugHost {
   archipel: HubArchipel | null = null;
   /** L'archipel prêt : sa piste enregistrée à poser (archipel.service.ts) */
   onArchipel: (() => void) | null = null;
+  /** Le terrain voulu sur l'île construite (archipel/land.ts) */
+  private plotPlan: LandPlan = BARE;
+
+  /** Le terrain de l'île construite ; `live` : un geste en cours, un autre suit */
+  setPlotLand(plan: LandPlan, live: boolean) {
+    void live;
+    this.plotPlan = plan;
+  }
 
   /** Le ponton de la navette où se trouve le kart ; null : aucun */
   dock(): DockId | null {
