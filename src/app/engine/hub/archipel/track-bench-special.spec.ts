@@ -12,7 +12,7 @@ import {
   benchIsland,
   why,
 } from "./testing/track-bench";
-import { at, lay, loops, ring, trapped, walls } from "./testing/tracks";
+import { at, forked, lay, loops, ring, trapped, walls } from "./testing/tracks";
 import { loopOf } from "./track";
 import { trackRace } from "./track-race";
 
@@ -40,6 +40,8 @@ describe("les adversaires sur les pièces spéciales", () => {
       [Difficulty.cc100, Difficulty.cc200],
     ],
     ["les pièges", trapped(), [Difficulty.cc100, Difficulty.cc200]],
+    ["le raccourci", forked(), [Difficulty.cc100]],
+    ["le raccourci en hauteur", forked(1), [Difficulty.cc200]],
   ] as [string, Piece[], Difficulty[]][]) {
     for (const cc of ccs) {
       it(`${name}, ${Difficulty[cc]} : tous rentrent`, () => {
@@ -50,6 +52,10 @@ describe("les adversaires sur les pièces spéciales", () => {
         const pads = pieces.filter(({ kind }) => kind === "boost").length;
         expect(result.boosts).toBeGreaterThanOrEqual(pads * 7 * 2);
         expect(result.hits).toBeLessThanOrEqual(3);
+        // (à une fourche, à peu près un sur deux prend le raccourci)
+        const forks = pieces.some(({ kind }) => kind === "fork");
+        expect(result.cuts).toBeGreaterThanOrEqual(forks ? 7 : 0);
+        expect(result.cuts).toBeLessThanOrEqual(forks ? 14 : 0);
       }, 60_000);
     }
   }

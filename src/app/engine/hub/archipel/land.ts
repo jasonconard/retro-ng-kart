@@ -24,7 +24,7 @@ import {
   riverLine,
   waterDistance,
 } from "./shapes";
-import { trackPath } from "./track";
+import { footprint } from "./track";
 
 export interface LandPlan {
   shapes: readonly Shape[];
@@ -263,7 +263,7 @@ function ceilingOf(pieces: readonly Piece[]): Float32Array | null {
   }
   const ceiling = new Float32Array(POINTS).fill(Infinity);
   for (const piece of pieces) {
-    for (const point of trackPath(piece)) {
+    for (const point of footprint(piece)) {
       const level = GRASS + point.level * LEVEL_HEIGHT;
       near(point.x, point.y, BED + CUT_REACH, (k, x, y) => {
         const past = Math.hypot(x - point.x, y - point.y) - BED;

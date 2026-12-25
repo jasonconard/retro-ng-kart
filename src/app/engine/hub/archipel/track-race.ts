@@ -29,11 +29,18 @@ const DOME_POINTS = 40;
 /** Le dôme passe en mer, à cette distance de la côte (px) */
 const DOME_PAST = 60;
 
-/** La ligne du milieu, à pas réguliers, sans répéter son premier point */
-function resample(line: readonly PathPoint[]): {
-  points: PathPoint[];
-  step: number;
-} {
+const lengthAlong = (line: readonly PathPoint[]) =>
+  line.reduce(
+    (sum, { x, y }, k) =>
+      k === 0 ? 0 : sum + Math.hypot(x - line[k - 1].x, y - line[k - 1].y),
+    0
+  );
+
+/** Les points d'une ligne à ces parts de sa longueur (croissantes) */
+function pointsAt(
+  line: readonly PathPoint[],
+  shares: readonly number[]
+): PathPoint[] {
   const along = [0];
   for (let k = 1; k < line.length; k++) {
     along.push(
@@ -42,27 +49,35 @@ function resample(line: readonly PathPoint[]): {
     );
   }
   const length = along.at(-1);
-  const count = Math.max(20, Math.round(length / LINE_STEP));
-  const points: PathPoint[] = [];
   let k = 1;
-  for (let i = 0; i < count; i++) {
-    const s = (i / count) * length;
-    while (along[k] < s) {
+  return shares.map((share) => {
+    const s = share * length;
+    while (k < line.length - 1 && along[k] < s) {
       k++;
     }
     const t = (s - along[k - 1]) / (along[k] - along[k - 1] || 1);
     const [a, b] = [line[k - 1], line[k]];
     const turn = ((b.dir - a.dir + 540) % 360) - 180;
-    points.push({
+    return {
       x: a.x + (b.x - a.x) * t,
       y: a.y + (b.y - a.y) * t,
       dir: degrees(a.dir + turn * t),
       level: a.level + (b.level - a.level) * t,
       ...(a.busy || b.busy ? { busy: true } : {}),
       ...(a.lane || b.lane ? { lane: a.lane ?? b.lane } : {}),
-    });
-  }
-  return { points, step: length / count };
+    };
+  });
+}
+
+/** La ligne du milieu, à pas réguliers, sans répéter son premier point */
+function resample(line: readonly PathPoint[]): {
+  points: PathPoint[];
+  step: number;
+} {
+  const length = lengthAlong(line);
+  const count = Math.max(20, Math.round(length / LINE_STEP));
+  const shares = Array.from({ length: count }, (_, i) => i / count);
+  return { points: pointsAt(line, shares), step: length / count };
 }
 
 /** La gauche d'un point de la ligne (px de la carte) */
@@ -112,12 +127,18 @@ function finishIndex(points: readonly PathPoint[], step: number): number {
   return best;
 }
 
-/** L'écart à l'axe des adversaires : tendu comme un fil dans la largeur permise */
-function racingOffsets(points: readonly PathPoint[]): number[] {
+/**
+ * L'écart à l'axe des adversaires : tendu comme un fil dans la largeur permise ;
+ * `closed` : un tour entier, sinon un morceau de ligne, ses bouts tenus
+ */
+function racingOffsets(points: readonly PathPoint[], closed = true): number[] {
   const count = points.length;
   const sides = points.map((point) => left(point));
   const offs = Array.from({ length: count }, () => 0);
-  const wrap = (i: number) => ((i % count) + count) % count;
+  const wrap = (i: number) =>
+    closed
+      ? ((i % count) + count) % count
+      : Math.max(0, Math.min(count - 1, i));
   for (const [reach, passes] of [
     [12, 120],
     [5, 120],
@@ -192,6 +213,100 @@ export function finishOf(course: HubRaceCourse): Finish {
   };
 }
 
+/** Un raccourci sur la ligne à pas réguliers : ses points y vont de `from` à `to` */
+interface Split {
+  from: number;
+  to: number;
+  /** Sa propre ligne, ses mêmes points répartis de bout en bout */
+  points: PathPoint[];
+}
+
+function splitsOf(loop: Loop, step: number, count: number): Split[] {
+  return loop.shorts.map(({ parts, from: first, count: replaced }) => {
+    const before =
+      first > 0 ? lengthAlong(lineOf(loop.parts.slice(0, first))) : 0;
+    const long = lengthAlong(lineOf(loop.parts.slice(first, first + replaced)));
+    const from = Math.ceil(before / step);
+    const to = Math.min(count - 1, Math.floor((before + long) / step));
+    const line = lineOf(parts);
+    const share = (i: number) =>
+      Math.min(1, Math.max(0, (i * step - before) / long));
+    return {
+      from,
+      to,
+      points: pointsAt(
+        line,
+        Array.from({ length: to - from + 1 }, (_, k) => share(from + k))
+      ),
+    };
+  });
+}
+
+/** Le raccourci compté depuis l'arrivée, l'écart à l'axe de ses adversaires */
+function wayOf(
+  { from: start, to: end, points: own }: Split,
+  points: readonly PathPoint[],
+  finish: number,
+  step: number
+) {
+  const count = points.length;
+  const from = (start - finish + count) % count;
+  const to = from + end - start;
+  // (le tour entier par ce chemin, à pas égaux : la même ligne tendue)
+  const around = Math.ceil((LINE_SHIFT * 8) / step);
+  const lap = [
+    ...points.slice(Math.max(0, from - around), from),
+    ...own,
+    ...points.slice(to + 1, to + 1 + around),
+  ];
+  const lead = Math.min(from, around);
+  const offs = racingOffsets(lap, false).slice(lead, lead + own.length);
+  return { from, to, points: own, offs };
+}
+
+/** D'un point de passage au suivant, au moins (px) */
+const GATE_APART = 48;
+
+/**
+ * Les points de passage à intervalles à peu près égaux, le dernier à l'arrivée (le
+ * premier point de la ligne) ; aucun entre deux fourches : un kart n'y passe pas
+ * forcément
+ */
+function gateIndexes(
+  count: number,
+  step: number,
+  ways: readonly { from: number; to: number }[]
+): number[] {
+  const free = Array.from({ length: count - 1 }, (_, k) => k + 1).filter((i) =>
+    ways.every(({ from, to }) => i < from || i > to)
+  );
+  const wanted = Math.max(3, Math.round((count * step) / GATE_EVERY));
+  const apart = GATE_APART / step;
+  const spread = (targets: number[]) => {
+    const found: number[] = [];
+    for (const target of targets) {
+      const near = free.reduce(
+        (best, i) =>
+          Math.abs(i - target) < Math.abs(best - target) ? i : best,
+        free[0]
+      );
+      if (near - (found.at(-1) ?? 0) >= apart && count - near >= apart) {
+        found.push(near);
+      }
+    }
+    return found;
+  };
+  let found = spread(
+    Array.from({ length: wanted - 1 }, (_, k) =>
+      Math.round(((k + 1) / wanted) * count)
+    )
+  );
+  if (found.length < 2) {
+    found = spread([1, 2].map((k) => free[Math.floor((k * free.length) / 3)]));
+  }
+  return [...found, 0];
+}
+
 export function trackRace(
   id: string,
   name: string,
@@ -199,6 +314,12 @@ export function trackRace(
   base: PlotBase
 ): HubRaceCourse | null {
   const { points: raw, step } = resample(lineOf(loop.parts));
+  const splits = splitsOf(loop, step, raw.length);
+  for (const { from, to } of splits) {
+    for (let i = from; i <= to; i++) {
+      raw[i] = { ...raw[i], busy: true };
+    }
+  }
   const finish = finishIndex(raw, step);
   const points = [...raw.slice(finish), ...raw.slice(0, finish)];
   const count = points.length;
@@ -211,12 +332,12 @@ export function trackRace(
     base.y + p.y,
   ];
   const offs = racingOffsets(points);
-  const gates = Math.max(3, Math.round((count * step) / GATE_EVERY));
-  // (le dernier : la ligne d'arrivée, le premier point de la ligne)
-  const indexes = Array.from(
-    { length: gates },
-    (_, k) => Math.round(((k + 1) / gates) * count) % count
-  );
+  // (l'arrivée tombée entre deux fourches, faute de place : le grand tour seulement)
+  const inside = splits.some(({ from, to }) => finish >= from && finish <= to);
+  const ways = inside
+    ? []
+    : splits.map((split) => wayOf(split, points, finish, step));
+  const indexes = gateIndexes(count, step, ways);
   const lines = (past: number) =>
     indexes.map((index) => [
       ...placed(beside(points[index], TRACK_HALF + past)),
@@ -251,6 +372,18 @@ export function trackRace(
       BOX_PLACES.map(() => levelHeight(base, points[index].level))
     ),
     falls: "checkpoint",
+    ...(ways.length > 0
+      ? {
+          ways: ways.map((way) => ({
+            from: way.from,
+            to: way.to,
+            line: way.points.flatMap((point, k) =>
+              placed(beside(point, way.offs[k]))
+            ),
+            heights: way.points.map((point) => levelHeight(base, point.level)),
+          })),
+        }
+      : {}),
     music: "assets/m4a/pixel-speedster.m4a",
     musicVolume: 0.5,
     over: overOf(points),

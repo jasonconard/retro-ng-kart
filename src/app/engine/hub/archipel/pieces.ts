@@ -29,6 +29,10 @@ export type PieceKind =
   | "spikes"
   | "press"
   | "shock"
+  /** Une fourche : tout droit, et un virage qui part du même tronc (`limbsOf`) */
+  | "fork"
+  /** ...ce virage, comme une pièce à lui (jamais posé ni enregistré seul) */
+  | "branch"
   /** Le raccord proposé pour fermer la boucle (track.ts) : une courbe libre */
   | "link";
 
@@ -47,6 +51,8 @@ export interface Variant {
   rise: 1 | -1;
   /** Un virage de 45° au lieu de 90° */
   half?: boolean;
+  /** Une fourche posée par son arrivée : deux chemins qui se rejoignent */
+  flip?: boolean;
 }
 
 export interface Piece extends Pose, Variant {
@@ -59,6 +65,8 @@ export interface Piece extends Pose, Variant {
 export interface PathPoint extends Pose {
   /** Sur une pièce spéciale : ni départ, ni boîtes d'objets là */
   busy?: boolean;
+  /** Le côté (1 : à gauche) sans bord ni rambarde : l'autre chemin d'une fourche */
+  open?: 1 | -1;
   /** La piste s'enroule là : des rambardes des deux côtés, aucun pilier dessous */
   bent?: boolean;
   /** Où passent les adversaires : de cet écart à celui-là, à gauche de l'axe (px) */
@@ -127,6 +135,7 @@ export const CATALOG: readonly { kind: PieceKind; family: PieceFamily }[] = [
   { kind: "ramp", family: "speed" },
   { kind: "loop", family: "loop" },
   { kind: "wall", family: "loop" },
+  { kind: "fork", family: "fork" },
   { kind: "spikes", family: "trap" },
   { kind: "press", family: "trap" },
   { kind: "shock", family: "trap" },
@@ -156,6 +165,13 @@ const TURNS: readonly Variant[] = [
 ];
 /** Ce qui se pose sur la piste : au milieu, à gauche, à droite */
 const PLACES: readonly Variant[] = [{ side: 0, rise: 1 }, LEFT, RIGHT];
+/** Une fourche : à gauche, à droite ; puis par son arrivée, les chemins réunis */
+const FORKS: readonly Variant[] = [
+  LEFT,
+  RIGHT,
+  { ...LEFT, flip: true },
+  { ...RIGHT, flip: true },
+];
 /** Un grand tremplin, un petit */
 const RAMPS: readonly Variant[] = [LEFT, { ...LEFT, half: true }];
 const RISES: readonly Variant[] = [LEFT, { side: 1, rise: -1 }];
@@ -183,6 +199,9 @@ export function variantsOf(kind: PieceKind): readonly Variant[] {
     }
     case "ramp": {
       return RAMPS;
+    }
+    case "fork": {
+      return FORKS;
     }
     case "boost": {
       return PLACES;
@@ -218,7 +237,8 @@ function arcOf(piece: Piece): { radius: number; angle: number } | null {
   const angle = piece.side * (piece.half ? 45 : 90);
   switch (piece.kind) {
     case "turn":
-    case "wall": {
+    case "wall":
+    case "branch": {
       return { radius: TURN_RADIUS, angle };
     }
     case "tight": {
@@ -415,6 +435,12 @@ function laneOf(piece: Piece): PathPoint["lane"] {
   return side > 0 ? [-far, -near] : [near, far];
 }
 
+/**
+ * Les deux chemins d'une fourche partent l'un sur l'autre : le virage un rien plus
+ * bas (en niveaux), jusqu'à ce qu'il sorte de la droite (part du virage)
+ */
+const BRANCH = { sink: 0.012, apart: 50 / 90 };
+
 /** Jusqu'où monte ce que la pièce porte (en niveaux) ; undefined : rien à compter */
 function topOf({ kind, level }: Piece): number | undefined {
   switch (kind) {
@@ -450,6 +476,7 @@ export function pathOf(
   const more: Partial<PathPoint> = {
     ...(isSpecial(piece.kind) ? { busy: true } : {}),
     ...(isBent(piece.kind) ? { bent: true } : {}),
+    ...(piece.kind === "fork" ? { open: piece.side < 0 ? -1 : 1 } : {}),
   };
   const top = topOf(piece);
   if (top !== undefined) {
@@ -461,7 +488,11 @@ export function pathOf(
       const inside = Math.abs(t - 0.5) * length <= LANE_LONG;
       more.lane = inside ? lane : undefined;
     }
-    const bump = piece.kind === "ramp" ? rampAt(piece, t) : 0;
+    let bump = piece.kind === "ramp" ? rampAt(piece, t) : 0;
+    if (piece.kind === "branch") {
+      more.open = t < BRANCH.apart ? (piece.side < 0 ? 1 : -1) : undefined;
+      bump = -BRANCH.sink * (1 - smooth(t));
+    }
     const level = piece.level + climb * smooth(t) + bump;
     if (t === 1) {
       // (le bout exact : la pièce suivante y commence)
@@ -482,3 +513,25 @@ export function pathOf(
   }
   return points;
 }
+
+const limbs = new WeakMap<Piece, readonly Piece[]>();
+const owners = new WeakMap<Piece, Piece>();
+
+/** Les chemins d'une pièce : elle seule ; d'une fourche, la droite puis son virage */
+export function limbsOf(piece: Piece): readonly Piece[] {
+  let found = limbs.get(piece);
+  if (!found) {
+    if (piece.kind === "fork") {
+      const branch: Piece = { ...piece, kind: "branch" };
+      owners.set(branch, piece);
+      found = [piece, branch];
+    } else {
+      found = [piece];
+    }
+    limbs.set(piece, found);
+  }
+  return found;
+}
+
+/** La pièce posée à qui appartient ce chemin */
+export const ownerOf = (limb: Piece): Piece => owners.get(limb) ?? limb;

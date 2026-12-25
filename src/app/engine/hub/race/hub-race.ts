@@ -44,6 +44,7 @@ import { PowerAim, PowerId } from "../../models/power";
 import { CARRY_RELEASE, CarryPath, carryPose } from "../../world/magnets";
 import {
   HubRaceCourse,
+  OtherWay,
   insidePolygon,
   lineLevel,
   sheetLevel,
@@ -144,6 +145,8 @@ const levelsApart = (a: Racer, b: Racer) => Math.abs(a.h - b.h) > LEVELS_APART;
  * more
  */
 const DRY_LOOK = 60;
+/** An AI this far (px) from the way it took at a fork, nearer the other: on the other */
+const WAY_LOST = 70;
 const DRY_SPEED = 2;
 const DRY_MARGIN = 1.4;
 const DRY_SPARE = 1500;
@@ -311,6 +314,16 @@ export interface RemoteRace {
   finish: number | null;
 }
 
+/** How far a kart is from a line between a way's two ends (px, squared) */
+function farFrom(line: RacingLine, { from, to }: OtherWay, kart: Racer) {
+  let best = Infinity;
+  for (let i = from; i <= to; i++) {
+    const { x, y } = line.points[i];
+    best = Math.min(best, (x - kart.x) ** 2 + (y - kart.y) ** 2);
+  }
+  return best;
+}
+
 interface Carry extends CarryPath {
   start: number;
   rotationFrom: number;
@@ -352,6 +365,12 @@ export class HubRace {
   private readonly flooded = new Set<Racer>();
   /** Each AI's lane before and along the dry line's stretch: true the dry one */
   private readonly dryLane = new Map<object, boolean>();
+  /** The way each AI took at a fork (`ways`), kept until it is through it */
+  private readonly forkWay = new Map<
+    Racer,
+    { way: OtherWay; taken: boolean }
+  >();
+  private forkChoices = 0;
   /** The line's mean step (px), for the dry line's choice */
   private lineStep = 0;
   protected notice: HubRaceNotice | null = null;
@@ -896,6 +915,9 @@ export class HubRace {
    */
   protected lineOf(racer: Racer, now: number): RacingLine {
     const main = this.course.racingLine;
+    if (this.course.ways) {
+      return this.wayOf(racer)?.line ?? main;
+    }
     const dry = this.course.dryLine;
     if (!dry || !this.host.dryFor) {
       return main;
@@ -919,6 +941,46 @@ export class HubRace {
       this.dryLane.set(racer, choice);
     }
     return choice ? dry.line : main;
+  }
+
+  /**
+   * The other way of a fork a kart is on, or an AI takes (null: the racing line's):
+   * chosen once as it comes near, every other AI's in turn; a kart pushed onto the
+   * other one goes on along it
+   */
+  private wayOf(racer: Racer): OtherWay | null {
+    const { ways, racingLine: main } = this.course;
+    const count = main.points.length;
+    const index = racer.ai ? racer.ai.lineIndex : this.nearestIndex(racer);
+    const way = ways.find(
+      ({ from, to }) =>
+        (index >= from && index <= to) ||
+        (from - index + count) % count <= DRY_LOOK
+    );
+    if (!way) {
+      this.forkWay.delete(racer);
+      return null;
+    }
+    let choice = this.forkWay.get(racer);
+    if (choice?.way !== way) {
+      choice = { way, taken: this.forkChoices++ % 2 === 1 };
+      this.forkWay.set(racer, choice);
+    }
+    if (index >= way.from && index <= way.to) {
+      const mine = choice.taken ? way.line : main;
+      const { x, y } = mine.points[index];
+      // (the player's: where it is; an AI's: its own, unless it is well off it)
+      const lost = (x - racer.x) ** 2 + (y - racer.y) ** 2 > WAY_LOST ** 2;
+      if (!racer.ai || lost) {
+        const other = choice.taken ? main : way.line;
+        if (farFrom(other, way, racer) < farFrom(mine, way, racer)) {
+          choice.taken = !choice.taken;
+        }
+      }
+    } else if (!racer.ai) {
+      return null;
+    }
+    return choice.taken ? way : null;
   }
 
   /**
@@ -1164,6 +1226,17 @@ export class HubRace {
       if (dist < bestDist) {
         best = index;
         bestDist = dist;
+      }
+    }
+    // (on a fork's other way: its own points, their indexes the line's)
+    for (const { from, to, line } of this.course.ways ?? []) {
+      for (let index = from; index <= to; index++) {
+        const point = line.points[index];
+        const dist = (point.x - racer.x) ** 2 + (point.y - racer.y) ** 2;
+        if (dist < bestDist && (index - start + count) % count <= length) {
+          best = index;
+          bestDist = dist;
+        }
       }
     }
     return best;

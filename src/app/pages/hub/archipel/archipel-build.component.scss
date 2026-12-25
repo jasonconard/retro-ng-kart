@@ -125,9 +125,6 @@
   app-icon {
     font-size: u(24);
   }
-  &:disabled {
-    color: $rr-text-3;
-  }
   &.on {
     border-bottom: 4px solid $rr-gold;
     background: linear-gradient(
@@ -136,16 +133,6 @@
       rgba(255, 200, 61, 0)
     );
     color: $rr-gold;
-  }
-  small {
-    position: absolute;
-    right: u(22);
-    bottom: u(16);
-    color: $rr-cyan-dim;
-    font-size: max(10px, #{u(12)});
-    font-weight: 700;
-    font-style: normal;
-    text-transform: none;
   }
 }
 
@@ -247,10 +234,6 @@
 
     app-icon {
       font-size: 22px;
-    }
-    // (« Bientôt » : le gris suffit)
-    small {
-      display: none;
     }
   }
 }

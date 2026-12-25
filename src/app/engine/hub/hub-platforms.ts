@@ -121,6 +121,8 @@ export interface IslandDeck {
   bank?: number[];
   /** Its railed stretches: from point, to point, sides (1: left of its way, 2: right) */
   rails: [number, number, number][];
+  /** (une piste construite) Ses côtés sans bande de bord, où une autre s'y joint */
+  open?: [number, number, number][];
   /**
    * Its piers: x, y on its line, the deck's height there, its left then right foot
    * (x, y, the ground's height)

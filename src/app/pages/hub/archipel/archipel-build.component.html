@@ -58,15 +58,11 @@
       class="tab"
       data-sfx="none"
       [class.on]="tab.id === archipel.tab()"
-      [disabled]="!tab.ready"
       [attr.aria-current]="tab.id === archipel.tab() ? 'page' : null"
       (click)="setTab(tab.id)"
     >
       <app-icon [name]="tab.icon" />
       <span>{{ tab.label | t }}</span>
-      @if (!tab.ready) {
-        <small>{{ "arch.soon" | t }}</small>
-      }
     </button>
   }
   <span class="pad-key" aria-hidden="true">RB</span>

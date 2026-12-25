@@ -10,7 +10,8 @@ import {
   writeArchipel,
 } from "./archipel-save";
 import { ArchipelService } from "./archipel.service";
-import { ring } from "./testing/tracks";
+import { Piece, endOf, startOf } from "./pieces";
+import { forked, ring } from "./testing/tracks";
 
 const over = (x: number, y: number) => () => ({ x, y });
 
@@ -141,6 +142,50 @@ describe("la construction d'une île", () => {
     expect(service.placeLink()).toBe(true);
     expect(service.loop()).not.toBeNull();
     expect(service.link()).toBeNull();
+  });
+
+  it("tourne une fourche posée en quatre temps, sur la même place", async () => {
+    const service = make();
+    await service.open();
+    service.take("fork");
+    service.use(over(0, 0));
+    const [fork] = service.pieces();
+    service.setTool("pick");
+    service.use(over(fork.x, fork.y));
+    const seen = new Set<string>();
+    // (ses deux bouts, dans un ordre ou dans l'autre)
+    const straight = (piece: Piece) =>
+      [startOf(piece), endOf(piece)].map(
+        ({ x, y }) => `${Math.round(x)},${Math.round(y)}`
+      );
+    const place = straight(fork);
+    for (let k = 0; k < 4; k++) {
+      const [piece] = service.pieces();
+      expect(piece.kind).toBe("fork");
+      expect(place).toEqual(expect.arrayContaining(straight(piece)));
+      seen.add(`${piece.side} ${Math.round(piece.dir)}`);
+      service.turn();
+    }
+    expect(seen.size).toBe(4);
+    const [again] = service.pieces();
+    expect([again.side, again.dir]).toEqual([fork.side, fork.dir]);
+  });
+
+  it("la boucle fermée, propose encore le raccord d'un raccourci", async () => {
+    localStorage.setItem(
+      ARCHIPEL_STORAGE_KEY,
+      writeArchipel({
+        ...newPlot("Île"),
+        pieces: forked().filter(({ id }) => id !== 30),
+      })
+    );
+    const service = make();
+    await service.open();
+    expect(service.loop().shorts).toHaveLength(0);
+    expect(service.linkPiece()).not.toBeNull();
+    expect(service.placeLink()).toBe(true);
+    expect(service.loop().shorts).toHaveLength(1);
+    expect(service.linkPiece()).toBeNull();
   });
 
   it("propose le raccord, posé d'un clic dans le trou", async () => {

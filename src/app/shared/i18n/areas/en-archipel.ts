@@ -8,7 +8,6 @@ export const EN_ARCHIPEL: Record<keyof typeof FR_ARCHIPEL, string> = {
   "arch.tab.biomes": "Biomes",
   "arch.tab.track": "Track",
   "arch.tab.decor": "Scenery",
-  "arch.soon": "Soon",
   "arch.undo": "Undo",
   "arch.redo": "Redo",
   "arch.try": "Try it",
@@ -40,6 +39,8 @@ export const EN_ARCHIPEL: Record<keyof typeof FR_ARCHIPEL, string> = {
   "arch.state.height": "The two ends are not at the same height.",
   "arch.state.tight": "The two ends are too askew for a link.",
   "arch.state.blocked": "A track or the sea is in the link's way.",
+  "arch.state.fork":
+    "A fork's two ways must meet again further on, in the same direction.",
   "arch.state.ready": "Closed loop: ready to race!",
   "arch.state.noStart": "It needs a flat straight long enough for the start.",
   "arch.short.empty": "Place your first piece",

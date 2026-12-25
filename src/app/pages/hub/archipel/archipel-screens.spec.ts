@@ -92,7 +92,7 @@ describe("les écrans de l'archipel", () => {
     expect(service.screen()).toBe("race");
   });
 
-  it("le tiroir : les pièces à venir ne se prennent pas ; reprise, une pièce tourne", async () => {
+  it("le tiroir : toutes les pièces s'y prennent ; reprise, une pièce tourne", async () => {
     const { service } = setup([]);
     await service.open();
     const fixture = TestBed.createComponent(ArchipelBuildComponent);
@@ -102,7 +102,8 @@ describe("les écrans de l'archipel", () => {
     ).querySelectorAll<HTMLButtonElement>(".piece");
     expect(pieces).toHaveLength(DRAWER.length);
     for (const [k, { kind }] of DRAWER.entries()) {
-      expect(pieces[k].disabled).toBe(!kind);
+      pieces[k].click();
+      expect(service.kind()).toBe(kind);
     }
     const turn = pieces[DRAWER.findIndex(({ kind }) => kind === "turn")];
     turn.click();

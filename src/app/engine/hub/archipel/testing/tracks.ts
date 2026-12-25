@@ -133,3 +133,31 @@ export const trapped = () =>
     ["climb", { rise: -1 }],
     ["turn"],
   ]);
+
+/** Un tour et son raccourci, d'une fourche à celle qui réunit les deux chemins */
+export const forked = (level = 0): Piece[] => {
+  const main = lay(at(-384, -512, 0, level), [
+    ["straight"],
+    ["fork"],
+    ["straight"],
+    ["turn"],
+    ["straight"],
+    ["turn"],
+    ["straight"],
+  ]);
+  const after = lay(
+    at(384, -256, 180, level),
+    [["straight"], ["turn"], ["straight"], ["turn"]],
+    20
+  );
+  const [cut] = lay(at(-128, 0, 90, level), [["straight"]], 30);
+  return [...main, MERGE(level), ...after, cut];
+};
+/** La seconde fourche, prise par son arrivée : son tronc au nord */
+const MERGE = (level: number): Piece => ({
+  id: 10,
+  kind: "fork",
+  ...at(384, -256, 0, level),
+  side: -1,
+  rise: 1,
+});

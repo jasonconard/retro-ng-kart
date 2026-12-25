@@ -27,6 +27,7 @@ export function lineOf(parts: readonly LoopPart[]): PathPoint[] {
             ...(point.lane
               ? { lane: [-point.lane[1], -point.lane[0]] as const }
               : {}),
+            ...(point.open ? { open: -point.open as 1 | -1 } : {}),
           }))
           .reverse()
       : trackPath(piece);

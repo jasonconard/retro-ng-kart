@@ -6,7 +6,7 @@
  */
 import type { IslandDeck } from "../hub-platforms";
 import { PathPoint, Piece, TRACK_HALF, TRACK_RIM } from "./pieces";
-import { Run, runsOf, trackPath } from "./track";
+import { Run, footprint, runsOf } from "./track";
 import {
   PlotBase,
   TRACK_LIFT,
@@ -45,26 +45,35 @@ const PIER_CLEAR = TRACK_HALF + TRACK_RIM + 10;
 
 /** Les pièces dont la piste passe assez bas pour qu'un pilier la gêne */
 function lowerPoints(pieces: readonly Piece[]): PathPoint[] {
-  return pieces.flatMap((piece) => trackPath(piece));
+  return pieces.flatMap((piece) => footprint(piece));
 }
 
-function railsOf(
+/** Les suites de segments aux mêmes côtés (1 : la gauche, 2 : la droite) */
+function sidesOf(
   line: readonly PathPoint[],
-  high: (point: PathPoint) => boolean
+  sides: (a: PathPoint, b: PathPoint) => number
 ): [number, number, number][] {
-  const rails: [number, number, number][] = [];
-  let from = -1;
+  const runs: [number, number, number][] = [];
   for (let k = 0; k < line.length - 1; k++) {
-    const railed = high(line[k]) || high(line[k + 1]);
-    if (railed && from < 0) {
-      from = k;
-    }
-    if (from >= 0 && (!railed || k === line.length - 2)) {
-      rails.push([from, railed ? k + 1 : k, 3]);
-      from = -1;
+    const side = sides(line[k], line[k + 1]);
+    const last = runs.at(-1);
+    if (last && last[1] === k && last[2] === side) {
+      last[1] = k + 1;
+    } else if (side > 0) {
+      runs.push([k, k + 1, side]);
     }
   }
-  return rails;
+  return runs;
+}
+
+/** Les côtés d'un segment ouverts sur l'autre chemin d'une fourche */
+function openSides(a: PathPoint, b: PathPoint): number {
+  // (un bout commun à deux pièces : seul le segment entier compte)
+  const open = a.open === b.open ? a.open : undefined;
+  if (!open) {
+    return 0;
+  }
+  return open > 0 ? 1 : 2;
 }
 
 /** Le pied gauche, le milieu, le pied droit d'un pilier sous ce point */
@@ -127,6 +136,10 @@ function deckOf(
   floor: Floor
 ): IslandDeck {
   const line = lineOf(run.closed ? fromStraight(run.parts) : run.parts);
+  const high = (point: PathPoint) =>
+    !!point.bent ||
+    levelHeight(base, point.level) - floor(point.x, point.y) > RAIL_FROM;
+  const open = sidesOf(line, openSides);
   return {
     id: `${TRACK_DECK}${style}-${index}`,
     style: "trestle",
@@ -139,12 +152,10 @@ function deckOf(
       levelHeight(base, point.level),
     ]),
     // (sur ce qui s'enroule, des deux côtés partout : on n'en tombe jamais)
-    rails: railsOf(
-      line,
-      (point) =>
-        !!point.bent ||
-        levelHeight(base, point.level) - floor(point.x, point.y) > RAIL_FROM
+    rails: sidesOf(line, (a, b) =>
+      high(a) || high(b) ? 3 & ~openSides(a, b) : 0
     ),
+    ...(open.length > 0 ? { open } : {}),
     piers: piersOf(line, others, base, floor),
   };
 }
@@ -175,8 +186,11 @@ export function trackDecks(
   const others = lowerPoints(pieces);
   return runsOf(pieces).map((run, k) => {
     const deck = deckOf(run, k, others, base, style, floor);
-    if (finish && run.closed) {
-      deck.finish = finishSegment(deck.line, finish);
+    if (finish) {
+      const at = finishSegment(deck.line, finish);
+      if (at !== undefined) {
+        deck.finish = at;
+      }
     }
     return deck;
   });

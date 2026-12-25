@@ -1,5 +1,6 @@
 import type { ArchipelService } from "../../../engine/hub/archipel/archipel.service";
 import { lengthOf } from "../../../engine/hub/archipel/pieces";
+import { freeEnds } from "../../../engine/hub/archipel/track";
 import type { TextKey } from "../../../shared/i18n/i18n.service";
 import { distanceText } from "../../../shared/speedometer/speedometer";
 
@@ -44,6 +45,10 @@ export function trackState(archipel: ArchipelService): {
     return { text: "arch.state.one", short: "arch.short.one", icon: "unlink" };
   }
   const link = archipel.link();
+  // (tout se touche, et pourtant on ne fait pas le tour)
+  if (!link && freeEnds(archipel.pieces()).length === 0) {
+    return { text: "arch.state.fork", short: "arch.short.open", icon: "split" };
+  }
   return {
     text:
       link && "fault" in link

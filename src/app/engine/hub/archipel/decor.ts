@@ -13,7 +13,7 @@ import { GRASS, LIQUID, Land } from "./land";
 import { LAND_CELL, LAND_SIDE, gridAt } from "./paint";
 import { LEVEL_HEIGHT, Piece, TRACK_HALF, TRACK_RIM, degrees } from "./pieces";
 import { PLOT_SIZE, offShore } from "./plot-shape";
-import { Aim, trackPath } from "./track";
+import { Aim, footprint } from "./track";
 import { PlotBase, TRACK_LIFT } from "./track-line";
 
 export interface Decor {
@@ -256,7 +256,7 @@ function onTrack(
   const bases = basesOf(decor, info);
   const far = info.reach * decor.scale + CORRIDOR;
   return pieces.some((piece) =>
-    trackPath(piece).some(({ x, y, level }) => {
+    footprint(piece).some(({ x, y, level, top: high = level }) => {
       if (Math.abs(x - decor.x) > far || Math.abs(y - decor.y) > far) {
         return false;
       }
@@ -264,7 +264,8 @@ function onTrack(
       if (top + DECK_ROOM <= deck) {
         return false;
       }
-      return info.open > 0 && deck + KART_ROOM <= under
+      const roof = deck + (high - level) * LEVEL_HEIGHT;
+      return info.open > 0 && roof + KART_ROOM <= under
         ? bases.some((base) => toBase(base, decor.dir, x, y) < CORRIDOR)
         : toBase(cover, decor.dir, x, y) < CORRIDOR;
     })

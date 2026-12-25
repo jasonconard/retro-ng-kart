@@ -70,6 +70,18 @@ describe("missedCheckpoint", () => {
       missedCheckpoint(line, (at + Math.ceil(count * 0.75)) % count, 1)
     ).toBe(false);
   });
+
+  it("is on its way to it all along a stretch longer than half a lap", () => {
+    const sparse = {
+      ...line,
+      points: Array.from({ length: 100 }, (_, x) => ({ x, y: 0 })),
+      checkpointIndexes: [10, 80, 0],
+    };
+    for (let index = 11; index <= 80; index++) {
+      expect(missedCheckpoint(sparse, index, 1), `${index}`).toBe(false);
+    }
+    expect(missedCheckpoint(sparse, 95, 1)).toBe(true);
+  });
 });
 
 describe("sealCheckpoint", () => {

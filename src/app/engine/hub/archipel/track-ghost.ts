@@ -17,7 +17,7 @@ import {
   Scene,
 } from "three";
 import { bendOnRibbon, prepareRibbon } from "../../world/antigravity";
-import { Piece, TRACK_HALF, TRACK_RIM } from "./pieces";
+import { Piece, TRACK_HALF, TRACK_RIM, limbsOf } from "./pieces";
 import { TrackEnd, trackPath } from "./track";
 import { ribbonOf } from "./track-extras";
 import { PlotBase, levelHeight } from "./track-line";
@@ -30,7 +30,7 @@ export const TONES: Record<GhostTone, readonly [number, number, number]> = {
   chosen: [1, 0.66, 0.15],
   link: [0.45, 1, 0.55],
 };
-/** Les points d'un tracé, au plus (un looping, par pas de 8 px : 70) */
+/** Les points d'un tracé, au plus (un looping, par pas de 8 px : 70 ; une fourche : 43) */
 const POINTS = 80;
 const ENDS = 64;
 const WIDE = TRACK_HALF + TRACK_RIM;
@@ -74,12 +74,20 @@ export class Triangles {
 
   /** Une bande par paire d'écarts à l'axe, le long du tracé */
   ribbon(piece: Piece, base: PlotBase, bands: Bands) {
+    let n = 0;
+    for (const limb of limbsOf(piece)) {
+      n = this.strip(limb, base, bands, n);
+    }
+    this.filled(n);
+  }
+
+  /** ...d'un seul tracé, à partir de ce nombre ; rend le suivant */
+  private strip(piece: Piece, base: PlotBase, bands: Bands, n: number): number {
     const path = trackPath(piece);
     const out = this.positions;
     const bent = ribbonOf(piece, base);
     const ribbon = bent && prepareRibbon(bent);
     const spot = [0, 0, 0];
-    let n = 0;
     for (const [from, to] of bands) {
       for (let k = 1; k < Math.min(path.length, POINTS); k++) {
         const corner = (index: number, off: number) => {
@@ -103,7 +111,7 @@ export class Triangles {
         corner(k - 1, to);
       }
     }
-    this.filled(n);
+    return n;
   }
 
   /** Une flèche à chaque bout libre, vers l'extérieur */

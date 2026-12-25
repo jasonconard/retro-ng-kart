@@ -5,10 +5,9 @@ import type { TextKey } from "../../../shared/i18n/i18n.service";
 export type Family =
   "all" | "straight" | "turn" | "height" | "speed" | "loop" | "fork" | "trap";
 
-/** Le tiroir, dans l'ordre de la maquette ; sans `kind` : la pièce arrive plus tard */
+/** Une pièce du tiroir, dans l'ordre de la maquette */
 export interface DrawerPiece {
-  id: string;
-  kind: PieceKind | null;
+  kind: PieceKind;
   family: Exclude<Family, "all">;
   image: string;
   label: TextKey;
@@ -19,22 +18,10 @@ const piece = (
   family: DrawerPiece["family"],
   image: string
 ): DrawerPiece => ({
-  id: kind,
   kind,
   family,
   image: `assets/hub/archipel/pc-${image}.png`,
   label: `arch.piece.${kind}` as TextKey,
-});
-const soon = (
-  id: string,
-  family: DrawerPiece["family"],
-  image: string
-): DrawerPiece => ({
-  id,
-  kind: null,
-  family,
-  image: `assets/hub/archipel/pc-${image}.png`,
-  label: `arch.piece.${id}` as TextKey,
 });
 
 export const DRAWER: readonly DrawerPiece[] = [
@@ -50,7 +37,7 @@ export const DRAWER: readonly DrawerPiece[] = [
   piece("ramp", "speed", "tremplin"),
   piece("loop", "loop", "looping"),
   piece("wall", "loop", "paroi"),
-  soon("fork", "fork", "fourche"),
+  piece("fork", "fork", "fourche"),
   piece("spikes", "trap", "piege"),
   piece("press", "trap", "presse"),
   piece("shock", "trap", "electrique"),
@@ -67,17 +54,16 @@ export const FAMILIES: readonly { id: Family; label: TextKey }[] = [
   { id: "trap", label: "arch.family.trap" },
 ];
 
-/** Les onglets ; sans `ready` : il arrive plus tard */
+/** Les onglets */
 export const TABS: readonly {
   id: BuildTab;
   icon: string;
   label: TextKey;
-  ready: boolean;
 }[] = [
-  { id: "relief", icon: "mountain", label: "arch.tab.relief", ready: true },
-  { id: "biomes", icon: "palette", label: "arch.tab.biomes", ready: true },
-  { id: "track", icon: "route", label: "arch.tab.track", ready: true },
-  { id: "decor", icon: "trees", label: "arch.tab.decor", ready: true },
+  { id: "relief", icon: "mountain", label: "arch.tab.relief" },
+  { id: "biomes", icon: "palette", label: "arch.tab.biomes" },
+  { id: "track", icon: "route", label: "arch.tab.track" },
+  { id: "decor", icon: "trees", label: "arch.tab.decor" },
 ];
 
 /** Ce que dit la bulle du raccord, d'après la pièce qui manque */

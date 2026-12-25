@@ -479,7 +479,7 @@ export class ArchipelBuildComponent {
   }
 
   private nextTab(way: 1 | -1) {
-    const ids = TABS.filter(({ ready }) => ready).map(({ id }) => id);
+    const ids = TABS.map(({ id }) => id);
     this.setTab(after(ids, this.archipel.tab(), way));
   }
 

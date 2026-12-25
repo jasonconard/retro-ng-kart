@@ -6,7 +6,6 @@ export const FR_ARCHIPEL = {
   "arch.tab.biomes": "Biomes",
   "arch.tab.track": "Piste",
   "arch.tab.decor": "Décor",
-  "arch.soon": "Bientôt",
   "arch.undo": "Annuler",
   "arch.redo": "Refaire",
   "arch.try": "Essayer",
@@ -38,6 +37,8 @@ export const FR_ARCHIPEL = {
   "arch.state.height": "Les deux bouts ne sont pas à la même hauteur.",
   "arch.state.tight": "Les deux bouts sont trop de travers pour un raccord.",
   "arch.state.blocked": "Une piste ou la mer gêne le raccord.",
+  "arch.state.fork":
+    "Les deux chemins d'une fourche doivent se rejoindre plus loin, dans le même sens.",
   "arch.state.ready": "Boucle fermée : prête à courir !",
   "arch.state.noStart":
     "Il manque une droite à plat, assez longue pour le départ.",

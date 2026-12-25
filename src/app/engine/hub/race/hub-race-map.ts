@@ -100,13 +100,34 @@ export function drawRaceMapTrack(
   frame: HubRaceMapFrame,
   line: readonly Point[],
   finish: Checkpoint | null,
-  over: readonly (readonly [number, number])[] = []
+  over: readonly (readonly [number, number])[] = [],
+  /** The other ways at its forks, drawn under it, a little thinner */
+  ways: readonly (readonly Point[])[] = []
 ) {
   const s = frame.size;
   ctx.fillStyle = "#1b1530";
   ctx.fillRect(0, 0, s, s);
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
+  for (const [width, color] of [
+    [0.06, DARK],
+    [0.032, TRACK],
+  ] as const) {
+    ctx.lineWidth = s * width;
+    ctx.strokeStyle = color;
+    for (const way of ways) {
+      ctx.beginPath();
+      way.forEach((p, i) => {
+        const [x, y] = projectRaceMap(frame, p.x, p.y);
+        if (i === 0) {
+          ctx.moveTo(x, y);
+        } else {
+          ctx.lineTo(x, y);
+        }
+      });
+      ctx.stroke();
+    }
+  }
   ctx.beginPath();
   line.forEach((p, i) => {
     const [x, y] = projectRaceMap(frame, p.x, p.y);

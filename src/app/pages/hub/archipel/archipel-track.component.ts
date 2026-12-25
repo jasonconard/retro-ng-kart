@@ -177,9 +177,6 @@ export class ArchipelTrackComponent extends BuildPanel {
   // ---- Le tiroir, le circuit ----
 
   take(piece: DrawerPiece) {
-    if (!piece.kind) {
-      return;
-    }
     // (déjà en main : sa variante suivante, seul geste d'un téléphone pour ça)
     if (
       piece.kind === this.archipel.kind() &&

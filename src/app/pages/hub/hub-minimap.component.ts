@@ -574,7 +574,10 @@ export class HubMinimapComponent implements OnDestroy {
     if (track?.id !== course.id || track.image.width !== canvas.width) {
       // (as it is seen: up the gorge's wall on its face, not in its sheet)
       const line = course.mapLine ?? course.racingLine.points;
-      const frame = frameRaceMap(line, canvas.width);
+      const ways = (course.ways ?? []).map(({ from, to, line: way }) =>
+        way.points.slice(from, to + 1)
+      );
+      const frame = frameRaceMap([...line, ...ways.flat()], canvas.width);
       const image = document.createElement("canvas");
       image.width = canvas.width;
       image.height = canvas.width;
@@ -588,7 +591,8 @@ export class HubMinimapComponent implements OnDestroy {
           frame,
           line,
           course.checkpoints.at(-1) ?? null,
-          course.over
+          course.over,
+          ways
         );
       }
       track = this.raceTrack = { id: course.id, image, frame };

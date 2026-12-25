@@ -18,6 +18,8 @@ import {
   degrees,
   endOf,
   lengthOf,
+  limbsOf,
+  ownerOf,
   pathOf,
   startOf,
   variantsOf,
@@ -55,9 +57,19 @@ export interface LoopPart {
   back: boolean;
 }
 
+/** Un raccourci : le plus court des deux chemins d'une fourche à celle qui le réunit */
+export interface ShortCut {
+  parts: LoopPart[];
+  /** Ce qu'il remplace dans la boucle : `count` pièces à partir de `from` */
+  from: number;
+  count: number;
+}
+
 export interface Loop {
+  /** Une fourche y est l'un de ses deux chemins (pieces.ts `limbsOf`) */
   parts: LoopPart[];
   length: number;
+  shorts: ShortCut[];
 }
 
 export type PlaceFault =
@@ -98,6 +110,14 @@ export function trackPath(piece: Piece): PathPoint[] {
   return path;
 }
 
+/** Tout ce que couvre une pièce : son tracé ; d'une fourche, ses deux chemins */
+export function footprint(piece: Piece): readonly PathPoint[] {
+  const [whole, branch] = limbsOf(piece);
+  return branch
+    ? [...trackPath(whole), ...trackPath(branch)]
+    : trackPath(whole);
+}
+
 const around = (pose: Pose): Pose => ({
   ...pose,
   dir: degrees(pose.dir + 180),
@@ -105,12 +125,30 @@ const around = (pose: Pose): Pose => ({
 
 const gap = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180);
 
-function endsOf(piece: Piece): [TrackEnd, TrackEnd] {
-  return [
-    { piece, at: "start", pose: around(startOf(piece)) },
-    { piece, at: "end", pose: endOf(piece) },
-  ];
+const ends = new WeakMap<Piece, readonly [TrackEnd, TrackEnd]>();
+
+/** Les deux bouts d'un chemin (pieces.ts `limbsOf`), toujours les mêmes objets */
+function endsOf(limb: Piece): readonly [TrackEnd, TrackEnd] {
+  let found = ends.get(limb);
+  if (!found) {
+    found = [
+      { piece: limb, at: "start", pose: around(startOf(limb)) },
+      { piece: limb, at: "end", pose: endOf(limb) },
+    ];
+    ends.set(limb, found);
+  }
+  return found;
 }
+
+/** Le départ du virage d'une fourche : dans son tronc, rien ne s'y attache */
+const isHeld = (end: TrackEnd) =>
+  end.piece.kind === "branch" && end.at === "start";
+
+/** Les bouts où une pièce s'attache : deux ; d'une fourche, trois */
+const openEnds = (piece: Piece): TrackEnd[] =>
+  limbsOf(piece)
+    .flatMap((limb) => endsOf(limb))
+    .filter((end) => !isHeld(end));
 
 function touch(a: Pose, b: Pose): boolean {
   return (
@@ -121,12 +159,12 @@ function touch(a: Pose, b: Pose): boolean {
 }
 
 function mateOf(pieces: readonly Piece[], end: TrackEnd): TrackEnd | null {
+  if (isHeld(end)) {
+    return null;
+  }
   for (const piece of pieces) {
-    for (const other of endsOf(piece)) {
-      if (
-        (piece.id !== end.piece.id || other.at !== end.at) &&
-        touch(end.pose, other.pose)
-      ) {
+    for (const other of openEnds(piece)) {
+      if (other !== end && touch(end.pose, other.pose)) {
         return other;
       }
     }
@@ -134,11 +172,31 @@ function mateOf(pieces: readonly Piece[], end: TrackEnd): TrackEnd | null {
   return null;
 }
 
+type Mates = ReadonlyMap<TrackEnd, TrackEnd | null>;
+const mated = new WeakMap<readonly Piece[], Mates>();
+
+/** Ce qui s'attache à chaque bout de la piste (gardé : la liste ne change jamais) */
+function matesOf(pieces: readonly Piece[]): Mates {
+  let found = mated.get(pieces);
+  if (!found) {
+    const all = pieces.flatMap((piece) => openEnds(piece));
+    found = new Map(
+      all.map((end) => [
+        end,
+        all.find((other) => other !== end && touch(end.pose, other.pose)) ??
+          null,
+      ])
+    );
+    mated.set(pieces, found);
+  }
+  return found;
+}
+
 /** Les bouts où rien n'est encore attaché */
 export function freeEnds(pieces: readonly Piece[]): TrackEnd[] {
-  return pieces
-    .flatMap((piece) => endsOf(piece))
-    .filter((end) => mateOf(pieces, end) === null);
+  return [...matesOf(pieces)]
+    .filter(([, mate]) => mate === null)
+    .map(([end]) => ({ ...end, piece: ownerOf(end.piece) }));
 }
 
 const otherEnd = (end: TrackEnd): TrackEnd =>
@@ -146,15 +204,22 @@ const otherEnd = (end: TrackEnd): TrackEnd =>
 
 /** Une pièce au bout d'une autre ; montante au dernier niveau, elle redescend */
 function attached(want: Want, pose: Pose, id: number): Piece {
-  const { kind, side, half } = want;
+  const { kind, side, half, flip } = want;
   const rises = kind === "climb" || kind === "climbTurn";
   const level = pose.level + want.rise;
   const rise =
     rises && (level < 0 || level > LEVEL_TOP)
       ? (-want.rise as 1 | -1)
       : want.rise;
-  return { id, kind, side, rise, ...(half ? { half } : {}), ...pose };
+  const piece = { id, kind, side, rise, ...(half ? { half } : {}), ...pose };
+  return flip ? turnedAbout(piece) : piece;
 }
+
+/** Une fourche sur la même droite, son tronc à l'autre bout */
+export const turnedAbout = (piece: Piece): Piece => {
+  const { x, y, dir, level } = around(endOf(piece));
+  return { ...piece, x, y, dir, level };
+};
 
 /** Ce que vise le pointeur à un niveau (px depuis le milieu de l'île), null : le ciel */
 export type Aim = (level: number) => { x: number; y: number } | null;
@@ -223,7 +288,7 @@ export function pieceAt(pieces: readonly Piece[], aim: Aim): Piece | null {
   let found: Piece | null = null;
   let top = -1;
   for (const piece of pieces) {
-    for (const point of trackPath(piece)) {
+    for (const point of footprint(piece)) {
       if (point.level > top && away(point, aim) < TRACK_HALF) {
         found = piece;
         top = point.level;
@@ -240,27 +305,30 @@ export interface Run {
 }
 
 export function runsOf(pieces: readonly Piece[]): Run[] {
-  const seen = new Set<number>();
+  const seen = new Set<Piece>();
+  const mates = matesOf(pieces);
   const follow = (from: TrackEnd): Run => {
     const parts: LoopPart[] = [];
     // (`from` : le bout par où l'on entre dans la première pièce)
     let entry: TrackEnd | null = from;
-    while (entry && !seen.has(entry.piece.id)) {
-      seen.add(entry.piece.id);
+    while (entry && !seen.has(entry.piece)) {
+      seen.add(entry.piece);
       parts.push({ piece: entry.piece, back: entry.at === "end" });
-      entry = mateOf(pieces, otherEnd(entry));
+      entry = mates.get(otherEnd(entry)) ?? null;
     }
     return { parts, closed: entry !== null };
   };
   const runs: Run[] = [];
-  for (const end of freeEnds(pieces)) {
-    if (!seen.has(end.piece.id)) {
+  const limbs = pieces.flatMap((piece) => limbsOf(piece));
+  const all = limbs.flatMap((limb) => endsOf(limb));
+  // (d'abord ce qui a un bout : la piste ouverte, le virage d'une fourche)
+  for (const end of [
+    ...all.filter((one) => mates.get(one) === null),
+    ...all.filter((one) => isHeld(one)),
+    ...limbs.map((limb) => endsOf(limb)[0]),
+  ]) {
+    if (!seen.has(end.piece)) {
       runs.push(follow(end));
-    }
-  }
-  for (const piece of pieces) {
-    if (!seen.has(piece.id)) {
-      runs.push(follow(endsOf(piece)[0]));
     }
   }
   return runs;
@@ -269,42 +337,218 @@ export function runsOf(pieces: readonly Piece[]): Run[] {
 const runLength = (parts: readonly LoopPart[]) =>
   parts.reduce((sum, part) => sum + lengthOf(part.piece), 0);
 
+/** Une suite de pièces sans choix, et ce qui l'arrête */
+interface Strand {
+  parts: LoopPart[];
+  stop:
+    /** Rien au bout */
+    | { at: "dead" }
+    /** Revenue au bout voulu */
+    | { at: "home" }
+    /** Au tronc d'une fourche : deux chemins */
+    | { at: "split"; fork: Piece }
+    /** Sortie d'une fourche par son tronc : deux chemins réunis */
+    | { at: "merge"; fork: Piece };
+}
+
+/** De ce bout au prochain choix, au bout de la piste, ou jusqu'à `home` */
+function strandOf(
+  mates: Mates,
+  from: TrackEnd | null,
+  home: TrackEnd,
+  /** Le tour a commencé avant ce bout */
+  begun = true
+): Strand {
+  const parts: LoopPart[] = [];
+  let entry = from;
+  while (entry && parts.length <= mates.size) {
+    if (entry === home && (begun || parts.length > 0)) {
+      return { parts, stop: { at: "home" } };
+    }
+    const { piece, at } = entry;
+    const fork = piece.kind === "fork" || piece.kind === "branch";
+    if (fork && at === "start" && piece.kind === "fork") {
+      return { parts, stop: { at: "split", fork: piece } };
+    }
+    parts.push({ piece, back: at === "end" });
+    if (fork && at === "end") {
+      return { parts, stop: { at: "merge", fork: ownerOf(piece) } };
+    }
+    entry = mates.get(otherEnd(entry)) ?? null;
+  }
+  return { parts, stop: { at: "dead" } };
+}
+
+/** Un tour depuis ce bout ; null : il n'y revient pas, ou deux chemins se perdent */
+function tourFrom(mates: Mates, home: TrackEnd): Loop | null {
+  const loop: Loop = { parts: [], length: 0, shorts: [] };
+  let entry: TrackEnd | null = home;
+  const trunkOf = (fork: Piece) => mates.get(endsOf(fork)[0]) ?? null;
+  const add = (parts: readonly LoopPart[]) => {
+    loop.parts.push(...parts);
+    loop.length += runLength(parts);
+  };
+  for (let guard = 0; guard <= mates.size; guard++) {
+    const begun = loop.parts.length > 0;
+    const { parts, stop } = strandOf(mates, entry, home, begun);
+    add(parts);
+    if (stop.at === "home") {
+      return loop;
+    }
+    if (stop.at === "dead") {
+      return null;
+    }
+    if (stop.at === "merge") {
+      entry = trunkOf(stop.fork);
+      continue;
+    }
+    // (les deux chemins, leur première pièce : l'un des deux de la fourche)
+    const ways = limbsOf(stop.fork).map((piece) => {
+      const way = strandOf(mates, mates.get(endsOf(piece)[1]) ?? null, home);
+      return { ...way, parts: [{ piece, back: false }, ...way.parts] };
+    });
+    const alive = ways.filter((way) => way.stop.at !== "dead");
+    if (alive.length === 0) {
+      return null;
+    }
+    alive.sort((a, b) => runLength(b.parts) - runLength(a.parts));
+    const [way, short] = alive;
+    if (short) {
+      // (deux chemins ouverts : ils se rejoignent à la même fourche, ou l'on s'y perd)
+      if (
+        way.stop.at !== "merge" ||
+        short.stop.at !== "merge" ||
+        way.stop.fork !== short.stop.fork
+      ) {
+        return null;
+      }
+      loop.shorts.push({
+        parts: short.parts,
+        from: loop.parts.length,
+        count: way.parts.length,
+      });
+    }
+    add(way.parts);
+    if (way.stop.at === "home") {
+      return loop;
+    }
+    if (way.stop.at === "merge") {
+      entry = trunkOf(way.stop.fork);
+    } else {
+      // (une autre fourche au bout)
+      entry = way.stop.at === "split" ? endsOf(way.stop.fork)[0] : null;
+    }
+    if (!entry) {
+      return null;
+    }
+  }
+  return null;
+}
+
 /** La boucle fermée de la piste (la plus longue s'il y en a plusieurs) */
 export function loopOf(pieces: readonly Piece[]): Loop | null {
+  const mates = matesOf(pieces);
+  const seen = new Set<Piece>();
   let best: Loop | null = null;
-  for (const run of runsOf(pieces)) {
-    const length = runLength(run.parts);
-    if (run.closed && length > (best?.length ?? 0)) {
-      best = { parts: run.parts, length };
+  for (const piece of pieces) {
+    if (seen.has(piece)) {
+      continue;
+    }
+    seen.add(piece);
+    const loop = loopFrom(mates, piece);
+    for (const part of loop?.parts ?? []) {
+      seen.add(ownerOf(part.piece));
+    }
+    if (loop && loop.length > (best?.length ?? 0)) {
+      best = loop;
     }
   }
   return best;
 }
 
+/** La boucle où est cette pièce, dans son sens ; null : elle n'en a pas */
+function loopFrom(mates: Mates, piece: Piece): Loop | null {
+  // (prise dans un des deux chemins, le tour se compte depuis une réunion)
+  const merge = firstMerge(mates, endsOf(piece)[0]);
+  const home = merge ? mates.get(endsOf(merge)[0]) : endsOf(piece)[0];
+  return home ? tourFrom(mates, home) : null;
+}
+
+/** La première fourche dont on sort par le tronc, en suivant un chemin ou l'autre */
+function firstMerge(mates: Mates, home: TrackEnd): Piece | null {
+  const tried = new Set<Piece>();
+  const search = (from: TrackEnd | null, begun: boolean): Piece | null => {
+    const { stop } = strandOf(mates, from, home, begun);
+    if (stop.at === "merge") {
+      return stop.fork;
+    }
+    if (stop.at !== "split" || tried.has(stop.fork)) {
+      return null;
+    }
+    tried.add(stop.fork);
+    for (const limb of limbsOf(stop.fork)) {
+      const found = search(mates.get(endsOf(limb)[1]) ?? null, true);
+      if (found) {
+        return found;
+      }
+    }
+    return null;
+  };
+  return search(home, false);
+}
+
+interface Near {
+  mine: "start" | "end";
+  theirs: "start" | "end";
+  far: number;
+}
+
+/** Par où l'on entre dans la suite en sortant par ce bout (deux chemins : deux) */
+function nextOf(pieces: readonly Piece[], end: TrackEnd): TrackEnd[] {
+  const [trunk, branch] = limbsOf(ownerOf(end.piece)).map(
+    (limb) => endsOf(limb)[0]
+  );
+  const into = (entry: TrackEnd | null): TrackEnd[] =>
+    entry
+      ? entry.at === "start"
+        ? limbsOf(entry.piece).map((limb) => endsOf(limb)[0])
+        : [entry]
+      : [];
+  if (branch && end.at === "start") {
+    // (par le tronc : dehors, ou dans l'autre chemin)
+    return [
+      ...into(mateOf(pieces, trunk)),
+      end.piece === trunk.piece ? branch : trunk,
+    ];
+  }
+  return into(mateOf(pieces, end));
+}
+
 /**
- * À quelle distance le long de la piste se trouvent les pièces voisines de `piece`
- * (px, jusqu'à FOLLOW) : par quel bout de `piece`, par quel bout de la voisine
+ * À quelle distance le long de la piste se trouvent les pièces voisines d'un chemin
+ * (px, jusqu'à FOLLOW) : par quel bout de lui, par quel bout du voisin
  */
-function neighbours(
-  pieces: readonly Piece[],
-  piece: Piece
-): Map<
-  number,
-  { mine: "start" | "end"; theirs: "start" | "end"; far: number }[]
-> {
-  const found = new Map<
-    number,
-    { mine: "start" | "end"; theirs: "start" | "end"; far: number }[]
-  >();
-  for (const mine of endsOf(piece)) {
-    let far = 0;
-    let entry = mateOf(pieces, mine);
-    while (entry && far < FOLLOW && entry.piece.id !== piece.id) {
-      const list = found.get(entry.piece.id) ?? [];
-      list.push({ mine: mine.at, theirs: entry.at, far });
-      found.set(entry.piece.id, list);
-      far += lengthOf(entry.piece);
-      entry = mateOf(pieces, otherEnd(entry));
+function neighbours(pieces: readonly Piece[], limb: Piece): Map<Piece, Near[]> {
+  const found = new Map<Piece, Near[]>();
+  for (const mine of endsOf(limb)) {
+    const ahead = nextOf(pieces, mine).map((entry) => ({ entry, far: 0 }));
+    for (const { entry, far } of ahead) {
+      const { piece, at } = entry;
+      const list = found.get(piece) ?? [];
+      const known = list.some(
+        (one) => one.mine === mine.at && one.theirs === at && one.far <= far
+      );
+      if (far >= FOLLOW || piece === limb || known) {
+        continue;
+      }
+      list.push({ mine: mine.at, theirs: at, far });
+      found.set(piece, list);
+      ahead.push(
+        ...nextOf(pieces, otherEnd(entry)).map((next) => ({
+          entry: next,
+          far: far + lengthOf(piece),
+        }))
+      );
     }
   }
   return found;
@@ -330,40 +574,56 @@ export function placeFault(
   if (piece.kind === "bridge" && piece.level < 1) {
     return "ground";
   }
-  const path = trackPath(piece);
   const edge = TRACK_HALF + TRACK_RIM + SHORE_MARGIN;
-  if (path.some((point) => shoreDistance(point.x, point.y) < edge)) {
+  if (footprint(piece).some((p) => shoreDistance(p.x, p.y) < edge)) {
     return "sea";
   }
-  const near = neighbours(others, piece);
-  const step = lengthOf(piece) / (path.length - 1);
+  const limbs = others.flatMap((other) => limbsOf(other));
   let fault: PlaceFault | null = null;
-  for (const other of others) {
-    const theirs = trackPath(other);
-    const theirStep = lengthOf(other) / (theirs.length - 1);
-    const links = near.get(other.id) ?? [];
-    for (const [i, a] of path.entries()) {
-      for (const [j, b] of theirs.entries()) {
-        const rise = levelsApart(a, b);
-        if (rise >= CLEAR_LEVELS || Math.hypot(a.x - b.x, a.y - b.y) >= APART) {
-          continue;
-        }
-        const follows = links.some(
-          (link) =>
-            (link.mine === "start" ? i : path.length - 1 - i) * step +
-              link.far +
-              (link.theirs === "start" ? j : theirs.length - 1 - j) *
-                theirStep <
-            FOLLOW
-        );
-        if (follows) {
-          continue;
-        }
-        if (rise < 0.5) {
-          return "overlap";
-        }
-        fault = "low";
+  for (const limb of limbsOf(piece)) {
+    const near = neighbours([...others, piece], limb);
+    for (const other of limbs) {
+      const found = clash(limb, other, near.get(other) ?? []);
+      if (found === "overlap") {
+        return found;
       }
+      fault ??= found;
+    }
+  }
+  return fault;
+}
+
+/** Deux chemins trop près l'un de l'autre, hors de ce qui se suit (`links`) */
+function clash(
+  limb: Piece,
+  other: Piece,
+  links: readonly Near[]
+): "overlap" | "low" | null {
+  const path = trackPath(limb);
+  const theirs = trackPath(other);
+  const step = lengthOf(limb) / (path.length - 1);
+  const theirStep = lengthOf(other) / (theirs.length - 1);
+  let fault: "low" | null = null;
+  for (const [i, a] of path.entries()) {
+    for (const [j, b] of theirs.entries()) {
+      const rise = levelsApart(a, b);
+      if (rise >= CLEAR_LEVELS || Math.hypot(a.x - b.x, a.y - b.y) >= APART) {
+        continue;
+      }
+      const follows = links.some(
+        (link) =>
+          (link.mine === "start" ? i : path.length - 1 - i) * step +
+            link.far +
+            (link.theirs === "start" ? j : theirs.length - 1 - j) * theirStep <
+          FOLLOW
+      );
+      if (follows) {
+        continue;
+      }
+      if (rise < 0.5) {
+        return "overlap";
+      }
+      fault = "low";
     }
   }
   return fault;
@@ -384,6 +644,42 @@ function tightest(path: readonly PathPoint[]): number {
 }
 
 /**
+ * Les deux bouts à relier : ceux de la plus longue piste ouverte ; la boucle fermée,
+ * ceux qui restent d'un raccourci commencé par ses deux fourches. null : rien de tel
+ */
+function holeOf(pieces: readonly Piece[]): [Pose, Pose] | null {
+  const mates = matesOf(pieces);
+  const loose: TrackEnd[] = [];
+  let run: Run | null = null;
+  for (const one of runsOf(pieces)) {
+    if (one.closed) {
+      continue;
+    }
+    const [first, last] = [one.parts[0], one.parts.at(-1)];
+    const both = [
+      endsOf(last.piece)[last.back ? 0 : 1],
+      endsOf(first.piece)[first.back ? 1 : 0],
+    ];
+    const free = both.filter((end) => mates.get(end) === null);
+    if (free.length === 1) {
+      loose.push(free[0]);
+    }
+    if (
+      free.length === 2 &&
+      one.parts.length > 1 &&
+      runLength(one.parts) > runLength(run?.parts ?? [])
+    ) {
+      run = one;
+      loose.unshift(...free);
+    }
+  }
+  if (run || loose.length === 2) {
+    return [loose[0].pose, loose[1].pose];
+  }
+  return null;
+}
+
+/**
  * La pièce qui ferme la piste entre ses deux bouts libres quand ils sont assez
  * proches : une pièce du tiroir si l'une tombe juste, sinon un raccord ; ce qui
  * l'empêche ; null : rien à fermer encore
@@ -392,24 +688,11 @@ export function linkFor(
   pieces: readonly Piece[],
   id: number
 ): { piece: Piece } | { fault: LinkFault } | null {
-  let run: Run | null = null;
-  for (const one of runsOf(pieces)) {
-    if (
-      !one.closed &&
-      one.parts.length > 1 &&
-      runLength(one.parts) > runLength(run?.parts ?? [])
-    ) {
-      run = one;
-    }
-  }
-  if (!run) {
+  const gapEnds = holeOf(pieces);
+  if (!gapEnds) {
     return null;
   }
-  const last = run.parts.at(-1);
-  const from = endsOf(last.piece)[last.back ? 0 : 1].pose;
-  const first = run.parts[0];
-  // (on arrive dans la première pièce par le bout où la suite commence)
-  const to = around(endsOf(first.piece)[first.back ? 1 : 0].pose);
+  const [from, to] = [gapEnds[0], around(gapEnds[1])];
   const distance = Math.hypot(to.x - from.x, to.y - from.y);
   if (distance > LINK.max) {
     return null;

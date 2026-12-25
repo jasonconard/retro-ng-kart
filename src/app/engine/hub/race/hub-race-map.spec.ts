@@ -76,6 +76,22 @@ describe("hub-race-map", () => {
     expect(over.width).toBe(strokes[1].width);
     expect(over.path.length).toBe(edges.path.length + 4);
     expect(over.path).toContainEqual(projectRaceMap(frame, 9400, 7200));
+    // (a fork's other way: under the track, its dark edges first, thinner)
+    strokes.length = 0;
+    const way = [
+      { x: 9000, y: 7000 },
+      { x: 9000, y: 7400 },
+    ];
+    drawRaceMapTrack(ctx, frame, eight, null, [], [way]);
+    expect(strokes.length).toBe(4);
+    const [dark, light, trackEdges, track] = strokes;
+    expect(dark.path).toEqual(
+      way.map(({ x, y }) => projectRaceMap(frame, x, y))
+    );
+    expect(light.path).toEqual(dark.path);
+    expect(dark.width).toBeLessThan(trackEdges.width);
+    expect(light.width).toBeLessThan(track.width);
+    expect(light.width).toBeLessThan(dark.width);
   });
 
   it("holds with a line of one point or none", () => {

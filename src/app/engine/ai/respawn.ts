@@ -76,7 +76,9 @@ export function respawnPoint(
 
 /**
  * An AI at `lineIndex` on the racing line, its next checkpoint `next`: is it well past
- * that checkpoint (up to half a lap on), i.e. did it miss it?
+ * that checkpoint (up to half a lap on), i.e. did it miss it? Never on its way there
+ * from the checkpoint before, however far that one is (the archipelago's forks: none
+ * between them)
  */
 export function missedCheckpoint(
   line: RacingLine,
@@ -88,8 +90,13 @@ export function missedCheckpoint(
   if (!indexes?.length || next < 0 || count === 0) {
     return false;
   }
-  const past = (lineIndex - indexes[next % indexes.length] + count) % count;
-  return past >= MISSED_POINTS && past <= count / 2;
+  const n = indexes.length;
+  const at = indexes[next % n];
+  const past = (lineIndex - at + count) % count;
+  const before = (indexes[(next + n - 1) % n] - at + count) % count || count;
+  return (
+    past >= MISSED_POINTS && past <= Math.min(count / 2, before - MISSED_POINTS)
+  );
 }
 
 /**

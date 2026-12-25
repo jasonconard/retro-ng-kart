@@ -584,8 +584,14 @@ function builtLines(deck: IslandDeck, b: DeckBuilder, look: BuiltLook) {
   for (let k = 0; k < deck.line.length - 1; k++) {
     if (look.edge) {
       const color = look.edge[(k >> 1) % look.edge.length];
-      strip(k, wide, wide - edge, color);
-      strip(k, edge - wide, -wide, color);
+      const open =
+        deck.open?.find(([from, to]) => k >= from && k < to)?.[2] ?? 0;
+      if (!(open & 1)) {
+        strip(k, wide, wide - edge, color);
+      }
+      if (!(open & 2)) {
+        strip(k, edge - wide, -wide, color);
+      }
     }
     if (look.middle && (k / dash) % 2 < 1) {
       strip(k, middle, -middle, look.middle);
@@ -641,13 +647,19 @@ function trestle(
         );
       }
     }
-    b.quad(
-      b.at(k, wide, -thick),
-      b.at(k + 1, wide, -thick),
-      b.at(k + 1, -wide, -thick),
-      b.at(k, -wide, -thick),
-      look.under
-    );
+    // (its underside too: one flat piece would come through a bent roadway)
+    for (let n = 0; n < strips; n++) {
+      const [left, right] = [n, n + 1].map(
+        (m) => wide - (2 * wide * m) / strips
+      );
+      b.quad(
+        b.at(k, left, -thick),
+        b.at(k + 1, left, -thick),
+        b.at(k + 1, right, -thick),
+        b.at(k, right, -thick),
+        look.under
+      );
+    }
     for (const side of [1, -1]) {
       b.quad(
         b.at(k, side * wide, 0),

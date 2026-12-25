@@ -179,26 +179,6 @@
   .mirrored {
     transform: scaleX(-1);
   }
-  &.soon {
-    color: $rr-text-3;
-
-    img {
-      opacity: 0.35;
-      filter: grayscale(1);
-    }
-  }
-  small {
-    position: absolute;
-    top: u(8);
-    right: u(8);
-    padding: u(2) u(8);
-    border-radius: 999px;
-    background: #0b1826;
-    color: $rr-text-2;
-    font-size: max(10px, #{u(12)});
-    font-weight: 700;
-    font-style: normal;
-  }
   .falls {
     position: absolute;
     top: u(8);

@@ -133,15 +133,13 @@
     (picked)="family.set($event)"
   />
   <div class="pieces">
-    @for (piece of drawer(); track piece.id) {
-      @let held = piece.kind !== null && piece.kind === archipel.kind();
+    @for (piece of drawer(); track piece.kind) {
+      @let held = piece.kind === archipel.kind();
       <button
         type="button"
         class="piece"
         data-sfx="none"
         [class.on]="held && archipel.tool() === 'place'"
-        [class.soon]="!piece.kind"
-        [disabled]="!piece.kind"
         [attr.aria-pressed]="held && archipel.tool() === 'place'"
         (click)="take(piece)"
       >
@@ -154,9 +152,6 @@
         <span>{{ piece.label | t }}</span>
         @if (held && archipel.shape().rise < 0) {
           <app-icon class="falls" name="arrow-down" />
-        }
-        @if (!piece.kind) {
-          <small>{{ "arch.soon" | t }}</small>
         }
       </button>
     }

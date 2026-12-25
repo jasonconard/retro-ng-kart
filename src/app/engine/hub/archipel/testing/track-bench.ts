@@ -53,6 +53,8 @@ export interface BenchResult {
   carried: [string, HubRaceNotice][];
   /** Les plaques de vitesse prises */
   boosts: number;
+  /** Les passages par un raccourci, tous adversaires et tours compris */
+  cuts: number;
   /** Les fois où un piège a touché un kart */
   hits: number;
   /** Le plus haut qu'un kart ait volé au-dessus de la piste (px) */
@@ -220,22 +222,35 @@ export function bench(
   );
   racerService.obstacle = (racer, x, y) =>
     race.blocks(racer, x, y) || traps.blocks(racer, x, y);
+  const [way] = course.ways ?? [];
+  const middle = way?.line.points[(way.from + way.to) >> 1];
+  const inCut = new Map<Racer, { near: boolean; times: number }>();
   let ticks = 0;
   while (ticks < 14_000 && opponents.some((r) => r.finishTime === null)) {
     now += STEP;
     vi.advanceTimersByTime(STEP);
     race.tick(now);
     traps.tick(now, now, opponents, player);
+    for (const racer of middle ? opponents : []) {
+      const near = Math.hypot(racer.x - middle.x, racer.y - middle.y) < 50;
+      const known = inCut.get(racer) ?? { near: false, times: 0 };
+      inCut.set(racer, {
+        near,
+        times: known.times + (near && !known.near ? 1 : 0),
+      });
+    }
     terrain.attend(player.h);
     ticks++;
   }
   racerService.obstacle = null;
+  const cuts = [...inCut.values()].reduce((sum, { times }) => sum + times, 0);
   traps.dispose();
   return {
     ticks,
     home: opponents.filter((r) => r.finishTime !== null).length,
     carried,
     boosts,
+    cuts,
     hits,
     flown,
   };

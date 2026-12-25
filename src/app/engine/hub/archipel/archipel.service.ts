@@ -41,6 +41,7 @@ import {
   runsOf,
   snap,
   trackPath,
+  turnedAbout,
 } from "./track";
 import type { TrackStyle } from "./track-decks";
 import { lineOf } from "./track-line";
@@ -159,7 +160,10 @@ export class ArchipelService {
   );
   /** Ce qui fermerait la boucle, ou ce qui l'empêche ; null : rien à dire */
   readonly link = computed(() =>
-    this.loop() ? null : linkFor(this.pieces(), this.nextId())
+    // (la boucle fermée, il peut rester un raccourci à relier)
+    this.loop() && !this.pieces().some(({ kind }) => kind === "fork")
+      ? null
+      : linkFor(this.pieces(), this.nextId())
   );
   /** Le raccord proposé, sa pièce ; null : aucun */
   readonly linkPiece = computed(() => {
@@ -550,6 +554,11 @@ export class ArchipelService {
         one.rise === piece.rise &&
         !!one.half === !!piece.half
     );
+    // (une fourche : l'autre côté, puis son tronc à l'autre bout)
+    if (piece.kind === "fork") {
+      const next: Piece = { ...piece, side: piece.side < 0 ? 1 : -1 };
+      return piece.side === way ? next : turnedAbout(next);
+    }
     const { half, ...rest } = piece;
     void half;
     return { ...rest, ...variants[(at + way + count) % count] };
