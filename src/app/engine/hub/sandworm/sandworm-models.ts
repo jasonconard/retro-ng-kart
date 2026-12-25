@@ -176,14 +176,20 @@ function body(b: LowPolyBuilder, far: boolean) {
             [(s0 + s1) / 2, 1.015, 0.1],
             [s1 - 2, 0.99, 0.2],
             [s1, 0.94, 0.4],
+            // (la tranche de l'écaille suivante : sans elle, on voit au travers)
+            ...(n + 1 < count ? [[s1, 1.03, 0]] : []),
           ];
       const rings = cuts.map(([s, wide, dip]) => slice(s, wide, dip, far));
       for (let c = 0; c + 1 < rings.length; c++) {
         const [one, two] = [rings[c], rings[c + 1]];
         const sides = one.length;
-        const rim = !far && c === 2;
+        const rim = !far && c >= 2;
         for (let k = 0; k < sides; k++) {
           const j = (k + 1) % sides;
+          // (sous le ventre, la tranche ne se voit pas)
+          if (c === 3 && Math.min(k, sides - 1 - k) === sides / 2 - 1) {
+            continue;
+          }
           const face = faceColor(
             n,
             k,
