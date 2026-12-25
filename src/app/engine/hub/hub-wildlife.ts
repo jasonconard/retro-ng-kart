@@ -114,6 +114,8 @@ const FEATHER_DARK = "#b9b2a6";
 const EYE = "#ffd84a";
 const BAT = "#5a5360";
 const BAT_WING = "#463f4c";
+const BAT_HEAD = "#6b5a66";
+const BAT_EYE = "#ffd75e";
 const PENGUIN = "#2c3440";
 
 /** A flat quad (two triangles), seen from both sides (`bright`: glowing at night) */
@@ -1096,43 +1098,57 @@ const parrotLoop = (seed: number, t: number) => {
 
 // ---- The bats: four fluttering over the wastes at night ----
 
-/** A bat facing +x: a small body, two scalloped wings (~5 across) */
+/** A bat's wing, from its wrist: its tip, then its scalloped edge back to the body */
+const BAT_WRIST: Vec = [0.75, 1.2, 0];
+const BAT_EDGE: readonly Vec[] = [
+  [0.15, 2.6, 0],
+  [-0.05, 2, 0],
+  [-0.6, 1.75, 0],
+  [-0.25, 1.2, 0],
+  [-0.85, 0.95, 0],
+  [-0.4, 0.55, 0],
+  [-0.55, 0.2, 0],
+  [0.55, 0.2, 0],
+];
+
+/**
+ * A bat facing +x: a round furry body, a head with its tall ears, its two bright eyes,
+ * two scalloped wings (~5 across)
+ */
 function bat(b: LowPolyBuilder, part: Part, k: number) {
   part(k, BODY, () => {
-    b.box([0, 0, -0.3], 1.3, 0.6, 0.6, 0, BAT);
-    for (const y of [-0.2, 0.2]) {
+    egg(b, [-0.05, 0, 0], 0.7, 0.36, 0.36, BAT);
+    egg(b, [0.68, 0, 0.14], 0.38, 0.36, 0.34, BAT_HEAD);
+    for (const y of [-1, 1]) {
       b.tri(
-        [0.5, y * 0.4, 0.3],
-        [0.75, y * 1.6, 0.3],
-        [0.65, y, 0.8],
-        BAT,
+        [0.72, 0.06 * y, 0.4],
+        [0.6, 0.34 * y, 0.3],
+        [0.62, 0.36 * y, 0.98],
+        BAT_WING,
+        true
+      );
+      b.tri(
+        [1.03, 0.07 * y, 0.2],
+        [0.96, 0.24 * y, 0.2],
+        [0.98, 0.17 * y, 0.36],
+        BAT_EYE,
+        true,
         true
       );
     }
   });
   part(k, LIMB, () => {
     for (const y of [-1, 1]) {
-      b.tri(
-        [0.5, 0.3 * y, 0],
-        [-0.5, 0.3 * y, 0],
-        [0.3, 1.5 * y, 0],
-        BAT_WING,
-        true
-      );
-      b.tri(
-        [0.3, 1.5 * y, 0],
-        [-0.5, 0.3 * y, 0],
-        [-0.7, 1.4 * y, 0],
-        BAT_WING,
-        true
-      );
-      b.tri(
-        [0.3, 1.5 * y, 0],
-        [-0.2, 1.5 * y, 0],
-        [-0.1, 2.6 * y, 0],
-        BAT_WING,
-        true
-      );
+      const at = ([x, along]: Vec): Vec => [x, along * y, 0];
+      for (let i = 0; i + 1 < BAT_EDGE.length; i++) {
+        b.tri(
+          at(BAT_WRIST),
+          at(BAT_EDGE[i]),
+          at(BAT_EDGE[i + 1]),
+          BAT_WING,
+          true
+        );
+      }
     }
   });
 }

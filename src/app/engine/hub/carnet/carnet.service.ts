@@ -188,17 +188,9 @@ export interface CarnetMoment {
   weather: string;
 }
 
-/**
- * Places whose photo is not taken yet in the game: another's, close to them, lent
- * meanwhile (to remove with their own <id>.webp)
- */
-const LENT_PHOTOS: Readonly<Record<string, string>> = {
-  "chapeau-bas": "champignons",
-};
-
-/** A place's thumbnail */
+/** A place's picture (taken in the game, the same for every player) */
 export function placeThumb(id: string): string {
-  return `assets/img/carnet/${LENT_PHOTOS[id] ?? id}.webp`;
+  return `assets/img/carnet/${id}.webp`;
 }
 
 /** A place's point found: where the mirror looks */

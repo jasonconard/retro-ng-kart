@@ -468,14 +468,26 @@ describe("Carnet de l'île", () => {
 });
 
 describe("Carnet de l'île : les photos des lieux", () => {
-  it("gives every place its photo taken in the game (src/assets/img/carnet)", async () => {
+  it("gives every place its photo taken in the game, a large one, light enough (src/assets/img/carnet)", async () => {
     const fs = (await import(/* @vite-ignore */ "node:fs" as string)) as {
       existsSync(path: string): boolean;
+      readFileSync(path: string): Uint8Array;
     };
-    const missing = CARNET_PLACES.map((p) => placeThumb(p.id)).filter(
-      (thumb) => !fs.existsSync(`src/${thumb}`)
-    );
-    expect(missing, missing.join("\n")).toEqual([]);
+    const wrong = CARNET_PLACES.flatMap((place) => {
+      const path = `src/${placeThumb(place.id)}`;
+      if (!fs.existsSync(path)) {
+        return [`${path} : absente`];
+      }
+      const file = fs.readFileSync(path);
+      // (webp avec pertes, « VP8 » : sa largeur, sa hauteur, sur 14 bits chacune)
+      const view = new DataView(file.buffer, file.byteOffset, file.byteLength);
+      const width = view.getUint16(26, true) & 0x3f_ff;
+      const height = view.getUint16(28, true) & 0x3f_ff;
+      return width === 1280 && height === 720 && file.length <= 160_000
+        ? []
+        : [`${path} : ${width} × ${height}, ${file.length} octets`];
+    });
+    expect(wrong, wrong.join("\n")).toEqual([]);
   });
 
   it("gives every animal its picture, a light one (src/assets/img/carnet/faune)", async () => {
