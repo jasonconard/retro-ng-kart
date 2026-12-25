@@ -1518,6 +1518,18 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     radius: 320,
     apart: true,
   },
+  // Le Relais des Quatre Vents (relay/) : trouvé dans sa cour
+  {
+    id: "relais-vents",
+    name: "Le Relais des Quatre Vents",
+    region: "campagne",
+    biome: "forest",
+    description:
+      "Une auberge, trois pompes et un poteau haut comme une cathédrale, dont chaque flèche dit la vérité. L'herbe, les champignons, le sable et les rochers s'y donnent rendez-vous ; le vent, lui, habite sur place.",
+    points: [p(15_510, 10_525)],
+    radius: 200,
+    apart: true,
+  },
 ];
 
 // ---- The wildlife ----

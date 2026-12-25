@@ -1,6 +1,7 @@
 import type { Racer } from "../../models/racer";
 import { BLACK_BOX } from "../eastcoast/cargo-layout";
 import { HOWLER } from "../ixcalune/ixcalune-layout";
+import { LETTERBOX, onMap as onRelay, wayOf } from "../relay/relay-layout";
 import { SHRINK_FITS, TINY_WORLD as S } from "./shrink";
 
 /**
@@ -288,6 +289,27 @@ export const NOOKS: readonly Nook[] = [
     tilt: [0, 0],
     path: burrow(-6),
     treasure: { u: 0, v: 51, coins: 80, name: "Le butin de la gerboise" },
+  },
+  // Sous la boîte aux lettres du Relais des Quatre Vents (relay/)
+  {
+    ...BURROW,
+    id: "terrier-relais",
+    name: "Le tri du petit facteur",
+    nameEn: "The Tiny Postman's Sorting Room",
+    look: "terre",
+    biome: "meadow",
+    x: onRelay(...LETTERBOX)[0],
+    y: onRelay(...LETTERBOX)[1],
+    way: wayOf(0, 1),
+    base: 74,
+    tilt: [0, 0],
+    path: burrow(6),
+    treasure: {
+      u: 0,
+      v: 51,
+      coins: 80,
+      name: "Une carte postale de chaque lieu",
+    },
   },
 ];
 

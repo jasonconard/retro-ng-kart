@@ -126,6 +126,8 @@ export const PLACE_VIEWS: Record<string, PlaceViewTune> = {
     rise: 0.35,
     points: { 0: { x: 19_950, y: 10_560, z: 210 } },
   },
+  // (le poteau et ses flèches, l'auberge et la station devant, depuis la route)
+  "relais-vents": { radius: 300, lift: 120, side: "s", rise: 0.2 },
   // (la soute, l'aile debout et le camp, depuis l'ouest)
   "avion-cargo": { radius: 230, lift: 80, side: "w", rise: 0.35 },
   // (le phare et la première arche, depuis le sentier du sud)
