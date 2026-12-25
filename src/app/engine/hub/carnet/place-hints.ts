@@ -120,4 +120,5 @@ export const PLACE_HINTS: Readonly<Record<string, string>> = {
   ixcalune: "Un escalier que la jungle a voulu cacher",
   "avion-cargo": "Une aile plantée au milieu des arbres",
   "cote-noire": "Une plage de la couleur de la nuit",
+  "village-perche": "Deux grands yeux au-dessus de la forêt",
 };

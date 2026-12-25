@@ -11,6 +11,7 @@ import { golfDecks } from "./golf/golf-layout";
 import { toriisDecks } from "./torii/torii-layout";
 import { cargoDecks } from "./eastcoast/cargo-layout";
 import { sandwormDecks } from "./sandworm/sandworm-layout";
+import { canopyDecks } from "./canopy/canopy-layout";
 import { shipDeck } from "./boss/ghost-ship";
 import { lighthouseDecks } from "./islets/islets";
 import { LAVA_GROUND } from "./progression/obsidian";
@@ -305,6 +306,7 @@ export class TunnelTerrain implements TerrainProvider {
                     ...toriisDecks(),
                     ...cargoDecks(),
                     ...sandwormDecks(),
+                    ...canopyDecks(),
                   ]
                 : []),
             ]

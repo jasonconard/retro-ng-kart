@@ -71,4 +71,10 @@ export const LONE_PLACES: Readonly<Record<string, LonePlace | undefined>> = {
     at: [26_470, 4980, 20, 208],
     lent: "pneus à griffes prêtés",
   },
+  // (sur le sentier, le Grand Hibou au-dessus, la spirale devant)
+  perche: {
+    name: "Hautebranche, le village perché",
+    at: [13_420, 9426, 76, 270],
+    lent: "hubDebug.rapetisser() pour le grenier de l'écureuil",
+  },
 };

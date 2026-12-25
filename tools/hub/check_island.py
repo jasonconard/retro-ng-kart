@@ -69,6 +69,7 @@ from carp_falls import check as check_carp_falls
 from brumevase import check as check_brumevase
 from giants_golf import check as check_giants_golf
 from east_coast import check as check_east_coast
+from canopy_village import check as check_canopy_village
 from ixcalune import check as check_ixcalune
 from sandworm import check as check_sandworm
 from jungle_floor import check as check_jungle_floor
@@ -309,7 +310,7 @@ VALLEY_RADII = {"forge": 22, "crucible": 10, "lamppost": 4, "minecart": 5, "rock
 #: de la ville (city_life.py light), les luminaires des routes (road_lights.py)...); its
 #: index's slots: a
 #: texel's 2 bytes (hub-light.ts)
-GLOW_LIGHTS = 45
+GLOW_LIGHTS = 46
 GLOW_SLOTS = 256
 #: A point's biome byte: no biome (format 2)
 NO_BIOME = 255
@@ -1379,6 +1380,11 @@ def main():
     # it, their trails
     more, east_report = check_east_coast(info, h, a, biomes, props)
     report.update(east_report)
+    problems += more
+    # Hautebranche, the village in the trees (canopy_village.py): its ground as the game reads it,
+    # its trails
+    more, perched_report = check_canopy_village(info, h, a, biomes, props)
+    report.update(perched_report)
     problems += more
     # The bamboo grove's biome round it (bamboo_biome.py): one piece round the
     # clearing, its discoveries, its red pandas and cranes, no cherry tree in its core

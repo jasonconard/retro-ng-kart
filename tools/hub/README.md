@@ -3651,6 +3651,21 @@ Two places laid one after the other, after every other place, each with its own 
 The plane, the arches, the lighthouse, the great organ and the geysers are the game's own.
 `check_island.py` runs its `check`: the yard, the pads, the pools, the trails dry, clear, gentle.
 
+### Highbough, the village in the trees (`canopy_village.py`)
+
+- SEED + 38000, after everything else, round (13500, 9300) in the central forest (the notebook's
+  `village-perche`): the yard levelled at 74 px, the pond under the rope bridge, its brook and a
+  second pool, three earth trails (to the mushroom forest's road at both ends of the village, to
+  the farms' track in the south; two haystacks there moved off it).
+- The undergrowth to 1080 px round it: bouquets (ferns, mushrooms, bushes, stumps, young trees)
+  thick or bare after a noise, fallen trunks by the trails, squirrels, owls, frogs. Nothing solid
+  grows under the walkways, nothing at all through their low ends.
+- `canopy-ground.json` (`src/app/engine/hub/canopy/`): every height and place, read by the game too
+  (giant trees, walkways, huts and slide are the game's).
+- `light`: one more light of the glow map.
+
+`check_island.py` runs its `check`: the yard, the pools, the trails dry, clear, gentle.
+
 ### The jungle's undergrowth (`jungle_floor.py`)
 
 `sow` (SEED + 34500), the last of the props: uneven bouquets over the whole jungle, a slow noise

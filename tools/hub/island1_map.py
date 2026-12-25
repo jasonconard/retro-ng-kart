@@ -87,6 +87,7 @@ import wind_canyon
 import brumevase
 import giants_golf
 import east_coast
+import canopy_village
 import ixcalune
 import sandworm
 import jungle_floor
@@ -4746,6 +4747,19 @@ def export(data, out_dir, holes=()):
         road_styles.append(style)
         house_ways.append(pts)
     fin["glow_layers"].append(sandworm.light(CELL, GLOW_EXPOSURE, GLOW_MAX))
+    # Hautebranche, le village perché (canopy_village.py : son sol, ses mares, ses sentiers et le
+    # sous-bois de la forêt du centre ; après tout le reste, son propre aléatoire : les arbres
+    # géants, les passerelles et les cabanes sont posés par le jeu)
+    perched = canopy_village.build(fin, hq, attrs, biomes, shore, props, PROP_TYPES, names, CELL,
+                                   HEIGHT_UNIT, SEED + 38000, shore_field, wade_bits)
+    hq, attrs, biomes, shore, props = (perched[k] for k in ("hq", "attrs", "biomes", "shore",
+                                                            "props"))
+    for pts, half, style in perched["ways"]:
+        all_roads.append(pts)
+        road_halves.append(half)
+        road_styles.append(style)
+        house_ways.append(pts)
+    fin["glow_layers"].append(canopy_village.light(CELL, GLOW_EXPOSURE, GLOW_MAX))
     # (les pierres et les névés des pentes nues, hors des chemins posés depuis)
     props = bare_slopes.off_roads(props, stones, all_roads, road_halves)
     # Le revêtement de chaque route selon le milieu (road_surfaces.py : terre, empierrée,

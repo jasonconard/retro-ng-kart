@@ -5,6 +5,7 @@ import { CARILLON } from "../torii/torii-layout";
 import { FAIR_PRIZES } from "../fair/fair-layout";
 import { EMBER_CHEST } from "../eastcoast/black-layout";
 import { CARGO_PRIZE } from "../eastcoast/cargo-round";
+import { CHIME_PRIZE } from "../canopy/canopy-round";
 import { GOLF_PRIZE } from "../golf/golf-round";
 import { CARAVAN_PRIZE } from "../sandworm/sandworm-run";
 import { DISC_CHEST } from "../ixcalune/ixcalune-layout";
@@ -25,6 +26,7 @@ const TREASURES = [
   CARGO_PRIZE.id,
   EMBER_CHEST.id,
   CARAVAN_PRIZE.id,
+  CHIME_PRIZE.id,
 ];
 
 const clean = (saved: unknown): string[] =>

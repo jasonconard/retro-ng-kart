@@ -1518,6 +1518,18 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     radius: 320,
     apart: true,
   },
+  // Hautebranche, le village perché (canopy/) : trouvé au pied de sa spirale
+  {
+    id: "village-perche",
+    name: "Hautebranche",
+    region: "nord",
+    biome: "forest",
+    description:
+      "Un village où l'on descend voir les voisins du dessous et où l'on monte faire ses courses. Le Grand Hibou garde les sept cloches, tourne la tête sans prévenir et n'a jamais dit bonjour le premier.",
+    points: [p(13_380, 9420)],
+    radius: 190,
+    apart: true,
+  },
 ];
 
 // ---- The wildlife ----

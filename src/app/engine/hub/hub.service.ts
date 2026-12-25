@@ -588,6 +588,10 @@ import { cargoNpcs } from "./eastcoast/cargo-folk";
 import { cargoGrassless } from "./eastcoast/cargo-layout";
 import { CARGO_PRIZE } from "./eastcoast/cargo-round";
 import { EastCoast } from "./eastcoast/east-coast";
+import { Canopy } from "./canopy/canopy";
+import { canopyNpcs } from "./canopy/canopy-folk";
+import { canopyGrassless } from "./canopy/canopy-layout";
+import { CHIME_PRIZE } from "./canopy/canopy-round";
 import {
   WORM_GRASSLESS,
   inSandworm,
@@ -2006,6 +2010,7 @@ export class HubService implements HubDebugHost {
         (this.golfView !== null && golfBlocks(racer, x, y)) ||
         this.eastCoast.blocks(racer, x, y) ||
         (this.sandwormView !== null && sandwormBlocks(racer, x, y)) ||
+        this.canopy.blocks(racer, x, y) ||
         (this.grottoView !== null && grottoBlocks(racer, x, y)) ||
         (this.nookView !== null && this.nooks.blocks(racer, x, y)) ||
         this.tiny.blocks(racer, x, y) ||
@@ -2706,6 +2711,7 @@ export class HubService implements HubDebugHost {
     this.ixcaluneView?.dispose();
     this.ixcaluneView = null;
     this.eastCoast.dispose();
+    this.canopy.dispose();
     this.grottoView?.dispose();
     this.grottoView = null;
     this.spectralView?.dispose();
@@ -3076,6 +3082,7 @@ export class HubService implements HubDebugHost {
               ...IXCALUNE_GRASSLESS,
               ...cargoGrassless(),
               ...BLACK_GRASSLESS,
+              ...canopyGrassless(),
             ]
           : [],
     });
@@ -3179,6 +3186,7 @@ export class HubService implements HubDebugHost {
       this.eastCoast.build(scene, farScene, far * LANDMARK_NEAR_REACH, (id) =>
         this.climbFinds.has(id)
       );
+      this.canopy.build(scene, farScene, far * LANDMARK_NEAR_REACH);
       this.grottoView = new GrottoView(
         scene,
         farScene,
@@ -3442,6 +3450,7 @@ export class HubService implements HubDebugHost {
     this.golfTick(player);
     this.eastTick(player);
     this.sandwormTick(player);
+    this.canopyTick(player);
     this.nookTick(player);
     this.tinyTick(player);
     this.nudge(player, this.oldTree.tick(player));
@@ -4242,6 +4251,8 @@ export class HubService implements HubDebugHost {
   private ixcaluneView: IxcaluneView | null = null;
   /** La côte est (eastcoast/) : l'avion-cargo, la Côte noire */
   private readonly eastCoast = new EastCoast();
+  /** Hautebranche, le village perché (canopy/) */
+  private readonly canopy = new Canopy();
   /** La Grotte engloutie (grotto/) */
   private grottoView: GrottoView | null = null;
   private debugObsidian = false;
@@ -5015,6 +5026,43 @@ export class HubService implements HubDebugHost {
   private eastName(x: number, y: number): string | null {
     const key = this.eastCoast.zone(x, y, this.player?.h ?? 0);
     return key && this.i18n.t(key);
+  }
+
+  /** Hautebranche : le toboggan qui entraîne, le Grand Carillon et sa prime */
+  private canopyTick(player: Racer) {
+    if (!this.canopy.on || this.race || this.challengeMarks !== null) {
+      return;
+    }
+    const event = this.canopy.tick(player, this.drivers.getCarMaxSpeed(player));
+    if (!event) {
+      return;
+    }
+    const { round } = this.canopy;
+    this.notices.push({
+      kind: "hint",
+      eyebrow: this.i18n.t("hud.canopy.eyebrow"),
+      name:
+        event === "perdu"
+          ? this.i18n.t("hud.canopy.silent")
+          : this.i18n.t(
+              event === "gagne" ? "hud.canopy.all" : "hud.canopy.bell",
+              {
+                done: round.count,
+                all: round.done.length,
+                left: round.seconds,
+              }
+            ),
+      waiting: this.i18n.t("hud.canopy.eyebrow"),
+    });
+    if (event !== "perdu") {
+      this.playGame(event === "gagne" ? "course-public" : "course-porte");
+    }
+    if (event === "gagne" && this.climbFinds.claim(CHIME_PRIZE.id)) {
+      this.onClimbTreasure?.(
+        this.i18n.language() === "en" ? CHIME_PRIZE.nameEn : CHIME_PRIZE.name,
+        CHIME_PRIZE.coins
+      );
+    }
   }
 
   /** La côte est : un colis du cargo retrouvé, un geyser qui lance le kart */
@@ -6520,6 +6568,9 @@ export class HubService implements HubDebugHost {
             ? this.i18n.t("hud.place.ixcalune")
             : null) ??
           this.eastName(x, y) ??
+          (this.canopy.inside(x, y, this.player?.h ?? 0)
+            ? this.i18n.t("hud.place.canopy")
+            : null) ??
           this.oldTree.zoneName(this.i18n.language() === "en") ??
           this.sanctuary.zoneName(this.i18n.language() === "en") ??
           (this.fair.inside ? this.i18n.t("hud.place.fair") : null) ??
@@ -6855,6 +6906,7 @@ export class HubService implements HubDebugHost {
                 ...toriiNpcs(),
                 ...cargoNpcs(),
                 ...blackNpcs(),
+                ...canopyNpcs(),
               ]
             : []),
         ],
@@ -7119,6 +7171,12 @@ export class HubService implements HubDebugHost {
         this.camera.quaternion
       );
       this.eastCoast.render(
+        Math.min(0.1, delta / 1000),
+        this.camera.position.x,
+        -this.camera.position.y,
+        this.camera.quaternion
+      );
+      this.canopy.render(
         Math.min(0.1, delta / 1000),
         this.camera.position.x,
         -this.camera.position.y,

@@ -1,5 +1,6 @@
 import type { Racer } from "../../models/racer";
 import { BLACK_BOX } from "../eastcoast/cargo-layout";
+import { HOARD } from "../canopy/canopy-layout";
 import { HOWLER } from "../ixcalune/ixcalune-layout";
 import { SHRINK_FITS, TINY_WORLD as S } from "./shrink";
 
@@ -288,6 +289,27 @@ export const NOOKS: readonly Nook[] = [
     tilt: [0, 0],
     path: burrow(-6),
     treasure: { u: 0, v: 51, coins: 80, name: "Le butin de la gerboise" },
+  },
+  // (derrière la spirale de Hautebranche, canopy/canopy-layout.ts)
+  {
+    ...BURROW,
+    id: "terrier-perche",
+    name: "Le grenier de l'écureuil",
+    nameEn: "The Squirrel's Larder",
+    look: "terre",
+    biome: "forest",
+    x: HOARD.x,
+    y: HOARD.y,
+    way: HOARD.way,
+    base: HOARD.base,
+    tilt: [0, 0],
+    path: burrow(-6),
+    treasure: {
+      u: 0,
+      v: 51,
+      coins: 80,
+      name: "Les noisettes en or de l'écureuil",
+    },
   },
 ];
 
