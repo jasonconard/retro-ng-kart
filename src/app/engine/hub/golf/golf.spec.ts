@@ -373,6 +373,24 @@ describe("le Golf des Géants", () => {
     }
   });
 
+  it("la lèvre du plongeoir ne retient personne, même au pas", () => {
+    const [x, y, z] = RAMP_LIP;
+    const [ux, uy] = [Math.cos(-Math.PI / 10), Math.sin(-Math.PI / 10)];
+    const at = (s: number) => [x + ux * s, y + uy * s] as const;
+    for (let s = -9; s < 1; s += 0.5) {
+      const [px, py] = at(s);
+      // (la planche, à cet endroit)
+      const h = z - 15 + 0.3 + 14.7 * ((68 + Math.min(0, s)) / 68) ** 1.25;
+      expect(golfBlocks({ x: px, y: py, h }, ...at(s + 0.5)), `${s}`).toBe(
+        false
+      );
+    }
+    // (de la mare, il reste un mur)
+    expect(golfBlocks({ x: at(8)[0], y: at(8)[1], h: z - 15 }, ...at(4))).toBe(
+      true
+    );
+  });
+
   it("le plongeoir saute la mare ; à côté du compte, on ressort de l'eau en roulant", () => {
     if (!laid) {
       return;

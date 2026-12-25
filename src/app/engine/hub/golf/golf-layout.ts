@@ -344,6 +344,8 @@ export interface Curb {
   tall: number;
   /** (`rien` : dessiné ailleurs, le tableau des scores) */
   look: CurbLook | "mur" | "rien";
+  /** On passe par-dessus d'aussi haut (son sommet, à peu de chose près, sinon) */
+  over?: number;
 }
 export const CURB_TALL = 8;
 export const CURB_HALF = 3.5;
@@ -449,7 +451,12 @@ const SKIRTS: readonly Curb[] = DECKS.flatMap((deck) => {
   if (deck.lip) {
     // (sous la lèvre : un mur, du côté de la mare)
     const end = line.length - 1;
-    out.push(wall(edge(end, 1), edge(end, -1)));
+    // (franchi dès le bas de la dernière planche : il a l'épaisseur du kart, et la
+    // planche monte encore au-dessus de lui)
+    out.push({
+      ...wall(edge(end, 1), edge(end, -1)),
+      over: Math.min(line[end - 1][2], line[end][2]) - 1,
+    });
   }
   return out;
 });
@@ -584,12 +591,12 @@ function shelve(solid: Solid, x0: number, y0: number, x1: number, y1: number) {
     }
   }
 }
-for (const { a, b, tall } of CURBS) {
+for (const { a, b, tall, over } of CURBS) {
   const reach = CURB_HALF + BODY;
   shelve(
     {
       deep: (x, y) => reach - offSegment(a, b, x, y),
-      over: Math.max(a[2], b[2]) + tall - 1,
+      over: over ?? Math.max(a[2], b[2]) + tall - 1,
     },
     Math.min(a[0], b[0]) - reach,
     Math.min(a[1], b[1]) - reach,

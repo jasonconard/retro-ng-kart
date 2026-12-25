@@ -118,8 +118,10 @@ app-icon {
 
 .counts {
   display: flex;
-  justify-content: space-between;
-  gap: 8px;
+  // (trois chiffres aux lieux, cinq aux pièces : ils passent à la ligne)
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 8px 18px;
   padding-top: 6px;
 
   > span {
