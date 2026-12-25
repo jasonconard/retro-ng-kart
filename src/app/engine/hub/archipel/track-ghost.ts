@@ -5,6 +5,7 @@
  * chargement : rien à compiler en construisant.
  */
 import {
+  BufferAttribute,
   BufferGeometry,
   Color,
   DoubleSide,
@@ -123,7 +124,11 @@ export class Triangles {
   filled(count: number) {
     const { geometry } = this.mesh;
     geometry.setDrawRange(0, count / 3);
-    geometry.attributes.position.needsUpdate = true;
+    // (ce qui est rempli seulement part vers la carte graphique)
+    const { position } = geometry.attributes as { position: BufferAttribute };
+    position.clearUpdateRanges();
+    position.addUpdateRange(0, count);
+    position.needsUpdate = true;
     this.mesh.visible = count > 0;
   }
 }

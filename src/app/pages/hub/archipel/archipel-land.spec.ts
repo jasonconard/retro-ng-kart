@@ -66,6 +66,7 @@ async function open(tab: "relief" | "biomes", shapes: Shape[] = []) {
     holdShape: vi.fn(),
     chooseShape: vi.fn(),
     brushAt: vi.fn(),
+    showLevels: vi.fn(),
     prepareRace: vi.fn(() => true),
     ends: vi.fn(),
     drag: vi.fn(),

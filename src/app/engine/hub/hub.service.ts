@@ -185,7 +185,11 @@ import {
   ferryDecks,
   landing,
 } from "./archipel/ferry";
-import { BUILD_HOUR, HubArchipel } from "./archipel/hub-archipel";
+import {
+  BUILD_HOUR,
+  BUILD_WEATHER,
+  HubArchipel,
+} from "./archipel/hub-archipel";
 import { BARE, LandPlan, landFor, sameLand } from "./archipel/land";
 import type { Piece, Pose } from "./archipel/pieces";
 import {
@@ -2491,7 +2495,7 @@ export class HubService implements HubDebugHost {
       const [plot] = PLOTS;
       const [was, land] = [archipel.land, landFor(this.plotPlan)];
       if (!sameLand(was, land)) {
-        archipel.land = land;
+        archipel.setLand(land);
         const patch = plotShore(island.info, plot, landFor(this.plotPlan));
         const before = island.region(plot.rx, plot.ry);
         if (before && island.refreshLocalRegion(plot.rx, plot.ry)) {
@@ -8661,7 +8665,10 @@ export class HubService implements HubDebugHost {
     const day = daylightAt(hour);
     const weather = this.weather;
     // (the weather forced: the N key's, an online host's)
-    const forced = this.clock.weather();
+    // (en construisant, le grand soleil : le relief se lit)
+    const forced = this.archipel?.building
+      ? BUILD_WEATHER
+      : this.clock.weather();
     if (weather.schedule.forced !== forced) {
       weather.schedule.forced = forced;
       weather.snap();

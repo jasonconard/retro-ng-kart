@@ -24,6 +24,7 @@ import { finishOf, trackRace } from "./track-race";
 
 /** L'heure du ciel pendant la construction, quelle que soit celle de l'île */
 export const BUILD_HOUR = 11;
+export const BUILD_WEATHER = "sunny";
 /** La brume repoussée d'autant pendant la construction : l'île entière se voit */
 const FOG_AWAY = 4;
 /** Le champ de sa caméra (degrés), en largeur quand l'image est plus haute que large */
@@ -37,8 +38,10 @@ export class HubArchipel implements LandView {
   building = false;
   /** La course de la boucle fermée, faite quand on la demande ; null : aucune */
   course: HubRaceCourse | null = null;
-  /** Le sol montré (HubService.setPlotLand) */
+  /** Le sol montré (setLand) */
   land: Land = landOf(BARE);
+  /** Ses courbes de niveau dessinées */
+  private levels = false;
   private readonly ghost: TrackGhost;
   private readonly landGhost: LandGhost;
   /** La piste posée : son style, ses pièces ; ses tabliers tels que dessinés */
@@ -123,6 +126,17 @@ export class HubArchipel implements LandView {
 
   choose(piece: Piece | null) {
     this.ghost.choose(this.building ? piece : null);
+  }
+
+  /** Le sol a changé (HubService.setPlotLand) */
+  setLand(land: Land) {
+    this.land = land;
+    this.showLevels(this.levels);
+  }
+
+  showLevels(shown: boolean) {
+    this.levels = shown;
+    this.landGhost.levels(shown && this.building ? this.land : null);
   }
 
   holdShape(shape: Shape | null, bad = false) {

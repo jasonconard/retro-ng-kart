@@ -18,6 +18,7 @@ describe("les outils du terrain", () => {
     holdShape: vi.fn<LandView["holdShape"]>(),
     chooseShape: vi.fn<LandView["chooseShape"]>(),
     brushAt: vi.fn<LandView["brushAt"]>(),
+    showLevels: vi.fn<LandView["showLevels"]>(),
   };
 
   beforeEach(() => {

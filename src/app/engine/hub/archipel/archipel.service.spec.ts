@@ -26,6 +26,7 @@ describe("la construction d'une île", () => {
     holdShape: ReturnType<typeof vi.fn>;
     chooseShape: ReturnType<typeof vi.fn>;
     brushAt: ReturnType<typeof vi.fn>;
+    showLevels: ReturnType<typeof vi.fn>;
   };
   let hub: {
     archipel: typeof archipel;
@@ -49,6 +50,7 @@ describe("la construction d'une île", () => {
       holdShape: vi.fn(),
       chooseShape: vi.fn(),
       brushAt: vi.fn(),
+      showLevels: vi.fn(),
     };
     hub = {
       archipel,

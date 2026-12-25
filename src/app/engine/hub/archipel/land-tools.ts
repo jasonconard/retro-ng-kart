@@ -57,6 +57,8 @@ export interface LandView {
   chooseShape(shape: Shape | null): void;
   /** Le tour du pinceau */
   brushAt(place: Place | null, radius: number): void;
+  /** Les courbes de niveau */
+  showLevels(shown: boolean): void;
 }
 
 export interface LandHost {
@@ -169,6 +171,7 @@ export class LandTools {
   show(tab: LandTab | null) {
     this.release();
     this.tab = tab;
+    this.host.view()?.showLevels(tab === "relief");
     this.pick(null);
     this.point(null);
   }
