@@ -85,6 +85,7 @@ import kraken_cove
 import titan_crater
 import wind_canyon
 import brumevase
+import torii_coast
 import bamboo_biome
 import tundra_biome
 import basalt_biome
@@ -4666,6 +4667,18 @@ def export(data, out_dir, holes=()):
         road_styles.append(style)
         house_ways.append(pts)
     fin["glow_layers"].append(prairie_fair.light(CELL, GLOW_EXPOSURE, GLOW_MAX))
+    # L'Allée des Mille Toriis (torii_coast.py : la côte nord-ouest, son allée en terrasse, son
+    # gué, la cour de sa pagode ; après tout le reste, son propre aléatoire : les portiques,
+    # les rochers et les ponts sont posés par le jeu)
+    torii = torii_coast.build(fin, hq, attrs, biomes, shore, props, PROP_TYPES, names, CELL,
+                              HEIGHT_UNIT, SEED + 35000, shore_field, wade_bits)
+    hq, attrs, shore, props = (torii[k] for k in ("hq", "attrs", "shore", "props"))
+    for pts, half, style in torii["ways"]:
+        all_roads.append(pts)
+        road_halves.append(half)
+        road_styles.append(style)
+        house_ways.append(pts)
+    fin["glow_layers"].append(torii_coast.light(CELL, GLOW_EXPOSURE, GLOW_MAX))
     # (les pierres et les névés des pentes nues, hors des chemins posés depuis)
     props = bare_slopes.off_roads(props, stones, all_roads, road_halves)
     # Le revêtement de chaque route selon le milieu (road_surfaces.py : terre, empierrée,

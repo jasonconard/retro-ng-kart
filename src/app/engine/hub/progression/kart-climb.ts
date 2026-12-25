@@ -3,6 +3,7 @@ import type { Actions } from "../../ai/ai-driver";
 import { MoveAction, Racer } from "../../models/racer";
 import { canyonCrags } from "../canyon/canyon-layout";
 import { brumevaseCrags } from "../brumevase/brumevase-layout";
+import { toriiCrags } from "../torii/torii-layout";
 import { fairCrags } from "../fair/fair-layout";
 import { CLIMB_WALLS } from "./climb-places";
 import { CLIMB_SITES, siteCrags } from "./climb-sites";
@@ -37,6 +38,7 @@ const SITES = "sites";
 const FROST = "frost";
 const CANYON = "canyon";
 const BRUMEVASE = "brumevase";
+const TORIIS = "toriis";
 const FAIR = "foire";
 
 /** Celles que leur lieu dessine : le vieil arbre, le sanctuaire */
@@ -76,6 +78,7 @@ export class KartClimb {
     this.crags.set(FROST, frostCrags());
     this.crags.set(CANYON, canyonCrags());
     this.crags.set(BRUMEVASE, brumevaseCrags());
+    this.crags.set(TORIIS, toriiCrags());
     this.crags.set(FAIR, fairCrags());
   }
 

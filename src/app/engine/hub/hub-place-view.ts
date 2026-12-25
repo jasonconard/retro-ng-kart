@@ -102,6 +102,8 @@ export const PLACE_VIEWS: Record<string, PlaceViewTune> = {
   },
   "nid-montgolfieres": { radius: 110, lift: 40, points: { 0: { z: 290 } } },
   "phare-perche": { radius: 95, lift: 45, points: { 0: { z: 290 } } },
+  // (le torii géant et sa boucle à gué, de la plage)
+  "mille-toriis": { radius: 170, lift: 70, side: "s", rise: 0.18 },
   // (la place, la criée et la vigie, vues de la porte du nord)
   brumevase: {
     radius: 170,

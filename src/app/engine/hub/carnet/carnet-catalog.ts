@@ -359,6 +359,18 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     points: [p(6950, 2500)],
     radius: M,
   },
+  // L'Allée des Mille Toriis (torii/ ; tools/hub/torii_coast.py) : la descente, la pagode,
+  // la plage et son torii géant
+  {
+    id: "mille-toriis",
+    name: "L'Allée des Mille Toriis",
+    region: "sakura",
+    biome: "sakura",
+    description:
+      "Un chemin de côte sous des dizaines de portes rouges, dont une les pieds dans la mer. Sept cloches y attendent qu'on les réveille. La nuit, des lanternes de papier dérivent sur l'eau.",
+    points: [p(8765, 1215), p(7280, 1998), p(6860, 1888)],
+    radius: 190,
+  },
   {
     id: "semaphore-crete",
     name: "Sémaphore de la Crête",

@@ -465,6 +465,9 @@ export const EN_HUD: Record<keyof typeof FR_HUD, string> = {
   "hud.boss.heart": "RUNAWAY HEART",
   "hud.place.canyon": "The Great Canyon of the Winds",
   "hud.place.brumevase": "The Stilts of Brumevase",
+  "hud.place.toriis": "The Path of a Thousand Torii",
+  "hud.toriis.bell": "Bell {count} of 7",
+  "hud.toriis.all": "The chime! All seven bells have rung",
   "hud.place.grotto": "The Sunken Grotto",
   "hud.place.fair": "The Thousand Bulbs Fair",
   "hud.fair.aboard":
