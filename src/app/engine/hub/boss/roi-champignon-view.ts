@@ -28,6 +28,7 @@ import {
 } from "./roi-champignon";
 import { SPORES_MAX } from "./spore-clouds";
 import { ramps } from "./wukong-view";
+import { frameStep } from "./frame-step";
 
 /**
  * Le Roi champignon dessiné (roi-champignon.ts dit où il est et ce qu'il fait) : son
@@ -401,7 +402,7 @@ export class RoiChampignonView {
   }
 
   render(now: number, camera: Vector3 | null) {
-    const dt = this.last < 0 ? 0 : Math.min(0.05, (now - this.last) / 1000);
+    const dt = frameStep(now, this.last);
     this.last = now;
     for (const [k, puppet] of this.puppets.entries()) {
       this.renderKing(puppet, this.foe.kings[k], now, dt, camera);

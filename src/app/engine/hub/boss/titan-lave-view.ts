@@ -53,6 +53,7 @@ import {
   TitanLave,
 } from "./titan-lave";
 import { ramps } from "./wukong-view";
+import { frameStep } from "./frame-step";
 
 /**
  * Le Titan de lave dessiné (titan-lave.ts dit où il est et ce qu'il fait) : son modèle
@@ -680,7 +681,7 @@ export class TitanLaveView {
     camera: Vector3 | null,
     kart?: { x: number; y: number } | null
   ) {
-    const dt = this.last < 0 ? 0 : Math.min(0.05, (now - this.last) / 1000);
+    const dt = frameStep(now, this.last);
     this.last = now;
     const { foe } = this;
     if (kart) {

@@ -34,6 +34,7 @@ import {
 } from "./moissonneuse";
 import { MoissonneuseRig } from "./moissonneuse-rig";
 import { ramps } from "./wukong-view";
+import { frameStep } from "./frame-step";
 
 /**
  * La Moissonneuse dessinée (moissonneuse.ts dit où elle est et ce qu'elle fait) : son corps
@@ -400,7 +401,7 @@ export class MoissonneuseView {
 
   render(now: number, camera: Vector3 | null) {
     const { foe } = this;
-    const dt = this.last < 0 ? 0 : Math.min(0.05, (now - this.last) / 1000);
+    const dt = frameStep(now, this.last);
     this.last = now;
     const far =
       camera !== null &&

@@ -52,6 +52,7 @@ import {
   shipPoint,
 } from "./ghost-ship";
 import { ramps } from "./wukong-view";
+import { frameStep } from "./frame-step";
 
 /**
  * Le Capitaine fantôme dessiné (capitaine.ts dit où il est et ce qu'il fait) : son corps
@@ -517,7 +518,7 @@ export class CapitaineView {
   }
 
   render(now: number, camera: Vector3 | null) {
-    const dt = this.last < 0 ? 0 : Math.min(0.05, (now - this.last) / 1000);
+    const dt = frameStep(now, this.last);
     this.last = now;
     this.renderBody(now, dt, camera);
     this.renderAnchor(now);

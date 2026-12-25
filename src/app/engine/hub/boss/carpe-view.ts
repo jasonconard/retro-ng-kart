@@ -37,6 +37,7 @@ import { bent, boneWeights, CarpeSpine, CarpeTrail } from "./carpe-body";
 import { CarpeCascade } from "./carpe-cascade";
 import { CARPE_LONG, POOL, shoreSpot } from "./carpe-falls";
 import { ramps } from "./wukong-view";
+import { frameStep } from "./frame-step";
 
 /**
  * La Carpe céleste dessinée (carpe.ts dit où est sa tête et ce qu'elle fait) : son modèle
@@ -403,7 +404,7 @@ export class CarpeView {
     camera: Vector3 | null,
     kart?: { x: number; y: number; h?: number } | null
   ) {
-    const dt = this.last < 0 ? 0 : Math.min(0.05, (now - this.last) / 1000);
+    const dt = frameStep(now, this.last);
     this.last = now;
     const { foe } = this;
     if (kart) {

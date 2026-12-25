@@ -67,6 +67,7 @@ import {
 } from "./kraken-tentacles";
 import { KrakenWater, Marks } from "./kraken-water";
 import { clothRamp } from "./wukong-view";
+import { frameStep } from "./frame-step";
 
 /**
  * Le Kraken dessiné (kraken.ts dit où il est et ce qu'il fait) :
@@ -520,7 +521,7 @@ export class KrakenView {
   // ---- Chaque image ----
 
   render(now: number, kart: (Point & { h: number }) | null) {
-    const dt = this.last < 0 ? 0 : Math.min(0.05, (now - this.last) / 1000);
+    const dt = frameStep(now, this.last);
     this.last = now;
     const { foe } = this;
     this.water.update();
