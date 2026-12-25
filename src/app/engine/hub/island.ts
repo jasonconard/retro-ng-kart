@@ -2262,6 +2262,15 @@ export function solidBoxes(shape: SolidShape): number[][] {
   return (gap > 0 ? [1, -1] : [0]).map((side) => [side * gap, 0, hx, hy]);
 }
 
+/** Une région fabriquée sur l'appareil (archipel/plot.ts), au format des fichiers */
+export interface LocalRegion {
+  heights: Int16Array;
+  attrs: Uint16Array;
+  shore: Int8Array;
+  /** Ses décors, comme dans `.props.json` : type, x, y, échelle (%), cap, variante */
+  props: number[][];
+}
+
 export class IslandRegion {
   /**
    * Solid props by bucket (every bucket each one covers, the island's bucket keys:
@@ -2310,6 +2319,8 @@ export class Island implements TerrainProvider {
   /** The snow biome's index: its water is ice (the chunks draw it so, chunks.ts) */
   private readonly snowBiome: number;
   private readonly loading = new Map<number, Promise<IslandRegion | null>>();
+  /** Les cases de mer où une île construite prend la place du fichier */
+  private readonly local = new Map<number, () => LocalRegion>();
   private readonly solidShape: SolidShape[];
   /** The types' variants' own solids (SOLID_VARIANTS), by their hue */
   private readonly solidVariants: (Record<number, SolidShape> | undefined)[];
@@ -2376,6 +2387,13 @@ export class Island implements TerrainProvider {
     return this.regions.get(this.key(rx, ry));
   }
 
+  /** Une île construite à la place d'une case de mer (relue à chaque chargement) */
+  setLocalRegion(rx: number, ry: number, make: () => LocalRegion) {
+    const key = this.key(rx, ry);
+    this.local.set(key, make);
+    this.regions.delete(key);
+  }
+
   /** Loads a region (its points and props), once */
   ensureRegion(rx: number, ry: number): Promise<IslandRegion | null> {
     const { regionCols, regionRows } = this.info;
@@ -2406,6 +2424,11 @@ export class Island implements TerrainProvider {
   }
 
   private async fetchRegion(rx: number, ry: number): Promise<IslandRegion> {
+    const own = this.local.get(this.key(rx, ry));
+    if (own) {
+      const { heights, attrs, shore, props } = own();
+      return this.regionOf(heights, attrs, shore, props);
+    }
     const name = `${this.base}r${rx}-${ry}`;
     const [bin, props] = await Promise.all([
       fetch(`${name}.bin`).then((r) => r.arrayBuffer()),
@@ -2418,10 +2441,20 @@ export class Island implements TerrainProvider {
       this.side,
       this.info.format
     );
+    return this.regionOf(heights, attrs, shore, props as number[][]);
+  }
+
+  /** Une région, ses décors et leurs obstacles rangés */
+  private regionOf(
+    heights: Int16Array,
+    attrs: Uint16Array,
+    shore: Int8Array | null,
+    props: number[][]
+  ): IslandRegion {
     const region = new IslandRegion(heights, attrs, shore);
     // (la clairière du Roi champignon : rien n'y pousse)
     const cleared = islandClearings(this.info.id);
-    const kept = (props as number[][]).filter(
+    const kept = props.filter(
       ([, x, y]) => !cleared.some((c) => Math.hypot(x - c.x, y - c.y) < c.r)
     );
     region.props = kept.map(([type, x, y, scale, rot, hue]) => ({

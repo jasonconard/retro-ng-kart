@@ -212,6 +212,9 @@ const RIM_GLIDE = 14;
 /** A flood this high over the ground (px) is as deep as the island's deep water */
 const FLOOD_FULL = 4;
 
+/** Le numéro de plate-forme d'une piste construite (`built`) : aucune de l'île */
+const BUILT_PLATFORM = 1_000_000;
+
 /**
  * The ground as the kart feels it: the island, but the floor of the tunnel it is in
  * (`follow` each tick: enters by a portal, leaves by either)
@@ -274,6 +277,11 @@ export class TunnelTerrain implements TerrainProvider {
   private level = Number.NaN;
   /** The props driven onto (hub-platforms.ts); null: none on this island */
   readonly platforms: PlatformSet | null;
+  /**
+   * La piste d'une île construite (archipel/) : ses tabliers, remplacés d'un coup à
+   * chaque pièce posée ; null : aucune
+   */
+  built: PlatformSet | null = null;
   /** The platform the kart stands on (its index, `follow` each tick), -1: none */
   platform = -1;
   /** The lava carries the player's kart now (progression/obsidian.ts) */
@@ -326,7 +334,13 @@ export class TunnelTerrain implements TerrainProvider {
 
   /** The highest platform the kart can step onto, a ghost way of its lantern's included */
   private floorAt(x: number, y: number): PlatformFloor | null {
-    const floor = this.platforms?.floor(x, y, this.level) ?? null;
+    let floor = this.platforms?.floor(x, y, this.level) ?? null;
+    const built = this.built?.floor(x, y, this.level) ?? null;
+    if (built && (!floor || built.h > floor.h)) {
+      // (son numéro n'est pas celui d'une plate-forme de l'île : ni bande ni style)
+      built.platform = BUILT_PLATFORM;
+      floor = built;
+    }
     const ghost = this.ghosts?.at(x, y, this.level) ?? null;
     return ghost && (!floor || ghost.h > floor.h) ? ghost : floor;
   }
@@ -824,8 +838,8 @@ export class TunnelTerrain implements TerrainProvider {
     if (!Number.isNaN(this.cragTop(x, y))) {
       return CRAG_GROUND;
     }
-    const platforms = this.platforms;
-    if (!platforms) {
+    const { platforms, built } = this;
+    if (!platforms && !built) {
       return this.island.ground(x, y);
     }
     const on = this.perched(x, y);
@@ -840,11 +854,14 @@ export class TunnelTerrain implements TerrainProvider {
       return islet.wall ? 0 : ISLET_GROUND;
     }
     // (under a deck: its piers)
-    if (platforms.pier(x, y, this.level)) {
+    if (platforms?.pier(x, y, this.level) || built?.pier(x, y, this.level)) {
       return 0;
     }
     const height = this.island.groundHeight(x, y);
-    const over = platforms.over(x, y, this.level);
+    const over = Math.min(
+      platforms?.over(x, y, this.level) ?? Infinity,
+      built?.over(x, y, this.level) ?? Infinity
+    );
     if (
       over !== Infinity &&
       over - Math.max(this.level, height) < PLATFORM_HEADROOM
@@ -853,7 +870,7 @@ export class TunnelTerrain implements TerrainProvider {
     }
     // (a prop's shape under the relief there, a half tunnel's rock in its slope: its
     // solid is not in the way)
-    return this.island.ground(x, y, !platforms.buried(x, y, height));
+    return this.island.ground(x, y, !platforms?.buried(x, y, height));
   }
 
   /** On a tunnel's floor, a climbing lane's or a platform's: not the island's ground */

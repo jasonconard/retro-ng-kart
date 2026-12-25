@@ -108,6 +108,11 @@ export interface IslandDeck {
   /** Half its driven width (px), its guard rails' width beyond it */
   half: number;
   rim: number;
+  /**
+   * Un côté sans rambarde se roule jusqu'au bord dessiné (`half` + `rim`) : la piste
+   * construite de l'archipel, posée sur l'herbe
+   */
+  flush?: boolean;
   /** Its centre line's points: x, y (map px), its height there (px) */
   line: [number, number, number][];
   /** Its cross slope at each point (tan: the left of its way raised when positive) */
@@ -630,10 +635,11 @@ export class PlatformSet {
       return Number.NaN;
     }
     if (Math.abs(best) > deck.half) {
-      if ((rails[at] & (best > 0 ? 1 : 2)) === 0) {
+      const railed = (rails[at] & (best > 0 ? 1 : 2)) !== 0;
+      if (!railed && !deck.flush) {
         return Number.NaN;
       }
-      this.rimmed = true;
+      this.rimmed = railed;
     }
     const bank = deck.bank
       ? deck.bank[at] + (deck.bank[at + 1] - deck.bank[at]) * share

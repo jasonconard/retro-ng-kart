@@ -13,6 +13,7 @@ import {
   Vector2,
   Vector4,
 } from "three";
+import type { ShorePatch } from "./archipel/plot";
 import { hubNodes } from "./hub-node-materials";
 import { HUB_WIND } from "./hub-wind";
 import { IslandInfo } from "./island";
@@ -474,6 +475,35 @@ export function seaWaveDrop(
   return (1 - w) * amp;
 }
 
+/**
+ * Le rivage d'une île construite écrit dans l'image des distances (`rgba`), aux mêmes
+ * valeurs : 128 sur la côte, plus en mer (l'échelle des uniformes)
+ */
+export function patchShore(
+  rgba: Uint8ClampedArray,
+  width: number,
+  height: number,
+  { box: [x0, y0, x1, y1], distance }: ShorePatch
+) {
+  const scale = WATER_UNIFORMS.uShoreScale.value;
+  const offset = WATER_UNIFORMS.uShoreOffset.value;
+  const unit = WATER_UNIFORMS.uShoreUnit.value;
+  const column = (x: number) => (x * scale.x + offset.x) * width - 0.5;
+  const row = (y: number) => (y * scale.y + offset.y) * height - 0.5;
+  for (let j = Math.ceil(row(y0)); j <= row(y1); j++) {
+    for (let i = Math.ceil(column(x0)); i <= column(x1); i++) {
+      const x = ((i + 0.5) / width - offset.x) / scale.x;
+      const y = ((j + 0.5) / height - offset.y) / scale.y;
+      const value = 128 + distance(x, y) / unit;
+      const k = (j * width + i) * 4;
+      // (la côte seulement : au large, l'image connaît déjà les autres terres)
+      if (value < rgba[k]) {
+        rgba[k] = Math.max(0, value);
+      }
+    }
+  }
+}
+
 /** A passage's boxes' union (map px: x0, y0, x1, y1) */
 export function passageBox(
   parts: readonly (readonly number[])[]
@@ -527,14 +557,22 @@ export class HubWater {
     private readonly level: number,
     /** The plane's side (px) */
     planeSize: number,
-    options: HubWaterGridOptions
+    options: HubWaterGridOptions,
+    /** Les îles construites : leur rivage, absent de l'image */
+    private readonly patches: readonly ShorePatch[] = []
   ) {
     this.material = waterMaterial(false, undefined, true, level);
     const stride = info.shoreStride ?? 2;
     const scale = info.shoreScale ?? 4;
-    const texture = new TextureLoader().load(shoreUrl, (loaded) =>
-      this.readShore(loaded.image as CanvasImageSource & { width: number })
-    );
+    const texture = new TextureLoader().load(shoreUrl, (loaded) => {
+      const patched = this.readShore(
+        loaded.image as CanvasImageSource & { width: number }
+      );
+      if (patched) {
+        (loaded as Texture).image = patched;
+        loaded.needsUpdate = true;
+      }
+    });
     texture.flipY = false;
     texture.magFilter = LinearFilter;
     texture.minFilter = LinearFilter;
@@ -576,20 +614,29 @@ export class HubWater {
     farParent.add(this.plane);
   }
 
-  /** The shore map's red read back (the kart's sea surface, surfaceDrop) */
-  private readShore(image: CanvasImageSource & { width: number }) {
+  /**
+   * The shore map's red read back (the kart's sea surface, surfaceDrop); l'image aux
+   * rivages des îles construites dessinés, null : aucune (l'image telle quelle)
+   */
+  private readShore(
+    image: CanvasImageSource & { width: number }
+  ): HTMLCanvasElement | null {
     const width = image.width;
     const height = (image as { height?: number }).height ?? 0;
     const canvas =
       typeof document === "undefined" ? null : document.createElement("canvas");
     const context = canvas?.getContext("2d", { willReadFrequently: true });
     if (!canvas || !context || !width || !height) {
-      return;
+      return null;
     }
     canvas.width = width;
     canvas.height = height;
     context.drawImage(image, 0, 0);
-    const rgba = context.getImageData(0, 0, width, height).data;
+    const pixels = context.getImageData(0, 0, width, height);
+    const rgba = pixels.data;
+    for (const patch of this.patches) {
+      patchShore(rgba, width, height, patch);
+    }
     const red = new Uint8Array(width * height);
     for (let k = 0; k < red.length; k++) {
       red[k] = rgba[k * 4];
@@ -597,6 +644,11 @@ export class HubWater {
     this.shoreRed = red;
     this.shoreWidth = width;
     this.shoreHeight = height;
+    if (this.patches.length === 0) {
+      return null;
+    }
+    context.putImageData(pixels, 0, 0);
+    return canvas;
   }
 
   /**

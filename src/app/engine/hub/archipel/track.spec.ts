@@ -1,5 +1,6 @@
 import { Piece, PieceKind, Pose, endOf } from "./pieces";
 import { shoreDistance } from "./plot-shape";
+import { at, eight, lay, ring } from "./testing/tracks";
 import {
   MAX_PIECES,
   Want,
@@ -11,34 +12,6 @@ import {
   snap,
 } from "./track";
 
-type Part = [PieceKind, Partial<Piece>?];
-
-/** Des pièces l'une au bout de l'autre, depuis `from` */
-function lay(from: Pose, parts: Part[], id = 1): Piece[] {
-  const pieces: Piece[] = [];
-  let at = from;
-  for (const [kind, more] of parts) {
-    const piece: Piece = {
-      id: id++,
-      kind,
-      side: 1,
-      rise: 1,
-      ...at,
-      ...more,
-    };
-    pieces.push(piece);
-    at = endOf(piece);
-  }
-  return pieces;
-}
-
-const at = (x: number, y: number, dir = 0, level = 0): Pose => ({
-  x,
-  y,
-  dir,
-  level,
-});
-
 const want = (kind: PieceKind, more: Partial<Want> = {}): Want => ({
   kind,
   side: 1,
@@ -48,58 +21,35 @@ const want = (kind: PieceKind, more: Partial<Want> = {}): Want => ({
   ...more,
 });
 
-const RING: Part[] = [
-  ["straight"],
-  ["turn"],
-  ["turn"],
-  ["straight"],
-  ["turn"],
-  ["turn"],
-];
-
-/** Un huit : la branche est-ouest passe au-dessus de la branche nord-sud */
-const EIGHT: Part[] = [
-  ["straight"],
-  ["straight"],
-  ["turn"],
-  ["climbTurn"],
-  ["turn"],
-  ["bridge"],
-  ["bridge"],
-  ["turn", { side: -1 }],
-  ["climbTurn", { side: -1, rise: -1 }],
-  ["turn", { side: -1 }],
-];
-
 describe("la piste en pièces", () => {
   it("reconnaît une boucle fermée, et ouverte dès qu'il manque une pièce", () => {
-    const ring = lay(at(-256, -128), RING);
-    expect(freeEnds(ring)).toHaveLength(0);
-    const loop = loopOf(ring);
+    const oval = ring();
+    expect(freeEnds(oval)).toHaveLength(0);
+    const loop = loopOf(oval);
     expect(loop.parts).toHaveLength(6);
     expect(loop.length).toBeCloseTo(512 + 2 * Math.PI * 256, 3);
-    const open = ring.filter((piece) => piece.id !== 3);
+    const open = oval.filter((piece) => piece.id !== 3);
     expect(loopOf(open)).toBeNull();
     expect(freeEnds(open)).toHaveLength(2);
     expect(runsOf(open)).toHaveLength(1);
   });
 
   it("ferme un huit à deux niveaux", () => {
-    const eight = lay(at(0, -256), EIGHT);
-    expect(loopOf(eight)?.parts).toHaveLength(10);
+    const pieces = eight();
+    expect(loopOf(pieces)?.parts).toHaveLength(10);
     // (chaque pièce se pose, dans l'ordre comme à la fin)
-    for (const [k, piece] of eight.entries()) {
-      expect(placeFault(eight.slice(0, k), piece)).toBeNull();
-      expect(placeFault(eight, piece)).toBeNull();
+    for (const [k, piece] of pieces.entries()) {
+      expect(placeFault(pieces.slice(0, k), piece)).toBeNull();
+      expect(placeFault(pieces, piece)).toBeNull();
     }
   });
 
   it("suit une pièce posée dans l'autre sens", () => {
-    const ring = lay(at(-256, -128), RING);
-    const [first] = ring;
+    const oval = ring();
+    const [first] = oval;
     // (la première droite, retournée : du bout vers le départ)
     const flipped: Piece = { ...first, ...endOf(first), dir: 180 };
-    const loop = loopOf([flipped, ...ring.slice(1)]);
+    const loop = loopOf([flipped, ...oval.slice(1)]);
     expect(loop.parts).toHaveLength(6);
     const backs = loop.parts.filter((part) => part.back).length;
     expect([1, 5]).toContain(backs);
@@ -167,10 +117,10 @@ describe("la piste en pièces", () => {
   });
 
   it("propose la pièce du tiroir qui ferme juste", () => {
-    const ring = lay(at(-256, -128), RING);
-    const found = linkFor(ring.slice(0, -1), 50);
+    const oval = ring();
+    const found = linkFor(oval.slice(0, -1), 50);
     expect(found).toMatchObject({ piece: { kind: "turn", side: 1 } });
-    const closed = [...ring.slice(0, -1), (found as { piece: Piece }).piece];
+    const closed = [...oval.slice(0, -1), (found as { piece: Piece }).piece];
     expect(loopOf(closed)).not.toBeNull();
   });
 

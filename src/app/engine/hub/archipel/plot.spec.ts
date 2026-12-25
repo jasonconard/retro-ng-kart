@@ -1,0 +1,71 @@
+import { ATTR_WATER, IslandInfo, WADE_SHIFT } from "../island";
+import { GRASS, PLOTS, plotBase, plotRegion, plotShore } from "./plot";
+import { PLOT_SIZE, offShore, shoreDistance } from "./plot-shape";
+
+const INFO = {
+  region: 128,
+  cell: 16,
+  heightUnit: 0.1,
+  biomes: ["sea", "beach", "city", "meadow"].map((id) => ({ id })),
+  propTypes: ["pine", "palm"],
+} as unknown as IslandInfo;
+const [PLOT] = PLOTS;
+const SIDE = 129;
+
+describe("une île de l'archipel", () => {
+  const region = plotRegion(INFO, PLOT);
+  const at = (i: number, j: number) => j * SIDE + i;
+
+  it("est au milieu de sa case de la carte", () => {
+    expect(plotBase(INFO, PLOT)).toEqual({ x: 15_360, y: 21_504, h: GRASS });
+    expect(PLOT_SIZE).toBe(128 * 16);
+  });
+
+  it("laisse le large sur ses bords, partagés avec les cases voisines", () => {
+    for (let k = 0; k < SIDE; k++) {
+      for (const p of [at(k, 0), at(k, 128), at(0, k), at(128, k)]) {
+        // (les octets du large exporté : mer, sans haut-fond, 127 au rivage)
+        expect(region.heights[p]).toBe(0);
+        expect(region.attrs[p]).toBe(ATTR_WATER);
+        expect(region.shore[p]).toBe(127);
+      }
+    }
+  });
+
+  it("monte du sable à l'herbe, plate au milieu", () => {
+    const middle = at(64, 64);
+    expect(region.heights[middle]).toBe(GRASS * 10);
+    expect(region.attrs[middle]).toBe(3);
+    let last = GRASS * 10;
+    const seen = new Set<number>();
+    for (let i = 64; i < SIDE; i++) {
+      const p = at(i, 64);
+      expect(region.heights[p]).toBeLessThanOrEqual(last);
+      expect(last - region.heights[p]).toBeLessThan(45);
+      last = region.heights[p];
+      seen.add(region.attrs[p]);
+      expect(region.shore[p] > 0).toBe((region.attrs[p] & ATTR_WATER) > 0);
+    }
+    const wade = (level: number) => ATTR_WATER | (level << WADE_SHIFT);
+    expect([...seen]).toEqual([3, 1, wade(3), wade(2), wade(1), ATTR_WATER]);
+  });
+
+  it("met la distance au rivage à la même échelle que la carte", () => {
+    const { box, distance } = plotShore(INFO, PLOT);
+    expect(box).toEqual([14_336, 20_480, 16_384, 22_528]);
+    expect(distance(15_360, 21_504)).toBeLessThan(-800);
+    expect(distance(14_336, 20_480)).toBeGreaterThan(100);
+    const shore = offShore(0.7, 0);
+    expect(distance(15_360 + shore.x, 21_504 + shore.y)).toBeCloseTo(0, 6);
+  });
+
+  it("plante ses palmiers sur le sable, hors de la piste", () => {
+    expect(region.props.length).toBeGreaterThan(5);
+    for (const [type, x, y] of region.props) {
+      expect(type).toBe(1);
+      const d = shoreDistance(x - 15_360, y - 21_504);
+      expect(d).toBeGreaterThan(8);
+      expect(d).toBeLessThan(20);
+    }
+  });
+});
