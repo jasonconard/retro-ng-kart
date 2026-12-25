@@ -77,6 +77,12 @@ export const LONE_PLACES: Readonly<Record<string, LonePlace | undefined>> = {
     at: [13_420, 9426, 76, 270],
     lent: "hubDebug.rapetisser() pour le grenier de l'écureuil",
   },
+  // (là où l'anneau touche terre, face au soleil ; la coupole à droite)
+  planetaire: {
+    name: "Le Grand Planétaire du Bout du Monde",
+    at: [20_440, 1716, 112, 287],
+    lent: "hubDebug.rapetisser() pour le trou du lièvre de Lune",
+  },
   // (au bout du sentier du dojo, la rampe de l'ouest et le barrage devant)
   barrage: {
     name: "Le Grand Barrage des castors",

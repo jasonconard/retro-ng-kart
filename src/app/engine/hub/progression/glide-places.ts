@@ -117,4 +117,13 @@ export const UPDRAFTS: readonly Updraft[] = [
   from("vers-phare-perche", 4900, 3350, 212, "phare-perche"),
   // (la mesa à l'est du canyon)
   from("vers-observatoire", 23_150, 13_700, 217, "observatoire"),
+  // (le pied de la falaise du Grand Planétaire : il ramène sur sa terrasse, ou au-dessus)
+  {
+    id: "cap-planetaire",
+    x: 20_890,
+    y: 1376,
+    radius: 60,
+    base: 66,
+    top: 268,
+  },
 ];

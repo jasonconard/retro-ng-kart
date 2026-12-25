@@ -1,6 +1,7 @@
 import type { Racer } from "../../models/racer";
 import { BLACK_BOX } from "../eastcoast/cargo-layout";
 import { HOARD } from "../canopy/canopy-layout";
+import { HARE } from "../orrery/orrery-layout";
 import { LARDER } from "../dam/dam-layout";
 import { HOWLER } from "../ixcalune/ixcalune-layout";
 import { LETTERBOX, onMap as onRelay, wayOf } from "../relay/relay-layout";
@@ -332,6 +333,27 @@ export const NOOKS: readonly Nook[] = [
       v: 51,
       coins: 80,
       name: "Une carte postale de chaque lieu",
+    },
+  },
+  // (sous le bord de la terrasse du Grand Planétaire, orrery/orrery-layout.ts)
+  {
+    ...BURROW,
+    id: "terrier-planetaire",
+    name: "Le trou du lièvre de Lune",
+    nameEn: "The Moon Hare's Hole",
+    look: "terre",
+    biome: "rock",
+    x: HARE.x,
+    y: HARE.y,
+    way: HARE.way,
+    base: HARE.base,
+    tilt: [0, 0],
+    path: burrow(6),
+    treasure: {
+      u: 0,
+      v: 51,
+      coins: 80,
+      name: "Un morceau de Lune (au lait cru)",
     },
   },
   // (dans la berge de l'étang du Grand Barrage, dam/dam-layout.ts)

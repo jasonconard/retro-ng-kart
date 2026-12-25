@@ -595,6 +595,10 @@ import { EastCoast } from "./eastcoast/east-coast";
 import { Canopy } from "./canopy/canopy";
 import { canopyNpcs } from "./canopy/canopy-folk";
 import { canopyDecks, canopyGrassless } from "./canopy/canopy-layout";
+import { Orrery } from "./orrery/orrery";
+import { orreryNpcs } from "./orrery/orrery-folk";
+import { ORRERY_GRASSLESS, STARS } from "./orrery/orrery-layout";
+import { STAR_PRIZE } from "./orrery/orrery-round";
 import { CHIME_PRIZE } from "./canopy/canopy-round";
 import { Dam } from "./dam/dam";
 import { damNpcs } from "./dam/dam-folk";
@@ -2021,6 +2025,7 @@ export class HubService implements HubDebugHost {
         this.eastCoast.blocks(racer, x, y) ||
         (this.sandwormView !== null && sandwormBlocks(racer, x, y)) ||
         this.canopy.blocks(racer, x, y) ||
+        this.orrery.blocks(racer, x, y) ||
         this.dam.blocks(racer, x, y) ||
         (this.grottoView !== null && grottoBlocks(racer, x, y)) ||
         (this.nookView !== null && this.nooks.blocks(racer, x, y)) ||
@@ -2724,6 +2729,7 @@ export class HubService implements HubDebugHost {
     this.ixcaluneView = null;
     this.eastCoast.dispose();
     this.canopy.dispose();
+    this.orrery.dispose();
     this.dam.dispose();
     this.grottoView?.dispose();
     this.grottoView = null;
@@ -3098,6 +3104,7 @@ export class HubService implements HubDebugHost {
               ...cargoGrassless(),
               ...BLACK_GRASSLESS,
               ...canopyGrassless(),
+              ...ORRERY_GRASSLESS,
               ...damGrassless(),
             ]
           : [],
@@ -3203,6 +3210,7 @@ export class HubService implements HubDebugHost {
         this.climbFinds.has(id)
       );
       this.canopy.build(scene, farScene, far * LANDMARK_NEAR_REACH);
+      this.orrery.build(scene, farScene, far * LANDMARK_NEAR_REACH);
       this.dam.build(scene, farScene, far * LANDMARK_NEAR_REACH);
       this.grottoView = new GrottoView(
         scene,
@@ -3469,6 +3477,7 @@ export class HubService implements HubDebugHost {
     this.eastTick(player);
     this.sandwormTick(player);
     this.canopyTick(player);
+    this.orreryTick(player);
     this.damTick(player);
     this.nookTick(player);
     this.tinyTick(player);
@@ -4273,6 +4282,8 @@ export class HubService implements HubDebugHost {
   private readonly eastCoast = new EastCoast();
   /** Hautebranche, le village perché (canopy/) */
   private readonly canopy = new Canopy();
+  /** Le Grand Planétaire du Bout du Monde (orrery/) */
+  private readonly orrery = new Orrery();
   /** Le Grand Barrage des castors (dam/) */
   private readonly dam = new Dam();
   /** La Grotte engloutie (grotto/) */
@@ -5122,6 +5133,46 @@ export class HubService implements HubDebugHost {
       this.onClimbTreasure?.(
         this.i18n.language() === "en" ? CHIME_PRIZE.nameEn : CHIME_PRIZE.name,
         CHIME_PRIZE.coins
+      );
+    }
+  }
+
+  /** Le Grand Planétaire : une planète pousse le kart, la Grande Casserole et sa prime */
+  private orreryTick(player: Racer) {
+    if (!this.orrery.on) {
+      return;
+    }
+    this.nudge(player, this.orrery.turn(player));
+    if (this.race || this.challengeMarks !== null) {
+      return;
+    }
+    const { round } = this.orrery;
+    const event = round.tick(player);
+    if (!event) {
+      return;
+    }
+    this.notices.push({
+      kind: "hint",
+      eyebrow: this.i18n.t("hud.orrery.eyebrow"),
+      name:
+        event === "etoile"
+          ? this.i18n.t("hud.orrery.star", {
+              done: round.count,
+              all: STARS.length,
+              left: round.seconds,
+            })
+          : this.i18n.t(
+              event === "gagne" ? "hud.orrery.all" : "hud.orrery.dark"
+            ),
+      waiting: this.i18n.t("hud.orrery.eyebrow"),
+    });
+    if (event !== "perdu") {
+      this.playGame(event === "gagne" ? "course-public" : "course-porte");
+    }
+    if (event === "gagne" && this.climbFinds.claim(STAR_PRIZE.id)) {
+      this.onClimbTreasure?.(
+        this.i18n.language() === "en" ? STAR_PRIZE.nameEn : STAR_PRIZE.name,
+        STAR_PRIZE.coins
       );
     }
   }
@@ -6661,6 +6712,9 @@ export class HubService implements HubDebugHost {
           (this.canopy.inside(x, y, this.player?.h ?? 0)
             ? this.i18n.t("hud.place.canopy")
             : null) ??
+          (this.orrery.inside(x, y, this.player?.h ?? 0)
+            ? this.i18n.t("hud.place.orrery")
+            : null) ??
           (this.dam.inside(x, y, this.player?.h ?? 0)
             ? this.i18n.t("hud.place.dam")
             : null) ??
@@ -7003,6 +7057,7 @@ export class HubService implements HubDebugHost {
                 ...canopyNpcs(),
                 ...damNpcs(),
                 ...relayNpcs(),
+                ...orreryNpcs(),
               ]
             : []),
         ],
@@ -7273,6 +7328,12 @@ export class HubService implements HubDebugHost {
         this.camera.quaternion
       );
       this.canopy.render(
+        Math.min(0.1, delta / 1000),
+        this.camera.position.x,
+        -this.camera.position.y,
+        this.camera.quaternion
+      );
+      this.orrery.render(
         Math.min(0.1, delta / 1000),
         this.camera.position.x,
         -this.camera.position.y,

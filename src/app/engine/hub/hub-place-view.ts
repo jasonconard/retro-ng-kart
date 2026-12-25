@@ -140,6 +140,14 @@ export const PLACE_VIEWS: Record<string, PlaceViewTune> = {
     rise: 0.3,
     points: { 0: { x: 13_500, y: 9300, z: 74 } },
   },
+  // (le système solaire, l'anneau et la coupole, depuis le sud)
+  "grand-planetaire": {
+    radius: 300,
+    lift: 110,
+    side: "s",
+    rise: 0.34,
+    points: { 0: { x: 20_300, y: 1580, z: 112 } },
+  },
   // (le barrage, ses fuites et la gouttière devant, la hutte et l'étang derrière)
   "grand-barrage": {
     radius: 360,

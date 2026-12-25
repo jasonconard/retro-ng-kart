@@ -31,8 +31,10 @@ interface NodeFs {
   readFileSync(path: string, encoding?: string): string | Uint8Array;
 }
 
+/** Celui du Grand Planétaire ne mène à aucune île : il ramène sur sa terrasse */
+const CAPE = "cap-planetaire";
 /** Les vols, d'où vers où : les courants dans l'ordre */
-const FLIGHTS = UPDRAFTS.map((draft) => ({
+const FLIGHTS = UPDRAFTS.filter(({ id }) => id !== CAPE).map((draft) => ({
   draft,
   to: skyIslet(
     draft.id === "gres-gorge"
@@ -172,6 +174,28 @@ describe("les vols vers les îles du ciel, sur la vraie île", () => {
       }
     }
     expect(report).toEqual([]);
+  });
+
+  it("le courant du cap ramène sur la terrasse du Grand Planétaire, dans toutes les cylindrées", () => {
+    const draft = UPDRAFTS.find(({ id }) => id === CAPE)!;
+    const to = {
+      ...skyIslet("nid"),
+      id: CAPE,
+      x: 20_540,
+      y: 1510,
+      radius: 90,
+      top: island.heightAt(20_540, 1510),
+    };
+    for (const difficulty of CLASSES) {
+      const one = pilot();
+      one.difficulty = difficulty;
+      one.put(draft.x, draft.y, draft.base + 20, 0);
+      expect(one.climb(draft, draft.top - 14), `${difficulty}`).toBe(true);
+      expect(
+        one.landOn(to),
+        `${difficulty} : ${one.racer.x}, ${one.racer.y}, ${one.racer.h}`
+      ).toBe(true);
+    }
   });
 
   it("un joueur qui découvre : saut gardé, il monte jusqu'en haut presque sans tourner", () => {
