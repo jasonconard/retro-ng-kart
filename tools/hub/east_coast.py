@@ -41,10 +41,12 @@ A_WATER, A_ROAD, A_BRIDGE, A_LAVA = 0x10, 0x20, 0x40, 0x80
 HALF, SMOOTH, SMOOTH_EDGE = 12, 16.0, 40.0
 #: No plant nearer a trail than this (px)
 GATE = 30.0
-CARGO_WINDOW = (24900, 7950, 27760, 11500)
+CARGO_WINDOW = (24900, 7650, 27760, 11500)
 BLACK_WINDOW = (24100, 2000, 27300, 6900)
 #: The black sand: that far inland (px, ± its slow noise), between these y, their ends frayed
 SAND_DEEP, SAND_WOBBLE = 330.0, 110.0
+#: Fewer points of jungle than this against the black sand: no wood, sand too
+SCRAP = 90
 SAND_FROM, SAND_TO, SAND_END = 3860, 5950, 170.0
 #: Along a vein, the ground made its own that far each side, eased back over (px)
 VEIN_BED, VEIN_EASE = 22.0, 26.0
@@ -249,9 +251,15 @@ def cargo(fin, hq, attrs, biomes, shore, props, prop_types, names, cell, unit, s
     land.paint((pond < 74 + 30 * rough) & ~land.was_wet, names.index("beach"))
 
     near_end = tuple(end)
+    # (its nose and the crab's hole; the lying wing, its run-up, its flight: no crown over them)
+    bare = [([at(165, 12), at(345, 92)], 56), ([at(290, -20), at(350, -20)], 48),
+            ([at(-430, 128), at(190, 128)], 66)]
+
+    def bare_of(px, py):
+        return all(float(_off(way, px, py)) > gap for way, gap in bare)
 
     def clear(px, py):
-        if float(_yard(px, py)) < -30 or math.hypot(px - near_end[0], py - near_end[1]) < 60:
+        if not bare_of(px, py) or float(_yard(px, py)) < -30 or math.hypot(px - near_end[0], py - near_end[1]) < 60:
             return False
         if any(math.hypot(px - one["x"], py - one["y"]) < 46 for one in CARGO["parcels"]):
             return False
@@ -298,8 +306,9 @@ def cargo(fin, hq, attrs, biomes, shore, props, prop_types, names, cell, unit, s
     cx, cy = at(CARGO["pond"]["u"], CARGO["pond"]["v"])
     for _ in range(34):
         a, r = rng.uniform(0, 2 * math.pi), rng.uniform(1.5, 2.3)
-        put("palm", cx + math.cos(a) * 78 * r, cy + math.sin(a) * 74 * r, rng.uniform(85, 140),
-            apart=26, free=float(_yard(cx + math.cos(a) * 78 * r, cy + math.sin(a) * 74 * r)) > -40)
+        px, py = cx + math.cos(a) * 78 * r, cy + math.sin(a) * 74 * r
+        if bare_of(px, py):
+            put("palm", px, py, rng.uniform(85, 140), apart=26, free=float(_yard(px, py)) > -40)
     for _ in range(80):
         a = rng.uniform(-0.6, 2.6)
         px, py = cx + math.cos(a) * rng.uniform(60, 110), cy + math.sin(a) * rng.uniform(50, 100)
@@ -400,6 +409,11 @@ def black(fin, hq, attrs, biomes, shore, props, prop_types, names, cell, unit, s
     sand = (inland < deep) & np.isin(was, [names.index(k) for k in (
         "beach", "jungle", "volcano", "wasteland", "rock")]) & (land.ground < 95)
     sand = ndimage.binary_opening(sand, iterations=1)
+    # (a scrap of jungle left in the middle of it: sand too)
+    wood, _ = ndimage.label((was == names.index("jungle")) & ~sand)
+    size = np.bincount(wood.ravel())
+    by = np.isin(wood, np.unique(wood[ndimage.binary_dilation(sand)]))
+    sand |= (wood > 0) & by & (size[wood] < SCRAP)
     land.paint(sand, names.index("blacksand"))
     gone = {prop_types.index(k) for k in (
         "jungletree", "palm", "bush", "fern", "grass", "flowers", "reed", "reeds", "log",
