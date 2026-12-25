@@ -191,6 +191,19 @@ const OIL_GLINT: [number, number] = [0.13, 0.2];
 const OIL_SHEEN_COLOR = 0x8a_6c_ff;
 const OIL_GLINT_COLOR = 0x9c_f4_ff;
 /**
+ * Under the water: the ink's and the potion's bubble (its radius, how near a kart
+ * touches it, how long it swells, how high it bobs), how far over or under its own
+ * height an object reaches a kart, how fast a shot goes back to the track's height
+ */
+const BUBBLE = { radius: 7.5, touch: 13, swell: 350, bob: 1.6 } as const;
+const BUBBLE_INK = 0x5a_35_a8;
+const BUBBLE_POTION = 0x5f_d8_5a;
+const INK_PUFF = 0x4a_2c_90;
+const WATER_REACH = 24;
+const WATER_FOLLOW = 0.3;
+/** The bursts and the comet's fire there: foam, not flames */
+const FOAM = 0x8f_ec_ff;
+/**
  * The potion broken: a green puddle (its colour, laid flat), its life, where it
  * touches; a kart in it sees blurred (its poison) and is slowed (its speed's share)
  */
@@ -466,6 +479,12 @@ export interface PowersOptions {
    * map, one ground everywhere.
    */
   levels?: number;
+  /**
+   * Under the water (the Cité engloutie): the karts swim, so an object is where its
+   * kart is, not on a road; the ink and the potion float there, in a bubble that
+   * bursts on the kart it touches
+   */
+  water?: boolean;
   /**
    * The weapons' permits (the island's weapons school: school/weapon-school.ts): a
    * kart's objects upgraded (the missile faster, the rock's blast wider, the shield
@@ -759,6 +778,14 @@ export class Powers {
   private readonly surface: SurfacePlacer | null;
   private readonly relief: boolean;
   private readonly levels: number | null;
+  private readonly water: boolean;
+  /** The bubbles' shape and colours (made with the first one, shared) */
+  private bubbles: {
+    ball: BufferGeometry;
+    ink: MeshBasicMaterial;
+    potion: MeshBasicMaterial;
+    shell: MeshBasicMaterial;
+  } | null = null;
   private readonly normal = new Vector3();
   private readonly way = new Vector3();
   private readonly tint = new Color();
@@ -783,6 +810,7 @@ export class Powers {
     this.surface = options.surface ?? null;
     this.relief = options.relief ?? false;
     this.levels = options.levels ?? null;
+    this.water = options.water ?? false;
     this.battle = options.battle ?? false;
     this.foe = options.foe ?? null;
     this.upgrades = options.upgrades ?? null;
@@ -827,7 +855,18 @@ export class Powers {
     const lock = new Sprite(lockMaterial);
     // (the missile's, the UFO's solid colours)
     const solid = new Mesh(new BoxGeometry(1, 1, 1), this.solid(0xff_ff_ff));
-    const things = [oil, ring, sprite, trail, sight, lock, solid];
+    const things: (Mesh | Sprite)[] = [
+      oil,
+      ring,
+      sprite,
+      trail,
+      sight,
+      lock,
+      solid,
+    ];
+    if (this.water) {
+      things.push(this.bubble("ink"));
+    }
     for (const thing of things) {
       thing.position.set(x, -y, 0);
     }
@@ -1646,7 +1685,8 @@ export class Powers {
       thing.level
     );
     if (this.ticks % 3 === 0) {
-      this.trailDot(now, thing.x, thing.y, 0xff_d0_a0, thing.level, 2.2, 3);
+      const smoke = this.water ? FOAM : 0xff_d0_a0;
+      this.trailDot(now, thing.x, thing.y, smoke, thing.level, 2.2, 3);
     }
     if (target && dist < MISSILE.radius && target.fallStart < 0) {
       // (its target still getting over a hit — spinning, somersaulting, safe
@@ -1855,7 +1895,8 @@ export class Powers {
         const step = Math.min(speed, dist);
         thing.x += (dx / (dist || 1)) * step;
         thing.y += (dy / (dist || 1)) * step;
-        const floor = this.ground(thing.x, thing.y, Number.NaN) + UFO.height;
+        const under = this.water ? this.levelOf(t) : Number.NaN;
+        const floor = this.ground(thing.x, thing.y, under) + UFO.height;
         // (up quickly over a ridge, down gently after it)
         thing.z =
           floor > thing.z
@@ -2437,6 +2478,9 @@ export class Powers {
 
   /** The ground at (x, y) for what is on `level` (NaN: the only ground) */
   private ground(x: number, y: number, level: number): number {
+    if (this.water && !Number.isNaN(level)) {
+      return level;
+    }
     return Number.isNaN(level)
       ? this.host.heightAt(x, y)
       : this.host.heightAt(x, y, level);
@@ -2450,7 +2494,12 @@ export class Powers {
 
   /** The level of what has moved to (x, y) from `level`: its ground there */
   private follow(x: number, y: number, level: number): number {
-    return Number.isNaN(level) ? level : this.host.heightAt(x, y, level);
+    if (Number.isNaN(level)) {
+      return level;
+    }
+    const h = this.host.heightAt(x, y, level);
+    // (in the water: from where it was thrown, smoothly to the track's height)
+    return this.water ? level + (h - level) * WATER_FOLLOW : h;
   }
 
   /**
@@ -2460,6 +2509,9 @@ export class Powers {
   private onLevel(racer: Racer, level: number): boolean {
     if (this.levels === null || Number.isNaN(level) || Number.isNaN(racer.h)) {
       return true;
+    }
+    if (this.water) {
+      return Math.abs(racer.h - level) <= WATER_REACH;
     }
     return (
       Math.abs(
@@ -2706,6 +2758,11 @@ export class Powers {
     now: number,
     level: number
   ) {
+    if (this.water) {
+      const mesh = this.floating("potion", x, y, level, 1);
+      this.things.push({ kind: "puddle", x, y, level, owner, at: now, mesh });
+      return;
+    }
     // (the potion's green, laid flat: the slick's place, its size)
     const material = this.planeMaterial(IMG + "poison-cloud.png");
     material.color.setHex(PUDDLE_COLOR);
@@ -2749,6 +2806,21 @@ export class Powers {
     const f = forward(racer);
     const x = racer.x - f.x * OIL_BEHIND;
     const y = racer.y - f.y * OIL_BEHIND;
+    if (this.water) {
+      const size = this.boostOf(racer).oilSize;
+      const level = this.levelOf(racer);
+      this.things.push({
+        kind: "oil",
+        x,
+        y,
+        level,
+        owner: racer,
+        at: now,
+        mesh: this.floating("ink", x, y, level, size),
+        radius: BUBBLE.touch * size,
+      });
+      return;
+    }
     const material = this.planeMaterial(IMG + "oil-slick.png");
     const mesh = new Mesh(new PlaneGeometry(OIL_SIZE, OIL_SIZE), material);
     mesh.rotation.z = Math.random() * Math.PI * 2;
@@ -2771,6 +2843,97 @@ export class Powers {
       mesh,
       radius: OIL_RADIUS * size,
     });
+  }
+
+  /** A bubble under the water: its colour, lit from above, a glow round it */
+  private bubble(kind: "ink" | "potion"): Mesh {
+    if (!this.bubbles) {
+      const ball = new SphereGeometry(1, 14, 10);
+      const normals = ball.getAttribute("normal");
+      const colors = new Float32Array(normals.count * 3);
+      for (let i = 0; i < normals.count; i++) {
+        // (z: the world's up; a white glint up on its side)
+        const up = normals.getZ(i) * 0.5 + 0.5;
+        const glint =
+          normals.getX(i) * 0.5 +
+          normals.getY(i) * -0.5 +
+          normals.getZ(i) * 0.7;
+        colors.fill(glint > 0.93 ? 2.6 : 0.4 + up * 0.8, i * 3, i * 3 + 3);
+      }
+      ball.setAttribute("color", new BufferAttribute(colors, 3));
+      const inside = (color: number) => {
+        const material = new MeshBasicMaterial({
+          color,
+          vertexColors: true,
+          transparent: true,
+          opacity: 0.9,
+        });
+        this.materials.push(material);
+        return material;
+      };
+      this.bubbles = {
+        ball,
+        ink: inside(BUBBLE_INK),
+        potion: inside(BUBBLE_POTION),
+        shell: this.meshMaterial(OIL_GLINT_COLOR, 0.22),
+      };
+    }
+    const { ball, shell, [kind]: inside } = this.bubbles;
+    const mesh = new Mesh(ball, inside);
+    const skin = new Mesh(ball, shell);
+    skin.scale.setScalar(1.22);
+    mesh.add(skin);
+    return mesh;
+  }
+
+  /** A bubble left floating at (x, y), at the height of the kart it comes from */
+  private floating(
+    kind: "ink" | "potion",
+    x: number,
+    y: number,
+    level: number,
+    size: number
+  ): Mesh {
+    const mesh = this.bubble(kind);
+    mesh.position.set(x, -y, level + 3);
+    mesh.scale.setScalar(0.01);
+    mesh.userData["size"] = BUBBLE.radius * size;
+    this.scene.add(mesh);
+    return mesh;
+  }
+
+  /** Every screen frame: the bubbles swell, bob, and shrink away at their end */
+  private renderBubbles(now: number) {
+    for (const thing of this.things) {
+      if (thing.kind !== "oil" && thing.kind !== "puddle") {
+        continue;
+      }
+      const age = now - thing.at;
+      const left = (thing.kind === "oil" ? OIL_LIFE : PUDDLE_LIFE) - age;
+      const swell = Math.min(1, age / BUBBLE.swell, left / 600);
+      const { mesh } = thing;
+      const wave = Math.sin(age / 420);
+      const size = Math.max(0.01, swell) * (mesh.userData["size"] as number);
+      mesh.scale.set(
+        size * (1 + wave * 0.05),
+        size * (1 + wave * 0.05),
+        size * (1 - wave * 0.07)
+      );
+      mesh.position.z = thing.level + 3 + Math.sin(age / 560) * BUBBLE.bob;
+    }
+  }
+
+  /** The bubble a kart runs into: burst, in a cloud of its colour */
+  private burstBubble(
+    thing: Extract<Thing, { kind: "oil" | "puddle" }>,
+    now: number
+  ) {
+    const { x, y, level } = thing;
+    const cloud = IMG + "poison-cloud.png";
+    const puff = this.flash(now, cloud, x, y, 26, 20, 700, level, 4);
+    if (thing.kind === "oil") {
+      puff.material.color.setHex(INK_PUFF);
+    }
   }
 
   /**
@@ -2830,6 +2993,10 @@ export class Powers {
         )) {
           if (racer !== thing.owner || now - thing.at > OWNER_SAFE) {
             this.hit(racer, now, SPIN_SLIP, thing.owner);
+            if (this.water) {
+              this.burstBubble(thing, now);
+              return false;
+            }
           }
         }
         return true;
@@ -2839,15 +3006,16 @@ export class Powers {
         if (age > PUDDLE_LIFE) {
           return false;
         }
-        // (fading out its last second)
-        (thing.mesh.material as MeshBasicMaterial).opacity = Math.min(
-          1,
-          (PUDDLE_LIFE - age) / 1000
-        );
+        // (fading out its last second; a bubble shrinks: renderBubbles)
+        if (!this.water)
+          (thing.mesh.material as MeshBasicMaterial).opacity = Math.min(
+            1,
+            (PUDDLE_LIFE - age) / 1000
+          );
         for (const racer of this.touching(
           thing.x,
           thing.y,
-          PUDDLE_RADIUS,
+          this.water ? BUBBLE.touch : PUDDLE_RADIUS,
           thing.level
         )) {
           if (
@@ -2855,6 +3023,10 @@ export class Powers {
             !this.host.puddle?.(racer, thing.owner, now)
           ) {
             this.sicken(racer, now);
+            if (this.water) {
+              this.burstBubble(thing, now);
+              return false;
+            }
           }
         }
         return true;
@@ -3236,6 +3408,9 @@ export class Powers {
       (bubble.material as MeshBasicMaterial).opacity =
         0.25 + 0.12 * Math.sin(now / 90);
     }
+    if (this.water) {
+      this.renderBubbles(now);
+    }
     this.renderHeld(now);
     this.renderAuras(now);
   }
@@ -3284,6 +3459,9 @@ export class Powers {
                   0.35
                 )
               );
+        if (this.water && object instanceof Sprite) {
+          object.material.color.setHex(FOAM);
+        }
         this.scene.add(object);
         aura = { kind, object };
         this.auras.set(racer, aura);
@@ -3419,10 +3597,14 @@ export class Powers {
     level = Number.NaN,
     /** Its middle's height over the ground (px), in the air; none: on the ground */
     z = 0
-  ) {
+  ): Sprite {
     const sprite = this.sprite(url, width, height);
-    this.place(sprite, x, y, Math.max(height / 2, z), level);
+    if (this.water && url.endsWith("explosion.png")) {
+      sprite.material.color.setHex(FOAM);
+    }
+    this.place(sprite, x, y, this.water ? z : Math.max(height / 2, z), level);
     this.things.push({ kind: "flash", at: now, life, object: sprite, grow: 0 });
+    return sprite;
   }
 
   /** A sprite of its own (its own opacity, rotation) */
@@ -3488,6 +3670,11 @@ export class Powers {
     switch (thing.kind) {
       case "oil":
       case "puddle": {
+        if (this.water) {
+          // (the bubbles' shape: shared, kept)
+          this.scene.remove(thing.mesh);
+          return;
+        }
         objects = [thing.mesh];
         break;
       }

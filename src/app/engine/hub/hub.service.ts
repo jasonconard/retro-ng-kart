@@ -5858,6 +5858,11 @@ export class HubService implements HubDebugHost {
         this.playGame("fond-choc");
       }
     });
+    karts.onRing = (racer) => {
+      if (racer === this.player) {
+        this.playGame("kart-anneau");
+      }
+    };
     const host = this.raceHost();
     return new CityRace(
       course,
@@ -10910,7 +10915,9 @@ export class HubService implements HubDebugHost {
         const options: PowersOptions = {
           spots,
           surface: walls ? new SurfacePlacer(walls.rig.track) : null,
-          relief: true,
+          // (la Cité engloutie : les objets flottent dans l'eau, rien sur une route)
+          relief: !(race instanceof CityRace),
+          water: race instanceof CityRace,
           levels: LEVELS_APART,
           // (the missiles, the elek ball follow the circuit's line; a battle: none)
           line: arena || boss ? null : course.racingLine,

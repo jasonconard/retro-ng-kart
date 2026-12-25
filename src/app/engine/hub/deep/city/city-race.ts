@@ -21,6 +21,8 @@ import {
 import { onLevel } from "../../../models/checkpoint";
 import { DEEP_ORIGIN } from "../deep-layout";
 import {
+  CITY_BOOST,
+  CITY_BOOSTS,
   CITY_HIGH,
   CITY_TRACK,
   type CityPoint,
@@ -204,11 +206,18 @@ interface Swim {
   motion: DiveMotion;
   keys: DiveKeys;
   driven: boolean;
+  /** Les pas qui restent d'un cercle de vitesse */
+  rush: number;
 }
 
 /** Tous les karts d'une course, chacun son élan ; les portes qu'ils passent */
 export class CityKarts {
   private readonly swims = new Map<Racer, Swim>();
+  /** Un kart vient de passer dans un cercle de vitesse */
+  onRing: ((racer: Racer) => void) | null = null;
+  /** Le dernier cercle passé, et combien en tout : la vue le fait sauter */
+  lastRing = -1;
+  ringsPassed = 0;
 
   constructor(
     private readonly course: HubRaceCourse,
@@ -221,7 +230,12 @@ export class CityKarts {
   of(racer: Racer): Swim {
     let swim = this.swims.get(racer);
     if (!swim) {
-      swim = { motion: diveMotion(), keys: noDiveKeys(), driven: false };
+      swim = {
+        motion: diveMotion(),
+        keys: noDiveKeys(),
+        driven: false,
+        rush: 0,
+      };
       this.swims.set(racer, swim);
     }
     return swim;
@@ -243,10 +257,16 @@ export class CityKarts {
       keys.steer = undefined;
     }
     const top =
-      topSpeed(racer) * CITY_PACE * (racer.ai?.skill ?? 1) * (racer.bonus || 1);
-    const { x, y } = racer;
+      topSpeed(racer) *
+      CITY_PACE *
+      (racer.ai?.skill ?? 1) *
+      (racer.bonus || 1) *
+      (swim.rush > 0 ? CITY_BOOST.top : 1);
+    swim.rush = Math.max(0, swim.rush - 1);
+    const { x, y, h } = racer;
     const event = diveStep(racer, motion, keys, this.water, top);
     this.through(racer, x, y);
+    this.boosted(racer, swim, x, y, h);
     if (event) {
       this.tell(racer, event);
     }
@@ -290,6 +310,35 @@ export class CityKarts {
     racer.vz = 0;
     racer.zBeforeJump = 0;
     stopDive(this.of(racer).motion);
+  }
+
+  /** Le kart parti de là : est-il passé dans un cercle de vitesse, dans le bon sens ? */
+  private boosted(racer: Racer, swim: Swim, x: number, y: number, h: number) {
+    for (const [k, ring] of CITY_BOOSTS.entries()) {
+      const { way } = ring;
+      const cx = DEEP_ORIGIN.x + ring.u;
+      const cy = DEEP_ORIGIN.y + ring.v;
+      const before = (x - cx) * way.x + (y - cy) * way.y;
+      const after = (racer.x - cx) * way.x + (racer.y - cy) * way.y;
+      if (before >= 0 || after < 0) {
+        continue;
+      }
+      // (où il était en traversant son plan)
+      const t = before / (before - after);
+      const dx = x + (racer.x - x) * t - cx;
+      const dy = y + (racer.y - y) * t - cy;
+      const dh = h + (racer.h - h) * t - ring.h;
+      const aside = dx * -way.y + dy * way.x;
+      if (Math.hypot(aside, dh) > CITY_BOOST.radius) {
+        continue;
+      }
+      swim.rush = CITY_BOOST.ticks;
+      swim.motion.vx += Math.sin(racer.angle) * CITY_BOOST.push;
+      swim.motion.vy += Math.cos(racer.angle) * CITY_BOOST.push;
+      this.lastRing = k;
+      this.ringsPassed++;
+      this.onRing?.(racer);
+    }
   }
 
   /** Le kart parti de (x, y) : a-t-il passé sa prochaine porte ? */
@@ -399,6 +448,13 @@ export class CityRace extends HubRace {
         this.carried.push(racer);
       }
     }
+  }
+
+  get lastRing(): number {
+    return this.karts.lastRing;
+  }
+  get ringsPassed(): number {
+    return this.karts.ringsPassed;
   }
 
   /** Le joueur a pris le canal, par le haut */

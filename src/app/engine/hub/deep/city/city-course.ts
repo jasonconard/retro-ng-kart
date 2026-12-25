@@ -297,6 +297,54 @@ export const CITY_RING = 40;
 const GATE_HALF = 54;
 const SEAL_HALF = 60;
 
+/**
+ * Les cercles de vitesse : à passer dedans, un coup de courant. Jamais au milieu de la
+ * route (il faut les viser), dans les bouts où l'on file, jamais dans un virage serré ni
+ * devant un mur. `off` : à droite (+) ou à gauche du tracé ; `up` : au-dessus.
+ */
+export interface CityBoost extends CityPoint {
+  /** Le sens où il pousse : (sin, cos) du cap */
+  way: { x: number; y: number };
+  /** Son rang sur le tracé */
+  index: number;
+}
+/** Leur rayon ; l'élan donné tout de suite (px par pas), la pointe d'après, sa durée (pas) */
+export const CITY_BOOST = {
+  radius: 15,
+  push: 0.7,
+  top: 1.3,
+  ticks: 75,
+} as const;
+
+const boostAt = (
+  track: readonly CityPoint[],
+  [u, v, h]: readonly [number, number, number],
+  off: number,
+  up: number
+): CityBoost => {
+  const index = cityIndex(track, u, v, h);
+  const p = track[index];
+  const way = cityWay(track, index);
+  return {
+    u: p.u - way.y * off,
+    v: p.v + way.x * off,
+    h: p.h + up,
+    way,
+    index,
+  };
+};
+
+export const CITY_BOOSTS: readonly CityBoost[] = [
+  boostAt(CITY_TRACK, [1960, 1142, -207], 14, 4),
+  boostAt(CITY_TRACK, [1880, 1140, -204], -14, 6),
+  boostAt(CITY_TRACK, [1636, 890, -100], 13, 5),
+  boostAt(CITY_TRACK, [1571, 470, -95], -14, -4),
+  boostAt(CITY_TRACK, [1780, 320, -150], 14, 5),
+  boostAt(CITY_TRACK, [2060, 341, -178], -13, 4),
+  boostAt(CITY_TRACK, [2425, 610, -212], 13, 4),
+  boostAt(CITY_TRACK, [2190, 1132, -207], -15, 5),
+];
+
 const GRID = { first: 26, slot: 17, side: 15 } as const;
 
 /** Les boîtes à objets : rangées en travers, à la hauteur du tracé (rang, écarts) */

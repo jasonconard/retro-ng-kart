@@ -1,11 +1,14 @@
 import { Frustum, Matrix4, type Mesh, PerspectiveCamera, Vector3 } from "three";
 import type { Driver } from "../../../models/driver";
 import { Difficulty } from "../../../models/rules";
+import { MoveAction } from "../../../models/racer";
 import { DEEP_ORIGIN } from "../deep-layout";
 import { DeepView, modelGeometry } from "../deep-view";
 import { benchRace, cityDrivers, deepWorld } from "./city-bench";
 import {
   AQUEDUCT,
+  CITY_BOOST,
+  CITY_BOOSTS,
   CITY_GATES,
   CITY_HIGH,
   CITY_SHORE,
@@ -103,6 +106,56 @@ describe("La Cité engloutie : son tracé", () => {
     for (let k = 1; k < indexes.length - 1; k++) {
       expect(indexes[k]).toBeGreaterThan(indexes[k - 1]);
     }
+  });
+
+  it("ses cercles de vitesse : jamais au milieu de la route, jamais dans un mur", () => {
+    for (const ring of CITY_BOOSTS) {
+      const p = CITY_TRACK[ring.index];
+      const off = Math.hypot(ring.u - p.u, ring.v - p.v);
+      // (la moitié de la route au plus : on peut toujours passer à côté)
+      expect(off).toBeGreaterThan(10);
+      expect(off + CITY_BOOST.radius).toBeLessThan(34);
+      const name = `${Math.round(ring.u)}, ${Math.round(ring.v)}`;
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2;
+        const aside = Math.cos(a) * (CITY_BOOST.radius + 3);
+        const h = ring.h + Math.sin(a) * (CITY_BOOST.radius + 3);
+        const u = ring.u - ring.way.y * aside;
+        const v = ring.v + ring.way.x * aside;
+        expect(ground.hit(u, v, h), name).toBeNull();
+        expect(h, name).toBeGreaterThan(ground.floorAt(u, v));
+      }
+    }
+  });
+
+  it("un cercle passé pousse le kart, un cercle évité ne fait rien", () => {
+    const go = (aside: number) => {
+      const { race, racers } = benchRace(ground, drivers, Difficulty.cc150);
+      const [player] = racers;
+      const ring = CITY_BOOSTS[0];
+      const { way } = ring;
+      race.karts.place(player, ring.h);
+      player.x = DEEP_ORIGIN.x + ring.u - way.x * 30 - way.y * aside;
+      player.y = DEEP_ORIGIN.y + ring.v - way.y * 30 + way.x * aside;
+      player.rotation = (Math.atan2(way.x, way.y) * 180) / Math.PI;
+      player.angle = Math.atan2(way.x, way.y);
+      let fastest = 0;
+      for (let t = 0; t < 90; t++) {
+        // (ni monter ni couler : les deux touches ensemble)
+        race.karts.step(player, {
+          [MoveAction.go_forward]: true,
+          [MoveAction.jump]: true,
+          [MoveAction.dive]: true,
+        });
+        fastest = Math.max(fastest, player.speed);
+      }
+      return { fastest, passed: race.karts.ringsPassed };
+    };
+    const inside = go(0);
+    const beside = go(-24);
+    expect(inside.passed).toBe(1);
+    expect(beside.passed).toBe(0);
+    expect(inside.fastest).toBeGreaterThan(beside.fastest * 1.15);
   });
 
   it("les objets sur la route, à la hauteur des karts", () => {
@@ -238,7 +291,8 @@ describe("La Cité engloutie : ce qu'on en voit", () => {
       };
       triangles += geometry.getAttribute("position").count / 3;
     }
-    expect(added.length).toBeLessThan(26);
+    // (huit cercles de vitesse compris, cachés de loin : seuls un ou deux se voient)
+    expect(added.length).toBeLessThan(34);
     expect(triangles).toBeLessThan(40_000);
     // (hors de la course : le fil, l'ombre et les méduses cachés)
     expect(added.filter((mesh) => !mesh.visible)).toHaveLength(6);

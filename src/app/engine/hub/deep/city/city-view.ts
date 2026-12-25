@@ -4,6 +4,8 @@ import { DeepBuilder, type P3, type Rgb, rgb, shade } from "../deep-builder";
 import { DEEP_ORIGIN, deepRandom } from "../deep-layout";
 import type { DeepView } from "../deep-view";
 import {
+  CITY_BOOST,
+  CITY_BOOSTS,
   CITY_GATES,
   CITY_HALF,
   CITY_HIGH,
@@ -159,6 +161,40 @@ function ring(glow: number, pearl: Rgb): BufferGeometry {
   return b.take()!;
 }
 
+/** Un cercle de vitesse : un anneau de feu clair, trois pointes qui disent d'y entrer */
+function boostRing(): BufferGeometry {
+  const b = new DeepBuilder();
+  const hot = rgb("#ff7a3c");
+  const n = 20;
+  const p = (k: number, r: number, x: number): P3 => {
+    const a = (k / n) * Math.PI * 2;
+    return [x, Math.cos(a) * r, Math.sin(a) * r];
+  };
+  b.lit(1, () => {
+    const ring = Array.from({ length: n + 1 }, (_, k) =>
+      p(k, CITY_BOOST.radius + 1.6, 0)
+    );
+    b.tube(
+      ring,
+      ring.map(() => 1.5),
+      6,
+      hot
+    );
+    for (let k = 0; k < 3; k++) {
+      const a = (k / 3) * n + n / 12;
+      const c = rgb("#ffe9a0");
+      const [q, r, s] = [
+        p(a - 1.5, CITY_BOOST.radius - 0.6, 0),
+        p(a + 1.5, CITY_BOOST.radius - 0.6, 0),
+        p(a, CITY_BOOST.radius - 6.5, 5),
+      ];
+      b.tri(q, r, s, c);
+      b.tri(q, s, r, c);
+    }
+  });
+  return b.take()!;
+}
+
 /** La méduse qui ramène : sa cloche rose au-dessus du kart, ses bras autour */
 function jelly(): BufferGeometry {
   const b = new DeepBuilder();
@@ -270,11 +306,16 @@ export interface CitySight {
   playerHigh: boolean;
   /** Les karts ramenés, chacun sa méduse */
   carried: readonly Racer[];
+  /** Le dernier cercle de vitesse passé (-1 : aucun), et combien en tout */
+  lastRing: number;
+  ringsPassed: number;
 }
 
 export class CityStage {
   private readonly parts: { mesh: Mesh; u: number; v: number }[] = [];
   private readonly rings: { mesh: Mesh; gate: number }[] = [];
+  private readonly boosts: { mesh: Mesh; pop: number }[] = [];
+  private ringsPassed = 0;
   private wait!: BufferGeometry;
   private next!: BufferGeometry;
   private flow!: Mesh;
@@ -315,6 +356,15 @@ export class CityStage {
         mesh.rotation.z = facing(CITY_TRACK, gate.index);
         this.rings.push({ mesh, gate: k });
       }
+    }
+    const boost = boostRing();
+    for (const { u, v, h, way } of CITY_BOOSTS) {
+      const mesh = view.addModel(boost);
+      mesh.position.set(u, -v, h);
+      // (il tourne sur lui-même, puis fait face à la route)
+      mesh.rotation.order = "ZYX";
+      mesh.rotation.z = Math.atan2(-way.y, way.x);
+      this.boosts.push({ mesh, pop: 0 });
     }
   }
 
@@ -431,6 +481,19 @@ export class CityStage {
       const mine = gate === wanted;
       mesh.geometry = mine ? this.next : this.wait;
       mesh.scale.setScalar(mine ? 1 + Math.sin(time * 5) * 0.03 : 1);
+    }
+    const passed = sight?.ringsPassed ?? 0;
+    if (sight && passed > this.ringsPassed) {
+      this.boosts[sight.lastRing].pop = 1;
+    }
+    this.ringsPassed = passed;
+    for (const [k, one] of this.boosts.entries()) {
+      const { mesh } = one;
+      const { x, y } = mesh.position;
+      mesh.visible = Math.hypot(x - cu, -y - cv) < SEEN;
+      one.pop = Math.max(0, one.pop - dt * 2.2);
+      mesh.scale.setScalar(1 + Math.sin(time * 4 + k) * 0.04 + one.pop * 0.5);
+      mesh.rotation.x = time * 0.9;
     }
     // (rien d'autre à cacher : montrés par la course seulement)
     this.flow.visible = sight !== null;
