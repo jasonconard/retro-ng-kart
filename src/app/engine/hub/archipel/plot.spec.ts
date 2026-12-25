@@ -1,4 +1,4 @@
-import { ATTR_WATER, IslandInfo, WADE_SHIFT } from "../island";
+import { ATTR_WATER, Island, IslandInfo, WADE_SHIFT } from "../island";
 import { newDecor } from "./decor";
 import { BARE, landOf } from "./land";
 import {
@@ -106,5 +106,25 @@ describe("une île de l'archipel", () => {
     const { props } = plotRegion(INFO, PLOT, land, [away, on]);
     expect(props.slice(0, -2)).toEqual(region.props.filter((_, k) => k !== 3));
     expect(props.slice(-2).map(([type]) => type)).toEqual([2, 2]);
+  });
+
+  it("arrête le kart sur un décor posé, comme sur l'île principale", async () => {
+    const land = landOf(BARE);
+    const make = Island as unknown as new (
+      info: unknown,
+      base: string
+    ) => Island;
+    const map = { regionCols: 12, regionRows: 14, cols: 1537, rows: 1793 };
+    const island = new make({ ...INFO, ...map }, "");
+    let decor = [newDecor("house", 100, 200, 1)];
+    island.setLocalRegion(PLOT.rx, PLOT.ry, () =>
+      plotRegion(INFO, PLOT, land, decor)
+    );
+    await island.ensureRegion(PLOT.rx, PLOT.ry);
+    expect(island.solidAt(15_460, 21_704)).toBe(true);
+    expect(island.solidAt(15_460, 21_904)).toBe(false);
+    decor = [];
+    expect(island.refreshLocalRegion(PLOT.rx, PLOT.ry)).toBe(true);
+    expect(island.solidAt(15_460, 21_704)).toBe(false);
   });
 });

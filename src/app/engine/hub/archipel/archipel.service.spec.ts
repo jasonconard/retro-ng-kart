@@ -273,4 +273,32 @@ describe("la construction d'une île", () => {
     expect(service.decor.decor()).toHaveLength(1);
     expect(hub.setPlotLand.mock.lastCall[0]).toBe(before);
   });
+
+  it("un lac traîné par-dessus une maison ne la prend que s'il s'arrête dessus", async () => {
+    const service = make();
+    service.attach();
+    await service.open();
+    service.setTab("decor");
+    service.decor.take("house");
+    service.use(over(300, 0));
+    expect(service.decor.decor()).toHaveLength(1);
+    service.setTab("relief");
+    service.land.take("lake");
+    service.use(over(-300, 0));
+    expect(service.land.shapes()).toHaveLength(1);
+    service.land.setReliefTool("pick");
+    expect(service.grab(over(-300, 0))).toBe(true);
+    service.pull(over(300, 0));
+    service.pull(over(-250, 300));
+    service.release();
+    expect(service.land.shapes()[0].x).toBe(-250);
+    expect(service.decor.decor()).toHaveLength(1);
+
+    service.grab(over(-250, 300));
+    service.pull(over(300, 0));
+    service.release();
+    expect(service.decor.decor()).toHaveLength(0);
+    service.undo();
+    expect(service.decor.decor()).toHaveLength(1);
+  });
 });

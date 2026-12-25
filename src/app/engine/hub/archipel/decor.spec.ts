@@ -11,6 +11,7 @@ import {
   decorRoom,
   newDecor,
   scatter,
+  standing,
   toDecor,
 } from "./decor";
 import { DECORS, decorInfo } from "./decor-catalog";
@@ -354,5 +355,24 @@ describe("les décors dans la région", () => {
     expect(toDecor(wall, 0, 20)).toBeGreaterThan(10);
     expect(toDecor({ ...wall, dir: 90 }, 20, 0)).toBeGreaterThan(10);
     expect(toDecor({ ...wall, dir: 90 }, 0, 20)).toBeLessThan(0);
+  });
+
+  it("laisse partir ce que l'eau, la piste ou une paroi prend, garde le reste", () => {
+    const house = newDecor("house", 0, 0, 1);
+    const far = newDecor("oak", 600, 600, 2);
+    const both = [house, far];
+    expect(standing(both, BARREN)).toBe(both);
+    const lake = newShape("lake", 0, 0, 1);
+    expect(standing(both, groundOf([], [lake]))).toEqual([far]);
+    const cliff = { ...newShape("cliff", 0, 0, 1), height: 400 };
+    const { heights } = groundOf([], [cliff]).land;
+    expect(Math.max(...heights)).toBeGreaterThan(GRASS + 100);
+    // (une maison tous les 20 px, d'un bord à l'autre : celle de la paroi s'en va)
+    const row = Array.from({ length: 41 }, (_, k) =>
+      newDecor("house", 0, (k - 20) * 20, k + 1)
+    );
+    const left = standing(row, groundOf([], [cliff]));
+    expect(left.length).toBeLessThan(row.length);
+    expect(left.length).toBeGreaterThan(20);
   });
 });
