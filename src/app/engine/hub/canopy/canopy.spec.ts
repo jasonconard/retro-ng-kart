@@ -446,6 +446,8 @@ describe("Hautebranche, le village perché", () => {
   it("rien ne pousse dans les passerelles, les cabanes restent hors des voies", () => {
     for (const [n, one] of CABINS.entries()) {
       expect(overWay(one), `cabane ${n}`).toBeGreaterThan(-0.5);
+      // (sa planche ne traverse aucune voie)
+      expect(one.gap, `cabane ${n}`).toBeLessThan(60);
       for (const giant of GIANTS) {
         const away = Math.hypot(giant.x - one.x, giant.y - one.y);
         expect(away < 1 || away > one.r + giant.r + 7, `cabane ${n}`).toBe(
@@ -493,6 +495,72 @@ describe("Hautebranche, le village perché", () => {
     }
     const nook = NOOKS.find((one) => one.id === "terrier-perche")!;
     expect(island.heightAt(nook.x, nook.y)).toBeCloseTo(HOARD.base, 0);
+  });
+
+  it("les portiques des cloches : aucun ne perce la passerelle du dessus", () => {
+    const off: string[] = [];
+    for (const [n, { x, y, z, way, half }] of BELLS.entries()) {
+      for (let s = -1; s <= 1; s += 0.1) {
+        const out = s * (half + WALK_RIM + 5);
+        const [px, py] = [x - Math.sin(way) * out, y + Math.cos(way) * out];
+        for (const { id, half: wide, line: over } of canopyDecks()) {
+          for (const [qx, qy, qz] of over) {
+            if (
+              Math.hypot(qx - px, qy - py) < wide + 6 &&
+              qz > z + 8 &&
+              qz < z + 34
+            ) {
+              off.push(`${n} ${id} ${(qz - z).toFixed(0)}`);
+            }
+          }
+        }
+      }
+    }
+    expect([...new Set(off)]).toEqual([]);
+  });
+
+  it("aucune pièce ne traverse une voie à hauteur de kart", () => {
+    const off = new Set<string>();
+    for (const [name, g] of Object.entries({
+      arbres: giantsModel(),
+      cabanes: cabinsModel(),
+      lanternes: smallModel(),
+    })) {
+      const at = g.getAttribute("position");
+      const corner = (k: number) => {
+        const i = g.index ? g.index.getX(k) : k;
+        return [
+          CANOPY.x + at.getX(i),
+          CANOPY.y - at.getY(i),
+          at.getZ(i),
+        ] as const;
+      };
+      for (let t = 0; t < (g.index?.count ?? at.count); t += 3) {
+        const tri = [corner(t), corner(t + 1), corner(t + 2)];
+        for (let e = 0; e < 3; e++) {
+          const [p, q] = [tri[e], tri[(e + 1) % 3]];
+          const long = Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+          const cuts = Math.max(1, Math.ceil(long / 8));
+          for (let c = 0; c <= cuts; c++) {
+            const [x, y, z] = p.map((v, i) => v + ((q[i] - v) * c) / cuts);
+            for (const { id, half, line: way } of canopyDecks()) {
+              for (const [wx, wy, wz] of way) {
+                if (
+                  z > wz + 1.5 &&
+                  z < wz + 17 &&
+                  Math.hypot(wx - x, wy - y) < half - 3
+                ) {
+                  off.add(
+                    `${name} ${id} ${(x - CANOPY.x).toFixed(0)}, ${(y - CANOPY.y).toFixed(0)}, +${(z - wz).toFixed(0)}`
+                  );
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    expect([...off].filter((_, k) => k % 9 === 0)).toEqual([]);
   });
 
   it("les modèles : de près, de loin, dans leur budget ; les halos la nuit", () => {

@@ -337,6 +337,8 @@ export interface Cabin {
   /** Vers sa passerelle (carte, unitaire), ce qui les sépare (px, du balcon au bord) */
   to: Point2;
   gap: number;
+  /** La hauteur de la passerelle à cet endroit */
+  meet: number;
   /** Une seconde, au-dessus d'une autre */
   upper: boolean;
 }
@@ -344,14 +346,15 @@ export const PORCH = 7;
 export const CABIN_TALL = 17;
 export const CABINS: readonly Cabin[] = ground.cabins.map((one) => {
   const { x, y } = GIANTS[one.tree];
-  let best = { gap: Infinity, to: [0, 1] as Point2 };
+  let best = { gap: Infinity, meet: WALK_Z, to: [0, 1] as Point2 };
   for (const { line, half } of LAID) {
-    const { k, away } = nearest(line, x, y);
-    const gap = away - half - WALK_RIM - one.r - PORCH;
-    if (gap < best.gap && Math.abs(line[k][2] - WALK_Z) < 20) {
-      const [px, py] = line[k];
+    // (seulement ce qui passe à sa hauteur : la spirale a deux étages)
+    for (const [px, py, z] of line) {
       const long = Math.hypot(px - x, py - y);
-      best = { gap, to: [(px - x) / long, (py - y) / long] };
+      const gap = long - half - WALK_RIM - one.r - PORCH;
+      if (gap < best.gap && Math.abs(z - WALK_Z) < 14) {
+        best = { gap, meet: z, to: [(px - x) / long, (py - y) / long] };
+      }
     }
   }
   return {
@@ -447,7 +450,7 @@ export const BELLS: readonly Bell[] = [
   bellOn("spirale", 0.93),
   bellOn("hibou", 0.36),
   bellOn("nord", 0.5),
-  bellOn("guet", 0.27),
+  bellOn("guet", 0.5),
   bellOn("corde", 0.5),
   bellOn("toboggan", 0.55),
 ];

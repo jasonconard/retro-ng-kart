@@ -26,6 +26,7 @@ import {
   nearest,
   onGarland,
   walkOf,
+  onOther,
 } from "./canopy-layout";
 
 /**
@@ -291,6 +292,15 @@ function flume(b: LowPolyBuilder) {
         : pick(BARK, k + i);
   for (const s of [1, -1]) {
     for (let k = 4; k + 1 < line.length; k++) {
+      // (ouverte là où le toboggan quitte l'anneau)
+      if (
+        [k, k + 1].some((n) => {
+          const [x, y] = beside(line, n, s, wide);
+          return onOther("toboggan", x, y, line[n][2], WALK_RIM + 6);
+        })
+      ) {
+        continue;
+      }
       const [p, q] = [ring(k, s), ring(k + 1, s)];
       // (de plain-pied avec l'herbe au bout : on en sort aussi par les côtés)
       if (line[k + 1][2] < L + 2) {
@@ -305,7 +315,7 @@ function flume(b: LowPolyBuilder) {
 
 /** Le tour à huit pans d'une cabane, son toit de bardeaux, son balcon, sa passerelle */
 function cabin(b: LowPolyBuilder, one: Cabin, n: number) {
-  const { r, look, to, gap, upper } = one;
+  const { r, look, to, gap, meet, upper } = one;
   const { walls, roof } = LOOKS[look];
   const sides = 9;
   const from = b.vertexCount;
@@ -429,7 +439,7 @@ function cabin(b: LowPolyBuilder, one: Cabin, n: number) {
     const long = gap + 4;
     b.prism(
       [r + PORCH - 2, 0, -1],
-      [r + PORCH + long, 0, WALK_Z - one.z - 1.4],
+      [r + PORCH + long, 0, meet - one.z - 1.4],
       3.4,
       3.4,
       4,
@@ -821,7 +831,7 @@ export function smallModel(): BufferGeometry {
         ["spirale", 0.62, 1],
         ["nord", 0.3, -1],
         ["nord", 0.68, 1],
-        ["hibou", 0.72, 1],
+        ["hibou", 0.06, 1],
         ["guet", 0.93, -1],
         ["spirale", 0.95, -1],
         ["retour", 0.42, 1],

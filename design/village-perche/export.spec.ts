@@ -18,13 +18,23 @@ it("dump", async () => {
       if (!g || (mesh as any).isInstancedMesh) {
         return;
       }
-      const [at, tint, index] = [g.getAttribute("position"), g.getAttribute("color"), g.index];
+      const [at, tint, index] = [
+        g.getAttribute("position"),
+        g.getAttribute("color"),
+        g.index,
+      ];
       const n = index ? index.count : at.count;
       for (let k = 0; k < n; k++) {
         const i = index ? index.getX(k) : k;
         v.fromBufferAttribute(at, i).applyMatrix4(mesh.matrixWorld);
         p.push(+v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(2));
-        c.push(...[tint?.getX(i) ?? 0.7, tint?.getY(i) ?? 0.6, tint?.getZ(i) ?? 0.4].map((x) => +x.toFixed(3)));
+        c.push(
+          ...[
+            tint?.getX(i) ?? 0.7,
+            tint?.getY(i) ?? 0.6,
+            tint?.getZ(i) ?? 0.4,
+          ].map((x) => +x.toFixed(3)),
+        );
       }
     });
     return { p, c };
