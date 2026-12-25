@@ -393,9 +393,9 @@ export class BossHudComponent {
   /** The Kraken's: the ink on the screen, the way down, the air left (null: another's) */
   readonly sea = computed(() => this.boss().sea ?? null);
   /** Its card's picture (assets/img/boss/<id>.png: a PixelLab portrait, 128 px, as the
-   * drivers') */
+   * drivers'), from the page's own address: online the game is not at the site's root */
   readonly picture = computed(
-    () => `url("/assets/img/boss/${this.boss().id}.png")`
+    () => `url("assets/img/boss/${this.boss().id}.png")`
   );
   /** The colour behind the portrait: its place's */
   readonly pictureTone = computed(

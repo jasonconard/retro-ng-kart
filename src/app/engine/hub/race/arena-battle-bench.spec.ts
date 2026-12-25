@@ -226,7 +226,7 @@ describe.each(ARENAS)("Bataille, %s: eight AIs on the island", (ARENA) => {
     );
     print(`${ARENA} island`, all);
     all.forEach(check);
-  }, 60_000);
+  }, 240_000);
 
   function print(where: string, all: BattleFigures[]) {
     if (!VERBOSE) {

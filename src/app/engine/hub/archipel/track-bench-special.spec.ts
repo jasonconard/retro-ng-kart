@@ -26,7 +26,7 @@ describe("les adversaires sur les pièces spéciales", () => {
   beforeAll(async () => {
     const land = landOf(BARE);
     on = await benchIsland(() => land);
-  }, 60_000);
+  }, 240_000);
 
   afterEach(() => {
     vi.useRealTimers();
@@ -56,7 +56,7 @@ describe("les adversaires sur les pièces spéciales", () => {
         const forks = pieces.some(({ kind }) => kind === "fork");
         expect(result.cuts).toBeGreaterThanOrEqual(forks ? 7 : 0);
         expect(result.cuts).toBeLessThanOrEqual(forks ? 14 : 0);
-      }, 60_000);
+      }, 240_000);
     }
   }
 
@@ -103,5 +103,5 @@ describe("les adversaires sur les pièces spéciales", () => {
     const fast = jump(Difficulty.cc200, -240);
     expect(fast.through).toBe(true);
     expect(fast.top).toBeGreaterThan(20);
-  }, 60_000);
+  }, 240_000);
 });

@@ -174,6 +174,16 @@ describe("BossHudComponent: the hearts' arc", () => {
     expect(text()).not.toContain("NOUVEAU VÉHICULE");
   });
 
+  it("le portrait du boss : une adresse relative, le jeu publié n'est pas à la racine", () => {
+    show(fightHud({}, 3), true);
+    const picture = (
+      fixture.nativeElement as HTMLElement
+    ).querySelector<HTMLElement>(".intro-picture");
+    expect(picture?.style.backgroundImage).toMatch(
+      /^url\("assets\/img\/boss\//
+    );
+  });
+
   it("hides the hearts on the card, the victory and the defeat", () => {
     show(fightHud({}, 3), true);
     expect(hearts()).toEqual([]);

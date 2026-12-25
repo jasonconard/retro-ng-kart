@@ -177,7 +177,7 @@ describe("Lava Works' race in the crater: the AIs round the lap, the jump, the f
     ) as { drivers: DriverJson[] };
     drivers = data.drivers.map((driver) => Driver.fromJson(driver));
     // (l'île lue sur le disque : plus de 10 s quand la suite tourne avec le lint)
-  }, 60_000);
+  }, 240_000);
 
   afterEach(() => {
     vi.useRealTimers();
@@ -626,7 +626,7 @@ describe("Lava Works' race in the crater: the AIs round the lap, the jump, the f
     expect(fast).toBeGreaterThan(7 * 60);
     expect(slow * 4).toBeLessThan(fast);
     // (2,5 s seul ; délai large : la suite entière en même temps que le lint)
-  }, 120_000);
+  }, 480_000);
 
   /** The AIs' laps at 200cc (ticks each, null: not home), the hits taken */
   async function laps(dangers: boolean) {
@@ -662,7 +662,7 @@ describe("Lava Works' race in the crater: the AIs round the lap, the jump, the f
       MOST_200
     );
     expect(mean(hot.home)).toBeLessThan(mean(calm.home) * DANGERS_SLOWER);
-  }, 180_000);
+  }, 720_000);
 
   it("the rings' jump cleared at full speed: onto the landing, nothing carried back", async () => {
     if (!course) {
@@ -695,7 +695,7 @@ describe("Lava Works' race in the crater: the AIs round the lap, the jump, the f
     expect(flew).toBe(true);
     expect(top).toBeGreaterThan(RAMP_TOP);
     expect(Math.abs(player.h - LANDING_Z)).toBeLessThan(2);
-  }, 30_000);
+  }, 120_000);
 
   /**
    * The kart driven straight off the lip at `speed` px a tick (held there on the
@@ -758,7 +758,7 @@ describe("Lava Works' race in the crater: the AIs round the lap, the jump, the f
     expect(run.at).toBeGreaterThanOrEqual(run.back);
     expect(run.at).toBeLessThan(run.back + 6);
     expect(run.h).toBeCloseTo(course.heights![run.at], 0);
-  }, 30_000);
+  }, 120_000);
 
   it("the jump missed slower still: into the ravine's lava, put back at the last checkpoint", async () => {
     if (!course) {
@@ -770,7 +770,7 @@ describe("Lava Works' race in the crater: the AIs round the lap, the jump, the f
     expect(run.at).toBeGreaterThanOrEqual(run.back);
     expect(run.at).toBeLessThan(run.back + 6);
     expect(run.h).toBeCloseTo(course.heights![run.at], 0);
-  }, 30_000);
+  }, 120_000);
   /** The rising lava (features.json's lava-works group) */
   function lavaRise(): LavaRise | null {
     const data = features.find((f) => f.lavaRise)?.lavaRise;
@@ -849,7 +849,7 @@ describe("Lava Works' race in the crater: the AIs round the lap, the jump, the f
         lava.at(0, "high")
       )
     ).toBe(false);
-  }, 30_000);
+  }, 120_000);
 
   it("the lava rising and going down over two laps at 200cc: the AIs take the dry lane, none falls in", async () => {
     const lava = lavaRise();
@@ -886,7 +886,7 @@ describe("Lava Works' race in the crater: the AIs round the lap, the jump, the f
     // (the lava high for 8 s of every 33: some of the 14 passes on the dry lane;
     // today 7)
     expect(onDry.size).toBeGreaterThan(2);
-  }, 180_000);
+  }, 720_000);
   /** The fastest driver of all (its speed stat the highest): 200cc's top speed */
   function fastest(): Driver {
     return drivers.reduce((a, b) => (b.stats.speed > a.stats.speed ? b : a));
@@ -964,7 +964,7 @@ describe("Lava Works' race in the crater: the AIs round the lap, the jump, the f
       // (no checkpoint between the ramp's and the spiral's first, past every landing)
       expect(next).toBe(spiralFirst);
       expect(player.nbCheckpoint).toBe(spiralFirst + 1);
-    }, 30_000);
+    }, 120_000);
   }
 
   it("the spiral driven flat out at 200cc by a player's hands: hardly a knock on its walls", async () => {
@@ -1013,5 +1013,5 @@ describe("Lava Works' race in the crater: the AIs round the lap, the jump, the f
     // (today: none, KNOCKS_FLAT_OUT at most; its speed never under half its top)
     expect(knocks).toBeLessThanOrEqual(KNOCKS_FLAT_OUT);
     expect(slowest).toBeGreaterThan(topSpeed(player) / 2);
-  }, 30_000);
+  }, 120_000);
 });

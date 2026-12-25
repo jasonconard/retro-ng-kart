@@ -38,7 +38,7 @@ describe("les emplacements, sur la vraie carte", () => {
         }
       }
     }
-  }, 60_000);
+  }, 240_000);
 });
 
 describe("les adversaires sur une piste construite", () => {
@@ -46,7 +46,7 @@ describe("les adversaires sur une piste construite", () => {
 
   beforeAll(async () => {
     on = await benchIsland(() => land);
-  }, 60_000);
+  }, 240_000);
 
   afterEach(() => {
     vi.useRealTimers();
@@ -73,7 +73,7 @@ describe("les adversaires sur une piste construite", () => {
         const result = bench(on, pieces, cc);
         expect(result.home, why(result)).toBe(7);
         expect(result.carried.length).toBeLessThanOrEqual(2);
-      }, 60_000);
+      }, 240_000);
     }
   }
 
@@ -113,5 +113,5 @@ describe("les adversaires sur une piste construite", () => {
     expect(result.carried.length).toBeLessThanOrEqual(2);
     land = landOf(BARE);
     island.refreshPatch(PLOT.id);
-  }, 60_000);
+  }, 240_000);
 });

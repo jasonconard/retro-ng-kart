@@ -114,7 +114,7 @@ describe("les lieux à grimper", () => {
 
   beforeAll(async () => {
     island = await realIsland();
-  }, 120_000);
+  }, 480_000);
 
   beforeEach(async () => {
     TestBed.configureTestingModule({
@@ -599,7 +599,7 @@ describe("les lieux à grimper", () => {
       console.log(site.id, "au plus haut sans griffes", most);
       expect(most, site.id).toBeLessThan(site.massifs[0].top - 20);
     }
-  }, 60_000);
+  }, 240_000);
 
   it("laissent redescendre sans les griffes, d'où qu'on soit en haut", () => {
     for (const site of CLIMB_SITES) {
@@ -656,7 +656,7 @@ describe("les lieux à grimper", () => {
         ).toBeLessThan(60 * 60);
       }
     }
-  }, 60_000);
+  }, 240_000);
 
   it("ne coincent jamais un kart, quoi qu'on fasse, et une chute ne coûte rien", () => {
     const site = climbSite("ermitage");

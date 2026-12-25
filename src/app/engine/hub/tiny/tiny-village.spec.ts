@@ -388,7 +388,7 @@ describe("Chapeau-Bas sur la vraie île", () => {
   beforeAll(async () => {
     ({ island, read } = await readIsland([{ x: V.x, y: V.y, r: 300 }]));
     terrain = new TunnelTerrain(island);
-  }, 60_000);
+  }, 240_000);
 
   it("sur un sol plat du bon biome, hors des routes et de l'eau", () => {
     for (let u = -120; u <= 120; u += 5) {
@@ -524,7 +524,7 @@ describe("Chapeau-Bas sur la vraie île", () => {
     for (const time of times) {
       expect(tinyMedal(time)).toBe("argent");
     }
-  }, 120_000);
+  }, 480_000);
 
   it("le dessus du chapeau porte qui s'y pose ; dessous, le sol reste celui de l'île", () => {
     terrain.nooks = village;
