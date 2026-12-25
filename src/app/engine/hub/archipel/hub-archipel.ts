@@ -11,7 +11,6 @@ import type { HubRaceCourse } from "../race/hub-race-data";
 import { BuildCamera, Eye, onPlane } from "./build-camera";
 import { FerryView } from "./ferry-view";
 import { Piece, Pose } from "./pieces";
-import { offShore } from "./plot-shape";
 import { Aim, Loop, freeEnds } from "./track";
 import { TrackStyle, trackDecks } from "./track-decks";
 import { GhostTone, TrackGhost } from "./track-ghost";
@@ -26,8 +25,6 @@ const FOG_AWAY = 4;
 const FOV = 45;
 /** Ce que l'île dépasse du point regardé : jamais au-delà de ce que voit la caméra */
 const ISLAND_BEHIND = 950;
-/** Où le kart attend : la plage du sud, à cette distance de l'eau (px) */
-const QUAY_BACK = 14;
 
 export class HubArchipel {
   readonly view = new BuildCamera();
@@ -51,12 +48,6 @@ export class HubArchipel {
   ) {
     this.ghost = new TrackGhost(scene, base);
     this.ferry = new FerryView(scene);
-  }
-
-  /** La plage où le kart arrive (px de la carte) */
-  get quay(): { x: number; y: number } {
-    const at = offShore(Math.PI / 2, -QUAY_BACK);
-    return { x: this.base.x + at.x, y: this.base.y + at.y };
   }
 
   /** La piste refaite : son sol, son dessin (l'arrivée de `course`), ses bouts libres */

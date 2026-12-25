@@ -2468,16 +2468,17 @@ export class HubService implements HubDebugHost {
   }
 
   /**
-   * La construction ouverte : le kart sur la plage de l'île construite (transporté s'il
-   * est ailleurs), le jeu en pause sous la caméra du ciel. False : pas maintenant
+   * La construction ouverte : le kart au pied du ponton de l'île construite, face à la
+   * piste (il y sera en sortant), le jeu en pause sous la caméra du ciel. False : pas
+   * maintenant
    */
   async startBuilding(pieces: readonly Piece[]): Promise<boolean> {
     const { archipel } = this;
     if (!archipel || !this.player || this.race || this.online) {
       return false;
     }
-    const { quay } = archipel;
-    if (!(await this.teleport(quay.x, quay.y, 180)) || !this.archipel) {
+    const { x, y, rotation } = landing("plot");
+    if (!(await this.teleport(x, y, rotation)) || !this.archipel) {
       return false;
     }
     archipel.open(pieces);
