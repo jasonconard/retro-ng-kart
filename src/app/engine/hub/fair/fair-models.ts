@@ -146,6 +146,33 @@ function slab(
 
 // ---- La grande roue ----
 
+/** Les halos de la roue, dans son plan : autour des jantes, puis en étoile */
+export const WHEEL_HALOS: readonly {
+  x: number;
+  z: number;
+  size: number;
+  color: string;
+}[] = [
+  ...Array.from({ length: 48 }, (_, k) => {
+    const a = ((k + 0.5) / 48) * TAU;
+    return { a, d: WHEEL.r + 0.6, size: 26, color: pick(BULBS, k) };
+  }),
+  ...Array.from({ length: WHEEL.cabins * 4 }, (_, k) => {
+    const a = (Math.floor(k / 4) / WHEEL.cabins) * TAU;
+    return {
+      a,
+      d: ((WHEEL.r - 14) * ((k % 4) + 1)) / 4.4,
+      size: 17,
+      color: BULBS[k % 2],
+    };
+  }),
+].map(({ a, d, size, color }) => ({
+  x: Math.sin(a) * d,
+  z: -Math.cos(a) * d,
+  size,
+  color,
+}));
+
 /** Ce qui tourne : deux jantes, leurs rayons, leurs ampoules. Origine : le moyeu */
 export function wheelModel(far = false): BufferGeometry {
   const { r, cabins, deep } = WHEEL;

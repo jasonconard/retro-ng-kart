@@ -70,7 +70,7 @@ FARMS = [
 #: Its ways (px), their half widths: the west's, the east's, the farms', the hollow's
 WEST = [(11247, 11964), (11312, 12144), (11376, 12320), (11440, 12480), (11512, 12620),
         (11572, 12750), (11636, 12890), (11700, 13030), (11762, 13168), (11820, 13300),
-        (11856, 13376), (11900, 13412)]
+        (11856, 13376), (11900, 13412), (11955, 13430), (12010, 13441)]
 EAST = [(15812, 13716), (15740, 13672), (15640, 13612), (15520, 13552), (15400, 13492),
         (15290, 13506), (15168, 13548), (14992, 13552), (14832, 13576), (14656, 13494),
         (14500, 13462), (14340, 13426), (14150, 13400), (13950, 13412), (13760, 13400),
@@ -342,7 +342,10 @@ def _dress(rng, props, attrs, h, prop_types, cell):
     for fx, fy, u, v, turn, _ in FIELDS:
         put("butterflies", fx + u * 0.4, fy - v - 16, 100, 4, int(rng.integers(5)), 2)
     for _ in range(9):
-        put("fox" if rng.uniform() < 0.75 else "birds", *somewhere(), rng.uniform(37, 43), 90,
+        fox = rng.uniform() < 0.75
+        at, scale = somewhere(), rng.uniform(37, 43)
+        # (un oiseau : à la taille de ceux de l'île, hub-scale.spec.ts)
+        put("fox" if fox else "birds", *at, scale if fox else scale * 2.2, 90,
             clear=60)
     return out
 
