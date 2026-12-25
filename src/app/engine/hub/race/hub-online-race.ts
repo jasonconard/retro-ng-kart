@@ -39,6 +39,8 @@ export interface OnlineParty {
 
 /** The players are checked this often (physics steps) */
 const WATCH_TICKS = 15;
+/** A player not there yet once the start is given: waited for as many checks (~20 s) */
+const LATE_CHECKS = 80;
 
 export class HubOnlineRace {
   /** Each kart's id on the grid (the player's own too) */
@@ -46,6 +48,9 @@ export class HubOnlineRace {
   /** Where each kart driven elsewhere is drawn now */
   private readonly views = new Map<Racer, KartSample>();
   private ticks = 0;
+  /** The players seen in the race; the others' checks without them since its start */
+  private readonly seen = new Set<string>();
+  private readonly late = new Map<string, number>();
   /** An arena's game: a player's kart stays when it leaves, an AI drives it */
   readonly arena: boolean;
 
@@ -121,6 +126,22 @@ export class HubOnlineRace {
   }
 
   /**
+   * A race's player not in it: back on the island (seen there before), or never come.
+   * Its island still loads after ours: its kart waits for it on the grid
+   */
+  private isGone(id: string, race: HubRace): boolean {
+    if (this.seen.has(id)) {
+      return true;
+    }
+    if (race.waiting) {
+      return false;
+    }
+    const checks = (this.late.get(id) ?? 0) + 1;
+    this.late.set(id, checks);
+    return checks > LATE_CHECKS;
+  }
+
+  /**
    * The players followed (every few steps): a player back on the island leaves the
    * race (its kart to drop); on the host, a guest lost has its kart driven by an
    * AI; back, the AI lets it go where it is (`back`: told, with where: the guest's
@@ -145,8 +166,12 @@ export class HubOnlineRace {
       }
       const player = players.find((p) => p.id === id);
       const here = !!player && inGame(player.presence);
-      if (player && !here && !this.arena) {
-        gone.push(racer);
+      if (here) {
+        this.seen.add(id);
+      } else if (player && !this.arena) {
+        if (this.isGone(id, race)) {
+          gone.push(racer);
+        }
         continue;
       }
       if (!this.host) {
