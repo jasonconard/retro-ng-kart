@@ -780,9 +780,18 @@ export const ISLAND_PLACES: readonly IslandPlace[] = [
     rank: 3,
   },
   {
+    id: "camp-2",
+    type: "camp",
+    name: "Campement de Kaluna",
+    x: 20_593,
+    y: 10_656,
+    biome: "jungle",
+    rank: 3,
+  },
+  {
     id: "rockarch-1",
     type: "rockarch",
-    name: "Arche de Kaluna",
+    name: "Arche de Vaïnapo",
     x: 25_081,
     y: 8764,
     biome: "jungle",
@@ -854,7 +863,7 @@ export const ISLAND_PLACES: readonly IslandPlace[] = [
   {
     id: "pass-2",
     type: "pass",
-    name: "Col de Vaïnapo",
+    name: "Col de Tikaru",
     x: 21_745,
     y: 6559,
     biome: "volcano",
@@ -863,7 +872,7 @@ export const ISLAND_PLACES: readonly IslandPlace[] = [
   {
     id: "pass-3",
     type: "pass",
-    name: "Col de Tikaru",
+    name: "Col de Makoreo",
     x: 22_917,
     y: 3991,
     biome: "volcano",
@@ -935,7 +944,7 @@ export const ISLAND_PLACES: readonly IslandPlace[] = [
   {
     id: "tunnel-4",
     type: "tunnel",
-    name: "Tunnel de Makoreo",
+    name: "Tunnel de Hokulani",
     x: 24_327,
     y: 6972,
     biome: "volcano",
