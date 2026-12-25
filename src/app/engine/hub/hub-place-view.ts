@@ -140,6 +140,14 @@ export const PLACE_VIEWS: Record<string, PlaceViewTune> = {
     rise: 0.3,
     points: { 0: { x: 13_500, y: 9300, z: 74 } },
   },
+  // (le barrage, ses fuites et la gouttière devant, la hutte et l'étang derrière)
+  "grand-barrage": {
+    radius: 360,
+    lift: 130,
+    side: "s",
+    rise: 0.4,
+    points: { 0: { x: 7300, y: 7470, z: 100 } },
+  },
   // (le grand virage : le refuge et ses cordes, du fond du canyon)
   "canyon-vents": {
     radius: 150,

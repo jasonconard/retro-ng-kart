@@ -16,6 +16,7 @@ import {
   VIKING_PROP,
   VIKING_VILLAGE,
 } from "../../engine/hub/hub-props";
+import { BEAVER_WOOD } from "../../engine/hub/props/beaverwood";
 import { UNDERGROWTH } from "../../engine/hub/props/undergrowth";
 
 /*
@@ -140,6 +141,7 @@ const BITS: Record<string, Record<string, number>> = {
   marsbase: MARS_BASE.bits,
   bamboogrove: BAMBOO_GROVE.bits,
   undergrowth: UNDERGROWTH.bits,
+  beaverwood: BEAVER_WOOD.bits,
   vikingprop: VIKING_PROP.bits,
   vikingvillage: VIKING_VILLAGE.bits,
 };

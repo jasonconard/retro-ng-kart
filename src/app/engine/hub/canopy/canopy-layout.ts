@@ -61,7 +61,7 @@ export function nearest(
 }
 
 /** Une ligne douce par ces points (Catmull-Rom), un point tous les `step` px environ */
-function smooth(
+export function smooth(
   way: readonly (readonly number[])[],
   step: number
 ): [number, number, number][] {

@@ -596,6 +596,10 @@ import { Canopy } from "./canopy/canopy";
 import { canopyNpcs } from "./canopy/canopy-folk";
 import { canopyDecks, canopyGrassless } from "./canopy/canopy-layout";
 import { CHIME_PRIZE } from "./canopy/canopy-round";
+import { Dam } from "./dam/dam";
+import { damNpcs } from "./dam/dam-folk";
+import { damDecks, damGrassless } from "./dam/dam-layout";
+import { RUN_TIME, SLIDE_PRIZE, SLIDE_TOLD } from "./dam/dam-run";
 import {
   WORM_GRASSLESS,
   inSandworm,
@@ -1900,6 +1904,7 @@ export class HubService implements HubDebugHost {
                 ...brumevaseDecks(),
                 ...golfDecks(),
                 ...canopyDecks(),
+                ...damDecks(),
               ]
             : []),
         ],
@@ -2016,6 +2021,7 @@ export class HubService implements HubDebugHost {
         this.eastCoast.blocks(racer, x, y) ||
         (this.sandwormView !== null && sandwormBlocks(racer, x, y)) ||
         this.canopy.blocks(racer, x, y) ||
+        this.dam.blocks(racer, x, y) ||
         (this.grottoView !== null && grottoBlocks(racer, x, y)) ||
         (this.nookView !== null && this.nooks.blocks(racer, x, y)) ||
         this.tiny.blocks(racer, x, y) ||
@@ -2718,6 +2724,7 @@ export class HubService implements HubDebugHost {
     this.ixcaluneView = null;
     this.eastCoast.dispose();
     this.canopy.dispose();
+    this.dam.dispose();
     this.grottoView?.dispose();
     this.grottoView = null;
     this.spectralView?.dispose();
@@ -3091,6 +3098,7 @@ export class HubService implements HubDebugHost {
               ...cargoGrassless(),
               ...BLACK_GRASSLESS,
               ...canopyGrassless(),
+              ...damGrassless(),
             ]
           : [],
     });
@@ -3195,6 +3203,7 @@ export class HubService implements HubDebugHost {
         this.climbFinds.has(id)
       );
       this.canopy.build(scene, farScene, far * LANDMARK_NEAR_REACH);
+      this.dam.build(scene, farScene, far * LANDMARK_NEAR_REACH);
       this.grottoView = new GrottoView(
         scene,
         farScene,
@@ -3460,6 +3469,7 @@ export class HubService implements HubDebugHost {
     this.eastTick(player);
     this.sandwormTick(player);
     this.canopyTick(player);
+    this.damTick(player);
     this.nookTick(player);
     this.tinyTick(player);
     this.nudge(player, this.oldTree.tick(player));
@@ -4263,6 +4273,8 @@ export class HubService implements HubDebugHost {
   private readonly eastCoast = new EastCoast();
   /** Hautebranche, le village perché (canopy/) */
   private readonly canopy = new Canopy();
+  /** Le Grand Barrage des castors (dam/) */
+  private readonly dam = new Dam();
   /** La Grotte engloutie (grotto/) */
   private grottoView: GrottoView | null = null;
   private debugObsidian = false;
@@ -5110,6 +5122,35 @@ export class HubService implements HubDebugHost {
       this.onClimbTreasure?.(
         this.i18n.language() === "en" ? CHIME_PRIZE.nameEn : CHIME_PRIZE.name,
         CHIME_PRIZE.coins
+      );
+    }
+  }
+
+  /** Le Grand Barrage : la gouttière qui entraîne, la Grande Glissade et sa prime */
+  private damTick(player: Racer) {
+    if (!this.dam.on || this.race || this.challengeMarks !== null) {
+      return;
+    }
+    const event = this.dam.tick(player, this.drivers.getCarMaxSpeed(player));
+    if (!event) {
+      return;
+    }
+    this.notices.push({
+      kind: "hint",
+      eyebrow: this.i18n.t("hud.dam.eyebrow"),
+      name: this.i18n.t(SLIDE_TOLD[event], {
+        time: this.dam.run.seconds,
+        limit: RUN_TIME / 60,
+      }),
+      waiting: this.i18n.t("hud.dam.eyebrow"),
+    });
+    if (event === "part" || event === "gagne") {
+      this.playGame(event === "gagne" ? "course-public" : "course-porte");
+    }
+    if (event === "gagne" && this.climbFinds.claim(SLIDE_PRIZE.id)) {
+      this.onClimbTreasure?.(
+        this.i18n.language() === "en" ? SLIDE_PRIZE.nameEn : SLIDE_PRIZE.name,
+        SLIDE_PRIZE.coins
       );
     }
   }
@@ -6620,6 +6661,9 @@ export class HubService implements HubDebugHost {
           (this.canopy.inside(x, y, this.player?.h ?? 0)
             ? this.i18n.t("hud.place.canopy")
             : null) ??
+          (this.dam.inside(x, y, this.player?.h ?? 0)
+            ? this.i18n.t("hud.place.dam")
+            : null) ??
           this.oldTree.zoneName(this.i18n.language() === "en") ??
           this.sanctuary.zoneName(this.i18n.language() === "en") ??
           (this.fair.inside ? this.i18n.t("hud.place.fair") : null) ??
@@ -6957,6 +7001,7 @@ export class HubService implements HubDebugHost {
                 ...cargoNpcs(),
                 ...blackNpcs(),
                 ...canopyNpcs(),
+                ...damNpcs(),
                 ...relayNpcs(),
               ]
             : []),
@@ -7228,6 +7273,12 @@ export class HubService implements HubDebugHost {
         this.camera.quaternion
       );
       this.canopy.render(
+        Math.min(0.1, delta / 1000),
+        this.camera.position.x,
+        -this.camera.position.y,
+        this.camera.quaternion
+      );
+      this.dam.render(
         Math.min(0.1, delta / 1000),
         this.camera.position.x,
         -this.camera.position.y,
@@ -7510,6 +7561,7 @@ export class HubService implements HubDebugHost {
       camera.position.y = obj.position.y + behind * size * sin * view;
       // (never inside a marked wall's rock, the kart with its back to it)
       this.kartClimb.keepCamera({ x, y, h: ground }, camera.position);
+      this.dam.keepCamera({ x, y, h: ground }, camera.position);
       camera.position.z =
         Math.max(
           // (player.z ne change jamais : c'est lui, à la taille du kart)

@@ -77,4 +77,10 @@ export const LONE_PLACES: Readonly<Record<string, LonePlace | undefined>> = {
     at: [13_420, 9426, 76, 270],
     lent: "hubDebug.rapetisser() pour le grenier de l'écureuil",
   },
+  // (au bout du sentier du dojo, la rampe de l'ouest et le barrage devant)
+  barrage: {
+    name: "Le Grand Barrage des castors",
+    at: [6782, 7612, 74, 108],
+    lent: "hubDebug.rapetisser() pour le garde-manger de la berge",
+  },
 };

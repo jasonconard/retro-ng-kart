@@ -70,7 +70,7 @@ const onTurn = (a: number, r: number, z: number): Vec => [
 ];
 
 /** Une peau tournée autour de l'axe (0, 0) : ses anneaux (rayon, hauteur) */
-function lathe(
+export function lathe(
   b: LowPolyBuilder,
   rows: readonly (readonly [r: number, z: number])[],
   sides: number,
@@ -93,7 +93,7 @@ function lathe(
 }
 
 /** Une masse de feuilles, son dessous plus sombre */
-function leaves(
+export function leaves(
   b: LowPolyBuilder,
   c: Vec,
   r: number,
