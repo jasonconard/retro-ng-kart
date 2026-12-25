@@ -1458,6 +1458,18 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     radius: 260,
     apart: true,
   },
+  // Ixcalune (ixcalune/) : trouvée au pied de la pyramide
+  {
+    id: "ixcalune",
+    name: "Ixcalune, la cité perdue",
+    region: "volcan",
+    biome: "jungle",
+    description:
+      "Mille ans que la jungle essaie de la faire disparaître, liane après liane. Les anciens montaient au temple à pied ; les archéologues ont mesuré les rampes, et elles font pile la largeur d'un kart.",
+    points: [p(19_720, 10_220)],
+    radius: 190,
+    apart: true,
+  },
 ];
 
 // ---- The wildlife ----

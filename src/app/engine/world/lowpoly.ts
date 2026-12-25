@@ -302,6 +302,19 @@ export class LowPolyBuilder {
     }
   }
 
+  /**
+   * Leans the vertices added since `from` (a vertexCount) by `angle` (radians) round the
+   * horizontal axis (y) through the origin: over 0, their top goes to +x
+   */
+  tilt(from: number, angle: number) {
+    const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+    for (let i = from * 3; i < this.positions.length; i += 3) {
+      const [x, z] = [this.positions[i], this.positions[i + 2]];
+      this.positions[i] = x * cos + z * sin;
+      this.positions[i + 2] = z * cos - x * sin;
+    }
+  }
+
   mesh(): Mesh | null {
     if (this.positions.length === 0) {
       return null;

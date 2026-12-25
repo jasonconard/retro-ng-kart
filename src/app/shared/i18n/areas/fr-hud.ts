@@ -487,6 +487,7 @@ export const FR_HUD = {
   "hud.place.golf": "Le Golf des Géants",
   "hud.golf.eyebrow": "Golf des Géants",
   "hud.golf.cup": "Trou {n} dans la poche ({done} sur {all})",
+  "hud.place.ixcalune": "Ixcalune, la cité perdue",
   "hud.place.grotto": "La Grotte engloutie",
   "hud.place.fair": "La Foire aux Mille Ampoules",
   "hud.fair.aboard": "En route ! Les barres s'ouvrent tout en haut, et en bas",

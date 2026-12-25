@@ -46,6 +46,7 @@ import {
 } from "./props/city-shops";
 import { RACE_EDGE, lightCone, raceEdgeParts } from "./props/race-edges";
 import { ROAD_LIGHT, roadLightParts } from "./props/road-lights";
+import { UNDERGROWTH, undergrowthParts } from "./props/undergrowth";
 import {
   GRAIN_ALONG_MATERIALS,
   MATERIAL,
@@ -225,6 +226,8 @@ const SWAY: Record<string, Sway> = {
   },
   // (Wukong's bamboo grove: its giant clumps swaying, ~50 high; his perches (he lands
   // on their top), the shrine, its rubble, the shoots and the lanterns still)
+  // (le sous-bois de la jungle : ses rochers immobiles)
+  undergrowth: { bend: 1.6, leaves: 0.6, height: 10, still: 8 },
   bamboogrove: {
     bend: 5,
     leaves: 1,
@@ -2359,6 +2362,8 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
    * la tente du gardien, linaigrettes : PARTS, ses variantes, un maillage chacune
    * (tundraParts, SPLIT_VARIANTS) */
   tundraprop: () => undefined,
+  /** Le sous-bois de la jungle (props/undergrowth.ts) : PARTS, ses variantes */
+  undergrowth: () => undefined,
   /** La côte de basalte (basalt_biome.py) : orgues, souches et pavés de colonnes,
    * armérie, blocs à lichens, filets qui sèchent : PARTS, ses variantes, un maillage
    * chacune (basaltParts, SPLIT_VARIANTS) */
@@ -17144,6 +17149,7 @@ const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   pirateprop: piratePropParts,
   bamboogrove: bambooGroveParts,
   tundraprop: tundraParts,
+  undergrowth: undergrowthParts,
   basaltprop: basaltParts,
   sandstoneprop: sandstoneParts,
   lavaworks: (b, part) => lavaWorksParts(b, part),
@@ -24809,6 +24815,8 @@ export const SPLIT_VARIANTS: Record<string, readonly number[]> = {
   // (la toundra, tundra_biome.py : ses ~1 000 bouleaux nains ne passant jamais par
   // les triangles de la tente ; la hauteur de chacun la sienne)
   tundraprop: Object.values(TUNDRA_PROP.bits),
+  // (le sous-bois de la jungle, des milliers : une pièce, son maillage)
+  undergrowth: Object.values(UNDERGROWTH.bits),
   // (la côte de basalte, basalt_biome.py : ses ~400 touffes d'armérie et ses ~300 pavés
   // ne passant jamais par les colonnes des orgues)
   basaltprop: Object.values(BASALT_PROP.bits),
@@ -24971,6 +24979,8 @@ export const SILHOUETTE_ONLY: ReadonlySet<string> = new Set<string>([
   "birch",
   "jungletree",
   "sakura",
+  // (le sous-bois de la jungle : ses boules et ses feuilles minces)
+  "undergrowth",
   // (the small creatures: each leg, ear, tail a line)
   "squirrel",
   "scorpion",

@@ -5,6 +5,7 @@ import { canyonCrags } from "../canyon/canyon-layout";
 import { brumevaseCrags } from "../brumevase/brumevase-layout";
 import { fairCrags } from "../fair/fair-layout";
 import { golfCrags } from "../golf/golf-layout";
+import { ixcaluneCrags, ixcaluneRail } from "../ixcalune/ixcalune-layout";
 import { CLIMB_WALLS } from "./climb-places";
 import { CLIMB_SITES, siteCrags } from "./climb-sites";
 import { ClimbSitesView } from "./climb-sites-view";
@@ -40,6 +41,7 @@ const CANYON = "canyon";
 const BRUMEVASE = "brumevase";
 const FAIR = "foire";
 const GOLF = "golf";
+const IXCALUNE = "ixcalune";
 
 /** Celles que leur lieu dessine : le vieil arbre, le sanctuaire */
 const BARE_WALLS = [...TREE_WALLS, ...SANCTUARY_WALLS];
@@ -80,6 +82,7 @@ export class KartClimb {
     this.crags.set(BRUMEVASE, brumevaseCrags());
     this.crags.set(FAIR, fairCrags());
     this.crags.set(GOLF, golfCrags());
+    this.crags.set(IXCALUNE, ixcaluneCrags());
   }
 
   get on(): boolean {
@@ -152,7 +155,9 @@ export class KartClimb {
   into(racer: Racer, x: number, y: number): boolean {
     const over = racer.h + CRAG_STEP;
     return (
-      this.crags.at(x, y) > over && !(this.crags.at(racer.x, racer.y) > over)
+      (this.crags.at(x, y) > over &&
+        !(this.crags.at(racer.x, racer.y) > over)) ||
+      ixcaluneRail(racer, racer.h, x, y)
     );
   }
 

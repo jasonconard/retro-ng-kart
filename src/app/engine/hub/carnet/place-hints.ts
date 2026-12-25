@@ -115,4 +115,5 @@ export const PLACE_HINTS: Readonly<Record<string, string>> = {
   brumevase: "Une lanterne verte au-dessus du marais",
   foire: "Une roue qui ne va nulle part",
   "golf-geants": "Une balle plus haute que les arbres",
+  ixcalune: "Un escalier que la jungle a voulu cacher",
 };

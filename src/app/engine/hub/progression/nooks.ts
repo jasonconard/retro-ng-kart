@@ -1,4 +1,5 @@
 import type { Racer } from "../../models/racer";
+import { HOWLER } from "../ixcalune/ixcalune-layout";
 import { SHRINK_FITS, TINY_WORLD as S } from "./shrink";
 
 /**
@@ -237,6 +238,18 @@ export const NOOKS: readonly Nook[] = [
     tilt: [0, 0],
     path: burrow(6),
     treasure: { u: 0, v: 51, coins: 80, name: "La balle en or de la taupe" },
+  },
+  // (entre les dents de la grande tête de pierre d'Ixcalune, ixcalune/ixcalune-layout.ts)
+  {
+    ...HOLE,
+    ...HOWLER,
+    id: "trou-hurleur",
+    name: "La bouche du Dieu Hurleur",
+    nameEn: "The Howling God's Mouth",
+    look: "brique",
+    biome: "jungle",
+    tilt: [0, 0],
+    treasure: { u: 0, v: 44, coins: 80, name: "Le secret du Dieu Hurleur" },
   },
 ];
 

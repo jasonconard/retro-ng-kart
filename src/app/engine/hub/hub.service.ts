@@ -554,6 +554,14 @@ import { CanyonView } from "./canyon/canyon-view";
 import { fairNpcs } from "./fair/fair-folk";
 import { FAIR_GRASSLESS, FAIR_PRIZES, fairStrips } from "./fair/fair-layout";
 import { type FairNews, HubFair } from "./fair/hub-fair";
+import {
+  IXCALUNE_GRASSLESS,
+  inIxcalune,
+  ixcaluneChestAt,
+  leapStrip,
+} from "./ixcalune/ixcalune-layout";
+import { ixcaluneNpcs } from "./ixcalune/ixcalune-folk";
+import { IxcaluneView } from "./ixcalune/ixcalune-view";
 import { LONE_PLACES } from "./canyon/lone-places";
 import {
   brumevaseChestAt,
@@ -1722,7 +1730,12 @@ export class HubService implements HubDebugHost {
         ...challengeRamps(),
         // (the sky's small islands, reached under the glider's sail)
         ...(island.info.id === "island1"
-          ? [...HubAloft.surfaces(), ...canyonSurfaces(), ...fairStrips()]
+          ? [
+              ...HubAloft.surfaces(),
+              ...canyonSurfaces(),
+              ...fairStrips(),
+              leapStrip(),
+            ]
           : []),
       ];
       this.terrain = new TunnelTerrain(island);
@@ -2668,6 +2681,8 @@ export class HubService implements HubDebugHost {
     this.brumevaseView = null;
     this.golfView?.dispose();
     this.golfView = null;
+    this.ixcaluneView?.dispose();
+    this.ixcaluneView = null;
     this.grottoView?.dispose();
     this.grottoView = null;
     this.spectralView?.dispose();
@@ -3033,6 +3048,7 @@ export class HubService implements HubDebugHost {
               TREE_GRASSLESS,
               ...SANCTUARY_GRASSLESS,
               ...FAIR_GRASSLESS,
+              ...IXCALUNE_GRASSLESS,
             ]
           : [],
     });
@@ -3120,6 +3136,12 @@ export class HubService implements HubDebugHost {
         farScene,
         far * LANDMARK_NEAR_REACH,
         this.golf
+      );
+      this.ixcaluneView = new IxcaluneView(
+        scene,
+        farScene,
+        far * LANDMARK_NEAR_REACH,
+        () => this.climbFinds.has("ixcalune-disque")
       );
       this.grottoView = new GrottoView(
         scene,
@@ -4173,6 +4195,8 @@ export class HubService implements HubDebugHost {
   /** Le Golf des Géants (golf/), la partie en cours */
   private golfView: GolfView | null = null;
   private readonly golf = new GolfRound();
+  /** Ixcalune, la cité perdue (ixcalune/) */
+  private ixcaluneView: IxcaluneView | null = null;
   /** La Grotte engloutie (grotto/) */
   private grottoView: GrottoView | null = null;
   private debugObsidian = false;
@@ -4885,13 +4909,14 @@ export class HubService implements HubDebugHost {
     }
   }
 
-  /** Le coffre d'une langue de glace, de l'aiguille du canyon, de l'îlot du Héron : une seule fois */
+  /** Le coffre d'une langue de glace, de l'aiguille du canyon, de l'îlot du Héron, du Disque du Soleil : une seule fois */
   private frostTreasure(player: Racer) {
     const found = player.airborne
       ? null
       : (frostTreasureAt(player.x, player.y, player.h) ??
         canyonChestAt(player.x, player.y, player.h) ??
-        brumevaseChestAt(player.x, player.y, player.h));
+        brumevaseChestAt(player.x, player.y, player.h) ??
+        ixcaluneChestAt(player.x, player.y, player.h));
     if (found && this.climbFinds.claim(found.id)) {
       if (!this.silent) {
         this.audio.synth((ctx, out) => playIsletSound(ctx, out, "chest"));
@@ -6349,6 +6374,9 @@ export class HubService implements HubDebugHost {
           (inGolf(x, y, this.player?.h ?? 0)
             ? this.i18n.t("hud.place.golf")
             : null) ??
+          (inIxcalune(x, y, this.player?.h ?? 0)
+            ? this.i18n.t("hud.place.ixcalune")
+            : null) ??
           this.oldTree.zoneName(this.i18n.language() === "en") ??
           this.sanctuary.zoneName(this.i18n.language() === "en") ??
           (this.fair.inside ? this.i18n.t("hud.place.fair") : null) ??
@@ -6678,6 +6706,7 @@ export class HubService implements HubDebugHost {
                 ...brumevaseNpcs(),
                 ...fairNpcs(),
                 ...golfNpcs(),
+                ...ixcaluneNpcs(),
               ]
             : []),
         ],
@@ -6927,6 +6956,12 @@ export class HubService implements HubDebugHost {
         -this.camera.position.y,
         this.camera.quaternion,
         this.player
+      );
+      this.ixcaluneView?.render(
+        Math.min(0.1, delta / 1000),
+        this.camera.position.x,
+        -this.camera.position.y,
+        this.camera.quaternion
       );
       this.canyonView?.render(
         Math.min(0.1, delta / 1000),
