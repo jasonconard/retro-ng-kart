@@ -87,6 +87,7 @@ import wind_canyon
 import brumevase
 import giants_golf
 import ixcalune
+import sandworm
 import jungle_floor
 import bamboo_biome
 import tundra_biome
@@ -4699,6 +4700,19 @@ def export(data, out_dir, holes=()):
         road_styles.append("trail")
         house_ways.append(pts)
     fin["glow_layers"].append(ixcalune.light(CELL, GLOW_EXPOSURE, GLOW_MAX))
+    # Le Grand Dormeur (sandworm.py : la cuvette du ver des sables dans le désert du centre, ses
+    # deux lignes de dunes, ses oasis, ses pistes vers le caravansérail et le vaisseau écrasé ;
+    # après tout le reste, son propre aléatoire : le ver et le campement sont posés par le jeu)
+    sleeper = sandworm.build(fin, hq, attrs, biomes, shore, props, PROP_TYPES, names, CELL,
+                             HEIGHT_UNIT, SEED + 37000, shore_field, wade_bits)
+    hq, attrs, biomes, shore, props = (sleeper[k] for k in ("hq", "attrs", "biomes", "shore",
+                                                            "props"))
+    for pts, half, style in sleeper["ways"]:
+        all_roads.append(pts)
+        road_halves.append(half)
+        road_styles.append(style)
+        house_ways.append(pts)
+    fin["glow_layers"].append(sandworm.light(CELL, GLOW_EXPOSURE, GLOW_MAX))
     # (les pierres et les névés des pentes nues, hors des chemins posés depuis)
     props = bare_slopes.off_roads(props, stones, all_roads, road_halves)
     # Le revêtement de chaque route selon le milieu (road_surfaces.py : terre, empierrée,

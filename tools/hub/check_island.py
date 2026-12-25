@@ -69,6 +69,7 @@ from carp_falls import check as check_carp_falls
 from brumevase import check as check_brumevase
 from giants_golf import check as check_giants_golf
 from ixcalune import check as check_ixcalune
+from sandworm import check as check_sandworm
 from jungle_floor import check as check_jungle_floor
 from bamboo_biome import check as check_bamboo_biome
 from tundra_biome import check as check_tundra_biome
@@ -306,7 +307,7 @@ VALLEY_RADII = {"forge": 22, "crucible": 10, "lamppost": 4, "minecart": 5, "rock
 #: de la ville (city_life.py light), les luminaires des routes (road_lights.py)...); its
 #: index's slots: a
 #: texel's 2 bytes (hub-light.ts)
-GLOW_LIGHTS = 41
+GLOW_LIGHTS = 42
 GLOW_SLOTS = 256
 #: A point's biome byte: no biome (format 2)
 NO_BIOME = 255
@@ -1360,6 +1361,10 @@ def main():
     # undergrowth (jungle_floor.py)
     more, lost_report = check_ixcalune(info, h, a, props)
     report.update(lost_report)
+    problems += more
+    # The sleeping sand worm's basin (sandworm.py): its dunes as the game reads them, its trails
+    more, sleeper_report = check_sandworm(info, h, a, props)
+    report.update(sleeper_report)
     problems += more
     more, floor_report = check_jungle_floor(info, h, a, biomes, props)
     report.update(floor_report)

@@ -5,6 +5,7 @@ import { canyonCrags } from "../canyon/canyon-layout";
 import { brumevaseCrags } from "../brumevase/brumevase-layout";
 import { fairCrags } from "../fair/fair-layout";
 import { golfCrags } from "../golf/golf-layout";
+import { sandwormCrags } from "../sandworm/sandworm-layout";
 import { ixcaluneCrags, ixcaluneRail } from "../ixcalune/ixcalune-layout";
 import { CLIMB_WALLS } from "./climb-places";
 import { CLIMB_SITES, siteCrags } from "./climb-sites";
@@ -41,6 +42,7 @@ const CANYON = "canyon";
 const BRUMEVASE = "brumevase";
 const FAIR = "foire";
 const GOLF = "golf";
+const SANDWORM = "dormeur";
 const IXCALUNE = "ixcalune";
 
 /** Celles que leur lieu dessine : le vieil arbre, le sanctuaire */
@@ -82,6 +84,7 @@ export class KartClimb {
     this.crags.set(BRUMEVASE, brumevaseCrags());
     this.crags.set(FAIR, fairCrags());
     this.crags.set(GOLF, golfCrags());
+    this.crags.set(SANDWORM, sandwormCrags());
     this.crags.set(IXCALUNE, ixcaluneCrags());
   }
 

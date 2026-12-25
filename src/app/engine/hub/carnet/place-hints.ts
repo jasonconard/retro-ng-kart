@@ -114,6 +114,7 @@ export const PLACE_HINTS: Readonly<Record<string, string>> = {
   "sanctuaire-sceaux": "Quatre serrures, aucune clé",
   brumevase: "Une lanterne verte au-dessus du marais",
   foire: "Une roue qui ne va nulle part",
+  "grand-dormeur": "Une dune qui ronfle",
   "golf-geants": "Une balle plus haute que les arbres",
   ixcalune: "Un escalier que la jungle a voulu cacher",
 };

@@ -113,6 +113,8 @@ export const PLACE_VIEWS: Record<string, PlaceViewTune> = {
   // (la grande roue et l'allée, depuis les tulipes)
   foire: { radius: 230, lift: 95, side: "n", rise: 0.2 },
   // (le clubhouse, le drapeau et la balle, vus du chemin)
+  // (la tête et la grande arche, du sud-ouest du campement)
+  "grand-dormeur": { radius: 330, lift: 110, side: "s", rise: 0.3 },
   "golf-geants": { radius: 210, lift: 70, side: "s", rise: 0.3 },
   // (la face nord et le temple, depuis le ciel de l'allée)
   ixcalune: {

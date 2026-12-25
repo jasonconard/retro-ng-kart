@@ -3558,6 +3558,24 @@ random numbers (`SEED + 33000`).
 `check_island.py` runs its `check`: the ground against `golf_ground`, the pond, the trails dry,
 clear, gentle and joined to the network.
 
+### The Great Sleeper (`sandworm.py`)
+
+The sand worm asleep in the bare desert of the centre, laid after every other place with its own
+random numbers (`SEED + 37000`).
+
+- `sandworm-ground.json` (`src/app/engine/hub/sandworm/`): the level, the basin, the dunes' lines,
+  the mounds, the worm's spine, read here and by the game: one set of numbers. `sand_ground` is
+  `sandworm-layout.ts`'s `groundZ`: change one, change the other (`sandworm.spec.ts` compares
+  them). The level is the ground of the old `launchramp` to the crashed ship (89.1 px), kept where
+  it was at the end of the caravans' line.
+- `WEST`, `EAST`: its trails, to the caravanserai and to the crashed ship's trail. Nothing changes
+  within `TRIAL_CLEAR` px of the desert's time trial, nor in the mothership's domain.
+- `OASES` (wadeable, their green ground) and `_dress`: cactus, ruins, bones, rocks, animals over
+  `DESERT`, never evenly. `light`: one more light of the glow map.
+
+`check_island.py` runs its `check`: the ground against `sand_ground`, the oases, the trails dry,
+clear, gentle and joined to the network.
+
 ### The Lava Titan's crater (`titan_crater.py`)
 
 The volcano's boss arena (« Le Titan de lave », the notebook's « volcan » zone): a small cone

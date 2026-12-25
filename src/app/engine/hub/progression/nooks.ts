@@ -251,6 +251,22 @@ export const NOOKS: readonly Nook[] = [
     tilt: [0, 0],
     treasure: { u: 0, v: 44, coins: 80, name: "Le secret du Dieu Hurleur" },
   },
+  // Au pied de la première bosse du Grand Dormeur (sandworm/)
+  {
+    ...BURROW,
+    id: "terrier-dormeur",
+    name: "Le terrier de la gerboise",
+    nameEn: "The Jerboa's Burrow",
+    look: "sable",
+    biome: "desert",
+    x: 17_215,
+    y: 13_620,
+    way: 20,
+    base: 89.1,
+    tilt: [0, 0],
+    path: burrow(-6),
+    treasure: { u: 0, v: 51, coins: 80, name: "Le butin de la gerboise" },
+  },
 ];
 
 export const nookOf = (id: string): Nook | undefined =>
