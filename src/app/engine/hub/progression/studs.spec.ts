@@ -198,7 +198,7 @@ describe("les pneus à crampons", () => {
       expect(
         Math.abs(first[2] - island.heightAt(first[0], first[1]))
       ).toBeLessThan(6);
-      if (run.id !== "table-givre") {
+      if (!run.id.startsWith("table-")) {
         expect(
           Math.abs(last[2] - island.heightAt(last[0], last[1]))
         ).toBeLessThan(6);

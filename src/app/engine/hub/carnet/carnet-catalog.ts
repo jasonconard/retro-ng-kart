@@ -1530,6 +1530,18 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     radius: 190,
     apart: true,
   },
+  // Le Musée des Trésors (museum/) : trouvé en y entrant
+  {
+    id: "musee-tresors",
+    name: "Le Musée des Trésors",
+    region: "campagne",
+    biome: "meadow",
+    description:
+      "Treize socles, et souvent treize plaques sans rien dessus. Le gardien assure que c'est de l'art moderne. On visite en kart, au pas, et l'on ne klaxonne pas devant les vitrines : il n'y a pas de vitrines.",
+    points: [p(11_550, 12_260)],
+    radius: 90,
+    apart: true,
+  },
   // Le Relais des Quatre Vents (relay/) : trouvé dans sa cour
   {
     id: "relais-vents",

@@ -7,6 +7,9 @@ import { DAM } from "../../dam/dam-layout";
 import { BEACH } from "../../beach/beach-layout";
 import { PIT } from "../../frogs/frogs-layout";
 import { DISC, IXCALUNE } from "../../ixcalune/ixcalune-layout";
+import { MUSEUM, MUSEUM_CLEARING } from "../../museum/museum-layout";
+import { PILLARS } from "../../treasures/hideouts";
+import { TREASURES } from "../../treasures/treasures";
 import { climbNpcs } from "../../progression/climb-folk";
 import { CLIMB_SITES, onMap } from "../../progression/climb-sites";
 import { RELAY } from "../../relay/relay-layout";
@@ -90,6 +93,14 @@ export function takenSpots(arenas: {
       y,
       r,
       what: "L'Allée des Mille Toriis",
+    })),
+    { ...MUSEUM_CLEARING, what: MUSEUM.name },
+    ...TREASURES.map(({ x, y, name }) => ({ x, y, r: 60, what: name })),
+    ...PILLARS.map(({ x, y, r, id }) => ({
+      x,
+      y,
+      r: r + 30,
+      what: `piton ${id}`,
     })),
     { x: RELAY.x, y: RELAY.y, r: 300, what: "Le Relais des Quatre Vents" },
     { x: CARGO.x, y: CARGO.y, r: 340, what: "Le Pélican posé" },

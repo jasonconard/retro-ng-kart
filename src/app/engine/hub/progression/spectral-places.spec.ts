@@ -10,6 +10,7 @@ import {
   propsAround,
   readIsland,
 } from "../tiny/island-bench";
+import { PILLARS } from "../treasures/hideouts";
 import { SpectralLantern } from "./spectral";
 import {
   GHOST_CHESTS,
@@ -29,7 +30,10 @@ describe("ce que révèle la lanterne spectrale, sur la vraie île", () => {
 
   beforeAll(async () => {
     ({ island, read } = await readIsland(
-      GHOST_CHESTS.map(({ x, y }) => ({ x, y, r: 900 }))
+      [
+        ...GHOST_CHESTS,
+        ...GHOST_WAYS.map(({ line: [[x, y]] }) => ({ x, y })),
+      ].map(({ x, y }) => ({ x, y, r: 900 }))
     ));
   });
 
@@ -38,6 +42,14 @@ describe("ce que révèle la lanterne spectrale, sur la vraie île", () => {
   it("les bouts au sol, le vide ou la mer dessous ; bornes et coffres seuls bien posés", () => {
     for (const { id, line } of GHOST_WAYS) {
       for (const [x, y, z] of [line[0], line.at(-1)!]) {
+        const rock =
+          id === "petales" && PILLARS.find((one) => one.id === "sakura");
+        if (rock && z > 100) {
+          // (l'escalier finit sur son rocher, posé par le jeu)
+          expect(Math.hypot(x - rock.x, y - rock.y)).toBeLessThan(rock.r);
+          expect(z).toBe(rock.top);
+          continue;
+        }
         if (id === "noyes" && z > 5) {
           expect(island.isWater(x, y)).toBe(true);
           continue;
@@ -134,7 +146,8 @@ describe("ce que révèle la lanterne spectrale, sur la vraie île", () => {
     it(`${id} : sans la lanterne, rien ne le porte`, () => {
       const { on, least } = drive(id, false, () => 1);
       expect(on).toBe(0);
-      if (id !== "noyes") {
+      // (l'escalier de pétales part du sol : treasures.spec.ts le monte)
+      if (id !== "noyes" && id !== "petales") {
         expect(least).toBeLessThan(Math.min(...line.map(([, , z]) => z)) - 60);
       }
     });

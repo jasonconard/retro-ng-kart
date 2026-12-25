@@ -20,6 +20,12 @@ import {
   fromTree,
   inTree,
 } from "../oldtree/old-tree";
+import {
+  MUSEUM,
+  MUSEUM_DOORS,
+  inMuseum,
+  museumSolid,
+} from "../museum/museum-layout";
 import { DOME, DOORS, DOOR_HALF, LEVEL } from "../orrery/orrery-layout";
 import { Nook, Nooks, fromNook, inGallery, inNook } from "../progression/nooks";
 import { TINY_WORLD } from "../progression/shrink";
@@ -440,6 +446,29 @@ const domeFinder = (): Finder => {
       : null;
 };
 
+const museumFinder = (): Finder => {
+  const shelf = new Shelf();
+  const { x: mx, y: my, inner, outer } = MUSEUM;
+  return (x, y, h) =>
+    inMuseum(x, y, h)
+      ? shelf.get("musee", () => ({
+          box: around(mx, my, outer + 4),
+          view: outer + 4,
+          storey: ONE,
+          marks: MUSEUM_DOORS.map((a) =>
+            exit({ x: mx + Math.cos(a) * outer, y: my + Math.sin(a) * outer })
+          ),
+          at: (px, py) => {
+            const r = Math.hypot(px - mx, py - my);
+            if (!museumSolid(px, py, 0)) {
+              return r < outer ? Plan.floor : Plan.rock;
+            }
+            return r < inner ? Plan.thing : Plan.rock;
+          },
+        }))
+      : null;
+};
+
 const holdFinder = (): Finder => {
   const shelf = new Shelf();
   const line = HOLD_LINE.map(([u, v]) => onMap(u, v));
@@ -655,6 +684,7 @@ export class Interiors {
       grottoFinder(),
       hutFinder(),
       domeFinder(),
+      museumFinder(),
       holdFinder(),
       ...world.volumes.map(volumeFinder),
       tunnelFinder(world.tunnels),

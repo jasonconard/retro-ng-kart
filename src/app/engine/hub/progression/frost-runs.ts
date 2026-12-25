@@ -75,6 +75,19 @@ export const FROST_RUNS: readonly FrostRun[] = [
       [12_900, 5110, 186],
     ],
   },
+  // (de l'autre côté du cercle de pierres : la table de l'Œuf d'aurore, treasures/)
+  {
+    id: "table-aurore",
+    name: "La Table de l'aurore",
+    half: 15,
+    foot: 118,
+    points: [
+      [13_386, 5234, 122.8],
+      [13_417, 5203, 150],
+      [13_449, 5171, 178],
+      [13_480, 5140, 205.7],
+    ],
+  },
 ];
 
 /** Ce qu'on trouve en haut d'une langue, une fois (climb.service.ts le garde) */
@@ -102,21 +115,37 @@ export const FROST_TREASURES: readonly FrostTreasure[] = [
 ];
 export const FROST_CHEST_REACH = 14;
 
+export interface FrostTable {
+  x: number;
+  y: number;
+  r: number;
+  top: number;
+  foot: number;
+}
 /** Le dessus de la table de givre : on en repart par la langue, ou en sautant */
-export const FROST_TABLE = {
+export const FROST_TABLE: FrostTable = {
   x: 12_878,
   y: 5083,
   r: 36,
   top: 186,
   foot: 105,
-} as const;
+};
+export const FROST_TABLES: readonly FrostTable[] = [
+  FROST_TABLE,
+  { x: 13_500, y: 5120, r: 36, top: 205.7, foot: 128 },
+];
 
 /** Leur sol, posé sur l'île (KartClimb.crags) */
 export function frostCrags(): Crag[] {
-  const { x, y, r, top } = FROST_TABLE;
   return [
     ...FROST_RUNS.map((run): Crag => ({ kind: "run", run })),
-    { kind: "round", x, y, r, top },
+    ...FROST_TABLES.map(({ x, y, r, top }): Crag => ({
+      kind: "round",
+      x,
+      y,
+      r,
+      top,
+    })),
   ];
 }
 
@@ -125,7 +154,7 @@ export const FROST_CLEARINGS: readonly Clearing[] = [
   ...FROST_RUNS.flatMap(({ points, half }) =>
     points.map(([x, y]) => ({ x, y, r: half + 13 }))
   ),
-  { x: FROST_TABLE.x, y: FROST_TABLE.y, r: FROST_TABLE.r + 12 },
+  ...FROST_TABLES.map(({ x, y, r }) => ({ x, y, r: r + 12 })),
 ];
 
 /** Le trésor à portée du kart (null : aucun) */

@@ -11,7 +11,13 @@ import { litByHub } from "../hub-light";
 import { chestBox, chestLid } from "../islets/islet-models";
 import { jitter, lowPoly, pick, quad } from "./climb-models";
 import type { FrostRun } from "./climber";
-import { FROST_RUNS, FROST_TABLE, FROST_TREASURES } from "./frost-runs";
+import {
+  FROST_RUNS,
+  FROST_TABLE,
+  FROST_TABLES,
+  FROST_TREASURES,
+  type FrostTable,
+} from "./frost-runs";
 
 /**
  * Les langues de glace dessinées (frost-runs.ts) : un ruban de glace bleue, ses bourrelets
@@ -156,8 +162,10 @@ export function runGeometry(run: FrostRun, origin: Vec, far = false) {
 }
 
 /** La table de givre : un bloc de glace à facettes, son dessus enneigé et plat */
-export function tableGeometry(far = false): BufferGeometry {
-  const { r, top, foot } = FROST_TABLE;
+export function tableGeometry(
+  far = false,
+  { r, top, foot }: FrostTable = FROST_TABLE
+): BufferGeometry {
   const tall = top - foot;
   const sides = far ? 8 : 13;
   const rows = far ? 2 : 4;
@@ -243,16 +251,19 @@ export class FrostRunsView {
       );
       this.shown.push({ x, y, reach: wide + 30, ...put });
     }
-    const { x, y, top, r } = FROST_TABLE;
-    const table = this.put(
-      scene,
-      farScene,
-      "frost-table",
-      [x, y, top],
-      tableGeometry(),
-      tableGeometry(true)
-    );
-    this.shown.push({ x, y, reach: r + 20, ...table });
+    const [table] = FROST_TABLES.map((one) => {
+      const put = this.put(
+        scene,
+        farScene,
+        "frost-table",
+        [one.x, one.y, one.top],
+        tableGeometry(false, one),
+        tableGeometry(true, one)
+      );
+      this.shown.push({ x: one.x, y: one.y, reach: one.r + 20, ...put });
+      return put;
+    });
+    const { x, y, top } = FROST_TABLE;
     const box = this.keep(chestBox());
     const cover = this.keep(chestLid());
     for (const one of FROST_TREASURES) {
