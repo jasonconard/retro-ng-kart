@@ -121,7 +121,7 @@ def build(fin, hq, attrs, biomes, shore, props, prop_types, names, cell, unit, s
     x, y = ii * cell + 0.0, jj * cell + 0.0
     hq, attrs, biomes, shore = hq.copy(), attrs.copy(), biomes.copy(), shore.copy()
     ground = hq[win] * unit
-    flags = attrs[win]
+    flags = attrs[win].copy()
     was_wet = (flags & A_WATER) != 0
     inside = in_basin(x, y)
     if (flags[inside < 1] & (A_ROAD | A_BRIDGE | A_LAVA | A_WATER)).any():

@@ -1,4 +1,4 @@
-import { type BufferGeometry, Color } from "three";
+import { type BufferGeometry, Color, Vector3 } from "three";
 import type { LowPolyBuilder, Vec } from "../../world/lowpoly";
 import { villagerModel } from "../hub-props";
 import { jitter, lowPoly, pick, quad } from "../progression/climb-models";
@@ -29,6 +29,7 @@ import {
   flankLamp,
   girth,
   meshZ,
+  soften,
   thick,
 } from "./sandworm-layout";
 
@@ -109,15 +110,18 @@ function slice(s: number, wide: number, dip: number, far: boolean): Vec[] {
         [r * 0.62, -t * 0.95],
       ]
     : [
-        [w * 0.55, 0],
+        [w * (s > HEAD.from ? 0.84 : 0.55), 0],
         [w, -0.7],
         [r * wide, -t * 0.27],
         [r * wide * 0.99, -t * 0.56],
         [r * 0.68, -t * 0.88],
       ];
+  // (la tête s'épaissit de part et d'autre de ce qui se roule : front, joues, lèvres)
+  const swell =
+    Math.max(0, 1 - Math.abs(s - HEAD.crown - 90) / 175) * (far ? 5 : 7);
   const at = (v: number, z: number): Vec => {
     const [x, y] = besideSpine(s, v);
-    return here(x, y, top + z);
+    return here(x, y, top + z + (Math.abs(v) >= w && z > -t / 2 ? swell : 0));
   };
   return [
     at(0, 0),
@@ -219,23 +223,48 @@ function spots(b: LowPolyBuilder, n: number, s: number) {
   }
 }
 
-/** Un tuyau par ces points : x, y, hauteur au-dessus du sable, rayon */
+/**
+ * Un tuyau par ces points (x, y, hauteur au-dessus du sable, rayon), d'un seul tenant : une
+ * couronne en travers à chacun ; `color` : celle de chaque tronçon
+ */
 function tube(
   b: LowPolyBuilder,
   way: readonly (readonly number[])[],
   sides: number,
-  colors: readonly string[]
+  color: (k: number, side: number) => string
 ) {
-  for (let k = 0; k + 1 < way.length; k++) {
-    const [p, q] = [way[k], way[k + 1]];
-    b.prism(
-      here(p[0], p[1], SAND + p[2]),
-      here(q[0], q[1], SAND + q[2]),
-      p[3],
-      q[3] * 0.94,
-      sides,
-      pick(colors, k)
-    );
+  const spine = way.map(
+    ([x, y, z]) => new Vector3(x - WORM.x, WORM.y - y, SAND + z)
+  );
+  const rings = way.map(([, , , r], k) => {
+    const along = spine[Math.min(k + 1, way.length - 1)]
+      .clone()
+      .sub(spine[Math.max(k - 1, 0)])
+      .normalize();
+    // (une couronne garde son haut en haut : elle ne vrille pas)
+    const flat = new Vector3(-along.y, along.x, 0);
+    const side = (
+      flat.lengthSq() < 1e-6 ? flat.set(1, 0, 0) : flat
+    ).normalize();
+    const up = side.clone().cross(along);
+    return Array.from({ length: sides }, (_, n): Vec => {
+      const a = (n / sides) * Math.PI * 2;
+      const p = spine[k]
+        .clone()
+        .addScaledVector(side, Math.cos(a) * r)
+        .addScaledVector(up, Math.sin(a) * r);
+      return [p.x, p.y, p.z];
+    });
+  });
+  for (let k = 0; k + 1 < rings.length; k++) {
+    for (let n = 0; n < sides; n++) {
+      const j = (n + 1) % sides;
+      quad(
+        b,
+        [rings[k][n], rings[k][j], rings[k + 1][j], rings[k + 1][n]],
+        color(k, n)
+      );
+    }
   }
 }
 
@@ -310,12 +339,12 @@ export const lidModel = () =>
 function face(b: LowPolyBuilder) {
   for (const side of [1, -1]) {
     // (l'arcade, au-dessus de l'œil, en dehors de ce qui se roule)
-    const brow = [-20, -7, 6, 19].map((ds, k) => {
+    const brow = [-24, -9, 8, 24].map((ds, k) => {
       const s = HEAD.crown + 14 + ds;
       const [x, y] = besideSpine(s, side * (girth(s) - 1));
-      return [x, y, backZ(s) - 2.4 - (k % 3 ? 0 : 3), k % 3 ? 3.4 : 1.4];
+      return [x, y, backZ(s) - [6, 1.5, 1.5, 6][k], [0.6, 3.4, 3.4, 0.6][k]];
     });
-    tube(b, brow, 6, RIM);
+    tube(b, soften(brow, 3), 6, () => RIM[0]);
     // (un naseau : une fente sombre à plat)
     const nose = (v: number, ds: number): Vec => {
       const s = HEAD.tip - 52 + ds;
@@ -336,18 +365,17 @@ function face(b: LowPolyBuilder) {
         DARK
       );
     }
-    // (trois barbillons)
+    // (trois barbillons, de la lèvre au sable)
     for (const [n, long] of [62, 82, 54].entries()) {
-      const s = HEAD.tip - 78 + n * 28;
+      const s = HEAD.tip - 80 + n * 27;
       const way = [0, 0.3, 0.65, 1].map((t, k) => {
-        const [x, y] = besideSpine(
-          s + t * 14 + n * 6,
-          side * (girth(s) - 2 + long * t)
-        );
-        const z = [backZ(s) * 0.5 + 1, 11 - n * 2, 3, 1][k];
-        return [x, y, z, 3.1 * (1 - t * 0.85)];
+        const out = girth(s) * 0.72 + long * t;
+        const [x, y] = besideSpine(s + t * 14 + n * 6 * t, side * out);
+        return [x, y, [backZ(s) * 0.45, 12 - n * 2, 4, 0.8][k], 3.4 - 2.9 * t];
       });
-      tube(b, way, 5, [RIM[0], RIM[1], GLOW_SPOT]);
+      tube(b, soften(way, 4), 6, (k) =>
+        k > 8 ? GLOW_SPOT : RIM[(k >> 1) % 2]
+      );
     }
   }
 }
@@ -370,21 +398,16 @@ function lantern(b: LowPolyBuilder, [x, y, z]: Vec, r: number) {
 
 /** La queue dressée, son dard, sa grande lanterne */
 function tail(b: LowPolyBuilder, far: boolean) {
-  tube(b, TAIL, far ? 5 : 9, [PLATE[0], PLATE[1], PLATE[2]]);
+  const way = far ? TAIL.filter((_, k) => k % 4 === 0) : TAIL;
+  tube(b, way, far ? 5 : 10, (k, n) => {
+    // (le ventre clair au creux de la courbe, un liseré à chaque écaille)
+    if (!far && n > 5 && n < 9) {
+      return pick(BELLY, k >> 1);
+    }
+    return !far && k % 2 ? pick(RIM, k >> 1) : pick(PLATE, k >> 1);
+  });
   const { x, y, z } = TAIL_TIP;
   if (!far) {
-    for (const [k, [tx, ty, tz, r]] of TAIL.entries()) {
-      if (k > 1 && k < TAIL.length - 1) {
-        b.prism(
-          here(tx, ty, SAND + tz - 1.2),
-          here(tx, ty, SAND + tz + 1.2),
-          r * 1.02,
-          r * 1.02,
-          9,
-          pick(RIM, k)
-        );
-      }
-    }
     b.prism(here(x, y, SAND + z - 9), here(x, y, SAND + z), 0.5, 0.5, 4, ROPE);
   }
   lantern(b, here(x, y, SAND + z - 17), 5);
@@ -768,13 +791,18 @@ export const campModel = (): BufferGeometry =>
           5,
           WOOD[k % 3]
         );
+        // (vers le dehors de la ligne : on les voit de face en arrivant)
+        const out = n === 0 ? 1 : -1;
         const at = (u: number, h: number): Vec => {
-          const [px, py] = [x + u, y + Math.sin(u * 0.35 + n) * 1.2];
+          const [px, py] = [
+            x + Math.sin(u * 0.3 + n) * 1.4 + u * 0.3,
+            y + out * u,
+          ];
           return here(px, py, z + h);
         };
         for (let c = 0; c < 4; c++) {
-          const [u, v] = [c * 5, (c + 1) * 5];
-          const wide = (t: number) => 5 * (1 - t / 20);
+          const [u, v] = [c * 7, (c + 1) * 7];
+          const wide = (t: number) => 6.5 * (1 - t / 28);
           quad(
             b,
             [

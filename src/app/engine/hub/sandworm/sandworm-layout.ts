@@ -154,6 +154,31 @@ export function smooth(way: Spots, step: number): [number, number][] {
   return out;
 }
 
+/** Une ligne en relief adoucie de même : chaque nombre d'un point (x, y, hauteur, rayon...) */
+export function soften(way: Spots, cuts: number): number[][] {
+  const out: number[][] = [];
+  for (let k = 0; k + 1 < way.length; k++) {
+    const [a, b, c, d] = [k - 1, k, k + 1, k + 2].map(
+      (n) => way[Math.min(way.length - 1, Math.max(0, n))]
+    );
+    for (let i = 0; i < cuts; i++) {
+      const t = i / cuts;
+      out.push(
+        b.map(
+          (v, n) =>
+            0.5 *
+            (2 * v +
+              (c[n] - a[n]) * t +
+              (2 * a[n] - 5 * v + 4 * c[n] - d[n]) * t * t +
+              (3 * v - a[n] - 3 * c[n] + d[n]) * t ** 3)
+        )
+      );
+    }
+  }
+  out.push([...way.at(-1)!]);
+  return out;
+}
+
 const STEP = 10;
 /** L'échine, de la queue au museau, un point tous les STEP px */
 export const SPINE = smooth(ground.worm.path, STEP);
@@ -190,7 +215,7 @@ export const HEAD = {
   crown: 1850,
   tip: SPINE_LONG,
   tall: 41,
-  r: 42,
+  r: 41,
 } as const;
 
 /** Le dessus du dos, au-dessus du sable, à `s` px de la queue (≤ 0 : sous le sable) */
@@ -214,13 +239,13 @@ export function backZ(s: number): number {
 /** Le rayon du corps à `s` px de la queue */
 export function girth(s: number): number {
   const knots: Spots = [
-    [0, 23],
+    [0, 26],
     [HUMPS[0].from + HUMPS[0].long / 2, HUMPS[0].r],
     [ARCH.from + ARCH.long / 2, ARCH.r],
     [HUMPS[2].from + HUMPS[2].long / 2, HUMPS[2].r],
     [HEAD.from, HEAD.r - 5],
     [HEAD.crown, HEAD.r],
-    [HEAD.tip, 27],
+    [HEAD.tip, 35],
   ];
   let k = 1;
   while (k < knots.length - 1 && s > knots[k][0]) {
@@ -277,7 +302,7 @@ export const sandwormDecks = (): IslandDeck[] => [...DECKS];
 // ---- La queue, dressée hors du sable ----
 
 /** Elle sort du sable, se dresse et se recourbe : x, y, hauteur au-dessus du sable, rayon */
-export const TAIL: readonly (readonly [number, number, number, number])[] = [
+const TAIL_KNOTS: readonly (readonly [number, number, number, number])[] = [
   [17_052, 13_548, -24, 20],
   [17_020, 13_572, 2, 19.5],
   [16_998, 13_604, 30, 17.5],
@@ -287,6 +312,8 @@ export const TAIL: readonly (readonly [number, number, number, number])[] = [
   [17_050, 13_720, 114, 5],
   [17_068, 13_728, 106, 1.5],
 ];
+/** La même, adoucie : `cuts` tranches entre deux points */
+export const TAIL = soften(TAIL_KNOTS, 4);
 /** La grande lanterne pendue à son dard : x, y, hauteur au-dessus du sable */
 export const TAIL_TIP = { x: 17_068, y: 13_728, z: 106 } as const;
 
@@ -437,7 +464,7 @@ export function sandwormCrags(): Crag[] {
       points: box(x, y, turn, [(TENT.wide / 2) * size, (TENT.deep / 2) * size]),
       top: SAND + TENT.tall * size,
     })),
-    ...TAIL.filter(([, , z, r]) => z - r < KART_TALL).map(
+    ...TAIL_KNOTS.filter(([, , z, r]) => z - r < KART_TALL).map(
       ([x, y, z, r]): Crag => ({
         kind: "round",
         x,

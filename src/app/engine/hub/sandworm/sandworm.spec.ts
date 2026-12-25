@@ -72,7 +72,7 @@ const BY_TAIL: Way = [
   ...along(0, SPINE_LONG),
   [17_300, 13_900],
 ];
-const BY_HEAD: Way = BY_TAIL.slice().reverse();
+const BY_HEAD: Way = [...BY_TAIL].reverse();
 const LINE_Y = CARAVAN.crests[0][1];
 /** Du pied de la première dune au tremplin du vaisseau écrasé */
 const LINE: Way = [
@@ -95,7 +95,8 @@ describe("le Grand Dormeur", () => {
 
   beforeAll(async () => {
     ({ island, read } = await readIsland([{ ...WORM, r: 1500 }]));
-    laid = Math.abs(island.heightAt(17_650, 14_372) - groundZ(17_650, 14_372)) < 1;
+    laid =
+      Math.abs(island.heightAt(17_650, 14_372) - groundZ(17_650, 14_372)) < 1;
     new HubProps(island, new Object3D() as Scene, 2600);
   }, 120_000);
 
@@ -417,7 +418,7 @@ describe("le Grand Dormeur", () => {
       const near = way.filter(
         ([x, y]) => Math.hypot(x - WORM.x, y - WORM.y) < 1450
       );
-      for (const one of [near, near.slice().reverse()]) {
+      for (const one of [near, [...near].reverse()]) {
         const run = drive(one, 1.4, 6000);
         expect(run.done, where(run)).toBe(true);
         expect(run.slow).toBe(0);
@@ -524,7 +525,9 @@ describe("le Grand Dormeur", () => {
     expect(size(halos, 0)).toBeGreaterThan(5);
     // (la nuit, de très loin : les repères seuls, jamais plus petits qu'à 1,4 % de la distance)
     view.render(0.016, WORM.x + 9000, WORM.y, null, null);
-    const beacons = far.getObjectByName("dormeur-reperes-loin") as InstancedMesh;
+    const beacons = far.getObjectByName(
+      "dormeur-reperes-loin"
+    ) as InstancedMesh;
     expect(beacons.visible).toBe(true);
     expect(beacons.count).toBe(BEACONS.length);
     for (let k = 0; k < beacons.count; k++) {
@@ -549,7 +552,9 @@ describe("le Grand Dormeur", () => {
     };
     expect(look(60, null)).toBeGreaterThan(0);
     const [x, y] = besideSpine(HEAD.crown, 0);
-    expect(look(40, { x, y, h: SAND + HEAD.tall, airborne: false })).toBeLessThan(-1);
+    expect(
+      look(40, { x, y, h: SAND + HEAD.tall, airborne: false })
+    ).toBeLessThan(-1);
     expect(look(120, null)).toBeGreaterThan(0);
     view.wake();
     expect(look(40, null)).toBeLessThan(-1);
