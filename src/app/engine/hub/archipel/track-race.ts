@@ -94,16 +94,26 @@ function beside(point: PathPoint, off: number): { x: number; y: number } {
 /** Le départ ou l'arrivée sur une pièce spéciale : seulement faute de mieux */
 const BUSY_COST = 1000;
 
-/** Le point où passe l'arrivée : au bout d'une ligne droite à plat, la plus longue */
-function finishIndex(points: readonly PathPoint[], step: number): number {
+/**
+ * Le point où passe l'arrivée : au bout d'une ligne droite à plat, la plus longue,
+ * jamais entre deux fourches (tous les karts n'y passent pas) ; -1 : aucune place
+ */
+function finishIndex(
+  points: readonly PathPoint[],
+  step: number,
+  splits: readonly Split[]
+): number {
   const count = points.length;
   const at = (i: number) => points[((i % count) + count) % count];
   const need = Math.ceil((GRID.finish + GRID.tail) / step);
   // (ce que tourne et monte la piste sous la grille et jusqu'à l'arrivée)
-  let best = 0;
+  let best = -1;
   let least = Infinity;
   let straight = 0;
   for (let i = 0; i < count; i++) {
+    if (splits.some(({ from, to }) => i >= from && i <= to)) {
+      continue;
+    }
     let bend = 0;
     for (let k = i - need; k < i; k++) {
       const [a, b] = [at(k), at(k + 1)];
@@ -320,7 +330,10 @@ export function trackRace(
       raw[i] = { ...raw[i], busy: true };
     }
   }
-  const finish = finishIndex(raw, step);
+  const finish = finishIndex(raw, step, splits);
+  if (finish < 0) {
+    return null;
+  }
   const points = [...raw.slice(finish), ...raw.slice(0, finish)];
   const count = points.length;
   const at = (s: number) => {
@@ -332,12 +345,12 @@ export function trackRace(
     base.y + p.y,
   ];
   const offs = racingOffsets(points);
-  // (l'arrivée tombée entre deux fourches, faute de place : le grand tour seulement)
-  const inside = splits.some(({ from, to }) => finish >= from && finish <= to);
-  const ways = inside
-    ? []
-    : splits.map((split) => wayOf(split, points, finish, step));
+  const ways = splits.map((split) => wayOf(split, points, finish, step));
   const indexes = gateIndexes(count, step, ways);
+  // (deux points de passage et l'arrivée : sans eux, on tournerait en rond)
+  if (indexes.length < 3) {
+    return null;
+  }
   const lines = (past: number) =>
     indexes.map((index) => [
       ...placed(beside(points[index], TRACK_HALF + past)),

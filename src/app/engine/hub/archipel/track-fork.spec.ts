@@ -186,6 +186,54 @@ describe("la fourche", () => {
     }
   });
 
+  it("met le départ hors des deux chemins, ou n'a pas de course", () => {
+    // (deux anneaux qui se touchent par leurs fourches, tronc contre tronc)
+    const straight: Parameters<typeof lay>[1] = [["straight"]];
+    const rings = (apart: number): Piece[] => {
+      const outer = lay(at(0, 0), [
+        ["fork"],
+        ["straight"],
+        ["turn"],
+        ["straight"],
+        ["turn"],
+        ["straight"],
+        ["straight"],
+        ["straight"],
+        ["straight"],
+        ["turn"],
+        ["straight"],
+        ["turn"],
+        ...(apart > 0 ? [] : straight),
+      ]);
+      const merge: Piece = {
+        id: 20,
+        kind: "fork",
+        ...at(0, -apart, 180),
+        side: -1,
+        rise: 1,
+      };
+      const inner = lay(
+        at(256, 256, 90),
+        [["turn"], ...(apart > 0 ? straight : []), ["turn"]],
+        30
+      );
+      const between = apart > 0 ? lay(at(0, -apart), straight, 40) : [];
+      return [...outer, merge, ...inner, ...between];
+    };
+    const tight = loopOf(rings(0));
+    expect(tight.shorts).toHaveLength(1);
+    expect(trackRace("a", "a", tight, BASE)).toBeNull();
+    const loop = loopOf(rings(256));
+    expect(loop.shorts).toHaveLength(1);
+    const course = trackRace("a", "a", loop, BASE);
+    const [way] = course.ways;
+    expect(way.from).toBeGreaterThan(0);
+    expect(way.to).toBeLessThan(course.racingLine.points.length);
+    for (const index of course.racingLine.checkpointIndexes) {
+      expect(index < way.from || index > way.to).toBe(true);
+    }
+  });
+
   it("laisse les autres pistes comme elles étaient", () => {
     const course = trackRace("a", "a", loopOf(ring()), BASE);
     expect(course.ways).toBeUndefined();
