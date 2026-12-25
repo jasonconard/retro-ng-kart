@@ -1,6 +1,7 @@
 import { Injectable, signal } from "@angular/core";
 import { NEEDLE_CHEST } from "../canyon/canyon-layout";
 import { HERON_CHEST } from "../brumevase/brumevase-layout";
+import { GOLF_PRIZE } from "../golf/golf-round";
 import { CLIMB_WALLS } from "./climb-places";
 import { FROST_TREASURES } from "./frost-runs";
 
@@ -11,6 +12,7 @@ const TREASURES = [
   ...FROST_TREASURES.map((one) => one.id),
   NEEDLE_CHEST.id,
   HERON_CHEST.id,
+  GOLF_PRIZE.id,
 ];
 
 const clean = (saved: unknown): string[] =>

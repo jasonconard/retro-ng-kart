@@ -110,6 +110,8 @@ export const PLACE_VIEWS: Record<string, PlaceViewTune> = {
     rise: 0.3,
     points: { 0: { x: 8330, y: 18_700, z: 60 } },
   },
+  // (le clubhouse, le drapeau et la balle, vus du chemin)
+  "golf-geants": { radius: 210, lift: 70, side: "s", rise: 0.3 },
   // (le grand virage : le refuge et ses cordes, du fond du canyon)
   "canyon-vents": {
     radius: 150,
