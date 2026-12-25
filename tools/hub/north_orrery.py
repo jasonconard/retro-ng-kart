@@ -41,8 +41,9 @@ WINDOW = (18900, 1100, 22700, 4100)
 SHORE = 20.0
 #: A trail's bench: level across that far (px), eased back over; its profile's smoothing (px)
 BENCH, BENCH_EASE, PROFILE = 17.0, 62.0, 70.0
-#: Nothing changed so near the end of the road joined (px)
-JOIN = 14.0
+#: The roads joined, as they pass there: nothing changed so near them (px), all of it past EASE
+JOINED = [[(22305, 2750)], [(20660, 3798), (20704, 3808), (20764, 3822), (20768, 3886)]]
+JOIN, JOIN_EASE = 4.0, 44.0
 #: The moor: round this point, as far as that, thinner over the last px
 MOOR, REACH, FADE = (20340, 1700), 930.0, 330.0
 STEP = 62.0
@@ -74,7 +75,6 @@ def shape(x, y, ground, keep):
 
 def bench(x, y, h, keep, lines):
     """The trails' benches cut along the slope, their profile smooth"""
-    joins = [line[-1] for line in lines[:2]]
     # (the landing's little one last: it runs straight into the first one's bed)
     for line in lines:
         fine = dense(line, 6.0)
@@ -89,8 +89,10 @@ def bench(x, y, h, keep, lines):
         d, k = cKDTree(fine).query(np.stack([x.ravel(), y.ravel()], 1), distance_upper_bound=90)
         d, k = d.reshape(x.shape), np.minimum(k, len(fine) - 1).reshape(x.shape)
         w = np.where(keep | ~np.isfinite(d), 0, 1 - _ease((d - BENCH) / BENCH_EASE))
-        for jx, jy in joins:
-            w = w * _ease((np.hypot(x - jx, y - jy) - JOIN) / 64)
+        for road in JOINED:
+            near_road = _off(dense(road, 6.0), x, y) if len(road) > 1 else \
+                np.hypot(x - road[0][0], y - road[0][1])
+            w = w * _ease((near_road - JOIN) / JOIN_EASE)
         # (the terrace stays level)
         w = w * _ease(past_terrace(x, y) / 36)
         h = h * (1 - w) + soft[k] * w
@@ -288,7 +290,8 @@ def check(info, h, attrs, props):
             worst = max(worst, abs(z - LEVEL))
     for px, py in [(G["dome"]["x"], G["dome"]["y"]), *G["stars"], G["runway"]["from"]]:
         worst = max(worst, abs(float(height_at(h, cell, px, py)) - LEVEL))
-    if worst > 0.5:
+    # (road_surfaces.py hollows the trails by a px where they leave it)
+    if worst > 1.2:
         problems.append("orrery: its terrace %.1f px off" % worst)
     solid = {types.index(k) for k in ("rock", "boulder", "deadtree", "sandstoneprop", "alpinesite",
                                       "pine", "snowpine", "log")}

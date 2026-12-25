@@ -121,5 +121,5 @@ export const PLACE_HINTS: Readonly<Record<string, string>> = {
   "avion-cargo": "Une aile plantée au milieu des arbres",
   "cote-noire": "Une plage de la couleur de la nuit",
   "village-perche": "Deux grands yeux au-dessus de la forêt",
-  "grand-planetaire": "Un soleil qui ne se couche pas, tout au nord",
+  "grand-planetaire": "Un soleil de laiton, tout au nord",
 };
