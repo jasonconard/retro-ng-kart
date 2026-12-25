@@ -3576,6 +3576,22 @@ random numbers (`SEED + 37000`).
 `check_island.py` runs its `check`: the ground against `sand_ground`, the oases, the trails dry,
 clear, gentle and joined to the network.
 
+### The Four Winds Relay (`wind_relay.py`)
+
+A stop at the island's great central crossroads (x 15,510, y 10,525), between the village's road
+and the forest's.
+
+- `relay-ground.json` (`src/app/engine/hub/relay/`): the level, the flat, the three lanes and the
+  gardens. The one source, read by the generator and by the game (`relay-layout.ts`);
+  `relay.spec.ts` compares the exported ground with it.
+- The lanes only join the roads: the crossroads' own roads keep their line and width.
+- Around it, 700 to 900 px sown unevenly: fields, hay and livestock to the west, mushrooms to
+  the north, rocks and dry bushes to the south-east. Nothing tall between the relay and the two
+  roads (`screens`), so that its signs show. Nothing solid within 12 px of a road.
+- Parked cars and vans are `homeprop` and `tourplace` props (`PARKED`).
+- Random numbers: `SEED + 39000`. The buildings and the post are drawn by the game
+  (`relay-models.ts`), not exported.
+
 ### The Lava Titan's crater (`titan_crater.py`)
 
 The volcano's boss arena (« Le Titan de lave », the notebook's « volcan » zone): a small cone

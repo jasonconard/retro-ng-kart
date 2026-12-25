@@ -72,6 +72,7 @@ from east_coast import check as check_east_coast
 from canopy_village import check as check_canopy_village
 from ixcalune import check as check_ixcalune
 from sandworm import check as check_sandworm
+from wind_relay import check as check_wind_relay
 from jungle_floor import check as check_jungle_floor
 from torii_coast import check as check_torii_coast
 from bamboo_biome import check as check_bamboo_biome
@@ -310,7 +311,7 @@ VALLEY_RADII = {"forge": 22, "crucible": 10, "lamppost": 4, "minecart": 5, "rock
 #: de la ville (city_life.py light), les luminaires des routes (road_lights.py)...); its
 #: index's slots: a
 #: texel's 2 bytes (hub-light.ts)
-GLOW_LIGHTS = 46
+GLOW_LIGHTS = 47
 GLOW_SLOTS = 256
 #: A point's biome byte: no biome (format 2)
 NO_BIOME = 255
@@ -1368,6 +1369,10 @@ def main():
     # The sleeping sand worm's basin (sandworm.py): its dunes as the game reads them, its trails
     more, sleeper_report = check_sandworm(info, h, a, props)
     report.update(sleeper_report)
+    problems += more
+    # The relay by the central crossroads (wind_relay.py): its level ground, its lanes
+    more, relay_report = check_wind_relay(info, h, a, props)
+    report.update(relay_report)
     problems += more
     more, floor_report = check_jungle_floor(info, h, a, biomes, props)
     report.update(floor_report)

@@ -5,6 +5,7 @@ import { canyonCrags } from "../canyon/canyon-layout";
 import { brumevaseCrags } from "../brumevase/brumevase-layout";
 import { toriiCrags } from "../torii/torii-layout";
 import { fairCrags } from "../fair/fair-layout";
+import { relayCrags } from "../relay/relay-layout";
 import { blackCrags } from "../eastcoast/black-layout";
 import { cargoCrags } from "../eastcoast/cargo-layout";
 import { canopyCrags } from "../canopy/canopy-layout";
@@ -52,6 +53,7 @@ const IXCALUNE = "ixcalune";
 const CARGO = "cargo";
 const BLACK = "cote-noire";
 const CANOPY = "hautebranche";
+const RELAY = "relais";
 
 /** Celles que leur lieu dessine : le vieil arbre, le sanctuaire */
 const BARE_WALLS = [...TREE_WALLS, ...SANCTUARY_WALLS];
@@ -98,6 +100,7 @@ export class KartClimb {
     this.crags.set(CARGO, cargoCrags());
     this.crags.set(BLACK, blackCrags());
     this.crags.set(CANOPY, canopyCrags());
+    this.crags.set(RELAY, relayCrags());
   }
 
   get on(): boolean {

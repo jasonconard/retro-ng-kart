@@ -8,6 +8,7 @@ import { CARGO_PRIZE } from "../eastcoast/cargo-round";
 import { CHIME_PRIZE } from "../canopy/canopy-round";
 import { GOLF_PRIZE } from "../golf/golf-round";
 import { CARAVAN_PRIZE } from "../sandworm/sandworm-run";
+import { WINDS_PRIZE } from "../relay/relay-winds";
 import { DISC_CHEST } from "../ixcalune/ixcalune-layout";
 import { CLIMB_WALLS } from "./climb-places";
 import { FROST_TREASURES } from "./frost-runs";
@@ -27,6 +28,7 @@ const TREASURES = [
   EMBER_CHEST.id,
   CARAVAN_PRIZE.id,
   CHIME_PRIZE.id,
+  WINDS_PRIZE.id,
 ];
 
 const clean = (saved: unknown): string[] =>

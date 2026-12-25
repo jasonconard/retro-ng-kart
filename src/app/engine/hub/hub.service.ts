@@ -565,6 +565,10 @@ import { IxcaluneView } from "./ixcalune/ixcalune-view";
 import { toriiNpcs } from "./torii/torii-folk";
 import { CARILLON } from "./torii/torii-layout";
 import { HubToriis } from "./torii/hub-toriis";
+import { HubRelay } from "./relay/hub-relay";
+import { relayNpcs } from "./relay/relay-folk";
+import { RELAY_GRASSLESS } from "./relay/relay-layout";
+import { WINDS_PRIZE } from "./relay/relay-winds";
 import { LONE_PLACES } from "./canyon/lone-places";
 import {
   brumevaseChestAt,
@@ -2019,6 +2023,7 @@ export class HubService implements HubDebugHost {
         this.sanctuary.blocks(racer, x, y) ||
         this.fair.blocks(racer, x, y) ||
         this.toriis.blocks(racer, x, y) ||
+        this.relay.blocks(racer, x, y) ||
         (this.ghostShip !== null &&
           shipBlocks(
             CAPITAINE_ARENA,
@@ -2725,6 +2730,7 @@ export class HubService implements HubDebugHost {
     this.sanctuary.hide();
     this.fair.hide();
     this.toriis.hide();
+    this.relay.hide();
     this.aerieView?.dispose();
     this.aerieView = null;
     this.mist?.dispose();
@@ -3080,6 +3086,7 @@ export class HubService implements HubDebugHost {
               TREE_GRASSLESS,
               ...SANCTUARY_GRASSLESS,
               ...FAIR_GRASSLESS,
+              ...RELAY_GRASSLESS,
               ...IXCALUNE_GRASSLESS,
               ...cargoGrassless(),
               ...BLACK_GRASSLESS,
@@ -3198,6 +3205,7 @@ export class HubService implements HubDebugHost {
       this.sanctuary.show(scene, farScene, far * LANDMARK_NEAR_REACH);
       this.fair.show(scene, farScene, far * LANDMARK_NEAR_REACH);
       this.toriis.show(scene, farScene, far * LANDMARK_NEAR_REACH);
+      this.relay.show(scene, farScene, far * LANDMARK_NEAR_REACH);
       if (this.ghostModels) {
         this.ghostShip = new GhostShipView(
           scene,
@@ -3458,6 +3466,7 @@ export class HubService implements HubDebugHost {
     this.nudge(player, this.sanctuary.tick(player));
     this.fairTick(player);
     this.toriis.tick(player);
+    this.relayTick(player);
     this.aloftTick(player, now);
     // Across a climbing lane's seam: moved on the map, drawn where it was
     // (into a lane only going its way: not driving past its foot)
@@ -4546,6 +4555,45 @@ export class HubService implements HubDebugHost {
       }
     },
   });
+
+  /** Le Relais des Quatre Vents (relay/) : ses souffleries, ses quatre jardins */
+  readonly relay = new HubRelay({
+    blew: (event, count) => {
+      if (event === "blown") {
+        this.playGame("lieu-champignon");
+        return;
+      }
+      this.playGame(event === "all" ? "course-victoire" : "course-porte");
+      this.notices.push({
+        kind: "hint",
+        eyebrow: this.i18n.t("hud.relay.eyebrow"),
+        name:
+          event === "all"
+            ? this.i18n.t("hud.relay.all")
+            : this.i18n.t("hud.relay.garden", { count }),
+        waiting: this.i18n.t("hud.relay.eyebrow"),
+      });
+      if (event === "all" && this.climbFinds.claim(WINDS_PRIZE.id)) {
+        this.onClimbTreasure?.(
+          this.i18n.language() === "en" ? WINDS_PRIZE.nameEn : WINDS_PRIZE.name,
+          WINDS_PRIZE.coins
+        );
+      }
+    },
+  });
+
+  /** Un vent du relais porte le kart : il le pousse et le tourne vers son jardin */
+  private relayTick(player: Racer) {
+    const push = this.relay.tick(
+      player,
+      !this.race && this.challengeMarks === null
+    );
+    if (push) {
+      this.nudge(player, push);
+      player.rotation = (player.rotation + push.turn + 360) % 360;
+      player.heading = (player.heading + push.turn + 360) % 360;
+    }
+  }
 
   /** La Foire aux Mille Ampoules (fair/) : sa roue, son manège, ses quilles */
   readonly fair = new HubFair({
@@ -6576,6 +6624,7 @@ export class HubService implements HubDebugHost {
           this.sanctuary.zoneName(this.i18n.language() === "en") ??
           (this.fair.inside ? this.i18n.t("hud.place.fair") : null) ??
           (this.toriis.inside ? this.i18n.t("hud.place.toriis") : null) ??
+          (this.relay.inside ? this.i18n.t("hud.place.relay") : null) ??
           this.zoneName(island, x, y),
         fps: Math.round(this.fps),
         compiles: watched.sync,
@@ -6908,6 +6957,7 @@ export class HubService implements HubDebugHost {
                 ...cargoNpcs(),
                 ...blackNpcs(),
                 ...canopyNpcs(),
+                ...relayNpcs(),
               ]
             : []),
         ],
@@ -7219,6 +7269,12 @@ export class HubService implements HubDebugHost {
         -this.camera.position.y
       );
       this.toriis.render(
+        Math.min(0.1, delta / 1000),
+        this.camera.position.x,
+        -this.camera.position.y,
+        this.camera.quaternion
+      );
+      this.relay.render(
         Math.min(0.1, delta / 1000),
         this.camera.position.x,
         -this.camera.position.y,
@@ -12759,6 +12815,7 @@ export class HubService implements HubDebugHost {
         sanctuaire: HubSanctuary.spots(),
         foire: HubFair.spots(),
         toriis: HubToriis.spots(),
+        relais: HubRelay.spots(),
       },
       async ({ x, y, h, way }) => {
         this.debugShrink = true;
