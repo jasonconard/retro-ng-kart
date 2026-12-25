@@ -10,6 +10,7 @@ import {
   type LocalRegion,
   WADE_SHIFT,
 } from "../island";
+import { type Decor, decorProps, toDecor } from "./decor";
 import { BARE, GRASS, LIQUID, Land, landOf, shoreOf } from "./land";
 import { PAINTS, gridAt, paintIndex } from "./paint";
 import { offShore } from "./plot-shape";
@@ -29,6 +30,9 @@ export const isPlot = (id: string) => PLOTS.some((plot) => plot.id === id);
 const SHORE_SLOPE = 0.55;
 /** Un palmier garde ses pieds sur la plage, hors de l'eau (px) */
 const PALM_DRY = 6;
+
+/** Un décor posé contre un palmier de la plage le remplace (px) */
+const PALM_CLEAR = 6;
 
 /** Les palmiers de la plage : leur direction, leur recul depuis l'eau (px) */
 const PALMS: readonly (readonly [number, number])[] = [
@@ -54,14 +58,15 @@ export function plotBase(
   return { x: (plot.rx + 0.5) * size, y: (plot.ry + 0.5) * size, h: GRASS };
 }
 
-/** Le terrain d'une île, au format d'une région */
+/** Le terrain d'une île et ses décors, au format d'une région */
 export function plotRegion(
   info: Pick<
     IslandInfo,
     "region" | "cell" | "heightUnit" | "biomes" | "propTypes"
   >,
   plot: { rx: number; ry: number },
-  land: Land = landOf(BARE)
+  land: Land = landOf(BARE),
+  decor: readonly Decor[] = []
 ): LocalRegion {
   const count = land.heights.length;
   const heights = new Int16Array(count);
@@ -92,7 +97,11 @@ export function plotRegion(
       attrs[k] |= ATTR_LAVA;
     }
   }
-  return { heights, attrs, shore, props: palms(info, plot, land) };
+  const props = [
+    ...palms(info, plot, land, decor),
+    ...decorProps(info, plotBase(info, plot), decor),
+  ];
+  return { heights, attrs, shore, props };
 }
 
 /** Un morceau du sol lit ses voisins jusqu'à cette distance (cases) */
@@ -134,11 +143,12 @@ export function changedBox(
       ];
 }
 
-/** Les palmiers, là où la plage est encore une plage */
+/** Les palmiers, là où la plage est encore une plage, sans décor dessus */
 function palms(
   info: Pick<IslandInfo, "region" | "cell" | "propTypes">,
   plot: { rx: number; ry: number },
-  land: Land
+  land: Land,
+  decor: readonly Decor[]
 ): number[][] {
   const palm = info.propTypes.indexOf("palm");
   if (palm < 0) {
@@ -150,7 +160,8 @@ function palms(
     const here = gridAt(at.x, at.y);
     return land.shore[here] > PALM_DRY &&
       land.biomes[here] === paintIndex("beach") &&
-      land.heights[here] < GRASS
+      land.heights[here] < GRASS &&
+      !decor.some((one) => toDecor(one, at.x, at.y) < PALM_CLEAR)
       ? [
           [
             palm,

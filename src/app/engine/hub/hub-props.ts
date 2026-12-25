@@ -300,7 +300,7 @@ const GLOW_CAP_EDGE = "#a8a8a8";
 const GLOW_GILL = "#ffffff";
 const GLOW_GILL_DIM = "#c4c4c4";
 /** The glowing mushrooms' colors (a prop's 6th number: its index) */
-const GLOW_TINTS = [
+export const GLOW_TINTS = [
   "#c8ff3a",
   "#39ff7a",
   "#2ee6d6",
@@ -313,7 +313,7 @@ const GLOW_TINTS = [
   "#4a86ff",
 ].map((hex) => new Color(hex));
 /** The props whose glowing parts take their instance's tint */
-const TINTED = new Set([
+export const TINTED = new Set([
   "glowgiant",
   "glowtall",
   "glowshroom",

@@ -1,4 +1,5 @@
 import { ATTR_WATER, IslandInfo, WADE_SHIFT } from "../island";
+import { newDecor } from "./decor";
 import { BARE, landOf } from "./land";
 import {
   GRASS,
@@ -16,7 +17,7 @@ const INFO = {
   cell: 16,
   heightUnit: 0.1,
   biomes: ["sea", "beach", "city", "meadow"].map((id) => ({ id })),
-  propTypes: ["pine", "palm"],
+  propTypes: ["pine", "palm", "house"],
 } as unknown as IslandInfo;
 const [PLOT] = PLOTS;
 const SIDE = 129;
@@ -91,5 +92,19 @@ describe("une île de l'archipel", () => {
       expect(d).toBeGreaterThan(8);
       expect(d).toBeLessThan(20);
     }
+  });
+
+  it("ajoute les décors après les palmiers, un palmier cède sa place", () => {
+    const land = landOf(BARE);
+    const away = newDecor("house", 100, 200, 1);
+    expect(plotRegion(INFO, PLOT, land, [away]).props).toEqual([
+      ...region.props,
+      [2, 15_460, 21_704, 135, 180, 0],
+    ]);
+    const [, x, y] = region.props[3];
+    const on = newDecor("house", x - 15_360, y - 21_504 - 20, 2);
+    const { props } = plotRegion(INFO, PLOT, land, [away, on]);
+    expect(props.slice(0, -2)).toEqual(region.props.filter((_, k) => k !== 3));
+    expect(props.slice(-2).map(([type]) => type)).toEqual([2, 2]);
   });
 });
