@@ -598,7 +598,7 @@ import { canopyDecks, canopyGrassless } from "./canopy/canopy-layout";
 import { CHIME_PRIZE } from "./canopy/canopy-round";
 import { Dam } from "./dam/dam";
 import { damNpcs } from "./dam/dam-folk";
-import { damDecks, damGrassless } from "./dam/dam-layout";
+import { DAM_SPOTS, damDecks, damGrassless } from "./dam/dam-layout";
 import { RUN_TIME, SLIDE_PRIZE, SLIDE_TOLD } from "./dam/dam-run";
 import {
   WORM_GRASSLESS,
@@ -12868,6 +12868,7 @@ export class HubService implements HubDebugHost {
         foire: HubFair.spots(),
         toriis: HubToriis.spots(),
         relais: HubRelay.spots(),
+        barrage: DAM_SPOTS,
       },
       async ({ x, y, h, way }) => {
         this.debugShrink = true;

@@ -1,6 +1,7 @@
 import type { Racer } from "../../models/racer";
 import { beside, nearest, smooth } from "../canopy/canopy-layout";
 import type { IslandDeck } from "../hub-platforms";
+import type { WildSpot } from "../oldtree/wild-places";
 import ground from "./dam-ground.json";
 
 /**
@@ -380,3 +381,10 @@ export function damGrassless(): [number, number, number, number][] {
 /** Autour du barrage : son nom à l'écran */
 export const inDam = (x: number, y: number, h: number) =>
   h < 400 && ((x - CX) / 560) ** 2 + ((y - CY - 60) / 540) ** 2 < 1;
+
+/** Où poser le kart d'essai (hubDebug.lieu("barrage", …)) */
+export const DAM_SPOTS: Record<string, WildSpot> = {
+  entree: { x: CX - 510, y: CY + 160, h: LOW, way: 110 },
+  glissade: { x: CX, y: CY - 10, h: TOP, way: 80 },
+  hutte: { x: CX - 392, y: CY - 330, h: LOW, way: 150 },
+};

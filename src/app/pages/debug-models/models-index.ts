@@ -42,19 +42,19 @@ export const ISLAND_BIOMES: readonly (readonly [
   ["tundra", "Toundra", [167, 156, 116]],
   ["basalt", "Côte de basalte", [105, 118, 97]],
   ["sandstone", "Piliers de grès", [126, 169, 84]],
-  ["blacksand", "Sable noir", [62, 58, 60]],
+  ["blacksand", "Sable noir", [73, 69, 71]],
 ];
 
 export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
   pine: {
-    count: 1451,
+    count: 1491,
     biomes: ["taiga", "forest", "sakura"],
     hues: [0],
     tools: [
       "tools/hub/highlands_west.py",
       "tools/hub/woodland.py",
+      "tools/hub/canopy_village.py",
       "tools/hub/island1_map.py",
-      "tools/hub/alpine_north.py",
     ],
   },
   snowpine: {
@@ -69,18 +69,18 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   oak: {
-    count: 1499,
+    count: 1532,
     biomes: ["forest", "meadow", "city"],
     hues: [0],
     tools: [
       "tools/hub/giants_golf.py",
+      "tools/hub/wind_relay.py",
       "tools/hub/city_life.py",
-      "tools/hub/island1_map.py",
-      "tools/hub/prairie_fair.py",
+      "tools/hub/canopy_village.py",
     ],
   },
   birch: {
-    count: 1270,
+    count: 1291,
     biomes: ["city", "forest", "meadow"],
     hues: [0],
     tools: [
@@ -91,30 +91,30 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   palm: {
-    count: 769,
-    biomes: ["jungle", "beach", "desert"],
+    count: 782,
+    biomes: ["jungle", "beach", "meadow"],
     hues: [0],
     tools: [
       "tools/hub/basalt_biome.py",
       "tools/volcano_jungle_map.py",
+      "tools/hub/east_coast.py",
       "tools/hub/island1_map.py",
-      "tools/circuit_specs.py",
     ],
   },
   jungletree: {
-    count: 3470,
+    count: 3399,
     biomes: ["jungle", "basalt", "desert"],
     hues: [0],
     tools: [
       "tools/hub/basalt_biome.py",
+      "tools/hub/east_coast.py",
       "tools/hub/wildlife.py",
       "tools/hub/island1_map.py",
-      "tools/hub/ixcalune.py",
     ],
   },
   sakura: {
-    count: 990,
-    biomes: ["sakura", "bamboo", "rock"],
+    count: 1054,
+    biomes: ["sakura", "taiga", "bamboo"],
     hues: [0],
     tools: [
       "tools/hub/highlands_west.py",
@@ -124,20 +124,20 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   cactus: {
-    count: 229,
-    biomes: ["desert", "redcanyon"],
+    count: 310,
+    biomes: ["desert", "redcanyon", "forest"],
     hues: [0],
     tools: [
       "tools/hub/open_lands.py",
       "tools/crater_arena_map.py",
+      "tools/hub/sandworm.py",
       "tools/hub/circuits.py",
-      "tools/hub/gorge_places.py",
     ],
   },
   deadtree: {
-    count: 343,
-    biomes: ["swamp", "redcanyon", "volcano"],
-    hues: [0],
+    count: 372,
+    biomes: ["swamp", "redcanyon", "desert"],
+    hues: [0, 1],
     tools: [
       "tools/hub/island1_map.py",
       "tools/hub/wind_canyon.py",
@@ -146,9 +146,9 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   bush: {
-    count: 3761,
+    count: 4047,
     biomes: ["jungle", "forest", "meadow"],
-    hues: [0],
+    hues: [0, 1],
     tools: [
       "tools/hub/island1_map.py",
       "tools/hub/giants_golf.py",
@@ -157,8 +157,8 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   rock: {
-    count: 2290,
-    biomes: ["rock", "redcanyon", "meadow"],
+    count: 2423,
+    biomes: ["rock", "redcanyon", "desert"],
     hues: [0, 1, 2, 3, 4, 5, 6, 7],
     tools: [
       "tools/hub/island1_map.py",
@@ -168,7 +168,7 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   boulder: {
-    count: 914,
+    count: 938,
     biomes: ["rock", "snow", "volcano"],
     hues: [0, 1, 2, 3, 4, 5, 6],
     tools: [
@@ -190,14 +190,14 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   mushroom: {
-    count: 518,
-    biomes: ["forest"],
-    hues: [0],
+    count: 823,
+    biomes: ["forest", "meadow", "sakura"],
+    hues: [0, 1, 2, 3, 4, 5, 6],
     tools: [
       "tools/hub/island1_map.py",
+      "tools/hub/canopy_village.py",
+      "tools/hub/beaver_dam.py",
       "tools/hub/biome_fauna.py",
-      "tools/circuit_specs.py",
-      "tools/hub/banks.py",
     ],
   },
   lamppost: {
@@ -300,7 +300,7 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   cottage: {
-    count: 24,
+    count: 23,
     biomes: ["meadow", "swamp", "beach"],
     hues: [0],
     tools: [
@@ -355,7 +355,7 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     landmarks: 11,
   },
   grass: {
-    count: 2709,
+    count: 2706,
     biomes: ["rock", "sandstone", "meadow"],
     hues: [0],
     tools: [
@@ -366,14 +366,14 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   flowers: {
-    count: 5369,
-    biomes: ["meadow", "sakura", "sandstone"],
+    count: 6057,
+    biomes: ["meadow", "sakura", "forest"],
     hues: [0],
     tools: [
       "tools/hub/open_lands.py",
       "tools/hub/island1_map.py",
       "tools/hub/sandstone_biome.py",
-      "tools/hub/mars_base.py",
+      "tools/hub/east_coast.py",
     ],
   },
   basalt: {
@@ -415,14 +415,14 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     biomes: ["jungle"],
     hues: [0],
     tools: [
+      "tools/hub/beaver_dam.py",
       "tools/volcano_jungle_map.py",
       "tools/hub/circuits.py",
       "tools/hub/house_paths.py",
-      "tools/hub/island1_map.py",
     ],
   },
   torch: {
-    count: 106,
+    count: 104,
     biomes: ["sakura", "jungle", "desert"],
     hues: [0],
     tools: [
@@ -433,7 +433,7 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   fence: {
-    count: 846,
+    count: 996,
     biomes: ["meadow", "forest", "volcano"],
     hues: [0],
     tools: [
@@ -456,25 +456,25 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     landmarks: 1,
   },
   fern: {
-    count: 5700,
-    biomes: ["jungle", "bamboo", "sandstone"],
+    count: 6656,
+    biomes: ["jungle", "forest", "bamboo"],
     hues: [0],
     tools: [
+      "tools/hub/canopy_village.py",
       "tools/hub/bamboo_biome.py",
       "tools/hub/jungle_floor.py",
       "tools/hub/ground_details.py",
-      "tools/hub/sandstone_biome.py",
     ],
   },
   bamboo: {
-    count: 1203,
-    biomes: ["bamboo", "jungle", "volcano"],
+    count: 1194,
+    biomes: ["bamboo", "jungle", "sakura"],
     hues: [0],
     tools: [
       "tools/hub/bamboo_biome.py",
       "tools/hub/island1_map.py",
       "tools/hub/bamboo_grove.py",
-      "tools/volcano_jungle_map.py",
+      "tools/hub/east_coast.py",
     ],
   },
   tiki: {
@@ -489,34 +489,43 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   ruincolumn: {
-    count: 40,
+    count: 44,
     biomes: ["desert", "redcanyon"],
     hues: [0],
-    tools: ["tools/hub/island1_map.py", "tools/hub/platforms.py"],
+    tools: [
+      "tools/hub/sandworm.py",
+      "tools/hub/island1_map.py",
+      "tools/hub/platforms.py",
+    ],
   },
   ruinbroken: {
-    count: 20,
-    biomes: ["desert", "redcanyon"],
-    hues: [0],
-    tools: ["tools/hub/island1_map.py", "tools/hub/platforms.py"],
-  },
-  ruinfallen: {
-    count: 31,
+    count: 23,
     biomes: ["desert", "redcanyon"],
     hues: [0],
     tools: [
       "tools/hub/island1_map.py",
+      "tools/hub/sandworm.py",
+      "tools/hub/platforms.py",
+    ],
+  },
+  ruinfallen: {
+    count: 32,
+    biomes: ["desert", "redcanyon"],
+    hues: [0],
+    tools: [
+      "tools/hub/island1_map.py",
+      "tools/hub/sandworm.py",
       "tools/hub/footings.py",
       "tools/hub/platforms.py",
-      "tools/hub/trails.py",
     ],
   },
   ruinwall: {
-    count: 32,
+    count: 35,
     biomes: ["desert", "crystalwaste"],
     hues: [0],
     tools: [
       "tools/hub/island1_map.py",
+      "tools/hub/sandworm.py",
       "tools/hub/footings.py",
       "tools/hub/trails.py",
     ],
@@ -525,7 +534,7 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     count: 4,
     biomes: ["desert"],
     hues: [0],
-    tools: ["tools/hub/island1_map.py"],
+    tools: ["tools/hub/island1_map.py", "tools/hub/sandworm.py"],
   },
   ruinlintel: {
     count: 2,
@@ -543,6 +552,7 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     hues: [0],
     tools: [
       "tools/hub/island1_map.py",
+      "tools/hub/sandworm.py",
       "tools/hub/place_names.py",
       "tools/hub/trails.py",
     ],
@@ -559,10 +569,14 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   ruinblock: {
-    count: 11,
+    count: 13,
     biomes: ["desert", "redcanyon"],
     hues: [0],
-    tools: ["tools/hub/island1_map.py", "tools/hub/platforms.py"],
+    tools: [
+      "tools/hub/island1_map.py",
+      "tools/hub/sandworm.py",
+      "tools/hub/platforms.py",
+    ],
   },
   glowgiant: {
     count: 140,
@@ -572,23 +586,23 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
       "tools/hub/island1_map.py",
       "tools/hub/tundra_biome.py",
       "tools/hub/mushroom_forest.py",
-      "tools/hub/basalt_biome.py",
+      "tools/hub/wind_relay.py",
     ],
   },
   glowtall: {
-    count: 308,
-    biomes: ["mushroom"],
+    count: 311,
+    biomes: ["mushroom", "forest", "meadow"],
     hues: [0, 1, 2, 3, 4, 5, 6],
     tools: [
       "tools/hub/island1_map.py",
       "tools/hub/tundra_biome.py",
+      "tools/hub/wind_relay.py",
       "tools/hub/mushroom_forest.py",
-      "tools/hub/basalt_biome.py",
     ],
   },
   glowshroom: {
-    count: 1043,
-    biomes: ["mushroom", "swamp", "jungle"],
+    count: 1085,
+    biomes: ["mushroom", "swamp", "forest"],
     hues: [0, 1, 2, 3, 4, 5, 6],
     tools: [
       "tools/hub/island1_map.py",
@@ -598,18 +612,18 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   glowcluster: {
-    count: 1282,
-    biomes: ["mushroom", "swamp", "taiga"],
+    count: 1309,
+    biomes: ["mushroom", "swamp", "forest"],
     hues: [0, 1, 2, 3, 4, 5, 6],
     tools: [
       "tools/hub/island1_map.py",
       "tools/hub/mushroom_forest.py",
       "tools/hub/tundra_biome.py",
-      "tools/hub/basalt_biome.py",
+      "tools/hub/wind_relay.py",
     ],
   },
   pebbles: {
-    count: 3338,
+    count: 3750,
     biomes: ["rock", "swamp", "desert"],
     hues: [0, 1, 2, 3, 4, 5],
     tools: [
@@ -620,36 +634,36 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   deadwood: {
-    count: 1449,
+    count: 1532,
     biomes: ["forest", "taiga", "swamp"],
     hues: [0, 1, 2, 3],
     tools: [
       "tools/hub/ground_details.py",
+      "tools/hub/east_coast.py",
       "tools/hub/alpine_north.py",
       "tools/hub/basalt_biome.py",
-      "tools/hub/highlands_west.py",
     ],
   },
   log: {
-    count: 312,
+    count: 346,
     biomes: ["forest", "jungle", "taiga"],
     hues: [0, 1],
     tools: [
       "tools/hub/alpine_north.py",
       "tools/hub/ground_details.py",
+      "tools/hub/canopy_village.py",
       "tools/hub/highlands_west.py",
-      "tools/hub/brumevase.py",
     ],
   },
   bones: {
-    count: 88,
+    count: 104,
     biomes: ["desert", "tundra", "redcanyon"],
     hues: [0, 1],
     tools: [
       "tools/hub/tundra_biome.py",
       "tools/hub/ground_details.py",
+      "tools/hub/sandworm.py",
       "tools/hub/alpine_north.py",
-      "tools/hub/mars_base.py",
     ],
   },
   waterfall: {
@@ -757,19 +771,19 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   haystack: {
-    count: 93,
-    biomes: ["meadow"],
+    count: 103,
+    biomes: ["meadow", "forest"],
     hues: [0],
     tools: [
       "tools/hub/prairie_fair.py",
       "tools/hub/giants_golf.py",
       "tools/hub/harvest_field.py",
-      "tools/hub/farms.py",
+      "tools/hub/canopy_village.py",
     ],
   },
   livestock: {
-    count: 91,
-    biomes: ["meadow", "rock"],
+    count: 105,
+    biomes: ["meadow", "rock", "forest"],
     hues: [0, 1, 2, 3],
     tools: [
       "tools/hub/prairie_fair.py",
@@ -779,8 +793,8 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   croprow: {
-    count: 1903,
-    biomes: ["meadow", "gorge", "forest"],
+    count: 2148,
+    biomes: ["meadow", "forest", "gorge"],
     hues: [0, 1, 2, 3],
     tools: [
       "tools/hub/farms.py",
@@ -802,14 +816,14 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     landmarks: 5,
   },
   fishhut: {
-    count: 38,
-    biomes: ["beach", "swamp", "taiga"],
+    count: 40,
+    biomes: ["beach", "swamp", "blacksand"],
     hues: [0],
     tools: [
       "tools/hub/coast_sites.py",
       "tools/hub/basalt_biome.py",
       "tools/hub/brumevase.py",
-      "tools/hub/footings.py",
+      "tools/hub/east_coast.py",
     ],
   },
   pier: {
@@ -881,25 +895,25 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   birds: {
-    count: 116,
-    biomes: ["jungle", "forest", "sakura"],
+    count: 136,
+    biomes: ["forest", "jungle", "taiga"],
     hues: [0, 1, 2],
     tools: [
       "tools/hub/basalt_biome.py",
       "tools/hub/check_island.py",
+      "tools/hub/east_coast.py",
       "tools/hub/fauna.py",
-      "tools/hub/alpine_north.py",
     ],
   },
   butterflies: {
-    count: 228,
-    biomes: ["meadow", "sakura", "bamboo"],
+    count: 282,
+    biomes: ["meadow", "sakura", "forest"],
     hues: [0, 1, 2, 3, 4],
     tools: [
+      "tools/hub/east_coast.py",
+      "tools/hub/wind_relay.py",
       "tools/hub/open_lands.py",
       "tools/hub/prairie_fair.py",
-      "tools/hub/alpine_north.py",
-      "tools/hub/basalt_biome.py",
     ],
   },
   fish: {
@@ -914,8 +928,8 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   crabs: {
-    count: 24,
-    biomes: ["beach"],
+    count: 33,
+    biomes: ["beach", "blacksand"],
     hues: [0, 1, 2],
     tools: [
       "tools/hub/basalt_biome.py",
@@ -925,8 +939,8 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   crate: {
-    count: 55,
-    biomes: ["rock", "desert", "city"],
+    count: 61,
+    biomes: ["rock", "jungle", "desert"],
     hues: [0],
     tools: [
       "tools/hub/mars_base.py",
@@ -936,7 +950,7 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   barrel: {
-    count: 72,
+    count: 79,
     biomes: ["city", "rock", "desert"],
     hues: [0],
     tools: [
@@ -1170,19 +1184,19 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   reeds: {
-    count: 1087,
+    count: 1350,
     biomes: ["meadow", "jungle", "sakura"],
     hues: [0, 1, 2],
     tools: [
       "tools/hub/carp_falls.py",
       "tools/hub/basalt_biome.py",
+      "tools/hub/beaver_dam.py",
       "tools/hub/brumevase.py",
-      "tools/hub/gorge_places.py",
     ],
   },
   lilypads: {
-    count: 276,
-    biomes: ["meadow", "jungle", "sakura"],
+    count: 304,
+    biomes: ["meadow", "jungle", "forest"],
     hues: [0, 1, 2],
     tools: [
       "tools/hub/bamboo_biome.py",
@@ -1280,14 +1294,14 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   woodland: {
-    count: 826,
+    count: 801,
     biomes: ["forest", "taiga", "meadow"],
     hues: [1, 2, 4, 8, 16],
     tools: [
       "tools/hub/basalt_biome.py",
+      "tools/hub/canopy_village.py",
       "tools/hub/giants_golf.py",
       "tools/hub/tundra_biome.py",
-      "tools/hub/alpine_north.py",
     ],
   },
   mist: {
@@ -1473,8 +1487,8 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   tourplace: {
-    count: 29,
-    biomes: ["city"],
+    count: 30,
+    biomes: ["city", "meadow"],
     hues: [1, 2, 4, 8, 16],
     tools: [
       "tools/hub/city_life.py",
@@ -1833,30 +1847,30 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   squirrel: {
-    count: 79,
+    count: 106,
     biomes: ["forest", "meadow"],
     hues: [0, 1, 2],
     tools: [
+      "tools/hub/beaver_dam.py",
+      "tools/hub/canopy_village.py",
       "tools/hub/alpine_north.py",
       "tools/hub/biome_fauna.py",
-      "tools/hub/highlands_west.py",
-      "tools/hub/open_lands.py",
     ],
   },
   monkey: {
-    count: 38,
+    count: 39,
     biomes: ["jungle"],
     hues: [0, 1, 2],
     tools: [
       "tools/hub/basalt_biome.py",
       "tools/hub/biome_fauna.py",
+      "tools/hub/east_coast.py",
       "tools/hub/bamboo_biome.py",
-      "tools/hub/bamboo_grove.py",
     ],
   },
   crocodile: {
-    count: 22,
-    biomes: ["swamp", "jungle"],
+    count: 23,
+    biomes: ["swamp", "jungle", "beach"],
     hues: [0, 1],
     tools: [
       "tools/hub/basalt_biome.py",
@@ -1866,7 +1880,7 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   scorpion: {
-    count: 79,
+    count: 84,
     biomes: ["desert", "redcanyon", "wasteland"],
     hues: [0, 1, 2],
     tools: [
@@ -1888,31 +1902,31 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   fox: {
-    count: 31,
+    count: 41,
     biomes: ["meadow", "sakura", "forest"],
     hues: [0],
     tools: [
       "tools/hub/highlands_west.py",
       "tools/hub/open_lands.py",
       "tools/hub/alpine_north.py",
-      "tools/hub/bamboo_biome.py",
+      "tools/hub/sandworm.py",
     ],
   },
   owl: {
-    count: 73,
-    biomes: ["taiga", "forest", "snow"],
+    count: 90,
+    biomes: ["forest", "taiga", "snow"],
     hues: [0, 1, 2],
     tools: [
       "tools/hub/highlands_west.py",
       "tools/hub/alpine_north.py",
+      "tools/hub/beaver_dam.py",
       "tools/hub/biome_fauna.py",
-      "tools/hub/tundra_biome.py",
     ],
   },
   frog: {
-    count: 81,
-    biomes: ["jungle", "meadow", "sakura"],
-    hues: [0, 1],
+    count: 96,
+    biomes: ["jungle", "meadow", "forest"],
+    hues: [0, 1, 2],
     tools: [
       "tools/hub/basalt_biome.py",
       "tools/hub/highlands_west.py",
@@ -1921,36 +1935,36 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   flamingo: {
-    count: 34,
+    count: 40,
     biomes: ["swamp", "meadow", "jungle"],
     hues: [0, 1],
     tools: [
+      "tools/hub/sandworm.py",
       "tools/hub/open_lands.py",
       "tools/hub/wildlife.py",
       "tools/hub/bamboo_biome.py",
-      "tools/hub/bamboo_grove.py",
     ],
   },
   turtle: {
-    count: 23,
-    biomes: ["beach"],
+    count: 24,
+    biomes: ["beach", "blacksand", "meadow"],
     hues: [0, 1],
     tools: [
       "tools/hub/basalt_biome.py",
+      "tools/hub/sandworm.py",
       "tools/hub/bamboo_biome.py",
       "tools/hub/bamboo_grove.py",
-      "tools/hub/biome_fauna.py",
     ],
   },
   lizard: {
-    count: 63,
-    biomes: ["redcanyon", "desert", "volcano"],
+    count: 82,
+    biomes: ["desert", "redcanyon", "volcano"],
     hues: [0, 1, 2],
     tools: [
       "tools/hub/open_lands.py",
       "tools/hub/basalt_biome.py",
-      "tools/hub/bamboo_biome.py",
-      "tools/hub/bamboo_grove.py",
+      "tools/hub/sandworm.py",
+      "tools/hub/wind_relay.py",
     ],
   },
   ibex: {
@@ -1965,8 +1979,8 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   hare: {
-    count: 41,
-    biomes: ["snow", "rock", "taiga"],
+    count: 52,
+    biomes: ["snow", "rock", "sakura"],
     hues: [0],
     tools: [
       "tools/hub/alpine_north.py",
@@ -1976,14 +1990,14 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   parrot: {
-    count: 29,
+    count: 30,
     biomes: ["jungle"],
     hues: [0, 1, 2],
     tools: [
+      "tools/hub/east_coast.py",
       "tools/hub/basalt_biome.py",
       "tools/hub/biome_fauna.py",
       "tools/hub/bamboo_biome.py",
-      "tools/hub/bamboo_grove.py",
     ],
   },
   bat: {
@@ -2012,7 +2026,11 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     count: 1,
     biomes: ["desert"],
     hues: [0],
-    tools: ["tools/hub/platforms.py", "tools/hub/island1_map.py"],
+    tools: [
+      "tools/hub/platforms.py",
+      "tools/hub/island1_map.py",
+      "tools/hub/sandworm.py",
+    ],
   },
   plungefall: {
     count: 15,
@@ -2139,7 +2157,7 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   jerboa: {
-    count: 39,
+    count: 53,
     biomes: ["desert", "redcanyon", "wasteland"],
     hues: [0, 1],
     tools: [
@@ -2234,7 +2252,7 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   potager: {
-    count: 109,
+    count: 112,
     biomes: ["meadow", "forest", "swamp"],
     hues: [1, 2, 4],
     tools: [
@@ -2256,8 +2274,8 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   salamander: {
-    count: 12,
-    biomes: ["forgevalley"],
+    count: 17,
+    biomes: ["forgevalley", "blacksand"],
     hues: [0, 1],
     tools: [
       "tools/hub/biome_fauna.py",
@@ -2399,14 +2417,14 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   crane: {
-    count: 5,
-    biomes: ["bamboo"],
+    count: 14,
+    biomes: ["sakura", "bamboo"],
     hues: [0],
     tools: [
       "tools/hub/bamboo_biome.py",
       "tools/hub/basalt_biome.py",
       "tools/hub/island1_map.py",
-      "tools/hub/tundra_biome.py",
+      "tools/hub/torii_coast.py",
     ],
   },
   tundraprop: {
@@ -2440,27 +2458,35 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   basaltprop: {
-    count: 1210,
-    biomes: ["basalt", "jungle", "volcano"],
+    count: 1394,
+    biomes: ["basalt", "jungle", "blacksand"],
     hues: [1, 2, 4, 8, 16, 32],
     tools: [
       "tools/hub/basalt_biome.py",
+      "tools/hub/east_coast.py",
       "tools/hub/kraken_cove.py",
       "tools/hub/titan_crater.py",
-      "tools/hub/check_island.py",
     ],
   },
   puffin: {
-    count: 13,
-    biomes: ["basalt"],
+    count: 20,
+    biomes: ["basalt", "blacksand"],
     hues: [0],
-    tools: ["tools/hub/basalt_biome.py", "tools/hub/island1_map.py"],
+    tools: [
+      "tools/hub/basalt_biome.py",
+      "tools/hub/east_coast.py",
+      "tools/hub/island1_map.py",
+    ],
   },
   seal: {
     count: 5,
     biomes: ["basalt"],
     hues: [0, 1],
-    tools: ["tools/hub/basalt_biome.py", "tools/hub/island1_map.py"],
+    tools: [
+      "tools/hub/basalt_biome.py",
+      "tools/hub/east_coast.py",
+      "tools/hub/island1_map.py",
+    ],
   },
   sandstoneprop: {
     count: 1315,
@@ -2583,11 +2609,12 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     tools: ["tools/hub/city_life.py", "tools/hub/island1_map.py"],
   },
   homeprop: {
-    count: 1415,
-    biomes: ["city"],
+    count: 1423,
+    biomes: ["city", "meadow"],
     hues: [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096],
     tools: [
       "tools/hub/city_life.py",
+      "tools/hub/wind_relay.py",
       "tools/hub/check_traffic.py",
       "tools/hub/island1_map.py",
     ],
@@ -2599,14 +2626,14 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     tools: ["tools/hub/city_life.py", "tools/hub/island1_map.py"],
   },
   roadlight: {
-    count: 1223,
+    count: 1314,
     biomes: ["desert", "meadow", "jungle"],
     hues: [1, 2, 4, 8, 16],
     tools: [
+      "tools/hub/beaver_dam.py",
       "tools/hub/check_island.py",
       "tools/hub/giants_golf.py",
       "tools/hub/island1_map.py",
-      "tools/hub/road_lights.py",
     ],
   },
   raceedge: {
@@ -2642,13 +2669,20 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   undergrowth: {
-    count: 3552,
+    count: 3515,
     biomes: ["jungle"],
     hues: [1, 2, 4, 8],
     tools: [
       "tools/hub/ixcalune.py",
+      "tools/hub/east_coast.py",
       "tools/hub/island1_map.py",
       "tools/hub/jungle_floor.py",
     ],
+  },
+  beaverwood: {
+    count: 133,
+    biomes: ["forest", "sakura", "meadow"],
+    hues: [1, 2, 4, 8],
+    tools: ["tools/hub/beaver_dam.py", "tools/hub/island1_map.py"],
   },
 };
