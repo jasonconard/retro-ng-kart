@@ -741,6 +741,7 @@ export class HubPageComponent implements OnDestroy {
         const times = result.lapTimes;
         const coins = raceCoins(result.position);
         this.challenges.earn(coins);
+        this.shop.raceDone(hud?.id ?? "", result.position);
         this.raceScores.set({
           course: hud?.name ?? "",
           laps: hud?.laps ?? times.length,
@@ -777,9 +778,14 @@ export class HubPageComponent implements OnDestroy {
     effect(() => this.steles.blocked.set(!!this.challenges.run()));
     // (a touch screen: one small card at a time)
     this.notices.compact.set(this.isTouchScreen);
-    // The notifications' pile: paused under the pause and a challenge's result
+    // The notifications' pile: paused under the pause, a challenge's result and a
+    // race's scores (a vehicle won by its place: told once they are closed)
     effect(() =>
-      this.notices.setPaused(this.pauseOpen() || !!this.challenges.result())
+      this.notices.setPaused(
+        this.pauseOpen() ||
+          !!this.challenges.result() ||
+          !!this.hub.raceResult()
+      )
     );
     // The pause menu: the menus' music under it (Lap of Leisure)
     effect(() => this.menuMusic.pauseMenu(this.pauseOpen()));

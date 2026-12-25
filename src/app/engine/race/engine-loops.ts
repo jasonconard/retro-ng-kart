@@ -29,7 +29,10 @@ export interface EngineTune {
 const KART_TUNE: EngineTune = { loop: "kart", rate: 1, volume: 1 };
 /**
  * The vehicles without a loop of their own: an existing one, higher or lower. The
- * single-seater's howl high (the carrot's), the coupé a deep kart, the tractor's slow heavy beat (the drakkar's), the carp a soft hum
+ * single-seater's howl high (the carrot's), the coupé a deep kart, the tractor's slow
+ * heavy beat (the drakkar's), the carp a soft hum, the rover a lower, quieter one (its
+ * electric motors), the sleigh the drakkar's beat, light and quick, the small sports car
+ * a kart revving high
  */
 export const ENGINE_TUNES: Readonly<Record<string, EngineTune>> = {
   kart: KART_TUNE,
@@ -40,6 +43,9 @@ export const ENGINE_TUNES: Readonly<Record<string, EngineTune>> = {
   "moto-neon": { loop: "moto", rate: 1, volume: 1.1 },
   tracteur: { loop: "drakkar", rate: 0.7, volume: 1 },
   carpe: { loop: "carotte", rate: 0.82, volume: 0.8 },
+  rover: { loop: "carotte", rate: 0.66, volume: 0.75 },
+  traineau: { loop: "drakkar", rate: 1.12, volume: 0.7 },
+  tsubame: { loop: "kart", rate: 1.12, volume: 1 },
 };
 
 /** A vehicle's tune (the 3D look's vehicle model); the kart's when unknown */

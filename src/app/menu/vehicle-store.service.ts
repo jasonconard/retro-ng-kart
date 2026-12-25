@@ -10,8 +10,20 @@ function clean(saved: unknown): string[] {
     : [];
 }
 
+/** Ce véhicule gagné dans ce navigateur (les adversaires : engine/race/ai-vehicles.ts) */
+export function vehicleWon(id: string): boolean {
+  try {
+    const saved: unknown = JSON.parse(
+      localStorage.getItem(VEHICLES_STORAGE_KEY) ?? "[]"
+    );
+    return Array.isArray(saved) && saved.includes(id);
+  } catch {
+    return false;
+  }
+}
+
 /**
- * Les véhicules gagnés pour de bon (achetés à la boutique, ou donnés : `grant`), gardés
+ * Les véhicules gagnés pour de bon (achetés à la boutique, gagnés par un exploit), gardés
  * dans le navigateur. Ceux d'un boss s'ouvrent aussi tout seuls quand il est battu
  * (leur `unlockKey` « boss:<id> » : ProgressService.isUnlocked).
  */

@@ -84,6 +84,8 @@ h3 {
   border-radius: 8px;
   background: #0b1826;
   cursor: pointer;
+  // (the foot sticks over the list's end: the chosen line scrolled clear of it)
+  scroll-margin-bottom: 84px;
 
   &.on {
     border-color: $rr-cyan;

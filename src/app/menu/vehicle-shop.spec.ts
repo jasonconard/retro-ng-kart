@@ -3,13 +3,18 @@ import { ChallengeService } from "../engine/hub/challenges/challenge.service";
 import { AudioService } from "../engine/services/audio.service";
 import { ENGINE_TUNES } from "../engine/race/engine-loops";
 import { DriverStats } from "../engine/models/driverStats";
+import { HubService } from "../engine/hub/hub.service";
+import { NoticeService } from "../engine/hub/notices/notice.service";
+import { CHALLENGES } from "../engine/hub/challenges/challenge-catalog";
+import { node } from "../engine/ai/testing/circuit-files";
 import { VEHICLES } from "./catalog";
+import { PARTS_EN } from "./catalog-en";
 import {
   MenuStateService,
   kart3dLookOf,
   lookStats,
 } from "./menu-state.service";
-import { offerOf, shopParts } from "./vehicle-shop";
+import { offerOf, shopParts, wonByMedals, wonByRace } from "./vehicle-shop";
 import { VehicleShopService } from "./vehicle-shop.service";
 import {
   VEHICLES_STORAGE_KEY,
@@ -40,8 +45,31 @@ describe("les véhicules du catalogue", () => {
     for (const vehicle of VEHICLES) {
       expect(ENGINE_TUNES[vehicle.id], vehicle.id).toBeTruthy();
       expect(!!vehicle.unlock, vehicle.id).toBe(
-        vehicle.price !== undefined || !!vehicle.boss
+        vehicle.price !== undefined || !!vehicle.boss || !!vehicle.feat
       );
+      expect(PARTS_EN[vehicle.id]?.name, vehicle.id).toBeTruthy();
+    }
+  });
+
+  it("un exploit : une vraie course de l'île, un vrai défi, dits dans les deux langues", async () => {
+    const { fs } = await node();
+    const island = JSON.parse(
+      fs.readFileSync("src/assets/hub/island1/island.json", "utf8")
+    ) as { sites: { id: string; kind: string }[] };
+    const feats = VEHICLES.flatMap(({ feat }) => (feat ? [feat] : []));
+    expect(feats).toHaveLength(2);
+    for (const { race, challenge, goal, goalEn, way, wayEn } of feats) {
+      expect(!!race).toBe(!challenge);
+      if (race) {
+        const site = island.sites.find((one) => one.id === race.id);
+        expect(site?.kind, race.id).toBe("race");
+      }
+      if (challenge) {
+        expect(CHALLENGES.map((one) => one.id)).toContain(challenge.id);
+      }
+      for (const text of [goal, goalEn, way, wayEn]) {
+        expect(text).toBeTruthy();
+      }
     }
   });
 });
@@ -56,16 +84,48 @@ describe("offerOf", () => {
       missing: 1,
     });
     expect(offerOf(part("tracteur"), true, 99_999).state).toBe("boss");
+    expect(offerOf(part("rover"), true, 99_999).state).toBe("feat");
+    expect(offerOf(part("rover"), false, 0).state).toBe("owned");
   });
 
-  it("en vente d'abord, du moins cher au plus cher, puis les boss", () => {
+  it("en vente d'abord, du moins cher au plus cher, puis les boss, puis les exploits", () => {
     expect(shopParts(VEHICLES).map((p) => p.id)).toEqual([
       "kaminari",
+      "tsubame",
       "monoplace",
       "moto-neon",
       "tracteur",
       "carpe",
+      "rover",
+      "traineau",
     ]);
+  });
+});
+
+describe("les exploits", () => {
+  const ids = (list: { id: string }[]) => list.map((one) => one.id);
+
+  it("le rover : un podium à la Station orbitale, pas la quatrième place ni ailleurs", () => {
+    for (const place of [1, 2, 3]) {
+      expect(ids(wonByRace(VEHICLES, "orbital-station", place))).toEqual([
+        "rover",
+      ]);
+    }
+    expect(wonByRace(VEHICLES, "orbital-station", 4)).toEqual([]);
+    expect(wonByRace(VEHICLES, "orbital-station", 0)).toEqual([]);
+    expect(wonByRace(VEHICLES, "alien-ship", 1)).toEqual([]);
+    expect(wonByRace(VEHICLES, "", 1)).toEqual([]);
+  });
+
+  it("le traîneau : l'argent ou l'or à l'avalanche, pas le bronze", () => {
+    expect(wonByMedals(VEHICLES, {})).toEqual([]);
+    expect(wonByMedals(VEHICLES, { "escape-toundra": 1 })).toEqual([]);
+    expect(wonByMedals(VEHICLES, { "escape-volcan": 3 })).toEqual([]);
+    for (const medal of [2, 3]) {
+      expect(ids(wonByMedals(VEHICLES, { "escape-toundra": medal }))).toEqual([
+        "traineau",
+      ]);
+    }
   });
 });
 
@@ -79,6 +139,7 @@ describe("VehicleShopService", () => {
       coins: TestBed.inject(ChallengeService),
       state: TestBed.inject(MenuStateService),
       store: TestBed.inject(VehicleStoreService),
+      notices: TestBed.inject(NoticeService),
     };
   }
   beforeEach(() => localStorage.clear());
@@ -98,6 +159,45 @@ describe("VehicleShopService", () => {
     expect(shop.buy("tracteur")).toBe(false);
     expect(shop.buy("zeppelin")).toBe(false);
     expect(shop.coins()).toBe(2000);
+  });
+
+  it("un podium à la Station orbitale donne le rover, annoncé une seule fois", () => {
+    const { shop, state, notices } = create();
+    const told = vi.spyOn(notices, "push");
+    shop.raceDone("orbital-station", 4);
+    expect(state.isLocked(part("rover"))).toBe(true);
+    shop.raceDone("orbital-station", 3);
+    shop.raceDone("orbital-station", 1);
+    // (l'île se charge encore : l'avis attend, elle les viderait)
+    TestBed.tick();
+    expect(told).not.toHaveBeenCalled();
+    TestBed.inject(HubService).loading.set(false);
+    TestBed.tick();
+    expect(state.isLocked(part("rover"))).toBe(false);
+    expect(told.mock.calls.map(([one]) => one.name)).toEqual([
+      PARTS_EN["rover"].name,
+    ]);
+    // (gagné, pas pris : le joueur choisit)
+    expect(state.vehicle().id).toBe("kart");
+    expect(shop.buy("traineau")).toBe(false);
+  });
+
+  it("une médaille d'argent déjà gagnée à l'avalanche donne le traîneau", () => {
+    const save = (medal: number) =>
+      localStorage.setItem(
+        "retro-ng-kart.challenges.v1",
+        JSON.stringify({ rule: 3, kept: { "escape-toundra": medal } })
+      );
+    save(1);
+    const first = create();
+    TestBed.tick();
+    expect(first.store.has("traineau")).toBe(false);
+    TestBed.resetTestingModule();
+    save(2);
+    const again = create();
+    TestBed.tick();
+    expect(again.store.has("traineau")).toBe(true);
+    expect(again.state.isLocked(part("traineau"))).toBe(false);
   });
 
   it("l'achat reste après un rechargement", () => {

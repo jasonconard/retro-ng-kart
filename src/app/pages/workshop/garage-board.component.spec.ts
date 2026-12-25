@@ -239,8 +239,12 @@ describe("GarageBoardComponent", () => {
     board.row.set("shop");
     key("Enter");
     await fixture.whenStable();
-    expect(el.querySelectorAll(".offer").length).toBe(9);
+    expect(el.querySelectorAll(".offer").length).toBe(12);
     expect(el.textContent).toContain("Bats DJ Néon");
+    expect(el.textContent).toContain("Podium à la Station orbitale");
+    expect(el.textContent).toContain(
+      "Argent au défi «\u00a0L'avalanche\u00a0»"
+    );
     expect(el.textContent).toContain("Encore 500 pièces");
     // (the podium: the vehicle looked at, not driven yet)
     expect(board.podiumLook().vehicle).toBe("kaminari");
@@ -262,7 +266,14 @@ describe("GarageBoardComponent", () => {
     // (a boss's: Enter does nothing; Escape closes the shop, then the line)
     key("ArrowDown");
     key("ArrowDown");
+    key("ArrowDown");
     expect(board.shopPick()).toBe("moto-neon");
+    key("Enter");
+    expect(state.vehicle().id).toBe("kaminari");
+    // (un exploit : où aller, au pied de la boutique)
+    board.shopPick.set("traineau");
+    await fixture.whenStable();
+    expect(el.querySelector(".soon")!.textContent).toContain("Sigrid");
     key("Enter");
     expect(state.vehicle().id).toBe("kaminari");
     key("Escape");

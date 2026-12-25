@@ -28,7 +28,7 @@
       <div
         class="offer"
         [class.on]="line.id === picked()"
-        [class.locked]="line.state === 'boss'"
+        [class.locked]="line.state === 'boss' || line.state === 'feat'"
         (click)="picked.set(line.id)"
       >
         @if (line.color) {
@@ -72,6 +72,9 @@
                   "garage2.shop.boss" | t: { name: line.boss }
                 }}</em
               >
+            }
+            @case ("feat") {
+              <em class="lock"><app-icon name="lock" />{{ line.goal }}</em>
             }
             @default {
               <em class="price"
@@ -128,6 +131,8 @@
       <p class="soon">
         {{ "garage2.shop.bossSoon" | t: { name: line().boss } }}
       </p>
+    } @else if (line().state === "feat") {
+      <p class="soon">{{ line().way }}</p>
     }
   </div>
 </section>
