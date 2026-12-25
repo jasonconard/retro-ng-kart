@@ -10,6 +10,7 @@ import { brumevaseDecks } from "./brumevase/brumevase-layout";
 import { golfDecks } from "./golf/golf-layout";
 import { toriisDecks } from "./torii/torii-layout";
 import { cargoDecks } from "./eastcoast/cargo-layout";
+import { sandwormDecks } from "./sandworm/sandworm-layout";
 import { canopyDecks } from "./canopy/canopy-layout";
 import { shipDeck } from "./boss/ghost-ship";
 import { lighthouseDecks } from "./islets/islets";
@@ -304,6 +305,7 @@ export class TunnelTerrain implements TerrainProvider {
                     // (dessinés par torii/torii-view.ts)
                     ...toriisDecks(),
                     ...cargoDecks(),
+                    ...sandwormDecks(),
                     ...canopyDecks(),
                   ]
                 : []),

@@ -32,7 +32,7 @@ it("dump", async () => {
   const [scene, far] = [new Scene(), new Scene()];
   const canopy = new Canopy();
   canopy.build(scene, far, 2600);
-  canopy.render(0.1, 13_500, 9300, new Quaternion());
+  canopy.render(5, 13_500, 9300, new Quaternion());
   new HubDecks(scene, far, canopyDecks(), () => 0);
   fs.writeFileSync(`${dir}perche.json`, JSON.stringify(dump(scene)));
   const [other, away] = [new Scene(), new Scene()];

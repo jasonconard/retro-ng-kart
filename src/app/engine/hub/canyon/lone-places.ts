@@ -42,6 +42,12 @@ export const LONE_PLACES: Readonly<Record<string, LonePlace | undefined>> = {
     lent: "pneus à griffes prêtés (hubDebug.amphibie() pour l'eau)",
   },
   // (au départ du premier trou, le plongeoir devant)
+  // (à l'est de l'entrée de la piste : le ver en travers de la vue)
+  dormeur: {
+    name: "Le Grand Dormeur",
+    at: [16_790, 14_372, 95, 90],
+    lent: "hubDebug.rapetisser() pour le terrier de la gerboise",
+  },
   golf: {
     name: "Le Golf des Géants",
     at: [7150, 9580, 62, 108],

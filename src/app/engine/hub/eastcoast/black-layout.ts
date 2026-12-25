@@ -94,8 +94,9 @@ export const EMBER_CHEST = {
   name: "Le magot de braise",
   nameEn: "The ember hoard",
   coins: 150,
-  x: ORGAN.x - 18,
-  y: ORGAN.y - 10,
+  // (à côté de la ligne où le geyser pose le kart, pas dessus)
+  x: ORGAN.x - 12,
+  y: ORGAN.y - 26,
   z: ORGAN.top,
   way: 240,
 } as const;

@@ -5,6 +5,7 @@ import { CANOPY } from "../../canopy/canopy-layout";
 import { DISC, IXCALUNE } from "../../ixcalune/ixcalune-layout";
 import { climbNpcs } from "../../progression/climb-folk";
 import { CLIMB_SITES, onMap } from "../../progression/climb-sites";
+import { WORM } from "../../sandworm/sandworm-layout";
 import { CLIMB_WALLS } from "../../progression/climb-places";
 import { OLD_TREE, TREE_CLEARING } from "../../oldtree/old-tree";
 import { SANCTUARY } from "../../sanctuary/sanctuary";
@@ -67,6 +68,7 @@ export function takenSpots(arenas: {
       r: FAIR.r,
       what: "La Foire aux Mille Ampoules",
     },
+    { x: WORM.x, y: WORM.y, r: 640, what: "Le Grand Dormeur" },
     { x: IXCALUNE.x, y: IXCALUNE.y, r: 520, what: "Ixcalune" },
     { x: DISC.x, y: DISC.y, r: 130, what: "Le Disque du Soleil" },
     ...[

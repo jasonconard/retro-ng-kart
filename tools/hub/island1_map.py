@@ -89,6 +89,7 @@ import giants_golf
 import east_coast
 import canopy_village
 import ixcalune
+import sandworm
 import jungle_floor
 import torii_coast
 import bamboo_biome
@@ -4733,6 +4734,19 @@ def export(data, out_dir, holes=()):
             house_ways.append(pts)
     fin["glow_layers"].append(east_coast.cargo_light(CELL, GLOW_EXPOSURE, GLOW_MAX))
     fin["glow_layers"].append(east_coast.black_light(CELL, GLOW_EXPOSURE, GLOW_MAX))
+    # Le Grand Dormeur (sandworm.py : la cuvette du ver des sables dans le désert du centre, ses
+    # deux lignes de dunes, ses oasis, ses pistes vers le caravansérail et le vaisseau écrasé ;
+    # après tout le reste, son propre aléatoire : le ver et le campement sont posés par le jeu)
+    sleeper = sandworm.build(fin, hq, attrs, biomes, shore, props, PROP_TYPES, names, CELL,
+                             HEIGHT_UNIT, SEED + 37000, shore_field, wade_bits)
+    hq, attrs, biomes, shore, props = (sleeper[k] for k in ("hq", "attrs", "biomes", "shore",
+                                                            "props"))
+    for pts, half, style in sleeper["ways"]:
+        all_roads.append(pts)
+        road_halves.append(half)
+        road_styles.append(style)
+        house_ways.append(pts)
+    fin["glow_layers"].append(sandworm.light(CELL, GLOW_EXPOSURE, GLOW_MAX))
     # Hautebranche, le village perché (canopy_village.py : son sol, ses mares, ses sentiers et le
     # sous-bois de la forêt du centre ; après tout le reste, son propre aléatoire : les arbres
     # géants, les passerelles et les cabanes sont posés par le jeu)
