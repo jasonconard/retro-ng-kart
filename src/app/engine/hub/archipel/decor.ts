@@ -12,7 +12,7 @@ import { DecorInfo, Foot, decorInfo } from "./decor-catalog";
 import { GRASS, LIQUID, Land } from "./land";
 import { LAND_CELL, LAND_SIDE, gridAt } from "./paint";
 import { LEVEL_HEIGHT, Piece, TRACK_HALF, TRACK_RIM, degrees } from "./pieces";
-import { PLOT_SIZE, offShore } from "./plot-shape";
+import { DOCK_Y, PLOT_SIZE } from "./plot-shape";
 import { Aim, footprint } from "./track";
 import { PlotBase, TRACK_LIFT } from "./track-line";
 
@@ -75,7 +75,7 @@ const TWIN = 4;
 const GAP = 4;
 const BURIED = 0.6;
 /** Le ponton, le bateau à quai : le passage gardé libre, à terre, en mer (px) */
-const LANDING = { y: offShore(-Math.PI / 2, -24).y, inland: 110, sea: 90 };
+const LANDING = { y: DOCK_Y, inland: 110, sea: 90 };
 const LANDING_HALF = 50;
 /** Le doigt attrape un petit décor d'aussi loin (px) */
 const PICK = 10;

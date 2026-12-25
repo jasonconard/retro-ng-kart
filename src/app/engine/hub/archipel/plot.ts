@@ -1,7 +1,8 @@
 /**
- * Une île de l'archipel posée dans la mer : sa case de la carte, son terrain fabriqué
- * sur l'appareil au même format que les régions exportées (island.ts), son rivage
- * pour les vagues (hub-water.ts). Ce qu'il y a dessus : land.ts.
+ * Une île de l'archipel posée dans la mer : son milieu, n'importe où au large, son
+ * terrain fabriqué sur l'appareil au même format que les régions exportées (posé
+ * par-dessus : Island.setPatch), son rivage pour les vagues (hub-water.ts). Ce qu'il y
+ * a dessus : land.ts.
  */
 import {
   ATTR_LAVA,
@@ -11,29 +12,38 @@ import {
   WADE_SHIFT,
 } from "../island";
 import { type Decor, decorProps, toDecor } from "./decor";
-import { BARE, GRASS, LIQUID, Land, landOf, shoreOf } from "./land";
+import { GRASS, LIQUID, Land, bareOf, landOf, shoreOf } from "./land";
 import { PAINTS, gridAt, paintIndex } from "./paint";
-import { PLOT_SIZE, offShore, shoreDistance } from "./plot-shape";
+import { type Coast, PLOT_SIZE, offShore, shoreDistance } from "./plot-shape";
 import type { PlotBase } from "./track-line";
 
 export { GRASS };
 
 export interface Plot {
   id: string;
-  /** Sa case de la carte */
-  rx: number;
-  ry: number;
+  /** Son milieu (px de la carte), sur un point de la grille (16 px) */
+  x: number;
+  y: number;
+  /** Sa côte à elle : son rang (plot-shape.ts) */
+  coast: Coast;
   /** Payé une fois, en pièces ; 0 : offert */
   price: number;
 }
 
-/** Les emplacements, dans l'ordre où ils s'ouvrent */
+/** Où est une île, sa côte */
+type Spot = Readonly<Pick<Plot, "x" | "y" | "coast">>;
+
+/**
+ * Les emplacements, dans l'ordre où ils s'ouvrent : un anneau autour de l'île du prélude
+ * (11 040, 21 260), de l'est à l'ouest par le sud ; au nord, le détroit est trop étroit.
+ * 200 px de mer au moins autour de chacun ; à l'ouest, l'îlot de la tortue (6976, 21 700)
+ */
 export const PLOTS: readonly Plot[] = [
-  { id: "archipel-1", rx: 7, ry: 10, price: 0 },
-  { id: "archipel-2", rx: 8, ry: 10, price: 3000 },
-  { id: "archipel-3", rx: 7, ry: 11, price: 6000 },
-  { id: "archipel-4", rx: 8, ry: 11, price: 10_000 },
-  { id: "archipel-5", rx: 9, ry: 11, price: 15_000 },
+  { id: "archipel-1", x: 14_352, y: 21_008, coast: 0, price: 0 },
+  { id: "archipel-2", x: 13_344, y: 23_296, coast: 1, price: 3000 },
+  { id: "archipel-3", x: 11_104, y: 23_840, coast: 2, price: 6000 },
+  { id: "archipel-4", x: 8752, y: 23_264, coast: 3, price: 10_000 },
+  { id: "archipel-5", x: 7952, y: 20_480, coast: 4, price: 15_000 },
 ];
 
 /** Une course sur une île construite (son id), pas sur un circuit de l'île */
@@ -63,9 +73,15 @@ const PALMS: readonly (readonly [number, number])[] = [
 ];
 
 /** Le milieu d'un emplacement (px de la carte), par son rang */
-export const plotMiddle = (at: number): { x: number; y: number } => ({
-  x: (PLOTS[at].rx + 0.5) * PLOT_SIZE,
-  y: (PLOTS[at].ry + 0.5) * PLOT_SIZE,
+export const plotMiddle = (at: number): Spot => PLOTS[at];
+
+/** Le coin nord-ouest de son terrain (points de la grille) */
+export const plotCorner = (
+  info: Pick<IslandInfo, "region" | "cell">,
+  { x, y }: Spot
+): { i: number; j: number } => ({
+  i: x / info.cell - info.region / 2,
+  j: y / info.cell - info.region / 2,
 });
 
 /**
@@ -81,10 +97,10 @@ export function plotNear(
   let best = -1;
   let ashore = -reach;
   for (let k = 0; k < Math.min(count, PLOTS.length); k++) {
-    const dx = x - (PLOTS[k].rx + 0.5) * PLOT_SIZE;
-    const dy = y - (PLOTS[k].ry + 0.5) * PLOT_SIZE;
+    const dx = x - PLOTS[k].x;
+    const dy = y - PLOTS[k].y;
     if (Math.abs(dx) < PLOT_SIZE && Math.abs(dy) < PLOT_SIZE) {
-      const distance = shoreDistance(dx, dy);
+      const distance = shoreDistance(k, dx, dy);
       if (distance > ashore) {
         best = k;
         ashore = distance;
@@ -94,14 +110,13 @@ export function plotNear(
   return best;
 }
 
-/** Le milieu de la case d'un emplacement (px de la carte), son herbe */
-export function plotBase(
-  info: Pick<IslandInfo, "region" | "cell">,
-  plot: { rx: number; ry: number }
-): PlotBase {
-  const size = info.region * info.cell;
-  return { x: (plot.rx + 0.5) * size, y: (plot.ry + 0.5) * size, h: GRASS };
-}
+/** Le milieu d'un emplacement (px de la carte), son herbe */
+export const plotBase = ({ x, y, coast }: Spot): PlotBase => ({
+  x,
+  y,
+  h: GRASS,
+  coast,
+});
 
 /** Le terrain d'une île et ses décors, au format d'une région */
 export function plotRegion(
@@ -109,8 +124,8 @@ export function plotRegion(
     IslandInfo,
     "region" | "cell" | "heightUnit" | "biomes" | "propTypes"
   >,
-  plot: { rx: number; ry: number },
-  land: Land = landOf(BARE),
+  plot: Spot,
+  land: Land = landOf(bareOf(plot.coast)),
   decor: readonly Decor[] = []
 ): LocalRegion {
   const count = land.heights.length;
@@ -144,10 +159,16 @@ export function plotRegion(
   }
   const props = [
     ...palms(info, plot, land, decor),
-    ...decorProps(info, plotBase(info, plot), decor),
+    ...decorProps(info, plotBase(plot), decor),
   ];
   return { heights, attrs, shore, props };
 }
+
+/** Tout son terrain (px de la carte) */
+export const plotBox = ({ x, y }: Spot): [number, number, number, number] => {
+  const half = PLOT_SIZE / 2;
+  return [x - half, y - half, x + half, y + half];
+};
 
 /** Un morceau du sol lit ses voisins jusqu'à cette distance (cases) */
 const READ_AROUND = 6;
@@ -157,7 +178,7 @@ type Points = Pick<LocalRegion, "heights" | "attrs" | "shore">;
 /** Où deux terrains d'une île diffèrent (px de la carte, un peu au large) ; null : nulle part */
 export function changedBox(
   info: Pick<IslandInfo, "region" | "cell">,
-  plot: { rx: number; ry: number },
+  plot: Spot,
   was: Points,
   now: Points
 ): [number, number, number, number] | null {
@@ -176,22 +197,21 @@ export function changedBox(
       j1 = Math.max(j1, j);
     }
   }
-  const at = (region: number, point: number) =>
-    (region * info.region + point) * info.cell;
+  const corner = plotCorner(info, plot);
   return i1 < 0
     ? null
     : [
-        at(plot.rx, i0 - READ_AROUND),
-        at(plot.ry, j0 - READ_AROUND),
-        at(plot.rx, i1 + READ_AROUND),
-        at(plot.ry, j1 + READ_AROUND),
+        (corner.i + i0 - READ_AROUND) * info.cell,
+        (corner.j + j0 - READ_AROUND) * info.cell,
+        (corner.i + i1 + READ_AROUND) * info.cell,
+        (corner.j + j1 + READ_AROUND) * info.cell,
       ];
 }
 
 /** Les palmiers, là où la plage est encore une plage, sans décor dessus */
 function palms(
   info: Pick<IslandInfo, "region" | "cell" | "propTypes">,
-  plot: { rx: number; ry: number },
+  plot: Spot,
   land: Land,
   decor: readonly Decor[]
 ): number[][] {
@@ -199,9 +219,9 @@ function palms(
   if (palm < 0) {
     return [];
   }
-  const base = plotBase(info, plot);
+  const base = plotBase(plot);
   return PALMS.flatMap(([angle, back], k) => {
-    const at = offShore(angle, -back);
+    const at = offShore(plot.coast, angle, -back);
     const here = gridAt(at.x, at.y);
     return land.shore[here] > PALM_DRY &&
       land.biomes[here] === paintIndex("beach") &&
@@ -221,25 +241,25 @@ function palms(
   });
 }
 
-/** La mer s'assombrit jusqu'à 300 px des côtes (hub-water.ts) : tant autour de la case */
+/** La mer s'assombrit jusqu'à 300 px des côtes (hub-water.ts) : tant autour du terrain */
 const SHORE_AROUND = 256;
 
 /** Les rives d'un emplacement pour les vagues : ses environs, la distance à la terre */
 export function plotShore(
   info: Pick<IslandInfo, "region" | "cell">,
-  plot: { rx: number; ry: number },
-  land: Land = landOf(BARE)
+  plot: Spot,
+  land: Land = landOf(bareOf(plot.coast))
 ): ShorePatch {
-  const base = plotBase(info, plot);
+  const base = plotBase(plot);
   const half = (info.region * info.cell) / 2;
   const reach = half + SHORE_AROUND;
   return {
     box: [base.x - reach, base.y - reach, base.x + reach, base.y + reach],
     distance: (x, y) => {
       const [dx, dy] = [x - base.x, y - base.y];
-      // (hors de la case, plus que la mer : la côte de l'île telle quelle)
+      // (hors du terrain, plus que la mer : la côte de l'île telle quelle)
       return Math.max(Math.abs(dx), Math.abs(dy)) > half
-        ? -shoreDistance(dx, dy)
+        ? -shoreDistance(plot.coast, dx, dy)
         : -shoreOf(land, dx, dy);
     },
   };

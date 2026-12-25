@@ -133,12 +133,12 @@ describe("les formes de relief", () => {
   });
 
   it("refuse la mer, et une crique loin de la côte", () => {
-    expect(shapeFault([], one("hill"))).toBeNull();
-    expect(shapeFault([], one("hill", { x: 1000 }))).toBe("sea");
-    expect(shapeFault([], one("cove"))).toBe("inland");
-    expect(shapeFault([], one("cove", { x: 890 }))).toBeNull();
+    expect(shapeFault([], one("hill"), 0)).toBeNull();
+    expect(shapeFault([], one("hill", { x: 1000 }), 0)).toBe("sea");
+    expect(shapeFault([], one("cove"), 0)).toBe("inland");
+    expect(shapeFault([], one("cove", { x: 890 }), 0)).toBeNull();
     const many = Array.from({ length: 40 }, (_, k) => one("hill", { id: k }));
-    expect(shapeFault(many, one("hill", { id: 99 }))).toBe("full");
-    expect(shapeFault(many, one("hill", { id: 5 }))).toBeNull();
+    expect(shapeFault(many, one("hill", { id: 99 }), 0)).toBe("full");
+    expect(shapeFault(many, one("hill", { id: 5 }), 0)).toBeNull();
   });
 });

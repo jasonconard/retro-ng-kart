@@ -28,6 +28,7 @@ describe("les outils du terrain", () => {
     known = ["meadow", "beach", "snow"];
     tools = new LandTools({
       save,
+      coast: () => 0,
       land: () => landOf({ ...BARE, ...save() }),
       view: () => view,
       preview: (change) => save.update((one) => ({ ...one, ...change })),

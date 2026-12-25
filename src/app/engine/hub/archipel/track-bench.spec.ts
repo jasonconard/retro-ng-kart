@@ -2,7 +2,8 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { Difficulty } from "../../models/rules";
 import { BARE, landOf } from "./land";
 import { Piece } from "./pieces";
-import { plotBase } from "./plot";
+import { PLOTS, plotBase } from "./plot";
+import { offShore } from "./plot-shape";
 import { Shape, ShapeKind, newShape } from "./shapes";
 import {
   BenchIsland,
@@ -22,6 +23,24 @@ import { eight, ring, round, twisty } from "./testing/tracks";
 /** Le sol de l'île essayée */
 let land = landOf(BARE);
 
+describe("les emplacements, sur la vraie carte", () => {
+  it("sont en pleine mer : rien à moins de 180 px de leur côte", async () => {
+    const { island } = await benchIsland(null);
+    for (const { x, y, coast } of PLOTS) {
+      for (let n = 0; n < 120; n++) {
+        for (const past of [-600, -300, 0, 90, 180]) {
+          const at = offShore(coast, (n * Math.PI) / 60, past);
+          const [px, py] = [x + at.x, y + at.y];
+          // (la carte s'arrête à 24 560 px, la mer continue)
+          if (py < 24_560) {
+            expect(island.isWater(px, py), `${px}, ${py}`).toBe(true);
+          }
+        }
+      }
+    }
+  }, 60_000);
+});
+
 describe("les adversaires sur une piste construite", () => {
   let on: BenchIsland;
 
@@ -35,7 +54,7 @@ describe("les adversaires sur une piste construite", () => {
 
   it("pose l'île dans la mer, plate sous la piste", () => {
     const { island } = on;
-    const base = plotBase(island.info, PLOT);
+    const base = plotBase(PLOT);
     expect(island.heightAt(base.x, base.y)).toBeCloseTo(base.h, 3);
     expect(island.heightAt(base.x + 700, base.y)).toBeCloseTo(base.h, 3);
     expect(island.isWater(base.x, base.y)).toBe(false);
@@ -77,8 +96,8 @@ describe("les adversaires sur une piste construite", () => {
         shape("cove", [890, 0], {}),
       ],
     });
-    expect(island.refreshLocalRegion(PLOT.rx, PLOT.ry)).toBe(true);
-    const base = plotBase(island.info, PLOT);
+    expect(island.refreshPatch(PLOT.id)).toBe(true);
+    const base = plotBase(PLOT);
     // (la région est à neuf : le relief se voit, et la piste passe au-dessus)
     let [top, wet] = [0, 0];
     for (let x = -900; x < 900; x += 40) {
@@ -93,6 +112,6 @@ describe("les adversaires sur une piste construite", () => {
     expect(result.home, why(result)).toBe(7);
     expect(result.carried.length).toBeLessThanOrEqual(2);
     land = landOf(BARE);
-    island.refreshLocalRegion(PLOT.rx, PLOT.ry);
+    island.refreshPatch(PLOT.id);
   }, 60_000);
 });

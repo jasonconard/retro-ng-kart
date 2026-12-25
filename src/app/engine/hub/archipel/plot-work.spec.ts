@@ -8,7 +8,7 @@ import { PlotWork } from "./plot-work";
 
 describe("ce qui reste à refaire sur une île construite", () => {
   it("rien tant qu'elle n'est pas à soi", () => {
-    const work = new PlotWork();
+    const work = new PlotWork(0);
     work.setLand(BARE, false);
     expect(work.waiting(false)).toBe(false);
     work.open = true;
@@ -16,7 +16,7 @@ describe("ce qui reste à refaire sur une île construite", () => {
   });
 
   it("son image de loin attend la fin de la construction", () => {
-    const work = new PlotWork();
+    const work = new PlotWork(0);
     work.open = true;
     work.far = true;
     expect(work.waiting(true)).toBe(false);
@@ -24,7 +24,7 @@ describe("ce qui reste à refaire sur une île construite", () => {
   });
 
   it("les mêmes décors redonnés ne refont rien de plus que la piste", () => {
-    const work = new PlotWork();
+    const work = new PlotWork(0);
     const decor = [newDecor("house", 0, 0, 1)];
     work.setDecor(decor, null);
     expect([work.planted, work.far]).toEqual([true, true]);

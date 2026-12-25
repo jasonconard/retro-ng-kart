@@ -202,6 +202,8 @@ import {
   changedBox,
   isPlot,
   plotBase,
+  plotBox,
+  plotCorner,
   plotNear,
   plotRegion,
   plotShore,
@@ -1981,7 +1983,7 @@ export class HubService implements HubDebugHost {
           this.scene,
           this.decks,
           this.terrain,
-          PLOTS.map((plot) => plotBase(island.info, plot)),
+          PLOTS.map((plot) => plotBase(plot)),
           {
             pads: (this.builtPads = new HubBoostPads(
               this.scene,
@@ -2490,7 +2492,7 @@ export class HubService implements HubDebugHost {
   /** L'archipel prêt : ses îles enregistrées à poser (archipel.service.ts) */
   onArchipel: (() => void) | null = null;
   /** Ce qu'on veut voir sur chaque emplacement, ce qui reste à y refaire */
-  private readonly plotWorks = PLOTS.map(() => new PlotWork());
+  private readonly plotWorks = PLOTS.map(({ coast }) => new PlotWork(coast));
 
   /** Autant d'îles à soi, les premières ; les autres emplacements restent la mer */
   ownPlots(count: number) {
@@ -2509,10 +2511,10 @@ export class HubService implements HubDebugHost {
     this.archipel?.own(count);
   }
 
-  /** Une île à la place de sa case de mer */
+  /** Une île posée sur la mer */
   private openPlot(island: Island, k: number) {
-    const { rx, ry } = PLOTS[k];
-    island.setLocalRegion(rx, ry, () => this.plotRegion(island.info, k));
+    const { i, j } = plotCorner(island.info, PLOTS[k]);
+    island.setPatch(PLOTS[k].id, i, j, () => this.plotRegion(island.info, k));
   }
 
   /** L'île achetée sort de l'eau, sous la caméra de l'accueil */
@@ -2533,7 +2535,7 @@ export class HubService implements HubDebugHost {
     this.plotWorks[k].setDecor(decor, held);
   }
 
-  /** La région d'une île construite : son terrain, les décors qui y tiennent */
+  /** Le terrain d'une île construite, les décors qui y tiennent */
   private plotRegion(info: IslandInfo, k: number) {
     const { plan, decor } = this.plotWorks[k];
     const land = landFor(plan);
@@ -2564,10 +2566,13 @@ export class HubService implements HubDebugHost {
       const [was, land] = [archipel.landAt(k), landFor(work.plan)];
       if (work.fresh || !sameLand(was, land)) {
         archipel.setLand(k, land);
-        const before = island.region(plot.rx, plot.ry);
-        if (before && island.refreshLocalRegion(plot.rx, plot.ry)) {
-          const after = island.region(plot.rx, plot.ry);
-          const box = changedBox(island.info, plot, before, after);
+        const before = island.patch(plot.id);
+        if (island.refreshPatch(plot.id)) {
+          const after = island.patch(plot.id);
+          // (achetée à l'instant : tout son terrain, sur la mer)
+          const box = before
+            ? changedBox(island.info, plot, before, after)
+            : plotBox(plot);
           if (box) {
             this.chunks.redo(box);
           }
@@ -2587,7 +2592,7 @@ export class HubService implements HubDebugHost {
     }
     if (work.planted) {
       work.planted = false;
-      if (island.refreshLocalRegion(plot.rx, plot.ry)) {
+      if (island.refreshPatch(plot.id)) {
         work.props = true;
       }
     }
@@ -2613,8 +2618,8 @@ export class HubService implements HubDebugHost {
         k,
         farPlot(
           info,
-          plotBase(info, plot),
-          this.plotRegion(info, k),
+          plotBase(plot),
+          island.patch(plot.id) ?? this.plotRegion(info, k),
           landFor(work.plan),
           standing(work.decor, {
             land: landFor(work.plan),

@@ -39,7 +39,7 @@ describe("l'enregistrement d'une île", () => {
       ["straight"],
       ["turn", { half: true }],
     ]);
-    const { piece } = linkFor(open, 7) as { piece: Piece };
+    const { piece } = linkFor(open, 7, 0) as { piece: Piece };
     for (const pieces of [ring(), eight(), [...open, piece]]) {
       const saved = plot(pieces);
       const back = readArchipel(writeArchipel([saved]), named);

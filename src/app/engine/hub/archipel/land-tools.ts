@@ -21,7 +21,7 @@ import {
   softStroke,
 } from "./paint";
 import { LEVEL_HEIGHT } from "./pieces";
-import { offShore, shoreDistance } from "./plot-shape";
+import { type Coast, offShore, shoreDistance } from "./plot-shape";
 import {
   Shape,
   ShapeFault,
@@ -63,6 +63,8 @@ export interface LandView {
 
 export interface LandHost {
   readonly save: Signal<LandSave>;
+  /** La côte de l'île de maintenant (plot-shape.ts) */
+  coast(): Coast;
   /** Le sol montré */
   land(): Land;
   view(): LandView | null;
@@ -475,7 +477,7 @@ export class LandTools {
 
   /** La forme choisie, changée sur place ; refusée, elle reste comme elle était */
   private reshape(shape: Shape) {
-    const fault = shapeFault(this.shapes(), shape);
+    const fault = shapeFault(this.shapes(), shape, this.host.coast());
     this.fault.set(fault);
     if (fault) {
       return;
@@ -500,11 +502,12 @@ export class LandTools {
 
   /** Une forme mise là ; une crique : sur la côte, tournée vers l'île */
   private settled(shape: Shape, x: number, y: number): Shape {
-    const near = Math.abs(shoreDistance(x, y)) < COAST_REACH;
+    const coast = this.host.coast();
+    const near = Math.abs(shoreDistance(coast, x, y)) < COAST_REACH;
     if (shape.kind !== "cove" || !near) {
       return clampShape({ ...shape, x, y });
     }
-    const at = offShore(Math.atan2(y, x), 0);
+    const at = offShore(coast, Math.atan2(y, x), 0);
     const kept = shape.dir - towards(shape.x, shape.y);
     return clampShape({ ...shape, ...at, dir: towards(at.x, at.y) + kept });
   }
@@ -531,7 +534,9 @@ export class LandTools {
       );
     }
     this.held.set(held);
-    this.fault.set(held ? shapeFault(this.shapes(), held) : null);
+    this.fault.set(
+      held ? shapeFault(this.shapes(), held, this.host.coast()) : null
+    );
     view?.holdShape(held, !!this.fault());
     const brush =
       tab === "relief" && this.reliefTool() === "soften"

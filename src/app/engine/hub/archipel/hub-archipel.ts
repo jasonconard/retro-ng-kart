@@ -17,7 +17,7 @@ import type { DecorView } from "./decor-tools";
 import { PLOT_DOCKS, pier } from "./ferry";
 import { FerryView } from "./ferry-view";
 import { HOME_FOV, HomeCamera } from "./home-camera";
-import { BARE, GRASS, LIQUID, Land, heightOf, landOf } from "./land";
+import { GRASS, LIQUID, Land, bareOf, heightOf, landOf } from "./land";
 import { LandGhost } from "./land-ghost";
 import type { LandView, Place } from "./land-tools";
 import { Piece, Pose } from "./pieces";
@@ -53,8 +53,8 @@ export interface TrackLife {
 /** Une île telle qu'elle est posée dans le jeu */
 interface Stage {
   readonly base: PlotBase;
-  /** Le sol montré (setLand) */
-  land: Land;
+  /** Le sol montré (setLand) ; null : encore celui d'une île neuve */
+  land: Land | null;
   /** La course de la boucle fermée, faite quand on la demande ; null : aucune */
   course: HubRaceCourse | null;
   /** La piste posée : son style, ses pièces ; ses tabliers tels que dessinés */
@@ -98,10 +98,9 @@ export class HubArchipel implements LandView, DecorView {
     /** Les îles vues de loin ; null : pas de relief lointain */
     readonly far: PlotsFar | null = null
   ) {
-    const land = landOf(BARE);
     this.stages = bases.map((base) => ({
       base,
-      land,
+      land: null,
       course: null,
       track: { pieces: [], style: "wood" },
       drawn: "",
@@ -120,7 +119,7 @@ export class HubArchipel implements LandView, DecorView {
   }
 
   get land(): Land {
-    return this.stages[this.at].land;
+    return this.landAt(this.at);
   }
 
   get course(): HubRaceCourse | null {
@@ -133,7 +132,9 @@ export class HubArchipel implements LandView, DecorView {
   }
 
   landAt(at: number): Land {
-    return this.stages[at].land;
+    return (this.stages[at].land ??= landOf(
+      bareOf(this.stages[at].base.coast)
+    ));
   }
 
   /** La course de l'île de cet id (plot.ts), si sa boucle est prête ; null : aucune */
@@ -178,7 +179,8 @@ export class HubArchipel implements LandView, DecorView {
       return;
     }
     const stage = this.stages[at];
-    const { base, course, land } = stage;
+    const { base, course } = stage;
+    const land = this.landAt(at);
     const { pieces, style } = stage.track;
     const decks = trackDecks(
       pieces,

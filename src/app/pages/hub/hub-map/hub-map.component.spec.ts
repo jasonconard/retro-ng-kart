@@ -8,6 +8,7 @@ import { AudioService } from "../../../engine/services/audio.service";
 import { HubMapComponent } from "./hub-map.component";
 import { SettingsService } from "../../../shared/services/settings.service";
 import { HubMapService } from "./hub-map.service";
+import { ISLES_AT } from "./map-plots";
 
 type Spot = { x: number; y: number } | null;
 
@@ -260,25 +261,22 @@ describe("HubMapComponent: the island's big map", () => {
     expect(map.view().zoom).toBeCloseTo(1.6);
   });
 
-  it("leads to the archipelago by a button on the map, wherever it looks", async () => {
+  it("writes the archipelago's name on the sea: a tap leads there", async () => {
     await create();
     const asked = vi.fn();
     map.isles.subscribe(asked);
-    const button = () => element.querySelector<HTMLButtonElement>(".isles");
-    expect(button()?.textContent).toContain("Mon archipel");
-    button()!.click();
-    expect(asked).toHaveBeenCalledTimes(1);
-    for (const [cx, cy] of [
-      [0, 0],
-      [28_000, 20_000],
-    ]) {
+    const look = (cx: number, cy: number) => {
       map.view.update((view) => ({ ...view, cx, cy, zoom: 6 }));
-      const { left, top } = map.islesAt()!;
-      expect(left).toBeGreaterThanOrEqual(12);
-      expect(left).toBeLessThanOrEqual(1000 - 180);
-      expect(top).toBeGreaterThanOrEqual(12);
-      expect(top).toBeLessThanOrEqual(500 - 40);
-    }
+      return fixture.whenStable();
+    };
+    const name = () => element.querySelector<HTMLButtonElement>(".isles");
+    await look(ISLES_AT.x, ISLES_AT.y);
+    expect(name()?.textContent).toContain("Mon archipel");
+    name()!.click();
+    expect(asked).toHaveBeenCalledTimes(1);
+    // (loin de ses îles : rien sur la carte)
+    await look(5000, 5000);
+    expect(name()).toBeNull();
   });
 
   it("keeps the archipelago closed during the prelude", async () => {

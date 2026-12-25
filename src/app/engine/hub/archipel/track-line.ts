@@ -1,12 +1,15 @@
 /** Une suite de pièces mise bout à bout : une seule ligne, dans le sens de la marche */
 import { LEVEL_HEIGHT, PathPoint, degrees } from "./pieces";
+import type { Coast } from "./plot-shape";
 import { LoopPart, trackPath } from "./track";
 
-/** Où l'île construite est posée : son milieu sur la carte (px), son herbe (px) */
+/** Où l'île construite est posée : son milieu sur la carte (px), son herbe (px), sa côte */
 export interface PlotBase {
   x: number;
   y: number;
   h: number;
+  /** Son rang (plot-shape.ts) */
+  coast: Coast;
 }
 
 /** Le dessus de la piste au niveau 0, sur l'herbe (px) : on y monte sans marche */

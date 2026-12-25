@@ -6,7 +6,7 @@ import { loopOf } from "./track";
 import { trackDecks } from "./track-decks";
 import { trackRace } from "./track-race";
 
-const BASE = { x: 15_360, y: 21_504, h: 20 };
+const BASE = { x: 15_360, y: 21_504, h: 20, coast: 0 };
 
 describe.each([
   ["l'ovale", ring()],
@@ -61,7 +61,7 @@ describe.each([
 
   it("a son dôme en mer, tout autour de l'île", () => {
     for (const { x, y } of course.dome) {
-      expect(shoreDistance(x - BASE.x, y - BASE.y)).toBeLessThan(-30);
+      expect(shoreDistance(0, x - BASE.x, y - BASE.y)).toBeLessThan(-30);
       expect(Math.abs(x - BASE.x)).toBeLessThan(1024);
       expect(Math.abs(y - BASE.y)).toBeLessThan(1024);
     }

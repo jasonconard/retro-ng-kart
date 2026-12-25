@@ -42,8 +42,8 @@ describe("la piste en pièces", () => {
     expect(loopOf(pieces)?.parts).toHaveLength(10);
     // (chaque pièce se pose, dans l'ordre comme à la fin)
     for (const [k, piece] of pieces.entries()) {
-      expect(placeFault(pieces.slice(0, k), piece)).toBeNull();
-      expect(placeFault(pieces, piece)).toBeNull();
+      expect(placeFault(pieces.slice(0, k), piece, 0)).toBeNull();
+      expect(placeFault(pieces, piece, 0)).toBeNull();
     }
   });
 
@@ -97,31 +97,33 @@ describe("la piste en pièces", () => {
     const across = (level: number): Piece => ({
       ...lay(at(-128, 0, 90, level), [["straight"]], 9)[0],
     });
-    expect(placeFault(line, across(0))).toBe("overlap");
-    expect(placeFault(line, across(1))).toBeNull();
+    expect(placeFault(line, across(0), 0)).toBe("overlap");
+    expect(placeFault(line, across(1), 0)).toBeNull();
     // (une montée encore au ras de la piste, puis à mi-hauteur au-dessus d'elle)
     const climb = (x: number) => lay(at(x, 0, 90), [["climb"]], 9)[0];
-    expect(placeFault(line, climb(-200))).toBe("overlap");
-    expect(placeFault(line, climb(-330))).toBe("low");
+    expect(placeFault(line, climb(-200), 0)).toBe("overlap");
+    expect(placeFault(line, climb(-330), 0)).toBe("low");
   });
 
   it("refuse la mer, un pont au sol, un niveau de trop, une pièce de trop", () => {
     const one = (kind: PieceKind, pose: Pose, more?: Partial<Piece>) =>
       lay(pose, [[kind, more]], 999)[0];
-    expect(placeFault([], one("straight", at(0, 700)))).toBe("sea");
-    expect(placeFault([], one("bridge", at(0, 0)))).toBe("ground");
-    expect(placeFault([], one("climb", at(0, 0, 0, 4)))).toBe("level");
-    expect(placeFault([], one("climb", at(0, 0), { rise: -1 }))).toBe("level");
+    expect(placeFault([], one("straight", at(0, 700)), 0)).toBe("sea");
+    expect(placeFault([], one("bridge", at(0, 0)), 0)).toBe("ground");
+    expect(placeFault([], one("climb", at(0, 0, 0, 4)), 0)).toBe("level");
+    expect(placeFault([], one("climb", at(0, 0), { rise: -1 }), 0)).toBe(
+      "level"
+    );
     const many = Array.from(
       { length: MAX_PIECES },
       (_, k) => lay(at(0, 0), [["short"]], k + 1)[0]
     );
-    expect(placeFault(many, one("short", at(500, 0)))).toBe("full");
+    expect(placeFault(many, one("short", at(500, 0)), 0)).toBe("full");
   });
 
   it("propose la pièce du tiroir qui ferme juste", () => {
     const oval = ring();
-    const found = linkFor(oval.slice(0, -1), 50);
+    const found = linkFor(oval.slice(0, -1), 50, 0);
     expect(found).toMatchObject({ piece: { kind: "turn", side: 1 } });
     const closed = [...oval.slice(0, -1), (found as { piece: Piece }).piece];
     expect(loopOf(closed)).not.toBeNull();
@@ -136,7 +138,7 @@ describe("la piste en pièces", () => {
       ["straight"],
       ["turn", { half: true }],
     ]);
-    const found = linkFor(ring, 50) as { piece: Piece };
+    const found = linkFor(ring, 50, 0) as { piece: Piece };
     expect(found.piece.kind).toBe("link");
     expect(loopOf([...ring, found.piece])?.parts).toHaveLength(7);
   });
@@ -151,7 +153,7 @@ describe("la piste en pièces", () => {
       ["straight"],
       ["turn"],
     ]);
-    expect(linkFor(narrow, 50)).toEqual({ fault: "tight" });
+    expect(linkFor(narrow, 50, 0)).toEqual({ fault: "tight" });
     // (l'arrivée deux niveaux plus haut, à une droite du départ)
     const high = lay(at(-256, -128), [
       ["turn"],
@@ -160,12 +162,16 @@ describe("la piste en pièces", () => {
       ["turn"],
       ["turn"],
     ]);
-    expect(linkFor(high, 50)).toEqual({ fault: "height" });
+    expect(linkFor(high, 50, 0)).toEqual({ fault: "height" });
     // (rien à fermer tant que les bouts sont loin)
     expect(
-      linkFor(lay(at(0, -700), [["straight"], ["straight"], ["straight"]]), 50)
+      linkFor(
+        lay(at(0, -700), [["straight"], ["straight"], ["straight"]]),
+        50,
+        0
+      )
     ).toBeNull();
-    expect(linkFor([], 50)).toBeNull();
+    expect(linkFor([], 50, 0)).toBeNull();
   });
 
   it("trouve la pièce sous le pointeur, celle du dessus d'abord", () => {
@@ -180,14 +186,14 @@ describe("la piste en pièces", () => {
 
   it("garde la mer au bord de la case", () => {
     for (let k = -1024; k <= 1024; k += 16) {
-      expect(shoreDistance(1024, k)).toBeLessThan(-64);
-      expect(shoreDistance(k, -1024)).toBeLessThan(-64);
+      expect(shoreDistance(0, 1024, k)).toBeLessThan(-64);
+      expect(shoreDistance(0, k, -1024)).toBeLessThan(-64);
     }
-    expect(shoreDistance(0, 0)).toBeGreaterThan(850);
+    expect(shoreDistance(0, 0, 0)).toBeGreaterThan(850);
   });
 
   it("n'annonce rien d'impossible tant que les bouts se tournent le dos", () => {
     const line = lay(at(0, 400), [["straight"], ["straight"]]);
-    expect(linkFor(line, 9)).toBeNull();
+    expect(linkFor(line, 9, 0)).toBeNull();
   });
 });

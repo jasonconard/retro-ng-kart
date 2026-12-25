@@ -14,7 +14,7 @@ import {
   placeOf,
 } from "./paint";
 import { LEVEL_HEIGHT, Piece, TRACK_HALF, TRACK_RIM } from "./pieces";
-import { offShore, shoreDistance } from "./plot-shape";
+import { type Coast, DOCK_Y, shoreDistance } from "./plot-shape";
 import {
   Shape,
   craterOf,
@@ -27,6 +27,8 @@ import {
 import { footprint } from "./track";
 
 export interface LandPlan {
+  /** Sa côte : son rang (plot-shape.ts) */
+  coast: Coast;
   shapes: readonly Shape[];
   /** Où le relief est adouci (0 à 255) ; null : nulle part */
   soft: LandGrid | null;
@@ -39,6 +41,7 @@ export interface LandPlan {
 export const LIQUID = { none: 0, sea: 1, fresh: 2, lava: 3 } as const;
 
 export interface Land {
+  coast: Coast;
   /** Par point de la grille (paint.ts), en lignes */
   heights: Float32Array;
   liquid: Uint8Array;
@@ -64,7 +67,6 @@ const VALLEY_FLOOR = 2.2;
 const MELT = 36;
 
 /** Le pied du ponton, son chemin vers l'herbe : ni forme, ni eau autour (px) */
-const LANDING_NORTH = offShore(-Math.PI / 2, -24).y;
 const CLEAR = { from: -60, to: 130, near: 60, far: 150 };
 
 /** Le sol aplati sous la piste (demi-largeur), sa pente au-delà (px par px) */
@@ -96,10 +98,7 @@ const smooth = (t: number) => {
 
 /** 0 au ponton, 1 loin de lui */
 function clearOf(x: number, y: number): number {
-  const along = Math.max(
-    LANDING_NORTH + CLEAR.from,
-    Math.min(LANDING_NORTH + CLEAR.to, y)
-  );
+  const along = Math.max(DOCK_Y + CLEAR.from, Math.min(DOCK_Y + CLEAR.to, y));
   return smooth(
     (Math.hypot(x, y - along) - CLEAR.near) / (CLEAR.far - CLEAR.near)
   );
@@ -124,21 +123,18 @@ function near(
   }
 }
 
-/** Ce qui ne change jamais : la côte d'une île neuve, le tour du ponton */
-let still: { coast: Float32Array; clear: Float32Array } | null = null;
-function stillGround() {
-  if (!still) {
-    const coast = new Float32Array(POINTS);
-    const clear = new Float32Array(POINTS);
-    for (let k = 0; k < POINTS; k++) {
-      const { x, y } = placeOf(k);
-      coast[k] = shoreDistance(x, y);
-      clear[k] = clearOf(x, y);
-    }
-    still = { coast, clear };
-  }
-  return still;
-}
+const everywhere = (value: (x: number, y: number) => number): Float32Array =>
+  Float32Array.from({ length: POINTS }, (_, k) => {
+    const { x, y } = placeOf(k);
+    return value(x, y);
+  });
+
+/** Ce qui ne change jamais : la côte de chaque île neuve, le tour du ponton */
+const coasts: Float32Array[] = [];
+const bareCoast = (of: Coast): Float32Array =>
+  (coasts[of] ??= everywhere((x, y) => shoreDistance(of, x, y)));
+let clearing: Float32Array | null = null;
+const clearGround = (): Float32Array => (clearing ??= everywhere(clearOf));
 
 /** Le plus petit des deux, en rond là où ils se valent */
 function melt(a: number, b: number): number {
@@ -148,11 +144,12 @@ function melt(a: number, b: number): number {
 
 /** La distance à la côte, criques comprises (px, négative en mer) */
 export function coastDistance(
+  of: Coast,
   shapes: readonly Shape[],
   x: number,
   y: number
 ): number {
-  let coast = shoreDistance(x, y);
+  let coast = shoreDistance(of, x, y);
   for (const shape of shapes) {
     if (shape.kind === "cove") {
       coast = melt(
@@ -165,8 +162,9 @@ export function coastDistance(
 }
 
 /** La côte d'une île avec ses criques, en chaque point */
-function coastOf(shapes: readonly Shape[]): Float32Array {
-  const { coast, clear } = stillGround();
+function coastOf({ coast: of, shapes }: LandPlan): Float32Array {
+  const coast = bareCoast(of);
+  const clear = clearGround();
   const coves = shapes.filter(({ kind }) => kind === "cove");
   if (coves.length === 0) {
     return coast;
@@ -185,7 +183,7 @@ const beachRise = (coast: number) =>
 
 /** Le relief, sans piste ni eau douce */
 function reliefOf(shapes: readonly Shape[], coast: Float32Array): Float32Array {
-  const { clear } = stillGround();
+  const clear = clearGround();
   const lift = new Float32Array(POINTS);
   const valley = ({ kind }: Shape) => kind === "valley";
   for (const shape of shapes.filter((one) => !valley(one))) {
@@ -300,7 +298,7 @@ class FreshWater {
 
   /** L'eau à cette distance, à ce niveau : la plus proche gagne */
   private put(k: number, distance: number, level: number) {
-    const { clear } = stillGround();
+    const clear = clearGround();
     const kept = distance + (1 - clear[k]) * 200;
     if (kept < this.distance[k]) {
       this.distance[k] = kept;
@@ -489,7 +487,7 @@ export function landFor(plan: LandPlan): Land {
 }
 
 export function landOf(plan: LandPlan): Land {
-  const coast = coastOf(plan.shapes);
+  const coast = coastOf(plan);
   const heights = reliefOf(plan.shapes, coast);
   if (plan.soft) {
     soften(heights, coast, plan.soft);
@@ -522,7 +520,7 @@ export function landOf(plan: LandPlan): Land {
   for (let k = 0; k < POINTS; k++) {
     shore[k] = Math.min(coast[k], fresh.distance[k]);
   }
-  return { heights, liquid, biomes, shore };
+  return { coast: plan.coast, heights, liquid, biomes, shore };
 }
 
 /** La hauteur du sol, de l'eau, à cet endroit (px) */
@@ -556,9 +554,12 @@ export const sameLand = (a: Land, b: Land): boolean =>
   });
 
 /** Une île neuve : plate, sa plage, rien de posé */
-export const BARE: LandPlan = {
+export const bareOf = (coast: Coast): LandPlan => ({
+  coast,
   shapes: [],
   soft: null,
   paint: null,
   pieces: [],
-};
+});
+/** La première, telle qu'elle est offerte */
+export const BARE = bareOf(0);

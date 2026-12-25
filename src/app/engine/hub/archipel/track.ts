@@ -24,7 +24,7 @@ import {
   startOf,
   variantsOf,
 } from "./pieces";
-import { shoreDistance } from "./plot-shape";
+import { type Coast, shoreDistance } from "./plot-shape";
 
 export const MAX_PIECES = 120;
 /** Un bout libre attire une pièce d'aussi loin (px) */
@@ -558,10 +558,11 @@ function neighbours(pieces: readonly Piece[], limb: Piece): Map<Piece, Near[]> {
 const levelsApart = (a: PathPoint, b: PathPoint) =>
   Math.max(0, a.level - (b.top ?? b.level), b.level - (a.top ?? a.level));
 
-/** Pourquoi la pièce ne se pose pas là, null : elle s'y pose */
+/** Pourquoi la pièce ne se pose pas là, null : elle s'y pose (`coast` : sur cette île) */
 export function placeFault(
   pieces: readonly Piece[],
-  piece: Piece
+  piece: Piece,
+  coast: Coast
 ): PlaceFault | null {
   const others = pieces.filter((other) => other.id !== piece.id);
   if (others.length >= MAX_PIECES) {
@@ -575,7 +576,7 @@ export function placeFault(
     return "ground";
   }
   const edge = TRACK_HALF + TRACK_RIM + SHORE_MARGIN;
-  if (footprint(piece).some((p) => shoreDistance(p.x, p.y) < edge)) {
+  if (footprint(piece).some((p) => shoreDistance(coast, p.x, p.y) < edge)) {
     return "sea";
   }
   const limbs = others.flatMap((other) => limbsOf(other));
@@ -686,7 +687,8 @@ function holeOf(pieces: readonly Piece[]): [Pose, Pose] | null {
  */
 export function linkFor(
   pieces: readonly Piece[],
-  id: number
+  id: number,
+  coast: Coast
 ): { piece: Piece } | { fault: LinkFault } | null {
   const gapEnds = holeOf(pieces);
   if (!gapEnds) {
@@ -703,7 +705,10 @@ export function linkFor(
     }
     for (const variant of variantsOf(kind)) {
       const piece: Piece = { id, kind, ...variant, ...from };
-      if (touch(endOf(piece), around(to)) && !placeFault(pieces, piece)) {
+      if (
+        touch(endOf(piece), around(to)) &&
+        !placeFault(pieces, piece, coast)
+      ) {
         return { piece };
       }
     }
@@ -743,5 +748,7 @@ export function linkFor(
   if (climb / lengthOf(best) > LINK.slope) {
     return { fault: "height" };
   }
-  return placeFault(pieces, best) ? { fault: "blocked" } : { piece: best };
+  return placeFault(pieces, best, coast)
+    ? { fault: "blocked" }
+    : { piece: best };
 }

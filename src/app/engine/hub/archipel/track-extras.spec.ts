@@ -16,7 +16,7 @@ import { trackDecks } from "./track-decks";
 import { middleOf, ribbonOf, trackExtras, trackFeatures } from "./track-extras";
 import { trackRace } from "./track-race";
 
-const BASE = { x: 15_360, y: 21_504, h: 20 };
+const BASE = { x: 15_360, y: 21_504, h: 20, coast: 0 };
 
 const one = (...parts: Parameters<typeof lay>[1]): Piece =>
   lay(at(0, 0, 45, 1), parts)[0];
@@ -116,12 +116,12 @@ describe("les pièces spéciales", () => {
       ["straight", 1, null],
     ] as const) {
       const [under] = lay(at(0, 0), [[kind]]);
-      const middle = middleOf(under, { x: 0, y: 0, h: 0 });
+      const middle = middleOf(under, { x: 0, y: 0, h: 0, coast: 0 });
       const across = {
         ...lay(at(middle.x, middle.y, middle.dir + 90, level), [["short"]])[0],
         id: 9,
       };
-      expect(placeFault([under], across), `${kind} ${level}`).toBe(fault);
+      expect(placeFault([under], across, 0), `${kind} ${level}`).toBe(fault);
     }
   });
 

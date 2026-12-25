@@ -118,13 +118,13 @@ describe("la piste", () => {
 });
 
 describe("l'eau, la lave, la pente", () => {
-  const { x, y } = offShore(0, 60);
+  const { x, y } = offShore(0, 0, 60);
 
   it("laisse la mer aux décors d'eau", () => {
     expect(fault(one("oak", x, y))).toBe("water");
     expect(fault(one("buoy", x, y))).toBeNull();
     expect(fault(one("fishHut", x, y))).toBeNull();
-    const edge = offShore(0, -3);
+    const edge = offShore(0, 0, -3);
     expect(fault(one("fishHut", edge.x, edge.y))).toBeNull();
     expect(fault(one("house", edge.x, edge.y))).toBe("water");
     expect(fault(one("buoy", edge.x, edge.y))).toBe("dry");
@@ -151,7 +151,7 @@ describe("l'eau, la lave, la pente", () => {
 });
 
 describe("le ponton", () => {
-  const foot = offShore(-Math.PI / 2, -24).y;
+  const foot = offShore(0, -Math.PI / 2, -24).y;
 
   it("garde son pied et son quai libres", () => {
     expect(fault(one("flowers", 0, foot + 40))).toBe("landing");
@@ -317,7 +317,7 @@ describe("le pinceau qui sème", () => {
 });
 
 describe("les décors dans la région", () => {
-  const base = { x: 15_360, y: 21_504, h: GRASS };
+  const base = { x: 15_360, y: 21_504, h: GRASS, coast: 0 };
 
   it("s'écrivent comme les décors de l'île", () => {
     const info = { propTypes: ["pine", "house", "crystal"] };

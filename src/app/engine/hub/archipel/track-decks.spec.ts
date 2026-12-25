@@ -6,7 +6,7 @@ import { TRACK_DECK, trackDecks } from "./track-decks";
 import { TRACK_LIFT } from "./track-line";
 import { finishOf, trackRace } from "./track-race";
 
-const BASE = { x: 15_360, y: 21_504, h: 20 };
+const BASE = { x: 15_360, y: 21_504, h: 20, coast: 0 };
 const FLOOR = BASE.h + TRACK_LIFT;
 
 describe("la piste en tabliers", () => {

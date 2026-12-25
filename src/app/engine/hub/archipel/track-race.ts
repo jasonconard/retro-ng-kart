@@ -207,7 +207,7 @@ function overOf(points: readonly PathPoint[]): [number, number][] {
 /** Le contour du dôme, en mer autour de l'île (px de la carte) */
 function domeOf(base: PlotBase): { x: number; y: number }[] {
   return Array.from({ length: DOME_POINTS }, (_, k) => {
-    const at = offShore((k / DOME_POINTS) * Math.PI * 2, DOME_PAST);
+    const at = offShore(base.coast, (k / DOME_POINTS) * Math.PI * 2, DOME_PAST);
     return { x: base.x + at.x, y: base.y + at.y };
   });
 }

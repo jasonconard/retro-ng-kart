@@ -32,7 +32,7 @@ export const plotRing = (
 ): { x: number; y: number }[] => {
   const middle = plotMiddle(at);
   return Array.from({ length: corners }, (_, k) => {
-    const { x, y } = offShore((k / corners) * 2 * Math.PI, past);
+    const { x, y } = offShore(at, (k / corners) * 2 * Math.PI, past);
     return { x: middle.x + x, y: middle.y + y };
   });
 };

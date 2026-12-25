@@ -16,7 +16,7 @@ import {
 import { trackDecks } from "./track-decks";
 import { trackRace } from "./track-race";
 
-const BASE = { x: 15_360, y: 21_504, h: 20 };
+const BASE = { x: 15_360, y: 21_504, h: 20, coast: 0 };
 const without = (pieces: Piece[], ...ids: number[]) =>
   pieces.filter(({ id }) => !ids.includes(id));
 const CUT = 30;
@@ -99,14 +99,14 @@ describe("la fourche", () => {
     const open = without(forked(), CUT);
     expect(loopOf(open).shorts).toHaveLength(0);
     expect(freeEnds(open)).toHaveLength(2);
-    const link = linkFor(open, 99);
+    const link = linkFor(open, 99, 0);
     expect(link).toMatchObject({ piece: { kind: "straight", dir: 90 } });
     // (une seule fourche : son virage ne mène nulle part)
     const once = without(forked(), CUT, 10);
     const [plain] = lay(at(384, 0, 180), [["straight"]], 50);
     expect(once.filter(({ kind }) => kind === "fork")).toHaveLength(1);
     expect(loopOf([...once, plain]).shorts).toHaveLength(0);
-    expect(linkFor([...once, plain], 99)).toBeNull();
+    expect(linkFor([...once, plain], 99, 0)).toBeNull();
   });
 
   it("ne ferme rien quand les deux chemins se perdent", () => {
@@ -121,12 +121,12 @@ describe("la fourche", () => {
     for (const level of [0, 1]) {
       const pieces = forked(level);
       for (const piece of pieces) {
-        expect(placeFault(pieces, piece), `${piece.id}`).toBeNull();
+        expect(placeFault(pieces, piece, 0), `${piece.id}`).toBeNull();
       }
     }
     const [fork] = lay(at(0, 0), [["fork"]]);
     const [across] = lay(at(70, 150, 90), [["short"]], 9);
-    expect(placeFault([fork], across)).toBe("overlap");
+    expect(placeFault([fork], across, 0)).toBe("overlap");
     expect(footprint(fork).length).toBeGreaterThan(40);
   });
 

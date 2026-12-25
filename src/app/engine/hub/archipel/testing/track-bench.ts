@@ -25,7 +25,7 @@ import { HubRace, HubRaceHost, HubRaceNotice } from "../../race/hub-race";
 import { lineLevel } from "../../race/hub-race-data";
 import { Land } from "../land";
 import { Piece } from "../pieces";
-import { PLOTS, plotBase, plotRegion } from "../plot";
+import { PLOTS, plotBase, plotCorner, plotRegion } from "../plot";
 import { loopOf } from "../track";
 import { trackDecks } from "../track-decks";
 import { trackExtras } from "../track-extras";
@@ -61,8 +61,10 @@ export interface BenchResult {
   flown: number;
 }
 
-/** L'île construite chargée, sa région fabriquée depuis `land()` */
-export async function benchIsland(land: () => Land): Promise<BenchIsland> {
+/** L'île construite chargée, son terrain fabriqué depuis `land()` (null : la mer) */
+export async function benchIsland(
+  land: (() => Land) | null
+): Promise<BenchIsland> {
   const fs = (await import(/* @vite-ignore */ "node:fs" as string)) as NodeFs;
   vi.stubGlobal("fetch", async (url: string) => ({
     ok: fs.existsSync(url),
@@ -76,11 +78,13 @@ export async function benchIsland(land: () => Land): Promise<BenchIsland> {
     },
   }));
   const island = await Island.load("src/assets/hub/island1/");
-  island.setLocalRegion(PLOT.rx, PLOT.ry, () =>
-    plotRegion(island.info, PLOT, land())
-  );
-  const base = plotBase(island.info, PLOT);
-  await island.ensureAround(base.x, base.y, 1200);
+  if (land) {
+    const { i, j } = plotCorner(island.info, PLOT);
+    island.setPatch(PLOT.id, i, j, () => plotRegion(island.info, PLOT, land()));
+  }
+  for (const { x, y } of land ? [PLOT] : PLOTS) {
+    await island.ensureAround(x, y, 1300);
+  }
   const { drivers } = JSON.parse(
     fs.readFileSync("src/assets/json/gamedata.json", "utf8") as string
   ) as { drivers: DriverJson[] };
@@ -107,7 +111,7 @@ export function benchGame({ island }: BenchIsland, pieces: Piece[]) {
   });
   const racerService = TestBed.inject(RacerService);
   const driverService = TestBed.inject(DriverService);
-  const base = plotBase(island.info, PLOT);
+  const base = plotBase(PLOT);
   const terrain = new TunnelTerrain(island);
   terrain.built = new PlatformSet([], trackDecks(pieces, base, "wood"));
   racerService.terrain = terrain;

@@ -4,7 +4,7 @@
  * le milieu de l'île, y vers le sud, caps en degrés comme les pièces (0 au sud, 90 à
  * l'est) ; 3 px = 1 m.
  */
-import { PLOT_SIZE, shoreDistance } from "./plot-shape";
+import { type Coast, PLOT_SIZE, shoreDistance } from "./plot-shape";
 
 export const PX_PER_METRE = 3;
 
@@ -470,7 +470,8 @@ export type ShapeFault = "sea" | "inland" | "full";
 /** Le milieu d'une forme reste à terre ; une crique, elle, entame la côte */
 export function shapeFault(
   shapes: readonly Shape[],
-  one: Shape
+  one: Shape,
+  coast: Coast
 ): ShapeFault | null {
   if (
     shapes.length >= MAX_SHAPES &&
@@ -478,7 +479,7 @@ export function shapeFault(
   ) {
     return "full";
   }
-  const inland = shoreDistance(one.x, one.y);
+  const inland = shoreDistance(coast, one.x, one.y);
   if (one.kind === "cove") {
     return inland > one.height * 0.8 ? "inland" : null;
   }

@@ -1,6 +1,6 @@
 import { BuildCamera, onPlane } from "./build-camera";
 
-const BASE = { x: 1000, y: 2000, h: 12 };
+const BASE = { x: 1000, y: 2000, h: 12, coast: 0 };
 const eyeOf = (camera: BuildCamera) => camera.eye(BASE, { x: 0, y: 0, z: 0 });
 
 describe("la caméra de la construction", () => {

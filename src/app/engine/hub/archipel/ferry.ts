@@ -7,7 +7,7 @@
  */
 import type { IslandDeck } from "../hub-platforms";
 import { PLOTS, plotMiddle } from "./plot";
-import { offShore } from "./plot-shape";
+import { DOCK_Y, shoreDistance } from "./plot-shape";
 
 /** La grande île, ou l'île construite (son id, plot.ts) */
 export type DockId = string;
@@ -29,24 +29,25 @@ const HALF = 20;
 const RIM = 2;
 const STEP = 16;
 const SEGMENTS = 15;
-/** Entre deux îles construites, 250 px de mer : un ponton de la moitié */
+/** Une autre île en face : un ponton de la moitié, tant de mer libre au bout (px) */
 const SHORT = 8;
+const STRAIT = 160;
 /** La hauteur des planches au-dessus de l'eau, atteinte sur les premiers segments */
 const DECK = 6.5;
 const RAMP = 5;
 /** On embarque passé ce segment */
 const BOARD = 4;
-const FOOT_BACK = 24;
 /** Un pilier à ces morceaux-là, et un au bout */
 const PIERS = [6, 9, 12];
 /** Le bout d'un ponton, au large de la côte (px) */
 export const PIER_REACH = SEGMENTS * STEP;
 
-const north = offShore(-Math.PI / 2, -FOOT_BACK);
+/** L'île du prélude : son milieu, d'ouest en est, et sa côte sud (px de la carte) */
+const PRELUDE = { from: 9500, to: 12_600, middle: 21_260, south: 22_640 };
 
 export const HOME_DOCK: Dock = {
   id: HOME,
-  x: plotMiddle(0).x,
+  x: 15_360,
   y: 18_640,
   h: 2.7,
   dir: 0,
@@ -56,12 +57,20 @@ export const HOME_DOCK: Dock = {
 /** Le ponton de chaque emplacement, dans leur ordre */
 export const PLOT_DOCKS: readonly Dock[] = PLOTS.map((plot, k) => {
   const { x, y } = plotMiddle(k);
-  // (une autre île juste au nord : le détroit reste ouvert aux bateaux)
-  const strait = PLOTS.some(({ rx, ry }) => rx === plot.rx && ry < plot.ry);
+  // (une autre île juste au nord, ou le prélude : le détroit reste ouvert aux bateaux)
+  const end = y + DOCK_Y - SEGMENTS * STEP;
+  const { from, to, middle, south } = PRELUDE;
+  const strait =
+    (x > from && x < to && end > middle && end < south + STRAIT) ||
+    PLOTS.some(
+      (other) =>
+        other !== plot &&
+        shoreDistance(other.coast, x - other.x, end - other.y) > -STRAIT
+    );
   return {
     id: plot.id,
-    x: x + north.x,
-    y: y + north.y,
+    x,
+    y: y + DOCK_Y,
     h: 4.4,
     dir: 180,
     segments: strait ? SHORT : SEGMENTS,

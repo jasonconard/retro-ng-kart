@@ -44,11 +44,8 @@ const ROADWAY: Record<TrackStyle, string> = {
 const BUOYS = 28;
 const BUOY = 1.5;
 
-/** Le bouton de l'archipel : la case vide à droite de ses deux premières îles */
-export const ISLES_AT = {
-  x: (PLOTS[1].rx + 1) * PLOT_SIZE + 90,
-  y: (PLOTS[1].ry + 0.5) * PLOT_SIZE,
-};
+/** Le nom de l'archipel, à l'est, entre ses deux premières îles et leurs noms */
+export const ISLES_AT = { x: 14_700, y: 22_200 } as const;
 
 /** Les emplacements encore libres : les `from` premiers sont à soi */
 export function drawFreePlots({ ctx, at, scale, ratio }: MapPen, from: number) {

@@ -272,20 +272,18 @@ export class HubMapComponent {
   });
 
   /**
-   * L'archipel : son bouton, à côté de ses îles ; au bord du cadre quand elles n'y sont
-   * pas. null : fermé (le prélude, une partie en ligne), ou un point visé
+   * L'archipel : son nom sur la mer, écrit comme celui d'une zone ; un clic y mène. null :
+   * hors de la vue, ou fermé (le prélude, une partie en ligne)
    */
   readonly islesAt = computed(() => {
     const view = this.view();
-    if (this.prelude.active() || this.multi.active() || this.target()) {
+    if (this.prelude.active() || this.multi.active()) {
       return null;
     }
     const [sx, sy] = this.at(ISLES_AT.x, ISLES_AT.y);
-    // (à droite : les boutons du zoom ; en bas : les coordonnées)
-    return {
-      left: Math.max(12, Math.min(sx, view.width - 76 - 156)),
-      top: Math.max(60, Math.min(sy - 34, view.height - 96)),
-    };
+    return sx < 0 || sy < 0 || sx > view.width || sy > view.height
+      ? null
+      : { left: sx, top: sy };
   });
 
   /**

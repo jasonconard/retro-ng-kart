@@ -14,7 +14,7 @@ import {
 import { PLOTS, plotBase, plotMiddle, plotNear } from "./plot";
 import { shoreDistance } from "./plot-shape";
 
-const BASE = plotBase({ region: 128, cell: 16 }, PLOTS[0]);
+const BASE = plotBase(PLOTS[0]);
 const ALL = PLOTS.length;
 const DECKS = DOCKS.map((dock) => pier(dock));
 
@@ -48,7 +48,7 @@ describe("la navette de l'archipel", () => {
     expect(plot.at(-1)[1]).toBeLessThan(plot[0][1]);
     expect(home.at(-1)[1]).toBeLessThan(plot.at(-1)[1]);
     const ashore = ([x, y]: readonly number[]) =>
-      shoreDistance(x - BASE.x, y - BASE.y);
+      shoreDistance(0, x - BASE.x, y - BASE.y);
     expect(ashore(plot[0])).toBeGreaterThan(0);
     expect(ashore(plot.at(-1))).toBeLessThan(-150);
   });
@@ -57,15 +57,22 @@ describe("la navette de l'archipel", () => {
     for (const [k, dock] of PLOT_DOCKS.entries()) {
       const middle = plotMiddle(k);
       const [x, y] = DECKS[k + 1].line.at(-1);
-      expect(shoreDistance(x - middle.x, y - middle.y)).toBeLessThan(-80);
+      expect(shoreDistance(k, x - middle.x, y - middle.y)).toBeLessThan(-80);
       for (const other of PLOTS.keys()) {
         if (other !== k) {
           const away = plotMiddle(other);
-          expect(shoreDistance(x - away.x, y - away.y)).toBeLessThan(-80);
+          expect(shoreDistance(other, x - away.x, y - away.y)).toBeLessThan(
+            -80
+          );
         }
       }
       expect(dock.id).toBe(PLOTS[k].id);
     }
+    // (l'île du prélude juste au nord de la troisième : un ponton court)
+    expect(PLOT_DOCKS.map(({ segments }) => segments)).toEqual([
+      15, 15, 8, 15, 15,
+    ]);
+    expect(DECKS[3].line.at(-1)[1]).toBeGreaterThan(22_640 + 100);
   });
 
   it("s'embarque du bout d'un ponton, pas de la plage ; débarque à terre", () => {
@@ -76,7 +83,7 @@ describe("la navette de l'archipel", () => {
       expect(dockAt(on.x, on.y, ALL)).toBeNull();
     }
     const on = landing(PLOTS[0].id);
-    expect(shoreDistance(on.x - BASE.x, on.y - BASE.y)).toBeGreaterThan(20);
+    expect(shoreDistance(0, on.x - BASE.x, on.y - BASE.y)).toBeGreaterThan(20);
     expect(dockAt(HOME_DOCK.x + 60, HOME_DOCK.y + 200, ALL)).toBeNull();
   });
 

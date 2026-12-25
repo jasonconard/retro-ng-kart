@@ -78,7 +78,11 @@ interface Build extends LandSave {
   decor: readonly Decor[];
 }
 
-const planOf = ({ shapes, soft, paint, pieces }: LandPlan): LandPlan => ({
+const planOf = (
+  coast: number,
+  { shapes, soft, paint, pieces }: Omit<LandPlan, "coast">
+): LandPlan => ({
+  coast,
   shapes,
   soft,
   paint,
@@ -141,8 +145,8 @@ export class ArchipelService {
   private unread = !this.loaded.known;
 
   /** Le terrain gardé de chaque île : celui d'avant un geste en cours (les cartes) */
-  private readonly plans: LandPlan[] = this.loaded.plots.map((plot) =>
-    planOf(plot)
+  private readonly plans: LandPlan[] = this.loaded.plots.map((plot, k) =>
+    planOf(k, plot)
   );
   private readonly kept = signal<LandPlan>(this.plans[0]);
 
@@ -222,7 +226,7 @@ export class ArchipelService {
     // (la boucle fermée, il peut rester un raccourci à relier)
     this.loop() && !this.pieces().some(({ kind }) => kind === "fork")
       ? null
-      : linkFor(this.pieces(), this.nextId())
+      : linkFor(this.pieces(), this.nextId(), this.at())
   );
   /** Le raccord proposé, sa pièce ; null : aucun */
   readonly linkPiece = computed(() => {
@@ -246,11 +250,12 @@ export class ArchipelService {
   /** Les outils du relief et des biomes */
   readonly land = new LandTools({
     save: this.plot,
+    coast: () => this.at(),
     land: () => this.shownLand(),
     view: () => this.hub.archipel ?? null,
     preview: (change) => {
       this.plot.update((plot) => ({ ...plot, ...change }) as PlotSave);
-      this.hub.setPlotLand(this.at(), planOf(this.plot()), true);
+      this.hub.setPlotLand(this.at(), planOf(this.at(), this.plot()), true);
     },
     apply: (change) => this.apply(change),
     known: this.known,
@@ -315,7 +320,7 @@ export class ArchipelService {
       return false;
     }
     const plot = newPlot(this.nameAt(next.at));
-    this.plans.push(planOf(plot));
+    this.plans.push(planOf(next.at, plot));
     this.owned.set([...this.plots(), plot]);
     this.save();
     this.hub.setPlotLand(next.at, this.plans[next.at], false);
@@ -681,7 +686,7 @@ export class ArchipelService {
 
   /** La pièce choisie changée sur place ; refusée, elle reste comme elle était */
   private change(piece: Piece) {
-    const fault = placeFault(this.pieces(), piece);
+    const fault = placeFault(this.pieces(), piece, this.at());
     this.fault.set(fault);
     if (fault) {
       return;
@@ -720,7 +725,9 @@ export class ArchipelService {
       placing && this.aim
         ? snap(this.pieces(), this.wanted(), this.aim, this.nextId())
         : null;
-    let fault = found ? placeFault(this.pieces(), found.piece) : null;
+    let fault = found
+      ? placeFault(this.pieces(), found.piece, this.at())
+      : null;
     if (found && this.aim) {
       // (sur une pièce déjà là, loin de son bout : c'est elle qu'on vise)
       const under = pieceAt(this.pieces(), this.aim);
@@ -801,7 +808,7 @@ export class ArchipelService {
   /** Le terrain de cette construction : le même qu'avant s'il n'a pas changé */
   private planFor(build: Build): LandPlan {
     const kept = this.kept();
-    const plan = planOf(build);
+    const plan = planOf(this.at(), build);
     return (["shapes", "soft", "paint", "pieces"] as const).every(
       (key) => kept[key] === plan[key]
     )

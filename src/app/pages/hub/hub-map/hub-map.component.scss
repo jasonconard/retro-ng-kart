@@ -1111,27 +1111,35 @@ $rr-panel: rgba(8, 18, 29, 0.9);
   }
 }
 
+// (l'archipel : un nom de zone, qu'on peut toucher)
 :host .isles {
   position: absolute;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  height: 40px;
-  padding: 0 14px;
+  gap: 5px;
+  translate: 0 -50%;
+  // (de quoi poser le doigt autour)
+  margin-left: -8px;
+  padding: 10px 8px;
   border: 0;
-  border-radius: 4px 12px 4px 12px;
-  background: linear-gradient(180deg, #ffd75e, #ffb020);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
-  color: #14202c;
-  font-family: rr.$rr-font;
-  font-size: 15px;
-  font-weight: 800;
+  background: none;
+  @include rr.rr-display(12px);
+  @include engraved(4px);
+  color: #fff;
+  letter-spacing: 0.06em;
+  line-height: 1;
+  text-transform: uppercase;
   white-space: nowrap;
   cursor: pointer;
 
+  app-icon {
+    color: rr.$rr-gold;
+    font-size: 15px;
+  }
+
   &:hover,
   &:focus-visible {
-    filter: brightness(1.1);
+    color: rr.$rr-gold;
   }
 }
 

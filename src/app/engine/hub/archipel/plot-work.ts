@@ -5,13 +5,13 @@
  * fermée. Un pas par image.
  */
 import type { Decor } from "./decor";
-import { BARE, type LandPlan } from "./land";
+import { type LandPlan, bareOf } from "./land";
 
 export class PlotWork {
   /** À soi : l'île est dans le monde ; sinon, la mer */
   open = false;
   /** Le terrain voulu (land.ts) */
-  plan: LandPlan = BARE;
+  plan: LandPlan;
   decor: readonly Decor[] = [];
   /** Celui qu'on tient, montré même mal placé */
   held: Decor | null = null;
@@ -28,6 +28,11 @@ export class PlotWork {
   moved = false;
   /** Son image de loin n'est plus la bonne */
   far = false;
+
+  /** `coast` : le rang de l'île (plot-shape.ts) */
+  constructor(coast: number) {
+    this.plan = bareOf(coast);
+  }
 
   /** `live` : un geste en cours, un autre terrain suit (seul le dernier est calculé) */
   setLand(plan: LandPlan, live: boolean) {

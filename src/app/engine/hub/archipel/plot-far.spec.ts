@@ -20,7 +20,7 @@ const INFO = {
   propTypes: ["pine", "palm", "house"],
 } as unknown as IslandInfo;
 const [PLOT] = PLOTS;
-const BASE = plotBase(INFO, PLOT);
+const BASE = plotBase(PLOT);
 const LAND = landOf(BARE);
 
 const far = (decor: ReturnType<typeof newDecor>[]) =>
@@ -29,7 +29,7 @@ const triangles = (geometry: ReturnType<typeof far>) =>
   geometry.getAttribute("position").count / 3;
 
 describe("une île construite vue de loin", () => {
-  it("un maillage au milieu de sa case, du sable à l'herbe", () => {
+  it("un maillage au milieu de son terrain, du sable à l'herbe", () => {
     const geometry = far([]);
     geometry.computeBoundingBox();
     const { min, max } = geometry.boundingBox;

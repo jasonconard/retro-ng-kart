@@ -99,7 +99,8 @@ describe("le sol d'une île construite", () => {
         expect(land.shore[k] < 0).toBe(wet);
       }
     }
-    expect(banks(land)).toBeGreaterThan(2.5);
+    // (la rivière finit sur la plage, plus basse : jamais sous son eau)
+    expect(banks(land)).toBeGreaterThan(1.5);
   });
 
   it("donne deux fois le même sol pour les mêmes données", () => {
@@ -110,7 +111,7 @@ describe("le sol d'une île construite", () => {
   });
 
   it("laisse le ponton dégagé, quoi qu'on pose dessus", () => {
-    const { x, y } = offShore(-Math.PI / 2, -24);
+    const { x, y } = offShore(0, -Math.PI / 2, -24);
     const bare = landOf(BARE);
     const land = landOf(
       plan({
@@ -211,9 +212,9 @@ describe("le sol d'une île construite", () => {
   it("entame la côte d'une crique, la mer dedans et du sable autour", () => {
     const cove = shape("cove", 880, 0);
     const land = landOf(plan({ shapes: [cove] }));
-    expect(shoreDistance(760, 0)).toBeGreaterThan(100);
+    expect(shoreDistance(0, 760, 0)).toBeGreaterThan(100);
     expect(liquid(land, 768, 0)).toBe(LIQUID.sea);
-    expect(coastDistance([cove], 768, 0)).toBeLessThan(0);
+    expect(coastDistance(0, [cove], 768, 0)).toBeLessThan(0);
     expect(land.biomes[gridAt(640, 0)]).toBe(paintIndex("beach"));
   });
 
