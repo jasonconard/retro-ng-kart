@@ -78,8 +78,8 @@ interface BackendInsides {
 
 /**
  * The target made like the screen, before it is first drawn (its textures made
- * then); true when its pixels come in the canvas's BGRA order (read back: red and
- * blue swapped, `bgraToRgba`)
+ * then); true when its pixels come in the canvas's BGRA order (red and
+ * blue swapped)
  */
 export function likeScreen(
   target: TargetLike,
@@ -101,26 +101,4 @@ export function likeScreen(
     return format === "bgra8unorm";
   }
   return false;
-}
-
-/** BGRA pixels put in RGBA order (in place) */
-export function bgraToRgba(pixels: Uint8Array): Uint8Array {
-  for (let i = 0; i + 3 < pixels.length; i += 4) {
-    const blue = pixels[i];
-    pixels[i] = pixels[i + 2];
-    pixels[i + 2] = blue;
-  }
-  return pixels;
-}
-
-/**
- * The pixels made opaque (in place): the grass and the crops write a lower alpha (no
- * outlines on them, render/outline.ts), unseen on the opaque screen, kept out of an
- * image read back (the notebook's photos)
- */
-export function opaquePixels(pixels: Uint8Array): Uint8Array {
-  for (let i = 3; i < pixels.length; i += 4) {
-    pixels[i] = 255;
-  }
-  return pixels;
 }

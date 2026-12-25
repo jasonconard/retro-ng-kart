@@ -458,7 +458,9 @@
   }
 
   // (an online party's emotes: small, by FREIN)
-  &.emote-btn {
+  // (a discovery near: the camera on it while held)
+  &.emote-btn,
+  &.focus-btn {
     width: 48px;
     height: 48px;
     border-color: rgba(255, 200, 61, 0.75);

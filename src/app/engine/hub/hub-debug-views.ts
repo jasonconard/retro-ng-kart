@@ -33,7 +33,6 @@ import type { PowerId } from "../models/power";
  * The heat haze: `hubDebug.haze(1)` (forced, 0..1; no argument: the lava's).
  * Lava Works' rising lava: `hubDebug.lava("warn")` ("low", "warn", "high"; no
  * argument: its cycle's again).
- * The notebook's photos: `hubDebug.photo("village")` (taken again now, its view).
  * The hint steles: `hubDebug.stele()` (the kart on the road in front of the first one,
  * facing it: its card opens).
  * The measures: `await hubDebug.perfSweep()` (the cost layer by layer, a text to
@@ -1440,8 +1439,6 @@ export interface HubDebugHost {
    */
   debugShip(where: string): Promise<string>;
   debugStation(where: string): Promise<string>;
-  /** A place's discovery photo taken again now (none: the nearest place found) */
-  debugPhoto(id: string | null): string;
 }
 
 /**
@@ -1553,9 +1550,6 @@ export function installHubDebug(host: HubDebugHost) {
     // "spirale", "looping", "tordue", "arrivee", "tube" ; "vaisseau" : devant le socle du
     // téléporteur dans le hangar)
     station: (where = "depart") => host.debugStation(where),
-    // (a place's notebook photo taken again now, its view: `hubDebug.photo("village")`;
-    // no argument: the nearest place found; a species': at its next sighting)
-    photo: (id: string | null = null) => host.debugPhoto(id),
     // (the GPU's time: its timestamp queries, the island reloaded)
     perfGpu: (on = true) => {
       if (on) {

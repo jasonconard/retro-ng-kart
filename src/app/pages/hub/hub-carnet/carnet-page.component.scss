@@ -297,7 +297,7 @@ $portrait: "(max-width: 760px) and (orientation: portrait)";
   }
 }
 
-// ---- The discovery photo (design « 11 · Faune rare », « 5 · Photo de découverte ») ----
+// ---- An animal's picture ----
 
 // (a species' photo over its picto's box)
 .picture img.photo {
@@ -305,53 +305,9 @@ $portrait: "(max-width: 760px) and (orientation: portrait)";
   inset: 0;
 }
 
-// (asked again: the photo kept meanwhile, veiled)
-.picture.retake::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: rgba($rr-bg, 0.45);
-  pointer-events: none;
-}
-
 .picture .stamp,
-.picture .times,
-.photo-btn {
+.picture .times {
   z-index: 1;
-}
-
-.photo-btn {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 10px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: 16px;
-  background: rgba($rr-bg, 0.85);
-  color: $rr-text;
-  font: inherit;
-  font-size: 10px;
-  font-weight: 800;
-  line-height: 1.2;
-  cursor: pointer;
-
-  app-icon {
-    width: 13px;
-    height: 13px;
-  }
-
-  &.keep {
-    border-color: transparent;
-    background: $rr-gold;
-    color: $rr-ink;
-  }
-
-  &:hover {
-    filter: brightness(1.12);
-  }
 }
 
 .times {

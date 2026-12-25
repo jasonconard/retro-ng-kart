@@ -1,5 +1,5 @@
 import { TestBed } from "@angular/core/testing";
-import { NOTICE_TIME, NoticeService } from "./notice.service";
+import { COMPACT_TIME, NOTICE_TIME, NoticeService } from "./notice.service";
 
 describe("La pile de notifications", () => {
   let notices: NoticeService;
@@ -51,6 +51,20 @@ describe("La pile de notifications", () => {
     expect(names()).toEqual(["C"]);
     expect(notices.waiting()).toBeNull();
     vi.advanceTimersByTime(NOTICE_TIME);
+    expect(names()).toEqual([]);
+  });
+
+  it("on a touch screen: one card at a time, 2 s each", () => {
+    notices.compact.set(true);
+    discovery("A");
+    discovery("B");
+    discovery("C");
+    expect(names()).toEqual(["A"]);
+    vi.advanceTimersByTime(COMPACT_TIME);
+    expect(names()).toEqual(["B"]);
+    vi.advanceTimersByTime(COMPACT_TIME);
+    expect(names()).toEqual(["C"]);
+    vi.advanceTimersByTime(COMPACT_TIME);
     expect(names()).toEqual([]);
   });
 

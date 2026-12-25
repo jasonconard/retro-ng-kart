@@ -352,9 +352,7 @@ export class HubProgressionComponent {
   readonly places = computed(() => {
     const region = this.region();
     return region
-      ? placeEntries(this.carnetSave(), Date.now(), (id) =>
-          this.carnet.photo(id)
-        )
+      ? placeEntries(this.carnetSave())
           .filter((entry) => entry.region === region)
           .sort(foundFirst)
       : [];
@@ -369,7 +367,6 @@ export class HubProgressionComponent {
       this.carnetSave(),
       Date.now(),
       this.carnet.hintsRead(),
-      (id) => this.carnet.photo(id),
       this.i18n.language()
     )
       .filter((entry) => kinds.includes(entry.species!))

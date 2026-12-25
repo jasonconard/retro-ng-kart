@@ -775,6 +775,8 @@ export class HubPageComponent implements OnDestroy {
     effect(() => this.challenges.frozen.set(this.pauseOpen()));
     // The hint steles' cards: none during a challenge
     effect(() => this.steles.blocked.set(!!this.challenges.run()));
+    // (a touch screen: one small card at a time)
+    this.notices.compact.set(this.isTouchScreen);
     // The notifications' pile: paused under the pause and a challenge's result
     effect(() =>
       this.notices.setPaused(this.pauseOpen() || !!this.challenges.result())
@@ -1676,6 +1678,12 @@ export class HubPageComponent implements OnDestroy {
     } else {
       view.release();
     }
+  }
+
+  /** The focus held: the camera on the last discovery */
+  focus(event: Event, held: boolean) {
+    event.preventDefault();
+    this.hub.holdFocus(held);
   }
 
   touch(event: Event, key: ControlsKey, pressed: boolean) {

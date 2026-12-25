@@ -1,6 +1,6 @@
 import { TestBed } from "@angular/core/testing";
 import { AudioService } from "../../services/audio.service";
-import { CARNET_PLACES } from "./carnet-catalog";
+import { CARNET_PLACES, CARNET_SPECIES } from "./carnet-catalog";
 import {
   ANIMAL_TOAST_TIME,
   CARNET_STORAGE_KEY,
@@ -8,6 +8,7 @@ import {
   PLACE_TOAST_TIME,
   TOAST_TIME,
   placeThumb,
+  speciesImage,
   zoneProgress,
 } from "./carnet.service";
 import { countedInZone } from "./species-zones";
@@ -475,5 +476,27 @@ describe("Carnet de l'île : les photos des lieux", () => {
       (thumb) => !fs.existsSync(`src/${thumb}`)
     );
     expect(missing, missing.join("\n")).toEqual([]);
+  });
+
+  it("gives every animal its picture, a light one (src/assets/img/carnet/faune)", async () => {
+    const fs = (await import(/* @vite-ignore */ "node:fs" as string)) as {
+      existsSync(path: string): boolean;
+      statSync(path: string): { size: number };
+    };
+    const wrong = CARNET_SPECIES.map((s) => `src/${speciesImage(s.id)}`).filter(
+      (path) => !fs.existsSync(path) || fs.statSync(path).size > 60_000
+    );
+    expect(wrong, wrong.join("\n")).toEqual([]);
+  });
+
+  it("forgets an older save's photos, keeps its discoveries", () => {
+    const carnet = TestBed.inject(CarnetService);
+    const found = { at: 1, clock: "09:00", weather: "Pluie", points: [0] };
+    carnet.import({
+      places: { village: { ...found, photoAt: 5, retake: true } },
+      species: {},
+    });
+    expect(carnet.places()["village"]).toEqual(found);
+    carnet.reset();
   });
 });

@@ -87,6 +87,7 @@ class FakeHub {
   deepVeil = signal(false);
   deepRound = signal(null);
   shrinkHud = signal<ShrinkHud | null>(null);
+  focusHud = signal<string | null>(null);
   diveHud = signal<DiveHud | null>(null);
   obsidianHud = signal<ObsidianHud | null>(null);
   aloft = { round: signal(null) };

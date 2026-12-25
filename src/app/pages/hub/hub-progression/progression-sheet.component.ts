@@ -91,7 +91,7 @@ export class ProgressionSheetComponent {
     if (!best && CARNET_REGIONS.some((r) => r.id === challenge.region)) {
       best = ZONE_COVERS[challenge.region];
     }
-    return best ? (this.carnet.photo(best) ?? placeThumb(best)) : null;
+    return best ? placeThumb(best) : null;
   });
 
   constructor() {

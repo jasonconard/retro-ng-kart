@@ -1,4 +1,3 @@
-import { NgTemplateOutlet } from "@angular/common";
 import {
   ChangeDetectionStrategy,
   Component,
@@ -19,7 +18,6 @@ import {
 import { GamepadService } from "../../../engine/services/gamepad.service";
 import { ControlsService } from "../../../engine/services/controls.service";
 import { HubService } from "../../../engine/hub/hub.service";
-import { photoDate } from "../../../engine/hub/carnet/carnet-photos";
 import { IconComponent } from "../../../menu/ui/icon.component";
 import { weatherNameIn } from "../../../engine/hub/weather/hub-weather-catalog";
 import { I18nService, TranslatePipe } from "../../../shared/i18n/i18n.service";
@@ -59,7 +57,6 @@ export interface CarnetMapTarget {
     KeyCapComponent,
     PadButtonComponent,
     CarnetPictoComponent,
-    NgTemplateOutlet,
     TranslatePipe,
   ],
 })
@@ -105,44 +102,9 @@ export class CarnetPageComponent {
     const record = this.record();
     return record ? longDate(record.at, Date.now(), this.i18n.language()) : "";
   });
-  /**
-   * The photo's badge: « Photo du 19 déc. à 23:56 », « Nouvelle photo à ta prochaine
-   * visite » (asked again); none: its drawing's stamp
-   */
-  readonly photoBadge = computed(() => {
-    const entry = this.entry();
-    if (entry.retake) {
-      return this.i18n.t("island.carnet.photoNext");
-    }
-    if (!entry.photo || !entry.photoAt) {
-      return "";
-    }
-    if (this.i18n.language() !== "en") {
-      return photoDate(entry.photoAt);
-    }
-    const at = new Date(entry.photoAt);
-    return this.i18n.t("island.carnet.photoOf", {
-      day: at.toLocaleDateString("en-GB", { day: "numeric", month: "short" }),
-      time: at.toLocaleTimeString("en-GB", {
-        hour: "2-digit",
-        minute: "2-digit",
-      }),
-    });
-  });
-
   /** A weather's name in the language shown */
   weatherWord(name: string): string {
     return weatherNameIn(name, this.i18n.language());
-  }
-
-  /** « Reprendre la photo »: a new one at the next visit, the old one kept meanwhile */
-  retakePhoto() {
-    this.carnet.retakePhoto(this.entry().id);
-  }
-
-  /** « Garder celle-ci »: the photo asked again no longer */
-  keepPhoto() {
-    this.carnet.keepPhoto(this.entry().id);
   }
 
   readonly biome = computed(
@@ -165,7 +127,7 @@ export class CarnetPageComponent {
           id: p.id,
           name: p.name,
           found: !!places[p.id],
-          thumb: this.carnet.photo(p.id) ?? placeThumb(p.id),
+          thumb: placeThumb(p.id),
           current: p.id === entry.id,
         })
       ),

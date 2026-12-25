@@ -5,6 +5,8 @@ import type { CarnetToast } from "../carnet/carnet.service";
 export const NOTICE_TIME = 4000;
 /** Notices shown at once (the next ones wait, the first of them in a grey card) */
 export const NOTICES_SHOWN = 2;
+/** A phone, a tablet: a card at a time, a small one, this long (ms) */
+export const COMPACT_TIME = 2000;
 
 /** A count in a zone (« Lieux 7/12 ») */
 export interface ZoneCount {
@@ -73,6 +75,11 @@ export class NoticeService {
   private readonly started = new Map<number, number>();
   private nextId = 1;
   readonly paused = signal(false);
+  /**
+   * A touch screen: one small card at a time (its name, no counts, no waiting card),
+   * COMPACT_TIME each: the rest is read in the Progression menu
+   */
+  readonly compact = signal(false);
   /** Told each card shown (the hub plays its sound) */
   onShown: ((notice: Notice) => void) | null = null;
 
@@ -90,7 +97,8 @@ export class NoticeService {
 
   /** A notice told: shown if there is room, else waiting (a success before the rest) */
   push(notice: Omit<Notice, "id" | "time" | "left"> & { time?: number }) {
-    const time = notice.time ?? NOTICE_TIME;
+    const wanted = notice.time ?? NOTICE_TIME;
+    const time = this.compact() ? Math.min(COMPACT_TIME, wanted) : wanted;
     const full: Notice = { ...notice, id: this.nextId++, time, left: time };
     const queue = [...this.queue(), full].sort(
       (a, b) => rank(a) - rank(b) || a.id - b.id
@@ -143,7 +151,8 @@ export class NoticeService {
     if (this.paused()) {
       return;
     }
-    while (this.shownList().length < NOTICES_SHOWN && this.queue().length > 0) {
+    const room = this.compact() ? 1 : NOTICES_SHOWN;
+    while (this.shownList().length < room && this.queue().length > 0) {
       const [next, ...rest] = this.queue();
       this.queue.set(rest);
       this.shownList.update((list) => [...list, next]);

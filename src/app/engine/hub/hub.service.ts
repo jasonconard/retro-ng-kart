@@ -1,7 +1,6 @@
 import { PilotTags, PilotTagsHost } from "../../shared/pilot-tags/pilot-tags";
 import { version } from "../../../../package.json";
 import { capPixelRatio } from "../render/pixel-ratio";
-import { bgraToRgba, opaquePixels } from "../render/screen-like-target";
 import { firstValueFrom } from "rxjs";
 import {
   disposeHubDecals,
@@ -53,11 +52,9 @@ import {
   MathUtils,
   Object3D,
   PerspectiveCamera,
-  RenderTarget,
   Scene,
   Vector3,
 } from "three";
-import { encodePhoto } from "./carnet/carnet-photos";
 import {
   DRIFT_PICS,
   DriftFire,
@@ -255,6 +252,7 @@ import {
   decodeHintSteles,
   steleFront,
 } from "./carnet/hint-steles";
+import { FOCUS_REACH, FOCUS_TIME, HubFocus } from "./hub-focus";
 import { HubMirror, mirrorAngle } from "./hub-mirror";
 import {
   HUB_RENDERER_KEY,
@@ -776,11 +774,6 @@ const FAR_NEAR = 200;
 const SEA_LEVEL = -1;
 /** Under this frame rate the discovery's mirror keeps its last image (hub-mirror.ts) */
 const MIRROR_MIN_FPS = 40;
-/**
- * A discovery's photo (the notebook's): taken this long after its view starts (ms:
- * the mirror faded in, the camera settled on it)
- */
-const PHOTO_DELAY = 800;
 /**
  * The discovery's triangle: its ring round the kart on the screen (CSS px, a share of
  * the canvas's height within these bounds), flattened this much (lying on the ground)
@@ -1331,6 +1324,13 @@ export class HubService implements HubDebugHost {
   private hole = 0;
   /** An animal's discovery: its rear-view mirror (hub-mirror.ts), the toast it shows */
   private mirror: HubMirror | null = null;
+  /** A touch screen: the main camera on the discovery while held (hub-focus.ts) */
+  private readonly focus = new HubFocus();
+  /** What it can look at: the last discovery, until when (performance.now) */
+  private focusToast: CarnetToast | null = null;
+  private focusUntil = 0;
+  /** Its button's: the discovery's name, null: none to look at */
+  readonly focusHud = signal<string | null>(null);
   private mirrorToast: CarnetToast | null = null;
   /** The animal found followed as it moves (the mirror's aim, the triangle's) */
   private readonly faunaTracker = new FaunaTracker();
@@ -2620,6 +2620,7 @@ export class HubService implements HubDebugHost {
     this.carnet.clearToasts();
     this.steles.close();
     this.carnet.mirror.set(false);
+    this.dropFocus();
     this.mirror?.dispose();
     this.mirror = null;
     this.mirrorToast = null;
@@ -3278,7 +3279,8 @@ export class HubService implements HubDebugHost {
     this.speedLines = new SpeedLines(container);
     this.speedFx.reset();
 
-    if (profile.mirrorEvery > 0) {
+    // (a touch screen: the focus instead, no second image to draw: hub-focus.ts)
+    if (profile.mirrorEvery > 0 && !this.controls.isTouchDevice) {
       this.mirror = new HubMirror(profile.mirrorEvery);
       // (its targets drawn like the screen: its pipelines the screen's own)
       if (this.nodeRenderer) {
@@ -5568,6 +5570,7 @@ export class HubService implements HubDebugHost {
     this.inDeep.set(true);
     this.carnet.clearToasts();
     this.carnet.mirror.set(false);
+    this.dropFocus();
     this.waterNoise?.set(0);
     this.kartSounds.reset();
     this.racerService.cancelDrift(this.player);
@@ -6685,6 +6688,7 @@ export class HubService implements HubDebugHost {
     stages.lap("kart");
     this.publishKart(now);
     const camera = this.camera;
+    this.lookAtDiscovery(delta);
     // (paused: the clock, the weather and the sea stand still)
     const live = this.paused ? 0 : delta;
     // (an online party: the island's clock goes on in the pause, as everybody's)
@@ -6974,6 +6978,83 @@ export class HubService implements HubDebugHost {
     }
   }
 
+  /** The focus held or let go (its button) */
+  holdFocus(held: boolean) {
+    this.focus.held = held && this.focusHud() !== null;
+  }
+
+  /** Nothing to look at any more (a race, the sea's floor, the island left) */
+  private dropFocus() {
+    this.focusToast = null;
+    this.focus.reset();
+    this.focusHud.set(null);
+  }
+
+  /**
+   * A touch screen: the discovery the focus can look at, kept a while after its card
+   * (FOCUS_TIME, near it), the same one as long as it is held
+   */
+  private toFocus(
+    toast: CarnetToast | null,
+    x: number,
+    y: number,
+    now: number
+  ): CarnetToast | null {
+    if (this.race) {
+      if (this.focusToast) {
+        this.dropFocus();
+      }
+      return toast;
+    }
+    const kept = this.focusToast;
+    if (
+      toast &&
+      toast !== kept &&
+      (toast.at || toast.place) &&
+      !this.focus.held
+    ) {
+      this.focusToast = toast;
+      this.focusUntil = now + FOCUS_TIME;
+      this.focusHud.set(toast.name);
+    } else if (kept) {
+      const at = kept.at ?? kept.place;
+      const far = !at || Math.hypot(at.x - x, at.y - y) > FOCUS_REACH;
+      if (far || (now > this.focusUntil && !this.focus.held)) {
+        // (let go first: the camera on its way back, then nothing)
+        this.focus.held = false;
+        this.focusHud.set(null);
+        if (!this.focus.active) {
+          this.focusToast = null;
+        }
+      }
+    }
+    return this.focusToast;
+  }
+
+  /** The focus: the camera of this frame turned to the discovery (hub-focus.ts) */
+  private lookAtDiscovery(delta: number) {
+    const obj = this.player.design?.obj;
+    if (!obj || (!this.focus.held && !this.focus.active)) {
+      return;
+    }
+    const seen = this.focusToast
+      ? (this.placeView ??
+        (this.faunaTracker.active ? this.faunaTracker.focus : null))
+      : null;
+    this.focus.apply(
+      this.camera,
+      seen,
+      obj.position.x,
+      obj.position.y,
+      obj.position.z,
+      delta,
+      this.focusGround
+    );
+  }
+
+  private readonly focusGround = (x: number, y: number) =>
+    this.terrain?.heightAt(x, y) ?? 0;
+
   /**
    * An animal just found, as long as its toast shows: the animal itself followed
    * (hub-fauna-track.ts), the triangle by the kart turned to it, the toast's rear-view
@@ -6986,7 +7067,9 @@ export class HubService implements HubDebugHost {
     const mirror = this.mirror;
     const renderer = this.renderer;
     const kart = this.player.design?.obj?.position;
-    const toast = this.carnet.toast();
+    const toast = this.controls.isTouchDevice
+      ? this.toFocus(this.carnet.toast(), x, y, now)
+      : this.carnet.toast();
     const fresh = toast !== this.mirrorToast;
     if (fresh) {
       this.mirrorToast = toast;
@@ -7052,23 +7135,12 @@ export class HubService implements HubDebugHost {
         toast.time,
         placeView ? mirrorAngle(placeView, side, groundAt, blocked) : side
       );
-      // (its photo for the notebook, its view settled; never in a race)
-      const photo = toast.photo;
-      if (photo && mirror && !this.race) {
-        mirror.takePhoto(now + PHOTO_DELAY, (target) =>
-          this.readPhoto(photo, target)
-        );
-      }
     }
     this.compileWatch.lap("découverte : angle");
     const canvas = renderer.domElement.getBoundingClientRect();
     this.aimPointer(placeView ? this.placeAim : focus, canvas);
     if (!mirror?.active) {
       return;
-    }
-    // (a race started meanwhile: no photo, no frame drawn for it)
-    if (this.race && mirror.photoPending) {
-      mirror.cancelPhoto();
     }
     const slot = this.carnet.mirrorSlot?.getBoundingClientRect() ?? null;
     this.compileWatch.lap("découverte : mise en page");
@@ -7086,61 +7158,6 @@ export class HubService implements HubDebugHost {
       groundAt,
       blocked,
       () => this.compileWatch.lap("découverte : image")
-    );
-  }
-
-  /**
-   * A discovery's photo drawn (hub-mirror.ts): read back from the GPU without waiting
-   * (readRenderTargetPixelsAsync), encoded by the browser (webp, ~20 KB), kept by the
-   * notebook (IndexedDB). Its rows read top first on both backends (the mirror's quad
-   * flips its v for the same reason).
-   */
-  private readPhoto(id: string, target: RenderTarget) {
-    const renderer = this.renderer;
-    if (!renderer) {
-      return;
-    }
-    const { width, height } = target;
-    const started = performance.now();
-    void renderer
-      .readRenderTargetPixelsAsync(target, 0, 0, width, height)
-      .then((pixels) =>
-        encodePhoto(
-          opaquePixels(
-            this.mirror?.photoBgra
-              ? bgraToRgba(pixels as Uint8Array)
-              : (pixels as Uint8Array)
-          ),
-          width,
-          height
-        )
-      )
-      .then((photo) => {
-        this.lastPhoto = {
-          id,
-          bytes: photo?.size ?? 0,
-          ms: Math.round(performance.now() - started),
-        };
-        return photo ? this.carnet.storePhoto(id, photo) : false;
-      })
-      .catch((error: unknown) => console.warn("Photo du carnet :", error));
-  }
-
-  /** The last photo taken: its size, its time read and encoded (hubDebug.photo) */
-  private lastPhoto: { id: string; bytes: number; ms: number } | null = null;
-
-  /** A place's notebook photo taken again now (hubDebug.photo; the last one's size) */
-  debugPhoto(id: string | null): string {
-    const at = this.position();
-    if (!at || this.race) {
-      return "pas sur l'île (ou en course)";
-    }
-    const last = this.lastPhoto;
-    return (
-      this.carnet.photoNow(id, at.x, at.y) +
-      (last
-        ? ` · la précédente : ${last.id}, ${(last.bytes / 1024).toFixed(1)} Ko, lue et encodée en ${last.ms} ms`
-        : "")
     );
   }
 
@@ -10137,11 +10154,6 @@ export class HubService implements HubDebugHost {
           ...everywhere,
           target: mirror.renderTarget,
         }),
-        // (the discoveries' photo: its target's own render objects)
-        this.compileNodes(renderer, this.scene, mirror.camera, null, {
-          ...everywhere,
-          target: mirror.photoTarget,
-        }),
         this.compileNodes(renderer, frame.scene, frame.camera)
       );
     }
@@ -10185,12 +10197,10 @@ export class HubService implements HubDebugHost {
     if (!mirror || !renderer || this.loading()) {
       return;
     }
-    for (const target of [mirror.renderTarget, mirror.photoTarget]) {
-      void this.compileNodes(renderer, object, mirror.camera, this.scene, {
-        everywhere: true,
-        target,
-      });
-    }
+    void this.compileNodes(renderer, object, mirror.camera, this.scene, {
+      everywhere: true,
+      target: mirror.renderTarget,
+    });
   }
 
   /** What the circuits' traps and belts need from the hub */
@@ -10229,12 +10239,12 @@ export class HubService implements HubDebugHost {
           everywhere: true,
         }),
         ...(mirror
-          ? [mirror.renderTarget, mirror.photoTarget].map((target) =>
+          ? [
               this.compileNodes(renderer, object, mirror.camera, scene, {
                 everywhere: true,
-                target,
-              })
-            )
+                target: mirror.renderTarget,
+              }),
+            ]
           : []),
       ])
     ).then(show, show);

@@ -439,6 +439,13 @@ $top-radius: 12px;
     color: #8fe9ff;
     box-shadow: 0 0 14px rgba(53, 214, 255, 0.3);
   }
+  &.focus-btn {
+    border-color: rgba(53, 214, 255, 0.75);
+
+    svg {
+      stroke: #8fe9ff;
+    }
+  }
   &.emote-btn {
     border-color: rgba(156, 185, 209, 0.45);
 
