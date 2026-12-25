@@ -147,10 +147,13 @@ describe("la présentation d'un boss, avant le GO", () => {
 
   afterAll(() => void vi.restoreAllMocks());
 
-  it.each(Object.entries(BOSSES))("%s se tient tranquille", async (_name, make) => {
-    const scene = new Scene();
-    const { far, turn } = wildest(scene, await make(scene));
-    expect(far).toBeLessThan(6);
-    expect(turn).toBeLessThan(0.25);
-  });
+  it.each(Object.entries(BOSSES))(
+    "%s se tient tranquille",
+    async (_name, make) => {
+      const scene = new Scene();
+      const { far, turn } = wildest(scene, await make(scene));
+      expect(far).toBeLessThan(6);
+      expect(turn).toBeLessThan(0.25);
+    }
+  );
 });
